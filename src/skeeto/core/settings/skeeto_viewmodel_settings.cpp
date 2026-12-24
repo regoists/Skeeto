@@ -20,18 +20,22 @@ static float ClampViewModelStep(float value, bool angle) {
 
 void ViewModelSettings::AdjustStep(bool angle, int direction, bool fine) {
 	float& value = angle ? angleStep : moveStep;
-	const float unit = angle ? kAngleSteps[0] : kMoveSteps[0];
-	value = std::round((value + direction * (fine ? unit : unit * 10)) / unit) * unit;
-	value = ClampViewModelStep(value, angle);
-}
-
-void ViewModelSettings::CycleStep(bool angle) {
-	float& value = angle ? angleStep : moveStep;
 	const float* choices = angle ? kAngleSteps : kMoveSteps;
-	const auto count = angle ? std::size(kAngleSteps) : std::size(kMoveSteps);
-	std::size_t next = 0;
-	while (next < count && choices[next] <= value + .000001f) ++next;
-	value = choices[next == count ? 0 : next];
+	const int count = angle ? (int)std::size(kAngleSteps) : (int)std::size(kMoveSteps);
+	if (fine) {
+		const float unit = choices[0];
+		value = ClampViewModelStep(std::round((value + direction * unit) / unit) * unit, angle);
+		return;
+	}
+	int next = direction > 0 ? 0 : count - 1;
+	if (direction > 0) {
+		while (next < count && choices[next] <= value + .000001f) ++next;
+		if (next == count) next = 0;
+	} else {
+		while (next >= 0 && choices[next] >= value - .000001f) --next;
+		if (next < 0) next = count - 1;
+	}
+	value = choices[next];
 }
 
 static void ViewModelStepSave(FILE* f) {

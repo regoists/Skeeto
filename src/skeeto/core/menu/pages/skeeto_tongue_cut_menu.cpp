@@ -12,7 +12,6 @@ static bool TongueCutHudMenuKeyImpl(int digit) {
 	}
 	const TongueCutHudMenuItem* item = MenuRowAt(kTongueCutHudMenuItems, g_menuSub, digit);
 	if (!item) return false;
-	bool persist = true;  // picking a -/+ row changes nothing
 	switch (item->action) {
 	case TongueCutHudMenuAction::Toggle:
 		g_optClientTongueCutHud = !g_optClientTongueCutHud;
@@ -29,20 +28,13 @@ static bool TongueCutHudMenuKeyImpl(int digit) {
 		g_tongueCutNetComp = !g_tongueCutNetComp;
 		break;
 	case TongueCutHudMenuAction::SelectAdjOffset:
-		g_tongueCutAdjSel = 0;
-		persist = false;
-		break;
+		return MenuSelectChoice(digit);
 	case TongueCutHudMenuAction::SelectAdjFlash:
-		g_tongueCutAdjSel = 1;
-		persist = false;
-		break;
+		return MenuSelectChoice(digit);
 	case TongueCutHudMenuAction::CycleStyle:
-		g_tongueCutStyle = g_tongueCutStyle ? 0 : 1;
-		break;
+		return MenuSelectChoice(digit);
 	case TongueCutHudMenuAction::SelectAdjScale:
-		g_tongueCutAdjSel = 2;
-		persist = false;
-		break;
+		return MenuSelectChoice(digit);
 	case TongueCutHudMenuAction::ResetPosition:
 		TongueCutHudResetPos();
 		break;
@@ -50,10 +42,10 @@ static bool TongueCutHudMenuKeyImpl(int digit) {
 		return false;
 	}
 	ClampTongueCutHud();
-	if (persist) SaveSettings();
-	Log("menu: tongueCut on=%d ready=%d result=%d netComp=%d sel=%d style=%d",
+	SaveSettings();
+	Log("menu: tongueCut on=%d ready=%d result=%d netComp=%d style=%d",
 		g_optClientTongueCutHud ? 1 : 0, g_tongueCutReady ? 1 : 0, g_tongueCutResult ? 1 : 0,
-		g_tongueCutNetComp ? 1 : 0, g_tongueCutAdjSel, g_tongueCutStyle);
+		g_tongueCutNetComp ? 1 : 0, g_tongueCutStyle);
 	EngClientCmd("play buttons/button14");
 	return true;
 }
@@ -64,16 +56,20 @@ bool TongueCutHudMenuKey(int digit) {
 
 bool TongueCutHudMenuAdjust(int dir) {
 	if (!g_menuVisible || g_menuPage != kMenuPageTongueCutHud) return false;
-	if (g_tongueCutAdjSel == 0)
+	const auto* item = MenuRowAt(kTongueCutHudMenuItems, g_menuSub, MenuChoiceDigit());
+	if (!item) return true;
+	if (item->action == TongueCutHudMenuAction::CycleStyle)
+		g_tongueCutStyle = !g_tongueCutStyle;
+	else if (item->action == TongueCutHudMenuAction::SelectAdjOffset)
 		g_tongueCutOffsetMs = ClampAdd(g_tongueCutOffsetMs, dir * 10, -300, 300);
-	else if (g_tongueCutAdjSel == 1)
+	else if (item->action == TongueCutHudMenuAction::SelectAdjFlash)
 		g_tongueCutFlashMs = ClampAdd(g_tongueCutFlashMs, dir * 10, 100, 600);
 	else
 		g_tongueCutScale = ClampAdd(g_tongueCutScale, dir * kHudScaleStep, kHudScaleMin, kHudScaleMax);
 	ClampTongueCutHud();
 	SaveSettings();
-	Log("menu: tongueCut sel=%d offset=%d flash=%d scale=%d",
-		g_tongueCutAdjSel, g_tongueCutOffsetMs, g_tongueCutFlashMs, g_tongueCutScale);
+	Log("menu: tongueCut offset=%d flash=%d scale=%d",
+		g_tongueCutOffsetMs, g_tongueCutFlashMs, g_tongueCutScale);
 	EngClientCmd("play buttons/button14");
 	return true;
 }

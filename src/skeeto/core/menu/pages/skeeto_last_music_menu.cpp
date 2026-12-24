@@ -4,7 +4,19 @@
 
 bool LastMusicMenuAdjust(int direction) {
 	if (g_menuPage != kMenuPageLastMusic) return false;
-	LastMusicAdjustSelected(direction);
+	const auto* item = MenuRowAt(kLastMusicMenuItems, g_menuSub, MenuChoiceDigit());
+	if (!item) return false;
+	switch (item->action) {
+	case LastMusicMenuAction::CycleVolumeStep:
+	case LastMusicMenuAction::CycleMode:
+		if (LastMusicApplyMenuAction(item->action, direction)) SaveSettings();
+		break;
+	case LastMusicMenuAction::AdjustVolume:
+	case LastMusicMenuAction::SelectNoticeSize:
+		LastMusicAdjustSelected(direction);
+		break;
+	default: return false;
+	}
 	return true;
 }
 
@@ -17,6 +29,15 @@ bool LastMusicMenuKey(int digit) {
 	}
 	const LastMusicMenuItem* item = MenuRowAt(kLastMusicMenuItems, g_menuSub, digit);
 	if (!item) return false;
+	switch (item->action) {
+	case LastMusicMenuAction::CycleVolumeStep:
+	case LastMusicMenuAction::CycleMode:
+	case LastMusicMenuAction::AdjustVolume:
+	case LastMusicMenuAction::SelectNoticeSize:
+		LastMusicApplyMenuAction(item->action);
+		return MenuSelectChoice(digit);
+	default: break;
+	}
 	if (LastMusicApplyMenuAction(item->action)) SaveSettings();
 	MenuMarkDirty();
 	return true;

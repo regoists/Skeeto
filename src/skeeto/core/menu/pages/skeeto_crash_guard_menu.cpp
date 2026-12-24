@@ -48,19 +48,7 @@ bool CrashGuardHubMenuKey(int digit) {
 		default:
 			return true;
 		}
-		const int cacheChoices[] = {0, 512, 1024, 2048};
-		const int indexChoices[] = {0, 32768, 65535, 131072};
-		const bool cacheChoice = item->action == CrashGuardMenuAction::CycleCacheLimit;
-		int& selected = cacheChoice ? g_optCrashGuardCacheMb : g_optCrashGuardIndexCount;
-		const int* choices = cacheChoice ? cacheChoices : indexChoices;
-		int current = 0;
-		for (int i = 0; i < 4; ++i)
-			if (choices[i] == selected) current = i;
-		selected = choices[(current + 1) % 4];
-		RequestDeferredSettingsSave(GetTickCount() + 400u);
-		MenuMarkDirty();
-		EngClientCmd("play buttons/button14");
-		return true;
+		return MenuSelectChoice(digit);
 	}
 	if (g_menuPage == kMenuPageClearDecals) {
 		if (digit == 0) {
@@ -79,14 +67,8 @@ bool CrashGuardHubMenuKey(int digit) {
 				g_crashGuardClearDecalsImmediate = false;
 			}
 			break;
-		case ClearDecalsMenuAction::CycleInterval: {
-			static const int kIntervals[] = {30, 60, 90, 120};
-			int current = 1;
-			for (int i = 0; i < 4; ++i)
-				if (kIntervals[i] == g_optCrashGuardClearDecalsInterval) current = i;
-			g_optCrashGuardClearDecalsInterval = kIntervals[(current + 1) % 4];
-			break;
-		}
+		case ClearDecalsMenuAction::CycleInterval:
+			return MenuSelectChoice(digit);
 		default:
 			return true;
 		}
@@ -155,5 +137,34 @@ bool CacheHudMenuAdjust(int dir) {
 	ClampCacheOffloadHud();
 	CacheOffloadHudInvalidateFont();
 	RequestDeferredSettingsSave(GetTickCount() + 400u);
+	return true;
+}
+
+bool CrashGuardHubMenuAdjust(int dir) {
+	const int digit = MenuChoiceDigit();
+	if (!digit) return false;
+	if (g_menuPage == kMenuPageCrashGuard) {
+		const auto* item = CrashGuardMenuItemAt(g_menuSub, digit);
+		if (!item || (item->action != CrashGuardMenuAction::CycleCacheLimit
+			&& item->action != CrashGuardMenuAction::CycleIndexBuffer)) return false;
+		const int cacheChoices[] = {0, 512, 1024, 2048};
+		const int indexChoices[] = {0, 32768, 65535, 131072};
+		const bool cacheChoice = item->action == CrashGuardMenuAction::CycleCacheLimit;
+		int& selected = cacheChoice ? g_optCrashGuardCacheMb : g_optCrashGuardIndexCount;
+		const int* choices = cacheChoice ? cacheChoices : indexChoices;
+		int current = 0;
+		for (int i = 0; i < 4; ++i)
+			if (choices[i] == selected) current = i;
+		selected = choices[(current + dir + 4) % 4];
+		RequestDeferredSettingsSave(GetTickCount() + 400u);
+		MenuMarkDirty();
+		EngClientCmd("play buttons/button14");
+		return true;
+	}
+	const auto* item = ClearDecalsMenuItemAt(g_menuSub, digit);
+	if (g_menuPage != kMenuPageClearDecals || !item || item->action != ClearDecalsMenuAction::CycleInterval) return false;
+	static constexpr int intervals[] = {30, 60, 90, 120};
+	g_optCrashGuardClearDecalsInterval = MenuCycleValue(intervals, g_optCrashGuardClearDecalsInterval, dir);
+	SaveSettings();
 	return true;
 }

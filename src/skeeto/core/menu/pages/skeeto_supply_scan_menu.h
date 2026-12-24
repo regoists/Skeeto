@@ -20,10 +20,10 @@ inline constexpr SupplyScanMenuItem kSupplyScanMenuItems[] = {
 	{UiId::SupplyScanToggle, L"[1] 物资扫描 %s", SupplyScanMenuAction::Toggle},
 	{UiId::SupplyScanRadius, L"[2] 扫描半径 【%d】", SupplyScanMenuAction::AdjustRadius},
 	{UiId::SupplyScanHold, L"[3] 描边持续 【%d 秒】", SupplyScanMenuAction::AdjustHold},
-	{UiId::SupplyScanColorHealth, L"[4] 治疗物资 【%s】  - / + 调节", SupplyScanMenuAction::ColorHealth},
-	{UiId::SupplyScanColorAmmo, L"[5] 弹药与升级 【%s】  - / + 调节", SupplyScanMenuAction::ColorAmmo},
-	{UiId::SupplyScanColorThrow, L"[6] 投掷物 【%s】  - / + 调节", SupplyScanMenuAction::ColorThrow},
-	{UiId::SupplyScanColorWeapon, L"[7] 武器 【%s】  - / + 调节", SupplyScanMenuAction::ColorWeapon},
+	{UiId::SupplyScanColorHealth, L"[4] 治疗物资 【%s】", SupplyScanMenuAction::ColorHealth},
+	{UiId::SupplyScanColorAmmo, L"[5] 弹药与升级 【%s】", SupplyScanMenuAction::ColorAmmo},
+	{UiId::SupplyScanColorThrow, L"[6] 投掷物 【%s】", SupplyScanMenuAction::ColorThrow},
+	{UiId::SupplyScanColorWeapon, L"[7] 武器 【%s】", SupplyScanMenuAction::ColorWeapon},
 	{UiId::SupplyScanSound, L"[8] 扫描音效 %s", SupplyScanMenuAction::ToggleSound},
 	{UiId::SupplyScanFx, L"[9] 扫描特效 %s", SupplyScanMenuAction::ToggleFx},
 	{UiId::SupplyScanLimit, L"[1] 最多保留 【%d】", SupplyScanMenuAction::AdjustLimit},
@@ -60,7 +60,6 @@ const SupplyScanKindDef* SupplyScanFilterKindAt(int cat, int itemIndex);
 int SupplyScanFilterPageCount();
 
 extern int g_supplyScanFilterCat;
-extern int g_supplyScanSel;
 
 // A visit that did not stay on this page starts at the category list.
 void SupplyScanFilterFreshEntry();
@@ -130,7 +129,6 @@ void SupplyScanMenuPaintBundle(Line line, Rule rule, Footer footerNav, PageNav p
 		for (int digit = 1; digit <= kMenuItemsPerPage; ++digit) {
 			const SupplyScanMenuItem* item = SupplyScanMenuItemAt(g_menuSub, digit);
 			if (!item) break;
-			const int index = g_menuSub * kMenuItemsPerPage + digit - 1;
 			COLORREF color = cText;
 			COLORREF swatch = CLR_INVALID;
 			buf[0] = 0;
@@ -141,15 +139,15 @@ void SupplyScanMenuPaintBundle(Line line, Rule rule, Footer footerNav, PageNav p
 				break;
 			case SupplyScanMenuAction::AdjustRadius:
 				swprintf_s(buf, 192, UiText(item->id, item->text), g_supplyScanRadius);
-				color = MenuAdjustLabel(buf, _countof(buf), g_supplyScanSel == index, cAdjust);
+				color = MenuChoiceLabel(buf, _countof(buf), digit, cAdjust);
 				break;
 			case SupplyScanMenuAction::AdjustHold:
 				swprintf_s(buf, 192, UiText(item->id, item->text), g_supplyScanHoldSec);
-				color = MenuAdjustLabel(buf, _countof(buf), g_supplyScanSel == index, cAdjust);
+				color = MenuChoiceLabel(buf, _countof(buf), digit, cAdjust);
 				break;
 			case SupplyScanMenuAction::AdjustLimit:
 				swprintf_s(buf, 192, UiText(item->id, item->text), g_supplyScanSlotLimit);
-				color = MenuAdjustLabel(buf, _countof(buf), g_supplyScanSel == index, cAdjust);
+				color = MenuChoiceLabel(buf, _countof(buf), digit, cAdjust);
 				break;
 			case SupplyScanMenuAction::ColorHealth:
 			case SupplyScanMenuAction::ColorAmmo:
@@ -158,7 +156,7 @@ void SupplyScanMenuPaintBundle(Line line, Rule rule, Footer footerNav, PageNav p
 				const int which = (int)item->action - (int)SupplyScanMenuAction::ColorHealth;
 				swprintf_s(buf, 192, UiText(item->id, item->text), AcidOutlineColorName(g_supplyScanColor[which]));
 				swatch = AcidOutlineColorRgb(g_supplyScanColor[which]);
-				color = MenuAdjustLabel(buf, _countof(buf), g_supplyScanSel == index, cAdjust);
+				color = MenuChoiceLabel(buf, _countof(buf), digit, cAdjust);
 				break;
 			}
 			case SupplyScanMenuAction::ToggleSound:

@@ -678,16 +678,11 @@ bool MemoryHudMenuKey(int digit) {
 		g_memoryHudOffY = 168;
 		break;
 	case MemoryHudMenuAction::ToggleTexture:
-		g_memoryHudTexture = !g_memoryHudTexture;
-		break;
+		return MenuSelectChoice(digit);
 	case MemoryHudMenuAction::CycleStyle:
-		g_memoryHudStyle = g_memoryHudStyle ? 0 : 1;
-		break;
+		return MenuSelectChoice(digit);
 	case MemoryHudMenuAction::CycleInfo:
-		g_memoryHudInfo = g_memoryHudInfo ? 0 : 1;
-		MemoryHudBumpSample();
-		if (!g_memoryHudInfo) MemoryHudSetScanWanted(false);
-		break;
+		return MenuSelectChoice(digit);
 	default:
 		return false;
 	}
@@ -702,6 +697,24 @@ bool MemoryHudMenuKey(int digit) {
 
 bool MemoryHudMenuAdjust(int dir) {
 	if (g_menuPage != kMenuPageMemoryHud) return false;
+	const auto* selected = MenuRowAt(kMemoryHudMenuItems, g_menuSub, MenuChoiceDigit());
+	if (selected && selected->action == MemoryHudMenuAction::CycleInfo) {
+		g_memoryHudInfo = g_memoryHudInfo ? 0 : 1;
+		MemoryHudBumpSample();
+		if (!g_memoryHudInfo) MemoryHudSetScanWanted(false);
+		SaveSettings();
+		return true;
+	}
+	if (selected && selected->action == MemoryHudMenuAction::CycleStyle) {
+		g_memoryHudStyle = g_memoryHudStyle ? 0 : 1;
+		SaveSettings();
+		return true;
+	}
+	if (selected && selected->action == MemoryHudMenuAction::ToggleTexture) {
+		g_memoryHudTexture = !g_memoryHudTexture;
+		SaveSettings();
+		return true;
+	}
 	if (MenuFontAdjustHeld()) {
 		g_memoryHudFont = ClampAdd(g_memoryHudFont, dir * kHudFontStep, kHudFontMin, kHudFontMax);
 		g_memoryHudLayoutFont = g_memoryHudFont;

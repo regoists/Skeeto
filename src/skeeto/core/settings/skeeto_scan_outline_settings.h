@@ -26,7 +26,6 @@ extern int g_interactScanRadius;
 extern int g_interactScanHoldSec;
 extern int g_interactScanColor;
 extern unsigned g_interactScanCat;
-extern int g_interactScanSel;
 extern int g_campaignTankBodyColor;
 extern int g_campaignTankPropColor;
 extern int g_campaignWitchColor;

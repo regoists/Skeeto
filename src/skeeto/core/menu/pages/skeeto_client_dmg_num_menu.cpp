@@ -20,13 +20,9 @@ static bool ClientDmgNumMenuKeyImpl(int digit) {
 		break;
 	case ClientDmgNumMenuAction::CycleSize:
 	case ClientDmgNumMenuAction::CycleMotion:
-		return MenuSelectChoice(digit);
 	case ClientDmgNumMenuAction::CycleCritThresh:
-		g_optClientDmgCritThresh = (g_optClientDmgCritThresh + 1) % kDmgCritThreshN;
-		break;
 	case ClientDmgNumMenuAction::CycleCritThresh2:
-		g_optClientDmgCritThresh2 = (g_optClientDmgCritThresh2 + 1) % kDmgCritThresh2N;
-		break;
+		return MenuSelectChoice(digit);
 	default:
 		return false;
 	}
@@ -39,7 +35,13 @@ static bool ClientDmgNumMenuAdjustImpl(int dir) {
 	if (g_menuPage != kMenuPageClientDmgNum) return false;
 	const auto* item = MenuRowAt(kClientDmgNumMenuItems, g_menuSub, MenuChoiceDigit());
 	if (!item) return true;
-	if (item->action == ClientDmgNumMenuAction::CycleSize) {
+	if (item->action == ClientDmgNumMenuAction::CycleCritThresh) {
+		g_optClientDmgCritThresh = (g_optClientDmgCritThresh + dir + kDmgCritThreshN) % kDmgCritThreshN;
+		SaveSettings();
+	} else if (item->action == ClientDmgNumMenuAction::CycleCritThresh2) {
+		g_optClientDmgCritThresh2 = (g_optClientDmgCritThresh2 + dir + kDmgCritThresh2N) % kDmgCritThresh2N;
+		SaveSettings();
+	} else if (item->action == ClientDmgNumMenuAction::CycleSize) {
 		if (ClientDmgNumCycleSize(dir)) SaveSettings();
 	} else if (item->action == ClientDmgNumMenuAction::CycleMotion) {
 		g_dmgNumMotion = static_cast<DmgNumMotion>(MenuCycleWrap(static_cast<int>(g_dmgNumMotion),

@@ -7,7 +7,6 @@ void LogClose();
 extern bool g_debugLogLaunch;
 extern bool g_optDebugLog;
 
-extern int g_viewRollAdjSel;
 inline constexpr int kDissMsStep = 50;
 
 void MemoryHudRequestManualClear();

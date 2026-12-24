@@ -252,5 +252,4 @@ void MenuNavigate(int page, int sub, int navSelection, int anchor) {
 	if (MenuPositionEditing()) MenuSetPositionEditing(false);
 	MenuClearChoice();
 	if (anchor != kMenuAnchorKeep) MenuDiscoverySetAnchor(anchor);
-	if (page == kMenuPageViewModel) ViewModelMenuSyncSubPage(sub);
 }

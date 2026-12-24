@@ -22,7 +22,7 @@ LastMusicMenuState LastMusicMenuOptions();
 const wchar_t* LastMusicModeName(int mode);
 void LastMusicBeginMenu();
 // True when the action changed a saved setting.
-bool LastMusicApplyMenuAction(LastMusicMenuAction action);
+bool LastMusicApplyMenuAction(LastMusicMenuAction action, int direction = 0);
 void LastMusicAdjustSelected(int direction);
 void LastMusicAdjustVolume(int delta);
 void LastMusicResetVolume();

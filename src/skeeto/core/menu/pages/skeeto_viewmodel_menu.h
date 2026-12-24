@@ -37,7 +37,6 @@ void ViewModelMenuPaint(Line line, Rule rule, Footer footer, Pager pageNav, COLO
 		const ViewModelMenuItem* item = ViewModelMenuItemAt(g_menuSub, digit);
 		if (!item) break;
 		const wchar_t* label = UiText(item->label, item->fallback);
-		const bool selected = ViewModelMenuSelected() == item->action;
 		COLORREF rowColor = cText;
 		bool numeric = true;
 		float value = 0;
@@ -83,8 +82,8 @@ void ViewModelMenuPaint(Line line, Rule rule, Footer footer, Pager pageNav, COLO
 			break;
 		}
 		if (numeric) {
-			swprintf_s(buf, 192, UiText(UiId::ViewModelAxisFormat, L"[%d] %s%s %.4f  -/+ 调节"),
-				digit, selected ? L"> " : L"", label, value);
+			swprintf_s(buf, 192, UiText(UiId::ViewModelAxisFormat, L"[%d] %s %.4f"), digit, label, value);
+			MenuChoiceLabel(buf, _countof(buf), digit, cAdjust);
 			const bool step = item->action == ViewModelMenuAction::MoveStep || item->action == ViewModelMenuAction::AngleStep;
 			rowColor = !pose && !step ? cMuted : cAdjust;
 		}
@@ -92,9 +91,9 @@ void ViewModelMenuPaint(Line line, Rule rule, Footer footer, Pager pageNav, COLO
 		y += lh;
 	}
 	y = SurfWrapDesign(y, cHint, UiText(UiId::ViewModelEditHint,
-		L"按数字选择调整项，-/+ 调整，按住连续调整；Shift 精细调整。X 左右，Y 前后，Z 上下。模型缩放为整个第一人称手和枪，1.0 为原大小。"), MenuHintGap());
+		L"按数字选中或取消，-/+ 调整，按住连续调整；Shift 精细调整。X 左右，Y 前后，Z 上下。模型缩放为整个第一人称手和枪，1.0 为原大小。"), MenuHintGap());
 	y = SurfWrapDesign(y, cHint, UiText(UiId::ViewModelSaveHint,
-		L"调整实时预览并自动保存，无需手动保存。各模型分别设置，关闭恢复原版或 L4N 的持枪位置。步长选中后再按数字轮换。缩放不改变第三人称或别人看到的样子。"), MenuHintGap());
+		L"调整实时预览并自动保存，无需手动保存。各模型分别设置，关闭恢复原版或 L4N 的持枪位置。步长用 - / + 双向切换档位，Shift 微调。缩放不改变第三人称或别人看到的样子。"), MenuHintGap());
 	const wchar_t* status = ViewModelStatusText();
 	if (status && status[0]) y = SurfWrapDesign(y, cMuted, status, MenuHintGap());
 	footer();

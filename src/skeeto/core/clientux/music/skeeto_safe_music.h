@@ -22,7 +22,7 @@ int SafeMusicCatalogEntryCount();
 const char* SafeMusicSelectedTrack();
 void SafeMusicSelectTrack(int index);
 // True when the action changed a saved setting.
-bool SafeMusicApplyMenuAction(SafeMusicMenuAction action);
+bool SafeMusicApplyMenuAction(SafeMusicMenuAction action, int direction = 0);
 void SafeMusicLeaveMenu();
 int* SafeMusicVolumePtr();
 void SafeMusicAdjustVolume(int delta);

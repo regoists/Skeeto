@@ -681,7 +681,6 @@ DWORD g_chargerChargeUntil[65]{}; // event-driven Level window; no entity pollin
 // local_director_* / local_debug_* → skeeto_listen_local_settings.*
 // Client UX (works on listen + remote; pure client draw).
 // campaign_*_outline* / interact_scan_* / client_alarm_car_glow_* → skeeto_scan_outline_settings.*
-int g_interactScanSel = 0;
 #include "shared/skeeto_render_effects.h"
 // DissCiHurtNote — skeeto_corpse_dissolve.h
 // client_infected_hp / client_dmg_* / client_force_* / client_disable_* → skeeto_client_visual_settings.*
@@ -708,7 +707,6 @@ bool g_optClientDspOff = false;  // sub-option of it: also force dsp_off 1
 // g_optLocalViewRoll → skeeto_listen_local_settings.*
 // supply_scan_* settings → skeeto_scan_outline_settings.*
 // local_view_roll_* → skeeto_listen_local_settings.*
-int g_viewRollAdjSel = 0;             // setup page -/+: 0 angle, 1 threshold
 // Edit-keys list Skeeto section (菜单样式第 2 页 [3])。特例：默认开（INI 无此键即开）。
 // g_optKbListSection -> skeeto_menu_shell_settings.*
 // survivor_glow_* / glow_* → skeeto_glow_settings.*

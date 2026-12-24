@@ -80,6 +80,11 @@ void ClientDmgNumMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle,
 				rowColor = cMuted;
 				break;
 			}
+			const auto action = kClientDmgNumMenuItems[i].action;
+			if (action == ClientDmgNumMenuAction::CycleCritThresh || action == ClientDmgNumMenuAction::CycleCritThresh2)
+				rowColor = MenuChoiceLabel(buf, _countof(buf), digit, cAdjust);
+			else if (action == ClientDmgNumMenuAction::CycleSize || action == ClientDmgNumMenuAction::CycleMotion)
+				rowColor = MenuShortcutLabel(buf, _countof(buf), digit, cAdjust);
 			MenuRenumberItem(buf, _countof(buf), digit);
 			line(y, rowColor, buf);
 			y += lh + 4;

@@ -73,6 +73,7 @@ void HitFeedbackMenuPaint(Line line, Rule rule, Footer footer, PageNav pageNav,
 			toggle(label, g_optSound, color);
 			break;
 		case HitFeedbackMenuAction::ToggleInterruptSound:
+			choice = true;
 			swprintf_s(buf, _countof(buf), label, g_optFeedbackInterruptSound
 				? UiText(UiId::FeedbackSoundInterrupt, L"打断播放")
 				: UiText(UiId::FeedbackSoundOverlap, L"叠加播放"));
@@ -113,6 +114,7 @@ void HitFeedbackMenuPaint(Line line, Rule rule, Footer footer, PageNav pageNav,
 			hint = UiText(UiId::FeedbackHeadHitHint, L"    需要素材包配置 hit_head。本地服优先使用服务端命中部位，远端使用客户端估算。");
 			break;
 		case HitFeedbackMenuAction::CycleBossHitTrigger:
+			choice = true;
 			swprintf_s(buf, _countof(buf), label,
 				g_optBossHitActiveOnly ? UiText(UiId::BossHitRecentAttack, L"近期攻击 + 伤害") : UiText(UiId::BossHitAnyDamage, L"造成伤害"));
 			hint = UiText(UiId::BossHitTriggerHint,
@@ -128,6 +130,7 @@ void HitFeedbackMenuPaint(Line line, Rule rule, Footer footer, PageNav pageNav,
 			break;
 		case HitFeedbackMenuAction::ToggleSpecialVisual:
 		case HitFeedbackMenuAction::ToggleSpecialSound: {
+			choice = true;
 			const bool visual = item->action == HitFeedbackMenuAction::ToggleSpecialVisual;
 			const bool separate = visual ? g_optSiVisual : g_optSiSound;
 			swprintf_s(buf, _countof(buf), label,

@@ -50,13 +50,7 @@ bool ClientFeatureHubMenuKey(int digit) {
 			Log("menu: clientSilentSiProximity=%d", g_optClientSilentSiProximity ? 1 : 0);
 			break;
 		case SilentSiMenuAction::CycleSource:
-			g_optClientSilentSiSource = (g_optClientSilentSiSource + 1) % 2;
-			SilentSiMenuInvalidatePrepared();
-			SilentSiPrepareSounds();
-			if (g_optClientSilentSi && EngInGame())
-				SilentSiMenuScheduleTestIfInGame();
-			Log("menu: clientSilentSiSource=%d", g_optClientSilentSiSource);
-			break;
+			return MenuSelectChoice(digit);
 		default:
 			return true;
 		}
@@ -133,18 +127,8 @@ bool ClientFeatureHubMenuKey(int digit) {
 		}
 		const ParryFlashMenuItem* item = ParryFlashMenuItemAt(g_menuSub, digit);
 		if (!item) return true;
-		if (item->action == ParryFlashMenuAction::CycleSound) {
-			ParrySoundCycle();
-			SaveSettings();
-			EngClientCmd("play buttons/button14");
-			return true;
-		}
-		if (item->action == ParryFlashMenuAction::CycleFlashDuration) {
-			g_parryFlashDurationTenths = g_parryFlashDurationTenths == 6 ? 1 : g_parryFlashDurationTenths + 1;
-			SaveSettings();
-			EngClientCmd("play buttons/button14");
-			return true;
-		}
+		if (item->action == ParryFlashMenuAction::CycleSound) return MenuSelectChoice(digit);
+		if (item->action == ParryFlashMenuAction::CycleFlashDuration) return MenuSelectChoice(digit);
 		bool* value = ParryFlashMenuValue(item->action);
 		if (!value) return true;
 		*value = !*value;
@@ -173,15 +157,11 @@ bool ClientFeatureHubMenuKey(int digit) {
 			if (!g_optClientThrowLand) g_throwLandReset.store(true, std::memory_order_relaxed);
 			break;
 		case ThrowLandMenuAction::CycleStyle:
-			g_throwLandStyle = (g_throwLandStyle + 1) % kThrowStyleCount;
-			break;
+			return MenuSelectChoice(digit);
 		case ThrowLandMenuAction::CycleRefreshRate:
-			g_throwLandHz = ThrowLandCycleRefreshHz(g_throwLandHz);
-			break;
+			return MenuSelectChoice(digit);
 		case ThrowLandMenuAction::CycleShowMode:
-			g_throwLandOnAttack = !g_throwLandOnAttack;
-			g_throwLandReset.store(true, std::memory_order_relaxed);
-			break;
+			return MenuSelectChoice(digit);
 		default:
 			return true;
 		}
@@ -202,18 +182,9 @@ bool WorldHudPagesMenuKey(int digit) {
 			return true;
 		}
 		if (notice.item && digit != 1) {
-			if (g_menuPage == kMenuPageWorldInteraction && digit == 2) {
-				g_worldInteractionStyle = interaction_hud::NextStyle(g_worldInteractionStyle);
-				SaveSettings();
-				EngClientCmd("play buttons/button14");
-				return true;
-			}
-			const auto badge = WorldNoticeMenuStyleBadge(g_menuPage, digit);
-			if (badge != WorldNoticeBadge::Count) {
-				g_worldNoticeTextureStyles ^= WorldNoticeBadgeBit(badge);
-				SaveSettings();
-				EngClientCmd("play buttons/button14");
-			}
+			if ((g_menuPage == kMenuPageWorldInteraction && digit == 2)
+				|| WorldNoticeMenuStyleBadge(g_menuPage, digit) != WorldNoticeBadge::Count)
+				return MenuSelectChoice(digit);
 			return true;
 		}
 		const WorldHudMenuItem* item = notice.item ? notice.item : WorldHudMenuItemAt(g_menuSub, digit);
@@ -372,8 +343,7 @@ bool WorldHudPagesMenuKey(int digit) {
 			if (!g_optStaggerHud) StaggerHudClear();
 			break;
 		case StaggerHudMenuAction::CycleStyle:
-			g_staggerHudStyle = (g_staggerHudStyle + 1) % 2;
-			break;
+			return MenuSelectChoice(digit);
 		default:
 			return true;
 		}
@@ -434,3 +404,61 @@ bool WorldHudPagesMenuKey(int digit) {
 	return false;
 }
 
+
+bool ClientFeatureHubMenuAdjust(int dir) {
+	const int digit = MenuChoiceDigit();
+	if (!digit) return false;
+	if (g_menuPage == kMenuPageSilentSi) {
+		const auto* item = MenuRowAt(kSilentSiMenuItems, g_menuSub, digit);
+		if (!item || item->action != SilentSiMenuAction::CycleSource) return false;
+		g_optClientSilentSiSource = (g_optClientSilentSiSource + 1) % 2;
+		SilentSiMenuInvalidatePrepared();
+		SilentSiPrepareSounds();
+		if (g_optClientSilentSi && EngInGame())
+			SilentSiMenuScheduleTestIfInGame();
+		Log("menu: clientSilentSiSource=%d", g_optClientSilentSiSource);
+	} else if (g_menuPage == kMenuPageThrowLand) {
+		const auto* item = MenuRowAt(kThrowLandMenuItems, g_menuSub, digit);
+		if (!item) return false;
+		switch (item->action) {
+		case ThrowLandMenuAction::CycleStyle:
+			g_throwLandStyle = MenuCycleWrap(g_throwLandStyle, 0, kThrowStyleCount - 1, dir);
+			break;
+		case ThrowLandMenuAction::CycleRefreshRate:
+			g_throwLandHz = ThrowLandCycleRefreshHz(g_throwLandHz, dir);
+			break;
+		case ThrowLandMenuAction::CycleShowMode:
+			g_throwLandOnAttack = !g_throwLandOnAttack;
+			g_throwLandReset.store(true, std::memory_order_relaxed);
+			break;
+		default: return false;
+		}
+	} else if (g_menuPage == kMenuPageParryFlash) {
+		const auto* item = ParryFlashMenuItemAt(g_menuSub, digit);
+		if (!item) return false;
+		if (item->action == ParryFlashMenuAction::CycleSound) ParrySoundCycle(dir);
+		else if (item->action == ParryFlashMenuAction::CycleFlashDuration)
+			g_parryFlashDurationTenths = MenuCycleWrap(g_parryFlashDurationTenths, 1, 6, dir);
+		else return false;
+	} else return false;
+	SaveSettings();
+	return true;
+}
+
+bool WorldHudPagesMenuAdjust(int dir) {
+	const int digit = MenuChoiceDigit();
+	if (!digit) return false;
+	if (g_menuPage == kMenuPageStaggerHud) {
+		const auto* item = MenuRowAt(kStaggerHudMenuItems, g_menuSub, digit);
+		if (!item || item->action != StaggerHudMenuAction::CycleStyle) return false;
+		g_staggerHudStyle = !g_staggerHudStyle;
+	} else if (g_menuPage == kMenuPageWorldInteraction && digit == 2) {
+		g_worldInteractionStyle = interaction_hud::NextStyle(g_worldInteractionStyle, dir);
+	} else {
+		const auto badge = WorldNoticeMenuStyleBadge(g_menuPage, digit);
+		if (badge == WorldNoticeBadge::Count) return false;
+		g_worldNoticeTextureStyles ^= WorldNoticeBadgeBit(badge);
+	}
+	SaveSettings();
+	return true;
+}

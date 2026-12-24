@@ -439,11 +439,9 @@ bool NetGraphHudMenuKey(int digit) {
 		if (!g_optNetGraphHud) NetGraphHudClearSample();
 		break;
 	case NetGraphHudMenuAction::ToggleTexture:
-		g_netGraphHudTexture = !g_netGraphHudTexture;
-		break;
+		return MenuSelectChoice(digit);
 	case NetGraphHudMenuAction::CycleDetail:
-		g_netGraphHudDetail = g_netGraphHudDetail ? 0 : 1;
-		break;
+		return MenuSelectChoice(digit);
 	case NetGraphHudMenuAction::AdjustScale:
 		return MenuSelectChoice(digit);
 	case NetGraphHudMenuAction::ResetPosition:
@@ -466,6 +464,17 @@ bool NetGraphHudMenuKey(int digit) {
 
 bool NetGraphHudMenuAdjust(int dir) {
 	if (g_menuPage != kMenuPageNetGraphHud) return false;
+	const auto* selected = MenuRowAt(kNetGraphHudMenuItems, g_menuSub, MenuChoiceDigit());
+	if (selected && selected->action == NetGraphHudMenuAction::CycleDetail) {
+		g_netGraphHudDetail = g_netGraphHudDetail ? 0 : 1;
+		SaveSettings();
+		return true;
+	}
+	if (selected && selected->action == NetGraphHudMenuAction::ToggleTexture) {
+		g_netGraphHudTexture = !g_netGraphHudTexture;
+		SaveSettings();
+		return true;
+	}
 	if (MenuFontAdjustHeld()) {
 		g_netGraphHudFont = ClampAdd(g_netGraphHudFont, dir * kHudFontStep, kHudFontMin, kHudFontMax);
 		g_netGraphHudLayoutFont = g_netGraphHudFont;

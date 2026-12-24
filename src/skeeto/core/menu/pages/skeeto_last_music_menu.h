@@ -44,13 +44,15 @@ for (int i = MenuRowBegin(kLastMusicMenuItems, g_menuSub); i < MenuRowEnd(kLastM
 		break;
 	case LastMusicMenuAction::CycleMode:
 		swprintf_s(buf, 192, UiText(UiId::LastMusicMode, L"[2] 触发模式 【%s】"), LastMusicModeName(music.mode));
+		rowColor = MenuChoiceLabel(buf, _countof(buf), digit, cAdjust);
 		break;
 	case LastMusicMenuAction::AdjustVolume:
 		swprintf_s(buf, 192, UiText(UiId::LastMusicVolume, L"[3] 独立音量 【%d%%】 - / + 调节"), music.volume);
-		rowColor = cAdjust;
+		rowColor = MenuShortcutLabel(buf, _countof(buf), digit, cAdjust);
 		break;
 	case LastMusicMenuAction::CycleVolumeStep:
 		swprintf_s(buf, 192, UiText(UiId::LastMusicStep, L"[4] 音量步进 【%d%%】（1 / 5 / 10 / 20）"), music.volumeStep);
+		rowColor = MenuChoiceLabel(buf, _countof(buf), digit, cAdjust);
 		break;
 	case LastMusicMenuAction::RescanTrack:
 		wcsncpy_s(buf, _countof(buf), UiText(UiId::LastMusicReload, L"[5] 重新扫描指定音轨"), _TRUNCATE);
@@ -65,11 +67,11 @@ for (int i = MenuRowBegin(kLastMusicMenuItems, g_menuSub); i < MenuRowEnd(kLastM
 		break;
 	case LastMusicMenuAction::SelectNoticeSize:
 		swprintf_s(buf, 192, UiText(UiId::LastMusicNoticeSize, L"[8] 提示大小 【%d%%】 - / + 调节"), music.noticeScale);
-		rowColor = cAdjust;
+		rowColor = MenuShortcutLabel(buf, _countof(buf), digit, cAdjust);
 		break;
 	case LastMusicMenuAction::SelectNoticePosition:
 		wcsncpy_s(buf, _countof(buf), UiText(UiId::LastMusicNoticePos, L"[9] 提示位置：方向键移动，Shift 加速；再按 9 重置"), _TRUNCATE);
-		rowColor = music.adjustSelection == 2 ? cAdjust : cText;
+		rowColor = !MenuChoiceDigit() && music.adjustSelection == 2 ? cAdjust : cText;
 		break;
 	default:
 		buf[0] = L'\0';

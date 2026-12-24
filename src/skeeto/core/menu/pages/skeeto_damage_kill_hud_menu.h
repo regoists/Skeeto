@@ -55,7 +55,7 @@ void DamageKillHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF title,
                 : UiText(UiId::ScriptDamageKillSeparate, L"单独显示");
             swprintf_s(row, L"[%d] %s %s", MenuRowDigit(i), UiText(item.id, item.text), style);
             MenuRenumberItem(row, _countof(row), MenuRowDigit(i));
-            line(y, text, row);
+            line(y, MenuChoiceLabel(row, _countof(row), MenuRowDigit(i), adjust), row);
             if (g_damageKillHud.cumulative) {
                 y = SurfWrapDesign(y + MenuDesignLineH(), hint, UiText(UiId::ScriptDamageKillCumulativeHint,
                     L"    同一目标每次命中后 1 秒内再命中，伤害继续累计。不同目标分开计算。"), MenuHintGap());

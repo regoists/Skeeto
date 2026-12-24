@@ -351,6 +351,7 @@ for (int i = MenuRowBegin(kRouteProgressHudMenuItems, g_menuSub); i < MenuRowEnd
 	case RouteProgressHudMenuAction::CycleMode:
 		swprintf_s(buf, 192, UiText(UiId::ProgressDisplayMode, L"[4] 显示模式 [%s]"),
 			g_routeProgressMode == 1 ? UiText(UiId::ProgressModeLive, L"实时常驻") : UiText(UiId::ProgressModeThreshold, L"阶段提示"));
+		rowColor = MenuChoiceLabel(buf, _countof(buf), digit, cAdjust);
 		break;
 	default:
 		buf[0] = L'\0';
@@ -372,4 +373,5 @@ footerNav();
 }
 
 bool RouteProgressHudMenuKey(int digit);
+bool RouteProgressHudMenuAdjust(int dir);
 

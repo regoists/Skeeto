@@ -44,11 +44,10 @@ static constexpr CfFeedbackMenuItem kCfFeedbackMenuItems[] = {
 };
 static_assert((18 + kMenuItemsPerPage - 1) / kMenuItemsPerPage == 2, "CF feedback menu must be 2 pages");
 
-// 数字键直接触发：模式/目标循环、防化服开关、预览、重置；其余数值项选中后左右键调整。
+// Only switches and explicit actions run immediately.
 static constexpr bool CfFeedbackImmediateAction(CfFeedbackMenuAction action) {
 	return action == CfFeedbackMenuAction::Enabled
 		|| action == CfFeedbackMenuAction::Mode
-		|| action == CfFeedbackMenuAction::Scope
 		|| action == CfFeedbackMenuAction::Defense
 		|| action == CfFeedbackMenuAction::Preview
 		|| action == CfFeedbackMenuAction::Reset;

@@ -17,8 +17,14 @@
 
 bool InteractScanMenuAdjust(int direction) {
 	if (g_menuPage != kMenuPageInteractScan) return false;
-	const InteractScanMenuItem* item = InteractScanMenuItemAt(g_interactScanSel / kMenuItemsPerPage, g_interactScanSel % kMenuItemsPerPage + 1);
-	if (!item || !InteractScanAdjustable(item->action)) return true;
+	const InteractScanMenuItem* item = InteractScanMenuItemAt(g_menuSub, MenuChoiceDigit());
+	if (!item) return true;
+	if (item->action == InteractScanMenuAction::CycleColor) {
+		g_interactScanColor = MenuCycleWrap(g_interactScanColor, 0, kAcidOutlineColorCount - 1, direction);
+		SaveSettings();
+		return true;
+	}
+	if (!InteractScanAdjustable(item->action)) return true;
 	if (item->action == InteractScanMenuAction::AdjustRadius) {
 		const int next = ClampAdd(g_interactScanRadius, direction * 200, 400, 3200);
 		if (next == g_interactScanRadius) return true;
@@ -56,19 +62,14 @@ bool InteractScanMenuKey(int digit) {
 	}
 	const InteractScanMenuItem* item = InteractScanMenuItemAt(g_menuSub, digit);
 	if (!item) return true;
-	if (InteractScanAdjustable(item->action)) {
-		g_interactScanSel = g_menuSub * kMenuItemsPerPage + digit - 1;
-		EngClientCmd("play buttons/button14");
-		return true;
-	}
+	if (InteractScanAdjustable(item->action)) return MenuSelectChoice(digit);
 	switch (item->action) {
 	case InteractScanMenuAction::Toggle:
 		g_optInteractScan = !g_optInteractScan;
 		if (!g_optInteractScan) g_interactScanRelease = true;
 		break;
 	case InteractScanMenuAction::CycleColor:
-		g_interactScanColor = (AcidOutlineNormColor(g_interactScanColor) + 1) % kAcidOutlineColorCount;
-		break;
+		return MenuSelectChoice(digit);
 	case InteractScanMenuAction::OpenFilter:
 		MenuNavigate(kMenuPageInteractScanFilter);
 		EngClientCmd("play buttons/button14");
@@ -83,7 +84,9 @@ bool InteractScanMenuKey(int digit) {
 
 static void MenuAdjustViewRoll(int delta) {
 	if (!g_menuVisible || g_menuPage != kMenuPageViewRollSetup) return;
-	if (g_viewRollAdjSel == 1) {
+	const auto* selected = ViewRollMenuItemAt(g_menuSub, MenuChoiceDigit());
+	if (!selected) return;
+	if (selected->action == ViewRollMenuAction::SelectSpeed) {
 		g_optLocalViewRollSpeed += delta * 10;
 		ClampLocalViewRollSpeed();
 		Log("menu: localViewRollSpeed=%d on=%d", g_optLocalViewRollSpeed, g_optLocalViewRoll ? 1 : 0);
@@ -110,24 +113,60 @@ static void MenuAdjustDissolveMs(int delta) {
 }
 
 bool ClientUxScanMenuAdjust(int direction) {
+	const int digit = MenuChoiceDigit();
+	if (!digit) return false;
 	if (g_menuPage == kMenuPageViewRollSetup) {
 		MenuAdjustViewRoll(direction);
 		return true;
 	}
 	if (g_menuPage == kMenuPageAcidOutlineSetup) {
-		MenuCycleAcidOutlineRadius(direction);
+		const auto* item = AcidOutlineMenuItemAt(g_menuSub, digit);
+		if (!item) return false;
+		switch (item->action) {
+		case AcidOutlineMenuAction::CycleRadius: MenuCycleAcidOutlineRadius(direction); break;
+		case AcidOutlineMenuAction::CycleWidth: MenuCycleAcidOutlineWidth(direction); break;
+		case AcidOutlineMenuAction::CycleColor: MenuCycleAcidOutlineColor(direction); break;
+		default: return false;
+		}
 		return true;
 	}
 	if (g_menuPage == kMenuPageAlarmCarGlow) {
-		MenuCycleAlarmCarGlowRange(direction);
-		SaveSettings();
-		return true;
-	}
-	if (g_menuPage == kMenuPageDissolveSetup) {
-		MenuAdjustDissolveMs(direction * kDissMsStep);
-		return true;
-	}
-	return false;
+		const auto* item = AlarmCarGlowMenuItemAt(g_menuSub, digit);
+		if (!item) return false;
+		if (item->action == AlarmCarGlowMenuAction::CycleColor) MenuCycleAlarmCarGlowColor(direction);
+		else if (item->action == AlarmCarGlowMenuAction::CycleRange) MenuCycleAlarmCarGlowRange(direction);
+		else return false;
+	} else if (g_menuPage == kMenuPageCampaignOutline) {
+		const auto* item = MenuRowAt(kCampaignOutlineMenuItems, g_menuSub, digit);
+		if (!item) return false;
+		static constexpr int ranges[] = {600, 1000, 1500, 2000};
+		switch (item->action) {
+		case CampaignOutlineMenuAction::TankBodyColor:
+			g_campaignTankBodyColor = MenuCycleWrap(g_campaignTankBodyColor, 0, kAcidOutlineColorCount - 1, direction);
+			break;
+		case CampaignOutlineMenuAction::CarColor:
+			g_campaignTankPropColor = MenuCycleWrap(g_campaignTankPropColor, 0, kAcidOutlineColorCount - 1, direction);
+			break;
+		case CampaignOutlineMenuAction::WitchColor:
+			g_campaignWitchColor = MenuCycleWrap(g_campaignWitchColor, 0, kAcidOutlineColorCount - 1, direction);
+			break;
+		case CampaignOutlineMenuAction::Range:
+			g_campaignOutlineRange = MenuCycleValue(ranges, g_campaignOutlineRange, direction);
+			break;
+		default: return false;
+		}
+	} else if (g_menuPage == kMenuPageDissolveSetup) {
+		const auto* item = DissolveMenuItemAt(g_menuSub, digit);
+		if (!item) return false;
+		if (item->action == DissolveMenuAction::AdjustMs) {
+			MenuAdjustDissolveMs(direction * kDissMsStep);
+			return true;
+		}
+		if (item->action != DissolveMenuAction::CycleType) return false;
+		g_optClientDissolveType = MenuCycleWrap(g_optClientDissolveType, 0, 3, direction);
+	} else return false;
+	SaveSettings();
+	return true;
 }
 
 bool ClientUxScanMenuKey(int digit) {
@@ -145,11 +184,8 @@ bool ClientUxScanMenuKey(int digit) {
 			if (!g_optAlarmCarGlow) AlarmCarGlowClear(true);
 			break;
 		case AlarmCarGlowMenuAction::CycleRange:
-			MenuCycleAlarmCarGlowRange(+1);
-			break;
 		case AlarmCarGlowMenuAction::CycleColor:
-			MenuCycleAlarmCarGlowColor();
-			break;
+			return MenuSelectChoice(digit);
 		}
 		SaveSettings();
 		EngClientCmd("play buttons/button14");
@@ -172,11 +208,8 @@ bool ClientUxScanMenuKey(int digit) {
 				g_optLocalViewRoll ? 1 : 0, g_optLocalViewRollAngle, g_optLocalViewRollSpeed);
 			break;
 		case ViewRollMenuAction::SelectAngle:
-			g_viewRollAdjSel = 0;
-			break;
 		case ViewRollMenuAction::SelectSpeed:
-			g_viewRollAdjSel = 1;
-			break;
+			return MenuSelectChoice(digit);
 		}
 		MenuMarkDirty();
 		EngClientCmd("play buttons/button14");
@@ -194,12 +227,11 @@ bool ClientUxScanMenuKey(int digit) {
 		case CampaignOutlineMenuAction::Car: g_optCampaignTankPropOutline = !g_optCampaignTankPropOutline; break;
 		case CampaignOutlineMenuAction::Witch: g_optCampaignWitchOutline = !g_optCampaignWitchOutline; break;
 		case CampaignOutlineMenuAction::TankBody: g_optCampaignTankBodyOutline = !g_optCampaignTankBodyOutline; break;
-		case CampaignOutlineMenuAction::TankBodyColor: g_campaignTankBodyColor = (g_campaignTankBodyColor + 1) % kAcidOutlineColorCount; break;
-		case CampaignOutlineMenuAction::CarColor: g_campaignTankPropColor = (g_campaignTankPropColor + 1) % kAcidOutlineColorCount; break;
-		case CampaignOutlineMenuAction::WitchColor: g_campaignWitchColor = (g_campaignWitchColor + 1) % kAcidOutlineColorCount; break;
+		case CampaignOutlineMenuAction::TankBodyColor:
+		case CampaignOutlineMenuAction::CarColor:
+		case CampaignOutlineMenuAction::WitchColor:
 		case CampaignOutlineMenuAction::Range:
-			g_campaignOutlineRange = g_campaignOutlineRange == 600 ? 1000 : g_campaignOutlineRange == 1000 ? 1500 : g_campaignOutlineRange == 1500 ? 2000 : 600;
-			break;
+			return MenuSelectChoice(digit);
 		}
 		SaveSettings();
 		EngClientCmd("play buttons/button14");
@@ -221,14 +253,9 @@ bool ClientUxScanMenuKey(int digit) {
 			EngClientCmd("play buttons/button14");
 			return true;
 		case AcidOutlineMenuAction::CycleRadius:
-			MenuCycleAcidOutlineRadius(+1);
-			return true;
 		case AcidOutlineMenuAction::CycleWidth:
-			MenuCycleAcidOutlineWidth();
-			return true;
 		case AcidOutlineMenuAction::CycleColor:
-			MenuCycleAcidOutlineColor();
-			return true;
+			return MenuSelectChoice(digit);
 		}
 		return true;
 	}
@@ -262,11 +289,8 @@ bool ClientUxScanMenuKey(int digit) {
 			Log("menu: clientCorpseDissolveCi=%d", g_optClientCorpseDissolveCi ? 1 : 0);
 			break;
 		case DissolveMenuAction::CycleType:
-			g_optClientDissolveType = (g_optClientDissolveType + 1) % 4;
-			Log("menu: clientDissolveType=%d", g_optClientDissolveType);
-			break;
 		case DissolveMenuAction::AdjustMs:
-			return true;
+			return MenuSelectChoice(digit);
 		case DissolveMenuAction::ToggleRagClean:
 			g_optClientDissolveRagClean = !g_optClientDissolveRagClean;
 			if (!g_optClientDissolveRagClean) g_dissRagCleanNextAt = 0;

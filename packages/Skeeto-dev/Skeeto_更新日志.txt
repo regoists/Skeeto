@@ -8,6 +8,12 @@ Issues and pull requests are welcome. Join the community in maintaining and deve
 	Skeeto核心：
 新增：
 - 战斗增强与视听优化新增「爆炸闪光强度」，可分别调节榴弹、土制炸弹、丙烷罐、氧气瓶、爆炸油桶和汽油桶。默认均为 100%，无法区分来源时保留原版效果。
+修改：
+- 菜单搜索现在能找到分类音量总开关和步进、生涯档案刷新、TAB 与章节统计的面板样式、击杀列表、静态准星、缓存搬运和第三人称弹道修正页的设置项。
+- 菜单搜索支持更多 HUD、准星和视听设置。搜索人机角色名可定位到对应的改名选项。
+- 统一菜单中的数值和多值选项。按数字键选中，再用 - / + 调节数值或双向切换样式、颜色和模式。再按同一数字键取消选中。
+- 重新设计「设计哲学与愿景」页面，加入 Skeeto 标志、图标和入场动画，全部内容仍在一页内展示。
+- 击杀统计 HUD 的「显示样式」仍在第一页，「Tank 计数模式」回到第二页。左右方向键用于翻页；要移动位置时，进入「调整位置」。
 修复：
 - 修复自定义 ESC 菜单在原版面板销毁后恢复键盘输入时可能导致的闪退。
 - 修复重置队友 HUD 位置时可能打乱其他设置的问题。已经被打乱的项目需要重新重置一次。
@@ -37,20 +43,15 @@ Issues and pull requests are welcome. Join the community in maintaining and deve
 - 修复从搜索再次进入物资过滤时，会误改刚才打开的分类的问题。
 - 修复菜单失去焦点后，仍按住方向键会继续移动 HUD 的问题。松开并重新按下后才会继续移动。
 - 修复缓存搬运 HUD 的大小和字号快捷键无效，以及小地图设置页的空白数字键可能打开位置编辑的问题。
-- 击杀统计 HUD 的「显示样式」仍在第一页，「Tank 计数模式」回到第二页。左右方向键用于翻页；要移动位置时，进入「调整位置」。
-优化：
-- 菜单搜索现在能找到分类音量总开关和步进、生涯档案刷新、TAB 与章节统计的面板样式、击杀列表、静态准星、缓存搬运和第三人称弹道修正页的设置项。
-- 菜单搜索支持更多 HUD、准星和视听设置。搜索人机角色名可定位到对应的改名选项。
-- 调整 HUD 大小、字号、击杀统计模式和小地图样式时，按数字键选中，再用 - / + 调节。再次按同一数字键取消选中。
-- 重新设计「设计哲学与愿景」页面，加入 Skeeto 标志、图标和入场动画，全部内容仍在一页内展示。
 	Skeeto Core:
-Improved:
-- Menu search now finds the rows for the category volume switch and step, career data refresh, TAB and chapter-stats panel style, the kill feed, the static crosshair, cache offload and third-person aim correction.
-- Search now covers more HUD, crosshair and audiovisual settings. Search for a survivor by name to locate the corresponding bot rename option.
-- For HUD size, font size, kill counter mode and minimap style, press the number to select, then use - / + to adjust. Press the same number again to deselect.
-- Redesigned the Philosophy and Vision page with the Skeeto logo, icons and an entrance animation. Everything still fits on one page.
 Added:
 - Added Explosion Flash Intensity under Combat, audio and visuals. Adjust grenade launcher, pipe bomb, propane tank, oxygen tank, explosive barrel and gas can flashes separately. All default to 100%. Unidentified effects retain their original intensity.
+Changed:
+- Menu search now finds the rows for the category volume switch and step, career data refresh, TAB and chapter-stats panel style, the kill feed, the static crosshair, cache offload and third-person aim correction.
+- Search now covers more HUD, crosshair and audiovisual settings. Search for a survivor by name to locate the corresponding bot rename option.
+- Press a number to select a value, then use - / + to adjust it or cycle through styles, colors and modes in either direction. Press the same number again to deselect.
+- Redesigned the Philosophy and Vision page with the Skeeto logo, icons and an entrance animation. Everything still fits on one page.
+- The kill stats HUD keeps Display style on the first page and returns Tank count mode to the second page. Left/Right turns the page; enter Adjust position to move the HUD.
 Fixed:
 - Fixed a possible crash when the custom ESC menu restored keyboard input after the original panel was destroyed.
 - Fixed resetting teammate HUD positions possibly scrambling other settings. Settings already affected need to be reset once more.
@@ -80,7 +81,6 @@ Fixed:
 - Fixed searching for an item filter and opening the same result again changing the category that was opened last time.
 - Fixed a HUD continuing to move after the menu lost focus while an arrow key was still held. Movement resumes only after the key is released and pressed again.
 - Fixed the cache offload HUD size and font shortcuts, and prevented unused number keys in minimap settings from opening the position editor.
-- The kill stats HUD keeps Display style on the first page and returns Tank count mode to the second page. Left/Right turns the page; enter Adjust position to move the HUD.
 
 ## 2.3.3（2026-12-20）
 	Skeeto核心：

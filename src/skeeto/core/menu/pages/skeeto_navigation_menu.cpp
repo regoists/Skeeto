@@ -121,8 +121,7 @@ bool RouteProgressHudMenuKey(int digit) {
 		g_routeProgressSound = !g_routeProgressSound;
 		break;
 	case RouteProgressHudMenuAction::CycleMode:
-		g_routeProgressMode = g_routeProgressMode == 1 ? 0 : 1;
-		break;
+		return MenuSelectChoice(digit);
 	default:
 		return true;
 	}
@@ -131,3 +130,10 @@ bool RouteProgressHudMenuKey(int digit) {
 	return true;
 }
 
+bool RouteProgressHudMenuAdjust(int) {
+	const auto* item = MenuRowAt(kRouteProgressHudMenuItems, g_menuSub, MenuChoiceDigit());
+	if (!item || item->action != RouteProgressHudMenuAction::CycleMode) return false;
+	g_routeProgressMode = g_routeProgressMode == 1 ? 0 : 1;
+	SaveSettings();
+	return true;
+}

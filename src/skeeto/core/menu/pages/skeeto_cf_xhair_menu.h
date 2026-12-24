@@ -45,12 +45,10 @@ static constexpr CfXhairMenuItem kCfXhairMenuItems[] = {
 	{UiId::CfXhairReset,     L"[3] 重置 CF 动态准星参数",   CfXhairMenuAction::Reset},
 };
 
-// 数字键直接触发的动作（开关/循环/重置）；其余项进入选中后用左右键调整。
+// Only switches and explicit actions run immediately.
 static constexpr bool CfXhairImmediateAction(CfXhairMenuAction action) {
 	return action == CfXhairMenuAction::Toggle
-		|| action == CfXhairMenuAction::Style
 		|| action == CfXhairMenuAction::HitArt
-		|| action == CfXhairMenuAction::HitTime
 		|| action == CfXhairMenuAction::Reset;
 }
 static const CfXhairMenuItem* CfXhairMenuItemAt(int subpage, int digit) {

@@ -10,7 +10,6 @@ struct ViewModelSettings {
 	float angleStep = 1.f;
 
 	void AdjustStep(bool angle, int direction, bool fine);
-	void CycleStep(bool angle);
 };
 
 extern ViewModelSettings g_viewModelSettings;

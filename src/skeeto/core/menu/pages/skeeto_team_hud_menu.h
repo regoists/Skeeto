@@ -90,7 +90,7 @@ void TeamHealthMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, C
 			}
 			MenuRenumberItem(buf, _countof(buf), digit);
 			const auto action = kTeamHealthMenuItems[i].action;
-			if (action == TeamHealthMenuAction::CycleStyle || action == TeamHealthMenuAction::AdjustScale
+			if (action == TeamHealthMenuAction::CycleShow || action == TeamHealthMenuAction::CycleStyle || action == TeamHealthMenuAction::AdjustScale
 				|| action == TeamHealthMenuAction::AdjustFont
 				|| (g_teamHudShow != kTeamHudShowSelf && (action == TeamHealthMenuAction::CycleMoveTarget
 					|| action == TeamHealthMenuAction::CycleMaxOthers)))

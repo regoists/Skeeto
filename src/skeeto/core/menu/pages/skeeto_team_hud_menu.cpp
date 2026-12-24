@@ -41,7 +41,8 @@ static bool TeamHealthMenuKeyImpl(int digit, int dir) {
 			Log("menu: teamhud pos reset (incl self)");
 			break;
 		case TeamHealthMenuAction::CycleShow:
-			g_teamHudShow = MenuCycleWrap(g_teamHudShow, kTeamHudShowAll, kTeamHudShowSelf);
+			if (!dir) return MenuSelectChoice(digit);
+			g_teamHudShow = MenuCycleWrap(g_teamHudShow, kTeamHudShowAll, kTeamHudShowSelf, dir);
 			if (g_teamHudShow == kTeamHudShowSelf)
 				g_teamHudSel = kTeamHudSelSelf;
 			break;

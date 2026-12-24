@@ -22,8 +22,7 @@ bool MateAlertHudMenuKey(int digit) {
 		if (kind == 2 && !*opt && !g_optWorldRescue) WorldNoticeClearPinTrack();
 		break;
 	case MateAlertMenuAction::ToggleTexture:
-		g_mateAlertTexture[kind] = !g_mateAlertTexture[kind];
-		break;
+		return MenuSelectChoice(digit);
 	case MateAlertMenuAction::AdjustScale:
 		return MenuSelectChoice(digit);
 	case MateAlertMenuAction::ResetPosition:
@@ -44,6 +43,12 @@ bool MateAlertHudMenuAdjust(int dir) {
 	if (g_menuPage != kMenuPageMateLast && g_menuPage != kMenuPageMateLow && g_menuPage != kMenuPageMateSave)
 		return false;
 	const int kind = g_menuPage == kMenuPageMateLast ? 0 : (g_menuPage == kMenuPageMateLow ? 1 : 2);
+	const auto* selected = MenuRowAt(kMateAlertMenuItems, g_menuSub, MenuChoiceDigit());
+	if (selected && selected->action == MateAlertMenuAction::ToggleTexture) {
+		g_mateAlertTexture[kind] = !g_mateAlertTexture[kind];
+		SaveSettings();
+		return true;
+	}
 	g_matePlace[kind].scale = ClampAdd(g_matePlace[kind].scale, dir * kHudScaleStep, kHudScaleMin, kHudScaleMax);
 	g_matePlace[kind].scale = HudClampScale(g_matePlace[kind].scale);
 	SaveSettings();

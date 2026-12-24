@@ -53,6 +53,9 @@ static void MenuNavigate(int page, int sub = 0, int = -1, int = -2) { g_menuPage
 static constexpr int kMenuPageChatUiPosition=133;
 static sknativeui::Field testField=sknativeui::X;
 static const NativeUiMenuItem* NativeUiMenuItemAt(int,int){static NativeUiMenuItem item;item.field=testField;return &item;}
+static constexpr int kMenuItemsPerPage = 9;
+static int choice;
+static bool MenuSelectChoice(int digit){choice=digit;return true;}
 static void MenuMarkDirty(){}
 static void NativeUiChanged(int target,const sknativeui::Config& c){NativeUiStore(target,c);}
 #ifndef _countof
@@ -93,6 +96,16 @@ int main() {
         testField=AlphaStep;NativeUiMenuStep(target,0,1,false);assert(NativeUiConfig(target).v[AlphaStep]==step+1);
         testField=Count;NativeUiMenuStep(target,0,1,true);
         assert(NativeUiConfig(target).v[AlphaStep]==5 && NativeUiConfig(target).v[BgAlpha]==70);
+    }
+    const Field choices[] = {FontFace, Text};
+    for (Field option : choices) {
+        testField=option;
+        const int before=NativeUiConfig(0).v[option];
+        choice=0;
+        NativeUiMenuStep(0,0,1,true);
+        assert(choice==1 && NativeUiConfig(0).v[option]==before);
+        NativeUiMenuStep(0,0,-1,false);
+        assert(NativeUiConfig(0).v[option]!=before);
     }
     NativeUiLoadDefaults();testField=X;
     const auto beforeEdit=NativeUiConfig(0);

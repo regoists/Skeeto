@@ -579,6 +579,7 @@ static void Remediate() {
 	const Lines beforeStyle = Snapshot();
 	MenuNavigate(kMenuPageTabBoardStyle);
 	MenuProcessKey(1);
+	Tap(VK_OEM_PLUS, false);
 	const Lines afterStyle = Snapshot();
 	int tabChanged = 0, chapChanged = 0;
 	for (const auto& line : afterStyle) {

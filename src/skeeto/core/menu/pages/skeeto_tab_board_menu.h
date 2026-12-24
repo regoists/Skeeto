@@ -414,7 +414,10 @@ for (int i = 0; i < (int)_countof(kPanelStyleMenuItems); ++i) {
 	default:
 		continue;
 	}
-	MenuRenumberItem(buf, _countof(buf), i + 1);
+	const auto action = kPanelStyleMenuItems[i].action;
+	if (action != PanelStyleMenuAction::Reset && action != PanelStyleMenuAction::Zebra)
+		rowColor = MenuChoiceLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
+	MenuRenumberItem(buf, _countof(buf), MenuRowDigit(i));
 	line(y, rowColor, buf); y += lh;
 }
 {

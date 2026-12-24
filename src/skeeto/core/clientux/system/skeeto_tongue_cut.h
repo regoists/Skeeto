@@ -25,4 +25,3 @@ extern bool g_tongueCutResult;
 extern bool g_tongueCutNetComp;
 extern int g_tongueCutOffsetMs; // 正数 = 提前
 extern int g_tongueCutFlashMs;
-extern int g_tongueCutAdjSel; // 菜单 -/+ 目标：0 偏移 1 时长 2 大小（不存 ini）

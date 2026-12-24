@@ -51,8 +51,7 @@ static bool BwSelfHudMenuKeyImpl(int digit) {
 		case BwSelfHudMenuAction::AdjustScale:
 			return MenuSelectChoice(digit);
 		case BwSelfHudMenuAction::ToggleStyle:
-			g_worldNoticeTextureStyles ^= WorldNoticeBadgeBit(WorldNoticeBadge::SelfBlackWhite);
-			break;
+			return MenuSelectChoice(digit);
 		case BwSelfHudMenuAction::ResetPosition:
 			BwSelfHudResetPos();
 			break;
@@ -98,6 +97,12 @@ static bool VoiceHudMenuAdjustImpl(int dir) {
 
 static bool BwSelfHudMenuAdjustImpl(int dir) {
 	if (g_menuPage != kMenuPageBwSelfHud) return false;
+	const auto* selected = MenuRowAt(kBwSelfHudMenuItems, g_menuSub, MenuChoiceDigit());
+	if (selected && selected->action == BwSelfHudMenuAction::ToggleStyle) {
+		g_worldNoticeTextureStyles ^= WorldNoticeBadgeBit(WorldNoticeBadge::SelfBlackWhite);
+		SaveSettings();
+		return true;
+	}
 	MenuBumpHudScaleLocal(&g_bwSelfHudScale, dir * kHudScaleStep);
 	return true;
 }

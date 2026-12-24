@@ -106,7 +106,6 @@ if (item->action == SkeetoScriptMenuAction::OpenShotgunReload) {
 }
 if (item->action == SkeetoScriptMenuAction::OpenViewRoll) {
 	MenuNavigate(item->targetPage);
-	g_viewRollAdjSel = 0;
 	MenuMarkDirty();
 	EngClientCmd("play buttons/button14");
 	return true;

@@ -1,5 +1,6 @@
 #pragma once
 bool HoldSemiMenuKey(int digit);
+bool HoldSemiMenuAdjust(int dir);
 // Hold-to-fire for semi-autos + shotgun auto-reload — true TU API.
 #ifndef NOMINMAX
 #define NOMINMAX

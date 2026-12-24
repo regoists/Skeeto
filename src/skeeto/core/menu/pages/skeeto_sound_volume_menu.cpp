@@ -47,7 +47,11 @@ static void MenuAdjustAudioMixerAux(int delta) {
 
 bool SoundVolumeMenuAdjust(int direction) {
 	if (g_menuPage != kMenuPageSoundVolume) return false;
-	if (SoundVolumeSelectionVisible(g_menuSub, g_soundVolumeMenuSel))
+	const auto* control = g_menuSub == 0 ? MenuRowAt(kSoundVolumeControlMenuItems, 0, MenuChoiceDigit()) : nullptr;
+	if (control && control->action == SoundVolumeControlAction::CycleStep) {
+		CycleSoundVolStep(direction);
+		SaveSettings();
+	} else if (SoundVolumeSelectionVisible(g_menuSub, g_soundVolumeMenuSel))
 		MenuAdjustSoundVolume(direction * g_optClientSoundVolStep);
 	else if (SoundVolumeAuxSelectionVisible(g_menuSub, g_soundVolumeAuxSel))
 		MenuAdjustAudioMixerAux(direction * SoundVolumeAuxSelectedStep(g_soundVolumeAuxSel));
@@ -73,10 +77,9 @@ if (const SoundVolumeControlMenuItem* control = g_menuSub == 0 ? MenuRowAt(kSoun
 		SaveSettings();
 		break;
 	case SoundVolumeControlAction::CycleStep:
-		CycleSoundVolStep(+1);
-		SaveSettings();
-		Log("menu: clientSoundVolStep=%d", g_optClientSoundVolStep);
-		break;
+		g_soundVolumeMenuSel = -1;
+		g_soundVolumeAuxSel = -1;
+		return MenuSelectChoice(digit);
 	}
 	EngClientCmd("play buttons/button14");
 	return true;
@@ -170,7 +173,8 @@ for (int i = 0; g_menuSub == 0 && i < kSoundVolumeMainControlRows; ++i) {
 		break;
 	case SoundVolumeControlAction::CycleStep:
 		swprintf_s(buf, 192, UiText(UiId::SoundVolumeStep, L"[2] 音量调节步进 【%d%%】"), g_optClientSoundVolStep);
-		note = UiText(UiId::SoundVolumeStepHint, L"    按数字切换：1% / 5% / 10% / 20%，默认 1%。分类音量、主菜单 UI 音量与本模块内命中反馈音量共用。");
+		color = MenuChoiceLabel(buf, _countof(buf), i + 1, cAdjust);
+		note = UiText(UiId::SoundVolumeStepHint, L"    选中后用 - / + 切换：1% / 5% / 10% / 20%，默认 1%。分类音量、主菜单 UI 音量与本模块内命中反馈音量共用。");
 		break;
 	default:
 		continue;

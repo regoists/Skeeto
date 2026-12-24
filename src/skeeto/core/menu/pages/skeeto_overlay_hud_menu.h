@@ -115,7 +115,7 @@ if (!editPage) {
             const int size = editPage->placement.size;
             swprintf_s(buf, 192, UiText(UiId::OverlayHudPageSize, L"[2] 大小：%d%s（-/+ 调节）"), size, ammo ? L"%" : L"px");
             MenuRenumberItem(buf, _countof(buf), digit);
-            line(y, cAdjust, buf); y += lh;
+            line(y, MenuShortcutLabel(buf, _countof(buf), digit, cAdjust), buf); y += lh;
             break;
         }
         case OverlayHudEditAction::Reset:
@@ -132,7 +132,7 @@ if (!editPage) {
             swprintf_s(buf, 192, ammo ? UiText(UiId::OverlayCursorColor,L"[4] 余量光标颜色：%s")
                 : UiText(UiId::OverlayProgressColor,L"[4] 换弹进度颜色：%s"), names[color]);
             MenuRenumberItem(buf, _countof(buf), digit);
-            line(y, OverlayHudColor(color), buf); y += lh;
+            line(y, MenuChoiceLabel(buf, _countof(buf), digit, OverlayHudColor(color)), buf); y += lh;
 
             break;
         }
@@ -155,7 +155,7 @@ if (!editPage) {
                 : g_overlayHudSettings.ammo.side == 3 ? UiText(UiId::Text_631946f8,L"右") : UiText(UiId::Text_ed1e6e73,L"下");
             swprintf_s(buf,192,UiText(UiId::OverlayAmmoSide,L"[6] 弧线方位：%s"),side);
             MenuRenumberItem(buf, _countof(buf), digit);
-            line(y,cText,buf); y += lh;
+            line(y, MenuChoiceLabel(buf, _countof(buf), digit, cAdjust), buf); y += lh;
             break;
         }
         case OverlayHudEditAction::CycleFireSide: {
@@ -164,7 +164,7 @@ if (!editPage) {
                 : g_overlayHudSettings.fire.side == 3 ? UiText(UiId::Text_631946f8, L"右") : UiText(UiId::Text_ed1e6e73, L"下");
             swprintf_s(buf,192,UiText(UiId::OverlayHudSide,L"[4] 弧线方位：%s"),side);
             MenuRenumberItem(buf, _countof(buf), digit);
-            line(y,cText,buf); y += lh;
+            line(y, MenuChoiceLabel(buf, _countof(buf), digit, cAdjust), buf); y += lh;
             break;
         }
         case OverlayHudEditAction::ToggleFireReload:

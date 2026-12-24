@@ -138,8 +138,8 @@ static void MenuCycleAlarmCarGlowRange(int dir) {
 	idx = (idx + (dir >= 0 ? 1 : n - 1)) % n;
 	g_optAlarmCarGlowRange = kRanges[idx];
 }
-static void MenuCycleAlarmCarGlowColor() {
-	g_optAlarmCarGlowColor = (AcidOutlineNormColor(g_optAlarmCarGlowColor) + 1) % kAcidOutlineColorCount;
+static void MenuCycleAlarmCarGlowColor(int dir) {
+	g_optAlarmCarGlowColor = (AcidOutlineNormColor(g_optAlarmCarGlowColor) + dir + kAcidOutlineColorCount) % kAcidOutlineColorCount;
 }
 
 enum class ClientPerfMenuAction : unsigned char {
@@ -277,15 +277,15 @@ for (int digit = 1; digit <= kMenuItemsPerPage; ++digit) {
 		break;
 	case InteractScanMenuAction::AdjustRadius:
 		swprintf_s(buf, 192, UiText(item->id, item->text), g_interactScanRadius);
-		color = g_interactScanSel == g_menuSub * kMenuItemsPerPage + digit - 1 ? cAdjust : RGB(180, 220, 255);
+		color = MenuChoiceLabel(buf, _countof(buf), digit, cAdjust);
 		break;
 	case InteractScanMenuAction::AdjustHold:
 		swprintf_s(buf, 192, UiText(item->id, item->text), g_interactScanHoldSec);
-		color = g_interactScanSel == g_menuSub * kMenuItemsPerPage + digit - 1 ? cAdjust : RGB(180, 220, 255);
+		color = MenuChoiceLabel(buf, _countof(buf), digit, cAdjust);
 		break;
 	case InteractScanMenuAction::CycleColor:
 		swprintf_s(buf, 192, UiText(item->id, item->text), AcidOutlineColorName(g_interactScanColor));
-		color = AcidOutlineColorRgb(g_interactScanColor);
+		color = MenuChoiceLabel(buf, _countof(buf), digit, AcidOutlineColorRgb(g_interactScanColor));
 		break;
 	case InteractScanMenuAction::OpenFilter:
 		wcsncpy_s(buf, _countof(buf), UiText(item->id, item->text), _TRUNCATE);
@@ -345,12 +345,12 @@ for (int digit = 1; digit <= kMenuItemsPerPage; ++digit) {
 	case AlarmCarGlowMenuAction::CycleRange:
 		swprintf_s(buf, 192, UiText(item->id, item->text),
 			AlarmCarGlowNormRange(g_optAlarmCarGlowRange));
-		color = cText;
+		color = MenuChoiceLabel(buf, _countof(buf), digit, cAdjust);
 		break;
 	case AlarmCarGlowMenuAction::CycleColor:
 		swprintf_s(buf, 192, UiText(item->id, item->text),
 			AcidOutlineColorName(g_optAlarmCarGlowColor));
-		color = AcidOutlineColorRgb(g_optAlarmCarGlowColor);
+		color = MenuChoiceLabel(buf, _countof(buf), digit, AcidOutlineColorRgb(g_optAlarmCarGlowColor));
 		break;
 	default:
 		color = cMuted;
@@ -363,10 +363,10 @@ for (int digit = 1; digit <= kMenuItemsPerPage; ++digit) {
 			L"    开启后描边仍可报警的 prop_car_alarm；失效或关功能后清掉。"), MenuHintGap());
 	else if (item->action == AlarmCarGlowMenuAction::CycleRange)
 		y = SurfWrapDesign(y, cHint, UiText(UiId::AlarmCarGlowRangeHint,
-			L"    按 2 或 -/+ 切换 Glow 距离（1000/1500/2000/2500/3000，默认 2000）。"), MenuHintGap());
+			L"    选中后用 - / + 切换 Glow 距离（1000/1500/2000/2500/3000，默认 2000）。"), MenuHintGap());
 	else if (item->action == AlarmCarGlowMenuAction::CycleColor)
 		y = SurfWrapDesign(y, cHint, UiText(UiId::AlarmCarGlowColorHint,
-			L"    按 3 循环调色板；默认橙色。"), MenuHintGap());
+			L"    选中后用 - / + 切换调色板；默认橙色。"), MenuHintGap());
 }
 if (g_alarmCarGlowRejected)
 	y = SurfWrapDesign(y, RGB(255, 56, 56), UiText(UiId::AlarmCarGlowUnavailable,
@@ -402,12 +402,12 @@ for (int i = MenuRowBegin(kViewRollMenuItems, g_menuSub); i < MenuRowEnd(kViewRo
 	case ViewRollMenuAction::SelectAngle:
 		swprintf_s(buf, 192, UiText(item.id, item.text),
 			L"", g_optLocalViewRollAngle);
-		color = MenuAdjustLabel(buf, _countof(buf), g_viewRollAdjSel == 0, cAdjust);
+		color = MenuChoiceLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
 		break;
 	case ViewRollMenuAction::SelectSpeed:
 		swprintf_s(buf, 192, UiText(item.id, item.text),
 			L"", g_optLocalViewRollSpeed);
-		color = MenuAdjustLabel(buf, _countof(buf), g_viewRollAdjSel == 1, cAdjust);
+		color = MenuChoiceLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
 		break;
 	default:
 		break;
@@ -459,12 +459,12 @@ for (int i = MenuRowBegin(kDissolveMenuItems, g_menuSub); i < MenuRowEnd(kDissol
 		default: break;
 		}
 		swprintf_s(buf, 192, UiText(item.id, item.text), typeName);
-		color = cText;
+		color = MenuChoiceLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
 		break;
 	}
 	case DissolveMenuAction::AdjustMs:
 		swprintf_s(buf, 192, UiText(item.id, item.text), g_optClientDissolveMs);
-		color = MenuAdjustLabel(buf, _countof(buf), false, cAdjust);
+		color = MenuChoiceLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
 		break;
 	case DissolveMenuAction::ToggleRagClean:
 		swprintf_s(buf, 192, UiText(item.id, item.text), onoff(g_optClientDissolveRagClean));
@@ -477,7 +477,7 @@ for (int i = MenuRowBegin(kDissolveMenuItems, g_menuSub); i < MenuRowEnd(kDissol
 	line(y, color, buf); y += lh;
 	if (item.action == DissolveMenuAction::CycleType) {
 		y = SurfWrapDesign(y, cHint,
-			UiText(UiId::DissolveSetupHintType, L"    引擎内置类型。电气 / 电气(轻) 会刷火花粒子；普通偏淡出；核心较少见。按 3 循环。"), MenuHintGap());
+			UiText(UiId::DissolveSetupHintType, L"    引擎内置类型。电气 / 电气(轻) 会刷火花粒子；普通偏淡出；核心较少见。选中后用 - / + 切换。"), MenuHintGap());
 		y = SurfWrapDesign(y, cHint,
 			UiText(UiId::DissolveSetupHintTracer, L"    消散火花与曳光弹共用 effects/spark：换曳光弹 Mod 就会换消散粒子样式。"), MenuHintGap());
 		y = SurfWrapDesign(y, RGB(255, 205, 55),
@@ -524,6 +524,9 @@ for (int i = MenuRowBegin(kCampaignOutlineMenuItems, g_menuSub); i < MenuRowEnd(
 	}
 	if (item.action == CampaignOutlineMenuAction::Range) swprintf_s(buf, 192, UiText(item.id, item.text), g_campaignOutlineRange);
 	else swprintf_s(buf, 192, UiText(item.id, item.text), value);
+	if (item.action == CampaignOutlineMenuAction::Range || item.action == CampaignOutlineMenuAction::CarColor
+		|| item.action == CampaignOutlineMenuAction::WitchColor || item.action == CampaignOutlineMenuAction::TankBodyColor)
+		color = MenuChoiceLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
 	MenuRenumberItem(buf, _countof(buf), MenuRowDigit(i));
 	line(y, color, buf); y += lh;
 }
@@ -558,16 +561,16 @@ for (int i = MenuRowBegin(kAcidOutlineMenuItems, g_menuSub); i < MenuRowEnd(kAci
 	case AcidOutlineMenuAction::CycleRadius:
 		swprintf_s(buf, 192, UiText(item.id, item.text),
 			AcidOutlineNormRadius(g_optClientAcidOutlineRadius));
-		color = cText;
+		color = MenuChoiceLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
 		break;
 	case AcidOutlineMenuAction::CycleWidth:
 		swprintf_s(buf, 192, UiText(item.id, item.text), g_optClientAcidOutlineWidth);
-		color = cText;
+		color = MenuChoiceLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
 		break;
 	case AcidOutlineMenuAction::CycleColor:
 		swprintf_s(buf, 192, UiText(item.id, item.text),
 			AcidOutlineColorName(g_optClientAcidOutlineColor));
-		color = AcidOutlineColorRgb(g_optClientAcidOutlineColor);
+		color = MenuChoiceLabel(buf, _countof(buf), MenuRowDigit(i), AcidOutlineColorRgb(g_optClientAcidOutlineColor));
 		break;
 	default:
 		break;
@@ -579,13 +582,13 @@ for (int i = MenuRowBegin(kAcidOutlineMenuItems, g_menuSub); i < MenuRowEnd(kAci
 			UiText(UiId::AcidOutlineHint, L"    纯客户端：按 insect_swarm 火焰节点估算地面范围（不改伤害）。与「酸液残留」倒计时独立。"), MenuHintGap());
 	} else if (item.action == AcidOutlineMenuAction::CycleRadius) {
 		y = SurfWrapDesign(y, cHint,
-			UiText(UiId::AcidOutlineRadiusHint, L"    按 2 或 -/+ 切换（60/75/90/105，默认 75；待校准）。"), MenuHintGap());
+			UiText(UiId::AcidOutlineRadiusHint, L"    选中后用 - / + 切换（60/75/90/105，默认 75；待校准）。"), MenuHintGap());
 	} else if (item.action == AcidOutlineMenuAction::CycleWidth) {
 		y = SurfWrapDesign(y, cHint,
-			UiText(UiId::AcidOutlineWidthHint, L"    按 3 切换（1/2/3/4，默认 3）。"), MenuHintGap());
+			UiText(UiId::AcidOutlineWidthHint, L"    选中后用 - / + 切换（1/2/3/4，默认 3）。"), MenuHintGap());
 	} else if (item.action == AcidOutlineMenuAction::CycleColor) {
 		y = SurfWrapDesign(y, cHint,
-			UiText(UiId::AcidOutlineColorHint, L"    按 4 切换颜色。"), MenuHintGap());
+			UiText(UiId::AcidOutlineColorHint, L"    选中后用 - / + 切换颜色。"), MenuHintGap());
 	}
 }
 y = SurfWrapDesign(y, RGB(255, 205, 55),

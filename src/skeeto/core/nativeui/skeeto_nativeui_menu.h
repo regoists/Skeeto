@@ -48,11 +48,21 @@ static void NativeUiChanged(int target,const sknativeui::Config& c) {
 static void NativeUiMenuStep(int target,int index,int delta,bool clicked) {
     using namespace sknativeui;
     const auto* item=NativeUiMenuItemAt(target,index);if(!item)return;
-    g_nativeUiMenuSelection[target]=index;const Field f=item->field;
+    const Field f=item->field;
     Config c=NativeUiConfig(target);
-    if(f==X){if(clicked){MenuNavigate(kMenuPageChatUiPosition);MenuMarkDirty();}return;}
+    if (f == X) {
+        if (clicked) {
+            g_nativeUiMenuSelection[target] = index;
+            MenuNavigate(kMenuPageChatUiPosition);
+            MenuMarkDirty();
+        }
+        return;
+    }
     if(f==Count){if(clicked){const int on=c.v[Enabled];c=Defaults(target);c.v[Enabled]=on;NativeUiChanged(target,c);}return;}
-    if(clicked && !Toggle(f) && !Color(f) && f!=FontFace){MenuMarkDirty();return;}
+    if (clicked && !Toggle(f)) {
+        MenuSelectChoice(index % kMenuItemsPerPage + 1);
+        return;
+    }
     if(Toggle(f))c.v[f]=!c.v[f];
     else if(Color(f)){
         static constexpr int palette[]={0xe0eaf4,0x99ccff,0x9bd6b0,0xffca80,0xe9a8bf,0xcab9ef,0x101820,0x000000};
@@ -64,8 +74,9 @@ static void NativeUiMenuStep(int target,int index,int delta,bool clicked) {
     NativeUiChanged(target,c);
 }
 static void NativeUiMenuAdjust(int target,int delta) {
-    const int selected=g_nativeUiMenuSelection[target];
-    if(selected/kMenuItemsPerPage!=g_menuSub)return;
+    const int digit = MenuChoiceDigit();
+    if (!digit) return;
+    const int selected = g_menuSub * kMenuItemsPerPage + digit - 1;
     NativeUiMenuStep(target,selected,delta,false);
 }
 static void NativeUiMenuNudge(int dx,int dy,bool fast) {

@@ -45,6 +45,7 @@ void ClockHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COL
 			swprintf_s(buf, _countof(buf), UiText(UiId::MateAlertStyle, L"[2] 显示样式 【%s】"),
 				g_clockTexture ? UiText(UiId::MateAlertStyleTexture, L"贴图")
 					: UiText(UiId::MateAlertStyleDraw, L"游戏内绘制"));
+			rowColor = MenuChoiceLabel(buf, _countof(buf), digit, cAdjust);
 			break;
 		case ClockHudMenuAction::ResetPosition:
 			wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_f7cd8255, L"[3] 复位位置"), _TRUNCATE);

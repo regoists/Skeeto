@@ -1,6 +1,6 @@
 #include "view/skeeto_viewmodel_runtime.h"
 #include "settings/skeeto_settings_save_schedule.h"
-#include "menu/shell/skeeto_menu_pages.h"
+#include "menu/shell/skeeto_menu_page.h"
 
 #include "bus/skeeto_proxy_bridge.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
@@ -86,19 +86,7 @@ const ViewModelMenuItem* ViewModelMenuItemAt(int sub, int digit) {
     return index < int(sizeof(kViewModelMenuItems) / sizeof(kViewModelMenuItems[0])) ? &kViewModelMenuItems[index] : nullptr;
 }
 
-static ViewModelMenuAction g_vmSelected = ViewModelMenuAction::PosX;
-static ViewModelMenuAction ViewModelMenuPageSelection(int sub) {
-    for (int digit = 1; digit <= 9; ++digit) {
-        const auto* item = ViewModelMenuItemAt(sub, digit);
-        if (!item) break;
-        const auto action = item->action;
-        if ((action >= ViewModelMenuAction::PosX && action <= ViewModelMenuAction::Roll)
-            || (action >= ViewModelMenuAction::PivotX && action <= ViewModelMenuAction::Scale))
-            return action;
-    }
-    const auto* first = ViewModelMenuItemAt(sub, 1);
-    return first ? first->action : ViewModelMenuAction::PosX;
-}
+
 const skviewmodel::Pose* ViewModelMenuPose() {
     const auto& b = g_vmBindings[g_vmEditSlot];
     if (!g_vmReady || !b.model[0]) return nullptr;
@@ -175,21 +163,24 @@ void ViewModelMirrorSetGlobal(int command) {
     ViewModelStepsChanged();
 }
 void ViewModelMenuAdjust(int direction) {
+    const auto* selected = ViewModelMenuItemAt(g_menuSub, MenuChoiceDigit());
+    if (!selected) return;
+    const auto action = selected->action;
     const bool fine = (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
-    if (g_vmSelected == ViewModelMenuAction::MoveStep || g_vmSelected == ViewModelMenuAction::AngleStep) {
-        const bool angle = g_vmSelected == ViewModelMenuAction::AngleStep;
+    if (action == ViewModelMenuAction::MoveStep || action == ViewModelMenuAction::AngleStep) {
+        const bool angle = action == ViewModelMenuAction::AngleStep;
         g_viewModelSettings.AdjustStep(angle, direction, fine);
         ViewModelStepsChanged(); return;
     }
     auto* pose = ViewModelEditablePose(); if (!pose) return;
-    if (g_vmSelected == ViewModelMenuAction::Scale) {
+    if (action == ViewModelMenuAction::Scale) {
         const float unit = .05f;
         const float step = fine ? unit * .1f : unit;
         pose->scale = skviewmodel::ClampScale(pose->scale + direction * step);
         ViewModelEdited(*pose); return;
     }
-    float* value = ViewModelAxis(pose, g_vmSelected); if (!value) return;
-    const bool angle = g_vmSelected >= ViewModelMenuAction::Pitch && g_vmSelected <= ViewModelMenuAction::Roll;
+    float* value = ViewModelAxis(pose, action); if (!value) return;
+    const bool angle = action >= ViewModelMenuAction::Pitch && action <= ViewModelMenuAction::Roll;
     const float step = (angle ? g_viewModelSettings.angleStep : g_viewModelSettings.moveStep) * (fine ? .1f : 1.f);
     const float limit = angle ? 180.f : 100.f;
     *value = std::fmax(-limit, std::fmin(limit, *value + direction * step));
@@ -212,13 +203,6 @@ void ViewModelMenuKey(int digit) {
     }
     case ViewModelMenuAction::Slot:
         g_vmEditSlot ^= 1; break;
-    case ViewModelMenuAction::MoveStep: case ViewModelMenuAction::AngleStep: {
-        if (g_vmSelected == item->action) {
-            g_viewModelSettings.CycleStep(item->action == ViewModelMenuAction::AngleStep);
-            ViewModelStepsChanged();
-        }
-        g_vmSelected = item->action; break;
-    }
     case ViewModelMenuAction::ResetPosition: case ViewModelMenuAction::ResetRotation: case ViewModelMenuAction::ResetAll: {
         auto* pose = ViewModelEditablePose(); if (!pose) break;
         if (item->action == ViewModelMenuAction::ResetPosition) pose->position = {};
@@ -229,7 +213,9 @@ void ViewModelMenuKey(int digit) {
     case ViewModelMenuAction::Reload:
         if (g_vmIoBusy || (g_vmDirty && g_vmWritable)) { g_vmStatus = UiId::VmStatusBusy; break; }
         g_vmDirty = false; g_vmReady = false; break;
-    default: g_vmSelected = item->action; break;
+    default:
+        MenuSelectChoice(digit);
+        return;
     }
     MenuMarkDirty(); EngClientCmd("play buttons/button14");
 }
@@ -793,9 +779,6 @@ void ViewModelConsoleMirror(int* cmd) {
     ViewModelPublishMirrorCommand(action);
 }
 
-ViewModelMenuAction ViewModelMenuSelected() { return g_vmSelected; }
-void ViewModelMenuSetSelection(ViewModelMenuAction action) { g_vmSelected = action; }
-void ViewModelMenuSyncSubPage(int sub) { g_vmSelected = ViewModelMenuPageSelection(sub); }
 int ViewModelEditSlot() { return g_vmEditSlot; }
 int ViewModelMenuPageCount() { return kViewModelMenuPageCount; }
 

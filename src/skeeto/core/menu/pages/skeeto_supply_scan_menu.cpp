@@ -16,7 +16,6 @@ static int CycleWrapDir(int v, int lo, int hi, int dir) {
 }
 
 int g_supplyScanFilterCat = -1;
-int g_supplyScanSel = 1;
 
 void SupplyScanFilterFreshEntry() {
 	g_supplyScanFilterCat = -1;
@@ -58,9 +57,10 @@ bool SupplyScanMenuAdjust(int direction) {
 		return true;
 	}
 	if (!g_menuVisible || g_menuPage != kMenuPageSupplyScan) return false;
-	if (g_supplyScanSel < 0 || g_supplyScanSel >= SupplyScanMenuCount()) return false;
+	const auto* item = SupplyScanMenuItemAt(g_menuSub, MenuChoiceDigit());
+	if (!item) return false;
 	const int step = direction < 0 ? -1 : 1;
-	switch (kSupplyScanMenuItems[g_supplyScanSel].action) {
+	switch (item->action) {
 	case SupplyScanMenuAction::AdjustRadius: {
 		const int next = ClampAdd(g_supplyScanRadius, step * 200, 400, 3200);
 		if (next == g_supplyScanRadius) return true;
@@ -83,7 +83,7 @@ bool SupplyScanMenuAdjust(int direction) {
 	case SupplyScanMenuAction::ColorAmmo:
 	case SupplyScanMenuAction::ColorThrow:
 	case SupplyScanMenuAction::ColorWeapon: {
-		const int which = (int)kSupplyScanMenuItems[g_supplyScanSel].action - (int)SupplyScanMenuAction::ColorHealth;
+		const int which = (int)item->action - (int)SupplyScanMenuAction::ColorHealth;
 		const int next = CycleWrapDir(g_supplyScanColor[which], 0, kAcidOutlineColorCount - 1, step);
 		if (next == g_supplyScanColor[which]) return true;
 		g_supplyScanColor[which] = next;
@@ -126,11 +126,7 @@ bool SupplyScanMenuKey(int digit) {
 		}
 		const SupplyScanMenuItem* item = SupplyScanMenuItemAt(g_menuSub, digit);
 		if (!item) return true;
-		if (SupplyScanAdjustable(item->action)) {
-			g_supplyScanSel = g_menuSub * kMenuItemsPerPage + digit - 1;
-			EngClientCmd("play buttons/button14");
-			return true;
-		}
+		if (SupplyScanAdjustable(item->action)) return MenuSelectChoice(digit);
 		switch (item->action) {
 		case SupplyScanMenuAction::Toggle:
 			g_optSupplyScan = !g_optSupplyScan;

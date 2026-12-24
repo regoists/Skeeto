@@ -27,7 +27,6 @@ bool g_tongueCutResult = true;
 bool g_tongueCutNetComp = true;
 int g_tongueCutOffsetMs = 0;  // 正数 = 提前
 int g_tongueCutFlashMs = 250;
-int g_tongueCutAdjSel = 2;    // 菜单 -/+ 目标：0 偏移 1 时长 2 大小（不存 ini）
 
 static SurfOwnedHudFont tcFontLabelSmSlot;
 static SurfOwnedHudFont tcFontLabelSlot;
@@ -226,7 +225,6 @@ void ClampTongueCutHud() {
 	if (g_tongueCutOffsetMs > 300) g_tongueCutOffsetMs = 300;
 	if (g_tongueCutFlashMs < 100) g_tongueCutFlashMs = 100;
 	if (g_tongueCutFlashMs > 600) g_tongueCutFlashMs = 600;
-	if (g_tongueCutAdjSel < 0 || g_tongueCutAdjSel > 2) g_tongueCutAdjSel = 2;
 }
 
 void TongueCutHudResetPos() {

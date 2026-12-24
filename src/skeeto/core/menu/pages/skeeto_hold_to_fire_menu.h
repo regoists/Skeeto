@@ -21,7 +21,7 @@ inline constexpr HoldSemiMenuItem kHoldSemiMenuItems[] = {
 inline constexpr int HoldSemiMenuCount() { return (int)(sizeof(kHoldSemiMenuItems) / sizeof(kHoldSemiMenuItems[0])); }
 
 template <class Line, class Rule, class Footer>
-void HoldSemiMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COLORREF cText, COLORREF cHint) {
+void HoldSemiMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COLORREF cText, COLORREF cHint, COLORREF cAdjust) {
 	if (g_menuPage != kMenuPageHoldSemiSetup) return;
 	wchar_t buf[192]{};
 	swprintf_s(buf, 192, UiText(UiId::TextHoldSemiSetupPage, L"按住连发设置  v%s"), SKEETO_VERSION_W);
@@ -41,7 +41,7 @@ void HoldSemiMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COL
 			swprintf_s(buf, 192, UiText(item.id, item.text),
 				(unsigned)HoldSemiCycleBaseMs(),
 				(unsigned)(HoldSemiCycleBaseMs() + HoldSemiCycleSpanMs()));
-			color = cText;
+			color = MenuChoiceLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
 			break;
 		case HoldSemiMenuAction::ToggleAac:
 			swprintf_s(buf, 192, UiText(item.id, item.text), MenuOnOff(g_optClientHoldSemiAac));
@@ -56,7 +56,7 @@ void HoldSemiMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COL
 		if (item.action == HoldSemiMenuAction::Toggle)
 			y = SurfWrapDesign(y, cHint, UiText(UiId::TextHoldSemiSetupHint, L"    只对「按一次打一发」的枪生效；打包、灌油等长按操作与全自动武器完全不受影响。"), MenuHintGap());
 		else if (item.action == HoldSemiMenuAction::CycleRate)
-			y = SurfWrapDesign(y, cHint, UiText(UiId::TextHoldSemiRateHint, L"    按 2 循环切换档位。"), MenuHintGap());
+			y = SurfWrapDesign(y, cHint, UiText(UiId::TextHoldSemiRateHint, L"    选中后用 - / + 切换档位。"), MenuHintGap());
 		else if (item.action == HoldSemiMenuAction::ToggleAac)
 			y = SurfWrapDesign(y, cHint, UiText(UiId::TextHoldSemiAacHint, L"    AAC默认关闭。开启后按下至少保持150ms，松开至少48ms，过快档位受限；上方档位显示实际按下周期，完整点击还需加上松开时间。"), MenuHintGap());
 	}

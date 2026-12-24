@@ -90,6 +90,7 @@ void ElimHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COLO
 			break;
 		case ElimHudMenuAction::CyclePreset:
 			swprintf_s(buf, 192, UiText(UiId::Text_d52dca2c, L"[5] 显示 【%s】"), ElimPresetName());
+			rowColor = MenuChoiceLabel(buf, _countof(buf), digit, cAdjust);
 			break;
 		case ElimHudMenuAction::OpenLineSettings:
 			wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_755ff728, L"[6] 单独开关 【进入设置】"), _TRUNCATE);
@@ -105,9 +106,11 @@ void ElimHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COLO
 			swprintf_s(buf, 192, UiText(UiId::MateAlertStyle, L"[2] 显示样式 【%s】"),
 				g_elimTexture ? UiText(UiId::MateAlertStyleTexture, L"贴图")
 					: UiText(UiId::MateAlertStyleDraw, L"游戏内绘制"));
+			rowColor = MenuChoiceLabel(buf, _countof(buf), digit, cAdjust);
 			break;
 		case ElimHudMenuAction::CycleTankMode:
 			swprintf_s(buf, 192, UiText(UiId::ElimTankModeRow, L"[1] Tank计数模式 【%s】"), ElimTankModeName());
+			rowColor = MenuChoiceLabel(buf, _countof(buf), digit, cAdjust);
 			break;
 		case ElimHudMenuAction::TogglePositionEdit:
 			swprintf_s(buf, 192, UiText(UiId::ElimPositionEditRow, L"[2] 调整位置 【%s】"),
@@ -195,6 +198,7 @@ void SpeedHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COL
 			swprintf_s(buf, _countof(buf), UiText(UiId::MateAlertStyle, L"[2] 显示样式 【%s】"),
 				g_speedTexture ? UiText(UiId::MateAlertStyleTexture, L"贴图")
 					: UiText(UiId::MateAlertStyleDraw, L"游戏内绘制"));
+			rowColor = MenuChoiceLabel(buf, _countof(buf), digit, cAdjust);
 			break;
 		case InstrumentHudMenuAction::ResetPosition:
 			wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_f7cd8255, L"[3] 复位位置"), _TRUNCATE);
@@ -244,6 +248,7 @@ void RoundTimerHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle
 			swprintf_s(buf, _countof(buf), UiText(UiId::MateAlertStyle, L"[2] 显示样式 【%s】"),
 				g_timerTexture ? UiText(UiId::MateAlertStyleTexture, L"贴图")
 					: UiText(UiId::MateAlertStyleDraw, L"游戏内绘制"));
+			rowColor = MenuChoiceLabel(buf, _countof(buf), digit, cAdjust);
 			break;
 		case InstrumentHudMenuAction::ResetPosition:
 			wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_f7cd8255, L"[3] 复位位置"), _TRUNCATE);

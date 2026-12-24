@@ -260,8 +260,7 @@ bool ClockHudMenuKey(int digit) {
 	case ClockHudMenuAction::AdjustScale:
 		return MenuSelectChoice(digit);
 	case ClockHudMenuAction::ToggleTexture:
-		g_clockTexture = !g_clockTexture;
-		break;
+		return MenuSelectChoice(digit);
 	case ClockHudMenuAction::ResetPosition:
 		ClockResetPos();
 		break;
@@ -278,6 +277,12 @@ bool ClockHudMenuKey(int digit) {
 
 bool ClockHudMenuAdjust(int dir) {
 	if (g_menuPage != kMenuPageWorldClock) return false;
+	const auto* selected = MenuRowAt(kClockHudMenuItems, g_menuSub, MenuChoiceDigit());
+	if (selected && selected->action == ClockHudMenuAction::ToggleTexture) {
+		g_clockTexture = !g_clockTexture;
+		SaveSettings();
+		return true;
+	}
 	if (MenuFontAdjustHeld()) ClockHudMenuAdjustFont(dir * kHudFontStep);
 	else {
 		g_clockScale = ClampAdd(g_clockScale, dir * kHudScaleStep, kHudScaleMin, kHudScaleMax);

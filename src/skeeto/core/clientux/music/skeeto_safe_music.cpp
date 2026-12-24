@@ -38,7 +38,7 @@ void SafeMusicLeaveMenu() {
 	if (!g_optSafeMusic) SkeetoSafeMusicCancel();
 }
 
-bool SafeMusicApplyMenuAction(SafeMusicMenuAction action) {
+bool SafeMusicApplyMenuAction(SafeMusicMenuAction action, int direction) {
 	bool persist = true;
 	switch (action) {
 	case SafeMusicMenuAction::ToggleEnabled:
@@ -55,7 +55,7 @@ bool SafeMusicApplyMenuAction(SafeMusicMenuAction action) {
 		const int steps[] = {1, 5, 10, 20};
 		int index = 0;
 		for (int i = 0; i < 4; ++i) if (steps[i] == g_safeMusicVolumeStep) index = i;
-		g_safeMusicVolumeStep = steps[(index + 1) % 4];
+		g_safeMusicVolumeStep = steps[(index + direction + 4) % 4];
 		break;
 	}
 	case SafeMusicMenuAction::RescanTracks: SkeetoSafeMusicReload(); break;

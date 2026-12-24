@@ -22,6 +22,9 @@ int g_optClientSoundVolStep=1,g_soundVolumeMenuSel=-1,g_soundVolumeAuxSel=-1;
 int g_optSfxVol=61,g_backgroundVolume=62;
 bool g_menuLayoutDry=false;
 int g_menuContentBottom=200,g_menuFrameDesignH=300;
+static int choice;
+int MenuChoiceDigit(){return choice;}
+bool MenuSelectChoice(int digit){choice=digit;return true;}
 static int volumes[17]{},safe=63,last=64,saves=0,pushes=0,dirty=0,clamps=0;
 static int footers,rules,notes,tipDraws;
 static const char* cmd;
@@ -89,7 +92,9 @@ int main(){
  assert(first[1].color==98&&Contains(first[1],L"TEST_OFF")&&Contains(first[2],L"1%"));
  assert(first[3].color==15&&Contains(first[3],L"[3]")&&Contains(first[3],L"20%"));
  assert(SoundVolumeMenuKey(1)&&g_optClientSoundVolume&&saves==1&&pushes==1);
- assert(SoundVolumeMenuKey(2)&&g_optClientSoundVolStep==5&&saves==2);
+ assert(SoundVolumeMenuKey(2)&&choice==2&&g_optClientSoundVolStep==1&&saves==1);
+ assert(SoundVolumeMenuAdjust(1)&&g_optClientSoundVolStep==5&&saves==2);
+ choice=0; // Shell clears the selection before dispatching another digit.
  assert(SoundVolumeMenuKey(3)&&g_soundVolumeMenuSel==0&&saves==2);
  assert(SoundVolumeMenuAdjust(-1)&&volumes[0]==15&&saves==3&&pushes==2&&clamps==1);
  first=Draw(0,true);

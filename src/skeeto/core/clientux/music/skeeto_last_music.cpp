@@ -76,14 +76,14 @@ struct LastMusicSettingsReg {
 	}
 };
 static LastMusicSettingsReg g_lastMusicSettingsReg;
-bool LastMusicApplyMenuAction(LastMusicMenuAction action) {
+bool LastMusicApplyMenuAction(LastMusicMenuAction action, int direction) {
 	bool persist = true;
 	switch (action) {
 	case LastMusicMenuAction::ToggleEnabled:
 		g_optLastMusic = !g_optLastMusic;
 		break;
 	case LastMusicMenuAction::CycleMode:
-		g_lastMusicMode = (g_lastMusicMode + 1) % 5;
+		g_lastMusicMode = (g_lastMusicMode + direction + 5) % 5;
 		break;
 	case LastMusicMenuAction::AdjustVolume:
 		g_lastMusicAdjustSel = 0;
@@ -95,7 +95,7 @@ bool LastMusicApplyMenuAction(LastMusicMenuAction action) {
 		int index = 0;
 		for (int i = 0; i < 4; ++i)
 			if (steps[i] == g_lastMusicVolumeStep) index = i;
-		g_lastMusicVolumeStep = steps[(index + 1) % 4];
+		g_lastMusicVolumeStep = steps[(index + direction + 4) % 4];
 		break;
 	}
 	case LastMusicMenuAction::RescanTrack:

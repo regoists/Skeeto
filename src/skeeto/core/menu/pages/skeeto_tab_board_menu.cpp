@@ -16,7 +16,8 @@ DWORD g_tbCmdDoneUntil = 0;
 static bool TabBoardHubMenuKeyImpl(int digit, int dir);
 
 bool TabBoardHubMenuAdjust(int direction) {
-	if (g_menuPage == kMenuPageTabBoard || g_menuPage == kMenuPageChapStats || g_menuPage == kMenuPageChapStatsDisplay) {
+	if (g_menuPage == kMenuPageTabBoardStyle || g_menuPage == kMenuPageChapStatsStyle
+		|| g_menuPage == kMenuPageTabBoard || g_menuPage == kMenuPageChapStats || g_menuPage == kMenuPageChapStatsDisplay) {
 		if (MenuChoiceDigit()) TabBoardHubMenuKeyImpl(MenuChoiceDigit(), direction);
 		return true;
 	}
@@ -250,7 +251,9 @@ static bool TabBoardHubMenuKeyImpl(int digit, int dir) {
 		PanelStyle* st = tab ? &TabBoardDisplay().style : &g_chapStatsSettings.style;
 		const PanelStyleMenuItem* item = MenuRowAt(kPanelStyleMenuItems, 0, digit);
 		if (!item) return true;
-		PanelStyleMenuApply(st, tab ? TabBoardDefaultStyle() : kChapStatsStyleDefault, item->action);
+		if (!dir && item->action != PanelStyleMenuAction::Reset && item->action != PanelStyleMenuAction::Zebra)
+			return MenuSelectChoice(digit);
+		PanelStyleMenuApply(st, tab ? TabBoardDefaultStyle() : kChapStatsStyleDefault, item->action, dir);
 		SaveSettings();
 		Log("menu: %s style bg=%d alpha=%d accent=%d text=%d border=%d zebra=%d", tab ? "tabBoard" : "chapStats",
 			st->bg, st->alpha, st->accent, st->text, st->border, st->zebra ? 1 : 0);

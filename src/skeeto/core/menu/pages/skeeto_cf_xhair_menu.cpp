@@ -29,9 +29,7 @@ bool CfXhairMenuKey(int digit) {
 		return MenuSelectChoice(digit);
 	switch (item->action) {
 	case CfXhairMenuAction::Toggle: CfXhairToggle(); break;
-	case CfXhairMenuAction::Style: CfXhairCycleStyle(); break;
 	case CfXhairMenuAction::HitArt: CfXhairToggleArt(); break;
-	case CfXhairMenuAction::HitTime: CfXhairCycleHold(); break;
 	case CfXhairMenuAction::Reset: CfXhairReset(); break;
 	default: break;
 	}
@@ -47,7 +45,9 @@ bool CfXhairMenuAdjust(int dir) {
 	if (digit <= 0) return true;
 	const CfXhairMenuItem* item = CfXhairMenuItemAt(g_menuSub, digit);
 	if (!item || CfXhairImmediateAction(item->action)) return true;
-	CfXhairAdjustField(CfXhairFieldForAction(item->action), dir < 0 ? -1 : 1);
+	if (item->action == CfXhairMenuAction::Style) CfXhairCycleStyle(dir);
+	else if (item->action == CfXhairMenuAction::HitTime) CfXhairCycleHold(dir);
+	else CfXhairAdjustField(CfXhairFieldForAction(item->action), dir < 0 ? -1 : 1);
 	SaveSettings();
 	MenuMarkDirty();
 	EngClientCmd("play buttons/button14");

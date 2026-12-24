@@ -99,7 +99,7 @@ void BwSelfHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, CO
 					? UiText(UiId::WorldNoticeStyleTexture, L"贴图")
 					: UiText(UiId::WorldNoticeStyleClassic, L"原版绘制");
 				swprintf_s(buf, 192, UiText(UiId::BwSelfHudIconStyle, L"[4] 图标样式 【%s】"), style);
-				rowColor = cAdjust;
+				rowColor = MenuChoiceLabel(buf, _countof(buf), digit, cAdjust);
 				break;
 			}
 			case BwSelfHudMenuAction::ResetPosition:

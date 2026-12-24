@@ -28,10 +28,6 @@ skviewmodel::Pose* ViewModelEditablePose();
 
 int ViewModelMenuPageCount();
 const ViewModelMenuItem* ViewModelMenuItemAt(int sub, int digit);
-ViewModelMenuAction ViewModelMenuPageSelection(int sub);
-ViewModelMenuAction ViewModelMenuSelected();
-void ViewModelMenuSetSelection(ViewModelMenuAction action);
-void ViewModelMenuSyncSubPage(int sub);
 
 int ViewModelEditSlot();
 bool ViewModelGlobalMirrorActive();

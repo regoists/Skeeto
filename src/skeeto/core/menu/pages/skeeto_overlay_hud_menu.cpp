@@ -49,9 +49,29 @@ const OverlayHudEditMenuItem* OverlayHudEditMenuItemAt(const OverlayHudRootMenuI
 bool OverlayHudHubMenuAdjust(int direction) {
 	const auto* page = OverlayHudRootMenuItemForPage(g_menuPage);
 	if (!page) return false;
+	const auto* item = OverlayHudEditMenuItemAt(*page, g_menuSub, MenuChoiceDigit());
+	if (!item) return false;
 	auto& placement = page->placement;
 	const auto& range = placement.range;
-	placement.size = ClampAdd(placement.size, direction * range.step, range.minimum, range.maximum);
+	switch (item->action) {
+	case OverlayHudEditAction::AdjustSize:
+		placement.size = ClampAdd(placement.size, direction * range.step, range.minimum, range.maximum);
+		break;
+	case OverlayHudEditAction::CycleColor: {
+		const bool ammo = g_menuPage == kMenuPageOverlayAmmo;
+		int& color = ammo ? g_overlayHudSettings.ammo.cursorColor : g_overlayHudSettings.reload.color;
+		color = MenuCycleWrap(color, 0, kOverlayHudColorCount - 1, direction);
+		break;
+	}
+	case OverlayHudEditAction::CycleAmmoSide:
+		g_overlayHudSettings.ammo.side = MenuCycleWrap(g_overlayHudSettings.ammo.side, 0, kOverlayHudSideCount - 1, direction);
+		g_overlayHudSettings.ammo.offsetX = g_overlayHudSettings.ammo.offsetY = 0;
+		break;
+	case OverlayHudEditAction::CycleFireSide:
+		g_overlayHudSettings.fire.side = MenuCycleWrap(g_overlayHudSettings.fire.side, 0, kOverlayHudSideCount - 1, direction);
+		break;
+	default: return false;
+	}
 	SaveSettings();
 	return true;
 }
@@ -79,21 +99,15 @@ bool OverlayHudHubMenuKey(int digit) {
 		case OverlayHudEditAction::ToggleEnabled:
 			placement.enabled = !placement.enabled;
 			break;
-		case OverlayHudEditAction::AdjustSize: {
-			const auto& range = placement.range;
-			placement.size = placement.size >= range.maximum ? range.minimum
-				: ClampAdd(placement.size, range.step, range.minimum, range.maximum);
-			break;
-		}
+		case OverlayHudEditAction::AdjustSize:
+			return MenuSelectChoice(digit);
 		case OverlayHudEditAction::Reset:
 			if (ammo) g_overlayHudSettings.ammo.ResetPlacement();
 			else if (reload) g_overlayHudSettings.reload.ResetPlacement();
 			else g_overlayHudSettings.fire.ResetPlacement();
 			break;
 		case OverlayHudEditAction::CycleColor:
-			if (ammo) g_overlayHudSettings.ammo.cursorColor = (g_overlayHudSettings.ammo.cursorColor + 1) % kOverlayHudColorCount;
-			else g_overlayHudSettings.reload.color = (g_overlayHudSettings.reload.color + 1) % kOverlayHudColorCount;
-			break;
+			return MenuSelectChoice(digit);
 		case OverlayHudEditAction::ToggleReloadHideXhair:
 			g_overlayHudSettings.reload.hideCrosshair = !g_overlayHudSettings.reload.hideCrosshair;
 			if (!g_overlayHudSettings.reload.hideCrosshair) g_reloadOverlaySuppressXhair = false;
@@ -102,12 +116,9 @@ bool OverlayHudHubMenuKey(int digit) {
 			g_overlayHudSettings.ammo.showText = !g_overlayHudSettings.ammo.showText;
 			break;
 		case OverlayHudEditAction::CycleAmmoSide:
-			g_overlayHudSettings.ammo.side = (g_overlayHudSettings.ammo.side + 1) % kOverlayHudSideCount;
-			g_overlayHudSettings.ammo.offsetX = g_overlayHudSettings.ammo.offsetY = 0;
-			break;
+			return MenuSelectChoice(digit);
 		case OverlayHudEditAction::CycleFireSide:
-			g_overlayHudSettings.fire.side = (g_overlayHudSettings.fire.side + 1) % kOverlayHudSideCount;
-			break;
+			return MenuSelectChoice(digit);
 		case OverlayHudEditAction::ToggleFireReload:
 			g_overlayHudSettings.fire.showReload = !g_overlayHudSettings.fire.showReload;
 			break;

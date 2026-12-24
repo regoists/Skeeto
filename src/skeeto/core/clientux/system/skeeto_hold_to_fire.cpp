@@ -706,8 +706,7 @@ bool HoldSemiMenuKey(int digit) {
 		g_optClientHoldSemiFire = !g_optClientHoldSemiFire;
 		break;
 	case HoldSemiMenuAction::CycleRate:
-		g_holdSemiRate = (g_holdSemiRate + 1) % kHoldSemiRateCount;
-		break;
+		return MenuSelectChoice(digit);
 	case HoldSemiMenuAction::ToggleAac:
 		g_optClientHoldSemiAac = !g_optClientHoldSemiAac;
 		break;
@@ -720,5 +719,13 @@ bool HoldSemiMenuKey(int digit) {
 		g_optClientHoldSemiFire ? 1 : 0, g_optClientHoldSemiAac ? 1 : 0, g_holdSemiRate,
 		(unsigned)HoldSemiCycleBaseMs());
 	EngClientCmd("play buttons/button14");
+	return true;
+}
+
+bool HoldSemiMenuAdjust(int dir) {
+	const auto* item = MenuRowAt(kHoldSemiMenuItems, g_menuSub, MenuChoiceDigit());
+	if (!item || item->action != HoldSemiMenuAction::CycleRate) return false;
+	g_holdSemiRate = MenuCycleWrap(g_holdSemiRate, 0, kHoldSemiRateCount - 1, dir);
+	SaveSettings();
 	return true;
 }

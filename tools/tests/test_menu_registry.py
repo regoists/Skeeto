@@ -188,7 +188,11 @@ for feedback in ("MeleeSkeet", "Level", "Skeet", "TongueCut", "MeleeCrown", "Cro
 world_key_fn = function_body(source("skeeto_client_feature_menu.cpp"), "bool WorldHudPagesMenuKey(int digit) {")
 assert "MenuNavigate(notice.item ? kMenuPageWorldHud : kMenuPageRoot);" in world_key_fn
 assert "WorldNoticeMenuStyleBadge(g_menuPage, digit)" in world_key_fn
-assert "g_worldNoticeTextureStyles ^= WorldNoticeBadgeBit(badge);" in world_key_fn
+world_adjust_fn = function_body(source("skeeto_client_feature_menu.cpp"), "bool WorldHudPagesMenuAdjust(int dir) {")
+assert "return MenuSelectChoice(digit);" in world_key_fn
+assert "WorldNoticeMenuStyleBadge(g_menuPage, digit)" in world_adjust_fn
+assert "g_worldNoticeTextureStyles ^= WorldNoticeBadgeBit(badge);" in world_adjust_fn
+assert "g_worldNoticeTextureStyles ^=" not in world_key_fn
 assert "BwSelfHudMenuAction::ToggleStyle" in source("skeeto_voice_menu.h")
 assert "WorldNoticeBadge::SelfBlackWhite" in source("skeeto_voice_menu.cpp")
 assert "WorldNoticeBadge::SelfBlackWhite" in source("skeeto_hud_nest_paint.cpp")

@@ -83,8 +83,7 @@ bool ElimHudMenuKey(int digit) {
 	case ElimHudMenuAction::CycleLang:
 		return MenuSelectChoice(digit);
 	case ElimHudMenuAction::CyclePreset:
-		ElimApplyPreset(g_elimShow == kElimShowAll);
-		break;
+		return MenuSelectChoice(digit);
 	case ElimHudMenuAction::OpenLineSettings:
 		MenuNavigate(kMenuPageElimLines);
 		EngClientCmd("play buttons/button14");
@@ -97,11 +96,9 @@ bool ElimHudMenuKey(int digit) {
 	case ElimHudMenuAction::CycleNumStyle:
 		return MenuSelectChoice(digit);
 	case ElimHudMenuAction::ToggleTexture:
-		g_elimTexture = !g_elimTexture;
-		break;
+		return MenuSelectChoice(digit);
 	case ElimHudMenuAction::CycleTankMode:
-		g_elimTankMode = g_elimTankMode == 0 ? 1 : 0;
-		break;
+		return MenuSelectChoice(digit);
 	case ElimHudMenuAction::TogglePositionEdit:
 		MenuSetPositionEditing(true);
 		EngClientCmd("play buttons/button14");
@@ -151,8 +148,7 @@ bool SpeedHudMenuKey(int digit) {
 	case InstrumentHudMenuAction::AdjustScale:
 		return MenuSelectChoice(digit);
 	case InstrumentHudMenuAction::ToggleTexture:
-		g_speedTexture = !g_speedTexture;
-		break;
+		return MenuSelectChoice(digit);
 	case InstrumentHudMenuAction::ResetPosition:
 		SpeedHudResetPos();
 		break;
@@ -183,8 +179,7 @@ bool RoundTimerHudMenuKey(int digit) {
 	case InstrumentHudMenuAction::AdjustScale:
 		return MenuSelectChoice(digit);
 	case InstrumentHudMenuAction::ToggleTexture:
-		g_timerTexture = !g_timerTexture;
-		break;
+		return MenuSelectChoice(digit);
 	case InstrumentHudMenuAction::ResetPosition:
 		RoundTimerHudResetPos();
 		break;
@@ -209,6 +204,9 @@ bool ElimHudMenuAdjust(int dir) {
 			g_elimLang = MenuCycleWrap(g_elimLang, 0, 2, dir);
 			ElimHudMarkFontDirty();
 			break;
+		case ElimHudMenuAction::CyclePreset: ElimApplyPreset(g_elimShow == kElimShowAll); break;
+		case ElimHudMenuAction::ToggleTexture: g_elimTexture = !g_elimTexture; break;
+		case ElimHudMenuAction::CycleTankMode: g_elimTankMode = g_elimTankMode == 0 ? 1 : 0; break;
 		case ElimHudMenuAction::CycleNumStyle: g_elimNumStyle = MenuCycleWrap(g_elimNumStyle, 0, 2, dir); break;
 		default: return false;
 		}
@@ -233,6 +231,12 @@ bool ElimHudMenuAdjust(int dir) {
 
 bool SpeedHudMenuAdjust(int dir) {
 	if (g_menuPage != kMenuPageSpeed) return false;
+	const auto* selected = MenuRowAt(kSpeedMenuItems, g_menuSub, MenuChoiceDigit());
+	if (selected && selected->action == InstrumentHudMenuAction::ToggleTexture) {
+		g_speedTexture = !g_speedTexture;
+		SaveSettings();
+		return true;
+	}
 	if (MenuFontAdjustHeld()) {
 		g_speedFont = ClampAdd(g_speedFont, dir * kHudFontStep, kHudFontMin, kHudFontMax);
 		ClampSpeedHud();
@@ -250,6 +254,12 @@ bool SpeedHudMenuAdjust(int dir) {
 
 bool RoundTimerHudMenuAdjust(int dir) {
 	if (g_menuPage != kMenuPageRoundTimer) return false;
+	const auto* selected = MenuRowAt(kRoundTimerMenuItems, g_menuSub, MenuChoiceDigit());
+	if (selected && selected->action == InstrumentHudMenuAction::ToggleTexture) {
+		g_timerTexture = !g_timerTexture;
+		SaveSettings();
+		return true;
+	}
 	if (MenuFontAdjustHeld()) {
 		g_timerFont = ClampAdd(g_timerFont, dir * kHudFontStep, kHudFontMin, kHudFontMax);
 		ClampTimerHud();

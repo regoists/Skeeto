@@ -50,15 +50,17 @@ void MemoryHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, CO
 			swprintf_s(buf, 192, UiText(UiId::MateAlertStyle, L"[2] 显示样式 【%s】"),
 				g_memoryHudTexture ? UiText(UiId::MateAlertStyleTexture, L"贴图")
 					: UiText(UiId::MateAlertStyleDraw, L"游戏内绘制"));
-			rowColor = cAdjust;
+			rowColor = MenuChoiceLabel(buf, _countof(buf), digit, cAdjust);
 			break;
 		case MemoryHudMenuAction::CycleStyle:
 			swprintf_s(buf, 192, UiText(UiId::Text_9cc21175, L"[4] 样式 【%s】"),
 				g_memoryHudStyle ? UiText(UiId::Text_f7b079c5, L"简洁") : UiText(UiId::Text_3e616b8c, L"完整"));
+			rowColor = MenuChoiceLabel(buf, _countof(buf), digit, cAdjust);
 			break;
 		case MemoryHudMenuAction::CycleInfo:
 			swprintf_s(buf, 192, UiText(UiId::MemoryInfoMode, L"[5] 信息 【%s】"),
 				g_memoryHudInfo ? UiText(UiId::Text_3e616b8c, L"完整") : UiText(UiId::Text_f7b079c5, L"简洁"));
+			rowColor = MenuChoiceLabel(buf, _countof(buf), digit, cAdjust);
 			break;
 		default:
 			buf[0] = L'\0';

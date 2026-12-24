@@ -59,16 +59,18 @@ if (g_menuPage == kMenuPageSafeMusic) {
 		case SafeMusicMenuAction::ToggleRandom:
 			swprintf_s(buf, 192, UiText(UiId::SafeMusicMode, L"[2] 播放模式 【%s】"),
 				SafeMusicOptions().random ? UiText(UiId::SafeMusicRandom, L"随机") : UiText(UiId::SafeMusicFixed, L"固定"));
+			rowColor = MenuChoiceLabel(buf, _countof(buf), digit, cAdjust);
 			break;
 		case SafeMusicMenuAction::OpenTrackList:
 			swprintf_s(buf, 192, UiText(UiId::SafeMusicListEntry, L"[3] 音乐列表（%d 首）【进入设置】"), SafeMusicCatalog().count);
 			break;
 		case SafeMusicMenuAction::AdjustVolume:
 			swprintf_s(buf, 192, UiText(UiId::SafeMusicVolume, L"[4] 独立音量 【%d%%】 - / + 调节"), SafeMusicOptions().volume);
-			rowColor = cAdjust;
+			rowColor = MenuShortcutLabel(buf, _countof(buf), digit, cAdjust);
 			break;
 		case SafeMusicMenuAction::CycleVolumeStep:
 			swprintf_s(buf, 192, UiText(UiId::SafeMusicStep, L"[5] 音量步进 【%d%%】（1 / 5 / 10 / 20）"), SafeMusicOptions().volumeStep);
+			rowColor = MenuChoiceLabel(buf, _countof(buf), digit, cAdjust);
 			break;
 		case SafeMusicMenuAction::RescanTracks:
 			wcsncpy_s(buf, _countof(buf), UiText(UiId::SafeMusicReload, L"[6] 重新扫描音乐目录"), _TRUNCATE);

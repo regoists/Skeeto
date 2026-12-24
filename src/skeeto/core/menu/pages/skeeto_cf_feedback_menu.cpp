@@ -30,9 +30,6 @@ bool CfFeedbackMenuKey(int digit) {
 		if (!g_cfFeedbackMode) return true;
 		CfFeedbackSetMode(g_cfFeedbackMode == 1 ? 2 : 1);
 		break;
-	case CfFeedbackMenuAction::Scope:
-		g_cfFeedbackScope = (g_cfFeedbackScope + 1) % 3;
-		break;
 	case CfFeedbackMenuAction::Defense:
 		g_cfDefense = !g_cfDefense;
 		break;
@@ -57,10 +54,14 @@ bool CfFeedbackMenuAdjust(int dir) {
 	if (digit <= 0) return true;
 	const CfFeedbackMenuItem* item = CfFeedbackMenuItemAt(g_menuSub, digit);
 	if (!item || CfFeedbackImmediateAction(item->action)) return true;
-	int* v = CfFeedbackValuePtr(item->action);
-	if (!v) return true;
-	const bool pos = CfFeedbackIsPosition(item->action);
-	*v = ClampAdd(*v, dir * (pos ? 1 : 5), pos ? 0 : 30, pos ? 100 : 250);
+	if (item->action == CfFeedbackMenuAction::Scope) {
+		g_cfFeedbackScope = MenuCycleWrap(g_cfFeedbackScope, 0, 2, dir);
+	} else {
+		int* v = CfFeedbackValuePtr(item->action);
+		if (!v) return true;
+		const bool pos = CfFeedbackIsPosition(item->action);
+		*v = ClampAdd(*v, dir * (pos ? 1 : 5), pos ? 0 : 30, pos ? 100 : 250);
+	}
 	SaveSettings();
 	MenuMarkDirty();
 	return true;

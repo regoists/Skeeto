@@ -20,7 +20,7 @@ bool ScriptExtrasLocalOnLadder();
 
 // Parry cue catalog: scanned on the menu key and once before the first random play.
 void ParrySoundRefreshList();
-void ParrySoundCycle();
+void ParrySoundCycle(int dir);
 const char* ParrySoundSample();
 const char* ParrySoundDisplayName();
 bool ParrySoundHasSelection();

@@ -103,8 +103,7 @@ static bool DirectorPhaseHudMenuKeyImpl(int digit) {
 			DirectorPhaseHudReset();
 			break;
 		case DirectorPhaseHudMenuAction::CycleMode:
-			g_dirPhaseHudMode = (g_dirPhaseHudMode == 2) ? 1 : 2;
-			break;
+			return MenuSelectChoice(digit);
 		case DirectorPhaseHudMenuAction::AdjustScale:
 			return MenuSelectChoice(digit);
 		case DirectorPhaseHudMenuAction::CycleFont:
@@ -328,9 +327,7 @@ static bool DamageSourceHudMenuKeyImpl(int digit) {
 			if (!g_optDamageSourceHud) DamageSourceHudClear();
 			break;
 		case DamageSourceHudMenuAction::CycleMode:
-			g_damageSourceHudMode = g_damageSourceHudMode == 0 ? 1 : 0;
-			DamageSourceHudClear();
-			break;
+			return MenuSelectChoice(digit);
 		case DamageSourceHudMenuAction::AdjustScale:
 			return MenuSelectChoice(digit);
 		case DamageSourceHudMenuAction::ResetPosition:
@@ -362,9 +359,7 @@ static bool FriendlyFireHudMenuKeyImpl(int digit) {
 			if (!g_optFriendlyFireHud) FriendlyFireHudClear();
 			break;
 		case FriendlyFireHudMenuAction::Scope:
-			g_friendlyFireHudAll = !g_friendlyFireHudAll;
-			FriendlyFireHudClear();
-			break;
+			return MenuSelectChoice(digit);
 		case FriendlyFireHudMenuAction::ReverseCompat:
 			g_optFriendlyFireReverseCompat = !g_optFriendlyFireReverseCompat;
 			break;
@@ -604,6 +599,11 @@ static bool DirectorPhaseHudMenuAdjustImpl(int dir) {
 	if (g_menuPage != kMenuPageDirectorPhaseHud) return false;
 
 		const auto* selected = MenuRowAt(kDirectorPhaseHudMenuItems, g_menuSub, MenuChoiceDigit());
+	if (selected && selected->action == DirectorPhaseHudMenuAction::CycleMode) {
+		g_dirPhaseHudMode = (g_dirPhaseHudMode == 2) ? 1 : 2;
+		SaveSettings();
+		return true;
+	}
 		if ((selected && selected->action == DirectorPhaseHudMenuAction::CycleFont) || MenuFontAdjustHeld()) {
 			g_dirPhaseHudFont = ClampAdd(g_dirPhaseHudFont, dir * kHudFontStep, kHudFontMin, kHudFontMax);
 			DirectorPhaseHudInvalidateFont();
@@ -689,6 +689,13 @@ static bool TankTargetHudMenuAdjustImpl(int dir) {
 
 static bool DamageSourceHudMenuAdjustImpl(int dir) {
 	if (g_menuPage != kMenuPageDamageSourceHud) return false;
+	const auto* selected = MenuRowAt(kDamageSourceHudMenuItems, g_menuSub, MenuChoiceDigit());
+	if (selected && selected->action == DamageSourceHudMenuAction::CycleMode) {
+		g_damageSourceHudMode = g_damageSourceHudMode == 0 ? 1 : 0;
+		DamageSourceHudClear();
+		SaveSettings();
+		return true;
+	}
 
 		if (MenuFontAdjustHeld()) {
 			g_damageSourceHudFont = ClampAdd(g_damageSourceHudFont, dir * kHudFontStep, kHudFontMin, kHudFontMax);
@@ -703,6 +710,13 @@ static bool DamageSourceHudMenuAdjustImpl(int dir) {
 
 static bool FriendlyFireHudMenuAdjustImpl(int dir) {
 	if (g_menuPage != kMenuPageFriendlyFireHud) return false;
+	const auto* selected = MenuRowAt(kFriendlyFireHudMenuItems, g_menuSub, MenuChoiceDigit());
+	if (selected && selected->action == FriendlyFireHudMenuAction::Scope) {
+		g_friendlyFireHudAll = !g_friendlyFireHudAll;
+		FriendlyFireHudClear();
+		SaveSettings();
+		return true;
+	}
 
 		MenuBumpHudScaleLocal(&g_friendlyFireHudScale, dir * kHudScaleStep);
 		FriendlyFireHudClamp();

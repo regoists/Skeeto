@@ -245,25 +245,21 @@ const char* ParrySoundDisplayName() {
 	return (p && p[1]) ? p + 1 : g_parrySoundSelected;
 }
 
-void ParrySoundCycle() {
+void ParrySoundCycle(int dir) {
 	ParrySoundRefreshList();
 	if (g_parrySoundCount <= 0) {
 		g_parrySoundSelected[0] = 0;
 		return;
 	}
-	if (!g_parrySoundSelected[0]) {
-		strncpy(g_parrySoundSelected, g_parrySoundList[0], sizeof(g_parrySoundSelected) - 1);
-		g_parrySoundSelected[sizeof(g_parrySoundSelected) - 1] = 0;
-		return;
-	}
 	int idx = -1;
 	for (int i = 0; i < g_parrySoundCount; ++i)
 		if (!_stricmp(g_parrySoundList[i], g_parrySoundSelected)) { idx = i; break; }
-	if (idx < 0 || idx + 1 >= g_parrySoundCount) {
+	idx = idx < 0 ? (dir < 0 ? g_parrySoundCount - 1 : 0) : idx + dir;
+	if (idx < 0 || idx >= g_parrySoundCount) {
 		g_parrySoundSelected[0] = 0;
 		return;
 	}
-	strncpy(g_parrySoundSelected, g_parrySoundList[idx + 1], sizeof(g_parrySoundSelected) - 1);
+	strncpy(g_parrySoundSelected, g_parrySoundList[idx], sizeof(g_parrySoundSelected) - 1);
 	g_parrySoundSelected[sizeof(g_parrySoundSelected) - 1] = 0;
 }
 

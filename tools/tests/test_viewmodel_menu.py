@@ -23,6 +23,10 @@ static DWORD GetTickCount(){return testNow;}
 static short GetAsyncKeyState(int){return fine ? (short)0x8000 : 0;}
 static void MenuMarkDirty(){++marks;}
 static void EngClientCmd(const char*){++sounds;}
+static int g_menuChoiceDigit;
+static int MenuChoiceDigit(){return g_menuChoiceDigit;}
+static void MenuClearChoice(){g_menuChoiceDigit=0;}
+static bool MenuSelectChoice(int digit){g_menuChoiceDigit=digit;EngClientCmd("select");return true;}
 static bool g_vmReady=true,g_vmWritable=true,g_vmIoBusy=false,g_vmDirty=false,g_vmSaveFailed=false,g_settingsDirty=false,g_vmHooked=false;
 static DWORD g_vmSaveAt=0;
 static void RequestDeferredSettingsSave(DWORD) { g_settingsDirty=true; }
@@ -66,7 +70,7 @@ static void Setup(){
  g_vmBindings[0].checksum=1;g_vmBindings[1].checksum=2;
  g_vmBindings[0].profile=g_vmBindings[1].profile=-1;
  g_vmReady=g_vmWritable=true;g_vmDirty=g_vmIoBusy=g_vmSaveFailed=g_viewModelSettings.enabled=g_viewModelSettings.mirrorEnabled=g_viewModelSettings.mirrorPerModel=g_settingsDirty=g_vmHooked=fine=false;
- g_vmEditSlot=g_menuSub=0;g_menuPage=kMenuPageViewModel;g_viewModelSettings.moveStep=.1f;g_viewModelSettings.angleStep=1;g_vmSelected=ViewModelMenuAction::PosX;
+ g_vmEditSlot=g_menuSub=0;g_menuPage=kMenuPageViewModel;g_viewModelSettings.moveStep=.1f;g_viewModelSettings.angleStep=1;MenuClearChoice();
  g_vmJob=0;marks=sounds=0;g_vmStatus=UiId::VmStatusInitial;
 }
 static bool CheckSettings() {
@@ -114,8 +118,8 @@ int main(int argc,char**argv) {
  } else if(test==1){
  // Every selectable digit executes the descriptor's action on both pages.
  const int digits[]={4,5,6,7,8,9};
- for(int digit:digits){g_menuSub=0;g_vmSelected=ViewModelMenuAction::Enabled;ViewModelMenuKey(digit);if(g_vmSelected!=ViewModelMenuItemAt(0,digit)->action)return 10;}
- for(int digit=1;digit<=3;++digit){g_menuSub=1;ViewModelMenuKey(digit);if(g_vmSelected!=ViewModelMenuItemAt(1,digit)->action)return 11;}
+ for(int digit:digits){g_menuSub=0;MenuClearChoice();ViewModelMenuKey(digit);if(MenuChoiceDigit()!=digit)return 10;}
+ for(int digit=1;digit<=3;++digit){g_menuSub=1;ViewModelMenuKey(digit);if(MenuChoiceDigit()!=digit)return 11;}
  g_menuSub=0;ViewModelMenuKey(1);if(!g_viewModelSettings.enabled||!g_settingsDirty)return 12;
  ViewModelMenuKey(1);if(g_viewModelSettings.enabled)return 13;
  // Page 0 [9] really selects roll, editing while disabled still persists a profile.
@@ -148,29 +152,34 @@ int main(int argc,char**argv) {
  g_vmDirty=false;g_vmIoBusy=true;ViewModelMenuKey(2);if(!g_vmReady)return 44;
  } else if(test==5){
  g_menuSub=1;ViewModelMenuKey(1);if(!Near(g_viewModelSettings.moveStep,.1f))return 50;
- ViewModelMenuKey(1);if(!Near(g_viewModelSettings.moveStep,.5f))return 51;
- g_viewModelSettings.moveStep=5;ViewModelMenuKey(1);if(!Near(g_viewModelSettings.moveStep,.001f))return 52;
+ MenuClearChoice();ViewModelMenuAdjust(1);
+ if(MenuChoiceDigit()||!Near(g_viewModelSettings.moveStep,.1f))return 51;
+ ViewModelMenuKey(1);ViewModelMenuAdjust(-1);if(!Near(g_viewModelSettings.moveStep,.02f))return 52;
+ g_viewModelSettings.moveStep=5;ViewModelMenuAdjust(1);if(!Near(g_viewModelSettings.moveStep,.001f))return 52;
  fine=true;ViewModelMenuAdjust(1);if(!Near(g_viewModelSettings.moveStep,.002f))return 53;
  ViewModelMenuAdjust(-10000);if(!Near(g_viewModelSettings.moveStep,.001f))return 54;
- g_vmSelected=ViewModelMenuAction::AngleStep;g_viewModelSettings.angleStep=15;ViewModelMenuKey(2);if(!Near(g_viewModelSettings.angleStep,.01f))return 55;
+ fine=false;g_viewModelSettings.angleStep=15;ViewModelMenuKey(2);if(!Near(g_viewModelSettings.angleStep,15))return 55;
+ ViewModelMenuAdjust(1);if(!Near(g_viewModelSettings.angleStep,.01f))return 55;
+ ViewModelMenuAdjust(-1);if(!Near(g_viewModelSettings.angleStep,15))return 55;
+ fine=true;g_viewModelSettings.angleStep=.01f;
  ViewModelMenuAdjust(1);if(!Near(g_viewModelSettings.angleStep,.02f))return 56;
  ViewModelMenuAdjust(100000);if(!Near(g_viewModelSettings.angleStep,15))return 57;
- g_vmSelected=ViewModelMenuAction::Roll;g_viewModelSettings.angleStep=1;auto*p=ViewModelEditablePose();p->rotation.z=179.95f;ViewModelMenuAdjust(1);if(!Near(p->rotation.z,180))return 58;
+ g_menuSub=0;ViewModelMenuKey(9);g_viewModelSettings.angleStep=1;auto*p=ViewModelEditablePose();p->rotation.z=179.95f;ViewModelMenuAdjust(1);if(!Near(p->rotation.z,180))return 58;
  p->rotation.z=-179.95f;ViewModelMenuAdjust(-1);if(!Near(p->rotation.z,-180))return 59;
- g_vmSelected=ViewModelMenuAction::PivotY;p->pivot.y=99.99f;g_viewModelSettings.moveStep=1;ViewModelMenuAdjust(1);if(!Near(p->pivot.y,100))return 60;
+ g_menuSub=1;ViewModelMenuKey(4);p->pivot.y=99.99f;g_viewModelSettings.moveStep=1;ViewModelMenuAdjust(1);if(!Near(p->pivot.y,100))return 60;
  } else if(test==6){
  ViewModelMenuKey(4);ViewModelMenuAdjust(1);ViewModelMenuKey(0);
  if(g_menuPage||g_menuSub||!g_vmIoBusy||g_vmDirty||g_vmJob.load()!=2)return 61;
- Setup();const auto before=g_vmSelected;ViewModelMenuKey(10);ViewModelMenuKey(-1);
- if(g_vmSelected!=before||sounds||marks)return 62;
+ Setup();const auto before=MenuChoiceDigit();ViewModelMenuKey(10);ViewModelMenuKey(-1);
+ if(MenuChoiceDigit()!=before||sounds||marks)return 62;
  g_vmReady=false;ViewModelMenuAdjust(1);if(g_vmStore.count)return 63;
  } else if(test==7){
- g_vmSelected=ViewModelMenuAction::Pitch;MenuSubTurn(1);
- if(g_menuSub!=1||g_vmSelected!=ViewModelMenuAction::PivotX)return 70;
- ViewModelMenuAdjust(1);if(!Near(ViewModelMenuPose()->pivot.x,.1f)||!Zero(ViewModelMenuPose()->rotation))return 71;
- MenuSubTurn(-1);if(g_menuSub||g_vmSelected!=ViewModelMenuAction::PosX)return 72;
- g_vmSelected=ViewModelMenuAction::AngleStep;ViewModelMenuSyncSubPage(g_menuSub);
- if(g_menuSub||g_vmSelected!=ViewModelMenuAction::PosX)return 73;
+ ViewModelMenuKey(7);MenuSubTurn(1);
+ if(g_menuSub!=1||MenuChoiceDigit())return 70;
+ ViewModelMenuAdjust(1);if(!Zero(ViewModelMenuPose()->rotation)||!Zero(ViewModelMenuPose()->pivot))return 71;
+ ViewModelMenuKey(3);ViewModelMenuAdjust(1);
+ if(!Near(ViewModelMenuPose()->pivot.x,.1f)||!Zero(ViewModelMenuPose()->rotation))return 72;
+ MenuSubTurn(-1);if(g_menuSub||MenuChoiceDigit())return 73;
  } else if(test==8){
  testNow=1000;ViewModelMenuKey(4);ViewModelMenuAdjust(1);if(g_vmSaveAt!=1750)return 80;
  testNow=1500;ViewModelMenuAdjust(1);if(g_vmSaveAt!=1750)return 81;
@@ -190,8 +199,8 @@ int main(int argc,char**argv) {
  if(g_viewModelSettings.mirrorPerModel||g_vmDirty||g_settingsDirty)return 110;
  g_vmReady=true;g_menuSub=2;ViewModelMenuKey(2);
  if(g_vmReady||g_viewModelSettings.mirrorPerModel)return 111;
- g_vmSelected=ViewModelMenuAction::Reload;MenuSubTurn(-1);
- if(g_menuSub!=1||g_vmSelected!=ViewModelMenuAction::PivotX)return 112;
+ MenuSelectChoice(2);MenuSubTurn(-1);
+ if(g_menuSub!=1||MenuChoiceDigit())return 112;
  } else if(test==12){
  g_viewModelSettings.mirrorEnabled=true;g_viewModelSettings.mirrorPerModel=false;
  if(!ViewModelGlobalMirrorActive())return 120;
@@ -219,17 +228,12 @@ class ViewmodelMenu(unittest.TestCase):
         chunks.append('struct ViewModelBinding g_vmBindings[2]{};')
         chunks.append(block(source, r"^static constexpr ViewModelMenuItem kViewModelMenuItems\[\]\s*=\s*\{") + ';')
         chunks.append(re.search(r"static constexpr int kViewModelMenuPageCount = [^;]+;", source).group())
-        chunks.append(re.search(r"static ViewModelMenuAction g_vmSelected = [^;]+;", source).group())
-        chunks.append(block(source, r"^static ViewModelMenuAction ViewModelMenuPageSelection\(int sub\)\s*\{"))
         chunks.append(block(source, r"^const ViewModelMenuItem\* ViewModelMenuItemAt\(int sub, int digit\)\s*\{"))
         for name in ['ViewModelRequestSave','ViewModelMenuPose','ViewModelEditablePose','ViewModelAxis','ViewModelEdited','ViewModelStepsChanged','ViewModelGlobalMirrorActive','ViewModelMirrorSetGlobal','ViewModelMenuAdjust','ViewModelMenuKey']:
             chunks.append(block(source,rf"^(?:static )?(?:const )?[^;\n]*\b{name}\([^;]*?\)\s*\{{"))
-        for name in ['ViewModelMenuSyncSubPage']:
-            chunks.append(block(source,rf"^(?:static )?[^;\n]*\b{name}\([^;]*?\)\s*\{{"))
-        bus = CLIENT_RUNTIME.read_text(encoding="utf-8-sig")
         menu_input = locate("skeeto_menu_input_runtime.cpp").read_text(encoding="utf-8-sig")
-        chunks.append(re.search(r"^static int g_menuChoiceDigit = [^;]+;", menu_input, re.M).group())
-        chunks.append("void MenuClearChoice(){g_menuChoiceDigit=0;}")
+
+
         # Viewmodel navigation must never enter the filter or leave the kill HUD.
         chunks.append("void SupplyScanFilterFreshEntry(){abort();} bool MenuPositionEditing(){return false;} void MenuSetPositionEditing(bool){abort();}")
         for name, owner in (('MenuNavigate', locate("skeeto_menu_route_dispatch.cpp").read_text(encoding="utf-8-sig")), ('MenuSubTurn', menu_input)):
@@ -256,7 +260,7 @@ class ViewmodelMenu(unittest.TestCase):
     def test_readonly_error_can_reload_without_writing(self):self.run_case(4)
     def test_steps_cycles_fine_edit_and_limits(self):self.run_case(5)
     def test_return_saves_and_invalid_input_is_inert(self):self.run_case(6)
-    def test_page_turn_selects_a_visible_axis(self):self.run_case(7)
+    def test_page_turn_clears_the_previous_axis(self):self.run_case(7)
     def test_continuous_edits_do_not_postpone_auto_save(self):self.run_case(8)
     def test_global_mirror_toggle_selects_global_mode(self):self.run_case(9)
     def test_model_mirror_toggle_selects_per_model_mode(self):self.run_case(10)

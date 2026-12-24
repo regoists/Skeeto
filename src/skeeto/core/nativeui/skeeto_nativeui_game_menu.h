@@ -122,23 +122,15 @@ void NativeUiPagesMenuPaint(Line line, Rule rule, Footer footerNav, PageNav page
 		if (!item) break;
 		wchar_t value[96]{}, text[240]{};
 		NativeUiMenuValue(c, item->field, value);
-		const bool selected = index == g_nativeUiMenuSelection[target];
-		const bool numeric = item->field != sknativeui::Count && !sknativeui::Toggle(item->field)
-			&& !sknativeui::Color(item->field) && item->field != sknativeui::FontFace && item->field != sknativeui::X;
-		swprintf_s(text, L"[%d] %s%s  %s%s", row + 1, selected ? L"> " : L"",
-			UiText(item->label, item->chinese), value, numeric ? L"  - / +" : L"");
+		const bool toggle = item->field != sknativeui::Count && sknativeui::Toggle(item->field);
+		swprintf_s(text, L"[%d] %s  %s", row + 1, UiText(item->label, item->chinese), value);
 		COLORREF color = cText;
-		if (item->field != sknativeui::Count && sknativeui::Toggle(item->field))
-			color = col(c.v[item->field] != 0);
-		else if (item->field != sknativeui::Count && sknativeui::Color(item->field)) {
-			const int rgb = c.v[item->field];
-			color = RGB(rgb >> 16, (rgb >> 8) & 255, rgb & 255);
-		} else if (numeric) {
-			color = cAdjust;
-		}
+		if (toggle) color = col(c.v[item->field] != 0);
+		else if (item->field != sknativeui::Count && item->field != sknativeui::X)
+			color = MenuChoiceLabel(text, _countof(text), row + 1, cAdjust);
 		line(52 + row * 30, color, text);
 	}
-	line(338, cHint, UiText(UiId::NativeUiMenuHint, L"数字键选中数值项，-/+ 微调；开关直接切换，颜色和字体点击切换。"));
+	line(338, cHint, UiText(UiId::NativeUiMenuHint, L"数字键选中数值、颜色或字体，- / + 调节。开关按数字键直接切换。"));
 	line(371, cHint, target ? UiText(UiId::NativeUiConsoleRgbHint, L"精确 RGB：skeeto_console_ui color text 153 204 255（详见教程）")
 		: UiText(UiId::NativeUiChatRgbHint, L"精确 RGB：skeeto_chat_ui color text 153 204 255（详见教程）"));
 	line(404, cHint, NativeUiStatusText(target));

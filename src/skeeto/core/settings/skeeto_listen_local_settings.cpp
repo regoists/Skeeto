@@ -160,7 +160,6 @@ static const SkeetoSettingsField kListenLocalFields[] = {
 
 static void ListenLocalSettingsReset() {
 	ListenLocalSettingsResetHooks();
-	g_viewRollAdjSel = 0;
 }
 
 struct ListenLocalSettingsReg {

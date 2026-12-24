@@ -43,7 +43,7 @@ void WorldNamesMenuPaint(Line line, Rule rule, Footer footerNav,
 			else for (int color = 0; color < kSurvivorGlowPaletteCount; ++color)
 				if (g_teamWorldNamesColor == kSurvivorGlowPalette[color]) { colorName = kSurvivorGlowPaletteNames[color]; break; }
 			swprintf_s(buf, 192, UiText(UiId::WorldNamesCycleRow, L"[2] 文字颜色 【%s】"), colorName);
-			rowColor = (COLORREF)g_teamWorldNamesColor;
+			rowColor = MenuChoiceLabel(buf, _countof(buf), digit, (COLORREF)g_teamWorldNamesColor);
 			break;
 		}
 		case WorldNamesMenuAction::AdjustSize:

@@ -45,6 +45,7 @@ void SiWarningHudMenuPaint(Line line, Rule rule, Footer footerNav,
 			swprintf_s(buf, 192, UiText(UiId::SiWarningStyleLabel, L"[3] 样式 【%s】"),
 				g_siWarnStyle ? UiText(UiId::SiWarningStyleIcon, L"透明图标")
 					: UiText(UiId::SiWarningStyleText, L"文字"));
+			rowColor = MenuChoiceLabel(buf, _countof(buf), digit, cAdjust);
 			break;
 		case SiWarningMenuAction::AdjustSize:
 			swprintf_s(buf, 192, UiText(UiId::Text_4b2413bb, L"[4] 整体大小 【%d%%】  `-`/`=`"), g_siWarnScale);

@@ -153,8 +153,7 @@ static bool ShoveHudMenuKeyImpl(int digit) {
 		case ShoveHudMenuAction::AdjustScale:
 			return MenuSelectChoice(digit);
 		case ShoveHudMenuAction::ToggleTexture:
-			g_shoveHudTexture = !g_shoveHudTexture;
-			break;
+			return MenuSelectChoice(digit);
 		case ShoveHudMenuAction::ResetPosition:
 			ShoveHudResetPos();
 			Log("menu: shovehud pos reset");
@@ -240,6 +239,12 @@ static bool AdrenalineHudMenuAdjustImpl(int dir) {
 
 static bool ShoveHudMenuAdjustImpl(int dir) {
 	if (g_menuPage != kMenuPageShoveHud) return false;
+	const auto* selected = MenuRowAt(kShoveHudMenuItems, g_menuSub, MenuChoiceDigit());
+	if (selected && selected->action == ShoveHudMenuAction::ToggleTexture) {
+		g_shoveHudTexture = !g_shoveHudTexture;
+		SaveSettings();
+		return true;
+	}
 
 		if (MenuFontAdjustHeld()) {
 			g_shoveHudFont = ClampAdd(g_shoveHudFont, dir * kHudFontStep, kHudFontMin, kHudFontMax);

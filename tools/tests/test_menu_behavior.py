@@ -102,6 +102,111 @@ def save_violations(run: Run, outstanding: bool = False) -> list[str]:
     return bad
 
 
+def menu_choice_violations(run: Run) -> list[str]:
+    """Exercise real key, paint and adjust paths independently of table order."""
+    actions = {(r["page"], r["sub"], r["digit"], r["op"]): r for r in run.actions}
+    bad = []
+    changed = defaultdict(Counter)
+    for key, press in run.press.items():
+        if not press["choice"]:
+            continue
+        if press["choice"] != key[2] or press["changed"] or persisted(press) or press["marked"][1] != str(key[2]):
+            bad.append(f"select {key}: {press}")
+            continue
+        clear = actions[key + ("deselect",)]
+        if clear["choice"] or clear["marked"][1] or clear["changed"] or persisted(clear):
+            bad.append(f"deselect {key}: {clear}")
+        # At numeric bounds a single direction can be a no-op.
+        for op in ("adjust+", "adjust-"):
+            step = actions[key + (op,)]
+            if step["changed"] and not persisted(step):
+                bad.append(f"{op} {key}: {step}")
+            changed[key[0], op].update(step["changed"])
+
+    # Require both directions for each formerly immediate preset. Two badge rows
+    # can edit distinct bits of one field. Alpha and size can hit a clamp.
+    fields = {
+        "AcidOutlineSetup": "client_acid_outline_radius client_acid_outline_width client_acid_outline_color",
+        "AlarmCarGlow": "client_alarm_car_glow_range client_alarm_car_glow_color",
+        "BwSelfHud": "world_extra_notice_texture_styles",
+        "CampaignOutline": (
+            "campaign_tank_prop_outline_color campaign_witch_outline_color "
+            "campaign_tank_body_outline_color campaign_outline_range"
+        ),
+        "CfCrosshair": "cf_xhair_style cf_xhair_hold",
+        "CfFeedback": "cf_feedback_scope",
+        "ChapStatsStyle": (
+            "chapter_stats_style_bg chapter_stats_alpha chapter_stats_style_accent "
+            "chapter_stats_style_text chapter_stats_style_border"
+        ),
+        "ChatUi": (
+            "chat_ui_font_face chat_ui_text_rgb chat_ui_input_rgb chat_ui_bg_rgb "
+            "chat_ui_input_bg_rgb chat_ui_survivor_rgb chat_ui_infected_rgb"
+        ),
+        "ClearDecals": "crashguard_clear_decals_interval",
+        "ClientDmgNum": "client_dmg_crit_thresh client_dmg_crit_thresh2",
+        "ConsoleUi": (
+            "console_ui_font_face console_ui_text_rgb console_ui_input_rgb console_ui_bg_rgb "
+            "console_ui_input_bg_rgb console_ui_developer_rgb console_ui_title_text_rgb "
+            "console_ui_title_bg_rgb"
+        ),
+        "CrashGuard": "crashguard_datacache_mb crashguard_index_buffer_size",
+        "DamageKillHud": "script_damage_kills_cumulative",
+        "DamageSourceHud": "damage_source_hud_mode",
+        "DirectorPhaseHud": "director_phase_hud_mode",
+        "DissolveSetup": "client_corpse_dissolve_type",
+        "ElimHud": "elim_show elim_texture elim_tank_mode",
+        "FpbPos": "script_fpb_step",
+        "FriendlyFireHud": "friendly_fire_hud_all",
+        "HitFeedback": "feedback_interrupt_sound si_dedicated si_sound boss_hit_active_only",
+        "HoldSemiSetup": "client_hold_semiauto_rate",
+        "InteractScan": "interact_scan_color",
+        "LastMusic": "last_music_mode last_music_volume_step",
+        "MateLast": "mate_last_texture",
+        "MateLow": "mate_low_texture",
+        "MateSave": "mate_save_texture",
+        "MemoryHud": "memory_hud_style memory_hud_info memory_hud_texture",
+        "NetGraphHud": "netgraphhud_detail netgraphhud_texture",
+        "OverlayAmmo": "ammo_arc_overlay_scale ammo_arc_overlay_cursor_color ammo_arc_overlay_side",
+        "OverlayFireGate": "fire_gate_overlay_size fire_gate_overlay_side",
+        "OverlayReload": "reload_ring_overlay_size reload_ring_overlay_color",
+        "ParryFlash": "script_parry_flash_tenths",
+        "RoundTimer": "timer_texture",
+        "RouteProgressHud": "route_progress_mode",
+        "SafeMusic": "safe_music_random safe_music_volume_step",
+        "ShoveHud": "shovehud_texture",
+        "SiWarningHud": "si_warning_hud_style",
+        "SilentSi": "client_silent_si_source",
+        "SoundVolume": "client_sound_volume_step",
+        "Speed": "speed_texture",
+        "StaggerHud": "staggerhud_style",
+        "TabBoardStyle": (
+            "tab_board_style_bg tab_board_alpha tab_board_style_accent tab_board_style_text "
+            "tab_board_style_border"
+        ),
+        "TeamHealth": "teamhud_show",
+        "ThrowLand": "client_throw_land_style client_throw_land_hz client_throw_land_on_attack",
+        "TongueCutHud": "tongue_cut_hud_style",
+        "WorldClock": "clock_texture",
+        "WorldInteraction": "world_action_progress_style",
+        "WorldNoticeBlackWhite": "world_extra_notice_texture_styles",
+        "WorldNoticeCrown": "world_notice_texture_styles world_notice_texture_styles",
+        "WorldNoticeLevel": "world_notice_texture_styles",
+        "WorldNoticeMeleeCrown": "world_notice_texture_styles",
+        "WorldNoticeMeleeSkeet": "world_notice_texture_styles",
+        "WorldNoticeRockSkeet": "world_rock_skeet_texture",
+        "WorldNoticeSkeet": "world_notice_texture_styles",
+        "WorldNoticeTankSlayer": "world_extra_notice_texture_styles",
+        "WorldNoticeTongueCut": "world_notice_texture_styles",
+    }
+    for page, names in fields.items():
+        for op in ("adjust+", "adjust-"):
+            missing = Counter(names.split()) - changed["kMenuPage" + page, op]
+            if missing:
+                bad.append(f"{page} {op} missing selected adjustments: {missing}")
+    return bad
+
+
 def hud_choice_violations(run: Run) -> list[str]:
     """Check actual painted rows before and after reversal, including the selected -/+ target."""
     checks = {
@@ -421,6 +526,7 @@ def main() -> None:
         app = Tree(work, "app")
         default = app.run()
         require(save_violations(default) + layout_violations(default) + arrow_violations(default), "default settings")
+        require(menu_choice_violations(default), "menu choices")
         require(hud_choice_violations(default), "HUD choices")
         bad, searched = search_violations(default, ROOT)
         require(bad, "search rows")
@@ -447,6 +553,7 @@ def main() -> None:
         reordered = Tree(work, "reorder", root).run()
         bad, moved = reorder_violations(default, reordered)
         require(bad + save_violations(reordered) + layout_violations(reordered), "reversed row tables")
+        require(menu_choice_violations(reordered), "menu choices after reorder")
         require(hud_choice_violations(reordered), "HUD choices after reorder")
         require(search_violations(reordered, root)[0], "search rows after reorder")
         assert moved > 300, ("the fixture must really move rows", moved)

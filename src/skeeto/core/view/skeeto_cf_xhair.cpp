@@ -359,16 +359,19 @@ void CfXhairToggle() {
 	g_optCfXhair = !g_optCfXhair;
 	if (!g_optCfXhair) CfXhairBoundaryReset();
 }
-void CfXhairCycleStyle() {
-	g_cfXhairStyle = (g_cfXhairStyle + 1) % 6;
+void CfXhairCycleStyle(int dir) {
+	g_cfXhairStyle = (g_cfXhairStyle + dir + 6) % 6;
 }
 void CfXhairToggleArt() {
 	g_cfXhairArt = !g_cfXhairArt;
 }
-void CfXhairCycleHold() {
-	g_cfXhairHold = g_cfXhairHold == 100 ? 150
-		: g_cfXhairHold == 150 ? 200
-		: g_cfXhairHold == 200 ? 300 : 100;
+void CfXhairCycleHold(int dir) {
+	static constexpr int holds[] = {100, 150, 200, 300};
+	for (int i = 0; i < 4; ++i) {
+		if (holds[i] != g_cfXhairHold) continue;
+		g_cfXhairHold = holds[(i + dir + 4) % 4];
+		return;
+	}
 }
 void CfXhairReset() {
 	g_cfXhairStyle = 0;

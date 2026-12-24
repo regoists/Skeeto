@@ -738,13 +738,11 @@ void ClientUxPaintThrowLand() {
 }
 
 #include "settings/skeeto_settings_registry.h"
-int ThrowLandCycleRefreshHz(int currentHz) {
-	int next = 0;
+int ThrowLandCycleRefreshHz(int currentHz, int dir) {
+	int next = dir > 0 ? 0 : kThrowRefreshRates[_countof(kThrowRefreshRates) - 1];
 	for (const int rate : kThrowRefreshRates) {
-		if (rate > currentHz) {
-			next = rate;
-			break;
-		}
+		if (dir > 0 && rate > currentHz) return rate;
+		if (dir < 0 && rate < currentHz) next = rate;
 	}
 	return next;
 }

@@ -18,8 +18,6 @@ enum class FpbMenuAction : unsigned char {
 };
 struct FpbMenuItem { UiId id; const wchar_t* text; FpbMenuAction action; };
 
-extern int g_fpbAdjustSel;
-extern int g_fpbDynAdjustSel;
 extern wchar_t g_fpbMenuNote[160];
 
 inline constexpr FpbMenuItem kFpbMenuItems[] = {
@@ -155,11 +153,11 @@ void FpbMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COLORREF
 			break;
 		case FpbMenuAction::FallbackEye:
 			swprintf_s(buf, 192, UiText(item->id, item->text), g_fpb.fallbackEyeHeight);
-			color = MenuAdjustLabel(buf, _countof(buf), g_fpbDynAdjustSel == 0, cAdjust);
+			color = MenuChoiceLabel(buf, _countof(buf), digit, cAdjust);
 			break;
 		case FpbMenuAction::YawTrim:
 			swprintf_s(buf, 192, UiText(item->id, item->text), g_fpb.yawTrim);
-			color = MenuAdjustLabel(buf, _countof(buf), g_fpbDynAdjustSel == 1, cAdjust);
+			color = MenuChoiceLabel(buf, _countof(buf), digit, cAdjust);
 			break;
 		case FpbMenuAction::BindModel:
 		case FpbMenuAction::EraseModel:
@@ -167,18 +165,19 @@ void FpbMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COLORREF
 			break;
 		case FpbMenuAction::Forward:
 			swprintf_s(buf, 192, UiText(item->id, item->text), g_fpb.forward);
-			color = MenuAdjustLabel(buf, _countof(buf), g_fpbAdjustSel == 0, cAdjust);
+			color = MenuChoiceLabel(buf, _countof(buf), digit, cAdjust);
 			break;
 		case FpbMenuAction::Right:
 			swprintf_s(buf, 192, UiText(item->id, item->text), g_fpb.right);
-			color = MenuAdjustLabel(buf, _countof(buf), g_fpbAdjustSel == 1, cAdjust);
+			color = MenuChoiceLabel(buf, _countof(buf), digit, cAdjust);
 			break;
 		case FpbMenuAction::Up:
 			swprintf_s(buf, 192, UiText(item->id, item->text), g_fpb.up);
-			color = MenuAdjustLabel(buf, _countof(buf), g_fpbAdjustSel == 2, cAdjust);
+			color = MenuChoiceLabel(buf, _countof(buf), digit, cAdjust);
 			break;
 		case FpbMenuAction::Step:
 			swprintf_s(buf, 192, UiText(item->id, item->text), g_fpb.step);
+			color = MenuChoiceLabel(buf, _countof(buf), digit, cAdjust);
 			break;
 		case FpbMenuAction::ResetPos:
 			wcsncpy_s(buf, _countof(buf), UiText(item->id, item->text), _TRUNCATE);

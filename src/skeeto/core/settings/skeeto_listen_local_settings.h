@@ -32,7 +32,6 @@ extern int g_localDirectorScale;
 extern bool g_optLocalViewRoll;
 extern int g_optLocalViewRollAngle;
 extern int g_optLocalViewRollSpeed;
-extern int g_viewRollAdjSel;
 
 extern bool g_optLocalDebugNoise;
 extern bool g_optLocalDebugSpawnAreas;

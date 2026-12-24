@@ -250,7 +250,7 @@ void DirectorPhaseHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTi
 			case DirectorPhaseHudMenuAction::CycleMode:
 				swprintf_s(buf, 192, UiText(UiId::Text_450a3afe, L"[2] 显示模式 【%s】"),
 					g_dirPhaseHudMode == 2 ? UiText(UiId::Text_743ad478, L"2 常驻显示") : UiText(UiId::Text_4563d3db, L"1 转阶段后 5 秒"));
-				rowColor = RGB(180, 220, 255);
+				rowColor = MenuChoiceLabel(buf, _countof(buf), digit, cAdjust);
 				break;
 			case DirectorPhaseHudMenuAction::AdjustScale:
 				swprintf_s(buf, 192, UiText(UiId::Text_164c26c2, L"[3] 整体 【%d%%】  `-`/`=`  字号 【%d】  Shift/Ctrl+`-`/`=`"),
@@ -605,6 +605,7 @@ void DamageSourceHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTit
 				swprintf_s(buf, 192, UiText(UiId::DamageSourceHudMode, L"[2] 来源范围 【%s】"),
 					UiText(g_damageSourceHudMode == 0 ? UiId::DamageSourceHudTeammates : UiId::DamageSourceHudAll,
 						g_damageSourceHudMode == 0 ? L"仅队友" : L"全部来源"));
+				rowColor = MenuChoiceLabel(buf, _countof(buf), digit, cAdjust);
 				break;
 			case DamageSourceHudMenuAction::AdjustScale:
 				swprintf_s(buf, 192, UiText(UiId::DamageSourceHudSize, L"[3] 整体 【%d%%】  `-`/`=`；Shift 调字号 【%d】"),
@@ -655,6 +656,7 @@ void FriendlyFireHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTit
 			case FriendlyFireHudMenuAction::Scope:
 				swprintf_s(buf, 192, UiText(UiId::FriendlyFireHudScope, L"[2] 显示范围 【%s】"),
 					g_friendlyFireHudAll ? UiText(UiId::FriendlyFireHudAll, L"全队") : UiText(UiId::FriendlyFireHudOwn, L"仅自己造成"));
+				rowColor = MenuChoiceLabel(buf, _countof(buf), digit, cAdjust);
 				break;
 			case FriendlyFireHudMenuAction::ReverseCompat:
 				swprintf_s(buf, 192, UiText(UiId::FriendlyFireHudReverseCompat, L"[3] 反伤服兼容 %s"),

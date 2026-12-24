@@ -41,10 +41,8 @@ bool HitFeedbackMenuKey(int digit) {
 	case HitFeedbackMenuAction::CycleStreakWindow:
 	case HitFeedbackMenuAction::CycleCommonStyle:
 	case HitFeedbackMenuAction::CycleSpecialStyle:
-		return MenuSelectChoice(digit);
 	case HitFeedbackMenuAction::CycleBossHitTrigger:
-		g_optBossHitActiveOnly = !g_optBossHitActiveOnly;
-		break;
+		return MenuSelectChoice(digit);
 	case HitFeedbackMenuAction::ToggleBloodSplat:
 		g_optBloodSplat = !g_optBloodSplat;
 		if (!g_optBloodSplat) HitFeedbackMenuOnBloodSplatDisabled();
@@ -71,8 +69,7 @@ bool HitFeedbackMenuKey(int digit) {
 		Log("menu: sound=%d", g_optSound ? 1 : 0);
 		break;
 	case HitFeedbackMenuAction::ToggleInterruptSound:
-		g_optFeedbackInterruptSound = !g_optFeedbackInterruptSound;
-		break;
+		return MenuSelectChoice(digit);
 	case HitFeedbackMenuAction::ToggleIcon:
 		g_optIcon = !g_optIcon;
 		if (g_optIcon) HitFeedbackMenuPrecache("menu-icon");
@@ -80,14 +77,8 @@ bool HitFeedbackMenuKey(int digit) {
 		Log("menu: icon=%d", g_optIcon ? 1 : 0);
 		break;
 	case HitFeedbackMenuAction::ToggleSpecialVisual:
-		g_optSiVisual = !g_optSiVisual;
-		if (g_optSiVisual && g_optIcon) HitFeedbackMenuPrecache("menu-si-visual");
-		Log("menu: siVisual=%d", g_optSiVisual ? 1 : 0);
-		break;
 	case HitFeedbackMenuAction::ToggleSpecialSound:
-		g_optSiSound = !g_optSiSound;
-		Log("menu: siSound=%d", g_optSiSound ? 1 : 0);
-		break;
+		return MenuSelectChoice(digit);
 	default:
 		return false;
 	}
@@ -101,6 +92,21 @@ bool HitFeedbackMenuAdjust(int dir) {
 	const auto* item = HitFeedbackMenuItemAt(g_menuSub, MenuChoiceDigit());
 	if (!item) return true;
 	switch (item->action) {
+	case HitFeedbackMenuAction::CycleBossHitTrigger:
+		g_optBossHitActiveOnly = !g_optBossHitActiveOnly;
+		break;
+	case HitFeedbackMenuAction::ToggleInterruptSound:
+		g_optFeedbackInterruptSound = !g_optFeedbackInterruptSound;
+		break;
+	case HitFeedbackMenuAction::ToggleSpecialVisual:
+		g_optSiVisual = !g_optSiVisual;
+		if (g_optSiVisual && g_optIcon) HitFeedbackMenuPrecache("menu-si-visual");
+		Log("menu: siVisual=%d", g_optSiVisual ? 1 : 0);
+		break;
+	case HitFeedbackMenuAction::ToggleSpecialSound:
+		g_optSiSound = !g_optSiSound;
+		Log("menu: siSound=%d", g_optSiSound ? 1 : 0);
+		break;
 	case HitFeedbackMenuAction::AdjustVolume:
 		g_optSfxVol = ClampAdd(g_optSfxVol, dir * 10, 0, 100);
 		AudioMixerPushConVars();

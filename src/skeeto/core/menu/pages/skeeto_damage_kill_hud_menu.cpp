@@ -23,8 +23,7 @@ bool DamageKillHudMenuKey(int digit) {
     case DamageKillHudAction::CounterMode:
         return MenuSelectChoice(digit);
     case DamageKillHudAction::DamageStyle:
-        g_damageKillHud.cumulative = !g_damageKillHud.cumulative;
-        break;
+        return MenuSelectChoice(digit);
     case DamageKillHudAction::SpecialOnly:
         g_damageKillHud.specialOnly = !g_damageKillHud.specialOnly;
         break;
@@ -49,7 +48,9 @@ bool DamageKillHudMenuAdjust(int dir) {
     if (g_menuPage != kMenuPageDamageKillHud) return false;
     const auto* item = MenuRowAt(kDamageKillHudMenuItems, g_menuSub, MenuChoiceDigit());
     if (!item) return true;
-    if (item->action == DamageKillHudAction::Mode) {
+    if (item->action == DamageKillHudAction::DamageStyle) {
+        g_damageKillHud.cumulative = !g_damageKillHud.cumulative;
+    } else if (item->action == DamageKillHudAction::Mode) {
         g_damageKillHud.mode = static_cast<DamageKillPopupMode>(MenuCycleWrap(static_cast<int>(g_damageKillHud.mode),
             0, static_cast<int>(DamageKillPopupMode::Count) - 1, dir));
         DamageKillHudReset();

@@ -32,9 +32,9 @@ const wchar_t* CfXhairStyleName(int style);
 
 // ---- 菜单动作 ----
 void CfXhairToggle();
-void CfXhairCycleStyle();
+void CfXhairCycleStyle(int dir);
 void CfXhairToggleArt();
-void CfXhairCycleHold();
+void CfXhairCycleHold(int dir);
 void CfXhairReset();
 void CfXhairAdjustField(CfXhairField field, int dir);
 

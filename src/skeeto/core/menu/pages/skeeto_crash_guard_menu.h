@@ -19,6 +19,7 @@
 extern std::atomic_bool g_cacheOffloadReportRequested;
 
 bool CrashGuardHubMenuKey(int digit);
+bool CrashGuardHubMenuAdjust(int dir);
 bool CacheHudMenuAdjust(int dir);
 
 enum class CacheOffloadMenuAction : unsigned char { Toggle, Reclaim, Report, ToggleHud, AdjustHudScale, ResetHudPosition };
@@ -57,7 +58,7 @@ for (int digit = 1; digit <= kMenuItemsPerPage; ++digit) {
 	case CrashGuardMenuAction::CycleCacheLimit:
 		swprintf_s(buf, 192, UiText(item->labelId, item->label), cache);
 		MenuRenumberItem(buf, _countof(buf), digit);
-		line(y, cText, buf); y += crashGuardLh + 6;
+		line(y, MenuChoiceLabel(buf, _countof(buf), digit, cAdjust), buf); y += crashGuardLh + 6;
 		y = SurfWrapDesign(y, cHint, UiText(UiId::CrashGuardCachePlatformHint,
 			L"即类似于Left4Neko平台的Datacache上限解禁。"), MenuHintGap());
 		y = SurfWrapDesign(y, cHint, UiText(UiId::CrashGuardCacheDetails,
@@ -69,7 +70,7 @@ for (int digit = 1; digit <= kMenuItemsPerPage; ++digit) {
 	case CrashGuardMenuAction::CycleIndexBuffer:
 		swprintf_s(buf, 192, UiText(item->labelId, item->label), indices);
 		MenuRenumberItem(buf, _countof(buf), digit);
-		line(y, cText, buf); y += crashGuardLh + 6;
+		line(y, MenuChoiceLabel(buf, _countof(buf), digit, cAdjust), buf); y += crashGuardLh + 6;
 		y = SurfWrapDesign(y, cHint, UiText(UiId::CrashGuardIndexPlatformHint,
 			L"即类似于Left4Neko/Necola/L4D2Fix平台的顶点上限解禁。"), MenuHintGap());
 		y = SurfWrapDesign(y, cHint, UiText(UiId::CrashGuardIndexDetectHint,
@@ -142,7 +143,7 @@ for (int digit = 1; digit <= kMenuItemsPerPage; ++digit) {
 	case ClearDecalsMenuAction::CycleInterval:
 		swprintf_s(buf, 192, UiText(item->labelId, item->label), g_optCrashGuardClearDecalsInterval);
 		MenuRenumberItem(buf, _countof(buf), digit);
-		line(y, cText, buf); y += lh + 6;
+		line(y, MenuChoiceLabel(buf, _countof(buf), digit, cAdjust), buf); y += lh + 6;
 		y = SurfWrapDesign(y, cHint, UiText(UiId::CrashGuardClearDecalsIntervalHint,
 			L"    循环 30 / 60 / 90 / 120 秒，默认 60。"), MenuHintGap());
 		break;

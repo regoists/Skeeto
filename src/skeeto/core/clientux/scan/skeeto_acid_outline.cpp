@@ -151,17 +151,17 @@ void MenuCycleAcidOutlineRadius(int dir) {
 	EngClientCmd("play buttons/button14");
 }
 
-void MenuCycleAcidOutlineWidth() {
+void MenuCycleAcidOutlineWidth(int dir) {
 	int w = g_optClientAcidOutlineWidth;
-	w = (w < 1 || w >= 4) ? 1 : w + 1;
+	w = (w - 1 + dir + 4) % 4 + 1;
 	g_optClientAcidOutlineWidth = w;
 	SaveSettings();
 	Log("menu: clientAcidOutlineWidth=%d", g_optClientAcidOutlineWidth);
 	EngClientCmd("play buttons/button14");
 }
 
-void MenuCycleAcidOutlineColor() {
-	g_optClientAcidOutlineColor = (AcidOutlineNormColor(g_optClientAcidOutlineColor) + 1)
+void MenuCycleAcidOutlineColor(int dir) {
+	g_optClientAcidOutlineColor = (AcidOutlineNormColor(g_optClientAcidOutlineColor) + dir + kAcidOutlineColorCount)
 		% kAcidOutlineColorCount;
 	SaveSettings();
 	Log("menu: clientAcidOutlineColor=%d", g_optClientAcidOutlineColor);

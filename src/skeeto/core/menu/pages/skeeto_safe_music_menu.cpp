@@ -4,7 +4,18 @@
 
 bool SafeMusicMenuAdjust(int direction) {
 	if (g_menuPage != kMenuPageSafeMusic) return false;
-	SafeMusicAdjustVolume(direction * SafeMusicOptions().volumeStep);
+	const auto* item = MenuRowAt(kSafeMusicMenuItems, g_menuSub, MenuChoiceDigit());
+	if (!item) return false;
+	switch (item->action) {
+	case SafeMusicMenuAction::CycleVolumeStep:
+	case SafeMusicMenuAction::ToggleRandom:
+		if (SafeMusicApplyMenuAction(item->action, direction)) SaveSettings();
+		break;
+	case SafeMusicMenuAction::AdjustVolume:
+		SafeMusicAdjustVolume(direction * SafeMusicOptions().volumeStep);
+		break;
+	default: return false;
+	}
 	return true;
 }
 
@@ -35,6 +46,13 @@ bool SafeMusicMenuKey(int digit) {
 		break;
 	default:
 		break;
+	}
+	switch (item->action) {
+	case SafeMusicMenuAction::CycleVolumeStep:
+	case SafeMusicMenuAction::ToggleRandom:
+	case SafeMusicMenuAction::AdjustVolume:
+		return MenuSelectChoice(digit);
+	default: break;
 	}
 	if (SafeMusicApplyMenuAction(item->action)) SaveSettings();
 	EngClientCmd("play buttons/button14");

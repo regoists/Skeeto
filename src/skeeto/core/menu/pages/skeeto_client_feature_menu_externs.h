@@ -17,5 +17,5 @@ const wchar_t* ThrowLandStyleHint();
 void SilentSiMenuInvalidatePrepared();
 void SilentSiMenuArmProximitySlots();
 void SilentSiMenuScheduleTestIfInGame();
-int ThrowLandCycleRefreshHz(int currentHz);
+int ThrowLandCycleRefreshHz(int currentHz, int dir);
 void LocalPlayResetHpLives();

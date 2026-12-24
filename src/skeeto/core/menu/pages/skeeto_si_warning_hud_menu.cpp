@@ -28,8 +28,7 @@ bool SiWarningHudMenuKey(int digit) {
 		g_optClientSiProximityHud = !g_optClientSiProximityHud;
 		break;
 	case SiWarningMenuAction::CycleStyle:
-		g_siWarnStyle = g_siWarnStyle ? 0 : 1;
-		break;
+		return MenuSelectChoice(digit);
 	case SiWarningMenuAction::AdjustSize:
 		return MenuSelectChoice(digit);
 	case SiWarningMenuAction::ResetPosition:
@@ -45,6 +44,12 @@ bool SiWarningHudMenuKey(int digit) {
 
 bool SiWarningHudMenuAdjust(int dir) {
 	if (g_menuPage != kMenuPageSiWarningHud) return false;
+	const auto* selected = MenuRowAt(kSiWarningMenuItems, g_menuSub, MenuChoiceDigit());
+	if (selected && selected->action == SiWarningMenuAction::CycleStyle) {
+		g_siWarnStyle = g_siWarnStyle ? 0 : 1;
+		SaveSettings();
+		return true;
+	}
 	MenuBumpHudScaleBridge(&g_siWarnScale, dir * kHudScaleStep);
 	return true;
 }

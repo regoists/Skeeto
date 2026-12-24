@@ -30,7 +30,7 @@ void PanelStyleVisitKeys(const char* prefix, void* ctx, void (*visit)(void*, con
 void PanelStyleResolve(const PanelStyle& style, PanelStyleColors* colors);
 void PanelStyleDrawFrame(const PanelStyleColors& style, int x0, int y0, int x1, int y1, int radius, int headBottom);
 enum class PanelStyleMenuAction : unsigned char { Background, Alpha, Accent, Text, Border, Zebra, Reset };
-void PanelStyleMenuApply(PanelStyle* style, const PanelStyle& defaults, PanelStyleMenuAction action);
+void PanelStyleMenuApply(PanelStyle* style, const PanelStyle& defaults, PanelStyleMenuAction action, int dir);
 const wchar_t* PanelStyleBgName(int i);
 const wchar_t* PanelStyleAccentName(int i);
 const wchar_t* PanelStyleTextName(int i);

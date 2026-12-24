@@ -45,7 +45,7 @@ inline const wchar_t* SilentSiSourceName() {
 inline const wchar_t* SilentSiSourceHint() {
 	return g_optClientSilentSiSource == 1
 		? UiText(UiId::Text_7968000d, L"    用原版每种特感的出场音乐（sound/music/bacteria）替代 alert。文件本身是单声道，方向感来自 [2] 的近距离补声；需要先开启游戏音乐音量。")
-		: UiText(UiId::Text_6f8bd946, L"    原版特感的 alert 提示音。按 [3] 切换来源。");
+		: UiText(UiId::Text_6f8bd946, L"    原版特感的 alert 提示音。先选中来源，再用 - / + 切换。");
 }
 
 enum class WorldHudMenuAction : unsigned char {
@@ -339,6 +339,7 @@ inline bool* ParryFlashMenuValue(ParryFlashMenuAction action) {
 }
 
 bool ClientFeatureHubMenuKey(int digit);
+bool ClientFeatureHubMenuAdjust(int dir);
 
 template <class Line, class Rule, class Footer, class PageNav, class OnOff, class Col>
 void ClientFeatureHubMenuPaint(Line line, Rule rule, Footer footerNav, PageNav pageNav,
@@ -375,7 +376,8 @@ for (int i = MenuRowBegin(kSilentSiMenuItems, g_menuSub); i < MenuRowEnd(kSilent
 		break;
 	}
 	MenuRenumberItem(buf, _countof(buf), digit);
-	line(y, rowColor, buf);
+	line(y, kSilentSiMenuItems[i].action != SilentSiMenuAction::CycleSource ? rowColor
+		: MenuChoiceLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust), buf);
 	y += lh;
 	switch (kSilentSiMenuItems[i].action) {
 	case SilentSiMenuAction::Toggle:
@@ -466,14 +468,14 @@ for (int digit = 1; digit <= kMenuItemsPerPage; ++digit) {
 		swprintf_s(buf, 192, UiText(item->labelId, item->label),
 			soundW[0] ? soundW : UiText(UiId::ScriptParrySoundRandom, L"随机"));
 		MenuRenumberItem(buf, _countof(buf), digit);
-		line(y, cText, buf);
+		line(y, MenuChoiceLabel(buf, _countof(buf), digit, cAdjust), buf);
 		y += lh;
 		continue;
 	}
 	if (item->action == ParryFlashMenuAction::CycleFlashDuration) {
 		swprintf_s(buf, 192, UiText(item->labelId, item->label), g_parryFlashDurationTenths);
 		MenuRenumberItem(buf, _countof(buf), digit);
-		line(y, cText, buf);
+		line(y, MenuChoiceLabel(buf, _countof(buf), digit, cAdjust), buf);
 		y += lh;
 		continue;
 	}
@@ -524,7 +526,8 @@ for (int i = MenuRowBegin(kThrowLandMenuItems, g_menuSub); i < MenuRowEnd(kThrow
 		break;
 	}
 	MenuRenumberItem(buf, _countof(buf), MenuRowDigit(i));
-	line(y, rowColor, buf); y += MenuDesignLineH();
+	line(y, kThrowLandMenuItems[i].action == ThrowLandMenuAction::ToggleEnabled ? rowColor
+		: MenuChoiceLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust), buf); y += MenuDesignLineH();
 	if (kThrowLandMenuItems[i].action == ThrowLandMenuAction::CycleStyle)
 		y = SurfWrapDesign(y, cMuted, ThrowLandStyleHint(), MenuHintGap());
 	if (kThrowLandMenuItems[i].action == ThrowLandMenuAction::CycleRefreshRate)
@@ -661,7 +664,7 @@ void WorldNoticeSettingsPaint(Line line, Rule rule, Footer footer, COLORREF cTit
 	if (g_menuPage == kMenuPageWorldInteraction) {
 		swprintf_s(buf, 192, L"[2] %s [%s]",
 			UiText(UiId::InteractionBarStyle, L"进度条样式"), InteractionStyleName(g_worldInteractionStyle));
-		line(y, cAdjust, buf);
+		line(y, MenuChoiceLabel(buf, _countof(buf), 2, cAdjust), buf);
 		footer();
 		return;
 	}
@@ -677,7 +680,7 @@ void WorldNoticeSettingsPaint(Line line, Rule rule, Footer footer, COLORREF cTit
 			? UiText(UiId::WorldNoticeStyleTexture, L"贴图")
 			: UiText(UiId::WorldNoticeStyleClassic, L"原版绘制");
 		swprintf_s(buf, 192, L"[%d] %s 【%s】", digit, name, style);
-		line(y, cAdjust, buf);
+		line(y, MenuChoiceLabel(buf, _countof(buf), digit, cAdjust), buf);
 		y += step;
 	}
 	footer();
@@ -754,7 +757,8 @@ for (int i = MenuRowBegin(kStaggerHudMenuItems, g_menuSub); i < MenuRowEnd(kStag
 		break;
 	}
 	MenuRenumberItem(buf, _countof(buf), digit);
-	line(y, rowColor, buf);
+	line(y, kStaggerHudMenuItems[i].action != StaggerHudMenuAction::CycleStyle ? rowColor
+		: MenuChoiceLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust), buf);
 	y += lh + 4;
 	if (kStaggerHudMenuItems[i].action == StaggerHudMenuAction::CycleStyle) {
 		y = SurfWrapDesign(y - 4, cMuted, g_staggerHudStyle == 0
@@ -855,4 +859,5 @@ void SiHeadMarkMenuPaint(Line line, Rule rule, Footer footerNav,
 }
 
 bool WorldHudPagesMenuKey(int digit);
+bool WorldHudPagesMenuAdjust(int dir);
 

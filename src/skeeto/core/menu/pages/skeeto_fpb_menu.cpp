@@ -2,8 +2,6 @@
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "menu/shell/skeeto_menu_pages.h"
 
-int g_fpbAdjustSel = 0;
-int g_fpbDynAdjustSel = 0;
 wchar_t g_fpbMenuNote[160]{};
 
 const FpbMenuItem* FpbMenuItemAt(int page, int subpage, int digit) {
@@ -41,7 +39,6 @@ bool FpbMenuKey(int digit) {
 	if (g_menuPage == kMenuPageFpbDiag) return false;
 	const FpbMenuItem* item = FpbMenuItemAt(g_menuPage, g_menuSub, digit);
 	if (!item) return false;
-	bool persist = true;  // picking a -/+ row changes nothing
 	switch (item->action) {
 	case FpbMenuAction::Toggle:
 		g_fpb.enabled = !g_fpb.enabled;
@@ -85,13 +82,8 @@ bool FpbMenuKey(int digit) {
 		FpbResetTrack();
 		break;
 	case FpbMenuAction::FallbackEye:
-		g_fpbDynAdjustSel = 0;
-		persist = false;
-		break;
 	case FpbMenuAction::YawTrim:
-		g_fpbDynAdjustSel = 1;
-		persist = false;
-		break;
+		return MenuSelectChoice(digit);
 	case FpbMenuAction::BindModel:
 	case FpbMenuAction::EraseModel: {
 		const bool bind = item->action == FpbMenuAction::BindModel;
@@ -122,21 +114,10 @@ bool FpbMenuKey(int digit) {
 		break;
 	}
 	case FpbMenuAction::Forward:
-		g_fpbAdjustSel = 0;
-		persist = false;
-		break;
 	case FpbMenuAction::Right:
-		g_fpbAdjustSel = 1;
-		persist = false;
-		break;
 	case FpbMenuAction::Up:
-		g_fpbAdjustSel = 2;
-		persist = false;
-		break;
 	case FpbMenuAction::Step:
-		g_fpb.step = (g_fpb.step == 0.5f) ? 1.f : (g_fpb.step == 1.f ? 5.f : 0.5f);
-		skeeto_fpb::Normalize(g_fpb);
-		break;
+		return MenuSelectChoice(digit);
 	case FpbMenuAction::ResetPos:
 		g_fpb.forward = g_fpb.right = g_fpb.up = 0.f;
 		skeeto_fpb::Normalize(g_fpb);
@@ -145,15 +126,24 @@ bool FpbMenuKey(int digit) {
 	default:
 		return false;
 	}
-	if (persist) SaveSettings();
+	SaveSettings();
 	MenuMarkDirty();
 	EngClientCmd("play buttons/button14");
 	return true;
 }
 
 bool FpbMenuAdjust(int dir) {
+	const auto* item = FpbMenuItemAt(g_menuPage, g_menuSub, MenuChoiceDigit());
+	if (!item) return false;
 	if (g_menuPage == kMenuPageFpbPos) {
-		float* slot = g_fpbAdjustSel == 1 ? &g_fpb.right : (g_fpbAdjustSel == 2 ? &g_fpb.up : &g_fpb.forward);
+		if (item->action == FpbMenuAction::Step) {
+			static constexpr float steps[] = {0.5f, 1.f, 5.f};
+			const int index = g_fpb.step == 0.5f ? 0 : g_fpb.step == 1.f ? 1 : 2;
+			g_fpb.step = steps[MenuCycleWrap(index, 0, 2, dir)];
+			SaveSettings();
+			return true;
+		}
+		float* slot = item->action == FpbMenuAction::Right ? &g_fpb.right : (item->action == FpbMenuAction::Up ? &g_fpb.up : &g_fpb.forward);
 		*slot = skeeto_fpb::ClampAxis(*slot + dir * g_fpb.step);
 		skeeto_fpb::Normalize(g_fpb);
 		FpbResetTrack();
@@ -161,7 +151,7 @@ bool FpbMenuAdjust(int dir) {
 		return true;
 	}
 	if (g_menuPage == kMenuPageFpbDynamic) {
-		if (g_fpbDynAdjustSel == 1)
+		if (item->action == FpbMenuAction::YawTrim)
 			g_fpb.yawTrim = skeeto_fpb::ClampRange(g_fpb.yawTrim + dir * 5.f, -40.f, 40.f, 0.f);
 		else
 			g_fpb.fallbackEyeHeight = skeeto_fpb::ClampRange(g_fpb.fallbackEyeHeight + dir * 1.f, -8.f, 24.f, 5.f);
