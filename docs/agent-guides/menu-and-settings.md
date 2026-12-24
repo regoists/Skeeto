@@ -1,65 +1,143 @@
-# Menu and settings rules
+# Numbered menu and settings
 
-These rules apply to the numbered in-game settings menu. Custom main-menu UI, ESC UI, and HUD have separate config and input gating. Read the target page, input path, and save path together.
+Use this guide for the in-game numbered menu and `skeeto_setting.ini`. The main-menu and ESC **setup pages** use the numbered menu. Their custom interfaces have separate input and rendering lifecycles. Main-menu layout, appearance and switches belong to `left4dead2/skeeto/mainmenu/current.hud`. Keep its action IDs independent of page IDs and row order.
 
-## Adding a menu page
+Source paths below start at [src/skeeto/core](../../src/skeeto/core/). Run commands from the repository root. Start with the page's [route](../../src/skeeto/core/menu/shell/skeeto_menu_routes.inl), then read its painter, key handler, adjustment handler and settings owner together.
 
-1. Register the next ID in `menu/shell/skeeto_menu_page_ids.inl`; do not renumber existing pages to fill gaps. These IDs are not INI values.
-2. Declare the page once in `menu/shell/skeeto_menu_routes.inl`: row tables, key, adjust, page count, move operation, layout preview and paint. Paint, digit input, `- / +`, page count, HUD movement, preview and search all expand from that row; do not add a page case anywhere else. A feature header also needs an include in `skeeto_menu_paint_engine.cpp` and `skeeto_menu_route_dispatch.cpp`.
-3. Keep rows in one ordered table. Use `MenuRowPages` for the count, `MenuRowBegin` / `MenuRowEnd` / `MenuRowDigit` to paint and `MenuRowAt(table, subpage, digit)` for input, so inserting or moving a row changes only the table. Switch on the row's action, never on the digit. Do not add dual-write exceptions or raise registry ceilings. Persisted `current.hud` action IDs are independent of visual order.
-4. Search reads row tables from the route's table list. `CATALOG_EXCLUDE` in `tools/generate_menu_discovery.py` is only for tables without stable localized row labels in either the descriptor or painter; dynamic row numbers alone do not qualify. A table without such labels fails generation.
+## 1. What the player sees and controls
 
-## Numbered interaction and layout
+### Choose the interaction before writing the row
 
-- Navigate only through `MenuNavigate(page, sub)` (`menu/shell/skeeto_menu_navigate.h`), including page back/return, subpage entry and same-page subpage clamps. It owns page, subpage, choice focus, nav/radar selection and the search highlight; `tools/tests/test_menu_navigation_owner.py` fails on any other write of `g_menuPage` / `g_menuSub`. Leaving through `0` lands on the return-stack frame when there is one; the handler target only applies without it. Entering a page from another page is a fresh visit: the feature owner clears drill-down state that the page ID does not record. A same-page subpage change keeps that state. Search opens and highlights; it does not replay the previous visit's detail.
-- Give a movable screen HUD its move operation in the route (`&MenuMovePx<Nudge>` applies the global pixel step once). Independent pixel editors use `HudPositionStep(fast, largeStep)` once before converting to stored coordinates. Keep zoom and percentage-based controls separate. Left/Right page multi-page menus. A movable page with more than one page needs a visible localized position-edit entry and exit: normal Left/Right only turns the page, and arrows move the HUD only while that edit mode is active. Single-page movable pages keep the existing arrow shortcuts. Use `MenuSetPositionEditing` for the modal entry and exit. Navigation cancels that mode and releases any held movement.
+| Row | Number key | Adjustment and feedback |
+| --- | --- | --- |
+| Boolean | Toggle once | Show the localized state using the shared on/off colors. |
+| Editable number | Select, press again to deselect | Clamp on `- / +`. Show units and the current value. |
+| Choice of styles, colors, languages or modes | Select, press again to deselect | Wrap in both directions in the displayed order. Keep a choice distinct from an on/off switch even with two values. |
+| Subpage | Open at the intended subpage | One white entry with `【进入设置】` or `【进入说明】`. Omit the marker on the root. Put the feature switch inside the settings page, normally first. |
+| Explicit action | Execute once | Name the effect, such as reset or preview. Explain destructive effects before activation. |
+| Unavailable or empty | No action | Show a muted reason when useful. Clear stale text. Never dispatch an empty slot to a default action. |
 
-- Use up to nine numbered items per page, filling preceding pages first. Group titles do not count. Reordering changes the descriptor, not separate paint and key lists. A parent has one white settings entry (`【进入设置】`); put toggles in the subpage, normally first. Use `【进入说明】` for read-only pages and no marker in the root. Localize both.
-- Digits toggle booleans or run actions directly. For editable values, a digit selects/deselects the row; `- / +` wraps choices and clamps numbers. Enter with no selection and clear it on another action, page turn, back, or close. A one-value page can adjust directly if it advertises the keys. Use `MenuSelectChoice`, `MenuChoiceDigit`, `MenuChoiceLabel` / `MenuAdjustLabel` and the route's `adjust(int dir)` operation; keyboard equals and numpad plus use the same increment path. Use `MenuShortcutLabel` for a row whose translated text already describes modifier shortcuts. Keep adjustment effects and save timing in the page owner.
-- Keep the number, label, value, and action together. Reuse shared on/off and unavailable colors; normal option text uses `cText`. The shared renderer highlights the localized adjustment hint and active `<` in orange. Keep left/right paging in the shared footer and do not advertise competing shortcuts. Free Mix shows a four-channel summary above a plain numbered list, shows a red up/down category hint as its first content row, and V for explicit preview or audition; keep icon, audio, volume, and throw settings on the Hit Feedback parent menu rather than duplicating them in Free Mix.
-- Preserve save timing, click sounds, target page and subpage, and dirty marks. Empty/unknown actions do not fall through; unavailable paint clears any previous row text. Compare deadline deltas with `(LONG)(now - deadline)` for tick wrap.
-- Prefer short, visible labels and grouped shortcuts to repeated hints. Explain only non-obvious results, irreversible effects, file placement, or real local-server limits. Do not use “本地” to mean client-side. Verify glyphs; avoid `±`, which renders as `?` in game.
-- For engine commands without `CLIENTCMD_CAN_EXECUTE`, use the existing `UnlockConCommand` / `EngClientCmdUnrestricted` route where appropriate; basic `EngClientCmd` can silently drop them.
+**A selection is not an edit.** A number selects a standard editable row without changing its value, applying it or saving it. Only the selected row takes `- / +`. Another action, page turn, back or close clears standard selection. Check the number row and numpad, including equals and keypad plus. A page with one primary adjustable value may also accept bare `- / +` when advertised. Preserve documented modifier shortcuts.
 
-### Rows that do not come from a route table
+Keep existing explicit reset shortcuts distinct. The volume mixer resets an already selected slider to 100% on a second press. The flashlight brightness row advertises a reset to 0.25. Do not copy those behaviors into ordinary numeric rows. An old digit handler that increments a value is not a precedent.
 
-These keep their own digit mapping because the row set is not a fixed descriptor list. Key handler and painter must read the same source.
+### Layout and copy
 
-| Pages | Required behavior |
-| --- | --- |
-| Root, main-menu setup, ESC setup, custom HUD hub, FPB, overlay editors, hit-feedback | Own item tables with their own paging size; digit is the table position. |
-| Navigation display and route pages | Row arrays hold a navigation setting index or an action row (`kNavRow*`). |
-| Chat UI, console UI | Rows are the native UI descriptors of the current target; the step between categories skips hidden entries. |
-| Safe music, supply radar, plugin pages, feedback picker, search results | Rows come from a runtime list (catalog, plugins, query). Search keeps `[1] 修改关键词`. |
-| World notice settings | `[1]` enables the entry that opened the page; style rows depend on the page variant (`WorldNoticeMenuStyleBadge`, interaction bar style), and the crown page has two. |
-| Local character pick | `1`–`8` are the survivor character slots. |
-| Disclaimer, philosophy, FPB diagnostics | Read-only; only `0` acts. |
+- Fill up to nine selectable rows before starting another subpage. Section headings consume no digits. Keep number, label, value and action on the same row. Use the shared paging footer. `0` backs out one level or closes the root. Esc closes the menu.
+- Use `cText` for ordinary labels and values. The shared renderer colors the localized `- / +` hint and trailing active `<` orange. Use `MenuChoiceLabel` for standard selection, `MenuShortcutLabel` when translated text already includes the shortcut, and `MenuAdjustLabel` with an explicit selection predicate for specialized controls. Add the hint once. Never rely on color alone to show focus.
+- Keep labels short. Reserve hints for consequences, shortcuts, file locations and real listen-host limits. In Chinese, distinguish client-side from local-server-only. Avoid the unsupported `±` glyph. Keep bracketed numbers in translated formats consistent with the visible digit after reordering.
+- Use `UiText` or `UiTextEntry` with the Chinese fallback and matching English in `shared/skeeto_ui_en.inc`. Match placeholder types and order. Remove unused entries. `NavItem0` is the intentional blank. For SkeetoScript descriptions ending in `，即 <name>`, translate the name only and retain the number, marker and state.
+- Free Mix keeps a four-channel summary over a plain numbered list, a red up/down category hint first and V for explicit preview or audition. Icon, audio, volume and throw controls belong to the Hit Feedback parent.
 
-## Search and localization
+### Paging, movement and focus
 
-- List shared tables on every route that paints them. A row may refer to a stable setting ID, but its index is only its display position. Check uniqueness and range instead of pinning positions. The behavior fixture reverses the tables, including the minimap, radar and volume adapters.
-- Keep search targets usable without a previous visit. Bot names highlight the role row on the parent page. The role-specific editor, live kill-counter line labels and the style-dependent ammo position/reset action do not have stable standalone search targets.
-- The root search catalog is generated, not hand-edited. Match names, descriptions, paths, and aliases; exclude internal diagnostics, plugin menus, and dynamic asset names. Do not add a parallel feature overview. Show name, purpose, and path; keep at most five results (less if constrained) and `[1] 修改关键词`. Selecting navigates and highlights; it never executes the setting. Back retains query and page.
-- Text input uses an exclusive ticket. Consume/cancel only that ticket; cancel on close or page leave, but preserve an active transaction while temporarily parked. Evaluate on confirmation and invalidate page text cache on changed results, page, language, or font. Search state is not saved.
-- Use `UiText` / `UiTextEntry` for Chinese and `skeeto_ui_en.inc` for English; match formatter types and remove unused entries. `NavItem0` is the only intentional blank. For SkeetoScript descriptions ending in `，即 <name>`, translate the name only and retain the number, marker, and state.
+| State | Arrow keys | Exit |
+| --- | --- | --- |
+| Single-page movable HUD | Move the HUD | Back or close |
+| Multi-page HUD, browsing | Left/Right only turn pages | Select the localized position editor |
+| Position editor | Move only, with paging hints suppressed | `0` leaves editing on the same subpage before another Back can return to search or the parent |
+| Free Mix picker | Its own category and asset navigation | Follow the picker controls |
 
-## Persistence
+Keep kill-counter display style on page one and Tank counting on page two. Individual line switches stay on their own page. Use the same position editor contract when another movable HUD grows past nine rows.
 
-- Route dispatch holds saves for one key or adjust (`MenuActionSave`), so a handler may call `SaveSettings()` wherever an action changes a setting and the file is written once, after the handler returns. A deferred edit calls `RequestDeferredSettingsSave` or its owner's schedule instead. Selecting a row, opening a page, searching and painting never save. An immediate save writes all current values, including an outstanding deferred edit.
-- Ordinary settings use `skeeto_setting.ini`; main-menu layout, appearance, and switches use `left4dead2/skeeto/mainmenu/current.hud`. Main-menu schemes do not include other modules. Installers never ship a user INI.
-- Each supported key has one owner. Declare a plain bool or int as one row in that owner's `SkeetoSettingsField` table (`settings/skeeto_settings_fields.h`): the row is its key, storage, range and place in the file, and the storage's initializer is its default. Keep a custom load or save callback only for strings, lists, masks, derived values, retired keys and generated groups. A module with a save, load or custom field write must publish the keys it writes or accepts, including generated families, aliases, legacy inputs and keys absent from default output. Enumerate supported suffixes from the owner definitions. An ignored suffix does not reserve a key. Registration compares those claims case-insensitively and rejects a second owner. After changing keys or saved bytes, run `test_settings_ownership.py --write-keys`, then build and run `test_settings_bytes.py --write-golden`, and review both diffs.
-- Register one module owner for save/load; independent defaults run before keys, ordered initialization and runtime cleanup remain in LoadBegin/End or existing preparation. A rejected registration disables INI replacement. Preserve values for existing supported keys and use defaults for missing keys. Test round trips through the actual file reader, including line endings, not only direct callbacks with clean tokens.
-- Atomically replace via a same-directory temp file; on read or write failure preserve the original. Keep supported keys and user comments only. No backup is created; the only historical backup removed is `skeeto_setting.ini.before-key-cleanup.bak`. Match multi-line `fprintf` format and arguments; C4477/C4473 are build failures.
-- When removing an option, check the descriptor, input, copy, INI load/save/migration, live state and cleanup, then search for remaining live references. Do not edit unrelated historical docs.
+## 2. Where the code belongs
+
+### One route and one source of row order
+
+1. For a new page, allocate the next stable ID in `menu/shell/skeeto_menu_page_ids.inl`. Leave existing IDs and gaps alone. Link the parent through its feature table. For a new row on an existing page, start in that table.
+2. Declare the route once in `menu/shell/skeeto_menu_routes.inl`. Its fields, in order, are page ID, search tables, digit handler, adjustment handler, page count, move operation, layout preview, menu-only HUD paint demand and painter. Include new feature declarations in the paint and dispatch translation units when needed. Do not add parallel page switches in the host, input loop or search code.
+3. List shared tables on **every** route that paints them. The TAB and chapter style pages share `kPanelStyleMenuItems` and retain different destinations, paths and settings. Use `MenuIgnoreInput` for unused adjustment and `nullptr` for no movement. Keep the route's two paint flags independent.
+
+The [kill feed](../../src/skeeto/core/menu/pages/skeeto_killfeed_menu.cpp) combines movement and editable values in one route.
+
+```cpp
+SKEETO_MENU_ROUTE(kMenuPageKillFeed, (kKillFeedMenuItems), KillFeedHudMenuKey, KillFeedHudMenuAdjust,
+    MenuRowPages(kKillFeedMenuItems), &MenuMovePx<KillFeedNudgeScreen>, true, true,
+    KillFeedMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust))
+```
+
+`HudLayoutSubPage()` controls participation in layout preview. `HudMenuCustomPaintPage()` requests HUD paint while the menu is visible and unparked. A large TAB panel can need its own paint without joining peer layout. The owner still controls live activation, sampling, resource lifetime and cleanup. A preview must not enable the feature or start unrelated work.
+
+| Source of rows | Examples | Owner's contract |
+| --- | --- | --- |
+| Ordered feature table | Root, main-menu and ESC setup, combat information hub, FPB, Hit Feedback, overlay editors | Paint, count, key lookup and search use the same order. A custom count helper alone does not make a page dynamic. |
+| Multiple tables or ID mapping | Mixer controls, sliders and auxiliary rows, radar main page, minimap display and route | Map the visible slot to the setting ID or named action. Check bounds, uniqueness and required IDs. Keep empty slots distinct from actions. |
+| Runtime list or filtered descriptors | Music files, radar item and layout lists, chat and console fields, plugins, picker, search results | Resolve the same visible item for paint and input. Revalidate identity after a refresh. Ignore stale targets. Preserve the search edit row at `[1] 修改关键词`. |
+| Contextual controls or read-only pages | World notice variants, character picker, disclaimer, philosophy, FPB diagnostics | Respect the opening context. World notices enable the originating entry on 1 and expose the applicable styles. Character slots use 1–8. Read-only bodies take no setting actions. |
+
+For ordinary rows, derive count with `MenuRowPages`. Paint the half-open range from `MenuRowBegin` to `MenuRowEnd`, using `MenuRowDigit(i)` and `MenuRenumberItem` for numbered fallback strings. Resolve input with `MenuRowAt(table, g_menuSub, digit)`. Switch on the resolved action. Never store the digit as a setting ID or duplicate row order in a second switch.
+
+### Handle an edit once
+
+The shell dispatches one route per key. Its standard selection is scoped to page, subpage and digit. A feature can share a handler between a digit (`dir == 0`) and an adjustment (`dir == -1` or `+1`). The kill-feed language case illustrates the boundary.
+
+```cpp
+case KillFeedMenuAction::CycleSiLang:
+    if (!dir) return MenuSelectChoice(digit);
+    g_killFeedSiLang = MenuCycleWrap(g_killFeedSiLang, 0, 2, dir);
+    break;
+```
+
+The adjustment handler passes `MenuChoiceDigit()` back through the same row lookup only when selected. Use `ClampAdd` for bounded numbers and `MenuCycleValue` for an ordered set of presets. Preserve owner-specific invalidation, click sounds, dirty marks and save timing. For commands missing `CLIENTCMD_CAN_EXECUTE`, check the existing `UnlockConCommand` / `EngClientCmdUnrestricted` path.
+
+### Transitions, search and movement
+
+- Use `MenuNavigate(page, sub)` for every page change, return, turn and subpage clamp. It is the sole writer of `g_menuPage` and `g_menuSub`. The shell owns the return stack. A valid frame takes precedence over the handler's fallback parent. Restore the parent subpage, search query, highlight and still-valid specialized selection.
+- Give each feature a clear fresh-entry policy. Entering a filter from another page clears old drill-down context. Turning a page within that category keeps it. Never reset detail state every Paint. Returning to a search result must not replay a previous visit's digit.
+- Search opens and highlights only. Require a deliberate key to edit. Keep search focus separate from an active adjustment. A role-specific bot editor requires a role, so search highlights the role on the parent. Live kill-counter line names and the style-dependent ammo position/reset action cannot be treated as stable standalone targets.
+- Derive both languages, help and breadcrumbs from the same table and painter. Prefer localized descriptor fields. For action-only rows, resolve the label in the correct painter, especially when actions are shared. Check the destination in both directions. Exclude diagnostics, plugin menus and dynamic asset names. Skip only the contextual action if the rest of the table is stable. Reserve `CATALOG_EXCLUDE` for whole tables that lack safe standalone targets. Never edit generated catalog or ID files by hand.
+- Preserve up to five search results per page, fewer when space is limited. Show name, purpose and path. Keep the exclusive text-input ticket while parked. Consume or cancel only that ticket and cancel it on close or leave. Invalidate cached text after result, page, language or font changes. Search state stays out of the INI.
+- Enter and leave multi-page movement with `MenuSetPositionEditing`. Navigation ends editing. `MenuMovePx<Nudge>` applies the global pixel step once. Independent pixel editors use `HudPositionStep(fast, largeStep)` once before converting coordinates. Keep percentage and zoom steps separate.
+- Only the Paint/game path processes movement and its saves. Workers may signal cancellation through `MenuCancelHudHold()`. Cancel on focus loss, park, close, page switch or loss of edit ownership, even if a tick is skipped. Wait for **all four** arrows to be released. Opposing keys are still held. A fresh press moves once, then repeats after 220 ms at 40 ms intervals. Compare deadlines with `(LONG)(now - deadline)` across tick wrap.
+
+### Persistence
+
+The feature owns storage, defaults, validation, apply effects and cleanup. Use one registered owner per supported key. For ordinary values, add fields to that owner's table. The following example uses illustrative names.
+
+```cpp
+static bool enabled = false;
+static int count = 3;
+static const SkeetoSettingsField fields[] = {
+    SkeetoField("example_enabled", enabled),
+    SkeetoField("example_count", count).Clamp(1, 9),
+};
+```
+
+- The initializer supplies the default. New active features default off. Register the table once through `SkeetoSettingsRegisterFields`. Independent defaults run before keys. Keep ordered preparation, reconciliation and cleanup in the owner's existing lifecycle. Host code coordinates order.
+- Strings, lists, masks, generated groups, derived and retired inputs may need custom logic. Custom save, load and field writers must supply claims for the additional keys they accept or write, including aliases and keys absent from default output. Generate claims from owner definitions. Do not claim unsupported suffixes. Cross-owner collisions are rejected case-insensitively. A failed registration must block dispatch and file replacement.
+- `MenuActionSave` coalesces immediate save requests for one key or adjustment. Call `SaveSettings()` after applying the action or retain the owner's deferred schedule. Selection, painting, opening, searching and ordinary navigation do not save. An immediate commit includes pending edits. A failed commit cannot discard an earlier pending edit or a newer change.
+- Use the physical-line reader and preserve supported values and user comments. Missing keys take defaults. Distinguish a missing file from an unreadable or partially read file. Block replacement after read failure. Write a same-directory temporary file and replace atomically. Preserve the original on failure. Do not ship user INIs or create backups. Only remove the historical `skeeto_setting.ini.before-key-cleanup.bak`. Format warnings C4477 and C4473 are build failures.
+- When removing an option, check the descriptor, input, translation, claims, load/save or migration, runtime state and cleanup together. Preserve existing bindings, commands and separate file formats. Leave unrelated historical documentation intact.
 
 ### Hit-feedback settings
 
-- Free Mix (`skeeto_feedback_picker`) sets `ci_kill_voice_id` and `si_kill_voice_id` separately. `follow` uses the channel's icon pack; `off` mutes only its kill voice. Use same-channel IDs. A missing pack/event follows normal fallback; explicit mute, nonlethal audio, and channel switches remain distinct.
+- Free Mix (`skeeto_feedback_picker`) sets `ci_kill_voice_id` and `si_kill_voice_id` separately. `follow` uses the channel's icon pack. `off` mutes only its kill voice. Use same-channel IDs. A missing pack or event follows normal fallback. Keep explicit mute, nonlethal audio and channel switches distinct.
 - Throw callout replacement lives under Independent Feedback and defaults off. Use named `throw_molotov`, `throw_pipe`, or `throw_vomitjar` in the common-infected voice pack. Replace only a confirmed local speaker and throw. On the sentence-audio route, silence the stock line only after the matching replacement has been submitted. Preserve stock speech when the speaker, throw, or replacement cannot be matched. Do not replace teammate speech, shared Tank callouts, or throwable release/impact/explosion audio. For pack fields and voice-list eligibility, use the [asset-authoring Skill](../../.agents/skills/skeeto-hit-feedback/SKILL.md).
-- CF Bio/Challenge (`skeeto_cf_hud`) defaults off and leaves normal streak audio unchanged. Listen hosts use the existing damage-event listener, not VScript. Remote scoring uses available checkpoints and attribution estimates, not an authoritative damage report; the optional pack supplies art and sounds only.
+- CF Bio/Challenge (`skeeto_cf_hud`) defaults off and leaves normal streak audio unchanged. Listen hosts use the existing damage-event listener. Remote scoring estimates contributions from available checkpoints and attribution data. The optional pack supplies art and sounds only.
 
-## Verify
+## 3. Acceptance and regression checks
 
-- Regenerate with `python tools/generate_menu_discovery.py` (also part of the build). Run `tools/tests/test_menu_registry.py`, `tools/tests/test_menu_discovery.py`, and `tools/check_ui_text.py` through Python for menu, copy, or catalog changes.
-- For rows, digits, `- / +`, movement or save timing, run `tools/tests/test_menu_behavior.py`. It drives every route through the production lookup, painter and handlers, and derives its pages from the route list.
-- For search/navigation or text input changes, also select `tools/tests/test_menu_discovery_navigation.py` and the `tools/tests/test_mainui_services.bat` batch fixture as applicable; for custom HUD use `tools/tests/test_custom_hud_menu.py`. Live focus, IME, readability, and binding behavior need separate authorized verification.
+Use the smallest matching set below. Run the [project build and deployment checks](../../AGENTS.md#verify-before-reporting) after code changes. See [offline tests](../../tools/OFFLINE_TESTS.md) for prerequisites.
+
+| Change | Run from the repository root |
+| --- | --- |
+| Menu rows, routes, labels or search | Regenerate with `python -X utf8 tools/generate_menu_discovery.py`, inspect the generated diff, then run `python -X utf8 tools/verify_refactor.py --check catalog --check menu --check ui-text --check menu-routes --check menu-discovery --check menu-navigation --check menu-navigation-owner` |
+| Input, layout, movement, or save timing | `python -X utf8 tools/verify_refactor.py --check menu-page-actions --check menu-binding --check hud-move-save --check menu-behavior` |
+| Settings or write failure handling | `python -X utf8 tools/verify_refactor.py --check settings-ownership --check settings-bytes --check settings-save-schedule --check settings-save-failures` |
+| Specialized UI | Select the matching mixer, radar, viewmodel or custom HUD check. For shared text-input services run `cmd /c tools\tests\test_mainui_services.bat`. |
+
+For intended key changes, inspect the ownership diff and use `python -X utf8 tools/tests/test_settings_ownership.py --write-keys`. For intended byte changes, rebuild first and use `python -X utf8 tools/tests/test_settings_bytes.py --write-golden`. Review and rerun checks. Never refresh expected output just to silence a failure.
+
+### What to prove beyond a green build
+
+Use real handlers and compare rendered rows, actual setting changes, destinations and successful writes. A passing route check alone cannot detect a handler that increments on selection or a painter that omits the marker. Add focused assertions for changed controls.
+
+| Scenario | Evidence to collect |
+| --- | --- |
+| Row insertion and reorder | Try a tenth row at the end, then move it to position two in a temporary tree. Verify the 9+1 split, digit, label, footer, action, search hit and return. Reverse tables including adapters. Verify stable IDs and effects, including adjustment results. Do not pin positions to satisfy a test. |
+| Editable row | Capture state and file before the digit. Assert one visible trailing `<`, unchanged value and zero saves. Exercise both directions, boundaries, modifiers and deselection. Check that an unrelated value cannot change. Repeat with numpad input. Probe empty digits on the last page. |
+| Search and return | Without resetting globals, search, open, drill down, go back, reopen the same result and act again. Repeat with another query, Esc/reopen, the normal parent and both languages. Verify the category, target and file. Check shared TAB and chapter styles independently. |
+| Movable HUD | Add a temporary movable page without host cases. Check global step and Shift once, held arrows, opposite keys, lost focus, no tick while blocked, release/repress, close/reopen and worker passes. Assert no movement while paging and no page change while moving. Check preview, menu-only paint and live demand separately with the feature on/off. |
+| Persistence | Exercise a toggle and a bounded integer with missing, valid and out-of-range values. Load twice in one process, save and reload through the real reader. Test LF, CRLF, long lines, collisions in either registration order, deferred edits followed by immediate saves and failed replacement. |
+
+Keep temporary exercises out of the delivered tree. Report offline results, build, deployed DLL identity and live observations separately. Check real font rendering, clipping, IME, focus changes and key bindings in an authorized live session. Do not infer them from an offline paint record.
