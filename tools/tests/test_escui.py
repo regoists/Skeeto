@@ -107,7 +107,7 @@ static bool g_escUiIoBusy=false,g_escUiWritable=true,g_escUiEditing=false,g_escU
 static bool g_escUiTextDirty=false,g_escUiSeed=false,g_escUiDraftAvailable=false;
 static bool g_escUiConfirmCurrent=false,g_escUiConfirmProfile=false;
 static bool g_escUiOwned=false,g_escUiDraw=false;
-static unsigned int g_escUiHome=0;
+static unsigned int g_escUiHome=0,g_escUiParent=0;
 static void EscUiNativeRelease(){}
 static int g_escUiTextIndex=-1,g_escUiTextLanguage=0,g_escUiDrag=-1,g_escUiPressed=-1;
 static int g_escUiSliderDrag=-1,g_escUiPick=0,g_escUiPickPage=0;
@@ -196,6 +196,64 @@ static void check_editor(){
     source = source.replace("int main() {", "void check_editor();\nint main() {\ncheck_editor();")
     harness = harness.replace("static void check_editor(){", "void check_editor(){")
     source += '\n#include "' + locate("skeeto_xhair_style.h").as_posix() + '"\n' + harness
+    # Exercise the real ESC lifetime checks with a serial-changing VGUI table.
+    native = locate("skeeto_escui_native.h").read_text(encoding="utf-8-sig")
+    def section(unit, start, end):
+        return unit[unit.index(start):unit.index(end, unit.index(start))]
+
+    lifetime = section(editor, "using EscUiHandleFn", "static bool g_escUiOwned")
+    lifetime += section(native, "using EscUiFlagFn", "using EscUiActiveWindowFn")
+    lifetime += section(native, "static unsigned int g_escUiMaskedHandle", "static std::atomic_bool")
+    lifetime += r"""
+static bool g_hvPanelFaulted=false, input=true;
+static unsigned serial=1, parentSerial=2, reads=0, writes=0, parentReads=0;
+void* g_ipanel=nullptr;
+static unsigned HudVguiParent(unsigned p){assert(p==10);++parentReads;return 20;}
+static unsigned __fastcall Capture(void*,void*,unsigned panel){
+    assert(panel==10||panel==20);
+    return panel==10?serial:parentSerial;
+}
+static unsigned __fastcall Resolve(void*,void*,unsigned id){
+    assert(id!=kEscInvalidHandle);
+    return id==serial?10u:id==parentSerial?20u:0u;
+}
+static bool __fastcall Read(void*,void*,unsigned p){assert(p==10);++reads;return input;}
+static void __fastcall Write(void*,void*,unsigned p,bool state){assert(p==10);++writes;input=state;}
+static EscUiFlagFn g_escUiKeyboardEnabled=(EscUiFlagFn)Read;
+static EscUiKeyboardFn g_escUiKeyboardSet=(EscUiKeyboardFn)Write;
+"""
+    lifetime += function(editor, "static bool EscUiHomeMatches(")
+    lifetime += section(native, "static void EscUiNativeKeyboard(", "static void* EscUiNativeFlyoutObject")
+    lifetime += r"""
+void check_lifetime(){
+    g_escUiToHandle=(EscUiHandleFn)Capture;
+    g_escUiResolve=(EscUiHandleFn)Resolve;
+    g_escUiHome=10;g_escUiParent=20;
+    g_escUiHomeHandle=EscUiCapture(10);g_escUiParentHandle=EscUiCapture(20);
+    assert(EscUiHomeMatches());
+    // Repeated Paint and native flyout toggles preserve the initial state.
+    assert(EscUiRememberKeyboard(10));EscUiNativeKeyboard(10,false);
+    assert(EscUiRememberKeyboard(10));EscUiNativeKeyboard(10,true);
+    EscUiNativeKeyboard(10,false);EscUiRestoreKeyboard();
+    assert(input&&writes==4);
+    EscUiRestoreKeyboard();assert(writes==4);
+    assert(EscUiRememberKeyboard(10));EscUiNativeKeyboard(10,false);
+    unsigned before=reads;
+    serial=3; // Same address and name, different generation.
+    assert(!EscUiHomeMatches()&&parentReads==1);
+    EscUiRestoreKeyboard();assert(reads==before&&writes==5);
+    assert(EscUiRememberKeyboard(10));EscUiNativeKeyboard(10,true);
+    EscUiRestoreKeyboard();assert(!input&&writes==7);
+    g_escUiHomeHandle=EscUiCapture(10);parentSerial=4;
+    assert(!EscUiHomeMatches()&&parentReads==1);
+    assert(EscUiRememberKeyboard(10));before=reads;
+    serial=kEscInvalidHandle;
+    EscUiRestoreKeyboard();
+    assert(!EscUiRememberKeyboard(10)&&reads==before&&writes==7);
+    g_escUiHome=g_escUiParent=0;
+}
+"""
+    source = source.replace("int main() {", "void check_lifetime();\nint main() {\ncheck_lifetime();") + lifetime
     with tempfile.TemporaryDirectory(prefix="skeeto-escui-") as temp:
         folder = Path(temp)
         cpp = write_cpp(folder / "fixture.cpp", source)

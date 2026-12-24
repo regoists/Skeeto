@@ -32,7 +32,21 @@ static bool EscUiEnsureFonts(const skesc::Layout& l,float scale,float uiScale);
 static void EscUiNavigate(const skesc::Layout& l,bool home);
 
 static unsigned int g_escUiHome=0,g_escUiParent=0;
-static uint32_t g_escUiIdentity=0;
+// VGUI_ivgui008 on retail x86: slots 15/16 are PanelToHandle / HandleToPanel.
+// Only capture from a live traversal. The engine checks the slot and serial on lookup.
+using EscUiHandleFn=unsigned int(__thiscall*)(void*,unsigned int);
+static constexpr unsigned int kEscInvalidHandle=~0u;
+static void* g_escUiVgui=nullptr;
+static EscUiHandleFn g_escUiToHandle=nullptr,g_escUiResolve=nullptr;
+static unsigned int g_escUiHomeHandle=kEscInvalidHandle,g_escUiParentHandle=kEscInvalidHandle;
+static unsigned int EscUiResolve(unsigned int handle){
+    return handle==kEscInvalidHandle?0:g_escUiResolve(g_escUiVgui,handle);
+}
+static unsigned int EscUiCapture(unsigned int panel){
+    if(!panel)return kEscInvalidHandle;
+    const unsigned int handle=g_escUiToHandle(g_escUiVgui,panel);
+    return EscUiResolve(handle)==panel?handle:kEscInvalidHandle;
+}
 static bool g_escUiOwned=false,g_escUiDraw=false,g_escUiFault=false,g_escUiOpen=false;
 static bool g_escUiMapInfoWanted=false;
 bool EscUiWantsMapInfo(){return g_optEscMenuUi&&g_escUiDraw&&!g_escUiEditing&&g_escUiMapInfoWanted;}
@@ -203,7 +217,8 @@ static constexpr EscUiItem kEscUiItems[]={
 static const EscUiItem& EscUiNativeItem(int action){return kEscUiItems[action<=13?action-1:action-7];}
 static bool EscUiHomeMatches() {
     return g_escUiHome && !g_hvPanelFaulted
-        && HudVguiPanelIdentity(g_escUiHome)==g_escUiIdentity
+        && EscUiResolve(g_escUiHomeHandle)==g_escUiHome
+        && EscUiResolve(g_escUiParentHandle)==g_escUiParent
         && HudVguiParent(g_escUiHome)==g_escUiParent && !g_hvPanelFaulted;
 }
 static void EscUiSuspendInput(){
@@ -212,7 +227,7 @@ static void EscUiSuspendInput(){
 #include "ui_esc/skeeto_escui_native.h"
 static void EscUiRestore() {
     EscUiNativeRelease();
-    g_escUiOwned=false;EscUiSuspendInput();
+    g_escUiOwned=false;g_escUiHome=g_escUiParent=0;EscUiSuspendInput();
 }
 static void EscUiFindHome(unsigned int p,int depth,int& budget,unsigned int& found,int& hits) {
     if(!p||budget<=0||depth>6||g_hvPanelFaulted)return;
@@ -254,7 +269,7 @@ void EscUiBeforePaint(int mode) {
     if(!allowed){
         EscUiExtrasClose();
         if(g_escUiEditing||g_escUiEditRequested)EscUiAbortEditor();
-        EscUiRestore();g_escUiHome=g_escUiParent=0;g_escUiIdentity=0;
+        EscUiRestore();
         g_escUiOpen=false;g_escUiRoute=EscUiRoute::Custom;g_escUiSearchAt=0;g_escUiGate="disabled-or-outside-game";return;
     }
     if(g_escUiRoute!=EscUiRoute::Native&&!g_escUiFault&&!g_hvPanelFaulted&&!g_escUiOwned){
@@ -279,7 +294,7 @@ void EscUiBeforePaint(int mode) {
     if(g_escUiRoute==EscUiRoute::Native){EscUiRestore();g_escUiGate="explicit-native";return;}
     if(!MenuEnsureSurf()||!HudVguiReady()||!SurfEnsureDrawingFns()){g_escUiGate="surface-unavailable";return;}
     if(g_escUiHome&&!EscUiHomeMatches()){
-        g_escUiHome=0;g_escUiBasePanel=nullptr;g_escUiSearchAt=0;
+        g_escUiHome=g_escUiParent=0;g_escUiBasePanel=nullptr;EscUiNativeFlyoutReturn();g_escUiSearchAt=0;
     }
     const DWORD now=GetTickCount();
     if(!g_escUiHome){
@@ -287,7 +302,13 @@ void EscUiBeforePaint(int mode) {
         g_escUiSearchAt=now+250u;int budget=192,hits=0;unsigned int found=0;
         EscUiFindHome(HudVguiEnginePanel(1),0,budget,found,hits);
         if(hits!=1||!budget||g_hvPanelFaulted){g_escUiGate="home-not-unique-or-budget";return;}
-        g_escUiHome=found;g_escUiParent=HudVguiParent(found);g_escUiIdentity=HudVguiPanelIdentity(found);
+        const unsigned int parent=HudVguiParent(found);
+        g_escUiHomeHandle=EscUiCapture(found);
+        g_escUiParentHandle=EscUiCapture(parent);
+        if(g_escUiHomeHandle==kEscInvalidHandle||g_escUiParentHandle==kEscInvalidHandle){
+            g_escUiFault=true;EscUiRestore();g_escUiGate="invalid-panel-handle";return;
+        }
+        g_escUiHome=found;g_escUiParent=parent;
         g_escUiSeed=true;
     }
     if(!EscUiNativeBaseReady()||g_escUiNativeFaults.load(std::memory_order_relaxed)){

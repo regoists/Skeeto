@@ -17,17 +17,32 @@ static EscUiKeyboardFn g_escUiKeyboardSet=nullptr;
 static EscUiActiveWindowFn g_escUiActiveWindow=nullptr;
 static uintptr_t g_escUiActiveFlyout=0;
 static void** g_escUiHomeTable=nullptr;
-static HMODULE g_escUiNativeModule=nullptr;
+static HMODULE g_escUiNativeModule=nullptr,g_escUiVguiModule=nullptr;
 static void* g_escUiBasePanel=nullptr;
 static void* g_escUiFlyoutObject=nullptr;
-static unsigned int g_escUiMaskedPanel=0;
-static uint32_t g_escUiMaskedIdentity=0;
+static unsigned int g_escUiMaskedHandle=kEscInvalidHandle;
 static bool g_escUiSavedKeyboard=false;
 static std::atomic_bool g_escUiMaskArmed{false};
 static std::atomic_uint g_escUiHomePaintSuppressed{0},g_escUiNativeFaults{0};
 static void EscUiNativeKeyboard(unsigned int panel,bool enabled){
     // GUI thread, one read and a write only on a real input-mode change.
     if(g_escUiKeyboardEnabled(g_ipanel,panel)!=enabled)g_escUiKeyboardSet(g_ipanel,panel,enabled);
+}
+static bool EscUiRememberKeyboard(unsigned int panel){
+    if(!panel)return false;
+    if(EscUiResolve(g_escUiMaskedHandle)==panel)return true;
+    const unsigned int handle=EscUiCapture(panel);
+    if(handle==kEscInvalidHandle)return false;
+    g_escUiSavedKeyboard=g_escUiKeyboardEnabled(g_ipanel,panel);
+    g_escUiMaskedHandle=handle;
+    return true;
+}
+static void EscUiRestoreKeyboard(){
+    // Consume once. A destroyed homepage may already have a successor at the same address.
+    const unsigned int handle=g_escUiMaskedHandle;
+    g_escUiMaskedHandle=kEscInvalidHandle;
+    const unsigned int panel=EscUiResolve(handle);
+    if(panel)EscUiNativeKeyboard(panel,g_escUiSavedKeyboard);
 }
 static void* EscUiNativeFlyoutObject(){
     if(!g_escUiFlyoutObject)return nullptr;
@@ -40,10 +55,10 @@ static void* EscUiNativeFlyoutObject(){
 static void __fastcall Hooked_EscUiHomePaint(void* self,void*,bool force,bool allow){
     if(!g_escUiMaskArmed.load(std::memory_order_acquire)){g_escUiOrigHomePaint(self,force,allow);return;}
     const unsigned int panel=g_escUiNativePanel(self);
-    if(!g_escUiNativeVisible(g_ipanel,panel))return;
-    if(panel!=g_escUiMaskedPanel){
-        g_escUiMaskedPanel=panel;g_escUiMaskedIdentity=HudVguiPanelIdentity(panel);
-        g_escUiSavedKeyboard=g_escUiKeyboardEnabled(g_ipanel,panel);
+    if(!panel||!g_escUiNativeVisible(g_ipanel,panel))return;
+    if(!EscUiRememberKeyboard(panel)){
+        g_escUiNativeFaults.fetch_add(1);
+        g_escUiOrigHomePaint(self,force,allow);return;
     }
     // First opening can create the homepage inside original EngineVGui::Paint.
     // Suppress that very first traversal and discover it on the next Paint.
@@ -78,11 +93,11 @@ static void EscUiNativeRelease(){
             &&!VtProtectWrite(&g_escUiHomeTable[3],(void*)g_escUiOrigHomePaint,nullptr))g_escUiNativeFaults.fetch_add(1);
         if(g_escUiHomeTable[5]==(void*)&Hooked_EscUiHomeHit
             &&!VtProtectWrite(&g_escUiHomeTable[5],(void*)g_escUiOrigHomeHit,nullptr))g_escUiNativeFaults.fetch_add(1);
-        if(g_escUiMaskedPanel&&HudVguiPanelIdentity(g_escUiMaskedPanel)==g_escUiMaskedIdentity)
-            EscUiNativeKeyboard(g_escUiMaskedPanel,g_escUiSavedKeyboard);
+        if(GetModuleHandleA("vgui2.dll")==g_escUiVguiModule)EscUiRestoreKeyboard();
     }
     g_escUiHomeTable=nullptr;g_escUiNativeModule=nullptr;g_escUiBasePanel=nullptr;
-    g_escUiMaskedPanel=0;g_escUiMaskedIdentity=0;
+    g_escUiMaskedHandle=kEscInvalidHandle;g_escUiVguiModule=nullptr;g_escUiVgui=nullptr;
+    g_escUiHomeHandle=g_escUiParentHandle=kEscInvalidHandle;
 }
 static bool EscUiNativeAcquire(){
     HMODULE mod=GetModuleHandleA("gameui.dll");if(!mod)return false;
@@ -115,6 +130,13 @@ static bool EscUiNativeAcquire(){
             ||(g_escUiOrigHomeHit&&table[5]!=(void*)g_escUiOrigHomeHit))return false;
         g_escUiOrigHomePaint=(EscUiPaintFn)table[3];g_escUiOrigHomeHit=(EscUiHitFn)table[5];
         g_escUiNativePanel=(EscUiPanelFn)table[0];
+        g_escUiVguiModule=GetModuleHandleA("vgui2.dll");
+        if(!g_escUiVguiModule)return false;
+        g_escUiVgui=GetIface("vgui2.dll","VGUI_ivgui008");
+        if(!g_escUiVgui)return false;
+        g_escUiToHandle=(EscUiHandleFn)VGet(g_escUiVgui,15);
+        g_escUiResolve=(EscUiHandleFn)VGet(g_escUiVgui,16);
+        if(!IsExec((void*)g_escUiToHandle)||!IsExec((void*)g_escUiResolve))return false;
         g_escUiKeyboardEnabled=(EscUiFlagFn)HudVguiMethod(33);
         g_escUiNativeVisible=(EscUiFlagFn)HudVguiMethod(15);g_escUiMouseEnabled=(EscUiFlagFn)HudVguiMethod(34);
         g_escUiIsPopup=(EscUiFlagFn)HudVguiMethod(24);

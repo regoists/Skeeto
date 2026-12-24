@@ -7,6 +7,7 @@ Issues and pull requests are welcome. Join the community in maintaining and deve
 ## 未发布 / Unreleased
 	Skeeto核心：
 修复：
+- 修复自定义 ESC 菜单在原版面板销毁后恢复键盘输入时可能导致的闪退。
 - 修复重置队友 HUD 位置时可能打乱其他设置的问题。已经被打乱的项目需要重新重置一次。
 - 修复设置文件打不开或读到一半出错时被默认设置覆盖的问题。遇到这种情况时，本次运行的设置改动不会保存。
 - 修复菜单关闭时，单独开启本地服导演面板、枪感反馈、枪声房间混响、命中血肉音效或本地服无敌 Bug 点粉框不生效的问题。
@@ -47,6 +48,7 @@ Improved:
 - For HUD size, font size, kill counter mode and minimap style, press the number to select, then use - / + to adjust. Press the same number again to deselect.
 - Redesigned the Philosophy and Vision page with the Skeeto logo, icons and an entrance animation. Everything still fits on one page.
 Fixed:
+- Fixed a possible crash when the custom ESC menu restored keyboard input after the original panel was destroyed.
 - Fixed resetting teammate HUD positions possibly scrambling other settings. Settings already affected need to be reset once more.
 - Fixed settings being overwritten with defaults when the settings file could not be opened or failed partway through reading. Changes made during such a session are not saved.
 - Fixed the local director panel, gun feel, gun room reverb, hit flesh sound and the pink markers for invulnerability spots on local servers not working when enabled on their own with the menu closed.
