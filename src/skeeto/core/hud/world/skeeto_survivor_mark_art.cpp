@@ -1,4 +1,5 @@
 #include "hud/world/skeeto_survivor_mark_art.h"
+#include "hud/shared/skeeto_world_hud_scale.h"
 #include "hud/ammo/skeeto_overlay_window.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "menu/shell/skeeto_menu_pages.h"
@@ -24,10 +25,11 @@ int ScaledWidth(int srcW, int srcH, int markH) {
 	return (std::max)(1, (srcW * markH + srcH / 2) / srcH);
 }
 
-bool Pack(Atlas& a, const int* widths) {
-	for (auto& mark : a.marks) mark = {};
+bool Pack(Atlas& a, Bitmap* sources[Count], int spread) {
+	for (auto& level : a.marks)
+		for (auto& mark : level) mark = {};
 	struct Shelf { int y, h, used; };
-	Shelf rows[4]{};
+	Shelf rows[Levels * Count]{};
 	int count = 0, nextY = 2;
 	auto pack = [&](Region& r, int w, int h) {
 		if (w <= 0 || h <= 0) return false;
@@ -44,8 +46,15 @@ bool Pack(Atlas& a, const int* widths) {
 		nextY += h + 2;
 		return true;
 	};
-	return pack(a.marks[Downed], widths[Downed], a.markH)
-		&& pack(a.marks[Corpse], widths[Corpse], a.markH);
+	// Tallest first so shorter rows fit the same shelves.
+	for (int i = Native + spread; i >= Native - spread; --i) {
+		const int h = (a.markH * (12 + i) + 8) / 16;
+		for (int key = 0; key < Count; ++key) {
+			const int w = ScaledWidth(sources[key]->GetWidth(), sources[key]->GetHeight(), h);
+			if (!pack(a.marks[i][key], w, h)) return false;
+		}
+	}
+	return true;
 }
 
 HMODULE SelfModule() {
@@ -136,7 +145,10 @@ bool BakeMark(BYTE* atlas, const Atlas& a, Region r, Bitmap& source) {
 bool Bake(BYTE* data, const Atlas& a, Bitmap* sources[Count]) {
 	std::fill(data, data + a.width * a.height * 4, BYTE(0));
 	for (int key = 0; key < Count; ++key) {
-		if (!sources[key] || !BakeMark(data, a, a.marks[key], *sources[key])) return false;
+		for (const auto& level : a.marks) {
+			const Region& r = level[key];
+			if (r.h && !BakeMark(data, a, r, *sources[key])) return false;
+		}
 	}
 	return true;
 }
@@ -161,7 +173,7 @@ int Slot(int pot) {
 const Atlas* Acquire(int markH) {
 	static Atlas a{};
 	static int ids[5] = {-1, -1, -1, -1, -1};
-	static int lastH = 0, epoch = -1;
+	static int lastH = 0, lastSpread = 0, epoch = -1;
 	static void* surface = nullptr;
 	static bool ready = false, stale = false;
 	if (markH <= 0) {
@@ -170,8 +182,9 @@ const Atlas* Acquire(int markH) {
 		return nullptr;
 	}
 	markH = std::clamp(markH, 24, 48);
+	const int spread = g_optWorldHudPerspective ? Native : 0;
 	const int current = SurfUiFontEpoch();
-	if (!stale && surface == g_surf && epoch == current && markH == lastH)
+	if (!stale && surface == g_surf && epoch == current && markH == lastH && spread == lastSpread)
 		return ready ? &a : nullptr;
 	stale = false;
 	if (surface != g_surf) {
@@ -180,6 +193,7 @@ const Atlas* Acquire(int markH) {
 	surface = g_surf;
 	epoch = current;
 	lastH = markH;
+	lastSpread = spread;
 	ready = false;
 	a.markH = markH;
 	const auto factory = SurfFindRgbaTextureFactory();
@@ -192,17 +206,14 @@ const Atlas* Acquire(int markH) {
 		if (!borrow.live) return nullptr;
 		std::unique_ptr<Bitmap> owned[Count];
 		Bitmap* sources[Count]{};
-		int widths[Count]{};
 		for (int key = 0; key < Count; ++key) {
 			if (!LoadPng(Mark(key), owned[key])) return nullptr;
 			sources[key] = owned[key].get();
-			widths[key] = ScaledWidth(INT(sources[key]->GetWidth()), INT(sources[key]->GetHeight()), markH);
-			if (widths[key] <= 0) return nullptr;
 		}
 		bool packed = false;
 		for (; pot <= 512; pot <<= 1) {
 			a.width = a.height = pot;
-			if (Pack(a, widths)) { packed = true; break; }
+			if (Pack(a, sources, spread)) { packed = true; break; }
 		}
 		if (!packed) return nullptr;
 		pixels.reset(new (std::nothrow) BYTE[a.width * a.height * 4]);

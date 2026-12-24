@@ -1419,9 +1419,9 @@ void WorldNoticePaint() {
 		if (life && left < 350u) alpha = 80 + (int)(165u * left / 350u);
 		const int cx = (int)(sx + 0.5f);
 		const int cy = (int)(sy + 0.5f) - scale.Px(kind == 0 ? 72 : (kind == 3 ? 82 : 104));
-		if (kind == 0) WorldNoticeDrawFriendlyFire(cx, cy, alpha, scale);
-		else if (kind == 3) WorldNoticeDrawRescue(cx, cy, alpha, scale);
-		else WorldNoticeDrawTrophy(cx, cy, alpha, kind == 1 ? L"WITCH" : L"TANK", scale);
+		if (kind == 0) WorldNoticeDrawFriendlyFire(cx, cy, alpha, scale.Badge());
+		else if (kind == 3) WorldNoticeDrawRescue(cx, cy, alpha, scale.Badge());
+		else WorldNoticeDrawTrophy(cx, cy, alpha, kind == 1 ? L"WITCH" : L"TANK", scale.Badge());
 	}
 	WorldInfectedNoticeState* infected[4] = { &g_worldMeleeSkeetNotice, &g_worldLevelNotice,
 		&g_worldSkeetNotice, &g_worldTongueCutNotice };
@@ -1446,10 +1446,10 @@ void WorldNoticePaint() {
 		int alpha = left < 350u ? 80 + (int)(165u * left / 350u) : 245;
 		const int cx = (int)(sx + 0.5f);
 		const int cy = (int)(sy + 0.5f);
-		if (kind == 0) WorldNoticeDrawMeleeSkeet(cx, cy, alpha, scale);
-		else if (kind == 1) WorldNoticeDrawLevel(cx, cy, alpha, scale);
-		else if (kind == 2) WorldNoticeDrawSkeet(cx, cy, alpha, scale);
-		else WorldNoticeDrawTongueCut(cx, cy, alpha, scale);
+		if (kind == 0) WorldNoticeDrawMeleeSkeet(cx, cy, alpha, scale.Badge());
+		else if (kind == 1) WorldNoticeDrawLevel(cx, cy, alpha, scale.Badge());
+		else if (kind == 2) WorldNoticeDrawSkeet(cx, cy, alpha, scale.Badge());
+		else WorldNoticeDrawTongueCut(cx, cy, alpha, scale.Badge());
 	}
 	if (g_worldCrownNotice.until && now < g_worldCrownNotice.until) {
 		const bool enabled = (g_worldCrownKind == 1) ? g_optWorldMeleeCrown : g_optWorldCrown;
@@ -1460,7 +1460,7 @@ void WorldNoticePaint() {
 			if (WorldNoticeProjectCloseKill(g_worldCrownNotice.world, &sx, &sy, sw, sh, scale)) {
 				const DWORD left = g_worldCrownNotice.until - now;
 				const int alpha = left < 350u ? 80 + (int)(165u * left / 350u) : 245;
-				WorldNoticeDrawCrown((int)(sx + 0.5f), (int)(sy + 0.5f), alpha, g_worldCrownKind, scale);
+				WorldNoticeDrawCrown((int)(sx + 0.5f), (int)(sy + 0.5f), alpha, g_worldCrownKind, scale.Badge());
 			}
 		}
 	}
@@ -1473,7 +1473,7 @@ void WorldNoticePaint() {
 		}
 		const DWORD left = g_worldRockSkeet.until - now;
 		const int alpha = left < 350u ? 80 + int(165u * left / 350u) : 245;
-		WorldNoticeDrawRockSkeet(int(sx + .5f), int(sy + .5f), alpha, scale);
+		WorldNoticeDrawRockSkeet(int(sx + .5f), int(sy + .5f), alpha, scale.Badge());
 	}
 	if (g_optWorldTankSlayer && g_worldTankSlayerNotice.until && now < g_worldTankSlayerNotice.until) {
 		WorldHudScale scale;
@@ -1481,7 +1481,7 @@ void WorldNoticePaint() {
 		if (WorldHudProject(g_worldTankSlayerNotice.world, &sx, &sy, sw, sh, scale)) {
 			const DWORD left = g_worldTankSlayerNotice.until - now;
 			const int alpha = left < 400u ? 70 + (int)(175u * left / 400u) : 245;
-			WorldNoticeDrawTankSlayer((int)(sx + 0.5f), (int)(sy + 0.5f), alpha, scale);
+			WorldNoticeDrawTankSlayer((int)(sx + 0.5f), (int)(sy + 0.5f), alpha, scale.Badge());
 		}
 	}
 	if (g_optWorldActionProgress) {
@@ -1530,10 +1530,10 @@ void WorldNoticePaint() {
 			else if (left < 220u) alpha = 40 + (int)(200u * left / 220u);
 			const int cx = (int)(sx + 0.5f) - scale.Px(7);
 			const int cy = (int)(sy + 0.5f) - scale.Px(53);
-			const int halfW = scale.Px(WorldNoticeKillPx(10)), halfH = scale.Px(WorldNoticeKillPx(11));
+			const int halfW = scale.Badge().Px(WorldNoticeKillPx(10)), halfH = scale.Badge().Px(WorldNoticeKillPx(11));
 			if (cx + halfW + 4 < 0 || cx - halfW - 4 > sw
 				|| cy + halfH + 4 < 0 || cy - halfH - 4 > sh) continue;
-			WorldNoticeDrawBlackWhite(cx, cy, alpha, scale.Px(140), WorldNoticeBadge::BlackWhite);
+			WorldNoticeDrawBlackWhite(cx, cy, alpha, scale.Badge().Px(140), WorldNoticeBadge::BlackWhite);
 		}
 	}
 	if (g_optWorldBileMark) {
@@ -1548,7 +1548,7 @@ void WorldNoticePaint() {
 			if (!WorldNoticeHeadScreen(bile.ent, &sx, &sy, sw, sh, scale)) continue;
 			const DWORD age = now - bile.born;
 			const int pulse = 210 + (int)((age / 90u) % 2u) * 35;
-			WorldNoticeDrawBile((int)(sx + 0.5f), (int)(sy + 0.5f) - scale.Px(88), pulse, scale);
+			WorldNoticeDrawBile((int)(sx + 0.5f), (int)(sy + 0.5f) - scale.Px(88), pulse, scale.Badge());
 		}
 		g_worldBileAnyActive = anyBile;
 	}
@@ -1566,7 +1566,7 @@ void WorldNoticePaint() {
 			const DWORD left = n.until - now;
 			int alpha = 245;
 			if (life && left < 400u) alpha = 70 + (int)(175u * left / 400u);
-			WorldNoticeDrawWitchStartle((int)(sx + 0.5f), (int)(sy + 0.5f) - scale.Px(96), alpha, scale);
+			WorldNoticeDrawWitchStartle((int)(sx + 0.5f), (int)(sy + 0.5f) - scale.Px(96), alpha, scale.Badge());
 		}
 		g_worldWitchStartleAny = anyStartle;
 	}

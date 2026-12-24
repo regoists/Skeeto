@@ -7,7 +7,7 @@ Issues and pull requests are welcome. Join the community in maintaining and deve
 ## 未发布 / Unreleased
 	Skeeto核心：
 新增：
-- 世界 HUD 新增「世界 HUD 距离衰减」，开启后血条、标记和伤害数字近大远小。
+- 世界 HUD 新增「世界 HUD 距离衰减」，开启后血条、标记和伤害数字近大远小。倒地和尸体图标按原图分档绘制，远处提示图标最小保留原尺寸的 75%。
 - 本地服新增「受击不减速」，房主可为全体生还者取消感染者攻击造成的瞬间减速。两项均默认关闭。
 - 战斗增强与视听优化新增「爆炸闪光强度」，可分别调节榴弹、土制炸弹、丙烷罐、氧气瓶、爆炸油桶和汽油桶。默认均为 100%，无法区分来源时保留原版效果。
 修改：
@@ -48,7 +48,7 @@ Issues and pull requests are welcome. Join the community in maintaining and deve
 - 修复缓存搬运 HUD 的大小和字号快捷键无效，以及小地图设置页的空白数字键可能打开位置编辑的问题。
 	Skeeto Core:
 Added:
-- World HUD can now scale health bars, markers and damage numbers with distance.
+- World HUD can now scale health bars, markers and damage numbers with distance. Downed and dead survivor icons use pre-rendered sizes. Distant badges retain at least 75% of their original size.
 - Listen server hosts can disable the slowdown from infected hits for all survivors. Both options default to off.
 - Added Explosion Flash Intensity under Combat, audio and visuals. Adjust grenade launcher, pipe bomb, propane tank, oxygen tank, explosive barrel and gas can flashes separately. All default to 100%. Unidentified effects retain their original intensity.
 Changed:

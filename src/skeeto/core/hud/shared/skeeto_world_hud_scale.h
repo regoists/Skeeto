@@ -15,6 +15,11 @@ struct WorldHudScale {
 		factor = ratio < .5f ? .5f : (ratio > 1.25f ? 1.25f : ratio);
 	}
 
+	// Keep thin badge details readable while the anchor follows the full depth.
+	WorldHudScale Badge() const {
+		return { factor < .75f ? .75f : factor };
+	}
+
 	int Px(int pixels) const {
 		if (factor == 1.f || !pixels) return pixels;
 		const int mag = int((pixels < 0 ? -pixels : pixels) * factor + .5f);

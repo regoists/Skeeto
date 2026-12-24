@@ -156,9 +156,10 @@ bool WorldHudProject(const float*, float* x, float* y, int, int, WorldHudScale& 
 }
 namespace survivor_mark_art {
 constexpr int Corpse = 0, Downed = 1;
-struct Atlas { struct Mark { int w, h; } marks[2]; };
+struct Region { int w, h; };
+struct Atlas { Region Select(int,float) const { return {}; } };
 static const Atlas* Acquire(int) { return nullptr; }
-static bool Blit(const Atlas&, const Atlas::Mark&, int,int,int,int,COLORREF,int) { return true; }
+static bool Blit(const Atlas&, Region, int,int,COLORREF,int) { return true; }
 static int StackClearance() { return 40; }
 }
 static bool CorpseMarkEnabled() { return true; }
@@ -182,6 +183,7 @@ int main() {
     float x2, y2;
     assert(ProjectWorldHudPoint(matrix, point, &x2, &y2, 1000, 600, &farScale));
     assert(x == x2 && y == y2 && farScale.Px(-20) == -10 && farScale.NamePx(14) == 12);
+    assert(farScale.Badge().Px(32) == 24 && fixed.Badge().Px(32) == 32);
     WorldHudScale nearScale;
     nearScale.FromDepth(160);
     assert(nearScale.Px(20) == 25);

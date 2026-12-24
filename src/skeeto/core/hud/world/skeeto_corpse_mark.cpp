@@ -298,8 +298,6 @@ void CorpseMarkPaint() {
 	if (markH < 28) markH = 28;
 	if (markH > 40) markH = 40;
 	const survivor_mark_art::Atlas* art = survivor_mark_art::Acquire(markH);
-	const int baseW = art ? art->marks[survivor_mark_art::Corpse].w : 0;
-	const int baseH = art ? art->marks[survivor_mark_art::Corpse].h : 0;
 	struct Placed { int l, t, r, b; };
 	Placed placed[kMaxMarks]{};
 	int placedN = 0;
@@ -319,8 +317,8 @@ void CorpseMarkPaint() {
 				linePx = line;
 			}
 		}
-		const int iconW = scale.Px(baseW);
-		const int iconH = scale.Px(baseH);
+		const auto icon = art ? art->Select(survivor_mark_art::Corpse, scale.factor) : survivor_mark_art::Region{};
+		const int iconW = icon.w, iconH = icon.h;
 		if (sx < 0.f || sy < 0.f || sx >= sw || sy >= sh) continue;
 		if (mark.font != font || mark.fontEpoch != fontEpoch || mark.textW <= 0) {
 			mark.font = font;
@@ -350,7 +348,7 @@ void CorpseMarkPaint() {
 		if (y < 2) y = 2;
 		if (art) {
 			const int ix = x, iy = y + (boxH - iconH) / 2;
-			survivor_mark_art::Blit(*art, art->marks[survivor_mark_art::Corpse], ix, iy, iconW, iconH, RGB(255, 255, 255), 245);
+			survivor_mark_art::Blit(*art, icon, ix, iy, RGB(255, 255, 255), 245);
 		}
 		const int tx = x + (art ? iconW + gap : 0);
 		const int ty = y + (boxH - linePx) / 2;
