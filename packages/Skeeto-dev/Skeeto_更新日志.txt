@@ -4,6 +4,15 @@
 欢迎提交 Issue 和 PR，和社区一起维护与开发 Skeeto。
 Issues and pull requests are welcome. Join the community in maintaining and developing Skeeto.
 
+## 未发布 / Unreleased
+	Skeeto核心：
+修改：
+- 优化 Windows 构建验证流程，合并重复检查，并行运行独立测试。菜单回归测试可复用未受改动影响的编译结果。
+
+	Skeeto Core:
+Changed:
+- Windows CI now skips duplicate checks and runs independent tests in parallel. Menu regression tests reuse compiled files unaffected by a change.
+
 ## 2.3.4（2026-12-25）
 	Skeeto核心：
 新增：
