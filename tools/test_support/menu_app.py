@@ -15,7 +15,7 @@ import subprocess
 import sys
 
 from skeeto_core_paths import ROOT
-from .harness import _toolchain
+from .harness import _toolchain, built_core_objects
 
 FLAGS = ["/nologo", "/c", "/utf-8", "/std:c++17", "/EHsc", "/MT", "/Od",
          "/D_CRT_SECURE_NO_WARNINGS", "/DWIN32"]
@@ -86,6 +86,21 @@ def build(out: Path, driver: Path, root: Path = ROOT, *, baseline: Path | None =
             deps[obj.name] = includes
     if not baseline:
         (out / "state.json").write_text(json.dumps({"inputs": current, "deps": deps}))
+    return link_app(out, objects, cl, env)
+
+
+def link_built_core(out: Path, driver: Path) -> Path:
+    """Run after the CI build. Keep the driver first and the MSBuild object order."""
+    cl, env = _toolchain()
+    core = built_core_objects(ROOT / "src/skeeto")
+    out.mkdir()
+    probe = out / "driver.obj"
+    compile_one(cl, env, ROOT, driver, probe)
+    objects = [core / f"{src.stem}.obj" for src in sources(ROOT)]
+    return link_app(out, [probe, *objects], cl, env)
+
+
+def link_app(out, objects, cl, env):
     exe = out / "menu_app.exe"
     response = out / "link.rsp"
     response.write_text("\n".join(f'"{obj}"' for obj in objects), encoding="mbcs")

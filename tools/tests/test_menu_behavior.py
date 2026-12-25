@@ -15,11 +15,11 @@ Fixtures with a deliberately broken copy prove the checks fail, and three
 extension exercises in a mirrored tree prove the cost of adding rows, pages and keys.
 """
 import _fixture_paths  # noqa: F401
+import argparse
 from collections import Counter, defaultdict
 import json
 from pathlib import Path
 import re
-import sys
 import tempfile
 
 from skeeto_core_paths import ROOT
@@ -343,10 +343,12 @@ def require(violations: list[str], what: str) -> None:
 class Tree:
     """A source tree (the checkout or a mutated mirror) linked with the driver."""
 
-    def __init__(self, work: Path, name: str, root: Path = ROOT):
+    def __init__(self, work: Path, name: str, root: Path = ROOT, *, built_core=False):
         self.root = root
         baseline = work / "app" if name != "app" else None
-        self.app = MenuApp(menu_app.build(work / name, DRIVER, root, baseline=baseline), work / f"{name}-run")
+        exe = (menu_app.link_built_core(work / name, DRIVER) if built_core else
+               menu_app.build(work / name, DRIVER, root, baseline=baseline))
+        self.app = MenuApp(exe, work / f"{name}-run")
         self.pages = self.app.pages()
 
     def run(self, mode: str = "clean", state: str = "-", only: set[str] | None = None) -> Run:
@@ -518,9 +520,13 @@ def measured(run: Run) -> str:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--smoke", action="store_true",
+                        help="Link a fresh MSBuild core and run all default digits plus targeted interactions.")
+    args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="skm-", ignore_cleanup_errors=True) as temp:
         work = Path(temp)
-        app = Tree(work, "app")
+        app = Tree(work, "app", built_core=args.smoke)
         default = app.run()
         require(save_violations(default) + layout_violations(default) + arrow_violations(default), "default settings")
         require(menu_choice_violations(default), "menu choices")
@@ -534,32 +540,8 @@ def main() -> None:
         assert any(app_page["subs"] >= 2 and len(default.rows(app_page["page"], 0)) == 9
                    and len(default.rows(app_page["page"], 1)) == 9 for app_page in app.pages), "an 18-row family"
 
-        require(numpad_violations(default, app.run("numpad")), "numpad")
-
-        state = work / "walk.ini"
-        state.write_text(app.app.call("walk"), encoding="utf-8")
-        walked = app.run(state=str(state))
-        require(save_violations(walked) + layout_violations(walked) + arrow_violations(walked), "walked settings")
-
-        pending = app.run("outstanding")
-        require(save_violations(pending, outstanding=True), "immediate save with a delayed edit pending")
-
-        root = menu_reorder.mirror(work / "reorder-src")
-        menu_reorder.reverse_tables(root, menu_reorder.table_names(root) + ADAPTER_TABLES)
-        menu_reorder.regenerate_catalog(root)
-        reordered = Tree(work, "reorder", root).run()
-        bad, moved = reorder_violations(default, reordered)
-        require(bad + save_violations(reordered) + layout_violations(reordered), "reversed row tables")
-        require(menu_choice_violations(reordered), "menu choices after reorder")
-        require(hud_choice_violations(reordered), "HUD choices after reorder")
-        require(search_violations(reordered, root)[0], "search rows after reorder")
-        assert moved > 300, ("the fixture must really move rows", moved)
-
         previews = app.app.records("preview")
         require(preview_violations(previews, app.pages), "layout preview")
-
-        claims = app.app.records("claims")
-        require(claim_violations(claims), "settings key claimed by a second parser")
 
         rows = app.app.records("remediate")
         remediate = {row["op"]: row for row in rows}
@@ -622,6 +604,35 @@ def main() -> None:
         require([] if paint["open"] and not paint["preview"] and not paint["parked"] and not paint["closed"]
                 else [f"menu paint {paint}"], "menu-only paint demand")
 
+        if args.smoke:
+            print(f"PASS menu smoke: {len(app.pages)} pages, {len(default.paint)} subpages, "
+                  f"{measured(default)}, {searched} search rows")
+            return
+
+        require(numpad_violations(default, app.run("numpad")), "numpad")
+
+        state = work / "walk.ini"
+        state.write_text(app.app.call("walk"), encoding="utf-8")
+        walked = app.run(state=str(state))
+        require(save_violations(walked) + layout_violations(walked) + arrow_violations(walked), "walked settings")
+
+        pending = app.run("outstanding")
+        require(save_violations(pending, outstanding=True), "immediate save with a delayed edit pending")
+
+        root = menu_reorder.mirror(work / "reorder-src")
+        menu_reorder.reverse_tables(root, menu_reorder.table_names(root) + ADAPTER_TABLES)
+        menu_reorder.regenerate_catalog(root)
+        reordered = Tree(work, "reorder", root).run()
+        bad, moved = reorder_violations(default, reordered)
+        require(bad + save_violations(reordered) + layout_violations(reordered), "reversed row tables")
+        require(menu_choice_violations(reordered), "menu choices after reorder")
+        require(hud_choice_violations(reordered), "HUD choices after reorder")
+        require(search_violations(reordered, root)[0], "search rows after reorder")
+        assert moved > 300, ("the fixture must really move rows", moved)
+
+        claims = app.app.records("claims")
+        require(claim_violations(claims), "settings key claimed by a second parser")
+
         negative_controls(work, app)
         extension_exercises(work)
         print(f"PASS menu behavior: {len(app.pages)} pages, {len(default.paint)} painted subpages, "
@@ -632,4 +643,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-    sys.exit(0)
