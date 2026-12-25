@@ -6,6 +6,8 @@
 #include <cstdarg>
 #include <cstdio>
 #include <map>
+#include <unordered_map>
+#include <string_view>
 #include <set>
 #include <algorithm>
 #include <string>
@@ -138,10 +140,14 @@ static Lines Snapshot() {
 }
 static std::string KeyOf(const std::string& line) { return line.substr(0, line.find('=')); }
 static std::string Changed(const Lines& a, const Lines& b) {
-	std::multiset<std::string> before(a.begin(), a.end()), after(b.begin(), b.end());
+	if (a == b) return "[]";
+	std::unordered_map<std::string_view, int> counts;
+	counts.reserve(a.size());
+	for (const auto& line : a) ++counts[line];
+	for (const auto& line : b) --counts[line];
 	std::set<std::string> keys;
-	for (const auto& l : a) if (after.count(l) != before.count(l)) keys.insert(KeyOf(l));
-	for (const auto& l : b) if (after.count(l) != before.count(l)) keys.insert(KeyOf(l));
+	for (const auto& [line, delta] : counts)
+		if (delta) keys.insert(KeyOf(std::string(line)));
 	std::string out = "[";
 	for (const auto& k : keys) out += (out.size() > 1 ? "," : "") + Json(k);
 	return out + "]";

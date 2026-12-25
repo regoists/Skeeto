@@ -19,7 +19,6 @@ from collections import Counter, defaultdict
 import json
 from pathlib import Path
 import re
-import shutil
 import sys
 import tempfile
 
@@ -346,10 +345,8 @@ class Tree:
 
     def __init__(self, work: Path, name: str, root: Path = ROOT):
         self.root = root
-        # Objects from the checkout build are reused when only a few .cpp files differ.
-        if name != "app" and (work / "app").is_dir() and not (work / name).exists():
-            shutil.copytree(work / "app", work / name, copy_function=shutil.copy2)
-        self.app = MenuApp(menu_app.build(work / name, DRIVER, root), work / f"{name}-run")
+        baseline = work / "app" if name != "app" else None
+        self.app = MenuApp(menu_app.build(work / name, DRIVER, root, baseline=baseline), work / f"{name}-run")
         self.pages = self.app.pages()
 
     def run(self, mode: str = "clean", state: str = "-", only: set[str] | None = None) -> Run:
@@ -374,7 +371,7 @@ CORE = "src/skeeto/core/"
 PAGES = CORE + "menu/pages/"
 
 
-def negative_controls(work: Path) -> None:
+def negative_controls(work: Path, app: Tree) -> None:
     """Each broken copy must be rejected by the check that guards that contract."""
     scale = PAGES + "skeeto_client_convenience_menu.cpp"
     root = mirrored(work, "selection", [(scale, "persist = false;", "persist = true;")])
@@ -391,7 +388,7 @@ def negative_controls(work: Path) -> None:
     menu_reorder.reverse_tables(root, ["kClientBackItemMenuItems"])
     menu_reorder.regenerate_catalog(root)
     broken = Tree(work, "pinned", root).run(only={"kMenuPageBackItems"})
-    good = Tree(work, "app").run(only={"kMenuPageBackItems"})
+    good = app.run(only={"kMenuPageBackItems"})
     bad, _ = reorder_violations(good, broken)
     assert bad, "a painter with fixed digits was not detected"
 
@@ -625,7 +622,7 @@ def main() -> None:
         require([] if paint["open"] and not paint["preview"] and not paint["parked"] and not paint["closed"]
                 else [f"menu paint {paint}"], "menu-only paint demand")
 
-        negative_controls(work)
+        negative_controls(work, app)
         extension_exercises(work)
         print(f"PASS menu behavior: {len(app.pages)} pages, {len(default.paint)} painted subpages, "
               f"row counts {dict(sorted(counts.items()))}")

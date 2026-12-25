@@ -1,6 +1,8 @@
 """Repeatable offline checks for the Skeeto core and module boundaries."""
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
+from time import monotonic
 import hashlib
 import json
 import os
@@ -121,7 +123,10 @@ CHECKS.update({
 })
 
 
+PREFLIGHT = ("core-sources", "catalog", "dependencies", "project-skills")
 PROFILES = {
+    "preflight": PREFLIGHT,
+    "quick": ("core-sources", "structure", "dependencies", "menu", "ui-text", "settings-ownership"),
     "feedback": ("catalog", "menu", "feedback-dispatch", "feedback-sources",
                  "cf-feedback", "throw-voice", "crosshair", "damage-routing"),
     "hud": ("menu", "custom-hud-menu", "hud-settings", "tab-avatar", "world-lifecycle", "team-hud-icons", "scene-view", "explosion-flash", "weapon-capacity", "hud-suites", "hud-suite-draws", "director-hud-portrait", "tank-rock-path", "infected-portraits", "killfeed-players", "world-notice-style", "mate-alert-card", "instrument-hud-skin", "interaction-hud-skin", "killstreak-hud-skin", "shove-hud-skin", "shove-hud-art", "status-hud-layout"),
@@ -132,11 +137,13 @@ PROFILES = {
         "feature-owner-settings", "elim-checkpoint", "damage-routing",
         "settings-save-schedule", "team-hud-icons", "scene-view", "explosion-flash", "weapon-capacity", "hud-suites", "hud-suite-draws", "director-hud-portrait", "tank-rock-path", "infected-portraits", "killfeed-players", "world-notice-style", "mate-alert-card", "instrument-hud-skin", "interaction-hud-skin", "killstreak-hud-skin", "shove-hud-skin", "shove-hud-art", "status-hud-layout",
         "bus-regressions", "clientux-regressions", "hud-regressions", "fpb-profiles", "wmodel-scale", "menu-binding",
-        "independent-dispatch", "hud-move-save", "radar-runtime", "menu-behavior", "settings-save-failures",
+        "independent-dispatch", "hud-move-save", "radar-runtime", "settings-save-failures",
         "blood-splat-boundary", "team-roster-view",
     ),
 }
 
+# The workflow already checked these exact inputs before building.
+PROFILES["post-build"] = tuple(name for name in PROFILES["windows-ci"] if name not in PREFLIGHT)
 
 def binary_hashes(manifest_text):
     entries = json.loads(manifest_text)["files"]
@@ -201,12 +208,13 @@ def verify_installed(game_root, expected_ref):
 
 
 def run_check(label, command, root, env=None):
+    start = monotonic()
     result = subprocess.run(
         command, cwd=root, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
         encoding="utf-8", errors="replace", check=False,
     )
     status = f"FAIL ({result.returncode})" if result.returncode else "PASS"
-    print(f"{status} {label}", flush=True)
+    print(f"{status} {label} ({monotonic() - start:.2f}s)", flush=True)
     if result.returncode and result.stdout:
         print(result.stdout.rstrip(), flush=True)
     return result.returncode == 0
@@ -218,16 +226,20 @@ def check_script(root, script):
     return fixture if fixture.is_file() else tools / script
 
 
-def run_tests(root, checks):
-    outcomes = {}
-    for name in checks:
+def run_tests(root, checks, jobs=1):
+    def run(name):
         if name == "payload":
-            outcomes[name] = verify_payload(root)
-            continue
+            return verify_payload(root)
         script, *args = CHECKS[name]
         command = [sys.executable, "-X", "utf8", str(check_script(root, script)), *args]
-        outcomes[name] = run_check(name, command, root)
-    passed = sum(outcomes.values())
+        return run_check(name, command, root)
+
+    # Menu scenarios already occupy all cores. Keep them out of the fixture pool.
+    serial = [name for name in checks if name in ("menu-behavior", "settings-bytes")]
+    with ThreadPoolExecutor(max_workers=jobs) as pool:
+        outcomes = list(pool.map(run, (name for name in checks if name not in serial)))
+    outcomes.extend(map(run, serial))
+    passed = sum(outcomes)
     print(f"{passed}/{len(outcomes)} checks passed", flush=True)
     return passed == len(outcomes)
 
@@ -297,7 +309,8 @@ def main():
     if args.ref:
         outcomes = [verify_ref(ref, checks) for ref in args.ref]
         return 0 if all(outcomes) else 1
-    offline_ok = run_tests(ROOT, checks)
+    jobs = 3 if args.profile in ("windows-ci", "post-build", "quick") else 1
+    offline_ok = run_tests(ROOT, checks, jobs)
     installed_ok = not args.installed_root or verify_installed(args.installed_root, args.installed_ref)
     return 0 if offline_ok and installed_ok else 1
 

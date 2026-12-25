@@ -36,45 +36,56 @@ def ensure_generated(root: Path) -> None:
                         str(root / "VERSION.txt"), str(header)], check=True)
 
 
-def tree_hash(folder: Path) -> str:
-    digest = hashlib.sha256()
-    for path in sorted(folder.rglob("*")):
-        if path.is_file() and path.suffix in (".h", ".inl", ".inc"):
-            digest.update(path.name.encode())
-            digest.update(path.read_bytes())
-    return digest.hexdigest()
+def inputs(root: Path) -> dict[str, str]:
+    # Only compare mirrors within one test, using the same compiler and SDK.
+    return {path.relative_to(root).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
+            for path in (root / "src/skeeto").rglob("*")
+            if path.suffix.lower() in (".h", ".hpp", ".inc", ".inl", ".cpp", ".ipp") and path.is_file()}
 
 
 def compile_one(cl, env, root, source: Path, obj: Path):
     core = root / "src/skeeto/core"
+    report = obj.with_suffix(".json")
     result = subprocess.run(
-        [cl, *FLAGS, f"/I{core}", f"/I{root / 'src/skeeto/plugin_sdk/include'}", f"/Fo{obj}", str(source)],
+        [cl, *FLAGS, "/sourceDependencies", str(report), f"/I{core}", f"/I{root / 'src/skeeto/plugin_sdk/include'}", f"/Fo{obj}", str(source)],
         env=env, capture_output=True, text=True, encoding="utf-8", errors="replace")
     if result.returncode:
         raise RuntimeError(f"{source}:\n{result.stdout}{result.stderr}")
 
+    includes = json.loads(report.read_text(encoding="utf-8-sig"))["Data"]["Includes"]
+    return [Path(name).relative_to(root).as_posix() for name in includes if Path(name).is_relative_to(root)]
 
-def build(out: Path, driver: Path, root: Path = ROOT) -> Path:
-    """Compile (reusing unchanged objects in `out`) and link; return the executable."""
+
+def build(out: Path, driver: Path, root: Path = ROOT, *, baseline: Path | None = None) -> Path:
+    """Reuse unaffected objects only from the pristine build of this invocation."""
     cl, env = _toolchain()
     ensure_generated(root)
     out.mkdir(parents=True, exist_ok=True)
-    state_file = out / "state.json"
-    state = json.loads(state_file.read_text()) if state_file.is_file() else {}
-    headers = tree_hash(root / "src/skeeto/core")
+    current = inputs(root)
+    previous = json.loads((baseline / "state.json").read_text()) if baseline else {}
+    old = previous.get("inputs", {})
+    # The extension fixture adds a new header with explicit includes in the
+    # edited .cpp files. It never shadows an existing include.
+    changed = {name for name in old if current.get(name) != old[name]}
+    deps = {}
     jobs, objects = [], []
     for source in [driver, *sources(root)]:
-        key = hashlib.sha256(str(source.relative_to(root) if source.is_relative_to(root) else source.name).encode()).hexdigest()[:8]
+        relative = source.relative_to(root).as_posix() if source != driver else source.name
+        key = hashlib.sha256(relative.encode()).hexdigest()[:8]
         obj = out / f"{source.stem}-{key}.obj"
+        if baseline and source != driver:
+            headers = previous["deps"][obj.name]
+            if current.get(relative) == old.get(relative) and not changed.intersection(headers):
+                objects.append(baseline / obj.name)
+                continue
         objects.append(obj)
-        stamp = headers + hashlib.sha256(source.read_bytes()).hexdigest()
-        if state.get(obj.name) != stamp or not obj.is_file():
-            jobs.append((source, obj, stamp))
+        jobs.append((source, obj))
+    print(f"menu {out.name}: compile {len(jobs)}/{len(objects)} units", flush=True)
     with ThreadPoolExecutor(os.cpu_count() or 4) as pool:
-        for _ in pool.map(lambda job: compile_one(cl, env, root, job[0], job[1]), jobs):
-            pass
-    state.update({obj.name: stamp for _, obj, stamp in jobs})
-    state_file.write_text(json.dumps(state))
+        for (_, obj), includes in zip(jobs, pool.map(lambda job: compile_one(cl, env, root, *job), jobs)):
+            deps[obj.name] = includes
+    if not baseline:
+        (out / "state.json").write_text(json.dumps({"inputs": current, "deps": deps}))
     exe = out / "menu_app.exe"
     response = out / "link.rsp"
     response.write_text("\n".join(f'"{obj}"' for obj in objects), encoding="mbcs")

@@ -1,5 +1,7 @@
 # Skeeto offline native fixtures
 
+For a quick source-only check, run `python -X utf8 tools/verify_refactor.py --profile quick` and add relevant `--check` entries. For full verification after a build, use `--profile windows-ci`. The workflow runs its preflight checks once before building and the remaining checks afterwards. Each script reports wall time.
+
 Run a focused test directly from the repository root, for example:
 
     python tools/tests/test_feedback_dispatch.py

@@ -26,7 +26,7 @@ jobs:
           persist-credentials: false
       - name: Check tracked generators and project skills before building
         run: |
-          python -X utf8 tools/verify_refactor.py --check core-sources --check catalog --check dependencies --check project-skills
+          python -X utf8 tools/verify_refactor.py --profile preflight
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Install native build Python dependencies
         run: |
@@ -38,4 +38,4 @@ jobs:
           cmd /d /c src\skeeto\build.bat
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Offline regressions and payload verification
-        run: python -X utf8 tools/verify_refactor.py --profile windows-ci
+        run: python -X utf8 tools/verify_refactor.py --profile post-build
