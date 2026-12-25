@@ -78,6 +78,19 @@ def _toolchain() -> tuple[str, dict[str, str]]:
     return cl, env
 
 
+def built_core_objects(project: Path) -> Path:
+    """Locate the current x86 build for probes that link MSBuild objects."""
+    core = project / "core"
+    objects = project / "obj/msbuild/core"
+    dll = objects / "skeeto.dll"
+    assert dll.is_file(), "build the core first: cmd /c src\\skeeto\\build.bat"
+    sources = (p for p in core.rglob("*") if p.suffix in (".cpp", ".h", ".hpp", ".inc", ".inl"))
+    built = dll.stat().st_mtime
+    newer = [p.name for p in sources if p.stat().st_mtime > built]
+    assert not newer, f"core objects are older than {newer[:5]}; rebuild before this check"
+    return objects
+
+
 def compile_cpp(sources, output: Path, *, flags=(), includes=(), libs=(),
                 link_flags=(), timeout=90) -> None:
     """Compile/link EXE or DLL with per-fixture flags and isolated objects.

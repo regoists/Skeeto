@@ -50,6 +50,7 @@ CHECKS = {
 # fixtures. Any check can still be explicitly selected with --check.
 REFERENCE_CHECKS = tuple(CHECKS)
 CHECKS.update({
+    "menu-smoke": ("test_menu_behavior.py", "--smoke"),
     "hud-settings": ("test_hud_settings_roundtrip.py",),
     "settings-ownership": ("test_settings_ownership.py",),
     "settings-bytes": ("test_settings_bytes.py",),
@@ -62,7 +63,7 @@ CHECKS.update({
 })
 
 
-CURRENT_CHECKS = tuple(CHECKS)
+CURRENT_CHECKS = tuple(name for name in CHECKS if name != "menu-behavior")
 CHECKS.update({
     "structure": ("check_structure.py", "--self-test"),
     "project-skills": ("test_project_skills.py",),
@@ -131,7 +132,7 @@ PROFILES = {
                  "cf-feedback", "throw-voice", "crosshair", "damage-routing"),
     "hud": ("menu", "custom-hud-menu", "hud-settings", "tab-avatar", "world-lifecycle", "team-hud-icons", "scene-view", "explosion-flash", "weapon-capacity", "hud-suites", "hud-suite-draws", "director-hud-portrait", "tank-rock-path", "infected-portraits", "killfeed-players", "world-notice-style", "mate-alert-card", "instrument-hud-skin", "interaction-hud-skin", "killstreak-hud-skin", "shove-hud-skin", "shove-hud-art", "status-hud-layout"),
     "windows-ci": CURRENT_CHECKS + (
-        "structure", "dependencies", "dependency-paths", "fast-load-menu", "local-transition-wait", "listen-slots", "local-melee-timing", "listen-smoker-gate", "tps-aim",
+        "project-skills", "structure", "dependencies", "dependency-paths", "fast-load-menu", "local-transition-wait", "listen-slots", "local-melee-timing", "listen-smoker-gate", "tps-aim",
         "mainui-battle-events", "sound-volume-menu", "feedback-dispatch", "feedback-sources", "cf-feedback",
         "throw-voice", "tab-avatar", "custom-hud-menu", "world-lifecycle", "test-mutations",
         "feature-owner-settings", "elim-checkpoint", "damage-routing",
@@ -234,7 +235,7 @@ def run_tests(root, checks, jobs=1):
         command = [sys.executable, "-X", "utf8", str(check_script(root, script)), *args]
         return run_check(name, command, root)
 
-    # Menu scenarios already occupy all cores. Keep them out of the fixture pool.
+    # Keep the exhaustive menu suite and settings round trips out of the fixture pool.
     serial = [name for name in checks if name in ("menu-behavior", "settings-bytes")]
     with ThreadPoolExecutor(max_workers=jobs) as pool:
         outcomes = list(pool.map(run, (name for name in checks if name not in serial)))
@@ -298,7 +299,8 @@ def main():
             print(f"profile {name}: {', '.join(names)}")
         for name, command in CHECKS.items():
             detail = " ".join(command) if command else "runtime and development package SHA-256"
-            defaults = ("current and --ref" if name in REFERENCE_CHECKS else
+            defaults = ("current and --ref" if name in CURRENT_CHECKS and name in REFERENCE_CHECKS else
+                        "--ref only" if name in REFERENCE_CHECKS else
                         "current only" if name in CURRENT_CHECKS else "explicit --check")
             print(f"{name}: {detail} [default: {defaults}]")
         return 0
@@ -306,6 +308,8 @@ def main():
     default_checks = REFERENCE_CHECKS if args.ref else CURRENT_CHECKS
     selected = PROFILES[args.profile] + tuple(args.check or ()) if args.profile else (args.check or default_checks)
     checks = list(dict.fromkeys(selected))
+    if "menu-behavior" in checks and "menu-smoke" in checks:
+        checks.remove("menu-smoke")
     if args.ref:
         outcomes = [verify_ref(ref, checks) for ref in args.ref]
         return 0 if all(outcomes) else 1

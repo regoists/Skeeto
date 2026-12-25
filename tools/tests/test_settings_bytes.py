@@ -17,7 +17,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from test_support.harness import ROOT, compile_cpp, write_cpp
+from test_support.harness import ROOT, built_core_objects, compile_cpp, write_cpp
 
 GOLDEN = ROOT / "tools/tests/settings_bytes_golden.txt"
 NAME = "skeeto_setting.ini"
@@ -61,12 +61,7 @@ def build_probe(source_root: Path, work: Path) -> Path:
     project = source_root / "src/skeeto"
     core = project / "core"
     vcxproj = (project / "Skeeto.Core.vcxproj").read_text(encoding="utf-8-sig")
-    objects = project / "obj/msbuild/core"
-    dll = objects / "skeeto.dll"
-    assert dll.is_file(), "build the core first: cmd /c src\\skeeto\\build.bat"
-    sources = [p for p in core.rglob("*") if p.suffix in (".cpp", ".h", ".inc", ".inl")]
-    newer = [p.name for p in sources if p.stat().st_mtime > dll.stat().st_mtime]
-    assert not newer, f"core objects are older than {newer[:5]}; rebuild before this check"
+    objects = built_core_objects(project)
 
     probe = write_cpp(work / "probe.cpp", PROBE)
     # Object order is static initialization order, which is the order of the saved file.

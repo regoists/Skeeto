@@ -122,7 +122,8 @@ Use the smallest matching set below. Run the [project build and deployment check
 | Change | Run from the repository root |
 | --- | --- |
 | Menu rows, routes, labels or search | Regenerate with `python -X utf8 tools/generate_menu_discovery.py`, inspect the generated diff, then run `python -X utf8 tools/verify_refactor.py --check catalog --check menu --check ui-text --check menu-routes --check menu-discovery --check menu-navigation --check menu-navigation-owner` |
-| Input, layout, movement, or save timing | `python -X utf8 tools/verify_refactor.py --check menu-page-actions --check menu-binding --check hud-move-save --check menu-behavior` |
+| Input, layout, movement, or save timing after a fresh build | `python -X utf8 tools/verify_refactor.py --check menu-page-actions --check menu-binding --check hud-move-save --check menu-smoke` |
+| Shared input dispatch, pending saves, row reordering or parser ownership | Replace `--check menu-smoke` with `--check menu-behavior` for the exhaustive scenarios. |
 | Settings or write failure handling | `python -X utf8 tools/verify_refactor.py --check settings-ownership --check settings-bytes --check settings-save-schedule --check settings-save-failures` |
 | Specialized UI | Select the matching mixer, radar, viewmodel or custom HUD check. For shared text-input services run `cmd /c tools\tests\test_mainui_services.bat`. |
 
