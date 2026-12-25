@@ -1,17 +1,24 @@
 项目开源链接 / Source repository: https://github.com/regoists/Skeeto
-赞助通道 / Support Skeeto: https://github.com/regoists/Skeeto#%E8%B5%9E%E5%8A%A9--sponsor
-感谢支持 Skeeto！ / Thanks for supporting Skeeto!
+赞助通道 / Support Skeeto: https://github.com/regoists/Skeeto#%E8%B5%9E%E5%8A%A9--sponsor  感谢支持 Skeeto！ / Thanks for supporting Skeeto!
 欢迎提交 Issue 和 PR，和社区一起维护与开发 Skeeto。
 Issues and pull requests are welcome. Join the community in maintaining and developing Skeeto.
 
-## 未发布 / Unreleased
-	Skeeto核心：
-修改：
-- 优化 Windows 构建验证流程，合并重复检查，并行运行独立测试。菜单回归测试可复用未受改动影响的编译结果。
+【关于 Skeeto 后续开发与维护的说明】
+自 2.3.4 版本起，由于个人学业等原因，我（Bilibili @regoists）将暂时淡出 Skeeto 主要开发者的角色，不再承担日常开发、维护及 PR 审核工作，回归时间待定。
+今后我仍可能以普通贡献者的身份不定期参与开发。Skeeto 将继续保持免费、开源，并逐步向社区主导开发与维护的模式过渡。
+现长期招募有意愿参与项目开发与维护的协作者（Collaborator）。有意者可以在 github/steam/bilibili 联系我以加入开发协作团队。
+在找到合适的协作者之前，项目更新频率将大幅降低。感谢各位一直以来的支持与陪伴！
+[Regarding the Future Development and Maintenance of Skeeto]
+Starting with version 2.3.4, I will temporarily step back from my role as Skeeto's lead developer due to academic commitments and other personal reasons. I will no longer be responsible for day-to-day development, maintenance, or PR reviews. No return date has been set.
+I may still occasionally participate in development as a regular contributor. Skeeto will remain free and open source, gradually transitioning toward community-led development and maintenance.
+We are actively seeking collaborators interested in the long-term development and maintenance of Skeeto. If you are interested in joining the development team, feel free to contact me via GitHub/Steam/Bilibili.
+Until suitable collaborators are found, updates will be significantly less frequent. Thank you all for your continued support and companionship!
 
-	Skeeto Core:
-Changed:
-- Windows CI now skips duplicate checks and runs independent tests in parallel. Menu regression tests reuse compiled files unaffected by a change.
+Skeeto 当前前开发团队（持续招募中）：@regoists、@Miku哒呦_
+
+========================================================================================================================================================================
+自此，@regoists 暂时淡出主要开发者的身份。
+========================================================================================================================================================================
 
 ## 2.3.4（2026-12-25）
 	Skeeto核心：
