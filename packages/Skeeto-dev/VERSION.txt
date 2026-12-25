@@ -1,5 +1,5 @@
-Skeeto 2.3.3
-released=2026-12-20
-semver=2.3.3
+Skeeto 2.3.4
+released=2026-12-25
+semver=2.3.4
 module=steam-bootstrap-transactional-update
-note=Philosophy page, pinned head marks and third-person suite reticles
+note=World HUD perspective, throw previews and explosion flash controls

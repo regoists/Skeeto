@@ -4,7 +4,7 @@
 欢迎提交 Issue 和 PR，和社区一起维护与开发 Skeeto。
 Issues and pull requests are welcome. Join the community in maintaining and developing Skeeto.
 
-## 未发布 / Unreleased
+## 2.3.4（2026-12-25）
 	Skeeto核心：
 新增：
 - 世界 HUD 新增「世界 HUD 距离衰减」，开启后血条、标记和伤害数字近大远小。倒地和尸体图标按原图分档绘制，远处提示图标最小保留原尺寸的 75%。
