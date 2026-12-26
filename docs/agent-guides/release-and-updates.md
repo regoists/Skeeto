@@ -25,6 +25,8 @@ Use the [root build gate](../../AGENTS.md) for ordinary code work. This guide ow
 
 A request to publish a formal Skeeto version authorizes the full GitHub release flow below, including fast-forward promotion to `main`, the version tag and public Release. Complete these actions automatically unless the user narrows the scope. A build, version edit, ordinary push or branch sync alone does not trigger publication. Workshop uploads and changes to formal desktop artifacts still need specific authorization.
 
+Finalize the bilingual notes and [contributor roster](#contributor-attribution) before building the release package so the installed changelog and GitHub Release credit the same people.
+
 1. Change root `VERSION.txt` only if authorized. Run `cmd /c src\skeeto\build.bat`; it builds CacheHost → Core (embedded RCDATA), WinINet proxy, and Setup, refreshes the master and local outputs, then attempts development deployment. It does not create a desktop release or a same-content `necola.dll`. The CacheHost executable is not shipped separately.
 2. Verify the master version, layout, manifest, new core/proxy hashes, and system x86 WinINet exports. Compare installed DLLs for a claimed deploy. Use `SKEETO_GAME_ROOT` or ignored `src/skeeto/build.local.bat` for machine paths. The exclusive-open probe checks the actual DLL targets, not merely the process list. A lock, failed migration, or failed byte verification can skip deployment with build exit 0; follow the root gate.
 3. For an authorized desktop copy, use the verified master. To compress a prepared copy pass the version explicitly to `tools/pack_skeeto_desktop_zip_vpk.py`; it validates and packages one prepared folder, not a source/doc sync.
@@ -46,6 +48,21 @@ Use the repo code-review skill. Select tests by impact; skip unchanged update pi
 - Maintain `packages/Skeeto-dev/Skeeto/Commands.txt` as a command index, not release notes. Classify ConCommands, ConVars, and launch options, match the registration code, and omit version numbers.
 - Whenever a code change affects players, update the matching Chinese and English notes in the same task, even if no commit or push is planned. Before committing or pushing, verify that the notes match the final behavior. Maintain the notes in `packages/Skeeto-dev/Skeeto_更新日志.txt`. Keep them under `## 未发布 / Unreleased` in the existing categories. Update an existing entry when refining the same change. Internal-only changes need no player-facing entry.
 - Add the version number and release date only when preparing an authorized formal release. Check both languages against changes since the last distributed version and leave previously released entries intact.
+
+### Contributor attribution
+
+Apply this convention to new work and the current Unreleased section. Keep the existing Added, Changed and Fixed categories. Put the credit after the sentence in both languages, using the same names in the same order. Keep version headings free of credits.
+
+```text
+- 修复 Spitter 酸液范围轮廓隔墙显示的问题。 (@regoists)
+- Fixed the Spitter acid outline showing through walls. (@regoists)
+```
+
+- Use the contributor's preferred public name. Default to a confirmed GitHub handle. For local work, start with the Git author identity and match it to an established public name. For incoming work, check the original authors, co-authors and PR description. Respect requests for anonymity. Never publish private contact details or invent a handle from a display name. Ask about unresolved credits without blocking unrelated work.
+- Give direct commits and PRs the same credit. List joint authors together, e.g. `(@alice, @bob)`. Preserve Git authorship and applicable `Co-authored-by` trailers through merges and squashes. Keep existing credits when refining a shared entry. Credit a separate fix or improvement to the people who made it.
+- Before committing or pushing, check the changed entries against the actual work and compare the two languages. Keep other contributors' edits intact. Record non-code contributions such as testing, translation, documentation and artwork in the relevant PR, issue or commit so they can be credited without inventing player-facing changes.
+- During release preparation, the releasing agent automatically builds one **本版本贡献者 / Contributors** block at the end of the bilingual version section. Start with the entry credits, then reconcile against `git log --no-merges <previous-release-tag>..<candidate> --format="%aN %s"`, co-authors, merged PRs and documented non-code contributions for that release. Include contributors to internal work too. Merge confirmed aliases, list each person once in first-appearance order and never rank by commit count. Refresh the block in place on retries.
+- Before tagging, verify the roster against the final changes. Publish the same block with the GitHub Release and check the public credits alongside the attachments. Keep past credits when someone leaves the team.
 
 ## Repository docs and Git
 
@@ -86,5 +103,5 @@ Do not enable **Require a pull request** while the owner relies on direct fast-f
 ## Publish the verified version
 
 1. After the dev verification and main promotion checks pass, create and push an annotated `vX.Y.Z` tag at the verified release SHA. Confirm the remote tag resolves to that commit. Reuse a matching tag on retry. If it points elsewhere, stop and report the conflict. Never move a published tag.
-2. Publish a GitHub Release named `Skeeto X.Y.Z` for that tag. Use the matching bilingual changelog section and attach the verified `Skeeto_X.Y.Z.zip` and `Skeeto_X.Y.Z.vpk`. Staging a draft during verification is fine. Link the compatible preset pack from the separate asset repository.
+2. Publish a GitHub Release named `Skeeto X.Y.Z` for that tag. Use the matching bilingual changelog section including its [contributor roster](#contributor-attribution) and attach the verified `Skeeto_X.Y.Z.zip` and `Skeeto_X.Y.Z.vpk`. Staging a draft during verification is fine. Link the compatible preset pack from the separate asset repository.
 3. Verify the public release, tag, filenames, sizes and SHA-256 digests against the prepared files. Report the release URL and commit. If interrupted, check the existing tag, draft and attachments before resuming. Report any unfinished step explicitly.

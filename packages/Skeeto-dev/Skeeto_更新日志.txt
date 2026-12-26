@@ -20,11 +20,11 @@ Skeeto 公开交流群：1134573906
 ## 未发布 / Unreleased
 	Skeeto核心：
 修复：
-- 修复 Spitter 酸液范围轮廓隔墙显示的问题。
+- 修复 Spitter 酸液范围轮廓隔墙显示的问题。 (@regoists)
 
 	Skeeto Core:
 Fixed:
-- Fixed the Spitter acid outline showing through walls.
+- Fixed the Spitter acid outline showing through walls. (@regoists)
 
 ========================================================================================================================================================================
 自此，@regoists 暂时淡出主要开发者的身份。As of now, @regoists is temporarily stepping back from the role of lead developer.
