@@ -5,6 +5,7 @@
 #include "bus/skeeto_host.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "shared/skeeto_runtime.h"
+#include "shared/skeeto_trace_types.h"
 #include "shared/skeeto_ui_text.h"
 #include <Windows.h>
 #include <atomic>
@@ -60,7 +61,10 @@ static bool g_acidOutlineResolveOk = false;
 static bool g_acidOutlineProbed = false;
 
 struct AcidOutlineNode { float x, y, z; };
-struct AcidOutlineSeg { float ax, ay, az, bx, by, bz; };
+struct AcidOutlineSeg {
+	float ax, ay, az, bx, by, bz;
+	float center[3];
+};
 struct AcidOutlinePool {
 	int entIdx;
 	int n;
@@ -333,6 +337,7 @@ static void AcidOutlineRebuildWorldSegs(float radius) {
 				const float my = 0.5f * (prevWy + wy);
 				if (!AcidOutlineSegInsideOther(flat, flatN, i, mx, my, radius)) {
 					AcidOutlineSeg& seg = g_acidOutlineSegs[g_acidOutlineSegN++];
+					seg.center[0] = flat[i].x; seg.center[1] = flat[i].y; seg.center[2] = wz;
 					seg.ax = prevWx; seg.ay = prevWy; seg.az = prevWz;
 					seg.bx = wx; seg.by = wy; seg.bz = wz;
 				}
@@ -494,6 +499,14 @@ static void SurfThickLine(int x0, int y0, int x1, int y1, int w) {
 	}
 }
 
+static bool AcidPointVisible(const float* eye, const float* point) {
+	// MASK_SHOT_BRUSHONLY: walls and doors block the outline, passing characters do not.
+	constexpr unsigned mask = kContentsSolid | kContentsMoveable | kContentsWindow | kContentsDebris;
+	TraceResultPod hit{};
+	return EngTraceLine(eye, point, mask, nullptr, &hit)
+		&& !hit.startsolid && !hit.allsolid && hit.fraction >= 1.f;
+}
+
 void ClientUxAcidOutlinePaint() {
 	if (!AcidOutlineWanted()) return;
 	if (!g_run.load(std::memory_order_relaxed)) return;
@@ -501,7 +514,7 @@ void ClientUxAcidOutlinePaint() {
 	if (!g_acidOutlineResolveOk) return;
 
 	float eye[3]{};
-	const bool haveEye = LocalEyePos(eye);
+	if (!LocalEyePos(eye) || !std::isfinite(eye[0]) || !std::isfinite(eye[1]) || !std::isfinite(eye[2])) return;
 	const float distCap2 = kAcidOutlineDistCap * kAcidOutlineDistCap;
 
 	int sw = 0, sh = 0;
@@ -515,19 +528,31 @@ void ClientUxAcidOutlinePaint() {
 		lineW = 2400 / (2 * segN);
 		if (lineW < 1) lineW = 1;
 	}
+	// Segments are grouped by source node. Reuse shared samples only within this Paint.
+	const float* lastCenter = nullptr;
+	bool centerVisible = false;
+	const AcidOutlineSeg* lastDrawn = nullptr;
 	for (int i = 0; i < segN; ++i) {
 		const AcidOutlineSeg& seg = g_acidOutlineSegs[i];
-		if (haveEye) {
-			const float mx = 0.5f * (seg.ax + seg.bx) - eye[0];
-			const float my = 0.5f * (seg.ay + seg.by) - eye[1];
-			const float mz = 0.5f * (seg.az + seg.bz) - eye[2];
-			if (mx * mx + my * my + mz * mz > distCap2) continue;
-		}
+		const float mx = 0.5f * (seg.ax + seg.bx) - eye[0];
+		const float my = 0.5f * (seg.ay + seg.by) - eye[1];
+		const float mz = 0.5f * (seg.az + seg.bz) - eye[2];
+		if (mx * mx + my * my + mz * mz > distCap2) continue;
 		float sx0 = 0.f, sy0 = 0.f, sx1 = 0.f, sy1 = 0.f;
 		const float a[3] = { seg.ax, seg.ay, seg.az };
 		const float b[3] = { seg.bx, seg.by, seg.bz };
 		if (!LocalPlayWorldToScreen(a, &sx0, &sy0, sw, sh)) continue;
 		if (!LocalPlayWorldToScreen(b, &sx1, &sy1, sw, sh)) continue;
+		if ((sx0 < 0 && sx1 < 0) || (sy0 < 0 && sy1 < 0)
+			|| (sx0 >= sw && sx1 >= sw) || (sy0 >= sh && sy1 >= sh)) continue;
+		if (!lastCenter || std::memcmp(lastCenter, seg.center, sizeof(seg.center)) != 0) {
+			lastCenter = seg.center;
+			centerVisible = AcidPointVisible(eye, seg.center);
+		}
+		if (!centerVisible) continue;
+		const bool shared = lastDrawn && lastDrawn->bx == seg.ax && lastDrawn->by == seg.ay && lastDrawn->bz == seg.az;
+		if ((!shared && !AcidPointVisible(eye, a)) || !AcidPointVisible(eye, b)) continue;
+		lastDrawn = &seg;
 		const int x0 = (int)(sx0 + 0.5f), y0 = (int)(sy0 + 0.5f);
 		const int x1 = (int)(sx1 + 0.5f), y1 = (int)(sy1 + 0.5f);
 		SurfColor(20, 20, 20, 180);

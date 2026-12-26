@@ -293,11 +293,53 @@ int main() {
 ''')
 
 
+def acid_visibility(folder):
+    source = read('skeeto_acid_outline.cpp')
+    run(folder, 'acid_visibility', PRELUDE + r'''
+#include <cmath>
+#include "shared/skeeto_trace_types.h"
+''' + between(source, 'struct AcidOutlineSeg {', 'struct AcidOutlinePool') + r'''
+AcidOutlineSeg g_acidOutlineSegs[] = {{10,10,3,20,10,3,{15,15,3}}, {20,10,3,30,10,3,{15,15,3}}};
+int g_acidOutlineSegN=2, g_optClientAcidOutlineWidth=1, g_optClientAcidOutlineColor=0;
+constexpr int kAcidOutlineSegCap=600, kAcidOutlineDistCap=1500;
+std::atomic_bool g_run{true};
+bool g_acidOutlineResolveOk=true, eye=true;
+int blocked=0, lines=0, traces=0;
+bool AcidOutlineWanted(){return true;}
+bool LocalEyePos(float*){return eye;}
+bool SurfGetScreenSize(int* w,int* h){*w=*h=100;return true;}
+COLORREF AcidOutlineColorRgb(int){return 0;}
+bool LocalPlayWorldToScreen(const float* p,float* x,float* y,int,int){*x=p[0];*y=p[1];return true;}
+void SurfColor(int,int,int,int){}
+void SurfThickLine(int,int,int,int,int){++lines;}
+bool EngTraceLine(const float*,const float* end,unsigned,void*,TraceResultPod* hit){
+    ++traces;
+    hit->fraction = end[0]==blocked ? .999f : 1.f;
+    hit->startsolid = blocked==-2;
+    return blocked!=-1;
+}
+''' + function(source, 'static bool AcidPointVisible(') + function(source, 'void ClientUxAcidOutlinePaint() {') + r'''
+void paint(int wall,int expected){
+    blocked=wall;lines=traces=0;
+    ClientUxAcidOutlinePaint();
+    require(lines==expected,"acid stroke and shadow visibility");
+}
+int main(){
+    paint(0,4); require(traces==4,"reuse shared node and vertex");
+    paint(15,0); require(traces==1,"hidden source suppresses protruding edges");
+    paint(30,2); paint(20,0); paint(-1,0); paint(-2,0);
+    paint(0,4);
+    eye=false; paint(0,0); require(!traces,"missing eye");
+}
+''')
+
+
 def main():
     with tempfile.TemporaryDirectory(prefix='skeeto-clientux-audit-') as tmp:
         folder = Path(tmp)
         server_character(folder)
         outline_edges(folder)
+        acid_visibility(folder)
         listen_hooks(folder)
         killfeed_preview(folder)
         client_perf(folder)
