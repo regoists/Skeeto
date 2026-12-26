@@ -71,12 +71,6 @@ struct TeamHudSlot {
 	char melee[24];
 	wchar_t name[24];
 };
-struct TeamHudNameCacheEntry {
-	int ent;
-	int userid;
-	wchar_t name[24];
-	bool fromPlayer;
-};
 struct ModelNameCacheEntry {
 	int idx;
 	char name[80];

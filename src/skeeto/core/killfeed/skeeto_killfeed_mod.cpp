@@ -1,3 +1,7 @@
+#include "clientux/system/skeeto_bot_names.h"
+#include "hud/shared/skeeto_hud_finish.h"
+#include "hud/shared/skeeto_hud_text_fit.h"
+#include <algorithm>
 #include "killfeed/skeeto_killfeed_mod.h"
 #include "shared/skeeto_animation_clock.h"
 #include "hud/suites/skeeto_hud_suites.h"
@@ -58,6 +62,7 @@ struct KillFeedRow {
 	bool localAtk;
 	bool localVic;
 	bool envOnly;
+	bool pendingBotAttacker, pendingBotVictim;
 	bool chargeBreak;
 	bool hunterAirshot;
 	bool jockeyAirshot;
@@ -256,16 +261,24 @@ void KillFeedCopyUtf8(wchar_t* dst, int cap, const char* utf8) {
 	if (!dst || cap <= 1) return;
 	dst[0] = 0;
 	if (!utf8 || !utf8[0]) return;
-	MultiByteToWideChar(CP_UTF8, 0, utf8, -1, dst, cap);
-	dst[cap - 1] = 0;
+	// Decode the full player name (or 79-byte map stem) before clipping.
+	// A short output buffer makes MultiByteToWideChar fail, losing attribution.
+	wchar_t wide[80];
+	const int bytes = (int)strnlen_s(utf8, _countof(wide) - 1);
+	int n = MultiByteToWideChar(CP_UTF8, 0, utf8, bytes, wide, _countof(wide));
+	if (n >= cap) n = cap - 1;
+	if (n && IS_HIGH_SURROGATE(wide[n - 1])) --n;
+	wmemcpy(dst, wide, n);
+	dst[n] = 0;
 }
 
-static void KillFeedCopyPlayer(wchar_t* dst, int cap, int uid, const char* fallback) {
+static void KillFeedCopyPlayer(wchar_t* dst, int cap, int uid, const char* fallback, bool& pendingBot) {
 	dst[0] = 0;
 	if (uid > 0) {
 		const int ent = EngPlayerForUserID(uid);
 		PlayerInfo pi{};
-		if (ent > 0 && EngPlayerInfo(ent, &pi) && pi.name[0]) {
+		if (ent > 0 && EngPlayerInfo(ent, &pi) && pi.userid == uid) {
+			pendingBot = g_optClientBotNames && PlayerInfoIsBot(pi);
 			KillFeedCopyUtf8(dst, cap, pi.name);
 			if (dst[0]) return;
 		}
@@ -494,14 +507,15 @@ void KillFeedOnPlayerDeath(void* ev) {
 	row.blast = (row.wep == kKfBlast) || ((dmg & 64) != 0);
 	row.localAtk = (atkUid > 0 && atkUid == g_localUserId);
 	row.localVic = (vicUid > 0 && vicUid == g_localUserId && vicKind == kKfVicPlayer);
-	KillFeedCopyPlayer(row.atk, 20, atkUid, EvStr(ev, "attackername"));
+	KillFeedCopyPlayer(row.atk, 20, atkUid, EvStr(ev, "attackername"), row.pendingBotAttacker);
 	if (vicKind == kKfVicPlayer)
-		KillFeedCopyPlayer(row.vic, 20, vicUid, vn);
+		KillFeedCopyPlayer(row.vic, 20, vicUid, vn, row.pendingBotVictim);
 	else
 		wcsncpy(row.vic, KillFeedVicLabel(vicKind, L""), 19);
 	row.envOnly = (row.atk[0] == 0)
 		|| row.wep == kKfWorld || row.wep == kKfFall
 		|| (atkUid > 0 && atkUid == vicUid && vicUid > 0);
+	if (row.envOnly) row.pendingBotAttacker = false;
 	if (row.envOnly && vicKind >= kKfVicHunter && vicKind <= kKfVicTank) {
 		const wchar_t* director = UiHudLanguage(g_killFeedSiLang) == 0 ? L"Director" : L"导演";
 		wcsncpy_s(row.atk, _countof(row.atk), director, _TRUNCATE);
@@ -616,7 +630,7 @@ void KillFeedOnWitchKilled(void* ev) {
 	row.atkUid = atkUid;
 	row.atkTeam = KillFeedTeamOfUid(atkUid);
 	row.atkSlot = KillFeedSlotOfUid(atkUid);
-	KillFeedCopyPlayer(row.atk, 20, atkUid, nullptr);
+	KillFeedCopyPlayer(row.atk, 20, atkUid, nullptr, row.pendingBotAttacker);
 	row.localAtk = (atkUid > 0 && atkUid == g_localUserId);
 	const char* wpn = EvStr(ev, "weapon");
 	row.wep = KillFeedWepFromName(wpn, 0);
@@ -641,62 +655,6 @@ static float KillFeedEaseOut(float t) {
 	return 1.f - u * u * u;
 }
 
-static void KillFeedPrismTone(float t, int er, int eg, int eb, int mix, int* r, int* g, int* b) {
-	if (t < 0.f) t = 0.f;
-	if (t > 1.f) t = 1.f;
-	int cr, cg, cb;
-	if (t < 0.5f) {
-		const float u = t * 2.f;
-		cr = (int)(97 + (155 - 97) * u);
-		cg = (int)(243 + (117 - 243) * u);
-		cb = 255;
-	} else {
-		const float u = (t - 0.5f) * 2.f;
-		cr = (int)(155 + (255 - 155) * u);
-		cg = (int)(117 + (98 - 117) * u);
-		cb = (int)(255 + (206 - 255) * u);
-	}
-	if (mix < 220) {
-		cr = (cr * mix + er * (220 - mix)) / 220;
-		cg = (cg * mix + eg * (220 - mix)) / 220;
-		cb = (cb * mix + eb * (220 - mix)) / 220;
-	}
-	*r = cr;
-	*g = cg;
-	*b = cb;
-}
-
-static void KillFeedDrawPrismFrame(int x, int y, int w, int h, int a, int er, int eg, int eb) {
-	if (w < 8 || h < 6 || a <= 8) return;
-	const int th = 2;
-	const int nH = w > 16 ? 16 : (w > 4 ? w / 2 : 2);
-	const int nV = h > 10 ? 10 : (h > 4 ? h / 2 : 2);
-	const float plen = (float)(2 * (w + h));
-	auto seg = [&](int x0, int y0, int x1, int y1, float t) {
-		if (x1 <= x0 || y1 <= y0) return;
-		int r, g, b;
-		KillFeedPrismTone(t, er, eg, eb, a, &r, &g, &b);
-		SurfColor(r, g, b, a);
-		SurfFill(x0, y0, x1, y1);
-	};
-	for (int i = 0; i < nH; ++i) {
-		const int x0 = x + w * i / nH;
-		const int x1 = x + w * (i + 1) / nH;
-		seg(x0, y, x1, y + th, (float)(w * i / nH) / plen);
-		const int bx0 = x + w - w * (i + 1) / nH;
-		const int bx1 = x + w - w * i / nH;
-		seg(bx0, y + h - th, bx1, y + h, (float)(w + h + w * i / nH) / plen);
-	}
-	for (int i = 0; i < nV; ++i) {
-		const int y0 = y + h * i / nV;
-		const int y1 = y + h * (i + 1) / nV;
-		seg(x + w - th, y0, x + w, y1, (float)(w + h * i / nV) / plen);
-		const int ly0 = y + h - h * (i + 1) / nV;
-		const int ly1 = y + h - h * i / nV;
-		seg(x, ly0, x + th, ly1, (float)(w + h + w + h * i / nV) / plen);
-	}
-}
-
 int KillFeedBindVictimPortrait(int kind) {
 	// Kill-feed victim kinds and engine zombie class IDs use different orders.
 	switch (kind) {
@@ -711,16 +669,31 @@ int KillFeedBindVictimPortrait(int kind) {
 	}
 }
 
-static int KillFeedRowContentW(const KillFeedRow& r, unsigned long font, int padL, int padR,
+// Fit only the temporary Paint copy. A long name must never push the
+// headshot mark or victim past the measured edge of this row.
+static int KillFeedRowContentW(KillFeedRow& r, unsigned long font, int padL, int padR,
 	int glyphW, int hsW, int hsGap, int sc, int portraitW, int& portraitTex) {
-	int tw = padL + padR + glyphW + HudScalePx(10, sc);
-	if (!r.envOnly && r.atk[0])
-		tw += SurfTextWFont(font, r.atk) + HudScalePx(8, sc);
-	if (r.hs) tw += hsW + hsGap;
-	const wchar_t* vic = KillFeedVicLabel(r.vicKind, r.vic);
-	if (vic && vic[0]) tw += SurfTextWFont(font, vic);
 	const int lo = HudScalePx(96, sc);
 	const int hi = HudScalePx(420, sc);
+	const bool attacker = !r.envOnly && r.atk[0];
+	const int fixed = padL + padR + glyphW + HudScalePx(10, sc)
+		+ (attacker ? HudScalePx(8, sc) : 0) + (r.hs ? hsW + hsGap : 0);
+	auto measure = [font](const wchar_t* text) { return SurfTextWFont(font, text); };
+	const wchar_t* vic = KillFeedVicLabel(r.vicKind, r.vic);
+	int aw = attacker ? measure(r.atk) : 0;
+	int vw = vic && vic[0] ? measure(vic) : 0;
+	const int available = hi - fixed;
+	if (aw + vw > available) {
+		if (vic == r.vic && vw > available / 2) {
+			hud_text::FitText(r.vic, available - (std::min)(aw, available / 2), measure);
+			vw = measure(r.vic);
+		}
+		if (attacker) {
+			hud_text::FitText(r.atk, available - vw, measure);
+			aw = measure(r.atk);
+		}
+	}
+	int tw = fixed + aw + vw;
 	portraitTex = tw + portraitW <= hi ? KillFeedBindVictimPortrait(r.vicKind) : -1;
 	if (portraitTex >= 0) tw += portraitW;
 	if (tw < lo) tw = lo;
@@ -1035,37 +1008,6 @@ static void KillFeedDrawWep(int x, int cy, const KillFeedRow& r, int a, int sc) 
 	KillFeedDrawWepClear(x, cy, r.wep, a, sc);
 }
 
-// Headshot fallback when the shared badge material cannot draw.
-static void KillFeedDrawHs(int cx, int cy, int a, int sc) {
-	if (a <= 0) return;
-	const int half = HudScalePx(6, sc);
-	const int thick = HudScalePx(2, sc);
-	const int corner = HudScalePx(4, sc);
-	const int barLen = HudScalePx(5, sc);
-	const int barHalf = HudScalePx(1, sc);
-	const int gap = HudScalePx(2, sc); // space between bar tip and square edge
-	auto fill = [&](int x0, int y0, int x1, int y1) {
-		if (x1 <= x0 || y1 <= y0) return;
-		SurfColor(232, 48, 48, a);
-		SurfFill(x0, y0, x1, y1);
-	};
-	const int L = cx - half, R = cx + half, T = cy - half, B = cy + half;
-	// Corner L brackets (gaps mid-side).
-	fill(L, T, L + corner, T + thick);
-	fill(L, T, L + thick, T + corner);
-	fill(R - corner, T, R + 1, T + thick);
-	fill(R - thick + 1, T, R + 1, T + corner);
-	fill(L, B - thick + 1, L + corner, B + 1);
-	fill(L, B - corner + 1, L + thick, B + 1);
-	fill(R - corner, B - thick + 1, R + 1, B + 1);
-	fill(R - thick + 1, B - corner + 1, R + 1, B + 1);
-	// Outward bars from each side center.
-	fill(cx - barHalf, T - gap - barLen, cx + barHalf + 1, T - gap);
-	fill(cx - barHalf, B + gap + 1, cx + barHalf + 1, B + gap + 1 + barLen);
-	fill(L - gap - barLen, cy - barHalf, L - gap, cy + barHalf + 1);
-	fill(R + gap + 1, cy - barHalf, R + gap + 1 + barLen, cy + barHalf + 1);
-}
-
 // witch_killed lacks a weapon field. Read only its recorded attacker on Paint,
 // once, within 250 ms; a late or unreadable observation stays unknown.
 static void KillFeedResolveWitchWeapon(KillFeedRow& row) {
@@ -1107,12 +1049,26 @@ static void KillFeedResolveWitchWeapon(KillFeedRow& row) {
 static constexpr char kKillFeedFontFace[] = "Microsoft YaHei";
 #include "killfeed/skeeto_killfeed_cs2_draw.inl"
 
+// Both the standalone list and the suite may paint first. Resolve the event
+// snapshot once, keeping its original label if the userid has disappeared.
+static void KillFeedResolvePaintFields(KillFeedRow& row) {
+	if (row.witchWeaponUid) KillFeedResolveWitchWeapon(row);
+	if (row.pendingBotAttacker) {
+		BotNameCopyDisplayForUser(row.atkUid, row.atk, _countof(row.atk));
+		row.pendingBotAttacker = false;
+	}
+	if (row.pendingBotVictim) {
+		BotNameCopyDisplayForUser(row.vicUid, row.vic, _countof(row.vic));
+		row.pendingBotVictim = false;
+	}
+}
+
 bool KillFeedRecent(int index, DWORD now, KillFeedEntry& out) {
 	if (index < 0 || index >= g_killFeedN) return false;
 	auto& row = g_killFeed[index];
 	const DWORD age = now - row.born;
 	if (age > 5000u) return false;
-	if (row.witchWeaponUid) KillFeedResolveWitchWeapon(row);
+	KillFeedResolvePaintFields(row);
 	const char* key = row.wepKey[0] ? row.wepKey : KillFeedPreviewWepKey(row.wep);
 	out = {row.atk, KillFeedVicLabel(row.vicKind, row.vic), age, TeamHudWepKindFromDeathWeapon(key),
 		row.localAtk, row.hs, row.vicKind != kKfVicPlayer || row.vicTeam == 3, row.vicKind};
@@ -1129,8 +1085,7 @@ void KillFeedPaint() {
 	if (!g_engine || !EngInGame() || EngDrawingLoading() || !MenuEnsureSurf()) return;
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh) || sw < 160 || sh < 120) return;
-	for(int i=0;i<g_killFeedN;++i)
-		if(g_killFeed[i].witchWeaponUid) KillFeedResolveWitchWeapon(g_killFeed[i]);
+	for (int i = 0; i < g_killFeedN; ++i) KillFeedResolvePaintFields(g_killFeed[i]);
 	ClampKillFeed();
 	const int sc = HudClampScale(g_killFeedScale);
 	KillFeedRow show[kKillFeedMax]{};
@@ -1219,7 +1174,7 @@ void KillFeedPaint() {
 	const unsigned long font = SurfAcquireOwnedHudFont(classicFont, fontPx, 650,
 		kFontFlagAntiAlias | kFontFlagDropShadow, kKillFeedFontFace);
 	if (!font) return;
-	const int rowH = HudScalePx(36, sc);
+	const int rowH = (std::max)(HudScalePx(36, sc), classicFont.linePx + HudScalePx(4, sc));
 	const int gap = HudScalePx(5, sc);
 	const int padL = HudScalePx(14, sc);
 	const int padR = HudScalePx(16, sc);
@@ -1286,9 +1241,9 @@ void KillFeedPaint() {
 			edgeA = (int)((1.f - (float)age / 420.f) * 210.f);
 		if (show[i].localAtk && edgeA < 200)
 			edgeA = 200;
-		KillFeedDrawGlass(x, y, rw, rowH, alpha * 148 / 255);
+		skfinish::Ribbon(x, y, rw, rowH, alpha * 148 / 255);
 		if (show[i].localAtk)
-			KillFeedDrawPrismFrame(x, y, rw, rowH, edgeA * alpha / 255, er, eg, eb);
+			skfinish::PrismFrame(x, y, rw, rowH, edgeA * alpha / 255, RGB(er, eg, eb));
 		int tx = x + padL;
 		const int ty = y + (rowH - classicFont.linePx) / 2;
 		if (!show[i].envOnly && show[i].atk[0]) {

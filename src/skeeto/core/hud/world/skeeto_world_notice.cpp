@@ -2,6 +2,7 @@
 #include "settings/skeeto_hud_gate_settings.h"
 #include "shared/skeeto_animation_clock.h"
 #include "hud/shared/skeeto_interaction_skin.h"
+#include "hud/shared/skeeto_hud_finish.h"
 #include "hud/ammo/skeeto_overlay_frame.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "shared/skeeto_ui_text.h"
@@ -761,70 +762,71 @@ bool WorldNoticeHeadScreen(int ent, float* sx, float* sy, int sw, int sh, WorldH
 	return WorldHudProject(world, sx, sy, sw, sh, scale);
 }
 
+// Small captions sit under a silhouette. Measure the actual label in the
+// shared world-name font pool, including the 12 px floor at long range.
+static void WorldNoticeCaption(int cx, int top, const wchar_t* text, COLORREF ink, WorldHudScale scale) {
+	if (!g_teamWorldFont) return;
+	unsigned long font = g_teamWorldFont;
+	if (scale.factor != 1.f) {
+		int measured = 0;
+		if (auto f = SurfAcquireWorldNamesFont(scale.NamePx(14), &measured))
+			font = f;
+	}
+	SurfTextAt(font, cx - SurfTextWFont(font, text) / 2, top, ink, text);
+}
+
 void WorldNoticeDrawTrophy(int cx, int cy, int alpha, const wchar_t* text, WorldHudScale scale = {}) {
-	// Tiny trophy silhouette: two handles, tapered cup, stem and base.
-	SurfColor(0, 0, 0, alpha * 2 / 3);
-	SurfFill(cx - scale.Px(15), cy - scale.Px(13), cx + scale.Px(16), cy - scale.Px(8));
-	SurfFill(cx - scale.Px(12), cy - scale.Px(10), cx + scale.Px(13), cy + scale.Px(7));
-	SurfFill(cx - scale.Px(3), cy + scale.Px(6), cx + scale.Px(4), cy + scale.Px(16));
-	SurfFill(cx - scale.Px(10), cy + scale.Px(15), cx + scale.Px(11), cy + scale.Px(20));
-	SurfColor(255, 188, 46, alpha);
-	SurfFill(cx - scale.Px(12), cy - scale.Px(12), cx + scale.Px(13), cy - scale.Px(9));
-	for (int r = 0; r < 12; ++r) {
-		const int inset = scale.Px(r / 4);
-		SurfFill(cx - scale.Px(10) + inset, cy + scale.Px(r - 9), cx + scale.Px(11) - inset, cy + scale.Px(r - 8));
+	// A short gold cup, twin open handles and a polished left facet.
+	const int rim = scale.Px(12), bowl = scale.Px(9), stem = scale.Px(3);
+	const int top = cy - scale.Px(12);
+	const COLORREF gold = RGB(255, 206, 101);
+	SurfColor(30, 19, 5, alpha * 3 / 4);
+	SurfFill(cx - rim - 1, top, cx + rim + 1, cy + scale.Px(4));
+	SurfFill(cx - stem - 1, cy, cx + stem + 1, cy + scale.Px(15));
+	SurfColor(255, 182, 67, alpha);
+	SurfFill(cx - rim, top, cx + rim, top + stem);
+	SurfFill(cx - bowl, top + stem, cx + bowl, cy + scale.Px(3));
+	SurfFill(cx - stem, cy + scale.Px(3), cx + stem, cy + scale.Px(13));
+	SurfFill(cx - bowl, cy + scale.Px(13), cx + bowl, cy + scale.Px(17));
+	const int loop = scale.Px(17);
+	for (int sign = -1; sign <= 1; sign += 2) {
+		const int left = sign < 0 ? cx - loop : cx + bowl;
+		const int right = sign < 0 ? cx - bowl : cx + loop;
+		const int edge = sign < 0 ? left : right - stem;
+		SurfFill(left, top + stem, right, top + stem * 2);
+		SurfFill(edge, top + stem * 2, edge + stem, cy);
+		SurfFill(left, cy, right, cy + scale.Px(2));
 	}
-	SurfLine(cx - scale.Px(10), cy - scale.Px(8), cx - scale.Px(17), cy - scale.Px(8));
-	SurfLine(cx - scale.Px(17), cy - scale.Px(8), cx - scale.Px(14), cy + scale.Px(2));
-	SurfLine(cx - scale.Px(14), cy + scale.Px(2), cx - scale.Px(7), cy + scale.Px(4));
-	SurfLine(cx + scale.Px(10), cy - scale.Px(8), cx + scale.Px(17), cy - scale.Px(8));
-	SurfLine(cx + scale.Px(17), cy - scale.Px(8), cx + scale.Px(14), cy + scale.Px(2));
-	SurfLine(cx + scale.Px(14), cy + scale.Px(2), cx + scale.Px(7), cy + scale.Px(4));
-	SurfFill(cx - scale.Px(2), cy + scale.Px(3), cx + scale.Px(3), cy + scale.Px(15));
-	SurfFill(cx - scale.Px(9), cy + scale.Px(14), cx + scale.Px(10), cy + scale.Px(18));
-	SurfColor(255, 236, 145, alpha * 3 / 4);
-	SurfLine(cx - scale.Px(8), cy - scale.Px(9), cx + scale.Px(8), cy - scale.Px(9));
-	if (g_teamWorldFont) {
-		const int tw = SurfTextWFont(g_teamWorldFont, text);
-		SurfTextAt(g_teamWorldFont, cx - tw / 2, cy + scale.Px(20), RGB(255, 210, 92), text);
-	}
+	SurfColor(255, 240, 182, alpha);
+	SurfFill(cx - rim, top, cx + rim, top + 1);
+	SurfFill(cx - bowl + stem, top + stem, cx - bowl + stem * 2, cy);
+	WorldNoticeCaption(cx, cy + scale.Px(20), text, gold, scale);
 }
 
 void WorldNoticeDrawRescue(int cx, int cy, int alpha, WorldHudScale scale = {}) {
-	// Cyan shield + medical cross, deliberately compact and texture-free.
-	SurfColor(8, 20, 24, alpha * 3 / 4);
-	SurfFill(cx - scale.Px(17), cy - scale.Px(15), cx + scale.Px(18), cy + scale.Px(9));
-	SurfColor(92, 232, 238, alpha);
-	SurfLine(cx - scale.Px(16), cy - scale.Px(14), cx + scale.Px(16), cy - scale.Px(14));
-	SurfLine(cx - scale.Px(16), cy - scale.Px(14), cx - scale.Px(13), cy + scale.Px(8));
-	SurfLine(cx + scale.Px(16), cy - scale.Px(14), cx + scale.Px(13), cy + scale.Px(8));
-	SurfLine(cx - scale.Px(13), cy + scale.Px(8), cx, cy + scale.Px(18));
-	SurfLine(cx + scale.Px(13), cy + scale.Px(8), cx, cy + scale.Px(18));
-	SurfFill(cx - scale.Px(3), cy - scale.Px(10), cx + scale.Px(4), cy + scale.Px(11));
-	SurfFill(cx - scale.Px(10), cy - scale.Px(3), cx + scale.Px(11), cy + scale.Px(4));
+	const COLORREF ice = RGB(102, 241, 224);
+	const int r = scale.Px(17), arm = scale.Px(10), t = scale.Px(3);
+	skfinish::Plate(cx - r, cy - r, 2 * r, 2 * r, ice, alpha * 108 / 255);
+	SurfColor(2, 16, 23, alpha * 3 / 4);
+	SurfFill(cx - arm - 1, cy - t, cx + arm + 1, cy + t + 2);
+	SurfFill(cx - t - 1, cy - arm, cx + t + 1, cy + arm + 2);
+	SurfColor(102, 241, 224, alpha);
+	SurfFill(cx - t, cy - arm, cx + t, cy + arm);
+	SurfFill(cx - arm, cy - t, cx + arm, cy + t);
+	SurfColor(231, 255, 253, alpha);
+	SurfFill(cx - t, cy - t, cx + t, cy + t);
 }
 
 static void WorldNoticeDrawFriendlyFire(int cx, int cy, int alpha, WorldHudScale scale = {}) {
-	// Restored original compact warning diamond; primitive-only, no material allocation.
-	SurfColor(0, 0, 0, alpha * 3 / 4);
-	for (int d = 0; d < 3; ++d) {
-		SurfLine(cx, cy - scale.Px(18) - d, cx + scale.Px(18) + d, cy);
-		SurfLine(cx + scale.Px(18) + d, cy, cx, cy + scale.Px(18) + d);
-		SurfLine(cx, cy + scale.Px(18) + d, cx - scale.Px(18) - d, cy);
-		SurfLine(cx - scale.Px(18) - d, cy, cx, cy - scale.Px(18) - d);
+	const COLORREF coral = RGB(255, 106, 91);
+	const int r = scale.Px(18);
+	if (!skfinish::Icon(skfinish::Mark::Alert, cx - r, cy - r, r * 2, coral, alpha)) {
+		SurfColor(255, 106, 91, alpha);
+		SurfFill(cx - scale.Px(3), cy - scale.Px(12), cx + scale.Px(3), cy + scale.Px(4));
+		SurfFill(cx - scale.Px(3), cy + scale.Px(7), cx + scale.Px(3), cy + scale.Px(13));
 	}
-	SurfColor(255, 54, 46, alpha);
-	SurfLine(cx, cy - scale.Px(17), cx + scale.Px(17), cy);
-	SurfLine(cx + scale.Px(17), cy, cx, cy + scale.Px(17));
-	SurfLine(cx, cy + scale.Px(17), cx - scale.Px(17), cy);
-	SurfLine(cx - scale.Px(17), cy, cx, cy - scale.Px(17));
-	SurfFill(cx - scale.Px(2), cy - scale.Px(10), cx + scale.Px(3), cy + scale.Px(5));
-	SurfFill(cx - scale.Px(2), cy + scale.Px(9), cx + scale.Px(3), cy + scale.Px(14));
-	if (g_teamWorldFont) {
-		const wchar_t* text = UiText(UiId::WorldFriendlyFireLabel, L"友伤");
-		const int tw = SurfTextWFont(g_teamWorldFont, text);
-		SurfTextAt(g_teamWorldFont, cx - tw / 2, cy + scale.Px(20), RGB(255, 105, 92), text);
-	}
+	WorldNoticeCaption(cx, cy + scale.Px(20),
+		UiText(UiId::WorldFriendlyFireLabel, L"友伤"), coral, scale);
 }
 
 void WorldNoticeThickLine(int x0, int y0, int x1, int y1, int thick,
@@ -1091,73 +1093,53 @@ void WorldNoticeDrawCrown(int cx, int cy, int alpha, int kind, WorldHudScale sca
 void WorldNoticeDrawActionProgress(int cx, int cy, float frac, float remain, WorldHudScale scale = {}) {
 	if (frac < 0.f) return;
 	if (frac > 1.f) frac = 1.f;
-	const int w = scale.Px(86), h = scale.Px(9), cut = scale.Px(7);
+	const int w = scale.Px(86), h = scale.Px(9);
 	const int x = cx - w / 2, y = cy - scale.Px(72);
+	int labelY = y - 18;
+	COLORREF ink = RGB(144, 244, 255);
+	bool drawn = false;
 	if (g_worldInteractionStyle == interaction_hud::kPrintStyle) {
-		interaction_hud::DrawPrint(x,y,w,h,frac);
-		if (g_teamWorldFont) {
-			wchar_t time[24]{};
-			swprintf_s(time,24,UiText(UiId::Text_e27703b2,L"行动受限中  %.1fs"),remain>0.f ? remain : 0.f);
-			SurfTextAt(g_teamWorldFont,cx-SurfTextWFont(g_teamWorldFont,time)/2,y-18,RGB(255,239,208),time);
-		}
-		return;
-	}
-	if (const auto skin = interaction_hud::Resolve(g_worldInteractionStyle)) {
+		interaction_hud::DrawPrint(x, y, w, h, frac);
+		ink = RGB(255, 239, 208);
+		drawn = true;
+	} else if (const auto skin = interaction_hud::Resolve(g_worldInteractionStyle)) {
 		const int plateW = scale.Px(112);
 		const int plateH = interaction_hud::Height(skin, plateW);
 		const int top = y + h + 3 - plateH;
-		if (interaction_hud::Draw(skin, cx - plateW / 2, top, plateW, plateH, frac)) {
-			if (g_teamWorldFont) {
-				wchar_t time[24]{};
-				swprintf_s(time, 24, UiText(UiId::Text_e27703b2, L"行动受限中  %.1fs"),
-					remain > 0.f ? remain : 0.f);
-				const int tw = SurfTextWFont(g_teamWorldFont, time);
-				SurfTextAt(g_teamWorldFont, cx - tw / 2, top - 16, RGB(255, 244, 228), time);
-			}
-			return;
+		drawn = interaction_hud::Draw(skin, cx - plateW / 2, top, plateW, plateH, frac);
+		if (drawn) {
+			labelY = top - 16;
+			ink = RGB(255, 244, 228);
 		}
 	}
-	SurfColor(3, 10, 15, 205);
-	TeamHudFillChamfer(x - 3, y - 3, w + 6, h + 6, cut);
-	SurfColor(39, 70, 82, 235);
-	TeamHudFillChamfer(x, y, w, h, 5);
-	int fill = (int)(w * frac + 0.5f);
-	if (fill > 0) {
-		SurfColor(50, 220, 242, 245);
-		SurfFill(x, y, x + fill, y + h);
-		SurfColor(210, 255, 255, 210);
-		SurfFill(x, y, x + fill, y + 2);
+	if (!drawn) {
+		const int edge = scale.Px(2);
+		SurfColor(5, 15, 22, 172);
+		SurfFill(x - edge, y - edge, x + w + edge, y + h + edge);
+		skfinish::Meter(x, y, w, h, frac, RGB(101, 229, 246));
 	}
-	SurfColor(92, 238, 255, 225);
-	SurfLine(x - 7, y + h / 2, x - 2, y + h / 2);
-	SurfLine(x + w + 2, y + h / 2, x + w + 7, y + h / 2);
 	if (g_teamWorldFont) {
 		wchar_t text[24]{};
 		swprintf_s(text, 24, UiText(UiId::Text_e27703b2, L"行动受限中  %.1fs"), remain > 0.f ? remain : 0.f);
-		const int tw = SurfTextWFont(g_teamWorldFont, text);
-		SurfTextAt(g_teamWorldFont, cx - tw / 2, y - 18, RGB(118, 235, 248), text);
+		SurfTextAt(g_teamWorldFont, cx - SurfTextWFont(g_teamWorldFont, text) / 2, labelY, ink, text);
 	}
 }
 
 void WorldNoticeDrawBile(int cx, int cy, int alpha, WorldHudScale scale = {}) {
-	WorldNoticeDrawTechDiamond(cx, cy, scale.Px(25), 184, 235, 36, alpha);
-	// Acid droplet plus warning slash: bright enough to survive green/brown maps.
-	SurfColor(10, 16, 2, alpha * 3 / 4);
-	SurfFill(cx - scale.Px(10), cy - scale.Px(7), cx + scale.Px(11), cy + scale.Px(13));
-	SurfColor(190, 246, 42, alpha);
-	for (int y = -16; y <= 8; ++y) {
-		const int half = y < 0 ? (y + 16) / 2 : 12 - y / 2;
-		SurfFill(cx - scale.Px(half), cy + scale.Px(y), cx + scale.Px(half) + 1, cy + scale.Px(y + 1));
-	}
-	SurfColor(248, 255, 196, alpha);
-	SurfFill(cx - scale.Px(3), cy - scale.Px(7), cx + scale.Px(1), cy + scale.Px(5));
-	SurfColor(24, 30, 5, alpha);
-	SurfFill(cx - scale.Px(2), cy + scale.Px(13), cx + scale.Px(3), cy + scale.Px(18));
-	if (g_teamWorldFont) {
-		const wchar_t* text = UiText(UiId::Text_df334bd4, L"胆汁危险");
-		const int tw = SurfTextWFont(g_teamWorldFont, text);
-		SurfTextAt(g_teamWorldFont, cx - tw / 2, cy + scale.Px(28), RGB(202, 247, 58), text);
-	}
+	// A capped sample jar, with the liquid and glass kept optically separate.
+	const COLORREF lime = RGB(202, 248, 81);
+	const int neck = scale.Px(7), body = scale.Px(11), base = cy + scale.Px(14);
+	SurfColor(12, 28, 14, alpha);
+	SurfFill(cx - body - 1, cy - body, cx + body + 1, base + 1);
+	SurfColor(202, 248, 81, alpha);
+	SurfFill(cx - neck, cy - scale.Px(16), cx + neck, cy - scale.Px(12));
+	SurfFill(cx - body, cy - body, cx + body, base);
+	SurfColor(23, 46, 24, alpha);
+	SurfFill(cx - neck, cy - neck, cx + neck, cy + scale.Px(1));
+	SurfFill(cx - scale.Px(2), cy + scale.Px(5), cx + scale.Px(1), cy + scale.Px(8));
+	SurfColor(244, 255, 206, alpha);
+	SurfFill(cx - neck, cy - neck, cx - neck + scale.Px(2), cy + scale.Px(6));
+	WorldNoticeCaption(cx, cy + scale.Px(18), UiText(UiId::Text_df334bd4, L"胆汁危险"), lime, scale);
 }
 
 void WorldNoticeDrawTankSlayer(int cx, int cy, int alpha, WorldHudScale scale = {}) {
@@ -1165,7 +1147,7 @@ void WorldNoticeDrawTankSlayer(int cx, int cy, int alpha, WorldHudScale scale = 
 		// Heavy crimson hunter crest: fractured outer diamond, horned skull and kill slash.
 		WorldNoticeDrawTechDiamond(cx, cy, scale.Px(34), 255, 52, 34, alpha);
 		SurfColor(8, 2, 2, alpha * 4 / 5);
-		TeamHudFillChamfer(cx - scale.Px(25), cy - scale.Px(22), 50, 47, 9);
+		TeamHudFillChamfer(cx - scale.Px(25), cy - scale.Px(22), scale.Px(50), scale.Px(47), scale.Px(9));
 		SurfColor(255, 66, 38, alpha);
 		WorldNoticeThickLine(cx - scale.Px(31), cy - scale.Px(22), cx - scale.Px(17), cy - scale.Px(8), 4, 255, 66, 38, alpha);
 		WorldNoticeThickLine(cx + scale.Px(31), cy - scale.Px(22), cx + scale.Px(17), cy - scale.Px(8), 4, 255, 66, 38, alpha);
@@ -1197,65 +1179,15 @@ void WorldNoticeDrawTankSlayer(int cx, int cy, int alpha, WorldHudScale scale = 
 }
 
 void WorldNoticeDrawWitchStartle(int cx, int cy, int alpha, WorldHudScale scale = {}) {
-	// Warning triangle + claw slashes: readable at teammate-head scale without textures.
-	const int h = scale.Px(36), half = scale.Px(18);
-	for (int y = 0; y < h; ++y) {
-		const int span = (half * y + h / 2) / h;
-		SurfColor(18, 6, 6, alpha * 4 / 5);
-		SurfFill(cx - span - 1, cy - scale.Px(18) + y, cx + span + 2, cy - scale.Px(18) + y + 1);
-	}
-	for (int y = 2; y < h - 2; ++y) {
-		int span = (half * y + h / 2) / h - 2;
-		if (span < 1) continue;
-		SurfColor(40, 8, 8, alpha);
-		SurfFill(cx - span, cy - scale.Px(18) + y, cx + span + 1, cy - scale.Px(18) + y + 1);
-	}
-	SurfColor(255, 56, 48, alpha);
-	for (int y = 0; y < h; ++y) {
-		const int span = (half * y + h / 2) / h;
-		SurfFill(cx - span, cy - scale.Px(18) + y, cx - span + 2, cy - scale.Px(18) + y + 1);
-		SurfFill(cx + span - 1, cy - scale.Px(18) + y, cx + span + 1, cy - scale.Px(18) + y + 1);
-	}
-	SurfFill(cx - half, cy + scale.Px(17), cx + half + 1, cy + scale.Px(19));
-	// Three silver claw marks across the body.
-	WorldNoticeThickLine(cx - scale.Px(8), cy - scale.Px(2), cx + scale.Px(10), cy + scale.Px(8), 3, 236, 228, 214, alpha);
-	WorldNoticeThickLine(cx - scale.Px(10), cy + scale.Px(3), cx + scale.Px(8), cy + scale.Px(13), 3, 236, 228, 214, alpha);
-	WorldNoticeThickLine(cx - scale.Px(6), cy - scale.Px(7), cx + scale.Px(11), cy + scale.Px(3), 3, 236, 228, 214, alpha);
-	WorldNoticeThickLine(cx - scale.Px(7), cy - scale.Px(2), cx + scale.Px(9), cy + scale.Px(8), 1, 255, 80, 70, alpha);
-	// Bang at the apex.
-	SurfColor(255, 236, 220, alpha);
-	SurfFill(cx - scale.Px(1), cy - scale.Px(14), cx + scale.Px(2), cy - scale.Px(6));
-	SurfFill(cx - scale.Px(1), cy - scale.Px(4), cx + scale.Px(2), cy - scale.Px(2));
-	if (g_teamWorldFont) {
-		const wchar_t* text = UiText(UiId::Text_284d8661, L"惊扰女巫");
-		const int tw = SurfTextWFont(g_teamWorldFont, text);
-		SurfTextAt(g_teamWorldFont, cx - tw / 2, cy + scale.Px(24), RGB(255, 92, 72), text);
-	}
-}
-
-// Team black-and-white badge: cracked heart + ECG trace + pointer triangle, drawn the way
-// the other world notices are (procedural lines and rect spans, no texture). The heart body
-// is filled scanline by scanline with the even-odd rule so the notch between the two lobes
-// stays open, then split by a zigzag crack and crossed by the red trace.
-static int s_bwHeartN = 0;
-static float s_bwHeartX[32];
-static float s_bwHeartY[32];  // unit heart, x/y in -1..1, y up
-
-static void WorldNoticeBwHeartUnit() {
-	if (s_bwHeartN) return;
-	// Normalize to the curve's own bounds (y spans -0.971..0.681), so the heart fills the
-	// box instead of leaving a third of it empty above the lobes.
-	const float yMid = -0.145f, yHalf = 0.826f;
-	const int n = 28;
-	for (int i = 0; i < n; ++i) {
-		const float t = (float)i * 6.2831853f / (float)n;
-		const float st = sinf(t), ct = cosf(t);
-		const float y = (13.f * ct - 5.f * cosf(2.f * t) - 2.f * cosf(3.f * t)
-			- cosf(4.f * t)) / 17.5f;
-		s_bwHeartX[i] = 16.f * st * st * st / 16.5f;
-		s_bwHeartY[i] = (y - yMid) / yHalf;
-	}
-	s_bwHeartN = n;
+	const COLORREF warning = RGB(255, 114, 92);
+	const int r = scale.Px(21), t = scale.Px(2);
+	skfinish::Icon(skfinish::Mark::Burst, cx - r, cy - r, 2 * r, warning, alpha);
+	SurfColor(37, 10, 16, alpha);
+	SurfFill(cx - 2 * t, cy - scale.Px(12), cx + 2 * t, cy + scale.Px(12));
+	SurfColor(255, 242, 220, alpha);
+	SurfFill(cx - t, cy - scale.Px(10), cx + t, cy + scale.Px(3));
+	SurfFill(cx - t, cy + scale.Px(6), cx + t, cy + scale.Px(10));
+	WorldNoticeCaption(cx, cy + scale.Px(22), UiText(UiId::Text_284d8661, L"惊扰女巫"), warning, scale);
 }
 
 void WorldNoticeDrawBlackWhite(int cx, int cy, int alpha, int scalePct, WorldNoticeBadge badge) {
@@ -1272,75 +1204,20 @@ void WorldNoticeDrawBlackWhite(int cx, int cy, int alpha, int scalePct, WorldNot
 	};
 	const int a = alpha < 0 ? 0 : (alpha > 255 ? 255 : alpha);
 	if (WorldNoticeTryDrawBadge(badge, "skeeto/world_notice/black_white", cx, cy, p(14), a)) return;
-	WorldNoticeBwHeartUnit();
-	const int halfW = p(10);
-	const int halfH = p(11);
+	if (skfinish::LastLife(cx, cy, p(14), a)) return;
 
-	// No panel behind the badge: like the other world notices it stays transparent, and the
-	// dark silhouette stroke below is what keeps it readable over bright geometry.
-	// Silhouette first, so the filled body keeps a clean dark edge all the way round.
-	for (int i = 0; i < s_bwHeartN; ++i) {
-		const int j = (i + 1) % s_bwHeartN;
-		WorldNoticeThickLine(
-			cx + (int)(s_bwHeartX[i] * (float)halfW), cy - (int)(s_bwHeartY[i] * (float)halfH),
-			cx + (int)(s_bwHeartX[j] * (float)halfW), cy - (int)(s_bwHeartY[j] * (float)halfH),
-			p(1) + 1, 16, 18, 16, a * 3 / 4);
-	}
-
-	// Heart body, even-odd spans (two spans on the top rows = the notch).
-	float xs[8];
-	for (int r = 0; r < halfH * 2; ++r) {
-		const int yy = cy - halfH + r;
-		const float fy = (float)(cy - yy) / (float)halfH;  // y up: -1 top, +1 bottom
-		int nx = 0;
-		for (int i = 0; i < s_bwHeartN; ++i) {
-			const int j = (i + 1) % s_bwHeartN;
-			const float y0 = s_bwHeartY[i], y1 = s_bwHeartY[j];
-			if ((y0 <= fy && y1 <= fy) || (y0 > fy && y1 > fy)) continue;
-			if (nx >= 8 - 1) break;
-			xs[nx++] = s_bwHeartX[i] + (fy - y0) / (y1 - y0) * (s_bwHeartX[j] - s_bwHeartX[i]);
-		}
-		for (int i = 1; i < nx; ++i) {  // insertion sort, few crossings per row
-			const float v = xs[i];
-			int k = i - 1;
-			while (k >= 0 && xs[k] > v) { xs[k + 1] = xs[k]; --k; }
-			xs[k + 1] = v;
-		}
-		const bool lower = fy < 0.f;
-		SurfColor(lower ? 206 : 238, lower ? 210 : 240, lower ? 204 : 234, a);
-		for (int i = 0; i + 1 < nx; i += 2) {
-			const int xa = cx + (int)(xs[i] * (float)halfW);
-			const int xb = cx + (int)(xs[i + 1] * (float)halfW);
-			if (xb > xa) SurfFill(xa, yy, xb + 1, yy + 1);
-		}
-	}
-
-	// Crack: one-pixel bright slit on a two-pixel dark edge, stepping left/right across the
-	// heart's full height. Width stays minimal (a heavier stroke tears the 28 px heart);
-	// the sideways amplitude is what makes it read as a split.
-	for (int i = 0; i < 7; ++i) {
-		const int y0 = cy - halfH + p(2) + i * p(3);
-		const int y1 = y0 + p(3);
-		if (y1 > cy + halfH - p(1)) break;  // never run past the tip
-		const int off = (i % 2 == 0) ? -p(2) : p(2);
-		WorldNoticeThickLine(cx + off, y0, cx + off, y1, p(1) + 1, 20, 22, 20, a * 3 / 4);
-		WorldNoticeThickLine(cx + off, y0, cx + off, y1, p(1) + 1, 252, 252, 248, a);
-	}
-
-	// ECG trace across the middle, one dark pixel under it so it reads over the crack
-	// without cutting the heart in half.
-	const int lx = cx - p(14), my = cy + p(1), st = p(2);
-	const int pts[8][2] = {
-		{ lx, my }, { lx + st * 3, my }, { lx + st * 4, my - p(3) },
-		{ lx + st * 5, my + p(6) }, { lx + st * 6, my - p(5) },
-		{ lx + st * 7, my }, { cx + p(14), my }, { cx + p(14), my }
+	// Preserve the warning if neither the selected VTF nor Surface textures
+	// are available. Use only the outline and pulse for the line fallback.
+	const int heart[][2] = {{0,-6},{-5,-10},{-10,-8},{-11,-2},{-8,4},{0,11},
+		{8,4},{11,-2},{10,-8},{5,-10},{0,-6}};
+	const int pulse[][2] = {{-14,0},{-5,0},{-2,-4},{1,5},{4,0},{14,0}};
+	auto stroke = [&](const auto& path, int r, int g, int b) {
+		for (int i = 1; i < int(_countof(path)); ++i)
+			WorldNoticeThickLine(cx + p(path[i-1][0]), cy + p(path[i-1][1]),
+				cx + p(path[i][0]), cy + p(path[i][1]), p(2), r, g, b, a);
 	};
-	for (int i = 0; i + 1 < 7; ++i)
-		WorldNoticeThickLine(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1],
-			p(1) + 1, 14, 4, 4, a * 3 / 4);
-	for (int i = 0; i + 1 < 7; ++i)
-		WorldNoticeThickLine(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1],
-			p(1), 255, 52, 46, a);
+	stroke(heart, 240, 244, 246);
+	stroke(pulse, 255, 66, 56);
 }
 
 void WorldNoticePaint() {

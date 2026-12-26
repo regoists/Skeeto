@@ -1,4 +1,5 @@
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "hud/shared/skeeto_hud_finish.h"
 #include "clientux/system/skeeto_tongue_cut.h"
 #include "clientux/system/skeeto_tongue_cut_externs.h"
 #include "settings/skeeto_settings_registry.h"
@@ -9,6 +10,7 @@
 #include "shared/skeeto_runtime.h"
 #include "shared/skeeto_ui_text.h"
 #include "hud/satellite/skeeto_hud.h"
+#include <algorithm>
 #include <Windows.h>
 #include <cmath>
 #include <cstdio>
@@ -831,12 +833,14 @@ static void TongueCutHudDraw(DWORD now, bool preview) {
 	ClampTongueCutHud();
 	const int sc = HudClampScale(g_tongueCutScale);
 	const int panelW = HudScalePx(170, sc);
-	const int panelH = HudScalePx(76, sc);
+	// Reserve room for the minimum label height at small HUD scales.
+	const int minLabelH = g_tongueCutStyle ? HudScalePx(14, sc) : HudScalePx(22, sc);
+	const int panelH = HudScalePx(76, sc) + (std::max)(0, kSurfOwnedFontMinPx - minLabelH);
 	int x = 0, y = 0;
 	HudFinalizePos(&g_tongueCutAbs, &g_tongueCutOffX, &g_tongueCutOffY, g_tongueCutAlign, sw, sh, panelW, panelH, &x, &y);
 	const int cx = x + panelW / 2;
 	if (phase == 1) {
-		const COLORREF amber = RGB(222, 158, 52); // 偏暗的琥珀色 = 准备态
+		const COLORREF amber = RGB(255, 190, 83); // 偏暗的琥珀色 = 准备态
 		int labelBottom = y;
 		if (g_tongueCutStyle) {
 			SilentSiDrawWarningIcon(1, false, cx, y + HudScalePx(22, sc), sc, 170, amber);
@@ -845,16 +849,19 @@ static void TongueCutHudDraw(DWORD now, bool preview) {
 				const int w = SurfTextWFont(f, L"SMOKER");
 				SurfTextAt(f, cx - w / 2, y + HudScalePx(46, sc), amber, L"SMOKER");
 			}
-			labelBottom = y + HudScalePx(62, sc);
+			labelBottom = y + (std::max)(HudScalePx(62, sc), HudScalePx(46, sc) + tcFontLabelSmSlot.linePx);
 		} else {
 			unsigned long f = HudAcquireLayoutFont(HudScalePx(22, sc), tcFontLabelSlot, 800);
 			if (!f) f = g_hudFont;
+			const int labelH = (std::max)(HudScalePx(34, sc), tcFontLabelSlot.linePx + HudScalePx(12, sc));
 			if (f) {
-				const wchar_t* t = melee ? L">>>SMOKER<<<" : UiText(UiId::TongueCutLockLabel, L"舌头锁定");
+				const wchar_t* t = melee ? L"SMOKER" : UiText(UiId::TongueCutLockLabel, L"舌头锁定");
 				const int w = SurfTextWFont(f, t);
+				const int inset = HudScalePx(10, sc);
+				skfinish::Plate(cx - w / 2 - inset, y + HudScalePx(4, sc), w + 2 * inset, labelH, amber, 96);
 				SurfTextAt(f, cx - w / 2, y + HudScalePx(10, sc), amber, t);
 			}
-			labelBottom = y + HudScalePx(38, sc);
+			labelBottom = y + HudScalePx(4, sc) + labelH;
 		}
 		if (frac >= 0.f) {
 			const int bw = HudScalePx(128, sc);
@@ -862,16 +869,7 @@ static void TongueCutHudDraw(DWORD now, bool preview) {
 			if (bh < 2) bh = 2;
 			const int bx = cx - bw / 2;
 			const int by = labelBottom + HudScalePx(4, sc);
-			float fr = frac;
-			if (fr > 1.f) fr = 1.f;
-			if (fr < 0.f) fr = 0.f;
-			SurfColor(0, 0, 0, 130);
-			SurfFill(bx - 1, by - 1, bx + bw + 1, by + bh + 1);
-			const int fillW = (int)((float)bw * fr + 0.5f);
-			if (fillW > 0) {
-				SurfColor(255, 178, 50, 215);
-				SurfFill(bx, by, bx + fillW, by + bh);
-			}
+			skfinish::Meter(bx, by, bw, bh, frac, amber);
 		}
 		return;
 	}
@@ -893,7 +891,7 @@ static void TongueCutHudDraw(DWORD now, bool preview) {
 	const wchar_t* t = result == 1 ? UiText(UiId::TongueCutResultCut, L"砍断")
 		: result == 3 ? UiText(UiId::TongueCutResultDodged, L"躲开了")
 		: UiText(UiId::TongueCutResultPulled, L"被拉");
-	const COLORREF c = result == 2 ? RGB(242, 72, 60) : RGB(86, 232, 112);
+	const COLORREF c = result == 2 ? RGB(255, 113, 100) : RGB(117, 242, 189);
 	const int w = SurfTextWFont(f, t);
 	TongueCutDrawOutlined(f, cx - w / 2, y + panelH / 2 - tcFontResultSlot.linePx / 2, 1, RGB(0, 0, 0), c, t);
 }

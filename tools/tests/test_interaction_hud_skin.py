@@ -6,6 +6,8 @@ from test_support.harness import CORE, CPP17, block, compile_cpp, check_fixture,
 
 PROGRAM = r"""
 #include "hud/shared/skeeto_interaction_skin.h"
+#include "hud/shared/skeeto_hud_finish.h"
+#include "hud/shared/skeeto_world_hud_scale.h"
 #include <cassert>
 #include <cstdio>
 #include <cmath>
@@ -31,6 +33,26 @@ bool SurfDrawTexturedUv(int x0, int, int x1, int, int id, float, float t0, float
     return true;
 }
 
+static int labels, panels, fills, meters, width;
+static unsigned long g_teamWorldFont = 14;
+unsigned long SurfAcquireWorldNamesFont(int tall, int* line) { *line = tall; return tall; }
+int SurfTextWFont(unsigned long font, const wchar_t*) { return 4 * font; }
+void SurfTextAt(unsigned long font, int, int, COLORREF, const wchar_t*) {
+    assert(font >= 12 && font <= 22); ++labels;
+}
+void SurfFill(int x, int y, int r, int b) { assert(r > x && b > y); ++fills; }
+namespace skfinish {
+void Plate(int, int, int w, int h, COLORREF, int a) {
+    assert(w > 0 && h > 0 && a > 0 && a <= 110); ++panels;
+}
+void Meter(int, int, int w, int h, float f, COLORREF, int) {
+    assert(w > 0 && h > 0 && f == .5f); ++meters; width = w;
+}
+bool Icon(Mark, int, int, int, COLORREF, int) { return available; }
+}
+#define UiText(id,text) text
+%WORLD%
+#undef UiText
 int main() {
     using namespace interaction_hud;
     assert(kDefaultStyle == 2);
@@ -56,8 +78,37 @@ int main() {
         assert(Draw(skin, 10, 20, 200, height, 1.f));
         assert(fillUv == 1.f && fillEnd > half && fillEnd < 210);
     }
+    for (float factor : {.5f, 1.f, 1.25f}) {
+        WorldHudScale scale{factor};
+        for (bool present : {true, false}) {
+            available = present;
+            for (int mode : {0, 1, 2, 3}) {
+                g_worldInteractionStyle = mode;
+                meters = draws = labels = fills = 0;
+                WorldNoticeDrawActionProgress(300, 400, -1.f, 0.f, scale);
+                assert(!meters && !draws && !labels && !fills);
+                WorldNoticeDrawActionProgress(300, 400, .5f, 1.2f, scale);
+                assert(labels == 1);
+                if (mode == 3) assert(!draws && !meters && fills > 0);
+                else if (present && mode) assert(draws == 2 && !meters);
+                else assert(!draws && meters == 1 && width == scale.Px(86));
+            }
+            labels = panels = 0;
+            WorldNoticeDrawTrophy(120, 90, 220, L"TANK", scale.Badge());
+            WorldNoticeDrawRescue(120, 90, 220, scale.Badge());
+            WorldNoticeDrawFriendlyFire(120, 90, 220, scale.Badge());
+            WorldNoticeDrawBile(120, 90, 220, scale.Badge());
+            WorldNoticeDrawWitchStartle(120, 90, 220, scale.Badge());
+            assert(labels == 4 && panels == 1);
+        }
+    }
 }
 """
+
+world = (CORE / "hud/world/skeeto_world_notice.cpp").read_text(encoding="utf-8-sig")
+PROGRAM = PROGRAM.replace("%WORLD%", "\n".join(
+    block(world, rf"^(?:static )?void WorldNotice{fn}\(") for fn in
+    ("Caption", "DrawTrophy", "DrawRescue", "DrawFriendlyFire", "DrawActionProgress", "DrawBile", "DrawWitchStartle")))
 
 # Exercise the production table rows, not just the enum.
 for file, key, var in [

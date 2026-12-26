@@ -356,8 +356,6 @@ extern unsigned long g_teamFontSm;
 extern int g_teamFontSmPx;
 extern DWORD g_teamHudGatherPaintAt;
 extern TeamHudGearCache g_teamHudGearCache[33];
-extern TeamHudNameCacheEntry g_teamHudNameCache[16];
-extern int g_teamHudNameCacheN;
 extern bool g_teamHudNameVoted;
 extern PlayerInfo g_teamHudPlayerInfoCache[33];
 extern bool g_teamHudPlayerInfoValid[33];
@@ -376,12 +374,11 @@ constexpr int kTeamCapNone = 0;
 constexpr int kTeamCapSmoker = 1;
 
 // Skeeto TAB board (proxy) reuses TeamHud / MapHud readers. No default arguments here.
-int TeamHudResolveProp(int entIdx, void* e, int rawProp);
 // Returns a canonical portrait index; only unresolved raw slots use cast fallback.
 // playerInfo must describe e at this sampling point (no engine queries or retained pointer).
 int TeamHudResolveAvatarProp(void* e, int rawProp, const PlayerInfo* playerInfo);
 bool TeamHudEntQualifies(int entIdx, void* e, int* outProp);
-void TeamHudFillSlot(TeamHudSlot& s, void* e, int entIdx, int faceCh, bool isLocal, bool showIdleOwner);
+void TeamHudFillSlot(TeamHudSlot& s, void* e, int entIdx, int faceCh, bool isLocal, bool showIdleOwner, const PlayerInfo* sampled);
 void TeamHudReadWepsCached(void* e, int entIdx, TeamHudSlot* s, DWORD maxAgeMs);
 void TeamHudReadWeps(void* e, TeamHudSlot* s);
 bool TeamHudFullReady(bool menuPreview);

@@ -1,12 +1,15 @@
 #include "hud/world/skeeto_tank_notice_hud.h"
 #include "shared/skeeto_animation_clock.h"
+#include "hud/skeeto_infected_portrait.h"
 #include "settings/skeeto_settings_registry.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "hud/shared/skeeto_hud_finish.h"
 #include "bus/skeeto_host.h"
 #include "shared/skeeto_runtime.h"
 #include "shared/skeeto_ui_text.h"
 #include "menu/shell/skeeto_menu_pages.h"
+#include <algorithm>
 #include <Windows.h>
 #include <atomic>
 #include <cstdio>
@@ -109,35 +112,33 @@ void TankSpawnNoticePaint() {
 	const wchar_t* text = horde ? UiText(UiId::Text_1466adfe, L"尸潮来袭") : UiText(UiId::Text_467dd523, L"坦克出现");
 	const int textW = SurfTextWFont(g_tankNoticeFontId, text);
 	const int textH = g_tankNoticeFontTall > 0 ? g_tankNoticeFontTall + 2 : 20;
-	const int stripe = HudScalePx(4, sc);
-	const int padX = HudScalePx(14, sc);
-	const int padY = HudScalePx(8, sc);
-	const int inner = textW < HudScalePx(72, sc) ? HudScalePx(72, sc) : textW;
-	const int panelW = stripe + padX * 2 + inner;
-	const int panelH = padY * 2 + textH;
-
+	const int padX = HudScalePx(12, sc), padY = HudScalePx(8, sc);
+	const int icon = textH + padY;
+	const int panelW = padX * 3 + icon + textW;
+	const int panelH = padY * 2 + icon;
 	int x = 0, y = 0;
 	HudFinalizePos(&g_tankNoticeHudAbs, &g_tankNoticeHudOffX, &g_tankNoticeHudOffY,
 		g_tankNoticeHudAlign, sw, sh, panelW, panelH, &x, &y);
-	const COLORREF accent = horde ? RGB(68, 220, 118) : RGB(255, 92, 48);
-	const int ar = GetRValue(accent), ag = GetGValue(accent), ab = GetBValue(accent);
-
-	HudPanelShadow(x, y, panelW, panelH);
-	SurfColor(8, 10, 16, alpha * 105 / 255);
-	SurfFill(x, y, x + panelW, y + panelH);
-	SurfColor(255, 255, 255, alpha * 14 / 255);
-	SurfFill(x + stripe + 1, y + 1, x + panelW - 1, y + 2);
-	SurfColor(ar, ag, ab, alpha * 235 / 255);
-	SurfFill(x, y, x + stripe, y + panelH);
-	HudCornerBrackets(x, y, panelW, panelH, 8, accent, preview ? alpha * 190 / 255 : alpha * 150 / 255);
-
-	const int tx = x + stripe + padX + (inner - textW) / 2;
-	const int ty = y + padY;
-	SurfTextAt(g_tankNoticeFontId, tx, ty, horde ? RGB(218, 255, 228) : RGB(255, 236, 214), text);
-	if (preview) {
-		SurfColor(ar, ag, ab, alpha * 130 / 255);
-		SurfOutline(x, y, x + panelW, y + panelH);
+	const COLORREF accent = horde ? RGB(255, 192, 86) : RGB(255, 98, 82);
+	skfinish::Plate(x, y, panelW, panelH, accent, alpha * 105 / 255);
+	const int ix = x + padX, iy = y + padY;
+	const int portrait = horde ? -1 : HudBindInfectedPortrait(8);
+	if (portrait >= 0) {
+		SurfColor(255, 174, 152, alpha);
+		SurfDrawTextured(ix, iy, ix + icon, iy + icon, portrait);
+	} else if (horde) {
+		// A compact waveform marks the horde cue.
+		constexpr int peaks[] = {3, 6, 4, 9, 5, 7, 3};
+		const int mid = y + panelH / 2;
+		SurfColor(GetRValue(accent), GetGValue(accent), GetBValue(accent), alpha);
+		for (int k = 0; k < 7; ++k) {
+			const int h = (peaks[k] * icon + 10) / 20;
+			const int left = ix + k * icon / 7;
+			SurfFill(left, mid - h, left + (icon + 13) / 14, mid + h);
+		}
 	}
+	const int tx = horde || portrait >= 0 ? ix + icon + padX : x + (panelW - textW) / 2;
+	SurfTextAt(g_tankNoticeFontId, tx, y + (panelH - textH) / 2, RGB(255, 241, 223), text);
 }
 
 void TankNoticeHudResetPos() {

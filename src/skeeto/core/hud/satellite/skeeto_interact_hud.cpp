@@ -1,5 +1,6 @@
 // Screen interaction-progress HUD: owns its settings state, font, position helpers and Paint.
 // INI keys stay in settings/skeeto_satellite_hud_settings.cpp.
+#include "hud/shared/skeeto_hud_finish.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
@@ -75,10 +76,9 @@ void InteractHudPaint() {
 	if (frac > 1.f) frac = 1.f;
 
 	const int sc = g_interactHudScale;
-	const int w = HudScalePx(86, sc);
 	const int h = HudScalePx(9, sc);
 	const int pad = HudScalePx(3, sc);
-	const int fontPx = HudScalePx(g_interactHudFont, sc);
+	const int fontPx = (std::max)(kSurfOwnedFontMinPx, HudScalePx(g_interactHudFont, sc));
 	if (!g_interactHudFontId || g_interactHudFontPx != fontPx) {
 		g_interactHudFontPx = fontPx;
 		static SurfOwnedHudFont interactFont;
@@ -119,30 +119,22 @@ void InteractHudPaint() {
 			}
 		}
 	}
-	const int labelH = fontPx + HudScalePx(4, sc);
-	const int panelW = w + HudScalePx(20, sc);
-	const int panelH = labelH + HudScalePx(6, sc) + h + pad * 2;
+	const int inset = HudScalePx(11, sc);
+	const int icon = HudScalePx(15, sc);
+	const int labelH = (std::max)(fontPx, icon);
+	const int group = icon + 2 * pad + tw;
+	const int w = (std::max)(group, HudScalePx(142, sc));
+	const int panelW = w + 2 * inset;
+	const int panelH = labelH + h + pad * 6;
 	int x = 0, y = 0;
 	HudFinalizePos(&g_optInteractHudAbs, &g_interactHudOffX, &g_interactHudOffY,
 		g_optInteractHudAlign, sw, sh, panelW, panelH, &x, &y);
-	const int cx = x + panelW / 2;
-	const int bx = cx - w / 2;
-	const int barY = y + pad + labelH + HudScalePx(6, sc);
-
-	SurfTextAt(g_interactHudFontId, cx - tw / 2, y + pad, RGB(118, 235, 248), text);
-
-	SurfColor(3, 10, 15, 205);
-	TeamHudFillChamfer(bx - pad, barY - pad, w + pad * 2, h + pad * 2, HudScalePx(7, sc));
-	SurfColor(39, 70, 82, 235);
-	TeamHudFillChamfer(bx, barY, w, h, HudScalePx(5, sc));
-	const int fill = (int)(w * frac + 0.5f);
-	if (fill > 0) {
-		SurfColor(50, 220, 242, 245);
-		SurfFill(bx, barY, bx + fill, barY + h);
-		SurfColor(210, 255, 255, 210);
-		SurfFill(bx, barY, bx + fill, barY + HudScalePx(2, sc));
-	}
-	SurfColor(92, 238, 255, 225);
-	SurfLine(bx - HudScalePx(7, sc), barY + h / 2, bx - HudScalePx(2, sc), barY + h / 2);
-	SurfLine(bx + w + HudScalePx(2, sc), barY + h / 2, bx + w + HudScalePx(7, sc), barY + h / 2);
+	const COLORREF ink = RGB(106, 230, 244);
+	skfinish::Plate(x, y, panelW, panelH, ink, 104);
+	const int ix = x + (panelW - group) / 2;
+	const int iy = y + 2 * pad + (labelH - icon) / 2;
+	const bool mark = skfinish::Icon(skfinish::Mark::Hourglass, ix, iy, icon, ink);
+	const int tx = mark ? ix + icon + 2 * pad : x + (panelW - tw) / 2;
+	SurfTextAt(g_interactHudFontId, tx, y + 2 * pad + (labelH - fontPx) / 2, RGB(243, 250, 246), text);
+	skfinish::Meter(x + inset, y + labelH + pad * 4, w, h, frac, ink);
 }

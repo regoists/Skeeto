@@ -21,7 +21,6 @@
 #include "settings/skeeto_chapstats_settings.h"
 #include "chapstats/skeeto_chapstats_model.h"
 #include "clientux/scan/skeeto_clientux_scan.h"
-#include "clientux/system/skeeto_corpse_dissolve.h"
 #include "shared/skeeto_trace_types.h"
 #include "shared/skeeto_runtime.h"
 #include "bus/helpers/skeeto_memread.h"
@@ -260,11 +259,8 @@ static int TraceLocalBulletImpact(const float* impact, TraceResultPod& tr, bool 
 enum class CiTraceOutcome { Miss, Matched, Feedback };
 static CiTraceOutcome TryCiHitTrace(const CiImpact& sample, bool& headHit, bool sameBatch) {
 	const float* impact = sample.point;
-	// Dissolve reuses the same MASK_SHOT eye鈫抜mpact path as CI hit feedback.
-	// Do not require HitModeCi 鈥� dissolve must work with hit-feedback off.
 	const bool wantHit = HitModeCiAllowed();
-	const bool wantDiss = DissCiWanted();
-	if (!wantHit && !wantDiss && !DamageKillHudNeedsCommonImpact() && !CfXhairWanted())
+	if (!wantHit && !DamageKillHudNeedsCommonImpact() && !CfXhairWanted())
 		return CiTraceOutcome::Miss;
 
 	TraceResultPod tr{};
@@ -302,9 +298,6 @@ static CiTraceOutcome TryCiHitTrace(const CiImpact& sample, bool& headHit, bool 
 		return CiTraceOutcome::Miss;
 	}
 
-	if (wantDiss)
-		DissCiHurtNote(idx, tr.ent);
-
 	// Witch hit+dmg owned by checkpoint damage when the field resolved.
 	const bool isWitch = IsWitchClass(cn);
 	if (ListenDamageSourceAvailable(isWitch ? ListenDamageSource::Witch : ListenDamageSource::Common))
@@ -329,7 +322,6 @@ static void RunDeferredCiTrace() {
 	const bool remote = !ListenIsHost();
 	const DWORD now = GetTickCount();
 	const bool wantHit = g_hitDetectArmed.load() && HitModeCiAllowed();
-	const bool wantDiss = DissCiWanted();
 	const bool wantDamage = DamageKillHudNeedsCommonImpact();
 	const bool suppressed = now < g_suppressCommonHitUntil;
 	CiImpact batch[kCiBatchCapacity];
@@ -338,7 +330,7 @@ static void RunDeferredCiTrace() {
 	EnterCriticalSection(&g_fxHpCs);
 	const unsigned epoch = g_feedbackQueueEpoch.load(std::memory_order_relaxed);
 	if (!g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()
-		|| ((!wantHit || suppressed) && !wantDiss && !wantDamage && !CfXhairWanted())) {
+		|| ((!wantHit || suppressed) && !wantDamage && !CfXhairWanted())) {
 		ClearCiImpactsLocked();
 	} else {
 		// Retain fresh remote samples across the existing 40 ms throttle. Keep
@@ -1274,7 +1266,7 @@ void HitFeedbackOnBulletImpact(void* ev) {
 	if (uid <= 0 || g_localUserId <= 0 || uid != g_localUserId)
 		return;
 	if (!NeedGunHitAttribution() && !g_optClientInfectedHp && !g_optClientDmgNum
-		&& !DissCiWanted() && !DamageKillHudNeedsCommonImpact())
+		&& !DamageKillHudNeedsCommonImpact())
 		return;
 
 	DWORD now = GetTickCount();
@@ -1288,8 +1280,8 @@ void HitFeedbackOnBulletImpact(void* ev) {
 	memcpy(g_lastImpactPos, point, sizeof(point));
 	g_haveImpactPos = true;
 	g_lastLocalGunImpactAt.store(now, std::memory_order_relaxed);
-	// Keep the dissolve/3D path even when hit feedback is off or suppressed.
-	if (!g_optPauseSampling && (DissCiWanted() || DamageKillHudNeedsCommonImpact() || CfXhairWanted()
+	// Keep the 3D path even when hit feedback is off or suppressed.
+	if (!g_optPauseSampling && (DamageKillHudNeedsCommonImpact() || CfXhairWanted()
 		|| (HitModeCiAllowed() && g_hitDetectArmed.load() && now >= g_suppressCommonHitUntil
 			&& !g_pendingCommonHit)))
 		QueueCiImpactLocked(point, now, !ListenIsHost());
@@ -1320,9 +1312,7 @@ void HitFeedbackOnKill(void* ev, bool specialInfected) {
 	if (!blast) CfXhairNoteHit();
 	g_pendingCommonHit = false;
 	g_pendingCommonHitAt = 0;
-	// Keep the last bullet Trace armed for dissolve. One-shot CI kills otherwise lose
-	// the only DissCiHurtNote chance when this clears before Paint runs the Trace.
-	if (!DissCiWanted() && !DamageKillHudNeedsCommonImpact())
+	if (!DamageKillHudNeedsCommonImpact())
 		HitFeedbackClearDeferredCiImpacts();
 	g_suppressCommonHitUntil = GetTickCount() + 400;
 	if (specialInfected)

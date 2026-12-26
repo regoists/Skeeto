@@ -19,7 +19,18 @@ struct KillFeedRow {
     unsigned streakId;
     DWORD born, chargeBorn;
     bool envOnly, localAtk, hs, chargeBreak, hunterAirshot, jockeyAirshot;
+    int witchWeaponUid;
+    bool pendingBotAttacker, pendingBotVictim;
+    wchar_t atk[20], vic[20];
 };
+static int nameLookups;
+static bool BotNameCopyDisplayForUser(int uid, wchar_t* out, int cap) {
+    ++nameLookups;
+    if (uid != 8) return false;
+    wcscpy_s(out, cap, L"Custom");
+    return true;
+}
+static void KillFeedResolveWitchWeapon(KillFeedRow&) { assert(false); }
 struct KillFeedStreak {
     int uid, count; unsigned id; DWORD lastKill, comicBorn, stoppedAt; bool stopped;
 };
@@ -61,6 +72,20 @@ bool WorldNoticeChargeWindow(int) { return true; }
 
 CASES = r"""
 int main() {
+    wchar_t label[20]{};
+    KillFeedCopyUtf8(label, 20, "1234567890123456789012345678901");
+    assert(!wcscmp(label, L"1234567890123456789"));
+    KillFeedCopyUtf8(label, 20, u8"123456789012345678\U0001F680");
+    assert(!wcscmp(label, L"123456789012345678"));
+    KillFeedCopyUtf8(label, 20, u8"玩家");
+    assert(!wcscmp(label, L"玩家"));
+    KillFeedRow bots{};
+    bots.atkUid = 8; bots.vicUid = 30;
+    wcscpy_s(bots.vic, L"Original");
+    bots.pendingBotAttacker = bots.pendingBotVictim = true;
+    KillFeedResolvePaintFields(bots);
+    KillFeedResolvePaintFields(bots);
+    assert(nameLookups == 2 && !wcscmp(bots.atk, L"Custom") && !wcscmp(bots.vic, L"Original"));
     assert(!g_killFeedCs2ModIcons); // missing key keeps the original atlas
     KillFeedSettingsLoad("killfeed_cs2_mod_icons", "1");
     assert(g_killFeedCs2ModIcons && g_killFeedIconStyle == 1);
@@ -180,7 +205,7 @@ int main() {
 def main():
     path = ROOT / "src/skeeto/core/killfeed/skeeto_killfeed_mod.cpp"
     source = path.read_text(encoding="utf-8-sig")
-    names = (r"static int KillFeedWepFromName", r"static bool KillFeedSurvivorKill",
+    names = (r"^void KillFeedCopyUtf8", r"static void KillFeedResolvePaintFields", r"static int KillFeedWepFromName", r"static bool KillFeedSurvivorKill",
              r"static bool KillFeedGoldWeapon", r"static bool KillFeedIsHunterHeadRow",
              r"static bool KillFeedIsJockeyHeadRow", r"static void KillFeedCreditStreak",
              r"static void KillFeedApplyGoldPending", r"void KillFeedMarkChargeBreak",

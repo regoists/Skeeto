@@ -1,10 +1,10 @@
+#include "hud/shared/skeeto_hud_finish.h"
 #include "hud/satellite/skeeto_fire_gate_hud.h"
 #include "settings/skeeto_settings_save_schedule.h"
 #include "hud/satellite/skeeto_fire_gate_hud_bus_externs.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "bus/skeeto_host.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
-#include <cmath>
 
 bool g_optFireGateHud = false;
 bool g_fireGateHudReload=true,g_fireGateHudFire=true;
@@ -38,19 +38,6 @@ void FireGateHudNudgeScreen(int dx, int dy) {
 static bool FireGateHudSample(bool* reloadOut, float* fireRemainOut, float* reloadFracOut) {
 	return ReloadProgressSample(reloadOut, reloadFracOut, fireRemainOut);
 }
-
-static float FireGateHudArcBiasRad() {
-	// Bottom arc: 0.15π..0.85π (bulge down). Rotate for top/left/right.
-	const float pi = 3.14159265f;
-	switch (g_fireGateHudSide) {
-	case 1: return pi;           // top — bulge up
-	case 2: return pi * 0.5f;    // left
-	case 3: return -pi * 0.5f;   // right
-	default: return 0.f;         // bottom (default)
-	}
-}
-
-
 
 void FireGateHudPaint() {
 	if(!g_fireGateHudReload && !g_fireGateHudFire)return;
@@ -89,41 +76,13 @@ void FireGateHudPaint() {
 	const int cx = sw / 2 + g_fireGateHudOffX;
 	const int cy = sh / 2 + g_fireGateHudOffY;
 	const int R = g_fireGateHudSize;
-	const float pi = 3.14159265f;
-	const float bias = FireGateHudArcBiasRad();
-	const float aStart = pi * 0.15f + bias;
-	const float aEnd = pi * 0.85f + bias;
-
-	// Track (idle rail)
-	if(g_fireGateHudReload)SurfDrawArc(cx, cy, R, aStart, aEnd, 24, 40, 50, 70, 90);
-	if(g_fireGateHudFire)SurfDrawArc(cx, cy, R - 6, aStart, aEnd, 20, 30, 40, 55, 70);
-
-	// This is the only in-game reload arc; the separate reload-ring overlay has its own switch.
-	if (reloading) {
-		const float aFill = aStart + (aEnd - aStart) * reloadFrac;
-		SurfDrawArc(cx, cy, R, aStart, aFill, 28, 180, 90, 255, 230);
-		SurfDrawArc(cx, cy, R - 1, aStart, aFill, 28, 220, 160, 255, 120);
-		// Tick marks at ends
-		const int tx0 = cx + (int)(cosf(aStart) * (R + 4));
-		const int ty0 = cy + (int)(sinf(aStart) * (R + 4));
-		const int tx1 = cx + (int)(cosf(aFill) * (R + 4));
-		const int ty1 = cy + (int)(sinf(aFill) * (R + 4));
-		SurfColor(200, 140, 255, 255);
-		SurfFill(tx0 - 1, ty0 - 1, tx0 + 2, ty0 + 2);
-		SurfFill(tx1 - 1, ty1 - 1, tx1 + 2, ty1 + 2);
-	}
-
-	if (fireRem > 0.04f) {
-		float f = fireRem / 0.85f;
-		if (f > 1.f) f = 1.f;
-		const float aFill = aStart + (aEnd - aStart) * (1.f - f);
-		SurfDrawArc(cx, cy, R - 7, aFill, aEnd, 22, 80, 230, 180, 220);
-	}
-
-	if (preview) {
-		SurfColor(180, 120, 255, 140);
-		SurfOutline(cx - R - 8, cy - 8, cx + R + 8, cy + R + 8);
+	// Match the original turn direction and timing. Keep the tracks distinct
+	// at the smallest radius and preserve the reticle's open center.
+	const int side = g_fireGateHudSide;
+	if (g_fireGateHudReload)
+		skfinish::Arc(cx, cy, R, side, reloading ? reloadFrac : 0.f, false, RGB(213, 139, 255));
+	if (g_fireGateHudFire) {
+		const float edge = fireRem > .04f ? 1.f - fireRem / .85f : 1.f;
+		skfinish::Arc(cx, cy, skfinish::InnerArcRadius(R), side, edge, true, RGB(98, 240, 191));
 	}
 }
-
-// =============================================================================

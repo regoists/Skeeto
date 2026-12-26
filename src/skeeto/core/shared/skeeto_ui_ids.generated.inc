@@ -1375,6 +1375,8 @@
     DissolveHintMats,
     DissolveHintMutex,
     DissolveHintServerClear,
+    DissolveStatus,
+    DissolveParticlesOff,
     DissolveHintBackend,
     DissolvePageNext,
     DissolveSetupTitle,

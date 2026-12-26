@@ -1,4 +1,5 @@
 #include "tab/skeeto_tab_board.h"
+#include "tab/skeeto_panel_text_fit.h"
 #include "killfeed/skeeto_killfeed_types.h"
 #include "chapstats/skeeto_checkpoint_stats.h"
 #include "menu/shell/skeeto_menu_pages.h"
@@ -255,7 +256,7 @@ static void TabBoardGather() {
 			if (!TabSurvQualify(i, e, pi, &prop, &deadObs)) continue;
 			TeamHudSlot s{};
 			// TAB checks the idle owner against the current scoreboard roster.
-			TeamHudFillSlot(s, e, i, (prop >= 0 && prop < kTeamHudCharMax) ? prop : 0, r.local, false);
+			TeamHudFillSlot(s, e, i, prop, r.local, false, &pi);
 			int v = 0;
 			const bool prDead = pr && TabPrRead(pr, TabPrField::Alive, i, &v) && v == 0;
 			const bool dead = s.dead || deadObs || prDead;
@@ -492,20 +493,6 @@ static int TbBadge(int x, int cy, int h, int padX, const wchar_t* t, int br, int
 	return w;
 }
 
-static void TbFitName(TabBoardRow& r, unsigned long font, int maxW) {
-	wcsncpy(r.fit, r.display[0] ? r.display : r.name, 47);
-	r.fit[47] = 0;
-	if (!font || maxW <= 0) return;
-	if (SurfTextWFont(font, r.fit) <= maxW) return;
-	int n = (int)wcslen(r.fit);
-	while (n > 1) {
-		--n;
-		r.fit[n] = L'.';
-		r.fit[n + 1] = 0;
-		if (SurfTextWFont(font, r.fit) <= maxW) return;
-	}
-}
-
 const wchar_t* TabCharTag(int ch) {
 	static const wchar_t* k[] = { L"Ni", L"Ro", L"Co", L"El", L"Bi", L"Zo", L"Fr", L"Lo" };
 	return (ch >= 0 && ch < 8) ? k[ch] : L"?";
@@ -676,7 +663,7 @@ void TabBoardDraw(bool preview, bool quiet) {
 		wchar_t stemW[80]{};
 		MultiByteToWideChar(CP_ACP, 0, stem, -1, stemW, 80);
 		stemW[79] = 0;
-		wchar_t title[128]{};
+		wchar_t title[128 + 52]{}; // up to 127 title characters plus a chapter suffix
 		wcsncpy(title, readableName ? readableName : (stemW[0] ? stemW : L"Left 4 Dead 2"), 127);
 		wchar_t sub[192]{};
 		wchar_t chapW[48]{};
@@ -694,6 +681,7 @@ void TabBoardDraw(bool preview, bool quiet) {
 		swprintf_s(sub, 192, L"%s%s%s%s%s", detail,
 			detail[0] && mode ? L" / " : L"", mode ? mode : L"",
 			diff && (detail[0] || mode) ? L" / " : L"", diff ? diff : L"");
+		panel_text::Fit(sub, W - U(40), g_tbFontSmall);
 		TbText(g_tbFontSmall, x0 + U(20), y0 + U(44), g_tbPxSmall, cMuted, sub);
 
 		int xr = x1 - U(18);
@@ -724,15 +712,7 @@ void TabBoardDraw(bool preview, bool quiet) {
 		const unsigned long titleFont = g_tbFontTitle ? g_tbFontTitle : g_tbFontName;
 		wchar_t suffix[52]{}; if (chapW[0]) swprintf_s(suffix, L"  %s", chapW);
 		const int available = xr - U(12) - (x0 + U(20)) - SurfTextWFont(titleFont, suffix);
-		int lo = 0, hi = (int)wcslen(title);
-		if (SurfTextWFont(titleFont, title) > available) {
-		while (lo < hi) {
-			const int mid = (lo + hi + 1) / 2; const wchar_t saved = title[mid]; title[mid] = 0;
-			const bool fits = SurfTextWFont(titleFont, title) <= available; title[mid] = saved;
-			if (fits) lo = mid; else hi = mid - 1;
-		}
-		title[lo] = 0;
-		}
+		panel_text::Fit(title, available, titleFont);
 		wcscat_s(title, suffix);
 		TbText(titleFont, x0 + U(20), y0 + U(22), g_tbPxTitle, cText, title);
 	}
@@ -741,7 +721,7 @@ void TabBoardDraw(bool preview, bool quiet) {
 	if (g_tbFitGen != g_tbGatherGen) {
 		g_tbFitGen = g_tbGatherGen;
 		for (int i = 0; i < g_tbRowN; ++i)
-			TbFitName(g_tbRows[i], g_tbFontName, U(kTbWName));
+			panel_text::Player(g_tbRows[i].fit, g_tbRows[i].name, g_tbRows[i].display, U(kTbWName), g_tbFontName);
 	}
 
 	const int rowH = U(rowD);
@@ -797,12 +777,7 @@ void TabBoardDraw(bool preview, bool quiet) {
 		wchar_t line[260]{};
 		swprintf_s(line, 260, L"%s%s", UiText(UiId::TabBoardSpecPrefix, L"旁观："), g_tbSpec);
 		const int maxW = W - U(40);
-		int n = (int)wcslen(line);
-		while (n > 2 && SurfTextWFont(g_tbFontSmall, line) > maxW) {
-			--n;
-			line[n] = L'.';
-			line[n + 1] = 0;
-		}
+		panel_text::Fit(line, maxW, g_tbFontSmall);
 		TbText(g_tbFontSmall, x0 + U(20), cy, g_tbPxSmall, cMuted, line);
 		y += U(kTbSpecH);
 	};
@@ -873,7 +848,7 @@ void TabBoardDraw(bool preview, bool quiet) {
 		{
 			COLORREF nc = r.local ? RGB(255, 226, 168) : (r.bot ? RGB(186, 194, 208) : cText);
 			if (dim && detail) nc = cDim;
-			TbText(g_tbFontName, x0 + U(kTbXName), cy, g_tbPxName, nc, r.fit[0] ? r.fit : r.name);
+			TbText(g_tbFontName, x0 + U(kTbXName), cy, g_tbPxName, nc, r.fit);
 		}
 		// Downs this life: one amber pip after the first down; none at 0 and none once
 		// black-and-white (the B&W badge says it).

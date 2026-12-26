@@ -2,7 +2,9 @@
 #include "shared/skeeto_animation_clock.h"
 #include "hud/ammo/skeeto_overlay_frame.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "hud/shared/skeeto_hud_finish.h"
 #include "shared/skeeto_ui_text.h"
+#include "clientux/system/skeeto_bot_names.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "menu/shell/skeeto_menu_page_ids.h"
 #include "hud/team/skeeto_team_hud_icons.h"
@@ -210,28 +212,26 @@ void ItemHudPaint() {
 	int x = 0, y = 0;
 	HudFinalizePos(&g_itemHudAbs, &g_itemHudOffX, &g_itemHudOffY, g_itemHudAlign,
 		sw, sh, panelW, panelH, &x, &y);
-	HudPanelShadow(x, y, panelW, panelH);
-	HudGlassBody(x, y, panelW, panelH);
-	const COLORREF accents[3] = { RGB(255, 166, 62), RGB(86, 220, 178), RGB(115, 190, 255) };
+	const COLORREF accents[3] = { RGB(255, 185, 86), RGB(92, 231, 193), RGB(125, 196, 255) };
 	for (int i = 0; i < 3; ++i) {
 		const int cy = y + pad + i * (cell + gap);
-		const COLORREF c = accents[i];
-		SurfColor(255, 255, 255, items[i] ? 18 : 8);
-		SurfFill(x + pad, cy, x + pad + cell, cy + cell);
-		SurfColor(GetRValue(c), GetGValue(c), GetBValue(c), items[i] ? 210 : 65);
-		SurfFill(x + pad, cy, x + pad + HudScalePx(2, sc), cy + cell);
-		SurfOutline(x + pad, cy, x + pad + cell, cy + cell);
+		const COLORREF c = items[i] ? accents[i] : RGB(122, 143, 160);
+		skfinish::Plate(x, cy, panelW, cell, c, items[i] ? 102 : 66);
+		const int mid = cy + cell / 2;
+		// Small edge marks distinguish the three inventory slots even when empty.
+		SurfColor(GetRValue(c), GetGValue(c), GetBValue(c), items[i] ? 215 : 125);
+		for (int k = 0; k <= i; ++k) {
+			const int tick = mid + (2 * k - i) * gap / 2;
+			SurfFill(x + panelW - pad, tick, x + panelW - pad / 2, tick + HudScalePx(2, sc));
+		}
 		if (items[i]) {
-			const int ix = x + pad + (cell - icon) / 2;
+			const int ix = x + (panelW - icon) / 2;
 			const int iy = cy + (cell - icon) / 2;
 			TeamHudDrawIconEx(ix, iy, icon, icon, items[i], nullptr, false, false);
 		} else {
-			const int mid = cy + cell / 2;
-			SurfColor(150, 160, 170, 80);
-			SurfFill(x + pad + cell / 3, mid, x + pad + cell * 2 / 3, mid + 1);
+			SurfFill(x + panelW / 2 - pad, mid, x + panelW / 2 + pad, mid + 1);
 		}
 	}
-	HudCornerBrackets(x, y, panelW, panelH, HudScalePx(8, sc), RGB(110, 220, 205), preview ? 200 : 105);
 }
 
 void DirectorHudPaint() {
@@ -242,7 +242,6 @@ void DirectorHudPaint() {
 	if (!g_engine || !EngInGame() || EngDrawingLoading()) return;
 	if (!MenuEnsureSurf()) return;
 	TeamHudEnsureFonts();
-	SurfEnsureSpeedTimerFonts();
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh)) return;
 
@@ -271,72 +270,63 @@ void DirectorHudPaint() {
 		for (int i = 0; i < n; ++i) cols[i] = nullptr;
 	}
 	const int sc = g_dirHudScale;
-	const int colW = HudScalePx(54, sc);
-	const int barH = HudScalePx(92, sc);
-	const int face = HudScalePx(36, sc);
-	const int pad = HudScalePx(12, sc);
-	const int headerH = HudScalePx(22, sc);
-	const int headerGap = HudScalePx(9, sc);
-	const int panelW = n * colW + pad * 2;
-	const int panelH = pad + headerH + headerGap + barH + HudScalePx(8, sc) + face + HudScalePx(28, sc);
+	const int colW = HudScalePx(52, sc), face = HudScalePx(36, sc);
+	const int barH = HudScalePx(68, sc), barW = HudScalePx(16, sc);
+	const int pad = HudScalePx(10, sc), gap = HudScalePx(6, sc);
+	const int fontH = (std::max)(kSurfOwnedFontMinPx, HudScalePx(16, sc));
+	static SurfOwnedHudFont phaseSlot;
+	const auto font = HudAcquireLayoutFont(fontH, phaseSlot, 700);
+	int tempo = 0;
+	const bool haveTempo = DirectorTempoRead(&tempo) || preview;
+	const wchar_t* mood = haveTempo ? DirectorTempoName(tempo) : nullptr;
+	const int moodW = font && mood ? SurfTextWFont(font, mood) : 0;
+	const int headerH = moodW ? fontH + pad : 0;
+	const int panelW = 2 * pad + (moodW > n * colW ? moodW : n * colW);
+	const int panelH = 2 * pad + headerH + fontH + gap + barH + gap + face;
 	int x = 0, y = 0;
 	HudFinalizePos(&g_dirHudAbs, &g_dirHudX, &g_dirHudY, 4, sw, sh, panelW, panelH, &x, &y);
-
-	const COLORREF accent = RGB(80, 210, 230);
-	HudPanelShadow(x, y, panelW, panelH);
-	HudGlassBody(x, y, panelW, panelH);
-	HudTopAccent(x, y, panelW, accent, 2);
-	HudCornerBrackets(x, y, panelW, panelH, HudScalePx(10, sc), accent, preview ? 200 : 110);
-
-	if (g_hudSubFont) {
-		int tempo = 0;
-		bool haveTempo = DirectorTempoRead(&tempo);
-		if (preview && !haveTempo) {
-			haveTempo = true;
-			tempo = 0;
+	const COLORREF accent = haveTempo ? DirectorTempoColor(tempo) : RGB(113, 213, 231);
+	skfinish::Plate(x, y, panelW, panelH, accent, 104);
+	if (moodW) {
+		const int side = (panelW - moodW) / 2;
+		SurfTextAt(font, x + side, y + pad, RGB(244, 241, 232), mood);
+		if (side > 2 * pad) {
+			const int mid = y + pad + fontH / 2;
+			SurfColor(GetRValue(accent), GetGValue(accent), GetBValue(accent), 215);
+			SurfFill(x + pad, mid, x + side - gap, mid + 1);
+			SurfFill(x + panelW - side + gap, mid, x + panelW - pad, mid + 1);
 		}
-		const wchar_t* mood = haveTempo ? DirectorTempoName(tempo) : nullptr;
-		if (mood && mood[0])
-			HudTagPill(x + pad, y + pad + 2, g_hudSubFont, mood, RGB(255, 244, 236), DirectorTempoColor(tempo));
 	}
-
-	const int barTop = y + pad + headerH + headerGap;
+	const int digitY = y + pad + headerH, barY = digitY + fontH + gap;
 	for (int c = 0; c < n; ++c) {
 		const TeamHudSlot* sp = cols[c];
-		const TeamHudSlot& s = sp ? *sp : g_teamHudSlots[c];
-		const int cx = x + pad + c * colW;
-		const int barX = cx + HudScalePx(12, sc);
-		const int barW = HudScalePx(26, sc);
-		const int barY = barTop;
-		SurfColor(6, 8, 12, 220);
-		SurfFill(barX, barY, barX + barW, barY + barH);
-		SurfColor(255, 255, 255, 30);
-		SurfOutline(barX, barY, barX + barW, barY + barH);
-		const int y50 = barY + barH - barH * 50 / 100;
-		const int y85 = barY + barH - barH * 85 / 100;
-		SurfColor(255, 255, 255, 40);
-		SurfFill(barX, y50, barX + barW, y50 + 1);
-		SurfFill(barX, y85, barX + barW, y85 + 1);
-		int h = (sp && sp->present) ? (sp->intensity * barH / 100) : (preview ? (40 + c * 12) * barH / 100 : 0);
-		if (h < 0) h = 0;
-		if (h > barH) h = barH;
-		int iv = (sp && sp->present) ? sp->intensity : (preview ? (40 + c * 12) : 0);
+		const int cx = x + (panelW - n * colW) / 2 + c * colW;
+		const int barX = cx + (colW - barW) / 2;
+		const int iv = sp ? sp->intensity : preview ? 40 + c * 12 : 0;
 		int cr = 80, cg = 220, cb = 120;
 		HudIntensityColor(iv, &cr, &cg, &cb);
+		const int h = iv <= 0 ? 0 : iv >= 100 ? barH : iv * barH / 100;
+		SurfColor(5, 13, 24, 182);
+		SurfFill(barX, barY, barX + barW, barY + barH);
 		if (h > 0) {
-			SurfColor(cr, cg, cb, 240);
-			SurfFill(barX + 1, barY + barH - h, barX + barW - 1, barY + barH - 1);
-			SurfColor(255, 255, 255, 50);
-			SurfFill(barX + 2, barY + barH - h, barX + barW - 2, barY + barH - h + 1);
+			const int fillY = barY + barH - h;
+			SurfColor(cr, cg, cb, 202);
+			SurfFill(barX, fillY, barX + barW, barY + barH);
+			SurfColor(250, 255, 252, 190);
+			SurfFill(barX, fillY, barX + barW, fillY + 1);
 		}
-		wchar_t ivBuf[8]{};
-		swprintf_s(ivBuf, 8, L"%d", iv);
-		if (g_hudSubFont) {
-			const int iw = SurfTextWFont(g_hudSubFont, ivBuf);
-			SurfTextAt(g_hudSubFont, barX + (barW - iw) / 2, barY - HudScalePx(14, sc), RGB(cr, cg, cb), ivBuf);
-		}
+		const int y50 = barY + barH / 2, y85 = barY + barH * 15 / 100;
+		SurfColor(194, 218, 236, 154);
+		SurfFill(barX - gap, y50, barX - 1, y50 + 1);
+		SurfColor(255, 161, 103, 218);
+		SurfFill(barX - gap, y85, barX - 1, y85 + 1);
+		wchar_t value[12]{};
+		swprintf_s(value, L"%d", iv);
+		const COLORREF ink = RGB(cr, cg, cb);
+		if (!skfinish::Digits(cx + (colW - skfinish::DigitsWidth(fontH, value)) / 2, digitY, fontH, ink, value) && font)
+			SurfTextAt(font, cx + (colW - SurfTextWFont(font, value)) / 2, digitY, ink, value);
 		const int fx = cx + (colW - face) / 2;
-		const int fy = barY + barH + HudScalePx(8, sc);
+		const int fy = barY + barH + gap;
 		const bool present = sp && sp->present;
 		const bool dead = present && sp->dead;
 		const int idFace = TeamHudBindPlayerFace(present ? sp->steamAccount : 0,
@@ -379,19 +369,10 @@ void WitchStartleFillName(int entIdx, void* e, wchar_t* out, int cap) {
 		if (PtrCommitted(pc) && *pc >= 0 && *pc <= 7)
 			character = *pc;
 	}
-	// L4D1 survivors reuse the raw 0..3 values used by the L4D2 cast. Resolve
-	// the generation from this survivor's model/name before selecting a custom
-	// BOT name; this is one event entity lookup and does not add a scan.
-	character = TeamHudResolveProp(entIdx, e, character);
 	PlayerInfo pi{};
 	const bool havePi = entIdx > 0 && EngPlayerInfo(entIdx, &pi);
-	if (havePi && PlayerInfoIsBot(pi) && g_optClientBotNames
-		&& character >= 0 && character < kBotNameCount
-		&& g_clientBotNames[character][0]) {
-		wcsncpy(out, g_clientBotNames[character], cap - 1);
-		out[cap - 1] = 0;
-		return;
-	}
+	character = TeamHudResolveAvatarProp(e, character, havePi ? &pi : nullptr);
+	if (havePi && BotNameCopyForRole(character, pi, out, cap)) return;
 	if (havePi && pi.name[0]) {
 		MultiByteToWideChar(CP_UTF8, 0, pi.name, -1, out, cap);
 		out[cap - 1] = 0;
@@ -463,43 +444,17 @@ void WitchStartleHudPaint() {
 	int x = 0, y = 0;
 	HudFinalizePos(&g_witchStartleHudAbs, &g_witchStartleHudOffX, &g_witchStartleHudOffY,
 		g_witchStartleHudAlign, sw, sh, panelW, panelH, &x, &y);
-	const COLORREF accent = RGB(255, 72, 58);
-	HudPanelShadow(x, y, panelW, panelH);
-	SurfColor(12, 8, 10, alpha * 118 / 255);
-	SurfFill(x, y, x + panelW, y + panelH);
-	SurfColor(255, 255, 255, alpha * 16 / 255);
-	SurfFill(x + stripe + 1, y + 1, x + panelW - 1, y + 2);
-	SurfColor(255, 72, 58, alpha * 235 / 255);
-	SurfFill(x, y, x + stripe, y + panelH);
-	HudCornerBrackets(x, y, panelW, panelH, 8, accent, preview ? alpha * 190 / 255 : alpha * 150 / 255);
-
-	const int icx = x + stripe + padX + icon / 2;
-	const int icy = y + panelH / 2;
-	const int ih = icon, iHalf = icon / 2;
-	for (int iy = 0; iy < ih; ++iy) {
-		const int span = (iHalf * iy + ih / 2) / ih;
-		SurfColor(255, 56, 48, alpha);
-		SurfFill(icx - span, icy - ih / 2 + iy, icx + span + 1, icy - ih / 2 + iy + 1);
-	}
-	SurfColor(18, 6, 6, alpha);
-	for (int iy = 3; iy < ih - 3; ++iy) {
-		int span = (iHalf * iy + ih / 2) / ih - 2;
-		if (span < 1) continue;
-		SurfFill(icx - span, icy - ih / 2 + iy, icx + span + 1, icy - ih / 2 + iy + 1);
-	}
-	WorldNoticeThickLine(icx - 5, icy - 1, icx + 6, icy + 5, 2, 236, 228, 214, alpha);
-	WorldNoticeThickLine(icx - 6, icy + 2, icx + 5, icy + 8, 2, 236, 228, 214, alpha);
-	SurfColor(255, 236, 220, alpha);
-	SurfFill(icx - 1, icy - ih / 2 + 4, icx + 2, icy - ih / 2 + 10);
-	SurfFill(icx - 1, icy - ih / 2 + 12, icx + 2, icy - ih / 2 + 14);
-
-	const int tx = x + stripe + padX + icon + padX;
-	const int ty = y + (panelH - textH) / 2;
-	SurfTextAt(g_witchStartleFontId, tx, ty, RGB(255, 232, 224), text);
-	if (preview) {
-		SurfColor(255, 72, 58, alpha * 130 / 255);
-		SurfOutline(x, y, x + panelW, y + panelH);
-	}
+	const COLORREF accent = RGB(255, 117, 151);
+	skfinish::Plate(x, y, panelW, panelH, accent, alpha * 108 / 255);
+	const int ix = x + stripe + padX, iy = y + (panelH - icon) / 2;
+	const int center = ix + icon / 2;
+	SurfColor(255, 94, 132, alpha * 90 / 255);
+	SurfFill(ix, iy, ix + icon, iy + icon);
+	SurfColor(255, 224, 224, alpha);
+	SurfFill(center - stripe / 2, iy + icon / 6, center + (stripe + 1) / 2, iy + icon * 3 / 5);
+	SurfFill(center - stripe / 2, iy + icon * 7 / 10, center + (stripe + 1) / 2, iy + icon * 7 / 8);
+	const int tx = ix + icon + padX;
+	SurfTextAt(g_witchStartleFontId, tx, y + (panelH - textH) / 2, RGB(255, 232, 224), text);
 }
 
 void WitchStartleOnEvent(void* ev) {

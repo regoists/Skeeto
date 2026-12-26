@@ -1,5 +1,8 @@
+#include "clientux/system/skeeto_bot_names.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "hud/shared/skeeto_hud_finish.h"
 #include "shared/skeeto_animation_clock.h"
+#include "hud/skeeto_infected_portrait.h"
 #include "clientux/combat/skeeto_damage_kill_hud.h"
 #include "hud/ammo/skeeto_overlay_frame.h"
 #include "shared/skeeto_ui_text.h"
@@ -8,6 +11,7 @@
 #include "clientux/listen/skeeto_listen_local_externs.h"
 #include "clientux/combat/skeeto_si_health.h"
 #include "clientux/combat/skeeto_hit_feedback.h"
+#include <algorithm>
 #include <climits>
 #include "settings/skeeto_cap_hud_settings.h"
 #include "hud/satellite/skeeto_satellite_hud_entity.h"
@@ -131,12 +135,7 @@ void DamageSourceHudClear() {
 
 static void DamageSourceHudResolveName(int attackerEnt, wchar_t* out, size_t cap) {
 	if (!out || cap <= 0) return;
-	out[0] = 0;
-	if (attackerEnt > 0 && attackerEnt <= 64) {
-		PlayerInfo pi{};
-		if (EngPlayerInfo(attackerEnt, &pi) && pi.name[0])
-			MultiByteToWideChar(CP_UTF8, 0, pi.name, -1, out, (int)cap);
-	}
+	NewHudPlayerName(attackerEnt, out, (int)cap);
 	if (out[0]) return;
 	const char* className = attackerEnt > 0 && attackerEnt < 2048
 		? EntNetClassName(attackerEnt) : nullptr;
@@ -196,6 +195,8 @@ void DamageSourceHudOnEvent(int attackerEnt, int damage) {
 	row.until = now + 3000u;
 }
 
+static void FitCombatLabel(unsigned long font, wchar_t* name, int budget);
+
 void DamageSourceHudPaint() {
 	// Demo rows for own page AND peer layout preview (see HudLayoutSubPage rules).
 	const bool preview = HudMenuPage(kMenuPageDamageSourceHud)
@@ -208,9 +209,9 @@ void DamageSourceHudPaint() {
 	if (!MenuEnsureSurf()) return;
 	DamageSourceHudClamp();
 	const int sc = g_damageSourceHudScale;
-	const int fontPx = HudScalePx(g_damageSourceHudFont, sc);
-	const unsigned long font = HudAcquireLayoutFont(fontPx, damageSourceHudFontSlot, 750);
+	const unsigned long font = HudAcquireLayoutFont(HudScalePx(g_damageSourceHudFont, sc), damageSourceHudFontSlot, 750);
 	if (!font) return;
+	const int fontPx = damageSourceHudFontSlot.linePx;
 	const DWORD now = GetTickCount();
 	DamageSourceHudRow previewRow{};
 	if (preview) {
@@ -231,16 +232,14 @@ void DamageSourceHudPaint() {
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh)) return;
 	const int padX = HudScalePx(12, sc), padY = HudScalePx(8, sc);
-	const int textW = HudScalePx(260, sc);
+	const int textW = (std::max)(HudScalePx(260, sc), 10 * fontPx);
 	const int titleH = fontPx + HudScalePx(5, sc), rowH = fontPx + HudScalePx(6, sc);
 	const int panelW = padX * 2 + textW, panelH = padY * 2 + titleH + 4 + count * rowH;
 	int x = 0, y = 0;
 	HudFinalizePos(&g_damageSourceHudAbs, &g_damageSourceHudOffX, &g_damageSourceHudOffY,
 		g_damageSourceHudAlign, sw, sh, panelW, panelH, &x, &y);
 	const COLORREF accent = RGB(255, 76, 66);
-	HudPanelShadow(x, y, panelW, panelH);
-	HudGlassBody(x, y, panelW, panelH);
-	HudCornerBrackets(x, y, panelW, panelH, 8, accent, preview ? 200 : 145);
+	skfinish::Plate(x, y, panelW, panelH, accent, 105);
 	const int tx = x + padX;
 	int ty = y + padY;
 	SurfTextAt(font, tx, ty, RGB(255, 145, 132), UiText(UiId::DamageSourceHudTitle, L"伤害来源"));
@@ -248,11 +247,13 @@ void DamageSourceHudPaint() {
 	for (int i = 0; i < (preview ? 1 : kDamageSourceHudMaxRows); ++i) {
 		const DamageSourceHudRow& row = rows[i];
 		if (!row.until) continue;
-		wchar_t line[80]{};
-		swprintf_s(line, _countof(line), UiText(UiId::DamageSourceHudRow, L"%s  -%d HP"), row.name, row.damage);
-		while (wcslen(line) > 3 && SurfTextWFont(font, line) > textW - HudScalePx(4, sc))
-			line[wcslen(line) - 1] = 0;
-		SurfTextAt(font, tx, ty, RGB(242, 244, 248), line);
+		wchar_t name[32]{}, damage[40]{};
+		wcsncpy_s(name, row.name, _TRUNCATE);
+		swprintf_s(damage, UiText(UiId::DamageSourceHudRow, L"%s  -%d HP"), L"", row.damage);
+		const int rightX = tx + textW - SurfTextWFont(font, damage);
+		FitCombatLabel(font, name, rightX - tx);
+		SurfTextAt(font, tx, ty, RGB(242, 244, 248), name);
+		SurfTextAt(font, rightX, ty, RGB(255, 132, 111), damage);
 		ty += rowH;
 	}
 }
@@ -291,6 +292,7 @@ void FriendlyFireHudClear() {
 }
 
 static bool FriendlyFireName(const PlayerInfo& player, wchar_t (&name)[32]) {
+	if (PlayerInfoIsBot(player) && BotNameCopyDisplayForUser(player.userid, name, _countof(name))) return true;
 	const int length = (int)strnlen_s(player.name, sizeof(player.name));
 	return length > 0 && length < 32 && MultiByteToWideChar(CP_UTF8, 0, player.name, length, name, 31) > 0;
 }
@@ -322,7 +324,8 @@ void FriendlyFireHudOnEvent(const PlayerInfo& attacker, const PlayerInfo& victim
 
 // Reserve the damage suffix and verb first. Short names donate their unused
 // space to the other player. Never cut a UTF-16 surrogate pair in half.
-static void FriendlyFireFitName(unsigned long font, wchar_t* name, int budget) {
+static void FitCombatLabel(unsigned long font, wchar_t* name, int budget) {
+	if (SurfTextWFont(font, name) <= budget) return;
 	int low = 0, high = (int)wcslen(name);
 	while (low < high) {
 		const int mid = (low + high + 1) / 2;
@@ -356,10 +359,10 @@ static void FriendlyFireFormatRow(const FriendlyFireHudRow& row, unsigned long f
 	if (peer) {
 		const int victimWidth = SurfTextWFont(font, victim);
 		const int attackerBudget = available - (victimWidth < available / 2 ? victimWidth : available / 2);
-		FriendlyFireFitName(font, attacker, attackerBudget);
+		FitCombatLabel(font, attacker, attackerBudget);
 		victimBudget -= SurfTextWFont(font, attacker);
 	}
-	FriendlyFireFitName(font, victim, victimBudget);
+	FitCombatLabel(font, victim, victimBudget);
 	formatLine(attacker, victim);
 }
 
@@ -375,9 +378,9 @@ void FriendlyFireHudPaint() {
 	if (!MenuEnsureSurf()) return;
 	FriendlyFireHudClamp();
 	const int sc = g_friendlyFireHudScale;
-	const int fontPx = HudScalePx(g_friendlyFireHudFont, sc);
-	const unsigned long font = HudAcquireLayoutFont(fontPx, friendlyFireHudFontSlot, 750);
+	const unsigned long font = HudAcquireLayoutFont(HudScalePx(g_friendlyFireHudFont, sc), friendlyFireHudFontSlot, 750);
 	if (!font) return;
+	const int fontPx = friendlyFireHudFontSlot.linePx;
 	const DWORD now = GetTickCount();
 	FriendlyFireHudRow previewRow{};
 	if (preview) {
@@ -398,7 +401,7 @@ void FriendlyFireHudPaint() {
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh)) return;
 	const int padX = HudScalePx(12, sc), padY = HudScalePx(8, sc);
-	const int preferred = HudScalePx(g_friendlyFireHudAll ? 390 : 300, sc);
+	const int preferred = (std::max)(HudScalePx(g_friendlyFireHudAll ? 390 : 300, sc), 15 * fontPx);
 	const int textW = preferred < sw - padX * 2 ? preferred : sw - padX * 2;
 	const int titleH = fontPx + HudScalePx(5, sc), rowH = fontPx + HudScalePx(6, sc);
 	const int panelW = padX * 2 + textW, panelH = padY * 2 + titleH + 4 + count * rowH;
@@ -406,9 +409,7 @@ void FriendlyFireHudPaint() {
 	HudFinalizePos(&g_friendlyFireHudAbs, &g_friendlyFireHudOffX, &g_friendlyFireHudOffY,
 		g_friendlyFireHudAlign, sw, sh, panelW, panelH, &x, &y);
 	const COLORREF accent = RGB(255, 190, 48);
-	HudPanelShadow(x, y, panelW, panelH);
-	HudGlassBody(x, y, panelW, panelH);
-	HudCornerBrackets(x, y, panelW, panelH, 8, accent, preview ? 210 : 155);
+	skfinish::Plate(x, y, panelW, panelH, accent, 105);
 	const int tx = x + padX;
 	int ty = y + padY;
 	SurfTextAt(font, tx, ty, RGB(255, 205, 88), UiText(UiId::FriendlyFireHudTitle, L"黑枪伤害提示"));
@@ -455,6 +456,14 @@ void CapHudEnsureFonts() {
 }
 
 
+static void AggressorPortrait(int x, int y, int size, int zombieClass) {
+	const int id = HudBindInfectedPortrait(zombieClass);
+	if (id >= 0) {
+		SurfColor(255, 233, 215, 250);
+		SurfDrawTextured(x, y, x + size, y + size, id);
+	} else skfinish::Icon(skfinish::Mark::Focus, x, y, size, RGB(255, 151, 118));
+}
+
 void CapHudPaint() {
 	const bool preview = HudMenuPage(23);
 	if (IdleSwapDeferEntityHud(preview)) return;
@@ -471,7 +480,7 @@ void CapHudPaint() {
 
 	const int sc = g_capHudSettings.scale;
 
-	struct Row { const TeamHudSlot* s; };
+	struct Row { const TeamHudSlot* s; const wchar_t* verb; };
 	Row rows[kTeamHudMax + 1]{};
 	int n = 0;
 	auto pushRow = [&](const TeamHudSlot& sl) {
@@ -488,10 +497,22 @@ void CapHudPaint() {
 	const int padX = HudScalePx(12, sc);
 	const int padY = HudScalePx(8, sc);
 	const int icon = HudScalePx(36, sc);
-	const int h1 = HudScalePx(g_capHudSettings.layoutFont, sc) + 2;
-	const int h2 = HudScalePx(HudSmLayoutBase(g_capHudSettings.layoutFont), sc) + 2;
-	const int rowH = (icon > h1 + h2 + HudScalePx(4, sc)) ? icon : (h1 + h2 + HudScalePx(4, sc));
-	const int innerW = HudScalePx(360, sc);
+	const int h1 = (std::max)(HudScalePx(g_capHudSettings.layoutFont, sc), g_capHudFontTall) + 2;
+	const int h2 = (std::max)(HudScalePx(HudSmLayoutBase(g_capHudSettings.layoutFont), sc), g_capHudFontSmTall) + 2;
+	const int rowH = (std::max)(icon, h1 + h2 + HudScalePx(4, sc));
+	static constexpr int kPreviewCaps[] = {
+		kTeamCapHunter, kTeamCapJockey, kTeamCapSmoker, kTeamCapChargerPummel
+	};
+	const int iconSpan = icon + padX;
+	int verbW = 0;
+	for (int r = 0; r < shown; ++r) {
+		const TeamHudSlot* s = rows[r].s;
+		rows[r].verb = fake ? TeamHudCapVerb(kPreviewCaps[r], false) : TeamHudCapVerb(s->cap, s->hanging);
+		if (g_capHudFontSmId) verbW = (std::max)(verbW, SurfTextWFont(g_capHudFontSmId, rows[r].verb));
+	}
+	// The survivor and the exact pin always take precedence over the extra portrait.
+	const int innerW = (std::max)(HudScalePx(360, sc), iconSpan + verbW);
+	const bool showAttacker = innerW >= 2 * iconSpan + verbW;
 	const int panelW = padX * 2 + innerW;
 	const int rowBoxH = rowH + padY * 2;
 	const int panelH = shown * rowBoxH + (shown - 1) * HudScalePx(8, sc);
@@ -503,55 +524,39 @@ void CapHudPaint() {
 
 	for (int r = 0; r < shown; ++r) {
 		int cap = kTeamCapHunter;
-		bool hanging = false;
 		wchar_t who[40]{};
-		wchar_t verb[40]{};
 		if (fake) {
-			static const int kPreviewCaps[4] = {
-				kTeamCapHunter, kTeamCapJockey, kTeamCapSmoker, kTeamCapChargerPummel
-			};
 			static const wchar_t* kPreviewNames[4] = { L"Ellis", L"Rochelle", L"Nick", L"Coach" };
 			cap = kPreviewCaps[r];
 			swprintf_s(who, 40, L"%s", kPreviewNames[r]);
-			wcsncpy(verb, TeamHudCapVerb(cap, false), 39);
-			verb[39] = 0;
-			hanging = false;
 		} else {
 			const TeamHudSlot& s = *rows[r].s;
 			cap = s.cap;
-			hanging = s.hanging;
 			StatusHudNameId(who, 40, s.name, s.userid, false);
-			wcsncpy(verb, TeamHudCapVerb(s.cap, s.hanging), 39);
-			verb[39] = 0;
 		}
 		const COLORREF cc = CapHudColor(cap);
-		const int rowX = x;
-		const int rowY = ty - padY;
-		const int rowW = panelW;
-		HudPanelShadow(rowX, rowY, rowW, rowBoxH);
-		SurfColor(8, 10, 16, 92);
-		SurfFill(rowX, rowY, rowX + rowW, rowY + rowBoxH);
-		SurfColor(GetRValue(cc), GetGValue(cc), GetBValue(cc), 34);
-		SurfFill(rowX + 1, rowY + 1, rowX + rowW - 1, rowY + rowBoxH - 1);
-		SurfColor(GetRValue(cc), GetGValue(cc), GetBValue(cc), 215);
-		SurfFill(rowX, rowY, rowX + 3, rowY + rowBoxH);
-		HudCornerBrackets(rowX, rowY, rowW, rowBoxH, 9, cc, preview ? 190 : 125);
+		skfinish::Plate(x, ty - padY, panelW, rowBoxH, cc, 108);
 		const int iconX = tx;
 		const int iconY = ty + (rowH - icon) / 2;
 		TeamHudSlot faceSl{};
 		if (fake) {
-			faceSl.character = r == 0 ? 1 : 2;
+			static constexpr int characters[4] = {3, 1, 0, 2}; // Ellis, Rochelle, Nick, Coach
+			faceSl.character = characters[r];
 			faceSl.cap = cap;
 		} else {
 			faceSl = *rows[r].s;
 		}
 		TeamHudPaintFaceAt(faceSl, 0, iconX, iconY, icon, false);
-		const int textX = tx + icon + 10;
+		const int textX = tx + iconSpan;
+		if (showAttacker) {
+			const int enemy = cap == kTeamCapHunter ? 3 : cap == kTeamCapJockey ? 5 : cap == kTeamCapSmoker ? 1 : 6;
+			AggressorPortrait(tx + innerW - icon, iconY, icon, enemy);
+		}
+		FitCombatLabel(g_capHudFontId, who, innerW - iconSpan * (showAttacker ? 2 : 1));
 		SurfTextAt(g_capHudFontId, textX, ty, RGB(255, 236, 228), who);
 		if (g_capHudFontSmId)
-			SurfTextAt(g_capHudFontSmId, textX, ty + h1, cc, verb);
-		(void)hanging;
-		ty += rowBoxH + 8;
+			SurfTextAt(g_capHudFontSmId, textX, ty + h1, cc, rows[r].verb);
+		ty += rowBoxH + HudScalePx(8, sc);
 	}
 }
 
@@ -614,7 +619,7 @@ static void TankTargetHudSample(DWORD now) {
 
 		TankTargetHudRow& row = next[count];
 		row.localTarget = targetEnt == EngLocal();
-		if (pi.name[0])
+		if (!BotNameCopyDisplay(targetEnt, pi, row.targetName, _countof(row.targetName)) && pi.name[0])
 			MultiByteToWideChar(CP_UTF8, 0, pi.name, -1, row.targetName,
 				(int)(sizeof(row.targetName) / sizeof(row.targetName[0])));
 		if (!row.targetName[0])
@@ -639,9 +644,9 @@ void TankTargetHudPaint() {
 	if (!MenuEnsureSurf()) return;
 	TankTargetHudClamp();
 	const int sc = g_tankTargetHudScale;
-	const int fontPx = HudScalePx(g_tankTargetHudFont, sc);
-	const unsigned long font = HudAcquireLayoutFont(fontPx, tankTargetHudFontSlot, 800);
+	const unsigned long font = HudAcquireLayoutFont(HudScalePx(g_tankTargetHudFont, sc), tankTargetHudFontSlot, 800);
 	if (!font) return;
+	const int fontPx = tankTargetHudFontSlot.linePx;
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh)) return;
 
@@ -660,7 +665,7 @@ void TankTargetHudPaint() {
 
 	const int padX = HudScalePx(12, sc);
 	const int padY = HudScalePx(8, sc);
-	const int textW = HudScalePx(270, sc);
+	const int textW = (std::max)(HudScalePx(270, sc), 10 * fontPx);
 	const int titleH = fontPx + HudScalePx(5, sc);
 	const int rowH = fontPx + HudScalePx(6, sc);
 	const int panelW = padX * 2 + textW;
@@ -669,27 +674,21 @@ void TankTargetHudPaint() {
 	HudFinalizePos(&g_tankTargetHudAbs, &g_tankTargetHudOffX, &g_tankTargetHudOffY,
 		g_tankTargetHudAlign, sw, sh, panelW, panelH, &x, &y);
 	const COLORREF accent = RGB(255, 158, 72);
-	HudPanelShadow(x, y, panelW, panelH);
-	HudGlassBody(x, y, panelW, panelH);
-	HudCornerBrackets(x, y, panelW, panelH, 9, accent, preview ? 200 : 125);
+	skfinish::Plate(x, y, panelW, panelH, accent, 105);
 	const int tx = x + padX;
 	int ty = y + padY;
 	SurfTextAt(font, tx, ty, RGB(255, 207, 151),
 		UiText(UiId::TankTargetHudTitle, L"Tank 仇恨目标"));
 	ty += titleH + HudScalePx(4, sc);
+	wchar_t prefix[32]{};
+	swprintf_s(prefix, UiText(UiId::TankTargetHudRow, L"Tank  >  %s"), L"");
+	const int prefixW = SurfTextWFont(font, prefix);
 	for (int i = 0; i < count; ++i) {
 		wchar_t name[24]{};
 		wcsncpy_s(name, rows[i].targetName, _TRUNCATE);
-		wchar_t line[80]{};
-		auto formatLine = [&]() {
-			swprintf_s(line, _countof(line), UiText(UiId::TankTargetHudRow, L"Tank  >  %s"), name);
-		};
-		formatLine();
-		while (wcslen(name) > 3 && SurfTextWFont(font, line) > textW - HudScalePx(4, sc)) {
-			name[wcslen(name) - 1] = 0;
-			formatLine();
-		}
-		SurfTextAt(font, tx, ty, rows[i].localTarget ? RGB(255, 54, 46) : RGB(242, 244, 248), line);
+		SurfTextAt(font, tx, ty, accent, prefix);
+		FitCombatLabel(font, name, textW - prefixW);
+		SurfTextAt(font, tx + prefixW, ty, rows[i].localTarget ? RGB(255, 96, 85) : RGB(242, 244, 248), name);
 		ty += rowH;
 	}
 }
@@ -831,9 +830,9 @@ void SiAggroHudPaint() {
 	if (!MenuEnsureSurf()) return;
 	SiAggroHudClamp();
 	const int sc = g_siAggroHudScale;
-	const int fontPx = HudScalePx(g_siAggroHudFont, sc);
-	const unsigned long font = HudAcquireLayoutFont(fontPx, siAggroHudFontSlot, 800);
+	const unsigned long font = HudAcquireLayoutFont(HudScalePx(g_siAggroHudFont, sc), siAggroHudFontSlot, 800);
 	if (!font) return;
+	const int fontPx = siAggroHudFontSlot.linePx;
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh)) return;
 
@@ -853,7 +852,7 @@ void SiAggroHudPaint() {
 
 	const int padX = HudScalePx(12, sc);
 	const int padY = HudScalePx(8, sc);
-	const int textW = HudScalePx(250, sc);
+	const int textW = (std::max)(HudScalePx(250, sc), 10 * fontPx);
 	const int titleH = fontPx + HudScalePx(5, sc);
 	const int rowH = fontPx + HudScalePx(6, sc);
 	const int panelW = padX * 2 + textW;
@@ -862,9 +861,7 @@ void SiAggroHudPaint() {
 	HudFinalizePos(&g_siAggroHudAbs, &g_siAggroHudOffX, &g_siAggroHudOffY,
 		g_siAggroHudAlign, sw, sh, panelW, panelH, &x, &y);
 	const COLORREF accent = RGB(255, 64, 56);
-	HudPanelShadow(x, y, panelW, panelH);
-	HudGlassBody(x, y, panelW, panelH);
-	HudCornerBrackets(x, y, panelW, panelH, 9, accent, preview ? 200 : 170);
+	skfinish::Plate(x, y, panelW, panelH, accent, 105);
 	const int tx = x + padX;
 	int ty = y + padY;
 	SurfTextAt(font, tx, ty, RGB(255, 150, 140),
@@ -873,20 +870,20 @@ void SiAggroHudPaint() {
 	for (int i = 0; i < count; ++i) {
 		wchar_t label[32]{};
 		wcsncpy_s(label, rows[i].label, _TRUNCATE);
-		wchar_t line[96]{};
-		auto formatLine = [&]() {
-			if (label[0])
-				swprintf_s(line, _countof(line), UiText(UiId::SiAggroHudRowLabel, L"%s  (%s)"),
-					SiAggroClassName(rows[i].zombieClass), label);
-			else
-				wcsncpy_s(line, SiAggroClassName(rows[i].zombieClass), _TRUNCATE);
-		};
-		formatLine();
-		while (label[0] && wcslen(label) > 3 && SurfTextWFont(font, line) > textW - HudScalePx(4, sc)) {
-			label[wcslen(label) - 1] = 0;
-			formatLine();
+		const int offset = rowH + HudScalePx(5, sc);
+		AggressorPortrait(tx, ty, fontPx, rows[i].zombieClass);
+		const wchar_t* kind = SiAggroClassName(rows[i].zombieClass);
+		SurfTextAt(font, tx + offset, ty, RGB(255, 148, 128), kind);
+		if (label[0]) {
+			wchar_t detail[64]{};
+			const wchar_t* format = UiText(UiId::SiAggroHudRowLabel, L"%s  (%s)");
+			swprintf_s(detail, format, L"", L"");
+			FitCombatLabel(font, label, textW - offset - SurfTextWFont(font, kind) - SurfTextWFont(font, detail));
+			if (label[0]) {
+				swprintf_s(detail, format, L"", label);
+				SurfTextAt(font, tx + textW - SurfTextWFont(font, detail), ty, RGB(230, 236, 237), detail);
+			}
 		}
-		SurfTextAt(font, tx, ty, RGB(255, 96, 86), line);
 		ty += rowH;
 	}
 }
@@ -1028,9 +1025,9 @@ void WitchRageHudPaint() {
 	if (!MenuEnsureSurf()) return;
 	WitchRageHudClamp();
 	const int sc = g_witchRageHudScale;
-	const int fontPx = HudScalePx(g_witchRageHudFont, sc);
-	const unsigned long font = HudAcquireLayoutFont(fontPx, witchRageHudFontSlot, 800);
+	const unsigned long font = HudAcquireLayoutFont(HudScalePx(g_witchRageHudFont, sc), witchRageHudFontSlot, 800);
 	if (!font) return;
+	const int fontPx = witchRageHudFontSlot.linePx;
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh)) return;
 
@@ -1067,7 +1064,7 @@ void WitchRageHudPaint() {
 	const bool wander = g_witchRageHudWander && (preview || g_offWitchWanderRage >= 0);
 	const int padX = HudScalePx(12, sc);
 	const int padY = HudScalePx(8, sc);
-	const int textW = HudScalePx(230, sc);
+	const int textW = (std::max)(HudScalePx(230, sc), 8 * fontPx);
 	const int titleH = fontPx + HudScalePx(5, sc);
 	const int rowH = fontPx + HudScalePx(4, sc);
 	const int barH = HudScalePx(6, sc) > 3 ? HudScalePx(6, sc) : 3;
@@ -1080,9 +1077,7 @@ void WitchRageHudPaint() {
 	HudFinalizePos(&g_witchRageHudAbs, &g_witchRageHudOffX, &g_witchRageHudOffY,
 		g_witchRageHudAlign, sw, sh, panelW, panelH, &x, &y);
 	const COLORREF accent = RGB(255, 120, 190);
-	HudPanelShadow(x, y, panelW, panelH);
-	HudGlassBody(x, y, panelW, panelH);
-	HudCornerBrackets(x, y, panelW, panelH, 9, accent, preview ? 200 : 140);
+	skfinish::Plate(x, y, panelW, panelH, accent, 105);
 	const int tx = x + padX;
 	int ty = y + padY;
 	SurfTextAt(font, tx, ty, RGB(255, 170, 214),
@@ -1093,25 +1088,14 @@ void WitchRageHudPaint() {
 		wchar_t line[48]{};
 		swprintf_s(line, _countof(line), UiText(UiId::WitchRageHudRow, L"Witch  %d%%"),
 			(int)(t.rage * 100.f + 0.5f));
-		SurfTextAt(font, tx, ty, RGB(242, 244, 248), line);
+		const COLORREF heat = RGB(255, 203 - int(t.rage * 121.f), 97);
+		SurfTextAt(font, tx, ty, heat, line);
 		ty += rowH;
-		SurfColor(255, 255, 255, 38);
-		SurfFill(tx, ty, tx + textW, ty + barH);
-		const int fillW = (int)(textW * t.rage + 0.5f);
-		if (fillW > 0) {
-			SurfColor(255, 200 - (int)(t.rage * 140.f), 70, 225);
-			SurfFill(tx, ty, tx + fillW, ty + barH);
-		}
+		skfinish::Meter(tx, ty, textW, barH, t.rage, heat);
 		ty += barH;
 		if (wander) {
 			ty += HudScalePx(2, sc);
-			SurfColor(255, 255, 255, 26);
-			SurfFill(tx, ty, tx + textW, ty + thinH);
-			const int wanderW = (int)(textW * t.wander + 0.5f);
-			if (wanderW > 0) {
-				SurfColor(120, 180, 255, 210);
-				SurfFill(tx, ty, tx + wanderW, ty + thinH);
-			}
+			skfinish::Meter(tx, ty, textW, thinH, t.wander, RGB(104, 193, 255));
 			ty += thinH;
 		}
 		ty += gap;
@@ -1315,9 +1299,9 @@ void WitchHpHudPaint() {
 	if (!MenuEnsureSurf()) return;
 	WitchHpHudClamp();
 	const int sc = g_witchHpHudScale;
-	const int fontPx = HudScalePx(g_witchHpHudFont, sc);
-	const unsigned long font = HudAcquireLayoutFont(fontPx, witchHpHudFontSlot, 800);
+	const unsigned long font = HudAcquireLayoutFont(HudScalePx(g_witchHpHudFont, sc), witchHpHudFontSlot, 800);
 	if (!font) return;
+	const int fontPx = witchHpHudFontSlot.linePx;
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh)) return;
 
@@ -1343,43 +1327,32 @@ void WitchHpHudPaint() {
 
 	const int padX = HudScalePx(12, sc);
 	const int padY = HudScalePx(8, sc);
-	const int textW = HudScalePx(230, sc);
-	const int titleH = fontPx + HudScalePx(5, sc);
-	const int rowH = fontPx + HudScalePx(4, sc);
-	const int barH = HudScalePx(7, sc) > 4 ? HudScalePx(7, sc) : 4;
-	const int gap = HudScalePx(6, sc);
-	const int panelW = padX * 2 + textW;
-	const int panelH = padY * 2 + titleH + HudScalePx(4, sc) + rowH + barH + gap;
+	const wchar_t* title = UiText(UiId::WitchHpHudTitle, L"Witch 血量");
+	wchar_t health[32]{};
+	swprintf_s(health, L"%d/%d", nowHp, maxHp);
+	const int numW = skfinish::DigitsWidth(fontPx, health);
+	const int fallbackW = SurfTextWFont(font, health);
+	const int content = SurfTextWFont(font, title) + padX + (numW > fallbackW ? numW : fallbackW);
+	const int preferred = HudScalePx(230, sc);
+	const int textW = content > preferred ? content : preferred;
+	const int barH = HudScalePx(7, sc), gap = HudScalePx(7, sc);
+	const int panelW = padX * 2 + textW, panelH = padY * 2 + fontPx + gap + barH;
 	int x = 0, y = 0;
 	HudFinalizePos(&g_witchHpHudAbs, &g_witchHpHudOffX, &g_witchHpHudOffY,
 		g_witchHpHudAlign, sw, sh, panelW, panelH, &x, &y);
-	const COLORREF accent = RGB(70, 210, 90);
-	HudPanelShadow(x, y, panelW, panelH);
-	HudGlassBody(x, y, panelW, panelH);
-	HudCornerBrackets(x, y, panelW, panelH, 9, accent, preview ? 200 : 140);
-	const int tx = x + padX;
-	int ty = y + padY;
-	SurfTextAt(font, tx, ty, RGB(180, 240, 190),
-		UiText(UiId::WitchHpHudTitle, L"Witch 血量"));
-	ty += titleH + HudScalePx(4, sc);
-	wchar_t line[48]{};
-	swprintf_s(line, _countof(line), L"Witch  %d/%d", nowHp, maxHp);
-	SurfTextAt(font, tx, ty, RGB(255, 245, 220), line);
-	ty += rowH;
-	int fr = 70, fg = 210, fb = 90;
-	if (ratio <= 0.25f) { fr = 230; fg = 55; fb = 55; }
-	else if (ratio <= 0.5f) { fr = 240; fg = 190; fb = 50; }
-	SurfColor(0, 0, 0, 160);
-	SurfFill(tx - 2, ty - 2, tx + textW + 2, ty + barH + 2);
-	SurfColor(35, 35, 35, 220);
-	SurfFill(tx, ty, tx + textW, ty + barH);
-	const int fillW = (int)(textW * ratio + 0.5f);
-	if (fillW > 0) {
-		SurfColor(fr, fg, fb, 235);
-		SurfFill(tx, ty, tx + fillW, ty + barH);
+	const COLORREF accent = ratio <= .25f ? RGB(255, 101, 95) : ratio <= .5f ? RGB(255, 191, 81) : RGB(100, 232, 166);
+	skfinish::Plate(x, y, panelW, panelH, accent);
+	const int tx = x + padX, ty = y + padY;
+	SurfTextAt(font, tx, ty, RGB(251, 237, 236), title);
+	if (!skfinish::Digits(tx + textW - numW, ty, fontPx, accent, health))
+		SurfTextAt(font, tx + textW - fallbackW, ty, accent, health);
+	const int barY = ty + fontPx + gap;
+	skfinish::Meter(tx, barY, textW, barH, ratio, accent);
+	SurfColor(6, 18, 28, 174);
+	for (int i = 1; i < 4; ++i) {
+		const int notch = tx + i * textW / 4;
+		SurfFill(notch, barY, notch + 1, barY + barH);
 	}
-	SurfColor(255, 255, 255, 40);
-	SurfFill(tx, ty, tx + textW, ty + 1);
 }
 
 // ---- IgniteHud: zombie_ignited on a Witch or Tank -----------------------------
@@ -1536,23 +1509,21 @@ void IgniteHudPaint() {
 	if (count <= 0) return;
 
 	const int sc = g_igniteHudScale;
-	const int fontPx = HudScalePx(g_igniteHudFont, sc);
-	const unsigned long font = HudAcquireLayoutFont(fontPx, igniteHudFontSlot, 800);
+	const unsigned long font = HudAcquireLayoutFont(HudScalePx(g_igniteHudFont, sc), igniteHudFontSlot, 800);
 	if (!font) return;
+	const int fontPx = igniteHudFontSlot.linePx;
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh)) return;
 
 	const int padX = HudScalePx(12, sc), padY = HudScalePx(7, sc);
-	const int textW = HudScalePx(260, sc);
+	const int textW = (std::max)(HudScalePx(260, sc), 10 * fontPx);
 	const int rowH = fontPx + HudScalePx(6, sc);
 	const int panelW = padX * 2 + textW;
 	const int panelH = padY * 2 + count * rowH - HudScalePx(2, sc);
 	int x = 0, y = 0;
 	HudFinalizePos(&g_igniteHudAbs, &g_igniteHudOffX, &g_igniteHudOffY,
 		g_igniteHudAlign, sw, sh, panelW, panelH, &x, &y);
-	HudPanelShadow(x, y, panelW, panelH);
-	HudGlassBody(x, y, panelW, panelH);
-	HudCornerBrackets(x, y, panelW, panelH, 8, RGB(255, 132, 48), preview ? 210 : 165);
+	skfinish::Plate(x, y, panelW, panelH, RGB(255, 132, 48));
 	const int tx = x + padX;
 	int ty = y + padY;
 	const wchar_t* verb = UiText(UiId::IgniteHudVerb, L"点燃了");
@@ -1564,18 +1535,15 @@ void IgniteHudPaint() {
 		wchar_t igniter[32]{};
 		wcsncpy_s(igniter, row.igniter, _TRUNCATE);
 		const wchar_t* target = row.kind == 2 ? L"Tank" : L"Witch";
-		auto lineW = [&]() {
-			return SurfTextWFont(font, igniter) + SurfTextWFont(font, verb)
-				+ SurfTextWFont(font, target);
-		};
-		while (wcslen(igniter) > 3 && lineW() > textW - HudScalePx(4, sc))
-			igniter[wcslen(igniter) - 1] = 0;
-		int cx = tx;
-		SurfTextAt(font, cx, ty, cName, igniter);
-		cx += SurfTextWFont(font, igniter);
-		SurfTextAt(font, cx, ty, cVerb, verb);
-		cx += SurfTextWFont(font, verb);
-		SurfTextAt(font, cx, ty, cName, target);
+		const int gap = HudScalePx(5, sc);
+		const int nameX = tx + fontPx + gap;
+		const int targetX = tx + textW - SurfTextWFont(font, target);
+		const int verbX = targetX - gap - SurfTextWFont(font, verb);
+		FitCombatLabel(font, igniter, verbX - gap - nameX);
+		skfinish::Icon(skfinish::Mark::Fire, tx, ty, fontPx, RGB(255, 162, 80));
+		SurfTextAt(font, nameX, ty, cName, igniter);
+		SurfTextAt(font, verbX, ty, cVerb, verb);
+		SurfTextAt(font, targetX, ty, row.kind == 2 ? RGB(255, 150, 89) : RGB(255, 156, 193), target);
 		ty += rowH;
 	}
 }

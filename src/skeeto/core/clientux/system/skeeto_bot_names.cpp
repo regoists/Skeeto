@@ -1,6 +1,8 @@
 #include "clientux/system/skeeto_bot_names.h"
 #include "settings/skeeto_client_visual_settings.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/helpers/skeeto_memread.h"
+#include "hud/satellite/skeeto_hud.h"
 #include "bus/skeeto_host.h"
 #include "bus/skeeto_proxy_bridge.h"
 #include "shared/skeeto_runtime.h"
@@ -36,6 +38,8 @@ using BotNameLocalizeFindFn = wchar_t*(__thiscall*)(void*, const char*);
 static BotNameLocalizeFindFn g_origBotNameLocalizeFind = nullptr;
 static DWORD g_botNameHookRetryAt = 0;
 static bool g_botNameRuntimeActive = false;
+static bool g_botNameEdited = false;
+
 static bool BotNameCopySanitized(const wchar_t* src, wchar_t* out, int outN, bool allowEmpty) {
 	if (!src || !out || outN <= 1) return false;
 	out[0] = 0;
@@ -82,6 +86,8 @@ static bool BotNameAssignWideValue(int role, const wchar_t* value) {
 	char utf8[96]{};
 	if (WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, clean, -1,
 		utf8, (int)sizeof(utf8), nullptr, nullptr) <= 0) return false;
+	if (!wcscmp(g_clientBotNames[role], clean)) return true;
+	g_botNameEdited = true;
 	wcscpy_s(g_clientBotNames[role], kBotNameMaxUnits + 1, clean);
 	strcpy_s(g_clientBotNamesUtf8[role], sizeof(g_clientBotNamesUtf8[role]), utf8);
 	return true;
@@ -97,6 +103,7 @@ bool BotNameAssignUtf8Value(int role, const char* value) {
 
 void BotNameResetValue(int role) {
 	if (role < 0 || role >= kBotNameCount) return;
+	if (g_clientBotNames[role][0]) g_botNameEdited = true;
 	g_clientBotNames[role][0] = 0;
 	g_clientBotNamesUtf8[role][0] = 0;
 }
@@ -131,6 +138,37 @@ static bool BotNameHasCustomValue() {
 	return false;
 }
 
+bool BotNameCopyForRole(int role, const PlayerInfo& info, wchar_t* out, int cap) {
+	if (!g_optClientBotNames || !PlayerInfoIsBot(info) || role < 0 || role >= kBotNameCount
+		|| !out || cap < 2 || !g_clientBotNames[role][0] || !SkeetoFeaturesOn()) return false;
+	const wchar_t* name = g_clientBotNames[role];
+	int n = 0;
+	while (n < cap - 1 && name[n]) ++n;
+	if (n && IS_HIGH_SURROGATE(name[n - 1])) --n;
+	if (!n) return false;
+	wmemcpy(out, name, n);
+	out[n] = 0;
+	return true;
+}
+
+bool BotNameCopyDisplay(int ent, const PlayerInfo& info, wchar_t* out, int cap) {
+	if (!g_optClientBotNames || !PlayerInfoIsBot(info) || ent <= 0 || !SkeetoFeaturesOn()) return false;
+	void* pawn = EntGet(ent);
+	int team = 0, raw = -1;
+	if (!EntRead(pawn, g_offTeam, &team) || team != 2) return false;
+	EntRead(pawn, g_offSurvivorCharacter, &raw);
+	const int role = TeamHudResolveAvatarProp(pawn, raw, &info);
+	return BotNameCopyForRole(role, info, out, cap);
+}
+
+bool BotNameCopyDisplayForUser(int userid, wchar_t* out, int cap) {
+	if (!g_optClientBotNames || userid <= 0 || !SkeetoFeaturesOn()) return false;
+	const int ent = EngPlayerForUserID(userid);
+	PlayerInfo info{};
+	return ent > 0 && EngPlayerInfo(ent, &info) && info.userid == userid
+		&& BotNameCopyDisplay(ent, info, out, cap);
+}
+
 // L4D2 client.dll maps survivor characters to these localization tokens, then
 // calls VGUI_Localize005::Find through vtable slot 2 for stock teammate panels.
 // Intercepting the read is safer than mutating vgui2's owned localization table.
@@ -147,7 +185,7 @@ static int BotNameRoleFromLocalizeToken(const char* token) {
 static wchar_t* __fastcall Hooked_BotNameLocalizeFind(void* ecx, void*, const char* token) {
 	wchar_t* original = g_origBotNameLocalizeFind
 		? g_origBotNameLocalizeFind(ecx, token) : nullptr;
-	if (!g_botNameRuntimeActive || !g_optClientBotNames) return original;
+	if (!g_botNameRuntimeActive || !g_optClientBotNames || !SkeetoFeaturesOn()) return original;
 	const int role = BotNameRoleFromLocalizeToken(token);
 	if (role < 0 || !g_clientBotNames[role][0]) return original;
 	// client.dll itself only takes this localization-token branch for survivor
@@ -188,6 +226,7 @@ static bool BotNameEnsureLocalizeHook() {
 }
 
 void BotNameRuntimeStop() {
+	g_botNameRuntimeActive = false;
 	g_botNameLocalizeHitMask.store(0, std::memory_order_relaxed);
 	g_botNameReportedHitMask = 0;
 	g_botNameHookRetryAt = 0;
@@ -208,16 +247,24 @@ void BotNameRuntimeStop() {
 }
 
 void BotNameRuntimePump() {
-	const bool wanted = BotNameHasCustomValue();
-	if (!wanted) {
-		if (g_botNameRuntimeActive) {
-			g_botNameRuntimeActive = false;
-			BotNameRuntimeStop();
-		}
-		return;
-	}
-	if (!g_botNameRuntimeActive) g_botNameRuntimeActive = true;
-	if (!BotNameEnsureLocalizeHook()) return;
+	const bool configured = BotNameHasCustomValue();
+	const bool wanted = configured && SkeetoFeaturesOn();
+	if (wanted && !BotNameEnsureLocalizeHook()) return;
+	static bool sampled = false, lastConfigured = false;
+	const bool refresh = sampled && (g_botNameEdited || configured != lastConfigured);
+	sampled = true;
+	lastConfigured = configured;
+	g_botNameEdited = false;
+	if (!wanted && !g_botNameRuntimeActive) return;
+	if (!wanted) BotNameRuntimeStop();
+	else g_botNameRuntimeActive = true;
+
+	// TeamDisplayPlayer caches the original network name and only re-reads
+	// localization on a change or layout refresh. Queue one stock refresh
+	// after the hook transition, never once per player or per paint.
+	if (refresh && SkeetoFeaturesOn() && g_engine && EngInGame() && !EngDrawingLoading())
+		EngClientCmdUnrestricted("hud_reloadscheme");
+	if (!wanted) return;
 	const uint32_t hits = g_botNameLocalizeHitMask.load(std::memory_order_relaxed);
 	if (hits != g_botNameReportedHitMask) {
 		g_botNameReportedHitMask = hits;

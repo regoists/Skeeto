@@ -13,6 +13,8 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <algorithm>
+#include <memory>
 
 namespace {
 constexpr int kMaxBones = 128;
@@ -200,26 +202,69 @@ void Transform(const float* m, const float* local, float* world) {
 	world[2] = m[8] * local[0] + m[9] * local[1] + m[10] * local[2] + m[11];
 }
 
-void DrawRing(int cx, int cy, int radius) {
-	constexpr int kSegs = 18;
-	int prevX = cx + radius;
-	int prevY = cy;
-	for (int i = 1; i <= kSegs; ++i) {
-		const float a = (float)i * 6.2831853f / (float)kSegs;
-		const int x = cx + (int)(cosf(a) * (float)radius + 0.5f);
-		const int y = cy + (int)(sinf(a) * (float)radius + 0.5f);
-		SurfLine(prevX, prevY, x, y);
-		prevX = x;
-		prevY = y;
-	}
+// Each hitbox radius gets a native-size ring. Drawing a magnified polygon
+// loses the thin outline, especially on the left half of small marks.
+constexpr int kRingSide = 256, kRingMin = 6, kRingMax = 28;
+struct RingCell { int x, y; };
+
+bool UploadHeadRings(int id, const BYTE* pixels) {
+	__try {
+		SurfSetTextureRGBA(id, pixels, kRingSide, kRingSide, 1);
+	} __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+	int w, h;
+	return SurfTryTextureSize(id, &w, &h) && w == kRingSide && h == kRingSide;
 }
 
-void DrawRingThick(int cx, int cy, int radius, int thick) {
-	if (thick < 1) thick = 1;
-	for (int t = 0; t < thick; ++t) {
-		const int r = radius - t;
-		if (r >= 2) DrawRing(cx, cy, r);
+bool BakeHeadRings(int id, RingCell* cells) {
+	std::unique_ptr<BYTE[]> rgba(new (std::nothrow) BYTE[kRingSide * kRingSide * 4]{});
+	if (!rgba) return false;
+	int x = 0, y = 0, row = 0;
+	for (int r = kRingMax; r >= kRingMin; --r) {
+		const int center = r + 3, side = 2 * center + 1;
+		if (x + side > kRingSide) { y += row; x = row = 0; }
+		if (y + side > kRingSide) return false;
+		cells[r] = {x, y};
+		for (int dy = -center; dy <= center; ++dy) {
+			for (int dx = -center; dx <= center; ++dx) {
+				const float d = std::fabs(std::sqrt(float(dx * dx + dy * dy)) - (r - .5f));
+				const float coverage = (std::clamp)(1.5f - d, 0.f, 1.f);
+				BYTE* p = rgba.get() + ((y + center + dy) * kRingSide + x + center + dx) * 4;
+				p[0] = BYTE(coverage * GetRValue(kMarkColor));
+				p[1] = BYTE(coverage * GetGValue(kMarkColor));
+				p[2] = BYTE(coverage * GetBValue(kMarkColor));
+				p[3] = BYTE((std::clamp)(2.5f - d, 0.f, 1.f) * 255);
+			}
+		}
+		x += side;
+		if (side > row) row = side;
 	}
+	return UploadHeadRings(id, rgba.get());
+}
+
+bool DrawHeadRing(int cx, int cy, int r) {
+	static RingCell cells[kRingMax + 1]{};
+	static int epoch = -1, id = -1;
+	static void* surface = nullptr;
+	static bool ready = false;
+	if (SurfUiFontsHeld()) return false;
+	const int current = SurfUiFontEpoch();
+	if (surface != g_surf || epoch != current) {
+		if (surface != g_surf) id = -1;
+		surface = g_surf;
+		epoch = current;
+		if (id < 0) {
+			auto factory = SurfFindRgbaTextureFactory();
+			if (factory.create) id = factory.create(factory.surface, true);
+		}
+		ready = id >= 0 && BakeHeadRings(id, cells);
+	}
+	if (!ready) return false;
+	const int pad = r + 3;
+	const auto cell = cells[r];
+	const float u = (cell.x - .5f) / (kRingSide - 1), v = (cell.y - .5f) / (kRingSide - 1);
+	const float extent = float(2 * pad + 1) / (kRingSide - 1);
+	SurfColor(255, 255, 255, 255);
+	return SurfDrawTexturedUv(cx - pad, cy - pad, cx + pad + 1, cy + pad + 1, id, u, v, u + extent, v + extent);
 }
 
 void EnsureControlOffsets(int ent) {
@@ -351,14 +396,15 @@ bool DrawHeadReticle(const float* bone, const float* bbmin, const float* bbmax, 
 		const float span = (maxX - minX) > (maxY - minY) ? (maxX - minX) : (maxY - minY);
 		radius = (int)(span * 0.55f + 0.5f);
 	}
-	if (radius < 6) radius = 6;
-	if (radius > 28) radius = 28;
-
+	radius = (std::clamp)(radius, kRingMin, kRingMax);
 	const int ix = (int)cx, iy = (int)cy;
-	SurfColor(0, 0, 0, 230);
-	DrawRingThick(ix + 1, iy + 1, radius + 1, 2);
-	SurfColor(GetRValue(kMarkColor), GetGValue(kMarkColor), GetBValue(kMarkColor), 255);
-	DrawRingThick(ix, iy, radius, 2);
+	if (!DrawHeadRing(ix, iy, radius)) {
+		for (int d = 1; d >= -1; --d) {
+			const COLORREF color = d == 1 ? RGB(0, 0, 0) : kMarkColor;
+			SurfDrawArc(ix, iy, radius + d, 0.f, 6.2831853f, 24,
+				GetRValue(color), GetGValue(color), GetBValue(color), 255);
+		}
+	}
 	SurfColor(0, 0, 0, 230);
 	SurfFill(ix - 2, iy - 2, ix + 3, iy + 3);
 	SurfColor(GetRValue(kMarkCenter), GetGValue(kMarkCenter), GetBValue(kMarkCenter), 255);

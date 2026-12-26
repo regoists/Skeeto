@@ -58,11 +58,27 @@ TeamHudSlot g_teamHudSlots[kTeamHudMax]{};
 bool g_optMateLastLife = true, g_optMateLowHp = true;
 static DWORD fakeNow = 1000;
 #define GetTickCount() fakeNow
-static constexpr int kMateLast = 0, kMateLow = 1;
+static constexpr int kMateLast = 0, kMateLow = 1, kMateSave = 2;
 static int lows, lasts;
-static void MateAlertPush(int kind, const wchar_t*) { if (kind == kMateLow) ++lows; else ++lasts; }
+#include <atomic>
+std::atomic_bool g_run{true};
+bool g_optClientBotNames = true, g_optMateSave = true;
+bool SkeetoFeaturesOn() { return true; }
+struct PlayerInfo { int userid; bool bot; const char* name; };
+PlayerInfo occupant{};
+bool EngPlayerInfo(int ent, PlayerInfo* out) { assert(ent == 2); *out = occupant; return occupant.userid > 0; }
+bool PlayerInfoIsBot(const PlayerInfo& info) { return info.bot; }
+void KillFeedCopyUtf8(wchar_t* dst, int n, const char* text) { swprintf_s(dst, n, L"%hs", text); }
+int saves, botUid;
+wchar_t rescueName[24];
+static void MateAlertPush(int kind, const wchar_t* name, int uid = 0) {
+    if (kind == kMateLow) ++lows;
+    else if (kind == kMateLast) ++lasts;
+    else { assert(kind == kMateSave); ++saves; botUid = uid; wcscpy_s(rescueName, name); }
+}
 %STATE%
 %SAMPLE%
+%RESCUE%
 static TeamHudSlot Mate(int ent, int userid, int hp, bool third = false) {
     TeamHudSlot s{}; s.present = true; s.ent = ent; s.userid = userid; s.hp = hp; s.third = third;
     wcscpy_s(s.name, L"mate"); return s;
@@ -70,6 +86,15 @@ static TeamHudSlot Mate(int ent, int userid, int hp, bool third = false) {
 static void Run(DWORD ms) { fakeNow += ms; MateAlertSample(); }
 int main() {
     g_teamHudSlots[0] = Mate(2, 20, 100);
+    occupant = {20, true, "Coach"};
+    MateAlertOnRescue(2);
+    assert(saves == 1 && !botUid && !wcscmp(rescueName, L"mate"));
+    occupant = {21, false, "Alice"};
+    MateAlertOnRescue(2); MateAlertOnRescue(2);
+    assert(saves == 2 && !botUid && !wcscmp(rescueName, L"Alice"));
+    occupant = {22, true, "Rochelle"};
+    MateAlertOnRescue(2);
+    assert(saves == 3 && botUid == 22 && !wcscmp(rescueName, L"Rochelle"));
     g_teamHudSlots[1] = Mate(3, 30, 20);
     Run(0); Run(10000);
     assert(lows == 1);
@@ -128,6 +153,12 @@ static bool EntRead(void*, int, float*) { return false; }
 static bool EntReadBlock(void*, int, void* out, size_t n) { std::memset(out, 0, n); return true; }
 static bool EntWrite(void*, int, int) { return true; }
 static bool EntNetDormant(int) { return false; }
+static int aliasEnt;
+static bool BotNameCopyDisplay(int ent, const PlayerInfo&, wchar_t* out, int cap) {
+    if (ent != aliasEnt) return false;
+    wcscpy_s(out, cap, L"Custom");
+    return true;
+}
 static bool EngPlayerInfo(int i, PlayerInfo* out) { ++nameReads; strcpy_s(out->name, names[i]); return true; }
 static int EngLocal() { return 1; }
 static bool EngInGame() { return true; }
@@ -155,6 +186,7 @@ bool WorldHudProject(const float*, float* x, float* y, int, int, WorldHudScale& 
     *x = 900; *y = 500; scale.FromDepth(640); return true;
 }
 namespace survivor_mark_art {
+MARK_LAYOUT
 constexpr int Corpse = 0, Downed = 1;
 struct Region { int w, h; };
 struct Atlas { Region Select(int,float) const { return {}; } };
@@ -210,6 +242,8 @@ int main() {
     assert(nameReads == 2 && wcsstr(mark.text, L"Renamed"));
     english = true; RefreshText(mark);
     assert(nameReads == 3 && wcsstr(mark.text, L"down"));
+    aliasEnt = 3; fakeNow += kNameRefreshMs; RefreshText(mark);
+    assert(wcsstr(mark.text, L"Custom"));
     mark.character = 4; RefreshText(mark);
     assert(wcsstr(mark.text, L"Bill"));
 
@@ -223,6 +257,10 @@ int main() {
 
 DOWNED_CASES = r"""
 int main() {
+    survivor_mark_art::Placed p[] = {{0, 2, 20, 22}, {0, 25, 20, 45}};
+    assert(StackTop(p, 2, 0, -50, 20, 20, 160) == 48);
+    assert(StackTop(p, 2, 24, -50, 20, 20, 160) == 2);
+    assert(StackTop(p + 1, 1, 0, 26, 20, 20, 160) == 2);
     pawns[2].incap = 1; strcpy_s(names[2], "Ellis");
     DownedMarkPaint(); DownedMarkPaint(); DownedMarkPaint();
     assert(widthReads == 1);
@@ -235,18 +273,25 @@ int main() {
     pawns[5].incap = 1; strcpy_s(names[5], "Nick");
     DownedMarkPaint(); DownedMarkPaint();
     assert(widthReads == 5);
+    aliasEnt = 2;
+    wchar_t label[24]{};
+    FillName(2, 0, label, 24);
+    assert(!wcscmp(label, L"Custom"));
 }
 """
 
 
 if __name__ == "__main__":
     card = constant("kTeamHudCardMax")
+    art = production_unit("skeeto_survivor_mark_art.h")
+    STUBS = STUBS.replace("MARK_LAYOUT", block(art, "^struct Placed") + ";\n" + block(art, "^inline int StackTop"))
     cases = {
         "reset": RESET.replace("%CONSTANTS%", card + "\nconstexpr int kTeamHudScaleMax = 200;")
             .replace("%BODY%", block(TEAM, r"^void TeamHudResetPos\(")),
         "alerts": ALERTS.replace("%CONSTANTS%", constant("kTeamHudMax"))
             .replace("%STATE%", block(ALERT, r"^struct MateTrack") + ";\n"
                      + required_match(ALERT, r"^static MateTrack g_mateTrack\[[^\n]*;", label="mate alert"))
+            .replace("%RESCUE%", block(ALERT, r"^void MateAlertOnRescue\("))
             .replace("%SAMPLE%", block(ALERT, r"^static void MateAlertSample\(")),
         "corpse": STUBS + production_unit("skeeto_corpse_mark.cpp") + CORPSE_CASES,
         "downed": STUBS + production_unit("skeeto_downed_mark.cpp") + DOWNED_CASES,

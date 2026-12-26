@@ -32,17 +32,14 @@ void ClientUxFireDestroyRagdolls() {
 
 bool ClientUxIsClientRagdollClass(const char* name) {
 	if (!name || !name[0]) return false;
-	if (!_stricmp(name, "C_ClientRagdoll") || !_stricmp(name, "C_ClientRagdoll2"))
-		return true;
-	if (!_stricmp(name, "client_ragdoll") || !_stricmp(name, "client_ragdoll2"))
-		return true;
-	if (!_stricmp(name, "C_InfectedRagdoll") || !_stricmp(name, "CInfectedRagdoll"))
-		return true;
-	if (!_stricmp(name, "CCSRagdoll") || !_stricmp(name, "C_CSRagdoll"))
-		return true;
-	if (strstr(name, "Ragdoll") || strstr(name, "ragdoll"))
-		return true;
-	return false;
+	// CRagdollProp is a server/map entity, not evidence of an infected death.
+	if (ClientUxIsInfectedRagdollClass(name)) return true;
+	if (!_stricmp(name, "CCSRagdoll") || !_stricmp(name, "C_CSRagdoll")) return true;
+	if (!_strnicmp(name, "C_ClientRagdoll", 15)) name += 15;
+	else if (!_strnicmp(name, "CClientRagdoll", 14)) name += 14;
+	else if (!_strnicmp(name, "client_ragdoll", 14)) name += 14;
+	else return false;
+	return !name[0] || ((name[0] == '1' || name[0] == '2') && !name[1]);
 }
 
 bool ClientUxIsInfectedRagdollClass(const char* name) {

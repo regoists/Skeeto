@@ -1,4 +1,6 @@
 #pragma once
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "clientux/system/skeeto_corpse_dissolve.h"
 #include "menu/shell/skeeto_menu_page.h"
 #include "bus/skeeto_proxy_bridge.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
@@ -496,9 +498,17 @@ for (int i = MenuRowBegin(kDissolveMenuItems, g_menuSub); i < MenuRowEnd(kDissol
 	}
 }
 y = SurfWrapDesign(y, cHint,
-	UiText(UiId::DissolveSetupHintCi, L"    普感靠命中 Trace / 死亡坐标匹配（客户端血量/lifeState 不可靠）。Witch 与普感共用开关。"), MenuHintGap());
+	UiText(UiId::DissolveSetupHintCi, L"    普感与特感仅对本人击杀生效。Witch 与普感共用开关，不限击杀者。"), MenuHintGap());
 y = SurfWrapDesign(y, RGB(255, 205, 55),
-	UiText(UiId::DissolveHintMutex, L"    尸体粒子消散功能与「战斗增强与视听优化」里的清除普感/特感布偶选项互斥。"), MenuHintGap());
+	UiText(UiId::DissolveHintMutex, L"    同类感染者的布偶清理和粒子消散互斥。普感与特感可分别选择。"), MenuHintGap());
+if (DissAnyWanted()) {
+	const DissolveStats stats = ClientUxDissolveStats();
+	swprintf_s(buf, _countof(buf), UiText(UiId::DissolveStatus, L"    本轮已入队 %u　已挂载 %u"), stats.queued, stats.attached);
+	y = SurfWrapDesign(y, cHint, buf, MenuHintGap());
+	if (CvarGetIntRange("r_drawparticles", 0, 1, -1) == 0)
+		y = SurfWrapDesign(y, RGB(255, 120, 85),
+			UiText(UiId::DissolveParticlesOff, L"    游戏已关闭粒子绘制（r_drawparticles 0），消散火花可能不可见。"), MenuHintGap());
+}
 if (ClientUxDissolveBackendFailed())
 	y = SurfWrapDesign(y, cMuted,
 		UiText(UiId::DissolveHintBackend, L"    当前游戏版本没能打开客户端溶解接口。开关会保留，但不会生成效果。"), MenuHintGap());

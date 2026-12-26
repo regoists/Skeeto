@@ -221,6 +221,10 @@ static void OnDeath(void* ev) {
 			EvStr(ev, "weapon"));
 	}
 
+	// player_death carries user IDs. Cleanup also covers teammates' kills.
+	const bool corpseLocalKill = local > 0 && (atk > 0 ? atkEnt == local : atkEntId == local);
+	if (g_optClientNoCorpseSi || g_optClientNoCorpseCi || (corpseLocalKill && DissAnyWanted()))
+		ClientUxOnCorpsePlayerDeath(ev, vn, corpseLocalKill);
 	if (!vn || !vn[0] || !strcmp(vn, "Infected")) return;
 	WorldNoticeOnPinKill(ev);
 
@@ -626,6 +630,7 @@ void GameEventsHandle(void* ev) {
 		}
 	}
 	else if (!strcmp(n, "witch_killed")) {
+		if (g_optClientNoCorpseCi || DissCiWanted()) ClientUxOnCorpseWitchKilled(EvInt(ev, "witchid", 0));
 		ElimUndoCiForWitch(EvInt(ev, "userid", 0));
 		const bool localWitch = IsLocalWitchKiller(ev);
 		if (localWitch && CfFeedbackWanted())

@@ -1,3 +1,5 @@
+#include "clientux/system/skeeto_bot_names.h"
+#include "hud/shared/skeeto_hud_finish.h"
 #include "clientux/combat/skeeto_throw_notice.h"
 #include "shared/skeeto_animation_clock.h"
 
@@ -350,6 +352,7 @@ void ThrowNoticeHudPump() {
 		g_throwNoticeUserId = info.userid;
 		g_throwNoticeKind = kind;
 		g_throwNoticeUntil = SkeetoAnimationMs() + 5000u;
+		if (BotNameCopyDisplay(playerIndex, info, g_throwNoticeName, _countof(g_throwNoticeName))) continue;
 		int chars = MultiByteToWideChar(CP_UTF8, 0, info.name, -1, g_throwNoticeName, _countof(g_throwNoticeName));
 		if (!chars) {
 			MultiByteToWideChar(CP_UTF8, 0, info.name, 23, g_throwNoticeName, 23);
@@ -393,7 +396,8 @@ void ThrowNoticeHudPaint() {
 		swprintf_s(text, 96, UiText(UiId::Text_88a4f288, L"玩家 #%d 投掷了 %s"), g_throwNoticeUserId, item);
 	const int padX = HudScalePx(18, 100), padY = HudScalePx(10, 100);
 	const int tw = SurfTextWFont(font, text);
-	const int panelW = tw + padX * 2 + HudScalePx(8, 100);
+	const int icon = noticeFont.linePx;
+	const int panelW = tw + padX * 2 + icon + HudScalePx(8, 100);
 	const int panelH = noticeFont.linePx + padY * 2;
 	int x = 0, y = 0;
 	HudFinalizePos(&g_throwNoticeHudAbs, &g_throwNoticeHudOffX, &g_throwNoticeHudOffY,
@@ -401,15 +405,12 @@ void ThrowNoticeHudPaint() {
 	const int alpha = preview ? 255
 		: ((now + 450u >= g_throwNoticeUntil) ? (int)((g_throwNoticeUntil - now) * 255u / 450u) : 255);
 	const int a = alpha < 0 ? 0 : (alpha > 255 ? 255 : alpha);
-	const int ar = drawKind == 1 ? 255 : (drawKind == 2 ? 100 : 180);
-	const int ag = drawKind == 1 ? 150 : (drawKind == 2 ? 190 : 130);
-	const int ab = drawKind == 1 ? 70 : (drawKind == 2 ? 255 : 255);
-	SurfColor(12, 16, 24, a * 96 / 255);
-	SurfFill(x, y, x + panelW, y + panelH);
-	SurfColor(ar, ag, ab, a);
-	SurfFill(x, y, x + HudScalePx(5, 100), y + panelH);
-	SurfColor(255, 255, 255, a);
-	SurfTextAt(font, x + padX + HudScalePx(5, 100), y + padY, RGB(235, 245, 255), text);
+	const COLORREF accent = drawKind == 1 ? RGB(255, 163, 79)
+		: (drawKind == 2 ? RGB(112, 210, 255) : RGB(204, 159, 255));
+	const int tx = x + panelW - padX - tw;
+	skfinish::Plate(x, y, panelW, panelH, accent, a * 144 / 255);
+	skfinish::Icon(skfinish::Mark::Toss, x + padX, y + padY, icon, accent, a);
+	SurfTextAt(font, tx, y + padY, RGB(235, 245, 255), text);
 }
 
 void ThrowNoticeHudNudgeScreen(int dx, int dy) {

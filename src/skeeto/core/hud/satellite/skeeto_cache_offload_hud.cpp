@@ -1,3 +1,5 @@
+#include "hud/shared/skeeto_hud_finish.h"
+#include <algorithm>
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "hud/satellite/skeeto_cache_offload_hud.h"
 #include "hud/satellite/skeeto_cache_offload_hud_bus_externs.h"
@@ -55,6 +57,7 @@ struct CacheOffloadHudLayout {
 	const wchar_t* labels[7]{};
 	wchar_t values[7][112]{};
 	int valueWidths[7]{};
+	int bandEnds[3]{};
 	COLORREF accent = RGB(103, 212, 193);
 };
 static const wchar_t* CacheOffloadHudState(const skeeto_cache::Snapshot& s, bool demo) {
@@ -87,11 +90,14 @@ static void CacheOffloadHudRefresh(CacheOffloadHudLayout& c, int sw, int sh, boo
 	c.labels[5] = UiText(UiId::CacheHudAvReclaimed, L"AV剩余 / VA释放累计");
 	c.labels[6] = UiText(UiId::CacheHudTiming, L"维护均 / 峰 / 取回峰");
 	const double mb = 1048576.0;
+	const double model = demo ? 12.5 : s.meshBytes / mb;
+	const double animation = demo ? 8.25 : s.animationBytes / mb;
+	const double sound = demo ? 3.5 : s.audioBytes / mb;
+	const double current = model + animation + sound;
 	swprintf_s(c.values[0], UiText(UiId::CacheHudCurrentValue, L"%.2f MB / %u项"),
-		demo ? 24.25 : (s.meshBytes + s.animationBytes + s.audioBytes) / mb, demo ? 68u : s.coldItems);
+		current, demo ? 68u : s.coldItems);
 	swprintf_s(c.values[1], L"%.2f / %.2f MB", demo ? 32.50 : s.peakColdBytes / mb, demo ? 45.25 : s.movedBytes / mb);
-	swprintf_s(c.values[2], L"%.2f / %.2f / %.2f MB", demo ? 12.50 : s.meshBytes / mb,
-		demo ? 8.25 : s.animationBytes / mb, demo ? 3.50 : s.audioBytes / mb);
+	swprintf_s(c.values[2], L"%.2f / %.2f / %.2f MB", model, animation, sound);
 	const uint64_t resident = uint64_t(s.residentBytes[0]) + s.residentBytes[1] + s.residentBytes[2];
 	const uint64_t locked = uint64_t(s.lockedBytes[0]) + s.lockedBytes[1] + s.lockedBytes[2];
 	if (demo || (s.boundMask && s.inventoryReady)) swprintf_s(c.values[3], L"%.1f / %.1f MB", demo ? 192.0 : resident / mb, demo ? 96.0 : locked / mb);
@@ -127,7 +133,7 @@ static void CacheOffloadHudRefresh(CacheOffloadHudLayout& c, int sw, int sh, boo
 		c.width = labelW + valueW + c.pad * 3;
 		const int titleWidth = SurfTextWFont(c.font, c.title) + c.tagWidth + c.pad * 4;
 		if (titleWidth > c.width) c.width = titleWidth;
-		c.height = c.pad * 2 + c.titleH + c.rowH * 7;
+		c.height = c.pad * 3 + c.titleH + c.rowH * 7;
 		const int maxW = sw > 32 ? sw - 32 : sw, maxH = sh > 32 ? sh - 32 : sh;
 		if (c.width <= maxW && c.height <= maxH) { c.valid = true; break; }
 		if (c.px <= 10) break;
@@ -136,6 +142,12 @@ static void CacheOffloadHudRefresh(CacheOffloadHudLayout& c, int sw, int sh, boo
 		if (next >= c.px) next = c.px - 1;
 		c.px = next < 10 ? 10 : next;
 	}
+	// Same snapshot as the numbers. Stretch the composition strip only
+	// over non-empty data and keep its channel order identical to row 3.
+	const int inner = c.width - 2 * c.pad;
+	c.bandEnds[0] = current > 0 ? int(inner * model / current + .5) : 0;
+	c.bandEnds[1] = current > 0 ? int(inner * (model + animation) / current + .5) : 0;
+	c.bandEnds[2] = current > 0 ? inner : 0;
 	g_cacheHudDirty = false;
 }
 void CacheOffloadHudPaint() {
@@ -154,16 +166,33 @@ void CacheOffloadHudPaint() {
 	int x = 0, y = 0;
 	HudFinalizePos(&g_cacheHudAbs, &g_cacheHudOffX, &g_cacheHudOffY, g_cacheHudAlign,
 		sw, sh, c.width, c.height, &x, &y);
-	HudPanelShadow(x, y, c.width, c.height);
-	HudGlassBody(x, y, c.width, c.height);
-	HudSideAccent(x, y, c.height, c.accent, HudScalePx(3, c.scale));
-	SurfTextAt(c.font, x + c.pad, y + c.pad, RGB(184, 222, 232), c.title);
-	SurfTextAt(c.font, x + c.width - c.pad - c.tagWidth, y + c.pad, c.accent, c.tag);
+	skfinish::Plate(x, y, c.width, c.height, c.accent, demo ? 158 : 123);
+	const int tx = x + c.pad, end = x + c.width - c.pad;
+	SurfTextAt(c.font, tx, y + c.pad, RGB(255, 249, 233), c.title);
+	SurfTextAt(c.font, end - c.tagWidth, y + c.pad, c.accent, c.tag);
+	int ty = y + c.pad + c.titleH;
 	for (int i = 0; i < 7; ++i) {
-		const int ty = y + c.pad + c.titleH + c.rowH * i;
-		SurfTextAt(c.font, x + c.pad, ty, RGB(180, 196, 201), c.labels[i]);
-		SurfTextAt(c.font, x + c.width - c.pad - c.valueWidths[i], ty,
-			i == 0 ? RGB(119, 228, 208) : RGB(229, 234, 236), c.values[i]);
+		SurfTextAt(c.font, tx, ty, i == 0 ? c.accent : RGB(177, 200, 218), c.labels[i]);
+		SurfTextAt(c.font, end - c.valueWidths[i], ty,
+			i == 0 ? RGB(255, 249, 233) : RGB(223, 232, 242), c.values[i]);
+		ty += c.rowH;
+		if (i == 2) {
+			const int h = HudScalePx(3, c.scale);
+			SurfColor(110, 150, 180, 54);
+			SurfFill(tx, ty, end, ty + h);
+			const COLORREF tones[] = {RGB(109, 225, 246), RGB(172, 154, 251), RGB(255, 194, 104)};
+			int start = tx;
+			for (int band = 0; band < 3; ++band) {
+				const int stop = tx + c.bandEnds[band];
+				if (stop > start) {
+					const COLORREF tone = tones[band];
+					SurfColor(GetRValue(tone), GetGValue(tone), GetBValue(tone), 228);
+					SurfFill(start, ty, stop, ty + h);
+				}
+				start = stop;
+			}
+			ty += c.pad;
+		}
 	}
 }
 void CacheOffloadHudInvalidateFont() {

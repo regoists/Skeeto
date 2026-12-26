@@ -254,6 +254,37 @@ static void VerifyLayer(HudLayerKind kind, const HudLayerSnapshot& frame) {
     assert(opaque > 50 && opaque < bounds.width * bounds.height);
 }
 
+static void VerifySmallReadout(HudLayerSnapshot frame, int radius, int thick, int clip, int capacity) {
+    frame.ammoRadius = radius;
+    frame.ammoThick = thick;
+    frame.ammoClip = clip;
+    frame.ammoMaxClip = capacity;
+    frame.ammoA0 = -.88f;
+    frame.ammoA1 = .88f;
+    HudLayerBounds b{};
+    assert(HudLayerCalcBounds(frame, HudLayerKind::Ammo, &b));
+    Gdiplus::Bitmap image(b.width, b.height, PixelFormat32bppPARGB);
+    {
+        Gdiplus::Graphics gfx(&image);
+        assert(HudLayerRender(gfx, HudLayerKind::Ammo, frame, b));
+    }
+    // Expect the numerator and denominator to each span at least two digits.
+    // An automatic wrap used to leave the last M60 zero on its own line.
+    for (int sign = -1; sign <= 1; sign += 2) {
+        int first = 9, last = -9;
+        for (int dy = 2; dy <= 9; ++dy)
+            for (int dx = -8; dx <= 8; ++dx) {
+                Gdiplus::Color pixel;
+                assert(image.GetPixel(b.centerX + dx, b.centerY + sign * dy, &pixel) == Gdiplus::Ok);
+                if (pixel.GetAlpha() > 185 && pixel.GetR() > 155) {
+                    if (dx < first) first = dx;
+                    if (dx > last) last = dx;
+                }
+            }
+        assert(last - first >= 7);
+    }
+}
+
 int main() {
     ULONG_PTR token = 0;
     Gdiplus::GdiplusStartupInput input;
@@ -270,6 +301,9 @@ int main() {
     VerifyLayer(HudLayerKind::Ammo, frame);
     VerifyLayer(HudLayerKind::Reload, frame);
     VerifyLayer(HudLayerKind::FireGate, frame);
+    VerifySmallReadout(frame, 15, 3, 18, 30);
+    VerifySmallReadout(frame, 23, 4, 150, 150);
+    VerifySmallReadout(frame, 23, 4, 98, 150);
 
     HudLayerSnapshot next = frame;
     next.reloadFrac = .75f;

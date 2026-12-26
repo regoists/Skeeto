@@ -10,6 +10,7 @@
 #include "settings/skeeto_memory_si_settings.h"
 #include "platform/skeeto_player_resource.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "hud/shared/skeeto_hud_finish.h"
 
 static SurfOwnedHudFont siPresenceHudFontSlot;
 static SurfOwnedHudFont siPresenceHudBigFontSlot;
@@ -268,13 +269,14 @@ static void BossPresenceHudPaint(int sw, int sh, bool preview) {
 	const bool demo = preview && !b.tank && !b.witch;
 	const bool tank = b.tank || demo, witch = b.witch || demo;
 	const int sc = HudClampScale(b.scale);
-	const int smallPx = HudScalePx(b.font, sc), largePx = HudScalePx(b.font + 10, sc);
+	const int smallPx = HudScalePx(b.font, sc), valuePx = HudScalePx(b.font + 10, sc);
 	const auto label = HudAcquireLayoutFont(smallPx, labelSlot, 700);
-	const auto number = HudAcquireLayoutFont(largePx, valueSlot, 800);
+	const auto number = HudAcquireLayoutFont(valuePx, valueSlot, 800);
 	if (!label || !number) return;
+	const int largePx = (std::max)(valueSlot.linePx, labelSlot.linePx);
 	const int pad = HudScalePx(8, sc), gap = HudScalePx(4, sc);
 	const int width = (std::max)(SurfTextWFont(label, L"TANK"), SurfTextWFont(label, L"WITCH"))
-		+ SurfTextWFont(number, L"888") + pad * 3;
+		+ (std::max)(SurfTextWFont(number, L"888"), skfinish::DigitsWidth(largePx, L"888")) + pad * 3;
 	const int height = largePx + pad;
 	int x = 0, y = 0;
 	// Leave room for the scaled SI panel above the initial anchor.
@@ -285,15 +287,16 @@ static void BossPresenceHudPaint(int sw, int sh, bool preview) {
 		const COLORREF color = value <= 0 ? RGB(180, 191, 201) : value == 1 ? single : multiple;
 		wchar_t text[12] = L"--";
 		if (value >= 0) swprintf_s(text, L"%d", value);
-		SurfColor(14, 13, 22, 104);
-		SurfFill(x, y, x + width, y + height);
-		SurfTextAt(label, x + pad, y + (height - smallPx) / 2, color, name);
-		SurfTextAt(number, x + width - pad - SurfTextWFont(number, text), y + pad / 2, color, text);
-		// Two short rails echo the one / multiple warning without relying on hue.
-		SurfColor(GetRValue(color), GetGValue(color), GetBValue(color), value > 0 ? 235 : 100);
-		const int rail = (width - gap) / 2;
-		SurfFill(x, y + height, x + rail, y + height + HudScalePx(2, sc));
-		if (value > 1) SurfFill(x + rail + gap, y + height, x + width, y + height + HudScalePx(2, sc));
+		skfinish::Plate(x, y, width, height, color);
+		SurfTextAt(label, x + pad, y + (height - labelSlot.linePx) / 2, color, name);
+		const int right = x + width - pad;
+		if (!skfinish::Digits(right - skfinish::DigitsWidth(largePx, text), y + pad / 2, largePx, color, text))
+			SurfTextAt(number, right - SurfTextWFont(number, text), y + pad / 2, color, text);
+		// One or two marks indicate the threat tier even without hue.
+		const int rail = (width - 2 * pad - gap) / 2, bottom = y + height;
+		SurfColor(GetRValue(color), GetGValue(color), GetBValue(color), value > 0 ? 235 : 80);
+		SurfFill(x + pad, bottom - HudScalePx(2, sc), x + pad + rail, bottom);
+		if (value > 1) SurfFill(right - rail, bottom - HudScalePx(2, sc), right, bottom);
 		x += width + gap;
 	};
 	if (tank) draw(L"TANK", demo ? 1 : g_siPresenceHaveSample ? g_siPresenceTanks : -1,
@@ -329,53 +332,38 @@ void SiPresenceHudPaint(int page, int bossPage, bool suiteCounts) {
 	const int cells = int(showTotal) + int(showSmoker) + int(showCommon);
 	if (cells <= 0) return;
 	const int sc = HudClampScale(g_siPresenceHudScale);
-	const int labelPx = HudScalePx(g_siPresenceHudLayoutFont, sc);
-	const int bigPx = HudScalePx(g_siPresenceHudLayoutFont + 12, sc);
-	const unsigned long labelFont = HudAcquireLayoutFont(labelPx, siPresenceHudFontSlot, 700);
-	const unsigned long bigFont = HudAcquireLayoutFont(bigPx, siPresenceHudBigFontSlot, 800);
+	const int titleSize = HudScalePx(g_siPresenceHudLayoutFont, sc);
+	const int numberSize = HudScalePx(g_siPresenceHudLayoutFont + 12, sc);
+	const unsigned long labelFont = HudAcquireLayoutFont(titleSize, siPresenceHudFontSlot, 700);
+	const unsigned long bigFont = HudAcquireLayoutFont(numberSize, siPresenceHudBigFontSlot, 800);
 	if (!labelFont || !bigFont) return;
-	const int pad = HudScalePx(7, sc);
-	const int titleH = labelPx + HudScalePx(5, sc);
-	const int cellW = HudScalePx(92, sc);
-	const int bodyH = bigPx + HudScalePx(12, sc);
-	const int gap = HudScalePx(3, sc);
-	const wchar_t* commonLabel = UiText(UiId::SiPresenceCommon, L"普感");
-	const int panelW = pad * 2 + cells * cellW + (cells - 1) * gap;
-	const int panelH = pad * 2 + titleH + bodyH;
+	const int labelPx = siPresenceHudFontSlot.linePx, bigPx = siPresenceHudBigFontSlot.linePx;
+	const int pad = HudScalePx(7, sc), gap = HudScalePx(3, sc);
+	const int panelH = labelPx + bigPx + 3 * pad;
+	const int digitW = (std::max)(SurfTextWFont(bigFont, L"888"), skfinish::DigitsWidth(bigPx, L"888"));
+	struct Cell { const wchar_t* label; int value, width; COLORREF color; } strip[3]{};
+	int n = 0, panelW = (cells - 1) * gap;
+	auto cell = [&](const wchar_t* label, int sampled, int demo, COLORREF (*tint)(int)) {
+		const int value = sampled >= 0 ? sampled : preview ? demo : -1;
+		const int width = 2 * pad + (std::max)(digitW, SurfTextWFont(labelFont, label));
+		strip[n++] = {label, value, width, tint(value)};
+		panelW += width;
+	};
+	if (showTotal) cell(UiText(UiId::Text_b1024cf3, L"特感"), g_siPresenceHaveSample ? g_siPresenceTotal : -1, 4, SiPresenceTotalColor);
+	if (showCommon) cell(UiText(UiId::SiPresenceCommon, L"普感"), commonPresence.value, 18, SiPresenceCommonColor);
+	if (showSmoker) cell(UiText(UiId::SiPresenceSmoker, L"舌头"), g_siPresenceHaveSample ? g_siPresenceSmokers : -1, 1, SiPresenceSmokerColor);
 	int x = 0, y = 0;
 	HudFinalizePos(&g_siPresenceHudAbs, &g_siPresenceHudOffX, &g_siPresenceHudOffY,
 		g_siPresenceHudAlign, sw, sh, panelW, panelH, &x, &y);
-	const COLORREF cyan = RGB(68, 219, 230);
-	HudPanelShadow(x, y, panelW, panelH);
-	HudGlassBody(x, y, panelW, panelH);
-	SurfColor(54, 72, 88, 230);
-	SurfFill(x + pad, y + pad + titleH - 1, x + panelW - pad, y + pad + titleH);
-	SurfColor(GetRValue(cyan), GetGValue(cyan), GetBValue(cyan), 230);
-	SurfFill(x, y, x + panelW, y + HudScalePx(2, sc));
-	HudCornerBrackets(x, y, panelW, panelH, HudScalePx(9, sc), cyan, preview ? 220 : 130);
-	SurfTextAt(labelFont, x + pad, y + pad, RGB(188, 216, 224), L"THREAT SCAN");
-	int cx = x + pad;
-	auto cell = [&](const wchar_t* label, int value, bool sampled, int previewValue, COLORREF color, int width) {
-		const int cy = y + pad + titleH;
-		SurfColor(GetRValue(color), GetGValue(color), GetBValue(color), 34);
-		SurfFill(cx, cy, cx + width, cy + bodyH);
-		SurfColor(GetRValue(color), GetGValue(color), GetBValue(color), 210);
-		SurfFill(cx, cy, cx + HudScalePx(2, sc), cy + bodyH);
-		SurfTextAt(labelFont, cx + HudScalePx(7, sc), cy + HudScalePx(4, sc), color, label);
-		wchar_t valueText[16]{};
-		if (sampled || preview)
-			swprintf_s(valueText, 16, L"%d", sampled ? value : previewValue);
-		else
-			wcsncpy_s(valueText, 16, L"--", _TRUNCATE);
-		const int valueW = SurfTextWFont(bigFont, valueText);
-		SurfTextAt(bigFont, cx + width - HudScalePx(7, sc) - valueW,
-			cy + bodyH - bigPx - HudScalePx(3, sc), color, valueText);
-		cx += width + gap;
-	};
-	const int totalForColor = g_siPresenceHaveSample ? g_siPresenceTotal : (preview ? 4 : 0);
-	const int smokerForColor = g_siPresenceHaveSample ? g_siPresenceSmokers : (preview ? 1 : 0);
-	if (showTotal) cell(UiText(UiId::Text_b1024cf3, L"特感"), g_siPresenceTotal, g_siPresenceHaveSample, 4, SiPresenceTotalColor(totalForColor), cellW);
-	if (showCommon) cell(commonLabel, commonPresence.value, commonPresence.value >= 0, 18,
-		SiPresenceCommonColor(commonPresence.value >= 0 ? commonPresence.value : (preview ? 18 : 0)), cellW);
-	if (showSmoker) cell(UiText(UiId::SiPresenceSmoker, L"舌头"), g_siPresenceSmokers, g_siPresenceHaveSample, 1, SiPresenceSmokerColor(smokerForColor), cellW);
+	for (int i = 0; i < n; ++i) {
+		const Cell& c = strip[i];
+		skfinish::Plate(x, y, c.width, panelH, c.color, 142);
+		wchar_t text[16] = L"--";
+		if (c.value >= 0) swprintf_s(text, L"%d", c.value);
+		const int top = y + 2 * pad + labelPx;
+		SurfTextAt(labelFont, x + (c.width - SurfTextWFont(labelFont, c.label)) / 2, y + pad, RGB(228, 239, 243), c.label);
+		if (!skfinish::Digits(x + (c.width - skfinish::DigitsWidth(bigPx, text)) / 2, top, bigPx, c.color, text))
+			SurfTextAt(bigFont, x + (c.width - SurfTextWFont(bigFont, text)) / 2, top, c.color, text);
+		x += c.width + gap;
+	}
 }

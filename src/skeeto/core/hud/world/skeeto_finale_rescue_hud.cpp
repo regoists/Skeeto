@@ -5,7 +5,9 @@
 #include "shared/skeeto_ui_text.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "hud/shared/skeeto_hud_finish.h"
 #include "menu/shell/skeeto_menu_pages.h"
+#include <algorithm>
 #include <Windows.h>
 #include <cstdio>
 
@@ -52,7 +54,8 @@ static void FinaleHudEnsureFonts() {
 	const int subFlags = kFontFlagAntiAlias | kFontFlagDropShadow;
 	int sm = g_finaleHudFont * 11 / 20;
 	if (sm < 12) sm = 12;
-	const int mainWant = HudFontPx(g_finaleHudFont), smWant = HudFontPx(sm);
+	const int mainWant = HudFontPx(g_finaleHudFont);
+	const int smWant = HudFontPx(sm);
 	if (!g_finaleHudFontId || g_finaleHudFontTall != mainWant) {
 		static SurfOwnedHudFont finaleMainFont;
 		unsigned long f = SurfAcquireOwnedHudFont(finaleMainFont, mainWant, 800, flags);
@@ -143,14 +146,17 @@ void FinaleRescueHudPaint() {
 		vehicleReady ? UiText(UiId::Text_4d42322d, L"救援车已到") : UiText(UiId::Text_5c760429, L"等待救援车"), tankNodeCount);
 	const wchar_t* title = UiText(UiId::Text_3f855867, L"终局救援");
 	const int titleW = SurfTextWFont(g_finaleHudFontSmId, title);
-	const int numW = SurfTextWFont(g_finaleHudFontId, num);
+	const int digitH = g_finaleHudFontTall + HudScalePx(2, sc);
+	const int digitW = skfinish::DigitsWidth(digitH, num);
+	const int fallbackW = SurfTextWFont(g_finaleHudFontId, num);
+	const int numW = digitW > fallbackW ? digitW : fallbackW;
 	const int statusW = SurfTextWFont(g_finaleHudFontSmId, status);
 	const int titleGap = HudScalePx(16, sc);
 	int inner = titleW + titleGap + numW;
 	if (statusW > inner) inner = statusW;
 	if (inner < HudScalePx(112, sc)) inner = HudScalePx(112, sc);
 
-	const int numH = g_finaleHudFontTall > 0 ? g_finaleHudFontTall + 2 : 16;
+	const int numH = digitH;
 	const int smH = g_finaleHudFontSmTall > 0 ? g_finaleHudFontSmTall + 2 : 12;
 	const int topH = numH > smH ? numH : smH;
 	const int padX = HudScalePx(10, sc);
@@ -163,28 +169,25 @@ void FinaleRescueHudPaint() {
 	int x = 0, y = 0;
 	HudFinalizePos(&g_finaleHudAbs, &g_finaleHudOffX, &g_finaleHudOffY,
 		g_finaleHudAlign, sw, sh, panelW, panelH, &x, &y);
-	const COLORREF accent = vehicleReady ? RGB(88, 220, 168) : RGB(255, 108, 56);
-
-	HudPanelShadow(x, y, panelW, panelH);
-	HudGlassBody(x, y, panelW, panelH);
-	HudTopAccent(x, y, panelW, accent, 2);
-	HudCornerBrackets(x, y, panelW, panelH, 7, accent, preview ? 170 : 110);
-
+	const COLORREF accent = vehicleReady ? RGB(110, 239, 189) : RGB(255, 190, 84);
+	skfinish::Plate(x, y, panelW, panelH, accent, 106);
 	const int tx = x + padX;
 	int ty = y + padY;
-	SurfTextAt(g_finaleHudFontSmId, tx, ty + (topH - smH) / 2,
-		RGB(180, 198, 214), title);
-	const int nx = x + panelW - padX - numW;
-	SurfTextAt(g_finaleHudFontId, nx, ty, RGB(240, 248, 255), num);
+	SurfTextAt(g_finaleHudFontSmId, tx, ty + (topH - smH) / 2, accent, title);
+	const COLORREF white = RGB(248, 244, 232);
+	const int right = tx + inner;
+	if (!skfinish::Digits(right - digitW, ty, digitH, white, num))
+		SurfTextAt(g_finaleHudFontId, right - fallbackW, ty, white, num);
 	ty += topH + HudScalePx(5, sc);
-
-	const int gaugePct = tankNodeCount * 100 / kFinaleTankNodeMax;
-	HudSegGauge(tx, ty, inner, barH, gaugePct, accent, kFinaleTankNodeMax);
-	ty += barH + HudScalePx(5, sc);
-	const COLORREF statusColor = vehicleReady ? RGB(150, 230, 200) : RGB(170, 182, 198);
-	SurfTextAt(g_finaleHudFontSmId, x + (panelW - statusW) / 2, ty, statusColor, status);
-	if (preview) {
-		SurfColor(GetRValue(accent), GetGValue(accent), GetBValue(accent), 150);
-		SurfOutline(x, y, x + panelW, y + panelH);
+	// Each notch is one observed Tank event, not an ETA for the rescue vehicle.
+	const int gap = HudScalePx(3, sc);
+	for (int i = 0; i < kFinaleTankNodeMax; ++i) {
+		const int left = tx + i * (inner + gap) / kFinaleTankNodeMax;
+		const int end = tx + (i + 1) * (inner + gap) / kFinaleTankNodeMax - gap;
+		if (i < tankNodeCount) SurfColor(GetRValue(accent), GetGValue(accent), GetBValue(accent), 236);
+		else SurfColor(160, 191, 214, 74);
+		SurfFill(left, ty, end, ty + barH);
 	}
+	ty += barH + HudScalePx(5, sc);
+	SurfTextAt(g_finaleHudFontSmId, tx, ty, vehicleReady ? accent : RGB(209, 224, 234), status);
 }

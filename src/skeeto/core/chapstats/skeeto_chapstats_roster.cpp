@@ -1,3 +1,4 @@
+#include "clientux/system/skeeto_bot_names.h"
 #include "chapstats/skeeto_chapstats_roster.h"
 
 #include "chapstats/skeeto_checkpoint_stats.h"
@@ -166,7 +167,10 @@ void ChapStatsRefreshPlayers() {
 			r->survivor = true;
 			const int raw = HudReadEntityIntOr(e, g_offSurvivorCharacter, -1);
 			int prop = TeamHudResolveAvatarProp(e, raw, &pi);
+			// Only a currently resolved survivor can change the displayed name.
+			// The prior portrait may survive a missing sample, not a new identity.
 			if (prop < 0 || prop > 7) prop = r->ch;
+			else BotNameCopyForRole(prop, pi, r->name, _countof(r->name));
 			r->ch = prop;
 		}
 	}

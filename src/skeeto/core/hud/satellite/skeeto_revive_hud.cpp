@@ -1,5 +1,6 @@
 // Revive (rescue) progress HUD: owns its settings state, fonts, position helpers and Paint.
 // INI keys stay in settings/skeeto_satellite_hud_settings.cpp.
+#include "hud/team/skeeto_survivor_readout.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
@@ -8,6 +9,7 @@
 #include "shared/skeeto_runtime.h"
 #include "shared/skeeto_ui_text.h"
 #include <Windows.h>
+#include <algorithm>
 #include <atomic>
 #include <cstdio>
 #include <cstring>
@@ -94,33 +96,34 @@ void ReviveHudPaint() {
 
 	const int padX = HudScalePx(12, sc);
 	const int padY = HudScalePx(8, sc);
-	const int h1 = HudScalePx(g_revHudLayoutFont, sc) + 2;
-	const int h2 = HudScalePx(HudSmLayoutBase(g_revHudLayoutFont), sc) + 2;
-	const int barH = HudScalePx(8, sc);
-	const int rowH = h1 + HudScalePx(4, sc) + barH + HudScalePx(4, sc) + h2;
+	const int h1 = (std::max)(g_revHudFontTall, HudScalePx(g_revHudLayoutFont, sc)) + 2;
+	const int h2 = (std::max)(g_revHudFontSmTall, HudScalePx(HudSmLayoutBase(g_revHudLayoutFont), sc)) + 2;
+	const int barH = HudScalePx(7, sc);
+	const int gap = HudScalePx(5, sc);
+	const int rowH = h1 + gap * 2 + barH + h2;
 	const int titleH = h2;
-	const int innerW = HudScalePx(200, sc);
+	const int innerW = (std::max)(HudScalePx(210, sc), g_revHudFontTall * 8);
 	const int panelW = padX * 2 + innerW;
-	const int panelH = padY * 2 + titleH + HudScalePx(6, sc) + shown * (rowH + HudScalePx(10, sc)) - HudScalePx(10, sc);
+	const int panelH = padY * 2 + titleH + gap + shown * rowH + (shown - 1) * padY;
 
 	int x = 0, y = 0;
 	HudFinalizePos(&g_revHudAbs, &g_revHudOffX, &g_revHudOffY, g_revHudAlign, sw, sh, panelW, panelH, &x, &y);
-	const COLORREF accent = RGB(255, 168, 72);
-	HudPanelShadow(x, y, panelW, panelH);
-	HudGlassBody(x, y, panelW, panelH);
-	HudCornerBrackets(x, y, panelW, panelH, 10, accent, preview ? 200 : 120);
-
+	const COLORREF accent = RGB(255, 195, 90);
+	skfinish::Plate(x, y, panelW, panelH, accent, preview ? 110 : 104);
 	const int tx = x + padX;
 	int ty = y + padY;
+	const int cross = titleH * 2 / 3;
+	survivor::Cross(tx, ty + (titleH - cross) / 2, cross, accent, 255);
 	if (g_revHudFontSmId)
-		SurfTextAt(g_revHudFontSmId, tx, ty, RGB(255, 224, 174), UiText(UiId::Text_8048d5e0, L"倒地救援"));
-	ty += titleH + 6;
+		SurfTextAt(g_revHudFontSmId, tx + cross + gap, ty, accent, UiText(UiId::Text_8048d5e0, L"倒地救援"));
+	ty += titleH + gap;
 
 	for (int r = 0; r < shown; ++r) {
 		wchar_t who[40]{};
 		wchar_t pct[16]{};
 		wchar_t by[48]{};
 		float frac = 0.62f;
+		bool unknown = false;
 		if (fake) {
 			swprintf_s(who, 40, L"Ellis");
 			wcsncpy(pct, L"62%", 15);
@@ -130,7 +133,7 @@ void ReviveHudPaint() {
 			const TeamHudSlot& s = *rows[r].s;
 			StatusHudNameId(who, 40, s.name, s.userid, false);
 			frac = s.revive;
-			const bool unknown = frac > 1.f;
+			unknown = frac > 1.f;
 			if (unknown) {
 				frac = (SkeetoAnimationMs() % 1100u) / 1100.f;
 				wcsncpy(pct, L"--", 15);
@@ -148,29 +151,23 @@ void ReviveHudPaint() {
 				wcsncpy(by, UiText(UiId::Text_fda6dd7a, L"正在救援"), 47);
 			}
 		}
-		SurfTextAt(g_revHudFontId, tx, ty, RGB(255, 242, 220), who);
-		const int pw = SurfTextWFont(g_revHudFontId, pct);
-		const int pctX = x + panelW - padX - pw;
-		SurfTextAt(g_revHudFontId, pctX, ty, RGB(255, 202, 112), pct);
-		ty += h1 + 4;
-		const int barW = innerW;
-		int fw = (int)(barW * frac + 0.5f);
-		if (fw < 0) fw = 0;
-		if (fw > barW) fw = barW;
-		SurfColor(255, 255, 255, 28);
-		SurfFill(tx, ty, tx + barW, ty + barH);
-		SurfColor(255, 168, 64, 220);
-		if (fw > 0)
-			SurfFill(tx, ty, tx + fw, ty + barH);
-		if (fw > 0) {
-			SurfColor(255, 244, 210, 50);
-			SurfFill(tx, ty, tx + fw, ty + 1);
+		const int digitsH = (std::max)(kSurfOwnedFontMinPx, g_revHudFontTall * 5 / 6);
+		const int right = tx + innerW;
+		const COLORREF progress = !unknown && frac >= 0.85f ? RGB(104, 244, 193) : accent;
+		int pctX = right - skfinish::DigitsWidth(digitsH, pct);
+		if (!skfinish::Digits(pctX, ty + (h1 - digitsH) / 2, digitsH, progress, pct)) {
+			pctX = right - SurfTextWFont(g_revHudFontId, pct);
+			SurfTextAt(g_revHudFontId, pctX, ty, progress, pct);
 		}
-		SurfColor(255, 214, 140, 80);
-		SurfOutline(tx, ty, tx + barW, ty + barH);
-		ty += barH + 4;
-		if (g_revHudFontSmId && by[0])
-			SurfTextAt(g_revHudFontSmId, tx, ty, RGB(210, 198, 180), by);
-		ty += h2 + 10;
+		hud_text::FitText(who, pctX - tx - gap, [](const wchar_t* t) { return SurfTextWFont(g_revHudFontId, t); });
+		SurfTextAt(g_revHudFontId, tx, ty + (h1 - g_revHudFontTall) / 2, RGB(255, 248, 236), who);
+		ty += h1 + gap;
+		skfinish::Meter(tx, ty, innerW, barH, frac, progress);
+		ty += barH + gap;
+		if (g_revHudFontSmId && by[0]) {
+			hud_text::FitText(by, innerW, [](const wchar_t* t) { return SurfTextWFont(g_revHudFontSmId, t); });
+			SurfTextAt(g_revHudFontSmId, tx, ty, RGB(198, 224, 234), by);
+		}
+		ty += h2 + padY;
 	}
 }

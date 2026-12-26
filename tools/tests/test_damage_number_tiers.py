@@ -46,6 +46,7 @@ static bool EngInGame(){return true;}
 static bool MenuEnsureSurf(){return true;}
 static void SurfEnsureDmgFont(){}
 static void SurfEnsureHudFont(){}
+static int SurfTextWFont(unsigned long,const wchar_t* text){return 8*int(wcslen(text));}
 static void SurfEnsureDmgCritFont(){++criticalFontRequests;}
 static void SurfEnsureFriendlyFireDmgFont(){++friendlyFireFontRequests;}
 static void ClientDmgNumOnSizeChanged(){}
@@ -59,6 +60,9 @@ static unsigned long SurfAcquireOwnedHudFont(SurfOwnedHudFont&,int px,int,int,co
 bool WorldHudProject(const float* p,float* x,float* y,int,int,WorldHudScale& scale){
     scale.FromDepth(640);
  *x=400;*y=300-p[2];return true;
+}
+bool LocalPlayWorldToScreen(const float* p,float* x,float* y,int sw,int sh){
+    WorldHudScale scale;return WorldHudProject(p,x,y,sw,sh,scale);
 }
 struct DmgNumSlot {int ent,dmg;float x,y,z,lift,ang;DWORD born;unsigned char pal;bool friendlyFire;};
 static constexpr int kDmgLifeMs=1000,kDmgPalN=1;
@@ -157,6 +161,7 @@ int main(){
   ClientUxPaintDmgNums();assert(!draws.empty());
   const auto& core=draws.back();assert(core.text==expected);
   assert(core.font==4&&g_dmgFriendlyFireFontTall==2*g_dmgFontTall);
+  assert(core.x==400-4*int(wcslen(expected)));
   assert(core.r==r&&core.g==g&&core.b==b);
   assert(friendlyFireFontRequests==1&&criticalFontRequests==0);
  };

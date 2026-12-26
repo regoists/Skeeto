@@ -1,4 +1,5 @@
 #include "chapstats/skeeto_chapstats_panel.h"
+#include "tab/skeeto_panel_text_fit.h"
 #include "bus/skeeto_host.h"
 #include "hud/satellite/skeeto_hud.h"
 
@@ -226,19 +227,41 @@ static bool ChapStatsPaintCards(const ChapStatsPanelView& panel, const ChapStats
 	{
 		const wchar_t* title = live ? UiText(UiId::ChapStatsTitleLive, L"本章累计（实时）")
 			: UiText(UiId::ChapStatsTitle, L"章节结算");
-		TbText(panel.fonts.title ? panel.fonts.title : panel.fonts.name, x0, y0 + U(16), panel.fonts.titlePx, cText, title);
-		wchar_t sub[224]{};
-		panel.placeLine(live, humans, bots, sub, 224);
-		TbText(panel.fonts.smallId, x0, y0 + U(36), panel.fonts.smallPx, cMuted, sub);
-		TbTextRight(panel.fonts.smallId, x0 + W, y0 + U(36), panel.fonts.smallPx, cDim,
-			UiText(UiId::ChapStatsPageHint, L"← → 翻页"));
-
+		const auto titleFont = panel.fonts.title ? panel.fonts.title : panel.fonts.name;
+		const auto smallFont = panel.fonts.smallId;
 		const wchar_t* tabs[kCsPagesMax]{};
 		const int pageN = ChapStatsFillTabLabels(panel.pages, tabs, kCsPagesMax);
-		int xr = x0 + W;
 		const int cy = y0 + U(16), bh = U(20), pad = U(8);
+		int widths[kCsPagesMax]{}, needed = SurfTextWFont(titleFont, title);
+		for (int t = 0; t < pageN; ++t) {
+			widths[t] = SurfTextWFont(smallFont, tabs[t]) + pad * 2;
+			needed += widths[t] + U(10);
+		}
+		// A solo vertical card is only 220 design pixels wide. Retain the
+		// active page, timer and controls instead of spilling tabs off the card.
+		const bool compact = needed > W && page >= 0 && page < pageN;
+		wchar_t heading[64]{}, current[80]{}, sub[224]{};
+		wcsncpy_s(heading, title, _TRUNCATE);
+		if (compact) {
+			wchar_t count[16]{};
+			swprintf_s(count, L"  %d/%d", page + 1, pageN);
+			wcsncpy_s(current, tabs[page], 63);
+			panel_text::Fit(current, W * 2 / 3 - 2 * pad - SurfTextWFont(smallFont, count), smallFont);
+			wcscat_s(current, count);
+			tabs[page] = current;
+			widths[page] = SurfTextWFont(smallFont, current) + 2 * pad;
+			panel_text::Fit(heading, W - widths[page] - U(10), titleFont);
+		}
+		TbText(titleFont, x0, cy, panel.fonts.titlePx, cText, heading);
+		panel.placeLine(live, humans, bots, sub, 224);
+		const wchar_t* hint = UiText(UiId::ChapStatsPageHint, L"← → 翻页");
+		panel_text::Fit(sub, W - SurfTextWFont(smallFont, hint) - U(10), smallFont);
+		TbText(smallFont, x0, y0 + U(36), panel.fonts.smallPx, cMuted, sub);
+		TbTextRight(smallFont, x0 + W, y0 + U(36), panel.fonts.smallPx, cDim, hint);
+		int xr = x0 + W;
 		for (int t = pageN - 1; t >= 0; --t) {
-			const int w = SurfTextWFont(panel.fonts.smallId, tabs[t]) + pad * 2;
+			if (compact && t != page) continue;
+			const int w = widths[t];
 			xr -= w;
 			if (t == page) {
 				TbFillRound(xr, cy - bh / 2, xr + w, cy - bh / 2 + bh, bh / 2, aSr, aSg, aSb, 230);
@@ -292,15 +315,7 @@ static bool ChapStatsPaintCards(const ChapStatsPanelView& panel, const ChapStats
 		}
 
 		wchar_t name[48]{};
-		wcsncpy(name, r.display[0] ? r.display : (r.name[0] ? r.name : L"?"), 47);
-		name[47] = 0;
-		const int nameMax = cardW - U(28);
-		int len = (int)wcslen(name);
-		while (len > 1 && SurfTextWFont(panel.fonts.name, name) > nameMax) {
-			--len;
-			name[len - 1] = L'.';
-			name[len] = 0;
-		}
+		panel_text::Player(name, r.name, r.display, cardW - U(28), panel.fonts.name);
 		int ny = ay + av + U(16);
 		TbTextCenter(panel.fonts.name, cx0 + cardW / 2, ny, panel.fonts.namePx,
 			local ? RGB(255, 226, 168) : (r.bot ? RGB(186, 194, 208) : cText), name);
@@ -344,8 +359,11 @@ static bool ChapStatsPaintCards(const ChapStatsPanelView& panel, const ChapStats
 			const int rail = isBest ? 255 : (v > 0 ? 160 : 70);
 			TbFill(cx0 + U(12), ly - U(7), cx0 + U(15), ly + U(7),
 				isBest ? aBr : aSr, isBest ? aBg : aSg, isBest ? aBb : aSb, rail);
-			TbText(labelFont, cx0 + U(20), ly, labelPx, isBest ? cBest : cLabel, UiText(cols[c].label, cols[c].zh));
 			const int numW = SurfTextWFont(panel.fonts.number, t);
+			wchar_t metric[64]{};
+			wcsncpy_s(metric, UiText(cols[c].label, cols[c].zh), _TRUNCATE);
+			panel_text::Fit(metric, cardW - U(44) - numW, labelFont);
+			TbText(labelFont, cx0 + U(20), ly, labelPx, isBest ? cBest : cLabel, metric);
 			if (isBest)
 				TbFillRound(cx1 - U(14) - numW - U(8), ly - U(10), cx1 - U(10), ly + U(10), U(4), aBr, aBg, aBb, 48);
 			TbTextRight(panel.fonts.number, cx1 - U(14), ly, panel.fonts.namePx, isBest ? cBest : (v > 0 ? cText : cDim), t);
@@ -416,6 +434,7 @@ static bool ChapStatsPaintCardGrid(const ChapStatsPanelView& panel, const ChapSt
 	TbText(panel.fonts.title, x0 + U(18), y0 + U(25), panel.fonts.titlePx, text, title);
 	wchar_t who[224]{};
 	panel.placeLine(live, humans, bots, who, 224);
+	panel_text::Fit(who, W - U(40), panel.fonts.smallId);
 	TbText(panel.fonts.smallId, x0 + U(20), y0 + U(51), panel.fonts.smallPx, muted, who);
 	const wchar_t* tabs[kCsPagesMax]{};
 	const int pageN = ChapStatsFillTabLabels(panel.pages, tabs, kCsPagesMax);
@@ -455,8 +474,6 @@ static bool ChapStatsPaintCardGrid(const ChapStatsPanelView& panel, const ChapSt
 			SurfDrawTextured(ax, ay, ax + av, ay + av, tex);
 		}
 		wchar_t name[48]{};
-		wcsncpy(name, r.display[0] ? r.display : (r.name[0] ? r.name : L"?"), 47);
-		name[47] = 0;
 		const int nameX = ax + av + U(8);
 		wchar_t score[24]{};
 		if (panel.pages.score) ChapStatsFormatScore(score, 24, ChapStatsDisplayScore(panel, r, page));
@@ -467,16 +484,13 @@ static bool ChapStatsPaintCardGrid(const ChapStatsPanelView& panel, const ChapSt
 		const int scoreNumW = SurfTextWFont(panel.fonts.number, score);
 		const int scoreLabelX = scoreRight - scoreNumW - U(6) - scoreLabelW;
 		const int nameXMax = scoreLabelX - U(7);
-		const int botW = r.bot ? U(38) : 0;
+		const int botW = r.bot ? SurfTextWFont(panel.fonts.smallId, L"BOT") + U(10) : 0;
 		const int nameMax = nameXMax - nameX - (botW ? botW + U(5) : 0);
-		int nameLen = (int)wcslen(name);
-		while (nameLen > 1 && SurfTextWFont(panel.fonts.name, name) > nameMax) {
-			--nameLen; name[nameLen - 1] = L'.'; name[nameLen] = 0;
-		}
+		panel_text::Player(name, r.name, r.display, nameMax, panel.fonts.name);
 		TbText(panel.fonts.name, nameX, cy + U(27), panel.fonts.namePx,
 			local ? RGB(255, 226, 168) : (r.bot ? RGB(196, 205, 218) : text), name);
 		if (r.bot) {
-			const int bx = nameX + SurfTextWFont(panel.fonts.name, name) + U(5), by = cy + U(27), bw = U(38), bh = U(17);
+			const int bx = nameX + SurfTextWFont(panel.fonts.name, name) + U(5), by = cy + U(27), bw = botW, bh = U(17);
 			TbFillRound(bx, by - bh / 2, bx + bw, by + bh / 2, U(4), 70, 76, 90, 230);
 			TbTextCenter(panel.fonts.smallId, bx + bw / 2, by, panel.fonts.smallPx, RGB(210, 216, 226), L"BOT");
 		}
@@ -569,6 +583,7 @@ static bool ChapStatsPaintTactical(const ChapStatsPanelView& panel, const ChapSt
 		UiText(UiId::ChapStatsLayoutTactical, L"战术简报"));
 	wchar_t subtitle[224]{};
 	panel.placeLine(live, humans, bots, subtitle, 224);
+	panel_text::Fit(subtitle, W - U(40), panel.fonts.smallId);
 	TbText(panel.fonts.smallId, x0 + U(20), y0 + U(47), panel.fonts.smallPx, cMuted, subtitle);
 
 	const wchar_t* tabs[kCsPagesMax]{};
@@ -622,8 +637,6 @@ static bool ChapStatsPaintTactical(const ChapStatsPanelView& panel, const ChapSt
 		TbTextCenter(panel.fonts.smallId, cx + U(30), cy + U(17), panel.fonts.smallPx, rankColor, rank);
 
 		wchar_t name[48]{};
-		wcsncpy(name, r.display[0] ? r.display : (r.name[0] ? r.name : L"?"), 47);
-		name[47] = 0;
 		const int av = U(22);
 		const int ax = cx + U(58), ay = cy + U(5);
 		TbFill(ax - 1, ay - 1, ax + av + 1, ay + av + 1, 255, 255, 255, 42);
@@ -634,18 +647,6 @@ static bool ChapStatsPaintTactical(const ChapStatsPanelView& panel, const ChapSt
 			SurfDrawTextured(ax, ay, ax + av, ay + av, tex);
 		}
 
-		const int scoreW = U(154);
-		const int botTagW = r.bot ? U(38) + U(5) : 0;
-		const int nameMax = cardW - U(70) - scoreW - U(30) - botTagW;
-		int nameLen = (int)wcslen(name);
-		while (nameLen > 1 && SurfTextWFont(panel.fonts.name, name) > nameMax) {
-			--nameLen;
-			name[nameLen - 1] = L'.';
-			name[nameLen] = 0;
-		}
-		TbText(panel.fonts.name, cx + U(86), cy + U(17), panel.fonts.namePx, cText, name);
-		if (r.bot)
-			TbText(panel.fonts.smallId, cx + U(90) + SurfTextWFont(panel.fonts.name, name), cy + U(17), panel.fonts.smallPx, cMuted, L"BOT");
 		wchar_t score[32]{};
 		if (panel.pages.score) ChapStatsFormatScore(score, 32, ChapStatsDisplayScore(panel, r, page));
 		else swprintf_s(score, 32, L"%d", ChapStatsKills(r));
@@ -653,7 +654,14 @@ static bool ChapStatsPaintTactical(const ChapStatsPanelView& panel, const ChapSt
 		const int scoreRight = cx + cardW - U(12);
 		const int scoreNumW = SurfTextWFont(panel.fonts.number, score);
 		const int scoreLabelW = SurfTextWFont(panel.fonts.smallId, scoreLabel);
-		TbText(panel.fonts.smallId, scoreRight - scoreNumW - U(6) - scoreLabelW, cy + U(17),
+		const int scoreLabelX = scoreRight - scoreNumW - U(6) - scoreLabelW;
+		const int nameX = cx + U(86);
+		const int botTagW = r.bot ? SurfTextWFont(panel.fonts.smallId, L"BOT") + U(4) : 0;
+		panel_text::Player(name, r.name, r.display, scoreLabelX - U(8) - nameX - botTagW, panel.fonts.name);
+		TbText(panel.fonts.name, nameX, cy + U(17), panel.fonts.namePx, cText, name);
+		if (r.bot)
+			TbText(panel.fonts.smallId, nameX + U(4) + SurfTextWFont(panel.fonts.name, name), cy + U(17), panel.fonts.smallPx, cMuted, L"BOT");
+		TbText(panel.fonts.smallId, scoreLabelX, cy + U(17),
 			panel.fonts.smallPx, cMuted, scoreLabel);
 		TbTextRight(panel.fonts.number, scoreRight, cy + U(17), panel.fonts.namePx, rankColor, score);
 
@@ -904,9 +912,10 @@ bool ChapStatsDrawPanel(const ChapStatsSet& S, const ChapStatsPanelView& panel,
 		TbText(panel.fonts.title ? panel.fonts.title : panel.fonts.name, x0 + U(20), y0 + U(24), panel.fonts.titlePx, cText, title);
 		wchar_t sub[224]{};
 		panel.placeLine(live, humans, bots, sub, 224);
+		const wchar_t* hint = UiText(UiId::ChapStatsPageHint, L"← → 翻页");
+		panel_text::Fit(sub, W - U(48) - SurfTextWFont(panel.fonts.smallId, hint), panel.fonts.smallId);
 		TbText(panel.fonts.smallId, x0 + U(20), y0 + U(48), panel.fonts.smallPx, cMuted, sub);
-		TbTextRight(panel.fonts.smallId, x1 - U(18), y0 + U(48), panel.fonts.smallPx, cDim,
-			UiText(UiId::ChapStatsPageHint, L"← → 翻页"));
+		TbTextRight(panel.fonts.smallId, x1 - U(18), y0 + U(48), panel.fonts.smallPx, cDim, hint);
 
 		const wchar_t* tabs[kCsPagesMax]{};
 		const int pageN = ChapStatsFillTabLabels(panel.pages, tabs, kCsPagesMax);
@@ -1020,15 +1029,8 @@ bool ChapStatsDrawPanel(const ChapStatsSet& S, const ChapStatsPanelView& panel,
 			if (rw.fitPx != panel.fonts.namePx) {
 				// Measured once per font size; the snapshot keeps its own copy.
 				rw.fitPx = panel.fonts.namePx;
-				wcsncpy(rw.fit, rw.display[0] ? rw.display : (rw.name[0] ? rw.name : L"?"), 47);
-				rw.fit[47] = 0;
-				const int maxW = wName - (r.bot ? U(40) : 0);
-				int len = (int)wcslen(rw.fit);
-				while (len > 1 && SurfTextWFont(panel.fonts.name, rw.fit) > maxW) {
-					--len;
-					rw.fit[len - 1] = L'.';
-					rw.fit[len] = 0;
-				}
+				const int tag = r.bot ? SurfTextWFont(panel.fonts.smallId, L"BOT") + U(16) : 0;
+				panel_text::Player(rw.fit, r.name, r.display, wName - tag, panel.fonts.name);
 			}
 			const COLORREF nc = local ? RGB(255, 226, 168) : (r.bot ? RGB(186, 194, 208) : cText);
 			TbText(panel.fonts.name, x0 + xName, cy, panel.fonts.namePx, r.present ? nc : cDim, r.fit);

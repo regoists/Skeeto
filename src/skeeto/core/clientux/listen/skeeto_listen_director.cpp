@@ -3,6 +3,7 @@
 #include "hud/satellite/skeeto_hud.h"
 #include "bus/skeeto_host.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "hud/shared/skeeto_hud_finish.h"
 #include "shared/skeeto_ui_text.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/helpers/skeeto_memread.h"
@@ -266,27 +267,31 @@ void ListenDirectorPanelPaint() {
 	const int sc = g_localDirectorScale;
 	const int lineH = directorFont.linePx + HudScalePx(4, sc);
 	const int pad = HudScalePx(10, sc);
-	const int bar = HudScalePx(3, sc);
-	const int panelW = textW + pad * 2 + bar + HudScalePx(6, sc);
+	const int inset = HudScalePx(18, sc);
+	const int panelW = textW + pad * 2 + inset;
 	const int panelH = lineH * rowN + pad * 2;
 	int x = 0, y = 0;
 	HudFinalizePos(&g_localDirectorAbs, &g_localDirectorOffX, &g_localDirectorOffY,
 		g_localDirectorAlign, sw, sh, panelW, panelH, &x, &y);
 	const COLORREF accent = DirectorTempoColor(accentTempo);
-	HudPanelShadow(x, y, panelW, panelH);
-	HudGlassBody(x, y, panelW, panelH);
-	HudTopAccent(x, y, panelW, accent, 2);
-	HudCornerBrackets(x, y, panelW, panelH, HudScalePx(8, sc), accent, 150);
-	SurfColor(GetRValue(accent), GetGValue(accent), GetBValue(accent), 200);
-	SurfFill(x, y + 2, x + bar, y + panelH - 2);
+	skfinish::Plate(x, y, panelW, panelH, accent, 105);
+	// The phase is the primary readout. Smaller markers group the optional details.
+	const int unit = HudScalePx(3, sc), first = x + pad;
+	const int middle = y + pad + directorFont.linePx / 2;
+	SurfColor(GetRValue(accent), GetGValue(accent), GetBValue(accent), 238);
+	for (int i = 0; i < 3; ++i) {
+		const int left = first + i * (inset / 4);
+		const int half = i == 1 ? directorFont.linePx / 2 : directorFont.linePx / 4;
+		SurfFill(left, middle - half, left + unit, middle + half);
+	}
 	for (int i = 0; i < rowN; ++i) {
 		const int rowY = y + pad + lineH * i;
-		if (i > 0) {
-			SurfColor(255, 255, 255, 22);
-			SurfFill(x + pad + bar, rowY - HudScalePx(2, sc), x + panelW - pad, rowY - HudScalePx(1, sc));
+		if (i) {
+			const int dot = middle + lineH * i;
+			SurfColor(152, 195, 216, 170);
+			SurfFill(first + inset / 4, dot, first + inset / 4 + unit, dot + unit);
 		}
-		SurfTextAt(font, x + pad + bar + HudScalePx(4, sc), rowY,
-			i == 0 ? accent : RGB(236, 242, 246), rows[i]);
+		SurfTextAt(font, first + inset, rowY, i == 0 ? RGB(255, 242, 216) : RGB(209, 226, 237), rows[i]);
 	}
 }
 

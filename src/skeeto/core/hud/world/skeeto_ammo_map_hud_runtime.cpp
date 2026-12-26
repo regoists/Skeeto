@@ -1,4 +1,5 @@
 #include "hud/ammo/skeeto_weapon_capacity.h"
+#include "hud/shared/skeeto_hud_finish.h"
 #include "hud/world/skeeto_ammo_map_hud_runtime.h"
 
 #include "hud/satellite/skeeto_hud.h"
@@ -7,6 +8,7 @@
 #include "hud/ammo/skeeto_overlay_frame.h"
 
 #include "settings/skeeto_elim_hud_settings.h"
+#include <algorithm>
 #include <cstdio>
 
 // Ammo / ammo-gfx / upgrade-ammo HUD paint. Settings + clamp live here; bus calls paint entry points only.
@@ -171,21 +173,30 @@ void AmmoHudPaintHud() {
 			swprintf_s(ammoBuf, 12, L"/ %d", ammo);
 	}
 	if (drawSec)
-		swprintf_s(secBuf, 16, drawPri ? L"  %d" : L"%d", secClip);
+		swprintf_s(secBuf, 16, L"%d", secClip);
 
 	const int maxClip = drawPri ? WepClipCapResolve(priWepIdx) : 0;
 	COLORREF clipCol = AmmoHudClipColor(drawPri ? clip : -1, maxClip);
-	COLORREF ammoCol = (ammo == 0) ? RGB(255, 150, 96) : RGB(168, 186, 198);
+	COLORREF ammoCol = (ammo == 0) ? RGB(255, 150, 96) : RGB(208, 221, 235);
 	const int secMaxClip = drawSec ? (secWepIdx > 0 ? WepClipCapResolve(secWepIdx) : 15) : 0;
-	const COLORREF secCol = AmmoHudClipColor(secClip, secMaxClip, RGB(140, 190, 220));
+	const COLORREF secCol = AmmoHudClipColor(secClip, secMaxClip, RGB(157, 206, 234));
 
-	const int clipW = (drawPri && clipBuf[0]) ? SurfTextWFont(mainFont, clipBuf) : 0;
-	const int ammoW = (ammoBuf[0] && smFont) ? SurfTextWFont(smFont, ammoBuf) : 0;
-	const unsigned long secFont = drawPri ? (smFont ? smFont : mainFont) : mainFont;
-	const int secW = (secBuf[0] && secFont) ? SurfTextWFont(secFont, secBuf) : 0;
-
-	const int gap = HudScalePx(8, sc);
-	const int panelW = clipW + (ammoW ? gap + ammoW : 0) + secW;
+	// Reserve magazine columns by capacity. Going from 10 to 9 rounds must
+	// not move the slash, the secondary magazine or the end of either rail.
+	auto poolWidth = [](int h, const wchar_t* text, int capacity) {
+		const int places = capacity >= 100 ? 3 : capacity >= 10 ? 2 : 1;
+		return std::max(skfinish::DigitsWidth(h, text), places * skfinish::DigitsWidth(h, L"0"));
+	};
+	const int clipW = drawPri ? poolWidth(mainFontTall, clipBuf, maxClip) : 0;
+	const int smallH = smFont ? smFontTall : mainFontTall;
+	const unsigned long reserveFont = smFont ? smFont : mainFont;
+	const int ammoW = ammoBuf[0] ? std::max(skfinish::DigitsWidth(smallH, ammoBuf),
+		skfinish::DigitsWidth(smallH, L"/ 000")) : 0;
+	const int secH = drawPri ? smallH : mainFontTall;
+	const int secW = drawSec ? poolWidth(secH, secBuf, secMaxClip) : 0;
+	const int gap = HudScalePx(6, sc);
+	const int primaryW = clipW + (ammoW ? gap + ammoW : 0);
+	const int panelW = primaryW + (drawPri && drawSec ? 2 * gap : 0) + secW;
 	const int panelH = mainFontTall + HudScalePx(8, sc);
 
 	if (!g_ammoHudAbs) {
@@ -196,108 +207,33 @@ void AmmoHudPaintHud() {
 	int x = 0, y = 0;
 	HudPlaceAbs(sw, sh, panelW > 0 ? panelW : 40, panelH, g_ammoHudOffX, g_ammoHudOffY, &x, &y);
 
-	int cx = x;
-	if (drawPri && clipBuf[0]) {
-		SurfTextAt(mainFont, cx, y, clipCol, clipBuf);
-		cx += clipW;
-		if (ammoBuf[0] && smFont) {
-			int ay = y + (mainFontTall - smFontTall);
-			if (ay < y) ay = y;
-			SurfTextAt(smFont, cx + gap, ay, ammoCol, ammoBuf);
-			cx += gap + ammoW;
-		}
-		const int uy = y + mainFontTall + 1;
-		const int cr = GetRValue(clipCol), cg = GetGValue(clipCol), cb = GetBValue(clipCol);
-		SurfColor(cr, cg, cb, 150);
-		SurfFill(x, uy, x + clipW, uy + HudScalePx(2, sc));
+	// Separate ammunition pools have separate rails. Align both small
+	// readouts to the magazine baseline without a panel over the target.
+	auto number = [&](int left, int h, unsigned long font, const wchar_t* text, COLORREF ink, int width = 0) {
+		const int top = y + mainFontTall - h;
+		const int offset = width ? width - skfinish::DigitsWidth(h, text) : 0;
+		if (!skfinish::Digits(left + offset, top, h, ink, text))
+			SurfTextAt(font, left + (width ? width - SurfTextWFont(font, text) : 0), top, ink, text);
+	};
+	const int railY = y + mainFontTall + HudScalePx(2, sc);
+	const int railH = HudScalePx(3, sc);
+	if (drawPri) {
+		number(x, mainFontTall, mainFont, clipBuf, clipCol, clipW);
+		if (ammoW) number(x + clipW + gap, smallH, reserveFont, ammoBuf, ammoCol);
+		if (maxClip > 0)
+			skfinish::Meter(x, railY, primaryW, railH, float(clip) / maxClip, clipCol);
 	}
-	if (drawSec && secBuf[0] && secFont) {
-		int ay = y;
-		if (drawPri && smFont && secFont == smFont) {
-			ay = y + (mainFontTall - smFontTall);
-			if (ay < y) ay = y;
-		}
-		SurfTextAt(secFont, cx, ay, secCol, secBuf);
+	if (drawSec) {
+		const int left = x + (drawPri ? primaryW + gap * 2 : 0);
+		number(left, secH, drawPri ? reserveFont : mainFont, secBuf, secCol, secW);
+		if (secMaxClip > 0)
+			skfinish::Meter(left, railY, secW, railH, float(secClip) / secMaxClip, secCol);
 	}
 	if (preview) {
 		SurfColor(80, 230, 255, 180);
 		SurfOutline(x - HudScalePx(6, sc), y - HudScalePx(4, sc), x + panelW + HudScalePx(6, sc), y + panelH + HudScalePx(4, sc));
 	}
 }
-
-static void UpgradeAmmoFillDisc(int cx, int cy, int r, int rr, int gg, int bb, int aa) {
-	if (r < 1) return;
-	SurfColor(rr, gg, bb, aa);
-	for (int y = -r; y <= r; ++y) {
-		int span = 0;
-		const int y2 = y * y;
-		const int r2 = r * r;
-		while (span * span + y2 <= r2)
-			++span;
-		if (span <= 0) continue;
-		SurfFill(cx - (span - 1), cy + y, cx + span, cy + y + 1);
-	}
-}
-
-// Paint-thread. Primary weapon RecvProp only; no entity-table walk.
-static void UpgradeAmmoDrawFlame(int cx, int cy, int sc) {
-	const int h = HudScalePx(22, sc);
-	const int maxW = HudScalePx(12, sc);
-	for (int i = 0; i < h; ++i) {
-		const int fromTop = i;
-		const int w = 2 + (fromTop * (maxW - 2)) / (h > 1 ? h : 1);
-		const int y = cy - h / 2 + i;
-		const int a = 230 - fromTop * 4;
-		if (fromTop < h * 2 / 5)
-			SurfColor(255, 210, 70, a > 40 ? a : 40);
-		else if (fromTop < h * 3 / 4)
-			SurfColor(255, 140, 40, a > 40 ? a : 40);
-		else
-			SurfColor(255, 70, 36, a > 40 ? a : 40);
-		SurfFill(cx - w / 2, y, cx + (w + 1) / 2, y + 1);
-	}
-	SurfColor(255, 245, 180, 220);
-	SurfFill(cx - HudScalePx(2, sc), cy - HudScalePx(4, sc),
-		cx + HudScalePx(2, sc), cy + HudScalePx(6, sc));
-}
-
-static void UpgradeAmmoDrawBurst(int cx, int cy, int sc) {
-	const int core = HudScalePx(6, sc);
-	UpgradeAmmoFillDisc(cx, cy, core + HudScalePx(2, sc), 255, 170, 40, 80);
-	UpgradeAmmoFillDisc(cx, cy, core, 255, 220, 80, 230);
-	UpgradeAmmoFillDisc(cx, cy, HudScalePx(3, sc), 255, 250, 210, 240);
-	const int ray = HudScalePx(10, sc);
-	const int t = HudScalePx(2, sc) > 1 ? HudScalePx(2, sc) : 1;
-	SurfColor(255, 196, 64, 220);
-	SurfFill(cx - ray, cy - t / 2, cx + ray + 1, cy + (t + 1) / 2);
-	SurfFill(cx - t / 2, cy - ray, cx + (t + 1) / 2, cy + ray + 1);
-	const int d = (ray * 70) / 100;
-	SurfFill(cx - d, cy - d, cx - d + t + 1, cy + d + 1);
-	SurfFill(cx + d - t, cy - d, cx + d + 1, cy + d + 1);
-	SurfFill(cx - d, cy - d, cx + d + 1, cy - d + t + 1);
-	SurfFill(cx - d, cy + d - t, cx + d + 1, cy + d + 1);
-}
-
-static void UpgradeAmmoDrawLaser(int cx, int cy, int sc) {
-	const int bodyW = HudScalePx(7, sc);
-	const int bodyH = HudScalePx(10, sc);
-	const int beam = HudScalePx(12, sc);
-	const int x0 = cx - HudScalePx(8, sc);
-	SurfColor(70, 88, 104, 230);
-	SurfFill(x0, cy - bodyH / 2, x0 + bodyW, cy + (bodyH + 1) / 2);
-	SurfColor(160, 190, 210, 220);
-	SurfFill(x0 + 1, cy - bodyH / 2 + 1, x0 + bodyW - 1, cy - bodyH / 2 + HudScalePx(2, sc) + 1);
-	const int lens = x0 + bodyW;
-	UpgradeAmmoFillDisc(lens, cy, HudScalePx(3, sc), 255, 48, 48, 240);
-	UpgradeAmmoFillDisc(lens, cy, HudScalePx(1, sc), 255, 210, 210, 255);
-	const int t = HudScalePx(2, sc) > 1 ? HudScalePx(2, sc) : 1;
-	SurfColor(255, 56, 56, 200);
-	SurfFill(lens, cy - t / 2, lens + beam, cy + (t + 1) / 2);
-	SurfColor(255, 110, 110, 90);
-	SurfFill(lens, cy - t - 1, lens + beam, cy - t / 2);
-	SurfFill(lens, cy + (t + 1) / 2, lens + beam, cy + t + 1);
-}
-
 
 // Independent ammo graphic HUDs (style: off/seg/arc/bar). Not tied to AmmoHud number panel.
 static void AmmoGfxHealthRgb(float frac, int* rr, int* gg, int* bb) {
@@ -442,37 +378,29 @@ void AmmoBarHudPaint() {
 		y1 = y0 + thick; x1 = x0 + barLen;
 	}
 
-	// Dark trough
-	SurfColor(40, 46, 56, 230);
-	SurfFill(x0, y0, x1, y1);
-	SurfColor(22, 26, 32, 240);
-	SurfOutline(x0, y0, x1, y1);
-
-	const int fillAmt = (int)(frac * (float)barLen + 0.5f);
-	if (fillAmt > 0) {
-		SurfColor(fr, fg, fb, 255);
-		if (vert) {
-			// remaining ammo sits at bottom; empty grows from top
-			SurfFill(x0, y1 - fillAmt, x1, y1);
-		} else {
-			// remaining ammo sits at right; empty grows from left
-			SurfFill(x1 - fillAmt, y0, x1, y1);
-		}
+	// Keep the depleted end open, with fine quarter markings and a bright
+	// moving cap. Zero ammo stays at the same end as the last round.
+	const int fill = int(frac * barLen + .5f);
+	const int edge = (vert ? y1 : x1) - fill;
+	const int pad = HudScalePx(2, sc);
+	SurfColor(7, 14, 24, 192);
+	SurfFill(x0-1, y0-1, x1+1, y1+1);
+	if (fill) {
+		SurfColor(fr, fg, fb, 214);
+		SurfFill(vert ? x0 : edge, vert ? edge : y0, x1, y1);
+		SurfColor(255, 255, 255, 114);
+		if (vert) SurfFill(x0, edge, x0+1, y1);
+		else SurfFill(edge, y0, x1, y0+1);
 	}
-
-	// Cursor tick at deplete frontier (slightly longer than thickness).
-	SurfColor(frac > 0.001f ? fr : 255, frac > 0.001f ? fg : 64, frac > 0.001f ? fb : 48, 255);
-	if (vert) {
-		const int cy = (fillAmt > 0) ? (y1 - fillAmt) : y1;
-		const int ext = 3;
-		SurfLine(x0 - ext, cy, x1 + ext, cy);
-		SurfLine(x0 - ext, cy - 1, x1 + ext, cy - 1);
-	} else {
-		const int cx = (fillAmt > 0) ? (x1 - fillAmt) : x0;
-		const int ext = 3;
-		SurfLine(cx, y0 - ext, cx, y1 + ext);
-		SurfLine(cx - 1, y0 - ext, cx - 1, y1 + ext);
+	SurfColor(8, 19, 26, 166);
+	for (int i = 1; i < 4; ++i) {
+		const int tick = (vert ? y0 : x0) + i * barLen / 4;
+		if (vert) SurfFill(x0, tick, x1, tick+1);
+		else SurfFill(tick, y0, tick+1, y1);
 	}
+	SurfColor(fr, fill ? fg : 78, fill ? fb : 61, 255);
+	if (vert) SurfFill(x0-pad, edge-1, x1+pad, edge+1);
+	else SurfFill(edge-1, y0-pad, edge+1, y1+pad);
 
 	if (preview) {
 		SurfColor(80, 230, 255, 160);
@@ -533,21 +461,7 @@ void AmmoSegHudPaint() {
 	int ox = 0, oy = 0;
 	HudPlaceAbs(sw, sh, gridW, gridH, g_ammoSegOffX, g_ammoSegOffY, &ox, &oy);
 
-	for (int i = 0; i < cells; ++i) {
-		const int col = i / 10;
-		const int row = i % 10;
-		const int x = ox + col * (cell + colGap);
-		const int y = oy + row * (cell + gapC);
-		if (i < lit) {
-			SurfColor(fr, fg, fb, 255);
-			SurfFill(x, y, x + cell, y + cell);
-		} else {
-			SurfColor(40, 48, 58, 160);
-			SurfFill(x, y, x + cell, y + cell);
-			SurfColor(70, 80, 95, 200);
-			SurfOutline(x, y, x + cell, y + cell);
-		}
-	}
+	skfinish::Magazine(ox, oy, cell, cell + gapC, colGap, cells, lit, RGB(fr, fg, fb));
 
 	if (preview) {
 		SurfColor(80, 230, 255, 160);
@@ -691,7 +605,9 @@ void UpgradeAmmoHudPaint() {
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh) || sw < 160 || sh < 120) return;
 	const int sc = HudClampScale(g_upgradeAmmoHudScale);
-	const int icon = HudScalePx(28, sc);
+	// At 50% HUD scale and 720p the nominal badge is only 9 px.
+	// The accompanying count already uses Surface's 12 px minimum.
+	const int icon = (std::max)(kSurfOwnedFontMinPx, HudScalePx(28, sc));
 	const int gap = HudScalePx(8, sc);
 	const int countGap = HudScalePx(4, sc);
 	static SurfOwnedHudFont upgradeCountFont;
@@ -700,8 +616,8 @@ void UpgradeAmmoHudPaint() {
 		? SurfAcquireOwnedHudFont(upgradeCountFont, countPx, 700, kFontFlagAntiAlias | kFontFlagDropShadow) : 0;
 	wchar_t countBuf[8]{};
 	if (countFont) swprintf_s(countBuf, 8, L"%d", upgraded);
-	const int countW = countFont && countBuf[0] ? SurfTextWFont(countFont, countBuf) : 0;
 	const int countH = countFont ? upgradeCountFont.px : 0;
+	const int countW = skfinish::DigitsWidth(countH, countBuf);
 	auto groupW = [&](bool on, bool counted) {
 		return on ? icon + (counted && countW ? countGap + countW : 0) : 0;
 	};
@@ -721,26 +637,20 @@ void UpgradeAmmoHudPaint() {
 	}
 	int x = 0, y = 0;
 	HudPlaceAbs(sw, sh, panelW, panelH, g_upgradeAmmoHudOffX, g_upgradeAmmoHudOffY, &x, &y);
-	int cx = x + icon / 2;
-	const int cy = y + icon / 2;
-	auto drawCount = [&](COLORREF color) {
-		if (!countFont || !countBuf[0]) return;
-		const int tx = cx + icon / 2 + countGap;
-		int ty = cy - countH / 2;
-		if (ty < y) ty = y;
-		SurfTextAt(countFont, tx, ty, color, countBuf);
+	int left = x;
+	auto upgrade = [&](skfinish::Mark mark, COLORREF ink, const wchar_t* label, bool counted) {
+		if (skfinish::Icon(mark, left, y+1, icon, RGB(6, 13, 21), 206))
+			skfinish::Icon(mark, left, y, icon, ink);
+		else if (auto font = SurfAcquireOwnedHudFont(upgradeCountFont, countPx, 700, kFontFlagAntiAlias | kFontFlagDropShadow))
+			SurfTextAt(font, left, y + (icon - upgradeCountFont.px) / 2, ink, label);
+		if (counted && countW) {
+			const int tx = left + icon + countGap, ty = y + (icon - countH) / 2;
+			if (!skfinish::Digits(tx, ty, countH, ink, countBuf))
+				SurfTextAt(countFont, tx, ty, ink, countBuf);
+		}
+		left += groupW(true, counted) + gap;
 	};
-	if (inc) {
-		UpgradeAmmoDrawFlame(cx, cy, sc);
-		drawCount(RGB(255, 176, 72));
-		cx += groupW(true, true) + gap;
-	}
-	if (exp) {
-		UpgradeAmmoDrawBurst(cx, cy, sc);
-		drawCount(RGB(255, 220, 96));
-		cx += groupW(true, true) + gap;
-	}
-	if (laser)
-		UpgradeAmmoDrawLaser(cx, cy, sc);
+	if (inc) upgrade(skfinish::Mark::Fire, RGB(255, 139, 62), L"F", true);
+	if (exp) upgrade(skfinish::Mark::Burst, RGB(255, 219, 98), L"HE", true);
+	if (laser) upgrade(skfinish::Mark::Laser, RGB(255, 82, 94), L"+", false);
 }
-

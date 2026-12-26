@@ -1,3 +1,4 @@
+#include "hud/shared/skeeto_hud_finish.h"
 #include "hud/skeeto_infected_portrait.h"
 #include "clientux/listen/skeeto_silent_si.h"
 #include "clientux/listen/skeeto_silent_si_bus_externs.h"
@@ -6,6 +7,7 @@
 #include "hud/satellite/skeeto_hud.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 
@@ -20,8 +22,6 @@ int g_siWarnScale = 100;
 
 static SurfOwnedHudFont hudLayoutFontSlot;
 static SurfOwnedHudFont siWarnIconFontSlot;
-
-static unsigned long g_siWarnIconFont = 0;
 
 // Local-only fallback for the long-standing silent-SI edge case. Event callbacks
 // only enqueue userids; this bounded player-slot sampler and engine sound call run
@@ -384,31 +384,34 @@ void SilentSiDrawWarningIcon(int zc, bool /*proximity*/, int cx, int cy, int sca
 	SurfDrawTextured(x, y, x + size, y + size, tex);
 }
 
-static void SilentSiDrawWarningBadge(int zc, bool proximity, int x, int y, int scale, int /*alpha*/) {
+static constexpr const wchar_t* kWarnNames[] = {
+	L"", L"SMOKER", L"BOOMER", L"HUNTER", L"SPITTER", L"JOCKEY", L"CHARGER"
+};
+
+static void SilentSiDrawWarningBadge(int zc, bool proximity, int x, int y, int w, int h,
+	int sc, unsigned long font, int nameW, int mark, int alpha) {
+	static constexpr COLORREF colors[] = {
+		0, RGB(207, 219, 133), RGB(255, 206, 76), RGB(113, 190, 255),
+		RGB(148, 239, 95), RGB(255, 111, 175), RGB(255, 99, 84)
+	};
+	const COLORREF ink = colors[zc];
+	const COLORREF accent = proximity ? RGB(255, 94, 78) : ink;
+	const int pad = HudScalePx(6, sc);
+	skfinish::Plate(x, y, w, h, accent, alpha * (proximity ? 165 : 115) / 255);
 	if (g_siWarnStyle) {
-		static const wchar_t* kNames[7] = { L"", L"SMOKER", L"BOOMER", L"HUNTER", L"SPITTER", L"JOCKEY", L"CHARGER" };
-		static const COLORREF kColors[7] = {
-			0, RGB(188, 198, 112), RGB(255, 204, 48), RGB(66, 145, 215),
-			RGB(132, 225, 34), RGB(224, 42, 145), RGB(242, 58, 42)
-		};
-		const int centerX = x + HudScalePx(42, scale);
-		SilentSiDrawWarningIcon(zc, proximity, centerX, y + HudScalePx(22, scale), scale, 255);
-		if (g_siWarnIconFont) {
-			wchar_t name[32]{};
-			swprintf_s(name, 32, proximity ? L">>>%s<<<" : L"%s", kNames[zc]);
-			const int nameW = SurfTextWFont(g_siWarnIconFont, name);
-			SurfTextAt(g_siWarnIconFont, centerX - nameW / 2, y + HudScalePx(47, scale), kColors[zc], name);
-		}
-		return;
+		SilentSiDrawWarningIcon(zc, proximity, x + w/2, y + HudScalePx(24, sc), sc, alpha);
+		SurfTextAt(font, x + (w - nameW)/2, y + HudScalePx(47, sc), ink, kWarnNames[zc]);
+	} else {
+		skfinish::Icon(proximity ? skfinish::Mark::Alert : skfinish::Mark::Focus, x + pad, y + (h-mark)/2, mark, accent, alpha);
+		SurfTextAt(font, x + pad*2 + mark, y + HudScalePx(4, sc), ink, kWarnNames[zc]);
 	}
-	if (zc < 1 || zc > 6 || !g_hudFont) return;
-	static const wchar_t* kNames[7] = { L"", L"SMOKER", L"BOOMER", L"HUNTER", L"SPITTER", L"JOCKEY", L"CHARGER" };
-	static const COLORREF kColors[7] = { 0, RGB(235, 76, 76), RGB(185, 210, 80), RGB(92, 151, 255), RGB(90, 230, 90), RGB(255, 157, 62), RGB(170, 145, 190) };
-	wchar_t label[24]{};
-	swprintf_s(label, 24, proximity ? L">>>%s<<<" : L"%s", kNames[zc]);
-	unsigned long font = HudAcquireLayoutFont(HudScalePx(22, scale), hudLayoutFontSlot, 800);
-	if (!font) font = g_hudFont;
-	SurfTextAt(font, x, y, kColors[zc], label);
+	// The paired closing marks distinguish nearby SI even without color.
+	if (proximity) {
+		const int r = x + w - pad, tick = HudScalePx(3, sc);
+		SurfColor(255, 94, 78, alpha);
+		SurfFill(r-tick, y+pad, r, y+h-pad);
+		SurfFill(r-tick*3, y+pad*2, r-tick*2, y+h-pad*2);
+	}
 }
 void ClampSiWarningHud() {
 	if (g_siWarnStyle < 0) g_siWarnStyle = 0;
@@ -424,9 +427,28 @@ void ClampSiWarningHud() {
 void SilentSiWarningHudPaint() {
 	const bool preview = HudMenuPage(kMenuPageSiWarningHud);
 	if ((!g_optClientSilentSi && !preview) || (!g_optClientSiSpawnHud && !g_optClientSiProximityHud && !preview)) return;
+	const DWORD now = GetTickCount();
+	int kind = 0;
+	bool nearSi = false;
+	for (int i = 1; i <= 32; ++i) {
+		auto& slot = g_silentSiSlots[i];
+		if (!slot.hudUntil) continue;
+		if ((LONG)(now - slot.hudUntil) >= 0) { slot.hudUntil = 0; continue; }
+		if (slot.hudProximity ? !g_optClientSiProximityHud : !g_optClientSiSpawnHud) continue;
+		if (slot.zombieClass < 1 || slot.zombieClass > 6) continue;
+		kind = slot.zombieClass;
+		nearSi = slot.hudProximity;
+		break;
+	}
+	const bool sample = !kind;
+	if (sample) {
+		if (!preview && !HudLayoutPeer(g_optClientSilentSi && (g_optClientSiSpawnHud || g_optClientSiProximityHud), kMenuPageSiWarningHud))
+			return;
+		kind = 1;
+		nearSi = g_optClientSiProximityHud && !g_optClientSiSpawnHud;
+	}
 	if (!MenuEnsureSurf()) return;
 	SurfEnsureHudFont();
-	const DWORD now = GetTickCount();
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh)) return;
 	const int sc = HudClampScale(g_siWarnScale);
@@ -436,43 +458,35 @@ void SilentSiWarningHudPaint() {
 		font = HudAcquireLayoutFont(HudScalePx(22, sc), hudLayoutFontSlot, 800);
 		if (!font) font = g_hudFont;
 	} else {
-		g_siWarnIconFont = HudAcquireLayoutFont(HudScalePx(14, sc), siWarnIconFontSlot, 800);
-		if (!g_siWarnIconFont) return;
+		font = HudAcquireLayoutFont(HudScalePx(14, sc), siWarnIconFontSlot, 800);
+		if (!font) return;
 	}
-	static const wchar_t* kNames[7] = { L"", L"SMOKER", L"BOOMER", L"HUNTER", L"SPITTER", L"JOCKEY", L"CHARGER" };
-	int panelW = HudScalePx(84, sc);
-	int panelH = HudScalePx(66, sc);
-	if (!g_siWarnStyle) {
-		panelW = 0;
+	// Labels are fixed. A reused Surface font ID can change metrics on a new epoch.
+	static int widths[7]{}, widest = 0, measuredEpoch = -1;
+	static unsigned long measuredFont = 0;
+	const int epoch = SurfUiFontEpoch();
+	if (measuredFont != font || measuredEpoch != epoch) {
+		measuredFont = font;
+		measuredEpoch = epoch;
+		widest = 0;
 		for (int zc = 1; zc <= 6; ++zc) {
-			const int normalW = SurfTextWFont(font, kNames[zc]);
-			wchar_t nearName[24]{};
-			swprintf_s(nearName, 24, L">>>%s<<<", kNames[zc]);
-			const int nearW = SurfTextWFont(font, nearName);
-			if (normalW > panelW) panelW = normalW;
-			if (nearW > panelW) panelW = nearW;
+			widths[zc] = SurfTextWFont(font, kWarnNames[zc]);
+			if (widths[zc] > widest) widest = widths[zc];
 		}
-		panelW += HudScalePx(8, sc);
-		panelH = HudScalePx(30, sc);
 	}
+	// Small-scale layouts must leave room for the actual raster, including
+	// the 12 px minimum and both proximity ticks beside the longest label.
+	const int mark = (std::max)(kSurfOwnedFontMinPx, HudScalePx(20, sc));
+	const int pad = HudScalePx(6, sc), ticks = 3 * HudScalePx(3, sc);
+	const int inset = g_siWarnStyle ? 2 * (pad + ticks + 1) : 3 * pad + mark + ticks + 1;
+	const int panelW = widest + (std::max)(HudScalePx(g_siWarnStyle ? 36 : 51, sc), inset);
+	const int line = g_siWarnStyle ? siWarnIconFontSlot.linePx : hudLayoutFontSlot.linePx;
+	const int minHeight = HudScalePx(g_siWarnStyle ? 50 : 8, sc) + line;
+	const int panelH = (std::max)(HudScalePx(g_siWarnStyle ? 66 : 30, sc), minHeight);
 	int x = 0, y = 0;
 	ClampSiWarningHud();
 	HudFinalizePos(&g_siWarnAbs, &g_siWarnOffX, &g_siWarnOffY, g_siWarnAlign, sw, sh, panelW, panelH, &x, &y);
-	int count = 0;
-	for (int i = 1; i <= 32 && count < 6; ++i) {
-		SilentSiSlot& slot = g_silentSiSlots[i];
-		if (!slot.hudUntil || (LONG)(now - slot.hudUntil) >= 0) { slot.hudUntil = 0; continue; }
-		if (slot.hudProximity ? !g_optClientSiProximityHud : !g_optClientSiSpawnHud) continue;
-		if (slot.zombieClass < 1 || slot.zombieClass > 6) continue;
-		SilentSiDrawWarningBadge(slot.zombieClass, slot.hudProximity, x, y, sc, 255);
-		count = 1;
-		break;
-	}
-	if (count > 0) return;
-	if (!preview && !HudLayoutPeer(g_optClientSilentSi && (g_optClientSiSpawnHud || g_optClientSiProximityHud), kMenuPageSiWarningHud))
-		return;
-	const bool isNear = g_optClientSiProximityHud && !g_optClientSiSpawnHud;
-	SilentSiDrawWarningBadge(1, isNear, x, y, sc, 190);
+	SilentSiDrawWarningBadge(kind, nearSi, x, y, panelW, panelH, sc, font, widths[kind], mark, sample ? 190 : 255);
 }
 
 void SilentSiMenuInvalidatePrepared() { g_silentSiSoundsPreparedMode = -1; }

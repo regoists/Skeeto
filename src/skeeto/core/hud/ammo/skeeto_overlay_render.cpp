@@ -123,7 +123,7 @@ static void HudLayerDrawAmmo(Gdiplus::Graphics& gfx, const HudLayerSnapshot& fra
     gfx.FillPolygon(&cursor, pointer, 4);
     gfx.DrawPolygon(&edge, pointer, 4);
 	if (frame.ammoClip >= 0) {
-		const int fontPx = radius < 30.f ? 9 : (int)(radius * 0.24f + 0.5f);
+		const int fontPx = radius < 36.f ? 10 : radius > 114.f ? 32 : (int)(radius * .28f + .5f);
 		if (!g_hudLayerAmmoFont || g_hudLayerAmmoFontPx != fontPx) {
 			if (g_hudLayerAmmoFont) {
 				g_hudLayerAmmoFont->~Font();
@@ -138,18 +138,52 @@ static void HudLayerDrawAmmo(Gdiplus::Graphics& gfx, const HudLayerSnapshot& fra
 			}
 		}
 		if (g_hudLayerAmmoFont && g_hudLayerAmmoFont->GetLastStatus() == Gdiplus::Ok) {
-			wchar_t label[20]{};
-			swprintf_s(label, L"%d/%d", frame.ammoClip, frame.ammoMaxClip);
-			Gdiplus::StringFormat fmt;
+			wchar_t label[24]{};
+			// Reserve a full magazine so the layout stays put as rounds decrease.
+			const int full = frame.ammoClip > frame.ammoMaxClip ? frame.ammoClip : frame.ammoMaxClip;
+			swprintf_s(label, L"%d/%d", full, frame.ammoMaxClip);
+			// A fixed layout rectangle wraps 150/150 into a dangling final
+			// digit and drops the capacity on the smallest supported radius.
+			Gdiplus::StringFormat fmt(Gdiplus::StringFormat::GenericTypographic());
+			fmt.SetFormatFlags(fmt.GetFormatFlags() | Gdiplus::StringFormatFlagsNoWrap);
 			fmt.SetAlignment(Gdiplus::StringAlignmentCenter);
 			fmt.SetLineAlignment(Gdiplus::StringAlignmentCenter);
-			Gdiplus::RectF box(cx - radius * 0.7f, cy - radius * 0.38f,
-				radius * 1.4f, radius * 0.76f);
-			Gdiplus::SolidBrush shadow(Gdiplus::Color(255, 0, 0, 0));
+			const auto saved = gfx.Save();
+			gfx.SetTextRenderingHint(Gdiplus::TextRenderingHintAntiAliasGridFit);
+			Gdiplus::PointF center(cx, cy);
+			Gdiplus::RectF measured;
+			gfx.MeasureString(label, -1, g_hudLayerAmmoFont, center, &fmt, &measured);
+			swprintf_s(label, L"%d/%d", frame.ammoClip, frame.ammoMaxClip);
+			const float inner = radius - half - 3.f;
+			const float lineWidth = measured.Width + 4.f;
+			const bool stack = lineWidth > inner * 2.f;
+			const float backingW = stack ? inner * 1.65f : lineWidth;
+			const float backingH = stack ? fontPx * 2.15f : fontPx * 1.15f;
+			Gdiplus::SolidBrush backing(Gdiplus::Color(166, 5, 11, 20));
+			const float left = cx - backingW * .5f, top = cy - backingH * .5f;
+			const float d = stack ? fontPx * 1.25f : backingH * .7f;
+			Gdiplus::GraphicsPath panel;
+			panel.AddArc(left, top, d, d, 180.f, 90.f);
+			panel.AddArc(left + backingW - d, top, d, d, 270.f, 90.f);
+			panel.AddArc(left + backingW - d, top + backingH - d, d, d, 0.f, 90.f);
+			panel.AddArc(left, top + backingH - d, d, d, 90.f, 90.f);
+			panel.CloseFigure();
+			gfx.FillPath(&backing, &panel);
 			Gdiplus::SolidBrush ink(Gdiplus::Color(255, 250, 252, 255));
-			Gdiplus::RectF shadowBox(box.X + 1.f, box.Y + 1.f, box.Width, box.Height);
-			gfx.DrawString(label, -1, g_hudLayerAmmoFont, shadowBox, &fmt, &shadow);
-			gfx.DrawString(label, -1, g_hudLayerAmmoFont, box, &fmt, &ink);
+			if (stack) {
+				// Keep each number intact as a fraction, including the M60.
+				const wchar_t* slash = wcschr(label, L'/');
+				const float offset = fontPx * .52f;
+				gfx.DrawString(label, int(slash - label), g_hudLayerAmmoFont,
+					Gdiplus::PointF(cx, cy - offset), &fmt, &ink);
+				Gdiplus::SolidBrush capacity(Gdiplus::Color(255, 201, 217, 231));
+				gfx.DrawString(slash + 1, -1, g_hudLayerAmmoFont,
+					Gdiplus::PointF(cx, cy + offset), &fmt, &capacity);
+				gfx.FillRectangle(&capacity, cx - backingW * .4f, cy, backingW * .8f, 1.f);
+			} else {
+				gfx.DrawString(label, -1, g_hudLayerAmmoFont, center, &fmt, &ink);
+			}
+			gfx.Restore(saved);
 		}
 	}
 	if (frame.ammoPreview) {
@@ -171,6 +205,8 @@ static void HudLayerDrawBullet(Gdiplus::Graphics& gfx, float cx, float cy, int r
 	const float sideX = -axisY, sideY = axisX;
 	const float spacing = halfRim * 2.5f;
 	Gdiplus::SolidBrush white(Gdiplus::Color(255, 250, 251, 255));
+	Gdiplus::Pen outline(Gdiplus::Color(218, 5, 10, 18), halfBody < 3.f ? 2.f : 2.6f);
+	outline.SetLineJoin(Gdiplus::LineJoinRound);
 	Gdiplus::Pen caseBand(Gdiplus::Color(210, 34, 42, 52), (halfBody < 2.5f ? 1.0f : 1.35f));
 	for (int i = -1; i <= 1; ++i) {
 		const float ox = sideX * spacing * (float)i;
@@ -187,6 +223,7 @@ static void HudLayerDrawBullet(Gdiplus::Graphics& gfx, float cx, float cy, int r
 			shape[p] = Gdiplus::PointF(cx + ox + lx * axisX - ly * axisY,
 				cy + oy + lx * axisY + ly * axisX);
 		}
+		gfx.DrawPolygon(&outline, shape, 9);
 		gfx.FillPolygon(&white, shape, 9);
         // A neck separator makes the projectile distinct from its brass case.
         gfx.DrawLine(&caseBand,
@@ -230,13 +267,15 @@ static void HudLayerDrawProgressDot(Gdiplus::Graphics& gfx, float cx, float cy, 
     float angleDeg, float width, const Gdiplus::Color& color) {
     const float a = angleDeg * .01745329252f;
     const float x = cx + cosf(a) * radius, y = cy + sinf(a) * radius;
-    const float r = width + 1.f;
+    // Keep the two moving heads separate when their angles coincide.
+    // Their center-to-center distance is width + 4 pixels.
+    const float r = width * .5f + .75f;
     Gdiplus::SolidBrush edge(Gdiplus::Color(230, 5, 8, 12));
     Gdiplus::SolidBrush halo(Gdiplus::Color(95, color.GetR(), color.GetG(), color.GetB()));
     Gdiplus::SolidBrush ink(color), core(Gdiplus::Color(255, 250, 252, 255));
     gfx.FillEllipse(&edge, x-r-1.f,y-r-1.f,2.f*r+2.f,2.f*r+2.f);
     gfx.FillEllipse(&halo, x-r,y-r,2.f*r,2.f*r);
-    gfx.FillEllipse(&ink, x-width,y-width,2.f*width,2.f*width);
+    gfx.FillEllipse(&ink, x-r+.2f,y-r+.2f,2.f*r-.4f,2.f*r-.4f);
     gfx.FillEllipse(&core, x-.8f,y-.8f,1.6f,1.6f);
 }
 

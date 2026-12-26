@@ -1,3 +1,4 @@
+#include "clientux/system/skeeto_bot_names.h"
 #include "hud/shared/skeeto_world_hud_scale.h"
 #include "hud/world/skeeto_corpse_mark.h"
 #include "hud/world/skeeto_survivor_mark_art.h"
@@ -126,7 +127,8 @@ void FillName(int character, wchar_t* name, int nameN) {
 			continue;
 		if (g_offTeam >= 0 && EntRead(player, g_offTeam, &team) && team != 2) continue;
 		PlayerInfo pi{};
-		if (EngPlayerInfo(i, &pi) && pi.name[0]) {
+		if (EngPlayerInfo(i, &pi)) {
+			if (BotNameCopyDisplay(i, pi, name, nameN)) return;
 			MultiByteToWideChar(CP_UTF8, 0, pi.name, -1, name, nameN);
 			name[nameN - 1] = 0;
 			if (name[0]) return;
@@ -298,8 +300,7 @@ void CorpseMarkPaint() {
 	if (markH < 28) markH = 28;
 	if (markH > 40) markH = 40;
 	const survivor_mark_art::Atlas* art = survivor_mark_art::Acquire(markH);
-	struct Placed { int l, t, r, b; };
-	Placed placed[kMaxMarks]{};
+	survivor_mark_art::Placed placed[kMaxMarks]{};
 	int placedN = 0;
 	for (int i = 0; i < state.count; ++i) {
 		Mark& mark = state.marks[i];
@@ -332,20 +333,7 @@ void CorpseMarkPaint() {
 		int y = (int)sy - boxH - scale.Px(10);
 		if (x < 2) x = 2;
 		if (x + boxW > sw - 2) x = sw - 2 - boxW;
-		if (y < 2) y = 2;
-		for (int attempt = 0; attempt < kMaxMarks; ++attempt) {
-			bool overlap = false;
-			for (int p = 0; p < placedN; ++p) {
-				if (x < placed[p].r + 3 && x + boxW + 3 > placed[p].l
-					&& y < placed[p].b + 2 && y + boxH + 2 > placed[p].t) {
-					y = placed[p].t - boxH - 3;
-					overlap = true;
-					break;
-				}
-			}
-			if (!overlap) break;
-		}
-		if (y < 2) y = 2;
+		y = survivor_mark_art::StackTop(placed, placedN, x, y, boxW, boxH, sh);
 		if (art) {
 			const int ix = x, iy = y + (boxH - iconH) / 2;
 			survivor_mark_art::Blit(*art, icon, ix, iy, RGB(255, 255, 255), 245);

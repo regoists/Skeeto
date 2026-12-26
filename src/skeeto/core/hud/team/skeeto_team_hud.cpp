@@ -8,6 +8,7 @@
 #include "shared/skeeto_ui_text.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "hud/team/skeeto_team_roster.h"
+#include "hud/team/skeeto_survivor_readout.h"
 #include "menu/shell/skeeto_menu_page_ids.h"
 #include "hud/team/skeeto_team_hud_icons.h"
 #include "settings/skeeto_cap_hud_settings.h"
@@ -19,11 +20,13 @@
 #include "hud/satellite/skeeto_elim_persist.h"
 #include "shared/skeeto_mission.h"
 #include "clientux/system/skeeto_netvars.h"
+#include "clientux/system/skeeto_bot_names.h"
 #include "clientux/listen/skeeto_listen_local.h"
 #include <cstring>
 #include <cstdio>
 #include <cmath>
 #include <cwchar>
+#include <algorithm>
 
 // Gather and reset below are the only writers; other units see const views.
 static TeamHudSlot s_teamHudSlots[kTeamHudMax]{}, s_teamHudLocal{};
@@ -52,9 +55,7 @@ void TeamHudCardWH(int* w, int* h);
 void TeamHudPlayerInfoCacheClear();
 const PlayerInfo* TeamHudPlayerInfoCached(int entIdx);
 void TeamHudNameCacheClear();
-const wchar_t* TeamHudNameCacheFind(int ent, int userid);
-void TeamHudNameCachePut(int ent, int userid, const wchar_t* name, bool fromPlayer);
-void TeamHudApplyName(TeamHudSlot& s, int entIdx, bool showIdleOwner);
+static void TeamHudApplyName(TeamHudSlot& s, int entIdx, int role, bool showIdleOwner, const PlayerInfo* sampled);
 int TeamHudReadHandleIdx(void* e, int off);
 bool TeamHudHandleLive(void* e, int off);
 bool TeamHudReadBool(void* e, int off);
@@ -89,18 +90,14 @@ void TeamHudCopyGear(TeamHudSlot* dst, const TeamHudSlot& src);
 void TeamHudReadWepsCached(void* e, int entIdx, TeamHudSlot* s, DWORD maxAgeMs = 250u);
 int TeamHudPropFromName(const char* n);
 int TeamHudPropFromModel(void* e);
-int TeamHudResolveProp(int entIdx, void* e, int rawProp);
 bool TeamHudEntGhostObs(void* e);
 int TeamHudEntPriority(void* e, int entIdx);
 int TeamHudDedupRecs(int nRec, int* idx, int* prop, void** ents, int* userids);
 bool TeamHudEntQualifies(int entIdx, void* e, int* outProp);
-void TeamHudFillSlot(TeamHudSlot& s, void* e, int entIdx, int faceCh, bool isLocal, bool showIdleOwner);
+void TeamHudFillSlot(TeamHudSlot& s, void* e, int entIdx, int faceCh, bool isLocal, bool showIdleOwner, const PlayerInfo* sampled);
 void TeamHudFillChamfer(int x, int y, int w, int h, int cut);
-void TeamHudStrokeChamfer(int x, int y, int w, int h, int cut);
 void TeamHudPaintFaceAt(const TeamHudSlot& s, int layoutSlot, int fx, int fy, int face, bool empty);
-void TeamHudPaintSolidBar(int barX, int barY, int barW, int barH, int hp, int capHp, int tempHp, bool incap, COLORREF hc, int look);
 void TeamHudPaintPipsVert(int x, int y, int pw, int ph, int n, int hp, int tempHp, int capHp, COLORREF hc);
-void TeamHudPaintRevive(int barX, int hpY, int barW, float revive);
 void TeamHudPaintGear(const TeamHudSlot& s, int wx, int wy, int wepW, int wepH, int item, int rightEdge);
 void TeamHudPaintCard(const TeamHudSlot& s, int layoutSlot, int x, int y, int w, int h, bool preview, bool selfPanel);
 const wchar_t* TeamHudCapVerb(int cap, bool hanging);
@@ -171,16 +168,9 @@ void TeamHudCardWHAtScale(int* w, int* h, int scalePct) {
 	int s = scalePct;
 	if (s < kTeamHudScaleMin) s = kTeamHudScaleMin;
 	if (s > kTeamHudScaleMax) s = kTeamHudScaleMax;
-	if (w) {
-		const int autoPct = g_hudResolutionScalePct;
-		int n = (bw * s * autoPct + 5000) / 10000;
-		*w = n < 1 ? 1 : n;
-	}
-	if (h) {
-		const int autoPct = g_hudResolutionScalePct;
-		int n = (bh * s * autoPct + 5000) / 10000;
-		*h = n < 1 ? 1 : n;
-	}
+	const int autoPct = g_hudResolutionScalePct;
+	if (w) *w = (bw * s * autoPct + 5000) / 10000;
+	if (h) *h = (bh * s * autoPct + 5000) / 10000;
 }
 
 void TeamHudCardWH(int* w, int* h) {
@@ -238,45 +228,26 @@ const PlayerInfo* TeamHudPlayerInfoCached(int entIdx) {
 	return g_teamHudPlayerInfoValid[entIdx] ? &g_teamHudPlayerInfoCache[entIdx] : nullptr;
 }
 
+// A player slot alone cannot identify its occupant after idle/takeover.
+struct TeamHudNameCacheEntry {
+	int userid;
+	wchar_t name[24];
+};
+static TeamHudNameCacheEntry g_teamHudNameCache[16]{};
+static int g_teamHudNameCacheN = 0;
+
 void TeamHudNameCacheClear() {
 	g_teamHudNameCacheN = 0;
 }
 
-const wchar_t* TeamHudNameCacheFind(int ent, int userid) {
-	for (int i = 0; i < g_teamHudNameCacheN; ++i) {
-		if (userid > 0 && g_teamHudNameCache[i].userid == userid && g_teamHudNameCache[i].fromPlayer)
-			return g_teamHudNameCache[i].name;
-		if (ent > 0 && g_teamHudNameCache[i].ent == ent && g_teamHudNameCache[i].fromPlayer) {
-			// Same pawn index can be reused by another userid after idle/takeover.
-			if (userid > 0 && g_teamHudNameCache[i].userid > 0
-				&& g_teamHudNameCache[i].userid != userid)
-				continue;
-			return g_teamHudNameCache[i].name;
-		}
-	}
-	return nullptr;
-}
-
-void TeamHudNameCachePut(int ent, int userid, const wchar_t* name, bool fromPlayer) {
-	if (!name || !name[0]) return;
-	for (int i = 0; i < g_teamHudNameCacheN; ++i) {
-		const bool sameUid = (userid > 0 && g_teamHudNameCache[i].userid == userid);
-		const bool sameEnt = (ent > 0 && g_teamHudNameCache[i].ent == ent);
-		if (!sameUid && !sameEnt) continue;
-		g_teamHudNameCache[i].ent = ent;
-		if (userid > 0) g_teamHudNameCache[i].userid = userid;
-		wcsncpy(g_teamHudNameCache[i].name, name, 23);
-		g_teamHudNameCache[i].name[23] = 0;
-		if (fromPlayer) g_teamHudNameCache[i].fromPlayer = true;
-		return;
-	}
-	if (g_teamHudNameCacheN >= 16) return;
-	auto& e = g_teamHudNameCache[g_teamHudNameCacheN++];
-	e.ent = ent;
-	e.userid = userid;
-	wcsncpy(e.name, name, 23);
-	e.name[23] = 0;
-	e.fromPlayer = fromPlayer;
+static TeamHudNameCacheEntry* TeamHudNameCacheFind(int userid, bool create) {
+	if (userid <= 0) return nullptr;
+	for (int i = 0; i < g_teamHudNameCacheN; ++i)
+		if (g_teamHudNameCache[i].userid == userid) return &g_teamHudNameCache[i];
+	if (!create || g_teamHudNameCacheN >= _countof(g_teamHudNameCache)) return nullptr;
+	auto& entry = g_teamHudNameCache[g_teamHudNameCacheN++];
+	entry.userid = userid;
+	return &entry;
 }
 
 static bool TeamHudIdleOwnerName(int botEnt, int botUid, int& owner, wchar_t (&name)[24]) {
@@ -291,49 +262,30 @@ static bool TeamHudIdleOwnerName(int botEnt, int botUid, int& owner, wchar_t (&n
 	return name[0] != 0;
 }
 
-void TeamHudApplyName(TeamHudSlot& s, int entIdx, bool showIdleOwner) {
+static void TeamHudApplyName(TeamHudSlot& s, int entIdx, int role, bool showIdleOwner, const PlayerInfo* sampled) {
 	wchar_t playerName[24]{};
-	bool gotPlayer = false;
-	PlayerInfo pi{};
-	const PlayerInfo* cachedPi = TeamHudPlayerInfoCached(entIdx);
-	const bool havePi = cachedPi ? (pi = *cachedPi, true) : EngPlayerInfo(entIdx, &pi);
-	if (havePi && pi.userid > 0)
-		s.userid = pi.userid;
+	PlayerInfo fallback{};
+	if (!sampled && EngPlayerInfo(entIdx, &fallback)) sampled = &fallback;
+	if (sampled && sampled->userid > 0) s.userid = sampled->userid;
 	s.idleOwnerUid = 0;
-	if (showIdleOwner && havePi && PlayerInfoIsBot(pi)) {
-		if (TeamHudIdleOwnerName(entIdx, pi.userid, s.idleOwnerUid, playerName)) {
-			swprintf_s(s.name, 24, UiText(UiId::Text_07846cc7, L"闲置：%.19s"), playerName);
+	if (sampled && showIdleOwner && PlayerInfoIsBot(*sampled)
+		&& TeamHudIdleOwnerName(entIdx, sampled->userid, s.idleOwnerUid, playerName)) {
+		swprintf_s(s.name, 24, UiText(UiId::Text_07846cc7, L"闲置：%.19s"), playerName);
+		return;
+	}
+	// Use the actual resolved role, never the fallback Nick portrait.
+	if (sampled && BotNameCopyForRole(role, *sampled, s.name, _countof(s.name))) return;
+	if (sampled && sampled->name[0]) {
+		wchar_t full[sizeof(sampled->name)]{};
+		if (MultiByteToWideChar(CP_UTF8, 0, sampled->name, -1, full, _countof(full)) > 0) {
+			wcsncpy_s(s.name, full, _TRUNCATE);
+			if (auto* entry = TeamHudNameCacheFind(s.userid, true))
+				wcscpy_s(entry->name, s.name);
 			return;
 		}
 	}
-	// The stock HUD uses survivor localization tokens for BOTs. Skeeto's own HUD
-	// keeps this explicit wide-string path because it renders its cached snapshot.
-	if (havePi && PlayerInfoIsBot(pi) && g_optClientBotNames
-		&& s.character >= 0 && s.character < kBotNameCount
-		&& g_clientBotNames[s.character][0]) {
-		wcscpy_s(s.name, 24, g_clientBotNames[s.character]);
-		return;
-	}
-	if (havePi && pi.name[0]) {
-		MultiByteToWideChar(CP_UTF8, 0, pi.name, -1, playerName, 24);
-		playerName[23] = 0;
-		gotPlayer = true;
-	}
-	if (gotPlayer) {
-		wcsncpy(s.name, playerName, 23);
-		s.name[23] = 0;
-		TeamHudNameCachePut(entIdx, s.userid, s.name, true);
-		return;
-	}
-	const wchar_t* cached = TeamHudNameCacheFind(entIdx, s.userid);
-	if (cached && cached[0]) {
-		wcsncpy(s.name, cached, 23);
-		s.name[23] = 0;
-		return;
-	}
-	wcsncpy(s.name, TeamHudCharName(s.character), 23);
-	s.name[23] = 0;
-	TeamHudNameCachePut(entIdx, s.userid, s.name, false);
+	const auto* cached = TeamHudNameCacheFind(s.userid, false);
+	wcsncpy_s(s.name, cached ? cached->name : TeamHudCharName(s.character), _TRUNCATE);
 }
 
 int TeamHudReadHandleIdx(void* e, int off) {
@@ -383,6 +335,7 @@ void TeamHudFillTag(int ent, int* uid, wchar_t* name, int nameN) {
 	PlayerInfo pi{};
 	if (!EngPlayerInfo(ent, &pi)) return;
 	if (uid && pi.userid > 0) *uid = pi.userid;
+	if (BotNameCopyDisplay(ent, pi, name, nameN)) return;
 	if (name && nameN > 0 && pi.name[0]) {
 		MultiByteToWideChar(CP_UTF8, 0, pi.name, -1, name, nameN);
 		name[nameN - 1] = 0;
@@ -1190,22 +1143,6 @@ int TeamHudPropFromModel(void* e) {
 	return -1;
 }
 
-int TeamHudResolveProp(int entIdx, void* e, int rawProp) {
-	// Model first: both survivor generations may reuse raw values 0..3.
-	const int fromModel = TeamHudPropFromModel(e);
-	if (fromModel >= 0) return fromModel;
-	if (rawProp >= 4 && rawProp <= 7) return rawProp;
-	PlayerInfo pi{};
-	const bool hasPi = EngPlayerInfo(entIdx, &pi) && pi.name[0];
-	if (hasPi) {
-		const int fromName = TeamHudPropFromName(pi.name);
-		if (fromName >= 0) return fromName;
-	}
-	// 0..3 is generation-ambiguous; briefly keep the original name rather than
-	// applying an L4D2 name to an L4D1 survivor while its model is unavailable.
-	return -1;
-}
-
 int TeamHudResolveAvatarProp(void* e, int rawProp, const PlayerInfo* playerInfo) {
 	// Return canonical portrait indices (Nick..Ellis=0..3, Bill/Zoey/Francis/Louis=4..7).
 	// Explicit 4..7 character IDs take precedence over replacement models.
@@ -1365,7 +1302,7 @@ static void TeamHudSampleHealthBuffer(TeamHudSlot& s, void* e) {
 	}
 }
 
-void TeamHudFillSlot(TeamHudSlot& s, void* e, int entIdx, int faceCh, bool isLocal, bool showIdleOwner) {
+void TeamHudFillSlot(TeamHudSlot& s, void* e, int entIdx, int faceCh, bool isLocal, bool showIdleOwner, const PlayerInfo* sampled) {
 	memset(&s, 0, sizeof(s));
 	if (!e || !EntReadable(e) || entIdx <= 0 || entIdx >= 2048) return;
 	s.present = true;
@@ -1506,18 +1443,12 @@ void TeamHudFillSlot(TeamHudSlot& s, void* e, int entIdx, int faceCh, bool isLoc
 		&& (HudWantsDraw(g_optTeamHud, 15) || HudSuitesWanted())
 		&& TeamHudFullReady(HudMenuPage(15)))
 		TeamHudReadWepsCached(e, entIdx, &s, isLocal && HudSuitesWanted() ? 100u : 250u);
-	const PlayerInfo* cachedPi = TeamHudPlayerInfoCached(entIdx);
-	TeamHudApplyName(s, entIdx, showIdleOwner);
+	TeamHudApplyName(s, entIdx, faceCh, showIdleOwner, sampled);
 	if (!s.dead && s.idleOwnerUid > 0 && s.idleOwnerUid == g_localUserId
 		&& g_dbgLocalTeam.load(std::memory_order_relaxed) == 1 && HudSuitesWanted())
 		TeamHudReadWepsCached(e, entIdx, &s, 200u);
-	if (g_optHudSteamAvatars && cachedPi)
-		s.steamAccount = TabAvatarPlayerAccount(*cachedPi);
-	if (s.userid <= 0 && !cachedPi) {
-		PlayerInfo pi{};
-		if (EngPlayerInfo(entIdx, &pi) && pi.userid > 0)
-			s.userid = pi.userid;
-	}
+	if (g_optHudSteamAvatars && sampled)
+		s.steamAccount = TabAvatarPlayerAccount(*sampled);
 	if (s.cap && s.capAtk > 0)
 		TeamHudFillTag(s.capAtk, &s.capAtkUserId, s.capAtkName, 24);
 	if (s.revive >= 0.f && s.reviveBy > 0)
@@ -1653,15 +1584,14 @@ void TeamHudGather() {
 			}
 			faceCh = TeamHudResolveAvatarProp(e, rawProp, TeamHudPlayerInfoCached(i));
 		}
-		if (faceCh < 0) faceCh = 0;
 		const bool isLocal = (i == local);
 		if (isLocal) {
-			TeamHudFillSlot(s_teamHudLocal, e, i, faceCh, true, true);
+			TeamHudFillSlot(s_teamHudLocal, e, i, faceCh, true, true, TeamHudPlayerInfoCached(i));
 			continue;
 		}
 		if (teammateSlot >= kTeamHudMax)
 			continue;
-		TeamHudFillSlot(s_teamHudSlots[teammateSlot], e, i, faceCh, false, true);
+		TeamHudFillSlot(s_teamHudSlots[teammateSlot], e, i, faceCh, false, true, TeamHudPlayerInfoCached(i));
 		++teammateSlot;
 	}
 }
@@ -1690,25 +1620,12 @@ void TeamHudFillChamfer(int x, int y, int w, int h, int cut) {
 	}
 }
 
-void TeamHudStrokeChamfer(int x, int y, int w, int h, int cut) {
-	if (cut < 2) {
-		SurfOutline(x, y, x + w, y + h);
-		return;
-	}
-	SurfLine(x, y, x + w - cut, y);
-	SurfLine(x + w - cut, y, x + w - 1, y + cut);
-	SurfLine(x + w - 1, y + cut, x + w - 1, y + h - 1);
-	SurfLine(x + w - 1, y + h - 1, x + cut, y + h - 1);
-	SurfLine(x + cut, y + h - 1, x, y + h - 1 - cut);
-	SurfLine(x, y + h - 1 - cut, x, y);
-}
-
 COLORREF TeamHudHpCol(const TeamHudSlot& s) {
-	if (s.dead) return RGB(90, 90, 96);
-	if (s.incap) return RGB(255, 150, 70);
-	if (s.hp <= 24) return RGB(255, 72, 72);
-	if (s.hp <= 39) return RGB(255, 186, 64);
-	return RGB(80, 220, 120);
+	if (s.dead) return RGB(152, 163, 178);
+	if (s.incap) return RGB(255, 146, 85);
+	if (s.hp <= 24) return RGB(255, 96, 102);
+	if (s.hp <= 39) return RGB(255, 193, 85);
+	return RGB(94, 235, 183);
 }
 
 void TeamHudPaintFaceAt(const TeamHudSlot& s, int layoutSlot, int fx, int fy, int face, bool empty) {
@@ -1730,21 +1647,22 @@ void TeamHudPaintFaceAt(const TeamHudSlot& s, int layoutSlot, int fx, int fy, in
 	} else {
 		SurfColor(30, 36, 46, 200);
 		SurfFill(fx, fy, fx + face, fy + face);
-		if (g_teamFontSm)
-			SurfTextAt(g_teamFontSm, fx + 4, fy + face / 2 - 8, RGB(200, 200, 200), TeamHudCharName(faceCh));
+		if (g_teamFontSm && g_teamFontSmPx <= face && SurfTextWFont(g_teamFontSm, TeamHudCharName(faceCh)) <= face - 3)
+			SurfTextAt(g_teamFontSm, fx + 2, fy + (face - g_teamFontSmPx) / 2, RGB(200, 200, 200), TeamHudCharName(faceCh));
 	}
 	if (!empty && s.third && !s.dead) {
 		SurfColor(12, 14, 18, 70);
 		SurfFill(fx, fy, fx + face, fy + face);
 		TeamHudDrawCornerTicks(fx, fy, face, face, RGB(236, 238, 246), 230);
-		if (g_teamFontSm) {
-			const int bw = TeamHudPx(22);
+		if (g_teamFontSm && face >= g_teamFontSmPx + 8) {
+			const wchar_t* alert = UiText(UiId::Text_52abf014, L"危");
+			const int bw = SurfTextWFont(g_teamFontSm, alert) + 6;
 			const int bh = g_teamFontSmPx > 0 ? g_teamFontSmPx + 2 : 16;
 			SurfColor(18, 18, 22, 210);
 			SurfFill(fx + 2, fy + 2, fx + 2 + bw, fy + 2 + bh);
 			SurfColor(236, 238, 246, 230);
 			SurfOutline(fx + 2, fy + 2, fx + 2 + bw, fy + 2 + bh);
-			SurfTextAt(g_teamFontSm, fx + 5, fy + 3, RGB(236, 238, 246), UiText(UiId::Text_52abf014, L"危"));
+			SurfTextAt(g_teamFontSm, fx + 5, fy + 3, RGB(236, 238, 246), alert);
 		}
 	}
 	if (!empty && s.cap && !s.dead) {
@@ -1752,99 +1670,32 @@ void TeamHudPaintFaceAt(const TeamHudSlot& s, int layoutSlot, int fx, int fy, in
 		SurfColor(GetRValue(cc), GetGValue(cc), GetBValue(cc), 42);
 		SurfFill(fx, fy, fx + face, fy + TeamHudPx(4));
 		SurfFill(fx, fy + face - TeamHudPx(4), fx + face, fy + face);
-		const int mark = TeamHudPx(26);
+		const int mark = (std::min)(face, TeamHudPx(26));
 		TeamHudDrawSiMark(fx + face - mark + 2, fy + face - mark + 2, mark, s.cap);
-	}
-}
-
-void TeamHudPaintSolidBar(int barX, int barY, int barW, int barH, int hp, int capHp, int tempHp, bool incap, COLORREF hc, int look) {
-	if (barW < 4 || barH < 1) return;
-	int fill = hp * barW / capHp;
-	if (fill > barW) fill = barW;
-	if (look == 2)
-		SurfColor(255, 255, 255, 16);
-	else
-		SurfColor(255, 255, 255, 28);
-	SurfFill(barX, barY, barX + barW, barY + barH);
-	if (look == 1) {
-		SurfColor(GetRValue(hc), GetGValue(hc), GetBValue(hc), 50);
-		SurfOutline(barX, barY, barX + barW, barY + barH);
-	}
-	SurfColor(GetRValue(hc), GetGValue(hc), GetBValue(hc), 230);
-	if (fill > 0)
-		SurfFill(barX, barY, barX + fill, barY + barH);
-	if (look == 1 && fill > 0) {
-		SurfColor(GetRValue(hc), GetGValue(hc), GetBValue(hc), 80);
-		SurfFill(barX, barY - 1, barX + fill, barY);
-	}
-	if (!incap && tempHp > 0) {
-		int tw = tempHp * barW / capHp;
-		if (tw > barW - fill) tw = barW - fill;
-		if (tw > 0) {
-			SurfColor(255, 220, 90, 180);
-			SurfFill(barX + fill, barY, barX + fill + tw, barY + barH);
-		}
 	}
 }
 
 void TeamHudPaintPipsVert(int x, int y, int pw, int ph, int n, int hp, int tempHp, int capHp, COLORREF hc) {
 	if (n > 10) n = 10;
 	if (n < 4) n = 4;
-	if (pw < 4 || ph < 8) return;
+	if (pw < 2 || ph < n * 2 - 1) return;
 	if (hp < 0) hp = 0;
 	if (tempHp < 0) tempHp = 0;
 	if (capHp < 1) capHp = 1;
-	const int gap = TeamHudPx(2);
-	int cell = (ph - (n - 1) * gap) / n;
-	if (cell < 3) cell = 3;
+	const int gap = ph >= n * 3 ? TeamHudPx(2) : 1;
 	int solidN = (hp * n + capHp / 2) / capHp;
 	if (solidN > n) solidN = n;
 	int totalN = ((hp + tempHp) * n + capHp / 2) / capHp;
 	if (totalN > n) totalN = n;
 	if (totalN < solidN) totalN = solidN;
 	for (int i = 0; i < n; ++i) {
-		const int cy = y + i * (cell + gap);
-		int ch = cell;
-		if (cy + ch > y + ph) ch = y + ph - cy;
-		if (ch < 1) break;
-		SurfColor(255, 255, 255, 22);
-		SurfFill(x, cy, x + pw, cy + ch);
+		const int cy = y + i * (ph + gap) / n;
+		const int bottom = y + (i + 1) * (ph + gap) / n - gap;
 		const int rank = n - 1 - i; // bottom = 0
-		if (rank < solidN) {
-			SurfColor(GetRValue(hc), GetGValue(hc), GetBValue(hc), 235);
-			SurfFill(x, cy, x + pw, cy + ch);
-		} else if (rank < totalN) {
-			SurfColor(255, 220, 90, 200);
-			SurfFill(x, cy, x + pw, cy + ch);
-		}
-	}
-}
-
-void TeamHudPaintRevive(int barX, int hpY, int barW, float revive) {
-	if (revive < 0.f) return;
-	float frac = revive;
-	if (frac > 1.f) {
-		const DWORD t = SkeetoAnimationMs() % 1100;
-		frac = t / 1100.f;
-	}
-	if (frac < 0.f) frac = 0.f;
-	if (frac > 1.f) frac = 1.f;
-	const int rvH = TeamHudPx(3);
-	const int rvY = hpY - rvH - 1;
-	if (barW < 8) return;
-	SurfColor(255, 232, 140, 36);
-	SurfFill(barX, rvY, barX + barW, rvY + rvH);
-	const int rw = (int)(barW * frac + 0.5f);
-	if (rw > 0) {
-		SurfColor(255, 214, 72, 240);
-		SurfFill(barX, rvY, barX + rw, rvY + rvH);
-		SurfColor(255, 250, 210, 200);
-		SurfFill(barX + rw - 2, rvY, barX + rw, rvY + rvH);
-	}
-	if (g_teamFontSm) {
-		const wchar_t* lab = UiText(UiId::Text_e8f5f3ea, L"救援");
-		const int lw = SurfTextWFont(g_teamFontSm, lab);
-		SurfTextAt(g_teamFontSm, barX + barW - lw, hpY, RGB(255, 220, 120), lab);
+		const COLORREF tint = rank < solidN ? hc : RGB(255, 195, 86);
+		if (rank >= totalN) SurfColor(182, 212, 232, 58);
+		else SurfColor(GetRValue(tint), GetGValue(tint), GetBValue(tint), 240);
+		SurfFill(x, cy, x + pw, bottom);
 	}
 }
 
@@ -1870,6 +1721,8 @@ void TeamHudPaintGear(const TeamHudSlot& s, int wx, int wy,
 		secKind = TW_None;
 
 	const int gap = TeamHudPx(5);
+	const int carried = int(s.pills != 0) + int(s.kit != 0) + int(s.nade != 0);
+	const int occupied = carried * (item + gap) - (carried ? gap : 0);
 	int x = wx;
 
 	if (priKind && x + wepW <= rightEdge) {
@@ -1890,15 +1743,38 @@ void TeamHudPaintGear(const TeamHudSlot& s, int wx, int wy,
 				swprintf_s(ammoBuf, 24, L"%d", s.clip);
 		}
 		if (ammoBuf[0]) {
-			unsigned long ammoFont = g_teamFontSm ? g_teamFontSm : g_teamFont;
-			const int ammoH = g_teamFontSmPx > 0 ? g_teamFontSmPx : 14;
-			const int aw = SurfTextWFont(ammoFont, ammoBuf);
-			if (x + aw <= rightEdge) {
+			// Equipment has priority. Drop the reserve before dropping the
+			// clip, and never sample capacity for an invisible readout.
+			const int room = rightEdge - x - occupied - (carried ? gap : 0)
+				- (secKind ? wepW * 3 / 4 + gap : 0);
+			// Use the row's pixels before shrinking any digits. Only tighten
+			// the full clip/reserve pair if it would displace an item.
+			int h = (std::min)({wepH, g_teamFontSmPx, (std::max)(kSurfOwnedFontMinPx, TeamHudPx(16))});
+			const bool canText = g_teamFontSm && g_teamFontSmPx <= wepH;
+			const int fullWidth = SurfTextWFont(g_teamFontSm ? g_teamFontSm : g_teamFont, ammoBuf);
+			int textWidth = canText ? fullWidth : 0;
+			int digitWidth = h >= 8 ? skfinish::DigitsWidth(h, ammoBuf) : 0;
+			auto fits = [room](int width) { return width > 0 && width <= room; };
+			if (s.ammo >= 0 && !fits(digitWidth) && !fits(textWidth) && h > kSurfOwnedFontMinPx) {
+				const int compact = (std::max)(kSurfOwnedFontMinPx, (std::min)(TeamHudPx(15), g_teamFontSmPx * 3 / 4));
+				const int narrow = skfinish::DigitsWidth(compact, ammoBuf);
+				if (fits(narrow)) { h = compact; digitWidth = narrow; }
+			}
+			if (s.ammo >= 0 && !fits(digitWidth) && !fits(textWidth)) {
+				swprintf_s(ammoBuf, L"%d", s.clip);
+				if (canText) textWidth = SurfTextWFont(g_teamFontSm, ammoBuf);
+				if (h >= 8) digitWidth = skfinish::DigitsWidth(h, ammoBuf);
+			}
+			if (fits(digitWidth) || fits(textWidth)) {
 				const int index = TeamHudIsSide(priKind) ? s.sideWepIdx : s.priWepIdx;
-				const int capacity = WepClipCapResolve(index, priKind);
-				const auto color = AmmoHudClipColor(s.clip, capacity, RGB(220, 226, 232));
-				SurfTextAt(ammoFont, x, wy + (wepH - ammoH) / 2, color, ammoBuf);
-				x += aw + gap;
+				const int capacity = x + fullWidth <= rightEdge ? WepClipCapResolve(index, priKind) : 0;
+				const auto color = AmmoHudClipColor(s.clip, capacity, RGB(216, 234, 242));
+				if (fits(digitWidth) && skfinish::Digits(x, wy + (wepH - h) / 2, h, color, ammoBuf))
+					x += digitWidth + gap;
+				else if (fits(textWidth)) {
+					SurfTextAt(g_teamFontSm, x, wy + (wepH - g_teamFontSmPx) / 2, color, ammoBuf);
+					x += textWidth + gap;
+				}
 			}
 		}
 	}
@@ -1915,6 +1791,9 @@ void TeamHudPaintGear(const TeamHudSlot& s, int wx, int wy,
 			x += sw + gap;
 		}
 	}
+	// Pin the supplies to the outer edge, so cycling ammo digits never
+	// shifts the team's medkit / throwable column.
+	x = (std::max)(x, rightEdge - occupied);
 	if (s.pills && x + item <= rightEdge) {
 		TeamHudDrawIcon(x, wy + (wepH - item) / 2, item, item, s.pills, nullptr);
 		x += item + gap;
@@ -1967,7 +1846,7 @@ void TeamHudPaintCard(const TeamHudSlot& s, int layoutSlot, int x, int y, int w,
 		wepW = TeamHudPx(44); wepH = TeamHudPx(20);
 		barH = TeamHudPx(3);
 		pad = TeamHudPx(4);
-		stripY = y + TeamHudPx(8);
+		stripY = y + TeamHudPx(3);
 		break;
 	case 2:
 		face = TeamHudPx(28);
@@ -2006,76 +1885,44 @@ void TeamHudPaintCard(const TeamHudSlot& s, int layoutSlot, int x, int y, int w,
 		wepW = TeamHudPx(48); wepH = TeamHudPx(24);
 		barH = TeamHudPx(6);
 		pad = TeamHudPx(10);
-		cut = TeamHudPx(14);
+		cut = (std::clamp)(TeamHudPx(14), 6, 18);
 		break;
 	default:
-		headerH = TeamHudPx(28);
+		headerH = TeamHudPx(34);
 		break;
 	}
 	if (face > h - TeamHudPx(6)) face = h - TeamHudPx(6);
-	if (face < 16) face = 16;
+	if (face < 10) face = 10;
 
-	if (st == 2) {
-		if (preview) {
-			SurfColor(ar, ag, ab, 90);
-			SurfOutline(x, y, x + w, y + h);
-		}
-	} else if (st == 6) {
-		SurfColor(6, 14, 20, empty ? 50 : 120);
+	// Keep the minimalist card open. The other silhouettes share the same
+	// blue-black stock, with distinct color fields and framing per style.
+	if (st == 6) {
+		SurfColor(6, 16, 26, empty ? 55 : 108);
 		TeamHudFillChamfer(x, y, w, h, cut);
-		SurfColor(ar, ag, ab, empty ? 70 : 210);
-		TeamHudStrokeChamfer(x, y, w, h, cut);
-		TeamHudDrawCornerTicks(x, y, w, h, accent, empty ? 80 : 200);
-	} else if (st == 5) {
-		SurfColor(10, 8, 6, empty ? 40 : 86);
-		SurfFill(x + colW, y, x + w, y + h);
-		SurfColor(ar, ag, ab, empty ? 70 : stripeA);
-		SurfFill(x, y, x + colW, y + h);
-		SurfColor(0, 0, 0, 50);
-		SurfFill(x, y, x + colW, y + TeamHudPx(3));
-		SurfFill(x, y + h - TeamHudPx(3), x + colW, y + h);
-	} else if (st == 1) {
-		SurfColor(36, 32, 40, empty ? 40 : 150);
-		SurfFill(x, stripY, x + w, y + h);
-		SurfColor(ar, ag, ab, empty ? 80 : 220);
-		SurfFill(x, stripY, x + TeamHudPx(4), y + h);
-		SurfColor(255, 255, 255, 28);
-		SurfFill(x + TeamHudPx(4), stripY, x + w, stripY + 1);
-	} else if (st == 3) {
-		SurfColor(8, 12, 10, empty ? 55 : 115);
-		SurfFill(x, y, x + w, y + h);
-		SurfColor(ar, ag, ab, empty ? 80 : stripeA);
-		SurfFill(x, y, x + TeamHudPx(6), y + h);
-		SurfColor(ar, ag, ab, 40);
-		SurfOutline(x, y, x + w, y + h);
-	} else if (st == 4) {
-		SurfColor(8, 14, 28, empty ? 50 : 108);
-		SurfFill(x, y, x + w, y + h);
-		SurfColor(ar, ag, ab, empty ? 90 : 230);
-		SurfFill(x, y, x + w, y + TeamHudPx(4));
-		SurfColor(ar, ag, ab, stripeA);
-		SurfFill(x, y, x + TeamHudPx(5), y + h);
-	} else {
-		SurfColor(0, 0, 0, empty ? 48 : 78);
-		SurfFill(x, y, x + w, y + h);
-		SurfColor(12, 16, 22, empty ? 70 : 98);
-		SurfFill(x + 1, y + 1, x + w - 1, y + h - 1);
-		SurfColor(ar, ag, ab, stripeA);
-		SurfFill(x, y, x + TeamHudPx(5), y + h);
-		if (headerH > 0) {
-			SurfColor(ar, ag, ab, empty ? 18 : 36);
-			SurfFill(x + TeamHudPx(5), y, x + w, y + headerH);
-			SurfColor(255, 255, 255, 28);
-			SurfFill(x + TeamHudPx(5), y, x + w, y + 1);
-			SurfColor(ar, ag, ab, 50);
-			SurfFill(x + TeamHudPx(5), y + headerH, x + w, y + headerH + 1);
+		SurfColor(ar, ag, ab, preview ? 255 : stripeA);
+		SurfLine(x, y, x + w - cut, y);
+		SurfLine(x + w - cut, y, x + w - 1, y + cut);
+		SurfLine(x + w - 1, y + cut, x + w - 1, y + h - 1);
+		SurfLine(x + w - 1, y + h - 1, x + cut, y + h - 1);
+		SurfLine(x + cut, y + h - 1, x, y + h - 1 - cut);
+		SurfLine(x, y + h - 1 - cut, x, y);
+	} else if (st != 2) {
+		skfinish::Plate(x, stripY, w, y + h - stripY, accent, empty ? 52 : 108);
+		if (st == 5) {
+			SurfColor(ar, ag, ab, stripeA / 3);
+			SurfFill(x, y, x + colW, y + h);
+			SurfColor(ar, ag, ab, stripeA);
+			SurfFill(x, y + h - TeamHudPx(3), x + colW, y + h);
+		} else if (st == 0) {
+			SurfColor(ar, ag, ab, stripeA / 9);
+			SurfFill(x + pad, y + 1, x + w - pad, y + headerH);
+		} else if (st == 4) {
+			SurfColor(ar, ag, ab, stripeA);
+			SurfFill(x + pad, y, x + pad + face, y + TeamHudPx(3));
 		}
 	}
-	if (preview && st != 2 && st != 6) {
-		SurfColor(ar, ag, ab, 200);
-		SurfOutline(x, y, x + w, y + h);
-	} else if (empty && !preview && g_menuVisible && !g_menuParked && HudMenuPage(15)) {
-		SurfColor(ar, ag, ab, 110);
+	if (st != 6 && (preview || (empty && g_menuVisible && !g_menuParked && HudMenuPage(15)))) {
+		SurfColor(ar, ag, ab, preview ? 200 : 110);
 		SurfOutline(x, y, x + w, y + h);
 	}
 
@@ -2085,8 +1932,13 @@ void TeamHudPaintCard(const TeamHudSlot& s, int layoutSlot, int x, int y, int w,
 	else if (st == 0) fx = x + pad + TeamHudPx(5);
 	else if (st == 3 || st == 4) fx = x + pad + TeamHudPx(5);
 	int fy = y + (h - face) / 2;
-	if (st == 1) fy = y;
-	if (st == 5) fy = y + (h - face) / 2;
+	if (st == 1) fy = y + TeamHudPx(5);
+	if (!empty && st != 2) {
+		SurfColor(2, 8, 16, 164);
+		SurfFill(fx - 1, fy - 1, fx + face + 1, fy + face + 1);
+		SurfColor(ar, ag, ab, stripeA);
+		SurfFill(fx, fy + face + 1, fx + (s.cap ? face : face / 2), fy + face + TeamHudPx(3));
+	}
 	TeamHudPaintFaceAt(s, layoutSlot, fx, fy, face, empty);
 
 	if (st == 3) {
@@ -2094,89 +1946,60 @@ void TeamHudPaintCard(const TeamHudSlot& s, int layoutSlot, int x, int y, int w,
 	}
 
 	if (!g_teamFont) return;
-	const int fontH = g_teamFontPx > 0 ? g_teamFontPx : TeamHudFontPx();
 	int tx = fx + face + TeamHudPx(10);
 	if (st == 3) tx = pipX + pipW + TeamHudPx(8);
 	if (st == 5) tx = x + colW + TeamHudPx(10);
 
-	int nameY = y + TeamHudPx(6);
-	int hpY = nameY + fontH + TeamHudPx(2);
-	int barX = tx;
-	int barY = y + h - TeamHudPx(14);
-	int wepY = y + h - wepH - TeamHudPx(8);
-	int itemY = wepY;
-	if (st == 0) {
-		nameY = y + (headerH > fontH ? (headerH - fontH) / 2 : TeamHudPx(4));
-		hpY = nameY;
-		barY = y + headerH + TeamHudPx(8);
-		wepY = y + h - wepH - TeamHudPx(8);
-		itemY = wepY;
-	} else if (st == 1) {
-		nameY = stripY + TeamHudPx(2);
-		hpY = nameY;
-		barY = y + h - barH - TeamHudPx(4);
-		wepY = barY - wepH - TeamHudPx(1);
-		if (wepY < nameY + fontH) wepY = nameY + fontH;
-		itemY = nameY;
-	} else if (st == 2) {
-		nameY = y + TeamHudPx(2);
-		hpY = nameY;
-		barY = y + fontH + TeamHudPx(4);
-		wepY = barY + barH + TeamHudPx(3);
-		itemY = wepY;
-	} else if (st == 3) {
-		nameY = y + TeamHudPx(8);
-		hpY = nameY + fontH + TeamHudPx(2);
-		barX = tx;
-		barY = hpY;
-		wepY = y + h - wepH - TeamHudPx(8);
-		itemY = wepY;
-	} else if (st == 4) {
-		nameY = y + TeamHudPx(8);
-		hpY = fy + (face - (g_teamFontLgPx > 0 ? g_teamFontLgPx : fontH)) / 2;
-		if (hpY < nameY + fontH) hpY = nameY + fontH + TeamHudPx(2);
-		barY = y + h - barH - TeamHudPx(10);
-		wepY = barY - wepH - TeamHudPx(4);
-		itemY = wepY;
-	} else if (st == 5) {
-		nameY = y + TeamHudPx(8);
-		hpY = nameY;
-		barY = nameY + fontH + TeamHudPx(6);
-		wepY = y + h - wepH - TeamHudPx(8);
-		itemY = wepY;
-	} else if (st == 6) {
-		nameY = y + TeamHudPx(8);
-		hpY = nameY;
-		barY = nameY + fontH + TeamHudPx(4);
-		wepY = y + h - wepH - TeamHudPx(10);
-		itemY = wepY;
+	const int rightEdge = x + w - TeamHudPx(10) - cut / 2;
+	const int gap = TeamHudPx(6);
+	const bool split = (st == 3 || st == 4) && h >= 44;
+	const bool compact = st == 1 || st == 2;
+	// The stored rectangle is also used by the two-column position editor.
+	// Constrain only this card's typography, never its anchors or settings.
+	static SurfOwnedHudFont fittedName[2], fittedStatus[2], fittedNumber[2];
+	auto fit = [selfPanel](unsigned long font, int& height, int limit, SurfOwnedHudFont* slots, int weight) {
+		const int px = (std::max)(limit, kSurfOwnedFontMinPx);
+		height = (std::max)(height, kSurfOwnedFontMinPx);
+		if (font && height <= px) return font;
+		auto& slot = slots[selfPanel ? 1 : 0];
+		auto handle = HudAcquireLayoutFont(px, slot, weight);
+		height = slot.linePx;
+		return handle;
+	};
+	int fontH = g_teamFontPx;
+	const auto font = fit(g_teamFont, fontH, TeamHudPx(compact ? 22 : split ? 24 : 28), fittedName, 700);
+	if (!font) return;
+	int smallH = g_teamFontSmPx;
+	const auto smallFont = fit(g_teamFontSm, smallH, (std::min)(fontH, TeamHudPx(20)), fittedStatus, 600);
+	const int nameY = st == 0 ? y + (std::max)(0, (headerH - fontH) / 2)
+		: compact ? y + (std::max)(0, (h - wepH - barH - fontH) / 3) : y + TeamHudPx(8);
+	const int hpY = split ? nameY + fontH + gap : nameY;
+	const int gearBottom = y + h - (st == 1 ? barH + 1 : st == 2 ? 1 : TeamHudPx(9));
+	if (compact) {
+		wepH = (std::min)(wepH, gearBottom - nameY - fontH - (st == 2 ? barH : 0));
+		item = (std::min)(item, wepH);
 	}
-
-	int barW = (x + w) - barX - TeamHudPx(10);
-	if (st == 4) barW = w / 2;
-	if (barW < 8) barW = 8;
-
-	const int faceCh = empty ? 0 : ((s.character >= 0 && s.character < 8) ? s.character : 0);
+	const int wepY = gearBottom - wepH;
+	const int barY = st == 1 ? gearBottom + 1 : st == 2 ? wepY - barH : (nameY + fontH + wepY - barH) / 2;
 	if (empty) {
 		const wchar_t* slotLab = selfPanel ? UiText(UiId::Text_659f4d33, L"自己") : TeamHudPlayerSlotLabel(layoutSlot);
-		SurfTextAt(g_teamFont, tx, nameY, RGB(140, 148, 160), slotLab);
-		if (g_teamFontSm) {
+		SurfTextAt(font, tx, nameY, RGB(140, 148, 160), slotLab);
+		if (smallFont && h >= fontH + smallH + TeamHudPx(2)) {
 			int subY = hpY;
 			if (hpY <= nameY + 1)
 				subY = nameY + fontH + TeamHudPx(2);
-			SurfTextAt(g_teamFontSm, tx, subY, RGB(110, 118, 128), UiText(UiId::Text_f6c72650, L"不在局内"));
+			SurfTextAt(smallFont, tx, subY, RGB(110, 118, 128), UiText(UiId::Text_f6c72650, L"不在局内"));
 		}
 		if (st == 3 && pipN > 0)
 			TeamHudPaintPipsVert(pipX, fy, pipW, face, pipN, 0, 0, 100, RGB(70, 70, 74));
 		return;
 	}
 
-	COLORREF nameCol = RGB(236, 240, 244);
+	COLORREF nameCol = s.dead ? RGB(163, 179, 192) : RGB(255, 248, 234);
 	if (selfPanel && !s.dead)
 		nameCol = RGB(255, 236, 160);
 	else if (st == 5 && !s.dead)
 		nameCol = TeamHudCharColor(s.character);
-	SurfTextAt(g_teamFont, tx, nameY, nameCol, s.name);
 
 	const wchar_t* stLab = nullptr;
 	COLORREF stc = RGB(200, 200, 200);
@@ -2185,11 +2008,11 @@ void TeamHudPaintCard(const TeamHudSlot& s, int layoutSlot, int x, int y, int w,
 	else if (s.hanging) { stLab = UiText(UiId::Text_9bb4cb32, L"挂边"); stc = RGB(255, 170, 80); }
 	else if (s.incap) { stLab = UiText(UiId::Text_a51f774c, L"倒地"); stc = RGB(255, 140, 64); }
 	else if (s.third) { stLab = UiText(UiId::Text_52abf014, L"危"); stc = RGB(226, 228, 236); }
-	if (stLab && g_teamFontSm) {
-		const int tw = SurfTextWFont(g_teamFontSm, stLab);
-		SurfTextAt(g_teamFontSm, x + w - TeamHudPx(10) - tw, nameY, stc, stLab);
+	const bool rescuing = !s.dead && s.revive >= 0.f;
+	if (rescuing && !s.hanging && !s.cap) {
+		stLab = UiText(UiId::Text_e8f5f3ea, L"救援");
+		stc = RGB(255, 213, 107);
 	}
-
 	int capHp = s.incap ? 300 : (s.maxHp > 0 ? s.maxHp : 100);
 	if (capHp < 1) capHp = 1;
 	int hp = s.hp;
@@ -2199,14 +2022,6 @@ void TeamHudPaintCard(const TeamHudSlot& s, int layoutSlot, int x, int y, int w,
 	if (st == 5 && !s.dead && !s.incap && hp > 39)
 		hc = accent;
 
-	if (st == 3 && pipN > 0)
-		TeamHudPaintPipsVert(pipX, fy, pipW, face, pipN, hp, s.incap ? 0 : s.tempHp, capHp, hc);
-	else if (barH > 0)
-		TeamHudPaintSolidBar(barX, barY, barW, barH, hp, capHp, s.tempHp, s.incap, hc, st == 1 ? 1 : (st == 2 ? 2 : 0));
-
-	if (!s.dead && s.revive >= 0.f)
-		TeamHudPaintRevive(barX, (st == 3) ? hpY : barY, barW, s.revive);
-
 	int shownHp = s.hp;
 	if (!s.incap && !s.dead && s.tempHp > 0)
 		shownHp += s.tempHp;
@@ -2214,36 +2029,69 @@ void TeamHudPaintCard(const TeamHudSlot& s, int layoutSlot, int x, int y, int w,
 	if (shownHp > 999) shownHp = 999;
 	wchar_t hpBuf[16]{};
 	swprintf_s(hpBuf, 16, L"%d", shownHp);
-	unsigned long hpFont = g_teamFont;
+	unsigned long hpFont = font;
 	int hpFontH = fontH;
-	if (st == 4 && g_teamFontLg) {
-		hpFont = g_teamFontLg;
-		hpFontH = g_teamFontLgPx > 0 ? g_teamFontLgPx : fontH;
+	if (st == 4 && split && g_teamFontLg) {
+		int largeH = g_teamFontLgPx;
+		const auto big = fit(g_teamFontLg, largeH, wepY - hpY, fittedNumber, 800);
+		if (big) { hpFont = big; hpFontH = largeH; }
 	}
-	int hpX = tx;
-	if (st == 0 || st == 1 || st == 2 || st == 5 || st == 6) {
-		hpX = tx + SurfTextWFont(g_teamFont, s.name) + TeamHudPx(10);
-		if (hpX + TeamHudPx(28) > x + w - TeamHudPx(56))
-			hpX = tx;
+	// Keep small readouts at native line height. At larger sizes
+	// inset the digits slightly to align them with the name's cap height.
+	const int numH = st == 4 ? hpFontH : (std::max)(kSurfOwnedFontMinPx, (hpFontH * 9 + 5) / 10);
+	int numW = skfinish::DigitsWidth(numH, hpBuf);
+	int hpX = split ? tx : rightEdge - numW;
+	if (!skfinish::Digits(hpX, hpY + (hpFontH - numH) / 2, numH, hc, hpBuf)) {
+		numW = SurfTextWFont(hpFont, hpBuf);
+		hpX = split ? tx : rightEdge - numW;
+		SurfTextAt(hpFont, hpX, hpY, hc, hpBuf);
 	}
-	if (st == 4) {
-		const int nw = SurfTextWFont(hpFont, hpBuf);
-		const int padN = TeamHudPx(6);
-		SurfColor(0, 0, 0, 140);
-		SurfFill(hpX - padN, hpY - 2, hpX + nw + padN + 2, hpY + hpFontH + 2);
-		SurfColor(GetRValue(hc), GetGValue(hc), GetBValue(hc), 100);
-		SurfOutline(hpX - padN, hpY - 2, hpX + nw + padN + 2, hpY + hpFontH + 2);
-	}
-	SurfTextAt(hpFont, hpX, hpY, hc, hpBuf);
 
-	int itemLeft = tx;
-	if (st == 6) itemLeft = tx;
-	int wepX = tx;
-	if (st == 4)
-		wepX = hpX + SurfTextWFont(hpFont, hpBuf) + TeamHudPx(16);
-	const int rightEdge = x + w - TeamHudPx(10) - ((st == 6) ? (cut / 2) : 0);
-	(void)itemLeft;
-	TeamHudPaintGear(s, wepX, wepY, wepW, wepH, item, rightEdge);
+	// Reserve status and HP first. Long Steam names lose only their tail,
+	// never the digits or the critical status.
+	int nameEnd = split ? rightEdge : hpX - gap;
+	if (stLab && smallFont) {
+		wchar_t status[24]{};
+		wcscpy_s(status, stLab);
+		hud_text::FitText(status, nameEnd - tx - 3 * gap - fontH,
+			[smallFont](const wchar_t* t) { return SurfTextWFont(smallFont, t); });
+		const int tw = SurfTextWFont(smallFont, status);
+		const int labelX = nameEnd - tw - gap;
+		const int labelY = nameY + (fontH - smallH) / 2;
+		SurfColor(4, 10, 18, 150);
+		SurfFill(labelX - gap, labelY, nameEnd, labelY + smallH);
+		SurfColor(GetRValue(stc), GetGValue(stc), GetBValue(stc), stripeA);
+		SurfFill(labelX - gap, labelY, labelX - gap + TeamHudPx(2), labelY + smallH);
+		SurfTextAt(smallFont, labelX, labelY, stc, status);
+		nameEnd = labelX - gap * 2;
+	}
+	wchar_t fitted[24]{};
+	wcscpy_s(fitted, s.name);
+	hud_text::FitText(fitted, nameEnd - tx, [font](const wchar_t* t) { return SurfTextWFont(font, t); });
+	SurfTextAt(font, tx, nameY, nameCol, fitted);
+
+	const int barX = split ? tx + (std::max)(TeamHudPx(84), numW + gap * 2) : tx;
+	const int barW = rightEdge - barX;
+	const int trackY = split ? hpY + (hpFontH - barH) / 2 : barY;
+	if (st == 3)
+		TeamHudPaintPipsVert(pipX, fy, pipW, face, pipN, hp, s.incap ? 0 : s.tempHp, capHp, hc);
+	else if (barW > 0) {
+		const int total = !s.incap && s.tempHp > 0 ? hp + s.tempHp : hp;
+		survivor::Health(barX, trackY, barW, barH, hp, total < capHp ? total : capHp, capHp, hc);
+		if (barH >= 5) {
+			SurfColor(5, 18, 26, 120);
+			for (int i = 1; i < 4; ++i)
+				SurfFill(barX + barW * i / 4, trackY, barX + barW * i / 4 + 1, trackY + barH / 2);
+		}
+	}
+	if (rescuing && barW > 0) {
+		const float progress = s.revive > 1.f ? (SkeetoAnimationMs() % 1100u) / 1100.f : s.revive;
+		const int height = TeamHudPx(st == 3 ? 5 : 3);
+		const int top = compact ? fy + face : trackY - height - 1;
+		const int start = compact ? fx : barX;
+		skfinish::Meter(start, top, compact ? face : barW, height, progress, RGB(255, 213, 107));
+	}
+	if (wepH >= 6) TeamHudPaintGear(s, tx, wepY, wepW, wepH, item, rightEdge);
 }
 
 void TeamHudPaintHud() {
@@ -2317,6 +2165,7 @@ const wchar_t* TeamHudCapVerb(int cap, bool hanging) {
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "settings/skeeto_team_world_hud_settings.h"
 #include "clientux/system/skeeto_netvars.h"
+#include "clientux/system/skeeto_bot_names.h"
 #include "clientux/system/skeeto_no_corpse.h"
 #include "clientux/system/skeeto_force_cvars.h"
 
@@ -2327,8 +2176,6 @@ const wchar_t* TeamHudCapVerb(int cap, bool hanging) {
 
 
 
-TeamHudNameCacheEntry g_teamHudNameCache[16]{};
-int g_teamHudNameCacheN = 0;
 
 // TeamHudGather already queries PlayerInfo while qualifying each survivor.
 // Reuse that snapshot for UID/name fill in the same gather pass instead of

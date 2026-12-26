@@ -9,6 +9,7 @@ from test_support.harness import ROOT, block, compile_run
 SOURCE = r"""
 #include <Windows.h>
 #include <cassert>
+#include <algorithm>
 #include <cstring>
 #include "hud/skeeto_infected_portrait.h"
 #include "killfeed/skeeto_killfeed_types.h"
@@ -23,7 +24,31 @@ void SurfDrawTextured(int l, int t, int r, int b, int tex) {
     assert(l == 78 && t == 178 && r == 122 && b == 222 && tex == material);
     ++draws;
 }
-int HudScalePx(int px, int) { return px; }
+static int resolution = 100;
+int HudScalePx(int px, int scale) { return (px * resolution * scale + 5000) / 10000; }
+bool g_optClientSilentSi = true, g_optClientSiSpawnHud = true, g_optClientSiProximityHud = false;
+int kMenuPageSiWarningHud, g_siWarnStyle, g_siWarnScale = 100;
+struct TestFont { int linePx; } hudLayoutFontSlot, siWarnIconFontSlot;
+int g_siWarnAbs, g_siWarnOffX, g_siWarnOffY, g_siWarnAlign, g_hudFont = 1;
+bool preview, peer, proximity;
+int activeClass, measured, touched, epoch, badgeAlpha;
+bool HudMenuPage(int) { return preview; }
+bool HudLayoutPeer(bool on, int) { return on && peer; }
+bool MenuEnsureSurf() { ++touched; return true; }
+void SurfEnsureHudFont() {}
+bool SurfGetScreenSize(int*,int*) { return true; }
+int HudClampScale(int sc) { return sc; }
+void ClampSiWarningHud() {}
+void HudFinalizePos(int*,int*,int*,int,int,int,int,int,int*,int*) {}
+int HudAcquireLayoutFont(int size, TestFont& slot, int) { return slot.linePx = (std::max)(size, kSurfOwnedFontMinPx); }
+int SurfUiFontEpoch() { return epoch; }
+int SurfTextWFont(unsigned long, const wchar_t*) { ++measured; return 36; }
+void SilentSiDrawWarningBadge(int zc, bool close, int, int, int w, int h, int sc, unsigned long font, int nameW, int mark, int a) {
+    assert(h >= int(font) + HudScalePx(g_siWarnStyle ? 47 : 4,sc));
+    assert(mark >= 12 && w > nameW + (g_siWarnStyle ? 0 : mark));
+    activeClass = zc; proximity = close; badgeAlpha = a;
+}
+#define GetTickCount() 100u
 """
 
 CASES = r"""
@@ -52,13 +77,41 @@ int main() {
     material = -1;
     SilentSiDrawWarningIcon(2, true, 100, 200, 100, 255, CLR_INVALID);
     assert(draws == 2); // Caller retains its text when no texture can be bound.
+    auto& first = g_silentSiSlots[1];
+    first.zombieClass = 4; first.hudUntil = 100;
+    SilentSiWarningHudPaint();
+    assert(!first.hudUntil && !touched && !measured); // no warning, no layout cost
+    first.hudUntil = 400; first.hudProximity = true;
+    auto& second = g_silentSiSlots[2];
+    second.zombieClass = 6; second.hudUntil = 200;
+    SilentSiWarningHudPaint();
+    SilentSiWarningHudPaint();
+    assert(measured == 6 && activeClass == 6 && !proximity && badgeAlpha == 255);
+    g_optClientSiProximityHud = true; ++epoch;
+    SilentSiWarningHudPaint();
+    assert(measured == 12 && activeClass == 4 && proximity);
+    g_siWarnStyle = 1;
+    SilentSiWarningHudPaint();
+    assert(measured == 18);
+    first.hudUntil = second.hudUntil = 0;
+    peer = true;
+    SilentSiWarningHudPaint();
+    assert(activeClass == 1 && badgeAlpha == 190 && !proximity);
+    resolution = 65; g_siWarnScale = 50;
+    SilentSiWarningHudPaint();
+    g_siWarnStyle = 0;
+    SilentSiWarningHudPaint();
 }
 """
 
 
 def main():
     path = ROOT / "src/skeeto/core/clientux/listen/skeeto_silent_si.cpp"
-    warning = block(path.read_text(encoding="utf-8-sig"), "void SilentSiDrawWarningIcon")
+    source = path.read_text(encoding="utf-8-sig")
+    warning = block(source, "void SilentSiDrawWarningIcon")
+    warning += "\n" + block(source, "struct SilentSiSlot") + ";\nSilentSiSlot g_silentSiSlots[33];\n"
+    warning += block(source, r"static constexpr const wchar_t\* kWarnNames") + ";\n"
+    warning += block(source, "void SilentSiWarningHudPaint()")
     killfeed = ROOT / "src/skeeto/core/killfeed/skeeto_killfeed_mod.cpp"
     victim = block(killfeed.read_text(encoding="utf-8-sig"), "int KillFeedBindVictimPortrait")
     with TemporaryDirectory(prefix="skeeto-infected-portraits-") as temp:

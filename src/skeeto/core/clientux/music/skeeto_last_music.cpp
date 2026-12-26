@@ -2,6 +2,7 @@
 #include "shared/skeeto_animation_clock.h"
 #include "settings/skeeto_settings_save_schedule.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "hud/shared/skeeto_hud_finish.h"
 
 #include "platform/skeeto_music_playback.h"
 #include "bus/skeeto_host.h"
@@ -10,6 +11,7 @@
 #include "bus/skeeto_proxy_bridge.h"
 #include "settings/skeeto_settings_registry.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 
@@ -208,7 +210,8 @@ void LastMusicNoticePaint() {
 	static unsigned long measuredFont = 0;
 	static const wchar_t* measuredText = nullptr;
 	static int textW = 0;
-	const int sc = HudClampScale(g_lastMusicHudScale), want = HudFontPx(MulDiv(22, sc, 100));
+	const int sc = HudClampScale(g_lastMusicHudScale);
+	const int want = (std::max)(kSurfOwnedFontMinPx, HudScalePx(22, sc));
 	if (!g_lastMusicHudFont || g_lastMusicHudFontTall != want) {
 		static SurfOwnedHudFont musicFont;
 		unsigned long font = SurfAcquireOwnedHudFont(musicFont, want, 900, kFontFlagAntiAlias | kFontFlagDropShadow | kFontFlagOutline);
@@ -226,26 +229,26 @@ void LastMusicNoticePaint() {
 		measuredFont = g_lastMusicHudFont;
 		measuredText = text;
 	}
-	const int stripe = HudScalePx(4, sc), padX = HudScalePx(14, sc), padY = HudScalePx(8, sc);
+	const int pitch = HudScalePx(4, sc), padX = HudScalePx(12, sc), padY = HudScalePx(8, sc);
 	const int inner = textW < HudScalePx(72, sc) ? HudScalePx(72, sc) : textW;
-	const int panelW = stripe + padX * 2 + inner, panelH = padY * 2 + g_lastMusicHudFontTall + 2;
+	const int panelW = 7 * pitch + padX * 3 + inner, panelH = padY * 2 + g_lastMusicHudFontTall + 2;
 	int sw = 0, sh = 0, x = 0, y = 0;
 	if (!SurfGetScreenSize(&sw, &sh)) return;
 	HudFinalizePos(&g_lastMusicHudAbs, &g_lastMusicHudX, &g_lastMusicHudY, 4, sw, sh, panelW, panelH, &x, &y);
 	const COLORREF accent = RGB(64, 144, 255);
-	HudPanelShadow(x, y, panelW, panelH);
-	SurfColor(8, 16, 32, alpha * 105 / 255);
-	SurfFill(x, y, x + panelW, y + panelH);
-	SurfColor(255, 255, 255, alpha * 14 / 255);
-	SurfFill(x + stripe + 1, y + 1, x + panelW - 1, y + 2);
-	SurfColor(64, 144, 255, alpha * 235 / 255);
-	SurfFill(x, y, x + stripe, y + panelH);
-	HudCornerBrackets(x, y, panelW, panelH, 8, accent, alpha * 150 / 255);
-	SurfTextAt(g_lastMusicHudFont, x + stripe + padX + (inner - textW) / 2, y + padY, RGB(218, 236, 255), text);
-	if (preview) {
-		SurfColor(64, 144, 255, alpha * 130 / 255);
-		SurfOutline(x, y, x + panelW, y + panelH);
+	skfinish::Plate(x, y, panelW, panelH, accent, alpha * 105 / 255);
+	// A travelling equalizer motif animated solely from the notice clock.
+	constexpr int peaks[8] = { 3, 6, 10, 5, 7, 4, 8, 5 };
+	const int phase = int((SkeetoAnimationMs() / 110u) % 8u);
+	const int center = y + panelH / 2;
+	SurfColor(104, 196, 255, alpha);
+	for (int i = 0; i < 7; ++i) {
+		const int h = (peaks[(i + phase) % 8] * g_lastMusicHudFontTall + 10) / 20;
+		const int left = x + padX + pitch * i;
+		SurfFill(left, center - h, left + (pitch + 1) / 2, center + h);
 	}
+	SurfTextAt(g_lastMusicHudFont, x + 7 * pitch + padX * 2 + (inner - textW) / 2, y + padY,
+		RGB(223, 242, 255), text);
 }
 
 // Only read the actual NetVar bytes. Heap objects may span several readable

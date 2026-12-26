@@ -5,9 +5,12 @@
 #include "bus/helpers/skeeto_memread.h"
 #include "clientux/listen/skeeto_listen_local_externs.h"
 #include "hud/satellite/skeeto_hud.h"
+#include "hud/skeeto_infected_portrait.h"
+#include "hud/team/skeeto_team_hud_icons.h"
 #include "bus/skeeto_host.h"
 #include "shared/skeeto_ui_text.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "hud/shared/skeeto_hud_finish.h"
 #include <algorithm>
 #include <atomic>
 #include <cmath>
@@ -212,56 +215,6 @@ static void HazHudEnsureFonts() {
 	}
 }
 
-static void HazHudDrawTagIcon(int x, int y, int kind, float frac) {
-	const int s = 18;
-	if (kind == kHazMolotov) {
-		// Ember seal — hex-ish with inner spark.
-		const int cr = 255, cg = 140, cb = 40;
-		SurfColor(20, 10, 4, 200);
-		SurfFill(x, y + 4, x + s, y + s - 2);
-		SurfColor(cr, cg, cb, 220);
-		SurfLine(x + s / 2, y + 2, x + s - 2, y + s / 2);
-		SurfLine(x + s - 2, y + s / 2, x + s / 2, y + s - 2);
-		SurfLine(x + s / 2, y + s - 2, x + 2, y + s / 2);
-		SurfLine(x + 2, y + s / 2, x + s / 2, y + 2);
-		const int fy = y + s - 3 - (int)((s - 6) * frac + 0.5f);
-		SurfColor(255, 220, 120, 240);
-		SurfFill(x + 4, fy, x + s - 4, fy + 2);
-	} else if (kind == kHazBileGround) {
-		const int cr = 120, cg = 230, cb = 70;
-		SurfColor(8, 18, 6, 200);
-		SurfFill(x + 3, y + 2, x + s - 3, y + s - 4);
-		SurfColor(cr, cg, cb, 220);
-		SurfLine(x + 3, y + 2, x + s - 3, y + 2);
-		SurfLine(x + s - 3, y + 2, x + s - 3, y + s - 4);
-		SurfLine(x + s - 3, y + s - 4, x + 3, y + s - 4);
-		SurfLine(x + 3, y + s - 4, x + 3, y + 2);
-		const int fillH = (int)((s - 8) * frac + 0.5f);
-		if (fillH > 0)
-			SurfFill(x + 5, y + s - 5 - fillH, x + s - 5, y + s - 5);
-		SurfColor(cr, cg, cb, 200);
-		SurfFill(x + s / 2 - 1, y + s - 3, x + s / 2 + 2, y + s);
-	} else if (kind == kHazSpitGround) {
-		// Acid vial: angular cyan-green frame with a draining core.
-		const int cr = 78, cg = 238, cb = 190;
-		SurfColor(3, 20, 17, 210);
-		SurfFill(x + 2, y + 3, x + s - 2, y + s - 2);
-		SurfColor(cr, cg, cb, 225);
-		SurfLine(x + 5, y + 1, x + s - 5, y + 1);
-		SurfLine(x + 2, y + 4, x + 5, y + 1);
-		SurfLine(x + s - 5, y + 1, x + s - 2, y + 4);
-		SurfLine(x + 2, y + 4, x + 2, y + s - 3);
-		SurfLine(x + s - 2, y + 4, x + s - 2, y + s - 3);
-		const int fillH = (int)((s - 8) * frac + 0.5f);
-		if (fillH > 0) {
-			SurfColor(cr, cg, cb, 210);
-			SurfFill(x + 5, y + s - 4 - fillH, x + s - 5, y + s - 4);
-		}
-		SurfColor(205, 255, 238, 230);
-		SurfFill(x + s / 2 - 1, y + 5, x + s / 2 + 1, y + 7);
-	}
-}
-
 void HazHudPaint() {
 	const bool hazOn = g_optHazMolotov || g_optHazBileJar || g_optHazSpitter;
 	const bool preview = HudMenuPage(30);
@@ -343,55 +296,51 @@ void HazHudPaint() {
 
 	const int sc = g_hazHudScale;
 
-	const int rowH = HudScalePx(30, sc);
-	const int padX = HudScalePx(10, sc), padY = HudScalePx(8, sc);
-	const int iconW = 22;
-	const int barW = 88;
-	const int panelW = padX * 2 + iconW + 8 + 72 + 8 + barW;
-	const int panelH = padY * 2 + rowN * rowH + (rowN > 1 ? (rowN - 1) * 4 : 0);
+	const int pad = HudScalePx(8, sc), gap = HudScalePx(3, sc);
+	const int fontH = g_hazHudFontTall;
+	const int icon = (std::max)(fontH + pad, HudScalePx(26, sc));
+	const int rowH = icon + pad;
+	int labelW = HudScalePx(68, sc);
+	for (int r = 0; r < rowN; ++r)
+		labelW = (std::max)(labelW, SurfTextWFont(g_hazHudFontId, rows[r].label));
+	const int prefixW = SurfTextWFont(g_hazHudFontId, L"~");
+	const int timeW = prefixW + (std::max)(skfinish::DigitsWidth(fontH, L"888.8"), SurfTextWFont(g_hazHudFontId, L"888.8"));
+	const int panelW = pad * 5 + icon + labelW + timeW;
+	const int panelH = rowN * rowH + (rowN - 1) * gap;
 	int x = 0, y = 0;
 	HudFinalizePos(&g_hazHudAbs, &g_hazHudOffX, &g_hazHudOffY, g_hazHudAlign, sw, sh, panelW, panelH, &x, &y);
-
-	// Ticket rail — colored spine, not glass stripe.
-	SurfColor(6, 10, 14, 170);
-	SurfFill(x + 3, y, x + panelW - 3, y + panelH);
-	int ry = y + padY;
+	const int left = x + 2 * pad + icon, right = x + panelW - pad;
 	for (int r = 0; r < rowN; ++r) {
-		int cr = 200, cg = 200, cb = 200;
-		if (rows[r].kind == kHazMolotov) { cr = 255; cg = 150; cb = 50; }
-		else if (rows[r].kind == kHazBileGround) { cr = 140; cg = 230; cb = 80; }
-		else if (rows[r].kind == kHazSpitGround) { cr = 78; cg = 238; cb = 190; }
-		else { cr = 180; cg = 255; cb = 100; }
-		SurfColor(cr, cg, cb, 200);
-		SurfFill(x, ry, x + 4, ry + rowH - 2);
-		float frac = (rows[r].dur > 0.01f) ? (rows[r].rem / rows[r].dur) : 0.f;
-		if (frac < 0.f) frac = 0.f;
-		if (frac > 1.f) frac = 1.f;
-		HazHudDrawTagIcon(x + padX, ry + 4, rows[r].kind, frac);
-		wchar_t sec[12]{};
-		if (rows[r].estimated && rows[r].rem <= 0.03f)
-			wcscpy_s(sec, L"…"); // Still present; the server's end timestamp is not replicated.
-		else
-			swprintf_s(sec, 12, rows[r].estimated ? L"~%.1f" : L"%.1f", rows[r].rem);
-		SurfTextAt(g_hazHudFontId, x + padX + iconW + 4, ry + 4, RGB(cr, cg, cb), rows[r].label);
-		if (g_hazHudFontTall > 0)
-			SurfTextAt(g_hazHudFontId, x + padX + iconW + 4, ry + 4 + g_hazHudFontTall - 2, RGB(200, 210, 220), sec);
-		const int bx = x + panelW - padX - barW;
-		const int by = ry + rowH / 2;
-		SurfColor(255, 255, 255, 28);
-		SurfFill(bx, by, bx + barW, by + 3);
-		const int fw = (int)(barW * frac + 0.5f);
-		if (fw > 0)
-			SurfFill(bx, by, bx + fw, by + 3);
-		ry += rowH + 4;
-	}
-	if (preview) {
-		SurfColor(200, 220, 255, 120);
-		SurfOutline(x, y, x + panelW, y + panelH);
+		const Row& row = rows[r];
+		const int ry = y + r * (rowH + gap);
+		const COLORREF color = row.kind == kHazMolotov ? RGB(255, 170, 80) :
+			row.kind == kHazBileGround ? RGB(170, 232, 103) : RGB(91, 239, 191);
+		skfinish::Plate(x, ry, panelW, rowH, color, 100);
+		const int ix = x + pad, iy = ry + (rowH - icon) / 2;
+		if (row.kind == kHazMolotov) {
+			if (!skfinish::Icon(skfinish::Mark::Fire, ix, iy, icon, color))
+				TeamHudTryDrawWepIconLetterbox(ix, iy, icon, icon, TW_Molly, nullptr);
+		} else if (row.kind == kHazSpitGround) {
+			const int id = HudBindInfectedPortrait(4);
+			if (id >= 0) {
+				SurfColor(172, 255, 225, 245);
+				SurfDrawTextured(ix, iy, ix + icon, iy + icon, id);
+			}
+		} else {
+			TeamHudTryDrawWepIconLetterbox(ix, iy, icon, icon, TW_Bile, nullptr);
+		}
+		const int ty = ry + (rowH - fontH - gap) / 2;
+		SurfTextAt(g_hazHudFontId, left, ty, RGB(244, 241, 232), row.label);
+		// Keep the approximation marker separate so the digit column stays aligned.
+		wchar_t sec[16]{};
+		const bool overtime = row.estimated && row.rem <= 0.03f;
+		if (overtime) wcscpy_s(sec, L"…"); // Still visible past the estimated lifetime.
+		else swprintf_s(sec, row.estimated ? L"~%.1f" : L"%.1f", row.rem);
+		const wchar_t* digits = sec + (sec[0] == L'~' ? 1 : 0);
+		const int dx = right - skfinish::DigitsWidth(fontH, digits);
+		if (overtime || !skfinish::Digits(dx, ty, fontH, color, digits))
+			SurfTextAt(g_hazHudFontId, right - SurfTextWFont(g_hazHudFontId, sec), ty, color, sec);
+		else if (row.estimated) SurfTextAt(g_hazHudFontId, dx - prefixW, ty, color, L"~");
+		if (!overtime) skfinish::Meter(left, ry + rowH - 2 * gap, right - left, gap, row.rem / row.dur, color);
 	}
 }
-
-
-
-
-

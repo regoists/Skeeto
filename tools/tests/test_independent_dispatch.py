@@ -154,10 +154,7 @@ static int HudScalePx(int v, int) { return v; }
 static bool SurfGetScreenSize(int* w, int* h) { *w = 1280; *h = 720; return true; }
 static int SurfTextWFont(unsigned long, const wchar_t*) { return 100; }
 template<class... A> static void HudFinalizePos(A&&...) {}
-template<class... A> static void HudPanelShadow(A&&...) {}
-template<class... A> static void HudGlassBody(A&&...) {}
-template<class... A> static void HudTopAccent(A&&...) {}
-template<class... A> static void HudCornerBrackets(A&&...) {}
+namespace skfinish { static void Plate(int, int, int, int, COLORREF, int) {} }
 template<class... A> static void SurfColor(A&&...) {}
 template<class... A> static void SurfFill(A&&...) {}
 static void SurfTextAt(unsigned long, int, int, COLORREF, const wchar_t* text) {

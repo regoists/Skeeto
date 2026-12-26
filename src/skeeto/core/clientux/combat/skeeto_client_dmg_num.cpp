@@ -558,17 +558,17 @@ void ClientUxPaintDmgNums() {
 				th = sizes[slot];
 			}
 		}
-		const int tw = len * (th * 3 / 5);
+		const int tw = SurfTextWFont(useFont, txt);
 		int tx = (int)(sx + 0.5f) - tw / 2;
 		int ty = (int)(sy + 0.5f);
 
 		const bool diagonal = !friendlyFire && g_dmgNumMotion == DmgNumMotion::Drift;
 		const bool left = cosf(ang) < 0.f;
 		if (g_optClientInfectedHp && g_hpTrackEnt == g_dmg[i].ent && g_hpTrackUntil && GetTickCount() <= g_hpTrackUntil) {
-			const int barW = 78;
-			const int barH = 7;
+			const int barW = distance.Px(78);
+			const int barH = distance.Px(7);
 			const int barX0 = (int)(hsx - barW * 0.5f);
-			const int barY0 = (int)(hsy - 14.f);
+			const int barY0 = (int)(hsy - distance.Px(14));
 			const int labH = (g_hudFontTall > 0 ? g_hudFontTall : 12) + 4;
 			const int avoidL = barX0 - 6;
 			const int avoidR = barX0 + barW + 6;

@@ -1,3 +1,5 @@
+#include "hud/shared/skeeto_hud_finish.h"
+#include <algorithm>
 #include "hud/satellite/skeeto_netgraph_hud.h"
 #include "hud/satellite/skeeto_netgraph_hud_externs.h"
 #include "settings/skeeto_settings_registry.h"
@@ -211,15 +213,12 @@ void NetGraphHudPaint() {
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh)) return;
 	const int sc = HudClampScale(g_netGraphHudScale);
-	const int mainPx = HudScalePx(g_netGraphHudLayoutFont, sc);
-	const int smPx = HudScalePx(HudSmLayoutBase(g_netGraphHudLayoutFont), sc);
+	const int mainPx = (std::max)(kSurfOwnedFontMinPx, HudScalePx(g_netGraphHudLayoutFont, sc));
+	const int smPx = (std::max)(kSurfOwnedFontMinPx, HudScalePx(HudSmLayoutBase(g_netGraphHudLayoutFont), sc));
 	const unsigned long mainFont = HudAcquireLayoutFont(mainPx, netGraphHudFontSlot, 700);
 	const unsigned long smFont = HudAcquireLayoutFont(smPx, netGraphHudFontSmSlot, 600);
 	if (!mainFont || !smFont) return;
 	const bool full = g_netGraphHudDetail != 0;
-	const int pad = HudScalePx(8, sc);
-	const int rowH = mainPx + HudScalePx(2, sc);
-	wchar_t left[96]{}, right[96]{}, pingText[64]{}, lerpText[64]{};
 	const float fps = g_netGraphHudFps > 0.f ? g_netGraphHudFps : 0.f;
 	const bool have = g_netGraphHudHaveNet || preview;
 	const bool haveRemote = g_netGraphHudHaveRemote || preview;
@@ -233,14 +232,6 @@ void NetGraphHudPaint() {
 	const float varMs = haveRemote ? (g_netGraphHudHaveRemote ? g_netGraphHudVarMs : 0.25f) : 0.f;
 	const float loss = g_netGraphHudHaveNet ? g_netGraphHudLossPct : 0.f;
 	const float choke = g_netGraphHudHaveNet ? g_netGraphHudChokePct : 0.f;
-	swprintf_s(left, 96, L"FPS  %.0f", fps);
-	if (have) {
-		swprintf_s(pingText, 64, L"PING %.0f ms", ping);
-		swprintf_s(lerpText, 64, L"LERP %.1f", lerp);
-	} else {
-		wcsncpy_s(pingText, 64, L"PING --", _TRUNCATE);
-		wcsncpy_s(lerpText, 64, L"LERP --", _TRUNCATE);
-	}
 	auto pingColor = [](float ms) -> COLORREF {
 		if (ms < 40.f) return RGB(80, 230, 145);
 		if (ms < 60.f) return RGB(248, 222, 112);
@@ -261,8 +252,13 @@ void NetGraphHudPaint() {
 		Cell in[3]{{L"",white},{L"",muted},{L"",loss > 1.f ? qualityColor(loss) : white}};
 		Cell out[3]{{L"",white},{L"",muted},{L"",choke > 1.f ? qualityColor(choke) : white}};
 		swprintf_s(header[0].text, L"FPS %.0f", fps);
-		wcscpy_s(header[1].text, pingText);
-		wcscpy_s(header[2].text, lerpText);
+		if (have) {
+			swprintf_s(header[1].text, L"PING %.0f ms", ping);
+			swprintf_s(header[2].text, L"LERP %.1f", lerp);
+		} else {
+			wcscpy_s(header[1].text, L"PING --");
+			wcscpy_s(header[2].text, L"LERP --");
+		}
 		swprintf_s(in[0].text, L"SV Tick %.1f", inP);
 		swprintf_s(out[0].text, L"CL Tick %.1f", outP);
 		if (full) {
@@ -324,79 +320,92 @@ void NetGraphHudPaint() {
 			}
 		}
 	}
-	const int colGap = HudScalePx(20, sc);
-	const int fpsW = SurfTextWFont(mainFont, left);
-	const int pingW = SurfTextWFont(mainFont, pingText);
-	int measureLeft = fpsW;
-	swprintf_s(left, 96, L"SV Tick  %.1f", inP);
-	const int tickW = SurfTextWFont(mainFont, left);
-	if (tickW > measureLeft) measureLeft = tickW;
-	if (full) {
-		swprintf_s(left, 96, L"IN  %.1f k/s", inK);
-		const int inW = SurfTextWFont(mainFont, left);
-		if (inW > measureLeft) measureLeft = inW;
-		if (haveRemote) swprintf_s(left, 96, L"SV  %.1f", svFps);
-		else wcsncpy_s(left, 96, L"SV  --", _TRUNCATE);
-		const int svW = SurfTextWFont(mainFont, left);
-		if (svW > measureLeft) measureLeft = svW;
+	// Reserve the normal range, then grow for a long live sample. Ping
+	// and interpolation no longer collide in large fonts or high latency.
+	const int pad = HudScalePx(10, sc), gap = HudScalePx(full ? 6 : 4, sc);
+	const int padY = HudScalePx(full ? 10 : 6, sc);
+	const int digitH = mainPx + HudScalePx(1, sc);
+	const int smallH = netGraphHudFontSmSlot.linePx;
+	const int rowH = smallH + HudScalePx(full ? 3 : 1, sc);
+	const int headlineH = (std::max)({digitH, smallH, netGraphHudFontSlot.linePx});
+	const wchar_t* labels[] = {L"FPS", L"PING", L"LERP"};
+	const COLORREF ink[] = {RGB(255, 249, 231), pingCol, RGB(162, 219, 249)};
+	wchar_t values[3][24] = {L"", L"--", L"--"};
+	swprintf_s(values[0], L"%.0f", fps);
+	if (have) {
+		swprintf_s(values[1], L"%.0f", ping);
+		swprintf_s(values[2], L"%.1f", lerp);
 	}
-	swprintf_s(left, 96, L"LOSS  %.1f%%", loss);
-	const int lossW = SurfTextWFont(mainFont, left);
-	if (lossW > measureLeft) measureLeft = lossW;
-	const int panelW = HudScalePx(full ? 340 : 315, sc);
-	const int rows = full ? 5 : 3;
-	const int panelH = pad * 2 + rowH * rows;
+	int widths[3]{}, numbers[3]{}, fallbackWidths[3]{};
+	const int unitW = SurfTextWFont(smFont, L"ms");
+	int headerW = 0;
+	for (int i = 0; i < 3; ++i) {
+		fallbackWidths[i] = SurfTextWFont(mainFont, values[i]);
+		numbers[i] = skfinish::DigitsWidth(digitH, values[i]);
+		widths[i] = SurfTextWFont(smFont, labels[i]) + gap + (i ? unitW + gap / 2 : 0)
+			+ (std::max)({numbers[i], fallbackWidths[i],
+				skfinish::DigitsWidth(digitH, i == 2 ? L"00.0" : L"000")});
+		headerW += widths[i];
+	}
+	const wchar_t* names[4][2] = {{L"SV Tick", L"CL Tick"}, {L"IN", L"OUT"}, {L"SV", L"VAR"}, {L"LOSS", L"CHOKE"}};
+	wchar_t samples[4][2][32]{};
+	swprintf_s(samples[0][0], L"%.1f", inP);
+	swprintf_s(samples[0][1], L"%.1f", outP);
+	if (full) {
+		swprintf_s(samples[1][0], L"%.1f k/s", inK);
+		swprintf_s(samples[1][1], L"%.1f k/s", outK);
+		if (haveRemote) {
+			swprintf_s(samples[2][0], L"%.1f", svFps);
+			swprintf_s(samples[2][1], L"%.2f ms", varMs);
+		} else {
+			wcscpy_s(samples[2][0], L"--");
+			wcscpy_s(samples[2][1], L"--");
+		}
+	}
+	swprintf_s(samples[3][0], L"%.1f%%", loss);
+	swprintf_s(samples[3][1], L"%.1f%%", choke);
+	int laneW = 0, sampleW[4][2]{};
+	for (int i = 0; i < 4; ++i) {
+		if (!full && i != 0 && i != 3) continue;
+		for (int c = 0; c < 2; ++c) {
+			sampleW[i][c] = SurfTextWFont(smFont, samples[i][c]);
+			laneW = (std::max)(laneW, SurfTextWFont(smFont, names[i][c]) + gap + sampleW[i][c]);
+		}
+	}
+	const int inner = (std::max)(laneW * 2, headerW) + pad * 2;
+	const int panelW = inner + pad * 2;
+	const int panelH = padY * 2 + headlineH + gap * 2 + (full ? 4 : 2) * rowH;
 	int x = 0, y = 0;
 	HudFinalizePos(&g_netGraphHudAbs, &g_netGraphHudOffX, &g_netGraphHudOffY,
 		g_netGraphHudAlign, sw, sh, panelW, panelH, &x, &y);
-	const COLORREF accent = RGB(65, 225, 178);
-	HudPanelShadow(x, y, panelW, panelH);
-	HudGlassBody(x, y, panelW, panelH);
-	HudSideAccent(x, y, panelH, accent, HudScalePx(3, sc));
-	HudCornerBrackets(x, y, panelW, panelH, HudScalePx(10, sc), accent, preview ? 210 : 120);
-	const int leftX = x + pad;
-	int rightColX = x + panelW / 2 + HudScalePx(12, sc);
-	const int minRightX = leftX + measureLeft + colGap;
-	if (rightColX < minRightX) rightColX = minRightX;
-	int ty = y + pad;
-	swprintf_s(left, 96, L"FPS  %.0f", fps);
-	int lerpX = rightColX;
-	int pingX = leftX + fpsW + colGap;
-	if (pingX + pingW + colGap > lerpX)
-		pingX = lerpX - colGap - pingW;
-	if (pingX < leftX + fpsW + HudScalePx(6, sc))
-		pingX = leftX + fpsW + HudScalePx(6, sc);
-	SurfTextAt(mainFont, leftX, ty, RGB(242, 248, 246), left);
-	SurfTextAt(mainFont, pingX, ty, pingCol, pingText);
-	SurfTextAt(mainFont, lerpX, ty, RGB(215, 220, 230), lerpText);
-	ty += rowH;
-	const int rightX = rightColX;
-	swprintf_s(left, 96, L"SV Tick  %.1f", inP);
-	swprintf_s(right, 96, L"CL Tick  %.1f", outP);
-	SurfTextAt(mainFont, leftX, ty, RGB(166, 222, 255), left);
-	SurfTextAt(mainFont, rightX, ty, RGB(255, 205, 126), right);
-	ty += rowH;
-	if (full) {
-		swprintf_s(left, 96, L"IN  %.1f k/s", inK);
-		swprintf_s(right, 96, L"OUT  %.1f k/s", outK);
-		SurfTextAt(mainFont, leftX, ty, RGB(166, 222, 255), left);
-		SurfTextAt(mainFont, rightX, ty, RGB(255, 205, 126), right);
-		ty += rowH;
-		if (haveRemote) {
-			swprintf_s(left, 96, L"SV  %.1f", svFps);
-			swprintf_s(right, 96, L"VAR  %.2f msec", varMs);
-		} else {
-			wcsncpy_s(left, 96, L"SV  --", _TRUNCATE);
-			wcsncpy_s(right, 96, L"VAR  --", _TRUNCATE);
-		}
-		SurfTextAt(mainFont, leftX, ty, RGB(190, 210, 255), left);
-		SurfTextAt(mainFont, rightX, ty, RGB(210, 190, 255), right);
-		ty += rowH;
+	skfinish::Plate(x, y, panelW, panelH, pingCol, preview ? 160 : 115);
+	const int tx = x + pad, cy = y + padY + headlineH / 2;
+	const COLORREF muted = RGB(177, 201, 218);
+	int hx = tx;
+	for (int i = 0; i < 3; ++i) {
+		SurfTextAt(smFont, hx, cy - smallH / 2, muted, labels[i]);
+		const int end = hx + widths[i] - (i ? unitW + gap / 2 : 0);
+		if (!skfinish::Digits(end - numbers[i], cy - digitH / 2, digitH, ink[i], values[i]))
+			SurfTextAt(mainFont, end - fallbackWidths[i], cy - netGraphHudFontSlot.linePx / 2, ink[i], values[i]);
+		if (i) SurfTextAt(smFont, hx + widths[i] - unitW, cy - smallH / 2, muted, L"ms");
+		hx += widths[i] + (inner - headerW) / 2;
 	}
-	swprintf_s(left, 96, L"LOSS  %.1f%%", loss);
-	swprintf_s(right, 96, L"CHOKE  %.1f%%", choke);
-	SurfTextAt(mainFont, leftX, ty, qualityColor(loss), left);
-	SurfTextAt(mainFont, rightX, ty, qualityColor(choke), right);
+	const COLORREF channels[2] = {RGB(128, 213, 247), RGB(252, 195, 117)};
+	for (int c = 0; c < 2; ++c) {
+		const int lx = tx + c * (inner / 2 + pad), end = lx + inner / 2 - pad;
+		int ty = y + padY + headlineH + gap;
+		const COLORREF tone = channels[c];
+		SurfColor(GetRValue(tone), GetGValue(tone), GetBValue(tone), 112);
+		SurfFill(lx, ty, end, ty + 1);
+		ty += gap;
+		for (int i = 0; i < 4; ++i) {
+			if (!full && i != 0 && i != 3) continue;
+			SurfTextAt(smFont, lx, ty, tone, names[i][c]);
+			SurfTextAt(smFont, end - sampleW[i][c], ty, i == 3 ? qualityColor(c ? choke : loss) :
+				RGB(224, 234, 243), samples[i][c]);
+			ty += rowH;
+		}
+	}
 }
 
 static const SkeetoSettingsField kNetgraphHudFields[] = {

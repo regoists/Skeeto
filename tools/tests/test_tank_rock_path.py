@@ -93,6 +93,8 @@ bool EngTraceLineWorld(const float* from, const float* to, unsigned, TraceResult
 bool MenuEnsureSurf() { return true; }
 bool SurfGetScreenSize(int* w, int* h) { *w = 1920; *h = 1080; return true; }
 void SurfColor(int,int,int,int) {}
+int contactX=-1;
+void SurfFill(int x,int,int end,int){contactX=(x+end)/2;}
 void SurfLine(int,int,int x1,int) { ++lines; lastLineX = x1; }
 bool LocalPlayWorldToScreen(const float* a, float* x, float* y, int, int) {
 	*x = a[0]; *y = a[2]; return true;
@@ -195,7 +197,7 @@ int main() {
 	const Vec atWall = wall.predicted[wall.predictedCount - 1];
 	assert(wall.predictedImpact && std::fabs(atWall.x - 700.f) < .01f);
 	DrawRockPath(wall.predicted, wall.predictedCount, 1920, 1080, true, wall.predictedImpact);
-	assert(lastLineX == 700); // The final dash reaches the collision point.
+	assert(lastLineX == 700 && contactX == 700); // The final dash reaches the collision point.
 	const auto floor = predict(Terrain::Floor);
 	assert(floor.predictedCount > 9 && traces <= 24);
 	const Vec atFloor = floor.predicted[floor.predictedCount - 1];
@@ -203,7 +205,9 @@ int main() {
 	const auto noHit = predict(Terrain::Empty);
 	assert(!noHit.predictedImpact && noHit.predictedCount == 25 && traces == 24);
 	lines = 0;
+	contactX = -1;
 	DrawRockPath(noHit.predicted, noHit.predictedCount, 1920, 1080, true);
+	assert(contactX == -1);
 	assert(lines == 8 * (5 + 3) + 16 * (3 + 1));
 	assert(std::fabs(noHit.predicted[24].x - 1220.f) < .01f); // 3 seconds
 	const auto blocked = predict(Terrain::StartSolid);

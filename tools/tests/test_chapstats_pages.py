@@ -501,6 +501,13 @@ int main(int argc, char** argv) {
         ok &= Check(recycled->userid, 33, "only empty absent slot recycled");
         ok &= Check(live.n, kCsRecMax, "recycling does not grow live ledger");
     } else if (test == 9) {
+        wchar_t fitted[48]{};
+        panel_text::Player(fitted, L"AAAAAAAAAAAAAAAA", L"AAAAAAAAAAAAAAAA (2)", 60, 2);
+        ok &= Check(wcsstr(fitted, L" (2)") != nullptr && SurfTextWFont(2, fitted) <= 60,
+                    1, "duplicate suffix survives a narrow name cell");
+        wchar_t unicode[] = L"AB\U0001F680XYZ";
+        panel_text::Fit(unicode, 24, 2);
+        ok &= Check(wcscmp(unicode, L"AB\u2026") == 0, 1, "UTF-16 pair is never split");
         ChapStatsSet set{};
         set.n = 2;
         for (int i = 0; i < set.n; ++i) {
@@ -610,6 +617,11 @@ bool SurfGetScreenSize(int* w, int* h) { *w = 1920; *h = 1080; return true; }
 int SurfUiFontEpoch() { return hudFontEpoch; }
 unsigned long SurfAcquireOwnedHudFont(SurfOwnedHudFont&, int, int, int, const char*) { return ++fontBuilds; }
 void SurfFill(int, int, int, int) { ++hudFills; }
+namespace skfinish {
+void Plate(int, int, int, int, COLORREF, int) { ++hudFills; }
+int DigitsWidth(int h, const wchar_t* text) { return int(wcslen(text)) * h * 2 / 3; }
+bool Digits(int, int, int, COLORREF, const wchar_t*, int) { return false; } // exercise font fallback
+}
 void HudPlaceAbs(int, int, int, int, int ox, int oy, int* x, int* y) { *x = ox; *y = oy; }
 void SurfDrawTextured(int, int, int, int, int) {}
 int SurfTextWFont(unsigned long, const wchar_t* text) { return int(wcslen(text)) * 6; }

@@ -1,6 +1,5 @@
 #pragma once
-// Shared KillFeed victim-kind helpers + glass fill used by KillFeed and chapter stats.
-// No engine hooks; Surf* comes from skeeto_host.h at the include site.
+// Shared KillFeed victim-kind helpers used by KillFeed and chapter stats.
 #include "bus/skeeto_host.h"
 #include "shared/skeeto_ui_text.h"
 
@@ -51,29 +50,4 @@ inline void KillFeedVicRgb(int kind, int* r, int* g, int* b) {
 	case kKfVicWitch: *r = 255; *g = 150; *b = 170; return;
 	default: *r = 210; *g = 214; *b = 226; return;
 	}
-}
-
-inline void KillFeedDrawGlass(int x, int y, int w, int h, int a) {
-	if (w < 8 || h < 6 || a <= 0) return;
-	const int fade = w / 7;
-	if (fade < 1) {
-		SurfColor(8, 11, 18, a);
-		SurfFill(x, y, x + w, y + h);
-		return;
-	}
-	for (int i = 0; i < 6; ++i) {
-		const int aa = a * (i + 1) / 7;
-		SurfColor(8, 11, 18, aa);
-		SurfFill(x + fade * i / 6, y, x + fade * (i + 1) / 6, y + h);
-	}
-	SurfColor(8, 11, 18, a);
-	SurfFill(x + fade, y, x + w - fade, y + h);
-	for (int i = 0; i < 6; ++i) {
-		const int aa = a * (6 - i) / 7;
-		SurfColor(8, 11, 18, aa);
-		SurfFill(x + w - fade + fade * i / 6, y,
-			x + w - fade + fade * (i + 1) / 6, y + h);
-	}
-	SurfColor(210, 226, 255, a * 28 / 255);
-	SurfFill(x + fade, y, x + w - fade, y + 1);
 }

@@ -4,10 +4,12 @@
 #include "clientux/combat/skeeto_stagger_hud.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "hud/shared/skeeto_hud_finish.h"
 #include "bus/skeeto_host.h"
 #include "menu/shell/skeeto_menu_pages.h"
 #include "clientux/system/skeeto_netvars.h"
 #include "shared/skeeto_ui_text.h"
+#include <algorithm>
 #include <Windows.h>
 #include <cstdio>
 #include <cstring>
@@ -268,56 +270,36 @@ void TankRockNoticePaint() {
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh)) return;
 	const int sc = g_tankRockNoticeHudScale;
-	const int rowH = HudScalePx(30, sc);
-	const int padX = HudScalePx(10, sc), padY = HudScalePx(8, sc);
-	const int barW = 88;
-	const int gap = HudScalePx(8, sc);
-	int textCol = 0;
+	const int pad = HudScalePx(10, sc), gap = HudScalePx(4, sc);
+	const int fontH = g_tankRockNoticeFontTall;
+	const int rowH = fontH + 3 * gap;
+	const int barW = HudScalePx(75, sc);
+	const int digitW = skfinish::DigitsWidth(fontH, L"88.8");
+	const int fallbackW = SurfTextWFont(g_tankRockNoticeFontId, L"88.8");
+	int labelW = 0;
 	for (int r = 0; r < rowN; ++r) {
-		wchar_t sec[12]{};
-		swprintf_s(sec, 12, L"%.1f", rows[r].rem);
-		const int w = SurfTextWFont(g_tankRockNoticeFontId, TankRockKindLabel(rows[r].kind))
-			+ gap + SurfTextWFont(g_tankRockNoticeFontId, sec);
-		if (w > textCol) textCol = w;
+		const int w = SurfTextWFont(g_tankRockNoticeFontId, TankRockKindLabel(rows[r].kind));
+		if (w > labelW) labelW = w;
 	}
-	const int panelW = padX * 2 + textCol + gap + barW;
-	const int panelH = padY * 2 + rowN * rowH + (rowN > 1 ? (rowN - 1) * 4 : 0);
+	const int panelW = 4 * pad + labelW + barW + (digitW > fallbackW ? digitW : fallbackW);
+	const int panelH = rowN * rowH + (rowN - 1) * gap;
 	int x = 0, y = 0;
 	HudFinalizePos(&g_tankRockNoticeHudAbs, &g_tankRockNoticeHudOffX, &g_tankRockNoticeHudOffY,
 		g_tankRockNoticeHudAlign, sw, sh, panelW, panelH, &x, &y);
-
-	const int cr = 255, cg = 72, cb = 64;
-	SurfColor(6, 10, 14, 170);
-	SurfFill(x + 3, y, x + panelW - 3, y + panelH);
-	int ry = y + padY;
 	for (int r = 0; r < rowN; ++r) {
-		SurfColor(cr, cg, cb, 200);
-		SurfFill(x, ry, x + 4, ry + rowH - 2);
-		float frac = (rows[r].dur > 0.01f) ? (rows[r].rem / rows[r].dur) : 0.f;
-		if (frac < 0.f) frac = 0.f;
-		if (frac > 1.f) frac = 1.f;
+		const Row& row = rows[r];
+		const int ry = y + r * (rowH + gap);
+		const int textY = ry + (rowH - fontH) / 2;
+		const COLORREF accent = row.kind == 2 ? RGB(255, 190, 81) : row.kind == 3 ? RGB(255, 127, 161) : RGB(255, 103, 87);
+		skfinish::Plate(x, ry, panelW, rowH, accent);
+		SurfTextAt(g_tankRockNoticeFontId, x + pad, textY, RGB(255, 239, 224), TankRockKindLabel(row.kind));
+		const int bx = x + 2 * pad + labelW;
+		skfinish::Meter(bx, ry + (rowH - gap) / 2, barW, gap, row.rem / row.dur, accent);
 		wchar_t sec[12]{};
-		swprintf_s(sec, 12, L"%.1f", rows[r].rem);
-		const wchar_t* label = TankRockKindLabel(rows[r].kind);
-		const int labelWpx = SurfTextWFont(g_tankRockNoticeFontId, label);
-		const int textY = ry + (rowH - 2 - (g_tankRockNoticeFontTall > 0 ? g_tankRockNoticeFontTall : 16)) / 2;
-		SurfTextAt(g_tankRockNoticeFontId, x + padX, textY, RGB(cr, cg, cb), label);
-		SurfTextAt(g_tankRockNoticeFontId, x + padX + labelWpx + gap, textY,
-			RGB(220, 210, 205), sec);
-		const int bx = x + panelW - padX - barW;
-		const int by = ry + rowH / 2;
-		SurfColor(255, 255, 255, 28);
-		SurfFill(bx, by, bx + barW, by + 3);
-		const int fw = (int)(barW * frac + 0.5f);
-		if (fw > 0) {
-			SurfColor(cr, cg, cb, 220);
-			SurfFill(bx, by, bx + fw, by + 3);
-		}
-		ry += rowH + 4;
-	}
-	if (preview) {
-		SurfColor(cr, cg, cb, 120);
-		SurfOutline(x, y, x + panelW, y + panelH);
+		swprintf_s(sec, L"%.1f", row.rem);
+		const int right = x + panelW - pad;
+		if (!skfinish::Digits(right - skfinish::DigitsWidth(fontH, sec), textY, fontH, accent, sec))
+			SurfTextAt(g_tankRockNoticeFontId, right - SurfTextWFont(g_tankRockNoticeFontId, sec), textY, accent, sec);
 	}
 }
 

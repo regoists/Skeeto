@@ -14,7 +14,7 @@ I may still occasionally participate in development as a regular contributor. Sk
 We are actively seeking collaborators interested in the long-term development and maintenance of Skeeto. If you are interested in joining the development team, feel free to contact me via GitHub/Steam/Bilibili.
 Until suitable collaborators are found, updates will be significantly less frequent. Thank you all for your continued support and companionship!
 
-Skeeto 当前前开发团队成员（持续招募中）：@regoists、@Miku哒呦_
+Skeeto 当前开发团队成员（持续招募中）：@regoists @Miku哒呦_ @Rain_wen
 Skeeto 公开交流群：1134573906
 
 ## 未发布 / Unreleased
@@ -25,16 +25,22 @@ Skeeto 公开交流群：1134573906
 - 自定义主菜单和 ESC 菜单新增 FROST、AFTERMATH 和 SIGNAL 三套视觉主题，默认使用 FROST。两个菜单可分别切换主题、开关动效，保留原有布局和经典样式。可在「编辑主菜单」中切换并预览主题，点击「应用并保存」后生效。主菜单设置支持点选强调色。 (@regoists)
 - HUD 套件新增 VESPER（暮星）、SODA（汽水）和 RELAY（中继站），各有独立的队伍布局、生命与弹药显示、准星和击杀反馈，可分别保存组件开关。 (@regoists)
 修改：
+- 优化战斗信息可视化、世界 HUD 及相关提示的布局和绘制，强化队友状态、弹药、敌情与计时读数，改善明暗背景下的辨识度。按实际显示尺寸绘制数字，减少缩放造成的模糊和锯齿。 (@regoists)
+- 优化 TAB 计分板和章节结算的长名称与窄屏排版，优先保留同名玩家的编号。 (@regoists)
 - 重新整理「菜单样式」和「战斗信息可视化」的分类与顺序，将在场数量等 HUD 的显示选项集中在大小和位置设置之前。 (@regoists)
 - Skeeto 功能搜索和自定义主菜单编辑器改用游戏内输入框，支持中文输入、选取和粘贴文字。搜索时可实时预览结果。 (@regoists)
 - 优化自定义主菜单和 Skeeto 菜单的图标、数字和翻页箭头，减少缩放时的模糊与锯齿。 (@regoists)
 修复：
+- 修复部分死亡事件未触发布偶清理、系统计时回绕时清理异常，以及清除一类布偶干扰另一类尸体消散的问题。 (@regoists)
+- 修复队友接管后救援提示可能显示旧名字，以及长昵称在击杀列表中丢失的问题。 (@regoists)
+- 修复自定义人机名字在队友栏、TAB、击杀列表、世界标记和章节统计等界面偶尔显示为原名的问题。 (@regoists)
+- 修复 Windows 连续运行超过约 24.9 天后尸体粒子消散可能只触发一次、部分感染者死亡时不触发的问题。消散设置页可查看本轮入队和挂载次数。 (@regoists)
+- 修复小尺寸叠加层弹药弧的弹匣容量显示不全或换行的问题。 (@regoists)
 - 修复主菜单切换统一背景色后 RGB 数值未及时刷新的问题。 (@regoists)
 - 修复 Skeeto 菜单中物资扫描色块可能遮挡文字、部分翻页提示与实际操作不一致的问题。 (@regoists)
 - 修复 VESPER 在大尺寸小地图和多人队伍同时显示时，队友列表可能遮挡章节信息的问题。 (@regoists)
 - 修复部分 HUD 套件中相邻组件的背景叠加变深、边缘不齐的问题。 (@regoists)
 - 修复 Spitter 酸液范围轮廓隔墙显示的问题。 (@regoists)
-
 	Skeeto Core:
 Added:
 - Added DUSK, SONAR and REDLINE themes to the Skeeto menu. SONAR is the default. The first option in Menu appearance switches themes, including Classic. (@regoists)
@@ -42,10 +48,17 @@ Added:
 - Added FROST, AFTERMATH and SIGNAL themes to the custom main and ESC menus. Each menu has its own theme and animation settings. FROST is the default. Existing layouts and the Classic style remain available. Preview themes in the main menu editor and select “Apply and save” to keep your choice. Pick an accent color in Main Menu Settings. (@regoists)
 - Added VESPER, SODA and RELAY to HUD suites. Each has its own squad layout, health and ammo displays, crosshair, kill feedback and saved component settings. (@regoists)
 Changed:
+- Refined combat and world HUDs, including teammate status, ammunition, threat indicators and timers, for clearer readings against light and dark backgrounds. Numbers are rendered at their display size to reduce blur and jagged edges. (@regoists)
+- Improved long names and narrow layouts on the TAB scoreboard and chapter summary. Numbered suffixes now stay visible when players share a name. (@regoists)
 - Regrouped Menu appearance and Combat information. Infected counts and other HUDs now list display options before size and position. (@regoists)
 - Feature search and the custom main menu editor now use in-game text fields with Chinese input, selection and paste support. Search results update as you type. (@regoists)
 - Sharpened icons, numbers and navigation arrows in the custom main menu and Skeeto menu to reduce blur and jagged edges at different scales. (@regoists)
 Fixed:
+- Fixed missed ragdoll cleanup on some death events and at system timer wraparound. Clearing one group no longer interrupts the other group's dissolve effects. (@regoists)
+- Fixed rescue alerts showing stale names after a takeover and long player names disappearing from the kill feed. (@regoists)
+- Fixed custom bot names reverting to default names in team panels, the scoreboard, kill feed, world markers and chapter stats. (@regoists)
+- Fixed corpse dissolve triggering only once after roughly 24.9 days of Windows uptime or missing some infected deaths. Dissolve settings now show queued and attached effects for the round. (@regoists)
+- Fixed clipped or wrapped magazine capacity numbers on small ammo arc overlays. (@regoists)
 - Fixed the RGB readout failing to refresh after changing the main menu background color. (@regoists)
 - Fixed supply scan color swatches covering text and some page hints not matching the controls in the Skeeto menu. (@regoists)
 - Fixed the VESPER squad list overlapping chapter information when a large minimap and a large team are both visible. (@regoists)

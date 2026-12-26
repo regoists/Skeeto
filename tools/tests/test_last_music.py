@@ -258,23 +258,28 @@ static DWORD TestTick(){return tick;}
 #define SkeetoAnimationMs TestTick
 static bool LastMusicMenuActive(){return g_menuVisible && !g_menuParked && g_menuPage == kMenuPageLastMusic;}
 static bool SkeetoFeaturesOn(){return features;}static bool MenuEnsureSurf(){return true;}
-static int HudClampScale(int s){return std::clamp(s,50,200);}static int HudFontPx(int s){return s;}
+static int HudClampScale(int s){return std::clamp(s,50,200);}
+static constexpr int kSurfOwnedFontMinPx=12;
 static int ClampAdd(int value,int delta,int low,int high){return std::clamp(value+delta,low,high);}
-static int HudScalePx(int px,int sc){return MulDiv(px,sc,100);}
+static int HudScalePx(int px,int sc){return MulDiv(px*sc,sh<=720?65:100,10000);}
 static constexpr int kFontFlagAntiAlias=1,kFontFlagDropShadow=2,kFontFlagOutline=4;
 struct SurfOwnedHudFont {};
-static unsigned long SurfAcquireOwnedHudFont(SurfOwnedHudFont&,int px,int,int){++fontCalls;return px;}
+static unsigned long SurfAcquireOwnedHudFont(SurfOwnedHudFont&,int px,int,int){assert(px>=kSurfOwnedFontMinPx);++fontCalls;return px;}
 enum class UiId {LastMusicNoticeText};
 static const wchar_t* UiText(UiId,const wchar_t* cn){return english?L"Will we win?":cn;}
 static int SurfTextWFont(unsigned long font,const wchar_t* text){++measureCalls;return (int)wcslen(text)*(int)font/2;}
 static bool SurfGetScreenSize(int* w,int* h){*w=sw;*h=sh;return true;}
 static void HudFinalizePos(bool* abs,int* ox,int* oy,int,int w,int h,int pw,int ph,int* x,int* y){assert(pw<=w&&ph<=h);*x=std::clamp(*abs?*ox:(w-pw)/2+*ox,0,w-pw);*y=std::clamp(*oy,0,h-ph);}
-static void HudPanelShadow(int,int,int,int){}
-static void SurfColor(int r,int g,int b,int){if(r==64&&g==144&&b==255)++blueCalls;}
+namespace skfinish {
+static void Plate(int x,int y,int w,int h,COLORREF c,int a){
+ assert(c==RGB(64,144,255)&&a>0&&a<=105);
+ assert(x>=0&&y>=0&&x+w<=sw&&y+h<=sh);
+ ++blueCalls;
+}
+}
+static void SurfColor(int r,int g,int b,int){assert(r==104&&g==196&&b==255);}
 static void SurfFill(int x,int y,int x1,int y1){assert(x>=0&&y>=0&&x1<=sw&&y1<=sh&&x1>=x&&y1>=y);++fillCalls;}
-static void HudCornerBrackets(int,int,int,int,int,COLORREF c,int){assert(c==RGB(64,144,255));}
 static void SurfTextAt(unsigned long,int x,int y,COLORREF,const wchar_t*){assert(x>=0&&y>=0&&x<sw&&y<sh);++textCalls;}
-static void SurfOutline(int,int,int,int){}
 '''
     source += block(music, r'^bool LastMusicNoticeWanted\(') + '\n'
     source += block(music, r'^void LastMusicNoticePaint\(') + '\n'
@@ -301,7 +306,7 @@ static bool LastMusicLoadSetting(const char* line) {
     source += r'''
 int main(){
  g_optLastMusic=true;
- for(int i=0;i<100;++i)LastMusicNoticePaint();assert(fontCalls==1&&measureCalls==1&&fillCalls==300&&textCalls==100&&blueCalls==100);
+ for(int i=0;i<100;++i)LastMusicNoticePaint();assert(fontCalls==1&&measureCalls==1&&fillCalls==700&&textCalls==100&&blueCalls==100);
  english=true;LastMusicNoticePaint();assert(measureCalls==2&&fontCalls==1);
  const int widths[]={640,1280,1920,2560},heights[]={480,720,1080,1080},scales[]={50,100,200};
  for(int i=0;i<4;++i){sw=widths[i];sh=heights[i];for(int scale:scales){g_lastMusicHudScale=scale;g_lastMusicHudAbs=true;g_lastMusicHudX=7680;g_lastMusicHudY=4320;LastMusicNoticePaint();}}

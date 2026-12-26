@@ -1,3 +1,4 @@
+#include "hud/shared/skeeto_hud_finish.h"
 #include "clientux/system/skeeto_laser_round.h"
 
 #include "bus/helpers/skeeto_engine_helpers.h"
@@ -202,7 +203,7 @@ void LaserRoundNoticePaint(int page) {
 	}
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh) || sw < 8 || sh < 8) return;
-	const int mark = HudScalePx(10, sc);
+	const int mark = laserRoundFont.linePx;
 	const int padX = HudScalePx(16, sc);
 	const int padY = HudScalePx(9, sc);
 	const int width = textWidth + padX * 2 + mark + HudScalePx(8, sc);
@@ -210,17 +211,10 @@ void LaserRoundNoticePaint(int page) {
 	int x = 0, y = 0;
 	HudFinalizePos(&g_laserRoundHudAbs, &g_laserRoundHudOffX, &g_laserRoundHudOffY,
 		g_laserRoundHudAlign, sw, sh, width, height, &x, &y);
-	const COLORREF accent = RGB(232, 64, 72);
-	HudPanelShadow(x, y, width, height);
-	HudGlassBody(x, y, width, height);
-	HudTopAccent(x, y, width, accent, 2);
-	HudCornerBrackets(x, y, width, height, HudScalePx(7, sc), accent, 180);
-	const int mx = x + HudScalePx(10, sc);
-	const int my = y + (height - mark) / 2;
-	SurfColor(232, 64, 72, 230);
-	SurfFill(mx, my + mark / 2 - 1, mx + mark, my + mark / 2 + 1);
-	SurfFill(mx + mark / 2 - 1, my, mx + mark / 2 + 1, my + mark);
-	SurfTextAt(font, x + padX + mark, y + padY, RGB(255, 244, 242), text);
+	const COLORREF accent = RGB(255, 83, 90);
+	skfinish::Plate(x, y, width, height, accent, 154);
+	skfinish::Icon(skfinish::Mark::Laser, x + padX, y + padY, mark, accent);
+	SurfTextAt(font, x + width - padX - textWidth, y + padY, RGB(255, 244, 242), text);
 }
 
 static void LaserRoundApplyCommand() {

@@ -1,3 +1,4 @@
+#include "hud/team/skeeto_survivor_readout.h"
 #include "hud/shared/skeeto_world_hud_scale.h"
 #include "hud/team/skeeto_team_world_hud.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
@@ -263,34 +264,14 @@ void TeamWorldHudPaint() {
 		const int barX = x0 + scale.Px(11);
 		const int barY = y0 + scale.Px(6);
 		const COLORREF hc = (s.hanging && !s.incap) ? RGB(255, 176, 66) : TeamHudHpCol(s);
-		const int solidW = capHp > 0 ? (barW * solidHp + capHp / 2) / capHp : 0;
-		const int totalW = capHp > 0 ? (barW * shownHp + capHp / 2) / capHp : 0;
-
-		// Small asymmetric survivor marker: no enclosing panel, so clustered teammates
-		// occupy only a thin strip above their heads.
-		SurfColor(0, 0, 0, 145);
-		SurfFill(markX - scale.Px(3), y0 + scale.Px(4), markX + scale.Px(4), y0 + scale.Px(9));
-		SurfFill(markX - scale.Px(1), y0 + scale.Px(2), markX + scale.Px(2), y0 + scale.Px(11));
-		SurfColor(GetRValue(hc), GetGValue(hc), GetBValue(hc), 240);
-		SurfFill(markX - scale.Px(2), y0 + scale.Px(5), markX + scale.Px(3), y0 + scale.Px(8));
-		SurfFill(markX, y0 + scale.Px(3), markX + scale.Px(2), y0 + scale.Px(10));
-
-		SurfColor(0, 0, 0, 155);
+		// No enclosing panel: stacked markers still occupy a thin strip.
+		const int cross = scale.Px(9);
+		const int markY = barY + (barH - cross) / 2;
+		survivor::Cross(markX - cross / 2, markY + 1, cross, RGB(4, 12, 19), 220);
+		survivor::Cross(markX - cross / 2, markY, cross, hc, 248);
+		SurfColor(3, 9, 17, 164);
 		SurfFill(barX - 1, barY - 1, barX + barW + 1, barY + barH + 1);
-		SurfColor(24, 31, 28, 205);
-		SurfFill(barX, barY, barX + barW, barY + barH);
-		if (totalW > solidW) {
-			SurfColor(238, 190, 74, 225);
-			SurfFill(barX + solidW, barY, barX + totalW, barY + barH);
-		}
-		if (solidW > 0) {
-			SurfColor(GetRValue(hc), GetGValue(hc), GetBValue(hc), 238);
-			SurfFill(barX, barY, barX + solidW, barY + barH);
-		}
-		SurfColor(255, 255, 255, 55);
-		SurfFill(barX, barY, barX + barW - 3, barY + 1);
-		SurfColor(0, 0, 0, 205);
-		SurfFill(barX + barW - 3, barY + barH - 1, barX + barW, barY + barH);
+		survivor::Health(barX, barY, barW, barH, solidHp, shownHp, capHp, hc);
 
 		wchar_t hpText[12]{};
 		swprintf_s(hpText, 12, L"%d", !s.incap && s.hp > shownHp ? s.hp : shownHp);

@@ -44,7 +44,7 @@ struct DissActive {
 	DWORD expireAt;
 };
 struct DissRecent {
-	int idx;
+	int playerUserId;
 	void* ptr;
 	DWORD at;
 };
@@ -107,6 +107,9 @@ void DissPlayerLifeAdvance(int userid) {
 	if (!life) return;
 	++life->spawnEpoch;
 	if (life->spawnEpoch == 0) ++life->spawnEpoch;
+	// A server can respawn an SI on the same pawn inside the duplicate window.
+	for (int i = 0; i < g_dissRecentN; ++i)
+		if (g_dissRecent[i].playerUserId == userid) g_dissRecent[i] = {};
 }
 
 static int g_dissBackend = 0;
@@ -119,9 +122,6 @@ static void (__thiscall* g_dissSetOrigin)(void*, const float*) = nullptr;
 static void (__thiscall* g_dissDelete)(void*, void*) = nullptr;
 static void** g_dissDeleteMgr = nullptr;
 static void** g_dissVt = nullptr;
-static void** g_dissInfectedRagdollVt = nullptr;
-static void** g_dissRagdollVt[4]{};
-static int g_dissRagdollVtN = 0;
 static void (__thiscall* g_dissAddFlags)(void*, int) = nullptr;
 static void (__thiscall* g_dissSetEffect)(void*, void*) = nullptr;
 static void (__thiscall* g_dissAddLeaf)(void*, int) = nullptr;
@@ -129,7 +129,9 @@ static void (__thiscall* g_dissThink)(void*) = nullptr;
 static void* g_dissModelInfo = nullptr;
 static const void* (__thiscall* g_dissFindModel)(void*, const char*) = nullptr;
 static const void* g_dissGlow = nullptr;
-static bool g_dissGlowTried = false;
+static DWORD g_dissGlowRetryAt = 0;
+static DWORD g_dissBackendRetryAt = 0;
+static int g_dissApplyLogLeft = 3;
 // Deferred hide of -lv client ragdoll that spawns a tick after dissolve apply.
 static float g_dissPulseOrg[3]{};
 static DWORD g_dissPulseNextAt = 0;
@@ -164,12 +166,20 @@ static void** DissRttiVtable(HMODULE mod, const char* rttiName) {
 
 bool ClientUxDissolveResolve() {
 	if (g_dissBackend != 0) return g_dissBackend > 0;
-	g_dissBackend = -1;
+	// Do not latch a transient missing dependency as a build mismatch.
+	// Pattern and slot failures below remain terminal for this map.
+	const DWORD now = GetTickCount();
+	if (g_dissBackendRetryAt && (LONG)(now - g_dissBackendRetryAt) < 0) return false;
 	HMODULE client = GetModuleHandleA("client.dll");
-	if (!client) {
-		DissLog("client.dll missing");
+	void* mi = GetIface("engine.dll", "VModelInfoClient004");
+	if (!mi) mi = GetIface("engine.dll", "VModelInfoClient006");
+	if (!client || !IfaceAlive(mi)) {
+		g_dissBackendRetryAt = now + 2000u;
+		DissLog(!client ? "client.dll missing" : "VModelInfo missing");
 		return false;
 	}
+	g_dissBackendRetryAt = 0;
+	g_dissBackend = -1;
 	uintptr_t hits[4]{};
 	const int nHits = CountPat("client.dll", "55 8B EC 56 68 80 06 00 00 E8", hits, 4);
 	if (nHits <= 0) {
@@ -230,12 +240,6 @@ bool ClientUxDissolveResolve() {
 		DissLog("SetModelPointer is not unique");
 		return false;
 	}
-	void* mi = GetIface("engine.dll", "VModelInfoClient004");
-	if (!mi) mi = GetIface("engine.dll", "VModelInfoClient006");
-	if (!IfaceAlive(mi)) {
-		DissLog("VModelInfo missing");
-		return false;
-	}
 	auto findModel = (const void* (__thiscall*)(void*, const char*))VGet(mi, 41);
 	if (!IsExec((void*)findModel)) {
 		DissLog("FindOrLoadModel slot failed");
@@ -264,8 +268,6 @@ bool ClientUxDissolveResolve() {
 	g_dissSetEffect = (void (__thiscall*)(void*, void*))setEffect;
 	g_dissAddLeaf = nullptr;
 	g_dissThink = IsExec(think) ? (void (__thiscall*)(void*))think : nullptr;
-	g_dissInfectedRagdollVt = nullptr;
-	g_dissRagdollVtN = 0;
 	g_dissLogLeft = 24;
 	g_dissBackend = 1;
 	Log("dissolve: backend ready think=%d", g_dissThink ? 1 : 0);
@@ -273,7 +275,7 @@ bool ClientUxDissolveResolve() {
 }
 
 bool ClientUxDissolveBackendFailed() {
-	return g_dissBackend < 0;
+	return g_dissBackend < 0 || g_dissBackendRetryAt != 0;
 }
 
 bool DissIsFx(void* fx) {
@@ -317,12 +319,12 @@ int DissTeam(void* e) {
 	return PtrCommitted(t) ? *t : -1;
 }
 
-static void DissRemember(int idx, void* ptr) {
+static void DissRemember(int playerUserId, void* ptr) {
 	if (!ptr) return;
 	const DWORD now = GetTickCount();
 	for (int i = 0; i < g_dissRecentN; ++i) {
 		if (g_dissRecent[i].ptr == ptr) {
-			g_dissRecent[i].idx = idx;
+			g_dissRecent[i].playerUserId = playerUserId;
 			g_dissRecent[i].at = now;
 			return;
 		}
@@ -331,7 +333,7 @@ static void DissRemember(int idx, void* ptr) {
 		memmove(g_dissRecent, g_dissRecent + 1, 15 * sizeof(DissRecent));
 		g_dissRecentN = 15;
 	}
-	g_dissRecent[g_dissRecentN].idx = idx;
+	g_dissRecent[g_dissRecentN].playerUserId = playerUserId;
 	g_dissRecent[g_dissRecentN].ptr = ptr;
 	g_dissRecent[g_dissRecentN].at = now;
 	++g_dissRecentN;
@@ -342,7 +344,7 @@ static bool DissRecentHit(void* ptr) {
 	int w = 0;
 	bool hit = false;
 	for (int i = 0; i < g_dissRecentN; ++i) {
-		if ((LONG)(now - g_dissRecent[i].at) > 2000) continue;
+		if (!g_dissRecent[i].ptr || now - g_dissRecent[i].at > 2000u) continue;
 		if (g_dissRecent[i].ptr == ptr) hit = true;
 		g_dissRecent[w++] = g_dissRecent[i];
 	}
@@ -357,8 +359,10 @@ bool DissTargetBusy(void* ptr) {
 }
 
 static const void* DissGlowModel() {
-	if (g_dissGlowTried) return g_dissGlow;
-	g_dissGlowTried = true;
+	if (g_dissGlow) return g_dissGlow;
+	const DWORD now = GetTickCount();
+	if (g_dissGlowRetryAt && (LONG)(now - g_dissGlowRetryAt) < 0) return nullptr;
+	g_dissGlowRetryAt = now + 2000u;
 	if (!g_dissFindModel || !g_dissModelInfo) return nullptr;
 	// Prefer retail L4D2 sprites that exist in pak01 (not HL2-only blueglow1).
 	static const char* kPaths[] = {
@@ -411,9 +415,7 @@ bool DissApply(void* target, int targetIndex, bool trustExactId,
 	const bool common = IsCommonInfectedClass(tcn) && !IsWitchClass(tcn);
 	// Client lifeState/hp on Infected is unreliable (often still "alive" after death).
 	// Do NOT gate dissolve on DissLooksAlive — that path was already proven dead.
-	// Wrong-target safety is identity (hurt/Trace id + anchor glue), not corpse netvars.
-	(void)trustExactId;
-	(void)common;
+	// Use the event identity and death position for commons.
 	// Some servers expose no separate SI ragdoll, so the effect may target the
 	// dead player pawn. Its userid + spawn epoch, not pointer equality, guards reuse.
 	const bool playerPawn = ClientUxIsPlayerSlot(targetIndex) || ClientUxIsPlayerPawnClass(tcn);
@@ -535,13 +537,16 @@ bool DissApply(void* target, int targetIndex, bool trustExactId,
 		int* fxFlags = (int*)((uint8_t*)target + g_offEffects);
 		if (PtrCommitted(fxFlags)) slot->oldEffects = *fxFlags;
 	}
-	DissRemember(targetIndex, target);
+	DissRemember(slot->playerUserId, target);
 	// Commons: never NODRAW (wrong near-matches → invisible living CI).
 	// Player slots: never NODRAW (same hard rule as NoCorpse — see DissHideTarget).
 	// Witch / high-index ragdolls may still be hidden.
 	if (!common)
 		DissHideTarget(slot);
-	Log("dissolve: apply ok idx=%d exact=%d glow=%d", targetIndex, trustExactId ? 1 : 0, glow ? 1 : 0);
+	if (g_dissApplyLogLeft > 0) {
+		--g_dissApplyLogLeft;
+		Log("dissolve: apply ok idx=%d exact=%d glow=%d", targetIndex, trustExactId ? 1 : 0, glow ? 1 : 0);
+	}
 	return true;
 }
 
@@ -550,7 +555,8 @@ static void DissRestoreTarget(const DissActive* slot) {
 	// Render snapshots belong to one player life. Never copy a dead-life snapshot
 	// onto the same pawn after a player_spawn event.
 	if (slot->playerUserId > 0
-		&& !DissPlayerLifeCurrent(slot->playerUserId, slot->playerSpawnEpoch)) return;
+		&& (!DissPlayerLifeCurrent(slot->playerUserId, slot->playerSpawnEpoch)
+			|| EngPlayerForUserID(slot->playerUserId) != slot->targetIndex)) return;
 	if (slot->targetIndex <= 0 || EntGet(slot->targetIndex) != slot->target) return;
 	// Pointer equality alone does not identify a player life; the epoch guard above
 	// prevents a death snapshot from being copied onto a respawned pawn.
@@ -593,17 +599,6 @@ static void DissHideTarget(const DissActive* slot) {
 	}
 }
 
-bool DissRagdollNet(const char* cn) {
-	if (ClientUxIsClientRagdollClass(cn)) return true;
-	if (!cn || !cn[0]) return false;
-	if (!_stricmp(cn, "CCSRagdoll") || !_stricmp(cn, "C_CSRagdoll")) return true;
-	for (const char* p = cn; *p; ++p) {
-		if ((p[0] == 'r' || p[0] == 'R') && _strnicmp(p, "ragdoll", 7) == 0)
-			return true;
-	}
-	return false;
-}
-
 static bool DissNear(const float* a, const float* b) {
 	const float dx = a[0] - b[0];
 	const float dy = a[1] - b[1];
@@ -628,7 +623,7 @@ static bool DissHideOneRagdollNear(const float* origin, void* except, float maxD
 		void* e = EntGet(i);
 		if (!e || e == except || !EntReadable(e) || DissIsFx(e)) continue;
 		const char* cn = EntNetClassName(i);
-		if (!DissRagdollNet(cn)) continue;
+		if (!ClientUxIsClientRagdollClass(cn)) continue;
 		if (IsCommonInfectedClass(cn) || IsWitchClass(cn)) continue;
 		float o[3];
 		if (!DissReadOrigin(e, o)) continue;
@@ -682,14 +677,6 @@ static void DissPumpRagPulse(DWORD now) {
 		g_dissPulseLeft = 0;
 }
 
-bool DissRagdollVt(void* e) {
-	if (!e || !EntReadable(e) || g_dissRagdollVtN <= 0) return false;
-	void** vt = *(void***)e;
-	for (int i = 0; i < g_dissRagdollVtN; ++i)
-		if (vt == g_dissRagdollVt[i]) return true;
-	return false;
-}
-
 int DissEffectsActiveCount() { return g_dissActiveN; }
 
 int DissEffectsCommonCount() {
@@ -702,6 +689,8 @@ int DissEffectsCommonCount() {
 bool DissEffectsHoldPlayer(int userid) {
 	for (int i = 0; i < g_dissActiveN; ++i)
 		if (g_dissActive[i].playerUserId == userid) return true;
+	for (int i = 0; i < g_dissRecentN; ++i)
+		if (g_dissRecent[i].playerUserId == userid) return true;
 	return false;
 }
 
@@ -710,7 +699,8 @@ void DissEffectsPump(DWORD now) {
 	for (int i = 0; i < g_dissActiveN; ++i) {
 		DissActive slot = g_dissActive[i];
 		if (slot.playerUserId > 0
-			&& !DissPlayerLifeCurrent(slot.playerUserId, slot.playerSpawnEpoch)) {
+			&& (!DissPlayerLifeCurrent(slot.playerUserId, slot.playerSpawnEpoch)
+				|| EngPlayerForUserID(slot.playerUserId) != slot.targetIndex)) {
 			// A respawn reused this player pawn. Remove the old effect without
 			// restoring render values captured from its previous life.
 			DissDeleteFx(slot.fx);
@@ -747,7 +737,10 @@ void DissEffectsDrop() {
 	g_dissActiveN = 0;
 	g_dissRecentN = 0;
 	g_dissGlow = nullptr;
-	g_dissGlowTried = false;
+	g_dissGlowRetryAt = 0;
+	g_dissBackendRetryAt = 0;
+	g_dissApplyLogLeft = 3;
+	g_dissLogLeft = 6;
 	g_dissPulseLeft = 0;
 	g_dissPulseUntil = 0;
 	if (g_dissBackend < 0) g_dissBackend = 0;
@@ -765,8 +758,5 @@ void DissEffectsShutdown(bool restoreTargets) {
 			DissHideTarget(&g_dissActive[i]);
 		DissDeleteFx(g_dissActive[i].fx);
 	}
-	g_dissActiveN = 0;
-	g_dissRecentN = 0;
-	g_dissPulseLeft = 0;
-	g_dissPulseUntil = 0;
+	DissEffectsDrop();
 }

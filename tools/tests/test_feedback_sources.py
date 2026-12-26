@@ -49,7 +49,6 @@ static bool eventBlast=false,eventHeadshot=false,localAttacker=true;
 static bool g_pendingCommonHit=false,g_pendingCiImpactScan=false;
 static DWORD g_pendingCommonHitAt=0;
 static bool IsLocalAttacker(void*){return localAttacker;}
-static bool DissCiWanted(){return false;}
 static bool DamageKillHudNeedsCommonImpact(){return false;}
 static constexpr DWORD kHeadImpactMatchMs=80,kCiTraceMinIntervalMs=40;
 static std::atomic<DWORD> g_lastLocalGunImpactAt{0};

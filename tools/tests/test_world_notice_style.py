@@ -44,9 +44,15 @@ static const char* path;
 static unsigned long g_worldKillFont = 1, g_teamWorldFont = 1;
 int WorldNoticeKillPx(int v) { return v; }
 int g_hudResolutionScalePct = 100;
-constexpr int s_bwHeartN = 4;
-const float s_bwHeartX[]{-1.f, 0.f, 1.f, 0.f}, s_bwHeartY[]{0.f, 1.f, 0.f, -1.f};
-void WorldNoticeBwHeartUnit() {}
+namespace skfinish {
+bool ready;
+int hearts;
+bool LastLife(int x,int y,int r,int a) {
+    assert(x==100 && y==200 && (r==20 || r==28) && a==183);
+    ++hearts;
+    return ready;
+}
+}
 void TeamHudFillChamfer(int, int, int, int, int) {}
 int SurfHudMat(const char* mat) { ++lookups; path = mat; return id; }
 bool SurfHudMatSize(int texture, int* w, int* h) {
@@ -129,7 +135,12 @@ int main() {
     WorldNoticeDrawBlackWhite(100, 200, 183, 140, WorldNoticeBadge::BlackWhite);
     assert(draws == 13 && !strcmp(path, "skeeto/world_notice/black_white"));
     g_worldNoticeTextureStyles ^= WorldNoticeBadgeBit(WorldNoticeBadge::BlackWhite);
+    assert(skfinish::hearts == 0);
     const int classicLines = thickLines;
+    skfinish::ready = true;
+    WorldNoticeDrawBlackWhite(100, 200, 183, 140, WorldNoticeBadge::BlackWhite);
+    assert(skfinish::hearts == 1 && draws == 13 && thickLines == classicLines);
+    skfinish::ready = false;
     WorldNoticeDrawBlackWhite(100, 200, 183, 140, WorldNoticeBadge::BlackWhite);
     assert(draws == 13 && thickLines > classicLines);
     WorldNoticeDrawBlackWhite(100, 200, 183, 200, WorldNoticeBadge::SelfBlackWhite);

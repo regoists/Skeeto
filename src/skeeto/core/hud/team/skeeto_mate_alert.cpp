@@ -1,6 +1,8 @@
+#include "clientux/system/skeeto_bot_names.h"
 #include "hud/team/skeeto_mate_alert.h"
 #include "shared/skeeto_animation_clock.h"
 #include "hud/team/skeeto_mate_alert_card.h"
+#include "hud/team/skeeto_survivor_readout.h"
 #include "hud/team/skeeto_mate_alert_externs.h"
 #include "settings/skeeto_settings_registry.h"
 #include "bus/skeeto_proxy_bridge.h"
@@ -38,6 +40,7 @@ static constexpr DWORD kMateAlertLifeMs = 5000;
 static constexpr int kMateLast = 0, kMateLow = 1, kMateSave = 2;
 struct MateAlertRow {
 	int kind;
+	int pendingBotUid;
 	wchar_t name[24];
 	DWORD born;
 };
@@ -52,10 +55,7 @@ struct MateTrack {
 	DWORD lowSince;
 };
 static MateTrack g_mateTrack[kTeamHudMax]{};
-static unsigned long g_mateFontMain[3]{};
-static unsigned long g_mateFontTag[3]{};
-static int g_mateFontMainPx[3]{};
-static int g_mateFontTagPx[3]{};
+static SurfOwnedHudFont g_mateFontMain[3]{}, g_mateFontTag[3]{};
 
 void ClampMateAlert() {
 	for (int i = 0; i < 3; ++i) {
@@ -78,8 +78,8 @@ void MateAlertResetKind(int kind) {
 
 void MateAlertInvalidateFont() {
 	for (int i = 0; i < 3; ++i) {
-		g_mateFontMain[i] = 0;
-		g_mateFontTag[i] = 0;
+		g_mateFontMain[i] = {};
+		g_mateFontTag[i] = {};
 	}
 }
 
@@ -115,10 +115,11 @@ void MateAlertNudgeScreen(int kind, int dx, int dy) {
 	HudNudgeAbs(&p.abs, &p.ox, &p.oy, p.align, dx, dy);
 }
 
-static void MateAlertPush(int kind, const wchar_t* name) {
+static void MateAlertPush(int kind, const wchar_t* name, int pendingBotUid = 0) {
 	if (!name || !name[0]) name = UiText(UiId::Text_5778ab6e, L"队友");
 	MateAlertRow row{};
 	row.kind = kind;
+	row.pendingBotUid = pendingBotUid;
 	row.born = SkeetoAnimationMs();
 	wcsncpy(row.name, name, 23);
 	row.name[23] = 0;
@@ -132,30 +133,28 @@ static void MateAlertPush(int kind, const wchar_t* name) {
 void MateAlertOnRescue(int helper) {
 	if (!g_optMateSave || helper <= 0) return;
 	if (!g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()) return;
-	static int s_helper = 0;
+	PlayerInfo pi{};
+	const bool havePlayer = EngPlayerInfo(helper, &pi) && pi.userid > 0;
+	static int s_helperUid = 0;
 	static DWORD s_at = 0;
 	const DWORD now = GetTickCount();
-	if (helper == s_helper && s_at && (LONG)(now - s_at) < 1200)
-		return;
-	s_helper = helper;
+	if (havePlayer && pi.userid == s_helperUid && now - s_at < 1200u) return;
+	s_helperUid = havePlayer ? pi.userid : 0;
 	s_at = now;
-	wchar_t name[24]{};
-	wcsncpy_s(name, UiText(UiId::Text_5778ab6e, L"队友"), _TRUNCATE);
-	bool named = false;
-	for (int i = 0; i < kTeamHudMax; ++i) {
-		if (g_teamHudSlots[i].ent == helper && g_teamHudSlots[i].name[0]) {
-			wcsncpy(name, g_teamHudSlots[i].name, 23);
-			name[23] = 0;
-			named = true;
-			break;
+	// Idle or takeover can recycle the entity between roster gathers.
+	if (havePlayer) {
+		for (const auto& slot : g_teamHudSlots) {
+			if (slot.ent == helper && slot.userid == pi.userid && slot.name[0]) {
+				MateAlertPush(kMateSave, slot.name);
+				return;
+			}
 		}
 	}
-	if (!named) {
-		PlayerInfo pi{};
-		if (EngPlayerInfo(helper, &pi) && pi.name[0])
-			KillFeedCopyUtf8(name, 24, pi.name);
-	}
-	MateAlertPush(kMateSave, name);
+	// Preserve the event fallback and defer character resolution to Paint.
+	wchar_t name[24]{};
+	if (havePlayer) KillFeedCopyUtf8(name, _countof(name), pi.name);
+	const int pendingBotUid = havePlayer && g_optClientBotNames && PlayerInfoIsBot(pi) ? pi.userid : 0;
+	MateAlertPush(kMateSave, name, pendingBotUid);
 }
 
 static void MateAlertSample() {
@@ -240,61 +239,34 @@ static int MateAlertKindPage(int kind) {
 	return kMenuPageMateLast;
 }
 
-static void MateAlertFillEllipse(int cx, int cy, int rx, int ry, int red, int gr, int bl, int a) {
-	if (rx < 1 || ry < 1 || a <= 0) return;
-	for (int dy = -ry; dy <= ry; ++dy) {
-		const int yy = ry * ry - dy * dy;
-		if (yy <= 0) continue;
-		int span = rx;
-		while (span > 0 && (long long)span * span * ry * ry > (long long)rx * rx * yy)
-			--span;
-		if (span <= 0) continue;
-		SurfColor(red, gr, bl, a);
-		SurfFill(cx - span, cy + dy, cx + span + 1, cy + dy + 1);
-	}
-}
-
-static void MateAlertIcon(int kind, int cx, int cy, int a, int sc) {
-	int u = HudScalePx(1, sc);
-	if (u < 1) u = 1;
-	if (kind == kMateLast) {
-		const int rx = 16 * u;
-		const int ry = 9 * u;
-		MateAlertFillEllipse(cx, cy, rx, ry, 245, 246, 248, a);
-		MateAlertFillEllipse(cx, cy, rx - 3 * u, ry - 3 * u, 14, 16, 20, a);
-		MateAlertFillEllipse(cx + u, cy, 4 * u, 4 * u, 245, 246, 248, a);
-		return;
-	}
+// The untextured marks are rectilinear so their strokes stay sharp at
+// small sizes without scanline fills. Negative space carries the state.
+static void MateAlertIcon(int kind, int cx, int cy, int a, int sc, COLORREF tint) {
+	const int side = HudScalePx(13, sc);
+	const int u = HudScalePx(3, sc);
+	SurfColor(GetRValue(tint), GetGValue(tint), GetBValue(tint), a);
 	if (kind == kMateLow) {
-		const int r = 8 * u;
-		const int half = 11 * u;
-		MateAlertFillEllipse(cx - half, cy, r, r, 255, 186, 48, a);
-		MateAlertFillEllipse(cx + half, cy, r, r, 255, 186, 48, a);
-		SurfColor(255, 186, 48, a);
-		SurfFill(cx - half, cy - r, cx + half + 1, cy + r + 1);
-		MateAlertFillEllipse(cx + half, cy, r, r, 255, 248, 230, a);
-		SurfColor(255, 248, 230, a);
-		SurfFill(cx, cy - r, cx + half + 1, cy + r + 1);
-		SurfColor(48, 32, 8, a);
-		SurfFill(cx - u, cy - r + 2 * u, cx + u + 1, cy + r - u);
-		return;
-	}
-	const int top = cy - 14 * u;
-	const int bot = cy + 14 * u;
-	const int shoulder = cy - u;
-	const int hw = 12 * u;
-	for (int y = top; y <= bot; ++y) {
-		int half = hw;
-		if (y <= shoulder) {
-			const int domeH = 5 * u;
-			if (y < top + domeH)
-				half = hw - (top + domeH - y) * hw / (domeH * 3);
-		} else if (bot > shoulder) {
-			half = hw * (bot - y) / (bot - shoulder);
+		// One remaining health cell beside a medical cross.
+		const int left = cx - side;
+		const int top = cy - side / 2;
+		const int cell = HudScalePx(6, sc);
+		for (int i = 0; i < 3; ++i) {
+			const int px = left + i * (cell + u);
+			SurfColor(255, 195, 87, i ? a / 4 : a);
+			SurfFill(px, top, px + cell, top + side);
 		}
-		if (half < 1) half = 1;
-		SurfColor(245, 246, 248, a);
-		SurfFill(cx - half, y, cx + half + 1, y + 1);
+		survivor::Cross(cx + side + u, top + u / 2, side - u, tint, a);
+	} else if (kind == kMateLast) {
+		SurfFill(cx - u, cy - side, cx + u, cy + u);
+		SurfFill(cx - u, cy + side - 2 * u, cx + u, cy + side);
+		for (int sign = -1; sign <= 1; sign += 2) {
+			const int edge = cx + sign * side;
+			SurfFill(edge - u / 2, cy - side / 2, edge + (u + 1) / 2, cy + side / 2);
+		}
+	} else {
+		survivor::Cross(cx - side, cy - side, 2 * side, tint, a);
+		SurfColor(249, 252, 246, a);
+		SurfFill(cx - u, cy - u, cx + u, cy + u);
 	}
 }
 
@@ -347,9 +319,13 @@ void MateAlertPaint() {
 	const DWORD now = SkeetoAnimationMs();
 	int w = 0;
 	for (int i = 0; i < g_mateAlertN; ++i) {
-		const MateAlertRow& r = g_mateAlert[i];
+		MateAlertRow& r = g_mateAlert[i];
 		if ((LONG)(now - r.born) >= (LONG)kMateAlertLifeMs) continue;
 		if (!MateAlertKindOn(r.kind)) continue;
+		if (r.pendingBotUid) {
+			BotNameCopyDisplayForUser(r.pendingBotUid, r.name, _countof(r.name));
+			r.pendingBotUid = 0;
+		}
 		if (w != i) g_mateAlert[w] = r;
 		++w;
 	}
@@ -392,21 +368,13 @@ void MateAlertPaint() {
 		if (n <= 0) continue;
 
 		const int sc = HudClampScale(g_matePlace[kind].scale);
-		const int mainPx = HudScalePx(16, sc);
-		const int tagPx = HudScalePx(11, sc);
-		if (mainPx < 8 || tagPx < 8) continue;
-		if (!g_mateFontMain[kind] || g_mateFontMainPx[kind] != mainPx) {
-			static SurfOwnedHudFont mateMainFonts[3];
-			g_mateFontMain[kind] = SurfAcquireOwnedHudFont(mateMainFonts[kind], mainPx, 700, kFontFlagAntiAlias | kFontFlagDropShadow);
-			g_mateFontMainPx[kind] = mainPx;
-		}
-		if (!g_mateFontTag[kind] || g_mateFontTagPx[kind] != tagPx) {
-			static SurfOwnedHudFont mateTagFonts[3];
-			g_mateFontTag[kind] = SurfAcquireOwnedHudFont(mateTagFonts[kind], tagPx, 700, kFontFlagAntiAlias | kFontFlagDropShadow);
-			g_mateFontTagPx[kind] = tagPx;
-		}
-		if (!g_mateFontMain[kind] || !g_mateFontTag[kind]) continue;
-
+		// Surface clamps small fonts to its minimum size. Place both lines
+		// by the actual raster heights, even at the smallest HUD scale.
+		const auto mainFont = HudAcquireLayoutFont(HudScalePx(16, sc), g_mateFontMain[kind], 700);
+		const auto tagFont = HudAcquireLayoutFont(HudScalePx(11, sc), g_mateFontTag[kind], 700);
+		if (!mainFont || !tagFont) continue;
+		const int mainPx = g_mateFontMain[kind].linePx;
+		const int tagPx = g_mateFontTag[kind].linePx;
 		const int padT = HudScalePx(16, sc);
 		const int lineGap = HudScalePx(14, sc);
 		const int padB = HudScalePx(16, sc);
@@ -421,10 +389,10 @@ void MateAlertPaint() {
 		int rowW[kMateAlertMax]{};
 		mate_card::Layout cards[kMateAlertMax]{};
 		const wchar_t* tag = MateAlertTag(kind);
-		const auto mainWidth = [kind](const wchar_t* s) { return SurfTextWFont(g_mateFontMain[kind], s); };
-		const auto tagWidth = [kind](const wchar_t* s) { return SurfTextWFont(g_mateFontTag[kind], s); };
+		const auto mainWidth = [mainFont](const wchar_t* s) { return SurfTextWFont(mainFont, s); };
+		const auto tagWidth = [tagFont](const wchar_t* s) { return SurfTextWFont(tagFont, s); };
 		const int tagW = tagWidth(tag);
-		int maxW = texture >= 0 ? 0 : iconW + HudScalePx(160, sc);
+		int maxW = 0;
 		for (int i = 0; i < n; ++i) {
 			MateAlertMain(mains[i], 72, show[i].kind, show[i].name);
 			const int tw = mainWidth(mains[i]);
@@ -432,12 +400,17 @@ void MateAlertPaint() {
 			if (texture >= 0) {
 				cards[i] = mate_card::Measure(rowH, textW, cardPad, cardLimit);
 				rowW[i] = cards[i].width;
-				if (tw > cards[i].textWidth) mate_card::FitText(mains[i], cards[i].textWidth, mainWidth);
+				if (tw > cards[i].textWidth) hud_text::FitText(mains[i], cards[i].textWidth, mainWidth);
 			} else {
-				rowW[i] = iconW + HudScalePx(16, sc) + textW + HudScalePx(18, sc);
+				const int fixed = iconW + cardPad * 2;
+				const int room = cardLimit - fixed;
+				if (room <= 0) continue;
+				if (tw > room) hud_text::FitText(mains[i], room, mainWidth);
+				rowW[i] = fixed + (textW > room ? room : textW);
 			}
 			if (rowW[i] > maxW) maxW = rowW[i];
 		}
+		if (maxW <= 0) continue;
 		MatePlace& place = g_matePlace[kind];
 		if (!place.abs) {
 			place.ox = HudScalePx(18, sc);
@@ -462,33 +435,26 @@ void MateAlertPaint() {
 			const int rw = rowW[i];
 			const int tagY = y + padT;
 			const int mainY = tagY + tagPx + lineGap;
-			if (texture >= 0 && MateAlertDrawCard(texture, x, y, rowH, cards[i], alpha)) {
-				const int tx = x + cards[i].left + cardPad;
-				wchar_t fittedTag[40]{};
-				wcscpy_s(fittedTag, tag);
-				if (tagW > cards[i].textWidth)
-					mate_card::FitText(fittedTag, cards[i].textWidth, tagWidth);
-				SurfTextAt(g_mateFontTag[kind], tx, tagY, RGB(cr, cg, cb), fittedTag);
-				SurfTextAt(g_mateFontMain[kind], tx, mainY, RGB(245, 246, 248), mains[i]);
-				continue;
+			const COLORREF ink = RGB(cr, cg, cb);
+			const bool artwork = texture >= 0 && MateAlertDrawCard(texture, x, y, rowH, cards[i], alpha);
+			const int tx = x + (artwork ? cards[i].left : iconW) + cardPad;
+			const int room = artwork ? cards[i].textWidth : rw - iconW - 2 * cardPad;
+			if (!artwork) {
+				skfinish::Plate(x, y, rw, rowH, ink, alpha * 110 / 235);
+				MateAlertIcon(kind, x + iconW / 2, y + rowH / 2, alpha, sc, ink);
+				// The shrinking rule indicates time remaining on a notification,
+				// never an estimate of the survivor's current health.
+				const DWORD age = now - show[i].born;
+				const int remaining = room * (kMateAlertLifeMs - age) / kMateAlertLifeMs;
+				const int bottom = y + rowH - HudScalePx(7, sc);
+				SurfColor(cr, cg, cb, alpha / 2);
+				SurfFill(tx, bottom - 1, tx + remaining, bottom);
 			}
-			SurfColor(cr, cg, cb, alpha * 28 / 255);
-			SurfFill(x - 2, y - 2, x + rw + 2, y + rowH + 2);
-			SurfColor(14, 16, 20, alpha * 210 / 255);
-			SurfFill(x, y, x + rw, y + rowH);
-			SurfColor(cr, cg, cb, alpha);
-			SurfFill(x, y, x + HudScalePx(3, sc), y + rowH);
-			SurfFill(x, y, x + rw, y + HudScalePx(2, sc));
-			SurfColor(255, 255, 255, alpha * 36 / 255);
-			SurfFill(x + iconW, tagY, x + iconW + 1, mainY + mainPx);
-			MateAlertIcon(show[i].kind, x + iconW / 2, y + rowH / 2, alpha, sc);
-			const int tx = x + iconW + HudScalePx(14, sc);
-			SurfColor(cr, cg, cb, alpha * 50 / 255);
-			const int chipW = SurfTextWFont(g_mateFontTag[kind], MateAlertTag(show[i].kind)) + HudScalePx(10, sc);
-			SurfFill(tx - HudScalePx(4, sc), tagY - HudScalePx(3, sc),
-				tx + chipW, tagY + tagPx + HudScalePx(3, sc));
-			SurfTextAt(g_mateFontTag[kind], tx, tagY, RGB(cr, cg, cb), MateAlertTag(show[i].kind));
-			SurfTextAt(g_mateFontMain[kind], tx, mainY, RGB(245, 246, 248), mains[i]);
+			wchar_t fittedTag[40]{};
+			wcscpy_s(fittedTag, tag);
+			if (tagW > room) hud_text::FitText(fittedTag, room, tagWidth);
+			SurfTextAt(tagFont, tx, tagY, ink, fittedTag);
+			SurfTextAt(mainFont, tx, mainY, RGB(255, 248, 234), mains[i]);
 		}
 	}
 }

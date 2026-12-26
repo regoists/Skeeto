@@ -24,7 +24,6 @@ static bool ListenIsHost(){return host;}
 static bool SkeetoFeaturesOn(){return enabled;}
 static bool CfXhairWanted(){return wantCf;}
 static bool HitModeCiAllowed(){return wantHit;}
-static bool DissCiWanted(){return false;}
 static bool DamageKillHudNeedsCommonImpact(){return wantDamage;}
 """
 
@@ -143,7 +142,6 @@ enum class ListenDamageSource {Common, Special, Witch, Tank};
 static bool ListenDamageSourceAvailable(ListenDamageSource){return false;}
 static void DamageKillHudOnSpecialHeadImpact(int){}
 static void DamageKillHudOnCommonImpact(int,const float*,bool){}
-static void DissCiHurtNote(int,void*){}
 static void Log(const char*,...){}
 static void CfXhairNoteHit(){if(wantCf)++cfHits;}
 static void QueueHitFeedback(bool,const float*){++oldFeedback;}

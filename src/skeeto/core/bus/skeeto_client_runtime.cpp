@@ -682,7 +682,6 @@ DWORD g_chargerChargeUntil[65]{}; // event-driven Level window; no entity pollin
 // Client UX (works on listen + remote; pure client draw).
 // campaign_*_outline* / interact_scan_* / client_alarm_car_glow_* → skeeto_scan_outline_settings.*
 #include "shared/skeeto_render_effects.h"
-// DissCiHurtNote — skeeto_corpse_dissolve.h
 // client_infected_hp / client_dmg_* / client_force_* / client_disable_* → skeeto_client_visual_settings.*
 int g_clientFlashlightBrightnessQ = 1; // 0..12 quarter steps; applied only with force flashlight
 bool g_optCrashGuardAutoClearDecals = false; // periodic r_cleardecals; default off
@@ -925,9 +924,10 @@ void ClampHud6(int* align, int* ox, int* oy, int* font, bool abs) {
 
 
 int HudFontPx(int base) {
-	const int autoPct = g_hudResolutionScalePct;
-	int n = (base * autoPct + 50) / 100;
-	return n < 1 ? 1 : n;
+	// Match SurfAcquireOwnedHudFont: layout and the number atlas must use the
+	// same pixel height as the adjacent Surface text, also at 720p.
+	const int n = (base * g_hudResolutionScalePct + 50) / 100;
+	return n < kSurfOwnedFontMinPx ? kSurfOwnedFontMinPx : (n > kSurfOwnedFontMaxPx ? kSurfOwnedFontMaxPx : n);
 }
 
 void HudClampFont(int* font) {
@@ -2457,8 +2457,6 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	// Infected corpse dissolve creates client entities and must release them when
 	// the switch closes or the player leaves the map. It is not a HUD, so it
 	// cannot join HudAnyCustomPaintWanted. Closed path is a few bool checks.
-	// Pump runs after PumpGameThreadFeedback so death-armed CI Trace can
-	// DissCiHurtNote before matching (one-shot kills otherwise miss).
 	if (g_needDefaultMenuBind)
 		EnsureDefaultMenuBind();
 	InputFocusTick();
@@ -2666,8 +2664,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 			ClientUxPaintThrowLand();
 		if (AcidOutlineWanted() && !g_optPauseSampling) ClientUxAcidOutlineScanTick();
 		if (worldHudVisible && AcidOutlineWanted()) ClientUxAcidOutlinePaint();
-		// Dissolve reuses the no-corpse hide list/pulse; early-out inside is O(1).
-		if (g_optClientNoCorpseSi || g_optClientNoCorpseCi || DissAnyWanted())
+		if (g_optClientNoCorpseSi || g_optClientNoCorpseCi)
 			ClientUxPaintNoCorpse();
 		if (g_optLocalCharChange) {
 			LocalPlayPumpCharacterCommand();
@@ -2739,7 +2736,6 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 		}
 	}
 	CfFeedbackPaint(); // Process shared host damage/HP jobs before the CF death batch.
-	// After CI Trace notes: dissolve match uses DissCiHurtNote from this Paint.
 	ClientUxDissolvePump();
 	// Driver: not a Wanted() HUD — must run while option is on (and clear on leave).
 	// Closed path is a few bool/tick compares. Throttled cl_destroy_ragdolls only.

@@ -1,3 +1,4 @@
+#include "hud/shared/skeeto_hud_finish.h"
 #include "hud/satellite/skeeto_supply_scan_hud.h"
 #include "hud/satellite/skeeto_supply_scan_hud_bus_externs.h"
 #include "hud/satellite/skeeto_hud.h"
@@ -67,10 +68,11 @@ void SupplyScanHudPaint() {
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh) || sw < 640 || sh < 400) return;
 	const int sc = g_supplyScanHudScale;
-	const int tall = HudScalePx(g_supplyScanHudFont, sc);
+	const int fontPx = HudScalePx(g_supplyScanHudFont, sc);
 	static SurfOwnedHudFont supplyScanFont;
-	const unsigned long font = SurfAcquireOwnedHudFont(supplyScanFont, tall, 700, kFontFlagAntiAlias | kFontFlagDropShadow);
+	const unsigned long font = SurfAcquireOwnedHudFont(supplyScanFont, fontPx, 700, kFontFlagAntiAlias | kFontFlagDropShadow);
 	if (!font) return;
+	const int tall = supplyScanFont.linePx;
 	wchar_t header[64]{};
 	swprintf_s(header, UiText(UiId::SupplyScanHudHeader, L"本次扫描  %d"), total);
 	struct IconGeom { unsigned label; int w; int h; };
@@ -91,15 +93,15 @@ void SupplyScanHudPaint() {
 	}
 	const int gap = HudScalePx(10, sc);
 	const int rowH = (iconMaxH > tall ? iconMaxH : tall) + HudScalePx(6, sc);
-	int nameW = SurfTextWFont(font, header);
+	int nameW = 0, countW = 0;
 	wchar_t counts[kSupplyScanHudMaxRows][8]{};
 	for (int i = 0; i < shown; ++i) {
 		const wchar_t* name = UiText(kSupplyScanKinds[rows[i].kind].nameId, kSupplyScanKinds[rows[i].kind].name);
 		const int w = SurfTextWFont(font, name);
 		if (w > nameW) nameW = w;
 		swprintf_s(counts[i], L"%d", rows[i].count);
-		const int cw = SurfTextWFont(font, counts[i]);
-		if (cw + HudScalePx(36, sc) > nameW) nameW = cw + HudScalePx(36, sc);
+		const int cw = skfinish::DigitsWidth(tall, counts[i]);
+		if (cw > countW) countW = cw;
 	}
 	wchar_t more[32]{};
 	if (hidden > 0) {
@@ -109,7 +111,9 @@ void SupplyScanHudPaint() {
 	}
 	const int pad = HudScalePx(12, sc);
 	const int textX = pad + iconColW + gap;
-	int panelW = pad + textX + nameW + HudScalePx(28, sc);
+	int panelW = pad + textX + nameW + gap + countW;
+	const int headerW = pad * 2 + tall + gap + SurfTextWFont(font, header);
+	if (headerW > panelW) panelW = headerW;
 	int panelH = pad * 2 + tall + HudScalePx(8, sc) + rowH * shown + (hidden > 0 ? tall + HudScalePx(4, sc) : 0);
 	if (panelW < 64) panelW = 64;
 	if (panelH < 32) panelH = 32;
@@ -119,19 +123,13 @@ void SupplyScanHudPaint() {
 	HudFinalizePos(&g_supplyScanHudAbs, &g_supplyScanHudOffX, &g_supplyScanHudOffY,
 		g_supplyScanHudAlign, sw, sh, panelW, panelH, &x, &y);
 	const COLORREF accent = RGB(126, 214, 228);
-	HudPanelShadow(x, y, panelW, panelH);
-	HudGlassBody(x, y, panelW, panelH);
-	HudTopAccent(x, y, panelW, accent, 2);
-	HudCornerBrackets(x, y, panelW, panelH, HudScalePx(9, sc), accent, 170);
-	SurfColor(126, 214, 228, 210);
-	SurfFill(x, y + 2, x + HudScalePx(3, sc), y + panelH - 2);
-	SurfTextAt(font, x + pad, y + pad, accent, header);
+	skfinish::Plate(x, y, panelW, panelH, accent, 160);
+	skfinish::Icon(skfinish::Mark::Scan, x + pad, y + pad, tall, accent);
+	SurfTextAt(font, x + pad + tall + gap, y + pad, accent, header);
 	int rowY = y + pad + tall + HudScalePx(6, sc);
-	for (int i = 0; i < shown; ++i) {
-		SurfColor(255, 255, 255, 16);
-		SurfFill(x + pad, rowY, x + panelW - pad, rowY + rowH - HudScalePx(4, sc));
-		rowY += rowH;
-	}
+	SurfColor(189, 223, 255, 14);
+	for (int i = 0; i < shown; i += 2)
+		SurfFill(x + pad / 2, rowY + i * rowH, x + panelW - pad / 2, rowY + (i+1) * rowH);
 	SurfFillFlush();
 	SurfDrawColorInvalidate();
 	rowY = y + pad + tall + HudScalePx(6, sc);
@@ -154,8 +152,9 @@ void SupplyScanHudPaint() {
 		const wchar_t* name = UiText(kSupplyScanKinds[rows[i].kind].nameId, kSupplyScanKinds[rows[i].kind].name);
 		const int textY = rowY + (rowH - tall) / 2;
 		SurfTextAt(font, nameColX, textY, RGB(236, 244, 246), name);
-		const int cw = SurfTextWFont(font, counts[i]);
-		SurfTextAt(font, x + panelW - pad - cw, textY, accent, counts[i]);
+		const int tx = x + panelW - pad - skfinish::DigitsWidth(tall, counts[i]);
+		if (!skfinish::Digits(tx, textY, tall, accent, counts[i]))
+			SurfTextAt(font, x + panelW - pad - SurfTextWFont(font, counts[i]), textY, accent, counts[i]);
 		rowY += rowH;
 	}
 	if (hidden > 0)

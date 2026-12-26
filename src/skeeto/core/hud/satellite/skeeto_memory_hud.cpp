@@ -1,3 +1,5 @@
+#include "hud/shared/skeeto_hud_finish.h"
+#include <algorithm>
 #include "settings/skeeto_hud_gate_settings.h"
 #include "hud/satellite/skeeto_memory_hud.h"
 
@@ -385,6 +387,7 @@ struct MemoryHudRow {
 	COLORREF base, color;
 	const wchar_t* secondLabel;
 	wchar_t secondValue[64];
+	float load = -1.f;
 };
 
 static int MemoryHudBuildRows(MemoryHudRow (&rows)[7], bool preview) {
@@ -402,7 +405,8 @@ static int MemoryHudBuildRows(MemoryHudRow (&rows)[7], bool preview) {
 	for (int i = 0; i < 7; ++i) rows[i].color = muted;
 	if (haveDc) {
 		swprintf_s(rows[0].value, L"%.0f/%.0f MB", dc / 1048576.0, limit / 1048576.0);
-		rows[0].color = MemoryHudRatioColor(limit ? float(dc) / limit : 0.f,
+		if (limit) rows[0].load = float(dc) / limit;
+		rows[0].color = MemoryHudRatioColor(rows[0].load,
 			0.70f, 0.90f, true, rows[0].base);
 	} else wcsncpy_s(rows[0].value, g_memoryBridgeState == 2
 		? UiText(UiId::Text_aadd0ea4, L"N/A") : UiText(UiId::Text_c57f260f, L"WAIT"), _TRUNCATE);
@@ -469,19 +473,20 @@ void MemoryHudPaintLayout(int sw, int sh, bool preview, bool compact) {
 	MemoryHudRow rows[7]{};
 	const int count = MemoryHudBuildRows(rows, preview);
 	const bool detailed = count == 7;
-	const int left[5] = { 0, detailed ? 1 : 1, 2, 3, 4 };
 	const int right[5] = { detailed ? 6 : -1, detailed ? -1 : 2, detailed ? 5 : -1, -1, -1 };
 	const int lines = detailed ? 5 : 2;
 	const int pad = HudScalePx(8, sc), gap = SurfTextWFont(font, L" ");
 	const int pairGap = SurfTextWFont(font, L"  ");
-	const int rowH = mainPx + HudScalePx(compact ? 2 : 4, sc);
-	const int titleH = compact ? 0 : mainPx + HudScalePx(7, sc);
+	const int rowH = memoryHudFontSlot.linePx + HudScalePx(compact ? 3 : 5, sc);
+	const int titleH = compact ? 0 : rowH + HudScalePx(4, sc);
+	const int meterH = rows[0].load >= 0.f ? HudScalePx(3, sc) : 0;
+	const int meterGap = meterH ? meterH + HudScalePx(5, sc) : 0;
 	auto fieldWidth = [&](const wchar_t* label, const wchar_t* value) {
 		return SurfTextWFont(font, label) + gap + SurfTextWFont(font, value);
 	};
 	int leftWidth = 0, rightWidth = 0, singleWidth = 0;
 	for (int line = 0; line < lines; ++line) {
-		const MemoryHudRow& first = rows[left[line]];
+		const MemoryHudRow& first = rows[line];
 		const int width = fieldWidth(first.label, first.value);
 		const MemoryHudRow* second = right[line] >= 0 ? &rows[right[line]] : nullptr;
 		const wchar_t* secondLabel = second ? second->label : first.secondLabel;
@@ -493,49 +498,37 @@ void MemoryHudPaintLayout(int sw, int sh, bool preview, bool compact) {
 		} else if (width > singleWidth) singleWidth = width;
 	}
 	const int pairWidth = leftWidth + pairGap + rightWidth;
-	const int inner = pairWidth > singleWidth ? pairWidth : singleWidth;
+	const auto* title = UiText(UiId::MemoryHudCardTitle, L"MEMORY");
+	const auto* brand = UiText(UiId::MemoryHudBrand, L"Skeeto");
+	const int titleW = compact ? 0 : fieldWidth(title, brand);
+	const int inner = (std::max)({pairWidth, singleWidth, titleW});
 	const int panelW = pad * 2 + inner;
-	const int panelH = pad * 2 + titleH + rowH * lines;
+	const int panelH = pad * 2 + titleH + rowH * lines + meterGap;
 	int x = 0, y = 0;
 	HudFinalizePos(&g_memoryHudAbs, &g_memoryHudOffX, &g_memoryHudOffY,
 		g_memoryHudAlign, sw, sh, panelW, panelH, &x, &y);
-	const COLORREF accent = compact ? RGB(65, 225, 178) : RGB(104, 204, 236);
-	HudPanelShadow(x, y, panelW, panelH);
-	HudGlassBody(x, y, panelW, panelH);
-	HudSideAccent(x, y, panelH, accent, HudScalePx(3, sc));
-	HudCornerBrackets(x, y, panelW, panelH, HudScalePx(10, sc), accent, preview ? 210 : 120);
+	const COLORREF accent = rows[0].color;
+	skfinish::Plate(x, y, panelW, panelH, accent, preview ? 155 : compact ? 98 : 118);
 	int ty = y + pad;
 	if (!compact) {
-		const COLORREF rail[3] = { rows[0].base, rows[detailed ? 2 : 1].base, rows[detailed ? 5 : 2].base };
-		for (int i = 0; i < 3; ++i) {
-			SurfColor(GetRValue(rail[i]), GetGValue(rail[i]), GetBValue(rail[i]), 235);
-			SurfFill(x + panelW * i / 3, y, x + panelW * (i + 1) / 3, y + HudScalePx(2, sc));
-		}
-		SurfTextAt(font, x + pad, ty, RGB(184, 222, 232), UiText(UiId::MemoryHudCardTitle, L"MEMORY"));
-		const wchar_t* tag = UiText(UiId::MemoryHudBrand, L"Skeeto");
-		const int tagPad = HudScalePx(4, sc);
-		const int tagW = SurfTextWFont(font, tag) + tagPad * 2;
-		const int tagX = x + panelW - pad - tagW;
-		SurfColor(GetRValue(accent), GetGValue(accent), GetBValue(accent), 34);
-		SurfFill(tagX, ty - 1, x + panelW - pad, ty + mainPx + HudScalePx(2, sc));
-		SurfTextAt(font, tagX + tagPad, ty, RGB(132, 205, 224), tag);
+		SurfTextAt(font, x + pad, ty, RGB(255, 247, 229), title);
+		SurfTextAt(font, x + panelW - pad - SurfTextWFont(font, brand), ty, accent, brand);
 		ty += titleH;
 	}
 	for (int line = 0; line < lines; ++line) {
-		int tx = x + pad;
-		if (!compact) {
-			const COLORREF base = rows[left[line]].base;
-			SurfColor(GetRValue(base), GetGValue(base), GetBValue(base), 15);
-			SurfFill(tx - 2, ty, x + panelW - pad + 2, ty + rowH);
+		const int tx = x + pad;
+		if (!compact && (line & 1)) {
+			SurfColor(135, 197, 228, 16);
+			SurfFill(tx - 2, ty - 1, tx + inner + 2, ty + rowH - 1);
 		}
 		auto field = [&](int at, const wchar_t* label, const wchar_t* value,
 			COLORREF base, COLORREF color, bool single) {
-			SurfTextAt(font, at, ty, compact ? color : base, label);
+			SurfTextAt(font, at, ty, compact ? RGB(189, 211, 224) : base, label);
 			const int valueX = single ? x + panelW - pad - SurfTextWFont(font, value)
 				: at + SurfTextWFont(font, label) + gap;
 			SurfTextAt(font, valueX, ty, color, value);
 		};
-		const MemoryHudRow& first = rows[left[line]];
+		const MemoryHudRow& first = rows[line];
 		const MemoryHudRow* second = right[line] >= 0 ? &rows[right[line]] : nullptr;
 		const wchar_t* secondLabel = second ? second->label : first.secondLabel;
 		const wchar_t* secondValue = second ? second->value : first.secondValue;
@@ -546,6 +539,16 @@ void MemoryHudPaintLayout(int sw, int sh, bool preview, bool compact) {
 				second ? second->base : first.base, second ? second->color : first.color, false);
 		}
 		ty += rowH;
+		if (line == 0 && meterH) {
+			skfinish::Meter(tx, ty, inner, meterH, rows[0].load, accent);
+			// Actual cache warning and danger thresholds, not ornamental ticks.
+			SurfColor(4, 17, 28, 220);
+			for (int percent : {70, 90}) {
+				const int tick = tx + inner * percent / 100;
+				SurfFill(tick, ty, tick + 1, ty + meterH);
+			}
+			ty += meterGap;
+		}
 	}
 }
 

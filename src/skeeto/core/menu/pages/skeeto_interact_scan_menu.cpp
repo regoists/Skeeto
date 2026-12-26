@@ -272,20 +272,20 @@ bool ClientUxScanMenuKey(int digit) {
 			g_optClientCorpseDissolve = !g_optClientCorpseDissolve;
 			if (g_optClientCorpseDissolve && g_optClientNoCorpseSi) {
 				g_optClientNoCorpseSi = false;
-				ClientUxApplyNoCorpseCvars(true);
 				ClientUxDropNoCorpseKind(true);
 				if (!g_optClientNoCorpseCi) ClientUxReleaseNoCorpseTracks();
 			}
+			if (g_optClientNoCorpseCi || ClientUxCorpseLimitOwned()) ClientUxApplyNoCorpseCvars(true);
 			Log("menu: clientCorpseDissolveSi=%d", g_optClientCorpseDissolve ? 1 : 0);
 			break;
 		case DissolveMenuAction::ToggleCi:
 			g_optClientCorpseDissolveCi = !g_optClientCorpseDissolveCi;
 			if (g_optClientCorpseDissolveCi && g_optClientNoCorpseCi) {
 				g_optClientNoCorpseCi = false;
-				ClientUxApplyNoCorpseCvars(true);
 				ClientUxDropNoCorpseKind(false);
 				if (!g_optClientNoCorpseSi) ClientUxReleaseNoCorpseTracks();
 			}
+			if (g_optClientNoCorpseSi || ClientUxCorpseLimitOwned()) ClientUxApplyNoCorpseCvars(true);
 			Log("menu: clientCorpseDissolveCi=%d", g_optClientCorpseDissolveCi ? 1 : 0);
 			break;
 		case DissolveMenuAction::CycleType:

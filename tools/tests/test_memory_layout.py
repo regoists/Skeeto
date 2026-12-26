@@ -13,9 +13,10 @@ HARNESS = r'''
 #include <vector>
 #include <string>
 #include <cstdio>
-struct MemoryHudRow { const wchar_t* label; wchar_t value[128]; COLORREF base,color; const wchar_t* secondLabel; wchar_t secondValue[64]; };
+#include <algorithm>
+struct MemoryHudRow { const wchar_t* label; wchar_t value[128]; COLORREF base,color; const wchar_t* secondLabel; wchar_t secondValue[64]; float load=-1.f; };
 static int g_memoryHudScale=100,g_memoryHudLayoutFont=14,g_memoryHudAbs=0,g_memoryHudOffX=0,g_memoryHudOffY=0,g_memoryHudAlign=0;
-struct SurfOwnedHudFont {};
+struct SurfOwnedHudFont { int linePx=14; };
 static SurfOwnedHudFont memoryHudFontSlot;
 static bool detailed=true;
 namespace UiId { enum { MemoryHudCardTitle, MemoryHudBrand }; }
@@ -24,17 +25,21 @@ static int HudClampScale(int v) { return v; }
 static int HudScalePx(int v,int scale) { return v*scale/100; }
 static unsigned long HudAcquireLayoutFont(int,SurfOwnedHudFont&,int) { return 1; }
 static int SurfTextWFont(unsigned long,const wchar_t* text) { return (int)wcslen(text)*8; }
-static int panelWidth=0,panelHeight=0,shadows=0,accents=0,corners=0;
+static int panelWidth=0,panelHeight=0,plates=0,meters=0;
+static bool available=false;
 struct Draw { int x,y; std::wstring text; }; static std::vector<Draw> draws;
 static void SurfTextAt(unsigned long,int x,int y,COLORREF,const wchar_t* text) { draws.push_back({x,y,text}); }
 static void HudFinalizePos(int*,int*,int*,int,int,int,int w,int h,int* x,int* y) { panelWidth=w;panelHeight=h;*x=*y=0; }
-static void HudPanelShadow(int,int,int,int) { ++shadows; }
-static void HudGlassBody(int,int,int,int) {}
-static void HudSideAccent(int,int,int,COLORREF,int) { ++accents; }
-static void HudCornerBrackets(int,int,int,int,int,COLORREF,int) { ++corners; }
+namespace skfinish {
+static void Plate(int,int,int w,int h,COLORREF,int) { if(w==panelWidth&&h==panelHeight)++plates; }
+static void Meter(int x,int y,int w,int h,float fraction,COLORREF) {
+ if(x==8&&w==panelWidth-16&&y>8&&y+h<panelHeight-8&&fraction==1.f)++meters;
+}
+}
 static void SurfColor(int,int,int,int) {}
 static void SurfFill(int,int,int,int) {}
 static int MemoryHudBuildRows(MemoryHudRow (&rows)[7],bool) {
+ rows[0].load=available?1.f:-1.f;
  const wchar_t* labels[]={L"DC",L"锁定",L"AV",L"最大连续内存",L"实际占用",L"ENTS",L"CLR"};
  const wchar_t* values[]={L"2048/2048 MB",L"1999 MB",L"2223 MB",L"1875 MB",L"9999 MB",L"2048",L"1024 MB / 999999s"};
  for(int i=0;i<7;++i){rows[i].label=labels[i];wcscpy_s(rows[i].value,values[i]);rows[i].base=rows[i].color=RGB(1,2,3);}
@@ -46,10 +51,10 @@ static int MemoryHudBuildRows(MemoryHudRow (&rows)[7],bool) {
 '''
 FIXTURE = r'''
 int main(){
- for(int info=0;info<2;++info)for(int style=0;style<2;++style){
-  detailed=info!=0;draws.clear();shadows=accents=corners=0;
+ for(int info=0;info<2;++info)for(int style=0;style<2;++style)for(int data=0;data<2;++data){
+  available=data!=0;detailed=info!=0;draws.clear();plates=meters=0;
   MemoryHudPaintLayout(1920,1080,false,style!=0);
-  if(shadows!=1||accents!=1||corners!=1)return 1;
+  if(plates!=1||meters!=data)return 1;
   int brands=0;for(const auto& d:draws)if(d.text==L"Skeeto")++brands;
   if(brands!=(style==0?1:0))return 7;
   for(size_t i=0;i<draws.size();++i){

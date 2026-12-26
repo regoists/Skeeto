@@ -11,19 +11,25 @@ constexpr int NormalizeStyle(int style) { return style >= 0 && style <= kPrintSt
 constexpr int NextStyle(int style, int dir = 1) { return (NormalizeStyle(style) + dir + kPrintStyle + 1) % (kPrintStyle + 1); }
 
 inline void DrawPrint(int x, int y, int w, int h, float frac) {
-    SurfColor(16,15,12,108);
-    SurfFill(x-2,y-2,x+w+2,y+h+2);
-    SurfColor(255,239,208,62);
-    SurfFill(x,y,x+w,y+h);
-    const int fill = int(frac*w+.5f);
+    const int fill = int(frac * w + .5f);
+    const int edge = h >= 8 ? 2 : 1;
+    SurfColor(16, 15, 12, 108);
+    SurfFill(x - edge, y - edge, x + w + edge, y + h + edge);
+    SurfColor(255, 239, 208, 62);
+    SurfFill(x, y, x + w, y + h);
     if (fill > 0) {
-        SurfColor(255,239,208,255);
-        SurfFill(x,y,x+fill,y+h);
-        SurfColor(255,80,57,255);
-        SurfFill(x+fill-1,y-2,x+fill+1,y+h+2);
+        SurfColor(255, 239, 208, 255);
+        SurfFill(x, y, x + fill, y + h);
     }
-    SurfColor(16,15,12,148);
-    for (int i=1;i<4;++i) SurfFill(x+w*i/4,y,x+w*i/4+1,y+h);
+    SurfColor(16, 15, 12, 148);
+    for (int i = 1; i < 8; ++i) {
+        const int mark = x + w * i / 8;
+        SurfFill(mark, y + (i % 2 ? h * 2 / 3 : 0), mark + 1, y + h);
+    }
+    if (fill > 0) {
+        SurfColor(255, 80, 57, 255);
+        SurfFill(x + fill - edge, y - edge, x + fill + edge, y + h + edge);
+    }
 }
 
 struct Plate {

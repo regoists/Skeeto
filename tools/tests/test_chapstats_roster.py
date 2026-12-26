@@ -66,6 +66,12 @@ int HudReadEntityIntOr(void* entity, int offset, int fallback) {
 int TeamHudResolveAvatarProp(void*, int, const PlayerInfo* player) {
     return player->userid == 13 ? 3 : 2;
 }
+static bool useAlias = true;
+bool BotNameCopyForRole(int role, const PlayerInfo& pi, wchar_t* out, int cap) {
+    if (!useAlias || !pi.pad1[72] || role != 3) return false;
+    wcscpy_s(out, cap, L"Duplicate");
+    return true;
+}
 bool CkptReadZombieKills(void* entity, int* out) {
     if (!EntReadable(entity)) return false;
     memcpy(out, static_cast<Slot*>(entity)->kills, sizeof(slots[0].kills));
@@ -127,6 +133,10 @@ int main() {
     assert(ChapStatsUidIsSurvivor(11) && !ChapStatsUidIsSurvivor(14));
     assert(ChapStatsRecFor(999) == nullptr);
 
+    assert(!wcscmp(bot->display, L"Duplicate (2)"));
+    useAlias = false;
+    ChapStatsRefreshPlayers();
+    assert(!wcscmp(bot->display, L"Bot"));
     slots[3].kills[0] = 9;
     slots[3].kills[8] = 2;
     slots[4].kills[0] = 4;

@@ -27,8 +27,6 @@ void FxHpCsEnsure();
 bool FeedbackLocalSurvivorActive();
 bool HitModeSiAllowed();
 bool HitModeCiAllowed();
-bool DissCiWanted();
-void DissCiHurtNote(int idx, void* ent);
 void LocalPlayResetHpLives();
 bool NeedGunHitAttribution();
 

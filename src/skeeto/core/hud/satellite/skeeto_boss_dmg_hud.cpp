@@ -1,4 +1,6 @@
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "hud/shared/skeeto_hud_finish.h"
+#include "hud/shared/skeeto_hud_text_fit.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "bus/skeeto_host.h"
@@ -366,26 +368,24 @@ void BossDmgBoardPaint() {
 	if (count <= 0) return;
 
 	const int sc = g_bossDmgBoardHudScale;
-	const int fontPx = HudScalePx(g_bossDmgBoardHudFont, sc);
-	const unsigned long font = HudAcquireLayoutFont(fontPx, bossDmgBoardFontSlot, 750);
+	const unsigned long font = HudAcquireLayoutFont(HudScalePx(g_bossDmgBoardHudFont, sc), bossDmgBoardFontSlot, 750);
 	if (!font) return;
+	const int fontPx = bossDmgBoardFontSlot.linePx;
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh)) return;
 
 	const int padX = HudScalePx(12, sc), padY = HudScalePx(8, sc);
-	const int textW = HudScalePx(280, sc);
+	const int textW = (std::max)(HudScalePx(280, sc), 12 * fontPx);
 	const int titleH = fontPx + HudScalePx(5, sc);
-	const int rowH = fontPx + HudScalePx(8, sc);
-	const int barH = HudScalePx(2, sc) > 1 ? HudScalePx(2, sc) : 1;
+	const int rowH = fontPx + HudScalePx(12, sc);
+	const int barH = HudScalePx(3, sc);
 	const int panelW = padX * 2 + textW;
 	const int panelH = padY * 2 + titleH + HudScalePx(4, sc) + count * rowH;
 	int x = 0, y = 0;
 	HudFinalizePos(&g_bossDmgBoardHudAbs, &g_bossDmgBoardHudOffX, &g_bossDmgBoardHudOffY,
 		g_bossDmgBoardHudAlign, sw, sh, panelW, panelH, &x, &y);
 	const COLORREF accent = tank ? RGB(255, 158, 72) : RGB(255, 120, 190);
-	HudPanelShadow(x, y, panelW, panelH);
-	HudGlassBody(x, y, panelW, panelH);
-	HudCornerBrackets(x, y, panelW, panelH, 9, accent, preview ? 200 : 150);
+	skfinish::Plate(x, y, panelW, panelH, accent, 106);
 	const int tx = x + padX;
 	int ty = y + padY;
 	SurfTextAt(font, tx, ty, tank ? RGB(255, 207, 151) : RGB(255, 170, 214),
@@ -393,31 +393,27 @@ void BossDmgBoardPaint() {
 			: UiText(UiId::BossDmgBoardTitleWitch, L"Witch 伤害榜"));
 	ty += titleH + HudScalePx(4, sc);
 	const int topDmg = rows[0].damage > 0 ? rows[0].damage : 1;
+	const int lane = (std::max)(skfinish::DigitsWidth(fontPx, L"88"), SurfTextWFont(font, L"88")) + HudScalePx(8, sc);
 	for (int i = 0; i < count; ++i) {
 		wchar_t dmg[16]{};
 		swprintf_s(dmg, _countof(dmg), L"%d", rows[i].damage);
-		const int dmgW = SurfTextWFont(font, dmg);
-		wchar_t name[40]{};
-		auto formatName = [&](const wchar_t* src) {
-			swprintf_s(name, _countof(name), L"%d. %s", i + 1, src);
-		};
-		wchar_t shortName[32]{};
-		wcsncpy_s(shortName, rows[i].name, _TRUNCATE);
-		formatName(shortName);
-		const int maxNameW = textW - dmgW - HudScalePx(10, sc);
-		while (wcslen(shortName) > 2 && SurfTextWFont(font, name) > maxNameW) {
-			shortName[wcslen(shortName) - 1] = 0;
-			formatName(shortName);
-		}
-		const COLORREF col = rows[i].local ? RGB(255, 214, 96) : RGB(242, 244, 248);
-		SurfTextAt(font, tx, ty, col, name);
-		SurfTextAt(font, tx + textW - dmgW, ty, col, dmg);
+		const int digitW = skfinish::DigitsWidth(fontPx, dmg);
+		const int dmgW = (std::max)(digitW, SurfTextWFont(font, dmg));
+		wchar_t rank[8]{}, name[32]{};
+		swprintf_s(rank, L"%02d", i + 1);
+		wcsncpy_s(name, rows[i].name, _TRUNCATE);
+		const int budget = textW - lane - dmgW - HudScalePx(10, sc);
+		hud_text::FitText(name, budget, [font](const wchar_t* text) { return SurfTextWFont(font, text); });
+		const COLORREF ink = rows[i].local ? RGB(255, 222, 133) : RGB(243, 242, 234);
+		const COLORREF bar = rows[i].local ? RGB(255, 193, 84) : RGB(93, 211, 222);
+		const COLORREF place = i == 0 ? accent : RGB(167, 188, 203);
+		if (!skfinish::Digits(tx, ty, fontPx, place, rank))
+			SurfTextAt(font, tx, ty, place, rank);
+		SurfTextAt(font, tx + lane, ty, ink, name);
+		if (!skfinish::Digits(tx + textW - digitW, ty, fontPx, ink, dmg))
+			SurfTextAt(font, tx + textW - SurfTextWFont(font, dmg), ty, ink, dmg);
 		const int barY = ty + fontPx + HudScalePx(3, sc);
-		const int barW = (int)((long long)textW * rows[i].damage / topDmg);
-		if (barW > 0) {
-			SurfColor(GetRValue(accent), GetGValue(accent), GetBValue(accent), rows[i].local ? 200 : 140);
-			SurfFill(tx, barY, tx + barW, barY + barH);
-		}
+		skfinish::Meter(tx + lane, barY, textW - lane, barH, float(rows[i].damage) / topDmg, bar);
 		ty += rowH;
 	}
 }

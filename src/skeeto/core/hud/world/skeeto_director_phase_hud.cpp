@@ -6,10 +6,12 @@
 #include "bus/skeeto_proxy_bridge.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "hud/shared/skeeto_hud_finish.h"
 #include "bus/skeeto_host.h"
 #include "shared/skeeto_runtime.h"
 #include "shared/skeeto_ui_text.h"
 #include "menu/shell/skeeto_menu_pages.h"
+#include <algorithm>
 #include <Windows.h>
 #include <atomic>
 #include <cstdio>
@@ -130,25 +132,23 @@ void DirectorPhaseHudPaint() {
 	const int sc = g_dirPhaseHudScale;
 	const int textW = SurfTextWFont(g_dirPhaseFontId, text);
 	const int textH = g_dirPhaseFontTall + 2;
-	const int wing = HudScalePx(10, sc);
-	const int padX = HudScalePx(18, sc);
-	const int padY = HudScalePx(8, sc);
-	const int panelW = textW + padX * 2 + wing * 2;
+	const int padX = HudScalePx(12, sc), padY = HudScalePx(7, sc);
+	const int step = HudScalePx(5, sc), column = HudScalePx(3, sc);
+	const int panelW = textW + padX * 3 + 5 * step;
 	const int panelH = textH + padY * 2;
 	int x = 0, y = 0;
 	HudFinalizePos(&g_dirPhaseHudAbs, &g_dirPhaseHudOffX, &g_dirPhaseHudOffY,
 		g_dirPhaseHudAlign, sw, sh, panelW, panelH, &x, &y);
-	const int r = GetRValue(accent), g = GetGValue(accent), b = GetBValue(accent);
-	HudPanelShadow(x, y, panelW, panelH);
-	SurfColor(7, 11, 18, alpha * 118 / 255);
-	SurfFill(x + wing, y, x + panelW - wing, y + panelH);
-	SurfColor(r, g, b, alpha * 210 / 255);
-	SurfFill(x, y + panelH / 2 - 2, x + wing + 4, y + panelH / 2 + 2);
-	SurfFill(x + panelW - wing - 4, y + panelH / 2 - 2, x + panelW, y + panelH / 2 + 2);
-	SurfFill(x + wing, y + panelH - 3, x + panelW - wing, y + panelH);
-	HudCornerBrackets(x + wing, y, panelW - wing * 2, panelH, HudScalePx(8, sc), accent, alpha * 135 / 255);
-	SurfTextAt(g_dirPhaseFontId, x + (panelW - textW) / 2, y + padY,
-		RGB(240, 246, 250), text);
+	skfinish::Plate(x, y, panelW, panelH, accent, alpha * 102 / 255);
+	// A distinct silhouette shows build-up, peak, fade and rest without relying on color.
+	constexpr int envelope[4][5] = { {2, 4, 6, 8, 10}, {8, 10, 9, 10, 8}, {10, 8, 6, 4, 2}, {2, 3, 2, 3, 2} };
+	const int bottom = y + padY + textH;
+	SurfColor(GetRValue(accent), GetGValue(accent), GetBValue(accent), alpha);
+	for (int i = 0; i < 5; ++i) {
+		const int left = x + padX + i * step;
+		SurfFill(left, bottom - (envelope[state][i] * textH + 5) / 10, left + column, bottom);
+	}
+	SurfTextAt(g_dirPhaseFontId, x + panelW - padX - textW, y + padY, RGB(244, 242, 234), text);
 }
 
 bool DirectorTempoRead(int* outTempo) {

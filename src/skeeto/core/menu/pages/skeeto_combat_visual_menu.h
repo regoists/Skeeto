@@ -48,7 +48,7 @@ struct CombatVisualMenuItem {
 inline constexpr CombatVisualMenuItem kCombatVisualMenuItems[] = {
 	{UiId::CampaignOutlineEntry, L"[1] 战役危险描边 【进入设置】", UiId{}, L"", UiId{}, L"", CombatVisualMenuAction::OpenCampaignOutline, kMenuPageCampaignOutline},
 	{UiId::Text_2e52ac0c, L"[2] 关闭特感布偶/尸体 %s", UiId::Text_64defcc3, L"    特感/Tank 死亡后不产生任何渐隐的布偶效果，杀怪体验更清爽。Skeeto 的此功能不依赖 -lv 启动项。", UiId{}, L"", CombatVisualMenuAction::ToggleNoCorpseSi, -1},
-	{UiId::Text_cf0f9d87, L"[3] 关闭普感布偶/尸体 %s", UiId::Text_66afe91b, L"    普感/Witch 死亡后不产生任何渐隐的布偶效果；用 zombie_death 精确处理，与粒子消散互斥。不依赖 -lv。", UiId{}, L"", CombatVisualMenuAction::ToggleNoCorpseCi, -1},
+	{UiId::Text_cf0f9d87, L"[3] 关闭普感布偶/尸体 %s", UiId::Text_66afe91b, L"    清理普感和 Witch 死后的布偶，与普感粒子消散互斥。不依赖 -lv。", UiId{}, L"", CombatVisualMenuAction::ToggleNoCorpseCi, -1},
 	{UiId::Text_bc8f7842, L"[4] 描边颜色与渲染 【进入设置】", UiId::Text_0c2d6649, L"    分别设置八名角色的原版队友描边颜色，并可启用常驻显示", UiId{}, L"", CombatVisualMenuAction::OpenSurvivorGlow, kMenuPageSurvivorGlow},
 	{UiId::Text_12c753c0, L"[5] 聚光灯夜视 【进入设置】 %s", UiId::Text_c6035f8f, L"    在玩家周围生成柔和动态光源，照亮附近黑暗区域", UiId::Text_a495bd8e, L"    现版本采用全向动态光源实现，动态光源的性能不好，只建议高配电脑使用此选项。", CombatVisualMenuAction::OpenSpotlight, kMenuPageSpotlightVision},
 	{UiId::Text_5e4f927c, L"[6] 强制 Cvar 修改 【进入设置】", UiId::Text_cbc7ff8c, L"    仅在子菜单中启用的项目写入对应客户端 Cvar；默认全部关闭。", UiId{}, L"", CombatVisualMenuAction::OpenForceCvar, kMenuPageForceCvar},

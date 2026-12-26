@@ -58,9 +58,15 @@ static bool KillFeedCs2DrawMat(const char* path, int x, int y, int w, int h, uns
 	return SurfDrawTexturedUv(x, y, x + w, y + h, id, 0.f, 0.f, 1.f, 1.f);
 }
 
-static void KillFeedDrawHeadshotBadge(int x, int y, int size, unsigned tint, int alpha, int sc) {
-	if (!KillFeedCs2DrawMat("l4n_cs2killfeed/killfeed/headshot", x, y, size, size, tint, alpha))
-		KillFeedDrawHs(x + size / 2, y + size / 2, alpha, sc);
+static void KillFeedDrawHeadshotBadge(int x, int y, int size, unsigned tint, int alpha, int /*sc*/) {
+	if (KillFeedCs2DrawMat("l4n_cs2killfeed/killfeed/headshot", x, y, size, size, tint, alpha)) return;
+	int r, g, b, a;
+	kfcs2::FillRgb(tint, alpha, &r, &g, &b, &a);
+	if (!skfinish::Icon(skfinish::Mark::Headshot, x, y, size, RGB(r,g,b), a)) {
+		const int cx = x + size/2, cy = y + size/2;
+		KillFeedCs2Fill(x, cy-1, x+size, cy+1, r, g, b, a);
+		KillFeedCs2Fill(cx-1, y, cx+1, y+size, r, g, b, a);
+	}
 }
 
 static bool KillFeedCs2DrawMatUv(const char* path, int x, int y, int w, int h,

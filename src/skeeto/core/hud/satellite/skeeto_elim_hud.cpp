@@ -1,3 +1,5 @@
+#include "hud/shared/skeeto_hud_finish.h"
+#include <algorithm>
 #include "settings/skeeto_hud_gate_settings.h"
 #include "hud/satellite/skeeto_elim_hud.h"
 #include "hud/satellite/skeeto_instrument_skin.h"
@@ -83,10 +85,6 @@ void ElimCkptPaintPump() {
 
 static SurfOwnedHudFont hudLayoutFontSlot;
 static SurfOwnedHudFont hudLayoutSubFontSlot;
-static SurfOwnedHudFont speedLayoutSubFontSlot;
-static SurfOwnedHudFont timerLayoutSubFontSlot;
-static SurfOwnedHudFont speedLayoutFontSlot;
-static SurfOwnedHudFont timerLayoutFontSlot;
 
 static DWORD g_roundT0 = 0;
 static bool g_roundTiming = false;
@@ -360,9 +358,6 @@ void ElimPaintHud() {
 	const wchar_t* tag = UiHudLanguage(g_elimLang) ? L"战斗" : L"COMBAT";
 	const int titleW = SurfTextWFont(layoutFont, title);
 	const int tagW = layoutSub ? SurfTextWFont(layoutSub, tag) : 0;
-	const int lh = layoutPx + HudScalePx(3, sc);
-	const int titleH = lh + HudScalePx(2, sc);
-	const int gap = HudScalePx(14, sc);
 	if (g_elimTexture) {
 		using namespace instrument;
 		const int rowH = layoutPx + HudScalePx(5, sc);
@@ -391,42 +386,47 @@ void ElimPaintHud() {
 			return;
 		}
 	}
-	const int padX = HudScalePx(12, sc);
-	const int padY = HudScalePx(10, sc);
-	int inner = labW + gap + valW;
-	if (titleW + tagW + HudScalePx(12, sc) > inner) inner = titleW + tagW + HudScalePx(12, sc);
-	if (inner < HudScalePx(80, sc)) inner = HudScalePx(80, sc);
+	// Keep labels on the player's font. The counter column accepts both
+	// tabular scores and localized abbreviations rendered by ISurface.
+	const int digitH = (std::max)(kSurfOwnedFontMinPx, g_hudFontTall * 9 / 10);
+	const int lh = (std::max)(layoutPx, g_hudFontTall) + HudScalePx(6, sc);
+	const int titleH = (std::max)(lh, layoutSubPx + HudScalePx(4, sc));
+	const int padX = HudScalePx(13, sc);
+	const int padY = HudScalePx(7, sc);
+	const int tab = HudScalePx(10, sc);
+	int scoreWidths[kElimLineCount]{}, fallbackWidths[kElimLineCount]{};
+	valW = (std::max)(valW, skfinish::DigitsWidth(digitH, L"000"));
+	for (int i = 0; i < nLines; ++i) {
+		labW = (std::max)(labW, SurfTextWFont(g_hudFont, ElimLabel(ids[i])));
+		scoreWidths[i] = skfinish::DigitsWidth(digitH, vals[i]);
+		fallbackWidths[i] = SurfTextWFont(g_hudFont, vals[i]);
+		valW = (std::max)({valW, scoreWidths[i], fallbackWidths[i]});
+	}
+	const int inner = (std::max)(labW + tab + valW, (std::max)(titleW, SurfTextWFont(g_hudFont, title)) + tagW)
+		+ HudScalePx(18, sc);
 	const int panelW = padX * 2 + inner;
-	const int panelH =
-		padY * 2 + titleH + HudScalePx(6, sc) + (nLines > 0 ? nLines * lh : 0) + HudScalePx(4, sc);
-
+	const int panelH = padY * 2 + titleH + nLines * lh;
 	int x = 0, y = 0;
 	HudFinalizePos(&g_elimAbs, &g_elimOffX, &g_elimOffY, g_elimAlign, sw, sh, panelW, panelH, &x, &y);
-
-	const COLORREF accent = RGB(255, 118, 88);
-	HudPanelShadow(x, y, panelW, panelH);
-	HudGlassBody(x, y, panelW, panelH);
-	HudTopAccent(x, y, panelW, accent, 3);
-	HudCornerBrackets(x, y, panelW, panelH, HudScalePx(10, sc), accent, preview ? 200 : 120);
-
-	const int tx = x + padX;
-	int ty = y + padY + HudScalePx(4, sc);
-	SurfTextAt(g_hudFont, tx, ty, RGB(255, 236, 214), title);
-	if (g_hudSubFont && tagW > 0)
-		HudTagPill(x + panelW - padX - tagW - HudScalePx(8, sc), ty + 1, g_hudSubFont, tag,
-			RGB(255, 220, 196), RGB(255, 118, 88));
-	ty += titleH + HudScalePx(2, sc);
-	SurfColor(255, 255, 255, 36);
-	SurfFill(tx, ty, x + panelW - padX, ty + 1);
-	ty += HudScalePx(4, sc);
-	for (int i = 0; i < nLines; ++i) {
+	const int tx = x + padX, right = tx + inner;
+	const COLORREF accent = RGB(255, 176, 108);
+	skfinish::Plate(x, y, panelW, panelH, accent, preview ? 160 : 115);
+	int ty = y + padY;
+	SurfTextAt(g_hudFont, tx, ty + (titleH - g_hudFontTall) / 2, RGB(255, 248, 231), title);
+	if (layoutSub)
+		SurfTextAt(layoutSub, right - tagW, ty + (titleH - layoutSubPx) / 2, accent, tag);
+	ty += titleH;
+	for (int i = 0; i < nLines; ++i, ty += lh) {
 		const COLORREF lc = ElimLineColor(ids[i]);
-		SurfColor(GetRValue(lc), GetGValue(lc), GetBValue(lc), 220);
-		SurfFill(tx, ty + HudScalePx(4, sc), tx + HudScalePx(4, sc), ty + lh - HudScalePx(2, sc));
-		SurfTextAt(g_hudFont, tx + HudScalePx(10, sc), ty, RGB(206, 206, 200), ElimLabel(ids[i]));
-		const int vw = SurfTextWFont(g_hudFont, vals[i]);
-		SurfTextAt(g_hudFont, x + panelW - padX - vw, ty, lc, vals[i]);
-		ty += lh;
+		const int cy = ty + lh / 2;
+		const int mark = HudScalePx(4, sc);
+		SurfColor(GetRValue(lc), GetGValue(lc), GetBValue(lc), 224);
+		SurfFill(tx, cy - mark / 2, tx + mark, cy - mark / 2 + mark);
+		SurfColor(GetRValue(lc), GetGValue(lc), GetBValue(lc), 24);
+		SurfFill(right - valW - mark, ty + 1, right + mark, ty + lh - 1);
+		SurfTextAt(g_hudFont, tx + tab, cy - g_hudFontTall / 2, RGB(207, 222, 233), ElimLabel(ids[i]));
+		if (!skfinish::Digits(right - scoreWidths[i], cy - digitH / 2, digitH, lc, vals[i]))
+			SurfTextAt(g_hudFont, right - fallbackWidths[i], cy - g_hudFontTall / 2, lc, vals[i]);
 	}
 }
 
@@ -479,52 +479,41 @@ void SpeedPaintHud() {
 		}
 	}
 
-	const int layoutMainPx = HudScalePx(g_speedLayoutFont, sc);
-	const int layoutSubPx = HudScalePx(20, sc);
-	unsigned long layoutMainFont =
-		HudAcquireLayoutFont(layoutMainPx, speedLayoutFontSlot, 800);
-	unsigned long layoutSubFont =
-		HudAcquireLayoutFont(layoutSubPx, speedLayoutSubFontSlot, 650);
-	int layoutNumW = layoutMainFont ? SurfTextWFont(layoutMainFont, num) : numW;
-	int layoutUnitW = layoutSubFont ? SurfTextWFont(layoutSubFont, unit) : 0;
-	int layoutLabW = layoutSubFont ? SurfTextWFont(layoutSubFont, lab) : 32;
-	const int layoutNumH = layoutMainPx + 2;
-	const int layoutLabH = layoutSubPx + 2;
-
-	const int padX = HudScalePx(14, sc);
-	const int padY = HudScalePx(10, sc);
-	const int barH = HudScalePx(6, sc);
-	int inner = layoutNumW + layoutUnitW + HudScalePx(4, sc);
-	if (layoutLabW > inner) inner = layoutLabW;
-	if (inner < HudScalePx(96, sc)) inner = HudScalePx(96, sc);
+	const int padX = HudScalePx(12, sc), padY = HudScalePx(7, sc);
+	const int digitH = g_speedFontTall;
+	const int digitW = skfinish::DigitsWidth(digitH, num);
+	const int labelW = (std::max)(labW, unitW);
+	const int readoutW = (std::max)({digitW, numW, skfinish::DigitsWidth(digitH, L"000"),
+		skfinish::DigitsWidth(HudScalePx(g_speedLayoutFont, sc), L"000")});
+	const int coreH = (std::max)({labH * 2, numH, HudScalePx(g_speedLayoutFont, sc)});
+	const int inner = (std::max)(HudScalePx(108, sc), labelW + padX + readoutW);
 	const int panelW = padX * 2 + inner;
-	const int panelH = padY * 2 + layoutLabH + layoutNumH + HudScalePx(10, sc) + barH + HudScalePx(4, sc);
-
+	const int panelH = padY * 2 + coreH + HudScalePx(11, sc);
 	int x = 0, y = 0;
 	HudFinalizePos(&g_speedAbs, &g_speedOffX, &g_speedOffY, g_speedAlign, sw, sh, panelW, panelH, &x, &y);
-	const COLORREF accent = RGB(255, 186, 72);
-	HudPanelShadow(x, y, panelW, panelH);
-	HudGlassBody(x, y, panelW, panelH);
-	HudTopAccent(x, y, panelW, accent, 2);
-	HudCornerBrackets(x, y, panelW, panelH, HudScalePx(9, sc), accent, preview ? 190 : 110);
-
-	const int tx = x + padX;
-	int ty = y + padY + 2;
-	if (g_hudSubFont) SurfTextAt(g_hudSubFont, tx, ty, RGB(255, 210, 150), lab);
-	ty += layoutLabH;
-	const int nx = x + panelW - padX - numW - unitW;
-	SurfTextAt(g_speedFontId, nx, ty, numCol, num);
-	if (g_hudSubFont && unitW > 0) {
-		const int uy = ty + (numH - g_hudSubFontTall);
-		SurfTextAt(g_hudSubFont, nx + numW + 2, uy > ty ? uy : ty, RGB(200, 180, 150), unit);
+	const COLORREF accent = spd < 180 ? RGB(97, 217, 237) : numCol;
+	skfinish::Plate(x, y, panelW, panelH, accent, preview ? 155 : 105);
+	const int tx = x + padX, cy = y + padY + coreH / 2;
+	if (g_hudSubFont) {
+		SurfTextAt(g_hudSubFont, tx, cy - labH, RGB(214, 232, 244), lab);
+		SurfTextAt(g_hudSubFont, tx, cy, accent, unit + 1);
 	}
-	ty += numH + 6;
-	const int barW = inner;
-	const int pct = spd * 100 / 400;
-	HudSegGauge(tx, ty, barW, barH, pct, numCol, 10);
-	if (preview) {
-		SurfColor(255, 186, 72, 170);
-		SurfOutline(x, y, x + panelW, y + panelH);
+	if (!skfinish::Digits(tx + inner - digitW, cy - digitH / 2, digitH, numCol, num))
+		SurfTextAt(g_speedFontId, tx + inner - numW, cy - numH / 2, numCol, num);
+
+	// Sixteen 25 u/s steps. Only the illuminated edge follows velocity.
+	const int base = y + panelH - padY;
+	const int gap = (std::max)(1, HudScalePx(2, sc));
+	for (int i = 0; i < 16; ++i) {
+		const int left = tx + inner * i / 16, right = tx + inner * (i + 1) / 16 - gap;
+		const int rise = HudScalePx(3, sc) + HudScalePx(6, sc) * i / 15;
+		const int live = (std::clamp)(spd - 25 * i, 0, 25);
+		SurfColor(145, 191, 212, 68);
+		SurfFill(left, base - rise, right, base);
+		if (live) {
+			SurfColor(GetRValue(accent), GetGValue(accent), GetBValue(accent), 235);
+			SurfFill(left, base - rise, left + (live * (right - left) + 24) / 25, base);
+		}
 	}
 }
 
@@ -585,54 +574,42 @@ void TimerPaintHud() {
 		}
 	}
 
-	const int layoutMainPx = HudScalePx(g_timerLayoutFont, sc);
-	const int layoutSubPx = HudScalePx(20, sc);
-	unsigned long layoutMainFont =
-		HudAcquireLayoutFont(layoutMainPx, timerLayoutFontSlot, 800);
-	unsigned long layoutSubFont =
-		HudAcquireLayoutFont(layoutSubPx, timerLayoutSubFontSlot, 650);
-	int layoutNumW = layoutMainFont ? SurfTextWFont(layoutMainFont, num) : numW;
-	int layoutLabW = layoutSubFont ? SurfTextWFont(layoutSubFont, lab) : 48;
-	const int layoutNumH = layoutMainPx + 2;
-	const int layoutLabH = layoutSubPx + 2;
-
-	const int padX = HudScalePx(14, sc);
-	const int padY = HudScalePx(10, sc);
-	const int barH = 4;
-	int inner = layoutNumW;
-	if (layoutLabW > inner) inner = layoutLabW;
-	if (inner < HudScalePx(104, sc)) inner = HudScalePx(104, sc);
+	const int padX = HudScalePx(13, sc), padY = HudScalePx(8, sc);
+	const int digitH = g_timerFontTall;
+	const int digitW = skfinish::DigitsWidth(digitH, num);
+	const int numBoxH = (std::max)(numH, HudScalePx(g_timerLayoutFont, sc));
+	const int gap = HudScalePx(5, sc);
+	const int trackH = HudScalePx(3, sc);
+	const int inner = (std::max)({HudScalePx(112, sc), numW, digitW, labW + padX + gap,
+		skfinish::DigitsWidth(HudScalePx(g_timerLayoutFont, sc), num)});
 	const int panelW = padX * 2 + inner;
-	const int panelH = padY * 2 + layoutLabH + layoutNumH + HudScalePx(8, sc) + barH + HudScalePx(2, sc);
-
+	const int panelH = padY * 2 + labH + gap * 2 + numBoxH + trackH;
 	int x = 0, y = 0;
 	HudFinalizePos(&g_timerAbs, &g_timerOffX, &g_timerOffY, g_timerAlign, sw, sh, panelW, panelH, &x, &y);
-	const COLORREF accent = RGB(120, 230, 150);
-	const bool running = g_roundTiming;
-	HudPanelShadow(x, y, panelW, panelH);
-	HudGlassBody(x, y, panelW, panelH);
-	HudSideAccent(x, y, panelH, accent, 3);
-	HudCornerBrackets(x, y, panelW, panelH, 8, accent, preview ? 180 : 100);
-
-	const int tx = x + padX + 5;
-	int ty = y + padY;
-	if (g_hudSubFont) {
-		const bool blink = running && ((GetTickCount() / 500) & 1);
-		if (running) {
-			SurfColor(120, 230, 150, blink ? 240 : 80);
-			SurfFill(tx - 8, ty + 4, tx - 4, ty + 8);
-		}
-		SurfTextAt(g_hudSubFont, tx, ty, RGB(176, 230, 190), lab);
+	const COLORREF accent = g_roundTiming ? RGB(104, 240, 192) : RGB(255, 191, 100);
+	const COLORREF white = RGB(255, 250, 231);
+	skfinish::Plate(x, y, panelW, panelH, accent, preview ? 155 : 105);
+	const int tx = x + padX, ty = y + padY;
+	if (g_hudSubFont)
+		SurfTextAt(g_hudSubFont, tx, ty, RGB(208, 227, 240), lab);
+	const int light = HudScalePx(8, sc);
+	const int bx = tx + inner - light, by = ty + (labH - light) / 2;
+	if (g_roundTiming) {
+		SurfColor(104, 240, 192, 125 + (int)(ms % 1000) * 120 / 1000);
+		SurfFill(bx, by, bx + light, by + light);
+	} else {
+		SurfColor(255, 191, 100, 232);
+		SurfFill(bx, by, bx + trackH, by + light);
+		SurfFill(bx + light - trackH, by, bx + light, by + light);
 	}
-	ty += layoutLabH;
-	const int nx = x + panelW - padX - numW;
-	SurfTextAt(g_timerFontId, nx, ty, RGB(230, 255, 236), num);
-	ty += numH + 4;
-	const int barW = inner;
-	const int pct = (totalSec % 60) * 100 / 59;
-	HudSegGauge(tx, ty, barW, barH, pct, accent, 12);
-	if (preview) {
-		SurfColor(120, 230, 150, 170);
-		SurfOutline(x, y, x + panelW, y + panelH);
+	const int cy = ty + labH + gap + numBoxH / 2;
+	if (!skfinish::Digits(tx + (inner - digitW) / 2, cy - digitH / 2, digitH, white, num))
+		SurfTextAt(g_timerFontId, tx + (inner - numW) / 2, cy - numH / 2, white, num);
+	const int lineY = y + panelH - padY - trackH;
+	skfinish::Meter(tx, lineY, inner, trackH, (ms % 60000) / 60000.f, accent);
+	SurfColor(5, 16, 27, 210);
+	for (int i = 1; i < 12; ++i) {
+		const int tick = tx + i * inner / 12;
+		SurfFill(tick, lineY, tick + 1, lineY + trackH);
 	}
 }

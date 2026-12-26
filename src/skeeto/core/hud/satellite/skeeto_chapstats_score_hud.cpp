@@ -1,3 +1,5 @@
+#include "hud/shared/skeeto_hud_finish.h"
+#include <algorithm>
 #include "hud/satellite/skeeto_chapstats_score_hud.h"
 #include "shared/skeeto_animation_clock.h"
 
@@ -8,11 +10,11 @@
 #include "chapstats/skeeto_chapstats_panel.h"
 #include "settings/skeeto_chapstats_settings.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
-#include "killfeed/skeeto_killfeed_mod_externs.h"
-#include "killfeed/skeeto_killfeed_types.h"
+#include "bus/skeeto_host.h"
+#include "shared/skeeto_ui_text.h"
+#include "settings/skeeto_hud_gate_settings.h"
 #include "menu/shell/skeeto_menu_pages.h"
 
-#include <algorithm>
 #include <cwchar>
 
 // Score-change HUD has its own scale; keep its cache separate so opening it
@@ -21,8 +23,8 @@ static unsigned long g_csScoreFontNum = 0, g_csScoreFontSmall = 0;
 static int g_csScorePxNum = 0, g_csScorePxSmall = 0, g_csScoreFontEpoch = -1;
 
 static bool ChapStatsScoreHudEnsureFonts(int sc) {
-	const int pxN = HudScalePxPanel(16, sc, g_chapStatsSettings.resScale);
-	const int pxS = HudScalePxPanel(12, sc, g_chapStatsSettings.resScale);
+	const int pxN = (std::max)(kSurfOwnedFontMinPx, HudScalePxPanel(16, sc, g_chapStatsSettings.resScale));
+	const int pxS = (std::max)(kSurfOwnedFontMinPx, HudScalePxPanel(12, sc, g_chapStatsSettings.resScale));
 	if (g_csScoreFontNum && g_csScoreFontSmall && g_csScoreFontEpoch == SurfUiFontEpoch()) {
 		if (g_csScorePxNum == pxN && g_csScorePxSmall == pxS) return true;
 	}
@@ -123,7 +125,6 @@ static void ChapStatsScoreToastColor(int kind, int* r, int* g, int* b) {
 }
 
 // Game/Paint thread only. Event path supplies bounded score deltas.
-// Match kill-feed non-local rows: soft glass body, no opaque backdrop, no left color bar.
 bool ChapStatsScoreHudNudgeScreen(int dx, int dy) {
 	if (!dx && !dy) return false;
 	int sw = 0, sh = 0;
@@ -187,15 +188,20 @@ void ChapStatsScoreHudPaint() {
 			break;
 		}
 	}
-	const int alpha = 230;
 	const int totalY = y;
-	KillFeedDrawGlass(x, totalY, panelW, totalH, alpha * 148 / 255);
+	const COLORREF amber = RGB(255, 201, 107);
+	skfinish::Plate(x, totalY, panelW, totalH, amber, preview ? 158 : 124);
 	TbText(g_csScoreFontSmall, x + U(14), totalY + totalH / 2, g_csScorePxSmall,
-		RGB(231, 235, 244), UiText(UiId::ChapStatsScoreTotal, L"本章总分"));
-	wchar_t totalText[32]{};
-	ChapStatsFormatScore(totalText, 32, total);
-	TbTextRight(g_csScoreFontNum, x + panelW - U(14), totalY + totalH / 2, g_csScorePxNum,
-		RGB(255, 207, 105), totalText);
+		RGB(231, 240, 247), UiText(UiId::ChapStatsScoreTotal, L"本章总分"));
+	auto score = [&](int end, int center, int height, COLORREF ink, int alpha, int points, bool delta) {
+		wchar_t text[32]{};
+		ChapStatsFormatScore(text, 32, points, delta);
+		height = (std::max)(kSurfOwnedFontMinPx, height);
+		const int width = skfinish::DigitsWidth(height, text);
+		if (!skfinish::Digits(end - width, center - height / 2, height, ink, text, alpha))
+			TbTextRight(g_csScoreFontNum, end, center, g_csScorePxNum, ink, text);
+	};
+	score(x + panelW - U(14), totalY + totalH / 2, U(22), amber, 255, total, false);
 	const int toastCount = ChapStatsScoreToastCount();
 	const int show = toastCount < 4 ? toastCount : 4;
 	for (int row = 0; row < show; ++row) {
@@ -212,13 +218,13 @@ void ChapStatsScoreHudPaint() {
 		const int slide = age < 140 ? U(12) * (140 - (int)age) / 140 : 0;
 		const int rx = x + slide;
 		const int ry = totalY + totalH + gap + row * (rowH + gap);
-		KillFeedDrawGlass(rx, ry, panelW, rowH, fade * 148 / 255);
+		const COLORREF tone = RGB(cr, cg, cb);
+		const int inset = U(8);
+		skfinish::Plate(rx + inset, ry, panelW - inset, rowH, tone, fade * 97 / 255);
+		const int labelX = rx + inset + U(12);
 		wchar_t label[64]{};
-		TbText(g_csScoreFontSmall, rx + U(14), ry + rowH / 2, g_csScorePxSmall,
-			RGB(235, 238, 246), ChapStatsScoreToastLabel(toast, label, 64));
-		wchar_t deltaText[32]{};
-		ChapStatsFormatScore(deltaText, 32, toast.delta, true);
-		TbTextRight(g_csScoreFontNum, rx + panelW - U(14), ry + rowH / 2, g_csScorePxNum,
-			RGB(cr, cg, cb), deltaText);
+		TbText(g_csScoreFontSmall, labelX, ry + rowH / 2, g_csScorePxSmall,
+			RGB(217, 230, 241), ChapStatsScoreToastLabel(toast, label, 64));
+		score(rx + panelW - U(14), ry + rowH / 2, U(16), tone, fade, toast.delta, true);
 	}
 }

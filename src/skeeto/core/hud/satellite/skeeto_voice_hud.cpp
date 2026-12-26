@@ -1,3 +1,5 @@
+#include "hud/shared/skeeto_hud_text_fit.h"
+#include "hud/shared/skeeto_hud_finish.h"
 #include "hud/satellite/skeeto_voice_hud.h"
 #include "shared/skeeto_animation_clock.h"
 #include "settings/skeeto_settings_save_schedule.h"
@@ -73,27 +75,17 @@ static void* VoiceHudMgr() {
 	return *g_voiceHudMgrSlot;
 }
 
-static void VoiceHudDrawHorn(int x, int cy, int sc, int pulse) {
-	const int bodyW = HudScalePx(4, sc);
-	const int bodyH = HudScalePx(8, sc);
-	const int hornW = HudScalePx(7, sc);
-	const int hornH = HudScalePx(12, sc);
-	const int x1 = x + bodyW;
-	SurfColor(90, 230, 255, 230);
-	SurfFill(x, cy - bodyH / 2, x1, cy + (bodyH + 1) / 2);
-	const int hy0 = cy - hornH / 2;
-	for (int i = 0; i < hornH; ++i) {
-		const int fromEdge = i < hornH / 2 ? i : (hornH - 1 - i);
-		const int w = 2 + (fromEdge * (hornW - 2) * 2) / (hornH > 1 ? hornH : 1);
-		SurfFill(x1, hy0 + i, x1 + w, hy0 + i + 1);
-	}
-	const int waveX = x1 + hornW + HudScalePx(1, sc);
-	for (int w = 0; w < 3; ++w) {
-		const int phase = (pulse + w * 28) % 84;
-		const int r = HudScalePx(5, sc) + w * HudScalePx(3, sc) + phase / 20;
-		const int aa = 210 - phase * 2 - w * 28;
-		if (r >= 4 && aa > 24)
-			SurfDrawArc(waveX, cy, r, -0.9f, 0.9f, 7, 80, 220, 255, aa);
+// A stylized transmission pulse driven by the existing talk/hold state.
+// It deliberately does not sample voice audio or imply an input level.
+static void VoiceHudPulse(int x, int cy, int sc, int phase, COLORREF ink, int alpha) {
+	const int tall[] = { 7, 14, 9, 17, 8 };
+	for (int i = 0; i < 5; ++i) {
+		const int t = (phase + i * 17) % 84;
+		const int crest = t <= 42 ? t : 84 - t;
+		const int h = HudScalePx(3 + (tall[i] - 3) * crest * alpha / (42 * 255), sc);
+		const int left = x + HudScalePx(4 + i * 5, sc);
+		SurfColor(GetRValue(ink), GetGValue(ink), GetBValue(ink), alpha);
+		SurfFill(left, cy - h / 2, left + HudScalePx(3, sc), cy + (h + 1) / 2);
 	}
 }
 
@@ -126,12 +118,12 @@ void VoiceHudPaint() {
 		--g_voiceHudSpeakLogLeft;
 		Log("voice-hud: bits=%08x local=%d ent=%d", bits, localTalk ? 1 : 0, localEnt);
 	}
-	struct Row { const wchar_t* name; int alpha; };
+	struct Row { const wchar_t* name; int alpha; bool local; };
 	Row rows[kVoiceHudMax]{};
 	int n = 0;
 	if (preview) {
-		rows[n++] = { UiText(UiId::Text_bd40abe0, L"你自己"), 255 };
-		rows[n++] = { L"SteamName_ExampleLongID", 255 };
+		rows[n++] = { UiText(UiId::Text_bd40abe0, L"你自己"), 255, true };
+		rows[n++] = { L"SteamName_ExampleLongID", 255, false };
 	} else {
 		for (int i = 0; i < 32 && n < kVoiceHudMax; ++i) {
 			VoiceHudCache& c = g_voiceHudCache[i];
@@ -169,17 +161,17 @@ void VoiceHudPaint() {
 				if (a < 0) a = 0;
 				if (a > 255) a = 255;
 			}
-			rows[n++] = { c.name, a };
+			rows[n++] = { c.name, a, isLocal };
 		}
 	}
 	if (n <= 0 && HudLayoutPeer(g_optVoiceHud, kMenuPageVoiceHud)) {
-		rows[n++] = { UiText(UiId::Text_bd40abe0, L"你自己"), 255 };
-		rows[n++] = { L"SteamName_ExampleLongID", 255 };
+		rows[n++] = { UiText(UiId::Text_bd40abe0, L"你自己"), 255, true };
+		rows[n++] = { L"SteamName_ExampleLongID", 255, false };
 	}
 	if (n <= 0) return;
 	ClampVoiceHud();
 	const int sc = HudClampScale(g_voiceHudScale);
-	const int fontPx = HudScalePx(g_voiceHudLayoutFont, sc);
+	const int fontPx = (std::max)(kSurfOwnedFontMinPx, HudScalePx(g_voiceHudLayoutFont, sc));
 	if (!g_voiceHudFontId || g_voiceHudFontTall != fontPx) {
 		static SurfOwnedHudFont voiceFont;
 		g_voiceHudFontId = SurfAcquireOwnedHudFont(voiceFont, fontPx, 700,
@@ -188,14 +180,23 @@ void VoiceHudPaint() {
 	}
 	const unsigned long font = g_voiceHudFontId;
 	if (!font) return;
-	const int iconW = HudScalePx(28, sc);
+	const int iconW = HudScalePx(32, sc);
 	const int gapX = HudScalePx(6, sc);
-	const int rowH = (fontPx > HudScalePx(16, sc) ? fontPx : HudScalePx(16, sc)) + HudScalePx(2, sc);
+	const int rowH = (fontPx > HudScalePx(16, sc) ? fontPx : HudScalePx(16, sc)) + HudScalePx(8, sc);
 	const int gapY = HudScalePx(2, sc);
-	int maxW = 0;
+	const int pad = HudScalePx(10, sc);
+	int maxW = 0, widths[kVoiceHudMax]{};
+	wchar_t names[kVoiceHudMax][32]{};
 	for (int i = 0; i < n; ++i) {
-		const int w = iconW + gapX + SurfTextWFont(font, rows[i].name);
-		if (w > maxW) maxW = w;
+		wcscpy_s(names[i], rows[i].name);
+		const int fixed = iconW + gapX + pad;
+		int measured = SurfTextWFont(font, names[i]);
+		if (measured > sw - fixed) {
+			hud_text::FitText(names[i], sw - fixed, [font](const wchar_t* t) { return SurfTextWFont(font, t); });
+			measured = SurfTextWFont(font, names[i]);
+		}
+		widths[i] = fixed + measured;
+		if (widths[i] > maxW) maxW = widths[i];
 	}
 	const int panelW = maxW;
 	const int panelH = n * rowH + (n - 1) * gapY;
@@ -212,9 +213,13 @@ void VoiceHudPaint() {
 	const int pulse = (int)(now % 840u) / 10;
 	for (int i = 0; i < n; ++i) {
 		const int cy0 = y + i * (rowH + gapY);
-		VoiceHudDrawHorn(x, cy0 + rowH / 2, sc, pulse);
+		const COLORREF ink = rows[i].local ? RGB(255, 198, 111) : RGB(101, 234, 247);
+		const int a = rows[i].alpha;
+		skfinish::Plate(x, cy0, widths[i], rowH, ink, 105 * a / 255);
+		VoiceHudPulse(x + gapX, cy0 + rowH / 2, sc, pulse + i * 13, ink, a);
+		const int fade = (255 - a) / 3;
 		SurfTextAt(font, x + iconW + gapX, cy0 + (rowH - fontPx) / 2,
-			RGB(235, 250, 255), rows[i].name);
+			RGB(251 - fade, 248 - fade, 237 - fade), names[i]);
 	}
 }
 

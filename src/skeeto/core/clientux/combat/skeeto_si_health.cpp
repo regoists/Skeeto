@@ -22,6 +22,7 @@
 #include "settings/skeeto_clientux_settings.h"
 #include "shared/skeeto_ui_text.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "hud/shared/skeeto_hud_finish.h"
 #include <Windows.h>
 #include <atomic>
 #include <cmath>
@@ -986,28 +987,18 @@ void SiHealthInfectedHpPaint() {
 	if (nowHp < 0) nowHp = 0;
 	if (nowHp > maxHp) nowHp = maxHp;
 	const float t = (float)nowHp / (float)maxHp;
-	int fill = (int)(barW * t + 0.5f);
-	if (fill < 0) fill = 0;
-	if (fill > barW) fill = barW;
-
-	int fr = 70, fg = 210, fb = 90;
-	if (t <= 0.25f) { fr = 230; fg = 55; fb = 55; }
-	else if (t <= 0.5f) { fr = 240; fg = 190; fb = 50; }
-
-	SurfColor(0, 0, 0, 160);
-	SurfFill(x0 - 2, y0 - 2, x0 + barW + 2, y0 + barH + 2);
-	SurfColor(35, 35, 35, 220);
-	SurfFill(x0, y0, x0 + barW, y0 + barH);
-	if (fill > 0) {
-		SurfColor(fr, fg, fb, 235);
-		SurfFill(x0, y0, x0 + fill, y0 + barH);
+	const COLORREF tint = t <= .25f ? RGB(255, 98, 88) : t <= .5f ? RGB(255, 190, 79) : RGB(108, 229, 160);
+	skfinish::Meter(x0, y0, barW, barH, t, tint);
+	// Quarter marks remain a single pixel when the target recedes.
+	SurfColor(5, 14, 24, 172);
+	for (int i = 1; i < 4; ++i) {
+		const int tick = x0 + i * barW / 4;
+		SurfFill(tick, y0, tick + 1, y0 + barH);
 	}
-	SurfColor(255, 255, 255, 40);
-	SurfFill(x0, y0, x0 + barW, y0 + 1);
 
 	if (!g_optClientInfectedHpCompact) {
-		wchar_t label[64]{};
-		swprintf_s(label, 64, L"%s  %d/%d", g_hpTrackName, nowHp, maxHp);
+		wchar_t hp[32]{};
+		swprintf_s(hp, L"%d/%d", nowHp, maxHp);
 		int height = g_hudFontTall > 0 ? g_hudFontTall : 12;
 		unsigned long font = g_hudFont;
 		if (scale.factor != 1.f) {
@@ -1017,9 +1008,17 @@ void SiHealthInfectedHpPaint() {
 				height = line;
 			}
 		}
-		const int tw = SurfTextWFont(font, label);
-		const int tx = (int)(sx - tw * 0.5f);
-		const int ty = y0 - (height + 2);
-		SurfTextAt(font, tx, ty, RGB(255, 245, 220), label);
+		const int nameW = SurfTextWFont(font, g_hpTrackName);
+		const int numW = skfinish::DigitsWidth(height, hp);
+		const int gap = scale.Px(6);
+		const int tx = int(sx) - (nameW + gap + numW) / 2;
+		const int ty = y0 - height - scale.Px(3);
+		if (skfinish::Digits(tx + nameW + gap, ty, height, tint, hp))
+			SurfTextAt(font, tx, ty, RGB(255, 245, 220), g_hpTrackName);
+		else {
+			wchar_t label[64]{};
+			swprintf_s(label, L"%s  %s", g_hpTrackName, hp);
+			SurfTextAt(font, int(sx) - SurfTextWFont(font, label) / 2, ty, RGB(255, 245, 220), label);
+		}
 	}
 }

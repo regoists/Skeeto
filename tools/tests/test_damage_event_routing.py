@@ -150,6 +150,12 @@ int main() {
 static DWORD g_now=1000;
 #define GetTickCount() g_now
 struct PlayerInfo { char name[32]; int userid; };
+static bool PlayerInfoIsBot(const PlayerInfo& player) { return player.userid == 5; }
+static bool BotNameCopyDisplayForUser(int uid, wchar_t* out, int cap) {
+    assert(uid == 5);
+    wcscpy_s(out, cap, L"Custom");
+    return true;
+}
 enum class UiId { FriendlyFireHudTeamRow, FriendlyFireHudRow };
 static bool english=false;
 static const wchar_t* UiText(UiId id,const wchar_t* fallback) {
@@ -180,6 +186,11 @@ int main(){
         FriendlyFireFormatRow(rows[1],1,300,line);
         assert(SurfTextWFont(1,line)<=300 && wcsstr(line,L"21 HP") && wcschr(line,L'A') && wcschr(line,L'B'));
     }
+    FriendlyFireHudClear();
+    PlayerInfo bot{"Coach",5};
+    FriendlyFireHudOnEvent(bot,a,false,6);
+    FriendlyFireHudOnEvent(me,bot,true,4);
+    assert(!wcscmp(rows[0].attacker,L"Custom") && !wcscmp(rows[1].victim,L"Custom"));
     FriendlyFireHudClear();
     g_now=0xfffffff0;FriendlyFireHudOnEvent(a,b,false,5);
     g_now=20;FriendlyFireHudOnEvent(a,b,false,10);assert(rows[0].damage==15);

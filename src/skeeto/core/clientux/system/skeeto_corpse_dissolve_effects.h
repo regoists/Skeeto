@@ -13,8 +13,6 @@ bool ClientUxDissolveResolve();
 bool DissIsFx(void* fx);
 bool DissReadOrigin(void* e, float out[3]);
 int DissTeam(void* e);
-bool DissRagdollNet(const char* cn);
-bool DissRagdollVt(void* e);
 
 unsigned int DissPlayerLifeEpoch(int userid, bool create);
 bool DissPlayerLifeCurrent(int userid, unsigned int spawnEpoch);

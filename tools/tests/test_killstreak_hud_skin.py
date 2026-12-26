@@ -11,7 +11,7 @@ assert 'SkeetoField("killstreakhud_style", g_killStreakHudStyle)' in table and "
 assert "int g_killStreakHudStyle = killstreak_hud::kDefaultStyle;" in owner
 assert "g_killStreakHudStyle = killstreak_hud::kDefaultStyle;" in block(owner, "void KillStreakSettingsResetDefaults")
 paint = block(owner, "void KillStreakHudPaint")
-assert paint.index("killstreak_hud::Resolve") < paint.index("killstreak_hud::Draw") < paint.index("HudPanelShadow")
+assert paint.index("killstreak_hud::Resolve") < paint.index("killstreak_hud::Draw") < paint.index("skfinish::Plate")
 menu = (CORE / "menu/pages/skeeto_stock_hud_menu.cpp").read_text(encoding="utf-8-sig")
 assert "KillStreakHudMenuAction::CycleStyle" in menu and "CycleKillStreakHudStyle(dir);" in menu
 

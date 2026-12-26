@@ -1,3 +1,5 @@
+#include "hud/shared/skeeto_hud_finish.h"
+#include <algorithm>
 #include "hud/satellite/skeeto_adren_shove_hud.h"
 #include "shared/skeeto_animation_clock.h"
 #include "hud/satellite/skeeto_shove_hud_skin.h"
@@ -10,7 +12,6 @@
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include <Windows.h>
-#include <algorithm>
 #include <cstdio>
 #include "settings/skeeto_settings_save_schedule.h"
 
@@ -51,9 +52,6 @@ void AdrenHudNudgeScreen(int dx, int dy) {
 void ShoveHudNudgeScreen(int dx, int dy) {
 	HudNudgeAbs(&g_shoveHudAbs, &g_shoveHudOffX, &g_shoveHudOffY, g_shoveHudAlign, dx, dy);
 }
-
-static SurfOwnedHudFont adrenLayoutFontSlot;
-static SurfOwnedHudFont adrenLayoutFontSmSlot;
 
 static unsigned long g_adrenHudFontId = 0;
 static int g_adrenHudFontTall = 0;
@@ -190,12 +188,8 @@ void AdrenHudPaint() {
 	const int padY = HudScalePx(8, sc);
 	const int ampW = 18;
 	const int ampH = 52;
-	const int layoutMainPx = HudScalePx(g_adrenHudLayoutFont, sc);
-	const int layoutSmPx = HudScalePx(HudSmLayoutBase(g_adrenHudLayoutFont), sc);
-	unsigned long layoutMainFont = HudAcquireLayoutFont(layoutMainPx, adrenLayoutFontSlot, 800);
-	unsigned long layoutSmFont = HudAcquireLayoutFont(layoutSmPx, adrenLayoutFontSmSlot, 650);
-	const int h1 = layoutMainPx + 2;
-	const int h2 = layoutSmPx + 2;
+	const int h1 = std::max(g_adrenHudFontTall, HudScalePx(g_adrenHudLayoutFont, sc)) + 2;
+	const int h2 = std::max(g_adrenHudFontSmTall, HudScalePx(HudSmLayoutBase(g_adrenHudLayoutFont), sc)) + 2;
 	const int ecgH = 14;
 	const int gap = 12;
 	wchar_t timeBuf[24]{};
@@ -203,9 +197,14 @@ void AdrenHudPaint() {
 		swprintf_s(timeBuf, 24, L"%.0f", remain);
 	else
 		swprintf_s(timeBuf, 24, L"%.1f", remain);
-	const int timeW = layoutMainFont ? SurfTextWFont(layoutMainFont, timeBuf) : 0;
-	const int labW = layoutSmFont ? SurfTextWFont(layoutSmFont, UiText(UiId::Text_d8df1ca7, L"肾上腺素")) : 64;
-	const int rightW = (timeW > labW ? timeW : labW) + 8;
+	const wchar_t* label = UiText(UiId::Text_d8df1ca7, L"肾上腺素");
+	const wchar_t* unit = UiText(UiId::Text_73d18cc8, L"秒");
+	const int digitH = g_adrenHudFontTall;
+	const int digitW = skfinish::DigitsWidth(digitH, timeBuf);
+	const int timeW = std::max(digitW, SurfTextWFont(g_adrenHudFontId, timeBuf));
+	const int labW = g_adrenHudFontSmId ? SurfTextWFont(g_adrenHudFontSmId, label) : 0;
+	const int unitW = g_adrenHudFontSmId ? SurfTextWFont(g_adrenHudFontSmId, unit) + 4 : 0;
+	const int rightW = std::max(labW, timeW + unitW) + 8;
 	const int panelW = padX * 2 + ampW + gap + rightW;
 	const int panelH = padY * 2 + (ampH > (h2 + 4 + h1 + 4 + ecgH) ? ampH : (h2 + 4 + h1 + 4 + ecgH));
 
@@ -252,33 +251,33 @@ void AdrenHudPaint() {
 	const int tx = ax1 + gap;
 	int ty = y + padY;
 	if (g_adrenHudFontSmId)
-		SurfTextAt(g_adrenHudFontSmId, tx, ty, RGB(ar, ag, ab), UiText(UiId::Text_d8df1ca7, L"肾上腺素"));
+		SurfTextAt(g_adrenHudFontSmId, tx, ty, RGB(ar, ag, ab), label);
 	ty += h2 + 2;
-	SurfTextAt(g_adrenHudFontId, tx, ty, RGB(255, 244, 220), timeBuf);
-	if (g_adrenHudFontSmId) {
-		const int secW = SurfTextWFont(g_adrenHudFontSmId, UiText(UiId::Text_73d18cc8, L"秒"));
-		SurfTextAt(g_adrenHudFontSmId, tx + timeW + 4, ty + (h1 - h2) / 2, RGB(200, 210, 220), UiText(UiId::Text_73d18cc8, L"秒"));
-		(void)secW;
-	}
+	const COLORREF ink = RGB(255, 244, 220);
+	const int digitY = ty + (h1 - digitH) / 2;
+	if (!skfinish::Digits(tx, digitY, digitH, ink, timeBuf))
+		SurfTextAt(g_adrenHudFontId, tx, digitY, ink, timeBuf);
+	if (g_adrenHudFontSmId)
+		SurfTextAt(g_adrenHudFontSmId, tx + timeW + 4, ty + (h1 - h2) / 2, RGB(200, 210, 220), unit);
 	ty += h1 + 2;
 
 	// ECG trace — short polyline under the clock.
 	const int ecgW = rightW;
 	const int ey = ty + ecgH / 2;
 	const int ex0 = tx;
-	const int phase = (int)(tick / 28) % (ecgW > 8 ? ecgW : 8);
+	// Keep the peak on the sample grid so the trace never drops out.
+	const int phase = int(tick / 84 % 12) * 3;
 	SurfColor(ar, ag, ab, 90);
 	SurfFill(ex0, ey, ex0 + ecgW, ey + 1);
 	SurfColor(ar, ag, ab, 230);
 	int px = ex0;
 	int py = ey;
 	for (int i = 0; i < ecgW; i += 3) {
-		const int t = (i + phase) % 36;
+		const int t = (i + phase + 1) % 36;
 		int ny = ey;
 		if (t == 10) ny = ey - 7;
 		else if (t == 13) ny = ey + 5;
 		else if (t == 16) ny = ey - 2;
-		else if (t == 18) ny = ey;
 		const int nx = ex0 + i;
 		SurfLine(px, py, nx, ny);
 		px = nx;
@@ -290,8 +289,6 @@ void AdrenHudPaint() {
 		SurfOutline(x - 1, y - 1, x + panelW + 1, y + panelH + 1);
 	}
 }
-
-// Cheap arc (≤32 segments). Local HUD only — no entity scans.
 
 // Shove fatigue ConVars split into coop vs versus families. Known modes win over
 // any sticky helper flag; realism uses the vs pair (community-verified).
@@ -626,8 +623,7 @@ void ShoveHudPaint() {
 	}
 
 	if (!g_shoveHudFontId) return;
-	SurfColor(10, 14, 16, 100);
-	SurfFill(x, y, x + panelW, y + panelH);
+	skfinish::Plate(x, y, panelW, panelH, mint, 100);
 	const int numY = y + (panelH - g_shoveHudFontTall) / 2;
 	SurfTextAt(g_shoveHudFontId, x + padX, numY, paper, count);
 	const int railX = x + padX + countW + colGap;
@@ -639,13 +635,7 @@ void ShoveHudPaint() {
 		SurfFill(sx, pipY, sx + usePipW, pipY + usePipH);
 	}
 	const int coolY = pipY + usePipH + railGap;
-	SurfColor(255, 255, 255, 28);
-	SurfFill(railX, coolY, railX + rowW, coolY + useRailH);
-	if (cooldownFraction > 0.f) {
-		const int fw = int(rowW * cooldownFraction + .5f);
-		SurfColor(GetRValue(mint), GetGValue(mint), GetBValue(mint), 220);
-		if (fw > 0) SurfFill(railX, coolY, railX + fw, coolY + useRailH);
-	}
+	skfinish::Meter(railX, coolY, rowW, useRailH, cooldownFraction, mint);
 	if (preview) {
 		SurfColor(80, 230, 255, 150);
 		SurfOutline(x, y, x + panelW, y + panelH);

@@ -1,3 +1,5 @@
+#include "hud/shared/skeeto_hud_finish.h"
+#include <algorithm>
 #include "hud/satellite/skeeto_killstreak_hud.h"
 #include "shared/skeeto_animation_clock.h"
 #include "hud/satellite/skeeto_killstreak_skin.h"
@@ -12,7 +14,6 @@
 #include "shared/skeeto_ui_text.h"
 #include "menu/shell/skeeto_menu_pages.h"
 #include <Windows.h>
-#include <algorithm>
 #include <atomic>
 #include <cstdio>
 #include <cstring>
@@ -187,47 +188,31 @@ void KillStreakHudPaint() {
 	HudFinalizePos(&g_killStreakHudAbs, &g_killStreakHudOffX, &g_killStreakHudOffY,
 		g_killStreakHudAlign, sw, sh, panelW, panelH, &x, &y);
 
-	// Compact industrial banner: dark cut-frame, red energy spine, central claw badge.
-	HudPanelShadow(x, y, panelW, panelH);
-	const int inset = HudScalePx(8, sc);
-	SurfColor(7, 8, 12, alpha * 190 / 255);
-	SurfFill(x + inset, y, x + panelW - inset, y + panelH);
-	SurfColor(20, 7, 8, alpha * 150 / 255);
-	SurfFill(x + HudScalePx(184, sc), y + HudScalePx(5, sc), x + panelW - inset, y + panelH - HudScalePx(5, sc));
-	SurfColor(255, 255, 255, alpha * 18 / 255);
-	SurfFill(x + HudScalePx(12, sc), y + HudScalePx(2, sc), x + panelW - HudScalePx(12, sc), y + HudScalePx(3, sc));
-	SurfColor(230, 48, 36, alpha * 230 / 255);
-	SurfFill(x + inset, y, x + HudScalePx(126, sc), y + HudScalePx(2, sc));
-	SurfFill(x + HudScalePx(234, sc), y + panelH - HudScalePx(2, sc), x + panelW - inset, y + panelH);
-	HudCornerBrackets(x + inset, y, panelW - inset * 2, panelH, HudScalePx(11, sc), RGB(220, 58, 42), alpha * 165 / 255);
-
-	// Badge: double diamond and three claw slashes, drawn with a fixed number of lines.
-	const int bx = x + HudScalePx(62, sc), by = y + panelH / 2;
-	for (int d = 0; d < 2; ++d) {
-		const int r = HudScalePx(25 - d * 5, sc);
-		SurfColor(d ? 255 : 128, d ? 74 : 34, d ? 52 : 30, alpha * (d ? 220 : 150) / 255);
-		SurfLine(bx, by - r, bx + r, by);
-		SurfLine(bx + r, by, bx, by + r);
-		SurfLine(bx, by + r, bx - r, by);
-		SurfLine(bx - r, by, bx, by - r);
-	}
-	SurfColor(255, 94, 58, alpha * 235 / 255);
-	for (int i = -1; i <= 1; ++i) {
-		const int clawOff = HudScalePx(7, sc);
-		SurfLine(bx - HudScalePx(9, sc) + i * clawOff, by + HudScalePx(12, sc),
-			bx + HudScalePx(5, sc) + i * clawOff, by - HudScalePx(13, sc));
-	}
-
-	SurfTextAt(g_killStreakTitleFont, x + HudScalePx(98, sc), y + HudScalePx(12, sc), RGB(255, 238, 226), L"KILL STREAK");
-	SurfTextAt(g_killStreakTitleFont, x + HudScalePx(98, sc), y + HudScalePx(40, sc), RGB(190, 100, 88), L"SPECIAL INFECTED");
-
-	const int countW = SurfTextWFont(g_killStreakCountFont, countText);
-	SurfTextAt(g_killStreakCountFont, x + panelW - HudScalePx(24, sc) - countW, y + HudScalePx(18, sc),
-		RGB(255, 82, 52), countText);
-
-	if (preview) {
-		SurfColor(232, 64, 45, 145);
-		SurfOutline(x + inset, y, x + panelW - inset, y + panelH);
+	// The count owns a dedicated lane. Long translations and large custom
+	// fonts fit independently of the numerals and of the two material skins.
+	const COLORREF ember = RGB(255, 115, 86), gold = RGB(255, 205, 119);
+	skfinish::Plate(x, y, panelW, panelH, ember, alpha * 145 / 255);
+	const int mark = panelH * 2 / 3;
+	skfinish::Icon(skfinish::Mark::Streak, x + panelW / 24, y + (panelH - mark) / 2, mark, ember, alpha);
+	const int count = preview ? 5 : g_killStreakCount;
+	wchar_t digits[16]{};
+	swprintf_s(digits, L"%d", count);
+	const wchar_t* title = countText;
+	while (*title >= L'0' && *title <= L'9') ++title;
+	while (*title == L' ') ++title;
+	static SurfOwnedHudFont titleFit, subtitleFit, countFit;
+	PaintStreakPlateText(x, y, panelW, panelH, {21, 9, 66, 49}, g_killStreakTitleFont,
+		g_killStreakHudFontTitleTall, 800, titleFit, RGB(255, 243, 223), title);
+	PaintStreakPlateText(x, y, panelW, panelH, {21, 53, 66, 82}, g_killStreakTitleFont,
+		g_killStreakHudFontTitleTall, 800, subtitleFit, RGB(236, 170, 153), L"SPECIAL INFECTED");
+	const int avail = panelW * 27 / 100;
+	const int wanted = std::min(g_killStreakHudFontCountTall, panelH * 2 / 3);
+	const int digitH = std::min(wanted, wanted * avail / std::max(1, skfinish::DigitsWidth(wanted, digits)));
+	const int center = x + panelW * 81 / 100;
+	if (!skfinish::Digits(center - skfinish::DigitsWidth(digitH, digits) / 2,
+		y + (panelH - digitH) / 2, digitH, gold, digits, alpha)) {
+		PaintStreakPlateText(x, y, panelW, panelH, {68, 10, 95, 84}, g_killStreakCountFont,
+			g_killStreakHudFontCountTall, 900, countFit, gold, digits);
 	}
 }
 

@@ -1,3 +1,4 @@
+#include "hud/shared/skeeto_hud_finish.h"
 #include "hud/shared/skeeto_world_hud_scale.h"
 #include "clientux/combat/skeeto_stagger_hud.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
@@ -6,6 +7,7 @@
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
 #include "bus/helpers/skeeto_memread.h"
+#include <algorithm>
 #include <Windows.h>
 #include <cmath>
 #include <cstdio>
@@ -123,63 +125,19 @@ static float StaggerHudRemainingSeconds(uint8_t* base, float remainFrac) {
 }
 
 static void StaggerHudDrawHourglass(int cx, int top, int w, int h, float remainFrac, int seconds, int alpha) {
-	// Inverted triangle (point down). Sand drains from the wide top toward the
-	// tip; the last integer second turns the whole mark red, then it vanishes
-	// with the stagger window. Texture-free scanlines only.
 	if (w < 8 || h < 10) return;
-	if (remainFrac < 0.f) remainFrac = 0.f;
-	if (remainFrac > 1.f) remainFrac = 1.f;
-	const bool danger = seconds <= 1;
-	const int lr = danger ? 255 : 255;
-	const int lg = danger ? 72 : 214;
-	const int lb = danger ? 58 : 88;
-	const int fr = danger ? 255 : 255;
-	const int fg = danger ? 70 : 228;
-	const int fb = danger ? 70 : 176;
-	const int denom = h > 1 ? (h - 1) : 1;
-	for (int y = 0; y < h; ++y) {
-		int half = (w * (h - 1 - y) + denom) / (2 * denom);
-		if (half < 0) half = 0;
-		if (half <= 0 && y < h - 1) continue;
-		SurfColor(10, 12, 14, alpha * 165 / 255);
-		SurfFill(cx - half - 1, top + y, cx + half + 2, top + y + 1);
-	}
-	const int fillH = (int)((h - 2) * remainFrac + 0.5f);
-	const int fillTop = h - 1 - fillH;
-	for (int y = fillTop; y < h; ++y) {
-		if (y < 1) continue;
-		int half = (w * (h - 1 - y) + denom) / (2 * denom) - 1;
-		if (half < 1) {
-			if (y >= h - 2) {
-				SurfColor(fr, fg, fb, alpha);
-				SurfFill(cx, top + y, cx + 1, top + y + 1);
-			}
-			continue;
-		}
-		SurfColor(fr, fg, fb, alpha);
-		SurfFill(cx - half, top + y, cx + half + 1, top + y + 1);
-		if (y == fillTop && fillH > 2) {
-			SurfColor(danger ? 255 : 255, danger ? 196 : 248, danger ? 196 : 214, alpha);
-			SurfFill(cx - half, top + y, cx + half + 1, top + y + 1);
-		}
-	}
-	SurfColor(lr, lg, lb, alpha);
-	SurfFill(cx - w / 2, top, cx + w / 2 + 1, top + 2);
-	for (int y = 0; y < h; ++y) {
-		int half = (w * (h - 1 - y) + denom) / (2 * denom);
-		if (half < 0) half = 0;
-		SurfFill(cx - half, top + y, cx - half + 1, top + y + 1);
-		SurfFill(cx + half, top + y, cx + half + 1, top + y + 1);
-	}
-	SurfFill(cx, top + h - 1, cx + 1, top + h);
-	if (!g_staggerHudFont) return;
+	const COLORREF ink = seconds <= 1 ? RGB(255, 83, 69) : RGB(255, 206, 70);
+	skfinish::Funnel(cx - w/2, top, w, h, remainFrac, ink, alpha);
 	wchar_t countdown[8]{};
-	swprintf_s(countdown, 8, L"%d", seconds);
-	const int tw = SurfTextWFont(g_staggerHudFont, countdown);
-	const int tx = cx - tw / 2;
-	const int ty = top + h / 5;
-	const COLORREF tc = danger ? RGB(255, 214, 210) : RGB(48, 34, 16);
-	SurfTextAt(g_staggerHudFont, tx, ty, tc, countdown);
+	swprintf_s(countdown, L"%d", seconds);
+	// At half depth scale the hourglass is 23 px high. Keep its single
+	// digit legible inside the original silhouette, even at that distance.
+	const int tall = (std::max)(kSurfOwnedFontMinPx, h * 2 / 5);
+	const int tx = cx - skfinish::DigitsWidth(tall, countdown) / 2;
+	const int ty = top + h / 9;
+	if (!skfinish::Digits(tx, ty, tall, RGB(255, 255, 255), countdown, alpha))
+		SurfTextAt(g_staggerHudFont, cx - SurfTextWFont(g_staggerHudFont, countdown) / 2,
+			ty, RGB(255, 255, 255), countdown);
 }
 
 void StaggerHudPaint() {

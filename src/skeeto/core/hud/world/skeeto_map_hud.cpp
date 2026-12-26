@@ -1,3 +1,5 @@
+#include "hud/shared/skeeto_hud_finish.h"
+#include <algorithm>
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "hud/ammo/skeeto_overlay_frame.h"
 #include "shared/skeeto_ui_text.h"
@@ -61,7 +63,8 @@ void MapHudEnsureFonts() {
 	const int flags = kFontFlagAntiAlias | kFontFlagDropShadow | kFontFlagOutline;
 	int sm = g_mapHudFont * 3 / 4;
 	if (sm < 16) sm = 16;
-	const int mainWant = HudFontPx(g_mapHudFont), smWant = HudFontPx(sm);
+	const int mainWant = HudFontPx(g_mapHudFont);
+	const int smWant = HudFontPx(sm);
 	if (!g_mapHudFontId || g_mapHudFontTall != mainWant) {
 		static SurfOwnedHudFont mapMainFont;
 		unsigned long f = SurfAcquireOwnedHudFont(mapMainFont, mainWant, 800, flags);
@@ -347,12 +350,19 @@ void MapHudPaintHud() {
 	unsigned long layoutSmFont = HudAcquireLayoutFont(layoutSmPx, mapLayoutFontSmSlot, 650);
 	if (!layoutMainFont) return;
 
+	const int padX = HudScalePx(14, sc), padY = HudScalePx(9, sc);
+	const int gap = HudScalePx(5, sc), trackH = HudScalePx(4, sc);
 	static int measuredMainPx = 0, measuredSmallPx = 0;
+	static int drawMainPx = 0, drawSmallPx = 0;
+	static int currentChapter = 0;
 	const bool layoutStale = _stricmp(g_mapHudLayoutStem, stem) != 0
 		|| g_mapHudLayoutScale != sc
 		|| g_mapHudLayoutFontBase != g_mapHudLayoutFont
-		|| measuredMainPx != mapLayoutFontSlot.px || measuredSmallPx != mapLayoutFontSmSlot.px;
+		|| measuredMainPx != mapLayoutFontSlot.px || measuredSmallPx != mapLayoutFontSmSlot.px
+		|| drawMainPx != g_mapHudFontTall || drawSmallPx != g_mapHudFontSmTall;
 	if (layoutStale) {
+		drawMainPx = g_mapHudFontTall;
+		drawSmallPx = g_mapHudFontSmTall;
 		strncpy(g_mapHudLayoutStem, stem, 79);
 		g_mapHudLayoutStem[79] = 0;
 		g_mapHudLayoutScale = sc;
@@ -381,60 +391,50 @@ void MapHudPaintHud() {
 			swprintf_s(g_mapHudLayoutLine2, 80, L"c%dm%d  %S", camp, chap, stem);
 		else
 			swprintf_s(g_mapHudLayoutLine2, 80, L"%S", stem);
-		g_mapHudLayoutW1 = SurfTextWFont(layoutMainFont, g_mapHudLayoutLine1);
-		g_mapHudLayoutW2 = layoutSmFont ? SurfTextWFont(layoutSmFont, g_mapHudLayoutLine2) : g_mapHudLayoutW1;
-		g_mapHudLayoutH1 = mapLayoutFontSlot.linePx + 2;
-		g_mapHudLayoutH2 = (layoutSmFont ? mapLayoutFontSmSlot.linePx : mapLayoutFontSlot.linePx) + 2;
-		g_mapHudLayoutInner = g_mapHudLayoutW1;
-		if (g_mapHudLayoutW2 > g_mapHudLayoutInner) g_mapHudLayoutInner = g_mapHudLayoutW2;
-		if (g_mapHudLayoutInner < 128) g_mapHudLayoutInner = 128;
-		const int padX = 14;
-		const int padY = 10;
-		const int barH = 4;
+		// Text measurements are already in device pixels. Scale only the padding
+		// and minimum width, particularly on 1440p/4K and at non-default scales.
+		g_mapHudLayoutW1 = SurfTextWFont(g_mapHudFontId, g_mapHudLayoutLine1);
+		g_mapHudLayoutW2 = g_mapHudFontSmId ? SurfTextWFont(g_mapHudFontSmId, g_mapHudLayoutLine2) : 0;
+		g_mapHudLayoutH1 = (std::max)(mapLayoutFontSlot.linePx, g_mapHudFontTall) + 2;
+		g_mapHudLayoutH2 = (std::max)(mapLayoutFontSmSlot.linePx, g_mapHudFontSmTall) + 2;
+		g_mapHudLayoutInner = (std::max)({HudScalePx(150, sc), g_mapHudLayoutW1, g_mapHudLayoutW2,
+			SurfTextWFont(layoutMainFont, g_mapHudLayoutLine1),
+			layoutSmFont ? SurfTextWFont(layoutSmFont, g_mapHudLayoutLine2) : 0});
 		g_mapHudLayoutPanelW = padX * 2 + g_mapHudLayoutInner;
-		g_mapHudLayoutPanelH = padY * 2 + barH + 6 + g_mapHudLayoutH1 + 4 + g_mapHudLayoutH2 + 2;
-		g_mapHudLayoutChapPct = (chap > 0 && total > 0) ? chap * 100 / total : 0;
-		g_mapHudLayoutGaugeSegs = (total > 0 && total <= 12) ? total : 8;
+		g_mapHudLayoutPanelH = padY * 2 + g_mapHudLayoutH1 + g_mapHudLayoutH2 + gap * 2 + trackH;
+		currentChapter = chap;
+		g_mapHudLayoutChapPct = chap > 0 && total > 0 ? chap * 100 / total : 0;
+		g_mapHudLayoutGaugeSegs = chap > 0 && total > 0 && total <= 16 ? total : 0;
 	}
-	const wchar_t* line1 = g_mapHudLayoutLine1;
-	const wchar_t* line2 = g_mapHudLayoutLine2;
-	const int w1 = g_mapHudLayoutW1;
-	const int w2 = g_mapHudLayoutW2;
-	const int h1 = g_mapHudLayoutH1;
-	const int h2 = g_mapHudLayoutH2;
 	const int inner = g_mapHudLayoutInner;
-	const int panelW = HudScalePx(g_mapHudLayoutPanelW, sc);
-	const int panelH = HudScalePx(g_mapHudLayoutPanelH, sc);
-	const int chapPct = g_mapHudLayoutChapPct;
-	const int gaugeSegs = g_mapHudLayoutGaugeSegs;
-	const int padX = HudScalePx(14, sc);
-	const int padY = HudScalePx(10, sc);
-	const int barH = 4;
+	const int panelW = g_mapHudLayoutPanelW, panelH = g_mapHudLayoutPanelH;
 	int x = 0, y = 0;
 	HudFinalizePos(&g_mapHudAbs, &g_mapHudOffX, &g_mapHudOffY, g_mapHudAlign, sw, sh, panelW, panelH, &x, &y);
-	const COLORREF accent = RGB(148, 112, 255);
-	HudPanelShadow(x, y, panelW, panelH);
-	HudGlassBody(x, y, panelW, panelH);
-	HudCornerBrackets(x, y, panelW, panelH, 10, accent, preview ? 200 : 120);
-
-	const int tx = x + padX;
-	int ty = y + padY;
-	int tagW = 0;
-	if (g_mapHudFontSmId)
-		tagW = SurfTextWFont(g_mapHudFontSmId, L"MAP") + 10;
-	const int gaugeW = (tagW > 0 && inner > tagW + 48) ? (inner - tagW - 4) : inner;
-	HudSegGauge(tx, ty, gaugeW, barH, chapPct, accent, gaugeSegs);
-	if (g_mapHudFontSmId && tagW > 0) {
-		HudTagPill(tx + inner - tagW + 4, ty - 1, g_mapHudFontSmId, L"MAP",
-			RGB(220, 210, 255), RGB(100, 72, 180));
+	const COLORREF accent = RGB(108, 220, 244);
+	skfinish::Plate(x, y, panelW, panelH, accent, preview ? 155 : 110);
+	const int tx = x + padX, ty = y + padY;
+	SurfTextAt(g_mapHudFontId, tx + (inner - g_mapHudLayoutW1) / 2, ty + (g_mapHudLayoutH1 - g_mapHudFontTall) / 2,
+		RGB(255, 248, 232), g_mapHudLayoutLine1);
+	const int railY = ty + g_mapHudLayoutH1 + gap;
+	const int count = g_mapHudLayoutGaugeSegs;
+	if (count > 0) {
+		// One section per chapter. Past, current and future stay distinguishable
+		// by both thickness and color, even in a short custom campaign.
+		for (int i = 0; i < count; ++i) {
+			const int left = tx + inner * i / count;
+			const int right = tx + inner * (i + 1) / count - (i + 1 == count ? 0 : gap / 2);
+			const bool live = i + 1 == currentChapter;
+			if (live) SurfColor(255, 193, 96, 242);
+			else if (i + 1 < currentChapter) SurfColor(108, 220, 244, 205);
+			else SurfColor(168, 206, 226, 62);
+			const int inset = live ? 0 : trackH / 3;
+			SurfFill(left, railY + inset, right, railY + trackH - inset);
+		}
+	} else {
+		skfinish::Meter(tx, railY, inner, trackH, g_mapHudLayoutChapPct * .01f, accent);
 	}
-	ty += barH + 6;
-	SurfTextAt(g_mapHudFontId, tx, ty, RGB(236, 228, 255), line1);
-	ty += h1 + 2;
 	if (g_mapHudFontSmId)
-		SurfTextAt(g_mapHudFontSmId, tx, ty, RGB(170, 158, 200), line2);
-	if (preview) {
-		SurfColor(148, 112, 255, 170);
-		SurfOutline(x, y, x + panelW, y + panelH);
-	}
+		SurfTextAt(g_mapHudFontSmId, tx + (inner - g_mapHudLayoutW2) / 2,
+			railY + trackH + gap + (g_mapHudLayoutH2 - g_mapHudFontSmTall) / 2,
+			RGB(185, 217, 234), g_mapHudLayoutLine2);
 }

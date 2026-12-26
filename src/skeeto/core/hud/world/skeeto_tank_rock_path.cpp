@@ -221,11 +221,13 @@ template <size_t N>
 void DrawRockPath(const Vec (&points)[N], int count, int width, int height, bool estimate, bool endsAtImpact = false) {
 	ScreenStroke strokes[N-1];
 	int visible = 0, nearVisible = 0;
+	bool hitVisible = false;
 	for (int i = 1; i < count; ++i) {
 		const Vec from = points[i-1], to = points[i];
 		const bool dash = estimate && !(endsAtImpact && i == count - 1);
 		if (!ProjectStroke(from, dash ? from+(to-from)*.68f : to, width, height, strokes[visible]))
 			continue;
+		if (estimate && endsAtImpact && i == count - 1) hitVisible = true;
 		++visible;
 		if (!estimate || i <= kNearForecastSegments) ++nearVisible;
 	}
@@ -237,6 +239,19 @@ void DrawRockPath(const Vec (&points)[N], int count, int width, int height, bool
 	if (estimate) SurfColor(255, 239, 158, 255);
 	else SurfColor(255, 154, 72, 255);
 	for (int i = 0; i < visible; ++i) DrawStroke(strokes[i], i < nearVisible ? 1 : 0);
+	// Only accent the terminal contact if the final trace and its projection
+	// succeeded. A clipped dash or the forecast horizon is not an impact.
+	if (hitVisible) {
+		const ScreenStroke& end = strokes[visible - 1];
+		const int x = end.x1, y = end.y1;
+		const int r = (std::clamp)(height / 220, 3, 7);
+		SurfColor(23, 14, 8, 240);
+		SurfFill(x - r - 1, y - r - 1, x + r + 2, y + r + 2);
+		SurfColor(255, 117, 76, 255);
+		SurfFill(x - r, y - r, x + r + 1, y + r + 1);
+		SurfColor(255, 246, 220, 255);
+		SurfFill(x - 1, y - 1, x + 2, y + 2);
+	}
 }
 }
 
