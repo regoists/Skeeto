@@ -20,6 +20,17 @@ These constraints apply to every task. Topic guides explain how to apply them; t
 - **Keep one-off artifacts out of the workspace.** `tools/` is for tracked scripts and local tools used by builds or tests; keep Ghidra/REA in `tools/local/reverse/`, migrations in `tools/local/bootstrap/`, and retained inputs in `tools/local/analysis/viewmodel/` or `tools/local/feedback-sources/` as appropriate. Do not install IDA or Dependencies. Use system temp for tests and remove task files afterward. Do not leave installers, decompilation dumps, or evidence under `tools/local/`; use `archive/` for material worth keeping.
 - **Prove refactor equivalence before optimizing or committing.** Compare settings, entry points, side effects, and lifecycle against the accepted baseline under matching conditions. Investigate reported regressions before calling a checkpoint ready. A verified deploy establishes artifact identity and readiness for live testing, not live correctness; a skipped deploy does neither. Compare `skeeto.dll` SHA-256 to that build's output; separate MSVC full relinks can change PE timestamps and need not be byte-identical unless required.
 
+## Shared branches and concurrent work
+
+These rules apply to contributors and agents, including administrators. Direct pushes to `dev` remain allowed under [Scope and delivery](#scope-and-delivery).
+
+- **Before editing**, check the branch, `HEAD`, and `git status --short --branch`. Inspect staged, unstaged and untracked work. Fetch the target branch and record its tip. Start from the latest shared changes when safe. If offline, keep work local until the remote is verified.
+- **Protect concurrent edits.** Coordinate overlapping edits and re-read changed files before writing. Apply focused edits to the current contents. Never copy an old checkout, generated mirror or agent snapshot over newer work. A request to commit everything does not authorize undoing anyone's changes.
+- **Before committing**, fetch again and inspect incoming and outgoing commits. Stage only authorized changes, including individual hunks in shared files. Preserve unrelated staged work and keep it out of the commit. Review the full staged diff (`git diff --cached`). Compare the combined change with the latest target, even after a clean merge. Check for lost features, settings, menu entries, tests and contributor credits.
+- **Resolve conflicts by intent.** Read the common base and both changes. Preserve both contributions wherever compatible. Never blindly pick a whole file with `--ours` or `--theirs`. Regenerate derived files from the reconciled sources. If the requirements conflict, preserve both versions and ask about the specific decision before publishing. Re-run affected checks after integration.
+- **Protect shared history.** Never force-push to a shared branch, even with `--force-with-lease`. Do not rewrite published history, reset shared branches or delete and recreate them to bypass protection. Reverting another contributor's work or restoring an older file requires explicit authorization for that rollback. Use a new, reviewed revert or corrective commit.
+- **Before pushing**, verify the latest remote tip is an ancestor of the reviewed commit and check the entire outgoing range. If the branch advanced or the push is rejected, fetch, reconcile and recheck before retrying a normal push. Verify the remote SHA and local working tree afterward.
+
 ## Placement before code
 
 Existing code shows where things are, not where new things belong. Before adding behavior, state, a setting or a variant:
