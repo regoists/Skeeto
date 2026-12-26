@@ -117,6 +117,8 @@ struct TacticalDraws {
     int panels[3], liveFills, shadows;
     int digits, ammoDigits, speed, incapacitatedFaces;
     int foreground, shadowsAndHalos, titles;
+    int badgeColors, badgeDigits, badgeTiles[kTeamHudCardMax+1], supplyCounts, localHealth;
+    hud_suite::Region badge;
 };
 TacticalDraws tacticalDraws{};
 // Each panel is sampled as a single region. States are resting, selected
@@ -386,6 +388,34 @@ void SurfDrawTextured(int x,int y,int r,int b,int id) {
     assert(id==97 && x<width/2 && (isKoi() ? y>height*2/3 : y>height*3/4));
     ++portraits;
 }
+void recordRosterPrint(int x,int y,int r,int b,int tile) {
+    auto& d=tacticalDraws;
+    if (g_hudSuite==HudSuite::Bf6) {
+        if (tintRgb==RGB(231,255,217)) ++d.localHealth;
+        return;
+    }
+    // Pair each tinted badge with exactly one whole, upright numeral.
+    // Verify centring from final pixel bounds rather than layout coordinates.
+    if (tintRgb==RGB(32,31,26)) {
+        const auto box=d.badge;
+        assert(box.w>r-x && box.h>b-y);
+        assert(abs(x+r-2*box.x-box.w)<=2 && abs(y+b-2*box.y-box.h)<=2);
+        for (int i=0;i<d.badgeDigits;++i) assert(tile!=d.badgeTiles[i]);
+        assert(d.badgeDigits<_countof(d.badgeTiles));
+        d.badgeTiles[d.badgeDigits++]=tile;
+        d.badge={};
+    } else if (tintRgb==RGB(237,248,252)) {
+        ++d.supplyCounts;
+    } else {
+        for (int i=0;i<_countof(mw4_suite::squadColors);++i) {
+            const auto c=mw4_suite::squadColors[i];
+            if (tintRgb!=RGB(c>>16,c>>8,c)) continue;
+            assert(!d.badge.w && !(d.badgeColors & (1<<i)));
+            d.badgeColors|=1<<i;
+            d.badge={x,y,r-x,b-y};
+        }
+    }
+}
 bool SurfDrawTexturedUv(int x,int y,int r,int b,int id,float u,float v,float s,float t) {
     ++calls;
     assert(x>=0 && y>=0 && r<=width && b<=height && r>=x && b>=y);
@@ -397,16 +427,16 @@ bool SurfDrawTexturedUv(int x,int y,int r,int b,int id,float u,float v,float s,f
         assert(r>x && b>y && u<s && v<t);
         if (x<width/2) ++tacticalDraws.roster;
         else ++tacticalDraws.equipment;
-        if (inspectReadouts && x>width/2 && y>height*3/4) {
+        if (inspectReadouts && (x<width/2 || y>height*3/4)) {
             const auto& sheet=sheets[id-firstTactical];
             const float left=.5f+u*(sheet.w-1), top=.5f+v*(sheet.h-1);
             const float sw=(s-u)*(sheet.w-1), sh=(t-v)*(sheet.h-1);
             if (roundf(top)>=644) {
-                // Match actual UVs after the Source half-texel inset, including
-                // the weapon name and the translucent pass behind each number.
+                // Check both sides of the HUD after the Source half-texel inset,
+                // including each numeral's translucent pass and the squad badges.
                 if (fabsf(left-roundf(left))>.001f || fabsf(top-roundf(top))>.001f ||
                     fabsf(sw-(r-x))>.001f || fabsf(sh-(b-y))>.001f) {
-                    fprintf(stderr,"%dx%d weapon readout %.2fx%.2f texels -> %dx%d px\n",
+                    fprintf(stderr,"%dx%d tactical readout %.2fx%.2f texels -> %dx%d px\n",
                             width,height,sw,sh,r-x,b-y);
                     exit(1);
                 }
@@ -418,7 +448,8 @@ bool SurfDrawTexturedUv(int x,int y,int r,int b,int id,float u,float v,float s,f
                     smooth|=a>0 && a<255;
                 }
                 assert(smooth);
-                if (tintOpacity<255) ++tacticalDraws.shadowsAndHalos;
+                if (x<width/2) recordRosterPrint(x,y,r,b,row*sheet.w+l);
+                else if (tintOpacity<255) ++tacticalDraws.shadowsAndHalos;
                 else if (g_hudSuite==HudSuite::Mw4 && y>=height*434/480) ++tacticalDraws.titles;
                 else ++tacticalDraws.foreground;
             }
@@ -431,6 +462,7 @@ bool SurfDrawTexturedUv(int x,int y,int r,int b,int id,float u,float v,float s,f
     if (!inspectingVoice && (g_hudSuite==HudSuite::Mw4 || g_hudSuite==HudSuite::Bf6)) {
         for (int h : heights) for (const auto& glyph : map.numbers[h])
             if (sx==glyph.x && sy==glyph.y) {
+                if (inspectReadouts) assert(r-x==glyph.w && b-y==glyph.h);
                 if (x<width/2) ++tacticalDraws.digits;
                 else if (y>height*3/4) ++tacticalDraws.ammoDigits;
             }
@@ -450,11 +482,7 @@ bool SurfDrawTexturedUv(int x,int y,int r,int b,int id,float u,float v,float s,f
     }
     for (const auto icon : map.voice) {
         if (sx!=icon.x || sy!=icon.y) continue;
-        // The MW4 badge follows the two portrait row sizes, including
-        // the smaller badges for teammates. The other suites draw at 1:1.
-        if (g_hudSuite==HudSuite::Mw4) {
-            assert(b>y && abs((r-x)-1.3f*(b-y))<=1.2f);
-        } else assert(r-x==icon.w && b-y==icon.h);
+        assert(r-x==icon.w && b-y==icon.h);
         ++voiceDraws;
         return !fail;
     }
@@ -718,6 +746,7 @@ void checkTactical() {
     g_uiEnglish=false;
     auto& me=g_teamHudLocal;
     me.clip=50; me.sideClip=15; me.ammo=360;
+    me.hp=100; me.tempHp=0;
     for (auto& s : g_teamHudSlots) s={};
     for (int i=0;i<8;++i) {
         auto& s=g_teamHudSlots[i];
@@ -761,16 +790,29 @@ void checkTactical() {
             const int before=uploads;
             const int baked=sheetUploads, allocated=atlasCreates;
             inspectReadouts=true;
+            auto checkRoster=[&](const TacticalDraws& d,int peers) {
+                if (mw) {
+                    assert(d.badgeColors==(1<<(peers+1))-1 && d.badgeDigits==peers+1);
+                    assert(d.supplyCounts==3*peers);
+                } else assert(d.localHealth==3);
+                assert(uploads==before && sheetUploads==baked && atlasCreates==allocated);
+            };
             for (int kind : {TW_SmgS,TW_M16}) {
                 me.wep=kind;
                 const auto stable=paint();
+                checkRoster(stable,8);
                 // MAC-10 50/1023 and M16 150/9999. BF6 adds the slash
                 // and a second row showing the pistol's two-digit clip.
                 const int characters=(kind==TW_SmgS ? 6 : 7)+(mw ? 0 : 3);
                 assert(stable.foreground==characters && stable.shadowsAndHalos==characters);
                 assert(stable.titles==int(mw));
-                assert(sheetUploads==baked && atlasCreates==allocated);
             }
+            // Switch from the compact nine-player roster to an ordinary
+            // four-player party, retaining the teammates numbered 2..4.
+            for (int i=0;i<5;++i) g_teamHudSlots[i].present=false;
+            checkRoster(paint(),3);
+            for (int i=0;i<5;++i) g_teamHudSlots[i].present=true;
+            checkRoster(paint(),8);
             inspectReadouts=false;
             auto& mate=g_teamHudSlots[0];
             const int hp=mate.hp;

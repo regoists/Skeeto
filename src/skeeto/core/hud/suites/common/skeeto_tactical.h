@@ -15,6 +15,7 @@ float scale();
 float right();
 int maxHealth(const TeamHudSlot& member);
 unsigned badge(const TeamHudSlot& member);
+float squadNumber(unsigned id,float cx,float cy,float diameter,DWORD color);
 void select(int slot);
 float weight(int slot);
 DWORD mixColor(DWORD from, DWORD to, float t);
@@ -22,14 +23,14 @@ DWORD fade(DWORD color, float t);
 void quad(float x, float y, float w, float h, DWORD color, Mask mask = WhitePixel, float tiltOrigin = -1);
 float textWidth(std::string_view value, float size, DigitFace face = DigitFace::Label);
 void text(std::string_view value, float size, DWORD color, float x, float middle,
-          DigitFace face = DigitFace::Label, float tiltOrigin = -1);
+          DigitFace face = DigitFace::Label);
 // Reuse the live equipment recipes for the two ends of a slot transition.
 // Only the fixed slot labels 0..5 and MW4 selection masks are baked here.
 class Plate {
     BYTE* pixels = nullptr;
     int stride = 0;
     Region tile{}, screen{};
-    void layer(float x,float y,float w,float h,DWORD color,const BYTE* alpha,Region mask) const;
+    void layer(Region bounds,DWORD color,const BYTE* alpha,Region mask) const;
 public:
     Plate() = default; // live transition
     Plate(BYTE* data,const Atlas& atlas,Region slot,float x,float y,float w,float h);
@@ -42,5 +43,5 @@ void item(int kind, const char* melee, bool dualPistols, float x, float y, float
 void title(int kind, const char* melee, bool dualPistols, float rightX, float y);
 bool dual(const TeamHudSlot& me);
 void portrait(const TeamHudSlot& member, float x, float y, float w, float h, float tiltOrigin);
-void name(const TeamHudSlot& member, float x, float cy, float w, float h, DWORD color, float tiltOrigin = -1);
+void name(const TeamHudSlot& member, float x, float cy, float w, float h, DWORD color, bool large = false);
 }

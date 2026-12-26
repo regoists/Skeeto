@@ -25,7 +25,7 @@ Use the [root build gate](../../AGENTS.md) for ordinary code work. This guide ow
 
 A request to publish a formal Skeeto version authorizes the full GitHub release flow below, including fast-forward promotion to `main`, the version tag and public Release. Complete these actions automatically unless the user narrows the scope. A build, version edit, ordinary push or branch sync alone does not trigger publication. Workshop uploads and changes to formal desktop artifacts still need specific authorization.
 
-Finalize the bilingual notes and [contributor roster](#contributor-attribution) before building the release package so the installed changelog and GitHub Release credit the same people.
+Finalize the bilingual notes, [developer credit and contributor roster](#contributor-attribution) before building the release package so the installed changelog and GitHub Release credit the same people.
 
 1. Change root `VERSION.txt` only if authorized. Run `cmd /c src\skeeto\build.bat`; it builds CacheHost → Core (embedded RCDATA), WinINet proxy, and Setup, refreshes the master and local outputs, then attempts development deployment. It does not create a desktop release or a same-content `necola.dll`. The CacheHost executable is not shipped separately.
 2. Verify the master version, layout, manifest, new core/proxy hashes, and system x86 WinINet exports. Compare installed DLLs for a claimed deploy. Use `SKEETO_GAME_ROOT` or ignored `src/skeeto/build.local.bat` for machine paths. The exclusive-open probe checks the actual DLL targets, not merely the process list. A lock, failed migration, or failed byte verification can skip deployment with build exit 0; follow the root gate.
@@ -60,18 +60,25 @@ Follow the bilingual layout of 2.2.28 in the tracked changelog. Within a version
 
 ### Contributor attribution
 
-Apply this convention to new work and the current Unreleased section. Keep the existing Added, Changed and Fixed categories. Put the credit after the sentence in both languages, using the same names in the same order. Keep version headings free of credits.
+Apply this convention to new work and the current Unreleased section. Keep the existing Added, Changed and Fixed categories. Put the credit after the sentence in both languages, using the same names in the same order.
 
 ```text
 - 修复 Spitter 酸液范围轮廓隔墙显示的问题。 (@regoists)
 - Fixed the Spitter acid outline showing through walls. (@regoists)
 ```
 
+At release, append ` ——> ` and a bilingual developer credit to the version and date on the same line. Use `@display name (GitHub handle)` for each confirmed developer. This two-developer example illustrates the format.
+
+```text
+## X.Y.Z（YYYY-MM-DD） ——> 本次更新由 @regoists (regoists) 和 @西红柿炒蕃茄吖 (whistle003) 共同开发。Developed by @regoists (regoists) and @西红柿炒蕃茄吖 (whistle003).
+```
+
+- Verify who developed this update across the core and any included asset changes. Preserve an existing byline when replacing the Unreleased heading, reconcile it with the final changes, and use the same people in the same order in both languages. For one developer, omit `共同`. For three or more, separate earlier names with `、` in Chinese and commas in English, then join the final name with `和` and `and`.
 - Use the contributor's preferred public name. Default to a confirmed GitHub handle. For local work, start with the Git author identity and match it to an established public name. For incoming work, check the original authors, co-authors and PR description. Respect requests for anonymity. Never publish private contact details or invent a handle from a display name. Ask about unresolved credits without blocking unrelated work.
 - Give direct commits and PRs the same credit. List joint authors together, e.g. `(@alice, @bob)`. Preserve Git authorship and applicable `Co-authored-by` trailers through merges and squashes. Keep existing credits when refining a shared entry. Credit a separate fix or improvement to the people who made it.
 - Before committing or pushing, check the changed entries against the actual work and compare the two languages. Keep other contributors' edits intact. Record non-code contributions such as testing, translation, documentation and artwork in the relevant PR, issue or commit so they can be credited without inventing player-facing changes.
-- During release preparation, the releasing agent automatically builds one **本版本贡献者 / Contributors** block at the end of the bilingual version section. Start with the entry credits, then reconcile against `git log --no-merges <previous-release-tag>..<candidate> --format="%aN %s"`, co-authors, merged PRs and documented non-code contributions for that release. Include contributors to internal work too. Merge confirmed aliases, list each person once in first-appearance order and never rank by commit count. Refresh the block in place on retries.
-- Before tagging, verify the roster against the final changes. Publish the same block with the GitHub Release and check the public credits alongside the attachments. Keep past credits when someone leaves the team.
+- During release preparation, the releasing agent automatically builds one **本版本贡献者 / Contributors** block at the end of the bilingual version section. Start with the entry credits, then reconcile against `git log --no-merges <previous-release-tag>..<candidate> --format="%aN %s"`, co-authors, merged PRs and documented non-code contributions for that release. Include contributors to internal work too. Separate development from original artwork, sound, adaptation and other contributions by role. Keep the original creators credited even when a different developer integrated their work. Merge confirmed aliases, list each person once in first-appearance order and never rank by commit count. Refresh the block in place on retries.
+- Before tagging, verify the developer credit, entry credits and final roster. Publish the same heading, entries and roster in the GitHub Release body and check the public credits alongside the attachments. Keep past credits when someone leaves the team.
 
 ## Repository docs and Git
 
@@ -112,5 +119,5 @@ Do not enable **Require a pull request** while the owner relies on direct fast-f
 ## Publish the verified version
 
 1. After the dev verification and main promotion checks pass, create and push an annotated `vX.Y.Z` tag at the verified release SHA. Confirm the remote tag resolves to that commit. Reuse a matching tag on retry. If it points elsewhere, stop and report the conflict. Never move a published tag.
-2. Publish a GitHub Release named `Skeeto X.Y.Z` for that tag. Use the matching bilingual changelog section including its [contributor roster](#contributor-attribution) and attach the verified `Skeeto_X.Y.Z.zip` and `Skeeto_X.Y.Z.vpk`. Staging a draft during verification is fine. Link the compatible preset pack from the separate asset repository.
+2. Publish a GitHub Release named `Skeeto X.Y.Z` for that tag. Use the matching bilingual changelog section including its [developer credit and contributor roster](#contributor-attribution) and attach the verified `Skeeto_X.Y.Z.zip` and `Skeeto_X.Y.Z.vpk`. Staging a draft during verification is fine. Link the compatible preset pack from the separate asset repository.
 3. Verify the public release, tag, filenames, sizes and SHA-256 digests against the prepared files. Report the release URL and commit. If interrupted, check the existing tag, draft and attachments before resuming. Report any unfinished step explicitly.

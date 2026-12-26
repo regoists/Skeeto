@@ -18,7 +18,7 @@ Current Skeeto Development Team Members (Collaborators Welcome)
 Skeeto 当前开发团队成员（欢迎加入）：@regoists(regoists) @深巷里的布偶丶(ragdoll632-maker) @星空玩偶丶夜云(yeyunyyds) @西红柿炒蕃茄吖(whistle003) @Rain_wen(wen285) @Miku哒呦_(WALZX123)
 Skeeto 公开交流群：1134573906
 
-## 未发布 / Unreleased
+## 2.3.5（2026-12-26） ——> 本次更新由 @regoists (regoists)、@西红柿炒蕃茄吖 (whistle003) 和 @Miku哒呦_ (WALZX123) 共同开发。Developed by @regoists (regoists), @西红柿炒蕃茄吖 (whistle003) and @Miku哒呦_ (WALZX123).
 	Skeeto核心：
 新增：
 - 贴图准星可按原有预设、BO6、BO7、工坊及自定义四个分类切换。 (@whistle003)
@@ -33,7 +33,7 @@ Skeeto 公开交流群：1134573906
 - 功能搜索和主菜单编辑器改用游戏内输入框，支持中文输入、文字选取和粘贴。搜索结果随输入实时更新。 (@regoists)
 - 新增掉帧排查指令 skeeto_render_probe watch，可观察 30 分钟。即使帧率已恢复，也能用 skeeto_dump_render_state 查看最慢一段对局的小地图、HUD 和游戏绘制耗时。 (@regoists)
 修改：
-- MW4 和 BF6 的组件默认设置与其他套件一致，已保存的选择不变。补齐血量数字、被控和救援等状态提示。两套 HUD 的专属素材均已内置，无需安装预设素材包。改善弹药数字和武器名称边缘的锯齿。 (@regoists)
+- MW4 和 BF6 的组件默认设置与其他套件一致，已保存的选择不变。补齐血量数字、被控和救援等状态提示。两套 HUD 的专属素材均已内置，无需安装预设素材包。队伍编号、装备栏键位、物品数量、弹药数字和武器名称显示更清晰。 (@regoists)
 - 新配置的默认主题分别为疾驰（Skeeto 菜单）、鎏金（自定义主菜单）和花信（ESC 菜单）。已保存的主题不变，三处菜单和 HUD 套件可自由搭配。 (@regoists)
 - 「菜单样式」把主题放在首位。「战斗信息可视化」重新分组，在场数量等 HUD 先选显示内容，再调大小和位置。 (@regoists)
 - 重排队友状态、弹药和世界 HUD 提示，重新设计击杀统计、导演压力、关卡进度、速度表、计时器、世界时间、网络参数和内存显示。数字按实际大小绘制，回合时间的标题、表盘和秒点更清晰。 (@regoists)
@@ -82,7 +82,7 @@ Added:
 - Feature search and the main menu editor now support Chinese input, selection and paste in game. Results update as you type. (@regoists)
 - Use skeeto_render_probe watch to monitor gameplay for up to 30 minutes. After a slowdown, skeeto_dump_render_state shows map, HUD and game drawing times for the slowest recorded window. (@regoists)
 Changed:
-- MW4 and BF6 use the same component defaults as other suites and keep your saved choices. Both show health values, pins and revives. All artwork for the two suites is built in, so neither requires the preset asset pack. Ammo numbers and weapon names now have smoother edges. (@regoists)
+- MW4 and BF6 use the same component defaults as other suites and keep your saved choices. Both show health values, pins and revives. All artwork for the two suites is built in, so neither requires the preset asset pack. Squad numbers, equipment slot keys, item counts, ammo numbers and weapon names are sharper. (@regoists)
 - Fresh settings use RUSH for the Skeeto menu, REGALIA for the custom main menu and BLOOM for ESC. Saved choices stay intact. You can choose each menu theme independently of your HUD suite. (@regoists)
 - Menu appearance now opens with the theme picker. Combat information groups related HUDs together. Display options for infected counts and similar panels come before size and position. (@regoists)
 - Reworked teammate, ammo and world indicators, along with kill counts, Director pressure, chapter progress, speed, timers, clock, network and memory displays. Digits render at their displayed size. The round timer also has a sharper label, dial and moving dot. (@regoists)
@@ -117,6 +117,10 @@ Fixed:
 Added:
 - Added 17 BO6 and 33 BO7 texture crosshairs at 512×512 alongside the original 51 presets. (@whistle003)
 - Added 13 BO7, MW19 and BF6 hit feedback presets, 6 for Common Infected and 7 for Special Infected. Choose icons with sound or audio only. All presets support head hits. Disable the old standalone packs to avoid duplicate style IDs. (@WALZX123, Jakiy, itsmjalberto, SeCularz, 康米尔)
+	本版本贡献者 / Contributors
+开发 / Development — @regoists (regoists), @西红柿炒蕃茄吖 (whistle003), @Miku哒呦_ (WALZX123)
+命中反馈原作者 / Original hit feedback creators — Jakiy (BO7, BF6), itsmjalberto (MW19), SeCularz (BF6)
+BF6 适配与亮芯金改色 / BF6 adaptation and gold variant — 康米尔
 
 ========================================================================================================================================================================
 自此，Skeeto 迈向团队协作者的开发模式

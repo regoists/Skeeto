@@ -1,5 +1,5 @@
-Skeeto 2.3.4
-released=2026-12-25
-semver=2.3.4
+Skeeto 2.3.5
+released=2026-12-26
+semver=2.3.5
 module=steam-bootstrap-transactional-update
-note=World HUD perspective, throw previews and explosion flash controls
+note=New HUD suites, menu and scoreboard themes, and in-game text input

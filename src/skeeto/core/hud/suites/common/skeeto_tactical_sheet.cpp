@@ -20,7 +20,8 @@ const Glyph* font(DigitFace face) {
 int glyphIndex(char ch) { return ch>='0' && ch<='9' ? ch-'0' : ch=='/' ? 10 : 11; }
 // Design sizes used by MW4 and BF6, plus smaller runs for long ammo counts.
 // A change in the number of digits must never cause an upload during play.
-PrintRow labels[]={{3.6f},{4},{5.2f},{5.7f},{6.2f},{6.5f},{7},{7.4f},{8},{9}};
+PrintRow labels[]={{3.6f},{4},{5.2f},{5.7f},{6.2f},{6.5f},{7.4f},{8},{9}};
+BadgeArt badges[]={{5.2f},{5.7f},{9.1f},{10.f}};
 PrintRow magazines[]={{6},{8},{10.5f},{11},{14},{17},{20},{23}};
 PrintRow light[]={{6},{9},{12},{14},{16},{18},{20},{22},{25}};
 PrintRow halos[_countof(light)]{};
@@ -74,6 +75,14 @@ int pack(float unit) {
     typeRows(shelf,magazines,DigitFace::Ammo,unit);
     typeRows(shelf,light,DigitFace::LightAmmo,unit);
     typeRows(shelf,halos,DigitFace::MwHalo,unit);
+    for (auto& badge : badges) {
+        // Leave enough pixels for an open counter even on a short screen.
+        const auto disc=masks[MwBadge];
+        const float d=(std::max)(10.f,badge.size*unit);
+        badge.disc=shelf.place(disc,d/disc.w);
+        for (int i=1;i<=9;++i)
+            badge.digits[i]=shelf.place(LabelGlyphs[i].region,d*.65f/46.f);
+    }
     for (int i=0;i<_countof(MwNames);++i) {
         const auto r=MwNames[i].region;
         titles[i]=shelf.place(r,unit*(std::min)(8.f/r.h,78.f/r.w));
@@ -83,25 +92,10 @@ int pack(float unit) {
 
 void raster(DWORD* pixels,Region r,Region dst) {
     const BYTE* src=coverage(r);
-    const float dx=float(r.w)/dst.w, dy=float(r.h)/dst.h;
     for (int j=0;j<dst.h;++j) {
         auto* out=pixels+(dst.y+j)*side+dst.x;
-        for (int i=0;i<dst.w;++i) {
-            if (dst.w>=r.w && dst.h>=r.h) {
-                // A box filter alone would replicate entire pixels on enlargement.
-                out[i]=0xffffffu | (DWORD(bilinear(src,r,i,j,dst.w,dst.h))<<24);
-                continue;
-            }
-            const float l=i*dx, t=j*dy, b=(std::min)(float(r.h),(j+1)*dy);
-            const float right=(std::min)(float(r.w),(i+1)*dx);
-            float sum=0;
-            for (int v=int(t);v<b;++v) {
-                const float weight=(std::min)(b,v+1.f)-(std::max)(t,float(v));
-                for (int u=int(l);u<right;++u)
-                    sum+=src[v*side+u]*weight*((std::min)(right,u+1.f)-(std::max)(l,float(u)));
-            }
-            out[i]=0xffffffu | (DWORD(sum/(dx*dy)+.5f)<<24);
-        }
+        for (int i=0;i<dst.w;++i)
+            out[i]=0xffffffu | (DWORD(sample(src,r,i,j,dst.w,dst.h))<<24);
     }
 }
 
@@ -136,7 +130,21 @@ const Sprite* lookup(const Sprite (&table)[N],std::string_view id) {
 }
 }
 
-int bilinear(const BYTE* alpha,Region src,int x,int y,int w,int h) {
+// Share the same filter for the live glyph sheet and the precomposed
+// inventory. A single bilinear tap misses thin strokes when reducing type.
+int sample(const BYTE* alpha,Region src,int x,int y,int w,int h) {
+    if (w<src.w || h<src.h) {
+        const float dx=float(src.w)/w, dy=float(src.h)/h;
+        const float l=x*dx, t=y*dy, b=(std::min)(float(src.h),(y+1)*dy);
+        const float right=(std::min)(float(src.w),(x+1)*dx);
+        float sum=0;
+        for (int v=int(t);v<b;++v) {
+            const float weight=(std::min)(b,v+1.f)-(std::max)(t,float(v));
+            for (int u=int(l);u<right;++u)
+                sum+=alpha[v*side+u]*weight*((std::min)(right,u+1.f)-(std::max)(l,float(u)));
+        }
+        return int(sum/(dx*dy)+.5f);
+    }
     const float u=std::clamp((x+.5f)*src.w/w-.5f,0.f,float(src.w-1));
     const float v=std::clamp((y+.5f)*src.h/h-.5f,0.f,float(src.h-1));
     const int l=int(u), r=(std::min)(l+1,src.w-1);
@@ -184,6 +192,18 @@ int acquire(int screenHeight) {
     drawRows(rgba.get(),magazines,DigitFace::Ammo);
     drawRows(rgba.get(),light,DigitFace::LightAmmo);
     drawRows(rgba.get(),halos,DigitFace::MwHalo);
+    for (const auto& badge : badges) {
+        // Integrate the circular rim at the final diameter. The source
+        // disc has a hard 32px contour, unlike the original type masks.
+        const auto d=badge.disc;
+        const float radius=d.w*.5f;
+        for (int y=0;y<d.h;++y) for (int x=0;x<d.w;++x) {
+            const float dx=x+.5f-radius, dy=y+.5f-radius;
+            const float a=std::clamp(radius+.5f-sqrtf(dx*dx+dy*dy),0.f,1.f);
+            rgba[(d.y+y)*side+d.x+x]=0xffffffu | (DWORD(255*a+.5f)<<24);
+        }
+        for (int i=1;i<=9;++i) raster(rgba.get(),LabelGlyphs[i].region,badge.digits[i]);
+    }
     for (int i=0;i<_countof(titles);++i) raster(rgba.get(),MwNames[i].region,titles[i]);
     if (UploadSheet(id,reinterpret_cast<const BYTE*>(rgba.get()),side,sheetHeight)) ready=id;
     return ready;
@@ -192,8 +212,8 @@ int acquire(int screenHeight) {
 const Glyph& glyph(char ch,DigitFace face) {
     return font(face)[glyphIndex(ch)];
 }
-template<size_t N>
-static const PrintRow& fit(const PrintRow (&rows)[N],float size) {
+template<class Row,size_t N>
+static const Row& fit(const Row (&rows)[N],float size) {
     // Keep continuous layout metrics for the baseline and advances. Never
     // enlarge a narrow fitted run far enough for adjacent glyphs to collide.
     for (int i=int(N)-1;i>0;--i) if (rows[i].size<=size+.1f) return rows[i];
@@ -208,6 +228,7 @@ const PrintRow& row(DigitFace face,float size) {
     }
 }
 Region digit(const PrintRow& line,char ch) { return line.cells[glyphIndex(ch)]; }
+const BadgeArt& badgeArt(float diameter) { return fit(badges,diameter); }
 Region mask(Mask key) { return masks[key]; }
 const BYTE* coverage(Region r) { return alpha+r.y*side+r.x; }
 const Region* sprite(std::string_view id) {

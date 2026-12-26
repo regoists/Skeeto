@@ -11,8 +11,8 @@ constexpr DWORD squadColors[]={0xfff5ed54,0xff65bcff,0xff81df83,0xffffa65c,
 static_assert(_countof(squadColors)==kTeamHudCardMax+1);
 constexpr float rake=t::slope;
 
-// Preserve the reference's 480-high placement. Rake the portrait, label,
-// and both health rails together, but leave the three supply slots upright.
+// Follow the rails with the portrait and badge centre. Shearing a tiny
+// numeral in strips cuts its strokes when a strip boundary crosses it.
 void rosterRow(const TeamHudSlot& s,float y,int variant,int index) {
 	const bool local=index==kTeamHudCardMax;
 	constexpr float x=12;
@@ -27,11 +27,12 @@ void rosterRow(const TeamHudSlot& s,float y,int variant,int index) {
 	blit(art.frame,leftPx-fit(art.margin),topPx-fit(art.margin+art.frameLift),
 		fit(art.frame.w),fit(art.frame.h),RGB(233,229,216),255);
 	const unsigned id=local ? 1 : t::badge(s);
-	const char digit=char('0'+id);
-	const std::string_view tag(&digit,1);
-	t::quad(x+50*k,y+k,8.5f*k,8.5f*k,squadColors[id-1],t::MwBadge,x);
-	t::text(tag,7*k,0xff201f1a,x+54.25f*k-t::textWidth(tag,7*k)*.5f,y+5.3f*k,t::DigitFace::Label,x);
-	t::name(s,x+63*k,y+4*k,113*k,12*k,s.dead ? muted : 0xffe5e5dd,x);
+	const float endBadge=t::squadNumber(id,x+54.5f*k,y+(5.25f-54.5f*rake)*k,10*k,squadColors[id-1]);
+	const float nameX=(std::max)(x+63*k,endBadge+2/unit);
+	// Reserve the full microphone height above the rising end of the rail.
+	// Keep this baseline steady when a player starts or stops talking.
+	const float nameY=y+(std::min)(-k,5*k-11*ui.scale/unit);
+	t::name(s,nameX,nameY,x+176*k-nameX,12*k,s.dead ? muted : 0xffe5e5dd,local);
 
 	const bool down=s.incap || s.hanging;
 	const int value=down ? (std::max)(s.hp,0) : health(s);

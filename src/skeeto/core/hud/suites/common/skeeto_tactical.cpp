@@ -182,7 +182,7 @@ static void glyphs(std::string_view value,float size,float x,float middle,DigitF
         x+=g.advance*factor;
     }
 }
-void text(std::string_view value,float size,DWORD color,float x,float middle,DigitFace face,float pivot) {
+void text(std::string_view value,float size,DWORD color,float x,float middle,DigitFace face) {
     if (texture<0) {
         if (!ui.atlas || face==DigitFace::MwHalo || value.empty()) return;
         // Draw the nearest baked size at 1:1. A centered run also keeps narrow
@@ -194,7 +194,7 @@ void text(std::string_view value,float size,DWORD color,float x,float middle,Dig
         }
         const auto& zero=ui.atlas->numbers[tier][0];
         int left=px(x)+(px(textWidth(value,size,face))-int(value.size())*zero.w)/2;
-        const int cy=px(middle-(pivot<0 ? 0.f : (x-pivot)*slope));
+        const int cy=px(middle);
         for (char ch : value) {
             if (!ui.atlas) break;
             if (ch>='0' && ch<='9') {
@@ -213,8 +213,24 @@ void text(std::string_view value,float size,DWORD color,float x,float middle,Dig
     const auto& line=sheet::row(face,size);
     glyphs(value,line.size,x,middle,face,[&](const Glyph& g,float l,float t,float,float) {
         const auto r=sheet::digit(line,g.ch);
-        region(r,{px(l),px(t),r.w,r.h},color,pivot);
+        region(r,{px(l),px(t),r.w,r.h},color);
     });
+}
+
+float squadNumber(unsigned id,float cx,float cy,float diameter,DWORD color) {
+    const auto& art=sheet::badgeArt(diameter);
+    const auto disc=art.disc, glyph=art.digits[id];
+    const int x=px(cx-diameter*.5f), y=px(cy)-disc.h/2;
+    if (texture<0) {
+        quad(cx-diameter*.5f,cy-diameter*.5f,diameter,diameter,color);
+        const char ch=char('0'+id);
+        const std::string_view tag(&ch,1);
+        text(tag,diameter*.8f,0xff201f1a,cx-textWidth(tag,diameter*.8f)*.5f,cy);
+        return cx+diameter*.5f;
+    }
+    region(disc,{x,y,disc.w,disc.h},color);
+    region(glyph,{x+(disc.w-glyph.w)/2,y+(disc.h-glyph.h)/2,glyph.w,glyph.h},0xff201f1a);
+    return (x+disc.w)/unit;
 }
 
 Plate::Plate(BYTE* data,const Atlas& atlas,Region slot,float x,float y,float w,float h)
@@ -241,11 +257,10 @@ struct PlateColors {
     }
 };
 
-void Plate::layer(float x,float y,float w,float h,DWORD color,const BYTE* alpha,Region mask) const {
+void Plate::layer(Region b,DWORD color,const BYTE* alpha,Region mask) const {
     static const PlateColors table;
     // Snap the two absolute edges just as paint() does. A capped atlas may
     // need to scale down the resulting rectangle on very tall canvases.
-    const auto b=bounds(x,y,w,h);
     auto tx=[&](int i){ return ((i-screen.x)*tile.w+screen.w/2)/screen.w; };
     auto ty=[&](int i){ return ((i-screen.y)*tile.h+screen.h/2)/screen.h; };
     const int l=tx(b.x), t=ty(b.y);
@@ -256,7 +271,7 @@ void Plate::layer(float x,float y,float w,float h,DWORD color,const BYTE* alpha,
         for (int i=(std::max)(0,l); i<(std::min)(r,tile.w); ++i) {
             BYTE* dst=row+4*i;
             int a=color>>24;
-            if (alpha) a=(a*sheet::bilinear(alpha,mask,i-l,j-t,r-l,end-t)+127)/255;
+            if (alpha) a=(a*sheet::sample(alpha,mask,i-l,j-t,r-l,end-t)+127)/255;
             if (!a) continue;
             // SurfSetTextureRGBA takes straight RGBA, including at overlaps.
             const int under=(dst[3]*(255-a)+127)/255, out=a+under;
@@ -274,12 +289,15 @@ void Plate::layer(float x,float y,float w,float h,DWORD color,const BYTE* alpha,
 void Plate::quad(float x,float y,float w,float h,DWORD color,Mask mask) const {
     if (!pixels) return tactical::quad(x,y,w,h,color,mask);
     const auto r=sheet::mask(mask);
-    layer(x,y,w,h,color,mask==WhitePixel ? nullptr : sheet::coverage(r),r);
+    layer(bounds(x,y,w,h),color,mask==WhitePixel ? nullptr : sheet::coverage(r),r);
 }
 void Plate::text(std::string_view digits,float size,DWORD color,float x,float middle) const {
     if (!pixels) return tactical::text(digits,size,color,x,middle);
-    glyphs(digits,size,x,middle,DigitFace::Label,[&](const Glyph& g,float l,float t,float w,float h) {
-        layer(l,t,w,h,color,sheet::coverage(g.region),g.region);
+    // A slot must keep the same type metrics as its live transition.
+    const auto& line=sheet::row(DigitFace::Label,size);
+    glyphs(digits,line.size,x,middle,DigitFace::Label,[&](const Glyph& g,float l,float t,float,float) {
+        const auto r=sheet::digit(line,g.ch);
+        layer({px(l),px(t),r.w,r.h},color,sheet::coverage(g.region),g.region);
     });
 }
 void plate(Region r,float x,float y,float w,float h,DWORD color) {
@@ -317,9 +335,7 @@ void portrait(const TeamHudSlot& s,float x,float y,float w,float h,float pivot) 
     else quad(x,y,w,h,0x6020262a,WhitePixel,pivot);
 }
 
-void name(const TeamHudSlot& member,float x,float cy,float w,float h,DWORD color,float pivot) {
-    const bool tilted=pivot>=0;
-    const bool large=tilted && &member==ui.self;
+void name(const TeamHudSlot& member,float x,float cy,float w,float h,DWORD color,bool large) {
     auto& font=names[large];
     if (!SurfAcquireOwnedHudFont(font,(std::max)(10,px(h*.78f)),500,
             kFontFlagAntiAlias|kFontFlagDropShadow)) return;
@@ -330,50 +346,9 @@ void name(const TeamHudSlot& member,float x,float cy,float w,float h,DWORD color
         swprintf_s(buf,L"%s  %s",state,base);
         base=buf;
     }
-    // Non-tilted labels go straight through the suite's width and voice logic.
+    // Keep each word on one baseline. The shared label also draws the
+    // microphone at native size and trims the name before it.
     const float factor=unit/ui.scale;
-    if (!tilted) {
-        survivorLabel(member,font,int(x*factor+.5f),int(cy*factor+.5f),int(w*factor),base,rgb(color));
-        return;
-    }
-    // Cache measured character boundaries. Step the baseline by one pixel per
-    // strip, keeping surrogate pairs intact and avoiding a new texture per name.
-    struct Caption {
-        unsigned long font;
-        int epoch, width, count;
-        wchar_t source[48];
-        struct Run { int x; wchar_t text[48]; } runs[24];
-    };
-    static Caption labels[kTeamHudCardMax+1]{};
-    const bool mic=speaking(member) && ui.atlas;
-    const int extent=px(h*1.3f), limit=px(w)-(mic ? extent+3 : 0);
-    auto& saved=labels[badge(member)-1];
-    if (saved.font!=font.handle || saved.width!=limit || saved.epoch!=font.epoch || wcscmp(saved.source,base)) {
-        saved.font=font.handle; saved.epoch=font.epoch; saved.width=limit; saved.count=0;
-        wcscpy_s(saved.source,base);
-        int cursor=0;
-        for (auto p=base; *p && saved.count<int(_countof(saved.runs)); ) {
-            const int len=IS_HIGH_SURROGATE(p[0]) && IS_LOW_SURROGATE(p[1]) ? 2 : 1;
-            wchar_t cluster[3]={p[0],len==2?p[1]:wchar_t(0),0};
-            const int advance=SurfTextWFont(font.handle,cluster);
-            if (cursor+advance>limit) break;
-            if (!saved.count || (cursor-saved.runs[saved.count-1].x)*slope>=1.f) {
-                auto& row=saved.runs[saved.count++];
-                row.x=cursor;
-                row.text[0]=0;
-            }
-            wcscat_s(saved.runs[saved.count-1].text,cluster);
-            cursor+=advance;
-            p+=len;
-        }
-    }
-    for (int i=0;i<saved.count;++i) {
-        const auto& run=saved.runs[i];
-        SurfTextAt(font.handle,px(x)+run.x,px(cy-(x-pivot)*slope)-int(run.x*slope+.5f)-font.linePx/2,rgb(color),run.text);
-    }
-    if (mic) {
-        const auto r=ui.atlas->voice[(ui.now/220u)%2];
-        blit(r,px(x)+limit+2,px(cy-(x+w-pivot)*slope)-px(h)/2,extent,px(h),RGB(255,255,255),255);
-    }
+    survivorLabel(member,font,int(x*factor+.5f),int(cy*factor+.5f),int(w*factor),base,rgb(color));
 }
 }
