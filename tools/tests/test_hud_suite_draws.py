@@ -6,6 +6,8 @@ suite/resolution cell hashes the ordered stream of draw calls, data reads,
 font and texture requests across many player, feed and menu states.
 
   python tools/tests/test_hud_suite_draws.py             compare with the golden
+  python tools/tests/test_hud_suite_draws.py --progress-only
+        check suite registration and interaction progress without the golden replay
   python tools/tests/test_hud_suite_draws.py --update    accept an intended visual change
   python tools/tests/test_hud_suite_draws.py --capture DIR
         also write the full streams and baked atlas hashes, for a local
@@ -50,6 +52,8 @@ FIXTURE = r"""
 #include "shared/skeeto_ui_text.cpp"
 
 // ---- recording ------------------------------------------------------------
+static size_t g_uploads;
+static std::string g_capture;
 static std::vector<std::string> g_atlasLines;
 static unsigned long long g_hash;
 static FILE* g_full=nullptr;
@@ -57,6 +61,7 @@ static void Feed64(const char* p,size_t n) {
     for (size_t i=0;i<n;++i) g_hash=(g_hash^(unsigned char)p[i])*1099511628211ull;
 }
 static void Rec(const char* format,...) {
+    if (SKEETO_PROGRESS_ONLY) return;
     char line[512];
     va_list args;
     va_start(args,format);
@@ -147,6 +152,9 @@ SurfRgbaTextureFactory SurfFindRgbaTextureFactory() {
 void SurfSetTextureRGBA(int id,const unsigned char* rgba,int w,int h,int filter) {
     textureW=w; textureH=h;
     Rec("upload %d %d %d %d",id,w,h,filter);
+    ++g_uploads;
+    // Pixel hashes belong to --capture only. The golden records Surface calls.
+    if (g_capture.empty()) return;
     unsigned long long hash=1469598103934665603ull;
     for (size_t i=0;i<size_t(w)*h*4;++i) hash=(hash^rgba[i])*1099511628211ull;
     char line[160];
@@ -421,12 +429,12 @@ static void ProgressDraws() {
     assert(!DrawPersonal(HudSuite::Off,true,1500,1024,.5f,1,L"HEALING"));
     for (auto suite : kSuites) {
         g_hudSuite=suite;
-        const auto before=g_atlasLines.size();
+        const auto before=g_uploads;
         assert(DrawPersonal(suite,true,1500,1024,0.f,30.f,L"HEALING"));
         const auto* personal=ProgressSheet(suite,false,1.f);
         const auto* world=ProgressSheet(suite,true,1.f);
         assert(personal && world && personal->art==world->art && personal->id!=world->id);
-        assert(g_atlasLines.size()==before+2);
+        assert(g_uploads==before+2);
         for (float fraction:{0.f,.01f,.25f,.5f,.95f,1.f}) {
             const float seconds=(1.f-fraction)*30;
             g_clock+=53;
@@ -444,7 +452,7 @@ static void ProgressDraws() {
         }
         progressCalls=0;
         assert(DrawPersonal(suite,false,1500,1024,.5f,1.5f,L"HEALING") && progressX==41 && progressY==76);
-        assert(g_atlasLines.size()==before+2); // no per-frame or per-teammate uploads
+        assert(g_uploads==before+2); // no per-frame or per-teammate uploads
         fail=true;
         assert(!DrawPersonal(suite,true,1500,1024,.5f,1.5f,L"HEALING"));
         fail=false;
@@ -455,9 +463,9 @@ static void ProgressDraws() {
         g_interactHudScale=100;
     }
     assert(creates==ids+4); // three local sizes and one overhead atlas, reused by all suites
-    const auto before=g_atlasLines.size();
+    const auto before=g_uploads;
     ++epoch;
-    assert(ProgressSheet(g_hudSuite,true,1.f) && g_atlasLines.size()==before+1);
+    assert(ProgressSheet(g_hudSuite,true,1.f) && g_uploads==before+1);
     assert(creates==ids+4);
     g_surf=&epoch;
     assert(ProgressSheet(g_hudSuite,true,1.f) && creates==ids+5);
@@ -472,7 +480,7 @@ int main(int argc,char** argv) {
         const auto* suite=hud_suite::FindSuite(kSuites[i]);
         assert(int(kSuites[i])==i+1 && suite && suite->id==kSuites[i]);
     }
-    const std::string capture=argc>2 ? argv[2] : "";
+    if (argc>2) g_capture=argv[2];
     Gdiplus::GdiplusStartupInput startup;
     ULONG_PTR token;
     if (Gdiplus::GdiplusStartup(&token,&startup,nullptr)!=Gdiplus::Ok) return 2;
@@ -480,7 +488,7 @@ int main(int argc,char** argv) {
         {1920,1080},{1920,1200},{2560,1080},{2560,1440},{3440,1440},{3840,2160}};
     auto cell=[&](const std::string& name,auto&& run) {
         g_hash=1469598103934665603ull;
-        if (!capture.empty()) fopen_s(&g_full,(capture+"/"+name+".log").c_str(),"wb");
+        if (!g_capture.empty()) fopen_s(&g_full,(g_capture+"/"+name+".log").c_str(),"wb");
         run();
         if (g_full) { fclose(g_full); g_full=nullptr; }
         printf("%s %016llx\n",name.c_str(),g_hash);
@@ -515,19 +523,21 @@ int main(int argc,char** argv) {
             g_hudSuite=HudSuite::Off; Step("off");
         });
     };
-    series(0,4,"switching");
-    series(4,7,"switching_all");
-    series(7,10,"switching_ten");
-    series(10,_countof(kSuites),"switching_tactical");
+    if (!SKEETO_PROGRESS_ONLY) {
+        series(0,4,"switching");
+        series(4,7,"switching_all");
+        series(7,10,"switching_ten");
+        series(10,_countof(kSuites),"switching_tactical");
+    }
     ProgressDraws();
     Gdiplus::GdiplusShutdown(token);
-    if (!capture.empty()) {
+    if (!g_capture.empty()) {
         FILE* f=nullptr;
-        fopen_s(&f,(capture+"/atlas.txt").c_str(),"wb");
+        fopen_s(&f,(g_capture+"/atlas.txt").c_str(),"wb");
         for (const auto& line : g_atlasLines) fprintf(f,"%s\n",line.c_str());
         fclose(f);
     }
-    fprintf(stderr,"atlas uploads %zu\n",g_atlasLines.size());
+    fprintf(stderr,"atlas uploads %zu\n",g_uploads);
     return 0;
 }
 """
@@ -547,8 +557,9 @@ API = {
 }
 
 
-def build_and_run(folder, sources, api, capture=None):
+def build_and_run(folder, sources, api, capture=None, progress_only=False):
     defines = "".join(f"#define {name} {value}\n" for name, value in api.items())
+    defines += f"#define SKEETO_PROGRESS_ONLY {int(progress_only)}\n"
     includes = "".join(f'#include "{source}"\n' for source in sources)
     cpp = write_cpp(folder / "fixture.cpp", PRELUDE + includes + defines + FIXTURE)
     exe = folder / "fixture.exe"
@@ -571,11 +582,16 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--update", action="store_true")
     parser.add_argument("--capture", type=Path)
+    parser.add_argument("--progress-only", action="store_true")
     args = parser.parse_args()
+    if args.progress_only and (args.update or args.capture):
+        parser.error("--progress-only cannot update or capture draw streams")
     with TemporaryDirectory(prefix="skeeto-suites-") as folder:
         sources = [*suite_sources(), SETTINGS, "hud/interaction/skeeto_progress_atlas.cpp",
                    "hud/interaction/skeeto_interaction_draw.cpp"]
-        output = build_and_run(Path(folder), sources, API, args.capture)
+        output = build_and_run(Path(folder), sources, API, args.capture, args.progress_only)
+    if args.progress_only:
+        return
     if args.update:
         GOLDEN.parent.mkdir(exist_ok=True)
         GOLDEN.write_text(output, encoding="utf-8", newline="\n")

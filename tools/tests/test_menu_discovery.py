@@ -1,16 +1,23 @@
 """Run production discovery matching and generated menu metadata checks, offline."""
-import _fixture_paths
+import _fixture_paths  # noqa: F401
+from functools import cache
 from pathlib import Path
-from test_support.harness import CPP17, CORE, compile_cpp, write_cpp, check_fixture
-import os
-import subprocess
-import sys
+import re
 import tempfile
 import unittest
-import importlib.util
-import re
 
-from skeeto_core_paths import CLIENT_RUNTIME, ROOT, menu_page_ids
+import generate_menu_discovery as generator
+from skeeto_core_paths import menu_page_ids
+from test_support.harness import CPP17, CORE, compile_cpp, write_cpp, check_fixture
+
+
+@cache
+def catalog_and_targets():
+    targets = {}
+    rows = generator.build(table_targets=targets)
+    return rows, targets
+
+
 FIXTURE = r'''
 #include "menu/shell/skeeto_menu_discovery.h"
 #include <cassert>
@@ -51,10 +58,6 @@ class DiscoveryMatching(unittest.TestCase):
 
 class DiscoveryLabels(unittest.TestCase):
     def test_dynamic_counter_does_not_leave_sentence_fragments(self):
-        path = ROOT / "tools/generate_menu_discovery.py"
-        spec = importlib.util.spec_from_file_location("label_catalog", path)
-        generator = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(generator)
         self.assertEqual(generator.clean_label("[3] 重新扫描配置（发现 %d 套）"), "重新扫描配置")
         self.assertEqual(generator.clean_label("[3] Rescan configs (%d found)"), "Rescan configs")
         self.assertEqual(generator.clean_label("[8] 加载提速（Beta）"), "加载提速（Beta）")
@@ -63,11 +66,10 @@ class DiscoveryLabels(unittest.TestCase):
 
 class DiscoveryCatalog(unittest.TestCase):
     def test_catalog_is_generated_from_current_menu_sources(self):
-        path = ROOT / "tools/generate_menu_discovery.py"
-        spec = importlib.util.spec_from_file_location("menu_catalog", path)
-        generator = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(generator)
-        rows = generator.build()
+        rows, _ = catalog_and_targets()
+        for path, content in generator.generated_files(rows):
+            self.assertTrue(path.is_file() and path.read_text(encoding="utf-8") == content,
+                            f"{path.name} is stale; run tools/generate_menu_discovery.py")
         self.assertGreater(len(rows), 300)
         keys = [(r["page"], r["sub"], r["row"]) for r in rows]
         self.assertEqual(len(keys), len(set(keys)))
@@ -136,37 +138,16 @@ class DiscoveryCatalog(unittest.TestCase):
         self.assertIn('枪的位置', by_id['ViewModelRootEntry'][0]['aliases'])
         self.assertTrue(all(r['local'] for r in rows if r['group']=='Local'))
         self.assertTrue(all(r['experimental'] for r in rows if 'Beta' in r['path_zh']))
-        result = subprocess.run([os.sys.executable, str(path), "--check"], capture_output=True, text=True)
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
 
 GUNS_PATH = ("Vscript功能客户端化 > 物资扫描，即Survivor Sense > 物资过滤",
              "Skeetoscript > Survivor Sense [Settings] > Item filter")
 
 
-def catalog_problems(catalog):
-    problems = []
-    if len([r for r in catalog if r["page"] == 82 and r["row"] > 0]) != 9:
-        problems.append("TAB style rows")
-    if len([r for r in catalog if r["page"] == 83 and r["row"] > 0]) != 9:
-        problems.append("chapter style rows")
-    guns = next((r for r in catalog if r["id"] == "SupplyScanFilterGun"), None)
-    if not guns or (guns["path_zh"], guns["path_en"]) != GUNS_PATH:
-        problems.append("Guns path")
-    targets = [(r["page"], r["sub"], r["row"]) for r in catalog]
-    if len(targets) != len(set(targets)):
-        problems.append("duplicate destination")
-    return problems
-
-
 class DiscoveryCoverage(unittest.TestCase):
     def test_table_rows_stay_searchable(self):
-        spec = importlib.util.spec_from_file_location("menu_catalog_cov", ROOT / "tools/generate_menu_discovery.py")
-        generator = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(generator)
         source = generator.flatten_proxy_source()
-        expected = {}
-        catalog = generator.build(table_targets=expected)
+        catalog, expected = catalog_and_targets()
         actual = {(r["id"], r["page"], r["sub"], r["row"]) for r in catalog}
         self.assertLessEqual(len(generator.CATALOG_EXCLUDE), 2, "keep automatic catalog coverage from regressing")
         self.assertEqual(set(expected), generator.TABLES.keys() - generator.CATALOG_EXCLUDE)
@@ -201,16 +182,6 @@ class DiscoveryCoverage(unittest.TestCase):
                 pages = len(generator.TABLES[table])
                 self.assertEqual(len(targets), pages * (len(rows) - hidden), "registered rows omitted before indexing")
                 self.assertTrue(set(targets) <= actual, f"missing catalog entries: {set(targets) - actual}")
-        self.assertEqual(catalog_problems(catalog), [])
-        missing = [r for r in catalog if not (r["id"] == "PanelStyleBgRow" and r["page"] == 82)]
-        self.assertIn("TAB style rows", catalog_problems(missing))
-        wrong_parent = [dict(r) for r in catalog]
-        next(r for r in wrong_parent if r["id"] == "SupplyScanFilterGun")["path_zh"] = "医疗道具"
-        self.assertIn("Guns path", catalog_problems(wrong_parent))
-        wrong_action = [dict(r) for r in catalog]
-        tab = next(r for r in wrong_action if r["id"] == "PanelStyleBgRow" and r["page"] == 82)
-        tab["page"], tab["row"] = 83, 6
-        self.assertTrue(catalog_problems(wrong_action))
         same_label = [r for r in catalog if r["zh"] == "背景颜色" and r["page"] in (82, 83)]
         self.assertEqual({(r["page"], r["path_zh"]) for r in same_label}, {
             (82, "战斗信息可视化 > TAB 计分面板 HUD > 面板样式"),

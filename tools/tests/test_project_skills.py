@@ -55,10 +55,6 @@ class SkillFiles(unittest.TestCase):
                              capture_output=True, encoding="utf-8", timeout=20)
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
 
-    def test_handoff_snapshots(self):
-        subprocess.run([sys.executable, "-B", "-X", "utf8",
-                        SKILLS / "skeeto-handoff/scripts/test_handoff_state.py"], check=True)
-
 
 class FeedbackValidator(unittest.TestCase):
     def setUp(self):

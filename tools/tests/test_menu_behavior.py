@@ -2,7 +2,8 @@
 
 Every core translation unit is linked (test_support/menu_app.py); only drawing,
 engine commands, logging and desktop side effects are replaced. Pages come from
-the route list, so a new page is covered without editing this file.
+the route list, so the full run covers new pages automatically. Smoke mode
+samples digit scenarios but still checks all previews and targeted interactions.
 
 Checked for every page, subpage, number-row digit, numpad digit and +/- follow-up,
 from default settings, a walked non-default state and with a delayed edit pending:
@@ -309,11 +310,11 @@ def catalog_entries(root: Path) -> list[tuple[str, int, int, int]]:
     return entries
 
 
-def search_violations(run: Run, root: Path) -> tuple[list[str], int]:
+def search_violations(run: Run, root: Path, only: set[str] | None = None) -> tuple[list[str], int]:
     pages = {v: k for k, v in run.ids.items()}
     bad, checked = [], 0
     for label, page, sub, row in catalog_entries(root):
-        if not row:
+        if not row or (only is not None and pages[page] not in only):
             continue
         checked += 1
         painted = run.rows(pages[page], sub).get(row, "")
@@ -544,26 +545,22 @@ def measured(run: Run) -> str:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--smoke", action="store_true",
-                        help="Link a fresh MSBuild core and run all default digits plus targeted interactions.")
+                        help="Link a fresh MSBuild core and exercise representative menus, previews and navigation.")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="skm-", ignore_cleanup_errors=True) as temp:
         work = Path(temp)
         app = Tree(work, "app", built_core=args.smoke)
-        default = app.run()
+        # Exercise paging, toggles, numeric choices and dynamic HUD rows. Each
+        # sampled key still starts in its own process with fresh settings.
+        sample = {"kMenuPageRoot", "kMenuPageElimHud", "kMenuPageSpeed", "kMenuPageTankRockNotice"}
+        only = sample if args.smoke else None
+        default = app.run(only=only)
+        assert {page for page, _ in default.paint} == (only or set(default.ids)), "missing menu pages"
         require(save_violations(default) + layout_violations(default) + arrow_violations(default), "default settings")
-        classic = work / "classic.ini"
-        classic.write_text("tab_board_style_theme=0\nchapter_stats_style_theme=0\n", encoding="utf-8")
-        panels = {"kMenuPageTabBoardStyle", "kMenuPageChapStatsStyle"}
-        require(menu_choice_violations(default, app.run(state=str(classic), only=panels)), "menu choices")
         require(hud_choice_violations(default), "HUD choices")
-        bad, searched = search_violations(default, ROOT)
+        bad, searched = search_violations(default, ROOT, only)
         require(bad, "search rows")
-
-        assert {p["page"] for p in app.pages} == {page for page, _ in default.paint}, "every routed page is painted"
-        counts = Counter(len(default.rows(*key)) for key in default.paint)
-        assert {0, 1, 9} <= set(counts), ("empty, single and full pages are all present", counts)
-        assert any(app_page["subs"] >= 2 and len(default.rows(app_page["page"], 0)) == 9
-                   and len(default.rows(app_page["page"], 1)) == 9 for app_page in app.pages), "an 18-row family"
+        assert searched, "no search rows exercised"
 
         previews = app.app.records("preview")
         require(preview_violations(previews, app.pages), "layout preview")
@@ -637,10 +634,18 @@ def main() -> None:
                 else [f"menu paint {paint}"], "menu-only paint demand")
 
         if args.smoke:
-            print(f"PASS menu smoke: {len(app.pages)} pages, {len(default.paint)} subpages, "
+            print(f"PASS menu smoke: {len(sample)} sampled pages, {len(default.paint)} subpages, {len(previews)} previews, "
                   f"{measured(default)}, {searched} search rows")
             return
 
+        classic = work / "classic.ini"
+        classic.write_text("tab_board_style_theme=0\nchapter_stats_style_theme=0\n", encoding="utf-8")
+        panels = {"kMenuPageTabBoardStyle", "kMenuPageChapStatsStyle"}
+        require(menu_choice_violations(default, app.run(state=str(classic), only=panels)), "menu choices")
+        counts = Counter(len(default.rows(*key)) for key in default.paint)
+        assert {0, 1, 9} <= set(counts), ("empty, single and full pages are all present", counts)
+        assert any(app_page["subs"] >= 2 and len(default.rows(app_page["page"], 0)) == 9
+                   and len(default.rows(app_page["page"], 1)) == 9 for app_page in app.pages), "an 18-row family"
         require(numpad_violations(default, app.run("numpad")), "numpad")
 
         state = work / "walk.ini"

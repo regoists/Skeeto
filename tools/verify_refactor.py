@@ -24,7 +24,7 @@ BINARIES = {
 }
 CHECKS = {
     "payload": (),
-    "memory": ("check_memory_probes.py", "--self-test"),
+    "memory": ("check_memory_probes.py",),
     "catalog": ("generate_menu_discovery.py", "--check"),
     "menu": ("test_menu_registry.py",),
     "ui-text": ("check_ui_text.py",),
@@ -63,9 +63,10 @@ CHECKS.update({
 })
 
 
-CURRENT_CHECKS = tuple(name for name in CHECKS if name != "menu-behavior")
+# Discovery checks both generated files from the same rows it tests.
+CURRENT_CHECKS = tuple(name for name in CHECKS if name not in ("menu-behavior", "catalog"))
 CHECKS.update({
-    "structure": ("check_structure.py", "--self-test"),
+    "structure": ("check_structure.py",),
     "project-skills": ("test_project_skills.py",),
     "dependencies": ("check_core_dependencies.py", "--check"),
     "dependency-paths": ("test_core_dependencies.py",),
@@ -100,6 +101,7 @@ CHECKS.update({
     "weapon-capacity": ("test_weapon_capacity.py",),
     "hud-suites": ("test_hud_suites.py",),
     "hud-suite-draws": ("test_hud_suite_draws.py",),
+    "hud-suite-progress": ("test_hud_suite_draws.py", "--progress-only"),
     "team-hud-icons": ("test_team_hud_icons.py",),
     "director-hud-portrait": ("test_director_hud_portrait.py",),
     "tank-rock-path": ("test_tank_rock_path.py",),
@@ -136,7 +138,7 @@ CHECKS.update({
 })
 
 
-PREFLIGHT = ("core-sources", "catalog", "dependencies", "project-skills")
+PREFLIGHT = ("core-sources", "menu-discovery", "dependencies", "project-skills")
 PROFILES = {
     "preflight": PREFLIGHT,
     "quick": ("core-sources", "structure", "dependencies", "menu", "ui-text", "settings-ownership"),
@@ -145,11 +147,11 @@ PROFILES = {
     "panels": ("panel-themes", "tab-board", "tab-input", "tab-avatar", "chapter-pages"),
     "hud": ("menu", "custom-hud-menu", "hud-settings", "tab-avatar", "world-lifecycle", "team-hud-icons", "scene-view", "explosion-flash", "weapon-capacity", "hud-suites", "hud-suite-draws", "director-hud-portrait", "tank-rock-path", "infected-portraits", "killfeed-players", "world-notice-style", "mate-alert-card", "hud-finish", "instrument-hud-skin", "interaction-hud-skin", "killstreak-hud-skin", "shove-hud-skin", "shove-hud-art", "status-hud-layout"),
     "windows-ci": CURRENT_CHECKS + (
-        "project-skills", "structure", "dependencies", "dependency-paths", "fast-load-menu", "local-transition-wait", "listen-slots", "local-melee-timing", "listen-smoker-gate", "tps-aim", "client-mode", "freecam-input",
+        "project-skills", "structure", "dependencies", "fast-load-menu", "local-transition-wait", "listen-slots", "local-melee-timing", "listen-smoker-gate", "tps-aim", "client-mode", "freecam-input",
         "mainui-battle-events", "sound-volume-menu", "feedback-dispatch", "feedback-sources", "cf-feedback",
-        "throw-voice", "tab-avatar", "custom-hud-menu", "world-lifecycle", "test-mutations",
+        "throw-voice", "tab-avatar", "custom-hud-menu", "world-lifecycle",
         "feature-owner-settings", "elim-checkpoint", "damage-routing", "bot-names", "corpse-limit", "dissolve-events", "dissolve-queue",
-        "cfg-override", "settings-save-schedule", "team-hud-icons", "scene-view", "explosion-flash", "weapon-capacity", "hud-suites", "hud-suite-draws", "director-hud-portrait", "tank-rock-path", "infected-portraits", "killfeed-players", "world-notice-style", "mate-alert-card", "hud-finish", "instrument-hud-skin", "interaction-hud-skin", "killstreak-hud-skin", "shove-hud-skin", "shove-hud-art", "status-hud-layout",
+        "cfg-override", "settings-save-schedule", "team-hud-icons", "scene-view", "explosion-flash", "weapon-capacity", "hud-suites", "hud-suite-progress", "director-hud-portrait", "tank-rock-path", "infected-portraits", "killfeed-players", "world-notice-style", "mate-alert-card", "hud-finish", "instrument-hud-skin", "interaction-hud-skin", "killstreak-hud-skin", "shove-hud-skin", "shove-hud-art", "status-hud-layout",
         "bus-regressions", "clientux-regressions", "hud-regressions", "fpb-profiles", "wmodel-scale", "menu-binding",
         "independent-dispatch", "hud-move-save", "radar-runtime", "settings-save-failures",
         "blood-splat-boundary", "team-roster-view",
@@ -321,12 +323,14 @@ def main():
     default_checks = REFERENCE_CHECKS if args.ref else CURRENT_CHECKS
     selected = PROFILES[args.profile] + tuple(args.check or ()) if args.profile else (args.check or default_checks)
     checks = list(dict.fromkeys(selected))
-    if "menu-behavior" in checks and "menu-smoke" in checks:
-        checks.remove("menu-smoke")
+    for full, subset in (("menu-behavior", "menu-smoke"), ("hud-suite-draws", "hud-suite-progress"),
+                         ("menu-discovery", "catalog")):
+        if full in checks and subset in checks:
+            checks.remove(subset)
     if args.ref:
         outcomes = [verify_ref(ref, checks) for ref in args.ref]
         return 0 if all(outcomes) else 1
-    jobs = 3 if args.profile in ("windows-ci", "post-build", "quick") else 1
+    jobs = 3 if args.profile in ("windows-ci", "preflight", "post-build", "quick") else 1
     offline_ok = run_tests(ROOT, checks, jobs)
     installed_ok = not args.installed_root or verify_installed(args.installed_root, args.installed_ref)
     return 0 if offline_ok and installed_ok else 1

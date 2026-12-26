@@ -4,7 +4,9 @@ For a quick source-only check, run `python -X utf8 tools/verify_refactor.py --pr
 
 Use `python -X utf8 tools/verify_refactor.py --profile panels` for the shared TAB and chapter themes. It exercises native GDI+ rasterization and texture reuse, board input and positioning, chapter layouts and quiet loading-screen draws. The Surface host and roster are fixtures, so confirm final text and animation in game separately.
 
-The default menu check, `--check menu-smoke`, links the just-built core objects. It exercises every routed subpage and digit from default settings with a fresh process per key, verifies saves, layout and search, and checks preview, focus and navigation transitions. Run `--check menu-behavior` for the exhaustive suite when changing the underlying input or settings contracts. It also exercises numpad equivalence, non-default settings, pending saves, reordered tables, parser collisions, mutations and extension fixtures. Selecting both runs the exhaustive suite once.
+The default menu check, `--check menu-smoke`, links the just-built core objects. It samples the home menu, kill stats, speed and Tank rock alerts with a fresh process per key. It checks saves, layout, search, all page previews, focus and navigation. Run `--check menu-behavior` for every routed page and key when changing shared input or settings contracts. The full run includes classic panel choices, numpad equivalence, pending saves, reordered tables and extension fixtures. Preflight checks both generated files and search destinations from one catalog build.
+
+Windows CI exercises HUD behavior with `--check hud-suites` and personal and world interaction indicators with `--check hud-suite-progress`. Use `--check hud-suite-draws` for a full visual regression comparison across suites and resolutions. It includes the interaction checks. Use `--capture DIR` on the draw script when you need the raw streams and atlas hashes.
 
 Run a focused test directly from the repository root, for example:
 
@@ -15,8 +17,9 @@ Run a focused test directly from the repository root, for example:
 For project Skill maintenance, run `python -X utf8 tools/verify_refactor.py --check project-skills`
 before building. It checks local links and entry points, the standalone player
 validator against the authoring copy, the Claude Code mirror in `.claude/skills/`
-against `.agents/skills/`, style selection edge cases and handoff snapshots in
-temporary Git repositories. After editing a project skill, refresh the mirror
+against `.agents/skills/` and style selection edge cases. When maintaining the handoff
+skill, run `python .agents/skills/skeeto-handoff/scripts/test_handoff_state.py` directly.
+After editing a project skill, refresh the mirror
 with `python -X utf8 tools/sync_claude_skills.py`. The build syncs the validator
 and could mask an outdated tracked copy. This check needs Python and Git only.
 It does not require a game installation or a real asset checkout.
