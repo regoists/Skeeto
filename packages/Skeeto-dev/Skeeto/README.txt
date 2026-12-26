@@ -72,8 +72,8 @@ Enable one suite at a time, then open its components. Each suite remembers its o
   MW4          倾斜血条与橙色武器高光          Slanted health bars and amber highlights
   BF6          绿色血条与双排武器栏            Green health bars and two weapon rows
 
-· 第二页依次为 BLOOM、MW4、BF6。安装新版预设素材包可显示 MW4 和 BF6 专属数字、武器图标和装饰。未安装时使用内置数字和游戏图标。请停用旧版 tactical_hud_overlay.vpk。
-  Page two lists BLOOM, MW4 and BF6. The updated preset pack adds custom digits, weapon icons and artwork for MW4 and BF6. Without it, the suites use built-in digits and game icons. Disable the old tactical_hud_overlay.vpk if installed.
+· 第二页依次为 BLOOM、MW4、BF6。所有 HUD 套件均已内置完整素材，无需另装预设素材包。使用 MW4 或 BF6 时，请停用旧版 tactical_hud_overlay.vpk，以免重复显示。
+  Page two lists BLOOM, MW4 and BF6. All HUD suites include their artwork and work without the preset pack. Disable the old tactical_hud_overlay.vpk when using MW4 or BF6 to avoid duplicate displays.
 · 组件页也能翻页。十二套 HUD 的击杀列表、个人击杀广播、套件准星和语音图标等组件默认随套件开启，可分别开关。每套独立保存，已有设置不变。
   Use the arrow keys to browse components. The kill feed, personal kill banner, suite crosshair and voice icons start enabled with each suite. Each suite saves your switches separately and keeps your existing settings.
 · 「自身互动进度 HUD」和「队友互动进度 · 世界 HUD」默认随套件开启，可分别关闭。不用整套 HUD 时，也可在「战斗信息可视化」和「世界 HUD」中分别选择进度条样式。

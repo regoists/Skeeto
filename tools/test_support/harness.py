@@ -140,10 +140,39 @@ def check_fixture(exe: Path, *args, timeout=60) -> None:
                            f"{result.stdout}{result.stderr}")
 
 
-def compile_run(source: str, folder: Path, *, libs=()) -> None:
+def embed_rc(exe: Path, name: str) -> None:
+    """Attach a named RCDATA file from the production DLL's resource script."""
+    import ctypes
+    from ctypes import wintypes
+
+    rc = CORE.parent / "skeeto_resources.rc"
+    match = re.search(rf'^\s*{re.escape(name)}\s+RCDATA\s+"([^"]+)"', rc.read_text(encoding="utf-8-sig"), re.M)
+    if not match:
+        raise ValueError(f"{rc}: missing RCDATA resource {name!r}")
+    data = (rc.parent / match[1].replace("\\\\", "/")).read_bytes()
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    k.BeginUpdateResourceW.restype = wintypes.HANDLE
+    k.BeginUpdateResourceW.argtypes = [wintypes.LPCWSTR, wintypes.BOOL]
+    k.UpdateResourceW.argtypes = [wintypes.HANDLE, ctypes.c_void_p, wintypes.LPCWSTR, wintypes.WORD,
+                                  ctypes.c_char_p, wintypes.DWORD]
+    k.EndUpdateResourceW.argtypes = [wintypes.HANDLE, wintypes.BOOL]
+    handle = k.BeginUpdateResourceW(str(exe), False)
+    if not handle:
+        raise ctypes.WinError(ctypes.get_last_error())
+    if not k.UpdateResourceW(handle, 10, name, 0, data, len(data)):
+        error = ctypes.get_last_error()
+        k.EndUpdateResourceW(handle, True)
+        raise ctypes.WinError(error)
+    if not k.EndUpdateResourceW(handle, False):
+        raise ctypes.WinError(ctypes.get_last_error())
+
+
+def compile_run(source: str, folder: Path, *, libs=(), resources=()) -> None:
     """Standard single-source fixture that receives its scratch path as argv[1]."""
     cpp = write_cpp(folder / "fixture.cpp", source)
     exe = folder / "fixture.exe"
     compile_cpp([cpp], exe, flags=(*CPP17, "/D_CRT_SECURE_NO_WARNINGS"),
                 includes=[CORE], libs=libs, timeout=60)
+    for name in resources:
+        embed_rc(exe, name)
     check_fixture(exe, folder)

@@ -95,14 +95,15 @@ bool FsReadGAME(const char* path,char** data,int* length,unsigned int) {
     return true;
 }
 bool WeaponDualPistols(int) { return false; }
-constexpr int tacticalTexture=320;
+constexpr int tacticalTexture=3; // after the two ordinary sheet widths
 constexpr int modTexture=321;
-int tacticalSize=1024;
+int tacticalSize=1024, sheetUploads=0;
 int SurfHudMat(const char* name) {
+    assert(strcmp(name,"skeeto/hud/tactical")); // Never probe the preset pack.
     if (!strcmp(name,"vgui/mod_rifle")) return modTexture;
-    return tacticalSize && !strcmp(name,"skeeto/hud/tactical") ? tacticalTexture : -1;
+    return -1;
 }
-bool SurfHudMatSize(int id,int* w,int* h) { *w=*h=tacticalSize; return id==tacticalTexture || id==modTexture; }
+bool SurfHudMatSize(int id,int* w,int* h) { *w=*h=1024; return id==modTexture; }
 struct TacticalDraws {
     int roster, equipment, items, primaryX, primaryY, side, utility;
     int panels[3], liveFills, shadows;
@@ -142,7 +143,20 @@ int __fastcall FakeCreate(void*,void*,bool procedural) {
 SurfRgbaTextureFactory SurfFindRgbaTextureFactory() {
     return {reinterpret_cast<SurfRgbaTextureFactory::CreateId>(&FakeCreate),g_surf};
 }
-void SurfSetTextureRGBA(int,const unsigned char* rgba,int w,int h,int) {
+void SurfSetTextureRGBA(int id,const unsigned char* rgba,int w,int h,int) {
+    if (id==tacticalTexture) {
+        assert(w==1024 && h==1024);
+        // Original atlas pixels, including transparent white. The remaining
+        // rows contain the anti-aliased glyphs for smaller display sizes.
+        unsigned long long hash=1469598103934665603ull;
+        for (int i=0;i<644*w;++i) {
+            assert(rgba[4*i]==255 && rgba[4*i+1]==255 && rgba[4*i+2]==255);
+            hash=(hash^rgba[4*i+3])*1099511628211ull;
+        }
+        assert(hash==0x81005f6b504a7b2eull);
+        ++sheetUploads;
+        return;
+    }
     ++uploads;
     textureW=w; textureH=h;
     Atlas check{};
@@ -307,7 +321,10 @@ void SurfSetTextureRGBA(int,const unsigned char* rgba,int w,int h,int) {
         assert(partial>r.h/2);
     }
 }
-bool SurfTryTextureSize(int,int* w,int* h) { *w=textureW; *h=textureH; return true; }
+bool SurfTryTextureSize(int id,int* w,int* h) {
+    if (id==tacticalTexture) { *w=*h=tacticalSize; return tacticalSize!=0; }
+    *w=textureW; *h=textureH; return true;
+}
 int leftMapSize, leftMapY=20, firstCardY, directorX, firstFeedY;
 int rightMapY, feedX, feedBottom, headerBottom;
 bool skeeto_nav::MinimapBounds(int& x,int& y,int& size) {
@@ -740,15 +757,6 @@ void checkTactical() {
             active=6;
             assert(paint().items==5 && magazineReads==1 && tactical::weight(1)==1.f);
             assert(uploads==before);
-            for (int unavailable : {0,512}) {
-                tacticalSize=unavailable;
-                const auto core=paint();
-                assert(HudSuitesReplacingWeapon() && !core.roster && !core.equipment);
-                assert(core.digits>=8 && core.ammoDigits>=2 && core.items==5 && core.panels[1]==2);
-                tacticalSize=1024;
-                assert(paint().equipment && HudSuitesReplacingWeapon());
-            }
-            assert(uploads==before);
             if (width==1920) {
                 const float scale=ui.scale;
                 const int textures=atlasCreates;
@@ -767,6 +775,38 @@ void checkTactical() {
                 assert(paint().panels[1]==2 && uploads==before+1 && atlasCreates==textures);
             }
         }
+    }
+    assert(sheetUploads==1 && atlasCreates==3); // shared across both suites and every scale
+    for (auto face : {tactical::DigitFace::Label,tactical::DigitFace::LightAmmo,tactical::DigitFace::Ammo}) {
+        for (int h : {7,12,18,22,40}) {
+            const auto& g=tactical::sheet::glyph('8',face);
+            const auto r=tactical::sheet::digit(g,face,h);
+            assert(r.y>=644 && r.y+r.h<=1024 && abs(r.h-h)<=1);
+            const BYTE* src=tactical::sheet::coverage(r);
+            int edge=0;
+            for (int y=0;y<r.h;++y) for (int x=0;x<r.w;++x) {
+                const int a=src[y*1024+x];
+                edge+=a>0 && a<255;
+            }
+            assert(edge>0);
+        }
+    }
+    for (int unavailable : {0,512}) {
+        tacticalSize=unavailable;
+        ++epoch;
+        const int before=sheetUploads;
+        for (int n=0;n<2;++n) {
+            tacticalDraws={};
+            assert(HudSuitesBegin() && HudSuitesPaint() && HudSuitesReplacingWeapon());
+            assert(!tacticalDraws.roster && !tacticalDraws.equipment);
+            assert(tacticalDraws.digits>=8 && tacticalDraws.ammoDigits>=2 && tacticalDraws.items==5);
+        }
+        assert(sheetUploads==before+1);
+        tacticalSize=1024;
+        ++epoch;
+        tacticalDraws={};
+        assert(HudSuitesBegin() && HudSuitesPaint() && tacticalDraws.equipment);
+        assert(sheetUploads==before+2 && atlasCreates==3);
     }
 }
 
@@ -1477,4 +1517,4 @@ if __name__ == "__main__":
         bags = block(panel, r"^int HudVguiFillKids\(") + "\n" + panel[panel.index("static uint32_t HudVguiIdentityHash"):]
         fixture = fixture.replace("__PANEL_BAGS__", bags)
         compile_run(fixture.replace("__VOICE_READ__", block(voice, r"^VoiceSpeakers VoiceHudSpeakers\(")),
-                    Path(folder), libs=["gdiplus.lib"])
+                    Path(folder), libs=["gdiplus.lib"], resources=("SKEETO_TACTICAL",))

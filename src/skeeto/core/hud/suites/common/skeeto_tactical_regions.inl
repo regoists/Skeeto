@@ -1,4 +1,5 @@
-// Source regions in materials/skeeto/hud/tactical.vtf, in pixels.
+// Pixel coordinates in skeeto_tactical.png, converted losslessly from
+// @whistle003's Skeeto-Assets d05e7b8 materials/skeeto/hud/tactical.vtf.
 constexpr Sprite MwNames[] = {
     {"adrenaline", {531, 496, 90, 24}},
     {"autoshotgun", {623, 496, 112, 24}},

@@ -18,7 +18,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from skeeto_core_paths import CORE
-from test_support.harness import CPP17, compile_cpp, run_fixture, write_cpp
+from test_support.harness import CPP17, compile_cpp, embed_rc, run_fixture, write_cpp
 
 GOLDEN = Path(__file__).resolve().parent / "data" / "hud_suite_draws.txt"
 SETTINGS = "settings/skeeto_hud_gate_settings.cpp"
@@ -116,10 +116,11 @@ bool FsReadGAME(const char*,char**,int*,unsigned int) { return false; }
 bool WeaponDualPistols(int index) { Rec("dual %d %d",index,int(paired)); return paired; }
 int CvarGetIntRange(const char* name,int,int,int value) { Rec("cvar %s",name); return value; }
 int SurfHudMat(const char* name) {
+    assert(strcmp(name,"skeeto/hud/tactical"));
     Rec("material %s",name);
-    return !strcmp(name,"skeeto/hud/tactical") ? 320 : -1;
+    return -1;
 }
-bool SurfHudMatSize(int id,int* w,int* h) { *w=*h=1024; return id==320; }
+bool SurfHudMatSize(int,int*,int*) { return false; }
 
 bool XhairSuiteActive() { return sight; }
 bool HudLayoutSubPage() { return preview; }
@@ -554,6 +555,7 @@ def build_and_run(folder, sources, api, capture=None):
     # Optimized like the release build, so float rounding matches the shipped DLL.
     compile_cpp([cpp], exe, flags=(*CPP17, "/O2", "/MT", "/D_CRT_SECURE_NO_WARNINGS"),
                 includes=[CORE], libs=["gdiplus.lib"], timeout=180)
+    embed_rc(exe, "SKEETO_TACTICAL")
     args = [folder]
     if capture:
         capture.mkdir(parents=True, exist_ok=True)

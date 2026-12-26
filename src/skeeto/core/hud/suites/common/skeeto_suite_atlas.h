@@ -100,6 +100,7 @@ inline int MarkWidth(const SuiteArt& art, int mark) {
 	return MarkSize(art,mark).w;
 }
 
+bool UploadSheet(int id, const BYTE* data, int width, int height);
 // One cached texture per POT width; reused across suite switches and resets.
 const Atlas* Acquire(float scale, const SuiteArt& art, bool reticle, Size canvas);
 }

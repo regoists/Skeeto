@@ -412,6 +412,7 @@
     <ClCompile Include="core\hud\suites\bf6\skeeto_bf6_layout.cpp" />
     <ClCompile Include="core\hud\suites\common\skeeto_loadout_icons.cpp" />
     <ClCompile Include="core\hud\suites\common\skeeto_tactical.cpp" />
+    <ClCompile Include="core\hud\suites\common\skeeto_tactical_sheet.cpp" />
     <ClCompile Include="core\hud\suites\mw4\skeeto_mw4_art.cpp" />
     <ClCompile Include="core\hud\suites\mw4\skeeto_mw4_interaction.cpp" />
     <ClCompile Include="core\hud\suites\mw4\skeeto_mw4_layout.cpp" />
@@ -439,7 +440,7 @@
     <Touch Files="$(IntDir)menu.stamp" AlwaysCreate="true" />
   </Target>
   <Target Name="EmbedCacheHost" BeforeTargets="ComputeLinkInputsFromProject"
-          Inputs="$(EmbeddedHost);skeeto_resources.rc;core\hud\world\skeeto_mark_downed.png;core\hud\world\skeeto_mark_corpse.png;core\menu\pages\skeeto_philosophy_logo.png;$(MSBuildProjectFullPath)"
+          Inputs="$(EmbeddedHost);skeeto_resources.rc;core\hud\world\skeeto_mark_downed.png;core\hud\world\skeeto_mark_corpse.png;core\menu\pages\skeeto_philosophy_logo.png;core\hud\suites\common\skeeto_tactical.png;$(MSBuildProjectFullPath)"
           Outputs="$(IntDir)skeeto_resources.res">
     <Exec Command="rc /nologo /fo &quot;$(IntDir)skeeto_resources.res&quot; &quot;$(MSBuildProjectDirectory)\skeeto_resources.rc&quot;"
           WorkingDirectory="$(MSBuildProjectDirectory)" />

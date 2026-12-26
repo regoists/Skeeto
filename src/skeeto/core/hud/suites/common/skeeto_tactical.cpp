@@ -1,4 +1,4 @@
-#include "hud/suites/common/skeeto_tactical.h"
+#include "hud/suites/common/skeeto_tactical_sheet.h"
 #include "hud/suites/common/skeeto_loadout_icons.h"
 #include "hud/suites/common/skeeto_suite_canvas.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
@@ -6,10 +6,7 @@
 
 namespace hud_suite::tactical {
 namespace {
-struct Glyph { char ch; Region region; float advance, left; int top; };
-struct Sprite { std::string_view id; Region region; };
-#include "hud/suites/common/skeeto_tactical_regions.inl"
-#include "hud/suites/common/skeeto_tactical_alpha.inl"
+using sheet::Glyph;
 
 struct Selection {
     int slot = -1;
@@ -92,7 +89,10 @@ void paint(int id, float u, float v, float s, float t, float x, float y, float w
         } else {
             const float perPixel=(s-u)/(rightX-left);
             if (!SurfDrawTexturedUv(a,endY,b,bottom-rise,id,u+(a-left)*perPixel,v,u+(b-left)*perPixel,t)) {
-                if (id==texture) ui.atlas=nullptr;
+                if (id==texture) {
+                    ui.atlas=nullptr;
+                    failedEpoch[int(ui.suite->id)]=SurfUiFontEpoch();
+                }
                 return;
             }
         }
@@ -102,23 +102,10 @@ void region(Region r, float x, float y, float w, float h, DWORD color, float til
     paint(texture,(r.x-.5f)/1023,(r.y-.5f)/1023,(r.x+r.w-.5f)/1023,(r.y+r.h-.5f)/1023,
           x,y,w,h,color,tilt);
 }
-const Glyph& glyph(char ch,DigitFace face) {
-    const auto* font=face==DigitFace::LightAmmo ? LightGlyphs : face==DigitFace::MwHalo ? MwHaloGlyphs :
-                     face==DigitFace::Ammo ? AmmoGlyphs : LabelGlyphs;
-    return font[ch>='0' && ch<='9' ? ch-'0' : ch=='/' ? 10 : 11];
-}
-template<size_t N>
-const Region* lookup(const Sprite (&table)[N], std::string_view id) {
-    const auto* end=table+N;
-    const auto* found=std::lower_bound(table,end,id,[](const Sprite& a,std::string_view key){return a.id<key;});
-    return found!=end && found->id==id ? &found->region : nullptr;
-}
 }
 
 void prepare(bool continuing) {
-    texture=SurfHudMat("skeeto/hud/tactical");
-    int w,h;
-    if (texture>=0 && (!SurfHudMatSize(texture,&w,&h) || w!=1024 || h!=1024)) texture=-1;
+    texture=sheet::acquire();
     if (!continuing) session={};
     unit=ui.h*ui.scale/480.f;
     edge=ui.w*ui.scale/unit;
@@ -178,18 +165,18 @@ void quad(float x,float y,float w,float h,DWORD color,Mask mask,float pivot) {
         mask=WhitePixel;
     }
     if (mask==WhitePixel) paint(-1,0,0,1,1,x,y,w,h,color,pivot);
-    else region(masks[mask],x,y,w,h,color,pivot);
+    else region(sheet::mask(mask),x,y,w,h,color,pivot);
 }
 float textWidth(std::string_view value,float size,DigitFace face) {
     float w=0;
-    for (char ch : value) w+=glyph(ch,face).advance;
+    for (char ch : value) w+=sheet::glyph(ch,face).advance;
     return w*size/64;
 }
 template<class Draw>
 static void glyphs(std::string_view value,float size,float x,float middle,DigitFace face,Draw draw) {
     const float factor=size/64;
     for (char ch : value) {
-        const auto& g=glyph(ch,face);
+        const auto& g=sheet::glyph(ch,face);
         draw(g,x+g.left*factor,middle+size*.36f+g.top*factor,g.region.w*factor,g.region.h*factor);
         x+=g.advance*factor;
     }
@@ -198,7 +185,7 @@ void text(std::string_view value,float size,DWORD color,float x,float middle,Dig
     if (texture<0) {
         if (!ui.atlas || face==DigitFace::MwHalo || value.empty()) return;
         // Draw the nearest baked size at 1:1. A centered run also keeps narrow
-        // digits such as 11 from overlapping when the external face is absent.
+        // digits such as 11 from overlapping if a texture upload fails.
         const int height=px(size*.74f);
         int tier=13;
         for (int candidate : heights) {
@@ -223,7 +210,7 @@ void text(std::string_view value,float size,DWORD color,float x,float middle,Dig
         return;
     }
     glyphs(value,size,x,middle,face,[=](const Glyph& g,float l,float t,float w,float h) {
-        region(g.region,l,t,w,h,color,pivot);
+        region(sheet::digit(g,face,px(size*47.f/64)),l,t,w,h,color,pivot);
     });
 }
 
@@ -233,13 +220,13 @@ Plate::Plate(BYTE* data,const Atlas& atlas,Region slot,float x,float y,float w,f
     tile.h=(std::min)(tile.h,screen.h);
 }
 
-// Sample the original white VMT masks at the centres of the destination pixels.
+// Sample the same embedded masks at the centres of the destination pixels.
 static int opacity(const BYTE* alpha,Region src,int x,int y,int w,int h) {
     const float u=std::clamp((x+.5f)*src.w/w-.5f,0.f,float(src.w-1));
     const float v=std::clamp((y+.5f)*src.h/h-.5f,0.f,float(src.h-1));
     const int l=int(u), r=(std::min)(l+1,src.w-1);
     auto row=[&](int i) {
-        const BYTE* p=alpha+i*src.w;
+        const BYTE* p=alpha+i*sheet::side;
         return p[l]+(p[r]-p[l])*(u-l);
     };
     const float top=row(int(v)), bottom=row((std::min)(int(v)+1,src.h-1));
@@ -296,13 +283,13 @@ void Plate::layer(float x,float y,float w,float h,DWORD color,const BYTE* alpha,
 }
 void Plate::quad(float x,float y,float w,float h,DWORD color,Mask mask) const {
     if (!pixels) return tactical::quad(x,y,w,h,color,mask);
-    const BYTE* alpha=mask==MwSelectionShade ? alphaMwSelectionShade : mask==MwGlow ? alphaMwGlow : nullptr;
-    layer(x,y,w,h,color,alpha,masks[mask]);
+    const auto r=sheet::mask(mask);
+    layer(x,y,w,h,color,mask==WhitePixel ? nullptr : sheet::coverage(r),r);
 }
 void Plate::text(std::string_view digits,float size,DWORD color,float x,float middle) const {
     if (!pixels) return tactical::text(digits,size,color,x,middle);
     glyphs(digits,size,x,middle,DigitFace::Label,[&](const Glyph& g,float l,float t,float w,float h) {
-        layer(l,t,w,h,color,slotDigits[g.ch-'0'],g.region);
+        layer(l,t,w,h,color,sheet::coverage(g.region),g.region);
     });
 }
 void plate(Region r,float x,float y,float w,float h,DWORD color) {
@@ -318,14 +305,14 @@ void item(int kind,const char* melee,bool pair,float x,float y,float w,float h,b
             text("?",8,0xffbacdd5,x+w/2-2,y+h/2);
         return;
     }
-    const auto* r=lookup(Sprites,loadoutId(kind,melee,pair));
+    const auto* r=sheet::sprite(loadoutId(kind,melee,pair));
     if (!r) { text("?",8,0xffbacdd5,x,y+h/2); return; }
     const float k=(std::min)(w/r->w,h/r->h);
     region(*r,x+(center?(w-r->w*k)*.5f:0),y+(h-r->h*k)*.5f,r->w*k,r->h*k,0xffe5f1f7);
 }
 void title(int kind,const char* melee,bool pair,float rightX,float y) {
     if (kind==TW_None) return;
-    const auto* r=lookup(MwNames,loadoutId(kind,melee,pair));
+    const auto* r=sheet::title(loadoutId(kind,melee,pair),px(8));
     if (texture>=0 && r && !g_uiEnglish.load(std::memory_order_relaxed)) {
         const float k=(std::min)(8.f/r->h,78.f/r->w);
         region(*r,rightX-r->w*k,y,r->w*k,r->h*k,0xffedf8fc);

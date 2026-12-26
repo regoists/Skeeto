@@ -5,14 +5,12 @@ the panel and above the footer in both languages, that settled frames do not typ
 upload again, and optionally writes the frames: SKEETO_PHILOSOPHY_DUMP=<folder>.
 """
 import _fixture_paths  # noqa: F401
-import ctypes
-from ctypes import wintypes
 import os
 from pathlib import Path
 import re
 from tempfile import TemporaryDirectory
 
-from test_support.harness import CORE, CPP17, block, check_fixture, compile_cpp, write_cpp
+from test_support.harness import CORE, CPP17, block, check_fixture, compile_cpp, embed_rc, write_cpp
 
 engine = (CORE / "menu/shell/skeeto_menu_paint_engine.cpp").read_text(encoding="utf-8-sig")
 routes = (CORE / "menu/shell/skeeto_menu_routes.inl").read_text(encoding="utf-8-sig")
@@ -266,28 +264,13 @@ int main(int argc, char** argv) {
 '''
 
 
-def embed(exe: Path, name: str, data: bytes) -> None:
-    """Attach the RCDATA the DLL gets from skeeto_resources.rc."""
-    k = ctypes.WinDLL("kernel32", use_last_error=True)
-    k.BeginUpdateResourceW.restype = wintypes.HANDLE
-    k.BeginUpdateResourceW.argtypes = [wintypes.LPCWSTR, wintypes.BOOL]
-    k.UpdateResourceW.argtypes = [wintypes.HANDLE, ctypes.c_void_p, wintypes.LPCWSTR, wintypes.WORD,
-                                  ctypes.c_char_p, wintypes.DWORD]
-    k.EndUpdateResourceW.argtypes = [wintypes.HANDLE, wintypes.BOOL]
-    handle = k.BeginUpdateResourceW(str(exe), False)
-    if not (handle and k.UpdateResourceW(handle, 10, name, 0, data, len(data)) and k.EndUpdateResourceW(handle, False)):
-        raise ctypes.WinError(ctypes.get_last_error())
-
-
-rc = (CORE.parent / "skeeto_resources.rc").read_text(encoding="utf-8-sig")
-logo = CORE.parent / re.search(r'^SKEETO_LOGO RCDATA "([^"]+)"', rc, re.M)[1].replace("\\\\", "/")
 shell = block(engine, r"^static void MenuCommitContentLayout\(\) \{")
 with TemporaryDirectory(prefix="skeeto-philosophy-") as tmp:
     folder = Path(tmp)
     exe = folder / "fixture.exe"
     compile_cpp([write_cpp(folder / "fixture.cpp", FIXTURE.replace("@@SHELL@@", shell))], exe,
                 flags=(*CPP17, "/D_CRT_SECURE_NO_WARNINGS", "/O2"), includes=[CORE])
-    embed(exe, "SKEETO_LOGO", logo.read_bytes())
+    embed_rc(exe, "SKEETO_LOGO")
     dump = os.environ.get("SKEETO_PHILOSOPHY_DUMP")
     if dump:
         Path(dump).mkdir(parents=True, exist_ok=True)

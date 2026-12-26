@@ -93,16 +93,17 @@ bool Bake(BYTE* data, const Atlas& a) {
 	return g.GetLastStatus() == Ok;
 }
 
-bool Upload(const Atlas& a, BYTE* data) {
+} // namespace
+
+bool UploadSheet(int id, const BYTE* data, int width, int height) {
 	__try {
-		SurfSetTextureRGBA(a.id,data,a.width,a.height,1);
+		SurfSetTextureRGBA(id,data,width,height,1);
 	} __except (EXCEPTION_EXECUTE_HANDLER) {
 		return false;
 	}
 	int w, h;
-	return SurfTryTextureSize(a.id,&w,&h) && w == a.width && h == a.height;
+	return SurfTryTextureSize(id,&w,&h) && w == width && h == height;
 }
-} // namespace
 
 const Atlas* Acquire(float scale, const SuiteArt& art, bool reticle, Size canvas) {
 	static Atlas a{};
@@ -150,7 +151,7 @@ const Atlas* Acquire(float scale, const SuiteArt& art, bool reticle, Size canvas
 	art.pixels(pixels.get(),a,scale);
 	if (ids[large] < 0) ids[large] = factory.create(factory.surface,true);
 	a.id = ids[large];
-	ready = a.id >= 0 && Upload(a,pixels.get());
+	ready = a.id >= 0 && UploadSheet(a.id,pixels.get(),a.width,a.height);
 	return ready ? &a : nullptr;
 }
 }
