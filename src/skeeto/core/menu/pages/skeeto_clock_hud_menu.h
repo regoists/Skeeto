@@ -32,11 +32,11 @@ void ClockHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COL
 	y = SurfWrapDesign(y, cHint, UiText(UiId::Text_adffff69, L"本机本地时间，不是游戏内时间"), MenuHintGap());
 	for (int i = MenuRowBegin(kClockHudMenuItems, g_menuSub); i < MenuRowEnd(kClockHudMenuItems, g_menuSub); ++i) {
 		const int digit = MenuRowDigit(i);
-		COLORREF rowColor = cText;
+		MenuRowStyle rowColor = cText;
 		switch (kClockHudMenuItems[i].action) {
 		case ClockHudMenuAction::Toggle:
 			swprintf_s(buf, 192, UiText(UiId::Text_38900053, L"[1] 显示世界时间 %s"), MenuOnOff(g_optClock));
-			rowColor = MenuToggleRgb(g_optClock);
+			rowColor = MenuToggleStyle(g_optClock);
 			break;
 		case ClockHudMenuAction::AdjustScale:
 			swprintf_s(buf, 192, UiText(UiId::Text_9b0dc29a, L"[2] 整体 【%d%%】  `-`/`=`  字号 【%d】  Shift+Ctrl+`-`/`=`"),

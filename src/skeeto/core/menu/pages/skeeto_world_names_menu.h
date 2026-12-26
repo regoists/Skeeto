@@ -31,7 +31,7 @@ void WorldNamesMenuPaint(Line line, Rule rule, Footer footerNav,
 	const int rowStep = MenuDesignLineH() + MenuHintGap();
 	for (int i = MenuRowBegin(kWorldNamesMenuItems, g_menuSub); i < MenuRowEnd(kWorldNamesMenuItems, g_menuSub); ++i) {
 		const int digit = MenuRowDigit(i);
-		COLORREF rowColor = cText;
+		MenuRowStyle rowColor = cText;
 		switch (kWorldNamesMenuItems[i].action) {
 		case WorldNamesMenuAction::ToggleVisible:
 			swprintf_s(buf, 192, L"[1] %s %s", UiText(UiId::TeamWorldNames, L"无条件显示人物ID"), onoff(g_optTeamWorldNames));
@@ -43,7 +43,7 @@ void WorldNamesMenuPaint(Line line, Rule rule, Footer footerNav,
 			else for (int color = 0; color < kSurvivorGlowPaletteCount; ++color)
 				if (g_teamWorldNamesColor == kSurvivorGlowPalette[color]) { colorName = kSurvivorGlowPaletteNames[color]; break; }
 			swprintf_s(buf, 192, UiText(UiId::WorldNamesCycleRow, L"[2] 文字颜色 【%s】"), colorName);
-			rowColor = MenuChoiceLabel(buf, _countof(buf), digit, (COLORREF)g_teamWorldNamesColor);
+			rowColor = MenuPreviewLabel(buf, _countof(buf), digit, (COLORREF)g_teamWorldNamesColor);
 			break;
 		}
 		case WorldNamesMenuAction::AdjustSize:

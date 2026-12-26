@@ -15,17 +15,6 @@ static constexpr int kPtWarmCap = 256;
 static char g_ptWarmName[kPtWarmCap][64]{};
 static int g_ptWarmCount = 0;
 
-static int ListenReadAirAccel() {
-	void* var = CvarFind("sv_airaccelerate");
-	if (!var) return -1;
-	int n = 0;
-	float f = 0.f;
-	if (!CvarReadPair(var, &n, &f)) return -1;
-	if (f > 0.5f && f < 100000.f) return (int)(f + 0.5f);
-	if (n > 0 && n < 100000) return n;
-	return -1;
-}
-
 const char* NormSoundSample(const char* relativePath) {
 	if (!relativePath || !relativePath[0]) return "";
 	if (!_strnicmp(relativePath, "sound/", 6))

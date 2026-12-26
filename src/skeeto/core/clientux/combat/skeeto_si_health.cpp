@@ -2,9 +2,10 @@
 #include "clientux/combat/skeeto_damage_kill_hud.h"
 #include "clientux/combat/skeeto_si_health.h"
 #include "clientux/combat/skeeto_damage_events_queue.h"
-#include "clientux/combat/skeeto_si_health_bus_externs.h"
+#include "clientux/system/skeeto_local_play.h"
 #include "clientux/combat/skeeto_hit_feedback.h"
 #include "clientux/combat/skeeto_hit_feedback_runtime_externs.h"
+#include "clientux/combat/skeeto_attack_attribution.h"
 #include "clientux/combat/skeeto_cf_feedback_runtime.h"
 #include "clientux/listen/skeeto_listen_local_externs.h"
 #include "settings/skeeto_hit_feedback_settings.h"
@@ -28,7 +29,6 @@
 #include <cstdio>
 #include <cstring>
 
-// Phase F-extra wave 6: SI HP proxy, drop queue, checkpoint boss dmg, infected HP bar.
 static int g_lastHealth[65]{};
 static bool g_healthInit[65]{};
 static RecvVarProxyFn g_origHealthProxy = nullptr;
@@ -38,8 +38,6 @@ static int g_ckptDmgWitchLast = -1;
 static bool g_ckptDmgHaveSample = false;
 int g_ckptWitchCachedId = 0;
 int g_ckptTankCachedId = 0;
-
-extern int g_witchId[8];
 
 static bool NeedHealthProxyWorkLocal() {
 	return HitModeSiAllowed() || WorldNoticeAirborneTrackingWanted() || CfFeedbackWanted();
@@ -553,7 +551,7 @@ static void OnSiHealthDecreased(void* ent, int objectId, int oldHp, int newHp, b
 		if (g_optClientInfectedHp)
 			LocalPlayMarkLocalSi(objectId, ent, g_hpEntityGeneration[objectId].load(std::memory_order_relaxed));
 	}
-	WorldNoticeTrackAirborneEntity(ent, objectId);
+	AttackTrackAirborneHit(ent, objectId);
 	showBar(); // Notification alone never renews the lock.
 	int zc = 0;
 	if (g_offZombieClass >= 0 && g_offZombieClass <= 0x4000) {
@@ -671,15 +669,13 @@ void SiHealthSampleMeleeWindow() {
 }
 
 void SiHealthResetCombatCache() {
-	g_meleeAttackUntil = 0;
-	g_lastLocalGunImpactAt = 0;
+	AttackAttributionReset();
 	g_hpLocalSiEnt = 0;
 	g_hpLocalSiEntity = nullptr;
 	g_hpLocalSiUntil = 0;
 	g_feedbackMeleeSample = FeedbackMeleeSample{};
 	memset(g_lastHealth, 0, sizeof(g_lastHealth));
 	memset(g_healthInit, 0, sizeof(g_healthInit));
-	memset(g_localAirHitAt, 0, sizeof(g_localAirHitAt));
 	g_hitDetectArmed = false;
 	g_hitDetectEnableAt = GetTickCount() + 4000;
 	g_suppressCommonHitUntil = 0;

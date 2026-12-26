@@ -31,7 +31,7 @@ void SiWarningHudMenuPaint(Line line, Rule rule, Footer footerNav,
 		const int digit = MenuRowDigit(i);
 		const SiWarningMenuAction action = kSiWarningMenuItems[i].action;
 		const int y = action == SiWarningMenuAction::ResetPosition ? 242 : 82 + i * 32;
-		COLORREF rowColor = cText;
+		MenuRowStyle rowColor = cText;
 		switch (action) {
 		case SiWarningMenuAction::ToggleSpawn:
 			swprintf_s(buf, 192, UiText(UiId::Text_488f3fb2, L"[1] 特感出生提示 HUD %s"), onoff(g_optClientSiSpawnHud));

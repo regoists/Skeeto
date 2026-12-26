@@ -24,6 +24,7 @@ Skeeto 公开交流群：1134573906
 - Skeeto 菜单支持在全屏范围内用方向键自由移动，按住 Shift 加速，并记住调整后的位置。 (@regoists)
 - 自定义主菜单和 ESC 菜单新增 FROST、AFTERMATH 和 SIGNAL 三套视觉主题，默认使用 FROST。两个菜单可分别开关动效，保留原有布局和经典样式。可在各自的编辑界面直接切换并预览主题，点击「应用并保存」后生效。主菜单设置支持点选强调色。 (@regoists)
 - HUD 套件新增 VESPER（暮星）、SODA（汽水）和 RELAY（中继站），各有独立的队伍布局、生命与弹药显示、准星和击杀反馈，可分别保存组件开关。 (@regoists)
+- 七套 HUD 都新增了幸存者语音图标。自己或队友在游戏内说话时，名字旁会显示对应套件的动态图标。默认开启，可在各套件的组件设置中单独关闭。 (@regoists)
 修改：
 - 快速测试图进图时发放的近战武器由小刀改为武士刀。 (@regoists)
 - 优化战斗信息可视化、世界 HUD 及相关提示的布局和绘制，强化队友状态、弹药、敌情与计时读数，改善明暗背景下的辨识度。数字按实际显示尺寸绘制，笔画对齐像素，改善小字号下的清晰度。 (@regoists)
@@ -33,6 +34,10 @@ Skeeto 公开交流群：1134573906
 - Skeeto 功能搜索和自定义主菜单编辑器改用游戏内输入框，支持中文输入、选取和粘贴文字。搜索时可实时预览结果。 (@regoists)
 - 优化自定义主菜单和 Skeeto 菜单的图标、数字和翻页箭头，减少缩放时的模糊与锯齿。 (@regoists)
 修复：
+- 修复自由镜头因第三人称弹道修正的额外检查误报版本不支持、反复开关后无法启用的问题。输入和视角就绪后才接管操作，隐藏武器不可用时仍可飞行。 (@regoists)
+- 修复自定义 ESC 菜单编辑器读写方案时点击透明度滑块可能导致误操作或崩溃的问题。 (@regoists)
+- 修复菜单颜色预览和部分数值项的选中标记显示异常，以及插件数值项重复显示调节提示的问题。 (@regoists)
+- 修复开启自动语音后，本人的开麦提示可能持续显示的问题。 (@regoists)
 - 修复自定义主菜单编辑器中，含滑块或隐藏服务器条目的子菜单预览与实际布局、分页不一致的问题。 (@regoists)
 - 修复自定义 ESC 菜单中世界时间、本局计时和滑块数值在部分分辨率下出现锯齿的问题。 (@regoists)
 - 修复同时开启尸体粒子消散和布偶清理时，特感布偶可能残留并渐隐的问题。 (@regoists)
@@ -52,6 +57,7 @@ Added:
 - The Skeeto menu now remembers where you move it on screen. Use the arrow keys to move it freely and hold Shift for larger steps. (@regoists)
 - Added FROST, AFTERMATH and SIGNAL themes to the custom main and ESC menus. Each menu has its own theme and animation settings. FROST is the default. Existing layouts and the Classic style remain available. Preview themes in either menu’s editor and select “Apply and save” to keep your choice. Pick an accent color in Main Menu Settings. (@regoists)
 - Added VESPER, SODA and RELAY to HUD suites. Each has its own squad layout, health and ammo displays, crosshair, kill feedback and saved component settings. (@regoists)
+- All seven HUD suites now show an animated voice icon beside you or a teammate when speaking in game. Each suite has its own design and toggle, enabled by default. (@regoists)
 Changed:
 - Quick test maps now give you a katana instead of a knife on spawn. (@regoists)
 - Refined combat and world HUDs, including teammate status, ammunition, threat indicators and timers, for clearer readings against light and dark backgrounds. Digits now use pixel-aligned strokes at their actual display size for better legibility at small sizes. (@regoists)
@@ -61,6 +67,10 @@ Changed:
 - Feature search and the custom main menu editor now use in-game text fields with Chinese input, selection and paste support. Search results update as you type. (@regoists)
 - Sharpened icons, numbers and navigation arrows in the custom main menu and Skeeto menu to reduce blur and jagged edges at different scales. (@regoists)
 Fixed:
+- Fixed false unsupported-build warnings in Free Camera caused by third-person aim checks and a failure to activate after repeated toggles. Flight now waits for both input and camera readiness and still works when weapon hiding is unavailable. (@regoists)
+- Fixed a possible crash or unintended edit when clicking an opacity slider while the ESC menu editor was loading or saving a preset. (@regoists)
+- Fixed missing menu color previews and selection markers on some numeric options, and duplicate adjustment hints for plugin settings. (@regoists)
+- Fixed the local speaking indicator staying on when voice activation was enabled. (@regoists)
 - Fixed the custom main menu editor showing a different layout or page size for submenus with sliders or hidden server entries. (@regoists)
 - Fixed jagged digits on the clock, round timer and sliders in the custom ESC menu at some resolutions. (@regoists)
 - Fixed Special Infected ragdolls lingering and fading out when both particle dissolve and ragdoll cleanup were enabled. (@regoists)

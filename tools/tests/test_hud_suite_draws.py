@@ -108,6 +108,9 @@ bool HudLayoutSubPage() { return preview; }
 bool IdleSwapHudQuietActive() { return quiet; }
 bool TeamHudLocalIsSpectating() { return observer; }
 int EngLocal() { return 1; }
+VoiceSpeakers VoiceHudSpeakers() { return {}; }
+int EngPlayerForUserID(int) { return 0; }
+bool EngPlayerInfo(int,PlayerInfo*) { return false; }
 void* EntGet(int) { return &g_teamHudLocal; }
 bool MenuEnsureSurf() { return true; }
 bool SurfUiFontsHeld() { return false; }

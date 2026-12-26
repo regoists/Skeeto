@@ -4,7 +4,6 @@ struct ChapStatsRec;
 
 // The runtime owns the resolved checkpoint offsets.
 bool ChapStatsCheckpointHasStat(int stat);
-bool EventWeaponIsMelee(void* event);
 
 // Freeze cached records without issuing Paint work on the event path.
 void ChapStatsFreezeFromEvent();

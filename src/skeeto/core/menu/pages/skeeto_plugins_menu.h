@@ -40,8 +40,8 @@ void PluginHubMenuPaint(Line line, Rule rule, Footer footer, Pager pager,
 			if (index >= count) break;
 			if (index == 0) {
 				swprintf_s(text, UiText(UiId::PluginStartupOption, L"[%d] 启动时加载插件 %s"), row + 1,
-					g_optPluginPlatform ? UiText(UiId::Text_10ffed01, L"【开】") : UiText(UiId::Text_d50b7932, L"【关】"));
-				line(52 + row * 30, g_optPluginPlatform ? RGB(50, 255, 50) : RGB(255, 50, 50), text);
+					MenuOnOff(g_optPluginPlatform));
+				line(52 + row * 30, MenuToggleStyle(g_optPluginPlatform), text);
 			} else {
 				const auto& plugin = *skplugins::At((unsigned)index - 1);
 				swprintf_s(text, L"[%d] %s %s  [%s]", row + 1, PluginMenuName(plugin), plugin.version, PluginStateText(plugin.state));
@@ -87,11 +87,11 @@ void PluginHubMenuPaint(Line line, Rule rule, Footer footer, Pager pager,
 			wchar_t value[160]{};
 			PluginMenuValue(item, value);
 			swprintf_s(text, L"[%d] %s  %s", row + 1, item.label, value);
-			COLORREF color = cText;
+			MenuRowStyle color = cText;
 			if (item.flags & SKT_MENU_DISABLED || item.type == SKT_MENU_INFO) color = cMuted;
 			else if (item.type == SKT_MENU_NUMBER)
 				color = MenuAdjustLabel(text, _countof(text), index == g_pluginMenuSelection, cAdjust);
-			else if (item.type == SKT_MENU_TOGGLE) color = item.value ? RGB(50, 255, 50) : RGB(255, 50, 50);
+			else if (item.type == SKT_MENU_TOGGLE) color = MenuToggleStyle(item.value != 0);
 			line(52 + row * 30, color, text);
 		}
 	else

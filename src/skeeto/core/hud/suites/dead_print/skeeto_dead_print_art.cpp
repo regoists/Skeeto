@@ -1,4 +1,5 @@
 #include "hud/suites/dead_print/skeeto_dead_print_suite.h"
+#include "hud/suites/common/skeeto_suite_voice_art.h"
 #include "hud/suites/common/skeeto_suite_glyphs.h"
 
 namespace hud_suite::dead_print_suite {
@@ -166,8 +167,20 @@ void marks(MarkList& list) {
 }
 } // namespace
 
+static void voice(Graphics& g, int phase) {
+	// A ragged paper ticket with a stamped grille and red registration marks.
+	radio::facet(g,0x1f1611,{{1,3},{23,0},{21,20},{0,22}});
+	radio::facet(g,0xffedc8,{{2,4},{11,2},{12,3},{22,1},{20,18},{14,20},{13,19},{1,21},{3,15},{1,14}});
+	radio::mic(g,11,0x211912);
+	SolidBrush paper(radio::ink(0xffedc8));
+	for (int y : {6,9}) g.FillRectangle(&paper,8,y,4,1);
+	radio::facet(g,0xff5032,{{18,7},{27,2},{28,6},{18,9}});
+	radio::facet(g,0xff5032,{{18,11},{29,phase ? 9 : 11},{29,15},{18,13}});
+	if (phase) radio::facet(g,0xff5032,{{18,15},{26,17},{24,20},{18,16}});
+}
+
 const SuiteArt& Art() {
-	static constexpr SuiteArt art{kSizes,_countof(kSizes),marks,false,-1,{56,22},174,246,
+	static constexpr SuiteArt art{voice,kSizes,_countof(kSizes),marks,false,-1,{56,22},174,246,
 		L"Impact",false,nullptr,7,7,true,false,deadMark,feedHead,feedWing,nullptr,finish,
 		gaugeTexel,pointerX,pointer,sight,pixels};
 	return art;

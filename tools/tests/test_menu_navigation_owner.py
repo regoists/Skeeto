@@ -4,9 +4,8 @@ import re
 
 from test_support.harness import CORE
 
-# The one owner, and the one declared exception.
+# Definitions and transitions live in the same owner.
 OWNER = "menu/shell/skeeto_menu_route_dispatch.cpp"
-DEFINITIONS = "bus/skeeto_client_runtime.cpp"  # static initializers of the two globals
 
 NAME = r"\bg_menu(?:Page|Sub)\b"
 WRITE = re.compile(
@@ -59,8 +58,6 @@ def main():
         if rel == OWNER:
             owner_writes += len(found)
             continue
-        if rel == DEFINITIONS:
-            found = [(n, line) for n, line in found if not re.match(r"int g_menu(Page|Sub) = 0;", line)]
         bad += [f"{rel}:{number}: {line}" for number, line in found]
     assert not bad, "write g_menuPage / g_menuSub through MenuNavigate:\n" + "\n".join(bad)
     assert not numeric, "name menu destinations with kMenuPage constants:\n" + "\n".join(numeric)

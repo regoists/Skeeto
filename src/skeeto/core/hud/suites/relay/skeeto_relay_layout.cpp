@@ -25,7 +25,7 @@ void vitals(const TeamHudSlot& s) {
 	const int h=hp>9999 ? 30 : hp>999 ? 35 : 55;
 	number(x+15,y+53,h,hp,c);
 	const auto state=status(s);
-	label(ui.micro,x+20,y+16,184,state ? state : s.name,state ? c : Paper);
+	survivorLabel(s,ui.micro,x+20,y+16,184,state ? state : s.name,state ? c : Paper);
 	// A trailing phosphor trace follows the scan line. A new frame only
 	// slides the texture crop, leaving the graph itself in the atlas.
 	const int sweep=int(ui.now%1400)*84/1400;
@@ -74,7 +74,7 @@ void squad(const TeamHudSlot* const* rows,int n) {
 			widgets::face(s,i,x+8,y+4,36);
 			const auto state=status(s);
 			const int used=s.dead ? 0 : 7+number(x+274,y+14,16,health(s),c,true);
-			label(ui.micro,x+52,y+14,222-used-(state ? 79 : 0),s.name,Paper);
+			survivorLabel(s,ui.micro,x+52,y+14,222-used-(state ? 79 : 0),s.name,Paper);
 			if (state) label(ui.micro,x+195-used,y+14,76,state,c);
 			healthRail(s,i,x+52,y+26);
 			if (!s.dead) {
@@ -87,7 +87,7 @@ void squad(const TeamHudSlot* const* rows,int n) {
 		widgets::face(s,i,x+10,y+8,54);
 		const int start=x+76;
 		const int used=s.dead ? 0 : 8+number(start+222,y+16,health(s)>999 ? 16 : 20,health(s),c,true);
-		label(ui.caption,start,y+16,222-used,s.name,s.dead ? Muted : Paper);
+		survivorLabel(s,ui.caption,start,y+16,222-used,s.name,s.dead ? Muted : Paper);
 		healthRail(s,i,start,y+29);
 		const auto state=status(s);
 		if (state) label(ui.micro,start,y+55,76,state,c);

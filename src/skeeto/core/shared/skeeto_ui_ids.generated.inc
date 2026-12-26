@@ -3462,6 +3462,7 @@
     HudSuitesTitle,
     HudSuiteSiCount,
     HudSuiteMission,
+    HudSuiteVoice,
     HudSuiteMelee,
     HudSuiteSkeet,
     HudSuiteMeleeSkeet,

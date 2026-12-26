@@ -103,10 +103,6 @@ static CrashGuardCommitResult CrashGuardCommit(CrashGuardPatch* changes, int cou
 	}
 	return {ok, !protectionsRestored};
 }
-static int CrashGuardNormalize(int value, bool cache) {
-	if (cache) return value == 512 || value == 1024 || value == 2048 ? value : 0;
-	return value == 32768 || value == 65535 || value == 131072 ? value : 0;
-}
 enum CrashGuardState {
 	kCrashGuardNoChange, kCrashGuardPending, kCrashGuardArmed, kCrashGuardApplied,
 	kCrashGuardUnsupported, kCrashGuardConflict, kCrashGuardLate, kCrashGuardFailed

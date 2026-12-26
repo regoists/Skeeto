@@ -63,9 +63,8 @@ static char g_gameL4d2Dir[]="game";
 static std::atomic_bool g_paintConnected{true},g_paintInGame{true},g_paintLoading{false};
 static std::atomic_bool g_mapEnterGameThreadResetPending{false};
 static std::atomic_bool g_mapEnterCvarReapplyPending{false};
-static bool g_listening=true,g_mapRoundStartSeen=true;
-static void* g_events=(void*)1;
-static void* g_listenerManagerAtRegistration=(void*)1;
+static bool g_mapRoundStartSeen=true;
+static bool GameEventsListening(){return true;}
 static void ClearFeedbackQueuesOnMapBoundary(){}
 static void ResetHealthCache(){}
 static void EnsureListeners(){}

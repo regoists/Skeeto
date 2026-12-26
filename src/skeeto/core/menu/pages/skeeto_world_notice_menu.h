@@ -40,11 +40,11 @@ void FinaleHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, CO
 	y = SurfWrapDesign(y, cHint, UiText(UiId::Text_f66a5bc2, L"终局阶段计时与已发生的坦克事件，平时不显示；不预测下一波"), MenuHintGap());
 	for (int i = MenuRowBegin(kFinaleHudMenuItems, g_menuSub); i < MenuRowEnd(kFinaleHudMenuItems, g_menuSub); ++i) {
 		const int digit = MenuRowDigit(i);
-		COLORREF rowColor = cText;
+		MenuRowStyle rowColor = cText;
 		switch (kFinaleHudMenuItems[i].action) {
 		case PosScaleHudMenuAction::Toggle:
 			swprintf_s(buf, 192, UiText(UiId::Text_9a5fc7f1, L"[1] 显示终局救援阶段 HUD %s"), MenuOnOff(g_optFinaleRescueHud));
-			rowColor = MenuToggleRgb(g_optFinaleRescueHud);
+			rowColor = MenuToggleStyle(g_optFinaleRescueHud);
 			break;
 		case PosScaleHudMenuAction::AdjustScale:
 			swprintf_s(buf, 192, UiText(UiId::Text_9b0dc29a, L"[2] 整体 【%d%%】  `-`/`=`  字号 【%d】  Shift/Ctrl+`-`/`=`"),
@@ -197,11 +197,11 @@ void DirectorHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, 
 		y = SurfWrapDesign(y, cHint, UiText(UiId::Text_d7d6edab, L"按玩家槽画压力柱。阶段名读取与原版导演 HUD 相同的导演节奏，不用压力值猜测"), MenuHintGap());
 		for (int i = MenuRowBegin(kDirectorHudMenuItems, g_menuSub); i < MenuRowEnd(kDirectorHudMenuItems, g_menuSub); ++i) {
 			const int digit = MenuRowDigit(i);
-			COLORREF rowColor = cText;
+			MenuRowStyle rowColor = cText;
 			switch (kDirectorHudMenuItems[i].action) {
 			case DirectorHudMenuAction::Toggle:
 				swprintf_s(buf, 192, UiText(UiId::Text_363934ad, L"[1] 显示导演压力 HUD %s"), MenuOnOff(g_optCustomDirectorHud));
-				rowColor = MenuToggleRgb(g_optCustomDirectorHud);
+				rowColor = MenuToggleStyle(g_optCustomDirectorHud);
 				break;
 			case DirectorHudMenuAction::ResetPosition:
 				wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_f7cd8255, L"[2] 复位位置"), _TRUNCATE);
@@ -243,11 +243,11 @@ void DirectorPhaseHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTi
 			UiText(UiId::Text_fc21c446, L"阶段名与原版导演 HUD 相同（BUILD_UP / SUSTAIN_PEAK / PEAK_FADE / RELAX），读不到则不显示。"), MenuHintGap());
 		for (int i = MenuRowBegin(kDirectorPhaseHudMenuItems, g_menuSub); i < MenuRowEnd(kDirectorPhaseHudMenuItems, g_menuSub); ++i) {
 			const int digit = MenuRowDigit(i);
-			COLORREF rowColor = cText;
+			MenuRowStyle rowColor = cText;
 			switch (kDirectorPhaseHudMenuItems[i].action) {
 			case DirectorPhaseHudMenuAction::Toggle:
 				swprintf_s(buf, 192, UiText(UiId::Text_acce3606, L"[1] 显示简洁版导演 HUD %s"), MenuOnOff(g_optDirectorPhaseHud));
-				rowColor = MenuToggleRgb(g_optDirectorPhaseHud);
+				rowColor = MenuToggleStyle(g_optDirectorPhaseHud);
 				break;
 			case DirectorPhaseHudMenuAction::CycleMode:
 				swprintf_s(buf, 192, UiText(UiId::Text_450a3afe, L"[2] 显示模式 【%s】"),
@@ -296,11 +296,11 @@ void WitchStartleHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTit
 			UiText(UiId::Text_8ec7c228, L"直接监听 witch_harasser_set，只提示首次惊扰。显示玩家名或人机角色名，不用 userid。"), MenuHintGap());
 		for (int i = MenuRowBegin(kWitchStartleHudMenuItems, g_menuSub); i < MenuRowEnd(kWitchStartleHudMenuItems, g_menuSub); ++i) {
 			const int digit = MenuRowDigit(i);
-			COLORREF rowColor = cText;
+			MenuRowStyle rowColor = cText;
 			switch (kWitchStartleHudMenuItems[i].action) {
 			case WitchStartleHudMenuAction::Toggle:
 				swprintf_s(buf, 192, UiText(UiId::Text_30d643ce, L"[1] 显示惊扰女巫提示 HUD %s"), MenuOnOff(g_optWitchStartleHud));
-				rowColor = MenuToggleRgb(g_optWitchStartleHud);
+				rowColor = MenuToggleStyle(g_optWitchStartleHud);
 				break;
 			case WitchStartleHudMenuAction::AdjustScale:
 				swprintf_s(buf, 192, UiText(UiId::Text_9b0dc29a, L"[2] 整体 【%d%%】  `-`/`=`  字号 【%d】  Shift/Ctrl+`-`/`=`"),
@@ -344,15 +344,15 @@ void TankSpawnNoticeMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTit
 		y = SurfWrapDesign(y, cHint, UiText(UiId::Text_ae84a3c5, L"直接监听 tank_spawn / create_panic_event，不轮询实体"), MenuHintGap());
 		for (int i = MenuRowBegin(kTankSpawnNoticeMenuItems, g_menuSub); i < MenuRowEnd(kTankSpawnNoticeMenuItems, g_menuSub); ++i) {
 			const int digit = MenuRowDigit(i);
-			COLORREF rowColor = cText;
+			MenuRowStyle rowColor = cText;
 			switch (kTankSpawnNoticeMenuItems[i].action) {
 			case TankSpawnNoticeMenuAction::ToggleTank:
 				swprintf_s(buf, 192, UiText(UiId::Text_bd20609b, L"[1] 显示坦克出现提示 %s"), MenuOnOff(TankNoticeTankEnabled()));
-				rowColor = MenuToggleRgb(TankNoticeTankEnabled());
+				rowColor = MenuToggleStyle(TankNoticeTankEnabled());
 				break;
 			case TankSpawnNoticeMenuAction::ToggleHorde:
 				swprintf_s(buf, 192, UiText(UiId::Text_75c000da, L"[2] 显示尸潮出现提示 %s"), MenuOnOff(TankNoticeHordeEnabled()));
-				rowColor = MenuToggleRgb(TankNoticeHordeEnabled());
+				rowColor = MenuToggleStyle(TankNoticeHordeEnabled());
 				break;
 			case TankSpawnNoticeMenuAction::AdjustScale:
 				swprintf_s(buf, 192, UiText(UiId::Text_164c26c2, L"[3] 整体 【%d%%】  `-`/`=`  字号 【%d】  Shift/Ctrl+`-`/`=`"),
@@ -401,11 +401,11 @@ void TankRockNoticeMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitl
 			UiText(UiId::Text_28bf42c7, L"砸中按扔者灭；不扫石头实体。"), MenuHintGap());
 		for (int i = MenuRowBegin(kTankRockNoticeMenuItems, g_menuSub); i < MenuRowEnd(kTankRockNoticeMenuItems, g_menuSub); ++i) {
 			const int digit = MenuRowDigit(i);
-			COLORREF rowColor = cText;
+			MenuRowStyle rowColor = cText;
 			switch (kTankRockNoticeMenuItems[i].action) {
 			case TankRockNoticeMenuAction::Toggle:
 				swprintf_s(buf, 192, UiText(UiId::Text_de549a32, L"[1] 显示 Tank 举石预警 %s"), MenuOnOff(g_optTankRockNotice));
-				rowColor = MenuToggleRgb(g_optTankRockNotice);
+				rowColor = MenuToggleStyle(g_optTankRockNotice);
 				break;
 			case TankRockNoticeMenuAction::CycleDuration:
 				swprintf_s(buf, 192, UiText(UiId::Text_24c6e28a, L"[2] 显示时长 【%d ms】"), g_tankRockNoticeMs);
@@ -460,7 +460,7 @@ void BossPresenceHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF titl
 	for (int i = MenuRowBegin(kBossPresenceMenuItems, g_menuSub); i < MenuRowEnd(kBossPresenceMenuItems, g_menuSub); ++i) {
 		const auto& item = kBossPresenceMenuItems[i];
 		const auto text = UiText(item.id, item.text);
-		COLORREF color = adjust;
+		MenuRowStyle color = adjust;
 		if (item.action == BossPresenceAction::Scale)
 			swprintf_s(buf, text, boss.scale, boss.font);
 		else if (item.action == BossPresenceAction::Reset)
@@ -468,7 +468,7 @@ void BossPresenceHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF titl
 		else {
 			const bool enabled = item.action == BossPresenceAction::Tank ? boss.tank : boss.witch;
 			swprintf_s(buf, text, MenuOnOff(enabled));
-			color = MenuToggleRgb(enabled);
+			color = MenuToggleStyle(enabled);
 		}
 		MenuRenumberItem(buf, _countof(buf), MenuRowDigit(i));
 		if (item.action == BossPresenceAction::Scale)
@@ -495,19 +495,19 @@ void SiPresenceHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle
 	const int lh = MenuDesignLineH();
 	for (int i = MenuRowBegin(kSiPresenceHudMenuItems, g_menuSub); i < MenuRowEnd(kSiPresenceHudMenuItems, g_menuSub); ++i) {
 		const int digit = MenuRowDigit(i);
-		COLORREF rowColor = cText;
+		MenuRowStyle rowColor = cText;
 		switch (kSiPresenceHudMenuItems[i].action) {
 		case SiPresenceHudMenuAction::ToggleTotal:
 			swprintf_s(buf, 192, UiText(UiId::Text_3fc5a8a7, L"[1] 显示普通特感总数 %s"), MenuOnOff(g_optSiPresenceTotal));
-			rowColor = MenuToggleRgb(g_optSiPresenceTotal);
+			rowColor = MenuToggleStyle(g_optSiPresenceTotal);
 			break;
 		case SiPresenceHudMenuAction::ToggleSmoker:
 			swprintf_s(buf, 192, UiText(UiId::Text_3ad1c6c1, L"[2] 显示在场 Smoker 数量 %s"), MenuOnOff(g_optSiPresenceSmoker));
-			rowColor = MenuToggleRgb(g_optSiPresenceSmoker);
+			rowColor = MenuToggleStyle(g_optSiPresenceSmoker);
 			break;
 		case SiPresenceHudMenuAction::ToggleCommon:
 			swprintf_s(buf, 192, UiText(UiId::SiPresenceToggleCommon, L"[3] 显示普感数量 %s"), MenuOnOff(g_optSiPresenceCommon));
-			rowColor = MenuToggleRgb(g_optSiPresenceCommon);
+			rowColor = MenuToggleStyle(g_optSiPresenceCommon);
 			break;
 		case SiPresenceHudMenuAction::AdjustScale:
 			swprintf_s(buf, 192, UiText(UiId::Text_97b80292, L"[3] 整体 【%d%%】  `-`/`=`  字号 【%d】  Shift+`-`/`=`"),
@@ -551,11 +551,11 @@ void TankTargetHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle
 			L"已实机确认：这是 Tank 当前仇恨目标。目标为自己时显示红色提醒。"), MenuHintGap());
 		for (int i = MenuRowBegin(kTankTargetHudMenuItems, g_menuSub); i < MenuRowEnd(kTankTargetHudMenuItems, g_menuSub); ++i) {
 			const int digit = MenuRowDigit(i);
-			COLORREF rowColor = cText;
+			MenuRowStyle rowColor = cText;
 			switch (kTankTargetHudMenuItems[i].action) {
 			case TankTargetHudMenuAction::Toggle:
 				swprintf_s(buf, 192, UiText(UiId::TankTargetHudEnabled, L"[1] 显示 Tank 仇恨目标 HUD %s"), MenuOnOff(g_optTankTargetHud));
-				rowColor = MenuToggleRgb(g_optTankTargetHud);
+				rowColor = MenuToggleStyle(g_optTankTargetHud);
 				break;
 			case TankTargetHudMenuAction::AdjustScale:
 				swprintf_s(buf, 192, UiText(UiId::TankTargetHudSize, L"[2] 整体 【%d%%】  `-`/`=`；Shift 调字号 【%d】"),
@@ -597,11 +597,11 @@ void DamageSourceHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTit
 			L"使用客户端收到的 player_hurt_concise；按伤害事件显示攻击者与扣血量。"), MenuHintGap());
 		for (int i = MenuRowBegin(kDamageSourceHudMenuItems, g_menuSub); i < MenuRowEnd(kDamageSourceHudMenuItems, g_menuSub); ++i) {
 			const int digit = MenuRowDigit(i);
-			COLORREF rowColor = cText;
+			MenuRowStyle rowColor = cText;
 			switch (kDamageSourceHudMenuItems[i].action) {
 			case DamageSourceHudMenuAction::Toggle:
 				swprintf_s(buf, 192, UiText(UiId::DamageSourceHudEnabled, L"[1] 显示伤害来源 HUD %s"), MenuOnOff(g_optDamageSourceHud));
-				rowColor = MenuToggleRgb(g_optDamageSourceHud);
+				rowColor = MenuToggleStyle(g_optDamageSourceHud);
 				break;
 			case DamageSourceHudMenuAction::CycleMode:
 				swprintf_s(buf, 192, UiText(UiId::DamageSourceHudMode, L"[2] 来源范围 【%s】"),
@@ -649,11 +649,11 @@ void FriendlyFireHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTit
 			L"全队模式也显示队友之间的误伤。自己受到的伤害只在伤害来源 HUD 中显示。反伤服兼容只识别最常见的「队友假 1 血 + 开枪者自伤」实现。"), MenuHintGap());
 		for (int i = MenuRowBegin(kFriendlyFireHudMenuItems, g_menuSub); i < MenuRowEnd(kFriendlyFireHudMenuItems, g_menuSub); ++i) {
 			const int digit = MenuRowDigit(i);
-			COLORREF rowColor = cText;
+			MenuRowStyle rowColor = cText;
 			switch (kFriendlyFireHudMenuItems[i].action) {
 			case FriendlyFireHudMenuAction::Toggle:
 				swprintf_s(buf, 192, UiText(UiId::FriendlyFireHudEnabled, L"[1] 黑枪伤害提示 HUD %s"), MenuOnOff(g_optFriendlyFireHud));
-				rowColor = MenuToggleRgb(g_optFriendlyFireHud);
+				rowColor = MenuToggleStyle(g_optFriendlyFireHud);
 				break;
 			case FriendlyFireHudMenuAction::Scope:
 				swprintf_s(buf, 192, UiText(UiId::FriendlyFireHudScope, L"[2] 显示范围 【%s】"),
@@ -663,7 +663,7 @@ void FriendlyFireHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTit
 			case FriendlyFireHudMenuAction::ReverseCompat:
 				swprintf_s(buf, 192, UiText(UiId::FriendlyFireHudReverseCompat, L"[3] 反伤服兼容 %s"),
 					MenuOnOff(g_optFriendlyFireReverseCompat));
-				rowColor = MenuToggleRgb(g_optFriendlyFireReverseCompat);
+				rowColor = MenuToggleStyle(g_optFriendlyFireReverseCompat);
 				break;
 			case FriendlyFireHudMenuAction::AdjustScale:
 				swprintf_s(buf, 192, UiText(UiId::FriendlyFireHudSize, L"[4] 整体 【%d%%】  `-`/`+`"), g_friendlyFireHudScale);
@@ -704,11 +704,11 @@ void SiAggroHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, C
 			L"列出仇恨指向自己的特感（不含 Tank），读取与 Tank 仇恨目标相同的客户端字段。"), MenuHintGap());
 		for (int i = MenuRowBegin(kSiAggroHudMenuItems, g_menuSub); i < MenuRowEnd(kSiAggroHudMenuItems, g_menuSub); ++i) {
 			const int digit = MenuRowDigit(i);
-			COLORREF rowColor = cText;
+			MenuRowStyle rowColor = cText;
 			switch (kSiAggroHudMenuItems[i].action) {
 			case SiAggroHudMenuAction::Toggle:
 				swprintf_s(buf, 192, UiText(UiId::SiAggroHudEnabled, L"[1] 显示特感仇恨显示 %s"), MenuOnOff(g_optSiAggroHud));
-				rowColor = MenuToggleRgb(g_optSiAggroHud);
+				rowColor = MenuToggleStyle(g_optSiAggroHud);
 				break;
 			case SiAggroHudMenuAction::AdjustScale:
 				swprintf_s(buf, 192, UiText(UiId::SiAggroHudSize, L"[2] 整体 【%d%%】  `-`/`=`；Shift 调字号 【%d】"),
@@ -750,15 +750,15 @@ void WitchRageHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle,
 			L"粗条为坐妹惊扰度，蓝色细条为游荡怒气；数值大于 0 或在变化时显示。"), MenuHintGap());
 		for (int i = MenuRowBegin(kWitchRageHudMenuItems, g_menuSub); i < MenuRowEnd(kWitchRageHudMenuItems, g_menuSub); ++i) {
 			const int digit = MenuRowDigit(i);
-			COLORREF rowColor = cText;
+			MenuRowStyle rowColor = cText;
 			switch (kWitchRageHudMenuItems[i].action) {
 			case WitchRageHudMenuAction::Toggle:
 				swprintf_s(buf, 192, UiText(UiId::WitchRageHudEnabled, L"[1] 显示坐妹惊扰度 HUD %s"), MenuOnOff(g_optWitchRageHud));
-				rowColor = MenuToggleRgb(g_optWitchRageHud);
+				rowColor = MenuToggleStyle(g_optWitchRageHud);
 				break;
 			case WitchRageHudMenuAction::ToggleWander:
 				swprintf_s(buf, 192, UiText(UiId::WitchRageHudWander, L"[2] 游荡怒气细条 %s"), MenuOnOff(g_witchRageHudWander));
-				rowColor = MenuToggleRgb(g_witchRageHudWander);
+				rowColor = MenuToggleStyle(g_witchRageHudWander);
 				break;
 			case WitchRageHudMenuAction::AdjustScale:
 				swprintf_s(buf, 192, UiText(UiId::WitchRageHudSize, L"[3] 整体 【%d%%】  `-`/`=`；Shift 调字号 【%d】"),
@@ -800,11 +800,11 @@ void BossDmgBoardHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTit
 			L"伤害为检查点 Tank / Witch 伤害累计值相对上次 Boss 击杀或回合开始的增量。"), MenuHintGap());
 		for (int i = MenuRowBegin(kBossDmgBoardHudMenuItems, g_menuSub); i < MenuRowEnd(kBossDmgBoardHudMenuItems, g_menuSub); ++i) {
 			const int digit = MenuRowDigit(i);
-			COLORREF rowColor = cText;
+			MenuRowStyle rowColor = cText;
 			switch (kBossDmgBoardHudMenuItems[i].action) {
 			case BossDmgBoardHudMenuAction::Toggle:
 				swprintf_s(buf, 192, UiText(UiId::BossDmgBoardEnabled, L"[1] 显示 Boss 伤害排行 HUD %s"), MenuOnOff(g_optBossDmgBoardHud));
-				rowColor = MenuToggleRgb(g_optBossDmgBoardHud);
+				rowColor = MenuToggleStyle(g_optBossDmgBoardHud);
 				break;
 			case BossDmgBoardHudMenuAction::AdjustScale:
 				swprintf_s(buf, 192, UiText(UiId::BossDmgBoardSize, L"[2] 整体 【%d%%】  `-`/`=`；Shift 调字号 【%d】"),
@@ -846,11 +846,11 @@ void IgniteHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, CO
 			L"使用 zombie_ignited 事件，受害者为 Witch 或 Tank 时提示约 3 秒。"), MenuHintGap());
 		for (int i = MenuRowBegin(kIgniteHudMenuItems, g_menuSub); i < MenuRowEnd(kIgniteHudMenuItems, g_menuSub); ++i) {
 			const int digit = MenuRowDigit(i);
-			COLORREF rowColor = cText;
+			MenuRowStyle rowColor = cText;
 			switch (kIgniteHudMenuItems[i].action) {
 			case IgniteHudMenuAction::Toggle:
 				swprintf_s(buf, 192, UiText(UiId::IgniteHudEnabled, L"[1] 显示 Boss 点燃提示 HUD %s"), MenuOnOff(g_optIgniteHud));
-				rowColor = MenuToggleRgb(g_optIgniteHud);
+				rowColor = MenuToggleStyle(g_optIgniteHud);
 				break;
 			case IgniteHudMenuAction::AdjustScale:
 				swprintf_s(buf, 192, UiText(UiId::IgniteHudSize, L"[2] 整体 【%d%%】  `-`/`=`；Shift 调字号 【%d】"),
@@ -892,11 +892,11 @@ void WitchHpHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, C
 			L"屏幕 HUD，不跟随 Witch 模型。客户端无 Witch 实体血量，远程按官方默认 1000 减去检查点伤害估算；受伤时显示。主机读取实际血量。"), MenuHintGap());
 		for (int i = MenuRowBegin(kWitchHpHudMenuItems, g_menuSub); i < MenuRowEnd(kWitchHpHudMenuItems, g_menuSub); ++i) {
 			const int digit = MenuRowDigit(i);
-			COLORREF rowColor = cText;
+			MenuRowStyle rowColor = cText;
 			switch (kWitchHpHudMenuItems[i].action) {
 			case WitchHpHudMenuAction::Toggle:
 				swprintf_s(buf, 192, UiText(UiId::WitchHpHudEnabled, L"[1] 显示 Witch 血量 HUD %s"), MenuOnOff(g_optWitchHpHud));
-				rowColor = MenuToggleRgb(g_optWitchHpHud);
+				rowColor = MenuToggleStyle(g_optWitchHpHud);
 				break;
 			case WitchHpHudMenuAction::AdjustScale:
 				swprintf_s(buf, 192, UiText(UiId::WitchHpHudSize, L"[2] 整体 【%d%%】  `-`/`=`；Shift 调字号 【%d】"),

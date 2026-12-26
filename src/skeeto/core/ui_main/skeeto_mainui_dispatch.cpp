@@ -28,6 +28,7 @@
 #include "settings/skeeto_settings_registry.h"
 #include "shared/skeeto_runtime.h"
 #include "shared/skeeto_ui_text.h"
+#include "shared/skeeto_ui_keys.h"
 #include "skeeto_version.generated.h"
 #include "ui_main/skeeto_mainui_config.h"
 #include "ui_main/skeeto_mainui_editor.h"
@@ -98,7 +99,7 @@ int g_mainUiSh = 0;
 int g_mainUiFocus = 0;
 int g_mainUiPressed = -1;
 bool g_mainUiInputSeed = true;
-static bool g_mainUiKeys[9]{};
+static UiMenuKeys g_mainUiKeys;
 int g_mainUiPanel = 0;
 int g_mainUiFlyout = -1;
 static int g_mainUiFlyAnchor=100;
@@ -115,7 +116,6 @@ int g_mainUiCustomPage = 0;
 void MainUiDispatch(int action);
 static bool MainUiFriendHitAllowed(int);
 static void MainUiFriendsNext(int);
-static void MainUiPollInput();
 bool g_mainUiMouseMode = true;
 static int g_mainUiMouseX = -1, g_mainUiMouseY = -1;
 bool g_mainUiHotkeySeed = true;
@@ -225,38 +225,6 @@ bool MainUiOpenNative(const char* command) {
 	} __except (EXCEPTION_EXECUTE_HANDLER) {
 		g_mainUiFault=true; g_mainUiNotice=1; MainUiGate("native-command-fault"); MainUiRestore(); return false;
 	}
-}
-
-// One explicit click on Paint; names narrow the search, exact dispatcher
-// identity is required before calling the retail FoundGames Panel slot 96.
-static void MainUiFindLobbySource(unsigned int p,int depth,int* budget,unsigned int* found,int* hits){
- if(!p||*budget<=0||depth>6||g_hvPanelFaulted)return;--*budget;
- if(!HudVguiIsVisible(p)||g_hvPanelFaulted)return;
- const char* name=HudVguiName(p);
- if(!_stricmp(name,"FoundGames")){*found=p;++*hits;return;}
- if(!_stricmp(name,"MainMenu"))return;
- int n=HudVguiChildCount(p);if(n<0||n>256){*budget=0;return;}
- for(int i=0;i<n&&*budget>0&&!g_hvPanelFaulted;++i)MainUiFindLobbySource(HudVguiChild(p,i),depth+1,budget,found,hits);
-}
-static bool MainUiOpenLobby(const char* mode="coop"){
- static HMODULE checked=nullptr;static uintptr_t expected=0;
- HMODULE module=GetModuleHandleA("gameui.dll");
- if(!module){g_mainUiNotice=1;return false;}
- if(module!=checked){checked=module;expected=FindPat("gameui.dll","55 8B EC 83 EC 4C A1 ? ? ? ? 33 C5 89 45 FC 53 8B 5D 08 56 57 68 ? ? ? ? 53 8B F1 E8 ? ? ? ? 83 C4 08 85 C0");}
- if(!expected){g_mainUiNotice=1;return false;}
- char open[80]{};snprintf(open,sizeof(open),"FriendsMatch_%s",mode);
- if(!MainUiOpenNative(open))return false;
- int budget=192,hits=0;unsigned int found=0;
- MainUiFindLobbySource(HudVguiEnginePanel(1),0,&budget,&found,&hits);
- if(!found||hits!=1||!budget||g_hvPanelFaulted){g_mainUiNotice=1;return false;}
- using GetPanelFn=void*(__thiscall*)(void*,unsigned int,const char*);
- using CommandFn=void(__thiscall*)(void*,const char*);
- auto getPanel=(GetPanelFn)VGet(g_ipanel,55);
- if(!getPanel||!IsExec((void*)getPanel)){g_mainUiNotice=1;return false;}
- __try{void* panel=getPanel(g_ipanel,found,"GameUI");auto command=panel?(CommandFn)VGet(panel,96):nullptr;
-  if(!command||(uintptr_t)command!=expected||!IsExec((void*)command)){g_mainUiNotice=1;return false;}
-  command(panel,"CreateGame");snprintf(g_mainUiLastCommand,sizeof(g_mainUiLastCommand),"FriendsMatch_%s / CreateGame",mode);g_mainUiPopupAt=0;g_mainUiInputSeed=true;return true;
- }__except(EXCEPTION_EXECUTE_HANDLER){g_mainUiFault=true;g_mainUiNotice=1;MainUiRestore();return false;}
 }
 
 #include "ui_main/skeeto_mainui_native.h"
@@ -418,8 +386,7 @@ void MainUiSelectPanel(int panel) {
 	}
 }
 static bool MainUiAppearanceAction(int action) {
-	static_assert(kMainUiFirstThemeAction+kMainUiThemeCount<=580, "Appearance toggles start at 580");
-	if(action>=kMainUiFirstThemeAction&&action<kMainUiFirstThemeAction+kMainUiThemeCount) {
+	if(MainUiThemeTab(action)) {
 		const int theme=action-kMainUiFirstThemeAction;
 		if(theme==MainUiTheme())return true;
 		MainUiSetTheme(theme);
@@ -599,13 +566,18 @@ bool MainUiMouse(int* mx, int* my) {
 	*my = MulDiv(p.y, g_mainUiSh, rect.bottom);
 	return *mx >= 0 && *my >= 0 && *mx < g_mainUiSw && *my < g_mainUiSh;
 }
-static void MainUiPollInput() {
+static void MainUiFlyoutBack() {
+    if(g_mainUiFlyout==12){MainUiCustomBack();return;}
+    g_mainUiFlyout=g_mainUiFlyout==11 ? 10 : -1;
+    g_mainUiFocus=g_mainUiFlyout<0 ? g_mainUiFlyAnchor : 300;
+}
+
+void MainUiPollInputBridge() {
 	if(MainUiCaptureInput(g_mainUiInputSeed, g_mainUiHotkeySeed, g_mainUiTextRevision, MainUiSettingsChanged))return;
-	const int keys[] = {VK_LBUTTON,VK_UP,VK_DOWN,VK_TAB,VK_RETURN,VK_ESCAPE,VK_LEFT,VK_RIGHT,0};
-	bool down[9]{};
-	for (int i=0;i<9;++i) down[i]=keys[i] && (GetAsyncKeyState(keys[i])&0x8000)!=0;
+	auto keys=g_mainUiKeys;
+	keys.PollAsync(VK_ESCAPE);
 	if (g_mainUiInputSeed) {
-		memcpy(g_mainUiKeys,down,sizeof(down)); g_mainUiInputSeed=false; return;
+		g_mainUiKeys=keys; g_mainUiInputSeed=false; return;
 	}
 	int mx=0,my=0;
 	const bool mouse=MainUiMouse(&mx,&my);
@@ -613,14 +585,14 @@ static void MainUiPollInput() {
     const int oldFocus=g_mainUiFocus;
 	if (mouse && (mx!=g_mainUiMouseX || my!=g_mainUiMouseY)) g_mainUiMouseMode=true;
 	g_mainUiMouseX=mx; g_mainUiMouseY=my;
-	if (down[0] && !g_mainUiKeys[0]) {
+	if (keys.click.pressed) {
 		g_mainUiMouseMode=true; g_mainUiPressed=hit;
 		if (MainUiSliderValue(hit)||MainUiCustomSlider(hit)||MainUiPlaybackSlider(hit)){g_mainUiFocus=hit;MainUiSound(true);}
 	}
-	if (down[0] && mouse && MainUiActionAllowed(g_mainUiPressed,false) && (MainUiSliderValue(g_mainUiPressed)||MainUiCustomSlider(g_mainUiPressed))) {if(MainUiCustomSlider(g_mainUiPressed))MainUiCustomSliderDrag(g_mainUiPressed,mx,false);else MainUiDragSlider(g_mainUiPressed,mx);}
+	if (keys.click.held && mouse && MainUiActionAllowed(g_mainUiPressed,false) && (MainUiSliderValue(g_mainUiPressed)||MainUiCustomSlider(g_mainUiPressed))) {if(MainUiCustomSlider(g_mainUiPressed))MainUiCustomSliderDrag(g_mainUiPressed,mx,false);else MainUiDragSlider(g_mainUiPressed,mx);}
 	int action=-1;
-	if(down[0]&&mouse&&MainUiActionAllowed(g_mainUiPressed,false)&&MainUiPlaybackSlider(g_mainUiPressed))MainUiPlaybackDrag(g_mainUiButtons,g_mainUiButtonCount,g_mainUiPressed,mx,false);
-	if (!down[0] && g_mainUiKeys[0]) {
+	if(keys.click.held&&mouse&&MainUiActionAllowed(g_mainUiPressed,false)&&MainUiPlaybackSlider(g_mainUiPressed))MainUiPlaybackDrag(g_mainUiButtons,g_mainUiButtonCount,g_mainUiPressed,mx,false);
+	if (keys.click.released) {
         if(mouse&&MainUiActionAllowed(g_mainUiPressed,false)&&MainUiPlaybackSlider(g_mainUiPressed))MainUiPlaybackDrag(g_mainUiButtons,g_mainUiButtonCount,g_mainUiPressed,mx,true);
         MainUiPlaybackCancelDrag();
         if(mouse&&(g_mainUiPressed==584||g_mainUiPressed==585))MainUiDragSlider(g_mainUiPressed,mx,true);
@@ -629,35 +601,34 @@ static void MainUiPollInput() {
 		else if (hit<0 && g_mainUiFlyout>=0) { g_mainUiFlyout=-1; g_mainUiFocus=g_mainUiFlyAnchor; }
 		g_mainUiPressed=-1;
 	}
-	if ((down[1]&&!g_mainUiKeys[1]) || (down[2]&&!g_mainUiKeys[2]) || (down[3]&&!g_mainUiKeys[3])) {
+	if (keys.up.pressed || keys.down.pressed || keys.tab.pressed) {
 		g_mainUiMouseMode=false;
-		const int dir=down[1] || (down[3]&&(GetAsyncKeyState(VK_SHIFT)&0x8000)) ? -1 : 1;
+		const int dir=keys.up.held || (keys.tab.held&&(GetAsyncKeyState(VK_SHIFT)&0x8000)) ? -1 : 1;
 		g_mainUiFocus=MainUiFocusStep(dir);
 	}
-	if ((down[6]&&!g_mainUiKeys[6]) || (down[7]&&!g_mainUiKeys[7])) {
+	if (keys.left.pressed || keys.right.pressed) {
 		g_mainUiMouseMode=false;
 		int* value=MainUiSliderValue(g_mainUiFocus);
-		if(MainUiPlaybackSlider(g_mainUiFocus))MainUiPlaybackStep(g_mainUiFocus,down[6]?-1:1);
-		else if(MainUiCustomSlider(g_mainUiFocus))MainUiCustomSliderSet(g_mainUiFocus,0,down[6]?-1:1,false,false);
-		else if (value) {int next=*value+(down[6] ? -1 : 1)*MainUiSliderStep(g_mainUiFocus);if(g_mainUiFocus==584||g_mainUiFocus==585)MainUiNativeVolumeSet(g_mainUiFocus,next,true);else MainUiSetSlider(g_mainUiFocus,next);}
-		else if (down[6] && g_mainUiFlyout>=0) { if(g_mainUiFlyout==12)MainUiCustomBack();else {g_mainUiFlyout=g_mainUiFlyout==11 ? 10 : -1; g_mainUiFocus=g_mainUiFlyout<0 ? g_mainUiFlyAnchor : 300;} }
-		else if (down[7] && ((g_mainUiFocus>=100 && g_mainUiFocus<108) || g_mainUiFocus==200 || g_mainUiFocus==204 || g_mainUiFocus==206)) action=g_mainUiFocus;
+		if(MainUiPlaybackSlider(g_mainUiFocus))MainUiPlaybackStep(g_mainUiFocus,keys.left.held?-1:1);
+		else if(MainUiCustomSlider(g_mainUiFocus))MainUiCustomSliderSet(g_mainUiFocus,0,keys.left.held?-1:1,false,false);
+		else if (value) {int next=*value+(keys.left.held ? -1 : 1)*MainUiSliderStep(g_mainUiFocus);if(g_mainUiFocus==584||g_mainUiFocus==585)MainUiNativeVolumeSet(g_mainUiFocus,next,true);else MainUiSetSlider(g_mainUiFocus,next);}
+		else if (keys.left.held && g_mainUiFlyout>=0) { MainUiFlyoutBack(); }
+		else if (keys.right.held && ((g_mainUiFocus>=100 && g_mainUiFocus<108) || g_mainUiFocus==200 || g_mainUiFocus==204 || g_mainUiFocus==206)) action=g_mainUiFocus;
 	}
-	if (down[4]&&!g_mainUiKeys[4]) {
+	if (keys.enter.pressed) {
 		action=g_mainUiMouseMode && hit>=0 ? hit : g_mainUiFocus;
 		g_mainUiMouseMode=false;
 	}
-	if (down[5]&&!g_mainUiKeys[5]) {
-		if (g_mainUiFlyout>=0) { if(g_mainUiFlyout==12)MainUiCustomBack();else {g_mainUiFlyout=g_mainUiFlyout==11 ? 10 : -1; g_mainUiFocus=g_mainUiFlyout<0 ? g_mainUiFlyAnchor : 300;} action=-1; }
+	if (keys.back.pressed) {
+		if (g_mainUiFlyout>=0) { MainUiFlyoutBack(); action=-1; }
 		else action=g_mainUiPanel ? 13 : 4;
 	}
 
-	memcpy(g_mainUiKeys,down,sizeof(down));
+	g_mainUiKeys=keys;
 	if(g_mainUiFocus!=oldFocus && !g_mainUiMouseMode)MainUiSound(false);
 	static int lastHover=-1;if(hit>=0 && hit!=lastHover && g_mainUiMouseMode)MainUiSound(false);lastHover=hit;
 	if (action>=0){MainUiSound(true);MainUiDispatch(action);}
 }
-void MainUiPollInputBridge() { MainUiPollInput(); }
 
 // Localized labels and versioned editor values, fitted once per content change.
 // Fixed cache, bounded binary search, no allocation or recurring measurement.

@@ -293,7 +293,7 @@ for (int digit = 1; digit <= kMenuItemsPerPage; ++digit) {
 	if (!item) break;
 	bool toggle = false;
 	bool enabled = false;
-	COLORREF rowColor = cText;
+	MenuRowStyle rowColor = cText;
 	switch (item->action) {
 	case ForceCvarMenuAction::ToggleNoGroundCorpses:
 		toggle = true; enabled = g_optClientNoGroundCorpses;
@@ -364,7 +364,7 @@ y += 6;
 for (int i = MenuRowBegin(kWModelScaleMenuItems, g_menuSub); i < MenuRowEnd(kWModelScaleMenuItems, g_menuSub); ++i) {
 	const WModelScaleMenuItem& item = kWModelScaleMenuItems[i];
 	const int digit = MenuRowDigit(i);
-	COLORREF color = cText;
+	MenuRowStyle color = cText;
 	switch (item.action) {
 	case WModelScaleMenuAction::ToggleEnabled:
 		swprintf_s(buf, 192, UiText(item.labelId, item.label), onoff(g_optWModelScale));
@@ -372,11 +372,11 @@ for (int i = MenuRowBegin(kWModelScaleMenuItems, g_menuSub); i < MenuRowEnd(kWMo
 		break;
 	case WModelScaleMenuAction::Si:
 		swprintf_s(buf, 192, UiText(item.labelId, item.label), g_optWModelScaleSi);
-		color = (g_wmsMenuSel == 1) ? cAdjust : cText;
+		color = MenuShortcutMark(buf, _countof(buf), g_wmsMenuSel == 1, cAdjust);
 		break;
 	case WModelScaleMenuAction::Common:
 		swprintf_s(buf, 192, UiText(item.labelId, item.label), g_optWModelScaleCommon);
-		color = (g_wmsMenuSel == 2) ? cAdjust : cText;
+		color = MenuShortcutMark(buf, _countof(buf), g_wmsMenuSel == 2, cAdjust);
 		break;
 	default:
 		buf[0] = L'\0';

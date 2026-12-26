@@ -56,7 +56,7 @@ int y = 48;
 const int lh = MenuDesignLineH();
 for (int i = MenuRowBegin(kHelpDebugMenuItems, g_menuSub); i < MenuRowEnd(kHelpDebugMenuItems, g_menuSub); ++i) {
 	const int digit = MenuRowDigit(i);
-	COLORREF rowColor = cText;
+	MenuRowStyle rowColor = cText;
 	switch (kHelpDebugMenuItems[i].action) {
 	case HelpDebugMenuAction::ToggleDebugLog:
 		swprintf_s(buf, 192, UiText(UiId::Text_305b68ab, L"[1] 输出 debug 日志 skeeto.log %s"), onoff(DebugLogWanted()));

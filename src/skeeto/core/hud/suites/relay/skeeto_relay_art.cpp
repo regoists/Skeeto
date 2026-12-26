@@ -1,4 +1,5 @@
 #include "hud/suites/relay/skeeto_relay_suite.h"
+#include "hud/suites/common/skeeto_suite_voice_art.h"
 #include "hud/suites/common/skeeto_suite_plates.h"
 
 namespace hud_suite::relay_suite {
@@ -147,8 +148,22 @@ unsigned sight(float x,float y) {
 }
 }
 
+static void voice(Graphics& g, int phase) {
+	// Stepped screen corners and discrete phosphor columns.
+	radio::facet(g,0x08251e,{{1,1},{26,1},{29,4},{29,21},{4,21},{1,18}});
+	SolidBrush green(radio::ink(0x7affb3)), amber(radio::ink(0xffc052));
+	g.FillRectangle(&green,1,1,7,2);
+	g.FillRectangle(&green,22,19,7,2);
+	radio::mic(g,10,0x91ffc3);
+	for (int col=0;col<3;++col) {
+		const int n=phase ? 4-col : col+1;
+		for (int row=0;row<n;++row)
+			g.FillRectangle(row==3 ? &amber : &green,17+4*col,14-3*row,3,2);
+	}
+}
+
 const SuiteArt& Art() {
-	static constexpr SuiteArt art{sizes,_countof(sizes),marks,false,Panel,{104,28},222,192,
+	static constexpr SuiteArt art{voice,sizes,_countof(sizes),marks,false,Panel,{104,28},222,192,
 		nullptr,false,figure,7,7,false,false,skull,head,wing,platesForRelay,finish,
 		scopeTick,tickX,pointer,sight,plates::panel<Panel>};
 	return art;

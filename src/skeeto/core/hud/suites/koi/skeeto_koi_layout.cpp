@@ -55,7 +55,7 @@ void squad(const TeamHudSlot* const* rows,int n) {
 		const int h=hp<1000 ? 55 : hp<10000 ? 42 : 35;
 		const int start=175+number(160,y+62,h,hp,c==Mint ? Paper : c);
 		const auto state=status(me);
-		label(ui.name,start,y+51,440-start,me.name,Paper);
+		survivorLabel(me,ui.name,start,y+51,440-start,me.name,Paper);
 		if (state) label(ui.caption,start,y+78,440-start,state,c);
 		else if (me.tempHp>0 && !me.incap) stamp(Pill,start,y+66,Gold);
 		else stamp(KoiPetal,start,y+67,Gold);
@@ -91,7 +91,7 @@ void squad(const TeamHudSlot* const* rows,int n) {
 		const int x=left+68;
 		const int hp=health(s);
 		const int used=s.dead ? 0 : 6+number(x+190,top+14,hp>999 ? 16 : 22,hp,c,true);
-		label(ui.name,x,top+14,190-used,s.name,s.dead ? Muted : Paper);
+		survivorLabel(s,ui.name,x,top+14,190-used,s.name,s.dead ? Muted : Paper);
 		koiHealth(s,i,x,top+27);
 		if (state) {
 			soft(KoiWash,left-12,top+41,97,34,Ink,247);

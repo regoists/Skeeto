@@ -8,6 +8,7 @@
 #include "clientux/combat/skeeto_damage_events_queue.h"
 #include "clientux/system/skeeto_local_play.h"
 #include "clientux/combat/skeeto_hit_feedback.h"
+#include "clientux/combat/skeeto_attack_attribution.h"
 #include "clientux/combat/skeeto_cf_feedback_runtime.h"
 #include "clientux/combat/skeeto_hit_feedback_runtime_externs.h"
 #include "clientux/combat/skeeto_si_health.h"
@@ -80,6 +81,12 @@
 #include <algorithm>
 #include <cstring>
 
+static int g_deathLogLeft = 80;
+static int g_evtLogLeft = 80;
+static int g_skipLogLeft = 40;
+volatile LONG g_fireCalls = 0;
+// A witch kill can first arrive as infected_death. Undo that attacker's CI counters.
+static GameEventsCiKillUndo g_ciKillUndo{};
 static ElimTankDedupSlot g_elimTankDedup[4]{}; // overlapping multi-Tank deaths need more than one uid
 static DWORD g_elimTankUnmatchedAt[2][4]{};    // id-less player_death / tank_killed pairing
 
@@ -276,8 +283,7 @@ static void OnDeath(void* ev) {
 	bool airborne = false;
 	if (hunterOrJockey && WorldNoticeAirborneTrackingWanted()) {
 		ve = EngPlayerForUserID(EvInt(ev, "userid"));
-		airborne = VictimWasAirborne(ve, !strcmp(vn, "Jockey"));
-		if (ve > 0 && ve < 65) g_localAirHitAt[ve] = 0;
+		airborne = ConsumeAirborneKill(ve, !strcmp(vn, "Jockey"));
 	}
 	bool chargerLevel = false;
 	if (!strcmp(vn, "Charger") && melee && WorldNoticeChargerTrackingWanted()) {
@@ -415,21 +421,6 @@ static void ElimUndoCiForWitch(int uid) {
 	g_ciKillUndo = {};
 }
 
-static void OnMeleeKill(void* ev) {
-	if (!ev) return;
-	RefreshLocalUserId();
-	const int uid = EvInt(ev, "userid", 0);
-	if (uid <= 0) return;
-	bool local = false;
-	if (g_localUserId > 0 && uid == g_localUserId) local = true;
-	else if (EngPlayerForUserID(uid) == EngLocal()) local = true;
-	// Stamp every networked melee_kill (teammate too) for EventWeaponIsMelee.
-	g_meleeKillAt = GetTickCount();
-	g_meleeKillUid = uid;
-	g_meleeKillEnt = EvInt(ev, "entityid", 0);
-	(void)local;
-}
-
 static void OnTongue(void* ev) {
 	TongueCutHudOnPullStopped(ev); // 先判自身开关；不受击杀特效/世界提示开关影响
 	const bool wantTongueFx = g_optKillFx || g_optWorldTongueCut;
@@ -544,7 +535,7 @@ void GameEventsHandle(void* ev) {
 		WorldNoticeOnTankKilled(ev);
 		WorldNoticeOnTankSlayer(ev);
 		StaggerHudOnPlayerDeath(ev);
-		// KillFeed before OnDeath so VictimWasAirborne still sees g_localAirHitAt.
+		// KillFeed reads the airborne hit before OnDeath consumes it.
 		KillFeedOnPlayerDeath(ev);
 		OnDeath(ev);
 		TabBoardOnPlayerDeath(ev);
@@ -564,7 +555,7 @@ void GameEventsHandle(void* ev) {
 		}
 	}
 	else if (!strcmp(n, "melee_kill")) {
-		OnMeleeKill(ev);
+		AttackOnMeleeKill(ev);
 	}
 	else if (!strcmp(n, "zombie_death")) {
 		if (EvInt(ev, "infected_id", -1) == 0) SiPresenceHudOnCommonDeath(EvInt(ev, "victim", 0));
@@ -908,6 +899,12 @@ static bool GameEventsAddListener(const char* name) {
 	return ok;
 }
 
+static void* g_listenerManagerAtRegistration = nullptr;
+
+bool GameEventsListening() {
+	return g_listenerManagerAtRegistration && g_listenerManagerAtRegistration == g_events;
+}
+
 void GameEventsEnsureListeners() {
 	if (!g_events || !g_ready.load()) return;
 	// Map change may reset the manager; remove our pod first so re-register
@@ -915,73 +912,70 @@ void GameEventsEnsureListeners() {
 	auto removeFn = (RemoveListenerFn)VGet(g_events, 5);
 	if (removeFn && IsExec((void*)removeFn))
 		removeFn(g_events, &g_pod);
-	bool spawnEvt = GameEventsAddListener("player_spawn");
-	bool serverSpawnEvt = GameEventsAddListener("server_spawn");
-	bool sayEvt = GameEventsAddListener("player_say");
-	bool a = GameEventsAddListener("player_death");
-	bool b = GameEventsAddListener("tongue_pull_stopped");
-	bool e = GameEventsAddListener("infected_death");
-	bool meleeKillEvt = GameEventsAddListener("melee_kill");
-	(void)meleeKillEvt;
-	bool f = GameEventsAddListener("bullet_impact"); // local impact stamp + deferred CI TraceRay
-	bool g = false;
-	bool h = GameEventsAddListener("witch_spawn");
-	bool i = GameEventsAddListener("witch_killed");
-	bool j = GameEventsAddListener("round_start");
+	// Try every event even after the first success. Optional events alone must
+	// not suppress a later retry of the regular listener set.
+	bool listening = false;
+	listening |= GameEventsAddListener("player_spawn");
+	listening |= GameEventsAddListener("server_spawn");
+	listening |= GameEventsAddListener("player_say");
+	listening |= GameEventsAddListener("player_death");
+	listening |= GameEventsAddListener("tongue_pull_stopped");
+	listening |= GameEventsAddListener("infected_death");
+	GameEventsAddListener("melee_kill");
+	listening |= GameEventsAddListener("bullet_impact"); // local impact stamp + deferred CI TraceRay
+	listening |= GameEventsAddListener("witch_spawn");
+	listening |= GameEventsAddListener("witch_killed");
+	listening |= GameEventsAddListener("round_start");
 	GameEventsAddListener("break_prop");
 	GameEventsAddListener("game_newmap");
-	bool k = GameEventsAddListener("round_end");
-	bool l = GameEventsAddListener("bot_player_replace");
-	bool m = GameEventsAddListener("player_bot_replace");
-	bool nReload = GameEventsAddListener("weapon_reload");
-	bool oEvt = GameEventsAddListener("map_transition");
-	bool pEvt = GameEventsAddListener("mission_lost");
-	bool qEvt = GameEventsAddListener("pills_used");
-	bool rEvt = GameEventsAddListener("adrenaline_used");
-	bool sEvt = GameEventsAddListener("finale_start");
-	bool tEvt = GameEventsAddListener("finale_radio_start");
-	bool uEvt = GameEventsAddListener("finale_radio_end");
-	bool uFailEvt = GameEventsAddListener("finale_failed");
-	bool vEvt = GameEventsAddListener("finale_vehicle_ready");
-	bool wEvt = GameEventsAddListener("finale_win");
-	bool xEvt = GameEventsAddListener("finale_vehicle_leaving");
-	bool yEvt = GameEventsAddListener("tank_spawn");
-	bool hordeEvt = GameEventsAddListener("create_panic_event");
-	bool zEvt = GameEventsAddListener("player_shoved");
-	bool rescueA = GameEventsAddListener("revive_success");
-	bool rescueB = GameEventsAddListener("pounce_stopped");
-	bool rescueC = GameEventsAddListener("jockey_ride_end");
-	bool rescueD = GameEventsAddListener("charger_carry_end");
-	bool rescueE = GameEventsAddListener("charger_pummel_end");
-	bool levelA = GameEventsAddListener("charger_charge_start");
-	bool levelB = GameEventsAddListener("charger_charge_end");
-	bool levelC = GameEventsAddListener("charger_carry_start");
-	bool defibEvt = GameEventsAddListener("defibrillator_used");
-	bool bileA = GameEventsAddListener("player_now_it");
-	bool bileB = GameEventsAddListener("player_no_longer_it");
-	bool controlA = GameEventsAddListener("tongue_grab");
-	bool smokerChokeEvt = GameEventsAddListener("choke_start"); // chapter pin penalty, not initial tongue contact
-	bool controlB = GameEventsAddListener("lunge_pounce");
-	bool controlC = GameEventsAddListener("jockey_ride");
-	bool controlD = GameEventsAddListener("charger_pummel_start");
-	bool witchHarass = GameEventsAddListener("witch_harasser_set");
-	bool abilityUse = GameEventsAddListener("ability_use");
-	bool tankRockKilled = GameEventsAddListener("tank_rock_killed");
-	bool tankKilled = GameEventsAddListener("tank_killed");
-	bool tankFrustrated = GameEventsAddListener("tank_frustrated");
-	const bool igniteEvt = GameEventsAddListener("zombie_ignited"); // IgniteHud; handler returns at once when off
-	bool healEvt = GameEventsAddListener("heal_success");         // chapter stats (networked, see modevents.res)
-	bool incapEvt = GameEventsAddListener("player_incapacitated"); // chapter stats
-	const bool friendlyDamageEvt = GameEventsAddListener("player_hurt_concise");
+	listening |= GameEventsAddListener("round_end");
+	listening |= GameEventsAddListener("bot_player_replace");
+	listening |= GameEventsAddListener("player_bot_replace");
+	listening |= GameEventsAddListener("weapon_reload");
+	listening |= GameEventsAddListener("map_transition");
+	listening |= GameEventsAddListener("mission_lost");
+	listening |= GameEventsAddListener("pills_used");
+	listening |= GameEventsAddListener("adrenaline_used");
+	listening |= GameEventsAddListener("finale_start");
+	listening |= GameEventsAddListener("finale_radio_start");
+	listening |= GameEventsAddListener("finale_radio_end");
+	listening |= GameEventsAddListener("finale_failed");
+	listening |= GameEventsAddListener("finale_vehicle_ready");
+	listening |= GameEventsAddListener("finale_win");
+	listening |= GameEventsAddListener("finale_vehicle_leaving");
+	listening |= GameEventsAddListener("tank_spawn");
+	listening |= GameEventsAddListener("create_panic_event");
+	listening |= GameEventsAddListener("player_shoved");
+	listening |= GameEventsAddListener("revive_success");
+	listening |= GameEventsAddListener("pounce_stopped");
+	listening |= GameEventsAddListener("jockey_ride_end");
+	listening |= GameEventsAddListener("charger_carry_end");
+	listening |= GameEventsAddListener("charger_pummel_end");
+	listening |= GameEventsAddListener("charger_charge_start");
+	listening |= GameEventsAddListener("charger_charge_end");
+	listening |= GameEventsAddListener("charger_carry_start");
+	listening |= GameEventsAddListener("defibrillator_used");
+	listening |= GameEventsAddListener("player_now_it");
+	listening |= GameEventsAddListener("player_no_longer_it");
+	listening |= GameEventsAddListener("tongue_grab");
+	listening |= GameEventsAddListener("choke_start"); // chapter pin penalty, not initial tongue contact
+	listening |= GameEventsAddListener("lunge_pounce");
+	listening |= GameEventsAddListener("jockey_ride");
+	listening |= GameEventsAddListener("charger_pummel_start");
+	listening |= GameEventsAddListener("witch_harasser_set");
+	listening |= GameEventsAddListener("ability_use");
+	listening |= GameEventsAddListener("tank_rock_killed");
+	listening |= GameEventsAddListener("tank_killed");
+	listening |= GameEventsAddListener("tank_frustrated");
+	listening |= GameEventsAddListener("zombie_ignited"); // IgniteHud; handler returns at once when off
+	listening |= GameEventsAddListener("heal_success");         // chapter stats (networked, see modevents.res)
+	listening |= GameEventsAddListener("player_incapacitated"); // chapter stats
+	listening |= GameEventsAddListener("player_hurt_concise");
 	// zombie_death: verified functional dissolve source.
-	const bool zdEvt = GameEventsAddListener("zombie_death");
+	listening |= GameEventsAddListener("zombie_death");
 	// CS2 kill-feed gold rows: may be absent on remote servers; handlers no-op when unused.
 	GameEventsAddListener("charger_killed");
 	GameEventsAddListener("hunter_headshot");
 	GameEventsAddListener("jockey_headshot");
-	g_listening = spawnEvt || serverSpawnEvt || sayEvt || a || b || e || f || g || h || i || j || k || l || m || nReload || oEvt || pEvt || qEvt || rEvt || sEvt || tEvt || uEvt || uFailEvt || vEvt || wEvt || xEvt || yEvt || hordeEvt || zEvt || rescueA || rescueB || rescueC || rescueD || rescueE || levelA || levelB || levelC || defibEvt || bileA || bileB || controlA || controlB || controlC || controlD || witchHarass || abilityUse || tankRockKilled || tankKilled || tankFrustrated || igniteEvt || healEvt || incapEvt || friendlyDamageEvt || zdEvt || smokerChokeEvt;
-	g_listenerManagerAtRegistration = g_listening ? g_events : nullptr;
+	g_listenerManagerAtRegistration = listening ? g_events : nullptr;
 }
-
-
-bool GameEventsListening() { return g_listening; }

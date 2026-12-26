@@ -1,4 +1,5 @@
 #include "hud/suites/signal/skeeto_signal_suite.h"
+#include "hud/suites/common/skeeto_suite_voice_art.h"
 #include "hud/suites/common/skeeto_suite_glyphs.h"
 
 namespace hud_suite::signal_suite {
@@ -141,8 +142,17 @@ void marks(MarkList& list) {
 }
 } // namespace
 
+static void voice(Graphics& g, int phase) {
+	// Raked mint broadcast tab and a pair of advancing slashes.
+	radio::facet(g,0x061619,{{4,1},{24,1},{20,21},{0,21}});
+	radio::facet(g,0x6bf9cc,{{5,2},{22,2},{19,20},{1,20}});
+	radio::mic(g,12,0x071f25);
+	radio::facet(g,0xffba27,{{24,4},{27,4},{24,18},{21,18}});
+	if (phase) radio::facet(g,0xfff5da,{{28,7},{30,7},{28,15},{26,15}});
+}
+
 const SuiteArt& Art() {
-	static constexpr SuiteArt art{kSizes,_countof(kSizes),marks,true,-1,{30,84},0,0,
+	static constexpr SuiteArt art{voice,kSizes,_countof(kSizes),marks,true,-1,{30,84},0,0,
 		nullptr,false,figure,12,2,false,true,deadMark,feedHead,feedWing,nullptr,nullptr,
 		gaugeTexel,pointerX,pointer,sight,slotPlates};
 	return art;

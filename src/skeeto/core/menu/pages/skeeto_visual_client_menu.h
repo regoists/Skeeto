@@ -1,4 +1,5 @@
 #pragma once
+#include "menu/shell/skeeto_menu_row.h"
 #include "menu/pages/skeeto_local_listen_menu.h"
 #include "menu/pages/skeeto_client_feature_menu.h"
 #include "settings/skeeto_clientux_settings.h"
@@ -23,7 +24,7 @@ void ColorCorrectionMenuPaint(Line line, Rule rule, Footer footerNav,
 	y += 4;
 	for (int i = MenuRowBegin(kColorCorrectionMenuItems, g_menuSub); i < MenuRowEnd(kColorCorrectionMenuItems, g_menuSub); ++i) {
 		const int digit = MenuRowDigit(i);
-		COLORREF rowColor = cText;
+		MenuRowStyle rowColor = cText;
 		switch (kColorCorrectionMenuItems[i].action) {
 		case ColorCorrectionMenuAction::ToggleAll:
 			swprintf_s(buf, 192, UiText(UiId::Text_4300f822, L"[1] 禁用所有色彩校正 %s"), onoff(g_optClientDisableColorCorrection));
@@ -65,7 +66,7 @@ void SpotlightVisionMenuPaint(Line line, Rule rule, Footer footerNav,
 	const int lh = MenuDesignLineH();
 	for (int i = MenuRowBegin(kSpotlightVisionMenuItems, g_menuSub); i < MenuRowEnd(kSpotlightVisionMenuItems, g_menuSub); ++i) {
 		const int digit = MenuRowDigit(i);
-		COLORREF rowColor = cText;
+		MenuRowStyle rowColor = cText;
 		switch (kSpotlightVisionMenuItems[i].action) {
 		case SpotlightVisionMenuAction::Toggle:
 			swprintf_s(buf, 192, UiText(UiId::Text_9d962b16, L"[1] 聚光灯夜视 %s"), onoff(g_optSpotlightVision));

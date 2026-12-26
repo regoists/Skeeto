@@ -46,7 +46,7 @@ void vitals(const TeamHudSlot& me) {
 	feathers(me,cx,cy-4);
 	stamp(Luna,cx-89,cy-89,White);
 	centeredNumber(cx,cy-5,hp>999 ? 30 : hp>99 ? 42 : 55,hp,c==Mint ? Paper : c);
-	label(ui.name,cx-266,cy-35,185,me.name,Paper,true);
+	survivorLabel(me,ui.name,cx-266,cy-35,185,me.name,Paper,true);
 	if (const auto state=status(me)) label(ui.caption,cx+82,cy-34,171,state,c);
 	else if (me.tempHp>0) stamp(Pill,cx+85,cy-47,Gold);
 	velocity(cx+217,cy+54,Paper);
@@ -95,7 +95,7 @@ void squad(const TeamHudSlot* const* rows,int n) {
 		const int hp=health(s);
 		const int baseline=cy-(narrow ? 9 : 17);
 		const int used=s.dead ? 0 : number(x+190,baseline,hp>=1000 ? 16 : 22,hp,c,true)+9;
-		label(compact ? ui.caption : ui.name,x,baseline,190-used,s.name,s.dead ? Muted : Paper);
+		survivorLabel(s,compact ? ui.caption : ui.name,x,baseline,190-used,s.name,s.dead ? Muted : Paper);
 		healthRail(s,i,x,baseline+13);
 		const int gearX=narrow ? x+203 : x;
 		if (!s.dead) supplies(s,gearX,narrow ? cy-15 : cy+10,compact ? 17 : 22);

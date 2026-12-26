@@ -71,11 +71,11 @@ void ElimHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COLO
 	const int lh = MenuDesignLineH();
 	for (int i = MenuRowBegin(kElimHudMenuItems, g_menuSub); i < MenuRowEnd(kElimHudMenuItems, g_menuSub); ++i) {
 		const int digit = MenuRowDigit(i);
-		COLORREF rowColor = cText;
+		MenuRowStyle rowColor = cText;
 		switch (kElimHudMenuItems[i].action) {
 		case ElimHudMenuAction::Toggle:
 			swprintf_s(buf, 192, UiText(UiId::Text_9014f626, L"[1] 显示击杀 HUD %s"), MenuOnOff(g_optElim));
-			rowColor = MenuToggleRgb(g_optElim);
+			rowColor = MenuToggleStyle(g_optElim);
 			break;
 		case ElimHudMenuAction::CycleMode:
 			swprintf_s(buf, 192, UiText(UiId::Text_32ae4c6e, L"[2] 统计模式 【%s】"), ElimHudMenuModeLabel());
@@ -167,7 +167,7 @@ void ElimHudLinesMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle,
 		wchar_t row[96]{};
 		ElimFormatLine(statLine, row, 96);
 		swprintf_s(buf, 192, L"[%d] %s  %s", MenuRowDigit(i), row, MenuOnOff(on));
-		line(72 + i * (MenuDesignLineH() + 10), MenuToggleRgb(on), buf);
+		line(72 + i * (MenuDesignLineH() + 10), MenuToggleStyle(on), buf);
 	}
 	line(72 + (int)_countof(kElimLinesMenuItems) * (MenuDesignLineH() + 10) + 8, cHint,
 		UiText(UiId::Text_ed168d08, L"    完整/精简预设仍在上一页 [5]"));
@@ -187,11 +187,11 @@ void SpeedHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COL
 	y = SurfWrapDesign(y, cHint, UiText(UiId::Text_cbbcf735, L"本机水平速度，不是垂直速度"), MenuHintGap());
 	for (int i = MenuRowBegin(kSpeedMenuItems, g_menuSub); i < MenuRowEnd(kSpeedMenuItems, g_menuSub); ++i) {
 		const int digit = MenuRowDigit(i);
-		COLORREF rowColor = cText;
+		MenuRowStyle rowColor = cText;
 		switch (kSpeedMenuItems[i].action) {
 		case InstrumentHudMenuAction::Toggle:
 			swprintf_s(buf, 192, UiText(UiId::Text_724762d7, L"[1] 显示速度表 %s"), MenuOnOff(g_optSpeed));
-			rowColor = MenuToggleRgb(g_optSpeed);
+			rowColor = MenuToggleStyle(g_optSpeed);
 			break;
 		case InstrumentHudMenuAction::AdjustScale:
 			swprintf_s(buf, 192, UiText(UiId::Text_9b0dc29a, L"[2] 整体 【%d%%】  `-`/`=`  字号 【%d】  Shift/Ctrl+`-`/`=`"),
@@ -237,11 +237,11 @@ void RoundTimerHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle
 	y = SurfWrapDesign(y, cHint, UiText(UiId::Text_e17f576e, L"从回合开始计时，不是本机时钟"), MenuHintGap());
 	for (int i = MenuRowBegin(kRoundTimerMenuItems, g_menuSub); i < MenuRowEnd(kRoundTimerMenuItems, g_menuSub); ++i) {
 		const int digit = MenuRowDigit(i);
-		COLORREF rowColor = cText;
+		MenuRowStyle rowColor = cText;
 		switch (kRoundTimerMenuItems[i].action) {
 		case InstrumentHudMenuAction::Toggle:
 			swprintf_s(buf, 192, UiText(UiId::Text_4901d872, L"[1] 显示计时器 %s"), MenuOnOff(g_optTimer));
-			rowColor = MenuToggleRgb(g_optTimer);
+			rowColor = MenuToggleStyle(g_optTimer);
 			break;
 		case InstrumentHudMenuAction::AdjustScale:
 			swprintf_s(buf, 192, UiText(UiId::Text_9b0dc29a, L"[2] 整体 【%d%%】  `-`/`=`  字号 【%d】  Shift/Ctrl+`-`/`=`"),

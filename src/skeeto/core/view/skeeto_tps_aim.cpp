@@ -1,4 +1,5 @@
 #include "view/skeeto_tps_aim.h"
+#include "view/skeeto_client_mode_layout.h"
 #include "settings/skeeto_settings_save_schedule.h"
 #include "view/skeeto_tps_aim_externs.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
@@ -180,13 +181,18 @@ static bool TpsAimCommitCommand(TpsAimCommandPrefix* cmd, const float* eye, cons
 }
 // TPS_AIM_GEOMETRY_END
 
-// Shared ClientMode CreateMove owner state (TPS aim + FreeCam). Declared before
-// FreeCam so view hooks can reuse the same resolved mode pointer.
-std::atomic<void*> g_tpsAimOriginal{nullptr};
-void** g_tpsAimSlot = nullptr;
-void* g_tpsAimMode = nullptr;
-uint8_t* g_tpsAimClient = nullptr;
-bool g_tpsAimResolved = false, g_tpsAimRejected = false, g_tpsAimHooked = false;
+// Paint owns the shared input slot. View consumers get a read-only snapshot,
+// never the saved upstream pointer or a half-resolved ClientMode object.
+static std::atomic<void*> g_tpsAimOriginal{nullptr};
+static void** g_tpsAimSlot = nullptr;
+static client_mode_layout::Layout g_modeLayout;
+static ClientModeInput g_input;
+static bool g_checkedMove = false, g_checkedView = false, g_checkedVm = false;
+ClientModeInput CurrentClientModeInput() {
+	if (g_checkedView && !g_input.viewSupported && g_input.state!=ClientModeState::Conflict)
+		return {ClientModeState::Unsupported};
+	return g_input;
+}
 
 // Native shoulder aiming. One optional ClientMode VMT slot; no worker or new
 // render hook. Paint records the ACTUALLY DISPLAYED camera (including native
@@ -194,12 +200,8 @@ bool g_tpsAimResolved = false, g_tpsAimRejected = false, g_tpsAimHooked = false;
 // Do not call CAMThink reentrantly or derive a fictitious camera from raw angles.
 enum class TpsAimState { Off, Waiting, Unsupported, Conflict, FirstPerson, Paused, Active, NoRay, Guarding, Recovering, Obstructed };
 static TpsAimState g_tpsAimState=TpsAimState::Off;
-using TpsAimThirdFn=bool(__thiscall*)(void*,int);
-static TpsAimThirdFn g_tpsAimThird=nullptr;
-static void** g_tpsAimInputCell=nullptr;
 static DWORD g_tpsAimTryAt=0;
 static DWORD g_tpsAimUserAt=0;
-static unsigned g_tpsAimTries=0;
 struct TpsAimPose { float camera[3]{}, forward[3]{}; DWORD at=0; void* pawn=nullptr; bool valid=false; };
 static TpsAimPose g_tpsAimPose;
 struct TpsAimLastCommand {
@@ -231,28 +233,22 @@ static bool TpsAimSwapSlot(void** slot,void* expected,void* next) {
 	return changed;
 }
 static void TpsAimUnhook() {
-	if (g_tpsAimHooked) {
-		// Restore only our own slot. A subsequent plugin owns its replacement.
+	if (g_input.state==ClientModeState::Ready)
 		TpsAimSwapSlot(g_tpsAimSlot,(void*)&Hooked_TpsAimCreateMove,g_tpsAimOriginal.load(std::memory_order_acquire));
-		g_tpsAimHooked=false;
-	}
 	// Keep the upstream pointer alive: another plugin may retain our detour.
+	g_input = {};
+	g_modeLayout = {};
+	g_checkedMove = g_checkedView = g_checkedVm = false;
+	g_offTpsMoveType = -1;
+	g_tpsAimTryAt = 0;
 	TpsAimClear();
 }
-// g_pClientMode[0] at client+0x7B1B8C (unchanged across 0x6a440ecf → 0x6afcccab).
-// Do NOT call into GetClientMode's mid-thunk at +0x228310 — that is the post-call
-// `mov eax,[eax*4+array]; ret` tail and crashes when entered as a function (menu crash).
 static void* TpsAimPrimaryMode() {
-	if (!g_tpsAimClient) return nullptr;
 	void* mode = nullptr;
-	if (!skmem::Copy(&mode, g_tpsAimClient + 0x7B1B8C, sizeof(mode))) return nullptr;
-	return TpsAimReadable(mode, sizeof(void*)) ? mode : nullptr;
+	return g_modeLayout.primary && skmem::Copy(&mode,g_modeLayout.primary,sizeof(mode)) ? mode : nullptr;
 }
 bool TpsAimIsPrimaryMode(void* self) {
-	if (!self) return false;
-	void* primary = TpsAimPrimaryMode();
-	if (primary) return self == primary;
-	return self == g_tpsAimMode;
+	return self && g_input.state == ClientModeState::Ready && self == TpsAimPrimaryMode();
 }
 static bool ShoulderRequested() {
 	if (!g_cvar) return false;
@@ -379,19 +375,15 @@ static bool __fastcall Hooked_TpsAimCreateMove(void* self,void*,float sample,voi
 	Fn original=(Fn)g_tpsAimOriginal.load(std::memory_order_acquire);
 	if (!original) return true; // Unreachable after publication; never dereference an absent upstream.
 	const bool nativeReturn=original(self,sample,command);
-	if (EngDrawingLoading()
+	if (!g_run.load(std::memory_order_relaxed)) return nativeReturn;
+	if (GetCurrentThreadId()!=g_paintTid) {
+		g_tpsAimForeignCalls.fetch_add(1,std::memory_order_relaxed);
+		return nativeReturn;
+	}
+	if (!TpsAimIsPrimaryMode(self) || EngDrawingLoading()
 		|| g_mapEnterGameThreadResetPending.load(std::memory_order_acquire)) return nativeReturn;
-	const bool primary = TpsAimIsPrimaryMode(self);
-	if (primary && (g_optClientTpsAim || (g_optFreeCam && g_freeCamFlying))) {
-		g_tpsAimMode = self;
-		g_tpsAimInputThread.store(GetCurrentThreadId(),std::memory_order_relaxed);
-		if (GetCurrentThreadId()!=g_paintTid) g_tpsAimForeignCalls.fetch_add(1,std::memory_order_relaxed);
-	}
-	// Never touch entities/cvars on an unexpected caller thread or secondary split-screen object.
-	if (GetCurrentThreadId()!=g_paintTid || !primary) return nativeReturn;
-	if (!g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()) {
-		TpsAimClear(); return nativeReturn;
-	}
+	g_tpsAimInputThread.store(GetCurrentThreadId(),std::memory_order_relaxed);
+	if (!SkeetoFeaturesOn()) { TpsAimClear(); return nativeReturn; }
 	// Free camera owns body lock + mouse steal while flying (including ExtraMouseSample).
 	if (g_optFreeCam && g_freeCamFlying) {
 		if (!FreeCamSceneReady()) {
@@ -403,7 +395,7 @@ static bool __fastcall Hooked_TpsAimCreateMove(void* self,void*,float sample,voi
 		FreeCamApplyCreateMove(command);
 		return nativeReturn;
 	}
-	if (!g_optClientTpsAim) {
+	if (!g_optClientTpsAim || g_offTpsMoveType<0) {
 		TpsAimClear(); return nativeReturn;
 	}
 	if (!TpsAimReadable(command,0x58)) { TpsAimClear(); return nativeReturn; }
@@ -464,89 +456,100 @@ static bool __fastcall Hooked_TpsAimCreateMove(void* self,void*,float sample,voi
 	return result;
 }
 // TPS_AIM_HOOK_END
-bool TpsAimResolve() {
-	if (g_tpsAimRejected) return false;
-	if (!g_tpsAimResolved) {
-		uint8_t* base=(uint8_t*)GetModuleHandleA("client.dll");
-		if (!TpsAimReadable(base,4096)) return false;
-		const auto dos=(const IMAGE_DOS_HEADER*)base;
-		if (dos->e_magic!=IMAGE_DOS_SIGNATURE || dos->e_lfanew<0 || dos->e_lfanew>3000) { g_tpsAimRejected=true; return false; }
-		const auto nt=(const IMAGE_NT_HEADERS*)(base+dos->e_lfanew);
-		static const unsigned char cm[]={0x55,0x8b,0xec,0x6a,0xff,0xe8,0x36,0x07,0xfa,0xff,0x83,0xc4,0x04,0x85,0xc0,0x75,0x06,0xb0,0x01,0x5d};
-		static const unsigned char third[]={0x55,0x8b,0xec,0x56,0x8b,0xf1,0xe8,0x45,0xe6,0x14,0x00,0x84,0xc0,0x74,0x07,0x33,0xc0,0x5e,0x5d,0xc2};
-		static const unsigned char moveProxy[]={0x55,0x8b,0xec,0x8b,0x45,0x08,0x8a,0x48,0x04,0x8b,0x45,0x0c,0x88,0x88,0x44,0x01,0x00,0x00};
-		const bool peOk=nt->Signature==IMAGE_NT_SIGNATURE && nt->FileHeader.Machine==IMAGE_FILE_MACHINE_I386
-			&& nt->FileHeader.TimeDateStamp==0x6afcccab && nt->OptionalHeader.SizeOfImage==0x963000;
-		const bool cmOk=TpsAimReadable(base+0xC2DA0,sizeof(cm)) && !memcmp(base+0xC2DA0,cm,sizeof(cm));
-		const bool thirdOk=TpsAimReadable(base+0x12E0C0,sizeof(third)) && !memcmp(base+0x12E0C0,third,sizeof(third));
-		const bool moveOk=TpsAimReadable(base+0x45BB0,sizeof(moveProxy)) && !memcmp(base+0x45BB0,moveProxy,sizeof(moveProxy));
-		if (!peOk || !cmOk || !thirdOk || !moveOk) {
-			g_tpsAimRejected=true; g_tpsAimState=TpsAimState::Unsupported;
-			Log("tps-aim: unsupported pe=%d cm=%d third=%d move=%d stamp=0x%08x",
-				peOk?1:0, cmOk?1:0, thirdOk?1:0, moveOk?1:0,
-				(unsigned)nt->FileHeader.TimeDateStamp);
-			return false;
-		}
-		g_tpsAimClient=base; g_tpsAimThird=(TpsAimThirdFn)(base+0x12E0C0);
-		// movetype's RecvProp offset is ZERO; RecvProxy_MoveType writes entity+0x144.
-		// Read the proven destination only after this exact proxy has passed its guard.
-		g_offTpsMoveType=0x144;
-		g_tpsAimInputCell=(void**)(base+0x735E3C); g_tpsAimResolved=true;
-	}
-	// Prefer a settled in-game ClientMode. IsInGame can be true while the loading image is
-	// still up; hooking CreateMove across that rebuild races freed mode/CInput objects
-	// (crash dumps: engine+319F33 / execute@random during join).
-	if (!EngInGame() || EngDrawingLoading()
-		|| g_mapEnterGameThreadResetPending.load(std::memory_order_acquire)) return false;
-	void* mode=TpsAimPrimaryMode();
-	if (!mode) return false;
-	void** vt=*(void***)mode;
-	if (!TpsAimReadable(vt,28*sizeof(void*)) || !IsExec(vt[27])) return false;
-	// Slot 27 must still be the fingerprinted CreateMove (or our hook / a chain on it).
-	void* const nativeCm=(void*)(g_tpsAimClient+0xC2DA0);
-	void* original=g_tpsAimOriginal.load(std::memory_order_acquire);
-	void* const hook=(void*)&Hooked_TpsAimCreateMove;
-	if (vt[27]!=nativeCm && vt[27]!=hook && vt[27]!=original) {
-		// Foreign owner we did not chain through — stop rather than fight it.
-		if (original && vt[27]!=original) {
-			g_tpsAimState=TpsAimState::Conflict; g_tpsAimRejected=true; return false;
-		}
-	}
-	if (original) {
-		g_tpsAimMode=mode;
-		if (&vt[27]!=g_tpsAimSlot) {
-			// Different vtable (e.g. mode class switch): drop prior slot, rebind.
-			if (g_tpsAimHooked) TpsAimUnhook();
-			g_tpsAimSlot=&vt[27];
-			if (vt[27]!=hook) {
-				g_tpsAimOriginal.store(vt[27],std::memory_order_release);
-				original=vt[27];
+// This RecvProxy writes the movement type used by the shoulder eligibility
+// test. Flight does not use the field, even if both options are enabled.
+static bool TpsAimMoveTypeSupported() {
+	static constexpr uint8_t proxy[]{0x55,0x8b,0xec,0x8b,0x45,0x08,0x8a,0x48,0x04,0x8b,0x45,0x0c,0x88,0x88,0x44,0x01,0x00,0x00};
+	uint8_t bytes[sizeof(proxy)];
+	return g_modeLayout.Code(0x45bb0,sizeof(proxy))
+		&& skmem::Copy(bytes,g_modeLayout.base+0x45bb0,sizeof(bytes)) && !memcmp(bytes,proxy,sizeof(proxy));
+}
+
+static void ClientModeConflict() {
+	g_input.state=ClientModeState::Conflict;
+	g_input.table=nullptr;
+	TpsAimClear();
+	Log("client-mode: CreateMove slot unavailable or ownership changed");
+}
+
+static void ClientModeUpdate(DWORD now) {
+	if (g_input.state==ClientModeState::Unsupported || g_input.state==ClientModeState::Conflict) return;
+	if (g_input.state==ClientModeState::Waiting) {
+		if (g_tpsAimTryAt && now-g_tpsAimTryAt<1000u) return;
+		g_tpsAimTryAt=now;
+		if (!g_modeLayout.primary) {
+			const auto client=reinterpret_cast<const uint8_t*>(GetModuleHandleA("client.dll"));
+			if (!client) return;
+			if (!g_modeLayout.Resolve(client)) {
+				g_input.state=ClientModeState::Unsupported;
+				Log("client-mode: could not verify x86 input dispatch or primary mode");
+				return;
 			}
-		} else if (vt[27]==hook) {
-			g_tpsAimHooked=true; return true;
-		} else if (vt[27]!=original) {
-			// Same slot stolen by someone else after us.
-			g_tpsAimState=TpsAimState::Conflict; g_tpsAimRejected=true; return false;
 		}
+	}
+	if (g_optClientTpsAim && !g_checkedMove) {
+		g_checkedMove=true;
+		g_offTpsMoveType=TpsAimMoveTypeSupported() ? 0x144 : -1;
+		if (g_offTpsMoveType<0) Log("tps-aim: movement type unavailable, correction disabled");
+	}
+	if (g_optFreeCam && !g_checkedView) {
+		g_checkedView=true;
+		g_input.viewSupported=g_modeLayout.View();
+		if (!g_input.viewSupported) Log("freecam: could not verify OverrideView dispatch");
+	}
+	if (g_optFreeCam && g_input.viewSupported && g_optFreeCamHideVm && !g_checkedVm) {
+		g_checkedVm=true;
+		g_input.vmSupported=g_modeLayout.ViewModel();
+		if (!g_input.vmSupported) Log("freecam: could not verify optional viewmodel dispatch");
+	}
+	const bool needInput=(g_optClientTpsAim && g_offTpsMoveType>=0) || (g_optFreeCam && g_input.viewSupported);
+	if (!needInput) {
+		if (g_input.state==ClientModeState::Ready) TpsAimUnhook();
+		return;
+	}
+	void* mode=TpsAimPrimaryMode();
+	void** table=nullptr;
+	if (!mode || !skmem::Copy(&table,mode,sizeof(table)) || !table) {
+		if (g_input.state==ClientModeState::Ready) TpsAimUnhook();
+		return;
+	}
+	void* const hook=(void*)&Hooked_TpsAimCreateMove;
+	void* current=nullptr;
+	if (!skmem::Copy(&current,&table[27],sizeof(current))) {
+		if (g_input.state==ClientModeState::Ready) TpsAimUnhook();
+		return;
+	}
+	if (g_input.state==ClientModeState::Ready) {
+		if (table!=g_input.table) TpsAimUnhook();
+		else if (current!=hook) ClientModeConflict();
+		return;
+	}
+	if (!IsExec(current)) return;
+	void* original=g_tpsAimOriginal.load(std::memory_order_acquire);
+	if (original && current!=original && current!=hook) {
+		ClientModeConflict();
+		return;
+	}
+	if (current==hook) {
+		if (!original || g_tpsAimSlot!=&table[27]) { ClientModeConflict(); return; }
 	} else {
-		g_tpsAimMode=mode; g_tpsAimSlot=&vt[27];
-		g_tpsAimOriginal.store(vt[27],std::memory_order_release);
-		original=vt[27];
+		if (!original) {
+			HMODULE pinned=nullptr;
+			if (!GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS|GET_MODULE_HANDLE_EX_FLAG_PIN,
+				(LPCSTR)hook,&pinned)) return;
+			g_tpsAimOriginal.store(current,std::memory_order_release);
+		}
+		g_tpsAimSlot=&table[27];
+		if (!TpsAimSwapSlot(g_tpsAimSlot,current,hook)) { ClientModeConflict(); return; }
 	}
-	HMODULE pinned=nullptr;
-	if (!GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS|GET_MODULE_HANDLE_EX_FLAG_PIN,
-		(LPCSTR)&Hooked_TpsAimCreateMove,&pinned)) return false;
-	if (!TpsAimSwapSlot(g_tpsAimSlot,original,hook)) {
-		g_tpsAimState=TpsAimState::Conflict; g_tpsAimRejected=true; return false;
-	}
-	g_tpsAimHooked=true;
-	Log("tps-aim: hooked mode=%p vt=%p cm=%p", mode, vt, original);
-	return true;
+	g_input.table=table;
+	g_input.state=ClientModeState::Ready;
+	Log("tps-aim: hooked mode=%p vt=%p cm=%p", mode, table, g_tpsAimOriginal.load(std::memory_order_relaxed));
 }
 const wchar_t* TpsAimStateText() {
 	if (!g_optClientTpsAim) return UiText(UiId::TpsAimOff,L"已关闭");
 	switch (g_tpsAimState) {
-	case TpsAimState::Unsupported: return UiText(UiId::TpsAimUnsupported,L"当前游戏版本不受支持，未修改输入");
+	case TpsAimState::Unsupported: return UiText(UiId::TpsAimUnsupported,L"无法验证输入接口或移动状态，未修正弹道");
 	case TpsAimState::Conflict: return UiText(UiId::TpsAimConflict,L"输入接口发生变化，已停止修正");
 	case TpsAimState::FirstPerson: return UiText(UiId::TpsAimFirstPerson,L"等待第三人称肩后视角");
 	case TpsAimState::Paused: return UiText(UiId::TpsAimPaused,L"当前人物或场景不适用");
@@ -576,23 +579,23 @@ void TpsAimPaintPump() {
 	// Shared CreateMove with FreeCam: when neither consumer wants the mode, tear down
 	// only — no EngDrawingLoading / ClientMode probes on the cold path.
 	if (!ClientModeMoveWanted()) {
-		if (g_tpsAimHooked || g_tpsAimPose.valid) TpsAimUnhook();
+		if (g_input.state!=ClientModeState::Waiting || g_tpsAimTryAt || g_modeLayout.primary) TpsAimUnhook();
 		g_tpsAimEventUser.store(0,std::memory_order_release); g_tpsAimUserAt=0;
 		g_tpsAimState=TpsAimState::Off;
 		g_tpsAimCenterVisible.store(false,std::memory_order_release);
 		if (report) {
 			char line[320]; snprintf(line,sizeof(line),"[Skeeto TPS] enabled=%d hook=%d state=%d camera=%d commands=%u corrected=%u traces=%u paint_tid=%u input_tid=%u foreign=%u offsets=%d/%d/%d/%d",
-				g_optClientTpsAim?1:0,g_tpsAimHooked?1:0,(int)g_tpsAimState,g_tpsAimPose.valid?1:0,
+				g_optClientTpsAim?1:0,g_input.state==ClientModeState::Ready?1:0,(int)g_tpsAimState,g_tpsAimPose.valid?1:0,
 				g_tpsAimCommands,g_tpsAimApplied,g_tpsAimTraces,(unsigned)g_paintTid,
 				g_tpsAimInputThread.load(std::memory_order_relaxed),g_tpsAimForeignCalls.load(std::memory_order_relaxed),
 				g_offTpsMoveType,g_offTpsWaterLevel,g_offTpsMountedGun,g_offTpsMountedWeapon); ConEcho(line);
 		}
 		return;
 	}
-	const bool loading=EngDrawingLoading()
+	const bool loading=!EngInGame() || EngDrawingLoading()
 		|| g_mapEnterGameThreadResetPending.load(std::memory_order_acquire);
 	if (loading) {
-		if (g_tpsAimHooked || g_tpsAimPose.valid) TpsAimUnhook();
+		if (g_input.state!=ClientModeState::Waiting || g_tpsAimTryAt || g_modeLayout.primary) TpsAimUnhook();
 		g_tpsAimEventUser.store(0,std::memory_order_release); g_tpsAimUserAt=0;
 		g_tpsAimState=TpsAimState::Waiting;
 	} else {
@@ -603,29 +606,23 @@ void TpsAimPaintPump() {
 			g_tpsAimUserAt=now; PlayerInfo pi{};
 			if (EngPlayerInfo(EngLocal(),&pi)) g_tpsAimEventUser.store(pi.userid,std::memory_order_release);
 		}
-		// After PE/fingerprint resolve, keep retrying until CreateMove is hooked — ClientMode
-		// may appear well after the first minute of Paint (menu/HUD rebuild). Cap only the
-		// cold PE probe so a wrong build still stops quickly. Never install across loading.
-		if (!g_tpsAimHooked && !g_tpsAimRejected
-			&& (g_tpsAimResolved || g_tpsAimOriginal.load(std::memory_order_acquire) || g_tpsAimTries<60)
-			&& (!g_tpsAimTryAt || now-g_tpsAimTryAt>=1000u)) {
-			g_tpsAimTryAt=now;
-			if (!g_tpsAimResolved) ++g_tpsAimTries;
-			TpsAimResolve();
-		}
-		if (g_tpsAimHooked && *g_tpsAimSlot!=(void*)&Hooked_TpsAimCreateMove) {
-			g_tpsAimHooked=false; g_tpsAimRejected=true; TpsAimClear(); g_tpsAimState=TpsAimState::Conflict;
-		}
+		ClientModeUpdate(now);
 		if (!g_optClientTpsAim) {
 			TpsAimClear();
 			g_tpsAimState=TpsAimState::Off;
-		} else if (g_tpsAimHooked) {
+		} else if (g_input.state==ClientModeState::Conflict) {
+			g_tpsAimState=TpsAimState::Conflict;
+		} else if (g_input.state==ClientModeState::Unsupported || (g_checkedMove && g_offTpsMoveType<0)) {
+			g_tpsAimState=TpsAimState::Unsupported;
+		} else if (g_input.state!=ClientModeState::Ready) {
+			g_tpsAimState=TpsAimState::Waiting;
+		} else {
 			g_tpsAimPose.valid=false;
 			if (g_optFreeCam && g_freeCamFlying) {
 				TpsAimClear();
 				g_tpsAimState=TpsAimState::Paused;
 			} else if (!TpsAimSceneReady()) { TpsAimClear(); g_tpsAimState=TpsAimState::Paused; }
-			else if (!g_tpsAimResolved || !ShoulderRequested()) { TpsAimClear(); g_tpsAimState=TpsAimState::FirstPerson; }
+			else if (!ShoulderRequested()) { TpsAimClear(); g_tpsAimState=TpsAimState::FirstPerson; }
 			else if (g_optClientTpsAimAac && g_tpsAimAac.interrupted
 				&& uint32_t(now-g_tpsAimAac.interruptedAt)<TpsAimAacState::kRecoveryMs)
 				g_tpsAimState=TpsAimState::Recovering;
@@ -647,7 +644,7 @@ void TpsAimPaintPump() {
 	g_tpsAimCenterVisible.store(centerVisible,std::memory_order_release);
 	if (report) {
 		char line[320]; snprintf(line,sizeof(line),"[Skeeto TPS] enabled=%d hook=%d state=%d camera=%d commands=%u corrected=%u traces=%u paint_tid=%u input_tid=%u foreign=%u offsets=%d/%d/%d/%d",
-			g_optClientTpsAim?1:0,g_tpsAimHooked?1:0,(int)g_tpsAimState,g_tpsAimPose.valid?1:0,
+			g_optClientTpsAim?1:0,g_input.state==ClientModeState::Ready?1:0,(int)g_tpsAimState,g_tpsAimPose.valid?1:0,
 			g_tpsAimCommands,g_tpsAimApplied,g_tpsAimTraces,(unsigned)g_paintTid,
 			g_tpsAimInputThread.load(std::memory_order_relaxed),g_tpsAimForeignCalls.load(std::memory_order_relaxed),
 			g_offTpsMoveType,g_offTpsWaterLevel,g_offTpsMountedGun,g_offTpsMountedWeapon); ConEcho(line);

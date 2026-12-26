@@ -29,9 +29,7 @@
 #include "view/skeeto_freecam.h"
 
 #include "menu/shell/skeeto_menu_route_dispatch.h"
-void MenuUpdateScale();
 void MenuPaintCrashMark();
-int UiBgA();
 
 #include "menu/shell/skeeto_menu_discovery_host.h"
 #include "menu/pages/skeeto_combat_visual_menu.h"
@@ -161,15 +159,34 @@ static void MenuCommitContentLayout() {
 }
 
 // Numbered adjustments keep the option/value white and the full localized hint and active < orange.
-static void MenuPaintNumberedLine(int x, int y, COLORREF color,
-	COLORREF bodyColor, COLORREF mutedColor, COLORREF adjustColor, const wchar_t* text,bool keyed) {
-	if (!text || (!keyed && (text[0] != L'[' || text[1] < L'1' || text[1] > L'9' || text[2] != L']')) || color == mutedColor) {
-		SurfText(x, y, color, text);
+static void MenuPaintNumberedLine(int x, int y, MenuRowStyle row,
+	COLORREF bodyColor, COLORREF adjustColor, const wchar_t* text) {
+	const auto drawTail = [&](const wchar_t* remaining) {
+		const size_t cut = wcslen(remaining) - row.suffix;
+		wchar_t body[192]{};
+		if (cut >= _countof(body)) {
+			SurfText(x, y, bodyColor, remaining);
+			return;
+		}
+		wcsncpy_s(body, _countof(body), remaining, cut);
+		SurfText(x, y, bodyColor, body);
+		SurfText(x + SurfTextW(body), y, adjustColor, remaining + cut);
+	};
+	if (row.kind == MenuRowStyle::Adjust || row.kind == MenuRowStyle::Preview) {
+		drawTail(text);
 		return;
 	}
+	if (row.kind != MenuRowStyle::Shortcut) {
+		SurfText(x, y, row.ink, text);
+		return;
+	}
+	// Compound shortcuts contain independent key chords in the localized text.
+	// Highlight only the chords; selection comes from the page, never the text.
 	constexpr const wchar_t* shortcuts[] = { L"- / +", L"-/+", L"`-`/`=`", L"`-`/`+`" };
+	const wchar_t* hintText = UiText(UiId::TextXhairAdjustMark, L"  - / + 调节");
+	const wchar_t* chord = wcsstr(hintText, L"- / +");
+	const wchar_t* instructions[] = { L" adjust", L" to adjust", chord ? chord + wcslen(L"- / +") : L"" };
 	const wchar_t* cursor = text;
-	bool split = false;
 	for (;;) {
 		const wchar_t* key = nullptr;
 		size_t length = 0;
@@ -181,18 +198,11 @@ static void MenuPaintNumberedLine(int x, int y, COLORREF color,
 			}
 		}
 		if (!key) {
-			const wchar_t* marker = split ? wcsstr(cursor, L"  <") : nullptr;
-			if (marker && !marker[3]) {
-				wchar_t tail[192]{};
-				wcsncpy_s(tail, _countof(tail), cursor, marker - cursor);
-				SurfText(x, y, bodyColor, tail);
-				SurfText(x + SurfTextW(tail), y, adjustColor, marker);
-			} else SurfText(x, y, split || color == adjustColor ? bodyColor : color, cursor);
+			if (row.suffix) drawTail(cursor);
+			else SurfText(x, y, bodyColor, cursor);
 			return;
 		}
 		const wchar_t* end = key + length;
-		const wchar_t* localizedHint = UiText(UiId::TextXhairAdjustMark, L"  - / + 调节");
-		const wchar_t* instructions[] = { localizedHint + wcslen(L"  - / +"), L" adjust", L" to adjust" };
 		for (const wchar_t* instruction : instructions) {
 			const size_t size = wcslen(instruction);
 			if (!_wcsnicmp(end, instruction, size)) {
@@ -204,8 +214,7 @@ static void MenuPaintNumberedLine(int x, int y, COLORREF color,
 			--key;
 			++end;
 		}
-		// MenuChoiceLabel appends this marker only to the active row.
-		if (!wcscmp(end, L"  <")) end += 3;
+		if (row.suffix && wcslen(end) == row.suffix) end += row.suffix;
 
 		wchar_t body[192]{};
 		const size_t bodyLength = static_cast<size_t>(key - cursor);
@@ -222,7 +231,6 @@ static void MenuPaintNumberedLine(int x, int y, COLORREF color,
 		x += SurfTextW(hint);
 		cursor = end;
 		if (!*cursor) return;
-		split = true;
 	}
 }
 
@@ -267,7 +275,7 @@ void MenuPaintEngine() {
 	int footerPages=1;
 	bool hasFooter=false;
 
-	auto line = [&](int y, COLORREF color, const wchar_t* text, COLORREF inlineSwatch = CLR_INVALID) {
+	auto line = [&](int y, MenuRowStyle row, const wchar_t* text, COLORREF inlineSwatch = CLR_INVALID) {
 		const auto* original=text;
 		if (y == 10) {
 			text = MenuDiscoveryHeading(text);
@@ -278,6 +286,7 @@ void MenuPaintEngine() {
 		}
 		MenuNoteBottom(y + MenuDesignLineH());
 		if (!text || !*text) return;
+		if (row.kind == MenuRowStyle::Preview) inlineSwatch = row.ink;
 		const bool home=g_menuPage==kMenuPageRoot;
 		const bool keyed=themed && text[0]==L'[' && text[1]>=L'1' && text[1]<=L'9' && text[2]==L']';
 		if (g_menuLayoutDry) {
@@ -286,7 +295,7 @@ void MenuPaintEngine() {
 			return;
 		}
 		if (themed && y==10) {
-			chrome.Heading(text,home && text==original,color);
+			chrome.Heading(text,home && text==original,row.ink);
 			return;
 		}
 		int x=MenuSx(14);
@@ -296,7 +305,7 @@ void MenuPaintEngine() {
 			if (*text==L' ') ++text;
 			if (home) {
 				if (const auto* item=MenuRootItemAt(g_menuSub,key)) {
-					chrome.Home(MenuSy(y),key,item->targetPage,text,color,MenuSy(MenuHomeStep())-MenuSy(0));
+					chrome.Home(MenuSy(y),key,item->targetPage,text,row.ink,MenuSy(MenuHomeStep())-MenuSy(0));
 					return;
 				}
 			}
@@ -311,9 +320,9 @@ void MenuPaintEngine() {
 					}
 				}
 			}
-			if (chrome.Row(x,MenuSy(y),key,text,color,inlineSwatch!=CLR_INVALID,swatch)) return;
+			if (chrome.Row(x,MenuSy(y),key,text,row,inlineSwatch!=CLR_INVALID,swatch)) return;
 		}
-		MenuPaintNumberedLine(x, MenuSy(y), color, cText, cMuted, cAdjust, text,keyed);
+		MenuPaintNumberedLine(x, MenuSy(y), row, cText, cAdjust, text);
 		if (inlineSwatch != CLR_INVALID) {
 			// Themed rows replace the text prefix with a keycap. Measure from
 			// the same origin and remaining label as the actual text draw.
@@ -369,8 +378,8 @@ void MenuPaintEngine() {
 	// - enter-settings / multi-value cycle / one-shot action / non-interactive > cText
 	//   (cMuted when locked/unavailable)
 	// - rows that must preview a real color (outline, title swatch, etc.) > that color
-	auto onoff = [](bool v) { return v ? UiText(UiId::Text_10ffed01, L"【开】") : UiText(UiId::Text_d50b7932, L"【关】"); };
-	auto col = [](bool v) { return v ? RGB(50, 255, 50) : RGB(255, 50, 50); };
+	auto onoff = MenuOnOff;
+	auto col = MenuToggleStyle;
 	wchar_t buf[192]{};
 
 	// Pass 0 = measure content (no draw). Pass 1 = fill panel, draw.

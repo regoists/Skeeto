@@ -1,6 +1,8 @@
+#include "clientux/combat/skeeto_attack_attribution.h"
 #include "clientux/combat/skeeto_damage_events_queue.h"
 #include "clientux/combat/skeeto_cf_feedback_runtime.h"
-#include "clientux/combat/skeeto_damage_events_queue_bus_externs.h"
+#include "clientux/combat/skeeto_client_dmg_num_externs.h"
+#include "clientux/combat/skeeto_hit_feedback_externs.h"
 #include "clientux/combat/skeeto_damage_events.h"
 #include "clientux/combat/skeeto_hit_feedback_runtime_externs.h"
 #include "clientux/combat/skeeto_hit_feedback.h"
@@ -21,6 +23,8 @@
 #include <atomic>
 #include <cmath>
 #include <cstring>
+
+int g_hitDetectLogLeft = 80;
 
 struct DamageEventRecord {
     DWORD sampledAt;

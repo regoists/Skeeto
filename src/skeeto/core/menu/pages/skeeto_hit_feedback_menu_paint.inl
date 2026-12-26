@@ -9,9 +9,9 @@ void HitFeedbackMenuPaint(Line line, Rule rule, Footer footer, PageNav pageNav,
 	int y = 42;
 	const int lh = MenuDesignLineH();
 
-	const auto toggle = [&](const wchar_t* label, bool on, COLORREF& color) {
+	const auto toggle = [&](const wchar_t* label, bool on, MenuRowStyle& color) {
 		swprintf_s(buf, _countof(buf), label, MenuOnOff(on));
-		color = MenuToggleRgb(on);
+		color = MenuToggleStyle(on);
 	};
 	const auto packName = [](const char* channel, wchar_t (&name)[64]) {
 		const int index = DlcIndexOfSelected(channel);
@@ -60,7 +60,7 @@ void HitFeedbackMenuPaint(Line line, Rule rule, Footer footer, PageNav pageNav,
 		}
 		const wchar_t* label = UiText(item->labelId, item->label);
 		const wchar_t* hint = nullptr;
-		COLORREF color = cText;
+		MenuRowStyle color = cText;
 		bool choice = false;
 		buf[0] = 0;
 		switch (item->action) {
@@ -150,7 +150,7 @@ void HitFeedbackMenuPaint(Line line, Rule rule, Footer footer, PageNav pageNav,
 					MenuOnOff(effective), MenuOnOff(g_optSkeetoParticlePlatform));
 			else
 				toggle(label, effective, color);
-			color = MenuToggleRgb(effective);
+			color = MenuToggleStyle(effective);
 			hint = UiText(UiId::Text_b05fe064, L"    菜单保存默认值；启动项 -skeeto_particle_platform 1/0 仅覆盖本次启动");
 			break;
 		}

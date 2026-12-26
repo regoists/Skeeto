@@ -115,6 +115,8 @@ CHECKS.update({
     "shove-hud-art": ("test_shove_hud_art.py",),
     "status-hud-layout": ("test_status_hud_layout.py",),
     "tps-aim": ("test_tps_aim.py",),
+    "client-mode": ("test_client_mode_layout.py",),
+    "freecam-input": ("test_freecam_input.py",),
     "bus-regressions": ("test_bus_audit_regressions.py",),
     "clientux-regressions": ("test_clientux_audit_fixes.py",),
     "hud-regressions": ("test_hud_audit_regressions.py",),
@@ -138,7 +140,7 @@ PROFILES = {
                  "cf-feedback", "throw-voice", "crosshair", "damage-routing"),
     "hud": ("menu", "custom-hud-menu", "hud-settings", "tab-avatar", "world-lifecycle", "team-hud-icons", "scene-view", "explosion-flash", "weapon-capacity", "hud-suites", "hud-suite-draws", "director-hud-portrait", "tank-rock-path", "infected-portraits", "killfeed-players", "world-notice-style", "mate-alert-card", "hud-finish", "instrument-hud-skin", "interaction-hud-skin", "killstreak-hud-skin", "shove-hud-skin", "shove-hud-art", "status-hud-layout"),
     "windows-ci": CURRENT_CHECKS + (
-        "project-skills", "structure", "dependencies", "dependency-paths", "fast-load-menu", "local-transition-wait", "listen-slots", "local-melee-timing", "listen-smoker-gate", "tps-aim",
+        "project-skills", "structure", "dependencies", "dependency-paths", "fast-load-menu", "local-transition-wait", "listen-slots", "local-melee-timing", "listen-smoker-gate", "tps-aim", "client-mode", "freecam-input",
         "mainui-battle-events", "sound-volume-menu", "feedback-dispatch", "feedback-sources", "cf-feedback",
         "throw-voice", "tab-avatar", "custom-hud-menu", "world-lifecycle", "test-mutations",
         "feature-owner-settings", "elim-checkpoint", "damage-routing", "bot-names", "corpse-limit", "dissolve-events", "dissolve-queue",

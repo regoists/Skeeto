@@ -247,6 +247,9 @@ bool HudMenuCustomPaintPage() {
 	return false;
 }
 
+int g_menuPage{kMenuPageRoot};
+int g_menuSub{};
+
 // The only writer of g_menuPage / g_menuSub (tools/tests/test_menu_navigation_owner.py).
 void MenuNavigate(int page, int sub, int navSelection, int anchor) {
 	const int previous = g_menuPage;

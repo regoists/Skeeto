@@ -145,7 +145,7 @@ return true;
 
 void SoundVolumeMenuPaintPage(const SoundVolumePaintCallbacks& paint,
 	COLORREF cTitle, COLORREF cText, COLORREF cHint, COLORREF cAdjust) {
-	const auto line = [&](int y, COLORREF color, const wchar_t* text) { paint.line(paint.context, y, color, text); };
+	const auto line = [&](int y, MenuRowStyle color, const wchar_t* text) { paint.line(paint.context, y, color, text); };
 	const auto rule = [&] { paint.rule(paint.context); };
 	const auto footerNav = [&] { paint.footer(paint.context); };
 	const auto onoff = paint.onoff;
@@ -162,7 +162,7 @@ const int lh = MenuDesignLineH();
 y = SurfWrapDesign(y, RGB(255, 220, 80),
 	UiText(UiId::SoundVolumeEngineCapNote, L"由于引擎限制暂无法做到100%以上的调节。但是可以通过拉高游戏音量并降低其他不想要的音量来达到提高某一项音量凸出感的效果。"), MenuHintGap());
 for (int i = 0; g_menuSub == 0 && i < kSoundVolumeMainControlRows; ++i) {
-	COLORREF color = cText;
+	MenuRowStyle color = cText;
 	const wchar_t* note = L"";
 	switch (kSoundVolumeControlMenuItems[i].action) {
 	case SoundVolumeControlAction::ToggleMaster:
@@ -216,7 +216,7 @@ for (int row = g_menuSub == 0 ? kSoundVolumeMainControlRows : 0; row < kMenuItem
 			break;
 		}
 		MenuRenumberItem(buf, _countof(buf), row + 1);
-		const COLORREF color = aux->selectionIndex >= 0
+		const MenuRowStyle color = aux->selectionIndex >= 0
 			? MenuAdjustLabel(buf, _countof(buf), aux->selectionIndex == g_soundVolumeAuxSel, cAdjust)
 			: cText;
 		line(y, color, buf);

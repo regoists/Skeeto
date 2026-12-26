@@ -119,7 +119,7 @@ y += 4;
 for (int i = MenuRowBegin(kTabBoardMenuItems, g_menuSub); i < MenuRowEnd(kTabBoardMenuItems, g_menuSub); ++i) {
 	const int digit = MenuRowDigit(i);
 	const auto& row = kTabBoardMenuItems[i];
-	COLORREF rowColor = cText;
+	MenuRowStyle rowColor = cText;
 	switch (row.action) {
 	case TabBoardMenuAction::Toggle:
 		swprintf_s(buf, 192, UiText(row.label, row.chinese), onoff(TabBoardEnabled()));
@@ -195,7 +195,7 @@ y += 2;
 for (int i = MenuRowBegin(kChapStatsMenuItems, g_menuSub); i < MenuRowEnd(kChapStatsMenuItems, g_menuSub); ++i) {
 	const int digit = MenuRowDigit(i);
 	const auto& row = kChapStatsMenuItems[i];
-	COLORREF rowColor = cText;
+	MenuRowStyle rowColor = cText;
 	switch (row.action) {
 	case ChapStatsMenuAction::ToggleEnabled:
 		swprintf_s(buf, 192, UiText(row.label, row.chinese), onoff(g_chapStatsSettings.enabled));
@@ -249,7 +249,7 @@ const int lh = MenuDesignLineH();
 for (int i = MenuRowBegin(kChapStatsSizeMenuItems, g_menuSub); i < MenuRowEnd(kChapStatsSizeMenuItems, g_menuSub); ++i) {
 	const int digit = MenuRowDigit(i);
 	const auto& row = kChapStatsSizeMenuItems[i];
-	COLORREF rowColor = cAdjust;
+	MenuRowStyle rowColor = cAdjust;
 	switch (row.action) {
 	case ChapStatsSizeMenuAction::AdjustScale:
 		swprintf_s(buf, 192, UiText(row.label, row.chinese), g_chapStatsSettings.scale);
@@ -280,7 +280,7 @@ for (int i = MenuRowBegin(kChapStatsDisplayMenuItems, g_menuSub); i < MenuRowEnd
 	const auto& row = kChapStatsDisplayMenuItems[i];
 	bool* setting = nullptr;
 	const wchar_t* label = nullptr;
-	COLORREF rowColor = cText;
+	MenuRowStyle rowColor = cText;
 	switch (row.action) {
 	case ChapStatsDisplayMenuAction::CycleRows:
 		swprintf_s(buf, 192, UiText(row.label, row.chinese), g_chapStatsSettings.maxRows);
@@ -338,11 +338,11 @@ const int lh = MenuDesignLineH();
 y = SurfWrapDesign(y, cHint,
 	UiText(UiId::ChapStatsScoreHudHint, L"逐次显示加减分原因，包括特感种类和击杀附加分；本章总分使用章节评分规则。"), MenuHintGap());
 const bool prereq = g_chapStatsSettings.enabled && g_chapStatsSettings.score;
-const COLORREF toggleColor = prereq ? col(g_chapStatsSettings.scoreHud) : cMuted;
+const MenuRowStyle toggleColor = prereq ? col(g_chapStatsSettings.scoreHud) : cMuted;
 for (int i = MenuRowBegin(kChapStatsScoreHudMenuItems, g_menuSub); i < MenuRowEnd(kChapStatsScoreHudMenuItems, g_menuSub); ++i) {
 	const int digit = MenuRowDigit(i);
 	const auto& row = kChapStatsScoreHudMenuItems[i];
-	COLORREF rowColor = cText;
+	MenuRowStyle rowColor = cText;
 	switch (row.action) {
 	case ChapStatsScoreHudMenuAction::ToggleEnabled:
 		swprintf_s(buf, 192, UiText(row.label, row.chinese), onoff(g_chapStatsSettings.scoreHud));
@@ -387,7 +387,7 @@ y = SurfWrapDesign(y, cHint,
 	UiText(UiId::PanelStyleHint, L"改动立即保存。在游戏中打开本页时，屏幕中央用实时数据预览面板。"), MenuHintGap());
 y += 4;
 for (int i = 0; i < (int)_countof(kPanelStyleMenuItems); ++i) {
-	COLORREF rowColor = cText;
+	MenuRowStyle rowColor = cText;
 	switch (kPanelStyleMenuItems[i].action) {
 	case PanelStyleMenuAction::Background:
 		swprintf_s(buf, 192, UiText(UiId::PanelStyleBgRow, L"[1] 背景颜色 【%s】"), PanelStyleBgName(st.bg));

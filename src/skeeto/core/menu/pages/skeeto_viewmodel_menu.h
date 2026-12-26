@@ -37,13 +37,13 @@ void ViewModelMenuPaint(Line line, Rule rule, Footer footer, Pager pageNav, COLO
 		const ViewModelMenuItem* item = ViewModelMenuItemAt(g_menuSub, digit);
 		if (!item) break;
 		const wchar_t* label = UiText(item->label, item->fallback);
-		COLORREF rowColor = cText;
+		MenuRowStyle rowColor = cText;
 		bool numeric = true;
 		float value = 0;
 		switch (item->action) {
 		case ViewModelMenuAction::Enabled:
 			swprintf_s(buf, 192, UiText(UiId::ViewModelToggleFormat, L"[%d] %s %s"), digit, label, MenuOnOff(g_viewModelSettings.enabled));
-			rowColor = MenuToggleRgb(g_viewModelSettings.enabled);
+			rowColor = MenuToggleStyle(g_viewModelSettings.enabled);
 			numeric = false;
 			break;
 		case ViewModelMenuAction::PosX: value = visiblePose.position.x; break;
@@ -61,14 +61,14 @@ void ViewModelMenuPaint(Line line, Rule rule, Footer footer, Pager pageNav, COLO
 		case ViewModelMenuAction::Mirror: {
 			const bool enabled = ViewModelGlobalMirrorActive();
 			swprintf_s(buf, 192, UiText(UiId::ViewModelToggleFormat, L"[%d] %s %s"), digit, label, MenuOnOff(enabled));
-			rowColor = MenuToggleRgb(enabled);
+			rowColor = MenuToggleStyle(enabled);
 			numeric = false;
 			break;
 		}
 		case ViewModelMenuAction::MirrorModel:
 			swprintf_s(buf, 192, UiText(UiId::ViewModelToggleFormat, L"[%d] %s %s"), digit, label,
 				pose ? (visiblePose.mirror ? MenuOnOff(true) : MenuOnOff(false)) : L"--");
-			rowColor = pose ? MenuToggleRgb(visiblePose.mirror) : cMuted;
+			rowColor = pose ? MenuToggleStyle(visiblePose.mirror) : cMuted;
 			numeric = false;
 			break;
 		case ViewModelMenuAction::Slot:
@@ -83,9 +83,9 @@ void ViewModelMenuPaint(Line line, Rule rule, Footer footer, Pager pageNav, COLO
 		}
 		if (numeric) {
 			swprintf_s(buf, 192, UiText(UiId::ViewModelAxisFormat, L"[%d] %s %.4f"), digit, label, value);
-			MenuChoiceLabel(buf, _countof(buf), digit, cAdjust);
+			rowColor = MenuChoiceLabel(buf, _countof(buf), digit, cAdjust);
 			const bool step = item->action == ViewModelMenuAction::MoveStep || item->action == ViewModelMenuAction::AngleStep;
-			rowColor = !pose && !step ? cMuted : cAdjust;
+			if (!pose && !step) rowColor = cMuted;
 		}
 		line(y, rowColor, buf);
 		y += lh;

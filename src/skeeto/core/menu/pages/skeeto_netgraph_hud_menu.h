@@ -51,13 +51,13 @@ void NetGraphHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, 
 		L"显示 FPS、Ping、Loss、Choke、Lerp、SV Tick / CL Tick；完整模式另含 IN/OUT、SV（服务器帧率）、VAR（抖动 msec）。"), MenuHintGap());
 	for (int i = MenuRowBegin(kNetGraphHudMenuItems, g_menuSub); i < MenuRowEnd(kNetGraphHudMenuItems, g_menuSub); ++i) {
 		const int digit = MenuRowDigit(i);
-		COLORREF rowColor = cText;
+		MenuRowStyle rowColor = cText;
 		const auto& item = kNetGraphHudMenuItems[i];
 		const wchar_t* label = UiText(item.labelId, item.label);
 		switch (item.action) {
 		case NetGraphHudMenuAction::Toggle:
 			swprintf_s(buf, 192, label, MenuOnOff(g_optNetGraphHud));
-			rowColor = MenuToggleRgb(g_optNetGraphHud);
+			rowColor = MenuToggleStyle(g_optNetGraphHud);
 			break;
 		case NetGraphHudMenuAction::ToggleTexture:
 			swprintf_s(buf, 192, UiText(UiId::MateAlertStyle, L"[2] 显示样式 【%s】"),

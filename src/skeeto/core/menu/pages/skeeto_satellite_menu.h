@@ -62,11 +62,11 @@ void ControlHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, C
 	static const wchar_t* kCapMenuNames[4] = { L"Hunter", L"Jockey", L"Smoker", L"Charger" };
 	for (int i = MenuRowBegin(kControlHudMenuItems, g_menuSub); i < MenuRowEnd(kControlHudMenuItems, g_menuSub); ++i) {
 		const int digit = MenuRowDigit(i);
-		COLORREF rowColor = cText;
+		MenuRowStyle rowColor = cText;
 		switch (kControlHudMenuItems[i].action) {
 		case ControlHudMenuAction::Toggle:
 			swprintf_s(buf, 192, UiText(UiId::Text_afae46e6, L"[1] 显示被控 HUD %s"), MenuOnOff(g_capHudSettings.enabled));
-			rowColor = MenuToggleRgb(g_capHudSettings.enabled);
+			rowColor = MenuToggleStyle(g_capHudSettings.enabled);
 			break;
 		case ControlHudMenuAction::AdjustScale:
 			swprintf_s(buf, 192, UiText(UiId::Text_9b0dc29a, L"[2] 整体 【%d%%】  `-`/`=`  字号 【%d】  Shift/Ctrl+`-`/`=`"),
@@ -123,11 +123,11 @@ void RescueProgressHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cT
 	y = SurfWrapDesign(y, cHint, UiText(UiId::Text_b9874f05, L"有人倒地正在被救才显示，和队友血条里那条互不影响"), MenuHintGap());
 	for (int i = MenuRowBegin(kRescueProgressHudMenuItems, g_menuSub); i < MenuRowEnd(kRescueProgressHudMenuItems, g_menuSub); ++i) {
 		const int digit = MenuRowDigit(i);
-		COLORREF rowColor = cText;
+		MenuRowStyle rowColor = cText;
 		switch (kRescueProgressHudMenuItems[i].action) {
 		case PosScaleHudMenuAction::Toggle:
 			swprintf_s(buf, 192, UiText(UiId::Text_9aae33fe, L"[1] 显示救援 HUD %s"), MenuOnOff(g_optReviveHud));
-			rowColor = MenuToggleRgb(g_optReviveHud);
+			rowColor = MenuToggleStyle(g_optReviveHud);
 			break;
 		case PosScaleHudMenuAction::AdjustScale:
 			swprintf_s(buf, 192, UiText(UiId::Text_9b0dc29a, L"[2] 整体 【%d%%】  `-`/`=`  字号 【%d】  Shift/Ctrl+`-`/`=`"),
@@ -167,11 +167,11 @@ void InteractHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, 
 	y = SurfWrapDesign(y, cHint, UiText(UiId::TextInteractHudHint, L"    自己正在救人、治疗、灌油等互动时显示进度条与剩余秒数；未在互动时不显示"), MenuHintGap());
 	for (int i = MenuRowBegin(kInteractHudMenuItems, g_menuSub); i < MenuRowEnd(kInteractHudMenuItems, g_menuSub); ++i) {
 		const int digit = MenuRowDigit(i);
-		COLORREF rowColor = cText;
+		MenuRowStyle rowColor = cText;
 		switch (kInteractHudMenuItems[i].action) {
 		case InteractHudMenuAction::Toggle:
 			swprintf_s(buf, 192, UiText(UiId::TextInteractHud, L"[1] 显示互动进度 HUD %s"), MenuOnOff(g_optInteractHud));
-			rowColor = MenuToggleRgb(g_optInteractHud);
+			rowColor = MenuToggleStyle(g_optInteractHud);
 			break;
 		case InteractHudMenuAction::AdjustScale:
 			swprintf_s(buf, 192, UiText(UiId::TextInteractHudScale, L"[2] 整体大小 【%d%%】  `-`/`=`"), g_interactHudScale);
@@ -254,11 +254,11 @@ void AdrenalineHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle
 		y = SurfWrapDesign(y, cHint, UiText(UiId::Text_f8a671d1, L"效果生效时才显示。安瓿液面跟剩余时间走"), MenuHintGap());
 		for (int i = MenuRowBegin(kAdrenalineHudMenuItems, g_menuSub); i < MenuRowEnd(kAdrenalineHudMenuItems, g_menuSub); ++i) {
 			const int digit = MenuRowDigit(i);
-			COLORREF rowColor = cText;
+			MenuRowStyle rowColor = cText;
 			switch (kAdrenalineHudMenuItems[i].action) {
 			case AdrenalineHudMenuAction::Toggle:
 				swprintf_s(buf, 192, UiText(UiId::Text_60820404, L"[1] 显示肾上腺素 HUD %s"), MenuOnOff(g_optAdrenHud));
-				rowColor = MenuToggleRgb(g_optAdrenHud);
+				rowColor = MenuToggleStyle(g_optAdrenHud);
 				break;
 			case AdrenalineHudMenuAction::AdjustScale:
 				swprintf_s(buf, 192, UiText(UiId::Text_9b0dc29a, L"[2] 整体 【%d%%】  `-`/`=`  字号 【%d】  Shift/Ctrl+`-`/`=`"),
@@ -303,11 +303,11 @@ void ShoveHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COL
 		y = SurfWrapDesign(y, cHint, UiText(UiId::Text_3729920e, L"有惩罚或冷却时才显示。仍在自定义 HUD 原位置。左边是剩余次数，右边刻度是疲劳，底线是冷却。"), MenuHintGap());
 		for (int i = MenuRowBegin(kShoveHudMenuItems, g_menuSub); i < MenuRowEnd(kShoveHudMenuItems, g_menuSub); ++i) {
 			const int digit = MenuRowDigit(i);
-			COLORREF rowColor = cText;
+			MenuRowStyle rowColor = cText;
 			switch (kShoveHudMenuItems[i].action) {
 			case ShoveHudMenuAction::Toggle:
 				swprintf_s(buf, 192, UiText(UiId::Text_156ccf36, L"[1] 显示推击 HUD %s"), MenuOnOff(g_optShoveHud));
-				rowColor = MenuToggleRgb(g_optShoveHud);
+				rowColor = MenuToggleStyle(g_optShoveHud);
 				break;
 			case ShoveHudMenuAction::AdjustScale:
 				swprintf_s(buf, 192, UiText(UiId::Text_9b0dc29a, L"[2] 整体 【%d%%】  `-`/`=`  字号 【%d】  Shift/Ctrl+`-`/`=`"),
@@ -359,19 +359,19 @@ void HazardHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, CO
 		y = SurfWrapDesign(y, RGB(255, 220, 80), UiText(UiId::Text_567ea77b, L"    燃烧瓶和胆汁瓶须同时开启「投掷物落点预览」；酸液直接监听落地事件"), MenuHintGap());
 		for (int i = MenuRowBegin(kHazardHudMenuItems, g_menuSub); i < MenuRowEnd(kHazardHudMenuItems, g_menuSub); ++i) {
 			const int digit = MenuRowDigit(i);
-			COLORREF rowColor = cText;
+			MenuRowStyle rowColor = cText;
 			switch (kHazardHudMenuItems[i].action) {
 			case HazardHudMenuAction::ToggleMolotov:
 				swprintf_s(buf, 192, UiText(UiId::Text_f84ea730, L"[1] 燃烧瓶地面倒计时 %s"), MenuOnOff(g_optHazMolotov));
-				rowColor = MenuToggleRgb(g_optHazMolotov);
+				rowColor = MenuToggleStyle(g_optHazMolotov);
 				break;
 			case HazardHudMenuAction::ToggleBile:
 				swprintf_s(buf, 192, UiText(UiId::Text_5c2a7d50, L"[2] 胆汁瓶地面倒计时 %s"), MenuOnOff(g_optHazBileJar));
-				rowColor = MenuToggleRgb(g_optHazBileJar);
+				rowColor = MenuToggleStyle(g_optHazBileJar);
 				break;
 			case HazardHudMenuAction::ToggleSpitter:
 				swprintf_s(buf, 192, UiText(UiId::Text_fada26cd, L"[3] Spitter 酸液倒计时 %s"), MenuOnOff(g_optHazSpitter));
-				rowColor = MenuToggleRgb(g_optHazSpitter);
+				rowColor = MenuToggleStyle(g_optHazSpitter);
 				break;
 			case HazardHudMenuAction::AdjustScale:
 				swprintf_s(buf, 192, UiText(UiId::Text_026b97c8, L"[4] 整体 【%d%%】  `-`/`=`  字号 【%d】  Shift/Ctrl+`-`/`=`"),
@@ -439,11 +439,11 @@ void FireGateHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, 
 		y = SurfWrapDesign(y, cHint, UiText(UiId::Text_8983866a, L"换弹或较长开火间隔时出现在准星旁。紫环=换弹，青环=下次开火"), MenuHintGap());
 		for (int i = MenuRowBegin(kFireGateHudMenuItems, g_menuSub); i < MenuRowEnd(kFireGateHudMenuItems, g_menuSub); ++i) {
 			const int digit = MenuRowDigit(i);
-			COLORREF rowColor = cText;
+			MenuRowStyle rowColor = cText;
 			switch (kFireGateHudMenuItems[i].action) {
 			case FireGateHudMenuAction::Toggle:
 				swprintf_s(buf, 192, UiText(UiId::Text_e740f374, L"[1] 显示后摇环 %s"), MenuOnOff(g_optFireGateHud));
-				rowColor = MenuToggleRgb(g_optFireGateHud);
+				rowColor = MenuToggleStyle(g_optFireGateHud);
 				break;
 			case FireGateHudMenuAction::CycleSize:
 				swprintf_s(buf, 192, UiText(UiId::Text_aad393ab, L"[2] 半径 【%d】"), g_fireGateHudSize);
@@ -458,11 +458,11 @@ void FireGateHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, 
 				break;
 			case FireGateHudMenuAction::ToggleReload:
 				swprintf_s(buf, 192, UiText(UiId::FireGateReloadToggle, L"[5] 换弹进度 %s"), MenuOnOff(g_fireGateHudReload));
-				rowColor = MenuToggleRgb(g_fireGateHudReload);
+				rowColor = MenuToggleStyle(g_fireGateHudReload);
 				break;
 			case FireGateHudMenuAction::ToggleFire:
 				swprintf_s(buf, 192, UiText(UiId::FireGateFireToggle, L"[6] 开火后摇 %s"), MenuOnOff(g_fireGateHudFire));
-				rowColor = MenuToggleRgb(g_fireGateHudFire);
+				rowColor = MenuToggleStyle(g_fireGateHudFire);
 				break;
 			default:
 				buf[0] = L'\0';

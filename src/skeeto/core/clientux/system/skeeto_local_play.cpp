@@ -1,5 +1,7 @@
 #include "clientux/system/skeeto_local_play.h"
-#include "clientux/system/skeeto_local_play_bus_externs.h"
+#include "menu/shell/skeeto_menu_navigate.h"
+#include "menu/shell/skeeto_menu_return.h"
+#include "menu/shell/skeeto_menu_pages.h"
 #include "clientux/listen/skeeto_listen_local.h"
 #include "clientux/listen/skeeto_listen_local_externs.h"
 #include "settings/skeeto_listen_local_settings.h"
@@ -30,6 +32,8 @@ static constexpr int kEngIsModelPrecached = 9;
 static constexpr int kEngServerCommand = 37;
 static constexpr int kEngServerExecute = 38;
 static constexpr int kEngWorldToScreenMatrix = 37;
+wchar_t g_hpTipLine[160]{};
+DWORD g_hpTipUntil = 0;
 int g_witchId[8]{};
 float g_witchFxPos[8][3]{};
 bool g_witchFxPosValid[8]{};

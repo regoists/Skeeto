@@ -50,7 +50,7 @@ line(y, cHint, buf); y += lh;
 if (g_menuPage == kMenuPageSafeMusic) {
 	for (int i = MenuRowBegin(kSafeMusicMenuItems, g_menuSub); i < MenuRowEnd(kSafeMusicMenuItems, g_menuSub); ++i) {
 		const int digit = MenuRowDigit(i);
-		COLORREF rowColor = cText;
+		MenuRowStyle rowColor = cText;
 		switch (kSafeMusicMenuItems[i].action) {
 		case SafeMusicMenuAction::ToggleEnabled:
 			swprintf_s(buf, 192, UiText(UiId::SafeMusicEnabled, L"[1] 自定义结算音乐 %s"), onoff(SafeMusicOptions().enabled));

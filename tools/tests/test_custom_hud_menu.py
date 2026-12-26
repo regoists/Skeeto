@@ -135,8 +135,8 @@ int main() {
     assert(CustomHudHubMenuKey(MenuRowDigit(i)) && g_menuPage == kMenuPageSignal);
     g_menuSub = 1;
     std::wstring title, first;
-    auto line = [&](int y, COLORREF, const wchar_t* s) { if (y == 10) title = s; if (y == 48) first = s; };
-    auto paint = [&] { HudSuiteMenuPaint(line, []{}, []{}, 0, 0, 0, MenuOnOff, MenuToggleRgb); };
+    auto line = [&](int y, MenuRowStyle, const wchar_t* s) { if (y == 10) title = s; if (y == 48) first = s; };
+    auto paint = [&] { HudSuiteMenuPaint(line, []{}, []{}, 0, 0, 0, MenuOnOff, MenuToggleStyle); };
     paint();
     assert(title == L"SIGNAL HUD套件 (2/2)" && first.find(L"[1] SIGNAL 组件") == 0);
     assert(CustomHudHubMenuKey(1) && g_menuPage == kMenuPageSignalParts);
@@ -145,6 +145,11 @@ int main() {
     assert(title == L"SIGNAL 组件 (2/2)" && first.find(L"[1] 在场特感数量") == 0);
     assert(CustomHudHubMenuKey(1) && saves == 1 && !HudSuiteSiCountFlag(HudSuite::Signal));
     assert(HudSuiteSiCountFlag(HudSuite::Relay));
+    const int before=HudSuiteMask(HudSuite::Signal);
+    assert(before & (1<<HudPartVoice));
+    assert(CustomHudHubMenuKey(3) && saves==2);
+    assert(HudSuiteMask(HudSuite::Signal)==(before ^ (1<<HudPartVoice)));
+    assert(HudSuiteMask(HudSuite::Relay) & (1<<HudPartVoice));
     assert(CustomHudHubMenuKey(0) && g_menuPage == kMenuPageSignal);
 }
 """

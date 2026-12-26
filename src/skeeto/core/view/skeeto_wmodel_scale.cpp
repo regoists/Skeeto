@@ -199,17 +199,6 @@ static void WModelScaleEnsureProxies() {
 	else Log("wmodel_scale: hooked m_flModelScale recv on %d props", g_wmsPropN);
 }
 
-static void WModelScaleRemoveProxies() {
-	g_wmsProxyArmed = false;
-	for (int i = 0; i < g_wmsPropN; ++i) {
-		auto* slot = reinterpret_cast<RecvVarProxyFn*>(g_wmsProps[i].prop + 0x20);
-		if (*slot == &HookedModelScaleProxy)
-			*slot = g_wmsProps[i].original;
-		g_wmsProps[i] = {};
-	}
-	g_wmsPropN = 0;
-}
-
 static void __fastcall Hooked_WModelBuild(void* self, void* edx, void* header,
 	void* positions, void* rotations, const float* root, int mask, void* computed);
 

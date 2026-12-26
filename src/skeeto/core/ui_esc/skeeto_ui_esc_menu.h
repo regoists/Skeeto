@@ -54,7 +54,7 @@ const int escPages=MenuRowPages(kEscUiSetupItems);
 int y=52;
 for(int index=MenuRowBegin(kEscUiSetupItems,g_menuSub);index<MenuRowEnd(kEscUiSetupItems,g_menuSub);++index){
     const int digit=MenuRowDigit(index);
-    const auto& item=kEscUiSetupItems[index];wchar_t text[192]{};COLORREF color=cText;
+    const auto& item=kEscUiSetupItems[index];wchar_t text[192]{};MenuRowStyle color=cText;
     switch(item.action){
     case EscUiSetupAction::Enabled:swprintf_s(text,UiText(item.label,item.chinese),onoff(EscUiEnabled()));color=col(EscUiEnabled());break;
     case EscUiSetupAction::Theme:swprintf_s(text,UiText(item.label,item.chinese),skesc::ThemeLabel(EscUiTheme()));break;

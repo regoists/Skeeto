@@ -166,7 +166,7 @@ if (g_menuPage == kMenuPageSupplyRadar && g_menuSub == 0)
 			const bool toggle = skeeto_nav::RadarMaximum(index) == 1;
 			if (toggle) swprintf_s(buf, 192, L"[%d] %s %s", row + 1, name, onoff(value != 0));
 			else swprintf_s(buf, 192, UiText(UiId::RadarAdjustRow,L"[%d] %s [%d]  - / + 调节"), row + 1, name, value);
-			line(y, toggle ? col(value != 0) : cAdjust, buf);
+			line(y, toggle ? col(value != 0) : MenuShortcutMark(buf, _countof(buf), index == g_radarMenuSel, cAdjust), buf);
 		} else if (g_menuPage == kMenuPageSupplyRadarItems || g_menuPage == kMenuPageSupplyRadarLayout) {
 			const int label = RadarMenuItemLabel(g_menuSub, row, g_menuPage == kMenuPageSupplyRadarLayout);
 			if (label < 0) break;

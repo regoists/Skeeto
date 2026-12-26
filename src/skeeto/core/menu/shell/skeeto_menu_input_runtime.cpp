@@ -24,6 +24,17 @@
 #include "menu/pages/skeeto_skeeto_script_menu.h"
 #include "menu/pages/skeeto_plugins_menu.h"
 
+bool g_menuVisible = false;
+bool g_menuParked = false;
+DWORD g_menuIgnoreOpenUntil = 0;
+DWORD g_menuCmdStamp = 0;
+
+// When force-bind is disabled, a user may still bind `[` to skeeto_menu. The
+// normal engine command path handles that binding; this timestamp is only a
+// deferred fallback for builds where IN_KeyEvent reports the binding but the
+// command callback is skipped by another input hook.
+std::atomic<DWORD> g_menuBracketPendingAt{ 0 };
+
 static std::atomic_bool g_menuHoldReset{false};
 
 void MenuCancelHudHold() {

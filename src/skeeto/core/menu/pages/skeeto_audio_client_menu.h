@@ -1,4 +1,5 @@
 #pragma once
+#include "menu/shell/skeeto_menu_row.h"
 #include "menu/pages/skeeto_local_listen_menu.h"
 #include "clientux/system/skeeto_dsp_lock.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
@@ -28,7 +29,7 @@ void GunFeelMenuPaint(Line line, Rule rule, Footer footerNav,
 		L"    保留原版开火声，再叠一层明显变调的额外枪声。冲击更高，低频更沉，短尾会再跟一声，亮瞬态更尖。四种处理对所有枪相同。与「优化听声辨位」互斥，可与枪声房间混响同时开。默认关闭。"), MenuHintGap());
 	for (int i = MenuRowBegin(kGunFeelMenuItems, g_menuSub); i < MenuRowEnd(kGunFeelMenuItems, g_menuSub); ++i) {
 		const int digit = MenuRowDigit(i);
-		COLORREF rowColor = cText;
+		MenuRowStyle rowColor = cText;
 		switch (kGunFeelMenuItems[i].action) {
 		case GunFeelMenuAction::ToggleEnabled:
 			swprintf_s(buf, 192, UiText(UiId::ScriptGunFeelMaster, L"[1] 枪声听感增强 %s"), onoff(g_optGunFeel));
@@ -69,7 +70,7 @@ void DspLockMenuPaint(Line line, Rule rule, Footer footerNav,
 	y += 4;
 	for (int i = MenuRowBegin(kDspLockMenuItems, g_menuSub); i < MenuRowEnd(kDspLockMenuItems, g_menuSub); ++i) {
 		const int digit = MenuRowDigit(i);
-		COLORREF rowColor = cText;
+		MenuRowStyle rowColor = cText;
 		switch (kDspLockMenuItems[i].action) {
 		case DspLockMenuAction::ToggleLock:
 			swprintf_s(buf, 192, UiText(UiId::Text_3c038245, L"[1] 关闭空间混响与回声环境音 %s"), onoff(g_optClientDspLock));

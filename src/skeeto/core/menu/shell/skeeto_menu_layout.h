@@ -1,5 +1,5 @@
 #pragma once
-// Menu design-space layout helpers (Phase F wave 3). State lives in client_runtime.
+// Numbered-menu viewport, panel bounds, font metrics and content measurement.
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
@@ -23,9 +23,13 @@ extern int g_menuH;
 extern bool g_menuLayoutDry;
 extern unsigned long g_menuFont;
 extern int g_menuFontTall;
+extern int g_menuFontFlags;
 extern int g_uiFont;
 extern int g_uiOutline;
 
+void MenuUpdateScale();
+void MenuShellInvalidateFont();
+int UiBgA();
 int MenuSx(int x);
 int MenuSy(int y);
 int MenuDesignLineH();

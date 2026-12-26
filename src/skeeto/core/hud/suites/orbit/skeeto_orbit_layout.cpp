@@ -39,8 +39,8 @@ void orbitVitals(const TeamHudSlot& me) {
 	centeredNumber(cx,53,hp<100 ? 55 : hp<1000 ? 42 : hp<10000 ? 35 : 30,hp,c==Mint ? Paper : c);
 	const auto state=status(me);
 	const auto title=state ? state : me.name;
-	const int w=(std::min)(220,int(SurfTextWFont(ui.caption.handle,title)/ui.scale)+3);
-	label(ui.caption,cx-w/2,97,w,title,c);
+	const int w=(std::min)(220,int(SurfTextWFont(ui.caption.handle,title)/ui.scale)+3+(speaking(me) ? voiceSpan : 0));
+	survivorLabel(me,ui.caption,cx-w/2,97,w,title,c);
 	if (me.tempHp>0 && !me.incap) stamp(Pill,cx+w/2+8,83,Paper);
 	if (me.revive>=0 && me.revive<=1) box(cx-90,113,int(180*me.revive),4,Paper);
 }
@@ -107,7 +107,7 @@ void squad(const TeamHudSlot* const* rows,int n) {
 			label(ui.micro,end-w,cy-17,w,state,c,true);
 			end-=w+8;
 		}
-		label(ui.name,left,cy-17,end-left,s.name,s.dead ? Muted : Paper);
+		survivorLabel(s,ui.name,left,cy-17,end-left,s.name,s.dead ? Muted : Paper);
 		const auto [solid,total,peak,fade]=healthSpan(s,i,218);
 		stamp(OrbitRail,left,cy-2,Muted,s.dead ? 50 : 88);
 		if (s.dead) continue;

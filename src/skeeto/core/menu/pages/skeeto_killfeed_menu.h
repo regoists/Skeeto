@@ -42,11 +42,11 @@ void KillFeedMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COL
 		UiText(UiId::Text_b762874f, L"最多同时 5 条，默认右对齐。只记玩家、特感、女巫，不刷普通感染者。开启后关掉原版红色击杀记录，关掉后还原。"), MenuHintGap());
 	for (int i = MenuRowBegin(kKillFeedMenuItems, g_menuSub); i < MenuRowEnd(kKillFeedMenuItems, g_menuSub); ++i) {
 		const int digit = MenuRowDigit(i);
-		COLORREF rowColor = cText;
+		MenuRowStyle rowColor = cText;
 		switch (kKillFeedMenuItems[i].action) {
 		case KillFeedMenuAction::Toggle:
 			swprintf_s(buf, 192, UiText(UiId::Text_4d19730f, L"[1] 显示击杀列表 HUD %s"), MenuOnOff(g_optKillFeed));
-			rowColor = MenuToggleRgb(g_optKillFeed);
+			rowColor = MenuToggleStyle(g_optKillFeed);
 			break;
 		case KillFeedMenuAction::AdjustScale:
 			swprintf_s(buf, 192, UiText(UiId::KillFeedScaleRow, L"[2] 整体 【%d%%】"), g_killFeedScale);

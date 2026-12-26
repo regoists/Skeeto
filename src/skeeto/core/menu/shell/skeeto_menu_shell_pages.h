@@ -168,15 +168,12 @@ static constexpr UiTextList<kUiTitleCount> kUiTitleNames = {{
 	{UiId::Text_0746d7b9, L"青色"},
 	{UiId::Text_a76ba54a, L"跟随文字"}
 }};
-extern int g_menuFontTall;
-extern float g_menuScale;
 
 constexpr int MenuShellRootPageCount() { return MenuRootPageCount(); }
 constexpr int MenuShellStylePageCount() { return MenuStylePageCount(); }
 
 bool MenuShellRootKey(int digit);
 bool MenuShellStyleKey(int digit);
-bool MenuShellDiscoveryRequest(bool newSearch);
 bool MenuShellStyleAdjust(int dir);
 int MenuShellRootSubForTargetPage(int targetPage);
 

@@ -1,4 +1,5 @@
 #include "hud/suites/soda/skeeto_soda_suite.h"
+#include "hud/suites/common/skeeto_suite_voice_art.h"
 #include "hud/suites/common/skeeto_suite_plates.h"
 
 namespace hud_suite::soda_suite {
@@ -206,8 +207,21 @@ unsigned sight(float x,float y) {
 	return r<2.5f || ear<1.2f || side<3 || chin<2.8f ? sodaInk : 0;
 }
 }
+static void voice(Graphics& g, int phase) {
+	// Candy-coloured speech bubble with an offset ink shadow and a pop star.
+	SolidBrush shadow(radio::ink(0x29173f)), bubble(radio::ink(0x5bffe0));
+	g.FillEllipse(&shadow,0,0,24,21);
+	g.FillEllipse(&bubble,1,1,21,18);
+	radio::facet(g,0x5bffe0,{{6,16},{12,17},{4,22}});
+	radio::mic(g,11,0x29173f);
+	radio::facet(g,0xff527e,{{23,4},{25,9},{30,11},{25,13},{23,18},{21,13},{17,11},{21,9}});
+	SolidBrush pop(radio::ink(0xffef54));
+	g.FillEllipse(&pop,21,9,4,4);
+	if (phase) g.FillEllipse(&pop,26,2,3,3);
+}
+
 const SuiteArt& Art() {
-	static constexpr SuiteArt art{sizes,_countof(sizes),marks,false,Panel,{110,24},154,0,
+	static constexpr SuiteArt art{voice,sizes,_countof(sizes),marks,false,Panel,{110,24},154,0,
 		nullptr,false,numeral,12,2,false,true,outMark,popHead,fizz,stickers,pillRail,
 		bubbles,neutral,marker,sight,plates::panel<Panel>};
 	return art;

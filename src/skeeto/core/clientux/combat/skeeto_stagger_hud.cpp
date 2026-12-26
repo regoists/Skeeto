@@ -1,3 +1,4 @@
+#include "clientux/combat/skeeto_attack_attribution.h"
 #include "hud/shared/skeeto_hud_finish.h"
 #include "hud/shared/skeeto_world_hud_scale.h"
 #include "clientux/combat/skeeto_stagger_hud.h"

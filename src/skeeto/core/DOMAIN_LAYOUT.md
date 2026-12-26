@@ -11,7 +11,7 @@ This is the directory map for `src/skeeto/core/`. For specific owners and entry 
 | `bus/helpers/` | Engine, memory-read, and Surface adapters. |
 | `chapstats/` | Chapter records, score, checkpoint reads, panel data, and settlement. |
 | `clientux/` | Client-side features; subdomains below own their behavior and runtime state. |
-| `clientux/combat/` | Damage events and feedback (including its asset catalog and selection), damage numbers, special-infected health, and throw feedback. |
+| `clientux/combat/` | Damage events and feedback (including its asset catalog and selection), damage numbers, special-infected health, and throw feedback. `skeeto_attack_attribution` owns attack classification and airborne hit history. Chapter stats and kill feed read it before the death handler consumes a hit. |
 | `clientux/listen/` | Listen-server runtime, director features, and the AI Smoker spawn gate. |
 | `clientux/loading/` | Fast Load controllers, experiments, game-thread pump and load timing. Menu and settings use their owner-facing interfaces. |
 | `clientux/music/` | Gameplay music policy, including saferoom and last-survivor triggers and presentation. |
@@ -26,14 +26,14 @@ This is the directory map for `src/skeeto/core/`. For specific owners and entry 
 | `killfeed/` | Kill feed events, presentation, and configuration normalization. |
 | `menu/` | Settings menu shell and feature pages. |
 | `menu/pages/` | Feature pages and their action handlers. |
-| `menu/shell/` | Page routing, navigation, input, search, and shared menu painting. |
+| `menu/shell/` | Route dispatch owns page history, input runtime owns key state and layout owns menu geometry and font invalidation. Classic and themed renderers consume the same typed rows. |
 | `nativeui/` | Adaptation and management of the game's native UI. |
 | `navigation/` | Minimap, route and supply radar orchestration; `navigation/skeeto_navigation/` holds the algorithms, domain internals, and artwork data. |
 | `platform/` | Source/Windows adapters and shared infrastructure for GAME/VPK files, media playback, plugins, Steam services and cache IPC. Keep feature policy and feature-only state in the owning domain. |
 | `settings/` | Settings registry and field tables, registered module persistence, INI read/write, and deferred-save scheduling. Each key has one owner, which declares it and its default; the host only orders reset, load and cross-module finalizers. Modules own their actual behavior and state. |
 | `shared/` | Thin cross-domain types and light infrastructure; no feature implementation. |
 | `tab/` | Enhanced TAB board, input, avatar cache, and panel presentation. |
-| `ui_esc/` | Custom ESC menu and editor. |
+| `ui_esc/` | Custom ESC menu and editor. `skeeto_escui_controls` owns control bounds, hit testing and control painting. The editor owns the draft and interactions. |
 | `ui_esc/art/` | ESC menu skin artwork, icons and texture atlas. |
 | `ui_main/` | Main menu, editor, and companion services. |
 | `ui_main/art/` | Custom main menu illustrations, wordmarks, symbols and theme atlas. |
@@ -51,6 +51,7 @@ To add a suite:
 
 1. Append `SKEETO_HUD_SUITE(Example, example)` to `hud/suites/skeeto_hud_suite_list.inl`. Never reorder rows or rename stems. The row determines the ID and the `hud_example` settings prefix.
 2. Add `hud/suites/example/` with the suite header, layout and artwork. Implement `hud_suite::example_suite::Definition()` and run `python tools/generate_core_sources.py`.
+   Supply both phases of the `SuiteArt::voice` icon and use `survivorLabel` on the personal and teammate rows, including compact layouts. Each suite inherits a default-on `_voice` component that follows suite activation.
 3. Add localized menu metadata in `kHudSuites` and the component rows, page IDs and routes. Page counts and the components link come from the row tables. Run `python tools/generate_menu_discovery.py`.
 4. Extend the independent fixtures in `tools/tests/test_hud_suite_draws.py`, `test_hud_suites.py` and `test_hud_settings_roundtrip.py`. Review the new draw cells before accepting them with `--update`. Existing cells must not change.
 

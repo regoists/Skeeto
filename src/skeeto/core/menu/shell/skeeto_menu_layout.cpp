@@ -2,6 +2,84 @@
 #include <algorithm>
 #include "menu/shell/skeeto_menu_shell_externs.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "bus/skeeto_game_window.h"
+
+// Design size (logical). Scale fit uses this reference; painted panel height is content-driven.
+int g_menuW = kMenuDesignW;
+int g_menuH = kMenuDesignH;
+float g_menuScale = 1.f;
+int g_menuFrameDesignH = kMenuDesignH; // this frame's panel height in design units
+int g_menuFrameDesignW = kMenuDesignW; // this frame's panel width in design units
+int g_menuClientCw = 0;
+int g_menuClientCh = 0;
+bool g_menuLayoutDry = false;
+int g_menuContentBottom = 0;
+int g_menuContentRight = 0;
+
+int g_menuOx = 10;
+int g_menuOy = 10;
+
+unsigned long g_menuFont = 0;
+int g_menuFontTall = 0;
+int g_menuFontFlags = -1;
+
+int UiBgA() {
+	int a = g_uiBgAlpha * 255 / 100;
+	if (a < 40) a = 40;
+	if (a > 255) a = 255;
+	return a;
+}
+
+void MenuShellInvalidateFont() {
+	g_menuFont = 0;
+	g_menuFontTall = 0;
+	g_menuFontFlags = -1;
+}
+
+// Resolution-aware menu scale. 100% means the established 1080p size; higher
+// resolutions grow proportionally, while the design fit remains a hard cap for
+// small/windowed clients.
+void MenuUpdateScale() {
+	int cw = 0, ch = 0;
+	g_gameHwnd = FindGameWindow();
+	RECT crc{};
+	if (g_gameHwnd && GetClientRect(g_gameHwnd, &crc)) {
+		cw = crc.right - crc.left;
+		ch = crc.bottom - crc.top;
+	}
+	if (cw < 80 || ch < 80) {
+		if (MenuEnsureSurf())
+			SurfGetScreenSize(&cw, &ch);
+	}
+	g_menuClientCw = cw;
+	g_menuClientCh = ch;
+	if (cw < 80 || ch < 80) {
+		g_menuScale = 1.f;
+		g_menuW = MenuFrameDesignW();
+		g_menuH = (int)(g_menuFrameDesignH * g_menuScale + 0.5f);
+		if (g_menuH < 160) g_menuH = 160;
+		g_menuOx = 10;
+		g_menuOy = 10;
+		return;
+	}
+	const float sx = (float)(cw - 2 * kMenuMargin) / (float)kMenuDesignW;
+	const float sy = (float)(ch - 2 * kMenuMargin) / (float)kMenuDesignH;
+	const float fit = (sx < sy) ? sx : sy;
+	float s = (float)ch / 1080.f;
+	if (s > fit) s = fit;
+	if (s > 2.f) s = 2.f;
+	if (s < 0.50f) s = 0.50f;
+	s *= (float)g_uiSizePct / 100.f;
+	if (s < 0.40f) s = 0.40f;
+	g_menuScale = s;
+	g_menuW = (int)(MenuFrameDesignW() * s + 0.5f);
+	if (g_menuW > cw - 2 * kMenuMargin) g_menuW = cw - 2 * kMenuMargin;
+	if (g_menuW < 200) g_menuW = 200;
+	g_menuH = (int)(g_menuFrameDesignH * s + 0.5f);
+	if (g_menuH > ch - 2 * kMenuMargin) g_menuH = ch - 2 * kMenuMargin;
+	if (g_menuH < 160) g_menuH = 160;
+	MenuPlacePanelXY();
+}
 
 int MenuSx(int x) { return g_menuOx + (int)(x * g_menuScale + 0.5f); }
 int MenuSy(int y) { return g_menuOy + (int)(y * g_menuScale + 0.5f); }

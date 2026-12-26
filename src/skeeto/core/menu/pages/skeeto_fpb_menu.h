@@ -115,28 +115,28 @@ void FpbMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COLORREF
 	for (int digit = 1; digit <= kMenuItemsPerPage; ++digit) {
 		const FpbMenuItem* item = FpbMenuItemAt(g_menuPage, g_menuSub, digit);
 		if (!item) break;
-		COLORREF color = cText;
+		MenuRowStyle color = cText;
 		buf[0] = 0;
 		switch (item->action) {
 		case FpbMenuAction::Toggle:
 			swprintf_s(buf, 192, UiText(item->id, item->text), MenuOnOff(g_fpb.enabled));
-			color = MenuToggleRgb(g_fpb.enabled);
+			color = MenuToggleStyle(g_fpb.enabled);
 			break;
 		case FpbMenuAction::HideHead:
 			swprintf_s(buf, 192, UiText(item->id, item->text), MenuOnOff(g_fpb.hideHead));
-			color = MenuToggleRgb(g_fpb.hideHead);
+			color = MenuToggleStyle(g_fpb.hideHead);
 			break;
 		case FpbMenuAction::HideArms:
 			swprintf_s(buf, 192, UiText(item->id, item->text), MenuOnOff(g_fpb.hideArms));
-			color = MenuToggleRgb(g_fpb.hideArms);
+			color = MenuToggleStyle(g_fpb.hideArms);
 			break;
 		case FpbMenuAction::TpCompat:
 			swprintf_s(buf, 192, UiText(item->id, item->text), MenuOnOff(g_fpb.thirdPersonCompat));
-			color = MenuToggleRgb(g_fpb.thirdPersonCompat);
+			color = MenuToggleStyle(g_fpb.thirdPersonCompat);
 			break;
 		case FpbMenuAction::HideLadder:
 			swprintf_s(buf, 192, UiText(item->id, item->text), MenuOnOff(g_fpb.hideOnLadder));
-			color = MenuToggleRgb(g_fpb.hideOnLadder);
+			color = MenuToggleStyle(g_fpb.hideOnLadder);
 			break;
 		case FpbMenuAction::OpenDynamic:
 		case FpbMenuAction::OpenPos:
@@ -145,11 +145,11 @@ void FpbMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COLORREF
 			break;
 		case FpbMenuAction::DynamicToggle:
 			swprintf_s(buf, 192, UiText(item->id, item->text), MenuOnOff(g_fpb.dynamicAnchor));
-			color = MenuToggleRgb(g_fpb.dynamicAnchor);
+			color = MenuToggleStyle(g_fpb.dynamicAnchor);
 			break;
 		case FpbMenuAction::FollowYaw:
 			swprintf_s(buf, 192, UiText(item->id, item->text), MenuOnOff(g_fpb.followCameraYaw));
-			color = MenuToggleRgb(g_fpb.followCameraYaw);
+			color = MenuToggleStyle(g_fpb.followCameraYaw);
 			break;
 		case FpbMenuAction::FallbackEye:
 			swprintf_s(buf, 192, UiText(item->id, item->text), g_fpb.fallbackEyeHeight);

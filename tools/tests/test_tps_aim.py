@@ -21,12 +21,16 @@ static TpsAimState g_tpsAimState=TpsAimState::Off;
 static std::atomic<void*> g_tpsAimOriginal{nullptr};
 static unsigned g_paintTid=7;
 static void* g_tpsAimMode=(void*)1234;
+enum class ClientModeState { Waiting, Ready, Unsupported, Conflict };
+static struct { ClientModeState state=ClientModeState::Ready; } g_input;
+static int g_offTpsMoveType=0x144;
 static bool g_optClientTpsAim=true;
 static bool g_optClientTpsAimAac=true;
 static bool g_optFreeCam=false,g_freeCamFlying=false;
-static bool FreeCamSceneReady() { assert(false);return false; }
+static unsigned flightCalls=0;
+static bool FreeCamSceneReady() { return true; }
 static void FreeCamEndSession() { assert(false); }
-static void FreeCamApplyCreateMove(void*) { assert(false); }
+static void FreeCamApplyCreateMove(void*) { ++flightCalls; }
 static void* TpsAimPrimaryMode() { return (void*)1234; }
 static std::atomic<bool> g_run{true},g_tpsAimResetRequested{false};
 struct TpsAimLastCommand {
@@ -279,6 +283,13 @@ int main() {
     g_tpsAimPose.valid=true;
     assert(!Hooked_TpsAimCreateMove(g_tpsAimMode,nullptr,0.03f,live));
     assert(g_tpsAimState==TpsAimState::Active && traceCalls==priorTraces+1);
+    assert(flightCalls==0);
+    g_optFreeCam=g_freeCamFlying=true;g_offTpsMoveType=-1;
+    g_input.state=ClientModeState::Conflict;
+    assert(Hooked_TpsAimCreateMove(g_tpsAimMode,nullptr,0.03f,live) && flightCalls==0);
+    g_input.state=ClientModeState::Ready;
+    assert(Hooked_TpsAimCreateMove(g_tpsAimMode,nullptr,0.03f,live) && flightCalls==1);
+    g_optFreeCam=g_freeCamFlying=false;g_offTpsMoveType=0x144;
     assert(CrosshairAllOff()); // global visibility hides the reticle only
     g_xhairSettings.hideAll=false;assert(!CrosshairAllOff()); // TPS alone owns the reticle
     g_optClientTpsAim=false;assert(CrosshairAllOff());

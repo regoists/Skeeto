@@ -101,7 +101,7 @@ void SurvivorGlowMenuPaint(Line line, Rule rule, Footer footerNav,
 		const SurvivorGlowMenuItem& item = kSurvivorGlowMenuItems[i];
 		const int digit = MenuRowDigit(i);
 		const wchar_t* label = UiText(item.labelId, item.label);
-		COLORREF row = cText;
+		MenuRowStyle row = cText;
 		switch (item.action) {
 		case SurvivorGlowMenuAction::SelectSurvivor: {
 			wchar_t value[80]{};

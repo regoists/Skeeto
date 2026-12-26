@@ -42,7 +42,7 @@ y = SurfWrapDesign(y, RGB(255, 205, 55),
 y += 4;
 for (int i = MenuRowBegin(kBackgroundEngineMenuItems, g_menuSub); i < MenuRowEnd(kBackgroundEngineMenuItems, g_menuSub); ++i) {
 	const int digit = MenuRowDigit(i);
-	COLORREF rowColor = cText;
+	MenuRowStyle rowColor = cText;
 	switch (kBackgroundEngineMenuItems[i].action) {
 	case BackgroundEngineMenuAction::ToggleEnabled:
 		swprintf_s(buf, 192, UiText(UiId::Text_61961eac, L"[1] 主菜单背景引擎 %s"), onoff(g_optBackgroundEngine));

@@ -8,13 +8,14 @@ from test_support.harness import block, compile_run, locate
 PREFIX = r"""
 #include <atomic>
 #include <cassert>
+#include <cstring>
 using DWORD=unsigned;
 static std::atomic_bool g_mapEnterGameThreadResetPending{false}, g_mapEnterCvarReapplyPending{false};
 static std::atomic_bool g_paintLoading{false}, g_paintInGame{false};
 static std::atomic<DWORD> g_levelInitResetRequestedAt{0};
 static unsigned feedbackClears=0, teamClears=0, survivorClears=0, disconnects=0, healthClears=0;
 static unsigned bindingRepairs=0, quietClears=0, catalogCancels=0, crosshairClears=0;
-static bool g_feedbackCatalogRecoveryRunning=false, g_listening=true, g_mapRoundStartSeen=true;
+static bool g_feedbackCatalogRecoveryRunning=false, g_mapRoundStartSeen=true;
 static int descriptor=0, g_feedbackCatalogReadAt=0, g_feedbackCatalogMountState=-1;
 static void* g_listenerManagerAtRegistration=&descriptor, *g_events=&descriptor;
 static void CfXhairBoundaryReset(){++crosshairClears;}
@@ -25,7 +26,19 @@ static unsigned suiteClears=0;
 static void HudSuitesReset(){++suiteClears;}
 static void TeamHudResetRuntimeState(){++teamClears;}
 static void SiHealthResetCombatCache(){++healthClears;}
-static void GameEventsEnsureListeners(){++bindingRepairs;}
+static std::atomic_bool g_ready{true};
+static int g_pod=0;
+static bool allEvents=true, sawLast=false;
+using RemoveListenerFn=void(*)(void*,void*);
+static void Remove(void* manager,void* pod){
+    assert(manager==g_events && pod==&g_pod); ++bindingRepairs;
+}
+static RemoveListenerFn VGet(void*,int index){assert(index==5);return Remove;}
+static bool IsExec(void*){return true;}
+static bool GameEventsAddListener(const char* name){
+    if(!strcmp(name,"jockey_headshot")) sawLast=true;
+    return allEvents || !strcmp(name,"melee_kill");
+}
 static void HudPostMissionQuietClear(const char*){++quietClears;}
 static void DlcCatalogRecoveryCancel(){++catalogCancels;}
 static void Log(const char*,...){}
@@ -71,6 +84,21 @@ int main(){
     assert(bindingRepairs==0);
     Frame(true,true,false);
     assert(feedbackClears==4 && disconnects==1 && crosshairClears==4);
+    // A different manager invalidates the old binding. Optional-only success
+    // still needs repair, and a regular success must not short-circuit the rest.
+    int replacement=0;
+    g_events=&replacement;
+    allEvents=false;
+    Arm(); Frame(true,true,false);
+    assert(bindingRepairs==1 && !GameEventsListening() && sawLast);
+    allEvents=true; sawLast=false;
+    Arm(); Frame(true,true,false);
+    assert(bindingRepairs==2 && GameEventsListening() && sawLast);
+    Arm(); Frame(true,true,false);
+    assert(bindingRepairs==2);
+    g_mapRoundStartSeen=false;
+    Arm(); Frame(true,true,false);
+    assert(bindingRepairs==3);
 }
 """
 
@@ -80,6 +108,8 @@ if __name__ == "__main__":
         r"^static void PumpClientWorldExit\(",
         r"^void PumpGameThreadMapEnterReset\(",
     ))
+    events = locate("skeeto_game_events.cpp").read_text(encoding="utf-8-sig")
+    hooks = block(events, r"^bool GameEventsListening\(") + block(events, r"^void GameEventsEnsureListeners\(") + hooks
     paint = block(src, r"^static void __fastcall Hooked_EnginePaint\(")
     assert paint.index("PumpClientWorldExit(") < paint.index("PumpGameThreadMapEnterReset();") < paint.index("CampaignOutlinePump();")
     assert paint.index("PumpGameThreadMapEnterReset();") < paint.index("SiHealthHitArmTick(") < paint.index("CampaignOutlinePump();")

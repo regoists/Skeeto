@@ -1,3 +1,4 @@
+#include "clientux/combat/skeeto_attack_attribution.h"
 #include "clientux/system/skeeto_script_extras.h"
 #include "clientux/system/skeeto_script_extras_externs.h"
 #include "settings/skeeto_settings_registry.h"

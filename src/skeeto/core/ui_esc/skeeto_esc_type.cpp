@@ -59,7 +59,7 @@ void Typography::Mission(int item,int x,int y,int w,int h,COLORREF ink,const wch
         w-=c.codeWidth+sizes[2];
     }
     const int face=sizes[1]<=h && sizes[1]>sizes[0] && c.titleWidth<=w ? 1:0;
-    Caption(112+item,x,y+std::max(0,(h-sizes[face])/2),w,ink,title,face);
+    Caption(firstItem+item,x,y+std::max(0,(h-sizes[face])/2),w,ink,title,face);
 }
 
 // Fit dynamic components and editor captions only when text or geometry changes.
@@ -69,7 +69,7 @@ void Typography::Caption(int slot,int x,int y,int width,COLORREF ink,const wchar
         int width,px,epoch;
         unsigned long font;
     };
-    static Fit cache[112+kMaxItems]{};
+    static Fit cache[firstItem+kMaxItems]{};
     auto& c=cache[slot];
     const unsigned long font=fonts[index];
     if (c.width!=width || c.font!=font || c.px!=sizes[index] || c.epoch!=epoch || wcscmp(c.source,text)) {

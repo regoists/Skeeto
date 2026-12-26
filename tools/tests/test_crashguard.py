@@ -82,9 +82,9 @@ int main() {
     for(unsigned mb: {64u,512u,1024u,2048u})
         ok &= check(convert(mb<<20)==mb,"megabytes conversion failed");
     ok &= check(convert(0xffffffffu)==0,"native minus-one rounding changed");
-    ok &= check(CrashGuardNormalize(65535,false)==65535 && CrashGuardNormalize(131072,false)==131072,"index settings rejected");
-    ok &= check(CrashGuardNormalize(2048,true)==2048 && CrashGuardNormalize(512,true)==512,"cache settings rejected");
-    ok &= check(CrashGuardNormalize(-1,true)==0 && CrashGuardNormalize(99999,false)==0,"invalid setting enabled a patch");
+    ok &= check(PerfGuardNormalizeIndex(65535)==65535 && PerfGuardNormalizeIndex(131072)==131072,"index settings rejected");
+    ok &= check(PerfGuardNormalizeMb(2048)==2048 && PerfGuardNormalizeMb(512)==512,"cache settings rejected");
+    ok &= check(PerfGuardNormalizeMb(-1)==0 && PerfGuardNormalizeIndex(99999)==0,"invalid setting enabled a patch");
     VirtualFree(memory,0,MEM_RELEASE);
     return ok ? 0 : 1;
 }
@@ -97,8 +97,13 @@ class CrashGuardTests(unittest.TestCase):
         self.assertTrue('struct CrashGuardPatch {' in source, 'crashguard transaction is not implemented')
         pieces = [block(source, r'^struct CrashGuardPatch \{') + ';',
                   block(source, r'^struct CrashGuardCommitResult \{') + ';']
-        for name in ['CrashGuardReadable', 'CrashGuardChange', 'CrashGuardCommit', 'CrashGuardNormalize']:
+        for name in ['CrashGuardReadable', 'CrashGuardChange', 'CrashGuardCommit']:
             pieces.append(block(source, rf'^static [^\n]+ {name}\([^\n]*\) \{{'))
+        # Compile the normalizers actually registered on the two settings.
+        settings = locate('skeeto_perf_guard_settings.cpp').read_text(encoding='utf-8-sig')
+        for name in ['PerfGuardNormalizeMb', 'PerfGuardNormalizeIndex']:
+            self.assertIn(f'.Normalize(&{name})', settings)
+            pieces.append(block(settings, rf'^static int {name}\('))
         self.compile_run('\n'.join(pieces), CASES[CASES.index('int main()'):])
 
     def test_native_index_init_default_conflict_late_and_real_capacity(self):

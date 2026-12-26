@@ -414,7 +414,7 @@ int y = 72;
 const int lh = MenuDesignLineH();
 for (int i = MenuRowBegin(kLocalBugMenuItems, g_menuSub); i < MenuRowEnd(kLocalBugMenuItems, g_menuSub); ++i) {
 	const int digit = MenuRowDigit(i);
-	COLORREF row = host ? cText : cMuted;
+	MenuRowStyle row = host ? cText : cMuted;
 	switch (kLocalBugMenuItems[i].action) {
 	case LocalBugMenuAction::Toggle:
 		swprintf_s(buf, 192, UiText(UiId::LocalBugToggle, L"[1] 显示无敌Bug点 %s"), onoff(g_optLocalBug));
@@ -476,7 +476,7 @@ line(48, host ? cText : RGB(255, 80, 80),
 int y = 72;
 const int lh = MenuDesignLineH();
 for (int i = MenuRowBegin(kLocalDirectorMenuItems, g_menuSub); i < MenuRowEnd(kLocalDirectorMenuItems, g_menuSub); ++i) {
-	COLORREF row = host ? cText : cMuted;
+	MenuRowStyle row = host ? cText : cMuted;
 	switch (kLocalDirectorMenuItems[i].action) {
 	case LocalDirectorMenuAction::Toggle:
 		swprintf_s(buf, 192, UiText(UiId::LocalDirectorToggle, L"[1] 听服导演面板 %s"), onoff(g_optLocalDirector));
@@ -580,7 +580,7 @@ y = SurfWrapDesign(y, cHint, UiText(UiId::Text_98ae4020, L"控制台：skeeto_ch
 y += 2;
 for (int i = MenuRowBegin(kLocalCharacterHubMenuItems, g_menuSub); i < MenuRowEnd(kLocalCharacterHubMenuItems, g_menuSub); ++i) {
 	const int digit = MenuRowDigit(i);
-	COLORREF rowColor = cText;
+	MenuRowStyle rowColor = cText;
 	switch (kLocalCharacterHubMenuItems[i].action) {
 	case LocalCharacterHubMenuAction::ToggleCharChange:
 		swprintf_s(buf, 192, UiText(UiId::LocalCharacterToggleRow, L"[1] 人物切换功能 %s"), onoff(g_optLocalCharChange));

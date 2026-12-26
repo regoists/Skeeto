@@ -36,11 +36,11 @@ void MemoryHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, CO
 	y = SurfWrapDesign(y, cHint, UiText(UiId::Text_9c4a19c1, L"每秒读取游戏缓存、Windows 可用虚拟内存和客户端实体数"), MenuHintGap());
 	for (int i = MenuRowBegin(kMemoryHudMenuItems, g_menuSub); i < MenuRowEnd(kMemoryHudMenuItems, g_menuSub); ++i) {
 		const int digit = MenuRowDigit(i);
-		COLORREF rowColor = cText;
+		MenuRowStyle rowColor = cText;
 		switch (kMemoryHudMenuItems[i].action) {
 		case MemoryHudMenuAction::Toggle:
 			swprintf_s(buf, 192, UiText(UiId::Text_25df8613, L"[1] 内存显示 HUD %s"), MenuOnOff(g_optMemoryHud));
-			rowColor = MenuToggleRgb(g_optMemoryHud);
+			rowColor = MenuToggleStyle(g_optMemoryHud);
 			break;
 		case MemoryHudMenuAction::AdjustScale:
 			swprintf_s(buf, 192, UiText(UiId::Text_21a3e2e2, L"[2] 整体 【%d%%】  `-`/`=`  字号 【%d】  Shift+`-`/`=`"),

@@ -40,6 +40,7 @@ struct Atlas {
 	Region marks[kMaxMarks];
 	Region numbers[71][10];
 	Region colon, dash;
+	Region voice[2];
 };
 
 // Pack order decides atlas placement, so each suite lists its own.
@@ -63,6 +64,7 @@ struct GaugeTexel {
 };
 
 struct SuiteArt {
+	void (*voice)(Gdiplus::Graphics&, int phase);  // 30 x 22, baked at screen resolution
 	const Size* sizes;         // suite-private marks, from kCommonMarkCount
 	int sizeCount;
 	void (*marks)(MarkList&);

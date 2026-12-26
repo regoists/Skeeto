@@ -39,14 +39,14 @@ void AmmoGfxHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, C
 	y = SurfWrapDesign(y, cHint, UiText(UiId::AmmoGfxHudHint, L"分段格 / 直线条；与额外弹药数字 HUD 互不影响"), MenuHintGap());
 	for (int i = MenuRowBegin(kAmmoGfxHudMenuItems, g_menuSub); i < MenuRowEnd(kAmmoGfxHudMenuItems, g_menuSub); ++i) {
 		const int digit = MenuRowDigit(i);
-		COLORREF rowColor = cText;
+		MenuRowStyle rowColor = cText;
 		switch (kAmmoGfxHudMenuItems[i].action) {
 		case AmmoGfxHudMenuAction::CycleStyle: {
 			const wchar_t* styleName = UiText(UiId::AmmoGfxModeOff, L"关");
 			if (g_ammoGfxStyle == 1) styleName = UiText(UiId::AmmoGfxModeSeg, L"分段格");
 			else if (g_ammoGfxStyle == 3) styleName = UiText(UiId::AmmoGfxModeBar, L"直线条");
 			swprintf_s(buf, 192, UiText(UiId::AmmoGfxModeRow, L"[1] 样式 [%s]"), styleName);
-			rowColor = MenuToggleRgb(g_ammoGfxStyle != 0);
+			rowColor = MenuToggleStyle(g_ammoGfxStyle != 0);
 			break;
 		}
 		case AmmoGfxHudMenuAction::AdjustScale:
@@ -114,11 +114,11 @@ void UpgradeAmmoHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitl
 		UiText(UiId::Text_c4a7ca12, L"主武器带高爆弹、燃烧弹或激光瞄准器时显示图标，并在图标旁标出剩余特殊弹药。特殊弹药打完消失，激光会一直留着。"), MenuHintGap());
 	for (int i = MenuRowBegin(kUpgradeAmmoHudMenuItems, g_menuSub); i < MenuRowEnd(kUpgradeAmmoHudMenuItems, g_menuSub); ++i) {
 		const int digit = MenuRowDigit(i);
-		COLORREF rowColor = cText;
+		MenuRowStyle rowColor = cText;
 		switch (kUpgradeAmmoHudMenuItems[i].action) {
 		case UpgradeAmmoHudMenuAction::Toggle:
 			swprintf_s(buf, 192, UiText(UiId::Text_65bd37b1, L"[1] 显示高爆弹 / 燃烧弹 / 激光 HUD %s"), MenuOnOff(g_optUpgradeAmmoHud));
-			rowColor = MenuToggleRgb(g_optUpgradeAmmoHud);
+			rowColor = MenuToggleStyle(g_optUpgradeAmmoHud);
 			break;
 		case UpgradeAmmoHudMenuAction::AdjustScale:
 			swprintf_s(buf, 192, UiText(UiId::Text_be32b066, L"[2] 整体 【%d%%】  `-`/`=`"), g_upgradeAmmoHudScale);
@@ -170,19 +170,19 @@ void ExtraAmmoHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle,
 		y = SurfWrapDesign(y, cHint, UiText(UiId::Text_8a9973fd, L"实战盯屏幕边缘看弹药成本高，把弹匣/备弹数字摆到准星旁"), MenuHintGap());
 		for (int i = MenuRowBegin(kExtraAmmoHudMenuItems, g_menuSub); i < MenuRowEnd(kExtraAmmoHudMenuItems, g_menuSub); ++i) {
 			const int digit = MenuRowDigit(i);
-			COLORREF rowColor = cText;
+			MenuRowStyle rowColor = cText;
 			switch (kExtraAmmoHudMenuItems[i].action) {
 			case ExtraAmmoHudMenuAction::Toggle:
 				swprintf_s(buf, 192, UiText(UiId::Text_cbbaeb33, L"[1] 显示额外弹药 HUD %s"), MenuOnOff(g_optAmmoHud));
-				rowColor = MenuToggleRgb(g_optAmmoHud);
+				rowColor = MenuToggleStyle(g_optAmmoHud);
 				break;
 			case ExtraAmmoHudMenuAction::ToggleClipOnly:
 				swprintf_s(buf, 192, UiText(UiId::Text_cf4ec8a1, L"[2] 只显示当前弹匣 %s"), MenuOnOff(g_optAmmoHudClipOnly));
-				rowColor = MenuToggleRgb(g_optAmmoHudClipOnly);
+				rowColor = MenuToggleStyle(g_optAmmoHudClipOnly);
 				break;
 			case ExtraAmmoHudMenuAction::ToggleSecClip:
 				swprintf_s(buf, 192, UiText(UiId::Text_860392cc, L"[3] 显示副武器弹匣 %s"), MenuOnOff(g_optAmmoHudSecClip));
-				rowColor = MenuToggleRgb(g_optAmmoHudSecClip);
+				rowColor = MenuToggleStyle(g_optAmmoHudSecClip);
 				break;
 			case ExtraAmmoHudMenuAction::AdjustScale:
 				swprintf_s(buf, 192, UiText(UiId::Text_026b97c8, L"[4] 整体 【%d%%】  `-`/`=`  字号 【%d】  Shift/Ctrl+`-`/`=`"),

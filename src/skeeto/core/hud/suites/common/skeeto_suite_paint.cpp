@@ -13,8 +13,21 @@
 
 // The fixed paint order. Game data is read here once; suites only place it.
 namespace hud_suite {
+bool speaking(const TeamHudSlot& slot) {
+	// Begin has already verified the local player, including the idle bot.
+	if (&slot == ui.self) return ui.speakers.local;
+	if (!ui.speakers.remote) return false;
+	const int uid = slot.idleOwnerUid > 0 ? slot.idleOwnerUid : slot.userid;
+	const int ent = slot.idleOwnerUid > 0 ? EngPlayerForUserID(uid) : slot.ent;
+	if (uid <= 0 || ent < 1 || ent > 32 || !(ui.speakers.remote & (1u << (ent-1)))) return false;
+	// The roster can outlive the entity index. Only validate positive hits.
+	PlayerInfo pi{};
+	return EngPlayerInfo(ent,&pi) && pi.userid == uid && !PlayerInfoIsBot(pi);
+}
+
 namespace {
 void squad() {
+	ui.speakers = HudSuitePartEnabled(HudPartVoice) ? VoiceHudSpeakers() : VoiceSpeakers{};
 	const TeamHudSlot* rows[kTeamHudCardMax]{};
 	const int n=teammates(rows);
 	ui.suite->squad(rows,n);

@@ -361,7 +361,7 @@ int y = 48;
 const int lh = MenuDesignLineH();
 for (int i = MenuRowBegin(kSilentSiMenuItems, g_menuSub); i < MenuRowEnd(kSilentSiMenuItems, g_menuSub); ++i) {
 	const int digit = MenuRowDigit(i);
-	COLORREF rowColor = cText;
+	MenuRowStyle rowColor = cText;
 	switch (kSilentSiMenuItems[i].action) {
 	case SilentSiMenuAction::Toggle:
 		swprintf_s(buf, 192, UiText(UiId::Text_b08abdc8, L"[1] 大幅降低无声特感发生的概率 %s"), onoff(g_optClientSilentSi));
@@ -419,7 +419,7 @@ y = SurfWrapDesign(y, cHint,
 	UiText(UiId::Text_ed20fcec, L"控制台总开关：skeeto_bot_names 1 或 0。关闭后由游戏或其它 Mod 提供名字。"), MenuHintGap());
 for (int i = MenuRowBegin(kBotNamesMenuItems, g_menuSub); i < MenuRowEnd(kBotNamesMenuItems, g_menuSub); ++i) {
 	const int digit = MenuRowDigit(i);
-	COLORREF rowColor = cText;
+	MenuRowStyle rowColor = cText;
 	switch (kBotNamesMenuItems[i].action) {
 	case BotNamesMenuAction::Toggle:
 		swprintf_s(buf, 192, UiText(UiId::Text_9c1650df, L"[1] 启用修改人机名字 %s"), onoff(g_optClientBotNames));
@@ -504,7 +504,7 @@ int y = SurfWrapDesign(48, cHint, UiText(UiId::Text_62a83e9f,
 	L"    预览燃烧瓶/土制炸弹/胆汁的轨迹与落点；默认按住左键时显示"), MenuHintGap());
 y += MenuDesignLineH();
 for (int i = MenuRowBegin(kThrowLandMenuItems, g_menuSub); i < MenuRowEnd(kThrowLandMenuItems, g_menuSub); ++i) {
-	COLORREF rowColor = cText;
+	MenuRowStyle rowColor = cText;
 	switch (kThrowLandMenuItems[i].action) {
 	case ThrowLandMenuAction::ToggleEnabled:
 		swprintf_s(buf, 192, UiText(UiId::Text_e1b9d99e, L"[1] 投掷物落点预览 %s"), onoff(g_optClientThrowLand));
@@ -662,7 +662,7 @@ void WorldNoticeSettingsPaint(Line line, Rule rule, Footer footer, COLORREF cTit
 	wchar_t buf[192]{};
 	const bool enabled = WorldHudMenuItemEnabled(route.item->action);
 	swprintf_s(buf, 192, UiText(UiId::WorldNoticeEnableFmt, L"[1] 显示提示 %s"), onoff(enabled));
-	line(y, MenuToggleRgb(enabled), buf);
+	line(y, MenuToggleStyle(enabled), buf);
 	const int step = MenuDesignLineH() + 7;
 	y += step;
 	if (g_menuPage == kMenuPageWorldInteraction) {
@@ -704,7 +704,7 @@ const int lh = MenuDesignLineH();
 y = SurfWrapDesign(y, cHint, UiText(UiId::Text_ff5c57cc, L"受到自己伤害后显示，死亡立即消失"), MenuHintGap());
 for (int i = MenuRowBegin(kInfectedHpMenuItems, g_menuSub); i < MenuRowEnd(kInfectedHpMenuItems, g_menuSub); ++i) {
 	const int digit = MenuRowDigit(i);
-	COLORREF rowColor = cText;
+	MenuRowStyle rowColor = cText;
 	switch (kInfectedHpMenuItems[i].action) {
 	case InfectedHpMenuAction::Toggle:
 		swprintf_s(buf, 192, UiText(UiId::Text_7d584006, L"[1] 显示特感血条 %s"), onoff(g_optClientInfectedHp));
@@ -742,7 +742,7 @@ const int lh = MenuDesignLineH();
 y = SurfWrapDesign(y, cHint, UiText(UiId::Text_aa843d42, L"跟踪自己刚推击或命中的一个特感，按实际踉跄动画显示在模型侧边。"), MenuHintGap());
 for (int i = MenuRowBegin(kStaggerHudMenuItems, g_menuSub); i < MenuRowEnd(kStaggerHudMenuItems, g_menuSub); ++i) {
 	const int digit = MenuRowDigit(i);
-	COLORREF rowColor = cText;
+	MenuRowStyle rowColor = cText;
 	switch (kStaggerHudMenuItems[i].action) {
 	case StaggerHudMenuAction::Toggle:
 		swprintf_s(buf, 192, UiText(UiId::Text_83cd1191, L"[1] 显示踉跄提示 %s"), onoff(g_optStaggerHud));
@@ -788,7 +788,7 @@ y = SurfWrapDesign(y, cHint, UiText(UiId::TankPredictPageHint,
 	L"跟随 Tank 的世界空间提示。出拳计时是估算，不是命中或安全窗口。Mod 可能误判。"), MenuHintGap());
 for (int i = MenuRowBegin(kWorldTankPredictMenuItems, g_menuSub); i < MenuRowEnd(kWorldTankPredictMenuItems, g_menuSub); ++i) {
 	const int digit = MenuRowDigit(i);
-	COLORREF rowColor = cText;
+	MenuRowStyle rowColor = cText;
 	switch (kWorldTankPredictMenuItems[i].action) {
 	case WorldTankPredictMenuAction::ToggleMaster:
 		swprintf_s(buf, 192, UiText(UiId::TankPredictMaster, L"[1] Tank 行为预测 %s"), onoff(g_optWorldTankPredict));

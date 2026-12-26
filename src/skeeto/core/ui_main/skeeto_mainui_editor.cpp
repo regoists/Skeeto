@@ -8,6 +8,7 @@
 #include "shared/skeeto_inline_edit.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "shared/skeeto_ui_text.h"
+#include "shared/skeeto_ui_keys.h"
 
 #include <algorithm>
 #include <cmath>
@@ -18,9 +19,6 @@
 // Paint owns the draft and input. Layout IO uses the existing homepage services.
 static bool g_mainUiEditing=false;
 static int g_mainUiDraftTheme=-1;
-static bool IsThemeTab(int action) {
-	return action>=kMainUiFirstThemeAction&&action<kMainUiFirstThemeAction+kMainUiThemeCount;
-}
 static MainUiLayoutSlot g_mainUiDraft[kMainUiLayoutMax]{},g_mainUiEditOriginal{};
 static int g_mainUiDraftCount=0,g_mainUiEditSelected=0,g_mainUiEditStatus=0,g_mainUiEditDrag=-1,g_mainUiEditPressed=-1;
 static int g_mainUiEditActionPage=-1,g_mainUiEditActionGroup=-1;
@@ -29,8 +27,8 @@ static bool g_mainUiCvarEditing=false;static wchar_t g_mainUiCvarFields[4][64]{}
 static int g_mainUiEditStartX=0,g_mainUiEditStartY=0,g_mainUiEditTextField=0;
 static unsigned g_mainUiTextRequest=0;
 static bool g_mainUiDraftDecor=true,g_mainUiEditSnap=true,g_mainUiEditResize=false;
-static constexpr int kEditorKeys[]={VK_LBUTTON,VK_UP,VK_DOWN,VK_LEFT,VK_RIGHT,VK_TAB,VK_RETURN,VK_ESCAPE};
-static bool g_mainUiEditInputSeed=true,g_mainUiEditKeys[_countof(kEditorKeys)]{};
+static UiMenuKeys g_mainUiEditKeys;
+static bool g_mainUiEditInputSeed=true;
 static wchar_t g_mainUiEditText[384]{};
 static float g_mainUiEditCanvasScale=1.f;
 
@@ -52,7 +50,7 @@ void MainUiEditorBack() {
 bool MainUiEditorHitAllowed(int action) {
     if (g_mainUiEditTextField) return action >= 730 && action <= (g_mainUiCvarEditing ? 736 : 732);
     if (g_mainUiEditActionPage >= 0) return action >= 880 && action <= 898;
-    return IsThemeTab(action) || action == 738 || action == 739 || (action >= 700 && action <= 725)
+    return MainUiThemeTab(action) || action == 738 || action == 739 || (action >= 700 && action <= 725)
         || (action >= kMainUiEditorHitBase && action < kMainUiEditorHitBase + g_mainUiDraftCount);
 }
 
@@ -334,7 +332,7 @@ void MainUiEditorAction(int action) {
         else MainUiEditorTextRead(action);
         return;
     }
-	if(IsThemeTab(action)) {
+	if(MainUiThemeTab(action)) {
 		if(g_mainUiEditing&&MainUiEditorHitAllowed(action))g_mainUiDraftTheme=action-kMainUiFirstThemeAction;
 		return;
 	}
@@ -401,45 +399,42 @@ void MainUiEditorAddServer(int parent){
 }
 void MainUiEditorPoll() {
     if (g_mainUiEditTextField && MainUiEditorTextRead()) return;
-    constexpr int n = _countof(kEditorKeys);
-    bool down[n]{};
-    const int pollCount = g_mainUiEditTextField ? 1 : n;
-    for (int i=0; i<pollCount; ++i) down[i] = (GetAsyncKeyState(kEditorKeys[i])&0x8000)!=0;
-	if(g_mainUiEditInputSeed){memcpy(g_mainUiEditKeys,down,sizeof(down));g_mainUiEditInputSeed=false;g_mainUiEditDrag=-1;g_mainUiEditPressed=-1;return;}
-	auto edge=[&](int key){for(int i=0;i<n;++i)if(kEditorKeys[i]==key)return down[i]&&!g_mainUiEditKeys[i];return false;};
+    auto keys=g_mainUiEditKeys;
+    keys.PollAsync(VK_ESCAPE,g_mainUiEditTextField!=0);
+    if(g_mainUiEditInputSeed){g_mainUiEditKeys=keys;g_mainUiEditInputSeed=false;g_mainUiEditDrag=-1;g_mainUiEditPressed=-1;return;}
 	bool shift=(GetAsyncKeyState(VK_SHIFT)&0x8000)!=0,ctrl=(GetAsyncKeyState(VK_CONTROL)&0x8000)!=0;
 	int mx=0,my=0;bool mouse=MainUiMouse(&mx,&my);int hit=mouse?MainUiHit(mx,my):-1;
 	static int lastHover=-1;
-	if(mouse&&hit>=0&&hit!=lastHover&&!down[0])MainUiSound(false);
+	if(mouse&&hit>=0&&hit!=lastHover&&!keys.click.held)MainUiSound(false);
 	lastHover=hit;
 	if(!g_mainUiEditTextField && g_mainUiEditActionPage>=0) {
-		if(edge(VK_ESCAPE))MainUiEditorAction(891);
-		else if(edge(VK_TAB)||edge(VK_UP)||edge(VK_DOWN))MainUiEditorSetFocus(MainUiFocusStep(edge(VK_UP)||shift?-1:1));
-		else if(edge(VK_RETURN))MainUiEditorAction(MainUiEditorFocus());
+		if(keys.back.pressed)MainUiEditorAction(891);
+		else if(keys.tab.pressed||keys.up.pressed||keys.down.pressed)MainUiEditorSetFocus(MainUiFocusStep(keys.up.pressed||shift?-1:1));
+		else if(keys.enter.pressed)MainUiEditorAction(MainUiEditorFocus());
 	} else if(!g_mainUiEditTextField) {
-		if(edge(VK_ESCAPE))MainUiEditorAbort();
-		else if(edge(VK_TAB))MainUiEditorSetFocus(MainUiFocusStep(shift?-1:1));
-		else if(edge(VK_RETURN)&&MainUiEditorFocus()>=700)MainUiEditorAction(MainUiEditorFocus());
-		else if(edge(VK_UP)||edge(VK_DOWN)||edge(VK_LEFT)||edge(VK_RIGHT)) {
+		if(keys.back.pressed)MainUiEditorAbort();
+		else if(keys.tab.pressed)MainUiEditorSetFocus(MainUiFocusStep(shift?-1:1));
+		else if(keys.enter.pressed&&MainUiEditorFocus()>=700)MainUiEditorAction(MainUiEditorFocus());
+		else if(keys.up.pressed||keys.down.pressed||keys.left.pressed||keys.right.pressed) {
 			auto& b=g_mainUiDraft[g_mainUiEditSelected];int d=shift?10:1;if(b.parent>=0)d=0;
-			int dx=edge(VK_RIGHT)?d:edge(VK_LEFT)?-d:0,dy=edge(VK_DOWN)?d:edge(VK_UP)?-d:0;
+			int dx=keys.right.pressed?d:keys.left.pressed?-d:0,dy=keys.down.pressed?d:keys.up.pressed?-d:0;
 			if(ctrl){b.w+=dx;b.h+=dy;}else{b.x+=dx;b.y+=dy;}MainUiLayoutClamp(b);
 		}
 	}
-	if(edge(VK_LBUTTON)){g_mainUiEditPressed=hit;
+	if(keys.click.pressed){g_mainUiEditPressed=hit;
 		if(!g_mainUiEditTextField&&hit>=kMainUiEditorHitBase&&hit<kMainUiEditorHitBase+g_mainUiDraftCount){MainUiSound(true);g_mainUiEditSelected=hit-kMainUiEditorHitBase;g_mainUiEditDrag=g_mainUiDraft[g_mainUiEditSelected].parent<0?g_mainUiEditSelected:-1;g_mainUiEditStartX=mx;g_mainUiEditStartY=my;g_mainUiEditOriginal=g_mainUiDraft[g_mainUiEditSelected];
 			g_mainUiEditResize=MainUiEditorResizeHit(hit,mx,my);}
 	}
-	if(down[0]&&mouse&&g_mainUiEditDrag>=0&&g_mainUiEditDrag<g_mainUiDraftCount) {
+	if(keys.click.held&&mouse&&g_mainUiEditDrag>=0&&g_mainUiEditDrag<g_mainUiDraftCount) {
 		auto& b=g_mainUiDraft[g_mainUiEditDrag];int dx=(int)((mx-g_mainUiEditStartX)/g_mainUiEditCanvasScale),dy=(int)((my-g_mainUiEditStartY)/g_mainUiEditCanvasScale);
 		if(g_mainUiEditResize){b.w=g_mainUiEditOriginal.w+dx;b.h=g_mainUiEditOriginal.h+dy;}else{b.x=g_mainUiEditOriginal.x+dx;b.y=g_mainUiEditOriginal.y+dy;}
 		if(g_mainUiEditSnap&&!shift){b.x=(b.x+4)/8*8;b.y=(b.y+4)/8*8;b.w=(b.w+4)/8*8;b.h=(b.h+4)/8*8;}MainUiLayoutClamp(b);
 	}
-	if(!down[0]&&g_mainUiEditKeys[0]) {
+	if(keys.click.released) {
 		if(g_mainUiEditDrag<0&&hit==g_mainUiEditPressed&&hit>=700){if(!g_mainUiEditTextField)MainUiEditorSetFocus(hit);MainUiSound(true);MainUiEditorAction(hit);}
 		g_mainUiEditDrag=-1;g_mainUiEditPressed=-1;
 	}
-	memcpy(g_mainUiEditKeys,down,sizeof(down));
+	g_mainUiEditKeys=keys;
 }
 void MainUiDrawEditor(bool registration) {
 	const auto view=MainUiEditorGetView();

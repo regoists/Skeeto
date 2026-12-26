@@ -164,7 +164,6 @@ const wchar_t* UiText(UiId, const wchar_t* text) {return text;}
 void EngClientCmd(const char*) {}
 void MenuToggle() {}
 bool MenuDiscoveryRequest(bool) {return true;}
-bool MenuShellDiscoveryRequest(bool newSearch) {return MenuDiscoveryRequest(newSearch);}
 void CareerArchiveRefresh() {}
 void MenuNavigate(int page,int sub=0,int=-1,int=-2) {g_menuPage=page;g_menuSub=sub;}
 void SkeetoOpenRootDoc(const char*,const wchar_t*) {++docsOpened;}

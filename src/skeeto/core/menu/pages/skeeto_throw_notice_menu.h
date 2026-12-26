@@ -29,11 +29,11 @@ void ThrowNoticeHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitl
 		y = SurfWrapDesign(y, cHint, UiText(UiId::Text_46438e18, L"仅在队友真正投掷燃烧瓶、胆汁瓶或土质炸弹后显示玩家名字和投掷物类型，持续约 5 秒。"), MenuHintGap());
 		for (int i = MenuRowBegin(kThrowNoticeHudMenuItems, g_menuSub); i < MenuRowEnd(kThrowNoticeHudMenuItems, g_menuSub); ++i) {
 			const int digit = MenuRowDigit(i);
-			COLORREF rowColor = cText;
+			MenuRowStyle rowColor = cText;
 			switch (kThrowNoticeHudMenuItems[i].action) {
 			case ThrowNoticeHudMenuAction::Toggle:
 				swprintf_s(buf, 192, UiText(UiId::Text_ca41d479, L"[1] 显示队友投掷物提示 HUD %s"), MenuOnOff(g_optThrowNoticeHud));
-				rowColor = MenuToggleRgb(g_optThrowNoticeHud);
+				rowColor = MenuToggleStyle(g_optThrowNoticeHud);
 				break;
 			default:
 				buf[0] = L'\0';

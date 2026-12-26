@@ -1,4 +1,8 @@
 #pragma once
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <Windows.h>
 
 void GameEventsLocalPlayOnPlayerSay(void* ev);
 void GameEventsLocalPlayOnCharBotSwap(void* ev, bool playerTookBot);
@@ -17,6 +21,8 @@ void LocalPlayQueueCharacter(int character);
 int LocalPlayCharacterFromToken(const char* token);
 void LocalPlayChangeSurvivor(int prop, const char* model, const wchar_t* name);
 
+extern wchar_t g_hpTipLine[160];
+extern DWORD g_hpTipUntil;
 extern int g_witchId[8];
 extern float g_witchFxPos[8][3];
 extern bool g_witchFxPosValid[8];

@@ -1,4 +1,5 @@
 #include "hud/suites/orbit/skeeto_orbit_suite.h"
+#include "hud/suites/common/skeeto_suite_voice_art.h"
 #include "hud/suites/common/skeeto_suite_glyphs.h"
 
 namespace hud_suite::orbit_suite {
@@ -178,8 +179,19 @@ void marks(MarkList& list) {
 }
 } // namespace
 
+static void voice(Graphics& g, int phase) {
+	SolidBrush disc(radio::ink(0x071831));
+	g.FillEllipse(&disc,5,1,20,20);
+	Pen ring(radio::ink(0x53edff),1.8f);
+	for (int angle : {-43,137}) {
+		g.DrawArc(&ring,6,2,18,18,angle,86);
+		if (phase) g.DrawArc(&ring,2,-2,26,26,angle+13,60);
+	}
+	radio::mic(g,15,0xf3fcff);
+}
+
 const SuiteArt& Art() {
-	static constexpr SuiteArt art{kSizes,_countof(kSizes),marks,false,-1,{46,96},0,0,
+	static constexpr SuiteArt art{voice,kSizes,_countof(kSizes),marks,false,-1,{46,96},0,0,
 		L"Bahnschrift",false,nullptr,7,7,false,false,deadMark,feedHead,feedWing,nullptr,nullptr,
 		gaugeTexel,pointerX,pointer,sight,pixels};
 	return art;

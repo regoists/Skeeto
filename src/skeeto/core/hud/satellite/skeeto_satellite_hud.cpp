@@ -706,14 +706,6 @@ static bool NewHudReadFloat(void* ent, int offset, float* out) {
 	return true;
 }
 
-static bool NewHudReadInt(void* ent, int offset, int* out) {
-	if (!out || !EntReadable(ent) || offset < 0 || offset > 0x4000) return false;
-	int* field = (int*)((uint8_t*)ent + offset);
-	if (!PtrCommitted(field)) return false;
-	*out = *field;
-	return true;
-}
-
 static float NewHudClamp01(float v) {
 	if (!(v > 0.f)) return 0.f;
 	return v > 1.f ? 1.f : v;

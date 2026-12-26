@@ -34,11 +34,11 @@ void LaserRoundNoticeMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTi
 			L"本章节首次确认可拾取激光瞄准器时提示 10 秒；允许延后，仅看客户端已同步的实体。"), MenuHintGap());
 		for (int i = MenuRowBegin(kLaserRoundNoticeMenuItems, g_menuSub); i < MenuRowEnd(kLaserRoundNoticeMenuItems, g_menuSub); ++i) {
 			const int digit = MenuRowDigit(i);
-			COLORREF rowColor = cText;
+			MenuRowStyle rowColor = cText;
 			switch (kLaserRoundNoticeMenuItems[i].action) {
 			case LaserRoundNoticeMenuAction::Toggle:
 				swprintf_s(buf, 192, UiText(UiId::LaserRoundNoticeEnabled, L"[1] 显示红点局提示 %s"), MenuOnOff(LaserRoundNoticeEnabled()));
-				rowColor = MenuToggleRgb(LaserRoundNoticeEnabled());
+				rowColor = MenuToggleStyle(LaserRoundNoticeEnabled());
 				break;
 			case LaserRoundNoticeMenuAction::AdjustScale:
 				swprintf_s(buf, 192, UiText(UiId::LaserRoundNoticeSize, L"[2] 整体 【%d%%】  `-`/`=`；Shift 调字号 【%d】"),

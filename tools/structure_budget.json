@@ -5,7 +5,7 @@
       "reason": "existing debt at gate introduction"
     },
     "bus/skeeto_client_runtime.cpp": {
-      "lines": 4050,
+      "lines": 3775,
       "reason": "existing debt at gate introduction; +10 host Paint dispatch that keeps director panel and bug boxes under chapter stats, TAB and score"
     },
     "chapstats/skeeto_chapstats_panel.cpp": {
@@ -13,7 +13,7 @@
       "reason": "existing debt at gate introduction"
     },
     "clientux/combat/skeeto_hit_feedback.cpp": {
-      "lines": 1425,
+      "lines": 1325,
       "reason": "existing debt at gate introduction"
     },
     "clientux/combat/skeeto_si_health.cpp": {
@@ -49,7 +49,7 @@
       "reason": "existing debt at gate introduction"
     },
     "hud/world/skeeto_world_notice.cpp": {
-      "lines": 1500,
+      "lines": 1475,
       "reason": "existing debt at gate introduction"
     },
     "killfeed/skeeto_killfeed_mod.cpp": {
@@ -73,16 +73,12 @@
       "reason": "existing debt at gate introduction"
     },
     "ui_esc/skeeto_escui_editor.cpp": {
-      "lines": 1125,
-      "reason": "existing debt at gate introduction"
-    },
-    "view/skeeto_freecam_fpb.cpp": {
-      "lines": 1025,
+      "lines": 1075,
       "reason": "existing debt at gate introduction"
     }
   },
   "externs": {
-    "total": 1752,
+    "total": 1652,
     "reason": "existing debt at gate introduction"
   },
   "broad_headers": {

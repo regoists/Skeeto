@@ -103,12 +103,11 @@ int main() {
 '''
     source = source.replace("int main() {", '#include "' + (layout.parent / "skeeto_escui_geometry.h").as_posix() + '"\nint main() {')
     harness = '#include <atomic>\n#include "' + locate("skeeto_ui_text.cpp").as_posix() + '"\n'
-    harness += '#include "ui_esc/skeeto_escui_editor.h"\n#include "settings/skeeto_escmenu_settings.h"\n'
+    harness += '#include "ui_esc/skeeto_escui_editor.h"\n#include "ui_esc/skeeto_escui_controls.h"\n#include "settings/skeeto_escmenu_settings.h"\n'
     settings = locate("skeeto_escmenu_settings.cpp").read_text(encoding="utf-8-sig")
     harness += section(settings, "static int s_theme", "static const SkeetoSettingsField")
-    harness += section(editor, "static constexpr int kEscThemeFirst", "static std::atomic_int g_escUiRequest")
+    harness += section(editor, "static int g_escUiDraftTheme=", "static std::atomic_int g_escUiRequest")
     harness += function(editor, "enum class EscUiStatus") + ';\n'
-    harness += function(editor, "enum class EscUiEditAction") + ';\n'
     harness += r'''
 static skesc::Layout g_escUiLayout{},g_escUiDraft{},g_escUiIoLayout{};
 static bool g_escUiIoBusy=false,g_escUiWritable=true,g_escUiEditing=false,g_escUiEditRequested=false;
@@ -164,10 +163,87 @@ static void EscUiExtrasClose(){++extrasClosed;}
     harness += function(editor, "void EscUiEditorAction(")
     harness += function(editor, "void EscUiApplySetup(")
     # Exercise the actual tab dispatch and Paint choice without a game window.
-    harness += "static void click_theme(int action) {" + function(editor, "if(action>=kEscThemeFirst") + "}\n"
-    harness += "static int shown_theme() {" + section(editor, "const int theme=", "const float scale=") + "return theme;}\n"
+    harness += "static void click_theme(int action) {" + function(editor, "if(EscUiThemeTab(action))") + "}\n"
+    harness += "static int shown_theme() {" + section(editor, "const int theme=", "EscUiFrame frame(") + "return theme;}\n"
     harness += r'''
+// Inject only the Win32 key source. The actual edge logic is shared by both
+// menus, while each owner retains a separate sample and back-key choice.
+static short asyncKeys[256]{};
+static int samples=0;
+static short sampleKey(int vk){++samples;return asyncKeys[vk];}
+#define GetAsyncKeyState sampleKey
+#include "shared/skeeto_ui_keys.h"
+#undef GetAsyncKeyState
+static void check_keys(){
+    UiMenuKeys home{},editor{},pause{};
+    asyncKeys[VK_BACK]=asyncKeys[VK_LBUTTON]=asyncKeys[VK_UP]=-32768;
+    editor.PollAsync(VK_ESCAPE,true);
+    assert(samples==1 && editor.click.pressed && !editor.up.held);
+    home.PollAsync(VK_ESCAPE);
+    pause.PollAsync(VK_BACK);
+    assert(home.up.pressed && !home.back.pressed && pause.back.pressed && pause.up.pressed);
+    pause.PollAsync(VK_BACK);
+    assert(pause.click.held && !pause.click.pressed && !pause.up.pressed);
+    asyncKeys[VK_LBUTTON]=0;
+    pause.PollAsync(VK_BACK);
+    assert(pause.click.released && home.click.held && editor.click.held);
+    pause.PollAsync(VK_BACK);assert(!pause.click.released);
+}
+
+static void check_controls(){
+    skesc::Layout l{};
+    auto add=[&](int action,int x,int parent=-1) {
+        assert(skesc::Add(l,action,parent));
+        auto& b=l.items[l.count-1];b.x=x;b.y=260;b.w=230;b.h=65;
+    };
+    add(skesc::kResume,30);add(0,30);add(skesc::kResume,1460);
+    for(int i=0;i<10;++i)add(skesc::kResume,1460,0);
+    EscUiFrame home(l,false,1,1920,1080);
+    home.Collect(-1,0);home.Panel(false,true,false);home.Cursor(40,270);
+    assert(home.HitTest(false,false)==0 && home.HitTest(true,false)==-1);
+    assert(home.Focus(-1)==0 && home.StepFocus(0,1)==2 && home.StepFocus(2,-1)==0);
+    EscUiFrame flyout(l,false,1,1920,1080);
+    flyout.Collect(0,1);flyout.Panel(true,false,false);
+    assert(flyout.pages==2 && flyout.count==4); // Two children and the unobstructed rail.
+    flyout.Cursor(1470,262);assert(flyout.HitTest(false,false)==12);
+    flyout.Cursor(1712,960);assert(flyout.HitTest(false,false)==905);
+    EscUiFrame editor(l,true,1,1920,1080);
+    editor.Collect(0,0);editor.Panel(true,false,false);
+    assert(editor.controlCount==EscUiFrame::capacity);
+    editor.Cursor(1536,502);assert(editor.HitTest(false,false)==kEscOpacity && editor.OpacityAt(kEscOpacity)==100);
+    // An IO job finishing between mouse-down and mouse-up cannot turn a
+    // blocked opacity drag into a click on the newly loaded draft.
+    assert(editor.HitTest(false,true)==-1);
+    assert(!EscUiProperty(kEscOpacity) && !EscUiProperty(kEscUniformOpacity) && !EscUiProperty(kEscInherit));
+    assert(!EscUiProperty(kEscPropertyFirst-1) && !EscUiProperty(kEscPropertyFirst+int(_countof(kEscUiEditItems))));
+    for(int i=0;i<int(_countof(kEscUiEditItems));++i){
+        const auto row=EscUiFrame::Property(i);
+        assert(EscUiProperty(row.id)==&kEscUiEditItems[i]);
+        if(kEscUiEditItems[i].action==EscUiEditAction::Opacity)continue;
+        editor.Cursor(row.x+1,row.y+1);
+        assert(editor.HitTest(false,false)==row.id);
+        assert(editor.HitTest(false,true)==(kEscUiEditItems[i].action==EscUiEditAction::Cancel?row.id:-1));
+    }
+    editor.Cursor(1656,502);assert(editor.OpacityAt(kEscOpacity)==50);
+    editor.Cursor(1790,502);assert(editor.HitTest(false,false)==kEscInherit && editor.OpacityAt(kEscOpacity)==0);
+    assert(editor.HitTest(false,true)==-1);
+    EscUiFrame picker(l,true,1,1920,1080);
+    picker.Collect(-1,0);picker.Picker(11,0,0);
+    picker.Cursor(736,358);assert(picker.HitTest(true,false)==kEscUniformOpacity && picker.OpacityAt(kEscUniformOpacity)==50);
+    assert(picker.HitTest(true,true)==-1);
+    picker.Cursor(1030,156);assert(picker.HitTest(true,true)==2000);
+    picker.Cursor(25,367);assert(picker.HitTest(false,false)==1 && picker.HitTest(true,false)==-1);
+    bool selected[skesc::kMaxItems]={true,true};
+    EscUiDrag drag;drag.Start(picker,1);picker.Cursor(89,431);drag.Move(picker,1,selected,false);
+    assert(l.items[0].x==130 && l.items[1].x==130 && l.items[1].y==360);
+    picker.mx=359;picker.my=424;drag.Start(picker,1);
+    picker.mx+=30;picker.my+=12;drag.Move(picker,1,selected,false);
+    assert(l.items[1].w==260 && l.items[1].h==77 && l.items[0].w==230);
+}
+
 static void check_editor(){
+    check_keys();
+    check_controls();
     // These IDs are stored in player layouts. Native commands include both flyouts.
     const char* expected[] = {
         nullptr,"ReturnToGame","Audio","Video","KeyboardMouse",nullptr,nullptr,nullptr,
@@ -323,7 +399,7 @@ void check_lifetime(){
         folder = Path(temp)
         cpp = write_cpp(folder / "fixture.cpp", source)
         exe = folder / "fixture.exe"
-        compile_cpp([cpp], exe, flags=('/O2', *CPP17, '/W4', '/WX', '/D_CRT_SECURE_NO_WARNINGS'), includes=[CORE], libs=['shell32.lib'])
+        compile_cpp([cpp, layout.parent / "skeeto_escui_controls.cpp"], exe, flags=('/O2', *CPP17, '/W4', '/WX', '/D_CRT_SECURE_NO_WARNINGS'), includes=[CORE], libs=['shell32.lib'])
         check_fixture(exe)
         art = folder / "art.exe"
         compile_cpp([Path(__file__).with_name("test_esc_art.cpp"), layout.parent / "skeeto_esc_skin.cpp",

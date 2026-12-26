@@ -17,13 +17,13 @@ extern std::atomic_bool g_ready;
 extern DWORD g_paintTid;
 extern std::atomic<bool> g_paintInGame;
 extern std::atomic<bool> g_paintLoading;
+extern std::atomic<bool> g_paintGameUiVisible;
 extern std::atomic<int> g_dbgLocalEnt;
 extern std::atomic_bool g_listenHost;
 extern void* g_cvar;
 extern void* g_trace;
 extern void* g_entlist;
 extern int g_localUserId;
-extern DWORD g_lastLocalUidRefreshAt;
 
 void Log(const char* fmt, ...);
 void ConEcho(const char* s);

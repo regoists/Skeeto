@@ -21,7 +21,7 @@ void vital(const TeamHudSlot& me) {
 	const int hp=health(me),h=hp<1000 ? 70 : hp<10000 ? 55 : 42;
 	number(177,y+49,h,hp,Ink);
 	const int x=185+number(174,y+44,h,hp,c==Mint ? Paper : c);
-	label(ui.name,x,y+28,448-x,me.name,Paper);
+	survivorLabel(me,ui.name,x,y+28,448-x,me.name,Paper);
 	if (state) label(ui.caption,x,y+57,448-x,state,c);
 	else if (me.tempHp>0) stamp(Pill,x,y+43,Gold);
 	const auto [solid,total,peak,fade]=healthSpan(me,kTeamHudCardMax,260);
@@ -68,7 +68,7 @@ void squad(const TeamHudSlot* const* rows,int n) {
 		widgets::face(s,i,x+9,y+14,50);
 		const int tail=x+221;
 		const int used=s.dead ? 0 : 8+number(tail,y+23,h>999 ? 16 : 22,h,c,true);
-		label(ui.caption,x+78,y+22,148-used,s.name,s.dead ? Muted : Paper);
+		survivorLabel(s,ui.caption,x+78,y+22,148-used,s.name,s.dead ? Muted : Paper);
 		healthRail(s,i,x+74,y+38);
 		if (state) {
 			stamp(Gum,x-4,y+57,Ink);

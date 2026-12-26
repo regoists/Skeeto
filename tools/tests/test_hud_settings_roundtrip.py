@@ -128,7 +128,7 @@ static void CheckValues() {
     assert(!stock.progress && !stock.tips && stock.script);
     assert(!g_optMemoryHud && g_memoryHudOffX == 19 && g_memoryHudFont == 72);
     assert(g_memoryHudStyle == 1 && g_memoryHudInfo == 1 && g_memoryHudScale == 50);
-    assert(g_hudSuite==HudSuite::Signal && HudSuiteMask(HudSuite::Signal) == (65 | (1 << HudPartAnnouncement) | (1 << HudPartReticle)));
+    assert(g_hudSuite==HudSuite::Signal && HudSuiteMask(HudSuite::Signal) == (65 | (1 << HudPartAnnouncement) | (1 << HudPartReticle) | (1 << HudPartVoice)));
     assert(HudPositionStep(false) == 5 && HudPositionStep(true) == 32 && HudPositionStep(true, 8) == 8);
     assert(g_bossPresence.tank && !g_bossPresence.witch && g_bossPresence.y == 220);
     assert(!g_optSiPresenceTotal && !g_optSiPresenceSmoker && !g_optSiPresenceCommon && g_siPresenceHudAlign == 5);
@@ -261,10 +261,11 @@ int main() {
     const HudSuite suites[]={HudSuite::Signal,HudSuite::DeadPrint,HudSuite::Orbit,HudSuite::Koi,
         HudSuite::Vesper,HudSuite::Soda,HudSuite::Relay};
     static_assert(_countof(suites)+1==int(HudSuite::Count));
+    constexpr int separate=(1<<HudPartSelfOnly)|(1<<HudPartReticle)|(1<<HudPartVoice);
     for (auto suite : suites) HudSuiteMask(suite) &= kHudSuitePartsAll;
     for (auto suite : suites) {
         g_hudSuite=suite;
-        HudSuiteMask(suite) |= 1 << HudPartSelfOnly | 1 << HudPartReticle;
+        HudSuiteMask(suite) |= separate;
         SettingsFileSave writer(path);
         assert(writer.Stream() && Save(writer));
         HudSuiteMask(suite) = 0;
@@ -272,8 +273,8 @@ int main() {
         Load(path);
         assert(g_hudSuite==suite);
         for (auto other : suites)
-            assert((HudSuiteMask(other) & ((1<<HudPartSelfOnly)|(1<<HudPartReticle))) == (other==suite ? (1<<HudPartSelfOnly)|(1<<HudPartReticle) : 0));
-        HudSuiteMask(suite) &= ~((1<<HudPartSelfOnly)|(1<<HudPartReticle));
+            assert((HudSuiteMask(other) & separate) == (other==suite ? separate : 0));
+        HudSuiteMask(suite) &= ~separate;
     }
     HudSuiteSiCountFlag(HudSuite::Signal) = false;
     HudSuiteMissionFlag(HudSuite::Koi) = false;

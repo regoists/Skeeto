@@ -1,3 +1,4 @@
+#include "clientux/combat/skeeto_attack_attribution.h"
 #include "hud/shared/skeeto_world_hud_scale.h"
 #include "settings/skeeto_hud_gate_settings.h"
 #include "shared/skeeto_animation_clock.h"
@@ -129,7 +130,7 @@ void WorldNoticeClear() {
 	g_worldWitchStartleAny = false;
 	WorldNoticeClearPinTrack();
 	for (int slot = 1; slot < 65; ++slot) WorldNoticeClearJockeyHeight(slot);
-	memset(g_localAirHitAt, 0, sizeof(g_localAirHitAt));
+	AttackClearAirborneHits();
 	memset(g_chargerChargeUntil, 0, sizeof(g_chargerChargeUntil));
 }
 
@@ -290,7 +291,7 @@ bool WorldNoticeChargerTrackingWanted() {
 
 void WorldNoticeClearUnusedTrackers() {
 	if (!WorldNoticeAirborneTrackingWanted())
-		memset(g_localAirHitAt, 0, sizeof(g_localAirHitAt));
+		AttackClearAirborneHits();
 	if (!WorldNoticeChargerTrackingWanted())
 		memset(g_chargerChargeUntil, 0, sizeof(g_chargerChargeUntil));
 }
@@ -441,25 +442,6 @@ bool WorldNoticeJockeyHighEnough(int slot, int uid) {
 	}
 	return uid == sample.uid;
 }
-
-// Called on Paint after HP attribution; only the damaged slot and its ability
-// are read. No dependence on the unavailable client hurt events.
-void WorldNoticeTrackAirborneEntity(void* e, int victim) {
-	if (!WorldNoticeAirborneTrackingWanted()) return;
-	if (victim <= 0 || victim >= 65 || g_offFlags < 0 || g_offFlags > 0x4000) return;
-	if (!EntReadable(e)) return;
-	int zombieClass = 0;
-	if (g_offZombieClass >= 0 && g_offZombieClass <= 0x4000) {
-		const int* zc = (const int*)((const uint8_t*)e + g_offZombieClass);
-		if (!PtrCommitted(zc) || *zc != 3) return; // Hunter only; Jockey uses the height sample.
-		zombieClass = *zc;
-	}
-	const int* flags = (const int*)((const uint8_t*)e + g_offFlags);
-	if (!PtrCommitted(flags)) return;
-	const bool attackAirborne = ((*flags & 1) == 0) && WorldNoticeReadAttackLeap(e, zombieClass);
-	g_localAirHitAt[victim] = attackAirborne ? GetTickCount() : 0;
-}
-
 
 void WorldNoticeOnChargerCharge(void* ev, bool started) {
 	if (!SkeetoFeaturesOn() || !ev) return;

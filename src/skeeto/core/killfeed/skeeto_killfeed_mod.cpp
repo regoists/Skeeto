@@ -1,3 +1,4 @@
+#include "clientux/combat/skeeto_attack_attribution.h"
 #include "clientux/system/skeeto_bot_names.h"
 #include "hud/shared/skeeto_hud_finish.h"
 #include "hud/shared/skeeto_hud_text_fit.h"

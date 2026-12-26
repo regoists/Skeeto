@@ -1,3 +1,4 @@
+#include "clientux/combat/skeeto_attack_attribution.h"
 #include "hud/shared/skeeto_hud_finish.h"
 #include <algorithm>
 #include "settings/skeeto_hud_gate_settings.h"

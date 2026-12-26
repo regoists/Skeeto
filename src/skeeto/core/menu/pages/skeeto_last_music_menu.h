@@ -36,7 +36,7 @@ swprintf_s(buf,192,UiText(UiId::LastMusicTitle,L"检测到场上只剩一人自�
 int y=48,lh=MenuDesignLineH();
 for (int i = MenuRowBegin(kLastMusicMenuItems, g_menuSub); i < MenuRowEnd(kLastMusicMenuItems, g_menuSub); ++i) {
 	const int digit = MenuRowDigit(i);
-	COLORREF rowColor = cText;
+	MenuRowStyle rowColor = cText;
 	switch (kLastMusicMenuItems[i].action) {
 	case LastMusicMenuAction::ToggleEnabled:
 		swprintf_s(buf, 192, UiText(UiId::LastMusicEnabled, L"[1] 自动播放雨爱 %s"), onoff(music.enabled));

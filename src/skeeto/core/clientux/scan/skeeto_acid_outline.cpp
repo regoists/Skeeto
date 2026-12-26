@@ -267,12 +267,6 @@ static bool AcidOutlineIsSwarmEnt(int entIdx) {
 	return cc == g_acidOutlineSwarmCC;
 }
 
-static bool AcidOutlineKnownHas(int entIdx) {
-	for (int i = 0; i < g_acidOutlineKnownN; ++i)
-		if (g_acidOutlineKnownIdx[i] == entIdx) return true;
-	return false;
-}
-
 static unsigned long long AcidOutlineHashMix(unsigned long long h, unsigned long long v) {
 	h ^= v + 0x9e3779b97f4a7c15ULL + (h << 6) + (h >> 2);
 	return h;

@@ -8,7 +8,7 @@ import tempfile
 import sys
 import unittest
 
-from skeeto_core_paths import CLIENT_RUNTIME, CORE, locate
+from skeeto_core_paths import CORE, locate
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -185,7 +185,6 @@ class Navigation(unittest.TestCase):
         spec = importlib.util.spec_from_file_location("generator", ROOT / "tools/generate_menu_discovery.py")
         gen = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(gen)
-        runtime = CLIENT_RUNTIME.read_text(encoding="utf-8-sig")
         root_keys = locate("skeeto_menu_shell_pages.cpp").read_text(encoding="utf-8-sig")
         input_runtime = locate("skeeto_menu_input_runtime.cpp").read_text(encoding="utf-8-sig")
         discovery = locate("skeeto_menu_discovery_runtime.cpp").read_text(encoding="utf-8-sig")
@@ -204,7 +203,6 @@ class Navigation(unittest.TestCase):
         fixture += 'void MenuToggle(){' + gen.body(input_runtime, r'^void MenuToggle\(\)\s*\{') + '}\n'
         fixture += 'void MenuOpenPage(int target){' + gen.body(input_runtime, r'^void MenuOpenPage\(int target\)\s*\{') + '}\n'
         fixture += 'bool SkeetoOpenRootDoc(const char*,const wchar_t*){++actions;return true;}\n'
-        fixture += 'bool MenuShellDiscoveryRequest(bool newSearch){' + gen.body(runtime, r'^bool MenuShellDiscoveryRequest\(bool newSearch\)\s*\{') + '}\n'
         fixture += 'bool MenuShellRootKey(int digit){' + gen.body(root_keys, r'^bool MenuShellRootKey\(int digit\)\s*\{') + '}\n'
         fixture += 'int MenuShellRootSubForTargetPage(int targetPage){' + gen.body(root_keys, r'^int MenuShellRootSubForTargetPage\(int targetPage\)\s*\{') + '}\n'
         fixture += 'void MenuProcessKeyImpl(int digit){if(MenuDiscoveryPage(g_menuPage)){MenuDiscoveryKey(digit);return;}if(MenuShellRootKey(digit))return;else if(digit==0)MenuNavigate(0);else ++actions;}\n'

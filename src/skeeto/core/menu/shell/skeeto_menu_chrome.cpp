@@ -28,10 +28,6 @@ void Key(int id,int key,int x,int cy,int h,COLORREF ink,bool solid) {
     else Stamp(id,cap,x,cy-h/2,w,h,ink);
     Digit(id,key,x+w/2,cy,h*4/5,solid?RGB(10,29,36):ink);
 }
-bool Ends(const wchar_t* label,int length,const wchar_t* token,int& boundary) {
-    boundary=length-int(wcslen(token));
-    return boundary>=0 && !wcsncmp(label+boundary,token,length-boundary);
-}
 } // namespace
 
 bool MenuChrome::Frame(COLORREF bg,int alpha,int page,int sub) {
@@ -159,24 +155,31 @@ void MenuChrome::Home(int y,int key,int target,const wchar_t* label,COLORREF ink
     Stamp(id,next,g_menuOx+g_menuW-Px(44),cy-Px(10),Px(20),Px(20),find?style->secondary:style->soft);
 }
 
-// Keep nonstandard commands and compound hints intact. Only the exact shared
-// switch and -/+ suffixes can be detached and aligned in the value column.
-bool MenuChrome::Row(int& x,int y,int key,const wchar_t* label,COLORREF ink,bool inlineValue,COLORREF swatch) const {
+bool MenuChrome::Row(int& x,int y,int key,const wchar_t* label,MenuRowStyle row,bool inlineValue,COLORREF swatch) const {
     const int cy=y+g_menuFontTall/2;
     const int end=g_menuOx+g_menuW-Px(18);
-    const int len=int(wcslen(label));
-    int n=len;
-    const bool selected=ink==adjust && Ends(label,len,L"  <",n);
+    const bool selected=row.active && (row.kind==MenuRowStyle::Adjust ||
+        row.kind==MenuRowStyle::Shortcut || row.kind==MenuRowStyle::Preview);
     if (selected)
         Stamp(id,focus,MenuSx(6),y-1,g_menuW-Px(12),g_menuFontTall+2,adjust);
     const int h=std::min(Px(24),std::max(Px(17),g_menuFontTall));
-    Key(id,key,x,cy,h,selected?adjust:ink==muted?muted:style->accent,selected);
+    Key(id,key,x,cy,h,selected?adjust:(row.kind==MenuRowStyle::Plain&&row.ink==muted)?muted:style->accent,selected);
     x+=h*7/6+Px(9);
-    const bool on=ink==MenuToggleRgb(true);
-    const bool toggle=on||ink==MenuToggleRgb(false);
-    const wchar_t* token=toggle?MenuOnOff(on):UiText(UiId::TextXhairAdjustMark,L"  - / + 调节");
-    int cut=0;
-    if (inlineValue || (!toggle && ink!=adjust) || !Ends(label,selected?n:len,token,cut) || cut>191) return false;
+    if (inlineValue || row.kind==MenuRowStyle::Plain || row.kind==MenuRowStyle::Preview) return false;
+
+    const bool toggle=row.kind==MenuRowStyle::Toggle;
+    const bool on=row.active;
+    const wchar_t* token=toggle?MenuOnOff(on):nullptr;
+    int cut=int(wcslen(label))-row.suffix;
+    // Pages can embed a toggle or shortcut in longer instructions. Only move
+    // the value to its own column when doing so preserves the entire caption.
+    if (row.kind!=MenuRowStyle::Adjust) {
+        if (!toggle) token=UiText(UiId::TextXhairAdjustMark,L"  - / + 调节");
+        const int n=int(wcslen(token));
+        cut-=n;
+        if (cut<0 || wcsncmp(label+cut,token,n)) return false;
+    }
+    if (cut<0 || cut>191) return false;
     wchar_t body[192]{};
     wcsncpy_s(body,label,cut);
     const int bodyRight=x+SurfTextW(body)+Px(8);

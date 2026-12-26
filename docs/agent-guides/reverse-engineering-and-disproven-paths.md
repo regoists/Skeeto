@@ -27,6 +27,11 @@ Read this guide before changing Source/L4D2 binaries, interfaces, offsets, signa
 - On Steam L4D2 2.2.4.3, x86 `left4dead2/bin/client.dll` SHA-256 `4D01ED9FB856D57CE549B8587C386F361083EE581B001295FAC0EFF4C835D52D`, the `TeamDisplayPlayer` Panel vtable is at RVA `0x5D420C`, at object offset `0x38`. The setter at RVA `0x2C9280` writes the player index and team at object offsets `0x29C` and `0x304`. The scheme code stores the `Head` control at Panel offset `0x2DC` in the instruction at RVA `0x2C9608`.
 - The client `ImagePanel` vtable at RVA `0x65D98C` dispatches background drawing at slot 127 to RVA `0x3FBD00`. The native code reads the image at offset `0x150`, fill alpha at `0x16B`, and image tint through the getter at RVA `0x3FBCD0`. Skeeto substitutes only an ordinary visible survivor `Head` draw in the existing VGUI clip and alpha context. Background fills, transformed images and unavailable player identities follow stock drawing. Game acceptance still requires local and remote player joins, bot takeover, display reload and incapacitation tests.
 
+## Survivor voice indicators
+
+- The Steam x86 2.2.4.3 client (build 26770911, SHA-256 4D01ED9FB856D57CE549B8587C386F361083EE581B001295FAC0EFF4C835D52D) uses one CVoiceStatus object for the stock teammate panel and speaker HUD. The existing getter signature matches RVA 0x1D9890. At 0x2C9D13 the remote bit set is at +0x10, indexed by client slot minus one.
+- At 0x2C9C4B the local recording flag (+0x25) is sufficient for push-to-talk. With voice_vox on, the game additionally requires client curtime before the first local slot's timer deadline (+0x284C). UpdateSpeakerStatus(-3) at 0x1D9649 starts a 0.5 s timer, with the expiry written at timer +8. The game owns expiry and reset. These are static observations.
+
 ## Live common infected count
 
 - The source's `Director.GetCommonInfectedCount()` counts spawned commons until they are marked for deletion, so an infected can still count during its death animation. It is not a live-health count. The HUD instead iterates server `infected` entities and requires positive health and `LIFE_ALIVE`.

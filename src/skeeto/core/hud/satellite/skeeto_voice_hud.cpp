@@ -7,6 +7,7 @@
 #include "settings/skeeto_settings_registry.h"
 #include "bus/skeeto_proxy_bridge.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/helpers/skeeto_memread.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "bus/skeeto_host.h"
 #include "shared/skeeto_runtime.h"
@@ -34,15 +35,15 @@ int g_voiceHudLayoutFont = 16;
 // Voice speaking chips HUD. Menu stays on the bus.
 // =============================================================================
 
-// Paint-thread only. Same two CVoiceStatus fields vanilla HUD reads:
+// Paint-thread only. Same CVoiceStatus fields the stock HUD reads:
 //   +0x10 DWORD  = other players currently speaking (CHudVoiceStatus)
-//   +0x25 byte   = local PTT (CHudVoiceSelfStatus / teammate Voice panel)
+//   +0x25 byte   = local recording flag (PTT or automatic recording)
+//   +0x284c float = first local slot VOX deadline, in client time
 // Never walks the entity table. Name lookup only for newly set speakers.
 static constexpr int kVoiceHudMax = 8;
 static constexpr int kVoiceHudHoldMs = 180;
 static void** g_voiceHudMgrSlot = nullptr;
 static bool g_voiceHudTried = false;
-static bool g_voiceHudLogged = false;
 static int g_voiceHudSpeakLogLeft = 8;
 struct VoiceHudCache {
 	wchar_t name[32];
@@ -61,18 +62,28 @@ static void* VoiceHudMgr() {
 		if (!GetModuleHandleA("client.dll")) return nullptr;
 		g_voiceHudTried = true;
 		const uintptr_t hit = FindPat("client.dll", "A1 ?? ?? ?? ?? 85 C0 75 25 68 74 28 00 00");
-		if (hit && PtrCommitted((void*)(hit + 1))) {
-			const uintptr_t slotVa = *(uint32_t*)(hit + 1);
-			if (slotVa && PtrCommitted((void*)slotVa))
-				g_voiceHudMgrSlot = (void**)slotVa;
-		}
-		if (!g_voiceHudLogged) {
-			g_voiceHudLogged = true;
-			Log("voice-hud: mgr-slot=%p", g_voiceHudMgrSlot);
+		if (hit) EntRead(reinterpret_cast<void*>(hit),1,&g_voiceHudMgrSlot);
+		Log("voice-hud: mgr-slot=%p", g_voiceHudMgrSlot);
+	}
+	void* mgr = nullptr;
+	return EntRead(g_voiceHudMgrSlot, 0, &mgr) ? mgr : nullptr;
+}
+
+VoiceSpeakers VoiceHudSpeakers() {
+	VoiceSpeakers speakers{};
+	if (const auto mgr = VoiceHudMgr()) {
+		EntRead(mgr, 0x10, &speakers.remote);
+		uint8_t local = 0;
+		EntRead(mgr, 0x25, &local);
+		if (local) {
+			// VOX leaves capture open between words. Use the game's existing
+			// half-second hold, not microphone data or a second local clock.
+			const int vox = CvarGetIntRange("voice_vox",0,1,0);
+			float until = 0;
+			speakers.local = !vox || (EntRead(mgr,0x284C,&until) && EngClientCurTime() < until);
 		}
 	}
-	if (!g_voiceHudMgrSlot) return nullptr;
-	return *g_voiceHudMgrSlot;
+	return speakers;
 }
 
 // A stylized transmission pulse driven by the existing talk/hold state.
@@ -104,13 +115,9 @@ void VoiceHudPaint() {
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh) || sw < 160 || sh < 120) return;
 	const DWORD now = SkeetoAnimationMs();
-	void* mgr = preview ? nullptr : VoiceHudMgr();
-	uint32_t bits = 0;
-	bool localTalk = false;
-	if (mgr) {
-		bits = *(uint32_t*)((uint8_t*)mgr + 0x10);
-		localTalk = ((uint8_t*)mgr)[0x25] != 0;
-	}
+	const auto speakers = preview ? VoiceSpeakers{} : VoiceHudSpeakers();
+	uint32_t bits = speakers.remote;
+	const bool localTalk = speakers.local;
 	const int localEnt = EngLocal();
 	if (localTalk && localEnt >= 1 && localEnt <= 32)
 		bits |= (1u << (localEnt - 1));

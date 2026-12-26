@@ -6,10 +6,8 @@
 #include <Windows.h>
 #include <atomic>
 
-// Bus-owned state still shared with hit-feedback / SI-health runtime.
-
-extern std::atomic<DWORD> g_meleeAttackUntil;
-extern std::atomic<DWORD> g_lastLocalGunImpactAt;
+// Hit feedback, damage queues and health sampling share this state.
+extern int g_hitDetectLogLeft;
 extern std::atomic_bool g_hitDetectArmed;
 
 extern DWORD g_suppressCommonHitUntil;
@@ -24,19 +22,10 @@ extern int g_damageEventCount;
 extern std::atomic_bool g_damageEventsPending;
 
 void FxHpCsEnsure();
-bool FeedbackLocalSurvivorActive();
 bool HitModeSiAllowed();
 bool HitModeCiAllowed();
-void LocalPlayResetHpLives();
-bool NeedGunHitAttribution();
-
-void DrainHpDropQueue();
-void CheckpointDmgReset();
 
 extern CRITICAL_SECTION g_fxHpCs;
 using DispatchParticleFn = void(__cdecl*)(const char*, float*, float*, int, int, int);
 extern DispatchParticleFn g_dispatch;
-extern float g_fxOrigin[3];
-extern float g_fxAngles[3];
-extern int g_feedbackLogLeft;
 const char* NormSoundSample(const char* relativePath);

@@ -43,11 +43,11 @@ void TeamHealthMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, C
 		const int lh = MenuDesignLineH();
 		for (int i = MenuRowBegin(kTeamHealthMenuItems, g_menuSub); i < MenuRowEnd(kTeamHealthMenuItems, g_menuSub); ++i) {
 			const int digit = MenuRowDigit(i);
-			COLORREF rowColor = cText;
+			MenuRowStyle rowColor = cText;
 			switch (kTeamHealthMenuItems[i].action) {
 			case TeamHealthMenuAction::Toggle:
 				swprintf_s(buf, 192, UiText(UiId::Text_4792beed, L"[1] 显示队友血条 %s"), MenuOnOff(g_optTeamHud));
-				rowColor = MenuToggleRgb(g_optTeamHud);
+				rowColor = MenuToggleStyle(g_optTeamHud);
 				break;
 			case TeamHealthMenuAction::CycleMoveTarget:
 				if (g_teamHudSel == kTeamHudSelSelf) {

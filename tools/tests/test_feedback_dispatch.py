@@ -100,6 +100,8 @@ static int g_offOrigin = offsetof(Entity,origin), g_offActiveWeapon = offsetof(E
 static int g_offIsIncapacitated = offsetof(Entity,incap), g_offZombieClass = -1;
 static int g_offFlags = offsetof(Entity,flags);
 static DWORD g_localAirHitAt[65]{};
+static int g_offLifeState=-1;
+static bool WorldNoticeJockeyHighEnough(int) { return false; }
 static bool hunterLunging = false;
 static bool WorldNoticeReadAttackLeap(void*,int zc) { return zc==3 && hunterLunging; }
 static const char* weaponClass = "gun";
@@ -154,6 +156,7 @@ static void ClientUxDmgOnSi(void*,int,int,int) { if(g_optClientDmgNum) ++damages
 static void ClientUxDmgConfirmDeath(int) {}
 static DWORD g_meleeKillAt = 0;
 static int g_meleeKillUid = 0;
+static void RefreshLocalUserId() {}
 static void BloodSplatNoteHit() {}
 void HitFeedbackBloodSplatReset() {}
 static void FeedbackSiHit(float,float,float);
@@ -171,7 +174,7 @@ static bool EngTraceLine(const float*,const float* end,unsigned mask,void* skip,
     if(boundaryInTrace) { boundaryInTrace=false; ClearFeedbackQueuesOnMapBoundary(); }
     out->ent=traceHit; return traceOk && mask==kMaskShot;
 }
-void WorldNoticeTrackAirborneEntity(void*,int);
+void AttackTrackAirborneHit(void*,int);
 struct RecvProxyDataPod { const void* prop; int valueInt, pad0[2], type, element, objectId; };
 using Proxy = void(*)(const void*,void*,void*);
 static void OrigProxy(const void* p,void*,void* out) { if(out) *(int*)out=((const RecvProxyDataPod*)p)->valueInt; }
@@ -354,14 +357,18 @@ static bool ExtraCase(int test) {
         ok &= Check(ffHits==0 && !g_damageEventsPending,"closing FF discards queued event work");
     } else if(test==25) {
         airWanted=true; g_offZombieClass=offsetof(Entity,zombieClass); siPawn.zombieClass=3;
-        WorldNoticeTrackAirborneEntity(&siPawn,2);
+        AttackTrackAirborneHit(&siPawn,2);
         ok &= Check(g_localAirHitAt[2]==0,"ordinary Hunter jump is not attack airborne");
-        hunterLunging=true; WorldNoticeTrackAirborneEntity(&siPawn,2);
+        hunterLunging=true; AttackTrackAirborneHit(&siPawn,2);
         ok &= Check(g_localAirHitAt[2]==1000,"Hunter lunge records a recent airborne hit");
-        siPawn.flags=1; WorldNoticeTrackAirborneEntity(&siPawn,2);
+        hunterLunging=false;
+        ok &= Check(VictimWasAirborne(2,false) && ConsumeAirborneKill(2,false) && !VictimWasAirborne(2,false),
+                    "feed reads the snapshot, death consumes it exactly once");
+        hunterLunging=true; AttackTrackAirborneHit(&siPawn,2);
+        siPawn.flags=1; AttackTrackAirborneHit(&siPawn,2);
         ok &= Check(g_localAirHitAt[2]==0,"grounded target clears airborne state");
         siPawn.flags=0; siPawn.zombieClass=5; hunterLunging=false;
-        WorldNoticeTrackAirborneEntity(&siPawn,2);
+        AttackTrackAirborneHit(&siPawn,2);
         ok &= Check(g_localAirHitAt[2]==0,"Jockey does not use the Hunter hurt snapshot");
     } else if(test==26) {
         hitAllowed=g_optClientInfectedHp=g_optClientDmgNum=g_optFf=false; airWanted=true;
@@ -391,6 +398,17 @@ static bool ExtraCase(int test) {
         ok &= Check(resolvedMelee,"empty weapon field uses the existing active-melee fallback");
         eventWeapon="grenade_launcher"; FeedbackSiKill((void*)1);
         ok &= Check(!resolvedMelee,"named gun/explosive does not borrow active-melee classification");
+        TestEvent peer{42}, other{7};
+        AttackOnMeleeKill(&peer);
+        tickNow+=249;
+        ok &= Check(EventWeaponIsMelee(&peer) && !EventWeaponIsMelee(&other),"recent melee stamp belongs only to that player");
+        ++tickNow;
+        ok &= Check(!EventWeaponIsMelee(&peer),"expired melee stamp respects named weapons");
+        AttackOnMeleeKill(&peer);
+        AttackAttributionReset();
+        ok &= Check(!EventWeaponIsMelee(&peer),"a new session cannot inherit the previous killer's stamp");
+        eventWeapon="katana";
+        ok &= Check(EventWeaponIsMelee(&peer),"named melee still works after stamp expiry");
     } else if(test==51) {
         // The second chosen visual event contains only audio, which is stripped
         // because this configuration explicitly takes audio from unavailable CI.
@@ -589,17 +607,17 @@ class FeedbackDispatch(unittest.TestCase):
         source_path = Path(os.environ.get('SKEETO_FEEDBACK_SOURCE',
                                          locate('skeeto_hit_feedback.cpp')))
         source = source_path.read_text(encoding='utf-8-sig')
+        attribution = locate('skeeto_attack_attribution.cpp').read_text(encoding='utf-8-sig')
         si_health = locate('skeeto_si_health.cpp').read_text(encoding='utf-8-sig')
         damage_queue = locate('skeeto_damage_events_queue.cpp').read_text(encoding='utf-8-sig')
         runtime = locate('skeeto_client_runtime.cpp').read_text(encoding='utf-8-sig')
         extracted = required_match(source, r'^static [^;\n]+\bg_inFxPump\s*=\s*false;', label=source_path) + '\n'
         extracted += block(source, r'^static void AssembleSiFx\(') + '\n'
-        world_notice = locate('skeeto_world_notice.cpp').read_text(encoding='utf-8-sig')
-        extracted += block(world_notice, r'^void WorldNoticeTrackAirborneEntity\(') + '\n'
+        extracted += block(attribution, r'^void AttackTrackAirborneHit\(') + '\n'
         style = locate('skeeto_style.cpp').read_text(encoding='utf-8-sig')
         extracted += block(style, r'^const char\* DlcPickSound\(') + '\n'
         extracted += 'static CRITICAL_SECTION g_fxHpCs;\nstatic bool g_fxHpCsInit = false;\n'
-        extracted += block(runtime, r'^bool FeedbackLocalSurvivorActive\(\)') + '\n'
+        extracted += block(attribution, r'^bool FeedbackLocalSurvivorActive\(\)') + '\n'
         extracted += block(runtime, r'^void FxHpCsEnsure\(\)') + '\n'
         extracted += 'std::atomic<unsigned> g_feedbackQueueEpoch{0};\n'
         extracted += si_health[si_health.index('struct HpAimCache {'):si_health.index('static DWORD g_hitDetectEnableAt = 0;')]
@@ -626,9 +644,11 @@ class FeedbackDispatch(unittest.TestCase):
                                   damage_queue.index('// A valid event establishes coverage')]
         extracted += block(damage_queue, r'^void DrainDamageEventQueue\(') + '\n'
         extracted += block(source, r'^static void ApplyDlcFx\([^;]+?\) \{') + '\n'
-        for pattern in [r'^static bool IsMeleeWeaponName\(', r'^static bool WeaponIsMelee\(',
-                        r'^bool EventWeaponIsMelee\(',
-                        r'^static void FeedbackAdvanceStreak\([^;]+?\) \{',
+        for pattern in [r'^void AttackClearAirborneHits\(', r'^void AttackAttributionReset\(',
+                        r'^bool VictimWasAirborne\(int ve, bool jockey,', r'^bool VictimWasAirborne\(int ve, bool jockey\)',
+                        r'^bool ConsumeAirborneKill\(', r'^void AttackOnMeleeKill\(', r'^static bool IsMeleeWeaponName\(', r'^bool EventWeaponIsMelee\(']:
+            extracted += block(attribution, pattern) + '\n'
+        for pattern in [r'^static void FeedbackAdvanceStreak\([^;]+?\) \{',
                         r'^static int FeedbackMeleeStreakMax\([^;]+?\) \{',
                         r'^static void FeedbackAdvanceMeleeStreak\([^;]+?\) \{',
                         r'^static bool FeedbackResolveKill\([^;]+?\) \{',
@@ -705,6 +725,7 @@ class FeedbackDispatch(unittest.TestCase):
         self.assertIn('add(g_events, &g_listenDamagePod, "player_hurt", true)', ge)
         self.assertIn('add(g_events, &g_listenDamagePod, "infected_hurt", true)', ge)
         self.assertIn('GameEventsAddListener("player_hurt_concise")', ge)
+        attribution = locate('skeeto_attack_attribution.cpp').read_text(encoding='utf-8-sig')
         si_health = locate('skeeto_si_health.cpp').read_text(encoding='utf-8-sig')
         for name in ['HpAimHitConfirm', 'OnSiHealthDecreased', 'DrainHpDropQueue']:
             implementation = block(si_health, r'^(?:static )?(?:void|bool) '+name+r'\([^;]*?\) \{')

@@ -275,7 +275,7 @@ const int lh = MenuDesignLineH();
 for (int digit = 1; digit <= kMenuItemsPerPage; ++digit) {
 	const InteractScanMenuItem* item = InteractScanMenuItemAt(g_menuSub, digit);
 	if (!item) break;
-	COLORREF color = cText;
+	MenuRowStyle color = cText;
 	buf[0] = 0;
 	switch (item->action) {
 	case InteractScanMenuAction::Toggle:
@@ -292,7 +292,7 @@ for (int digit = 1; digit <= kMenuItemsPerPage; ++digit) {
 		break;
 	case InteractScanMenuAction::CycleColor:
 		swprintf_s(buf, 192, UiText(item->id, item->text), AcidOutlineColorName(g_interactScanColor));
-		color = MenuChoiceLabel(buf, _countof(buf), digit, AcidOutlineColorRgb(g_interactScanColor));
+		color = MenuPreviewLabel(buf, _countof(buf), digit, AcidOutlineColorRgb(g_interactScanColor));
 		break;
 	case InteractScanMenuAction::OpenFilter:
 		wcsncpy_s(buf, _countof(buf), UiText(item->id, item->text), _TRUNCATE);
@@ -342,7 +342,7 @@ y = SurfWrapDesign(y, cHint, UiText(UiId::AlarmCarGlowHint,
 for (int digit = 1; digit <= kMenuItemsPerPage; ++digit) {
 	const AlarmCarGlowMenuItem* item = AlarmCarGlowMenuItemAt(g_menuSub, digit);
 	if (!item) break;
-	COLORREF color = cText;
+	MenuRowStyle color = cText;
 	buf[0] = 0;
 	switch (item->action) {
 	case AlarmCarGlowMenuAction::Toggle:
@@ -357,7 +357,7 @@ for (int digit = 1; digit <= kMenuItemsPerPage; ++digit) {
 	case AlarmCarGlowMenuAction::CycleColor:
 		swprintf_s(buf, 192, UiText(item->id, item->text),
 			AcidOutlineColorName(g_optAlarmCarGlowColor));
-		color = MenuChoiceLabel(buf, _countof(buf), digit, AcidOutlineColorRgb(g_optAlarmCarGlowColor));
+		color = MenuPreviewLabel(buf, _countof(buf), digit, AcidOutlineColorRgb(g_optAlarmCarGlowColor));
 		break;
 	default:
 		color = cMuted;
@@ -399,7 +399,7 @@ y = SurfWrapDesign(y, cHint,
 	UiText(UiId::Text_9d21937e, L"    左右移动时视角轻微倾斜（sv_rollangle / sv_rollspeed；对应工坊 Black Mesa View Tilt）"), MenuHintGap());
 for (int i = MenuRowBegin(kViewRollMenuItems, g_menuSub); i < MenuRowEnd(kViewRollMenuItems, g_menuSub); ++i) {
 	const ViewRollMenuItem& item = kViewRollMenuItems[i];
-	COLORREF color = cMuted;
+	MenuRowStyle color = cMuted;
 	buf[0] = 0;
 	switch (item.action) {
 	case ViewRollMenuAction::Toggle:
@@ -446,7 +446,7 @@ int y = 52;
 const int lh = MenuDesignLineH();
 for (int i = MenuRowBegin(kDissolveMenuItems, g_menuSub); i < MenuRowEnd(kDissolveMenuItems, g_menuSub); ++i) {
 	const DissolveMenuItem& item = kDissolveMenuItems[i];
-	COLORREF color = cMuted;
+	MenuRowStyle color = cMuted;
 	buf[0] = 0;
 	switch (item.action) {
 	case DissolveMenuAction::ToggleSi:
@@ -527,7 +527,7 @@ line(10, cTitle, UiText(UiId::CampaignOutlineTitle, L"战役危险描边")); rul
 int y = 52; const int lh = MenuDesignLineH();
 for (int i = MenuRowBegin(kCampaignOutlineMenuItems, g_menuSub); i < MenuRowEnd(kCampaignOutlineMenuItems, g_menuSub); ++i) {
 	const auto& item = kCampaignOutlineMenuItems[i];
-	const wchar_t* value = L""; COLORREF color = cText;
+	const wchar_t* value = L""; MenuRowStyle color = cText;
 	switch (item.action) {
 	case CampaignOutlineMenuAction::Car: value = onoff(g_optCampaignTankPropOutline); color = col(g_optCampaignTankPropOutline); break;
 	case CampaignOutlineMenuAction::Witch: value = onoff(g_optCampaignWitchOutline); color = col(g_optCampaignWitchOutline); break;
@@ -566,7 +566,7 @@ int y = 52;
 const int lh = MenuDesignLineH();
 for (int i = MenuRowBegin(kAcidOutlineMenuItems, g_menuSub); i < MenuRowEnd(kAcidOutlineMenuItems, g_menuSub); ++i) {
 	const AcidOutlineMenuItem& item = kAcidOutlineMenuItems[i];
-	COLORREF color = cMuted;
+	MenuRowStyle color = cMuted;
 	buf[0] = 0;
 	switch (item.action) {
 	case AcidOutlineMenuAction::Toggle:
@@ -585,7 +585,7 @@ for (int i = MenuRowBegin(kAcidOutlineMenuItems, g_menuSub); i < MenuRowEnd(kAci
 	case AcidOutlineMenuAction::CycleColor:
 		swprintf_s(buf, 192, UiText(item.id, item.text),
 			AcidOutlineColorName(g_optClientAcidOutlineColor));
-		color = MenuChoiceLabel(buf, _countof(buf), MenuRowDigit(i), AcidOutlineColorRgb(g_optClientAcidOutlineColor));
+		color = MenuPreviewLabel(buf, _countof(buf), MenuRowDigit(i), AcidOutlineColorRgb(g_optClientAcidOutlineColor));
 		break;
 	default:
 		break;

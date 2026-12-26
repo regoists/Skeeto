@@ -12,10 +12,8 @@ from pathlib import Path
 import re
 from tempfile import TemporaryDirectory
 
-from skeeto_core_paths import CLIENT_RUNTIME
 from test_support.harness import CORE, CPP17, block, check_fixture, compile_cpp, write_cpp
 
-runtime = CLIENT_RUNTIME.read_text(encoding="utf-8-sig")
 engine = (CORE / "menu/shell/skeeto_menu_paint_engine.cpp").read_text(encoding="utf-8-sig")
 routes = (CORE / "menu/shell/skeeto_menu_routes.inl").read_text(encoding="utf-8-sig")
 route = re.search(r"SKEETO_MENU_ROUTE\(kMenuPagePhilosophy,.*?PhilosophyPaint\(cText\); footerNav\(\)\)", routes, re.S)
@@ -40,11 +38,7 @@ static DWORD fakeNow = 1000;
 #pragma comment(lib, "user32.lib")
 #pragma comment(lib, "ole32.lib")
 
-float g_menuScale = 1.f;
-int g_menuOx, g_menuOy, g_menuFrameDesignW, g_menuFrameDesignH, g_menuClientCw, g_menuClientCh;
-int g_menuContentBottom, g_menuContentRight, g_menuW, g_menuH, g_menuFontTall;
-bool g_menuLayoutDry;
-unsigned long g_menuFont;
+int g_uiBgAlpha = 90;
 int g_uiFont = 18, g_uiOutline = 0, g_uiAlignX = 1, g_uiAlignY = 1, g_uiSizePct = 100;
 int g_uiMenuPosX = -1, g_uiMenuPosY = -1;
 int g_menuPage = kMenuPagePhilosophy, g_menuSub = 0;
@@ -139,7 +133,6 @@ void SurfTextAt(unsigned long font, int x, int y, COLORREF rgb, const wchar_t* t
 }
 void SurfText(int x, int y, COLORREF rgb, const wchar_t* text) { SurfTextAt(g_menuFont, x, y, rgb, text); }
 
-void MenuUpdateScale();
 @@SHELL@@
 
 static void Frame(bool nav) {
@@ -288,7 +281,7 @@ def embed(exe: Path, name: str, data: bytes) -> None:
 
 rc = (CORE.parent / "skeeto_resources.rc").read_text(encoding="utf-8-sig")
 logo = CORE.parent / re.search(r'^SKEETO_LOGO RCDATA "([^"]+)"', rc, re.M)[1].replace("\\\\", "/")
-shell = block(runtime, r"^void MenuUpdateScale\(\) \{") + "\n" + block(engine, r"^static void MenuCommitContentLayout\(\) \{")
+shell = block(engine, r"^static void MenuCommitContentLayout\(\) \{")
 with TemporaryDirectory(prefix="skeeto-philosophy-") as tmp:
     folder = Path(tmp)
     exe = folder / "fixture.exe"

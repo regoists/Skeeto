@@ -48,9 +48,9 @@ void stamp(int key, int x, int y, COLORREF c, int alpha, int from, int to) {
 	blit(r,ui.px(x)+left,ui.px(y),r.w,r.h,c,alpha);
 }
 
-void label(const SurfOwnedHudFont& font, int x, int cy, int width, const wchar_t* text,
+int label(const SurfOwnedHudFont& font, int x, int cy, int width, const wchar_t* text,
 	COLORREF color, bool right) {
-	if (!text || !*text || width <= 0) return;
+	if (!text || !*text || width <= 0) return 0;
 	const int limit = ui.px(width);
 	int tw = SurfTextWFont(font.handle,text);
 	wchar_t cut[96]{};
@@ -64,13 +64,28 @@ void label(const SurfOwnedHudFont& font, int x, int cy, int width, const wchar_t
 			else hi = mid-1;
 		}
 		if (lo && IS_HIGH_SURROGATE(text[lo-1])) --lo;
-		if (!lo) return;
+		if (!lo) return 0;
 		wmemcpy(cut,text,lo);
 		wcscpy_s(cut+lo,_countof(cut)-lo,L"...");
 		text = cut;
 		tw = SurfTextWFont(font.handle,text);
 	}
 	SurfTextAt(font.handle,ui.px(x) + (right ? limit-tw : 0),ui.px(cy)-font.linePx/2,color,text);
+	return tw;
+}
+
+void survivorLabel(const TeamHudSlot& slot, const SurfOwnedHudFont& font, int x, int cy,
+	int width, const wchar_t* text, COLORREF color, bool right) {
+	if (!ui.atlas || !speaking(slot)) {
+		label(font,x,cy,width,text,color,right);
+		return;
+	}
+	const int span = (std::min)(voiceSpan,width);
+	const int tw = label(font,x+(right ? span : 0),cy,width-span,text,color,right);
+	const auto r = ui.atlas->voice[(ui.now/220u)%2];
+	const int gap = tw ? ui.px(4) : 0;
+	const int left = right ? ui.px(x+width)-tw-gap-r.w : ui.px(x)+tw+gap;
+	blit(r,left,ui.px(cy)-r.h/2,r.w,r.h,RGB(255,255,255),255);
 }
 
 static int advance(char ch, int h) { return (h*(ch == ':' ? 38 : 68)+50)/100; }

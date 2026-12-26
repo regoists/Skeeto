@@ -42,11 +42,11 @@ void MateAlertHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle,
 	y = SurfWrapDesign(y, cHint, hint, MenuHintGap());
 	for (int i = MenuRowBegin(kMateAlertMenuItems, g_menuSub); i < MenuRowEnd(kMateAlertMenuItems, g_menuSub); ++i) {
 		const int digit = MenuRowDigit(i);
-		COLORREF rowColor = cText;
+		MenuRowStyle rowColor = cText;
 		switch (kMateAlertMenuItems[i].action) {
 		case MateAlertMenuAction::Toggle:
 			swprintf_s(buf, 192, UiText(UiId::Text_f9625b9e, L"[1] 显示%s %s"), title, MenuOnOff(on));
-			rowColor = MenuToggleRgb(on);
+			rowColor = MenuToggleStyle(on);
 			break;
 		case MateAlertMenuAction::ToggleTexture:
 			swprintf_s(buf, _countof(buf), UiText(UiId::MateAlertStyle, L"[2] 显示样式 【%s】"),

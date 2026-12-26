@@ -1,4 +1,5 @@
 #pragma once
+#include "menu/shell/skeeto_menu_row.h"
 #include "menu/pages/skeeto_interact_scan_menu.h"
 #include "clientux/scan/skeeto_acid_outline.h"
 #include "clientux/scan/skeeto_clientux_scan_kinds.h"
@@ -129,7 +130,7 @@ void SupplyScanMenuPaintBundle(Line line, Rule rule, Footer footerNav, PageNav p
 		for (int digit = 1; digit <= kMenuItemsPerPage; ++digit) {
 			const SupplyScanMenuItem* item = SupplyScanMenuItemAt(g_menuSub, digit);
 			if (!item) break;
-			COLORREF color = cText;
+			MenuRowStyle color = cText;
 			COLORREF swatch = CLR_INVALID;
 			buf[0] = 0;
 			switch (item->action) {
@@ -255,7 +256,7 @@ void SupplyScanMenuPaintBundle(Line line, Rule rule, Footer footerNav, PageNav p
 			L"    显示这一次扫描到的物资和数量。方向键挪位置，Shift 大步。"), MenuHintGap());
 		for (int i = MenuRowBegin(kSupplyScanHudMenuItems, g_menuSub); i < MenuRowEnd(kSupplyScanHudMenuItems, g_menuSub); ++i) {
 			const int digit = MenuRowDigit(i);
-			COLORREF rowColor = cText;
+			MenuRowStyle rowColor = cText;
 			switch (kSupplyScanHudMenuItems[i].action) {
 			case SupplyScanHudMenuAction::Toggle:
 				swprintf_s(buf, 192, UiText(UiId::SupplyScanHudToggle, L"[1] 扫描结果 %s"), onoff(g_optSupplyScanHud));

@@ -72,7 +72,7 @@ void MainUiSetupMenuPaint(Line line, Rule rule, Footer footerNav,
 	for (int i = 0; i < MainUiSetupItemCount(); ++i) {
 		const MainUiSetupItem& item = kMainUiSetupItems[i];
 		wchar_t text[192]{};
-		COLORREF color = cText;
+		MenuRowStyle color = cText;
 		switch (item.action) {
 		case MainUiSetupAction::ToggleEnabled:
 			swprintf_s(text, _countof(text), UiText(item.labelId, item.fallback), onoff(g_optMainMenuUi));

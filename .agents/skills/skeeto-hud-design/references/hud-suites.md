@@ -64,6 +64,10 @@ Keep a suite's layout and art in `src/skeeto/core/hud/suites/<name>/`. See [addi
 
 Use the existing suites to check coverage. Trace selection through `HudSuite`, `HudSuiteMask` and `HudSuitePartEnabled`. Switch A → B → A with different component settings, then save and reload. The special infected kill streak, chapter statistics and TAB retain their own presentation. A matching interaction progress style belongs in its independent custom HUD selector. Changing suites should leave those choices intact.
 
+Design a speaking indicator for every suite. Use `survivorLabel` on the local survivor and teammates, including compact and idle layouts. Give `SuiteArt::voice` an original silhouette in two 30 × 22 design-unit frames. A small change in the wings, stamp, rays or signal can express activity while the microphone stays easy to identify. Check the negative space at 720p. Keep the name anchored when it fits, reserve the icon inside the name budget and leave health, items and status clear.
+
+The independent `HudPartVoice` flag defaults on under the suite switch. Use the shared Paint snapshot and the verified idle owner. Do not require the standalone voice HUD or sample microphone input. Check silence, push-to-talk, automatic voice threshold expiry, several speakers, an idle owner, a recycled slot, self-only, disabled and suite changes. Silence must restore the full name width. Talking must never rebuild the atlas.
+
 Trace `HudSuitesWanted`, `HudSuitesBegin`, `HudSuitesPaint`, `HudSuitesReplacingStock`, `HudSuitesReplacingWeapon` and `HudSuitesReset` through the host and stock HUD. Only suppress matching stock information when the replacement can present it.
 
 - **Subject changes.** On survivor death the local slot can disappear. Drop personal vitals and loadout while retaining the roster, mission and enabled statistics. Test the transition back to play. Check an idle owner's bot, takeover, ordinary spectators, post-mission quiet, missing textures and map changes separately. Reset damage trails when a slot changes owner or health capacity.

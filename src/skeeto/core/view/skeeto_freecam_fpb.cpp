@@ -58,6 +58,7 @@ uint32_t g_fpbCamEpoch = 1;
 enum class FreeCamState { Off, Waiting, Unsupported, Conflict, Idle, Flying, Paused };
 static FreeCamState g_freeCamState = FreeCamState::Off;
 bool g_freeCamFlying = false;
+static bool g_freeCamPending = false;
 static bool g_freeCamPaused = false;
 static bool g_freeCamHaveAim = false;
 static float g_freeCamLockedAim[3]{};
@@ -69,9 +70,7 @@ static void** g_freeCamVmSlot = nullptr;
 static std::atomic<void*> g_freeCamViewOriginal{nullptr};
 static std::atomic<void*> g_freeCamVmOriginal{nullptr};
 static bool g_freeCamViewHooked = false, g_freeCamVmHooked = false;
-static bool g_freeCamViewRejected = false, g_freeCamVmRejected = false;
-static DWORD g_freeCamTryAt = 0;
-static unsigned g_freeCamTries = 0;
+static bool g_freeCamVmRejected = false;
 static bool g_freeCamDrawOpen = false;
 static bool g_freeCamDrawRejected = false;
 static HMODULE g_freeCamDrawMod = nullptr;
@@ -117,6 +116,7 @@ static void FreeCamHaltMotion() {
 }
 void FreeCamSetFlying(bool on) {
 	if (!on) {
+		g_freeCamPending = false;
 		g_freeCamFlying = false;
 		g_freeCamHaveAim = false;
 		FreeCamHaltMotion();
@@ -126,29 +126,24 @@ void FreeCamSetFlying(bool on) {
 			g_freeCamState = FreeCamWanted() ? FreeCamState::Idle : FreeCamState::Off;
 		return;
 	}
-	if (!FreeCamWanted() || !FreeCamSceneReady()) return;
-	g_freeCamFlying = true;
-	g_freeCamHaveAim = false;
-	FreeCamHaltMotion();
-	g_freeCam.ready = false;
-	g_freeCamState = FreeCamState::Waiting;
+	// A hotkey can enable the feature and request flight in the same frame.
+	// Keep native input until the primary mode owns both callbacks.
+	if (!FreeCamWanted() || !FreeCamSceneReady() || g_freeCamFlying
+		|| g_freeCamState == FreeCamState::Conflict || g_freeCamState == FreeCamState::Unsupported) return;
+	g_freeCamPending = true;
 }
-// End out-of-body flight across disconnect / load / map-enter. Option may stay on.
 void FreeCamEndSession() {
-	if (g_freeCamFlying || g_freeCamDrawOpen || g_freeCam.ready || g_freeCamHaveAim)
-		FreeCamSetFlying(false);
-	else
-		FreeCamHaltMotion();
+	FreeCamSetFlying(false);
 }
 void FreeCamToggleFlying() {
-	FreeCamSetFlying(!g_freeCamFlying);
+	FreeCamSetFlying(!g_freeCamFlying && !g_freeCamPending);
 }
 const wchar_t* FreeCamStateText() {
 	if (!g_optFreeCam) return UiText(UiId::FreeCamOff, L"已关闭");
 	switch (g_freeCamState) {
-	case FreeCamState::Unsupported: return UiText(UiId::FreeCamUnsupported, L"当前游戏版本不受支持，未改视角");
-	case FreeCamState::Conflict: return UiText(UiId::FreeCamConflict, L"ClientMode 接口变化，已停止");
-	case FreeCamState::Waiting: return UiText(UiId::FreeCamWaiting, L"等待 ClientMode 钩子就绪");
+	case FreeCamState::Unsupported: return UiText(UiId::FreeCamUnsupported, L"无法验证输入或视角接口，未接管镜头");
+	case FreeCamState::Conflict: return UiText(UiId::FreeCamConflict, L"输入或视角接口冲突，已停止飞行");
+	case FreeCamState::Waiting: return UiText(UiId::FreeCamWaiting, L"等待进入游戏或输入接口就绪");
 	case FreeCamState::Idle: return UiText(UiId::FreeCamIdle, L"已就绪 — 绑定 skeeto_freecam 或「立即切换」");
 	case FreeCamState::Flying: return UiText(UiId::FreeCamFlying, L"飞行中");
 	case FreeCamState::Paused: return UiText(UiId::FreeCamPaused, L"已暂停（菜单 / 失焦）");
@@ -777,11 +772,11 @@ static void __fastcall Hooked_FreeCamOverrideView(void* self, void*, void* setup
 	using Fn = void(__thiscall*)(void*, void*);
 	Fn original = (Fn)g_freeCamViewOriginal.load(std::memory_order_acquire);
 	if (original) original(self, setup);
-	if (GetCurrentThreadId() != g_paintTid || !TpsAimIsPrimaryMode(self)) return;
-	g_tpsAimMode = self;
+	if (GetCurrentThreadId() != g_paintTid || !g_freeCamViewHooked || !g_freeCamFlying
+		|| !FreeCamWanted() || !TpsAimIsPrimaryMode(self)) return;
 	if (EngDrawingLoading()
 		|| g_mapEnterGameThreadResetPending.load(std::memory_order_acquire)) return;
-	if (!FreeCamWanted() || !g_freeCamFlying || !setup) return;
+	if (!setup) return;
 	// Leave the native view alone outside an active in-game scene, and while paused.
 	if (!FreeCamSceneReady()) {
 		FreeCamEndSession();
@@ -809,126 +804,101 @@ static bool __fastcall Hooked_FreeCamShouldDrawViewModel(void* self, void*) {
 	using Fn = bool(__thiscall*)(void*);
 	Fn original = (Fn)g_freeCamVmOriginal.load(std::memory_order_acquire);
 	const bool native = original ? original(self) : true;
-	if (GetCurrentThreadId() != g_paintTid || !TpsAimIsPrimaryMode(self)) return native;
-	g_tpsAimMode = self;
-	if (FreeCamWanted() && g_freeCamFlying && g_optFreeCamHideVm) return false;
+	if (GetCurrentThreadId() == g_paintTid && g_freeCamVmHooked && g_freeCamFlying
+		&& g_optFreeCamHideVm && FreeCamWanted() && TpsAimIsPrimaryMode(self)) return false;
 	return native;
 }
-static bool FreeCamResolveView() {
-	if (g_freeCamViewRejected || !g_tpsAimResolved || !g_tpsAimClient || !g_tpsAimMode) return false;
-	void** vt = *(void***)g_tpsAimMode;
-	if (!FreeCamReadable(vt, 31 * sizeof(void*)) || !IsExec(vt[19])) return false;
-	void* original = g_freeCamViewOriginal.load(std::memory_order_acquire);
-	if (original && (&vt[19] != g_freeCamViewSlot || vt[19] != original)) {
-		g_freeCamViewRejected = true;
-		g_freeCamState = FreeCamState::Conflict;
-		return false;
+static bool FreeCamBind(void** slot, void**& saved, std::atomic<void*>& original, void* hook) {
+	void* current = nullptr;
+	if (!skmem::Copy(&current, slot, sizeof(current)) || !IsExec(current)) return false;
+	void* upstream = original.load(std::memory_order_acquire);
+	// Keep an existing upstream chain, but never wrap our own callback twice
+	// or replace another owner that arrived after us.
+	if (upstream && saved != slot) return false;
+	if (current == hook) return upstream != nullptr;
+	if (upstream && current != upstream) return false;
+	if (!upstream) {
+		HMODULE pinned = nullptr;
+		if (!GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
+			(LPCSTR)hook, &pinned)) return false;
+		saved = slot;
+		original.store(current, std::memory_order_release);
 	}
-	if (!original) {
-		g_freeCamViewSlot = &vt[19];
-		g_freeCamViewOriginal.store(vt[19], std::memory_order_release);
-	}
-	HMODULE pinned = nullptr;
-	if (!GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
-		(LPCSTR)&Hooked_FreeCamOverrideView, &pinned)) return false;
-	if (!FreeCamSwapSlot(g_freeCamViewSlot, g_freeCamViewOriginal.load(std::memory_order_acquire),
-		(void*)&Hooked_FreeCamOverrideView)) {
-		g_freeCamViewRejected = true;
-		g_freeCamState = FreeCamState::Conflict;
-		return false;
-	}
-	g_freeCamViewHooked = true;
-	return true;
+	return FreeCamSwapSlot(slot, current, hook);
 }
-static bool FreeCamResolveVm() {
-	if (g_freeCamVmRejected || !g_tpsAimResolved || !g_tpsAimClient || !g_tpsAimMode) return false;
-	if (!g_optFreeCamHideVm) return true;
-	void** vt = *(void***)g_tpsAimMode;
-	if (!FreeCamReadable(vt, 31 * sizeof(void*)) || !IsExec(vt[30])) return false;
-	void* original = g_freeCamVmOriginal.load(std::memory_order_acquire);
-	if (original && (&vt[30] != g_freeCamVmSlot || vt[30] != original)) {
-		g_freeCamVmRejected = true;
-		return false;
-	}
-	if (!original) {
-		g_freeCamVmSlot = &vt[30];
-		g_freeCamVmOriginal.store(vt[30], std::memory_order_release);
-	}
-	HMODULE pinned = nullptr;
-	if (!GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
-		(LPCSTR)&Hooked_FreeCamShouldDrawViewModel, &pinned)) return false;
-	if (!FreeCamSwapSlot(g_freeCamVmSlot, g_freeCamVmOriginal.load(std::memory_order_acquire),
-		(void*)&Hooked_FreeCamShouldDrawViewModel)) {
-		g_freeCamVmRejected = true;
-		return false;
-	}
-	g_freeCamVmHooked = true;
-	return true;
+static void FreeCamReleaseHooks() {
+	FreeCamUnhookView();
+	FreeCamUnhookVm();
+	g_freeCamVmRejected = false;
 }
 void FreeCamPaintPump() {
 	if (GetCurrentThreadId() != g_paintTid) return;
 	const bool wanted = FreeCamWanted();
-	// Off path: teardown only. Do not call EngInGame / EngDrawingLoading while idle.
-	if (!wanted) {
-		if (g_freeCamFlying || g_freeCamDrawOpen || g_freeCam.ready || g_freeCamHaveAim
-			|| g_freeCamViewHooked || g_freeCamVmHooked) {
+	if (!wanted || !FreeCamSceneReady()) {
+		// The menu and console can clear Flying before the next Paint.
+		// Release owned slots even when the displayed state is already Off.
+		if (g_freeCamViewHooked || g_freeCamVmHooked || g_freeCamPending || g_freeCamFlying) {
 			FreeCamEndSession();
-			FreeCamUnhookView();
-			FreeCamUnhookVm();
+			FreeCamReleaseHooks();
 		}
 		g_freeCamPaused = false;
-		g_freeCamState = FreeCamState::Off;
+		g_freeCamState = wanted ? FreeCamState::Waiting : FreeCamState::Off;
 		return;
 	}
-	const bool inScene = FreeCamSceneReady();
-	const bool shouldPause = g_menuVisible || EngGameUiVisible() || !inScene;
-	if (g_freeCamPaused != shouldPause) {
-		g_freeCamPaused = shouldPause;
-		if (shouldPause) FreeCamHaltMotion();
-	}
-	// Flight must not survive disconnect / loading / map-enter. Leaving it armed
-	// rewrites the next session's CViewSetup with the previous map's free-cam pose.
-	if (!inScene && (g_freeCamFlying || g_freeCamDrawOpen || g_freeCam.ready || g_freeCamHaveAim))
-		FreeCamEndSession();
-	if (g_freeCamState == FreeCamState::Unsupported || g_freeCamState == FreeCamState::Conflict) return;
-	if (!inScene) {
-		if (g_freeCamViewHooked) g_freeCamState = FreeCamState::Idle;
-		else if (!g_freeCamViewRejected) g_freeCamState = FreeCamState::Waiting;
+	const auto input = CurrentClientModeInput();
+	if (input.state != ClientModeState::Ready || !input.viewSupported) {
+		const bool waiting = input.state == ClientModeState::Waiting;
+		if (g_freeCamFlying || (!waiting && g_freeCamPending)) FreeCamEndSession();
+		if (g_freeCamViewHooked || g_freeCamVmHooked) FreeCamReleaseHooks();
+		g_freeCamState = waiting ? FreeCamState::Waiting :
+			input.state == ClientModeState::Conflict ? FreeCamState::Conflict : FreeCamState::Unsupported;
 		return;
 	}
-	const DWORD now = GetTickCount();
-	if ((!g_freeCamViewHooked || (g_optFreeCamHideVm && !g_freeCamVmHooked))
-		&& (!g_freeCamTryAt || now - g_freeCamTryAt >= 1000u) && g_freeCamTries < 60) {
-		g_freeCamTryAt = now;
-		++g_freeCamTries;
-		if (!g_tpsAimResolved && !g_tpsAimRejected) TpsAimResolve();
-		if (g_tpsAimRejected) {
-			g_freeCamState = FreeCamState::Unsupported;
-			return;
-		}
-		if (g_tpsAimResolved) {
-			if (!g_freeCamViewHooked && !g_freeCamViewRejected) FreeCamResolveView();
-			if (g_optFreeCamHideVm && !g_freeCamVmHooked && !g_freeCamVmRejected) FreeCamResolveVm();
-		}
-	}
-	if (g_freeCamViewHooked && g_freeCamViewSlot && *g_freeCamViewSlot != (void*)&Hooked_FreeCamOverrideView) {
-		g_freeCamViewHooked = false;
-		g_freeCamViewRejected = true;
-		FreeCamSetFlying(false);
-		g_freeCamState = FreeCamState::Conflict;
+	if (g_freeCamState == FreeCamState::Conflict) {
+		if (g_freeCamViewHooked || g_freeCamVmHooked) FreeCamReleaseHooks();
 		return;
 	}
-	if (!g_freeCamFlying) {
-		FreeCamSetDrawLocal(false);
-		if (g_freeCamViewHooked) g_freeCamState = FreeCamState::Idle;
-		else if (!g_freeCamViewRejected) g_freeCamState = FreeCamState::Waiting;
-	} else if (g_freeCamPaused) {
-		FreeCamSetDrawLocal(true);
-		g_freeCamState = FreeCamState::Paused;
+	void** vt = input.table;
+	void* owner = nullptr;
+	if (g_freeCamViewHooked) {
+		g_freeCamViewHooked = g_freeCamViewSlot == &vt[19] && skmem::Copy(&owner, g_freeCamViewSlot, sizeof(owner))
+			&& owner == (void*)&Hooked_FreeCamOverrideView;
 	} else {
-		FreeCamSetDrawLocal(true);
-		g_freeCamState = FreeCamState::Flying;
+		g_freeCamViewHooked = FreeCamBind(&vt[19], g_freeCamViewSlot, g_freeCamViewOriginal, (void*)&Hooked_FreeCamOverrideView);
 	}
+	if (!g_freeCamViewHooked) {
+		FreeCamEndSession();
+		FreeCamReleaseHooks();
+		g_freeCamState = FreeCamState::Conflict;
+		Log("freecam: view slot unavailable or ownership changed");
+		return;
+	}
+	// Hiding the viewmodel is optional. Keep flying if its slot is unavailable.
+	if (!g_optFreeCamHideVm || !input.vmSupported) {
+		FreeCamUnhookVm();
+		g_freeCamVmRejected = false;
+	} else if (!g_freeCamVmRejected) {
+		if (g_freeCamVmHooked) {
+			g_freeCamVmHooked = g_freeCamVmSlot == &vt[30] && skmem::Copy(&owner, g_freeCamVmSlot, sizeof(owner))
+				&& owner == (void*)&Hooked_FreeCamShouldDrawViewModel;
+		} else {
+			g_freeCamVmHooked = FreeCamBind(&vt[30], g_freeCamVmSlot, g_freeCamVmOriginal, (void*)&Hooked_FreeCamShouldDrawViewModel);
+		}
+		if (!g_freeCamVmHooked) {
+			g_freeCamVmRejected = true;
+			Log("freecam: viewmodel slot unavailable, leaving weapon visibility unchanged");
+		}
+	}
+	const bool paused = g_menuVisible || EngGameUiVisible();
+	if (paused && !g_freeCamPaused) FreeCamHaltMotion();
+	g_freeCamPaused = paused;
+	if (g_freeCamPending) {
+		g_freeCamPending = false;
+		g_freeCamFlying = true;
+	}
+	FreeCamSetDrawLocal(g_freeCamFlying);
+	g_freeCamState = !g_freeCamFlying ? FreeCamState::Idle :
+		paused ? FreeCamState::Paused : FreeCamState::Flying;
 }
 void SkCmd_FreeCam(int* cmd) {
 	const char* arg = CmdArg(cmd, 1);
@@ -949,10 +919,11 @@ void SkCmd_FreeCam(int* cmd) {
 	}
 	char line[224];
 	snprintf(line, sizeof(line),
-		"[Skeeto FreeCam] enabled=%d flying=%d state=%d speed=%d hide_vm=%d draw_local=%d view=%d vm=%d",
+		"[Skeeto FreeCam] enabled=%d flying=%d state=%d speed=%d hide_vm=%d draw_local=%d view=%d vm=%d pending=%d input=%d",
 		g_optFreeCam ? 1 : 0, g_freeCamFlying ? 1 : 0, (int)g_freeCamState,
 		skeeto_freecam::ClampSpeed(g_freeCamSpeed), g_optFreeCamHideVm ? 1 : 0,
-		g_freeCamDrawOpen ? 1 : 0, g_freeCamViewHooked ? 1 : 0, g_freeCamVmHooked ? 1 : 0);
+		g_freeCamDrawOpen ? 1 : 0, g_freeCamViewHooked ? 1 : 0, g_freeCamVmHooked ? 1 : 0,
+		g_freeCamPending ? 1 : 0, (int)CurrentClientModeInput().state);
 	ConEcho(line);
 }
 

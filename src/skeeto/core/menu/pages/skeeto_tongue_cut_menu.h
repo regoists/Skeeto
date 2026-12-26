@@ -41,23 +41,23 @@ void TongueCutHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle,
 		y += 4;
 		for (int i = MenuRowBegin(kTongueCutHudMenuItems, g_menuSub); i < MenuRowEnd(kTongueCutHudMenuItems, g_menuSub); ++i) {
 			const int digit = MenuRowDigit(i);
-			COLORREF rowColor = cText;
+			MenuRowStyle rowColor = cText;
 			switch (kTongueCutHudMenuItems[i].action) {
 			case TongueCutHudMenuAction::Toggle:
 				swprintf_s(buf, 192, UiText(UiId::TongueCutToggle, L"[1] 砍舌提示 HUD %s"), MenuOnOff(g_optClientTongueCutHud));
-				rowColor = MenuToggleRgb(g_optClientTongueCutHud);
+				rowColor = MenuToggleStyle(g_optClientTongueCutHud);
 				break;
 			case TongueCutHudMenuAction::ToggleReady:
 				swprintf_s(buf, 192, UiText(UiId::TongueCutReadyRow, L"[2] 准备提示与倒计时条 %s"), MenuOnOff(g_tongueCutReady));
-				rowColor = MenuToggleRgb(g_tongueCutReady);
+				rowColor = MenuToggleStyle(g_tongueCutReady);
 				break;
 			case TongueCutHudMenuAction::ToggleResult:
 				swprintf_s(buf, 192, UiText(UiId::TongueCutResultRow, L"[3] 结果反馈（砍断 / 被拉 / 躲开了） %s"), MenuOnOff(g_tongueCutResult));
-				rowColor = MenuToggleRgb(g_tongueCutResult);
+				rowColor = MenuToggleStyle(g_tongueCutResult);
 				break;
 			case TongueCutHudMenuAction::ToggleNetComp:
 				swprintf_s(buf, 192, UiText(UiId::TongueCutNetCompRow, L"[4] 自动延迟补偿 %s"), MenuOnOff(g_tongueCutNetComp));
-				rowColor = MenuToggleRgb(g_tongueCutNetComp);
+				rowColor = MenuToggleStyle(g_tongueCutNetComp);
 				break;
 			case TongueCutHudMenuAction::SelectAdjOffset:
 				swprintf_s(buf, 192, UiText(UiId::TongueCutOffsetRow, L"[5] %s手动偏移 【%+d ms】"),

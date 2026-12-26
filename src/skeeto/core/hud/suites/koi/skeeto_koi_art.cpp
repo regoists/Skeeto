@@ -1,4 +1,5 @@
 #include "hud/suites/koi/skeeto_koi_suite.h"
+#include "hud/suites/common/skeeto_suite_voice_art.h"
 #include "hud/suites/common/skeeto_suite_glyphs.h"
 
 namespace hud_suite::koi_suite {
@@ -298,8 +299,19 @@ void marks(MarkList& list) {
 }
 } // namespace
 
+static void voice(Graphics& g, int phase) {
+	// Vermilion seal with two tapered brush strokes.
+	radio::facet(g,0xffcd62,{{1,7},{6,2},{19,1},{21,15},{17,20},{3,21}});
+	SolidBrush seal(radio::ink(0xd03625));
+	g.FillEllipse(&seal,1,1,20,20);
+	radio::mic(g,11,0xfff8dc);
+	radio::facet(g,0xffca58,{{18,13},{21,8},{29,4},{25,10}});
+	radio::facet(g,phase ? 0xfff6cb : 0xff8050,{{18,14},{24,13},{28,17},{21,16}});
+	if (phase) g.FillEllipse(&seal,26,11,3,3);
+}
+
 const SuiteArt& Art() {
-	static constexpr SuiteArt art{kSizes,_countof(kSizes),marks,false,KoiWash,{34,86},0,0,
+	static constexpr SuiteArt art{voice,kSizes,_countof(kSizes),marks,false,KoiWash,{34,86},0,0,
 		L"Georgia",true,nullptr,7,7,false,false,deadMark,feedHead,feedWing,vectorPlates,nullptr,
 		gaugeTexel,pointerX,pointer,sight,pixels};
 	return art;

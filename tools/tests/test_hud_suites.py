@@ -3,7 +3,7 @@ import _fixture_paths
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from test_hud_suite_draws import suite_sources
-from test_support.harness import compile_run
+from test_support.harness import compile_run, block, CORE
 
 
 FIXTURE = r"""
@@ -59,6 +59,22 @@ bool HudLayoutSubPage() { return preview; }
 bool IdleSwapHudQuietActive() { return quiet; }
 bool TeamHudLocalIsSpectating() { return observer; }
 int EngLocal() { return 1; }
+bool inspectingVoice;
+int voiceReads, voiceDraws, playerReads, vox;
+float curTime;
+unsigned char voiceStatus[0x2850]{};
+void* VoiceHudMgr() { ++voiceReads; return voiceStatus; }
+int CvarGetIntRange(const char* key, int, int, int) { assert(!strcmp(key,"voice_vox")); return vox; }
+float EngClientCurTime() { return curTime; }
+#include "bus/helpers/skeeto_memread.h"
+__VOICE_READ__
+int EngPlayerForUserID(int uid) { return uid==103 ? 3 : 0; }
+bool EngPlayerInfo(int ent,PlayerInfo* out) {
+    ++playerReads;
+    out->userid=ent+100;
+    out->pad1[72]=ent==4;
+    return true;
+}
 void* EntGet(int) { return &g_teamHudLocal; }
 bool MenuEnsureSurf() { return true; }
 bool SurfUiFontsHeld() { return false; }
@@ -94,6 +110,19 @@ void SurfSetTextureRGBA(int,const unsigned char* rgba,int w,int h,int) {
         const int lean=topX/topN-botX/botN;
         assert(check.art->colonTop!=check.art->colonBottom ? lean>0 : lean>=-1 && lean<=1);
     }
+    unsigned voiceHashes[2]{};
+    for (int frame=0;frame<2;++frame) {
+        auto r=check.voice[frame];
+        int visible=0, edge=0;
+        for (int y=0;y<r.h;++y) for (int x=0;x<r.w;++x) {
+            auto p=rgba+4*((r.y+y)*w+r.x+x);
+            visible+=p[3]>=128;
+            edge+=p[3]>0 && p[3]<255;
+            for (int k=0;k<4;++k) voiceHashes[frame]=voiceHashes[frame]*16777619u ^ p[k];
+        }
+        assert(visible>r.w*r.h/8 && edge);
+    }
+    assert(voiceHashes[0]!=voiceHashes[1]);
     unsigned fingerprint=2166136261u;
     for (auto key : {Feed,FeedWing}) {
         auto r=check.marks[key];
@@ -108,7 +137,20 @@ void SurfSetTextureRGBA(int,const unsigned char* rgba,int w,int h,int) {
     if (width==1920) headMasks[int(g_hudSuite)]=fingerprint;
     {
         const auto r=check.marks[Dead];
-        unsigned fingerprint=2166136261u;
+        unsigned voiceHashes[2]{};
+    for (int frame=0;frame<2;++frame) {
+        auto r=check.voice[frame];
+        int visible=0, edge=0;
+        for (int y=0;y<r.h;++y) for (int x=0;x<r.w;++x) {
+            auto p=rgba+4*((r.y+y)*w+r.x+x);
+            visible+=p[3]>=128;
+            edge+=p[3]>0 && p[3]<255;
+            for (int k=0;k<4;++k) voiceHashes[frame]=voiceHashes[frame]*16777619u ^ p[k];
+        }
+        assert(visible>r.w*r.h/8 && edge);
+    }
+    assert(voiceHashes[0]!=voiceHashes[1]);
+    unsigned fingerprint=2166136261u;
         int ink=0, holes=0;
         for (int y=0;y<r.h;++y) for (int x=0;x<r.w;++x) {
             const auto p=rgba+4*((r.y+y)*w+r.x+x);
@@ -123,7 +165,20 @@ void SurfSetTextureRGBA(int,const unsigned char* rgba,int w,int h,int) {
         }
     }
     if (width==1920) {
-        unsigned fingerprint=2166136261u;
+        unsigned voiceHashes[2]{};
+    for (int frame=0;frame<2;++frame) {
+        auto r=check.voice[frame];
+        int visible=0, edge=0;
+        for (int y=0;y<r.h;++y) for (int x=0;x<r.w;++x) {
+            auto p=rgba+4*((r.y+y)*w+r.x+x);
+            visible+=p[3]>=128;
+            edge+=p[3]>0 && p[3]<255;
+            for (int k=0;k<4;++k) voiceHashes[frame]=voiceHashes[frame]*16777619u ^ p[k];
+        }
+        assert(visible>r.w*r.h/8 && edge);
+    }
+    assert(voiceHashes[0]!=voiceHashes[1]);
+    unsigned fingerprint=2166136261u;
         for (auto key : {Biohazard,Tank,Claws}) {
             const auto r=check.marks[key];
             int ink=0;
@@ -223,6 +278,13 @@ bool SurfDrawTexturedUv(int x,int y,int r,int b,int id,float u,float v,float s,f
     // Reconstruct the sampled span after the Source half-texel inset.
     const int sx=int(.5f+u*(textureW-1)+.1f), sy=int(.5f+v*(textureH-1)+.1f);
     const auto& map=*ui.atlas;
+    for (const auto icon : map.voice) {
+        if (sx!=icon.x || sy!=icon.y) continue;
+        assert(r-x==icon.w && b-y==icon.h);
+        ++voiceDraws;
+        return !fail;
+    }
+    if (inspectingVoice) return !fail;
     if (inspectingPanels) {
         if (leftMapSize) {
             auto mark=[&](int key) { return sx==map.marks[key].x && sy==map.marks[key].y; };
@@ -812,6 +874,64 @@ int main() {
         if (size==480) assert(directorX>width/2 && directorTextY<firstFeedY);
         else assert(directorX<width/2 && directorTextY<firstCardY && firstFeedY<height/10);
     }
+    // Exercise the actual game-field reader and the final UV draw. Keep a
+    // talking human, an idle owner, a bot and a stale client index in view.
+    leftMapSize=0;
+    inspectingVoice=true;
+    mixedFeed=false;
+    for (auto& s : g_teamHudSlots) s={};
+    for (int i=0;i<4;++i) {
+        auto& s=g_teamHudSlots[i];
+        s=m;
+        s.ent=i+2; s.userid=i+102;
+    }
+    g_teamHudSlots[1].ent=24;
+    g_teamHudSlots[1].idleOwnerUid=103;
+    g_teamHudSlots[3].userid=70;
+    const uint32_t remote=0x1e;
+    const float until=43.f;
+    memcpy(voiceStatus+0x284c,&until,sizeof(until));
+    for (int index=1;index<int(HudSuite::Count);++index) {
+        g_hudSuite=HudSuite(index);
+        int& parts=HudSuiteMask(g_hudSuite);
+        parts=1<<HudPartVoice;
+        assert(HudSuitesBegin());
+        int before=uploads;
+        auto checkVoice=[&](int expected) {
+            voiceDraws=voiceReads=playerReads=0;
+            HudSuitesPaint();
+            assert(voiceDraws==expected && uploads==before);
+            assert(voiceReads==int(HudSuitePartEnabled(HudPartVoice)));
+        };
+        vox=0; voiceStatus[0x25]=1;
+        memcpy(voiceStatus+0x10,&remote,sizeof(remote));
+        checkVoice(3);
+        assert(playerReads==4);
+        parts|=1<<HudPartSelfOnly;
+        checkVoice(1);
+        assert(!playerReads);
+        g_dbgLocalTeam=1;
+        g_teamHudSlots[1].idleOwnerUid=g_localUserId;
+        assert(HudSuitesBegin());
+        checkVoice(1);
+        g_dbgLocalTeam=2;
+        g_teamHudSlots[1].idleOwnerUid=103;
+        assert(HudSuitesBegin());
+        parts=0;
+        checkVoice(0);
+        assert(!playerReads);
+        parts=1<<HudPartVoice;
+        vox=1; curTime=42.9f;
+        checkVoice(3);
+        curTime=until;
+        checkVoice(2);
+        curTime+=1;
+        checkVoice(2);
+        voiceStatus[0x25]=0;
+        memset(voiceStatus+0x10,0,sizeof(remote));
+        checkVoice(0);
+        assert(!playerReads);
+    }
     Gdiplus::GdiplusShutdown(token);
     puts("PASS HUD suite layout, AA, gear, survivor ownership, independent feed, portrait fallback, victim colors and UI reload");
 }
@@ -820,4 +940,7 @@ int main() {
 if __name__ == "__main__":
     with TemporaryDirectory(prefix="skeeto-suites-") as folder:
         includes = "\n".join(f'#include "{source}"' for source in suite_sources())
-        compile_run(FIXTURE.replace("__SUITE_SOURCES__", includes), Path(folder), libs=["gdiplus.lib"])
+        voice = (CORE / "hud/satellite/skeeto_voice_hud.cpp").read_text(encoding="utf-8-sig")
+        fixture = FIXTURE.replace("__SUITE_SOURCES__", includes)
+        compile_run(fixture.replace("__VOICE_READ__", block(voice, r"^VoiceSpeakers VoiceHudSpeakers\(")),
+                    Path(folder), libs=["gdiplus.lib"])

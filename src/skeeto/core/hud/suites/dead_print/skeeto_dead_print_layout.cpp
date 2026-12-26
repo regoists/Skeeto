@@ -72,7 +72,7 @@ void squad(const TeamHudSlot* const* rows, int n) {
 		const int l=x+73;
 		int end=l+174;
 		if (!s.dead) end-=number(end,y+12,health(s)>999 ? 16 : 22,health(s),c,true)+7;
-		label(ui.caption,l,y+12,end-l,s.name,s.dead ? Muted : Paper);
+		survivorLabel(s,ui.caption,l,y+12,end-l,s.name,s.dead ? Muted : Paper);
 		healthRail(s,i,l,y+27);
 		const auto state=status(s);
 		if (state) {
@@ -101,7 +101,7 @@ void squad(const TeamHudSlot* const* rows, int n) {
 	printFace(me,left,cy-23,54,0);
 	const int w=number(center-104,cy,tall,hp,c==Mint ? Paper : c,true);
 	const int room=246-w-67;
-	label(ui.caption,left+62,cy-10,room,me.name,Paper);
+	survivorLabel(me,ui.caption,left+62,cy-10,room,me.name,Paper);
 	if (const auto state=status(me)) label(ui.micro,left+62,cy+14,room,state,c);
 	else {
 		box(left+63,cy+12,17,5,c);

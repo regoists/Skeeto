@@ -5,19 +5,18 @@ import re
 import tempfile
 
 from skeeto_core_paths import locate
-from test_support.harness import CORE, block, compile_run
+from test_support.harness import CORE, CPP17, block, compile_run, compile_cpp, check_fixture, write_cpp
 
 PAGE = (CORE / "menu/shell/skeeto_menu_page.h").read_text(encoding="utf-8-sig")
 HELPERS = block(PAGE, r"^inline void MenuRenumberItem\(") + "\n" + PAGE[
     PAGE.index("constexpr int MenuRowPagesFor(int count)"):PAGE.index("inline const wchar_t* MenuOnOff(")]
 COMMON = r'''
-#include <Windows.h>
+#include "menu/shell/skeeto_menu_row.h"
 #include <cassert>
 #include <string>
 #include <vector>
 constexpr int kMenuItemsPerPage = 9;
 static const wchar_t* MenuOnOff(bool v) { return v ? L"on" : L"off"; }
-static COLORREF MenuToggleRgb(bool) { return 0; }
 static int MenuDesignLineH() { return 20; }
 static int MenuHintGap() { return 2; }
 static int SurfWrapDesign(int y, COLORREF, const wchar_t*, int) { return y + 20; }
@@ -30,7 +29,7 @@ static int g_menuPage, g_menuSub;
 static void MenuNavigate(int page, int sub = 0, int = -1, int = -2) { g_menuPage = page; g_menuSub = sub; }
 struct Painted { std::vector<std::wstring> rows; bool footer = false; };
 static Painted painted;
-static void Line(int, COLORREF, const wchar_t* t) { if (t[0] == L'[') painted.rows.push_back(t); }
+static void Line(int, MenuRowStyle, const wchar_t* t) { if (t[0] == L'[') painted.rows.push_back(t); }
 static void Nothing() {}
 static void Footer() { painted.footer = true; }
 static void CheckDigits(size_t expected) {
@@ -184,4 +183,175 @@ int main() {
     assert(saves == 3 && applied == 2);
 }
 ''')
-print("PASS menu page actions: kill feed, kill HUD row settings and survivor glow draw, act and save per row")
+# Exercise the actual themed and classic draw decisions, replacing only surface output.
+engine = locate("skeeto_menu_paint_engine.cpp").read_text(encoding="utf-8-sig")
+chrome = locate("skeeto_menu_chrome.cpp").read_text(encoding="utf-8-sig")
+plugin = locate("skeeto_plugins_menu.cpp").read_text(encoding="utf-8-sig")
+plugin_page = locate("skeeto_plugins_menu.h").read_text(encoding="utf-8-sig")
+plugin_rows = block(plugin_page.split("if (ready && !skplugins::Pending())")[1], r"^\s*for \(int row")
+world = locate("skeeto_client_convenience_menu.h").read_text(encoding="utf-8-sig")
+world_rows = block(world, r"^for \(int i = MenuRowBegin\(kWModelScaleMenuItems")
+radar = locate("skeeto_supply_radar_menu.h").read_text(encoding="utf-8-sig")
+radar_row = block(radar, r"^\s*if \(index >= 0\)")
+with tempfile.TemporaryDirectory(prefix="skeeto-menu-rows-") as temp:
+    source = (r'''
+#include "menu/shell/skeeto_menu_chrome.h"
+#include "platform/skeeto_plugins.h"
+#include "menu/shell/skeeto_menu_page.h"
+#include "shared/skeeto_ui_text.cpp"
+#include <cassert>
+#include <algorithm>
+#include <string>
+namespace skmenuart { struct Theme { COLORREF accent = 5; }; }
+enum Tile { focus, switchRail, dot };
+constexpr COLORREF coral = 6;
+static int g_menuFontTall = 20, g_menuOx = 0, g_menuW = 600;
+static int focused, switches, swatches;
+static std::wstring caption, hint;
+int MenuChoiceDigit() { return 2; }
+int MenuSx(int x) { return x; }
+int Px(int x) { return x; }
+int SurfTextW(const wchar_t* text) { return int(wcslen(text))*8; }
+void SurfText(int, int, COLORREF ink, const wchar_t* text) { (ink == 2 ? hint : caption) += text; }
+static COLORREF lastColor, keyColor;
+void SurfColorSwatch(int,int,int,int,COLORREF ink) { ++swatches; lastColor=ink; }
+void Key(int,int,int,int,int,COLORREF ink,bool) { keyColor=ink; }
+void MenuChrome::Heading(const wchar_t*,bool,COLORREF) const { assert(false); }
+void MenuChrome::Home(int,int,int,const wchar_t*,COLORREF,int) const { assert(false); }
+static int g_menuPage=kMenuPagePluginPage, g_menuSub=0, measured;
+static bool g_menuLayoutDry=false, g_menuDiscoveryFailed=false;
+static DWORD g_menuDiscoveryNoticeUntil=0;
+static int MenuSy(int y){return y;}
+static int MenuDesignLineH(){return 20;}
+static int MenuHomeStep(){return 30;}
+static void MenuNoteBottom(int){}
+static void MenuNoteTextDesign(int x,const wchar_t*){measured=x;}
+static const wchar_t* MenuDiscoveryHeading(const wchar_t* s){return s;}
+static bool MenuDiscoveryPage(int){return false;}
+enum class MenuStyleAction{CycleBackground,CycleTextColor,CycleTitleColor};
+struct Item{int targetPage; MenuStyleAction action;};
+const Item* MenuRootItemAt(int,int){return nullptr;}
+const Item* MenuStyleItemAt(int,int){return nullptr;}
+void Stamp(int, Tile t, int,int,int,int,COLORREF) { focused += t == focus; switches += t == switchRail; }
+namespace skeeto_nav {
+constexpr int kRadarItemBase=32;
+int RadarGet(int index){return index;}
+int RadarMaximum(int index){return index==0?1:100;}
+const wchar_t* RadarItemName(unsigned){return L"item";}
+}
+''' + world[world.index("enum class WModelScaleMenuAction"):world.index("static const WModelScaleMenuItem*")]
+        + block(radar, r"^static const UiTextEntry kRadarUiLabels") + ";\n"
+        + block(chrome, r"^bool MenuChrome::Row\(")
+        + block(plugin, r"^void PluginMenuValue\(")
+        + block(engine, r"^static void MenuPaintNumberedLine\(") + r'''
+int main() {
+    const skmenuart::Theme theme{};
+    MenuChrome chrome{};
+    chrome.style = &theme;
+    chrome.text = 1; chrome.adjust = 2; chrome.muted = 3;
+    const COLORREF cText=1,cAdjust=2,cMuted=3,cTitle=4,background=5;
+    bool themed=false;
+''' + block(engine, r"^\s*auto line = \[&\]\(int y, MenuRowStyle ") + r''';
+    skplugins::Page page{};
+    page.count=1;
+    page.items[0].type=SKT_MENU_NUMBER;
+    page.items[0].value=2.5;
+    wcscpy_s(page.items[0].label,L"Volume");
+    auto pluginRow=[&](int g_pluginMenuSelection) {
+        wchar_t text[320]{};
+''' + plugin_rows + r'''
+    };
+    const auto onoff=MenuOnOff;
+    const auto col=MenuToggleStyle;
+    auto worldRows=[&](int g_wmsMenuSel) {
+        wchar_t buf[192]{}; int y=50,lh=20;
+        bool g_optWModelScale=true;
+        float g_optWModelScaleSi=1.f,g_optWModelScaleCommon=1.f;
+''' + world_rows + r'''
+    };
+    auto radarRow=[&](int index,int g_radarMenuSel) {
+        wchar_t buf[192]{}; int y=50,row=index;
+''' + radar_row + r'''
+    };
+    for (const bool english : {false, true}) {
+        g_uiEnglish = english;
+        auto draw = [&](MenuRowStyle row, const wchar_t* label, int width=600, bool inlineValue=false) {
+            int x=0;
+            focused=switches=swatches=0;
+            caption.clear(); hint.clear();
+            g_menuW=width;
+            return chrome.Row(x,0,2,label,row,inlineValue,4);
+        };
+        for (const bool on : {false,true}) {
+            const auto toggle = MenuToggleStyle(on);
+            const auto label = std::wstring(L"item ") + MenuOnOff(on);
+            assert(!draw(toggle.ink,label.c_str()) && !switches);
+            assert(draw(toggle,label.c_str()) && switches==1 && !focused && caption==label);
+            assert(!draw(toggle,(label+L" (local)").c_str()) && !switches);
+            assert(!draw(toggle,label.c_str(),60) && !switches);
+        }
+        wchar_t label[128]=L"[9] setting";
+        const auto row = MenuChoiceLabel(label,_countof(label),2,MenuToggleStyle(false).ink);
+        MenuRenumberItem(label,_countof(label),2);
+        const auto value = std::wstring(label+4+wcslen(L"setting"));
+        assert(!draw(chrome.adjust,label+4) && !focused);
+        assert(draw(row,label+4) && focused==1 && !switches && swatches==1);
+        assert(caption==L"setting" && hint==value);
+        assert(!draw(row,label+4,60) && focused==1 && !swatches);
+        MenuPaintNumberedLine(0,0,row,1,2,label);
+        assert(caption==L"[2] setting" && hint==value);
+        assert(!draw(row,label+4,600,true) && !swatches);
+        for (bool skin : {false,true}) {
+            themed=skin;
+            for (int digit : {2,3}) {
+                for (COLORREF color : {chrome.adjust,chrome.muted,MenuToggleStyle(true).ink}) {
+                    wchar_t preview[128]{};
+                    swprintf_s(preview,L"[%d] color",digit);
+                    const auto sample=MenuPreviewLabel(preview,_countof(preview),digit,color);
+                    focused=switches=swatches=0; caption.clear(); hint.clear();
+                    g_menuLayoutDry=true;
+                    line(52,sample,preview);
+                    assert(!swatches && measured==(skin?24:14)+23);
+                    g_menuLayoutDry=false;
+                    line(52,sample,preview);
+                    assert(swatches==1 && lastColor==color && !switches);
+                    assert(focused==int(skin && digit==2));
+                    if (skin) assert(keyColor==(digit==2?chrome.adjust:theme.accent));
+                    assert(hint==(digit==2?value:value.substr(0,value.size()-3)));
+                }
+            }
+            // Independent selections must not follow MenuChoiceDigit() (fixed at 2 above).
+            for (int selection : {0,1,2}) {
+                focused=switches=0; hint.clear();
+                worldRows(selection);
+                assert(focused==int(skin && selection!=0) && switches==int(skin));
+                assert(std::count(hint.begin(),hint.end(),L'<')==int(selection!=0));
+                for (int index : {0,1,2}) {
+                    focused=switches=0; hint.clear();
+                    radarRow(index,selection);
+                    const bool selected=index!=0 && selection==index;
+                    assert(focused==int(skin && selected) && switches==int(skin && index==0));
+                    assert(std::count(hint.begin(),hint.end(),L'<')==int(selected));
+                }
+            }
+            for (int selection : {-1,0}) {
+                focused=switches=swatches=0; caption.clear(); hint.clear();
+                pluginRow(selection);
+                assert(caption==(skin?L"Volume  2.5":L"[1] Volume  2.5"));
+                assert(hint==(selection==0?value:value.substr(0,value.size()-3)));
+                assert(focused==int(skin && selection==0) && !switches && !swatches);
+            }
+        }
+        wchar_t combo[128]=L"scale -/+  Shift+-/+";
+        const auto shortcut = MenuShortcutLabel(combo,_countof(combo),2,chrome.adjust);
+        assert(!draw(shortcut,combo) && focused==1);
+        MenuPaintNumberedLine(0,0,shortcut,1,2,combo);
+        assert(caption==L"scale   Shift+" && hint==L"-/+-/+  <");
+    }
+}
+''')
+    exe = Path(temp) / "rows.exe"
+    compile_cpp([write_cpp(Path(temp) / "rows.cpp", source)], exe,
+                flags=(*CPP17, "/D_CRT_SECURE_NO_WARNINGS"), includes=[CORE, CORE.parent / "plugin_sdk/include"])
+    check_fixture(exe)
+print("PASS menu page actions, settings writes, bilingual classic and themed row controls")

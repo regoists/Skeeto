@@ -27,7 +27,7 @@ void TpsAimMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COLOR
 	case TpsAimMenuAction::Toggle:
 	swprintf_s(buf, 192, UiText(UiId::TpsAimToggle, L"[1] 第三人称弹道修正 %s"), MenuOnOff(g_optClientTpsAim));
 	MenuRenumberItem(buf, _countof(buf), i + 1);
-	line(y, MenuToggleRgb(g_optClientTpsAim), buf);
+	line(y, MenuToggleStyle(g_optClientTpsAim), buf);
 	y += MenuDesignLineH();
 	y = SurfWrapDesign(y, RGB(255, 100, 100), UiText(UiId::TpsAimWarning,
 		L"    此功能与“静默自瞄”的核心技术手段高度类似，是修正弹道而不是修正准星，可以实现第三人称居中准星。实验性娱乐功能，虽然可选择开启AAC模块，但仍建议优先使用准星设置模块的准星修正功能而不是此弹道修正功能。"), MenuHintGap());
@@ -39,7 +39,7 @@ void TpsAimMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COLOR
 	case TpsAimMenuAction::ToggleAac:
 	swprintf_s(buf, 192, UiText(UiId::TpsAimAacToggle, L"[2] Anti-Anti-Cheat轻量反作弊对抗 %s"), MenuOnOff(TpsAimAacEnabled()));
 	MenuRenumberItem(buf, _countof(buf), i + 1);
-	line(y, MenuToggleRgb(TpsAimAacEnabled()), buf);
+	line(y, MenuToggleStyle(TpsAimAacEnabled()), buf);
 	y += MenuDesignLineH();
 	y = SurfWrapDesign(y, cHint, UiText(UiId::TpsAimAacHint, L"    AAC默认关闭。开启后视差变化平缓过渡，射线失效后短暂暂停。过渡期间瞄准可能偏离中心；不保证所有服务器放行。"), MenuHintGap());
 	y = SurfWrapDesign(y, cHint, UiText(UiId::TpsAimMarkerHint, L"    与「第三人称准星」独立。沿用 HUD 套件、静态或贴图准星，均未启用时使用小十字；同时开启第三人称准星时，标记显示修正后的射线落点。"), MenuHintGap());

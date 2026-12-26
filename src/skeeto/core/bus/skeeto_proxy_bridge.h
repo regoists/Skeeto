@@ -35,7 +35,6 @@ bool HudWantsDraw(bool opt, int page);
 bool HudLayoutPeer(bool opt, int page);
 bool HudCustomHidden();
 extern int g_uiFont;
-extern int g_menuFontFlags;
 extern unsigned long g_hudFont;
 extern int g_hudFontTall;
 extern int g_sktFontEpoch;
@@ -45,7 +44,6 @@ extern int g_offAnimSequence;
 int ClampAdd(int v, int d, int lo, int hi);
 
 void AudioMixerPushConVars();
-bool VictimWasAirborne(int ve, bool jockey);
 float ClampScale(float value);
 bool HazHudThrowNotifyWanted();
 void HazHudOnThrow(int kind, const float* land, float flightSec);

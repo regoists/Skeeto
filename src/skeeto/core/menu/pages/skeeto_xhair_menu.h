@@ -85,7 +85,7 @@ int y = 48;
 const int lh = MenuDesignLineH();
 for (int i = MenuRowBegin(kCrosshairHubMenuItems, g_menuSub); i < MenuRowEnd(kCrosshairHubMenuItems, g_menuSub); ++i) {
 	const int digit = MenuRowDigit(i);
-	COLORREF rowColor = cText;
+	MenuRowStyle rowColor = cText;
 	switch (kCrosshairHubMenuItems[i].action) {
 	case CrosshairHubMenuAction::ToggleHideAll:
 		swprintf_s(buf, 192, UiText(UiId::Text_58228105, L"[1] 关闭所有 Skeeto 准星 %s"), onoff(g_xhairSettings.hideAll));
@@ -162,7 +162,7 @@ const XhairTune& xt = XhairT();
 for (int i = MenuRowBegin(kStaticCrosshairMenuItems, g_menuSub); i < MenuRowEnd(kStaticCrosshairMenuItems, g_menuSub); ++i) {
 	const int digit = MenuRowDigit(i);
 	const StaticCrosshairMenuAction action = kStaticCrosshairMenuItems[i].action;
-	COLORREF rowColor = cText;
+	MenuRowStyle rowColor = cText;
 	switch (action) {
 		case StaticCrosshairMenuAction::Toggle:
 			swprintf_s(buf, 192, UiText(UiId::Text_aed6a59e, L"[1] 静态准星 %s"), onoff(g_xhairSettings.enabled));
@@ -208,8 +208,9 @@ for (int i = MenuRowBegin(kStaticCrosshairMenuItems, g_menuSub); i < MenuRowEnd(
 			break;
 		}
 		if (StaticCrosshairAdjustable(action))
-			rowColor = MenuChoiceLabel(buf, _countof(buf), digit,
-				action == StaticCrosshairMenuAction::CycleColor ? rowColor : cAdjust);
+			rowColor = action == StaticCrosshairMenuAction::CycleColor
+				? MenuPreviewLabel(buf, _countof(buf), digit, rowColor.ink)
+				: MenuChoiceLabel(buf, _countof(buf), digit, cAdjust);
 		MenuRenumberItem(buf, _countof(buf), digit);
 		line(y, rowColor, buf);
 		y += lh + 2;
@@ -238,7 +239,7 @@ int y = 48;
 const int lh = MenuDesignLineH();
 for (int i = MenuRowBegin(kRingCrosshairMenuItems, g_menuSub); i < MenuRowEnd(kRingCrosshairMenuItems, g_menuSub); ++i) {
 	const int digit = MenuRowDigit(i);
-	COLORREF rowColor = cText;
+	MenuRowStyle rowColor = cText;
 	switch (kRingCrosshairMenuItems[i].action) {
 	case RingCrosshairMenuAction::Toggle:
 		swprintf_s(buf, 192, UiText(UiId::Text_e04e43c1, L"[1] 动态准星 %s"), onoff(g_xhairSettings.ringEnabled));
@@ -274,8 +275,9 @@ for (int i = MenuRowBegin(kRingCrosshairMenuItems, g_menuSub); i < MenuRowEnd(kR
 		if (ringAction == RingCrosshairMenuAction::CycleColor
 			|| ringAction == RingCrosshairMenuAction::CycleMode
 			|| ringAction == RingCrosshairMenuAction::CycleAlpha) {
-			rowColor = MenuChoiceLabel(buf, _countof(buf), digit,
-				ringAction == RingCrosshairMenuAction::CycleColor ? rowColor : cAdjust);
+			rowColor = ringAction == RingCrosshairMenuAction::CycleColor
+				? MenuPreviewLabel(buf, _countof(buf), digit, rowColor.ink)
+				: MenuChoiceLabel(buf, _countof(buf), digit, cAdjust);
 		}
 	}
 	MenuRenumberItem(buf, _countof(buf), digit);
@@ -312,7 +314,7 @@ const int lh = MenuDesignLineH();
 y = SurfWrapDesign(y, cHint, UiText(UiId::Text_266fd4b0, L"    与工坊现有所有准星mod都兼容，也可自行DIY新增"), MenuHintGap());
 for (int i = MenuRowBegin(kTextureCrosshairMenuItems, g_menuSub); i < MenuRowEnd(kTextureCrosshairMenuItems, g_menuSub); ++i) {
 	const int digit = MenuRowDigit(i);
-	COLORREF rowColor = cText;
+	MenuRowStyle rowColor = cText;
 	switch (kTextureCrosshairMenuItems[i].action) {
 	case TextureCrosshairMenuAction::Toggle:
 		swprintf_s(buf, 192, UiText(UiId::Text_ff458f9b, L"[1] 贴图准星 %s"), onoff(g_xhairSettings.textureEnabled));
@@ -376,7 +378,7 @@ y = SurfWrapDesign(y, cHint, UiText(UiId::TextXhairTpPageHint, L"    第三人�
 for (int i = MenuRowBegin(kXhairTpMenuItems, g_menuSub); i < MenuRowEnd(kXhairTpMenuItems, g_menuSub); ++i) {
 	const int digit = MenuRowDigit(i);
 	const XhairTpMenuItem& item = kXhairTpMenuItems[i];
-	COLORREF color = cMuted;
+	MenuRowStyle color = cMuted;
 	buf[0] = 0;
 	switch (item.action) {
 	case XhairTpMenuAction::Toggle:
@@ -401,8 +403,9 @@ for (int i = MenuRowBegin(kXhairTpMenuItems, g_menuSub); i < MenuRowEnd(kXhairTp
 		break;
 	}
 	if (item.action != XhairTpMenuAction::Toggle) {
-		color = MenuChoiceLabel(buf, _countof(buf), digit,
-			item.action == XhairTpMenuAction::CycleColor ? color : cAdjust);
+		color = item.action == XhairTpMenuAction::CycleColor
+			? MenuPreviewLabel(buf, _countof(buf), digit, color.ink)
+			: MenuChoiceLabel(buf, _countof(buf), digit, cAdjust);
 	}
 	MenuRenumberItem(buf, _countof(buf), MenuRowDigit(i));
 	line(y, color, buf);

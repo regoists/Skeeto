@@ -2,6 +2,7 @@
 // Frame state and design-unit drawing shared by the suite layouts.
 #include "hud/suites/common/skeeto_suite_def.h"
 #include "hud/satellite/skeeto_hud.h"
+#include "hud/satellite/skeeto_voice_hud.h"
 #include "hud/team/skeeto_team_hud_icons.h"
 #include "settings/skeeto_hud_gate_settings.h"
 #include "shared/skeeto_ui_text.h"
@@ -19,6 +20,7 @@ struct Frame {
 	DWORD now;
 	SurfOwnedHudFont name, caption, title, micro;
 	const TeamHudSlot* self;
+	VoiceSpeakers speakers;
 	int px(int v) const { return int(v*scale + .5f); }
 };
 inline Frame ui{};
@@ -63,7 +65,13 @@ void blit(Region r, int x, int y, int w, int h, COLORREF c, int alpha,
 void soft(int mark, int x, int y, int w, int h, COLORREF c, int alpha,
 	bool mirror=false, bool flip=false);
 void stamp(int mark, int x, int y, COLORREF c, int alpha=255, int from=0, int to=-1);
-void label(const SurfOwnedHudFont& font, int x, int cy, int width, const wchar_t* text,
+// Reserve a badge only for an active speaker. Centered layouts include it
+// in the measured title span before positioning adjacent status icons.
+constexpr int voiceSpan = 34;
+bool speaking(const TeamHudSlot& slot);
+void survivorLabel(const TeamHudSlot& slot, const SurfOwnedHudFont& font, int x, int cy,
+	int width, const wchar_t* text, COLORREF color, bool right = false);
+int label(const SurfOwnedHudFont& font, int x, int cy, int width, const wchar_t* text,
 	COLORREF color, bool right = false);
 int digits(int x, int cy, int h, const char* value, COLORREF c, bool right = false);
 int number(int x, int cy, int h, int value, COLORREF c, bool right=false, bool pad=false);

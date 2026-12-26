@@ -123,11 +123,9 @@ static void SktUiDropAllFonts() {
 	skeeto_nav::InvalidateFonts();
 	SurfFillFlush();
 	SurfDrawColorInvalidate();
-	g_menuFont = 0;
-	g_menuFontTall = 0;
+	MenuShellInvalidateFont();
 	g_hudFont = 0;
 	ClientDmgNumInvalidateFonts();
-	MenuShellInvalidateFont();
 	ElimInvalidateFont();
 	ClockInvalidateFont();
 	ElimHudInvalidateSpeedTimerFonts();

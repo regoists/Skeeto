@@ -1,4 +1,5 @@
 #pragma once
+#include "menu/shell/skeeto_menu_row.h"
 #include "nativeui/skeeto_nativeui_menu.h"
 #include "bus/skeeto_proxy_bridge.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
@@ -121,7 +122,7 @@ void NativeUiPagesMenuPaint(Line line, Rule rule, Footer footerNav, PageNav page
 		NativeUiMenuValue(c, item->field, value);
 		const bool toggle = item->field != sknativeui::Count && sknativeui::Toggle(item->field);
 		swprintf_s(text, L"[%d] %s  %s", row + 1, UiText(item->label, item->chinese), value);
-		COLORREF color = cText;
+		MenuRowStyle color = cText;
 		if (toggle) color = col(c.v[item->field] != 0);
 		else if (item->field != sknativeui::Count && item->field != sknativeui::X)
 			color = MenuChoiceLabel(text, _countof(text), row + 1, cAdjust);

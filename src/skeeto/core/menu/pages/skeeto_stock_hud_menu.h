@@ -1,4 +1,5 @@
 #pragma once
+#include "menu/shell/skeeto_menu_row.h"
 #include "menu/pages/skeeto_interact_scan_menu.h"
 #include "hud/satellite/skeeto_stock_hud.h"
 #include "hud/satellite/skeeto_killstreak_hud.h"
@@ -23,7 +24,7 @@ void HideVanillaHudMenuPaint(Line line, Rule rule, Footer footerNav,
 	const int lh = MenuDesignLineH();
 	for (int i = MenuRowBegin(kHideVanillaHudMenuItems, g_menuSub); i < MenuRowEnd(kHideVanillaHudMenuItems, g_menuSub); ++i) {
 		const int digit = MenuRowDigit(i);
-		COLORREF rowColor = cText;
+		MenuRowStyle rowColor = cText;
 		switch (kHideVanillaHudMenuItems[i].action) {
 		case HideVanillaHudMenuAction::ToggleTeam:
 			swprintf_s(buf, 192, UiText(UiId::Text_d85bfc98, L"[1] 队友框 / 血条 %s"), onoff(HudHideOptions().team));
@@ -102,7 +103,7 @@ void EmsHudMenuPaint(Line line, Rule rule, Footer footerNav,
 	y = SurfWrapDesign(y, RGB(128, 128, 128), UiText(UiId::Text_02a480fa, L"不含：聊天、投票、Admin 菜单、原版血条/武器、SKT 自绘 HUD"), MenuHintGap());
 	for (int i = MenuRowBegin(kEmsHudMenuItems, g_menuSub); i < MenuRowEnd(kEmsHudMenuItems, g_menuSub); ++i) {
 		const int digit = MenuRowDigit(i);
-		COLORREF rowColor = cText;
+		MenuRowStyle rowColor = cText;
 		switch (kEmsHudMenuItems[i].action) {
 		case EmsHudMenuAction::ToggleHideScript:
 			swprintf_s(buf, 192, UiText(UiId::Text_d7673bf6, L"[1] 隐藏 EMS 脚本 HUD %s"), onoff(HudHideOptions().script));
@@ -136,7 +137,7 @@ const int lh = MenuDesignLineH();
 y = SurfWrapDesign(y, cHint, UiText(UiId::Text_50dac82e, L"两次特感击杀在设定窗口内视为连杀，第 3 杀起显示约 2 秒"), MenuHintGap());
 for (int i = MenuRowBegin(kKillStreakHudMenuItems, g_menuSub); i < MenuRowEnd(kKillStreakHudMenuItems, g_menuSub); ++i) {
 	const int digit = MenuRowDigit(i);
-	COLORREF rowColor = cText;
+	MenuRowStyle rowColor = cText;
 	switch (kKillStreakHudMenuItems[i].action) {
 	case KillStreakHudMenuAction::Toggle:
 		swprintf_s(buf, 192, UiText(UiId::Text_7401dcb2, L"[1] 显示特感连杀 HUD %s"), onoff(g_optKillStreakHud));

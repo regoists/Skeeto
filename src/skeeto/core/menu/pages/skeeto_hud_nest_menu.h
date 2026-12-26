@@ -34,11 +34,11 @@ void ItemHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COLO
 	y = SurfWrapDesign(y, cHint, UiText(UiId::Text_f4b82c72, L"竖排显示自己的3/4/5号槽位，方便摆到准星附近观察"), MenuHintGap());
 	for (int i = MenuRowBegin(kItemHudMenuItems, g_menuSub); i < MenuRowEnd(kItemHudMenuItems, g_menuSub); ++i) {
 		const int digit = MenuRowDigit(i);
-		COLORREF rowColor = cText;
+		MenuRowStyle rowColor = cText;
 		switch (kItemHudMenuItems[i].action) {
 		case PosScaleHudMenuAction::Toggle:
 			swprintf_s(buf, 192, UiText(UiId::Text_e3f21fd6, L"[1] 显示道具 HUD %s"), MenuOnOff(g_optItemHud));
-			rowColor = MenuToggleRgb(g_optItemHud);
+			rowColor = MenuToggleStyle(g_optItemHud);
 			break;
 		case PosScaleHudMenuAction::AdjustScale:
 			swprintf_s(buf, 192, UiText(UiId::Text_de54c72e, L"[2] 整体大小 【%d%%】  `-`/`=`"), g_itemHudScale);

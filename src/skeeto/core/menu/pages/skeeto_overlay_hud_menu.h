@@ -140,7 +140,7 @@ if (!editPage) {
             swprintf_s(buf, 192, ammo ? UiText(UiId::OverlayCursorColor,L"[4] 余量光标颜色：%s")
                 : UiText(UiId::OverlayProgressColor,L"[4] 换弹进度颜色：%s"), names[color]);
             MenuRenumberItem(buf, _countof(buf), digit);
-            line(y, MenuChoiceLabel(buf, _countof(buf), digit, OverlayHudColor(color)), buf); y += lh;
+            line(y, MenuPreviewLabel(buf, _countof(buf), digit, OverlayHudColor(color)), buf); y += lh;
 
             break;
         }

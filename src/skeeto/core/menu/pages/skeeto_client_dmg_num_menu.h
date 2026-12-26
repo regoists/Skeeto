@@ -37,11 +37,11 @@ void ClientDmgNumMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle,
 		y = SurfWrapDesign(y, cHint, UiText(UiId::ClientDmgNumPageHint, L"在特感和 Boss 模型旁显示伤害"), MenuHintGap());
 		for (int i = MenuRowBegin(kClientDmgNumMenuItems, g_menuSub); i < MenuRowEnd(kClientDmgNumMenuItems, g_menuSub); ++i) {
 			const int digit = MenuRowDigit(i);
-			COLORREF rowColor = cText;
+			MenuRowStyle rowColor = cText;
 			switch (kClientDmgNumMenuItems[i].action) {
 			case ClientDmgNumMenuAction::Toggle:
 				swprintf_s(buf, 192, UiText(UiId::ClientDmgNumToggle, L"[1] 伤害数字 %s"), MenuOnOff(g_optClientDmgNum));
-				rowColor = MenuToggleRgb(g_optClientDmgNum);
+				rowColor = MenuToggleStyle(g_optClientDmgNum);
 				break;
 			case ClientDmgNumMenuAction::CycleSize:
 				swprintf_s(buf, 192, UiText(UiId::ClientDmgNumSize, L"[2] 数字大小：%d 像素（-/+ 调节）"), ClientDmgNumFontPx());

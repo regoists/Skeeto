@@ -9,15 +9,15 @@
 
 extern bool g_optClientTpsAim;
 
-// Shared ClientMode fingerprint (FreeCam chains the same CreateMove hook).
-extern std::atomic<void*> g_tpsAimOriginal;
-extern void** g_tpsAimSlot;
-extern void* g_tpsAimMode;
-extern uint8_t* g_tpsAimClient;
-extern bool g_tpsAimResolved;
-extern bool g_tpsAimRejected;
-
-bool TpsAimResolve();
+// Paint publishes the active primary input table only after CreateMove is bound.
+enum class ClientModeState { Waiting, Ready, Unsupported, Conflict };
+struct ClientModeInput {
+	ClientModeState state = ClientModeState::Waiting;
+	void** table = nullptr;
+	bool viewSupported = false;
+	bool vmSupported = false;
+};
+ClientModeInput CurrentClientModeInput();
 bool TpsAimIsPrimaryMode(void* self);
 void TpsAimPaintPump();
 void SurfDrawTpsAimCenter();

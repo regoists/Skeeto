@@ -1,3 +1,4 @@
+#include "clientux/combat/skeeto_attack_attribution.h"
 #include "clientux/combat/skeeto_damage_kill_hud.h"
 #include "shared/skeeto_animation_clock.h"
 #include "clientux/combat/skeeto_client_dmg_num.h"

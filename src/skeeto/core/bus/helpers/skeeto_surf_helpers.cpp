@@ -12,6 +12,7 @@
 #include "platform/skeeto_game_files.h"
 #include "shared/skeeto_fcvar_bits.h"
 #include "settings/skeeto_elim_hud_settings.h"
+#include "menu/shell/skeeto_menu_layout.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -21,10 +22,6 @@
 #include <tuple>
 
 extern int g_hudResolutionScalePct;
-extern unsigned long g_menuFont;
-extern int g_menuFontTall;
-extern int g_menuFontFlags;
-extern int g_uiOutline;
 extern int g_elimFont, g_elimLang;
 extern int g_hudFontLang;
 extern unsigned long g_hudSubFont;

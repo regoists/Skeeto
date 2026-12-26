@@ -983,15 +983,6 @@ static void ListenAfkSyncUnlocked() {
 		g_afkInputFn ? g_afkInputFn[0] : 0xFF);
 }
 
-static void ListenAfkSync() {
-	ListenCsEnsure();
-	EnterCriticalSection(&g_listenCs);
-	ListenAfkSyncUnlocked();
-	LeaveCriticalSection(&g_listenCs);
-}
-
-static void ListenAfkSyncUnlocked();
-
 static void ListenRestoreSnaps() {
 	for (int i = 0; i < kListenSnapCount; ++i) {
 		ListenCvarSnap& s = g_listenSnaps[i];

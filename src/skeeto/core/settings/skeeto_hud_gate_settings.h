@@ -19,10 +19,10 @@ extern int g_hudResolutionScaleRawPct;
 bool HudCustomHidden();
 // Components every suite offers. Each suite keeps its own mask and switches.
 enum HudSuitePart { HudPartKills, HudPartDirector, HudPartMemory, HudPartNetwork, HudPartTime,
-	HudPartFeed, HudPartAmmo, HudPartAnnouncement, HudPartReticle, HudPartSelfOnly };
-// Preserve the eight-bit *_parts format. Reticle and self-only have separate keys.
+	HudPartFeed, HudPartAmmo, HudPartAnnouncement, HudPartReticle, HudPartSelfOnly, HudPartVoice };
+// Preserve the eight-bit *_parts format. Newer flags have separate keys.
 constexpr int kHudSuitePartsAll = (1 << HudPartReticle) - 1;
-constexpr int kHudSuitePartsDefault = kHudSuitePartsAll | (1 << HudPartReticle);
+constexpr int kHudSuitePartsDefault = kHudSuitePartsAll | (1 << HudPartReticle) | (1 << HudPartVoice);
 struct HudSuiteOptions {
 	int mask = kHudSuitePartsDefault;
 	bool siCount = true, mission = true;

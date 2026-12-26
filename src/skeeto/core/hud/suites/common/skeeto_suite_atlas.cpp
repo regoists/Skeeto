@@ -26,7 +26,7 @@ bool Pack(Atlas& a, float scale) {
 		return true;
 	};
 	// The larger designs need height-ordered shelves to fit both existing texture sizes.
-	Region* queue[kMaxMarks + 10*_countof(heights) + 2];
+	Region* queue[kMaxMarks + 10*_countof(heights) + 2 + _countof(a.voice)];
 	int pending=0;
 	auto place = [&](Region& r,int w,int h) {
 		if (a.art->packInOrder) return pack(r,w,h);
@@ -56,6 +56,8 @@ bool Pack(Atlas& a, float scale) {
 			if (!place(d,px((h*3+2)/4),px(h))) return false;
 	}
 	if (!place(a.colon,px(7),px(20)) || !place(a.dash,px(13),px(22))) return false;
+	for (auto& icon : a.voice)
+		if (!place(icon,px(30),px(22))) return false;
 	if (!art.packInOrder) {
 		std::sort(queue,queue+pending,[](const Region* a,const Region* b) {
 			return a->h!=b->h ? a->h>b->h : a->w>b->w;
@@ -81,6 +83,12 @@ bool Bake(BYTE* data, const Atlas& a) {
 	Symbols(g,a);
 	if (a.art->vectorPlates) a.art->vectorPlates(g,a);
 	if (!Legends(g,a)) return false;
+	g.SetCompositingMode(CompositingModeSourceOver);
+	g.SetSmoothingMode(SmoothingModeAntiAlias);
+	for (int phase=0;phase<2;++phase) {
+		Fit(g,a.voice[phase],30,22);
+		a.art->voice(g,phase);
+	}
 	g.Flush(FlushIntentionSync);
 	return g.GetLastStatus() == Ok;
 }

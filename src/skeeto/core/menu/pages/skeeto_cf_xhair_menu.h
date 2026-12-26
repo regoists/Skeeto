@@ -75,7 +75,7 @@ void CfXhairMenuPaint(Line line, Rule rule, Footer footerNav, PageNav pageNav,
 		const int digit = i - begin + 1;
 		const CfXhairMenuItem& item = kCfXhairMenuItems[i];
 		const XhairTune& tune = CfXhairTuneRef();
-		COLORREF rowColor = cText;
+		MenuRowStyle rowColor = cText;
 		buf[0] = L'\0';
 		switch (item.action) {
 		case CfXhairMenuAction::Toggle:

@@ -40,7 +40,7 @@ const int lh = MenuDesignLineH() + 4;
 int y = 52;
 for (int i = MenuRowBegin(kCfgOverrideMenuItems, g_menuSub); i < MenuRowEnd(kCfgOverrideMenuItems, g_menuSub); ++i) {
 	const int digit = MenuRowDigit(i);
-	COLORREF rowColor = cText;
+	MenuRowStyle rowColor = cText;
 	switch (kCfgOverrideMenuItems[i].action) {
 	case CfgOverrideMenuAction::ToggleEnabled:
 		swprintf_s(buf, 192, UiText(UiId::Text_10b4b817, L"[1] 启用过关自动执行 %s"), onoff(g_optCfgOverride));

@@ -12,10 +12,9 @@
 
 extern void* g_engineVgui;
 extern void* g_engineSound;
-extern bool g_emitSoundOk;
-extern int g_emitSoundIdx;
-extern int g_localUserId;
-extern DWORD g_lastLocalUidRefreshAt;
+static bool g_emitSoundOk = true;
+static constexpr int kEmitSoundIdx = 5; // First EmitSound overload (L4D2 hl2sdk).
+static DWORD g_lastLocalUidRefreshAt = 0;
 static constexpr int kEngWorldToScreenMatrix = 37;
 
 using ClientCmdFn = void(__thiscall*)(void*, const char*);
@@ -690,7 +689,7 @@ bool EngEmitLocalSfxBus(const char* sample, float vol, SfxEmitBus bus, int pitch
 	using Fn = void(__thiscall*)(void*, void*, int, int, const char*,
 		float, float, int, int,
 		const float*, const float*, void*, bool, float, int);
-	auto fn = (Fn)VGet(g_engineSound, g_emitSoundIdx);
+	auto fn = (Fn)VGet(g_engineSound, kEmitSoundIdx);
 	if (!fn || !IsExec((void*)fn)) {
 		g_emitSoundOk = false;
 		return false;

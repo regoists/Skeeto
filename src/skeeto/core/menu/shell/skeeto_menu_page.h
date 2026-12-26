@@ -1,5 +1,5 @@
 #pragma once
-#include <Windows.h>
+#include "menu/shell/skeeto_menu_row.h"
 #include <cwchar>
 #include "menu/shell/skeeto_menu_pages.h"
 #include "shared/skeeto_ui_text.h"
@@ -9,20 +9,32 @@ int MenuChoiceDigit();
 bool MenuSelectChoice(int digit);
 
 // Append the localized adjustment hint and active < marker. The shared renderer draws both in orange.
-inline COLORREF MenuAdjustLabel(wchar_t* text, size_t capacity, bool selected, COLORREF adjust) {
+inline MenuRowStyle MenuAdjustLabel(wchar_t* text, size_t capacity, bool selected, COLORREF adjust) {
+	const size_t start = wcslen(text);
 	wcsncat_s(text, capacity, UiText(UiId::TextXhairAdjustMark, L"  - / + 调节"), _TRUNCATE);
 	if (selected) wcsncat_s(text, capacity, L"  <", _TRUNCATE);
-	return adjust;
+	return {adjust, MenuRowStyle::Adjust, selected, wcslen(text + start)};
 }
 
-inline COLORREF MenuChoiceLabel(wchar_t* text, size_t capacity, int digit, COLORREF adjust) {
+inline MenuRowStyle MenuChoiceLabel(wchar_t* text, size_t capacity, int digit, COLORREF adjust) {
 	return MenuAdjustLabel(text, capacity, digit == MenuChoiceDigit(), adjust);
 }
 
+// A preview swatch stays beside its own value, including when it matches a control color.
+inline MenuRowStyle MenuPreviewLabel(wchar_t* text, size_t capacity, int digit, COLORREF preview) {
+	auto row = MenuChoiceLabel(text, capacity, digit, preview);
+	row.kind = MenuRowStyle::Preview;
+	return row;
+}
+
 // Scale/font rows already describe their modifier shortcuts in both languages.
-inline COLORREF MenuShortcutLabel(wchar_t* text, size_t capacity, int digit, COLORREF adjust) {
-	if (digit == MenuChoiceDigit()) wcsncat_s(text, capacity, L"  <", _TRUNCATE);
-	return adjust;
+inline MenuRowStyle MenuShortcutMark(wchar_t* text, size_t capacity, bool selected, COLORREF adjust) {
+	const bool marked = selected && wcsncat_s(text, capacity, L"  <", _TRUNCATE) == 0;
+	return {adjust, MenuRowStyle::Shortcut, selected, marked ? 3u : 0u};
+}
+
+inline MenuRowStyle MenuShortcutLabel(wchar_t* text, size_t capacity, int digit, COLORREF adjust) {
+	return MenuShortcutMark(text, capacity, digit == MenuChoiceDigit(), adjust);
 }
 
 inline void MenuRenumberItem(wchar_t* text, size_t capacity, int number) {
@@ -63,10 +75,6 @@ constexpr const Item* MenuRowAt(const Item (&items)[N], int subpage, int digit) 
 
 inline const wchar_t* MenuOnOff(bool v) {
 	return v ? UiText(UiId::Text_10ffed01, L"【开】") : UiText(UiId::Text_d50b7932, L"【关】");
-}
-
-inline COLORREF MenuToggleRgb(bool v) {
-	return v ? RGB(50, 255, 50) : RGB(255, 50, 50);
 }
 
 inline bool MenuFontAdjustHeld() {

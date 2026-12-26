@@ -99,7 +99,7 @@ void CfFeedbackMenuPaint(Line line, Rule rule, Footer footerNav, PageNav pageNav
 	for (int i = begin; i < end; ++i) {
 		const int digit = i - begin + 1;
 		const CfFeedbackMenuItem& item = kCfFeedbackMenuItems[i];
-		COLORREF rowColor = cText;
+		MenuRowStyle rowColor = cText;
 		buf[0] = L'\0';
 		switch (item.action) {
 		case CfFeedbackMenuAction::Enabled:

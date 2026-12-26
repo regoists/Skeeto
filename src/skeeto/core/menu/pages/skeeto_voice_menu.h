@@ -41,11 +41,11 @@ void VoiceHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COL
 			UiText(UiId::Text_3b5bcc7a, L"自己按麦、队友按麦都会显示。原版同一套开麦状态，喇叭 + 玩家 ID，没有底框。"), MenuHintGap());
 		for (int i = MenuRowBegin(kVoiceHudMenuItems, g_menuSub); i < MenuRowEnd(kVoiceHudMenuItems, g_menuSub); ++i) {
 			const int digit = MenuRowDigit(i);
-			COLORREF rowColor = cText;
+			MenuRowStyle rowColor = cText;
 			switch (kVoiceHudMenuItems[i].action) {
 			case VoiceHudMenuAction::Toggle:
 				swprintf_s(buf, 192, UiText(UiId::Text_580cf7b3, L"[1] 显示开麦提示 HUD %s"), MenuOnOff(g_optVoiceHud));
-				rowColor = MenuToggleRgb(g_optVoiceHud);
+				rowColor = MenuToggleStyle(g_optVoiceHud);
 				break;
 			case VoiceHudMenuAction::AdjustScale:
 				swprintf_s(buf, 192, UiText(UiId::Text_21a3e2e2, L"[2] 整体 【%d%%】  `-`/`=`  字号 【%d】  Shift+`-`/`=`"),
@@ -85,11 +85,11 @@ void BwSelfHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, CO
 			UiText(UiId::BwSelfHudHint, L"    自己处于二倒黑白时显示裂心，恢复后消失；图标样式不影响队友提示。"), MenuHintGap());
 		for (int i = MenuRowBegin(kBwSelfHudMenuItems, g_menuSub); i < MenuRowEnd(kBwSelfHudMenuItems, g_menuSub); ++i) {
 			const int digit = MenuRowDigit(i);
-			COLORREF rowColor = cText;
+			MenuRowStyle rowColor = cText;
 			switch (kBwSelfHudMenuItems[i].action) {
 			case BwSelfHudMenuAction::Toggle:
 				swprintf_s(buf, 192, UiText(UiId::BwSelfHudToggle, L"[1] 显示自己二倒黑白提示 HUD %s"), MenuOnOff(g_optBwSelfHud));
-				rowColor = MenuToggleRgb(g_optBwSelfHud);
+				rowColor = MenuToggleStyle(g_optBwSelfHud);
 				break;
 			case BwSelfHudMenuAction::AdjustScale:
 				swprintf_s(buf, 192, UiText(UiId::BwSelfHudScale, L"[2] 整体 【%d%%】  `-`/`=`"), g_bwSelfHudScale);

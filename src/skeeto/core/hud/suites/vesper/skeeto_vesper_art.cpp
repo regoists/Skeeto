@@ -1,4 +1,5 @@
 #include "hud/suites/vesper/skeeto_vesper_suite.h"
+#include "hud/suites/common/skeeto_suite_voice_art.h"
 #include "hud/suites/common/skeeto_suite_plates.h"
 
 namespace hud_suite::vesper_suite {
@@ -143,8 +144,20 @@ unsigned sight(float x,float y) {
 	return (r<2.7f || d<1.05f) ? 0x151328 : 0;
 }
 }
+static void voice(Graphics& g, int phase) {
+	// Gilded central lozenge and hinged feather pairs.
+	radio::facet(g,0xffd484,{{15,0},{23,10},{15,22},{7,10}});
+	radio::facet(g,0x21183e,{{15,1},{22,10},{15,21},{8,10}});
+	for (int side : {-1,1}) {
+		const int tip=15+side*15, root=15+side*8;
+		radio::facet(g,0xffda93,{{root,8},{tip,phase ? 1 : 4},{tip-side*2,10},{root,12}});
+		radio::facet(g,phase ? 0x79f6ed : 0xada1fa,{{root,13},{tip-side*3,12},{root,17}});
+	}
+	radio::mic(g,15,0xfff6de);
+}
+
 const SuiteArt& Art() {
-	static constexpr SuiteArt art{sizes,_countof(sizes),marks,false,Panel,{30,90},190,0,
+	static constexpr SuiteArt art{voice,sizes,_countof(sizes),marks,false,Panel,{30,90},190,0,
 		L"Palatino Linotype",true,nullptr,7,7,false,false,dead,head,wing,platesForNight,enamel,
 		arc,edge,needle,sight,plates::panel<Panel>};
 	return art;

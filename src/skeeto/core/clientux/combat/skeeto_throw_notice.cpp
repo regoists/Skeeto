@@ -1,3 +1,4 @@
+#include "clientux/combat/skeeto_attack_attribution.h"
 #include "clientux/system/skeeto_bot_names.h"
 #include "hud/shared/skeeto_hud_finish.h"
 #include "clientux/combat/skeeto_throw_notice.h"
@@ -5,8 +6,6 @@
 
 #include "clientux/combat/skeeto_throw_notice_externs.h"
 #include "clientux/combat/skeeto_throw_voice.h"
-#include "clientux/combat/skeeto_si_health_bus_externs.h"
-#include "clientux/combat/skeeto_hit_feedback_runtime_externs.h"
 #include "hud/satellite/skeeto_notice_hud_externs.h"
 #include "shared/skeeto_recv_proxy.h"
 #include "bus/skeeto_proxy_bridge.h"

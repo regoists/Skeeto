@@ -4,9 +4,9 @@
 #include "platform/skeeto_workshop.h"
 
 #include "menu/shell/skeeto_menu_input_runtime.h"
+#include "menu/shell/skeeto_menu_discovery_runtime.h"
 #include "settings/skeeto_clientux_settings.h"
 
-extern void MenuShellInvalidateFont();
 extern void MenuShellLanguagePublish();
 extern bool g_needDefaultMenuBind;
 
@@ -25,7 +25,7 @@ bool MenuShellRootKey(int digit) {
 	if (!item) return false;
 	switch (item->action) {
 	case MenuRootAction::OpenSearch:
-		if (MenuShellDiscoveryRequest(true)) EngClientCmd("play buttons/button14"); return true;
+		if (MenuDiscoveryRequest(true)) EngClientCmd("play buttons/button14"); return true;
 	case MenuRootAction::OpenPage:
 		MenuNavigate(item->targetPage);
 		break;

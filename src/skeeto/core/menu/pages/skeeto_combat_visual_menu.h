@@ -100,8 +100,7 @@ void ExplosionFlashPaint(Line line, Rule rule, Footer footerNav, COLORREF cTitle
         wchar_t buf[128]{};
         swprintf_s(buf, UiText(item.id, item.text), g_sceneView.flash[item.source]);
         MenuRenumberItem(buf, _countof(buf), MenuRowDigit(i));
-        MenuChoiceLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
-        line(y, cText, buf);
+        line(y, MenuChoiceLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust), buf);
         y += MenuDesignLineH();
     }
     y = SurfWrapDesign(y, cHint, UiText(UiId::ExplosionFlashRange, L"选中后用 - / + 调节，每次 5%。100% 保留原版，0% 隐藏闪光。"), MenuHintGap());
@@ -130,7 +129,7 @@ void CombatVisualMenuPaint(Line line, Rule rule, Footer footerNav, PageNav pageN
 		const CombatVisualMenuItem* item = CombatVisualMenuItemAt(g_menuSub, digit);
 		if (!item) break;
 		wchar_t text[192]{};
-		COLORREF color = cText;
+		MenuRowStyle color = cText;
 		switch (item->action) {
 		case CombatVisualMenuAction::ToggleNoCorpseSi:
 			swprintf_s(text, _countof(text), UiText(item->labelId, item->labelFallback), onoff(g_optClientNoCorpseSi));
@@ -206,7 +205,7 @@ y = SurfWrapDesign(y, cHint, UiText(UiId::FreeCamBindHint,
 for (int digit = 1; digit <= kMenuItemsPerPage; ++digit) {
 	const FreeCamMenuItem* item = FreeCamMenuItemAt(g_menuSub, digit);
 	if (!item) break;
-	COLORREF color = cText;
+	MenuRowStyle color = cText;
 	buf[0] = 0;
 	switch (item->action) {
 	case FreeCamMenuAction::Toggle:
@@ -219,7 +218,7 @@ for (int digit = 1; digit <= kMenuItemsPerPage; ++digit) {
 		break;
 	case FreeCamMenuAction::Speed:
 		swprintf_s(buf, 192, UiText(item->id, item->text), skeeto_freecam::ClampSpeed(g_freeCamSpeed));
-		color = cAdjust;
+		color = {cAdjust, MenuRowStyle::Shortcut};
 		break;
 	case FreeCamMenuAction::Flip:
 		wcsncpy_s(buf, _countof(buf), UiText(item->id, item->text), _TRUNCATE);

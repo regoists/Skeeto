@@ -60,19 +60,19 @@ void SurfTextAt(unsigned long font,int x,int y,COLORREF c,const wchar_t*){
  assert(font==7&&x==16&&y==263&&c==RGB(255,56,56));++tipDraws;
 }
 
-struct Row { int y; COLORREF color; std::wstring text; };
+struct Row { int y; MenuRowStyle style; std::wstring text; };
 static std::vector<Row> Draw(int sub,bool dry=false){
  std::vector<Row> rows;
  g_menuSub=sub;g_menuLayoutDry=dry;
  footers=rules=notes=tipDraws=0;
  int footer=0;
  SoundVolumeMenuPaint(
-   [&](int y,COLORREF color,const wchar_t* text){rows.push_back({y,color,text});},
+   [&](int y,MenuRowStyle color,const wchar_t* text){rows.push_back({y,color,text});},
    [&]{if(!rows.empty())++rules;},
    [&]{++footer;++footers;},
    []{},11,12,13,14,15,
    [](bool enabled){return enabled ? L"TEST_ON" : L"TEST_OFF";},
-   [](bool enabled)->COLORREF{return enabled ? 99 : 98;});
+   MenuToggleStyle);
  if(g_menuPage==kMenuPageSoundVolume){
   assert(footer==1&&footers==1&&rules==1&&notes==1&&tipDraws==(dry?0:1));
  } else assert(rows.empty()&&footer==0&&rules==0);
@@ -88,9 +88,9 @@ int main(){
  assert(!SoundVolumeMenuKey(1)&&!SoundVolumeMenuAdjust(1)&&saves==0);
  g_menuPage=kMenuPageSoundVolume;
  auto first=Draw(0);
- assert(first.size()==10&&first[0].y==10&&first[0].color==11&&Contains(first[0],L"(1/3)"));
- assert(first[1].color==98&&Contains(first[1],L"TEST_OFF")&&Contains(first[2],L"1%"));
- assert(first[3].color==15&&Contains(first[3],L"[3]")&&Contains(first[3],L"20%"));
+ assert(first.size()==10&&first[0].y==10&&first[0].style.ink==11&&Contains(first[0],L"(1/3)"));
+ assert(first[1].style.kind==MenuRowStyle::Toggle&&!first[1].style.active&&Contains(first[1],L"TEST_OFF")&&Contains(first[2],L"1%"));
+ assert(first[3].style.kind==MenuRowStyle::Adjust&&!first[3].style.active&&Contains(first[3],L"[3]")&&Contains(first[3],L"20%"));
  assert(SoundVolumeMenuKey(1)&&g_optClientSoundVolume&&saves==1&&pushes==1);
  assert(SoundVolumeMenuKey(2)&&choice==2&&g_optClientSoundVolStep==1&&saves==1);
  assert(SoundVolumeMenuAdjust(1)&&g_optClientSoundVolStep==5&&saves==2);
@@ -98,13 +98,13 @@ int main(){
  assert(SoundVolumeMenuKey(3)&&g_soundVolumeMenuSel==0&&saves==2);
  assert(SoundVolumeMenuAdjust(-1)&&volumes[0]==15&&saves==3&&pushes==2&&clamps==1);
  first=Draw(0,true);
- assert(first[1].color==99&&Contains(first[1],L"TEST_ON")&&Contains(first[3],L"  <"));
+ assert(first[1].style.kind==MenuRowStyle::Toggle&&first[1].style.active&&Contains(first[1],L"TEST_ON")&&first[3].style.active&&Contains(first[3],L"  <"));
  assert(SoundVolumeMenuKey(3)&&volumes[0]==100&&saves==4&&pushes==3&&clamps==2);
  const auto second=Draw(1);
  assert(second.size()==10&&Contains(second[0],L"(2/3)")&&Contains(second[1],L"27%"));
  const auto third=Draw(2);
  assert(third.size()==7&&Contains(third[0],L"(3/3)")&&Contains(third[1],L"36%"));
- assert(Contains(third[2],L"TEST_OFF")&&third[2].color==12);
+ assert(Contains(third[2],L"TEST_OFF")&&third[2].style.ink==12);
  assert(Contains(third[3],L"61%")&&Contains(third[4],L"62%")&&Contains(third[5],L"63%")&&Contains(third[6],L"64%"));
  assert(SoundVolumeMenuKey(5)&&g_soundVolumeAuxSel==2&&g_soundVolumeMenuSel==-1);
  assert(SoundVolumeMenuAdjust(1)&&safe==68&&saves==5);

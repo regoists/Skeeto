@@ -19,8 +19,13 @@ constexpr SuiteKeys kSuiteKeys[] = {
 static_assert(_countof(kSuiteKeys) == int(HudSuite::Count)-1);
 }
 static constexpr int kAnnouncement = 1 << HudPartAnnouncement;
-static constexpr int kReticle = 1 << HudPartReticle;
-static constexpr int kSelfOnly = 1 << HudPartSelfOnly;
+// Each independent component owns one key outside the original *_parts mask.
+// Save, load and ownership enumeration all consume the same list.
+static constexpr struct { const char* suffix; int bit; } kPartKeys[] = {
+	{"_self_only", 1 << HudPartSelfOnly},
+	{"_crosshair", 1 << HudPartReticle},
+	{"_voice", 1 << HudPartVoice},
+};
 int g_hudNudgeStep = 1;
 bool g_optHudResolutionScale = false;
 bool g_optHudSteamAvatars = false;
@@ -41,7 +46,8 @@ static void HudGateSuiteSave(FILE* f) {
 		fprintf(f,"%s=%d\n%s_parts=%d\n",k.key,g_hudSuite == k.suite ? 1 : 0,
 			k.key,mask & kHudSuitePartsAll & ~(k.separateAnnouncement ? kAnnouncement : 0));
 		if (k.separateAnnouncement) fprintf(f,"%s_announcement=%d\n",k.key,(mask & kAnnouncement) != 0);
-		fprintf(f,"%s_self_only=%d\n%s_crosshair=%d\n",k.key,(mask & kSelfOnly) != 0,k.key,(mask & kReticle) != 0);
+		for (const auto& part : kPartKeys)
+			fprintf(f,"%s%s=%d\n",k.key,part.suffix,(mask & part.bit) != 0);
 	}
 }
 
@@ -73,10 +79,6 @@ static bool HudSuiteSettingsLoad(const SuiteKeys& k, const char* suffix, const c
 			if (v) g_hudSuite = k.suite;
 			else if (g_hudSuite == k.suite) g_hudSuite = HudSuite::Off;
 		}
-	} else if (!_stricmp(suffix, "_self_only")) {
-		if (parsed()) toggle(kSelfOnly);
-	} else if (!_stricmp(suffix, "_crosshair")) {
-		if (parsed()) toggle(kReticle);
 	} else if (!_stricmp(suffix, "_parts")) {
 		const int kept = k.separateAnnouncement ? kAnnouncement : 0;
 		if (parsed()) options.mask = (options.mask & (kept | ~kHudSuitePartsAll)) | (v & kHudSuitePartsAll & ~kept);
@@ -86,7 +88,14 @@ static bool HudSuiteSettingsLoad(const SuiteKeys& k, const char* suffix, const c
 		if (parsed()) options.siCount = v != 0;
 	} else if (!_stricmp(suffix, "_mission")) {
 		if (parsed()) options.mission = v != 0;
-	} else return false;
+	} else {
+		for (const auto& part : kPartKeys) {
+			if (_stricmp(suffix, part.suffix)) continue;
+			if (parsed()) toggle(part.bit);
+			return true;
+		}
+		return false;
+	}
 	return true;
 }
 
@@ -106,10 +115,14 @@ static void HudGateSettingsLoad(const char* key, const char* value) {
 
 static void HudGateClaims(void* ctx, SkeetoSettingsVisitFn visit) {
 	static const char* const suffixes[] = {
-		"", "_parts", "_self_only", "_crosshair", "_si_count", "_mission", "_announcement"
+		"", "_parts", "_si_count", "_mission", "_announcement"
 	};
 	char key[48]{};
 	for (const auto& suite : kSuiteKeys) {
+		for (const auto& part : kPartKeys) {
+			snprintf(key, sizeof(key), "%s%s", suite.key, part.suffix);
+			visit(ctx, key);
+		}
 		for (const char* suffix : suffixes) {
 			if (suffix[0] && !strcmp(suffix, "_announcement") && !suite.separateAnnouncement) continue;
 			snprintf(key, sizeof(key), "%s%s", suite.key, suffix);

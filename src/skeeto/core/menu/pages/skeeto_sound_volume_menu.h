@@ -177,11 +177,11 @@ bool SoundVolumeMenuAdjust(int direction);
 // Non-owning adaptation of the shell's paint callbacks, valid for one draw.
 struct SoundVolumePaintCallbacks {
 	void* context;
-	void (*line)(void*, int, COLORREF, const wchar_t*);
+	void (*line)(void*, int, MenuRowStyle, const wchar_t*);
 	void (*rule)(void*);
 	void (*footer)(void*);
 	const wchar_t* (*onoff)(bool);
-	COLORREF (*color)(bool);
+	MenuRowStyle (*color)(bool);
 };
 void SoundVolumeMenuPaintPage(const SoundVolumePaintCallbacks& paint,
 	COLORREF cTitle, COLORREF cText, COLORREF cHint, COLORREF cAdjust);
@@ -193,7 +193,7 @@ void SoundVolumeMenuPaint(Line line, Rule rule, Footer footer, PageNav,
 	struct Scope { Line& line; Rule& rule; Footer& footer; } scope{line, rule, footer};
 	SoundVolumeMenuPaintPage({
 		&scope,
-		[](void* ctx, int y, COLORREF rgb, const wchar_t* text) { static_cast<Scope*>(ctx)->line(y, rgb, text); },
+		[](void* ctx, int y, MenuRowStyle row, const wchar_t* text) { static_cast<Scope*>(ctx)->line(y, row, text); },
 		[](void* ctx) { static_cast<Scope*>(ctx)->rule(); },
 		[](void* ctx) { static_cast<Scope*>(ctx)->footer(); },
 		onoff,

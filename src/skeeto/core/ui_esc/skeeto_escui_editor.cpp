@@ -1,4 +1,5 @@
 #include "ui_esc/skeeto_escui_editor.h"
+#include "ui_esc/skeeto_escui_controls.h"
 #include "ui_esc/skeeto_esc_skin.h"
 #include "ui_esc/skeeto_esc_type.h"
 #include "settings/skeeto_escmenu_settings.h"
@@ -15,13 +16,13 @@
 #include "bus/helpers/skeeto_memread.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "shared/skeeto_ui_text.h"
+#include "shared/skeeto_ui_keys.h"
 #include "platform/skeeto_vgui_panel.h"
 #include "view/skeeto_xhair_style.h"
 
 static bool g_optEscMenuUi = false;
 static skesc::Layout g_escUiLayout{},g_escUiDraft{},g_escUiIoLayout{};
 static bool g_escUiEditing=false,g_escUiEditRequested=false,g_escUiTextDirty=true,g_escUiDraftAvailable=false;
-static constexpr int kEscThemeFirst=922;
 static int g_escUiDraftTheme=-1;
 static std::atomic_int g_escUiRequest{0}; // Console -> Paint: 1 on, 2 off, 3 native for this opening.
 static std::atomic_int g_escUiServerMax{0};
@@ -63,7 +64,8 @@ static void EscUiRefreshMapWanted(){
 }
 enum class EscUiRoute { Custom,Native,Suspended };
 static EscUiRoute g_escUiRoute=EscUiRoute::Custom;
-static bool g_escUiSeed=true,g_escUiKeys[8]{};
+static bool g_escUiSeed=true;
+static UiMenuKeys g_escUiKeys;
 static int g_escUiPressed=-1,g_escUiFocus=0,g_escUiWidth=0,g_escUiHeight=0;
 static DWORD g_escUiSearchAt=0;
 static const char* g_escUiGate="disabled";
@@ -78,8 +80,8 @@ static MainUiTextRequest g_escUiTextRequest=0;
 static int g_escUiSliderDrag=-1,g_escUiPick=0,g_escUiPickPage=0;
 static int g_escUiFlyout=-1,g_escUiFlyoutPage=0;
 static wchar_t g_escUiCvarFields[4][64]{};
-static int g_escUiDragX=0,g_escUiDragY=0;
-static bool g_escUiResize=false,g_escUiConfirmProfile=false,g_escUiConfirmCurrent=false;
+static EscUiDrag g_escDrag;
+static bool g_escUiConfirmProfile=false,g_escUiConfirmCurrent=false;
 static skesc::Typography g_escType;
 const wchar_t* EscUiConfigDirectory(){return g_escUiDirectory;}
 EscUiAppearance EscUiSetupAppearance(){
@@ -385,7 +387,6 @@ static void EscUiActivate(int action) {
     }__except(EXCEPTION_EXECUTE_HANDLER){g_escUiFault=true;EscUiRestore();g_escUiGate="native-command-fault";}
 }
 static bool g_escUiMulti[skesc::kMaxItems]{},g_escUiSnap=true;
-static int g_escUiGuideX=-1,g_escUiGuideY=-1;
 static void EscUiSelectOne(int index){std::fill(g_escUiMulti,g_escUiMulti+skesc::kMaxItems,false);g_escUiMulti[index]=true;}
 // Paint-owned UI; the existing
 // text service supplies a short-lived IME dialog. No file IO or entity work here.
@@ -488,37 +489,6 @@ static void EscUiSliderSet(int index,float fraction,int direction=0,bool final=f
     }else{char command[128]{};snprintf(command,sizeof(command),"%s %.9g",spec.name,double(value));EngClientCmd(command);}
     c.sent=true;c.lastSent=c.value=value;c.sendAt=c.readAt=now;swprintf_s(c.number,L"%.4g",double(value));
 }
-enum class EscUiEditAction{Apply,Cancel,Next,TextZh,TextEn,Action,Parameter,Parent,Enter,Visible,Color,Background,Opacity,Accent,Font,Back,Front,Duplicate,Delete,AddButton,AddText,AddMenu,Defaults,Profile,SaveProfile,LoadProfile,OpenProfiles};
-struct EscUiEditItem{UiId id;const wchar_t* chinese;EscUiEditAction action;};
-static constexpr EscUiEditItem kEscUiEditItems[]={
-    {UiId::EscEdApply,L"应用并保存",EscUiEditAction::Apply},
-    {UiId::EscEdCancel,L"取消草稿",EscUiEditAction::Cancel},
-    {UiId::EscEdNext,L"元素 %d / %d：打开元素列表",EscUiEditAction::Next},
-    {UiId::EscEdZh,L"编辑中文文字",EscUiEditAction::TextZh},
-    {UiId::EscEdEn,L"Edit English text",EscUiEditAction::TextEn},
-    {UiId::EscEdAction,L"动作：%s",EscUiEditAction::Action},
-    {UiId::EscEdParameter,L"编辑动作参数",EscUiEditAction::Parameter},
-    {UiId::EscEdParent,L"所属菜单：%s",EscUiEditAction::Parent},
-    {UiId::EscEdEnter,L"进入这个子菜单编辑",EscUiEditAction::Enter},
-    {UiId::EscEdVisible,L"显示：%s",EscUiEditAction::Visible},
-    {UiId::EscEdColor,L"文字颜色：%s",EscUiEditAction::Color},
-    {UiId::EscEdBackground,L"按钮底色 / 统一配色 / 透明度",EscUiEditAction::Background},
-    {UiId::EscEdItemOpacity,L"按钮背景透明度：%s",EscUiEditAction::Opacity},
-    {UiId::EscEdAccent,L"悬停边框颜色：%s",EscUiEditAction::Accent},
-    {UiId::EscEdFont,L"字号类型：%s",EscUiEditAction::Font},
-    {UiId::EscEdBack,L"下移一层 / 导航前移",EscUiEditAction::Back},
-    {UiId::EscEdFront,L"上移一层 / 导航后移",EscUiEditAction::Front},
-    {UiId::EscEdDuplicate,L"复制元素及子项",EscUiEditAction::Duplicate},
-    {UiId::EscEdDelete,L"删除元素及全部子项",EscUiEditAction::Delete},
-    {UiId::EscEdAddButton,L"添加按钮",EscUiEditAction::AddButton},
-    {UiId::EscEdAddText,L"添加文字",EscUiEditAction::AddText},
-    {UiId::EscEdAddMenu,L"添加飞出子菜单",EscUiEditAction::AddMenu},
-    {UiId::EscEdDefaults,L"草稿恢复默认布局",EscUiEditAction::Defaults},
-    {UiId::EscEdProfile,L"方案槽位：%d / 8",EscUiEditAction::Profile},
-    {UiId::EscEdSaveProfile,L"保存草稿到方案槽位",EscUiEditAction::SaveProfile},
-    {UiId::EscEdLoadProfile,L"从方案槽位载入草稿",EscUiEditAction::LoadProfile},
-    {UiId::EscEdOpenProfiles,L"打开方案文件夹",EscUiEditAction::OpenProfiles},
-};
 static void EscUiRevealSelected(){
     g_escUiFlyout=g_escUiDraft.items[g_escUiSelected].parent;
     g_escUiFlyoutPage=g_escUiFlyout<0?0:skesc::PageFor(g_escUiDraft,g_escUiSelected,true);
@@ -545,7 +515,7 @@ static void EscUiTextStart(int field){
     if(g_escUiTextRequest){g_escUiTextIndex=g_escUiSelected;g_escUiTextLanguage=field;}
     else g_escUiStatus=EscUiStatus::Busy;
 }
-static void EscUiPickOpen(int kind){g_escUiPick=kind;g_escUiPickPage=kind==1?g_escUiSelected/16:0;g_escUiDrag=g_escUiSliderDrag=-1;}
+static void EscUiPickOpen(int kind){g_escUiPick=kind;g_escUiPickPage=kind==1?g_escUiSelected/kEscPickerSize:0;g_escUiDrag=g_escUiSliderDrag=-1;}
 static void EscUiEditorAction(EscUiEditAction action){
     if(action==EscUiEditAction::Cancel){EscUiAbortEditor(true);return;}
     if(g_escUiIoBusy){g_escUiStatus=EscUiStatus::Busy;return;}
@@ -606,9 +576,9 @@ static void EscUiPickerChoose(int action){
     if(action==2000){EscUiCancelText();g_escUiPick=0;return;}
     if(g_escUiIoBusy)return;
     if(action==2001){g_escUiPickPage=std::max(0,g_escUiPickPage-1);return;}
-    if(action==2002){g_escUiPickPage=std::min((EscUiPickCount()-1)/16,g_escUiPickPage+1);return;}
-    if(action<1000||action>=1016)return;
-    const int selected=action-1000+g_escUiPickPage*16;auto& b=g_escUiDraft.items[g_escUiSelected];
+    if(action==2002){g_escUiPickPage=std::min((EscUiPickCount()-1)/kEscPickerSize,g_escUiPickPage+1);return;}
+    if(action<1000||action>=1000+kEscPickerSize)return;
+    const int selected=action-1000+g_escUiPickPage*kEscPickerSize;auto& b=g_escUiDraft.items[g_escUiSelected];
     EscUiCancelText();g_escUiConfirmCurrent=g_escUiConfirmProfile=false;
     if(g_escUiPick==12){
         g_escUiStatus=skescgeo::Arrange(g_escUiDraft,g_escUiMulti,g_escUiSelected,selected)?EscUiStatus::Ready:EscUiStatus::ArrangeError;
@@ -677,346 +647,334 @@ void EscUiAfterPaint(int mode){
     SurfDrawingLease drawing;if(!drawing.ready)return;
     auto& l=g_escUiEditing?g_escUiDraft:g_escUiLayout;
     const int theme=g_escUiEditing&&g_escUiDraftTheme>=0?g_escUiDraftTheme:EscUiTheme();
-    const float scale=std::fmin(g_escUiWidth/1920.f,g_escUiHeight/1080.f);
-    const float canvas=g_escUiEditing?scale*.64f:scale;
-    auto U=[=](int x){return(int)(x*scale+.5f);};auto C=[=](int x){return(int)(x*canvas+.5f);};
-    const int ox=(g_escUiWidth-U(1920))/2,oy=(g_escUiHeight-U(1080))/2;
-    const int cx=ox,cy=oy+(U(1080)-C(1080))/2;
-    if(!g_escType.Ensure(l,canvas,scale,g_escUiTextDirty)){EscUiRestore();g_escUiGate="font-unavailable";return;}
+    EscUiFrame frame(l,g_escUiEditing,theme,g_escUiWidth,g_escUiHeight);
+    if(!g_escType.Ensure(l,frame.canvas,frame.scale,g_escUiTextDirty)){EscUiRestore();g_escUiGate="font-unavailable";return;}
     static bool english=false;bool language=g_uiEnglish.load(std::memory_order_relaxed);
     if(language!=english){english=language;g_escUiTextDirty=true;}
     if(g_escUiEditing)EscUiTakeEditorText();
-    POINT pos{};RECT client{};int mx=-1,my=-1,ux=-1,uy=-1;
+    frame.Interact();
+}
+
+void EscUiFrame::Interact(){
+    POINT pos{};RECT client{};
     if(GetCursorPos(&pos)&&ScreenToClient(g_gameHwnd,&pos)&&GetClientRect(g_gameHwnd,&client)&&client.right>0&&client.bottom>0){
         const int px=MulDiv(pos.x,g_escUiWidth,client.right),py=MulDiv(pos.y,g_escUiHeight,client.bottom);
-        mx=(int)((px-cx)/canvas);my=(int)((py-cy)/canvas);ux=(int)((px-ox)/scale);uy=(int)((py-oy)/scale);
+        Cursor(px,py);
     }
     static bool mouseMode=true;static int lastMx=-1,lastMy=-1,lastHover=-1;
     if(g_escUiSeed){mouseMode=true;lastHover=-1;}
     if(mx!=lastMx||my!=lastMy)mouseMode=true;
     lastMx=mx;lastMy=my;
-    int view[skesc::kMaxItems]{},count=skesc::View(l,g_escUiFlyout,g_escUiFlyoutPage,g_escUiEditing,view);
-    if(g_escUiEditing){
+    Collect(g_escUiFlyout,g_escUiFlyoutPage);
+    if(editing){
         bool shown[skesc::kMaxItems]{};for(int n=0;n<count;++n)shown[view[n]]=true;
         if(count&&!shown[g_escUiSelected]){g_escUiSelected=view[0];EscUiSelectOne(g_escUiSelected);}
         if(g_escUiSeed||!g_escUiMulti[g_escUiSelected])EscUiSelectOne(g_escUiSelected);
         for(int i=0;i<l.count;++i)if(!shown[i])g_escUiMulti[i]=false;
     }
-    const int childCount=count;
-    if(!g_escUiEditing&&g_escUiFlyout>=0)for(int i=0;i<l.count;++i){const auto& b=l.items[i];
-        if(b.parent>=0||!b.visible)continue;
-        // Keep the other rail usable, but never draw or hit a root underneath
-        // a child or its navigation. <=128 roots x 8 displayed children.
-        bool overlap=b.x+b.w>1408&&b.x<1888&&b.y+b.h>88&&b.y<1012;
-        for(int n=0;n<childCount&&!overlap;++n){const auto& c=l.items[view[n]];
-            overlap=b.x<c.x+c.w&&b.x+b.w>c.x&&b.y<c.y+c.h&&b.y+b.h>c.y;
-        }
-        if(!overlap)view[count++]=i;
+    if(editing&&g_escUiPick)Picker(g_escUiPick,g_escUiPickPage,EscUiPickCount());
+    else{
+        const bool resume=!editing&&theme&&!g_escUiExtraPanel&&g_escUiFlyout<0&&skesc::skin::ResumeFits(l);
+        Panel(g_escUiFlyout>=0,resume,!editing&&g_escUiExtraPanel);
     }
-    const int pages=g_escUiFlyout<0?1:std::max(1,(skesc::Children(l,g_escUiFlyout,g_escUiEditing)+skesc::kPageItems-1)/skesc::kPageItems);
-    struct Hit{int x,y,w,h,id;};Hit controls[48]{};int controlCount=0;
-    auto button=[&](int x,int y,int w,int h,int id){controls[controlCount++]={x,y,w,h,id};};
-    auto canvasButton=[&](int x,int y,int w,int h,int id){const float ratio=canvas/scale;button((int)(x*ratio),(int)((cy-oy)/scale+y*ratio),(int)(w*ratio),(int)(h*ratio),id);};
-    int hit=-1;
-    for(int n=count-1;n>=0;--n){int i=view[n];const auto& b=l.items[i];if(!g_escUiEditing&&!b.action)continue;
-        if(mx>=b.x&&mx<b.x+b.w&&my>=b.y&&my<b.y+b.h){hit=i;break;}}
-    if(g_escUiEditing&&g_escUiPick){
-        hit=-1;button(1030,156,170,44,2000);int choices=EscUiPickCount();
-        if(g_escUiPick==11)button(396,352,680,52,912);
-        for(int i=0;i<16&&g_escUiPickPage*16+i<choices;++i)button(160+(i/8)*520,234+(i%8)*76,500,62,1000+i);
-        if(choices>16){button(160,880,240,48,2001);button(420,880,240,48,2002);}
-    }else{
-        if(g_escUiEditing){
-            button(32,32,340,40,920);button(388,32,320,40,921);
-            constexpr int pitch=1056/kEscUiThemeCount;
-            for(int i=0;i<kEscUiThemeCount;++i)button(184+i*pitch,96,pitch-12,52,kEscThemeFirst+i);
-        }
-        if(g_escUiEditing){if(ux>=1280)hit=-1;for(int i=0;i<(int)_countof(kEscUiEditItems);++i){
-            int y=118+i*32;
-            if(kEscUiEditItems[i].action==EscUiEditAction::Opacity){button(1536,y,240,30,910);button(1790,y,110,30,911);}
-            else button(1300,y,600,30,300+i);
-        }}
-        else {
-            button(1548,32,340,40,900);
-            if(theme&&!g_escUiExtraPanel&&g_escUiFlyout<0&&skesc::skin::ResumeFits(l)){
-                const auto& r=skesc::skin::resumeBox;
-                button(r.x,r.y,r.w,r.h,901);
-            }
-        }
-        if(g_escUiFlyout>=0){
-            canvasButton(1416,96,224,44,902);canvasButton(1664,96,224,44,903);
-            if(pages>1){canvasButton(1416,960,176,44,904);canvasButton(1712,960,176,44,905);}
-        }
-    }
-    if(!g_escUiEditing&&g_escUiExtraPanel){
-        hit=-1;
-        for(int i=0;i<8;++i)button(460+(i%2)*500,230+(i/2)*112,480,88,2100+i);
-        button(460,730,480,58,2108);button(960,730,480,58,2109);
-        button(460,808,480,58,2110);button(960,808,480,58,2111);
-    }
-    for(int i=controlCount-1;i>=0;--i){const auto& c=controls[i];if(ux>=c.x&&ux<c.x+c.w&&uy>=c.y&&uy<c.y+c.h){hit=c.id;break;}}
-    const int keys[]={VK_LBUTTON,VK_UP,VK_DOWN,VK_TAB,VK_RETURN,VK_LEFT,VK_RIGHT,VK_BACK};bool down[8]{};
-    for(int i=0;i<8;++i)down[i]=(GetAsyncKeyState(keys[i])&0x8000)!=0;
-    bool focusInView=false;
-    for(int n=0;n<count;++n)if(view[n]==g_escUiFocus&&l.items[view[n]].action)focusInView=true;
-    if(!focusInView){g_escUiFocus=-1;for(int n=0;n<count;++n)if(l.items[view[n]].action){g_escUiFocus=view[n];break;}}
-    if(!g_escUiEditing&&!g_escUiExtraPanel)for(int n=0;n<count;++n){int i=view[n];if(skesc::IsSlider(l.items[i].action))EscUiSliderRead(i,l.items[i],g_escUiTextDirty);}
+    hit=HitTest(editing?g_escUiPick!=0:g_escUiExtraPanel!=0,g_escUiIoBusy);
+    auto keys=g_escUiKeys;
+    keys.PollAsync(VK_BACK);
+    g_escUiFocus=Focus(g_escUiFocus);
+    if(!editing&&!g_escUiExtraPanel)for(int n=0;n<count;++n){int i=view[n];if(skesc::IsSlider(l.items[i].action))EscUiSliderRead(i,l.items[i],g_escUiTextDirty);}
     const int oldFocus=g_escUiFocus;
     int action=-1;
     if(!g_escUiSeed){
-        if(down[0]&&!g_escUiKeys[0]){
+        if(keys.click.pressed){
             mouseMode=true;if(hit>=0)EscUiSound(true);
             g_escUiPressed=hit;
-            if(g_escUiEditing&&!g_escUiPick&&hit>=0&&hit<l.count&&!(g_escUiIoBusy&&g_escUiIoKind==3)){
-                EscUiCancelText();
-                if(GetAsyncKeyState(VK_CONTROL)&0x8000){
-                    if(g_escUiMulti[hit]&&skescgeo::Count(l,g_escUiMulti)>1){g_escUiMulti[hit]=false;if(g_escUiSelected==hit)for(int n=0;n<count;++n)if(g_escUiMulti[view[n]]){g_escUiSelected=view[n];break;}}
-                    else{g_escUiMulti[hit]=true;g_escUiSelected=hit;}
-                    g_escUiDrag=-1;
-                }else{
-                if(!g_escUiMulti[hit])EscUiSelectOne(hit);g_escUiSelected=hit;auto& b=l.items[hit];g_escUiDrag=hit;
-                g_escUiResize=mx>=b.x+b.w-16&&my>=b.y+b.h-16;
-                g_escUiDragX=g_escUiResize?b.w-mx+b.x:mx-b.x;g_escUiDragY=g_escUiResize?b.h-my+b.y:my-b.y;
-                }
-            }else if(g_escUiEditing&&!g_escUiIoBusy&&(hit==910||hit==912)){EscUiCancelText();g_escUiSliderDrag=hit;}
-            else if(!g_escUiEditing&&hit>=0&&hit<l.count&&skesc::IsSlider(l.items[hit].action)&&g_escUiSliders[hit].writable){g_escUiSliderDrag=hit;g_escUiFocus=hit;}
+            Press();
         }
-        g_escUiGuideX=g_escUiGuideY=-1;
-        if(g_escUiEditing&&down[0]&&g_escUiDrag>=0){auto& b=l.items[g_escUiDrag];int oldX=b.x,oldY=b.y,oldW=b.w,oldH=b.h;
-            if(g_escUiResize){b.w=mx-b.x+g_escUiDragX;b.h=my-b.y+g_escUiDragY;}else{b.x=mx-g_escUiDragX;b.y=my-g_escUiDragY;}
-            skesc::ClampItem(l,g_escUiDrag);
-            skescgeo::Snap snap{};
-            if(g_escUiSnap&&!(GetAsyncKeyState(VK_MENU)&0x8000)&&(b.x!=oldX||b.y!=oldY||b.w!=oldW||b.h!=oldH)){
-                snap=skescgeo::Align(l,g_escUiDrag,g_escUiMulti,view,count,g_escUiResize);
-                if(g_escUiResize){b.w+=snap.dx;b.h+=snap.dy;}else{b.x+=snap.dx;b.y+=snap.dy;}
-            }
-            if(g_escUiResize)skesc::ClampItem(l,g_escUiDrag);
-            else{int dx=b.x-oldX,dy=b.y-oldY;b.x=oldX;b.y=oldY;skescgeo::Move(l,g_escUiMulti,dx,dy);}
-            if(snap.x>=0&&(b.x==snap.x||b.x+b.w/2==snap.x||b.x+b.w==snap.x))g_escUiGuideX=snap.x;
-            if(snap.y>=0&&(b.y==snap.y||b.y+b.h/2==snap.y||b.y+b.h==snap.y))g_escUiGuideY=snap.y;
+        Drag(keys.click.held);
+        if(keys.click.released){
+            if(hit>=0&&hit==g_escUiPressed)action=hit;
+            g_escUiPressed=g_escUiDrag=-1;
         }
-        if(g_escUiEditing&&(g_escUiSliderDrag==910||g_escUiSliderDrag==912)){
-            const bool global=g_escUiSliderDrag==912;
-            int percent=std::max(0,std::min(100,(ux-(global?396:1536))*100/(global?680:240)));
-            (global?l.opacity:l.items[g_escUiSelected].opacity)=100-percent;
-            if(!down[0]){g_escUiSliderDrag=-1;g_escUiPressed=-1;}
-        }
-        if(!g_escUiEditing&&g_escUiSliderDrag>=0){const auto& b=l.items[g_escUiSliderDrag];
-            EscUiSliderSet(g_escUiSliderDrag,float(mx-b.x-18)/std::max(1,b.w-36),0,!down[0]);
-            if(!down[0]){g_escUiSliderDrag=-1;g_escUiPressed=-1;}
-        }
-        if(!down[0]&&g_escUiKeys[0]){if(hit>=0&&hit==g_escUiPressed)action=hit;g_escUiPressed=g_escUiDrag=-1;}
-        if(down[7]&&!g_escUiKeys[7]&&g_escUiFlyout>=0&&!g_escUiPick)action=902;
-        if(!g_escUiEditing&&!g_escUiExtraPanel){
-            if(down[4]&&!g_escUiKeys[4]){
+        if(keys.back.pressed&&g_escUiFlyout>=0&&!g_escUiPick)action=902;
+        if(!editing&&!g_escUiExtraPanel){
+            if(keys.enter.pressed){
                 if(mouseMode&&hit>=0&&hit<l.count&&l.items[hit].action)g_escUiFocus=hit;
                 mouseMode=false;EscUiSound(true);
             }
-            if(down[7]&&!g_escUiKeys[7])EscUiSound(true);
-            if((down[5]&&!g_escUiKeys[5])||(down[6]&&!g_escUiKeys[6]))mouseMode=false;
-            if((down[1]&&!g_escUiKeys[1])||(down[2]&&!g_escUiKeys[2])||(down[3]&&!g_escUiKeys[3])){
+            if(keys.back.pressed)EscUiSound(true);
+            if(keys.left.pressed||keys.right.pressed)mouseMode=false;
+            if(keys.up.pressed||keys.down.pressed||keys.tab.pressed){
                 mouseMode=false;
-                int direction=down[1]||(down[3]&&(GetAsyncKeyState(VK_SHIFT)&0x8000))?-1:1,at=0;
-                for(int n=0;n<count;++n)if(view[n]==g_escUiFocus)at=n;
-                for(int n=0;n<count;++n){at=(at+direction+count)%count;if(l.items[view[at]].action){g_escUiFocus=view[at];break;}}
+                int direction=keys.up.held||(keys.tab.held&&(GetAsyncKeyState(VK_SHIFT)&0x8000))?-1:1;
+                g_escUiFocus=StepFocus(g_escUiFocus,direction);
             }
             if(g_escUiFocus>=0&&skesc::IsSlider(l.items[g_escUiFocus].action)){
-                if((down[5]&&!g_escUiKeys[5])||(down[6]&&!g_escUiKeys[6]))EscUiSliderSet(g_escUiFocus,0,down[5]?-1:1,true);
-            }else if(down[4]&&!g_escUiKeys[4])action=g_escUiFocus;
-        }else if(g_escUiEditing&&!g_escUiPick){
-            static DWORD repeatAt=0;bool edge=(down[1]&&!g_escUiKeys[1])||(down[2]&&!g_escUiKeys[2])||(down[5]&&!g_escUiKeys[5])||(down[6]&&!g_escUiKeys[6]);DWORD now=GetTickCount();
-            if((down[1]||down[2]||down[5]||down[6])&&!(g_escUiIoBusy&&g_escUiIoKind==3)&&(edge||(LONG)(now-repeatAt)>=0)){
-                int step=(GetAsyncKeyState(VK_SHIFT)&0x8000)?10:1;skescgeo::Move(l,g_escUiMulti,(int(down[6])-int(down[5]))*step,(int(down[2])-int(down[1]))*step);repeatAt=now+80u;
+                if(keys.left.pressed||keys.right.pressed)EscUiSliderSet(g_escUiFocus,0,keys.left.held?-1:1,true);
+            }else if(keys.enter.pressed)action=g_escUiFocus;
+        }else if(editing&&!g_escUiPick){
+            static DWORD repeatAt=0;
+            const bool edge=keys.up.pressed||keys.down.pressed||keys.left.pressed||keys.right.pressed;
+            const DWORD now=GetTickCount();
+            if((keys.up.held||keys.down.held||keys.left.held||keys.right.held)&&!(g_escUiIoBusy&&g_escUiIoKind==3)&&(edge||(LONG)(now-repeatAt)>=0)){
+                const int step=(GetAsyncKeyState(VK_SHIFT)&0x8000)?10:1;
+                skescgeo::Move(l,g_escUiMulti,(int(keys.right.held)-int(keys.left.held))*step,
+                               (int(keys.down.held)-int(keys.up.held))*step);
+                repeatAt=now+80u;
             }
         }
-    }
-    if(!g_escUiSeed){
         if(mouseMode&&hit>=0&&hit!=lastHover)EscUiSound(false);
         else if(!mouseMode&&g_escUiFocus!=oldFocus)EscUiSound(false);
     }
     lastHover=hit;
     const bool opening=g_escUiSeed;
-    memcpy(g_escUiKeys,down,sizeof(down));g_escUiSeed=false;
-    if(action>=0){
-        if(!g_escUiEditing&&action>=2100&&action<=2111){EscUiPresetAction(action);return;}
-        const int oldPick=g_escUiPick,oldFlyout=g_escUiFlyout;
-        if(!g_escUiPick&&action>=902&&action<=905){
-            if(action==902||action==903){EscUiNavigate(l,action==903);EscUiSelectOne(g_escUiSelected);}
-            else{g_escUiFlyoutPage=std::max(0,std::min(pages-1,g_escUiFlyoutPage+(action==904?-1:1)));g_escUiFocus=-1;g_escUiTextDirty=true;}
-            return;
+    g_escUiKeys=keys;g_escUiSeed=false;
+    if(action>=0&&Dispatch(action))return;
+    Draw(opening,mouseMode?hit:g_escUiFocus,keys.click.held);
+}
+
+void EscUiFrame::Press(){
+    if(editing&&!g_escUiPick&&hit>=0&&hit<l.count&&!(g_escUiIoBusy&&g_escUiIoKind==3)){
+        EscUiCancelText();
+        if(GetAsyncKeyState(VK_CONTROL)&0x8000){
+            if(g_escUiMulti[hit]&&skescgeo::Count(l,g_escUiMulti)>1){g_escUiMulti[hit]=false;if(g_escUiSelected==hit)for(int n=0;n<count;++n)if(g_escUiMulti[view[n]]){g_escUiSelected=view[n];break;}}
+            else{g_escUiMulti[hit]=true;g_escUiSelected=hit;}
+            g_escUiDrag=-1;
+        }else{
+            if(!g_escUiMulti[hit])EscUiSelectOne(hit);
+            g_escUiSelected=g_escUiDrag=hit;
+            g_escDrag.Start(*this,hit);
         }
-        if(g_escUiEditing){
-            if(action==920){if(!g_escUiIoBusy)EscUiPickOpen(12);return;}
-            if(action==921){g_escUiSnap=!g_escUiSnap;return;}
-            if(action>=kEscThemeFirst&&action<kEscThemeFirst+kEscUiThemeCount){
-                g_escUiDraftTheme=action-kEscThemeFirst;
-                g_escUiConfirmProfile=g_escUiConfirmCurrent=false;
-                return;
-            }
-            if(action==911){if(!g_escUiIoBusy)l.items[g_escUiSelected].opacity=-1;}
-            else if(oldPick)EscUiPickerChoose(action);else if(action>=300)EscUiEditorAction(kEscUiEditItems[action-300].action);
-            // Controls/view were built before this action. A page flip, erase,
-            // load or picker change invalidates that frame's indices. Rebuild
-            // on the next Paint rather than render old controls with new state.
-            return;
-        }
-        else if(action==900)EscUiBeginEditor();
-        else if(action==901){EscUiActivate(skesc::kResume);return;}
-        else if(l.items[action].action==skesc::kCvarPresets){g_escUiExtraPanel=1;g_escUiFlyout=-1;g_escUiFlyoutPage=0;return;}
-        else if(l.items[action].action==skesc::kServerInfo){const char* field=l.items[action].parameter;
-            if(!field[0]||!strcmp(field,"all")||!strcmp(field,"address"))EscUiCopyServer();}
-        else if(l.items[action].action==skesc::kMapInfo){EscUiCopyMap();return;}
-        else if(l.items[action].action==skesc::kNativeOptions)EscUiActivate(skesc::kNativeOptions);
-        else if(l.items[action].action==skesc::kClock||l.items[action].action==skesc::kRoundTimer)return;
-        else if(l.items[action].action==skesc::kBattleReport){
-            EscUiExtraNotice(MainUiOpenBattleReport()?UiText(UiId::EscReportQueued,L"正在打开近期战报"):UiText(UiId::EscReportBusy,L"战报服务忙碌，请稍后再试"));
-        }
-        else if(skesc::IsMenu(l.items[action].action))EscUiOpenFlyout(action);
-        else if(l.items[action].action==skesc::kCommand){
-            const char* command=l.items[action].parameter;
-            EscUiSuspendInput();EngClientCmdUnrestricted(command);
-        }
-        else if(!skesc::IsSlider(l.items[action].action))EscUiActivate(l.items[action].action);
-        if(!g_escUiDraw||oldPick!=g_escUiPick||oldFlyout!=g_escUiFlyout||&l!=(g_escUiEditing?&g_escUiDraft:&g_escUiLayout))return;
+    }else if(editing&&(hit==kEscOpacity||hit==kEscUniformOpacity)){EscUiCancelText();g_escUiSliderDrag=hit;}
+    else if(!editing&&hit>=0&&hit<l.count&&skesc::IsSlider(l.items[hit].action)&&g_escUiSliders[hit].writable){g_escUiSliderDrag=hit;g_escUiFocus=hit;}
+}
+
+void EscUiFrame::Drag(bool held){
+    g_escDrag.guideX=g_escDrag.guideY=-1;
+    if(editing&&held&&g_escUiDrag>=0)
+        g_escDrag.Move(*this,g_escUiDrag,g_escUiMulti,g_escUiSnap&&!(GetAsyncKeyState(VK_MENU)&0x8000));
+    if(editing&&(g_escUiSliderDrag==kEscOpacity||g_escUiSliderDrag==kEscUniformOpacity)){
+        auto& opacity=g_escUiSliderDrag==kEscUniformOpacity?l.opacity:l.items[g_escUiSelected].opacity;
+        opacity=OpacityAt(g_escUiSliderDrag);
+        if(!held){g_escUiSliderDrag=-1;g_escUiPressed=-1;}
     }
+    if(!editing&&g_escUiSliderDrag>=0){const auto& b=l.items[g_escUiSliderDrag];
+        EscUiSliderSet(g_escUiSliderDrag,float(mx-b.x-18)/std::max(1,b.w-36),0,!held);
+        if(!held){g_escUiSliderDrag=-1;g_escUiPressed=-1;}
+    }
+}
+
+void EscUiFrame::Edit(int action){
+    if(action==920){EscUiPickOpen(12);return;}
+    if(action==921){g_escUiSnap=!g_escUiSnap;return;}
+    if(EscUiThemeTab(action)){
+        g_escUiDraftTheme=action-kEscThemeFirst;
+        g_escUiConfirmProfile=g_escUiConfirmCurrent=false;
+        return;
+    }
+    if(action==kEscInherit)l.items[g_escUiSelected].opacity=-1;
+    else if(g_escUiPick)EscUiPickerChoose(action);
+    else if(const auto* property=EscUiProperty(action))EscUiEditorAction(property->action);
+}
+
+// True discards this snapshot before drawing. Editing can erase or reorder
+// items, change pages or replace the draft, even if the editor stays open.
+bool EscUiFrame::Dispatch(int action){
+    if(!editing&&action>=2100&&action<=2111){EscUiPresetAction(action);return true;}
+    const int oldPick=g_escUiPick,oldFlyout=g_escUiFlyout;
+    if(!g_escUiPick&&action>=902&&action<=905){
+        if(action==902||action==903){EscUiNavigate(l,action==903);EscUiSelectOne(g_escUiSelected);}
+        else{g_escUiFlyoutPage=std::max(0,std::min(pages-1,g_escUiFlyoutPage+(action==904?-1:1)));g_escUiFocus=-1;g_escUiTextDirty=true;}
+        return true;
+    }
+    if(editing){Edit(action);return true;}
+    if(action==900)EscUiBeginEditor();
+    else if(action==901){EscUiActivate(skesc::kResume);return true;}
+    else if(l.items[action].action==skesc::kCvarPresets){g_escUiExtraPanel=1;g_escUiFlyout=-1;g_escUiFlyoutPage=0;return true;}
+    else if(l.items[action].action==skesc::kServerInfo){const char* field=l.items[action].parameter;
+        if(!field[0]||!strcmp(field,"all")||!strcmp(field,"address"))EscUiCopyServer();}
+    else if(l.items[action].action==skesc::kMapInfo){EscUiCopyMap();return true;}
+    else if(l.items[action].action==skesc::kNativeOptions)EscUiActivate(skesc::kNativeOptions);
+    else if(l.items[action].action==skesc::kClock||l.items[action].action==skesc::kRoundTimer)return true;
+    else if(l.items[action].action==skesc::kBattleReport){
+        EscUiExtraNotice(MainUiOpenBattleReport()?UiText(UiId::EscReportQueued,L"正在打开近期战报"):UiText(UiId::EscReportBusy,L"战报服务忙碌，请稍后再试"));
+    }
+    else if(skesc::IsMenu(l.items[action].action))EscUiOpenFlyout(action);
+    else if(l.items[action].action==skesc::kCommand){
+        const char* command=l.items[action].parameter;
+        EscUiSuspendInput();EngClientCmdUnrestricted(command);
+    }
+    else if(!skesc::IsSlider(l.items[action].action))EscUiActivate(l.items[action].action);
+    return !g_escUiDraw||oldPick!=g_escUiPick||oldFlyout!=g_escUiFlyout||&l!=(g_escUiEditing?&g_escUiDraft:&g_escUiLayout);
+}
+
+void EscUiFrame::DrawItem(int i,int focused,bool themed) const{
+    const auto& b=l.items[i];
+    int x=cx+C(b.x),y=cy+C(b.y),w=C(b.w),h=C(b.h);
+    const bool selected=editing?i==g_escUiSelected:focused==i;
+    const bool slider=skesc::IsSlider(b.action);
+    const auto& c=g_escUiSliders[i];
+    const bool muted=slider&&!editing&&!c.writable;
+    COLORREF text=b.visible&&!muted?EscUiItemColor(b):RGB(130,134,140);
+    const int bg=b.background<0?l.background:b.background;
+    const float fraction=slider&&!editing&&c.available?
+        std::clamp((c.value-c.spec.minimum)/(c.spec.maximum-c.spec.minimum),0.f,1.f):0.f;
+    const auto label=skesc::skin::DrawItem(l,i,{x,y,w,h},g_escType.sizes[b.font],text,
+        EscUiAccentColor(l.accent,text),selected,g_escUiPressed==i,muted,fraction,
+        slider&&!editing?c.number:nullptr,bg>1?EscUiTextColor(bg-2):EscUiItemColor(b));
+    if(!editing&&(b.action==skesc::kServerInfo||(b.action>=skesc::kMapInfo&&b.action<=skesc::kRoundTimer))){
+        wchar_t value[192]{},code[80]{};
+        const bool mission=themed&&b.action==skesc::kMapInfo&&!b.font&&(!*b.parameter||!strcmp(b.parameter,"all"));
+        EscUiComponentText(b,value,mission?code:nullptr);
+        if(mission){g_escType.Mission(i,label.x,y,label.width,h,label.ink,value,code);return;}
+        if(themed&&!b.font&&(b.action==skesc::kClock||b.action==skesc::kRoundTimer)){
+            const auto* time=b.action==skesc::kRoundTimer?wcschr(value,L' '):nullptr;
+            if(skesc::skin::Digits(time?time+1:value,label.x,y+(h-C(22))/2,label.width,C(22),label.ink))return;
+        }
+        g_escType.Caption(skesc::Typography::firstItem+i,label.x,label.y,label.width,label.ink,value,b.font);return;
+    }
+    EscUiText(i,b,label.x,label.y,label.width,label.ink,g_escUiTextDirty);
+    if(slider&&!editing&&!label.valueDrawn)g_escType.Caption(skesc::Typography::firstItem+i,x+w-C(90),y+C(10),C(82),label.ink,c.number);
+    if(!themed&&skesc::IsMenu(b.action))SurfTextAt(g_escType.fonts[2],x+w-C(28),y+C(14),text,L">");
+    if(editing&&g_escUiMulti[i]&&!selected){SurfColor(147,197,253,190);SurfOutline(x,y,x+w,y+h);}
+    if(editing&&selected){const COLORREF edge=EscUiAccentColor(l.accent,text);SurfColor(GetRValue(edge),GetGValue(edge),GetBValue(edge),255);SurfOutline(x,y,x+w,y+h);SurfFill(x+w-C(10),y+h-C(10),x+w,y+h);}
+}
+
+void EscUiFrame::DrawButton(Hit c,const wchar_t* label,int slot,COLORREF ink) const{
+    const auto t=skesc::skin::Button({ox+U(c.x),oy+U(c.y),U(c.w),U(c.h)},c.id,hit==c.id,g_escUiPressed==c.id,g_escType.sizes[2],ink,scale);
+    g_escType.Caption(slot,t.x,t.y,t.width,t.ink,label);
+}
+
+void EscUiFrame::DrawOpacity(Hit row,int opacity,int slot) const{
+    const auto bar=OpacityBar(row);
+    const int percent=100-opacity;wchar_t label[64]{};
+    swprintf_s(label,UiText(UiId::EscEdTransparencyValue,L"透明度：%d%%"),percent);
+    g_escType.Caption(slot,ox+U(row.x),oy+U(row.y+(row.h-22)/2),U(224),RGB(194,225,236),label);
+    const int start=ox+U(bar.x),end=ox+U(bar.x+bar.w),line=oy+U(bar.y+bar.h/2),knob=start+(end-start)*percent/100;
+    SurfColor(194,225,236,75);SurfFill(start,line,end,line+U(2));
+    SurfColor(105,222,235,255);SurfFill(start,line,knob,line+U(2));SurfFill(knob-U(4),line-U(6),knob+U(4),line+U(8));
+}
+
+void EscUiFrame::DrawProperties() const{
+    SurfColor(18,22,29,245);SurfFill(ox+U(1280),oy+U(16),ox+U(1920),oy+U(1080));
+    if(!g_escUiPick)g_escType.Caption(102,ox+U(32),oy+U(111),U(146),RGB(194,225,236),UiText(UiId::MainUiEditorTheme,L"视觉主题"));
+    if(!g_escUiPick){for(int n=0;n<controlCount;++n){const auto& c=controls[n];
+        if(EscUiThemeTab(c.id)){
+            const int i=c.id-kEscThemeFirst;
+            const auto t=skesc::skin::ThemeTab({ox+U(c.x),oy+U(c.y),U(c.w),U(c.h)},i,i==theme,hit==c.id,g_escType.sizes[2]);
+            g_escType.Caption(skesc::Typography::firstTheme+i,t.x,t.y,t.width,t.ink,skesc::ThemeLabel(i));
+        }
+        if(c.id==920)DrawButton(c,UiText(UiId::EscArrangeTools,L"对齐与尺寸（Ctrl 点击多选）"),100);
+        if(c.id==921)DrawButton(c,g_escUiSnap?UiText(UiId::EscSnapOn,L"吸附：开启 / Alt 暂停"):UiText(UiId::EscSnapOff,L"吸附：关闭"),101);
+    }}
+    g_escType.Caption(0,ox+U(1300),oy+U(38),U(600),RGB(255,199,86),UiText(UiId::EscEdTitle,L"拖动移动 / 右下角缩放 / 方向键微调"));
+    wchar_t geometry[128]{};const auto& b=l.items[g_escUiSelected];swprintf_s(geometry,UiText(UiId::EscGeometrySelection,L"X %d  Y %d  W %d  H %d  /  选中 %d"),b.x,b.y,b.w,b.h,skescgeo::Count(l,g_escUiMulti));
+    g_escType.Caption(1,ox+U(1300),oy+U(78),U(600),RGB(210,214,222),geometry);
+    // Keep properties readable behind a picker; only picker rectangles get input.
+    for(int i=0;i<(int)_countof(kEscUiEditItems);++i){auto& item=kEscUiEditItems[i];wchar_t label[192]{};
+        if(item.action==EscUiEditAction::Opacity){const auto row=Property(i);DrawOpacity(row,b.opacity<0?l.opacity:b.opacity,2+i);
+            DrawButton(Inherit(row),UiText(UiId::EscEdOpacityInherit,L"继承"),79,b.opacity<0?RGB(137,224,175):RGB(194,225,236));continue;}
+        switch(item.action){
+        case EscUiEditAction::Next:swprintf_s(label,UiText(item.id,item.chinese),g_escUiSelected+1,l.count);break;
+        case EscUiEditAction::Action:swprintf_s(label,UiText(item.id,item.chinese),EscUiActionLabel(b.action));break;
+        case EscUiEditAction::Parent:{wchar_t name[128]{};swprintf_s(label,UiText(item.id,item.chinese),b.parent<0?UiText(UiId::EscEdHomepage,L"首页"):EscUiLabel(l.items[b.parent],name));break;}
+        case EscUiEditAction::Visible:swprintf_s(label,UiText(item.id,item.chinese),b.visible?UiText(UiId::EscEdYes,L"开启"):UiText(UiId::EscEdNo,L"隐藏"));break;
+        case EscUiEditAction::Color:{wchar_t rgb[48]{};COLORREF color=EscUiItemColor(b);
+            swprintf_s(rgb,L"RGB %d %d %d",GetRValue(color),GetGValue(color),GetBValue(color));swprintf_s(label,UiText(item.id,item.chinese),rgb);break;}
+        case EscUiEditAction::Accent:swprintf_s(label,UiText(item.id,item.chinese),EscUiAccentLabel(l.accent));break;
+        case EscUiEditAction::Font:swprintf_s(label,UiText(item.id,item.chinese),b.font?UiText(UiId::EscEdTitleSize,L"标题"):UiText(UiId::EscEdBodySize,L"按钮"));break;
+        case EscUiEditAction::Profile:swprintf_s(label,UiText(item.id,item.chinese),g_escUiProfile);break;
+        default:wcsncpy_s(label,UiText(item.id,item.chinese),_TRUNCATE);break;}
+        if(item.action==EscUiEditAction::Apply&&g_escUiConfirmCurrent)wcscpy_s(label,UiText(UiId::EscEdConfirmCurrent,L"确认替换损坏的当前布局"));
+        if(item.action==EscUiEditAction::SaveProfile&&g_escUiConfirmProfile)wcscpy_s(label,UiText(UiId::EscEdConfirmProfile,L"确认保存（覆盖该方案槽位）"));
+        DrawButton(Property(i),label,2+i);
+    }
+    g_escType.Caption(54,ox+U(1300),oy+U(982),U(600),RGB(255,199,86),EscUiStatusText());
+    g_escType.Caption(55,ox+U(1300),oy+U(1024),U(600),RGB(190,196,206),UiText(UiId::EscEdHint,L"应用后保存；ESC 暂离保留本次草稿。"));
+}
+
+void EscUiFrame::DrawPicker() const{
+    const auto& b=l.items[g_escUiSelected];
+    SurfColor(12,16,22,255);SurfFill(ox+U(128),oy+U(128),ox+U(1230),oy+U(960));
+    const UiTextEntry titles[]={{UiId::EscEdElements,L"选择元素"},{UiId::EscEdActions,L"选择动作"},{UiId::EscEdColors,L"选择文字颜色"},{UiId::EscEdFonts,L"选择字号类型"},{UiId::EscEdSlots,L"选择方案槽位"},{UiId::EscEdSliderFields,L"ConVar：变量名 / 最小值 / 最大值 / 步进"},{UiId::EscEdPickParent,L"选择所属菜单"},{UiId::EscEdBackground,L"按钮底色 / 统一配色 / 透明度"},{UiId::EscEdBgItem,L"当前按钮背景"},{UiId::EscEdBgUniform,L"统一背景颜色"},{UiId::EscEdBgOpacity,L"统一背景透明度（0% 不透明，100% 透明）"},{UiId::EscArrangeTitle,L"对齐与尺寸"}};
+    g_escType.Caption(56,ox+U(160),oy+U(168),U(840),RGB(255,199,86),UiText(titles[g_escUiPick-1].id,titles[g_escUiPick-1].chinese));
+    for(int i=0;i<controlCount;++i){const auto& c=controls[i];wchar_t label[192]{};
+        if(c.id==kEscUniformOpacity){DrawOpacity(UniformOpacity(),l.opacity,50);continue;}
+        if(c.id==2000)wcscpy_s(label,UiText(UiId::EscEdClose,L"关闭选择"));
+        else if(c.id==2001)wcscpy_s(label,UiText(UiId::EscEdPrevious,L"上一页"));
+        else if(c.id==2002)wcscpy_s(label,UiText(UiId::EscEdFollowing,L"下一页"));
+        else{int n=c.id-1000+g_escUiPickPage*kEscPickerSize;
+            if(g_escUiPick==1){wchar_t converted[128]{};swprintf_s(label,L"%d. %s%s",n+1,EscUiLabel(l.items[n],converted),l.items[n].visible?L"":UiText(UiId::EscEdHiddenSuffix,L" (隐藏)"));}
+            else if(g_escUiPick==2)wcscpy_s(label,EscUiActionLabel(n));
+            else if(g_escUiPick==3)wcscpy_s(label,n==7?UiText(UiId::EscEdRgbInput,L"输入 RGB：R G B，每项 0 到 255"):EscUiColorLabel(n));
+            else if(g_escUiPick==4)wcscpy_s(label,n?UiText(UiId::EscEdTitleSize,L"标题"):UiText(UiId::EscEdBodySize,L"按钮"));
+            else if(g_escUiPick==5)swprintf_s(label,UiText(UiId::EscEdSlotChoice,L"方案槽位 %d"),n+1);
+            else if(g_escUiPick==7){int parent=EscUiParentChoice(n);wchar_t name[128]{};wcscpy_s(label,parent<0?UiText(UiId::EscEdHomepage,L"首页"):EscUiLabel(l.items[parent],name));}
+            else if(g_escUiPick==8){
+                if(n==0)swprintf_s(label,UiText(UiId::EscEdBgItemValue,L"当前按钮背景：%s"),EscUiBackgroundLabel(b.background));
+                else if(n==1)swprintf_s(label,UiText(UiId::EscEdBgUniformValue,L"统一背景：%s"),EscUiBackgroundLabel(l.background));
+                else if(n==2)swprintf_s(label,UiText(UiId::EscEdBgOpacityValue,L"统一背景透明度：%d%%"),100-l.opacity);
+                else if(n==3)wcscpy_s(label,UiText(UiId::EscEdBgAll,L"所有按钮使用统一背景及透明度"));
+                else swprintf_s(label,UiText(UiId::EscEdTransparentBorder,L"完全透明时显示边框：%s"),l.transparentBorder?UiText(UiId::EscEdYes,L"开启"):UiText(UiId::EscEdNo,L"隐藏"));
+            }
+            else if(g_escUiPick==12){const UiTextEntry tools[]={
+                {UiId::EscAlignLeft,L"左边对齐"},{UiId::EscAlignCenter,L"水平居中对齐"},{UiId::EscAlignRight,L"右边对齐"},
+                {UiId::EscAlignTop,L"顶边对齐"},{UiId::EscAlignMiddle,L"垂直居中对齐"},{UiId::EscAlignBottom,L"底边对齐"},
+                {UiId::EscMatchWidth,L"统一宽度"},{UiId::EscMatchHeight,L"统一高度"},{UiId::EscMatchSize,L"统一宽高"},
+                {UiId::EscSpaceHorizontal,L"水平等间距"},{UiId::EscSpaceVertical,L"垂直等间距"}};wcscpy_s(label,UiText(tools[n].id,tools[n].chinese));}
+            else if(g_escUiPick==9||g_escUiPick==10)wcscpy_s(label,EscUiBackgroundLabel(n-(g_escUiPick==9?1:0)));
+            else if(n==4)wcscpy_s(label,UiText(UiId::EscEdApplyParameters,L"应用这些参数"));
+            else{const UiTextEntry fields[]={{UiId::MainUiCvarName,L"变量名"},{UiId::MainUiCvarMin,L"最小值"},{UiId::MainUiCvarMax,L"最大值"},{UiId::MainUiCvarStep,L"步进"}};swprintf_s(label,L"%s: %s",UiText(fields[n].id,fields[n].chinese),g_escUiCvarFields[n]);}
+        }
+        COLORREF ink=RGB(194,225,236);
+        if(c.id>=1000&&c.id<1016){int n=c.id-1000+g_escUiPickPage*kEscPickerSize;
+            if(g_escUiPick==3)ink=n==7?EscUiItemColor(b):EscUiTextColor(n);
+            if((g_escUiPick==9&&n>=3)||(g_escUiPick==10&&n>=2))ink=EscUiTextColor(n-(g_escUiPick==9?3:2));
+        }
+        DrawButton(c,label,57+i,ink);
+    }
+    g_escType.Caption(77,ox+U(160),oy+U(940),U(1020),RGB(190,196,206),(g_escUiPick==12?UiText(UiId::EscArrangeHint,L"对齐/尺寸以当前项为基准；等间距保留两端位置，至少选三项。"):UiText(UiId::EscEdPickHint,L"直接点选；选择期间不会移动元素或执行游戏动作。")));
+}
+
+void EscUiFrame::DrawPresets(bool themed) const{
+    if(themed)skesc::skin::PresetPanel({ox+U(420),oy+U(154),U(1060),U(798)});
+    g_escType.Caption(98,ox+U(460),oy+U(176),U(980),RGB(238,240,245),UiText(UiId::EscCvarPresets,L"ConVar 预设"));
+    for(int i=0;i<controlCount;++i){const auto& c=controls[i];if(c.id<2100||c.id>2111)continue;
+        wchar_t label[192]{};const wchar_t* text=nullptr;COLORREF ink=RGB(194,225,236);int slot=94;
+        if(c.id<2108){int n=c.id-2100;const auto& preset=skescpreset::bank.slots[n];
+            swprintf_s(label,UiText(UiId::EscPresetTile,L"%d / %s / %d 项"),n+1,preset.name[0]?preset.name:UiText(UiId::EscPresetUnnamed,L"未命名"),preset.count);
+            text=label;slot=85+n;if(n==g_escUiPresetSlot)ink=RGB(255,199,86);
+        }else{slot=94+c.id-2108;
+            if(c.id==2108)text=UiText(UiId::EscPresetExecute,L"执行所选预设");
+            if(c.id==2109)text=UiText(UiId::EscPresetCapture,L"保存 / 覆盖所选槽：当前滑块值");
+            if(c.id==2110)text=UiText(UiId::EscPresetRename,L"命名 ConVar 预设");
+            if(c.id==2111)text=UiText(UiId::EscPresetClose,L"关闭预设页");
+        }
+        if(text)DrawButton(c,text,slot,ink);
+    }
+    g_escType.Caption(99,ox+U(460),oy+U(900),U(980),RGB(190,196,206),UiText(UiId::EscPresetHint,L"先选择槽位；保存当前布局全部滑块的实际值。预设不会自动执行。"));
+}
+
+void EscUiFrame::Draw(bool opening,int focused,bool dragging) const{
     SurfFillFlush();SurfDrawColorInvalidate();
     if(l.backdrop){SurfColor(0,0,0,l.backdrop*255/100);SurfFill(0,0,g_escUiWidth,g_escUiHeight);}
-    const int focused=mouseMode?hit:g_escUiFocus;
-    const bool themed=skesc::skin::Begin(theme,canvas,{cx,cy,C(1920),C(1080)},g_escUiEditing,
+    const bool themed=skesc::skin::Begin(theme,canvas,{cx,cy,C(1920),C(1080)},editing,
         EscUiMotionEnabled(),opening,focused,g_escUiFlyout*skesc::kMaxItems+g_escUiFlyoutPage);
-    auto drawItem=[&](int i){
-        const auto& b=l.items[i];
-        int x=cx+C(b.x),y=cy+C(b.y),w=C(b.w),h=C(b.h);
-        const bool selected=g_escUiEditing?i==g_escUiSelected:focused==i;
-        const bool slider=skesc::IsSlider(b.action);
-        const auto& c=g_escUiSliders[i];
-        const bool muted=slider&&!g_escUiEditing&&!c.writable;
-        COLORREF text=b.visible&&!muted?EscUiItemColor(b):RGB(130,134,140);
-        const int bg=b.background<0?l.background:b.background;
-        const float fraction=slider&&!g_escUiEditing&&c.available?
-            std::clamp((c.value-c.spec.minimum)/(c.spec.maximum-c.spec.minimum),0.f,1.f):0.f;
-        const auto label=skesc::skin::DrawItem(l,i,{x,y,w,h},g_escType.sizes[b.font],text,
-            EscUiAccentColor(l.accent,text),selected,g_escUiPressed==i,muted,fraction,
-            slider&&!g_escUiEditing?c.number:nullptr,bg>1?EscUiTextColor(bg-2):EscUiItemColor(b));
-        if(!g_escUiEditing&&(b.action==skesc::kServerInfo||(b.action>=skesc::kMapInfo&&b.action<=skesc::kRoundTimer))){
-            wchar_t value[192]{},code[80]{};
-            const bool mission=themed&&b.action==skesc::kMapInfo&&!b.font&&(!*b.parameter||!strcmp(b.parameter,"all"));
-            EscUiComponentText(b,value,mission?code:nullptr);
-            if(mission){g_escType.Mission(i,label.x,y,label.width,h,label.ink,value,code);return;}
-            if(themed&&!b.font&&(b.action==skesc::kClock||b.action==skesc::kRoundTimer)){
-                const auto* time=b.action==skesc::kRoundTimer?wcschr(value,L' '):nullptr;
-                if(skesc::skin::Digits(time?time+1:value,label.x,y+(h-C(22))/2,label.width,C(22),label.ink))return;
-            }
-            g_escType.Caption(112+i,label.x,label.y,label.width,label.ink,value,b.font);return;
-        }
-        EscUiText(i,b,label.x,label.y,label.width,label.ink,g_escUiTextDirty);
-        if(slider&&!g_escUiEditing&&!label.valueDrawn)g_escType.Caption(112+i,x+w-C(90),y+C(10),C(82),label.ink,c.number);
-        if(!themed&&skesc::IsMenu(b.action))SurfTextAt(g_escType.fonts[2],x+w-C(28),y+C(14),text,L">");
-        if(g_escUiEditing&&g_escUiMulti[i]&&!selected){SurfColor(147,197,253,190);SurfOutline(x,y,x+w,y+h);}
-        if(g_escUiEditing&&selected){const COLORREF edge=EscUiAccentColor(l.accent,text);SurfColor(GetRValue(edge),GetGValue(edge),GetBValue(edge),255);SurfOutline(x,y,x+w,y+h);SurfFill(x+w-C(10),y+h-C(10),x+w,y+h);}
-    };
     if(g_escUiFlyout>=0&&pages>1){
         wchar_t number[32]{};swprintf_s(number,L"%d / %d",g_escUiFlyoutPage+1,pages);
         SurfTextAt(g_escType.fonts[0],cx+C(1620),cy+C(970),RGB(210,224,235),number);
     }
-    for(int n=0;n<count;++n)if(!g_escUiExtraPanel||g_escUiEditing||l.items[view[n]].action==skesc::kServerInfo)drawItem(view[n]);
-    if(g_escUiEditing&&down[0]&&g_escUiDrag>=0&&!g_escUiPick){SurfColor(147,197,253,180);
-        if(g_escUiGuideX>=0)SurfFill(cx+C(g_escUiGuideX),cy,cx+C(g_escUiGuideX)+1,cy+C(1080));
-        if(g_escUiGuideY>=0)SurfFill(cx,cy+C(g_escUiGuideY),cx+C(1920),cy+C(g_escUiGuideY)+1);
+    for(int n=0;n<count;++n)if(!g_escUiExtraPanel||editing||l.items[view[n]].action==skesc::kServerInfo)DrawItem(view[n],focused,themed);
+    if(editing&&dragging&&g_escUiDrag>=0&&!g_escUiPick){SurfColor(147,197,253,180);
+        if(g_escDrag.guideX>=0)SurfFill(cx+C(g_escDrag.guideX),cy,cx+C(g_escDrag.guideX)+1,cy+C(1080));
+        if(g_escDrag.guideY>=0)SurfFill(cx,cy+C(g_escDrag.guideY),cx+C(1920),cy+C(g_escDrag.guideY)+1);
     }
     g_escUiTextDirty=false;
-    auto drawButton=[&](const Hit& c,const wchar_t* label,int slot,COLORREF ink=RGB(194,225,236)){
-        const auto t=skesc::skin::Button({ox+U(c.x),oy+U(c.y),U(c.w),U(c.h)},c.id,hit==c.id,g_escUiPressed==c.id,g_escType.sizes[2],ink,scale);
-        g_escType.Caption(slot,t.x,t.y,t.width,t.ink,label);
-    };
-    auto drawOpacity=[&](int x,int y,int w,int h,int opacity,int slot){
-        const int percent=100-opacity;wchar_t label[64]{};
-        swprintf_s(label,UiText(UiId::EscEdTransparencyValue,L"透明度：%d%%"),percent);
-        g_escType.Caption(slot,ox+U(x),oy+U(y+(h-22)/2),U(224),RGB(194,225,236),label);
-        int start=ox+U(x+236),end=ox+U(x+w-124),line=oy+U(y+h/2),knob=start+(end-start)*percent/100;
-        SurfColor(194,225,236,75);SurfFill(start,line,end,line+U(2));
-        SurfColor(105,222,235,255);SurfFill(start,line,knob,line+U(2));SurfFill(knob-U(4),line-U(6),knob+U(4),line+U(8));
-    };
-    if(!g_escUiEditing)drawButton(controls[0],g_escUiDraftAvailable?UiText(UiId::EscEdResume,L"继续编辑草稿"):UiText(UiId::EscEdRoot,L"编辑 ESC 布局"),24);
+    if(!editing)DrawButton(controls[0],g_escUiDraftAvailable?UiText(UiId::EscEdResume,L"继续编辑草稿"):UiText(UiId::EscEdRoot,L"编辑 ESC 布局"),24);
     else{
-        SurfColor(18,22,29,245);SurfFill(ox+U(1280),oy+U(16),ox+U(1920),oy+U(1080));
-        if(!g_escUiPick)g_escType.Caption(102,ox+U(32),oy+U(111),U(146),RGB(194,225,236),UiText(UiId::MainUiEditorTheme,L"视觉主题"));
-        if(!g_escUiPick){for(int n=0;n<controlCount;++n){const auto& c=controls[n];
-            if(c.id>=kEscThemeFirst&&c.id<kEscThemeFirst+kEscUiThemeCount){
-                const int i=c.id-kEscThemeFirst;
-                const auto t=skesc::skin::ThemeTab({ox+U(c.x),oy+U(c.y),U(c.w),U(c.h)},i,i==theme,hit==c.id,g_escType.sizes[2]);
-                g_escType.Caption(103+i,t.x,t.y,t.width,t.ink,skesc::ThemeLabel(i));
-            }
-            if(c.id==920)drawButton(c,UiText(UiId::EscArrangeTools,L"对齐与尺寸（Ctrl 点击多选）"),100);
-            if(c.id==921)drawButton(c,g_escUiSnap?UiText(UiId::EscSnapOn,L"吸附：开启 / Alt 暂停"):UiText(UiId::EscSnapOff,L"吸附：关闭"),101);
-        }}
-        g_escType.Caption(0,ox+U(1300),oy+U(38),U(600),RGB(255,199,86),UiText(UiId::EscEdTitle,L"拖动移动 / 右下角缩放 / 方向键微调"));
-        wchar_t geometry[128]{};const auto& b=l.items[g_escUiSelected];swprintf_s(geometry,UiText(UiId::EscGeometrySelection,L"X %d  Y %d  W %d  H %d  /  选中 %d"),b.x,b.y,b.w,b.h,skescgeo::Count(l,g_escUiMulti));
-        g_escType.Caption(1,ox+U(1300),oy+U(78),U(600),RGB(210,214,222),geometry);
-        // Keep properties readable behind a picker; only picker rectangles get input.
-        for(int i=0;i<(int)_countof(kEscUiEditItems);++i){auto& item=kEscUiEditItems[i];wchar_t label[192]{};
-            if(item.action==EscUiEditAction::Opacity){int y=118+i*32;drawOpacity(1300,y,600,30,b.opacity<0?l.opacity:b.opacity,2+i);
-                Hit inherit{1790,y,110,30,911};drawButton(inherit,UiText(UiId::EscEdOpacityInherit,L"继承"),79,b.opacity<0?RGB(137,224,175):RGB(194,225,236));continue;}
-            switch(item.action){
-            case EscUiEditAction::Next:swprintf_s(label,UiText(item.id,item.chinese),g_escUiSelected+1,l.count);break;
-            case EscUiEditAction::Action:swprintf_s(label,UiText(item.id,item.chinese),EscUiActionLabel(b.action));break;
-            case EscUiEditAction::Parent:{wchar_t name[128]{};swprintf_s(label,UiText(item.id,item.chinese),b.parent<0?UiText(UiId::EscEdHomepage,L"首页"):EscUiLabel(l.items[b.parent],name));break;}
-            case EscUiEditAction::Visible:swprintf_s(label,UiText(item.id,item.chinese),b.visible?UiText(UiId::EscEdYes,L"开启"):UiText(UiId::EscEdNo,L"隐藏"));break;
-            case EscUiEditAction::Color:{wchar_t rgb[48]{};COLORREF color=EscUiItemColor(b);
-                swprintf_s(rgb,L"RGB %d %d %d",GetRValue(color),GetGValue(color),GetBValue(color));swprintf_s(label,UiText(item.id,item.chinese),rgb);break;}
-            case EscUiEditAction::Accent:swprintf_s(label,UiText(item.id,item.chinese),EscUiAccentLabel(l.accent));break;
-            case EscUiEditAction::Font:swprintf_s(label,UiText(item.id,item.chinese),b.font?UiText(UiId::EscEdTitleSize,L"标题"):UiText(UiId::EscEdBodySize,L"按钮"));break;
-            case EscUiEditAction::Profile:swprintf_s(label,UiText(item.id,item.chinese),g_escUiProfile);break;
-            default:wcsncpy_s(label,UiText(item.id,item.chinese),_TRUNCATE);break;}
-            if(item.action==EscUiEditAction::Apply&&g_escUiConfirmCurrent)wcscpy_s(label,UiText(UiId::EscEdConfirmCurrent,L"确认替换损坏的当前布局"));
-            if(item.action==EscUiEditAction::SaveProfile&&g_escUiConfirmProfile)wcscpy_s(label,UiText(UiId::EscEdConfirmProfile,L"确认保存（覆盖该方案槽位）"));
-            Hit row{1300,118+i*32,600,30,300+i};drawButton(row,label,2+i);
-        }
-        g_escType.Caption(54,ox+U(1300),oy+U(982),U(600),RGB(255,199,86),EscUiStatusText());
-        g_escType.Caption(55,ox+U(1300),oy+U(1024),U(600),RGB(190,196,206),UiText(UiId::EscEdHint,L"应用后保存；ESC 暂离保留本次草稿。"));
-        if(g_escUiPick){
-            SurfColor(12,16,22,255);SurfFill(ox+U(128),oy+U(128),ox+U(1230),oy+U(960));
-            const UiTextEntry titles[]={{UiId::EscEdElements,L"选择元素"},{UiId::EscEdActions,L"选择动作"},{UiId::EscEdColors,L"选择文字颜色"},{UiId::EscEdFonts,L"选择字号类型"},{UiId::EscEdSlots,L"选择方案槽位"},{UiId::EscEdSliderFields,L"ConVar：变量名 / 最小值 / 最大值 / 步进"},{UiId::EscEdPickParent,L"选择所属菜单"},{UiId::EscEdBackground,L"按钮底色 / 统一配色 / 透明度"},{UiId::EscEdBgItem,L"当前按钮背景"},{UiId::EscEdBgUniform,L"统一背景颜色"},{UiId::EscEdBgOpacity,L"统一背景透明度（0% 不透明，100% 透明）"},{UiId::EscArrangeTitle,L"对齐与尺寸"}};
-            g_escType.Caption(56,ox+U(160),oy+U(168),U(840),RGB(255,199,86),UiText(titles[g_escUiPick-1].id,titles[g_escUiPick-1].chinese));
-            for(int i=0;i<controlCount;++i){const auto& c=controls[i];wchar_t label[192]{};
-                if(c.id==912){drawOpacity(160,352,1040,52,l.opacity,50);continue;}
-                if(c.id==2000)wcscpy_s(label,UiText(UiId::EscEdClose,L"关闭选择"));
-                else if(c.id==2001)wcscpy_s(label,UiText(UiId::EscEdPrevious,L"上一页"));
-                else if(c.id==2002)wcscpy_s(label,UiText(UiId::EscEdFollowing,L"下一页"));
-                else{int n=c.id-1000+g_escUiPickPage*16;
-                    if(g_escUiPick==1){wchar_t converted[128]{};swprintf_s(label,L"%d. %s%s",n+1,EscUiLabel(l.items[n],converted),l.items[n].visible?L"":UiText(UiId::EscEdHiddenSuffix,L" (隐藏)"));}
-                    else if(g_escUiPick==2)wcscpy_s(label,EscUiActionLabel(n));
-                    else if(g_escUiPick==3)wcscpy_s(label,n==7?UiText(UiId::EscEdRgbInput,L"输入 RGB：R G B，每项 0 到 255"):EscUiColorLabel(n));
-                    else if(g_escUiPick==4)wcscpy_s(label,n?UiText(UiId::EscEdTitleSize,L"标题"):UiText(UiId::EscEdBodySize,L"按钮"));
-                    else if(g_escUiPick==5)swprintf_s(label,UiText(UiId::EscEdSlotChoice,L"方案槽位 %d"),n+1);
-                    else if(g_escUiPick==7){int parent=EscUiParentChoice(n);wchar_t name[128]{};wcscpy_s(label,parent<0?UiText(UiId::EscEdHomepage,L"首页"):EscUiLabel(l.items[parent],name));}
-                    else if(g_escUiPick==8){
-                        if(n==0)swprintf_s(label,UiText(UiId::EscEdBgItemValue,L"当前按钮背景：%s"),EscUiBackgroundLabel(b.background));
-                        else if(n==1)swprintf_s(label,UiText(UiId::EscEdBgUniformValue,L"统一背景：%s"),EscUiBackgroundLabel(l.background));
-                        else if(n==2)swprintf_s(label,UiText(UiId::EscEdBgOpacityValue,L"统一背景透明度：%d%%"),100-l.opacity);
-                        else if(n==3)wcscpy_s(label,UiText(UiId::EscEdBgAll,L"所有按钮使用统一背景及透明度"));
-                        else swprintf_s(label,UiText(UiId::EscEdTransparentBorder,L"完全透明时显示边框：%s"),l.transparentBorder?UiText(UiId::EscEdYes,L"开启"):UiText(UiId::EscEdNo,L"隐藏"));
-                    }
-                    else if(g_escUiPick==12){const UiTextEntry tools[]={
-                        {UiId::EscAlignLeft,L"左边对齐"},{UiId::EscAlignCenter,L"水平居中对齐"},{UiId::EscAlignRight,L"右边对齐"},
-                        {UiId::EscAlignTop,L"顶边对齐"},{UiId::EscAlignMiddle,L"垂直居中对齐"},{UiId::EscAlignBottom,L"底边对齐"},
-                        {UiId::EscMatchWidth,L"统一宽度"},{UiId::EscMatchHeight,L"统一高度"},{UiId::EscMatchSize,L"统一宽高"},
-                        {UiId::EscSpaceHorizontal,L"水平等间距"},{UiId::EscSpaceVertical,L"垂直等间距"}};wcscpy_s(label,UiText(tools[n].id,tools[n].chinese));}
-                    else if(g_escUiPick==9||g_escUiPick==10)wcscpy_s(label,EscUiBackgroundLabel(n-(g_escUiPick==9?1:0)));
-                    else if(n==4)wcscpy_s(label,UiText(UiId::EscEdApplyParameters,L"应用这些参数"));
-                    else{const UiTextEntry fields[]={{UiId::MainUiCvarName,L"变量名"},{UiId::MainUiCvarMin,L"最小值"},{UiId::MainUiCvarMax,L"最大值"},{UiId::MainUiCvarStep,L"步进"}};swprintf_s(label,L"%s: %s",UiText(fields[n].id,fields[n].chinese),g_escUiCvarFields[n]);}
-                }
-                COLORREF ink=RGB(194,225,236);
-                if(c.id>=1000&&c.id<1016){int n=c.id-1000+g_escUiPickPage*16;
-                    if(g_escUiPick==3)ink=n==7?EscUiItemColor(b):EscUiTextColor(n);
-                    if((g_escUiPick==9&&n>=3)||(g_escUiPick==10&&n>=2))ink=EscUiTextColor(n-(g_escUiPick==9?3:2));
-                }
-                drawButton(c,label,57+i,ink);
-            }
-            g_escType.Caption(77,ox+U(160),oy+U(940),U(1020),RGB(190,196,206),(g_escUiPick==12?UiText(UiId::EscArrangeHint,L"对齐/尺寸以当前项为基准；等间距保留两端位置，至少选三项。"):UiText(UiId::EscEdPickHint,L"直接点选；选择期间不会移动元素或执行游戏动作。")));
-        }
+        DrawProperties();
+        if(g_escUiPick)DrawPicker();
     }
-    if(!g_escUiEditing&&(g_escUiStatus==EscUiStatus::PinError||g_escUiStatus==EscUiStatus::PinDeferred))
+    if(!editing&&(g_escUiStatus==EscUiStatus::PinError||g_escUiStatus==EscUiStatus::PinDeferred))
         g_escType.Caption(78,ox+U(850),oy+U(112),U(940),RGB(255,199,86),EscUiStatusText());
     for(int i=0;i<controlCount;++i){const auto& c=controls[i];const wchar_t* label=nullptr;
         if(c.id==901)label=UiText(UiId::EscUiResume,L"继续游戏");
@@ -1024,30 +982,14 @@ void EscUiAfterPaint(int mode){
         else if(c.id==903)label=UiText(UiId::EscEdHomepage,L"首页");
         else if(c.id==904)label=UiText(UiId::EscEdPrevious,L"上一页");
         else if(c.id==905)label=UiText(UiId::EscEdFollowing,L"下一页");
-        if(label)drawButton(c,label,30+i%18);
+        if(label)DrawButton(c,label,30+i%18);
     }
-    if(!g_escUiEditing&&g_escUiExtraPanel){
-        if(themed)skesc::skin::PresetPanel({ox+U(420),oy+U(154),U(1060),U(798)});
-        g_escType.Caption(98,ox+U(460),oy+U(176),U(980),RGB(238,240,245),UiText(UiId::EscCvarPresets,L"ConVar 预设"));
-        for(int i=0;i<controlCount;++i){const auto& c=controls[i];if(c.id<2100||c.id>2111)continue;
-            wchar_t label[192]{};const wchar_t* text=nullptr;COLORREF ink=RGB(194,225,236);int slot=94;
-            if(c.id<2108){int n=c.id-2100;const auto& preset=skescpreset::bank.slots[n];
-                swprintf_s(label,UiText(UiId::EscPresetTile,L"%d / %s / %d 项"),n+1,preset.name[0]?preset.name:UiText(UiId::EscPresetUnnamed,L"未命名"),preset.count);
-                text=label;slot=85+n;if(n==g_escUiPresetSlot)ink=RGB(255,199,86);
-            }else{slot=94+c.id-2108;
-                if(c.id==2108)text=UiText(UiId::EscPresetExecute,L"执行所选预设");
-                if(c.id==2109)text=UiText(UiId::EscPresetCapture,L"保存 / 覆盖所选槽：当前滑块值");
-                if(c.id==2110)text=UiText(UiId::EscPresetRename,L"命名 ConVar 预设");
-                if(c.id==2111)text=UiText(UiId::EscPresetClose,L"关闭预设页");
-            }
-            if(text)drawButton(c,text,slot,ink);
-        }
-        g_escType.Caption(99,ox+U(460),oy+U(900),U(980),RGB(190,196,206),UiText(UiId::EscPresetHint,L"先选择槽位；保存当前布局全部滑块的实际值。预设不会自动执行。"));
-    }
-    if(!g_escUiEditing&&g_escUiExtraNotice[0]&&(LONG)(g_escUiExtraNoticeUntil-GetTickCount())>0)
+    if(!editing&&g_escUiExtraPanel)DrawPresets(themed);
+    if(!editing&&g_escUiExtraNotice[0]&&(LONG)(g_escUiExtraNoticeUntil-GetTickCount())>0)
         g_escType.Caption(93,ox+U(440),oy+U(1024),U(1040),RGB(255,199,86),g_escUiExtraNotice);
     SurfFillFlush();SurfDrawColorInvalidate();
 }
+
 void SkCmd_EscMenuUi(int* cmd) {
     const char* arg=CmdArg(cmd,1);
     if(!_stricmp(arg,"1"))g_escUiRequest.store(1,std::memory_order_release);

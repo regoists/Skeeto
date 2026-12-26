@@ -332,7 +332,7 @@ int y = 48;
 const int lh = MenuDesignLineH();
 for (int i = MenuRowBegin(kRouteProgressHudMenuItems, g_menuSub); i < MenuRowEnd(kRouteProgressHudMenuItems, g_menuSub); ++i) {
 	const int digit = MenuRowDigit(i);
-	COLORREF rowColor = cText;
+	MenuRowStyle rowColor = cText;
 	switch (kRouteProgressHudMenuItems[i].action) {
 	case RouteProgressHudMenuAction::Toggle:
 		swprintf_s(buf, 192, UiText(UiId::ProgressMenuToggle, L"[1] 战役完成度显示 %s"), onoff(g_optRouteProgressHud));

@@ -1,5 +1,8 @@
 #include "clientux/combat/skeeto_damage_kill_hud.h"
 #include "clientux/combat/skeeto_hit_feedback.h"
+#include "clientux/combat/skeeto_attack_attribution.h"
+#include "clientux/combat/skeeto_si_health.h"
+#include "clientux/combat/skeeto_client_dmg_num_externs.h"
 #include "shared/skeeto_animation_clock.h"
 #include "clientux/listen/skeeto_listen_local_externs.h"
 #include "clientux/combat/skeeto_damage_events_queue.h"
@@ -26,18 +29,27 @@
 #include "bus/helpers/skeeto_memread.h"
 #include "menu/shell/skeeto_menu_shell_externs.h"
 #include "clientux/system/skeeto_screenfade_externs.h"
-#include "chapstats/skeeto_checkpoint_stats.h"
-#include "chapstats/skeeto_chapstats_events_host.h"
 #include <Windows.h>
 #include <atomic>
 #include <cmath>
 #include <cstring>
 
-// Phase F-extra wave 5: combat hit/kill feedback runtime (ex bus).
+static int g_feedbackLogLeft = 60;
+static float g_fxOrigin[3]{};
+static float g_fxAngles[3]{0.f, 270.f, 0.f};
+
+bool HitModeCiAllowed() { return g_optHitMode == 2; }
+bool HitModeSiAllowed() { return g_optHitMode != 0; }
+// Any feature that needs local gun/melee attribution via HP proxy or impact stamp.
+static bool NeedGunHitAttribution() {
+	return HitModeSiAllowed() || HitModeCiAllowed() || WorldNoticeAirborneTrackingWanted() || CfXhairWanted() || CfFeedbackWanted();
+}
+
 std::atomic<unsigned> g_feedbackQueueEpoch{0};
 DWORD g_overlayClearAt = 0;
 std::atomic_bool g_overlayBoundaryClearPending{false};
 
+// r_screenoverlay has no native lifetime. An event's overlay_ms can override these defaults.
 static constexpr DWORD kOverlayClearMs = 240;
 static constexpr DWORD kOverlayClearMsHit = 110;
 static constexpr DWORD kOverlayClearMsFx = 260;
@@ -50,6 +62,8 @@ DWORD g_lastHitFeedbackAt = 0;
 DWORD g_suppressCommonHitUntil = 0;
 bool g_pendingCommonHit = false;
 DWORD g_pendingCommonHitAt = 0;
+// Stamp impact events here. Defer TraceRay and FX to Paint to avoid re-entering
+// or racing the datacache walk from events, FSN or worker callbacks.
 static std::atomic_bool g_pendingCiImpactScan{false};
 struct CiImpact { float point[3]; DWORD at; };
 static constexpr unsigned kCiBatchCapacity = 4;
@@ -114,13 +128,6 @@ static int g_siMeleeStreak = 0;
 static DWORD g_ciMeleeLastKillAt = 0;
 static DWORD g_siMeleeLastKillAt = 0;
 static int g_commonHitLogLeft = 40;
-
-extern int g_ckptWitchCachedId;
-extern int g_ckptTankCachedId;
-extern DWORD g_meleeKillAt;
-extern int g_meleeKillUid;
-extern bool g_optClientInfectedHp;
-extern bool g_optClientDmgNum;
 
 struct FeedbackVoiceStreak {
 	char source[48]{};
@@ -724,93 +731,6 @@ void HitFeedbackClearOverlay() {
 	g_overlaySequenceStepMs = 0;
 }
 
-static bool IsMeleeWeaponName(const char* w) {
-	if (!w || !w[0]) return false;
-	if (!_stricmp(w, "melee") || !_stricmp(w, "weapon_melee") || !_stricmp(w, "chainsaw")
-		|| !_stricmp(w, "weapon_chainsaw"))
-		return true;
-	if (strstr(w, "melee") || strstr(w, "Melee")) return true;
-	static const char* kMelee[] = {
-		"katana", "fireaxe", "machete", "crowbar", "cricket_bat", "baseball_bat",
-		"electric_guitar", "frying_pan", "golfclub", "pitchfork", "shovel",
-		"tonfa", "knife", "riotshield", "guitar", "pan", "bat",
-		nullptr
-	};
-	for (int i = 0; kMelee[i]; ++i) {
-		if (!_stricmp(w, kMelee[i]))
-			return true;
-	}
-	return false;
-}
-
-static bool WeaponIsMelee(const char* wpn) {
-	return wpn && wpn[0] && IsMeleeWeaponName(wpn);
-}
-
-// Prefer networked melee_kill stamp; infected_death often lacks a usable weapon string.
-bool EventWeaponIsMelee(void* ev) {
-	const DWORD nowMk = GetTickCount();
-	if (g_meleeKillAt && (nowMk - g_meleeKillAt) < 250u && g_meleeKillUid > 0) {
-		int atk = EvInt(ev, "attacker", 0);
-		if (atk <= 0) atk = EvInt(ev, "userid", 0);
-		if (atk > 0 && atk == g_meleeKillUid)
-			return true;
-	}
-	const char* wpn = EvStr(ev, "weapon");
-	if (WeaponIsMelee(wpn))
-		return true;
-	if (wpn && wpn[0]) {
-		// Named firearm / explosive 鈥� trust the event.
-		if (!_stricmp(wpn, "world") || !_stricmp(wpn, "player") || !_stricmp(wpn, "entityflame")
-			|| !_stricmp(wpn, "inferno") || !_stricmp(wpn, "prop_minigun") || !_stricmp(wpn, "prop_mounted_machine_gun"))
-			return false;
-		// Non-empty non-melee string (smg, rifle, ...) > not melee.
-		if (!IsMeleeWeaponName(wpn))
-			return false;
-	}
-	if (g_offActiveWeapon < 0 || g_offActiveWeapon > 0x4000)
-		return false;
-	const int local = EngLocal();
-	if (local <= 0) return false;
-	void* me = EntGet(local);
-	if (!EntReadable(me)) return false;
-	int* ph = (int*)((uint8_t*)me + g_offActiveWeapon);
-	if (!PtrCommitted(ph)) return false;
-	const int idx = EntIndexFromHandle(*ph);
-	if (idx <= 0) return false;
-	const int k = TeamHudWepKind(EntNetClassName(idx));
-	return k == TW_Melee || k == TW_Saw;
-}
-
-bool VictimWasAirborne(int ve, bool jockey, bool useLocalHit) {
-	if (jockey) return WorldNoticeJockeyHighEnough(ve);
-	if (ve <= 0 || ve >= 65) return false;
-	const DWORD now = GetTickCount();
-	const bool recentAttackAirHit = useLocalHit && g_localAirHitAt[ve] != 0
-		&& (now - g_localAirHitAt[ve] <= 250u);
-	void* victim = EntGet(ve);
-	if (!EntReadable(victim) || g_offLifeState < 0 || g_offLifeState > 0x4000)
-		return recentAttackAirHit;
-	const unsigned char* lifeState = (const unsigned char*)victim + g_offLifeState;
-	if (!PtrCommitted(lifeState) || *lifeState != 0)
-		// Hunter death can clear live flags before player_death reaches us; prefer
-		// its ability state or the preceding qualified hurt snapshot.
-		return WorldNoticeReadAttackLeap(victim, 3) || recentAttackAirHit;
-	if (g_offFlags < 0 || g_offFlags > 0x4000)
-		return recentAttackAirHit;
-	const int* flags = (const int*)((const uint8_t*)victim + g_offFlags);
-	if (!PtrCommitted(flags)) return recentAttackAirHit;
-	// A confirmed live ground contact cancels a preceding sample.  While still
-	// airborne, accept the live attack state or the very recent hurt snapshot in
-	// case the death transition already cleared that state before player_death.
-	if ((*flags & 1) != 0) return false;
-	return WorldNoticeReadAttackLeap(victim, 3) || recentAttackAirHit;
-}
-
-bool VictimWasAirborne(int ve, bool jockey) {
-	return VictimWasAirborne(ve, jockey, true);
-}
-
 void FireFX(const char* name, float x, float y, float z) {
 	if (!SkeetoFeaturesOn()) return;
 	// Special SI kill FX: DIY dual channel.
@@ -859,23 +779,6 @@ void FireFX(const char* name, float x, float y, float z) {
 		Log("FireFX name=%s pt=%s ov=%s ovSeq=%d", name, effect ? effect : "",
 			fx.overlay, fx.OverlayFrameCount());
 	}
-}
-
-bool IsLocalAttacker(void* ev) {
-	if (!ev) return false;
-	if (g_localUserId <= 0)
-		RefreshLocalUserId();
-	int local = EngLocal();
-	int atkUid = EvInt(ev, "attacker");
-	int atkEntId = EvInt(ev, "attackerentid");
-
-	if (atkUid > 0 && g_localUserId > 0 && atkUid == g_localUserId)
-		return true;
-	if (local > 0 && atkUid > 0 && EngPlayerForUserID(atkUid) == local)
-		return true;
-	if (local > 0 && atkEntId > 0 && atkEntId == local)
-		return true;
-	return false;
 }
 
 static bool CiChannelOn() {
@@ -994,13 +897,6 @@ void HitFeedbackCi(const char* kind, bool throttle, bool meleeKill, bool ignoreH
 			&g_ciVoiceStreak, g_optSound, &fx);
 	if (!resolved) return;
 	ApplyDlcFx(&fx, throttle, wx, wy, wz, isHit ? kOverlayClearMsHit : kOverlayClearMs, !isHit);
-}
-
-bool HitFeedbackBossActiveAttack(DWORD now) {
-	if (!g_optBossHitActiveOnly) return true;
-	const DWORD impact = g_lastLocalGunImpactAt.load(std::memory_order_relaxed);
-	const DWORD melee = g_meleeAttackUntil.load(std::memory_order_relaxed);
-	return (impact && now - impact < 180u) || (melee && static_cast<LONG>(melee - now) >= 0);
 }
 
 void HitFeedbackListenHit(bool witch, int hitgroup, const float* point) {

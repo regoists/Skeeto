@@ -192,9 +192,8 @@
 #include "bus/skeeto_ui_reload.h"
 #include "bus/skeeto_ui_reload_bus_externs.h"
 #include "menu/shell/skeeto_menu_input_runtime.h"
-#include "menu/shell/skeeto_menu_input_bus_externs.h"
+#include "bus/skeeto_game_window.h"
 #include "menu/shell/skeeto_menu_discovery_runtime.h"
-#include "menu/shell/skeeto_menu_layout.h"
 #include "menu/shell/skeeto_menu_paint_engine.h"
 #include "clientux/system/skeeto_dsp_lock.h"
 #include "settings/skeeto_settings_registry.h"
@@ -239,7 +238,6 @@
 #include "clientux/combat/skeeto_damage_events.h"
 #include "clientux/combat/skeeto_damage_events_queue.h"
 #include "clientux/system/skeeto_game_events.h"
-#include "clientux/system/skeeto_game_events_shared.h"
 #include "clientux/system/skeeto_local_play.h"
 #include "clientux/system/skeeto_bot_names.h"
 #include "clientux/system/skeeto_netvars.h"
@@ -330,23 +328,12 @@ void* g_trace = nullptr; // EngineTraceClient003 — CI gun hit TraceRay
 void* g_engineSound = nullptr; // IEngineSoundClient003
 void* g_cvar = nullptr;
 // g_surf → skeeto_surf_helpers.cpp
-DWORD g_localAirHitAt[65]{}; // local hit while Hunter was in its airborne attack state
 #include "clientux/system/skeeto_netvars_bus_externs.h"
 #include "bus/commands/skeeto_skcmd_mainmenu_bus_externs.h"
 #include "clientux/system/skeeto_game_events_bus_externs.h"
-// Checkpoint kill ledger: [0]=CI [1..6]=SI [7]=Witch [8]=Tank (Danyria/community).
-int g_hitDetectLogLeft = 80;
 
 static FILE* g_log = nullptr;
 HMODULE g_self = nullptr;
-int g_deathLogLeft = 80;
-int g_evtLogLeft = 80;
-int g_skipLogLeft = 40;
-volatile LONG g_fireCalls = 0;
-float g_fxOrigin[3]{};
-float g_fxAngles[3]{0.f, 270.f, 0.f};
-bool g_listening = false;
-void* g_listenerManagerAtRegistration = nullptr;
 static bool g_mapRoundStartSeen = false;
 // Chapter edges are observed by the Sleep worker through Paint-owned atomics.
 // The worker may only request a refresh; GAMEEVENTSMANAGER and recv-side state
@@ -360,28 +347,6 @@ std::atomic_bool g_mapEnterCvarReapplyPending{false};
 // elapsed-time HUD gate: LevelInit/round_start clears it immediately.
 std::atomic_bool g_hudTransitionQuiet{false};
 int g_localUserId = -1;
-// Overlay clear delay (ms). Particles use PCF lifetime; r_screenoverlay has none — we clear manually.
-// JSON may override per-event via optional overlay_ms (0 / omitted = these defaults).
-
- // hit marks feel sticky if too long
-
-
-// Events only request the cleanup; the engine command runs later on Paint.
-
-// Local survivor checkpoint damage totals (server-attributed). Paint samples deltas.
-// Last Witch entity for checkpoint dmg display. Never full-scan the entlist on Paint.
-int g_feedbackLogLeft = 60;
-// Common-hit (bullet_impact TraceRay) must not stomp kill/headshot sounds/overlays.
-// Stamp from FireGameEvent; MASK_SHOT TraceRay + hit FX run on EngineVGui::Paint
-// (not FireGameEvent, not FSN, not the Sleep worker — all three nested under or
-// raced L4N's datacache walk; see reference/datacache崩溃排查.md).
-DWORD g_lastLocalUidRefreshAt = 0;
-// HP attribution uses a short melee/chainsaw attack window or a local gun impact.
-// These are client-side estimates: the health netvar contains no attacker ID.
-std::atomic<DWORD> g_meleeAttackUntil{0};
-std::atomic<DWORD> g_lastLocalGunImpactAt{0};
-// g_feedbackStreakWindowSec -> skeeto_hit_feedback_settings.*
-
 bool g_reachAnimSuppress = false;
 DWORD g_reachAnimHoldUntil = 0;
 int g_reachLogLeft = 64;
@@ -426,7 +391,6 @@ void XhairHideNow();
 
 
 bool LocalEyePos(float* outEye);
-HWND FindGameWindow();
 static bool HwndIsGameOwned(HWND w);
 static void HwndClassShort(HWND w, char* out, int cap);
 static bool InputFocusSample(HWND* fg, HWND* focus, HWND* cap);
@@ -438,7 +402,6 @@ std::atomic_bool g_mainUiBackgroundOnly{false}; // Temporary display mode; never
 bool g_mainUiQuitting=false; // Paint-owned exit presentation.
 bool g_mainUiBackgroundEsc=false;
 std::atomic_bool g_mainUiUnderlay{false}; // Background lifecycle may read this owner.
-bool VictimWasAirborne(int ve, bool jockey);
 void TankSpawnNoticeClear();
 void TankRockNoticeClear();
 void TankRockNoticeClearUser(int userId);
@@ -483,8 +446,6 @@ void HudRefreshResolutionScale();
 
 
 
-bool g_emitSoundOk = true; // IEngineSound::EmitSound (atten) usable
-int g_emitSoundIdx = 5;    // first EmitSound overload (L4D2 hl2sdk)
 
 // =============================================================================
 // Menu: IEngineVGui::Paint + ISurface (engine HUD draw). No Win32 menu HWND.
@@ -504,27 +465,6 @@ int g_optSfxVol = 100;
 // g_optBossHitActiveOnly → skeeto_clientux_settings.*
 bool g_optKillFx = false;
 // skeeto_particle_* -> skeeto_hit_feedback_settings.*
-bool HitModeCiAllowed() { return g_optHitMode == 2; }
-bool HitModeSiAllowed() { return g_optHitMode != 0; }
-// Any feature that needs local gun/melee attribution via HP proxy or impact stamp.
-bool NeedGunHitAttribution() {
-	return HitModeSiAllowed() || HitModeCiAllowed() || WorldNoticeAirborneTrackingWanted() || CfXhairWanted() || CfFeedbackWanted();
-}
-// Menu page IDs: single source menu/shell/skeeto_menu_pages.h
-int g_menuPage = 0;
-int g_menuSub = 0;          // 当前页的子页索引（>9 项的页才用；每页序号从 1 起）
-bool g_menuVisible = false;
-bool g_menuParked = false;
-// Whether the physical `[` key is reserved for opening the Skeeto menu.
-// Declared near menu input code so both Paint polling and IN_KeyEvent gating
-// use the exact same switch.
-// g_optForceMenuBind -> skeeto_menu_shell_settings.*
-// When force-bind is disabled, a user may still bind `[` to skeeto_menu. The
-// normal engine command path handles that binding; this timestamp is only a
-// deferred fallback for builds where IN_KeyEvent reports the binding but the
-// command callback is skipped by another input hook.
-std::atomic<DWORD> g_menuBracketPendingAt{ 0 };
-
 bool HudMenuPage(int page) {
 	return g_menuVisible && !g_menuParked && g_menuPage == page;
 }
@@ -593,19 +533,7 @@ static void* EngNetChan();
 void EscUiScheduleSettingsSave() {
     RequestDeferredSettingsSave(GetTickCount() + 400u);
 }
-// Design size (logical). Scale fit uses this reference; painted panel height is content-driven.
-int g_menuW = kMenuDesignW;
-int g_menuH = kMenuDesignH;
-float g_menuScale = 1.f;
-int g_menuFrameDesignH = kMenuDesignH; // this frame's panel height in design units
-int g_menuFrameDesignW = kMenuDesignW; // this frame's panel width in design units
-int g_menuClientCw = 0;
-int g_menuClientCh = 0;
-bool g_menuLayoutDry = false;
-int g_menuContentBottom = 0;
-int g_menuContentRight = 0;
 
-// In-game menu layout / style -> skeeto_menu_shell_settings.*
 // Kill-count HUD runtime (settings → skeeto_elim_hud_settings.*; persist → skeeto_elim_persist.*).
 char g_elimLastMap[64] = {};
 bool g_optHideAllCustomHud = false; // master visibility gate; vanilla HUD hiding stays independent
@@ -616,12 +544,6 @@ bool g_optPauseSampling = false;
 int g_hudResolutionScalePct = 100;
 int g_hudResolutionScaleRawPct = 100; // always refreshed; panels may opt in without master
 static constexpr int kElimFontStep = kHudFontStep;
-// Local melee_kill stamp: cheaper/reliable melee-kill flag for death paths.
-DWORD g_meleeKillAt = 0;
-int g_meleeKillUid = 0;
-int g_meleeKillEnt = 0;
-// Witch death: infected_death miscounts as CI; witch_killed undoes the same attacker.
-GameEventsCiKillUndo g_ciKillUndo{};
 // Client UX auto datacache clear; pump and HUD runtime in skeeto_memory_hud.cpp
 bool g_optClientAutoClearDatacache = false;
 // Active SI counters. Only enabled metrics trigger a bounded 1..32 player-slot
@@ -817,23 +739,6 @@ static int g_hudLayoutFontTall = 0;
 // speed/timer fonts → skeeto_elim_hud.cpp
 unsigned long g_hudSubFont = 0;
 int g_hudSubFontTall = 0;
-unsigned long g_menuFont = 0;
-int g_menuFontTall = 0;
-int g_menuFontFlags = -1;
-int UiBgA() {
-	int a = g_uiBgAlpha * 255 / 100;
-	if (a < 40) a = 40;
-	if (a > 255) a = 255;
-	return a;
-}
-
-void MenuShellInvalidateFont() {
-	g_menuFont = 0;
-	g_menuFontTall = 0;
-	g_menuFontFlags = -1;
-}
-
-
 // ClampElimHud / ClampSpeedHud / ClampTimerHud → skeeto_elim_hud_settings.cpp
 
 // void ClampClockHud → skeeto_clock_hud.cpp
@@ -1694,28 +1599,6 @@ bool CvarWriteValue(const char* name, const char* value);
 // see IdleFlashlightBrightWrite / floatCommandPin.
 
 
-// =============================================================================
-// Local play extras (listen-host only) — SI HP bar / survivor model swap
-// =============================================================================
-// RecvTable / ClientClass → skeeto_engine_helpers.h
-// Matches Necola SDK player_info_t layout (L4D2)
-bool EntReadable(void* e);
-bool MenuEnsureSurf();
-void* EntGet(int i);
-int EntHighestIndex();
-void* EntNetworkable(int i);
-const char* EntNetClassName(int i);
-bool ClientUxIsPlayerPawnClass(const char* name);
-void RefreshLocalUserId();
-bool VtProtectWrite(void** slot, void* neu, void** prevOut);
-
-
-
-extern int g_witchId[8];
-wchar_t g_hpTipLine[160]{};
-DWORD g_hpTipUntil = 0;
-// Remember last menu pick so idle→takeover can re-apply (engine restores old character).
-
 using StaggerActivityFn = int(__thiscall*)(void*, int);
 StaggerActivityFn g_staggerActivityFn = nullptr;
 static bool g_staggerActivityTried = false;
@@ -2080,7 +1963,7 @@ void PumpGameThreadMapEnterReset() {
 		// Receiving round_start proves that this listener pod survived the map
 		// boundary. Avoid removing and re-adding the whole event set on the same
 		// Paint that releases HUDs; only repair a genuinely missing/stale binding.
-		if (!g_listening || g_listenerManagerAtRegistration != g_events || !g_mapRoundStartSeen)
+		if (!GameEventsListening() || !g_mapRoundStartSeen)
 			GameEventsEnsureListeners();
 		HudPostMissionQuietClear("map-enter-paint");
 		Log("map enter: feedback/listener reset on first ready Paint");
@@ -2815,10 +2698,6 @@ static bool InstallBackgroundEarlyPaintHook() {
 	return true;
 }
 
-
-int g_menuOx = 10;
-int g_menuOy = 10;
-
 HWND FindGameWindow() {
 	HWND w = FindWindowA("Valve001", nullptr);
 	if (w && IsWindow(w))
@@ -2925,88 +2804,12 @@ static void InputFocusTick() {
 		fgc, foc, capc, (unsigned long)leftMs);
 }
 
-
-
-
-// Resolution-aware menu scale. 100% means the established 1080p size; higher
-// resolutions grow proportionally, while the design fit remains a hard cap for
-// small/windowed clients.
-void MenuUpdateScale() {
-	int cw = 0, ch = 0;
-	g_gameHwnd = FindGameWindow();
-	RECT crc{};
-	if (g_gameHwnd && GetClientRect(g_gameHwnd, &crc)) {
-		cw = crc.right - crc.left;
-		ch = crc.bottom - crc.top;
-	}
-	if (cw < 80 || ch < 80) {
-		if (MenuEnsureSurf())
-			SurfGetScreenSize(&cw, &ch);
-	}
-	g_menuClientCw = cw;
-	g_menuClientCh = ch;
-	if (cw < 80 || ch < 80) {
-		g_menuScale = 1.f;
-		g_menuW = MenuFrameDesignW();
-		g_menuH = (int)(g_menuFrameDesignH * g_menuScale + 0.5f);
-		if (g_menuH < 160) g_menuH = 160;
-		g_menuOx = 10;
-		g_menuOy = 10;
-		return;
-	}
-	const float sx = (float)(cw - 2 * kMenuMargin) / (float)kMenuDesignW;
-	const float sy = (float)(ch - 2 * kMenuMargin) / (float)kMenuDesignH;
-	const float fit = (sx < sy) ? sx : sy;
-	float s = (float)ch / 1080.f;
-	if (s > fit) s = fit;
-	if (s > 2.f) s = 2.f;
-	if (s < 0.50f) s = 0.50f;
-	s *= (float)g_uiSizePct / 100.f;
-	if (s < 0.40f) s = 0.40f;
-	g_menuScale = s;
-	g_menuW = (int)(MenuFrameDesignW() * s + 0.5f);
-	if (g_menuW > cw - 2 * kMenuMargin) g_menuW = cw - 2 * kMenuMargin;
-	if (g_menuW < 200) g_menuW = 200;
-	g_menuH = (int)(g_menuFrameDesignH * s + 0.5f);
-	if (g_menuH > ch - 2 * kMenuMargin) g_menuH = ch - 2 * kMenuMargin;
-	if (g_menuH < 160) g_menuH = 160;
-	MenuPlacePanelXY();
-}
-
 void StatusHudNameId(wchar_t* out, int outN, const wchar_t* name, int uid, bool showUid) {
 	if (!out || outN <= 0) return;
 	const wchar_t* n = (name && name[0]) ? name : L"?";
 	if (showUid && uid > 0) swprintf_s(out, outN, L"%s（%d）", n, uid);
 	else swprintf_s(out, outN, L"%s", n);
 }
-
-
-
-
-
-
-
-
-
-// Hazard tags HUD — ground molotov / bile jar (throw-timed).
-// Throw path hooks ClientUx only when ground timers enabled.
-// =============================================================================
-// Menu layout contract (also docs/agent-guides/menu-and-settings.md):
-// - Max 9 numbered options per subpage, starting at [1].
-// - Paginate only when total > 9. Earlier subpages MUST be full (9) before a
-//   later subpage exists — e.g. 14 items => 9+5, never 8+6. After deletes,
-//   backfill from later pages into earlier empty slots.
-// - Toggle rows: col() green/red. Enter-settings / multi-choice / one-shot /
-//   inert rows: white cText (cMuted when locked). Never leave enter-settings green.
-// - A value adjusted with -/+ must show "- / + 调节" beside that value, in
-//   cAdjust yellow/orange; a footer-only hint is too easy to miss.
-// - Main-menu root options stay concise and do not carry an entry suffix in either
-//   language; their page position already signals navigation. Inside feature pages,
-//   clickable setup pages say "【进入设置】" and read-only pages say "【进入说明】"
-//   on the entry row (localized equivalents in English).
-// - Multi-page row order and page count should come from the same descriptor or setting range.
-// - UI strings: skeeto_ui_text.h / skeeto_ui_en.inc (CN default + EN fallback).
-#include "nativeui/skeeto_nativeui_menu.h"
 
 const wchar_t* ThrowLandStyleName() {
 	switch (g_throwLandStyle) {
@@ -3025,56 +2828,6 @@ const wchar_t* ThrowLandStyleHint() {
 	}
 }
 
-#include "clientux/scan/skeeto_clientux_scan_kinds.h"
-
-#define SKEETO_CLIENT_RUNTIME_MENU_IDS 1
-#include "menu/pages/skeeto_combat_visual_menu.h"
-#include "menu/shell/skeeto_menu_shell_pages.h"
-#include "menu/pages/skeeto_xhair_menu.h"
-#include "menu/pages/skeeto_cf_xhair_menu.h"
-#undef SKEETO_CLIENT_RUNTIME_MENU_IDS
-
-#define SKEETO_CLIENT_RUNTIME_MENU_IDS 1
-#include "menu/pages/skeeto_custom_hud_hub_menu.h"
-#include "menu/pages/skeeto_fastload_menu.h"
-#include "menu/pages/skeeto_navigation_menu.h"
-#include "nativeui/skeeto_nativeui_game_menu.h"
-#include "ui_main/skeeto_ui_main_menu.h"
-#include "ui_esc/skeeto_ui_esc_menu.h"
-#include "menu/pages/skeeto_supply_radar_menu.h"
-#include "menu/pages/skeeto_background_menu.h"
-#include "menu/pages/skeeto_help_debug_menu.h"
-#include "menu/pages/skeeto_skeeto_script_menu.h"
-#include "menu/pages/skeeto_sound_volume_menu.h"
-#include "menu/pages/skeeto_career_archive_menu.h"
-#include "menu/pages/skeeto_cfg_override_menu.h"
-#include "menu/pages/skeeto_last_music_menu.h"
-#include "menu/pages/skeeto_safe_music_menu.h"
-#include "menu/pages/skeeto_client_convenience_menu.h"
-#include "menu/pages/skeeto_local_listen_menu.h"
-#include "menu/pages/skeeto_crash_guard_menu.h"
-#include "menu/pages/skeeto_interact_scan_menu.h"
-#include "menu/pages/skeeto_supply_scan_menu.h"
-#include "menu/pages/skeeto_audio_client_menu.h"
-#include "menu/pages/skeeto_visual_client_menu.h"
-#include "menu/pages/skeeto_stock_hud_menu.h"
-#include "menu/pages/skeeto_platform_menu.h"
-#include "menu/pages/skeeto_client_feature_menu.h"
-#include "menu/pages/skeeto_si_warning_hud_menu.h"
-#include "menu/pages/skeeto_world_names_menu.h"
-#include "menu/pages/skeeto_survivor_glow_menu.h"
-#include "shared/skeeto_survivor_glow_palette.h"
-#include "menu/pages/skeeto_tab_board_menu.h"
-#include "menu/pages/skeeto_overlay_hud_menu.h"
-#include "menu/pages/skeeto_plugins_menu.h"
-#include "menu/pages/skeeto_cf_feedback_menu.h"
-#undef SKEETO_CLIENT_RUNTIME_MENU_IDS
-
-
-bool MenuShellDiscoveryRequest(bool newSearch) {
-	return MenuDiscoveryRequest(newSearch);
-}
-
 void MainUiMenuDiscoveryPump() { MenuDiscoveryPump(); }
 
 void MainUiMenuPaintEngine() { MenuPaintEngine(); }
@@ -3085,9 +2838,6 @@ void MainUiMenuTick() { MenuTick(); }
 
 void XhairTick();
 void XhairNotifyChanged();
-
-DWORD g_menuIgnoreOpenUntil = 0;
-DWORD g_menuCmdStamp = 0;
 
 static void MenuBumpHudScale(int* scale, int delta) {
 	if (!scale) return;
@@ -3298,28 +3048,6 @@ int HudReadEntityIntOr(void* e, int off, int dflt) {
 
 
 
-// =============================================================================
-// Xhair — layered Win32 overlay on its own UI thread. HUD bake is unused fallback.
-// XhairTick is not a place to add Paint work. No SetForegroundWindow from workers.
-// =============================================================================
-static bool CiChannelOn();
-bool EntReadable(void* e);
-const char* EntNetClassName(int i);
-bool IsCommonInfectedClass(const char* name);
-bool LocalEyePos(float* outEye);
-void AngleVectors(float pitch, float yaw, float* forward);
-
-
-
-// Recv only reads the Paint snapshot; no engine calls on the producer path.
-bool FeedbackLocalSurvivorActive() {
-	return g_paintInGame.load(std::memory_order_relaxed)
-		&& !g_paintLoading.load(std::memory_order_relaxed)
-		&& g_dbgLocalEnt.load(std::memory_order_relaxed) > 0
-		&& g_dbgLifeState.load(std::memory_order_relaxed) == 0
-		&& g_dbgLocalTeam.load(std::memory_order_relaxed) == 2
-		&& g_dbgObsMode.load(std::memory_order_relaxed) == 0;
-}
 // Recv proxy / game events may enqueue; Paint drains. Keep enqueue/drain atomic.
 CRITICAL_SECTION g_fxHpCs;
 static bool g_fxHpCsInit = false;
@@ -3633,7 +3361,6 @@ static DWORD WINAPI MainThread(LPVOID) {
 		return 0;
 	}
 
-	memset(g_localAirHitAt, 0, sizeof(g_localAirHitAt));
 	g_debugLogLaunch = CmdLineHasFlag("-skeeto_debug");
 	LogOpenIfEnabled();
 	if (g_necolaCmdOverride == -2)
@@ -3789,7 +3516,7 @@ static DWORD WINAPI MainThread(LPVOID) {
 		SktProbe(bootRoot, "core", "ready");
 		GameEventsEnsureListeners();
 		EnsureClientLevelHooks();
-		Log("ready listening=%d (worker: no engine APIs after Paint owns thread)", g_listening ? 1 : 0);
+		Log("ready listening=%d (worker: no engine APIs after Paint owns thread)", GameEventsListening() ? 1 : 0);
 		skplugins::Start(bootRoot,pluginPlatformAtLaunch); // One-shot, off before filesystem work; core is already ready.
 
 		bool wasInGame = false;

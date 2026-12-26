@@ -34,11 +34,11 @@ void MapProgressHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitl
 	y = SurfWrapDesign(y, cHint, UiText(UiId::Text_902b3db1, L"只读当前地图名，不扫实体、不读任务文件"), MenuHintGap());
 	for (int i = MenuRowBegin(kMapProgressHudMenuItems, g_menuSub); i < MenuRowEnd(kMapProgressHudMenuItems, g_menuSub); ++i) {
 		const int digit = MenuRowDigit(i);
-		COLORREF rowColor = cText;
+		MenuRowStyle rowColor = cText;
 		switch (kMapProgressHudMenuItems[i].action) {
 		case PosScaleHudMenuAction::Toggle:
 			swprintf_s(buf, 192, UiText(UiId::Text_1aa7c28f, L"[1] 显示关卡名 HUD %s"), MenuOnOff(g_optMapHud));
-			rowColor = MenuToggleRgb(g_optMapHud);
+			rowColor = MenuToggleStyle(g_optMapHud);
 			break;
 		case PosScaleHudMenuAction::AdjustScale:
 			swprintf_s(buf, 192, UiText(UiId::Text_9b0dc29a, L"[2] 整体 【%d%%】  `-`/`=`  字号 【%d】  Shift/Ctrl+`-`/`=`"),

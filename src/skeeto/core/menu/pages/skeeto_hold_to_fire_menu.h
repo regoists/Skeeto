@@ -30,12 +30,12 @@ void HoldSemiMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COL
 	int y = 60;
 	for (int i = MenuRowBegin(kHoldSemiMenuItems, g_menuSub); i < MenuRowEnd(kHoldSemiMenuItems, g_menuSub); ++i) {
 		const HoldSemiMenuItem& item = kHoldSemiMenuItems[i];
-		COLORREF color = cHint;
+		MenuRowStyle color = cHint;
 		buf[0] = 0;
 		switch (item.action) {
 		case HoldSemiMenuAction::Toggle:
 			swprintf_s(buf, 192, UiText(item.id, item.text), MenuOnOff(g_optClientHoldSemiFire));
-			color = MenuToggleRgb(g_optClientHoldSemiFire);
+			color = MenuToggleStyle(g_optClientHoldSemiFire);
 			break;
 		case HoldSemiMenuAction::CycleRate:
 			swprintf_s(buf, 192, UiText(item.id, item.text),
@@ -45,7 +45,7 @@ void HoldSemiMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COL
 			break;
 		case HoldSemiMenuAction::ToggleAac:
 			swprintf_s(buf, 192, UiText(item.id, item.text), MenuOnOff(g_optClientHoldSemiAac));
-			color = MenuToggleRgb(g_optClientHoldSemiAac);
+			color = MenuToggleStyle(g_optClientHoldSemiAac);
 			break;
 		default:
 			break;

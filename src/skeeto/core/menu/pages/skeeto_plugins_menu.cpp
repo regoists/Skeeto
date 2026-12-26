@@ -71,7 +71,7 @@ void PluginMenuValue(const skplugins::Item& row, wchar_t (&out)[160]) {
 		wcscpy_s(out, row.value ? UiText(UiId::Text_10ffed01, L"【开】") : UiText(UiId::Text_d50b7932, L"【关】"));
 		return;
 	}
-	if (row.type == SKT_MENU_NUMBER) { swprintf_s(out, L"%.6g  - / +", row.value); return; }
+	if (row.type == SKT_MENU_NUMBER) { swprintf_s(out, L"%.6g", row.value); return; }
 	if (row.type == SKT_MENU_SUBMENU) { wcscpy_s(out, UiText(UiId::PluginSubmenu, L"【进入设置】")); return; }
 	if (row.type == SKT_MENU_CHOICE) {
 		const wchar_t* first = row.choices;

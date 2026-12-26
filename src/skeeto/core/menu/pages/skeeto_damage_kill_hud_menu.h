@@ -86,7 +86,7 @@ void DamageKillHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF title,
                 : item.action == DamageKillHudAction::Counter ? g_damageKillHud.counter : g_damageKillHud.rings;
             swprintf_s(row, L"[%d] %s %s", MenuRowDigit(i), UiText(item.id, item.text), MenuOnOff(on));
             MenuRenumberItem(row, _countof(row), MenuRowDigit(i));
-            line(y, MenuToggleRgb(on), row);
+            line(y, MenuToggleStyle(on), row);
         }
         y += MenuDesignLineH();
     }
