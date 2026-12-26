@@ -28,6 +28,12 @@ SKEETO_MENU_ROUTE(kMenuPageSoda, (kSodaMenu), CustomHudHubMenuKey, MenuIgnoreInp
 	HudSuiteMenuPaint(line, rule, footerNav, cTitle, cText, cMuted, onoff, col))
 SKEETO_MENU_ROUTE(kMenuPageRelay, (kRelayMenu), CustomHudHubMenuKey, MenuIgnoreInput, MenuRowPages(kRelayMenu), nullptr, false, false,
 	HudSuiteMenuPaint(line, rule, footerNav, cTitle, cText, cMuted, onoff, col))
+SKEETO_MENU_ROUTE(kMenuPageRegalia, (kRegaliaMenu), CustomHudHubMenuKey, MenuIgnoreInput, MenuRowPages(kRegaliaMenu), nullptr, false, false,
+	HudSuiteMenuPaint(line, rule, footerNav, cTitle, cText, cMuted, onoff, col))
+SKEETO_MENU_ROUTE(kMenuPageRush, (kRushMenu), CustomHudHubMenuKey, MenuIgnoreInput, MenuRowPages(kRushMenu), nullptr, false, false,
+	HudSuiteMenuPaint(line, rule, footerNav, cTitle, cText, cMuted, onoff, col))
+SKEETO_MENU_ROUTE(kMenuPageBloom, (kBloomMenu), CustomHudHubMenuKey, MenuIgnoreInput, MenuRowPages(kBloomMenu), nullptr, false, false,
+	HudSuiteMenuPaint(line, rule, footerNav, cTitle, cText, cMuted, onoff, col))
 SKEETO_MENU_ROUTE(kMenuPageSignalParts, (kHudSuiteParts), CustomHudHubMenuKey, MenuIgnoreInput, MenuRowPages(kHudSuiteParts), nullptr, false, false,
 	HudSuiteMenuPaint(line, rule, footerNav, cTitle, cText, cMuted, onoff, col))
 SKEETO_MENU_ROUTE(kMenuPageCustomHudHub, (kCustomHudMenu), CustomHudHubMenuKey, CustomHudHubMenuAdjust, CustomHudMenuPageCount(), nullptr, false, false,
@@ -371,6 +377,12 @@ SKEETO_MENU_ROUTE(kMenuPageVesperParts, (kHudSuiteParts), CustomHudHubMenuKey, M
 SKEETO_MENU_ROUTE(kMenuPageSodaParts, (kHudSuiteParts), CustomHudHubMenuKey, MenuIgnoreInput, MenuRowPages(kHudSuiteParts), nullptr, false, false,
 	HudSuiteMenuPaint(line, rule, footerNav, cTitle, cText, cMuted, onoff, col))
 SKEETO_MENU_ROUTE(kMenuPageRelayParts, (kHudSuiteParts), CustomHudHubMenuKey, MenuIgnoreInput, MenuRowPages(kHudSuiteParts), nullptr, false, false,
+	HudSuiteMenuPaint(line, rule, footerNav, cTitle, cText, cMuted, onoff, col))
+SKEETO_MENU_ROUTE(kMenuPageRegaliaParts, (kHudSuiteParts), CustomHudHubMenuKey, MenuIgnoreInput, MenuRowPages(kHudSuiteParts), nullptr, false, false,
+	HudSuiteMenuPaint(line, rule, footerNav, cTitle, cText, cMuted, onoff, col))
+SKEETO_MENU_ROUTE(kMenuPageRushParts, (kHudSuiteParts), CustomHudHubMenuKey, MenuIgnoreInput, MenuRowPages(kHudSuiteParts), nullptr, false, false,
+	HudSuiteMenuPaint(line, rule, footerNav, cTitle, cText, cMuted, onoff, col))
+SKEETO_MENU_ROUTE(kMenuPageBloomParts, (kHudSuiteParts), CustomHudHubMenuKey, MenuIgnoreInput, MenuRowPages(kHudSuiteParts), nullptr, false, false,
 	HudSuiteMenuPaint(line, rule, footerNav, cTitle, cText, cMuted, onoff, col))
 SKEETO_MENU_ROUTE(kMenuPagePhilosophy, (), PhilosophyMenuKey, MenuIgnoreInput, 1, nullptr, false, false,
 	PhilosophyPaint(cText); footerNav())

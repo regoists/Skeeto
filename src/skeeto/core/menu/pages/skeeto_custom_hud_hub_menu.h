@@ -142,6 +142,21 @@ static constexpr HudSuiteMenuItem kRelayMenu[] = {
 	{UiId::RelayParts, L"RELAY 组件", kMenuPageRelayParts, -1},
 	{UiId::HudSuiteSelfOnly, L"仅显示自己（隐藏队友栏）", -1, HudPartSelfOnly},
 };
+static constexpr HudSuiteMenuItem kRegaliaMenu[] = {
+	{UiId::RegaliaMaster, L"启用 REGALIA", -1, -1},
+	{UiId::RegaliaParts, L"REGALIA 组件", kMenuPageRegaliaParts, -1},
+	{UiId::HudSuiteSelfOnly, L"仅显示自己（隐藏队友栏）", -1, HudPartSelfOnly},
+};
+static constexpr HudSuiteMenuItem kRushMenu[] = {
+	{UiId::RushMaster, L"启用 RUSH", -1, -1},
+	{UiId::RushParts, L"RUSH 组件", kMenuPageRushParts, -1},
+	{UiId::HudSuiteSelfOnly, L"仅显示自己（隐藏队友栏）", -1, HudPartSelfOnly},
+};
+static constexpr HudSuiteMenuItem kBloomMenu[] = {
+	{UiId::BloomMaster, L"启用 BLOOM", -1, -1},
+	{UiId::BloomParts, L"BLOOM 组件", kMenuPageBloomParts, -1},
+	{UiId::HudSuiteSelfOnly, L"仅显示自己（隐藏队友栏）", -1, HudPartSelfOnly},
+};
 static constexpr HudSuiteMenuItem kDeadPrintMenu[] = {
 	{UiId::DeadPrintMaster, L"启用 DEAD PRINT", -1, -1},
 	{UiId::DeadPrintParts, L"DEAD PRINT 组件", kMenuPageDeadPrintParts, -1},
@@ -206,6 +221,12 @@ static constexpr HudSuiteMenuSpec kHudSuites[] = {
 		{UiId::SodaDesc, L"    汽水：左上角猫咪与心形血条显示个人状态，队友并排显示在左下方。"}},
 	{UiId::RelayName, L"RELAY HUD套件", kMenuPageRelay, HudSuite::Relay, kRelayMenu,
 		{UiId::RelayDesc, L"    中继站：底部仪表台集中显示生命、弹药与装备，队伍位于左上角。"}},
+	{UiId::RegaliaName, L"REGALIA HUD套件（鎏金）", kMenuPageRegalia, HudSuite::Regalia, kRegaliaMenu,
+		{UiId::RegaliaDesc, L"    鎏金：左下孔雀扇显示生命，队伍居中，右下为阶梯式武器栏。"}},
+	{UiId::RushName, L"RUSH HUD套件（疾驰）", kMenuPageRush, HudSuite::Rush, kRushMenu,
+		{UiId::RushDesc, L"    疾驰：右下赛车仪表显示生命与弹药，左侧显示队伍和装备。"}},
+	{UiId::BloomName, L"BLOOM HUD套件（花信）", kMenuPageBloom, HudSuite::Bloom, kBloomMenu,
+		{UiId::BloomDesc, L"    花信：樱枝托起生命与弹药，队友与装备分列两侧。"}},
 };
 static_assert(_countof(kHudSuites) == int(HudSuite::Count)-1);
 static_assert([] {

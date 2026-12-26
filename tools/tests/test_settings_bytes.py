@@ -52,6 +52,8 @@ LEGACY = {
 
 # Saved switches that must survive a load and save: scenario -> (input, line kept).
 ROUNDTRIP = {
+    "menu-sonar": ("ui_menu_theme=2\n", "ui_menu_theme=2"),
+    "esc-frost": ("escmenu_theme=3\n", "escmenu_theme=3"),
     "reverse-compat-on": ("friendly_fire_reverse_compat=1\n", "friendly_fire_reverse_compat=1"),
     "reverse-compat-off": ("friendly_fire_reverse_compat=0\n", "friendly_fire_reverse_compat=0"),
 }

@@ -14,8 +14,8 @@ static unsigned SupplyScanIconLabel(int kind) {
 	static const uint8_t map[kSupplyScanKindCount] = {
 		1, 2, 3, 4, 5, 6, 7,
 		11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29,
-		31, 31, 31, 31, 31, 31, 31, 31, 31, 31, 31, 31, 31, 31,
-		32, 8, 35, 36, 37, 38
+		30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30,
+		31, 8, 35, 36, 37, 38
 	};
 	static_assert(sizeof(map) == kSupplyScanKindCount, "supply scan icon map");
 	return kind >= 0 && kind < kSupplyScanKindCount ? map[kind] : 0;

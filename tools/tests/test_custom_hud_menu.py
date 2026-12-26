@@ -151,6 +151,18 @@ int main() {
     assert(HudSuiteMask(HudSuite::Signal)==(before ^ (1<<HudPartVoice)));
     assert(HudSuiteMask(HudSuite::Relay) & (1<<HudPartVoice));
     assert(CustomHudHubMenuKey(0) && g_menuPage == kMenuPageSignal);
+    assert(CustomHudHubMenuKey(0) && g_menuPage == kMenuPageHudSuites);
+    g_menuSub = 1;
+    paint();
+    assert(title == L"HUD套件 (2/2)" && first.find(L"[1] BLOOM HUD套件（花信）") == 0);
+    assert(CustomHudHubMenuKey(1) && g_menuPage == kMenuPageBloom);
+    assert(CustomHudHubMenuKey(1) && g_hudSuite == HudSuite::Bloom && saves == 3);
+    assert(CustomHudHubMenuKey(2) && g_menuPage == kMenuPageBloomParts);
+    g_menuSub = 1;
+    assert(CustomHudHubMenuKey(3) && !(HudSuiteMask(HudSuite::Bloom) & (1<<HudPartVoice)));
+    assert(HudSuiteMask(HudSuite::Rush) & (1<<HudPartVoice));
+    assert(CustomHudHubMenuKey(0) && g_menuPage == kMenuPageBloom);
+    assert(CustomHudHubMenuKey(0) && g_menuPage == kMenuPageHudSuites);
 }
 """
 with tempfile.TemporaryDirectory(prefix="skeeto-suite-menu-") as temp:

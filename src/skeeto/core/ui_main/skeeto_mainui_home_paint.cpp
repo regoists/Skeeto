@@ -335,9 +335,9 @@ void MainUiDrawHome(bool registerButtons) {
 			constexpr int themePitch=(std::min)(43,(504-298)/kMainUiThemeCount);
 			for(int i=0;i<kMainUiThemeCount;++i) {
 				const int y=oy+U(298+i*themePitch);
-				button(rail,y,width,U(themePitch-6),kMainUiFirstThemeAction+i,MainUiThemeLabel(i));
+				button(rail,y,width,U(themePitch-4),kMainUiFirstThemeAction+i,MainUiThemeLabel(i));
 				if(!registerButtons&&MainUiTheme()==i)
-					fill(rail-U(7),y+U(6),U(3),U(themePitch-18),themed?skmain::Accent():accent,255);
+					fill(rail-U(7),y+U(6),U(3),U(themePitch-16),themed?skmain::Accent():accent,255);
 			}
 			if(MainUiTheme()!=0)
 				button(rail,oy+U(504),width,U(36),kMainUiMotionAction,MainUiMotionEnabled()?

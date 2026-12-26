@@ -137,20 +137,7 @@ void SurfSetTextureRGBA(int,const unsigned char* rgba,int w,int h,int) {
     if (width==1920) headMasks[int(g_hudSuite)]=fingerprint;
     {
         const auto r=check.marks[Dead];
-        unsigned voiceHashes[2]{};
-    for (int frame=0;frame<2;++frame) {
-        auto r=check.voice[frame];
-        int visible=0, edge=0;
-        for (int y=0;y<r.h;++y) for (int x=0;x<r.w;++x) {
-            auto p=rgba+4*((r.y+y)*w+r.x+x);
-            visible+=p[3]>=128;
-            edge+=p[3]>0 && p[3]<255;
-            for (int k=0;k<4;++k) voiceHashes[frame]=voiceHashes[frame]*16777619u ^ p[k];
-        }
-        assert(visible>r.w*r.h/8 && edge);
-    }
-    assert(voiceHashes[0]!=voiceHashes[1]);
-    unsigned fingerprint=2166136261u;
+        unsigned fingerprint=2166136261u;
         int ink=0, holes=0;
         for (int y=0;y<r.h;++y) for (int x=0;x<r.w;++x) {
             const auto p=rgba+4*((r.y+y)*w+r.x+x);
@@ -165,20 +152,7 @@ void SurfSetTextureRGBA(int,const unsigned char* rgba,int w,int h,int) {
         }
     }
     if (width==1920) {
-        unsigned voiceHashes[2]{};
-    for (int frame=0;frame<2;++frame) {
-        auto r=check.voice[frame];
-        int visible=0, edge=0;
-        for (int y=0;y<r.h;++y) for (int x=0;x<r.w;++x) {
-            auto p=rgba+4*((r.y+y)*w+r.x+x);
-            visible+=p[3]>=128;
-            edge+=p[3]>0 && p[3]<255;
-            for (int k=0;k<4;++k) voiceHashes[frame]=voiceHashes[frame]*16777619u ^ p[k];
-        }
-        assert(visible>r.w*r.h/8 && edge);
-    }
-    assert(voiceHashes[0]!=voiceHashes[1]);
-    unsigned fingerprint=2166136261u;
+        unsigned fingerprint=2166136261u;
         for (auto key : {Biohazard,Tank,Claws}) {
             const auto r=check.marks[key];
             int ink=0;
@@ -239,9 +213,11 @@ void SurfSetTextureRGBA(int,const unsigned char* rgba,int w,int h,int) {
     }
 }
 bool SurfTryTextureSize(int,int* w,int* h) { *w=textureW; *h=textureH; return true; }
-int leftMapSize, firstCardY, directorX, firstFeedY;
+int leftMapSize, leftMapY=20, firstCardY, directorX, firstFeedY;
+int rightMapY, feedX, feedBottom, headerBottom;
 bool skeeto_nav::MinimapBounds(int& x,int& y,int& size) {
-    if (leftMapSize) { x=y=20; size=leftMapSize; return true; }
+    if (rightMapY) { size=height*4/9; x=width-size-20; y=rightMapY; return true; }
+    if (leftMapSize) { x=20; y=leftMapY; size=leftMapSize; return true; }
     if (width==800) { x=8; y=10; size=180; return true; }
     x=width-440; y=20; size=420;
     return width==2560 && height==1440;
@@ -263,11 +239,18 @@ void SurfTextAt(unsigned long f,int x,int y,COLORREF color,const wchar_t* s) {
 }
 COLORREF tintRgb;
 int tintOpacity;
-bool inspectingPanels;
+bool inspectingPanels, inspectLayout;
+int arcTips, tipX, tipY, itemRings;
+int previousRingX, previousRingY;
 int headerPanels, consolePanels;
 void SurfColor(int r,int g,int b,int a) { tintRgb=RGB(r,g,b);tintOpacity=a; }
 void SurfFill(int,int,int,int) {}
 void SurfDrawTextured(int x,int y,int r,int b,int id) {
+    if (inspectLayout) {
+        assert(id==97 && x>=0 && r<=width && y>height/2 && b<=height);
+        ++portraits;
+        return;
+    }
     assert(id==97 && x<width/2 && (isKoi() ? y>height*2/3 : y>height*3/4));
     ++portraits;
 }
@@ -282,6 +265,36 @@ bool SurfDrawTexturedUv(int x,int y,int r,int b,int id,float u,float v,float s,f
         if (sx!=icon.x || sy!=icon.y) continue;
         assert(r-x==icon.w && b-y==icon.h);
         ++voiceDraws;
+        return !fail;
+    }
+    if (inspectLayout) {
+        auto mark=[&](int k){return sx==map.marks[k].x && sy==map.marks[k].y;};
+        // Text, team health and threat readouts must clear a top-left map,
+        // whether they stay underneath it or relocate to the other side.
+        if (leftMapSize && (mark(DirectorText) || mark(Biohazard) || mark(Clock) || mark(Rail) || mark(Bar)))
+            assert(x>=20+leftMapSize || y>=leftMapY+leftMapSize);
+        if (rightMapY) {
+            if (mark(Feed)) {
+                feedX=x;
+                firstFeedY=std::min(firstFeedY,y);
+                feedBottom=std::max(feedBottom,b);
+            }
+            if (mark(Rail)) firstCardY=std::min(firstCardY,y);
+            if (x<width/2 && (mark(DirectorText) || mark(Biohazard))) headerBottom=std::max(headerBottom,b);
+        }
+        if (mark(ArcTip)) {
+            ++arcTips;
+            tipX=(x+r)/2;
+            tipY=(y+b)/2;
+        }
+        if (mark(Reticle)) ++sights;
+        if (mark(Feed)) ++feedIcons;
+        if (g_hudSuite==HudSuite::Bloom && mark(bloom_suite::Wreath) && x>width*3/4) {
+            // Adjacent sockets, including the raised one, stay separate
+            // below the map even on the two-column equipment layout.
+            if (itemRings++) assert(abs(x-previousRingX)>=r-x || abs(y-previousRingY)>=b-y);
+            previousRingX=x; previousRingY=y;
+        }
         return !fail;
     }
     if (inspectingVoice) return !fail;
@@ -874,6 +887,80 @@ int main() {
         if (size==480) assert(directorX>width/2 && directorTextY<firstFeedY);
         else assert(directorX<width/2 && directorTextY<firstCardY && firstFeedY<height/10);
     }
+    // Exercise all five slots against the live eight-card composition.
+    // Oversized maps and mixed kill ages guard both sides of the screen.
+    inspectingPanels=false;
+    inspectLayout=true;
+    suiteSight=true;
+    victimKind=kKfVicHunter;
+    for (HudSuite suite : {HudSuite::Regalia,HudSuite::Rush,HudSuite::Bloom}) {
+        g_hudSuite=suite;
+        HudSuiteMissionFlag(suite)=HudSuiteSiCountFlag(suite)=true;
+        HudSuiteMask(suite)=kHudSuitePartsDefault;
+        for (auto size : {SIZE{640,480}, SIZE{1280,720}, SIZE{1919,1079}, SIZE{2560,1440}, SIZE{3440,1440}}) {
+            width=size.cx; height=size.cy;
+            assert(HudSuitesBegin());
+            const int before=uploads;
+            if (suite==HudSuite::Bloom) {
+                // The petal arc opens toward the sight. Its star travels
+                // down the right rim, furthest from centre at half a clip.
+                int x[3], y[3];
+                for (int i=0; i<3; ++i) {
+                    arcTips=0;
+                    ammoGauge(50-i*25,50);
+                    assert(arcTips==1 && tipX>width/2);
+                    x[i]=tipX;
+                    y[i]=tipY;
+                }
+                assert(x[1]>x[0] && x[1]>x[2] && abs(x[0]-x[2])<=1);
+                assert(y[0]<y[1] && y[1]<y[2] && abs(y[1]-height/2)<=2);
+            }
+            for (int slot=0;slot<5;++slot) {
+                leftMapSize=slot==1 || slot==3 ? height*4/9 : 0;
+                leftMapY=height*(slot==3 ? 138 : 52)/1080;
+                active=5+slot;
+                killAge=slot*310;
+                faceRequests=arcTips=portraits=itemRings=sights=feedIcons=0;
+                assert(HudSuitesBegin());
+                HudSuitesPaint();
+                assert(faceRequests==8 && portraits==1 && feedIcons>=2 && sights==1);
+                assert(arcTips==int(slot<2) && uploads==before);
+                if(suite==HudSuite::Bloom) assert(itemRings==5);
+            }
+        }
+    }
+    // A low right map would put four feed rows over the tachometer or
+    // magazine. Fit the list between the opposite header and the full
+    // squad, then restore the right column when the map moves up.
+    leftMapSize=0;
+    mixedFeed=false;
+    killAge=1300;
+    active=5;
+    for (auto suite : {HudSuite::Rush,HudSuite::Regalia}) {
+        g_hudSuite=suite;
+        for (auto size : {SIZE{1920,1080},SIZE{640,360}}) {
+            width=size.cx; height=size.cy;
+            for (bool low : {true,false}) {
+                rightMapY=low ? height/4 : height/50;
+                firstCardY=firstFeedY=height;
+                headerBottom=feedBottom=faceRequests=feedIcons=0;
+                assert(HudSuitesBegin());
+                HudSuitesPaint();
+                assert(faceRequests==8 && feedIcons==4 && firstCardY<height);
+                if (low) {
+                    assert(feedX<width/2 && firstFeedY>headerBottom && feedBottom<firstCardY);
+                } else {
+                    assert(feedX>width/2 && firstFeedY>rightMapY+height*4/9);
+                    assert(feedBottom<height-ui.px(201));
+                }
+            }
+        }
+    }
+    rightMapY=0;
+    mixedFeed=true;
+    inspectLayout=false;
+    width=1920; height=1080;
+    active=5;
     // Exercise the actual game-field reader and the final UV draw. Keep a
     // talking human, an idle owner, a bot and a stale client index in view.
     leftMapSize=0;

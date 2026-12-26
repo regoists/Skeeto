@@ -13,6 +13,8 @@ struct Frame {
     const skmainart::Atlas* atlas;
     float scale,focus,shine,fade;
     int flyout;
+    DWORD tick;
+    bool motion;
     int px(int n) const {return int(n*scale+.5f);}
 };
 Frame ui{};
@@ -36,12 +38,23 @@ void Plate(Part part,Box b,int a=255,COLORREF tint=white) {
         return;
     }
     const int dx=std::min(ui.px(14),b.w/2),dy=std::min(ui.px(10),b.h/2);
-    int tx[]={0,28,t.w-28,t.w},ty[]={0,20,t.h-20,t.h};
+    auto design=skmainart::Atlas::design[int(part)];
+    const int sx=(14*t.w+design.w/2)/design.w,sy=(10*t.h+design.h/2)/design.h;
+    int tx[]={0,sx,t.w-sx,t.w},ty[]={0,sy,t.h-sy,t.h};
     int x[]={0,dx,b.w-dx,b.w},y[]={0,dy,b.h-dy,b.h};
     const int step=part==Part::Panel||b.h>ui.px(52)?1:3;
     for(int j=0;j<3;j+=step)for(int i=0;i<3;i++)
         Draw({t.x+tx[i],t.y+ty[j],tx[i+1]-tx[i],ty[j+step]-ty[j]},
              {b.x+x[i],b.y+y[j],x[i+1]-x[i],y[j+step]-y[j]},a,tint);
+}
+
+void Animate(Part layer,Box b,int alpha,Tile src) {
+    if(!ui.motion||!ui.atlas||!ui.atlas->style->animate)return;
+    auto design=skmainart::Atlas::design[int(layer)];
+    auto full=ui.atlas->get(layer);
+    const float unit=float(design.w)/full.w;
+    ui.atlas->style->animate({layer,ui.tick,ui.shine,alpha,b.x,b.y,b.w,b.h,
+                              (src.x-full.x)*unit,src.w*unit,float(design.h)});
 }
 
 float Ease(DWORD elapsed,int duration) {
@@ -50,10 +63,30 @@ float Ease(DWORD elapsed,int duration) {
 }
 } // namespace
 
+void Motion::Stamp(Part image,float left,float top,float width,float height,float opacity,bool flip) const {
+    if(!ui.atlas||width<=0||height<=0||opacity<=0)return;
+    const float x0=std::max(cropX,left),x1=std::min(cropX+designW,left+width);
+    const float y0=std::max(0.f,top),y1=std::min(designH,top+height);
+    if(x1<=x0||y1<=y0)return;
+
+    // Clip moving details in both UV and screen space. No scissor changes or
+    // decoration spill over neighboring controls in the live layout/editor.
+    auto t=ui.atlas->get(image);
+    auto round=[](float p){return int(p+.5f);};
+    const int tw=round(t.w*(x1-x0)/width),th=round(t.h*(y1-y0)/height);
+    if(!tw||!th)return;
+    t.x+=std::min(t.w-tw,round(t.w*(flip?left+width-x1:x0-left)/width));
+    t.y+=std::min(t.h-th,round(t.h*(y0-top)/height));
+    t.w=tw;t.h=th;
+    const int dx=round((x0-cropX)*w/designW),dy=round(y0*h/designH);
+    Draw(t,{x+dx,y+dy,round((x1-cropX)*w/designW)-dx,round(y1*h/designH)-dy},
+         round(alpha*std::min(1.f,opacity)),white,flip);
+}
+
 // The editor draws a scaled canvas. It must not paint a full-screen backdrop
 // or advance the live menu's focus and entrance animations.
 bool BeginPreview(int theme,float scale) {
-    ui={skmainart::Acquire(theme,scale),scale,1,1,1,-1};
+    ui={skmainart::Acquire(theme,scale),scale,1,1,1,-1,0,false};
     return ui.atlas!=nullptr;
 }
 
@@ -64,6 +97,8 @@ bool Begin(int theme,float scale,int w,int h,bool motion,int focus,int panel,int
         static DWORD changed=0,entered=0,last=0;
         static int previous=-1,oldPage=-1,oldFlyout=-1,oldTheme=-1;
         const DWORD now=GetTickCount();
+        ui.tick=now;
+        ui.motion=true;
         bool page=panel!=oldPage||flyout!=oldFlyout||oldTheme!=theme||now-last>300;
         if(page)entered=now;
         if(page||focus!=previous)changed=now;
@@ -83,7 +118,17 @@ bool Begin(int theme,float scale,int w,int h,bool motion,int focus,int panel,int
     Draw(a.get(Part::Rail),{0,0,left,h},opacity);
     int right=edge+ui.px(550);
     Draw(a.get(Part::Rail),{w-right,0,right,h},opacity/2,white,true);
+    // Keep the illustrated corners out of the stretched side veil. Their
+    // aspect and pixel density stay fixed on 4:3 and ultrawide backgrounds.
+    auto inlay=a.get(Part::Inlay);
+    if(inlay.w) {
+        auto r=skmainart::Atlas::design[int(Part::Inlay)];
+        const int iw=ui.px(r.w),ih=ui.px(r.h);
+        Draw(inlay,{0,h-ih,iw,ih},opacity);
+        Draw(inlay,{w-iw,h-ih,iw,ih},opacity*3/4,white,true);
+    }
     if(panel==0&&flyout<0) {
+        Animate(Part::Rail,{0,0,left,h},opacity,a.get(Part::Rail));
         int d=ui.px(410);
         Draw(a.get(Part::Glow),{edge-d/2,(h-ui.px(600))/2-d/2,d,d},opacity/2);
     }
@@ -109,7 +154,9 @@ void Banner(Box b) {
         scene.x+=(scene.w-crop)*9/10;
         scene.w=crop;
     }
-    Draw(scene,b,190+int(ui.fade*65));
+    const int alpha=190+int(ui.fade*65);
+    Draw(scene,b,alpha);
+    Animate(Part::Horizon,b,alpha,scene);
     if(ui.atlas&&b.w>=4*b.h&&b.w<6*b.h)
         Draw(ui.atlas->get(Part::Rail),{b.x,b.y,b.w*3/4,b.h},160);
 }
@@ -161,7 +208,9 @@ Label Button(const MainUiLayoutSlot& b,Box box,COLORREF color,bool hot,bool pres
         SurfColor(GetRValue(style.accent),GetGValue(style.accent),GetBValue(style.accent),240);
         SurfFill(x,y+d,x+d,y+h-d);
     }
-    if(solid&&!pressed&&ui.shine<1){
+    if(solid&&!pressed&&ui.shine<1&&style.animate) {
+        Animate(Part::Focus,box,alpha,a.get(Part::Focus));
+    } else if(solid&&!pressed&&ui.shine<1){
         const int n=ui.px(8),span=std::min(w-2*n,ui.px(96));
         Draw(a.get(Part::Beam),{x+n+int((w-2*n-span)*ui.shine),y+ui.px(3),span,h-ui.px(6)},
              int(255*4*ui.shine*(1-ui.shine)));
@@ -175,18 +224,22 @@ Label Button(const MainUiLayoutSlot& b,Box box,COLORREF color,bool hot,bool pres
             (GetGValue(color)+GetGValue(glyph))/2,(GetBValue(color)+GetBValue(glyph))/2);
     }
     int icon=plain?0:skmainart::Symbol(action,action>=300&&action<314?ui.flyout:b.id);
-    int left=std::min(w/6,ui.px(10)),right=left;
-    const int shift=selected?int(ui.focus*ui.px(3)):0;
+    // Narrow shortcuts such as the stock 124-unit Quit row still need
+    // room for four full-width glyphs at the normal 22-unit text size.
+    const bool compact=!arrow&&w<ui.px(150);
+    int left=std::min(w/6,ui.px(compact?7:10)),right=compact?ui.px(4):left;
+    const int travel=compact?0:ui.px(3);
+    const int shift=selected?int(ui.focus*travel):0;
     if(icon&&w>=ui.px(116)&&h>=ui.px(19)){
         const int d=std::min(ui.px(feature?23:20),h-ui.px(6));
         Draw(feature?*feature:a.marks[icon],{x+left+shift,y+(h-d)/2,d,d},255,glyph);
-        left+=d+ui.px(9);
+        left+=d+ui.px(compact?4:9);
     }
     if((arrow||action==220)&&w>=ui.px(85)){
         const int d=std::min(ui.px(13),h);
         Draw(a.chevron,{x+w-right-d+shift,y+(h-d)/2,d,d},selected?255:182,glyph);
         right+=d+ui.px(2);
     }
-    return {x+left+shift,std::max(0,w-left-right-ui.px(3)),ink};
+    return {x+left+shift,std::max(0,w-left-right-travel),ink};
 }
 } // namespace skmain

@@ -78,6 +78,15 @@ class DiscoveryCatalog(unittest.TestCase):
         by_id = {}
         for row in rows:
             by_id.setdefault(row["id"], []).append(row)
+        for theme, chinese in (("Regalia", "鎏金"), ("Rush", "疾驰"), ("Bloom", "花信")):
+            entry = by_id[theme+"Name"][0]
+            self.assertIn(chinese, entry["zh"])
+            self.assertIn(theme.upper(), entry["en"])
+        suites = {
+            "Signal": (176, 174), "DeadPrint": (178, 179), "Orbit": (191, 192), "Koi": (193, 194),
+            "Vesper": (199, 200), "Soda": (201, 202), "Relay": (203, 204),
+            "Regalia": (205, 206), "Rush": (207, 208), "Bloom": (209, 210),
+        }
         # These are actual consumer positions, including the two shared target
         # filters and the sound mixer's reserved controls (not a flat /9 grid).
         for ident, expected in {
@@ -94,23 +103,13 @@ class DiscoveryCatalog(unittest.TestCase):
             "RadarHomeChanges": {(0, 2, 5)},
             "AboutEntry": {(197, 0, 0)},
             "HudSuites": {(175, 0, 0)},
-            "HudSuiteSelfOnly": {(176, 0, 3), (178, 0, 3), (191, 0, 3), (193, 0, 3), (199, 0, 3), (201, 0, 3), (203, 0, 3)},
-            "HudSuiteSiCount": {(174, 1, 1), (179, 1, 1), (192, 1, 1), (194, 1, 1), (200, 1, 1), (202, 1, 1), (204, 1, 1)},
-            "HudSuiteMission": {(174, 1, 2), (179, 1, 2), (192, 1, 2), (194, 1, 2), (200, 1, 2), (202, 1, 2), (204, 1, 2)},
-            "SignalMaster": {(176, 0, 1)},
-            "VesperMaster": {(199, 0, 1)},
-            "VesperParts": {(200, 0, 0)},
-            "SodaMaster": {(201, 0, 1)},
-            "SodaParts": {(202, 0, 0)},
-            "RelayMaster": {(203, 0, 1)},
-            "RelayParts": {(204, 0, 0)},
-            "KoiMaster": {(193, 0, 1)},
-            "KoiParts": {(194, 0, 0)},
-            "OrbitMaster": {(191, 0, 1)},
-            "OrbitParts": {(192, 0, 0)},
-            "DeadPrintMaster": {(178, 0, 1)},
-            "DeadPrintParts": {(179, 0, 0)},
-            **{f"HudSuitePart{i}": {(174, 0, i), (179, 0, i), (192, 0, i), (194, 0, i), (200, 0, i), (202, 0, i), (204, 0, i)} for i in range(1, 9)},
+            "HudSuiteSelfOnly": {(page, 0, 3) for page, _ in suites.values()},
+            "HudSuiteSiCount": {(page, 1, 1) for _, page in suites.values()},
+            "HudSuiteMission": {(page, 1, 2) for _, page in suites.values()},
+            "HudSuiteVoice": {(page, 1, 3) for _, page in suites.values()},
+            **{f"{name}Master": {(page, 0, 1)} for name, (page, _) in suites.items()},
+            **{f"{name}Parts": {(page, 0, 0)} for name, (_, page) in suites.items()},
+            **{f"HudSuitePart{i}": {(page, 0, i) for _, page in suites.values()} for i in range(1, 10)},
             "PanelStyleEntry": {(82, 0, 0), (83, 0, 0)},
             "TabBoardRestoreTab": {(80, 0, 7)},
             "TabBoardBindTab": {(80, 0, 8)},

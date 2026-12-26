@@ -297,7 +297,8 @@ static bool TpsAimTeammate(void* entity) {
 	const int slot=EntGetRefHandle(entity)&0xfff;
 	if (slot<1 || slot>32 || EntGet(slot)!=entity) return false;
 	int team=0;
-	if (!EntRead(entity,g_offTeam,&team) || team!=2) return false;
+	// TEAM_SURVIVOR and the friendly L4D1 survivor NPC team.
+	if (!EntRead(entity,g_offTeam,&team) || (team!=2 && team!=4)) return false;
 	const char* name=EntNetClassName(slot);
 	return name && (!strcmp(name,"CTerrorPlayer") || !strcmp(name,"SurvivorBot"));
 }
@@ -327,16 +328,14 @@ static bool TpsAimCenterPoint(void* me,const float* eye,float* point,bool* obstr
 			&& TpsAimFinite3(hit.endpos);
 	};
 	TraceResultPod tr{}; ++g_tpsAimTraces;
-	if (!EngTraceLine(start,farPoint,kMaskShot,me,&tr) || !valid(tr)) return false;
-	// A teammate even slightly ahead of the eyes can make the eye-to-target
-	// angle jump by almost 90 degrees. Retry the same line once, ignoring
-	// additional survivors on that pass without a player scan or a trace loop.
-	const bool inside=tr.startsolid || tr.allsolid;
+	// Filter survivors before the engine merges startsolid and the closest
+	// hit. Otherwise a crossing ally can consume the one escape trace meant
+	// for an overlapping prop and make this command revert to native aim.
+	if (!EngTraceLineSkip2(start,farPoint,kMaskShot,me,nullptr,&tr,TpsAimTeammate) || !valid(tr)) return false;
 	void* const worldEntity=EntGet(0);
-	const bool teammate=tr.ent && tr.ent!=worldEntity && TpsAimTeammate(tr.ent);
-	if (inside || teammate) {
+	if (tr.startsolid || tr.allsolid) {
 		void* skip=tr.ent;
-		if (!teammate && !tr.allsolid && std::isfinite(tr.fractionleftsolid)
+		if (!tr.allsolid && std::isfinite(tr.fractionleftsolid)
 			&& tr.fractionleftsolid>0.f && tr.fractionleftsolid<1.f) {
 			const float exit=begin+(8192.f-begin)*tr.fractionleftsolid+0.03125f;
 			if (exit>=8192.f) return false;
@@ -353,7 +352,14 @@ static bool TpsAimCenterPoint(void* me,const float* eye,float* point,bool* obstr
 	// direction even when a teammate overlaps the eye, but flag the blockage.
 	if (!EngTraceLine(eye,tr.endpos,kMaskShot,me,&shot) || !valid(shot)) return false;
 	const bool eyeInside=shot.startsolid || shot.allsolid;
-	if (eyeInside && (!shot.ent || shot.ent==worldEntity || !TpsAimTeammate(shot.ent))) return false;
+	if (eyeInside) {
+		// ClipTraceToTrace can preserve startsolid from an earlier contact
+		// while replacing ent. Check the origin without allies, but keep the
+		// original physical hit for obstruction reporting.
+		TraceResultPod origin{}; ++g_tpsAimTraces;
+		if (!EngTraceLineSkip2(eye,tr.endpos,kMaskShot,me,nullptr,&origin,TpsAimTeammate)
+			|| !valid(origin) || origin.startsolid || origin.allsolid) return false;
+	}
 	float miss2=0.f;
 	for (int i=0;i<3;++i) { const float d=shot.endpos[i]-tr.endpos[i]; miss2+=d*d; }
 	const bool sameTarget=tr.ent && tr.ent==shot.ent && tr.ent!=worldEntity;

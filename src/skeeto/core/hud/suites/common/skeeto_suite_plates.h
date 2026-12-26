@@ -45,6 +45,12 @@ struct Plate {
 		Gdiplus::SolidBrush b(pigment(rgb,a));
 		g.FillPolygon(&b,pts.begin(),int(pts.size()));
 	}
+	// Bake the colour ramp into the plate. Runtime tint remains independent.
+	void wash(Gdiplus::Point start,Gdiplus::Point end,unsigned first,unsigned last,
+		std::initializer_list<Gdiplus::Point> pts,int alpha=255) {
+		Gdiplus::LinearGradientBrush brush(start,end,pigment(first,alpha),pigment(last,alpha));
+		g.FillPolygon(&brush,pts.begin(),int(pts.size()));
+	}
 	void disc(int x,int y,int radius,unsigned rgb,int a=255) {
 		Gdiplus::SolidBrush b(pigment(rgb,a));
 		g.FillEllipse(&b,x-radius,y-radius,radius*2,radius*2);

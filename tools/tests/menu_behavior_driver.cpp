@@ -494,9 +494,9 @@ static void CheckPanelMove() {
 	Fresh(kMenuPageMenuStyle, 0);
 	const int initial = g_uiMenuTheme;
 	MenuProcessKey(1);
-	const bool selected = initial == 2 && MenuChoiceDigit() == 1 && g_uiMenuTheme == initial && !s_saves;
-	MenuRouteAdjust(-1);
-	MenuRouteAdjust(-1);
+	const bool selected = skmenuart::themes[initial].label.id == UiId::MenuRush &&
+		MenuChoiceDigit() == 1 && g_uiMenuTheme == initial && !s_saves;
+	for (int i = 0; i < initial; ++i) MenuRouteAdjust(-1);
 	const Lines classic = Snapshot();
 	MenuRouteAdjust(-1);
 	const bool wrapped = g_uiMenuTheme == skmenuart::lastTheme;

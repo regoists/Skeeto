@@ -8,11 +8,12 @@ struct Theme {
     void (*paint)(Gdiplus::Graphics&,Part);
     COLORREF ink, accent, shade, activeInk, danger, numeral;
     float slant, weight, rightExtent;
+    void (*scene)(const Scene&) = nullptr;
 };
 struct Atlas {
     int id, width, height;
     const Theme* theme;
-    Tile ceiling, key, alert;
+    Tile ceiling, key, alert, edge;
     Tile parts[int(Part::Count)], icons[IconCount], numbers[13], clock[13];
     Tile part(Part p) const { return parts[int(p)]; }
 };

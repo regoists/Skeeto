@@ -6,12 +6,29 @@
 namespace hud_suite::widgets {
 // A corner map may occupy either top corner. Query it once per frame.
 struct Corners { int left, right; };
-inline Corners corners(int edge,int reserve) {
+inline Corners corners(int edge,int reserve,int rightReserve=535) {
 	int x,y,size;
 	if (!skeeto_nav::MinimapBounds(x,y,size) || y>=ui.px(280)) return {};
 	const int drop=int((y+size)/ui.scale)+8;
 	return {x<ui.px(edge) && drop<=ui.h-reserve ? drop : 0,
-		x+size>ui.px(ui.w-edge) && drop<=ui.h-535 ? drop : 0};
+		x+size>ui.px(ui.w-edge) && drop<=ui.h-rightReserve ? drop : 0};
+}
+
+// Mirror a native stamp without rounding its two destination edges
+// independently. Otherwise a moving ornament can change width by 1 px.
+inline void oriented(int key,int x,int y,COLORREF c,int alpha,bool mirror,bool flip=false) {
+	if (!ui.atlas) return;
+	const auto r=ui.atlas->marks[key];
+	blit(r,ui.px(x),ui.px(y),r.w,r.h,c,alpha,mirror,flip);
+}
+
+// Reserve a single block for the enabled rows. If the roster or footer
+// needs the remaining space below a left map, dock the header above the feed.
+struct SideDock { int x,y,roster,feed; };
+inline SideDock dock(Corners map,int width,int height,int limit) {
+	if (map.left && height && map.left+height>limit)
+		return {ui.w-width,0,map.left,height};
+	return {0,map.left,map.left+height,map.right};
 }
 
 inline void face(const TeamHudSlot& s,int index,int x,int y,int size) {

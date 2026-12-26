@@ -71,12 +71,11 @@ static unsigned font,fontBank[64],uiFontBank[64],radarFontBank[3][64];
 static constexpr unsigned IconCount=unsigned(items::Label::Count),ArrowTexture=IconCount*2,TextureCount=ArrowTexture+1;
 static unsigned char *pixels,*decoding;static unsigned decodeInput,decodeOutput;static bool artFailed;
 static int textures[TextureCount],textureWidths[TextureCount],textureHeights[TextureCount];
-// Scan-HUD icons must not share textures[] with the radar. Different pixel sizes
-// were Destroy+CreateNewTextureID every frame and overflowed the surface RBTree.
-static int externalTextures[IconCount],externalWidths[IconCount],externalHeights[IconCount];
-static constexpr unsigned ScanThrowableFirst=unsigned(items::Label::Molotov);
-struct ScanThrowableTexture {int fitted=0,original=0,width=0,height=0;};
-static ScanThrowableTexture scanThrowableTextures[unsigned(items::Label::Bile)-ScanThrowableFirst+1];
+// Never grow a minimap thumbnail to fill a scan row. Keep IDs stable while
+// resizing: replacing a live Surface texture on each edit can crash the game.
+static int minimapIconTextures[IconCount];
+struct ScanIconTexture {int fitted=0,original=0,width=0,height=0;};
+static ScanIconTexture scanTextures[IconCount];
 static unsigned char resizedPixels[512*256*4];static unsigned uploadsLeft;
 // The panel artwork is identical for all items. Bound the shared size cache
 // by the number of item kinds, so every visible custom size can remain warm.
@@ -509,7 +508,6 @@ static void DrawCards(){
     float alpha=VCall<float(__thiscall*)(void*)>(surface,106)(surface);VCall<void(__thiscall*)(void*,float)>(surface,105)(surface,layout::active?1.f:float(options::values[options::Opacity])/100.f);
     if(textureDirty){
         memset(textureWidths,0,sizeof textureWidths);memset(textureHeights,0,sizeof textureHeights);
-        memset(externalWidths,0,sizeof externalWidths);memset(externalHeights,0,sizeof externalHeights);
         for(auto& entry:panelTextures){ReleaseTexture(entry.texture);entry={};}
         textureDirty=false;
     }
@@ -627,13 +625,13 @@ static void ReleaseArtwork(){
     pixels=decoding=nullptr;decodeInput=decodeOutput=0;artFailed=false;
     if(surface&&MethodOK(surface,33)){
         for(auto& id:textures)ReleaseTexture(id);
-        for(auto& id:externalTextures)ReleaseTexture(id);
-        for(auto& icon:scanThrowableTextures){ReleaseTexture(icon.fitted);ReleaseTexture(icon.original);}
+        for(auto& id:minimapIconTextures)ReleaseTexture(id);
+        for(auto& icon:scanTextures){ReleaseTexture(icon.fitted);ReleaseTexture(icon.original);}
         for(auto& entry:panelTextures){ReleaseTexture(entry.texture);entry={};}
     }
     memset(textures,0,sizeof textures);memset(textureWidths,0,sizeof textureWidths);memset(textureHeights,0,sizeof textureHeights);
-    memset(externalTextures,0,sizeof externalTextures);memset(externalWidths,0,sizeof externalWidths);memset(externalHeights,0,sizeof externalHeights);
-    for(auto& icon:scanThrowableTextures)icon={};
+    memset(minimapIconTextures,0,sizeof minimapIconTextures);
+    for(auto& icon:scanTextures)icon={};
     frameArrowTexture=0;frameArrowPrepared=false;
 }
 static void UnloadFonts(){hud_digit_font::Unload();hud_numeric_font::Unload();hud_heart_font::Unload();hud_cat_font::Unload();}
@@ -845,16 +843,14 @@ static int CachedExternalTexture(unsigned label,int w,int h,bool forScanHud){
     if(!items::IsSpecial(label)&&!pixels)return 0;
     auto m=ArtworkMeta(label);
     const unsigned char* source=ArtworkPixels(label);if(!source)return 0;
-    // Keep the scan HUD independent of the small textures that the minimap uploads.
-    auto* scan=forScanHud&&items::IsThrowable(label)?&scanThrowableTextures[label-ScanThrowableFirst]:nullptr;
+    auto* scan=forScanHud?&scanTextures[label]:nullptr;
     // Area-filter for the steady draw size. A scale change uses the original
     // texture instead of replacing or stretching a smaller fitted texture.
     const bool useOriginal=scan&&(w>m.sourceWidth||h>m.sourceHeight||
         (scan->fitted&&(w!=scan->width||h!=scan->height)));
-    int& t=scan?(useOriginal?scan->original:scan->fitted):externalTextures[label];
-    bool valid=t!=0&&TextureLive(t);
-    if(!valid){t=0;if(!scan)externalWidths[label]=externalHeights[label]=0;}
-    if(valid)return t;
+    int& t=scan?(useOriginal?scan->original:scan->fitted):minimapIconTextures[label];
+    if(TextureLive(t))return t;
+    t=0;
     if(!uploadsLeft)return 0;
     const int tw=useOriginal?m.sourceWidth:Limit(w,1,512),th=useOriginal?m.sourceHeight:Limit(h,1,256);
     t=VCall<int(__thiscall*)(void*,bool)>(surface,34)(surface,true);
@@ -863,8 +859,7 @@ static int CachedExternalTexture(unsigned label,int w,int h,bool forScanHud){
     if(!useOriginal&&!raster_filter::Resize(source,m.sourceWidth,m.sourceHeight,resizedPixels,tw,th)){ReleaseTexture(t);return 0;}
     if(!SkeetoNavUploadRgba(t,useOriginal?source:resizedPixels,tw,th)){ReleaseTexture(t);return 0;}
     L4N_OBSERVE(++textureUploads);
-    if(!scan){externalWidths[label]=tw;externalHeights[label]=th;}
-    else if(!useOriginal){scan->width=tw;scan->height=th;}
+    if(scan&&!useOriginal){scan->width=tw;scan->height=th;}
     return t;
 }
 static bool DrawExternalIcon(unsigned label,int x,int y,int w,int h){
@@ -874,7 +869,6 @@ static bool DrawExternalIcon(unsigned label,int x,int y,int w,int h){
         if(!pixels)return false;
     }
     if(!uploadsLeft)uploadsLeft=4;
-    // First upload size is sticky; draw stretches. Scale edits must not reupload.
     int texture=CachedExternalTexture(label,w,h,true);
     if(!texture)return false;
     Color(255,255,255,255);
@@ -908,7 +902,7 @@ static bool DrawMinimapIcon(unsigned label,int x,int y,int w,int h,unsigned& upl
     if(!surface||label==0||label>=IconCount||w<1||h<1)return false;
     int texture=0;
     if(textures[label]&&TextureLive(textures[label]))texture=textures[label];
-    else if(externalTextures[label]&&TextureLive(externalTextures[label]))texture=externalTextures[label];
+    else if(minimapIconTextures[label]&&TextureLive(minimapIconTextures[label]))texture=minimapIconTextures[label];
     if(!texture){
         if(!uploadBudget)return false;
         if(!items::IsSpecial(label)&&!pixels)return false;

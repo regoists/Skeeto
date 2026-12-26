@@ -25,6 +25,11 @@ PRELUDE = r'''
 static std::map<std::string, int> on;       // stub return values
 static std::vector<std::string> calls;
 static int Call(const char* name) { calls.push_back(name); return on[name]; }
+struct RECT { long left, top, right, bottom; };
+static void TankSpawnNoticePaint(RECT& box) { box.bottom = Call("TankSpawnNoticePaint"); }
+static void WitchRageHudPaint(RECT& box) { box.bottom = Call("WitchRageHudPaint"); }
+static void TankTargetHudPaint(const RECT& box) { Call("TankTargetHudPaint"); on["noticeBottom"] = box.bottom; }
+static void WitchHpHudPaint(const RECT& box) { Call("WitchHpHudPaint"); on["rageBottom"] = box.bottom; }
 struct Any {
     int v = 0;
     operator int() const { return v; }
@@ -54,6 +59,18 @@ int main() {
     Reset(); Dispatch();
     assert(!Count("ListenDirectorPanelPaint") && !Count("PaintBug") && !Count("ClientUxLowAmmoPaintTick"));
     assert(Count("HitFeedbackBloodSplatPaint") == 1);   // polls its own due flag
+
+    // Avoid only the matching panel from this frame, even after disabling it.
+    Reset(); on["HudAnyCustomPaintWanted"] = 1;
+    g_optTankTargetHud = 1; g_optWitchHpHud = 1;
+    on["TankSpawnNoticePaint"] = 118; on["WitchRageHudPaint"] = 286;
+    for (int mask : {3, 1, 2, 0}) {
+        on["TankNoticeTankEnabled"] = mask & 1;
+        g_optWitchRageHud = (mask >> 1) & 1;
+        Dispatch();
+        assert(Count("TankTargetHudPaint") == 1 && on["noticeBottom"] == (mask & 1 ? 118 : 0));
+        assert(Count("WitchHpHudPaint") == 1 && on["rageBottom"] == (mask & 2 ? 286 : 0));
+    }
 
     // Each consumer alone, with and without an unrelated clock opening the HUD block.
     for (int clock = 0; clock < 2; ++clock) {
@@ -272,7 +289,8 @@ def dispatch_source(runtime):
 
 def stubbed(dispatch, production=()):
     """Stub every name the dispatch uses, except those compiled from production."""
-    keywords = {"if", "for", "while", "switch", "sizeof", "return", "drawMarkers", "load"}
+    keywords = {"if", "for", "while", "switch", "sizeof", "return", "drawMarkers", "load",
+                "TankSpawnNoticePaint", "TankTargetHudPaint", "WitchRageHudPaint", "WitchHpHudPaint"}
     functions = sorted(set(re.findall(r"\b([A-Za-z_]\w*)\s*\(", dispatch)) - keywords - set(production))
     variables = sorted((set(re.findall(r"(?<![\w.])(g_\w+|k[A-Z]\w+|HudPart\w+)\b(?!\s*\()", dispatch))
                         | {"g_optPauseSampling", "g_hudPostMissionQuiet", "g_optClock"}))

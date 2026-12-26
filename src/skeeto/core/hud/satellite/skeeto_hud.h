@@ -170,7 +170,7 @@ void WitchRageHudNudgeScreen(int dx, int dy);
 void WitchRageHudClamp();
 void WitchRageHudClear();
 void WitchRageHudNoteSpawn(int ent); // witch_spawn; event thread, atomic hint only
-void WitchRageHudPaint();
+void WitchRageHudPaint(RECT& occupied);
 void WitchHpHudResetPos();
 void WitchHpHudNudgeScreen(int dx, int dy);
 void WitchHpHudClamp();
@@ -180,7 +180,7 @@ void WitchHpHudNoteKilled();       // witch_killed; event thread, atomic only
 void WitchHpApplyPending();        // Paint thread; capture fight baseline before damage
 bool WitchHpReadHealth(int ent, int* health, int* maximum); // listen host or remote estimate
 void WitchHpReleaseIfUnused();
-void WitchHpHudPaint();
+void WitchHpHudPaint(const RECT& rage);
 void BossDmgBoardResetPos();
 void BossDmgBoardNudgeScreen(int dx, int dy);
 void BossDmgBoardClamp();
@@ -297,7 +297,7 @@ void CapHudInvalidateFont();
 void ReviveHudInvalidateFont();
 void CapHudPaint();
 void ReviveHudPaint();
-void TankTargetHudPaint();
+void TankTargetHudPaint(const RECT& notice);
 void InteractHudPaint();
 void InteractHudDropFont();
 void AmmoHudPaintHud();

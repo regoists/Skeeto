@@ -13,7 +13,7 @@ struct Label {
     COLORREF ink;
     bool valueDrawn;
 };
-bool Begin(int theme, float scale, Box canvas, bool editing, bool motion, bool opening, int focus, int page);
+bool Begin(int theme, float scale, Box canvas, bool editing, bool motion, bool opening, int focus, int page, bool resume);
 Label DrawItem(const Layout& layout, int index, Box box, int fontPx, COLORREF color,
                COLORREF accent, bool selected, bool pressed, bool muted, float fraction, const wchar_t* value, COLORREF fill=0);
 Label ThemeTab(Box box, int theme, bool selected, bool hover, int fontPx);

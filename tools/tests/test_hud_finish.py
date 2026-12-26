@@ -11,6 +11,7 @@ static DWORD clockMs;
 #include "hud/shared/skeeto_hud_finish.cpp"
 #undef GetTickCount
 #include "hud/shared/skeeto_hud_text_fit.h"
+#include "hud/shared/skeeto_boss_skin.h"
 #include <cassert>
 #include <vector>
 
@@ -36,7 +37,7 @@ void SurfSetTextureRGBA(int id, const unsigned char* p, int w, int h, int filter
     image.w = w;
     image.h = h;
     image.rgba.assign(p, p + 4*w*h);
-    assert(!filter || (w == 1024 && h == 512));
+    assert(!filter || (w == 1024 && h == 512) || (w == 512 && h == 256));
 }
 bool SurfTryTextureSize(int id, int* w, int* h) {
     *w = images[id].w;
@@ -213,29 +214,88 @@ int main() {
     assert(uploads==before+1);
     failed=false;
     ++epoch;
+    // A single filtered sheet serves all four panels, with four independent
+    // corner masks and stable texture ownership through size edits.
+    checkNative=false;
+    const int bossUploads=uploads;
+    for(int size : {12,20,26,32,40,52,70,140}) {
+        for (auto symbol : {BossMark::Lock,BossMark::Eye,BossMark::Heart,BossMark::Left,BossMark::Right})
+            assert(BossIcon(symbol,0,0,size,0));
+        BossBanner(0,0,5*size,size,190);
+        const int start=draws;
+        WitchFrame(10,20,size*10,size*4,size/2);
+        assert(draws==start+4 && left==10+size*10-size/2 && bottom==20+size*4);
+        for (float fraction : {0.f,.01f,.25f,.99f,1.f}) {
+            boss_hud::Startle(0,0,10*size,size,fraction,0,2);
+            boss_hud::Health(0,0,10*size,size,fraction,0,2);
+        }
+    }
+    assert(uploads==bossUploads+1);
+    const RECT notice{420,72,630,118}, rage{405,196,669,286};
+    assert(boss_hud::ClearPeer(380,48,288,34,notice,8,720)==30);
+    assert(boss_hud::ClearPeer(405,248,264,52,rage,7,720)==293);
+    assert(boss_hud::ClearPeer(700,248,264,52,rage,7,720)==248);
+    assert(boss_hud::ClearPeer(405,248,264,52,{},7,720)==248);
+    checkNative=true;
     const int laserIds=allocations;
-    for (int size : {24,36,38,48,62,63,72,144,152}) {
+    for (int size : {20,21,24,28,32,36,38,42,48,62,63,72,112,144,152}) {
         const int start=draws;
         assert(LaserSight(2,3,size) && draws==start+1);
         assert(left==2 && top==3 && rightEdge==2+size && bottom==3+size);
-        // Inspect the uploaded RGBA, not just the calls. The bright emitter
-        // needs a red surround even after converting the GDI+ channel order.
-        const auto& lens=images[lastTexture];
-        const auto* dot=lens.rgba.data()+4*((1+size*49/112)*lens.w+1+size/2);
-        assert(dot[0]>225 && dot[1]>180 && dot[3]>230);
-        const auto* red=dot+4*((size+5)/11);
-        assert(red[0]>190 && red[0]>red[2]+100 && red[3]>230);
+        // The side emitter leaves clear space above/below. Its beam runs
+        // continuously rightwards and does not turn into a red plate.
+        const auto& image=images[lastTexture];
+        int red=0,metal=0;
+        for (int col=0;col<size;++col) {
+            int beam=0;
+            for (int row=0;row<size;++row) {
+                const auto* pixel=image.rgba.data()+4*((row+1)*image.w+1+col);
+                if (row<size/5 || row>=size*4/5) assert(pixel[3]<16);
+                if (pixel[3]<128) continue;
+                if (pixel[0]>185 && pixel[0]>pixel[1]+55) { ++beam; ++red; }
+                if (col<size/3 && pixel[2]>125 && pixel[2]>pixel[0]+8) ++metal;
+            }
+            if (col>=size*3/5 && col<size*9/10) assert(beam>0 && beam<=size/5);
+        }
+        assert(metal>0 && red>0 && red<size*size/9);
     }
     assert(allocations==laserIds+4);
     // The chapter notice and equipped sight share art but have separate sizes.
-    assert(LaserSight(0,0,36) && LaserSight(0,0,38));
+    assert(LaserSight(0,0,28) && LaserSight(0,0,38));
     const int ready=uploads;
     for (int frame=0; frame<20; ++frame)
-        assert(LaserSight(0,0,36) && LaserSight(0,0,38));
+        assert(LaserSight(0,0,28) && LaserSight(0,0,38));
     assert(uploads==ready);
     ++epoch;
     failed=true;
-    assert(!LaserSight(0,0,36) && !LaserSight(0,0,36) && uploads==ready+1);
+    assert(!LaserSight(0,0,28) && !LaserSight(0,0,28) && uploads==ready+1);
+    failed=false;
+    ++epoch;
+    const int ammoIds=allocations;
+    for (int size : {16,17,20,22,23,27,28,38,56,62,63,76,112}) {
+        const int start=uploads;
+        assert(AmmoRound(Round::Incendiary,0,0,size));
+        const int id=lastTexture;
+        assert(AmmoRound(Round::Explosive,size+4,0,size) && lastTexture==id);
+        assert(AmmoRound(Round::Incendiary,0,0,size) && uploads==start+1);
+        const auto& image=images[id];
+        int flame=0,burst=0;
+        for (int y=0;y<size+2;++y) for (int x=0;x<2*(size+2);++x) {
+            const auto* p=image.rgba.data()+4*(y*image.w+x);
+            const int col=x%(size+2);
+            if (!y || y==size+1 || !col || col==size+1) assert(!p[3]);
+            if (p[3]<160 || p[0]<210) continue;
+            if (x<size+2 && p[1]<125) ++flame;
+            if (x>=size+2 && p[1]>155 && p[2]<90) ++burst;
+        }
+        assert(flame && burst);
+    }
+    assert(allocations==ammoIds+2);
+    ++epoch;
+    failed=true;
+    const int ammoUploads=uploads;
+    assert(!AmmoRound(Round::Incendiary,0,0,28) && !AmmoRound(Round::Explosive,0,0,28));
+    assert(uploads==ammoUploads+1);
     Gdiplus::GdiplusShutdown(token);
 }
 '''

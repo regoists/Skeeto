@@ -356,8 +356,8 @@ static void States(HudSuite suite) {
 }
 
 static const HudSuite kSuites[]={HudSuite::Signal,HudSuite::DeadPrint,HudSuite::Orbit,HudSuite::Koi,
-    HudSuite::Vesper,HudSuite::Soda,HudSuite::Relay};
-static const char* kNames[]={"signal","dead_print","orbit","koi","vesper","soda","relay"};
+    HudSuite::Vesper,HudSuite::Soda,HudSuite::Relay,HudSuite::Regalia,HudSuite::Rush,HudSuite::Bloom};
+static const char* kNames[]={"signal","dead_print","orbit","koi","vesper","soda","relay","regalia","rush","bloom"};
 static_assert(_countof(kSuites)==_countof(kNames) && _countof(kSuites)+1==int(HudSuite::Count));
 
 int main(int argc,char** argv) {
@@ -412,7 +412,8 @@ int main(int argc,char** argv) {
         });
     };
     series(0,4,"switching");
-    series(4,_countof(kSuites),"switching_all");
+    series(4,7,"switching_all");
+    series(7,_countof(kSuites),"switching_ten");
     Gdiplus::GdiplusShutdown(token);
     if (!capture.empty()) {
         FILE* f=nullptr;

@@ -253,7 +253,7 @@ void MenuPaintEngine() {
 
 	MenuChrome chrome{};
 	if (g_uiMenuTheme && g_menuPage!=kMenuPagePhilosophy)
-		chrome.style=skmenuart::Acquire(g_uiMenuTheme,g_menuScale,chrome.id);
+		chrome.style=skmenuart::Acquire(g_uiMenuTheme,g_menuScale,chrome.id,g_menuFontTall);
 	bool themed=chrome.style!=nullptr;
 	const COLORREF background = themed && !g_uiBg ? chrome.style->body : UiBgRgb();
 	// Neutral numbered rows share one white, including the gray and warm-white themes.
@@ -289,9 +289,14 @@ void MenuPaintEngine() {
 		if (row.kind == MenuRowStyle::Preview) inlineSwatch = row.ink;
 		const bool home=g_menuPage==kMenuPageRoot;
 		const bool keyed=themed && text[0]==L'[' && text[1]>=L'1' && text[1]<=L'9' && text[2]==L']';
+		const wchar_t* caption=keyed?text+3+(text[3]==L' '):text;
 		if (g_menuLayoutDry) {
 			const int extra = inlineSwatch == CLR_INVALID ? 0 : MenuDesignLineH() - 5 + 8;
-			MenuNoteTextDesign((keyed?(home?136:24):14) + extra,text);
+			// Illustrated buttons reserve a fixed trailing ornament. Measure
+			// the same caption that will sit between it and the command icon.
+			if (keyed && home && chrome.style->illustrated)
+				MenuNoteTextDesign(chrome.style->labelStart+120+extra,caption);
+			else MenuNoteTextDesign((keyed?(home?136:24):14) + extra,text);
 			return;
 		}
 		if (themed && y==10) {
@@ -301,8 +306,7 @@ void MenuPaintEngine() {
 		int x=MenuSx(14);
 		if (keyed) {
 			const int key=text[1]-L'0';
-			text+=3;
-			if (*text==L' ') ++text;
+			text=caption;
 			if (home) {
 				if (const auto* item=MenuRootItemAt(g_menuSub,key)) {
 					chrome.Home(MenuSy(y),key,item->targetPage,text,row.ink,MenuSy(MenuHomeStep())-MenuSy(0));

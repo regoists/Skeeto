@@ -2409,8 +2409,9 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 		if (customHudVisible && HudWantsDraw(g_optSpeed, 13)) SpeedPaintHud();
 		if (customHudVisible && HudWantsDraw(g_optTimer, 14)) TimerPaintHud();
 		if (customHudVisible && (HudWantsDraw(g_optFinaleRescueHud, 32) || FinaleRescueHudIsLive())) FinaleRescueHudPaint();
+		RECT tankNoticeBounds{}, witchRageBounds{};
 		if (customHudVisible && HudWantsDraw(TankNoticeTankEnabled() || TankNoticeHordeEnabled(), kMenuPageTankSpawnNotice))
-			TankSpawnNoticePaint();
+			TankSpawnNoticePaint(tankNoticeBounds);
 		if (customHudVisible && (HudMenuPage(kMenuPageTankRockNotice)
 			|| HudLayoutPeer(g_optTankRockNotice, kMenuPageTankRockNotice)
 			|| (g_optTankRockNotice && TankRockNoticeAnyLive())))
@@ -2448,12 +2449,12 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 		if (worldHudVisible) WorldNoticePaint();
 		if (customHudVisible && HudWantsDraw(g_capHudSettings.enabled, 23)) CapHudPaint();
 		if (customHudVisible && HudWantsDraw(g_optReviveHud, 24)) ReviveHudPaint();
-		if (customHudVisible && HudWantsDraw(g_optTankTargetHud, kMenuPageTankTargetHud)) TankTargetHudPaint();
+		if (customHudVisible && HudWantsDraw(g_optTankTargetHud, kMenuPageTankTargetHud)) TankTargetHudPaint(tankNoticeBounds);
 		if (customHudVisible && HudWantsDraw(g_optDamageSourceHud, kMenuPageDamageSourceHud)) DamageSourceHudPaint();
 		if (customHudVisible && HudWantsDraw(g_optFriendlyFireHud, kMenuPageFriendlyFireHud)) FriendlyFireHudPaint();
 		if (customHudVisible && HudWantsDraw(g_optSiAggroHud, kMenuPageSiAggroHud)) SiAggroHudPaint();
-		if (customHudVisible && HudWantsDraw(g_optWitchRageHud, kMenuPageWitchRageHud)) WitchRageHudPaint();
-		if (customHudVisible && HudWantsDraw(g_optWitchHpHud, kMenuPageWitchHpHud)) WitchHpHudPaint();
+		if (customHudVisible && HudWantsDraw(g_optWitchRageHud, kMenuPageWitchRageHud)) WitchRageHudPaint(witchRageBounds);
+		if (customHudVisible && HudWantsDraw(g_optWitchHpHud, kMenuPageWitchHpHud)) WitchHpHudPaint(witchRageBounds);
 		if (customHudVisible && HudWantsDraw(g_optBossDmgBoardHud, kMenuPageBossDmgBoardHud)) BossDmgBoardPaint();
 		if (customHudVisible && HudWantsDraw(g_optIgniteHud, kMenuPageIgniteHud)) IgniteHudPaint();
 		if (customHudVisible && HudWantsDraw(g_optInteractHud, kMenuPageInteractHud)) InteractHudPaint();

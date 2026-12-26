@@ -12,6 +12,7 @@ struct Paint {
     float scale, open, reveal, hover, glint;
     bool editing, classified;
     unsigned char children[kMaxItems];
+    int originX, originY;
     int px(int v) const { return int(v*scale+.5f); }
 };
 Paint ui{};
@@ -19,14 +20,56 @@ void Tint(COLORREF c,int a) {
     SurfColor(GetRValue(c),GetGValue(c),GetBValue(c),a);
 }
 
-void Blit(Tile r,Box b,COLORREF ink=white,int alpha=255,bool mirror=false) {
+void Blit(Tile r,Box b,COLORREF ink=white,int alpha=255,bool mirror=false,bool flip=false) {
     if (!ui.atlas || b.w<=0 || b.h<=0 || alpha<=0 || r.w<=0 || r.h<=0) return;
     const auto& a=*ui.atlas;
     const float u=(r.x-.5f)/(a.width-1), v=(r.y-.5f)/(a.height-1);
     const float end=(r.x+r.w-.5f)/(a.width-1), bottom=(r.y+r.h-.5f)/(a.height-1);
     Tint(ink,alpha);
-    if (!SurfDrawTexturedUv(b.x,b.y,b.x+b.w,b.y+b.h,a.id,mirror?end:u,v,mirror?u:end,bottom))
+    if (!SurfDrawTexturedUv(b.x,b.y,b.x+b.w,b.y+b.h,a.id,mirror?end:u,flip?bottom:v,mirror?u:end,flip?v:bottom))
         ui.atlas=nullptr;
+}
+
+void Ornament(Part part,int x,int y,int w,int h,int alpha,bool mirror) {
+    if (!ui.atlas) return;
+    Blit(ui.atlas->part(part),{ui.originX+ui.px(x),ui.originY+ui.px(y),ui.px(w),ui.px(h)},
+         white,int(alpha*ui.open),mirror);
+}
+
+// Fold the 56px omitted at the top of an illustrated side into the dark
+// header. A faint reflected bleed fills letterbox/pillarbox space without
+// deforming petals, inlays or the registration of the moving lights.
+void IllustratedSides(const art::Atlas& atlas,Box screen,int padX,int padY,int opacity) {
+    const Tile tile=atlas.part(Part::Shade);
+    const int width=ui.px(art::Scene::sideWidth), roof=ui.px(100+art::Scene::roofCrop)+padY;
+    const int left=screen.x+padX, right=screen.x+screen.w-padX;
+    // The atlas scale is capped independently of the display and editor.
+    // Crop in source texels, keeping the reflected edges at the panel scale.
+    auto crop=[](int extent,int span,int texels) { return (extent*texels+span/2)/span; };
+    auto strip=[&](Tile t,int y,int h) {
+        Blit(t,{left,y,width,h},white,opacity);
+        Blit(t,{right-width,y,width,h},white,opacity,true);
+        if (!padX) return;
+        const int side=std::min(padX,width);
+        t.w=crop(side,width,t.w);
+        Blit(t,{left-side,y,side,h},white,opacity,true);
+        Blit(t,{right,y,side,h},white,opacity);
+    };
+    const int head=crop(100,art::Scene::sideHeight,tile.h), floor=screen.y+screen.h-padY;
+    strip({tile.x,tile.y,tile.w,head},screen.y,roof);
+    strip({tile.x,tile.y+head,tile.w,tile.h-head},screen.y+roof,floor-screen.y-roof);
+    if (padX) {
+        Blit(atlas.edge,{screen.x,screen.y,padX,screen.h},white,opacity);
+        Blit(atlas.edge,{right,screen.y,padX,screen.h},white,opacity,true);
+    }
+    if (padY) {
+        const int height=ui.px(art::Scene::sideHeight), foot=std::min(padY,height);
+        const int rows=crop(foot,height,tile.h);
+        Tile t{tile.x,tile.y+tile.h-rows,tile.w,rows};
+        Blit(t,{left,floor,width,foot},white,opacity,false,true);
+        Blit(t,{right-width,floor,width,foot},white,opacity,true,true);
+        Blit(atlas.ceiling,{left,floor,screen.w,padY},white,opacity,false,true);
+    }
 }
 
 // Collapse matching axes: an unscaled button uses one draw, a long row three.
@@ -109,9 +152,12 @@ float Ease(DWORD elapsed,int duration) {
 }
 } // namespace
 
-bool Begin(int theme,float scale,Box canvas,bool editing,bool motion,bool opening,int focus,int page) {
+bool Begin(int theme,float scale,Box canvas,bool editing,bool motion,bool opening,int focus,int page,bool resume) {
     ui={art::Acquire(theme,scale),scale,1,1,1,1,editing};
     if (!ui.atlas) return false;
+    ui.originX=canvas.x;
+    ui.originY=canvas.y;
+    float seconds=0.f;
     if (motion&&!editing) {
         static int lastFocus=-1,lastPage=-1;
         static DWORD entered=0,changed=0,focused=0;
@@ -125,6 +171,7 @@ bool Begin(int theme,float scale,Box canvas,bool editing,bool motion,bool openin
         ui.reveal=Ease(now-changed,140);
         ui.hover=Ease(now-focused,105);
         ui.glint=std::min(1.f,(now-focused)/275.f);
+        seconds=((now-entered)%60000)*.001f;
     }
     const auto& atlas=*ui.atlas;
     Tile shade=atlas.part(Part::Shade);
@@ -138,11 +185,16 @@ bool Begin(int theme,float scale,Box canvas,bool editing,bool motion,bool openin
     const int ceiling=ui.px(205)+(editing?0:canvas.y);
     if (!editing) canvas.x=canvas.y=0;
     const int opacity=146+int(109*ui.open);
-    Blit(shade,{canvas.x,canvas.y,width,canvas.h},white,opacity);
-    shade.h=int(shade.h*atlas.theme->rightExtent+.5f);
-    Blit(shade,{canvas.x+canvas.w-width,canvas.y,width,canvas.h},white,opacity,true);
+    if (atlas.theme->scene) {
+        IllustratedSides(atlas,canvas,editing?0:ui.originX,editing?0:ui.originY,opacity);
+    } else {
+        Blit(shade,{canvas.x,canvas.y,width,canvas.h},white,opacity);
+        shade.h=int(shade.h*atlas.theme->rightExtent+.5f);
+        Blit(shade,{canvas.x+canvas.w-width,canvas.y,width,canvas.h},white,opacity,true);
+    }
     // Underlay for server names and long campaign titles over bright scenery.
     Blit(atlas.ceiling,{canvas.x,canvas.y,canvas.w,ceiling},white,opacity);
+    if (atlas.theme->scene) atlas.theme->scene({Ornament,seconds,ui.open,motion&&!editing,resume});
     return ui.atlas!=nullptr;
 }
 

@@ -55,8 +55,13 @@ int EscUiFrame::OpacityAt(int drag) const {
 void EscUiFrame::Panel(bool flyout,bool resume,bool presets) {
     if(editing){
         Add({32,32,340,40,920}); Add({388,32,320,40,921});
-        constexpr int pitch=1056/kEscUiThemeCount;
-        for(int i=0;i<kEscUiThemeCount;++i)Add({184+i*pitch,96,pitch-12,52,kEscThemeFirst+i});
+        // Keep long titles readable in the space above the preview.
+        constexpr int first=(kEscUiThemeCount+1)/2;
+        for(int i=0;i<kEscUiThemeCount;++i) {
+            const bool top=i<first;
+            const int pitch=1056/(top?first:kEscUiThemeCount-first);
+            Add({184+(top?i:i-first)*pitch,top?84:134,pitch-12,42,kEscThemeFirst+i});
+        }
         for(int i=0;i<int(_countof(kEscUiEditItems));++i){
             auto row=Property(i);
             if(kEscUiEditItems[i].action==EscUiEditAction::Opacity){
@@ -68,6 +73,7 @@ void EscUiFrame::Panel(bool flyout,bool resume,bool presets) {
     }else{
         Add({1548,32,340,40,900});
         if(resume){
+            hasResume=true;
             const auto& r=skesc::skin::resumeBox;
             Add({r.x,r.y,r.w,r.h,901});
         }

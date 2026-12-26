@@ -6,7 +6,7 @@
 #include <cstring>
 
 bool g_optSktCvarRemember = true;
-static int s_theme = 3; // FROST
+static int s_theme = 6; // BLOOM
 static bool s_motion = true;
 
 int EscUiTheme() { return s_theme; }

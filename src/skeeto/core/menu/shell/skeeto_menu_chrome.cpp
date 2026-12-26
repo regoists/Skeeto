@@ -1,4 +1,5 @@
 #include "menu/shell/art/skeeto_menu_art.h"
+#include "shared/skeeto_animation_clock.h"
 #include "shared/skeeto_inline_edit.h"
 #include "shared/skeeto_ui_text.h"
 #include "menu/shell/skeeto_menu_chrome.h"
@@ -12,21 +13,24 @@
 namespace {
 using namespace skmenuart;
 constexpr COLORREF coral=RGB(255,134,123);
+constexpr COLORREF white=RGB(255,255,255);
 
 int Px(int v) { return int(v*g_menuScale+.5f); }
 void Fill(int x,int y,int w,int h,COLORREF c,int a) {
     SurfColor(GetRValue(c),GetGValue(c),GetBValue(c),a);
     SurfFill(x,y,x+w,y+h);
 }
-void Digit(int id,int key,int x,int cy,int h,COLORREF ink) {
-    const int w=(h*4+2)/5;
-    Stamp(id,Number(key),x-w/2,cy-h/2,w,h,ink);
-}
-void Key(int id,int key,int x,int cy,int h,COLORREF ink,bool solid) {
+void Key(const MenuChrome& chrome,int key,int x,int cy,int h,COLORREF ink,bool solid) {
+    const int id=chrome.id;
     const int w=h*7/6;
-    if (solid) Fill(x,cy-h/2,w,h,ink,240);
-    else Stamp(id,cap,x,cy-h/2,w,h,ink);
-    Digit(id,key,x+w/2,cy,h*4/5,solid?RGB(10,29,36):ink);
+    const bool home=h==Px(26);
+    const Tile rim=key==0?footerCap:home?cap:rowCap;
+    if (solid && chrome.style->illustrated) Stamp(id,pressed,x,cy-h/2,w,h,ink);
+    else if (solid) Fill(x,cy-h/2,w,h,ink,240);
+    else Stamp(id,rim,x,cy-h/2,w,h,ink);
+    const int dh=h*4/5,dw=(dh*4+2)/5;
+    const Tile digit=key==0?footerZero:home?Number(key):RowNumber(key);
+    Stamp(id,digit,x+w/2-dw/2,cy-dh/2,dw,dh,solid?RGB(10,29,36):ink);
 }
 } // namespace
 
@@ -36,6 +40,7 @@ bool MenuChrome::Frame(COLORREF bg,int alpha,int page,int sub) {
     smallFont=SurfAcquireOwnedHudFont(compact,tall,600,kFontFlagAntiAlias|kFontFlagDropShadow);
     if (!smallFont) return false;
     smallPx=tall;
+    panelAlpha=alpha;
 
     // The page retains its measured content height. Only use free vertical
     // space above it, so wrapped text and custom footer math do not change.
@@ -52,26 +57,45 @@ bool MenuChrome::Frame(COLORREF bg,int alpha,int page,int sub) {
 
     // Leave the skyline at its native proportions on long English pages.
     const int scene=std::min(w,Px(600));
-    if (w>scene) Fill(x,y,w-scene,header,style->body,alpha);
-    if (!Stamp(id,skyline,x+w-scene,y,scene,header,RGB(255,255,255),alpha)) return false;
+    if (style->illustrated) {
+        if (!StampPanel(id,skyline,x,y,w,header,alpha)) return false;
+    } else {
+        if (w>scene) Fill(x,y,w-scene,header,style->body,alpha);
+        if (!Stamp(id,skyline,x+w-scene,y,scene,header,white,alpha)) return false;
+    }
     const int dotsH=std::min(Px(84),h-header);
     Stamp(id,grain,x+w-Px(384),y+h-dotsH,Px(384),dotsH,style->accent,alpha/7);
 
     // A short entry signal tracks page changes. Never move the text or delay input.
-    static int priorPage=-1,priorSub=-1;
-    static DWORD entered;
-    const DWORD now=GetTickCount();
-    if (priorPage!=page || priorSub!=sub) {
+    static int priorPage=-1,priorSub=-1,priorChoice=-1;
+    static const Theme* priorStyle=nullptr;
+    static unsigned entered,selectedAt;
+    const auto now=SkeetoAnimationMs();
+    if (priorPage!=page || priorSub!=sub || priorStyle!=style) {
         entered=now;
         priorPage=page;
         priorSub=sub;
+        priorStyle=style;
+        priorChoice=-1;
     }
-    const float remaining=1-std::min(1.f,(now-entered)/180.f);
-    const int lead=Px(48)+int(Px(112)*(1-remaining*remaining));
+    elapsed=now-entered;
+    if (style->animate) {
+        const int choice=MenuChoiceDigit();
+        if (choice!=priorChoice) {
+            priorChoice=choice;
+            selectedAt=now;
+        }
+        selectionElapsed=now-selectedAt;
+        style->animate({Motion::Header,id,x+w-scene,y,scene,header,elapsed,alpha});
+    }
     const int hair=std::max(1,Px(1));
-    Fill(x,y+header-hair,w,hair,style->accent,74);
-    Fill(x,y+header-2*hair,lead,2*hair,style->accent,235);
-    Fill(x+lead+Px(5),y+header-2*hair,Px(16),2*hair,style->secondary,245);
+    if (!style->illustrated) {
+        const float remaining=1-std::min(1.f,elapsed/180.f);
+        const int lead=Px(48)+int(Px(112)*(1-remaining*remaining));
+        Fill(x,y+header-hair,w,hair,style->accent,74);
+        Fill(x,y+header-2*hair,lead,2*hair,style->accent,235);
+        Fill(x+lead+Px(5),y+header-2*hair,Px(16),2*hair,style->secondary,245);
+    }
     Fill(x,y,w,hair,style->accent,95);
     Fill(x,y,hair,h,style->soft,105);
     Fill(x+w-hair,y,hair,h,style->soft,70);
@@ -147,11 +171,23 @@ void MenuChrome::Home(int y,int key,int target,const wchar_t* label,COLORREF ink
     const int cy=y+g_menuFontTall/2;
     const bool find=target==kMenuPageSearch;
     const COLORREF color=find?style->secondary:style->accent;
-    Stamp(id,band,MenuSx(12),cy-height/2,g_menuW-Px(24),height,color,find?255:160);
-    Key(id,key,MenuSx(22),cy,Px(26),find?style->secondary:style->soft,false);
+    const int x=MenuSx(12),top=cy-height/2,w=g_menuW-Px(24);
+    if (style->illustrated)
+        StampPanel(id,find?searchBand:band,x,top,w,height,panelAlpha);
+    else Stamp(id,band,x,top,w,height,color,find?255:160);
+    if (style->animate) {
+        // The row itself is already fully visible. Only its ornament enters in sequence.
+        const unsigned delay=(key-1)*32;
+        const int strip=std::min(w,Px(600)-Px(24));
+        const int at=x+w-strip;
+        if (elapsed>=delay && elapsed-delay<Motion::entranceMs)
+            style->animate({Motion::Entrance,id,at,top,strip,height,elapsed-delay,panelAlpha});
+        if (find) style->animate({Motion::Search,id,at,top,strip,height,elapsed,panelAlpha});
+    }
+    Key(*this,key,MenuSx(22),cy,Px(26),find?style->secondary:style->soft,false);
     const int side=Px(24);
     Stamp(id,Icon(SymbolIndex(target)),MenuSx(72),cy-side/2,side,side,color);
-    SurfText(MenuSx(112),y,find&&ink==text?style->secondary:ink,label);
+    SurfText(MenuSx(style->labelStart),y,find&&ink==text?style->secondary:ink,label);
     Stamp(id,next,g_menuOx+g_menuW-Px(44),cy-Px(10),Px(20),Px(20),find?style->secondary:style->soft);
 }
 
@@ -160,10 +196,14 @@ bool MenuChrome::Row(int& x,int y,int key,const wchar_t* label,MenuRowStyle row,
     const int end=g_menuOx+g_menuW-Px(18);
     const bool selected=row.active && (row.kind==MenuRowStyle::Adjust ||
         row.kind==MenuRowStyle::Shortcut || row.kind==MenuRowStyle::Preview);
-    if (selected)
-        Stamp(id,focus,MenuSx(6),y-1,g_menuW-Px(12),g_menuFontTall+2,adjust);
+    if (selected) {
+        const int left=MenuSx(6),w=g_menuW-Px(12),height=g_menuFontTall+2;
+        Stamp(id,focus,left,y-1,w,height,style->illustrated?white:adjust);
+        if (style->animate)
+            style->animate({Motion::Selection,id,left,y-1,w,height,selectionElapsed});
+    }
     const int h=std::min(Px(24),std::max(Px(17),g_menuFontTall));
-    Key(id,key,x,cy,h,selected?adjust:(row.kind==MenuRowStyle::Plain&&row.ink==muted)?muted:style->accent,selected);
+    Key(*this,key,x,cy,h,selected?adjust:(row.kind==MenuRowStyle::Plain&&row.ink==muted)?muted:style->accent,selected);
     x+=h*7/6+Px(9);
     if (inlineValue || row.kind==MenuRowStyle::Plain || row.kind==MenuRowStyle::Preview) return false;
 
@@ -214,8 +254,10 @@ void MenuChrome::Footer(int page,int sub,int pages) const {
     const auto closeLabel=UiText(UiId::MenuLegendClose,L"关闭");
     const auto backLabel=MenuPositionEditing()?UiText(UiId::MenuLegendDone,L"完成"):UiText(UiId::MenuLegendBack,L"返回");
     const auto pageLabel=UiText(UiId::MenuLegendPage,L"翻页");
-    Stamp(id,deck,g_menuOx,y,g_menuW,h,style->accent);
-    Key(id,0,MenuSx(18),cy,kh,style->ink,false);
+    // At tiny scales the 12px minimum legend font can span the centre artwork.
+    const int alpha=smallPx>Px(18)?panelAlpha/3:panelAlpha;
+    Stamp(id,deck,g_menuOx,y,g_menuW,h,style->illustrated?white:style->accent,style->illustrated?alpha:255);
+    Key(*this,0,MenuSx(18),cy,kh,style->ink,false);
     const int ty=cy-smallPx/2;
     const int bx=MenuSx(18)+kh*7/6+Px(8);
     SurfTextAt(smallFont,bx,ty,style->ink,close?closeLabel:backLabel);
@@ -242,7 +284,7 @@ void MenuChrome::Footer(int page,int sub,int pages) const {
     // MenuSubTurn wraps in both directions, including the first and last page.
     for (int i=0;i<2;i++) {
         const int x=i?right-side:left;
-        Stamp(id,cap,x,cy-side/2,side,side,coral);
+        Stamp(id,pagerCap,x,cy-side/2,side,side,coral);
         Stamp(id,arrow,x,cy-side/2,side,side,coral,255,!i);
     }
     if (tip>esc+ew+Px(8)) SurfTextAt(smallFont,tip,ty,coral,pageLabel);

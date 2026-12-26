@@ -6,6 +6,8 @@
 #include <memory>
 namespace Gdiplus { using std::min; using std::max; }
 #include <gdiplus.h>
+#include "hud/shared/skeeto_boss_art.h"
+#include "hud/shared/skeeto_upgrade_ammo_art.h"
 
 namespace skfinish {
 namespace {
@@ -502,7 +504,7 @@ void Instruments(Graphics& g) {
         g.FillPolygon(&ink,vane,4);
     }
 }
-void DecorArt(Graphics& g) {
+void DecorArt(Graphics& g,int) {
     Materials(g);
     Instruments(g);
     LastLifeArt(g);
@@ -516,41 +518,44 @@ void DecorArt(Graphics& g) {
         g.Restore(s);
     }
 }
-// A front view keeps the illuminated dot inside its housing, away from
-// the aim point. Draw at the requested pixel size, including the glass.
+// Side profile of the original rail-mounted emitter. Snap the beam to the
+// output grid so its core stays continuous even at the smallest HUD scale.
 void LaserArt(Graphics& g,int size) {
     g.TranslateTransform(1.f,1.f);
-    g.ScaleTransform(size/112.f,size/112.f);
-    auto shape=[&](const Brush& brush,std::initializer_list<Point> vertices) {
+    const auto u=[size](int n){ return (size*n+14)/28; };
+    const int lens=u(12), mid=size/2, tip=size-u(1), line=u(1);
+    const int top=mid-u(5), bottom=mid+u(5), rim=u(2);
+    auto face=[&](const Brush& brush,std::initializer_list<Point> vertices) {
         g.FillPolygon(&brush,vertices.begin(),int(vertices.size()));
     };
-    SolidBrush shell(Color(255,9,12,19)), ivory(Color(255,255,250,237));
-    shape(shell,{{4,70},{10,27},{28,8},{84,8},{102,27},{108,70},
-        {97,84},{100,89},{100,103},{12,103},{12,89},{15,84}});
-    LinearGradientBrush bevel(Point(0,15),Point(0,83),Color(255,255,255,246),Color(255,150,174,191));
-    shape(bevel,{{10,69},{16,29},{31,14},{81,14},{96,29},{102,69},{91,82},{21,82}});
-    shape(ivory,{{11,62},{16,29},{31,14},{81,14},{96,29},{101,62},
-        {88,48},{24,48}});
-    shape(shell,{{20,66},{25,33},{35,23},{77,23},{87,33},{92,66},{86,73},{26,73}});
-    LinearGradientBrush lens(Point(0,25),Point(0,73),Color(255,49,12,35),Color(255,147,16,41));
-    shape(lens,{{23,65},{29,35},{37,27},{75,27},{83,35},{89,65},{84,70},{28,70}});
-    SolidBrush glint(Color(92,255,183,169)), red(Color(255,255,34,55));
-    shape(glint,{{25,60},{29,35},{37,27},{58,27}});
-    if (size>=36) shape(glint,{{35,68},{76,28},{79,31},{42,68}});
-    GraphicsPath glow;
-    glow.AddEllipse(27,20,58,58);
-    PathGradientBrush halo(&glow);
-    halo.SetCenterColor(Color(255,255,15,35));
-    Color edge(0,255,0,34);
-    int count=1;
-    halo.SetSurroundColors(&edge,&count);
-    g.FillEllipse(&halo,27,20,58,58);
-    g.FillEllipse(&red,43,36,26,26);
-    shape(red,{{14,49},{56,45},{98,49},{56,53}});
-    g.FillEllipse(&ivory,49,42,14,14);
-    g.FillRectangle(&ivory,19,89,74,8);
-    g.FillRectangle(&shell,29,88,54,10);
-    g.FillRectangle(&red,35,89,42,8);
+    SolidBrush ink(Color(252,9,17,26)), light(Color(255,241,250,255));
+    SolidBrush steel(Color(255,135,164,183)), shade(Color(255,50,75,95));
+    // Machined housing, rail and a recessed collar around the lens.
+    face(ink,{{0,top+rim},{rim,top},{u(3),top},{u(3),top-rim},{u(10),top-rim},
+        {u(10),top},{lens,top},{lens+rim,top+rim},{lens+rim,bottom-rim},
+        {lens,bottom},{rim,bottom},{0,bottom-rim}});
+    g.FillRectangle(&steel,u(4),top-rim+line,u(5),line);
+    LinearGradientBrush alloy(Point(0,top),Point(0,bottom),
+        Color(255,249,253,255),Color(255,109,145,171));
+    face(alloy,{{line,top+rim},{rim,top+line},{u(8),top+line},{u(8),bottom-line},
+        {rim,bottom-line},{line,bottom-rim}});
+    g.FillRectangle(&light,rim,top+line,u(8)-rim,line);
+    face(shade,{{line,mid},{u(7),mid},{u(5),bottom-line},{rim,bottom-line},{line,bottom-rim}});
+    face(ink,{{u(5),mid-rim},{u(7),mid-rim},{u(5),mid+rim},{u(3),mid+rim}});
+    if (size>=48) g.FillRectangle(&light,u(2),mid-u(2),line,line);
+    g.FillRectangle(&steel,u(9),top+line,rim,bottom-top-line*2);
+    g.FillRectangle(&light,u(9),top+line,rim,rim);
+    const int beamH=(size+15)/32, y=mid-beamH/2, r=u(3);
+    SolidBrush red(Color(255,255,38,58)), core(Color(255,255,249,224));
+    g.FillEllipse(&ink,lens-r,mid-r,2*r,2*r);
+    g.FillEllipse(&red,lens-r+line,mid-r+line,2*(r-line),2*(r-line));
+    // Dark red keyline for sunlit walls, narrow warm core for dark scenes.
+    LinearGradientBrush fringe(Point(lens,0),Point(tip,0),Color(207,227,14,40),Color(80,95,5,23));
+    face(fringe,{{lens,y-rim},{tip,y-line},{tip,y+beamH+line},{lens,y+beamH+rim}});
+    LinearGradientBrush beam(Point(lens,0),Point(tip,0),Color(255,255,192,155),Color(255,255,42,50));
+    g.FillRectangle(&beam,lens,y,tip-lens,beamH);
+    if (line==1) g.FillRectangle(&core,lens-1,y,2,1);
+    else g.FillEllipse(&core,lens-line,mid-line,2*line,2*line);
 }
 
 // Bake the dial and its moving pin at the destination size. Only the
@@ -598,8 +603,7 @@ bool Bake(BYTE* data,int w,int h,int size,Art draw) {
     if (g.GetLastStatus()!=Ok || g.Clear(Color(0,255,255,255))!=Ok) return false;
     g.SetSmoothingMode(SmoothingModeAntiAlias);
     g.SetPixelOffsetMode(PixelOffsetModeHalf);
-    if (size) draw(g,size);
-    else DecorArt(g);
+    draw(g,size);
     g.Flush(FlushIntentionSync);
     return g.GetLastStatus()==Ok;
 }
@@ -638,7 +642,7 @@ int Prepare(Atlas& a,int w,int h,int size,Art draw=DigitArt) {
 }
 int Texture() {
     static Atlas decor;
-    return Prepare(decor,width,height,0);
+    return Prepare(decor,width,height,0,DecorArt);
 }
 
 // The game can point-sample procedural textures regardless of hwFilter.
@@ -674,6 +678,19 @@ bool Draw(int id, RectPx r,int x,int y,int w,int h,COLORREF c,int a,int tw=width
     // Undo that inset once so a 1:1 screen pixel lands on a texel centre.
     return SurfDrawTexturedUv(x,y,x+w,y+h,id,(r.x-.5f)/(tw-1),(r.y-.5f)/(th-1),
         (r.x+r.w-.5f)/(tw-1),(r.y+r.h-.5f)/(th-1));
+}
+int BossTexture() {
+    static Atlas boss;
+    return Prepare(boss,512,256,0,boss_art::Atlas);
+}
+RectPx BossTile(BossMark mark,int size) {
+    int y=1, side=0;
+    for (int candidate:boss_art::sizes) {
+        if (side && size<=(side+candidate)/2) break;
+        y+=side ? side+2 : 0;
+        side=candidate;
+    }
+    return {1+int(mark)*(side+2),y,side,side};
 }
 int Index(wchar_t c) {
     if (c>=L'0' && c<=L'9') return c-L'0';
@@ -711,6 +728,40 @@ bool Icon(Mark mark,int x,int y,int size,COLORREF ink,int alpha) {
 bool Emblem(Stamp kind,int x,int y,int size,COLORREF ink) {
     const int id=Texture();
     return id>=0 && Draw(id,StampTile(kind,size),x,y,size,size,ink,255);
+}
+bool BossIcon(BossMark mark,int x,int y,int size,COLORREF ink,int alpha) {
+    const int id=BossTexture();
+    return id>=0 && Draw(id,BossTile(mark,size),x,y,size,size,ink,alpha,512,256);
+}
+void BossBanner(int x,int y,int w,int h,int alpha) {
+    const int id=BossTexture();
+    if (id>=0 && Draw(id,BossTile(BossMark::Band,70),x,y,w,h,RGB(255,255,255),alpha,512,256)) return;
+    SurfColor(9,14,23,106*alpha/255);
+    SurfFill(x,y,x+w,y+h);
+}
+void WitchFrame(int x,int y,int w,int h,int corner) {
+    const int id=BossTexture();
+    const int c=std::min({corner,(w-1)/2,(h-1)/2});
+    SurfColor(9,14,23,106);
+    if (id<0 || c<2) { SurfFill(x,y,x+w,y+h); return; }
+    SurfFill(x+c,y,x+w-c,y+h);
+    SurfFill(x,y+c,x+c,y+h-c);
+    SurfFill(x+w-c,y+c,x+w,y+h-c);
+    const auto tile=BossTile(BossMark::Corner,c*2);
+    const int d=tile.w/2-1;
+    for (int b:{0,1}) for (int r:{0,1}) {
+        const RectPx part{tile.x+r*(tile.w-d),tile.y+b*(tile.h-d),d,d};
+        Draw(id,part,x+r*(w-c),y+b*(h-c),c,c,RGB(255,255,255),255,512,256);
+    }
+}
+bool AmmoRound(Round kind,int x,int y,int size) {
+    // 28 layout units at up to 2x HUD scale and 2x resolution scale.
+    if (size<16 || size>112) return false;
+    static Atlas normal,large;
+    const int side=size<=62 ? 64 : 128;
+    const int id=Prepare(side==64 ? normal : large,2*side,side,size,upgrade_art::BakePair);
+    return id>=0 && Draw(id,{1+int(kind)*(size+2),1,size,size},x,y,size,size,
+        RGB(255,255,255),255,2*side,side);
 }
 bool LaserSight(int x,int y,int size) {
     // The weapon and the chapter notice can be on screen at different scales.

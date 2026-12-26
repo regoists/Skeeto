@@ -82,6 +82,7 @@ void Plate(Graphics& g,const Style& s,Part part,int w,int h) {
 }
 
 void PaintPart(Graphics& g,const Style& style,Part part,int w,int h) {
+    if(style.finish&&style.finish(g,part,w,h))return;
     switch(part){
     case Part::Wordmark:
         g.ScaleTransform(.5f,.5f);
@@ -170,15 +171,37 @@ bool Bake(Atlas& atlas,float scale,BYTE* pixels) {
         g.Restore(state);
         return ok;
     };
-    constexpr Tile areas[]={
-        {4,4,744,98},{4,110,280,48},{848,4,172,388},
-        {4,168,232,36},{4,212,232,36},{4,256,232,36},{4,300,232,36},{4,344,232,36},{4,388,232,36},
-        {302,114,350,186},{305,319,262,8},{580,316,14,14},{608,316,18,23},{664,110,168,168},{650,318,98,30},{652,370,46,26}
-    };
-    static_assert(_countof(areas)==int(Part::Count));
     for(int i=0;i<int(Part::Count);i++){
-        auto r=areas[i];
-        const Tile tile{2*r.x,2*r.y,2*r.w,2*r.h};
+        const Part part=Part(i);
+        if((part==Part::Particle&&!atlas.style->animate)||(part==Part::Inlay&&!atlas.style->finish)) {
+            atlas.regions[i]={};
+            continue;
+        }
+        const auto r=Atlas::design[i];
+        Tile tile{2*r.x,2*r.y,2*r.w,2*r.h};
+        // A point-sampled 2x stamp loses fine lettering and strokes below
+        // 1080p. Rasterize the illustrated themes directly at their stock
+        // pixel sizes and retain the same allocation ceiling at high DPI.
+        if(atlas.style->finish) {
+            auto fit=[&](int w,int h) {
+                tile.w=std::clamp(int(w*scale+.5f),1,tile.w);
+                tile.h=std::clamp(int(h*scale+.5f),1,tile.h);
+            };
+            switch(part) {
+            case Part::Wordmark:
+                fit(r.w,r.h);
+                tile.h=std::max(1,std::min(tile.h,tile.w*96/560));
+                tile.w=std::max(1,tile.h*560/96);
+                break;
+            case Part::Feature:fit(260,32);break;
+            case Part::Mode:fit(260,30);break;
+            case Part::Utility:fit(232,40);break;
+            case Part::Danger:fit(232,28);break;
+            case Part::Horizon:case Part::Row:case Part::Focus:case Part::Inlay:fit(r.w,r.h);break;
+            case Part::Cursor:fit(15,19);break;
+            default:break;
+            }
+        }
         if(!stamp(atlas.regions[i],tile,r.w,r.h,[&]{PaintPart(g,*atlas.style,Part(i),r.w,r.h);}))return false;
     }
     // Standard buttons, featured shortcuts and flyout arrows use different

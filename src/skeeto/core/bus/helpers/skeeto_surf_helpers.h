@@ -40,6 +40,7 @@ void SurfLine(int x0, int y0, int x1, int y1);
 void SurfFill(int x0, int y0, int x1, int y1);
 void SurfText(int x, int y, COLORREF rgb, const wchar_t* text);
 void SurfTextAt(unsigned long font, int x, int y, COLORREF rgb, const wchar_t* text);
+void SurfTextAtAlpha(unsigned long font, int x, int y, COLORREF rgb, const wchar_t* text, int alpha);
 int SurfTextW(const wchar_t* text);
 int SurfTextWFont(unsigned long font, const wchar_t* text);
 void SurfEnsureFont(int tall);

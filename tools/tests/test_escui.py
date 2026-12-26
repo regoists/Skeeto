@@ -200,16 +200,28 @@ static void check_controls(){
     for(int i=0;i<10;++i)add(skesc::kResume,1460,0);
     EscUiFrame home(l,false,1,1920,1080);
     home.Collect(-1,0);home.Panel(false,true,false);home.Cursor(40,270);
+    assert(home.hasResume);
     assert(home.HitTest(false,false)==0 && home.HitTest(true,false)==-1);
     assert(home.Focus(-1)==0 && home.StepFocus(0,1)==2 && home.StepFocus(2,-1)==0);
     EscUiFrame flyout(l,false,1,1920,1080);
     flyout.Collect(0,1);flyout.Panel(true,false,false);
+    assert(!flyout.hasResume);
     assert(flyout.pages==2 && flyout.count==4); // Two children and the unobstructed rail.
     flyout.Cursor(1470,262);assert(flyout.HitTest(false,false)==12);
     flyout.Cursor(1712,960);assert(flyout.HitTest(false,false)==905);
     EscUiFrame editor(l,true,1,1920,1080);
     editor.Collect(0,0);editor.Panel(true,false,false);
     assert(editor.controlCount==EscUiFrame::capacity);
+    int tabs=0;
+    for(int i=0;i<editor.controlCount;++i){
+        const auto& tab=editor.controls[i];
+        if(!EscUiThemeTab(tab.id))continue;
+        assert(tab.id==kEscThemeFirst+tabs++ && tab.w>=180);
+        assert(tab.x>=184 && tab.x+tab.w<1280 && tab.y>=72 && tab.y+tab.h<editor.cy);
+        editor.Cursor(tab.x+tab.w/2,tab.y+tab.h/2);
+        assert(editor.HitTest(false,false)==tab.id);
+    }
+    assert(tabs==kEscUiThemeCount);
     editor.Cursor(1536,502);assert(editor.HitTest(false,false)==kEscOpacity && editor.OpacityAt(kEscOpacity)==100);
     // An IO job finishing between mouse-down and mouse-up cannot turn a
     // blocked opacity drag into a click on the newly loaded draft.
@@ -279,6 +291,7 @@ static void check_editor(){
     g_xhairSettings.hideAll=false;
     g_escUiLayout=skesc::Defaults();EscUiBeginEditor();g_escUiDraft.items[0].x=500;
     const int original=EscUiTheme();
+    assert(original==6 && EscUiMotionEnabled()); // BLOOM
     for(int i=0;i<kEscUiThemeCount;++i){
         click_theme(kEscThemeFirst+i);
         assert(shown_theme()==i&&EscUiTheme()==original&&!settingsSaves);
@@ -331,10 +344,11 @@ static void check_editor(){
     g_escUiIoResult=1;EscUiConfigPump();assert(openedFolders==1&&!g_escUiIoBusy);
     click_theme(kEscThemeFirst+1);
     EscUiAbortEditor();
-    EscUiApplySetup(EscUiSetupAction::Theme,3); // A newer numbered-menu choice wins.
-    EscUiBeginEditor();assert(shown_theme()==3&&EscUiTheme()==3);
+    const int last=kEscUiThemeCount-1;
+    EscUiApplySetup(EscUiSetupAction::Theme,last); // A newer numbered-menu choice wins.
+    EscUiBeginEditor();assert(shown_theme()==last&&EscUiTheme()==last);
     EscUiEditorAction(EscUiEditAction::Apply);
-    assert(!g_escUiEditing&&EscUiTheme()==3&&settingsSaves==1);
+    assert(!g_escUiEditing&&EscUiTheme()==last&&settingsSaves==1);
 }
 '''
     source = source.replace("int main() {", "void check_editor();\nint main() {\ncheck_editor();")

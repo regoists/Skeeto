@@ -259,7 +259,7 @@ int main() {
     // A suite can be configured while another is active. Each flag must survive
     // reload without changing another suite or the separate SIGNAL announcement.
     const HudSuite suites[]={HudSuite::Signal,HudSuite::DeadPrint,HudSuite::Orbit,HudSuite::Koi,
-        HudSuite::Vesper,HudSuite::Soda,HudSuite::Relay};
+        HudSuite::Vesper,HudSuite::Soda,HudSuite::Relay,HudSuite::Regalia,HudSuite::Rush,HudSuite::Bloom};
     static_assert(_countof(suites)+1==int(HudSuite::Count));
     constexpr int separate=(1<<HudPartSelfOnly)|(1<<HudPartReticle)|(1<<HudPartVoice);
     for (auto suite : suites) HudSuiteMask(suite) &= kHudSuitePartsAll;

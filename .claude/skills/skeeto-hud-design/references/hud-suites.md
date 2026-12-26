@@ -6,23 +6,11 @@ For a new suite, start with composition. For a visual pass on an accepted layout
 
 Start with a gameplay frame. Mark where the player aims, where the weapon and use prompts intrude, and where a teammate in trouble must be easy to find. Decide what the player should notice in peripheral vision, what needs an exact number, and what can wait for a deliberate glance.
 
-For a new visual identity, try different ways to group health, ammo, equipment and the roster as simple shapes over the same scene. Hide the theme name, color and decorative art. Can you still tell the proposals apart at thumbnail size? If the eye visits identical groups in identical places, try changing which information shares a focal point, how the roster expands, or how a value changes shape. Keep familiar placements where they aid play. A quick sketch is enough to make this decision.
-
-| Existing suite | What organizes the screen | What to learn from it |
-| --- | --- | --- |
-| SIGNAL | Health and squad on the lower left, weapon information on the lower right | Two stable groups let the player learn where to glance for each task. |
-| DEAD PRINT | A roster along the top, health and ammo flanking a moth, equipment fanned into a hand | An illustration can separate readings. The lift of a selected card makes the active slot legible even without color. |
-| ORBIT | Paired health arcs overhead, ammo dial at lower left, teammates down the right | A changing arc gives a quick estimate. The number inside gives precision. Both should report the same state. |
-| KOI | A ripple at the upper left, an equipment scroll on the right and a low horizontal roster | Keep a clear space for temporary messages above the actual roster, including when the player hides it. |
-| VESPER | Two wings grow outward from a central health reading | Crop each health segment in physical pixels before mirroring. Both wings should advance equally even at fractional scale. |
-| SODA | A mascot and hearts at top left, keycaps along the bottom | Let the roster wrap from one row to two. Place the announcement above the current rows and return it to the lower edge when the roster disappears. |
-| RELAY | Two scopes and five switches share a console | A bright moving crop over a dim, fixed ECG trace suggests a live instrument. Wrap the tail across the seam and keep the reading still. |
-
-Borrow a solution to a specific reading problem. A future suite can use a different structure, medium or rendering path.
+Find your own organizing idea. A suite may change the way the eye moves, the way a value is represented or the way the scene itself frames the controls. Keep placements that help the player. If you want to compare alternatives, try them over the same scene with the busiest roster and the quietest layout. Use [existing compositions](#optional-composition-studies) when a particular problem needs an example.
 
 ## Give related components different jobs
 
-For an established suite, pick one recognizable detail to carry across components. SIGNAL can echo its waveform while KOI can reuse a seal. Vary the reading order to suit the task. Preserve shared meanings such as victim colors, threat states and the point of aim. Treat the examples below as prompts for testing, not mandatory motifs.
+Family resemblance can come from how components move, use space or handle type. A recurring motif is another option. Vary the reading order to suit the task. Preserve shared meanings such as victim colors, threat states and the point of aim. Treat the examples below as prompts for testing, not mandatory motifs.
 
 | Component | What the player needs | Useful stress case |
 | --- | --- | --- |
@@ -33,13 +21,21 @@ For an established suite, pick one recognizable detail to carry across component
 
 For motion, compare first visible, settled, last visible and expired frames at actual scale. Include the full path of moving artwork in the layout budget. A panel can fit at rest and collide on entry. Use the event age for a short self-contained effect. Keep any borrowed label or portrait binding inside its valid paint lifetime. Verify that animation does not trigger an atlas upload every frame.
 
+## Aim and curved gauges
+
+Start with the sight, the player's preferred side and the space around the weapon. Position, curvature and direction of depletion are independent. For a gauge intended to hug the sight, its concave side should face the aim point. Moving a left arc to the right without changing its curvature can make it face away. A different visual idea can use a horizontal meter, a free curve or another form entirely.
+
+In [BLOOM](../../../../src/skeeto/core/hud/suites/bloom/skeeto_bloom_art.cpp), `stem` takes the right branch of a circle about the sight. In design units, `x = sqrt(r² − y²) − gaugeOffset` converts the circle to the local mask column. The middle sits farther right than both ends. [verticalGauge](../../../../src/skeeto/core/hud/suites/common/skeeto_suite_canvas.cpp) uses the same curve at the rounded crop row so the star follows the vein, including the minimum visible last round. A mirrored design needs to account for the trim and pointer offset as well.
+
+At native size, compare full, half, one shot and empty on an odd viewport and at fractional scale. Watch the tip and fill boundary together as the weapon fires. Check that the actual sight stays clear and that the gauge can stand alone when the suite crosshair is off.
+
 ## Visual emphasis
 
 - **Choose a recognizable element.** A gauge, illustration, type treatment or distinctive use of empty space can carry the theme. Echo it selectively in secondary details. Check whether a repeated effect around every portrait pulls attention away from the one teammate who needs help.
 - **Judge the quiet and urgent versions together.** Compare full health and a full magazine with recent damage, low ammo and a teammate being revived. Keep the live value immediate. Let a short trail show only the loss. Give urgency a second cue such as a shorter arc, a changed outline or a status label. Check the return to calm after healing or reloading.
 - **Refine at play size.** If the layout works, first try adjusting type weight, spacing, silhouette and contrast. For a glowing health rail, dim the halo and check that the fill edge, temporary segment and remaining track still read against both sky and shadow. Give the active item a clear shape or position even when the icon is missing.
 - **Make crowding reversible.** `PaintFrame` calls `squad` first even with zero teammates. Establish shared positions there before any early return. VESPER uses `widgets::corners` to convert the minimap bounds to layout units. When even the tightest roster cannot fit, the whole chapter block moves above the feed. Shrink the map again and check that both groups reclaim the gap.
-- **Avoid dark seams on bright maps.** Draw one backdrop for the visible group. RELAY sizes its header by enabled rows so a wrapped title leaves the outer edges still. For stacked readouts, `widgets::cornerShade` paints once on the first visible line. Toggle each row alone, together and off, then check the death camera without personal vitals.
+- **Avoid dark seams on bright maps.** Two 40% black layers overlap at 64% effective opacity. Give the visible group one backdrop or shape the masks so the edges meet cleanly. RELAY sizes a single header by enabled rows so a wrapped title leaves the outer edges still. For stacked readouts, `widgets::cornerShade` paints once on the first visible line. Toggle each row alone, together and off, then check the death camera without personal vitals.
 
 ## Choose a medium for each element
 
@@ -81,3 +77,20 @@ For optional components, follow `HudSuitePartEnabled` in `settings/skeeto_hud_ga
 2. **Separate geometry from color.** [The recording Surface test](../../../../tools/tests/test_hud_suites.py) checks layout, switches and selected atlas pixels. An unchanged draw stream can still render black bars if a white mask contains only alpha over black RGB. Check visible texels including antialiased edges. Use `python tools/tests/test_hud_suite_draws.py --capture DIR` before and after on the same machine to compare calls and atlas hashes. The golden covers calls, while font and GDI+ differences can affect atlas hashes. Use `--update` only after reviewing intended changes and checking unaffected suites.
 3. **Replay the actual blend.** Multiply uploaded RGB by the draw tint and combine texture alpha with draw opacity. Replacing RGB with a flat preview color hides the black-mask failure. Preserve crop, mirroring, sampling and draw order. Inspect at 1:1 on light and dark backgrounds. Label mock scenes, substitute fonts, portraits and icons.
 4. **Report what was verified.** Run `python tools/tests/test_hud_suites.py` and `test_hud_suite_draws.py` for suite rendering, `python tools/tests/test_temp_health.py` for health semantics and `python tools/tests/test_hud_settings_roundtrip.py` for persistence as relevant. Distinguish a concept, an offline replay and an in-game capture. Only live observation can establish readability in motion and interference with other active HUDs.
+
+## Optional composition studies
+
+Each row shows a particular layout problem and one solution. A new suite can take a completely different direction. For timing and interaction see [art direction and motion](theme-motion.md).
+
+| Existing suite | What organizes the screen | What to learn from it |
+| --- | --- | --- |
+| SIGNAL | Health and squad on the lower left, weapon information on the lower right | Two stable groups let the player learn where to glance for each task. |
+| DEAD PRINT | A roster along the top, health and ammo flanking a moth, equipment fanned into a hand | An illustration can separate readings. The lift of a selected card makes the active slot legible even without color. |
+| ORBIT | Paired health arcs overhead, ammo dial at lower left, teammates down the right | A changing arc gives a quick estimate. The number inside gives precision. Both should report the same state. |
+| KOI | A ripple at the upper left, an equipment scroll on the right and a low horizontal roster | Keep a clear space for temporary messages above the actual roster, including when the player hides it. |
+| VESPER | Two wings grow outward from a central health reading | Crop each health segment in physical pixels before mirroring. Both wings should advance equally even at fractional scale. |
+| SODA | A mascot and hearts at top left, keycaps along the bottom | Let the roster wrap from one row to two. Place the announcement above the current rows and return it to the lower edge when the roster disappears. |
+| RELAY | Two scopes and five switches share a console | A bright moving crop over a dim, fixed ECG trace suggests a live instrument. Wrap the tail across the seam and keep the reading still. |
+| REGALIA | A peacock fan at lower left, squad gallery in the middle, stepped inventory on the right | Animate the sheen across the feathers while the health digits stay still. Reserve space for both corners before choosing how many cards fit in the gallery. |
+| RUSH | Health inside a racing dial, a numbered team column and a low gear strip | Convert health to an angle before cropping the semicircle. Check both endpoints and the boundary between permanent and temporary health. |
+| BLOOM | A central flower separates health from ammo, with teammates and gear at opposite edges | Reuse a small set of full-color petals and branches at their native size. If a large minimap crowds the equipment, stagger the sockets and verify all five selected positions. |

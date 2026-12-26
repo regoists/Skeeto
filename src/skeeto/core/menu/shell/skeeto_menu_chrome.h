@@ -11,6 +11,9 @@ struct MenuChrome {
     const skmenuart::Theme* style=nullptr;
     int id=-1;
     int inset=0;
+    unsigned elapsed=0;
+    unsigned selectionElapsed=0;
+    int panelAlpha=255;
     COLORREF text,title,muted,adjust;
     unsigned long smallFont=0;
     int smallPx=0;
