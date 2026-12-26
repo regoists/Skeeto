@@ -21,6 +21,8 @@
 static bool g_optEscMenuUi = false;
 static skesc::Layout g_escUiLayout{},g_escUiDraft{},g_escUiIoLayout{};
 static bool g_escUiEditing=false,g_escUiEditRequested=false,g_escUiTextDirty=true,g_escUiDraftAvailable=false;
+static constexpr int kEscThemeFirst=922;
+static int g_escUiDraftTheme=-1;
 static std::atomic_int g_escUiRequest{0}; // Console -> Paint: 1 on, 2 off, 3 native for this opening.
 static std::atomic_int g_escUiServerMax{0};
 
@@ -132,7 +134,7 @@ static void EscUiCancelText(){MainUiServicesCancelText(g_escUiTextRequest);g_esc
 static void EscUiAbortEditor(bool discard=false){
     EscUiCancelText();g_escUiEditing=g_escUiEditRequested=false;g_escUiDrag=g_escUiSliderDrag=-1;g_escUiPick=0;g_escUiFlyout=-1;g_escUiFlyoutPage=0;
     g_escUiConfirmProfile=g_escUiConfirmCurrent=false;g_escUiSeed=true;g_escUiTextDirty=true;
-    if(discard)g_escUiDraftAvailable=false;
+    if(discard){g_escUiDraftAvailable=false;g_escUiDraftTheme=-1;}
 }
 const wchar_t* EscUiStatusText(){
     switch(g_escUiStatus){
@@ -559,6 +561,10 @@ static void EscUiEditorAction(EscUiEditAction action){
     case EscUiEditAction::Apply:
         if(!skesc::Valid(l)){g_escUiStatus=EscUiStatus::LayoutError;return;}
         if(!g_escUiWritable&&!g_escUiConfirmCurrent){g_escUiConfirmCurrent=true;g_escUiStatus=EscUiStatus::Confirm;return;}
+        if(g_escUiDraftTheme>=0&&g_escUiDraftTheme!=EscUiTheme()){
+            EscUiSetTheme(g_escUiDraftTheme);
+            EscUiSettingsChanged();
+        }
         g_escUiWritable=true;g_escUiLayout=l;EscUiAbortEditor(true);EscUiLayoutChanged();return;
     case EscUiEditAction::Next:EscUiPickOpen(1);return;
     case EscUiEditAction::TextZh:EscUiTextStart(0);return;
@@ -674,7 +680,7 @@ void EscUiAfterPaint(int mode){
     if(!EscUiNativeHomeReady()){EscUiSuspendInput();return;}
     SurfDrawingLease drawing;if(!drawing.ready)return;
     auto& l=g_escUiEditing?g_escUiDraft:g_escUiLayout;
-    const int theme=EscUiTheme();
+    const int theme=g_escUiEditing&&g_escUiDraftTheme>=0?g_escUiDraftTheme:EscUiTheme();
     const float scale=std::fmin(g_escUiWidth/1920.f,g_escUiHeight/1080.f);
     const float canvas=g_escUiEditing?scale*.64f:scale;
     auto U=[=](int x){return(int)(x*scale+.5f);};auto C=[=](int x){return(int)(x*canvas+.5f);};
@@ -724,7 +730,11 @@ void EscUiAfterPaint(int mode){
         for(int i=0;i<16&&g_escUiPickPage*16+i<choices;++i)button(160+(i/8)*520,234+(i%8)*76,500,62,1000+i);
         if(choices>16){button(160,880,240,48,2001);button(420,880,240,48,2002);}
     }else{
-        if(g_escUiEditing){button(32,32,340,40,920);button(388,32,320,40,921);}
+        if(g_escUiEditing){
+            button(32,32,340,40,920);button(388,32,320,40,921);
+            constexpr int pitch=1056/kEscUiThemeCount;
+            for(int i=0;i<kEscUiThemeCount;++i)button(184+i*pitch,96,pitch-12,52,kEscThemeFirst+i);
+        }
         if(g_escUiEditing){if(ux>=1280)hit=-1;for(int i=0;i<(int)_countof(kEscUiEditItems);++i){
             int y=118+i*32;
             if(kEscUiEditItems[i].action==EscUiEditAction::Opacity){button(1536,y,240,30,910);button(1790,y,110,30,911);}
@@ -842,6 +852,11 @@ void EscUiAfterPaint(int mode){
         if(g_escUiEditing){
             if(action==920){if(!g_escUiIoBusy)EscUiPickOpen(12);return;}
             if(action==921){g_escUiSnap=!g_escUiSnap;return;}
+            if(action>=kEscThemeFirst&&action<kEscThemeFirst+kEscUiThemeCount){
+                g_escUiDraftTheme=action-kEscThemeFirst;
+                g_escUiConfirmProfile=g_escUiConfirmCurrent=false;
+                return;
+            }
             if(action==911){if(!g_escUiIoBusy)l.items[g_escUiSelected].opacity=-1;}
             else if(oldPick)EscUiPickerChoose(action);else if(action>=300)EscUiEditorAction(kEscUiEditItems[action-300].action);
             // Controls/view were built before this action. A page flip, erase,
@@ -929,7 +944,13 @@ void EscUiAfterPaint(int mode){
     if(!g_escUiEditing)drawButton(controls[0],g_escUiDraftAvailable?UiText(UiId::EscEdResume,L"继续编辑草稿"):UiText(UiId::EscEdRoot,L"编辑 ESC 布局"),24);
     else{
         SurfColor(18,22,29,245);SurfFill(ox+U(1280),oy+U(16),ox+U(1920),oy+U(1080));
+        if(!g_escUiPick)g_escType.Caption(102,ox+U(32),oy+U(111),U(146),RGB(194,225,236),UiText(UiId::MainUiEditorTheme,L"视觉主题"));
         if(!g_escUiPick){for(int n=0;n<controlCount;++n){const auto& c=controls[n];
+            if(c.id>=kEscThemeFirst&&c.id<kEscThemeFirst+kEscUiThemeCount){
+                const int i=c.id-kEscThemeFirst;
+                const auto t=skesc::skin::ThemeTab({ox+U(c.x),oy+U(c.y),U(c.w),U(c.h)},i,i==theme,hit==c.id,g_escType.sizes[2]);
+                g_escType.Caption(103+i,t.x,t.y,t.width,t.ink,skesc::ThemeLabel(i));
+            }
             if(c.id==920)drawButton(c,UiText(UiId::EscArrangeTools,L"对齐与尺寸（Ctrl 点击多选）"),100);
             if(c.id==921)drawButton(c,g_escUiSnap?UiText(UiId::EscSnapOn,L"吸附：开启 / Alt 暂停"):UiText(UiId::EscSnapOff,L"吸附：关闭"),101);
         }}
@@ -1060,6 +1081,10 @@ void EscUiApplySetup(EscUiSetupAction action, int value) {
     case EscUiSetupAction::Enabled:
         EscUiSetEnabled(!g_optEscMenuUi);
         break;
+    case EscUiSetupAction::Theme:
+        g_escUiDraftTheme = -1;
+        EscUiSetTheme(value);
+        break;
     case EscUiSetupAction::Accent:
         g_escUiLayout.accent = value;
         if (g_escUiDraftAvailable) g_escUiDraft.accent = g_escUiLayout.accent;
@@ -1095,6 +1120,6 @@ void EscUiApplySetup(EscUiSetupAction action, int value) {
         EscUiShow(true);
         break;
     default:
-        break; // Theme, animations and session pins use the numbered menu settings.
+        break; // Animations and session pins use the numbered menu settings.
     }
 }

@@ -38,7 +38,7 @@ bool EscUiSetupMenuAdjust(int dir) {
 	const auto* item = MenuRowAt(kEscUiSetupItems, g_menuSub, MenuChoiceDigit());
 	if (!item) return false;
 	if (item->action == EscUiSetupAction::Theme) {
-		EscUiSetTheme(MenuCycleWrap(EscUiTheme(), 0, kEscUiThemeCount - 1, dir));
+		EscUiApplySetup(item->action, MenuCycleWrap(EscUiTheme(), 0, kEscUiThemeCount - 1, dir));
 		SaveSettings();
 		return true;
 	}

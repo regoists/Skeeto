@@ -80,7 +80,8 @@ static void beginCase(DWORD start) {
     nowMs = start;
     ClientUxDissolveDrop();
     memset(slots, 0, sizeof(slots));
-    count = 0;
+    count = cleanups = 0;
+    g_optClientDissolveRagClean = false;
 }
 static void pump(DWORD t) {
     nowMs = t;
@@ -130,6 +131,24 @@ static void commonFallback() {
     slots[91] = &nearRag;
     pump(7056);
     CHECK(count == 1 && emitted[0] == &nearRag);
+    g_dissActive[0] = {};
+    g_dissActive[0].target = emitted[0];
+    g_dissActive[0].ragdollTarget = ClientUxIsClientRagdollClass(nearRag.kind);
+    g_dissActiveN = 1;
+    g_optClientDissolveRagClean = true;
+    ClientUxDissolveRagCleanPump();
+    CHECK(!cleanups);
+    nowMs += kDissRagCleanIntervalMs;
+    ClientUxDissolveRagCleanPump();
+    CHECK(!cleanups); // destroying the parent would remove the effect
+    g_dissActiveN = 0;
+    ++nowMs;
+    ClientUxDissolveRagCleanPump();
+    CHECK(cleanups == 1); // first safe frame, no new interval
+    g_optClientDissolveRagClean = false;
+    nowMs += kDissRagCleanIntervalMs;
+    ClientUxDissolveRagCleanPump();
+    CHECK(cleanups == 1);
 }
 
 static void commonSpacing() {
@@ -191,19 +210,48 @@ static void delayedSecondEvent() {
     CHECK(cleanups == 0);
     pump(13032);
     CHECK(count == 1 && emitted[0] == &si);
+    g_dissActive[0] = {};
     g_dissActive[0].target = &si;
     g_dissActiveN = 1;
     slots[90] = &rag;
+    ClientUxDissolveRagCleanPump();
+    CHECK(cleanups == 1); // player owns the effect, not the separate ragdoll
     DissEnqueue(1, 5, currentUser);
     pump(13133);
     CHECK(count == 1); // duplicate must not fall through to the ragdoll
-    nowMs += kDissRagCleanIntervalMs;
     ClientUxDissolveRagCleanPump();
-    CHECK(cleanups == 0);
-    g_dissActiveN = 0;
-    nowMs += kDissRagCleanIntervalMs;
+    CHECK(cleanups == 1); // no extra command per frame
+    nowMs = 13032 + kDissRagCleanIntervalMs;
+    ClientUxDissolveRagCleanPump();
+    CHECK(cleanups == 2);
+    g_optClientNoCorpseCi = false;
+}
+
+static void crowdedQueue() {
+    beginCase(0xffffff60u);
+    g_optClientDissolveRagClean = true;
+    Target a{{3, 4, 5}, "Infected"}, b{{17, 4, 5}, "Infected"};
+    slots[89] = &a;
+    slots[90] = &b;
+    DissEnqueue(2, 89);
+    DissEnqueue(2, 90);
+    ClientUxDissolveRagCleanPump();
+    CHECK(!cleanups);
+    pump(nowMs + 16);
+    CHECK(count == 1 && g_dissPendingN == 1);
+    g_dissActive[0] = {};
+    g_dissActive[0].target = &a;
+    g_dissActive[0].commonTarget = true;
+    g_dissActiveN = 1;
+    pump(nowMs + 34);
+    ClientUxDissolveRagCleanPump();
+    CHECK(cleanups == 1 && g_dissPendingN == 1); // backlog cannot starve cleanup
+    nowMs += kDissRagCleanIntervalMs - 1;
     ClientUxDissolveRagCleanPump();
     CHECK(cleanups == 1);
+    pump(nowMs + 1);
+    ClientUxDissolveRagCleanPump();
+    CHECK(cleanups == 2 && count == 2); // deadline crossed the tick wrap
 }
 
 int main() {
@@ -222,6 +270,7 @@ int main() {
     commonSpacing();
     playerLives();
     delayedSecondEvent();
+    crowdedQueue();
     nowMs = 0xfffffc00u;
     CHECK(!DissGlowModel() && lookups == 4);
     nowMs += 1999u;
@@ -239,7 +288,7 @@ if __name__ == "__main__":
     effects = path.read_text(encoding="utf-8-sig")
     logic = effects[effects.index("struct DissActive {"):effects.index("static int g_dissBackend =")]
     for name in ("DissRemember", "DissRecentHit", "DissTargetBusy", "DissEffectsActiveCount",
-                 "DissEffectsCommonCount", "DissEffectsHoldPlayer", "DissGlowModel"):
+                 "DissEffectsCommonCount", "DissEffectsHoldPlayer", "DissEffectsHoldRagdoll", "DissGlowModel"):
         logic += block(effects, rf"^(?:static )?(?:const void\*|bool|void|int) {name}\(", label=path) + "\n"
     common = (CORE / "clientux/system/skeeto_corpse_common.cpp").read_text(encoding="utf-8-sig")
     checks = TEST.replace("// @ragdoll_classes", common[common.index("bool ClientUxIsClientRagdollClass("):])

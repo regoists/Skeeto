@@ -346,7 +346,7 @@ void MainUiQuickTestLoadoutPump() {
 	if (!g_mainUiQuickTestLoadoutState.compare_exchange_strong(state, 0, std::memory_order_acq_rel))
 		return;
 	// The local test-map host gets one kit; laser attaches to the SMG.
-	EngClientCmdUnrestricted("sv_cheats 1; give knife; give smg_silenced; slot1; upgrade_add LASER_SIGHT; give first_aid_kit; give pain_pills; give molotov");
+	EngClientCmdUnrestricted("sv_cheats 1; give katana; give smg_silenced; slot1; upgrade_add LASER_SIGHT; give first_aid_kit; give pain_pills; give molotov");
 }
 static void MainUiPlayCurrentMutation(){
  // Retail PlayChallenge reads this archived ConVar. Copy on click only.

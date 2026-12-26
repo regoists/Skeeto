@@ -41,6 +41,7 @@ struct DissActive {
 	int oldEffects;
 	bool haveRender;
 	bool commonTarget; // CI/Infected class — concurrent budget + never NODRAW
+	bool ragdollTarget;
 	DWORD expireAt;
 };
 struct DissRecent {
@@ -412,6 +413,7 @@ bool DissApply(void* target, int targetIndex, bool trustExactId,
 		return false;
 	}
 	const char* tcn = EntNetClassName(targetIndex);
+	const bool ragdoll = ClientUxIsClientRagdollClass(tcn);
 	const bool common = IsCommonInfectedClass(tcn) && !IsWitchClass(tcn);
 	// Client lifeState/hp on Infected is unreliable (often still "alive" after death).
 	// Do NOT gate dissolve on DissLooksAlive — that path was already proven dead.
@@ -521,6 +523,7 @@ bool DissApply(void* target, int targetIndex, bool trustExactId,
 	slot->playerUserId = playerPawn ? playerUserId : 0;
 	slot->playerSpawnEpoch = playerPawn ? playerSpawnEpoch : 0;
 	slot->commonTarget = common;
+	slot->ragdollTarget = ragdoll;
 	slot->expireAt = GetTickCount() + (DWORD)ms;
 	if (g_offRenderMode >= 0 && g_offRenderMode <= 0x4000) {
 		uint8_t* mode = (uint8_t*)target + g_offRenderMode;
@@ -684,6 +687,12 @@ int DissEffectsCommonCount() {
 	for (int a = 0; a < g_dissActiveN; ++a)
 		if (g_dissActive[a].commonTarget) ++n;
 	return n;
+}
+
+bool DissEffectsHoldRagdoll() {
+	for (int i = 0; i < g_dissActiveN; ++i)
+		if (g_dissActive[i].ragdollTarget) return true;
+	return false;
 }
 
 bool DissEffectsHoldPlayer(int userid) {

@@ -24,6 +24,7 @@ bool DissTargetBusy(void* ptr);
 int DissEffectsActiveCount();
 int DissEffectsCommonCount();
 bool DissEffectsHoldPlayer(int userid);
+bool DissEffectsHoldRagdoll();
 // Retires dead, expired or reused-life effects.
 void DissEffectsPump(DWORD now);
 void DissEffectsShutdown(bool restoreTargets);

@@ -57,6 +57,7 @@ static DWORD g_dissCiLastApplyAt = 0;
 static constexpr DWORD kDissCiMinGapMs = 175; // multi-kill hitch: hard gap between CI creates
 static constexpr int kDissCiActiveMax = 3;    // CI share of kDissActiveMax
 static constexpr DWORD kDissSiPendingLifeMs = 700;
+static constexpr DWORD kDissWitchDeferMs = 50; // longest initial delay before target selection
 static bool DissLooksAlive(void* e, bool common) {
 	const int offLife = common ? g_offLifeStateCommon : g_offLifeState;
 	const int offHp = common ? g_offHealthCommon : g_offHealth;
@@ -131,7 +132,7 @@ void DissEnqueue(int kind, int id, int playerUserId) {
 		p->haveOrigin = true;
 	}
 	const DWORD t = GetTickCount();
-	const DWORD defer = (kind == 3) ? 50u : (kind == 2 ? 16u : 32u);
+	const DWORD defer = (kind == 3) ? kDissWitchDeferMs : (kind == 2 ? 16u : 32u);
 	p->nextAt = t + defer;
 	p->bornAt = t;
 	++g_dissStats.queued;
@@ -189,10 +190,14 @@ void ClientUxDissolveRagCleanPump() {
 		return;
 	}
 	const DWORD now = GetTickCount();
-	if (g_dissRagCleanNextAt && (LONG)(now - g_dissRagCleanNextAt) < 0)
-		return;
+	if (!g_dissRagCleanNextAt) g_dissRagCleanNextAt = now;
+	const LONG dueMs = (LONG)(now - g_dissRagCleanNextAt);
+	if (dueMs < 0) return;
+	// Allow one initial target selection window, even in a continuous death queue.
+	// Only a client ragdoll parent would lose its effect to cl_destroy_ragdolls.
+	if (g_dissPendingN && (DWORD)dueMs < kDissWitchDeferMs) return;
+	if (DissEffectsHoldRagdoll()) return;
 	g_dissRagCleanNextAt = now + kDissRagCleanIntervalMs;
-	if (g_dissPendingN || DissEffectsActiveCount()) return;
 	ClientUxFireDestroyRagdolls();
 	static int s_fireLog = 12;
 	if (s_fireLog > 0) {

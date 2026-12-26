@@ -101,8 +101,8 @@ Full viewmodel mirroring includes weapons and hands. Global and per-model contro
 Skeetoscript 的“隐藏角色挂件模型”默认总开关及分类开关均关闭，可按需隐藏药品、医疗包 / 电击器、投掷物与 Smoker 舌头挂件。
 Hide Items on the Back in Skeetoscript has its master and category switches disabled by default. Choose medicine, medkits / defibrillators, throwables or Smoker tongue accessories as needed.
 
-默认预设的快速测试图入口保留专家难度，出生后自动给予小刀、消音冲锋枪、医疗包、止痛药、燃烧瓶和冲锋枪激光升级，并开启 sv_cheats。此行为只适用于这些本地测试图入口。
-Quick test maps in the default preset retain Expert difficulty, give a knife, silenced SMG, medkit, pills, Molotov and SMG laser sights after spawning, and enable sv_cheats. This behavior applies only to these local test map entries.
+默认预设的快速测试图入口保留专家难度，出生后自动给予武士刀、消音冲锋枪、医疗包、止痛药、燃烧瓶和冲锋枪激光升级，并开启 sv_cheats。此行为只适用于这些本地测试图入口。
+Quick test maps in the default preset retain Expert difficulty, give a katana, silenced SMG, medkit, pills, Molotov and SMG laser sights after spawning, and enable sv_cheats. This behavior applies only to these local test map entries.
 
 
 自定义局内 ESC 菜单

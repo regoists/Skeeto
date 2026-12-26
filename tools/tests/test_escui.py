@@ -22,6 +22,10 @@ def function(source, marker):
     return source[start:at]
 
 
+def section(unit, start, end):
+    return unit[unit.index(start):unit.index(end, unit.index(start))]
+
+
 def main():
     editor = locate("skeeto_escui_editor.cpp").read_text(encoding="utf-8")
     gate = function(editor, "static bool EscUiContext(")
@@ -99,6 +103,10 @@ int main() {
 '''
     source = source.replace("int main() {", '#include "' + (layout.parent / "skeeto_escui_geometry.h").as_posix() + '"\nint main() {')
     harness = '#include <atomic>\n#include "' + locate("skeeto_ui_text.cpp").as_posix() + '"\n'
+    harness += '#include "ui_esc/skeeto_escui_editor.h"\n#include "settings/skeeto_escmenu_settings.h"\n'
+    settings = locate("skeeto_escmenu_settings.cpp").read_text(encoding="utf-8-sig")
+    harness += section(settings, "static int s_theme", "static const SkeetoSettingsField")
+    harness += section(editor, "static constexpr int kEscThemeFirst", "static std::atomic_int g_escUiRequest")
     harness += function(editor, "enum class EscUiStatus") + ';\n'
     harness += function(editor, "enum class EscUiEditAction") + ';\n'
     harness += r'''
@@ -122,6 +130,12 @@ static unsigned MainUiServicesText(const wchar_t*,const char*){return 1;}
 static int openedFolders=0;
 static bool MainUiServicesOpen(int,const char*){++openedFolders;return true;}
 static void MenuMarkDirty(){}
+static int settingsSaves=0;
+static void EscUiScheduleSettingsSave(){++settingsSaves;}
+static bool g_optEscMenuUi=true;
+static void EscUiSetEnabled(bool enabled){g_optEscMenuUi=enabled;}
+static void EscUiRequestEditor(){}
+static void EscUiShow(bool){}
 static bool g_escUiMulti[skesc::kMaxItems]{};
 static bool g_escUiMapInfoWanted=false;
 static bool g_optPauseSampling=false,g_optHideAllCustomHud=false,g_optHideAllWorldHud=false;
@@ -144,7 +158,12 @@ static void EscUiExtrasClose(){++extrasClosed;}
         harness += function(editor, marker)
     harness += function(editor, "static void EscUiTextStart(")
     harness += function(editor, "static void EscUiPickOpen(")
+    harness += function(editor, "static void EscUiSettingsChanged(")
     harness += function(editor, "void EscUiEditorAction(")
+    harness += function(editor, "void EscUiApplySetup(")
+    # Exercise the actual tab dispatch and Paint choice without a game window.
+    harness += "static void click_theme(int action) {" + function(editor, "if(action>=kEscThemeFirst") + "}\n"
+    harness += "static int shown_theme() {" + section(editor, "const int theme=", "const float scale=") + "return theme;}\n"
     harness += r'''
 static void check_editor(){
     skesc::Item toggle{};toggle.action=skesc::kCommand;strcpy_s(toggle.parameter,"skeeto_hud_toggle");
@@ -156,8 +175,18 @@ static void check_editor(){
     g_xhairSettings.hideAll=true;assert(EscUiButtonState(toggle)==1);
     g_xhairSettings.hideAll=false;
     g_escUiLayout=skesc::Defaults();EscUiBeginEditor();g_escUiDraft.items[0].x=500;
+    const int original=EscUiTheme();
+    for(int i=0;i<kEscUiThemeCount;++i){
+        click_theme(kEscThemeFirst+i);
+        assert(shown_theme()==i&&EscUiTheme()==original&&!settingsSaves);
+    }
+    click_theme(kEscThemeFirst+1);
     EscUiEditorAction(EscUiEditAction::Cancel);assert(g_escUiLayout.items[0].x==32&&!g_escUiDraftAvailable);
-    EscUiBeginEditor();g_escUiDraft.items[0].x=600;EscUiAbortEditor();EscUiBeginEditor();
+    EscUiBeginEditor();assert(shown_theme()==original&&!settingsSaves);
+    click_theme(kEscThemeFirst); // Classic is a valid draft, not the unset sentinel.
+    g_escUiDraft.items[0].x=600;EscUiAbortEditor();
+    assert(shown_theme()==original&&!settingsSaves);
+    EscUiBeginEditor();assert(shown_theme()==0&&EscUiTheme()==original);
     assert(extrasClosed>0);
     assert(g_escUiDraft.items[0].x==600); // Leaving GameUI keeps this session's draft.
     g_escUiDrag=2;g_escUiPressed=2;g_escUiOwned=true;g_escUiDraw=true;
@@ -169,8 +198,14 @@ static void check_editor(){
     EscUiEditorAction(EscUiEditAction::Action);assert(g_escUiPick==2&&g_escUiDraft.items[0].action==skesc::kMapInfo);
     g_escUiWritable=false;EscUiEditorAction(EscUiEditAction::Apply);
     assert(g_escUiEditing&&g_escUiConfirmCurrent&&g_escUiLayout.items[0].x==32);
+    assert(EscUiTheme()==original&&!settingsSaves);
+    click_theme(kEscThemeFirst+2);
+    assert(!g_escUiConfirmCurrent&&shown_theme()==2);
+    EscUiEditorAction(EscUiEditAction::Apply);
+    assert(g_escUiConfirmCurrent&&EscUiTheme()==original&&!settingsSaves);
     EscUiEditorAction(EscUiEditAction::Apply);
     assert(!g_escUiEditing&&g_escUiWritable&&g_escUiLayout.items[0].x==600);
+    assert(EscUiTheme()==2&&settingsSaves==1);
     assert(!g_escUiMapInfoWanted);
     assert(g_escUiIoBusy&&g_escUiIoKind==1&&g_escUiIoLayout.items[0].x==600);
     static skesc::Layout snapshot{};snapshot=g_escUiIoLayout;assert(!EscUiPostIo(2));
@@ -191,6 +226,12 @@ static void check_editor(){
     EscUiBeginEditor();EscUiEditorAction(EscUiEditAction::OpenProfiles);
     assert(g_escUiIoBusy&&g_escUiIoKind==4&&openedFolders==0);
     g_escUiIoResult=1;EscUiConfigPump();assert(openedFolders==1&&!g_escUiIoBusy);
+    click_theme(kEscThemeFirst+1);
+    EscUiAbortEditor();
+    EscUiApplySetup(EscUiSetupAction::Theme,3); // A newer numbered-menu choice wins.
+    EscUiBeginEditor();assert(shown_theme()==3&&EscUiTheme()==3);
+    EscUiEditorAction(EscUiEditAction::Apply);
+    assert(!g_escUiEditing&&EscUiTheme()==3&&settingsSaves==1);
 }
 '''
     source = source.replace("int main() {", "void check_editor();\nint main() {\ncheck_editor();")
@@ -198,9 +239,6 @@ static void check_editor(){
     source += '\n#include "' + locate("skeeto_xhair_style.h").as_posix() + '"\n' + harness
     # Exercise the real ESC lifetime checks with a serial-changing VGUI table.
     native = locate("skeeto_escui_native.h").read_text(encoding="utf-8-sig")
-    def section(unit, start, end):
-        return unit[unit.index(start):unit.index(end, unit.index(start))]
-
     lifetime = section(editor, "using EscUiHandleFn", "static bool g_escUiOwned")
     lifetime += section(native, "using EscUiFlagFn", "using EscUiActiveWindowFn")
     lifetime += section(native, "static unsigned int g_escUiMaskedHandle", "static std::atomic_bool")

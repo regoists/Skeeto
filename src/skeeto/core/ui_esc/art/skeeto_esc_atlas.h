@@ -12,9 +12,10 @@ struct Atlas {
     int id, width, height;
     const Theme* theme;
     Tile ceiling, key, alert;
-    Tile parts[int(Part::Count)], icons[43], numbers[13];
+    Tile parts[int(Part::Count)], icons[43], numbers[13], clock[13];
     Tile part(Part p) const { return parts[int(p)]; }
 };
 
+const Theme* Style(int theme);
 const Atlas* Acquire(int theme, float scale);
 }

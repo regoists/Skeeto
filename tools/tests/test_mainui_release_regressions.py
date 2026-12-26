@@ -93,8 +93,9 @@ class MainUiReleaseRegressionTests(unittest.TestCase):
         self.assertIn('g_dbgLocalTeam.load', pump)
         self.assertIn('g_dbgObsMode.load', pump)
         self.assertIn('compare_exchange_strong', pump)
+        self.assertNotIn('give knife', pump)
         for command in (
-            'sv_cheats 1', 'give knife', 'give smg_silenced', 'upgrade_add LASER_SIGHT',
+            'sv_cheats 1', 'give katana', 'give smg_silenced', 'upgrade_add LASER_SIGHT',
             'give first_aid_kit', 'give pain_pills', 'give molotov',
         ):
             with self.subTest(command=command):

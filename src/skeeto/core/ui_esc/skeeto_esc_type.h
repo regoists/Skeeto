@@ -6,6 +6,7 @@
 
 namespace skesc {
 struct Layout;
+const wchar_t* ThemeLabel(int theme);
 
 // The preview canvas and editor chrome use different scale factors.
 struct Typography {

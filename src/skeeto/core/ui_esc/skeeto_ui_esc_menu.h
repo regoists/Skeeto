@@ -11,6 +11,7 @@
 
 #include "settings/skeeto_escmenu_settings.h"
 #include "ui_esc/skeeto_escui_editor.h"
+#include "ui_esc/skeeto_esc_type.h"
 struct EscUiSetupItem { UiId label;const wchar_t* chinese;EscUiSetupAction action; };
 static constexpr EscUiSetupItem kEscUiSetupItems[]={
     {UiId::EscUiEnabled,L"[1] 自定义 ESC 菜单 %s",EscUiSetupAction::Enabled},
@@ -41,12 +42,6 @@ inline bool EscUiSetupChoice(EscUiSetupAction action) {
     return action >= EscUiSetupAction::Theme && action <= EscUiSetupAction::BodyFont;
 }
 
-inline const wchar_t* EscUiThemeLabel() {
-    const wchar_t* names[] = {UiText(UiId::EscUiClassic, L"经典"), L"AFTERMATH", L"SIGNAL", L"FROST"};
-    static_assert(_countof(names) == kEscUiThemeCount);
-    return names[EscUiTheme()];
-}
-
 template <class Line, class Rule, class Footer, class PageNav, class OnOff, class Col>
 void EscUiSetupMenuPaint(Line line, Rule rule, Footer footerNav, PageNav pageNav,
 	COLORREF cTitle, COLORREF cText, COLORREF cHint, COLORREF cMuted, COLORREF cAdjust, OnOff onoff, Col col) {
@@ -62,7 +57,7 @@ for(int index=MenuRowBegin(kEscUiSetupItems,g_menuSub);index<MenuRowEnd(kEscUiSe
     const auto& item=kEscUiSetupItems[index];wchar_t text[192]{};COLORREF color=cText;
     switch(item.action){
     case EscUiSetupAction::Enabled:swprintf_s(text,UiText(item.label,item.chinese),onoff(EscUiEnabled()));color=col(EscUiEnabled());break;
-    case EscUiSetupAction::Theme:swprintf_s(text,UiText(item.label,item.chinese),EscUiThemeLabel());break;
+    case EscUiSetupAction::Theme:swprintf_s(text,UiText(item.label,item.chinese),skesc::ThemeLabel(EscUiTheme()));break;
     case EscUiSetupAction::Motion:swprintf_s(text,UiText(item.label,item.chinese),onoff(EscUiMotionEnabled()));color=col(EscUiMotionEnabled());break;
     case EscUiSetupAction::Accent:swprintf_s(text,UiText(item.label,item.chinese),EscUiAccentLabel(appearance.accent));break;
     case EscUiSetupAction::Backdrop:swprintf_s(text,UiText(item.label,item.chinese),appearance.backdrop);break;

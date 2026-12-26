@@ -14,7 +14,7 @@ I may still occasionally participate in development as a regular contributor. Sk
 We are actively seeking collaborators interested in the long-term development and maintenance of Skeeto. If you are interested in joining the development team, feel free to contact me via GitHub/Steam/Bilibili.
 Until suitable collaborators are found, updates will be significantly less frequent. Thank you all for your continued support and companionship!
 
-Skeeto 当前开发团队成员（持续招募中）：@regoists @Miku哒呦_ @Rain_wen
+Skeeto 当前开发团队成员（持续招募中）：@regoists @Miku哒呦_ @Rain_wen @西红柿炒蕃茄吖
 Skeeto 公开交流群：1134573906
 
 ## 未发布 / Unreleased
@@ -22,9 +22,10 @@ Skeeto 公开交流群：1134573906
 新增：
 - Skeeto 菜单新增暮城、夜航和赤印三套主题，默认使用夜航，可在「菜单样式」第一页首项切换或选回经典外观。 (@regoists)
 - Skeeto 菜单支持在全屏范围内用方向键自由移动，按住 Shift 加速，并记住调整后的位置。 (@regoists)
-- 自定义主菜单和 ESC 菜单新增 FROST、AFTERMATH 和 SIGNAL 三套视觉主题，默认使用 FROST。两个菜单可分别切换主题、开关动效，保留原有布局和经典样式。可在「编辑主菜单」中切换并预览主题，点击「应用并保存」后生效。主菜单设置支持点选强调色。 (@regoists)
+- 自定义主菜单和 ESC 菜单新增 FROST、AFTERMATH 和 SIGNAL 三套视觉主题，默认使用 FROST。两个菜单可分别开关动效，保留原有布局和经典样式。可在各自的编辑界面直接切换并预览主题，点击「应用并保存」后生效。主菜单设置支持点选强调色。 (@regoists)
 - HUD 套件新增 VESPER（暮星）、SODA（汽水）和 RELAY（中继站），各有独立的队伍布局、生命与弹药显示、准星和击杀反馈，可分别保存组件开关。 (@regoists)
 修改：
+- 快速测试图进图时发放的近战武器由小刀改为武士刀。 (@regoists)
 - 优化战斗信息可视化、世界 HUD 及相关提示的布局和绘制，强化队友状态、弹药、敌情与计时读数，改善明暗背景下的辨识度。数字按实际显示尺寸绘制，笔画对齐像素，改善小字号下的清晰度。 (@regoists)
 - 重新设计击杀统计、导演压力、速度表、计时器、世界时间、网络参数、内存和关卡进度 HUD，改善回合时间标题、表盘和秒点的清晰度。激光瞄准器改用带红色光束的侧视图标。 (@regoists)
 - 优化 TAB 计分板和章节结算的长名称与窄屏排版，优先保留同名玩家的编号。 (@regoists)
@@ -32,6 +33,8 @@ Skeeto 公开交流群：1134573906
 - Skeeto 功能搜索和自定义主菜单编辑器改用游戏内输入框，支持中文输入、选取和粘贴文字。搜索时可实时预览结果。 (@regoists)
 - 优化自定义主菜单和 Skeeto 菜单的图标、数字和翻页箭头，减少缩放时的模糊与锯齿。 (@regoists)
 修复：
+- 修复自定义 ESC 菜单中世界时间、本局计时和滑块数值在部分分辨率下出现锯齿的问题。 (@regoists)
+- 修复同时开启尸体粒子消散和布偶清理时，特感布偶可能残留并渐隐的问题。 (@regoists)
 - 修复部分死亡事件未触发布偶清理、系统计时回绕时清理异常，以及清除一类布偶干扰另一类尸体消散的问题。 (@regoists)
 - 修复队友接管后救援提示可能显示旧名字，以及长昵称在击杀列表中丢失的问题。 (@regoists)
 - 修复自定义人机名字在队友栏、TAB、击杀列表、世界标记和章节统计等界面偶尔显示为原名的问题。 (@regoists)
@@ -46,9 +49,10 @@ Skeeto 公开交流群：1134573906
 Added:
 - Added DUSK, SONAR and REDLINE themes to the Skeeto menu. SONAR is the default. The first option in Menu appearance switches themes, including Classic. (@regoists)
 - The Skeeto menu now remembers where you move it on screen. Use the arrow keys to move it freely and hold Shift for larger steps. (@regoists)
-- Added FROST, AFTERMATH and SIGNAL themes to the custom main and ESC menus. Each menu has its own theme and animation settings. FROST is the default. Existing layouts and the Classic style remain available. Preview themes in the main menu editor and select “Apply and save” to keep your choice. Pick an accent color in Main Menu Settings. (@regoists)
+- Added FROST, AFTERMATH and SIGNAL themes to the custom main and ESC menus. Each menu has its own theme and animation settings. FROST is the default. Existing layouts and the Classic style remain available. Preview themes in either menu’s editor and select “Apply and save” to keep your choice. Pick an accent color in Main Menu Settings. (@regoists)
 - Added VESPER, SODA and RELAY to HUD suites. Each has its own squad layout, health and ammo displays, crosshair, kill feedback and saved component settings. (@regoists)
 Changed:
+- Quick test maps now give you a katana instead of a knife on spawn. (@regoists)
 - Refined combat and world HUDs, including teammate status, ammunition, threat indicators and timers, for clearer readings against light and dark backgrounds. Digits now use pixel-aligned strokes at their actual display size for better legibility at small sizes. (@regoists)
 - Redesigned the kill counter, Director pressure, speedometer, round timer, clock, network, memory and chapter progress HUDs. Improved the clarity of the round timer label, dial and moving dot. The laser sight now uses a side-view icon with a red beam. (@regoists)
 - Improved long names and narrow layouts on the TAB scoreboard and chapter summary. Numbered suffixes now stay visible when players share a name. (@regoists)
@@ -56,6 +60,8 @@ Changed:
 - Feature search and the custom main menu editor now use in-game text fields with Chinese input, selection and paste support. Search results update as you type. (@regoists)
 - Sharpened icons, numbers and navigation arrows in the custom main menu and Skeeto menu to reduce blur and jagged edges at different scales. (@regoists)
 Fixed:
+- Fixed jagged digits on the clock, round timer and sliders in the custom ESC menu at some resolutions. (@regoists)
+- Fixed Special Infected ragdolls lingering and fading out when both particle dissolve and ragdoll cleanup were enabled. (@regoists)
 - Fixed missed ragdoll cleanup on some death events and at system timer wraparound. Clearing one group no longer interrupts the other group's dissolve effects. (@regoists)
 - Fixed rescue alerts showing stale names after a takeover and long player names disappearing from the kill feed. (@regoists)
 - Fixed custom bot names reverting to default names in team panels, the scoreboard, kill feed, world markers and chapter stats. (@regoists)

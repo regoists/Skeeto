@@ -66,9 +66,8 @@ bool Bake(Atlas& a, BYTE* pixels, float scale) {
     g.SetSmoothingMode(SmoothingModeAntiAlias);
     g.SetPixelOffsetMode(PixelOffsetModeHalf);
     // Fixed shelves on a 1024x512 grid. Every stamp has a transparent gutter.
-    auto render=[&](Tile& t, int x,int y,int w,int h,auto draw) {
-        auto px=[&](int n){return int(n*scale+.5f);};
-        t={px(x),px(y),px(w),px(h)};
+    auto px=[&](int n){return int(n*scale+.5f);};
+    auto stamp=[&](Tile t, int w,int h,auto draw) {
         if (t.x+t.w>a.width || t.y+t.h>a.height) return false;
         auto save=g.Save();
         g.SetClip(Rect(t.x,t.y,t.w,t.h));
@@ -78,6 +77,10 @@ bool Bake(Atlas& a, BYTE* pixels, float scale) {
         const bool ok=g.GetLastStatus()==Ok;
         g.Restore(save);
         return ok;
+    };
+    auto render=[&](Tile& t, int x,int y,int w,int h,auto draw) {
+        t={px(x),px(y),px(w),px(h)};
+        return stamp(t,w,h,draw);
     };
     constexpr Tile parts[]={
         {400,4,340,56},{400,68,340,56},{400,132,340,56},{400,196,340,72},
@@ -93,8 +96,17 @@ bool Bake(Atlas& a, BYTE* pixels, float scale) {
         int n=i-1;
         if (!render(a.icons[i],752+(n%8)*32,60+(n/8)*32,24,24,[&]{Icon(g,i);})) return false;
     }
-    for (int i=0;i<int(_countof(a.numbers));++i)
-        if (!render(a.numbers[i],752+i%10*24,263+i/10*32,16,24,[&]{Figure(g,i,*a.theme);})) return false;
+    // Surface point-samples these glyphs. Rasterize each row at its final pixel
+    // height and derive the advance from that rounded height, including at 1440p.
+    auto figures=[&](Tile (&row)[13],int height,int top) {
+        const int h=px(height), w=(h*16+12)/24;
+        for (int i=0;i<int(_countof(row));++i) {
+            row[i]={px(752+i*20),px(top),w,h};
+            if (!stamp(row[i],16,24,[&]{Figure(g,i,*a.theme);})) return false;
+        }
+        return true;
+    };
+    if (!figures(a.numbers,24,263) || !figures(a.clock,22,295)) return false;
     if (!render(a.key,752,447,48,26,[&] {
         Pen pen(Color(255,255,255,255),1.8f);
         g.DrawRectangle(&pen,1,1,46,24);
@@ -127,8 +139,13 @@ bool Upload(const Atlas& atlas, BYTE* pixels) {
 }
 } // namespace
 
+const Theme* Style(int theme) {
+    return theme>0 && theme<=int(_countof(themes)) ? &themes[theme-1] : nullptr;
+}
+
 const Atlas* Acquire(int theme,float scale) {
-    if (theme<=0 || theme>int(_countof(themes)) || !g_surf) return nullptr;
+    const auto* style=Style(theme);
+    if (!style || !g_surf) return nullptr;
     static Atlas atlas{};
     static void* surface=nullptr;
     static int epoch=-1, ids[2]={-1,-1};
@@ -136,7 +153,6 @@ const Atlas* Acquire(int theme,float scale) {
     static bool ready=false;
     const int current=SurfUiFontEpoch();
     scale=std::clamp(scale,.25f,2.f);
-    const auto style=&themes[theme-1];
     if (surface==g_surf && epoch==current && atlas.theme==style && lastScale==scale)
         return ready ? &atlas : nullptr;
 

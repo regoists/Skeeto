@@ -172,7 +172,9 @@ bool ResumeFits(const Layout& layout) {
 // or a narrow custom box. The caller then uses its regular fitted font.
 bool Digits(const wchar_t* text,int x,int y,int width,int height,COLORREF color) {
     if (!text || !*text || !ui.atlas || height<10) return false;
-    const int unit=std::max(1,(height*16+12)/24);
+    const auto* row=height==ui.atlas->clock[0].h?ui.atlas->clock:ui.atlas->numbers;
+    if (height!=row[0].h) return false;
+    const int unit=row[0].w;
     int total=0;
     for (const wchar_t* s=text;*s;s++) {
         if ((*s<L'0'||*s>L'9') && *s!=L':' && *s!=L'.' && *s!=L'-') return false;
@@ -183,7 +185,7 @@ bool Digits(const wchar_t* text,int x,int y,int width,int height,COLORREF color)
     for (const wchar_t* s=text;*s && ui.atlas;s++) {
         const int i=*s==L':'?10:*s==L'.'?11:*s==L'-'?12:*s-L'0';
         const int advance=i==10||i==11?unit/2:unit;
-        Blit(ui.atlas->numbers[i],{x-(unit-advance)/2,y,unit,height},color);
+        Blit(row[i],{x-(unit-advance)/2,y,unit,height},color);
         x+=advance;
     }
     return ui.atlas!=nullptr;
@@ -279,6 +281,26 @@ Label DrawItem(const Layout& l,int index,Box rect,int fontPx,COLORREF color,COLO
                                muted?style.shade:style.numeral);
     }
     return label;
+}
+
+// Editor chrome uses full-resolution controls even while the canvas is zoomed out.
+Label ThemeTab(Box box,int theme,bool selected,bool hover,int fontPx) {
+    const auto [x,y,w,h]=box;
+    const auto* style=art::Style(theme);
+    const COLORREF accent=style?style->accent:RGB(217,224,234);
+    const COLORREF ink=style?style->activeInk:RGB(18,27,39);
+    const int edge=std::max(1,h/15), pad=h/3;
+    Tint(selected?accent:RGB(14,22,32),selected?250:220);
+    SurfFill(x,y,x+w,y+h);
+    if (hover&&!selected) {
+        Tint(accent,52);
+        SurfFill(x,y,x+w,y+h);
+    }
+    Tint(selected?ink:accent,255);
+    SurfFill(x+pad,y+h/4,x+pad+edge*2,y+h-h/4);
+    Tint(accent,selected||hover?255:110);
+    SurfFill(x,y+h-edge,x+w,y+h);
+    return {x+2*pad+edge,y+(h-fontPx)/2,w-3*pad-edge,selected?ink:white,false};
 }
 
 Label Button(Box box,int id,bool selected,bool pressed,int fontPx,COLORREF color,float scale) {
