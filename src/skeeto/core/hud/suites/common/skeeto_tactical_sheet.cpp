@@ -18,10 +18,15 @@ const Glyph* font(DigitFace face) {
     }
 }
 int glyphIndex(char ch) { return ch>='0' && ch<='9' ? ch-'0' : ch=='/' ? 10 : 11; }
-constexpr int sizes[] = {6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,25,28,32,36,40};
-Region digits[_countof(sizes)][3][_countof(LabelGlyphs)], shortTitles[_countof(MwNames)];
-// Original white masks and their downsampled copies. The equipment baker reads
-// this same plane so it never needs a second set of hand-copied slot masks.
+// Design sizes used by MW4 and BF6, plus smaller runs for long ammo counts.
+// A change in the number of digits must never cause an upload during play.
+PrintRow labels[]={{3.6f},{4},{5.2f},{5.7f},{6.2f},{6.5f},{7},{7.4f},{8},{9}};
+PrintRow magazines[]={{6},{8},{10.5f},{11},{14},{17},{20},{23}};
+PrintRow light[]={{6},{9},{12},{14},{16},{18},{20},{22},{25}};
+PrintRow halos[_countof(light)]{};
+Region titles[_countof(MwNames)];
+int sheetHeight=side;
+// Original coverage stays immutable. Slot plates and resized type share it.
 BYTE alpha[side*side];
 
 bool decode(IStream* stream) {
@@ -39,20 +44,54 @@ bool decode(IStream* stream) {
     return true;
 }
 
-// Surface point-samples procedural textures. Average the covered source area
-// once, using empty space below the original artwork for the small print.
+// Each cell is drawn at exactly its stored texel size. Pack the current
+// viewport's type below the masks, leaving a gutter between neighbours.
 struct Shelf {
     int x=1, y=644, row=0;
-    Region reduce(Region r,float scale) {
-        const int w=int(r.w*scale+.5f), h=int(r.h*scale+.5f);
+    Region place(Region src,float scale) {
+        const int w=(std::max)(1,int(src.w*scale+.5f)), h=(std::max)(1,int(src.h*scale+.5f));
         if (x+w>=side) { y+=row+1; x=1; row=0; }
-        if (y+h>=side) return r;
         Region dst{x,y,w,h};
         x+=w+1;
         row=(std::max)(row,h);
-        const float dx=float(r.w)/w, dy=float(r.h)/h;
-        const auto* src=coverage(r);
-        for (int j=0;j<h;++j) for (int i=0;i<w;++i) {
+        return dst;
+    }
+};
+
+template<size_t N>
+void typeRows(Shelf& shelf,PrintRow (&rows)[N],DigitFace face,float unit) {
+    for (auto& line : rows) {
+        const int count=face==DigitFace::Label ? 12 : 10;
+        for (int i=0;i<count;++i)
+            line.cells[i]=shelf.place(font(face)[i].region,line.size*unit/64);
+    }
+}
+
+int pack(float unit) {
+    Shelf shelf;
+    for (int i=0;i<_countof(light);++i) halos[i].size=light[i].size;
+    typeRows(shelf,labels,DigitFace::Label,unit);
+    typeRows(shelf,magazines,DigitFace::Ammo,unit);
+    typeRows(shelf,light,DigitFace::LightAmmo,unit);
+    typeRows(shelf,halos,DigitFace::MwHalo,unit);
+    for (int i=0;i<_countof(MwNames);++i) {
+        const auto r=MwNames[i].region;
+        titles[i]=shelf.place(r,unit*(std::min)(8.f/r.h,78.f/r.w));
+    }
+    return shelf.y+shelf.row+1;
+}
+
+void raster(DWORD* pixels,Region r,Region dst) {
+    const BYTE* src=coverage(r);
+    const float dx=float(r.w)/dst.w, dy=float(r.h)/dst.h;
+    for (int j=0;j<dst.h;++j) {
+        auto* out=pixels+(dst.y+j)*side+dst.x;
+        for (int i=0;i<dst.w;++i) {
+            if (dst.w>=r.w && dst.h>=r.h) {
+                // A box filter alone would replicate entire pixels on enlargement.
+                out[i]=0xffffffu | (DWORD(bilinear(src,r,i,j,dst.w,dst.h))<<24);
+                continue;
+            }
             const float l=i*dx, t=j*dy, b=(std::min)(float(r.h),(j+1)*dy);
             const float right=(std::min)(float(r.w),(i+1)*dx);
             float sum=0;
@@ -61,11 +100,17 @@ struct Shelf {
                 for (int u=int(l);u<right;++u)
                     sum+=src[v*side+u]*weight*((std::min)(right,u+1.f)-(std::max)(l,float(u)));
             }
-            alpha[(dst.y+j)*side+dst.x+i]=BYTE(sum/(dx*dy)+.5f);
+            out[i]=0xffffffu | (DWORD(sum/(dx*dy)+.5f)<<24);
         }
-        return dst;
     }
-};
+}
+
+template<size_t N>
+void drawRows(DWORD* pixels,const PrintRow (&rows)[N],DigitFace face) {
+    for (const auto& line : rows)
+        for (int i=0;i<_countof(line.cells);++i)
+            if (line.cells[i].w) raster(pixels,font(face)[i].region,line.cells[i]);
+}
 
 bool bake() {
     HMODULE self=nullptr;
@@ -81,19 +126,7 @@ bool bake() {
     if (!stream) return false;
     const bool ok=decode(stream);
     stream->Release();
-    if (!ok) return false;
-    Shelf shelf;
-    for (int i=0;i<_countof(sizes);++i) {
-        int f=0;
-        for (const auto* face : {LabelGlyphs,AmmoGlyphs,LightGlyphs}) {
-            for (int c=0;c<_countof(LabelGlyphs);++c)
-                digits[i][f][c]=shelf.reduce(face[c].region,sizes[i]/47.f);
-            ++f;
-        }
-    }
-    for (int i=0;i<_countof(MwNames);++i)
-        shortTitles[i]=shelf.reduce(MwNames[i].region,12.f/MwNames[i].region.h);
-    return true;
+    return ok;
 }
 
 template<size_t N>
@@ -103,51 +136,86 @@ const Sprite* lookup(const Sprite (&table)[N],std::string_view id) {
 }
 }
 
-int acquire() {
+int bilinear(const BYTE* alpha,Region src,int x,int y,int w,int h) {
+    const float u=std::clamp((x+.5f)*src.w/w-.5f,0.f,float(src.w-1));
+    const float v=std::clamp((y+.5f)*src.h/h-.5f,0.f,float(src.h-1));
+    const int l=int(u), r=(std::min)(l+1,src.w-1);
+    auto row=[&](int i) {
+        const BYTE* p=alpha+i*side;
+        return p[l]+(p[r]-p[l])*(u-l);
+    };
+    const float top=row(int(v)), bottom=row((std::min)(int(v)+1,src.h-1));
+    return int(top+(bottom-top)*(v-int(v))+.5f);
+}
+
+int height() { return sheetHeight; }
+
+int acquire(int screenHeight) {
     static void* surface=nullptr;
-    static int epoch=-1, id=-1;
-    static bool baked=false, ready=false;
+    static int epoch=-1, viewport=0, ids[]={-1,-1,-1};
+    static bool baked=false;
+    static int ready=-1;
     const int current=SurfUiFontEpoch();
-    if (surface==g_surf && epoch==current) return ready ? id : -1;
-    if (surface!=g_surf) id=-1;
+    if (surface==g_surf && epoch==current && screenHeight==viewport) return ready;
+    if (surface!=g_surf) for (auto& id : ids) id=-1;
     surface=g_surf;
     epoch=current;
-    ready=false;
+    viewport=screenHeight;
+    ready=-1;
     if (!baked) baked=bake();
     if (!baked) return -1;
+    const int rows=pack(screenHeight/480.f);
+    const int index=rows<=side ? 0 : rows<=side*2 ? 1 : 2;
+    sheetHeight=side<<index;
+    if (rows>sheetHeight) return -1;
+    // Source procedural IDs keep the dimensions of the first upload.
+    int& id=ids[index];
     if (id<0) {
         const auto factory=SurfFindRgbaTextureFactory();
         if (!factory.create) return -1;
         id=factory.create(factory.surface,true);
         if (id<0) return -1;
     }
-    std::unique_ptr<DWORD[]> rgba(new (std::nothrow) DWORD[side*side]);
+    std::unique_ptr<DWORD[]> rgba(new (std::nothrow) DWORD[side*sheetHeight]);
     if (!rgba) return -1;
-    for (int i=0;i<side*side;++i) rgba[i]=0x00ffffffu | (DWORD(alpha[i])<<24);
-    ready=UploadSheet(id,reinterpret_cast<const BYTE*>(rgba.get()),side,side);
-    return ready ? id : -1;
+    for (int i=0;i<644*side;++i) rgba[i]=0x00ffffffu | (DWORD(alpha[i])<<24);
+    std::fill(rgba.get()+644*side,rgba.get()+sheetHeight*side,0x00ffffffu);
+    drawRows(rgba.get(),labels,DigitFace::Label);
+    drawRows(rgba.get(),magazines,DigitFace::Ammo);
+    drawRows(rgba.get(),light,DigitFace::LightAmmo);
+    drawRows(rgba.get(),halos,DigitFace::MwHalo);
+    for (int i=0;i<_countof(titles);++i) raster(rgba.get(),MwNames[i].region,titles[i]);
+    if (UploadSheet(id,reinterpret_cast<const BYTE*>(rgba.get()),side,sheetHeight)) ready=id;
+    return ready;
 }
 
 const Glyph& glyph(char ch,DigitFace face) {
     return font(face)[glyphIndex(ch)];
 }
-Region digit(const Glyph& g,DigitFace face,int height) {
-    if (face==DigitFace::MwHalo || height>=44) return g.region;
-    const auto* end=sizes+_countof(sizes);
-    auto* p=std::lower_bound(sizes,end,height);
-    if (p!=sizes && (p==end || height-p[-1]<=*p-height)) --p;
-    const int f=face==DigitFace::LightAmmo ? 2 : face==DigitFace::Ammo ? 1 : 0;
-    return digits[p-sizes][f][glyphIndex(g.ch)];
+template<size_t N>
+static const PrintRow& fit(const PrintRow (&rows)[N],float size) {
+    // Keep continuous layout metrics for the baseline and advances. Never
+    // enlarge a narrow fitted run far enough for adjacent glyphs to collide.
+    for (int i=int(N)-1;i>0;--i) if (rows[i].size<=size+.1f) return rows[i];
+    return rows[0];
 }
+const PrintRow& row(DigitFace face,float size) {
+    switch (face) {
+    case DigitFace::Ammo: return fit(magazines,size);
+    case DigitFace::LightAmmo: return fit(light,size);
+    case DigitFace::MwHalo: return fit(halos,size);
+    default: return fit(labels,size);
+    }
+}
+Region digit(const PrintRow& line,char ch) { return line.cells[glyphIndex(ch)]; }
 Region mask(Mask key) { return masks[key]; }
 const BYTE* coverage(Region r) { return alpha+r.y*side+r.x; }
 const Region* sprite(std::string_view id) {
     const auto* entry=lookup(Sprites,id);
     return entry ? &entry->region : nullptr;
 }
-const Region* title(std::string_view id,int height) {
+const Region* title(std::string_view id) {
     const auto* entry=lookup(MwNames,id);
-    if (!entry) return nullptr;
-    return height<=16 ? &shortTitles[entry-MwNames] : &entry->region;
+    return entry ? &titles[entry-MwNames] : nullptr;
 }
 }

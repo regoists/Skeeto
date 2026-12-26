@@ -4,11 +4,15 @@
 namespace hud_suite::tactical::sheet {
 inline constexpr int side = 1024;
 struct Glyph { char ch; Region region; float advance, left; int top; };
-int acquire();
+struct PrintRow { float size; Region cells[12]; };
+int acquire(int screenHeight);
+int height();
 const Glyph& glyph(char ch, DigitFace face);
-Region digit(const Glyph& glyph, DigitFace face, int height);
+const PrintRow& row(DigitFace face, float size);
+Region digit(const PrintRow& row, char ch);
 Region mask(Mask key);
 const BYTE* coverage(Region r);
+int bilinear(const BYTE* src,Region r,int x,int y,int w,int h);
 const Region* sprite(std::string_view id);
-const Region* title(std::string_view id, int height);
+const Region* title(std::string_view id);
 }

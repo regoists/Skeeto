@@ -74,11 +74,10 @@ COLORREF rgb(DWORD argb) { return RGB((argb>>16)&255,(argb>>8)&255,argb&255); }
 
 // Each strip ends exactly where the original y shear crosses a pixel boundary.
 // The loop scales with the rise, not with every horizontal pixel.
-void paint(int id, float u, float v, float s, float t, float x, float y, float w, float h,
-           DWORD color, float pivot) {
-    if (!(color>>24) || w<=0 || h<=0) return;
-    const int left=px(x), rightX=(std::max)(left+1,px(x+w));
-    const int top=px(y), bottom=(std::max)(top+1,px(y+h));
+void paint(int id, float u, float v, float s, float t, Region dest,DWORD color,float pivot) {
+    if (!(color>>24) || dest.w<=0 || dest.h<=0) return;
+    const int left=dest.x, rightX=dest.x+dest.w;
+    const int top=dest.y, bottom=dest.y+dest.h;
     tint(rgb(color),color>>24);
     for (int a=left,b; a<rightX; a=b) {
         const int rise=pivot<0 ? 0 : int((a-unit*pivot)*slope+.5f);
@@ -98,16 +97,17 @@ void paint(int id, float u, float v, float s, float t, float x, float y, float w
         }
     }
 }
-void region(Region r, float x, float y, float w, float h, DWORD color, float tilt=-1) {
-    paint(texture,(r.x-.5f)/1023,(r.y-.5f)/1023,(r.x+r.w-.5f)/1023,(r.y+r.h-.5f)/1023,
-          x,y,w,h,color,tilt);
+void region(Region r,Region dest,DWORD color,float tilt=-1) {
+    const float width=sheet::side-1.f, height=sheet::height()-1.f;
+    paint(texture,(r.x-.5f)/width,(r.y-.5f)/height,(r.x+r.w-.5f)/width,(r.y+r.h-.5f)/height,
+          dest,color,tilt);
 }
 }
 
 void prepare(bool continuing) {
-    texture=sheet::acquire();
     if (!continuing) session={};
     unit=ui.h*ui.scale/480.f;
+    texture=sheet::acquire(px(480));
     edge=ui.w*ui.scale/unit;
     const void* pawn=ui.self ? ui.self->sampledPawn : nullptr;
     if (session.pawn!=pawn) {
@@ -159,18 +159,19 @@ DWORD mixColor(DWORD from, DWORD to, float t) {
 DWORD fade(DWORD argb, float t) { return (argb&0xffffff) | (DWORD((argb>>24)*t+.5f)<<24); }
 
 void quad(float x,float y,float w,float h,DWORD color,Mask mask,float pivot) {
+    if (w<=0 || h<=0) return;
     if (texture<0) {
         if (mask==MwAmmoLight || mask==MwGlow) return;
         if (mask==TemporaryHealthStrip || mask==MwSelectionShade) color=fade(color,.52f);
         mask=WhitePixel;
     }
-    if (mask==WhitePixel) paint(-1,0,0,1,1,x,y,w,h,color,pivot);
-    else region(sheet::mask(mask),x,y,w,h,color,pivot);
+    if (mask==WhitePixel) paint(-1,0,0,1,1,bounds(x,y,w,h),color,pivot);
+    else region(sheet::mask(mask),bounds(x,y,w,h),color,pivot);
 }
 float textWidth(std::string_view value,float size,DigitFace face) {
     float w=0;
     for (char ch : value) w+=sheet::glyph(ch,face).advance;
-    return w*size/64;
+    return w*sheet::row(face,size).size/64;
 }
 template<class Draw>
 static void glyphs(std::string_view value,float size,float x,float middle,DigitFace face,Draw draw) {
@@ -209,8 +210,10 @@ void text(std::string_view value,float size,DWORD color,float x,float middle,Dig
         }
         return;
     }
-    glyphs(value,size,x,middle,face,[=](const Glyph& g,float l,float t,float w,float h) {
-        region(sheet::digit(g,face,px(size*47.f/64)),l,t,w,h,color,pivot);
+    const auto& line=sheet::row(face,size);
+    glyphs(value,line.size,x,middle,face,[&](const Glyph& g,float l,float t,float,float) {
+        const auto r=sheet::digit(line,g.ch);
+        region(r,{px(l),px(t),r.w,r.h},color,pivot);
     });
 }
 
@@ -218,19 +221,6 @@ Plate::Plate(BYTE* data,const Atlas& atlas,Region slot,float x,float y,float w,f
     : pixels(data),stride(atlas.width),tile(slot),screen(bounds(x,y,w,h)) {
     tile.w=(std::min)(tile.w,screen.w);
     tile.h=(std::min)(tile.h,screen.h);
-}
-
-// Sample the same embedded masks at the centres of the destination pixels.
-static int opacity(const BYTE* alpha,Region src,int x,int y,int w,int h) {
-    const float u=std::clamp((x+.5f)*src.w/w-.5f,0.f,float(src.w-1));
-    const float v=std::clamp((y+.5f)*src.h/h-.5f,0.f,float(src.h-1));
-    const int l=int(u), r=(std::min)(l+1,src.w-1);
-    auto row=[&](int i) {
-        const BYTE* p=alpha+i*sheet::side;
-        return p[l]+(p[r]-p[l])*(u-l);
-    };
-    const float top=row(int(v)), bottom=row((std::min)(int(v)+1,src.h-1));
-    return int(top+(bottom-top)*(v-int(v))+.5f);
 }
 
 // Match the live HUD's linear blending. Mixing the encoded bytes directly
@@ -266,7 +256,7 @@ void Plate::layer(float x,float y,float w,float h,DWORD color,const BYTE* alpha,
         for (int i=(std::max)(0,l); i<(std::min)(r,tile.w); ++i) {
             BYTE* dst=row+4*i;
             int a=color>>24;
-            if (alpha) a=(a*opacity(alpha,mask,i-l,j-t,r-l,end-t)+127)/255;
+            if (alpha) a=(a*sheet::bilinear(alpha,mask,i-l,j-t,r-l,end-t)+127)/255;
             if (!a) continue;
             // SurfSetTextureRGBA takes straight RGBA, including at overlaps.
             const int under=(dst[3]*(255-a)+127)/255, out=a+under;
@@ -308,14 +298,13 @@ void item(int kind,const char* melee,bool pair,float x,float y,float w,float h,b
     const auto* r=sheet::sprite(loadoutId(kind,melee,pair));
     if (!r) { text("?",8,0xffbacdd5,x,y+h/2); return; }
     const float k=(std::min)(w/r->w,h/r->h);
-    region(*r,x+(center?(w-r->w*k)*.5f:0),y+(h-r->h*k)*.5f,r->w*k,r->h*k,0xffe5f1f7);
+    region(*r,bounds(x+(center?(w-r->w*k)*.5f:0),y+(h-r->h*k)*.5f,r->w*k,r->h*k),0xffe5f1f7);
 }
 void title(int kind,const char* melee,bool pair,float rightX,float y) {
     if (kind==TW_None) return;
-    const auto* r=sheet::title(loadoutId(kind,melee,pair),px(8));
+    const auto* r=sheet::title(loadoutId(kind,melee,pair));
     if (texture>=0 && r && !g_uiEnglish.load(std::memory_order_relaxed)) {
-        const float k=(std::min)(8.f/r->h,78.f/r->w);
-        region(*r,rightX-r->w*k,y,r->w*k,r->h*k,0xffedf8fc);
+        region(*r,{px(rightX)-r->w,px(y),r->w,r->h},0xffedf8fc);
     } else {
         const float k=unit/ui.scale;
         label(ui.caption,int((rightX-78)*k),int((y+4)*k),int(78*k),TeamHudWepLabel(kind),Paper,true);
@@ -324,7 +313,7 @@ void title(int kind,const char* melee,bool pair,float rightX,float y) {
 
 void portrait(const TeamHudSlot& s,float x,float y,float w,float h,float pivot) {
     const int id=TeamHudBindPlayerFace(s.steamAccount,s.character,s.incap);
-    if (id>=0) paint(id,0,0,1,1,x,y,w,h,s.dead ? 0x99aaaaaa : 0xffddddda,pivot);
+    if (id>=0) paint(id,0,0,1,1,bounds(x,y,w,h),s.dead ? 0x99aaaaaa : 0xffddddda,pivot);
     else quad(x,y,w,h,0x6020262a,WhitePixel,pivot);
 }
 

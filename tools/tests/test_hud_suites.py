@@ -11,6 +11,7 @@ FIXTURE = r"""
 #include <Windows.h>
 __SUITE_SOURCES__
 #include <cassert>
+#include <vector>
 using namespace hud_suite;
 
 #include "shared/skeeto_ui_text.cpp"
@@ -95,9 +96,16 @@ bool FsReadGAME(const char* path,char** data,int* length,unsigned int) {
     return true;
 }
 bool WeaponDualPistols(int) { return false; }
-constexpr int tacticalTexture=3; // after the two ordinary sheet widths
+constexpr int firstTactical=3; // after the two ordinary sheet widths
 constexpr int modTexture=321;
-int tacticalSize=1024, sheetUploads=0;
+struct TacticalSheet {
+    int w,h;
+    std::vector<BYTE> alpha;
+};
+TacticalSheet sheets[2];
+bool tacticalTexture(int id) { return id==firstTactical || id==firstTactical+1; }
+int badSheetSize=-1, sheetUploads=0;
+bool inspectReadouts;
 int SurfHudMat(const char* name) {
     assert(strcmp(name,"skeeto/hud/tactical")); // Never probe the preset pack.
     if (!strcmp(name,"vgui/mod_rifle")) return modTexture;
@@ -108,6 +116,7 @@ struct TacticalDraws {
     int roster, equipment, items, primaryX, primaryY, side, utility;
     int panels[3], liveFills, shadows;
     int digits, ammoDigits, speed, incapacitatedFaces;
+    int foreground, shadowsAndHalos, titles;
 };
 TacticalDraws tacticalDraws{};
 // Each panel is sampled as a single region. States are resting, selected
@@ -144,16 +153,21 @@ SurfRgbaTextureFactory SurfFindRgbaTextureFactory() {
     return {reinterpret_cast<SurfRgbaTextureFactory::CreateId>(&FakeCreate),g_surf};
 }
 void SurfSetTextureRGBA(int id,const unsigned char* rgba,int w,int h,int) {
-    if (id==tacticalTexture) {
-        assert(w==1024 && h==1024);
-        // Original atlas pixels, including transparent white. The remaining
-        // rows contain the anti-aliased glyphs for smaller display sizes.
+    if (tacticalTexture(id)) {
+        auto& sheet=sheets[id-firstTactical];
+        assert(w==1024 && (h==1024 || h==2048));
+        assert(!sheet.h || sheet.h==h);
+        assert(sheets[1-(id-firstTactical)].h!=h);
+        sheet.w=w; sheet.h=h;
+        // Original atlas pixels, including transparent white.
         unsigned long long hash=1469598103934665603ull;
         for (int i=0;i<644*w;++i) {
             assert(rgba[4*i]==255 && rgba[4*i+1]==255 && rgba[4*i+2]==255);
             hash=(hash^rgba[4*i+3])*1099511628211ull;
         }
         assert(hash==0x81005f6b504a7b2eull);
+        sheet.alpha.resize(w*(h-644));
+        for (int i=0;i<w*(h-644);++i) sheet.alpha[i]=rgba[4*(644*w+i)+3];
         ++sheetUploads;
         return;
     }
@@ -322,7 +336,11 @@ void SurfSetTextureRGBA(int id,const unsigned char* rgba,int w,int h,int) {
     }
 }
 bool SurfTryTextureSize(int id,int* w,int* h) {
-    if (id==tacticalTexture) { *w=*h=tacticalSize; return tacticalSize!=0; }
+    if (tacticalTexture(id)) {
+        if (badSheetSize>=0) { *w=*h=badSheetSize; return badSheetSize!=0; }
+        const auto& sheet=sheets[id-firstTactical];
+        *w=sheet.w; *h=sheet.h; return sheet.h!=0;
+    }
     *w=textureW; *h=textureH; return true;
 }
 int leftMapSize, leftMapY=20, firstCardY, directorX, firstFeedY;
@@ -374,11 +392,37 @@ bool SurfDrawTexturedUv(int x,int y,int r,int b,int id,float u,float v,float s,f
     for (float uv : {u,v,s,t}) assert(uv>=0 && uv<=1);
     if (id==modTexture) { ++modDraws; return true; }
     if (inspectingStock) return !fail;
-    if (id==tacticalTexture) {
+    if (tacticalTexture(id)) {
         assert(g_hudSuite==HudSuite::Bf6 || g_hudSuite==HudSuite::Mw4);
         assert(r>x && b>y && u<s && v<t);
         if (x<width/2) ++tacticalDraws.roster;
         else ++tacticalDraws.equipment;
+        if (inspectReadouts && x>width/2 && y>height*3/4) {
+            const auto& sheet=sheets[id-firstTactical];
+            const float left=.5f+u*(sheet.w-1), top=.5f+v*(sheet.h-1);
+            const float sw=(s-u)*(sheet.w-1), sh=(t-v)*(sheet.h-1);
+            if (roundf(top)>=644) {
+                // Match actual UVs after the Source half-texel inset, including
+                // the weapon name and the translucent pass behind each number.
+                if (fabsf(left-roundf(left))>.001f || fabsf(top-roundf(top))>.001f ||
+                    fabsf(sw-(r-x))>.001f || fabsf(sh-(b-y))>.001f) {
+                    fprintf(stderr,"%dx%d weapon readout %.2fx%.2f texels -> %dx%d px\n",
+                            width,height,sw,sh,r-x,b-y);
+                    exit(1);
+                }
+                const int l=int(roundf(left)), row=int(roundf(top))-644;
+                assert(l+r-x<=sheet.w && 644+row+b-y<=sheet.h);
+                bool smooth=false;
+                for (int j=0;j<b-y;++j) for (int i=0;i<r-x;++i) {
+                    const BYTE a=sheet.alpha[(row+j)*sheet.w+l+i];
+                    smooth|=a>0 && a<255;
+                }
+                assert(smooth);
+                if (tintOpacity<255) ++tacticalDraws.shadowsAndHalos;
+                else if (g_hudSuite==HudSuite::Mw4 && y>=height*434/480) ++tacticalDraws.titles;
+                else ++tacticalDraws.foreground;
+            }
+        }
         return !fail;
     }
     // Reconstruct the sampled span after the Source half-texel inset.
@@ -570,19 +614,22 @@ bool TeamHudTryDrawWepIconLetterbox(int x,int y,int w,int h,int kind,const char*
     if ((g_hudSuite==HudSuite::Bf6 || g_hudSuite==HudSuite::Mw4) && x>width/2 && y>height*3/4) {
         assert(w>0 && h>0 && x+w<=width && y+h<=height);
         ++tacticalDraws.items;
-        if (kind==TW_M16) { tacticalDraws.primaryX=x; tacticalDraws.primaryY=y; }
+        if (kind==TW_M16 || kind==TW_SmgS) { tacticalDraws.primaryX=x; tacticalDraws.primaryY=y; }
         else if (kind==TW_Pistol) ++tacticalDraws.side;
         else ++tacticalDraws.utility;
     }
     return false;
 }
 int TeamHudReadHandleIdx(void*,int) { return active; }
-int WepClipCapResolve(int id, int kind) { return id==5 && kind==TW_M16 ? 80 : id==6 && kind==TW_Pistol ? 25 : 0; }
-void TeamHudReadGunAmmo(void*,int id,int,int* clip,int* reserve) {
+int WepClipCapResolve(int id, int kind) {
+    if (id==5 && kind==TW_SmgS) return 50;
+    return id==5 && kind==TW_M16 ? 80 : id==6 && kind==TW_Pistol ? 25 : 0;
+}
+void TeamHudReadGunAmmo(void*,int id,int kind,int* clip,int* reserve) {
     ++magazineReads;
     assert(id==active && (id==5 || id==6));
-    *clip=150;
-    if (reserve) *reserve=9999;
+    *clip=kind==TW_SmgS ? 50 : 150;
+    if (reserve) *reserve=kind==TW_SmgS ? 1023 : 9999;
 }
 float LocalHorizSpeed() { ++tacticalDraws.speed; return 218; }
 void MapHudStem(const char*,char*,int) {}
@@ -668,6 +715,7 @@ void checkLoadoutIcons() {
 
 void checkTactical() {
     inspectingPanels=inspectingVoice=false;
+    g_uiEnglish=false;
     auto& me=g_teamHudLocal;
     me.clip=50; me.sideClip=15; me.ammo=360;
     for (auto& s : g_teamHudSlots) s={};
@@ -675,12 +723,14 @@ void checkTactical() {
         auto& s=g_teamHudSlots[i];
         s=me; s.userid=201+i; s.ent=2+i;
     }
+    int lastHeight=0;
     for (const auto suite : {HudSuite::Mw4,HudSuite::Bf6}) {
         g_hudSuite=suite;
         HudSuiteSiCountFlag(suite)=HudSuiteMissionFlag(suite)=false;
         HudSuiteMask(suite)=0;
         const bool mw=suite==HudSuite::Mw4;
-        for (auto size : {SIZE{640,480},SIZE{1280,720},SIZE{1920,1080},SIZE{3440,1440}}) {
+        for (auto size : {SIZE{1280,720},SIZE{1366,768},SIZE{1920,1080},SIZE{2560,1440},
+                          SIZE{3440,1440},SIZE{3840,2160},SIZE{640,480}}) {
             width=size.cx; height=size.cy;
             active=5;
             HudSuitesReset();
@@ -695,7 +745,10 @@ void checkTactical() {
                 assert(HudSuitesReplacingStock() && !lookups && !elimLines);
                 return tacticalDraws;
             };
+            const int previous=sheetUploads;
             const auto full=paint();
+            assert(sheetUploads==previous+int(height!=lastHeight));
+            lastHeight=height;
             assert(HudSuitesReplacingWeapon() && magazineReads==1);
             assert(full.speed==1 && full.digits>=8);
             assert(full.roster && full.equipment && full.items==5 && full.side==1 && full.utility==3);
@@ -706,6 +759,19 @@ void checkTactical() {
             assert(fabsf(width-full.primaryX-(mw ? 131.8f : 118.f)*factor)<2);
             assert(fabsf(full.primaryY-(mw ? 419.48f : 416.5f)*factor)<2);
             const int before=uploads;
+            const int baked=sheetUploads, allocated=atlasCreates;
+            inspectReadouts=true;
+            for (int kind : {TW_SmgS,TW_M16}) {
+                me.wep=kind;
+                const auto stable=paint();
+                // MAC-10 50/1023 and M16 150/9999. BF6 adds the slash
+                // and a second row showing the pistol's two-digit clip.
+                const int characters=(kind==TW_SmgS ? 6 : 7)+(mw ? 0 : 3);
+                assert(stable.foreground==characters && stable.shadowsAndHalos==characters);
+                assert(stable.titles==int(mw));
+                assert(sheetUploads==baked && atlasCreates==allocated);
+            }
+            inspectReadouts=false;
             auto& mate=g_teamHudSlots[0];
             const int hp=mate.hp;
             mate.hp-=25;
@@ -757,6 +823,7 @@ void checkTactical() {
             active=6;
             assert(paint().items==5 && magazineReads==1 && tactical::weight(1)==1.f);
             assert(uploads==before);
+            assert(sheetUploads==baked && atlasCreates==allocated);
             if (width==1920) {
                 const float scale=ui.scale;
                 const int textures=atlasCreates;
@@ -773,26 +840,14 @@ void checkTactical() {
                 assert(ui.scale==scale && uploads==before+1);
                 assert(abs(wide.primaryX-full.primaryX-321)<=1);
                 assert(paint().panels[1]==2 && uploads==before+1 && atlasCreates==textures);
+                assert(sheetUploads==baked);
             }
         }
     }
-    assert(sheetUploads==1 && atlasCreates==3); // shared across both suites and every scale
-    for (auto face : {tactical::DigitFace::Label,tactical::DigitFace::LightAmmo,tactical::DigitFace::Ammo}) {
-        for (int h : {7,12,18,22,40}) {
-            const auto& g=tactical::sheet::glyph('8',face);
-            const auto r=tactical::sheet::digit(g,face,h);
-            assert(r.y>=644 && r.y+r.h<=1024 && abs(r.h-h)<=1);
-            const BYTE* src=tactical::sheet::coverage(r);
-            int edge=0;
-            for (int y=0;y<r.h;++y) for (int x=0;x<r.w;++x) {
-                const int a=src[y*1024+x];
-                edge+=a>0 && a<255;
-            }
-            assert(edge>0);
-        }
-    }
+    assert(sheets[0].h && sheets[1].h);
+    const int allocated=atlasCreates;
     for (int unavailable : {0,512}) {
-        tacticalSize=unavailable;
+        badSheetSize=unavailable;
         ++epoch;
         const int before=sheetUploads;
         for (int n=0;n<2;++n) {
@@ -802,11 +857,11 @@ void checkTactical() {
             assert(tacticalDraws.digits>=8 && tacticalDraws.ammoDigits>=2 && tacticalDraws.items==5);
         }
         assert(sheetUploads==before+1);
-        tacticalSize=1024;
+        badSheetSize=-1;
         ++epoch;
         tacticalDraws={};
         assert(HudSuitesBegin() && HudSuitesPaint() && tacticalDraws.equipment);
-        assert(sheetUploads==before+2 && atlasCreates==3);
+        assert(sheetUploads==before+2 && atlasCreates==allocated);
     }
 }
 
