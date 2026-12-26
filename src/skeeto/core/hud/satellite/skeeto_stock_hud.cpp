@@ -4,6 +4,7 @@
 
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
+#include "settings/skeeto_hud_gate_settings.h"
 #include "settings/skeeto_settings_registry.h"
 #include "tab/skeeto_tab_avatar.h"
 
@@ -14,9 +15,10 @@ extern int g_offHideHUD;
 
 static StockHudOptions g_stockHud{};
 // Paint-only override. Never serialize a temporary HUD replacement.
-static bool g_suitePanels = false, g_suiteWeapon = false;
+static bool g_suitePanels = false, g_suiteSelf = false, g_suiteProgress = false;
 static bool HideTeam() { return g_stockHud.team || g_suitePanels; }
-static bool HideWeapon() { return g_stockHud.weapon || g_suiteWeapon; }
+static bool HideWeapon() { return g_stockHud.weapon || g_suiteSelf; }
+static bool HideProgress() { return g_stockHud.progress || g_suiteProgress; }
 static bool g_hudHideLoadHadParts = false;
 
 static constexpr int kHideHudStrip =
@@ -290,7 +292,7 @@ static void HudVguiConsider(unsigned int p) {
 		return;
 	}
 	if (kind == kHudVguiKindProgress) {
-		if (g_stockHud.progress)
+		if (HideProgress())
 			HudVguiBagAdd(&g_hvProgress, p);
 		return;
 	}
@@ -414,18 +416,18 @@ static void HudVguiSearch() {
 		|| (HideWeapon() && g_hvWep.n <= 0)
 		|| (g_stockHud.pickup && g_hvPickup.n <= 0)
 		|| (g_stockHud.script && g_hvScript.n <= 0)
-		|| (g_stockHud.progress && g_hvProgress.n <= 0)
+		|| (HideProgress() && g_hvProgress.n <= 0)
 		|| (g_stockHud.tips && g_hvTips.n <= 0)
 		|| (TeamWorldNamesReady() && g_hvTargetId.n <= 0);
 	if (stillEmpty && g_hvSearchTries <= 1 && client) {
 		// Progress/tip panels often sit deeper than stock team/wep roots.
-		const bool needDeep = (g_stockHud.progress && g_hvProgress.n <= 0)
+		const bool needDeep = (HideProgress() && g_hvProgress.n <= 0)
 			|| (g_stockHud.tips && g_hvTips.n <= 0)
 		|| (TeamWorldNamesReady() && g_hvTargetId.n <= 0);
 		int budget = needDeep ? 220 : 96;
 		HudVguiWalkDeep(client, needDeep ? 5 : 3, &budget);
 		if (needDeep && embedded && embedded != client
-			&& ((g_stockHud.progress && g_hvProgress.n <= 0)
+			&& ((HideProgress() && g_hvProgress.n <= 0)
 				|| (g_stockHud.tips && g_hvTips.n <= 0))) {
 			int budget2 = 120;
 			HudVguiWalkDeep(embedded, 4, &budget2);
@@ -499,7 +501,7 @@ static void HudVguiInvalidate() {
 	memset(g_hvIdentityItemCursor, 0, sizeof(g_hvIdentityItemCursor));
 	g_hvRepairNeeded = owned || HideTeam() || HideWeapon()
 		|| g_stockHud.pickup || g_stockHud.script
-		|| g_stockHud.progress || g_stockHud.tips || TeamWorldNamesReady();
+		|| HideProgress() || g_stockHud.tips || TeamWorldNamesReady();
 }
 
 void HudHideInvalidate() {
@@ -529,7 +531,7 @@ static void HudVguiApplyNow() {
 	const bool wep = live && HideWeapon();
 	const bool pickup = live && g_stockHud.pickup;
 	const bool script = live && g_stockHud.script;
-	const bool progress = live && g_stockHud.progress;
+	const bool progress = live && HideProgress();
 	const bool tips = live && g_stockHud.tips;
 	const bool target = TeamWorldNamesReady();
 	if (!team && !wep && !pickup && !script && !progress && !tips && !target
@@ -579,20 +581,25 @@ static void HudVguiHandleFault() {
 }
 
 void HudHideTick() {
-	const bool replacing = HudSuitesReplacingStock();
-	const bool weapon = HudSuitesReplacingWeapon();
-	if (g_suitePanels != replacing || g_suiteWeapon != weapon) {
-		g_suiteWeapon = weapon;
+	const bool live = g_run.load(std::memory_order_relaxed) && SkeetoFeaturesOn();
+	const bool replacing = live && HudSuitesReplacingStock();
+	// Weapon and local interaction share the last successfully painted survivor.
+	const bool self = replacing && HudSuitesReplacingWeapon();
+	const bool suiteProgress = self && HudSuitePartEnabled(HudPartInteraction)
+		&& !g_paintGameUiVisible.load(std::memory_order_relaxed);
+	if (g_suitePanels != replacing || g_suiteSelf != self || (suiteProgress && !HideProgress())) {
 		g_suitePanels = replacing;
+		g_suiteSelf = self;
 		g_hvSearchAt = 0;
 		g_hvSearchTries = 0;
+		g_hvUnparkScanned = false;
 	}
-	const bool live = g_run.load(std::memory_order_relaxed) && SkeetoFeaturesOn();
+	g_suiteProgress = suiteProgress;
 	const bool team = live && HideTeam();
 	const bool wep = live && HideWeapon();
 	const bool pickup = live && g_stockHud.pickup;
 	const bool script = live && g_stockHud.script;
-	const bool progress = live && g_stockHud.progress;
+	const bool progress = live && HideProgress();
 	const bool tips = live && g_stockHud.tips;
 	const bool target = TeamWorldNamesReady();
 	static bool wasTarget=false;

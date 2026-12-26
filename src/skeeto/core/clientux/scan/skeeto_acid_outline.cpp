@@ -8,6 +8,7 @@
 #include "shared/skeeto_trace_types.h"
 #include "shared/skeeto_ui_text.h"
 #include <Windows.h>
+#include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <cstdio>
@@ -292,54 +293,91 @@ static unsigned long long AcidOutlineMakeGeomHash(int radius) {
 	return h;
 }
 
-static bool AcidOutlineSegInsideOther(const AcidOutlineNode* nodes, int n, int self,
-	float mx, float my, float radius) {
-	const float r2 = radius * radius * 0.98f;
-	for (int j = 0; j < n; ++j) {
-		if (j == self) continue;
-		const float dx = mx - nodes[j].x;
-		const float dy = my - nodes[j].y;
-		if (dx * dx + dy * dy < r2) return true;
+// Build the exposed angular intervals only when the node snapshot changes.
+// Each cut carries its actual intersection, shared by both circles even at the 0/2pi seam.
+struct AcidCoveredArc {
+	float start, end;
+	AcidOutlineNode first, last;
+};
+
+static void AcidOutlineEmitArc(const AcidOutlineNode& node, float radius, float angle, float span,
+	AcidOutlineNode from, const AcidOutlineNode& to) {
+	const int pieces = (int)ceilf(span * (kAcidOutlineSegs / kAcidOutlineTau));
+	for (int s = 1; s <= pieces && g_acidOutlineSegN < kAcidOutlineSegCap; ++s) {
+		AcidOutlineNode next = to;
+		if (s < pieces) {
+			const float a = angle + span * s / pieces;
+			next = {node.x + radius * cosf(a), node.y + radius * sinf(a), node.z};
+		}
+		g_acidOutlineSegs[g_acidOutlineSegN++] = {from.x, from.y, from.z, next.x, next.y, next.z,
+			{node.x, node.y, node.z}};
+		from = next;
 	}
-	return false;
+}
+
+static void AcidOutlineBuildNode(const AcidOutlineNode* nodes, int count, int index, float radius) {
+	const AcidOutlineNode& node = nodes[index];
+	AcidCoveredArc covered[kAcidOutlineMaxNodesTotal];
+	int n = 0;
+	// Do not merge separate floors. A single stair or curb can join at its higher lip.
+	constexpr float step = 18.f;
+	for (int j = 0; j < count; ++j) {
+		if (j == index) continue;
+		const AcidOutlineNode& other = nodes[j];
+		if (fabsf(other.z - node.z) > step) continue;
+		const float dx = other.x - node.x, dy = other.y - node.y;
+		const float d2 = dx * dx + dy * dy;
+		if (d2 >= 4.f * radius * radius) continue;
+		if (d2 == 0.f) {
+			if (other.z > node.z || (other.z == node.z && j < index)) return;
+			continue;
+		}
+		const float h = sqrtf((radius * radius - d2 * 0.25f) / d2);
+		const float half = atan2f(h, 0.5f);
+		float start = atan2f(dy, dx) - half;
+		if (start < 0.f) start += kAcidOutlineTau;
+		const float x = (node.x + other.x) * 0.5f, y = (node.y + other.y) * 0.5f;
+		const float z = node.z > other.z ? node.z : other.z;
+		covered[n++] = {start, start + 2.f * half,
+			{x + dy * h, y - dx * h, z}, {x - dy * h, y + dx * h, z}};
+	}
+	if (!n) {
+		const AcidOutlineNode first{node.x + radius, node.y, node.z};
+		AcidOutlineEmitArc(node, radius, 0.f, kAcidOutlineTau, first, first);
+		return;
+	}
+	std::sort(covered, covered + n, [](const AcidCoveredArc& a, const AcidCoveredArc& b) {
+		return a.start < b.start;
+	});
+	// Begin at the last covered endpoint on the preceding turn, including wrapped arcs.
+	const AcidCoveredArc* prev = &covered[0];
+	for (int i = 1; i < n; ++i)
+		if (covered[i].end > prev->end) prev = &covered[i];
+	float cursor = prev->end - kAcidOutlineTau;
+	for (int i = 0; i < n; ++i) {
+		const auto& arc = covered[i];
+		if (arc.start > cursor)
+			AcidOutlineEmitArc(node, radius, cursor, arc.start - cursor, prev->last, arc.first);
+		if (arc.end > cursor) {
+			cursor = arc.end;
+			prev = &arc;
+		}
+	}
 }
 
 static void AcidOutlineRebuildWorldSegs(float radius) {
 	g_acidOutlineSegN = 0;
-	if (g_acidOutlinePoolN <= 0 || g_acidOutlineNodeTotal <= 0 || radius <= 0.f) return;
-
-	// Flatten nodes across pools for merge tests within the same spit cloud.
 	AcidOutlineNode flat[kAcidOutlineMaxNodesTotal];
-	int flatN = 0;
-	for (int p = 0; p < g_acidOutlinePoolN && flatN < kAcidOutlineMaxNodesTotal; ++p) {
-		const AcidOutlinePool& pool = g_acidOutlinePools[p];
-		for (int i = 0; i < pool.n && flatN < kAcidOutlineMaxNodesTotal; ++i)
-			flat[flatN++] = pool.nodes[i];
-	}
-	if (flatN <= 0) return;
-
-	for (int i = 0; i < flatN && g_acidOutlineSegN < kAcidOutlineSegCap; ++i) {
-		float prevWx = 0.f, prevWy = 0.f, prevWz = 0.f;
-		bool havePrev = false;
-		for (int s = 0; s <= kAcidOutlineSegs && g_acidOutlineSegN < kAcidOutlineSegCap; ++s) {
-			const float a = kAcidOutlineTau * (float)s / (float)kAcidOutlineSegs;
-			const float wx = flat[i].x + radius * cosf(a);
-			const float wy = flat[i].y + radius * sinf(a);
-			const float wz = flat[i].z + kAcidOutlineLift;
-			if (havePrev) {
-				const float mx = 0.5f * (prevWx + wx);
-				const float my = 0.5f * (prevWy + wy);
-				if (!AcidOutlineSegInsideOther(flat, flatN, i, mx, my, radius)) {
-					AcidOutlineSeg& seg = g_acidOutlineSegs[g_acidOutlineSegN++];
-					seg.center[0] = flat[i].x; seg.center[1] = flat[i].y; seg.center[2] = wz;
-					seg.ax = prevWx; seg.ay = prevWy; seg.az = prevWz;
-					seg.bx = wx; seg.by = wy; seg.bz = wz;
-				}
-			}
-			prevWx = wx; prevWy = wy; prevWz = wz;
-			havePrev = true;
+	int count = 0;
+	for (int p = 0; p < g_acidOutlinePoolN; ++p) {
+		const auto& pool = g_acidOutlinePools[p];
+		for (int i = 0; i < pool.n && count < kAcidOutlineMaxNodesTotal; ++i) {
+			const auto& node = pool.nodes[i];
+			flat[count++] = {node.x, node.y, node.z + kAcidOutlineLift};
 		}
 	}
+	for (int i = 0; i < count && g_acidOutlineSegN < kAcidOutlineSegCap; ++i)
+		AcidOutlineBuildNode(flat, count, i, radius);
 }
 
 static bool AcidOutlineFillPool(int entIdx, AcidOutlinePool* out, int* ioNodeTotal) {
@@ -352,6 +390,8 @@ static bool AcidOutlineFillPool(int entIdx, AcidOutlinePool* out, int* ioNodeTot
 	if (fireCount <= 0 || fireCount > 64) return false;
 	const float* origin = (const float*)((uint8_t*)e + g_offAcidOrigin);
 	if (!EntReadable((void*)origin)) return false;
+	// Quantization and the angular sort require a finite world position.
+	if (!std::isfinite(origin[0]) || !std::isfinite(origin[1]) || !std::isfinite(origin[2])) return false;
 
 	out->entIdx = entIdx;
 	out->n = 0;
@@ -527,7 +567,9 @@ void ClientUxAcidOutlinePaint() {
 	// Segments are grouped by source node. Reuse shared samples only within this Paint.
 	const float* lastCenter = nullptr;
 	bool centerVisible = false;
-	const AcidOutlineSeg* lastDrawn = nullptr;
+	const AcidOutlineSeg* previous = nullptr;
+	bool previousEndVisible = false;
+	int clipBudget = 48; // At most 16 partially obscured chords, three ray tests each.
 	for (int i = 0; i < segN; ++i) {
 		const AcidOutlineSeg& seg = g_acidOutlineSegs[i];
 		const float mx = 0.5f * (seg.ax + seg.bx) - eye[0];
@@ -546,9 +588,32 @@ void ClientUxAcidOutlinePaint() {
 			centerVisible = AcidPointVisible(eye, seg.center, viewer);
 		}
 		if (!centerVisible) continue;
-		const bool shared = lastDrawn && lastDrawn->bx == seg.ax && lastDrawn->by == seg.ay && lastDrawn->bz == seg.az;
-		if ((!shared && !AcidPointVisible(eye, a, viewer)) || !AcidPointVisible(eye, b, viewer)) continue;
-		lastDrawn = &seg;
+		const bool shared = previous && previous->bx == seg.ax && previous->by == seg.ay && previous->bz == seg.az;
+		const bool visibleA = shared ? previousEndVisible : AcidPointVisible(eye, a, viewer);
+		const bool visibleB = AcidPointVisible(eye, b, viewer);
+		// Reuse only the original endpoint, never the clipped one.
+		previous = &seg;
+		previousEndVisible = visibleB;
+		if (!visibleA && !visibleB) continue;
+		if (visibleA != visibleB) {
+			if (clipBudget < 3) continue;
+			clipBudget -= 3;
+			// Bisect in world space. Never connect two hidden points across an obstacle.
+			const float* front = visibleA ? a : b;
+			const float* back = visibleA ? b : a;
+			float lo = 0.f, hi = 1.f;
+			float edge[3]{};
+			for (int step = 0; step < 3; ++step) {
+				const float t = (lo + hi) * 0.5f;
+				float p[3];
+				for (int j = 0; j < 3; ++j) p[j] = front[j] + t * (back[j] - front[j]);
+				if (AcidPointVisible(eye, p, viewer)) {
+					lo = t;
+					std::memcpy(edge, p, sizeof(edge));
+				} else hi = t;
+			}
+			if (lo == 0.f || !LocalPlayWorldToScreen(edge, visibleA ? &sx1 : &sx0, visibleA ? &sy1 : &sy0, sw, sh)) continue;
+		}
 		const int x0 = (int)(sx0 + 0.5f), y0 = (int)(sy0 + 0.5f);
 		const int x1 = (int)(sx1 + 0.5f), y1 = (int)(sy1 + 0.5f);
 		SurfColor(20, 20, 20, 180);

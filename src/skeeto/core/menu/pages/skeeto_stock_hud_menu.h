@@ -72,7 +72,7 @@ void HideVanillaHudMenuPaint(Line line, Rule rule, Footer footerNav,
 			y = SurfWrapDesign(y, cMuted, UiText(UiId::Text_4f6358ab, L"    藏 itempickup 里那一套（拾取提示会一起藏）"), MenuHintGap());
 			break;
 		case HideVanillaHudMenuAction::ToggleProgress:
-			y = SurfWrapDesign(y, cMuted, UiText(UiId::Text_9b135a4f, L"    原版屏幕下方进度条；默认关，不跟 SKT 倒地救援联动"), MenuHintGap());
+			y = SurfWrapDesign(y, cMuted, UiText(UiId::Text_9b135a4f, L"    关闭时由套件的自身互动进度自动接管，开启则始终隐藏原版进度条。"), MenuHintGap());
 			break;
 		case HideVanillaHudMenuAction::ToggleTips:
 			y = SurfWrapDesign(y, cMuted,

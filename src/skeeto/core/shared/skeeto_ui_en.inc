@@ -1436,7 +1436,7 @@ SKEETO_UI(Text_9b0e6e51, L"Finale rescue phase HUD")
 // L"[7] Francis 弗朗西斯"
 SKEETO_UI(Text_9b0f765a, L"[7] Francis")
 // L"    原版屏幕下方进度条；默认关，不跟 SKT 倒地救援联动"
-SKEETO_UI(Text_9b135a4f, L"    Stock bottom-screen progress; off by default, independent of SKT revive progress")
+SKEETO_UI(Text_9b135a4f, L"    Off lets the suite's personal interaction bar replace the stock bar automatically. On always hides the stock bar.")
 // L"挂边"
 SKEETO_UI(Text_9bb4cb32, L"Hanging")
 // L"[1] 启用修改人机名字 %s"

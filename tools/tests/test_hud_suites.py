@@ -20,7 +20,8 @@ static bool isSuite(HudSuite id) { return ui.atlas && ui.atlas->art==&FindSuite(
 static bool isPrint() { return isSuite(HudSuite::DeadPrint); }
 static bool isOrbit() { return isSuite(HudSuite::Orbit); }
 static bool isKoi() { return isSuite(HudSuite::Koi); }
-bool g_hudPostMissionQuiet, hidden, preview, quiet, observer, fail;
+bool g_hudPostMissionQuiet, g_optHideAllCustomHud, g_optPauseSampling, preview, quiet, observer, fail;
+bool& hidden=g_optHideAllCustomHud;
 bool suiteSight;
 int sights;
 bool XhairSuiteActive() { return suiteSight; }
@@ -54,12 +55,12 @@ const TeamHudSlot (&g_teamHudSlots)[kTeamHudMax] = s_teamHudSlots;
 #define g_teamHudLocal s_teamHudLocal
 #define g_teamHudSlots s_teamHudSlots
 char g_elimLastMap[64]="streets";
-bool HudCustomHidden() { return hidden; }
+__CUSTOM_HIDDEN__
 bool HudLayoutSubPage() { return preview; }
 bool IdleSwapHudQuietActive() { return quiet; }
 bool TeamHudLocalIsSpectating() { return observer; }
 int EngLocal() { return 1; }
-bool inspectingVoice;
+bool inspectingVoice, inspectingStock;
 int voiceReads, voiceDraws, playerReads, vox;
 float curTime;
 unsigned char voiceStatus[0x2850]{};
@@ -331,6 +332,7 @@ bool SurfDrawTexturedUv(int x,int y,int r,int b,int id,float u,float v,float s,f
     ++calls;
     assert(x>=0 && y>=0 && r<=width && b<=height && r>=x && b>=y);
     for (float uv : {u,v,s,t}) assert(uv>=0 && uv<=1);
+    if (inspectingStock) return !fail;
     if (id==tacticalTexture) {
         assert(g_hudSuite==HudSuite::Bf6 || g_hudSuite==HudSuite::Mw4);
         assert(r>x && b>y && u<s && v<t);
@@ -677,6 +679,122 @@ void checkTactical() {
             }
         }
     }
+}
+
+// Real stock HUD discovery and panel ownership, with a progress panel below
+// the shallow viewport walk. No player hide bits or cvars should be touched.
+#include "hud/satellite/skeeto_stock_hud.cpp"
+std::atomic_bool g_run{true}, g_paintGameUiVisible{false};
+bool g_menuVisible, g_menuParked, g_hvPanelFaulted;
+int g_offHideHUD=-1;
+void* g_engine=&g_run;
+void* g_entlist=nullptr;
+bool SkeetoSettingsRegister(const SkeetoSettingsModule&) { return true; }
+bool SkeetoFeaturesOn() { return true; }
+bool TeamWorldNamesReady() { return false; }
+bool EngInGame() { return true; }
+bool EngDrawingLoading() { return false; }
+bool EntReadable(void*) { assert(false); return false; }
+bool PtrCommitted(const void*) { assert(false); return false; }
+void* CvarFind(const char*) { assert(false); return nullptr; }
+bool CvarWriteValue(const char*,const char*) { assert(false); return false; }
+void Log(const char*,...) {}
+void TabAvatarClearStockPlayers() {}
+struct StockPanel { const char* name; int x=35, y=46; bool visible=true; };
+StockPanel stock[]={{""},{"root"},{"CHudTeamDisplay"},{"CHudWeaponSelection"},
+    {"Viewport"},{"layer"},{"container"},{"CHudProgressBar"}};
+bool HudVguiReady() { return true; }
+unsigned HudVguiEnginePanel(int type) { return type==kPanelClientDll ? 1 : 0; }
+unsigned HudVguiEmbedded() { return 0; }
+unsigned HudVguiParent(unsigned p) { return p>4 ? p-1 : 1; }
+int HudVguiChildCount(unsigned p) { return p==1 ? 3 : int(p>=4 && p<7); }
+unsigned HudVguiChild(unsigned p,int i) { return i<HudVguiChildCount(p) ? p+1+i : 0; }
+const char* HudVguiName(unsigned p) { return stock[p].name; }
+const char* HudVguiClass(unsigned p) { return stock[p].name; }
+bool HudVguiIsVisible(unsigned p) { return stock[p].visible; }
+void HudVguiSetVisible(unsigned p,bool v) { stock[p].visible=v; }
+void HudVguiGetPos(unsigned p,int* x,int* y) { *x=stock[p].x; *y=stock[p].y; }
+void HudVguiSetPos(unsigned p,int x,int y) { stock[p].x=x; stock[p].y=y; }
+__PANEL_BAGS__
+
+void checkStockProgress() {
+    inspectingStock=true;
+    auto tick=[](bool expectHidden) {
+        HudHideTick();
+        assert(stock[7].visible==!expectHidden);
+        assert(stock[7].x==(expectHidden ? -8000 : 35) && stock[7].y==(expectHidden ? -8000 : 46));
+        assert(HudHideDiagnostics().progress==int(expectHidden));
+    };
+    HudSuitesReset();
+    width=1920; height=1080; active=5;
+    for (int id=1;id<int(HudSuite::Count);++id) {
+        g_hudSuite=HudSuite(id);
+        auto& parts=HudSuiteMask(g_hudSuite);
+        parts=1<<HudPartInteraction;
+        tick(false); // The previous suite's atlas must not cover this selection.
+        parts=1<<HudPartWorldInteraction;
+        assert(HudSuitesBegin() && HudSuitesPaint());
+        tick(false);
+        assert(!stock[2].visible && !stock[3].visible);
+        g_hvSearchTries=kHudVguiSearchMaxTries;
+        parts=1<<HudPartInteraction;
+        tick(true); // Enabling only this part reopens the bounded deep search.
+        const auto searches=HudHideDiagnostics().searches;
+        stock[7].visible=true;
+        tick(true);
+        assert(HudHideDiagnostics().searches==searches);
+        assert(!HudHideOptions().progress && !HudHideOptions().master);
+        parts=0;
+        tick(false);
+        assert(!stock[2].visible && !stock[3].visible);
+        parts=1<<HudPartInteraction;
+        tick(true);
+    }
+    for (auto gate : {&hidden,&preview,&g_optPauseSampling}) {
+        *gate=true;
+        tick(false);
+        *gate=false;
+        tick(true);
+    }
+    g_paintGameUiVisible=true;
+    tick(false);
+    g_paintGameUiVisible=false;
+    tick(true);
+    g_dbgLifeState=2;
+    assert(HudSuitesBegin() && !HudSuitesPaint());
+    tick(false);
+    assert(!stock[2].visible && stock[3].visible);
+    g_dbgLifeState=0;
+    g_dbgLocalTeam=1;
+    g_teamHudSlots[1].idleOwnerUid=g_localUserId;
+    assert(HudSuitesBegin() && HudSuitesPaint()==&g_teamHudSlots[1]);
+    tick(true);
+    g_dbgLocalTeam=2;
+    g_teamHudLocal.present=false;
+    assert(!HudSuitesBegin());
+    tick(false);
+    g_teamHudLocal.present=true;
+    assert(HudSuitesBegin() && HudSuitesPaint());
+    tick(true);
+    HudHideToggle(HudHidePart::Progress);
+    g_hudSuite=HudSuite::Off;
+    tick(true);
+    assert(HudHideOptions().progress && HudHideOptions().master);
+    HudHideToggle(HudHidePart::Progress);
+    tick(false);
+    g_hudSuite=HudSuite::Mw4;
+    assert(HudSuitesBegin() && HudSuitesPaint());
+    tick(true);
+    HudHideInvalidate();
+    HudSuitesReset();
+    tick(false);
+    assert(HudSuitesBegin() && HudSuitesPaint());
+    tick(true);
+    tick(true);
+    g_run=false;
+    tick(false);
+    assert(stock[2].visible && stock[3].visible);
+    inspectingStock=false;
 }
 
 int main() {
@@ -1235,8 +1353,9 @@ int main() {
         assert(!playerReads);
     }
     checkTactical();
+    checkStockProgress();
     Gdiplus::GdiplusShutdown(token);
-    puts("PASS HUD suite layout, AA, gear, survivor ownership, independent feed, portrait fallback, victim colors and UI reload");
+    puts("PASS HUD suite layout, AA, gear, survivor ownership, stock progress takeover, independent feed, portrait fallback, victim colors and UI reload");
 }
 """
 
@@ -1245,5 +1364,10 @@ if __name__ == "__main__":
         includes = "\n".join(f'#include "{source}"' for source in suite_sources())
         voice = (CORE / "hud/satellite/skeeto_voice_hud.cpp").read_text(encoding="utf-8-sig")
         fixture = FIXTURE.replace("__SUITE_SOURCES__", includes)
+        gates = (CORE / "settings/skeeto_hud_gate_settings.cpp").read_text(encoding="utf-8-sig")
+        fixture = fixture.replace("__CUSTOM_HIDDEN__", block(gates, r"^bool HudCustomHidden\("))
+        panel = (CORE / "platform/skeeto_vgui_panel.cpp").read_text(encoding="utf-8-sig")
+        bags = block(panel, r"^int HudVguiFillKids\(") + "\n" + panel[panel.index("static uint32_t HudVguiIdentityHash"):]
+        fixture = fixture.replace("__PANEL_BAGS__", bags)
         compile_run(fixture.replace("__VOICE_READ__", block(voice, r"^VoiceSpeakers VoiceHudSpeakers\(")),
                     Path(folder), libs=["gdiplus.lib"])

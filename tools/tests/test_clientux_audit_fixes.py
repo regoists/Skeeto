@@ -297,12 +297,13 @@ def acid_visibility(folder):
     source = read('skeeto_acid_outline.cpp')
     engine = read('skeeto_engine_helpers.cpp')
     run(folder, 'acid_visibility', PRELUDE + r'''
+#include <algorithm>
 #include <cmath>
 #include "shared/skeeto_trace_types.h"
-''' + between(source, 'struct AcidOutlineSeg {', 'struct AcidOutlinePool') + r'''
-AcidOutlineSeg g_acidOutlineSegs[] = {{10,10,3,20,10,3,{15,15,3}}, {20,10,3,30,10,3,{15,15,3}}};
-int g_acidOutlineSegN=2, g_optClientAcidOutlineWidth=1, g_optClientAcidOutlineColor=0;
-constexpr int kAcidOutlineSegCap=600, kAcidOutlineDistCap=1500;
+''' + between(source, 'static constexpr int kAcidOutlineMaxPools', 'static_assert(kAcidOutlineColorCount') + \
+    between(source, 'struct AcidOutlineNode {', 'static unsigned long long g_acidOutlineGeomHash') + \
+    between(source, 'struct AcidCoveredArc {', 'static bool AcidOutlineFillPool(') + r'''
+int g_optClientAcidOutlineWidth=1, g_optClientAcidOutlineColor=0;
 std::atomic_bool g_run{true};
 bool g_acidOutlineResolveOk=true, eye=true;
 int blocked=0, lines=0, traces=0;
@@ -317,7 +318,11 @@ bool SurfGetScreenSize(int* w,int* h){*w=*h=100;return true;}
 COLORREF AcidOutlineColorRgb(int){return 0;}
 bool LocalPlayWorldToScreen(const float* p,float* x,float* y,int,int){*x=p[0];*y=p[1];return true;}
 void SurfColor(int,int,int,int){}
-void SurfThickLine(int,int,int,int,int){++lines;}
+int edges[64][2];
+void SurfThickLine(int x,int,int end,int,int){
+    if(lines%2 && lines<128){edges[lines/2][0]=x;edges[lines/2][1]=end;}
+    ++lines;
+}
 ''' + between(engine, 'struct TraceFilterSkip {', 'struct TraceFilterSkip2 {') + r'''
 // Model a solid observer hull enclosing the ray origin. Only the engine
 // collision query is simulated; the ray, filter and local eye are production.
@@ -329,7 +334,8 @@ static void __fastcall Trace(void*, void*, const TraceRayPod* ray, unsigned mask
     require(ray->start.z==pawn[viewer-1][2]+62.f, "eye sampled from viewer");
     require(filter->GetTraceType()==0 && filter->ShouldHitEntity(&door,mask)
          && (mask & kContentsMoveable) && (mask & kContentsSolid), "walls and doors still block");
-    hit->fraction = ray->start.x + ray->delta.x == blocked ? .999f : 1.f;
+    const float x=ray->start.x+ray->delta.x;
+    hit->fraction = (blocked==20 ? (x>=18 && x<=22) : x==blocked) ? .999f : 1.f;
     hit->startsolid = filter->ShouldHitEntity(EntGet(viewer),mask) || blocked==-2;
     hit->allsolid = blocked==-3;
 }
@@ -341,12 +347,56 @@ void paint(int wall,int expected){
     ClientUxAcidOutlinePaint();
     require(lines==expected,"acid stroke and shadow visibility");
 }
+void closed(){
+    require(g_acidOutlineSegN>0,"pool still has a perimeter");
+    for(int i=0;i<g_acidOutlineSegN;++i){
+        const auto& a=g_acidOutlineSegs[i];
+        bool joined=false;
+        for(int j=0;j<g_acidOutlineSegN;++j){
+            const auto& b=g_acidOutlineSegs[j];
+            if(a.bx==b.ax && a.by==b.ay && a.bz==b.az) joined=true;
+        }
+        require(joined,"exposed arcs must share exact endpoints");
+    }
+}
+void geometry(){
+    auto& p=g_acidOutlinePools[0]; g_acidOutlinePoolN=1;
+    p.n=2; p.nodes[0]={0,0,0};p.nodes[1]={60,0,0};
+    AcidOutlineRebuildWorldSegs(75);closed();
+    int cuts=0;
+    for(int i=0;i<g_acidOutlineSegN;++i){
+        auto& s=g_acidOutlineSegs[i];
+        if(s.ax==30 && fabsf(fabsf(s.ay)-sqrtf(75*75-30*30))<.001f)++cuts;
+        require(hypotf(s.ax,s.ay)>=74.99f && hypotf(s.ax-60,s.ay)>=74.99f,"no interior chords");
+    }
+    require(cuts==2,"two exact circle crossings");
+    p.n=3; p.nodes[2]={11,64,10};
+    AcidOutlineRebuildWorldSegs(75);closed();
+    p.n=2;p.nodes[1]={0,0,0};
+    AcidOutlineRebuildWorldSegs(75);closed();require(g_acidOutlineSegN==20,"duplicate nodes draw once");
+    p.nodes[1].z=120;
+    AcidOutlineRebuildWorldSegs(75);closed();require(g_acidOutlineSegN==40,"different floors do not trim each other");
+    p.n=64;
+    for(int i=0;i<p.n;i++)p.nodes[i]={(float)(200*i),0,0};
+    AcidOutlineRebuildWorldSegs(75);require(g_acidOutlineSegN==kAcidOutlineSegCap,"geometry is bounded");
+}
 int main(){
+    geometry();
+    g_acidOutlineSegN=2;
+    g_acidOutlineSegs[0]={10,10,3,20,10,3,{15,15,3}};
+    g_acidOutlineSegs[1]={20,10,3,30,10,3,{15,15,3}};
     paint(0,4); require(traces==4,"reuse shared node and vertex");
     paint(15,0); require(traces==1,"hidden source suppresses protruding edges");
-    paint(30,2); paint(20,0); paint(-1,0); paint(-2,0); paint(-3,0);
+    paint(30,4); require(edges[1][1]<30,"do not draw a blocked endpoint");
+    paint(20,4);
+    require(edges[0][0]==10 && edges[0][1]==18 && edges[1][0]==23 && edges[1][1]==30,
+            "retain both visible portions without crossing the obstacle");
+    paint(-1,0); paint(-2,0); paint(-3,0);
     viewer=2; paint(0,4);
     eye=false; paint(0,0); require(!traces,"missing eye");
+    eye=true;g_acidOutlineSegN=40;
+    for(int i=2;i<40;++i)g_acidOutlineSegs[i]=g_acidOutlineSegs[0];
+    paint(20,32); require(traces<=1+2*40+48,"partial visibility has a hard trace budget");
 }
 ''')
 
