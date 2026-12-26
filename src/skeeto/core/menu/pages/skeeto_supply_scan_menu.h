@@ -178,12 +178,7 @@ void SupplyScanMenuPaintBundle(Line line, Rule rule, Footer footerNav, PageNav p
 				break;
 			}
 			MenuRenumberItem(buf, _countof(buf), digit);
-			line(y, color, buf);
-			if (swatch != CLR_INVALID && !g_menuLayoutDry) {
-				const int swatchX = MenuSx(14) + SurfTextW(buf) + MenuSx(8) - MenuSx(0);
-				const int size = MenuSy(y + lh - 5) - MenuSy(y);
-				SurfColorSwatch(swatchX, MenuSy(y) + 2, size, size, swatch);
-			}
+			line(y, color, buf, swatch);
 			y += lh;
 			if (item->action == SupplyScanMenuAction::Toggle)
 				y = SurfWrapDesign(y, cHint, UiText(UiId::SupplyScanToggleHint,

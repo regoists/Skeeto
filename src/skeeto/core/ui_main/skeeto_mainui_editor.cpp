@@ -1,9 +1,15 @@
 #include "ui_main/skeeto_mainui_editor.h"
 #include "ui_main/skeeto_mainui_editor_host.h"
+#include "ui_main/skeeto_mainui_config.h"
+#include "ui_main/skeeto_mainui_home_paint.h"
+#include "ui_main/skeeto_mainui_layout.h"
+#include "ui_main/skeeto_mainui_skin.h"
+#include "ui_main/skeeto_mainui_slot_paint.h"
 #include "ui_main/skeeto_mainui_services.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "shared/skeeto_ui_text.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
@@ -11,6 +17,12 @@
 
 // Paint owns the draft and input. Layout IO uses the existing homepage services.
 static bool g_mainUiEditing=false;
+static constexpr int kEditorThemeFirst=726;
+static_assert(kEditorThemeFirst+kMainUiThemeCount<=730); // Text dialog starts at 730.
+static int g_mainUiDraftTheme=-1;
+static bool IsThemeTab(int action) {
+	return action>=kEditorThemeFirst&&action<kEditorThemeFirst+kMainUiThemeCount;
+}
 static MainUiLayoutSlot g_mainUiDraft[kMainUiLayoutMax]{},g_mainUiEditOriginal{};
 static int g_mainUiDraftCount=0,g_mainUiEditSelected=0,g_mainUiEditStatus=0,g_mainUiEditDrag=-1,g_mainUiEditPressed=-1;
 static int g_mainUiEditActionPage=-1,g_mainUiEditActionGroup=-1;
@@ -39,7 +51,7 @@ void MainUiEditorBack() {
 bool MainUiEditorHitAllowed(int action) {
     if (g_mainUiEditTextField) return action >= 730 && action <= 737;
     if (g_mainUiEditActionPage >= 0) return action >= 880 && action <= 898;
-    return action == 738 || action == 739 || (action >= 700 && action <= 725)
+    return IsThemeTab(action) || action == 738 || action == 739 || (action >= 700 && action <= 725)
         || (action >= kMainUiEditorHitBase && action < kMainUiEditorHitBase + g_mainUiDraftCount);
 }
 
@@ -178,6 +190,7 @@ static void MainUiEditorDeleteTree(){
 
 static bool g_mainUiDraftDefaultBackdrop=false;
 void MainUiEditorAbort() {
+ g_mainUiDraftTheme=-1;
  g_mainUiDraftDefaultBackdrop=false;
  MainUiServicesCancelText(g_mainUiTextRequest);g_mainUiTextRequest=0;
 	g_mainUiEditing=false;g_mainUiCvarEditing=false;g_mainUiEditTextField=0;g_mainUiEditActionPage=-1;g_mainUiEditDrag=-1;g_mainUiEditInputSeed=true;
@@ -185,6 +198,7 @@ void MainUiEditorAbort() {
 }
 void MainUiEditorBegin() {
     if (!MainUiEditorCopyLayout(g_mainUiDraft, g_mainUiDraftCount, g_mainUiDraftDecor)) return;
+    g_mainUiDraftTheme = -1;
     g_mainUiDraftDefaultBackdrop = false;
     g_mainUiEditing = true;
     g_mainUiEditSelected = 0;
@@ -269,6 +283,10 @@ static void MainUiEditorTextApply() {
 	g_mainUiEditTextField=0;g_mainUiEditStatus=0;g_mainUiEditInputSeed=true;MainUiEditorInvalidateText();
 }
 void MainUiEditorAction(int action) {
+	if(IsThemeTab(action)) {
+		if(g_mainUiEditing&&MainUiEditorHitAllowed(action))g_mainUiDraftTheme=action-kEditorThemeFirst;
+		return;
+	}
 	if(action>=kMainUiEditorHitBase&&action<kMainUiEditorHitBase+g_mainUiDraftCount){g_mainUiEditSelected=action-kMainUiEditorHitBase;return;}
 	if(!g_mainUiDraftCount&&action!=720&&action!=723&&action!=724&&action!=725&&action!=715&&action!=716&&action!=718)return;
 	auto& b=g_mainUiDraft[g_mainUiEditSelected];
@@ -308,8 +326,9 @@ void MainUiEditorAction(int action) {
 	case 722:
 		MainUiEditorDeleteTree();
 		break;
-	case 723:g_mainUiDraftDefaultBackdrop=true;MainUiLayoutDefault(g_mainUiDraft,&g_mainUiDraftCount);g_mainUiDraftDecor=true;g_mainUiEditSelected=0;break;
+	case 723:g_mainUiDraftTheme=kMainUiDefaultTheme;g_mainUiDraftDefaultBackdrop=true;MainUiLayoutDefault(g_mainUiDraft,&g_mainUiDraftCount);g_mainUiDraftDecor=true;g_mainUiEditSelected=0;break;
 	case 724:
+		if(g_mainUiDraftTheme>=0)MainUiSetTheme(g_mainUiDraftTheme);
 		MainUiEditorApplyLayout(g_mainUiDraft, g_mainUiDraftCount, g_mainUiDraftDecor, g_mainUiDraftDefaultBackdrop);MainUiEditorAbort();MainUiSettingsChanged();return;
 	case 725:MainUiEditorAbort();return;
 	case 730:MainUiEditorPaste();return;
@@ -409,9 +428,42 @@ void MainUiDrawEditor(bool registration) {
 		SurfColor(18,25,32,230);SurfFill(ox+U(x),oy+U(y),ox+U(x+w),oy+U(y+h));
 		text(x+8,y+8,title,w-16,(focus==id||(id>=733&&id<=736&&g_mainUiEditTextField==id-730))?accent:white);
 	};
-	text(0,6,UiText(UiId::MainUiEditorTitle,L"主菜单编辑"),640,white);
-	text(0,38,UiText(UiId::MainUiEditorHint,L"拖动移动；右下角缩放；方向键微调，Ctrl 调整大小，Shift 加速。"),1040,muted);
-	const int cx=ox,cy=oy+U(85),cw=U(710),ch=U(410);g_mainUiEditCanvasScale=(float)cw/1040.f;
+	const int cx=ox,cy=oy+U(85),cw=U(710),ch=U(410);
+	g_mainUiEditCanvasScale=float(cw)/1040.f;
+	const int theme=g_mainUiDraftTheme<0?MainUiTheme():g_mainUiDraftTheme;
+	const bool themed=!registration&&skmain::BeginPreview(theme,g_mainUiEditCanvasScale);
+	int mx=0,my=0;
+	const bool mouse=!registration&&!MainUiEditorUnderlay()&&MainUiMouse(&mx,&my);
+	const int hover=mouse?MainUiHit(mx,my):-1;
+	text(0,10,UiText(UiId::MainUiEditorTitle,L"主菜单编辑"),212,white);
+	text(232,10,UiText(UiId::MainUiEditorTheme,L"视觉主题"),128,muted);
+	constexpr int pitch=664/kMainUiThemeCount;
+	for(int i=0;i<kMainUiThemeCount;++i) {
+		const int id=kEditorThemeFirst+i,x=ox+U(370+i*pitch),y=oy,w=U(pitch-8),h=U(34);
+		if(registration) {
+			MainUiEditorAddHit(x,y,x+w,y+h,id);
+			continue;
+		}
+		const bool selected=i==theme;
+		const bool highlight=hover==id||focus==id;
+		COLORREF ink=white;
+		if(themed) {
+			auto tab=MainUiLayoutBlank();
+			tab.id=id;
+			ink=skmain::Button(tab,{x,y,w,h},white,selected,g_mainUiEditPressed==id,true,false).ink;
+		} else {
+			SurfColor(18,25,32,230);
+			SurfFill(x,y,x+w,y+h);
+			if(selected)ink=accent;
+		}
+		if(selected||highlight) {
+			const auto c=selected?(themed?skmain::Accent():accent):white;
+			SurfColor(GetRValue(c),GetGValue(c),GetBValue(c),255);
+			SurfFill(x,y+h+1,x+w,y+h+1+U(3));
+		}
+		MainUiText(view.bodyFont,x+U(10),y+(h-view.fontPx[2])/2,ink,MainUiThemeLabel(i),w-U(18));
+	}
+	text(0,48,UiText(UiId::MainUiEditorHint,L"拖动移动；右下角缩放；方向键微调，Ctrl 调整大小，Shift 加速。"),1040,muted);
 	static SurfOwnedHudFont previewSlots[3];
 	static unsigned long previewFonts[3]{};static int previewPx[3]{},previewActualPx[3]{},previewEpoch=0;
 	if(!registration){const int epoch=SurfUiFontEpoch();const int base[]={view.fontPx[2],view.fontPx[1],view.fontPx[3]};
@@ -424,6 +476,16 @@ void MainUiDrawEditor(bool registration) {
 		previewEpoch=epoch;}
 	if(!registration){SurfColor(12,18,24,180);SurfFill(cx,cy,cx+cw,cy+ch);SurfColor(99,115,127,180);SurfLine(cx,cy,cx+cw,cy);SurfLine(cx,cy+ch,cx+cw,cy+ch);}
 	int viewParent=g_mainUiDraftCount?g_mainUiDraft[g_mainUiEditSelected].parent:-1;
+	MainUiWelcome welcome{};
+	if(themed&&viewParent<0&&g_mainUiDraftDecor) {
+		welcome=MainUiWelcomeArea(g_mainUiDraft,g_mainUiDraftCount);
+		if(welcome.w) {
+			auto px=[](int n){return int(std::lround(n*g_mainUiEditCanvasScale));};
+			const int left=(std::max)(0,px(welcome.x));
+			const int right=(std::min)(cw,px(welcome.x+welcome.w));
+			skmain::Banner({cx+left,cy+px(welcome.y),right-left,px(welcome.h)});
+		}
+	}
 	int childRow=0;
 	for(int i=0;i<g_mainUiDraftCount;++i){const auto& b=g_mainUiDraft[i];if(b.parent!=viewParent||(!b.visible&&!g_mainUiEditShowHidden))continue;float z=g_mainUiEditCanvasScale;
 		int bx=b.x,by=b.y,bw=b.w,bh=b.h;
@@ -439,12 +501,26 @@ void MainUiDrawEditor(bool registration) {
 		if(MainUiIsAccentLine(b.action)){
 			COLORREF bar=b.color>=0?MainUiSlotColor(b.color):accent;int alpha=!b.visible?80:220;
 			SurfColor(GetRValue(bar),GetGValue(bar),GetBValue(bar),alpha);SurfFill(x,y,x+w,y+(h>0?h:1));
+		}else if(MainUiIsElement(b.action)){
+			const bool original=themed&&b.visible&&!b.paramText[0]&&!b.text[0]&&b.color<0x1000000;
+			const bool logo=original&&b.action==932&&b.font==1044&&skmain::Masthead({x,y,w,h},b.opacity<0?255:b.opacity*255/100);
+			if(!logo) {
+				if(themed&&b.visible&&b.action==937&&b.opacity!=0)skmain::Panel({x,y,w,h});
+				else if(!themed||!b.visible)SurfFill(x,y,x+w,y+h);
+				if(original&&b.action==931)c=skmain::Accent();
+				if(!g_mainUiDraftDecor&&(b.action==930||b.action==931))c=muted;
+				int px=MainUiElementPixels(b,z);if(px>h-2)px=h-2;
+				if(h>=14)MainUiText(MainUiElementFont(px),x+3,y+2,c,MainUiSlotTitle(b),int(welcome.TextWidth(b)*z+.5f)-6);
+			}
 		}else{
-		SurfFill(x,y,x+w,y+h); // Subtle editable bounds, even for text-only buttons.
-		// At small resolutions the engine's 12px font floor exceeds tiny preview
-		// cells. Keep their selectable outlines and show the title in the inspector.
-		if(b.action>=930&&b.action<=937){int px=MainUiElementPixels(b,z);if(px>h-2)px=h-2;if(h>=14)MainUiText(MainUiElementFont(px),x+3,y+2,c,MainUiSlotTitle(b),w-6);}
-        else {int tier=b.font>2?1:b.font;if(h>=previewActualPx[tier]+2)MainUiText(previewFonts[tier],x+3,y+2,c,MainUiSlotTitle(b),w-6,previewPx[tier]);}
+			if(!themed||!b.visible||opacity>0)SurfFill(x,y,x+w,y+h);
+			skmain::Label label{x+3,w-6,c};
+			if(themed&&b.visible)
+				label=skmain::Button(b,{x,y,w,h},c,i==g_mainUiEditSelected,false,true,MainUiSlotArrow(b.action),b.action==910||b.action==929);
+			// Very small cells retain their hit area; the inspector shows the full label.
+			const int tier=b.font>2?1:b.font;
+			if(h>=previewActualPx[tier]+2)
+				MainUiText(previewFonts[tier],label.x,y+(h-previewActualPx[tier])/2,label.ink,MainUiSlotTitle(b),label.width,previewPx[tier]);
 		}
 		if(i==g_mainUiEditSelected){int sh=MainUiIsAccentLine(b.action)?hitH:h;SurfColor(GetRValue(accent),GetGValue(accent),GetBValue(accent),255);SurfLine(x,y,x+w,y);SurfLine(x+w,y,x+w,y+sh);SurfLine(x+w,y+sh,x,y+sh);SurfLine(x,y+sh,x,y);SurfFill(x+w-5,y+sh-5,x+w,y+sh);}
 	}
@@ -513,7 +589,7 @@ void MainUiDrawEditor(bool registration) {
         if(total>9){button(360,502,174,34,889,L"<");button(754,502,174,34,890,L">");}
         button(546,502,196,34,891,UiText(UiId::MainUiCancel,L"取消"));
     }
-	if(!registration&&!MainUiEditorUnderlay()){int mx=0,my=0;if(MainUiMouse(&mx,&my)){
+	if(mouse){
 		SurfColor(0,0,0,255);SurfLine(mx+1,my+1,mx+1,my+17);SurfLine(mx+1,my+1,mx+12,my+12);
-		SurfColor(255,255,255,255);SurfLine(mx,my,mx,my+16);SurfLine(mx,my,mx+11,my+11);}}
+		SurfColor(255,255,255,255);SurfLine(mx,my,mx,my+16);SurfLine(mx,my,mx+11,my+11);}
 }

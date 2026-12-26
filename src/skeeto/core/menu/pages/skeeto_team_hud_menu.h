@@ -15,9 +15,14 @@ enum class TeamHealthMenuAction : unsigned char {
 };
 struct TeamHealthMenuItem { TeamHealthMenuAction action; };
 inline constexpr TeamHealthMenuItem kTeamHealthMenuItems[] = {
-	{TeamHealthMenuAction::Toggle}, {TeamHealthMenuAction::CycleMoveTarget}, {TeamHealthMenuAction::CycleStyle},
-	{TeamHealthMenuAction::AdjustScale}, {TeamHealthMenuAction::AdjustFont}, {TeamHealthMenuAction::ResetAllPositions},
-	{TeamHealthMenuAction::CycleShow}, {TeamHealthMenuAction::CycleMaxOthers},
+	{TeamHealthMenuAction::Toggle},
+	{TeamHealthMenuAction::CycleShow},
+	{TeamHealthMenuAction::CycleMaxOthers},
+	{TeamHealthMenuAction::CycleStyle},
+	{TeamHealthMenuAction::AdjustScale},
+	{TeamHealthMenuAction::AdjustFont},
+	{TeamHealthMenuAction::CycleMoveTarget},
+	{TeamHealthMenuAction::ResetAllPositions},
 };
 
 bool TeamHudMenuKey(int digit);

@@ -3,11 +3,48 @@
 #include "ui_main/skeeto_mainui_services.h"
 
 #include <Windows.h>
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 
 MainUiAppliedLayout g_mainUiAppliedLayout;
+
+int MainUiWelcome::TextWidth(const MainUiLayoutSlot& b) const {
+	if(b.action==930&&signature&&signature->x>b.x+12&&signature->y<b.y+b.h&&signature->y+signature->h>b.y) {
+		const int room=signature->x-b.x-12;
+		if(room<b.w)return room;
+	}
+	return b.w;
+}
+
+MainUiWelcome MainUiWelcomeArea(const MainUiLayoutSlot* slots,int count) {
+	MainUiWelcome area{};
+	const MainUiLayoutSlot* heading=nullptr;
+	int firstRow=600,right=0;
+	bool clear=true;
+	for(int i=0;i<count;++i) {
+		const auto& b=slots[i];
+		if(!b.visible||b.parent>=0)continue;
+		if(b.action==930&&!heading)heading=&b;
+		if(b.action==934)area.signature=&b;
+		if(MainUiIsElement(b.action)&&b.action!=937)continue;
+		if(b.x+b.w>304&&b.y<188&&b.y+b.h>90)clear=false;
+		if(b.y<firstRow)firstRow=b.y;
+		if(b.x+b.w>right)right=b.x+b.w;
+	}
+	if(!heading)return area;
+	if(clear&&heading->id==700&&heading->x==312&&heading->y==131)
+		return {304,90,744,98,true,area.signature};
+	// Compact layouts can use the free strip above the first row.
+	if(heading->y<60&&firstRow>heading->y+heading->h+12) {
+		const int top=heading->y>16?heading->y-16:0;
+		const int w=(std::min)(744,right-heading->x+24);
+		const int h=(std::min)(w/5,(std::min)(108,firstRow-top-10));
+		if(w>=380&&h>=72)return {heading->x-12,top,w,h,false,area.signature};
+	}
+	return area;
+}
 
 struct LayoutDraft {
 	MainUiAppliedLayout layout;
@@ -126,7 +163,8 @@ static bool MainUiLayoutFinalize(LayoutDraft& draft) {
 
 bool MainUiConfigWriteProfile(char* body, const MainUiConfigValues& v){
  size_t used=0;auto append=[&](const char* format,auto... args){int n=snprintf(body+used,kMainUiProfileBytes-used,format,args...);if(n<0||(size_t)n>=kMainUiProfileBytes-used)return false;used+=n;return true;};
- return append("%s",kMainUiConfigHeader)&&append("enabled=%d\naccent=%d\nbackdrop=%d\nmode=%d\ndifficulty=%d\nrecord_servers=%d\nquery_servers=%d\nrecord_battles=%d\nbutton_limit=%d\n",v.enabled,v.accent,v.backdrop,v.mode,v.difficulty,v.recent,v.query,v.battles,v.limit)&&append("show_hints=%d\nshow_version=%d\nshow_game_name=%d\ntext_auto_scale=%d\nshow_logo=%d\nshow_accent_line=%d\n",v.hints,v.version,v.gameName,v.textAutoScale,v.logo,v.accentLine)&&append("backdrop_follow=%d\nbackdrop_rgb=%d\nfixed_shortcuts=%d\n",v.backdropFollow,v.backdropRgb,v.fixedShortcuts)&&MainUiLayoutSerialize(append);
+ return append("%s",kMainUiConfigHeader)&&append("enabled=%d\naccent=%d\nbackdrop=%d\nmode=%d\ndifficulty=%d\nrecord_servers=%d\nquery_servers=%d\nrecord_battles=%d\nbutton_limit=%d\n",v.enabled,v.accent,v.backdrop,v.mode,v.difficulty,v.recent,v.query,v.battles,v.limit)&&append("show_hints=%d\nshow_version=%d\nshow_game_name=%d\ntext_auto_scale=%d\nshow_logo=%d\nshow_accent_line=%d\n",v.hints,v.version,v.gameName,v.textAutoScale,v.logo,v.accentLine)&&append("backdrop_follow=%d\nbackdrop_rgb=%d\nfixed_shortcuts=%d\n",v.backdropFollow,v.backdropRgb,v.fixedShortcuts)
+        &&append("theme=%d\nmotion=%d\n",v.theme,v.motion)&&MainUiLayoutSerialize(append);
 }
 
 bool MainUiConfigReadProfile(const char* body, MainUiConfigValues& out) {
@@ -138,9 +176,11 @@ bool MainUiConfigReadProfile(const char* body, MainUiConfigValues& out) {
  memset(draft.seen, 0, sizeof(draft.seen));
  draft.read = draft.bad = draft.accentLinePresent = false;
  draft.version = 0;
- MainUiConfigValues v{};int* values[]={&v.enabled,&v.accent,&v.backdrop,&v.mode,&v.difficulty,&v.recent,&v.query,&v.battles,&v.limit,&v.hints,&v.version,&v.gameName,&v.textAutoScale,&v.logo,&v.accentLine,&v.backdropFollow,&v.backdropRgb,&v.fixedShortcuts};
- static const char* names[]={"enabled","accent","backdrop","mode","difficulty","record_servers","query_servers","record_battles","button_limit","show_hints","show_version","show_game_name","text_auto_scale","show_logo","show_accent_line","backdrop_follow","backdrop_rgb","fixed_shortcuts"};
- static const int maximum[]={1,5,100,6,3,1,1,1,kMainUiLayoutMax,1,1,1,1,1,1,1,0xffffff,1};unsigned mask=0;bool layoutVersion=false,layoutCount=false,layoutDecor=false,layoutAccentElem=false;
+ MainUiConfigValues v{};int* values[]={&v.enabled,&v.accent,&v.backdrop,&v.mode,&v.difficulty,&v.recent,&v.query,&v.battles,&v.limit,&v.hints,&v.version,&v.gameName,&v.textAutoScale,&v.logo,&v.accentLine,&v.backdropFollow,&v.backdropRgb,&v.fixedShortcuts,&v.theme,&v.motion};
+ static const char* names[]={"enabled","accent","backdrop","mode","difficulty","record_servers","query_servers","record_battles","button_limit","show_hints","show_version","show_game_name","text_auto_scale","show_logo","show_accent_line","backdrop_follow","backdrop_rgb","fixed_shortcuts","theme","motion"};
+ static const int maximum[]={1,5,100,6,3,1,1,1,kMainUiLayoutMax,1,1,1,1,1,1,1,0xffffff,1,kMainUiThemeCount-1,1};
+ static_assert(_countof(names)==_countof(values)&&_countof(names)==_countof(maximum));
+ unsigned mask=0;bool layoutVersion=false,layoutCount=false,layoutDecor=false,layoutAccentElem=false;
  unsigned short fields[kMainUiLayoutMax]{};int keyCount=0;const char* p=body+header;bool ok=true;
  while(*p&&ok){const char* end=strchr(p,'\n');if(!end)end=p+strlen(p);size_t length=end-p;if(length&&p[length-1]=='\r')--length;
   if(length>240){ok=false;break;}if(length&&*p!='#'&&*p!=';'){

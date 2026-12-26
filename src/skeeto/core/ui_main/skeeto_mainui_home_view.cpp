@@ -1,4 +1,5 @@
 #include "ui_main/skeeto_mainui_home_view.h"
+#include "ui_main/skeeto_mainui_skin.h"
 
 #include "platform/skeeto_background.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
@@ -10,6 +11,7 @@
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "shared/skeeto_ui_text.h"
 
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -128,9 +130,25 @@ void MainUiDrawLayout(bool registration) {
 	auto U=[=](int n){return(int)(n*s+.5f);};int ox=(g_mainUiHomeState.width-U(1040))/2,oy=(g_mainUiHomeState.height-U(600))/2;
 	int mx=0,my=0,hover=-1;
 	if(!registration&&g_mainUiHomeState.mouseMode&&!g_mainUiHomeState.underlay.load(std::memory_order_relaxed)&&MainUiMouse(&mx,&my))hover=MainUiHit(mx,my);
+	MainUiWelcome welcome{};
+	if(!registration&&skmain::Active()&&MainUiElementVisible(930)){
+		welcome=MainUiWelcomeArea(g_mainUiAppliedLayout.slots,g_mainUiAppliedLayout.count);
+		if(!MainUiElementVisible(934))welcome.signature=nullptr;
+		if(welcome.w)skmain::Banner({ox+int(std::lround(welcome.x*s)),oy+U(welcome.y),U(welcome.w),U(welcome.h)});
+	}
 	for(int i=0;i<g_mainUiAppliedLayout.count;++i) {
 		const auto& b=g_mainUiAppliedLayout.slots[i];if(!b.visible||b.parent>=0)continue;
-        if(MainUiIsElement(b.action)){if(MainUiElementVisible(b.action)){if(b.action==937)MainUiDrawFriends(b,ox+U(b.x),oy+U(b.y),U(b.w),U(b.h),registration);else if(MainUiIsAccentLine(b.action)){if(!registration)MainUiDrawAccentLine(b,ox+U(b.x),oy+U(b.y),U(b.w),U(b.h));}else if(!registration)MainUiDrawElement(b,ox+U(b.x),oy+U(b.y),U(b.w),U(b.h));}continue;}
+		if(MainUiIsElement(b.action)){
+			if(!MainUiElementVisible(b.action))continue;
+			const bool title=welcome.InsetTitle(b);
+			const int x=ox+U(b.x+(title?12:0)),y=oy+U(b.y-(title?16:0));
+			if(b.action==937)MainUiDrawFriends(b,x,y,U(b.w),U(b.h),registration);
+			else if(!registration){
+				if(MainUiIsAccentLine(b.action))MainUiDrawAccentLine(b,x,y,U(b.w),U(b.h));
+				else MainUiDrawElement(b,x,y,U(welcome.TextWidth(b)),U(b.h));
+			}
+			continue;
+		}
 		MainUiDrawSlot(b,ox+U(b.x),oy+U(b.y),U(b.w),U(b.h),registration,hover);
 	}
 }
@@ -166,7 +184,9 @@ void MainUiDrawCustomFlyout(bool registration) {
  int x=ox+U(servers?16:312),y=oy+U(servers?24:122),hover=-1,mx=0,my=0;COLORREF accent=MainUiAccentColor();
  if(!registration){if(!g_mainUiHomeState.underlay&&MainUiMouse(&mx,&my))hover=MainUiHit(mx,my);
   COLORREF backdrop=MainUiBackdropColor(MainUiSlotColor(menu->color));SurfColor(GetRValue(backdrop),GetGValue(backdrop),GetBValue(backdrop),MulDiv(245,g_mainUiHomeState.backdrop,100));
-  SurfFill(x,y,x+U(servers?1008:728),oy+U(servers?560:558));SurfColor(GetRValue(accent),GetGValue(accent),GetBValue(accent),255);SurfFill(x,y,x+U(3),oy+U(servers?560:558));
+  SurfFill(x,y,x+U(servers?1008:728),oy+U(servers?560:558));
+  if(skmain::Active())skmain::Panel({x,y,U(servers?1008:728),oy+U(servers?560:558)-y});
+  else {SurfColor(GetRValue(accent),GetGValue(accent),GetBValue(accent),255);SurfFill(x,y,x+U(3),oy+U(servers?560:558));}
   MainUiText(g_mainUiHomeState.fonts[1],x+U(18),oy+U(servers?40:136),accent,MainUiSlotTitle(*menu),U(servers?984:692));
   if(!count)MainUiText(g_mainUiHomeState.fonts[2],x+U(18),oy+U(servers?140:192),RGB(180,188,197),UiText(UiId::MainUiCustomEmpty,L"暂无子项；进入编辑模式后新增按钮。"),U(servers?984:692));
  }

@@ -96,7 +96,8 @@ int main() {
         if (action == KillFeedMenuAction::Toggle) assert(g_optKillFeed != on && cleared == (on ? 1 : 0));
         if (!choice) selected = sel;
     }
-    selected = 2;
+    for (int i = 0; i < (int)_countof(kKillFeedMenuItems); ++i)
+        if (kKillFeedMenuItems[i].action == KillFeedMenuAction::AdjustScale) selected = MenuRowDigit(i);
     assert(KillFeedHudMenuAdjust(1) && g_killFeedScale == 105 && saves == 3);
     assert(!KillFeedHudMenuKey(8) && saves == 3);
     assert(KillFeedHudMenuKey(0) && g_menuPage == kMenuPageCustomHudHub && saves == 3);

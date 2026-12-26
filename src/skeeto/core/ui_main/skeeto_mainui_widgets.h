@@ -2,6 +2,7 @@
 #pragma once
 
 #include "ui_main/skeeto_mainui_widgets_friends_state.h"
+#include "ui_main/skeeto_mainui_skin.h"
 #include "ui_main/skeeto_mainui_widgets_pump.h"
 
 const wchar_t* MainUiElementText(int action) {
@@ -37,10 +38,15 @@ unsigned long MainUiElementFont(int px){
 int MainUiElementPixels(const MainUiLayoutSlot& b,float scale){int base=b.font>=1008&&b.font<=1096?b.font-1000:b.font==0?14:b.font==2?30:22;return (int)(base*(g_mainUiTextAutoScale?scale:1.f)+.5f);}
 void MainUiDrawElement(const MainUiLayoutSlot& b,int x,int y,int w,int h){
  float scale=(g_mainUiSw-48.f)/1040.f;float v=(g_mainUiSh-48.f)/600.f;if(v<scale)scale=v;
- int px=MainUiElementPixels(b,scale);if(px>h)px=h;unsigned long font=MainUiElementFont(px);
+ const bool themed=skmain::Active()&&!b.paramText[0]&&!b.text[0]&&b.color<0x1000000;
+ if(themed&&b.action==932&&b.font==1044&&skmain::Masthead({x,y,w,h},b.opacity<0?255:b.opacity*255/100))return;
+ int px=MainUiElementPixels(b,scale);if(px>h)px=h;
+ unsigned long font=themed&&b.action==930&&b.font==1030&&g_mainUiFontPx[3]<=h+1?g_mainUiFonts[3]:MainUiElementFont(px);
  const wchar_t* text=b.paramText[0]?b.paramText:b.text[0]?b.text:MainUiElementText(b.action);
  if(b.action==936&&!b.paramText[0]&&!b.text[0])text=g_mainUiNotice==5?UiText(UiId::MainUiHubIoError,L"文件读取、写入或打开失败；请检查路径、文件与权限。"):g_mainUiNotice==3?UiText(UiId::MainUiHubBusy,L"任务队列忙；请稍后重试。"):g_mainUiNotice==4?UiText(UiId::MainUiProfileApplied,L"主菜单方案已应用。"):g_mainUiNotice==2?UiText(UiId::MainUiEditorInvalid,L"内容无效或超长；请检查动作参数或主菜单方案格式。"):UiText(UiId::MainUiNativeUnavailable,L"原生入口未通过兼容核验；可从原版主菜单入口操作。");
- MainUiText(font,x,y,MainUiSlotColor(b.color),text,w);
+ COLORREF ink=MainUiSlotColor(b.color);
+ if(themed&&b.action==931)ink=skmain::Accent();
+ MainUiText(font,x,y,ink,text,w);
 }
 void MainUiDrawAccentLine(const MainUiLayoutSlot& b,int x,int y,int w,int h){
  if(w<1||h<1)return;COLORREF c=MainUiSlotColor(b.color);int alpha=b.opacity<0?255:MulDiv(255,b.opacity,100);if(alpha<=0)return;
@@ -82,12 +88,17 @@ void MainUiDrawFriends(const MainUiLayoutSlot& b,int x,int y,int w,int h,bool re
  if(w<1||h<12)return;
  if(!registration)MainUiFriendsSample();float scale=(g_mainUiSw-48.f)/1040.f;float vertical=(g_mainUiSh-48.f)/600.f;if(vertical<scale)scale=vertical;int fontPx=MainUiElementPixels(b,scale);if(fontPx>h)fontPx=h;if(fontPx<12)fontPx=12;if(fontPx>192)fontPx=192;fontPx=(fontPx+1)&~1;int rowH=fontPx+8,titleH=fontPx+6;if(titleH>h)titleH=h;unsigned long font=registration?0:MainUiElementFont(fontPx);
  int rows=(h-titleH)/rowH;if(rows<0)rows=0;if(rows>6)rows=6;if(rows>g_mainUiFriendCount)rows=g_mainUiFriendCount;g_mainUiFriendVisibleRows=rows;int arrowW=fontPx+6;if(arrowW>w)arrowW=w;int pages=rows?(g_mainUiFriendCount+rows-1)/rows:1;if(pages<1)pages=1;int page=g_mainUiFriendPages[b.id]%pages,first=page*rows;
- if(!registration){static wchar_t title[128]{};_snwprintf_s(title,_countof(title),_TRUNCATE,L"%s: %d",b.paramText[0]?b.paramText:b.text[0]?b.text:MainUiElementText(937),g_mainUiFriendTotal);MainUiText(font,x,y,MainUiSlotColor(b.color),title,w-(pages>1?arrowW:0),g_mainUiFriendsRevision+g_mainUiTextRevision);
-  if(!rows&&h>=titleH+fontPx)MainUiText(font,x,y+titleH,RGB(180,188,197),UiText(g_mainUiFriendsAvailable?UiId::MainUiFriendsEmpty:UiId::MainUiFriendsUnavailable,g_mainUiFriendsAvailable?L"暂无好友正在玩 L4D2":L"Steam 好友状态暂不可用"),w);}
+ const bool themed=!registration&&skmain::Active();
+ const int inset=themed?(std::min)(w/8,int(10*scale+.5f)):0;
+ if(themed&&b.opacity!=0)skmain::Panel({x,y,w,h});
+ const COLORREF heading=themed&&b.color==6?skmain::Accent():MainUiSlotColor(b.color);
+ if(!registration){static wchar_t title[128]{};_snwprintf_s(title,_countof(title),_TRUNCATE,L"%s: %d",b.paramText[0]?b.paramText:b.text[0]?b.text:MainUiElementText(937),g_mainUiFriendTotal);MainUiText(font,x+inset,y+inset/3,heading,title,w-2*inset-(pages>1?arrowW:0),g_mainUiFriendsRevision+g_mainUiTextRevision);
+  if(!rows&&h>=titleH+fontPx)MainUiText(font,x+inset,y+titleH,RGB(180,188,197),UiText(g_mainUiFriendsAvailable?UiId::MainUiFriendsEmpty:UiId::MainUiFriendsUnavailable,g_mainUiFriendsAvailable?L"暂无好友正在玩 L4D2":L"Steam 好友状态暂不可用"),w-2*inset);}
  if(registration&&g_mainUiButtonCount<kMainUiHitMax&&w>(pages>1?arrowW:0))g_mainUiButtons[g_mainUiButtonCount++]={x,y,x+w-(pages>1?arrowW:0),y+titleH,10000+b.id*32+30};
  if(pages>1){int action=10000+b.id*32+31;if(registration){if(g_mainUiButtonCount<kMainUiHitMax)g_mainUiButtons[g_mainUiButtonCount++]={x+w-arrowW,y,x+w,y+titleH,action};}else MainUiText(font,x+w-arrowW,y,MainUiSlotColor(b.color),L">",arrowW);}
  for(int i=0;i<rows&&first+i<g_mainUiFriendCount;++i){int at=first+i;int top=y+titleH+i*rowH;if(registration){if(g_mainUiButtonCount<kMainUiHitMax)g_mainUiButtons[g_mainUiButtonCount++]={x,top,x+w,top+rowH,10000+b.id*32+at};continue;}
-  int texture=MainUiFriendAvatar(at),avatar=rowH-4;if(avatar>w/3)avatar=w/3;if(texture>=0){SurfColor(255,255,255,255);SurfDrawTextured(x,top,x+avatar,top+avatar,texture);}else{SurfColor(75,85,98,180);SurfFill(x,top,x+avatar,top+avatar);}
-  MainUiText(font,x+avatar+4,top+2,g_mainUiFocus==10000+b.id*32+at?MainUiSlotColor(b.color):RGB(225,235,239),g_mainUiFriends[at].name,w-avatar-4,g_mainUiFriendsRevision);
+  const int ax=x+inset;
+  int texture=MainUiFriendAvatar(at),avatar=rowH-4;if(avatar>w/3)avatar=w/3;if(texture>=0){SurfColor(255,255,255,255);SurfDrawTextured(ax,top,ax+avatar,top+avatar,texture);}else{SurfColor(75,85,98,180);SurfFill(ax,top,ax+avatar,top+avatar);}
+  MainUiText(font,ax+avatar+4,top+2,g_mainUiFocus==10000+b.id*32+at?MainUiSlotColor(b.color):RGB(225,235,239),g_mainUiFriends[at].name,w-avatar-4-2*inset,g_mainUiFriendsRevision);
  }
 }

@@ -148,8 +148,8 @@ assert "MenuPageSubCount(" in _root_paint and "MenuRootItemAt(g_menuSub, digit)"
 assert_shared_menu_lookup('skeeto_menu_shell_pages', 'MenuRootItemAt(g_menuSub, row + 1)', 'MenuRootItemAt(g_menuSub, digit)')
 assert "MenuRenumberItem(text, _countof(text), row + 1)" in _root_paint
 
-assert initializer_count(setup_items) == 5
-assert_shared_menu_lookup('skeeto_ui_main_menu', 'kMainUiSetupItems[i]', 'kMainUiSetupItems[digit - 1]')
+assert initializer_count(setup_items) == 7
+assert_shared_menu_lookup('skeeto_ui_main_menu', 'kMainUiSetupItems[i]', 'MenuRowAt(kMainUiSetupItems, g_menuSub, digit)')
 assert "MainUiSetupItemCount() <= kMenuItemsPerPage" in source("skeeto_ui_main_menu.h")
 
 assert initializer_count(combat_items) == 15
@@ -248,9 +248,9 @@ assert_shared_menu_lookup('skeeto_safe_music_menu', 'SafeMusicTrackIndexAt(g_men
 # away from the row actions paired with those arguments in the painter.
 format_sensitive_tables = [
     ("MenuStyleMenuItemsValid", "kMenuStyleItems", "MenuStyleAction", [
-        "SetLanguage", "CycleSize", "CycleAlignX", "CycleAlignY", "CycleBackgroundAlpha",
-        "CycleBackground", "CycleTextColor", "CycleTitleColor", "CycleFont",
-        "ToggleForceBind", "ToggleOutline", "ToggleKbListSection",
+        "CycleTheme", "CycleSize", "TogglePositionEdit", "CycleAlignX", "CycleAlignY",
+        "CycleBackground", "CycleBackgroundAlpha", "CycleTextColor", "CycleTitleColor",
+        "SetLanguage", "CycleFont", "ToggleOutline", "ToggleForceBind", "ToggleKbListSection",
     ]),
     ("SkeetoScriptMenuItemsValid", "kSkeetoScriptMenuItems", "SkeetoScriptMenuAction", [
         "ToggleLowHealthCue", "ToggleHealFade", "ToggleEmptyMagSound", "ToggleLowAmmoSound",
@@ -435,7 +435,7 @@ assert "SkeetoScriptMenuAction::ToggleIncapRoll" in script_items
 assert "item->action == SkeetoScriptMenuAction::OpenParry" in _script_key
 assert "ParryFlashMenuItemAt(g_menuSub, digit)" in _feature_key
 
-assert initializer_count(style_items) == 12
+assert initializer_count(style_items) == 14
 assert "MenuStylePageCount()" in source("skeeto_menu_shell_pages.h")
 _style_paint = source("skeeto_menu_shell_pages.h")
 assert "MenuStyleItemAt(g_menuSub, digit)" in _style_paint and "switch (row->action)" in _style_paint  # every painted row comes from the table
@@ -536,13 +536,13 @@ assert_shared_menu_lookup('skeeto_overlay_hud_menu', 'OverlayHudRootMenuItemAt(g
 assert "MenuNavigate(item->targetPage);" in overlay_root_key
 assert "case kMenuPageOverlayHud: return MenuPageCountForItems(OverlayHudRootMenuItemCount());" in sub_count_body
 assert re.findall(r"OverlayHudEditAction::(\w+)", overlay_ammo_items) == [
-    "ToggleEnabled", "AdjustSize", "Reset", "CycleColor", "ToggleAmmoText", "CycleAmmoSide"
+    "ToggleEnabled", "ToggleAmmoText", "CycleAmmoSide", "CycleColor", "AdjustSize", "Reset"
 ]
 assert re.findall(r"OverlayHudEditAction::(\w+)", overlay_reload_items) == [
-    "ToggleEnabled", "AdjustSize", "Reset", "CycleColor", "ToggleReloadHideXhair"
+    "ToggleEnabled", "ToggleReloadHideXhair", "CycleColor", "AdjustSize", "Reset"
 ]
 assert re.findall(r"OverlayHudEditAction::(\w+)", overlay_fire_items) == [
-    "ToggleEnabled", "AdjustSize", "Reset", "CycleFireSide", "ToggleFireReload", "ToggleFireRecovery"
+    "ToggleEnabled", "ToggleFireReload", "ToggleFireRecovery", "CycleFireSide", "AdjustSize", "Reset"
 ]
 overlay_paint = function_body(locate("skeeto_overlay_hud_menu.h").read_text(encoding="utf-8"), "void OverlayHudHubMenuPaint(")
 assert "OverlayHudEditMenuItemAt(*editPage, g_menuSub, digit)" in overlay_paint
@@ -635,7 +635,7 @@ assert "for (const auto& item : kMainUiActions) if (item.action == action) retur
 assert "static_assert(MainUiActionCatalogUnique()" in EDITOR
 
 print(
-    "menu registry wiring passed: root=25, main-menu setup=5, combat=14, "
+    f"menu registry wiring passed: root=25, main-menu setup={initializer_count(setup_items)}, combat={initializer_count(combat_items)}, "
     f"navigation=4, world HUD={initializer_count(world_items)}, sound volume=17, serialized actions={len(action_ids)}"
 )
 

@@ -12,6 +12,11 @@ struct MainUiFlyItem {
 	int quickLoadoutMapId = 0;
 };
 
+inline constexpr int kMainUiFirstThemeAction = 590;
+inline constexpr int kMainUiFirstAccentAction = 594;
+inline constexpr int kMainUiAccentCount = 6;
+inline constexpr int kMainUiMotionAction = 589;
+const wchar_t* MainUiThemeLabel(int theme);
 void MainUiDrawHome(bool registerButtons);
 int MainUiFlyoutItems(MainUiFlyItem* items);
 

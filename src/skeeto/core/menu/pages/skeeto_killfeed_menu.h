@@ -18,9 +18,13 @@ enum class KillFeedMenuAction : unsigned char {
 };
 struct KillFeedMenuItem { KillFeedMenuAction action; };
 inline constexpr KillFeedMenuItem kKillFeedMenuItems[] = {
-	{KillFeedMenuAction::Toggle}, {KillFeedMenuAction::AdjustScale}, {KillFeedMenuAction::ResetPosition},
-	{KillFeedMenuAction::CycleSiLang}, {KillFeedMenuAction::CycleSide}, {KillFeedMenuAction::CycleStyle},
+	{KillFeedMenuAction::Toggle},
+	{KillFeedMenuAction::CycleSiLang},
+	{KillFeedMenuAction::CycleStyle},
 	{KillFeedMenuAction::CycleIconStyle},
+	{KillFeedMenuAction::CycleSide},
+	{KillFeedMenuAction::AdjustScale},
+	{KillFeedMenuAction::ResetPosition},
 };
 
 

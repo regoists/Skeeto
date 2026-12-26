@@ -405,9 +405,9 @@ int main() {
         && firePage->targetPage == kMenuPageOverlayFireGate);
     assert(OverlayHudRootMenuItemForPage(kMenuPageOverlayReload) == reloadPage && !OverlayHudEditPage(0));
     assert(ammoPage->placement.range.step == 10 && reloadPage->placement.range.step == 4 && firePage->placement.range.step == 4);
-    assert(OverlayHudEditMenuItemAt(*reloadPage, 0, 5)->action == OverlayHudEditAction::ToggleReloadHideXhair);
+    assert(OverlayHudEditMenuItemAt(*reloadPage, 0, 2)->action == OverlayHudEditAction::ToggleReloadHideXhair);
     assert(!OverlayHudEditMenuItemAt(*reloadPage, 0, 6) && !OverlayHudEditMenuItemAt(*ammoPage, 0, 0));
-    assert(OverlayHudEditMenuItemAt(*firePage, 0, 6)->action == OverlayHudEditAction::ToggleFireRecovery);
+    assert(OverlayHudEditMenuItemAt(*firePage, 0, 3)->action == OverlayHudEditAction::ToggleFireRecovery);
     ammoPage->placement.size = 160;
     reloadPage->placement.offsetX = -24;
     firePage->placement.offsetY = 32;

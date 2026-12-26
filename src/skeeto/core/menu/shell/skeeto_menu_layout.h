@@ -37,3 +37,4 @@ void MenuNoteTextDesign(int designX, const wchar_t* text);
 int MenuTextDesignW(const wchar_t* text);
 void MenuCommitWidthFromContent();
 void MenuPlacePanelXY();
+bool MenuMovePanelBy(int dx, int dy);

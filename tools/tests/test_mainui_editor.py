@@ -11,12 +11,14 @@ CORE = ROOT / "src/skeeto/core"
 HOST = r"""
 #include "ui_main/skeeto_mainui_editor.h"
 #include "ui_main/skeeto_mainui_editor_host.h"
+#include "ui_main/skeeto_mainui_skin.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "shared/skeeto_ui_text.cpp"
 #include "ui_main/skeeto_mainui_layout.h"
 #include "ui_main/skeeto_mainui_services.h"
 
 #include <cassert>
+#include <initializer_list>
 
 static int g_mainUiButtonLimit=256;
 HWND g_gameHwnd = nullptr;
@@ -31,6 +33,20 @@ struct MainUiButton { int x0, y0, x1, y1, action; };
 static MainUiButton g_mainUiButtons[kMainUiHitMax]{};
 static int g_mainUiButtonCount = 0, saves = 0;
 
+static int savedTheme=3, previewTheme=-1, banners=0, plates=0;
+int MainUiTheme(){return savedTheme;}
+void MainUiSetTheme(int index){savedTheme=index;}
+const wchar_t* MainUiThemeLabel(int index){assert(index>=0&&index<kMainUiThemeCount);return L"Theme";}
+namespace skmain {
+bool BeginPreview(int index,float scale){assert(scale>0);previewTheme=index;return index!=0;}
+COLORREF Accent(){return RGB(105,222,235);}
+void Banner(Box b){assert(b.w>0&&b.h>0);++banners;}
+bool Masthead(Box,int){return true;}
+void Panel(Box){}
+Label Button(const MainUiLayoutSlot&,Box b,COLORREF ink,bool,bool,bool,bool,bool) {
+    ++plates; return {b.x,b.w,ink};
+}
+}
 void MainUiSettingsChanged() { ++saves; }
 int MainUiFocusStep(int direction) { return g_mainUiFocus + direction; }
 bool MainUiMouse(int*, int*) { return false; }
@@ -69,13 +85,41 @@ int main() {
     assert(g_mainUiButtonCount > 0 && MainUiEditorHitAllowed(kMainUiEditorHitBase));
     assert(!MainUiEditorHitAllowed(kMainUiEditorHitBase + savedCount));
 
+    // Four independent theme tabs are usable on an empty canvas too. Registration
+    // cannot bake textures. Only the preview sees a draft until Apply is pressed.
+    for(int width:{640,1024,1920,3440}) {
+        g_mainUiSw=width;g_mainUiSh=width==640?480:width==1024?768:1080;
+        MainUiDrawEditor(true);
+        int tabs=0,right=0;
+        for(int i=0;i<g_mainUiButtonCount;++i){
+            auto& hit=g_mainUiButtons[i];
+            if(hit.action<726||hit.action>729)continue;
+            assert(hit.action==726+tabs&&MainUiEditorHitAllowed(hit.action));
+            assert(hit.x0>=right&&hit.x1<=g_mainUiSw&&hit.x1>hit.x0&&hit.y0>=0&&hit.y1>hit.y0);
+            right=hit.x1;++tabs;
+        }
+        assert(tabs==4&&previewTheme==-1);
+    }
+    for(int i:{0,1,3,2}){
+        MainUiEditorAction(726+i);
+        banners=plates=0;
+        MainUiDrawEditor(false);
+        assert(previewTheme==i&&savedTheme==3&&saves==0);
+        assert(i ? banners==1&&plates>4 : !banners&&!plates);
+    }
     MainUiEditorAction(703);
     assert(MainUiEditorActive() && MainUiEditorHitAllowed(892) && !MainUiEditorHitAllowed(700));
+    assert(!MainUiEditorHitAllowed(726));
+    MainUiEditorAction(726);
     MainUiEditorBack();
+    MainUiDrawEditor(false);assert(previewTheme==2);
     assert(MainUiEditorActive() && MainUiEditorHitAllowed(700));
     MainUiEditorAction(702);
     assert(MainUiEditorTextActive() && MainUiEditorHitAllowed(732) && !MainUiEditorHitAllowed(724));
+    assert(!MainUiEditorHitAllowed(727));
+    MainUiEditorAction(727);
     MainUiEditorAction(732);
+    MainUiDrawEditor(false);assert(previewTheme==2);
     assert(!MainUiEditorTextActive());
     MainUiEditorAction(710);
     assert(g_mainUiAppliedLayout.slots[0].w == savedWidth);
@@ -83,17 +127,24 @@ int main() {
     assert(!MainUiEditorActive() && saves == 0 && g_mainUiAppliedLayout.slots[0].w == savedWidth);
 
     MainUiEditorBegin();
+    MainUiDrawEditor(false);assert(previewTheme==3&&savedTheme==3);
+    MainUiEditorAction(727);
     MainUiEditorAction(710);
     MainUiEditorAction(724);
-    assert(!MainUiEditorActive() && saves == 1);
+    assert(!MainUiEditorActive() && saves == 1 && savedTheme == 1);
     assert(g_mainUiAppliedLayout.count == savedCount && g_mainUiAppliedLayout.slots[0].w == savedWidth + 10);
     assert(g_mainUiInputSeed && g_mainUiFocus == -1 && g_mainUiPressed == -1);
 
     MainUiEditorBegin();
+    MainUiEditorAction(728);
+    MainUiEditorAction(725);
+    assert(savedTheme==1&&saves==1);
+    MainUiEditorBegin();
     MainUiEditorAction(723);
+    MainUiDrawEditor(false);assert(previewTheme==3&&savedTheme==1);
     assert(g_mainUiBackdrop == 40);
     MainUiEditorAction(724);
-    assert(!MainUiEditorActive() && saves == 2 && g_mainUiBackdrop == 0);
+    assert(!MainUiEditorActive() && saves == 2 && g_mainUiBackdrop == 0 && savedTheme == 3);
     assert(g_mainUiAppliedLayout.slots[0].w == savedWidth);
     // A text/decor element must never be parented under a submenu.
     int element = -1, button = -1;
@@ -118,7 +169,12 @@ int main() {
     MainUiConfigValues restored{};
     assert(MainUiConfigReadProfile(profile, restored));
     assert(g_mainUiAppliedLayout.slots[element].parent == -1);
-    puts("PASS: linked editor readiness, hit regions, picker/text input gates, cancel, apply and default layout");
+    g_mainUiAppliedLayout.count=0;
+    MainUiEditorBegin();
+    MainUiEditorAction(726);MainUiDrawEditor(false);
+    assert(previewTheme==0&&savedTheme==3);
+    MainUiEditorAction(724);assert(savedTheme==0);
+    puts("PASS: editor theme tabs, draft preview, modal isolation, cancel, apply, reset and empty layout");
 }
 """
 

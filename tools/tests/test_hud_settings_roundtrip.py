@@ -258,13 +258,20 @@ int main() {
     assert(g_hudSuite == HudSuite::Koi && HudSuiteMask(HudSuite::Koi) == 67 && HudSuiteMask(HudSuite::Orbit) == 42);
     // A suite can be configured while another is active. Each flag must survive
     // reload without changing another suite or the separate SIGNAL announcement.
-    for (auto suite : {HudSuite::Signal,HudSuite::DeadPrint,HudSuite::Orbit,HudSuite::Koi}) {
+    const HudSuite suites[]={HudSuite::Signal,HudSuite::DeadPrint,HudSuite::Orbit,HudSuite::Koi,
+        HudSuite::Vesper,HudSuite::Soda,HudSuite::Relay};
+    static_assert(_countof(suites)+1==int(HudSuite::Count));
+    for (auto suite : suites) HudSuiteMask(suite) &= kHudSuitePartsAll;
+    for (auto suite : suites) {
+        g_hudSuite=suite;
         HudSuiteMask(suite) |= 1 << HudPartSelfOnly | 1 << HudPartReticle;
         SettingsFileSave writer(path);
         assert(writer.Stream() && Save(writer));
         HudSuiteMask(suite) = 0;
+        g_hudSuite=HudSuite::Off;
         Load(path);
-        for (auto other : {HudSuite::Signal,HudSuite::DeadPrint,HudSuite::Orbit,HudSuite::Koi})
+        assert(g_hudSuite==suite);
+        for (auto other : suites)
             assert((HudSuiteMask(other) & ((1<<HudPartSelfOnly)|(1<<HudPartReticle))) == (other==suite ? (1<<HudPartSelfOnly)|(1<<HudPartReticle) : 0));
         HudSuiteMask(suite) &= ~((1<<HudPartSelfOnly)|(1<<HudPartReticle));
     }

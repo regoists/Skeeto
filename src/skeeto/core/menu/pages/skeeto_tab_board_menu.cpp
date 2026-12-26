@@ -32,10 +32,6 @@ bool TabBoardHubMenuAdjust(int direction) {
 	return false;
 }
 
-static void TabBoardBackToCustomHudPage5() {
-	MenuNavigate(kMenuPageCustomHudHub, 4);
-}
-
 bool TabBoardHubMenuKey(int digit) { return TabBoardHubMenuKeyImpl(digit, 0); }
 
 static bool TabBoardHubMenuKeyImpl(int digit, int dir) {
@@ -43,7 +39,7 @@ static bool TabBoardHubMenuKeyImpl(int digit, int dir) {
 
 	if (g_menuPage == kMenuPageTabBoard) {
 		if (digit == 0) {
-			TabBoardBackToCustomHudPage5();
+			MenuNavigate(kMenuPageCustomHudHub);
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
@@ -106,7 +102,7 @@ static bool TabBoardHubMenuKeyImpl(int digit, int dir) {
 
 	if (g_menuPage == kMenuPageChapStats) {
 		if (digit == 0) {
-			TabBoardBackToCustomHudPage5();
+			MenuNavigate(kMenuPageCustomHudHub);
 			EngClientCmd("play buttons/button11");
 			return true;
 		}

@@ -36,11 +36,16 @@ void squad(const TeamHudSlot* const* rows,int n) {
 		}
 	}
 	const int y=page.left;
+	const bool director=HudSuitePartEnabled(HudPartDirector),threats=HudSuiteSiCountOn();
+	if (ui.self || director || threats) {
+		const int height=ui.self ? 214 : 124;
+		const int extra=ui.self ? (int(threats)+int(director))*48 : (threats && director ? 48 : 0);
+		soft(Glow,0,y,ui.self ? 538 : 416,height+extra,Ink,219);
+	}
 	if (ui.self) {
 		const auto& me=*ui.self;
 		const auto c=condition(me);
 		const int hp=health(me);
-		soft(Glow,0,y,538,214,Ink,226);
 		soft(KoiWash,36,y+1,480,173,Ink,186);
 		stamp(KoiSurf,137,y+102,RGB(255,255,255));
 		const int pulse=c==Coral ? 160-abs(int(ui.now%960)-480)/4 : 48;
@@ -67,7 +72,6 @@ void squad(const TeamHudSlot* const* rows,int n) {
 	const int pitch=std::clamp((ui.w-388)/4,266,305);
 	page.roster=n ? (n>4 ? 202 : 112) : 0;
 	page.margin=n ? (ui.w-columns*pitch)/2 : ui.w/2;
-	const bool director=HudSuitePartEnabled(HudPartDirector);
 	for (int i=0;i<n;++i) {
 		const auto& s=*rows[i];
 		const int count=i<columns ? columns : n-columns;
@@ -180,7 +184,6 @@ void threat(int, int symbol, int, int value) {
 	const auto c = threatColor(symbol,value);
 	const int left=symbol==Biohazard ? 40 : symbol==Tank ? 148 : 256;
 	const int y=page.left+(ui.self ? 170 : 57);
-	if (symbol==Biohazard) soft(Glow,0,y-48,416,106,Ink,195);
 	stamp(symbol,left,y-kCommonSizes[symbol].h/2,Gold,value>0 ? 255 : 145);
 	number(left+44,y,value>99 ? 16 : 22,value,c,false,true);
 }
@@ -204,7 +207,6 @@ void kills() {
 
 void director(bool known, int phase) {
 	const int cy=page.left+(HudSuiteSiCountOn() ? (ui.self ? 219 : 105) : (ui.self ? 170 : 57));
-	soft(KoiWash,6,cy-25,396,50,Ink,170);
 	stamp(DirectorText,39,cy-6,Muted);
 	if (known) stamp(Mark(BuildUp+phase),130,cy-7,phaseColor(phase));
 	else digits(130,cy,16,"--",Muted);

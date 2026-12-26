@@ -1,0 +1,21 @@
+#pragma once
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <Windows.h>
+
+namespace skesc {
+struct Layout;
+
+// The preview canvas and editor chrome use different scale factors.
+struct Typography {
+    unsigned long fonts[3]{};
+    int sizes[3]{};
+    bool Ensure(const Layout&,float canvas,float scale,bool& dirty);
+    void Mission(int item,int x,int y,int w,int h,COLORREF ink,const wchar_t* title,const wchar_t* code) const;
+    void Caption(int slot,int x,int y,int width,COLORREF ink,const wchar_t* text,int index=2) const;
+private:
+    bool tried[3]{},valid[3]{};
+    int epoch=0;
+};
+}

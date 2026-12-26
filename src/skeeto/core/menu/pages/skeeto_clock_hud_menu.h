@@ -13,8 +13,10 @@
 enum class ClockHudMenuAction : unsigned char { Toggle, AdjustScale, ResetPosition, ToggleTexture };
 struct ClockHudMenuItem { ClockHudMenuAction action; };
 inline constexpr ClockHudMenuItem kClockHudMenuItems[] = {
-	{ClockHudMenuAction::Toggle}, {ClockHudMenuAction::AdjustScale}, {ClockHudMenuAction::ResetPosition},
+	{ClockHudMenuAction::Toggle},
 	{ClockHudMenuAction::ToggleTexture},
+	{ClockHudMenuAction::AdjustScale},
+	{ClockHudMenuAction::ResetPosition},
 };
 
 template <class Line, class Rule, class Footer>

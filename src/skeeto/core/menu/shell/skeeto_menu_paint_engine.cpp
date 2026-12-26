@@ -8,6 +8,9 @@
 #include <cstring>
 
 #include "menu/shell/skeeto_menu_pages.h"
+#include "menu/shell/art/skeeto_menu_art.h"
+#include "menu/shell/skeeto_menu_chrome.h"
+#include "menu/shell/skeeto_menu_input_runtime.h"
 #include "menu/shell/skeeto_menu_layout.h"
 #include "menu/shell/skeeto_menu_shell_externs.h"
 #include "menu/shell/skeeto_menu_discovery_runtime.h"
@@ -128,8 +131,6 @@ static COLORREF UiTitleRgb() {
 }
 static COLORREF UiHintRgb() { return ScaleRgb(UiTextRgb(), 62); }
 static COLORREF UiMutedRgb() { return ScaleRgb(UiTextRgb(), 52); }
-static COLORREF UiSectionRgb() { return ScaleRgb(UiTitleRgb(), 82); }
-static COLORREF UiAccentRgb() { return UiTitleRgb(); }
 
 static void MenuCommitContentLayout() {
 	const int reserve = MenuFooterReserve();
@@ -161,8 +162,8 @@ static void MenuCommitContentLayout() {
 
 // Numbered adjustments keep the option/value white and the full localized hint and active < orange.
 static void MenuPaintNumberedLine(int x, int y, COLORREF color,
-	COLORREF bodyColor, COLORREF mutedColor, COLORREF adjustColor, const wchar_t* text) {
-	if (!text || text[0] != L'[' || text[1] < L'1' || text[1] > L'9' || text[2] != L']' || color == mutedColor) {
+	COLORREF bodyColor, COLORREF mutedColor, COLORREF adjustColor, const wchar_t* text,bool keyed) {
+	if (!text || (!keyed && (text[0] != L'[' || text[1] < L'1' || text[1] > L'9' || text[2] != L']')) || color == mutedColor) {
 		SurfText(x, y, color, text);
 		return;
 	}
@@ -242,17 +243,32 @@ void MenuPaintEngine() {
 	MenuUpdateScale();
 	SurfEnsureFont((int)(g_uiFont * g_menuScale + 0.5f));
 
-	const COLORREF cTitle = UiTitleRgb();
+	MenuChrome chrome{};
+	if (g_uiMenuTheme && !g_menuPaintDc && g_menuPage!=kMenuPagePhilosophy)
+		chrome.style=skmenuart::Acquire(g_uiMenuTheme,g_menuScale,chrome.id);
+	bool themed=chrome.style!=nullptr;
+	const COLORREF background = themed && !g_uiBg ? chrome.style->body : UiBgRgb();
 	// Neutral numbered rows share one white, including the gray and warm-white themes.
-	const COLORREF cText = g_uiText < 3 ? RGB(255, 255, 255) : UiTextRgb();
-	const COLORREF cHint = UiHintRgb();
+	const COLORREF cText = themed ? (g_uiText?UiTextRgb():chrome.style->ink)
+		: g_uiText < 3 ? RGB(255, 255, 255) : UiTextRgb();
+	const COLORREF cHint = themed ? chrome.style->soft : UiHintRgb();
 	const COLORREF cMuted = UiMutedRgb();
-	const COLORREF cAccent = UiAccentRgb();
-	const COLORREF cSection = UiSectionRgb();
+	const COLORREF cTitle = themed && !g_uiTitle ? chrome.style->secondary :
+		themed && g_uiTitle==4 ? cText : UiTitleRgb();
+	const COLORREF cAccent = cTitle;
+	const COLORREF cSection = ScaleRgb(cTitle, themed ? 94 : 82);
 	const COLORREF cHudOff = RGB(255, 152, 48);
 	const COLORREF cAdjust = RGB(255, 190, 70);
 
-	auto line = [&](int y, COLORREF color, const wchar_t* text) {
+	chrome.text=cText;
+	chrome.title=cTitle;
+	chrome.muted=cMuted;
+	chrome.adjust=cAdjust;
+	int footerPages=1;
+	bool hasFooter=false;
+
+	auto line = [&](int y, COLORREF color, const wchar_t* text, COLORREF inlineSwatch = CLR_INVALID) {
+		const auto* original=text;
 		if (y == 10) {
 			text = MenuDiscoveryHeading(text);
 			if ((g_menuPage == kMenuPageRoot || MenuDiscoveryPage(g_menuPage)) && g_menuDiscoveryNoticeUntil
@@ -261,22 +277,63 @@ void MenuPaintEngine() {
 					: UiText(UiId::FindInputBusy,L"文字输入服务正忙，请先完成其他输入窗口。");
 		}
 		MenuNoteBottom(y + MenuDesignLineH());
-		if (text && text[0])
-			MenuNoteTextDesign(14, text);
-		if (g_menuLayoutDry) return;
-		MenuPaintNumberedLine(MenuSx(14), MenuSy(y), color, cText, cMuted, cAdjust, text);
+		if (!text || !*text) return;
+		const bool home=g_menuPage==kMenuPageRoot;
+		const bool keyed=themed && text[0]==L'[' && text[1]>=L'1' && text[1]<=L'9' && text[2]==L']';
+		if (g_menuLayoutDry) {
+			const int extra = inlineSwatch == CLR_INVALID ? 0 : MenuDesignLineH() - 5 + 8;
+			MenuNoteTextDesign((keyed?(home?136:24):14) + extra,text);
+			return;
+		}
+		if (themed && y==10) {
+			chrome.Heading(text,home && text==original,color);
+			return;
+		}
+		int x=MenuSx(14);
+		if (keyed) {
+			const int key=text[1]-L'0';
+			text+=3;
+			if (*text==L' ') ++text;
+			if (home) {
+				if (const auto* item=MenuRootItemAt(g_menuSub,key)) {
+					chrome.Home(MenuSy(y),key,item->targetPage,text,color,MenuSy(MenuHomeStep())-MenuSy(0));
+					return;
+				}
+			}
+			COLORREF swatch=CLR_INVALID;
+			if (g_menuPage==kMenuPageMenuStyle) {
+				if (const auto* setting=MenuStyleItemAt(g_menuSub,key)) {
+					switch (setting->action) {
+					case MenuStyleAction::CycleBackground: swatch=background; break;
+					case MenuStyleAction::CycleTextColor: swatch=cText; break;
+					case MenuStyleAction::CycleTitleColor: swatch=cTitle; break;
+					default: break;
+					}
+				}
+			}
+			if (chrome.Row(x,MenuSy(y),key,text,color,inlineSwatch!=CLR_INVALID,swatch)) return;
+		}
+		MenuPaintNumberedLine(x, MenuSy(y), color, cText, cMuted, cAdjust, text,keyed);
+		if (inlineSwatch != CLR_INVALID) {
+			// Themed rows replace the text prefix with a keycap. Measure from
+			// the same origin and remaining label as the actual text draw.
+			const int size = MenuSy(y + MenuDesignLineH() - 5) - MenuSy(y);
+			SurfColorSwatch(x + SurfTextW(text) + MenuSx(8) - MenuSx(0), MenuSy(y) + 2, size, size, inlineSwatch);
+		}
 	};
 	auto rule = [&]() {
-		if (g_menuLayoutDry) return;
+		if (g_menuLayoutDry || themed) return;
 		SurfColor(GetRValue(cText), GetGValue(cText), GetBValue(cText), 180);
 		SurfLine(MenuSx(10), MenuSy(36), MenuSx(MenuFrameDesignW() - 10), MenuSy(36));
 	};
 	auto footerNav = [&]() {
-		const wchar_t* nav = UiText(UiId::Text_7ddb0a2b, L"[0] 返回    [/Esc 关闭");
+		const wchar_t* nav = g_menuPage==kMenuPageRoot && g_menuSub==0 ?
+			UiText(UiId::Text_0485820e,L"[0] 关闭    [/Esc 关闭") : UiText(UiId::Text_7ddb0a2b, L"[0] 返回    [/Esc 关闭");
 		if (g_menuLayoutDry) {
 			MenuNoteTextDesign(14, nav);
 			return;
 		}
+		if (themed) { hasFooter=true; return; }
 		const int fy = g_menuFrameDesignH - MenuFooterReserve() + 6;
 		SurfText(MenuSx(14), MenuSy(fy), cAccent, nav);
 	};
@@ -286,8 +343,13 @@ void MenuPaintEngine() {
 	auto pageNav = [&](int pages) {
 		if (pages <= 1) return;
 		pageNavDrawn = true;
+		if (themed) {
+			footerPages=pages;
+			if (g_menuLayoutDry) MenuNoteBottom(g_menuContentBottom+12);
+			return;
+		}
 		MenuNoteBottom(g_menuContentBottom + MenuDesignLineH() + 10);
-		if (g_menuLayoutDry) return;
+		if (g_menuLayoutDry || MenuPositionEditing()) return;
 		const wchar_t* tip = g_menuSub <= 0 ? UiText(UiId::Text_b825dd88, L"→ 下一页（→键）")
 			: g_menuSub >= pages - 1 ? UiText(UiId::Text_465c2dbc, L"← 上一页（←键）")
 			: UiText(UiId::Text_bf89c110, L"← 上一页（←键）   → 下一页（→键）");
@@ -326,7 +388,17 @@ void MenuPaintEngine() {
 		}
 		if (pass == 1 && mi > 0)
 			break;
-		if (pass == 1) {
+		if (pass==1 && themed) {
+			if (!chrome.Frame(background,UiBgA(),g_menuPage,g_menuSub)) {
+				// A missing textured draw needs the classic page height and pager.
+				themed=false;
+				pass=-1;
+				break;
+			}
+			// Translate the page origin together with all absolute wrap metrics.
+			g_menuOy+=chrome.inset;
+		}
+		if (pass == 1 && !themed) {
 			const COLORREF bg = UiBgRgb();
 			SurfColor(GetRValue(bg), GetGValue(bg), GetBValue(bg), UiBgA());
 			SurfFill(g_menuOx, g_menuOy, g_menuOx + g_menuW, g_menuOy + g_menuH);
@@ -356,6 +428,11 @@ void MenuPaintEngine() {
 		if (!pageNavDrawn && !MenuPositionEditing()) pageNav(rowPages);
 	};
 	paintPage();
+		if (pass==1) {
+			if (hasFooter) chrome.Footer(g_menuPage,g_menuSub,
+				MenuPositionEditing()?1:footerPages);
+			if (themed) g_menuOy-=chrome.inset;
+		}
 
 		if (pass == 0) {
 			MenuCommitWidthFromContent();

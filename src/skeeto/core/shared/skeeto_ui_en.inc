@@ -1,9 +1,14 @@
 // Immutable English UI catalog. Format arguments must match the Chinese call site.
 SKEETO_UI(MainUiSetupTitle, L"Custom main menu UI  v%s")
 SKEETO_UI(MainUiEnabled, L"[1] Custom main menu %s")
-SKEETO_UI(MainUiAccentSetup, L"[2] Accent color [%d / 6]")
-SKEETO_UI(MainUiShowHome, L"[3] Return to custom main menu (game main menu only)")
-SKEETO_UI(MainUiNativeSession, L"[4] Use stock menu for this visit")
+SKEETO_UI(MainUiTheme, L"[2] Visual theme: %s")
+SKEETO_UI(MainUiClassic, L"Classic")
+SKEETO_UI(MainUiMotionOn, L"Theme animations: On")
+SKEETO_UI(MainUiMotionOff, L"Theme animations: Off")
+SKEETO_UI(MainUiMotion, L"[3] Theme animations (except Classic) %s")
+SKEETO_UI(MainUiAccentSetup, L"[4] Accent color [%d / 6]")
+SKEETO_UI(MainUiShowHome, L"[5] Return to custom main menu (game main menu only)")
+SKEETO_UI(MainUiNativeSession, L"[6] Use stock menu for this visit")
 SKEETO_UI(MainUiSetupHint, L"Experimental: mouse, arrows / Tab, Enter. Shortcuts are customizable in Main menu settings. Quick lobby opens the native campaign selection.")
 SKEETO_UI(MainUiOverlayHint, L"Stock dialogs and console take priority. Shift+Tab suspends this UI; return to Skeeto after closing Steam Overlay. Disabled: no UI takeover.")
 SKEETO_UI(MainUiServers, L"SERVER BROWSER")
@@ -209,7 +214,7 @@ SKEETO_UI(Text_026b97c8, L"[4] Scale [%d%%]  `-`/`=`  Font [%d]  Shift/Ctrl+`-`/
 // L"不含：聊天、投票、Admin 菜单、原版血条/武器、SKT 自绘 HUD"
 SKEETO_UI(Text_02a480fa, L"Excludes chat, votes, Admin menus, stock health/weapons and SKT custom HUDs")
 // L"[6] 文字颜色 【%s】"
-SKEETO_UI(Text_02c5ec29, L"[7] Text color [%s]")
+SKEETO_UI(Text_02c5ec29, L"[8] Text color [%s]")
 // L"圆环+点"
 SKEETO_UI(Text_02ead771, L"Ring + Dot")
 // L"[4] 战斗信息可视化"
@@ -219,6 +224,23 @@ SKEETO_UI(Text_04349a9b, L"    Client-side visual effect; works locally and onli
 // L"经典卡片"
 SKEETO_UI(Text_045dc8f8, L"Classic Cards")
 // L"[0] 关闭    [/Esc 关闭"
+SKEETO_UI(MenuTypeSection, L"-- Language and text --")
+SKEETO_UI(MenuKeysSection, L"-- Key bindings --")
+SKEETO_UI(MenuVisualTheme, L"[1] Menu theme [%s]")
+SKEETO_UI(MenuPanelMove, L"[3] Move menu freely [%s]")
+SKEETO_UI(MenuFreePosition, L"Custom")
+SKEETO_UI(MenuPaletteDefault, L"Theme default")
+SKEETO_UI(MenuClassic, L"Classic")
+SKEETO_UI(MenuDusk, L"DUSK")
+SKEETO_UI(MenuSonar, L"SONAR")
+SKEETO_UI(MenuRedline, L"REDLINE")
+SKEETO_UI(MenuMoveActive, L"Arrows to move, 0 to finish")
+SKEETO_UI(MenuMoveReady, L"Start")
+SKEETO_UI(MenuMoveHint, L"    Use arrows to move, Shift to speed up. Set alignment below to reset either axis.")
+SKEETO_UI(MenuLegendDone, L"Done")
+SKEETO_UI(MenuLegendBack, L"Back")
+SKEETO_UI(MenuLegendClose, L"Close")
+SKEETO_UI(MenuLegendPage, L"Page")
 SKEETO_UI(Text_0485820e, L"[0] Close    [/Esc Close")
 // L"当前文件预览（原样，最多 %d 行）："
 SKEETO_UI(Text_04e2a1bf, L"Current file preview (unchanged, up to %d lines):")
@@ -306,7 +328,14 @@ SKEETO_UI(Text_10c14e0c, L"[4] Font size [%d]")
 // L"【开】"
 SKEETO_UI(Text_10ffed01, L"[ON]")
 // L"战斗信息可视化 (%d/%d)  v%s"
-SKEETO_UI(Text_11a743ec, L"Combat information (%d/%d)  v%s")
+SKEETO_UI(HudGroupDisplay, L"Display")
+SKEETO_UI(HudGroupSurvivors, L"Survivors")
+SKEETO_UI(HudGroupGear, L"Equipment")
+SKEETO_UI(HudGroupEncounter, L"Infected and Director")
+SKEETO_UI(HudGroupThreats, L"Bosses and throwables")
+SKEETO_UI(HudGroupResults, L"Combat stats and time")
+SKEETO_UI(HudGroupMetrics, L"Speed and performance")
+SKEETO_UI(Text_11a743ec, L"Combat information · %s (%d/%d)")
 // L"关闭所有 Skeeto 自定义 HUD"
 SKEETO_UI(Text_11db39f1, L"Hide all Skeeto custom HUDs")
 // L"Tank 击杀提示"
@@ -663,7 +692,6 @@ SKEETO_UI(Text_3fc5a8a7, L"[1] Show regular SI total %s")
 // L"显示呕吐判定调试（极其容易掉帧）"
 SKEETO_UI(Text_3ff9ef59, L"Show vomit hit-detection debug (severe FPS impact)")
 // L"[0] 关闭"
-SKEETO_UI(Text_402e6a02, L"[0] Close")
 // L"方框"
 SKEETO_UI(Text_4073da1a, L"Square")
 // L"在场特感数量 HUD"
@@ -708,7 +736,7 @@ SKEETO_UI(Text_450a3afe, L"[2] Display mode [%s]")
 // L"此页选项在联机服务器内也会生效。"
 SKEETO_UI(Text_4517a787, L"Options on this page also work on online servers.")
 // L"—— 布局 ——"
-SKEETO_UI(Text_45346acf, L"-- Layout --")
+SKEETO_UI(Text_45346acf, L"-- Size and position --")
 // L"Steam 生涯数据暂不可用"
 SKEETO_UI(Text_454beed5, L"Steam career data is currently unavailable")
 // L"1 转阶段后 5 秒"
@@ -726,7 +754,7 @@ SKEETO_UI(Text_46438e18, L"Shows player name and throwable type for about 5 seco
 // L"← 上一页（←键）"
 SKEETO_UI(Text_465c2dbc, L"<- Previous page (Left arrow)")
 // L"[4] 背景透明度 【%d%%】  也可按 - / = 调节"
-SKEETO_UI(Text_4664d620, L"[5] Background opacity [%d%%]")
+SKEETO_UI(Text_4664d620, L"[7] Background opacity [%d%%]")
 // L"地面燃烧"
 SKEETO_UI(Text_46733245, L"Ground Fire")
 // L"坦克出现"
@@ -738,7 +766,7 @@ SKEETO_UI(Text_46a57202, L"    Plays delayed casing impact sounds after firing (
 // L"绿"
 SKEETO_UI(Text_46c78c33, L"Green")
 // L"[8] 字号 【%d】"
-SKEETO_UI(Text_4777ba0b, L"[9] Font size [%d]")
+SKEETO_UI(Text_4777ba0b, L"[2] Font size [%d]")
 // L"[1] 显示队友血条 %s"
 SKEETO_UI(Text_4792beed, L"[1] Show teammate health bars %s")
 // L"    只切换前三项；进度条/提示条请单独开"
@@ -886,7 +914,7 @@ SKEETO_UI(Text_5a9428d1, L"[3] Color [%s]")
 // L"[4] 整体大小 【%d%%】"
 SKEETO_UI(Text_5b90cefa, L"[4] Overall size [%d%%]")
 // L"特感总数只统计六种已生成且存活的普通特感，不含 Tank 和灵魂状态的特感。"
-SKEETO_UI(Text_5bcb188a, L"Counts the six regular living SI classes. Excludes Tanks and ghosts.")
+SKEETO_UI(Text_5bcb188a, L"    Counts the six regular SI classes while alive. Excludes Tanks and ghosts.")
 // L"[2] 胆汁瓶地面倒计时 %s"
 SKEETO_UI(Text_5c2a7d50, L"[2] Bile ground countdown %s")
 // L"等待救援车"
@@ -896,7 +924,7 @@ SKEETO_UI(Text_5cd1df2e, L"[1] Enable vanilla Director HUD %s")
 // L"特感预警 HUD  v%s"
 SKEETO_UI(Text_5d3e771d, L"Special infected alert HUD  v%s")
 // L"[7] 标题颜色 【%s】"
-SKEETO_UI(Text_5d6bc90f, L"[8] Title color [%s]")
+SKEETO_UI(Text_5d6bc90f, L"[9] Title color [%s]")
 // L"显示地面危险区域碰撞箱（火焰/胆汁等）"
 SKEETO_UI(Text_5d989f75, L"Show ground hazard collision boxes (fire/acid, etc.)")
 // L"    方向键全屏挪位置（按住连移，Shift 大步）"
@@ -908,7 +936,7 @@ SKEETO_UI(Text_5e3fab16, L"Teammates revived")
 // L"[7] 强制 Cvar 修改 【进入设置】"
 SKEETO_UI(Text_5e4f927c, L"[6] Force Cvar overrides [Settings]")
 // L"在子页关掉某项后，须关闭菜单该项才会从画面消失"
-SKEETO_UI(Text_5e73194c, L"After disabling an item on a subpage, close the menu to hide it")
+SKEETO_UI(Text_5e73194c, L"HUD previews may appear in settings. Close the menu to see the enabled HUDs.")
 // L"被 Smoker 拉走"
 SKEETO_UI(Text_5e74f3c0, L"Dragged by Smoker")
 // L"[2] 重置静态准星参数（仅当前样式）"
@@ -920,7 +948,6 @@ SKEETO_UI(Text_5f26ffe5, L"Player5")
 // L"原版队友血条会缓存名字：局内修改后需重新进入或加载一次地图才会更新；Skeeto HUD 会立即更新。"
 SKEETO_UI(Text_5f638137, L"Vanilla teammate health bars cache names: rejoin or reload the map to update them. Skeeto HUD updates immediately.")
 // L"此页内容并非屏幕叠加层，是在游戏HUD层绘制的，相比于原版HUD，会有更多的自由性和信息"
-SKEETO_UI(Text_5fcdbe1a, L"Drawn in the game HUD layer, with more flexibility and information than the stock HUD")
 // L"[1] 显示肾上腺素 HUD %s"
 SKEETO_UI(Text_60820404, L"[1] Show adrenaline HUD %s")
 // L"精确调色：skeeto_spotlight_color R G B（例如 235 240 230）"
@@ -1006,7 +1033,7 @@ SKEETO_UI(Text_6935c8f1, L"    Open settings to manage global color filters and 
 // L"其他选项  v%s"
 SKEETO_UI(Text_69680df0, L"About Skeeto  v%s")
 // L"[3] 上下位置 【%s】"
-SKEETO_UI(Text_69a9d1c1, L"[4] Vertical position [%s]")
+SKEETO_UI(Text_69a9d1c1, L"[5] Vertical alignment [%s]")
 // L"服务器默认"
 SKEETO_UI(Text_69c11909, L"Server Default")
 // L"修改人机名字  v%s"
@@ -1282,7 +1309,7 @@ SKEETO_UI(Text_8f48cd1d, L"Blue")
 // L"    特感出生时以独立声道无条件补发一次提示音。"
 SKEETO_UI(Text_8f78b21a, L"    Always plays an extra spawn cue for special infected on a separate sound channel.")
 // L"[1] 强制绑定 Skeeto 菜单到 [ %s"
-SKEETO_UI(Text_8fc84c54, L"[1] Force Skeeto menu binding to [ %s")
+SKEETO_UI(Text_8fc84c54, L"[4] Force Skeeto menu binding to [ %s")
 // L"当前背景加载失败，已自动保留原版主菜单背景。"
 SKEETO_UI(Text_8fca4a0c, L"Background failed to load; the original main menu background has been retained.")
 // L"[1] 显示网络参数 HUD %s"
@@ -1493,7 +1520,7 @@ SKEETO_UI(Text_a76ba54a, L"Match Text")
 // L"[5] 单人也可闲置 %s"
 SKEETO_UI(Text_a77d8b9b, L"[5] Allow going idle when alone %s")
 // L"[9] 文字描边 %s"
-SKEETO_UI(Text_a7bced81, L"[2] Text outline %s")
+SKEETO_UI(Text_a7bced81, L"[3] Text outline %s")
 // L"    若闲置前你没有开手电，闲置期间会把手电亮度压到 0，让人机的手电也看不见，接管后立刻还原。"
 SKEETO_UI(Text_a7d8f567, L"    If your flashlight was off before idle, its brightness is held at 0 during idle to hide the bot's light, then restored on takeover.")
 // L"[2] 简洁模式 %s"
@@ -1705,7 +1732,7 @@ SKEETO_UI(Text_c35c7800, L"Shoot airborne Hunter / Jockey (Skeet)")
 // L"队友胆汁感染标记"
 SKEETO_UI(Text_c3c9f09e, L"Teammate bile mark")
 // L"[2] 左右位置 【%s】"
-SKEETO_UI(Text_c41e4dcc, L"[3] Horizontal position [%s]")
+SKEETO_UI(Text_c41e4dcc, L"[4] Horizontal alignment [%s]")
 // L"    在分辨率自适应之后再缩放"
 SKEETO_UI(Text_c435498d, L"    Applies additional scaling after resolution adjustment.")
 // L"角色色"
@@ -2085,7 +2112,7 @@ SKEETO_UI(Text_e9ec4fe7, L"Off ")
 // L"队友救起自己或解除自己被控时显示约 5 秒。"
 SKEETO_UI(Text_ea164045, L"Shows for about 5 seconds when a teammate revives or frees you.")
 // L"—— 样式 ——"
-SKEETO_UI(Text_ea3973b9, L"-- Style --")
+SKEETO_UI(Text_ea3973b9, L"-- Colors --")
 // Memory HUD / independent datacache cleanup.
 SKEETO_UI(Text_ea5d7dd8, L"    Reads game and Windows data; retains the current font, position and style")
 // L"[5] 复位位置（准星右下方）"
@@ -2189,7 +2216,7 @@ SKEETO_UI(Text_f4ca14f3, L"Improve directional audio  v%s")
 // L"金黄"
 SKEETO_UI(Text_f4e44b7a, L"Gold")
 // L"    方向键挪位置；音效目录 sound\\skeeto\\streak\\*.mp3"
-SKEETO_UI(Text_f52ce0f2, L"    Arrow keys move; sound folder sound\\skeeto\\streak\\*.mp3")
+SKEETO_UI(Text_f52ce0f2, L"    Sound folder sound\\skeeto\\streak\\*.mp3")
 // L"仅本地服生效；关闭后恢复启用前的值。"
 SKEETO_UI(Text_f58e87a6, L"Local servers only; disabling restores prior values.")
 SKEETO_UI(ViewRollSetupTitle, L"View tilt settings  v%s")
@@ -2552,7 +2579,7 @@ SKEETO_UI(TabBoardBindTab, L"[8] TAB single: Skeeto, double: vanilla")
 SKEETO_UI(TabBoardBindVanillaTab, L"[9] TAB single: vanilla, double: Skeeto")
 SKEETO_UI(TabBoardCmdDone, L" [Done]")
 SKEETO_UI(TabBoardDataHint, L"    Kills come from events the client receives, reset every round; kills before you joined are not counted. Ping comes from PlayerResource, bots show BOT. Avatars are requested from Steam and cached, and may appear a moment later the first time.")
-SKEETO_UI(KbListSectionToggle, L"[3] Skeeto section in the key bindings list %s")
+SKEETO_UI(KbListSectionToggle, L"[5] Skeeto section in the key bindings list %s")
 SKEETO_UI(KbListSectionHint, L"    Adds common Skeeto commands (navigation, TAB board, spotlight night vision, hide HUD, ...) to Options > Keyboard/Mouse > Edit Keys, after the L4N section and before the stock entries. Does not modify game files. Takes effect after reopening the options window; turning it off removes it.")
 SKEETO_UI(TabBoardZcSmoker, L"Smoker")
 SKEETO_UI(TabBoardZcBoomer, L"Boomer")
@@ -3162,7 +3189,7 @@ SKEETO_UI(MainUiCareerGames, L"Games played")
 SKEETO_UI(MainUiCareerFinales, L"Finales survived")
 SKEETO_UI(MainUiCareerRevives, L"Teammates revived")
 SKEETO_UI(MainUiCareerProtected, L"Teammates protected")
-SKEETO_UI(MainUiAccentLabel, L"Accent color (cycle presets)")
+SKEETO_UI(MainUiAccentLabel, L"Accent color (pick a swatch or cycle presets)")
 SKEETO_UI(MainUiChangeAccent, L"Change accent color")
 SKEETO_UI(MainUiNativeUnavailable, L"Native entry failed compatibility checks. Use the stock main menu entry.")
 SKEETO_UI(MainUiVolumePageState, L"Page %d / 3    Adjustment step %d%%")
@@ -3170,7 +3197,7 @@ SKEETO_UI(MainUiVolumePageState, L"Page %d / 3    Adjustment step %d%%")
 SKEETO_UI(MainUiTestMaps, L"Quick test maps")
 SKEETO_UI(MainUiRebuildAudio, L"Rebuild audio cache")
 SKEETO_UI(MainUiBackdrop, L"Panel backdrop opacity")
-SKEETO_UI(MainUiBackdropHint, L"0%: text only; adjustment step: 5%.")
+SKEETO_UI(MainUiBackdropHint, L"Only the backdrop changes in steps of 5%. Theme textures stay visible.")
 SKEETO_UI(MainUiTumtara, L"TUMTARA")
 SKEETO_UI(MainUiTumtaraL4d1, L"TUMTARA (L4D1)")
 SKEETO_UI(MainUiRange, L"Gun Range")
@@ -3196,6 +3223,7 @@ SKEETO_UI(MainUiRebuildAudioHint, L"Runs the game audio-cache rebuild; wait for 
 SKEETO_UI(MainUiFavoriteServer, L"Server entry")
 SKEETO_UI(MainUiFavoriteMap, L"Favorite map")
 SKEETO_UI(MainUiEditorTitle, L"Main menu editor")
+SKEETO_UI(MainUiEditorTheme, L"Visual theme")
 SKEETO_UI(MainUiEditorHint, L"Drag to move; bottom-right corner: resize. Arrows: nudge; Ctrl: size; Shift: faster.")
 SKEETO_UI(MainUiEditorActionHint, L"Choose an action; fill its content or add submenu items.")
 SKEETO_UI(MainUiEditorParameter, L"Edit action parameter")
@@ -3430,7 +3458,7 @@ SKEETO_UI(MainUiBackdropFollow, L"Panel color: follow button")
 SKEETO_UI(MainUiBackdropUniform, L"Panel color: uniform")
 SKEETO_UI(MainUiBackdropColor, L"Uniform color: %d %d %d (cycle)")
 
-SKEETO_UI(MainUiFixedSetup, L"[5] Fixed F3/F4/F5 shortcuts %s")
+SKEETO_UI(MainUiFixedSetup, L"[7] Fixed F3/F4/F5 shortcuts %s")
 SKEETO_UI(MainUiFixedOn, L"Fixed F3/F4/F5 shortcuts: ON")
 SKEETO_UI(MainUiFixedOff, L"Fixed F3/F4/F5 shortcuts: OFF")
 
@@ -3548,7 +3576,6 @@ SKEETO_UI(WitchHpHudReset, L"[3] Reset position")
 SKEETO_UI(WitchHpHudPositionHint, L"Arrow keys move this panel; hold Shift to move farther. While enabled it reads survivor checkpoint Witch damage every 250 ms.")
 SKEETO_UI(WitchHpHudPageHint, L"Screen HUD only; does not follow the Witch model. The client has no Witch entity health. Remote play estimates from the official 1000 max minus checkpoint damage. Listen hosts read the real health. Shown when she is hurt.")
 
-SKEETO_UI(CrashGuardHomeNav, L"Left: previous page    Right: next page")
 SKEETO_UI(CrashGuardTitle, L"Crash prevention patches")
 SKEETO_UI(CrashGuardPlatformHint, L"Skeeto integrates some commonly used L4D2 crash patches. If another platform already provides a corresponding feature, please leave that option disabled here.")
 SKEETO_UI(CrashGuardCacheRow, L"[1] Datacache limit [%s]")
@@ -3847,7 +3874,7 @@ SKEETO_UI(FindAboutStability,L"Choose crash-prevention measures and read their a
 SKEETO_UI(FindAboutNecola,L"Control whether Necola loads alongside Skeeto at game startup.")
 SKEETO_UI(FindAboutLocal,L"Adjust local-server gameplay and testing options; these do not affect remote servers.")
 SKEETO_UI(FindAboutCareer,L"View Steam career, weapon and game-mode statistics.")
-SKEETO_UI(FindAboutMenuStyle,L"Adjust the Skeeto numbered menu's font, colors, background and size.")
+SKEETO_UI(FindAboutMenuStyle,L"Choose a menu theme, move the menu or adjust colors, text and key bindings.")
 SKEETO_UI(FindAboutPhilosophy, L"Read about player choice, Skeeto’s core values and our vision for the community.")
 SKEETO_UI(FindAboutHelp,L"View developer and project links, the disclaimer and debugging options.")
 SKEETO_UI(FindAboutPlugins,L"View the plugin platform switch, loaded plugins and their menu entries.")
@@ -4032,9 +4059,9 @@ SKEETO_UI(ScriptParryMeleeSkeet, L"[4] Melee airborne kill %s")
 SKEETO_UI(BloodSplat, L"[8] Hit flesh sound %s")
 SKEETO_UI(BloodSplatHint, L"    Plays a flesh sound on a hit, kill, melee kill, or headshot kill. Hits follow the hit option; kills follow kill feedback. Requires the master sound switch.")
 SKEETO_UI(EscUiTitle, L"Game menu")
-SKEETO_UI(EscUiTitleFont, L"[4] Title font size [%d]")
-SKEETO_UI(EscUiBodyFont, L"[5] Button font size [%d]")
-SKEETO_UI(EscUiEdit, L"[6] Edit ESC layout")
+SKEETO_UI(EscUiTitleFont, L"[6] Title font size [%d]")
+SKEETO_UI(EscUiBodyFont, L"[7] Button font size [%d]")
+SKEETO_UI(EscUiEdit, L"[8] Edit ESC layout")
 SKEETO_UI(EscIoReady, L"Position, size, text and colors are saved independently.")
 SKEETO_UI(EscIoSaving, L"Saving or loading profile...")
 SKEETO_UI(EscIoSaved, L"Current layout saved")
@@ -4083,13 +4110,16 @@ SKEETO_UI(EscEdTitle, L"Drag to move / corner to resize / arrows to nudge")
 SKEETO_UI(EscEdHint, L"Apply saves. ESC keeps this session's draft.")
 SKEETO_UI(EscUiSetupTitle, L"Custom ESC menu UI")
 SKEETO_UI(EscUiEnabled, L"[1] Custom ESC menu %s")
-SKEETO_UI(EscUiAccent, L"[2] Hover border color: %s")
-SKEETO_UI(EscUiBackdrop, L"[3] Background dimming [%d%%]")
-SKEETO_UI(EscUiShow, L"[7] Return to custom ESC menu")
-SKEETO_UI(EscUiUseNative, L"[8] Use native ESC menu this time")
-SKEETO_UI(EscUiCvarRemember, L"[9] Remember session pins across launches %s")
+SKEETO_UI(EscUiTheme, L"[2] Visual theme: %s")
+SKEETO_UI(EscUiClassic, L"Classic")
+SKEETO_UI(EscUiMotion, L"[3] Theme animations (except Classic) %s")
+SKEETO_UI(EscUiAccent, L"[4] Hover border color: %s")
+SKEETO_UI(EscUiBackdrop, L"[5] Background dimming [%d%%]")
+SKEETO_UI(EscUiShow, L"[9] Return to custom ESC menu")
+SKEETO_UI(EscUiUseNative, L"[1] Use native ESC menu this time")
+SKEETO_UI(EscUiCvarRemember, L"[2] Remember session pins across launches %s")
 SKEETO_UI(EscUiCvarRememberHint, L"    Session sliders and skt_cvar keep their last value after you quit and start the game again. A mod-ban server still pauses them. Presets stay separate named snapshots.")
-SKEETO_UI(EscUiCvarClear, L"[1] Clear remembered session pins")
+SKEETO_UI(EscUiCvarClear, L"[3] Clear remembered session pins")
 SKEETO_UI(EscUiSetupHint, L"Press ESC in game. Enter a map to edit the layout. Native settings and confirmations remain available.")
 SKEETO_UI(EscUiResume, L"Resume game")
 SKEETO_UI(EscUiAudio, L"Audio settings")
@@ -4115,8 +4145,8 @@ SKEETO_UI(EscEdFonts, L"Choose font style")
 SKEETO_UI(EscEdSlots, L"Choose profile slot")
 SKEETO_UI(EscEdSliderFields, L"ConVar: name / minimum / maximum / step")
 SKEETO_UI(EscEdClose, L"Close picker")
-SKEETO_UI(EscEdPrevious, L"Previous page")
-SKEETO_UI(EscEdFollowing, L"Next page")
+SKEETO_UI(EscEdPrevious, L"Previous")
+SKEETO_UI(EscEdFollowing, L"Next")
 SKEETO_UI(EscEdHiddenSuffix, L" (hidden)")
 SKEETO_UI(EscEdWhite, L"Default white")
 SKEETO_UI(EscEdAmber, L"Amber")
@@ -4557,7 +4587,7 @@ SKEETO_UI(InteractionBarStyle, L"Progress Bar Style")
 SKEETO_UI(KillStreakHudStyleRow, L"[7] Display Style [%s]")
 SKEETO_UI(SiPresenceCommon, L"COMMON")
 SKEETO_UI(SiPresenceSmoker, L"SMOKER")
-SKEETO_UI(SiPresenceToggleCommon, L"[5] Show common infected count %s")
+SKEETO_UI(SiPresenceToggleCommon, L"[3] Show common infected count %s")
 
 SKEETO_UI(BossPresenceName, L"Tank / Witch count HUD")
 SKEETO_UI(BossPresenceDesc, L"    Show live Tanks on the left and replicated Witches on the right. Toggle each separately.")
@@ -4620,3 +4650,15 @@ SKEETO_UI(ExplosionFlashGas, L"[6] Gas can 【%d%%】")
 SKEETO_UI(SceneSteady, L"[5] Completely Disable Screen Shake %s")
 SKEETO_UI(SceneSteadyHint, L"    Suppress firing, damage, explosion and map shake, plus walking bob. Visual only. Spread and trajectories are unchanged.")
 SKEETO_UI(SceneSteadyMissing, L"[Walking bob only]")
+SKEETO_UI(VesperName, L"VESPER HUD suite")
+SKEETO_UI(VesperMaster, L"Enable VESPER")
+SKEETO_UI(VesperParts, L"VESPER components")
+SKEETO_UI(VesperDesc, L"    Health spans the lunar wings. Squad on the left, weapons and gear at lower right.")
+SKEETO_UI(SodaName, L"SODA HUD suite")
+SKEETO_UI(SodaMaster, L"Enable SODA")
+SKEETO_UI(SodaParts, L"SODA components")
+SKEETO_UI(SodaDesc, L"    Watch the cat and heart meter at upper left. Teammates line up at lower left.")
+SKEETO_UI(RelayName, L"RELAY HUD suite")
+SKEETO_UI(RelayMaster, L"Enable RELAY")
+SKEETO_UI(RelayParts, L"RELAY components")
+SKEETO_UI(RelayDesc, L"    Health, ammunition and gear share the lower console. Squad at upper left.")

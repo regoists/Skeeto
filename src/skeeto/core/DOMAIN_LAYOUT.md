@@ -34,7 +34,9 @@ This is the directory map for `src/skeeto/core/`. For specific owners and entry 
 | `shared/` | Thin cross-domain types and light infrastructure; no feature implementation. |
 | `tab/` | Enhanced TAB board, input, avatar cache, and panel presentation. |
 | `ui_esc/` | Custom ESC menu and editor. |
+| `ui_esc/art/` | ESC menu skin artwork, icons and texture atlas. |
 | `ui_main/` | Main menu, editor, and companion services. |
+| `ui_main/art/` | Custom main menu illustrations, wordmarks, symbols and theme atlas. |
 | `view/` | Viewmodel, TPS aim, first-person body/freecam, and crosshair runtime. |
 
 New features may need a new domain or a different boundary. Keep code with the module that owns its state and cleanup, not whichever directory has similar-looking files. Update this table when a first-level domain or a second-level directory with C++ implementations is added or moved.
@@ -42,7 +44,7 @@ New features may need a new domain or a different boundary. Keep code with the m
 ## HUD suites
 
 - `hud/suites/skeeto_hud_suites.h` is the host-facing lifecycle (`HudSuitesBegin`, `HudSuitesPaint`, `HudSuitesReset` and the takeover queries). `skeeto_hud_suite_ids.h` holds the persisted ids.
-- `common/` owns everything that does not differ by suite: gating and frame state (`skeeto_suite_host.cpp`), data reads and the fixed paint order (`skeeto_suite_paint.cpp`), design-unit drawing (`skeeto_suite_canvas.*`), the atlas cache (`skeeto_suite_atlas.*`) and shared mask painting (`skeeto_suite_glyphs.*`). It does not test for a particular suite.
+- `common/` owns everything that does not differ by suite: gating and frame state (`skeeto_suite_host.cpp`), data reads and the fixed paint order (`skeeto_suite_paint.cpp`), design-unit drawing (`skeeto_suite_canvas.*`), the atlas cache (`skeeto_suite_atlas.*`), shared mask painting (`skeeto_suite_glyphs.*`), reusable plate drawing primitives (`skeeto_suite_plates.h`) and layout widgets (`skeeto_suite_widgets.h`). It does not test for a particular suite.
 - Each suite directory owns its layout, palette, animation and artwork. It fills the `Suite` and `SuiteArt` descriptors declared in `common/`; suite-private atlas ids and per-frame layout state stay inside it.
 
 To add a suite:

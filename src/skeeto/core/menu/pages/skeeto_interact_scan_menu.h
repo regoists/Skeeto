@@ -196,9 +196,11 @@ static constexpr SupplyScanHudMenuItem kSupplyScanHudMenuItems[] = {
 enum class RouteProgressHudMenuAction : unsigned char { Toggle, ResetPosition, Diagnostic, CycleMode, ToggleSound };
 struct RouteProgressHudMenuItem { RouteProgressHudMenuAction action; };
 static constexpr RouteProgressHudMenuItem kRouteProgressHudMenuItems[] = {
-	{RouteProgressHudMenuAction::Toggle}, {RouteProgressHudMenuAction::ResetPosition},
-	{RouteProgressHudMenuAction::Diagnostic}, {RouteProgressHudMenuAction::CycleMode},
+	{RouteProgressHudMenuAction::Toggle},
+	{RouteProgressHudMenuAction::CycleMode},
 	{RouteProgressHudMenuAction::ToggleSound},
+	{RouteProgressHudMenuAction::ResetPosition},
+	{RouteProgressHudMenuAction::Diagnostic},
 };
 
 
@@ -207,10 +209,13 @@ enum class KillStreakHudMenuAction : unsigned char {
 };
 struct KillStreakHudMenuItem { KillStreakHudMenuAction action; };
 static constexpr KillStreakHudMenuItem kKillStreakHudMenuItems[] = {
-	{KillStreakHudMenuAction::Toggle}, {KillStreakHudMenuAction::CycleWindow},
-	{KillStreakHudMenuAction::ToggleSound}, {KillStreakHudMenuAction::CycleSoundFile},
-	{KillStreakHudMenuAction::ResetPosition}, {KillStreakHudMenuAction::AdjustScale},
+	{KillStreakHudMenuAction::Toggle},
+	{KillStreakHudMenuAction::CycleWindow},
+	{KillStreakHudMenuAction::ToggleSound},
+	{KillStreakHudMenuAction::CycleSoundFile},
 	{KillStreakHudMenuAction::CycleStyle},
+	{KillStreakHudMenuAction::AdjustScale},
+	{KillStreakHudMenuAction::ResetPosition},
 };
 
 

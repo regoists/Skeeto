@@ -121,9 +121,11 @@ inline constexpr TankRockNoticeMenuItem kTankRockNoticeMenuItems[] = {
 enum class SiPresenceHudMenuAction : unsigned char { ToggleTotal, ToggleSmoker, AdjustScale, ResetPosition, ToggleCommon };
 struct SiPresenceHudMenuItem { SiPresenceHudMenuAction action; };
 inline constexpr SiPresenceHudMenuItem kSiPresenceHudMenuItems[] = {
-	{SiPresenceHudMenuAction::ToggleTotal}, {SiPresenceHudMenuAction::ToggleSmoker},
-	{SiPresenceHudMenuAction::AdjustScale}, {SiPresenceHudMenuAction::ResetPosition},
+	{SiPresenceHudMenuAction::ToggleTotal},
+	{SiPresenceHudMenuAction::ToggleSmoker},
 	{SiPresenceHudMenuAction::ToggleCommon},
+	{SiPresenceHudMenuAction::AdjustScale},
+	{SiPresenceHudMenuAction::ResetPosition},
 };
 
 enum class TankTargetHudMenuAction : unsigned char { Toggle, AdjustScale, ResetPosition };
@@ -486,53 +488,53 @@ void SiPresenceHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle
 	COLORREF cHint, COLORREF cMuted, COLORREF cHudOff, COLORREF cAdjust) {
 	if (g_menuPage != kMenuPageSiPresenceHud) return;
 	wchar_t buf[192]{};
-		swprintf_s(buf, 192, UiText(UiId::Text_0dfdd98a, L"在场特感与普感数量 HUD  v%s"), SKEETO_VERSION_W);
-		line(10, cTitle, buf);
-		rule();
-		int y = 48;
-		const int lh = MenuDesignLineH();
-		y = SurfWrapDesign(y, cHint, UiText(UiId::Text_5bcb188a, L"特感总数只统计六种已生成且存活的普通特感，不含 Tank 和灵魂状态的特感。"), MenuHintGap());
-		for (int i = MenuRowBegin(kSiPresenceHudMenuItems, g_menuSub); i < MenuRowEnd(kSiPresenceHudMenuItems, g_menuSub); ++i) {
-			const int digit = MenuRowDigit(i);
-			COLORREF rowColor = cText;
-			switch (kSiPresenceHudMenuItems[i].action) {
-			case SiPresenceHudMenuAction::ToggleTotal:
-				swprintf_s(buf, 192, UiText(UiId::Text_3fc5a8a7, L"[1] 显示普通特感总数 %s"), MenuOnOff(g_optSiPresenceTotal));
-				rowColor = MenuToggleRgb(g_optSiPresenceTotal);
-				break;
-			case SiPresenceHudMenuAction::ToggleSmoker:
-				swprintf_s(buf, 192, UiText(UiId::Text_3ad1c6c1, L"[2] 显示在场 Smoker 数量 %s"), MenuOnOff(g_optSiPresenceSmoker));
-				rowColor = MenuToggleRgb(g_optSiPresenceSmoker);
-				break;
-			case SiPresenceHudMenuAction::ToggleCommon:
-				swprintf_s(buf, 192, UiText(UiId::SiPresenceToggleCommon, L"[5] 显示普感数量 %s"), MenuOnOff(g_optSiPresenceCommon));
-				rowColor = MenuToggleRgb(g_optSiPresenceCommon);
-				break;
-			case SiPresenceHudMenuAction::AdjustScale:
-				swprintf_s(buf, 192, UiText(UiId::Text_97b80292, L"[3] 整体 【%d%%】  `-`/`=`  字号 【%d】  Shift+`-`/`=`"),
-					g_siPresenceHudScale, g_siPresenceHudFont);
-				rowColor = MenuShortcutLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
-				break;
-			case SiPresenceHudMenuAction::ResetPosition:
-				wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_96a4811a, L"[4] 复位位置（上中）"), _TRUNCATE);
-				break;
-			default:
-				buf[0] = L'\0';
-				rowColor = cMuted;
-				break;
-			}
-			MenuRenumberItem(buf, _countof(buf), digit);
-			line(y, rowColor, buf);
-			y += lh + (digit <= 2 ? 8 : 12);
-			if (kSiPresenceHudMenuItems[i].action == SiPresenceHudMenuAction::AdjustScale) {
-				line(y, RGB(180, 220, 255), UiText(UiId::Text_5e126387, L"    方向键全屏挪位置（按住连移，Shift 大步）"));
-				y += lh + 12;
-			} else if (kSiPresenceHudMenuItems[i].action == SiPresenceHudMenuAction::ResetPosition) {
-				y = SurfWrapDesign(y, cMuted, UiText(UiId::Text_2d77327e, L"    本地服统计全图存活普感；专服只统计客户端同步到的普感。"), MenuHintGap());
-			}
+	swprintf_s(buf, 192, UiText(UiId::Text_0dfdd98a, L"在场特感与普感数量 HUD  v%s"), SKEETO_VERSION_W);
+	line(10, cTitle, buf);
+	rule();
+	int y = 48;
+	const int lh = MenuDesignLineH();
+	for (int i = MenuRowBegin(kSiPresenceHudMenuItems, g_menuSub); i < MenuRowEnd(kSiPresenceHudMenuItems, g_menuSub); ++i) {
+		const int digit = MenuRowDigit(i);
+		COLORREF rowColor = cText;
+		switch (kSiPresenceHudMenuItems[i].action) {
+		case SiPresenceHudMenuAction::ToggleTotal:
+			swprintf_s(buf, 192, UiText(UiId::Text_3fc5a8a7, L"[1] 显示普通特感总数 %s"), MenuOnOff(g_optSiPresenceTotal));
+			rowColor = MenuToggleRgb(g_optSiPresenceTotal);
+			break;
+		case SiPresenceHudMenuAction::ToggleSmoker:
+			swprintf_s(buf, 192, UiText(UiId::Text_3ad1c6c1, L"[2] 显示在场 Smoker 数量 %s"), MenuOnOff(g_optSiPresenceSmoker));
+			rowColor = MenuToggleRgb(g_optSiPresenceSmoker);
+			break;
+		case SiPresenceHudMenuAction::ToggleCommon:
+			swprintf_s(buf, 192, UiText(UiId::SiPresenceToggleCommon, L"[3] 显示普感数量 %s"), MenuOnOff(g_optSiPresenceCommon));
+			rowColor = MenuToggleRgb(g_optSiPresenceCommon);
+			break;
+		case SiPresenceHudMenuAction::AdjustScale:
+			swprintf_s(buf, 192, UiText(UiId::Text_97b80292, L"[3] 整体 【%d%%】  `-`/`=`  字号 【%d】  Shift+`-`/`=`"),
+				g_siPresenceHudScale, g_siPresenceHudFont);
+			rowColor = MenuShortcutLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
+			break;
+		case SiPresenceHudMenuAction::ResetPosition:
+			wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_96a4811a, L"[4] 复位位置（上中）"), _TRUNCATE);
+			break;
+		default:
+			buf[0] = L'\0';
+			rowColor = cMuted;
+			break;
 		}
-		footer();
-	
+		MenuRenumberItem(buf, _countof(buf), digit);
+		line(y, rowColor, buf);
+		y += lh + 8;
+		if (kSiPresenceHudMenuItems[i].action == SiPresenceHudMenuAction::ToggleTotal) {
+			y = SurfWrapDesign(y-4, cHint, UiText(UiId::Text_5bcb188a, L"    只统计六种存活的普通特感，不含 Tank 和灵魂状态的特感。"), MenuHintGap());
+		} else if (kSiPresenceHudMenuItems[i].action == SiPresenceHudMenuAction::AdjustScale) {
+			line(y, RGB(180, 220, 255), UiText(UiId::Text_5e126387, L"    方向键全屏挪位置（按住连移，Shift 大步）"));
+			y += lh + 12;
+		} else if (kSiPresenceHudMenuItems[i].action == SiPresenceHudMenuAction::ToggleCommon) {
+			y = SurfWrapDesign(y-4, cHint, UiText(UiId::Text_2d77327e, L"    本地服统计全图存活普感；专服只统计客户端同步到的普感。"), MenuHintGap());
+		}
+	}
+	footer();
 }
 
 template <class Line, class Rule, class Footer>

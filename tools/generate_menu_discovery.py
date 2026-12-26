@@ -539,10 +539,6 @@ def build(*, table_targets=None):
                     destination = (target, 0, 0) if target >= 0 else (page, sub, row)
                     table_targets.setdefault(table, []).append((ident, *destination))
                 add(page,sub,row,ident,zh,hint,action,target,True)
-                if table == "kHudSuiteParts" and page_name == "kMenuPageSignalParts":
-                    add(number("kMenuPageKoiParts"),sub,row,ident,zh,hint,action,target,True)
-                    add(number("kMenuPageOrbitParts"),sub,row,ident,zh,hint,action,target,True)
-                    add(number("kMenuPageDeadPrintParts"),sub,row,ident,zh,hint,action,target,True)
     # Native chat and console share one target-filtered source table.
     native = resolve_core_asset('skeeto_nativeui_menu.h').read_text(encoding='utf-8-sig')
     for target,page_name in enumerate(('kMenuPageChatUi','kMenuPageConsoleUi')):

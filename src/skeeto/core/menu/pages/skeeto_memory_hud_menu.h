@@ -15,8 +15,12 @@
 enum class MemoryHudMenuAction : unsigned char { Toggle, AdjustScale, ResetPosition, CycleStyle, CycleInfo, ToggleTexture };
 struct MemoryHudMenuItem { MemoryHudMenuAction action; };
 inline constexpr MemoryHudMenuItem kMemoryHudMenuItems[] = {
-	{MemoryHudMenuAction::Toggle}, {MemoryHudMenuAction::AdjustScale}, {MemoryHudMenuAction::ResetPosition},
-	{MemoryHudMenuAction::CycleStyle}, {MemoryHudMenuAction::CycleInfo}, {MemoryHudMenuAction::ToggleTexture},
+	{MemoryHudMenuAction::Toggle},
+	{MemoryHudMenuAction::CycleInfo},
+	{MemoryHudMenuAction::CycleStyle},
+	{MemoryHudMenuAction::ToggleTexture},
+	{MemoryHudMenuAction::AdjustScale},
+	{MemoryHudMenuAction::ResetPosition},
 };
 
 template <class Line, class Rule, class Footer>

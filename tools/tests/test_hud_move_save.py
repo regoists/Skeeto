@@ -61,6 +61,7 @@ struct Placement { int& offsetX; int& offsetY; };
 struct Item { Placement placement; };
 static Item overlayItem{{overlayX, overlayY}};
 static const Item* OverlayHudRootMenuItemForPage(int page) { return page == kMenuPageOverlayAmmo ? &overlayItem : nullptr; }
+static bool MenuMovePanelBy(int dx, int dy) { overlayX += dx; overlayY += dy; return true; }
 static bool ChapStatsScoreHudNudgeScreen(int, int) { return false; }
 static void ElimNudgeScreen(int, int) {}
 #define STUB(name) static void name(int, int) {}
@@ -146,6 +147,7 @@ int main() {
     HoldOneSecond(kMenuPageSiWarningHud, &g_siWarnOffX);
     HoldOneSecond(kMenuPageTongueCutHud, &g_tongueCutOffX);
     HoldOneSecond(kMenuPageOverlayAmmo, &overlayX);
+    HoldOneSecond(kMenuPageMenuStyle, &overlayX);
 
     // A second move before the deadline still ends as one save.
     g_siWarnOffX = 10; now = 1000; saves = 0;

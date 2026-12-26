@@ -26,7 +26,7 @@ static constexpr MenuDiscoverySummary kMenuDiscoverySummaries[] = {
     {kMenuPageNecolaStartup,{UiId::FindAboutNecola,L"控制游戏启动时是否联动加载 Necola。"}},
     {kMenuPageLocalListen,{UiId::FindAboutLocal,L"调整本地服务器玩法与测试功能；不作用于远端服务器。"}},
     {kMenuPageCareerArchive,{UiId::FindAboutCareer,L"查看 Steam 生涯统计、武器和模式等数据。"}},
-    {kMenuPageMenuStyle,{UiId::FindAboutMenuStyle,L"调整 Skeeto 数字菜单的字体、配色、背景和尺寸。"}},
+    {kMenuPageMenuStyle,{UiId::FindAboutMenuStyle,L"切换菜单主题，调整大小、位置、配色、文字与按键。"}},
     {kMenuPageHelpDebug,{UiId::FindAboutHelp,L"查看开发者、项目链接、免责说明和调试选项。"}},
     {kMenuPagePluginPlatform,{UiId::FindAboutPlugins,L"查看插件平台开关、已加载插件和插件菜单入口。"}},
     {kMenuPageChatUi,{UiId::FindAboutChat,L"调整聊天文字、背景、位置与消息停留时间。"}},

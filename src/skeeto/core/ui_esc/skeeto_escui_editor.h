@@ -1,6 +1,6 @@
 #pragma once
 
-enum class EscUiSetupAction { Enabled,Accent,Backdrop,TitleFont,BodyFont,Edit,Show,Native,Remember,Clear };
+enum class EscUiSetupAction { Enabled,Motion,Theme,Accent,Backdrop,TitleFont,BodyFont,Edit,Show,Native,Remember,Clear };
 
 struct EscUiAppearance {
     int accent;
@@ -13,7 +13,7 @@ bool EscUiEnabled();
 void EscUiLoadEnabled(bool enabled);
 void EscUiSetServerMax(int maxPlayers);
 EscUiAppearance EscUiSetupAppearance();
-void EscUiApplySetup(EscUiSetupAction action);
+void EscUiApplySetup(EscUiSetupAction action, int value);
 const wchar_t* EscUiAccentLabel(int preset);
 const wchar_t* EscUiStatusText();
 const wchar_t* EscUiConfigDirectory();

@@ -86,6 +86,7 @@ COLORREF threatColor(int mark, int value);
 COLORREF phaseColor(int phase);
 void killCaptions(const wchar_t* (&captions)[5]);
 int feedWidth(const SurfOwnedHudFont& font,const wchar_t* text,int limit);
+void centeredTelemetry(const wchar_t* text,COLORREF color,int& line);
 void feedWeapon(const KillFeedEntry& row,int cx,int cy,int width);
 void toastFace(const Announcement& a, int x);
 

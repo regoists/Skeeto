@@ -24,12 +24,11 @@ inline constexpr NetGraphHudMenuItem kNetGraphHudMenuItems[] = {
 		L"    开启时隐藏原版 net_graph；关闭后恢复开启前的档位", NetGraphHudMenuAction::Toggle},
 	{UiId::NetGraphHudDetailToggle, L"[2] 信息显示 【%s】", UiId::NetGraphHudDetailHint,
 		L"    简洁：FPS / Ping / Lerp、SV Tick / CL Tick、Loss / Choke。完整：再加 IN/OUT 流量；SV 为服务器帧率，VAR 为帧时间抖动（msec）。", NetGraphHudMenuAction::CycleDetail},
-	{UiId::Text_21a3e2e2, L"[3] 整体 【%d%%】  `-`/`=`  字号 【%d】  Shift+`-`/`=`", UiId::Text_5e126387,
-		L"    方向键全屏挪位置（按住连移，Shift 大步）", NetGraphHudMenuAction::AdjustScale},
-	{UiId::Text_7fee52ab, L"[4] 复位位置（左上）", UiId::Text_1f1a80bd,
-		L"    SERVER / CLIENT 对应原版 net_graph 的实际收包与发包频率", NetGraphHudMenuAction::ResetPosition},
 	{UiId::MateAlertStyle, L"[2] 显示样式 【%s】", UiId::NetGraphHudTextureHint,
 		L"    未安装新素材包时使用游戏内绘制", NetGraphHudMenuAction::ToggleTexture},
+	{UiId::Text_21a3e2e2, L"[3] 整体 【%d%%】  `-`/`=`  字号 【%d】  Shift+`-`/`=`", UiId::Text_5e126387,
+		L"    方向键全屏挪位置（按住连移，Shift 大步）", NetGraphHudMenuAction::AdjustScale},
+	{UiId::Text_7fee52ab, L"[4] 复位位置（左上）", UiId::NavItem0, L"", NetGraphHudMenuAction::ResetPosition},
 };
 
 inline const wchar_t* NetGraphHudDetailLabel() {
@@ -90,9 +89,10 @@ void NetGraphHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, 
 		if (item.action == NetGraphHudMenuAction::AdjustScale) {
 			line(y, RGB(180, 220, 255), hint);
 			y += lh + 10;
-		} else {
-			const int inset = item.action == NetGraphHudMenuAction::ResetPosition ? 0 : 4;
-			y = SurfWrapDesign(y - inset, cMuted, hint, MenuHintGap());
+		} else if (*hint) {
+			y = SurfWrapDesign(y - 4, cMuted, hint, MenuHintGap());
+			if (item.action == NetGraphHudMenuAction::CycleDetail)
+				y = SurfWrapDesign(y, cMuted, UiText(UiId::Text_1f1a80bd, L"    SERVER / CLIENT 对应原版 net_graph 的实际收包与发包频率"), MenuHintGap());
 		}
 	}
 	footer();

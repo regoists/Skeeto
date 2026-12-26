@@ -9,14 +9,17 @@ bool MainUiSetupMenuKey(int digit) {
 		MenuNavigate(kMenuPageGameUi);
 		return true;
 	}
-	if (digit >= 1 && digit <= MainUiSetupItemCount()) {
-	const MainUiSetupItem& item = kMainUiSetupItems[digit - 1];
-	switch (item.action) {
+	const auto* item = MenuRowAt(kMainUiSetupItems, g_menuSub, digit);
+	if (!item) return true;
+	switch (item->action) {
 	case MainUiSetupAction::ToggleEnabled:
 		MainUiSetEnabled(!g_optMainMenuUi);
 		break;
-	case MainUiSetupAction::CycleAccent:
-		g_mainUiAccent = (g_mainUiAccent + 1) % 6;
+	case MainUiSetupAction::Theme:
+	case MainUiSetupAction::Accent:
+		return MenuSelectChoice(digit);
+	case MainUiSetupAction::ToggleMotion:
+		MainUiToggleMotion();
 		MainUiSettingsChanged();
 		break;
 	case MainUiSetupAction::ShowHome:
@@ -37,7 +40,23 @@ bool MainUiSetupMenuKey(int digit) {
 		g_mainUiHotkeySeed = true;
 		MainUiSettingsChanged();
 		break;
-		}
 	}
+	return true;
+}
+
+bool MainUiSetupMenuAdjust(int dir) {
+	const auto* item = MenuRowAt(kMainUiSetupItems, g_menuSub, MenuChoiceDigit());
+	if (!item) return false;
+	switch (item->action) {
+	case MainUiSetupAction::Theme:
+		MainUiSetTheme(MenuCycleWrap(MainUiTheme(), 0, kMainUiThemeCount - 1, dir));
+		break;
+	case MainUiSetupAction::Accent:
+		g_mainUiAccent = MenuCycleWrap(g_mainUiAccent, 0, kMainUiAccentCount - 1, dir);
+		break;
+	default:
+		return false;
+	}
+	MainUiSettingsChanged();
 	return true;
 }

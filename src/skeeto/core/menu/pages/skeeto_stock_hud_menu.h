@@ -190,9 +190,10 @@ for (int i = MenuRowBegin(kKillStreakHudMenuItems, g_menuSub); i < MenuRowEnd(kK
 			g_killStreakHudFontTitle, g_killStreakHudFontCount);
 		line(y, cAdjust, buf);
 		y += lh + 8;
-	} else if (kKillStreakHudMenuItems[i].action == KillStreakHudMenuAction::ResetPosition) {
-		line(y, RGB(180, 220, 255), UiText(UiId::Text_f52ce0f2, L"    方向键挪位置；音效目录 sound\\skeeto\\streak\\*.mp3"));
-		y += lh + 8;
+		y = SurfWrapDesign(y, cHint, UiText(UiId::Text_5e126387, L"    方向键全屏挪位置（按住连移，Shift 大步）"), MenuHintGap());
+	} else if (kKillStreakHudMenuItems[i].action == KillStreakHudMenuAction::CycleSoundFile) {
+		y = SurfWrapDesign(y, cMuted, UiText(UiId::Text_f52ce0f2, L"    音效目录 sound\\skeeto\\streak\\*.mp3"), MenuHintGap());
+	} else if (kKillStreakHudMenuItems[i].action == KillStreakHudMenuAction::CycleWindow) {
 		y = SurfWrapDesign(y, cMuted, UiText(UiId::Text_66b1aad3, L"    「无」表示不按时间中断连杀；HUD 与音效均默认关闭"), MenuHintGap());
 	}
 }

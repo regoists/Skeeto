@@ -1,0 +1,20 @@
+#pragma once
+#include "ui_esc/art/skeeto_esc_art.h"
+
+namespace skesc::art {
+struct Tile { int x, y, w, h; };
+struct Theme {
+    void (*paint)(Gdiplus::Graphics&,Part);
+    COLORREF ink, accent, shade, activeInk, danger, numeral;
+    float slant, weight, rightExtent;
+};
+struct Atlas {
+    int id, width, height;
+    const Theme* theme;
+    Tile ceiling, key, alert;
+    Tile parts[int(Part::Count)], icons[43], numbers[13];
+    Tile part(Part p) const { return parts[int(p)]; }
+};
+
+const Atlas* Acquire(int theme, float scale);
+}

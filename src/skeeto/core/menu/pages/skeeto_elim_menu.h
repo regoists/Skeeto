@@ -37,12 +37,16 @@ static_assert(_countof(kElimLinesMenuItems) == kElimLineCount, "one row per HUD 
 enum class InstrumentHudMenuAction : unsigned char { Toggle, AdjustScale, ResetPosition, ToggleTexture };
 struct InstrumentHudMenuItem { InstrumentHudMenuAction action; };
 inline constexpr InstrumentHudMenuItem kSpeedMenuItems[] = {
-	{InstrumentHudMenuAction::Toggle}, {InstrumentHudMenuAction::AdjustScale}, {InstrumentHudMenuAction::ResetPosition},
+	{InstrumentHudMenuAction::Toggle},
 	{InstrumentHudMenuAction::ToggleTexture},
+	{InstrumentHudMenuAction::AdjustScale},
+	{InstrumentHudMenuAction::ResetPosition},
 };
 inline constexpr InstrumentHudMenuItem kRoundTimerMenuItems[] = {
-	{InstrumentHudMenuAction::Toggle}, {InstrumentHudMenuAction::AdjustScale}, {InstrumentHudMenuAction::ResetPosition},
+	{InstrumentHudMenuAction::Toggle},
 	{InstrumentHudMenuAction::ToggleTexture},
+	{InstrumentHudMenuAction::AdjustScale},
+	{InstrumentHudMenuAction::ResetPosition},
 };
 
 const wchar_t* ElimHudMenuModeLabel();

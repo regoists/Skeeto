@@ -29,12 +29,15 @@ Keep existing explicit reset shortcuts distinct. The volume mixer resets an alre
 - Use `UiText` or `UiTextEntry` with the Chinese fallback and matching English in `shared/skeeto_ui_en.inc`. Match placeholder types and order. Remove unused entries. `NavItem0` is the intentional blank. For SkeetoScript descriptions ending in `，即 <name>`, translate the name only and retain the number, marker and state.
 - Free Mix keeps a four-channel summary over a plain numbered list, a red up/down category hint first and V for explicit preview or audition. Icon, audio, volume and throw controls belong to the Hit Feedback parent.
 
+The numbered menu shell owns its appearance. SONAR is the default when no theme is saved. Keep the theme picker first, followed by layout and palette settings. The second page groups language, typography and key bindings. Preserve explicit selections, including Classic. Keep content and actions in the same page painters for Classic and themed rendering. Add artwork under `menu/shell/art/` and compose it in `MenuChrome`. The atlas is shared across pages and replaced on a theme, UI scale or resource change. Rasterize button icons at their display size because the procedural Surface texture uses point sampling. Keep real text, shortcuts and wrap measurements live. The standalone philosophy poster keeps its own artwork.
+
 ### Paging, movement and focus
 
 | State | Arrow keys | Exit |
 | --- | --- | --- |
 | Single-page movable HUD | Move the HUD | Back or close |
 | Multi-page HUD, browsing | Left/Right only turn pages | Select the localized position editor |
+| Menu appearance, free positioning | Move the panel by one screen pixel, or ten with Shift. This is independent of the HUD step. | `0` or the same digit finishes. Changing alignment on page one resets only that axis. |
 | Position editor | Move only, with paging hints suppressed | `0` leaves editing on the same subpage before another Back can return to search or the parent |
 | Free Mix picker | Its own category and asset navigation | Follow the picker controls |
 

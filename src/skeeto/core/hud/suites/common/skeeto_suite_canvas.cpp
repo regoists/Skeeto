@@ -243,6 +243,18 @@ int feedWidth(const SurfOwnedHudFont& font,const wchar_t* text,int limit) {
 	return (std::min)(limit,int(SurfTextWFont(font.handle,text)/ui.scale)+4);
 }
 
+// Memory and network share one centered footer in the suites using this layout.
+void centeredTelemetry(const wchar_t* text,COLORREF color,int& line) {
+	const int center=ui.w/2;
+	if (line==ui.h-ui.suite->telemetryInset) {
+		const int extra=HudSuitePartEnabled(HudPartMemory) && HudSuitePartEnabled(HudPartNetwork) ? 21 : 0;
+		soft(Glow,center-287,line-27-extra,574,54+extra,Ink,205);
+	}
+	const int w=(std::min)(392,int(SurfTextWFont(ui.micro.handle,text)/ui.scale)+2);
+	label(ui.micro,center-w/2,line,w,text,color);
+	line-=21;
+}
+
 void feedWeapon(const KillFeedEntry& row,int cx,int cy,int width) {
 	if (row.weapon) icon(cx-width/2,cy-14,width,28,row.weapon,row.melee);
 	else stamp(Chevron,cx-14,cy-14,Paper);

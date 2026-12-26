@@ -16,6 +16,9 @@ constexpr SuiteKeys kSuiteKeys[] = {
 	{HudSuite::DeadPrint,"hud_dead_print",false},
 	{HudSuite::Orbit,"hud_orbit",false},
 	{HudSuite::Koi,"hud_koi",false},
+	{HudSuite::Vesper,"hud_vesper",false},
+	{HudSuite::Soda,"hud_soda",false},
+	{HudSuite::Relay,"hud_relay",false},
 };
 static_assert(_countof(kSuiteKeys) == int(HudSuite::Count)-1);
 }

@@ -33,6 +33,7 @@ PRELUDE = r"""
 #define NOMINMAX
 #include <Windows.h>
 #include <cstdint>
+#include <cassert>
 #include "shared/skeeto_animation_clock.h"
 static DWORD g_clock=100000;
 static std::uint32_t FakeAnimationMs() { return g_clock; }
@@ -46,11 +47,7 @@ FIXTURE = r"""
 #include <string>
 #include <vector>
 
-const wchar_t* const g_uiEnglishText[] = {
-#define SKEETO_UI(key, value) value,
-#include "shared/skeeto_ui_en.inc"
-#undef SKEETO_UI
-};
+#include "shared/skeeto_ui_text.cpp"
 
 // ---- recording ------------------------------------------------------------
 static std::vector<std::string> g_atlasLines;
@@ -195,6 +192,14 @@ static void Step(const char* label) {
     const bool begun=SKEETO_SUITE_BEGIN();
     Rec("begin %d",int(begun));
     if (begun) SKEETO_SUITE_PAINT();
+    // A missing atlas must never become an accepted blank golden stream.
+    if (!strcmp(label,"base") || !strcmp(label,"idle bot") || !strcmp(label,"switch")) {
+        assert(begun && SKEETO_SUITE_STOCK() && SKEETO_SUITE_WEAPON());
+    } else if (!strcmp(label,"death camera")) {
+        assert(begun && SKEETO_SUITE_STOCK() && !SKEETO_SUITE_WEAPON());
+    } else if (!strcmp(label,"idle without bot") || !strcmp(label,"off") || !strcmp(label,"hidden")) {
+        assert(!begun && !SKEETO_SUITE_STOCK() && !SKEETO_SUITE_WEAPON());
+    }
     Rec("replacing %d weapon %d feed %d wanted %d",int(SKEETO_SUITE_STOCK()),int(SKEETO_SUITE_WEAPON()),
         int(SKEETO_SUITE_FEED()),int(SKEETO_SUITE_WANTED()));
 }
@@ -347,8 +352,10 @@ static void States(HudSuite suite) {
     g_surf=&epoch; Step("new surface"); g_surf=&surfaceTag; Step("old surface");
 }
 
-static const HudSuite kSuites[]={HudSuite::Signal,HudSuite::DeadPrint,HudSuite::Orbit,HudSuite::Koi};
-static const char* kNames[]={"signal","dead_print","orbit","koi"};
+static const HudSuite kSuites[]={HudSuite::Signal,HudSuite::DeadPrint,HudSuite::Orbit,HudSuite::Koi,
+    HudSuite::Vesper,HudSuite::Soda,HudSuite::Relay};
+static const char* kNames[]={"signal","dead_print","orbit","koi","vesper","soda","relay"};
+static_assert(_countof(kSuites)==_countof(kNames) && _countof(kSuites)+1==int(HudSuite::Count));
 
 int main(int argc,char** argv) {
     const std::string capture=argc>2 ? argv[2] : "";
@@ -364,31 +371,38 @@ int main(int argc,char** argv) {
         if (g_full) { fclose(g_full); g_full=nullptr; }
         printf("%s %016llx\n",name.c_str(),g_hash);
     };
-    for (int i=0;i<4;++i) for (const auto& size : sizes) {
-        width=size[0]; height=size[1];
-        cell(std::string(kNames[i])+"_"+std::to_string(width)+"x"+std::to_string(height),[&]{ States(kSuites[i]); });
-    }
-    // Every baked size the clamp allows, including both texture widths.
-    for (int i=0;i<4;++i) cell(std::string(kNames[i])+"_scales",[&]{
-        for (int step=14;step<=92;++step) {
-            const float scale=step*.025f;
-            width=int(1500*scale+.5f); height=int(1024*scale+.5f);
-            Reset(); Defaults(kSuites[i]); g_hudSuite=kSuites[i];
-            ++epoch; Step("scale");
+    // Keep the first four suites on their original animation timeline. The
+    // second switch pass also crosses between legacy and new suites.
+    auto series=[&](int first,int end,const char* switchCell) {
+        for (int i=first;i<end;++i) for (const auto& size : sizes) {
+            width=size[0]; height=size[1];
+            cell(std::string(kNames[i])+"_"+std::to_string(width)+"x"+std::to_string(height),[&]{ States(kSuites[i]); });
         }
-    });
-    // Live switching between suites without a map change.
-    cell("switching",[&]{
-        width=1920; height=1080;
-        Reset();
-        for (int round=0;round<3;++round) for (auto suite : kSuites) {
-            Defaults(suite); g_hudSuite=suite;
-            Rec("before begin %d %d",int(SKEETO_SUITE_STOCK()),int(SKEETO_SUITE_WEAPON()));
-            Step("switch");
-            feedAge+=70; Step("switch again");
-        }
-        g_hudSuite=HudSuite::Off; Step("off");
-    });
+        // Every baked size the clamp allows, including both texture widths.
+        for (int i=first;i<end;++i) cell(std::string(kNames[i])+"_scales",[&]{
+            for (int step=14;step<=92;++step) {
+                const float scale=step*.025f;
+                width=int(1500*scale+.5f); height=int(1024*scale+.5f);
+                Reset(); Defaults(kSuites[i]); g_hudSuite=kSuites[i];
+                ++epoch; Step("scale");
+            }
+        });
+        // Live switching between suites without a map change.
+        cell(switchCell,[&]{
+            width=1920; height=1080;
+            Reset();
+            for (int round=0;round<3;++round) for (int i=0;i<end;++i) {
+                const auto suite=kSuites[i];
+                Defaults(suite); g_hudSuite=suite;
+                Rec("before begin %d %d",int(SKEETO_SUITE_STOCK()),int(SKEETO_SUITE_WEAPON()));
+                Step("switch");
+                feedAge+=70; Step("switch again");
+            }
+            g_hudSuite=HudSuite::Off; Step("off");
+        });
+    };
+    series(0,4,"switching");
+    series(4,_countof(kSuites),"switching_all");
     Gdiplus::GdiplusShutdown(token);
     if (!capture.empty()) {
         FILE* f=nullptr;

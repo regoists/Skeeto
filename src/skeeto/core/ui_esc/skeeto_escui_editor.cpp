@@ -1,4 +1,7 @@
 #include "ui_esc/skeeto_escui_editor.h"
+#include "ui_esc/skeeto_esc_skin.h"
+#include "ui_esc/skeeto_esc_type.h"
+#include "settings/skeeto_escmenu_settings.h"
 #include "ui_esc/skeeto_escui_platform.h"
 #include "ui_esc/skeeto_escui_io.h"
 #include "ui_esc/skeeto_escui_geometry.h"
@@ -28,7 +31,6 @@ void EscUiSetServerMax(int maxPlayers){g_escUiServerMax.store(maxPlayers,std::me
 static void EscUiExtrasPump();
 static void EscUiExtrasClose();
 static void EscUiSelectOne(int index);
-static bool EscUiEnsureFonts(const skesc::Layout& l,float scale,float uiScale);
 static void EscUiNavigate(const skesc::Layout& l,bool home);
 
 static unsigned int g_escUiHome=0,g_escUiParent=0;
@@ -76,8 +78,7 @@ static int g_escUiFlyout=-1,g_escUiFlyoutPage=0;
 static wchar_t g_escUiCvarFields[4][64]{};
 static int g_escUiDragX=0,g_escUiDragY=0;
 static bool g_escUiResize=false,g_escUiConfirmProfile=false,g_escUiConfirmCurrent=false;
-static unsigned long g_escUiFonts[3]{};static int g_escUiFontPx[3]{},g_escUiFontEpoch=0;
-static bool g_escUiFontTried[3]{},g_escUiFontValid[3]{};
+static skesc::Typography g_escType;
 const wchar_t* EscUiConfigDirectory(){return g_escUiDirectory;}
 EscUiAppearance EscUiSetupAppearance(){
     return {g_escUiLayout.accent,g_escUiLayout.backdrop,g_escUiLayout.titlePx,g_escUiLayout.bodyPx};
@@ -393,23 +394,6 @@ static const wchar_t* EscUiBackgroundLabel(int color){
     if(color==1)return UiText(UiId::EscEdBgFollow,L"跟随文字颜色");
     return EscUiColorLabel(color-2);
 }
-static bool EscUiEnsureFonts(const skesc::Layout& l,float scale,float uiScale){
-    if(SurfUiFontsHeld())return false;
-    const int sizes[]={l.bodyPx,l.titlePx,22};bool ok=true;
-    for(int i=0;i<3;++i){int px=std::max(12,std::min(192,(int)(sizes[i]*(i==2?uiScale:scale)+.5f)));px=(px+1)&~1;
-        if(g_escUiFontEpoch!=SurfUiFontEpoch()||px!=g_escUiFontPx[i]){
-            if(!g_escUiFontTried[i]){
-                g_escUiFontTried[i]=true;g_escUiFonts[i]=SurfCreateEscMenuFont(px,i==1?700:500);
-                g_escUiFontValid[i]=g_escUiFonts[i]!=0;
-            }else{
-                g_escUiFontValid[i]=SurfResizeEscMenuFont(g_escUiFonts[i],px,i==1?700:500);
-            }
-            g_escUiFontPx[i]=px;g_escUiTextDirty=true;
-        }
-        ok=ok&&g_escUiFontValid[i];
-    }
-    g_escUiFontEpoch=SurfUiFontEpoch();return ok;
-}
 static const wchar_t* EscUiLabel(const skesc::Item& b,wchar_t (&out)[128]){
     const bool en=g_uiEnglish.load(std::memory_order_relaxed);
     const char* text=en&&b.en[0]?b.en:b.zh;
@@ -437,7 +421,7 @@ static int EscUiButtonState(const skesc::Item& b){
 }
 static void EscUiText(int index,const skesc::Item& b,int x,int y,int width,COLORREF color,bool dirty){
     struct Cache{wchar_t text[128];int width,state;unsigned long font;};static Cache cache[skesc::kMaxItems]{};
-    auto& c=cache[index];const unsigned long font=g_escUiFonts[b.font];int state=g_escUiEditing?-1:EscUiButtonState(b);
+    auto& c=cache[index];const unsigned long font=g_escType.fonts[b.font];int state=g_escUiEditing?-1:EscUiButtonState(b);
     if(dirty||c.width!=width||c.font!=font||c.state!=state){
         wchar_t converted[128]{},raw[128]{},suffix[32]{};wcsncpy_s(raw,EscUiLabel(b,converted),_TRUNCATE);
         if(state>=0){const UiTextEntry states[]={{UiId::EscStateShown,L"显示"},{UiId::EscStateHidden,L"隐藏"},{UiId::EscStateRunning,L"未暂停"},{UiId::EscStatePaused,L"已暂停"},{UiId::EscStateShownPaused,L"显示 / 已暂停"},{UiId::EscStateHiddenPaused,L"隐藏 / 已暂停"}};
@@ -453,24 +437,6 @@ static void EscUiText(int index,const skesc::Item& b,int x,int y,int width,COLOR
     }
     SurfTextAt(font,x,y,color,c.text);
 }
-// Property strings have fixed cache slots. Measure only after text/font/width
-// changes, including language changes; long English never escapes the panel.
-static void EscUiUiText(int slot,int x,int y,int width,COLORREF color,const wchar_t* source,int fontIndex=2){
-    struct Fit{wchar_t source[192],text[192];int width,px,epoch;unsigned long font;};static Fit cache[112+skesc::kMaxItems]{};
-    auto& c=cache[slot];unsigned long font=g_escUiFonts[fontIndex];
-    if(c.width!=width||c.font!=font||c.px!=g_escUiFontPx[fontIndex]||c.epoch!=SurfUiFontEpoch()||wcscmp(c.source,source)){
-        wcsncpy_s(c.source,source,_TRUNCATE);wcscpy_s(c.text,c.source);
-        if(SurfTextWFont(font,c.text)>width){
-            int lo=0,hi=std::min(188,(int)wcslen(c.source));
-            while(lo<hi){int mid=(lo+hi+1)/2;wmemcpy(c.text,c.source,mid);wcscpy_s(c.text+mid,192-mid,L"...");
-                if(SurfTextWFont(font,c.text)<=width)lo=mid;else hi=mid-1;}
-            wmemcpy(c.text,c.source,lo);wcscpy_s(c.text+lo,192-lo,L"...");if(SurfTextWFont(font,c.text)>width)c.text[0]=0;
-        }
-        c.width=width;c.font=font;c.px=g_escUiFontPx[fontIndex];c.epoch=SurfUiFontEpoch();
-    }
-    SurfTextAt(font,x,y,color,c.text);
-}
-
 #include "ui_esc/skeeto_escui_extras.h"
 
 // Only displayed live sliders sample Cvars, <=4Hz each. Parsing occurs after
@@ -708,12 +674,13 @@ void EscUiAfterPaint(int mode){
     if(!EscUiNativeHomeReady()){EscUiSuspendInput();return;}
     SurfDrawingLease drawing;if(!drawing.ready)return;
     auto& l=g_escUiEditing?g_escUiDraft:g_escUiLayout;
+    const int theme=EscUiTheme();
     const float scale=std::fmin(g_escUiWidth/1920.f,g_escUiHeight/1080.f);
     const float canvas=g_escUiEditing?scale*.64f:scale;
     auto U=[=](int x){return(int)(x*scale+.5f);};auto C=[=](int x){return(int)(x*canvas+.5f);};
     const int ox=(g_escUiWidth-U(1920))/2,oy=(g_escUiHeight-U(1080))/2;
     const int cx=ox,cy=oy+(U(1080)-C(1080))/2;
-    if(!EscUiEnsureFonts(l,canvas,scale)){EscUiRestore();g_escUiGate="font-unavailable";return;}
+    if(!g_escType.Ensure(l,canvas,scale,g_escUiTextDirty)){EscUiRestore();g_escUiGate="font-unavailable";return;}
     static bool english=false;bool language=g_uiEnglish.load(std::memory_order_relaxed);
     if(language!=english){english=language;g_escUiTextDirty=true;}
     if(g_escUiEditing)EscUiTakeEditorText();
@@ -763,7 +730,13 @@ void EscUiAfterPaint(int mode){
             if(kEscUiEditItems[i].action==EscUiEditAction::Opacity){button(1536,y,240,30,910);button(1790,y,110,30,911);}
             else button(1300,y,600,30,300+i);
         }}
-        else button(1548,32,340,40,900);
+        else {
+            button(1548,32,340,40,900);
+            if(theme&&!g_escUiExtraPanel&&g_escUiFlyout<0&&skesc::skin::ResumeFits(l)){
+                const auto& r=skesc::skin::resumeBox;
+                button(r.x,r.y,r.w,r.h,901);
+            }
+        }
         if(g_escUiFlyout>=0){
             canvasButton(1416,96,224,44,902);canvasButton(1664,96,224,44,903);
             if(pages>1){canvasButton(1416,960,176,44,904);canvasButton(1712,960,176,44,905);}
@@ -856,6 +829,7 @@ void EscUiAfterPaint(int mode){
         else if(!mouseMode&&g_escUiFocus!=oldFocus)EscUiSound(false);
     }
     lastHover=hit;
+    const bool opening=g_escUiSeed;
     memcpy(g_escUiKeys,down,sizeof(down));g_escUiSeed=false;
     if(action>=0){
         if(!g_escUiEditing&&action>=2100&&action<=2111){EscUiPresetAction(action);return;}
@@ -876,6 +850,7 @@ void EscUiAfterPaint(int mode){
             return;
         }
         else if(action==900)EscUiBeginEditor();
+        else if(action==901){EscUiActivate(1);return;}
         else if(l.items[action].action==skesc::kCvarPresets){g_escUiExtraPanel=1;g_escUiFlyout=-1;g_escUiFlyoutPage=0;return;}
         else if(l.items[action].action==skesc::kServerInfo){const char* field=l.items[action].parameter;
             if(!field[0]||!strcmp(field,"all")||!strcmp(field,"address"))EscUiCopyServer();}
@@ -895,57 +870,58 @@ void EscUiAfterPaint(int mode){
     }
     SurfFillFlush();SurfDrawColorInvalidate();
     if(l.backdrop){SurfColor(0,0,0,l.backdrop*255/100);SurfFill(0,0,g_escUiWidth,g_escUiHeight);}
-    auto drawItem=[&](int i,bool interactive){const auto& b=l.items[i];int x=cx+C(b.x),y=cy+C(b.y),w=C(b.w),h=C(b.h);
-        bool selected=interactive&&(g_escUiEditing?i==g_escUiSelected:mouseMode?hit==i:g_escUiFocus==i);
-        const bool slider=skesc::IsSlider(b.action);const bool muted=slider&&!g_escUiEditing&&!g_escUiSliders[i].writable;
+    const int focused=mouseMode?hit:g_escUiFocus;
+    const bool themed=skesc::skin::Begin(theme,canvas,{cx,cy,C(1920),C(1080)},g_escUiEditing,
+        EscUiMotionEnabled(),opening,focused,g_escUiFlyout*skesc::kMaxItems+g_escUiFlyoutPage);
+    auto drawItem=[&](int i){
+        const auto& b=l.items[i];
+        int x=cx+C(b.x),y=cy+C(b.y),w=C(b.w),h=C(b.h);
+        const bool selected=g_escUiEditing?i==g_escUiSelected:focused==i;
+        const bool slider=skesc::IsSlider(b.action);
+        const auto& c=g_escUiSliders[i];
+        const bool muted=slider&&!g_escUiEditing&&!c.writable;
         COLORREF text=b.visible&&!muted?EscUiItemColor(b):RGB(130,134,140);
-        if(b.action){
-            const int background=b.background<0?l.background:b.background;
-            const int opacity=b.opacity<0?l.opacity:b.opacity;
-            if(background&&opacity){COLORREF tint=background==1?EscUiItemColor(b):EscUiTextColor(background-2);
-                int alpha=opacity*255/100;if(!b.visible)alpha/=3;
-                SurfColor(GetRValue(tint),GetGValue(tint),GetBValue(tint),alpha);SurfFill(x,y,x+w,y+h);
-            }
-            if(l.transparentBorder||(background&&opacity)){
-                const COLORREF edge=selected?EscUiAccentColor(l.accent,text):text;
-                SurfColor(GetRValue(edge),GetGValue(edge),GetBValue(edge),selected?255:100);
-                SurfFill(x,y,x+C(selected?4:2),y+h);
-                SurfFill(x,y+h-C(1),x+w,y+h);
-            }
-        }
+        const int bg=b.background<0?l.background:b.background;
+        const float fraction=slider&&!g_escUiEditing&&c.available?
+            std::clamp((c.value-c.spec.minimum)/(c.spec.maximum-c.spec.minimum),0.f,1.f):0.f;
+        const auto label=skesc::skin::DrawItem(l,i,{x,y,w,h},g_escType.sizes[b.font],text,
+            EscUiAccentColor(l.accent,text),selected,g_escUiPressed==i,muted,fraction,
+            slider&&!g_escUiEditing?c.number:nullptr,bg>1?EscUiTextColor(bg-2):EscUiItemColor(b));
         if(!g_escUiEditing&&(b.action==skesc::kServerInfo||(b.action>=skesc::kMapInfo&&b.action<=skesc::kRoundTimer))){
-            wchar_t value[192]{};EscUiComponentText(b,value);
-            EscUiUiText(112+i,x+C(12),y+std::max(0,(h-g_escUiFontPx[b.font])/2),w-C(24),text,value,b.font);return;
+            wchar_t value[192]{},code[80]{};
+            const bool mission=themed&&b.action==skesc::kMapInfo&&!b.font&&(!*b.parameter||!strcmp(b.parameter,"all"));
+            EscUiComponentText(b,value,mission?code:nullptr);
+            if(mission){g_escType.Mission(i,label.x,y,label.width,h,label.ink,value,code);return;}
+            if(themed&&!b.font&&(b.action==skesc::kClock||b.action==skesc::kRoundTimer)){
+                const auto* time=b.action==skesc::kRoundTimer?wcschr(value,L' '):nullptr;
+                if(skesc::skin::Digits(time?time+1:value,label.x,y+(h-C(22))/2,label.width,C(22),label.ink))return;
+            }
+            g_escType.Caption(112+i,label.x,label.y,label.width,label.ink,value,b.font);return;
         }
-        EscUiText(i,b,x+(b.action?C(selected?24:18):0),y+(slider?C(6):std::max(0,(h-g_escUiFontPx[b.font])/2)),w-(b.action?C(slider?116:54):0),text,g_escUiTextDirty);
-        if(slider){float fraction=0;auto& c=g_escUiSliders[i];if(!g_escUiEditing&&c.available)fraction=std::max(0.f,std::min(1.f,(c.value-c.spec.minimum)/(c.spec.maximum-c.spec.minimum)));
-            int start=x+C(18),end=x+w-C(18),line=y+h-C(16),knob=start+(int)((end-start)*fraction);SurfColor(220,228,238,80);SurfFill(start,line,end,line+C(2));
-            SurfColor(GetRValue(text),GetGValue(text),GetBValue(text),220);SurfFill(start,line,knob,line+C(2));
-            SurfFill(knob-C(3),line-C(4),knob+C(3),line+C(6));
-            if(!g_escUiEditing)SurfTextAt(g_escUiFonts[2],x+w-C(90),y+C(10),text,c.number);
-        }
-        if(skesc::IsMenu(b.action))SurfTextAt(g_escUiFonts[2],x+w-C(28),y+C(14),text,L">");
+        EscUiText(i,b,label.x,label.y,label.width,label.ink,g_escUiTextDirty);
+        if(slider&&!g_escUiEditing&&!label.valueDrawn)g_escType.Caption(112+i,x+w-C(90),y+C(10),C(82),label.ink,c.number);
+        if(!themed&&skesc::IsMenu(b.action))SurfTextAt(g_escType.fonts[2],x+w-C(28),y+C(14),text,L">");
         if(g_escUiEditing&&g_escUiMulti[i]&&!selected){SurfColor(147,197,253,190);SurfOutline(x,y,x+w,y+h);}
         if(g_escUiEditing&&selected){const COLORREF edge=EscUiAccentColor(l.accent,text);SurfColor(GetRValue(edge),GetGValue(edge),GetBValue(edge),255);SurfOutline(x,y,x+w,y+h);SurfFill(x+w-C(10),y+h-C(10),x+w,y+h);}
     };
     if(g_escUiFlyout>=0&&pages>1){
         wchar_t number[32]{};swprintf_s(number,L"%d / %d",g_escUiFlyoutPage+1,pages);
-        SurfTextAt(g_escUiFonts[0],cx+C(1620),cy+C(970),RGB(210,224,235),number);
+        SurfTextAt(g_escType.fonts[0],cx+C(1620),cy+C(970),RGB(210,224,235),number);
     }
-    for(int n=0;n<count;++n)if(!g_escUiExtraPanel||g_escUiEditing||l.items[view[n]].action==skesc::kServerInfo)drawItem(view[n],true);
+    for(int n=0;n<count;++n)if(!g_escUiExtraPanel||g_escUiEditing||l.items[view[n]].action==skesc::kServerInfo)drawItem(view[n]);
     if(g_escUiEditing&&down[0]&&g_escUiDrag>=0&&!g_escUiPick){SurfColor(147,197,253,180);
         if(g_escUiGuideX>=0)SurfFill(cx+C(g_escUiGuideX),cy,cx+C(g_escUiGuideX)+1,cy+C(1080));
         if(g_escUiGuideY>=0)SurfFill(cx,cy+C(g_escUiGuideY),cx+C(1920),cy+C(g_escUiGuideY)+1);
     }
     g_escUiTextDirty=false;
-    auto drawButton=[&](const Hit& c,const wchar_t* label,int slot,COLORREF ink=RGB(194,225,236)){int x=ox+U(c.x),y=oy+U(c.y);
-        SurfColor(GetRValue(ink),GetGValue(ink),GetBValue(ink),hit==c.id?65:24);SurfFill(x,y,x+U(c.w),y+U(c.h));
-        SurfColor(GetRValue(ink),GetGValue(ink),GetBValue(ink),hit==c.id?230:90);SurfFill(x,y+U(c.h-1),x+U(c.w),y+U(c.h));
-        EscUiUiText(slot,x+U(12),y+U(7),U(c.w-24),ink,label);};
+    auto drawButton=[&](const Hit& c,const wchar_t* label,int slot,COLORREF ink=RGB(194,225,236)){
+        const auto t=skesc::skin::Button({ox+U(c.x),oy+U(c.y),U(c.w),U(c.h)},c.id,hit==c.id,g_escUiPressed==c.id,g_escType.sizes[2],ink,scale);
+        g_escType.Caption(slot,t.x,t.y,t.width,t.ink,label);
+    };
     auto drawOpacity=[&](int x,int y,int w,int h,int opacity,int slot){
         const int percent=100-opacity;wchar_t label[64]{};
         swprintf_s(label,UiText(UiId::EscEdTransparencyValue,L"透明度：%d%%"),percent);
-        EscUiUiText(slot,ox+U(x),oy+U(y+(h-22)/2),U(224),RGB(194,225,236),label);
+        g_escType.Caption(slot,ox+U(x),oy+U(y+(h-22)/2),U(224),RGB(194,225,236),label);
         int start=ox+U(x+236),end=ox+U(x+w-124),line=oy+U(y+h/2),knob=start+(end-start)*percent/100;
         SurfColor(194,225,236,75);SurfFill(start,line,end,line+U(2));
         SurfColor(105,222,235,255);SurfFill(start,line,knob,line+U(2));SurfFill(knob-U(4),line-U(6),knob+U(4),line+U(8));
@@ -957,9 +933,9 @@ void EscUiAfterPaint(int mode){
             if(c.id==920)drawButton(c,UiText(UiId::EscArrangeTools,L"对齐与尺寸（Ctrl 点击多选）"),100);
             if(c.id==921)drawButton(c,g_escUiSnap?UiText(UiId::EscSnapOn,L"吸附：开启 / Alt 暂停"):UiText(UiId::EscSnapOff,L"吸附：关闭"),101);
         }}
-        EscUiUiText(0,ox+U(1300),oy+U(38),U(600),RGB(255,199,86),UiText(UiId::EscEdTitle,L"拖动移动 / 右下角缩放 / 方向键微调"));
+        g_escType.Caption(0,ox+U(1300),oy+U(38),U(600),RGB(255,199,86),UiText(UiId::EscEdTitle,L"拖动移动 / 右下角缩放 / 方向键微调"));
         wchar_t geometry[128]{};const auto& b=l.items[g_escUiSelected];swprintf_s(geometry,UiText(UiId::EscGeometrySelection,L"X %d  Y %d  W %d  H %d  /  选中 %d"),b.x,b.y,b.w,b.h,skescgeo::Count(l,g_escUiMulti));
-        EscUiUiText(1,ox+U(1300),oy+U(78),U(600),RGB(210,214,222),geometry);
+        g_escType.Caption(1,ox+U(1300),oy+U(78),U(600),RGB(210,214,222),geometry);
         // Keep properties readable behind a picker; only picker rectangles get input.
         for(int i=0;i<(int)_countof(kEscUiEditItems);++i){auto& item=kEscUiEditItems[i];wchar_t label[192]{};
             if(item.action==EscUiEditAction::Opacity){int y=118+i*32;drawOpacity(1300,y,600,30,b.opacity<0?l.opacity:b.opacity,2+i);
@@ -979,12 +955,12 @@ void EscUiAfterPaint(int mode){
             if(item.action==EscUiEditAction::SaveProfile&&g_escUiConfirmProfile)wcscpy_s(label,UiText(UiId::EscEdConfirmProfile,L"确认保存（覆盖该方案槽位）"));
             Hit row{1300,118+i*32,600,30,300+i};drawButton(row,label,2+i);
         }
-        EscUiUiText(54,ox+U(1300),oy+U(982),U(600),RGB(255,199,86),EscUiStatusText());
-        EscUiUiText(55,ox+U(1300),oy+U(1024),U(600),RGB(190,196,206),UiText(UiId::EscEdHint,L"应用后保存；ESC 暂离保留本次草稿。"));
+        g_escType.Caption(54,ox+U(1300),oy+U(982),U(600),RGB(255,199,86),EscUiStatusText());
+        g_escType.Caption(55,ox+U(1300),oy+U(1024),U(600),RGB(190,196,206),UiText(UiId::EscEdHint,L"应用后保存；ESC 暂离保留本次草稿。"));
         if(g_escUiPick){
             SurfColor(12,16,22,255);SurfFill(ox+U(128),oy+U(128),ox+U(1230),oy+U(960));
             const UiTextEntry titles[]={{UiId::EscEdElements,L"选择元素"},{UiId::EscEdActions,L"选择动作"},{UiId::EscEdColors,L"选择文字颜色"},{UiId::EscEdFonts,L"选择字号类型"},{UiId::EscEdSlots,L"选择方案槽位"},{UiId::EscEdSliderFields,L"ConVar：变量名 / 最小值 / 最大值 / 步进"},{UiId::EscEdPickParent,L"选择所属菜单"},{UiId::EscEdBackground,L"按钮底色 / 统一配色 / 透明度"},{UiId::EscEdBgItem,L"当前按钮背景"},{UiId::EscEdBgUniform,L"统一背景颜色"},{UiId::EscEdBgOpacity,L"统一背景透明度（0% 不透明，100% 透明）"},{UiId::EscArrangeTitle,L"对齐与尺寸"}};
-            EscUiUiText(56,ox+U(160),oy+U(168),U(840),RGB(255,199,86),UiText(titles[g_escUiPick-1].id,titles[g_escUiPick-1].chinese));
+            g_escType.Caption(56,ox+U(160),oy+U(168),U(840),RGB(255,199,86),UiText(titles[g_escUiPick-1].id,titles[g_escUiPick-1].chinese));
             for(int i=0;i<controlCount;++i){const auto& c=controls[i];wchar_t label[192]{};
                 if(c.id==912){drawOpacity(160,352,1040,52,l.opacity,50);continue;}
                 if(c.id==2000)wcscpy_s(label,UiText(UiId::EscEdClose,L"关闭选择"));
@@ -1020,20 +996,22 @@ void EscUiAfterPaint(int mode){
                 }
                 drawButton(c,label,57+i,ink);
             }
-            EscUiUiText(77,ox+U(160),oy+U(940),U(1020),RGB(190,196,206),(g_escUiPick==12?UiText(UiId::EscArrangeHint,L"对齐/尺寸以当前项为基准；等间距保留两端位置，至少选三项。"):UiText(UiId::EscEdPickHint,L"直接点选；选择期间不会移动元素或执行游戏动作。")));
+            g_escType.Caption(77,ox+U(160),oy+U(940),U(1020),RGB(190,196,206),(g_escUiPick==12?UiText(UiId::EscArrangeHint,L"对齐/尺寸以当前项为基准；等间距保留两端位置，至少选三项。"):UiText(UiId::EscEdPickHint,L"直接点选；选择期间不会移动元素或执行游戏动作。")));
         }
     }
     if(!g_escUiEditing&&(g_escUiStatus==EscUiStatus::PinError||g_escUiStatus==EscUiStatus::PinDeferred))
-        EscUiUiText(78,ox+U(850),oy+U(112),U(940),RGB(255,199,86),EscUiStatusText());
+        g_escType.Caption(78,ox+U(850),oy+U(112),U(940),RGB(255,199,86),EscUiStatusText());
     for(int i=0;i<controlCount;++i){const auto& c=controls[i];const wchar_t* label=nullptr;
-        if(c.id==902)label=UiText(UiId::EscEdBackMenu,L"返回上一级");
+        if(c.id==901)label=UiText(UiId::EscUiResume,L"继续游戏");
+        else if(c.id==902)label=UiText(UiId::EscEdBackMenu,L"返回上一级");
         else if(c.id==903)label=UiText(UiId::EscEdHomepage,L"首页");
         else if(c.id==904)label=UiText(UiId::EscEdPrevious,L"上一页");
         else if(c.id==905)label=UiText(UiId::EscEdFollowing,L"下一页");
         if(label)drawButton(c,label,30+i%18);
     }
     if(!g_escUiEditing&&g_escUiExtraPanel){
-        EscUiUiText(98,ox+U(460),oy+U(176),U(980),RGB(238,240,245),UiText(UiId::EscCvarPresets,L"ConVar 预设"));
+        if(themed)skesc::skin::PresetPanel({ox+U(420),oy+U(154),U(1060),U(798)});
+        g_escType.Caption(98,ox+U(460),oy+U(176),U(980),RGB(238,240,245),UiText(UiId::EscCvarPresets,L"ConVar 预设"));
         for(int i=0;i<controlCount;++i){const auto& c=controls[i];if(c.id<2100||c.id>2111)continue;
             wchar_t label[192]{};const wchar_t* text=nullptr;COLORREF ink=RGB(194,225,236);int slot=94;
             if(c.id<2108){int n=c.id-2100;const auto& preset=skescpreset::bank.slots[n];
@@ -1047,10 +1025,10 @@ void EscUiAfterPaint(int mode){
             }
             if(text)drawButton(c,text,slot,ink);
         }
-        EscUiUiText(99,ox+U(460),oy+U(900),U(980),RGB(190,196,206),UiText(UiId::EscPresetHint,L"先选择槽位；保存当前布局全部滑块的实际值。预设不会自动执行。"));
+        g_escType.Caption(99,ox+U(460),oy+U(900),U(980),RGB(190,196,206),UiText(UiId::EscPresetHint,L"先选择槽位；保存当前布局全部滑块的实际值。预设不会自动执行。"));
     }
     if(!g_escUiEditing&&g_escUiExtraNotice[0]&&(LONG)(g_escUiExtraNoticeUntil-GetTickCount())>0)
-        EscUiUiText(93,ox+U(440),oy+U(1024),U(1040),RGB(255,199,86),g_escUiExtraNotice);
+        g_escType.Caption(93,ox+U(440),oy+U(1024),U(1040),RGB(255,199,86),g_escUiExtraNotice);
     SurfFillFlush();SurfDrawColorInvalidate();
 }
 void SkCmd_EscMenuUi(int* cmd) {
@@ -1070,7 +1048,7 @@ void SkCmd_EscMenuNative(int*){g_escUiRequest.store(3,std::memory_order_release)
 void SkCmd_EscMenuHome(int*){g_escUiRequest.store(5,std::memory_order_release);}
 void SkCmd_EscMenuEdit(int*){g_escUiRequest.store(4,std::memory_order_release);}
 
-void EscUiApplySetup(EscUiSetupAction action) {
+void EscUiApplySetup(EscUiSetupAction action, int value) {
     if (action >= EscUiSetupAction::Accent && action <= EscUiSetupAction::BodyFont
         && (g_escUiIoBusy || !g_escUiWritable)) {
         g_escUiStatus = g_escUiIoBusy ? EscUiStatus::Busy : EscUiStatus::ReadError;
@@ -1083,12 +1061,13 @@ void EscUiApplySetup(EscUiSetupAction action) {
         EscUiSetEnabled(!g_optEscMenuUi);
         break;
     case EscUiSetupAction::Accent:
-        g_escUiLayout.accent = (g_escUiLayout.accent + 1) % 7;
+        g_escUiLayout.accent = value;
         if (g_escUiDraftAvailable) g_escUiDraft.accent = g_escUiLayout.accent;
         EscUiLayoutChanged();
         break;
     case EscUiSetupAction::Backdrop:
-        g_escUiLayout.backdrop = (g_escUiLayout.backdrop + 5) % 105;
+        if (g_escUiLayout.backdrop == value) return;
+        g_escUiLayout.backdrop = value;
         if (g_escUiDraftAvailable) g_escUiDraft.backdrop = g_escUiLayout.backdrop;
         EscUiLayoutChanged();
         break;
@@ -1096,8 +1075,8 @@ void EscUiApplySetup(EscUiSetupAction action) {
     case EscUiSetupAction::BodyFont: {
         const bool title = action == EscUiSetupAction::TitleFont;
         int& px = title ? g_escUiLayout.titlePx : g_escUiLayout.bodyPx;
-        px += title ? 4 : 2;
-        if (px > (title ? 72 : 42)) px = title ? 24 : 18;
+        if (px == value) return;
+        px = value;
         for (int i = 0; i < g_escUiLayout.count; ++i) skesc::ClampItem(g_escUiLayout, i);
         if (g_escUiDraftAvailable) {
             (title ? g_escUiDraft.titlePx : g_escUiDraft.bodyPx) = px;
@@ -1115,8 +1094,7 @@ void EscUiApplySetup(EscUiSetupAction action) {
     case EscUiSetupAction::Native:
         EscUiShow(true);
         break;
-    case EscUiSetupAction::Remember:
-    case EscUiSetupAction::Clear:
-        break; // Handled by the shared ConVar pin menu.
+    default:
+        break; // Theme, animations and session pins use the numbered menu settings.
     }
 }

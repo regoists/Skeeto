@@ -1,4 +1,5 @@
 #include "ui_main/skeeto_mainui_sliders.h"
+#include "ui_main/skeeto_mainui_skin.h"
 
 #include "platform/skeeto_background.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
@@ -174,6 +175,7 @@ void MainUiDrawPlaybackSlider(int id, int pressed, int x, int y, int w, int h, u
 	if (fraction > 1)
 		fraction = 1;
 	int rail = y + h - 8, cursor = x + pad + (int)(span * fraction);
+	if(skmain::Active()&&state.seekable){skmain::Slider(x+pad,rail,span,cursor-x-pad,pressed==id);return;}
 	SurfColor(75, 85, 98, 255);
 	SurfFill(x + pad, rail, x + pad + span, rail + 3);
 	SurfColor(GetRValue(accent), GetGValue(accent), GetBValue(accent), enabled ? 255 : 90);
@@ -203,6 +205,7 @@ void MainUiDrawCvarSlider(const MainUiLayoutSlot& b, unsigned revision, int x, i
 		fraction = 0;
 	if (fraction > 1)
 		fraction = 1;
+	if(skmain::Active()){skmain::Slider(x+pad,railY,span,int(span*fraction),false);return;}
 	SurfColor(75, 85, 98, 255);
 	SurfFill(x + pad, railY, x + pad + span, railY + 2);
 	SurfColor(GetRValue(accent), GetGValue(accent), GetBValue(accent), 255);

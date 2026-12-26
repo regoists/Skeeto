@@ -19,11 +19,35 @@ Skeeto 公开交流群：1134573906
 
 ## 未发布 / Unreleased
 	Skeeto核心：
+新增：
+- Skeeto 菜单新增暮城、夜航和赤印三套主题，默认使用夜航，可在「菜单样式」第一页首项切换或选回经典外观。 (@regoists)
+- Skeeto 菜单支持在全屏范围内用方向键自由移动，按住 Shift 加速，并记住调整后的位置。 (@regoists)
+- 自定义主菜单和 ESC 菜单新增 FROST、AFTERMATH 和 SIGNAL 三套视觉主题，默认使用 FROST。两个菜单可分别切换主题、开关动效，保留原有布局和经典样式。可在「编辑主菜单」中切换并预览主题，点击「应用并保存」后生效。主菜单设置支持点选强调色。 (@regoists)
+- HUD 套件新增 VESPER（暮星）、SODA（汽水）和 RELAY（中继站），各有独立的队伍布局、生命与弹药显示、准星和击杀反馈，可分别保存组件开关。 (@regoists)
+修改：
+- 重新整理「菜单样式」和「战斗信息可视化」的分类与顺序，将在场数量等 HUD 的显示选项集中在大小和位置设置之前。 (@regoists)
+- 优化自定义主菜单和 Skeeto 菜单的图标、数字和翻页箭头，减少缩放时的模糊与锯齿。 (@regoists)
 修复：
+- 修复主菜单切换统一背景色后 RGB 数值未及时刷新的问题。 (@regoists)
+- 修复 Skeeto 菜单中物资扫描色块可能遮挡文字、部分翻页提示与实际操作不一致的问题。 (@regoists)
+- 修复 VESPER 在大尺寸小地图和多人队伍同时显示时，队友列表可能遮挡章节信息的问题。 (@regoists)
+- 修复部分 HUD 套件中相邻组件的背景叠加变深、边缘不齐的问题。 (@regoists)
 - 修复 Spitter 酸液范围轮廓隔墙显示的问题。 (@regoists)
 
 	Skeeto Core:
+Added:
+- Added DUSK, SONAR and REDLINE themes to the Skeeto menu. SONAR is the default. The first option in Menu appearance switches themes, including Classic. (@regoists)
+- The Skeeto menu now remembers where you move it on screen. Use the arrow keys to move it freely and hold Shift for larger steps. (@regoists)
+- Added FROST, AFTERMATH and SIGNAL themes to the custom main and ESC menus. Each menu has its own theme and animation settings. FROST is the default. Existing layouts and the Classic style remain available. Preview themes in the main menu editor and select “Apply and save” to keep your choice. Pick an accent color in Main Menu Settings. (@regoists)
+- Added VESPER, SODA and RELAY to HUD suites. Each has its own squad layout, health and ammo displays, crosshair, kill feedback and saved component settings. (@regoists)
+Changed:
+- Regrouped Menu appearance and Combat information. Infected counts and other HUDs now list display options before size and position. (@regoists)
+- Sharpened icons, numbers and navigation arrows in the custom main menu and Skeeto menu to reduce blur and jagged edges at different scales. (@regoists)
 Fixed:
+- Fixed the RGB readout failing to refresh after changing the main menu background color. (@regoists)
+- Fixed supply scan color swatches covering text and some page hints not matching the controls in the Skeeto menu. (@regoists)
+- Fixed the VESPER squad list overlapping chapter information when a large minimap and a large team are both visible. (@regoists)
+- Fixed overlapping backgrounds and uneven edges between adjacent components in several HUD suites. (@regoists)
 - Fixed the Spitter acid outline showing through walls. (@regoists)
 
 ========================================================================================================================================================================

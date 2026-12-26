@@ -25,19 +25,27 @@ enum class OverlayHudEditAction : unsigned char {
 };
 struct OverlayHudEditMenuItem { OverlayHudEditAction action; };
 inline constexpr OverlayHudEditMenuItem kOverlayAmmoEditItems[] = {
-	{OverlayHudEditAction::ToggleEnabled}, {OverlayHudEditAction::AdjustSize},
-	{OverlayHudEditAction::Reset}, {OverlayHudEditAction::CycleColor},
-	{OverlayHudEditAction::ToggleAmmoText}, {OverlayHudEditAction::CycleAmmoSide},
+	{OverlayHudEditAction::ToggleEnabled},
+	{OverlayHudEditAction::ToggleAmmoText},
+	{OverlayHudEditAction::CycleAmmoSide},
+	{OverlayHudEditAction::CycleColor},
+	{OverlayHudEditAction::AdjustSize},
+	{OverlayHudEditAction::Reset},
 };
 inline constexpr OverlayHudEditMenuItem kOverlayReloadEditItems[] = {
-	{OverlayHudEditAction::ToggleEnabled}, {OverlayHudEditAction::AdjustSize},
-	{OverlayHudEditAction::Reset}, {OverlayHudEditAction::CycleColor},
+	{OverlayHudEditAction::ToggleEnabled},
 	{OverlayHudEditAction::ToggleReloadHideXhair},
+	{OverlayHudEditAction::CycleColor},
+	{OverlayHudEditAction::AdjustSize},
+	{OverlayHudEditAction::Reset},
 };
 inline constexpr OverlayHudEditMenuItem kOverlayFireEditItems[] = {
-	{OverlayHudEditAction::ToggleEnabled}, {OverlayHudEditAction::AdjustSize},
-	{OverlayHudEditAction::Reset}, {OverlayHudEditAction::CycleFireSide},
-	{OverlayHudEditAction::ToggleFireReload}, {OverlayHudEditAction::ToggleFireRecovery},
+	{OverlayHudEditAction::ToggleEnabled},
+	{OverlayHudEditAction::ToggleFireReload},
+	{OverlayHudEditAction::ToggleFireRecovery},
+	{OverlayHudEditAction::CycleFireSide},
+	{OverlayHudEditAction::AdjustSize},
+	{OverlayHudEditAction::Reset},
 };
 template <size_t N>
 inline constexpr int OverlayHudEditItemCount(const OverlayHudEditMenuItem (&items)[N]) {

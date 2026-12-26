@@ -124,13 +124,23 @@ static bool Post(const Job& j,const char* = nullptr,size_t = 0) {
     config_body = config_impl[config_impl.index("static char g_mainUiConfigBody") :]
     config_body = config_body.replace("static bool g_mainUiConfigDirty = false;", "").replace("static DWORD g_mainUiConfigSaveAt = 0;", "")
     source += config_body
+    source += '\n#include "ui_main/skeeto_mainui_home_paint.h"\n'
+    source += function(home_paint, "COLORREF MainUiAccentColor()")
+    source += function(home_view, "COLORREF MainUiSlotColor(int preset)")
+    source += function(dispatch, "static bool MainUiAppearanceAction(int action)")
     source += r'''
 static int g_mainUiSw=1920,g_mainUiSh=1080,drawCalls=0,registerCalls=0;
 static bool g_mainUiMouseMode=false;
 static std::atomic_bool g_mainUiUnderlay{false};
 static bool MainUiMouse(int*,int*){return false;}
 static int MainUiHit(int,int){return -1;}
-static bool MainUiElementVisible(int){return true;}
+static bool MainUiElementVisible(int){return !g_mainUiAppliedLayout.hideDecor;}
+namespace skmain {
+struct Box{int x,y,w,h;};
+static int banners=0;
+static bool Active(){return MainUiTheme()!=0;}
+static void Banner(Box){++banners;}
+}
 static void MainUiDrawFriends(const MainUiLayoutSlot&,int,int,int,int,bool reg){if(reg)++registerCalls;else ++drawCalls;}
 static void MainUiDrawElement(const MainUiLayoutSlot&,int,int,int,int){++drawCalls;}
 static void MainUiDrawAccentLine(const MainUiLayoutSlot&,int,int,int,int){++drawCalls;}
@@ -143,6 +153,7 @@ static void MainUiDrawSlot(const MainUiLayoutSlot& b,int x,int y,int w,int h,boo
     else ++drawCalls;
 }
 '''
+    source += function(home_view, "MainUiLayoutSlot* MainUiLayoutFind(int id)")
     draw = function(home_view, "void MainUiDrawLayout(bool registration)")
     for field, fixture in {"flyout": "Flyout", "width": "Sw", "height": "Sh", "mouseMode": "MouseMode", "underlay": "Underlay"}.items():
         draw = draw.replace(f"g_mainUiHomeState.{field}", f"g_mainUi{fixture}")
@@ -234,7 +245,40 @@ int main(int argc,char**){
  // Shareable appearance roundtrip, invalid colors leave the active layout intact.
  MainUiLayoutReset();for(int i=0;i<g_mainUiAppliedLayout.count;++i)assert(g_mainUiAppliedLayout.slots[i].action!=935);g_mainUiBackdropRgb=RGB(30,60,90);g_mainUiBackdropFollow=true;g_mainUiBackdrop=35;
  for(int action:{928,929}){assert(MainUiActionKnown(action));for(int i=0;i<g_mainUiAppliedLayout.count;++i)assert(g_mainUiAppliedLayout.slots[i].action!=action);}
+ // The theme travels with the layout. Legacy profiles default to FROST plus motion.
+ assert(MainUiTheme()==3 && MainUiMotionEnabled());
+ g_mainUiConfigDirty=false;
+ assert(MainUiAppearanceAction(kMainUiFirstThemeAction+3)&&!g_mainUiConfigDirty);
+ for(int i=0;i<kMainUiThemeCount;++i){
+  assert(MainUiAppearanceAction(kMainUiFirstThemeAction+i)&&MainUiTheme()==i&&g_mainUiConfigDirty);
+  g_mainUiConfigDirty=false;
+ }
+ assert(MainUiAppearanceAction(kMainUiMotionAction)&&!MainUiMotionEnabled());
+ assert(MainUiAppearanceAction(kMainUiMotionAction)&&MainUiMotionEnabled());
+ assert(MainUiAppearanceAction(kMainUiFirstAccentAction+5)&&g_mainUiAccent==5);
+ assert(MainUiAppearanceAction(23)&&g_mainUiAccent==0);
+ // The RGB caption is cached by pointer. Each click needs fresh text as well as a saved value.
+ const int originalRgb=g_mainUiBackdropRgb;
+ for(int i=0;i<=12;++i){
+  const unsigned previous=g_mainUiTextRevision;
+  g_mainUiConfigDirty=false;
+  assert(MainUiAppearanceAction(587)&&g_mainUiConfigDirty);
+  assert(g_mainUiBackdropRgb==(i==12 ? 0 : int(MainUiSlotColor(i))));
+  assert(g_mainUiTextRevision!=previous);
+ }
+ g_mainUiBackdropRgb=originalRgb;
+ assert(!MainUiAppearanceAction(588)&&!MainUiAppearanceAction(600));
+ MainUiSetTheme(0);MainUiToggleMotion();
  static char body[kMainUiProfileBytes]{};assert(MainUiConfigCapture(body));
+ assert(strstr(body,"\ntheme=0\nmotion=0\n"));
+ std::string legacy=body;
+ legacy.erase(legacy.find("theme="),strlen("theme=0\nmotion=0\n"));
+ assert(MainUiConfigApply(legacy.data(),true) && MainUiTheme()==3 && MainUiMotionEnabled());
+ assert(MainUiConfigApply(body) && MainUiTheme()==0 && !MainUiMotionEnabled());
+ for(const char* bad:{"theme=4\nmotion=1\n","theme=1\nmotion=2\n","theme=1\ntheme=2\n"}){
+  auto corrupt=legacy+bad;
+  assert(!MainUiConfigApply(corrupt.data()) && MainUiTheme()==0 && !MainUiMotionEnabled());
+ }
  g_mainUiBackdropRgb=0;g_mainUiBackdropFollow=false;assert(MainUiConfigApply(body));
  assert(g_mainUiBackdropRgb==(int)RGB(30,60,90)&&g_mainUiBackdropFollow&&g_mainUiBackdrop==35);
  assert(MainUiBackdropColor(RGB(4,8,12))==RGB(1,2,3));g_mainUiBackdropFollow=false;assert(MainUiBackdropColor(RGB(1,2,3))==RGB(30,60,90));
@@ -256,7 +300,22 @@ int main(int argc,char**){
  g_mainUiShortcuts.fixed=false;assert(MainUiConfigCapture(body));g_mainUiShortcuts.fixed=true;assert(MainUiConfigApply(body,true));assert(!g_mainUiShortcuts.fixed);
  std::string missing=body;pos=missing.find("fixed_shortcuts=");end=missing.find('\n',pos);missing.erase(pos,end-pos+1);assert(MainUiConfigApply(missing.data(),true));assert(g_mainUiShortcuts.fixed);
  // Use the production draw/registration function: transparent flyouts suppress every root item.
+ MainUiSetTheme(3);
  g_mainUiFlyout=-1;MainUiDrawLayout(false);MainUiDrawLayout(true);assert(drawCalls>0&&registerCalls>0);
+ assert(skmain::banners==1);
+ auto* tool=MainUiLayoutFind(208);assert(tool);const int toolY=tool->y;
+ tool->y=96;MainUiDrawLayout(false);tool->y=toolY;assert(skmain::banners==1);
+ auto* welcome=MainUiLayoutFind(700);assert(welcome);++welcome->x;
+ MainUiDrawLayout(false);--welcome->x;assert(skmain::banners==1);
+ g_mainUiAppliedLayout.hideDecor=true;MainUiDrawLayout(false);
+ g_mainUiAppliedLayout.hideDecor=false;assert(skmain::banners==1);
+ // A compact profile leaves a header band above two columns. An occupied band must not be painted.
+ MainUiLayoutSlot compact[]={*welcome,MainUiLayoutBlank(),MainUiLayoutBlank()};
+ compact[0].x=0;compact[0].y=16;compact[1].y=compact[2].y=120;compact[2].x=264;
+ memcpy(g_mainUiAppliedLayout.slots,compact,sizeof(compact));g_mainUiAppliedLayout.count=3;
+ MainUiDrawLayout(false);MainUiDrawLayout(true);assert(skmain::banners==2);
+ g_mainUiAppliedLayout.slots[2].y=12;MainUiDrawLayout(false);assert(skmain::banners==2);
+ MainUiLayoutReset();
  drawCalls=registerCalls=0;g_mainUiFlyout=12;g_mainUiBackdrop=0;MainUiDrawLayout(false);MainUiDrawLayout(true);assert(!drawCalls&&!registerCalls);
  g_mainUiBackdrop=100;MainUiDrawLayout(false);MainUiDrawLayout(true);assert(!drawCalls&&!registerCalls);
  g_mainUiFlyout=-1;MainUiDrawLayout(false);MainUiDrawLayout(true);assert(drawCalls>0&&registerCalls>0);
@@ -284,6 +343,15 @@ int main(int argc,char**){
         compile_cpp([cpp, locate("skeeto_mainui_layout_model.cpp"), locate("skeeto_mainui_layout.cpp"),
                      locate("skeeto_source_keys.cpp")], exe, flags=(*CPP17, "/W3", "/D_CRT_SECURE_NO_WARNINGS"), includes=[CORE], libs=["user32.lib"])
         check_fixture(exe, *(["preferences-only"] if args.preferences_only else []))
+        if not args.preferences_only:
+            ui = CORE / "ui_main"
+            art = folder / "art.exe"
+            compile_cpp([Path(__file__).with_name("test_mainui_art.cpp"), ui / "skeeto_mainui_skin.cpp",
+                         *sorted((ui / "art").glob("*.cpp")),
+                         *sorted((CORE / "menu/shell/art").glob("*.cpp"))], art,
+                        flags=(*CPP17, "/MT", "/DNOMINMAX", "/D_CRT_SECURE_NO_WARNINGS"),
+                        includes=[CORE], libs=["gdiplus.lib", "gdi32.lib", "user32.lib", "ole32.lib"])
+            check_fixture(art)
 
 if __name__ == "__main__":
     main()

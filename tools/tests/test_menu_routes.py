@@ -22,6 +22,7 @@ previewed = names(lambda r: r.preview != "false")
 assert names(lambda r: r.key == "MenuIgnoreInput") == {"LegacyRedirect", "AmmoSegHud"}
 assert names(lambda r: r.paint == "(void)0") == {"LegacyRedirect", "AmmoSegHud"}
 assert movable - previewed == {
+    "MenuStyle",  # The visible panel itself moves. This must not enable unrelated HUD previews.
     "ThrowNoticeHud", "OverlayAmmo", "OverlayReload", "OverlayFireGate", "LastMusic", "ChatUiPosition",
 }, "a movable page normally previews its layout; justify a new exception here"
 assert previewed - movable == {"ClientDmgNum", "AmmoSegHud"}

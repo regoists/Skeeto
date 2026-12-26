@@ -1,4 +1,5 @@
 #include "ui_main/skeeto_mainui_slot_paint.h"
+#include "ui_main/skeeto_mainui_skin.h"
 
 #include "platform/skeeto_background.h"
 #include "ui_main/skeeto_mainui_editor.h"
@@ -28,7 +29,7 @@ void MainUiPaintSlot(const MainUiLayoutSlot& b, const MainUiSlotPaintState& pain
 		SurfColor(GetRValue(backdrop), GetGValue(backdrop), GetBValue(backdrop), alpha);
 		SurfFill(x, y, x + w, y + h);
 	}
-	if (hot) {
+	if (hot && !skmain::Active()) {
 		SurfColor(GetRValue(accent), GetGValue(accent), GetBValue(accent), 255);
 		SurfFill(x, y, x + 2, y + h);
 	}
@@ -62,8 +63,16 @@ void MainUiPaintSlot(const MainUiLayoutSlot& b, const MainUiSlotPaintState& pain
 		if (addonReserve > (w - 16) / 2)
 			addonReserve = (w - 16) / 2;
 	}
-	bool arrow = (b.action >= 100 && b.action <= 108) || b.action == 200 || b.action == 204 || b.action == 206 ||
-	             b.action == 903;
+	const bool arrow = MainUiSlotArrow(b.action);
+	const bool themed = skmain::Active();
+	int left=x+8, room=w-(arrow?28:16);
+	if (themed) {
+		const bool plain=b.action==929||b.action==910||(titleOverride&&!*titleOverride)
+		              ||(b.action==0&&(b.color==2||b.color==4));
+		auto t=skmain::Button(b,{x,y,w,h},color,hot,paint.pressed==id,enabled,arrow,plain);
+		left=t.x;room=t.width;color=t.ink;
+		if (addonReserve>room/2) addonReserve=room/2;
+	}
 	if (b.action == 929 && !titleOverride) {
 		MainUiDrawPlaybackSlider(id, paint.pressed, x, y, w, h, paint.fonts[2], color, accent, enabled);
 	} else if (b.action == 910 && !titleOverride) {
@@ -78,21 +87,21 @@ void MainUiPaintSlot(const MainUiLayoutSlot& b, const MainUiSlotPaintState& pain
 			if (paint.fontPx[nf] + paint.fontPx[2] + 4 > h)
 				nf = 2;
 			int top = y + (h - paint.fontPx[nf] - paint.fontPx[2] - 2) / 2;
-			MainUiText(paint.fonts[nf], x + 8, top, color, name, w - 16, version);
-			MainUiText(paint.fonts[2], x + 8, top + paint.fontPx[nf] + 2, RGB(180, 188, 197), details, w - 16, version);
+			MainUiText(paint.fonts[nf], left, top, color, name, room, version);
+			MainUiText(paint.fonts[2], left, top + paint.fontPx[nf] + 2, themed&&hot?color:RGB(180, 188, 197), details, room, version);
 		} else
-			MainUiText(paint.fonts[f], x + 8, y + (h - paint.fontPx[f]) / 2, color, name, w - 16, version);
+			MainUiText(paint.fonts[f], left, y + (h - paint.fontPx[f]) / 2, color, name, room, version);
 	} else
-		MainUiText(paint.fonts[f], x + 8, y + (h - paint.fontPx[f]) / 2, color,
-		           titleOverride ? titleOverride : MainUiSlotTitle(b), w - (arrow ? 28 : 16) - addonReserve, 0,
+		MainUiText(paint.fonts[f], left, y + (h - paint.fontPx[f]) / 2, color,
+		           titleOverride ? titleOverride : MainUiSlotTitle(b), room - addonReserve, 0,
 		           &addonTitleWidth);
-	if (arrow) {
+	if (arrow && !themed) {
 		SurfColor(GetRValue(accent), GetGValue(accent), GetBValue(accent), 160);
 		SurfLine(x + w - 14, y + h / 2 - 4, x + w - 10, y + h / 2);
 		SurfLine(x + w - 10, y + h / 2, x + w - 14, y + h / 2 + 4);
 	}
 	if (addonBadge) {
-		int afterTitle = x + 8 + addonTitleWidth + addonGap, right = x + w - 8;
+		int afterTitle = left + addonTitleWidth + addonGap, right = x + w - 8;
 		if (addonState < 0)
 			MainUiText(paint.fonts[2], afterTitle, y + (h - paint.fontPx[2]) / 2, RGB(180, 188, 197), L"?",
 			           right - afterTitle);

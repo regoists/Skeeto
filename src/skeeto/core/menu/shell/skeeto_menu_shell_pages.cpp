@@ -3,12 +3,12 @@
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "platform/skeeto_workshop.h"
 
+#include "menu/shell/skeeto_menu_input_runtime.h"
+#include "settings/skeeto_clientux_settings.h"
+
 extern void MenuShellInvalidateFont();
-extern void MenuShellApplyLayeredAlpha();
 extern void MenuShellLanguagePublish();
 extern bool g_needDefaultMenuBind;
-extern int g_soundVolumeMenuSel;
-extern int g_soundVolumeAuxSel;
 
 bool MenuShellRootKey(int digit) {
 	if (g_menuPage != kMenuPageRoot) return false;
@@ -45,11 +45,15 @@ bool MenuShellRootKey(int digit) {
 	}
 	EngClientCmd("play buttons/button14");
 	return true;
-	return true;
 }
 
 bool MenuShellStyleKey(int digit) {
 	if (g_menuPage != kMenuPageMenuStyle) return false;
+	if (digit == 0 && MenuPositionEditing()) {
+		MenuSetPositionEditing(false);
+		EngClientCmd("play buttons/button11");
+		return true;
+	}
 	if (digit == 0) {
 		MenuNavigate(kMenuPageRoot);
 		EngClientCmd("play buttons/button11");
@@ -57,7 +61,12 @@ bool MenuShellStyleKey(int digit) {
 	}
 	const MenuStyleItem* item = MenuStyleItemAt(g_menuSub, digit);
 	if (!item) return false;
+	if (MenuPositionEditing() && item->action != MenuStyleAction::TogglePositionEdit) return true;
 	switch (item->action) {
+	case MenuStyleAction::TogglePositionEdit:
+		MenuSetPositionEditing(!MenuPositionEditing());
+		EngClientCmd("play buttons/button14");
+		return true;
 	case MenuStyleAction::ToggleForceBind:
 		g_optForceMenuBind = !g_optForceMenuBind;
 		g_needDefaultMenuBind = g_optForceMenuBind;
@@ -90,6 +99,9 @@ bool MenuShellStyleAdjust(int dir) {
 	const auto* item = MenuStyleItemAt(g_menuSub, MenuChoiceDigit());
 	if (!item) return true;
 	switch (item->action) {
+	case MenuStyleAction::CycleTheme:
+		g_uiMenuTheme = MenuCycleWrap(g_uiMenuTheme, 0, 3, dir);
+		break;
 	case MenuStyleAction::SetLanguage:
 		g_uiLang = MenuCycleWrap(g_uiLang, 0, 2, dir);
 		MenuShellLanguagePublish();
@@ -98,9 +110,11 @@ bool MenuShellStyleAdjust(int dir) {
 		g_uiSizePct = ClampAdd(g_uiSizePct, dir * 10, 50, 100);
 		break;
 	case MenuStyleAction::CycleAlignX:
+		g_uiMenuPosX = -1;
 		g_uiAlignX = MenuCycleWrap(g_uiAlignX, 0, 2, dir);
 		break;
 	case MenuStyleAction::CycleAlignY:
+		g_uiMenuPosY = -1;
 		g_uiAlignY = MenuCycleWrap(g_uiAlignY, 0, 2, dir);
 		break;
 	case MenuStyleAction::CycleBackgroundAlpha:

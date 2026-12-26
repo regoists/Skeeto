@@ -13,11 +13,7 @@ __SUITE_SOURCES__
 #include <cassert>
 using namespace hud_suite;
 
-const wchar_t* const g_uiEnglishText[] = {
-#define SKEETO_UI(key, value) value,
-#include "shared/skeeto_ui_en.inc"
-#undef SKEETO_UI
-};
+#include "shared/skeeto_ui_text.cpp"
 HudSuite g_hudSuite=HudSuite::Off;
 HudSuiteOptions g_hudSuiteOptions[int(HudSuite::Count)];
 static bool isSuite(HudSuite id) { return ui.atlas && ui.atlas->art==&FindSuite(id)->art(); }
@@ -41,7 +37,7 @@ bool DirectorTempoRead(int* phase) { *phase=1; return true; }
 int lookups=0, portraits=0, feedIcons=0, killTitles=0, fallback=0, witchIcons=0;
 bool mixedFeed=false;
 int feedTrims=0, feedNodes=0, feedLabels=0;
-unsigned headMasks[5]{}, deadMasks[5]{}, counterMasks[5]{};
+unsigned headMasks[int(HudSuite::Count)]{}, deadMasks[int(HudSuite::Count)]{}, counterMasks[int(HudSuite::Count)]{};
 int victimKind=kKfVicHunter;
 bool missing=false;
 DWORD killAge=0;
@@ -96,7 +92,7 @@ void SurfSetTextureRGBA(int,const unsigned char* rgba,int w,int h,int) {
         }
         assert(topN && botN);
         const int lean=topX/topN-botX/botN;
-        assert(g_hudSuite==HudSuite::Signal ? lean>0 : lean>=-1 && lean<=1);
+        assert(check.art->colonTop!=check.art->colonBottom ? lean>0 : lean>=-1 && lean<=1);
     }
     unsigned fingerprint=2166136261u;
     for (auto key : {Feed,FeedWing}) {
@@ -109,7 +105,7 @@ void SurfSetTextureRGBA(int,const unsigned char* rgba,int w,int h,int) {
         }
         assert(ink>r.w && ink<r.w*r.h);
     }
-    if (mixedFeed && width==1920) headMasks[int(g_hudSuite)]=fingerprint;
+    if (width==1920) headMasks[int(g_hudSuite)]=fingerprint;
     {
         const auto r=check.marks[Dead];
         unsigned fingerprint=2166136261u;
@@ -176,7 +172,7 @@ void SurfSetTextureRGBA(int,const unsigned char* rgba,int w,int h,int) {
         assert(visible>0);
     }
     for (auto r : {check.marks[Biohazard],check.marks[Tank],check.marks[Claws],check.marks[Feed],
-                   check.marks[g_hudSuite==HudSuite::Koi ? int(koi_suite::KoiSeal) : isOrbit() ? int(orbit_suite::OrbitDial)
+                   check.marks[g_hudSuite>=HudSuite::Vesper ? int(ArcBase) : g_hudSuite==HudSuite::Koi ? int(koi_suite::KoiSeal) : isOrbit() ? int(orbit_suite::OrbitDial)
                        : isPrint() ? int(dead_print_suite::Moth) : int(signal_suite::Edge)],check.marks[Speed],check.marks[TankText],
                    check.marks[ArcFill],check.marks[DirectorText],check.numbers[70][5],check.numbers[20][2]}) {
         int partial=0;
@@ -188,7 +184,9 @@ void SurfSetTextureRGBA(int,const unsigned char* rgba,int w,int h,int) {
     }
 }
 bool SurfTryTextureSize(int,int* w,int* h) { *w=textureW; *h=textureH; return true; }
+int leftMapSize, firstCardY, directorX, firstFeedY;
 bool skeeto_nav::MinimapBounds(int& x,int& y,int& size) {
+    if (leftMapSize) { x=y=20; size=leftMapSize; return true; }
     if (width==800) { x=8; y=10; size=180; return true; }
     x=width-440; y=20; size=420;
     return width==2560 && height==1440;
@@ -210,6 +208,8 @@ void SurfTextAt(unsigned long f,int x,int y,COLORREF color,const wchar_t* s) {
 }
 COLORREF tintRgb;
 int tintOpacity;
+bool inspectingPanels;
+int headerPanels, consolePanels;
 void SurfColor(int r,int g,int b,int a) { tintRgb=RGB(r,g,b);tintOpacity=a; }
 void SurfFill(int,int,int,int) {}
 void SurfDrawTextured(int x,int y,int r,int b,int id) {
@@ -223,6 +223,25 @@ bool SurfDrawTexturedUv(int x,int y,int r,int b,int id,float u,float v,float s,f
     // Reconstruct the sampled span after the Source half-texel inset.
     const int sx=int(.5f+u*(textureW-1)+.1f), sy=int(.5f+v*(textureH-1)+.1f);
     const auto& map=*ui.atlas;
+    if (inspectingPanels) {
+        if (leftMapSize) {
+            auto mark=[&](int key) { return sx==map.marks[key].x && sy==map.marks[key].y; };
+            if (x==0 && mark(vesper_suite::Panel)) firstCardY=std::min(firstCardY,y);
+            if (mark(DirectorText)) { directorX=x; directorTextY=b; }
+            if (mark(FeedWing)) firstFeedY=std::min(firstFeedY,y);
+            return !fail;
+        }
+        // Count broad dark underlays including old Glow / Shade layers. Exclude
+        // the individual chips, glyphs and colored foreground artwork.
+        if (tintRgb==Ink && r-x>=ui.px(180)) {
+            if (y<height/3 && (g_hudSuite==HudSuite::Vesper ? x==0 : r>width*2/5 && x<width*3/5)) {
+                ++headerPanels;
+                if (g_hudSuite!=HudSuite::Vesper) assert(abs(x+r-width)<=3);
+            }
+            if (g_hudSuite==HudSuite::Relay && y>height*2/3) ++consolePanels;
+        }
+        return !fail;
+    }
     if (sx==map.marks[Shade].x && sy==map.marks[Shade].y && x==0 && y==0) ++backgrounds;
     const auto sight=map.marks[Reticle];
     if (sx==sight.x && sy==sight.y) {
@@ -377,7 +396,8 @@ int main() {
         const float scale=step/1000.f;
         packed.width=scale>1.6f ? 2048 : 1024;
         packed.height=1024;
-        for (auto suite : {HudSuite::Signal,HudSuite::DeadPrint,HudSuite::Koi,HudSuite::Orbit}) {
+        for (int index=1;index<int(HudSuite::Count);++index) {
+            const auto suite=HudSuite(index);
             packed.art=&FindSuite(suite)->art();
             if (suite==HudSuite::Signal && step<500) continue;
             assert(Pack(packed,scale));
@@ -678,10 +698,11 @@ int main() {
             HudSuiteMask(suite)=kHudSuitePartsAll;
         }
     }
-    for (auto suite : {HudSuite::Signal,HudSuite::DeadPrint,HudSuite::Orbit,HudSuite::Koi}) {
+    for (int index=1;index<int(HudSuite::Count);++index) {
+        const auto suite=HudSuite(index);
         g_hudSuite=suite;
         HudSuiteMask(suite)=1<<HudPartReticle;
-        for (auto size : {SIZE{640,480},SIZE{1280,720},SIZE{1919,1079},SIZE{2560,1440},SIZE{3840,2160}}) {
+        for (auto size : {SIZE{640,480},SIZE{1280,720},SIZE{1919,1079},SIZE{1920,1080},SIZE{2560,1440},SIZE{3840,2160}}) {
             width=size.cx; height=size.cy;
             assert(HudSuitesBegin());
             const int before=uploads;
@@ -724,7 +745,7 @@ int main() {
             mixedFeed=false;
         }
     }
-    for(int i=1;i<=4;++i) {
+    for(int i=1;i<int(HudSuite::Count);++i) {
         assert(headMasks[i] && deadMasks[i] && counterMasks[i]);
         for(int j=1;j<i;++j) {
             assert(headMasks[i]!=headMasks[j] && deadMasks[i]!=deadMasks[j]);
@@ -752,8 +773,47 @@ int main() {
         dispatches();
         assert(witchIcons==1 && !portraits);
     }
+    // Reproduce the bright-map seam with each group of components toggled.
+    inspectingPanels=true;
+    for (auto suite : {HudSuite::Relay,HudSuite::Vesper,HudSuite::Soda}) {
+        g_hudSuite=suite;
+        for (auto size : {SIZE{1024,768},SIZE{2560,1440},SIZE{3440,1440}}) {
+            width=size.cx; height=size.cy;
+            for (int mask=0;mask<8;++mask) {
+                HudSuiteMissionFlag(suite)=bool(mask&1);
+                HudSuiteSiCountFlag(suite)=bool(mask&2);
+                HudSuiteMask(suite)=(1<<HudPartSelfOnly) | ((mask&4) ?
+                    (1<<(suite==HudSuite::Soda ? HudPartKills : HudPartDirector)) : 0);
+                headerPanels=consolePanels=0;
+                assert(HudSuitesBegin());
+                HudSuitesPaint();
+                assert(headerPanels==int((mask & (suite==HudSuite::Soda ? 5 : 7))!=0));
+                if (suite==HudSuite::Relay) assert(consolePanels==1);
+            }
+        }
+    }
+    // A full upper-left map and eight survivors leave too little room for
+    // the VESPER chapter and director above the cards. Reclaim the left
+    // corner once the map shrinks without leaving a gap above the feed.
+    width=1920; height=1080;
+    g_hudSuite=HudSuite::Vesper;
+    HudSuiteMask(g_hudSuite)=(1<<HudPartDirector)|(1<<HudPartFeed)|(1<<HudPartKills);
+    for (auto& s : g_teamHudSlots) s=m;
+    mixedFeed=true;
+    for (int size : {480,240}) {
+        leftMapSize=size;
+        firstCardY=firstFeedY=height;
+        directorX=directorTextY=-1;
+        faceRequests=0;
+        assert(HudSuitesBegin());
+        HudSuitesPaint();
+        assert(faceRequests==8 && firstCardY>=20+size && firstCardY<height);
+        assert(directorTextY>0 && firstFeedY<height);
+        if (size==480) assert(directorX>width/2 && directorTextY<firstFeedY);
+        else assert(directorX<width/2 && directorTextY<firstCardY && firstFeedY<height/10);
+    }
     Gdiplus::GdiplusShutdown(token);
-    puts("PASS SIGNAL, DEAD PRINT, ORBIT and KOI layout, AA, gear, survivor ownership, independent feed, portrait fallback, victim colors and UI reload");
+    puts("PASS HUD suite layout, AA, gear, survivor ownership, independent feed, portrait fallback, victim colors and UI reload");
 }
 """
 

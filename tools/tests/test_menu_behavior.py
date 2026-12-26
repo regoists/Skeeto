@@ -122,6 +122,13 @@ def menu_choice_violations(run: Run) -> list[str]:
                 bad.append(f"{op} {key}: {step}")
             changed[key[0], op].update(step["changed"])
 
+    # These choices are profile fields, outside the INI diff recorded by the driver.
+    page = "kMenuPageMainMenuUi"
+    for label in ("视觉主题", "强调色"):
+        digits = [digit for digit, text in run.rows(page, 0).items() if text.startswith(label)]
+        if len(digits) != 1 or run.press[page, 0, digits[0]]["choice"] != digits[0]:
+            bad.append(f"{page} {label}: expected one selectable choice")
+
     # Require both directions for each formerly immediate preset. Two badge rows
     # can edit distinct bits of one field. Alpha and size can hit a clamp.
     fields = {
@@ -155,6 +162,7 @@ def menu_choice_violations(run: Run) -> list[str]:
         "DirectorPhaseHud": "director_phase_hud_mode",
         "DissolveSetup": "client_corpse_dissolve_type",
         "ElimHud": "elim_show elim_texture elim_tank_mode",
+        "EscMenuUi": "escmenu_theme",
         "FpbPos": "script_fpb_step",
         "FriendlyFireHud": "friendly_fire_hud_all",
         "HitFeedback": "feedback_interrupt_sound si_dedicated si_sound boss_hit_active_only",
@@ -162,6 +170,7 @@ def menu_choice_violations(run: Run) -> list[str]:
         "InteractScan": "interact_scan_color",
         "LastMusic": "last_music_mode last_music_volume_step",
         "MateLast": "mate_last_texture",
+        "MenuStyle": "ui_menu_theme",
         "MateLow": "mate_low_texture",
         "MateSave": "mate_save_texture",
         "MemoryHud": "memory_hud_style memory_hud_info memory_hud_texture",
@@ -600,6 +609,13 @@ def main() -> None:
                 else [f"elim edit {elim}"], "kill stats position edit")
         require([] if remediate["safemusic"]["saves"] == 0 and remediate["safemusic"]["volume"] == 0
                 else [f"safe music {remediate['safemusic']}"], "safe music digits")
+        presence = remediate["presence"]
+        require([] if presence["open"] and presence["selected"] and presence["back"]
+                and presence["common"] == ["si_presence_hud_common"] and presence["scale"] == ["si_presence_hud_scale"]
+                else [str(presence)], "infected counts menu")
+        panel = remediate["panel"]
+        require([f"{flag} {panel}" for flag, value in panel.items() if flag != "op" and not value],
+                "menu panel movement")
         paint = remediate["paint"]
         require([] if paint["open"] and not paint["preview"] and not paint["parked"] and not paint["closed"]
                 else [f"menu paint {paint}"], "menu-only paint demand")

@@ -21,6 +21,7 @@ bool HudLayoutSubPage();
 bool HudMenuPage(int page);
 #include "menu/shell/skeeto_menu_paint_engine.h"
 #include "menu/shell/skeeto_menu_input_runtime.h"
+#include "menu/shell/skeeto_menu_layout.h"
 #include "menu/shell/skeeto_menu_return.h"
 #include "settings/skeeto_settings_registry.h"
 #include "settings/skeeto_settings_save_schedule.h"
@@ -481,6 +482,103 @@ static bool OpenSearchTarget(const wchar_t* query, int page, int sub, int row) {
 	return g_menuPage == page;
 }
 
+// Use the real menu entry, hold gate and axis settings. Geometry is the
+// last completed frame; the headless driver has no game window to measure.
+static void CheckPanelMove() {
+	Fresh(kMenuPageMenuStyle, 0);
+	const int initial = g_uiMenuTheme;
+	MenuProcessKey(1);
+	const bool selected = initial == 2 && MenuChoiceDigit() == 1 && g_uiMenuTheme == initial && !s_saves;
+	MenuRouteAdjust(-1);
+	MenuRouteAdjust(-1);
+	const Lines classic = Snapshot();
+	MenuRouteAdjust(-1);
+	const bool wrapped = g_uiMenuTheme == 3;
+	Load(classic);
+	const bool theme = selected && wrapped && g_uiMenuTheme == 0;
+	Fresh(kMenuPageMenuStyle, 0);
+	g_gameHwnd = kGameWindow;
+	g_menuClientCw = 1920; g_menuClientCh = 1080;
+	g_menuW = 600; g_menuH = 440;
+	g_uiAlignX = 0; g_uiAlignY = 1;
+	g_uiMenuPosX = g_uiMenuPosY = -1;
+	MenuPlacePanelXY();
+	CancelDeferredSettingsSave();
+	s_saves = 0;
+	const bool browsing = !MenuRouteMove(g_menuPage);
+	MenuProcessKey(3);
+	s_down.clear();
+	MenuTick();
+	s_down.insert(VK_RIGHT);
+	MenuPollPaintKeys();
+	MenuTick();
+	const bool fine = browsing && MenuPositionEditing() && g_menuSub == 0 &&
+		g_menuOx == kMenuMargin + 1 && g_uiMenuPosY == -1 && !s_saves && DeferredSettingsSavePending();
+	s_down.clear();
+	MenuPollPaintKeys();
+	MenuTick();
+	s_down.insert(VK_SHIFT);
+	s_down.insert(VK_DOWN);
+	MenuTick();
+	s_down.clear();
+	MenuTick();
+	const bool fast = g_menuOy == 330;
+	const int x = g_menuOx, y = g_menuOy;
+	g_menuW = 1920; g_menuH = 1080;
+	MenuPlacePanelXY();
+	const bool full = !g_menuOx && !g_menuOy && !MenuMovePanelBy(1, 1);
+	g_menuW = 600; g_menuH = 440;
+	MenuPlacePanelXY();
+	const bool restored = g_menuOx == x && g_menuOy == y;
+	MenuMovePanelBy(1920, 1080);
+	g_menuClientCw = 1280; g_menuClientCh = 720;
+	MenuPlacePanelXY();
+	const bool edge = g_menuOx == 680 && g_menuOy == 280 && !MenuMovePanelBy(1, 1);
+	MenuMovePanelBy(-1920, -1080);
+	const bool origin = !g_menuOx && !g_menuOy;
+	MenuProcessKey(3);
+	const bool cancelled = !MenuPositionEditing();
+	MenuProcessKey(3);
+	MenuProcessKey(0);
+	const bool stayed = g_menuPage == kMenuPageMenuStyle && g_menuSub == 0 && !MenuPositionEditing();
+	MenuNavigate(kMenuPageMenuStyle, 0);
+	MenuProcessKey(4);
+	MenuRouteAdjust(1);
+	const bool reset = g_uiMenuPosX == -1 && g_uiMenuPosY == 0;
+	printf("{\"op\":\"panel\",\"theme\":%d,\"fine\":%d,\"fast\":%d,\"full\":%d,\"restored\":%d,"
+		"\"edge\":%d,\"origin\":%d,\"cancel\":%d,\"stay\":%d,\"reset\":%d}\n",
+		theme, fine, fast, full, restored, edge, origin, cancelled, stayed, reset);
+}
+
+static void CheckInfectedCounts() {
+	// Back must restore the source category, including pages that used to
+	// override the return subpage in their own key handlers.
+	auto roundTrip = [](int sub, int digit, int page) {
+		Fresh(kMenuPageCustomHudHub, sub);
+		MenuProcessKey(digit);
+		const bool opened = g_menuPage == page;
+		MenuProcessKey(0);
+		return opened && g_menuPage == kMenuPageCustomHudHub && g_menuSub == sub;
+	};
+	const bool back = roundTrip(3, 3, kMenuPageSiWarningHud)
+		&& roundTrip(5, 6, kMenuPageTabBoard) && roundTrip(5, 7, kMenuPageChapStats);
+	Fresh(kMenuPageCustomHudHub, 3);
+	MenuProcessKey(1);
+	const bool opened = g_menuPage == kMenuPageSiPresenceHud;
+	auto before = Snapshot();
+	MenuProcessKey(3);
+	const auto common = Changed(before, Snapshot());
+	before = Snapshot();
+	MenuProcessKey(4);
+	const bool selected = MenuChoiceDigit() == 4 && before == Snapshot();
+	MenuRouteAdjust(1);
+	const auto scale = Changed(before, Snapshot());
+	MenuProcessKey(0);
+	const bool returned = g_menuPage == kMenuPageCustomHudHub && g_menuSub == 3;
+	printf("{\"op\":\"presence\",\"open\":%d,\"common\":%s,\"selected\":%d,\"scale\":%s,\"back\":%d}\n",
+		opened, common.c_str(), selected, scale.c_str(), returned && back);
+}
+
 static void Remediate() {
 	g_engine = reinterpret_cast<decltype(g_engine)>(1);
 	g_paintTid = GetCurrentThreadId();
@@ -765,6 +863,8 @@ static void Remediate() {
 	g_menuVisible = true;
 	printf("{\"op\":\"paint\",\"open\":%d,\"preview\":%d,\"parked\":%d,\"closed\":%d}\n",
 		stylePaint, stylePreview, styleParked, styleClosed);
+	CheckPanelMove();
+	CheckInfectedCounts();
 }
 
 int main(int argc, char** argv) {

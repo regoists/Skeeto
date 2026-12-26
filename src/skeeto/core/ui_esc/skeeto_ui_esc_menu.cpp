@@ -8,10 +8,14 @@ bool EscUiSetupMenuKey(int digit) {
 		MenuNavigate(kMenuPageGameUi);
 		return true;
 	}
-	const int escIndex = g_menuSub * kMenuItemsPerPage + digit - 1;
-	if (digit < 1 || escIndex < 0 || escIndex >= (int)_countof(kEscUiSetupItems)) return true;
-	const auto action = kEscUiSetupItems[escIndex].action;
-	switch (action) {
+	const auto* item = MenuRowAt(kEscUiSetupItems, g_menuSub, digit);
+	if (!item) return true;
+	if (EscUiSetupChoice(item->action)) return MenuSelectChoice(digit);
+	switch (item->action) {
+	case EscUiSetupAction::Motion:
+		EscUiToggleMotion();
+		SaveSettings();
+		break;
 	case EscUiSetupAction::Remember:
 		g_optSktCvarRemember = !g_optSktCvarRemember;
 		if (g_optSktCvarRemember) {
@@ -25,8 +29,35 @@ bool EscUiSetupMenuKey(int digit) {
 		SktCvarClearPins();
 		break;
 	default:
-		EscUiApplySetup(action);
+		EscUiApplySetup(item->action, 0);
 		break;
+	}
+	return true;
+}
+bool EscUiSetupMenuAdjust(int dir) {
+	const auto* item = MenuRowAt(kEscUiSetupItems, g_menuSub, MenuChoiceDigit());
+	if (!item) return false;
+	if (item->action == EscUiSetupAction::Theme) {
+		EscUiSetTheme(MenuCycleWrap(EscUiTheme(), 0, kEscUiThemeCount - 1, dir));
+		SaveSettings();
+		return true;
+	}
+	const auto layout = EscUiSetupAppearance();
+	switch (item->action) {
+	case EscUiSetupAction::Accent:
+		EscUiApplySetup(item->action, MenuCycleWrap(layout.accent, 0, 6, dir));
+		break;
+	case EscUiSetupAction::Backdrop:
+		EscUiApplySetup(item->action, ClampAdd(layout.backdrop, 5 * dir, 0, 100));
+		break;
+	case EscUiSetupAction::TitleFont:
+		EscUiApplySetup(item->action, ClampAdd(layout.titlePx, 4 * dir, 24, 72));
+		break;
+	case EscUiSetupAction::BodyFont:
+		EscUiApplySetup(item->action, ClampAdd(layout.bodyPx, 2 * dir, 18, 42));
+		break;
+	default:
+		return false;
 	}
 	return true;
 }

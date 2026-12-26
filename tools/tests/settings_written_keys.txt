@@ -266,6 +266,8 @@ elim_show
 elim_tank_mode
 elim_texture
 escmenu_cvar_remember
+escmenu_motion
+escmenu_theme
 escmenu_ui
 fast_load_async_anims
 fast_load_async_collide
@@ -524,6 +526,8 @@ menu_default_bind
 menu_font
 menu_force_bind
 menu_outline
+menu_pos_x
+menu_pos_y
 menu_size
 menu_text
 menu_title
@@ -763,6 +767,7 @@ tongue_cut_offset_ms
 tongue_cut_ready
 tongue_cut_result
 ui_lang
+ui_menu_theme
 upgradeammo_hud
 upgradeammo_hud_abs
 upgradeammo_hud_align

@@ -2,4 +2,8 @@
 
 extern bool g_optSktCvarRemember;
 
-void EscMenuSettingsResetDefaults();
+constexpr int kEscUiThemeCount = 4;
+int EscUiTheme();
+bool EscUiMotionEnabled();
+void EscUiSetTheme(int theme);
+void EscUiToggleMotion();

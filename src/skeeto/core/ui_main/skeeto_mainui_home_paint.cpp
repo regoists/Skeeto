@@ -1,4 +1,6 @@
 #include "ui_main/skeeto_mainui_home_paint.h"
+#include "ui_main/skeeto_mainui_skin.h"
+#include "ui_main/skeeto_mainui_config.h"
 
 #include "ui_main/skeeto_mainui_shell_state.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
@@ -41,9 +43,16 @@ static const MainUiCampaign kMainUiCampaigns[] = {
 	{"c14m1_junkyard", {UiId::MainUiMap13, L"临死一搏"}},
 };
 static_assert(sizeof(kMainUiCampaigns) / sizeof(kMainUiCampaigns[0]) == 14, "mainmenu campaign tiers");
+const wchar_t* MainUiThemeLabel(int theme) {
+	const wchar_t* names[] = {UiText(UiId::MainUiClassic, L"经典"), L"AFTERMATH", L"SIGNAL", L"FROST"};
+	static_assert(_countof(names) == kMainUiThemeCount);
+	return names[theme];
+}
+
 COLORREF MainUiAccentColor() {
 	static const COLORREF colors[] = {RGB(255,199,86),RGB(105,222,235),RGB(137,224,175),RGB(223,164,245),RGB(255,153,125),RGB(238,240,245)};
-	return colors[g_mainUiAccent >= 0 && g_mainUiAccent < 6 ? g_mainUiAccent : 0];
+	static_assert(_countof(colors)==kMainUiAccentCount);
+	return colors[g_mainUiAccent >= 0 && g_mainUiAccent < kMainUiAccentCount ? g_mainUiAccent : 0];
 }
 COLORREF MainUiBackdropColor(COLORREF accent){return g_mainUiBackdropFollow?RGB(GetRValue(accent)/4,GetGValue(accent)/4,GetBValue(accent)/4):(COLORREF)g_mainUiBackdropRgb;}
 struct MainUiMode { const char* id; UiTextEntry title; bool solo; const char* team; };
@@ -147,6 +156,10 @@ void MainUiDrawHome(bool registerButtons) {
 	auto label=[](const UiTextEntry& value){return UiText(value.id,value.chinese);};
 	int mx=0,my=0; const bool mouse=MainUiMouse(&mx,&my);
 	const int hover=mouse && g_mainUiMouseMode && !g_mainUiInputSeed && !g_mainUiUnderlay.load(std::memory_order_relaxed) ? MainUiHit(mx,my) : -1;
+	// Registration never creates textures, advances animations or paints a pixel.
+	const int focus=g_mainUiMouseMode?hover:g_mainUiFocus;
+	const bool themed=!registerButtons&&skmain::Begin(MainUiTheme(),s,g_mainUiSw,g_mainUiSh,
+	    MainUiMotionEnabled()&&!g_mainUiUnderlay,focus,g_mainUiPanel,g_mainUiFlyout);
 	if (registerButtons) g_mainUiButtonCount=0;
 	else if (g_mainUiPanel==1) {
 		// Invalidate fitted text before any labels are drawn, not mid-frame.
@@ -171,6 +184,14 @@ void MainUiDrawHome(bool registerButtons) {
 			titleColor=on ? RGB(137,224,175) : RGB(255,130,120);
 		}
 		fill(x,y,w,h,MainUiBackdropColor(titleColor),MulDiv(hot ? 244 : 216,g_mainUiBackdrop,100));
+		if(themed) {
+			MainUiLayoutSlot slot=MainUiLayoutBlank();
+			slot.action=slot.id=id;
+			const bool status=id==14||id==17||id==19;
+			auto t=skmain::Button(slot,{x,y,w,h},titleColor,hot,g_mainUiPressed==id,available,arrow,status);
+			text(1,t.x,y+(h-g_mainUiFontPx[1])/2,t.ink,title,t.width);
+			return;
+		}
 		if(hot)fill(x,y,U(3),h,accent,255);
 		text(1,x+U(15),y+(h-g_mainUiFontPx[1])/2,titleColor,title,w-U(arrow ? 40 : 28));
 		if (arrow) {
@@ -186,16 +207,22 @@ void MainUiDrawHome(bool registerButtons) {
 		int* value=MainUiSliderValue(action);
 		const int percent=value ? *value : 0;
 		text(2,rx+U(28),y,white,title,U(208));
+		if(themed)skmain::Slider(x,y+U(11),width,MulDiv(width,percent,100),focus==action);
+		else {
 		fill(x,y+U(9),width,U(4),RGB(67,77,89),255);
 		fill(x,y+U(9),MulDiv(width,percent,100),U(4),accent,255);
 		fill(x+MulDiv(width,percent,100)-U(3),y+U(4),U(6),U(14),white,255);
+		}
 		wchar_t number[16]{}; if(value)swprintf_s(number,L"%d%%",percent);else wcscpy_s(number,L"--");
 		SurfTextAt(g_mainUiFonts[2],rx+U(632),y,hover==action || g_mainUiFocus==action ? accent : white,number);
 	};
 	// Accent line is a layout element (action 938), edited like version / logo.
-	if(g_mainUiPanel==0) MainUiDrawLayout(registerButtons);
+	if(g_mainUiPanel==0) {
+		MainUiDrawLayout(registerButtons);
+	}
 	else {
 		if (!registerButtons) fill(rx,oy+U(hubWide?kMainUiHubPanelY:122),rw,U(hubWide?kMainUiHubPanelH:438),MainUiBackdropColor(accent),MulDiv(232,g_mainUiBackdrop,100));
+		if(themed)skmain::Panel({rx,oy+U(hubWide?kMainUiHubPanelY:122),rw,U(hubWide?kMainUiHubPanelH:438)});
 		static const UiTextEntry titles[]={{UiId::MainUiBackground,L"主菜单背景"},{UiId::MainUiVolumes,L"分类音量"},{UiId::MainUiCareer,L"生涯档案"},{UiId::MainUiPersonalize,L"主菜单设置"},{UiId::MainUiServerCenter,L"服务器中心"},{UiId::MainUiBattleHistory,L"近期战报"},{UiId::MainUiHudProfiles,L"主菜单方案"},{UiId::MainUiHomeServices,L"主菜单服务"}};
 		text(3,rx+U(28),oy+U(hubWide?kMainUiHubTitleY:143),white,label(titles[g_mainUiPanel-1]),U(485));
 		button(rx+rw-U(164),oy+U(hubWide?kMainUiHubBackY:141),U(136),U(38),13,UiText(UiId::MainUiBackHome,L"返回主菜单"));
@@ -293,6 +320,26 @@ void MainUiDrawHome(bool registerButtons) {
             text(2,rx+U(28),oy+U(493),muted,UiText(UiId::MainUiCareerSourceHint,L"与游戏内生涯页使用同一份 Steam 数据；不推测缺失项。"),rw-U(56));
             button(rx+U(28),oy+U(517),U(326),U(36),539,UiText(UiId::MainUiCareerRefresh,L"刷新生涯数据"));button(rx+U(374),oy+U(517),U(326),U(36),202,UiText(UiId::MainUiAchievements,L"成就"));
 		} else {
+			// Keep the live theme preview alongside all three settings tabs.
+			const int rail=ox+U(16),width=U(252);
+			if(themed) {
+				skmain::Panel({ox,oy+U(122),U(284),U(438)});
+				skmain::Masthead({rail,oy+U(137),width,U(44)},255);
+				skmain::Banner({rail,oy+U(194),width,U(90)});
+			} else if(!registerButtons) {
+				fill(ox,oy+U(122),U(284),U(438),MainUiBackdropColor(accent),MulDiv(232,g_mainUiBackdrop,100));
+				text(0,rail,oy+U(154),white,L"SKEETO",width);
+				text(2,rail,oy+U(214),accent,MainUiElementText(931),width);
+			}
+			for(int i=0;i<kMainUiThemeCount;++i) {
+				const int y=oy+U(298+i*43);
+				button(rail,y,width,U(37),kMainUiFirstThemeAction+i,MainUiThemeLabel(i));
+				if(!registerButtons&&MainUiTheme()==i)
+					fill(rail-U(7),y+U(6),U(3),U(25),themed?skmain::Accent():accent,255);
+			}
+			if(MainUiTheme()!=0)
+				button(rail,oy+U(504),width,U(36),kMainUiMotionAction,MainUiMotionEnabled()?
+					UiText(UiId::MainUiMotionOn,L"主题动效：开"):UiText(UiId::MainUiMotionOff,L"主题动效：关"));
             button(rx+U(28),oy+U(191),U(218),U(30),540,UiText(UiId::MainUiSettingsAppearance,L"外观与布局"));button(rx+U(270),oy+U(191),U(206),U(30),541,UiText(UiId::MainUiSettingsDisplay,L"显示信息"));button(rx+U(500),oy+U(191),U(200),U(30),542,UiText(UiId::MainUiSettingsKeys,L"快捷键"));
             if(g_mainUiSettingsPage==1){
                 button(rx+U(28),oy+U(240),rw-U(56),U(36),530,UiText(g_mainUiShowHints?UiId::MainUiHintsOn:UiId::MainUiHintsOff,g_mainUiShowHints?L"底部操作提示：显示":L"底部操作提示：隐藏"));
@@ -308,13 +355,21 @@ void MainUiDrawHome(bool registerButtons) {
                 for(int i=0;i<3;++i){if(!registerButtons)swprintf_s(keyText[i],UiText(labels[i].id,labels[i].chinese),MainUiKeyLabel(keys[i]));button(rx+U(28),oy+U(278+i*52),rw-U(56),U(44),533+i,keyText[i]);}
                 text(2,rx+U(28),oy+U(462),accent,UiText(g_mainUiShortcuts.capture>=0?UiId::MainUiBindCapture:UiId::MainUiBindHint,g_mainUiShortcuts.capture>=0?L"按下要绑定的键；Backspace / Delete 解绑，Esc 取消。":L"固定键开启时不可改绑；关闭后可点击改绑或使用 bind / unbind。"),rw-U(56));
             }else{
-			text(2,rx+U(28),oy+U(229),muted,UiText(UiId::MainUiAccentLabel,L"强调色（循环切换）"),rw-U(56));
+			text(2,rx+U(28),oy+U(229),muted,UiText(UiId::MainUiAccentLabel,L"强调色（点击色块或循环切换）"),rw-U(56));
 			button(rx+U(28),oy+U(254),U(326),U(42),23,UiText(UiId::MainUiChangeAccent,L"切换强调色"));
+			for(int i=0;i<kMainUiAccentCount;++i) {
+				const int id=kMainUiFirstAccentAction+i,x=rx+U(374+56*i),y=oy+U(254),w=U(46);
+				region(x,y,w,U(42),id);
+				if(registerButtons)continue;
+				const int pad=U(focus==id?4:8);
+				skmain::Swatch({x,y+pad,w,U(42)-2*pad},MainUiSlotColor(i));
+				if(g_mainUiAccent==i)fill(x+U(12),y+U(41),U(22),U(2),white,255);
+			}
 			slider(oy+U(312),519,UiText(UiId::MainUiBackdrop,L"面板背景不透明度"));
-			text(2,rx+U(28),oy+U(351),muted,UiText(UiId::MainUiBackdropHint,L"0% 全透明，仅显示文字；步进 5%。"),rw-U(56));
+			text(2,rx+U(28),oy+U(351),muted,UiText(UiId::MainUiBackdropHint,L"仅调节背景遮罩，主题材质独立显示。步进 5%。"),rw-U(56));
             button(rx+U(28),oy+U(378),U(340),U(36),586,UiText(g_mainUiBackdropFollow?UiId::MainUiBackdropFollow:UiId::MainUiBackdropUniform,g_mainUiBackdropFollow?L"面板颜色：跟随按钮":L"面板颜色：统一颜色"));
             static wchar_t backdropLabel[96]{};if(!registerButtons)swprintf_s(backdropLabel,UiText(UiId::MainUiBackdropColor,L"统一颜色：%d %d %d（切换）"),GetRValue(g_mainUiBackdropRgb),GetGValue(g_mainUiBackdropRgb),GetBValue(g_mainUiBackdropRgb));
-            button(rx+U(382),oy+U(378),U(346),U(36),587,backdropLabel);
+            button(rx+U(382),oy+U(378),U(318),U(36),587,backdropLabel);
 			button(rx+U(28),oy+U(429),rw-U(56),U(36),528,g_mainUiButtonLimit==256?UiText(UiId::MainUiLimit256,L"按钮上限：256（点击切换）"):UiText(UiId::MainUiLimit512,L"按钮上限：512（点击切换）"));
 			text(2,rx+U(28),oy+U(477),muted,UiText(UiId::MainUiLimitHint,L"包含子项和隐藏项；超过256项时不能降档，不会删按钮。"),rw-U(56));
             button(rx+U(28),oy+U(504),rw-U(56),U(36),580,UiText(g_mainUiTextAutoScale?UiId::MainUiTextScaleOn:UiId::MainUiTextScaleOff,g_mainUiTextAutoScale?L"文字分辨率自适应：开":L"文字分辨率自适应：关"));
@@ -332,7 +387,8 @@ void MainUiDrawHome(bool registerButtons) {
 		if (!registerButtons) {
 			fill(x-U(4),top-U(4),U(360),h+U(8),MainUiBackdropColor(accent),MulDiv(255,g_mainUiBackdrop,100));
 			fill(x,top,U(352),h,MainUiBackdropColor(accent),MulDiv(255,g_mainUiBackdrop,100));
-			fill(x,top,U(3),h,accent,255);
+			if(themed)skmain::Panel({x,top,U(352),h});
+			else fill(x,top,U(3),h,accent,255);
 		}
 		const wchar_t* title=mode ? label(kMainUiModes[g_mainUiFlyout].title) : g_mainUiFlyout==8 ? UiText(UiId::MainUiGameOptions,L"游戏设置") : g_mainUiFlyout==9 ? UiText(UiId::MainUiExtras,L"更多内容") : g_mainUiFlyout==10 ? UiText(UiId::MainUiTestMaps,L"快速测试图") : UiText(UiId::MainUiMaldivesTitle,L"马尔代夫");
 		text(2,x+U(18),top+U(testMaps?10:15),accent,title,U(316));
@@ -340,7 +396,7 @@ void MainUiDrawHome(bool registerButtons) {
 	}
     if(g_mainUiFlyout==14){
         const int x=rx,y=oy+U(182),w=U(728),h=U(358);
-        if(!registerButtons){fill(x,y,w,h,MainUiBackdropColor(accent),MulDiv(255,g_mainUiBackdrop,100));fill(x,y,U(3),h,accent,255);}
+        if(!registerButtons){fill(x,y,w,h,MainUiBackdropColor(accent),MulDiv(255,g_mainUiBackdrop,100));if(themed)skmain::Panel({x,y,w,h});else fill(x,y,U(3),h,accent,255);}
         text(2,x+U(18),y+U(14),accent,UiText(UiId::MainUiOfficialMaps,L"官图快速入口"),w-U(36));
         for(int i=0;i<14;++i)button(x+U(12+(i/7)*356),y+U(44+(i%7)*44),U(340),U(38),300+i,label(kMainUiCampaigns[i].name));
     }
@@ -355,6 +411,7 @@ void MainUiDrawHome(bool registerButtons) {
 	const int footerY=oy+U(594),footerLimit=g_mainUiSh-g_mainUiFontPx[2]-4;
 	if(g_mainUiPanel!=0&&g_mainUiShowHints&&MainUiLayoutHasNavigationHint())text(2,ox,footerY<footerLimit?footerY:footerLimit,muted,UiText(UiId::MainUiNavigationHint,L"鼠标 / ↑↓ / Tab / Enter    ←→ 调节滑块    Esc 返回；快捷键在主菜单设置中自定义。"),U(1040));
 	if (!registerButtons && mouse && !g_mainUiUnderlay) {
+		if(themed&&skmain::Active()){skmain::Cursor(mx,my);return;}
 		SurfColor(0,0,0,255); SurfLine(mx+1,my+1,mx+1,my+U(17)); SurfLine(mx+1,my+1,mx+U(12),my+U(12));
 		SurfColor(255,255,255,255); SurfLine(mx,my,mx,my+U(16)); SurfLine(mx,my,mx+U(11),my+U(11));
 		SurfLine(mx,my+U(16),mx+U(4),my+U(11)); SurfLine(mx+U(4),my+U(11),mx+U(11),my+U(11));

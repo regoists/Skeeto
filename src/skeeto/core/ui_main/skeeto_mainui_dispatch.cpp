@@ -1,4 +1,5 @@
 #include "ui_main/skeeto_mainui_dispatch.h"
+#include "ui_main/skeeto_mainui_skin.h"
 #include "settings/skeeto_settings_save_schedule.h"
 
 #include "bus/helpers/skeeto_engine_helpers.h"
@@ -49,6 +50,7 @@
 #include "clientux/music/skeeto_last_music.h"
 #include "clientux/music/skeeto_safe_music.h"
 
+#include <algorithm>
 #include <cmath>
 #include <float.h>
 #include <cstring>
@@ -418,6 +420,33 @@ void MainUiSelectPanel(int panel) {
 		}
 	}
 }
+static bool MainUiAppearanceAction(int action) {
+	static_assert(kMainUiFirstThemeAction+kMainUiThemeCount<=kMainUiFirstAccentAction);
+	if(action>=kMainUiFirstThemeAction&&action<kMainUiFirstThemeAction+kMainUiThemeCount) {
+		const int theme=action-kMainUiFirstThemeAction;
+		if(theme==MainUiTheme())return true;
+		MainUiSetTheme(theme);
+	} else if(action==kMainUiMotionAction) {
+		MainUiToggleMotion();
+	} else if(action==587) {
+		int next=0;
+		for (int i=0;i<12;++i) {
+			if (g_mainUiBackdropRgb==int(MainUiSlotColor(i))) { next=i+1; break; }
+		}
+		g_mainUiBackdropRgb=next==12 ? 0 : int(MainUiSlotColor(next));
+		// The RGB caption reuses the same buffer across clicks.
+		++g_mainUiTextRevision;
+	} else if(action==23) {
+		g_mainUiAccent=(g_mainUiAccent+1)%kMainUiAccentCount;
+	} else if(action>=kMainUiFirstAccentAction&&action<kMainUiFirstAccentAction+kMainUiAccentCount) {
+		const int accent=action-kMainUiFirstAccentAction;
+		if(g_mainUiAccent==accent)return true;
+		g_mainUiAccent=accent;
+	} else return false;
+	MainUiSettingsChanged();
+	return true;
+}
+
 void MainUiDispatch(int action) {
 	if (!g_mainUiDraw || !g_mainUiInputReady.load(std::memory_order_relaxed)) return;
 	if(MainUiEditorActive()){MainUiEditorAction(action);return;}
@@ -427,6 +456,7 @@ void MainUiDispatch(int action) {
 	if(!g_mainUiResolving && MainUiLayoutDispatch(action))return;
 	if(action==208){MainUiEditorBegin();return;}
 	if(MainUiHubDispatch(action))return;
+	if(g_mainUiPanel==4&&MainUiAppearanceAction(action))return;
 	if (action>=100 && action<108) {
 		const int fly=action-100;
 		g_mainUiFlyout=g_mainUiFlyout==fly ? -1 : fly;
@@ -492,10 +522,8 @@ void MainUiDispatch(int action) {
 	case 19: g_optClientSoundVolume=!g_optClientSoundVolume; AudioMixerPushConVars(); MainUiSharedSettingsChanged(); break;
 	case 20: g_mainUiPressed=-1; g_mainUiVolumePage=(g_mainUiVolumePage+2)%3; break;
 	case 21: g_mainUiPressed=-1; g_mainUiVolumePage=(g_mainUiVolumePage+1)%3; break;
-	case 23: g_mainUiAccent=(g_mainUiAccent+1)%6; MainUiSettingsChanged(); break;
     case 588:g_mainUiShortcuts.fixed=!g_mainUiShortcuts.fixed;MainUiInvalidateBindings();g_mainUiHotkeySeed=true;MainUiSettingsChanged();break;
     case 586:g_mainUiBackdropFollow=!g_mainUiBackdropFollow;MainUiSettingsChanged();break;
-    case 587:{int at=-1;for(int i=0;i<12;++i)if(g_mainUiBackdropRgb==(int)MainUiSlotColor(i))at=i;g_mainUiBackdropRgb=at==11?0:(int)MainUiSlotColor(at+1);MainUiSettingsChanged();break;}
 	case 540:case 541:case 542:g_mainUiSettingsPage=action-540;g_mainUiShortcuts.capture=-1;break;
     case 530:g_mainUiShowHints=!g_mainUiShowHints;MainUiSettingsChanged();break;
     case 531:g_mainUiShowVersion=!g_mainUiShowVersion;MainUiSettingsChanged();break;
@@ -639,7 +667,15 @@ void MainUiPollInputBridge() { MainUiPollInput(); }
 void MainUiText(unsigned long font, int x, int y, COLORREF color, const wchar_t* text, int width, unsigned contentVersion, int* drawnWidth) {
 	if(drawnWidth)*drawnWidth=0;
 	if (!text || !text[0] || width <= 0) return;
-	struct Fit { const wchar_t* source; unsigned long font; int width,drawnWidth; unsigned contentVersion; wchar_t text[192]; };
+	const bool compact=(font==g_mainUiFonts[1]||font==g_mainUiFonts[3]) && skmain::Active() && !MainUiEditorActive();
+	struct Fit {
+		const wchar_t* source;
+		unsigned long font,face;
+		int width,drawnWidth,dy;
+		bool compact;
+		unsigned contentVersion;
+		wchar_t text[192];
+	};
 	static Fit cache[kMainUiLayoutMax*3]{};
 	static unsigned next = 0;
 	static int epoch = 0;
@@ -656,15 +692,27 @@ void MainUiText(unsigned long font, int x, int y, COLORREF color, const wchar_t*
 	for(unsigned probe=0;probe<kMainUiLayoutMax*3;++probe){
 		auto& item=cache[(start+probe)%(kMainUiLayoutMax*3)];
 		if(!item.source){changed=&item;break;}
-		if (item.source == text && item.font == font && item.width == width) {
-			if(item.contentVersion==contentVersion){if(drawnWidth)*drawnWidth=item.drawnWidth;SurfTextAt(font,x,y,color,item.text); return;}
+		if (item.source == text && item.font == font && item.width == width && item.compact==compact) {
+			if(item.contentVersion==contentVersion){if(drawnWidth)*drawnWidth=item.drawnWidth;SurfTextAt(item.face,x,y+item.dy,color,item.text); return;}
 			changed=&item;break;
 		}
 	}
 	auto& item = changed?*changed:cache[next++ % (kMainUiLayoutMax*3)];
 	item.source = text; item.font = font; item.width = width; item.contentVersion=contentVersion;
 	wcsncpy_s(item.text,text,_TRUNCATE);
+	item.compact=compact;
+	item.dy=0;
 	item.drawnWidth=SurfTextWFont(font,item.text);
+	if (compact && item.drawnWidth>width) {
+		// A long stock label can use the smaller existing widget faces.
+		// Reserve ellipsis for strings that still overflow at body size.
+		const int tall=g_mainUiFontPx[font==g_mainUiFonts[3]?3:1];
+		int px=(std::max)(g_mainUiFontPx[2],(tall*width/item.drawnWidth)&~1);
+		font=MainUiElementFont(px);
+		item.dy=(tall-px)/2;
+		item.drawnWidth=SurfTextWFont(font,item.text);
+	}
+	item.face=font;
 	if (item.drawnWidth > width) {
 		int lo = 0, hi = (int)wcslen(item.text);
 		wchar_t trial[192]{};
@@ -675,12 +723,13 @@ void MainUiText(unsigned long font, int x, int y, COLORREF color, const wchar_t*
 			wmemcpy(trial,item.text,n); trial[n] = 0x2026; trial[n+1] = 0;
 			if (SurfTextWFont(font,trial) <= width) lo = n; else hi = n - 1;
 		}
+		if(lo && IS_HIGH_SURROGATE(item.text[lo-1])) --lo;
 		item.text[lo] = 0x2026; item.text[lo+1] = 0;
 		item.drawnWidth=SurfTextWFont(font,item.text);
 		if (item.drawnWidth > width) {item.text[0] = 0;item.drawnWidth=0;}
 	}
 	if(drawnWidth)*drawnWidth=item.drawnWidth;
-	SurfTextAt(font,x,y,color,item.text);
+	SurfTextAt(item.face,x,y+item.dy,color,item.text);
 }
 #include "ui_main/skeeto_mainui_widgets.h"
 const MainUiHomeState g_mainUiHomeState{

@@ -60,7 +60,7 @@ static void EscUiServerSample(){
 }
 // Read-only components share Paint snapshots. Server reads are 1 Hz while
 // visible; clocks use wall/round time, and names use the existing mission cache.
-static void EscUiComponentText(const skesc::Item& b,wchar_t (&out)[192]){
+static void EscUiComponentText(const skesc::Item& b,wchar_t (&out)[192],wchar_t* mapCode){
     const char* parameter=b.parameter;
     if(b.action==skesc::kServerInfo){
         EscUiServerSample();const char* fields[]={"server","map","ping","players","address"};
@@ -83,7 +83,13 @@ static void EscUiComponentText(const skesc::Item& b,wchar_t (&out)[192]){
     if(!strcmp(parameter,"campaign"))wcsncpy_s(out,campaign,_TRUNCATE);
     else if(!strcmp(parameter,"chapter"))wcsncpy_s(out,level,_TRUNCATE);
     else if(!strcmp(parameter,"code"))wcscpy_s(out,code);
-    else swprintf_s(out,L"%.55s / %.55s / %.65s",campaign,level,code);
+    else if(mapCode){
+        wcscpy_s(mapCode,80,code);
+        if(!wcscmp(campaign,level)||!wcscmp(level,code))wcsncpy_s(out,campaign,_TRUNCATE);
+        else if(!wcscmp(campaign,code))wcsncpy_s(out,level,_TRUNCATE);
+        else swprintf_s(out,L"%.90s / %.90s",campaign,level);
+        if(!wcscmp(out,code))mapCode[0]=0;
+    }else swprintf_s(out,L"%.55s / %.55s / %.65s",campaign,level,code);
 }
 static void EscUiCopyCommand(const wchar_t* command){
     HGLOBAL memory=GlobalAlloc(GMEM_MOVEABLE,(wcslen(command)+1)*sizeof(wchar_t));bool ok=false;

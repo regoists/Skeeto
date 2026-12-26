@@ -51,6 +51,11 @@ int orbitLineGap() {
 }
 int orbitFeedPitch() { return 2*orbitLineGap()+8; }
 
+int directorOffset() {
+	const bool stats=HudSuitePartEnabled(HudPartKills);
+	return HudSuiteSiCountOn() ? (stats ? 260 : 201) : (stats ? 210 : 143);
+}
+
 void squad(const TeamHudSlot* const* rows,int n) {
 	page={0,43,false};
 	int mx,my,size;
@@ -60,6 +65,14 @@ void squad(const TeamHudSlot* const* rows,int n) {
 		if (mx+size>ui.px(ui.w-530) && my<ui.px(184) && bottom<=ui.h-212-62*n)
 			page.feed=bottom+32;
 	}
+	// Reserve only the occupied rows. Their foreground remains anchored to
+	// the same minimap offset even if the chapter line is switched off.
+	const bool mission=HudSuiteMissionOn(),threats=HudSuiteSiCountOn();
+	const bool stats=HudSuitePartEnabled(HudPartKills),director=HudSuitePartEnabled(HudPartDirector);
+	const int last=director ? directorOffset() : stats ? (threats ? 219 : 169) : threats ? 143 : 108;
+	const int first=mission ? 0 : 112;
+	if (mission || threats || stats || director)
+		soft(Shade,0,page.drop+first,465,last-first+48+(last-first)/5,Ink,181);
 	if (ui.self) orbitVitals(*ui.self);
 	// When a corner map and a large squad share this column, protect the
 	// 62-unit portrait frames by folding each orbit node onto a single line.
@@ -69,14 +82,15 @@ void squad(const TeamHudSlot* const* rows,int n) {
 	const int pitch=n ? (std::min)(92,(ui.h-page.feed-reserve)/n) : 0;
 	const int faceSize=(std::min)(58,pitch-9);
 	const int left=ui.w-326, top=ui.h-36-n*pitch;
-	if (n) soft(Shade,ui.w-438,top-47,438,ui.h-top+47,Ink,145,true,true);
-	const bool director=HudSuitePartEnabled(HudPartDirector);
+	if (n) {
+		const int fade=55+n*8;
+		soft(Shade,ui.w-438,top-fade,438,ui.h-top+fade,Ink,208,true,true);
+	}
 	for (int i=0;i<n;++i) {
 		const auto& s=*rows[i];
 		const auto c=condition(s);
 		const int cy=top+pitch*i+pitch/2, face=ui.w-65;
 		const int x=face-faceSize/2, y=cy-faceSize/2;
-		soft(Glow,left-56,cy-42,366,84,Ink,204);
 		soft(Glow,face-48,cy-39,96,78,c,s.dead ? 24 : 59);
 		const int id=TeamHudBindPlayerFace(s.steamAccount,s.character,s.incap);
 		if (id>=0) {
@@ -169,8 +183,6 @@ void weapon(const Loadout& l) {
 
 void missionHeader(const char* time) {
 	const int y=page.drop;
-	const int shade = HudSuitePartEnabled(HudPartKills) ? 334 : 188;
-	soft(Shade,0,y,465,HudSuiteSiCountOn() ? shade : shade - (HudSuitePartEnabled(HudPartKills) ? 50 : 0),Ink,168);
 	soft(Glow,0,y,149,129,Ion,125);
 	stamp(OrbitLogo,32,y+20,Mint);
 	missionTitle(123,y+42,273);
@@ -215,22 +227,11 @@ void kills() {
 }
 
 void director(bool known, int phase) {
-	const int cy=page.drop+(HudSuiteSiCountOn()
-		? (HudSuitePartEnabled(HudPartKills) ? 260 : 201)
-		: (HudSuitePartEnabled(HudPartKills) ? 210 : 143));
-	soft(Glow,0,cy-28,428,56,Ink,168);
+	const int cy=page.drop+directorOffset();
 	stamp(DirectorText,41,cy-6,Muted);
 	if (known) stamp(Mark(BuildUp+phase),136,cy-7,phaseColor(phase));
 	else digits(136,cy,16,"--",Muted);
 	if (ui.self) intensity(*ui.self,267,cy,OrbitMeter,105);
-}
-
-void telemetry(const wchar_t* text, COLORREF color, int& line) {
-	const int center = ui.w/2;
-	soft(Glow,center-287,line-27,574,54,Ink,205);
-	const int w = (std::min)(392,int(SurfTextWFont(ui.micro.handle,text)/ui.scale)+2);
-	label(ui.micro,center-w/2,line,w,text,color);
-	line -= 21;
 }
 
 void clock(const char* text, int) { digits(ui.w-34,ui.h-20,16,text,Muted,true); }
@@ -295,7 +296,7 @@ const Suite& Definition() {
 		.4f,1460,900,false,Art,
 		squad,nullptr,gauge,weapon,
 		missionHeader,nullptr,threat,kills,director,
-		28,telemetry,clock,feedTop,feed,announcementMargin,announcement};
+		28,centeredTelemetry,clock,feedTop,feed,announcementMargin,announcement};
 	return suite;
 }
 }

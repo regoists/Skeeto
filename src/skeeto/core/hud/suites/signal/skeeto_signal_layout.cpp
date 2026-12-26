@@ -15,12 +15,13 @@ void squad(const TeamHudSlot* const* rows, int n) {
 	if (!n && !ui.self) return;
 	const int base = ui.h-132, step = n > 4 ? 52 : 64;
 	const int top = base-n*step;
-	soft(Shade,0,top-72,618,ui.h-top+72,Ink,151,false,true);
+	// One continuous fade from the first teammate through the local bar.
+	const int fade=72+n*10;
+	soft(Shade,0,top-fade,652,ui.h-top+fade,Ink,214,false,true);
 	for (int i=0; i<n; ++i) {
 		const auto& s = *rows[i];
 		const int cy = top+i*step+step/2, size = step-10, x = 87-size, y = cy-size/2;
 		const auto c = condition(s);
-		soft(Shade,0,cy-step/2+1,575,step+7,Ink,119);
 		const int id = TeamHudBindPlayerFace(s.steamAccount,s.character,s.incap);
 		box(x,y,size,size,Ink,168);
 		if (id >= 0) {
@@ -57,7 +58,6 @@ void squad(const TeamHudSlot* const* rows, int n) {
 	if (!ui.self) return;
 	const auto& me = *ui.self;
 	const auto c = condition(me);
-	soft(Shade,0,base-15,652,147,Ink,227,false,true);
 	corner(false,true,c,129);
 	box(31,base+2,471,1,Paper,72);
 	stamp(Cross,31,base+34,c);
@@ -230,14 +230,6 @@ void director(bool known, int phase) {
 	}
 }
 
-void telemetry(const wchar_t* text, COLORREF color, int& line) {
-	const int center = ui.w/2;
-	soft(Glow,center-287,line-27,574,54,Ink,205);
-	const int w = (std::min)(392,int(SurfTextWFont(ui.micro.handle,text)/ui.scale)+2);
-	label(ui.micro,center-w/2,line,w,text,color);
-	line -= 21;
-}
-
 void clock(const char* text, int) { digits(ui.w-513,ui.h-220,20,text,Muted); }
 
 void feedRow(const KillFeedEntry& row,int y,COLORREF victim,float motion) {
@@ -301,7 +293,7 @@ const Suite& Definition() {
 		.5f,0,0,true,Art,
 		squad,loadoutHeader,gauge,weapon,
 		missionHeader,threatBackdrop,threat,kills,director,
-		28,telemetry,clock,feedTop,feed,announcementMargin,announcement};
+		28,centeredTelemetry,clock,feedTop,feed,announcementMargin,announcement};
 	return suite;
 }
 }

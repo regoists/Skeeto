@@ -1,4 +1,5 @@
 #include "menu/shell/skeeto_menu_layout.h"
+#include <algorithm>
 #include "menu/shell/skeeto_menu_shell_externs.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 
@@ -68,12 +69,27 @@ void MenuPlacePanelXY() {
 		g_menuOy = 10;
 		return;
 	}
-	if (g_uiAlignX <= 0) g_menuOx = kMenuMargin;
-	else if (g_uiAlignX >= 2) g_menuOx = g_menuClientCw - g_menuW - kMenuMargin;
-	else g_menuOx = (g_menuClientCw - g_menuW) / 2;
-	if (g_uiAlignY <= 0) g_menuOy = kMenuMargin;
-	else if (g_uiAlignY >= 2) g_menuOy = g_menuClientCh - g_menuH - kMenuMargin;
-	else g_menuOy = (g_menuClientCh - g_menuH) / 2;
-	if (g_menuOx < kMenuMargin) g_menuOx = kMenuMargin;
-	if (g_menuOy < kMenuMargin) g_menuOy = kMenuMargin;
+	// A manual position is a fraction of the available travel. Keep that
+	// fraction intact when a long page temporarily uses the whole screen.
+	auto place = [](int span, int align, int position) {
+		if (position >= 0) return MulDiv((std::max)(0, span), position, kMenuPositionUnit);
+		return (std::max)(kMenuMargin, align == 0 ? kMenuMargin : align == 1 ? span / 2 : span - kMenuMargin);
+	};
+	g_menuOx = place(g_menuClientCw - g_menuW, g_uiAlignX, g_uiMenuPosX);
+	g_menuOy = place(g_menuClientCh - g_menuH, g_uiAlignY, g_uiMenuPosY);
+}
+
+bool MenuMovePanelBy(int dx, int dy) {
+	// Move from the last painted bounds (including any theme header).
+	auto move = [](int& position, int origin, int delta, int span) {
+		if (!delta || span <= 0) return false;
+		const int target = std::clamp(origin + delta, 0, span);
+		if (target == origin) return false;
+		position = MulDiv(target, kMenuPositionUnit, span);
+		return true;
+	};
+	const bool movedX = move(g_uiMenuPosX, g_menuOx, dx, g_menuClientCw - g_menuW);
+	const bool movedY = move(g_uiMenuPosY, g_menuOy, dy, g_menuClientCh - g_menuH);
+	if (movedX || movedY) MenuPlacePanelXY();
+	return movedX || movedY;
 }

@@ -46,6 +46,7 @@ int g_menuContentBottom, g_menuContentRight, g_menuW, g_menuH, g_menuFontTall;
 bool g_menuLayoutDry;
 unsigned long g_menuFont;
 int g_uiFont = 18, g_uiOutline = 0, g_uiAlignX = 1, g_uiAlignY = 1, g_uiSizePct = 100;
+int g_uiMenuPosX = -1, g_uiMenuPosY = -1;
 int g_menuPage = kMenuPagePhilosophy, g_menuSub = 0;
 HWND g_gameHwnd = nullptr;
 HWND FindGameWindow() { return nullptr; }

@@ -14,6 +14,9 @@ bool g_optIcon = false;
 int g_uiSizePct = 100;
 int g_uiAlignX = 0;
 int g_uiAlignY = 1;
+int g_uiMenuTheme = 2; // SONAR
+int g_uiMenuPosX = -1;
+int g_uiMenuPosY = -1;
 int g_uiBgAlpha = 90;
 int g_uiBg = 0;
 int g_uiText = 0;
@@ -75,6 +78,9 @@ static const SkeetoSettingsField kMenuShellFields[] = {
 	SkeetoField("menu_size", g_uiSizePct).KeepOnReset(),
 	SkeetoField("menu_align_x", g_uiAlignX).KeepOnReset(),
 	SkeetoField("menu_align_y", g_uiAlignY).KeepOnReset(),
+	SkeetoField("ui_menu_theme", g_uiMenuTheme).Clamp(0, 3).KeepOnReset(),
+	SkeetoField("menu_pos_x", g_uiMenuPosX).Clamp(-1, kMenuPositionUnit).KeepOnReset(),
+	SkeetoField("menu_pos_y", g_uiMenuPosY).Clamp(-1, kMenuPositionUnit).KeepOnReset(),
 	SkeetoField("menu_bg_alpha", g_uiBgAlpha).KeepOnReset(),
 	SkeetoField("menu_bg", g_uiBg).KeepOnReset(),
 	SkeetoField("menu_text", g_uiText).KeepOnReset(),

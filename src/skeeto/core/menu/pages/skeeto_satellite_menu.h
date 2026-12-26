@@ -29,16 +29,22 @@ enum class ControlHudMenuAction : unsigned char {
 };
 struct ControlHudMenuItem { ControlHudMenuAction action; };
 inline constexpr ControlHudMenuItem kControlHudMenuItems[] = {
-	{ControlHudMenuAction::Toggle}, {ControlHudMenuAction::AdjustScale}, {ControlHudMenuAction::ResetPosition},
-	{ControlHudMenuAction::CycleCapHunter}, {ControlHudMenuAction::CycleCapJockey},
-	{ControlHudMenuAction::CycleCapSmoker}, {ControlHudMenuAction::CycleCapCharger},
+	{ControlHudMenuAction::Toggle},
+	{ControlHudMenuAction::CycleCapHunter},
+	{ControlHudMenuAction::CycleCapJockey},
+	{ControlHudMenuAction::CycleCapSmoker},
+	{ControlHudMenuAction::CycleCapCharger},
+	{ControlHudMenuAction::AdjustScale},
+	{ControlHudMenuAction::ResetPosition},
 };
 
 enum class InteractHudMenuAction : unsigned char { Toggle, AdjustScale, ResetPosition, CycleStyle };
 struct InteractHudMenuItem { InteractHudMenuAction action; };
 inline constexpr InteractHudMenuItem kInteractHudMenuItems[] = {
-	{InteractHudMenuAction::Toggle}, {InteractHudMenuAction::AdjustScale}, {InteractHudMenuAction::ResetPosition},
+	{InteractHudMenuAction::Toggle},
 	{InteractHudMenuAction::CycleStyle},
+	{InteractHudMenuAction::AdjustScale},
+	{InteractHudMenuAction::ResetPosition},
 };
 
 
@@ -96,6 +102,7 @@ void ControlHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, C
 		y += lh + 4;
 		if (kControlHudMenuItems[i].action == ControlHudMenuAction::Toggle) {
 			y = SurfWrapDesign(y - 4, cHudOff, UiText(UiId::Text_200846ae, L"    关掉后须关闭菜单，该项才会从画面消失"), MenuHintGap());
+			} else if (kControlHudMenuItems[i].action == ControlHudMenuAction::AdjustScale) {
 			line(y, RGB(180, 220, 255), UiText(UiId::Text_5e126387, L"    方向键全屏挪位置（按住连移，Shift 大步）"));
 			y += lh + 12;
 		}
@@ -214,8 +221,10 @@ inline constexpr AdrenalineHudMenuItem kAdrenalineHudMenuItems[] = {
 enum class ShoveHudMenuAction : unsigned char { Toggle, AdjustScale, ResetPosition, ToggleTexture };
 struct ShoveHudMenuItem { ShoveHudMenuAction action; };
 inline constexpr ShoveHudMenuItem kShoveHudMenuItems[] = {
-	{ShoveHudMenuAction::Toggle}, {ShoveHudMenuAction::AdjustScale}, {ShoveHudMenuAction::ResetPosition},
+	{ShoveHudMenuAction::Toggle},
 	{ShoveHudMenuAction::ToggleTexture},
+	{ShoveHudMenuAction::AdjustScale},
+	{ShoveHudMenuAction::ResetPosition},
 };
 
 enum class HazardHudMenuAction : unsigned char {
@@ -407,8 +416,12 @@ enum class FireGateHudMenuAction : unsigned char {
 };
 struct FireGateHudMenuItem { FireGateHudMenuAction action; };
 inline constexpr FireGateHudMenuItem kFireGateHudMenuItems[] = {
-	{FireGateHudMenuAction::Toggle}, {FireGateHudMenuAction::CycleSize}, {FireGateHudMenuAction::ResetPosition},
-	{FireGateHudMenuAction::CycleSide}, {FireGateHudMenuAction::ToggleReload}, {FireGateHudMenuAction::ToggleFire},
+	{FireGateHudMenuAction::Toggle},
+	{FireGateHudMenuAction::ToggleReload},
+	{FireGateHudMenuAction::ToggleFire},
+	{FireGateHudMenuAction::CycleSide},
+	{FireGateHudMenuAction::CycleSize},
+	{FireGateHudMenuAction::ResetPosition},
 };
 
 bool FireGateHudMenuKey(int digit);

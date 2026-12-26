@@ -1,0 +1,179 @@
+#include "ui_esc/art/skeeto_esc_atlas.h"
+#include "bus/helpers/skeeto_surf_helpers.h"
+#include "hud/ammo/skeeto_overlay_window.h"
+#include "settings/skeeto_escmenu_settings.h"
+#include <memory>
+
+namespace skesc::art {
+namespace {
+using namespace Gdiplus;
+constexpr Theme themes[] = {
+    {Aftermath, RGB(253,243,216), RGB(255,194,62), RGB(190,178,155), RGB(27,24,20), RGB(255,143,121), RGB(255,216,121), 0.f,3.25f,.64f},
+    {Signal, RGB(255,247,226), RGB(97,255,205), RGB(169,193,193), RGB(7,29,33), RGB(255,149,120), RGB(255,193,78), .14f,3.3f,1.f},
+    {Frost, RGB(240,248,255), RGB(146,227,255), RGB(164,185,210), RGB(12,38,67), RGB(255,170,178), RGB(176,235,255), 0.f,2.25f,1.f}
+};
+static_assert(_countof(themes)+1 == kEscUiThemeCount);
+
+// Condensed optical figures. Keep the clock and the changing slider values tabular.
+void Figure(Graphics& g, int i, const Theme& style) {
+    Pen pen(Color(255,255,255,255),style.weight);
+    const auto cap = style.weight < 3.f ? LineCapRound : LineCapSquare;
+    pen.SetLineCap(cap,cap,DashCapFlat);
+    pen.SetLineJoin(LineJoinRound);
+    if (style.slant) {
+        Matrix shear(1,0,-style.slant,1,style.slant*12,0);
+        g.MultiplyTransform(&shear);
+    }
+    GraphicsPath p;
+    auto line=[&](int x, int y, int u, int v) { p.AddLine(x,y,u,v); };
+    auto bowl=[&](int y,int h) {
+        p.AddArc(4,y,8,7,180,180);
+        p.AddArc(4,y+h-7,8,7,0,180);
+        p.CloseFigure();
+    };
+    switch(i) {
+    case 0: bowl(3,18); break;
+    case 1: line(5,6,9,3); line(9,3,9,21); break;
+    case 2:
+        p.AddBezier(4,7,4,1,12,1,12,7);
+        p.AddBezier(12,7,12,12,4,15,4,21); line(4,21,12,21); break;
+    case 3:
+        line(4,3,12,3); line(12,3,7,11);
+        p.AddBezier(7,11,15,10,14,26,4,20); break;
+    case 4: line(9,3,3,15); line(3,15,13,15); p.StartFigure(); line(11,10,11,21); break;
+    case 5:
+        line(12,3,5,3); line(5,3,4,11);
+        p.AddBezier(4,11,15,5,15,26,4,20); break;
+    case 6: bowl(11,10); p.StartFigure(); p.AddBezier(4,16,4,6,5,3,11,3); break;
+    case 7: line(4,3,12,3); line(12,3,6,21); break;
+    case 8: bowl(3,8); bowl(11,10); break;
+    case 9: bowl(3,10); p.StartFigure(); p.AddBezier(12,8,12,18,11,21,5,21); break;
+    case 10: line(8,8,8,9); p.StartFigure(); line(8,16,8,17); break;
+    case 11: line(8,20,8,21); break;
+    case 12: line(5,12,11,12); break;
+    }
+    g.DrawPath(&pen,&p);
+}
+
+bool Bake(Atlas& a, BYTE* pixels, float scale) {
+    XhairGdiplusInit();
+    XhairGdiBorrow borrow;
+    if (!borrow.live) return false;
+    Bitmap image(a.width,a.height,4*a.width,PixelFormat32bppARGB,pixels);
+    if (image.GetLastStatus()!=Ok) return false;
+    Graphics g(&image);
+    if (g.GetLastStatus()!=Ok || g.Clear(Color(0,0,0,0))!=Ok) return false;
+    g.SetSmoothingMode(SmoothingModeAntiAlias);
+    g.SetPixelOffsetMode(PixelOffsetModeHalf);
+    // Fixed shelves on a 1024x512 grid. Every stamp has a transparent gutter.
+    auto render=[&](Tile& t, int x,int y,int w,int h,auto draw) {
+        auto px=[&](int n){return int(n*scale+.5f);};
+        t={px(x),px(y),px(w),px(h)};
+        if (t.x+t.w>a.width || t.y+t.h>a.height) return false;
+        auto save=g.Save();
+        g.SetClip(Rect(t.x,t.y,t.w,t.h));
+        g.TranslateTransform(float(t.x),float(t.y));
+        g.ScaleTransform(float(t.w)/w,float(t.h)/h);
+        draw();
+        const bool ok=g.GetLastStatus()==Ok;
+        g.Restore(save);
+        return ok;
+    };
+    constexpr Tile parts[]={
+        {400,4,340,56},{400,68,340,56},{400,132,340,56},{400,196,340,72},
+        {400,276,340,56},{400,340,480,56},{400,402,304,12},{400,420,304,12},
+        {758,6,20,22},{786,6,44,44},{4,0,384,512},{752,408,128,32}
+    };
+    static_assert(_countof(parts)==int(Part::Count));
+    for (int i=0;i<int(Part::Count);++i) {
+        auto r=parts[i];
+        if (!render(a.parts[i],r.x,r.y,r.w,r.h,[&]{a.theme->paint(g,Part(i));})) return false;
+    }
+    for (int i=1;i<int(_countof(a.icons));++i) {
+        int n=i-1;
+        if (!render(a.icons[i],752+(n%8)*32,60+(n/8)*32,24,24,[&]{Icon(g,i);})) return false;
+    }
+    for (int i=0;i<int(_countof(a.numbers));++i)
+        if (!render(a.numbers[i],752+i%10*24,263+i/10*32,16,24,[&]{Figure(g,i,*a.theme);})) return false;
+    if (!render(a.key,752,447,48,26,[&] {
+        Pen pen(Color(255,255,255,255),1.8f);
+        g.DrawRectangle(&pen,1,1,46,24);
+        g.DrawLine(&pen,9,8,9,18);
+        for (int y : {8,13,18}) g.DrawLine(&pen,9,y,16,y);
+        Point s[]={{27,8},{21,8},{21,13},{27,13},{27,18},{21,18}};
+        Point c[]={{39,8},{32,8},{32,18},{39,18}};
+        g.DrawLines(&pen,s,6);
+        g.DrawLines(&pen,c,4);
+    })) return false;
+    if (!render(a.ceiling,904,320,28,176,[&] {
+        LinearGradientBrush fade(Point(0,0),Point(0,176),Color(204,9,15,21),Color(0,9,15,21));
+        fade.SetWrapMode(WrapModeTileFlipXY);
+        g.FillRectangle(&fade,0,0,28,176);
+    })) return false;
+    g.Flush(FlushIntentionSync);
+    return g.GetLastStatus()==Ok;
+}
+
+bool Upload(const Atlas& atlas, BYTE* pixels) {
+    // GDI+ stores BGRA. The Source texture upload expects straight RGBA.
+    for (auto p=pixels,end=pixels+atlas.width*atlas.height*4;p<end;p+=4) std::swap(p[0],p[2]);
+    __try {
+        SurfSetTextureRGBA(atlas.id,pixels,atlas.width,atlas.height,1);
+    } __except(EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+    int w,h;
+    return SurfTryTextureSize(atlas.id,&w,&h) && w==atlas.width && h==atlas.height;
+}
+} // namespace
+
+const Atlas* Acquire(int theme,float scale) {
+    if (theme<=0 || theme>int(_countof(themes)) || !g_surf) return nullptr;
+    static Atlas atlas{};
+    static void* surface=nullptr;
+    static int epoch=-1, ids[2]={-1,-1};
+    static float lastScale=0;
+    static bool ready=false;
+    const int current=SurfUiFontEpoch();
+    scale=std::clamp(scale,.25f,2.f);
+    const auto style=&themes[theme-1];
+    if (surface==g_surf && epoch==current && atlas.theme==style && lastScale==scale)
+        return ready ? &atlas : nullptr;
+
+    // Surface owns texture lifetime. Reuse one ID per immutable backing size.
+    if (surface!=g_surf) ids[0]=ids[1]=-1;
+    surface=g_surf;
+    epoch=current;
+    lastScale=scale;
+    ready=false;
+    const int large=scale>1.f;
+    atlas={-1,1024<<large,512<<large,style};
+    const auto factory=SurfFindRgbaTextureFactory();
+    if (!factory.create) return nullptr;
+    std::unique_ptr<BYTE[]> pixels(new(std::nothrow) BYTE[atlas.width*atlas.height*4]);
+    if (!pixels || !Bake(atlas,pixels.get(),scale)) return nullptr;
+    // Reuse the hover alpha shape with a coral palette, avoiding a muddy
+    // multiply of yellow or mint on the two destructive actions.
+    const auto hot=atlas.part(Part::Hover);
+    const Tile red={hot.x,int(444*scale),hot.w,hot.h};
+    atlas.alert=red;
+    for(int y=0;y<red.h;++y) for(int x=0;x<red.w;++x) {
+        const BYTE* src=pixels.get()+4*((hot.y+y)*atlas.width+hot.x+x);
+        BYTE* dst=pixels.get()+4*((red.y+y)*atlas.width+red.x+x);
+        dst[0]=BYTE(68+src[0]/5);
+        dst[1]=BYTE(60+src[1]/4);
+        dst[2]=255;
+        dst[3]=src[3];
+    }
+    const auto shade=atlas.part(Part::Shade);
+    const int fade=shade.w/5;
+    for (int y=0;y<shade.h;y++) for(int x=0;x<fade;++x) {
+        auto& alpha=pixels[4*(y*atlas.width+shade.x+shade.w-x-1)+3];
+        alpha=BYTE(alpha*x/fade);
+    }
+    if (ids[large]<0) ids[large]=factory.create(factory.surface,true);
+    atlas.id=ids[large];
+    ready=atlas.id>=0 && Upload(atlas,pixels.get());
+    return ready ? &atlas : nullptr;
+}
+} // namespace skesc::art

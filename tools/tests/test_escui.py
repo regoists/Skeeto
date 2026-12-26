@@ -260,7 +260,13 @@ void check_lifetime(){
         exe = folder / "fixture.exe"
         compile_cpp([cpp], exe, flags=('/O2', *CPP17, '/W4', '/WX', '/D_CRT_SECURE_NO_WARNINGS'), includes=[CORE], libs=['shell32.lib'])
         check_fixture(exe)
-    print("ESC context / layout / UTF-8 / parser / selection checks passed")
+        art = folder / "art.exe"
+        compile_cpp([Path(__file__).with_name("test_esc_art.cpp"), layout.parent / "skeeto_esc_skin.cpp",
+                     *sorted((layout.parent / "art").glob("*.cpp"))], art,
+                    flags=('/O2', '/MT', '/DNOMINMAX', '/D_CRT_SECURE_NO_WARNINGS', *CPP17),
+                    includes=[CORE], libs=['gdiplus.lib', 'gdi32.lib', 'user32.lib', 'ole32.lib'])
+        check_fixture(art)
+    print("ESC context / layout / UTF-8 / parser / selection / themed atlas checks passed")
 
 
 if __name__ == "__main__":

@@ -15,6 +15,10 @@ struct MainUiSlotPaintState {
 	unsigned textRevision;
 };
 
+inline bool MainUiSlotArrow(int action) {
+	return (action>=100&&action<=108)||action==200||action==204||action==206||action==903;
+}
+
 void MainUiPaintSlot(const MainUiLayoutSlot& slot, const MainUiSlotPaintState& paint, int id,
 	int x, int y, int w, int h, int hoverId, int fontOverride, const wchar_t* titleOverride);
 

@@ -19,8 +19,10 @@ inline constexpr VoiceHudMenuItem kVoiceHudMenuItems[] = {
 enum class BwSelfHudMenuAction : unsigned char { Toggle, AdjustScale, ResetPosition, ToggleStyle };
 struct BwSelfHudMenuItem { BwSelfHudMenuAction action; };
 inline constexpr BwSelfHudMenuItem kBwSelfHudMenuItems[] = {
-	{BwSelfHudMenuAction::Toggle}, {BwSelfHudMenuAction::AdjustScale}, {BwSelfHudMenuAction::ResetPosition},
+	{BwSelfHudMenuAction::Toggle},
 	{BwSelfHudMenuAction::ToggleStyle},
+	{BwSelfHudMenuAction::AdjustScale},
+	{BwSelfHudMenuAction::ResetPosition},
 };
 
 bool VoiceHudMenuKey(int digit);

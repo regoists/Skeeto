@@ -1,5 +1,6 @@
 #include "menu/shell/skeeto_menu_route_dispatch.h"
 #include "menu/shell/skeeto_menu_input_runtime.h"
+#include "menu/shell/skeeto_menu_layout.h"
 #include "settings/skeeto_settings_save_schedule.h"
 #include "menu/shell/skeeto_menu_input_bus_externs.h"
 #include "menu/shell/skeeto_menu_discovery_runtime.h"
@@ -114,6 +115,12 @@ template <void (*Nudge)(int, int)>
 void MenuMovePx(int dx, int dy, bool fast) {
 	const int step = HudPositionStep(fast);
 	Nudge(dx * step, dy * step);
+}
+
+void MenuNudgePanel(int dx, int dy, bool fast) {
+	const int step = fast ? 10 : 1;
+	if (MenuMovePanelBy(dx * step, dy * step))
+		RequestDeferredSettingsSave(GetTickCount() + 400u);
 }
 
 void MenuMoveChatPosition(int dx, int dy, bool fast) {

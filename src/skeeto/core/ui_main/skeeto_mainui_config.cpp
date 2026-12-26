@@ -12,6 +12,13 @@
 static char g_mainUiConfigBody[kMainUiProfileBytes]{};
 static bool g_mainUiConfigDirty = false;
 static DWORD g_mainUiConfigSaveAt = 0;
+static int s_mainUiTheme = kMainUiDefaultTheme;
+static bool s_mainUiMotion = true;
+
+int MainUiTheme() { return s_mainUiTheme; }
+bool MainUiMotionEnabled() { return s_mainUiMotion; }
+void MainUiSetTheme(int theme) { s_mainUiTheme = theme; }
+void MainUiToggleMotion() { s_mainUiMotion = !s_mainUiMotion; }
 
 char* MainUiConfigBody() { return g_mainUiConfigBody; }
 
@@ -33,7 +40,9 @@ static MainUiConfigValues MainUiConfigValuesRead() {
 	        g_mainUiTextAutoScale ? 1 : 0,
 	        g_mainUiShowLogo ? 1 : 0,
 	        g_mainUiShowAccentLine ? 1 : 0,
-	        g_mainUiShortcuts.fixed ? 1 : 0};
+	        g_mainUiShortcuts.fixed ? 1 : 0,
+	        s_mainUiTheme,
+	        s_mainUiMotion ? 1 : 0};
 }
 
 bool MainUiConfigCapture(char* body) { return MainUiConfigWriteProfile(body, MainUiConfigValuesRead()); }
@@ -45,6 +54,8 @@ bool MainUiConfigApply(char* body, bool startup) {
 	g_mainUiBackdropFollow = v.backdropFollow != 0;
 	g_mainUiBackdropRgb = v.backdropRgb;
 	g_mainUiAccent = v.accent;
+	s_mainUiTheme = v.theme;
+	s_mainUiMotion = v.motion != 0;
 	g_mainUiBackdrop = v.backdrop;
 	g_mainUiQuickMode = v.mode;
 	g_mainUiQuickDifficulty = v.difficulty;
