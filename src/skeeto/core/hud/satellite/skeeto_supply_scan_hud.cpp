@@ -14,8 +14,8 @@ static unsigned SupplyScanIconLabel(int kind) {
 	static const uint8_t map[kSupplyScanKindCount] = {
 		1, 2, 3, 4, 5, 6, 7,
 		11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29,
-		31, 31, 31, 31, 31, 31, 31, 31, 31, 31, 31, 31, 31, 31,
-		32, 8, 35, 36, 37, 38
+		30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30,
+		31, 8, 35, 36, 37, 38
 	};
 	static_assert(sizeof(map) == kSupplyScanKindCount, "supply scan icon map");
 	return kind >= 0 && kind < kSupplyScanKindCount ? map[kind] : 0;
@@ -133,11 +133,12 @@ void SupplyScanHudPaint() {
 	SurfFillFlush();
 	SurfDrawColorInvalidate();
 	rowY = y + pad + tall + HudScalePx(6, sc);
+	unsigned iconUploads = 4;
 	for (int i = 0; i < shown; ++i) {
 		const int ix = x + pad + (iconColW - icons[i].w) / 2;
 		const int iy = rowY + (rowH - icons[i].h) / 2;
 		if (!icons[i].label
-			|| !skeeto_nav::DrawSupplyIcon(icons[i].label, ix, iy, icons[i].w, icons[i].h)) {
+			|| !skeeto_nav::DrawSupplyIcon(icons[i].label, ix, iy, icons[i].w, icons[i].h, iconUploads)) {
 			SurfColor(126, 214, 228, 80);
 			SurfFill(ix, iy, ix + icons[i].w, iy + icons[i].h);
 		}

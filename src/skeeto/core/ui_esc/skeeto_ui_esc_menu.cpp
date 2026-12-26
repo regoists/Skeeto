@@ -17,12 +17,7 @@ bool EscUiSetupMenuKey(int digit) {
 		SaveSettings();
 		break;
 	case EscUiSetupAction::Remember:
-		g_optSktCvarRemember = !g_optSktCvarRemember;
-		if (g_optSktCvarRemember) {
-			g_sktCvarPinsLoaded = false;
-			SktCvarEnsureLoaded();
-			g_sktCvarSaveAt = GetTickCount();
-		}
+		SktCvarToggleRemember();
 		SaveSettings();
 		break;
 	case EscUiSetupAction::Clear:

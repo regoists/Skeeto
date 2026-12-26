@@ -195,6 +195,7 @@ radar = locate("skeeto_supply_radar_menu.h").read_text(encoding="utf-8-sig")
 radar_row = block(radar, r"^\s*if \(index >= 0\)")
 with tempfile.TemporaryDirectory(prefix="skeeto-menu-rows-") as temp:
     source = (r'''
+#include "menu/shell/art/skeeto_menu_art.h"
 #include "menu/shell/skeeto_menu_chrome.h"
 #include "platform/skeeto_plugins.h"
 #include "menu/shell/skeeto_menu_page.h"
@@ -202,9 +203,8 @@ with tempfile.TemporaryDirectory(prefix="skeeto-menu-rows-") as temp:
 #include <cassert>
 #include <algorithm>
 #include <string>
-namespace skmenuart { struct Theme { COLORREF accent = 5; }; }
-enum Tile { focus, switchRail, dot };
-constexpr COLORREF coral = 6;
+using namespace skmenuart;
+constexpr COLORREF coral = 6, white = RGB(255,255,255);
 static int g_menuFontTall = 20, g_menuOx = 0, g_menuW = 600;
 static int focused, switches, swatches;
 static std::wstring caption, hint;
@@ -215,7 +215,7 @@ int SurfTextW(const wchar_t* text) { return int(wcslen(text))*8; }
 void SurfText(int, int, COLORREF ink, const wchar_t* text) { (ink == 2 ? hint : caption) += text; }
 static COLORREF lastColor, keyColor;
 void SurfColorSwatch(int,int,int,int,COLORREF ink) { ++swatches; lastColor=ink; }
-void Key(int,int,int,int,int,COLORREF ink,bool) { keyColor=ink; }
+void Key(const MenuChrome&,int,int,int,int,COLORREF ink,bool) { keyColor=ink; }
 void MenuChrome::Heading(const wchar_t*,bool,COLORREF) const { assert(false); }
 void MenuChrome::Home(int,int,int,const wchar_t*,COLORREF,int) const { assert(false); }
 static int g_menuPage=kMenuPagePluginPage, g_menuSub=0, measured;
@@ -225,14 +225,18 @@ static int MenuSy(int y){return y;}
 static int MenuDesignLineH(){return 20;}
 static int MenuHomeStep(){return 30;}
 static void MenuNoteBottom(int){}
-static void MenuNoteTextDesign(int x,const wchar_t*){measured=x;}
+static std::wstring measuredText;
+static void MenuNoteTextDesign(int x,const wchar_t* text){measured=x;measuredText=text;}
 static const wchar_t* MenuDiscoveryHeading(const wchar_t* s){return s;}
 static bool MenuDiscoveryPage(int){return false;}
 enum class MenuStyleAction{CycleBackground,CycleTextColor,CycleTitleColor};
 struct Item{int targetPage; MenuStyleAction action;};
 const Item* MenuRootItemAt(int,int){return nullptr;}
 const Item* MenuStyleItemAt(int,int){return nullptr;}
-void Stamp(int, Tile t, int,int,int,int,COLORREF) { focused += t == focus; switches += t == switchRail; }
+bool skmenuart::Stamp(int,Tile t,int,int,int,int,COLORREF,int,bool) {
+    focused += t == focus; switches += t == switchRail;
+    return true;
+}
 namespace skeeto_nav {
 constexpr int kRadarItemBase=32;
 int RadarGet(int index){return index;}
@@ -245,13 +249,20 @@ const wchar_t* RadarItemName(unsigned){return L"item";}
         + block(plugin, r"^void PluginMenuValue\(")
         + block(engine, r"^static void MenuPaintNumberedLine\(") + r'''
 int main() {
-    const skmenuart::Theme theme{};
+    skmenuart::Theme theme{{},nullptr,0,5,0,0,0};
     MenuChrome chrome{};
     chrome.style = &theme;
     chrome.text = 1; chrome.adjust = 2; chrome.muted = 3;
     const COLORREF cText=1,cAdjust=2,cMuted=3,cTitle=4,background=5;
     bool themed=false;
 ''' + block(engine, r"^\s*auto line = \[&\]\(int y, MenuRowStyle ") + r''';
+    themed=true; g_menuPage=kMenuPageRoot; g_menuLayoutDry=true;
+    line(58,cText,L"[1] Viewmodel adjustments");
+    assert(measured==136 && measuredText==L"[1] Viewmodel adjustments");
+    theme.illustrated=true; theme.labelStart=124;
+    line(58,cText,L"[1] Viewmodel adjustments");
+    assert(measured==244 && measuredText==L"Viewmodel adjustments");
+    theme.illustrated=false; themed=false; g_menuPage=kMenuPagePluginPage; g_menuLayoutDry=false;
     skplugins::Page page{};
     page.count=1;
     page.items[0].type=SKT_MENU_NUMBER;

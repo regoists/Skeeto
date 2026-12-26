@@ -1,23 +1,27 @@
-# Skeeto Background Engine 素材包制作规范
+Skeeto 主菜单背景 / Main menu backgrounds
+===========================================
 
-支持松散文件和 VPK 素材，但是通常更建议直接使用松散目录。MP4 目前以 H.264 视频轨作为可确保的支持范围；实际能否解码音轨还取决于 Windows Media Foundation 中是否存在对应音频解码器。
-由于求生的限制，对MP4格式的兼容实际上是要在后台实时编解码，播放效果肯定赶不上视频播放器里的效果，但是目前的效果我认为是不错的，图省事懒得做bik的可以直接使用。对流畅度要求比较高的玩家，也可继续使用bik格式。skt对bik格式也增加了一定的拓展。
-虽然skt支持4k视频，但是不是很建议使用，4k视频后台解码压力比较大，播放速度很可能跟不上。
+先试一张图片或一段视频 / Quick start
+------------------------------------
 
-​PS：如果发现自己导入素材后，播放速度变慢或者卡顿，说明你目前的素材分辨率太高了。skeeto background engine并不是真的把一个mp4视频播放器做进了求生里，对于mp4格式，是需要在后台实时解码的，不是提前把整个视频一次性读进内存。 4k视频的计算量太大了，以相同帧率、编码格式和画面复杂度估算，假如说1080p视频的计算量为100%，那么2k视频就是178%，4k视频将达到惊人的400%。
-因此除非你对自己的cpu和gpu性能都非常自信，否则不建议使用4k视频，4k图片是没问题的。我自己的台式是r5 9600x+rtx 5070，实测4k视频播放还是明显拖慢。进地图之后打开skt菜单可以看到上一次主菜单视频播放的速度和缓存情况。
-对于4k视频skt确实支持，skeeto会尝试使用硬件解码，并将高分辨率视频缩放到适合游戏显示的尺寸，但原始4K视频仍然需要先完成解码，因此不能消除其额外压力。 为保证播放流畅和游戏性能，建议优先使用1080p素材，配置较高时可以尝试2k，通常不建议使用4k mp4。相比提高视频分辨率，合理的码率和帧率通常更重要。 
+在游戏根目录下新建 left4dead2\skeeto\backgrounds\，放入 night.jpg 或 rain.mp4。
+在 Skeeto 中开启主菜单背景，回到游戏主菜单后执行 skeeto_background_reload。
+用 skeeto_background_next 切换。想让视频更流畅，先试 1080p 的 H.264 MP4。
 
-相关控制台指令：
-控制台 skeeto_background_next：立即切换到下一个背景。
-控制台 skeeto_background_reload：重新扫描背景文件。
-控制台 skeeto_background_toggle：开关 Background Engine。
-控制台 skeeto_background_volume <0-100> 设置背景视频音量，仅支持修改mp4格式，暂不支持对单个视频单独调节音量。
+Create left4dead2\skeeto\backgrounds\ under your game folder. Add a JPG, PNG,
+H.264 MP4 or BIK file. Enable custom backgrounds, return to the main menu,
+run skeeto_background_reload and use skeeto_background_next to cycle.
+Keep files directly in that folder. Use a different base name for each file.
 
+  skeeto_background_reload          重新扫描文件与 VPK / Rescan files and add-ons
+  skeeto_background_next            下一张 / Next background
+  skeeto_background_toggle          开关背景引擎 / Toggle custom backgrounds
+  skeeto_background_pause [0|1]     MP4 暂停或继续 / MP4 only, 1 pauses, 0 resumes
+  skeeto_background_volume <0-100>  所有 MP4 共用音量 / Volume for all MP4s
 
 ## 1. 最简单的做法（推荐）
 
-松散素材可以直接放在以下任意一个目录，推荐使用第一种：(没有对应的文件夹就直接新建)
+不打包时，可直接使用以下路径。前三个文件在推荐目录，最后一行是兼容路径。
 
 ```text
 Left 4 Dead 2/left4dead2/skeeto/backgrounds/rain.mp4
@@ -39,9 +43,10 @@ Left 4 Dead 2/skeeto/backgrounds/rain.mp4
 
 所有视频固定循环；MP4 音量和画面显示方式统一在 Skeeto 菜单中设置。
 
-## 2. VPK 打包   此方法有一定的弊端和局限，通常不建议使用。skt增加对这种方法的兼容主要是方便mod的分发和使用。
+## 2. 分享为 VPK / Sharing a VPK
 
-VPK 内路径必须从 `skeeto/backgrounds/` 开始，而不是放进原版 `media/`：
+将文件放在 VPK 的 skeeto/backgrounds/ 下，保留以下目录结构。
+Keep this folder structure inside the VPK. Leave the original game videos in place.
 
 ```text
 my_background.vpk
@@ -51,51 +56,46 @@ my_background.vpk
       └─ city.bik
 ```
 
-玩家只需像普通 Mod 一样安装 VPK；不需要覆盖 `left4dead2/media/l4d2_background01~05.bik`，当启用SBE的功能时，这个原版bik目录不会被读取
+在游戏附加内容中启用这个包，再重新扫描。无需替换原版 media 目录中的视频。
 
-## 3. MP4 与 BIK 的实现差异
+## 3. 选格式、查卡顿 / Formats and performance
 
-- MP4：由 Windows Media Foundation 解码，按媒体时间戳送显，再上传到持久 D3D9 双纹理。音轨由独立的 Media Foundation 读取器解码成 PCM 后交给 Windows 系统混音器，和首个视频送显时刻一起启动。普通来源使用 12 帧队列；高于 1080p 的来源使用 16 帧队列，并在首次播放时最多等待 500 ms 尽量积累 12 帧。进入地图后停止解码、绘制和声音。
-- BIK：交给游戏自己的 `VBik001` 播放器和视频材质，不经过 MP4 的 RGB32 逐帧上传路径。每个选中背景创建独立材质，因此不依赖原版 5 个背景槽。
-- VPK 内 BIK：L4D2 的原生 Bink 路径会排除封包文件，Skeeto 因此首次把它分段提取到 `%LOCALAPPDATA%\Skeeto\background_cache\`，之后直接复用缓存并交给原生播放器。提取每次 Paint 最多处理 1 MiB，避免一次性申请几百 MiB 内存或长时间阻塞一帧；当前单文件安全上限为 1 GiB。
+- 静态图片支持 PNG、JPG 和 JPEG。VPK 内单张图片上限 64 MiB。
+- MP4 使用 Windows Media Foundation 解码，推荐 H.264。音轨需要系统支持相应的解码器。
+  播放不流畅时，先换 1080p、较低帧率或码率的版本对照。缩小显示区域仍需解码源视频。
+  图片和 MP4 的宽、高各不超过 4096 像素，总像素不超过 3840 × 2160。
+- BIK 由游戏原生播放器处理。部分新版 Bink 编码可能无法播放。
+  BIK 音轨音量取决于素材和游戏，菜单里的 MP4 音量和暂停键对它无效。
+- 最多登记 256 个背景。VPK 内单个 MP4 不超过 256 MiB，单个 BIK 不超过 1 GiB。
+  直接放在目录里的 MP4 不受这项 VPK 大小限制。
 
-### 为什么会使用 `%LOCALAPPDATA%`
+For smoother playback, try a 1080p H.264 MP4. Audio depends on installed
+decoders. Images and MP4s must fit within 4,096 pixels on each side and
+8,294,400 pixels in total. VPK file limits are 64 MiB per image, 256 MiB per
+MP4 and 1 GiB per BIK. BIK playback uses the game’s native player.
 
-`%LOCALAPPDATA%` 是当前 Windows 用户的本地应用数据目录，通常位于：
+## 4. 视频缓存 / Video cache
 
-```text
-C:\Users\你的用户名\AppData\Local\Skeeto\background_cache\
-```
+首次选择 VPK 中的视频时，Skeeto 会将原视频提取到下面的目录。文件越大，
+首次等待越久。直接放入目录的视频和所有图片都不需要这份缓存。
 
-松散 MP4 和松散 BIK 会直接读取原文件（所谓的松散指的是你直接放在你游戏根目录里了），不会复制到这里。图片也不会写入这里。只有 VPK 内的视频需要缓存：Windows Media Foundation 和 L4D2 的 Bink 播放器都更适合接收真实磁盘文件路径，不能直接把 VPK 内部路径当普通视频文件打开，因此 Skeeto 首次选中该视频时把压缩视频原文件写入缓存，后续直接复用。
+  %LOCALAPPDATA%\Skeeto\background_cache\
 
-缓存保存的是原始 `.mp4` 或 `.bik` 文件，不是逐帧解码后的巨大图片序列。因此磁盘占用大致等于实际播放过的 VPK 视频文件大小，不会按“分辨率 × 总帧数”膨胀。不过当前不会自动清理已经不再使用的旧缓存；如果经常更换很多大型 VPK 视频，C 盘占用会逐渐增加。可以在游戏完全退出后手动删除整个 `background_cache` 文件夹，下一次播放 VPK 视频时会重新生成。VPK 内 MP4 的单文件上限为 256 MiB，VPK 内 BIK 的单文件上限为 1 GiB；松散 MP4 不受 256 MiB 限制。
+更换素材包后旧视频可能仍占用磁盘。完全退出游戏后可以清空这个缓存目录。
+下次选择 VPK 视频时会重新提取，不用重新下载素材包。
+Videos in VPKs are cached on first use. You can clear the folder above after
+exiting the game. Skeeto will extract the files again when needed.
 
-### MP4 当前局限
+## 5. 每次启动随机选择 / Random on startup
 
-- 正式保证范围是 H.264 MP4；H.265/HEVC、AV1、VP9 或特殊封装不保证可用。
-- 音频能否播放取决于 Windows Media Foundation 是否支持素材中的音频编码；AAC 通常最稳妥。
-- 最大解码尺寸为 3840×2160。松散 MP4 没有 256 MiB 上限；VPK 内 MP4 因当前需要整文件读入内存再写入媒体缓存，保留 256 MiB 安全上限。高码率、4K 或解码压力很大的视频可能增加 CPU、内存、显存带宽和首次缓冲时间。
-- MP4 需要在后台解码成画面帧并上传至 D3D9 纹理，无法像游戏原生 BIK 那样完全走 Source 自带的视频链路。帧率不稳定、时间戳异常或编码结构复杂的文件可能出现短暂停顿。
-- 进入地图后会停止解码、绘制和声音；该功能只服务于主菜单背景。
+开启后，每次完整启动游戏并扫描完素材，随机选一次背景。返回主菜单、重新扫描
+或手动切换都不会再次随机。手动切换也不会关闭下次启动时的随机选择。
+Random selection runs once per launch, after scanning both folders and VPKs.
 
-### BIK 当前局限
+## 6. 仍然显示原版背景 / Still seeing the original background?
 
-- BIK 依赖当前游戏提供的 `VBik001` 接口和 Bink 解码能力；由其他新版 Bink 工具制作、编码特性不兼容的文件可能无法打开。
-- VPK 内 BIK 首次播放需要先提取到本地缓存，文件越大等待越久；松散 BIK 没有这一步。
-- VPK 内 BIK 单文件上限为 1 GiB。BIK 会播放素材自身携带的音轨；当前 `VBik001` 没有经过验证的单实例音量接口，因此菜单中的 MP4 音量只控制 MP4，不控制 BIK。BIK 的实际音量由素材本身及游戏原生 Bink 音频链路决定。
-- Skeeto 为每个选中素材创建自己的视频材质，不受原版五个主菜单 BIK 槽位限制，但总背景登记数量仍限制为 256 个。
-
-Background Engine 最多登记 256 个背景，这是防止异常素材包导致无界扫描的安全上限，不是原版的 5 个 BIK 槽限制。
-
-## 4. 每次启动随机选择
-
-菜单打开该选项后，每个游戏进程只在完整扫描 loose 文件与 GAME/VPK 资源后随机一次，候选池包含 PNG、JPG/JPEG、MP4 和 BIK。
-
-- 返回主菜单或重新扫描不会再次随机。
-- 手动切换背景只改变本次运行中的选择，不会自动关闭随机选项。
-- 下次启动游戏会重新从完整候选池随机。
-
-## 5. 失败回退
-
-素材缺失、文件过大、解码失败、BIK 接口或绘制接口不可用时，只放弃当前自定义背景并保留原版主菜单 BIK，不覆盖或删除原版文件。
+先检查开关、文件所在层级、重名和大小限制。再试一张小 JPG，确认路径正确。
+如果只有视频无法播放，请检查编码。Skeeto 在素材缺失或播放失败时保留原版背景。
+Check the switch, folder depth, duplicate names and file limits. Test a small
+JPG first. If only videos fail, check their codecs. The stock background
+remains available when the custom file cannot be loaded.

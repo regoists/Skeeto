@@ -17,4 +17,5 @@ struct Atlas {
 
 const Atlas* Acquire(int digitH, int pipW, int pipH, int railH);
 void Invalidate();
+void RetireFaulted();
 }

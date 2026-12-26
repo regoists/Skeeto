@@ -78,6 +78,16 @@ class DiscoveryCatalog(unittest.TestCase):
         by_id = {}
         for row in rows:
             by_id.setdefault(row["id"], []).append(row)
+        for theme, chinese in (("Regalia", "鎏金"), ("Rush", "疾驰"), ("Bloom", "花信")):
+            entry = by_id[theme+"Name"][0]
+            self.assertIn(chinese, entry["zh"])
+            self.assertIn(theme.upper(), entry["en"])
+        suites = {
+            "Signal": (176, 174), "DeadPrint": (178, 179), "Orbit": (191, 192), "Koi": (193, 194),
+            "Vesper": (199, 200), "Soda": (201, 202), "Relay": (203, 204),
+            "Regalia": (205, 206), "Rush": (207, 208), "Bloom": (209, 210),
+            "Mw4": (211, 212), "Bf6": (213, 214),
+        }
         # These are actual consumer positions, including the two shared target
         # filters and the sound mixer's reserved controls (not a flat /9 grid).
         for ident, expected in {
@@ -94,27 +104,15 @@ class DiscoveryCatalog(unittest.TestCase):
             "RadarHomeChanges": {(0, 2, 5)},
             "AboutEntry": {(197, 0, 0)},
             "HudSuites": {(175, 0, 0)},
-            "HudSuiteSelfOnly": {(176, 0, 3), (178, 0, 3), (191, 0, 3), (193, 0, 3), (199, 0, 3), (201, 0, 3), (203, 0, 3), (205, 0, 3), (207, 0, 3)},
-            "HudSuiteSiCount": {(174, 1, 1), (179, 1, 1), (192, 1, 1), (194, 1, 1), (200, 1, 1), (202, 1, 1), (204, 1, 1), (206, 1, 1), (208, 1, 1)},
-            "HudSuiteMission": {(174, 1, 2), (179, 1, 2), (192, 1, 2), (194, 1, 2), (200, 1, 2), (202, 1, 2), (204, 1, 2), (206, 1, 2), (208, 1, 2)},
-            "SignalMaster": {(176, 0, 1)},
-            "VesperMaster": {(199, 0, 1)},
-            "VesperParts": {(200, 0, 0)},
-            "SodaMaster": {(201, 0, 1)},
-            "SodaParts": {(202, 0, 0)},
-            "RelayMaster": {(203, 0, 1)},
-            "RelayParts": {(204, 0, 0)},
-            "Mw4Master": {(205, 0, 1)},
-            "Mw4Parts": {(206, 0, 0)},
-            "Bf6Master": {(207, 0, 1)},
-            "Bf6Parts": {(208, 0, 0)},
-            "KoiMaster": {(193, 0, 1)},
-            "KoiParts": {(194, 0, 0)},
-            "OrbitMaster": {(191, 0, 1)},
-            "OrbitParts": {(192, 0, 0)},
-            "DeadPrintMaster": {(178, 0, 1)},
-            "DeadPrintParts": {(179, 0, 0)},
-            **{f"HudSuitePart{i}": {(174, 0, i), (179, 0, i), (192, 0, i), (194, 0, i), (200, 0, i), (202, 0, i), (204, 0, i), (206, 0, i), (208, 0, i)} for i in range(1, 9)},
+            "HudSuiteSelfOnly": {(page, 0, 3) for page, _ in suites.values()},
+            "HudSuiteSiCount": {(page, 1, 1) for _, page in suites.values()},
+            "HudSuiteMission": {(page, 1, 2) for _, page in suites.values()},
+            "HudSuiteVoice": {(page, 1, 3) for _, page in suites.values()},
+            "HudSuiteInteraction": {(page, 1, 4) for _, page in suites.values()},
+            "HudSuiteWorldInteraction": {(page, 1, 5) for _, page in suites.values()},
+            **{f"{name}Master": {(page, 0, 1)} for name, (page, _) in suites.items()},
+            **{f"{name}Parts": {(page, 0, 0)} for name, (_, page) in suites.items()},
+            **{f"HudSuitePart{i}": {(page, 0, i) for _, page in suites.values()} for i in range(1, 10)},
             "PanelStyleEntry": {(82, 0, 0), (83, 0, 0)},
             "TabBoardRestoreTab": {(80, 0, 7)},
             "TabBoardBindTab": {(80, 0, 8)},
@@ -148,9 +146,9 @@ GUNS_PATH = ("Vscript功能客户端化 > 物资扫描，即Survivor Sense > 物
 
 def catalog_problems(catalog):
     problems = []
-    if len([r for r in catalog if r["page"] == 82 and r["row"] > 0]) != 7:
+    if len([r for r in catalog if r["page"] == 82 and r["row"] > 0]) != 9:
         problems.append("TAB style rows")
-    if len([r for r in catalog if r["page"] == 83 and r["row"] > 0]) != 7:
+    if len([r for r in catalog if r["page"] == 83 and r["row"] > 0]) != 9:
         problems.append("chapter style rows")
     guns = next((r for r in catalog if r["id"] == "SupplyScanFilterGun"), None)
     if not guns or (guns["path_zh"], guns["path_en"]) != GUNS_PATH:
@@ -179,10 +177,10 @@ class DiscoveryCoverage(unittest.TestCase):
         self.assertEqual({r["zh"] for r in catalog if r["id"] == "Text_8429ffc1"},
                          {"Hunter 背景", "Jockey 背景", "Smoker 背景", "Charger 背景"})
         self.assertEqual(next(r["path_zh"] for r in catalog if r["id"] == "RadarItem1"), "物资雷达 > 物品")
-        style = [r for r in catalog if r["id"] == "PanelStyleBgRow"]
-        self.assertEqual({r["page"] for r in style}, {82, 83})
-        self.assertEqual(len([r for r in catalog if r["page"] == 82 and r["row"] > 0]), 7)
-        self.assertEqual(len([r for r in catalog if r["page"] == 83 and r["row"] > 0]), 7)
+        for label, number in (("PanelStyleThemeRow", 1), ("PanelStyleMotionRow", 2), ("PanelStyleBgRow", 6)):
+            self.assertEqual({(r["page"], r["row"]) for r in catalog if r["id"] == label}, {(82, number), (83, number)})
+        self.assertEqual(len([r for r in catalog if r["page"] == 82 and r["row"] > 0]), 9)
+        self.assertEqual(len([r for r in catalog if r["page"] == 83 and r["row"] > 0]), 9)
         guns = next(r for r in catalog if r["id"] == "SupplyScanFilterGun")
         self.assertEqual((guns["path_zh"], guns["path_en"], guns["page"], guns["row"]), (*GUNS_PATH, 141, 3))
         feed = [r for r in catalog if r["page"] == 61 and r["row"] > 0]
@@ -211,7 +209,7 @@ class DiscoveryCoverage(unittest.TestCase):
         self.assertIn("Guns path", catalog_problems(wrong_parent))
         wrong_action = [dict(r) for r in catalog]
         tab = next(r for r in wrong_action if r["id"] == "PanelStyleBgRow" and r["page"] == 82)
-        tab["page"], tab["row"] = 83, 1
+        tab["page"], tab["row"] = 83, 6
         self.assertTrue(catalog_problems(wrong_action))
         same_label = [r for r in catalog if r["zh"] == "背景颜色" and r["page"] in (82, 83)]
         self.assertEqual({(r["page"], r["path_zh"]) for r in same_label}, {

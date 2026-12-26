@@ -1,8 +1,26 @@
-﻿Skeeto 指令速查
+﻿Skeeto 指令速查 / Console reference
+====================================
 
-在游戏控制台输入以下指令。方括号表示可选参数，尖括号表示必填参数；绑定按键时使用 bind <按键> <指令>。
+按 [ 打开 Skeeto 菜单。想查某个功能，可在菜单首页按 2 搜索，或在此文件中按 Ctrl+F 查找命令。
+在游戏控制台输入命令。方括号内是可选参数，尖括号内替换为实际值，竖线表示任选其一。不要照抄括号或竖线。
+Press [ for the Skeeto menu, then 2 on its first page to search. In this file, use Ctrl+F to find a command.
+Enter commands in the game console. [ ] marks optional arguments, < > marks a value to supply, and | separates alternatives. Omit those symbols.
 
-ConCommand（控制台命令）
+按键绑定会替换该键原来的操作。先用 bind F6 查询绑定，再选择空闲键。示例如下。
+Check a key first with bind F6. Binding a command replaces the key’s current action. These examples assume F6 and F7 are free.
+    bind F6 skeeto_freecam
+    bind F7 "skeeto_fast_load read_ahead on"
+    unbind F7
+按住型命令只绑定 + 开头的那一条，松开时游戏会自动执行对应的 - 命令。
+Bind only the + command for a hold action. The game sends its - partner on release.
+
+ConCommand（控制台命令 / Commands）
+===================================
+
+菜单与编辑器 / Menus and editors
+--------------------------------
+skeeto_menu
+    打开或关闭 Skeeto 数字菜单。 / Toggle the Skeeto numbered menu.
 
 skeeto_escmenu [0|1|home|native|edit|status]
     自定义局内 ESC 菜单，默认关闭。0 关闭，1 开启，home 打开 Skeeto ESC 首页，native 本次使用原生菜单，edit 打开编辑器，status 或不带参数输出模块状态。进入地图后使用；布局与自定义主菜单独立。
@@ -16,105 +34,177 @@ skeeto_escmenu_home
 skeeto_escmenu_edit
     打开 ESC 布局编辑器；未应用草稿在本次进程中保留，需“应用并保存”才写入当前布局。
     Open the ESC layout editor. Unapplied drafts remain in this process; Apply and save writes the active layout.
-skeeto_hud_pause [0|1]
-    控制自定义 HUD 绘制与数据采集的总暂停；0 恢复，1 暂停，不带参数切换。使用既有暂停逻辑，不改各 HUD 子开关；准星显隐使用 skeeto_xhair_toggle。
-    Pause/resume custom HUD drawing and sampling: 0 resume, 1 pause, no argument toggles. Preserves individual HUD switches; crosshair visibility uses skeeto_xhair_toggle.
-
-skeeto_menu
-    打开或关闭 Skeeto 菜单。
 skeeto_mainmenu [0|1|home|native|edit|status]
-    启用或关闭自定义主菜单；默认关闭。home/1 启用，native 或 0 切回原版，edit 打开编辑器，status 查看状态；不带参数时切换。
-    首次启用时仅给空闲的 F3 / F4 / F5 添加默认绑定；已有绑定不覆盖。支持主菜单设置或游戏 bind / unbind 改绑，解绑后不会自动补回。
+    自定义主菜单默认关闭。1 或 home 启用，0 关闭，native 临时返回原版，edit 启用并打开编辑器，status 查看状态。不带参数切换启用状态。
+    The custom main menu starts off. Use 1 or home to enable it, 0 to disable it, native to show the stock menu temporarily, edit to enable and edit, or status to inspect. No argument toggles the setting.
+    主菜单默认用 F3 / F4 / F5 切换原版、Skeeto 和编辑模式，不改写游戏按键绑定。要改用自己的绑定，先在主菜单设置中关闭固定快捷键。
+    F3 / F4 / F5 are fixed menu shortcuts by default. They leave your game bindings intact. Turn fixed shortcuts off in the main menu settings to use your own bindings.
 skeeto_mainmenu_native
-    显示原版主菜单；例如 bind F3 skeeto_mainmenu_native。
+    暂时显示原版主菜单。 / Show the stock main menu temporarily.
 skeeto_mainmenu_home
-    显示 Skeeto 主菜单；例如 bind F4 skeeto_mainmenu_home，unbind F4 解绑。
+    返回 Skeeto 主菜单。 / Return to the Skeeto main menu.
 skeeto_mainmenu_edit
-    进入或退出主菜单编辑模式；例如 bind F5 skeeto_mainmenu_edit。退出时未应用草稿会丢弃。
+    进入或退出编辑模式。要保留修改，请先点“应用并保存”。
+    Toggle the main menu editor. Use “Apply and save” before leaving to keep changes.
+
 skeeto_mainmenu_bg_rgb <R> <G> <B> | reset
     设置统一面板背景颜色，各通道 0-255；reset 恢复黑色。主菜单设置可切换统一颜色或跟随按钮颜色。
+    Set a shared panel color with RGB channels from 0 to 255. Use reset for black. In the menu, select a shared color or match each button.
 skeeto_mainmenu_background [0|1]
     暂时隐藏 Skeeto 与原版主菜单，只看当前主菜单背景；关闭控制台后生效，Esc 恢复，0 也可退出。
+    Temporarily hide both menus to see the background. Close the console to view it. Press Esc or use 0 to return.
+
+视角与操作 / Camera and controls
+--------------------------------
+skeeto_tps_aim [0|1|status]
+    0 关闭第三人称居中瞄准修正，1 开启。status 或不带参数查询。修正瞄准方向后，挡在实际射击路径上的队友仍会中弹。
+    Use 0 or 1 to disable or enable third-person aim correction. No argument or status reports the state. Teammates in the actual line of fire can still be hit.
+skeeto_freecam [0|1|toggle|status]
+    默认关闭。在地图内输入 skeeto_freecam 即可请求飞行，再输入一次退出飞行。toggle 效果相同。1 只启用功能，0 停止飞行并关闭功能，status 显示当前状态。
+    飞行时鼠标转向，WASD 移动，空格上升，Shift 或 Ctrl 下降。角色会留在原地。可在「键盘/鼠标」的 Skeeto 分区绑定。
+    如果视角没有切换却无法移动，先在控制台输入 skeeto_freecam 0 退出，再用 status 查看状态。
+    Off by default. In a map, run skeeto_freecam to request flight and again to exit. The toggle argument does the same. 1 enables the feature without taking off, 0 stops flight and disables it, and status reports the current state.
+    Look with the mouse, move with WASD, rise with Space and descend with Shift or Ctrl. Your character stays behind. Bind it under Keyboard/Mouse → Skeeto.
+    If movement stops without the view changing, run skeeto_freecam 0, then check skeeto_freecam status.
+skeeto_hold_semiauto [0|1|status]
+    0 关闭、1 开启半自动武器按住开火。status 或不带参数查询。
+    Use 0 or 1 to disable or enable held fire for semi-automatic weapons. Use status or no argument to inspect.
 skeeto_viewmodel_mirror [0|1|toggle]
     全局完整 V 模镜像：0 关闭，1 开启，不带参数或 toggle 切换；选择全局控制模式，开启时同时启用持枪视角调整。
     可绑定 bind <按键> skeeto_viewmodel_mirror，或在游戏键盘 / 鼠标设置中的 Skeeto 追加项里绑定。
     Global full-viewmodel mirroring: 0 off, 1 on, no argument or toggle switches. Selects global mode; enabling also enables viewmodel adjustment.
 
+HUD、准星与世界标记 / HUDs, crosshairs and world markers
+--------------------------------------------------------
+skeeto_hud_pause [0|1]
+    1 暂停 HUD 绘制与数据采集，0 恢复，不带参数切换。保留各 HUD 子开关。只想隐藏时用下面的显隐命令。
+    Pause HUD drawing and sampling with 1, resume with 0, or omit the argument to toggle. Individual settings are preserved. Use the visibility commands below to hide HUDs.
 skeeto_hud_toggle [0|1]
-    切换全部 Skeeto 自定义 HUD 的隐藏状态；0 显示，1 隐藏，不带参数时切换。
+    切换「战斗信息可视化」中自定义 HUD 的隐藏状态；0 显示，1 隐藏，不带参数时切换。
+    Show custom HUDs with 0, hide them with 1, or omit the argument to toggle.
 skeeto_ems_hud_toggle [0|1]
     切换 EMS 脚本 HUD 的隐藏状态；0 显示，1 隐藏，不带参数时切换。可在「键盘/鼠标 → 编辑按键 → Skeeto」绑定。
     Toggle EMS script HUD visibility. 0 shows it, 1 hides it. Bind it under Keyboard/Mouse → Edit Keys → Skeeto.
 skeeto_world_hud_toggle [0|1]
     切换全部 Skeeto 世界 HUD 的隐藏状态；0 显示，1 隐藏，不带参数时切换。
-世界 HUD 人物名字：
-  skeeto_world_names_color R G B    精确设置文字颜色，三个分量为 0–255，保存到 Skeeto 设置。
-  skeeto_world_names_color default  恢复默认淡蓝白；不带参数查询当前颜色。
-  skeeto_world_names_size 12..22    设置字号，按偶数档位规范化；默认 14。
-  skeeto_world_names_size default   恢复默认字号；不带参数查询当前字号。
+    Show world HUDs with 0, hide them with 1, or omit the argument to toggle.
+skeeto_world_names_color [<R> <G> <B>|default]
+    设置世界 HUD 人物名字颜色，RGB 各 0–255。default 恢复淡蓝白，不带参数查询。
+    Set survivor name color in the world HUD. RGB channels range from 0 to 255. Use default to restore pale blue-white or omit arguments to inspect.
+skeeto_world_names_size [<12..22>|default]
+    设置字号，按偶数档位规范化。default 恢复 14，不带参数查询。
+    Set name size in even steps. Use default to restore 14 or omit arguments to inspect.
 
 skeeto_xhair_toggle [0|1]
     切换全部 Skeeto 准星的隐藏状态；0 显示，1 隐藏，不带参数时切换。
+    Show Skeeto crosshairs with 0, hide them with 1, or omit the argument to toggle.
+
+界面重载与缓存 / UI refresh and cache
+---------------------------------------
 skeeto_ui_reload
     重建 Skeeto 字体和界面贴图缓存，不切换显示模式。
+    Refresh fonts and interface textures without switching video modes.
 skeeto_ui_videomode_reload
     短暂切换显示模式后重建 Skeeto 字体；仅在界面异常时使用。
+    Switch video modes briefly to rebuild fonts. Use only if the interface is rendering incorrectly.
 skeeto_clear_datacache
     清理游戏中未锁定的 datacache 缓存，并在控制台显示释放量；不依赖 L4N 或内存 HUD。仅在地图中执行，手动清理间隔至少 5 秒。
+    Release unlocked game cache entries and report the amount freed. In a map only, at least five seconds apart.
 
 skeeto_crashguard_status
     查询 Datacache 与 index_buffer_size 防闪退补丁的本次启动状态和运行时容量（只读）。
+    Check datacache and index_buffer_size patch status and current capacity.
 skeeto_cache_status
     查询缓存搬运状态、外置数据与取回/回收计数。
+    Inspect cache offloading, external data and retrieval/reclaim counts.
 skeeto_cache_reclaim
     请求回收 Skeeto 已外置缓存；缓存搬运未在本次启动开启时无操作。
-skeeto_tps_aim 0|1|status
-    关闭 / 开启第三人称居中瞄准修正，或查询状态；不带参数时查询。
-skeeto_freecam [0|1|toggle|status]
-    自由镜头飞行；不带参数或 toggle 切换飞行，0/1 开关功能，status 查询。功能默认关；可在键盘/鼠标 Skeeto 分区绑定。
-    Free-camera flight; no argument or toggle flips flight, 0/1 enables the feature, status reports. Off by default; bindable under Keyboard/Mouse (Skeeto).
-skeeto_hold_semiauto 0|1|status
-    关闭 / 开启半自动武器按住开火，或查询状态；不带参数时查询。
+    Request cache reclamation if offloading was enabled at startup.
+
+主菜单背景 / Main menu backgrounds
+-----------------------------------
 
 skeeto_background_toggle
     打开或关闭主菜单背景引擎。
+    Toggle custom main menu backgrounds.
 skeeto_background_next
     切换到下一个背景资源。
+    Switch to the next background.
 skeeto_background_reload
     重新扫描 backgrounds 目录及 VPK 资源。
+    Rescan the backgrounds folder and VPK resources.
 skeeto_background_pause [0|1]
     暂停 / 继续主菜单 MP4 背景；不带参数切换，1 暂停，0 继续。
+    Pause MP4 playback with 1, resume with 0 or omit the argument to toggle.
 
+小地图与物资雷达 / Minimap and supply radar
+--------------------------------------------
 skeeto_nav [0|1]
-    打开或关闭小地图导航与物资标记；不带参数时切换。
+    0 关闭、1 开启小地图，不带参数切换。物资雷达有自己的开关。
+    Turn the minimap off or on, or omit the argument to toggle. The supply radar has its own switch.
 skeeto_nav_reload
-    重新读取当前地图的 NAV 文件；导航关闭时不执行。
-skeeto_nav_goal [auto|1..N]
-    选择安全屋候选；不带参数时循环切换，auto 恢复自动选择。
+    小地图或世界导航启用时，请求重读当前地图的 NAV 文件。
+    Request a NAV reload for the current map while the minimap or world route is active.
+skeeto_nav_goal [auto|0|1..N]
+    不带参数时循环切换可用安全屋候选。可指定本图的候选编号，auto 或 0 恢复自动选择。
+    Cycle available safe rooms, choose one by number, or use auto or 0 to restore automatic selection.
+skeeto_supply_radar [0|1|status]
+    0 关闭，1 开启，status 查看状态。不带参数切换。
+    Turn the supply radar off or on. Use status to inspect, or omit the argument to toggle.
+skeeto_supply_radar_edit <编号 / ID>
+    先开启物资雷达、目标物品和对应分类（如有）。例如输入 skeeto_supply_radar_edit 1，关闭控制台即可调整医疗包的位置，Enter 或 Esc 结束。修改立即生效。
+    Enable the radar, the item and its category, if any. Run skeeto_supply_radar_edit 1, then close the console to position the first aid kit. Edits apply immediately. Enter or Esc exits.
+    可编辑编号 / Editable IDs
+       1 医疗包 / First aid kit       2 电击器 / Defibrillator    3 止痛药 / Pills         4 肾上腺素 / Adrenaline
+       5 燃烧瓶 / Molotov            6 土制炸弹 / Pipe bomb     7 胆汁 / Bile           8 弹药 / Ammo
+       9 激光 / Laser               11 AK-47                  12 M16                 13 军用狙 / Military sniper
+      14 猎枪 / Hunting rifle       15 消音冲锋枪 / MAC-10     16 Uzi                 17 AWP
+      18 Scout                     19 SCAR                   20 榴弹发射器 / GL      21 M60
+      22 手枪 / Pistol              23 马格南 / Magnum         24 木喷 / Pump shotgun  25 铁喷 / Chrome shotgun
+      26 连喷 / Auto shotgun        27 SPAS                   28 MP5                 29 SG552
+      32 油桶 / Gas can             33 烟花 / Fireworks        34 安全屋 / Safe room   35 可乐 / Cola
+      36 侏儒 / Gnome               37 高爆弹包 / Explosive ammo                      38 燃烧弹包 / Incendiary ammo
+    编号 10、30、31 暂不支持。 / IDs 10, 30 and 31 are unavailable.
+
+计分板与章节统计 / Scoreboard and chapter stats
+------------------------------------------------
 
 +skeeto_tab / -skeeto_tab
     按住显示 Skeeto TAB 面板，双击显示原版计分板；绑定时只写 +skeeto_tab。
+    Hold for Skeeto’s scoreboard. Double-tap for the stock scoreboard.
 +skeeto_tab_vanilla / -skeeto_tab_vanilla
     按住显示原版计分板，双击显示 Skeeto TAB 面板；绑定时只写 +skeeto_tab_vanilla。
+    Hold for the stock scoreboard. Double-tap for Skeeto’s scoreboard.
 +skeeto_chapterstats / -skeeto_chapterstats
     按住查看本章统计；需要开启章节结算面板。绑定时只写 +skeeto_chapterstats。
+    Enable chapter results first, then hold to view current chapter stats.
 skeeto_chapstats_score_reload
     从 DLL 同目录的 skeeto_chapstats_score.ini 重载评分权重。
-skeeto_tab_board_bg_rgb <R> <G> <B>
+    Reload scoring weights from skeeto_chapstats_score.ini next to the DLL.
+skeeto_tab_board_bg_rgb [<R> <G> <B>]
     设置 TAB 面板的自定义背景色。RGB 各为 0-255；不带参数时显示当前值。
-skeeto_chapter_stats_bg_rgb <R> <G> <B>
+    Set the scoreboard background color (0–255 per channel) or omit arguments to inspect it.
+skeeto_chapter_stats_bg_rgb [<R> <G> <B>]
     设置章节结算面板的自定义背景色。RGB 各为 0-255；不带参数时显示当前值。
+    Set the chapter results background color (0–255 per channel) or omit arguments to inspect it.
 
+描边、扫描与照明 / Outlines, scans and lighting
+------------------------------------------------
 skeeto_acid_outline_toggle [0|1]
-    打开或关闭口水酸液范围估算轮廓；不带参数时切换。
+    打开或关闭 Spitter 酸液范围估算轮廓，不带参数切换。被墙或门遮挡的部分不显示。
+    Toggle the estimated acid outline. Walls and doors hide occluded segments.
 skeeto_tank_prop_outline [0|1]
     打开或关闭合作战役中的 Tank 可交互铁描边；仅在有存活 Tank 时显示，不带参数时切换。
+    Toggle outlines for hittable props while a Tank is alive in co-op.
 skeeto_witch_outline [0|1]
     打开或关闭合作战役 Witch 常驻描边；存活期间平静或惊扰状态均可显示，不带参数时切换。
+    Toggle outlines for living Witches in co-op, calm or startled.
 skeeto_tank_outline [0|1]
     打开或关闭合作战役 Tank 本体常驻描边，不带参数时切换。
+    Toggle Tank outlines in co-op.
 skeeto_laser_outline [0|1]
     打开或关闭地面可拾取激光瞄准器常驻描边；仅检查 2000 游戏单位内的原版物品，不带参数时切换。
+    Toggle outlines for stock laser sight pickups within 2000 game units.
 
 skeeto_supply_scan
     扫描周围可拾取物资并按种类穿墙描边。需先在菜单开启，不带参数。可 bind <按键> skeeto_supply_scan。
@@ -132,47 +222,121 @@ skeeto_bug_teleport
 
 skeeto_spotlight
     打开或关闭客户端聚光灯视野。
+    Toggle the client-side spotlight.
 skeeto_spotlight_brightness <20-200>
     设置聚光灯亮度百分比。
+    Set spotlight brightness as a percentage.
 skeeto_spotlight_radius <250-1200>
     设置聚光灯半径，单位为 Source 单位。
+    Set the radius in Source units.
 skeeto_spotlight_color <R> <G> <B>
     设置聚光灯颜色，RGB 各为 0-255。
+    Set the spotlight color (0–255 per channel).
 
+角色与人机 / Survivors and bots
+--------------------------------
 skeeto_character_change [0|1]
     打开或关闭本地服换人物功能；不带参数时切换。
+    Toggle character switching on your own listen server.
 skeeto_character <nick|rochelle|coach|ellis|bill|zoey|francis|louis>
     在本地服切换人物；须先开启换人物功能。支持角色首字母缩写。
+    Enable character switching first, then enter a survivor name or initial. Local host only.
 skeeto_bot_names <0|1>
     打开或关闭自定义生还者 BOT 名称。
+    Enable or disable custom survivor bot names.
 skeeto_bot_name_<角色名> "名称" | reset
     设置或重置指定角色的 BOT 名称；角色名支持 nick、rochelle、coach、ellis、bill、zoey、francis、louis。
-skeeto_glow_<角色名> <R> <G> <B> | preset | default
-    设置指定角色的发光颜色，或使用预设、恢复默认；角色名同上。
+    Replace <角色名> with one of the eight survivor names above. Enter a quoted bot name or reset.
+skeeto_glow_<角色名> [<R> <G> <B>|<RRGGBB>|preset|default]
+    角色名同上。输入三个 0–255 的数或六位十六进制颜色，例如 skeeto_glow_nick 66CCFF。preset 使用 Skeeto 预设，default 恢复默认，不带参数查询。
+    Use a survivor name as above. Supply three RGB channels or six hex digits. Use preset for Skeeto colors, default to restore the default, or no arguments to inspect.
+
+配置与诊断 / Configuration and diagnostics
+-------------------------------------------
 
 skt_cvar <名称> [值]
     查询或修改指定 ConVar；skeeto_cvar 是同一命令的别名。此命令可能绕过原本限制，请谨慎使用。
+    Inspect or change a ConVar. Use with care as some values are normally restricted. Alias: skeeto_cvar.
 skt_cfg <on|off|list|next|prev|apply|reload|set 名称>
     管理配置覆盖预设；skeeto_cfg 是同一命令的别名。
+    Manage config override presets. Alias: skeeto_cfg.
 skt_cfg_next / skt_cfg_prev / skt_cfg_apply
     切换到下一个预设、上一个预设，或执行当前预设；可分别绑定按键。
+    Bind these separately to select the next or previous preset, or apply the current one.
 
-skeeto_render_probe [off]
-    采样 10 秒渲染耗时；off 提前停止。默认不采样。
+skeeto_render_probe [watch|off]
+    不带参数采样 10 秒。偶发掉帧可提前执行 skeeto_render_probe watch，最长观察 30 分钟。off 提前停止，保留本次结果。重新开始采样会清空上次结果。默认关闭，不修改设置。
+    With no argument, sample for 10 seconds. Use watch before playing to monitor for up to 30 minutes. Use off to stop and keep the results. Starting a new sample resets them. Off by default.
 skeeto_dump_render_state
-    输出地图、VGUI 缓存和渲染探针状态。排查掉帧时先采样，再执行本命令并保存完整输出。
+    查看地图、纹理、VGUI 与最近一次采样。出现持续低帧后，即使已恢复，也可在同一次游戏进程里执行这条指令，保存从 probe 到 slowest gameplay second 的输出。
+    Inspect the most recent sample, map, texture and VGUI counters. After a slowdown, even if it has cleared, run this before exiting the game. Capture the lines from probe through slowest gameplay second.
+    maxSkeeto 是单次 Paint 峰值。slowest gameplay second 保留平均绘制间隔最长的一段对局，约 1 秒。排除菜单、加载和超过 250 毫秒的间隔。各列单位均为毫秒，含义如下。
+    maxSkeeto is the peak for a single Paint. The slowest gameplay window covers roughly one second, excluding menus, loading and gaps over 250 ms. Averages are in milliseconds per game-panel interval.
+      interval       相邻局内绘制的间隔 / Time between game-panel paints
+      outsidePaint   本次计时范围以外的耗时 / Time outside these Paint callbacks
+      orig           原绘制回调 / Original Paint callback
+      skeeto         Skeeto 在 Paint 内的耗时，包含下列各项 / Skeeto Paint total including the following
+      navPump        小地图、导航与物资雷达更新 / Map, route and supply radar updates
+      navDraw        小地图、世界导航与物资雷达绘制 / Map, world guidance and supply radar drawing
+      cache          缓存搬运与清理 / Cache offload and cleanup pumps
+      hud            HUD 绘制阶段 / HUD drawing phase
+      other          其余 Paint 工作 / Other Skeeto work in Paint
+    outsidePaint 含其他游戏逻辑、渲染等待和 Paint 外的插件工作。单凭这一列无法判断掉帧原因。
+    outsidePaint may include game logic, rendering waits and work by add-ons outside Paint. It cannot identify a cause on its own.
 
+加载提速 / Loading
+-------------------
 skeeto_fast_load [<名称> [on|off] | <0-1048575>]
-    不带参数时列出所有选项的名称、设定状态和对应的数字掩码位。仅输入名称可查看单项，例如 skeeto_fast_load read_ahead。加 on 或 off 时只修改指定选项，例如 skeeto_fast_load read_ahead on。改动当次生效，沿用现有设置保存时机。master 仍控制加载提速总开关。
-    With no arguments, list option names, configured states and legacy mask bits. Use a name alone to inspect one option, or add on or off to change it for this session. Example: skeeto_fast_load read_ahead on. Changes use the normal settings save timing. The master setting still gates acceleration.
-    新增实验位，默认关闭。32768 大量 VPK 目录加速（最多 2048 个包），65536 复用连续未命中区间（自动启用文件过滤），131072 本地复用图形资源（可能出现材质或粒子异常），262144 跨图复用 VPK 索引（自动启用大量 VPK 目录加速），524288 本地下一章预读（独立 BSP）。前四项自动启用目录筛选，五项均需总开关。
-    New experimental bits default off. 32768 filters up to 2048 VPKs, 65536 reuses consecutive misses (enables file filtering), 131072 reuses local graphics resources (possible missing materials or effects), 262144 retains the wide VPK index across maps, 524288 reads ahead a local chapter (loose BSP). The first four enable directory filtering. All five require the master switch.
-    以位掩码设置本次会话：1 总开关，2 重复路径复用，4 VPK筛选，8 网格与碰撞异步，16 失焦等待，32 本地开局固定等待，64 提前显示游戏画面，128 本地过关切图等待(Beta)，256 动画异步，512 减少模型强制入缓存，1024 减少模型预热，2048 减少强制预载，4096 跳过非当前地图包，8192 更细的文件过滤，16384 减少纹理强制预热。按位相加组合，0 全关；菜单可分别控制网格和碰撞。32/128仅单人或自己开房有效，影响全房；128有黑色加载背景及出安全屋异常加载的已知问题。64不解除服务器冻结，也不代表更早可以操作。512/1024/2048仅在加载时临时调整，效果待验证。4096/8192/16384为默认关闭的实验，未证明稳定净收益；16384可能推迟纹理上传并在首次可见时卡顿。命令不立即保存；之后通过菜单保存设置时会一并保存当前开关。诊断由 skeeto_load_probe 控制。
-    Session bitmask: 1 master, 2 path reuse, 4 VPK filtering, 8 mesh and collision async, 16 background wait, 32 local start countdown, 64 early game view, 128 local chapter transition wait (Beta), 256 animation async, 512 reduce forced model caching, 1024 reduce model warm-up, 2048 reduce forced preloading, 4096 skip other map packs, 8192 finer file filtering, 16384 reduce forced texture warm-up. Combine bits; 0 disables all. Mesh/collision can be controlled independently in the menu. Bits 32/128 affect self-hosted rooms only; 128 has known black-background and unexpected-loading issues. Bit 64 does not unfreeze the team or allow earlier control. Bits 512/1024/2048 temporarily adjust loading settings and remain experimental. Bits 4096/8192/16384 are disabled-by-default experiments without proven stable net benefit; 16384 may defer texture uploads and cause a hitch on first visibility. No immediate save; later menu saves include current switches. Diagnostics use skeeto_load_probe.
-skeeto_load_probe [0|1|reset|status]
-    本次会话关闭 / 开启加载统计，或清零 / 输出统计；不带参数等同 status。只输出到控制台，不写日志文件。
-    Disable/enable loading counters for this session, reset them, or print status (default). Console output only.
+    skeeto_fast_load                    列出所有名称、设定状态和掩码位 / List names, settings and mask bits
+    skeeto_fast_load read_ahead         查看下一章预读设置 / Inspect one option
+    skeeto_fast_load read_ahead on      只开启这一项 / Turn this option on, leaving others unchanged
+    skeeto_fast_load read_ahead off     只关闭这一项 / Turn this option off, leaving others unchanged
 
+    名称 / Name                 位 / Bit   用途 / Purpose
+    master                        1    总开关 / Master switch
+    repeat_path                   2    重复路径复用 / Reuse repeated paths
+    vpk_skip                      4    VPK 目录筛选 / Filter VPK directories
+    async_mesh                    8    异步加载网格 / Async mesh loading
+    async_collide                 8    异步加载碰撞 / Async collision loading
+    background_wait              16    失焦等待 / Background wait
+    local_start_wait             32    本地开局等待 / Local start countdown
+    early_view                   64    提前显示画面 / Show the game view earlier
+    local_transition_wait       128    本地过关等待 / Local chapter transition (Beta)
+    async_anims                 256    异步加载动画 / Async animation loading
+    less_model_data             512    减少模型强制缓存 / Reduce forced model caching
+    less_touch                 1024    减少模型预热 / Reduce model warm-up
+    less_preload               2048    减少强制预载 / Reduce forced preloading
+    map_packs                  4096    跳过其他地图包 / Skip other map packs
+    file_filter                8192    精细文件过滤 / Filter individual files
+    less_texture_warmup       16384    减少纹理预热 / Reduce texture warm-up
+    wide_directories          32768    大量 VPK 目录加速 / Filter up to 2048 VPKs
+    miss_span                 65536    复用连续未命中区间 / Reuse consecutive VPK misses
+    reuse_graphics           131072    本地复用图形资源 / Reuse graphics on local servers
+    keep_index               262144    跨图复用 VPK 索引 / Reuse the VPK index across maps
+    read_ahead               524288    本地下一章预读 / Read ahead the next local chapter (loose BSP)
+    measure                       -    加载统计 / Loading counters
+    chat_time                     -    聊天框显示加载用时 / Show loading time in chat
+
+    按名称修改即时生效，沿用菜单的保存时机。master 控制提速总开关，chat_time 可独立显示从加载画面到游戏画面的用时。
+    用数字会一次覆盖所有带掩码位的选项。把需要的位相加，例如 9 = 1 + 8，同时开启总开关、网格与碰撞异步，其余带位项关闭。
+    0 关闭所有带位项。measure 和 chat_time 不受数字影响。要分开控制网格与碰撞，请按名称操作。
+    Named changes apply immediately and persist on the next normal settings save. master gates acceleration. chat_time works independently and measures time until the game view appears.
+    A number replaces every bit-controlled setting. For example, 9 = 1 + 8 enables master and both async mesh and collision, clearing the other bits. Use names to separate them.
+    0 clears all bits. Numeric masks leave measure and chat_time unchanged.
+
+    32、128 仅单人或自己开房时有效，影响全房。128 可能出现黑色加载背景或离开安全屋时异常加载。64 不解除服务器冻结。
+    512、1024、2048 只在加载时临时调整。4096 及以上为默认关闭的实验项，提速效果因环境而异。16384 可能造成首次显示时卡顿，131072 可能导致材质或粒子异常。
+    32768、65536、131072、262144 自动使用目录筛选。65536 还会使用文件过滤，262144 会使用大量 VPK 目录加速。524288 只预读独立 BSP。
+    Bits 32 and 128 affect everyone in a self-hosted game. Bit 128 can cause black loading screens or unexpected loads when leaving a safe room. Bit 64 does not lift a server freeze.
+    Bits 512, 1024 and 2048 apply only while loading. Bits 4096 and up are experimental and off by default. Gains vary. Bit 16384 can cause first-use hitches and 131072 can affect materials or particles.
+    Bits 32768, 65536, 131072 and 262144 use directory filtering. Bit 65536 also uses file filtering and 262144 uses wide directory filtering. Bit 524288 requires a loose BSP.
+
+skeeto_load_probe [0|1|reset|status]
+    开关加载统计（对应 measure）、清零或输出统计。不带参数等同 status，结果输出到控制台。
+    Toggle loading counters (measure), reset them or print statistics to the console. No arguments means status.
+
+界面与插件 / Interface and plugins
+-----------------------------------
 skeeto_chat_ui [status|on|off|reset|set <key> <整数>|color <目标> <R> <G> <B>]
     管理原生聊天框样式，默认关闭。set 使用 chat_ui_ 后的字段名；color 目标为 text/input/background/input_background/survivor/infected，RGB 各为0-255。位置、大小和消息停留时间也可在菜单中设置。
     Native chat appearance, disabled by default. set uses the field name without chat_ui_; color targets are text/input/background/input_background/survivor/infected, each RGB component 0-255.
@@ -180,13 +344,15 @@ skeeto_console_ui [status|on|off|reset|set <key> <整数>|color <目标> <R> <G>
     管理原生控制台样式，默认关闭。set 使用 console_ui_ 后的字段名；color 目标为 text/input/background/input_background/developer/title_text/title_background，RGB 各为0-255。原生窗口继续管理位置与大小。
     Native console appearance, disabled by default. set uses the field name without console_ui_; color targets are text/input/background/input_background/developer/title_text/title_background, each RGB component 0-255. The native window retains geometry control.
 skeeto_plugins [open|status|on|off|refresh]
-    打开插件平台、查看加载状态、修改下次启动加载开关或刷新当前插件页。on/off 需要完全退出并重启游戏；插件入口位于 bin\skeeto\plugins\。这是一个 ConCommand，不是 ConVar。
+    不带参数或 open 打开插件平台。其余参数可查看加载状态、修改下次启动加载开关或刷新当前插件页。on/off 需要完全退出并重启游戏；插件入口位于 bin\skeeto\plugins\。
     Opens the plugin platform, reports loading status, changes next-start loading or refreshes the current plugin page. on/off requires a full restart. Entry DLLs go in bin\skeeto\plugins\; this is one ConCommand.
 
 
+命中反馈 / Hit feedback
+-----------------------
 skeeto_feedback_picker
-    直接打开命中反馈的「自由组合」页面；可绑定。
-    Open the Hit Feedback Mix and Match page directly; bindable.
+    直接打开命中反馈的「自由组合」页面。下列三个页面直达命令都可绑定，停留在对应页面时再次执行可关闭。
+    Open Mix and Match. Bind any of these three page shortcuts and press it again on the same page to close it.
 skeeto_cf_hud
     直接打开 CF 生化／挑战反馈设置；可绑定。
     Open the CF Bio / Challenge feedback settings directly; bindable.
@@ -200,12 +366,15 @@ skeeto_cf_boost
     在挑战模式能量充满时请求爆发；可绑定。
     Request a boost at full energy in Challenge mode; bindable.
 
-ConVar（控制台变量）
+ConVar（控制台变量 / Variables）
+================================
 
 skeeto_background_volume <0-100>
     背景视频音量。
+    Set the background video volume.
 skeeto_audio_mixer_enabled <0|1>
     分类音量调节总开关。
+    Turn category volume controls on or off.
 skeeto_audio_gunfire_volume <0-100>
 skeeto_audio_weapon_handling_volume <0-100>
 skeeto_audio_melee_volume <0-100>
@@ -224,26 +393,38 @@ skeeto_audio_vehicle_volume <0-100>
 skeeto_audio_item_volume <0-100>
 skeeto_audio_script_cue_volume <0-100>
     分别调节 Audio Mixer 对应分类的音量。弹药提示音是空仓射击、低弹药点击和换弹弹匣落地的共用音量。
+    Set the volume for each category above. The last one covers dry fire, low ammo clicks and magazine drops.
 skeeto_audio_hit_sfx_volume <0-100>
     Skeeto 命中反馈音量，不受分类音量总开关控制。
+    Set hit feedback volume independently of the category mixer switch.
 skeeto_safe_music_volume <0-100>
     自定义安全屋结算音乐的独立音量，与功能菜单、Audio Mixer 共用；不受游戏音乐音量或分类音量总开关控制。
+    Set safe room results music volume independently of game music and the mixer switch.
 skeeto_last_music_volume <0-100>
     雨爱音乐的独立音量，与雨爱设置页和 Audio Mixer 共用；不受游戏音乐音量或分类音量总开关控制。
+    Set Rainie Love volume independently of game music and the mixer switch.
 
-启动项（填入游戏启动选项）
+启动项 / Launch options
+=======================
+在 Steam 的游戏属性中填写，重启游戏生效。移除临时选项后重启即可恢复保存的设置。
+Use the game’s launch options in Steam. Restart after adding or removing an override.
 
 -skeeto_debug
     仅本次启动强制开启 skeeto.log 调试日志；不修改 ini 中保存的开关。
+    Enable skeeto.log for this launch.
 -hide_skeeto
-    本次启动隐藏 Skeeto 功能，用于排查兼容性问题。
+    跳过本次 Skeeto 核心的后续初始化。若还要排除 Necola 联动，请同时使用 -skeeto_necola 0。
+    Skip further Skeeto core initialization. Add -skeeto_necola 0 as well to rule out Necola autoload.
 -skeeto_particle_platform <0|1>
     仅本次启动覆盖粒子平台设置；不修改菜单保存的默认值。
+    Override the particle platform setting for this launch.
 
 -skeeto_necola <0|1>
     仅本次启动覆盖 Necola 启动联动；不修改菜单保存的开关。
+    Override Necola autoload for this launch.
 -skeeto_plugin_platform <0|1>
     仅本次启动覆盖插件平台“启动时加载插件”；不修改菜单保存的开关。
+    Override plugin loading for this launch. Use 0 to troubleshoot a startup issue without loading plugins.
 
 -skeeto_boot_probe
     仅本次启动记录限量加载诊断到 skeeto_bootstrap_probe.log；默认关闭，不修改用户设置。

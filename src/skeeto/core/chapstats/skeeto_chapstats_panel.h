@@ -1,7 +1,7 @@
 #pragma once
 
 #include "chapstats/skeeto_chapstats_model.h"
-#include "tab/skeeto_panel_draw.h"
+#include "panels/skeeto_panel_draw.h"
 
 #include <cstddef>
 

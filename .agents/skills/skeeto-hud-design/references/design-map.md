@@ -1,15 +1,10 @@
 # Skeeto HUD/UI finished references and source entry points
 
-This index finds verifiable Skeeto finished pieces and the current implementation. It does not make any design proposal or research report the standard answer for HUDs. The user's current request always wins.
+## Choosing references
 
-## Design-reference priority
-
-1. **This round's explicit requirements and target images from the user.** Direct basis for product and visual judgment this round; when the engine constrains implementation, state the difference and offer a feasible presentation.
-2. **Previously designed and shipped Skeeto HUD pieces plus user feedback on them.** From real implementations, available screenshots, and concrete feedback, extract useful hierarchy, layout detail, color semantics, brand recognition, and interaction. Positive comments help continuity; explicit negatives are pitfalls. Extract principles before migrating—do not copy coordinates, sizes, or whole styles.
-3. **Other Skeeto HUDs still in use.** Use them to understand existing fonts, color, borders, spacing, and interaction habits. Their goals and density may differ; code existence alone does not mean the user accepted them or that they should be copied.
-4. **Proposals, learning reports, Git history, and external mods.** Not default design references, and not required to always exist. Look them up only when the task needs a concrete technical fact, background for a past tradeoff, or the user explicitly asks to compare them. Confirm document status and evidence first, then return to current source and user feedback.
-
-If neither context nor the workspace preserved concrete feedback, do not invent which style was once approved. Check current effects of previously shipped HUDs for Skeeto continuity, and mark aesthetic choices as this round's proposal for real-screen verification—do not promote temporary doc proposals into design standards.
+- **Original work.** Start with the current brief, the space available in play and your own ideas. Use the source index to locate behavior and constraints. Explore a different visual language if it suits the player.
+- **Extending a favorite.** Identify what the user singled out. It might be the rhythm of a transition, the treatment of type or how a busy panel stays easy to read. Carry that quality over in a way that suits the new surface. Confirm what was actually liked before attributing a preference to the user.
+- **Refining a shipped design.** Reconstruct the complaint at the relevant size and state. Preserve the parts that work. Consult earlier proposals, history or external references when they answer a specific question.
 
 ## Current implementation entry points (distinguish modules first)
 
@@ -21,7 +16,7 @@ If neither context nor the workspace preserved concrete feedback, do not invent 
 - **Independent overlay HUD:** `HudLayer*` / overlay presentation under `core/hud/ammo/skeeto_overlay_*.cpp`; host Paint dispatch remains in `core/bus/skeeto_client_runtime.cpp`; shared declarations in `core/bus/skeeto_host.h`. Follow Paint snapshot → UI-thread present → window hide/destroy. Do not explain independent-window effects with Surface coordinates, fonts, or batching.
 - **Main-menu UI:** `MainUi*` under `core/ui_main/` (`skeeto_mainui_layout` / editor / widgets / config / hub / services) with host wiring in `skeeto_client_runtime.cpp`. Inspect layout/params/parenting, paint/hit-test, config apply/save, native entry, and file/network services separately; sharing Surface still does not reuse in-game HUD schemes.
 - **ESC-menu UI.** Start at [EscUiContext and the editor](../../../../src/skeeto/core/ui_esc/skeeto_escui_editor.cpp). Check in-map state, native pause layer, focus and input release separately from the main menu.
-- **Shared style and resources.** Trace actual consumers to [PanelStyle](../../../../src/skeeto/core/tab/skeeto_panel_draw.h), [Surface helpers](../../../../src/skeeto/core/bus/helpers/skeeto_surf_helpers.cpp), a module-specific renderer or the independent GDI+/DIB window. `skeeto_style.cpp` owns combat feedback styles. Check its catalog only for that domain.
+- **Shared style and resources.** Trace actual consumers to [PanelStyle](../../../../src/skeeto/core/panels/skeeto_panel_draw.h), [Surface helpers](../../../../src/skeeto/core/bus/helpers/skeeto_surf_helpers.cpp), a module-specific renderer or the independent GDI+/DIB window. `skeeto_style.cpp` owns combat feedback styles. Check its catalog only for that domain.
 - Menu numbering, position/switch persistence, localization, and off-state behavior follow matching topics in `AGENTS.md`.
 
 ## Diagnose a soft readout

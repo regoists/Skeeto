@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 def main():
     source = locate("skeeto_hit_feedback.cpp").read_text(encoding="utf-8")
-    at = source.index("bool LocalEyePos(float* outEye) {")
+    at = source.index("bool LocalEyePos(float* outEye, void** outViewer) {")
     end = source.index("\n}", at) + 2
     fixture = r'''
 #include <Windows.h>
@@ -27,8 +27,9 @@ static void require(bool value, const char* why) { if (!value) { fprintf(stderr,
 '''
     fixture += source[at:end]
     fixture += r'''
+static void* viewer = nullptr;
 static int call(float* out) {
-    __try { return LocalEyePos(out) ? 1 : 0; }
+    __try { return LocalEyePos(out, &viewer) ? 1 : 0; }
     __except(EXCEPTION_EXECUTE_HANDLER) { return -1; }
 }
 int main() {
@@ -38,7 +39,7 @@ int main() {
     entity = pages + 4080; const float origin[] = {1, 2, 3}; memcpy(entity, origin, sizeof(origin));
     float out[] = {90, 91, 92}; g_offOrigin = 32;
     require(call(out) == 0, "unreadable origin returns failure rather than raising an access violation");
-    require(out[0] == 90 && out[1] == 91 && out[2] == 92, "failed origin does not publish partial output");
+    require(!viewer && out[0] == 90 && out[1] == 91 && out[2] == 92, "failed origin does not publish partial output");
     require(skmem::g_faults == 1, "origin failure is observable in existing memory counters");
     g_offOrigin = 0; g_offViewOffset = 32;
     require(call(out) == 0 && out[0] == 90 && out[1] == 91 && out[2] == 92, "failed view offset preserves caller output");
@@ -47,7 +48,7 @@ int main() {
     require(call(out) == 1 && out[0] == 1 && out[1] == 2 && out[2] == 65, "missing view-offset retains the established height fallback");
     entity = pages; g_offOrigin = 0; g_offViewOffset = 32;
     memcpy(entity, origin, sizeof(origin)); const float view[] = {4, 5, 6}; memcpy(pages + 32, view, sizeof(view));
-    require(call(out) == 1 && out[0] == 5 && out[1] == 7 && out[2] == 9, "valid origin and offset are summed");
+    require(call(out) == 1 && viewer == entity && out[0] == 5 && out[1] == 7 && out[2] == 9, "valid origin and offset are summed");
     g_offOrigin = -1; require(call(out) == 0, "missing origin is unavailable");
     g_offOrigin = 0; entity = nullptr; require(call(out) == 0, "missing local entity is unavailable");
     local = 0; require(call(out) == 0, "disconnected local slot is unavailable");

@@ -720,6 +720,10 @@ int SurfGlyphAdvance(unsigned long font, wchar_t ch) {
 }
 
 void SurfTextAt(unsigned long font, int x, int y, COLORREF rgb, const wchar_t* text) {
+	SurfTextAtAlpha(font, x, y, rgb, text, 255);
+}
+
+void SurfTextAtAlpha(unsigned long font, int x, int y, COLORREF rgb, const wchar_t* text, int alpha) {
 	if (!text || !text[0]) return;
 	SurfFillFlush();
 	if (!font || !g_surf || !SurfDrawingTouch()) return;
@@ -733,7 +737,7 @@ void SurfTextAt(unsigned long font, int x, int y, COLORREF rgb, const wchar_t* t
 	auto print = (PrintFn)VGet(g_surf, kVmtSurfDrawPrintText);
 	if (!setFont || !setCol || !setPos || !print) return;
 	setFont(g_surf, font);
-	setCol(g_surf, GetRValue(rgb), GetGValue(rgb), GetBValue(rgb), 255);
+	setCol(g_surf, GetRValue(rgb), GetGValue(rgb), GetBValue(rgb), alpha);
 	const int track = (font == g_menuFont) ? SurfMenuTrackPx() : 0;
 	if (track <= 0 || !text[1]) {
 		setPos(g_surf, x, y);

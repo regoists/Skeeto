@@ -25,7 +25,7 @@ inline void IconSize(unsigned id,float sx,float sy,int& wide,int& tall){
     if(id==15||id==16||id==20||id==21||id==24||id==25||id==26||id==27||id==28){
         wide=Limit(int(41*sx+.5f),1,512);tall=Limit(int(12*sy+.5f),1,256);return;
     }
-    if(id==unsigned(items::Label::Pistol)||id==unsigned(items::Label::Magnum)){
+    if(id==unsigned(items::Label::Pistol)||id==unsigned(items::Label::Magnum)||id==unsigned(items::Label::Chainsaw)){
         // These silhouettes are already cropped; they have no original VPK panel.
         wide=Limit(int(32*sx+.5f),1,512);tall=Limit(int(10*sy+.5f),1,256);return;
     }

@@ -73,6 +73,7 @@ static void CheckSettings() {
     const auto& settings = TabBoardDisplay();
     assert(settings.scale == 100 && settings.resolutionScale && settings.showSpecialStatus);
     assert(settings.maxRows == 16 && settings.style.alpha == 85);
+    assert(settings.style.theme == PanelTheme::Beat && settings.style.motion);
     assert(!TabBoardLoadSetting("TAB_BOARD_SCALE=125"));
     assert(TabBoardLoadSetting("tab_board_scale=125"));
     assert(TabBoardLoadSetting("tab_board_res_scale=0"));
@@ -82,6 +83,8 @@ static void CheckSettings() {
     assert(TabBoardLoadSetting("tab_board_alpha=94"));
     assert(TabBoardLoadSetting("tab_board_style_bg_rgb=-3,40,400"));
     assert(TabBoardLoadSetting("tab_board_style_unknown=1"));
+    assert(TabBoardLoadSetting("tab_board_style_theme=0"));
+    assert(TabBoardLoadSetting("tab_board_style_motion=0"));
     FILE* file = tmpfile();
     assert(file);
     TabBoardSaveSettings(file);
@@ -93,10 +96,16 @@ static void CheckSettings() {
         assert(TabBoardLoadSetting(line));
         ++count;
     }
-    assert(!ferror(file) && fclose(file) == 0 && count == 13);
+    assert(!ferror(file) && fclose(file) == 0 && count == 15);
     assert(settings.scale == 125 && !settings.resolutionScale && !settings.showSpecialStatus);
     assert(settings.maxRows == 24 && settings.style.alpha == 90);
     assert(settings.style.cr == 0 && settings.style.cg == 40 && settings.style.cb == 255);
+    assert(settings.style.theme == PanelTheme::Classic && !settings.style.motion);
+    assert(TabBoardLoadSetting("tab_board_style_theme=-1"));
+    assert(settings.style.theme == PanelTheme::Classic);
+    assert(TabBoardLoadSetting("tab_board_style_theme=3"));
+    assert(TabBoardLoadSetting("tab_board_style_theme=4"));
+    assert(settings.style.theme == PanelTheme::Classic);
 }
 
 static void CheckCheckpoint() {

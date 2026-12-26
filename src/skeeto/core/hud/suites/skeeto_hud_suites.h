@@ -7,5 +7,7 @@ bool HudSuitesReplacingStock();
 bool HudSuitesReplacingWeapon();
 bool HudSuitesNeedKillFeed();
 bool HudSuitesBegin();
-void HudSuitesPaint();
+// Borrowed only within this Paint. Includes the survivor currently owned in idle mode.
+struct TeamHudSlot;
+const TeamHudSlot* HudSuitesPaint();
 void HudSuitesReset();

@@ -1,6 +1,7 @@
 #include "clientux/system/skeeto_bot_names.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
-#include "hud/shared/skeeto_hud_finish.h"
+#include "hud/shared/skeeto_boss_skin.h"
+#include "hud/shared/skeeto_hud_text_fit.h"
 #include "shared/skeeto_animation_clock.h"
 #include "hud/skeeto_infected_portrait.h"
 #include "clientux/combat/skeeto_damage_kill_hud.h"
@@ -630,7 +631,7 @@ static void TankTargetHudSample(DWORD now) {
 	g_tankTargetHudRowCount = count;
 }
 
-void TankTargetHudPaint() {
+void TankTargetHudPaint(const RECT& notice) {
 	// Demo row for own page AND peer layout preview (see HudLayoutSubPage rules).
 	const bool preview = HudMenuPage(kMenuPageTankTargetHud)
 		|| HudLayoutPeer(g_optTankTargetHud, kMenuPageTankTargetHud);
@@ -644,11 +645,12 @@ void TankTargetHudPaint() {
 	if (!MenuEnsureSurf()) return;
 	TankTargetHudClamp();
 	const int sc = g_tankTargetHudScale;
-	const unsigned long font = HudAcquireLayoutFont(HudScalePx(g_tankTargetHudFont, sc), tankTargetHudFontSlot, 800);
-	if (!font) return;
-	const int fontPx = tankTargetHudFontSlot.linePx;
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh)) return;
+	const int size = (std::min)(HudScalePx(g_tankTargetHudFont, sc), sw / 9);
+	const unsigned long font = HudAcquireLayoutFont(size, tankTargetHudFontSlot, 800);
+	if (!font) return;
+	const int fontPx = tankTargetHudFontSlot.linePx;
 
 	TankTargetHudRow previewRow{};
 	const TankTargetHudRow* rows = g_tankTargetHudRows;
@@ -663,33 +665,33 @@ void TankTargetHudPaint() {
 	}
 	if (count <= 0) return;
 
-	const int padX = HudScalePx(12, sc);
-	const int padY = HudScalePx(8, sc);
-	const int textW = (std::max)(HudScalePx(270, sc), 10 * fontPx);
-	const int titleH = fontPx + HudScalePx(5, sc);
-	const int rowH = fontPx + HudScalePx(6, sc);
-	const int panelW = padX * 2 + textW;
-	const int panelH = padY * 2 + titleH + HudScalePx(4, sc) + count * rowH;
+	const int pad = HudScalePx(10, sc), gap = HudScalePx(8, sc);
+	const wchar_t* title = UiText(UiId::TankTargetHudTitle, L"Tank 仇恨目标");
+	const int titleW = SurfTextWFont(font, title);
+	const int icon = fontPx + HudScalePx(6, sc);
+	const int rowH = icon + gap;
+	const int panelW = (std::min)(sw, (std::max)(HudScalePx(288, sc), 2 * pad + icon + titleW + 2 * gap + 5 * fontPx));
+	const int panelH = rowH * count;
 	int x = 0, y = 0;
 	HudFinalizePos(&g_tankTargetHudAbs, &g_tankTargetHudOffX, &g_tankTargetHudOffY,
 		g_tankTargetHudAlign, sw, sh, panelW, panelH, &x, &y);
-	const COLORREF accent = RGB(255, 158, 72);
-	skfinish::Plate(x, y, panelW, panelH, accent, 105);
-	const int tx = x + padX;
-	int ty = y + padY;
-	SurfTextAt(font, tx, ty, RGB(255, 207, 151),
-		UiText(UiId::TankTargetHudTitle, L"Tank 仇恨目标"));
-	ty += titleH + HudScalePx(4, sc);
-	wchar_t prefix[32]{};
-	swprintf_s(prefix, UiText(UiId::TankTargetHudRow, L"Tank  >  %s"), L"");
-	const int prefixW = SurfTextWFont(font, prefix);
+	if (!HudMenuPage(kMenuPageTankTargetHud))
+		y = boss_hud::ClearPeer(x, y, panelW, panelH, notice, gap, sh);
+	const int nameW = panelW - 2 * pad - icon - titleW - 2 * gap;
 	for (int i = 0; i < count; ++i) {
+		const int top = y + i * rowH, cy = top + rowH / 2;
+		const COLORREF accent = rows[i].localTarget ? RGB(255, 99, 92) : RGB(255, 185, 96);
+		boss_hud::Backing(x, top, panelW, rowH - (i + 1 < count ? 1 : 0));
+		skfinish::BossIcon(skfinish::BossMark::Lock, x + pad, cy - icon / 2, icon, accent);
+		const int tx = x + pad + icon + gap;
+		const bool full = nameW >= fontPx * 2;
+		if (full) SurfTextAt(font, tx, cy - fontPx / 2, RGB(243, 222, 193), title);
 		wchar_t name[24]{};
 		wcsncpy_s(name, rows[i].targetName, _TRUNCATE);
-		SurfTextAt(font, tx, ty, accent, prefix);
-		FitCombatLabel(font, name, textW - prefixW);
-		SurfTextAt(font, tx + prefixW, ty, rows[i].localTarget ? RGB(255, 96, 85) : RGB(242, 244, 248), name);
-		ty += rowH;
+		hud_text::FitText(name, full ? nameW : x + panelW - pad - tx,
+			[font](const wchar_t* str) { return SurfTextWFont(font, str); });
+		SurfTextAt(font, x + panelW - pad - SurfTextWFont(font, name), cy - fontPx / 2,
+			rows[i].localTarget ? accent : boss_hud::ivory, name);
 	}
 }
 // =============================================================================
@@ -1004,7 +1006,7 @@ static void WitchRageHudSample(DWORD now) {
 	}
 }
 
-void WitchRageHudPaint() {
+void WitchRageHudPaint(RECT& occupied) {
 	const bool preview = HudMenuPage(kMenuPageWitchRageHud)
 		|| HudLayoutPeer(g_optWitchRageHud, kMenuPageWitchRageHud);
 	if (IdleSwapDeferEntityHud(preview)) return;
@@ -1017,11 +1019,12 @@ void WitchRageHudPaint() {
 	if (!MenuEnsureSurf()) return;
 	WitchRageHudClamp();
 	const int sc = g_witchRageHudScale;
-	const unsigned long font = HudAcquireLayoutFont(HudScalePx(g_witchRageHudFont, sc), witchRageHudFontSlot, 800);
-	if (!font) return;
-	const int fontPx = witchRageHudFontSlot.linePx;
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh)) return;
+	const int size = (std::min)(HudScalePx(g_witchRageHudFont, sc), sw / 10);
+	const unsigned long font = HudAcquireLayoutFont(size, witchRageHudFontSlot, 800);
+	if (!font) return;
+	const int fontPx = witchRageHudFontSlot.linePx;
 
 	WitchRageTrack previewRows[2]{};
 	const WitchRageTrack* shown[kWitchRageMaxRows]{};
@@ -1054,43 +1057,39 @@ void WitchRageHudPaint() {
 	if (count <= 0) return;
 
 	const bool wander = g_witchRageHudWander && (preview || g_offWitchWanderRage >= 0);
-	const int padX = HudScalePx(12, sc);
-	const int padY = HudScalePx(8, sc);
-	const int textW = (std::max)(HudScalePx(230, sc), 8 * fontPx);
-	const int titleH = fontPx + HudScalePx(5, sc);
-	const int rowH = fontPx + HudScalePx(4, sc);
-	const int barH = HudScalePx(6, sc) > 3 ? HudScalePx(6, sc) : 3;
-	const int thinH = HudScalePx(3, sc) > 2 ? HudScalePx(3, sc) : 2;
-	const int gap = HudScalePx(6, sc);
-	const int blockH = rowH + barH + (wander ? thinH + HudScalePx(2, sc) : 0) + gap;
-	const int panelW = padX * 2 + textW;
-	const int panelH = padY * 2 + titleH + HudScalePx(4, sc) + count * blockH;
+	const wchar_t* title = UiText(UiId::WitchRageHudTitle, L"坐妹惊扰度");
+	const int pad = HudScalePx(13, sc), gap = HudScalePx(6, sc);
+	const int eye = fontPx + gap, thin = HudScalePx(2, sc);
+	const int barH = (std::max)(6, HudScalePx(11, sc));
+	const int numW = boss_hud::NumberWidth(font, fontPx, L"100%");
+	const int head = eye + gap;
+	const int rowH = (std::max)(fontPx, barH + (wander ? 2 * thin : 0)) + gap;
+	const int panelW = (std::min)(sw, (std::max)({HudScalePx(264, sc),
+		2 * pad + eye + gap + SurfTextWFont(font, title), 2 * pad + numW + 7 * fontPx}));
+	const int panelH = 2 * gap + head + count * rowH;
 	int x = 0, y = 0;
 	HudFinalizePos(&g_witchRageHudAbs, &g_witchRageHudOffX, &g_witchRageHudOffY,
 		g_witchRageHudAlign, sw, sh, panelW, panelH, &x, &y);
-	const COLORREF accent = RGB(255, 120, 190);
-	skfinish::Plate(x, y, panelW, panelH, accent, 105);
-	const int tx = x + padX;
-	int ty = y + padY;
-	SurfTextAt(font, tx, ty, RGB(255, 170, 214),
-		UiText(UiId::WitchRageHudTitle, L"坐妹惊扰度"));
-	ty += titleH + HudScalePx(4, sc);
+	occupied = {x, y, x + panelW, y + panelH};
+	skfinish::WitchFrame(x, y, panelW, panelH, pad);
+	const int tx = x + pad, right = x + panelW - pad;
+	skfinish::BossIcon(skfinish::BossMark::Eye, tx, y + gap, eye, boss_hud::rose);
+	SurfTextAt(font, tx + eye + gap, y + gap + (eye - fontPx) / 2, boss_hud::ivory, title);
+	const int meterW = right - tx - numW - gap;
 	for (int i = 0; i < count; ++i) {
 		const WitchRageTrack& t = *shown[i];
-		wchar_t line[48]{};
-		swprintf_s(line, _countof(line), UiText(UiId::WitchRageHudRow, L"Witch  %d%%"),
-			(int)(t.rage * 100.f + 0.5f));
-		const COLORREF heat = RGB(255, 203 - int(t.rage * 121.f), 97);
-		SurfTextAt(font, tx, ty, heat, line);
-		ty += rowH;
-		skfinish::Meter(tx, ty, textW, barH, t.rage, heat);
-		ty += barH;
+		const int cy = y + head + i * rowH + rowH / 2;
+		const int top = cy - (barH + (wander ? 2 * thin : 0)) / 2;
+		const COLORREF heat = RGB(255, 204 - int(t.rage * 124.f), 89);
+		boss_hud::Startle(tx, top, meterW, barH, t.rage, heat, thin);
 		if (wander) {
-			ty += HudScalePx(2, sc);
-			skfinish::Meter(tx, ty, textW, thinH, t.wander, RGB(104, 193, 255));
-			ty += thinH;
+			const int blue = int(meterW * t.wander + .5f);
+			boss_hud::Fill(tx, top + barH + thin, blue, thin, RGB(102, 205, 255));
+			boss_hud::Fill(tx + blue, top + barH + thin, meterW - blue, thin, RGB(95, 164, 216), 78);
 		}
-		ty += gap;
+		wchar_t value[8]{};
+		swprintf_s(value, L"%d%%", int(t.rage * 100.f + .5f));
+		boss_hud::Number(font, right, cy, fontPx, fontPx, heat, value);
 	}
 }
 
@@ -1278,7 +1277,7 @@ static void WitchHpHudSample(DWORD now) {
 	WitchHpRefreshEstimate(now);
 }
 
-void WitchHpHudPaint() {
+void WitchHpHudPaint(const RECT& rage) {
 	const bool preview = HudMenuPage(kMenuPageWitchHpHud)
 		|| HudLayoutPeer(g_optWitchHpHud, kMenuPageWitchHpHud);
 	if (IdleSwapDeferEntityHud(preview)) return;
@@ -1291,11 +1290,12 @@ void WitchHpHudPaint() {
 	if (!MenuEnsureSurf()) return;
 	WitchHpHudClamp();
 	const int sc = g_witchHpHudScale;
-	const unsigned long font = HudAcquireLayoutFont(HudScalePx(g_witchHpHudFont, sc), witchHpHudFontSlot, 800);
-	if (!font) return;
-	const int fontPx = witchHpHudFontSlot.linePx;
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh)) return;
+	const int size = (std::min)(HudScalePx(g_witchHpHudFont, sc), sw / 14);
+	const unsigned long font = HudAcquireLayoutFont(size, witchHpHudFontSlot, 800);
+	if (!font) return;
+	const int fontPx = witchHpHudFontSlot.linePx;
 
 	int nowHp = 0, maxHp = kWitchHpDefaultMax;
 	bool show = false;
@@ -1317,34 +1317,33 @@ void WitchHpHudPaint() {
 	if (nowHp > maxHp) nowHp = maxHp;
 	const float ratio = (float)nowHp / (float)(maxHp > 0 ? maxHp : 1);
 
-	const int padX = HudScalePx(12, sc);
-	const int padY = HudScalePx(8, sc);
+	const int pad = HudScalePx(11, sc), gap = HudScalePx(7, sc);
+	const int barH = (std::max)(3, HudScalePx(6, sc));
+	const int heart = fontPx + gap;
 	const wchar_t* title = UiText(UiId::WitchHpHudTitle, L"Witch 血量");
-	wchar_t health[32]{};
-	swprintf_s(health, L"%d/%d", nowHp, maxHp);
-	const int numW = skfinish::DigitsWidth(fontPx, health);
-	const int fallbackW = SurfTextWFont(font, health);
-	const int content = SurfTextWFont(font, title) + padX + (numW > fallbackW ? numW : fallbackW);
-	const int preferred = HudScalePx(230, sc);
-	const int textW = content > preferred ? content : preferred;
-	const int barH = HudScalePx(7, sc), gap = HudScalePx(7, sc);
-	const int panelW = padX * 2 + textW, panelH = padY * 2 + fontPx + gap + barH;
+	wchar_t hp[16]{}, cap[16]{};
+	swprintf_s(hp, L"%d", nowHp);
+	swprintf_s(cap, L"/%d", maxHp);
+	const int capH = (std::max)(12, fontPx * 4 / 5);
+	const int capW = boss_hud::NumberWidth(font, capH, cap);
+	const int valueW = boss_hud::NumberWidth(font, fontPx, cap + 1) + capW + gap;
+	const int textW = SurfTextWFont(font, title);
+	const int panelW = (std::min)(sw, (std::max)(HudScalePx(264, sc), 2 * pad + heart + 2 * gap + textW + valueW));
+	const int panelH = gap * 3 + heart + barH;
 	int x = 0, y = 0;
 	HudFinalizePos(&g_witchHpHudAbs, &g_witchHpHudOffX, &g_witchHpHudOffY,
 		g_witchHpHudAlign, sw, sh, panelW, panelH, &x, &y);
+	if (!HudMenuPage(kMenuPageWitchHpHud))
+		y = boss_hud::ClearPeer(x, y, panelW, panelH, rage, gap, sh);
 	const COLORREF accent = ratio <= .25f ? RGB(255, 101, 95) : ratio <= .5f ? RGB(255, 191, 81) : RGB(100, 232, 166);
-	skfinish::Plate(x, y, panelW, panelH, accent);
-	const int tx = x + padX, ty = y + padY;
-	SurfTextAt(font, tx, ty, RGB(251, 237, 236), title);
-	if (!skfinish::Digits(tx + textW - numW, ty, fontPx, accent, health))
-		SurfTextAt(font, tx + textW - fallbackW, ty, accent, health);
-	const int barY = ty + fontPx + gap;
-	skfinish::Meter(tx, barY, textW, barH, ratio, accent);
-	SurfColor(6, 18, 28, 174);
-	for (int i = 1; i < 4; ++i) {
-		const int notch = tx + i * textW / 4;
-		SurfFill(notch, barY, notch + 1, barY + barH);
-	}
+	boss_hud::Backing(x, y, panelW, panelH);
+	const int tx = x + pad, cy = y + gap + heart / 2, right = x + panelW - pad;
+	skfinish::BossIcon(skfinish::BossMark::Heart, tx, y + gap, heart, accent);
+	if (tx + heart + gap + textW <= right - valueW - gap)
+		SurfTextAt(font, tx + heart + gap, cy - fontPx / 2, boss_hud::ivory, title);
+	const int capLeft = boss_hud::Number(font, right, cy, capH, fontPx, RGB(207, 217, 226), cap);
+	boss_hud::Number(font, capLeft - gap / 2, cy, fontPx, fontPx, accent, hp);
+	boss_hud::Health(tx, y + panelH - gap - barH, panelW - pad * 2, barH, ratio, accent, HudScalePx(2, sc));
 }
 
 // ---- IgniteHud: zombie_ignited on a Witch or Tank -----------------------------

@@ -1,5 +1,6 @@
 #include "menu/shell/art/skeeto_menu_art.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "shared/skeeto_atlas_pixels.h"
 #include "hud/ammo/skeeto_overlay_window.h"
 #include <memory>
 
@@ -8,22 +9,39 @@ namespace {
 using namespace Gdiplus;
 constexpr int width=2048, height=512;
 float bakedScale=0;
+int bakedTall=0;
 
 // The backing texture is point-sampled. Keep each slot at its fixed origin,
 // but rasterize the vector paths into the pixel footprint used by the menu.
 Tile Raster(Tile t) {
     auto px=[](int n){ return int(n*bakedScale+.5f); };
     int w=px(t.w),h=px(t.h);
+    const int rowHeight=std::clamp(bakedTall,px(17),px(24));
+    const int footerHeight=std::max(14,px(23));
     if (t.y==logo.y) {
         if (t.x==logo.x) w=h=px(42);
         else if (t.x==wordmark.x) { w=px(112); h=px(25); }
         else if (t.x==next.x) w=h=px(20);
         else if (t.x==arrow.x) w=h=std::max(14,px(21));
         else if (t.x==cap.x) { h=px(26); w=h*7/6; }
-        else if (t.x==dot.x) w=h=px(18)*10/18;
-    } else if (t.y==Number(0).y) {
-        h=px(26)*4/5;
+        else if (t==dot) w=h=std::min(px(18),bakedTall)*10/18;
+        else if (t==switchRail) { h=std::min(px(18),bakedTall); w=h*32/18; }
+        else if (t==keyWide) h=footerHeight;
+    } else if (t.y==Number(0).y || t==footerZero) {
+        const int keyHeight=t==footerZero?footerHeight:t.x>=RowNumber(0).x?rowHeight:px(26);
+        h=keyHeight*4/5;
         w=(h*4+2)/5;
+    } else if (t==rowCap || t==pressed || t==footerCap) {
+        h=t==footerCap?footerHeight:rowHeight;
+        w=h*7/6;
+    } else if (t==pagerCap) {
+        w=h=std::max(14,px(21));
+    } else if (t==focus) {
+        w=px(600)-px(12);
+        h=std::min(2*t.h,bakedTall+2);
+    } else if (t==band || t==searchBand) {
+        w=px(600)-px(24);
+        h=px(43);
     }
     return {2*t.x,2*t.y,w,h};
 }
@@ -130,7 +148,7 @@ bool Bake(BYTE* data,const Theme& theme) {
     Bitmap bmp(width,height,4*width,PixelFormat32bppARGB,data);
     if (bmp.GetLastStatus()!=Ok) return false;
     Graphics g(&bmp);
-    if (g.GetLastStatus()!=Ok || g.Clear(Color(0,0,0,0))!=Ok) return false;
+    if (g.GetLastStatus()!=Ok) return false;
     g.SetSmoothingMode(SmoothingModeAntiAlias);
     g.SetPixelOffsetMode(PixelOffsetModeHalf);
     auto tile=[&](Tile t,auto paint) {
@@ -144,7 +162,7 @@ bool Bake(BYTE* data,const Theme& theme) {
     };
     for (Tile t:{skyline,band,focus,deck,grain}) tile(t,[&]{
         theme.paint(g,t);
-        if (t.y!=skyline.y) return;
+        if (theme.illustrated || t.y!=skyline.y) return;
         const COLORREF c=theme.body;
         const Color ink(250,GetRValue(c),GetGValue(c),GetBValue(c));
         const Color clear(0,ink.GetR(),ink.GetG(),ink.GetB());
@@ -154,11 +172,24 @@ bool Bake(BYTE* data,const Theme& theme) {
         scrim.SetInterpolationColors(colors,stops,3);
         g.FillRectangle(&scrim,214,0,250,t.h);
     });
+    for (int i=Vision;i<=Generic;++i) tile(Icon(i),[&]{ Symbol(g,i); });
+    for (int i=0;i<=9;++i) {
+        tile(Number(i),[&]{ Numeral(g,i); });
+        tile(RowNumber(i),[&]{ Numeral(g,i); });
+    }
+    tile(footerZero,[&]{ Numeral(g,0); });
+    for (Tile t:{cap,rowCap,footerCap,pagerCap,keyWide}) tile(t,[&]{
+        if (theme.illustrated) theme.paint(g,t==keyWide?keyWide:cap);
+        else Key(g,t.w);
+    });
+    if (theme.illustrated) {
+        for (Tile t:{searchBand,wordmark,logo,pressed,arrow,next,dot,switchRail,spark,trail})
+            tile(t,[&]{ theme.paint(g,t); });
+        g.Flush(FlushIntentionSync);
+        return g.GetLastStatus()==Ok;
+    }
     tile(wordmark,[&]{ Wordmark(g); });
     tile(logo,[&]{ Monogram(g,theme); });
-    for (int i=Vision;i<=Generic;++i) tile(Icon(i),[&]{ Symbol(g,i); });
-    for (int i=0;i<=9;++i) tile(Number(i),[&]{ Numeral(g,i); });
-    for (Tile t:{cap,keyWide}) tile(t,[&]{ Key(g,t.w); });
     Pen pen(Color::White,2.f);
     pen.SetLineJoin(LineJoinRound);
     for (Tile t:{arrow,next}) tile(t,[&] {
@@ -185,7 +216,7 @@ bool Bake(BYTE* data,const Theme& theme) {
 }
 
 bool Upload(int id,BYTE* bytes) {
-    for (BYTE* p=bytes;p!=bytes+width*height*4;p+=4) std::swap(p[0],p[2]);
+    AtlasBgraToRgba(bytes,width*height);
     __try {
         SurfSetTextureRGBA(id,bytes,width,height,1);
     } __except(EXCEPTION_EXECUTE_HANDLER) { return false; }
@@ -194,17 +225,18 @@ bool Upload(int id,BYTE* bytes) {
 }
 } // namespace
 
-const Theme* Acquire(int selection,float scale,int& id) {
-    if (selection<=0 || selection>lastTheme || !g_surf || SurfUiFontsHeld()) return nullptr;
+const Theme* Acquire(int selection,float scale,int& id,int fontTall) {
+    if (selection<=0 || selection>lastTheme || !fontTall || !g_surf || SurfUiFontsHeld()) return nullptr;
     // A single Surface ID across all styles and menu sizes. Paint only replaces
-    // the image on theme, scale or font/resource epoch changes.
+    // the image on theme, scale, font size or resource epoch changes.
     static void* surface=nullptr;
     static int epoch=-1,texture=-1,last=0;
     static bool ready=false;
     const int current=SurfUiFontEpoch();
     const Theme& theme=themes[selection];
-    if (surface!=g_surf || epoch!=current || last!=selection || bakedScale!=scale) {
+    if (surface!=g_surf || epoch!=current || last!=selection || bakedScale!=scale || bakedTall!=fontTall) {
         bakedScale=scale;
+        bakedTall=fontTall;
         if (surface!=g_surf) texture=-1;
         surface=g_surf;
         epoch=current;
@@ -212,7 +244,7 @@ const Theme* Acquire(int selection,float scale,int& id) {
         ready=false;
         const auto factory=SurfFindRgbaTextureFactory();
         if (!factory.create) return nullptr;
-        std::unique_ptr<BYTE[]> bytes(new(std::nothrow) BYTE[width*height*4]);
+        std::unique_ptr<BYTE[]> bytes(new(std::nothrow) BYTE[width*height*4]{});
         if (!bytes || !Bake(bytes.get(),theme)) return nullptr;
         if (texture<0) texture=factory.create(factory.surface,true);
         ready=texture>=0 && Upload(texture,bytes.get());
@@ -221,11 +253,28 @@ const Theme* Acquire(int selection,float scale,int& id) {
     return ready?&theme:nullptr;
 }
 
-bool Stamp(int id,Tile t,int x,int y,int w,int h,COLORREF color,int alpha,bool flip) {
-    const auto tex=Raster(t);
+static bool StampRegion(int id,Tile tex,int x,int y,int w,int h,bool flip=false) {
     const float u=(tex.x-.5f)/(width-1),v=(tex.y-.5f)/(height-1);
     const float r=(tex.x+tex.w-.5f)/(width-1),b=(tex.y+tex.h-.5f)/(height-1);
-    SurfColor(GetRValue(color),GetGValue(color),GetBValue(color),alpha);
     return SurfDrawTexturedUv(x,y,x+w,y+h,id,flip?r:u,v,flip?u:r,b);
+}
+
+bool Stamp(int id,Tile t,int x,int y,int w,int h,COLORREF color,int alpha,bool flip) {
+    SurfColor(GetRValue(color),GetGValue(color),GetBValue(color),alpha);
+    return StampRegion(id,Raster(t),x,y,w,h,flip);
+}
+
+bool StampPanel(int id,Tile t,int x,int y,int w,int h,int alpha) {
+    SurfColor(255,255,255,alpha);
+    const Tile tex=Raster(t);
+    if (w<=tex.w) return StampRegion(id,tex,x,y,w,h);
+
+    // All three compositions keep the field behind the title / caption
+    // stretchable. Wide translations must not displace the icon frames.
+    const int a=tex.w*37/100,b=tex.w*45/100;
+    const int extra=w-tex.w;
+    return StampRegion(id,{tex.x,tex.y,a,tex.h},x,y,a,h)
+        && StampRegion(id,{tex.x+a,tex.y,b-a,tex.h},x+a,y,b-a+extra,h)
+        && StampRegion(id,{tex.x+b,tex.y,tex.w-b,tex.h},x+b+extra,y,tex.w-b,h);
 }
 } // namespace skmenuart

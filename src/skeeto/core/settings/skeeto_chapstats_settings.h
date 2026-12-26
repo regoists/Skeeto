@@ -1,8 +1,8 @@
 #pragma once
 
-#include "tab/skeeto_panel_draw.h"
+#include "panels/skeeto_panel_draw.h"
 
-inline constexpr PanelStyle kChapStatsStyleDefault = { 0, 91, 0, 0, 1, true, 12, 15, 21 }; // 91% = old alpha 232
+inline constexpr PanelStyle kChapStatsStyleDefault = { 0, 91, 0, 0, 1, true, 12, 15, 21, PanelTheme::Beat }; // 91% = old alpha 232
 
 struct ChapStatsSettings {
 	bool enabled = false;

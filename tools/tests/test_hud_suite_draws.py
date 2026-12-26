@@ -130,6 +130,7 @@ void XhairGdiplusInit() {}
 XhairGdiBorrow::XhairGdiBorrow():live(true) {}
 XhairGdiBorrow::~XhairGdiBorrow() {}
 static int creates, textureW, textureH;
+static int progressCalls=-1, progressX, progressY, progressBottom;
 static int __fastcall FakeCreate(void*,void*,bool procedural) { Rec("create %d",int(procedural)); return ++creates; }
 SurfRgbaTextureFactory SurfFindRgbaTextureFactory() {
     return {reinterpret_cast<SurfRgbaTextureFactory::CreateId>(&FakeCreate),g_surf};
@@ -157,6 +158,10 @@ void SurfColor(int r,int g,int b,int a) { Rec("color %d %d %d %d",r,g,b,a); }
 void SurfFill(int x,int y,int r,int b) { Rec("fill %d %d %d %d",x,y,r,b); }
 void SurfDrawTextured(int x,int y,int r,int b,int id) { Rec("tex %d %d %d %d %d",x,y,r,b,id); }
 bool SurfDrawTexturedUv(int x,int y,int r,int b,int id,float u,float v,float s,float t) {
+    if (progressCalls>=0) {
+        if (!progressCalls++) { progressX=x; progressY=y; progressBottom=b; }
+        assert(x<r && y<b && u>=0 && u<=1 && s>=0 && s<=1 && v>=0 && t<=1 && t>v);
+    }
     Rec("uv %d %d %d %d %d %.9g %.9g %.9g %.9g",x,y,r,b,id,u,v,s,t);
     return !fail;
 }
@@ -204,7 +209,10 @@ static void Step(const char* label) {
     Rec("== %s",label);
     const bool begun=SKEETO_SUITE_BEGIN();
     Rec("begin %d",int(begun));
-    if (begun) SKEETO_SUITE_PAINT();
+    const auto* who=begun ? SKEETO_SUITE_PAINT() : nullptr;
+    if (!strcmp(label,"base")) assert(who==&g_teamHudLocal);
+    if (!strcmp(label,"idle bot")) assert(who==&g_teamHudSlots[1]);
+    if (!strcmp(label,"death camera")) assert(!who);
     // A missing atlas must never become an accepted blank golden stream.
     if (!strcmp(label,"base") || !strcmp(label,"idle bot") || !strcmp(label,"switch")) {
         assert(begun && SKEETO_SUITE_STOCK() && SKEETO_SUITE_WEAPON());
@@ -383,9 +391,69 @@ static void States(HudSuite suite) {
 }
 
 static const HudSuite kSuites[]={HudSuite::Signal,HudSuite::DeadPrint,HudSuite::Orbit,HudSuite::Koi,
-    HudSuite::Vesper,HudSuite::Soda,HudSuite::Relay,HudSuite::Mw4,HudSuite::Bf6};
-static const char* kNames[]={"signal","dead_print","orbit","koi","vesper","soda","relay","mw4","bf6"};
+    HudSuite::Vesper,HudSuite::Soda,HudSuite::Relay,HudSuite::Regalia,HudSuite::Rush,HudSuite::Bloom,
+    HudSuite::Mw4,HudSuite::Bf6};
+static const char* kNames[]={"signal","dead_print","orbit","koi","vesper","soda","relay","regalia",
+    "rush","bloom","mw4","bf6"};
 static_assert(_countof(kSuites)==_countof(kNames) && _countof(kSuites)+1==int(HudSuite::Count));
+
+int survivor_mark_art::StackClearance() { return 55; }
+int g_optInteractHudAlign=4, g_interactHudOffX=41, g_interactHudOffY=76, g_interactHudScale=100, g_interactHudFont=14;
+bool g_optInteractHudAbs=true;
+int HudScalePx(int base,int scale) { return (base*scale+50)/100; }
+void HudFinalizePos(bool*,int* ox,int* oy,int,int,int,int,int,int* x,int* y) { *x=*ox; *y=*oy; }
+
+// Actual baked art on the recording Surface. Check geometry, focus and cache
+// lifetimes without baking any machine-specific GDI+ pixels into the golden.
+static void ProgressDraws() {
+    using namespace interaction_hud;
+    Reset();
+    const int ids=creates;
+    assert(!DrawPersonal(HudSuite::Off,true,1500,1024,.5f,1,L"HEALING"));
+    for (auto suite : kSuites) {
+        g_hudSuite=suite;
+        const auto before=g_atlasLines.size();
+        assert(DrawPersonal(suite,true,1500,1024,0.f,30.f,L"HEALING"));
+        const auto* personal=ProgressSheet(suite,false,1.f);
+        const auto* world=ProgressSheet(suite,true,1.f);
+        assert(personal && world && personal->art==world->art && personal->id!=world->id);
+        assert(g_atlasLines.size()==before+2);
+        for (float fraction:{0.f,.01f,.25f,.5f,.95f,1.f}) {
+            const float seconds=(1.f-fraction)*30;
+            g_clock+=53;
+            progressCalls=0;
+            assert(DrawPersonal(suite,true,1500,1024,fraction,seconds,L"HEALING"));
+            assert(progressCalls>=4 && progressY==629 && progressX==(1500-personal->art->local.w)/2);
+            OverheadBatch batch(suite,1500,1024);
+            int previousTop=690;
+            for (float scale:{.5f,.75f,.875f,1.f,1.125f,1.25f}) {
+                progressCalls=0;
+                assert(batch.draw(750,689,{scale},fraction,seconds,0));
+                assert(progressCalls>=4 && progressBottom<=previousTop);
+                previousTop=progressY;
+            }
+        }
+        progressCalls=0;
+        assert(DrawPersonal(suite,false,1500,1024,.5f,1.5f,L"HEALING") && progressX==41 && progressY==76);
+        assert(g_atlasLines.size()==before+2); // no per-frame or per-teammate uploads
+        fail=true;
+        assert(!DrawPersonal(suite,true,1500,1024,.5f,1.5f,L"HEALING"));
+        fail=false;
+        for (int scale:{50,65,125,200,225,400}) {
+            g_interactHudScale=scale;
+            assert(DrawPersonal(suite,false,3840,2160,.5f,1.5f,L"HEALING"));
+        }
+        g_interactHudScale=100;
+    }
+    assert(creates==ids+4); // three local sizes and one overhead atlas, reused by all suites
+    const auto before=g_atlasLines.size();
+    ++epoch;
+    assert(ProgressSheet(g_hudSuite,true,1.f) && g_atlasLines.size()==before+1);
+    assert(creates==ids+4);
+    g_surf=&epoch;
+    assert(ProgressSheet(g_hudSuite,true,1.f) && creates==ids+5);
+    fprintf(stderr,"interaction progress: %zu suites, local and world layers, scales and cache reuse OK\n",_countof(kSuites));
+}
 
 int main(int argc,char** argv) {
     // Independent of the registration list: a swapped layout can draw but
@@ -440,7 +508,9 @@ int main(int argc,char** argv) {
     };
     series(0,4,"switching");
     series(4,7,"switching_all");
-    series(7,_countof(kSuites),"switching_tactical");
+    series(7,10,"switching_ten");
+    series(10,_countof(kSuites),"switching_tactical");
+    ProgressDraws();
     Gdiplus::GdiplusShutdown(token);
     if (!capture.empty()) {
         FILE* f=nullptr;
@@ -493,7 +563,9 @@ def main():
     parser.add_argument("--capture", type=Path)
     args = parser.parse_args()
     with TemporaryDirectory(prefix="skeeto-suites-") as folder:
-        output = build_and_run(Path(folder), [*suite_sources(), SETTINGS], API, args.capture)
+        sources = [*suite_sources(), SETTINGS, "hud/interaction/skeeto_progress_atlas.cpp",
+                   "hud/interaction/skeeto_interaction_draw.cpp"]
+        output = build_and_run(Path(folder), sources, API, args.capture)
     if args.update:
         GOLDEN.parent.mkdir(exist_ok=True)
         GOLDEN.write_text(output, encoding="utf-8", newline="\n")

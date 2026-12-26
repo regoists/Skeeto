@@ -47,6 +47,15 @@ class SupplyRadarIntegration(unittest.TestCase):
     def assertRegex(self, text, regex, msg=None):
         self.assertTrue(re.search(regex, text) is not None, msg or f"missing wiring pattern: {regex}")
 
+    def test_scan_icon_labels(self):
+        kinds = source("clientux/scan/skeeto_clientux_scan_kinds.cpp")
+        rows = re.findall(r"^\s*\{\d+,[^\n]+UiId::(\w+)", kinds, re.M)
+        # Named radar items share their art ID. Individual melee names share the melee silhouette.
+        expected = [int(name[9:]) if name.startswith("RadarItem") else 30 for name in rows]
+        table = block(source("hud/satellite/skeeto_supply_scan_hud.cpp"), r"^static unsigned SupplyScanIconLabel\(")
+        labels = re.search(r"map\[kSupplyScanKindCount\]\s*=\s*\{([^}]+)\}", table)
+        self.assertEqual([int(n) for n in re.findall(r"\d+", labels[1])], expected)
+
     def test_default_off(self):
         self.assertIn("bool g_optSupplyRadar = false;", RUNTIME)
         reset = block(NAV_SETTINGS, r"^void NavigationSettingsResetDefaults\(")

@@ -1,20 +1,32 @@
 Skeeto 贴图准星 DIY 教程
 ==============================
 
-Skeeto 有静态准星、动态散布圈和贴图准星三种路径。只有贴图准星读取外部
-VMT/VTF；静态准星由 Win32 绘制，动态准星由引擎 HUD 绘制，二者不是贴图也不能换贴图。
+先试用一张准星 / Try a texture crosshair
+----------------------------------------
 
+有现成的 Skeeto 贴图准星包，先在游戏的附加内容里启用它。按 [ 打开菜单，
+进入「准星设置 → 贴图准星」。按 1 开启，按 2 选中「分类」，按 3 选中「样式」，用 - / + 切换所选项。
+按 4 选中「大小」后也用 - / + 调整。开启「铺满屏幕」时，大小设置无效。
+
+Enable the add-on, then open Crosshair settings → Texture crosshair.
+Press 1 to enable it. Select 2 for the category or 3 for the style, then use - / + to browse.
+Select 4 to resize it. Full-screen mode ignores the size setting.
+If you see two reticles, check the active HUD suite and the other crosshair options.
 
 一、素材目录
 ------------
 
-推荐在 VPK 中使用：
+本地调试时从 Left 4 Dead 2\left4dead2\ 开始放置以下文件。
+打包分享时，从 VPK 根目录开始保留同样的相对路径。
+
+For loose files, start in Left 4 Dead 2\left4dead2\. For a VPK, start at its root.
 
   materials/skeeto/xhair/my_crosshair.vmt
   materials/skeeto/xhair/my_crosshair.vtf
 
-菜单会扫描 materials/skeeto/xhair 下的 VMT，最多列出 64 个材质。文件名会
-用于菜单识别，建议只使用小写英文、数字和下划线。
+只扫描这一层的 VMT，最多列出 256 个材质。文件名去掉扩展名后不超过 63 字节，
+重名时不区分大小写。建议用小写英文、数字和下划线。只有 VTF 不会出现在列表里。
+以 bo6_ 和 bo7_ 开头的名称分别归入 BO6 和 BO7。自制准星请使用其他前缀，避开原有预设名称，在「工坊及自定义」中选择。
 
 
 二、最小 VMT
@@ -53,9 +65,11 @@ $basetexture 从 materials/ 后开始写，不带 .vtf 扩展名。VMT 与 VTF �
 五、叠加关系
 ------------
 
-原版准星、Skeeto 静态准星、动态散布圈和贴图准星可以同时存在，因此出现
-两个或多个标记不一定是素材故障。静态准星作为外置叠加层，可能画在贴图
-准星上方。Skeeto 不会自动替用户修改原版 crosshair 设置。
+贴图准星、静态准星和动态散布圈可以叠加。HUD 套件还有独立的「套件准星」。
+只想看贴图时，先关闭其他准星，再在当前套件的组件设置里关闭「套件准星」。
+
+Skeeto 接管准星时会记住原版设置。只用贴图准星时会暂时隐藏原版准星，
+启用动态散布圈时会调用原版准星。退出所有相关模式后恢复接管前的设置。
 
 
 六、打包与测试
@@ -66,5 +80,5 @@ $basetexture 从 materials/ 后开始写，不带 .vtf 扩展名。VMT 与 VTF �
 3. 测试 16:9、16:10、4:3 和窗口/全屏模式下是否始终居中。
 4. 测试大小调节、每材质记忆、普通模式和铺满屏幕模式。
 
-如果从其它准星 Mod 改造，复制其 VMT/VTF 后必须同时修改文件名与
-$basetexture 路径，不能只改外层文件名。
+重命名自己的素材后，记得同步修改 VMT 里的 $basetexture。
+能选到却显示紫黑格时，先核对这条路径与 VTF 的实际位置。

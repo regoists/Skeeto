@@ -958,7 +958,7 @@ void EscUiFrame::Draw(bool opening,int focused,bool dragging) const{
     SurfFillFlush();SurfDrawColorInvalidate();
     if(l.backdrop){SurfColor(0,0,0,l.backdrop*255/100);SurfFill(0,0,g_escUiWidth,g_escUiHeight);}
     const bool themed=skesc::skin::Begin(theme,canvas,{cx,cy,C(1920),C(1080)},editing,
-        EscUiMotionEnabled(),opening,focused,g_escUiFlyout*skesc::kMaxItems+g_escUiFlyoutPage);
+        EscUiMotionEnabled(),opening,focused,g_escUiFlyout*skesc::kMaxItems+g_escUiFlyoutPage,hasResume);
     if(g_escUiFlyout>=0&&pages>1){
         wchar_t number[32]{};swprintf_s(number,L"%d / %d",g_escUiFlyoutPage+1,pages);
         SurfTextAt(g_escType.fonts[0],cx+C(1620),cy+C(970),RGB(210,224,235),number);

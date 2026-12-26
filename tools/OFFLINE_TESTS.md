@@ -2,6 +2,8 @@
 
 For a quick source-only check, run `python -X utf8 tools/verify_refactor.py --profile quick` and add relevant `--check` entries. To match a code push, run `--profile preflight` before the build and `--profile post-build` afterwards. Use `--profile windows-ci` for both groups on a fresh build. Each script reports wall time.
 
+Use `python -X utf8 tools/verify_refactor.py --profile panels` for the shared TAB and chapter themes. It exercises native GDI+ rasterization and texture reuse, board input and positioning, chapter layouts and quiet loading-screen draws. The Surface host and roster are fixtures, so confirm final text and animation in game separately.
+
 The default menu check, `--check menu-smoke`, links the just-built core objects. It exercises every routed subpage and digit from default settings with a fresh process per key, verifies saves, layout and search, and checks preview, focus and navigation transitions. Run `--check menu-behavior` for the exhaustive suite when changing the underlying input or settings contracts. It also exercises numpad equivalence, non-default settings, pending saves, reordered tables, parser collisions, mutations and extension fixtures. Selecting both runs the exhaustive suite once.
 
 Run a focused test directly from the repository root, for example:

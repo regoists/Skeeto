@@ -85,6 +85,20 @@ static bool inSession,liveFrame,textureDirty,firstFrameReported;
 // Each Surface texture ID always receives one size.
 static minimap::Display mapDisplay;
 static int minimapTextures[_countof(minimap::Display::tiers)]{};
+// A device transition can reject every upload for many consecutive Paints.
+// Cool down only the affected resource. A UI reload permits an immediate retry.
+struct NavTextureRetry {
+    unsigned failedAt=0;
+    bool failed=false;
+    void Fail(){failedAt=GetTickCount();failed=true;}
+    bool Waiting(){
+        if(!failed)return false;
+        if(GetTickCount()-failedAt<250)return true;
+        failed=false;
+        return false;
+    }
+};
+static NavTextureRetry mapRetry;
 static unsigned font,lastDependencyAttempt;static int fontSize,lastScreenW,lastScreenH;
 static const WCHAR* navStatus=L"等待地图";
 static const WCHAR* LocalizedLoadStatus(){
@@ -418,6 +432,31 @@ static void TextFit(int x,int y,const WCHAR* text,int width,int pixels,unsigned 
 }
 static void Rect(int x,int y,int w,int h,int r,int g,int b,int a){VCall<void(__thiscall*)(void*,int,int,int,int)>(surface,11)(surface,r,g,b,a);VCall<void(__thiscall*)(void*,int,int,int,int)>(surface,12)(surface,x,y,x+w,y+h);}
 #include "navigation/skeeto_navigation/world_draw.h"
+static int MapTexture(int tier,int size){
+    const int pitch=minimap::Display::tiers[tier];
+    int& texture=minimapTextures[tier];
+    const bool creating=!texture;
+    if(creating&&!mapRetry.Waiting()){
+        const int id=VCall<int(__thiscall*)(void*,bool)>(surface,34)(surface,true);
+        if(id>0){texture=id;textureDirty=true;}
+        else mapRetry.Fail();
+    }
+    if(texture&&(textureDirty||mapDisplay.side!=Limit(size,1,minimap::Display::MaxSide))){
+        performance::Measure uploadTiming(uploadCost);
+        const auto* pixels=detailedFrame?detailedRaster.rgba:raster.rgba;
+        mapDisplay.Resolve(pixels,detailedFrame?minimap::DetailedPixels:minimap::Pixels,size,lastScene.view);
+        if(SkeetoNavUploadRgba(texture,reinterpret_cast<const unsigned char*>(mapDisplay.rgba),pitch,pitch)){
+            textureDirty=false;++textureUploads;
+        }else{
+            // A previously published ID may be stale. Only a newly allocated
+            // ID is known to belong to this call on the failed upload path.
+            if(creating)supplyradar::ReleaseTexture(texture);
+            texture=0;
+            mapRetry.Fail();
+        }
+    }
+    return texture;
+}
 static void Draw(bool showMap,bool showWorld){performance::Measure timing(paintCost);int width=0,height=0;VCall<void(__thiscall*)(void*,int&,int&)>(engine,5)(engine,width,height);if(width<640||height<400||width>16384||height>16384)return;
     if(width!=lastScreenW||height!=lastScreenH){lastScreenW=width;lastScreenH=height;fontSize=supplyFontSize=worldFontSize=0;textureDirty=true;sceneValid=terrainValid=false;}
     const bool worldEditPreview=showWorld&&worldHudEditing;
@@ -429,16 +468,7 @@ static void Draw(bool showMap,bool showWorld){performance::Measure timing(paintC
     int targetFont=layout.font;if(!font)font=VCall<unsigned(__thiscall*)(void*)>(surface,63)(surface);
     if(font&&fontSize!=targetFont){if(VCall<bool(__thiscall*)(void*,unsigned,const char*,int,int,int,int,int,int,int)>(surface,64)(surface,font,"Microsoft YaHei",targetFont,500,0,0,0x90,0,0xffff))fontSize=targetFont;}
     const int tier=minimap::Display::Tier(size),pitch=minimap::Display::tiers[tier];
-    int& texture=minimapTextures[tier];
-    if(!texture){const int id=VCall<int(__thiscall*)(void*,bool)>(surface,34)(surface,true);texture=id>0?id:0;textureDirty=true;}
-    if(texture&&(textureDirty||mapDisplay.side!=Limit(size,1,minimap::Display::MaxSide))){
-        performance::Measure uploadTiming(uploadCost);
-        const auto* pixels=detailedFrame?detailedRaster.rgba:raster.rgba;
-        mapDisplay.Resolve(pixels,detailedFrame?minimap::DetailedPixels:minimap::Pixels,size,lastScene.view);
-        if(SkeetoNavUploadRgba(texture,reinterpret_cast<const unsigned char*>(mapDisplay.rgba),pitch,pitch)){
-            textureDirty=false;++textureUploads;
-        }else texture=0;
-    }
+    const int texture=MapTexture(tier,size);
     if(texture){
         // Undo Surface's half-texel inset once, as in SIGNAL's atlas blit.
         const float lo=-.5f/(pitch-1),hi=(mapDisplay.side-.5f)/(pitch-1);
@@ -552,6 +582,7 @@ static bool Dependencies(){
     return true;
 }
 static void ResetMinimapTextures(){
+    mapRetry={};
     for(int& texture:minimapTextures){
         if(texture&&MethodOK(surface,33))VCall<void(__thiscall*)(void*,int)>(surface,33)(surface,texture);
         texture=0;
@@ -704,7 +735,7 @@ void Set(int index,int value){if(index<0||index>=kSettingCount)return;value=Limi
     if(index==9){if(navigator.prepared)navigator.Select(value);}
     else if(index!=controls::WorldHudIndex&&index!=controls::ItemStyleIndex&&(index<controls::WorldArrowColorIndex||index>controls::WorldHudYIndex)){sceneValid=terrainValid=false;itemCursor=0;lastItemPoll=lastRoutePoll=lastFrame=0;}}
 void Reload(){if(!Active())return;char name[240]{};CopyText(name,sizeof name,mapName);StartMap(name);}
-void InvalidateFonts(){fontSize=supplyFontSize=worldFontSize=0;supplyradar::InvalidateFonts();}
+void InvalidateFonts(){fontSize=supplyFontSize=worldFontSize=0;mapRetry={};supplyradar::InvalidateFonts();}
 void Shutdown(){ResetSession();supplyradar::ReleaseArtwork();supplyradar::UnloadFonts();supplyradar::options::values[0]=0;settings.enabled=0;ready=false;}
 unsigned GoalCount(){return navigator.goalCount;}
 const wchar_t* Status(){return !Active()?UiText(UiId::NavDisabled,L"已关闭"):!mesh.count?LocalizedLoadStatus():settings.navigation?minimap::NavigationStatus(navigator).text:UiText(UiId::NavReady,L"地图已就绪");}
@@ -778,12 +809,12 @@ void Pump(bool inGame,bool gameUiVisible,bool menuVisible){
     if((presentation||(progressEnabled&&!progressRoundEnded))&&now-lastFrame>=unsigned(presentation?(1000+settings.refreshFps-1)/settings.refreshFps:500)){lastFrame=now;UpdateFrame();}
 }
 void Paint(bool showMap,bool showWorld,bool showRadar){showMap=showMap&&settings.enabled;showWorld=(showWorld||worldHudEditing)&&settings.navigation&&settings.worldNavigation;if(Active()&&liveFrame&&ready&&!uiShown&&(showMap||showWorld))Draw(showMap,showWorld);if(showRadar&&RadarEnabled()&&supplyradar::live&&ready&&!uiShown)supplyradar::Draw();}
-bool DrawSupplyIcon(unsigned label,int x,int y,int w,int h){
+bool DrawSupplyIcon(unsigned label,int x,int y,int w,int h,unsigned& uploadsLeft){
     if(!surface){
         surface=GetInterface(L"vguimatsurface.dll","VGUI_Surface031");
         if(!MethodOK(surface,11)||!MethodOK(surface,29)||!MethodOK(surface,31)||!MethodOK(surface,34)){surface=nullptr;return false;}
     }
-    return supplyradar::DrawExternalIcon(label,x,y,w,h);
+    return supplyradar::DrawExternalIcon(label,x,y,w,h,uploadsLeft);
 }
 bool SupplyIconSize(unsigned label,int screenW,int screenH,float hudScalePercent,int* outW,int* outH){
     if(!outW||!outH)return false;

@@ -24,8 +24,9 @@ void SurfTextAt(unsigned long,int,int,COLORREF,const wchar_t*){}
 void SurfDrawTextured(int,int,int,int,int){}
 bool SurfDrawTexturedUv(int,int,int,int,int,float,float,float,float){return true;}
 static int uploadWidth, uploadHeight, uploadCount;
+static bool rejectUpload=false;
 bool SkeetoNavUploadRgba(int,const unsigned char*,int width,int height){
-    uploadWidth=width;uploadHeight=height;++uploadCount;return true;
+    uploadWidth=width;uploadHeight=height;++uploadCount;return !rejectUpload;
 }
 bool SkeetoNavTraceLine(const float*,const float*,unsigned,void*,void*,unsigned){return false;}
 static void Check(bool value,const char* name){++checks;if(!value){++failures;std::printf("FAIL %s\n",name);}}
@@ -307,43 +308,144 @@ static void MenuDrivenEditStart(){
     Check(std::wcscmp(skeeto_nav::RadarStatus(),UiText(UiId::RadarStatusWaiting,L"等待有效玩家"))!=0,"an open menu alone does not report a missing player");
     menuShown=false;inSession=false;radarReady=false;live=false;playerValid=false;skeeto_nav::RadarResetDefaults();
 }
-static bool __fastcall TestIconLive(void*,void*,int){return true;}
+static bool releasedIcon[IconCount*4+1];
+static bool __fastcall TestIconLive(void*,void*,int id){return id>0&&id<=uploadCount&&!releasedIcon[id];}
 static int __fastcall TestCreateIcon(void*,void*,bool){return uploadCount+1;}
-static void ThrowableIconUploads(){
-    void* methods[35]{};
+static int boundIcon;
+static void __fastcall TestSetIcon(void*,void*,int id){boundIcon=id;}
+static void __fastcall TestIconRect(void*,void*,int,int,int,int){}
+static bool __fastcall TestDeleteIcon(void*,void*,int id){
+    const bool owned=id>0&&id<=uploadCount&&!releasedIcon[id];
+    Check(owned,"release each owned icon ID only once");
+    if(owned)releasedIcon[id]=true;
+    return owned;
+}
+static void SetupIconSurface(){
+    static void* methods[35]{};
+    methods[11]=methods[31]=(void*)&TestIconRect;
+    methods[29]=(void*)&TestSetIcon;
     methods[32]=(void*)&TestIconLive;
+    methods[33]=(void*)&TestDeleteIcon;
     methods[34]=(void*)&TestCreateIcon;
-    void** mockSurface=methods;
+    static void** mockSurface=methods;
     surface=&mockSurface;
-    uploadsLeft=14;
-    using supplyradar::items::Label;
-    for(auto label:{Label::Molotov,Label::PipeBomb,Label::Bile,Label::Medical}){
-        const unsigned id=unsigned(label);
-        const auto art=ArtworkMeta(id);
-        const bool throwable=label!=Label::Medical;
-        const int radar=CachedTexture(id,ArtworkPixels(id),art.sourceWidth,art.sourceHeight,13,13);
-        Check(radar&&uploadWidth==13&&uploadHeight==13,"radar upload keeps its requested size");
-        const int minimap=CachedExternalTexture(id,14,14,false);
-        Check(minimap&&uploadWidth==14&&uploadHeight==14,"minimap can seed a small external texture first");
-        const int scan=CachedExternalTexture(id,42,42,true);
-        Check(scan&&(throwable?scan!=minimap:scan==minimap)&&uploadWidth==(throwable?42:14)&&
-            uploadHeight==(throwable?42:14),"scan throwables get a texture fitted to the displayed pixels");
-        const int zoomed=CachedExternalTexture(id,60,60,true);
-        Check(zoomed&&(throwable?zoomed!=scan:zoomed==scan)&&uploadWidth==(throwable?art.sourceWidth:14)&&
-            uploadHeight==(throwable?art.sourceHeight:14),"scan scale changes use a separate full-resolution fallback");
+    uploadCount=0;
+    std::memset(releasedIcon,0,sizeof releasedIcon);
+}
+static void ScanBudgetAndRecovery(){
+    SetupIconSurface();
+    auto frame=[](){
         const int before=uploadCount;
-        Check(CachedTexture(id,ArtworkPixels(id),art.sourceWidth,art.sourceHeight,42,42)==radar&&
-            CachedExternalTexture(id,20,20,false)==minimap&&CachedExternalTexture(id,60,60,true)==zoomed&&
-            CachedExternalTexture(id,42,42,true)==scan&&
-            uploadCount==before,"resizing keeps the cached texture IDs");
-    }
+        unsigned budget=4,drawn=0;
+        for(unsigned i=1;i<=12;++i){
+            const unsigned id=i<=7?i:i+3;
+            int w=0,h=0;
+            ExternalIconSize(id,2560,1440,100,w,h);
+            if(skeeto_nav::DrawSupplyIcon(id,0,0,w,h,budget))++drawn;
+        }
+        Check(uploadCount-before<=4,"one scan list shares a four-attempt budget");
+        return drawn;
+    };
+    Check(frame()==4&&frame()==8&&frame()==12,"cold list fills over three passes without blocking cache hits");
+    Check(frame()==12&&uploadCount==12,"warm scan never reuploads");
+    Check(!pixels&&!decoding&&!hud_digit_font::handle&&!hud_numeric_font::handle&&!hud_heart_font::handle&&!hud_cat_font::handle,
+          "scan does not load radar fonts or allocate the full atlas");
+    ReleaseArtwork();
+
+    rejectUpload=true;
+    for(int pass=0;pass<6;++pass)Check(frame()==0,"failed upload does not present invalid artwork");
+    Check(uploadCount==24,"failed rows back off independently so later rows get their turn");
+    for(int i=13;i<=24;++i)Check(releasedIcon[i],"failed uploads release their newly created IDs");
+    rejectUpload=false;
+    scanRetry[1].failedAt=GetTickCount()-250;
+    Check(frame()==1&&uploadCount==25,"only the expired scan slot retries");
+    skeeto_nav::InvalidateFonts();
+    Check(frame()==5&&frame()==9&&frame()==12,"UI invalidation allows immediate recovery");
+    releasedIcon[scanTextures[1].fitted]=true; // the simulated Surface lost this texture
+    Check(frame()==11&&frame()==11&&uploadCount==36,"a stale ID does not continually recreate the icon");
+    scanRetry[1].failedAt=GetTickCount()-250;
+    Check(frame()==12&&uploadCount==37,"stale icon recovers without rebuilding its peers");
+    ReleaseArtwork();
     surface=nullptr;
 }
-static void ArtworkAndFonts(){
+static void RadarPanelRecovery(){
+    SetupIconSurface();
+    uploadsLeft=3;
+    rejectUpload=true;
+    for(unsigned i=1;i<12;++i)Icon(IconCount+i,0,0,70,28);
+    Check(uploadCount==1&&uploadsLeft==2&&releasedIcon[1],"panel failure costs one attempt even across many radar rows");
+    rejectUpload=false;
+    skeeto_nav::InvalidateFonts();
+    Icon(IconCount+2,0,0,70,28);
+    Icon(IconCount+1,0,0,120,56);
+    Check(uploadCount==2&&boundIcon==2&&uploadWidth==70&&uploadHeight==28,
+          "radar rows stretch the same recovered panel and keep the original upload size");
+    ReleaseTexture(textures[0]);
+    Check(releasedIcon[2],"the shared panel is released once");
+    surface=nullptr;
+}
+static void MapUploadRecovery(){
+    SetupIconSurface();
+    ResetMinimapTextures();
+    rejectUpload=true;
+    Check(!MapTexture(0,300)&&releasedIcon[1],"failed map upload releases a fresh ID");
+    for(int frame=0;frame<20;++frame)Check(!MapTexture(0,300),"failed map stays inactive until retry");
+    Check(uploadCount==1,"failed map does not recompose and allocate on every Paint");
+    rejectUpload=false;
+    mapRetry.failedAt=GetTickCount()-250;
+    Check(MapTexture(0,300)==2&&MapTexture(0,300)==2&&uploadCount==2,"map self-recovers and reuses texture");
+    ResetMinimapTextures();
+    Check(releasedIcon[2],"map releases its recovered texture on reset");
+    surface=nullptr;
+}
+static void SupplyIconUploads(bool minimapFirst){
+    SetupIconSurface();
+    for(unsigned id=1;id<IconCount;++id){
+        const auto art=ArtworkMeta(id);
+        int mw=0,mh=0,sw=0,sh=0;
+        Check(MinimapIconSize(id,304,mw,mh)&&ExternalIconSize(id,2560,1440,100.f,sw,sh),
+            "both layouts resolve the item dimensions");
+        uploadsLeft=4;
+        unsigned scanBudget=4;
+        int minimap=0,scan=0;
+        const auto drawMap=[&](){
+            unsigned budget=1;
+            Check(DrawMinimapIcon(id,0,0,mw,mh,budget),"draw minimap before radar");
+            minimap=boundIcon;
+            Check(minimap&&uploadWidth==mw&&uploadHeight==mh,"minimap image uses its own resolution");
+        };
+        const auto drawScan=[&](){
+            Check(DrawExternalIcon(id,0,0,sw,sh,scanBudget),"draw scan before radar");
+            scan=boundIcon;
+            const bool full=sw>art.sourceWidth||sh>art.sourceHeight;
+            Check(scan&&uploadWidth==(full?art.sourceWidth:sw)&&uploadHeight==(full?art.sourceHeight:sh),
+                "every scan icon uses the displayed pixel size or original art");
+        };
+        if(minimapFirst){drawMap();drawScan();}else{drawScan();drawMap();}
+        const int radar=CachedTexture(id,ArtworkPixels(id),art.sourceWidth,art.sourceHeight,13,13);
+        Check(radar&&uploadWidth==13&&uploadHeight==13,"radar keeps its own size");
+        Check(scan!=minimap&&scan!=radar&&minimap!=radar,"first user cannot set another HUD's resolution");
+        const int zoomed=CachedExternalTexture(id,sw*2,sh*2,true,scanBudget);
+        Check(zoomed&&zoomed!=minimap&&(zoomed==scan||(uploadWidth==art.sourceWidth&&uploadHeight==art.sourceHeight)),
+            "scale changes have a full-resolution fallback");
+        const int before=uploadCount;
+        Check(CachedTexture(id,ArtworkPixels(id),art.sourceWidth,art.sourceHeight,42,42)==radar&&
+            CachedExternalTexture(id,20,20,false,scanBudget)==minimap&&CachedExternalTexture(id,sw*3,sh*3,true,scanBudget)==zoomed&&
+            CachedExternalTexture(id,sw,sh,true,scanBudget)==scan&&uploadCount==before,"resizing reuses cached IDs");
+    }
+    ReleaseArtwork();
+    for(int i=1;i<=uploadCount;++i)Check(releasedIcon[i],"release all uploaded icons on shutdown");
+    surface=nullptr;
+}
+static void ArtworkAndFonts(bool minimapFirst){
     unsigned ticks=0,largest=0;
     while(!pixels&&!artFailed&&++ticks<200){unsigned before=decodeOutput;ArtworkStep();if(decodeOutput-before>largest)largest=decodeOutput-before;}
     Check(pixels&&!artFailed&&decodeOutput==classic_hud_artwork::Count*classic_hud_artwork::Stride,"all classic HUD artwork decodes without external assets");
-    if(pixels)ThrowableIconUploads();
+    if(pixels)for(unsigned id=0;id<classic_hud_artwork::Count;++id){
+        const auto* sprite=classic_hud_artwork::ScanSprite(id);
+        Check(sprite&&!std::memcmp(sprite,ArtworkPixels(id),classic_hud_artwork::Stride),
+              "on-demand scan pixels match sequential decoding, including runs crossing sprite edges");
+    }
     for(unsigned id=22;id<=23;++id){
         int w=0,h=0;classic_hud::IconSize(id,1,1,w,h);
         bool opaque=false;
@@ -355,9 +457,10 @@ static void ArtworkAndFonts(){
     fontBank[14]=123;uiFontBank[14]=321;radarFontBank[1][14]=456;supplyradar::font=123;
     skeeto_nav::InvalidateFonts();
     Check(!fontBank[14]&&!uiFontBank[14]&&!radarFontBank[1][14]&&!supplyradar::font&&supplyradar::textureDirty,"font invalidation drops handles and rebuilds textures lazily");
-    ReleaseArtwork();
+    if(pixels){RadarPanelRecovery();SupplyIconUploads(minimapFirst);}
     Check(!pixels&&!decodeOutput&&!decodeInput,"closing releases artwork and partial decoding");
-    for(const auto& icon:scanThrowableTextures)Check(!icon.fitted&&!icon.original,"closing clears scan throwable texture IDs");
+    for(const auto& icon:scanTextures)Check(!icon.fitted&&!icon.original,"closing clears both scan textures");
+    for(int id:minimapIconTextures)Check(!id,"closing clears minimap textures");
     UnloadFonts();
 }
 static void StatsLine(){
@@ -585,4 +688,4 @@ static void DeferredNav(){
     Check(!mapmeta::identity[0]&&!mapmeta::Checkpoint()&&!navFile&&navCloses==1&&!inSession,"the last consumer releases both");
     reset();supplyScanReady=false;radarReady=false;laserModelCalls=0;filesystem=savedFilesystem;
 }
-int main(){SharedMapMetadata();DeferredNav();NavigationCuesAndProgress();MapNoticeSelection();GroundArrowDetail();DefaultsAndIsolation();LaserPrecache();FilteredDiscovery();RequestedSupplyLabels();StockSupplyInspection();SavedLayoutSurvivesMapCleanup();LiveEditing();MenuDrivenEditStart();ArtworkAndFonts();StatsLine();std::printf("%d runtime checks, %d failures\n",checks,failures);return failures?1:0;}
+int main(){SharedMapMetadata();DeferredNav();NavigationCuesAndProgress();MapNoticeSelection();GroundArrowDetail();DefaultsAndIsolation();LaserPrecache();FilteredDiscovery();RequestedSupplyLabels();StockSupplyInspection();SavedLayoutSurvivesMapCleanup();LiveEditing();MenuDrivenEditStart();ScanBudgetAndRecovery();MapUploadRecovery();ArtworkAndFonts(true);ArtworkAndFonts(false);StatsLine();std::printf("%d runtime checks, %d failures\n",checks,failures);return failures?1:0;}

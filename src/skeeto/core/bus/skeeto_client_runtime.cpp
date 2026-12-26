@@ -171,6 +171,7 @@
 #include "clientux/system/skeeto_crash_guard_runtime.h"
 #include "clientux/system/skeeto_reload_progress.h"
 #include "clientux/system/skeeto_memprobe_runtime.h"
+#include "clientux/system/skeeto_render_probe.h"
 #include "clientux/system/skeeto_back_items.h"
 #include "hud/satellite/skeeto_cache_offload_hud.h"
 #include "hud/satellite/skeeto_adren_shove_hud.h"
@@ -391,7 +392,6 @@ void XhairHideNow();
 
 
 
-bool LocalEyePos(float* outEye);
 static bool HwndIsGameOwned(HWND w);
 static void HwndClassShort(HWND w, char* out, int cap);
 static bool InputFocusSample(HWND* fg, HWND* focus, HWND* cap);
@@ -509,13 +509,6 @@ std::atomic<int> g_dbgObsMode{ -1 };
 static std::atomic<int> g_dbgIncap{ -1 };
 // Post-mission / transition: skip TeamHud + entity HUD that hit vgui surface hard while stats UI is up.
 bool g_hudPostMissionQuiet = false;
-std::atomic<DWORD> g_renderProbeUntil{0};
-unsigned int g_renderProbeFrames = 0;
-unsigned int g_renderProbeSlowFrames = 0;
-unsigned long long g_renderProbeMaxTotalUs = 0;
-unsigned long long g_renderProbeMaxOrigUs = 0;
-unsigned long long g_renderProbeMaxSkeetoUs = 0;
-LONGLONG g_renderProbeQpcFreq = 0;
 std::atomic<bool> g_paintInGame{ false };
 std::atomic<bool> g_paintConnected{ false };
 std::atomic<bool> g_paintLoading{ false };
@@ -1471,8 +1464,6 @@ bool SkeetoFeaturesOn() {
 	return !g_pureSuppress.load(std::memory_order_relaxed);
 }
 
-void SktCvarEnsureLoaded();
-void SktCvarClearPins();
 
 static void PurePolicyApply(bool lock, int eclipse, int pureMode, const char* mode, const char* trigger) {
 	const bool was = g_pureSuppress.exchange(lock);
@@ -2015,59 +2006,6 @@ void ClientUxApplyMapStableCvars() {
 		XhairEngineInvalidate();
 }
 
-struct PaintRenderProbeScope {
-	bool active = false;
-	bool origOpen = false;
-	LARGE_INTEGER start{};
-	LARGE_INTEGER origStart{};
-	LONGLONG origTicks = 0;
-
-	PaintRenderProbeScope() {
-		const DWORD until = g_renderProbeUntil.load(std::memory_order_relaxed);
-		if (!until) return;
-		const DWORD now = GetTickCount();
-		if ((LONG)(now - until) >= 0) {
-			DWORD expected = until;
-			g_renderProbeUntil.compare_exchange_strong(expected, 0,
-				std::memory_order_relaxed, std::memory_order_relaxed);
-			return;
-		}
-		active = QueryPerformanceCounter(&start) != 0;
-	}
-
-	void OrigBegin() {
-		if (!active) return;
-		origOpen = QueryPerformanceCounter(&origStart) != 0;
-	}
-
-	void OrigEnd() {
-		if (!active || !origOpen) return;
-		LARGE_INTEGER end{};
-		if (QueryPerformanceCounter(&end))
-			origTicks += end.QuadPart - origStart.QuadPart;
-		origOpen = false;
-	}
-
-	~PaintRenderProbeScope() {
-		if (!active) return;
-		OrigEnd();
-		LARGE_INTEGER end{};
-		if (!QueryPerformanceCounter(&end) || g_renderProbeQpcFreq <= 0)
-			return;
-		const LONGLONG totalTicks = end.QuadPart - start.QuadPart;
-		const unsigned long long totalUs = (unsigned long long)
-			(totalTicks * 1000000LL / g_renderProbeQpcFreq);
-		const unsigned long long origUs = (unsigned long long)
-			(origTicks * 1000000LL / g_renderProbeQpcFreq);
-		const unsigned long long skeetoUs = totalUs > origUs ? totalUs - origUs : 0;
-		++g_renderProbeFrames;
-		if (totalUs >= 25000u) ++g_renderProbeSlowFrames;
-		if (totalUs > g_renderProbeMaxTotalUs) g_renderProbeMaxTotalUs = totalUs;
-		if (origUs > g_renderProbeMaxOrigUs) g_renderProbeMaxOrigUs = origUs;
-		if (skeetoUs > g_renderProbeMaxSkeetoUs) g_renderProbeMaxSkeetoUs = skeetoUs;
-	}
-};
-
 struct SurfFillBatchScope {
 	~SurfFillBatchScope() { SurfFillFlush(); }
 };
@@ -2102,7 +2040,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 		return;
 	}
 	SkeetoPaintActiveScope paintActive;
-	PaintRenderProbeScope renderProbe;
+	render_probe::Paint renderProbe;
 	// Outlives both final rect submission and the reload notice destructor.
 	SurfPaintDrawingScope surfDrawing;
 	SurfFillBatchScope surfFillBatch;
@@ -2114,7 +2052,9 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	// Stable state is O(1); no per-frame module scanning or cache interface calls.
 	CrashGuardGamePump();
 	MemProbeGamePump();
+	renderProbe.Enter(render_probe::Cache);
 	CacheOffloadGamePump(); // Disabled: no host, cache hooks, scans or engine queries.
+	renderProbe.Enter(render_probe::Other);
 	UiLanguagePump(); // Bounded startup detection; ready state is one bool check.
 	PumpSkeetoOwnedConVars();
 	AudioMixerSyncFromConVars();
@@ -2176,11 +2116,11 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	if (g_run.load(std::memory_order_relaxed)) {
 		ListenLocalMeleeScriptTimingPump(); // Listen-host melee script cooldown; closed path is O(1).
 	}
-	renderProbe.OrigBegin();
+	renderProbe.Enter(render_probe::Original);
 	if (g_origEnginePaint)
 		g_origEnginePaint(ecx, edx, originalPaintMode);
+	renderProbe.Enter(render_probe::Other);
 	if (stockHudAvatars) StockHudSteamAvatarAfterPaint();
-	renderProbe.OrigEnd();
 	SurfDrawColorInvalidate();
 	surfDrawing.active = true;
 	if (backgroundPaint)
@@ -2236,8 +2176,12 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	if (playableWorld && g_mapEnterCvarReapplyPending.load(std::memory_order_acquire)) {
 		ClientUxApplyMapStableCvars();
 	}
-	SktCvarFlushPins(false); // Debounced; also saves values remembered mid-map or in the menu.
 	HitFeedbackPauseSamplingEdgePump();
+	if (renderProbe.active) {
+		renderProbe.gamePanel = (mode & kPaintInGamePanels) != 0;
+		renderProbe.playing = playableWorld && !loadingWorld && !gameUiVisibleNow && !g_hudPostMissionQuiet;
+	}
+	renderProbe.Enter(render_probe::NavPump);
 	// Navigation owns no hook or timer; its closed path is one settings check.
 	skeeto_nav::SetProgressEnabled(g_optRouteProgressHud && SkeetoFeaturesOn());
 	skeeto_nav::SetBugScan(g_optLocalBug && ListenDetectHost() && SkeetoFeaturesOn() && !g_optPauseSampling,
@@ -2257,6 +2201,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 			&& !EngEmitLocalSfxBus("UI/Survival_TeamRec.wav", 1.f, SfxEmitBus::ClientUx))
 			Log("campaign completion: local notification sound unavailable");
 	}
+	renderProbe.Enter(render_probe::Other);
 	ListenSlots31ArmOnPaint();
 	ListenPump();
 	// Client QoL, own module: internal Wanted/gate keeps the disabled path O(1).
@@ -2370,15 +2315,16 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	if (!g_hudPostMissionQuiet && !gameUiVisible && HudAnyCustomPaintWanted()) {
 		g_hudMatCreatesThisPaint = 0;
 		g_hudMatTouchedThisPaint = false;
+		const bool worldHudVisible = !g_optHideAllWorldHud && !g_optPauseSampling;
+		const bool suiteProgress = worldHudVisible && HudSuitePartEnabled(HudPartWorldInteraction) && HudSuitesWanted();
 		if (playableWorld && !g_optPauseSampling && TeamHudEntityPaintWanted())
-			TeamHudGather();
+			TeamHudGather(suiteProgress);
 		// Keep module isolation explicit in the shared Paint block. Each module
 		// still owns its defensive checks; these outer gates avoid invoking every
 		// disabled HUD merely because one unrelated feature needs Paint work.
 		if (SurvivorGlowWanted() || g_survivorGlowVtable || g_origSurvivorGetGlowColor)
 			SurvivorGlowTick();
 		const bool customHudVisible = !HudCustomHidden();
-		const bool worldHudVisible = !g_optHideAllWorldHud && !g_optPauseSampling;
 		const bool scoreHudLayoutPreview = HudMenuPage(kMenuPageChapStatsScoreHud);
 		const bool tabBoardVisible = customHudVisible && (TabBoardShowing()
 			|| HudMenuPage(kMenuPageTabBoard) || HudMenuPage(kMenuPageTabBoardStyle));
@@ -2395,10 +2341,12 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 			&& skeeto_nav::PresentationActive() && MenuEnsureSurf()) {
 			SurfFillFlush();
 			SurfDrawColorInvalidate();
+			renderProbe.Enter(render_probe::NavDraw);
 			skeeto_nav::Paint(customHudVisible || skeeto_nav::MinimapEditing(), worldHudVisible,
 				customHudVisible && g_optSupplyRadar);
 			SurfDrawColorInvalidate();
 		}
+		renderProbe.Enter(render_probe::Hud);
 		if (customHudVisible && HudWantsDraw(g_optElim, 5)) ElimPaintHud();
 		if (customHudVisible && HudWantsDraw(g_optClock, kMenuPageWorldClock)) ClockPaintHud();
 		const bool suiteFrame = customHudVisible && playableWorld && HudSuitesBegin();
@@ -2408,12 +2356,13 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 		if (customHudVisible && HudWantsDraw(g_optMemoryHud, kMenuPageMemoryHud)) MemoryHudPaint();
 		if (customHudVisible && CacheOffloadHudWanted()) CacheOffloadHudPaint();
 		if (customHudVisible) SiPresenceHudPaint(kMenuPageSiPresenceHud, kMenuPageBossPresenceHud, suiteFrame && HudSuiteSiCountOn());
-		if (suiteFrame) HudSuitesPaint();
+		const auto* suiteOwner = suiteFrame ? HudSuitesPaint() : nullptr;
 		if (customHudVisible && HudWantsDraw(g_optSpeed, 13)) SpeedPaintHud();
 		if (customHudVisible && HudWantsDraw(g_optTimer, 14)) TimerPaintHud();
 		if (customHudVisible && (HudWantsDraw(g_optFinaleRescueHud, 32) || FinaleRescueHudIsLive())) FinaleRescueHudPaint();
+		RECT tankNoticeBounds{}, witchRageBounds{};
 		if (customHudVisible && HudWantsDraw(TankNoticeTankEnabled() || TankNoticeHordeEnabled(), kMenuPageTankSpawnNotice))
-			TankSpawnNoticePaint();
+			TankSpawnNoticePaint(tankNoticeBounds);
 		if (customHudVisible && (HudMenuPage(kMenuPageTankRockNotice)
 			|| HudLayoutPeer(g_optTankRockNotice, kMenuPageTankRockNotice)
 			|| (g_optTankRockNotice && TankRockNoticeAnyLive())))
@@ -2448,18 +2397,20 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 		if (worldHudVisible && !g_worldHudRealism
 			&& (HudWantsDraw(g_optTeamWorldHud, kMenuPageWorldHud) || TeamWorldNamesWanted()))
 			TeamWorldHudPaint();
-		if (worldHudVisible) WorldNoticePaint();
+		if (worldHudVisible) WorldNoticePaint(suiteProgress && suiteFrame && HudSuitesReplacingStock());
 		if (customHudVisible && HudWantsDraw(g_capHudSettings.enabled, 23)) CapHudPaint();
 		if (customHudVisible && HudWantsDraw(g_optReviveHud, 24)) ReviveHudPaint();
-		if (customHudVisible && HudWantsDraw(g_optTankTargetHud, kMenuPageTankTargetHud)) TankTargetHudPaint();
+		if (customHudVisible && HudWantsDraw(g_optTankTargetHud, kMenuPageTankTargetHud)) TankTargetHudPaint(tankNoticeBounds);
 		if (customHudVisible && HudWantsDraw(g_optDamageSourceHud, kMenuPageDamageSourceHud)) DamageSourceHudPaint();
 		if (customHudVisible && HudWantsDraw(g_optFriendlyFireHud, kMenuPageFriendlyFireHud)) FriendlyFireHudPaint();
 		if (customHudVisible && HudWantsDraw(g_optSiAggroHud, kMenuPageSiAggroHud)) SiAggroHudPaint();
-		if (customHudVisible && HudWantsDraw(g_optWitchRageHud, kMenuPageWitchRageHud)) WitchRageHudPaint();
-		if (customHudVisible && HudWantsDraw(g_optWitchHpHud, kMenuPageWitchHpHud)) WitchHpHudPaint();
+		if (customHudVisible && HudWantsDraw(g_optWitchRageHud, kMenuPageWitchRageHud)) WitchRageHudPaint(witchRageBounds);
+		if (customHudVisible && HudWantsDraw(g_optWitchHpHud, kMenuPageWitchHpHud)) WitchHpHudPaint(witchRageBounds);
 		if (customHudVisible && HudWantsDraw(g_optBossDmgBoardHud, kMenuPageBossDmgBoardHud)) BossDmgBoardPaint();
 		if (customHudVisible && HudWantsDraw(g_optIgniteHud, kMenuPageIgniteHud)) IgniteHudPaint();
-		if (customHudVisible && HudWantsDraw(g_optInteractHud, kMenuPageInteractHud)) InteractHudPaint();
+		const auto* progressOwner = suiteOwner && HudSuitePartEnabled(HudPartInteraction) ? suiteOwner : nullptr;
+		if (customHudVisible && (progressOwner || HudWantsDraw(g_optInteractHud, kMenuPageInteractHud)))
+			InteractHudPaint(progressOwner);
 		if (customHudVisible && HudWantsDraw(g_optAdrenHud, 27)) AdrenHudPaint();
 		if (customHudVisible && HudWantsDraw(g_optShoveHud, 28)) ShoveHudPaint();
 		if (customHudVisible && HudWantsDraw(g_optFireGateHud, 29)) FireGateHudPaint();
@@ -2546,6 +2497,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	// Rainie can start on mission_lost, which intentionally silences other HUDs.
 	// This short text notice owns its gate and must also draw during that quiet.
 	if (!gameUiVisible && !HudCustomHidden() && LastMusicNoticeWanted()) LastMusicNoticePaint();
+	renderProbe.Enter(render_probe::Other);
 	MenuPollPaintKeys();
 	MenuTick();
 	MenuPaintEngine();
@@ -2584,7 +2536,9 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 			&& !g_paintGameUiVisible.load(std::memory_order_relaxed);
 		HudOverlayFrameCommit(allowOverlay);
 	}
+	renderProbe.Enter(render_probe::Cache);
 	MemoryDatacachePump();
+	renderProbe.Enter(render_probe::Other);
 	// In-game Paint: commit after HUD batches (same thread, atomic file replace).
 	PumpDeferredSettings();
 }
@@ -3380,6 +3334,7 @@ static DWORD WINAPI MainThread(LPVOID) {
 		skeeto_cache::StartWorker(true,bootRoot);
 	}
 	UiLanguageInit();
+	SktCvarEnsureLoaded(); // File only, before menu/console edits. Apply live pins on map entry.
 	MainUiLayoutReset(); // Generate defaults after ini/launch language initialization.
 	{char root[MAX_PATH]{};SkeetoGameRoot(root,sizeof(root));MainUiServicesInit(root);MainUiConfigStartupLoad();}
 	g_elimPersistActive.store(g_optElim && g_elimMode == 3, std::memory_order_release);
@@ -3682,7 +3637,6 @@ static DWORD WINAPI MainThread(LPVOID) {
 	XhairShutdown();
 	skeeto_cache::StopWorker();
 	ViewModelWorkerPump(); // Finish a posted profile snapshot; no game-owned state reads.
-	SktCvarFlushPins(true);
 	EscUiWorkerPump(); // Finish a posted ESC document; never restore game-owned panels here.
 	if (g_elimPersistLoadPending.exchange(false, std::memory_order_acq_rel))
 		ElimPersistLoad();

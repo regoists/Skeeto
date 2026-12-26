@@ -18,8 +18,6 @@ extern bool g_optPauseSampling;
 extern std::atomic_bool g_mapEnterGameThreadResetPending;
 extern std::atomic<int> g_dbgLifeState;
 extern std::atomic<DWORD> g_spawnQuietUntil;
-extern std::atomic<DWORD> g_renderProbeUntil;
-extern LONGLONG g_renderProbeQpcFreq;
 extern int g_handleLookupState;
 extern int g_offThrowCollisionGroup;
 extern int g_offAbsVelocity;

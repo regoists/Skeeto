@@ -2,12 +2,7 @@
 #include <Windows.h>
 #include <atomic>
 
-struct SktCvarSlot;
 constexpr int kSktCvarMax = 64;
-
-extern int g_sktCvarN;
-extern bool g_sktCvarPinsLoaded;
-extern DWORD g_sktCvarSaveAt;
 
 void SktCvarEnsureLoaded();
 void SktCvarClearPins();
@@ -18,7 +13,7 @@ void SkCmd_Cvar(int* cmd);
 void SktCvarSuspendLive();
 void SktCvarResumeLive();
 void SktCvarReapplyOnMapEnter();
-void SktCvarFlushPins(bool force);
+void SktCvarToggleRemember();
 
 void MenuShellLanguagePublish();
 void UiLanguagePump();

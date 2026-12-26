@@ -41,7 +41,7 @@ void Aurora(Graphics& g) {
     Color sky[]={Color(238,6,18,39), Color(206,16,38,62),Color(155,33,62,91),Color(0,18,31,65)};
     REAL stops[]={0,.49f,.75f,1};
     fade.SetInterpolationColors(sky,stops,4);
-    g.FillRectangle(&fade,0,0,384,512);
+    ShadeBase(g,fade,384,512);
 
     // Translucent bands of light disappear behind a ridge at the bottom.
     for(int band=0;band<2;++band) {

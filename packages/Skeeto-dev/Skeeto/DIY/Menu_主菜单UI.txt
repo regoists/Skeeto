@@ -1,11 +1,24 @@
-﻿自定义主菜单 DIY 教程
+﻿自定义主菜单 DIY 教程  /  Custom main menu
 
-你可以编辑主菜单布局，添加按钮、滑块和飞出子菜单，并导出为独立的 .hud 方案可供分享，也可导入他人编辑的方案。主菜单方案与游戏内 HUD 方案互不通用，设置并不保存在根目录的skeeto_setting.ini里。
-当前版本仅支持主菜单UI的自定义，ESC菜单与游戏的其他UI界面将在后续更新中逐步加入支持。
+想换一套外观，直接看第 1 节。想把常玩的服务器放在同一个菜单里，接着看第 2、3 节。第 11 节介绍备份和分享。
+主菜单、局内 ESC 菜单和战斗 HUD 使用各自的设置。编辑局内菜单请看同目录下的 ESCMenu_ESC菜单UI.txt。即使扩展名都是 .hud，方案也不能混用。
 
 1. 开始编辑
 
-在游戏主菜单控制台输入 skeeto_mainmenu 1，关闭控制台后显示自定义主菜单。默认强制绑定 F3/F4/F5 为原版主菜单、Skeeto 主菜单与编辑模式，可在主菜单设置中取消强制绑定。然后使用游戏的 bind / unbind 命令。（skeeto_mainmenu_native（原版主菜单）、skeeto_mainmenu_home（Skeeto 主菜单）、skeeto_mainmenu_edit（编辑模式））
+按 [ 打开 Skeeto，进入「自定义游戏UI → 自定义主菜单UI」。找不到入口时可在首页按 [2] 搜索“自定义主菜单”。也可以在游戏控制台输入 skeeto_mainmenu 1，关闭控制台后回到游戏主菜单。
+
+- [1] 自定义主菜单。开启后在游戏主菜单使用。默认按 F3 暂时切回原版，按 F4 回到 Skeeto。要关闭整个模块，用这里的开关或 skeeto_mainmenu 0。
+- [2] 视觉主题。按 2 选中，用 - / + 切换。可选经典、AFTERMATH、SIGNAL、FROST、REGALIA（鎏金）、RUSH（疾驰）、BLOOM（花信）。首次使用默认 REGALIA，已有选择会保留。
+- [3] 主题动效。只控制主菜单，经典外观没有这组动效。背景视频另行设置。
+- [4] 强调色。也可在主菜单设置中直接点选颜色。
+
+默认按 F5 进入编辑器。点击顶部「视觉主题」下的名字可预览，点「应用并保存」后才会保留编辑器里的改动。只想看看效果就点「取消」。退出主菜单编辑模式会放弃未应用的草稿。
+
+Quick start
+Press [ and open Custom game UI → Custom main menu UI. Enable [1] or run skeeto_mainmenu 1 in the console. At the game’s main menu, F3 shows the original menu, F4 returns to Skeeto and F5 opens the editor with fixed shortcuts enabled.
+Select [2] Visual theme and use - / + to cycle through Classic and the six illustrated styles. REGALIA is the default for a new layout. Toggle [3] Theme animations separately. In the editor, preview a theme at the top, then choose Apply and save. Leaving the editor discards unapplied changes.
+
+试做一个服务器按钮
 
 编辑时选中项目，修改标题、动作、动作参数、位置、大小、字号、颜色和透明度，最后点击“应用并保存”。标题是玩家看到的文字，动作决定点击后做什么，参数决定作用对象。例如：
 
@@ -20,7 +33,7 @@
 - 编辑标题或参数时，直接在游戏内输入中文、英文或符号。按 Ctrl+A 全选，Ctrl+V 粘贴，Enter 应用，Esc 取消。完成编辑后，点击“应用并保存”保留修改。
 - 颜色：可切换预设，也可输入 R G B 三个整数，各为 0～255。例如 145 195 255 是浅蓝色。
 - 按钮背景：不透明度 0 为全透明，100 为最强背景，默认预设全透明。“主菜单设置 → 外观与布局”中可选择统一面板颜色，或跟随按钮颜色；跟随模式采用同色的深色底，避免文字与背景混在一起。统一颜色可循环预设，精确颜色用 skeeto_mainmenu_bg_rgb R G B，例如 skeeto_mainmenu_bg_rgb 25 40 60；skeeto_mainmenu_bg_rgb reset 恢复黑色。跟随模式下保留统一颜色设置，切回统一模式后使用。
-- 移动与区域大小：可以拖动或使用方向键；Ctrl+方向键调整区域大小，具体操作以编辑页提示为准。
+- 移动与区域大小：拖动元素可移动，拖动右下角可缩放。用方向键微调，Ctrl 加方向键调整大小，Shift 加速。开启 8 像素吸附后，按住 Shift 拖动可暂停吸附。
 - 隐藏：保留配置，使用时不显示。编辑时打开“显示隐藏项”可找回。
 - 删除：移除配置；删除子菜单会同时删除其子项。恢复默认会重建整套布局，先导出自己的方案。
 
@@ -28,13 +41,15 @@
 
 控制台绑定快捷键
 
-例如保留默认功能，或将显示主菜单改绑到 F6：
+固定快捷键只在主菜单中生效，不会改写游戏的 bind。要换键，先在「自定义主菜单UI」中关闭 [7] 固定 F3/F4/F5 快捷键。进入「主菜单设置 → 快捷键」，点一下要修改的操作，再按下新键。Backspace 或 Delete 解绑，Esc 取消。
 
-bind F3 skeeto_mainmenu_native 打开原生主菜单
-bind F4 skeeto_mainmenu_home 打开Skeeto主菜单
-bind F5 skeeto_mainmenu_edit 打开编辑模式
+也可以在控制台改绑。下面的示例每行单独执行，会替换对应按键原来的绑定。
 
-快捷键存在游戏绑定配置中，不跟随 .hud 方案导入。需要写入 cfg 时，将上述命令放入 left4dead2\cfg\autoexec.cfg；它们也可直接在控制台运行。
+bind F3 skeeto_mainmenu_native
+bind F4 skeeto_mainmenu_home
+bind F5 skeeto_mainmenu_edit
+
+例如，把第三行的 F5 改成空闲的 F6，就能用 F6 编辑。自定义按键由游戏的 bind / unbind 管理，也可写入 left4dead2\cfg\autoexec.cfg。导入其他主菜单方案不会改掉本机绑定。
 
 2. 制作飞出子菜单
 
@@ -56,7 +71,7 @@ bind F5 skeeto_mainmenu_edit 打开编辑模式
 
 3. 服务器与地图
 
-服务器条目（支持显示所填写的服务器IP的当前地图与当前游玩人数，即类似于原版steam组服务器IP显示的接口）
+服务器条目
 
 填写地址，不用加 connect。标题填写自己喜欢的服务器名称。
 
@@ -79,7 +94,7 @@ bind F5 skeeto_mainmenu_edit 打开编辑模式
 - c1m1_hotel：死亡中心第 1 章。
 - c2m1_highway：黑色狂欢节第 1 章。
 - tumtara：测试地图。
-- 三方地图：填写已安装地图的实际文件名，不是工坊标题。可在控制台用 maps * 查看可用地图文件名。也可进入对应的地图后，打开ESC与控制台在右上角查看建图代码，或者开启Skeeto的地图HUD显示的名称即为建图代码。
+- 三方地图：填写已安装地图的文件名，工坊标题不能用作地图代码。可在控制台用 maps * 查询，或在局内 ESC 菜单点击地图信息组件，复制 map 命令后取出地图名。
 
 点击后执行 map 地图名。需要同时指定模式和难度，使用下面的“地图 / 模式 / 难度启动”。
 
@@ -93,7 +108,7 @@ bind F5 skeeto_mainmenu_edit 打开编辑模式
 
 地图与模式必须已安装且支持该组合。这里启动的是本地地图；加入远端服务器使用“服务器条目”。
 
-4. 指定游戏模式与创建大厅（可以跳过原版繁琐的前置按钮，直接访问内部函数并传参，快速建房或者进图）
+4. 选择游戏模式与创建大厅
 
 模式 ID
 
@@ -221,7 +236,7 @@ coop - - Hard public listen
 参数示例：quit；用途：直接退出游戏
 参数示例：skeeto_clear_datacache；用途：调用 Skeeto 的 datacache 清理命令
 
-不限于这些例子：游戏控制台实际识别的命令、已安装扩展注册的命令都可以按其格式填写。可以先在控制台试用，确认有效再做按钮；服务器权限和 sv_cheats 等要求不会因此被绕过。ConVar类型的变量可以使用skt_cvar前缀来绕过cheat等flag。
+可先在控制台试用命令，确认有效后再添加按钮。命令能否执行取决于当前游戏、已安装扩展和服务器设置。要让 Skeeto 记住某个数值，先看 ESCMenu_ESC菜单UI.txt 第 6 节的会话滑块说明。
 
 参数必须为单行，最多 383 个 UTF-8 字节；中文会占多个字节。只需改变一个数值变量时，优先选择下面的 ConVar 动作，便于制作滑块或切换按钮。
 
@@ -304,7 +319,7 @@ ConVar 滑块
 
 切换方案（填文件名）：点击立即加载已保存在方案目录中的文件，例如 profile_01.hud 或 night.hud。只填 .hud 文件名，不填完整路径；文件名使用英文字母、数字、下划线或短横线。
 
-方案目录为 left4dead2\skeeto\mainmenu\profiles。方案管理提供 8 个保存槽，命名为 profile_01.hud～profile_08.hud；也可通过“导出主菜单”选择此目录保存为 night.hud，再制作一键切换按钮。
+方案目录为 left4dead2\skeeto\mainmenu\profiles。方案管理提供 8 个保存槽，命名为 profile_01.hud～profile_08.hud。也可通过「导出 / 分享」在此目录保存为 night.hud，再制作一键切换按钮。方案列表最多显示 12 个文件。
 
 10. 文字、好友与无需参数的动作
 
@@ -318,15 +333,21 @@ ConVar 滑块
 
 11. 保存、分享与导入
 
-操作：应用并保存；用途：保存编辑结果，作为当前主菜单
+先在编辑器点击「应用并保存」，再到主菜单方案管理选择「保存当前方案」或「导出 / 分享」。保存到槽位前先核对当前槽，避免覆盖想保留的布局。导入其他方案前，建议把正在使用的方案导出到单独的文件。
+
+在编辑器里还可以把下面几种操作做成按钮。
 操作：导出主菜单（选择保存位置）；用途：弹出文件选择窗口，将当前方案保存为 .hud 文件，方便备份和分享
 操作：导入主菜单（选择文件）；用途：弹出文件选择窗口，选择收到的 .hud 方案并加载
 操作：主菜单方案管理（打开页面）；用途：管理游戏目录内的常用方案：保存槽、导入、导出、切换
 操作：切换方案（填文件名）；用途：制作一键加载某个已有方案的按钮，详见第 9 节
 
-当前配置位于 left4dead2\skeeto\mainmenu\current.hud，不写入 skeeto_setting.ini。方案保存主菜单布局、按钮动作与外观，不包含游戏内 HUD 配置。方案文件需放在普通文件目录，当前不能从 VPK 读取；游戏地图、声音等内容能否从 VPK 使用，由游戏对应功能决定。
+当前方案保存为 left4dead2\skeeto\mainmenu\current.hud。方案包括布局、按钮动作、视觉主题、动效、强调色、背景和记录/查询开关等。游戏内导入方案不会替你开关自定义主菜单，也不会覆盖本机的固定快捷键选项。导入时选择磁盘上的 .hud 文件，不能直接从 VPK 里读取。
 
-导入会替换当前方案，先导出备份。分享前检查服务器地址、控制台命令、网站、本机路径和程序入口；路径依赖的内容需要对方按自己的电脑修改。导入本身不会执行按钮动作。
+分享前检查服务器地址、控制台命令、网站、本机路径和程序入口。导入不会自动点击按钮，但别人提供的按钮可能执行命令或启动本机程序。先在编辑器中核对动作和参数，再使用这些按钮。
+
+Backup and sharing
+Apply and save first. In the main menu profile manager, export your active layout before importing another .hud file. Main menu profiles include the theme, animations, button actions and preferences such as server queries. Check commands, links and local paths in the editor before using someone else’s buttons.
+The active file is left4dead2\skeeto\mainmenu\current.hud. Named profiles go in left4dead2\skeeto\mainmenu\profiles. ESC layouts use a different format. To return to the original menu temporarily, run skeeto_mainmenu_native. To disable the feature, run skeeto_mainmenu 0.
 
 12. 常见配置问题
 

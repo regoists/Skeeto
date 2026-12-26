@@ -1,5 +1,6 @@
 #include "hud/suites/common/skeeto_suite_glyphs.h"
 #include <array>
+#include <cstring>
 #include <memory>
 #include <optional>
 
@@ -13,11 +14,11 @@ void Fit(Graphics& g, Region r, int w, int h) {
 
 // Outline master for the counter face. All figures share a 56 x 96 body,
 // a 1:6 rake and a fixed advance. Cut counters remain open at small sizes.
-bool Figures(Graphics& target, BYTE* data, const Atlas& a) {
+bool BakeDigits(const SuiteArt& art, BYTE* data, int width, const DigitRow* sizes, int count) {
 	// One reusable supersampled tile. Resolve the alpha mask only, keeping
 	// white RGB even at transparent counter edges for tinting by Surface.
 	constexpr int ss = 4;
-	const int pitch = ss*a.numbers[70][0].w, rows = ss*a.numbers[70][0].h;
+	const int pitch = ss*sizes[0].glyphs[0].w, rows = ss*sizes[0].glyphs[0].h;
 	std::unique_ptr<BYTE[]> tile(new (std::nothrow) BYTE[pitch*rows*4]);
 	if (!tile) return false;
 	Bitmap bitmap(pitch,rows,pitch*4,PixelFormat32bppARGB,tile.get());
@@ -31,7 +32,6 @@ bool Figures(Graphics& target, BYTE* data, const Atlas& a) {
 	// Build the ten upright masters once per bake, then resolve at each pixel size.
 	std::optional<std::array<GraphicsPath,10>> uprightDigits;
 	RectF bounds[10]{};
-	const SuiteArt& art=*a.art;
 	if (art.digitFamily) {
 		uprightDigits.emplace();
 		const int style=art.digitBold ? FontStyleBold : FontStyleRegular;
@@ -49,12 +49,14 @@ bool Figures(Graphics& target, BYTE* data, const Atlas& a) {
 				bounds[i].Width<=0 || bounds[i].Height<=0) return false;
 		}
 	}
-	for (int h : heights) for (int i = 0; i < 10; ++i) {
-		const auto r = a.numbers[h][i];
+	for (int row=0; row<count; ++row) for (int i = 0; i < 10; ++i) {
+		const auto r = sizes[row].glyphs[i];
 		const float sx = ss*r.w/72.f, sy = ss*r.h/96.f;
+		// The previous glyph was flushed synchronously. Only alpha is sampled,
+		// so clear the used rows of the scratch bitmap in one pass.
+		std::memset(tile.get(),0,4*pitch*ss*r.h);
 		g.ResetTransform();
 		g.SetClip(Rect(0,0,ss*r.w,ss*r.h));
-		g.FillRectangle(&hole,0,0,ss*r.w,ss*r.h);
 		Matrix m(sx,0,-sx/6,sy,16*sx,0.f);
 		g.SetTransform(&m);
 		if (art.digitFamily) {
@@ -73,20 +75,28 @@ bool Figures(Graphics& target, BYTE* data, const Atlas& a) {
 				const BYTE* p = tile.get()+4*((ss*y+j)*pitch+ss*x)+3;
 				for (int k=0; k<ss; ++k) sum += p[4*k];
 			}
-			auto dst = data+4*((r.y+y)*a.width+r.x+x);
+			auto dst = data+4*((r.y+y)*width+r.x+x);
 			dst[0] = dst[1] = dst[2] = 255;
 			dst[3] = BYTE((sum+ss*ss/2)/(ss*ss));
-			if (art.digitGrain && h >= 30) {
+			if (art.digitGrain && sizes[row].height >= 30) {
 				const unsigned grain = unsigned(x+31*y+137*i)*2654435761u;
 				if ((grain>>24) < 10) dst[3] /= 2;
 			}
 		}
 	}
+	return true;
+}
+
+bool Figures(Graphics& target, BYTE* data, const Atlas& a) {
+	DigitRow rows[_countof(heights)]{};
+	for (int i=0; i<_countof(heights); ++i) rows[i] = {a.numbers[heights[i]],heights[i]};
+	if (!BakeDigits(*a.art,data,a.width,rows,_countof(rows))) return false;
+	SolidBrush ink(Color::White);
 	target.SetCompositingMode(CompositingModeSourceCopy);
 	Fit(target,a.colon,34,96);
 	// Raked figures lean the colon with them; upright figures share one column.
-	target.FillRectangle(&ink,art.colonTop,20,20,20);
-	target.FillRectangle(&ink,art.colonBottom,60,20,20);
+	target.FillRectangle(&ink,a.art->colonTop,20,20,20);
+	target.FillRectangle(&ink,a.art->colonBottom,60,20,20);
 	target.ResetTransform();
 	target.FillRectangle(&ink,a.dash.x,a.dash.y+a.dash.h*2/5,a.dash.w,a.dash.h/5);
 	return true;
@@ -257,8 +267,8 @@ void Finishes(BYTE* data, const Atlas& a, float scale) {
 			const float px=t.px, py=t.py, u=t.u, v=t.v, along=t.along, side=t.side, edge=t.edge;
 			switch (key) {
 				case Dots: {
-					const float dx = fmodf(px,period)-period*.5f;
-					const float dy = fmodf(py,period)-period*.5f;
+					const float dx = MarkPhase(px,period)-period*.5f;
+					const float dy = MarkPhase(py,period)-period*.5f;
 					alpha = coverage(scale*1.32f-sqrtf(dx*dx+dy*dy))*(1-u)*(1-v);
 					break;
 				}
@@ -279,7 +289,7 @@ void Finishes(BYTE* data, const Atlas& a, float scale) {
 					luma = 195+46*u+14*(1-v);
 					break;
 				case Speed: case Stripes: case Buffer: case Accent: case Rhythm: {
-					const float offset = fmodf(along,period);
+					const float offset = MarkPhase(along,period);
 					const float half = period*(key == Speed ? .18f : .26f);
 					alpha *= coverage(half-fabsf(offset-period*.5f));
 					break;

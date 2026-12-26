@@ -71,6 +71,7 @@ struct EscUiFrame {
     static_assert(capacity>=kEscPickerSize+3 && capacity>=1+4+12);
     Hit controls[capacity];
     int controlCount=0,hit=-1;
+    bool hasResume=false;
     int U(int n) const { return int(n*scale+.5f); }
     int C(int n) const { return int(n*canvas+.5f); }
 

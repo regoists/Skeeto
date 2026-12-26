@@ -2,6 +2,7 @@
 #include "shared/skeeto_animation_clock.h"
 #include "clientux/system/skeeto_throw_land_externs.h"
 #include "bus/skeeto_proxy_bridge.h"
+#include "clientux/system/skeeto_render_probe.h"
 #include "shared/skeeto_trace_types.h"
 #include "bus/skeeto_host.h"
 #include "bus/helpers/skeeto_memread.h"

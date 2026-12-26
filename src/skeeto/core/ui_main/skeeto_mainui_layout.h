@@ -11,8 +11,8 @@ struct MainUiAppliedLayout {
 // Initialized before Paint starts, then modified only on the Paint thread.
 extern MainUiAppliedLayout g_mainUiAppliedLayout;
 
-inline constexpr int kMainUiThemeCount = 4;
-inline constexpr int kMainUiDefaultTheme = 3; // FROST
+inline constexpr int kMainUiThemeCount = 7;
+inline constexpr int kMainUiDefaultTheme = 4; // REGALIA
 struct MainUiConfigValues {
 	int enabled,accent,backdrop,mode,difficulty,recent,query,battles;
 	int backdropFollow=0,backdropRgb=0,limit=256;

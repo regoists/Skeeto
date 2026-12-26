@@ -207,7 +207,7 @@ void RegisterSkeetoMenuCommand() {
 	RegisterEngineCommand("skeeto_background_pause", (void*)&SkCmd_BackgroundPause,
 		"Pause/resume main-menu MP4: no argument toggles, 1 pauses, 0 resumes");
 	RegisterEngineCommand("skeeto_render_probe", (void*)&SkCmd_RenderProbe,
-		"Sample EnginePaint vs Skeeto paint time for 10 seconds (or: off)");
+		"Sample Paint for 10s or watch the slowest gameplay window for 30min: skeeto_render_probe [watch|off]");
 	RegisterEngineCommand("skeeto_dump_render_state", (void*)&SkCmd_DumpRenderState,
 		"Dump bounded Skeeto render/VGUI/map-transition diagnostics");
 	RegisterEngineCommand("skt_cvar", (void*)&SkCmd_Cvar,

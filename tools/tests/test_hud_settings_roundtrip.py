@@ -123,12 +123,15 @@ static void CheckValues() {
     assert(!chapter.damage && chapter.scoreHudAbs && chapter.scoreHudOffX == -35);
     assert(chapter.style.alpha == 100 && chapter.style.cr == 255);
     assert(chapter.style.cg == 1 && chapter.style.cb == 0 && !chapter.style.zebra);
+    assert(chapter.style.theme == PanelTheme::Tsuki && !chapter.style.motion);
     const auto& stock = HudHideOptions();
     assert(stock.master && !stock.team && stock.weapon && !stock.pickup);
     assert(!stock.progress && !stock.tips && stock.script);
     assert(!g_optMemoryHud && g_memoryHudOffX == 19 && g_memoryHudFont == 72);
     assert(g_memoryHudStyle == 1 && g_memoryHudInfo == 1 && g_memoryHudScale == 50);
-    assert(g_hudSuite==HudSuite::Signal && HudSuiteMask(HudSuite::Signal) == (65 | (1 << HudPartAnnouncement) | (1 << HudPartReticle) | (1 << HudPartVoice)));
+    assert(g_hudSuite==HudSuite::Signal && HudSuiteMask(HudSuite::Signal) ==
+        (65 | (1 << HudPartAnnouncement) | (1 << HudPartReticle) | (1 << HudPartVoice)
+         | (1 << HudPartInteraction) | (1 << HudPartWorldInteraction)));
     assert(HudPositionStep(false) == 5 && HudPositionStep(true) == 32 && HudPositionStep(true, 8) == 8);
     assert(g_bossPresence.tank && !g_bossPresence.witch && g_bossPresence.y == 220);
     assert(!g_optSiPresenceTotal && !g_optSiPresenceSmoker && !g_optSiPresenceCommon && g_siPresenceHudAlign == 5);
@@ -263,9 +266,11 @@ int main() {
     // A suite can be configured while another is active. Each flag must survive
     // reload without changing another suite or the separate SIGNAL announcement.
     const HudSuite suites[]={HudSuite::Signal,HudSuite::DeadPrint,HudSuite::Orbit,HudSuite::Koi,
-        HudSuite::Vesper,HudSuite::Soda,HudSuite::Relay,HudSuite::Mw4,HudSuite::Bf6};
+        HudSuite::Vesper,HudSuite::Soda,HudSuite::Relay,HudSuite::Regalia,HudSuite::Rush,HudSuite::Bloom,
+        HudSuite::Mw4,HudSuite::Bf6};
     static_assert(_countof(suites)+1==int(HudSuite::Count));
-    constexpr int separate=(1<<HudPartSelfOnly)|(1<<HudPartReticle)|(1<<HudPartVoice);
+    constexpr int separate=(1<<HudPartSelfOnly)|(1<<HudPartReticle)|(1<<HudPartVoice)
+        |(1<<HudPartInteraction)|(1<<HudPartWorldInteraction);
     for (auto suite : suites) HudSuiteMask(suite) &= kHudSuitePartsAll;
     for (auto suite : suites) {
         g_hudSuite=suite;
@@ -326,6 +331,7 @@ int main() {
     assert(!HudHideOptions().master && !HudHideOptions().script);
     assert(!g_chapStatsSettings.enabled && g_chapStatsSettings.resScale);
     assert(g_chapStatsSettings.maxRows == 8 && g_chapStatsSettings.style.alpha == 91);
+    assert(g_chapStatsSettings.style.theme == PanelTheme::Beat && g_chapStatsSettings.style.motion);
     Write(path, "hud_hide=1\nhud_hide_script=1\n");
     Load(path);
     assert(HudHideOptions().master && HudHideOptions().team && HudHideOptions().weapon);
@@ -363,7 +369,7 @@ int main() {
         "chapter_stats_layout=9\nchapter_stats_page_sec=200\nchapter_stats_page_dmg=0\n"
         "chapter_stats_score_hud_abs=1\nchapter_stats_score_hud_offset_x=-35\n"
         "chapter_stats_alpha=200\nchapter_stats_alpha=87\nchapter_stats_style_bg_rgb=280,1,-2\n"
-        "chapter_stats_style_zebra=0\n"
+        "chapter_stats_style_zebra=0\nchapter_stats_style_theme=3\nchapter_stats_style_motion=0\n"
         "# kept note\n ; another note\n // slash note\nremoved_assignment=1\nMEMORY_HUD=1\nscript_parry_sound=skeeto/parry/wood hit.wav");
     Load(path);
     CheckValues();

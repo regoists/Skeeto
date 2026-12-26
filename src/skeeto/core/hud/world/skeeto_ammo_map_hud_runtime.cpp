@@ -607,16 +607,16 @@ void UpgradeAmmoHudPaint() {
 	const int sc = HudClampScale(g_upgradeAmmoHudScale);
 	// Keep the laser anchored when a temporary ammo upgrade runs out.
 	const int icon = (std::max)(16, HudScalePx(28, sc));
-	const int module = (std::max)(24, HudScalePx(36, sc));
-	const int gap = HudScalePx(8, sc), countGap = HudScalePx(2, sc);
+	const int module = (std::max)(20, icon);
+	const int gap = HudScalePx(5, sc), countGap = HudScalePx(2, sc);
 	static SurfOwnedHudFont upgradeCountFont;
 	const int countPx = HudScalePx(19, sc);
 	wchar_t countBuf[8]{};
 	if (upgraded >= 0) swprintf_s(countBuf, L"%d", upgraded);
 	const int countH = std::clamp(countPx, kSurfOwnedFontMinPx, kSurfOwnedFontMaxPx);
 	const int countW = skfinish::DigitsWidth(countH, countBuf);
-	// Reserve two places even across 10 -> 9 so the second marker never jumps.
-	const int numberBox = countW ? (std::max)(countW, skfinish::DigitsWidth(countH, L"00")) : 0;
+	// The count is one byte. Keep slots fixed through 100 -> 99 and 10 -> 9.
+	const int numberBox = countW ? skfinish::DigitsWidth(countH, L"000") : 0;
 	const int groupW = icon + (numberBox ? countGap + numberBox : 0);
 	const int groups = inc + exp + laser;
 	const int panelW = (laser ? module : 0) + (inc + exp) * groupW + (groups - 1) * gap;
@@ -641,16 +641,16 @@ void UpgradeAmmoHudPaint() {
 			fallback(left, module, RGB(255, 245, 230), L"LS");
 		left += module + gap;
 	}
-	auto ammo = [&](skfinish::Mark mark, COLORREF ink, const wchar_t* label) {
-		if (!skfinish::Icon(mark, left, y + (panelH - icon) / 2, icon, ink))
+	auto ammo = [&](skfinish::Round kind, COLORREF ink, const wchar_t* label) {
+		if (!skfinish::AmmoRound(kind, left, y + (panelH - icon) / 2, icon))
 			fallback(left, icon, ink, label);
 		if (countW) {
 			const int tx = left + icon + countGap;
-			if (!skfinish::Digits(tx, y + (panelH - countH) / 2, countH, RGB(255, 248, 227), countBuf))
+			if (!skfinish::Digits(tx, y + (panelH - countH) / 2, countH, ink, countBuf))
 				fallback(tx, countW, ink, countBuf);
 		}
 		left += groupW + gap;
 	};
-	if (inc) ammo(skfinish::Mark::Fire, RGB(255, 135, 60), L"F");
-	if (exp) ammo(skfinish::Mark::Burst, RGB(255, 216, 89), L"HE");
+	if (inc) ammo(skfinish::Round::Incendiary, RGB(255, 217, 181), L"F");
+	if (exp) ammo(skfinish::Round::Explosive, RGB(255, 239, 165), L"HE");
 }

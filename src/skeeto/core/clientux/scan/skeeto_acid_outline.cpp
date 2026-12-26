@@ -493,11 +493,12 @@ static void SurfThickLine(int x0, int y0, int x1, int y1, int w) {
 	}
 }
 
-static bool AcidPointVisible(const float* eye, const float* point) {
-	// MASK_SHOT_BRUSHONLY: walls and doors block the outline, passing characters do not.
+static bool AcidPointVisible(const float* eye, const float* point, void* viewer) {
+	// The raw trace filter does not run Source's StandardFilterRules. The
+	// brush mask alone cannot exclude the hull containing the eye.
 	constexpr unsigned mask = kContentsSolid | kContentsMoveable | kContentsWindow | kContentsDebris;
 	TraceResultPod hit{};
-	return EngTraceLine(eye, point, mask, nullptr, &hit)
+	return EngTraceLine(eye, point, mask, viewer, &hit)
 		&& !hit.startsolid && !hit.allsolid && hit.fraction >= 1.f;
 }
 
@@ -508,7 +509,8 @@ void ClientUxAcidOutlinePaint() {
 	if (!g_acidOutlineResolveOk) return;
 
 	float eye[3]{};
-	if (!LocalEyePos(eye) || !std::isfinite(eye[0]) || !std::isfinite(eye[1]) || !std::isfinite(eye[2])) return;
+	void* viewer = nullptr;
+	if (!LocalEyePos(eye, &viewer) || !std::isfinite(eye[0]) || !std::isfinite(eye[1]) || !std::isfinite(eye[2])) return;
 	const float distCap2 = kAcidOutlineDistCap * kAcidOutlineDistCap;
 
 	int sw = 0, sh = 0;
@@ -541,11 +543,11 @@ void ClientUxAcidOutlinePaint() {
 			|| (sx0 >= sw && sx1 >= sw) || (sy0 >= sh && sy1 >= sh)) continue;
 		if (!lastCenter || std::memcmp(lastCenter, seg.center, sizeof(seg.center)) != 0) {
 			lastCenter = seg.center;
-			centerVisible = AcidPointVisible(eye, seg.center);
+			centerVisible = AcidPointVisible(eye, seg.center, viewer);
 		}
 		if (!centerVisible) continue;
 		const bool shared = lastDrawn && lastDrawn->bx == seg.ax && lastDrawn->by == seg.ay && lastDrawn->bz == seg.az;
-		if ((!shared && !AcidPointVisible(eye, a)) || !AcidPointVisible(eye, b)) continue;
+		if ((!shared && !AcidPointVisible(eye, a, viewer)) || !AcidPointVisible(eye, b, viewer)) continue;
 		lastDrawn = &seg;
 		const int x0 = (int)(sx0 + 0.5f), y0 = (int)(sy0 + 0.5f);
 		const int x1 = (int)(sx1 + 0.5f), y1 = (int)(sy1 + 0.5f);

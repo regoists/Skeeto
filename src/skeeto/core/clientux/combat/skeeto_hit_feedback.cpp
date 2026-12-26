@@ -190,7 +190,7 @@ void PlayHitSound(const char* relativePath) {
 	EngClientCmd(cmd);
 }
 
-bool LocalEyePos(float* outEye) {
+bool LocalEyePos(float* outEye, void** outViewer) {
 	if (!outEye || !g_entlist) return false;
 	const int local = EngLocal();
 	if (local <= 0) return false;
@@ -201,6 +201,7 @@ bool LocalEyePos(float* outEye) {
 		&& !EntReadBlock(me, g_offViewOffset, view, sizeof(view))) return false;
 	// Publish only a complete sample. A failed field read already records its fault.
 	for (int i = 0; i < 3; ++i) outEye[i] = origin[i] + view[i];
+	if (outViewer) *outViewer = me;
 	return true;
 }
 // Gun hit:

@@ -142,6 +142,21 @@ static constexpr HudSuiteMenuItem kRelayMenu[] = {
 	{UiId::RelayParts, L"RELAY 组件", kMenuPageRelayParts, -1},
 	{UiId::HudSuiteSelfOnly, L"仅显示自己（隐藏队友栏）", -1, HudPartSelfOnly},
 };
+static constexpr HudSuiteMenuItem kRegaliaMenu[] = {
+	{UiId::RegaliaMaster, L"启用 REGALIA", -1, -1},
+	{UiId::RegaliaParts, L"REGALIA 组件", kMenuPageRegaliaParts, -1},
+	{UiId::HudSuiteSelfOnly, L"仅显示自己（隐藏队友栏）", -1, HudPartSelfOnly},
+};
+static constexpr HudSuiteMenuItem kRushMenu[] = {
+	{UiId::RushMaster, L"启用 RUSH", -1, -1},
+	{UiId::RushParts, L"RUSH 组件", kMenuPageRushParts, -1},
+	{UiId::HudSuiteSelfOnly, L"仅显示自己（隐藏队友栏）", -1, HudPartSelfOnly},
+};
+static constexpr HudSuiteMenuItem kBloomMenu[] = {
+	{UiId::BloomMaster, L"启用 BLOOM", -1, -1},
+	{UiId::BloomParts, L"BLOOM 组件", kMenuPageBloomParts, -1},
+	{UiId::HudSuiteSelfOnly, L"仅显示自己（隐藏队友栏）", -1, HudPartSelfOnly},
+};
 static constexpr HudSuiteMenuItem kMw4Menu[] = {
 	{UiId::Mw4Master, L"启用 MW4", -1, -1},
 	{UiId::Mw4Parts, L"MW4 组件", kMenuPageMw4Parts, -1},
@@ -175,8 +190,10 @@ static constexpr HudSuiteMenuItem kHudSuiteParts[] = {
 	{UiId::HudSuiteSiCount, L"在场特感数量", -1, kHudSuiteSiCount},
 	{UiId::HudSuiteMission, L"地图和计时器", -1, kHudSuiteMission},
 	{UiId::HudSuiteVoice, L"幸存者语音图标", -1, HudPartVoice},
+	{UiId::HudSuiteInteraction, L"自身互动进度 HUD", -1, HudPartInteraction},
+	{UiId::HudSuiteWorldInteraction, L"队友互动进度 · 世界 HUD", -1, HudPartWorldInteraction},
 };
-static_assert(_countof(kHudSuiteParts) == HudPartVoice + 2);
+static_assert(_countof(kHudSuiteParts) == HudPartWorldInteraction + 2);
 // Resolve the component link at compile time. Its position may change when
 // a suite's own rows are reordered; it is the only submenu on that page.
 struct HudSuiteRows {
@@ -216,6 +233,12 @@ static constexpr HudSuiteMenuSpec kHudSuites[] = {
 		{UiId::SodaDesc, L"    汽水：左上角猫咪与心形血条显示个人状态，队友并排显示在左下方。"}},
 	{UiId::RelayName, L"RELAY HUD套件", kMenuPageRelay, HudSuite::Relay, kRelayMenu,
 		{UiId::RelayDesc, L"    中继站：底部仪表台集中显示生命、弹药与装备，队伍位于左上角。"}},
+	{UiId::RegaliaName, L"REGALIA HUD套件（鎏金）", kMenuPageRegalia, HudSuite::Regalia, kRegaliaMenu,
+		{UiId::RegaliaDesc, L"    鎏金：左下孔雀扇显示生命，队伍居中，右下为阶梯式武器栏。"}},
+	{UiId::RushName, L"RUSH HUD套件（疾驰）", kMenuPageRush, HudSuite::Rush, kRushMenu,
+		{UiId::RushDesc, L"    疾驰：右下赛车仪表显示生命与弹药，左侧显示队伍和装备。"}},
+	{UiId::BloomName, L"BLOOM HUD套件（花信）", kMenuPageBloom, HudSuite::Bloom, kBloomMenu,
+		{UiId::BloomDesc, L"    花信：樱枝托起生命与弹药，队友与装备分列两侧。"}},
 	{UiId::Mw4Name, L"MW4 HUD套件", kMenuPageMw4, HudSuite::Mw4, kMw4Menu,
 		{UiId::Mw4Desc, L"    左下斜排小队头像，右下显示武器名称与琥珀色装备栏。需要新版 Skeeto 预设素材包。"}},
 	{UiId::Bf6Name, L"BF6 HUD套件", kMenuPageBf6, HudSuite::Bf6, kBf6Menu,

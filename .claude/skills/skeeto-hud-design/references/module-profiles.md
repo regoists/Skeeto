@@ -11,7 +11,7 @@ Read only the section for the current task. This page distills experience from s
 - Wire along existing game/Paint data consumers and Surface paint; check Wanted, preview, and producers. An independent switch must not only hide results while sampling continues; shared sampling may remain when other consumers still need it.
 - Position adjust follows existing menus and screen scale. Demo data is bounded and distinct from live data; large panels such as TAB/chapter stats follow existing exceptions and do not join other HUDs' automatic position preview.
 - Before changing look, list existing behaviors: crosshair hide, weapon switch, threshold colors, settle sorting, style/info switches, etc. Looking better must not drop those behaviors.
-- Large backplate fill alpha at most 110. Forbid whole-panel backgrounds at alpha 180+; thin accent bars may be darker. Text readability comes from type, outline, or shadow—not from painting the panel solid.
+- Keep the game visible through broad combat readouts. See [visual judgment](../SKILL.md#visual-judgment) and [overlapping plates](hud-suites.md#visual-emphasis).
 
 **Accept:** Real combat and preview; Chinese/English; extremes/no data; different resolutions; multiple HUDs on; load/spectate/death/map-change/disable-then-reopen. Measure text first, then confirm row/column space—do not estimate width from character counts.
 
@@ -51,10 +51,12 @@ For overlay ammo text, inspect `hud/ammo/skeeto_overlay_render.cpp`. It measures
 
 ## Menu artwork
 
-Separate the Skeeto keyboard menu, main menu and ESC menu before choosing a theme technique. Art can establish a strong identity in the header or along a margin while leaving a quiet area under the options. Use fixed ends and a flexible center when the panel stretches. Check symbols, focus, values and disabled states over the busiest region of the art.
+The keyboard menu, main menu and ESC menu own separate styles and settings. A shared theme can have different compositions and motion on each. See [art direction and motion](theme-motion.md) for examples and [pixel diagnosis](design-map.md#diagnose-a-soft-readout) for soft edges.
 
-- On the numbered menu, keep the version, page count, selected row, adjustment hints and footer legible at every screen edge. Compare a short page with a long localized page and verify that decoration never becomes an input target. Follow the [menu interaction guide](../../../../docs/agent-guides/menu-and-settings.md) for keys.
-- Main and ESC themes can share a visual idea and still use different layouts, motion settings and lifetimes. Switch one while leaving the other unchanged. Check motion off, classic styling, a custom accent, editor preview, cancel and apply. The art fixtures run through `tools/tests/test_mainui_preferences.py` and `tools/tests/test_escui.py`. Verify real focus and layering separately.
+- **Numbered menu.** Preserve version, page count, selected row, adjustment hints and footer at every screen edge. Try a short page and the longest translation. Inspect the key and left-hand glyph at native resolution after a font-height change. Check [keyboard behavior](../../../../docs/agent-guides/menu-and-settings.md) with `test_menu_behavior.py --smoke`. The full `test_mainui_preferences.py` also covers the numbered menu art.
+- **Main menu.** Check the player's layout, editable controls and background. Exercise focus, editor preview, cancel and apply. Use `test_mainui_preferences.py` for themes and artwork, plus `test_mainui_editor.py` for edits.
+- **ESC menu.** Check `test_escui.py` for the editor and art. Verify the actual pause layer, native actions and input release in the game when live testing is in scope.
+- **Shared checks.** Change one menu at a time with the others set differently. Try classic, custom accent and motion off where supported. Keep painted controls and hit targets together throughout a transition. The offline scripts above live in `tools/tests/`.
 
 ## 4. Custom main-menu UI
 

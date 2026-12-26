@@ -176,7 +176,7 @@ void pillRail(int key,int,int,float u,float v,int h,float& alpha,float& luma) {
 	if (key==Shade) alpha=plates::corner(u,v);
 	if (key<Bar || key>Rail) return;
 	const float x=(std::min)(u,1-u)*154/11.f;
-	const float d=hypotf((std::max)(.5f-x,0.f),v-.5f);
+	const float d=MarkRadius((std::max)(.5f-x,0.f),v-.5f);
 	alpha=coverage((.5f-d)*h);
 	if (key==Rail) alpha*=.38f;
 	if (key==Stripes) alpha*=.38f+.62f*coverage(1.4f-fabsf(remainderf(u*154+v*7,6.f)));
@@ -188,19 +188,19 @@ void bubbles(const GaugeTexel& t,float& bed,float& live,float& trim) {
 	// Nine rising beads, each with its own specular reflection.
 	const float x=7+12*roundf((t.x-7)/12);
 	const float dx=t.x-x,dy=t.y-dropY(x/110);
-	const float d=hypotf(dx,dy);
+	const float d=MarkRadius(dx,dy);
 	bed=coverage((5.9f-d)*t.scale);
 	live=coverage((4.35f-d)*t.scale);
-	trim=coverage((1.25f-hypotf(dx+1.3f,dy+1.5f))*t.scale);
+	trim=coverage((1.25f-MarkRadius(dx+1.3f,dy+1.5f))*t.scale);
 }
 unsigned marker(float x,float y) {
 	return KeylineShade((fabsf(x)+fabsf(y)-4)*.7f);
 }
 unsigned sight(float x,float y) {
-	const float u=fabsf(x),r=hypotf(x,y);
+	const float u=fabsf(x),r=MarkRadius(x,y);
 	const float ear=(std::max)(fabsf(u-8.f+.28f*(y+8))-1.f,fabsf(y+8)-3.f);
-	const float side=hypotf(u-10,y-2);
-	const float chin=hypotf(x,y-9);
+	const float side=MarkRadius(u-10,y-2);
+	const float chin=MarkRadius(x,y-9);
 	if (r<1.45f || ear<0) return 0xffffff;
 	if (side<1.95f) return pink;
 	if (chin<1.65f) return pool;

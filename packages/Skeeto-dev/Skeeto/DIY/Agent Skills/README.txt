@@ -27,3 +27,20 @@ Skeeto version if known. Skeeto source code is not required.
 It covers images, animation, VMT/VTF, audio, particles, asset optimization,
 JSON configuration and validation. Python is only needed for the optional checker;
 offline checks do not replace in-game visual and audio verification.
+
+可选的离线检查 / Optional offline check
+--------------------------------------
+
+先解包自己的素材。在 DIY\Agent Skills\skeeto-hit-feedback\ 中打开终端，
+把下面的 MyPack 路径换成自己的素材根目录。该目录下应能直接看到 skeeto\，
+以及素材用到的 materials\、sound\ 等文件夹。不要传单个 JSON 或 VPK 文件。
+
+Open a terminal in DIY\Agent Skills\skeeto-hit-feedback\. Replace the example
+path with the unpacked folder containing skeeto\ and the asset directories.
+
+  python -X utf8 scripts/validate_feedback.py "D:\MyPack"
+
+有外部依赖时可追加 --dependency-root "D:\SharedPack"。如果游戏里已将
+JSON 数量上限调为 128，可追加 --style-limit 128，默认按 64 套检查。
+Use --dependency-root for another unpacked pack. Match --style-limit to the
+in-game JSON limit if you changed it. The default is 64.

@@ -124,7 +124,7 @@ int HudScalePx(int base, int scalePct);
 int HudSmLayoutBase(int layoutMain);
 bool IfaceAlive(void* inst);
 bool IsExec(void* p);
-bool LocalEyePos(float* outEye);
+bool LocalEyePos(float* outEye, void** outViewer = nullptr);
 float LocalPlayHeadLift(int zc);
 bool LocalPlayWorldToScreen(const float* world, float* outSx, float* outSy, int sw, int sh);
 bool PtrCommitted(const void* p);

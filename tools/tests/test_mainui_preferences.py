@@ -245,10 +245,10 @@ int main(int argc,char**){
  // Shareable appearance roundtrip, invalid colors leave the active layout intact.
  MainUiLayoutReset();for(int i=0;i<g_mainUiAppliedLayout.count;++i)assert(g_mainUiAppliedLayout.slots[i].action!=935);g_mainUiBackdropRgb=RGB(30,60,90);g_mainUiBackdropFollow=true;g_mainUiBackdrop=35;
  for(int action:{928,929}){assert(MainUiActionKnown(action));for(int i=0;i<g_mainUiAppliedLayout.count;++i)assert(g_mainUiAppliedLayout.slots[i].action!=action);}
- // The theme travels with the layout. Legacy profiles default to FROST plus motion.
- assert(MainUiTheme()==3 && MainUiMotionEnabled());
+ // A fresh menu and a profile without a theme both start on REGALIA.
+ assert(MainUiTheme()==4 && MainUiMotionEnabled());
  g_mainUiConfigDirty=false;
- assert(MainUiAppearanceAction(kMainUiFirstThemeAction+3)&&!g_mainUiConfigDirty);
+ assert(MainUiAppearanceAction(kMainUiFirstThemeAction+kMainUiDefaultTheme)&&!g_mainUiConfigDirty);
  for(int i=0;i<kMainUiThemeCount;++i){
   assert(MainUiAppearanceAction(kMainUiFirstThemeAction+i)&&MainUiTheme()==i&&g_mainUiConfigDirty);
   g_mainUiConfigDirty=false;
@@ -273,9 +273,18 @@ int main(int argc,char**){
  assert(strstr(body,"\ntheme=0\nmotion=0\n"));
  std::string legacy=body;
  legacy.erase(legacy.find("theme="),strlen("theme=0\nmotion=0\n"));
- assert(MainUiConfigApply(legacy.data(),true) && MainUiTheme()==3 && MainUiMotionEnabled());
+ assert(MainUiConfigApply(legacy.data(),true) && MainUiTheme()==kMainUiDefaultTheme && MainUiMotionEnabled());
  assert(MainUiConfigApply(body) && MainUiTheme()==0 && !MainUiMotionEnabled());
- for(const char* bad:{"theme=4\nmotion=1\n","theme=1\nmotion=2\n","theme=1\ntheme=2\n"}){
+ for(int theme=1;theme<kMainUiThemeCount;++theme){
+  auto variant=legacy+"theme="+std::to_string(theme)+"\nmotion=1\n";
+  assert(MainUiConfigApply(variant.data())&&MainUiTheme()==theme&&MainUiMotionEnabled());
+  static char persisted[kMainUiProfileBytes]{};
+  assert(MainUiConfigCapture(persisted)&&MainUiConfigApply(body)&&MainUiTheme()==0);
+  assert(MainUiConfigApply(persisted)&&MainUiTheme()==theme&&MainUiMotionEnabled());
+ }
+ assert(MainUiConfigApply(body)&&MainUiTheme()==0&&!MainUiMotionEnabled());
+ const auto beyond="theme="+std::to_string(kMainUiThemeCount)+"\nmotion=1\n";
+ for(const char* bad:{beyond.c_str(),"theme=1\nmotion=2\n","theme=1\ntheme=2\n"}){
   auto corrupt=legacy+bad;
   assert(!MainUiConfigApply(corrupt.data()) && MainUiTheme()==0 && !MainUiMotionEnabled());
  }

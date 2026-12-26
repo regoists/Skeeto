@@ -242,11 +242,11 @@ void gaugeTexel(const GaugeTexel& t, float& bed, float& live, float& trim) {
 	const float belly=sinf(v*3.141593f);
 	const float width=.25f+4.05f*belly;
 	const float sweep=d+5+1.3f*sinf(9*v);
-	const float droplet=hypotf(x-27,y-40);
+	const float droplet=MarkRadius(x-27,y-40);
 	bed=ink(width+1.2f-fabsf(d))+.54f*ink(2.1f-fabsf(sweep))*ink(29-fabsf(y-52));
 	live=ink(width-fabsf(d))*(.72f+.28f*BrushCoverage(i,j,.5f,.5f));
 	trim=ink(1.f-fabsf(sweep))*ink(27-fabsf(y-52))
-		+ink(.8f-fabsf(droplet-2.6f))+ink(1.35f-hypotf(x-25,y-31))
+		+ink(.8f-fabsf(droplet-2.6f))+ink(1.35f-MarkRadius(x-25,y-31))
 		+ink(.6f-fabsf(d-width-2))*ink(19-fabsf(y-60));
 }
 
@@ -266,7 +266,7 @@ unsigned pointer(float x, float y) {
 	if (fin<1.7f) c=0xffbf53;
 	if (body<=1) {
 		c=0xfff5d8;
-		if (hypotf(d+.6f,y+7)<2.8f || hypotf(d-2,y+1.8f)<2.9f || y>2) c=0xf33c1a;
+		if (MarkRadius(d+.6f,y+7)<2.8f || MarkRadius(d-2,y+1.8f)<2.9f || y>2) c=0xf33c1a;
 		if (fabsf(d)>2.7f && fabsf(y+7)<.77f) c=dark;
 	}
 	return c;
@@ -275,7 +275,7 @@ unsigned pointer(float x, float y) {
 unsigned sight(float x, float y) {
 	constexpr unsigned ink=0x0b141b, bone=0xfff6da, gold=0xffba36;
 	const float u=fabsf(x), v=fabsf(y);
-	const float r=hypotf(x,y);
+	const float r=MarkRadius(x,y);
 	// Pinwheel of curved petals, with a vermilion seal and gilt edges.
 	if (r<1.45f) return 0xfff9cf;
 	if (r<2.52f) return ink;

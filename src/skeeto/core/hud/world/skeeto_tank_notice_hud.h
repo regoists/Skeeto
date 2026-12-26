@@ -5,7 +5,7 @@
 #include <Windows.h>
 
 void ClampTankNoticeHud();
-void TankSpawnNoticePaint();
+void TankSpawnNoticePaint(RECT& occupied);
 void HordeNoticeTrigger();
 void TankNoticeHudNudgeScreen(int dx, int dy);
 void TankNoticeHudInvalidateFont();

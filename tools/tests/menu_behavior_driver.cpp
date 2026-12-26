@@ -494,9 +494,9 @@ static void CheckPanelMove() {
 	Fresh(kMenuPageMenuStyle, 0);
 	const int initial = g_uiMenuTheme;
 	MenuProcessKey(1);
-	const bool selected = initial == 2 && MenuChoiceDigit() == 1 && g_uiMenuTheme == initial && !s_saves;
-	MenuRouteAdjust(-1);
-	MenuRouteAdjust(-1);
+	const bool selected = skmenuart::themes[initial].label.id == UiId::MenuRush &&
+		MenuChoiceDigit() == 1 && g_uiMenuTheme == initial && !s_saves;
+	for (int i = 0; i < initial; ++i) MenuRouteAdjust(-1);
 	const Lines classic = Snapshot();
 	MenuRouteAdjust(-1);
 	const bool wrapped = g_uiMenuTheme == skmenuart::lastTheme;
@@ -677,10 +677,10 @@ static void Remediate() {
 	g_uiLang = 1;
 	const int zh = OpenSearchTarget(L"枪械", kMenuPageSupplyScanFilter, 0, 3) ? 1 : 0;
 	g_uiLang = 2;
-	const int tab = OpenSearchTarget(L"Background color", kMenuPageTabBoardStyle, 0, 1) ? 1 : 0;
+	const int tab = OpenSearchTarget(L"Background color", kMenuPageTabBoardStyle, 0, 6) ? 1 : 0;
 	const int tabPage = g_menuPage;
 	g_uiLang = 1;
-	const int chapter = OpenSearchTarget(L"背景颜色", kMenuPageChapStatsStyle, 0, 1) ? 1 : 0;
+	const int chapter = OpenSearchTarget(L"背景颜色", kMenuPageChapStatsStyle, 0, 6) ? 1 : 0;
 	const int chapterPage = g_menuPage;
 	g_uiLang = 0;
 	printf("{\"op\":\"language\",\"en\":%d,\"zh\":%d,\"tab\":%d,\"tabPage\":%d,\"chapter\":%d,\"chapterPage\":%d}\n",

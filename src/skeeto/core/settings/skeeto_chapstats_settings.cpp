@@ -1,7 +1,7 @@
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "settings/skeeto_chapstats_settings.h"
 #include "settings/skeeto_settings_registry.h"
-#include "tab/skeeto_panel_draw.h"
+#include "panels/skeeto_panel_draw.h"
 
 #include <cstdio>
 

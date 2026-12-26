@@ -214,10 +214,10 @@ int main() {
     assert(savedTheme==1&&saves==1);
     MainUiEditorBegin();
     MainUiEditorAction(723);
-    MainUiDrawEditor(false);assert(previewTheme==3&&savedTheme==1);
+    MainUiDrawEditor(false);assert(previewTheme==kMainUiDefaultTheme&&savedTheme==1);
     assert(g_mainUiBackdrop == 40);
     MainUiEditorAction(724);
-    assert(!MainUiEditorActive() && saves == 2 && g_mainUiBackdrop == 0 && savedTheme == 3);
+    assert(!MainUiEditorActive() && saves == 2 && g_mainUiBackdrop == 0 && savedTheme == kMainUiDefaultTheme);
     assert(g_mainUiAppliedLayout.slots[0].w == savedWidth);
     // A text/decor element must never be parented under a submenu.
     int element = -1, button = -1;
@@ -365,7 +365,7 @@ int main() {
     g_mainUiAppliedLayout.count=0;
     MainUiEditorBegin();
     MainUiEditorAction(kMainUiFirstThemeAction);MainUiDrawEditor(false);
-    assert(previewTheme==0&&savedTheme==3);
+    assert(previewTheme==0&&savedTheme==kMainUiDefaultTheme);
     MainUiEditorAction(724);assert(savedTheme==0);
     puts("PASS: editor theme tabs, draft preview, inline editing, validation, modal isolation, cancel, apply, reset and empty layout");
 }

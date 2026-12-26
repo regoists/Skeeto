@@ -14,7 +14,7 @@ BOUNDARIES = r'''
 #include "shared/skeeto_trace_types.h"
 using DWORD=unsigned;
 static unsigned now=1000, calls=0, skipCalls=0, failCall=0;
-static bool badFraction=false;
+static bool badFraction=false,mergedEyeHit=false;
 static void* const pawnEntity=(void*)2;
 static void* const world=(void*)1;
 struct Pose { float camera[3],forward[3];unsigned at;void* pawn;bool valid; };
@@ -26,15 +26,16 @@ static void* const human=(void*)8;
 static void* const bot=(void*)9;
 static void* const prop=(void*)10;
 static void* const stale=(void*)11;
+static void* const reserveBot=(void*)12;
 static int g_offTeam=12;
 static int EntGetRefHandle(void* entity){return int(uintptr_t(entity))|0x1000;}
 static void* EntGet(int i){return i==0 ? world : i==11 ? nullptr : (void*)i;}
 static const char* EntNetClassName(int i){
- return i==9 ? "SurvivorBot" : i==10 ? "CPhysicsProp" : "CTerrorPlayer";
+ return i==9 || i==12 ? "SurvivorBot" : i==10 ? "CPhysicsProp" : "CTerrorPlayer";
 }
 static bool EntRead(void* entity,int off,int* team){
  assert(off==g_offTeam);
- *team=(entity==human || entity==bot || entity==prop || entity==stale) ? 2 : 3;
+ *team=entity==reserveBot ? 4 : (entity==human || entity==bot || entity==prop || entity==stale) ? 2 : 3;
  return true;
 }
 // FILTER
@@ -65,6 +66,9 @@ static bool Trace(const float* a,const float* b,void* skip0,TraceFilterSkip2* fi
    if(inside)break;
   }
  }
+ // ClipTraceToTrace can keep a previous startsolid flag after replacing
+ // the entity in a merged trace. A filtered ray must prove the source.
+ if(mergedEyeHit && !filter && out->startsolid && out->ent==human)out->ent=world;
  if(badFraction)out->fraction=NAN;
  return true;
 }
@@ -84,7 +88,7 @@ CASES = r'''
 static void Reset(){
  g_tpsAimPose={{-40,20,0},{1,0,0},1000,pawnEntity,true};
  count=1;boxes[0]={{1000,-1000,-1000},{1010,1000,1000},world};
- calls=skipCalls=failCall=0;badFraction=false;
+ calls=skipCalls=failCall=0;badFraction=mergedEyeHit=false;
 }
 int main(){
  float eye[3]={0,0,0},point[3]{};
@@ -99,6 +103,27 @@ int main(){
  Reset();boxes[count++]={{-5,15,-5},{10,25,5},world};
  assert(TpsAimCenterPoint(pawnEntity,eye,point) && point[0]==1000 && calls==3 && skipCalls==0);
  bool blocked=false;
+ // Two simultaneous overlaps at the near plane. An ally must not consume
+ // the escape trace needed to get out of the prop and acquire the real target.
+ for(float side : {-20.f,20.f}) {
+  Reset();g_tpsAimPose.camera[1]=side;
+  float raw[3]{},base[3]{},aim[3]{};
+  boxes[count++]={{150,side-1,-5},{155,side+1,5},(void*)7};
+  assert(TpsAimCenterPoint(pawnEntity,eye,point,&blocked)&&!blocked&&point[0]==150);
+  assert(TpsAimAnglesToPoint(eye,point,raw,base));
+  for(void* ally : {human,bot,reserveBot}) {
+   calls=skipCalls=0;count=2;
+   boxes[count++]={{-5,side-4,-5},{8,side+4,5},ally};
+   boxes[count++]={{-5,side-4,-5},{12,side+4,5},prop};
+   boxes[count++]={{25,side-4,-5},{35,side+4,5},human};
+   assert(TpsAimCenterPoint(pawnEntity,eye,point,&blocked)&&!blocked);
+   assert(point[0]==150 && calls<=3 && TpsAimAnglesToPoint(eye,point,raw,aim));
+   assert(!std::memcmp(base,aim,sizeof(base)));
+   boxes[4]={{5,-4,-5},{10,4,5},ally};
+   assert(TpsAimCenterPoint(pawnEntity,eye,point,&blocked)&&blocked);
+   assert(TpsAimAnglesToPoint(eye,point,raw,aim)&&!std::memcmp(base,aim,sizeof(base)));
+  }
+ }
  // Alternate a clear view with both kinds of survivors crossing each shoulder.
  // Verify the actual eye angle, not only the trace or a success flag.
  for(float side : {-20.f,20.f}) {
@@ -111,7 +136,7 @@ int main(){
    boxes[count++]={{5,side-5,-5},{10,side+5,5},entity};
    boxes[count++]={{14,side-5,-5},{24,side+5,5},entity==human ? bot : human};
    assert(TpsAimCenterPoint(pawnEntity,eye,point,&blocked) && !blocked);
-   assert(calls==3 && skipCalls==1 && point[0]==1000 && point[1]==side);
+   assert(calls==2 && skipCalls==0 && point[0]==1000 && point[1]==side);
    assert(TpsAimAnglesToPoint(eye,point,raw,aim) && !std::memcmp(base,aim,sizeof(base)));
    boxes[count++]={{45,side-5,-5},{50,side+5,5},(void*)7};
    assert(TpsAimCenterPoint(pawnEntity,eye,point,&blocked) && point[0]==45 && !blocked);
@@ -125,10 +150,22 @@ int main(){
  assert(TpsAimCenterPoint(pawnEntity,eye,point,&blocked) && blocked && point[0]==1000 && calls==3);
  Reset();boxes[count++]={{5,15,-5},{10,25,5},human};
  boxes[count++]={{25,-4,-5},{35,4,5},bot};
- assert(TpsAimCenterPoint(pawnEntity,eye,point,&blocked) && blocked && point[0]==1000 && calls==3);
+ assert(TpsAimCenterPoint(pawnEntity,eye,point,&blocked) && blocked && point[0]==1000 && calls==2);
  Reset();boxes[count++]={{-5,15,-5},{10,25,5},world};
  boxes[count++]={{15,15,-5},{20,25,5},bot};
  assert(TpsAimCenterPoint(pawnEntity,eye,point,&blocked) && !blocked && point[0]==1000 && calls==3);
+ // The reported end entity is not necessarily what overlapped the eyes.
+ Reset();mergedEyeHit=true;boxes[count++]={{-4,-4,-4},{4,4,4},human};
+ assert(TpsAimCenterPoint(pawnEntity,eye,point,&blocked)&&blocked&&point[0]==1000&&calls==3);
+ boxes[count++]={{-5,-4,-4},{4,4,4},world};
+ assert(!TpsAimCenterPoint(pawnEntity,eye,point)); // Real solid behind the overlap.
+ // A failed origin check cannot publish a point. Both rays may need recovery.
+ Reset();boxes[count++]={{-5,15,-5},{10,25,5},prop};
+ boxes[count++]={{-4,-4,-4},{4,4,4},human};failCall=4;
+ point[0]=-5;
+ assert(!TpsAimCenterPoint(pawnEntity,eye,point)&&point[0]==-5&&calls==4);
+ calls=0;failCall=0;
+ assert(TpsAimCenterPoint(pawnEntity,eye,point,&blocked)&&blocked&&point[0]==1000&&calls==4);
  // Real cover, infected, props and unverified entities must stay in the camera ray.
  for(void* entity : {world,(void*)3,prop,stale}) {
   Reset();boxes[count++]={{5,15,-5},{10,25,5},entity};
@@ -156,7 +193,7 @@ int main(){
  Reset();boxes[0].entity=(void*)7;boxes[count++]={{50,-4,-5},{60,4,5},(void*)7};
  assert(TpsAimCenterPoint(pawnEntity,eye,point,&blocked) && !blocked); // Another hitbox on the intended actor.
  Reset();boxes[count++]={{-5,-5,-5},{10,25,5},world};
- assert(!TpsAimCenterPoint(pawnEntity,eye,point) && calls<=3); // Actual shoot origin is solid.
+ assert(!TpsAimCenterPoint(pawnEntity,eye,point) && calls==4); // Both rays start in solid and each gets at most one retry.
  Reset();boxes[count++]={{-5,15,-5},{10,25,5},(void*)3};
  boxes[count++]={{-5,15,-5},{10,25,5},(void*)4};
  assert(!TpsAimCenterPoint(pawnEntity,eye,point) && calls==2); // No unbounded skip chain.

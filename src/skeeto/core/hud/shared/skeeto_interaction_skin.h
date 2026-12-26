@@ -1,5 +1,6 @@
 #pragma once
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "hud/suites/skeeto_hud_suite_ids.h"
 
 extern int g_worldInteractionStyle;
 extern int g_selfInteractionStyle;
@@ -7,8 +8,13 @@ extern int g_selfInteractionStyle;
 namespace interaction_hud {
 inline constexpr int kDefaultStyle = 2;
 inline constexpr int kPrintStyle = 3;
-constexpr int NormalizeStyle(int style) { return style >= 0 && style <= kPrintStyle ? style : kDefaultStyle; }
-constexpr int NextStyle(int style, int dir = 1) { return (NormalizeStyle(style) + dir + kPrintStyle + 1) % (kPrintStyle + 1); }
+// 0..3 are the original styles. The remaining IDs follow the append-only suite list.
+inline constexpr int kStyleCount = kPrintStyle + int(HudSuite::Count);
+constexpr int NormalizeStyle(int style) { return style >= 0 && style < kStyleCount ? style : kDefaultStyle; }
+constexpr int NextStyle(int style, int dir = 1) { return (NormalizeStyle(style) + dir + kStyleCount) % kStyleCount; }
+constexpr HudSuite StyleSuite(int style) {
+    return style > kPrintStyle && style < kStyleCount ? HudSuite(style - kPrintStyle) : HudSuite::Off;
+}
 
 inline void DrawPrint(int x, int y, int w, int h, float frac) {
     const int fill = int(frac * w + .5f);
@@ -48,8 +54,8 @@ struct Skin {
 };
 
 inline Skin Resolve(int style) {
-    if (style == 0 || style == kPrintStyle) return {};
-    const auto& plate = kPlates[NormalizeStyle(style) - 1];
+    if (style < 1 || style > int(_countof(kPlates))) return {};
+    const auto& plate = kPlates[style - 1];
     const int id = SurfHudMat(plate.material);
     int w = 0, h = 0;
     if (!SurfHudMatSize(id, &w, &h) || w != 1024 || h != 256) return {};

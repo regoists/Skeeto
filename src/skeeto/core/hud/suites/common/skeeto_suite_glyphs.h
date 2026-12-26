@@ -10,6 +10,9 @@
 
 namespace hud_suite {
 void Fit(Gdiplus::Graphics& g, Region r, int w, int h);
+// Rows are largest first so a single supersampling buffer serves every size.
+struct DigitRow { const Region* glyphs; int height; };
+bool BakeDigits(const SuiteArt& art, BYTE* data, int width, const DigitRow* sizes, int count);
 bool Figures(Gdiplus::Graphics& target, BYTE* data, const Atlas& a);
 void Symbols(Gdiplus::Graphics& g, const Atlas& a);
 bool Legends(Gdiplus::Graphics& g, const Atlas& a);
@@ -20,6 +23,18 @@ void Profile(const GlyphPainter& p, bool reverse);
 // Distance across a single pixel approximates area coverage at each sloped
 // edge. Keep a constant rake and stroke across all five inventory slots.
 inline float coverage(float d) { return std::clamp(d+.5f,0.f,1.f); }
+// Baked marks only use small, finite coordinates. Accumulate their squares
+// in double to preserve the rounding of subpixel keylines without hypot's
+// overflow handling on every sample.
+inline float MarkRadius(float x,float y) {
+	return float(std::sqrt(double(x)*x+double(y)*y));
+}
+// Truncated remainder for atlas units, including negative rail offsets.
+// The short repeat counts and single-precision periods multiply exactly here.
+inline float MarkPhase(float x,float period) {
+	const int turns=int(double(x)/period);
+	return float(x-turns*double(period));
+}
 // Dry brush grain shared by the print and ink-wash masks.
 float BrushCoverage(int x, int y, float u, float v);
 // Weapon-gauge pointer: white silhouette inside a dark keyline.

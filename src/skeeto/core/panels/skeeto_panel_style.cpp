@@ -1,4 +1,4 @@
-#include "tab/skeeto_panel_draw.h"
+#include "panels/skeeto_panel_draw.h"
 #include "shared/skeeto_ui_text.h"
 
 #include <cstdio>
@@ -25,10 +25,27 @@ static const unsigned char kPsTextRgb[kPsTextN][3] = {
 };
 static int PsClamp(int v, int lo, int hi) { return v < lo ? lo : (v > hi ? hi : v); }
 
-// Paint: table lookups on the cached struct only.
+// Themes art-direct the three colours together. Changing a theme never writes
+// over the player's Classic presets or console RGB.
+struct PanelPalette {
+	unsigned char bg[9], accent[6], text[3];
+};
+static constexpr PanelPalette kArtPalettes[] = {
+	{{  5, 20, 34,  9, 44, 64, 15, 49, 65 }, { 97,237,223, 255,170,114 }, { 227,248,250 }}, // TIDE
+	{{ 17, 12, 30, 45, 25, 79, 43, 31, 68 }, {228,255, 81, 255,132,199 }, { 249,247,255 }}, // BEAT
+	{{ 27, 18, 39, 59, 36, 74, 55, 37, 66 }, {248,215,142, 255,166,205 }, { 255,244,228 }}, // TSUKI
+};
+static_assert(_countof(kArtPalettes) + 1 == int(PanelTheme::Count));
+static PanelTheme ValidTheme(int index) {
+	return index > 0 && index < int(PanelTheme::Count) ? PanelTheme(index) : PanelTheme::Classic;
+}
+
 void PanelStyleResolve(const PanelStyle& st, PanelStyleColors* o) {
+	o->theme = ValidTheme(int(st.theme));
+	o->motion = st.motion;
+	const PanelPalette* art = o->theme == PanelTheme::Classic ? nullptr : &kArtPalettes[int(o->theme)-1];
 	const int bg = PsClamp(st.bg, 0, kPsBgCustom);
-	if (bg == kPsBgCustom) {
+	if (!art && bg == kPsBgCustom) {
 		o->bodyR = PsClamp(st.cr, 0, 255);
 		o->bodyG = PsClamp(st.cg, 0, 255);
 		o->bodyB = PsClamp(st.cb, 0, 255);
@@ -40,16 +57,16 @@ void PanelStyleResolve(const PanelStyle& st, PanelStyleColors* o) {
 		o->rowG = PsClamp(o->bodyG + shade, 0, 255);
 		o->rowB = PsClamp(o->bodyB + shade, 0, 255);
 	} else {
-		const unsigned char* c = kPsBgRgb[bg];
+		const unsigned char* c = art ? art->bg : kPsBgRgb[bg];
 		o->bodyR = c[0]; o->bodyG = c[1]; o->bodyB = c[2];
 		o->headR = c[3]; o->headG = c[4]; o->headB = c[5];
 		o->rowR = c[6]; o->rowG = c[7]; o->rowB = c[8];
 	}
 	o->bgA = PsClamp(st.alpha, 60, 100) * 255 / 100;
-	const unsigned char* a = kPsAccentRgb[PsClamp(st.accent, 0, kPsAccentN - 1)];
+	const unsigned char* a = art ? art->accent : kPsAccentRgb[PsClamp(st.accent, 0, kPsAccentN - 1)];
 	o->accR = a[0]; o->accG = a[1]; o->accB = a[2];
 	o->hiR = a[3]; o->hiG = a[4]; o->hiB = a[5];
-	const unsigned char* t = kPsTextRgb[PsClamp(st.text, 0, kPsTextN - 1)];
+	const unsigned char* t = art ? art->text : kPsTextRgb[PsClamp(st.text, 0, kPsTextN - 1)];
 	o->text = RGB(t[0], t[1], t[2]);
 	o->edge = PsClamp(st.border, 0, kPsBorderN - 1);
 	o->edgeA = o->edge == 2 ? o->bgA / 5 : o->bgA / 10;
@@ -58,7 +75,7 @@ void PanelStyleResolve(const PanelStyle& st, PanelStyleColors* o) {
 
 
 void PanelStyleVisitKeys(const char* prefix, void* ctx, void (*visit)(void*, const char*)) {
-	static const char* const suffixes[] = { "bg", "bg_rgb", "accent", "text", "border", "zebra" };
+	static const char* const suffixes[] = { "bg", "bg_rgb", "accent", "text", "border", "zebra", "theme", "motion" };
 	char key[64]{};
 	for (const char* suffix : suffixes) {
 		snprintf(key, sizeof(key), "%s%s", prefix, suffix);
@@ -67,8 +84,9 @@ void PanelStyleVisitKeys(const char* prefix, void* ctx, void (*visit)(void*, con
 }
 
 void PanelStyleSave(FILE* f, const char* pre, const PanelStyle& st) {
-	fprintf(f, "%sbg=%d\n%sbg_rgb=%d,%d,%d\n%saccent=%d\n%stext=%d\n%sborder=%d\n%szebra=%d\n",
-		pre, st.bg, pre, st.cr, st.cg, st.cb, pre, st.accent, pre, st.text, pre, st.border, pre, st.zebra ? 1 : 0);
+	fprintf(f, "%sbg=%d\n%sbg_rgb=%d,%d,%d\n%saccent=%d\n%stext=%d\n%sborder=%d\n%szebra=%d\n%stheme=%d\n%smotion=%d\n",
+		pre, st.bg, pre, st.cr, st.cg, st.cb, pre, st.accent, pre, st.text, pre, st.border, pre, st.zebra ? 1 : 0,
+		pre, int(st.theme), pre, st.motion ? 1 : 0);
 }
 
 // true = the line belongs to this panel's style prefix (consumed even if unknown).
@@ -86,16 +104,27 @@ bool PanelStyleLoadLine(const char* line, const char* pre, PanelStyle* st) {
 	else if (sscanf(k, "text=%d", &v) == 1) st->text = PsClamp(v, 0, kPsTextN - 1);
 	else if (sscanf(k, "border=%d", &v) == 1) st->border = PsClamp(v, 0, kPsBorderN - 1);
 	else if (sscanf(k, "zebra=%d", &v) == 1) st->zebra = v != 0;
+	else if (sscanf(k, "theme=%d", &v) == 1) st->theme = ValidTheme(v);
+	else if (sscanf(k, "motion=%d", &v) == 1) st->motion = v != 0;
 	return true;
 }
 
-// Panel style shared by the TAB board and the chapter stats panel: one struct, one
-// menu page body / digit handler, separate INI keys. Paint only reads the struct and
-// the constant preset tables below. Defaults reproduce the pre-style look exactly.
-// Style page [1]..[7]; custom RGB is set by console command, and [7] resets the
-// style while retaining that RGB value.
+const wchar_t* PanelThemeName(PanelTheme theme) {
+	switch (theme) {
+	case PanelTheme::Tide: return UiText(UiId::PsThemeTide, L"TIDE 潮汐");
+	case PanelTheme::Beat: return UiText(UiId::PsThemeBeat, L"BEAT 节拍");
+	case PanelTheme::Tsuki: return UiText(UiId::PsThemeTsuki, L"TSUKI 月见");
+	default: return UiText(UiId::PsThemeClassic, L"经典");
+	}
+}
+
+// The TAB board and chapter stats each own a style. Reset retains custom RGB.
 void PanelStyleMenuApply(PanelStyle* st, const PanelStyle& def, PanelStyleMenuAction action, int dir) {
 	switch (action) {
+	case PanelStyleMenuAction::Theme:
+		st->theme = PanelTheme((int(st->theme) + dir + int(PanelTheme::Count)) % int(PanelTheme::Count));
+		break;
+	case PanelStyleMenuAction::Motion: st->motion = !st->motion; break;
 	case PanelStyleMenuAction::Background: st->bg = (PsClamp(st->bg, 0, kPsBgCustom) + dir + kPsBgN) % kPsBgN; break;
 	case PanelStyleMenuAction::Alpha: st->alpha = PsClamp(st->alpha + dir * 10, 60, 100); break;
 	case PanelStyleMenuAction::Accent: st->accent = (PsClamp(st->accent, 0, kPsAccentN - 1) + dir + kPsAccentN) % kPsAccentN; break;

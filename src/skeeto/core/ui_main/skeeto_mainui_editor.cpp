@@ -467,11 +467,16 @@ void MainUiDrawEditor(bool registration) {
 	int mx=0,my=0;
 	const bool mouse=!registration&&!MainUiEditorUnderlay()&&MainUiMouse(&mx,&my);
 	const int hover=mouse?MainUiHit(mx,my):-1;
-	text(0,10,UiText(UiId::MainUiEditorTitle,L"主菜单编辑"),212,white);
-	text(232,10,UiText(UiId::MainUiEditorTheme,L"视觉主题"),128,muted);
-	constexpr int pitch=664/kMainUiThemeCount;
+	text(0,10,UiText(UiId::MainUiEditorTitle,L"主菜单编辑"),172,white);
+	text(178,10,UiText(UiId::MainUiEditorTheme,L"视觉主题"),126,muted);
+	// Reserve more room for long display names. Derive both hitboxes and
+	// painted tabs from the same integer boundaries, even at fractional scale.
+	int units[kMainUiThemeCount+1]{};
+	for(int i=0;i<kMainUiThemeCount;++i)
+		units[i+1]=units[i]+3+(std::max)(5,int(wcslen(MainUiThemeLabel(i))));
+	auto edge=[&](int i){return ox+U(312+728*units[i]/units[kMainUiThemeCount]);};
 	for(int i=0;i<kMainUiThemeCount;++i) {
-		const int id=kMainUiFirstThemeAction+i,x=ox+U(370+i*pitch),y=oy,w=U(pitch-8),h=U(34);
+		const int id=kMainUiFirstThemeAction+i,x=edge(i),y=oy,w=edge(i+1)-x-U(5),h=U(34);
 		if(registration) {
 			MainUiEditorAddHit(x,y,x+w,y+h,id);
 			continue;
@@ -493,7 +498,7 @@ void MainUiDrawEditor(bool registration) {
 			SurfColor(GetRValue(c),GetGValue(c),GetBValue(c),255);
 			SurfFill(x,y+h+1,x+w,y+h+1+U(3));
 		}
-		MainUiText(view.bodyFont,x+U(10),y+(h-view.fontPx[2])/2,ink,MainUiThemeLabel(i),w-U(18));
+		MainUiText(view.bodyFont,x+U(8),y+(h-view.fontPx[2])/2,ink,MainUiThemeLabel(i),w-U(14));
 	}
 	text(0,48,UiText(UiId::MainUiEditorHint,L"拖动移动；右下角缩放；方向键微调，Ctrl 调整大小，Shift 加速。"),1040,muted);
 	static SurfOwnedHudFont previewSlots[3];

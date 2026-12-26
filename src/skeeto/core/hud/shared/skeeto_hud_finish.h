@@ -15,10 +15,17 @@ void Meter(int x, int y, int w, int h, float fraction, COLORREF color, int alpha
 int DigitsWidth(int h, const wchar_t* text);
 bool Digits(int x, int y, int h, COLORREF ink, const wchar_t* text, int alpha = 255);
 
+enum class BossMark { Lock, Eye, Heart, Left, Right, Corner, Band };
+bool BossIcon(BossMark mark, int x, int y, int size, COLORREF ink, int alpha = 255);
+void BossBanner(int x, int y, int w, int h, int alpha);
+void WitchFrame(int x, int y, int w, int h, int corner);
+
 enum class Mark { Fire, Burst, Toss, Scan, Focus, Headshot, Hourglass, Alert, Streak };
 bool Icon(Mark mark, int x, int y, int size, COLORREF ink, int alpha = 255);
 enum class Stamp { Special, Common, Knife, Skeet, Slash, Headshot, Tank, Witch, Day, Night, Speed, Tally };
 bool Emblem(Stamp stamp, int x, int y, int size, COLORREF ink);
+enum class Round { Incendiary, Explosive };
+bool AmmoRound(Round kind, int x, int y, int size);
 bool LaserSight(int x, int y, int size);
 bool Stopwatch(int x, int y, int size, COLORREF ink, float angle);
 void Tachometer(int x, int y, int w, int h, int speed, COLORREF ink);

@@ -3,10 +3,14 @@
 #include "hud/shared/skeeto_hud_finish.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/helpers/skeeto_memread.h"
+#include "clientux/system/skeeto_netvars.h"
 #include "bus/skeeto_host.h"
 #include "menu/shell/skeeto_menu_page_ids.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "hud/shared/skeeto_interaction_skin.h"
+#include "hud/interaction/skeeto_interaction_draw.h"
+#include "settings/skeeto_hud_gate_settings.h"
 #include "shared/skeeto_runtime.h"
 #include "shared/skeeto_ui_text.h"
 #include <Windows.h>
@@ -53,9 +57,33 @@ void InteractHudDropFont() {
 	g_interactHudFontPx = 0;
 }
 
-void InteractHudPaint() {
-	const bool preview = HudMenuPage(66);   // its own settings page, kMenuPageInteractHud in proxy
-	if (!HudWantsDraw(g_optInteractHud, 66)) return;
+// CHudProgressBar checks revive handles first. Map buttons and script objects
+// carry arbitrary text, so leave those to the game's own prompt.
+static const wchar_t* InteractionCaption(void* pawn) {
+	int action = 0;
+	if (pawn) {
+		if (TeamHudReadHandleIdx(pawn, g_offReviveTarget) > 0)
+			return UiText(UiId::InteractionRevive, L"救人中");
+		if (TeamHudReadHandleIdx(pawn, g_offReviveOwner) > 0)
+			return UiText(UiId::InteractionHelped, L"正被救起");
+		EntRead(pawn, g_offUseAction, &action);
+	}
+	// TerrorPlayerUseAction, shared/terror/terrorshared.h.
+	switch (action) {
+	case 1: return UiText(UiId::InteractionHeal, L"治疗中");
+	case 2: return UiText(UiId::InteractionSupply, L"补给中");
+	case 3: return UiText(UiId::InteractionRevive, L"救人中");
+	case 4: return UiText(UiId::InteractionDefib, L"除颤中");
+	case 6:
+	case 7: return UiText(UiId::InteractionDeploy, L"部署中");
+	case 8: return UiText(UiId::InteractionFuel, L"灌油中");
+	case 9: return UiText(UiId::InteractionCola, L"交付中");
+	default: return UiText(UiId::InteractionActive, L"互动中");
+	}
+}
+
+void InteractHudPaint(const TeamHudSlot* suiteOwner) {
+	const bool preview = HudMenuPage(kMenuPageInteractHud);
 	if (!g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()) return;
 	if (!g_engine || !EngInGame() || EngDrawingLoading()) return;
 	if (!MenuEnsureSurf()) return;
@@ -63,17 +91,34 @@ void InteractHudPaint() {
 	if (!SurfGetScreenSize(&sw, &sh) || sw <= 0 || sh <= 0) return;
 
 	float frac = -1.f, remain = -1.f;
-	const int local = EngLocal();
-	if (local >= 1) {
-		void* e = EntGet(local);
-		if (EntReadable(e)) frac = TeamHudReadProgressFrac(e, &remain);
-	}
+	const int local = suiteOwner ? suiteOwner->ent : EngLocal();
+	void* pawn = local >= 1 ? EntGet(local) : nullptr;
+	if ((!suiteOwner || pawn == suiteOwner->sampledPawn) && EntReadable(pawn))
+		frac = TeamHudReadProgressFrac(pawn, &remain);
 	if (frac < 0.f) {
 		if (!preview) return;   // not interacting: nothing to draw
+		pawn = nullptr;
 		frac = 0.62f;           // preview while its own page is open, so it can be positioned
 		remain = 1.4f;
 	}
 	if (frac > 1.f) frac = 1.f;
+
+	const auto theme = interaction_hud::StyleSuite(g_selfInteractionStyle);
+	const auto* caption = (suiteOwner || theme != HudSuite::Off) ? InteractionCaption(pawn) : nullptr;
+	if (suiteOwner) {
+		if (interaction_hud::DrawPersonal(g_hudSuite, true, sw, sh, frac, remain, caption)) return;
+		// A failed suite upload must not initialize or save the standalone HUD's position.
+		if (!g_optInteractHud) {
+			const int w = HudScalePx(168, 100);
+			skfinish::Meter((sw - w) / 2, sh / 2 + HudScalePx(132, 100), w, HudScalePx(8, 100),
+				frac, RGB(101, 229, 246));
+			return;
+		}
+	} else if (theme != HudSuite::Off) {
+		// Both modes share the local sheet. A failed suite draw must fall
+		// through to the ordinary HUD, not evict the sheet twice per frame.
+		if (interaction_hud::DrawPersonal(theme, false, sw, sh, frac, remain, caption)) return;
+	}
 
 	const int sc = g_interactHudScale;
 	const int h = HudScalePx(9, sc);

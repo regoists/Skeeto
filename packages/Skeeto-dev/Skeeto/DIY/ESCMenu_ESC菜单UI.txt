@@ -1,34 +1,46 @@
-﻿自定义 ESC 菜单 DIY 教程
+﻿自定义 ESC 菜单 DIY 教程  /  Custom ESC menu
 
 自定义 ESC 菜单用于进入地图后的游戏菜单。可以添加按钮、文字、ConVar 滑块、飞出子菜单和信息组件，也可以调整位置、大小、颜色与透明度。
 
-ESC 菜单布局、主菜单布局和自定义 HUD 方案互不通用。
+只想换主题，看第 1 节。想做音量滑块，看第 6 节。布局分享见第 10 节。主菜单、ESC 菜单和战斗 HUD 的方案文件不能混用。
 
 1. 开始编辑
 
-在 Skeeto 菜单中进入“自定义游戏UI按钮 → 自定义ESC菜单UI”，开启“自定义 ESC 菜单”。进入地图后按 ESC，即可打开。
+按 [ 打开 Skeeto，进入「自定义游戏UI → 自定义ESC菜单UI」。开启 [1] 自定义 ESC 菜单，进入地图后按 Esc 即可使用。
 
-也可以在控制台输入：
+- [2] 视觉主题。按 2 选中，用 - / + 切换。首次使用默认 BLOOM（花信），也可选经典、AFTERMATH、SIGNAL、FROST、REGALIA（鎏金）或 RUSH（疾驰）。这里的选择独立于主菜单和 Skeeto 数字菜单。
+- [3] 主题动效。经典外观没有这组动效。
+- [4]～[7] 调整悬停边框颜色、背景压暗程度、标题字号和按钮字号。
+- [8] 编辑 ESC 布局。进图后使用。
+
+也可以在控制台输入下面的命令开启自定义 ESC 菜单。
 
 skeeto_escmenu 1
 
-关闭控制台后，在 ESC 菜单右上角点击“编辑 ESC 布局”。已经有未保存的草稿时，入口会显示“继续编辑草稿”。也可直接输入：
+进图后关闭控制台，按 Esc，点击右上角的「编辑 ESC 布局」。已有草稿时，这里显示「继续编辑草稿」。也可直接在控制台执行下面的命令进入编辑器。
 
 skeeto_escmenu_edit
+
+Quick start
+Press [ and open Custom game UI → Custom ESC menu UI. Enable [1] or run skeeto_escmenu 1. Select [2] Visual theme and use - / + to change styles. BLOOM is the default. Toggle [3] Theme animations separately.
+Once in a map, press Esc and choose Edit ESC layout. Preview a theme in the editor and choose Apply and save to keep your changes. Esc leaves a temporary draft. Choose Resume editing draft to return to it before quitting.
+Run skeeto_escmenu_native to open the original menu once or skeeto_escmenu 0 to disable the custom menu.
+
+试做一个静音按钮
 
 编辑器左边是布局画布，右边是当前元素的属性。点击元素即可选中；位置太靠近、不方便点选时，使用右侧“元素……打开元素列表”直接选择。
 
 选中元素后，可以修改中文文字、英文文字、动作、动作参数、所属菜单、显示状态、颜色和字号。文字与参数通过系统输入框填写，可以直接输入中文或粘贴。
 
-例如，做一个静音按钮：
+选中一个新按钮，按下面的示例填写。
 
 - 中文文字：游戏静音
-- 动作：控制台命令。（原版ESC菜单指令只能绑定ConVar，无法执行ConCommand。Skeeto的ESC菜单没有这个限制。且ConVar的值使用skt_cvar写入，带特殊flag的cvar过关也不会重置）
+- 动作：控制台命令
 - 动作参数：volume 0
 
 完成后点击“应用并保存”。
 
-编辑时点击元素只会选中，不会执行它的游戏动作。按 ESC 暂离编辑时，草稿保留在本次游戏进程中；重新进入可以继续编辑。点击“取消草稿”才会丢弃未应用的修改。尚未应用或保存到槽位的草稿，退出游戏后不会保留。
+编辑时点击按钮只会选中，不会执行动作。在编辑器内切换视觉主题可以先预览，点击「应用并保存」后才生效。按 Esc 暂离编辑可保留本次草稿。取消草稿、关闭模块或退出游戏前，想保留改动请先应用，或按第 10 节把草稿存入方案槽位。
 
 2. 移动、缩放与对齐
 
@@ -177,7 +189,8 @@ volume 0.5; snd_musicvolume 0.2
 两种滑块的参数格式相同：
 
 变量名 最小值 最大值 步进
-ps：当最大值与最小值相同时，可以把某个ConVar锁死在这个值，可以反过来利用这一点实现变量的强改。
+
+想用一次点击把音量调回 50%，可以做一个「控制台命令」按钮，参数填 volume 0.5。
 
 点击“编辑动作参数”后，分别填写变量名、最小值、最大值和步进，再点击“应用这些参数”。最大值必须大于最小值，步进必须大于 0，且不大于整个范围。
 
@@ -197,8 +210,14 @@ cl_showfps 0 1 1
 
 ConVar 会话滑块（skt_cvar）
 
-这是与原版ESC菜单不同的一点。原版的ESC菜单通过菜单指令写入Cvar值，服务器内过关后带有cheat flag的值会被重置。Skeeto的ESC菜单使用skt_cvar写入，会持久化存储（持续一整个游戏进程，退出后或者进入竞技服务器失效）。
-通过 Skeeto 的 skt_cvar 设值并保留本机记录。换图、换服后照常尝试重放，记录持续到本次游戏进程结束。服务器是否接受、最终数值是多少，仍以游戏实际结果为准。
+拖动会话滑块时，Skeeto 用 skt_cvar 设置变量并记住目标值。这个记录称为「会话钉」，最多记住 64 个不同变量。换图、换服后会尝试重新应用，实际结果取决于游戏和服务器设置。只想改一次时可使用普通滑块。
+
+「自定义ESC菜单UI」第二页有两项相关设置。
+- [2] 会话钉跨启动记忆。默认开启，记录保存在 left4dead2\skeeto\escmenu\skt_cvar_pins.txt。下次启动进图后，在允许使用时会尝试恢复。关闭此项会停止跨启动读写，已有记录不会因此删除。
+- [3] 清除已记忆的会话钉。用于清空记录，并尝试恢复修改前的数值。它也会影响通过控制台 skt_cvar 命令记住的变量。
+
+只想停止自动恢复时，关闭「会话钉跨启动记忆」即可。要移除已保存的记录，请选择「清除已记忆的会话钉」。
+Turn off persistence to stop automatic restoration. To remove saved entries, clear the remembered pins.
 
 这里的 skt_cvar 是命令，不是要填进变量名栏的 ConVar。使用会话滑块时，变量名仍填 volume、cl_showfps 这样的名称，不要填成 skt_cvar volume。
 
@@ -221,7 +240,7 @@ ConVar 预设保存变量值，布局方案保存按钮和排版，两者不是�
 
 以后选择槽位，点击“执行所选预设”即可。保存预设、切换所选槽位都不会自动执行。普通滑块按普通命令恢复，会话滑块按 skt_cvar 恢复。
 
-预设文件会保存到磁盘，退出游戏后仍保留；会话设值记录只持续到游戏进程结束。下次启动后需要使用这套数值时，重新执行预设。
+ConVar 预设保存到磁盘，需要手动执行。会话滑块的值能否在下次启动时自动恢复，由第 6 节的「会话钉跨启动记忆」控制。
 
 8. 服务器、地图和时间组件
 
@@ -304,6 +323,8 @@ current.hud：当前正在使用的 ESC 布局。
 profiles\slot1.hud ～ slot8.hud：编辑器里的 8 个布局方案槽位。
 cvar_presets.bin：8 个 ConVar 数值预设，不是布局文件。
 
+ESC 的视觉主题和动效单独保存在 skeeto_setting.ini 中（escmenu_theme、escmenu_motion）。分享布局后，对方可在自己的 ESC 菜单设置里选择相同主题。
+
 编辑器里的操作：
 
 - 应用并保存：让当前草稿生效，并保存为 current.hud。
@@ -314,11 +335,15 @@ cvar_presets.bin：8 个 ConVar 数值预设，不是布局文件。
 
 分享布局：先保存到一个方案槽位，再把对应的 slotN.hud 发给对方。
 
-使用别人分享的布局：退出游戏，把文件复制到 profiles 文件夹，命名为 slot1.hud～slot8.hud 中准备使用的一个槽位；如果这个槽位已有方案，先留好自己的文件。重新进图后，在编辑器选择该槽位，载入草稿，检查并应用。
+使用别人分享的布局：退出游戏，把文件复制到 profiles 文件夹，命名为 slot1.hud～slot8.hud 中准备使用的一个槽位；如果这个槽位已有方案，先留好自己的文件。重新进图后，在编辑器选择该槽位，载入草稿，先核对按钮命令、地址和滑块范围，再点击「应用并保存」。
 
 不要把主菜单或其他 HUD 的 .hud 文件改名当作 ESC 方案。不同版本的布局格式也可能不同，读取失败时不会自动改写原文件。
 
 ConVar 预设需要另外分享 cvar_presets.bin，复制这个文件会替换整套 8 槽数值预设。只想分享按钮排版时，不用带它。
+
+Backup and sharing
+Save a draft to one of the eight layout slots. Share the matching file in left4dead2\skeeto\escmenu\profiles, named slot1.hud through slot8.hud. To import, exit the game, back up the destination slot and copy the file there using its slot name. In a map, load that slot as a draft, review the commands and slider ranges, then choose Apply and save.
+Theme and animation settings stay local. Copying cvar_presets.bin replaces all eight value presets. A session slider can also remember a value across launches. On the second setup page, [2] controls that behavior (on by default) and [3] clears remembered pins.
 
 11. 控制台快捷键与常见问题
 
@@ -334,7 +359,7 @@ bind F9 skeeto_escmenu_native
 bind F10 skeeto_escmenu_home
 bind F11 skeeto_escmenu_edit
 
-ESC 菜单没有主菜单教程里那套强制 F3/F4/F5 绑定。需要固定快捷键时，自行 bind；这些绑定保存在游戏配置中，不跟随布局方案。
+ESC 菜单没有主菜单的固定 F3/F4/F5 快捷键。要自定义快捷键，请用 bind 设置。按键绑定保存在游戏配置中，不随布局方案导入。
 
 关闭整个自定义 ESC 菜单：
 

@@ -2,7 +2,7 @@
 
 extern bool g_optSktCvarRemember;
 
-constexpr int kEscUiThemeCount = 4;
+constexpr int kEscUiThemeCount = 7;
 int EscUiTheme();
 bool EscUiMotionEnabled();
 void EscUiSetTheme(int theme);

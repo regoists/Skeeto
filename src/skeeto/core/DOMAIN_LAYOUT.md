@@ -20,6 +20,7 @@ This is the directory map for `src/skeeto/core/`. For specific owners and entry 
 | `hud/` | In-game presentation and its display-specific state. |
 | `hud/ammo/` | Ammo/map HUD settings consumers and the separate overlay window and renderer. |
 | `hud/satellite/` | HUD host and small HUDs, including elimination counters and persistence, clock, NetGraph, and Cache Offload HUD. |
+| `hud/interaction/` | Shared screen and world progress rendering. Holds the two texture caches and the live crop, marker and countdown logic. |
 | `hud/suites/` | Selectable survivor HUD suites: the registry and narrow public interface at the root, the shared runtime in `common/`, and one directory per suite. See [HUD suites](#hud-suites). |
 | `hud/team/` | Teammate data and cards, mate alerts, and equipment icon selection and rendering. Icon rendering does not own the teammate roster or inventory cache. |
 | `hud/world/` | Map, route, director, boss, and world notices. World notice badge rendering lives in `skeeto_world_notice.cpp`; preset materials are tracked in Skeeto-Assets under `assets/materials/skeeto/world_notice/`. |
@@ -32,6 +33,7 @@ This is the directory map for `src/skeeto/core/`. For specific owners and entry 
 | `platform/` | Source/Windows adapters and shared infrastructure for GAME/VPK files, media playback, plugins, Steam services and cache IPC. Keep feature policy and feature-only state in the owning domain. |
 | `settings/` | Settings registry and field tables, registered module persistence, INI read/write, and deferred-save scheduling. Each key has one owner, which declares it and its default; the host only orders reset, load and cross-module finalizers. Modules own their actual behavior and state. |
 | `shared/` | Thin cross-domain types and light infrastructure; no feature implementation. |
+| `panels/` | Shared TAB and chapter visual themes. `panels/art/` owns the illustrations. Paint prepares one bounded sheet per requested theme, including before a quiet chapter transition. |
 | `tab/` | Enhanced TAB board, input, avatar cache, and panel presentation. |
 | `ui_esc/` | Custom ESC menu and editor. `skeeto_escui_controls` owns control bounds, hit testing and control painting. The editor owns the draft and interactions. |
 | `ui_esc/art/` | ESC menu skin artwork, icons and texture atlas. |
@@ -52,6 +54,7 @@ To add a suite:
 1. Append `SKEETO_HUD_SUITE(Example, example)` to `hud/suites/skeeto_hud_suite_list.inl`. Never reorder rows or rename stems. The row determines the ID and the `hud_example` settings prefix.
 2. Add `hud/suites/example/` with the suite header, layout and artwork. Implement `hud_suite::example_suite::Definition()` and run `python tools/generate_core_sources.py`.
    Supply both phases of the `SuiteArt::voice` icon and use `survivorLabel` on the personal and teammate rows, including compact layouts. Each suite inherits a default-on `_voice` component that follows suite activation.
+   Define `Interaction()` with individual screen and overhead compositions. Both can also be selected as standalone progress styles. Add the short name to `skeeto_interaction_style_menu.h`. The per-suite `_interaction` and `_world_interaction` switches start on under the suite master switch and leave the independent style keys intact.
 3. Add localized menu metadata in `kHudSuites` and the component rows, page IDs and routes. Page counts and the components link come from the row tables. Run `python tools/generate_menu_discovery.py`.
 4. Extend the independent fixtures in `tools/tests/test_hud_suite_draws.py`, `test_hud_suites.py` and `test_hud_settings_roundtrip.py`. Review the new draw cells before accepting them with `--update`. Existing cells must not change.
 

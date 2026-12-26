@@ -150,7 +150,48 @@ int main() {
     assert(CustomHudHubMenuKey(3) && saves==2);
     assert(HudSuiteMask(HudSuite::Signal)==(before ^ (1<<HudPartVoice)));
     assert(HudSuiteMask(HudSuite::Relay) & (1<<HudPartVoice));
+    const int self=1<<HudPartInteraction, peers=1<<HudPartWorldInteraction;
+    assert((before & (self|peers)) == (self|peers));
+    const int prior=HudSuiteMask(HudSuite::Signal);
+    for(int digit : {4,5,4,5}) {
+        const int old=HudSuiteMask(HudSuite::Signal);
+        assert(CustomHudHubMenuKey(digit));
+        assert(HudSuiteMask(HudSuite::Signal)==(old ^ (digit==4 ? self:peers)));
+        assert((HudSuiteMask(HudSuite::Relay) & (self|peers)) == (self|peers));
+    }
+    assert(HudSuiteMask(HudSuite::Signal)==prior);
     assert(CustomHudHubMenuKey(0) && g_menuPage == kMenuPageSignal);
+    assert(CustomHudHubMenuKey(0) && g_menuPage == kMenuPageHudSuites);
+    g_menuSub = 1;
+    paint();
+    assert(title == L"HUD套件 (2/2)" && first.find(L"[1] BLOOM HUD套件（花信）") == 0);
+    assert(CustomHudHubMenuKey(1) && g_menuPage == kMenuPageBloom);
+    assert(CustomHudHubMenuKey(1) && g_hudSuite == HudSuite::Bloom && saves == 7);
+    assert(CustomHudHubMenuKey(2) && g_menuPage == kMenuPageBloomParts);
+    g_menuSub = 1;
+    assert(CustomHudHubMenuKey(3) && !(HudSuiteMask(HudSuite::Bloom) & (1<<HudPartVoice)));
+    assert(HudSuiteMask(HudSuite::Rush) & (1<<HudPartVoice));
+    assert(CustomHudHubMenuKey(0) && g_menuPage == kMenuPageBloom);
+    assert(CustomHudHubMenuKey(0) && g_menuPage == kMenuPageHudSuites);
+    // The two tactical suites follow BLOOM on page two. Toggling either
+    // progress component must leave all other suites' choices untouched.
+    const int bloomMask = HudSuiteMask(HudSuite::Bloom);
+    for (auto suite : {HudSuite::Mw4, HudSuite::Bf6}) {
+        const bool mw = suite == HudSuite::Mw4;
+        const auto other = mw ? HudSuite::Bf6 : HudSuite::Mw4;
+        const int otherMask = HudSuiteMask(other);
+        g_menuSub = 1;
+        assert(CustomHudHubMenuKey(mw ? 2 : 3));
+        assert(g_menuPage == (mw ? kMenuPageMw4 : kMenuPageBf6));
+        assert(CustomHudHubMenuKey(1) && g_hudSuite == suite);
+        assert(CustomHudHubMenuKey(2) && g_menuPage == (mw ? kMenuPageMw4Parts : kMenuPageBf6Parts));
+        g_menuSub = 1;
+        const int initial = HudSuiteMask(suite);
+        assert(CustomHudHubMenuKey(4) && HudSuiteMask(suite) == (initial ^ self));
+        assert(CustomHudHubMenuKey(5) && HudSuiteMask(suite) == (initial ^ self ^ peers));
+        assert(HudSuiteMask(other) == otherMask && HudSuiteMask(HudSuite::Bloom) == bloomMask);
+        assert(CustomHudHubMenuKey(0) && CustomHudHubMenuKey(0) && g_menuPage == kMenuPageHudSuites);
+    }
 }
 """
 with tempfile.TemporaryDirectory(prefix="skeeto-suite-menu-") as temp:

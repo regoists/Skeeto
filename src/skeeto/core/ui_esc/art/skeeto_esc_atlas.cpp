@@ -1,5 +1,6 @@
 #include "ui_esc/art/skeeto_esc_atlas.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "shared/skeeto_atlas_pixels.h"
 #include "hud/ammo/skeeto_overlay_window.h"
 #include "settings/skeeto_escmenu_settings.h"
 #include <memory>
@@ -10,7 +11,10 @@ using namespace Gdiplus;
 constexpr Theme themes[] = {
     {L"AFTERMATH", Aftermath, RGB(253,243,216), RGB(255,194,62), RGB(190,178,155), RGB(27,24,20), RGB(255,143,121), RGB(255,216,121), 0.f,3.25f,.64f},
     {L"SIGNAL", Signal, RGB(255,247,226), RGB(97,255,205), RGB(169,193,193), RGB(7,29,33), RGB(255,149,120), RGB(255,193,78), .14f,3.3f,1.f},
-    {L"FROST", Frost, RGB(240,248,255), RGB(146,227,255), RGB(164,185,210), RGB(12,38,67), RGB(255,170,178), RGB(176,235,255), 0.f,2.25f,1.f}
+    {L"FROST", Frost, RGB(240,248,255), RGB(146,227,255), RGB(164,185,210), RGB(12,38,67), RGB(255,170,178), RGB(176,235,255), 0.f,2.25f,1.f},
+    {L"REGALIA", Regalia, RGB(255,245,219), RGB(255,219,145), RGB(165,188,178), RGB(25,34,30), RGB(255,173,148), RGB(255,221,155), 0.f,2.5f,1.f, RegaliaScene},
+    {L"RUSH", Rush, RGB(247,251,255), RGB(212,255,43), RGB(158,177,226), RGB(9,17,46), RGB(255,160,148), RGB(215,255,66), .15f,3.6f,1.f, RushScene},
+    {L"BLOOM", Bloom, RGB(255,245,252), RGB(255,197,217), RGB(205,177,214), RGB(61,26,60), RGB(255,168,171), RGB(255,221,221), 0.f,2.65f,1.f, BloomScene}
 };
 static_assert(_countof(themes)+1 == kEscUiThemeCount);
 
@@ -62,10 +66,13 @@ bool Bake(Atlas& a, BYTE* pixels, float scale) {
     Bitmap image(a.width,a.height,4*a.width,PixelFormat32bppARGB,pixels);
     if (image.GetLastStatus()!=Ok) return false;
     Graphics g(&image);
-    if (g.GetLastStatus()!=Ok || g.Clear(Color(0,0,0,0))!=Ok) return false;
+    if (g.GetLastStatus()!=Ok) return false;
     g.SetSmoothingMode(SmoothingModeAntiAlias);
     g.SetPixelOffsetMode(PixelOffsetModeHalf);
-    // Fixed shelves on a 1024x512 grid. Every stamp has a transparent gutter.
+    // The illustrated scenes keep their sides at native resolution. Their
+    // second shelf folds under the plates instead of widening the sheet.
+    const bool illustrated=a.theme->scene!=nullptr;
+    const int plate=illustrated?576:400, iconsX=illustrated?576:752, iconsY=illustrated?512:0;
     auto px=[&](int n){return int(n*scale+.5f);};
     auto stamp=[&](Tile t, int w,int h,auto draw) {
         if (t.x+t.w>a.width || t.y+t.h>a.height) return false;
@@ -82,33 +89,39 @@ bool Bake(Atlas& a, BYTE* pixels, float scale) {
         t={px(x),px(y),px(w),px(h)};
         return stamp(t,w,h,draw);
     };
-    constexpr Tile parts[]={
-        {400,4,340,56},{400,68,340,56},{400,132,340,56},{400,196,340,72},
-        {400,276,340,56},{400,340,480,56},{400,402,304,12},{400,420,304,12},
-        {758,6,20,22},{786,6,44,44},{4,0,384,512},{752,408,128,32}
+    const Tile parts[]={
+        {plate,4,340,56},{plate,68,340,56},{plate,132,340,56},{plate,196,340,72},
+        {plate,276,340,56},{plate,340,illustrated?Scene::bannerWidth:480,56},{plate,402,304,12},{plate,420,304,12},
+        {iconsX+6,iconsY+6,20,22},{iconsX+34,iconsY+6,44,44},
+        {4,0,illustrated?Scene::sideWidth:384,illustrated?Scene::sideHeight:512},
+        {iconsX,iconsY+408,128,32},{iconsX+86,iconsY+4,180,48},{iconsX+186,iconsY+328,80,172},{iconsX+64,iconsY+452,48,48}
     };
     static_assert(_countof(parts)==int(Part::Count));
-    for (int i=0;i<int(Part::Count);++i) {
+    const int count=int(illustrated ? Part::Count : Part::Wing);
+    for (int i=0;i<count;++i) {
         auto r=parts[i];
-        if (!render(a.parts[i],r.x,r.y,r.w,r.h,[&]{a.theme->paint(g,Part(i));})) return false;
+        if (!render(a.parts[i],r.x,r.y,r.w,r.h,[&] {
+            if (illustrated && Part(i)==Part::Shade) g.TranslateTransform(0,-float(Scene::roofCrop));
+            a.theme->paint(g,Part(i));
+        })) return false;
     }
     static_assert(IconCount-1 <= 8*6, "Next icon shelf overlaps the number rows");
     for (int i=1;i<int(_countof(a.icons));++i) {
         int n=i-1;
-        if (!render(a.icons[i],752+(n%8)*32,60+(n/8)*32,24,24,[&]{Icon(g,i);})) return false;
+        if (!render(a.icons[i],iconsX+(n%8)*32,iconsY+60+(n/8)*32,24,24,[&]{Icon(g,i);})) return false;
     }
     // Surface point-samples these glyphs. Rasterize each row at its final pixel
     // height and derive the advance from that rounded height, including at 1440p.
-    auto figures=[&](Tile (&row)[13],int height,int top) {
+    auto figures=[&](Tile (&row)[13],int height,int y) {
         const int h=px(height), w=(h*16+12)/24;
         for (int i=0;i<int(_countof(row));++i) {
-            row[i]={px(752+i*20),px(top),w,h};
+            row[i]={px(iconsX+i*20),px(iconsY+y),w,h};
             if (!stamp(row[i],16,24,[&]{Figure(g,i,*a.theme);})) return false;
         }
         return true;
     };
     if (!figures(a.numbers,24,263) || !figures(a.clock,22,295)) return false;
-    if (!render(a.key,752,447,48,26,[&] {
+    if (!render(a.key,iconsX,iconsY+447,48,26,[&] {
         Pen pen(Color(255,255,255,255),1.8f);
         g.DrawRectangle(&pen,1,1,46,24);
         g.DrawLine(&pen,9,8,9,18);
@@ -118,10 +131,15 @@ bool Bake(Atlas& a, BYTE* pixels, float scale) {
         g.DrawLines(&pen,s,6);
         g.DrawLines(&pen,c,4);
     })) return false;
-    if (!render(a.ceiling,904,320,28,176,[&] {
+    if (!render(a.ceiling,iconsX+152,iconsY+320,28,176,[&] {
         LinearGradientBrush fade(Point(0,0),Point(0,176),Color(204,9,15,21),Color(0,9,15,21));
         fade.SetWrapMode(WrapModeTileFlipXY);
         g.FillRectangle(&fade,0,0,28,176);
+    })) return false;
+    if (illustrated && !render(a.edge,852,526,152,16,[&] {
+        LinearGradientBrush shade(Point(0,0),Point(152,0),Color(217,9,15,21),Color(0,9,15,21));
+        shade.SetWrapMode(WrapModeTileFlipXY);
+        g.FillRectangle(&shade,0,0,152,16);
     })) return false;
     g.Flush(FlushIntentionSync);
     return g.GetLastStatus()==Ok;
@@ -129,7 +147,7 @@ bool Bake(Atlas& a, BYTE* pixels, float scale) {
 
 bool Upload(const Atlas& atlas, BYTE* pixels) {
     // GDI+ stores BGRA. The Source texture upload expects straight RGBA.
-    for (auto p=pixels,end=pixels+atlas.width*atlas.height*4;p<end;p+=4) std::swap(p[0],p[2]);
+    AtlasBgraToRgba(pixels,atlas.width*atlas.height);
     __try {
         SurfSetTextureRGBA(atlas.id,pixels,atlas.width,atlas.height,1);
     } __except(EXCEPTION_EXECUTE_HANDLER) {
@@ -147,27 +165,35 @@ const Theme* Style(int theme) {
 const Atlas* Acquire(int theme,float scale) {
     const auto* style=Style(theme);
     if (!style || !g_surf) return nullptr;
-    static Atlas atlas{};
+    // Each backing size already owns a Surface ID. Keep its coordinates too
+    // so returning from a smaller editor preview can reuse the original sheet.
+    struct Sheet {
+        Atlas atlas{};
+        int id=-1, epoch=-1;
+        float scale=0;
+        bool ready=false;
+    };
+    static Sheet sheets[4];
     static void* surface=nullptr;
-    static int epoch=-1, ids[2]={-1,-1};
-    static float lastScale=0;
-    static bool ready=false;
-    const int current=SurfUiFontEpoch();
+    if (surface!=g_surf) {
+        for (auto& sheet:sheets) sheet=Sheet{};
+        surface=g_surf;
+    }
     scale=std::clamp(scale,.25f,2.f);
-    if (surface==g_surf && epoch==current && atlas.theme==style && lastScale==scale)
-        return ready ? &atlas : nullptr;
-
-    // Surface owns texture lifetime. Reuse one ID per immutable backing size.
-    if (surface!=g_surf) ids[0]=ids[1]=-1;
-    surface=g_surf;
-    epoch=current;
-    lastScale=scale;
-    ready=false;
     const int large=scale>1.f;
-    atlas={-1,1024<<large,512<<large,style};
+    const int illustrated=style->scene!=nullptr;
+    auto& sheet=sheets[large+2*illustrated];
+    auto& atlas=sheet.atlas;
+    const int current=SurfUiFontEpoch();
+    if (sheet.epoch==current && atlas.theme==style && sheet.scale==scale)
+        return sheet.ready ? &atlas : nullptr;
+    sheet.epoch=current;
+    sheet.scale=scale;
+    sheet.ready=false;
+    atlas={sheet.id,1024<<large,(illustrated?Scene::sideHeight:512)<<large,style};
     const auto factory=SurfFindRgbaTextureFactory();
     if (!factory.create) return nullptr;
-    std::unique_ptr<BYTE[]> pixels(new(std::nothrow) BYTE[atlas.width*atlas.height*4]);
+    std::unique_ptr<BYTE[]> pixels(new(std::nothrow) BYTE[atlas.width*atlas.height*4]{});
     if (!pixels || !Bake(atlas,pixels.get(),scale)) return nullptr;
     // Reuse the hover alpha shape with a coral palette, avoiding a muddy
     // multiply of yellow or mint on the two destructive actions.
@@ -188,9 +214,9 @@ const Atlas* Acquire(int theme,float scale) {
         auto& alpha=pixels[4*(y*atlas.width+shade.x+shade.w-x-1)+3];
         alpha=BYTE(alpha*x/fade);
     }
-    if (ids[large]<0) ids[large]=factory.create(factory.surface,true);
-    atlas.id=ids[large];
-    ready=atlas.id>=0 && Upload(atlas,pixels.get());
-    return ready ? &atlas : nullptr;
+    if (sheet.id<0) sheet.id=factory.create(factory.surface,true);
+    atlas.id=sheet.id;
+    sheet.ready=atlas.id>=0 && Upload(atlas,pixels.get());
+    return sheet.ready ? &atlas : nullptr;
 }
 } // namespace skesc::art

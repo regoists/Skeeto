@@ -1,16 +1,33 @@
 Skeeto 命中反馈 DIY 教程
 ==============================
 
-本教程面向希望制作自定义命中、击杀、友伤或特殊击杀素材的玩家。
-不需要修改 Skeeto 源码；规则由 JSON 描述，素材由 VMT/VTF、音频和 PCF 提供。
+先用现成素材 / Using an existing pack
+------------------------------------
 
+1. 在附加内容里启用反馈素材包。等下载完成后回到游戏主菜单。
+2. 按 [ 打开 Skeeto，进入「命中反馈」。按需开启总画面和总音效，检查音量。
+3. 第 2 页进入「自由组合」，用 ↑ / ↓ 切换普感图标、普感击杀配音、
+   特感图标或特感击杀配音，用 ← / → 翻页，再按素材对应的数字键。
+4. 工坊素材总是晚到，可试第 3 页的「工坊素材延迟加载补救」。
+   只想调整飘字，进入「3D 伤害数字与击杀计数」即可。世界 HUD 的伤害数字单独设置。
+
+Enable the add-on and return to the main menu. In Hit feedback, enable visuals
+or sound and check the volume. On page 2, open the icon and voice picker.
+Use Up / Down for categories, Left / Right for pages and a number to select.
+If Workshop files repeatedly arrive late, try the recovery option on page 3.
+3D damage numbers and World HUD damage numbers have separate controls.
+
+自己制作从下面开始。DIY\Examples 命中反馈json示例\ 提供配置模板，素材需要另备。
+To build a pack, start with a JSON template in the examples folder. Supply your
+own assets, give the style a unique id and keep the paths below relative to
+left4dead2\ for loose files or to the root of your VPK.
 
 一、工作原理与目录
 ------------------
 
 Skeeto 会通过游戏文件系统读取：
 
-  skeeto/skeeto_*.json 这就是命中反馈的所有资源路径与规则的配置文件
+  skeeto/skeeto_*.json
 
 JSON 可松散放在 left4dead2\skeeto，也可放进 addon VPK 的 skeeto 目录。
 旧的 particles/skeeto_*.json 仍兼容。推荐素材结构：
@@ -24,7 +41,7 @@ JSON 可松散放在 left4dead2\skeeto，也可放进 addon VPK 的 skeeto 目�
 
 文件名必须以 skeeto_ 开头。JSON 必须是严格 JSON，不能写注释或尾随逗号。
 
-样式总数按所有通道的不同 id 合计。当前版本默认最多加载 64 套，可在命中反馈菜单第三页选中 JSON 数量上限，再用 - / + 切换 64 / 96 / 128 / 256 / 512 套；调整后返回游戏主菜单重新加载目录，不会在对局中扫描文件。超过当前档位的样式不会进入目录。旧版可能固定为 32 套，请以游戏菜单提供的上限选项为准。
+样式总数按所有通道的不同 id 合计。当前版本默认最多加载 64 套，可在命中反馈菜单第三页选中 JSON 数量上限，再用 - / + 切换 64 / 96 / 128 / 256 / 512 套；调整后返回游戏主菜单重新加载目录，不会在对局中扫描文件。超过当前档位的样式不会进入目录。
 
 
 二、四种通道
@@ -108,7 +125,7 @@ Skeeto 会自动延长到足够播完。单段总时长上限仍为 5000ms，过
 这个示例还需要对应素材：例如 frame_00 应有
 materials/skeeto/ci/my_style/kill/frame_00.vmt，并由它引用相应的 VTF。
 每一项都需要独立 VMT；只有 JSON、没有材质文件时会显示缺失材质。
-“Examples”目录里的 skeeto_ci_my_sequence.json 给出了完整的顺序贴图 JSON 写法。
+“Examples 命中反馈json示例”目录里的 skeeto_ci_my_sequence.json 给出了完整的顺序贴图 JSON 写法。
 
 r_screenoverlay 只有一个全局显示槽，因此 overlay_sequence 是顺序切换，不是
 多层叠加。需要同时显示两个图标时，应先把两层内容预合成进同一帧，或合成进
@@ -230,7 +247,7 @@ Clamp S、Clamp T，并在 VMT 中使用 $basetexturetransform 把小贴图映�
 - 刀杀总显示第一档：检查 melee 与 streak 的 priority 竞争关系。
 - 音效不播放：检查路径、格式和采样率。
 
-“Examples”目录包含 ci、si、ff、fx、连杀、世界粒子、随机音效、投掷喊话和顺序贴图的
+“Examples 命中反馈json示例”目录包含 ci、si、ff、fx、连杀、世界粒子、随机音效、投掷喊话和顺序贴图的
 JSON。它们只提供配置写法，不附带材质或音频；使用前请修改 id、name、资源路径，
 并制作对应的 VMT/VTF、音频或 PCF。投掷喊话见 skeeto_ci_my_random_sfx.json。
 
