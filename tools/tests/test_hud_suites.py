@@ -70,20 +70,43 @@ int CvarGetIntRange(const char* key, int, int, int fallback) {
     assert(!strcmp(key,"survivor_incap_health") || !strcmp(key,"survivor_ledge_grab_health"));
     return fallback;
 }
-bool FsReadGAME(const char*,char**,int*,unsigned int) {
-    assert(!"a suite must not open weapon scripts while painting");
-    return false;
+std::atomic_bool g_ready{true};
+DWORD g_paintTid=GetCurrentThreadId();
+void (*runIconsCommand)(int*);
+int iconTicket, iconCommands, iconReads, modDraws;
+char iconArg[12];
+bool allowIconReads;
+void* RegisterEngineCommand(const char* name,void* handler,const char*) {
+    assert(!strcmp(name,"__skeeto_loadout_icons"));
+    runIconsCommand=reinterpret_cast<void(*)(int*)>(handler);
+    return handler;
+}
+const char* CmdArg(const int*,int index) { assert(index==1); return iconArg; }
+void EngClientCmd(const char* line) {
+    assert(sscanf_s(line,"__skeeto_loadout_icons %d",&iconTicket)==1);
+    ++iconCommands;
+}
+bool FsReadGAME(const char* path,char** data,int* length,unsigned int) {
+    assert(allowIconReads && "a suite must not open weapon scripts while painting");
+    if (strcmp(path,"scripts/weapon_rifle.txt")) return false;
+    ++iconReads;
+    *data=_strdup("WeaponData { TextureData { weapon { file vgui/mod_rifle } } }");
+    *length=int(strlen(*data));
+    return true;
 }
 bool WeaponDualPistols(int) { return false; }
 constexpr int tacticalTexture=320;
+constexpr int modTexture=321;
 int tacticalSize=1024;
 int SurfHudMat(const char* name) {
+    if (!strcmp(name,"vgui/mod_rifle")) return modTexture;
     return tacticalSize && !strcmp(name,"skeeto/hud/tactical") ? tacticalTexture : -1;
 }
-bool SurfHudMatSize(int id,int* w,int* h) { *w=*h=tacticalSize; return id==tacticalTexture; }
+bool SurfHudMatSize(int id,int* w,int* h) { *w=*h=tacticalSize; return id==tacticalTexture || id==modTexture; }
 struct TacticalDraws {
     int roster, equipment, items, primaryX, primaryY, side, utility;
     int panels[3], liveFills, shadows;
+    int digits, ammoDigits, speed, incapacitatedFaces;
 };
 TacticalDraws tacticalDraws{};
 // Each panel is sampled as a single region. States are resting, selected
@@ -332,6 +355,7 @@ bool SurfDrawTexturedUv(int x,int y,int r,int b,int id,float u,float v,float s,f
     ++calls;
     assert(x>=0 && y>=0 && r<=width && b<=height && r>=x && b>=y);
     for (float uv : {u,v,s,t}) assert(uv>=0 && uv<=1);
+    if (id==modTexture) { ++modDraws; return true; }
     if (inspectingStock) return !fail;
     if (id==tacticalTexture) {
         assert(g_hudSuite==HudSuite::Bf6 || g_hudSuite==HudSuite::Mw4);
@@ -344,6 +368,11 @@ bool SurfDrawTexturedUv(int x,int y,int r,int b,int id,float u,float v,float s,f
     const int sx=int(.5f+u*(textureW-1)+.1f), sy=int(.5f+v*(textureH-1)+.1f);
     const auto& map=*ui.atlas;
     if (!inspectingVoice && (g_hudSuite==HudSuite::Mw4 || g_hudSuite==HudSuite::Bf6)) {
+        for (int h : heights) for (const auto& glyph : map.numbers[h])
+            if (sx==glyph.x && sy==glyph.y) {
+                if (x<width/2) ++tacticalDraws.digits;
+                else if (y>height*3/4) ++tacticalDraws.ammoDigits;
+            }
         if (g_hudSuite==HudSuite::Mw4 && sx==mw4_suite::Kit().shade.x && sy==mw4_suite::Kit().shade.y) {
             // The same soft shadow scales to all four row pitches.
             assert(x<width/2 && r>x && b>y && tintOpacity>0);
@@ -512,7 +541,8 @@ bool SurfDrawTexturedUv(int x,int y,int r,int b,int id,float u,float v,float s,f
     return !fail;
 }
 int faceRequests;
-int TeamHudBindPlayerFace(uint32_t account,int,bool) {
+int TeamHudBindPlayerFace(uint32_t account,int,bool incap) {
+    if (incap) ++tacticalDraws.incapacitatedFaces;
     if (HudSuitePartEnabled(HudPartSelfOnly)) assert(ui.self && account==ui.self->steamAccount);
     ++faceRequests;
     return -1;
@@ -537,7 +567,7 @@ void TeamHudReadGunAmmo(void*,int id,int,int* clip,int* reserve) {
     *clip=150;
     if (reserve) *reserve=9999;
 }
-float LocalHorizSpeed() { return 218; }
+float LocalHorizSpeed() { ++tacticalDraws.speed; return 218; }
 void MapHudStem(const char*,char*,int) {}
 bool MapHudChapterCounts(const char*,int* a,int* b) { *a=2; *b=5; return true; }
 void MapHudCopyDisplayNames(const char*,wchar_t*,int,wchar_t* s,int) {
@@ -574,6 +604,51 @@ void checkGauge() {
     assert(uploads==before);
 }
 
+void checkLoadoutIcons() {
+    auto run=[](int ticket) {
+        sprintf_s(iconArg,"%d",ticket);
+        allowIconReads=true;
+        runIconsCommand(nullptr);
+        allowIconReads=false;
+    };
+    auto paint=[](HudSuite suite) {
+        g_hudSuite=suite;
+        tacticalDraws={};
+        modDraws=0;
+        assert(HudSuitesBegin() && HudSuitesPaint());
+        return modDraws;
+    };
+    active=5;
+    registerLoadoutIconsCommand();
+    g_hudSuite=HudSuite::Signal;
+    loadoutIconsLevelInit();
+    run(99); // A user-entered command without a pending request does nothing.
+    assert(!paint(HudSuite::Mw4) && !paint(HudSuite::Mw4) && iconCommands==1);
+    const int stale=iconTicket;
+    hidden=true;
+    loadoutIconsLevelInit();
+    assert(!HudSuitesBegin());
+    hidden=false;
+    assert(!paint(HudSuite::Bf6) && iconCommands==2);
+    run(stale);
+    g_optPauseSampling=true;
+    run(iconTicket);
+    g_optPauseSampling=false;
+    assert(!iconReads && !paint(HudSuite::Bf6) && iconCommands==3);
+    g_hudSuite=HudSuite::Off;
+    run(iconTicket);
+    assert(!iconReads && !paint(HudSuite::Mw4) && iconCommands==4);
+    run(iconTicket);
+    run(iconTicket);
+    assert(iconReads==1 && paint(HudSuite::Mw4)==2 && paint(HudSuite::Bf6)==2 && iconCommands==4);
+    allowIconReads=true;
+    loadoutIconsLevelInit();
+    allowIconReads=false;
+    assert(iconReads==2 && paint(HudSuite::Bf6)==2 && iconCommands==4);
+    g_hudSuite=HudSuite::Off;
+    loadoutIconsLevelInit();
+}
+
 void checkTactical() {
     inspectingPanels=inspectingVoice=false;
     auto& me=g_teamHudLocal;
@@ -605,6 +680,7 @@ void checkTactical() {
             };
             const auto full=paint();
             assert(HudSuitesReplacingWeapon() && magazineReads==1);
+            assert(full.speed==1 && full.digits>=8);
             assert(full.roster && full.equipment && full.items==5 && full.side==1 && full.utility==3);
             assert(full.panels[0]==0x1e && full.panels[1]==1 && !full.panels[2]);
             if (mw) assert(full.shadows==9);
@@ -613,6 +689,17 @@ void checkTactical() {
             assert(fabsf(width-full.primaryX-(mw ? 131.8f : 118.f)*factor)<2);
             assert(fabsf(full.primaryY-(mw ? 419.48f : 416.5f)*factor)<2);
             const int before=uploads;
+            auto& mate=g_teamHudSlots[0];
+            const int hp=mate.hp;
+            mate.hp-=25;
+            paint();
+            assert(trails[0].last==hp-25+mate.tempHp && trails[0].peak==hp+mate.tempHp);
+            mate.hp=hp;
+            mate.incap=true;
+            mate.revive=.5f;
+            const auto rescue=paint();
+            assert(trails[0].capacity==300 && rescue.incapacitatedFaces==int(mw));
+            mate.incap=false; mate.revive=-1;
             if (mw) {
                 const auto last=tactical::badge(g_teamHudSlots[7]);
                 assert(last==2 && tactical::badge(me)==1);
@@ -648,14 +735,16 @@ void checkTactical() {
             assert(paint().items==5 && !magazineReads);
             g_dbgLifeState=2;
             const auto dead=paint();
-            assert(!HudSuitesReplacingWeapon() && dead.roster && !dead.equipment && !dead.items);
+            assert(!HudSuitesReplacingWeapon() && dead.roster && !dead.equipment && !dead.items && !dead.speed);
             g_dbgLifeState=0;
             active=6;
             assert(paint().items==5 && magazineReads==1 && tactical::weight(1)==1.f);
             assert(uploads==before);
             for (int unavailable : {0,512}) {
                 tacticalSize=unavailable;
-                assert(!HudSuitesBegin() && !HudSuitesReplacingStock() && !HudSuitesReplacingWeapon());
+                const auto core=paint();
+                assert(HudSuitesReplacingWeapon() && !core.roster && !core.equipment);
+                assert(core.digits>=8 && core.ammoDigits>=2 && core.items==5 && core.panels[1]==2);
                 tacticalSize=1024;
                 assert(paint().equipment && HudSuitesReplacingWeapon());
             }
@@ -717,13 +806,22 @@ void HudVguiGetPos(unsigned p,int* x,int* y) { *x=stock[p].x; *y=stock[p].y; }
 void HudVguiSetPos(unsigned p,int x,int y) { stock[p].x=x; stock[p].y=y; }
 __PANEL_BAGS__
 
+static bool supportedAction=true;
+SuiteInteraction InteractHudSample(const TeamHudSlot& owner) {
+    assert(&owner==(g_dbgLocalTeam==1 ? &g_teamHudSlots[1] : &g_teamHudLocal));
+    if (!supportedAction) return {};
+    return {owner.sampledPawn,L"Healing",.5f,2.f};
+}
+
 void checkStockProgress() {
     inspectingStock=true;
-    auto tick=[](bool expectHidden) {
-        HudHideTick();
+    SuiteInteraction sample;
+    auto tick=[&](bool expectHidden, bool stillTracking=false) {
+        HudHideTick(sample);
         assert(stock[7].visible==!expectHidden);
         assert(stock[7].x==(expectHidden ? -8000 : 35) && stock[7].y==(expectHidden ? -8000 : 46));
-        assert(HudHideDiagnostics().progress==int(expectHidden));
+        assert(HudHideDiagnostics().progress==int(expectHidden || stillTracking));
+        assert(bool(sample.pawn)==(expectHidden && supportedAction && HudSuitePartEnabled(HudPartInteraction)));
     };
     HudSuitesReset();
     width=1920; height=1080; active=5;
@@ -741,6 +839,10 @@ void checkStockProgress() {
         tick(true); // Enabling only this part reopens the bounded deep search.
         const auto searches=HudHideDiagnostics().searches;
         stock[7].visible=true;
+        tick(true);
+        supportedAction=false;
+        tick(false,true); // Native prompt returns, but no second deep search is needed.
+        supportedAction=true;
         tick(true);
         assert(HudHideDiagnostics().searches==searches);
         assert(!HudHideOptions().progress && !HudHideOptions().master);
@@ -777,11 +879,15 @@ void checkStockProgress() {
     assert(HudSuitesBegin() && HudSuitesPaint());
     tick(true);
     HudHideToggle(HudHidePart::Progress);
+    tick(true); // Manual hide must not disable a supported suite interaction.
+    supportedAction=false;
+    tick(true); // Explicit hide still wins when the suite leaves a script prompt alone.
     g_hudSuite=HudSuite::Off;
     tick(true);
     assert(HudHideOptions().progress && HudHideOptions().master);
     HudHideToggle(HudHidePart::Progress);
     tick(false);
+    supportedAction=true;
     g_hudSuite=HudSuite::Mw4;
     assert(HudSuitesBegin() && HudSuitesPaint());
     tick(true);
@@ -1353,6 +1459,7 @@ int main() {
         assert(!playerReads);
     }
     checkTactical();
+    checkLoadoutIcons();
     checkStockProgress();
     Gdiplus::GdiplusShutdown(token);
     puts("PASS HUD suite layout, AA, gear, survivor ownership, stock progress takeover, independent feed, portrait fallback, victim colors and UI reload");

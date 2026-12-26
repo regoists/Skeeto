@@ -104,6 +104,14 @@ static int scriptedWeapon=TW_M16;
 static int mapX, mapY, mapSize;
 static bool paired;
 
+std::atomic_bool g_ready{false}, g_run{true};
+DWORD g_paintTid=0;
+void* RegisterEngineCommand(const char*,void*,const char*) { return nullptr; }
+const char* CmdArg(const int*,int) { return ""; }
+void EngClientCmd(const char*) { assert(false); }
+bool SkeetoFeaturesOn() { return true; }
+bool EngInGame() { return true; }
+bool EngDrawingLoading() { return false; }
 bool FsReadGAME(const char*,char**,int*,unsigned int) { return false; }
 bool WeaponDualPistols(int index) { Rec("dual %d %d",index,int(paired)); return paired; }
 int CvarGetIntRange(const char* name,int,int,int value) { Rec("cvar %s",name); return value; }

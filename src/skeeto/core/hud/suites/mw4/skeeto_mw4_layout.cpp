@@ -13,7 +13,8 @@ constexpr float rake=t::slope;
 
 // Preserve the reference's 480-high placement. Rake the portrait, label,
 // and both health rails together, but leave the three supply slots upright.
-void rosterRow(const TeamHudSlot& s,float y,int variant,bool local) {
+void rosterRow(const TeamHudSlot& s,float y,int variant,int index) {
+	const bool local=index==kTeamHudCardMax;
 	constexpr float x=12;
 	const float k=rowSizes[variant], unit=t::scale(), pitch=k*unit;
 	const auto& art=Row(variant);
@@ -33,9 +34,10 @@ void rosterRow(const TeamHudSlot& s,float y,int variant,bool local) {
 	t::name(s,x+63*k,y+4*k,113*k,12*k,s.dead ? muted : 0xffe5e5dd,x);
 
 	const bool down=s.incap || s.hanging;
-	const float limit=float(t::maxHealth(s));
-	const float solid=std::clamp(s.hp/limit,0.f,1.f);
-	const float total=std::clamp((s.hp+(down ? 0 : s.tempHp))/limit,solid,1.f);
+	const int value=down ? (std::max)(s.hp,0) : health(s);
+	const int limit=t::maxHealth(s);
+	const auto c=condition(s);
+	const auto ink=c==Mint ? Paper : c;
 	// Every fill clips the same inclined mask. Shared pixel boundaries keep
 	// the three spans adjacent, including during temporary health decay.
 	const int barX=int((x+61*k)*unit+.5f);
@@ -48,15 +50,17 @@ void rosterRow(const TeamHudSlot& s,float y,int variant,bool local) {
 		blit(r,barX+fit(a),int(baseline+top*pitch+.5f)-fit(art.lift),
 			fit(b)-fit(a),fit(r.h),color,alpha);
 	};
-	const int hp=s.dead ? 0 : int(width*solid+.5f);
-	const int end=s.dead ? 0 : int(width*total+.5f);
-	rail(art.health,17,0,hp,down ? RGB(237,65,69) : RGB(243,242,237));
-	rail(art.health,17,hp,end,RGB(229,195,136));
+	const auto span=healthSpan(s,index,width,limit,value);
+	const int end=s.dead ? 0 : span.total;
+	rail(art.health,17,0,s.dead ? 0 : span.solid,ink);
+	rail(art.health,17,span.solid,end,RGB(229,195,136));
 	rail(art.health,17,end,width,RGB(25,24,23),131);
+	if (span.fade) rail(art.health,17,end,span.peak,Coral,span.fade);
 	const int capX=barX+fit(width), capY=int(baseline+16*pitch-width*ratio*rake+.5f);
 	tint(RGB(186,205,213),255);
 	SurfFill(capX,capY,capX+(std::max)(1,int(.65f*pitch+.5f)),capY+int(6*pitch+.5f));
 	// The two amber segments split usable health at half capacity.
+	const float total=float(value)/limit;
 	for (int j=0;j<2;++j) {
 		const int start=int(j*43*art.pixels+.5f), stop=int((j*43+41)*art.pixels+.5f);
 		const float fill=s.dead ? 0.f : std::clamp(2*total-j,0.f,1.f);
@@ -64,7 +68,16 @@ void rosterRow(const TeamHudSlot& s,float y,int variant,bool local) {
 		rail(art.accent,12,start,split,down ? RGB(255,170,85) : RGB(239,104,70));
 		rail(art.accent,12,split,stop,RGB(44,36,33),112);
 	}
-	if (local || s.dead) return;
+	if (s.dead) return;
+	if (s.revive>0 && s.revive<=1) rail(art.accent,23,0,int(width*s.revive),Paper);
+	// Use the space below the tilted rail, clear of the name and item slots.
+	const float scale=unit/ui.scale;
+	const int line=int((y+30*k)*scale);
+	number(int((x+61*k)*scale),line,local ? (value>999 ? 16 : 22) : 13,value,ink);
+	if (local) {
+		widgets::velocity(int((x+146*k)*scale),line,Muted);
+		return;
+	}
 	const int supplies[]={s.nade,s.kit,s.pills};
 	const float cy=y+(19-147*rake)*k;
 	for (int slot=0;slot<3;++slot) {
@@ -92,7 +105,7 @@ void squad(const TeamHudSlot* const* rows,int n) {
 		const int variant=base+int(!local);
 		const float k=rowSizes[variant];
 		const float y=bottom-41*k;
-		rosterRow(local ? *ui.self : *rows[i],y,variant,local);
+		rosterRow(local ? *ui.self : *rows[i],y,variant,local ? kTeamHudCardMax : i);
 		bottom=y-2*zoom;
 	}
 	const bool counters=HudSuitePartEnabled(HudPartKills), log=HudSuitePartEnabled(HudPartFeed);

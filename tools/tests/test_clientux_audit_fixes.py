@@ -370,8 +370,24 @@ void geometry(){
         require(hypotf(s.ax,s.ay)>=74.99f && hypotf(s.ax-60,s.ay)>=74.99f,"no interior chords");
     }
     require(cuts==2,"two exact circle crossings");
+    const int pairSegments=g_acidOutlineSegN;
     p.n=3; p.nodes[2]={11,64,10};
     AcidOutlineRebuildWorldSegs(75);closed();
+    // A overlaps B, B overlaps C, but the 24-unit rise keeps A and C on separate layers.
+    // A pairwise height test leaves two dangling endpoints on this corner.
+    p.nodes[1]={60,0,12}; p.nodes[2]={60,60,24};
+    for(int order=0;order<3;++order){
+        AcidOutlineRebuildWorldSegs(75);closed();
+        int upper=0;
+        for(int i=0;i<g_acidOutlineSegN;++i)
+            if(g_acidOutlineSegs[i].center[2]==24+kAcidOutlineLift)++upper;
+        require(upper==kAcidOutlineSegs && g_acidOutlineSegN==upper+pairSegments,
+                "join one step without bridging floors");
+        std::rotate(p.nodes,p.nodes+1,p.nodes+3);
+    }
+    p.nodes[2]={500,0,-10};
+    AcidOutlineRebuildWorldSegs(75);closed();
+    require(g_acidOutlineSegN==pairSegments+kAcidOutlineSegs,"distant low pool must not split a local step");
     p.n=2;p.nodes[1]={0,0,0};
     AcidOutlineRebuildWorldSegs(75);closed();require(g_acidOutlineSegN==20,"duplicate nodes draw once");
     p.nodes[1].z=120;

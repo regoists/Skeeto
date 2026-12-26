@@ -30,7 +30,8 @@ namespace render_probe { enum Stage { NavDraw, Hud }; }
 static struct { void Enter(render_probe::Stage) {} } renderProbe;
 static const void* HudSuitesPaint() { return Call("HudSuitesPaint") ? &on : nullptr; }
 static bool HudSuitePartEnabled(int bit) { return (on["parts"] & bit) != 0; }
-static void InteractHudPaint(const void* owner) {
+struct SuiteInteraction {};
+static void InteractHudPaint(const void* owner, const SuiteInteraction&) {
     Call("InteractHudPaint");
     on["personalSuite"] = owner != nullptr;
 }
@@ -54,6 +55,7 @@ namespace std_order { enum { memory_order_relaxed }; }
 STUBS
 static void Dispatch() {
     calls.clear();
+    SuiteInteraction interaction;
     const bool playableWorld = true, stockHudAvatars = false, hudOverlayFrame = false;
 DISPATCH
 }

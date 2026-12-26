@@ -115,10 +115,10 @@ const Region* lookup(const Sprite (&table)[N], std::string_view id) {
 }
 }
 
-bool prepare(bool continuing) {
+void prepare(bool continuing) {
     texture=SurfHudMat("skeeto/hud/tactical");
     int w,h;
-    if (texture<0 || !SurfHudMatSize(texture,&w,&h) || w!=1024 || h!=1024) return false;
+    if (texture>=0 && (!SurfHudMatSize(texture,&w,&h) || w!=1024 || h!=1024)) texture=-1;
     if (!continuing) session={};
     unit=ui.h*ui.scale/480.f;
     edge=ui.w*ui.scale/unit;
@@ -128,7 +128,6 @@ bool prepare(bool continuing) {
         session.selection={};
     }
     if (ui.suite->id==HudSuite::Mw4) updateBadges();
-    return true;
 }
 float scale() { return unit; }
 float right() { return edge; }
@@ -173,6 +172,11 @@ DWORD mixColor(DWORD from, DWORD to, float t) {
 DWORD fade(DWORD argb, float t) { return (argb&0xffffff) | (DWORD((argb>>24)*t+.5f)<<24); }
 
 void quad(float x,float y,float w,float h,DWORD color,Mask mask,float pivot) {
+    if (texture<0) {
+        if (mask==MwAmmoLight || mask==MwGlow) return;
+        if (mask==TemporaryHealthStrip || mask==MwSelectionShade) color=fade(color,.52f);
+        mask=WhitePixel;
+    }
     if (mask==WhitePixel) paint(-1,0,0,1,1,x,y,w,h,color,pivot);
     else region(masks[mask],x,y,w,h,color,pivot);
 }
@@ -191,6 +195,33 @@ static void glyphs(std::string_view value,float size,float x,float middle,DigitF
     }
 }
 void text(std::string_view value,float size,DWORD color,float x,float middle,DigitFace face,float pivot) {
+    if (texture<0) {
+        if (!ui.atlas || face==DigitFace::MwHalo || value.empty()) return;
+        // Draw the nearest baked size at 1:1. A centered run also keeps narrow
+        // digits such as 11 from overlapping when the external face is absent.
+        const int height=px(size*.74f);
+        int tier=13;
+        for (int candidate : heights) {
+            if (ui.atlas->numbers[candidate][0].h<=height) { tier=candidate; break; }
+        }
+        const auto& zero=ui.atlas->numbers[tier][0];
+        int left=px(x)+(px(textWidth(value,size,face))-int(value.size())*zero.w)/2;
+        const int cy=px(middle-(pivot<0 ? 0.f : (x-pivot)*slope));
+        for (char ch : value) {
+            if (!ui.atlas) break;
+            if (ch>='0' && ch<='9') {
+                const auto r=ui.atlas->numbers[tier][ch-'0'];
+                blit(r,left,cy-r.h/2,r.w,r.h,rgb(color),color>>24);
+            } else {
+                const int cx=left+zero.w/2, half=(std::max)(1,zero.h/3);
+                tint(rgb(color),color>>24);
+                if (ch=='/') SurfFill(cx,cy-half,cx+1,cy+half);
+                else SurfFill(cx-half,cy,cx+half,cy+1);
+            }
+            left+=zero.w;
+        }
+        return;
+    }
     glyphs(value,size,x,middle,face,[=](const Glyph& g,float l,float t,float w,float h) {
         region(g.region,l,t,w,h,color,pivot);
     });
@@ -281,6 +312,12 @@ void plate(Region r,float x,float y,float w,float h,DWORD color) {
 bool dual(const TeamHudSlot& me) { return loadoutDual(me); }
 void item(int kind,const char* melee,bool pair,float x,float y,float w,float h,bool center) {
     if (drawLoadoutIcon(px(x),px(y),px(w),px(h),kind,melee,pair,center)) return;
+    if (texture<0) {
+        const float k=unit/ui.scale;
+        if (!label(ui.micro,int(x*k),int((y+h/2)*k),int(w*k),TeamHudWepLabel(kind),Paper))
+            text("?",8,0xffbacdd5,x+w/2-2,y+h/2);
+        return;
+    }
     const auto* r=lookup(Sprites,loadoutId(kind,melee,pair));
     if (!r) { text("?",8,0xffbacdd5,x,y+h/2); return; }
     const float k=(std::min)(w/r->w,h/r->h);
@@ -289,7 +326,7 @@ void item(int kind,const char* melee,bool pair,float x,float y,float w,float h,b
 void title(int kind,const char* melee,bool pair,float rightX,float y) {
     if (kind==TW_None) return;
     const auto* r=lookup(MwNames,loadoutId(kind,melee,pair));
-    if (r && !g_uiEnglish.load(std::memory_order_relaxed)) {
+    if (texture>=0 && r && !g_uiEnglish.load(std::memory_order_relaxed)) {
         const float k=(std::min)(8.f/r->h,78.f/r->w);
         region(*r,rightX-r->w*k,y,r->w*k,r->h*k,0xffedf8fc);
     } else {
@@ -299,7 +336,7 @@ void title(int kind,const char* melee,bool pair,float rightX,float y) {
 }
 
 void portrait(const TeamHudSlot& s,float x,float y,float w,float h,float pivot) {
-    const int id=TeamHudBindPlayerFace(s.steamAccount,s.character,false);
+    const int id=TeamHudBindPlayerFace(s.steamAccount,s.character,s.incap);
     if (id>=0) paint(id,0,0,1,1,x,y,w,h,s.dead ? 0x99aaaaaa : 0xffddddda,pivot);
     else quad(x,y,w,h,0x6020262a,WhitePixel,pivot);
 }
@@ -311,10 +348,10 @@ void name(const TeamHudSlot& member,float x,float cy,float w,float h,DWORD color
     if (!SurfAcquireOwnedHudFont(font,(std::max)(10,px(h*.78f)),500,
             kFontFlagAntiAlias|kFontFlagDropShadow)) return;
     wchar_t buf[48]{};
-    const wchar_t* suffix=member.dead || member.incap || member.hanging ? status(member) : nullptr;
     const auto* base=member.name[0] ? member.name : TeamHudCharName(member.character);
-    if (suffix) {
-        swprintf_s(buf,L"%s  %s",base,suffix);
+    // Keep a pin or rescue visible even when the end of a long name is clipped.
+    if (const auto* state=status(member)) {
+        swprintf_s(buf,L"%s  %s",state,base);
         base=buf;
     }
     // Non-tilted labels go straight through the suite's width and voice logic.

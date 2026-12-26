@@ -74,6 +74,7 @@
 #include "tab/skeeto_tab_avatar.h"
 #include "platform/skeeto_vgui_panel.h"
 #include "hud/satellite/skeeto_stock_hud.h"
+#include "hud/satellite/skeeto_interact_hud.h"
 #include "hud/world/skeeto_tank_notice_hud.h"
 #include "hud/world/skeeto_route_progress_hud.h"
 #include "hud/world/skeeto_director_phase_hud.h"
@@ -1732,8 +1733,7 @@ void __fastcall Hooked_LevelInitPreEntity(void* ecx, void* edx, const char* mapN
 	ElimOnChapterLoad(mapName);
 
 	PurePolicyRecheck("level_init");
-	hud_suite::loadoutIconsLevelInit(SkeetoFeaturesOn() && !HudCustomHidden()
-		&& (g_hudSuite == HudSuite::Mw4 || g_hudSuite == HudSuite::Bf6));
+	hud_suite::loadoutIconsLevelInit();
 
 	if (SkeetoFeaturesOn()) {
 		const DWORD t0 = GetTickCount();
@@ -2076,7 +2076,8 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 		s_prevPaintAt = nowPaint;
 		g_paintLastDtMs.store(dt, std::memory_order_relaxed);
 	}
-	HudHideTick();
+	SuiteInteraction interaction;
+	HudHideTick(interaction);
 	WorldNamesStockPaintTick();
 	// Chapter stats: park the stock transition-stats body before the original paint.
 	ChapStatsNativeTick(ChapStatsQuietWanted());
@@ -2410,7 +2411,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 		if (customHudVisible && HudWantsDraw(g_optIgniteHud, kMenuPageIgniteHud)) IgniteHudPaint();
 		const auto* progressOwner = suiteOwner && HudSuitePartEnabled(HudPartInteraction) ? suiteOwner : nullptr;
 		if (customHudVisible && (progressOwner || HudWantsDraw(g_optInteractHud, kMenuPageInteractHud)))
-			InteractHudPaint(progressOwner);
+			InteractHudPaint(progressOwner, interaction);
 		if (customHudVisible && HudWantsDraw(g_optAdrenHud, 27)) AdrenHudPaint();
 		if (customHudVisible && HudWantsDraw(g_optShoveHud, 28)) ShoveHudPaint();
 		if (customHudVisible && HudWantsDraw(g_optFireGateHud, 29)) FireGateHudPaint();
@@ -3434,6 +3435,7 @@ static DWORD WINAPI MainThread(LPVOID) {
 		XhairEngineUnlockCvars();
 		PrepareSkeetoOwnedConVarABI();
 		RegisterSkeetoMenuCommand();
+		hud_suite::registerLoadoutIconsCommand();
 		ListenLocalCsEnsure();
 		FxHpCsEnsure();
 		Log("menu: engine Paint (ISurface); [ key or: bind <key> skeeto_menu");

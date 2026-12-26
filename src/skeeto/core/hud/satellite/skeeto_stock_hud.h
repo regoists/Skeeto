@@ -21,7 +21,8 @@ void HudHideFinishSettings();
 
 void HudHideToggle(HudHidePart part);
 bool HudHideSetScriptHidden(bool hidden);
-void HudHideTick();
+struct SuiteInteraction;
+void HudHideTick(SuiteInteraction& interaction);
 void HudHideInvalidate();
 bool StockHudSteamAvatarBeforePaint(bool gamePanels);
 void StockHudSteamAvatarAfterPaint();

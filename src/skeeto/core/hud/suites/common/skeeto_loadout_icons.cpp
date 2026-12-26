@@ -2,8 +2,11 @@
 #include "hud/team/skeeto_team_hud_icons.h"
 #include "hud/team/skeeto_team_roster.h"
 #include "hud/ammo/skeeto_weapon_capacity.h"
+#include "bus/commands/skeeto_skcmd_register.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "bus/helpers/skeeto_hud_mat_cache.h"
+#include "settings/skeeto_hud_gate_settings.h"
 #include "platform/skeeto_game_files_internal.h"
 #include "shared/skeeto_mission.h"
 #include <algorithm>
@@ -42,8 +45,17 @@ struct Models {
 struct Catalog {
     Sprite sprites[count];
     Models models[count - firstMelee];
+    bool loaded = false;
+    char pending[12]{};
 };
 static Catalog catalog;
+static constexpr char command[] = "__skeeto_loadout_icons";
+static bool registered = false; // Published by the bootstrap worker before g_ready.
+
+bool wanted() {
+    return (g_hudSuite == HudSuite::Mw4 || g_hudSuite == HudSuite::Bf6)
+        && SkeetoFeaturesOn() && !HudCustomHidden();
+}
 
 int index(int kind, const char* melee, bool dual) {
     if (kind == TW_Pistol && dual) return dualIndex;
@@ -240,13 +252,9 @@ bool draw(const Sprite& sprite, int x, int y, int w, int h, bool center) {
     SurfColor(255, 255, 255, 255);
     return SurfDrawTexturedUv(x, y, x+dw, y+dh, texture, u0, v0, u1, v1);
 }
-}
 
-void loadoutIconsLevelInit(bool wanted) {
-    using namespace loadout_icons;
-    catalog = {};
-    if (!wanted) return;
-    // Bounded, map-entry only. Neither menu input nor Paint opens scripts.
+void load() {
+    catalog.loaded = true; // Cache negative lookups too, until the mounts change.
     for (int i = 1; i < count; ++i) {
         if (i == TW_Melee || i == dualIndex || !ids[i][0]) continue;
         char path[80];
@@ -267,6 +275,37 @@ void loadoutIconsLevelInit(bool wanted) {
         if (i != TW_Melee && *ids[i]) trimMounted(i, catalog.sprites[i], remaining);
 }
 
+// ClientCmd queues work for the engine command buffer. No scripts or textures
+// are opened in Paint. A queued request for a previous map cannot consume a new one.
+void request() {
+    if (catalog.pending[0] || !g_ready.load(std::memory_order_acquire) || !registered) return;
+    static unsigned serial = 0;
+    sprintf_s(catalog.pending, "%u", ++serial);
+    char line[48];
+    sprintf_s(line, "%s %s", command, catalog.pending);
+    EngClientCmd(line);
+}
+
+void dispatch(int* cmd) {
+    if (!g_run.load(std::memory_order_relaxed) || GetCurrentThreadId() != g_paintTid
+        || !catalog.pending[0] || strcmp(CmdArg(cmd, 1), catalog.pending)) return;
+    catalog.pending[0] = 0;
+    if (g_ready.load(std::memory_order_acquire) && wanted() && EngInGame() && !EngDrawingLoading())
+        load();
+}
+}
+
+void registerLoadoutIconsCommand() {
+    using namespace loadout_icons;
+    registered = RegisterEngineCommand(command, (void*)&dispatch, "Internal HUD icon request") != nullptr;
+}
+
+void loadoutIconsLevelInit() {
+    using namespace loadout_icons;
+    catalog = {};
+    if (wanted()) load();
+}
+
 bool loadoutDual(const TeamHudSlot& me) {
     return me.side == TW_Pistol && WeaponDualPistols(me.sideWepIdx);
 }
@@ -279,6 +318,7 @@ bool drawLoadoutIcon(int x, int y, int w, int h, int kind, const char* melee, bo
     using namespace loadout_icons;
     const int i = loadout_icons::index(kind, melee, dual);
     if (!ids[i][0] || w <= 0 || h <= 0) return false;
+    if (!catalog.loaded) request();
     const Sprite& sprite = catalog.sprites[i];
     if (*sprite.material && draw(sprite, x, y, w, h, center)) return true;
     if (kind == TW_Pistol) {

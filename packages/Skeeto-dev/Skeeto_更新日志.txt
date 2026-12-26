@@ -21,18 +21,19 @@ Skeeto 公开交流群：1134573906
 ## 未发布 / Unreleased
 	Skeeto核心：
 新增：
-- 贴图准星新增 BO6（17 款）和 BO7（33 款）分类，保留原有 51 款预设。请搭配新版预设素材包使用。 (@whistle003)
-- 新增 MW4 和 BF6 两套生还者 HUD，支持武器 MOD 图标、切换高亮和独立组件。装备槽、键位等静态装饰采用预绘制，减少每帧绘制开销。请配合新版预设素材包使用，停用旧的 tactical_hud_overlay.vpk。 (@whistle003)
+- 贴图准星可按原有预设、BO6、BO7、工坊及自定义四个分类切换。 (@whistle003)
+- HUD 套件新增 MW4 和 BF6，支持武器 MOD 图标、切换高亮和独立的组件开关。 (@whistle003)
 - HUD 套件新增暮星（VESPER）、汽水（SODA）、中继站（RELAY）、鎏金（REGALIA）、疾驰（RUSH）和花信（BLOOM）。各有专属的队伍布局、准星、弹药弧和击杀反馈，组件开关独立保存。 (@regoists)
-- 十二套 HUD 各新增专属的自身互动进度和队友头顶互动进度。两项可在组件页分别开关，MW4 和 BF6 默认关闭，其他套件默认开启。自身互动组件会自动接管原版进度条，关闭后恢复，手动隐藏原版的设置仍有效。也可以在「战斗信息可视化」和「世界 HUD」中单独选用各套样式。 (@regoists, @whistle003)
+- 十二套 HUD 各新增专属的自身互动进度和队友头顶互动进度。两项默认随套件开启，可分别关闭。也可以在「战斗信息可视化」和「世界 HUD」中单独选用各套样式。 (@regoists, @whistle003)
 - TAB 计分面板和章节结算面板新增「潮汐」「节拍」「月见」三套视觉主题，默认使用「节拍」。两个面板可分别选择主题、开关动效，经典配色和章节结算的五种排版均保留。 (@regoists)
-- 十二套 HUD 都支持开麦提示。自己或队友说话时，名字旁会显示动态图标。默认随套件开启，可在各套件的组件设置中单独关闭。 (@regoists)
+- 十二套 HUD 都支持开麦提示。自己或队友说话时，名字旁会显示动态图标。默认随套件开启，可在各套件的组件设置中单独关闭。 (@regoists, @whistle003)
 - Skeeto 菜单新增暮城、夜航、赤印、鎏金、疾驰和花信六套主题，可在「菜单样式」中切换，也可选回经典外观。 (@regoists)
 - Skeeto 菜单可以移到屏幕任意位置。用方向键移动，按住 Shift 加速，位置自动保存。 (@regoists)
 - 自定义主菜单和 ESC 菜单各新增六套主题（FROST、AFTERMATH、SIGNAL、REGALIA、RUSH、BLOOM）。两处可独立预览主题、开关动效，应用后保留原布局。主菜单还可点选强调色。 (@regoists)
 - 功能搜索和主菜单编辑器改用游戏内输入框，支持中文输入、文字选取和粘贴。搜索结果随输入实时更新。 (@regoists)
 - 新增掉帧排查指令 skeeto_render_probe watch，可观察 30 分钟。即使帧率已恢复，也能用 skeeto_dump_render_state 查看最慢一段对局的小地图、HUD 和游戏绘制耗时。 (@regoists)
 修改：
+- MW4 和 BF6 的组件默认设置与其他套件一致，已保存的选择不变。补齐血量数字、被控和救援等状态提示。未安装新版预设素材包时，改用内置数字和游戏图标。 (@regoists)
 - 新配置的默认主题分别为疾驰（Skeeto 菜单）、鎏金（自定义主菜单）和花信（ESC 菜单）。已保存的主题不变，三处菜单和 HUD 套件可自由搭配。 (@regoists)
 - 「菜单样式」把主题放在首位。「战斗信息可视化」重新分组，在场数量等 HUD 先选显示内容，再调大小和位置。 (@regoists)
 - 重排队友状态、弹药和世界 HUD 提示，重新设计击杀统计、导演压力、关卡进度、速度表、计时器、世界时间、网络参数和内存显示。数字按实际大小绘制，回合时间的标题、表盘和秒点更清晰。 (@regoists)
@@ -46,9 +47,11 @@ Skeeto 公开交流群：1134573906
 - 物资扫描按需读取图标。首次遇到多种物资时，每帧最多加载 4 个新图标，名称和数量立即显示。 (@regoists)
 修复：
 - 修复 skeeto_xhair_toggle 误切换静态准星、无法隐藏贴图准星的问题。 (@whistle003)
+- 修复局中切换到 MW4 或 BF6 后，武器 MOD 图标要等换图才显示的问题。 (@regoists)
+- 修复套件接管互动进度时误隐藏地图按钮和脚本进度条的问题。仅在能显示对应进度时自动隐藏原版，手动隐藏设置仍优先。 (@regoists, @whistle003)
 - 修复自由镜头误报「版本不支持」以及反复开关后无法启用的问题。隐藏武器不可用时仍可飞行。镜头未成功接管时，角色仍可移动和开火。 (@regoists)
 - 修复第三人称下队友靠近镜头或与其他物体重叠时，弹道修正偏离屏幕中心的问题。队友挡在实际射击路径上时仍会中弹。 (@regoists)
-- 修复 Spitter 酸液范围轮廓隔墙可见以及自身碰撞体导致整圈消失的问题。相邻酸池的外沿按交点衔接，遮挡边缘保留可见线段。 (@regoists, @whistle003)
+- 修复 Spitter 酸液轮廓隔墙可见、碰到自身时整圈消失，以及相邻酸池在台阶上出现断口的问题。遮挡处保留可见线段。 (@regoists, @whistle003)
 - 修复小地图先加载图标后，物资扫描中的武器和医疗用品图标发糊的问题。更正近战武器和电锯的图标。 (@regoists)
 - 修复部分 HUD 套件背景叠色、边缘不齐的问题。放大小地图后，暮星的队友栏不再遮住章节信息。右侧小地图下方空间不足时，鎏金和疾驰会把击杀列表移到左侧，避开血量和弹药。 (@regoists)
 - 修复叠加层弹药弧缩小时，弹匣容量数字被截断或换行的问题。 (@regoists)
@@ -61,20 +64,25 @@ Skeeto 公开交流群：1134573906
 - 修复 Skeeto 菜单颜色预览、数值选中标记和翻页提示显示异常，物资扫描色块遮挡文字，以及插件数值项重复显示调节提示的问题。 (@regoists)
 - 修复清除已记忆的会话钉后，排队中的旧值可能在重启时重新生效的问题。 (@regoists)
 - 修复小地图、物资雷达和部分 HUD 在贴图异常时反复创建或绘制失败资源的问题。 (@regoists)
+	预设素材包：
+新增：
+- 新增 17 款 BO6 和 33 款 BO7 贴图准星，分辨率均为 512×512。保留原有 51 款预设。 (@whistle003)
+- 新增 MW4 和 BF6 共用的 HUD 图集，包含数字、武器图标和界面装饰。如已安装旧版 tactical_hud_overlay.vpk，请将其停用。 (@whistle003)
 	Skeeto Core:
 Added:
-- Texture crosshairs now include BO6 (17 designs) and BO7 (33 designs) alongside the original 51 presets. Use the updated preset asset pack. (@whistle003)
-- Added MW4 and BF6 survivor HUD suites with modded weapon icons, animated selection and independent components. Pre-rendered slot backgrounds and key labels reduce per-frame drawing work. Use the updated preset assets and disable the old tactical_hud_overlay.vpk. (@whistle003)
+- Browse texture crosshairs by category, with separate lists for the original presets, BO6, BO7 and Workshop or custom designs. (@whistle003)
+- Added MW4 and BF6 HUD suites with modded weapon icons, selection highlights and individual component switches. (@whistle003)
 - VESPER, SODA, RELAY, REGALIA, RUSH and BLOOM each have their own squad layout, crosshair, ammo arc, kill effects and saved component choices. (@regoists)
-- Each of the twelve HUD suites now has its own personal and overhead teammate interaction indicators. Both can be toggled separately under Components. They start off for MW4 and BF6 and on for other suites. The personal indicator automatically replaces the stock bar and restores it when disabled, unless you hid it manually. You can also choose the styles independently in Combat information and World HUD. (@regoists, @whistle003)
+- Each of the twelve HUD suites adds personal and overhead teammate interaction indicators. Both start enabled with the suite and have separate switches. You can also use the styles independently in Combat information and World HUD. (@regoists, @whistle003)
 - Added TIDE, BEAT and TSUKI to the TAB scoreboard and Chapter Stats. Both default to BEAT. Each panel has its own theme and animation settings. Classic colors and all five chapter layouts remain available. (@regoists)
-- All twelve suites now show an animated voice icon beside the name of anyone speaking, including you. The icon starts enabled and can be turned off separately in each suite. (@regoists)
+- All twelve suites now show an animated voice icon beside the name of anyone speaking, including you. The icon starts enabled and can be turned off separately in each suite. (@regoists, @whistle003)
 - The Skeeto menu adds DUSK, SONAR, REDLINE, REGALIA, RUSH and BLOOM. Pick a theme or return to Classic in Menu appearance. (@regoists)
 - In position mode, move the Skeeto menu anywhere on screen with the arrow keys. Hold Shift to move faster. The position is saved. (@regoists)
 - The custom main and ESC menus each add FROST, AFTERMATH, SIGNAL, REGALIA, RUSH and BLOOM. Preview a theme in either editor and choose Apply and save. Each menu keeps its layout and has separate theme and motion controls. The main menu also has an accent color picker. (@regoists)
 - Feature search and the main menu editor now support Chinese input, selection and paste in game. Results update as you type. (@regoists)
 - Use skeeto_render_probe watch to monitor gameplay for up to 30 minutes. After a slowdown, skeeto_dump_render_state shows map, HUD and game drawing times for the slowest recorded window. (@regoists)
 Changed:
+- MW4 and BF6 now use the same component defaults as other suites and keep your saved choices. They show health values, pins and revives, and use built-in digits and game icons if the updated preset pack is missing. (@regoists)
 - Fresh settings use RUSH for the Skeeto menu, REGALIA for the custom main menu and BLOOM for ESC. Saved choices stay intact. You can choose each menu theme independently of your HUD suite. (@regoists)
 - Menu appearance now opens with the theme picker. Combat information groups related HUDs together. Display options for infected counts and similar panels come before size and position. (@regoists)
 - Reworked teammate, ammo and world indicators, along with kill counts, Director pressure, chapter progress, speed, timers, clock, network and memory displays. Digits render at their displayed size. The round timer also has a sharper label, dial and moving dot. (@regoists)
@@ -88,9 +96,11 @@ Changed:
 - Supply scans load icons on demand, up to four new icons per frame. Names and counts appear immediately. (@regoists)
 Fixed:
 - Fixed skeeto_xhair_toggle changing the static crosshair instead of hiding all Skeeto crosshairs. (@whistle003)
+- Fixed modded weapon icons failing to appear until the next map when switching to MW4 or BF6 mid-game. (@regoists)
+- Fixed HUD suites hiding progress bars for timed map buttons and scripted actions. Automatic hiding applies only when the suite can show a replacement. Manual hiding still takes priority. (@regoists, @whistle003)
 - Fixed false “unsupported build” warnings and failures to reactivate Free Camera after repeated toggles. Flight works even when weapon hiding is unavailable. Movement and firing remain available if the camera cannot take over. (@regoists)
 - Fixed third-person aim shifting when teammates passed near the camera or overlapped other objects. Teammates in the actual line of fire can still be hit. (@regoists)
-- Fixed Spitter acid outlines showing through walls or disappearing when the visibility check hit your own character. Overlapping pools now meet at their intersections, and visible parts of the outline extend closer to obstacles. (@regoists, @whistle003)
+- Fixed Spitter acid outlines showing through walls, disappearing when the visibility check hit your own character or leaving gaps between pools on stairs. Visible sections remain at the edges of obstacles. (@regoists, @whistle003)
 - Fixed blurry weapon and medical icons in supply scans when the minimap loaded them first. Corrected the melee and chainsaw icons. (@regoists)
 - Fixed dark overlaps and uneven edges between HUD panels. VESPER keeps the squad clear of chapter information with a large minimap. REGALIA and RUSH move the kill feed left when there is too little room below a right-side minimap. (@regoists)
 - Fixed magazine capacity numbers clipping or wrapping on small ammo arc overlays. (@regoists)
@@ -103,6 +113,10 @@ Fixed:
 - Fixed incorrect color previews, selection markers and paging hints in the Skeeto menu, swatches covering supply scan text and duplicate adjustment hints for plugin values. (@regoists)
 - Fixed a pending save restoring cleared console variable pins after a restart. (@regoists)
 - Fixed the minimap, supply radar and several HUDs repeatedly creating or drawing failed textures. (@regoists)
+	Preset Asset Pack:
+Added:
+- Added 17 BO6 and 33 BO7 texture crosshairs at 512×512 alongside the original 51 presets. (@whistle003)
+- Added a shared HUD atlas for MW4 and BF6 with digits, weapon icons and interface artwork. Disable the old tactical_hud_overlay.vpk if installed. (@whistle003)
 
 ========================================================================================================================================================================
 自此，Skeeto 迈向团队协作者的开发模式

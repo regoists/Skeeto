@@ -10,37 +10,47 @@ using Face = kit::DigitFace;
 
 // The original uses a 480-high canvas. The local row is always nearest
 // the lower edge. Even eight peers plus the local row fit at full pitch.
-void rosterRow(const TeamHudSlot& s,bool local,float top) {
+void rosterRow(const TeamHudSlot& s,int index,float top) {
+	const bool local=index==kTeamHudCardMax;
 	constexpr float x=15, width=136;
 	const bool down=s.incap || s.hanging;
 	const int value=down ? (std::max)(s.hp,0) : health(s);
-	const float cap=float(kit::maxHealth(s));
-	const float solid=std::clamp(s.hp/cap,0.f,1.f);
-	const float total=std::clamp(value/cap,solid,1.f);
-	const DWORD color=s.dead || s.hp<0 ? 0xff9eabb0 : down || total<.25f ? 0xffff8a7e
-		: total<.4f ? 0xfff7c975 : local ? 0xffe7ffd9 : 0xffaeff89;
+	const auto c=condition(s);
+	const DWORD color=s.dead || s.hp<0 ? 0xff9eabb0 : c==Coral ? 0xffff8a7e
+		: c==Gold ? 0xfff7c975 : local ? 0xffe7ffd9 : 0xffaeff89;
+	// Track tenths of a layout unit so the two spans meet at high DPI.
+	const auto span=healthSpan(s,index,int(width*10),kit::maxHealth(s),value);
 	if (s.dead || s.hp<0) {
 		kit::quad(x,top+9,width,7,0x469ca8ae,kit::HealthStrip);
 	} else {
-		if (solid>0) kit::quad(x,top+9,width*solid,7,color,kit::HealthStrip);
-		if (total>solid)
-			kit::quad(x+width*solid,top+9,width*(total-solid),7,color,kit::TemporaryHealthStrip);
+		if (span.solid) kit::quad(x,top+9,span.solid*.1f,7,color,kit::HealthStrip);
+		if (span.total>span.solid)
+			kit::quad(x+span.solid*.1f,top+9,(span.total-span.solid)*.1f,7,color,kit::TemporaryHealthStrip);
+		if (span.fade) kit::quad(x+span.total*.1f,top+9,(span.peak-span.total)*.1f,7,
+			(DWORD(span.fade)<<24)|0xff8a7e,kit::HealthStrip);
+		if (s.revive>0 && s.revive<=1) kit::quad(x,top+15,width*s.revive,1,0xffedf8fc);
 	}
 	const float middle=top+5.25f;
+	const float scale=kit::scale()/ui.scale;
+	const int right=int((x+width)*scale);
+	float nameWidth=width-44;
 	kit::quad(x+40.5f,middle-4,.7f,8,0xb7b8cbb7);
 	if (local) {
 		healthCross(color);
 		char digits[12];
 		const auto end=std::to_chars(digits,digits+sizeof digits,value).ptr;
 		kit::text({digits,size_t(end-digits)},10.5f,color,x+8,middle,Face::Ammo);
+		widgets::velocity(right,int((top+21)*scale),Muted);
 	} else if (!s.dead) {
+		const int used=number(right,int(middle*scale),13,value,c,true);
+		nameWidth-=(used+6)/scale;
 		const int kinds[]={s.nade,s.kit,s.pills};
 		for (int i=0;i<3;++i) if (kinds[i])
 			kit::item(kinds[i],nullptr,false,x+1+13*i,middle-4.4f,8.8f,8.8f);
 	}
 	const DWORD title=s.dead ? 0xffbec9ce : down || s.idleOwnerUid>0 ? 0xfff2cb95
 		: local ? 0xffe7ffd9 : 0xffacfb87;
-	kit::name(s,x+45,middle,width-44,10.2f,title);
+	kit::name(s,x+45,middle,nameWidth,10.2f,title);
 }
 
 struct WeaponRow {
@@ -106,8 +116,8 @@ Anchors anchors{};
 
 void squad(const TeamHudSlot* const* rows,int n) {
 	const float top=469.f-16.f*(n+int(ui.self!=nullptr));
-	for (int i=0;i<n;++i) rosterRow(*rows[i],false,top+16*i);
-	if (ui.self) rosterRow(*ui.self,true,selfTop);
+	for (int i=0;i<n;++i) rosterRow(*rows[i],i,top+16*i);
+	if (ui.self) rosterRow(*ui.self,kTeamHudCardMax,selfTop);
 
 	anchors={};
 	if (!(HudSuiteMissionOn() || HudSuiteSiCountOn() || HudSuitePartEnabled(HudPartKills)

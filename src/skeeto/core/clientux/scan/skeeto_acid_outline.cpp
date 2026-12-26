@@ -315,16 +315,41 @@ static void AcidOutlineEmitArc(const AcidOutlineNode& node, float radius, float 
 	}
 }
 
-static void AcidOutlineBuildNode(const AcidOutlineNode* nodes, int count, int index, float radius) {
+// Pairwise height checks let the middle of a staircase trim two circles that
+// cannot trim each other. Give each overlapping patch one shared height band.
+static void AcidOutlineGroupLayers(const AcidOutlineNode* nodes, int count, float radius, int* layers) {
+	constexpr float step = 18.f;
+	int queue[kAcidOutlineMaxNodesTotal];
+	for (int layer = 1; ; ++layer) {
+		int seed = -1;
+		for (int i = 0; i < count; ++i)
+			if (!layers[i] && (seed < 0 || nodes[i].z < nodes[seed].z)) seed = i;
+		if (seed < 0) return;
+		// Anchor to the patch's lowest node so a chain cannot bridge separate floors.
+		const float top = nodes[seed].z + step;
+		layers[seed] = layer;
+		queue[0] = seed;
+		int size = 1;
+		for (int i = 0; i < size; ++i) {
+			const auto& node = nodes[queue[i]];
+			for (int j = 0; j < count; ++j) {
+				if (layers[j] || nodes[j].z > top) continue;
+				const float dx = nodes[j].x - node.x, dy = nodes[j].y - node.y;
+				if (dx * dx + dy * dy >= 4.f * radius * radius) continue;
+				layers[j] = layer;
+				queue[size++] = j;
+			}
+		}
+	}
+}
+
+static void AcidOutlineBuildNode(const AcidOutlineNode* nodes, const int* layers, int count, int index, float radius) {
 	const AcidOutlineNode& node = nodes[index];
 	AcidCoveredArc covered[kAcidOutlineMaxNodesTotal];
 	int n = 0;
-	// Do not merge separate floors. A single stair or curb can join at its higher lip.
-	constexpr float step = 18.f;
 	for (int j = 0; j < count; ++j) {
-		if (j == index) continue;
+		if (j == index || layers[j] != layers[index]) continue;
 		const AcidOutlineNode& other = nodes[j];
-		if (fabsf(other.z - node.z) > step) continue;
 		const float dx = other.x - node.x, dy = other.y - node.y;
 		const float d2 = dx * dx + dy * dy;
 		if (d2 >= 4.f * radius * radius) continue;
@@ -376,8 +401,10 @@ static void AcidOutlineRebuildWorldSegs(float radius) {
 			flat[count++] = {node.x, node.y, node.z + kAcidOutlineLift};
 		}
 	}
+	int layers[kAcidOutlineMaxNodesTotal]{};
+	AcidOutlineGroupLayers(flat, count, radius, layers);
 	for (int i = 0; i < count && g_acidOutlineSegN < kAcidOutlineSegCap; ++i)
-		AcidOutlineBuildNode(flat, count, i, radius);
+		AcidOutlineBuildNode(flat, layers, count, i, radius);
 }
 
 static bool AcidOutlineFillPool(int entIdx, AcidOutlinePool* out, int* ioNodeTotal) {

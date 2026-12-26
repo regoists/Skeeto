@@ -85,6 +85,7 @@ struct HealthSpan {
 	int solid, total, peak, fade;
 };
 HealthSpan healthSpan(const TeamHudSlot& s,int index,int w);
+HealthSpan healthSpan(const TeamHudSlot& s,int index,int w,int capacity,int value);
 void healthRail(const TeamHudSlot& s, int index, int x, int y);
 void intensity(const TeamHudSlot& s, int x, int y, int meter = Rhythm, int track = 68);
 // Survivors other than the local one, honouring the self-only component.

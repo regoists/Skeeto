@@ -10,7 +10,7 @@ enum class DigitFace { Label, Ammo, MwHalo, LightAmmo };
 enum Mask { WhitePixel, HealthStrip, TemporaryHealthStrip, MwRosterShade, MwBadge,
     MwAmmoLight, MwSelectionShade, MwGlow };
 
-bool prepare(bool continuing);
+void prepare(bool continuing);
 float scale();
 float right();
 int maxHealth(const TeamHudSlot& member);

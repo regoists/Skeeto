@@ -1,5 +1,6 @@
 // Screen interaction-progress HUD: owns its settings state, font, position helpers and Paint.
 // INI keys stay in settings/skeeto_satellite_hud_settings.cpp.
+#include "hud/satellite/skeeto_interact_hud.h"
 #include "hud/shared/skeeto_hud_finish.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
@@ -78,11 +79,24 @@ static const wchar_t* InteractionCaption(void* pawn) {
 	case 7: return UiText(UiId::InteractionDeploy, L"部署中");
 	case 8: return UiText(UiId::InteractionFuel, L"灌油中");
 	case 9: return UiText(UiId::InteractionCola, L"交付中");
-	default: return UiText(UiId::InteractionActive, L"互动中");
+	default: return nullptr;
 	}
 }
 
-void InteractHudPaint(const TeamHudSlot* suiteOwner) {
+SuiteInteraction InteractHudSample(const TeamHudSlot& owner) {
+	// The previously painted roster may have changed before this Paint.
+	void* pawn = owner.ent > 0 ? EntGet(owner.ent) : nullptr;
+	if (pawn != owner.sampledPawn || !EntReadable(pawn)) return {};
+	float remain;
+	const float frac = TeamHudReadProgressFrac(pawn, &remain);
+	if (frac < 0.f) return {};
+	const auto* caption = InteractionCaption(pawn);
+	if (!caption) return {}; // Map-defined or unknown action: leave the whole native panel intact.
+	return {pawn, caption, frac, remain};
+}
+
+void InteractHudPaint(const TeamHudSlot* suiteOwner, const SuiteInteraction& sample) {
+	if (suiteOwner && (!sample.pawn || suiteOwner->sampledPawn != sample.pawn)) return;
 	const bool preview = HudMenuPage(kMenuPageInteractHud);
 	if (!g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()) return;
 	if (!g_engine || !EngInGame() || EngDrawingLoading()) return;
@@ -90,21 +104,24 @@ void InteractHudPaint(const TeamHudSlot* suiteOwner) {
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh) || sw <= 0 || sh <= 0) return;
 
-	float frac = -1.f, remain = -1.f;
-	const int local = suiteOwner ? suiteOwner->ent : EngLocal();
-	void* pawn = local >= 1 ? EntGet(local) : nullptr;
-	if ((!suiteOwner || pawn == suiteOwner->sampledPawn) && EntReadable(pawn))
-		frac = TeamHudReadProgressFrac(pawn, &remain);
-	if (frac < 0.f) {
-		if (!preview) return;   // not interacting: nothing to draw
-		pawn = nullptr;
-		frac = 0.62f;           // preview while its own page is open, so it can be positioned
-		remain = 1.4f;
-	}
-	if (frac > 1.f) frac = 1.f;
-
+	float frac = sample.fraction, remain = sample.remain;
+	const auto* caption = sample.caption;
 	const auto theme = interaction_hud::StyleSuite(g_selfInteractionStyle);
-	const auto* caption = (suiteOwner || theme != HudSuite::Off) ? InteractionCaption(pawn) : nullptr;
+	if (!suiteOwner) {
+		const int local = EngLocal();
+		void* pawn = local >= 1 ? EntGet(local) : nullptr;
+		frac = EntReadable(pawn) ? TeamHudReadProgressFrac(pawn, &remain) : -1.f;
+		if (frac < 0.f) {
+			if (!preview) return;
+			pawn = nullptr;
+			frac = 0.62f;
+			remain = 1.4f;
+		}
+		if (theme != HudSuite::Off) {
+			caption = InteractionCaption(pawn);
+			if (!caption) caption = UiText(UiId::InteractionActive, L"互动中");
+		}
+	}
 	if (suiteOwner) {
 		if (interaction_hud::DrawPersonal(g_hudSuite, true, sw, sh, frac, remain, caption)) return;
 		// A failed suite upload must not initialize or save the standalone HUD's position.

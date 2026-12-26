@@ -72,14 +72,14 @@ Enable one suite at a time, then open its components. Each suite remembers its o
   MW4          倾斜血条与橙色武器高光          Slanted health bars and amber highlights
   BF6          绿色血条与双排武器栏            Green health bars and two weapon rows
 
-· 第二页依次为 BLOOM、MW4、BF6。MW4 和 BF6 需要新版预设素材包，请停用旧版 tactical_hud_overlay.vpk。
-  The second page lists BLOOM, MW4 and BF6. For MW4 and BF6, enable the updated preset pack and disable tactical_hud_overlay.vpk.
-· 组件页也能翻页。击杀列表、个人击杀广播、套件准星和语音图标可分别开关。MW4 和 BF6 默认只开启语音图标，保留原有角落布局。
-  Use the arrow keys to browse components. The kill feed, personal kill banner, suite crosshair and voice icons have separate switches. MW4 and BF6 start with voice icons only to keep the original corner layouts.
-· 「自身互动进度 HUD」和「队友互动进度 · 世界 HUD」在 MW4 和 BF6 中默认关闭，其他套件默认开启。不用整套 HUD 时，也可在「战斗信息可视化」和「世界 HUD」中分别选择进度条样式。
-  Personal and overhead teammate progress bars start off in MW4 and BF6 and on in the other suites. Without a suite, choose their styles separately in Combat information and World HUD.
-· 开启套件的「自身互动进度 HUD」会自动隐藏原版进度条，关闭组件或停用套件后恢复。如需自动切换，请将「隐藏原版 HUD」中的「进度条」保持关闭。队友头顶进度条独立显示。
-  Enabling a suite's personal interaction bar hides the stock bar. Turning off the component or the suite restores it. For automatic switching, leave Progress bars off under Hide stock HUD. Teammate bars are independent.
+· 第二页依次为 BLOOM、MW4、BF6。安装新版预设素材包可显示 MW4 和 BF6 专属数字、武器图标和装饰。未安装时使用内置数字和游戏图标。请停用旧版 tactical_hud_overlay.vpk。
+  Page two lists BLOOM, MW4 and BF6. The updated preset pack adds custom digits, weapon icons and artwork for MW4 and BF6. Without it, the suites use built-in digits and game icons. Disable the old tactical_hud_overlay.vpk if installed.
+· 组件页也能翻页。十二套 HUD 的击杀列表、个人击杀广播、套件准星和语音图标等组件默认随套件开启，可分别开关。每套独立保存，已有设置不变。
+  Use the arrow keys to browse components. The kill feed, personal kill banner, suite crosshair and voice icons start enabled with each suite. Each suite saves your switches separately and keeps your existing settings.
+· 「自身互动进度 HUD」和「队友互动进度 · 世界 HUD」默认随套件开启，可分别关闭。不用整套 HUD 时，也可在「战斗信息可视化」和「世界 HUD」中分别选择进度条样式。
+  Personal and overhead teammate progress bars start enabled with each suite and have separate switches. Without a suite, choose their styles separately in Combat information and World HUD.
+· 套件能显示自身互动进度时才自动隐藏原版进度条。地图计时按钮和脚本进度仍由原版显示。如需自动切换，请将「隐藏原版 HUD」中的「进度条」保持关闭。
+  A suite hides the stock progress bar only when it can show your progress. Timed map buttons and scripted actions keep their stock bars. For automatic switching, leave Progress bars off under Hide stock HUD.
 · 画面上有两份相同信息时，先对照「战斗信息可视化」中的独立开关。看到多个准星时，检查套件准星、静态准星、动态散布圈、贴图准星和其他 MOD。
   For duplicate counters, check individual Combat information switches. For overlapping sights, check the suite crosshair, static sight, spread ring, texture sight and other mods.
 · 「菜单样式」只改变 Skeeto 数字菜单。新配置默认使用 RUSH；自定义主菜单默认 REGALIA，ESC 菜单默认 BLOOM。三处外观和 HUD 套件可分别选择。换主题不会自动打开自定义菜单，也不会覆盖已保存的其他主题选择。

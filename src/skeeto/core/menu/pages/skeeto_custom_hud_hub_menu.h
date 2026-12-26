@@ -240,9 +240,9 @@ static constexpr HudSuiteMenuSpec kHudSuites[] = {
 	{UiId::BloomName, L"BLOOM HUD套件（花信）", kMenuPageBloom, HudSuite::Bloom, kBloomMenu,
 		{UiId::BloomDesc, L"    花信：樱枝托起生命与弹药，队友与装备分列两侧。"}},
 	{UiId::Mw4Name, L"MW4 HUD套件", kMenuPageMw4, HudSuite::Mw4, kMw4Menu,
-		{UiId::Mw4Desc, L"    左下斜排小队头像，右下显示武器名称与琥珀色装备栏。需要新版 Skeeto 预设素材包。"}},
+		{UiId::Mw4Desc, L"    左下斜排小队头像，右下显示武器名称与琥珀色装备栏。"}},
 	{UiId::Bf6Name, L"BF6 HUD套件", kMenuPageBf6, HudSuite::Bf6, kBf6Menu,
-		{UiId::Bf6Desc, L"    左下显示小队血条，右下同时显示主副武器弹量与三格道具。需要新版 Skeeto 预设素材包。"}},
+		{UiId::Bf6Desc, L"    左下显示小队血条，右下同时显示主副武器弹量与三格道具。"}},
 };
 static_assert(_countof(kHudSuites) == int(HudSuite::Count)-1);
 static_assert([] {

@@ -1,4 +1,5 @@
 #include "hud/satellite/skeeto_stock_hud.h"
+#include "hud/satellite/skeeto_interact_hud.h"
 #include "hud/team/skeeto_team_world_hud.h"
 #include "hud/suites/skeeto_hud_suites.h"
 
@@ -18,7 +19,8 @@ static StockHudOptions g_stockHud{};
 static bool g_suitePanels = false, g_suiteSelf = false, g_suiteProgress = false;
 static bool HideTeam() { return g_stockHud.team || g_suitePanels; }
 static bool HideWeapon() { return g_stockHud.weapon || g_suiteSelf; }
-static bool HideProgress() { return g_stockHud.progress || g_suiteProgress; }
+// Keep discovery stable across actions. Only park the panel for a replaceable sample.
+static bool TrackProgress() { return g_stockHud.progress || g_suiteProgress; }
 static bool g_hudHideLoadHadParts = false;
 
 static constexpr int kHideHudStrip =
@@ -292,7 +294,7 @@ static void HudVguiConsider(unsigned int p) {
 		return;
 	}
 	if (kind == kHudVguiKindProgress) {
-		if (HideProgress())
+		if (TrackProgress())
 			HudVguiBagAdd(&g_hvProgress, p);
 		return;
 	}
@@ -416,18 +418,18 @@ static void HudVguiSearch() {
 		|| (HideWeapon() && g_hvWep.n <= 0)
 		|| (g_stockHud.pickup && g_hvPickup.n <= 0)
 		|| (g_stockHud.script && g_hvScript.n <= 0)
-		|| (HideProgress() && g_hvProgress.n <= 0)
+		|| (TrackProgress() && g_hvProgress.n <= 0)
 		|| (g_stockHud.tips && g_hvTips.n <= 0)
 		|| (TeamWorldNamesReady() && g_hvTargetId.n <= 0);
 	if (stillEmpty && g_hvSearchTries <= 1 && client) {
 		// Progress/tip panels often sit deeper than stock team/wep roots.
-		const bool needDeep = (HideProgress() && g_hvProgress.n <= 0)
+		const bool needDeep = (TrackProgress() && g_hvProgress.n <= 0)
 			|| (g_stockHud.tips && g_hvTips.n <= 0)
 		|| (TeamWorldNamesReady() && g_hvTargetId.n <= 0);
 		int budget = needDeep ? 220 : 96;
 		HudVguiWalkDeep(client, needDeep ? 5 : 3, &budget);
 		if (needDeep && embedded && embedded != client
-			&& ((HideProgress() && g_hvProgress.n <= 0)
+			&& ((TrackProgress() && g_hvProgress.n <= 0)
 				|| (g_stockHud.tips && g_hvTips.n <= 0))) {
 			int budget2 = 120;
 			HudVguiWalkDeep(embedded, 4, &budget2);
@@ -501,7 +503,7 @@ static void HudVguiInvalidate() {
 	memset(g_hvIdentityItemCursor, 0, sizeof(g_hvIdentityItemCursor));
 	g_hvRepairNeeded = owned || HideTeam() || HideWeapon()
 		|| g_stockHud.pickup || g_stockHud.script
-		|| HideProgress() || g_stockHud.tips || TeamWorldNamesReady();
+		|| TrackProgress() || g_stockHud.tips || TeamWorldNamesReady();
 }
 
 void HudHideInvalidate() {
@@ -525,13 +527,13 @@ void HudHideInvalidate() {
 	HudVguiInvalidate();
 }
 
-static void HudVguiApplyNow() {
+static void HudVguiApplyNow(bool replaceProgress = false) {
 	const bool live = g_run.load(std::memory_order_relaxed) && SkeetoFeaturesOn();
 	const bool team = live && HideTeam();
 	const bool wep = live && HideWeapon();
 	const bool pickup = live && g_stockHud.pickup;
 	const bool script = live && g_stockHud.script;
-	const bool progress = live && HideProgress();
+	const bool progress = live && (g_stockHud.progress || replaceProgress);
 	const bool tips = live && g_stockHud.tips;
 	const bool target = TeamWorldNamesReady();
 	if (!team && !wep && !pickup && !script && !progress && !tips && !target
@@ -580,14 +582,16 @@ static void HudVguiHandleFault() {
 			g_hvFaultAttempts, kHudVguiFaultMax, g_hvFaultBlocked ? 1 : 0, g_hvSearchTries);
 }
 
-void HudHideTick() {
+void HudHideTick(SuiteInteraction& interaction) {
+	interaction = {};
 	const bool live = g_run.load(std::memory_order_relaxed) && SkeetoFeaturesOn();
-	const bool replacing = live && HudSuitesReplacingStock();
 	// Weapon and local interaction share the last successfully painted survivor.
-	const bool self = replacing && HudSuitesReplacingWeapon();
+	const TeamHudSlot* survivor = nullptr;
+	const bool replacing = live && HudSuitesReplacingStock(&survivor);
+	const bool self = survivor != nullptr;
 	const bool suiteProgress = self && HudSuitePartEnabled(HudPartInteraction)
 		&& !g_paintGameUiVisible.load(std::memory_order_relaxed);
-	if (g_suitePanels != replacing || g_suiteSelf != self || (suiteProgress && !HideProgress())) {
+	if (g_suitePanels != replacing || g_suiteSelf != self || (suiteProgress && !TrackProgress())) {
 		g_suitePanels = replacing;
 		g_suiteSelf = self;
 		g_hvSearchAt = 0;
@@ -599,7 +603,7 @@ void HudHideTick() {
 	const bool wep = live && HideWeapon();
 	const bool pickup = live && g_stockHud.pickup;
 	const bool script = live && g_stockHud.script;
-	const bool progress = live && HideProgress();
+	const bool progress = live && TrackProgress();
 	const bool tips = live && g_stockHud.tips;
 	const bool target = TeamWorldNamesReady();
 	static bool wasTarget=false;
@@ -694,9 +698,11 @@ void HudHideTick() {
 	// The stock HUD can make these panels visible again during the same render
 	// cadence. Re-apply on every Paint; throttling this path causes visible
 	// hide/show flicker on high-refresh clients.
-	HudVguiApplyNow();
-	if (g_hvPanelFaulted)
-		return;
+	if (suiteProgress && g_hvProgress.n > 0)
+		interaction = InteractHudSample(*survivor);
+	HudVguiApplyNow(interaction.pawn != nullptr);
+	if (g_hvPanelFaulted || !g_hvProgress.n) interaction = {};
+	if (g_hvPanelFaulted) return;
 	// A search for one enabled hide kind also discovers the other kinds. Once a
 	// disabled kind has been restored, do not retain or validate its handles.
 	if (!team && HudVguiBagIdle(&g_hvTeam, false)) HudVguiBagClear(&g_hvTeam);

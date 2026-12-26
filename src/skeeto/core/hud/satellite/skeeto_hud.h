@@ -298,7 +298,6 @@ void ReviveHudInvalidateFont();
 void CapHudPaint();
 void ReviveHudPaint();
 void TankTargetHudPaint(const RECT& notice);
-void InteractHudPaint(const TeamHudSlot* suiteOwner);
 void InteractHudDropFont();
 void AmmoHudPaintHud();
 void UpgradeAmmoHudPaint();

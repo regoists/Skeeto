@@ -1,4 +1,4 @@
-== default sha256=108196cfbf05672ec7625b6173e6d8b20792f46335b1239b3546554dd4c9108c
+== default sha256=87732f90629be1b153f2fb8891ba353d3dce150b5f41e2f199f531cd79bd07b1
 client_dsp_lock=0
 client_dsp_off=0
 client_idle_flashlight=0
@@ -926,19 +926,19 @@ hud_bloom_voice=1
 hud_bloom_interaction=1
 hud_bloom_world_interaction=1
 hud_mw4=0
-hud_mw4_parts=0
+hud_mw4_parts=255
 hud_mw4_self_only=0
-hud_mw4_crosshair=0
+hud_mw4_crosshair=1
 hud_mw4_voice=1
-hud_mw4_interaction=0
-hud_mw4_world_interaction=0
+hud_mw4_interaction=1
+hud_mw4_world_interaction=1
 hud_bf6=0
-hud_bf6_parts=0
+hud_bf6_parts=255
 hud_bf6_self_only=0
-hud_bf6_crosshair=0
+hud_bf6_crosshair=1
 hud_bf6_voice=1
-hud_bf6_interaction=0
-hud_bf6_world_interaction=0
+hud_bf6_interaction=1
+hud_bf6_world_interaction=1
 hud_nudge_step=1
 hud_resolution_scale=0
 hud_steam_avatars=0
@@ -965,10 +965,10 @@ hud_rush_si_count=1
 hud_rush_mission=1
 hud_bloom_si_count=1
 hud_bloom_mission=1
-hud_mw4_si_count=0
-hud_mw4_mission=0
-hud_bf6_si_count=0
-hud_bf6_mission=0
+hud_mw4_si_count=1
+hud_mw4_mission=1
+hud_bf6_si_count=1
+hud_bf6_mission=1
 ui_lang=auto
 sound=0
 debug_log=0
@@ -1335,9 +1335,9 @@ world_si_head_mark_jockey=1
 world_si_head_mark_charger=1
 world_si_head_mark_witch=1
 world_si_head_mark_tank=0
-== no-file sha256=108196cfbf05672ec7625b6173e6d8b20792f46335b1239b3546554dd4c9108c
-== empty sha256=108196cfbf05672ec7625b6173e6d8b20792f46335b1239b3546554dd4c9108c
-== saved-defaults sha256=7a358568741f68e4f4d31ce2eed63b86abeb6b85ee4f7583cc56d1221b1f9cac
+== no-file sha256=87732f90629be1b153f2fb8891ba353d3dce150b5f41e2f199f531cd79bd07b1
+== empty sha256=87732f90629be1b153f2fb8891ba353d3dce150b5f41e2f199f531cd79bd07b1
+== saved-defaults sha256=87c6667a5560417ccc1ae0aab431865e9b306ee6276cd44db0838cfcd0b78b0d
 @@ -270 +270 @@
 -tab_board_alpha=85
 +tab_board_alpha=80
@@ -2462,13 +2462,31 @@ world_si_head_mark_tank=0
 +hud_bloom_voice=0
 +hud_bloom_interaction=0
 +hud_bloom_world_interaction=0
-@@ -931 +932 @@
+@@ -928 +929 @@
+-hud_mw4_parts=255
++hud_mw4_parts=0
+@@ -930,4 +931,4 @@
+-hud_mw4_crosshair=1
 -hud_mw4_voice=1
+-hud_mw4_interaction=1
+-hud_mw4_world_interaction=1
++hud_mw4_crosshair=0
 +hud_mw4_voice=0
-@@ -938 +939 @@
++hud_mw4_interaction=0
++hud_mw4_world_interaction=0
+@@ -935 +936 @@
+-hud_bf6_parts=255
++hud_bf6_parts=0
+@@ -937,4 +938,4 @@
+-hud_bf6_crosshair=1
 -hud_bf6_voice=1
+-hud_bf6_interaction=1
+-hud_bf6_world_interaction=1
++hud_bf6_crosshair=0
 +hud_bf6_voice=0
-@@ -947,20 +948,20 @@
++hud_bf6_interaction=0
++hud_bf6_world_interaction=0
+@@ -947,24 +948,24 @@
 -hud_signal_si_count=1
 -hud_signal_mission=1
 -hud_dead_print_si_count=1
@@ -2489,6 +2507,10 @@ world_si_head_mark_tank=0
 -hud_rush_mission=1
 -hud_bloom_si_count=1
 -hud_bloom_mission=1
+-hud_mw4_si_count=1
+-hud_mw4_mission=1
+-hud_bf6_si_count=1
+-hud_bf6_mission=1
 +hud_signal_si_count=0
 +hud_signal_mission=0
 +hud_dead_print_si_count=0
@@ -2509,6 +2531,10 @@ world_si_head_mark_tank=0
 +hud_rush_mission=0
 +hud_bloom_si_count=0
 +hud_bloom_mission=0
++hud_mw4_si_count=0
++hud_mw4_mission=0
++hud_bf6_si_count=0
++hud_bf6_mission=0
 @@ -974 +975 @@
 -sfx_volume=100
 +sfx_volume=0
@@ -4512,31 +4538,18 @@ world_si_head_mark_tank=0
 -hud_bloom_self_only=0
 +hud_bloom_parts=1
 +hud_bloom_self_only=1
-@@ -928,3 +929,3 @@
--hud_mw4_parts=0
+@@ -928,2 +929,2 @@
+-hud_mw4_parts=255
 -hud_mw4_self_only=0
--hud_mw4_crosshair=0
 +hud_mw4_parts=1
 +hud_mw4_self_only=1
-+hud_mw4_crosshair=1
-@@ -932,6 +933,6 @@
--hud_mw4_interaction=0
--hud_mw4_world_interaction=0
+@@ -934,3 +935,3 @@
 -hud_bf6=0
--hud_bf6_parts=0
+-hud_bf6_parts=255
 -hud_bf6_self_only=0
--hud_bf6_crosshair=0
-+hud_mw4_interaction=1
-+hud_mw4_world_interaction=1
 +hud_bf6=1
 +hud_bf6_parts=1
 +hud_bf6_self_only=1
-+hud_bf6_crosshair=1
-@@ -939,2 +940,2 @@
--hud_bf6_interaction=0
--hud_bf6_world_interaction=0
-+hud_bf6_interaction=1
-+hud_bf6_world_interaction=1
 @@ -942,5 +943,5 @@
 -hud_resolution_scale=0
 -hud_steam_avatars=0
@@ -4548,15 +4561,6 @@ world_si_head_mark_tank=0
 +hud_stock_steam_avatars=1
 +hud_hide_all_custom=1
 +hud_pause_sampling=1
-@@ -967,4 +968,4 @@
--hud_mw4_si_count=0
--hud_mw4_mission=0
--hud_bf6_si_count=0
--hud_bf6_mission=0
-+hud_mw4_si_count=1
-+hud_mw4_mission=1
-+hud_bf6_si_count=1
-+hud_bf6_mission=1
 @@ -972,5 +973,5 @@
 -sound=0
 -debug_log=0
@@ -6666,52 +6670,31 @@ world_si_head_mark_tank=0
 -hud_bloom_self_only=0
 +hud_bloom_parts=7
 +hud_bloom_self_only=1
-@@ -928,3 +929,3 @@
--hud_mw4_parts=0
+@@ -928,2 +929,2 @@
+-hud_mw4_parts=255
 -hud_mw4_self_only=0
--hud_mw4_crosshair=0
 +hud_mw4_parts=7
 +hud_mw4_self_only=1
-+hud_mw4_crosshair=1
-@@ -932,6 +933,6 @@
--hud_mw4_interaction=0
--hud_mw4_world_interaction=0
+@@ -934,3 +935,3 @@
 -hud_bf6=0
--hud_bf6_parts=0
+-hud_bf6_parts=255
 -hud_bf6_self_only=0
--hud_bf6_crosshair=0
-+hud_mw4_interaction=1
-+hud_mw4_world_interaction=1
 +hud_bf6=1
 +hud_bf6_parts=7
 +hud_bf6_self_only=1
-+hud_bf6_crosshair=1
-@@ -939,8 +940,8 @@
--hud_bf6_interaction=0
--hud_bf6_world_interaction=0
+@@ -941,6 +942,6 @@
 -hud_nudge_step=1
 -hud_resolution_scale=0
 -hud_steam_avatars=0
 -hud_stock_steam_avatars=0
 -hud_hide_all_custom=0
 -hud_pause_sampling=0
-+hud_bf6_interaction=1
-+hud_bf6_world_interaction=1
 +hud_nudge_step=7
 +hud_resolution_scale=1
 +hud_steam_avatars=1
 +hud_stock_steam_avatars=1
 +hud_hide_all_custom=1
 +hud_pause_sampling=1
-@@ -967,4 +968,4 @@
--hud_mw4_si_count=0
--hud_mw4_mission=0
--hud_bf6_si_count=0
--hud_bf6_mission=0
-+hud_mw4_si_count=1
-+hud_mw4_mission=1
-+hud_bf6_si_count=1
-+hud_bf6_mission=1
 @@ -972,5 +973,5 @@
 -sound=0
 -debug_log=0
@@ -8751,52 +8734,31 @@ world_si_head_mark_tank=0
 -hud_bloom_self_only=0
 +hud_bloom_parts=63
 +hud_bloom_self_only=1
-@@ -928,3 +929,3 @@
--hud_mw4_parts=0
+@@ -928,2 +929,2 @@
+-hud_mw4_parts=255
 -hud_mw4_self_only=0
--hud_mw4_crosshair=0
 +hud_mw4_parts=63
 +hud_mw4_self_only=1
-+hud_mw4_crosshair=1
-@@ -932,6 +933,6 @@
--hud_mw4_interaction=0
--hud_mw4_world_interaction=0
+@@ -934,3 +935,3 @@
 -hud_bf6=0
--hud_bf6_parts=0
+-hud_bf6_parts=255
 -hud_bf6_self_only=0
--hud_bf6_crosshair=0
-+hud_mw4_interaction=1
-+hud_mw4_world_interaction=1
 +hud_bf6=1
 +hud_bf6_parts=63
 +hud_bf6_self_only=1
-+hud_bf6_crosshair=1
-@@ -939,8 +940,8 @@
--hud_bf6_interaction=0
--hud_bf6_world_interaction=0
+@@ -941,6 +942,6 @@
 -hud_nudge_step=1
 -hud_resolution_scale=0
 -hud_steam_avatars=0
 -hud_stock_steam_avatars=0
 -hud_hide_all_custom=0
 -hud_pause_sampling=0
-+hud_bf6_interaction=1
-+hud_bf6_world_interaction=1
 +hud_nudge_step=8
 +hud_resolution_scale=1
 +hud_steam_avatars=1
 +hud_stock_steam_avatars=1
 +hud_hide_all_custom=1
 +hud_pause_sampling=1
-@@ -967,4 +968,4 @@
--hud_mw4_si_count=0
--hud_mw4_mission=0
--hud_bf6_si_count=0
--hud_bf6_mission=0
-+hud_mw4_si_count=1
-+hud_mw4_mission=1
-+hud_bf6_si_count=1
-+hud_bf6_mission=1
 @@ -972,2 +973,2 @@
 -sound=0
 -debug_log=0
@@ -10752,31 +10714,18 @@ world_si_head_mark_tank=0
 -hud_bloom_self_only=0
 +hud_bloom_parts=193
 +hud_bloom_self_only=1
-@@ -928,3 +929,3 @@
--hud_mw4_parts=0
+@@ -928,2 +929,2 @@
+-hud_mw4_parts=255
 -hud_mw4_self_only=0
--hud_mw4_crosshair=0
 +hud_mw4_parts=193
 +hud_mw4_self_only=1
-+hud_mw4_crosshair=1
-@@ -932,6 +933,6 @@
--hud_mw4_interaction=0
--hud_mw4_world_interaction=0
+@@ -934,3 +935,3 @@
 -hud_bf6=0
--hud_bf6_parts=0
+-hud_bf6_parts=255
 -hud_bf6_self_only=0
--hud_bf6_crosshair=0
-+hud_mw4_interaction=1
-+hud_mw4_world_interaction=1
 +hud_bf6=1
 +hud_bf6_parts=193
 +hud_bf6_self_only=1
-+hud_bf6_crosshair=1
-@@ -939,2 +940,2 @@
--hud_bf6_interaction=0
--hud_bf6_world_interaction=0
-+hud_bf6_interaction=1
-+hud_bf6_world_interaction=1
 @@ -942,5 +943,5 @@
 -hud_resolution_scale=0
 -hud_steam_avatars=0
@@ -10788,15 +10737,6 @@ world_si_head_mark_tank=0
 +hud_stock_steam_avatars=1
 +hud_hide_all_custom=1
 +hud_pause_sampling=1
-@@ -967,4 +968,4 @@
--hud_mw4_si_count=0
--hud_mw4_mission=0
--hud_bf6_si_count=0
--hud_bf6_mission=0
-+hud_mw4_si_count=1
-+hud_mw4_mission=1
-+hud_bf6_si_count=1
-+hud_bf6_mission=1
 @@ -972,5 +973,5 @@
 -sound=0
 -debug_log=0
@@ -11243,7 +11183,7 @@ world_si_head_mark_tank=0
 @@ -1336 +1337 @@
 -world_si_head_mark_tank=0
 +world_si_head_mark_tank=1
-== text sha256=10a1fbb4a17af0be1825debb51892b325139f3920fb9e83252b80af3295a15a7
+== text sha256=36b274c661c2e09c71c54778a8e434a5b3a346099ad19bfff65ddc4ec663f729
 @@ -197 +197 @@
 -killstreakhud_sound_file=
 +killstreakhud_sound_file=abc
@@ -11298,7 +11238,7 @@ world_si_head_mark_tank=0
 @@ -1325 +1326 @@
 -safe_music_selected=
 +safe_music_selected=abc
-== blank sha256=bddd5145dc24bfba0b9599c50eabf63f9c5e4715925c386ebdf816e23f3c44d8
+== blank sha256=18f4e0f15d93ba1267319c9acacad0e757207c9cc54400b94ceee464391a5c4e
 @@ -586 +586 @@
 -supply_scan_kinds=3fffffffffff
 +supply_scan_kinds=0
@@ -12855,52 +12795,31 @@ world_si_head_mark_tank=0
 -hud_bloom_self_only=0
 +hud_bloom_parts=3
 +hud_bloom_self_only=1
-@@ -928,3 +929,3 @@
--hud_mw4_parts=0
+@@ -928,2 +929,2 @@
+-hud_mw4_parts=255
 -hud_mw4_self_only=0
--hud_mw4_crosshair=0
 +hud_mw4_parts=3
 +hud_mw4_self_only=1
-+hud_mw4_crosshair=1
-@@ -932,6 +933,6 @@
--hud_mw4_interaction=0
--hud_mw4_world_interaction=0
+@@ -934,3 +935,3 @@
 -hud_bf6=0
--hud_bf6_parts=0
+-hud_bf6_parts=255
 -hud_bf6_self_only=0
--hud_bf6_crosshair=0
-+hud_mw4_interaction=1
-+hud_mw4_world_interaction=1
 +hud_bf6=1
 +hud_bf6_parts=3
 +hud_bf6_self_only=1
-+hud_bf6_crosshair=1
-@@ -939,8 +940,8 @@
--hud_bf6_interaction=0
--hud_bf6_world_interaction=0
+@@ -941,6 +942,6 @@
 -hud_nudge_step=1
 -hud_resolution_scale=0
 -hud_steam_avatars=0
 -hud_stock_steam_avatars=0
 -hud_hide_all_custom=0
 -hud_pause_sampling=0
-+hud_bf6_interaction=1
-+hud_bf6_world_interaction=1
 +hud_nudge_step=3
 +hud_resolution_scale=1
 +hud_steam_avatars=1
 +hud_stock_steam_avatars=1
 +hud_hide_all_custom=1
 +hud_pause_sampling=1
-@@ -967,4 +968,4 @@
--hud_mw4_si_count=0
--hud_mw4_mission=0
--hud_bf6_si_count=0
--hud_bf6_mission=0
-+hud_mw4_si_count=1
-+hud_mw4_mission=1
-+hud_bf6_si_count=1
-+hud_bf6_mission=1
 @@ -972,5 +973,5 @@
 -sound=0
 -debug_log=0
@@ -13438,7 +13357,7 @@ world_si_head_mark_tank=0
 @@ -1336 +1337 @@
 -world_si_head_mark_tank=0
 +world_si_head_mark_tank=1
-== path sha256=c5edd5035ca72bc830d7e22a7ba45173e0770f573bc67c03d10bf29d733e4aee
+== path sha256=f7d31ed0596dc8133c595a10d15273c256afad3e88faf0987bc7d09a67787a87
 @@ -197 +197 @@
 -killstreakhud_sound_file=
 +killstreakhud_sound_file=scope/test,100,1
@@ -14616,13 +14535,31 @@ world_si_head_mark_tank=0
 +hud_bloom_voice=0
 +hud_bloom_interaction=0
 +hud_bloom_world_interaction=0
-@@ -931 +932 @@
+@@ -928 +929 @@
+-hud_mw4_parts=255
++hud_mw4_parts=0
+@@ -930,4 +931,4 @@
+-hud_mw4_crosshair=1
 -hud_mw4_voice=1
+-hud_mw4_interaction=1
+-hud_mw4_world_interaction=1
++hud_mw4_crosshair=0
 +hud_mw4_voice=0
-@@ -938 +939 @@
++hud_mw4_interaction=0
++hud_mw4_world_interaction=0
+@@ -935 +936 @@
+-hud_bf6_parts=255
++hud_bf6_parts=0
+@@ -937,4 +938,4 @@
+-hud_bf6_crosshair=1
 -hud_bf6_voice=1
+-hud_bf6_interaction=1
+-hud_bf6_world_interaction=1
++hud_bf6_crosshair=0
 +hud_bf6_voice=0
-@@ -947,20 +948,20 @@
++hud_bf6_interaction=0
++hud_bf6_world_interaction=0
+@@ -947,24 +948,24 @@
 -hud_signal_si_count=1
 -hud_signal_mission=1
 -hud_dead_print_si_count=1
@@ -14643,6 +14580,10 @@ world_si_head_mark_tank=0
 -hud_rush_mission=1
 -hud_bloom_si_count=1
 -hud_bloom_mission=1
+-hud_mw4_si_count=1
+-hud_mw4_mission=1
+-hud_bf6_si_count=1
+-hud_bf6_mission=1
 +hud_signal_si_count=0
 +hud_signal_mission=0
 +hud_dead_print_si_count=0
@@ -14663,6 +14604,10 @@ world_si_head_mark_tank=0
 +hud_rush_mission=0
 +hud_bloom_si_count=0
 +hud_bloom_mission=0
++hud_mw4_si_count=0
++hud_mw4_mission=0
++hud_bf6_si_count=0
++hud_bf6_mission=0
 @@ -974 +975 @@
 -sfx_volume=100
 +sfx_volume=0
@@ -16670,52 +16615,31 @@ world_si_head_mark_tank=0
 -hud_bloom_self_only=0
 +hud_bloom_parts=5
 +hud_bloom_self_only=1
-@@ -928,3 +929,3 @@
--hud_mw4_parts=0
+@@ -928,2 +929,2 @@
+-hud_mw4_parts=255
 -hud_mw4_self_only=0
--hud_mw4_crosshair=0
 +hud_mw4_parts=5
 +hud_mw4_self_only=1
-+hud_mw4_crosshair=1
-@@ -932,6 +933,6 @@
--hud_mw4_interaction=0
--hud_mw4_world_interaction=0
+@@ -934,3 +935,3 @@
 -hud_bf6=0
--hud_bf6_parts=0
+-hud_bf6_parts=255
 -hud_bf6_self_only=0
--hud_bf6_crosshair=0
-+hud_mw4_interaction=1
-+hud_mw4_world_interaction=1
 +hud_bf6=1
 +hud_bf6_parts=5
 +hud_bf6_self_only=1
-+hud_bf6_crosshair=1
-@@ -939,8 +940,8 @@
--hud_bf6_interaction=0
--hud_bf6_world_interaction=0
+@@ -941,6 +942,6 @@
 -hud_nudge_step=1
 -hud_resolution_scale=0
 -hud_steam_avatars=0
 -hud_stock_steam_avatars=0
 -hud_hide_all_custom=0
 -hud_pause_sampling=0
-+hud_bf6_interaction=1
-+hud_bf6_world_interaction=1
 +hud_nudge_step=5
 +hud_resolution_scale=1
 +hud_steam_avatars=1
 +hud_stock_steam_avatars=1
 +hud_hide_all_custom=1
 +hud_pause_sampling=1
-@@ -967,4 +968,4 @@
--hud_mw4_si_count=0
--hud_mw4_mission=0
--hud_bf6_si_count=0
--hud_bf6_mission=0
-+hud_mw4_si_count=1
-+hud_mw4_mission=1
-+hud_bf6_si_count=1
-+hud_bf6_mission=1
 @@ -972,5 +973,5 @@
 -sound=0
 -debug_log=0
@@ -18829,51 +18753,29 @@ world_si_head_mark_tank=0
 -hud_bloom_self_only=0
 +hud_bloom_parts=2
 +hud_bloom_self_only=1
-@@ -928,3 +929,3 @@
--hud_mw4_parts=0
+@@ -928,2 +929,2 @@
+-hud_mw4_parts=255
 -hud_mw4_self_only=0
--hud_mw4_crosshair=0
 +hud_mw4_parts=2
 +hud_mw4_self_only=1
-+hud_mw4_crosshair=1
-@@ -932,2 +933,2 @@
--hud_mw4_interaction=0
--hud_mw4_world_interaction=0
-+hud_mw4_interaction=1
-+hud_mw4_world_interaction=1
-@@ -935,3 +936,3 @@
--hud_bf6_parts=0
+@@ -935,2 +936,2 @@
+-hud_bf6_parts=255
 -hud_bf6_self_only=0
--hud_bf6_crosshair=0
 +hud_bf6_parts=2
 +hud_bf6_self_only=1
-+hud_bf6_crosshair=1
-@@ -939,8 +940,8 @@
--hud_bf6_interaction=0
--hud_bf6_world_interaction=0
+@@ -941,6 +942,6 @@
 -hud_nudge_step=1
 -hud_resolution_scale=0
 -hud_steam_avatars=0
 -hud_stock_steam_avatars=0
 -hud_hide_all_custom=0
 -hud_pause_sampling=0
-+hud_bf6_interaction=1
-+hud_bf6_world_interaction=1
 +hud_nudge_step=2
 +hud_resolution_scale=1
 +hud_steam_avatars=1
 +hud_stock_steam_avatars=1
 +hud_hide_all_custom=1
 +hud_pause_sampling=1
-@@ -967,4 +968,4 @@
--hud_mw4_si_count=0
--hud_mw4_mission=0
--hud_bf6_si_count=0
--hud_bf6_mission=0
-+hud_mw4_si_count=1
-+hud_mw4_mission=1
-+hud_bf6_si_count=1
-+hud_bf6_mission=1
 @@ -972,5 +973,5 @@
 -sound=0
 -debug_log=0
@@ -20159,31 +20061,18 @@ world_si_head_mark_tank=0
 -hud_bloom_self_only=0
 +hud_bloom_parts=1
 +hud_bloom_self_only=1
-@@ -928,3 +928,3 @@
--hud_mw4_parts=0
+@@ -928,2 +928,2 @@
+-hud_mw4_parts=255
 -hud_mw4_self_only=0
--hud_mw4_crosshair=0
 +hud_mw4_parts=1
 +hud_mw4_self_only=1
-+hud_mw4_crosshair=1
-@@ -932,6 +932,6 @@
--hud_mw4_interaction=0
--hud_mw4_world_interaction=0
+@@ -934,3 +934,3 @@
 -hud_bf6=0
--hud_bf6_parts=0
+-hud_bf6_parts=255
 -hud_bf6_self_only=0
--hud_bf6_crosshair=0
-+hud_mw4_interaction=1
-+hud_mw4_world_interaction=1
 +hud_bf6=1
 +hud_bf6_parts=1
 +hud_bf6_self_only=1
-+hud_bf6_crosshair=1
-@@ -939,2 +939,2 @@
--hud_bf6_interaction=0
--hud_bf6_world_interaction=0
-+hud_bf6_interaction=1
-+hud_bf6_world_interaction=1
 @@ -942,5 +942,5 @@
 -hud_resolution_scale=0
 -hud_steam_avatars=0
@@ -20195,15 +20084,6 @@ world_si_head_mark_tank=0
 +hud_stock_steam_avatars=1
 +hud_hide_all_custom=1
 +hud_pause_sampling=1
-@@ -967,4 +967,4 @@
--hud_mw4_si_count=0
--hud_mw4_mission=0
--hud_bf6_si_count=0
--hud_bf6_mission=0
-+hud_mw4_si_count=1
-+hud_mw4_mission=1
-+hud_bf6_si_count=1
-+hud_bf6_mission=1
 @@ -972,5 +972,5 @@
 -sound=0
 -debug_log=0
@@ -20685,41 +20565,41 @@ world_si_head_mark_tank=0
 +supply_radar_layout_38_x=1
 +supply_radar_layout_38_y=1
 +supply_radar_layout_38_scale=50
-== legacy-hud-suite sha256=108196cfbf05672ec7625b6173e6d8b20792f46335b1239b3546554dd4c9108c
-== legacy-memory sha256=bf629f33b637e031595c2f06ab310d9eede24ed99d7cdafc4b99cf77e6beb0a0
+== legacy-hud-suite sha256=87732f90629be1b153f2fb8891ba353d3dce150b5f41e2f199f531cd79bd07b1
+== legacy-memory sha256=3bbedb8036880ea3a3a613aa0d7f38aecdbd8925fd8b17af1185804e816332a5
 @@ -139 +139 @@
 -memory_hud=0
 +memory_hud=1
 @@ -142 +142 @@
 -memory_hud_offset_x=24
 +memory_hud_offset_x=57
-== legacy-memory-current-wins sha256=e5fda86055957bcf75fff05d702c10e0ccedf07cd2fce900b0086fca7862ce9f
+== legacy-memory-current-wins sha256=25ba6612bc4b97e3b80c0900f88bae54068d46e782c95090b986ed34dd51b189
 @@ -142 +142 @@
 -memory_hud_offset_x=24
 +memory_hud_offset_x=19
 @@ -144 +144 @@
 -memory_hud_font=18
 +memory_hud_font=22
-== legacy-ammo sha256=62bdee3ba98f7783660c7c274a32d5caab9823ffe240549618630a870cf9f642
+== legacy-ammo sha256=59d52312f63fb75af06056f5a9d4c66f6e3faab54e8790d5f4d81b575d98521d
 @@ -507 +507 @@
 -ammo_gfx_style=0
 +ammo_gfx_style=1
 @@ -509 +509 @@
 -ammo_gfx_scale=100
 +ammo_gfx_scale=80
-== legacy-ammo-mode sha256=108196cfbf05672ec7625b6173e6d8b20792f46335b1239b3546554dd4c9108c
-== legacy-overlay-anchor sha256=0ef1cd4252b26bc1ce75e5130a8acad4ace38f74db48ef413c1607bba42b7ea1
+== legacy-ammo-mode sha256=87732f90629be1b153f2fb8891ba353d3dce150b5f41e2f199f531cd79bd07b1
+== legacy-overlay-anchor sha256=a712dc15e26d22cad603e2224fe7be914c6e264dc11f2d5794228f99d0e3043b
 @@ -394 +394 @@
 -ammo_arc_overlay_ox=0
 +ammo_arc_overlay_ox=24
-== current-overlay-anchor sha256=e0ec6e1fbc4d616f859952240ac391003a62c68161f0dab623c220d68c3452a6
+== current-overlay-anchor sha256=7a6a991714ce73fbb07fa8a8dafff0d991e235ca48efacdadac67968b361617e
 @@ -394 +394 @@
 -ammo_arc_overlay_ox=0
 +ammo_arc_overlay_ox=100
 @@ -402 +402 @@
 -ammo_arc_overlay_side=3
 +ammo_arc_overlay_side=1
-== legacy-xhair-shared sha256=d6eafaa808700ab5ae5b7580c09ffd96a42d57b12e2160dec302c5ed3d94f4d0
+== legacy-xhair-shared sha256=32c521c99572f0becc97b9cb73409b31bd481b5569adc32e0ac895858d888c51
 @@ -240,20 +240,20 @@
 -xhair_p0=2,100,8,4,2,0,1,100
 -xhair_p1=2,100,8,4,2,3,1,100
@@ -20761,8 +20641,8 @@ world_si_head_mark_tank=0
 +xhair_p17=3,120,16,4,2,3,1,100
 +xhair_p18=3,120,16,4,2,0,1,100
 +xhair_p19=3,120,16,4,2,3,1,100
-== legacy-xhair-vanilla sha256=108196cfbf05672ec7625b6173e6d8b20792f46335b1239b3546554dd4c9108c
-== legacy-hit sha256=ea266975c539b69f752e61cc4819c9af7f4835421b46813005040991487e6b63
+== legacy-xhair-vanilla sha256=87732f90629be1b153f2fb8891ba353d3dce150b5f41e2f199f531cd79bd07b1
+== legacy-hit sha256=186f4a482392107201f762d2a366014d44679efdcc3971f5babbc9eac63f1612
 @@ -992,2 +992,2 @@
 -hit_mode=0
 -ci_style_id=off
@@ -20774,11 +20654,11 @@ world_si_head_mark_tank=0
 @@ -1005 +1005 @@
 -feedback_streak_window=0
 +feedback_streak_window=8
-== legacy-hit-mode-wins sha256=907c393d25b4bd58251e0b219997fb8d796cb841bda628ad85ac96515a2b69fa
+== legacy-hit-mode-wins sha256=3b2a8df49ffb6836db96000e2eed07f391a2d6122244a838104ea828aa2b857c
 @@ -992 +992 @@
 -hit_mode=0
 +hit_mode=1
-== legacy-hud-hide sha256=1dbd83ca54637ddae3509bcea37e9f7a169c57121b5bcb6e9e0663e0673e82a4
+== legacy-hud-hide sha256=59ccf6c8d28ba861551f4df5aac5187ef1cb35ac258a925c04db9d34f1c422a2
 @@ -165,4 +165,4 @@
 -hud_hide=0
 -hud_hide_team=0
@@ -20788,65 +20668,65 @@ world_si_head_mark_tank=0
 +hud_hide_team=1
 +hud_hide_wep=1
 +hud_hide_pickup=1
-== legacy-hud-hide-parts sha256=108196cfbf05672ec7625b6173e6d8b20792f46335b1239b3546554dd4c9108c
-== legacy-fast-load sha256=108196cfbf05672ec7625b6173e6d8b20792f46335b1239b3546554dd4c9108c
-== legacy-dissolve sha256=a0e07f760363872edea23d367f3823d5bdca60638cff178c1a683ed1ff505dbb
+== legacy-hud-hide-parts sha256=87732f90629be1b153f2fb8891ba353d3dce150b5f41e2f199f531cd79bd07b1
+== legacy-fast-load sha256=87732f90629be1b153f2fb8891ba353d3dce150b5f41e2f199f531cd79bd07b1
+== legacy-dissolve sha256=751cdf2bc408abf418819900b7219bc3bdf583b427e7df83dd8144cf16288421
 @@ -22,2 +22,2 @@
 -client_corpse_dissolve=0
 -client_corpse_dissolve_ci=0
 +client_corpse_dissolve=1
 +client_corpse_dissolve_ci=1
-== legacy-kill-icons sha256=61fa7f7b04422d3beb8fddbf6babfea69ed4c316e2549a72695274152f7e884a
+== legacy-kill-icons sha256=04e2ca6d25f8fd00cc4f15a0b915eb9f7fc8022cbad0028b77b88d156280ad43
 @@ -975 +975 @@
 -icon=0
 +icon=1
-== legacy-notes sha256=a16d4fe4c4f34f2afaae868ca3d90aa5f59460ccb97583af97d59f148a5a8ab6
+== legacy-notes sha256=849e340f7ad72f3bdd34a8c41cd1f87380d8fb15768e3f9ba8e42e8c339cd76c
 @@ -0,0 +1 @@
 +# user note
 @@ -223 +224 @@
 -xhair=0
 +xhair=1
-== tab-theme sha256=8a32ff664af1dbc7ddc4d297fef7e7c70210cc813fa44750f5cadf13056d752c
+== tab-theme sha256=cc7472e6f1c805a822f060f0323e678d8b29a9db5a586285921648d8e59461d4
 @@ -280,2 +280,2 @@
 -tab_board_style_theme=2
 -tab_board_style_motion=1
 +tab_board_style_theme=0
 +tab_board_style_motion=0
-== chapter-theme sha256=7ebc8b056bdbe7fada86aa826b2dc9bc16f44480975294e60587d070f2ed3cb2
+== chapter-theme sha256=81083ceb1bd111db9adb6446afbe59db565cb40f9024ea616881c140e49f0dd8
 @@ -331,2 +331,2 @@
 -chapter_stats_style_theme=2
 -chapter_stats_style_motion=1
 +chapter_stats_style_theme=3
 +chapter_stats_style_motion=0
-== suite-screen sha256=905367533bea053e1cb4b72d2c267c7e52d6e31fbbec6adb21e8be101cfb4b78
+== suite-screen sha256=f956e0174887120952f45a7d83aa172d634b1a9f4f3a29d4f450791612b14f79
 @@ -921 +921 @@
 -hud_bloom_parts=255
 +hud_bloom_parts=0
 @@ -925 +925 @@
 -hud_bloom_interaction=1
 +hud_bloom_interaction=0
-== suite-world sha256=54ddb14fcb58818069980597e19758337ca91e59377cce71e38a1fad241935ae
+== suite-world sha256=b57e8d8a9230b09d2b9cc31c6c7f9f8a05edb31e44cbbf1d4aaf535d561e62f3
 @@ -919 +919 @@
 -hud_rush_world_interaction=1
 +hud_rush_world_interaction=0
-== personal-progress sha256=cbee71268ae9a442a0d3854e34dd3d6bf261d1bc4374aaada79df5ad6df3f73c
+== personal-progress sha256=899df3e9975773a77284aaaab0ed1cacbb758d3747a92776a89d0a7007d05a69
 @@ -637 +637 @@
 -interacthud_style=2
 +interacthud_style=13
-== teammate-progress sha256=f750be48ee923c4202659da12a264f7ad1a5f91afafacb34ce42461ca9774a36
+== teammate-progress sha256=304fd7889a1edfb4ae594c6c76ad31730739babcfee36941fe544d756e39f9ff
 @@ -466 +466 @@
 -world_action_progress_style=2
 +world_action_progress_style=4
-== menu-sonar sha256=8de22b3a785e7824694571f1c3dc17c8ad9790157ca480dbd8587c52fea45b70
+== menu-sonar sha256=be9d6a12629a949a94a04106d3e14a2fc44e13687ebf303fbffdc6309c220f0b
 @@ -981 +981 @@
 -ui_menu_theme=5
 +ui_menu_theme=2
-== esc-frost sha256=b1d054676d4e9be3c2114653137c2255553ccb0140b7652d08b2c8fa0cbf0c5b
+== esc-frost sha256=f13c6efbcb8288357be2be86a2710cdb3dbbb01a05bcffe74d6163f072a295d7
 @@ -1023 +1023 @@
 -escmenu_theme=6
 +escmenu_theme=3
-== reverse-compat-on sha256=7eac3bd09f39f0f6c1ac3ea5d0b495d576e2e748271c71387b1e42976e7d87ee
+== reverse-compat-on sha256=f423492526d0f18cc7c0f87f69c11e46a6b63a75817c7b13cae267c0709636b4
 @@ -710 +710 @@
 -friendly_fire_reverse_compat=0
 +friendly_fire_reverse_compat=1
-== reverse-compat-off sha256=108196cfbf05672ec7625b6173e6d8b20792f46335b1239b3546554dd4c9108c
+== reverse-compat-off sha256=87732f90629be1b153f2fb8891ba353d3dce150b5f41e2f199f531cd79bd07b1

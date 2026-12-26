@@ -22,9 +22,11 @@ bool HudSuitesNeedKillFeed() {
 	return (HudSuitePartEnabled(HudPartFeed) || HudSuitePartEnabled(HudPartAnnouncement)) && HudSuitesReplacingStock();
 }
 
-bool HudSuitesReplacingStock() {
+bool HudSuitesReplacingStock(const TeamHudSlot** survivor) {
 	const Suite* suite = FindSuite(g_hudSuite);
-	return presented && suite && ui.atlas && ui.atlas->art == &suite->art() && HudSuitesWanted();
+	const bool active = presented && suite && ui.atlas && ui.atlas->art == &suite->art() && HudSuitesWanted();
+	if (survivor) *survivor = active ? ui.self : nullptr;
+	return active;
 }
 
 bool HudSuitesReplacingWeapon() {
@@ -73,7 +75,7 @@ bool HudSuitesBegin() {
 	if (ui.w<suite->minWidth || ui.h<suite->minHeight) return false;
 	ui.now = SkeetoAnimationMs();
 	ui.suite = suite;
-	if (suite->prepare && !suite->prepare(continuing)) return false;
+	if (suite->prepare) suite->prepare(continuing);
 	colors = suite->palette;
 	// Right-anchored equipment is snapped to the final canvas before baking.
 	const hud_suite::Size canvas = suite->prepare ? hud_suite::Size{ui.w,ui.h} : hud_suite::Size{};

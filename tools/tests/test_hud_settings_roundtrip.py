@@ -211,10 +211,21 @@ int main() {
     Write(path, "");
     Load(path);
     assert(!TankRockPathEnabled());
-    for (auto suite : {HudSuite::Mw4, HudSuite::Bf6}) {
-        assert(HudSuiteMask(suite)==(1<<HudPartVoice));
-        assert(!HudSuiteSiCountFlag(suite) && !HudSuiteMissionFlag(suite));
+    assert(g_hudSuite==HudSuite::Off);
+    for (int id=1; id<int(HudSuite::Count); ++id) {
+        const auto suite=HudSuite(id);
+        assert(HudSuiteMask(suite)==kHudSuitePartsDefault);
+        assert(HudSuiteSiCountFlag(suite) && HudSuiteMissionFlag(suite));
     }
+    // Missing keys inherit the common defaults. Never overwrite saved opt-outs.
+    Write(path, "hud_mw4=1\nhud_mw4_parts=0\nhud_mw4_interaction=0\nhud_mw4_mission=0\n"
+                "hud_bf6_crosshair=0\nhud_bf6_world_interaction=0\nhud_bf6_si_count=0\n");
+    Load(path);
+    assert(g_hudSuite==HudSuite::Mw4 && !HudSuiteMissionOn() && HudSuiteSiCountOn());
+    assert(!HudSuitePartEnabled(HudPartInteraction) && !HudSuitePartEnabled(HudPartAmmo));
+    assert(HudSuitePartEnabled(HudPartReticle) && HudSuitePartEnabled(HudPartWorldInteraction));
+    assert(HudSuiteMask(HudSuite::Bf6)==(kHudSuitePartsDefault & ~((1<<HudPartReticle)|(1<<HudPartWorldInteraction))));
+    assert(!HudSuiteSiCountFlag(HudSuite::Bf6) && HudSuiteMissionFlag(HudSuite::Bf6));
     assert(!g_memoryHudTexture && !g_elimTexture);
     assert(!g_speedTexture && !g_timerTexture);
     Write(path, "memory_hud_texture=1\r\nelim_texture=1\r\nspeed_texture=1\r\ntimer_texture=1\r\n");

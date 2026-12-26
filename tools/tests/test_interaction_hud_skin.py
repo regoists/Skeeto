@@ -7,6 +7,7 @@ from test_support.harness import CORE, CPP17, block, compile_cpp, check_fixture,
 PROGRAM = r"""
 #include "hud/shared/skeeto_interaction_skin.h"
 #include "hud/interaction/skeeto_interaction_draw.h"
+#include "hud/satellite/skeeto_interact_hud.h"
 #include <atomic>
 #include <algorithm>
 #include <cwchar>
@@ -63,9 +64,14 @@ struct Actor { float start, duration; int action, reviveOwner, reviveTarget; };
 Actor localPawn{10,4,1}, botPawn{10,4,8};
 constexpr int g_offProgStart=0, g_offProgDur=4, g_offUseAction=8, g_offReviveOwner=12, g_offReviveTarget=16;
 static float stamp=12;
-float EngLastTimeStamp() { return stamp; }
-bool PtrCommitted(const void* p) { return p!=nullptr; }
-bool EntRead(void* p,int off,int* out) { memcpy(out,(char*)p+off,sizeof(*out)); return true; }
+int samples;
+bool actionReadable=true, timingReadable=true;
+float EngLastTimeStamp() { ++samples; return stamp; }
+bool PtrCommitted(const void* p) { return p!=nullptr && timingReadable; }
+bool EntRead(void* p,int off,int* out) {
+    if (off==g_offUseAction && !actionReadable) return false;
+    memcpy(out,(char*)p+off,sizeof(*out)); return true;
+}
 int TeamHudReadHandleIdx(void* p,int off) { int v; EntRead(p,off,&v); return v; }
 std::atomic_bool g_run{true};
 void* g_engine=&localPawn;
@@ -123,16 +129,28 @@ void CheckDispatch() {
     bot.ent=2; bot.present=true; bot.sampledPawn=&botPawn;
     bot.actionProgress=.5f; bot.actionRemain=2.f;
     g_optInteractHud=true;
-    InteractHudPaint(&bot);
+    auto paintBot=[&] { InteractHudPaint(&bot,InteractHudSample(bot)); };
+    const auto sample=InteractHudSample(bot);
+    InteractHudPaint(&bot,sample);
+    assert(samples==1);
     assert(screenCalls==1 && screen==HudSuite::Bloom && attached && !wcscmp(caption,L"灌油中"));
-    InteractHudPaint(nullptr);
+    InteractHudPaint(nullptr,{});
     assert(screenCalls==2 && screen==HudSuite::Signal && !attached && !wcscmp(caption,L"治疗中"));
     localPawn.reviveOwner=2;
     assert(!wcscmp(InteractionCaption(&localPawn),L"正被救起"));
     localPawn.reviveOwner=0; localPawn.reviveTarget=2;
     assert(!wcscmp(InteractionCaption(&localPawn),L"救人中"));
     localPawn.reviveTarget=0; localPawn.action=11;
-    assert(!wcscmp(InteractionCaption(&localPawn),L"互动中"));
+    for (int action : {0,10,11,99}) {
+        botPawn.action=action;
+        assert(!InteractHudSample(bot).pawn);
+        paintBot();
+    }
+    botPawn.action=8;
+    actionReadable=false; paintBot(); actionReadable=true;
+    timingReadable=false; paintBot(); timingReadable=true;
+    botPawn.duration=31; paintBot(); botPawn.duration=4;
+    assert(screenCalls==2);
     WorldActions(true);
     assert(overheadCalls==1 && overhead==HudSuite::Bloom);
     WorldActions(false);
@@ -141,30 +159,31 @@ void CheckDispatch() {
     WorldActions(true);
     bot.idleOwnerUid=0; bot.sampledPawn=&localPawn;
     WorldActions(true);
-    InteractHudPaint(&bot);
+    InteractHudPaint(&bot,sample); // Roster identity changed during native paint.
+    paintBot();
     assert(overheadCalls==2 && screenCalls==2);
     bot.sampledPawn=&botPawn; bot.dead=true;
     WorldActions(true); assert(overheadCalls==2);
     bot.dead=false; botPawn.duration=0;
-    InteractHudPaint(&bot);
-    stamp=16; InteractHudPaint(nullptr);
+    paintBot();
+    stamp=16; InteractHudPaint(nullptr,{});
     assert(screenCalls==2);
-    preview=true; InteractHudPaint(nullptr); preview=false;
+    preview=true; InteractHudPaint(nullptr,{}); preview=false;
     assert(screenCalls==3 && !wcscmp(caption,L"互动中"));
     stamp=12; botPawn.duration=4; missing=true; g_optInteractHud=false;
-    InteractHudPaint(&bot);
+    paintBot();
     assert(!placed && meters==1);
     // A failed attached style and a different standalone style share one
     // atlas. Keep one lookup per frame and retain a readable fallback.
     g_optInteractHud=true;
     const int before=screenCalls;
-    for(int i=0;i<30;++i) InteractHudPaint(&bot);
+    for(int i=0;i<30;++i) paintBot();
     assert(screenCalls==before+30 && attached && screen==HudSuite::Bloom && meters==31);
     missing=false;
-    InteractHudPaint(&bot);
+    paintBot();
     assert(screenCalls==before+31 && attached && meters==31);
-    InteractHudPaint(nullptr);
-    assert(screenCalls==before+32 && !attached && screen==HudSuite::Signal);
+    InteractHudPaint(nullptr,{});
+    assert(screenCalls==before+32 && !attached && screen==HudSuite::Signal && !wcscmp(caption,L"互动中"));
     assert(g_selfInteractionStyle==4 && g_worldInteractionStyle==7);
     meters=0;
 }
@@ -240,6 +259,7 @@ personal = (CORE / "hud/satellite/skeeto_interact_hud.cpp").read_text(encoding="
 PROGRAM = PROGRAM.replace("%TIMING%", "\n".join([
     block(team, r"^float TeamHudReadProgressFrac\(void\* e, float\* remainOut\) \{"),
     block(personal, r"^static const wchar_t\* InteractionCaption\("),
+    block(personal, r"^SuiteInteraction InteractHudSample\("),
     block(personal, r"^void InteractHudPaint\("),
 ]))
 PROGRAM = PROGRAM.replace("%ACTIONS%", block(world, r"^\tif \(actions\) \{"))

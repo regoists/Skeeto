@@ -2,12 +2,12 @@
 #include "hud/suites/skeeto_hud_suite_ids.h"
 
 // Main-thread HUD suites. Only take over native panels after a successful game paint.
+struct TeamHudSlot;
 bool HudSuitesWanted();
-bool HudSuitesReplacingStock();
+bool HudSuitesReplacingStock(const TeamHudSlot** survivor = nullptr);
 bool HudSuitesReplacingWeapon();
 bool HudSuitesNeedKillFeed();
 bool HudSuitesBegin();
 // Borrowed only within this Paint. Includes the survivor currently owned in idle mode.
-struct TeamHudSlot;
 const TeamHudSlot* HudSuitesPaint();
 void HudSuitesReset();

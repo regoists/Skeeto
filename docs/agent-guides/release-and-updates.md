@@ -49,6 +49,15 @@ Use the repo code-review skill. Select tests by impact; skip unchanged update pi
 - Whenever a code change affects players, update the matching Chinese and English notes in the same task, even if no commit or push is planned. Before committing or pushing, verify that the notes match the final behavior. Maintain the notes in `packages/Skeeto-dev/Skeeto_更新日志.txt`. Keep them under `## 未发布 / Unreleased` in the existing categories. Update an existing entry when refining the same change. Internal-only changes need no player-facing entry.
 - Add the version number and release date only when preparing an authorized formal release. Check both languages against changes since the last distributed version and leave previously released entries intact.
 
+### Changelog layout
+
+Follow the bilingual layout of 2.2.28 in the tracked changelog. Within a version, keep the Chinese blocks together, followed by the English blocks.
+
+- The section headings are `Skeeto核心：`, `预设素材包：`, `Skeeto Core:` and `Preset Asset Pack:`, in that order. Indent each with one tab. Omit both asset sections when the preset pack has no changes.
+- Describe runtime behavior, menus and settings under Core. List additions, replacements and removals of files shipped by Skeeto-Assets under Preset Asset Pack. When a feature needs both, describe the feature and its dependency under Core and the actual artwork or sounds under the pack. Check both repositories and credit each contribution.
+- Within each section, use `新增：`, `修改：`, `修复：` and `Added:`, `Changed:`, `Fixed:` in that order. Omit empty categories. Keep category labels and `- ` entries flush left. Match the order, meaning and credits across languages.
+- Keep the version heading, sections, categories and entries consecutive. Do not insert blank lines between them. Preserve the existing separator before the next version. Check the resulting text in the file, including tabs and line breaks.
+
 ### Contributor attribution
 
 Apply this convention to new work and the current Unreleased section. Keep the existing Added, Changed and Fixed categories. Put the credit after the sentence in both languages, using the same names in the same order. Keep version headings free of credits.

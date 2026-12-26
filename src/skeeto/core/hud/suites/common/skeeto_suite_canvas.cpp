@@ -146,8 +146,12 @@ int health(const TeamHudSlot& s) {
 
 HealthSpan healthSpan(const TeamHudSlot& s,int index,int w) {
 	const int cap = s.incap ? 300 : (s.maxHp > 0 ? s.maxHp : 100);
+	return healthSpan(s,index,w,cap,health(s));
+}
+
+HealthSpan healthSpan(const TeamHudSlot& s,int index,int w,int cap,int value) {
 	const int solid = w*std::clamp(s.hp,0,cap)/cap;
-	const int hp = (std::min)(health(s),cap);
+	const int hp = (std::min)(value,cap);
 	const int total = w*hp/cap;
 	// The live bar never lags. Only the lost portion lingers. Ignore single
 	// points of pill decay and discard the trail on a roster or health-cap change.
