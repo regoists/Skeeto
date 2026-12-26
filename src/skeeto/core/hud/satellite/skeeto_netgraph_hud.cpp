@@ -232,18 +232,15 @@ void NetGraphHudPaint() {
 	const float varMs = haveRemote ? (g_netGraphHudHaveRemote ? g_netGraphHudVarMs : 0.25f) : 0.f;
 	const float loss = g_netGraphHudHaveNet ? g_netGraphHudLossPct : 0.f;
 	const float choke = g_netGraphHudHaveNet ? g_netGraphHudChokePct : 0.f;
-	auto pingColor = [](float ms) -> COLORREF {
-		if (ms < 40.f) return RGB(80, 230, 145);
-		if (ms < 60.f) return RGB(248, 222, 112);
-		if (ms <= 80.f) return RGB(235, 142, 48);
-		return RGB(255, 86, 72);
-	};
+	const int quality = !have ? 0 : ping < 40 ? 4 : ping < 60 ? 3 : ping <= 80 ? 2 : 1;
+	constexpr COLORREF signalColor[] = {RGB(210, 220, 224), RGB(255, 86, 72),
+		RGB(235, 142, 48), RGB(248, 222, 112), RGB(80, 230, 145)};
+	const COLORREF pingCol = signalColor[quality];
 	auto qualityColor = [](float pct) -> COLORREF {
 		if (pct > 3.f) return RGB(255, 112, 92);
 		if (pct > 1.f) return RGB(255, 210, 92);
 		return RGB(150, 225, 178);
 	};
-	const COLORREF pingCol = have ? pingColor(ping) : RGB(210, 220, 224);
 	if (g_netGraphHudTexture) {
 		using namespace instrument;
 		struct Cell { wchar_t text[64]; COLORREF color; };
@@ -320,90 +317,118 @@ void NetGraphHudPaint() {
 			}
 		}
 	}
-	// Reserve the normal range, then grow for a long live sample. Ping
-	// and interpolation no longer collide in large fonts or high latency.
-	const int pad = HudScalePx(10, sc), gap = HudScalePx(full ? 6 : 4, sc);
-	const int padY = HudScalePx(full ? 10 : 6, sc);
-	const int digitH = mainPx + HudScalePx(1, sc);
+	// FPS is the steady left anchor. Each two-line lane pairs related readings;
+	// opening the extra telemetry strip leaves the primary readings in place.
+	const int pad = HudScalePx(9, sc), gap = HudScalePx(5, sc);
 	const int smallH = netGraphHudFontSmSlot.linePx;
-	const int rowH = smallH + HudScalePx(full ? 3 : 1, sc);
-	const int headlineH = (std::max)({digitH, smallH, netGraphHudFontSlot.linePx});
-	const wchar_t* labels[] = {L"FPS", L"PING", L"LERP"};
-	const COLORREF ink[] = {RGB(255, 249, 231), pingCol, RGB(162, 219, 249)};
-	wchar_t values[3][24] = {L"", L"--", L"--"};
-	swprintf_s(values[0], L"%.0f", fps);
-	if (have) {
-		swprintf_s(values[1], L"%.0f", ping);
-		swprintf_s(values[2], L"%.1f", lerp);
-	}
-	int widths[3]{}, numbers[3]{}, fallbackWidths[3]{};
+	const int rowH = (std::max)({smallH, mainPx, netGraphHudFontSlot.linePx}) + HudScalePx(5, sc);
+	const int fpsH = (std::max)(mainPx, 2 * rowH - smallH - HudScalePx(4, sc));
+	const int pingH = mainPx;
+	const int bar = HudScalePx(2, sc);
+	const COLORREF quiet = RGB(201, 217, 228), white = RGB(240, 246, 250);
+	const COLORREF latency = have ? pingCol : quiet;
+	wchar_t frames[24]{}, pingMs[24] = L"--";
+	swprintf_s(frames, L"%.0f", fps);
+	if (have) swprintf_s(pingMs, L"%.0f", ping);
+	const int fpsTag = SurfTextWFont(smFont, L"FPS");
+	const int fpsDigit = skfinish::DigitsWidth(fpsH, frames);
+	const int fpsFallback = SurfTextWFont(mainFont, frames);
+	const int fpsW = (std::max)({fpsTag, fpsDigit, fpsFallback, skfinish::DigitsWidth(fpsH, L"000")});
+	const int pingDigit = skfinish::DigitsWidth(pingH, pingMs);
+	const int pingFallback = SurfTextWFont(mainFont, pingMs);
 	const int unitW = SurfTextWFont(smFont, L"ms");
-	int headerW = 0;
-	for (int i = 0; i < 3; ++i) {
-		fallbackWidths[i] = SurfTextWFont(mainFont, values[i]);
-		numbers[i] = skfinish::DigitsWidth(digitH, values[i]);
-		widths[i] = SurfTextWFont(smFont, labels[i]) + gap + (i ? unitW + gap / 2 : 0)
-			+ (std::max)({numbers[i], fallbackWidths[i],
-				skfinish::DigitsWidth(digitH, i == 2 ? L"00.0" : L"000")});
-		headerW += widths[i];
-	}
-	const wchar_t* names[4][2] = {{L"SV Tick", L"CL Tick"}, {L"IN", L"OUT"}, {L"SV", L"VAR"}, {L"LOSS", L"CHOKE"}};
-	wchar_t samples[4][2][32]{};
-	swprintf_s(samples[0][0], L"%.1f", inP);
-	swprintf_s(samples[0][1], L"%.1f", outP);
-	if (full) {
-		swprintf_s(samples[1][0], L"%.1f k/s", inK);
-		swprintf_s(samples[1][1], L"%.1f k/s", outK);
-		if (haveRemote) {
-			swprintf_s(samples[2][0], L"%.1f", svFps);
-			swprintf_s(samples[2][1], L"%.2f ms", varMs);
-		} else {
-			wcscpy_s(samples[2][0], L"--");
-			wcscpy_s(samples[2][1], L"--");
+
+	struct Metric { const wchar_t* label; wchar_t value[48]; int width; };
+	Metric lanes[3][2] = {{{L"PING"}, {L"LERP"}}, {{L"SV Tick"}, {L"CL Tick"}}, {{L"LOSS"}, {L"CHOKE"}}};
+	Metric extra[4] = {{L"IN"}, {L"OUT"}, {L"SV"}, {L"VAR"}};
+	if (have) {
+		swprintf_s(lanes[0][1].value, L"%.1f ms", lerp);
+		swprintf_s(lanes[1][0].value, L"%.1f", inP);
+		swprintf_s(lanes[1][1].value, L"%.1f", outP);
+		swprintf_s(lanes[2][0].value, L"%.1f%%", loss);
+		swprintf_s(lanes[2][1].value, L"%.1f%%", choke);
+		if (full) {
+			swprintf_s(extra[0].value, L"%.1f k/s", inK);
+			swprintf_s(extra[1].value, L"%.1f k/s", outK);
+			if (haveRemote) {
+				swprintf_s(extra[2].value, L"%.1f", svFps);
+				swprintf_s(extra[3].value, L"%.2f ms", varMs);
+			}
 		}
 	}
-	swprintf_s(samples[3][0], L"%.1f%%", loss);
-	swprintf_s(samples[3][1], L"%.1f%%", choke);
-	int laneW = 0, sampleW[4][2]{};
-	for (int i = 0; i < 4; ++i) {
-		if (!full && i != 0 && i != 3) continue;
-		for (int c = 0; c < 2; ++c) {
-			sampleW[i][c] = SurfTextWFont(smFont, samples[i][c]);
-			laneW = (std::max)(laneW, SurfTextWFont(smFont, names[i][c]) + gap + sampleW[i][c]);
+	auto measure = [&](Metric& m) {
+		if (!m.value[0]) wcscpy_s(m.value, L"--");
+		m.width = SurfTextWFont(smFont, m.value);
+		return SurfTextWFont(smFont, m.label) + gap + m.width;
+	};
+	int laneW[3]{}, extraW[4]{};
+	const int signal = 8 * bar + gap;
+	laneW[0] = (std::max)(measure(lanes[0][1]), signal + SurfTextWFont(smFont, L"PING") + gap * 2
+		+ (std::max)({pingDigit, pingFallback, skfinish::DigitsWidth(pingH, L"000")}) + unitW);
+	laneW[1] = SurfTextWFont(smFont, L"SV Tick") + gap + SurfTextWFont(smFont, L"888.8");
+	laneW[2] = SurfTextWFont(smFont, L"CHOKE") + gap + SurfTextWFont(smFont, L"8.8%");
+	int primaryW = fpsW + 5 * pad;
+	for (int n = 0; n < 3; ++n) {
+		if (n) {
+			for (auto& m : lanes[n]) laneW[n] = (std::max)(laneW[n], measure(m));
+			laneW[n] += gap;
 		}
+		primaryW += laneW[n];
 	}
-	const int inner = (std::max)(laneW * 2, headerW) + pad * 2;
-	const int panelW = inner + pad * 2;
-	const int panelH = padY * 2 + headlineH + gap * 2 + (full ? 4 : 2) * rowH;
+	int detailW = 0;
+	if (full) for (int n = 0; n < 4; ++n) {
+		extraW[n] = measure(extra[n]);
+		detailW += extraW[n];
+	}
+	const int inner = (std::max)(primaryW, detailW + 3 * pad);
+	const int panelW = inner + 2 * pad;
+	const int panelH = 2 * rowH + 2 * gap + (full ? rowH + gap : 0);
 	int x = 0, y = 0;
 	HudFinalizePos(&g_netGraphHudAbs, &g_netGraphHudOffX, &g_netGraphHudOffY,
 		g_netGraphHudAlign, sw, sh, panelW, panelH, &x, &y);
-	skfinish::Plate(x, y, panelW, panelH, pingCol, preview ? 160 : 115);
-	const int tx = x + pad, cy = y + padY + headlineH / 2;
-	const COLORREF muted = RGB(177, 201, 218);
-	int hx = tx;
-	for (int i = 0; i < 3; ++i) {
-		SurfTextAt(smFont, hx, cy - smallH / 2, muted, labels[i]);
-		const int end = hx + widths[i] - (i ? unitW + gap / 2 : 0);
-		if (!skfinish::Digits(end - numbers[i], cy - digitH / 2, digitH, ink[i], values[i]))
-			SurfTextAt(mainFont, end - fallbackWidths[i], cy - netGraphHudFontSlot.linePx / 2, ink[i], values[i]);
-		if (i) SurfTextAt(smFont, hx + widths[i] - unitW, cy - smallH / 2, muted, L"ms");
-		hx += widths[i] + (inner - headerW) / 2;
+	const int left = x + pad, top = y + gap;
+	// Keep a dark floor under the rightmost packet stats even over bright skies.
+	SurfColor(6, 13, 19, 79);
+	SurfFill(x, y, x + panelW, y + panelH);
+	skfinish::Wash(x, y, fpsW + pad * 2, 2 * rowH + 2 * gap, RGB(30, 79, 108), 44);
+	const int center = left + fpsW / 2;
+	if (!skfinish::Digits(center - fpsDigit / 2, top, fpsH, RGB(244, 251, 255), frames))
+		SurfTextAt(mainFont, center - fpsFallback / 2, top + (fpsH - netGraphHudFontSlot.linePx) / 2, white, frames);
+	SurfTextAt(smFont, center - fpsTag / 2, top + 2 * rowH - smallH, RGB(151, 220, 247), L"FPS");
+	const int first = left + fpsW + 2 * pad;
+	const int end = first + laneW[0];
+	const int cy = top + rowH / 2;
+	for (int i = 0; i < 4; ++i) {
+		const int bx = first + i * bar * 2;
+		const int foot = cy + smallH / 3;
+		SurfColor(GetRValue(latency), GetGValue(latency), GetBValue(latency), i < quality ? 240 : 60);
+		SurfFill(bx, foot - (i + 1) * smallH / 6, bx + bar, foot);
 	}
-	const COLORREF channels[2] = {RGB(128, 213, 247), RGB(252, 195, 117)};
-	for (int c = 0; c < 2; ++c) {
-		const int lx = tx + c * (inner / 2 + pad), end = lx + inner / 2 - pad;
-		int ty = y + padY + headlineH + gap;
-		const COLORREF tone = channels[c];
-		SurfColor(GetRValue(tone), GetGValue(tone), GetBValue(tone), 112);
-		SurfFill(lx, ty, end, ty + 1);
-		ty += gap;
+	SurfTextAt(smFont, first + signal, cy - smallH / 2, quiet, lanes[0][0].label);
+	const int valueRight = end - unitW - gap;
+	if (!skfinish::Digits(valueRight - pingDigit, cy - pingH / 2, pingH, latency, pingMs))
+		SurfTextAt(mainFont, valueRight - pingFallback, cy - netGraphHudFontSlot.linePx / 2, latency, pingMs);
+	SurfTextAt(smFont, end - unitW, cy - smallH / 2, quiet, L"ms");
+	auto draw = [&](const Metric& m, int ax, int ay, int w, COLORREF ink) {
+		SurfTextAt(smFont, ax, ay, quiet, m.label);
+		SurfTextAt(smFont, ax + w - m.width, ay, ink, m.value);
+	};
+	draw(lanes[0][1], first, cy + rowH - smallH / 2, laneW[0], white);
+	const int space = inner - primaryW + 3 * pad;
+	for (int i = 0; i < 2; ++i) {
+		const int ty = cy + i * rowH - smallH / 2;
+		draw(lanes[1][i], end + space / 2, ty, laneW[1], white);
+		draw(lanes[2][i], left + inner - laneW[2], ty, laneW[2],
+			have ? qualityColor(i ? choke : loss) : quiet);
+	}
+	if (full) {
+		int tx = left;
+		const int ty = top + 2 * rowH + gap;
+		SurfColor(143, 206, 239, 90);
+		SurfFill(left, ty - gap / 2, left + inner, ty - gap / 2 + 1);
 		for (int i = 0; i < 4; ++i) {
-			if (!full && i != 0 && i != 3) continue;
-			SurfTextAt(smFont, lx, ty, tone, names[i][c]);
-			SurfTextAt(smFont, end - sampleW[i][c], ty, i == 3 ? qualityColor(c ? choke : loss) :
-				RGB(224, 234, 243), samples[i][c]);
-			ty += rowH;
+			draw(extra[i], tx, ty + (rowH - smallH) / 2, extraW[i], white);
+			tx += extraW[i] + (inner - detailW) / 3;
 		}
 	}
 }

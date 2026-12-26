@@ -90,6 +90,26 @@ void DirectorPhaseHudSample() {
 	g_dirPhaseFlashUntil = now + kDirPhaseFlashMs;
 }
 
+// Encode the director state, not sampled audio. The attack and release
+// silhouettes run in opposite directions; rest is a low, even pulse.
+void DirectorTempoWave(int x, int cy, int step, int height, int tempo, int alpha) {
+	constexpr int shapes[4][kDirectorWaveSamples] = {
+		{ 1, 2, 4, 3, 6, 5, 8, 10, 6 },
+		{ 5, 9, 7, 10, 8, 10, 7, 9, 5 },
+		{ 6, 10, 8, 5, 6, 3, 4, 2, 1 },
+		{ 1, 2, 3, 2, 1, 2, 3, 2, 1 }
+	};
+	const COLORREF ink = DirectorTempoColor(tempo);
+	const int width = (step + 1) / 2;
+	SurfColor(GetRValue(ink), GetGValue(ink), GetBValue(ink), alpha);
+	for (int i = 0; i < kDirectorWaveSamples; ++i) {
+		const int h = (std::max)(width, (height * shapes[tempo][i] + 5) / 10);
+		const int top = cy - h / 2;
+		SurfFill(x, top, x + width, top + h);
+		x += step;
+	}
+}
+
 void DirectorPhaseHudPaint() {
 	const bool preview = HudMenuPage(kMenuPageDirectorPhaseHud);
 	if (!HudWantsDraw(g_optDirectorPhaseHud, kMenuPageDirectorPhaseHud)) return;
@@ -107,9 +127,9 @@ void DirectorPhaseHudPaint() {
 	// font caches after deciding that this Paint will actually draw.
 	if (!MenuEnsureSurf()) return;
 	ClampDirectorPhaseHud();
+	static SurfOwnedHudFont phaseFont;
 	const int want = HudFontPx(g_dirPhaseHudFont);
 	if (!g_dirPhaseFontId || g_dirPhaseFontTall != want) {
-		static SurfOwnedHudFont phaseFont;
 		g_dirPhaseFontId = SurfAcquireOwnedHudFont(phaseFont, want, 900, kFontFlagAntiAlias | kFontFlagDropShadow | kFontFlagOutline);
 		g_dirPhaseFontTall = want;
 	}
@@ -117,7 +137,6 @@ void DirectorPhaseHudPaint() {
 	const bool hold = preview || peerSnap;
 	const int state = hold ? 0 : g_dirPhaseState;
 	const wchar_t* text = DirectorTempoName(state);
-	const COLORREF accent = DirectorTempoColor(state);
 	int alpha = 255;
 	if (!hold && !always) {
 		const DWORD elapsed = now - g_dirPhaseFlashBorn;
@@ -131,24 +150,17 @@ void DirectorPhaseHudPaint() {
 	if (!SurfGetScreenSize(&sw, &sh)) return;
 	const int sc = g_dirPhaseHudScale;
 	const int textW = SurfTextWFont(g_dirPhaseFontId, text);
-	const int textH = g_dirPhaseFontTall + 2;
-	const int padX = HudScalePx(12, sc), padY = HudScalePx(7, sc);
-	const int step = HudScalePx(5, sc), column = HudScalePx(3, sc);
-	const int panelW = textW + padX * 3 + 5 * step;
-	const int panelH = textH + padY * 2;
+	const int textH = phaseFont.linePx;
+	const int pad = HudScalePx(7, sc), step = (std::max)(2, HudScalePx(4, sc));
+	const int labelX = pad * 2 + kDirectorWaveSamples * step;
+	const int panelW = labelX + textW + pad;
+	const int panelH = textH + pad;
 	int x = 0, y = 0;
 	HudFinalizePos(&g_dirPhaseHudAbs, &g_dirPhaseHudOffX, &g_dirPhaseHudOffY,
 		g_dirPhaseHudAlign, sw, sh, panelW, panelH, &x, &y);
-	skfinish::Plate(x, y, panelW, panelH, accent, alpha * 102 / 255);
-	// A distinct silhouette shows build-up, peak, fade and rest without relying on color.
-	constexpr int envelope[4][5] = { {2, 4, 6, 8, 10}, {8, 10, 9, 10, 8}, {10, 8, 6, 4, 2}, {2, 3, 2, 3, 2} };
-	const int bottom = y + padY + textH;
-	SurfColor(GetRValue(accent), GetGValue(accent), GetBValue(accent), alpha);
-	for (int i = 0; i < 5; ++i) {
-		const int left = x + padX + i * step;
-		SurfFill(left, bottom - (envelope[state][i] * textH + 5) / 10, left + column, bottom);
-	}
-	SurfTextAt(g_dirPhaseFontId, x + panelW - padX - textW, y + padY, RGB(244, 242, 234), text);
+	skfinish::Ribbon(x, y, panelW, panelH, alpha * 108 / 255);
+	DirectorTempoWave(x + pad, y + panelH / 2, step, textH, state, alpha);
+	SurfTextAt(g_dirPhaseFontId, x + labelX, y + pad / 2, RGB(249, 246, 233), text);
 }
 
 bool DirectorTempoRead(int* outTempo) {

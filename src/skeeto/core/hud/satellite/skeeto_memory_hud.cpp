@@ -473,81 +473,115 @@ void MemoryHudPaintLayout(int sw, int sh, bool preview, bool compact) {
 	MemoryHudRow rows[7]{};
 	const int count = MemoryHudBuildRows(rows, preview);
 	const bool detailed = count == 7;
-	const int right[5] = { detailed ? 6 : -1, detailed ? -1 : 2, detailed ? 5 : -1, -1, -1 };
-	const int lines = detailed ? 5 : 2;
-	const int pad = HudScalePx(8, sc), gap = SurfTextWFont(font, L" ");
-	const int pairGap = SurfTextWFont(font, L"  ");
-	const int rowH = memoryHudFontSlot.linePx + HudScalePx(compact ? 3 : 5, sc);
-	const int titleH = compact ? 0 : rowH + HudScalePx(4, sc);
-	const int meterH = rows[0].load >= 0.f ? HudScalePx(3, sc) : 0;
-	const int meterGap = meterH ? meterH + HudScalePx(5, sc) : 0;
+	// Keep the address-space and entity readouts together in both modes.
+	// Secondary diagnostics sit below this pair and never displace it.
+	const int detailPx = (std::min)(mainPx, HudScalePx(HudSmLayoutBase(g_memoryHudLayoutFont), sc));
+	const auto detail = HudAcquireLayoutFont(detailPx, memoryHudDetailFontSlot, 600);
+	if (!detail) return;
+	const int mainH = memoryHudFontSlot.linePx, smallH = memoryHudDetailFontSlot.linePx;
+	const int pad = HudScalePx(8, sc), gap = SurfTextWFont(detail, L" ");
+	const int gutter = pad * 2;
+	const int rowH = smallH + HudScalePx(compact ? 2 : 4, sc);
+	const int titleH = compact ? 0 : mainH + pad;
+	const int meterH = HudScalePx(compact ? 4 : 6, sc);
+	const int meterGap = meterH + HudScalePx(6, sc);
+	const int digitH = (std::max)(mainH, mainPx + HudScalePx(3, sc));
+	const int readH = (std::max)(digitH, smallH) + pad;
+	const int av = detailed ? 2 : 1, ents = detailed ? 5 : 2;
+	const int unitW = SurfTextWFont(detail, L"MB");
 	auto fieldWidth = [&](const wchar_t* label, const wchar_t* value) {
-		return SurfTextWFont(font, label) + gap + SurfTextWFont(font, value);
+		return SurfTextWFont(detail, label) + gap + SurfTextWFont(detail, value);
 	};
-	int leftWidth = 0, rightWidth = 0, singleWidth = 0;
-	for (int line = 0; line < lines; ++line) {
-		const MemoryHudRow& first = rows[line];
-		const int width = fieldWidth(first.label, first.value);
-		const MemoryHudRow* second = right[line] >= 0 ? &rows[right[line]] : nullptr;
-		const wchar_t* secondLabel = second ? second->label : first.secondLabel;
-		const wchar_t* secondValue = second ? second->value : first.secondValue;
-		if (secondLabel) {
-			const int other = fieldWidth(secondLabel, secondValue);
-			if (width > leftWidth) leftWidth = width;
-			if (other > rightWidth) rightWidth = other;
-		} else if (width > singleWidth) singleWidth = width;
-	}
-	const int pairWidth = leftWidth + pairGap + rightWidth;
+	const int dcW = fieldWidth(rows[0].label, rows[0].value);
+	const int clearW = detailed ? fieldWidth(rows[6].label, rows[6].value) : 0;
 	const auto* title = UiText(UiId::MemoryHudCardTitle, L"MEMORY");
 	const auto* brand = UiText(UiId::MemoryHudBrand, L"Skeeto");
-	const int titleW = compact ? 0 : fieldWidth(title, brand);
-	const int inner = (std::max)({pairWidth, singleWidth, titleW});
+	const int chipW = compact ? 0 : mainH + gap;
+	const int titleW = compact ? 0 : chipW + SurfTextWFont(font, title) + gutter + SurfTextWFont(detail, brand);
+	int inner = (std::max)(titleW, dcW + (detailed ? gutter + clearW : 0));
+	// Strip only the fixed MB suffix in this local copy, before measuring.
+	wchar_t* suffix = wcschr(rows[av].value, L' ');
+	if (suffix) *suffix = 0;
+	const int gaugeW = (std::max)(skfinish::DigitsWidth(digitH, L"0000"), SurfTextWFont(font, L"8888"));
+	const int entDigits = (std::max)({gaugeW, skfinish::DigitsWidth(digitH, rows[ents].value),
+		SurfTextWFont(font, rows[ents].value)});
+	const int availableW = SurfTextWFont(detail, rows[av].label) + gap * 2 + gaugeW + unitW;
+	const int entitiesW = SurfTextWFont(detail, rows[ents].label) + gap + entDigits;
+	inner = (std::max)(inner, availableW + gutter + entitiesW);
+	if (detailed) {
+		for (int i : {1, 3, 4}) {
+			const auto& r = rows[i];
+			const int extra = r.secondLabel ? gutter + fieldWidth(r.secondLabel, r.secondValue) : 0;
+			inner = (std::max)(inner, fieldWidth(r.label, r.value) + extra);
+		}
+	}
 	const int panelW = pad * 2 + inner;
-	const int panelH = pad * 2 + titleH + rowH * lines + meterGap;
+	const int panelH = pad * 2 + titleH + rowH + meterGap + readH + (detailed ? 3 * rowH : 0);
 	int x = 0, y = 0;
 	HudFinalizePos(&g_memoryHudAbs, &g_memoryHudOffX, &g_memoryHudOffY,
 		g_memoryHudAlign, sw, sh, panelW, panelH, &x, &y);
 	const COLORREF accent = rows[0].color;
-	skfinish::Plate(x, y, panelW, panelH, accent, preview ? 155 : compact ? 98 : 118);
+	const COLORREF labelColor = RGB(201, 217, 228), white = RGB(237, 244, 249);
+	const int tx = x + pad, end = tx + inner;
+	SurfColor(7, 14, 22, 74);
+	SurfFill(x, y, x + panelW, y + panelH);
+	skfinish::Wash(x, y, panelW, panelH, RGB(12, 28, 40), compact ? 38 : 50);
 	int ty = y + pad;
 	if (!compact) {
-		SurfTextAt(font, x + pad, ty, RGB(255, 247, 229), title);
-		SurfTextAt(font, x + panelW - pad - SurfTextWFont(font, brand), ty, accent, brand);
+		// Three banks form a small RAM silhouette beside the title.
+		const int unit = mainH / 5;
+		for (int i = 0; i < 3; ++i) {
+			const int top = ty + (1 + i * 3) * mainH / 10;
+			SurfColor(GetRValue(accent), GetGValue(accent), GetBValue(accent), 234);
+			SurfFill(tx, top, tx + mainH, top + unit);
+			SurfColor(9, 18, 27, 192);
+			SurfFill(tx + unit, top, tx + unit + 1, top + unit);
+		}
+		SurfTextAt(font, tx + chipW, ty, white, title);
+		SurfTextAt(detail, end - SurfTextWFont(detail, brand), ty + (mainH - smallH) / 2, labelColor, brand);
 		ty += titleH;
 	}
-	for (int line = 0; line < lines; ++line) {
-		const int tx = x + pad;
-		if (!compact && (line & 1)) {
-			SurfColor(135, 197, 228, 16);
-			SurfFill(tx - 2, ty - 1, tx + inner + 2, ty + rowH - 1);
-		}
-		auto field = [&](int at, const wchar_t* label, const wchar_t* value,
-			COLORREF base, COLORREF color, bool single) {
-			SurfTextAt(font, at, ty, compact ? RGB(189, 211, 224) : base, label);
-			const int valueX = single ? x + panelW - pad - SurfTextWFont(font, value)
-				: at + SurfTextWFont(font, label) + gap;
-			SurfTextAt(font, valueX, ty, color, value);
-		};
-		const MemoryHudRow& first = rows[line];
-		const MemoryHudRow* second = right[line] >= 0 ? &rows[right[line]] : nullptr;
-		const wchar_t* secondLabel = second ? second->label : first.secondLabel;
-		const wchar_t* secondValue = second ? second->value : first.secondValue;
-		field(tx, first.label, first.value, first.base, first.color, !secondLabel);
-		if (secondLabel) {
-			const int secondX = x + panelW - pad - fieldWidth(secondLabel, secondValue);
-			field(secondX, secondLabel, secondValue,
-				second ? second->base : first.base, second ? second->color : first.color, false);
-		}
-		ty += rowH;
-		if (line == 0 && meterH) {
-			skfinish::Meter(tx, ty, inner, meterH, rows[0].load, accent);
-			// Actual cache warning and danger thresholds, not ornamental ticks.
-			SurfColor(4, 17, 28, 220);
-			for (int percent : {70, 90}) {
-				const int tick = tx + inner * percent / 100;
-				SurfFill(tick, ty, tick + 1, ty + meterH);
+	auto field = [&](int at, const wchar_t* name, const wchar_t* value, COLORREF color, bool stretch) {
+		SurfTextAt(detail, at, ty, labelColor, name);
+		const int valueX = stretch ? end - SurfTextWFont(detail, value) : at + SurfTextWFont(detail, name) + gap;
+		SurfTextAt(detail, valueX, ty, color, value);
+	};
+	field(tx, rows[0].label, rows[0].value, accent, !detailed);
+	if (detailed) field(end - clearW, rows[6].label, rows[6].value, rows[6].color, false);
+	ty += rowH;
+	if (rows[0].load >= 0.f) {
+		skfinish::Meter(tx, ty, inner, meterH, rows[0].load, accent);
+		const int notch = HudScalePx(2, sc);
+		// Ten banks track capacity. The longer cuts mark actual pressure thresholds.
+		for (int i = 1; i < 10; ++i) {
+			const int tick = tx + inner * i / 10;
+			SurfColor(8, 16, 21, 225);
+			SurfFill(tick, ty, tick + notch, ty + meterH);
+			if (i == 7 || i == 9) {
+				SurfColor(255, i == 7 ? 192 : 93, 73, 245);
+				SurfFill(tick, ty + meterH, tick + notch, ty + meterH + notch);
 			}
-			ty += meterGap;
+		}
+	}
+	ty += meterGap;
+	const int cy = ty + readH / 2;
+	auto read = [&](int at, int right, const MemoryHudRow& r) {
+		SurfTextAt(detail, at, cy - smallH / 2, labelColor, r.label);
+		const int digits = skfinish::DigitsWidth(digitH, r.value);
+		if (!skfinish::Digits(right - digits, cy - digitH / 2, digitH, r.color, r.value))
+			SurfTextAt(font, right - SurfTextWFont(font, r.value), cy - mainH / 2, r.color, r.value);
+	};
+	read(tx, tx + availableW - unitW - gap, rows[av]);
+	if (suffix) SurfTextAt(detail, tx + availableW - unitW, cy - smallH / 2, labelColor, L"MB");
+	read(end - entitiesW, end, rows[ents]);
+	ty += readH;
+	if (detailed) {
+		for (int i : {1, 3, 4}) {
+			const auto& r = rows[i];
+			field(tx, r.label, r.value, i == 3 ? r.color : white, !r.secondLabel);
+			if (r.secondLabel)
+				field(end - fieldWidth(r.secondLabel, r.secondValue), r.secondLabel, r.secondValue, white, false);
+			ty += rowH;
 		}
 	}
 }

@@ -15,6 +15,12 @@ Read only the section for the current task. This page distills experience from s
 
 **Accept:** Real combat and preview; Chinese/English; extremes/no data; different resolutions; multiple HUDs on; load/spectate/death/map-change/disable-then-reopen. Measure text first, then confirm row/column space—do not estimate width from character counts.
 
+### Pick a layout by what changes
+
+- **Counts and lists.** Keep the category, icon and value together. Try one enabled row, alternating categories and all rows. Hide separators with absent groups. Preserve space for percentages and suffixes. For TAB and chapter results, reserve the distinguishing end of duplicate names before truncating the body. Avoid splitting a UTF-16 pair.
+- **Instruments.** Keep a time or speed reading still while its supporting mark moves. Test paused, running, minute rollover and an hour-long round. A phase silhouette can show direction while portraits and meters identify the players. Reserve the longest phase before laying out the team and test row wrapping.
+- **Telemetry.** Keep units beside values and separate an absent sample from zero. Check compact and full network data, memory thresholds, long map names and a missing route. A meter needs a meaningful range. Retain exact readings when color alone would be ambiguous.
+
 ## 2. World HUD
 
 **Goal: explain a target in the world, not a fixed on-screen status bar.** World names, entity cues, and nav arrows check world anchors and projection before discussing text, graphics, and color.
@@ -23,6 +29,8 @@ Read only the section for the current task. This page distills experience from s
 - Check distance scale, occlusion, team, visibility, and realism-mode limits against current feature rules separately; do not generalize one name HUD's ignore-occlusion ability to every marker. Distinguish remote-server capability from local limits.
 - Multi-target density has a budget; prefer information relevant to the current task; consider near overlaps, same-name targets, and behind-wall/off-screen states. Reduce information, aggregate, or offset when needed—do not solve crowding by shrinking type forever.
 - Reuse existing entity snapshots, projection, and visibility data; gate by consumer. Trace, target scans, and text queries each have explicit ceilings/update conditions; do not add a per-frame full-entity scan for decoration.
+
+For a projected icon, compare adjacent distances at the same camera angle. Inspect the marker itself and its text separately. `hud/world/skeeto_si_head_mark.cpp` packs individual ring radii for small targets. Downed and dead teammate markers use `survivor_mark_art::StackTop` to separate overlapping labels. Test stacked targets along a screen edge and their return to open space. Preserve a working health bar independently of marker changes.
 
 **Accept:** Turning, near/far changes, occlusion, different FOV/resolution, screen edges, multiple targets at one place, entity destroy/index reuse, spectate, and realism limits. World-position and screen-position editing are not the same capability.
 
@@ -38,6 +46,15 @@ Read only the section for the current task. This page distills experience from s
 - Evaluate Paint publish rate, UI update rate, and game FPS separately; confirm throttle, dedupe, and latency from the current implementation—do not hard-code permanent budgets. On window hide, focus loss, load, resize, Paint stop, and unload, leave no top-level window or stale frame; preview comes only from the matching settings subpage.
 
 **Accept:** Sudden progress jumps, weapon switches, four compass directions, fire/reload switches independently, color, scale, windowed/fullscreen/unfocused, together with static crosshairs, load and disconnect. Report clarity, flicker, sample latency, and frame time separately; do not infer total cost drop from fewer Surface calls.
+
+For overlay ammo text, inspect `hud/ammo/skeeto_overlay_render.cpp`. It measures a full reading against the usable inner diameter before deciding whether to stack the two values. Try a single-digit clip, a full magazine and a large capacity at the smallest radius. The capacity should remain visible and the number of rows stable while firing.
+
+## Menu artwork
+
+Separate the Skeeto keyboard menu, main menu and ESC menu before choosing a theme technique. Art can establish a strong identity in the header or along a margin while leaving a quiet area under the options. Use fixed ends and a flexible center when the panel stretches. Check symbols, focus, values and disabled states over the busiest region of the art.
+
+- On the numbered menu, keep the version, page count, selected row, adjustment hints and footer legible at every screen edge. Compare a short page with a long localized page and verify that decoration never becomes an input target. Follow the [menu interaction guide](../../../../docs/agent-guides/menu-and-settings.md) for keys.
+- Main and ESC themes can share a visual idea and still use different layouts, motion settings and lifetimes. Switch one while leaving the other unchanged. Check motion off, classic styling, a custom accent, editor preview, cancel and apply. The art fixtures run through `tools/tests/test_mainui_preferences.py` and `tools/tests/test_escui.py`. Verify real focus and layering separately.
 
 ## 4. Custom main-menu UI
 

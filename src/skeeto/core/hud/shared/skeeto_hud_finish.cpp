@@ -14,6 +14,7 @@ constexpr int width=1024, height=512;
 struct RectPx { int x,y,w,h; };
 constexpr RectPx panel{4,220,512,96}, accentEdge{520,220,132,96};
 constexpr RectPx track{4,322,256,28}, energy{268,322,256,28};
+constexpr RectPx washMask{96,388,260,14};
 constexpr RectPx prism{532,326,274,54};
 constexpr RectPx ribbon{4,354,500,26}, lastLife{932,222,88,88};
 constexpr RectPx arcs[]={{666,220,144,50},{666,274,144,50},{818,220,50,144},{876,220,50,144}};
@@ -33,6 +34,11 @@ RectPx Glyph(int i,int h) {
     return {1+(cell%8)*(Step(0,h)+1),1+(cell/8)*(h+1),Step(i,h),h};
 }
 RectPx Badge(Mark mark,int size) {
+    if (mark==Mark::LaserModule) {
+        if (size<=28) return {846,2,24,24};
+        if (size<=43) return {754,30,36,36};
+        return {934,316,64,64};
+    }
     const int i=static_cast<int>(mark);
     if (size<=15) return {2+i*16,2,14,14};
     if (size<=18) return {164+i*19,2,17,17};
@@ -45,67 +51,111 @@ RectPx Badge(Mark mark,int size) {
     return {2+i*102,106,100,100};
 }
 
-// Short chamfers, closed counters and diagonal cuts distinguish the digits at
-// low resolutions. Punctuation shares the same cap height and baseline.
+// Construct the face on the destination pixel grid. Three horizontal bars
+// must still leave two open counters in an eight, even at the minimum height.
 void Figure(Graphics& g,int i,int h) {
     GraphicsPath p(FillModeAlternate);
     auto poly=[&](std::initializer_list<Point> v) { p.AddPolygon(v.begin(),int(v.size())); };
-    auto loop=[&](int x,int y,int w,int h,int c) {
-        poly({{x+c,y},{x+w-c,y},{x+w,y+c},{x+w,y+h-c},{x+w-c,y+h},{x+c,y+h},{x,y+h-c},{x,y+c}});
+    auto box=[&](int x,int y,int r,int b,int cut) {
+        if (!cut) p.AddRectangle(Rect(x,y,r-x,b-y));
+        else poly({{x+cut,y},{r-cut,y},{r,y+cut},{r,b-cut},{r-cut,b},{x+cut,b},{x,b-cut},{x,y+cut}});
     };
+    const int w=Step(i,h);
+    const int l=std::max(1,(h+8)/17), r=w-l, t=l, b=h-t;
+    const int stroke=std::max(1,(h*15+50)/100);
+    const int bar=std::min(stroke,(b-t-2)/3);
+    const int a=l+stroke, z=r-stroke, u=t+bar, d=b-bar;
+    const int mid=(h-bar)/2, lower=mid+bar;
+    const int cut=std::min((r-l)/3,std::max(1,(h+5)/10));
+    const int notch=h/26;
+    const int cx=w/2, cy=h/2;
     switch (i) {
     case 0:
-        loop(6,5,49,82,10); loop(20,18,21,56,4);
+        box(l,t,r,b,cut); box(a,u,z,d,notch);
         break;
-    case 1:
-        poly({{10,19},{30,5},{40,5},{40,74},{53,74},{53,87},{11,87},{11,74},{25,74},{25,25},{10,34}});
+    case 1: {
+        const int x=(w-stroke+1)/2;
+        poly({{l,u},{x,t},{x+stroke,t},{x+stroke,d},{r,d},{r,b},{l,b},{l,d},
+            {x,d},{x,u},{l,u+bar}});
         break;
+    }
     case 2:
-        poly({{6,15},{16,5},{45,5},{55,15},{55,39},{20,68},{20,74},{55,74},{55,87},{6,87},{6,61},{41,32},{41,21},{38,18},{23,18},{20,21},{20,30},{6,30}});
+        poly({{l,t+cut},{l+cut,t},{r-cut,t},{r,t+cut},{r,mid},{a,d},{r,d},{r,b},{l,b},
+            {l,d},{z,mid-bar/2},{z,u},{a,u},{a,u+bar/2},{l,u+bar/2}});
         break;
     case 3:
-        poly({{6,5},{55,5},{55,19},{36,39},{46,39},{55,48},{55,77},{45,87},{15,87},{6,78},{6,65},{20,65},{20,71},{23,74},{38,74},{41,71},{41,55},{38,52},{19,52},{19,41},{40,18},{6,18}});
+        poly({{l,t},{r,t},{r,u},{cx+stroke/2,mid},{r-cut,mid},{r,mid+cut},
+            {r,b-cut},{r-cut,b},{l+cut,b},{l,b-cut},{l,d-bar/2},{a,d-bar/2},{a,d},
+            {z,d},{z,lower},{a,lower},{a,mid},{z,u},{l,u}});
         break;
-    case 4:
-        poly({{26,5},{41,5},{18,54},{34,54},{34,33},{48,33},{48,54},{56,54},{56,67},{48,67},{48,87},{34,87},{34,67},{4,67},{4,54}});
+    case 4: {
+        const int stem=z-std::max(1,stroke/2);
+        const int cross=b-(b-t)*2/5;
+        poly({{cx,t},{cx+stroke,t},{a,cross},{stem,cross},{stem,mid-bar/2},
+            {stem+stroke,mid-bar/2},{stem+stroke,cross},{r,cross},{r,cross+bar},
+            {stem+stroke,cross+bar},{stem+stroke,b},{stem,b},{stem,cross+bar},{l,cross+bar},{l,cross}});
         break;
+    }
     case 5:
-        poly({{7,5},{55,5},{55,18},{21,18},{21,36},{45,36},{55,46},{55,77},{45,87},{16,87},{6,77},{6,66},{20,66},{20,71},{23,74},{38,74},{41,71},{41,52},{38,49},{7,49}});
+        poly({{l,t},{r,t},{r,u},{a,u},{a,mid},{r-cut,mid},{r,mid+cut},
+            {r,b-cut},{r-cut,b},{l+cut,b},{l,b-cut},{l,d-bar/2},{a,d-bar/2},
+            {a,d},{z,d},{z,lower},{l,lower}});
         break;
-    case 6:
-        poly({{6,16},{17,5},{52,5},{52,18},{24,18},{20,22},{20,37},{45,37},{55,47},{55,77},{45,87},{16,87},{6,77}});
-        loop(20,50,21,24,3);
+    case 6: case 9:
+        poly({{l,t+cut},{l+cut,t},{r,t},{r,u},{a,u},{a,mid},{r-cut,mid},
+            {r,mid+cut},{r,b-cut},{r-cut,b},{l+cut,b},{l,b-cut}});
+        box(a,lower,z,d,notch);
+        if (i==9) {
+            Matrix turn(-1,0,0,-1,REAL(w),REAL(h));
+            p.Transform(&turn);
+        }
         break;
     case 7:
-        poly({{6,5},{55,5},{55,20},{29,87},{13,87},{40,18},{6,18}});
+        poly({{l,t},{r,t},{r,u},{a+stroke,b},{a,b},{z,u},{l,u}});
         break;
-    case 8:
-        poly({{7,15},{17,5},{44,5},{54,15},{54,37},{47,44},{55,52},{55,77},{45,87},{16,87},{6,77},{6,52},{14,44},{7,37}});
-        loop(21,18,19,20,3); loop(20,51,21,23,3);
-        break;
-    case 9:
-        poly({{55,76},{44,87},{9,87},{9,74},{37,74},{41,70},{41,55},{16,55},{6,45},{6,15},{16,5},{45,5},{55,15}});
-        loop(20,18,21,24,3);
-        break;
-    case 10: loop(6,24,13,14,2); loop(6,59,13,14,2); break;
-    case 11: loop(6,73,13,14,2); break;
-    case 12: loop(5,41,36,12,1); break;
-    case 13: poly({{22,24},{34,24},{34,41},{51,41},{51,53},{34,53},{34,70},{22,70},{22,53},{5,53},{5,41},{22,41}}); break;
-    case 14: poly({{23,5},{33,5},{14,87},{4,87}}); break;
-    case 15:
-        poly({{46,5},{56,5},{15,87},{5,87}});
-        loop(6,6,20,31,5); loop(13,13,6,17,2);
-        loop(35,55,20,31,5); loop(42,62,6,17,2);
+    case 8: {
+        const int bite=std::max(1,cut*2/3);
+        poly({{l,t+cut},{l+cut,t},{r-cut,t},{r,t+cut},{r,cy-bite},{r-bite,cy},
+            {r,cy+bite},{r,b-cut},{r-cut,b},{l+cut,b},{l,b-cut},{l,cy+bite},
+            {l+bite,cy},{l,cy-bite}});
+        box(a,u,z,mid,notch); box(a,lower,z,d,notch);
         break;
     }
-    if (h>16) {
-        Matrix lean(1,0,-.043f,1,1.9f,0);
-        p.Transform(&lean);
+    case 10: case 11: {
+        const int x=(w-stroke)/2;
+        if (i==10) {
+            box(x,h/4,x+stroke,h/4+stroke,notch);
+            box(x,d-h/7,x+stroke,d-h/7+bar,notch);
+        } else box(x,d,x+stroke,b,notch);
+        break;
     }
-    Pen edge(Color(248,4,8,14),6.f);
+    case 12: case 13:
+        box(l,mid,r,lower,0);
+        if (i==13) {
+            const int x=(w-bar)/2;
+            box(x,h/4,x+bar,mid,0);
+            box(x,lower,x+bar,h-h/4,0);
+        }
+        break;
+    case 14:
+        poly({{r-stroke,t},{r,t},{a,b},{l,b}});
+        break;
+    case 15: {
+        const int thin=std::max(1,(h+6)/13);
+        poly({{r-thin,t},{r,t},{l+thin,b},{l,b}});
+        const int pw=(r-l+1)*2/5, ph=(b-t+1)/3;
+        box(l,t,l+pw,t+ph,notch); box(r-pw,b-ph,r,b,notch);
+        if (pw>thin*2 && ph>thin*2) {
+            box(l+thin,t+thin,l+pw-thin,t+ph-thin,0);
+            box(r-pw+thin,b-ph+thin,r-thin,b-thin,0);
+        }
+        break;
+    }
+    }
+    Pen edge(Color(234,4,8,14),2.f*std::max(1.f,h/34.f));
     edge.SetLineJoin(LineJoinRound);
     g.DrawPath(&edge,&p);
-    LinearGradientBrush ink(Point(0,5),Point(0,88),Color::White,Color(255,224,236,247));
+    SolidBrush ink(Color::White);
     g.FillPath(&ink,&p);
 }
 
@@ -127,25 +177,62 @@ void Symbol(Graphics& g,Mark mark) {
         fire.AddBezier(46,104,15,98,5,65,30,43);
         fire.AddBezier(30,43,29,55,35,58,37,60);
         fire.AddBezier(37,60,34,33,63,31,52,4);
+        Pen shadow(Color(222,15,9,11),7.f);
+        shadow.SetLineJoin(LineJoinRound);
+        g.DrawPath(&shadow,&fire);
         g.FillPath(&ink,&fire);
         break;
     }
     case Mark::Burst: {
+        // Keep the centre open at 20 px.
         GraphicsPath star;
-        Point v[]={{7,84},{24,59},{5,35},{33,40},{31,7},{55,32},{73,5},{72,37},{105,21},{84,53},{105,61},{77,70},{90,97},{58,80},{48,105},{39,76}};
+        Point v[]={{8,71},{30,54},{20,29},{44,36},{60,5},{68,36},{102,23},{81,52},
+            {105,69},{73,70},{69,103},{48,78},{19,94},{31,69}};
         star.AddPolygon(v,int(_countof(v)));
-        star.AddEllipse(39,42,30,25);
+        star.AddEllipse(42,43,25,25);
+        Pen shadow(Color(222,15,9,11),7.f);
+        shadow.SetLineJoin(LineJoinRound);
+        g.DrawPath(&shadow,&star);
         g.FillPath(&ink,&star);
+        area({{5,12},{23,23},{9,25}});
+        area({{84,79},{104,99},{82,91}});
         break;
     }
     case Mark::Laser:
-        g.DrawEllipse(&pen,22,22,68,68);
-        g.FillEllipse(&ink,44,44,24,24);
+        // The pickup notice uses an open sight around a solid emitter.
+        pen.SetWidth(9.f);
         for (int i=0;i<4;++i) {
-            g.DrawLine(&pen,56,6,56,30);
+            g.DrawArc(&pen,19,19,74,74,17,56);
+            g.DrawLine(&pen,56,6,56,29);
             g.TranslateTransform(56,56); g.RotateTransform(90); g.TranslateTransform(-56,-56);
         }
+        g.FillEllipse(&ink,42,42,28,28);
         break;
+    case Mark::LaserModule: {
+        // Underslung rail, knurled housing and a beam. A keyline preserves
+        // the thin beam and aperture on white concrete and snow.
+        GraphicsPath path;
+        Point body[]={{4,54},{14,45},{62,45},{68,51},{68,71},{60,76},{4,76}};
+        path.AddPolygon(body,int(_countof(body)));
+        Point rail[]={{4,27},{75,27},{68,38},{4,38}};
+        path.AddPolygon(rail,4);
+        for (int x:{12,25,38}) {
+            Point vent[]={{x+6,51},{x+12,51},{x+6,70},{x,70}};
+            path.AddPolygon(vent,4);
+        }
+        path.AddRectangle(Rect(73,49,7,22));
+        GraphicsPath beam(FillModeWinding);
+        beam.AddRectangle(Rect(80,57,22,7));
+        beam.AddEllipse(92,51,17,17);
+        Pen key(Color(232,12,8,14),6.f);
+        key.SetLineJoin(LineJoinRound);
+        g.DrawPath(&key,&beam);
+        g.DrawPath(&key,&path);
+        g.FillPath(&ink,&path);
+        SolidBrush laser(Color(255,255,47,61));
+        g.FillPath(&laser,&beam);
+        break;
+    }
     case Mark::Toss:
         g.DrawArc(&pen,9,21,90,122,194,129);
         line({{76,50},{96,60},{103,38}});
@@ -254,6 +341,11 @@ void Ranges(Graphics& g) {
     g.FillRectangle(&left,0,3,2,prism.h-6);
     g.FillRectangle(&right,prism.w-2,3,2,prism.h-6);
     g.Restore(state);
+    LinearGradientBrush fade(Point(washMask.x,0),Point(washMask.x+washMask.w,0),Color::White,Color(0,255,255,255));
+    Color tones[]={Color(255,255,255,255),Color(242,255,255,255),Color(180,255,255,255),Color(0,255,255,255)};
+    REAL at[]={0,.46f,.72f,1};
+    fade.SetInterpolationColors(tones,at,4);
+    g.FillRectangle(&fade,washMask.x,washMask.y,washMask.w,washMask.h);
     LinearGradientBrush feather(Point(ribbon.x,0),Point(ribbon.x+ribbon.w,0),Color::Black,Color::Black);
     Color stops[]={Color(0,8,11,18),Color(255,8,11,18),Color(255,8,11,18),Color(0,8,11,18)};
     REAL positions[]={0,.14f,.86f,1};
@@ -331,25 +423,138 @@ void Materials(Graphics& g) {
 }
 
 void DigitArt(Graphics& g,int h) {
-    // Snap the common cap and baseline to full pixels while retaining the
-    // antialiased coverage of the diagonals and counters.
-    const float top=std::round(5.f*h/glyphH);
-    const float sy=(std::round(87.f*h/glyphH)-top)/82.f;
     for (int i=0;i<16;++i) {
         const auto s=g.Save();
         const auto tile=Glyph(i,h);
-        const bool hint=h<=16 && i<10;
-        const float sx=hint ? (tile.w-2)/49.f : REAL(tile.w)/advance[i];
-        g.TranslateTransform(tile.x+(hint?1.f-6.f*sx:0.f),tile.y+top-5.f*sy);
-        g.ScaleTransform(sx,sy);
+        g.TranslateTransform(float(tile.x),float(tile.y));
         Figure(g,i,h);
         g.Restore(s);
     }
 }
+// The two narrow top lanes and the spaces between the ammo and arc tiles
+// hold the instrument art. No extra texture or per-frame path construction.
+constexpr RectPx tach{678,418,328,28};
+RectPx StampTile(Stamp kind,int size) {
+    const int i=int(kind);
+    if (size<=24) return {2+i*22,74,20,20};
+    if (size<=38) return {290+i*34,71,32,32};
+    if (i<10) return {100+(i%5)*52,406+(i/5)*53,48,48};
+    return {478+(i-10)*54,390,48,48};
+}
+void StampArt(Graphics& g,Stamp kind) {
+    GraphicsPath p(FillModeAlternate);
+    auto add=[&](std::initializer_list<Point> pts) { p.AddPolygon(pts.begin(),int(pts.size())); };
+    auto disc=[&](int x,int y,int radius) { p.AddEllipse(x-radius,y-radius,radius*2,radius*2); };
+    switch (kind) {
+    case Stamp::Special:
+    case Stamp::Common:
+    case Stamp::Headshot:
+        if (kind==Stamp::Special) {
+            add({{8,7},{32,18},{18,36}});
+            add({{92,7},{68,18},{82,36}});
+        }
+        add({{17,48},{24,27},{40,17},{60,17},{76,27},{83,48},{77,65},
+            {66,69},{64,87},{36,87},{34,69},{23,65}});
+        add({{25,45},{46,50},{43,61},{30,59}});
+        add({{75,45},{54,50},{57,61},{70,59}});
+        p.AddRectangle(Rect(41,76,5,12));
+        p.AddRectangle(Rect(54,76,5,12));
+        if (kind==Stamp::Headshot) {
+            disc(50,32,9);
+            add({{7,44},{7,18},{31,8},{31,16},{15,23},{15,44}});
+            add({{93,44},{93,18},{69,8},{69,16},{85,23},{85,44}});
+        }
+        break;
+    case Stamp::Knife:
+        add({{12,76},{35,53},{48,66},{25,89}});
+        add({{21,42},{28,35},{64,71},{57,78}});
+        add({{38,40},{62,16},{91,9},{81,36},{57,59}});
+        add({{54,48},{80,21},{74,35},{60,50}});
+        break;
+    case Stamp::Skeet:
+    case Stamp::Slash:
+        add({{8,32},{36,39},{43,72},{20,57},{36,59},{15,45},{32,48}});
+        add({{92,32},{64,39},{57,72},{80,57},{64,59},{85,45},{68,48}});
+        if (kind==Stamp::Skeet) {
+            add({{50,11},{61,28},{50,47},{39,28}});
+            add({{46,56},{54,56},{50,89}});
+        } else add({{47,40},{65,10},{51,77},{36,92}});
+        break;
+    case Stamp::Tank:
+        add({{7,38},{15,22},{70,11},{72,33},{16,43}});
+        p.AddRectangle(Rect(29,19,5,22));
+        p.AddRectangle(Rect(50,15,5,22));
+        add({{13,50},{55,43},{44,57},{63,49},{74,23},{91,29},{83,55},
+            {62,75},{61,87},{24,87},{26,73}});
+        break;
+    case Stamp::Witch:
+        for (int i=0;i<3;++i) {
+            int x=7+i*23, y=i==1 ? 8 : 17;
+            add({{x,92},{x+12,41},{x+39,y},{x+25,47}});
+        }
+        break;
+    case Stamp::Day:
+        p.AddArc(23,28,54,54,180,180); p.CloseFigure();
+        for (int i=-2;i<=2;++i) {
+            const float angle=i*.645f;
+            disc(50+int(std::sin(angle)*40),55-int(std::cos(angle)*40),5);
+        }
+        p.AddRectangle(Rect(8,61,84,7));
+        p.AddRectangle(Rect(20,74,60,5));
+        p.AddRectangle(Rect(34,85,32,4));
+        break;
+    case Stamp::Night:
+        p.AddBezier(55,10,27,33,51,72,88,57);
+        p.AddBezier(88,57,81,97,19,95,13,59);
+        p.AddBezier(13,59,8,34,25,13,55,10);
+        add({{72,10},{77,25},{91,30},{77,35},{72,49},{67,35},{52,30},{67,25}});
+        break;
+    case Stamp::Speed:
+        for (int x:{6,35,64}) add({{x,75},{x+21,24},{x+33,24},{x+12,75}});
+        break;
+    case Stamp::Tally:
+        for (int x:{12,32,52,72}) add({{x,86},{x+4,15},{x+15,9},{x+9,77}});
+        p.SetFillMode(FillModeWinding);
+        add({{6,73},{6,61},{96,29},{90,40}});
+        break;
+    }
+    Pen edge(Color(196,5,10,17),5.f);
+    edge.SetLineJoin(LineJoinRound);
+    g.DrawPath(&edge,&p);
+    SolidBrush ink(Color::White);
+    g.FillPath(&ink,&p);
+}
+void Instruments(Graphics& g) {
+    for (int i=0;i<=int(Stamp::Tally);++i) for (int size:{20,32,48}) {
+        const auto tile=StampTile(Stamp(i),size);
+        const auto state=g.Save();
+        g.TranslateTransform(REAL(tile.x),REAL(tile.y));
+        g.ScaleTransform(size/100.f,size/100.f);
+        StampArt(g,Stamp(i));
+        g.Restore(state);
+    }
+    // Each leaning vane covers 25 u/s. The fill edge is clipped in UV space.
+    SolidBrush ink(Color::White);
+    for (int i=0;i<16;++i) {
+        const int x=tach.x+i*20, y=tach.y+tach.h-1;
+        const int h=11+i;
+        Point vane[]={{x,y},{x+h/2,y-h},{x+15+h/2,y-h},{x+15,y}};
+        g.FillPolygon(&ink,vane,4);
+    }
+}
 void DecorArt(Graphics& g) {
     Materials(g);
+    Instruments(g);
     LastLifeArt(g);
     Ranges(g);
+    for (int size:{24,36,64}) {
+        const auto s=g.Save();
+        const auto tile=Badge(Mark::LaserModule,size);
+        g.TranslateTransform(REAL(tile.x),REAL(tile.y));
+        g.ScaleTransform(REAL(tile.w)/112,REAL(tile.h)/112);
+        Symbol(g,Mark::LaserModule);
+        g.Restore(s);
+    }
     for (int size:{14,17,20,24,28,32,38,52,100}) for (int i=0;i<=int(Mark::Streak);++i) {
         const auto s=g.Save();
         const auto tile=Badge(Mark(i),size);
@@ -359,7 +564,43 @@ void DecorArt(Graphics& g) {
         g.Restore(s);
     }
 }
-bool Bake(BYTE* data,int w,int h,int digitH) {
+// Bake the dial and its moving pin at the destination size. Only the
+// pin's screen position changes while the clock runs.
+int Orbit(int size) { return (size+1)/3; }
+int PinRadius(int size) { return std::max(2,size/18+1); }
+void WatchArt(Graphics& g,int size) {
+    const int cx=1+size/2, cy=1+size*57/100, r=Orbit(size);
+    const int band=std::max(2,(size+8)/16), tick=std::max(1,size/24);
+    SolidBrush dark(Color(255,4,12,19)), light(Color::White);
+    const int outer=r+band/2, inner=outer-band;
+    GraphicsPath face(FillModeAlternate);
+    face.AddEllipse(cx-outer,cy-outer,2*outer,2*outer);
+    face.AddEllipse(cx-inner,cy-inner,2*inner,2*inner);
+    face.AddRectangle(Rect(cx-2*band,1+size/16,4*band,band+(size>=40)));
+    if (size>=40) {
+        const int bx=cx+(outer+2*band)*7/10, by=cy-(outer+2*band)*7/10;
+        const Point key[]={{bx-band,by},{bx,by-band},{bx+2*band,by+band},{bx+band,by+2*band}};
+        face.AddPolygon(key,4);
+    }
+    SolidBrush glass(Color(102,6,16,24));
+    g.FillEllipse(&glass,cx-outer,cy-outer,2*outer,2*outer);
+    Pen keyline(Color(230,4,12,19),2.f);
+    g.DrawPath(&keyline,&face);
+    g.FillPath(&light,&face);
+    for (int i=0;i<12;++i) {
+        if (i%3 && size<40) continue;
+        const float rad=i*3.14159265f/6.f;
+        const int px=cx+int(std::round((inner-2*tick)*std::cos(rad)));
+        const int py=cy+int(std::round((inner-2*tick)*std::sin(rad)));
+        const int w=i%6==0?2*tick:tick, h=i%6==3?2*tick:tick;
+        g.FillRectangle(&light,px-w/2,py-h/2,w,h);
+    }
+    const int d=2*PinRadius(size)+1, inset=std::max(1,size/80);
+    g.FillEllipse(&dark,1,size+2,d,d);
+    g.FillEllipse(&light,1+inset,size+2+inset,d-2*inset,d-2*inset);
+}
+using Art=void(*)(Graphics&,int);
+bool Bake(BYTE* data,int w,int h,int size,Art draw) {
     XhairGdiplusInit();
     XhairGdiBorrow borrow;
     if (!borrow.live) return false;
@@ -368,15 +609,15 @@ bool Bake(BYTE* data,int w,int h,int digitH) {
     if (g.GetLastStatus()!=Ok || g.Clear(Color(0,255,255,255))!=Ok) return false;
     g.SetSmoothingMode(SmoothingModeAntiAlias);
     g.SetPixelOffsetMode(PixelOffsetModeHalf);
-    if (digitH) DigitArt(g,digitH);
+    if (size) draw(g,size);
     else DecorArt(g);
     g.Flush(FlushIntentionSync);
     return g.GetLastStatus()==Ok;
 }
-bool Upload(int id,BYTE* data,int w,int h,bool digits) {
+bool Upload(int id,BYTE* data,int w,int h,bool native) {
     for (auto p=data;p!=data+w*h*4;p+=4) std::swap(p[0],p[2]);
     __try {
-        SurfSetTextureRGBA(id,data,w,h,digits?0:1);
+        SurfSetTextureRGBA(id,data,w,h,native?0:1);
     } __except(EXCEPTION_EXECUTE_HANDLER) { return false; }
     int wide,tall;
     return SurfTryTextureSize(id,&wide,&tall) && wide==w && tall==h;
@@ -385,25 +626,25 @@ bool Upload(int id,BYTE* data,int w,int h,bool digits) {
 // A Surface texture ID keeps its backing size for its entire lifetime.
 struct Atlas {
     void* surface=nullptr;
-    int id=-1,epoch=-1,digitH=0;
+    int id=-1,epoch=-1,size=0;
     bool ready=false;
     DWORD lastUse=0;
 };
-int Prepare(Atlas& a,int w,int h,int digitH) {
+int Prepare(Atlas& a,int w,int h,int size,Art draw=DigitArt) {
     if (!g_surf || SurfUiFontsHeld()) return -1;
     const int current=SurfUiFontEpoch();
-    if (a.surface==g_surf && a.epoch==current && a.digitH==digitH) return a.ready?a.id:-1;
+    if (a.surface==g_surf && a.epoch==current && a.size==size) return a.ready?a.id:-1;
     if (a.surface!=g_surf) a.id=-1;
     a.surface=g_surf;
     a.epoch=current;
-    a.digitH=digitH;
+    a.size=size;
     a.ready=false;
     const auto factory=SurfFindRgbaTextureFactory();
     if (!factory.create) return -1;
     std::unique_ptr<BYTE[]> pixels(new(std::nothrow) BYTE[w*h*4]);
-    if (!pixels || !Bake(pixels.get(),w,h,digitH)) return -1;
+    if (!pixels || !Bake(pixels.get(),w,h,size,draw)) return -1;
     if (a.id<0) a.id=factory.create(factory.surface,true);
-    a.ready=a.id>=0 && Upload(a.id,pixels.get(),w,h,digitH!=0);
+    a.ready=a.id>=0 && Upload(a.id,pixels.get(),w,h,size!=0);
     return a.ready?a.id:-1;
 }
 int Texture() {
@@ -421,7 +662,7 @@ int LargeDigits(Atlas (&pool)[N],int w,int h) {
     Atlas* slot=nullptr;
     DWORD oldest=500;
     for (auto& a:pool) {
-        if (a.digitH==h) { slot=&a; break; }
+        if (a.size==h) { slot=&a; break; }
         const DWORD age=a.surface==g_surf && a.epoch==current ? now-a.lastUse : MAXDWORD;
         if (age>oldest) { slot=&a; oldest=age; }
     }
@@ -477,6 +718,42 @@ bool Digits(int x,int y,int h,COLORREF ink,const wchar_t* text,int alpha) {
 bool Icon(Mark mark,int x,int y,int size,COLORREF ink,int alpha) {
     const int id=Texture();
     return id>=0 && Draw(id,Badge(mark,size),x,y,size,size,ink,alpha);
+}
+bool Emblem(Stamp kind,int x,int y,int size,COLORREF ink) {
+    const int id=Texture();
+    return id>=0 && Draw(id,StampTile(kind,size),x,y,size,size,ink,255);
+}
+bool Stopwatch(int x,int y,int size,COLORREF ink,float angle) {
+    static Atlas normal,large;
+    const int radius=PinRadius(size), d=2*radius+1;
+    const int side=size+d+3<=256 ? 256 : 512;
+    if (size+d+3>side) return false;
+    const int id=Prepare(side==256?normal:large,side,side,size,WatchArt);
+    if (id<0 || !Draw(id,{1,1,size,size},x,y,size,size,ink,255,side,side)) return false;
+    const int px=x+size/2+int(std::round(std::sin(angle)*Orbit(size)));
+    const int py=y+size*57/100-int(std::round(std::cos(angle)*Orbit(size)));
+    return Draw(id,{1,size+2,d,d},px-radius,py-radius,d,d,RGB(255,253,235),255,side,side);
+}
+void Tachometer(int x,int y,int w,int h,int speed,COLORREF ink) {
+    const int id=Texture();
+    const int amount=std::clamp(speed,0,400);
+    const int lit=(w*amount+200)/400;
+    if (id<0 || !Draw(id,tach,x,y,w,h,RGB(123,152,176),140)) {
+        Meter(x,y+h-2,w,2,amount/400.f,ink);
+        return;
+    }
+    if (lit>0) {
+        RectPx part=tach;
+        part.w=std::max(1,(tach.w*amount+200)/400);
+        Draw(id,part,x,y,lit,h,ink,255);
+    }
+}
+void Wash(int x,int y,int w,int h,COLORREF ink,int alpha) {
+    if (w<=0 || h<=0 || alpha<=0) return;
+    const int id=Texture();
+    if (id>=0 && Draw(id,washMask,x,y,w,h,ink,alpha)) return;
+    Colorize(ink,alpha*2/3);
+    SurfFill(x,y,x+w,y+h);
 }
 void Plate(int x,int y,int w,int h,COLORREF accent,int alpha) {
     if (w<=0 || h<=0 || alpha<=0) return;

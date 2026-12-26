@@ -1,4 +1,5 @@
 #include "hud/shared/skeeto_hud_finish.h"
+#include "hud/shared/skeeto_hud_text_fit.h"
 #include <algorithm>
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "hud/ammo/skeeto_overlay_frame.h"
@@ -65,16 +66,13 @@ void MapHudEnsureFonts() {
 	if (sm < 16) sm = 16;
 	const int mainWant = HudFontPx(g_mapHudFont);
 	const int smWant = HudFontPx(sm);
-	if (!g_mapHudFontId || g_mapHudFontTall != mainWant) {
-		static SurfOwnedHudFont mapMainFont;
-		unsigned long f = SurfAcquireOwnedHudFont(mapMainFont, mainWant, 800, flags);
-		if (f) { g_mapHudFontId = f; g_mapHudFontTall = mainWant; }
-	}
-	if (!g_mapHudFontSmId || g_mapHudFontSmTall != smWant) {
-		static SurfOwnedHudFont mapSmallFont;
-		unsigned long f = SurfAcquireOwnedHudFont(mapSmallFont, smWant, 650, kFontFlagAntiAlias | kFontFlagDropShadow);
-		if (f) { g_mapHudFontSmId = f; g_mapHudFontSmTall = smWant; }
-	}
+	static SurfOwnedHudFont mapMainFont, mapSmallFont;
+	// The owned font slots cache requested sizes. Reserve the measured line
+	// height, including the outline on the headline, when stacking the names.
+	g_mapHudFontId = SurfAcquireOwnedHudFont(mapMainFont, mainWant, 800, flags);
+	g_mapHudFontTall = mapMainFont.linePx;
+	g_mapHudFontSmId = SurfAcquireOwnedHudFont(mapSmallFont, smWant, 650, kFontFlagAntiAlias | kFontFlagDropShadow);
+	g_mapHudFontSmTall = mapSmallFont.linePx;
 }
 
 void MapHudStem(const char* map, char* out, int outN) {
@@ -350,17 +348,20 @@ void MapHudPaintHud() {
 	unsigned long layoutSmFont = HudAcquireLayoutFont(layoutSmPx, mapLayoutFontSmSlot, 650);
 	if (!layoutMainFont) return;
 
-	const int padX = HudScalePx(14, sc), padY = HudScalePx(9, sc);
-	const int gap = HudScalePx(5, sc), trackH = HudScalePx(4, sc);
+	const int padX = HudScalePx(10, sc), padY = HudScalePx(4, sc);
+	const int gap = HudScalePx(4, sc), trackH = HudScalePx(4, sc);
+	static int lastScreenW = 0, indexW = 0, indexH = 0, totalH = 0, titleOffset = 0;
+	static wchar_t index[12]{}, denominator[12]{}, compactTitle[112]{};
 	static int measuredMainPx = 0, measuredSmallPx = 0;
 	static int drawMainPx = 0, drawSmallPx = 0;
 	static int currentChapter = 0;
-	const bool layoutStale = _stricmp(g_mapHudLayoutStem, stem) != 0
+	const bool layoutStale = sw != lastScreenW || _stricmp(g_mapHudLayoutStem, stem) != 0
 		|| g_mapHudLayoutScale != sc
 		|| g_mapHudLayoutFontBase != g_mapHudLayoutFont
 		|| measuredMainPx != mapLayoutFontSlot.px || measuredSmallPx != mapLayoutFontSmSlot.px
 		|| drawMainPx != g_mapHudFontTall || drawSmallPx != g_mapHudFontSmTall;
 	if (layoutStale) {
+		lastScreenW = sw;
 		drawMainPx = g_mapHudFontTall;
 		drawSmallPx = g_mapHudFontSmTall;
 		strncpy(g_mapHudLayoutStem, stem, 79);
@@ -374,34 +375,49 @@ void MapHudPaintHud() {
 		int total = 0; MapHudChapterCounts(stem, &chap, &total);
 		const wchar_t* campName = (camp >= 1 && camp <= 14) ? MapHudCampaignName(camp) : nullptr;
 		if (!campName) campName = MapHudMissionName(stem, false);
+		const wchar_t* title = campName ? campName : UiText(UiId::Text_18d473a8, L"三方图");
+		wcsncpy_s(g_mapHudLayoutLine1, title, _TRUNCATE);
+		// Keep a localized, single-line title if the number atlas is unavailable.
 		if (campName && chap > 0 && total > 0)
-			swprintf_s(g_mapHudLayoutLine1, 80, UiText(UiId::Text_c995d810, L"%s  第%d/%d关"), campName, chap, total);
-		else if (campName)
-			swprintf_s(g_mapHudLayoutLine1, 80, L"%s", campName);
+			swprintf_s(compactTitle, UiText(UiId::Text_c995d810, L"%s  第%d/%d关"), campName, chap, total);
 		else if (chap > 0 && total > 0)
-			swprintf_s(g_mapHudLayoutLine1, 80, UiText(UiId::Text_3a60e4ed, L"三方图  第%d/%d关"), chap, total);
-		else if (chap > 0)
-			swprintf_s(g_mapHudLayoutLine1, 80, UiText(UiId::Text_55c6fb10, L"三方图  第%d关"), chap);
+			swprintf_s(compactTitle, UiText(UiId::Text_3a60e4ed, L"三方图  第%d/%d关"), chap, total);
+		else if (chap > 0 && !campName)
+			swprintf_s(compactTitle, UiText(UiId::Text_55c6fb10, L"三方图  第%d关"), chap);
 		else
-			swprintf_s(g_mapHudLayoutLine1, 80, UiText(UiId::Text_18d473a8, L"三方图"));
+			wcsncpy_s(compactTitle, title, _TRUNCATE);
 		const wchar_t* chapterName = MapHudMissionName(stem, true);
 		if (chapterName)
 			swprintf_s(g_mapHudLayoutLine2, 80, L"%s", chapterName);
-		else if (camp > 0 && chap > 0)
-			swprintf_s(g_mapHudLayoutLine2, 80, L"c%dm%d  %S", camp, chap, stem);
 		else
 			swprintf_s(g_mapHudLayoutLine2, 80, L"%S", stem);
-		// Text measurements are already in device pixels. Scale only the padding
-		// and minimum width, particularly on 1440p/4K and at non-default scales.
+		g_mapHudLayoutH1 = (std::max)(mapLayoutFontSlot.linePx, g_mapHudFontTall);
+		g_mapHudLayoutH2 = (std::max)(mapLayoutFontSmSlot.linePx, g_mapHudFontSmTall);
+		const int face = g_mapHudLayoutH1 + g_mapHudLayoutH2;
+		indexH = (std::min)(face - gap, kSurfOwnedFontMaxPx);
+		totalH = (std::max)(12, indexH / 2);
+		index[0] = denominator[0] = 0;
+		if (chap > 0) {
+			swprintf_s(index, L"%02d", chap);
+			if (total > 0) swprintf_s(denominator, L"/%02d", total);
+		}
+		indexW = skfinish::DigitsWidth(indexH, index);
+		const auto secondary = g_mapHudFontSmId ? g_mapHudFontSmId : g_mapHudFontId;
+		const int totalW = (std::max)(skfinish::DigitsWidth(totalH, denominator), SurfTextWFont(secondary, denominator));
+		titleOffset = indexW ? indexW + totalW + padX : 0;
+		// Reserve the chapter number before fitting either translated name.
+		const int available = (std::max)(0, sw - padX * 2 - titleOffset);
+		hud_text::FitText(g_mapHudLayoutLine1, available, [&](auto t){ return SurfTextWFont(g_mapHudFontId, t); });
+		if (g_mapHudFontSmId)
+			hud_text::FitText(g_mapHudLayoutLine2, available, [&](auto t){ return SurfTextWFont(g_mapHudFontSmId, t); });
 		g_mapHudLayoutW1 = SurfTextWFont(g_mapHudFontId, g_mapHudLayoutLine1);
 		g_mapHudLayoutW2 = g_mapHudFontSmId ? SurfTextWFont(g_mapHudFontSmId, g_mapHudLayoutLine2) : 0;
-		g_mapHudLayoutH1 = (std::max)(mapLayoutFontSlot.linePx, g_mapHudFontTall) + 2;
-		g_mapHudLayoutH2 = (std::max)(mapLayoutFontSmSlot.linePx, g_mapHudFontSmTall) + 2;
-		g_mapHudLayoutInner = (std::max)({HudScalePx(150, sc), g_mapHudLayoutW1, g_mapHudLayoutW2,
-			SurfTextWFont(layoutMainFont, g_mapHudLayoutLine1),
-			layoutSmFont ? SurfTextWFont(layoutSmFont, g_mapHudLayoutLine2) : 0});
+		g_mapHudLayoutInner = titleOffset + (std::min)(available, (std::max)({HudScalePx(105, sc),
+			g_mapHudLayoutW1, g_mapHudLayoutW2, SurfTextWFont(layoutMainFont, g_mapHudLayoutLine1),
+			layoutSmFont ? SurfTextWFont(layoutSmFont, g_mapHudLayoutLine2) : 0}));
+		hud_text::FitText(compactTitle, g_mapHudLayoutInner, [&](auto t){ return SurfTextWFont(g_mapHudFontId, t); });
 		g_mapHudLayoutPanelW = padX * 2 + g_mapHudLayoutInner;
-		g_mapHudLayoutPanelH = padY * 2 + g_mapHudLayoutH1 + g_mapHudLayoutH2 + gap * 2 + trackH;
+		g_mapHudLayoutPanelH = padY * 2 + face + (total > 0 && chap > 0 ? gap + trackH : 0);
 		currentChapter = chap;
 		g_mapHudLayoutChapPct = chap > 0 && total > 0 ? chap * 100 / total : 0;
 		g_mapHudLayoutGaugeSegs = chap > 0 && total > 0 && total <= 16 ? total : 0;
@@ -410,31 +426,38 @@ void MapHudPaintHud() {
 	const int panelW = g_mapHudLayoutPanelW, panelH = g_mapHudLayoutPanelH;
 	int x = 0, y = 0;
 	HudFinalizePos(&g_mapHudAbs, &g_mapHudOffX, &g_mapHudOffY, g_mapHudAlign, sw, sh, panelW, panelH, &x, &y);
-	const COLORREF accent = RGB(108, 220, 244);
-	skfinish::Plate(x, y, panelW, panelH, accent, preview ? 155 : 110);
+	const COLORREF accent = RGB(255, 192, 85);
+	skfinish::Wash(x, y, panelW, panelH, RGB(8, 17, 28), 110);
 	const int tx = x + padX, ty = y + padY;
-	SurfTextAt(g_mapHudFontId, tx + (inner - g_mapHudLayoutW1) / 2, ty + (g_mapHudLayoutH1 - g_mapHudFontTall) / 2,
-		RGB(255, 248, 232), g_mapHudLayoutLine1);
-	const int railY = ty + g_mapHudLayoutH1 + gap;
+	const int face = g_mapHudLayoutH1 + g_mapHudLayoutH2;
+	const int indexY = ty + (face - indexH) / 2;
+	const bool badge = indexW && skfinish::Digits(tx, indexY, indexH, accent, index);
+	if (badge && denominator[0]) {
+		if (!skfinish::Digits(tx + indexW, indexY + indexH - totalH, totalH, RGB(220, 230, 237), denominator)) {
+			const auto fallback = g_mapHudFontSmId ? g_mapHudFontSmId : g_mapHudFontId;
+			SurfTextAt(fallback, tx + indexW, ty + g_mapHudLayoutH1, RGB(220, 230, 237), denominator);
+		}
+	}
+	SurfTextAt(g_mapHudFontId, tx + (badge ? titleOffset : 0), ty + (g_mapHudLayoutH1 - g_mapHudFontTall) / 2,
+		RGB(255, 248, 232), badge ? g_mapHudLayoutLine1 : compactTitle);
+	if (g_mapHudFontSmId)
+		SurfTextAt(g_mapHudFontSmId, tx + (badge ? titleOffset : 0), ty + g_mapHudLayoutH1 + (g_mapHudLayoutH2 - g_mapHudFontSmTall) / 2,
+			RGB(208, 224, 236), g_mapHudLayoutLine2);
+	const int railY = ty + face + gap;
 	const int count = g_mapHudLayoutGaugeSegs;
 	if (count > 0) {
-		// One section per chapter. Past, current and future stay distinguishable
-		// by both thickness and color, even in a short custom campaign.
+		// A thick gold chapter in a row of thin completed and upcoming tracks.
+		const int inset = (trackH - 1) / 2;
 		for (int i = 0; i < count; ++i) {
 			const int left = tx + inner * i / count;
-			const int right = tx + inner * (i + 1) / count - (i + 1 == count ? 0 : gap / 2);
+			const int right = tx + inner * (i + 1) / count - (i + 1 == count ? 0 : gap);
 			const bool live = i + 1 == currentChapter;
-			if (live) SurfColor(255, 193, 96, 242);
-			else if (i + 1 < currentChapter) SurfColor(108, 220, 244, 205);
-			else SurfColor(168, 206, 226, 62);
-			const int inset = live ? 0 : trackH / 3;
-			SurfFill(left, railY + inset, right, railY + trackH - inset);
+			if (live) SurfColor(255, 192, 85, 255);
+			else if (i + 1 < currentChapter) SurfColor(235, 245, 255, 235);
+			else SurfColor(166, 190, 206, 112);
+			SurfFill(left, railY + (live ? 0 : inset), right, railY + trackH - (live ? 0 : inset));
 		}
-	} else {
+	} else if (g_mapHudLayoutChapPct) {
 		skfinish::Meter(tx, railY, inner, trackH, g_mapHudLayoutChapPct * .01f, accent);
 	}
-	if (g_mapHudFontSmId)
-		SurfTextAt(g_mapHudFontSmId, tx + (inner - g_mapHudLayoutW2) / 2,
-			railY + trackH + gap + (g_mapHudLayoutH2 - g_mapHudFontSmTall) / 2,
-			RGB(185, 217, 234), g_mapHudLayoutLine2);
 }

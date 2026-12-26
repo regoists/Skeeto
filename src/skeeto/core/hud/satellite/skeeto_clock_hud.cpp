@@ -107,7 +107,6 @@ void SurfEnsureClockFonts() {
 }
 
 void ClockPaintHud() {
-	const bool preview = HudMenuPage(kMenuPageWorldClock);
 	if (!HudWantsDraw(g_optClock, kMenuPageWorldClock)) return;
 	if (!g_run.load(std::memory_order_relaxed)) return;
 	if (!SkeetoFeaturesOn()) return;
@@ -170,44 +169,52 @@ void ClockPaintHud() {
 	unsigned long layoutDateFont = HudAcquireLayoutFont(layoutDatePx, clockLayoutDateFontSlot, 600);
 	if (!layoutTimeFont || !layoutDateFont) return;
 
-	const int padX = HudScalePx(13, sc), padY = HudScalePx(8, sc);
-	const int gap = HudScalePx(5, sc), trackH = HudScalePx(3, sc);
-	const int timeH = (std::max)(g_clockTimeFontTall, clockLayoutTimeFontSlot.linePx);
+	const int gap = HudScalePx(5, sc);
+	const int digitH = g_clockTimeFontTall;
+	const int timeH = (std::max)({digitH, g_clockDateFontTall, clockLayoutTimeFontSlot.linePx});
 	const int dateH = (std::max)(g_clockDateFontTall, clockLayoutDateFontSlot.linePx);
-	const int digitH = g_clockTimeFontTall, secH = (std::max)(kSurfOwnedFontMinPx, digitH * 2 / 3);
-	// Split only the clock readout. The localized date remains a single run.
+	const int secH = (std::max)(kSurfOwnedFontMinPx, digitH*2/3);
 	timeBuf[5] = 0;
 	const wchar_t* seconds = timeBuf + 6;
 	const int hmW = skfinish::DigitsWidth(digitH, timeBuf);
 	const int secW = skfinish::DigitsWidth(secH, seconds);
-	const int faceW = hmW + gap + secW;
+	// The two sizes can exhaust their atlas pools independently.
+	const int fallbackW = SurfTextWFont(g_clockDateFont, seconds);
+	const int faceW = hmW + gap + (std::max)(secW, fallbackW);
 	const int inner = (std::max)({faceW, timeW, dateW, SurfTextWFont(layoutTimeFont, L"88:88:88"),
-		SurfTextWFont(layoutDateFont, dateBuf), HudScalePx(112, sc)});
-	const int panelW = padX * 2 + inner;
-	const int panelH = padY * 2 + timeH + dateH + gap * 2 + trackH;
+		SurfTextWFont(layoutDateFont, dateBuf)});
+	const int icon = (std::max)(20, (timeH+dateH)*4/5);
+	const int panelW = inner + icon + 5*gap, panelH = 2*gap + timeH + dateH;
 	int x = 0, y = 0;
 	HudFinalizePos(&g_clockAbs, &g_clockOffX, &g_clockOffY, g_clockAlign, sw, sh, panelW, panelH, &x, &y);
 
-	const COLORREF accent = RGB(117, 225, 248), white = RGB(255, 249, 232);
-	skfinish::Plate(x, y, panelW, panelH, accent, preview ? 155 : 105);
-	const int tx = x + padX, ty = y + padY;
-	const int dx = tx + (inner - faceW) / 2, dy = ty + (timeH - digitH) / 2;
-	if (skfinish::Digits(dx, dy, digitH, white, timeBuf)) {
-		if (!skfinish::Digits(dx + hmW + gap, dy + digitH - secH, secH, accent, seconds))
-			SurfTextAt(g_clockDateFont, dx + hmW + gap, dy + digitH - g_clockDateFontTall, accent, seconds);
+	// A local-time dial. The warm and cool silhouettes also distinguish it
+	// from the elapsed-time stopwatch when both are in the same corner.
+	const bool night = st.wHour < 6 || st.wHour >= 18;
+	const COLORREF ink = night ? RGB(158, 210, 255) : RGB(255, 202, 117);
+	const COLORREF white = RGB(255, 249, 235);
+	const int right = x + panelW - 2*gap, top = y + gap;
+	const int dy = top + (timeH-digitH)/2;
+	skfinish::Ribbon(x, y, panelW, panelH, 106);
+	skfinish::Emblem(night ? skfinish::Stamp::Night : skfinish::Stamp::Day,
+		x+2*gap, y+(panelH-icon)/2, icon, ink);
+	if (skfinish::Digits(right-faceW, dy, digitH, white, timeBuf)) {
+		if (skfinish::Digits(right-secW, dy, secH, ink, seconds)) {
+			const int rule = dy + digitH - (std::max)(1,gap/2);
+			const int length = (st.wSecond+1)*secW/60;
+			if (length && digitH > secH + 2) {
+				SurfColor(GetRValue(ink),GetGValue(ink),GetBValue(ink),240);
+				SurfFill(right-secW,rule,right-secW+length,rule+(std::max)(1,gap/3));
+			}
+		} else {
+			SurfTextAt(g_clockDateFont, right-fallbackW, top+(timeH-g_clockDateFontTall)/2, ink, seconds);
+		}
 	} else {
 		timeBuf[5] = L':';
-		SurfTextAt(g_clockTimeFont, tx + (inner - timeW) / 2, dy, white, timeBuf);
+		SurfTextAt(g_clockTimeFont, right-timeW, dy, white, timeBuf);
 	}
-	const int line = ty + timeH + gap;
-	skfinish::Meter(tx, line, inner, trackH, (st.wSecond + st.wMilliseconds * .001f) / 60.f, accent);
-	for (int i = 1; i < 6; ++i) {
-		const int tick = tx + i * inner / 6;
-		SurfColor(223, 244, 255, i == 3 ? 185 : 100);
-		SurfFill(tick, line - 1, tick + 1, line + trackH + 1);
-	}
-	SurfTextAt(g_clockDateFont, tx + (inner - dateW) / 2, line + trackH + gap + (dateH - g_clockDateFontTall) / 2,
-		RGB(183, 213, 231), dateBuf);
+	SurfTextAt(g_clockDateFont, right-dateW, top+timeH+(dateH-g_clockDateFontTall)/2,
+		RGB(217, 230, 241), dateBuf);
 }
 
 static const SkeetoSettingsField kClockHudFields[] = {

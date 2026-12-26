@@ -1,4 +1,6 @@
 #include "hud/shared/skeeto_hud_finish.h"
+#include "hud/shared/skeeto_hud_text_fit.h"
+#include <algorithm>
 #include "clientux/system/skeeto_laser_round.h"
 
 #include "bus/helpers/skeeto_engine_helpers.h"
@@ -182,39 +184,42 @@ void LaserRoundNoticePaint(int page) {
 	if (!MenuEnsureSurf()) return;
 	ClampLaserRoundHud();
 	const int sc = g_laserRoundHudScale;
+	int sw = 0, sh = 0;
+	if (!SurfGetScreenSize(&sw, &sh) || sw < 8 || sh < 8) return;
 	const int tall = HudScalePx(g_laserRoundHudFont, sc);
 	static SurfOwnedHudFont laserRoundFont;
-	const unsigned long font = SurfAcquireOwnedHudFont(laserRoundFont, tall, 700, kFontFlagAntiAlias | kFontFlagDropShadow);
+	const unsigned long font = SurfAcquireOwnedHudFont(laserRoundFont, tall, 700, kFontFlagAntiAlias | kFontFlagOutline);
 	if (!font) return;
+	const int mark = (std::max)(24, HudScalePx(38, sc));
+	const int pad = HudScalePx(8, sc), gap = HudScalePx(5, sc);
 	static wchar_t text[64]{};
-	static int textWidth = 0, previousTall = 0, previousScale = 0, previousEpoch = 0;
+	static int textWidth = 0, previousLimit = 0, previousEpoch = 0;
 	static unsigned long previousFont = 0;
 	static bool previousEnglish = false;
 	const bool english = g_uiEnglish.load(std::memory_order_relaxed);
-	if (font != previousFont || tall != previousTall || sc != previousScale
+	const int limit = sw - mark - 2 * pad - gap;
+	if (font != previousFont || limit != previousLimit
 		|| english != previousEnglish || previousEpoch != laserRoundFont.epoch) {
 		previousEpoch = laserRoundFont.epoch;
 		previousFont = font;
-		previousTall = tall;
-		previousScale = sc;
+		previousLimit = limit;
 		previousEnglish = english;
 		swprintf_s(text, L"%s", UiText(UiId::LaserRoundNoticeText, L"此为红点局，请把握机会"));
+		hud_text::FitText(text, limit, [&](auto t){ return SurfTextWFont(font, t); });
 		textWidth = SurfTextWFont(font, text);
 	}
-	int sw = 0, sh = 0;
-	if (!SurfGetScreenSize(&sw, &sh) || sw < 8 || sh < 8) return;
-	const int mark = laserRoundFont.linePx;
-	const int padX = HudScalePx(16, sc);
-	const int padY = HudScalePx(9, sc);
-	const int width = textWidth + padX * 2 + mark + HudScalePx(8, sc);
-	const int height = laserRoundFont.linePx + padY * 2;
+	const int width = textWidth + pad * 2 + mark + gap;
+	const int height = (std::max)(mark, laserRoundFont.linePx + gap * 3);
 	int x = 0, y = 0;
 	HudFinalizePos(&g_laserRoundHudAbs, &g_laserRoundHudOffX, &g_laserRoundHudOffY,
 		g_laserRoundHudAlign, sw, sh, width, height, &x, &y);
-	const COLORREF accent = RGB(255, 83, 90);
-	skfinish::Plate(x, y, width, height, accent, 154);
-	skfinish::Icon(skfinish::Mark::Laser, x + padX, y + padY, mark, accent);
-	SurfTextAt(font, x + width - padX - textWidth, y + padY, RGB(255, 244, 242), text);
+	const int tx = x + pad + mark + gap;
+	const int line = y + (height + laserRoundFont.linePx) / 2;
+	skfinish::Wash(x, y, width, height, RGB(44, 6, 14), 106);
+	skfinish::Icon(skfinish::Mark::LaserModule, x + pad, y + (height - mark) / 2, mark, RGB(255, 245, 230));
+	SurfTextAt(font, tx, line - laserRoundFont.linePx - gap / 2, RGB(255, 244, 242), text);
+	// The beam is the sight's signature, not a duplicate crosshair.
+	skfinish::Wash(tx, line + 1, textWidth, HudScalePx(2, sc), RGB(255, 68, 82), 240);
 }
 
 static void LaserRoundApplyCommand() {

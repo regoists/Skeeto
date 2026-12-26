@@ -43,7 +43,7 @@ bool SurfTryTextureSize(int id, int* w, int* h) {
     *h = images[id].h;
     return !failed;
 }
-static bool checkDigits;
+static bool checkNative;
 static int edgeSamples;
 static int left, top, rightEdge, bottom;
 void SurfDrawArc(int,int,int,float,float,int,int,int,int,int) { assert(false); }
@@ -54,7 +54,7 @@ bool SurfDrawTexturedUv(int x, int y, int r, int b, int id, float u, float v, fl
     assert(id > 0 && id <= allocations && x < r && y < b);
     const int widthPx=images[id].w, heightPx=images[id].h;
     const auto& rgba=images[id].rgba;
-    if (checkDigits) {
+    if (checkNative) {
         // Replay DrawTexturedSubRect's half-texel inset at pixel centres.
         // Each destination pixel must land at the centre of its own texel.
         assert(std::fabs((s-u)*(widthPx-1)-(r-x))<.001f);
@@ -98,15 +98,41 @@ int main() {
     assert(!Digits(0,0,24,0,L"10") && !uploads);
     held = false;
     for (int size : {8,12,14,16,17,20,21,22,24,28,32,36,38,46,47,64,94,95,128,192}) {
-        checkDigits=true;
+        checkNative=true;
         edgeSamples=0;
         assert(Digits(0,0,size,0,L"9.4") && edgeSamples>size);
         const int count=uploads;
         assert(Digits(0,0,size,0,L"0123456789:.-+/% ") && uploads==count);
-        checkDigits=false;
-        for (int i = 0; i <= int(Mark::Streak); ++i)
+        checkNative=false;
+        for (int i = 0; i <= int(Mark::LaserModule); ++i)
             assert(Icon(Mark(i),0,0,size,0));
     }
+    // The zero's middle row crosses two solid stems. Exact-size UVs
+    // alone used to leave both edges grey on non-integral stroke widths.
+    for (int h : {12,14,16,17,20,21,22,24,28,32,36,38,46}) {
+        const int tw = h <= 22 ? 128 : 256;
+        const auto& image = images[DigitTexture(h,tw)];
+        const auto tile = Glyph(0,h);
+        const BYTE* row = image.rgba.data() + 4*((tile.y+h/2)*tw+tile.x);
+        int lit = 0;
+        for (int col=0;col<tile.w;++col) {
+            const BYTE* px = row+4*col;
+            assert(px[3]<8 || px[0]<16 || px[0]>247);
+            if (px[3]>247 && px[0]>247) ++lit;
+        }
+        assert(lit>=4 && (row[4*(tile.w/2)]<16 || row[4*(tile.w/2)+3]<8));
+    }
+    for (int size : {16,22,32,48,78})
+        for (int i=0;i<=int(Stamp::Tally);++i)
+            assert(Emblem(Stamp(i),0,0,size,RGB(255,250,235)));
+    Wash(0,0,100,45,0,103);
+    draws=0;
+    Tachometer(0,0,120,10,0,0);
+    assert(draws==1);
+    Tachometer(0,0,120,10,200,0);
+    assert(draws==3 && lastWidth==60);
+    Tachometer(0,0,120,10,500,0);
+    assert(draws==5 && lastWidth==120);
     assert(LastLife(50,50,26,255));
     Ribbon(0,0,162,36,142);
     PrismFrame(0,0,162,36,188,RGB(255,0,0));
@@ -167,6 +193,23 @@ int main() {
     assert(Digits(0,0,24,0,L"10") && uploads == loaded+4 && allocations == loaded);
     g_surf = &allocations;
     assert(Digits(0,0,24,0,L"10") && uploads == loaded+5 && allocations == loaded+1);
+    checkNative=true;
+    for (int size : {24, 35, 52, 69, 104, 224, 256, 332}) {
+        const int before=uploads, start=draws;
+        assert(Stopwatch(0,0,size,0,0.f));
+        const int noon=top;
+        assert(Stopwatch(0,0,size,0,3.14159f));
+        assert(top>noon && uploads==before+1 && draws==start+4);
+    }
+    assert(allocations==loaded+3);
+    held=true;
+    assert(!Stopwatch(0,0,52,0,0.f));
+    held=false;
+    ++epoch;
+    failed=true;
+    const int before=uploads;
+    assert(!Stopwatch(0,0,52,0,0.f) && !Stopwatch(0,0,52,0,1.f));
+    assert(uploads==before+1);
     Gdiplus::GdiplusShutdown(token);
 }
 '''

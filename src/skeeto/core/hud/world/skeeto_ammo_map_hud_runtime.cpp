@@ -605,29 +605,22 @@ void UpgradeAmmoHudPaint() {
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh) || sw < 160 || sh < 120) return;
 	const int sc = HudClampScale(g_upgradeAmmoHudScale);
-	// At 50% HUD scale and 720p the nominal badge is only 9 px.
-	// The accompanying count already uses Surface's 12 px minimum.
-	const int icon = (std::max)(kSurfOwnedFontMinPx, HudScalePx(28, sc));
-	const int gap = HudScalePx(8, sc);
-	const int countGap = HudScalePx(4, sc);
+	// Keep the laser anchored when a temporary ammo upgrade runs out.
+	const int icon = (std::max)(16, HudScalePx(28, sc));
+	const int module = (std::max)(24, HudScalePx(36, sc));
+	const int gap = HudScalePx(8, sc), countGap = HudScalePx(2, sc);
 	static SurfOwnedHudFont upgradeCountFont;
-	const int countPx = HudScalePx(16, sc);
-	const unsigned long countFont = upgraded >= 0
-		? SurfAcquireOwnedHudFont(upgradeCountFont, countPx, 700, kFontFlagAntiAlias | kFontFlagDropShadow) : 0;
+	const int countPx = HudScalePx(19, sc);
 	wchar_t countBuf[8]{};
-	if (countFont) swprintf_s(countBuf, 8, L"%d", upgraded);
-	const int countH = countFont ? upgradeCountFont.px : 0;
+	if (upgraded >= 0) swprintf_s(countBuf, L"%d", upgraded);
+	const int countH = std::clamp(countPx, kSurfOwnedFontMinPx, kSurfOwnedFontMaxPx);
 	const int countW = skfinish::DigitsWidth(countH, countBuf);
-	auto groupW = [&](bool on, bool counted) {
-		return on ? icon + (counted && countW ? countGap + countW : 0) : 0;
-	};
-	int groups = 0;
-	if (inc) ++groups;
-	if (exp) ++groups;
-	if (laser) ++groups;
-	const int panelW = groupW(inc, true) + groupW(exp, true) + groupW(laser, false)
-		+ (groups > 1 ? (groups - 1) * gap : 0);
-	const int panelH = icon;
+	// Reserve two places even across 10 -> 9 so the second marker never jumps.
+	const int numberBox = countW ? (std::max)(countW, skfinish::DigitsWidth(countH, L"00")) : 0;
+	const int groupW = icon + (numberBox ? countGap + numberBox : 0);
+	const int groups = inc + exp + laser;
+	const int panelW = (laser ? module : 0) + (inc + exp) * groupW + (groups - 1) * gap;
+	const int panelH = laser ? module : icon;
 	if (!g_upgradeAmmoHudAbs) {
 		g_upgradeAmmoHudOffX = sw / 2 - panelW - HudScalePx(56, sc);
 		g_upgradeAmmoHudOffY = sh / 2 + HudScalePx(36, sc);
@@ -638,19 +631,23 @@ void UpgradeAmmoHudPaint() {
 	int x = 0, y = 0;
 	HudPlaceAbs(sw, sh, panelW, panelH, g_upgradeAmmoHudOffX, g_upgradeAmmoHudOffY, &x, &y);
 	int left = x;
-	auto upgrade = [&](skfinish::Mark mark, COLORREF ink, const wchar_t* label, bool counted) {
-		if (skfinish::Icon(mark, left, y+1, icon, RGB(6, 13, 21), 206))
-			skfinish::Icon(mark, left, y, icon, ink);
-		else if (auto font = SurfAcquireOwnedHudFont(upgradeCountFont, countPx, 700, kFontFlagAntiAlias | kFontFlagDropShadow))
-			SurfTextAt(font, left, y + (icon - upgradeCountFont.px) / 2, ink, label);
-		if (counted && countW) {
-			const int tx = left + icon + countGap, ty = y + (icon - countH) / 2;
-			if (!skfinish::Digits(tx, ty, countH, ink, countBuf))
-				SurfTextAt(countFont, tx, ty, ink, countBuf);
-		}
-		left += groupW(true, counted) + gap;
+	auto fallback = [&](int tx, int w, COLORREF ink, const wchar_t* label) {
+		const auto font = SurfAcquireOwnedHudFont(upgradeCountFont, countPx, 700, kFontFlagAntiAlias | kFontFlagOutline);
+		if (font) SurfTextAt(font, tx + (w - SurfTextWFont(font, label)) / 2,
+			y + (panelH - upgradeCountFont.linePx) / 2, ink, label);
 	};
-	if (inc) upgrade(skfinish::Mark::Fire, RGB(255, 139, 62), L"F", true);
-	if (exp) upgrade(skfinish::Mark::Burst, RGB(255, 219, 98), L"HE", true);
-	if (laser) upgrade(skfinish::Mark::Laser, RGB(255, 82, 94), L"+", false);
+	auto upgrade = [&](skfinish::Mark mark, int size, COLORREF ink, const wchar_t* label) {
+		const bool isAmmo = mark != skfinish::Mark::LaserModule;
+		if (!skfinish::Icon(mark, left, y + (panelH - size) / 2, size, ink))
+			fallback(left, size, ink, label);
+		if (isAmmo && countW) {
+			const int tx = left + icon + countGap;
+			if (!skfinish::Digits(tx, y + (panelH - countH) / 2, countH, RGB(255, 248, 227), countBuf))
+				fallback(tx, countW, ink, countBuf);
+		}
+		left += (isAmmo ? groupW : module) + gap;
+	};
+	if (laser) upgrade(skfinish::Mark::LaserModule, module, RGB(255, 245, 230), L"LS");
+	if (inc) upgrade(skfinish::Mark::Fire, icon, RGB(255, 135, 60), L"F");
+	if (exp) upgrade(skfinish::Mark::Burst, icon, RGB(255, 216, 89), L"HE");
 }

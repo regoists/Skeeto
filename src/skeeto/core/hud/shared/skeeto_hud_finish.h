@@ -7,6 +7,7 @@
 // Small screen-space materials, shared by the independent in-game HUDs.
 // All geometry is in final pixels. No state or settings are sampled here.
 namespace skfinish {
+void Wash(int x, int y, int w, int h, COLORREF ink, int alpha);
 void Plate(int x, int y, int w, int h, COLORREF accent, int alpha = 100);
 void Meter(int x, int y, int w, int h, float fraction, COLORREF color, int alpha = 255);
 // Tabular numerals with narrow punctuation. Width never initializes Surface.
@@ -14,8 +15,12 @@ void Meter(int x, int y, int w, int h, float fraction, COLORREF color, int alpha
 int DigitsWidth(int h, const wchar_t* text);
 bool Digits(int x, int y, int h, COLORREF ink, const wchar_t* text, int alpha = 255);
 
-enum class Mark { Fire, Burst, Laser, Toss, Scan, Focus, Headshot, Hourglass, Alert, Streak };
+enum class Mark { Fire, Burst, Laser, Toss, Scan, Focus, Headshot, Hourglass, Alert, Streak, LaserModule };
 bool Icon(Mark mark, int x, int y, int size, COLORREF ink, int alpha = 255);
+enum class Stamp { Special, Common, Knife, Skeet, Slash, Headshot, Tank, Witch, Day, Night, Speed, Tally };
+bool Emblem(Stamp stamp, int x, int y, int size, COLORREF ink);
+bool Stopwatch(int x, int y, int size, COLORREF ink, float angle);
+void Tachometer(int x, int y, int w, int h, int speed, COLORREF ink);
 bool LastLife(int cx, int cy, int radius, int alpha);
 void PrismFrame(int x, int y, int w, int h, int alpha, COLORREF eventColor);
 void Ribbon(int x, int y, int w, int h, int alpha);

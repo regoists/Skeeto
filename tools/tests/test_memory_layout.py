@@ -17,7 +17,8 @@ HARNESS = r'''
 struct MemoryHudRow { const wchar_t* label; wchar_t value[128]; COLORREF base,color; const wchar_t* secondLabel; wchar_t secondValue[64]; float load=-1.f; };
 static int g_memoryHudScale=100,g_memoryHudLayoutFont=14,g_memoryHudAbs=0,g_memoryHudOffX=0,g_memoryHudOffY=0,g_memoryHudAlign=0;
 struct SurfOwnedHudFont { int linePx=14; };
-static SurfOwnedHudFont memoryHudFontSlot;
+static SurfOwnedHudFont memoryHudFontSlot,memoryHudDetailFontSlot;
+static int HudSmLayoutBase(int f){return f;}
 static bool detailed=true;
 namespace UiId { enum { MemoryHudCardTitle, MemoryHudBrand }; }
 static const wchar_t* UiText(int,const wchar_t* text) { return text; }
@@ -31,7 +32,9 @@ struct Draw { int x,y; std::wstring text; }; static std::vector<Draw> draws;
 static void SurfTextAt(unsigned long,int x,int y,COLORREF,const wchar_t* text) { draws.push_back({x,y,text}); }
 static void HudFinalizePos(int*,int*,int*,int,int,int,int w,int h,int* x,int* y) { panelWidth=w;panelHeight=h;*x=*y=0; }
 namespace skfinish {
-static void Plate(int,int,int w,int h,COLORREF,int) { if(w==panelWidth&&h==panelHeight)++plates; }
+static int DigitsWidth(int,const wchar_t* text) {return SurfTextWFont(1,text);}
+static bool Digits(int,int,int,COLORREF,const wchar_t*) {return false;}
+static void Wash(int,int,int w,int h,COLORREF,int) { if(w==panelWidth&&h==panelHeight)++plates; }
 static void Meter(int x,int y,int w,int h,float fraction,COLORREF) {
  if(x==8&&w==panelWidth-16&&y>8&&y+h<panelHeight-8&&fraction==1.f)++meters;
 }
@@ -41,7 +44,7 @@ static void SurfFill(int,int,int,int) {}
 static int MemoryHudBuildRows(MemoryHudRow (&rows)[7],bool) {
  rows[0].load=available?1.f:-1.f;
  const wchar_t* labels[]={L"DC",L"锁定",L"AV",L"最大连续内存",L"实际占用",L"ENTS",L"CLR"};
- const wchar_t* values[]={L"2048/2048 MB",L"1999 MB",L"2223 MB",L"1875 MB",L"9999 MB",L"2048",L"1024 MB / 999999s"};
+ const wchar_t* values[]={L"2048/2048 MB",L"1999 MB",L"2223 MB",L"1875 MB",L"9999 MB",L"65536",L"1024 MB / 999999s"};
  for(int i=0;i<7;++i){rows[i].label=labels[i];wcscpy_s(rows[i].value,values[i]);rows[i].base=rows[i].color=RGB(1,2,3);}
  rows[1].secondLabel=L"未锁定";wcscpy_s(rows[1].secondValue,L"49 MB");
  rows[4].secondLabel=L"私有提交";wcscpy_s(rows[4].secondValue,L"9999 MB");
@@ -68,7 +71,7 @@ int main(){
    if(dc!=clr||av!=ents)return 4;
    bool adjacent=false;for(const auto& d:draws)if(d.text.find(L"1999 MB")==0)adjacent=d.x==lockedX+SurfTextWFont(1,L"锁定 ")&&d.y==lockedY;
    if(!adjacent)return 5;
-   for(const auto& d:draws)if(d.text==L"1024 MB / 999999s"||d.text==L"2048"||d.text==L"49 MB")if(d.x+SurfTextWFont(1,d.text.c_str())!=panelWidth-8)return 6;
+   for(const auto& d:draws)if(d.text==L"1024 MB / 999999s"||d.text==L"65536"||d.text==L"49 MB")if(d.x+SurfTextWFont(1,d.text.c_str())!=panelWidth-8)return 6;
   }
  }
  return 0;

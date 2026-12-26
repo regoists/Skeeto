@@ -13,6 +13,7 @@
 #include "hud/world/skeeto_director_phase_hud.h"
 #include "bus/skeeto_host.h"
 #include "shared/skeeto_runtime.h"
+#include <algorithm>
 #include <cstring>
 #include <cstdio>
 
@@ -58,7 +59,7 @@ int g_itemHudNade = 0;
 int g_itemHudKit = 0;
 int g_itemHudPills = 0;
 DWORD g_itemHudSampleAt = 0;
-bool g_optCustomDirectorHud = false;  // our 8-player intensity bars (no vanilla cvar)
+bool g_optCustomDirectorHud = false;  // player intensity meters (no vanilla cvar)
 bool g_dirHudAbs = false;
 int g_dirHudX = 0;
 int g_dirHudY = 14;
@@ -270,63 +271,97 @@ void DirectorHudPaint() {
 		for (int i = 0; i < n; ++i) cols[i] = nullptr;
 	}
 	const int sc = g_dirHudScale;
-	const int colW = HudScalePx(52, sc), face = HudScalePx(36, sc);
-	const int barH = HudScalePx(68, sc), barW = HudScalePx(16, sc);
-	const int pad = HudScalePx(10, sc), gap = HudScalePx(6, sc);
-	const int fontH = (std::max)(kSurfOwnedFontMinPx, HudScalePx(16, sc));
-	static SurfOwnedHudFont phaseSlot;
-	const auto font = HudAcquireLayoutFont(fontH, phaseSlot, 700);
+	const int face = HudScalePx(36, sc), meter = HudScalePx(9, sc);
+	const int inset = HudScalePx(2, sc), gap = HudScalePx(6, sc);
+	const int digitH = (std::max)(kSurfOwnedFontMinPx, HudScalePx(18, sc));
+	static SurfOwnedHudFont numberSlot;
+	const auto numberFont = HudAcquireLayoutFont(digitH, numberSlot, 700);
+	const int digitsW = (std::max)(skfinish::DigitsWidth(digitH, L"100"), numberFont ? SurfTextWFont(numberFont, L"100") : 0);
+	const int laneW = face + inset + meter;
+	const int cellW = (std::max)(laneW, digitsW);
+	// A large co-op party or 200% layout can exceed the screen width.
+	const int perRow = (std::max)(1, (sw - gap) / (cellW + gap));
+	const int rows = (n + perRow - 1) / perRow;
+	const int columns = (n + rows - 1) / rows;
+	const int deckW = columns * (cellW + gap) - gap;
+	const int step = (std::max)(2, HudScalePx(4, sc));
 	int tempo = 0;
 	const bool haveTempo = DirectorTempoRead(&tempo) || preview;
 	const wchar_t* mood = haveTempo ? DirectorTempoName(tempo) : nullptr;
-	const int moodW = font && mood ? SurfTextWFont(font, mood) : 0;
-	const int headerH = moodW ? fontH + pad : 0;
-	const int panelW = 2 * pad + (moodW > n * colW ? moodW : n * colW);
-	const int panelH = 2 * pad + headerH + fontH + gap + barH + gap + face;
+	const int moodW = g_dirFont && mood ? SurfTextWFont(g_dirFont, mood) : 0;
+	const int titleInset = kDirectorWaveSamples * step + 3 * gap;
+	const int titleW = moodW ? titleInset + moodW : 0;
+	// Reserve SUSTAIN_PEAK on smaller teams, so changing phase cannot move the roster.
+	const int maxTitleW = moodW ? titleInset + SurfTextWFont(g_dirFont, DirectorTempoName(1)) : 0;
+	const int titleH = moodW ? g_dirFontPx + gap : 0;
+	const int stripH = (std::max)(digitH, numberSlot.linePx) + 2 * inset;
+	const int panelW = (std::max)({deckW, maxTitleW, titleW});
+	const int deckY = titleH + (moodW ? inset * 2 : 0);
+	const int rowPitch = face + stripH + gap;
+	const int panelH = deckY + rows * rowPitch - gap;
 	int x = 0, y = 0;
 	HudFinalizePos(&g_dirHudAbs, &g_dirHudX, &g_dirHudY, 4, sw, sh, panelW, panelH, &x, &y);
-	const COLORREF accent = haveTempo ? DirectorTempoColor(tempo) : RGB(113, 213, 231);
-	skfinish::Plate(x, y, panelW, panelH, accent, 104);
 	if (moodW) {
-		const int side = (panelW - moodW) / 2;
-		SurfTextAt(font, x + side, y + pad, RGB(244, 241, 232), mood);
-		if (side > 2 * pad) {
-			const int mid = y + pad + fontH / 2;
-			SurfColor(GetRValue(accent), GetGValue(accent), GetBValue(accent), 215);
-			SurfFill(x + pad, mid, x + side - gap, mid + 1);
-			SurfFill(x + panelW - side + gap, mid, x + panelW - pad, mid + 1);
+		const int side = (panelW - titleW) / 2, left = x + side;
+		const int mid = y + titleH / 2;
+		const COLORREF phase = DirectorTempoColor(tempo);
+		skfinish::Ribbon(x, y, panelW, deckY, 108);
+		if (side >= 8 * inset) {
+			for (int i = 0; i < 4; ++i) {
+				const int a = i * side / 4, b = (i + 1) * side / 4 - inset;
+				SurfColor(GetRValue(phase), GetGValue(phase), GetBValue(phase), 48 + i * 60);
+				SurfFill(x + a, mid, x + b, mid + inset);
+				SurfFill(x + panelW - b, mid, x + panelW - a, mid + inset);
+			}
 		}
+		DirectorTempoWave(left + gap, mid, step, g_dirFontPx, tempo, 255);
+		SurfTextAt(g_dirFont, left + titleW - gap - moodW, y + gap / 2, RGB(249, 246, 233), mood);
 	}
-	const int digitY = y + pad + headerH, barY = digitY + fontH + gap;
+
+	// Each portrait and its VU meter share a baseline. Keep a full-height
+	// continuous reading; mark the same 50/85 thresholds as HudIntensityColor.
+	const int deckX = x + (panelW - deckW) / 2;
 	for (int c = 0; c < n; ++c) {
 		const TeamHudSlot* sp = cols[c];
-		const int cx = x + (panelW - n * colW) / 2 + c * colW;
-		const int barX = cx + (colW - barW) / 2;
-		const int iv = sp ? sp->intensity : preview ? 40 + c * 12 : 0;
-		int cr = 80, cg = 220, cb = 120;
+		const int iv = sp ? sp->intensity : preview ? 22 + c * 24 : 0;
+		const int cx = deckX + c % columns * (cellW + gap);
+		const int fy = y + deckY + (c / columns) * rowPitch, baseline = fy + face;
+		const int fx = cx + (cellW - laneW) / 2;
+		const int bx = fx + face + inset;
+		int cr, cg, cb;
 		HudIntensityColor(iv, &cr, &cg, &cb);
-		const int h = iv <= 0 ? 0 : iv >= 100 ? barH : iv * barH / 100;
-		SurfColor(5, 13, 24, 182);
-		SurfFill(barX, barY, barX + barW, barY + barH);
-		if (h > 0) {
-			const int fillY = barY + barH - h;
-			SurfColor(cr, cg, cb, 202);
-			SurfFill(barX, fillY, barX + barW, barY + barH);
-			SurfColor(250, 255, 252, 190);
-			SurfFill(barX, fillY, barX + barW, fillY + 1);
+		const COLORREF ink = RGB(cr, cg, cb);
+		if (c % columns == 0) {
+			const int rowW = (std::min)(columns, n - c) * (cellW + gap) - gap;
+			skfinish::Ribbon(deckX, baseline, rowW, stripH, 154);
 		}
-		const int y50 = barY + barH / 2, y85 = barY + barH * 15 / 100;
-		SurfColor(194, 218, 236, 154);
-		SurfFill(barX - gap, y50, barX - 1, y50 + 1);
-		SurfColor(255, 161, 103, 218);
-		SurfFill(barX - gap, y85, barX - 1, y85 + 1);
+		SurfColor(6, 13, 23, 162);
+		SurfFill(bx, fy, bx + meter, baseline);
+		if (iv > 0) {
+			const int top = baseline - (std::max)(1, (iv * face + 50) / 100);
+			SurfColor(cr, cg, cb, 240);
+			SurfFill(bx, top, bx + meter, baseline);
+			SurfColor(255, 255, 255, 159);
+			SurfFill(bx, top, bx + meter, top + 1);
+		}
+		const int mid = baseline - face / 2, high = baseline - (face * 85 + 50) / 100;
+		if (face >= 28) {
+			SurfColor(4, 14, 21, 124);
+			for (int notch = 1; notch <= 4; ++notch) {
+				const int yTick = fy + face * notch / 5;
+				SurfFill(bx, yTick, bx + meter, yTick + 1);
+			}
+		}
+		SurfColor(205, 233, 247, 202);
+		SurfFill(bx + meter / 2, mid, bx + meter, mid + 1);
+		SurfColor(255, 149, 94, 224);
+		SurfFill(bx + meter / 2, high, bx + meter, high + 1);
 		wchar_t value[12]{};
 		swprintf_s(value, L"%d", iv);
-		const COLORREF ink = RGB(cr, cg, cb);
-		if (!skfinish::Digits(cx + (colW - skfinish::DigitsWidth(fontH, value)) / 2, digitY, fontH, ink, value) && font)
-			SurfTextAt(font, cx + (colW - SurfTextWFont(font, value)) / 2, digitY, ink, value);
-		const int fx = cx + (colW - face) / 2;
-		const int fy = barY + barH + gap;
+		const int digitX = cx + (cellW - skfinish::DigitsWidth(digitH, value)) / 2;
+		if (!skfinish::Digits(digitX, baseline + (stripH - digitH) / 2, digitH, ink, value) && numberFont)
+			SurfTextAt(numberFont, cx + (cellW - SurfTextWFont(numberFont, value)) / 2,
+				baseline + (stripH - numberSlot.linePx) / 2, ink, value);
 		const bool present = sp && sp->present;
 		const bool dead = present && sp->dead;
 		const int idFace = TeamHudBindPlayerFace(present ? sp->steamAccount : 0,

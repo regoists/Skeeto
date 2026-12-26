@@ -14,8 +14,11 @@ For a new visual identity, try different ways to group health, ammo, equipment a
 | DEAD PRINT | A roster along the top, health and ammo flanking a moth, equipment fanned into a hand | An illustration can separate readings. The lift of a selected card makes the active slot legible even without color. |
 | ORBIT | Paired health arcs overhead, ammo dial at lower left, teammates down the right | A changing arc gives a quick estimate. The number inside gives precision. Both should report the same state. |
 | KOI | A ripple at the upper left, an equipment scroll on the right and a low horizontal roster | Keep a clear space for temporary messages above the actual roster, including when the player hides it. |
+| VESPER | Two wings grow outward from a central health reading | Crop each health segment in physical pixels before mirroring. Both wings should advance equally even at fractional scale. |
+| SODA | A mascot and hearts at top left, keycaps along the bottom | Let the roster wrap from one row to two. Place the announcement above the current rows and return it to the lower edge when the roster disappears. |
+| RELAY | Two scopes and five switches share a console | A bright moving crop over a dim, fixed ECG trace suggests a live instrument. Wrap the tail across the seam and keep the reading still. |
 
-These examples explain choices. A future suite can use a different structure, medium or rendering path. When drawing on a commercial game, identify a specific problem its UI solves and adapt that principle to Skeeto's combat pace, roster sizes and display constraints.
+Borrow a solution to a specific reading problem. A future suite can use a different structure, medium or rendering path.
 
 ## Give related components different jobs
 
@@ -35,7 +38,8 @@ For motion, compare first visible, settled, last visible and expired frames at a
 - **Choose a recognizable element.** A gauge, illustration, type treatment or distinctive use of empty space can carry the theme. Echo it selectively in secondary details. Check whether a repeated effect around every portrait pulls attention away from the one teammate who needs help.
 - **Judge the quiet and urgent versions together.** Compare full health and a full magazine with recent damage, low ammo and a teammate being revived. Keep the live value immediate. Let a short trail show only the loss. Give urgency a second cue such as a shorter arc, a changed outline or a status label. Check the return to calm after healing or reloading.
 - **Refine at play size.** If the layout works, first try adjusting type weight, spacing, silhouette and contrast. For a glowing health rail, dim the halo and check that the fill edge, temporary segment and remaining track still read against both sky and shadow. Give the active item a clear shape or position even when the icon is missing.
-- **Stress the same composition.** Try a sparse loadout and a crowded roster with long names, a minimap and a kill feed. Reserve space for persistent information before placing transient notices. Check the real gaps between numbers, status text and icons when values cross from two digits to three.
+- **Make crowding reversible.** `PaintFrame` calls `squad` first even with zero teammates. Establish shared positions there before any early return. VESPER uses `widgets::corners` to convert the minimap bounds to layout units. When even the tightest roster cannot fit, the whole chapter block moves above the feed. Shrink the map again and check that both groups reclaim the gap.
+- **Avoid dark seams on bright maps.** Draw one backdrop for the visible group. RELAY sizes its header by enabled rows so a wrapped title leaves the outer edges still. For stacked readouts, `widgets::cornerShade` paints once on the first visible line. Toggle each row alone, together and off, then check the death camera without personal vitals.
 
 ## Choose a medium for each element
 
@@ -46,14 +50,13 @@ For motion, compare first visible, settled, last visible and expired frames at a
 | Names, translated text and workshop titles | Keep text live. Measure with the actual font and available pixels. | Reflow or page long titles without splitting surrogate pairs. Invalidate cached breaks on text, font or width changes. |
 | Moving fills, glints or damage trails | Animate a crop, tint, opacity or position over cached art. Reserve a changing pixel buffer for effects that need it. | Check empty, partial and full states, interruption, identity change and reset. Bound upload and draw costs. |
 
-Pick techniques independently. For example, a hand-painted suite could use illustrated plates, live names and cropped masks without adopting SIGNAL's digit face or its layout.
+## Using the shared suite atlas
 
-## When using the SIGNAL Surface path
-
-Read `src/skeeto/core/hud/suites/<name>/` for one suite's layout and art, and `hud/suites/common/` for the shared atlas, drawing and paint order. A suite change belongs in its own directory; see [adding a suite](../../../../src/skeeto/core/DOMAIN_LAYOUT.md#hud-suites). Surface submits the finished regions. The shapes can come from paths, pixel coverage functions or authored textures.
+Keep a suite's layout and art in `src/skeeto/core/hud/suites/<name>/`. See [adding a suite](../../../../src/skeeto/core/DOMAIN_LAYOUT.md#hud-suites) and `hud/suites/common/` for the shared atlas, drawing and paint order. Standalone HUD readouts have a separate renderer in `hud/shared/skeeto_hud_finish.cpp`.
 
 - **Crisp edges.** In this procedural path, point sampling can undo the benefits of a high-resolution source. Derive physical sizes from the viewport, pack sharp assets at those sizes with gutters and draw them 1:1. Stretch soft gradients separately. In `blit`, the half-texel correction belongs to this UV mapping. Check another renderer's sampling before carrying it over. Round the crop and screen displacement together as in `stamp`.
-- **Mask quality.** `Figures` reuses a supersampled tile and averages alpha into the final size. `Finishes` computes edge coverage directly. White RGB beneath transparent pixels keeps tintable masks clean. For overlapping antialiased solids, source-over avoids seams from replacing an opaque pixel with partial alpha. Use source-copy for transparent cutouts and restore the next pass's compositing mode. Check channel order when adding full color to a grayscale path.
+- **Mask quality.** `Figures` averages supersampled alpha. `Finishes` computes coverage directly. Keep white RGB even under transparent pixels in tintable masks. Use source-over for overlapping solids and source-copy for transparent cutouts.
+- **Full-color stamps.** In `skeeto_suite_plates.h`, `Plate::at` fits and clips each drawing to its own atlas region and restores source-over. `plates::pigment` already accounts for GDI+ writing BGRA into the RGBA buffer. Check a saturated red and blue detail together for swapped channels or bleed into adjacent stamps.
 - **Resource lifetime.** Follow `Pack`, `Bake`, `Upload` and `Acquire`. The shared atlas depends on the active suite, Surface identity, UI epoch and scale. Texture IDs cannot grow after upload, so each storage size has its own ID. Switch suites at the same resolution to catch stale regions. After adding art, sweep the supported scales. Rounding can break packing between common resolutions. Measure rebuilds separately from steady drawing.
 - **Shared artwork.** Trace each stamp to all consumers before redesigning it. An infection counter and a kill announcement may need different silhouettes even when both refer to Witch. Preserve unrelated portraits, thresholds and animation.
 
@@ -71,6 +74,6 @@ For optional components, follow `HudSuitePartEnabled` in `settings/skeeto_hud_ga
 ## Check the preview against the renderer
 
 1. **Match the reported state.** Recreate the relevant names, health split, inventory, scale and optional panels. If a screenshot shows colored numbers and black bars, inspect the shared bar textures before changing the palette.
-2. **Inspect the upload.** [The recording Surface test](../../../../tools/tests/test_hud_suites.py) exercises layout, suite switches and atlas pixels. `python tools/tests/test_hud_suite_draws.py` compares every suite's draw stream with a golden; `--update` accepts only an intended visual change. For a white tint mask, verify nonempty coverage and white RGB on visible texels, including antialiased edges. ORBIT once wrote only alpha into transparent black pixels. Alpha and geometry tests passed even though every tinted bar stayed black.
+2. **Separate geometry from color.** [The recording Surface test](../../../../tools/tests/test_hud_suites.py) checks layout, switches and selected atlas pixels. An unchanged draw stream can still render black bars if a white mask contains only alpha over black RGB. Check visible texels including antialiased edges. Use `python tools/tests/test_hud_suite_draws.py --capture DIR` before and after on the same machine to compare calls and atlas hashes. The golden covers calls, while font and GDI+ differences can affect atlas hashes. Use `--update` only after reviewing intended changes and checking unaffected suites.
 3. **Replay the actual blend.** Multiply uploaded RGB by the draw tint and combine texture alpha with draw opacity. Replacing RGB with a flat preview color hides the black-mask failure. Preserve crop, mirroring, sampling and draw order. Inspect at 1:1 on light and dark backgrounds. Label mock scenes, substitute fonts, portraits and icons.
 4. **Report what was verified.** Run `python tools/tests/test_hud_suites.py` and `test_hud_suite_draws.py` for suite rendering, `python tools/tests/test_temp_health.py` for health semantics and `python tools/tests/test_hud_settings_roundtrip.py` for persistence as relevant. Distinguish a concept, an offline replay and an in-game capture. Only live observation can establish readability in motion and interference with other active HUDs.
