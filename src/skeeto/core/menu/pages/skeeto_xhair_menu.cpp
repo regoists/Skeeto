@@ -1,6 +1,5 @@
 #include "menu/pages/skeeto_xhair_menu.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
-#include "view/skeeto_xhair_texture.h"
 #include "view/skeeto_xhair_engine.h"
 #include "clientux/system/skeeto_force_cvars.h"
 
@@ -136,42 +135,29 @@ static void MenuAdjustTextureCrosshair(int dir) {
 	if (!item) return;
 	const int step = dir < 0 ? -1 : 1;
 	switch (item->action) {
-	case TextureCrosshairMenuAction::CycleMaterial: {
-		TexXhairRememberCurrent();
-		TexXhairRefreshList();
-		if (g_texXhairCount <= 0) {
-			Log("menu: xhairTex no materials (drop vmt into materials/skeeto/xhair/)");
+	case TextureCrosshairMenuAction::CycleGroup:
+	case TextureCrosshairMenuAction::CycleMaterial:
+		if (!TexXhairCycle(item->action == TextureCrosshairMenuAction::CycleGroup, step)) {
 			EngClientCmd("play buttons/button10");
 			return;
 		}
-		int idx = TexXhairIndexOf(g_xhairSettings.textureMaterial);
-		if (idx < 0) idx = 0;
-		else idx = (idx + (step < 0 ? g_texXhairCount - 1 : 1)) % g_texXhairCount;
-		strncpy(g_xhairSettings.textureMaterial, g_texXhairList[idx], sizeof(g_xhairSettings.textureMaterial) - 1);
-		g_xhairSettings.textureMaterial[sizeof(g_xhairSettings.textureMaterial) - 1] = 0;
-		TexXhairForgetBinding();
-		TexXhairApplyCurrentOrDefault();
-		ClampXhair();
-		SaveSettings();
-		Log("menu: xhairTexMat=%s (%d/%d) size=%d full=%d", g_xhairSettings.textureMaterial, idx + 1, g_texXhairCount,
+		Log("menu: xhairTexMat=%s size=%d full=%d", g_xhairSettings.textureMaterial,
 			g_xhairSettings.textureSize, g_xhairSettings.textureFullscreen ? 1 : 0);
-		EngClientCmd("play buttons/button14");
-		return;
-	}
+		break;
 	case TextureCrosshairMenuAction::CycleSize: {
 		if (g_xhairSettings.textureFullscreen) return;
 		const int next = ClampAdd(g_xhairSettings.textureSize, step * kTexXhairSizeStep, kTexXhairSizeMin, kTexXhairSizeMax);
 		if (next == g_xhairSettings.textureSize) return;
 		g_xhairSettings.textureSize = next;
-		ClampXhair();
-		SaveSettings();
 		Log("menu: xhairTexSize=%d", g_xhairSettings.textureSize);
-		EngClientCmd("play buttons/button14");
-		return;
+		break;
 	}
 	default:
 		return;
 	}
+	ClampXhair();
+	SaveSettings();
+	EngClientCmd("play buttons/button14");
 }
 
 static void MenuAdjustThirdPersonCrosshair(int dir) {
@@ -243,6 +229,7 @@ bool XhairMenuKey(int digit) {
 		return true;
 	case CrosshairHubMenuAction::OpenTexture:
 		MenuNavigate(kMenuPageTextureCrosshair);
+		TexXhairRefreshList();
 		EngClientCmd("play buttons/button14");
 		return true;
 	case CrosshairHubMenuAction::OpenThirdPerson:
@@ -350,6 +337,7 @@ bool XhairMenuKey(int digit) {
 			g_xhairSettings.textureMaterial[0] ? g_xhairSettings.textureMaterial : "-", g_xhairSettings.textureSize);
 		EngClientCmd("play buttons/button14");
 		return true;
+	case TextureCrosshairMenuAction::CycleGroup:
 	case TextureCrosshairMenuAction::CycleMaterial:
 		return MenuSelectChoice(digit);
 	case TextureCrosshairMenuAction::ToggleFullScreen:

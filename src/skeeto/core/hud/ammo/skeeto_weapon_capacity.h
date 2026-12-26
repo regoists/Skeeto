@@ -10,6 +10,7 @@ void WeaponCapacityResolve();
 void WeaponCapacityReset();
 void WeaponCapacityPump(bool wanted);
 void WeaponCapacityStop();
+bool WeaponDualPistols(int index);
 int WeaponClipCapacity(void* weapon, int kind, bool display = false);
 int WepClipCapResolve(int index, int kind = 0);
 inline COLORREF AmmoHudClipColor(int clip, int maxClip, COLORREF healthy = RGB(72, 210, 88)) {

@@ -4,11 +4,11 @@
 #include "clientux/system/skeeto_no_corpse.h"
 #include "bus/skeeto_proxy_bridge.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
-#include "shared/skeeto_tex_xhair.h"
 #include "shared/skeeto_ui_text.h"
 #include "skeeto_version.generated.h"
 #include "view/skeeto_xhair_palette.h"
 #include "view/skeeto_xhair_style.h"
+#include "view/skeeto_xhair_texture.h"
 #if !defined(SKEETO_CLIENT_RUNTIME_MENU_IDS)
 #include "menu/shell/skeeto_menu_pages.h"
 #endif
@@ -51,11 +51,14 @@ static constexpr RingCrosshairMenuItem kRingCrosshairMenuItems[] = {
 	{RingCrosshairMenuAction::CycleColor}, {RingCrosshairMenuAction::CycleMode},
 	{RingCrosshairMenuAction::CycleAlpha}, {RingCrosshairMenuAction::ToggleGunDebugSpread},
 };
-enum class TextureCrosshairMenuAction : unsigned char { Toggle, CycleMaterial, ToggleFullScreen, CycleSize };
-struct TextureCrosshairMenuItem { TextureCrosshairMenuAction action; };
+enum class TextureCrosshairMenuAction : unsigned char { Toggle, CycleGroup, CycleMaterial, CycleSize, ToggleFullScreen };
+struct TextureCrosshairMenuItem { UiId id; const wchar_t* text; TextureCrosshairMenuAction action; };
 static constexpr TextureCrosshairMenuItem kTextureCrosshairMenuItems[] = {
-	{TextureCrosshairMenuAction::Toggle}, {TextureCrosshairMenuAction::CycleMaterial},
-	{TextureCrosshairMenuAction::ToggleFullScreen}, {TextureCrosshairMenuAction::CycleSize},
+	{UiId::Text_ff458f9b, L"[1] 贴图准星 %s", TextureCrosshairMenuAction::Toggle},
+	{UiId::XhairTexGroup, L"[2] 分类 【%s】", TextureCrosshairMenuAction::CycleGroup},
+	{UiId::Text_d6fc9a3e, L"[3] 样式 【%s】", TextureCrosshairMenuAction::CycleMaterial},
+	{UiId::Text_8e0efa9b, L"[4] 大小 【%d px】", TextureCrosshairMenuAction::CycleSize},
+	{UiId::Text_90ff8d18, L"[5] 铺满屏幕 %s", TextureCrosshairMenuAction::ToggleFullScreen},
 };
 enum class XhairTpMenuAction : unsigned char { Toggle, CycleStyle, CycleColor, CycleSize };
 struct XhairTpMenuItem { UiId id; const wchar_t* text; XhairTpMenuAction action; };
@@ -300,68 +303,77 @@ footerNav();
 
 }
 
+inline const wchar_t* XhairTextureGroupName(TexXhairGroup group) {
+	switch (group) {
+	case TexXhairGroup::Presets: return UiText(UiId::XhairTexPresets, L"原有预设");
+	case TexXhairGroup::Bo6: return L"BO6";
+	case TexXhairGroup::Bo7: return L"BO7";
+	case TexXhairGroup::Custom: return UiText(UiId::XhairTexCustom, L"工坊及自定义");
+	}
+	return UiText(UiId::NoSelection, L"未选择");
+}
+
 template <class Line, class Rule, class Footer, class OnOff, class Col>
 void XhairTextureMenuPaint(Line line, Rule rule, Footer footerNav,
 	COLORREF cTitle, COLORREF cText, COLORREF cHint, COLORREF cMuted, COLORREF cAdjust,
 	OnOff onoff, Col col) {
 	if (g_menuPage != kMenuPageTextureCrosshair) return;
 	wchar_t buf[192]{};
-swprintf_s(buf, 192, UiText(UiId::Text_0ab934ba, L"贴图准星  v%s"), SKEETO_VERSION_W);
-line(10, cTitle, buf);
-rule();
-int y = 48;
-const int lh = MenuDesignLineH();
-y = SurfWrapDesign(y, cHint, UiText(UiId::Text_266fd4b0, L"    与工坊现有所有准星mod都兼容，也可自行DIY新增"), MenuHintGap());
-for (int i = MenuRowBegin(kTextureCrosshairMenuItems, g_menuSub); i < MenuRowEnd(kTextureCrosshairMenuItems, g_menuSub); ++i) {
-	const int digit = MenuRowDigit(i);
-	MenuRowStyle rowColor = cText;
-	switch (kTextureCrosshairMenuItems[i].action) {
-	case TextureCrosshairMenuAction::Toggle:
-		swprintf_s(buf, 192, UiText(UiId::Text_ff458f9b, L"[1] 贴图准星 %s"), onoff(g_xhairSettings.textureEnabled));
-		rowColor = col(g_xhairSettings.textureEnabled);
-		break;
-	case TextureCrosshairMenuAction::CycleMaterial: {
-		wchar_t matW[64]{};
-		const char* m = g_xhairSettings.textureMaterial;
-		const char* slash = strrchr(m, '/');
-		MultiByteToWideChar(CP_UTF8, 0, slash ? slash + 1 : m, -1, matW, 64);
-		if (!m[0]) wcsncpy_s(matW, UiText(UiId::NoSelection, L"(未选)"), _TRUNCATE);
-		swprintf_s(buf, 192, UiText(UiId::Text_77999777, L"[2] 材质 【%s】"), matW);
-		rowColor = cAdjust;
-		break;
-	}
-	case TextureCrosshairMenuAction::ToggleFullScreen:
-		swprintf_s(buf, 192, UiText(UiId::Text_90ff8d18, L"[3] 铺满屏幕 %s"), onoff(g_xhairSettings.textureFullscreen));
-		rowColor = g_xhairSettings.textureEnabled ? col(g_xhairSettings.textureFullscreen) : cMuted;
-		break;
-	case TextureCrosshairMenuAction::CycleSize:
-		if (g_xhairSettings.textureFullscreen)
-			swprintf_s(buf, 192, UiText(UiId::Text_f80f9008, L"[4] 大小 【全屏时无效】"));
-		else
-			swprintf_s(buf, 192, UiText(UiId::Text_8e0efa9b, L"[4] 大小 【%d】"), g_xhairSettings.textureSize);
-		rowColor = g_xhairSettings.textureFullscreen ? cMuted : cAdjust;
-		break;
-	default:
-		buf[0] = L'\0';
-		rowColor = cMuted;
-		break;
-	}
-	{
-		const TextureCrosshairMenuAction texAction = kTextureCrosshairMenuItems[i].action;
-		const bool texAdjust = texAction == TextureCrosshairMenuAction::CycleMaterial
-			|| (texAction == TextureCrosshairMenuAction::CycleSize && !g_xhairSettings.textureFullscreen);
-		if (texAdjust) {
+	swprintf_s(buf, _countof(buf), UiText(UiId::Text_0ab934ba, L"贴图准星  v%s"), SKEETO_VERSION_W);
+	line(10, cTitle, buf);
+	rule();
+	const auto current = TexXhairCurrentSelection();
+	const auto* none = UiText(UiId::NoSelection, L"未选择");
+	int y = SurfWrapDesign(48, cHint, UiText(UiId::Text_266fd4b0,
+		L"    开启后切换分类或样式即可预览。每款准星单独记住大小和铺满设置。"), MenuHintGap());
+	const int lh = MenuDesignLineH();
+	for (int i = MenuRowBegin(kTextureCrosshairMenuItems, g_menuSub); i < MenuRowEnd(kTextureCrosshairMenuItems, g_menuSub); ++i) {
+		const int digit = MenuRowDigit(i);
+		const auto& item = kTextureCrosshairMenuItems[i];
+		const auto* format = UiText(item.id, item.text);
+		MenuRowStyle rowColor = cText;
+		switch (item.action) {
+		case TextureCrosshairMenuAction::Toggle:
+			swprintf_s(buf, _countof(buf), format, onoff(g_xhairSettings.textureEnabled));
+			rowColor = col(g_xhairSettings.textureEnabled);
+			break;
+		case TextureCrosshairMenuAction::CycleGroup:
+			swprintf_s(buf, _countof(buf), format, current.name || current.count ? XhairTextureGroupName(current.group) : none);
 			rowColor = MenuChoiceLabel(buf, _countof(buf), digit, cAdjust);
+			break;
+		case TextureCrosshairMenuAction::CycleMaterial: {
+			wchar_t name[80]{}, style[96]{};
+			if (current.name)
+				MultiByteToWideChar(CP_UTF8, 0, current.name, -1, name, _countof(name));
+			if (current.index >= 0)
+				swprintf_s(style, _countof(style), L"%d/%d  %s", current.index + 1, current.count, name);
+			swprintf_s(buf, _countof(buf), format, style[0] ? style : name[0] ? name : none);
+			rowColor = MenuChoiceLabel(buf, _countof(buf), digit, cAdjust);
+			break;
 		}
+		case TextureCrosshairMenuAction::CycleSize:
+			if (g_xhairSettings.textureFullscreen) {
+				wcsncpy_s(buf, UiText(UiId::Text_f80f9008, L"[4] 大小 【全屏时无效】"), _TRUNCATE);
+				rowColor = cMuted;
+			} else {
+				swprintf_s(buf, _countof(buf), format, g_xhairSettings.textureSize);
+				rowColor = MenuChoiceLabel(buf, _countof(buf), digit, cAdjust);
+			}
+			break;
+		case TextureCrosshairMenuAction::ToggleFullScreen:
+			swprintf_s(buf, _countof(buf), format, onoff(g_xhairSettings.textureFullscreen));
+			rowColor = g_xhairSettings.textureEnabled ? col(g_xhairSettings.textureFullscreen) : cMuted;
+			break;
+		default:
+			continue;
+		}
+		MenuRenumberItem(buf, _countof(buf), digit);
+		line(y, rowColor, buf);
+		y += lh + 4;
 	}
-	MenuRenumberItem(buf, _countof(buf), digit);
-	line(y, rowColor, buf);
-	y += lh + 4;
-}
-y = SurfWrapDesign(y, cMuted,
-	UiText(UiId::Text_eda9d43f, L"    不依赖HUD的res文件，只需要把vmt/vtf放到 materials/skeeto/xhair/（松散或 VPK 均可）。同时开静态准星时，静态会画在贴图上面。"), MenuHintGap());
-footerNav();
-
+	SurfWrapDesign(y, cMuted, UiText(UiId::Text_eda9d43f,
+		L"    自定义 VMT/VTF 放入 materials/skeeto/xhair/，支持松散文件或 VPK。其他准星可与贴图叠加。"), MenuHintGap());
+	footerNav();
 }
 
 template <class Line, class Rule, class Footer, class OnOff, class Col>

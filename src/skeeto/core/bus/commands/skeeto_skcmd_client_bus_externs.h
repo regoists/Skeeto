@@ -22,11 +22,6 @@ extern bool g_interactScanArm;
 extern bool g_optLocalCharChange;
 
 void ClientUxAcidOutlineClear();
-struct XhairSettings { bool hideAll; };
-extern XhairSettings g_xhairSettings;
-void XhairNotifyChanged();
-void XhairTick();
-void ClientUxAcidOutlineClear();
 void LocalPlaySetCharChangeEnabled(bool on, const char* reason);
 int LocalPlayCharacterFromToken(const char* token);
 void LocalPlayQueueCharacter(int character);

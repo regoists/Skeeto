@@ -102,6 +102,16 @@ static DWORD feedAge=0;
 static bool feedHeadshot=true, feedLocal=true, feedInfected=true;
 static int scriptedWeapon=TW_M16;
 static int mapX, mapY, mapSize;
+static bool paired;
+
+bool FsReadGAME(const char*,char**,int*,unsigned int) { return false; }
+bool WeaponDualPistols(int index) { Rec("dual %d %d",index,int(paired)); return paired; }
+int CvarGetIntRange(const char* name,int,int,int value) { Rec("cvar %s",name); return value; }
+int SurfHudMat(const char* name) {
+    Rec("material %s",name);
+    return !strcmp(name,"skeeto/hud/tactical") ? 320 : -1;
+}
+bool SurfHudMatSize(int id,int* w,int* h) { *w=*h=1024; return id==320; }
 
 bool XhairSuiteActive() { return sight; }
 bool HudLayoutSubPage() { return preview; }
@@ -244,6 +254,23 @@ static void States(HudSuite suite) {
     TeamHudSlot& me=g_teamHudLocal;
     Reset(); Defaults(suite); g_hudSuite=suite;
     Step("base");
+    if (suite==HudSuite::Mw4 || suite==HudSuite::Bf6) {
+        // The two 480-high designs keep their roster and loadout when
+        // every optional instrument is off. Replay an interrupted switch.
+        HudSuiteMask(suite)=0;
+        HudSuiteSiCountFlag(suite)=HudSuiteMissionFlag(suite)=false;
+        me.clip=clipValue=50; me.sideClip=15; reserveValue=360;
+        Step("roster and gear");
+        active=6; clipValue=14; Step("sidearm");
+        g_clock+=44; Step("half selected");
+        active=8; Step("interrupt with kit");
+        g_clock+=140; Step("kit selected");
+        paired=true; active=6; clipValue=30; Step("dual pistols");
+        paired=false; me.wep=TW_None; me.priWepIdx=0; me.clip=15; clipValue=15;
+        Step("pistol without primary");
+        active=5; clipValue=150; reserveValue=9999;
+        Player(me,0); Defaults(suite);
+    }
     for (active=5;active<=10;++active) Step("slot");
     active=0; Step("no active weapon"); active=5;
     // Magazine, reserve, speed and the empty pulse.
@@ -356,8 +383,8 @@ static void States(HudSuite suite) {
 }
 
 static const HudSuite kSuites[]={HudSuite::Signal,HudSuite::DeadPrint,HudSuite::Orbit,HudSuite::Koi,
-    HudSuite::Vesper,HudSuite::Soda,HudSuite::Relay};
-static const char* kNames[]={"signal","dead_print","orbit","koi","vesper","soda","relay"};
+    HudSuite::Vesper,HudSuite::Soda,HudSuite::Relay,HudSuite::Mw4,HudSuite::Bf6};
+static const char* kNames[]={"signal","dead_print","orbit","koi","vesper","soda","relay","mw4","bf6"};
 static_assert(_countof(kSuites)==_countof(kNames) && _countof(kSuites)+1==int(HudSuite::Count));
 
 int main(int argc,char** argv) {
@@ -412,7 +439,8 @@ int main(int argc,char** argv) {
         });
     };
     series(0,4,"switching");
-    series(4,_countof(kSuites),"switching_all");
+    series(4,7,"switching_all");
+    series(7,_countof(kSuites),"switching_tactical");
     Gdiplus::GdiplusShutdown(token);
     if (!capture.empty()) {
         FILE* f=nullptr;

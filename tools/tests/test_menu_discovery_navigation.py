@@ -39,6 +39,8 @@ int RadarMenuSettingIndex(int,int sub,int){return sub*9;}
 int ViewModelMenuPageSelection(int sub){return sub;}
 void ViewModelMenuSyncSubPage(int){}
 void CareerArchiveRefresh(){++refresh;}
+int xhairRefreshes=0;
+void TexXhairRefreshList(){++xhairRefreshes;}
 int MenuDesignLineH(){return g_uiFont+4;}
 int MenuFooterReserve(){return MenuDesignLineH()+24;}
 int MenuTextDesignW(const wchar_t* s){++measurements;return int(wcslen(s))*9;}
@@ -87,6 +89,16 @@ int main(){
  Select(mirror);assert(g_menuPage==kMenuPageViewModel&&g_menuSub==0);
  assert(actions==0&&wcsstr(MenuDiscoveryHeading(L"title"),L"[2]"));
  MenuProcessKey(0);assert(g_menuPage==kMenuPageSearch&&!wcscmp(g_menuSearch.query,L"viewmodel 镜像"));
+ // Opening a category from search must populate it without changing the active texture.
+ MenuSearchIndex crosshairSearch(kMenuDiscoveryEntries);
+ for(const auto* query:{L"BO6",L"BO7"}){
+  crosshairSearch.Search(query);
+  assert(crosshairSearch.count && crosshairSearch.results[0].index==Find(L"分类",kMenuPageTextureCrosshair));
+  Select(crosshairSearch.results[0].index);
+  assert(g_menuPage==kMenuPageTextureCrosshair&&actions==0);
+  MenuProcessKey(0);assert(g_menuPage==kMenuPageSearch);
+ }
+ assert(xhairRefreshes==2);
  // Reordered feedback rows still use their visible digits when located from search.
  Select(Find(L"命中头部反馈",kMenuPageHitFeedback));
  assert(g_menuPage==kMenuPageHitFeedback&&g_menuSub==1&&actions==0&&wcsstr(MenuDiscoveryHeading(L"title"),L"[9]"));

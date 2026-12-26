@@ -39,6 +39,7 @@ void HudSuitesReset() {
 }
 
 bool HudSuitesBegin() {
+	const bool continuing = presented && ui.suite && ui.suite->id == g_hudSuite;
 	presented = false;
 	const Suite* suite = FindSuite(g_hudSuite);
 	if (!suite || !HudSuitesWanted() || IdleSwapHudQuietActive() || failedEpoch[int(suite->id)] == SurfUiFontEpoch()) return false;
@@ -72,8 +73,11 @@ bool HudSuitesBegin() {
 	if (ui.w<suite->minWidth || ui.h<suite->minHeight) return false;
 	ui.now = SkeetoAnimationMs();
 	ui.suite = suite;
+	if (suite->prepare && !suite->prepare(continuing)) return false;
 	colors = suite->palette;
-	ui.atlas = Acquire(ui.scale,suite->art(),HudSuitePartEnabled(HudPartReticle));
+	// Right-anchored equipment is snapped to the final canvas before baking.
+	const hud_suite::Size canvas = suite->prepare ? hud_suite::Size{ui.w,ui.h} : hud_suite::Size{};
+	ui.atlas = Acquire(ui.scale,suite->art(),HudSuitePartEnabled(HudPartReticle),canvas);
 	if (!ui.atlas) return false;
 	constexpr int flags = kFontFlagAntiAlias | kFontFlagDropShadow;
 	const int italic = suite->italicHeadlines ? flags | 0x001 : flags; // vgui::ISurface::FONTFLAG_ITALIC

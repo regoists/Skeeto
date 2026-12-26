@@ -208,6 +208,10 @@ int main() {
     Write(path, "");
     Load(path);
     assert(!TankRockPathEnabled());
+    for (auto suite : {HudSuite::Mw4, HudSuite::Bf6}) {
+        assert(HudSuiteMask(suite)==(1<<HudPartVoice));
+        assert(!HudSuiteSiCountFlag(suite) && !HudSuiteMissionFlag(suite));
+    }
     assert(!g_memoryHudTexture && !g_elimTexture);
     assert(!g_speedTexture && !g_timerTexture);
     Write(path, "memory_hud_texture=1\r\nelim_texture=1\r\nspeed_texture=1\r\ntimer_texture=1\r\n");
@@ -259,7 +263,7 @@ int main() {
     // A suite can be configured while another is active. Each flag must survive
     // reload without changing another suite or the separate SIGNAL announcement.
     const HudSuite suites[]={HudSuite::Signal,HudSuite::DeadPrint,HudSuite::Orbit,HudSuite::Koi,
-        HudSuite::Vesper,HudSuite::Soda,HudSuite::Relay};
+        HudSuite::Vesper,HudSuite::Soda,HudSuite::Relay,HudSuite::Mw4,HudSuite::Bf6};
     static_assert(_countof(suites)+1==int(HudSuite::Count));
     constexpr int separate=(1<<HudPartSelfOnly)|(1<<HudPartReticle)|(1<<HudPartVoice);
     for (auto suite : suites) HudSuiteMask(suite) &= kHudSuitePartsAll;

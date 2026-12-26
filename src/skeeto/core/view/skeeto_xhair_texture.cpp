@@ -9,6 +9,7 @@
 #include "bus/skeeto_host.h"
 #include "platform/skeeto_game_files.h"
 #include "shared/skeeto_runtime.h"
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 
@@ -34,6 +35,44 @@ static int g_texXhairCreateFailures = 0;
 
 static constexpr int kTexXhairRecoveryMax = 4;
 static constexpr int kTexXhairCreateFailureMax = 6;
+
+// Pointers are rebuilt on refresh. Remember the last choice by material, since
+// adding or removing a workshop pack can reorder the whole list.
+struct TexXhairCategory {
+	const char* materials[kTexXhairMax];
+	int count;
+	char last[80];
+};
+static constexpr int kTexXhairGroups = int(TexXhairGroup::Custom) + 1;
+static TexXhairCategory g_texXhairGroups[kTexXhairGroups]{};
+
+static bool TexXhairNameLess(const char* a, const char* b) {
+	return _stricmp(a, b) < 0;
+}
+
+static TexXhairGroup TexXhairGroupOf(const char* mat) {
+	constexpr char root[] = "skeeto/xhair/";
+	if (_strnicmp(mat, root, sizeof(root) - 1)) return TexXhairGroup::Custom;
+	const char* stem = mat + sizeof(root) - 1;
+	if (strpbrk(stem, "/\\")) return TexXhairGroup::Custom;
+	if (!_strnicmp(stem, "bo6_", 4) && stem[4]) return TexXhairGroup::Bo6;
+	if (!_strnicmp(stem, "bo7_", 4) && stem[4]) return TexXhairGroup::Bo7;
+	// Original flat presets, sorted for lookup. Unrecognised loose files
+	// belong to the custom group even when installed alongside these.
+	static constexpr const char* presets[] = {
+		"anillo", "biohazard", "calavera", "chevron", "corazon", "corchetes", "cruz_fina",
+		"cruz_t", "cyberpunk", "holo_roja", "lust_tattoo", "mil_dot", "neon_cian_rosa",
+		"neon_cyber", "neon_doble", "neon_sunset", "neon_tri", "pro", "pro_amarilla",
+		"pro_amarilla_t", "pro_cian_gruesa", "pro_clasica", "pro_contorno", "pro_larga_cian",
+		"pro_mas_blanco", "pro_micro_blanca", "pro_micro_cian", "pro_micro_verde",
+		"pro_punto_cuadrado", "pro_punto_halo", "pro_rosa_contorno", "pro_t_rosa",
+		"pro_verde_punto", "pulso", "punto", "rainbow_cross", "red_circle", "rgb_anillo",
+		"rgb_cruz", "rgb_diamante", "rgb_estrella", "rgb_giro", "rgb_hexagono", "rgb_latido",
+		"rgb_pro", "rgb_punto", "rgb_triangulo", "t_shape", "tactica", "vortice", "vrchat",
+	};
+	return std::binary_search(presets, presets + sizeof(presets) / sizeof(*presets), stem, TexXhairNameLess)
+		? TexXhairGroup::Presets : TexXhairGroup::Custom;
+}
 
 static bool TexXhairMissingLatched(const char* mat) {
 	if (!mat || !mat[0] || !g_texXhairMissingMat[0] || !g_texXhairMissingUntil)
@@ -62,10 +101,7 @@ static void TexXhairAdd(const char* mat) {
 		}
 		return;
 	}
-	for (int i = 0; i < g_texXhairCount; ++i) {
-		if (_stricmp(g_texXhairList[i], mat) == 0)
-			return;
-	}
+	if (TexXhairIndexOf(mat) >= 0) return;
 	strncpy(g_texXhairList[g_texXhairCount], mat, 79);
 	g_texXhairList[g_texXhairCount][79] = 0;
 	++g_texXhairCount;
@@ -90,30 +126,43 @@ void TexXhairRefreshList() {
 	g_texXhairMissingUntil = 0;
 	g_texXhairMissingMat[0] = 0;
 	g_texXhairCount = 0;
+	// GAME may return the same loose names as the disk enumeration.
+	constexpr int scanLimit = 2 * kTexXhairMax;
 	if (g_gameL4d2Dir[0]) {
 		char pat[MAX_PATH]{};
 		snprintf(pat, sizeof(pat), "%s\\materials\\skeeto\\xhair\\*.vmt", g_gameL4d2Dir);
 		WIN32_FIND_DATAA fd{};
 		HANDLE h = FindFirstFileA(pat, &fd);
 		if (h != INVALID_HANDLE_VALUE) {
+			int remaining = scanLimit;
 			do {
 				if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
 				TexXhairAddVmtFile(fd.cFileName, nullptr);
-			} while (FindNextFileA(h, &fd));
+			} while (--remaining && g_texXhairCount < kTexXhairMax && FindNextFileA(h, &fd));
 			FindClose(h);
 		}
 	}
-	DlcForEachGameGlob("materials/skeeto/xhair/*.vmt", &TexXhairAddVmtFile, nullptr);
+	if (g_texXhairCount < kTexXhairMax)
+		DlcForEachGameGlobLimited("materials/skeeto/xhair/*.vmt", scanLimit, &TexXhairAddVmtFile, nullptr);
 	static const char* kWorkshop[] = {
 		"vgui/crosshair",
 		"vgui/hud/crosshair",
 	};
 	for (const char* m : kWorkshop) {
+		if (g_texXhairCount == kTexXhairMax) break;
 		char vmt[96]{};
 		snprintf(vmt, sizeof(vmt), "materials/%s.vmt", m);
 		if (DlcGameFileExists(vmt))
 			TexXhairAdd(m);
 	}
+	for (auto& group : g_texXhairGroups) group.count = 0;
+	for (int i = 0; i < g_texXhairCount; ++i) {
+		const char* mat = g_texXhairList[i];
+		auto& group = g_texXhairGroups[int(TexXhairGroupOf(mat))];
+		group.materials[group.count++] = mat;
+	}
+	for (auto& group : g_texXhairGroups)
+		std::sort(group.materials, group.materials + group.count, TexXhairNameLess);
 	Log("xhairTex list n=%d", g_texXhairCount);
 }
 
@@ -126,15 +175,91 @@ int TexXhairIndexOf(const char* mat) {
 	return -1;
 }
 
+static int TexXhairLocalIndex(const TexXhairCategory& group, const char* mat) {
+	if (!mat[0]) return -1;
+	const auto end = group.materials + group.count;
+	const auto it = std::lower_bound(group.materials, end, mat, TexXhairNameLess);
+	return it != end && !_stricmp(*it, mat) ? int(it - group.materials) : -1;
+}
+
+static int TexXhairNextGroup(int group, int step) {
+	for (int n = 0; n < kTexXhairGroups; ++n) {
+		group = (group + step + kTexXhairGroups) % kTexXhairGroups;
+		if (g_texXhairGroups[group].count) return group;
+	}
+	return int(TexXhairGroup::Presets);
+}
+
+TexXhairSelection TexXhairCurrentSelection() {
+	const char* mat = g_xhairSettings.textureMaterial;
+	if (!mat[0]) {
+		const int first = TexXhairNextGroup(-1, 1);
+		return {TexXhairGroup(first), -1, g_texXhairGroups[first].count, nullptr};
+	}
+	const auto kind = TexXhairGroupOf(mat);
+	const auto& group = g_texXhairGroups[int(kind)];
+	const char* slash = strrchr(mat, '/');
+	const char* name = slash ? slash + 1 : mat;
+	if (kind == TexXhairGroup::Bo6 || kind == TexXhairGroup::Bo7) name += 4;
+	return {kind, TexXhairLocalIndex(group, mat), group.count, name[0] ? name : nullptr};
+}
+
+static int TexXhairDefaultSize(TexXhairGroup group, const char* mat) {
+	if (group != TexXhairGroup::Bo6 && group != TexXhairGroup::Bo7) return 80;
+	// Smaller visible artwork within the same canvas needs a larger draw box.
+	static constexpr const char* smallArtwork[] = {
+		"bo6_christmas", "bo6_occult", "bo6_s2special", "bo7_s25guild",
+		"bo7_s35pyroman", "bo7_s4tarot", "bo7_s6ppatch", "bo7_s35pcydon",
+	};
+	const char* stem = strrchr(mat, '/') + 1;
+	int base = 110;
+	for (const char* name : smallArtwork) {
+		if (!_stricmp(stem, name)) {
+			base = 150;
+			break;
+		}
+	}
+	int sw = 0, sh = 0;
+	if (!SurfGetScreenSize(&sw, &sh)) return base;
+	constexpr int unit = 1080 * kTexXhairSizeStep;
+	const int px = ((base * sh + unit / 2) / unit) * kTexXhairSizeStep;
+	return std::clamp<int>(px, kTexXhairSizeMin, kTexXhairSizeMax);
+}
+
+bool TexXhairCycle(bool byGroup, int step) {
+	if (!g_texXhairListScanned) TexXhairRefreshList();
+	if (!g_texXhairCount) return false;
+	const auto cur = TexXhairCurrentSelection();
+	const int direction = step < 0 ? -1 : 1;
+	int target = int(cur.group);
+	int index = 0;
+	if (g_xhairSettings.textureMaterial[0] && (byGroup || !cur.count)) {
+		target = TexXhairNextGroup(target, direction);
+		if (target == int(cur.group) && cur.index >= 0) return false;
+		const auto& group = g_texXhairGroups[target];
+		const int last = TexXhairLocalIndex(group, group.last);
+		if (last >= 0) index = last;
+	} else if (cur.index >= 0) {
+		index = (cur.index + direction + cur.count) % cur.count;
+		if (index == cur.index) return false;
+	}
+	TexXhairRememberCurrent();
+	if (cur.index >= 0)
+		strcpy_s(g_texXhairGroups[int(cur.group)].last, g_xhairSettings.textureMaterial);
+	const char* mat = g_texXhairGroups[target].materials[index];
+	strcpy_s(g_xhairSettings.textureMaterial, mat);
+	TexXhairApplyCurrentOrDefault(TexXhairDefaultSize(TexXhairGroup(target), mat));
+	TexXhairForgetBinding();
+	return true;
+}
+
 const char* TexXhairPickCurrent() {
-	if (g_texXhairCount <= 0 && !g_texXhairListScanned)
-		TexXhairRefreshList();
-	if (g_texXhairCount <= 0) return nullptr;
-	int idx = TexXhairIndexOf(g_xhairSettings.textureMaterial);
-	if (idx < 0) idx = 0;
-	strncpy(g_xhairSettings.textureMaterial, g_texXhairList[idx], sizeof(g_xhairSettings.textureMaterial) - 1);
-	g_xhairSettings.textureMaterial[sizeof(g_xhairSettings.textureMaterial) - 1] = 0;
-	TexXhairApplyCurrent();
+	if (!g_texXhairListScanned) TexXhairRefreshList();
+	if (!g_texXhairCount) return nullptr;
+	if (TexXhairCurrentSelection().index < 0)
+		TexXhairCycle(false, 1);
+	else
+		TexXhairApplyCurrent();
 	return g_xhairSettings.textureMaterial;
 }
 
@@ -255,8 +380,11 @@ static bool TexXhairEnsure() {
 	char vmt[96]{};
 	snprintf(vmt, sizeof(vmt), "materials/%s.vmt", mat);
 	if (!DlcGameFileExists(vmt)) {
+		// PickCurrent can replace the settings buffer that mat points into.
+		char previous[80]{};
+		strcpy_s(previous, mat);
 		const char* picked = TexXhairPickCurrent();
-		if (picked && _stricmp(picked, mat)) {
+		if (picked && _stricmp(picked, previous)) {
 			mat = picked;
 			if (TexXhairMissingLatched(mat))
 				return false;

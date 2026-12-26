@@ -3,6 +3,7 @@
 
 #include <cstdio>
 #include <cstring>
+#include <initializer_list>
 
 HudSuite g_hudSuite = HudSuite::Off;
 HudSuiteOptions g_hudSuiteOptions[int(HudSuite::Count)];
@@ -38,6 +39,9 @@ bool HudCustomHidden() {
 static void HudGateSettingsResetDefaults() {
 	g_hudSuite = HudSuite::Off;
 	for (auto& options : g_hudSuiteOptions) options = {};
+	// Start with the original corner layouts. Extra instruments remain opt-in.
+	for (const auto suite : {HudSuite::Mw4,HudSuite::Bf6})
+		HudSuiteOption(suite) = {1 << HudPartVoice, false, false};
 }
 
 static void HudGateSuiteSave(FILE* f) {

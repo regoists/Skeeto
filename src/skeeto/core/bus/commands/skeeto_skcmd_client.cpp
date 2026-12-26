@@ -4,6 +4,7 @@
 #include "clientux/scan/skeeto_acid_outline.h"
 #include "hud/satellite/skeeto_stock_hud.h"
 #include "view/skeeto_xhair_runtime.h"
+#include "view/skeeto_xhair_style.h"
 #include <Windows.h>
 #include <cstdio>
 #include <cstring>

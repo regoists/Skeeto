@@ -52,7 +52,7 @@ int XhairRingAlphaEngine();
 bool TexXhairIsVanillaTest(const char* mat);
 void TexXhairRememberCurrent();
 void TexXhairApplyCurrent();
-void TexXhairApplyCurrentOrDefault();
+void TexXhairApplyCurrentOrDefault(int defaultSize = 80);
 
 void XhairSetDrawHeight(int height);
 int XhairDrawHeight();

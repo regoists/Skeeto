@@ -59,6 +59,8 @@ struct Suite {
 	void (*feed)(const KillFeedEntry& row, int index, int& top, COLORREF victim, float motion);
 	int (*announcementMargin)();
 	void (*announcement)(const Announcement&);
+	// Optional per-frame resource check before a suite can take over stock panels.
+	bool (*prepare)(bool continuing) = nullptr;
 };
 
 #define SKEETO_HUD_SUITE(id, stem) namespace stem##_suite { const Suite& Definition(); }

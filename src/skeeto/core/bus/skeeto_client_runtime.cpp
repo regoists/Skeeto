@@ -4,6 +4,7 @@
 #include "view/skeeto_explosion_flash.h"
 #include "clientux/combat/skeeto_damage_kill_hud.h"
 #include "hud/suites/skeeto_hud_suites.h"
+#include "hud/suites/common/skeeto_loadout_icons.h"
 #include "bus/skeeto_client_runtime.h"
 #include "tab/skeeto_tab_input.h"
 #include "tab/skeeto_tab_board_state.h"
@@ -1740,6 +1741,8 @@ void __fastcall Hooked_LevelInitPreEntity(void* ecx, void* edx, const char* mapN
 	ElimOnChapterLoad(mapName);
 
 	PurePolicyRecheck("level_init");
+	hud_suite::loadoutIconsLevelInit(SkeetoFeaturesOn() && !HudCustomHidden()
+		&& (g_hudSuite == HudSuite::Mw4 || g_hudSuite == HudSuite::Bf6));
 
 	if (SkeetoFeaturesOn()) {
 		const DWORD t0 = GetTickCount();

@@ -509,7 +509,7 @@ SKEETO_UI(Text_25df8613, L"[1] Memory HUD %s")
 // L"幸存者 惊扰了 Witch"
 SKEETO_UI(Text_265aa3d6, L"A survivor startled the Witch")
 // L"    与工坊现有所有准星mod都兼容，也可自行DIY新增"
-SKEETO_UI(Text_266fd4b0, L"    Compatible with existing Workshop crosshair mods; custom additions are also supported.")
+SKEETO_UI(Text_266fd4b0, L"    Enable the crosshair to preview each category or style. Each style remembers its size and full-screen setting.")
 // L"本地服体验优化 (%d/%d)  v%s"
 SKEETO_UI(Text_26917579, L"Local server enhancements (%d/%d)  v%s")
 // L"三类可同时开。用数字进子页，开菜单时不会切枪"
@@ -1132,7 +1132,9 @@ SKEETO_UI(Text_771ae2e6, L"Cold Stream")
 // L"已保存：%s。总开关关闭，当前不会替换。"
 SKEETO_UI(Text_7756922c, L"Saved: %s. Master switch is off; replacement is inactive.")
 // L"[2] 材质 【%s】"
-SKEETO_UI(Text_77999777, L"[2] Material [%s]")
+SKEETO_UI(XhairTexGroup, L"[2] Category [%s]")
+SKEETO_UI(XhairTexPresets, L"Original presets")
+SKEETO_UI(XhairTexCustom, L"Workshop and custom")
 // L"    匹配粒子清单相对路径particles/skeeto_*.txt，不依赖传统particle_manifest.txt加载粒子，解决粒子平台冲突问题。"
 // L"[2] 仅禁用地图内的色彩校正实体 %s"
 SKEETO_UI(Text_784cf076, L"[2] Disable map color-correction entities only %s")
@@ -1291,7 +1293,7 @@ SKEETO_UI(Text_8d6db2d8, L"Custom #%02X%02X%02X")
 // L"[2] 颜色 【%s】"
 SKEETO_UI(Text_8d76a889, L"[3] Color [%s]")
 // L"[4] 大小 【%d】"
-SKEETO_UI(Text_8e0efa9b, L"[4] Size [%d]")
+SKEETO_UI(Text_8e0efa9b, L"[4] Size [%d px]")
 // L"[6] 重新扫描背景资源"
 SKEETO_UI(Text_8e769f9d, L"[6] Rescan backgrounds")
 // L"[2] 当前背景：%s"
@@ -1333,7 +1335,7 @@ SKEETO_UI(Text_90970a77, L"Bile Jar")
 // L"    开启时首次启动会自动执行 bind [ skeeto_menu；关闭后不再占用 [ 键。仍可使用 skeeto_menu 指令或自行 bind。"
 SKEETO_UI(Text_90cb0481, L"    When enabled, runs bind [ skeeto_menu on initial startup. Disabling releases the [ key. You can still use skeeto_menu or bind it yourself.")
 // L"[3] 铺满屏幕 %s"
-SKEETO_UI(Text_90ff8d18, L"[3] Fill screen %s")
+SKEETO_UI(Text_90ff8d18, L"[5] Fill screen %s")
 // L"    复用 Melee Skeet 判定，在死亡位置显示约 2 秒冰蓝刀徽"
 SKEETO_UI(Text_911c7619, L"    Uses Melee Skeet detection; melee skeet icon at the death position for about 2 seconds")
 // L"    精简/完整是快捷预设；单独开关可只留某几项"
@@ -2130,7 +2132,7 @@ SKEETO_UI(Text_ed20fcec, L"Console master switch: skeeto_bot_names 1 or 0. When 
 // L"隐藏原版 HUD"
 SKEETO_UI(Text_ed2b25df, L"Hide stock HUD")
 // L"    不依赖HUD的res文件，只需要把vmt/vtf放到 materials/skeeto/xhair/（松散或 VPK 均可）。同时开静态准星时，静态会画在贴图上面。"
-SKEETO_UI(Text_eda9d43f, L"    No HUD res files needed: place vmt/vtf files in materials/skeeto/xhair/ (loose or VPK). An enabled static crosshair draws on top.")
+SKEETO_UI(Text_eda9d43f, L"    Place custom VMT/VTF files in materials/skeeto/xhair/ (loose or VPK). Other crosshairs can overlap the texture.")
 // L"SKT预设 #%02X%02X%02X"
 SKEETO_UI(Text_ee61609c, L"SKT Preset #%02X%02X%02X")
 // L"    主武器弹匣余量低于 20% 时，每次射击播放机械点击声（需 sound/lasc/click 素材）"
@@ -4660,3 +4662,11 @@ SKEETO_UI(RelayName, L"RELAY HUD suite")
 SKEETO_UI(RelayMaster, L"Enable RELAY")
 SKEETO_UI(RelayParts, L"RELAY components")
 SKEETO_UI(RelayDesc, L"    Health, ammunition and gear share the lower console. Squad at upper left.")
+SKEETO_UI(Mw4Name, L"MW4 HUD suite")
+SKEETO_UI(Mw4Master, L"Enable MW4")
+SKEETO_UI(Mw4Parts, L"MW4 components")
+SKEETO_UI(Mw4Desc, L"    Angled squad portraits, weapon names and amber equipment slots. Requires the updated Skeeto preset assets.")
+SKEETO_UI(Bf6Name, L"BF6 HUD suite")
+SKEETO_UI(Bf6Master, L"Enable BF6")
+SKEETO_UI(Bf6Parts, L"BF6 components")
+SKEETO_UI(Bf6Desc, L"    Compact squad bars, both weapon magazines and three supply slots. Requires the updated Skeeto preset assets.")

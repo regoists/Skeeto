@@ -8,6 +8,7 @@
 #include "menu/pages/skeeto_supply_radar_menu.h"
 #include "menu/pages/skeeto_sound_volume_menu.h"
 #include "view/skeeto_viewmodel_runtime.h"
+#include "view/skeeto_xhair_texture.h"
 #include "platform/skeeto_career.h"
 #include <algorithm>
 
@@ -128,6 +129,7 @@ static void MenuDiscoveryJump(int index) {
 	MenuNavigate(target.page, target.sub, -1, index);
 	if (target.page == kMenuPageSoundVolume) g_soundVolumeMenuSel = 0;
 	if (target.page == kMenuPageCareerArchive) CareerArchiveRefresh();
+	if (target.page == kMenuPageTextureCrosshair) TexXhairRefreshList();
 }
 void MenuDiscoveryKey(int digit) {
 	if (digit == 0) {

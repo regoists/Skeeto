@@ -638,6 +638,7 @@ def build(*, table_targets=None):
         if '持枪' in name+context and ('位置' in name or '视角' in name):aliases+=['枪的位置','枪模','viewmodel']
         if r['id']=='NavLabel46':aliases+=['战术夜视','测绘手稿','星霓','粉色','tactical night','survey chart','starbloom']
         if '准星' in name:aliases+=['crosshair']
+        if r['id']=='XhairTexGroup':aliases+=['BO6','BO7','COD','使命召唤']
         if '雷达' in name:aliases+=['radar','找东西']
         if '命中反馈' in name:aliases+=['hitmarker','hit feedback']
         target_page=r['page'];target_sub=r['sub'];target_row=r['row']

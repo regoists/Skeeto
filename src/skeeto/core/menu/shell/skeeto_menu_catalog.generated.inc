@@ -85,6 +85,8 @@ static constexpr skmenufind::Entry kMenuDiscoveryEntries[] = {
     {L"VESPER HUD套件", L"VESPER HUD suite", L"HUD套件", L"HUD suites", L"HUD套件 > VESPER HUD套件", L"HUD suites > VESPER HUD suite", L"", {199, 0, 0}, false, false}, // VesperName
     {L"SODA HUD套件", L"SODA HUD suite", L"HUD套件", L"HUD suites", L"HUD套件 > SODA HUD套件", L"HUD suites > SODA HUD suite", L"", {201, 0, 0}, false, false}, // SodaName
     {L"RELAY HUD套件", L"RELAY HUD suite", L"HUD套件", L"HUD suites", L"HUD套件 > RELAY HUD套件", L"HUD suites > RELAY HUD suite", L"", {203, 0, 0}, false, false}, // RelayName
+    {L"MW4 HUD套件", L"MW4 HUD suite", L"HUD套件", L"HUD suites", L"HUD套件 > MW4 HUD套件", L"HUD suites > MW4 HUD suite", L"", {205, 0, 0}, false, false}, // Mw4Name
+    {L"BF6 HUD套件", L"BF6 HUD suite", L"HUD套件", L"HUD suites", L"HUD套件 > BF6 HUD套件", L"HUD suites > BF6 HUD suite", L"", {207, 0, 0}, false, false}, // Bf6Name
     {L"启用 SIGNAL", L"Enable SIGNAL", L"SIGNAL HUD套件", L"SIGNAL HUD suite", L"HUD套件 > SIGNAL HUD套件", L"HUD suites > SIGNAL HUD suite", L"", {176, 0, 1}, false, false}, // SignalMaster
     {L"SIGNAL 组件", L"SIGNAL components", L"SIGNAL HUD套件", L"SIGNAL HUD suite", L"HUD套件 > SIGNAL HUD套件 > SIGNAL 组件", L"HUD suites > SIGNAL HUD suite > SIGNAL components", L"", {174, 0, 0}, false, false}, // SignalParts
     {L"仅显示自己（隐藏队友栏）", L"Self only (hide teammate panels)", L"SIGNAL HUD套件", L"SIGNAL HUD suite", L"HUD套件 > SIGNAL HUD套件", L"HUD suites > SIGNAL HUD suite", L"", {176, 0, 3}, false, false}, // HudSuiteSelfOnly
@@ -106,6 +108,12 @@ static constexpr skmenufind::Entry kMenuDiscoveryEntries[] = {
     {L"启用 RELAY", L"Enable RELAY", L"RELAY HUD套件", L"RELAY HUD suite", L"HUD套件 > RELAY HUD套件", L"HUD suites > RELAY HUD suite", L"", {203, 0, 1}, false, false}, // RelayMaster
     {L"RELAY 组件", L"RELAY components", L"RELAY HUD套件", L"RELAY HUD suite", L"HUD套件 > RELAY HUD套件 > RELAY 组件", L"HUD suites > RELAY HUD suite > RELAY components", L"", {204, 0, 0}, false, false}, // RelayParts
     {L"仅显示自己（隐藏队友栏）", L"Self only (hide teammate panels)", L"RELAY HUD套件", L"RELAY HUD suite", L"HUD套件 > RELAY HUD套件", L"HUD suites > RELAY HUD suite", L"", {203, 0, 3}, false, false}, // HudSuiteSelfOnly
+    {L"启用 MW4", L"Enable MW4", L"MW4 HUD套件", L"MW4 HUD suite", L"HUD套件 > MW4 HUD套件", L"HUD suites > MW4 HUD suite", L"", {205, 0, 1}, false, false}, // Mw4Master
+    {L"MW4 组件", L"MW4 components", L"MW4 HUD套件", L"MW4 HUD suite", L"HUD套件 > MW4 HUD套件 > MW4 组件", L"HUD suites > MW4 HUD suite > MW4 components", L"", {206, 0, 0}, false, false}, // Mw4Parts
+    {L"仅显示自己（隐藏队友栏）", L"Self only (hide teammate panels)", L"MW4 HUD套件", L"MW4 HUD suite", L"HUD套件 > MW4 HUD套件", L"HUD suites > MW4 HUD suite", L"", {205, 0, 3}, false, false}, // HudSuiteSelfOnly
+    {L"启用 BF6", L"Enable BF6", L"BF6 HUD套件", L"BF6 HUD suite", L"HUD套件 > BF6 HUD套件", L"HUD suites > BF6 HUD suite", L"", {207, 0, 1}, false, false}, // Bf6Master
+    {L"BF6 组件", L"BF6 components", L"BF6 HUD套件", L"BF6 HUD suite", L"HUD套件 > BF6 HUD套件 > BF6 组件", L"HUD suites > BF6 HUD suite > BF6 components", L"", {208, 0, 0}, false, false}, // Bf6Parts
+    {L"仅显示自己（隐藏队友栏）", L"Self only (hide teammate panels)", L"BF6 HUD套件", L"BF6 HUD suite", L"HUD套件 > BF6 HUD套件", L"HUD suites > BF6 HUD suite", L"", {207, 0, 3}, false, false}, // HudSuiteSelfOnly
     {L"击杀统计 · 前五类", L"Kill stats · first five", L"SIGNAL 组件", L"SIGNAL components", L"HUD套件 > SIGNAL HUD套件 > SIGNAL 组件", L"HUD suites > SIGNAL HUD suite > SIGNAL components", L"", {174, 0, 1}, false, false}, // HudSuitePart1
     {L"导演强度与阶段", L"Director intensity and phase", L"SIGNAL 组件", L"SIGNAL components", L"HUD套件 > SIGNAL HUD套件 > SIGNAL 组件", L"HUD suites > SIGNAL HUD suite > SIGNAL components", L"", {174, 0, 2}, false, false}, // HudSuitePart2
     {L"内存 · 简洁", L"Memory · compact", L"SIGNAL 组件", L"SIGNAL components", L"HUD套件 > SIGNAL HUD套件 > SIGNAL 组件", L"HUD suites > SIGNAL HUD suite > SIGNAL components", L"", {174, 0, 3}, false, false}, // HudSuitePart3
@@ -190,6 +198,30 @@ static constexpr skmenufind::Entry kMenuDiscoveryEntries[] = {
     {L"在场特感数量", L"Special infected count", L"RELAY 组件", L"RELAY components", L"HUD套件 > RELAY HUD套件 > RELAY 组件", L"HUD suites > RELAY HUD suite > RELAY components", L"", {204, 1, 1}, false, false}, // HudSuiteSiCount
     {L"地图和计时器", L"Map and timer", L"RELAY 组件", L"RELAY components", L"HUD套件 > RELAY HUD套件 > RELAY 组件", L"HUD suites > RELAY HUD suite > RELAY components", L"", {204, 1, 2}, false, false}, // HudSuiteMission
     {L"幸存者语音图标", L"Survivor voice icon", L"RELAY 组件", L"RELAY components", L"HUD套件 > RELAY HUD套件 > RELAY 组件", L"HUD suites > RELAY HUD suite > RELAY components", L"", {204, 1, 3}, false, false}, // HudSuiteVoice
+    {L"击杀统计 · 前五类", L"Kill stats · first five", L"MW4 组件", L"MW4 components", L"HUD套件 > MW4 HUD套件 > MW4 组件", L"HUD suites > MW4 HUD suite > MW4 components", L"", {206, 0, 1}, false, false}, // HudSuitePart1
+    {L"导演强度与阶段", L"Director intensity and phase", L"MW4 组件", L"MW4 components", L"HUD套件 > MW4 HUD套件 > MW4 组件", L"HUD suites > MW4 HUD suite > MW4 components", L"", {206, 0, 2}, false, false}, // HudSuitePart2
+    {L"内存 · 简洁", L"Memory · compact", L"MW4 组件", L"MW4 components", L"HUD套件 > MW4 HUD套件 > MW4 组件", L"HUD suites > MW4 HUD suite > MW4 components", L"", {206, 0, 3}, false, false}, // HudSuitePart3
+    {L"网络参数 · 简洁", L"Network · compact", L"MW4 组件", L"MW4 components", L"HUD套件 > MW4 HUD套件 > MW4 组件", L"HUD suites > MW4 HUD suite > MW4 components", L"", {206, 0, 4}, false, false}, // HudSuitePart4
+    {L"世界时间", L"Local clock", L"MW4 组件", L"MW4 components", L"HUD套件 > MW4 HUD套件 > MW4 组件", L"HUD suites > MW4 HUD suite > MW4 components", L"", {206, 0, 5}, false, false}, // HudSuitePart5
+    {L"击杀列表", L"Kill feed", L"MW4 组件", L"MW4 components", L"HUD套件 > MW4 HUD套件 > MW4 组件", L"HUD suites > MW4 HUD suite > MW4 components", L"", {206, 0, 6}, false, false}, // HudSuitePart6
+    {L"弹药弧", L"Ammo arc", L"MW4 组件", L"MW4 components", L"HUD套件 > MW4 HUD套件 > MW4 组件", L"HUD suites > MW4 HUD suite > MW4 components", L"", {206, 0, 7}, false, false}, // HudSuitePart7
+    {L"击杀广播", L"Kill announcement", L"MW4 组件", L"MW4 components", L"HUD套件 > MW4 HUD套件 > MW4 组件", L"HUD suites > MW4 HUD suite > MW4 components", L"", {206, 0, 8}, false, false}, // HudSuitePart8
+    {L"套件准星", L"Suite crosshair", L"MW4 组件", L"MW4 components", L"HUD套件 > MW4 HUD套件 > MW4 组件", L"HUD suites > MW4 HUD suite > MW4 components", L"crosshair", {206, 0, 9}, false, false}, // HudSuitePart9
+    {L"在场特感数量", L"Special infected count", L"MW4 组件", L"MW4 components", L"HUD套件 > MW4 HUD套件 > MW4 组件", L"HUD suites > MW4 HUD suite > MW4 components", L"", {206, 1, 1}, false, false}, // HudSuiteSiCount
+    {L"地图和计时器", L"Map and timer", L"MW4 组件", L"MW4 components", L"HUD套件 > MW4 HUD套件 > MW4 组件", L"HUD suites > MW4 HUD suite > MW4 components", L"", {206, 1, 2}, false, false}, // HudSuiteMission
+    {L"幸存者语音图标", L"Survivor voice icon", L"MW4 组件", L"MW4 components", L"HUD套件 > MW4 HUD套件 > MW4 组件", L"HUD suites > MW4 HUD suite > MW4 components", L"", {206, 1, 3}, false, false}, // HudSuiteVoice
+    {L"击杀统计 · 前五类", L"Kill stats · first five", L"BF6 组件", L"BF6 components", L"HUD套件 > BF6 HUD套件 > BF6 组件", L"HUD suites > BF6 HUD suite > BF6 components", L"", {208, 0, 1}, false, false}, // HudSuitePart1
+    {L"导演强度与阶段", L"Director intensity and phase", L"BF6 组件", L"BF6 components", L"HUD套件 > BF6 HUD套件 > BF6 组件", L"HUD suites > BF6 HUD suite > BF6 components", L"", {208, 0, 2}, false, false}, // HudSuitePart2
+    {L"内存 · 简洁", L"Memory · compact", L"BF6 组件", L"BF6 components", L"HUD套件 > BF6 HUD套件 > BF6 组件", L"HUD suites > BF6 HUD suite > BF6 components", L"", {208, 0, 3}, false, false}, // HudSuitePart3
+    {L"网络参数 · 简洁", L"Network · compact", L"BF6 组件", L"BF6 components", L"HUD套件 > BF6 HUD套件 > BF6 组件", L"HUD suites > BF6 HUD suite > BF6 components", L"", {208, 0, 4}, false, false}, // HudSuitePart4
+    {L"世界时间", L"Local clock", L"BF6 组件", L"BF6 components", L"HUD套件 > BF6 HUD套件 > BF6 组件", L"HUD suites > BF6 HUD suite > BF6 components", L"", {208, 0, 5}, false, false}, // HudSuitePart5
+    {L"击杀列表", L"Kill feed", L"BF6 组件", L"BF6 components", L"HUD套件 > BF6 HUD套件 > BF6 组件", L"HUD suites > BF6 HUD suite > BF6 components", L"", {208, 0, 6}, false, false}, // HudSuitePart6
+    {L"弹药弧", L"Ammo arc", L"BF6 组件", L"BF6 components", L"HUD套件 > BF6 HUD套件 > BF6 组件", L"HUD suites > BF6 HUD suite > BF6 components", L"", {208, 0, 7}, false, false}, // HudSuitePart7
+    {L"击杀广播", L"Kill announcement", L"BF6 组件", L"BF6 components", L"HUD套件 > BF6 HUD套件 > BF6 组件", L"HUD suites > BF6 HUD suite > BF6 components", L"", {208, 0, 8}, false, false}, // HudSuitePart8
+    {L"套件准星", L"Suite crosshair", L"BF6 组件", L"BF6 components", L"HUD套件 > BF6 HUD套件 > BF6 组件", L"HUD suites > BF6 HUD suite > BF6 components", L"crosshair", {208, 0, 9}, false, false}, // HudSuitePart9
+    {L"在场特感数量", L"Special infected count", L"BF6 组件", L"BF6 components", L"HUD套件 > BF6 HUD套件 > BF6 组件", L"HUD suites > BF6 HUD suite > BF6 components", L"", {208, 1, 1}, false, false}, // HudSuiteSiCount
+    {L"地图和计时器", L"Map and timer", L"BF6 组件", L"BF6 components", L"HUD套件 > BF6 HUD套件 > BF6 组件", L"HUD suites > BF6 HUD suite > BF6 components", L"", {208, 1, 2}, false, false}, // HudSuiteMission
+    {L"幸存者语音图标", L"Survivor voice icon", L"BF6 组件", L"BF6 components", L"HUD套件 > BF6 HUD套件 > BF6 组件", L"HUD suites > BF6 HUD suite > BF6 components", L"", {208, 1, 3}, false, false}, // HudSuiteVoice
     {L"重载所有 SKT UI", L"Reload all SKT UI", L"重建 Skeeto 字体和界面贴图缓存，游戏内更改显示模式后字体消失时使用。控制台：skeeto_ui_reload", L"Rebuilds Skeeto font and UI texture caches. Use if fonts disappear after changing display mode in game. Console: skeeto_ui_reload", L"战斗信息可视化", L"Combat information", L"", {11, 0, 1}, false, false}, // SktUiReloadName
     {L"重置显示模式并恢复 SKT UI", L"Reset display mode and restore SKT UI", L"游戏会卡死一段时间然后恢复，可以触发资源重载。控制台：skeeto_ui_videomode_reload", L"The game freezes for a while and then recovers; this can trigger a resource reload. Console: skeeto_ui_videomode_reload", L"战斗信息可视化", L"Combat information", L"", {11, 0, 2}, false, false}, // SktUiVideomodeReloadName
     {L"关闭所有 Skeeto 自定义 HUD", L"Hide all Skeeto custom HUDs", L"临时隐藏SKT的所有自定义HUD，不改变各 HUD 的开关状态，不影响隐藏原版 HUD；控制台指令：skeeto_hud_toggle", L"Temporarily hides all SKT custom HUDs without changing their settings or stock HUD hiding; console: skeeto_hud_toggle", L"战斗信息可视化", L"Combat information", L"", {11, 0, 3}, false, false}, // Text_11db39f1
@@ -979,9 +1011,10 @@ static constexpr skmenufind::Entry kMenuDiscoveryEntries[] = {
     {L"预览位置与动画", L"Preview layout and animation", L"CF 生化 / 挑战反馈", L"CF Bio / Challenge feedback", L"命中反馈 > CF 生化 / 挑战反馈", L"Hit feedback > CF Bio / Challenge feedback", L"", {160, 1, 9}, false, false}, // CfHudPreview
     {L"重置 CF HUD 布局", L"Reset CF HUD layout", L"CF 生化 / 挑战反馈", L"CF Bio / Challenge feedback", L"命中反馈 > CF 生化 / 挑战反馈", L"Hit feedback > CF Bio / Challenge feedback", L"", {160, 2, 1}, false, false}, // CfHudReset
     {L"贴图准星", L"Texture crosshair", L"贴图准星", L"Texture crosshair", L"准星设置 > 贴图准星", L"Crosshairs > Texture crosshair", L"crosshair", {20, 0, 1}, false, false}, // Text_ff458f9b
-    {L"材质", L"Material", L"贴图准星", L"Texture crosshair", L"准星设置 > 贴图准星", L"Crosshairs > Texture crosshair", L"", {20, 0, 2}, false, false}, // Text_77999777
-    {L"铺满屏幕", L"Fill screen", L"贴图准星", L"Texture crosshair", L"准星设置 > 贴图准星", L"Crosshairs > Texture crosshair", L"", {20, 0, 3}, false, false}, // Text_90ff8d18
-    {L"大小", L"Size [Unavailable when filling screen]", L"贴图准星", L"Texture crosshair", L"准星设置 > 贴图准星", L"Crosshairs > Texture crosshair", L"", {20, 0, 4}, false, false}, // Text_f80f9008
+    {L"分类", L"Category", L"贴图准星", L"Texture crosshair", L"准星设置 > 贴图准星", L"Crosshairs > Texture crosshair", L"BO6 BO7 COD 使命召唤", {20, 0, 2}, false, false}, // XhairTexGroup
+    {L"样式", L"Style", L"贴图准星", L"Texture crosshair", L"准星设置 > 贴图准星", L"Crosshairs > Texture crosshair", L"", {20, 0, 3}, false, false}, // Text_d6fc9a3e
+    {L"大小", L"Size", L"贴图准星", L"Texture crosshair", L"准星设置 > 贴图准星", L"Crosshairs > Texture crosshair", L"", {20, 0, 4}, false, false}, // Text_8e0efa9b
+    {L"铺满屏幕", L"Fill screen", L"贴图准星", L"Texture crosshair", L"准星设置 > 贴图准星", L"Crosshairs > Texture crosshair", L"", {20, 0, 5}, false, false}, // Text_90ff8d18
     {L"主菜单背景引擎", L"Main menu background engine", kMenuDiscoverySummaries[9].text.chinese, L"Choose main-menu images or videos and adjust playback and display.", L"主菜单背景引擎", L"Skeeto Background Engine", L"", {42, 0, 1}, false, false}, // Text_61961eac
     {L"当前背景", L"Current background", kMenuDiscoverySummaries[9].text.chinese, L"Choose main-menu images or videos and adjust playback and display.", L"主菜单背景引擎", L"Skeeto Background Engine", L"", {42, 0, 2}, false, false}, // Text_8ebecea8
     {L"显示方式", L"Display mode", kMenuDiscoverySummaries[9].text.chinese, L"Choose main-menu images or videos and adjust playback and display.", L"主菜单背景引擎", L"Skeeto Background Engine", L"", {42, 0, 3}, false, false}, // Text_6864bee3

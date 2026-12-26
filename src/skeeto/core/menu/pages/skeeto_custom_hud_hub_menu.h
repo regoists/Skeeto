@@ -142,6 +142,16 @@ static constexpr HudSuiteMenuItem kRelayMenu[] = {
 	{UiId::RelayParts, L"RELAY 组件", kMenuPageRelayParts, -1},
 	{UiId::HudSuiteSelfOnly, L"仅显示自己（隐藏队友栏）", -1, HudPartSelfOnly},
 };
+static constexpr HudSuiteMenuItem kMw4Menu[] = {
+	{UiId::Mw4Master, L"启用 MW4", -1, -1},
+	{UiId::Mw4Parts, L"MW4 组件", kMenuPageMw4Parts, -1},
+	{UiId::HudSuiteSelfOnly, L"仅显示自己（隐藏队友栏）", -1, HudPartSelfOnly},
+};
+static constexpr HudSuiteMenuItem kBf6Menu[] = {
+	{UiId::Bf6Master, L"启用 BF6", -1, -1},
+	{UiId::Bf6Parts, L"BF6 组件", kMenuPageBf6Parts, -1},
+	{UiId::HudSuiteSelfOnly, L"仅显示自己（隐藏队友栏）", -1, HudPartSelfOnly},
+};
 static constexpr HudSuiteMenuItem kDeadPrintMenu[] = {
 	{UiId::DeadPrintMaster, L"启用 DEAD PRINT", -1, -1},
 	{UiId::DeadPrintParts, L"DEAD PRINT 组件", kMenuPageDeadPrintParts, -1},
@@ -206,6 +216,10 @@ static constexpr HudSuiteMenuSpec kHudSuites[] = {
 		{UiId::SodaDesc, L"    汽水：左上角猫咪与心形血条显示个人状态，队友并排显示在左下方。"}},
 	{UiId::RelayName, L"RELAY HUD套件", kMenuPageRelay, HudSuite::Relay, kRelayMenu,
 		{UiId::RelayDesc, L"    中继站：底部仪表台集中显示生命、弹药与装备，队伍位于左上角。"}},
+	{UiId::Mw4Name, L"MW4 HUD套件", kMenuPageMw4, HudSuite::Mw4, kMw4Menu,
+		{UiId::Mw4Desc, L"    左下斜排小队头像，右下显示武器名称与琥珀色装备栏。需要新版 Skeeto 预设素材包。"}},
+	{UiId::Bf6Name, L"BF6 HUD套件", kMenuPageBf6, HudSuite::Bf6, kBf6Menu,
+		{UiId::Bf6Desc, L"    左下显示小队血条，右下同时显示主副武器弹量与三格道具。需要新版 Skeeto 预设素材包。"}},
 };
 static_assert(_countof(kHudSuites) == int(HudSuite::Count)-1);
 static_assert([] {

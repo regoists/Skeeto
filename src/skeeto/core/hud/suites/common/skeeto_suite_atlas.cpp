@@ -104,19 +104,23 @@ bool Upload(const Atlas& a, BYTE* data) {
 }
 } // namespace
 
-const Atlas* Acquire(float scale, const SuiteArt& art, bool reticle) {
+const Atlas* Acquire(float scale, const SuiteArt& art, bool reticle, Size canvas) {
 	static Atlas a{};
 	static int ids[] = {-1,-1};
 	static float lastScale = 0;
+	static Size lastCanvas{};
 	static int epoch = -1;
 	static void* surface = nullptr;
 	static bool ready = false, hasReticle = false;
 	const int current = SurfUiFontEpoch();
-	if (surface == g_surf && epoch == current && scale == lastScale && a.art == &art && (!reticle || hasReticle)) return ready ? &a : nullptr;
+	if (surface == g_surf && epoch == current && scale == lastScale && a.art == &art
+		&& canvas.w == lastCanvas.w && canvas.h == lastCanvas.h && (!reticle || hasReticle))
+		return ready ? &a : nullptr;
 	if (surface != g_surf) ids[0] = ids[1] = -1;
 	surface = g_surf;
 	epoch = current;
 	lastScale = scale;
+	lastCanvas = canvas;
 	a.art = &art;
 	hasReticle = reticle;
 	ready = false;

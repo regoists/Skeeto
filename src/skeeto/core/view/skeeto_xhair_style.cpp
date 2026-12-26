@@ -94,13 +94,10 @@ void TexXhairApplyCurrent() {
 	g_xhairSettings.textureSize = g_texXhairTune[i].size;
 	g_xhairSettings.textureFullscreen = g_texXhairTune[i].full != 0;
 }
-void TexXhairApplyCurrentOrDefault() {
-	if (TexXhairTuneFind(g_xhairSettings.textureMaterial) >= 0) {
-		TexXhairApplyCurrent();
-		return;
-	}
-	g_xhairSettings.textureSize = 80;
+void TexXhairApplyCurrentOrDefault(int defaultSize) {
+	g_xhairSettings.textureSize = defaultSize;
 	g_xhairSettings.textureFullscreen = false;
+	TexXhairApplyCurrent();
 }
 
 const wchar_t* XhairRingModeName() {

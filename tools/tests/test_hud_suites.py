@@ -64,7 +64,34 @@ int voiceReads, voiceDraws, playerReads, vox;
 float curTime;
 unsigned char voiceStatus[0x2850]{};
 void* VoiceHudMgr() { ++voiceReads; return voiceStatus; }
-int CvarGetIntRange(const char* key, int, int, int) { assert(!strcmp(key,"voice_vox")); return vox; }
+int CvarGetIntRange(const char* key, int, int, int fallback) {
+    if (!strcmp(key,"voice_vox")) return vox;
+    assert(!strcmp(key,"survivor_incap_health") || !strcmp(key,"survivor_ledge_grab_health"));
+    return fallback;
+}
+bool FsReadGAME(const char*,char**,int*,unsigned int) {
+    assert(!"a suite must not open weapon scripts while painting");
+    return false;
+}
+bool WeaponDualPistols(int) { return false; }
+constexpr int tacticalTexture=320;
+int tacticalSize=1024;
+int SurfHudMat(const char* name) {
+    return tacticalSize && !strcmp(name,"skeeto/hud/tactical") ? tacticalTexture : -1;
+}
+bool SurfHudMatSize(int id,int* w,int* h) { *w=*h=tacticalSize; return id==tacticalTexture; }
+struct TacticalDraws {
+    int roster, equipment, items, primaryX, primaryY, side, utility;
+    int panels[3], liveFills, shadows;
+};
+TacticalDraws tacticalDraws{};
+// Each panel is sampled as a single region. States are resting, selected
+// and (BF6 utilities only) empty.
+hud_suite::Region equipmentRegion(int slot,int state) {
+    if (g_hudSuite==HudSuite::Mw4) return mw4_suite::Kit().beds[slot][state].region;
+    return bf6_suite::panels[bf6_suite::panelIndex(slot)+state];
+}
+int panelStates(int slot) { return g_hudSuite==HudSuite::Bf6 && slot>=2 ? 3 : 2; }
 float EngClientCurTime() { return curTime; }
 #include "bus/helpers/skeeto_memread.h"
 __VOICE_READ__
@@ -98,6 +125,50 @@ void SurfSetTextureRGBA(int,const unsigned char* rgba,int w,int h,int) {
     check.art=&FindSuite(g_hudSuite)->art();
     check.width=w; check.height=h;
     assert(Pack(check,ui.scale));
+    if (g_hudSuite==HudSuite::Mw4 || g_hudSuite==HudSuite::Bf6) {
+        // Sample inside the bed, away from the key and border. Test the
+        // uploaded alpha, so an empty or overwritten tile cannot pass.
+        for (int slot=0;slot<5;++slot) {
+            int alpha[3]{};
+            for (int state=0;state<panelStates(slot);++state) {
+                const auto r=equipmentRegion(slot,state);
+                assert(r.w>0 && r.h>0 && r.x>=0 && r.y>=0 && r.x+r.w<=w && r.y+r.h<=h);
+                alpha[state]=rgba[4*((r.y+r.h/3)*w+r.x+r.w/3)+3];
+            }
+            assert(alpha[0]>0 && alpha[1]>alpha[0]);
+            if (panelStates(slot)==3) assert(alpha[2]>0 && alpha[2]<alpha[0]);
+        }
+    }
+    if (g_hudSuite==HudSuite::Mw4) {
+        // Validate the uploaded masks, including the compact 8+1 roster.
+        // A snapped staircase can have the right slope but loses edge coverage.
+        for (int i=0;i<_countof(mw4_suite::rowSizes);++i) {
+            const auto& row=mw4_suite::Row(i);
+            int key=mw4_suite::RowStart+3*i;
+            for (const auto r : {row.health,row.accent,row.frame}) {
+                const auto slot=check.marks[key++];
+                assert(r.x==slot.x && r.y==slot.y && r.w<=slot.w && r.h<=slot.h);
+                auto alpha=[&](int x,int y) { return rgba[4*((r.y+y)*w+r.x+x)+3]; };
+                if (r.x==row.frame.x && r.y==row.frame.y) {
+                    assert(!alpha(r.w/2,r.h/2));
+                    int corners=0;
+                    for (int x=0;x<r.w;++x) for (int y=0;y<r.h;++y)
+                        if (alpha(x,y) && alpha(x,y)<223 && (x<row.margin || x>=r.w-row.margin))
+                            corners|=1<<((x>=r.w/2)+2*(y>=r.h/2));
+                    assert(corners==15);
+                    continue;
+                }
+                const float thickness=row.pixels*(r.y==row.health.y && r.x==row.health.x ? 4.f : 1.65f);
+                for (int x=0;x<r.w;++x) {
+                    const float edge=row.lift-(x+.5f)*8.5f/233.f;
+                    const int first=int(edge);
+                    assert(first>=0 && first<r.h);
+                    const float firstCoverage=(std::min)(thickness,first+1-edge);
+                    assert(fabsf(firstCoverage-alpha(x,first)/255.f)<.005f);
+                }
+            }
+        }
+    }
     {
         const auto colon=check.colon;
         int topX=0,topN=0,botX=0,botN=0;
@@ -266,7 +337,9 @@ int tintOpacity;
 bool inspectingPanels;
 int headerPanels, consolePanels;
 void SurfColor(int r,int g,int b,int a) { tintRgb=RGB(r,g,b);tintOpacity=a; }
-void SurfFill(int,int,int,int) {}
+void SurfFill(int x,int y,int,int) {
+    if (x>width/2 && y>height*3/4) ++tacticalDraws.liveFills;
+}
 void SurfDrawTextured(int x,int y,int r,int b,int id) {
     assert(id==97 && x<width/2 && (isKoi() ? y>height*2/3 : y>height*3/4));
     ++portraits;
@@ -275,12 +348,38 @@ bool SurfDrawTexturedUv(int x,int y,int r,int b,int id,float u,float v,float s,f
     ++calls;
     assert(x>=0 && y>=0 && r<=width && b<=height && r>=x && b>=y);
     for (float uv : {u,v,s,t}) assert(uv>=0 && uv<=1);
+    if (id==tacticalTexture) {
+        assert(g_hudSuite==HudSuite::Bf6 || g_hudSuite==HudSuite::Mw4);
+        assert(r>x && b>y && u<s && v<t);
+        if (x<width/2) ++tacticalDraws.roster;
+        else ++tacticalDraws.equipment;
+        return !fail;
+    }
     // Reconstruct the sampled span after the Source half-texel inset.
     const int sx=int(.5f+u*(textureW-1)+.1f), sy=int(.5f+v*(textureH-1)+.1f);
     const auto& map=*ui.atlas;
+    if (!inspectingVoice && (g_hudSuite==HudSuite::Mw4 || g_hudSuite==HudSuite::Bf6)) {
+        if (g_hudSuite==HudSuite::Mw4 && sx==mw4_suite::Kit().shade.x && sy==mw4_suite::Kit().shade.y) {
+            // The same soft shadow scales to all four row pitches.
+            assert(x<width/2 && r>x && b>y && tintOpacity>0);
+            ++tacticalDraws.shadows;
+            return !fail;
+        }
+        for (int slot=0;slot<5;++slot) for (int state=0;state<panelStates(slot);++state) {
+            const auto tile=equipmentRegion(slot,state);
+            if (sx!=tile.x || sy!=tile.y) continue;
+            assert(x>width/2 && y>height*3/4);
+            assert(!(tacticalDraws.panels[state] & (1<<slot)));
+            tacticalDraws.panels[state]|=1<<slot;
+        }
+    }
     for (const auto icon : map.voice) {
         if (sx!=icon.x || sy!=icon.y) continue;
-        assert(r-x==icon.w && b-y==icon.h);
+        // The MW4 badge follows the two portrait row sizes, including
+        // the smaller badges for teammates. The other suites draw at 1:1.
+        if (g_hudSuite==HudSuite::Mw4) {
+            assert(b>y && abs((r-x)-1.3f*(b-y))<=1.2f);
+        } else assert(r-x==icon.w && b-y==icon.h);
         ++voiceDraws;
         return !fail;
     }
@@ -405,7 +504,16 @@ int TeamHudBindPlayerFace(uint32_t account,int,bool) {
 }
 const wchar_t* TeamHudCharName(int) { return L"Nick"; }
 const wchar_t* TeamHudWepLabel(int) { return L"Equipment"; }
-bool TeamHudTryDrawWepIconLetterbox(int,int,int,int,int,const char*) { return false; }
+bool TeamHudTryDrawWepIconLetterbox(int x,int y,int w,int h,int kind,const char*) {
+    if ((g_hudSuite==HudSuite::Bf6 || g_hudSuite==HudSuite::Mw4) && x>width/2 && y>height*3/4) {
+        assert(w>0 && h>0 && x+w<=width && y+h<=height);
+        ++tacticalDraws.items;
+        if (kind==TW_M16) { tacticalDraws.primaryX=x; tacticalDraws.primaryY=y; }
+        else if (kind==TW_Pistol) ++tacticalDraws.side;
+        else ++tacticalDraws.utility;
+    }
+    return false;
+}
 int TeamHudReadHandleIdx(void*,int) { return active; }
 int WepClipCapResolve(int id, int kind) { return id==5 && kind==TW_M16 ? 80 : id==6 && kind==TW_Pistol ? 25 : 0; }
 void TeamHudReadGunAmmo(void*,int id,int,int* clip,int* reserve) {
@@ -449,6 +557,112 @@ void checkGauge() {
         if (clip>=6) assert(abs(fillHeight-length*std::min(clip,50)/50)<=1);
     }
     assert(uploads==before);
+}
+
+void checkTactical() {
+    inspectingPanels=inspectingVoice=false;
+    auto& me=g_teamHudLocal;
+    me.clip=50; me.sideClip=15; me.ammo=360;
+    for (auto& s : g_teamHudSlots) s={};
+    for (int i=0;i<8;++i) {
+        auto& s=g_teamHudSlots[i];
+        s=me; s.userid=201+i; s.ent=2+i;
+    }
+    for (const auto suite : {HudSuite::Mw4,HudSuite::Bf6}) {
+        g_hudSuite=suite;
+        HudSuiteSiCountFlag(suite)=HudSuiteMissionFlag(suite)=false;
+        HudSuiteMask(suite)=0;
+        const bool mw=suite==HudSuite::Mw4;
+        for (auto size : {SIZE{640,480},SIZE{1280,720},SIZE{1920,1080},SIZE{3440,1440}}) {
+            width=size.cx; height=size.cy;
+            active=5;
+            HudSuitesReset();
+            DWORD now=1000;
+            auto paint=[&] {
+                tacticalDraws={};
+                magazineReads=lookups=elimLines=0;
+                assert(HudSuitesBegin());
+                ui.now=now;
+                HudSuitesPaint();
+                assert(HudSuitesReplacingStock() && !lookups && !elimLines);
+                return tacticalDraws;
+            };
+            const auto full=paint();
+            assert(HudSuitesReplacingWeapon() && magazineReads==1);
+            assert(full.roster && full.equipment && full.items==5 && full.side==1 && full.utility==3);
+            assert(full.panels[0]==0x1e && full.panels[1]==1 && !full.panels[2]);
+            if (mw) assert(full.shadows==9);
+            // Screen anchors of the original primary icon box on a 480-high plane.
+            const float factor=height/480.f;
+            assert(fabsf(width-full.primaryX-(mw ? 131.8f : 118.f)*factor)<2);
+            assert(fabsf(full.primaryY-(mw ? 419.48f : 416.5f)*factor)<2);
+            const int before=uploads;
+            if (mw) {
+                const auto last=tactical::badge(g_teamHudSlots[7]);
+                assert(last==2 && tactical::badge(me)==1);
+                std::swap(g_teamHudSlots[0],g_teamHudSlots[7]);
+                paint();
+                assert(tactical::badge(g_teamHudSlots[0])==last);
+                std::swap(g_teamHudSlots[0],g_teamHudSlots[7]);
+            }
+            HudSuiteMask(suite)=1<<HudPartSelfOnly;
+            const auto solo=paint();
+            assert(solo.roster>0 && solo.roster<full.roster && solo.equipment==full.equipment);
+            if (mw) assert(solo.shadows==1);
+            HudSuiteMask(suite)=0;
+            // Only the outgoing and incoming slots need live layers during
+            // the switch. Once the animation settles all five are baked.
+            active=6;
+            assert(paint().panels[1]==1);
+            now+=60;
+            const auto moving=paint();
+            assert(moving.panels[0]==0x1c && !moving.panels[1] && !moving.panels[2]);
+            assert(moving.liveFills>full.liveFills);
+            now+=65;
+            const auto settled=paint();
+            assert(settled.panels[0]==0x1d && settled.panels[1]==2 && !settled.panels[2]);
+            assert(settled.liveFills<moving.liveFills);
+            if (!mw) {
+                me.pills=TW_None;
+                const auto empty=paint();
+                assert(empty.panels[2]==(1<<4) && empty.items==4);
+                me.pills=TW_Pills;
+            }
+            active=8;
+            assert(paint().items==5 && !magazineReads);
+            g_dbgLifeState=2;
+            const auto dead=paint();
+            assert(!HudSuitesReplacingWeapon() && dead.roster && !dead.equipment && !dead.items);
+            g_dbgLifeState=0;
+            active=6;
+            assert(paint().items==5 && magazineReads==1 && tactical::weight(1)==1.f);
+            assert(uploads==before);
+            for (int unavailable : {0,512}) {
+                tacticalSize=unavailable;
+                assert(!HudSuitesBegin() && !HudSuitesReplacingStock() && !HudSuitesReplacingWeapon());
+                tacticalSize=1024;
+                assert(paint().equipment && HudSuitesReplacingWeapon());
+            }
+            assert(uploads==before);
+            if (width==1920) {
+                const float scale=ui.scale;
+                const int textures=atlasCreates;
+                g_hudSuite=HudSuite::Off;
+                assert(!HudSuitesBegin() && !HudSuitesReplacingStock());
+                g_hudSuite=suite;
+                assert(paint().panels[1]==2 && uploads==before);
+                // Same scale, different pixel rounding for right-anchored slots.
+                width+=321;
+                hidden=true;
+                assert(!HudSuitesBegin() && uploads==before);
+                hidden=false;
+                const auto wide=paint();
+                assert(ui.scale==scale && uploads==before+1);
+                assert(abs(wide.primaryX-full.primaryX-321)<=1);
+                assert(paint().panels[1]==2 && uploads==before+1 && atlasCreates==textures);
+            }
+        }
+    }
 }
 
 int main() {
@@ -932,6 +1146,7 @@ int main() {
         checkVoice(0);
         assert(!playerReads);
     }
+    checkTactical();
     Gdiplus::GdiplusShutdown(token);
     puts("PASS HUD suite layout, AA, gear, survivor ownership, independent feed, portrait fallback, victim colors and UI reload");
 }

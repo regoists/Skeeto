@@ -287,6 +287,10 @@ void WeaponCapacityResolve() {
 	Log("weapon capacity: native script lookup=%p; missing/invalid data uses vanilla fallback", (void*)g_weaponInfoFn);
 }
 
+bool WeaponDualPistols(int index) {
+	return index > 0 && index < 2048 && Dual(EntGet(index));
+}
+
 int WeaponClipCapacity(void* weapon, int kind, bool display) {
 	const int vanilla = VanillaClip(kind);
 	if (!vanilla) return 0;

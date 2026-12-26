@@ -16,15 +16,37 @@ FIXTURE = r'''
 #include <Windows.h>
 #include <gdiplus.h>
 #include "view/skeeto_xhair_style.h"
+#include "view/skeeto_xhair_texture.h"
+#include "platform/skeeto_game_files.h"
 #include "settings/skeeto_settings_registry.h"
 #include <cassert>
 #include <cstring>
 #include <algorithm>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
 
 HWND g_gameHwnd = nullptr;
+char g_gameL4d2Dir[MAX_PATH]{};
+static int screenHeight=1080;
+static bool workshop=false;
+static std::vector<std::string> mounted;
+
+bool SurfGetScreenSize(int* w, int* h) {
+    *w=1920; *h=screenHeight;
+    return true;
+}
+bool DlcGameFileExists(const char* name) {
+    return workshop && (!strcmp(name,"materials/vgui/crosshair.vmt")
+                     || !strcmp(name,"materials/vgui/hud/crosshair.vmt"));
+}
+int DlcForEachGameGlobLimited(const char* glob, int limit, void (*visit)(const char*, void*), void* ctx) {
+    assert(!strcmp(glob,"materials/skeeto/xhair/*.vmt"));
+    const int count=(std::min)(limit,int(mounted.size()));
+    for (int i=0;i<count;++i) visit(mounted[i].c_str(),ctx);
+    return count;
+}
 
 static void Load(FILE* f) {
     SkeetoSettingsResetAll();
@@ -172,6 +194,194 @@ static void CheckEngineCvars() {
 }
 #endif
 
+using Group=TexXhairGroup;
+static void Selection(Group expected,int index,int count) {
+    const auto s=TexXhairCurrentSelection();
+    assert(s.group==expected && s.index==index && s.count==count);
+    if (index>=0) assert(s.name && *s.name);
+}
+
+static void ReloadSettings() {
+    FILE* f=fopen("settings.ini","w+");
+    assert(f);
+    TexXhairRememberCurrent();
+    assert(SkeetoSettingsSaveAll(f));
+    rewind(f);
+    Load(f);
+    assert(fclose(f)==0);
+}
+
+// Fixture names are independent of the production classifier and any
+// installed asset pack. Only the GAME enumeration and screen size are fake.
+static void CheckTextureCatalog() {
+    static_assert(kTexXhairMax==256);
+    auto& cfg=g_xhairSettings;
+    LoadText("");
+    TexXhairRefreshList();
+    assert(g_texXhairCount==0 && !TexXhairPickCurrent());
+    assert(!TexXhairCycle(true,1) && !TexXhairCycle(false,-1));
+    assert(!cfg.textureMaterial[0] && TexXhairCurrentSelection().index==-1);
+
+    const char* presets[]={
+        "anillo","biohazard","calavera","chevron","corazon","corchetes","cruz_fina","cruz_t",
+        "cyberpunk","holo_roja","lust_tattoo","mil_dot","neon_cian_rosa","neon_cyber",
+        "neon_doble","neon_sunset","neon_tri","pro","pro_amarilla","pro_amarilla_t",
+        "pro_cian_gruesa","pro_clasica","pro_contorno","pro_larga_cian","pro_mas_blanco",
+        "pro_micro_blanca","pro_micro_cian","pro_micro_verde","pro_punto_cuadrado",
+        "pro_punto_halo","pro_rosa_contorno","pro_t_rosa","pro_verde_punto","pulso","punto",
+        "rainbow_cross","red_circle","rgb_anillo","rgb_cruz","rgb_diamante","rgb_estrella",
+        "rgb_giro","rgb_hexagono","rgb_latido","rgb_pro","rgb_punto","rgb_triangulo",
+        "t_shape","tactica","vortice","vrchat"
+    };
+    const char* cod[]={
+        "bo6_90splaid","bo6_christmas","bo6_occult","bo6_s2special","bo6_s35jcrafts",
+        "bo6_s35ssword","bo6_s3brush","bo6_s3carver","bo6_s3comics","bo6_s3ev7a",
+        "bo6_s45pday","bo6_s55beach","bo6_s55queen","bo6_s5alterego","bo6_s6upside",
+        "bo6_tactvamp","bo6_transparent",
+        "bo7_s3aghillie","bo7_s5dshake","bo7_s3bamboo","bo7_s4tarot","bo7_s5dronelab",
+        "bo7_s45organ","bo7_s55cosmich","bo7_s15inventor","bo7_aerial","bo7_general",
+        "bo7_s15science","bo7_s15soupedup","bo7_s1mechaeagle","bo7_s25guild",
+        "bo7_s25milspace","bo7_s2cshift","bo7_s2darkbook","bo7_s2rechargue","bo7_s2teleport",
+        "bo7_s35bloodflow","bo7_s35pyroman","bo7_s35silverzm","bo7_s35pcydon","bo7_spider",
+        "bo7_s6wilder","bo7_s6ppatch","bo7_s6mayhem","bo7_s6lucky","bo7_s6clowns",
+        "bo7_s6break","bo7_s6alien","bo7_s5bwred","bo7_s45slim"
+    };
+    static_assert(_countof(presets)==51 && _countof(cod)==50);
+    for (auto stem:cod) mounted.emplace_back(std::string(stem)+".vmt");
+    for (auto stem:presets) mounted.emplace_back(std::string(stem)+".vmt");
+    mounted.insert(mounted.end(),{"PRO.VMT","BO6_S35SSWORD.vmt","pro_local.vmt","bo70_x.vmt","ignore.vtf"});
+    workshop=true;
+    TexXhairRefreshList();
+    assert(g_texXhairCount==51+17+33+4);
+    Selection(Group::Presets,-1,51);
+    assert(!TexXhairCurrentSelection().name && !cfg.textureMaterial[0]);
+    assert(TexXhairPickCurrent() && cfg.textureSize==80 && !cfg.textureFullscreen);
+
+    // Walk every member, wrapping backwards from the first and forwards
+    // from the last. Mounted workshop files must not pollute the presets.
+    const std::set<std::string> large={
+        "bo6_christmas","bo6_occult","bo6_s2special","bo7_s25guild","bo7_s35pyroman",
+        "bo7_s4tarot","bo7_s6ppatch","bo7_s35pcydon"
+    };
+    auto walk=[&](Group group,int n) {
+        std::set<std::string> seen;
+        for (int i=0;i<n;++i) {
+            Selection(group,i,n);
+            assert(seen.insert(cfg.textureMaterial).second);
+            const bool game=group==Group::Bo6 || group==Group::Bo7;
+            const char* stem=strrchr(cfg.textureMaterial,'/')+1;
+            assert(!strcmp(TexXhairCurrentSelection().name,game ? stem+4 : stem));
+            assert(cfg.textureSize==(game ? large.count(stem) ? 150 : 110 : 80));
+            assert(!cfg.textureFullscreen);
+            assert(TexXhairCycle(false,1));
+        }
+        Selection(group,0,n);
+        assert(TexXhairCycle(false,-1));
+        Selection(group,n-1,n);
+        assert(TexXhairCycle(false,1));
+        return seen;
+    };
+    const auto base=walk(Group::Presets,51);
+    for (auto stem:presets) assert(base.count(std::string("skeeto/xhair/")+stem));
+    assert(TexXhairCycle(true,1));
+    const auto bo6=walk(Group::Bo6,17);
+    assert(TexXhairCycle(true,1));
+    const auto bo7=walk(Group::Bo7,33);
+    for (auto stem:cod)
+        assert((stem[2]=='6' ? bo6 : bo7).count(std::string("skeeto/xhair/")+stem));
+    assert(TexXhairCycle(true,1));
+    const auto custom=walk(Group::Custom,4);
+    for (auto key:{"vgui/crosshair","vgui/hud/crosshair","skeeto/xhair/pro_local","skeeto/xhair/bo70_x"})
+        assert(custom.count(key));
+    assert(TexXhairCycle(true,1));
+    Selection(Group::Presets,0,51);
+    assert(TexXhairCycle(true,-1));
+    Selection(Group::Custom,0,4);
+
+    // A workshop selection with only the legacy size/full keys survives
+    // both a full lap and a trip to a different group.
+    LoadText("xhair_tex_mat=vgui/hud/crosshair\nxhair_tex_size=230\nxhair_tex_full=1\n");
+    assert(!strcmp(TexXhairPickCurrent(),"vgui/hud/crosshair"));
+    for (int i=0;i<4;++i) assert(TexXhairCycle(false,-1));
+    assert(!strcmp(cfg.textureMaterial,"vgui/hud/crosshair"));
+    assert(cfg.textureSize==230 && cfg.textureFullscreen);
+    assert(TexXhairCycle(true,1) && TexXhairCycle(true,-1));
+    assert(!strcmp(cfg.textureMaterial,"vgui/hud/crosshair"));
+    assert(cfg.textureSize==230 && cfg.textureFullscreen);
+
+    // A single non-empty group must work as the first selection. At 1440p
+    // the 110px style rounds to 150px, the large style to 200px.
+    workshop=false;
+    screenHeight=1440;
+    LoadText("");
+    mounted={"bo6_s35ssword.vmt","bo6_christmas.vmt"};
+    TexXhairRefreshList();
+    Selection(Group::Bo6,-1,2);
+    assert(TexXhairCycle(false,1));
+    assert(!TexXhairCycle(true,1));
+    for (int i=0;i<2;++i) {
+        Selection(Group::Bo6,i,2);
+        assert(cfg.textureSize==(!strcmp(cfg.textureMaterial,"skeeto/xhair/bo6_christmas") ? 200 : 150));
+        assert(TexXhairCycle(false,1));
+    }
+    screenHeight=1080;
+
+    LoadText("xhair_tex_mat=skeeto/xhair/bo6_unmounted\n");
+    Selection(Group::Bo6,-1,2);
+    assert(!strcmp(cfg.textureMaterial,"skeeto/xhair/bo6_unmounted"));
+    assert(TexXhairCycle(false,-1));
+    Selection(Group::Bo6,0,2);
+
+    // The old INI uses a material name, not a global index. Test it with
+    // empty groups in both directions and a different mount order.
+    mounted={"bo7_s3aghillie.vmt","pulso.vmt","bo7_s4tarot.vmt"};
+    LoadText("xhair_tex_mat=skeeto/xhair/pulso\nxhair_tex_t63=skeeto/xhair/pulso,145,1\n");
+    TexXhairRefreshList();
+    Selection(Group::Presets,0,1);
+    assert(!TexXhairCycle(false,-1));
+    assert(cfg.textureSize==145 && cfg.textureFullscreen);
+    assert(TexXhairCycle(true,-1));
+    Selection(Group::Bo7,0,2);
+    const std::string first=cfg.textureMaterial;
+    assert(!cfg.textureFullscreen);
+    cfg.textureSize=190;
+    assert(TexXhairCycle(false,1));
+    Selection(Group::Bo7,1,2);
+    const std::string second=cfg.textureMaterial;
+    assert(first!=second && cfg.textureSize!=190);
+    cfg.textureSize=250;
+    assert(TexXhairCycle(true,1));
+    Selection(Group::Presets,0,1);
+    assert(cfg.textureSize==145 && cfg.textureFullscreen);
+    assert(TexXhairCycle(true,1));
+    assert(cfg.textureMaterial==second && cfg.textureSize==250 && !cfg.textureFullscreen);
+    ReloadSettings();
+    std::reverse(mounted.begin(),mounted.end());
+    TexXhairRefreshList();
+    assert(TexXhairPickCurrent()==second && cfg.textureSize==250);
+    assert(TexXhairCycle(false,-1));
+    assert(cfg.textureMaterial==first && cfg.textureSize==190);
+
+    // Exercise the actual tune writer and reader through the last slot.
+    LoadText("");
+    mounted.clear();
+    for (int i=0;i<270;++i) mounted.emplace_back("workshop_"+std::to_string(i)+".vmt");
+    TexXhairRefreshList();
+    assert(g_texXhairCount==256 && TexXhairPickCurrent());
+    for (int i=0;i<256;++i) {
+        Selection(Group::Custom,i,256);
+        cfg.textureSize=20+i;
+        cfg.textureFullscreen=i%3==0;
+        assert(TexXhairCycle(false,1));
+    }
+    ReloadSettings();
+    for (int i=0;i<256;++i) {
+        Selection(Group::Custom,i,256);
+        assert(cfg.textureSize==20+i && cfg.textureFullscreen==(i%3==0));
+        assert(TexXhairCycle(false,1));
+    }
+}
+
 int main() {
     LoadText("");
     assert(!g_xhairSettings.enabled && g_xhairSettings.style == 1 && XhairT().dot == 3);
@@ -188,13 +398,7 @@ int main() {
              "xhair_tex=1\nxhair_tex_size=180\nxhair_tex_mat=scope/test\n"
              "xhair_tex_t0=scope/test,145,1\nxhair_tex_t1=scope/test,180,0");
     CheckSettings();
-    FILE* f = fopen("settings.ini", "w+");
-    assert(f);
-    TexXhairRememberCurrent();
-    assert(SkeetoSettingsSaveAll(f));
-    rewind(f);
-    Load(f);
-    assert(fclose(f) == 0);
+    ReloadSettings();
     CheckSettings();
     XhairResetCurrentStyle();
     assert(XhairT().length == 8 && XhairT().dot == 3 && XhairT().alpha == 100);
@@ -202,6 +406,7 @@ int main() {
 #ifdef SKEETO_TEST_XHAIR_ENGINE
     CheckEngineCvars();
 #endif
+    CheckTextureCatalog();
     Gdiplus::GdiplusStartupInput in;
     ULONG_PTR token = 0;
     assert(Gdiplus::GdiplusStartup(&token, &in, nullptr) == Gdiplus::Ok);
@@ -288,7 +493,11 @@ class XhairStyleCatalogChecks(unittest.TestCase):
             settings = locate("skeeto_settings_registry.cpp")
             extra = [settings, locate("skeeto_settings_fields.cpp")] if settings.is_file() else []
             ui_text = locate("skeeto_ui_text.cpp")
-            compile_cpp([cpp, STYLE, *extra, ui_text], exe, flags=(*CPP17, *extra_flags),
+            # Compile the live catalog and selection code up to the renderer.
+            # Binding/drawing needs the engine, which the offline test does not own.
+            texture = locate("skeeto_xhair_texture.cpp").read_text(encoding="utf-8-sig")
+            catalog = write_cpp(work / "catalog.cpp", texture[:texture.index("\nvoid TexXhairRebind(")])
+            compile_cpp([cpp, STYLE, catalog, *extra, ui_text], exe, flags=(*CPP17, *extra_flags),
                         includes=[CORE], libs=["user32.lib", "gdi32.lib", "gdiplus.lib"])
             check_fixture(exe, timeout=10)
 

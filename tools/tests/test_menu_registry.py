@@ -665,6 +665,10 @@ ring_rows = array_rows(source("skeeto_xhair_menu.h"), "kRingCrosshairMenuItems")
 assert [row[0].split("::")[-1] for row in ring_rows] == [
     "Toggle", "OpenCf", "CycleColor", "CycleMode", "CycleAlpha", "ToggleGunDebugSpread"
 ]
+texture_rows = array_rows(XHAIR_HEADER, "kTextureCrosshairMenuItems")
+assert [row[2].split("::")[-1] for row in texture_rows] == [
+    "Toggle", "CycleGroup", "CycleMaterial", "CycleSize", "ToggleFullScreen",
+]
 assert routes["kMenuPageFeedbackPicker"] == "FeedbackPickerPaint"
 
 assert "FeedbackPickerDigit(digit)" in _key_impl
