@@ -291,6 +291,16 @@ static void* TpsAimLocalPawn(float* eye) {
 	for (int i=0;i<3;++i) eye[i]=origin[i]+view[i];
 	return TpsAimFinite3(eye) ? me : nullptr;
 }
+// Camera convergence only. Both human survivors and the bot left behind
+// during idle can cross the shoulder ray without crossing the shooter's ray.
+static bool TpsAimTeammate(void* entity) {
+	const int slot=EntGetRefHandle(entity)&0xfff;
+	if (slot<1 || slot>32 || EntGet(slot)!=entity) return false;
+	int team=0;
+	if (!EntRead(entity,g_offTeam,&team) || team!=2) return false;
+	const char* name=EntNetClassName(slot);
+	return name && (!strcmp(name,"CTerrorPlayer") || !strcmp(name,"SurvivorBot"));
+}
 static bool TpsAimSceneReady() {
 	return g_engine && g_entlist && g_trace && EngInGame() && !EngDrawingLoading() && !EngGameUiVisible()
 		&& !g_hudTransitionQuiet.load(std::memory_order_relaxed) && !g_hudPostMissionQuiet
@@ -318,33 +328,36 @@ static bool TpsAimCenterPoint(void* me,const float* eye,float* point,bool* obstr
 	};
 	TraceResultPod tr{}; ++g_tpsAimTraces;
 	if (!EngTraceLine(start,farPoint,kMaskShot,me,&tr) || !valid(tr)) return false;
-	if (tr.startsolid || tr.allsolid) {
-		// One bounded retry for a center line beginning in nearby geometry.
-		// BSP supplies an exit fraction; an actor is skipped for target selection
-		// only. The physical shot below never inherits that extra skip.
-		if (!tr.allsolid && std::isfinite(tr.fractionleftsolid)
+	// A teammate even slightly ahead of the eyes can make the eye-to-target
+	// angle jump by almost 90 degrees. Retry the same line once, ignoring
+	// additional survivors on that pass without a player scan or a trace loop.
+	const bool inside=tr.startsolid || tr.allsolid;
+	void* const worldEntity=EntGet(0);
+	const bool teammate=tr.ent && tr.ent!=worldEntity && TpsAimTeammate(tr.ent);
+	if (inside || teammate) {
+		void* skip=tr.ent;
+		if (!teammate && !tr.allsolid && std::isfinite(tr.fractionleftsolid)
 			&& tr.fractionleftsolid>0.f && tr.fractionleftsolid<1.f) {
 			const float exit=begin+(8192.f-begin)*tr.fractionleftsolid+0.03125f;
 			if (exit>=8192.f) return false;
 			for (int i=0;i<3;++i) start[i]=g_tpsAimPose.camera[i]+g_tpsAimPose.forward[i]*exit;
-			tr={}; ++g_tpsAimTraces;
-			if (!EngTraceLine(start,farPoint,kMaskShot,me,&tr)) return false;
-		} else {
-			void* overlap=tr.ent;
-			if (!overlap || overlap==me || overlap==EntGet(0)) return false;
-			tr={}; ++g_tpsAimTraces;
-			if (!EngTraceLineSkip2(start,farPoint,kMaskShot,me,overlap,&tr)) return false;
-		}
-		if (!valid(tr) || tr.startsolid || tr.allsolid) return false;
+			skip=nullptr;
+		} else if (!skip || skip==me || skip==worldEntity) return false;
+		tr={}; ++g_tpsAimTraces;
+		if (!EngTraceLineSkip2(start,farPoint,kMaskShot,me,skip,&tr,TpsAimTeammate)
+			|| !valid(tr) || tr.startsolid || tr.allsolid) return false;
 	}
 	if (!TpsAimPointAheadOfEye(eye,tr.endpos,g_tpsAimPose.forward)) return false;
 	TraceResultPod shot{}; ++g_tpsAimTraces;
-	if (!EngTraceLine(eye,tr.endpos,kMaskShot,me,&shot) || !valid(shot)
-		|| shot.startsolid || shot.allsolid) return false;
+	// Physical obstruction is independent of the camera. Keep the center
+	// direction even when a teammate overlaps the eye, but flag the blockage.
+	if (!EngTraceLine(eye,tr.endpos,kMaskShot,me,&shot) || !valid(shot)) return false;
+	const bool eyeInside=shot.startsolid || shot.allsolid;
+	if (eyeInside && (!shot.ent || shot.ent==worldEntity || !TpsAimTeammate(shot.ent))) return false;
 	float miss2=0.f;
 	for (int i=0;i<3;++i) { const float d=shot.endpos[i]-tr.endpos[i]; miss2+=d*d; }
-	const bool sameTarget=tr.ent && tr.ent==shot.ent && tr.ent!=EntGet(0);
-	if (obstructed) *obstructed=shot.fraction<1.f && miss2>1.f && !sameTarget;
+	const bool sameTarget=tr.ent && tr.ent==shot.ent && tr.ent!=worldEntity;
+	if (obstructed) *obstructed=eyeInside || (shot.fraction<1.f && miss2>1.f && !sameTarget);
 	// Preserve the center-line target for AAC's camera angle calculation. The
 	// existing third-person marker traces the actual shaped ray from the eyes.
 	memcpy(point,tr.endpos,3*sizeof(float)); return true;

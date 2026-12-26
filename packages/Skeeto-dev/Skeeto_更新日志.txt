@@ -35,6 +35,7 @@ Skeeto 公开交流群：1134573906
 - 优化自定义主菜单和 Skeeto 菜单的图标、数字和翻页箭头，减少缩放时的模糊与锯齿。 (@regoists)
 修复：
 - 修复自由镜头因第三人称弹道修正的额外检查误报版本不支持、反复开关后无法启用的问题。输入和视角就绪后才接管操作，隐藏武器不可用时仍可飞行。 (@regoists)
+- 修复第三人称弹道修正时，队友从准星前经过或与玩家重叠会导致瞄准方向突然偏移的问题。 (@regoists)
 - 修复自定义 ESC 菜单编辑器读写方案时点击透明度滑块可能导致误操作或崩溃的问题。 (@regoists)
 - 修复菜单颜色预览和部分数值项的选中标记显示异常，以及插件数值项重复显示调节提示的问题。 (@regoists)
 - 修复开启自动语音后，本人的开麦提示可能持续显示的问题。 (@regoists)
@@ -68,6 +69,7 @@ Changed:
 - Sharpened icons, numbers and navigation arrows in the custom main menu and Skeeto menu to reduce blur and jagged edges at different scales. (@regoists)
 Fixed:
 - Fixed false unsupported-build warnings in Free Camera caused by third-person aim checks and a failure to activate after repeated toggles. Flight now waits for both input and camera readiness and still works when weapon hiding is unavailable. (@regoists)
+- Fixed third-person aim suddenly shifting when teammates crossed the crosshair or overlapped the player. (@regoists)
 - Fixed a possible crash or unintended edit when clicking an opacity slider while the ESC menu editor was loading or saving a preset. (@regoists)
 - Fixed missing menu color previews and selection markers on some numeric options, and duplicate adjustment hints for plugin settings. (@regoists)
 - Fixed the local speaking indicator staying on when voice activation was enabled. (@regoists)

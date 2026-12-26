@@ -6,6 +6,7 @@ from test_support.harness import CORE, CPP17, locate, require_block, compile_cpp
 
 BOUNDARIES = r'''
 #include <cassert>
+#include <cstdint>
 #include <cmath>
 #include <cstring>
 #include <cstdio>
@@ -20,15 +21,31 @@ struct Pose { float camera[3],forward[3];unsigned at;void* pawn;bool valid; };
 static Pose g_tpsAimPose;
 static unsigned g_tpsAimTraces=0;
 static unsigned GetTickCount(){return now;}
-void* EntGet(int i){assert(i==0);return world;}
+// The synthetic scene includes players, a stale player handle and a prop.
+static void* const human=(void*)8;
+static void* const bot=(void*)9;
+static void* const prop=(void*)10;
+static void* const stale=(void*)11;
+static int g_offTeam=12;
+static int EntGetRefHandle(void* entity){return int(uintptr_t(entity))|0x1000;}
+static void* EntGet(int i){return i==0 ? world : i==11 ? nullptr : (void*)i;}
+static const char* EntNetClassName(int i){
+ return i==9 ? "SurvivorBot" : i==10 ? "CPhysicsProp" : "CTerrorPlayer";
+}
+static bool EntRead(void* entity,int off,int* team){
+ assert(off==g_offTeam);
+ *team=(entity==human || entity==bot || entity==prop || entity==stale) ? 2 : 3;
+ return true;
+}
+// FILTER
 struct Box {float lo[3],hi[3];void* entity;};
 static Box boxes[5];static int count=0;
-static bool Trace(const float* a,const float* b,void* skip0,void* skip1,TraceResultPod* out){
+static bool Trace(const float* a,const float* b,void* skip0,TraceFilterSkip2* filter,TraceResultPod* out){
  ++calls;if(calls==failCall)return false;
  *out={};out->fraction=1.f;std::memcpy(out->endpos,b,12);
  for(int n=0;n<count;++n){
   const auto& box=boxes[n];
-  if(box.entity==skip0 || (skip1 && box.entity==skip1))continue;
+  if(box.entity==skip0 || (filter && !filter->ShouldHitEntity(box.entity,kMaskShot)))continue;
   float enter=0,exit=1;bool inside=true,hit=true;
   for(int i=0;i<3;++i){
    inside=inside && a[i]>box.lo[i] && a[i]<box.hi[i];
@@ -54,9 +71,12 @@ static bool Trace(const float* a,const float* b,void* skip0,void* skip1,TraceRes
 static bool EngTraceLine(const float* a,const float* b,unsigned mask,void* skip,TraceResultPod* out){
  assert(mask==kMaskShot && skip==pawnEntity);return Trace(a,b,skip,nullptr,out);
 }
-bool EngTraceLineSkip2(const float* a,const float* b,unsigned mask,void* skip0,void* skip1,TraceResultPod* out){
- assert(mask==kMaskShot && skip0==pawnEntity && skip1 && skip1!=pawnEntity);++skipCalls;
- return Trace(a,b,skip0,skip1,out);
+bool EngTraceLineSkip2(const float* a,const float* b,unsigned mask,void* skip0,void* skip1,TraceResultPod* out,bool (*alsoSkip)(void*)){
+ assert(mask==kMaskShot && skip0==pawnEntity && skip1!=pawnEntity);
+ if(skip1)++skipCalls;
+ TraceFilterSkip2 filter{};
+ filter.skip0=skip0;filter.skip1=skip1;filter.alsoSkip=alsoSkip;
+ return Trace(a,b,nullptr,&filter,out);
 }
 '''
 
@@ -79,8 +99,38 @@ int main(){
  Reset();boxes[count++]={{-5,15,-5},{10,25,5},world};
  assert(TpsAimCenterPoint(pawnEntity,eye,point) && point[0]==1000 && calls==3 && skipCalls==0);
  bool blocked=false;
- // A front-facing hit must remain the target, even at cover/teammate distance.
- for(void* entity : {world,(void*)3}) {
+ // Alternate a clear view with both kinds of survivors crossing each shoulder.
+ // Verify the actual eye angle, not only the trace or a success flag.
+ for(float side : {-20.f,20.f}) {
+  Reset();g_tpsAimPose.camera[1]=side;
+  float raw[3]{},base[3]{},aim[3]{};
+  assert(TpsAimCenterPoint(pawnEntity,eye,point,&blocked) && !blocked);
+  assert(TpsAimAnglesToPoint(eye,point,raw,base));
+  for(void* entity : {human,bot}) {
+   calls=skipCalls=0;count=1;
+   boxes[count++]={{5,side-5,-5},{10,side+5,5},entity};
+   boxes[count++]={{14,side-5,-5},{24,side+5,5},entity==human ? bot : human};
+   assert(TpsAimCenterPoint(pawnEntity,eye,point,&blocked) && !blocked);
+   assert(calls==3 && skipCalls==1 && point[0]==1000 && point[1]==side);
+   assert(TpsAimAnglesToPoint(eye,point,raw,aim) && !std::memcmp(base,aim,sizeof(base)));
+   boxes[count++]={{45,side-5,-5},{50,side+5,5},(void*)7};
+   assert(TpsAimCenterPoint(pawnEntity,eye,point,&blocked) && point[0]==45 && !blocked);
+   boxes[3].entity=world;
+   assert(TpsAimCenterPoint(pawnEntity,eye,point,&blocked) && point[0]==45 && !blocked);
+  }
+ }
+ // An ally overlapping the origin or blocking the true shot remains a physical obstruction.
+ Reset();boxes[count++]={{-5,-5,-5},{10,25,5},human};
+ boxes[count++]={{-4,15,-5},{20,25,5},bot};
+ assert(TpsAimCenterPoint(pawnEntity,eye,point,&blocked) && blocked && point[0]==1000 && calls==3);
+ Reset();boxes[count++]={{5,15,-5},{10,25,5},human};
+ boxes[count++]={{25,-4,-5},{35,4,5},bot};
+ assert(TpsAimCenterPoint(pawnEntity,eye,point,&blocked) && blocked && point[0]==1000 && calls==3);
+ Reset();boxes[count++]={{-5,15,-5},{10,25,5},world};
+ boxes[count++]={{15,15,-5},{20,25,5},bot};
+ assert(TpsAimCenterPoint(pawnEntity,eye,point,&blocked) && !blocked && point[0]==1000 && calls==3);
+ // Real cover, infected, props and unverified entities must stay in the camera ray.
+ for(void* entity : {world,(void*)3,prop,stale}) {
   Reset();boxes[count++]={{5,15,-5},{10,25,5},entity};
   assert(TpsAimCenterPoint(pawnEntity,eye,point,&blocked));
   assert(point[0]==5 && !blocked && calls==2 && skipCalls==0);
@@ -122,7 +172,7 @@ int main(){
  Reset();g_tpsAimPose.valid=false;assert(!TpsAimCenterPoint(pawnEntity,eye,point) && calls==0);
  Reset();g_tpsAimPose.at=899;assert(!TpsAimCenterPoint(pawnEntity,eye,point) && calls==0);
  Reset();g_tpsAimPose.pawn=(void*)8;assert(!TpsAimCenterPoint(pawnEntity,eye,point) && calls==0);
- std::puts("PASS actual TPS center-point function: camera-side cover, overlapping actor/BSP, real obstruction, bounded retries and recovery");
+ std::puts("PASS actual TPS center-point function: stable aim across survivors, real obstruction, overlapping actor/BSP and bounded recovery");
 }
 '''
 
@@ -130,11 +180,14 @@ int main(){
 def run():
     source = "\n".join(require_block(locate("skeeto_tps_aim.cpp"), p) for p in (
         r"^static bool TpsAimFinite3\(", r"^static bool TpsAimPointAheadOfEye\(",
+        r"^static bool TpsAimTeammate\(", r"^static bool TpsAimAnglesToPoint\(",
         r"^static bool TpsAimCenterPoint\("))
+    trace_filter = require_block(locate("skeeto_engine_helpers.cpp"), r"^struct TraceFilterSkip2 ") + ";"
+    boundary = BOUNDARIES.replace("// FILTER", trace_filter)
     with TemporaryDirectory(prefix="skeeto-tps-trace-") as temp:
         folder = Path(temp)
         exe = folder / "fixture.exe"
-        compile_cpp([write_cpp(folder / "fixture.cpp", BOUNDARIES + source + CASES)], exe, includes=[CORE], flags=(*CPP17, "/W4", "/WX"))
+        compile_cpp([write_cpp(folder / "fixture.cpp", boundary + source + CASES)], exe, includes=[CORE], flags=(*CPP17, "/W4", "/WX"))
         check_fixture(exe)
 
 

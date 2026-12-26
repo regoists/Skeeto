@@ -41,7 +41,7 @@ int EngEmitLocalSpatialVoice(int entIndex, const char* sample, const float origi
 uintptr_t FindPat(const char* module, const char* pattern);
 bool EngTraceLineWorld(const float* start, const float* end, unsigned mask, struct TraceResultPod* out);
 bool EngTraceLineSkip2(const float* start, const float* end, unsigned mask,
-	void* skip0, void* skip1, struct TraceResultPod* out);
+	void* skip0, void* skip1, struct TraceResultPod* out, bool (*alsoSkip)(void*) = nullptr);
 bool SkeetoNavTraceLine(const float* from, const float* to, unsigned mask, void* skip, void* out,
 	unsigned outBytes);
 bool SkeetoFeaturesOn();

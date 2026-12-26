@@ -775,13 +775,14 @@ struct TraceFilterSkip {
 
 struct TraceFilterSkip2 {
 	virtual bool ShouldHitEntity(void* ent, int) {
-		return ent && ent != skip0 && ent != skip1;
+		return ent && ent != skip0 && ent != skip1 && (!alsoSkip || !alsoSkip(ent));
 	}
 	virtual int GetTraceType() const {
 		return 0;
 	}
 	void* skip0;
 	void* skip1;
+	bool (*alsoSkip)(void*);
 };
 
 // Brush-only traces used by spotlight and other world-geometry consumers.
@@ -906,7 +907,7 @@ int CountPat(const char* module, const char* pattern, uintptr_t* out, int maxOut
 	return hits;
 }
 bool EngTraceLineSkip2(const float* start, const float* end, unsigned mask,
-	void* skip0, void* skip1, TraceResultPod* out) {
+	void* skip0, void* skip1, TraceResultPod* out, bool (*alsoSkip)(void*)) {
 	if (!g_trace || !start || !end || !out) return false;
 	TraceRayPod ray{};
 	ray.delta.x = end[0] - start[0];
@@ -922,6 +923,7 @@ bool EngTraceLineSkip2(const float* start, const float* end, unsigned mask,
 	TraceFilterSkip2 filter{};
 	filter.skip0 = skip0;
 	filter.skip1 = skip1;
+	filter.alsoSkip = alsoSkip;
 	using TraceFn = void(__thiscall*)(void*, const TraceRayPod*, unsigned int, TraceFilterSkip2*, void*);
 	auto fn = (TraceFn)VGet(g_trace, 5);
 	if (!fn || !IsExec((void*)fn)) return false;
