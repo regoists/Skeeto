@@ -1,6 +1,6 @@
 #pragma once
 
-#include "tab/skeeto_panel_draw.h"
+#include "panels/skeeto_panel_draw.h"
 
 struct TabBoardDisplaySettings {
 	int scale;

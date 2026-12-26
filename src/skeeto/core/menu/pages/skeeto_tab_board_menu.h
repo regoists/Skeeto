@@ -11,7 +11,7 @@
 
 #include "tab/skeeto_tab_board.h"
 #include "settings/skeeto_chapstats_settings.h"
-#include "tab/skeeto_panel_draw.h"
+#include "panels/skeeto_panel_draw.h"
 #include "chapstats/skeeto_chapstats_lifecycle.h"
 #include "chapstats/skeeto_chapstats_event_state.h"
 #include "menu/pages/skeeto_tab_board_menu_externs.h"
@@ -34,11 +34,25 @@ inline constexpr TabBoardMenuItem kTabBoardMenuItems[] = {
 	{TabBoardMenuAction::BindTabVanilla, UiId::TabBoardBindVanillaTab, L"[9] TAB 单击原版、双击 Skeeto", -1, "+skeeto_tab_vanilla"},
 };
 
-struct PanelStyleMenuItem { PanelStyleMenuAction action; };
+struct PanelStyleMenuItem {
+	PanelStyleMenuAction action;
+	bool choice;
+};
+inline bool PanelStyleRowEnabled(PanelStyleMenuAction action, PanelTheme theme) {
+	switch (action) {
+	case PanelStyleMenuAction::Background:
+	case PanelStyleMenuAction::Accent:
+	case PanelStyleMenuAction::Text: return theme == PanelTheme::Classic;
+	case PanelStyleMenuAction::Motion: return theme != PanelTheme::Classic;
+	default: return true;
+	}
+}
 inline constexpr PanelStyleMenuItem kPanelStyleMenuItems[] = {
-	{PanelStyleMenuAction::Background}, {PanelStyleMenuAction::Alpha}, {PanelStyleMenuAction::Accent},
-	{PanelStyleMenuAction::Text}, {PanelStyleMenuAction::Border}, {PanelStyleMenuAction::Zebra},
-	{PanelStyleMenuAction::Reset},
+	{PanelStyleMenuAction::Theme, true}, {PanelStyleMenuAction::Motion, false},
+	{PanelStyleMenuAction::Alpha, true}, {PanelStyleMenuAction::Border, true},
+	{PanelStyleMenuAction::Zebra, false}, {PanelStyleMenuAction::Background, true},
+	{PanelStyleMenuAction::Accent, true}, {PanelStyleMenuAction::Text, true},
+	{PanelStyleMenuAction::Reset, false},
 };
 
 enum class ChapStatsMenuAction : unsigned char {
@@ -386,46 +400,61 @@ const int lh = MenuDesignLineH();
 y = SurfWrapDesign(y, cHint,
 	UiText(UiId::PanelStyleHint, L"改动立即保存。在游戏中打开本页时，屏幕中央用实时数据预览面板。"), MenuHintGap());
 y += 4;
+const bool classic = st.theme == PanelTheme::Classic;
+const auto byTheme = UiText(UiId::PsByTheme, L"随主题");
 for (int i = 0; i < (int)_countof(kPanelStyleMenuItems); ++i) {
+	const auto& row = kPanelStyleMenuItems[i];
 	MenuRowStyle rowColor = cText;
-	switch (kPanelStyleMenuItems[i].action) {
-	case PanelStyleMenuAction::Background:
-		swprintf_s(buf, 192, UiText(UiId::PanelStyleBgRow, L"[1] 背景颜色 【%s】"), PanelStyleBgName(st.bg));
+	switch (row.action) {
+	case PanelStyleMenuAction::Theme:
+		swprintf_s(buf, 192, UiText(UiId::PanelStyleThemeRow, L"[1] 视觉主题 【%s】"), PanelThemeName(st.theme));
+		break;
+	case PanelStyleMenuAction::Motion:
+		swprintf_s(buf, 192, UiText(UiId::PanelStyleMotionRow, L"[2] 主题动效 %s"),
+			classic ? UiText(UiId::PsStill, L"【经典为静态】") : onoff(st.motion));
+		rowColor = col(st.motion);
 		break;
 	case PanelStyleMenuAction::Alpha:
-		swprintf_s(buf, 192, UiText(UiId::PanelStyleAlphaRow, L"[2] 背景不透明度 【%d%%】"), st.alpha);
-		break;
-	case PanelStyleMenuAction::Accent:
-		swprintf_s(buf, 192, UiText(UiId::PanelStyleAccentRow, L"[3] 强调 / 高亮色 【%s】"), PanelStyleAccentName(st.accent));
-		break;
-	case PanelStyleMenuAction::Text:
-		swprintf_s(buf, 192, UiText(UiId::PanelStyleTextRow, L"[4] 文字颜色 【%s】"), PanelStyleTextName(st.text));
+		swprintf_s(buf, 192, UiText(UiId::PanelStyleAlphaRow, L"[3] 背景不透明度 【%d%%】"), st.alpha);
 		break;
 	case PanelStyleMenuAction::Border:
-		swprintf_s(buf, 192, UiText(UiId::PanelStyleBorderRow, L"[5] 边框 【%s】"), PanelStyleBorderName(st.border));
+		swprintf_s(buf, 192, UiText(UiId::PanelStyleBorderRow, L"[4] 边框 【%s】"), PanelStyleBorderName(st.border));
 		break;
 	case PanelStyleMenuAction::Zebra:
-		swprintf_s(buf, 192, UiText(UiId::PanelStyleZebraRow, L"[6] 行斑马纹 %s"), onoff(st.zebra));
+		swprintf_s(buf, 192, UiText(UiId::PanelStyleZebraRow, L"[5] 行斑马纹 %s"), onoff(st.zebra));
 		rowColor = col(st.zebra);
 		break;
+	case PanelStyleMenuAction::Background:
+		swprintf_s(buf, 192, UiText(UiId::PanelStyleBgRow, L"[6] 背景颜色 【%s】"), classic ? PanelStyleBgName(st.bg) : byTheme);
+		break;
+	case PanelStyleMenuAction::Accent:
+		swprintf_s(buf, 192, UiText(UiId::PanelStyleAccentRow, L"[7] 强调 / 高亮色 【%s】"),
+			classic ? PanelStyleAccentName(st.accent) : byTheme);
+		break;
+	case PanelStyleMenuAction::Text:
+		swprintf_s(buf, 192, UiText(UiId::PanelStyleTextRow, L"[8] 文字颜色 【%s】"), classic ? PanelStyleTextName(st.text) : byTheme);
+		break;
 	case PanelStyleMenuAction::Reset:
-		wcsncpy_s(buf, _countof(buf), UiText(UiId::PanelStyleReset, L"[7] 恢复默认样式"), _TRUNCATE);
+		wcsncpy_s(buf, _countof(buf), UiText(UiId::PanelStyleReset, L"[9] 恢复默认样式"), _TRUNCATE);
 		break;
 	default:
 		continue;
 	}
-	const auto action = kPanelStyleMenuItems[i].action;
-	if (action != PanelStyleMenuAction::Reset && action != PanelStyleMenuAction::Zebra)
-		rowColor = MenuChoiceLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
 	MenuRenumberItem(buf, _countof(buf), MenuRowDigit(i));
-	line(y, rowColor, buf); y += lh;
+	if (!PanelStyleRowEnabled(row.action, st.theme)) rowColor = cMuted;
+	else if (row.choice) rowColor = MenuChoiceLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
+	line(y, rowColor, buf);
+	y += lh;
 }
-{
+if (classic) {
 	wchar_t hint[320]{};
 	swprintf_s(hint, 320, UiText(UiId::PanelStyleCustomHint,
-		L"    强调色用于顶边、表头和当前页签，高亮色用于最佳值和自己那一行。选「自定义」后，在控制台输入 %hs R G B 设置面板底色（每项 0–255，当前 %d %d %d）；开启斑马纹时，隔行会自动加亮或压暗。"),
+		L"    经典主题可自选配色。在控制台输入 %hs R G B 设置自定义底色（每项 0–255，当前 %d %d %d）。"),
 		tab ? "skeeto_tab_board_bg_rgb" : "skeeto_chapter_stats_bg_rgb", st.cr, st.cg, st.cb);
 	y = SurfWrapDesign(y, cHint, hint, MenuHintGap());
+} else {
+	y = SurfWrapDesign(y, cHint, UiText(UiId::PsThemeHint,
+		L"    关闭动效会保留插画。切回经典主题即可恢复和调整原来的配色。"), MenuHintGap());
 }
 footerNav();
 

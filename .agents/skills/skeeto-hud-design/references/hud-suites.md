@@ -58,7 +58,11 @@ Keep a suite's layout and art in `src/skeeto/core/hud/suites/<name>/`. See [addi
 
 ## Component ownership and player state
 
-Use the existing suites to check coverage. Trace selection through `HudSuite`, `HudSuiteMask` and `HudSuitePartEnabled`. Switch A → B → A with different component settings, then save and reload. The special infected kill streak, chapter statistics and TAB retain their own presentation. A matching interaction progress style belongs in its independent custom HUD selector. Changing suites should leave those choices intact.
+Use the existing suites to check coverage. Trace selection through `HudSuite`, `HudSuiteMask` and `HudSuitePartEnabled`. Switch A → B → A with different component settings, then save and reload. The special infected kill streak, chapter statistics and TAB retain their own presentation. Keep both standalone interaction style selections intact when changing suites.
+
+**Interaction progress.** What can the player read while aiming, and what can they recognize over a moving teammate at a distance? Give the two views their own composition. Try a gesture that naturally measures progress in this world. A clock can orbit, a drink can fill, a flower can travel along a branch. Invent another approach if it reads better. Let the actual interaction drive completion and cancellation. A decorative animation should never suggest that an interrupted action finished.
+
+The existing pairs live in each suite’s `*_interaction.cpp` with the shared drawing path in `hud/interaction/`. Check the independent `HudPartInteraction` and `HudPartWorldInteraction` switches, including when only one overrides a standalone HUD. Test the first and last moments, a two-digit timer, a moving marker passing under the digits, and two nearby teammates with nameplates. Inspect both bright and dark scenes at the actual display size.
 
 Design a speaking indicator for every suite. Use `survivorLabel` on the local survivor and teammates, including compact and idle layouts. Give `SuiteArt::voice` an original silhouette in two 30 × 22 design-unit frames. A small change in the wings, stamp, rays or signal can express activity while the microphone stays easy to identify. Check the negative space at 720p. Keep the name anchored when it fits, reserve the icon inside the name budget and leave health, items and status clear.
 

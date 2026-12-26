@@ -12,6 +12,8 @@ namespace shove_art {
 namespace {
 using namespace Gdiplus;
 
+bool ready = false;
+
 float coverage(float d) { return std::clamp(d + .5f, 0.f, 1.f); }
 
 bool Pack(Atlas& a) {
@@ -244,7 +246,7 @@ const Atlas* Acquire(int digitH, int pipW, int pipH, int railH) {
 	static int lastDigit = 0, lastPipW = 0, lastPipH = 0, lastRail = 0;
 	static int epoch = -1;
 	static void* surface = nullptr;
-	static bool ready = false, stale = false;
+	static bool stale = false;
 	if (digitH <= 0 || pipW <= 0 || pipH <= 0 || railH <= 0) {
 		stale = true;
 		ready = false;
@@ -294,5 +296,10 @@ const Atlas* Acquire(int digitH, int pipW, int pipH, int railH) {
 
 void Invalidate() {
 	Acquire(0, 0, 0, 0);
+}
+
+void RetireFaulted() {
+	// Keep the failed cache key until the surface, epoch or dimensions change.
+	ready = false;
 }
 } // namespace shove_art

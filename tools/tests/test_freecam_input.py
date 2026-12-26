@@ -23,13 +23,31 @@ static bool EngDrawingLoading() { return loading; }
 static bool EngGameUiVisible() { return false; }
 
 static void* table[31]{};
-static int nativeView, nativeVm, foreign;
+static int foreign;
+static int g_freeCamSpeed=1000;
+static HWND g_gameHwnd=nullptr;
+namespace skedit { bool Active(){return false;} }
+#define GetForegroundWindow() g_gameHwnd
+#define GetAsyncKeyState(x) 0
+static void EngSetViewAngles(float*) {}
+static bool FreeCamReadable(const void* p, size_t) { return p != nullptr; }
+static void __fastcall nativeView(void*,void*,void*) {}
+static bool __fastcall nativeVm(void*,void*) { return true; }
+bool TpsAimIsPrimaryMode(void* self) { return self==table; }
+static void TpsAimClear() {}
 static ClientModeState input=ClientModeState::Waiting;
 static bool viewSupported=true, vmSupported=true;
 ClientModeInput CurrentClientModeInput() {
     return {input, input==ClientModeState::Ready ? table : nullptr, viewSupported, vmSupported};
 }
 namespace skmem {
+static bool writable=true;
+static bool Write(void* dst,const void* src,size_t bytes) {
+    if (!writable) return false;
+    assert(bytes==24);
+    std::memcpy(dst,src,bytes);
+    return true;
+}
 static bool Copy(void* dst, const void* src, size_t bytes) {
     assert(src==table+19 || src==table+30);
     assert(bytes==sizeof(void*));
@@ -40,8 +58,8 @@ static bool Copy(void* dst, const void* src, size_t bytes) {
 static bool IsExec(void* p) { return p!=nullptr; }
 static void Log(const char*,...) {}
 #define GetModuleHandleExA(...) TRUE
-static void __fastcall Hooked_FreeCamOverrideView(void*,void*,void*) {}
-static bool __fastcall Hooked_FreeCamShouldDrawViewModel(void*,void*) { return true; }
+static void __fastcall Hooked_FreeCamOverrideView(void*,void*,void*);
+static bool __fastcall Hooked_FreeCamShouldDrawViewModel(void*,void*);
 static bool FreeCamSwapSlot(void** slot, void* expected, void* next) {
     assert(slot==table+19 || slot==table+30);
     if (*slot!=expected) return false;
@@ -60,7 +78,30 @@ static void Stopped() {
     assert(!g_freeCamPending && !g_freeCamFlying && !g_freeCamDrawOpen);
     assert(!g_freeCamHaveAim && !g_freeCam.ready && !g_freeCamMouse.x && !g_freeCamMouse.y);
 }
+static void View(float weaponFov, void* self=table) {
+    struct Setup {
+        int pad0[4], w, pad1, h, pad2[6];
+        float fov, vm, pos[3], angles[3], nearZ, farZ;
+    } v{};
+    static_assert(sizeof(v)==92);
+    v.w=1920; v.h=1080; v.fov=90; v.vm=weaponFov;
+    v.nearZ=2; v.farZ=9000; v.angles[2]=1;
+    Hooked_FreeCamOverrideView(self,nullptr,&v);
+    assert(v.angles[2]==(self==table && weaponFov==65 && !g_freeCamPaused && skmem::writable ? 0 : 1));
+}
+static void CheckInput(bool locked) {
+    FreeCamCmd cmd{};
+    cmd.number=1; cmd.forward=200; cmd.buttons=1; cmd.angles[1]=88; cmd.mousedx=10;
+    const auto raw = cmd;
+    Move(&cmd);
+    if (locked) {
+        assert(!cmd.buttons && cmd.forward==0 && !cmd.mousedx && g_freeCamHaveAim);
+    } else {
+        assert(!memcmp(&cmd,&raw,sizeof(cmd)) && !g_freeCamHaveAim);
+    }
+}
 static void Flying() {
+    View(65);
     assert(g_freeCamFlying && !g_freeCamPending && g_freeCamDrawOpen);
     assert(g_freeCamViewHooked && table[19]==(void*)&Hooked_FreeCamOverrideView);
 }
@@ -74,8 +115,8 @@ static void Disable() {
 }
 int main() {
     using State=ClientModeState;
-    table[19]=&nativeView;
-    table[30]=&nativeVm;
+    table[19]=(void*)&nativeView;
+    table[30]=(void*)&nativeVm;
 
     // The first bind can request flight before the shared input path is ready.
     FreeCamToggleFlying();
@@ -83,6 +124,54 @@ int main() {
     for (int i=0; i<65; ++i) Paint(State::Waiting);
     assert(g_freeCamPending && !g_freeCamFlying && !g_freeCamDrawOpen);
     assert(table[19]==&nativeView && table[30]==&nativeVm);
+    Paint(State::Ready);
+    CheckInput(false); // Hooks installed, no usable view yet.
+    View(65,&foreign);
+    CheckInput(false);
+    for (int i=0; i<20; ++i) {
+        View(5);
+        Paint(State::Ready);
+        CheckInput(false);
+        assert(g_freeCamPending && !g_freeCamFlying && !g_freeCamDrawOpen);
+        assert(Hooked_FreeCamShouldDrawViewModel(table,nullptr));
+    }
+    g_menuVisible=true;
+    Paint(State::Ready);
+    View(65);
+    CheckInput(false);
+    g_menuVisible=false;
+    Paint(State::Ready);
+    Flying();
+    CheckInput(true);
+    assert(!Hooked_FreeCamShouldDrawViewModel(table,nullptr));
+    g_menuVisible=true;
+    Paint(State::Ready);
+    View(65);
+    CheckInput(true);
+    assert(g_freeCamState==FreeCamState::Paused && !g_freeCamMouse.x);
+    g_menuVisible=false;
+    Paint(State::Ready);
+    View(5); // Already active, then the main view becomes unavailable.
+    CheckInput(false);
+    assert(!g_freeCamDrawOpen && !g_freeCamMouse.x);
+    assert(Hooked_FreeCamShouldDrawViewModel(table,nullptr));
+    Flying();
+    CheckInput(true);
+    Hooked_FreeCamOverrideView(table,nullptr,nullptr);
+    CheckInput(false);
+    FreeCamToggleFlying();
+    Stopped();
+    skmem::writable=false;
+    FreeCamToggleFlying();
+    Paint(State::Ready);
+    View(65);
+    CheckInput(false);
+    Stopped();
+    assert(g_freeCamState==FreeCamState::Conflict);
+    Disable();
+    skmem::writable=true;
+    g_optFreeCam=true;
+    FreeCamToggleFlying();
     Paint(State::Ready);
     Flying();
     assert(g_freeCamVmHooked);
@@ -190,11 +279,14 @@ int main() {
 
 if __name__ == "__main__":
     impl = (CORE / "view/skeeto_freecam_fpb.cpp").read_text(encoding="utf-8-sig")
-    state = impl[impl.index("enum class FreeCamState"):impl.index("struct FreeCamCmd")]
+    state = impl[impl.index("enum class FreeCamState"):impl.index("static bool FreeCamReadable(")]
     draw = "static void FreeCamSetDrawLocal(bool enable) { g_freeCamDrawOpen=enable; }\n"
     controls = impl[impl.index("static bool FreeCamWanted("):impl.index("const wchar_t* FreeCamStateText(")]
-    release = impl[impl.index("static void FreeCamUnhookView("):impl.index("static bool FreeCamReadView(")]
-    paint = impl[impl.index("static bool FreeCamBind("):impl.index("void SkCmd_FreeCam(")]
+    release = impl[impl.index("static void FreeCamUnhookView("):impl.index("static void FreeCamSetDrawLocal(bool enable) {")]
+    paint = impl[impl.index("void FreeCamApplyCreateMove("):impl.index("void SkCmd_FreeCam(")]
+    tps = (CORE / "view/skeeto_tps_aim.cpp").read_text(encoding="utf-8-sig")
+    gate = tps[tps.index("if (g_optFreeCam && g_freeCamFlying)"):tps.index("if (!g_optClientTpsAim || g_offTpsMoveType")]
+    move = "bool Move(void* command) { constexpr bool nativeReturn=true; " + gate + "return true; }\n"
     with TemporaryDirectory(prefix="skeeto-freecam-input-") as folder:
-        compile_run(BOUNDARY + state + draw + controls + release + paint + CASES, Path(folder))
+        compile_run(BOUNDARY + state + draw + controls + release + paint + move + CASES, Path(folder))
     print("PASS FreeCam input readiness, cancellation, recovery, teardown and foreign slot ownership")

@@ -52,6 +52,12 @@ LEGACY = {
 
 # Saved switches that must survive a load and save: scenario -> (input, line kept).
 ROUNDTRIP = {
+    "tab-theme": ("tab_board_style_theme=0\ntab_board_style_motion=0\n", "tab_board_style_theme=0"),
+    "chapter-theme": ("chapter_stats_style_theme=3\nchapter_stats_style_motion=0\n", "chapter_stats_style_theme=3"),
+    "suite-screen": ("hud_bloom_interaction=0\nhud_bloom_parts=0\n", "hud_bloom_interaction=0"),
+    "suite-world": ("hud_rush_world_interaction=0\n", "hud_rush_world_interaction=0"),
+    "personal-progress": ("interacthud_style=13\n", "interacthud_style=13"),
+    "teammate-progress": ("world_action_progress_style=4\n", "world_action_progress_style=4"),
     "menu-sonar": ("ui_menu_theme=2\n", "ui_menu_theme=2"),
     "esc-frost": ("escmenu_theme=3\n", "escmenu_theme=3"),
     "reverse-compat-on": ("friendly_fire_reverse_compat=1\n", "friendly_fire_reverse_compat=1"),

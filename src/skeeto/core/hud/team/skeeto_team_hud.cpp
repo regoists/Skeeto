@@ -318,13 +318,11 @@ float TeamHudReadProgressFrac(void* e, float* remainOut) {
 	const float dur = *pd;
 	if (!(dur >= 0.2f && dur <= 30.f)) return -1.f;
 	const float elapsed = EngLastTimeStamp() - *ps;
-	float t = elapsed / dur;
-	if (t < 0.f) t = 0.f;
-	if (t > 1.f) t = 1.f;
-	if (remainOut) {
-		float remain = dur - elapsed;
-		*remainOut = (remain > 0.f) ? remain : 0.f;
-	}
+	// Revive state can still use the clamped fraction. A timed interaction
+	// must expire even if its duration was left set after completion.
+	if (!std::isfinite(elapsed) || (remainOut && elapsed > dur + .12f)) return -1.f;
+	const float t = std::clamp(elapsed / dur, 0.f, 1.f);
+	if (remainOut) *remainOut = dur * (1.f - t);
 	return t;
 }
 
@@ -1394,18 +1392,7 @@ void TeamHudFillSlot(TeamHudSlot& s, void* e, int entIdx, int faceCh, bool isLoc
 		}
 		s.capAtk = atkLive(atk) ? atk : 0;
 	}
-	{
-		const float action = TeamHudReadProgressFrac(e);
-		if (action >= 0.f) {
-			float* ps = (float*)((uint8_t*)e + g_offProgStart);
-			float* pd = (float*)((uint8_t*)e + g_offProgDur);
-			if (PtrCommitted(ps) && PtrCommitted(pd) && *pd >= 0.2f && *pd <= 30.f
-				&& EngLastTimeStamp() <= *ps + *pd + 0.12f) {
-				s.actionProgress = action;
-				s.actionRemain = *pd * (1.f - action);
-			}
-		}
-	}
+	s.actionProgress = TeamHudReadProgressFrac(e, &s.actionRemain);
 	{
 		const int ownerIdx = TeamHudReadHandleIdx(e, g_offReviveOwner);
 		if (ownerIdx > 0 && ownerIdx < 2048 && EntNetworkable(ownerIdx)) {
@@ -1488,7 +1475,7 @@ int TeamHudSteamAvatarAccounts(uint32_t* accounts, int capacity) {
 	return count;
 }
 
-void TeamHudGather() {
+void TeamHudGather(bool suiteProgress) {
 	if (IdleSwapHudQuietActive())
 		return;
 	if (g_hudPostMissionQuiet)
@@ -1504,7 +1491,7 @@ void TeamHudGather() {
 		|| HudWantsDraw(g_capHudSettings.enabled, 23) || HudWantsDraw(g_optReviveHud, 24)
 		|| HudWantsDraw(g_optCustomDirectorHud, 17);
 	const bool fastHud = entityHud;
-	const bool preciseProgress = HudWantsDraw(g_optWorldActionProgress, kMenuPageWorldHud)
+	const bool preciseProgress = suiteProgress || HudWantsDraw(g_optWorldActionProgress, kMenuPageWorldHud)
 		|| HudWantsDraw(g_optReviveHud, 24);
 	// HP/status does not need 20 Hz entity/weapon traversal. 10 Hz remains visually
 	// responsive while halving the fixed player-slot and inventory read cost. Keep

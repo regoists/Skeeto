@@ -4,7 +4,7 @@
 
 ## 玩家：安装与使用已有插件
 
-1. 确认作者提供的是 **Skeeto Plugin API 1.x、Windows x86 DLL**。L4N 插件、SourceMod 插件或普通代理 DLL 不能直接放进来使用。
+1. 确认作者提供的是 **兼容 Skeeto Plugin API 1.0 的 Windows x86 DLL**。L4N 插件、SourceMod 插件或普通代理 DLL 不能直接放进来使用。
 2. 完全退出游戏，把插件入口 DLL 放进游戏目录的 `bin\skeeto\plugins\`。如果作者提供带目录的完整包，按其说明合并目录，保留私有依赖。
 3. 在 Skeeto 根菜单进入 **Skeeto插件平台**，打开 **启动时加载插件**，完全退出并重新启动游戏。只改开关不会在当前进程卸载/重新加载 DLL。
 4. 回到平台列表，查看实际装载状态，选中插件进入自己的设置页。有些插件不提供菜单，只列出名称、版本和状态。
@@ -23,7 +23,7 @@
 
 ### 第一次构建
 
-1. 安装 Visual Studio C++ Build Tools（含 x86 工具）。整个 `plugin_sdk` 目录可复制到其他位置使用，不依赖 Skeeto 私有头或仓库工具。
+1. 安装 Visual Studio C++ Build Tools（含 x86 工具）。整个 `PluginSDK` 目录可复制到其他位置使用，不依赖 Skeeto 私有头或仓库工具。
 2. 执行 `examples\HelloMenu\build.bat`，产物为同目录 `out\HelloMenu.dll`；可传第一个参数指定输出目录。不会自动安装或运行 DLL。
 3. 将入口 DLL 手动放到游戏 `bin\skeeto\plugins\`。顶层只放入口 DLL；私有依赖可按 DLL 的正常依赖规则放置，平台不递归扫描子目录，不修改全局 DLL 搜索目录。
 4. Skeeto 根菜单 → Skeeto插件平台 → 启动时加载插件，开启后**完全退出并重新启动游戏**。
@@ -90,8 +90,8 @@ BuildPage 接收宿主提供的 `items` 与 `capacity`；不要更换它们。�
 - INFO：只显示 text，不触发 OnAction。
 - ACTION：OnAction 收到 value=0。
 - TOGGLE：value 必须为 0/1，操作传入新的值。
-- CHOICE：choices 用 `|` 分隔，不允许空选项，最多 32 项；value 为从 0 开始的整数索引。
-- NUMBER：value/min_value/max_value/step 必须有限，范围有序且当前值在范围内，step>0；宿主按步长增减并限制范围。
+- CHOICE：按对应数字键直接切换到下一项，最后一项回到第一项。choices 用 `|` 分隔，不允许空选项，最多 32 项；value 为从 0 开始的整数索引。
+- NUMBER：按数字键只选中该项，按 -/+ 改值。value/min_value/max_value/step 必须有限，范围有序且当前值在范围内，step>0；宿主按步长增减并限制范围。
 - SUBMENU：page_id 指向插件自己的页面；返回由宿主负责。
 - flags 的 `SKT_MENU_DISABLED` 禁止交互。
 
@@ -101,13 +101,15 @@ OnAction 返回 0 后重新 BuildPage，读取插件真实状态；不要假定�
 
 ## 装载与退出
 
-Skeeto插件平台默认关闭，需要在Skeeto菜单里手动打开。关闭时不扫描、不装载、不回调。启用后每进程只发现一次，最多处理 32 个入口，不监视目录变化，不自动下载或重试。为启动时装载开关重新启动即可；已载入模块不会热卸载，初始化失败后也不擅自 FreeLibrary。
+Skeeto插件平台默认关闭，需要在Skeeto菜单里手动打开。关闭时不扫描、不装载、不回调。启用后每进程只发现一次，最多处理 32 个入口，不监视目录变化，不自动下载或重试。更改启动开关后须完全退出并重启游戏；已载入模块不会热卸载，初始化失败后也不擅自 FreeLibrary。
 
 首版不提供退出或换图回调。不在游戏模块可能已卸载后补调清理，不在宿主 DllMain 等待插件。插件自行创建的线程、Hook 和资源由作者负责；本平台只解决加载入口共存，不管理 Hook 冲突。
 
 ## 检查与支持
 
 `skeeto_plugins open` 打开平台；`skeeto_plugins status` 输出本进程状态、各插件结果和 loads/init/builds/actions 计数；`skeeto_plugins on/off` 修改下次启动设置；`skeeto_plugins refresh` 刷新当前插件页。默认不写专属日志或诊断文件。
+
+排查启动问题时，可在 Steam 启动项加入 `-skeeto_plugin_platform 0`，暂时跳过插件加载。`skeeto_plugins status` 中的 `started` 表示本进程的平台状态，`next_start` 表示保存的开关，启动项不改写该值。测试结束后移除启动项。
 
 装载失败的返回码是 Win32 错误；缺入口、API 不兼容、重复 ID、初始化失败和菜单失败分别显示。没有菜单回调的插件也可成功运行，列表保留其元数据。平台遵循现有 Skeeto 菜单的可用/焦点条件，不接管原生 ESC 或其他功能界面。
 

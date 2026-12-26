@@ -45,11 +45,20 @@ static SktCvarSlot g_sktCvarSlots[kSktCvarMax]{};
 static int g_sktCvarN = 0;
 static bool g_sktCvarSuspended = false;
 static bool g_sktCvarLoading = false;
-bool g_sktCvarPinsLoaded = false;
-DWORD g_sktCvarSaveAt = 0;
-struct SktCvarPinJob { int n = 0; char name[kSktCvarMax][80]{}; char desired[kSktCvarMax][192]{}; };
-static SktCvarPinJob g_sktCvarJob{};
-static std::atomic_int g_sktCvarJobPending{0};
+static bool g_sktCvarPinsLoaded = false;
+struct SktCvarPinJob {
+	int n = 0;
+	bool clear = false;
+	char name[kSktCvarMax][80]{};
+	char desired[kSktCvarMax][192]{};
+};
+struct PinPost { SktCvarPinJob* job; DWORD due; };
+static_assert(std::atomic<PinPost>::is_always_lock_free);
+static SktCvarPinJob g_pinJobs[2]{};
+static SktCvarPinJob* g_nextPins = g_pinJobs;
+static std::atomic<PinPost> g_pendingPins{PinPost{}};
+static std::atomic_bool g_writingPins{false};
+static void SktCvarPublishPins(DWORD delay, bool clear = false);
 
 static SktCvarSlot* SktCvarFindSlot(const char* name, bool add) {
 	if (!name || !name[0]) return nullptr;
@@ -79,7 +88,7 @@ static void SktCvarRemember(const char* name, const CvarValueSnapshot* original,
 	s->haveDesired = true;
 	if (applied) s->appliedLive = true;
 	if (!g_sktCvarLoading && g_optSktCvarRemember)
-		g_sktCvarSaveAt = GetTickCount() + 400u;
+		SktCvarPublishPins(400);
 }
 
 // Table stays process-lifetime. Only the live ConVar is restored while addon-ban
@@ -389,6 +398,8 @@ void SktCvarPinPath(wchar_t* out, int cap) {
 void SktCvarEnsureLoaded() {
 	if (g_sktCvarPinsLoaded || !g_optSktCvarRemember || !EscUiConfigDirectory()[0]) return;
 	g_sktCvarPinsLoaded = true;
+	// Re-enabling persistence must not resurrect the previous file mid-save.
+	if (g_pendingPins.load(std::memory_order_acquire).job || g_writingPins.load(std::memory_order_acquire)) return;
 	wchar_t path[SKT_PATH_CAP]{};
 	SktCvarPinPath(path, SKT_PATH_CAP);
 	if (!path[0]) return;
@@ -407,7 +418,6 @@ void SktCvarEnsureLoaded() {
 	}
 	fclose(f);
 	g_sktCvarLoading = false;
-	g_sktCvarSaveAt = 0;
 }
 
 void SktCvarApplyLoaded() {
@@ -434,27 +444,40 @@ void SktCvarApplyLoaded() {
 	if (refused) Log("skt_cvar: %d remembered value(s) refused or unverified", refused);
 }
 
-void SktCvarFlushPins(bool force) {
-	if (!force) {
-		if (!g_sktCvarSaveAt || (LONG)(GetTickCount() - g_sktCvarSaveAt) < 0) return;
-	} else if (!g_sktCvarSaveAt && !g_sktCvarJobPending.load(std::memory_order_acquire)) {
+// After startup only the game thread touches the pin table. Reuse an unclaimed post,
+// otherwise fill the other buffer while the worker writes its snapshot.
+static void SktCvarPublishPins(DWORD delay, bool clear) {
+	const auto queued = g_pendingPins.exchange({}, std::memory_order_acq_rel);
+	auto& job = *(queued.job ? queued.job : g_nextPins);
+	g_nextPins = &job == g_pinJobs ? g_pinJobs + 1 : g_pinJobs;
+	// Disabling persistence can cancel an edit during debounce, but must
+	// still honor a preceding clear if the worker has not claimed it yet.
+	job.clear = clear || (queued.job && job.clear);
+	// Only SktCvarRemember admits slots, with validated names and values.
+	job.n = g_sktCvarN;
+	for (int i = 0; i < job.n; ++i) {
+		const SktCvarSlot& s = g_sktCvarSlots[i];
+		memcpy(job.name[i], s.name, sizeof(s.name));
+		memcpy(job.desired[i], s.desired, sizeof(s.desired));
+	}
+	g_pendingPins.store({&job, delay ? GetTickCount() + delay : 0}, std::memory_order_release);
+}
+
+void SktCvarToggleRemember() {
+	g_optSktCvarRemember = !g_optSktCvarRemember;
+	if (g_optSktCvarRemember) {
+		g_sktCvarPinsLoaded = false;
+		SktCvarEnsureLoaded();
+		SktCvarPublishPins(0);
 		return;
 	}
-	if (!EscUiConfigDirectory()[0]) return;
-	if (g_sktCvarJobPending.load(std::memory_order_acquire)) return;
-	g_sktCvarSaveAt = 0;
-	if (!g_optSktCvarRemember) return;
-	SktCvarPinJob job{};
-	job.n = 0;
-	for (int i = 0; i < g_sktCvarN && job.n < kSktCvarMax; ++i) {
-		const SktCvarSlot& s = g_sktCvarSlots[i];
-		if (!s.name[0] || !s.haveDesired || !SktCvarNameOk(s.name)) continue;
-		strncpy(job.name[job.n], s.name, 79);
-		strncpy(job.desired[job.n], s.desired, 191);
-		++job.n;
+	auto queued = g_pendingPins.load(std::memory_order_acquire);
+	if (queued.due && g_pendingPins.compare_exchange_strong(queued, {})) {
+		if (queued.job->clear) {
+			queued.job->n = 0;
+			g_pendingPins.store({queued.job, 0}, std::memory_order_release);
+		} else g_nextPins = queued.job;
 	}
-	g_sktCvarJob = job;
-	g_sktCvarJobPending.store(1, std::memory_order_release);
 }
 
 void SktCvarClearPins() {
@@ -467,20 +490,15 @@ void SktCvarClearPins() {
 	if (unverified) Log("skt_cvar: %d original value(s) could not be verified on clear", unverified);
 	g_sktCvarN = 0;
 	memset(g_sktCvarSlots, 0, sizeof(g_sktCvarSlots));
-	g_sktCvarSaveAt = 0;
 	g_sktCvarPinsLoaded = true;
-	if (g_sktCvarJobPending.load(std::memory_order_acquire)) return;
-	g_sktCvarJob = {};
-	g_sktCvarJob.n = -1;
-	g_sktCvarJobPending.store(1, std::memory_order_release);
+	SktCvarPublishPins(0, true);
 }
 
-void SktCvarWritePinJob() {
-	if (!g_sktCvarJobPending.exchange(0, std::memory_order_acq_rel)) return;
+static void SktCvarWritePins(const SktCvarPinJob& job) {
 	wchar_t path[SKT_PATH_CAP]{};
 	SktCvarPinPath(path, SKT_PATH_CAP);
 	if (!path[0]) return;
-	if (g_sktCvarJob.n < 0) {
+	if (job.clear && !job.n) {
 		DeleteFileW(path);
 		return;
 	}
@@ -498,11 +516,21 @@ void SktCvarWritePinJob() {
 		Log("skt_cvar: pin file not written");
 		return;
 	}
-	for (int i = 0; i < g_sktCvarJob.n; ++i)
-		fprintf(f, "%s=%s\n", g_sktCvarJob.name[i], g_sktCvarJob.desired[i]);
+	for (int i = 0; i < job.n; ++i)
+		fprintf(f, "%s=%s\n", job.name[i], job.desired[i]);
 	fclose(f);
 	if (!MoveFileExW(temporary, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
 		DeleteFileW(temporary);
 		Log("skt_cvar: pin file not replaced");
 	}
+}
+
+void SktCvarWritePinJob() {
+	auto queued = g_pendingPins.load(std::memory_order_acquire);
+	if (!queued.job) return;
+	if (queued.due && g_run.load(std::memory_order_relaxed) && (LONG)(GetTickCount() - queued.due) < 0) return;
+	g_writingPins.store(true, std::memory_order_release);
+	if (g_pendingPins.compare_exchange_strong(queued, {}))
+		SktCvarWritePins(*queued.job);
+	g_writingPins.store(false, std::memory_order_release);
 }

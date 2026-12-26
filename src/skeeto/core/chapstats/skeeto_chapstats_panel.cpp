@@ -1,5 +1,5 @@
-#include "chapstats/skeeto_chapstats_panel.h"
-#include "tab/skeeto_panel_text_fit.h"
+#include "chapstats/skeeto_chapstats_layout.h"
+#include "panels/skeeto_panel_text_fit.h"
 #include "bus/skeeto_host.h"
 #include "hud/satellite/skeeto_hud.h"
 
@@ -174,18 +174,8 @@ static bool ChapStatsPaintCards(const ChapStatsPanelView& panel, const ChapStats
 	const int designH = kCap + kCardH + (more > 0 ? 22 : 8);
 	const int bandTop = quiet ? sh * 60 / 480 + sh / 60 : 0;
 	const int bandBot = quiet ? sh * 415 / 480 - sh / 60 : sh;
-	int sc = HudClampScale(panel.scale);
-	{
-		const int maxW = sw * 96 / 100;
-		const int maxH = quiet ? (bandBot - bandTop) : sh * 92 / 100;
-		const int wantW = HudScalePxPanel(designW, sc, panel.resScale);
-		if (wantW > maxW && wantW > 0) sc = sc * maxW / wantW;
-		const int wantH = HudScalePxPanel(designH, sc, panel.resScale);
-		if (wantH > maxH && maxH > 0 && wantH > 0) sc = sc * maxH / wantH;
-		const int fit = sc;
-		sc = HudClampScale(sc);
-		if (sc > fit && sc - kHudScaleStep >= kHudScaleMin) sc -= kHudScaleStep;
-	}
+	const int sc = chapter_ui::FitScale(panel.scale, panel.resScale, designW, designH,
+		sw * 96 / 100, quiet ? (bandBot - bandTop) : sh * 92 / 100);
 	auto U = [&](int v) { return HudScalePxPanel(v, sc, panel.resScale); };
 	if (!panel.ensureFonts(sc, inGame && !loading)) return false;
 
@@ -400,18 +390,8 @@ static bool ChapStatsPaintCardGrid(const ChapStatsPanelView& panel, const ChapSt
 	const int designH = headH + gridRows * cardH + (gridRows - 1) * gapY + (more > 0 ? 24 : 12);
 	const int bandTop = quiet ? sh * 60 / 480 + sh / 60 : 0;
 	const int bandBot = quiet ? sh * 415 / 480 - sh / 60 : sh;
-	int sc = HudClampScale(panel.scale);
-	{
-		const int maxW = sw * 94 / 100;
-		const int maxH = quiet ? (bandBot - bandTop) : sh * 90 / 100;
-		const int wantW = HudScalePxPanel(designW, sc, panel.resScale);
-		if (wantW > maxW && wantW > 0) sc = sc * maxW / wantW;
-		const int wantH = HudScalePxPanel(designH, sc, panel.resScale);
-		if (wantH > maxH && maxH > 0 && wantH > 0) sc = sc * maxH / wantH;
-		const int fit = sc;
-		sc = HudClampScale(sc);
-		if (sc > fit && sc - kHudScaleStep >= kHudScaleMin) sc -= kHudScaleStep;
-	}
+	const int sc = chapter_ui::FitScale(panel.scale, panel.resScale, designW, designH,
+		sw * 94 / 100, quiet ? (bandBot - bandTop) : sh * 90 / 100);
 	auto U = [&](int v) { return HudScalePxPanel(v, sc, panel.resScale); };
 	if (!panel.ensureFonts(sc, inGame && !loading)) return false;
 	const int W = U(designW), H = U(designH);
@@ -539,18 +519,8 @@ static bool ChapStatsPaintTactical(const ChapStatsPanelView& panel, const ChapSt
 	const int designH = headH + gridRows * cardH + (gridRows - 1) * gapY + (more > 0 ? 22 : 10);
 	const int bandTop = quiet ? sh * 60 / 480 + sh / 60 : 0;
 	const int bandBot = quiet ? sh * 415 / 480 - sh / 60 : sh;
-	int sc = HudClampScale(panel.scale);
-	{
-		const int maxW = sw * 94 / 100;
-		const int maxH = quiet ? (bandBot - bandTop) : sh * 90 / 100;
-		const int wantW = HudScalePxPanel(designW, sc, panel.resScale);
-		if (wantW > maxW && wantW > 0) sc = sc * maxW / wantW;
-		const int wantH = HudScalePxPanel(designH, sc, panel.resScale);
-		if (wantH > maxH && wantH > 0) sc = sc * maxH / wantH;
-		const int fit = sc;
-		sc = HudClampScale(sc);
-		if (sc > fit && sc - kHudScaleStep >= kHudScaleMin) sc -= kHudScaleStep;
-	}
+	const int sc = chapter_ui::FitScale(panel.scale, panel.resScale, designW, designH,
+		sw * 94 / 100, quiet ? (bandBot - bandTop) : sh * 90 / 100);
 	auto U = [&](int v) { return HudScalePxPanel(v, sc, panel.resScale); };
 	if (!panel.ensureFonts(sc, inGame && !loading)) return false;
 	const int W = U(designW), H = U(designH);
@@ -844,6 +814,37 @@ bool ChapStatsDrawPanel(const ChapStatsSet& S, const ChapStatsPanelView& panel,
 		}
 	}
 
+	if (panel.style.theme != PanelTheme::Classic) {
+		chapter_ui::Report report{panel, shown, more, page, nCols, live, quiet, elapsed, ChapStatsDisplayScoreLabel(panel, page)};
+		// The portrait already headlines the total. Count its award just like
+		// Classic, but give the detail rows to the individual contributions.
+		if (panel.layout == 1 && kind == kCsKindScore) --report.fields;
+		report.tabCount = ChapStatsFillTabLabels(panel.pages, report.tabs, kCsPagesMax);
+		panel.placeLine(live, humans, bots, report.place, 224);
+		for (int c = 0; c < nCols; ++c) {
+			report.labels[c] = UiText(cols[c].label, cols[c].zh);
+			report.peaks[c] = cols[c].higher ? best[c] : 0;
+		}
+		for (int i = 0; i < shown; ++i) {
+			const ChapStatsRec& r = S.rec[idx[i]];
+			auto& row = report.rows[i];
+			row.rec = &r;
+			row.score = ChapStatsDisplayScore(panel, r, page);
+			if (panel.pages.score) ChapStatsFormatScore(row.points, 16, row.score);
+			else swprintf_s(row.points, L"%d", row.score);
+			for (int c = 0; c < nCols; ++c) {
+				auto& cell = row.cells[c];
+				cell.value = ChapStatsValue(panel, r, cols[c].id);
+				cell.best = mark[c] && cell.value == best[c]
+					&& !(cols[c].id == kCsColHsRate && ChapStatsKills(r) < kCsRateMinKills);
+				if (cell.best) ++row.awards;
+				ChapStatsFormatValue(cell.text, 16, cell.value, cols[c].id);
+			}
+			if (row.awards > report.mostAwards) report.mostAwards = row.awards;
+		}
+		return chapter_ui::Draw(report, inGame && !loading, sw, sh);
+	}
+
 	if (panel.layout == 1)
 		return ChapStatsPaintCards(panel, S, idx, shown, more, humans, bots, cols, nCols, best, mark,
 			page, elapsed, quiet, live, inGame, loading, sw, sh);
@@ -865,18 +866,8 @@ bool ChapStatsDrawPanel(const ChapStatsSet& S, const ChapStatsPanelView& panel,
 	// loading tip bar (res r65), in real pixels of this resolution.
 	const int bandTop = quiet ? sh * 60 / 480 + sh / 60 : 0;
 	const int bandBot = quiet ? sh * 415 / 480 - sh / 60 : sh;
-	int sc = HudClampScale(panel.scale);
-	{
-		const int maxW = sw * 94 / 100;
-		const int maxH = quiet ? (bandBot - bandTop) : sh * 90 / 100;
-		const int wantW = HudScalePxPanel(kW, sc, panel.resScale);
-		if (wantW > maxW && wantW > 0) sc = sc * maxW / wantW;
-		const int wantH = HudScalePxPanel(designH, sc, panel.resScale);
-		if (wantH > maxH && wantH > 0) sc = sc * maxH / wantH;
-		const int fit = sc;
-		sc = HudClampScale(sc);
-		if (sc > fit && sc - kHudScaleStep >= kHudScaleMin) sc -= kHudScaleStep;
-	}
+	const int sc = chapter_ui::FitScale(panel.scale, panel.resScale, kW, designH,
+		sw * 94 / 100, quiet ? (bandBot - bandTop) : sh * 90 / 100);
 	auto U = [&](int v) { return HudScalePxPanel(v, sc, panel.resScale); };
 	if (!panel.ensureFonts(sc, inGame && !loading)) return false;
 

@@ -286,6 +286,62 @@ int main() {
 '''
 
 
+RENDER_PROBE = r'''
+#include <Windows.h>
+#include <cassert>
+static DWORD tick;
+static LONGLONG timeUs;
+static int reads;
+static BOOL Counter(LARGE_INTEGER* p) { p->QuadPart=timeUs; ++reads; return TRUE; }
+#define GetTickCount() tick
+#define QueryPerformanceCounter Counter
+#include "clientux/system/skeeto_render_probe.h"
+using namespace render_probe;
+int main() {
+    { Paint p; p.Enter(NavPump); }
+    assert(!reads);
+    tick=0xffffff00u;
+    sample.Start(tick,1000000,true);
+    assert(g_renderProbeUntil.load()==tick+1800000u);
+    auto paint=[](bool game,bool playing=true) {
+        Paint p;
+        p.gamePanel=game;
+        p.playing=playing;
+        p.Enter(Original); timeUs+=1000;
+        p.Enter(NavPump); timeUs+=500;
+        p.Enter(NavDraw); timeUs+=game ? 1500 : 0;
+        p.Enter(Hud); timeUs+=game ? 2000 : 0;
+        p.Enter(Cache); timeUs+=250;
+        p.Enter(Other); timeUs+=250;
+    };
+    paint(true);
+    // Each 50 ms interval includes an independent 2 ms UI-only pass.
+    for (int i=0;i<20;++i) {
+        paint(false);
+        timeUs+=42500;
+        paint(true);
+    }
+    auto& w=sample.worst;
+    assert(sample.frames==41 && !sample.slowFrames && sample.maxTotal==5500);
+    assert(w.elapsed==1000000 && w.intervals==20 && w.slow==20);
+    assert(w.cost[NavPump]==20000 && w.cost[NavDraw]==30000 && w.cost[Hud]==40000);
+    assert(w.cost[Original]==40000 && w.cost[Cache]==10000 && w.cost[Other]==10000);
+    paint(false,false);
+    timeUs+=5000000;
+    paint(true);
+    for (int i=0;i<100;++i) { timeUs+=4500; paint(true); }
+    assert(w.intervals==20 && !sample.current.elapsed);
+    timeUs+=500000;
+    paint(true);
+    assert(!sample.current.intervals);
+    { Paint p; sample.Start(tick,1000000,false); } // reentrant console reset
+    assert(!sample.frames && !w.intervals);
+    tick+=10000u;
+    { Paint p; assert(!p.active && !g_renderProbeUntil.load()); }
+}
+'''
+
+
 def run(work, name, source, extra=()):
     folder = work / name
     folder.mkdir()
@@ -318,6 +374,7 @@ def main():
     assert "if ((tick % 200) == 0 && DebugLogWanted()) {" in bus
     with tempfile.TemporaryDirectory(prefix="skeeto-bus-audit-") as temp:
         work = Path(temp)
+        run(work, "render_probe", RENDER_PROBE)
         run(work, "background", BACKGROUND.replace("PRODUCTION", background))
         run(work, "hooks", SERVER_HOOKS.replace("PRODUCTION", hooks))
         run(work, "settings", SETTINGS.replace("LOAD_HEAD", load_head),

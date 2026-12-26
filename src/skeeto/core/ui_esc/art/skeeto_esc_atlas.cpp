@@ -1,5 +1,6 @@
 #include "ui_esc/art/skeeto_esc_atlas.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "shared/skeeto_atlas_pixels.h"
 #include "hud/ammo/skeeto_overlay_window.h"
 #include "settings/skeeto_escmenu_settings.h"
 #include <memory>
@@ -65,7 +66,7 @@ bool Bake(Atlas& a, BYTE* pixels, float scale) {
     Bitmap image(a.width,a.height,4*a.width,PixelFormat32bppARGB,pixels);
     if (image.GetLastStatus()!=Ok) return false;
     Graphics g(&image);
-    if (g.GetLastStatus()!=Ok || g.Clear(Color(0,0,0,0))!=Ok) return false;
+    if (g.GetLastStatus()!=Ok) return false;
     g.SetSmoothingMode(SmoothingModeAntiAlias);
     g.SetPixelOffsetMode(PixelOffsetModeHalf);
     // The illustrated scenes keep their sides at native resolution. Their
@@ -146,7 +147,7 @@ bool Bake(Atlas& a, BYTE* pixels, float scale) {
 
 bool Upload(const Atlas& atlas, BYTE* pixels) {
     // GDI+ stores BGRA. The Source texture upload expects straight RGBA.
-    for (auto p=pixels,end=pixels+atlas.width*atlas.height*4;p<end;p+=4) std::swap(p[0],p[2]);
+    AtlasBgraToRgba(pixels,atlas.width*atlas.height);
     __try {
         SurfSetTextureRGBA(atlas.id,pixels,atlas.width,atlas.height,1);
     } __except(EXCEPTION_EXECUTE_HANDLER) {
@@ -164,29 +165,35 @@ const Theme* Style(int theme) {
 const Atlas* Acquire(int theme,float scale) {
     const auto* style=Style(theme);
     if (!style || !g_surf) return nullptr;
-    static Atlas atlas{};
+    // Each backing size already owns a Surface ID. Keep its coordinates too
+    // so returning from a smaller editor preview can reuse the original sheet.
+    struct Sheet {
+        Atlas atlas{};
+        int id=-1, epoch=-1;
+        float scale=0;
+        bool ready=false;
+    };
+    static Sheet sheets[4];
     static void* surface=nullptr;
-    static int epoch=-1, ids[4]={-1,-1,-1,-1};
-    static float lastScale=0;
-    static bool ready=false;
-    const int current=SurfUiFontEpoch();
+    if (surface!=g_surf) {
+        for (auto& sheet:sheets) sheet=Sheet{};
+        surface=g_surf;
+    }
     scale=std::clamp(scale,.25f,2.f);
-    if (surface==g_surf && epoch==current && atlas.theme==style && lastScale==scale)
-        return ready ? &atlas : nullptr;
-
-    // Surface owns texture lifetime. Reuse one ID per immutable backing size.
-    if (surface!=g_surf) for(int& id:ids) id=-1;
-    surface=g_surf;
-    epoch=current;
-    lastScale=scale;
-    ready=false;
     const int large=scale>1.f;
     const int illustrated=style->scene!=nullptr;
-    int& id=ids[large+2*illustrated];
-    atlas={-1,1024<<large,(illustrated?Scene::sideHeight:512)<<large,style};
+    auto& sheet=sheets[large+2*illustrated];
+    auto& atlas=sheet.atlas;
+    const int current=SurfUiFontEpoch();
+    if (sheet.epoch==current && atlas.theme==style && sheet.scale==scale)
+        return sheet.ready ? &atlas : nullptr;
+    sheet.epoch=current;
+    sheet.scale=scale;
+    sheet.ready=false;
+    atlas={sheet.id,1024<<large,(illustrated?Scene::sideHeight:512)<<large,style};
     const auto factory=SurfFindRgbaTextureFactory();
     if (!factory.create) return nullptr;
-    std::unique_ptr<BYTE[]> pixels(new(std::nothrow) BYTE[atlas.width*atlas.height*4]);
+    std::unique_ptr<BYTE[]> pixels(new(std::nothrow) BYTE[atlas.width*atlas.height*4]{});
     if (!pixels || !Bake(atlas,pixels.get(),scale)) return nullptr;
     // Reuse the hover alpha shape with a coral palette, avoiding a muddy
     // multiply of yellow or mint on the two destructive actions.
@@ -207,9 +214,9 @@ const Atlas* Acquire(int theme,float scale) {
         auto& alpha=pixels[4*(y*atlas.width+shade.x+shade.w-x-1)+3];
         alpha=BYTE(alpha*x/fade);
     }
-    if (id<0) id=factory.create(factory.surface,true);
-    atlas.id=id;
-    ready=atlas.id>=0 && Upload(atlas,pixels.get());
-    return ready ? &atlas : nullptr;
+    if (sheet.id<0) sheet.id=factory.create(factory.surface,true);
+    atlas.id=sheet.id;
+    sheet.ready=atlas.id>=0 && Upload(atlas,pixels.get());
+    return sheet.ready ? &atlas : nullptr;
 }
 } // namespace skesc::art

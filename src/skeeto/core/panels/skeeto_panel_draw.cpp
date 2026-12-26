@@ -1,4 +1,5 @@
-#include "tab/skeeto_panel_draw.h"
+#include "panels/skeeto_panel_draw.h"
+#include "panels/skeeto_panel_frame.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 
 #include <cmath>
@@ -51,8 +52,17 @@ void TbTextCenter(unsigned long font, int xc, int cy, int px, COLORREF c, const 
 	SurfTextAt(font, xc - w / 2, TbTextY(cy, px), c, t);
 }
 
+const wchar_t* TabCharTag(int ch) {
+	static const wchar_t* k[] = { L"Ni", L"Ro", L"Co", L"El", L"Bi", L"Zo", L"Fr", L"Lo" };
+	return (ch >= 0 && ch < 8) ? k[ch] : L"?";
+}
+
 // Shared panel background: optional outer ring, body, header band (style-driven).
 void PanelStyleDrawFrame(const PanelStyleColors& ps, int x0, int y0, int x1, int y1, int rad, int headBottom) {
+	if (ps.theme != PanelTheme::Classic) {
+		panel_ui::Frame(ps, x0, y0, x1, y1, headBottom);
+		return;
+	}
 	if (ps.edge > 0)
 		TbFillRound(x0 - ps.edge, y0 - ps.edge, x1 + ps.edge, y1 + ps.edge, rad + ps.edge, 255, 255, 255, ps.edgeA);
 	TbFillRound(x0, y0, x1, y1, rad, ps.bodyR, ps.bodyG, ps.bodyB, ps.bgA);

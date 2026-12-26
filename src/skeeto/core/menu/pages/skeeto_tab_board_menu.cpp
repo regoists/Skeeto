@@ -6,7 +6,7 @@
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
 #include "bus/skeeto_hub_menu_externs.h"
-#include "tab/skeeto_panel_draw.h"
+#include "panels/skeeto_panel_draw.h"
 #include "menu/pages/skeeto_tab_board_menu_externs.h"
 
 // Transient menu feedback after a verified TAB bind.
@@ -246,12 +246,12 @@ static bool TabBoardHubMenuKeyImpl(int digit, int dir) {
 		}
 		PanelStyle* st = tab ? &TabBoardDisplay().style : &g_chapStatsSettings.style;
 		const PanelStyleMenuItem* item = MenuRowAt(kPanelStyleMenuItems, 0, digit);
-		if (!item) return true;
-		if (!dir && item->action != PanelStyleMenuAction::Reset && item->action != PanelStyleMenuAction::Zebra)
-			return MenuSelectChoice(digit);
+		if (!item || !PanelStyleRowEnabled(item->action, st->theme)) return true;
+		if (item->choice && !dir) return MenuSelectChoice(digit);
 		PanelStyleMenuApply(st, tab ? TabBoardDefaultStyle() : kChapStatsStyleDefault, item->action, dir);
 		SaveSettings();
-		Log("menu: %s style bg=%d alpha=%d accent=%d text=%d border=%d zebra=%d", tab ? "tabBoard" : "chapStats",
+		Log("menu: %s style theme=%d motion=%d bg=%d alpha=%d accent=%d text=%d border=%d zebra=%d",
+			tab ? "tabBoard" : "chapStats", int(st->theme), st->motion,
 			st->bg, st->alpha, st->accent, st->text, st->border, st->zebra ? 1 : 0);
 		EngClientCmd("play buttons/button14");
 		return true;

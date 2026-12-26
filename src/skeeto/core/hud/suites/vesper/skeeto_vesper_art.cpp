@@ -136,7 +136,7 @@ void arc(const GaugeTexel& t,float& bed,float& live,float& trim) {
 }
 unsigned needle(float x,float y) { return KeylineShade((fabsf(x)*1.6f+fabsf(y)-8)*.6f); }
 unsigned sight(float x,float y) {
-	const float u=fabsf(x),v=fabsf(y),r=hypotf(x,y);
+	const float u=fabsf(x),v=fabsf(y),r=MarkRadius(x,y);
 	const float d=(std::max)(fabsf(u+v-11)*.707f-.88f,(std::min)(u,v)-4);
 	if (r<1.55f) return ivory;
 	if (d<=0) return y<0 ? brass : sea;

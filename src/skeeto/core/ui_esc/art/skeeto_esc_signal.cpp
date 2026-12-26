@@ -111,7 +111,7 @@ void Shade(Graphics& g) {
 		Color(65,6,19,28), Color(0,6,19,28)};
 	REAL positions[] = {0, .30f, .64f, .82f, 1};
 	ink.SetInterpolationColors(stops, positions, 5);
-	g.FillRectangle(&ink, 0, 0, 384, 512);
+	ShadeBase(g,ink,384,512);
 	Wash(g, 0, 355, Color(58,10,139,121), Color(0,10,139,121),
 		{{0,0}, {354,0}, {282,67}, {0,67}});
 	// Long, separated racing stripes in the falloff, clear of the controls.

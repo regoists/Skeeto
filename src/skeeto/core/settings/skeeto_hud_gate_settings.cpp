@@ -25,6 +25,8 @@ static constexpr struct { const char* suffix; int bit; } kPartKeys[] = {
 	{"_self_only", 1 << HudPartSelfOnly},
 	{"_crosshair", 1 << HudPartReticle},
 	{"_voice", 1 << HudPartVoice},
+	{"_interaction", 1 << HudPartInteraction},
+	{"_world_interaction", 1 << HudPartWorldInteraction},
 };
 int g_hudNudgeStep = 1;
 bool g_optHudResolutionScale = false;

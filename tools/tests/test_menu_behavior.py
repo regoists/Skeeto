@@ -101,10 +101,9 @@ def save_violations(run: Run, outstanding: bool = False) -> list[str]:
     return bad
 
 
-def menu_choice_violations(run: Run) -> list[str]:
+def choice_adjustments(run: Run, bad: list[str]):
     """Exercise real key, paint and adjust paths independently of table order."""
     actions = {(r["page"], r["sub"], r["digit"], r["op"]): r for r in run.actions}
-    bad = []
     changed = defaultdict(Counter)
     for key, press in run.press.items():
         if not press["choice"]:
@@ -121,6 +120,25 @@ def menu_choice_violations(run: Run) -> list[str]:
             if step["changed"] and not persisted(step):
                 bad.append(f"{op} {key}: {step}")
             changed[key[0], op].update(step["changed"])
+
+    return changed
+
+
+def menu_choice_violations(run: Run, classic: Run) -> list[str]:
+    bad = save_violations(classic)
+    changed = choice_adjustments(run, bad)
+    palette = choice_adjustments(classic, bad)
+    for page, prefix in (("kMenuPageTabBoardStyle", "tab_board_style_"),
+                         ("kMenuPageChapStatsStyle", "chapter_stats_style_")):
+        colors = {prefix + field for field in ("bg", "accent", "text")}
+        for op in ("adjust+", "adjust-"):
+            if colors.intersection(changed[page, op]) or not colors.issubset(palette[page, op]):
+                bad.append(f"{page} {op}: colors must be adjustable in Classic only")
+        for sample, enabled in ((run, True), (classic, False)):
+            toggled = any(prefix + "motion" in r["changed"] for r in sample.press.values() if r["page"] == page
+                          and len(r["changed"]) == 1)
+            if toggled != enabled:
+                bad.append(f"{page}: expected motion enabled={enabled}")
 
     # These choices are profile fields, outside the INI diff recorded by the driver.
     page = "kMenuPageMainMenuUi"
@@ -141,10 +159,7 @@ def menu_choice_violations(run: Run) -> list[str]:
         ),
         "CfCrosshair": "cf_xhair_style cf_xhair_hold",
         "CfFeedback": "cf_feedback_scope",
-        "ChapStatsStyle": (
-            "chapter_stats_style_bg chapter_stats_alpha chapter_stats_style_accent "
-            "chapter_stats_style_text chapter_stats_style_border"
-        ),
+        "ChapStatsStyle": "chapter_stats_style_theme chapter_stats_alpha chapter_stats_style_border",
         "ChatUi": (
             "chat_ui_font_face chat_ui_text_rgb chat_ui_input_rgb chat_ui_bg_rgb "
             "chat_ui_input_bg_rgb chat_ui_survivor_rgb chat_ui_infected_rgb"
@@ -188,10 +203,7 @@ def menu_choice_violations(run: Run) -> list[str]:
         "SoundVolume": "client_sound_volume_step",
         "Speed": "speed_texture",
         "StaggerHud": "staggerhud_style",
-        "TabBoardStyle": (
-            "tab_board_style_bg tab_board_alpha tab_board_style_accent tab_board_style_text "
-            "tab_board_style_border"
-        ),
+        "TabBoardStyle": "tab_board_style_theme tab_board_alpha tab_board_style_border",
         "TeamHealth": "teamhud_show",
         "ThrowLand": "client_throw_land_style client_throw_land_hz client_throw_land_on_attack",
         "TongueCutHud": "tongue_cut_hud_style",
@@ -538,7 +550,10 @@ def main() -> None:
         app = Tree(work, "app", built_core=args.smoke)
         default = app.run()
         require(save_violations(default) + layout_violations(default) + arrow_violations(default), "default settings")
-        require(menu_choice_violations(default), "menu choices")
+        classic = work / "classic.ini"
+        classic.write_text("tab_board_style_theme=0\nchapter_stats_style_theme=0\n", encoding="utf-8")
+        panels = {"kMenuPageTabBoardStyle", "kMenuPageChapStatsStyle"}
+        require(menu_choice_violations(default, app.run(state=str(classic), only=panels)), "menu choices")
         require(hud_choice_violations(default), "HUD choices")
         bad, searched = search_violations(default, ROOT)
         require(bad, "search rows")
@@ -638,10 +653,11 @@ def main() -> None:
         root = menu_reorder.mirror(work / "reorder-src")
         menu_reorder.reverse_tables(root, menu_reorder.table_names(root) + ADAPTER_TABLES)
         menu_reorder.regenerate_catalog(root)
-        reordered = Tree(work, "reorder", root).run()
+        reverse = Tree(work, "reorder", root)
+        reordered = reverse.run()
         bad, moved = reorder_violations(default, reordered)
         require(bad + save_violations(reordered) + layout_violations(reordered), "reversed row tables")
-        require(menu_choice_violations(reordered), "menu choices after reorder")
+        require(menu_choice_violations(reordered, reverse.run(state=str(classic), only=panels)), "menu choices after reorder")
         require(hud_choice_violations(reordered), "HUD choices after reorder")
         require(search_violations(reordered, root)[0], "search rows after reorder")
         assert moved > 300, ("the fixture must really move rows", moved)

@@ -43,7 +43,7 @@ void gaugeTexel(const GaugeTexel& t, float& bed, float& live, float& trim) {
 	const float r=sqrtf(dx*dx+dy*dy);
 	const float angle=atan2f(dy,dx);
 	// Finish both ends with circular caps, not a clipped annulus.
-	const float delta=fabsf(dy)>44 ? hypotf(dx-sqrtf(66*66-44*44),fabsf(dy)-44) : fabsf(r-66);
+	const float delta=fabsf(dy)>44 ? MarkRadius(dx-sqrtf(66*66-44*44),fabsf(dy)-44) : fabsf(r-66);
 	const float ticks=fabsf(angle*12.f-roundf(angle*12.f))*6;
 	const float tick=ink(.72f-ticks)*ink(2-fabsf(r-73));
 	const float axis=ink(1-fabsf(dy))*ink(4-fabsf(r-74));
@@ -59,7 +59,7 @@ float pointerX(float v) {
 }
 
 unsigned pointer(float x, float y) {
-	const float d=hypotf(x,y)-4.3f;
+	const float d=MarkRadius(x,y)-4.3f;
 	unsigned c=KeylineShade(d);
 	if (d < -1.35f) c=d<-3 ? 0xffffff : 0x101821;
 	return c;
@@ -68,9 +68,9 @@ unsigned pointer(float x, float y) {
 unsigned sight(float x, float y) {
 	constexpr unsigned ink=0x0b141b, bone=0xfff6da, gold=0xffba36;
 	const float u=fabsf(x), v=fabsf(y);
-	const float r=hypotf(x,y);
+	const float r=MarkRadius(x,y);
 	// Split orbital track, radial range indices and paired satellites.
-	const float node=hypotf(u-10.1f,v-5.4f);
+	const float node=MarkRadius(u-10.1f,v-5.4f);
 	const float ring=(std::max)(fabsf(r-11.5f)-.85f,3.6f-(std::min)(u,v));
 	const float axis=(std::max)((std::min)(u,v)-.8f,fabsf((std::max)(u,v)-9.9f)-3.2f);
 	if (r<1.42f || axis<0) return 0xf0ffff;
@@ -116,7 +116,7 @@ void pixels(BYTE* data, const Atlas& a, float scale) {
 						line(y,1.4f)*edge(u-29)*(58-u)/29});
 				} else if (key==OrbitRail) {
 					const float u=x+109+.56f*y;
-					const float inset=fmodf(u,21.8f);
+					const float inset=MarkPhase(u,21.8f);
 					const float cell=edge(u)*edge(218-u)*edge(inset-1.65f);
 					v=cell*line(y,8)*std::clamp(1.f-.085f*(y+1),.62f,1.f);
 				} else if (key==OrbitLogo) {
@@ -127,36 +127,49 @@ void pixels(BYTE* data, const Atlas& a, float scale) {
 					v=(std::max)({line(planet-21,2.6f)*edge(fabsf(t-6)-3),
 						edge(15-planet)*edge(fabsf(t-8)-3),
 						line(orbit-38,5)*edge((std::max)(t,planet-22)),
-						edge(3.6f-hypotf(x-18,y+21))});
+						edge(3.6f-MarkRadius(x-18,y+21))});
 				} else if (key==OrbitWing || key==OrbitScale) {
 					const float u=x/236+.5f;
 					const float d=y-9+21*u*u;
 					const float width=10-5*u;
 					if (key==OrbitWing) {
-						const float notch=fmodf(x+118+.4f*d+24.f,23.6f);
+						const float notch=MarkPhase(x+118+.4f*d+24.f,23.6f);
 						v=line(d,width)*edge(notch-1.7f)*edge(227-x-118-d*1.35f)
 							*std::clamp(1.f-.6f*d/width,.68f,1.f);
 					} else {
-						const float tick=fmodf(x+118,5.9f);
+						const float tick=MarkPhase(x+118,5.9f);
 						v=(std::max)({line(d-width*.5f-4,1.35f)*.88f,
 							line(d+width*.5f+4,1.2f)*.45f,
 							line(tick-1,1.25f)*line(d+width*.5f+7,4)*.72f});
 					}
 				} else {
 					const float radius=sqrtf(x*x+y*y);
-					const float deg=atan2f(fabsf(x),-y)*57.29578f;
+					// The dial and charge masks cover entire squares but only
+					// narrow bands need angles. Test the antialiased coverage,
+					// so even fractional edge pixels keep their original phase.
+					auto degrees=[&] { return atan2f(fabsf(x),-y)*57.29578f; };
 					if (key==OrbitSocket) {
-						v=(std::max)(line(radius-28,1.5f)*.58f,
-							line(radius-31,3)*edge(28-fabsf(deg-90)));
+						v=line(radius-28,1.5f)*.58f;
+						const float rim=line(radius-31,3);
+						if (rim>0) v=(std::max)(v,rim*edge(28-fabsf(degrees()-90)));
 					} else if (key==OrbitCharge) {
-						v=line(radius-85,8)*std::clamp(1.f-.09f*(radius-84),.64f,1.f)*edge(147-deg)*edge(4.25f-fabsf(fmodf(deg+5,10)-5));
+						const float arc=line(radius-85,8);
+						if (arc>0) {
+							const float deg=degrees();
+							v=arc*std::clamp(1.f-.09f*(radius-84),.64f,1.f)
+								*edge(147-deg)*edge(4.25f-fabsf(MarkPhase(deg+5,10)-5));
+						}
 					} else {
-						const float step=fabsf(fmodf(deg+1.5f,3)-1.5f);
-						const float len=fmodf(deg+1.5f,15)<3 ? 8.f : 3.5f;
-						v=(std::max)({line(radius-75,1.3f)*.55f,line(radius-92,1.3f)*.62f,
-							edge(.48f-step)*line(radius-94-len/2,len)*edge(151-deg),
-							line(radius-85,2.5f)*edge(deg-156),
-							line(radius-69,2)*edge(17-fabsf(deg-90))});
+						v=(std::max)(line(radius-75,1.3f)*.55f,line(radius-92,1.3f)*.62f);
+						const float arc=line(radius-85,2.5f), inner=line(radius-69,2);
+						if (arc>0) v=(std::max)(v,arc*edge(degrees()-156));
+						if (inner>0) v=(std::max)(v,inner*edge(17-fabsf(degrees()-90)));
+						if (line(radius-98,8)>0) { // longest tick spans radii 94..102
+							const float deg=degrees();
+							const float step=fabsf(MarkPhase(deg+1.5f,3)-1.5f);
+							const float len=MarkPhase(deg+1.5f,15)<3 ? 8.f : 3.5f;
+							v=(std::max)(v,edge(.48f-step)*line(radius-94-len/2,len)*edge(151-deg));
+						}
 					}
 				}
 				// GDI+ can clear transparent pixels to black. Surface multiplies

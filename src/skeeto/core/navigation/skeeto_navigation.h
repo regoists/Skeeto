@@ -64,7 +64,7 @@ void Pump(bool inGame, bool gameUiVisible, bool menuVisible);
 void SetPaused(bool paused);
 void Paint(bool showMap, bool showWorld, bool showRadar);
 // Supply-radar artwork. Game/Paint thread only. False until the icon texture exists.
-bool DrawSupplyIcon(unsigned label, int x, int y, int w, int h);
+bool DrawSupplyIcon(unsigned label, int x, int y, int w, int h, unsigned& uploadsLeft);
 // Same pixel size the supply radar uses for this label at the current screen scale.
 bool SupplyIconSize(unsigned label, int screenW, int screenH, float hudScalePercent, int* outW, int* outH);
 void Reload();

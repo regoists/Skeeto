@@ -26,6 +26,18 @@ static std::map<std::string, int> on;       // stub return values
 static std::vector<std::string> calls;
 static int Call(const char* name) { calls.push_back(name); return on[name]; }
 struct RECT { long left, top, right, bottom; };
+namespace render_probe { enum Stage { NavDraw, Hud }; }
+static struct { void Enter(render_probe::Stage) {} } renderProbe;
+static const void* HudSuitesPaint() { return Call("HudSuitesPaint") ? &on : nullptr; }
+static bool HudSuitePartEnabled(int bit) { return (on["parts"] & bit) != 0; }
+static void InteractHudPaint(const void* owner) {
+    Call("InteractHudPaint");
+    on["personalSuite"] = owner != nullptr;
+}
+static void WorldNoticePaint(bool themed) {
+    Call("WorldNoticePaint");
+    on["worldSuite"] = themed;
+}
 static void TankSpawnNoticePaint(RECT& box) { box.bottom = Call("TankSpawnNoticePaint"); }
 static void WitchRageHudPaint(RECT& box) { box.bottom = Call("WitchRageHudPaint"); }
 static void TankTargetHudPaint(const RECT& box) { Call("TankTargetHudPaint"); on["noticeBottom"] = box.bottom; }
@@ -59,6 +71,26 @@ int main() {
     Reset(); Dispatch();
     assert(!Count("ListenDirectorPanelPaint") && !Count("PaintBug") && !Count("ClientUxLowAmmoPaintTick"));
     assert(Count("HitFeedbackBloodSplatPaint") == 1);   // polls its own due flag
+
+    // The local panel follows the actual suite owner, including an idle bot.
+    // A teammate marker can still be available during the death camera.
+    Reset(); on["HudAnyCustomPaintWanted"] = 1;
+    on["HudSuitesWanted"] = on["HudSuitesBegin"] = on["HudSuitesPaint"] = on["HudSuitesReplacingStock"] = 1;
+    HudPartInteraction = 1; HudPartWorldInteraction = 2;
+    for (int mask : {0, 1, 2, 3}) {
+        on["parts"] = mask;
+        for (int standalone : {0, 1}) {
+            on["personalSuite"] = 0;
+            g_optInteractHud = standalone; Dispatch();
+            assert(Count("InteractHudPaint") == int(standalone || (mask & 1)));
+            assert(on["personalSuite"] == (mask & 1));
+            assert(Count("WorldNoticePaint") == 1 && on["worldSuite"] == bool(mask & 2));
+        }
+    }
+    on["HudSuitesPaint"] = 0; Dispatch();
+    assert(Count("InteractHudPaint") == 1 && !on["personalSuite"] && on["worldSuite"]);
+    g_optInteractHud = 0; Dispatch(); assert(!Count("InteractHudPaint"));
+    g_optHideAllWorldHud = 1; Dispatch(); assert(!Count("WorldNoticePaint"));
 
     // Avoid only the matching panel from this frame, even after disabling it.
     Reset(); on["HudAnyCustomPaintWanted"] = 1;
@@ -289,8 +321,9 @@ def dispatch_source(runtime):
 
 def stubbed(dispatch, production=()):
     """Stub every name the dispatch uses, except those compiled from production."""
-    keywords = {"if", "for", "while", "switch", "sizeof", "return", "drawMarkers", "load",
-                "TankSpawnNoticePaint", "TankTargetHudPaint", "WitchRageHudPaint", "WitchHpHudPaint"}
+    keywords = {"if", "for", "while", "switch", "sizeof", "return", "drawMarkers", "load", "Enter",
+                "TankSpawnNoticePaint", "TankTargetHudPaint", "WitchRageHudPaint", "WitchHpHudPaint",
+                "HudSuitesPaint", "HudSuitePartEnabled", "InteractHudPaint", "WorldNoticePaint"}
     functions = sorted(set(re.findall(r"\b([A-Za-z_]\w*)\s*\(", dispatch)) - keywords - set(production))
     variables = sorted((set(re.findall(r"(?<![\w.])(g_\w+|k[A-Z]\w+|HudPart\w+)\b(?!\s*\()", dispatch))
                         | {"g_optPauseSampling", "g_hudPostMissionQuiet", "g_optClock"}))

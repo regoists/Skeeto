@@ -30,6 +30,13 @@ struct Scene {
     float seconds, open;
     bool moving, resume;
 };
+// The first pass covers a transparent, clipped tile. Copy its colors
+// directly instead of blending the full rail against transparent black.
+inline void ShadeBase(Gdiplus::Graphics& g,Gdiplus::Brush& ink,int w,int h) {
+    g.SetCompositingMode(Gdiplus::CompositingModeSourceCopy);
+    g.FillRectangle(&ink,0,0,w,h);
+    g.SetCompositingMode(Gdiplus::CompositingModeSourceOver);
+}
 void Icon(Gdiplus::Graphics& g, int key);
 void Aftermath(Gdiplus::Graphics& g, Part part);
 void Signal(Gdiplus::Graphics& g, Part part);

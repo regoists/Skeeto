@@ -16,7 +16,9 @@ static DWORD clockMs;
 #include <vector>
 
 static int uploads, allocations, epoch, draws, fills, lastWidth;
-static bool held, failed;
+static bool held, failed, missDraw, faultDraw;
+unsigned int g_surfTextureDrawFaults;
+static int attempts;
 struct Image { int w,h; std::vector<BYTE> rgba; };
 static Image images[64];
 void* g_surf = &epoch;
@@ -53,6 +55,9 @@ void SurfOutline(int x,int y,int r,int b) { assert(x<r && y<b); }
 void SurfFill(int x, int y, int r, int b) { assert(x < r && y < b); ++fills; }
 bool SurfDrawTexturedUv(int x, int y, int r, int b, int id, float u, float v, float s, float t) {
     assert(id > 0 && id <= allocations && x < r && y < b);
+    ++attempts;
+    if (faultDraw) ++g_surfTextureDrawFaults;
+    if (missDraw || faultDraw) return false;
     const int widthPx=images[id].w, heightPx=images[id].h;
     const auto& rgba=images[id].rgba;
     if (checkNative) {
@@ -113,7 +118,7 @@ int main() {
     // alone used to leave both edges grey on non-integral stroke widths.
     for (int h : {12,14,16,17,20,21,22,24,28,32,36,38,46}) {
         const int tw = h <= 22 ? 128 : 256;
-        const auto& image = images[DigitTexture(h,tw)];
+        const auto& image = images[DigitTexture(h,tw)->id];
         const auto tile = Glyph(0,h);
         const BYTE* row = image.rgba.data() + 4*((tile.y+h/2)*tw+tile.x);
         int lit = 0;
@@ -296,6 +301,35 @@ int main() {
     const int ammoUploads=uploads;
     assert(!AmmoRound(Round::Incendiary,0,0,28) && !AmmoRound(Round::Explosive,0,0,28));
     assert(uploads==ammoUploads+1);
+    failed=false;
+    ++epoch;
+    clockMs=0xfffffff0u;
+    checkNative=false;
+    auto digit=[] { return Digits(0,0,18,0,L"42"); };
+    missDraw=true;
+    assert(!digit());
+    missDraw=false;
+    assert(digit()); // a single unavailable context must not poison a texture
+    const int savedUploads=uploads, startAttempts=attempts;
+    missDraw=true;
+    for (int frame=0;frame<100;++frame) {
+        assert(!digit());
+        clockMs+=16;
+    }
+    assert(attempts-startAttempts==8 && uploads==savedUploads);
+    missDraw=false;
+    clockMs+=250;
+    assert(digit() && uploads==savedUploads);
+    const int bossStart=attempts;
+    faultDraw=true;
+    WitchFrame(5,5,120,32,6);
+    faultDraw=false;
+    for (int frame=0;frame<100;++frame) WitchFrame(5,5,120,32,6);
+    assert(attempts==bossStart+1 && digit());
+    ++epoch;
+    const int retry=attempts;
+    WitchFrame(5,5,120,32,6);
+    assert(attempts==retry+4);
     Gdiplus::GdiplusShutdown(token);
 }
 '''

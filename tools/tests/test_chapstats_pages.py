@@ -64,7 +64,104 @@ int main(int argc, char** argv) {
     if (argc != 2) return 2;
     const int test = atoi(argv[1]); Reset(); bool ok = true;
     const ChapStatsRec r = Record();
-    if (test == 17) {
+    if (test == 19) {
+        // The 12px Surface floor applies even when manual size and automatic
+        // resolution scale stack. Exercise real prewarming and quiet-screen Paint.
+        checkGeometry = true;
+        g_hudResolutionScaleRawPct = 65;
+        screenWidth = 1280; screenHeight = 720;
+        auto& opts = g_chapStatsSettings;
+        opts.style.theme = PanelTheme::Beat;
+        opts.resScale = opts.damage = g_uiEnglish = true;
+        opts.maxRows = 16;
+        auto& set = ChapStatsFrozenRecords();
+        set.n = 20;
+        for (int i = 0; i < set.n; ++i) {
+            auto& p = set.rec[i];
+            p = Record();
+            p.present = p.survivor = true;
+            p.userid = i + 1;
+            p.st[kCsFfDamageTaken] = 12345;
+            swprintf_s(p.name, L"Player %d", p.userid);
+            wcscpy_s(p.display, p.name);
+        }
+        ChapStatsSnapshotMarkFrozen(1);
+        const auto& fonts = ChapStatsPanelFontCache();
+        for (int size : {50, 100, 200}) for (int layout = 0; layout < 5; ++layout) {
+            opts.layout = layout;
+            opts.scale = size;
+            ChapStatsWarmAfterFreeze(65);
+            ok &= Check(fonts.smallPx >= kSurfOwnedFontMinPx && fonts.namePx >= kSurfOwnedFontMinPx, 1, "real glyph height");
+            const int builds = fontBuilds;
+            ChapStatsPanelView panel{opts.style, fonts, ChapStatsScoreWeights(), ChapStatsPageSettings(), layout,
+                16, size, 0, true, 1, 3000, false, ChapStatsEnsureFonts, TestPlaceLine, TestAvatar};
+            textOverlap = false;
+            glyphs.clear();
+            avatarRequests = 0;
+            ok &= Check(ChapStatsDrawPanel(set, panel, 0, 4, 400, true, false, false, true, screenWidth, screenHeight),
+                        1, "small quiet panel draws");
+            ok &= Check(fontBuilds == builds && avatarRequests == 16 && glyphs.size() >= 16 * 9, 1, "full roster without rebuilding");
+            ok &= Check(!textOverlap, 1, "720p team metrics and captions do not collide");
+        }
+    } else if (test == 18) {
+        g_chapStatsSettings.damage = true;
+        ChapStatsSet set{};
+        for (int i = 0; i < 20; ++i) {
+            auto& p = set.rec[i];
+            p.survivor = p.present = true;
+            p.acct = p.userid = i + 1;
+            p.ch = i % 8;
+            p.st[kCsCi] = 20 - i;
+            p.st[kCsFfDamageTaken] = 12345;
+            p.st[kCsFfDamage] = 1;
+            p.st[kCsTankDmg] = i * 100;
+            wcscpy_s(p.name, L"Player with an extra long name");
+            swprintf_s(p.display, L"%s (%d)", p.name, i + 1);
+        }
+        for (PanelTheme theme : {PanelTheme::Tide, PanelTheme::Beat, PanelTheme::Tsuki}) {
+            PanelStyle style{};
+            style.theme = g_chapStatsSettings.style.theme = theme;
+            const int previous = warms;
+            hudLoading = true;
+            ChapStatsPrefetchFaces();
+            ok &= Check(warms, previous, "loading never creates chapter artwork");
+            hudLoading = false;
+            ChapStatsPrefetchFaces();
+            ok &= Check(warms, previous + 1, "in-game portrait prefetch prepares chapter artwork");
+            ChapStatsSnapshotMarkFrozen(543);
+            const int before = warms;
+            ChapStatsWarmAfterFreeze(100);
+            ChapStatsWarmAfterFreeze(100);
+            ok &= Check(warms - before, 1, "each theme warms once per snapshot");
+            for (int layout = 0; layout <= 4; ++layout) {
+                for (int count : {0, 1, 4, 20}) {
+                    const bool quiet = count == 20;
+                    g_uiEnglish = count == 1 || count == 20;
+                    style.motion = !quiet;
+                    auto panel = TestPanel(&style);
+                    panel.manualPage = count == 1;
+                    panel.layout = layout;
+                    set.n = count;
+                    for (int page = 0; page < 6; ++page) {
+                        avatarRequests = frameDraws = banners = 0;
+                        textTrace.clear();
+                        ok &= Check(ChapStatsDrawPanel(set, panel, 0, page, 400, quiet, !quiet, !quiet, quiet, 1920, 1080),
+                                    1, "themed report draws");
+                        ok &= Check(lastAllowFonts == !quiet && lastQuiet == quiet && lastPage == page, 1, "freeze and flip state");
+                        ok &= Check(banners == 1 && frameDraws == 1, 1, "one illustration and panel per report");
+                        ok &= Check(avatarRequests, count > 16 ? 16 : count, "one avatar per shown player");
+                        const wchar_t* tabs[7]{};
+                        ChapStatsFillTabLabels(tabs, 7);
+                        ok &= Check(textTrace.find(tabs[page]) != std::wstring::npos, 1, "active localized tab always fits");
+                        if (count == 20 && (page == 1 || page == 2))
+                            ok &= Check(firstAvatar, page == 1 ? 1 : 20, "leader follows selected page");
+                        if (count && page == 4)
+                            ok &= Check(textTrace.find(L"12345") != std::wstring::npos, 1, "all nine team metrics retained");
+                    }
+                }
+            }
+        }
+    } else if (test == 17) {
         g_chapStatsSettings.enabled = true;
         g_chapStatsSettings.layout = 0;
         auto* player = ChapStatsAllocateLiveRecord(1);
@@ -520,10 +617,10 @@ int main(int argc, char** argv) {
         for (int layout = 0; layout <= 4; ++layout) {
             auto panel = TestPanel();
             panel.layout = layout;
-            frameDraws = textDraws = avatarRequests = 0;
+            hudFills = textDraws = avatarRequests = 0;
             ok &= Check(ChapStatsDrawPanel(set, panel, 0, 0, 250, false, true, true, false, 1920, 1080),
                         1, "each live layout draws");
-            ok &= Check(frameDraws > 0 && textDraws > 0 && avatarRequests == 2, 1, "frame, labels and avatars drawn");
+            ok &= Check(hudFills > 0 && textDraws > 0 && avatarRequests == 2, 1, "frame, labels and avatars drawn");
             ok &= Check(lastAllowFonts, 1, "live drawing may build fonts");
             ok &= Check(ChapStatsDrawPanel(set, panel, 0, 0, 250, true, false, false, true, 1280, 720),
                         1, "each quiet layout draws");
@@ -537,17 +634,42 @@ int main(int argc, char** argv) {
 PANEL_BOUNDARIES = r'''
 static int frameDraws, textDraws, avatarRequests;
 static bool lastAllowFonts;
+static int banners, warms, lastPage, firstAvatar;
+static bool lastQuiet;
+static std::wstring textTrace;
 
-int HudScalePxPanel(int base, int scale, bool) { return (base * scale + 50) / 100; }
-int HudClampScale(int scale) { return scale < 50 ? 50 : scale > 200 ? 200 : scale; }
-void PanelStyleResolve(const PanelStyle&, PanelStyleColors* out) { *out = {}; out->bgA = 230; }
-void PanelStyleDrawFrame(const PanelStyleColors&, int, int, int, int, int, int) { ++frameDraws; }
-void TbFill(int, int, int, int, int, int, int, int) {}
-void TbFillRound(int, int, int, int, int, int, int, int, int, bool, bool) {}
-void TbText(unsigned long, int, int, int, COLORREF, const wchar_t*) { ++textDraws; }
-int TbTextRight(unsigned long, int, int, int, COLORREF, const wchar_t*) { ++textDraws; return 0; }
-void TbTextCenter(unsigned long, int, int, int, COLORREF, const wchar_t*) { ++textDraws; }
-const wchar_t* TabCharTag(int) { return L"CH"; }
+static int screenWidth = 1920, screenHeight = 1080;
+static std::vector<RECT> glyphs;
+static bool checkGeometry, textOverlap;
+void PanelStyleResolve(const PanelStyle& style, PanelStyleColors* out) {
+    *out = {}; out->bgA = 230; out->theme = style.theme; out->motion = style.motion;
+}
+namespace panel_ui {
+void Warm(PanelTheme) { ++warms; }
+void Frame(const PanelStyleColors&, int, int, int, int, int) { ++frameDraws; }
+void Animate(PanelStyleColors& ps, bool chapter, int page) {
+    lastPage = chapter ? page : -1; lastQuiet = ps.quiet;
+}
+void Banner(const PanelStyleColors&, int, int, int, int, int) { ++banners; }
+void Crest(const PanelStyleColors&, int, int, int, int) {}
+void Fleck(const PanelStyleColors&, int, int, int, int) {}
+void Slab(const PanelStyleColors&, int, int, int, int, COLORREF, int) {}
+void Fade(const PanelStyleColors&, int, int, int, int, COLORREF, int) {}
+}
+void SurfTextAt(unsigned long font, int x, int y, COLORREF, const wchar_t* text) {
+    ++textDraws;
+    textTrace += text;
+    if (!checkGeometry) return;
+    const auto& f = ChapStatsPanelFontCache();
+    const int h = font == f.title ? f.titlePx : font == f.smallId ? f.smallPx : f.namePx;
+    RECT box{x, y, x + SurfTextWFont(font, text), y + h};
+    for (const auto& old : glyphs) {
+        if (box.left + 1 < old.right && old.left + 1 < box.right &&
+            box.top + 1 < old.bottom && old.top + 1 < box.bottom)
+            textOverlap = true;
+    }
+    glyphs.push_back(box);
+}
 COLORREF TeamHudCharColor(int) { return RGB(10, 20, 30); }
 void SurfColor(int, int, int, int) {}
 static int hudFills, hudFontEpoch, fontBuilds;
@@ -613,7 +735,7 @@ bool EngDrawingLoading() { return hudLoading; }
 int TeamHudBindFace(int ch, bool) { ++faceBinds; return 100 + ch; }
 int TabAvatarTex(uint32_t account) { return account == 99 ? 999 : -1; }
 bool MenuEnsureSurf() { return true; }
-bool SurfGetScreenSize(int* w, int* h) { *w = 1920; *h = 1080; return true; }
+bool SurfGetScreenSize(int* w, int* h) { *w = screenWidth; *h = screenHeight; return true; }
 int SurfUiFontEpoch() { return hudFontEpoch; }
 unsigned long SurfAcquireOwnedHudFont(SurfOwnedHudFont&, int, int, int, const char*) { return ++fontBuilds; }
 void SurfFill(int, int, int, int) { ++hudFills; }
@@ -628,12 +750,12 @@ int SurfTextWFont(unsigned long, const wchar_t* text) { return int(wcslen(text))
 
 static bool TestFonts(int, bool allow) { lastAllowFonts = allow; return true; }
 static void TestPlaceLine(bool, int, int, wchar_t* text, int cap) { wcscpy_s(text, cap, L"Test chapter"); }
-static int TestAvatar(uint32_t, int, bool) { ++avatarRequests; return 1; }
+static int TestAvatar(uint32_t acct, int, bool) { if (!avatarRequests++) firstAvatar = acct; return 1; }
 
-static ChapStatsPanelView TestPanel() {
+static ChapStatsPanelView TestPanel(const PanelStyle* variant = nullptr) {
     static const PanelStyle style{};
     static const ChapStatsPanelFonts fonts{1, 2, 3, 4, 21, 16, 12};
-    return {style, fonts, ChapStatsScoreWeights(), ChapStatsPageSettings(), 0, 16, 100, 0, true, 1, 3000, false,
+    return {variant ? *variant : style, fonts, ChapStatsScoreWeights(), ChapStatsPageSettings(), 0, 16, 100, 0, true, 1, 3000, false,
         TestFonts, TestPlaceLine, TestAvatar};
 }
 
@@ -664,14 +786,16 @@ class ChapterPages(unittest.TestCase):
             '#include "menu/shell/skeeto_menu_pages.h"', '#include "chapstats/skeeto_chapstats_paint.h"',
             '#include "chapstats/skeeto_chapstats_display.h"', '#include "bus/helpers/skeeto_surf_helpers.h"',
             '#include "chapstats/skeeto_chapstats_lifecycle.h"', '#include "chapstats/skeeto_chapstats_events_host.h"',
-            '#include <string>',
+            '#include <string>', '#include <vector>',
         ))
         chunks.append('#include "chapstats/skeeto_chapstats_panel.cpp"')
         paint = (ROOT / "src/skeeto/core/chapstats/skeeto_chapstats_paint.cpp").read_text(encoding="utf-8")
         chunks.append(block(paint, r"^static ChapStatsPageOptions ChapStatsPageSettings\(\) \{"))
         for name in ["ChapStatsScoreOf", "ChapStatsScoreTotal"]:
             chunks.append(block(source, rf"^(?:static )?[^;\n]*\b{name}\([^;]*?\)\s*\{{"))
-        chunks.append(PANEL_BOUNDARIES)
+        surf = (ROOT / "src/skeeto/core/bus/helpers/skeeto_surf_helpers.cpp").read_text(encoding="utf-8-sig")
+        chunks.extend(("int g_hudResolutionScaleRawPct = 100;", block(surf, r"^int HudClampScale\("),
+                       block(surf, r"^int HudScalePxPanel\("), PANEL_BOUNDARIES))
         panel = (ROOT / "src/skeeto/core/chapstats/skeeto_chapstats_panel.cpp").read_text(encoding="utf-8-sig")
         sort = block(panel, r"^\tfor \(int i = 1; i < total; \+\+i\) \{ // stable insertion sort")
         chunks.append("static void Sort(const ChapStatsSet& S, int* idx, int total, int page) {\n"
@@ -686,6 +810,7 @@ class ChapterPages(unittest.TestCase):
             "chapstats/skeeto_chapstats_model.cpp", "chapstats/skeeto_chapstats_score_config.cpp",
             "chapstats/skeeto_chapstats_event_state.cpp", "hud/satellite/skeeto_chapstats_score_hud.cpp",
             "chapstats/skeeto_chapstats_panel_assets.cpp", "chapstats/skeeto_chapstats_paint.cpp",
+            "chapstats/skeeto_chapstats_themes.cpp", "panels/skeeto_panel_draw.cpp",
             "chapstats/skeeto_chapstats_lifecycle.cpp",
         ))]
         compile_cpp(sources, cls.exe, flags=(*CPP17, "/W3", "/D_CRT_SECURE_NO_WARNINGS"),
@@ -718,6 +843,8 @@ class ChapterPages(unittest.TestCase):
     def test_panel_warmup_and_loading_assets(self): self.run_case(15)
     def test_chapter_panel_paint_paths(self): self.run_case(16)
     def test_chapter_lifecycle_dispatch_order(self): self.run_case(17)
+    def test_themes_cover_all_layouts_and_pages(self): self.run_case(18)
+    def test_dense_720p_summary_uses_warmed_font_metrics(self): self.run_case(19)
 
 
 if __name__ == "__main__":

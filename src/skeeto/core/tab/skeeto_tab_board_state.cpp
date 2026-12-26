@@ -7,7 +7,7 @@
 #include <cstdio>
 
 static constexpr TabBoardDisplaySettings kDisplayDefaults{
-	100, true, true, 16, {0, 85, 0, 0, 1, true, 12, 15, 21}
+	100, true, true, 16, {0, 85, 0, 0, 1, true, 12, 15, 21, PanelTheme::Beat}
 };
 static TabBoardDisplaySettings g_display = kDisplayDefaults;
 static bool g_tbCkptSubtractBase = false;

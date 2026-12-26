@@ -127,7 +127,7 @@ void FreeCamSetFlying(bool on) {
 		return;
 	}
 	// A hotkey can enable the feature and request flight in the same frame.
-	// Keep native input until the primary mode owns both callbacks.
+	// Keep native input until OverrideView actually supplies a usable view.
 	if (!FreeCamWanted() || !FreeCamSceneReady() || g_freeCamFlying
 		|| g_freeCamState == FreeCamState::Conflict || g_freeCamState == FreeCamState::Unsupported) return;
 	g_freeCamPending = true;
@@ -198,10 +198,9 @@ static bool FreeCamReadView(void* setup, skeeto_freecam::Vec3* origin, skeeto_fr
 		&& std::isfinite(zFar) && zFar > zNear + 100.f && zFar < 2000000.f;
 }
 static bool FreeCamWriteView(void* setup, const skeeto_freecam::Vec3& origin, const skeeto_freecam::Vec3& angles) {
-	if (!setup || !FreeCamReadable(setup, 92)) return false;
-	memcpy((char*)setup + kFreeCamViewOrigin, &origin, 12);
-	memcpy((char*)setup + kFreeCamViewAngles, &angles, 12);
-	return true;
+	const skeeto_freecam::Vec3 pose[] = {origin, angles};
+	static_assert(sizeof(pose[0]) == kFreeCamViewAngles - kFreeCamViewOrigin);
+	return skmem::Write((char*)setup + kFreeCamViewOrigin, pose, sizeof(pose));
 }
 static void FreeCamSetDrawLocal(bool enable) {
 	if (GetCurrentThreadId() != g_paintTid) return;
@@ -772,11 +771,8 @@ static void __fastcall Hooked_FreeCamOverrideView(void* self, void*, void* setup
 	using Fn = void(__thiscall*)(void*, void*);
 	Fn original = (Fn)g_freeCamViewOriginal.load(std::memory_order_acquire);
 	if (original) original(self, setup);
-	if (GetCurrentThreadId() != g_paintTid || !g_freeCamViewHooked || !g_freeCamFlying
+	if (GetCurrentThreadId() != g_paintTid || !g_freeCamViewHooked || (!g_freeCamFlying && !g_freeCamPending)
 		|| !FreeCamWanted() || !TpsAimIsPrimaryMode(self)) return;
-	if (EngDrawingLoading()
-		|| g_mapEnterGameThreadResetPending.load(std::memory_order_acquire)) return;
-	if (!setup) return;
 	// Leave the native view alone outside an active in-game scene, and while paused.
 	if (!FreeCamSceneReady()) {
 		FreeCamEndSession();
@@ -788,7 +784,16 @@ static void __fastcall Hooked_FreeCamOverrideView(void* self, void*, void* setup
 		return;
 	}
 	skeeto_freecam::Vec3 origin{}, angles{};
-	if (!FreeCamReadView(setup, &origin, &angles)) return;
+	if (!FreeCamReadView(setup, &origin, &angles)) {
+		// A rejected primary view must not leave CreateMove, FPB or the weapon
+		// attached to a camera that the player cannot see.
+		if (g_freeCamFlying) {
+			FreeCamSetFlying(false);
+			g_freeCamPending = true;
+		}
+		g_freeCamState = FreeCamState::Waiting;
+		return;
+	}
 	g_freeCam.speed = (float)skeeto_freecam::ClampSpeed(g_freeCamSpeed);
 	if (!g_freeCam.ready) g_freeCam.Start(origin, angles);
 	if (!g_freeCam.ready) return;
@@ -797,6 +802,11 @@ static void __fastcall Hooked_FreeCamOverrideView(void* self, void*, void* setup
 		FreeCamSetFlying(false);
 		g_freeCamState = FreeCamState::Conflict;
 		return;
+	}
+	if (g_freeCamPending) {
+		g_freeCamPending = false;
+		g_freeCamFlying = true;
+		FreeCamSetDrawLocal(true);
 	}
 	g_freeCamState = FreeCamState::Flying;
 }
@@ -892,13 +902,10 @@ void FreeCamPaintPump() {
 	const bool paused = g_menuVisible || EngGameUiVisible();
 	if (paused && !g_freeCamPaused) FreeCamHaltMotion();
 	g_freeCamPaused = paused;
-	if (g_freeCamPending) {
-		g_freeCamPending = false;
-		g_freeCamFlying = true;
-	}
 	FreeCamSetDrawLocal(g_freeCamFlying);
-	g_freeCamState = !g_freeCamFlying ? FreeCamState::Idle :
-		paused ? FreeCamState::Paused : FreeCamState::Flying;
+	if (!g_freeCamFlying && !g_freeCamPending) g_freeCamState = FreeCamState::Idle;
+	else if (paused) g_freeCamState = FreeCamState::Paused;
+	else g_freeCamState = g_freeCamPending ? FreeCamState::Waiting : FreeCamState::Flying;
 }
 void SkCmd_FreeCam(int* cmd) {
 	const char* arg = CmdArg(cmd, 1);

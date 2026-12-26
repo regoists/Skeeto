@@ -1,4 +1,5 @@
 #include "bus/commands/skeeto_skcmd_diag_bus_externs.h"
+#include "clientux/system/skeeto_render_probe.h"
 #include "hud/satellite/skeeto_stock_hud.h"
 #include "hud/ammo/skeeto_overlay_ui.h"
 #include "clientux/system/skeeto_throw_land_externs.h"
@@ -23,17 +24,15 @@ void SkCmd_RenderProbe(int* cmd) {
 		ConEcho("[Skeeto] Render probe unavailable: QPC frequency query failed");
 		return;
 	}
-	g_renderProbeQpcFreq = freq.QuadPart;
-	g_renderProbeFrames = 0;
-	g_renderProbeSlowFrames = 0;
-	g_renderProbeMaxTotalUs = 0;
-	g_renderProbeMaxOrigUs = 0;
-	g_renderProbeMaxSkeetoUs = 0;
+	const bool watch = CmdArgC(cmd) >= 2 && !_stricmp(CmdArg(cmd, 1), "watch");
+	render_probe::sample.Start(GetTickCount(),freq.QuadPart,watch);
 	g_throwPredictDiag.probeMaxUs.store(0, std::memory_order_relaxed);
-	g_renderProbeUntil.store(GetTickCount() + 10000u, std::memory_order_relaxed);
-	ConEcho("[Skeeto] Render probe: sampling 10 seconds; run skeeto_dump_render_state afterwards");
+	ConEcho(watch ? "[Skeeto] Watching Paint for 30 minutes. Run skeeto_dump_render_state after the slowdown."
+		: "[Skeeto] Render probe: sampling 10 seconds; run skeeto_dump_render_state afterwards");
 }
 void SkCmd_DumpRenderState(int*) {
+	using render_probe::Ms;
+	const auto& probe = render_probe::sample;
 	char out[300]{};
 	const DWORD now = GetTickCount();
 	const DWORD until = g_renderProbeUntil.load(std::memory_order_relaxed);
@@ -62,12 +61,27 @@ void SkCmd_DumpRenderState(int*) {
 	ConEcho(out);
 	snprintf(out, sizeof(out),
 		"[Skeeto] probe frames=%u slow25ms=%u maxTotal=%.3fms maxOrig=%.3fms maxSkeeto=%.3fms remaining=%lums",
-		g_renderProbeFrames, g_renderProbeSlowFrames,
-		(double)g_renderProbeMaxTotalUs / 1000.0,
-		(double)g_renderProbeMaxOrigUs / 1000.0,
-		(double)g_renderProbeMaxSkeetoUs / 1000.0,
+		probe.frames, probe.slowFrames,
+		Ms(probe.maxTotal),
+		Ms(probe.maxOrig),
+		Ms(probe.maxSkeeto),
 		(unsigned long)remain);
 	ConEcho(out);
+	const auto& w = probe.worst;
+	if (w.intervals) {
+		using namespace render_probe;
+		const double interval = Ms(w.elapsed)/w.intervals;
+		auto avg = [&](Stage i) { return Ms(w.cost[i])/w.intervals; };
+		const double sk = avg(NavPump)+avg(NavDraw)+avg(Cache)+avg(Hud)+avg(Other);
+		snprintf(out, sizeof(out),
+			"[Skeeto] slowest gameplay second: n=%u slow25ms=%u avg ms: interval=%.2f outsidePaint=%.2f orig=%.2f skeeto=%.2f "
+			"(navPump=%.2f navDraw=%.2f cache=%.2f hud=%.2f other=%.2f)",
+			w.intervals,w.slow,interval,interval-avg(Original)-sk,avg(Original),sk,
+			avg(NavPump),avg(NavDraw),avg(Cache),avg(Hud),avg(Other));
+		ConEcho(out);
+	} else if (probe.watch) {
+		ConEcho("[Skeeto] No complete gameplay second recorded. Menus, loads and gaps over 250 ms are excluded.");
+	}
 	snprintf(out, sizeof(out),
 		"[Skeeto] throw preview simulations=%u tracesLast=%u tracesMax=%u candidatesLast=%u limited=%u probeMax=%.3fms onAttack=%d throwTimeOffset=%d handleLookup=%d",
 		g_throwPredictDiag.simulations.load(std::memory_order_relaxed),

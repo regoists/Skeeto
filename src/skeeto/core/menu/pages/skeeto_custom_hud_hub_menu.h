@@ -180,8 +180,10 @@ static constexpr HudSuiteMenuItem kHudSuiteParts[] = {
 	{UiId::HudSuiteSiCount, L"在场特感数量", -1, kHudSuiteSiCount},
 	{UiId::HudSuiteMission, L"地图和计时器", -1, kHudSuiteMission},
 	{UiId::HudSuiteVoice, L"幸存者语音图标", -1, HudPartVoice},
+	{UiId::HudSuiteInteraction, L"自身互动进度 HUD", -1, HudPartInteraction},
+	{UiId::HudSuiteWorldInteraction, L"队友互动进度 · 世界 HUD", -1, HudPartWorldInteraction},
 };
-static_assert(_countof(kHudSuiteParts) == HudPartVoice + 2);
+static_assert(_countof(kHudSuiteParts) == HudPartWorldInteraction + 2);
 // Resolve the component link at compile time. Its position may change when
 // a suite's own rows are reordered; it is the only submenu on that page.
 struct HudSuiteRows {

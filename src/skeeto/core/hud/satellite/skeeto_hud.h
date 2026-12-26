@@ -232,7 +232,7 @@ int TeamHudWepKindCorrected(int wepIdx, const char* cn);
 void TeamHudFillMeleeStem(int wepIdx, char* out, int outN, bool forDeathEvent = false);
 void TeamHudReadGunAmmo(void* owner, int wepIdx, int kind, int* clip, int* ammo);
 void TeamHudResetRuntimeState();
-void TeamHudGather();
+void TeamHudGather(bool suiteProgress);
 const wchar_t* TeamHudCharName(int ch);
 enum class WorldNoticeBadge : unsigned { MeleeSkeet, Level, Skeet, TongueCut, MeleeCrown, Crown, PerfectCrown, RockSkeet, TankSlayer, BlackWhite, SelfBlackWhite, Count };
 constexpr unsigned kWorldNoticeAllTextures = (1u << static_cast<unsigned>(WorldNoticeBadge::Count)) - 1;
@@ -281,7 +281,7 @@ bool WorldNoticeSnapshotInfected(WorldInfectedNoticeState* out, int ent,
 void WorldNoticeOnWitchKilled(void* ev);
 void WorldNoticeOnTankKilled(void* ev);
 void WorldNoticeOnTankSlayer(void* ev);
-void WorldNoticePaint();
+void WorldNoticePaint(bool suiteProgress);
 void WorldNoticeDrawBlackWhite(int cx, int cy, int alpha, int scalePct, WorldNoticeBadge badge);
 void WorldNoticeThickLine(int x0, int y0, int x1, int y1, int thick,
 	int r, int g, int b, int alpha);
@@ -298,7 +298,7 @@ void ReviveHudInvalidateFont();
 void CapHudPaint();
 void ReviveHudPaint();
 void TankTargetHudPaint(const RECT& notice);
-void InteractHudPaint();
+void InteractHudPaint(const TeamHudSlot* suiteOwner);
 void InteractHudDropFont();
 void AmmoHudPaintHud();
 void UpgradeAmmoHudPaint();

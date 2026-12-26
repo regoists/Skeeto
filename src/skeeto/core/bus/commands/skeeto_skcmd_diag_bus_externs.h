@@ -7,13 +7,6 @@ int CmdArgC(const int* cmd);
 const char* CmdArg(const int* cmd, int i);
 void ConEcho(const char* s);
 
-extern std::atomic<DWORD> g_renderProbeUntil;
-extern LONGLONG g_renderProbeQpcFreq;
-extern unsigned int g_renderProbeFrames;
-extern unsigned int g_renderProbeSlowFrames;
-extern unsigned long long g_renderProbeMaxTotalUs;
-extern unsigned long long g_renderProbeMaxOrigUs;
-extern unsigned long long g_renderProbeMaxSkeetoUs;
 extern std::atomic_bool g_paintInGame;
 extern std::atomic_bool g_paintLoading;
 extern bool g_hudPostMissionQuiet;

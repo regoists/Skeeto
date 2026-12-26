@@ -100,8 +100,6 @@
     <ClCompile Include="core\menu\shell\skeeto_menu_paint_engine.cpp" />
     <ClCompile Include="core\settings\skeeto_fast_load_settings.cpp" />
     <ClCompile Include="core\platform\skeeto_native_chat.cpp" />
-    <ClCompile Include="core\tab\skeeto_panel_style.cpp" />
-    <ClCompile Include="core\tab\skeeto_panel_draw.cpp" />
     <ClCompile Include="core\tab\skeeto_tab_avatar.cpp" />
     <ClCompile Include="core\settings\skeeto_chapstats_settings.cpp" />
     <ClCompile Include="core\chapstats\skeeto_chapstats_score_config.cpp" />
@@ -388,6 +386,27 @@
     <ClCompile Include="core\ui_main\art\skeeto_mainui_bloom.cpp" />
     <ClCompile Include="core\ui_main\art\skeeto_mainui_regalia.cpp" />
     <ClCompile Include="core\ui_main\art\skeeto_mainui_rush.cpp" />
+    <ClCompile Include="core\hud\interaction\skeeto_interaction_draw.cpp" />
+    <ClCompile Include="core\hud\interaction\skeeto_progress_atlas.cpp" />
+    <ClCompile Include="core\hud\suites\bloom\skeeto_bloom_interaction.cpp" />
+    <ClCompile Include="core\hud\suites\dead_print\skeeto_dead_print_interaction.cpp" />
+    <ClCompile Include="core\hud\suites\koi\skeeto_koi_interaction.cpp" />
+    <ClCompile Include="core\hud\suites\orbit\skeeto_orbit_interaction.cpp" />
+    <ClCompile Include="core\hud\suites\regalia\skeeto_regalia_interaction.cpp" />
+    <ClCompile Include="core\hud\suites\relay\skeeto_relay_interaction.cpp" />
+    <ClCompile Include="core\hud\suites\rush\skeeto_rush_interaction.cpp" />
+    <ClCompile Include="core\hud\suites\signal\skeeto_signal_interaction.cpp" />
+    <ClCompile Include="core\hud\suites\soda\skeeto_soda_interaction.cpp" />
+    <ClCompile Include="core\hud\suites\vesper\skeeto_vesper_interaction.cpp" />
+    <ClCompile Include="core\panels\art\skeeto_beat_art.cpp" />
+    <ClCompile Include="core\panels\art\skeeto_tide_art.cpp" />
+    <ClCompile Include="core\tab\skeeto_tab_presentation.cpp" />
+    <ClCompile Include="core\chapstats\skeeto_chapstats_themes.cpp" />
+    <ClCompile Include="core\panels\art\skeeto_tsuki_art.cpp" />
+    <ClCompile Include="core\panels\skeeto_panel_atlas.cpp" />
+    <ClCompile Include="core\panels\skeeto_panel_frame.cpp" />
+    <ClCompile Include="core\panels\skeeto_panel_draw.cpp" />
+    <ClCompile Include="core\panels\skeeto_panel_style.cpp" />
     <!-- skeeto-core-clcompile:end -->
     <Resource Include="$(IntDir)skeeto_resources.res" />
     <MenuSource Include="core\shared\skeeto_ui_en.inc;core\*.h;core\*.inc;core\menu\shell\*.h;core\menu\shell\*.inc;core\menu\pages\*.h;core\menu\pages\*.inl;core\hud\team\*.h;core\hud\world\*.h;core\hud\ammo\*.h;core\hud\satellite\*.h;core\clientux\combat\*.h;core\clientux\scan\*.h;core\clientux\listen\*.h;core\clientux\system\*.h;core\view\*.h;core\killfeed\*.h;core\killfeed\*.inl;core\tab\*.h;core\nativeui\*.h;core\ui_main\*.h;core\ui_esc\*.h;core\navigation\*.h;core\bus\*.h;core\bus\helpers\*.h;core\bus\commands\*.h;core\bus\skeeto_proxy.cpp;core\bus\skeeto_client_runtime.cpp"

@@ -23,10 +23,30 @@ The name "Skeeto" is reserved for the official version of this repository. Modif
 
 <a id="downloads"></a>
 
-## 下载 / Downloads
+## 下载与安装 / Get started
 
-- **Skeeto Core:** [Download the installer and read the changelog](https://github.com/regoists/Skeeto/releases).
-- **Preset Asset Pack (optional):** [See availability and installation instructions](https://github.com/regoists/Skeeto-Assets). Preset assets are versioned and distributed separately from the core.
+[**核心包 · Latest release**](https://github.com/regoists/Skeeto/releases/latest)　·　[**核心工坊 · Workshop**](https://steamcommunity.com/sharedfiles/filedetails/?id=3787239937)　·　[**可选预设素材 · Presets**](https://steamcommunity.com/sharedfiles/filedetails/?id=3782512354)
+
+1. **下载核心包。** 在发布页选 Skeeto ZIP。使用工坊时，等下载完成，把 `left4dead2/addons/workshop/3787239937.vpk` 复制到游戏目录外，将副本扩展名改为 `.zip`。其他素材 VPK 保持原样。<br>
+   **Get the core ZIP** from Releases, or copy the downloaded Workshop core file above outside the game folder and rename the copy to `.zip`. Leave asset VPKs as they are.
+2. **完全退出游戏。** 在游戏目录外完整解压，双击 `Skeeto Setup.exe`，选择「安装 / 修复」，核对包含 `left4dead2.exe` 的目录，再从 Steam 启动。通过工坊首次安装也要做这一步。<br>
+   **Exit the game.** Extract the entire archive outside the game folder. Run `Skeeto Setup.exe`, choose **Install / Repair**, confirm the folder containing `left4dead2.exe` and launch from Steam. Workshop subscribers also need this first install.
+3. **按 `[` 打开菜单，按 `2` 搜索。** 试试输入「HUD套件」或「击杀统计」。按 Enter 查看结果，再按对应数字跳转。<br>
+   **Press `[`, then `2` to search.** Try “HUD suites” or “kill counter”. Press Enter and choose a result by number.
+
+> 仓库文档与开发版同步。正式版内容以对应 [Release](https://github.com/regoists/Skeeto/releases) 为准。Skeeto 使用客户端 Hook 和内存补丁，联机前请确认服务器规则。<br>
+> These guides follow development. Check the release notes for your installed build. Skeeto uses client hooks and memory patches. Check server rules before joining.
+
+## 玩家指南 / Player guides
+
+| 想做什么 / Task | 从这里开始 / Start here |
+| --- | --- |
+| 安装、迁移、选择 HUD、排错 / Install, migrate, choose a HUD, troubleshoot | [使用说明 · Player guide](packages/Skeeto-dev/Skeeto/README.txt) · [指令速查 · Commands](packages/Skeeto-dev/Skeeto/Commands.txt) |
+| 调整菜单 / Customize menus | [主菜单 · Main menu](packages/Skeeto-dev/Skeeto/DIY/Menu_主菜单UI.txt) · [ESC](packages/Skeeto-dev/Skeeto/DIY/ESCMenu_ESC菜单UI.txt) · [背景 · Backgrounds](packages/Skeeto-dev/Skeeto/DIY/Background_主菜单背景.txt) |
+| 自制素材 / Create assets | [命中反馈 · Hit feedback](packages/Skeeto-dev/Skeeto/DIY/HitFeedback_命中反馈.txt) · [贴图准星 · Crosshairs](packages/Skeeto-dev/Skeeto/DIY/Crosshair_贴图准星.txt) · [预设仓库 · Preset repository](https://github.com/regoists/Skeeto-Assets) |
+| 使用或编写插件 / Use or write plugins | [安装 · Installation](packages/Skeeto-dev/Skeeto/DIY/Plugins_插件平台.txt) · [Plugin SDK](packages/Skeeto-dev/Skeeto/PluginSDK/README.md) |
+
+[报告问题 / Report an issue](https://github.com/regoists/Skeeto/issues) · [中英更新日志 / Changelog](packages/Skeeto-dev/Skeeto_更新日志.txt)
 
 ## 设计哲学与愿景 / Philosophy & Vision
 

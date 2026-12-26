@@ -17,7 +17,7 @@ void Skyline(Graphics& g) {
 		Color(47,33,27,20), Color(0,30,25,19)};
 	REAL stops[] = {0.f, .54f, .74f, .87f, 1.f};
 	dusk.SetInterpolationColors(sky, stops, 5);
-	g.FillRectangle(&dusk, 0,0,384,512);
+	ShadeBase(g,dusk,384,512);
 
 	SolidBrush sun(Color(61,255,160,55)), haze(Color(23,255,174,82));
 	g.FillEllipse(&haze, 226,393,126,76);

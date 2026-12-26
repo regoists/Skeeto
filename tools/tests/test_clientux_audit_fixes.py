@@ -4,7 +4,7 @@ import tempfile
 from pathlib import Path
 
 from skeeto_core_paths import locate
-from test_support.harness import CPP17, check_fixture, compile_cpp, write_cpp
+from test_support.harness import CPP17, check_fixture, compile_cpp, compile_run, write_cpp
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -295,6 +295,7 @@ int main() {
 
 def acid_visibility(folder):
     source = read('skeeto_acid_outline.cpp')
+    engine = read('skeeto_engine_helpers.cpp')
     run(folder, 'acid_visibility', PRELUDE + r'''
 #include <cmath>
 #include "shared/skeeto_trace_types.h"
@@ -306,19 +307,35 @@ std::atomic_bool g_run{true};
 bool g_acidOutlineResolveOk=true, eye=true;
 int blocked=0, lines=0, traces=0;
 bool AcidOutlineWanted(){return true;}
-bool LocalEyePos(float*){return eye;}
+float pawn[2][3] = {{0,0,0}, {1,1,1}};
+void* g_entlist = pawn;
+int g_offOrigin = 0, g_offViewOffset = -1, viewer = 1;
+int EngLocal(){return eye ? viewer : 0;}
+void* EntGet(int id){return pawn[id-1];}
+''' + function(read('skeeto_hit_feedback.cpp'), 'bool LocalEyePos(') + r'''
 bool SurfGetScreenSize(int* w,int* h){*w=*h=100;return true;}
 COLORREF AcidOutlineColorRgb(int){return 0;}
 bool LocalPlayWorldToScreen(const float* p,float* x,float* y,int,int){*x=p[0];*y=p[1];return true;}
 void SurfColor(int,int,int,int){}
 void SurfThickLine(int,int,int,int,int){++lines;}
-bool EngTraceLine(const float*,const float* end,unsigned,void*,TraceResultPod* hit){
+''' + between(engine, 'struct TraceFilterSkip {', 'struct TraceFilterSkip2 {') + r'''
+// Model a solid observer hull enclosing the ray origin. Only the engine
+// collision query is simulated; the ray, filter and local eye are production.
+static int door;
+static void* g_trace = &door;
+static void __fastcall Trace(void*, void*, const TraceRayPod* ray, unsigned mask, TraceFilterSkip* filter, void* raw){
     ++traces;
-    hit->fraction = end[0]==blocked ? .999f : 1.f;
-    hit->startsolid = blocked==-2;
-    return blocked!=-1;
+    auto* hit=static_cast<TraceResultPod*>(raw);
+    require(ray->start.z==pawn[viewer-1][2]+62.f, "eye sampled from viewer");
+    require(filter->GetTraceType()==0 && filter->ShouldHitEntity(&door,mask)
+         && (mask & kContentsMoveable) && (mask & kContentsSolid), "walls and doors still block");
+    hit->fraction = ray->start.x + ray->delta.x == blocked ? .999f : 1.f;
+    hit->startsolid = filter->ShouldHitEntity(EntGet(viewer),mask) || blocked==-2;
+    hit->allsolid = blocked==-3;
 }
-''' + function(source, 'static bool AcidPointVisible(') + function(source, 'void ClientUxAcidOutlinePaint() {') + r'''
+static void* VGet(void*,int){return (void*)&Trace;}
+static bool IsExec(void*){return blocked!=-1;}
+''' + function(engine, 'bool EngTraceLine(') + function(source, 'static bool AcidPointVisible(') + function(source, 'void ClientUxAcidOutlinePaint() {') + r'''
 void paint(int wall,int expected){
     blocked=wall;lines=traces=0;
     ClientUxAcidOutlinePaint();
@@ -327,11 +344,117 @@ void paint(int wall,int expected){
 int main(){
     paint(0,4); require(traces==4,"reuse shared node and vertex");
     paint(15,0); require(traces==1,"hidden source suppresses protruding edges");
-    paint(30,2); paint(20,0); paint(-1,0); paint(-2,0);
-    paint(0,4);
+    paint(30,2); paint(20,0); paint(-1,0); paint(-2,0); paint(-3,0);
+    viewer=2; paint(0,4);
     eye=false; paint(0,0); require(!traces,"missing eye");
 }
 ''')
+
+
+def pin_writes(folder):
+    src = read('skeeto_skt_cvar.cpp')
+    code = PRELUDE + r'''
+#include <shlobj.h>
+#include <cassert>
+#include "clientux/system/skeeto_skt_cvar.h"
+constexpr int SKT_PATH_CAP = 512;
+struct CvarValueSnapshot { int value; };
+static bool g_optSktCvarRemember=true;
+static std::atomic_bool g_run{true};
+static const wchar_t* directory;
+static const wchar_t* EscUiConfigDirectory(){return directory;}
+static DWORD tick=1000;
+#define GetTickCount() tick
+static int live=7;
+static void* CvarFind(const char*){return &live;}
+static bool SktCvarRestore(void*, const char*, const CvarValueSnapshot& value){
+    live=value.value;
+    return true;
+}
+// Stop the real writer between claiming the snapshot and writing its rows.
+static HANDLE started, resume;
+static FILE* GateOpen(const wchar_t* path,const wchar_t* mode){
+    if (started && mode[0]==L'w'){
+        SetEvent(started);
+        assert(WaitForSingleObject(resume,5000)==WAIT_OBJECT_0);
+    }
+    return _wfopen(path,mode);
+}
+#define _wfopen GateOpen
+static bool SktCvarNameOk(const char*);
+static bool SktCvarPinValueOk(const char*);
+'''
+    code += (between(src, 'struct SktCvarSlot {', '// Table stays process-lifetime.')
+            + function(src, 'static bool SktCvarNameOk(const char* s) {')
+            + function(src, 'static bool SktCvarPinValueOk(const char* value) {')
+            + src[src.index('void SktCvarPinPath('):].replace(function(src, 'void SktCvarApplyLoaded() {'), '') + r'''
+static void Reload(const char* expected){
+    g_sktCvarN=0;
+    g_sktCvarPinsLoaded=false;
+    SktCvarEnsureLoaded();
+    assert(g_sktCvarN==(expected?1:0));
+    if (expected) {
+        assert(!strcmp(g_sktCvarSlots[0].name,"volume"));
+        assert(!strcmp(g_sktCvarSlots[0].desired,expected));
+    }
+}
+static void Queue(const char* value) {
+    SktCvarRemember("volume",nullptr,value);
+    tick+=400;
+}
+static DWORD WINAPI DiskWriter(void*) { SktCvarWritePinJob(); return 0; }
+int wmain(int argc,wchar_t** argv) {
+    assert(argc==2); directory=argv[1];
+    wchar_t path[SKT_PATH_CAP]{};
+    SktCvarPinPath(path,SKT_PATH_CAP);
+    CvarValueSnapshot before{2};
+    SktCvarRemember("volume",&before,"0.55",true);
+    SktCvarWritePinJob();
+    assert(GetFileAttributesW(path)==INVALID_FILE_ATTRIBUTES); // debounce
+    tick+=400; SktCvarWritePinJob();
+    SktCvarClearPins(); assert(live==2);
+    SktCvarWritePinJob(); Reload(nullptr);
+    Queue("0.55"); SktCvarClearPins();
+    g_run=false; SktCvarWritePinJob(); Reload(nullptr); g_run=true;
+    Queue("0.7"); SktCvarClearPins(); SktCvarRemember("volume",nullptr,"0.6");
+    g_run=false; SktCvarWritePinJob(); Reload("0.6"); g_run=true; // shutdown before debounce
+
+    SktCvarRemember("volume",nullptr,"0.9");
+    SktCvarToggleRemember(); tick+=400; SktCvarWritePinJob();
+    SktCvarToggleRemember(); SktCvarWritePinJob(); Reload("0.6"); // cancelled edit
+    SktCvarClearPins(); SktCvarRemember("volume",nullptr,"0.7");
+    SktCvarToggleRemember(); SktCvarWritePinJob();
+    assert(GetFileAttributesW(path)==INVALID_FILE_ATTRIBUTES); // clear survives cancellation
+    SktCvarToggleRemember(); SktCvarWritePinJob();
+
+    for (int saveAgain=0;saveAgain<2;++saveAgain) {
+        Queue("0.55");
+        started=CreateEventW(nullptr,FALSE,FALSE,nullptr);
+        resume=CreateEventW(nullptr,FALSE,FALSE,nullptr);
+        HANDLE worker=CreateThread(nullptr,0,DiskWriter,nullptr,0,nullptr);
+        assert(WaitForSingleObject(started,5000)==WAIT_OBJECT_0);
+        SktCvarClearPins();
+        SktCvarToggleRemember(); SktCvarToggleRemember();
+        assert(g_sktCvarN==0); // re-enable while the old file is still on disk
+        if (saveAgain) { Queue("0.33"); Queue("0.44"); }
+        SetEvent(resume);
+        assert(WaitForSingleObject(worker,5000)==WAIT_OBJECT_0);
+        CloseHandle(worker); CloseHandle(resume); CloseHandle(started); started=nullptr;
+        FILE* f=_wfopen(path,L"rb"); char line[64]{};
+        assert(f && fgets(line,64,f) && !strcmp(line,"volume=0.55\n"));
+        fclose(f);
+        SktCvarWritePinJob();
+        Reload(saveAgain?"0.44":nullptr);
+    }
+    // A pre-map edit should include earlier pins in the new snapshot.
+    SktCvarRemember("other",nullptr,"1");
+    tick+=400; SktCvarWritePinJob();
+    g_sktCvarN=0; g_sktCvarPinsLoaded=false; SktCvarEnsureLoaded();
+    assert(g_sktCvarN==2 && !strcmp(g_sktCvarSlots[0].desired,"0.44"));
+    assert(!strcmp(g_sktCvarSlots[1].name,"other") && !strcmp(g_sktCvarSlots[1].desired,"1"));
+}
+''')
+    compile_run(code, folder, libs=['shell32.lib'])
 
 
 def main():
@@ -343,6 +466,7 @@ def main():
         listen_hooks(folder)
         killfeed_preview(folder)
         client_perf(folder)
+        pin_writes(folder)
 
 
 if __name__ == '__main__':

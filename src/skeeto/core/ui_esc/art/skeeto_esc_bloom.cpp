@@ -110,7 +110,7 @@ void Twilight(Graphics& g) {
     LinearGradientBrush evening(Point(0,0),Point(565,0),0xff2b194b,0x002b194b);
     Ramp(evening,{{0,0xf82e1b44},{.25f,0xe640275b},{.63f,0xbd533463},
                   {.81f,0x9d775190},{1,0x00503569}});
-    g.FillRectangle(&evening,0,0,565,1080);
+    ShadeBase(g,evening,565,1080);
     LinearGradientBrush dusk(Point(0,400),Point(0,1080),0x00342c67,0xa8ff98a6);
     g.FillRectangle(&dusk,0,400,506,680);
     for(int i=0;i<7;++i) Oval(g,0x1bffd6b6,393,714,158.f-i*13,158.f-i*13);

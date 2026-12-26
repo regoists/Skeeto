@@ -61,7 +61,9 @@ void petal(Graphics& g,unsigned heart,unsigned edge) {
 	g.DrawBezier(&rib,0,-5,-6,-9,-11,-25,-10,-33);
 }
 
-void flower(plates::Plate& p,int x,int y,int radius,float turn,bool light) {
+} // namespace
+
+void flower(plates::Ink& p,int x,int y,int radius,float turn,bool light) {
 	auto& g=p.g;
 	const auto state=g.Save();
 	g.TranslateTransform(REAL(x),REAL(y));
@@ -81,7 +83,7 @@ void flower(plates::Plate& p,int x,int y,int radius,float turn,bool light) {
 	p.disc(0,0,4,pollen);
 	g.Restore(state);
 }
-void leaf(plates::Plate& p,int x,int y,float turn,int size) {
+void leaf(plates::Ink& p,int x,int y,float turn,int size) {
 	const auto state=p.g.Save();
 	p.g.TranslateTransform(REAL(x),REAL(y));
 	p.g.RotateTransform(turn);
@@ -91,6 +93,7 @@ void leaf(plates::Plate& p,int x,int y,float turn,int size) {
 	p.g.Restore(state);
 }
 
+namespace {
 void bough(plates::Plate& p) {
 	auto& g=p.g;
 	Pen wood(plates::pigment(plum),5.f),silk(plates::pigment(0xffb08e),1.25f);

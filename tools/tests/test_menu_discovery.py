@@ -107,6 +107,8 @@ class DiscoveryCatalog(unittest.TestCase):
             "HudSuiteSiCount": {(page, 1, 1) for _, page in suites.values()},
             "HudSuiteMission": {(page, 1, 2) for _, page in suites.values()},
             "HudSuiteVoice": {(page, 1, 3) for _, page in suites.values()},
+            "HudSuiteInteraction": {(page, 1, 4) for _, page in suites.values()},
+            "HudSuiteWorldInteraction": {(page, 1, 5) for _, page in suites.values()},
             **{f"{name}Master": {(page, 0, 1)} for name, (page, _) in suites.items()},
             **{f"{name}Parts": {(page, 0, 0)} for name, (_, page) in suites.items()},
             **{f"HudSuitePart{i}": {(page, 0, i) for _, page in suites.values()} for i in range(1, 10)},
@@ -143,9 +145,9 @@ GUNS_PATH = ("Vscript功能客户端化 > 物资扫描，即Survivor Sense > 物
 
 def catalog_problems(catalog):
     problems = []
-    if len([r for r in catalog if r["page"] == 82 and r["row"] > 0]) != 7:
+    if len([r for r in catalog if r["page"] == 82 and r["row"] > 0]) != 9:
         problems.append("TAB style rows")
-    if len([r for r in catalog if r["page"] == 83 and r["row"] > 0]) != 7:
+    if len([r for r in catalog if r["page"] == 83 and r["row"] > 0]) != 9:
         problems.append("chapter style rows")
     guns = next((r for r in catalog if r["id"] == "SupplyScanFilterGun"), None)
     if not guns or (guns["path_zh"], guns["path_en"]) != GUNS_PATH:
@@ -174,10 +176,10 @@ class DiscoveryCoverage(unittest.TestCase):
         self.assertEqual({r["zh"] for r in catalog if r["id"] == "Text_8429ffc1"},
                          {"Hunter 背景", "Jockey 背景", "Smoker 背景", "Charger 背景"})
         self.assertEqual(next(r["path_zh"] for r in catalog if r["id"] == "RadarItem1"), "物资雷达 > 物品")
-        style = [r for r in catalog if r["id"] == "PanelStyleBgRow"]
-        self.assertEqual({r["page"] for r in style}, {82, 83})
-        self.assertEqual(len([r for r in catalog if r["page"] == 82 and r["row"] > 0]), 7)
-        self.assertEqual(len([r for r in catalog if r["page"] == 83 and r["row"] > 0]), 7)
+        for label, number in (("PanelStyleThemeRow", 1), ("PanelStyleMotionRow", 2), ("PanelStyleBgRow", 6)):
+            self.assertEqual({(r["page"], r["row"]) for r in catalog if r["id"] == label}, {(82, number), (83, number)})
+        self.assertEqual(len([r for r in catalog if r["page"] == 82 and r["row"] > 0]), 9)
+        self.assertEqual(len([r for r in catalog if r["page"] == 83 and r["row"] > 0]), 9)
         guns = next(r for r in catalog if r["id"] == "SupplyScanFilterGun")
         self.assertEqual((guns["path_zh"], guns["path_en"], guns["page"], guns["row"]), (*GUNS_PATH, 141, 3))
         feed = [r for r in catalog if r["page"] == 61 and r["row"] > 0]
@@ -206,7 +208,7 @@ class DiscoveryCoverage(unittest.TestCase):
         self.assertIn("Guns path", catalog_problems(wrong_parent))
         wrong_action = [dict(r) for r in catalog]
         tab = next(r for r in wrong_action if r["id"] == "PanelStyleBgRow" and r["page"] == 82)
-        tab["page"], tab["row"] = 83, 1
+        tab["page"], tab["row"] = 83, 6
         self.assertTrue(catalog_problems(wrong_action))
         same_label = [r for r in catalog if r["zh"] == "背景颜色" and r["page"] in (82, 83)]
         self.assertEqual({(r["page"], r["path_zh"]) for r in same_label}, {

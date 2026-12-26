@@ -1,5 +1,6 @@
 #include "hud/shared/skeeto_hud_finish.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "bus/helpers/skeeto_hud_mat_cache.h"
 #include "hud/ammo/skeeto_overlay_window.h"
 #include <algorithm>
 #include <cmath>
@@ -621,26 +622,28 @@ struct Atlas {
     void* surface=nullptr;
     int id=-1,epoch=-1,size=0;
     bool ready=false;
-    DWORD lastUse=0;
+    DWORD lastUse=0, missedAt=0;
+    bool missed=false, cooling=false;
 };
-int Prepare(Atlas& a,int w,int h,int size,Art draw=DigitArt) {
-    if (!g_surf || SurfUiFontsHeld()) return -1;
+Atlas* Prepare(Atlas& a,int w,int h,int size,Art draw=DigitArt) {
+    if (!g_surf || SurfUiFontsHeld()) return nullptr;
     const int current=SurfUiFontEpoch();
-    if (a.surface==g_surf && a.epoch==current && a.size==size) return a.ready?a.id:-1;
+    if (a.surface==g_surf && a.epoch==current && a.size==size) return a.ready ? &a : nullptr;
     if (a.surface!=g_surf) a.id=-1;
     a.surface=g_surf;
     a.epoch=current;
     a.size=size;
     a.ready=false;
+    a.missed=a.cooling=false;
     const auto factory=SurfFindRgbaTextureFactory();
-    if (!factory.create) return -1;
+    if (!factory.create) return nullptr;
     std::unique_ptr<BYTE[]> pixels(new(std::nothrow) BYTE[w*h*4]);
-    if (!pixels || !Bake(pixels.get(),w,h,size,draw)) return -1;
+    if (!pixels || !Bake(pixels.get(),w,h,size,draw)) return nullptr;
     if (a.id<0) a.id=factory.create(factory.surface,true);
     a.ready=a.id>=0 && Upload(a.id,pixels.get(),w,h,size!=0);
-    return a.ready?a.id:-1;
+    return a.ready ? &a : nullptr;
 }
-int Texture() {
+Atlas* Texture() {
     static Atlas decor;
     return Prepare(decor,width,height,0,DecorArt);
 }
@@ -649,7 +652,7 @@ int Texture() {
 // Cache a native-size atlas per requested height. Large sizes share a fixed
 // pool: don't replace a live readout or re-upload on every Paint.
 template<int N>
-int LargeDigits(Atlas (&pool)[N],int w,int h) {
+Atlas* LargeDigits(Atlas (&pool)[N],int w,int h) {
     const DWORD now=GetTickCount();
     const int current=SurfUiFontEpoch();
     Atlas* slot=nullptr;
@@ -659,11 +662,11 @@ int LargeDigits(Atlas (&pool)[N],int w,int h) {
         const DWORD age=a.surface==g_surf && a.epoch==current ? now-a.lastUse : MAXDWORD;
         if (age>oldest) { slot=&a; oldest=age; }
     }
-    if (!slot) return -1;
+    if (!slot) return nullptr;
     slot->lastUse=now;
     return Prepare(*slot,w,w/2,h);
 }
-int DigitTexture(int h,int w) {
+Atlas* DigitTexture(int h,int w) {
     static Atlas compact[47],medium[8],large[2];
     if (w<=256) return Prepare(compact[h],w,w/2,h);
     if (w==512) return LargeDigits(medium,w,h);
@@ -672,14 +675,30 @@ int DigitTexture(int h,int w) {
 void Colorize(COLORREF c,int a) {
     SurfColor(GetRValue(c),GetGValue(c),GetBValue(c),a);
 }
-bool Draw(int id, RectPx r,int x,int y,int w,int h,COLORREF c,int a,int tw=width,int th=height) {
+bool Draw(Atlas* atlas, RectPx r,int x,int y,int w,int h,COLORREF c,int a,int tw=width,int th=height) {
+    // A caller may reuse this atlas for several glyphs or corners in one pass.
+    if (!atlas || !atlas->ready) return false;
+    if (atlas->cooling && GetTickCount()-atlas->missedAt < 250u) return false;
     Colorize(c,a);
     // DrawTexturedSubRect maps [0,1] between the two outer texel centres.
-    // Undo that inset once so a 1:1 screen pixel lands on a texel centre.
-    return SurfDrawTexturedUv(x,y,x+w,y+h,id,(r.x-.5f)/(tw-1),(r.y-.5f)/(th-1),
-        (r.x+r.w-.5f)/(tw-1),(r.y+r.h-.5f)/(th-1));
+    // Undo that inset once so a 1:1 screen pixel lands at the texel centre.
+    const auto faults=g_surfTextureDrawFaults;
+    if (SurfDrawTexturedUv(x,y,x+w,y+h,atlas->id,(r.x-.5f)/(tw-1),(r.y-.5f)/(th-1),
+            (r.x+r.w-.5f)/(tw-1),(r.y+r.h-.5f)/(th-1))) {
+        atlas->missed=atlas->cooling=false;
+        return true;
+    }
+    // A texture exception retires this raster until its next rebuild. Missing
+    // drawing context is transient: retry once, then probe at most 4 times/s.
+    if (g_surfTextureDrawFaults!=faults) atlas->ready=false;
+    else {
+        atlas->cooling=atlas->missed;
+        atlas->missed=true;
+        atlas->missedAt=GetTickCount();
+    }
+    return false;
 }
-int BossTexture() {
+Atlas* BossTexture() {
     static Atlas boss;
     return Prepare(boss,512,256,0,boss_art::Atlas);
 }
@@ -711,39 +730,39 @@ int DigitsWidth(int h,const wchar_t* text) {
 bool Digits(int x,int y,int h,COLORREF ink,const wchar_t* text,int alpha) {
     if (h<8 || h>192 || !DigitsWidth(h,text)) return false;
     const int tw=h<=22?128:h<47?256:h<96?512:1024;
-    const int id=DigitTexture(h,tw);
-    if (id<0) return false;
+    auto* atlas=DigitTexture(h,tw);
+    if (!atlas) return false;
     for (auto p=text;*p;++p) {
         const int i=Index(*p);
         const int w=Step(i,h);
-        if (*p!=L' ' && !Draw(id,Glyph(i,h),x,y,w,h,ink,alpha,tw,tw/2)) return false;
+        if (*p!=L' ' && !Draw(atlas,Glyph(i,h),x,y,w,h,ink,alpha,tw,tw/2)) return false;
         x+=w;
     }
     return true;
 }
 bool Icon(Mark mark,int x,int y,int size,COLORREF ink,int alpha) {
-    const int id=Texture();
-    return id>=0 && Draw(id,Badge(mark,size),x,y,size,size,ink,alpha);
+    auto* atlas=Texture();
+    return Draw(atlas,Badge(mark,size),x,y,size,size,ink,alpha);
 }
 bool Emblem(Stamp kind,int x,int y,int size,COLORREF ink) {
-    const int id=Texture();
-    return id>=0 && Draw(id,StampTile(kind,size),x,y,size,size,ink,255);
+    auto* atlas=Texture();
+    return Draw(atlas,StampTile(kind,size),x,y,size,size,ink,255);
 }
 bool BossIcon(BossMark mark,int x,int y,int size,COLORREF ink,int alpha) {
-    const int id=BossTexture();
-    return id>=0 && Draw(id,BossTile(mark,size),x,y,size,size,ink,alpha,512,256);
+    auto* atlas=BossTexture();
+    return Draw(atlas,BossTile(mark,size),x,y,size,size,ink,alpha,512,256);
 }
 void BossBanner(int x,int y,int w,int h,int alpha) {
-    const int id=BossTexture();
-    if (id>=0 && Draw(id,BossTile(BossMark::Band,70),x,y,w,h,RGB(255,255,255),alpha,512,256)) return;
+    auto* atlas=BossTexture();
+    if (Draw(atlas,BossTile(BossMark::Band,70),x,y,w,h,RGB(255,255,255),alpha,512,256)) return;
     SurfColor(9,14,23,106*alpha/255);
     SurfFill(x,y,x+w,y+h);
 }
 void WitchFrame(int x,int y,int w,int h,int corner) {
-    const int id=BossTexture();
+    auto* atlas=BossTexture();
     const int c=std::min({corner,(w-1)/2,(h-1)/2});
     SurfColor(9,14,23,106);
-    if (id<0 || c<2) { SurfFill(x,y,x+w,y+h); return; }
+    if (!atlas || c<2) { SurfFill(x,y,x+w,y+h); return; }
     SurfFill(x+c,y,x+w-c,y+h);
     SurfFill(x,y+c,x+c,y+h-c);
     SurfFill(x+w-c,y+c,x+w,y+h-c);
@@ -751,7 +770,7 @@ void WitchFrame(int x,int y,int w,int h,int corner) {
     const int d=tile.w/2-1;
     for (int b:{0,1}) for (int r:{0,1}) {
         const RectPx part{tile.x+r*(tile.w-d),tile.y+b*(tile.h-d),d,d};
-        Draw(id,part,x+r*(w-c),y+b*(h-c),c,c,RGB(255,255,255),255,512,256);
+        Draw(atlas,part,x+r*(w-c),y+b*(h-c),c,c,RGB(255,255,255),255,512,256);
     }
 }
 bool AmmoRound(Round kind,int x,int y,int size) {
@@ -759,8 +778,8 @@ bool AmmoRound(Round kind,int x,int y,int size) {
     if (size<16 || size>112) return false;
     static Atlas normal,large;
     const int side=size<=62 ? 64 : 128;
-    const int id=Prepare(side==64 ? normal : large,2*side,side,size,upgrade_art::BakePair);
-    return id>=0 && Draw(id,{1+int(kind)*(size+2),1,size,size},x,y,size,size,
+    auto* atlas=Prepare(side==64 ? normal : large,2*side,side,size,upgrade_art::BakePair);
+    return Draw(atlas,{1+int(kind)*(size+2),1,size,size},x,y,size,size,
         RGB(255,255,255),255,2*side,side);
 }
 bool LaserSight(int x,int y,int size) {
@@ -771,47 +790,47 @@ bool LaserSight(int x,int y,int size) {
     const int side=size<=62?64:256;
     Pair& cache=side==64?compact:large;
     if (cache.slot[cache.last].size!=size) cache.last^=1;
-    const int id=Prepare(cache.slot[cache.last],side,side,size,LaserArt);
-    return id>=0 && Draw(id,{1,1,size,size},x,y,size,size,RGB(255,255,255),255,side,side);
+    auto* atlas=Prepare(cache.slot[cache.last],side,side,size,LaserArt);
+    return Draw(atlas,{1,1,size,size},x,y,size,size,RGB(255,255,255),255,side,side);
 }
 bool Stopwatch(int x,int y,int size,COLORREF ink,float angle) {
     static Atlas normal,large;
     const int radius=PinRadius(size), d=2*radius+1;
     const int side=size+d+3<=256 ? 256 : 512;
     if (size+d+3>side) return false;
-    const int id=Prepare(side==256?normal:large,side,side,size,WatchArt);
-    if (id<0 || !Draw(id,{1,1,size,size},x,y,size,size,ink,255,side,side)) return false;
+    auto* atlas=Prepare(side==256?normal:large,side,side,size,WatchArt);
+    if (!Draw(atlas,{1,1,size,size},x,y,size,size,ink,255,side,side)) return false;
     const int px=x+size/2+int(std::round(std::sin(angle)*Orbit(size)));
     const int py=y+size*57/100-int(std::round(std::cos(angle)*Orbit(size)));
-    return Draw(id,{1,size+2,d,d},px-radius,py-radius,d,d,RGB(255,253,235),255,side,side);
+    return Draw(atlas,{1,size+2,d,d},px-radius,py-radius,d,d,RGB(255,253,235),255,side,side);
 }
 void Tachometer(int x,int y,int w,int h,int speed,COLORREF ink) {
-    const int id=Texture();
+    auto* atlas=Texture();
     const int amount=std::clamp(speed,0,400);
     const int lit=(w*amount+200)/400;
-    if (id<0 || !Draw(id,tach,x,y,w,h,RGB(123,152,176),140)) {
+    if (!Draw(atlas,tach,x,y,w,h,RGB(123,152,176),140)) {
         Meter(x,y+h-2,w,2,amount/400.f,ink);
         return;
     }
     if (lit>0) {
         RectPx part=tach;
         part.w=std::max(1,(tach.w*amount+200)/400);
-        Draw(id,part,x,y,lit,h,ink,255);
+        Draw(atlas,part,x,y,lit,h,ink,255);
     }
 }
 void Wash(int x,int y,int w,int h,COLORREF ink,int alpha) {
     if (w<=0 || h<=0 || alpha<=0) return;
-    const int id=Texture();
-    if (id>=0 && Draw(id,washMask,x,y,w,h,ink,alpha)) return;
+    auto* atlas=Texture();
+    if (Draw(atlas,washMask,x,y,w,h,ink,alpha)) return;
     Colorize(ink,alpha*2/3);
     SurfFill(x,y,x+w,y+h);
 }
 void Plate(int x,int y,int w,int h,COLORREF accent,int alpha) {
     if (w<=0 || h<=0 || alpha<=0) return;
-    const int id=Texture();
+    auto* atlas=Texture();
     const int aw=std::min(w,std::clamp(h,26,100));
-    if (id>=0 && Draw(id,panel,x,y,w,h,RGB(255,255,255),alpha)) {
-        Draw(id,accentEdge,x,y,aw,h,accent,std::min(240,alpha*2));
+    if (Draw(atlas,panel,x,y,w,h,RGB(255,255,255),alpha)) {
+        Draw(atlas,accentEdge,x,y,aw,h,accent,std::min(240,alpha*2));
         return;
     }
     SurfColor(9,18,27,alpha);
@@ -822,9 +841,9 @@ void Plate(int x,int y,int w,int h,COLORREF accent,int alpha) {
 void Meter(int x,int y,int w,int h,float fraction,COLORREF color,int alpha) {
     if (w<=0 || h<=0 || alpha<=0) return;
     int fill=int(std::clamp(fraction,0.f,1.f)*w+.5f);
-    const int id=Texture();
-    if (id>=0 && Draw(id,track,x,y,w,h,RGB(255,255,255),alpha)) {
-        if (fill) Draw(id,energy,x,y,fill,h,color,alpha);
+    auto* atlas=Texture();
+    if (Draw(atlas,track,x,y,w,h,RGB(255,255,255),alpha)) {
+        if (fill) Draw(atlas,energy,x,y,fill,h,color,alpha);
         return;
     }
     SurfColor(21,32,42,alpha*3/4);
@@ -832,13 +851,13 @@ void Meter(int x,int y,int w,int h,float fraction,COLORREF color,int alpha) {
     if (fill) { Colorize(color,alpha); SurfFill(x,y,x+fill,y+h); }
 }
 bool LastLife(int cx,int cy,int radius,int alpha) {
-    const int id=Texture();
-    return id>=0 && Draw(id,lastLife,cx-radius,cy-radius,2*radius,2*radius,RGB(255,255,255),alpha);
+    auto* atlas=Texture();
+    return Draw(atlas,lastLife,cx-radius,cy-radius,2*radius,2*radius,RGB(255,255,255),alpha);
 }
 void PrismFrame(int x,int y,int w,int h,int alpha,COLORREF eventColor) {
     if (alpha<=8) return;
-    const int id=Texture();
-    if (id>=0 && Draw(id,prism,x,y,w,h,RGB(255,255,255),alpha))
+    auto* atlas=Texture();
+    if (Draw(atlas,prism,x,y,w,h,RGB(255,255,255),alpha))
         alpha=alpha*std::max(0,220-alpha)/220;
     if (alpha) {
         Colorize(eventColor,alpha);
@@ -846,14 +865,14 @@ void PrismFrame(int x,int y,int w,int h,int alpha,COLORREF eventColor) {
     }
 }
 void Ribbon(int x,int y,int w,int h,int alpha) {
-    const int id=Texture();
-    if (id>=0 && Draw(id,ribbon,x,y,w,h,RGB(255,255,255),alpha)) return;
+    auto* atlas=Texture();
+    if (Draw(atlas,ribbon,x,y,w,h,RGB(255,255,255),alpha)) return;
     SurfColor(8,11,18,alpha);
     SurfFill(x,y,x+w,y+h);
 }
 void Arc(int cx,int cy,int radius,int side,float position,bool tail,COLORREF ink) {
     constexpr float rad=3.14159265f/180.f;
-    const int id=Texture();
+    auto* atlas=Texture();
     const float f=std::clamp(position,0.f,1.f);
     const bool vertical=side>=2;
     const int reach=(radius*72+38)/76;
@@ -869,11 +888,11 @@ void Arc(int cx,int cy,int radius,int side,float position,bool tail,COLORREF ink
         offset+=start;
         extent=std::max(1,(end*extent+reach)/(reach*2)-start);
         return vertical
-            ? Draw(id,tile,cx+cross,cy-reach+begin,depth,end-begin,tint,alpha)
-            : Draw(id,tile,cx-reach+begin,cy+cross,end-begin,depth,tint,alpha);
+            ? Draw(atlas,tile,cx+cross,cy-reach+begin,depth,end-begin,tint,alpha)
+            : Draw(atlas,tile,cx-reach+begin,cy+cross,end-begin,depth,tint,alpha);
     };
     const float a=arcStart[side]*rad, span=126*rad;
-    if (id<0 || !strip(0,reach*2,158,RGB(87,109,132))) {
+    if (!atlas || !strip(0,reach*2,158,RGB(87,109,132))) {
         SurfDrawArc(cx,cy,radius,a,a+span,24,40,50,70,90);
         if (tail ? f<1.f : f>0.f)
             SurfDrawArc(cx,cy,radius,tail?a+span*f:a,tail?a+span:a+span*f,28,
@@ -889,15 +908,15 @@ void Arc(int cx,int cy,int radius,int side,float position,bool tail,COLORREF ink
     else strip(cut,reach*2,250,ink);
 }
 void Funnel(int x,int y,int w,int h,float remaining,COLORREF color,int alpha) {
-    const int id=Texture();
+    auto* atlas=Texture();
     const float f=std::clamp(remaining,0.f,1.f);
     const int lit=int(h*f+.5f);
-    if (id>=0 && Draw(id,funnel,x,y,w,h,RGB(19,29,42),alpha)) {
+    if (Draw(atlas,funnel,x,y,w,h,RGB(19,29,42),alpha)) {
         if (lit>0) {
             RectPx part=funnel;
             part.h=std::max(1,int(part.h*f+.5f));
             part.y+=funnel.h-part.h;
-            Draw(id,part,x,y+h-lit,w,lit,color,alpha);
+            Draw(atlas,part,x,y+h-lit,w,lit,color,alpha);
         }
     } else {
         Meter(x,y+h-3,w,3,f,color,alpha);
@@ -906,7 +925,7 @@ void Funnel(int x,int y,int w,int h,float remaining,COLORREF color,int alpha) {
     SurfFill(x,y,x+w,y+std::max(1,h/20));
 }
 void Magazine(int x,int y,int cell,int step,int colGap,int cells,int lit,COLORREF color) {
-    const int id=Texture();
+    auto* atlas=Texture();
     // Up to five columns. Draw occupied and spent sections as atlas strips.
     for (int first=0;first<cells;first+=10) {
         auto strip=[&](int start,int n,bool live) {
@@ -915,7 +934,7 @@ void Magazine(int x,int y,int cell,int step,int colGap,int cells,int lit,COLORRE
             RectPx part=live ? rounds : spent;
             part.h=n*pitch;
             const auto tint=live ? color : RGB(255,255,255);
-            if (id>=0 && Draw(id,part,x,top,cell,n*step,tint,255)) return;
+            if (Draw(atlas,part,x,top,cell,n*step,tint,255)) return;
             Colorize(live ? color : RGB(73,94,110),live ? 255 : 185);
             for (int i=0;i<n;++i)
                 SurfFill(x,top+i*step,x+cell,top+i*step+cell);

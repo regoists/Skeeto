@@ -151,6 +151,15 @@ int main(int argc, char** argv) {
     assert(ink(a->marks[Rail]) > a->railH && ink(a->marks[RailFill]) >= ink(a->marks[Rail]));
     const Atlas* again = Acquire(18, 9, 16, 5);
     assert(again == a && uploads == 1);
+    const auto healthy = uploaded;
+    RetireFaulted();
+    for (int i = 0; i < 100; ++i) assert(!Acquire(18, 9, 16, 5));
+    assert(uploads == 1 && creates == 1);
+    ++epoch;
+    assert(Acquire(18, 9, 16, 5) && uploads == 2 && creates == 1 && uploaded == healthy);
+    RetireFaulted();
+    Invalidate();
+    assert(Acquire(18, 9, 16, 5) && uploads == 3 && creates == 1 && uploaded == healthy);
     for (int digitH : {10, 18, 36, 72, 144}) {
         for (int pipH : {8, 12, 16, 32}) {
             const int pipW = pipH > 14 ? 9 : 7;

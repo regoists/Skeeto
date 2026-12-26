@@ -2,6 +2,7 @@
 #include "ui_main/art/skeeto_mainui_symbols.h"
 #include "ui_main/skeeto_mainui_layout.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "shared/skeeto_atlas_pixels.h"
 #include "hud/ammo/skeeto_overlay_window.h"
 #include <memory>
 
@@ -157,7 +158,7 @@ bool Bake(Atlas& atlas,float scale,BYTE* pixels) {
     Bitmap sheet(width,height,4*width,PixelFormat32bppARGB,pixels);
     if(sheet.GetLastStatus()!=Ok)return false;
     Graphics g(&sheet);
-    if(g.GetLastStatus()!=Ok||g.Clear(Color(0,0,0,0))!=Ok)return false;
+    if(g.GetLastStatus()!=Ok)return false;
     g.SetSmoothingMode(SmoothingModeAntiAlias);
     g.SetPixelOffsetMode(PixelOffsetModeHalf);
     auto stamp=[&](Tile& tile,Tile r,int designW,int designH,auto draw) {
@@ -225,7 +226,7 @@ bool Bake(Atlas& atlas,float scale,BYTE* pixels) {
 }
 
 bool Upload(int id,BYTE* pixels) {
-    for(auto p=pixels;p<pixels+4*width*height;p+=4)std::swap(p[0],p[2]);
+    AtlasBgraToRgba(pixels,width*height);
     __try {
         SurfSetTextureRGBA(id,pixels,width,height,1);
     } __except(EXCEPTION_EXECUTE_HANDLER) {
@@ -255,7 +256,7 @@ const Atlas* Acquire(int theme,float scale) {
     ready=false;
     auto factory=SurfFindRgbaTextureFactory();
     if(!factory.create)return nullptr;
-    std::unique_ptr<BYTE[]> pixels(new(std::nothrow) BYTE[width*height*4]);
+    std::unique_ptr<BYTE[]> pixels(new(std::nothrow) BYTE[width*height*4]{});
     if(!pixels||!Bake(sheet,scale,pixels.get()))return nullptr;
     if(sheet.id<0)sheet.id=factory.create(factory.surface,true);
     ready=sheet.id>=0&&Upload(sheet.id,pixels.get());

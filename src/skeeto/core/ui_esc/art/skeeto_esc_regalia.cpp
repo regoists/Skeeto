@@ -62,7 +62,7 @@ void Curtain(Graphics& g) {
     LinearGradientBrush velvet(Point(0,0),Point(565,0),0xff081d21,0x00061d1d);
     Ramp(velvet,{{0,0xf509181c},{.28f,0xdb073732},{.63f,0xc50c2c2d},
                  {.80f,0x8c09211f},{1,0x00102925}});
-    g.FillRectangle(&velvet,0,0,565,1080);
+    ShadeBase(g,velvet,565,1080);
     Pen rays(0x37d6ad68,1.2f);
     for(int i=0;i<19;++i)
         g.DrawLine(&rays,420,1092,14+i*31,202+(i%2)*130);

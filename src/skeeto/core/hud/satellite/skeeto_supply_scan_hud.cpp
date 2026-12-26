@@ -133,11 +133,12 @@ void SupplyScanHudPaint() {
 	SurfFillFlush();
 	SurfDrawColorInvalidate();
 	rowY = y + pad + tall + HudScalePx(6, sc);
+	unsigned iconUploads = 4;
 	for (int i = 0; i < shown; ++i) {
 		const int ix = x + pad + (iconColW - icons[i].w) / 2;
 		const int iy = rowY + (rowH - icons[i].h) / 2;
 		if (!icons[i].label
-			|| !skeeto_nav::DrawSupplyIcon(icons[i].label, ix, iy, icons[i].w, icons[i].h)) {
+			|| !skeeto_nav::DrawSupplyIcon(icons[i].label, ix, iy, icons[i].w, icons[i].h, iconUploads)) {
 			SurfColor(126, 214, 228, 80);
 			SurfFill(ix, iy, ix + icons[i].w, iy + icons[i].h);
 		}

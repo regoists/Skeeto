@@ -8,15 +8,15 @@ This guide is for Skeeto cores supporting Plugin API 1.0. The optional client DL
 
 玩家：安装别人做好的插件
 ----------------------
-1. 确认插件作者提供的是 Skeeto Plugin API 1.x 的 Windows x86 DLL。普通玩家不需要编译器或头文件。
+1. 确认插件作者提供的是 兼容 Skeeto Plugin API 1.0 的 Windows x86 DLL。普通玩家不需要编译器或头文件。
 2. 完全退出游戏，将插件入口 DLL 放进游戏目录的 bin\skeeto\plugins\。如果作者提供完整目录包，按其说明合并目录并保留依赖。
 3. 打开 Skeeto 菜单 → Skeeto插件平台 → 启动时加载插件。开启后完全退出并重启游戏。
 4. 回到平台列表查看加载状态，选中插件进入设置页。没有菜单的插件只显示名称、版本和状态。
-5. 数字键操作；数值项先选中再按 -/+；R 刷新当前插件页；0 返回；方向键翻页。
+5. 按对应数字键切换开关或轮换选项。调节数值时先按数字键选中，再按 -/+。按 R 刷新当前插件页，按 0 返回，左右方向键翻页。
 
 更新或删除 DLL 前也要退出游戏；本平台没有热重载，也不自动下载插件。关闭加载开关从下次启动生效，不会在当前进程强行卸载已载入的 DLL。L4N 插件、SourceMod 插件和普通代理 DLL 不能直接放进来使用。
 
-Players: exit the game, place a Skeeto API 1.x x86 plugin in bin\skeeto\plugins\, enable startup loading in Skeeto Plugin Platform, and fully restart. Select a loaded plugin for its settings. Number keys operate items; select numbers before -/+, R refreshes, 0 returns, and arrows change pages. Exit before replacing/removing DLLs. Loading is not hot-reloaded; L4N/SourceMod plugins are not binary-compatible.
+Players: exit the game, place a Skeeto API 1.0 compatible x86 plugin in bin\skeeto\plugins\, enable startup loading in Skeeto Plugin Platform, and fully restart. Select a loaded plugin for its settings. Number keys toggle switches or cycle choices. For numeric values, select a row first, then press -/+. R refreshes, 0 goes back and Left/Right change pages. Exit before replacing/removing DLLs. Loading is not hot-reloaded; L4N/SourceMod plugins are not binary-compatible.
 
 控制台入口
 ----------
@@ -26,8 +26,12 @@ skeeto_plugins on         开启下次启动时的加载。
 skeeto_plugins off        关闭下次启动时的加载。
 skeeto_plugins refresh    刷新当前插件设置页。
 
-这些是一个 ConCommand 的不同参数，不是五个 ConVar。菜单位置以后调整不会改变插件接入协议。
-These are arguments of one ConCommand, not five ConVars. Moving the platform menu entry does not change the plugin API.
+直接输入 skeeto_plugins 也能打开平台。refresh 只更新当前页面，不能重新加载 DLL。
+运行 skeeto_plugins status 时，next_start 是保存的启动开关，started 表示本次是否已启动平台。loading=1 时仍在加载，稍后再查看各插件的 id、state 和 error。
+若安装插件后游戏无法启动，可先在 Steam 游戏启动项中加入 -skeeto_plugin_platform 0。该参数仅在保留期间跳过加载，不改保存的开关。完全退出游戏，移出有问题的入口 DLL，再去掉该参数重试。
+
+Use skeeto_plugins alone to open the platform. refresh updates the current page only. In status, next_start is the saved startup setting and started reports the current session. If loading=1, check again later for each plugin's id, state and error.
+If a new plugin prevents startup, add -skeeto_plugin_platform 0 to the game's Steam launch options. This skips plugins without changing the saved switch. Fully exit, remove the affected DLL, then remove the launch option and retry.
 
 插件设置与宿主设置
 ----------------

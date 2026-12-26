@@ -10,6 +10,7 @@
 #include "bus/skeeto_host.h"
 #include "shared/skeeto_ui_text.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/helpers/skeeto_hud_mat_cache.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include <Windows.h>
 #include <cstdio>
@@ -592,6 +593,7 @@ void ShoveHudPaint() {
 				&& blit(tail, dx + dw - cap, dy, cap, r.h, c, alpha);
 		};
 
+		const auto faults = g_surfTextureDrawFaults;
 		bool ok = nine(shove_art::Plate, x, y, panelW, panelH, ink, 100);
 		ok = ok && nine(shove_art::Edge, x, y, panelW, panelH, mint, 210);
 		const int numY = y + (panelH - art->digitH) / 2;
@@ -612,14 +614,15 @@ void ShoveHudPaint() {
 		ok = ok && rail(shove_art::Rail, railX, coolY, rowW, 1.f, mute, 160);
 		if (cooldownFraction > 0.f)
 			ok = ok && rail(shove_art::RailFill, railX, coolY, rowW, cooldownFraction, mint, 230);
-		if (!ok) shove_art::Invalidate();
-		else {
+		if (ok) {
 			if (preview) {
 				SurfColor(80, 230, 255, 150);
 				SurfOutline(x, y, x + panelW, y + panelH);
 			}
 			return;
 		}
+		// A temporary draw miss does not invalidate the uploaded pixels.
+		if (g_surfTextureDrawFaults != faults) shove_art::RetireFaulted();
 	}
 
 	if (!g_shoveHudFontId) return;

@@ -81,7 +81,6 @@ static void TeamHudResetRuntimeState(){}
 static int suiteResets=0;
 static void HudSuitesReset(){++suiteResets;}
 static void GameEventsEnsureListeners(){}
-static void SktCvarFlushPins(bool){}
 static bool SkeetoFeaturesOn(){return features;}
 static int NativeAddonsLoadState(){++nativeReads;return mountState;}
 static void PrecacheSelectedParticles(const char*){++precaches;}

@@ -6,6 +6,10 @@ from test_support.harness import CORE, CPP17, block, compile_cpp, check_fixture,
 
 PROGRAM = r"""
 #include "hud/shared/skeeto_interaction_skin.h"
+#include "hud/interaction/skeeto_interaction_draw.h"
+#include <atomic>
+#include <algorithm>
+#include <cwchar>
 #include "hud/shared/skeeto_hud_finish.h"
 #include "hud/shared/skeeto_world_hud_scale.h"
 #include <cassert>
@@ -52,13 +56,133 @@ bool Icon(Mark, int, int, int, COLORREF, int) { return available; }
 }
 #define UiText(id,text) text
 %WORLD%
+
+// Exercise the real paint dispatch with an actor, an idle stand-in and
+// an unrelated new pawn in the same entity slot.
+struct Actor { float start, duration; int action, reviveOwner, reviveTarget; };
+Actor localPawn{10,4,1}, botPawn{10,4,8};
+constexpr int g_offProgStart=0, g_offProgDur=4, g_offUseAction=8, g_offReviveOwner=12, g_offReviveTarget=16;
+static float stamp=12;
+float EngLastTimeStamp() { return stamp; }
+bool PtrCommitted(const void* p) { return p!=nullptr; }
+bool EntRead(void* p,int off,int* out) { memcpy(out,(char*)p+off,sizeof(*out)); return true; }
+int TeamHudReadHandleIdx(void* p,int off) { int v; EntRead(p,off,&v); return v; }
+std::atomic_bool g_run{true};
+void* g_engine=&localPawn;
+bool EntReadable(void* e) { return !!e; }
+void* EntGet(int i) { return i==1 ? &localPawn : &botPawn; }
+bool EngInGame() { return true; }
+bool EngDrawingLoading() { return false; }
+int EngLocal() { return 1; }
+bool MenuEnsureSurf() { return true; }
+bool SkeetoFeaturesOn() { return true; }
+bool SurfGetScreenSize(int* w,int* h) { *w=1500; *h=1024; return true; }
+unsigned long SurfAcquireOwnedHudFont(SurfOwnedHudFont&,int px,int,int,const char*) { return px; }
+int HudScalePx(int n,int) { return n; }
+static int placed;
+void HudFinalizePos(bool*,int*,int*,int,int,int,int,int,int* x,int* y) { *x=*y=0; ++placed; }
+static bool preview;
+constexpr int kMenuPageInteractHud=4, kFontFlagAntiAlias=0x010, kFontFlagDropShadow=0x080;
+bool HudMenuPage(int) { return preview; }
+int g_interactHudScale=100,g_interactHudFont=14,g_optInteractHudAlign,g_interactHudOffX,g_interactHudOffY;
+bool g_optInteractHudAbs,g_optInteractHud;
+unsigned long g_interactHudFontId;
+int g_interactHudFontPx;
+HudSuite g_hudSuite=HudSuite::Bloom;
+int screenCalls, overheadCalls;
+HudSuite screen, overhead;
+const wchar_t* caption;
+bool attached, missing;
+bool interaction_hud::DrawPersonal(HudSuite theme,bool suite,int,int,float frac,float seconds,const wchar_t* label) {
+    ++screenCalls; screen=theme; attached=suite; caption=label;
+    assert(preview ? frac==.62f : (frac==.5f && seconds==2.f));
+    return !missing;
+}
+bool interaction_hud::OverheadBatch::draw(int,int,WorldHudScale,float,float,int) {
+    ++overheadCalls; overhead=style; return !missing;
+}
+TeamHudSlot roster[kTeamHudMax]{};
+const TeamHudSlot (&g_teamHudSlots)[kTeamHudMax]=roster;
+int g_localUserId=9;
+bool g_optWorldBlackWhite, g_worldBileAnyActive, g_worldWitchStartleAny;
+struct Notice {int ent;} g_worldBileNotices[1],g_worldWitchStartleNotice[1];
+bool WorldNoticeHeadScreen(int ent,float* x,float* y,int,int,WorldHudScale&,const void* sampled) {
+    *x=400; *y=300; return EntGet(ent)==sampled;
+}
+%TIMING%
+void WorldActions(bool suiteProgress) {
+    const bool actions=true;
+    const int sw=1500,sh=1024;
+    %ACTIONS%
+}
 #undef UiText
+void CheckDispatch() {
+    using namespace interaction_hud;
+    g_selfInteractionStyle=4; g_worldInteractionStyle=7;
+    TeamHudSlot& bot=roster[0];
+    bot.ent=2; bot.present=true; bot.sampledPawn=&botPawn;
+    bot.actionProgress=.5f; bot.actionRemain=2.f;
+    g_optInteractHud=true;
+    InteractHudPaint(&bot);
+    assert(screenCalls==1 && screen==HudSuite::Bloom && attached && !wcscmp(caption,L"灌油中"));
+    InteractHudPaint(nullptr);
+    assert(screenCalls==2 && screen==HudSuite::Signal && !attached && !wcscmp(caption,L"治疗中"));
+    localPawn.reviveOwner=2;
+    assert(!wcscmp(InteractionCaption(&localPawn),L"正被救起"));
+    localPawn.reviveOwner=0; localPawn.reviveTarget=2;
+    assert(!wcscmp(InteractionCaption(&localPawn),L"救人中"));
+    localPawn.reviveTarget=0; localPawn.action=11;
+    assert(!wcscmp(InteractionCaption(&localPawn),L"互动中"));
+    WorldActions(true);
+    assert(overheadCalls==1 && overhead==HudSuite::Bloom);
+    WorldActions(false);
+    assert(overheadCalls==2 && overhead==HudSuite::Koi);
+    bot.idleOwnerUid=g_localUserId;
+    WorldActions(true);
+    bot.idleOwnerUid=0; bot.sampledPawn=&localPawn;
+    WorldActions(true);
+    InteractHudPaint(&bot);
+    assert(overheadCalls==2 && screenCalls==2);
+    bot.sampledPawn=&botPawn; bot.dead=true;
+    WorldActions(true); assert(overheadCalls==2);
+    bot.dead=false; botPawn.duration=0;
+    InteractHudPaint(&bot);
+    stamp=16; InteractHudPaint(nullptr);
+    assert(screenCalls==2);
+    preview=true; InteractHudPaint(nullptr); preview=false;
+    assert(screenCalls==3 && !wcscmp(caption,L"互动中"));
+    stamp=12; botPawn.duration=4; missing=true; g_optInteractHud=false;
+    InteractHudPaint(&bot);
+    assert(!placed && meters==1);
+    // A failed attached style and a different standalone style share one
+    // atlas. Keep one lookup per frame and retain a readable fallback.
+    g_optInteractHud=true;
+    const int before=screenCalls;
+    for(int i=0;i<30;++i) InteractHudPaint(&bot);
+    assert(screenCalls==before+30 && attached && screen==HudSuite::Bloom && meters==31);
+    missing=false;
+    InteractHudPaint(&bot);
+    assert(screenCalls==before+31 && attached && meters==31);
+    InteractHudPaint(nullptr);
+    assert(screenCalls==before+32 && !attached && screen==HudSuite::Signal);
+    assert(g_selfInteractionStyle==4 && g_worldInteractionStyle==7);
+    meters=0;
+}
 int main() {
+    CheckDispatch();
     using namespace interaction_hud;
     assert(kDefaultStyle == 2);
     assert(NormalizeStyle(-1) == 2 && NormalizeStyle(3) == 3);
-    assert(NextStyle(0, -1) == 3 && NextStyle(3, -1) == 2);
-    assert(NextStyle(1) == 2 && NextStyle(2) == 3 && NextStyle(3) == 0 && NextStyle(0) == 1);
+    assert(NextStyle(0, -1) == kStyleCount-1 && NextStyle(3, -1) == 2);
+    for(int style=0;style<kStyleCount;++style) {
+        assert(NextStyle(style) == (style+1)%kStyleCount);
+        assert(NextStyle(NextStyle(style),-1) == style);
+        assert(StyleSuite(style) == (style<=3 ? HudSuite::Off : HudSuite(style-3)));
+        if (style>3) assert(!Resolve(style) && lookups == 0);
+    }
+    assert(StyleSuite(4)==HudSuite::Signal && StyleSuite(5)==HudSuite::DeadPrint);
+    assert(StyleSuite(13)==HudSuite::Bloom && StyleSuite(kStyleCount)==HudSuite::Off);
+    assert(!Resolve(99) && lookups==0);
     assert(!Resolve(3) && lookups == 0);
     assert(!Resolve(0) && lookups == 0);
     available = false;
@@ -110,6 +234,15 @@ PROGRAM = PROGRAM.replace("%WORLD%", "\n".join(
     block(world, rf"^(?:static )?void WorldNotice{fn}\(") for fn in
     ("Caption", "DrawTrophy", "DrawRescue", "DrawFriendlyFire", "DrawActionProgress", "DrawBile", "DrawWitchStartle")))
 
+team = (CORE / "hud/team/skeeto_team_hud.cpp").read_text(encoding="utf-8-sig")
+personal = (CORE / "hud/satellite/skeeto_interact_hud.cpp").read_text(encoding="utf-8-sig")
+PROGRAM = PROGRAM.replace("%TIMING%", "\n".join([
+    block(team, r"^float TeamHudReadProgressFrac\(void\* e, float\* remainOut\) \{"),
+    block(personal, r"^static const wchar_t\* InteractionCaption\("),
+    block(personal, r"^void InteractHudPaint\("),
+]))
+PROGRAM = PROGRAM.replace("%ACTIONS%", block(world, r"^\tif \(actions\) \{"))
+
 # Exercise the production table rows, not just the enum.
 for file, key, var in [
     ("skeeto_team_world_hud_settings.cpp", "world_action_progress_style", "g_worldInteractionStyle"),
@@ -128,6 +261,7 @@ int main() {{
     assert({var} == 2 && Parse_{var}("0") == 0);
     assert(Parse_{var}("1") == 1);
     assert(Parse_{var}("3") == 3);
+    assert(Parse_{var}("4") == 4 && Parse_{var}("13") == 13);
     assert(Parse_{var}("99") == 2);
 """, 1)
 PROGRAM = '#include "settings/skeeto_settings_fields.cpp"\n' + PROGRAM

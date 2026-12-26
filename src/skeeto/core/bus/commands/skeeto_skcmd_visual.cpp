@@ -13,7 +13,7 @@
 #include "menu/pages/skeeto_client_feature_menu_externs.h"
 #include "settings/skeeto_client_visual_settings.h"
 #include "menu/shell/skeeto_menu_pages.h"
-#include "tab/skeeto_panel_draw.h"
+#include "panels/skeeto_panel_draw.h"
 #include <Windows.h>
 #include <cctype>
 #include <cstdio>

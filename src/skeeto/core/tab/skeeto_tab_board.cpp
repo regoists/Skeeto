@@ -1,5 +1,7 @@
 #include "tab/skeeto_tab_board.h"
-#include "tab/skeeto_panel_text_fit.h"
+#include "tab/skeeto_tab_presentation.h"
+#include "panels/skeeto_panel_type.h"
+#include "panels/skeeto_panel_text_fit.h"
 #include "killfeed/skeeto_killfeed_types.h"
 #include "chapstats/skeeto_checkpoint_stats.h"
 #include "menu/shell/skeeto_menu_pages.h"
@@ -16,6 +18,7 @@
 #include "tab/skeeto_tab_input.h"
 #include "shared/skeeto_ui_text.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <cwchar>
@@ -408,29 +411,33 @@ static unsigned long g_tbFontTitle = 0, g_tbFontName = 0, g_tbFontNum = 0, g_tbF
 static int g_tbPxTitle = 0, g_tbPxName = 0, g_tbPxSmall = 0;
 static int g_tbFontEpoch = 0;
 
-static void TabBoardEnsureFonts(int sc) {
+static void TabBoardEnsureFonts(int sc, const tab_ui::Design& design) {
+	static const tab_ui::Design* fontDesign = nullptr;
 	const int fontEpoch = SurfUiFontEpoch();
 	const auto& display = TabBoardDisplay();
-	const int pxT = HudScalePxPanel(21, sc, display.resolutionScale);
-	const int pxN = HudScalePxPanel(16, sc, display.resolutionScale);
-	const int pxS = HudScalePxPanel(12, sc, display.resolutionScale);
-	if (g_tbFontTitle && g_tbFontName && g_tbFontNum && g_tbFontSmall
+	const int floorPx = display.style.theme == PanelTheme::Classic ? 0 : kSurfOwnedFontMinPx;
+	const int pxT = (std::max)(floorPx, HudScalePxPanel(design.titlePx, sc, display.resolutionScale));
+	const int pxN = (std::max)(floorPx, HudScalePxPanel(16, sc, display.resolutionScale));
+	const int pxS = (std::max)(floorPx, HudScalePxPanel(12, sc, display.resolutionScale));
+	if (fontDesign == &design && g_tbFontTitle && g_tbFontName && g_tbFontNum && g_tbFontSmall
 		&& g_tbPxTitle == pxT && g_tbPxName == pxN && g_tbPxSmall == pxS
 		&& g_tbFontEpoch == fontEpoch)
 		return;
 	const int fl = kFontFlagAntiAlias | kFontFlagDropShadow;
+	const auto& faces = panel_ui::Typeface(display.style.theme);
 	static SurfOwnedHudFont titleFont;
-	g_tbFontTitle = SurfAcquireOwnedHudFont(titleFont, pxT, 800, fl);
+	g_tbFontTitle = SurfAcquireOwnedHudFont(titleFont, pxT, 800, fl, faces.title);
 	static SurfOwnedHudFont nameFont;
 	g_tbFontName = SurfAcquireOwnedHudFont(nameFont, pxN, 600, fl);
 	static SurfOwnedHudFont numberFont;
-	g_tbFontNum = SurfAcquireOwnedHudFont(numberFont, pxN, 800, fl);
+	g_tbFontNum = SurfAcquireOwnedHudFont(numberFont, pxN, 800, fl, faces.number);
 	static SurfOwnedHudFont smallFont;
 	g_tbFontSmall = SurfAcquireOwnedHudFont(smallFont, pxS, 700, fl);
 	g_tbPxTitle = pxT;
 	g_tbPxName = pxN;
 	g_tbPxSmall = pxS;
 	g_tbFontEpoch = fontEpoch;
+	fontDesign = &design;
 	g_tbFitGen = -1;
 }
 
@@ -480,22 +487,6 @@ static void TbPaintTempHpSeg(int x0, int y0, int x1, int y1) {
 	};
 	slash(255, 232, 168, 230, 0);
 	if (h >= 6) slash(255, 200, 96, 140, 1);
-}
-
-// Pill badge; returns its width.
-static int TbBadge(int x, int cy, int h, int padX, const wchar_t* t, int br, int bg, int bb, int ba,
-	COLORREF tc) {
-	if (!g_tbFontSmall || !t || !t[0]) return 0;
-	const int tw = SurfTextWFont(g_tbFontSmall, t);
-	const int w = tw + padX * 2;
-	TbFillRound(x, cy - h / 2, x + w, cy - h / 2 + h, h / 3, br, bg, bb, ba);
-	TbText(g_tbFontSmall, x + padX, cy, g_tbPxSmall, tc, t);
-	return w;
-}
-
-const wchar_t* TabCharTag(int ch) {
-	static const wchar_t* k[] = { L"Ni", L"Ro", L"Co", L"El", L"Bi", L"Zo", L"Fr", L"Lo" };
-	return (ch >= 0 && ch < 8) ? k[ch] : L"?";
 }
 
 static const wchar_t* TabZcTag(int zc) {
@@ -548,18 +539,8 @@ static const wchar_t* TabModeLabel() {
 	return s_raw;
 }
 
-// Column x offsets (1080p design px, relative to the panel's left edge).
-static constexpr int kTbW = 1044;
-static constexpr int kTbXBadge = 16, kTbWBadge = 30;
-static constexpr int kTbXAv = 54;
-static constexpr int kTbXName = 96, kTbWName = 190;
-static constexpr int kTbXHp = 298, kTbWBar = 104;
-static constexpr int kTbXSt = 484;
-static constexpr int kTbXPri = 624, kTbWPri = 84;
-static constexpr int kTbXSec = 716, kTbWSec = 58;
-static constexpr int kTbXItems = 784;
-static constexpr int kTbRCi = 914, kTbRSi = 966, kTbRPing = 1026;
-static constexpr int kTbHead = 58, kTbColH = 28, kTbGroupH = 36, kTbSpecH = 26, kTbMoreH = 20;
+static constexpr int kTbWBadge = 30, kTbWSec = 58;
+static constexpr int kTbColH = 28, kTbGroupH = 36, kTbSpecH = 26, kTbMoreH = 20;
 
 // z_difficulty only when the client really has it: registered here and
 // FCVAR_REPLICATED (server value mirrored). Otherwise nothing is shown.
@@ -602,17 +583,32 @@ void TabBoardDraw(bool preview, bool quiet) {
 
 	const int rows = g_tbRowN > 0 ? g_tbRowN : 1;
 	const bool twoGroups = g_tbSurvN > 0 && g_tbInfN + g_tbInfMore > 0;
-	const int tier = rows > 16 ? 2 : (rows > 8 ? 1 : 0); // 44 / 32 / 24 px rows
-	const int rowD = tier == 2 ? 24 : (tier == 1 ? 32 : 44);
-	const int moreLines = (g_tbSurvMore > 0 ? 1 : 0) + (g_tbInfMore > 0 ? 1 : 0);
-	const int designH = kTbHead + kTbColH + rows * rowD + (twoGroups ? kTbGroupH : 0)
-		+ moreLines * kTbMoreH + (g_tbSpec[0] ? kTbSpecH : 0) + 8;
 	const auto& display = TabBoardDisplay();
+	PanelStyleColors ps{};
+	PanelStyleResolve(display.style, &ps);
+	const bool themed = ps.theme != PanelTheme::Classic;
+	if (themed) {
+		ps.quiet = quiet;
+		panel_ui::Animate(ps, false, 0);
+	}
+	const auto& d = tab_ui::For(ps.theme);
+	const int tier = rows > 16 ? 2 : (rows > 8 ? 1 : 0);
+	const int rowD = d.rows[tier];
+	const int moreLines = (g_tbSurvMore > 0 ? 1 : 0) + (g_tbInfMore > 0 ? 1 : 0);
+	const int designH = d.head + kTbColH + rows * rowD + (twoGroups ? kTbGroupH : 0)
+		+ moreLines * kTbMoreH + (g_tbSpec[0] ? kTbSpecH : 0) + 8;
 	int sc = HudClampScale(display.scale);
 	{
 		const int maxW = sw * 94 / 100;
 		const int maxH = sh * 92 / 100;
-		const int wantW = HudScalePxPanel(kTbW, sc, display.resolutionScale);
+		// Below half size the 12px glyph floor would swallow entire columns.
+		// Normalize only when automatic scaling would go below manual 50%.
+		if (themed && display.resolutionScale) {
+			const int raw = HudScalePxPanel(100, 100, true);
+			const int step = raw * kHudScaleStep;
+			sc = (std::max)(sc, ((kHudScaleMin * 100 + step - 1) / step) * kHudScaleStep);
+		}
+		const int wantW = HudScalePxPanel(d.width, sc, display.resolutionScale);
 		if (wantW > maxW && wantW > 0) sc = sc * maxW / wantW;
 		const int wantH = HudScalePxPanel(designH, sc, display.resolutionScale);
 		if (wantH > maxH && wantH > 0) sc = sc * maxH / wantH;
@@ -622,37 +618,32 @@ void TabBoardDraw(bool preview, bool quiet) {
 		if (sc > fit && sc - kHudScaleStep >= kHudScaleMin) sc -= kHudScaleStep;
 	}
 	auto U = [&](int n) { return HudScalePxPanel(n, sc, display.resolutionScale); };
-	TabBoardEnsureFonts(sc);
+	TabBoardEnsureFonts(sc, d);
 	if (!g_tbFontName || !g_tbFontSmall) return;
 
-	const int W = U(kTbW);
-	const int H = U(designH);
+	const int W = U(d.width);
+	// Match the actual height of rounded rows; a one-pixel rounding error
+	// per row would otherwise clip the last entry on full servers.
+	const int rowH = themed ? (std::max)(U(rowD), g_tbPxName + 2) : U(rowD);
+	const int headH = themed ? (std::max)(70, U(d.head)) : U(d.head);
+	const int colH = themed ? (std::max)(g_tbPxSmall + 4, U(kTbColH)) : U(kTbColH);
+	const int gapH = U(kTbGroupH) - U(kTbColH);
+	const int H = themed ? headH + colH + rows * rowH + (twoGroups ? gapH + colH : 0)
+		+ moreLines * U(kTbMoreH) + (g_tbSpec[0] ? U(kTbSpecH) : 0) + U(8) : U(designH);
 	const int x0 = (sw - W) / 2;
 	int y0 = (sh - H) * 2 / 5;
 	if (y0 < U(12)) y0 = U(12);
 	const int x1 = x0 + W;
 	const int y1 = y0 + H;
-	PanelStyleColors ps{};
-	PanelStyleResolve(display.style, &ps);
-
-	// Accent colors: survivors = style accent (teal by default), infected coral
-	// (team color, not styled), local row = style highlight (amber by default).
-	const int aSr = ps.accR, aSg = ps.accG, aSb = ps.accB;
 	const int aIr = 236, aIg = 84, aIb = 96;
-	const int aLr = ps.hiR, aLg = ps.hiG, aLb = ps.hiB;
-	const COLORREF cText = ps.text;
-	const COLORREF cMuted = RGB(138, 148, 166);
-	const COLORREF cDim = RGB(96, 104, 120);
+	const COLORREF cText = ps.text, cMuted = d.muted, cDim = d.dim;
+	const COLORREF best = themed ? RGB(ps.hiR, ps.hiG, ps.hiB) : RGB(255, 200, 120);
+	const tab_ui::Stage stage{ps, d, x0, y0, x1, headH, sc, display.resolutionScale,
+		g_tbFontTitle ? g_tbFontTitle : g_tbFontName, g_tbFontSmall, g_tbPxTitle, g_tbPxSmall};
 
-	// Panel: outer edge, body, header band (style), accent rule.
-	const int headH = U(kTbHead);
 	PanelStyleDrawFrame(ps, x0, y0, x1, y1, U(8), y0 + headH);
-	const bool localInf = g_tbLocalTeam == 3;
-	const int accR = localInf ? aIr : aSr, accG = localInf ? aIg : aSg, accB = localInf ? aIb : aSb;
-	TbFill(x0 + U(8), y0, x1 - U(8), y0 + U(3), accR, accG, accB, 255);
-
-	// Header: map / campaign + mode + difficulty + chapter, team chips on the right.
 	{
+		tab_ui::Header header{};
 		char stem[80]{};
 		MapHudStem(g_elimLastMap, stem, 80);
 		int camp = 0, chap = 0;
@@ -663,10 +654,10 @@ void TabBoardDraw(bool preview, bool quiet) {
 		wchar_t stemW[80]{};
 		MultiByteToWideChar(CP_ACP, 0, stem, -1, stemW, 80);
 		stemW[79] = 0;
-		wchar_t title[128 + 52]{}; // up to 127 title characters plus a chapter suffix
+		auto& title = header.title;
 		wcsncpy(title, readableName ? readableName : (stemW[0] ? stemW : L"Left 4 Dead 2"), 127);
-		wchar_t sub[192]{};
-		wchar_t chapW[48]{};
+		auto& sub = header.detail;
+		auto& chapW = header.chapter;
 		int total = 0; MapHudChapterCounts(stem, &chap, &total);
 		if (chap > 0 && total > 0)
 			swprintf_s(chapW, 48, UiText(UiId::TabBoardChapterOf, L"第 %d/%d 关"), chap, total);
@@ -681,90 +672,40 @@ void TabBoardDraw(bool preview, bool quiet) {
 		swprintf_s(sub, 192, L"%s%s%s%s%s", detail,
 			detail[0] && mode ? L" / " : L"", mode ? mode : L"",
 			diff && (detail[0] || mode) ? L" / " : L"", diff ? diff : L"");
-		panel_text::Fit(sub, W - U(40), g_tbFontSmall);
-		TbText(g_tbFontSmall, x0 + U(20), y0 + U(44), g_tbPxSmall, cMuted, sub);
-
-		int xr = x1 - U(18);
-		const int cy = y0 + U(22);
-		const int bh = U(20), pad = U(8);
-		wchar_t chip[64]{};
-		if (g_tbSpecN > 0) {
-			swprintf_s(chip, 64, UiText(UiId::TabBoardChipSpec, L"旁观 %d"), g_tbSpecN);
-			const int w = SurfTextWFont(g_tbFontSmall, chip) + pad * 2;
-			xr -= w;
-			TbBadge(xr, cy, bh, pad, chip, 70, 76, 90, 230, RGB(210, 216, 226));
-			xr -= U(6);
-		}
-		if (g_tbInfN + g_tbInfMore > 0) {
-			swprintf_s(chip, 64, UiText(UiId::TabBoardChipInf, L"感染者 %d"), g_tbInfN + g_tbInfMore);
-			const int w = SurfTextWFont(g_tbFontSmall, chip) + pad * 2;
-			xr -= w;
-			TbBadge(xr, cy, bh, pad, chip, aIr, aIg, aIb, 210, RGB(255, 255, 255));
-			xr -= U(6);
-		}
-		swprintf_s(chip, 64, UiText(UiId::TabBoardChipSurv, L"生还者 %d"), g_tbSurvN + g_tbSurvMore);
-		{
-			const int w = SurfTextWFont(g_tbFontSmall, chip) + pad * 2;
-			xr -= w;
-			TbBadge(xr, cy, bh, pad, chip, aSr, aSg, aSb, 210, RGB(10, 24, 20));
-		}
-		// Reserve the chapter suffix and right-hand team chips before fitting a long map title.
-		const unsigned long titleFont = g_tbFontTitle ? g_tbFontTitle : g_tbFontName;
-		wchar_t suffix[52]{}; if (chapW[0]) swprintf_s(suffix, L"  %s", chapW);
-		const int available = xr - U(12) - (x0 + U(20)) - SurfTextWFont(titleFont, suffix);
-		panel_text::Fit(title, available, titleFont);
-		wcscat_s(title, suffix);
-		TbText(titleFont, x0 + U(20), y0 + U(22), g_tbPxTitle, cText, title);
+		header.survivors = g_tbSurvN + g_tbSurvMore;
+		header.infected = g_tbInfN + g_tbInfMore;
+		header.spectators = g_tbSpecN;
+		header.localInfected = g_tbLocalTeam == 3;
+		d.header(stage, header);
 	}
 
 	// Name fitting only when a fresh sample or font arrived.
-	if (g_tbFitGen != g_tbGatherGen) {
+	static int fitWidth = 0;
+	if (g_tbFitGen != g_tbGatherGen || fitWidth != U(d.nameWidth)) {
+		fitWidth = U(d.nameWidth);
 		g_tbFitGen = g_tbGatherGen;
 		for (int i = 0; i < g_tbRowN; ++i)
-			panel_text::Player(g_tbRows[i].fit, g_tbRows[i].name, g_tbRows[i].display, U(kTbWName), g_tbFontName);
+			panel_text::Player(g_tbRows[i].fit, g_tbRows[i].name, g_tbRows[i].display, fitWidth, g_tbFontName);
 	}
 
-	const int rowH = U(rowD);
 	const int avS = U(tier == 2 ? 18 : (tier == 1 ? 24 : 32));
 	const int tagH = U(tier == 2 ? 16 : (tier == 1 ? 20 : 24));
-	const int barH = U(tier == 2 ? 5 : (tier == 1 ? 6 : 8));
+	const int barH = U(d.barHeight[tier]);
 	const int stH = U(tier == 2 ? 16 : (tier == 1 ? 18 : 20));
 	const int stPad = U(tier == 2 ? 5 : 7);
 	const int wepH = U(tier == 2 ? 17 : (tier == 1 ? 22 : 26));
 	const int itemS = U(tier == 2 ? 16 : (tier == 1 ? 20 : 24));
 	const bool siDetail = display.showSpecialStatus;
 	int y = y0 + headH;
-
 	auto columnHeader = [&](int team) {
-		const int cy = y + U(kTbColH) / 2 + U(1);
-		const bool inf = team == 3;
-		const int r = inf ? aIr : aSr, g = inf ? aIg : aSg, b = inf ? aIb : aSb;
-		TbFill(x0 + U(16), cy - U(7), x0 + U(19), cy + U(7), r, g, b, 255);
-		TbText(g_tbFontSmall, x0 + U(26), cy, g_tbPxSmall, RGB(r, g, b),
-			inf ? UiText(UiId::TabBoardGroupInf, L"感染者") : UiText(UiId::TabBoardGroupSurv, L"生还者"));
-		TbText(g_tbFontSmall, x0 + U(kTbXName), cy, g_tbPxSmall, cMuted, UiText(UiId::TabBoardColName, L"名字"));
-		if (!inf || siDetail) {
-			TbText(g_tbFontSmall, x0 + U(kTbXHp), cy, g_tbPxSmall, cMuted, UiText(UiId::TabBoardColHp, L"血量"));
-			TbText(g_tbFontSmall, x0 + U(kTbXSt), cy, g_tbPxSmall, cMuted, UiText(UiId::TabBoardColStatus, L"状态"));
-		}
-		if (!inf) {
-			TbText(g_tbFontSmall, x0 + U(kTbXPri), cy, g_tbPxSmall, cMuted, UiText(UiId::TabBoardColPri, L"主武器"));
-			TbText(g_tbFontSmall, x0 + U(kTbXSec), cy, g_tbPxSmall, cMuted, UiText(UiId::TabBoardColSec, L"副武器"));
-			TbText(g_tbFontSmall, x0 + U(kTbXItems), cy, g_tbPxSmall, cMuted, UiText(UiId::TabBoardColItems, L"物品"));
-			TbTextRight(g_tbFontSmall, x0 + U(kTbRCi), cy, g_tbPxSmall, cMuted, UiText(UiId::TabBoardColCi, L"普感"));
-			TbTextRight(g_tbFontSmall, x0 + U(kTbRSi), cy, g_tbPxSmall, cMuted, UiText(UiId::TabBoardColSi, L"特感"));
-		} else {
-			TbTextRight(g_tbFontSmall, x0 + U(kTbRSi), cy, g_tbPxSmall, cMuted, UiText(UiId::TabBoardColSk, L"击杀"));
-		}
-		TbTextRight(g_tbFontSmall, x0 + U(kTbRPing), cy, g_tbPxSmall, cMuted, UiText(UiId::TabBoardColPing, L"延迟"));
-		TbFill(x0 + U(12), y + U(kTbColH) - 1, x1 - U(12), y + U(kTbColH), 255, 255, 255, 26);
-		y += U(kTbColH);
+		stage.Columns(y, colH, team == 3, team != 3 || siDetail);
+		y += colH;
 	};
 	auto moreLine = [&](int n) {
 		if (n <= 0) return;
 		wchar_t t[48]{};
 		swprintf_s(t, 48, UiText(UiId::TabBoardMore, L"还有 %d 人"), n);
-		TbText(g_tbFontSmall, x0 + U(kTbXName), y + U(kTbMoreH) / 2, g_tbPxSmall, cDim, t);
+		TbText(g_tbFontSmall, x0 + U(d.name), y + U(kTbMoreH) / 2, g_tbPxSmall, cDim, t);
 		y += U(kTbMoreH);
 	};
 	bool specDrawn = false;
@@ -799,33 +740,37 @@ void TabBoardDraw(bool preview, bool quiet) {
 		else if (r.team != g_tbRows[i - 1].team) {
 			moreLine(g_tbRows[i - 1].team == 2 ? g_tbSurvMore : g_tbInfMore);
 			spectatorLine();
-			y += U(kTbGroupH) - U(kTbColH);
+			y += gapH;
 			columnHeader(r.team);
 		}
 		const int ry0 = y, ry1 = y + rowH, cy = y + rowH / 2;
 		const bool inf = r.team == 3;
 		const bool detail = !inf || siDetail;
-		// Row base: zebra stripe, local highlight with an amber edge.
-		if (r.local) {
-			TbFill(x0 + U(8), ry0 + 1, x1 - U(8), ry1 - 1, aLr, aLg, aLb, 34);
-			TbFill(x0 + U(8), ry0 + 1, x0 + U(11), ry1 - 1, aLr, aLg, aLb, 255);
+		const auto& v = inf ? d.infected : d.survivors;
+		if (r.local && !themed) {
+			TbFill(x0 + U(8), ry0 + 1, x1 - U(8), ry1 - 1, ps.hiR, ps.hiG, ps.hiB, 34);
+			TbFill(x0 + U(8), ry0 + 1, x0 + U(11), ry1 - 1, ps.hiR, ps.hiG, ps.hiB, 255);
 		} else if (ps.zebra && (i & 1)) {
 			TbFill(x0 + U(8), ry0 + 1, x1 - U(8), ry1 - 1, ps.rowR, ps.rowG, ps.rowB, ps.bgA);
 		}
+		if (d.row) d.row(stage, ry0 + 1, ry1 - 1, r.local, inf);
 		const bool dim = r.dead;
 		// Character / class tag (class hidden when SI status is off).
 		{
 			COLORREF tc = inf ? (detail ? TabZcColor(r.zc) : RGB(aIr, aIg, aIb)) : TeamHudCharColor(r.ch);
 			int br = GetRValue(tc), bg = GetGValue(tc), bb = GetBValue(tc);
 			if (dim && detail) { br = br / 3 + 30; bg = bg / 3 + 30; bb = bb / 3 + 34; }
-			TbFillRound(x0 + U(kTbXBadge), cy - tagH / 2, x0 + U(kTbXBadge + kTbWBadge), cy - tagH / 2 + tagH,
-				U(5), br, bg, bb, 235);
-			TbTextCenter(g_tbFontSmall, x0 + U(kTbXBadge + kTbWBadge / 2), cy, g_tbPxSmall,
+			const int left = stage.X(d.tag), top = cy - tagH / 2, right = stage.X(d.tag + kTbWBadge);
+			if (themed)
+				panel_ui::Slab(ps, left, top, right, top + tagH, RGB(br, bg, bb), 229);
+			else
+				TbFillRound(left, top, right, top + tagH, U(5), br, bg, bb, 235);
+			TbTextCenter(g_tbFontSmall, x0 + U(d.tag + kTbWBadge / 2), cy, g_tbPxSmall,
 				RGB(255, 255, 255), inf ? (detail ? TabZcTag(r.zc) : L"SI") : TabCharTag(r.ch));
 		}
 		// Avatar: Steam first, then a game portrait, with a class tile if unavailable.
 		{
-			const int ax = x0 + U(kTbXAv), ay = cy - avS / 2;
+			const int ax = x0 + U(d.avatar), ay = cy - avS / 2;
 			TbFill(ax - 1, ay - 1, ax + avS + 1, ay + avS + 1, 255, 255, 255, 40);
 			TbFill(ax, ay, ax + avS, ay + avS, 30, 36, 46, 255);
 			int tex = r.acct ? TabAvatarTex(r.acct) : -1;
@@ -846,19 +791,20 @@ void TabBoardDraw(bool preview, bool quiet) {
 		}
 		// Name.
 		{
-			COLORREF nc = r.local ? RGB(255, 226, 168) : (r.bot ? RGB(186, 194, 208) : cText);
+			COLORREF nc = cText;
+			if (r.local) nc = themed ? stage.accent() : RGB(255, 226, 168);
+			else if (r.bot) nc = themed ? cMuted : RGB(186, 194, 208);
 			if (dim && detail) nc = cDim;
-			TbText(g_tbFontName, x0 + U(kTbXName), cy, g_tbPxName, nc, r.fit);
+			TbText(g_tbFontName, x0 + U(d.name), cy, g_tbPxName, nc, r.fit);
 		}
 		// Downs this life: one amber pip after the first down; none at 0 and none once
 		// black-and-white (the B&W badge says it).
 		const bool pip = tier < 2 && !inf && !r.dead && r.revives == 1 && !r.third;
 		// Health bar + numbers.
 		if (detail) {
-			const int bx = x0 + U(kTbXHp), bw = U(kTbWBar), bh = barH;
+			const int bx = stage.X(v.hp), bh = barH;
 			const int by = cy - bh / 2 - (pip ? U(3) : 0);
-			TbFillRound(bx, by, bx + bw, by + bh, bh / 2, 255, 255, 255, 26);
-			int fr = 96, fg = 214, fb = 124;
+			int fr = GetRValue(d.healthy), fg = GetGValue(d.healthy), fb = GetBValue(d.healthy);
 			int cap = r.maxHp > 0 ? r.maxHp : 100;
 			const int hp = r.hp > 0 ? r.hp : 0;
 			if (inf) { fr = aIr; fg = aIg; fb = aIb; }
@@ -871,14 +817,23 @@ void TabBoardDraw(bool preview, bool quiet) {
 			}
 			if (cap < 1) cap = 1;
 			const int tempHp = !inf && !r.dead && !r.incap && !r.hanging && r.tempHp > 0 ? r.tempHp : 0;
+			wchar_t num[16]{};
+			const long long total = (long long)hp + tempHp;
+			if (!r.dead) swprintf_s(num, L"%lld", total);
+			int bw = U(v.barWidth);
+			if (themed && total > 999) {
+				const int room = stage.X(v.status) - bx - U(14) - SurfTextWFont(g_tbFontNum, num);
+				bw = (std::clamp)(room, U(10), bw);
+			}
+			TbFillRound(bx, by, bx + bw, by + bh, themed ? 0 : bh / 2, 255, 255, 255, 26);
 			const int barHp = hp < cap ? hp : cap;
 			const int barTempHp = tempHp < cap - barHp ? tempHp : cap - barHp;
 			const int wHp = (int)((long long)bw * barHp / cap);
 			const int wT = (int)((long long)bw * barTempHp / cap);
 			if (!r.dead && wHp > 0) {
-				TbFillRound(bx, by, bx + wHp, by + bh, bh / 2, fr, fg, fb, 255);
+				TbFillRound(bx, by, bx + wHp, by + bh, themed ? 0 : bh / 2, fr, fg, fb, 255);
 				// Square the right join when temp follows — rounded solid alone leaves a gap.
-				if (wT > 0) {
+				if (!themed && wT > 0) {
 					int rr = bh / 2;
 					if (rr > 10) rr = 10;
 					if (rr > wHp / 2) rr = wHp / 2;
@@ -887,13 +842,12 @@ void TabBoardDraw(bool preview, bool quiet) {
 			}
 			if (wT > 0)
 				TbPaintTempHpSeg(bx + wHp, by, bx + wHp + wT, by + bh);
+			if (d.gauge) d.gauge(stage, bx, by, bw, bh, r.dead ? 0 : wHp, wT, RGB(fr, fg, fb));
 			const int nx = bx + bw + U(10);
 			const COLORREF numC = r.dead ? cDim : RGB(fr, fg, fb);
 			if (r.dead) {
 				TbText(g_tbFontNum, nx, cy, g_tbPxName, numC, L"\x2014");
 			} else {
-				wchar_t num[16]{};
-				swprintf_s(num, 16, L"%lld", (long long)hp + tempHp);
 				TbText(g_tbFontNum, nx, cy, g_tbPxName, numC, num);
 				if (tempHp > 0) {
 					wchar_t left[20]{}, mid[12]{};
@@ -903,7 +857,7 @@ void TabBoardDraw(bool preview, bool quiet) {
 					const int leftW = SurfTextWFont(g_tbFontSmall, left);
 					const int midW = SurfTextWFont(g_tbFontSmall, mid);
 					const int rightW = SurfTextWFont(g_tbFontSmall, L")");
-					if (x + leftW + midW + rightW <= x0 + U(kTbXSt - 4)) {
+					if (x + leftW + midW + rightW <= stage.X(v.status - 4)) {
 						TbText(g_tbFontSmall, x, cy, g_tbPxSmall, numC, left);
 						TbText(g_tbFontSmall, x + leftW, cy, g_tbPxSmall, RGB(255, 198, 96), mid);
 						TbText(g_tbFontSmall, x + leftW + midW, cy, g_tbPxSmall, numC, L")");
@@ -915,41 +869,34 @@ void TabBoardDraw(bool preview, bool quiet) {
 				TbFill(bx, py, bx + ps, py + ps, 240, 196, 64, 255);
 			}
 		}
-		// Status badges.
+		// Up to three marks: one primary condition, a rescue and black-and-white.
 		if (detail) {
-			int bx = x0 + U(kTbXSt);
-			const int bh = stH, pad = stPad, gap = U(5);
-			if (inf) {
-				if (r.dead) bx += TbBadge(bx, cy, bh, pad, UiText(UiId::TabBoardStRespawn, L"待重生"), 70, 74, 86, 235, RGB(196, 202, 212));
-				else if (r.ghost) bx += TbBadge(bx, cy, bh, pad, UiText(UiId::TabBoardStGhost, L"灵魂"), 104, 112, 200, 235, RGB(255, 255, 255));
-				else bx += TbBadge(bx, cy, bh, pad, UiText(UiId::TabBoardStAlive, L"存活"), aIr, aIg, aIb, 200, RGB(255, 255, 255));
-			} else if (r.dead) {
-				TbBadge(bx, cy, bh, pad, UiText(UiId::TabBoardStDead, L"死亡"), 70, 74, 86, 235, RGB(196, 202, 212));
+			tab_ui::StateMark marks[3]{};
+			int count = 0;
+			if (r.dead) {
+				marks[count++] = {inf ? UiText(UiId::TabBoardStRespawn, L"待重生") :
+					UiText(UiId::TabBoardStDead, L"死亡"), RGB(70, 74, 86), 235, RGB(196, 202, 212)};
+			} else if (inf) {
+				if (r.ghost) marks[count++] = {UiText(UiId::TabBoardStGhost, L"灵魂"), RGB(104, 112, 200)};
+				else marks[count++] = {UiText(UiId::TabBoardStAlive, L"存活"), RGB(aIr, aIg, aIb), 200};
 			} else {
-				if (r.cap) {
-					const COLORREF cc = TeamHudCapColor(r.cap);
-					bx += TbBadge(bx, cy, bh, pad, TabCapLabel(r.cap), GetRValue(cc), GetGValue(cc), GetBValue(cc), 235,
-						RGB(255, 255, 255)) + gap;
-				} else if (r.hanging) {
-					bx += TbBadge(bx, cy, bh, pad, UiText(UiId::TabBoardStHang, L"挂边"), 230, 140, 40, 235, RGB(255, 255, 255)) + gap;
-				} else if (r.incap) {
-					bx += TbBadge(bx, cy, bh, pad, UiText(UiId::TabBoardStDown, L"倒地"), 206, 54, 54, 235, RGB(255, 255, 255)) + gap;
-				}
+				if (r.cap) marks[count++] = {TabCapLabel(r.cap), TeamHudCapColor(r.cap)};
+				else if (r.hanging) marks[count++] = {UiText(UiId::TabBoardStHang, L"挂边"), RGB(230, 140, 40)};
+				else if (r.incap) marks[count++] = {UiText(UiId::TabBoardStDown, L"倒地"), RGB(206, 54, 54)};
 				if ((r.incap || r.hanging) && r.revive >= 0.f && !r.cap)
-					bx += TbBadge(bx, cy, bh, pad, UiText(UiId::TabBoardStRevive, L"救援中"), 56, 132, 220, 235, RGB(255, 255, 255)) + gap;
-				if (r.third && bx < x0 + U(kTbXPri - 40))
-					bx += TbBadge(bx, cy, bh, pad, UiText(UiId::TabBoardStBw, L"黑白"), 236, 236, 236, 245, RGB(18, 18, 22)) + gap;
-				if (bx == x0 + U(kTbXSt))
-					TbText(g_tbFontSmall, bx, cy, g_tbPxSmall, cDim, L"\x2014");
+					marks[count++] = {UiText(UiId::TabBoardStRevive, L"救援中"), RGB(56, 132, 220)};
+				if (r.third)
+					marks[count++] = {UiText(UiId::TabBoardStBw, L"黑白"), RGB(236, 236, 236), 245, RGB(18, 18, 22), true};
 			}
+			stage.States(v, cy, stH, stPad, marks, count);
 		}
 		if (!inf) {
 			// Weapons (same letterbox icons as the teammate HUD) + items. During HUD
 			// quiet no material icons are touched.
 			if (!r.dead && icons) {
 				if (r.wep != TW_None) {
-					const int priX = x0 + U(kTbXPri);
-					int iconW = U(kTbWPri - 6);
+					const int priX = x0 + U(d.primary);
+					int iconW = U(d.primaryWidth - 6);
 					wchar_t ammoText[12]{};
 					int ammoX = 0;
 					if (tier < 2 && r.clip >= 0 && TeamHudIsGun(r.wep)) {
@@ -957,7 +904,7 @@ void TabBoardDraw(bool preview, bool quiet) {
 							swprintf_s(ammoText, L"%d/%d", r.clip, r.ammo);
 						else
 							swprintf_s(ammoText, L"%d", r.clip);
-						ammoX = x0 + U(kTbXPri + kTbWPri - 2) - SurfTextWFont(g_tbFontSmall, ammoText);
+						ammoX = x0 + U(d.primary + d.primaryWidth - 2) - SurfTextWFont(g_tbFontSmall, ammoText);
 						const int budget = ammoX - priX - U(4);
 						if (ammoX >= priX && budget < iconW) iconW = budget;
 					}
@@ -967,18 +914,18 @@ void TabBoardDraw(bool preview, bool quiet) {
 						TbText(g_tbFontSmall, ammoX, cy + U(1), g_tbPxSmall,
 							r.clip == 0 ? RGB(234, 84, 84) : RGB(206, 212, 222), ammoText);
 				} else {
-					TbText(g_tbFontSmall, x0 + U(kTbXPri), cy, g_tbPxSmall, cDim, L"\x2014");
+					TbText(g_tbFontSmall, x0 + U(d.primary), cy, g_tbPxSmall, cDim, L"\x2014");
 				}
 				if (r.side != TW_None) {
-					TeamHudDrawWepIconLetterbox(x0 + U(kTbXSec), cy - wepH / 2, U(kTbWSec - 4), wepH, r.side,
+					TeamHudDrawWepIconLetterbox(x0 + U(d.secondary), cy - wepH / 2, U(kTbWSec - 4), wepH, r.side,
 						r.side == TW_Melee ? r.melee : nullptr);
 				} else {
-					TbText(g_tbFontSmall, x0 + U(kTbXSec), cy, g_tbPxSmall, cDim, L"\x2014");
+					TbText(g_tbFontSmall, x0 + U(d.secondary), cy, g_tbPxSmall, cDim, L"\x2014");
 				}
 				const int is = itemS, ig = U(5);
 				const int kinds[3] = { r.nade, r.kit, r.pills };
 				for (int k = 0; k < 3; ++k) {
-					const int ix = x0 + U(kTbXItems) + k * (is + ig);
+					const int ix = x0 + U(d.items) + k * (is + ig);
 					if (kinds[k] != TW_None) {
 						TeamHudDrawIcon(ix, cy - is / 2, is, is, kinds[k], nullptr);
 					} else {
@@ -988,26 +935,29 @@ void TabBoardDraw(bool preview, bool quiet) {
 			}
 			wchar_t n[16]{};
 			swprintf_s(n, 16, L"%d", r.ci);
-			TbTextRight(g_tbFontNum, x0 + U(kTbRCi), cy, g_tbPxName, dim ? cDim : cText, n);
+			TbTextRight(g_tbFontNum, x0 + U(d.ci), cy, g_tbPxName, dim ? cDim : cText, n);
 			swprintf_s(n, 16, L"%d", r.si);
-			TbTextRight(g_tbFontNum, x0 + U(kTbRSi), cy, g_tbPxName, dim ? cDim : RGB(255, 200, 120), n);
+			TbTextRight(g_tbFontNum, x0 + U(d.si), cy, g_tbPxName, dim ? cDim : best, n);
 		} else if (!r.bot) {
 			wchar_t n[16]{};
 			swprintf_s(n, 16, L"%d", r.sk);
-			TbTextRight(g_tbFontNum, x0 + U(kTbRSi), cy, g_tbPxName, RGB(255, 200, 120), n);
+			TbTextRight(g_tbFontNum, x0 + U(d.si), cy, g_tbPxName, best, n);
 		}
 		// Ping / BOT.
 		if (r.bot) {
 			const int w = SurfTextWFont(g_tbFontSmall, L"BOT") + stPad * 2;
-			TbBadge(x0 + U(kTbRPing) - w, cy, stH, stPad, L"BOT", 60, 68, 84, 235, RGB(176, 186, 202));
+			stage.Badge(stage.X(d.ping) - w, cy, stH, stPad, L"BOT", RGB(60, 68, 84), 235, RGB(176, 186, 202));
 		} else if (r.ping >= 0) {
 			wchar_t p[16]{};
 			swprintf_s(p, 16, L"%d", r.ping);
-			const COLORREF pc = r.ping < 70 ? RGB(96, 214, 124) : (r.ping < 140 ? RGB(238, 192, 72) : RGB(234, 84, 84));
-			const int w = TbTextRight(g_tbFontSmall, x0 + U(kTbRPing), cy + U(1), g_tbPxSmall, cMuted, L"ms");
-			TbTextRight(g_tbFontNum, x0 + U(kTbRPing) - w - U(3), cy, g_tbPxName, pc, p);
+			const COLORREF pc = r.ping < 70 ? d.healthy : (r.ping < 140 ? RGB(238, 192, 72) : RGB(234, 84, 84));
+			const int right = stage.X(d.ping);
+			const int unit = SurfTextWFont(g_tbFontSmall, L"ms") + U(3);
+			const bool showUnit = !themed || unit + SurfTextWFont(g_tbFontNum, p) <= right - stage.X(d.si + 4);
+			if (showUnit) TbText(g_tbFontSmall, right - unit + U(3), cy + U(1), g_tbPxSmall, cMuted, L"ms");
+			TbTextRight(g_tbFontNum, right - (showUnit ? unit : 0), cy, g_tbPxName, pc, p);
 		} else {
-			TbTextRight(g_tbFontSmall, x0 + U(kTbRPing), cy, g_tbPxSmall, cDim, L"\x2014");
+			TbTextRight(g_tbFontSmall, x0 + U(d.ping), cy, g_tbPxSmall, cDim, L"\x2014");
 		}
 		// Row divider.
 		if (i + 1 < g_tbRowN && g_tbRows[i + 1].team == r.team)
@@ -1020,7 +970,7 @@ void TabBoardDraw(bool preview, bool quiet) {
 		if (lastSurv) spectatorLine();
 		if (lastSurv && g_tbInfMore > 0) {
 			// Every infected row was cut: keep the group header and its count.
-			y += U(kTbGroupH) - U(kTbColH);
+			y += gapH;
 			columnHeader(3);
 			moreLine(g_tbInfMore);
 		}

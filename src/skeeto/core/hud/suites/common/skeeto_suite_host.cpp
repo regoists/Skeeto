@@ -85,7 +85,8 @@ bool HudSuitesBegin() {
 	return true;
 }
 
-void HudSuitesPaint() {
+const TeamHudSlot* HudSuitesPaint() {
 	PaintFrame();
 	presented = ui.atlas != nullptr;
+	return presented ? ui.self : nullptr;
 }

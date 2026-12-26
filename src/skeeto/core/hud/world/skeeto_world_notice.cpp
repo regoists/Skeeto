@@ -3,6 +3,7 @@
 #include "settings/skeeto_hud_gate_settings.h"
 #include "shared/skeeto_animation_clock.h"
 #include "hud/shared/skeeto_interaction_skin.h"
+#include "hud/interaction/skeeto_interaction_draw.h"
 #include "hud/shared/skeeto_hud_finish.h"
 #include "hud/ammo/skeeto_overlay_frame.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
@@ -134,13 +135,15 @@ void WorldNoticeClear() {
 	memset(g_chargerChargeUntil, 0, sizeof(g_chargerChargeUntil));
 }
 
-bool WorldNoticeSurvivorEnt(int ent) {
-	if (ent <= 0 || ent > 64 || ent == EngLocal()) return false;
+static void* WorldNoticeSurvivorPawn(int ent) {
+	if (ent <= 0 || ent > 64 || ent == EngLocal()) return nullptr;
 	void* e = EntGet(ent);
-	if (!EntReadable(e) || g_offTeam < 0 || g_offTeam > 0x4000) return false;
+	if (!EntReadable(e) || g_offTeam < 0 || g_offTeam > 0x4000) return nullptr;
 	const int* team = (const int*)((const uint8_t*)e + g_offTeam);
-	return PtrCommitted(team) && *team == 2;
+	return PtrCommitted(team) && *team == 2 ? e : nullptr;
 }
+
+bool WorldNoticeSurvivorEnt(int ent) { return WorldNoticeSurvivorPawn(ent) != nullptr; }
 
 int WorldNoticeEventPlayer(void* ev, const char* key, const char* fallbackKey) {
 	if (!ev || !key) return 0;
@@ -727,10 +730,10 @@ void WorldNoticeOnTankSlayer(void* ev) {
 	}
 }
 
-bool WorldNoticeHeadScreen(int ent, float* sx, float* sy, int sw, int sh, WorldHudScale& scale) {
-	if (!sx || !sy || !WorldNoticeSurvivorEnt(ent)) return false;
-	void* e = EntGet(ent);
-	if (!e || g_offOrigin < 0 || g_offOrigin > 0x4000) return false;
+static bool WorldNoticeHeadScreen(int ent, float* sx, float* sy, int sw, int sh, WorldHudScale& scale,
+	const void* sampled = nullptr) {
+	void* e = WorldNoticeSurvivorPawn(ent);
+	if (!e || (sampled && sampled != e) || g_offOrigin < 0 || g_offOrigin > 0x4000) return false;
 	const float* o = (const float*)((const uint8_t*)e + g_offOrigin);
 	if (!PtrCommitted(o)) return false;
 	float world[3] = { o[0], o[1], o[2] };
@@ -1202,11 +1205,12 @@ void WorldNoticeDrawBlackWhite(int cx, int cy, int alpha, int scalePct, WorldNot
 	stroke(pulse, 255, 66, 56);
 }
 
-void WorldNoticePaint() {
+void WorldNoticePaint(bool suiteProgress) {
+	const bool actions = g_optWorldActionProgress || suiteProgress;
 	if ((!g_optWorldFriendlyFire && !g_optWorldWitchKill && !g_optWorldTankKill
 		&& !g_optWorldRescue && !g_optWorldMeleeSkeet && !g_optWorldLevel
 		&& !g_optWorldSkeet && !g_optWorldTongueCut && !g_optWorldMeleeCrown
-		&& !g_optWorldCrown && !g_optWorldActionProgress && !g_optWorldBileMark
+		&& !g_optWorldCrown && !actions && !g_optWorldBileMark
 		&& !g_optWorldBlackWhite
 		&& !g_optWorldTankSlayer && !g_optWorldWitchStartle && !g_optWorldRockSkeet) || !SkeetoFeaturesOn()) return;
 	if (!g_engine || !EngInGame() || EngDrawingLoading() || g_hudPostMissionQuiet) return;
@@ -1241,7 +1245,7 @@ void WorldNoticePaint() {
 	if (!g_worldFfNotice.until && !g_worldWitchNotice.until && !g_worldTankNotice.until
 		&& !g_worldRescueNotice.until && !g_worldMeleeSkeetNotice.until && !g_worldLevelNotice.until
 		&& !g_worldSkeetNotice.until && !g_worldTongueCutNotice.until && !g_worldCrownNotice.until
-		&& !g_worldTankSlayerNotice.until && !g_optWorldActionProgress && !g_optWorldBileMark
+		&& !g_worldTankSlayerNotice.until && !actions && !g_optWorldBileMark
 		&& !g_optWorldBlackWhite
 		&& !g_worldWitchStartleAny && !rockSkeet) return;
 	if (!MenuEnsureSurf()) return;
@@ -1343,14 +1347,24 @@ void WorldNoticePaint() {
 			WorldNoticeDrawTankSlayer((int)(sx + 0.5f), (int)(sy + 0.5f), alpha, scale.Badge());
 		}
 	}
-	if (g_optWorldActionProgress) {
-		for (int i = 0; i < kTeamHudMax; ++i) {
-			const TeamHudSlot& s = g_teamHudSlots[i];
+	if (actions) {
+		const auto theme = suiteProgress ? g_hudSuite : interaction_hud::StyleSuite(g_worldInteractionStyle);
+		interaction_hud::OverheadBatch batch(theme, sw, sh);
+		for (const TeamHudSlot& s : g_teamHudSlots) {
 			if (!s.present || s.dead || s.actionProgress < 0.f) continue;
+			if (suiteProgress && s.idleOwnerUid > 0 && s.idleOwnerUid == g_localUserId) continue;
 			WorldHudScale scale;
 			float sx = 0.f, sy = 0.f;
-			if (WorldNoticeHeadScreen(s.ent, &sx, &sy, sw, sh, scale))
-				WorldNoticeDrawActionProgress((int)(sx + 0.5f), (int)(sy + 0.5f), s.actionProgress, s.actionRemain, scale);
+			if (!WorldNoticeHeadScreen(s.ent, &sx, &sy, sw, sh, scale, s.sampledPawn)) continue;
+			const int cx = int(sx + .5f), cy = int(sy + .5f);
+			if (theme != HudSuite::Off) {
+				if (cx < 0 || cx >= sw || cy < 0 || cy >= sh) continue;
+				int lift = g_optWorldBlackWhite && s.third ? 72 : 0;
+				if (g_worldBileAnyActive) for (const auto& n : g_worldBileNotices) if (n.ent == s.ent) lift = 110;
+				if (g_worldWitchStartleAny) for (const auto& n : g_worldWitchStartleNotice) if (n.ent == s.ent) lift = 122;
+				if (batch.draw(cx, cy, scale, s.actionProgress, s.actionRemain, lift)) continue;
+			}
+			WorldNoticeDrawActionProgress(cx, cy, s.actionProgress, s.actionRemain, scale);
 		}
 	}
 	if (g_optWorldBlackWhite) {

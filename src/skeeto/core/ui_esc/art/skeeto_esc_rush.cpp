@@ -26,7 +26,7 @@ void Lane(Graphics& g) {
     LinearGradientBrush night(Point(0,0),Point(565,0),0xfe060b1f,0x000b205a);
     Ramp(night,{{0,0xef04113d},{.19f,0xea080f29},{.5f,0xd008112d},
                 {.69f,0xc3123082},{.84f,0x5c063dc0},{1,0x00043195}});
-    g.FillRectangle(&night,0,0,565,1080);
+    ShadeBase(g,night,565,1080);
     Facet(g,0x9e004aff,{{0,0},{358,0},{79,341},{0,387}});
     Facet(g,0xc4152a99,{{0,0},{161,0},{0,197}});
     Facet(g,0xe6d4ff2b,{{0,0},{23,0},{0,186}});

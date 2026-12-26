@@ -201,5 +201,22 @@ int main() {
     int previous=uploads;
     ++epoch;
     assert(art::Acquire(3,2.f) && uploads==previous+1 && ids==4);
+    const auto* full=art::Acquire(6,4.f/3);
+    assert(full);
+    const auto fullId=full->id;
+    const auto fullTile=full->part(art::Part::Shade);
+    const auto* preview=art::Acquire(6,.84f);
+    assert(preview && preview->id!=fullId);
+    previous=uploads;
+    for (int i=0;i<20;++i) {
+        const auto* returned=art::Acquire(6,4.f/3);
+        assert(returned && returned->id==fullId && returned->part(art::Part::Shade).w==fullTile.w);
+        assert(art::Acquire(6,.84f)==preview);
+    }
+    assert(uploads==previous && ids==4);
+    ++epoch;
+    assert(art::Acquire(6,.84f) && art::Acquire(6,4.f/3) && uploads==previous+2 && ids==4);
+    g_surf=&uploads;
+    assert(art::Acquire(6,4.f/3) && art::Acquire(6,.84f) && uploads==previous+4 && ids==6);
     Gdiplus::GdiplusShutdown(cookie);
 }

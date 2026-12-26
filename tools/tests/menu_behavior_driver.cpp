@@ -677,10 +677,10 @@ static void Remediate() {
 	g_uiLang = 1;
 	const int zh = OpenSearchTarget(L"枪械", kMenuPageSupplyScanFilter, 0, 3) ? 1 : 0;
 	g_uiLang = 2;
-	const int tab = OpenSearchTarget(L"Background color", kMenuPageTabBoardStyle, 0, 1) ? 1 : 0;
+	const int tab = OpenSearchTarget(L"Background color", kMenuPageTabBoardStyle, 0, 6) ? 1 : 0;
 	const int tabPage = g_menuPage;
 	g_uiLang = 1;
-	const int chapter = OpenSearchTarget(L"背景颜色", kMenuPageChapStatsStyle, 0, 1) ? 1 : 0;
+	const int chapter = OpenSearchTarget(L"背景颜色", kMenuPageChapStatsStyle, 0, 6) ? 1 : 0;
 	const int chapterPage = g_menuPage;
 	g_uiLang = 0;
 	printf("{\"op\":\"language\",\"en\":%d,\"zh\":%d,\"tab\":%d,\"tabPage\":%d,\"chapter\":%d,\"chapterPage\":%d}\n",
