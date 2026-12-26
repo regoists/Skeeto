@@ -714,7 +714,6 @@ bool HoldSemiMenuKey(int digit) {
 		return false;
 	}
 	SaveSettings();
-	MenuMarkDirty();
 	Log("menu: holdSemi setup on=%d aac=%d rate=%d base=%u",
 		g_optClientHoldSemiFire ? 1 : 0, g_optClientHoldSemiAac ? 1 : 0, g_holdSemiRate,
 		(unsigned)HoldSemiCycleBaseMs());

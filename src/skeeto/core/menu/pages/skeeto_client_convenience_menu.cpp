@@ -1,5 +1,4 @@
 #include "menu/pages/skeeto_client_convenience_menu.h"
-#include "clientux/system/skeeto_cfg_override_externs.h"
 #include "clientux/system/skeeto_bot_names.h"
 #include "settings/skeeto_client_visual_settings.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
@@ -56,9 +55,7 @@ bool ClientConvenienceMenuKey(int digit) {
 		return true;
 	case ClientConvenienceMenuAction::OpenCfgOverride:
 		MenuNavigate(kMenuPageCfgOverride);
-		if (g_cfgOvNeedScan) CfgOvMenuScanPresets();
-		if (g_cfgOverridePreset[0] && !g_cfgOvLoaded)
-			CfgOvMenuLoadCurrent();
+		CfgOvLoadPreviewIfNeeded();
 		EngClientCmd("play buttons/button14");
 		return true;
 	case ClientConvenienceMenuAction::OpenSilentSi:

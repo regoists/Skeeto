@@ -1,5 +1,6 @@
 #include "settings/skeeto_menu_shell_settings.h"
 #include "menu/shell/skeeto_menu_shell_externs.h"
+#include "menu/shell/art/skeeto_menu_themes.h"
 #include "settings/skeeto_settings_registry.h"
 #include "shared/skeeto_ui_text.h"
 
@@ -78,7 +79,7 @@ static const SkeetoSettingsField kMenuShellFields[] = {
 	SkeetoField("menu_size", g_uiSizePct).KeepOnReset(),
 	SkeetoField("menu_align_x", g_uiAlignX).KeepOnReset(),
 	SkeetoField("menu_align_y", g_uiAlignY).KeepOnReset(),
-	SkeetoField("ui_menu_theme", g_uiMenuTheme).Clamp(0, 3).KeepOnReset(),
+	SkeetoField("ui_menu_theme", g_uiMenuTheme).Clamp(0, skmenuart::lastTheme).KeepOnReset(),
 	SkeetoField("menu_pos_x", g_uiMenuPosX).Clamp(-1, kMenuPositionUnit).KeepOnReset(),
 	SkeetoField("menu_pos_y", g_uiMenuPosY).Clamp(-1, kMenuPositionUnit).KeepOnReset(),
 	SkeetoField("menu_bg_alpha", g_uiBgAlpha).KeepOnReset(),

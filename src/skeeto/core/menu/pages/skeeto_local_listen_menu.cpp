@@ -258,7 +258,6 @@ bool LocalListenHubMenuKey(int digit) {
 			const bool enabled = !g_optLocalCharChange;
 			LocalListenMenuSetCharChange(enabled);
 			SaveSettings();
-			MenuMarkDirty();
 			EngClientCmd("play buttons/button14");
 			return true;
 		}

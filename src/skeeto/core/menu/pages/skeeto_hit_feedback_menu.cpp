@@ -19,7 +19,6 @@ bool HitFeedbackMenuKey(int digit) {
 	if (item->targetPage >= 0) {
 		MenuNavigate(item->targetPage);
 		if (item->action == HitFeedbackMenuAction::OpenFeedbackPicker) FeedbackPickerCollect();
-		MenuMarkDirty();
 		return true;
 	}
 	switch (item->action) {

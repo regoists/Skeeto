@@ -15,6 +15,17 @@ struct MainUiLayoutSlot {
 inline MainUiLayoutSlot MainUiLayoutBlank(){MainUiLayoutSlot b{};b.w=232;b.h=38;b.visible=1;b.color=-1;b.opacity=-1;b.font=1;b.parent=-1;return b;}
 
 inline constexpr int kMainUiCustomServerPageSize = 22;
+struct MainUiFlyoutGrid {
+    int perPage;
+    bool Servers() const { return perPage == kMainUiCustomServerPageSize; }
+    // Separate origins retain the live view's pixel rounding at fractional scales.
+    int Left() const { return Servers() ? 16 : 312; }
+    int Top() const { return Servers() ? 0 : 122; }
+    struct Cell { int x, y, w, h; };
+    Cell At(int index, const MainUiLayoutSlot& slot) const;
+};
+MainUiFlyoutGrid MainUiFlyoutFor(const MainUiLayoutSlot* slots, int count, int parent);
+
 inline bool MainUiIsElement(int action){return action>=930&&action<=938;}
 inline bool MainUiIsAccentLine(int action){return action==938;}
 

@@ -27,12 +27,13 @@ Skeeto 公开交流群：1134573906
 修改：
 - 快速测试图进图时发放的近战武器由小刀改为武士刀。 (@regoists)
 - 优化战斗信息可视化、世界 HUD 及相关提示的布局和绘制，强化队友状态、弹药、敌情与计时读数，改善明暗背景下的辨识度。数字按实际显示尺寸绘制，笔画对齐像素，改善小字号下的清晰度。 (@regoists)
-- 重新设计击杀统计、导演压力、速度表、计时器、世界时间、网络参数、内存和关卡进度 HUD，改善回合时间标题、表盘和秒点的清晰度。激光瞄准器改用带红色光束的侧视图标。 (@regoists)
+- 重新设计击杀统计、导演压力、速度表、计时器、世界时间、网络参数、内存和关卡进度 HUD，改善回合时间标题、表盘和秒点的清晰度。激光 HUD 和红点局提示改用正面红点镜图标，按实际显示尺寸绘制。 (@regoists)
 - 优化 TAB 计分板和章节结算的长名称与窄屏排版，优先保留同名玩家的编号。 (@regoists)
 - 重新整理「菜单样式」和「战斗信息可视化」的分类与顺序，将在场数量等 HUD 的显示选项集中在大小和位置设置之前。 (@regoists)
 - Skeeto 功能搜索和自定义主菜单编辑器改用游戏内输入框，支持中文输入、选取和粘贴文字。搜索时可实时预览结果。 (@regoists)
 - 优化自定义主菜单和 Skeeto 菜单的图标、数字和翻页箭头，减少缩放时的模糊与锯齿。 (@regoists)
 修复：
+- 修复自定义主菜单编辑器中，含滑块或隐藏服务器条目的子菜单预览与实际布局、分页不一致的问题。 (@regoists)
 - 修复自定义 ESC 菜单中世界时间、本局计时和滑块数值在部分分辨率下出现锯齿的问题。 (@regoists)
 - 修复同时开启尸体粒子消散和布偶清理时，特感布偶可能残留并渐隐的问题。 (@regoists)
 - 修复部分死亡事件未触发布偶清理、系统计时回绕时清理异常，以及清除一类布偶干扰另一类尸体消散的问题。 (@regoists)
@@ -54,12 +55,13 @@ Added:
 Changed:
 - Quick test maps now give you a katana instead of a knife on spawn. (@regoists)
 - Refined combat and world HUDs, including teammate status, ammunition, threat indicators and timers, for clearer readings against light and dark backgrounds. Digits now use pixel-aligned strokes at their actual display size for better legibility at small sizes. (@regoists)
-- Redesigned the kill counter, Director pressure, speedometer, round timer, clock, network, memory and chapter progress HUDs. Improved the clarity of the round timer label, dial and moving dot. The laser sight now uses a side-view icon with a red beam. (@regoists)
+- Redesigned the kill counter, Director pressure, speedometer, round timer, clock, network, memory and chapter progress HUDs. Improved the clarity of the round timer label, dial and moving dot. The weapon upgrade HUD and chapter notice now show a front-facing red dot sight rendered at its display size. (@regoists)
 - Improved long names and narrow layouts on the TAB scoreboard and chapter summary. Numbered suffixes now stay visible when players share a name. (@regoists)
 - Regrouped Menu appearance and Combat information. Infected counts and other HUDs now list display options before size and position. (@regoists)
 - Feature search and the custom main menu editor now use in-game text fields with Chinese input, selection and paste support. Search results update as you type. (@regoists)
 - Sharpened icons, numbers and navigation arrows in the custom main menu and Skeeto menu to reduce blur and jagged edges at different scales. (@regoists)
 Fixed:
+- Fixed the custom main menu editor showing a different layout or page size for submenus with sliders or hidden server entries. (@regoists)
 - Fixed jagged digits on the clock, round timer and sliders in the custom ESC menu at some resolutions. (@regoists)
 - Fixed Special Infected ragdolls lingering and fading out when both particle dissolve and ragdoll cleanup were enabled. (@regoists)
 - Fixed missed ragdoll cleanup on some death events and at system timer wraparound. Clearing one group no longer interrupts the other group's dissolve effects. (@regoists)

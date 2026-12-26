@@ -286,7 +286,6 @@ SKEETO_UI(Text_0aae4096, L"    Place standard cfg files in left4dead2/cfg/ with 
 // L"贴图准星  v%s"
 SKEETO_UI(Text_0ab934ba, L"Texture crosshair  v%s")
 // L"右上"
-SKEETO_UI(Text_0ab9940d, L"Top Right")
 // L"[5] 整体 【%d%%】  `-`/`=`"
 SKEETO_UI(Text_0b10195e, L"[5] Scale [%d%%]  `-`/`=`")
 // L"    分别设置八名角色的原版队友描边颜色，并可启用常驻显示"
@@ -357,7 +356,6 @@ SKEETO_UI(Text_12d5572b, L"[4] SI / Director label language [%s]")
 // L"竞技条"
 SKEETO_UI(Text_13974bf8, L"Competitive Bar")
 // L"右下"
-SKEETO_UI(Text_13a2a54c, L"Bottom Right")
 // L"Nick 尼克"
 SKEETO_UI(Text_13a3f87f, L"Nick")
 // L"砍刀"
@@ -802,7 +800,6 @@ SKEETO_UI(Text_5b7e4c19, L"Movement Slowed")
 // L"只覆盖生还者 BOT 的角色名称；真人占用同一角色时仍显示真人自己的玩家名。"
 SKEETO_UI(Text_4a822f28, L"Only overrides survivor BOT names; human players using the same character keep their own player names.")
 // L"左上"
-SKEETO_UI(Text_4a90093f, L"Top Left")
 // L"[8] 队友血条最多 【%d】"
 SKEETO_UI(Text_4ab6896a, L"[8] Maximum teammate bars [%d]")
 // L"【全部关闭】"
@@ -867,7 +864,6 @@ SKEETO_UI(Text_534e0aac, L"Show special infected spawn areas")
 // L"关键保护 / 解控"
 SKEETO_UI(Text_538a25d3, L"Critical rescue / freeing")
 // L"左下"
-SKEETO_UI(Text_538b387e, L"Bottom Left")
 // L"    关闭空间混响与回声等环境音效果，让脚步和特感的声音更容易分辨。"
 // L"急救包  使用 / 分享"
 SKEETO_UI(Text_53c28fef, L"First aid kits  Used / Shared")
@@ -1726,7 +1722,6 @@ SKEETO_UI(Text_c1cf0221, L"[4] Texture crosshair [Open settings] %s")
 SKEETO_UI(Text_c1ea765b, L"[5] Alignment [%s]")
 // L"    隐藏全部图标与粒子"
 // L"上中"
-SKEETO_UI(Text_c345c03e, L"Top Center")
 // L"枪空爆 Hunter / Jockey（Skeet）"
 SKEETO_UI(Text_c35c7800, L"Shoot airborne Hunter / Jockey (Skeet)")
 // L"队友胆汁感染标记"
@@ -2297,7 +2292,6 @@ SKEETO_UI(Text_fda6dd7a, L"Reviving")
 // L"    自己的血条位置固定，不随本局角色变化"
 SKEETO_UI(Text_fe21a36d, L"    Your health bar stays in place regardless of your character")
 // L"下中"
-SKEETO_UI(Text_fe25e98e, L"Bottom Center")
 // L"浅青"
 SKEETO_UI(Text_fe2623f2, L"Light Cyan")
 // L"[2] Rochelle 黑妹"

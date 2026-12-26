@@ -12,7 +12,6 @@ bool CareerArchiveMenuKey(int digit) {
 		CareerArchiveRefresh();
 		break;
 	}
-	MenuMarkDirty();
 	EngClientCmd("play buttons/button14");
 	return true;
 }

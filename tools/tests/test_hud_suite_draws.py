@@ -358,6 +358,13 @@ static const char* kNames[]={"signal","dead_print","orbit","koi","vesper","soda"
 static_assert(_countof(kSuites)==_countof(kNames) && _countof(kSuites)+1==int(HudSuite::Count));
 
 int main(int argc,char** argv) {
+    // Independent of the registration list: a swapped layout can draw but
+    // would attribute failures to another suite and change saved identities.
+    assert(!hud_suite::FindSuite(HudSuite::Off) && !hud_suite::FindSuite(HudSuite::Count));
+    for (int i=0;i<int(_countof(kSuites));++i) {
+        const auto* suite=hud_suite::FindSuite(kSuites[i]);
+        assert(int(kSuites[i])==i+1 && suite && suite->id==kSuites[i]);
+    }
     const std::string capture=argc>2 ? argv[2] : "";
     Gdiplus::GdiplusStartupInput startup;
     ULONG_PTR token;

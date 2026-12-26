@@ -43,7 +43,6 @@ bool CfFeedbackMenuKey(int digit) {
 		break;
 	}
 	SaveSettings();
-	MenuMarkDirty();
 	EngClientCmd("play buttons/button14");
 	return true;
 }
@@ -63,6 +62,5 @@ bool CfFeedbackMenuAdjust(int dir) {
 		*v = ClampAdd(*v, dir * (pos ? 1 : 5), pos ? 0 : 30, pos ? 100 : 250);
 	}
 	SaveSettings();
-	MenuMarkDirty();
 	return true;
 }

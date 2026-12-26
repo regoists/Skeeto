@@ -26,7 +26,6 @@ const char* CmdArg(const int* cmd, int i);
 void ConEcho(const char* s);
 void Log(const char* fmt, ...);
 bool SkeetoFeaturesOn();
-void MenuMarkDirty();
 bool UiResolveEnglish(int mode, const char* language);
 extern void* g_cvar;
 extern bool g_optSktCvarRemember;
@@ -151,7 +150,6 @@ void MenuShellLanguagePublish() {
 	if (g_uiEnglish.exchange(english, std::memory_order_relaxed) != english) {
 		g_mapHudLayoutStem[0] = 0;
 		g_botNameMenuStatus[0] = 0;
-		MenuMarkDirty();
 	}
 }
 

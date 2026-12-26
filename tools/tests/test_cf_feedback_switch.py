@@ -20,7 +20,7 @@ int g_cfSideSize,g_cfSideX,g_cfSideY,g_cfEnergySize,g_cfEnergyX,g_cfEnergyY,g_cf
 bool g_cfDefense=false,g_cfHudReset=false;
 unsigned g_cfHudDemoUntil=10;
 void SaveSettings(){}
-void MenuMarkDirty(){}
+
 void EngClientCmd(const char*){}
 bool MenuSelectChoice(int){return true;}
 void CfFeedbackPreview(){}

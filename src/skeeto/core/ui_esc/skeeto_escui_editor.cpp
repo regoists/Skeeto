@@ -163,7 +163,6 @@ const wchar_t* EscUiStatusText(){
 static void EscUiLayoutChanged(){
     EscUiRefreshMapWanted();g_escUiTextDirty=true;
     if(g_escUiWritable)EscUiPostIo(1);else g_escUiStatus=EscUiStatus::ReadError;
-    MenuMarkDirty();
 }
 static void EscUiSettingsChanged(){EscUiScheduleSettingsSave();}
 static void EscUiSetEnabled(bool enabled){
@@ -195,29 +194,51 @@ static void EscUiRequestEditor(){
 static bool EscUiContext(bool enabled,bool running,bool allowed,bool connected,bool inGame,bool loading) {
     return enabled && running && allowed && connected && inGame && !loading;
 }
-enum class EscUiAction { Resume,Audio,Video,Keyboard,Skeeto,Exit,Native,Idle,Invite,Boot,Chapter,Stats,Addons,Difficulty,Scenario,Restart,Lobby,AllTalk };
-struct EscUiItem { UiId label;const wchar_t* chinese;EscUiAction action;const char* command; };
-static constexpr EscUiItem kEscUiItems[]={
-    {UiId::EscUiResume,L"继续游戏",EscUiAction::Resume,"ReturnToGame"},
-    {UiId::EscUiAudio,L"音频设置",EscUiAction::Audio,"Audio"},
-    {UiId::EscUiVideo,L"视频设置",EscUiAction::Video,"Video"},
-    {UiId::EscUiKeyboard,L"键盘 / 鼠标",EscUiAction::Keyboard,"KeyboardMouse"},
-    {UiId::EscUiSkeeto,L"Skeeto 设置",EscUiAction::Skeeto,nullptr},
-    {UiId::EscUiExit,L"断开连接",EscUiAction::Exit,"disconnect"},
-    {UiId::EscUiNative,L"本次使用原生 ESC 菜单",EscUiAction::Native,nullptr},
-    {UiId::EscUiIdle,L"闲置",EscUiAction::Idle,"GoIdle"},
-    {UiId::EscUiInvite,L"邀请好友",EscUiAction::Invite,"InviteUI_Steam"},
-    {UiId::EscUiBoot,L"踢出玩家",EscUiAction::Boot,"BootPlayer"},
-    {UiId::EscUiChapter,L"投票更换章节",EscUiAction::Chapter,"ChangeChapter"},
-    {UiId::EscUiStats,L"统计与成就",EscUiAction::Stats,"StatsAndAchievements"},
-    {UiId::EscUiAddons,L"附加内容",EscUiAction::Addons,"Addons"},
-    {UiId::EscUiDifficulty,L"更改难度",EscUiAction::Difficulty,"ChangeDifficulty"},
-    {UiId::EscUiScenario,L"开始新战役",EscUiAction::Scenario,"ChangeScenario"},
-    {UiId::EscUiRestart,L"重新开始战役",EscUiAction::Restart,"RestartScenario"},
-    {UiId::EscUiLobby,L"返回大厅",EscUiAction::Lobby,"ReturnToLobby"},
-    {UiId::EscUiAllTalk,L"更改全局语音",EscUiAction::AllTalk,"ChangeAllTalk"},
+// .hud files store the row index as the action ID. Append new actions only.
+// Only commands dispatched through InGameMainMenu belong in nativeCommand.
+struct EscUiAction { UiId label; const wchar_t* chinese; const char* nativeCommand=nullptr; };
+static constexpr EscUiAction kEscUiActions[] = {
+    {UiId::EscEdDecoration, L"仅显示文字"},
+    {UiId::EscUiResume, L"继续游戏", "ReturnToGame"},
+    {UiId::EscUiAudio, L"音频设置", "Audio"},
+    {UiId::EscUiVideo, L"视频设置", "Video"},
+    {UiId::EscUiKeyboard, L"键盘 / 鼠标", "KeyboardMouse"},
+    {UiId::EscUiSkeeto, L"Skeeto 设置"},
+    {UiId::EscUiExit, L"断开连接"},
+    {UiId::EscUiNative, L"本次使用原生 ESC 菜单"},
+    {UiId::EscUiIdle, L"闲置", "GoIdle"},
+    {UiId::EscUiInvite, L"邀请好友", "InviteUI_Steam"},
+    {UiId::EscUiBoot, L"踢出玩家", "BootPlayer"},
+    {UiId::EscUiChapter, L"投票更换章节", "ChangeChapter"},
+    {UiId::EscUiStats, L"统计与成就", "StatsAndAchievements"},
+    {UiId::EscUiAddons, L"附加内容", "Addons"},
+    {UiId::EscEdCommand, L"控制台命令"},
+    {UiId::MainUiCvarSlider, L"ConVar 滑块"},
+    {UiId::EscEdFlyout, L"飞出子菜单"},
+    {UiId::EscEdPinnedSlider, L"ConVar 会话滑块 (skt_cvar)"},
+    {UiId::EscUiVote, L"发起投票"},
+    {UiId::EscUiQuit, L"快速退出"},
+    {UiId::EscUiDifficulty, L"更改难度", "ChangeDifficulty"},
+    {UiId::EscUiScenario, L"开始新战役", "ChangeScenario"},
+    {UiId::EscUiRestart, L"重新开始战役", "RestartScenario"},
+    {UiId::EscUiLobby, L"返回大厅", "ReturnToLobby"},
+    {UiId::EscUiAllTalk, L"更改全局语音", "ChangeAllTalk"},
+    {UiId::EscUiNativeVote, L"原生发起投票", "FlmVoteFlyout"},
+    {UiId::EscServerInfo, L"局内服务器信息条"},
+    {UiId::EscCvarPresets, L"ConVar 预设"},
+    {UiId::EscBattleReport, L"近期战报"},
+    {UiId::EscMapInfo, L"战役 / 关卡 / 建图代码"},
+    {UiId::EscClock, L"世界时间"},
+    {UiId::EscRoundTimer, L"本局计时"},
+    {UiId::EscNativeOptions, L"选项", "FlmOptionsFlyout"},
 };
-static const EscUiItem& EscUiNativeItem(int action){return kEscUiItems[action<=13?action-1:action-7];}
+static_assert(_countof(kEscUiActions)==skesc::kActionCount);
+
+static const wchar_t* EscUiActionLabel(int action) {
+    const auto& item=kEscUiActions[action];
+    return UiText(item.label,item.chinese);
+}
+
 static bool EscUiHomeMatches() {
     return g_escUiHome && !g_hvPanelFaulted
         && EscUiResolve(g_escUiHomeHandle)==g_escUiHome
@@ -335,9 +356,11 @@ void EscUiBeforePaint(int mode) {
 }
 
 static void EscUiActivate(int action) {
-    if(action==6||action==skesc::kQuit){EscUiSuspendInput();EngClientCmdUnrestricted(action==6?"disconnect":"quit");return;}
-    if(action==7){EscUiRestore();g_escUiRoute=EscUiRoute::Native;return;}
-    if(action==5){EscUiSuspendInput();if(!g_menuVisible)MenuToggle();return;}
+    if(action==skesc::kDisconnect||action==skesc::kQuit){EscUiSuspendInput();EngClientCmdUnrestricted(action==skesc::kDisconnect?"disconnect":"quit");return;}
+    if(action==skesc::kNative){EscUiRestore();g_escUiRoute=EscUiRoute::Native;return;}
+    if(action==skesc::kSkeeto){EscUiSuspendInput();if(!g_menuVisible)MenuToggle();return;}
+    const char* nativeCommand=kEscUiActions[action].nativeCommand;
+    if(!nativeCommand)return;
     // Retail x86 InGameMainMenu, distinct from MainMenu: primary slot 96,
     // ECX=this, one const char* argument, ret 4. Resolve only on an action edge.
     using GetFn=void*(__thiscall*)(void*,unsigned int,const char*);
@@ -353,13 +376,12 @@ static void EscUiActivate(int action) {
         auto command=panel?(CommandFn)VGet(panel,96):nullptr;
         if((uintptr_t)command!=expected){EscUiRestore();g_escUiFault=true;g_escUiGate="native-entry-mismatch";return;}
         EscUiSuspendInput();if(action==skesc::kNativeVote||action==skesc::kNativeOptions){
-            const char* flyout=action==skesc::kNativeVote?"FlmVoteFlyout":"FlmOptionsFlyout";
             EscUiNativeKeyboard(g_escUiHome,true);
-            command(panel,flyout);
-            if(!EscUiNativeFlyoutTake(flyout)){
+            command(panel,nativeCommand);
+            if(!EscUiNativeFlyoutTake(nativeCommand)){
                 g_escUiFault=true;EscUiRestore();g_escUiGate="native-flyout-unavailable";
             }
-        }else command(panel,EscUiNativeItem(action).command);
+        }else command(panel,nativeCommand);
     }__except(EXCEPTION_EXECUTE_HANDLER){g_escUiFault=true;EscUiRestore();g_escUiGate="native-command-fault";}
 }
 static bool g_escUiMulti[skesc::kMaxItems]{},g_escUiSnap=true;
@@ -400,18 +422,10 @@ static const wchar_t* EscUiLabel(const skesc::Item& b,wchar_t (&out)[128]){
     const bool en=g_uiEnglish.load(std::memory_order_relaxed);
     const char* text=en&&b.en[0]?b.en:b.zh;
     if(text[0]){MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,text,-1,out,128);return out;}
-    if(b.action==skesc::kNativeOptions)return UiText(UiId::EscNativeOptions,L"选项");
-    if(b.action==skesc::kMapInfo)return UiText(UiId::EscMapInfo,L"战役 / 关卡 / 建图代码");
-    if(b.action==skesc::kClock)return UiText(UiId::EscClock,L"世界时间");
-    if(b.action==skesc::kRoundTimer)return UiText(UiId::EscRoundTimer,L"本局计时");
-    if(b.action==skesc::kServerInfo)return UiText(UiId::EscServerInfo,L"局内服务器信息条");
-    if(b.action==skesc::kCvarPresets)return UiText(UiId::EscCvarPresets,L"ConVar 预设");
-    if(b.action==skesc::kBattleReport)return UiText(UiId::EscBattleReport,L"近期战报");
-    if(b.action==skesc::kNativeVote)return UiText(UiId::EscUiNativeVote,L"原生发起投票");
-    if(b.action==skesc::kVote)return UiText(UiId::EscUiVote,L"发起投票");
-    if(b.action==skesc::kQuit)return UiText(UiId::EscUiQuit,L"快速退出");
-    if(skesc::IsMenu(b.action))return UiText(UiId::EscEdFlyout,L"飞出子菜单");
-    return b.action==skesc::kCommand?UiText(UiId::EscEdCommand,L"控制台命令"):skesc::IsSlider(b.action)?UiText(UiId::MainUiCvarSlider,L"ConVar 滑块"):b.action?UiText(EscUiNativeItem(b.action).label,EscUiNativeItem(b.action).chinese):UiText(UiId::EscUiTitle,L"游戏菜单");
+    // The editor distinguishes decoration and pinned sliders; on the HUD
+    // unnamed instances use the menu title and the ordinary slider label.
+    if(!b.action)return UiText(UiId::EscUiTitle,L"游戏菜单");
+    return EscUiActionLabel(b.action==skesc::kPinnedSlider?skesc::kSlider:b.action);
 }
 static int EscUiButtonState(const skesc::Item& b){
     if(b.action!=skesc::kCommand)return -1;
@@ -473,24 +487,6 @@ static void EscUiSliderSet(int index,float fraction,int direction=0,bool final=f
         if(g_escUiStatus==EscUiStatus::PinError||g_escUiStatus==EscUiStatus::PinDeferred)g_escUiStatus=EscUiStatus::Ready;
     }else{char command[128]{};snprintf(command,sizeof(command),"%s %.9g",spec.name,double(value));EngClientCmd(command);}
     c.sent=true;c.lastSent=c.value=value;c.sendAt=c.readAt=now;swprintf_s(c.number,L"%.4g",double(value));
-}
-static const wchar_t* EscUiActionLabel(int action){
-    if(action==skesc::kNativeOptions)return UiText(UiId::EscNativeOptions,L"选项");
-    if(action==skesc::kMapInfo)return UiText(UiId::EscMapInfo,L"战役 / 关卡 / 建图代码");
-    if(action==skesc::kClock)return UiText(UiId::EscClock,L"世界时间");
-    if(action==skesc::kRoundTimer)return UiText(UiId::EscRoundTimer,L"本局计时");
-    if(action==skesc::kServerInfo)return UiText(UiId::EscServerInfo,L"局内服务器信息条");
-    if(action==skesc::kCvarPresets)return UiText(UiId::EscCvarPresets,L"ConVar 预设");
-    if(action==skesc::kBattleReport)return UiText(UiId::EscBattleReport,L"近期战报");
-    if(action==skesc::kNativeVote)return UiText(UiId::EscUiNativeVote,L"原生发起投票");
-    if(action==skesc::kVote)return UiText(UiId::EscUiVote,L"发起投票");
-    if(action==skesc::kQuit)return UiText(UiId::EscUiQuit,L"快速退出");
-    if(action==0)return UiText(UiId::EscEdDecoration,L"仅显示文字");
-    if(action==skesc::kCommand)return UiText(UiId::EscEdCommand,L"控制台命令");
-    if(action==skesc::kFlyout)return UiText(UiId::EscEdFlyout,L"飞出子菜单");
-    if(action==skesc::kPinnedSlider)return UiText(UiId::EscEdPinnedSlider,L"ConVar 会话滑块 (skt_cvar)");
-    if(action==skesc::kSlider)return UiText(UiId::MainUiCvarSlider,L"ConVar 滑块");
-    return UiText(EscUiNativeItem(action).label,EscUiNativeItem(action).chinese);
 }
 enum class EscUiEditAction{Apply,Cancel,Next,TextZh,TextEn,Action,Parameter,Parent,Enter,Visible,Color,Background,Opacity,Accent,Font,Back,Front,Duplicate,Delete,AddButton,AddText,AddMenu,Defaults,Profile,SaveProfile,LoadProfile,OpenProfiles};
 struct EscUiEditItem{UiId id;const wchar_t* chinese;EscUiEditAction action;};
@@ -865,13 +861,13 @@ void EscUiAfterPaint(int mode){
             return;
         }
         else if(action==900)EscUiBeginEditor();
-        else if(action==901){EscUiActivate(1);return;}
+        else if(action==901){EscUiActivate(skesc::kResume);return;}
         else if(l.items[action].action==skesc::kCvarPresets){g_escUiExtraPanel=1;g_escUiFlyout=-1;g_escUiFlyoutPage=0;return;}
         else if(l.items[action].action==skesc::kServerInfo){const char* field=l.items[action].parameter;
             if(!field[0]||!strcmp(field,"all")||!strcmp(field,"address"))EscUiCopyServer();}
         else if(l.items[action].action==skesc::kMapInfo){EscUiCopyMap();return;}
         else if(l.items[action].action==skesc::kNativeOptions)EscUiActivate(skesc::kNativeOptions);
-        else if(l.items[action].action>=skesc::kClock)return;
+        else if(l.items[action].action==skesc::kClock||l.items[action].action==skesc::kRoundTimer)return;
         else if(l.items[action].action==skesc::kBattleReport){
             EscUiExtraNotice(MainUiOpenBattleReport()?UiText(UiId::EscReportQueued,L"正在打开近期战报"):UiText(UiId::EscReportBusy,L"战报服务忙碌，请稍后再试"));
         }
@@ -1073,7 +1069,6 @@ void EscUiApplySetup(EscUiSetupAction action, int value) {
     if (action >= EscUiSetupAction::Accent && action <= EscUiSetupAction::BodyFont
         && (g_escUiIoBusy || !g_escUiWritable)) {
         g_escUiStatus = g_escUiIoBusy ? EscUiStatus::Busy : EscUiStatus::ReadError;
-        MenuMarkDirty();
         return;
     }
 

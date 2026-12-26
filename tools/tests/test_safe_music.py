@@ -78,7 +78,7 @@ static void SkeetoSafeMusicCancel() { ++resets; }
 static void SkeetoSafeMusicConfigure(const char*,bool,int,bool,const char*) { ++configureCalls; }
 static bool SkeetoSafeMusicGetCatalog(int*) { return false; }
 static void SkeetoSafeMusicResourcePump(bool) {}
-static void MenuMarkDirty() {}
+
 '''
         fixture = r'''
 int main() {

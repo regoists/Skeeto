@@ -1,5 +1,5 @@
 #include "settings/skeeto_cfg_override_settings.h"
-#include "clientux/system/skeeto_cfg_override_externs.h"
+#include "clientux/system/skeeto_cfg_override_impl.h"
 #include "settings/skeeto_settings_registry.h"
 
 #include <cstdio>
@@ -7,7 +7,7 @@
 
 bool g_optCfgOverride = false;
 bool g_optCfgOverrideRestore = false;
-char g_cfgOverridePreset[kCfgOverridePresetMax]{};
+char g_cfgOverridePreset[kCfgOvIdMax]{};
 bool g_cfgOvNeedScan = true;
 bool g_cfgOvLoaded = false;
 

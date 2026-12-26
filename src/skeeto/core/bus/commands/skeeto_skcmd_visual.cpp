@@ -86,13 +86,13 @@ void SkCmd_Plugins(int* cmd) {
         return;
     }
     if(argc==2 && (!_stricmp(action,"on") || !_stricmp(action,"off"))){
-        g_optPluginPlatform=!_stricmp(action,"on");RequestDeferredSettingsSave(GetTickCount()+400);MenuMarkDirty();
+        g_optPluginPlatform=!_stricmp(action,"on");RequestDeferredSettingsSave(GetTickCount()+400);
         ConEcho("[Skeeto plugins] Startup setting changed; takes effect after a full game restart.");return;
     }
     if(argc==2 && !_stricmp(action,"refresh")){PluginMenuRefresh();return;}
     if(argc==1 || (argc==2 && !_stricmp(action,"open"))){
         if(!g_menuVisible)MenuToggle();
-        if(g_menuVisible){MenuReturnReset();MenuNavigate(kMenuPagePluginPlatform);MenuMarkDirty();}
+        if(g_menuVisible){MenuReturnReset();MenuNavigate(kMenuPagePluginPlatform);}
         return;
     }
     ConEcho("skeeto_plugins: open | status | on | off | refresh (on/off apply next process)");
@@ -202,7 +202,6 @@ void SkCmdPanelBgRgb(int* cmd, PanelStyle* style, const char* command) {
 	style->cb = b;
 	style->bg = kPsBgCustom;
 	SaveSettings();
-	MenuMarkDirty();
 	char out[128]{};
 	snprintf(out, sizeof(out), "[Skeeto] %s: %d %d %d", command, r, g, b);
 	ConEcho(out);
@@ -225,7 +224,6 @@ void SkCmd_BotNamesToggle(int* cmd) {
 			return;
 		}
 		SaveSettings();
-		MenuMarkDirty();
 	}
 	ConEcho(g_optClientBotNames
 		? "[Skeeto] Custom BOT names: ON"
@@ -245,7 +243,6 @@ static void SkCmd_BotName(int* cmd, int role, const char* commandName) {
 	if (!_stricmp(value, "reset")) {
 		BotNameResetValue(role);
 		SaveSettings();
-		MenuMarkDirty();
 		ConEcho("[Skeeto] BOT name reset; game/mod localization will be used.");
 		Log("bot names: console reset role=%s", kBotNameDefs[role].setting);
 		return;
@@ -255,7 +252,6 @@ static void SkCmd_BotName(int* cmd, int role, const char* commandName) {
 		return;
 	}
 	SaveSettings();
-	MenuMarkDirty();
 	ConEcho(g_optClientBotNames
 		? "[Skeeto] BOT name saved and active."
 		: "[Skeeto] BOT name saved; enable with skeeto_bot_names 1.");

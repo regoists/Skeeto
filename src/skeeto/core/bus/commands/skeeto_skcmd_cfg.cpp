@@ -1,14 +1,10 @@
-#include "bus/commands/skeeto_skcmd_helpers.h"
-#include "bus/commands/skeeto_skcmd_cfg_bus_externs.h"
-#include "bus/helpers/skeeto_engine_helpers.h"
-#include "settings/skeeto_settings_file_save.h"
+#include "bus/commands/skeeto_skcmd_decls.h"
+#include "bus/skeeto_proxy_bridge.h"
+#include "clientux/system/skeeto_cfg_override_impl.h"
 #include <cstdio>
 #include <cstring>
 
-inline int SkCmdArgC(const int* cmd) { return CmdArgC(cmd); }
-inline const char* SkCmdArg(const int* cmd, int i) { return CmdArg(cmd, i); }
-
-void SkCmd_CfgStatus() {
+static void SkCmd_CfgStatus() {
 	char line[280]{};
 	snprintf(line, sizeof(line),
 		"[Skeeto] Config Override: %s  preset=%s  files=%d  restore=%s",
@@ -18,8 +14,29 @@ void SkCmd_CfgStatus() {
 		g_optCfgOverrideRestore ? "ON" : "OFF");
 	ConEcho(line);
 }
+
+static void CfgCommandCycle(int delta, const char* missing) {
+	if (!CfgOvCycle(delta)) {
+		ConEcho(missing);
+		return;
+	}
+	SaveSettings();
+	SkCmd_CfgStatus();
+}
+
+static void CfgCommandApply(const char* missing) {
+	if (!g_cfgOverridePreset[0]) {
+		ConEcho(missing);
+		return;
+	}
+	g_optCfgOverride = true;
+	CfgOvApply(false);
+	SaveSettings();
+	SkCmd_CfgStatus();
+}
+
 void SkCmd_Cfg(int* cmd) {
-	if (g_cfgOvNeedScan) CfgOvMenuScanPresets();
+	if (g_cfgOvNeedScan) CfgOvScanPresets();
 	const int argc = CmdArgC(cmd);
 	if (argc < 2) {
 		SkCmd_CfgStatus();
@@ -30,8 +47,8 @@ void SkCmd_Cfg(int* cmd) {
 	const char* a = CmdArg(cmd, 1);
 	if (!_stricmp(a, "on") || !_stricmp(a, "1")) {
 		g_optCfgOverride = true;
-		CfgOvMenuLoadCurrent();
-		CfgOvMenuApply(false);
+		CfgOvLoadCurrent();
+		CfgOvApply(false);
 		SaveSettings();
 		SkCmd_CfgStatus();
 		return;
@@ -39,7 +56,7 @@ void SkCmd_Cfg(int* cmd) {
 	if (!_stricmp(a, "off") || !_stricmp(a, "0")) {
 		g_optCfgOverride = false;
 		if (g_optCfgOverrideRestore)
-			CfgOvMenuRestoreTouched();
+			CfgOvRestoreTouched();
 		else
 			g_cfgOvTouchedCount = 0;
 		SaveSettings();
@@ -61,45 +78,27 @@ void SkCmd_Cfg(int* cmd) {
 		return;
 	}
 	if (!_stricmp(a, "next")) {
-		if (!CfgOvMenuCycle(1, true)) {
-			ConEcho("[Skeeto] skt_cfg next: no presets");
-			return;
-		}
-		SaveSettings();
-		SkCmd_CfgStatus();
+		CfgCommandCycle(1, "[Skeeto] skt_cfg next: no presets");
 		return;
 	}
 	if (!_stricmp(a, "prev")) {
-		if (!CfgOvMenuCycle(-1, true)) {
-			ConEcho("[Skeeto] skt_cfg prev: no presets");
-			return;
-		}
-		SaveSettings();
-		SkCmd_CfgStatus();
+		CfgCommandCycle(-1, "[Skeeto] skt_cfg prev: no presets");
 		return;
 	}
 	if (!_stricmp(a, "apply") || !_stricmp(a, "exec")) {
-		if (!g_cfgOverridePreset[0]) {
-			ConEcho("[Skeeto] skt_cfg apply: no preset");
-			return;
-		}
-		g_optCfgOverride = true;
-		CfgOvMenuApply(false);
-		SaveSettings();
-		SkCmd_CfgStatus();
+		CfgCommandApply("[Skeeto] skt_cfg apply: no preset");
 		return;
 	}
 	if (!_stricmp(a, "reload")) {
-		g_cfgOvNeedScan = true;
-		CfgOvMenuScanPresets();
-		CfgOvMenuLoadCurrent();
-		if (g_optCfgOverride) CfgOvMenuApply(false);
+		CfgOvScanPresets();
+		CfgOvLoadCurrent();
+		if (g_optCfgOverride) CfgOvApply(false);
 		SaveSettings();
 		SkCmd_CfgStatus();
 		return;
 	}
 	if (!_stricmp(a, "set") && argc >= 3) {
-		if (!CfgOvMenuSetById(CmdArg(cmd, 2), true)) {
+		if (!CfgOvSetById(CmdArg(cmd, 2))) {
 			ConEcho("[Skeeto] skt_cfg set: preset not found");
 			return;
 		}
@@ -110,29 +109,12 @@ void SkCmd_Cfg(int* cmd) {
 	ConEcho("[Skeeto] skt_cfg on|off|list|next|prev|apply|reload|set <name>");
 }
 void SkCmd_CfgNext(int*) {
-	if (!CfgOvMenuCycle(1, true)) {
-		ConEcho("[Skeeto] skt_cfg_next: no presets");
-		return;
-	}
-	SaveSettings();
-	SkCmd_CfgStatus();
+	CfgCommandCycle(1, "[Skeeto] skt_cfg_next: no presets");
 }
 void SkCmd_CfgPrev(int*) {
-	if (!CfgOvMenuCycle(-1, true)) {
-		ConEcho("[Skeeto] skt_cfg_prev: no presets");
-		return;
-	}
-	SaveSettings();
-	SkCmd_CfgStatus();
+	CfgCommandCycle(-1, "[Skeeto] skt_cfg_prev: no presets");
 }
 void SkCmd_CfgApply(int*) {
-	if (g_cfgOvNeedScan) CfgOvMenuScanPresets();
-	if (!g_cfgOverridePreset[0]) {
-		ConEcho("[Skeeto] skt_cfg_apply: no preset");
-		return;
-	}
-	g_optCfgOverride = true;
-	CfgOvMenuApply(false);
-	SaveSettings();
-	SkCmd_CfgStatus();
+	if (g_cfgOvNeedScan) CfgOvScanPresets();
+	CfgCommandApply("[Skeeto] skt_cfg_apply: no preset");
 }

@@ -21,12 +21,6 @@
 #include <tuple>
 
 extern int g_hudResolutionScalePct;
-extern bool MenuGdiNow();
-extern HDC g_menuPaintDc;
-extern DWORD g_menuPaintTid;
-extern HFONT g_menuGdiFont;
-extern int g_menuGdiFontTall;
-extern int g_menuGdiR, g_menuGdiG, g_menuGdiB;
 extern unsigned long g_menuFont;
 extern int g_menuFontTall;
 extern int g_menuFontFlags;
@@ -38,7 +32,6 @@ extern int g_hudSubFontTall;
 extern int g_uiSizePct;
 extern int g_hudResolutionScaleRawPct;
 extern bool g_optHudResolutionScale;
-extern char g_gameL4d2Dir[];
 
 void* g_surf = nullptr;
 
@@ -446,8 +439,7 @@ int HudScalePxPanel(int base, int scalePct, bool panelResScale) {
 // submit through DrawFilledRect, which skips fully clipped geometry.
 static constexpr int kSurfFillBatchMax = 32;
 struct SurfFillRect { int x0, y0, x1, y1; };
-// GDI menu drawing runs on its own UI thread and calls the same helpers. Its
-// flush/invalidate must never consume another thread's Surface geometry/state.
+// Keep each thread's queued rectangles and color state together.
 static thread_local SurfFillRect g_surfFillBatch[kSurfFillBatchMax];
 static thread_local int g_surfFillBatchN = 0;
 static thread_local bool g_surfDrawColorValid = false;
@@ -486,14 +478,6 @@ void SurfDrawColorInvalidate() {
 }
 
 void SurfColor(int r, int g, int b, int a) {
-	if (MenuGdiNow()) {
-		SurfFillFlush();
-		g_surfDrawColorValid = false;
-		g_menuGdiR = r;
-		g_menuGdiG = g;
-		g_menuGdiB = b;
-		return;
-	}
 	if (!g_surf || !SurfDrawingTouch()) return;
 	if (g_surfDrawColorValid && g_surfDrawColorR == r && g_surfDrawColorG == g
 		&& g_surfDrawColorB == b && g_surfDrawColorA == a)
@@ -532,17 +516,6 @@ void SurfClearTexture() {
 }
 
 void SurfFill(int x0, int y0, int x1, int y1) {
-	if (MenuGdiNow()) {
-		SurfFillFlush();
-		g_surfDrawColorValid = false;
-		if (x1 < x0) { int t = x0; x0 = x1; x1 = t; }
-		if (y1 < y0) { int t = y0; y0 = y1; y1 = t; }
-		RECT rc{ x0, y0, x1, y1 };
-		HBRUSH br = CreateSolidBrush(RGB(g_menuGdiR, g_menuGdiG, g_menuGdiB));
-		FillRect(g_menuPaintDc, &rc, br);
-		DeleteObject(br);
-		return;
-	}
 	if (!g_surf || !SurfDrawingTouch()) return;
 	if (g_surfFillBatchN >= kSurfFillBatchMax)
 		SurfFillFlush();
@@ -671,16 +644,6 @@ bool SurfSetTextureBGRX(int id, const unsigned char* bgrx, int wide, int tall) {
 }
 void SurfOutline(int x0, int y0, int x1, int y1) {
 	SurfFillFlush();
-	if (MenuGdiNow()) {
-		HPEN pen = CreatePen(PS_SOLID, 1, RGB(g_menuGdiR, g_menuGdiG, g_menuGdiB));
-		HGDIOBJ oldPen = SelectObject(g_menuPaintDc, pen);
-		HGDIOBJ oldBr = SelectObject(g_menuPaintDc, GetStockObject(NULL_BRUSH));
-		Rectangle(g_menuPaintDc, x0, y0, x1, y1);
-		SelectObject(g_menuPaintDc, oldBr);
-		SelectObject(g_menuPaintDc, oldPen);
-		DeleteObject(pen);
-		return;
-	}
 	if (!g_surf || !SurfDrawingTouch()) return;
 	using Fn = void(__thiscall*)(void*, int, int, int, int);
 	static Fn s_fn = nullptr;
@@ -697,15 +660,6 @@ void SurfOutline(int x0, int y0, int x1, int y1) {
 
 void SurfLine(int x0, int y0, int x1, int y1) {
 	SurfFillFlush();
-	if (MenuGdiNow()) {
-		HPEN pen = CreatePen(PS_SOLID, 1, RGB(g_menuGdiR, g_menuGdiG, g_menuGdiB));
-		HGDIOBJ oldPen = SelectObject(g_menuPaintDc, pen);
-		MoveToEx(g_menuPaintDc, x0, y0, nullptr);
-		LineTo(g_menuPaintDc, x1, y1);
-		SelectObject(g_menuPaintDc, oldPen);
-		DeleteObject(pen);
-		return;
-	}
 	if (!g_surf || !SurfDrawingTouch()) return;
 	using Fn = void(__thiscall*)(void*, int, int, int, int);
 	static Fn s_fn = nullptr;
@@ -724,76 +678,12 @@ void SurfLine(int x0, int y0, int x1, int y1) {
 // to the user-picked system face — so SKT must request Tahoma on the ISurface
 // path (never hardcode YaHei), otherwise L4N font changes are bypassed.
 static const char kGameUiFontFace[] = "Tahoma";
-static wchar_t g_gdiFontFaceW[96] = L"Tahoma";
-static bool g_gdiFontFaceReady = false;
-
-static void SurfResolveGdiFontFace() {
-	if (g_gdiFontFaceReady) return;
-	g_gdiFontFaceReady = true;
-	wcsncpy(g_gdiFontFaceW, L"Tahoma", 95);
-	g_gdiFontFaceW[95] = 0;
-	// GDI cannot hit L4N's SetFontGlyphSet hook — mirror neko/config.vdf remap if present.
-	if (!g_gameL4d2Dir[0]) return;
-	char path[MAX_PATH]{};
-	snprintf(path, sizeof(path), "%s\\neko\\config.vdf", g_gameL4d2Dir);
-	FILE* f = nullptr;
-	if (fopen_s(&f, path, "rb") != 0 || !f) return;
-	char buf[4096]{};
-	const size_t n = fread(buf, 1, sizeof(buf) - 1, f);
-	fclose(f);
-	if (!n) return;
-	buf[n] = 0;
-	const char* p = buf;
-	while ((p = strstr(p, "\"Tahoma\"")) != nullptr) {
-		const char* hit = p;
-		const char* line = hit;
-		while (line > buf && line[-1] != '\n' && line[-1] != '\r') --line;
-		bool commented = false;
-		for (const char* c = line; c < hit; ++c) {
-			if (c[0] == '/' && c[1] == '/') { commented = true; break; }
-		}
-		p = hit + 8;
-		if (commented) continue;
-		while (*p == ' ' || *p == '\t') ++p;
-		if (*p != '"') continue;
-		++p;
-		char face[96]{};
-		int i = 0;
-		while (*p && *p != '"' && i < 95) face[i++] = *p++;
-		face[i] = 0;
-		if (i > 0 && _stricmp(face, "Tahoma") != 0) {
-			MultiByteToWideChar(CP_UTF8, 0, face, -1, g_gdiFontFaceW, 96);
-			g_gdiFontFaceW[95] = 0;
-			Log("hud font GDI face from L4N config: %s", face);
-			return;
-		}
-	}
-}
 
 void SurfEnsureFont(int tall) {
 	if (tall < 12) tall = 12;
 	// Menu scale is based on a 1080p reference. 2K/4K must be allowed to grow
 	// the font together with the panel instead of stopping at the old 32px cap.
 	if (tall > 64) tall = 64;
-	if (MenuGdiNow()) {
-		if (!g_menuGdiFont || g_menuGdiFontTall != tall) {
-			if (g_menuGdiFont) {
-				DeleteObject(g_menuGdiFont);
-				g_menuGdiFont = nullptr;
-			}
-			SurfResolveGdiFontFace();
-			g_menuGdiFont = CreateFontW(tall, 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE,
-				DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
-				DEFAULT_PITCH | FF_DONTCARE, g_gdiFontFaceW);
-			g_menuGdiFontTall = tall;
-		}
-		g_menuFont = 1;
-		g_menuFontTall = tall;
-		g_menuFontFlags = g_uiOutline ? kFontFlagOutline : kFontFlagAntiAlias;
-		if (g_menuGdiFont)
-			SelectObject(g_menuPaintDc, g_menuGdiFont);
-		return;
-	}
 	const int flags = g_uiOutline ? kFontFlagOutline : kFontFlagAntiAlias;
 	static SurfOwnedHudFont menuFont;
 	g_menuFont = SurfAcquireOwnedHudFont(menuFont, tall, 700, flags);
@@ -811,13 +701,6 @@ int SurfMenuTrackPx() {
 }
 
 int SurfGlyphAdvance(unsigned long font, wchar_t ch) {
-	if (MenuGdiNow()) {
-		SIZE sz{};
-		wchar_t one[2] = { ch, 0 };
-		if (GetTextExtentPoint32W(g_menuPaintDc, one, 1, &sz) && sz.cx > 0)
-			return sz.cx;
-		return (g_menuFontTall > 0 ? g_menuFontTall : 16);
-	}
 	using SzFn = void(__thiscall*)(void*, unsigned long, const wchar_t*, int*, int*);
 	static SzFn s_sz = nullptr;
 	static bool s_init = false;
@@ -842,29 +725,6 @@ int SurfGlyphAdvance(unsigned long font, wchar_t ch) {
 void SurfTextAt(unsigned long font, int x, int y, COLORREF rgb, const wchar_t* text) {
 	if (!text || !text[0]) return;
 	SurfFillFlush();
-	if (MenuGdiNow()) {
-		SetBkMode(g_menuPaintDc, TRANSPARENT);
-		if (g_menuGdiFont)
-			SelectObject(g_menuPaintDc, g_menuGdiFont);
-		const int track = SurfMenuTrackPx();
-		const int nAll = (int)wcslen(text);
-		if (track > 0)
-			SetTextCharacterExtra(g_menuPaintDc, track);
-		auto stamp = [&](int dx, int dy, COLORREF c) {
-			SetTextColor(g_menuPaintDc, c);
-			TextOutW(g_menuPaintDc, x + dx, y + dy, text, nAll);
-		};
-		if (g_uiOutline) {
-			stamp(-1, 0, RGB(0, 0, 0));
-			stamp(1, 0, RGB(0, 0, 0));
-			stamp(0, -1, RGB(0, 0, 0));
-			stamp(0, 1, RGB(0, 0, 0));
-		}
-		stamp(0, 0, rgb);
-		if (track > 0)
-			SetTextCharacterExtra(g_menuPaintDc, 0);
-		return;
-	}
 	if (!font || !g_surf || !SurfDrawingTouch()) return;
 	using FontFn = void(__thiscall*)(void*, unsigned long);
 	using ColFn = void(__thiscall*)(void*, int, int, int, int);
@@ -899,16 +759,6 @@ void SurfText(int x, int y, COLORREF rgb, const wchar_t* text) {
 
 int SurfTextWFont(unsigned long font, const wchar_t* text) {
 	if (!text) return 0;
-	if (MenuGdiNow()) {
-		SIZE sz{};
-		const int n = (int)wcslen(text);
-		if (!GetTextExtentPoint32W(g_menuPaintDc, text, n, &sz))
-			return n * (g_menuFontTall > 0 ? g_menuFontTall : 16);
-		const int tr = SurfMenuTrackPx();
-		if (n > 1 && tr > 0)
-			sz.cx += tr * (n - 1);
-		return sz.cx;
-	}
 	if (!font) return 0;
 	using Fn = void(__thiscall*)(void*, unsigned long, const wchar_t*, int*, int*);
 	static Fn s_fn = nullptr;

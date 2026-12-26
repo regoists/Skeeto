@@ -17,11 +17,11 @@ STUBS = r'''
 #endif
 using DWORD = unsigned long;
 static constexpr int VK_SHIFT=16;
-static bool fine=false;static int marks=0,sounds=0;
+static bool fine=false;static int sounds=0;
 static DWORD testNow=1000;
 static DWORD GetTickCount(){return testNow;}
 static short GetAsyncKeyState(int){return fine ? (short)0x8000 : 0;}
-static void MenuMarkDirty(){++marks;}
+
 static void EngClientCmd(const char*){++sounds;}
 static int g_menuChoiceDigit;
 static int MenuChoiceDigit(){return g_menuChoiceDigit;}
@@ -71,7 +71,7 @@ static void Setup(){
  g_vmBindings[0].profile=g_vmBindings[1].profile=-1;
  g_vmReady=g_vmWritable=true;g_vmDirty=g_vmIoBusy=g_vmSaveFailed=g_viewModelSettings.enabled=g_viewModelSettings.mirrorEnabled=g_viewModelSettings.mirrorPerModel=g_settingsDirty=g_vmHooked=fine=false;
  g_vmEditSlot=g_menuSub=0;g_menuPage=kMenuPageViewModel;g_viewModelSettings.moveStep=.1f;g_viewModelSettings.angleStep=1;MenuClearChoice();
- g_vmJob=0;marks=sounds=0;g_vmStatus=UiId::VmStatusInitial;
+ g_vmJob=0;sounds=0;g_vmStatus=UiId::VmStatusInitial;
 }
 static bool CheckSettings() {
  g_viewModelSettings={};
@@ -171,7 +171,7 @@ int main(int argc,char**argv) {
  ViewModelMenuKey(4);ViewModelMenuAdjust(1);ViewModelMenuKey(0);
  if(g_menuPage||g_menuSub||!g_vmIoBusy||g_vmDirty||g_vmJob.load()!=2)return 61;
  Setup();const auto before=MenuChoiceDigit();ViewModelMenuKey(10);ViewModelMenuKey(-1);
- if(MenuChoiceDigit()!=before||sounds||marks)return 62;
+ if(MenuChoiceDigit()!=before||sounds)return 62;
  g_vmReady=false;ViewModelMenuAdjust(1);if(g_vmStore.count)return 63;
  } else if(test==7){
  ViewModelMenuKey(7);MenuSubTurn(1);

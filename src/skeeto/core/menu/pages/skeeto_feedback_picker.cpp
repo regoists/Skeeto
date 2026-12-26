@@ -161,7 +161,6 @@ void FeedbackPickerPump() {
 		wcsncpy_s(g_feedbackPickerQuery, query, _TRUNCATE);
 		MenuNavigate(g_menuPage); FeedbackPickerCollect();
 	}
-	MenuMarkDirty();
 }
 
 void FeedbackPickerDigit(int digit) {
@@ -173,7 +172,6 @@ void FeedbackPickerDigit(int digit) {
 	}
 	if (g_feedbackPickerGeneration != DlcCatalogGeneration()) {
 		FeedbackPickerCollect();
-		MenuMarkDirty();
 		return; // Do not select a row that was not on the displayed page.
 	}
 	const int index = g_menuSub * 9 + digit - 1;
@@ -190,7 +188,7 @@ void FeedbackPickerDigit(int digit) {
 	}
 	g_feedbackPickerPreview.store(0, std::memory_order_relaxed);
 	HitFeedbackResetChannelStreak(channel, FeedbackPickerVoice());
-	SaveSettings(); MenuMarkDirty();
+	SaveSettings();
 }
 
 bool FeedbackPickerKey(DWORD vk) {
@@ -212,7 +210,7 @@ bool FeedbackPickerKey(DWORD vk) {
 	} else if (vk == 'V') {
 		g_feedbackPickerPreview.store(g_feedbackPickerRole + 1, std::memory_order_release);
 	} else return false;
-	MenuMarkDirty(); return true;
+	return true;
 }
 
 void FeedbackPickerPreviewPump() {

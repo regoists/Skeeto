@@ -60,7 +60,6 @@ void MenuDiscoveryLayout() {
 static void MenuDiscoveryNotice(bool failed) {
 	g_menuDiscoveryFailed = failed;
 	g_menuDiscoveryNoticeUntil = GetTickCount() + 4000;
-	MenuMarkDirty();
 }
 bool MenuDiscoveryRequest(bool newSearch) {
 	if (g_menuSearchRequest) { MenuDiscoveryNotice(false); return false; }
@@ -73,7 +72,6 @@ bool MenuDiscoveryRequest(bool newSearch) {
 	g_menuSearchRequest = ticket;
 	g_menuSearchNewRequest = newSearch;
 	if (newSearch) MenuNavigate(kMenuPageSearch);
-	MenuMarkDirty();
 	return true;
 }
 void MenuDiscoveryRestore(const MenuReturnFrame& frame) {
@@ -106,7 +104,6 @@ void MenuDiscoveryPump() {
 			wcscpy_s(draft, text);
 			preview.Search(draft);
 			++g_menuDiscoveryRevision;
-			MenuMarkDirty();
 		}
 		return;
 	}
@@ -125,14 +122,12 @@ void MenuDiscoveryPump() {
 		}
 		if (result == skedit::Result::Failed) MenuDiscoveryNotice(true);
 	}
-	MenuMarkDirty();
 }
 static void MenuDiscoveryJump(int index) {
 	const auto& target = kMenuDiscoveryEntries[index].target;
 	MenuNavigate(target.page, target.sub, -1, index);
 	if (target.page == kMenuPageSoundVolume) g_soundVolumeMenuSel = 0;
 	if (target.page == kMenuPageCareerArchive) CareerArchiveRefresh();
-	MenuMarkDirty();
 }
 void MenuDiscoveryKey(int digit) {
 	if (digit == 0) {
@@ -146,7 +141,6 @@ void MenuDiscoveryKey(int digit) {
 	const int result = g_menuSub * MenuDiscoveryRows(kMenuPageSearch) + row;
 	if (row < 0 || row >= MenuDiscoveryRows(kMenuPageSearch) || result >= g_menuSearch.count) return;
 	MenuDiscoveryJump(g_menuSearch.results[result].index);
-	MenuMarkDirty();
 }
 
 // The cache touches only this page's five entries. It is invalidated by actual

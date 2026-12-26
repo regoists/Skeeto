@@ -434,7 +434,6 @@ void LocalPlayPumpCharacterCommand() {
 		MenuReturnReset();
 		g_menuVisible = true;
 		MenuNavigate(kMenuPageLocalCharacterHub);
-		MenuMarkDirty();
 		EngClientCmd("play buttons/button14");
 		return;
 	}

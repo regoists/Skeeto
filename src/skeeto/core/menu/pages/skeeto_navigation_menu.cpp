@@ -10,7 +10,6 @@ int g_navMenuSel = -1;
 static void NavMenuSetAndSave(int index, int value) {
 	skeeto_nav::Set(index, value);
 	RequestDeferredSettingsSave(GetTickCount() + 400u);
-	MenuMarkDirty();
 }
 
 void NavMenuAdjust(int direction) {
@@ -93,7 +92,6 @@ bool RouteProgressHudMenuKey(int digit) {
 	if (g_menuPage != kMenuPageRouteProgressHud) return false;
 	if (digit == 0) {
 		MenuNavigate(kMenuPageSkeetoScript);
-		MenuMarkDirty();
 		EngClientCmd("play buttons/button11");
 		return true;
 	}

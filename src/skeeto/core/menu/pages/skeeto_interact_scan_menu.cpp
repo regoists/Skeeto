@@ -211,7 +211,6 @@ bool ClientUxScanMenuKey(int digit) {
 		case ViewRollMenuAction::SelectSpeed:
 			return MenuSelectChoice(digit);
 		}
-		MenuMarkDirty();
 		EngClientCmd("play buttons/button14");
 		return true;
 	}

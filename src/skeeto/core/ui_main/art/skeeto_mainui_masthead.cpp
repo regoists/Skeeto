@@ -1,9 +1,7 @@
-#include "ui_main/art/skeeto_mainui_masthead.h"
-
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
-#include <Windows.h>
+#include "ui_main/art/skeeto_mainui_themes.h"
 #include <algorithm>
 #include <initializer_list>
 namespace Gdiplus { using std::min; using std::max; }
@@ -60,7 +58,9 @@ void North(Graphics& g) {
     g.Restore(state);
 }
 
-void Frost(Graphics& g) {
+} // namespace
+
+void FrostMark(Graphics& g) {
     North(g);
     g.TranslateTransform(110,16);
     GraphicsPath p;
@@ -106,7 +106,7 @@ void Frost(Graphics& g) {
     Cut(g,Color(93,255,255,255),{{365,64},{423,0},{438,0},{392,64}});
 }
 
-void Signal(Graphics& g) {
+void SignalMark(Graphics& g) {
     // A carrier wave and forward-leaning strokes share the same rake.
     Matrix slant(1,0,-.22f,1,10,0);
     g.MultiplyTransform(&slant);
@@ -142,7 +142,7 @@ void Signal(Graphics& g) {
         for(int x=0;x<437;x+=6) g.FillEllipse(&halftone,x,50+5*j,1+j,1+j);
 }
 
-void Aftermath(Graphics& g) {
+void AftermathMark(Graphics& g) {
     LinearGradientBrush sun(Point(0,4),Point(0,92),Color(255,255,220,109),Color(255,255,107,40));
     g.FillEllipse(&sun,7,6,84,84);
     Color soot(255,27,22,18);
@@ -181,16 +181,5 @@ void Aftermath(Graphics& g) {
         const int x=i*157%438, y=(i*43+i*i)%67;
         g.FillRectangle(&wear,x,y,2+i%5,1+i%2);
     }
-}
-} // namespace
-
-void Masthead(Gdiplus::Graphics& g, int theme) {
-    using Draw = void(*)(Gdiplus::Graphics&);
-    constexpr Draw marks[]={Aftermath,Signal,Frost};
-    if (theme<1 || theme>int(_countof(marks))) return;
-    const auto state=g.Save();
-    g.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
-    marks[theme-1](g);
-    g.Restore(state);
 }
 } // namespace skmainart

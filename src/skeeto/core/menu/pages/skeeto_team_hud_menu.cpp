@@ -34,7 +34,6 @@ static bool TeamHealthMenuKeyImpl(int digit, int dir) {
 		case TeamHealthMenuAction::AdjustFont:
 			if (!dir) return MenuSelectChoice(digit);
 			g_teamHudFont = ClampAdd(g_teamHudFont, dir * kHudFontStep, kTeamHudFontMin, kTeamHudFontMax);
-			g_teamFontPx = 0;
 			break;
 		case TeamHealthMenuAction::ResetAllPositions:
 			TeamHudResetPos();

@@ -9,10 +9,7 @@
 #endif
 #include <Windows.h>
 
-#include "clientux/system/skeeto_cfg_override_externs.h"
-#if !defined(SKEETO_CLIENT_RUNTIME_MENU_IDS)
-constexpr int kCfgOvMaxLines = 64;
-#endif
+#include "clientux/system/skeeto_cfg_override_impl.h"
 enum class CfgOverrideMenuAction : unsigned char {
 	ToggleEnabled, CyclePreset, RescanPresets, ApplyNow, ToggleRestore,
 };
@@ -38,9 +35,7 @@ void CfgOverrideMenuPaint(Line line, Rule rule, Footer footerNav,
 swprintf_s(buf, 192, UiText(UiId::Text_78a4000b, L"Config Override 过关之后自动执行CFG文件  v%s"), SKEETO_VERSION_W);
 line(10, cTitle, buf);
 rule();
-if (g_cfgOvNeedScan) CfgOvMenuScanPresets();
-if (g_cfgOverridePreset[0] && !g_cfgOvLoaded)
-	CfgOvMenuLoadCurrent();
+CfgOvLoadPreviewIfNeeded();
 const int lh = MenuDesignLineH() + 4;
 int y = 52;
 for (int i = MenuRowBegin(kCfgOverrideMenuItems, g_menuSub); i < MenuRowEnd(kCfgOverrideMenuItems, g_menuSub); ++i) {

@@ -835,7 +835,6 @@ void SkCmd_TpsAim(int* cmd) {
     if (!strcmp(arg, "0") || !strcmp(arg, "1")) {
         TpsAimSetEnabled(arg[0] == '1');
         RequestDeferredSettingsSave(GetTickCount() + 400u);
-        MenuMarkDirty();
     }
     TpsAimRequestReport();
 }
@@ -844,7 +843,6 @@ bool TpsAimMenuKey(int digit) {
 	if (g_menuPage != kMenuPageTpsAim) return false;
 	if (digit == 0) {
 		MenuNavigate(kMenuPageSkeetoScript);
-		MenuMarkDirty();
 		return true;
 	}
 	const TpsAimMenuItem* item = MenuRowAt(kTpsAimMenuItems, 0, digit);
@@ -854,7 +852,6 @@ bool TpsAimMenuKey(int digit) {
 	case TpsAimMenuAction::ToggleAac: TpsAimToggleAac(); break;
 	}
 	SaveSettings();
-	MenuMarkDirty();
 	EngClientCmd("play buttons/button14");
 	return true;
 }

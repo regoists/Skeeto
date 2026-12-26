@@ -8,10 +8,8 @@ const char* CmdArg(const int* cmd, int i);
 void ConEcho(const char* s);
 void Log(const char* fmt, ...);
 void SaveSettings();
-void MenuMarkDirty();
 void MenuToggle();
 void MenuReturnReset();
-void MenuMarkDirty();
 bool PluginMenuRefresh();
 
 extern bool g_optPluginPlatform;

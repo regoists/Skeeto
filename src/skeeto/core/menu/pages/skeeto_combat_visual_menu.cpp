@@ -141,7 +141,6 @@ bool FreeCamMenuKey(int digit) {
 		return true;
 	}
 	if (persist) SaveSettings();
-	MenuMarkDirty();
 	EngClientCmd("play buttons/button14");
 	return true;
 }

@@ -70,16 +70,19 @@ static void checkNative(int size) {
 static void checkNumbered() {
     using namespace skmenuart;
     int id=-1;
-    assert(!Acquire(0,1.f,id));
-    for(int theme=1;theme<=3;++theme)for(float s:{.4f,.666667f,1.f,1440/1080.f,2.f}) {
+    // These are persisted IDs, independent of future additions.
+    static_assert(themes[0].label.id==UiId::MenuClassic && themes[1].label.id==UiId::MenuDusk &&
+                  themes[2].label.id==UiId::MenuSonar && themes[3].label.id==UiId::MenuRedline);
+    assert(!Acquire(0,1.f,id) && !Acquire(lastTheme+1,1.f,id));
+    for(int theme=1;theme<=lastTheme;++theme)for(float s:{.4f,.666667f,1.f,1440/1080.f,2.f}) {
         const int before=uploads, d=int(24*s+.5f);
-        assert(Acquire(theme,s,id) && Acquire(theme,s,id));
+        assert(Acquire(theme,s,id)==&themes[theme] && Acquire(theme,s,id)==&themes[theme]);
         assert(id==2 && uploads==before+1);
-        for(int i=1;i<=26;++i) {
+        for(int i=Vision;i<=Generic;++i) {
             assert(Stamp(id,Icon(i),14,84,d,d,RGB(255,175,120)));
             checkInk(sampled);
             assert(sampled.w==d && sampled.h==d);
-            if(i==2 || i==6)checkNative(d); // Magnifier and globe
+            if(i==SearchLens || i==Globe)checkNative(d);
         }
         int h=int(26*s+.5f)*4/5;
         assert(Stamp(id,Number(3),0,0,(h*4+2)/5,h));

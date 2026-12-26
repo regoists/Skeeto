@@ -155,8 +155,10 @@ void MainUiDrawLayout(bool registration) {
 int MainUiCustomChildren(int* indices) {
  int count=0;for(int i=0;i<g_mainUiAppliedLayout.count;++i)if(g_mainUiAppliedLayout.slots[i].visible&&g_mainUiAppliedLayout.slots[i].parent==g_mainUiHomeState.customMenu)indices[count++]=i;return count;
 }
-static bool MainUiCustomServerList(){if(g_mainUiHomeState.customMenu==217)return true;for(int i=0;i<g_mainUiAppliedLayout.count;++i)if(g_mainUiAppliedLayout.slots[i].visible&&g_mainUiAppliedLayout.slots[i].parent==g_mainUiHomeState.customMenu&&g_mainUiAppliedLayout.slots[i].action==900)return true;return false;}
-int MainUiCustomPageSize(){if(MainUiCustomServerList())return kMainUiCustomServerPageSize;for(int i=0;i<g_mainUiAppliedLayout.count;++i)if(g_mainUiAppliedLayout.slots[i].visible&&g_mainUiAppliedLayout.slots[i].parent==g_mainUiHomeState.customMenu&&g_mainUiAppliedLayout.slots[i].action==910)return 5;return 9;}
+static MainUiFlyoutGrid MainUiLiveGrid() {
+    return MainUiFlyoutFor(g_mainUiAppliedLayout.slots, g_mainUiAppliedLayout.count, g_mainUiHomeState.customMenu);
+}
+int MainUiCustomPageSize() { return MainUiLiveGrid().perPage; }
 void MainUiCustomBack() {
  auto* menu=MainUiLayoutFind(g_mainUiHomeState.customMenu);int parent=menu?menu->parent:-1;
  if(parent>=0){g_mainUiHomeState.customMenu=parent;g_mainUiHomeState.customPage=0;g_mainUiHomeState.focus=kMainUiCustomItemAction;}
@@ -175,13 +177,14 @@ bool MainUiCustomDispatch(int action) {
 }
 void MainUiDrawCustomFlyout(bool registration) {
  auto* menu=MainUiLayoutFind(g_mainUiHomeState.customMenu);if(!menu||menu->action!=903)return;
- int indices[kMainUiLayoutMax]{};int count=MainUiCustomChildren(indices),perPage=MainUiCustomPageSize(),pages=(count+perPage-1)/perPage;
+ const auto grid=MainUiLiveGrid();
+ int indices[kMainUiLayoutMax]{};int count=MainUiCustomChildren(indices),perPage=grid.perPage,pages=(count+perPage-1)/perPage;
  if(g_mainUiHomeState.customPage<0||g_mainUiHomeState.customPage>=(pages?pages:1))g_mainUiHomeState.customPage=0;
  float s=(g_mainUiHomeState.width-48.f)/1040.f;float v=(g_mainUiHomeState.height-48.f)/600.f;if(v<s)s=v;
  auto U=[=](int n){return(int)(n*s+.5f);};int ox=(g_mainUiHomeState.width-U(1040))/2,oy=(g_mainUiHomeState.height-U(600))/2;
- const bool servers=MainUiCustomServerList();
+ const bool servers=grid.Servers();
  // Server lists reuse the raised wide 2-column chrome from skeeto_mainui_hub.h (16/1008, list 140, footer 510, 11x2=22).
- int x=ox+U(servers?16:312),y=oy+U(servers?24:122),hover=-1,mx=0,my=0;COLORREF accent=MainUiAccentColor();
+ int x=ox+U(grid.Left()),y=oy+U(servers?24:grid.Top()),hover=-1,mx=0,my=0;COLORREF accent=MainUiAccentColor();
  if(!registration){if(!g_mainUiHomeState.underlay&&MainUiMouse(&mx,&my))hover=MainUiHit(mx,my);
   COLORREF backdrop=MainUiBackdropColor(MainUiSlotColor(menu->color));SurfColor(GetRValue(backdrop),GetGValue(backdrop),GetBValue(backdrop),MulDiv(245,g_mainUiHomeState.backdrop,100));
   SurfFill(x,y,x+U(servers?1008:728),oy+U(servers?560:558));
@@ -190,11 +193,14 @@ void MainUiDrawCustomFlyout(bool registration) {
   MainUiText(g_mainUiHomeState.fonts[1],x+U(18),oy+U(servers?40:136),accent,MainUiSlotTitle(*menu),U(servers?984:692));
   if(!count)MainUiText(g_mainUiHomeState.fonts[2],x+U(18),oy+U(servers?140:192),RGB(180,188,197),UiText(UiId::MainUiCustomEmpty,L"暂无子项；进入编辑模式后新增按钮。"),U(servers?984:692));
  }
+ const int first=g_mainUiHomeState.customPage*perPage;
+ const int rowTop=oy+U(grid.Top());
+ for(int i=0;i<perPage&&first+i<count;++i){
+  const auto& b=g_mainUiAppliedLayout.slots[indices[first+i]];
+  const auto cell=grid.At(i,b);
+  MainUiDrawSlot(b,x+U(cell.x),rowTop+U(cell.y),U(cell.w),U(cell.h),registration,hover,kMainUiCustomItemAction+i);
+ }
  if(servers){
-  const int cols=2,gap=24,colW=(984-gap)/2,listY=140,pitch=33,rowH=31;
-  for(int i=0;i<perPage&&g_mainUiHomeState.customPage*perPage+i<count;++i){const auto& b=g_mainUiAppliedLayout.slots[indices[g_mainUiHomeState.customPage*perPage+i]];
-   const int col=i%cols,row=i/cols;
-   MainUiDrawSlot(b,x+U(12+col*(colW+gap)),oy+U(listY+row*pitch),U(colW),U(rowH),registration,hover,kMainUiCustomItemAction+i);}
   const int fy=oy+U(510),btnW=234,btnGap=16;int bx=x+U(12);
   MainUiLayoutSlot chrome=MainUiLayoutBlank();chrome.font=0;chrome.id=320;
   MainUiDrawSlot(chrome,bx,fy,U(btnW),U(32),registration,hover,-1,-1,UiText(g_mainUiHomeState.queryServers?UiId::MainUiQueryOn:UiId::MainUiQueryOff,g_mainUiHomeState.queryServers?L"状态查询：开":L"状态查询：关"));
@@ -202,8 +208,6 @@ void MainUiDrawCustomFlyout(bool registration) {
   bx+=U(btnW+btnGap);chrome.id=318;MainUiDrawSlot(chrome,bx,fy,U(btnW),U(32),registration,hover,-1,-1,UiText(UiId::MainUiCustomBack,L"返回上级"));
   if(pages>1){bx+=U(btnW+btnGap);chrome.id=319;MainUiDrawSlot(chrome,bx,fy,U(btnW),U(32),registration,hover,-1,-1,UiText(UiId::MainUiCustomNext,L"下一页"));}
  }else{
-  for(int i=0;i<perPage&&g_mainUiHomeState.customPage*perPage+i<count;++i){const auto& b=g_mainUiAppliedLayout.slots[indices[g_mainUiHomeState.customPage*perPage+i]];
-   MainUiDrawSlot(b,x+U(18),y+U(53+i*(perPage==5?60:36)),U(b.action==910?(b.w<320?b.w:320):692),U(b.action==910?36:perPage==5?56:32),registration,hover,kMainUiCustomItemAction+i);}
   MainUiLayoutSlot back=MainUiLayoutBlank();back.id=318;back.font=0;
   MainUiDrawSlot(back,x+U(18),oy+U(514),U(316),U(32),registration,hover,-1,-1,UiText(UiId::MainUiCustomBack,L"返回上级"));
   if(pages>1){back.id=319;MainUiDrawSlot(back,x+U(380),oy+U(514),U(330),U(32),registration,hover,-1,-1,UiText(UiId::MainUiCustomNext,L"下一页"));}

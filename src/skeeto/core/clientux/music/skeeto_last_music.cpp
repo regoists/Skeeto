@@ -180,13 +180,11 @@ void LastMusicAdjustVolume(int delta) {
 	g_lastMusicVolume = ClampAdd(g_lastMusicVolume, delta, 0, 100);
 	AudioMixerPushConVars();
 	RequestDeferredSettingsSave(GetTickCount() + 400);
-	MenuMarkDirty();
 }
 void LastMusicAdjustSelected(int direction) {
 	if (g_lastMusicAdjustSel == 1) {
 		g_lastMusicHudScale = HudClampScale(g_lastMusicHudScale + direction * kHudScaleStep);
 		SaveSettings();
-		MenuMarkDirty();
 	} else if (g_lastMusicAdjustSel == 0)
 		LastMusicAdjustVolume(direction * g_lastMusicVolumeStep);
 }
@@ -376,7 +374,6 @@ void LastMusicPaintPump() {
 	const int state = SkeetoLastMusicState();
 	if (menu && state != stateBefore) {
 		stateBefore = state;
-		MenuMarkDirty();
 	}
 	// A handoff can arrive before or after the first partial roster.
 	// Infected bots also emit these events. Defer at most once per decision,

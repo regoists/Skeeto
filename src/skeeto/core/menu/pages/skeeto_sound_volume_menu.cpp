@@ -138,7 +138,6 @@ case SoundVolumeAuxAction::AdjustLastMusic:
 		LastMusicResetVolume();
 		SaveSettings();
 	} else { g_soundVolumeAuxSel = item->selectionIndex; g_soundVolumeMenuSel = -1; }
-	MenuMarkDirty();
 	return true;
 }
 return true;

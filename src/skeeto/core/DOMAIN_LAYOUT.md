@@ -43,17 +43,16 @@ New features may need a new domain or a different boundary. Keep code with the m
 
 ## HUD suites
 
-- `hud/suites/skeeto_hud_suites.h` is the host-facing lifecycle (`HudSuitesBegin`, `HudSuitesPaint`, `HudSuitesReset` and the takeover queries). `skeeto_hud_suite_ids.h` holds the persisted ids.
+- `hud/suites/skeeto_hud_suites.h` is the host-facing lifecycle (`HudSuitesBegin`, `HudSuitesPaint`, `HudSuitesReset` and the takeover queries). The append-only suite list supplies the persisted IDs, settings prefixes and definition dispatch.
 - `common/` owns everything that does not differ by suite: gating and frame state (`skeeto_suite_host.cpp`), data reads and the fixed paint order (`skeeto_suite_paint.cpp`), design-unit drawing (`skeeto_suite_canvas.*`), the atlas cache (`skeeto_suite_atlas.*`), shared mask painting (`skeeto_suite_glyphs.*`), reusable plate drawing primitives (`skeeto_suite_plates.h`) and layout widgets (`skeeto_suite_widgets.h`). It does not test for a particular suite.
 - Each suite directory owns its layout, palette, animation and artwork. It fills the `Suite` and `SuiteArt` descriptors declared in `common/`; suite-private atlas ids and per-frame layout state stay inside it.
 
 To add a suite:
 
-1. Append its id before `HudSuite::Count`.
-2. Add `hud/suites/<name>/` with `_suite.h`, `_layout.cpp` and `_art.cpp`, then add one case to `skeeto_hud_suite_registry.cpp`.
-3. Add its key to `kSuiteKeys` in `settings/skeeto_hud_gate_settings.cpp`.
-4. Add its menu entry: page ids, names, the tables and titles in `menu/pages/skeeto_custom_hud_hub_menu.h`, and one row per page in `menu/shell/skeeto_menu_routes.inl`. Regenerate with `tools/generate_menu_discovery.py`.
-5. Run `tools/generate_core_sources.py`, add it to the suite lists in `tools/tests/test_hud_suite_draws.py` and `test_hud_suites.py`, and accept the new cells with `--update`. Existing cells must not change.
+1. Append `SKEETO_HUD_SUITE(Example, example)` to `hud/suites/skeeto_hud_suite_list.inl`. Never reorder rows or rename stems. The row determines the ID and the `hud_example` settings prefix.
+2. Add `hud/suites/example/` with the suite header, layout and artwork. Implement `hud_suite::example_suite::Definition()` and run `python tools/generate_core_sources.py`.
+3. Add localized menu metadata in `kHudSuites` and the component rows, page IDs and routes. Page counts and the components link come from the row tables. Run `python tools/generate_menu_discovery.py`.
+4. Extend the independent fixtures in `tools/tests/test_hud_suite_draws.py`, `test_hud_suites.py` and `test_hud_settings_roundtrip.py`. Review the new draw cells before accepting them with `--update`. Existing cells must not change.
 
 ## Includes and build registration
 

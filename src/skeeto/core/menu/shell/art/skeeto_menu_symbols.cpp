@@ -3,15 +3,6 @@
 #include <initializer_list>
 
 namespace skmenuart {
-namespace {
-using namespace Gdiplus;
-
-enum SymbolId {
-    Vision=1, SearchLens, Hit, Reticle, Pulse, Globe, Layers, Layout, Script,
-    Boost, Landscape, Compass, Sweep, Sidearm, Mixer, Eye, Repair, Shield,
-    Chain, Server, Trophy, BrushTip, Document, About, Plugin, Generic
-};
-} // namespace
 
 // A single folded strip with opposite bevels. The notches in the two ends
 // remain open even when the mark is smaller than the source artwork.

@@ -11,7 +11,7 @@
 #endif
 #include <Windows.h>
 
-#include "clientux/system/skeeto_cfg_override_externs.h"
+#include "clientux/system/skeeto_cfg_override_impl.h"
 enum class ClientConvenienceMenuAction : unsigned char {
 	ToggleIdlePersonRestore,
 	OpenBotNames,

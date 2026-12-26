@@ -25,7 +25,7 @@ int g_menuContentBottom=200,g_menuFrameDesignH=300;
 static int choice;
 int MenuChoiceDigit(){return choice;}
 bool MenuSelectChoice(int digit){choice=digit;return true;}
-static int volumes[17]{},safe=63,last=64,saves=0,pushes=0,dirty=0,clamps=0;
+static int volumes[17]{},safe=63,last=64,saves=0,pushes=0,clamps=0;
 static int footers,rules,notes,tipDraws;
 static const char* cmd;
 
@@ -37,7 +37,7 @@ void CycleSoundVolStep(int dir){g_optClientSoundVolStep+=dir*4;}
 void ClientUxSettingsClampVolumes(){++clamps;}
 void AudioMixerPushConVars(){++pushes;}
 void SaveSettings(){++saves;}
-void MenuMarkDirty(){++dirty;}
+
 void Log(const char*,...){}
 void EngClientCmd(const char* text){cmd=text;}
 void SkeetoBackgroundSetVolume(int){}
@@ -112,7 +112,8 @@ int main(){
  assert(Contains(Draw(2)[5],L"100%"));
  assert(SoundVolumeMenuKey(6)&&g_soundVolumeAuxSel==3);
  assert(SoundVolumeMenuAdjust(1)&&last==74&&saves==7);
- assert(SoundVolumeMenuKey(6)&&last==100&&dirty==2);
+ assert(SoundVolumeMenuKey(6)&&last==100&&saves==8);
+ assert(Contains(Draw(2)[6],L"100%"));
  assert(SoundVolumeMenuKey(2)&&g_menuPage==kMenuPageDspLock&&g_menuSub==0);
  g_menuPage=kMenuPageSoundVolume;
  Draw(2);

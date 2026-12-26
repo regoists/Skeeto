@@ -28,7 +28,7 @@ assert movable - previewed == {
 assert previewed - movable == {"ClientDmgNum", "AmmoSegHud"}
 
 fixed_single = names(lambda r: r.rows != () and r.pages == "1")
-assert fixed_single == {"HudSuites", "Signal", "DeadPrint", "Orbit", "Koi"}, (
+assert not fixed_single, (
     "a row table must supply its own page count", fixed_single)
 
 declared = {table for route in routes.values() for table in route.rows}

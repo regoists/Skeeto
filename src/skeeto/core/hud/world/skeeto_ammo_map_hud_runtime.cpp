@@ -636,18 +636,21 @@ void UpgradeAmmoHudPaint() {
 		if (font) SurfTextAt(font, tx + (w - SurfTextWFont(font, label)) / 2,
 			y + (panelH - upgradeCountFont.linePx) / 2, ink, label);
 	};
-	auto upgrade = [&](skfinish::Mark mark, int size, COLORREF ink, const wchar_t* label) {
-		const bool isAmmo = mark != skfinish::Mark::LaserModule;
-		if (!skfinish::Icon(mark, left, y + (panelH - size) / 2, size, ink))
-			fallback(left, size, ink, label);
-		if (isAmmo && countW) {
+	if (laser) {
+		if (!skfinish::LaserSight(left, y, module))
+			fallback(left, module, RGB(255, 245, 230), L"LS");
+		left += module + gap;
+	}
+	auto ammo = [&](skfinish::Mark mark, COLORREF ink, const wchar_t* label) {
+		if (!skfinish::Icon(mark, left, y + (panelH - icon) / 2, icon, ink))
+			fallback(left, icon, ink, label);
+		if (countW) {
 			const int tx = left + icon + countGap;
 			if (!skfinish::Digits(tx, y + (panelH - countH) / 2, countH, RGB(255, 248, 227), countBuf))
 				fallback(tx, countW, ink, countBuf);
 		}
-		left += (isAmmo ? groupW : module) + gap;
+		left += groupW + gap;
 	};
-	if (laser) upgrade(skfinish::Mark::LaserModule, module, RGB(255, 245, 230), L"LS");
-	if (inc) upgrade(skfinish::Mark::Fire, icon, RGB(255, 135, 60), L"F");
-	if (exp) upgrade(skfinish::Mark::Burst, icon, RGB(255, 216, 89), L"HE");
+	if (inc) ammo(skfinish::Mark::Fire, RGB(255, 135, 60), L"F");
+	if (exp) ammo(skfinish::Mark::Burst, RGB(255, 216, 89), L"HE");
 }

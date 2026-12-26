@@ -34,11 +34,6 @@ RectPx Glyph(int i,int h) {
     return {1+(cell%8)*(Step(0,h)+1),1+(cell/8)*(h+1),Step(i,h),h};
 }
 RectPx Badge(Mark mark,int size) {
-    if (mark==Mark::LaserModule) {
-        if (size<=28) return {846,2,24,24};
-        if (size<=43) return {754,30,36,36};
-        return {934,316,64,64};
-    }
     const int i=static_cast<int>(mark);
     if (size<=15) return {2+i*16,2,14,14};
     if (size<=18) return {164+i*19,2,17,17};
@@ -196,41 +191,6 @@ void Symbol(Graphics& g,Mark mark) {
         g.FillPath(&ink,&star);
         area({{5,12},{23,23},{9,25}});
         area({{84,79},{104,99},{82,91}});
-        break;
-    }
-    case Mark::Laser:
-        // The pickup notice uses an open sight around a solid emitter.
-        pen.SetWidth(9.f);
-        for (int i=0;i<4;++i) {
-            g.DrawArc(&pen,19,19,74,74,17,56);
-            g.DrawLine(&pen,56,6,56,29);
-            g.TranslateTransform(56,56); g.RotateTransform(90); g.TranslateTransform(-56,-56);
-        }
-        g.FillEllipse(&ink,42,42,28,28);
-        break;
-    case Mark::LaserModule: {
-        // Underslung rail, knurled housing and a beam. A keyline preserves
-        // the thin beam and aperture on white concrete and snow.
-        GraphicsPath path;
-        Point body[]={{4,54},{14,45},{62,45},{68,51},{68,71},{60,76},{4,76}};
-        path.AddPolygon(body,int(_countof(body)));
-        Point rail[]={{4,27},{75,27},{68,38},{4,38}};
-        path.AddPolygon(rail,4);
-        for (int x:{12,25,38}) {
-            Point vent[]={{x+6,51},{x+12,51},{x+6,70},{x,70}};
-            path.AddPolygon(vent,4);
-        }
-        path.AddRectangle(Rect(73,49,7,22));
-        GraphicsPath beam(FillModeWinding);
-        beam.AddRectangle(Rect(80,57,22,7));
-        beam.AddEllipse(92,51,17,17);
-        Pen key(Color(232,12,8,14),6.f);
-        key.SetLineJoin(LineJoinRound);
-        g.DrawPath(&key,&beam);
-        g.DrawPath(&key,&path);
-        g.FillPath(&ink,&path);
-        SolidBrush laser(Color(255,255,47,61));
-        g.FillPath(&laser,&beam);
         break;
     }
     case Mark::Toss:
@@ -547,14 +507,6 @@ void DecorArt(Graphics& g) {
     Instruments(g);
     LastLifeArt(g);
     Ranges(g);
-    for (int size:{24,36,64}) {
-        const auto s=g.Save();
-        const auto tile=Badge(Mark::LaserModule,size);
-        g.TranslateTransform(REAL(tile.x),REAL(tile.y));
-        g.ScaleTransform(REAL(tile.w)/112,REAL(tile.h)/112);
-        Symbol(g,Mark::LaserModule);
-        g.Restore(s);
-    }
     for (int size:{14,17,20,24,28,32,38,52,100}) for (int i=0;i<=int(Mark::Streak);++i) {
         const auto s=g.Save();
         const auto tile=Badge(Mark(i),size);
@@ -564,6 +516,43 @@ void DecorArt(Graphics& g) {
         g.Restore(s);
     }
 }
+// A front view keeps the illuminated dot inside its housing, away from
+// the aim point. Draw at the requested pixel size, including the glass.
+void LaserArt(Graphics& g,int size) {
+    g.TranslateTransform(1.f,1.f);
+    g.ScaleTransform(size/112.f,size/112.f);
+    auto shape=[&](const Brush& brush,std::initializer_list<Point> vertices) {
+        g.FillPolygon(&brush,vertices.begin(),int(vertices.size()));
+    };
+    SolidBrush shell(Color(255,9,12,19)), ivory(Color(255,255,250,237));
+    shape(shell,{{4,70},{10,27},{28,8},{84,8},{102,27},{108,70},
+        {97,84},{100,89},{100,103},{12,103},{12,89},{15,84}});
+    LinearGradientBrush bevel(Point(0,15),Point(0,83),Color(255,255,255,246),Color(255,150,174,191));
+    shape(bevel,{{10,69},{16,29},{31,14},{81,14},{96,29},{102,69},{91,82},{21,82}});
+    shape(ivory,{{11,62},{16,29},{31,14},{81,14},{96,29},{101,62},
+        {88,48},{24,48}});
+    shape(shell,{{20,66},{25,33},{35,23},{77,23},{87,33},{92,66},{86,73},{26,73}});
+    LinearGradientBrush lens(Point(0,25),Point(0,73),Color(255,49,12,35),Color(255,147,16,41));
+    shape(lens,{{23,65},{29,35},{37,27},{75,27},{83,35},{89,65},{84,70},{28,70}});
+    SolidBrush glint(Color(92,255,183,169)), red(Color(255,255,34,55));
+    shape(glint,{{25,60},{29,35},{37,27},{58,27}});
+    if (size>=36) shape(glint,{{35,68},{76,28},{79,31},{42,68}});
+    GraphicsPath glow;
+    glow.AddEllipse(27,20,58,58);
+    PathGradientBrush halo(&glow);
+    halo.SetCenterColor(Color(255,255,15,35));
+    Color edge(0,255,0,34);
+    int count=1;
+    halo.SetSurroundColors(&edge,&count);
+    g.FillEllipse(&halo,27,20,58,58);
+    g.FillEllipse(&red,43,36,26,26);
+    shape(red,{{14,49},{56,45},{98,49},{56,53}});
+    g.FillEllipse(&ivory,49,42,14,14);
+    g.FillRectangle(&ivory,19,89,74,8);
+    g.FillRectangle(&shell,29,88,54,10);
+    g.FillRectangle(&red,35,89,42,8);
+}
+
 // Bake the dial and its moving pin at the destination size. Only the
 // pin's screen position changes while the clock runs.
 int Orbit(int size) { return (size+1)/3; }
@@ -722,6 +711,17 @@ bool Icon(Mark mark,int x,int y,int size,COLORREF ink,int alpha) {
 bool Emblem(Stamp kind,int x,int y,int size,COLORREF ink) {
     const int id=Texture();
     return id>=0 && Draw(id,StampTile(kind,size),x,y,size,size,ink,255);
+}
+bool LaserSight(int x,int y,int size) {
+    // The weapon and the chapter notice can be on screen at different scales.
+    // Retain both native rasters and keep each Surface ID at its original size.
+    struct Pair { Atlas slot[2]; int last=0; };
+    static Pair compact,large;
+    const int side=size<=62?64:256;
+    Pair& cache=side==64?compact:large;
+    if (cache.slot[cache.last].size!=size) cache.last^=1;
+    const int id=Prepare(cache.slot[cache.last],side,side,size,LaserArt);
+    return id>=0 && Draw(id,{1,1,size,size},x,y,size,size,RGB(255,255,255),255,side,side);
 }
 bool Stopwatch(int x,int y,int size,COLORREF ink,float angle) {
     static Atlas normal,large;

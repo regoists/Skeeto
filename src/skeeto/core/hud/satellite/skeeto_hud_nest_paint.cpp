@@ -235,6 +235,12 @@ void ItemHudPaint() {
 	}
 }
 
+static COLORREF DirectorIntensityColor(int iv) {
+	if (iv >= 85) return RGB(255, 72, 72);
+	if (iv >= 50) return RGB(255, 186, 64);
+	return RGB(80, 220, 120);
+}
+
 void DirectorHudPaint() {
 	const bool preview = HudMenuPage(17);
 	if (IdleSwapDeferEntityHud(preview)) return;
@@ -319,7 +325,7 @@ void DirectorHudPaint() {
 	}
 
 	// Each portrait and its VU meter share a baseline. Keep a full-height
-	// continuous reading; mark the same 50/85 thresholds as HudIntensityColor.
+	// continuous reading; mark the same 50/85 thresholds as DirectorIntensityColor.
 	const int deckX = x + (panelW - deckW) / 2;
 	for (int c = 0; c < n; ++c) {
 		const TeamHudSlot* sp = cols[c];
@@ -328,9 +334,7 @@ void DirectorHudPaint() {
 		const int fy = y + deckY + (c / columns) * rowPitch, baseline = fy + face;
 		const int fx = cx + (cellW - laneW) / 2;
 		const int bx = fx + face + inset;
-		int cr, cg, cb;
-		HudIntensityColor(iv, &cr, &cg, &cb);
-		const COLORREF ink = RGB(cr, cg, cb);
+		const COLORREF ink = DirectorIntensityColor(iv);
 		if (c % columns == 0) {
 			const int rowW = (std::min)(columns, n - c) * (cellW + gap) - gap;
 			skfinish::Ribbon(deckX, baseline, rowW, stripH, 154);
@@ -339,7 +343,7 @@ void DirectorHudPaint() {
 		SurfFill(bx, fy, bx + meter, baseline);
 		if (iv > 0) {
 			const int top = baseline - (std::max)(1, (iv * face + 50) / 100);
-			SurfColor(cr, cg, cb, 240);
+			SurfColor(GetRValue(ink), GetGValue(ink), GetBValue(ink), 240);
 			SurfFill(bx, top, bx + meter, baseline);
 			SurfColor(255, 255, 255, 159);
 			SurfFill(bx, top, bx + meter, top + 1);

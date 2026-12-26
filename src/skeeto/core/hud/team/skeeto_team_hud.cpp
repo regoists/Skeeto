@@ -761,6 +761,22 @@ void TeamHudDrawCornerTicks(int x, int y, int w, int h, COLORREF rgb, int a) {
 	SurfFill(x + w - t, y + h - len, x + w, y + h);
 }
 
+static unsigned long g_teamFont = 0;
+static int g_teamFontPx = 0;
+unsigned long g_teamFontSm = 0;
+static int g_teamFontSmPx = 0;
+static unsigned long g_teamFontLg = 0;
+static int g_teamFontLgPx = 0;
+unsigned long g_dirFont = 0;
+int g_dirFontPx = 0;
+
+void TeamHudInvalidateFonts() {
+	g_teamFont = 0;
+	g_teamFontSm = 0;
+	g_teamFontLg = 0;
+	g_dirFont = 0;
+}
+
 void TeamHudEnsureFonts() {
 	if (g_teamHudFont < kTeamHudFontMin) g_teamHudFont = kTeamHudFontMin;
 	if (g_teamHudFont > kTeamHudFontMax) g_teamHudFont = kTeamHudFontMax;

@@ -147,10 +147,9 @@ static void ViewModelEdited(skviewmodel::Pose& pose) {
     if (!g_vmDirty || g_vmSaveFailed) g_vmSaveAt = GetTickCount() + 750u;
     g_vmDirty = true; g_vmSaveFailed = false;
     g_vmStatus = g_vmWritable ? UiId::VmStatusEdited : UiId::VmStatusLoadError;
-    MenuMarkDirty();
 }
 static void ViewModelStepsChanged() {
-    RequestDeferredSettingsSave(GetTickCount() + 400u); MenuMarkDirty();
+    RequestDeferredSettingsSave(GetTickCount() + 400u);
 }
 bool ViewModelGlobalMirrorActive() {
     return !g_viewModelSettings.mirrorPerModel && g_viewModelSettings.mirrorEnabled;
@@ -217,7 +216,7 @@ void ViewModelMenuKey(int digit) {
         MenuSelectChoice(digit);
         return;
     }
-    MenuMarkDirty(); EngClientCmd("play buttons/button14");
+    EngClientCmd("play buttons/button14");
 }
 // Held edits use time, not a wait loop tied to FPS. At most one adjustment per
 // Paint, 12.5 repeats/s; leaving this page or releasing keys clears the repeat.
@@ -716,7 +715,6 @@ void ViewModelGamePump() {
             if (g_vmSaveFailed) g_vmDirty = true;
             g_vmStatus = result == ViewModelIoResult::SaveFailed ? UiId::VmStatusSaveError : g_vmDirty ? UiId::VmStatusEdited : UiId::VmStatusSaved;
         }
-        MenuMarkDirty();
     }
     if (!g_vmReady && !g_vmIoBusy) {
         g_vmIoBusy = true; g_vmStatus = UiId::VmStatusLoading;
@@ -757,7 +755,7 @@ void ViewModelGamePump() {
     for (int i = 0; i < 2; ++i) ViewModelBind(i, EntFromHandle(handles[i]));
     if (wanted && !g_vmHooked && !g_vmHookFailed && g_vmBindings[0].entity) {
         if (!ViewModelInstall(g_vmBindings[0].entity)) {
-            g_vmHookFailed = true; g_vmStatus = UiId::VmStatusHookError; MenuMarkDirty();
+            g_vmHookFailed = true; g_vmStatus = UiId::VmStatusHookError;
         }
     }
     ViewModelScaleFieldPump(wanted);

@@ -25,7 +25,6 @@ extern int g_offThrowCollisionGroup;
 extern int g_offAbsVelocity;
 extern std::atomic<DWORD> g_paintLastDtMs;
 
-void MenuMarkDirty();
 void SaveSettings();
 void MenuForceClose();
 void MenuToggle();

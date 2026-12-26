@@ -129,7 +129,7 @@ static void MainUiServicesCancelText(unsigned){}
 static unsigned MainUiServicesText(const wchar_t*,const char*){return 1;}
 static int openedFolders=0;
 static bool MainUiServicesOpen(int,const char*){++openedFolders;return true;}
-static void MenuMarkDirty(){}
+
 static int settingsSaves=0;
 static void EscUiScheduleSettingsSave(){++settingsSaves;}
 static bool g_optEscMenuUi=true;
@@ -144,6 +144,8 @@ static int extrasClosed=0;
 static void EscUiExtrasClose(){++extrasClosed;}
 
 '''
+    harness += section(editor, "struct EscUiAction {", "static bool EscUiHomeMatches(")
+    harness += function(editor, "static const wchar_t* EscUiLabel(") + "\n"
     harness += function(editor, "static int EscUiButtonState(") + "\n"
     harness += function(editor, "static void EscUiSelectOne(") + "\n"
     harness += function(editor, "static void EscUiRefreshMapWanted(") + "\n"
@@ -166,6 +168,31 @@ static void EscUiExtrasClose(){++extrasClosed;}
     harness += "static int shown_theme() {" + section(editor, "const int theme=", "const float scale=") + "return theme;}\n"
     harness += r'''
 static void check_editor(){
+    // These IDs are stored in player layouts. Native commands include both flyouts.
+    const char* expected[] = {
+        nullptr,"ReturnToGame","Audio","Video","KeyboardMouse",nullptr,nullptr,nullptr,
+        "GoIdle","InviteUI_Steam","BootPlayer","ChangeChapter","StatsAndAchievements","Addons",
+        nullptr,nullptr,nullptr,nullptr,nullptr,nullptr,
+        "ChangeDifficulty","ChangeScenario","RestartScenario","ReturnToLobby","ChangeAllTalk",
+        "FlmVoteFlyout",nullptr,nullptr,nullptr,nullptr,nullptr,nullptr,"FlmOptionsFlyout"
+    };
+    static_assert(_countof(expected)==skesc::kActionCount);
+    for(int lang=0;lang<2;++lang){
+        g_uiEnglish=lang!=0;
+        for(int i=0;i<skesc::kActionCount;++i){
+            const char* cmd=kEscUiActions[i].nativeCommand;
+            assert(expected[i] ? cmd&&!strcmp(cmd,expected[i]) : !cmd);
+            skesc::Item row{};row.action=i;
+            wchar_t out[128]{};
+            assert(*EscUiActionLabel(i));
+            const auto* caption=i==0?UiText(UiId::EscUiTitle,L"游戏菜单")
+                :EscUiActionLabel(i==skesc::kPinnedSlider?skesc::kSlider:i);
+            assert(!wcscmp(EscUiLabel(row,out),caption));
+            strcpy_s(row.zh,"custom");strcpy_s(row.en,"override");
+            assert(!wcscmp(EscUiLabel(row,out),lang?L"override":L"custom"));
+        }
+    }
+    g_uiEnglish=false;
     skesc::Item toggle{};toggle.action=skesc::kCommand;strcpy_s(toggle.parameter,"skeeto_hud_toggle");
     assert(EscUiButtonState(toggle)==0);g_optPauseSampling=true;assert(EscUiButtonState(toggle)==4);
     g_optHideAllCustomHud=true;assert(EscUiButtonState(toggle)==5);g_optPauseSampling=false;assert(EscUiButtonState(toggle)==1);

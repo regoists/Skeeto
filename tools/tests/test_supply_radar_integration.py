@@ -73,7 +73,6 @@ class SupplyRadarIntegration(unittest.TestCase):
         self.assertRegex(paint, r"skeeto_nav::Paint\([^;]+,\s*customHudVisible && g_optSupplyRadar\);")
 
     def test_menu_paging_and_root(self):
-        self.assertIn("static_assert(MenuRootPageCount() == 3", ROOT_MENU_HEADER)
         self.assertTrue(menu_routes.load()["kMenuPageSupplyRadar"].pages == "RadarMainMenuPageCount()")
         self.assertRegex(ROOT_MENU_HEADER, r"\{UiId::RadarRootEntry,[^\n]+MenuRootAction::OpenPage, kMenuPageSupplyRadar\}")
         self.assertIn("UiText(UiId::RadarFilterEntry,", RADAR_MENU_HEADER)
@@ -149,6 +148,11 @@ class SupplyRadarIntegration(unittest.TestCase):
             "static_assert(MenuRootItemsValid(), \"root menu\");",
             span(RADAR_MENU_HEADER, "enum class RadarMenuAction", "&kRadarMainMenuItems[index] : nullptr;\n}"),
         ])
+        # Grow the fixture by one page. Dispatch should follow each target after it moves.
+        declaration = "static constexpr MenuRootItem kMenuRootItems[] = {"
+        extra = "{UiId::RadarRootEntry, L\"test\", MenuRootAction::OpenPage, kMenuPageSupplyRadar},\n"
+        page_size = int(re.search(r"kMenuItemsPerPage = (\d+);", constants).group(1))
+        table_decls = table_decls.replace(declaration, declaration + "\n" + extra * page_size)
         root_input = "MenuShellRootKey(digit);"
         root_fn = block(ROOT_MENU, r"^bool MenuShellRootKey\(")
         ui_ids = sorted(set(re.findall(r"UiId::(\w+)", root_fn + table_decls)))
@@ -249,13 +253,24 @@ int main() {
     for(int label=35;label<=total;++label)settings[kRadarItemBase+label]=0;
     assert(RadarMenuItemCount(true)==0);
     assert(RadarMenuItemLabel(0,0,true)==-1);
-    // Check the navigation block across page boundaries even when a HUD
-    // entry is added before it. Two utility entries follow the changelog.
+    // Exercise key routing all the way through the extended last page.
+    for (int i=0; i<MenuRootItemCount(); ++i) {
+        g_menuPage=0; g_menuSub=i/kMenuRootItemsPerPage;
+        assert(g_menuSub<MenuRootPageCount());
+        const auto& item=kMenuRootItems[i];
+        if (item.action==MenuRootAction::OpenPage) {
+            HomeInput(i%kMenuRootItemsPerPage+1);
+            assert(g_menuPage==item.targetPage);
+        }
+    }
+    assert(!MenuRootItemAt(MenuRootPageCount(), 1));
     const int expected[]={kMenuPageFastLoad,kMenuPageBackgroundEngine,kMenuPageNavigation,kMenuPageSupplyRadar,
         kMenuPageViewModel,kMenuPageSoundVolume,kMenuPageCombatVisual,kMenuPageClientConvenience,kMenuPageCrashGuard,
         kMenuPageNecolaStartup,kMenuPageLocalListen,kMenuPageCareerArchive,kMenuPageMenuStyle};
     const int length=int(sizeof(expected)/sizeof(expected[0]));
-    const int changes=MenuRootItemCount()-3;
+    int changes=0;
+    while(changes<MenuRootItemCount()&&kMenuRootItems[changes].action!=MenuRootAction::OpenChangelog) ++changes;
+    assert(changes>=length&&changes<MenuRootItemCount());
     for(int i=0;i<=length;++i){
         const int index=changes-length+i;
         g_menuPage=0; g_menuSub=index/kMenuRootItemsPerPage;

@@ -1,5 +1,9 @@
 #pragma once
 
-// Persisted suite identity. Append new suites before Count; settings, menu and
-// the registry key off these values.
-enum class HudSuite { Off, Signal, DeadPrint, Orbit, Koi, Vesper, Soda, Relay, Count };
+enum class HudSuite {
+	Off,
+#define SKEETO_HUD_SUITE(id, stem) id,
+#include "hud/suites/skeeto_hud_suite_list.inl"
+#undef SKEETO_HUD_SUITE
+	Count
+};

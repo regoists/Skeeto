@@ -9,7 +9,6 @@
 int CmdArgC(const int* cmd);
 const char* CmdArg(const int* cmd, int i);
 void ConEcho(const char* s);
-void MenuMarkDirty();
 void ViewModelConsoleMirror(int* cmd);
 extern bool g_optClientHoldSemiFire;
 extern bool g_optClientHoldSemiAac;
@@ -22,7 +21,7 @@ void SkCmd_HoldSemi(int* cmd) {
 	}
 	if (!strcmp(arg,"0") || !strcmp(arg,"1")) {
 		g_optClientHoldSemiFire=arg[0]=='1';
-		RequestDeferredSettingsSave(GetTickCount()+400u); MenuMarkDirty();
+		RequestDeferredSettingsSave(GetTickCount()+400u);
 	}
 	char line[256];
 	snprintf(line,sizeof(line),"[Skeeto hold semi] enabled=%d aac=%d rate_step=%d press_ms=%u-%u release_ms=%u pulses=%u failures=%u",

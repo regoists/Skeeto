@@ -4,14 +4,14 @@
 
 bool CustomHudHubMenuKey(int digit) {
 	const auto page = HudSuiteLookup(g_menuPage);
-	if (page.items) {
+	if (page.count) {
 		if (digit == 0) {
 			MenuNavigate(page.parent);
 			EngClientCmd("play buttons/button11");
 		} else if (digit > 0 && digit <= kMenuItemsPerPage) {
 			const int index = g_menuSub * kMenuItemsPerPage + digit - 1;
 			if (index < 0 || index >= page.count) return true;
-			const auto& item = page.items[index];
+			const auto item = page.row(index);
 			if (item.targetPage >= 0) MenuNavigate(item.targetPage);
 			else {
 				if (item.part == kHudSuiteSiCount)
@@ -24,7 +24,6 @@ bool CustomHudHubMenuKey(int digit) {
 					HudSuiteMask(page.suite) ^= 1 << item.part;
 				SaveSettings();
 			}
-			MenuMarkDirty();
 			EngClientCmd("play buttons/button14");
 		}
 		return true;
@@ -36,7 +35,6 @@ bool CustomHudHubMenuKey(int digit) {
 		} else if (const auto* row = MenuRowAt(kHudSteamAvatarMenuItems, g_menuSub, digit)) {
 			*row->enabled = !*row->enabled;
 			SaveSettings();
-			MenuMarkDirty();
 			EngClientCmd("play buttons/button14");
 		}
 		return true;

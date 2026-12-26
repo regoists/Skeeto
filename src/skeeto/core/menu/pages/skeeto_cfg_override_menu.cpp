@@ -15,22 +15,21 @@ static bool CfgOverrideMenuKeyImpl(int digit, int dir) {
 	switch (item->action) {
 	case CfgOverrideMenuAction::ToggleEnabled:
 		g_optCfgOverride = !g_optCfgOverride;
-		if (!g_optCfgOverride && g_optCfgOverrideRestore) CfgOvMenuRestoreTouched();
-		else if (g_optCfgOverride) { CfgOvMenuLoadCurrent(); CfgOvMenuApply(false); }
+		if (!g_optCfgOverride && g_optCfgOverrideRestore) CfgOvRestoreTouched();
+		else if (g_optCfgOverride) { CfgOvLoadCurrent(); CfgOvApply(false); }
 		break;
 	case CfgOverrideMenuAction::CyclePreset:
 		if (!dir) return MenuSelectChoice(digit);
-		if (!CfgOvMenuCycle(dir, true)) { EngClientCmd("play buttons/button10"); return true; }
+		if (!CfgOvCycle(dir)) { EngClientCmd("play buttons/button10"); return true; }
 		break;
 	case CfgOverrideMenuAction::RescanPresets:
-		g_cfgOvNeedScan = true;
-		CfgOvMenuScanPresets();
-		CfgOvMenuLoadCurrent();
+		CfgOvScanPresets();
+		CfgOvLoadCurrent();
 		break;
 	case CfgOverrideMenuAction::ApplyNow:
 		if (!g_cfgOverridePreset[0]) { EngClientCmd("play buttons/button10"); return true; }
 		g_optCfgOverride = true;
-		CfgOvMenuApply(false);
+		CfgOvApply(false);
 		break;
 	case CfgOverrideMenuAction::ToggleRestore:
 		g_optCfgOverrideRestore = !g_optCfgOverrideRestore;
@@ -39,7 +38,6 @@ static bool CfgOverrideMenuKeyImpl(int digit, int dir) {
 		return false;
 	}
 	SaveSettings();
-	MenuMarkDirty();
 	EngClientCmd("play buttons/button14");
 	return true;
 }

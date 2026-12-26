@@ -1,16 +1,14 @@
 #include "ui_esc/skeeto_esc_type.h"
-#include "settings/skeeto_escmenu_settings.h"
+#include "ui_esc/art/skeeto_esc_atlas.h"
 #include "shared/skeeto_ui_text.h"
 #include "ui_esc/skeeto_escui_layout.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 
 namespace skesc {
 const wchar_t* ThemeLabel(int theme) {
-    const wchar_t* names[] = {UiText(UiId::EscUiClassic, L"经典"), L"AFTERMATH", L"SIGNAL", L"FROST"};
-    static_assert(_countof(names) == kEscUiThemeCount);
-    return names[theme];
+    const auto* style=art::Style(theme);
+    return style?style->label:UiText(UiId::EscUiClassic, L"经典");
 }
-
 
 bool Typography::Ensure(const Layout& layout,float canvas,float scale,bool& dirty) {
     if (SurfUiFontsHeld()) return false;

@@ -283,9 +283,7 @@ void ThrowNoticeHudPump() {
 		g_cfThrowEpoch = epoch;
 		g_cfThrowLocal = local;
 	}
-	const bool previousReady = g_cfThrowVoiceReady.exchange(voiceReady, std::memory_order_acq_rel);
-	if (previousReady != voiceReady && g_menuVisible && g_menuPage == kMenuPageHitFeedback)
-		MenuMarkDirty();
+	g_cfThrowVoiceReady.store(voiceReady, std::memory_order_release);
 	g_throwNoticeWanted.store(wanted, std::memory_order_release);
 	if (voiceReady && local > 0) {
 		void* pawn = nullptr;

@@ -142,7 +142,7 @@ static void SkeetoLastMusicSetActive(bool a){active=a;if(a)++starts;else publish
 static void SkeetoLastMusicResourcePump(bool a){++pumps;allow=a;}
 static int SkeetoLastMusicState(){return 1;}
 static unsigned SkeetoLastMusicStartedGeneration(){return active?publishedStart:0;}
-static void MenuMarkDirty(){}
+
 static bool LastMusicRoster(int* t,int* a,int* s,bool* sa,bool* ss){++rosters;*t=totalCount;*a=aliveCount;*s=upCount;*sa=selfPresent&&aliveCount>0;*ss=selfPresent&&upCount>0;return rosterValid;}
 '''
     source += block(music, r'^static bool LastMusicShouldPlay\(')

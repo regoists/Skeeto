@@ -1,9 +1,12 @@
 from __future__ import annotations
 
-import _fixture_paths
-from test_support.harness import block
-from test_support import menu_routes
+from pathlib import Path
 import re
+import tempfile
+
+import _fixture_paths
+from test_support.harness import block, compile_run
+from test_support import menu_routes
 from generate_menu_discovery import array_rows
 from skeeto_core_paths import CLIENT_RUNTIME, locate
 
@@ -80,9 +83,74 @@ assert "HudSuiteSiCountFlag(page.suite)" in key and "HudSuiteMissionFlag(page.su
 assert "kHudSuiteSiCount" in source and "kHudSuites" in source
 parts = source[source.index("kHudSuiteParts[]"):source.index("static_assert(_countof(kHudSuiteParts)")]
 assert 'L"在场特感数量"' in parts and 'L"地图和计时器"' in parts
-assert source.index("kSignalMenu[]") < source.index("kHudSuiteParts[]")
-assert 'L"在场特感数量"' not in source[source.index("kSignalMenu[]"):source.index("kHudSuiteParts[]")]
+suite_rows = array_rows(source, "kHudSuites")
+assert routes["kMenuPageHudSuites"].pages == "MenuRowPages(kHudSuites)"
+assert len({row[3] for row in suite_rows}) == len(suite_rows)
+for label, _, page, suite, menu, _ in suite_rows:
+    name = suite.removeprefix("HudSuite::")
+    assert (label, page) == (f"UiId::{name}Name", f"kMenuPage{name}")
+    assert routes[page].rows == (menu,) and routes[page].pages == f"MenuRowPages({menu})"
+    entries = array_rows(source, menu)
+    links = [(row[0], row[2]) for row in entries if row[2] != "-1"]
+    assert links == [(f"UiId::{name}Parts", page + "Parts")]
+    assert routes[page + "Parts"].rows == ("kHudSuiteParts",)
+    assert all(row[0] != "UiId::HudSuiteSiCount" for row in entries)
 assert "g_hudSuite = g_hudSuite == page.suite ? HudSuite::Off : page.suite;" in key
+
+# Stress the real painter, lookup and key path with the components link moved
+# beyond the first nine controls. Keep the catalog in this checkout untouched.
+suite_menu = source[source.index("struct HudSuiteMenuItem"):source.index("struct HudSteamAvatarMenuItem")]
+signal = array_rows(source, "kSignalMenu")
+link = next(row for row in signal if row[2] != "-1")
+controls = [row for row in signal if row != link]
+expanded = (controls * 9)[:9] + [link]
+a = suite_menu.index("{", suite_menu.index("kSignalMenu[]")) + 1
+b = suite_menu.index("};", a)
+suite_menu = suite_menu[:a] + ",\n".join("{" + ", ".join(row) + "}" for row in expanded) + suite_menu[b:]
+probe = r"""
+#include <cassert>
+#include <string>
+#include "menu/shell/skeeto_menu_page.h"
+#include "settings/skeeto_hud_gate_settings.h"
+const wchar_t* const g_uiEnglishText[int(UiId::Count)]{};
+HudSuite g_hudSuite = HudSuite::Off;
+HudSuiteOptions g_hudSuiteOptions[int(HudSuite::Count)];
+int g_menuPage = kMenuPageHudSuites, g_menuSub, saves;
+void MenuNavigate(int page) { g_menuPage = page; g_menuSub = 0; }
+void SaveSettings() { ++saves; }
+
+void EngClientCmd(const char*) {}
+int MenuDesignLineH() { return 20; }
+int MenuHintGap() { return 2; }
+int SurfWrapDesign(int y, COLORREF, const wchar_t*, int) { return y; }
+""" + suite_menu + key[key.index("bool CustomHudHubMenuKey("):key.index("if (g_menuPage == kMenuPageHudSteamAvatars)")] + r"""
+    return false;
+}
+int main() {
+    static_assert(MenuRowPages(kSignalMenu) == 2);
+    int i = 0;
+    while (i < int(_countof(kHudSuites)) && kHudSuites[i].suite != HudSuite::Signal) ++i;
+    assert(i < int(_countof(kHudSuites)));
+    g_menuSub = i / kMenuItemsPerPage;
+    assert(CustomHudHubMenuKey(MenuRowDigit(i)) && g_menuPage == kMenuPageSignal);
+    g_menuSub = 1;
+    std::wstring title, first;
+    auto line = [&](int y, COLORREF, const wchar_t* s) { if (y == 10) title = s; if (y == 48) first = s; };
+    auto paint = [&] { HudSuiteMenuPaint(line, []{}, []{}, 0, 0, 0, MenuOnOff, MenuToggleRgb); };
+    paint();
+    assert(title == L"SIGNAL HUD套件 (2/2)" && first.find(L"[1] SIGNAL 组件") == 0);
+    assert(CustomHudHubMenuKey(1) && g_menuPage == kMenuPageSignalParts);
+    g_menuSub = 1;
+    paint();
+    assert(title == L"SIGNAL 组件 (2/2)" && first.find(L"[1] 在场特感数量") == 0);
+    assert(CustomHudHubMenuKey(1) && saves == 1 && !HudSuiteSiCountFlag(HudSuite::Signal));
+    assert(HudSuiteSiCountFlag(HudSuite::Relay));
+    assert(CustomHudHubMenuKey(0) && g_menuPage == kMenuPageSignal);
+}
+"""
+with tempfile.TemporaryDirectory(prefix="skeeto-suite-menu-") as temp:
+    compile_run(probe, Path(temp))
+
 steam_rows = array_rows(source, "kHudSteamAvatarMenuItems")
 assert [row[2] for row in steam_rows] == ["&g_optHudSteamAvatars", "&g_optStockHudSteamAvatars"]
 assert "g_menuPage == kMenuPageHudSteamAvatars" in key

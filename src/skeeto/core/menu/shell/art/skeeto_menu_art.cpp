@@ -106,7 +106,9 @@ void Band(Graphics& g,Tile t) {
     } else g.FillRectangle(&edge,0,footer?0:t.h-1,t.w,1);
 }
 
-void Dusk(Graphics& g,Tile t) {
+} // namespace
+
+void DuskTheme(Gdiplus::Graphics& g,Tile t) {
     if (t.y==skyline.y) Masthead(g);
     else if (t.y!=grain.y) Band(g,t);
     else {
@@ -120,12 +122,7 @@ void Dusk(Graphics& g,Tile t) {
     }
 }
 
-constexpr Theme themes[]={
-    {Dusk,RGB(13,23,30),RGB(109,235,211),RGB(255,195,100),RGB(248,246,233),RGB(156,186,199)},
-    {Sonar,RGB(12,19,39),RGB(111,217,255),RGB(192,170,255),RGB(229,242,255),RGB(154,181,222)},
-    {Redline,RGB(27,23,23),RGB(255,171,118),RGB(255,209,116),RGB(255,239,213),RGB(206,182,160)}
-};
-
+namespace {
 bool Bake(BYTE* data,const Theme& theme) {
     XhairGdiplusInit();
     XhairGdiBorrow borrow;
@@ -159,7 +156,7 @@ bool Bake(BYTE* data,const Theme& theme) {
     });
     tile(wordmark,[&]{ Wordmark(g); });
     tile(logo,[&]{ Monogram(g,theme); });
-    for (int i=1;i<=26;++i) tile(Icon(i),[&]{ Symbol(g,i); });
+    for (int i=Vision;i<=Generic;++i) tile(Icon(i),[&]{ Symbol(g,i); });
     for (int i=0;i<=9;++i) tile(Number(i),[&]{ Numeral(g,i); });
     for (Tile t:{cap,keyWide}) tile(t,[&]{ Key(g,t.w); });
     Pen pen(Color::White,2.f);
@@ -198,14 +195,14 @@ bool Upload(int id,BYTE* bytes) {
 } // namespace
 
 const Theme* Acquire(int selection,float scale,int& id) {
-    if (selection<=0 || selection>int(_countof(themes)) || !g_surf || SurfUiFontsHeld()) return nullptr;
+    if (selection<=0 || selection>lastTheme || !g_surf || SurfUiFontsHeld()) return nullptr;
     // A single Surface ID across all styles and menu sizes. Paint only replaces
     // the image on theme, scale or font/resource epoch changes.
     static void* surface=nullptr;
     static int epoch=-1,texture=-1,last=0;
     static bool ready=false;
     const int current=SurfUiFontEpoch();
-    const Theme& theme=themes[selection-1];
+    const Theme& theme=themes[selection];
     if (surface!=g_surf || epoch!=current || last!=selection || bakedScale!=scale) {
         bakedScale=scale;
         if (surface!=g_surf) texture=-1;

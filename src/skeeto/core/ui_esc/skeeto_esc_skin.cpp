@@ -71,14 +71,14 @@ int Mark(const Layout& l,int index) {
         if (kind==kSlider) return kSlider;
     }
     if (b.action==kServerInfo) {
-        if (!strcmp(b.parameter,"ping")) return 33;
-        if (!strcmp(b.parameter,"players")) return 34;
-        if (!strcmp(b.parameter,"address")) return 35;
+        if (!strcmp(b.parameter,"ping")) return art::IconPing;
+        if (!strcmp(b.parameter,"players")) return art::IconPlayers;
+        if (!strcmp(b.parameter,"address")) return art::IconAddress;
     }
     if (IsSlider(b.action)) {
-        if (!strncmp(b.parameter,"snd_musicvolume ",16)) return 36;
-        if (!strncmp(b.parameter,"sensitivity ",12)) return 37;
-        if (!strncmp(b.parameter,"volume ",7)) return 42;
+        if (!strncmp(b.parameter,"snd_musicvolume ",16)) return art::IconMusic;
+        if (!strncmp(b.parameter,"sensitivity ",12)) return art::IconSensitivity;
+        if (!strncmp(b.parameter,"volume ",7)) return art::IconVolume;
     }
     return b.action;
 }
@@ -161,7 +161,7 @@ bool ResumeFits(const Layout& layout) {
     for (int i=0;i<layout.count;++i) {
         const Item& b=layout.items[i];
         if (b.parent>=0) continue;
-        if (b.action==1) return false;
+        if (b.action==kResume) return false;
         if (b.visible && b.x<resumeBox.x+resumeBox.w && b.x+b.w>resumeBox.x &&
             b.y<resumeBox.y+resumeBox.h && b.y+b.h>resumeBox.y) return false;
     }
@@ -219,7 +219,7 @@ Label DrawItem(const Layout& l,int index,Box rect,int fontPx,COLORREF color,COLO
     const auto& a=*ui.atlas;
     const auto& style=*a.theme;
     const bool mission=b.action==kMapInfo;
-    const bool danger=b.action==6 || b.action==kQuit;
+    const bool danger=b.action==kDisconnect || b.action==kQuit;
     const bool quiet=muted||!b.visible;
     const bool active=selected&&!quiet&&!ui.editing;
     const bool bright=active&&!slider&&!info;
@@ -268,7 +268,7 @@ Label DrawItem(const Layout& l,int index,Box rect,int fontPx,COLORREF color,COLO
     }
     if (IsMenu(b.action) && w>=ui.px(84)) {
         const int d=ui.px(20);
-        Blit(a.icons[39],{x+w-ui.px(44)+int(active*ui.hover*ui.px(4)),y+(h-d)/2,d,d},icon,alpha);
+        Blit(a.icons[art::IconNext],{x+w-ui.px(44)+int(active*ui.hover*ui.px(4)),y+(h-d)/2,d,d},icon,alpha);
     }
     const int right=ui.px(slider?96:IsMenu(b.action)&&w>=ui.px(84)?52:mission&&showIcon?42:b.action==kClock?14:20);
     if (!showIcon&&!slider) left=std::min(left,w/6);
@@ -314,7 +314,8 @@ Label Button(Box box,int id,bool selected,bool pressed,int fontPx,COLORREF color
     const auto& a=*ui.atlas;
     const auto& style=*a.theme;
     const bool resume=id==901;
-    const int key=id==900?38:resume?1:id==903?41:id==902||id==904?40:id==905?39:0;
+    const int key=id==900?art::IconEdit:resume?kResume:id==903?art::IconHome:
+        id==902||id==904?art::IconBack:id==905?art::IconNext:0;
     const bool bright=selected||resume;
     Plate(bright?Part::Hover:Part::Row,box,pressed?RGB(217,220,226):white);
     if (selected&&!pressed) Glint(box);
@@ -322,7 +323,7 @@ Label Button(Box box,int id,bool selected,bool pressed,int fontPx,COLORREF color
     const int left=ui.px(key?resume?133:50:20),d=ui.px(22);
     if (resume&&selected) {
         const int size=ui.px(19);
-        Blit(a.icons[1],{x+ui.px(32)+int(ui.hover*ui.px(6)),y+(h-size)/2,size,size},ink);
+        Blit(a.icons[kResume],{x+ui.px(32)+int(ui.hover*ui.px(6)),y+(h-size)/2,size,size},ink);
     }
     if (resume) Blit(a.key,{x+left-ui.px(62),y-ui.px(13)+h/2,ui.px(48),ui.px(26)},ink);
     else if (key) Blit(a.icons[key],{x+left-ui.px(32),y+(h-d)/2,d,d},bright?ink:style.accent);

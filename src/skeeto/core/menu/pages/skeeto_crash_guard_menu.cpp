@@ -120,7 +120,6 @@ bool CrashGuardHubMenuKey(int digit) {
 			CacheOffloadHudInvalidateFont();
 			RequestDeferredSettingsSave(GetTickCount() + 400u);
 		}
-		MenuMarkDirty();
 		EngClientCmd("play buttons/button14");
 		return true;
 	}
@@ -157,7 +156,6 @@ bool CrashGuardHubMenuAdjust(int dir) {
 			if (choices[i] == selected) current = i;
 		selected = choices[(current + dir + 4) % 4];
 		RequestDeferredSettingsSave(GetTickCount() + 400u);
-		MenuMarkDirty();
 		EngClientCmd("play buttons/button14");
 		return true;
 	}

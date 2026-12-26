@@ -39,6 +39,5 @@ bool LastMusicMenuKey(int digit) {
 	default: break;
 	}
 	if (LastMusicApplyMenuAction(item->action)) SaveSettings();
-	MenuMarkDirty();
 	return true;
 }

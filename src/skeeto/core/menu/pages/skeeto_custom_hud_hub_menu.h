@@ -109,11 +109,6 @@ static constexpr int CustomHudMenuPageCount() {
 }
 static_assert(CustomHudMenuItemCount() > 4, "custom HUD hub keeps its control rows");
 
-// Numbered page order and keyboard destination share these entries. The text
-// resources retain their existing numeric prefix; MenuRenumberItem replaces it
-// from the current slot so moving an entry does not leave a stale number behind.
-
-
 struct HudSuiteMenuItem {
 	UiId id;
 	const wchar_t* text;
@@ -122,15 +117,6 @@ struct HudSuiteMenuItem {
 };
 static constexpr int kHudSuiteSiCount = -2;
 static constexpr int kHudSuiteMission = -3;
-static constexpr HudSuiteMenuItem kHudSuites[] = {
-	{UiId::SignalName, L"SIGNAL HUD套件", kMenuPageSignal, -1},
-	{UiId::DeadPrintName, L"DEAD PRINT HUD套件", kMenuPageDeadPrint, -1},
-	{UiId::OrbitName, L"ORBIT HUD套件", kMenuPageOrbit, -1},
-	{UiId::KoiName, L"KOI HUD套件", kMenuPageKoi, -1},
-	{UiId::VesperName, L"VESPER HUD套件", kMenuPageVesper, -1},
-	{UiId::SodaName, L"SODA HUD套件", kMenuPageSoda, -1},
-	{UiId::RelayName, L"RELAY HUD套件", kMenuPageRelay, -1},
-};
 static constexpr HudSuiteMenuItem kOrbitMenu[] = {
 	{UiId::OrbitMaster, L"启用 ORBIT", -1, -1},
 	{UiId::OrbitParts, L"ORBIT 组件", kMenuPageOrbitParts, -1},
@@ -180,42 +166,77 @@ static constexpr HudSuiteMenuItem kHudSuiteParts[] = {
 	{UiId::HudSuiteMission, L"地图和计时器", -1, kHudSuiteMission},
 };
 static_assert(_countof(kHudSuiteParts) == HudPartSelfOnly + 2);
-struct HudSuiteMenuSpec {
-	int page, parts;
-	HudSuite suite;
+// Resolve the component link at compile time. Its position may change when
+// a suite's own rows are reordered; it is the only submenu on that page.
+struct HudSuiteRows {
 	const HudSuiteMenuItem* items;
 	int count;
-	UiId description;
-	const wchar_t* hint;
+	const HudSuiteMenuItem* parts = nullptr;
+
+	template <size_t N>
+	constexpr HudSuiteRows(const HudSuiteMenuItem (&rows)[N]) : items(rows), count(int(N)) {
+		for (const auto& row : rows) {
+			if (row.targetPage < 0) continue;
+			if (parts) { parts = nullptr; break; }
+			parts = &row;
+		}
+	}
 };
-static constexpr HudSuiteMenuSpec kSuiteMenus[] = {
-	{kMenuPageSignal, kMenuPageSignalParts, HudSuite::Signal, kSignalMenu, _countof(kSignalMenu),
-		UiId::SignalDesc, L"    生还者视角下接管血条、武器栏、关卡、计时、速度、特感计数和击杀广播。关闭后恢复原设置。"},
-	{kMenuPageDeadPrint, kMenuPageDeadPrintParts, HudSuite::DeadPrint, kDeadPrintMenu, _countof(kDeadPrintMenu),
-		UiId::DeadPrintDesc, L"    末日铅印：上方横排队友，下方蛾纹两侧显示血量与弹药，右下角为装备手牌。套件互斥，分别保存组件设置。"},
-	{kMenuPageOrbit, kMenuPageOrbitParts, HudSuite::Orbit, kOrbitMenu, _countof(kOrbitMenu),
-		UiId::OrbitDesc, L"    轨道：顶部生命弧，左下弹药仪表，右侧队伍。套件互斥，分别保存组件设置。"},
-	{kMenuPageKoi, kMenuPageKoiParts, HudSuite::Koi, kKoiMenu, _countof(kKoiMenu),
-		UiId::KoiDesc, L"    锦鲤：左上水纹显示血量，右侧朱红签标记装备，队友在底部横排。套件互斥，分别保存组件设置。"},
-	{kMenuPageVesper, kMenuPageVesperParts, HudSuite::Vesper, kVesperMenu, _countof(kVesperMenu),
-		UiId::VesperDesc, L"    暮星：月轮两翼显示生命，左侧为队伍，右下方为武器与装备。"},
-	{kMenuPageSoda, kMenuPageSodaParts, HudSuite::Soda, kSodaMenu, _countof(kSodaMenu),
-		UiId::SodaDesc, L"    汽水：左上角猫咪与心形血条显示个人状态，队友并排显示在左下方。"},
-	{kMenuPageRelay, kMenuPageRelayParts, HudSuite::Relay, kRelayMenu, _countof(kRelayMenu),
-		UiId::RelayDesc, L"    中继站：底部仪表台集中显示生命、弹药与装备，队伍位于左上角。"},
+struct HudSuiteMenuSpec {
+	UiId id;
+	const wchar_t* text;
+	int targetPage;
+	HudSuite suite;
+	HudSuiteRows rows;
+	UiTextEntry description;
 };
-static_assert(_countof(kSuiteMenus) == _countof(kHudSuites));
+static constexpr HudSuiteMenuSpec kHudSuites[] = {
+	{UiId::SignalName, L"SIGNAL HUD套件", kMenuPageSignal, HudSuite::Signal, kSignalMenu,
+		{UiId::SignalDesc, L"    生还者视角下接管血条、武器栏、关卡、计时、速度、特感计数和击杀广播。关闭后恢复原设置。"}},
+	{UiId::DeadPrintName, L"DEAD PRINT HUD套件", kMenuPageDeadPrint, HudSuite::DeadPrint, kDeadPrintMenu,
+		{UiId::DeadPrintDesc, L"    末日铅印：上方横排队友，下方蛾纹两侧显示血量与弹药，右下角为装备手牌。套件互斥，分别保存组件设置。"}},
+	{UiId::OrbitName, L"ORBIT HUD套件", kMenuPageOrbit, HudSuite::Orbit, kOrbitMenu,
+		{UiId::OrbitDesc, L"    轨道：顶部生命弧，左下弹药仪表，右侧队伍。套件互斥，分别保存组件设置。"}},
+	{UiId::KoiName, L"KOI HUD套件", kMenuPageKoi, HudSuite::Koi, kKoiMenu,
+		{UiId::KoiDesc, L"    锦鲤：左上水纹显示血量，右侧朱红签标记装备，队友在底部横排。套件互斥，分别保存组件设置。"}},
+	{UiId::VesperName, L"VESPER HUD套件", kMenuPageVesper, HudSuite::Vesper, kVesperMenu,
+		{UiId::VesperDesc, L"    暮星：月轮两翼显示生命，左侧为队伍，右下方为武器与装备。"}},
+	{UiId::SodaName, L"SODA HUD套件", kMenuPageSoda, HudSuite::Soda, kSodaMenu,
+		{UiId::SodaDesc, L"    汽水：左上角猫咪与心形血条显示个人状态，队友并排显示在左下方。"}},
+	{UiId::RelayName, L"RELAY HUD套件", kMenuPageRelay, HudSuite::Relay, kRelayMenu,
+		{UiId::RelayDesc, L"    中继站：底部仪表台集中显示生命、弹药与装备，队伍位于左上角。"}},
+};
+static_assert(_countof(kHudSuites) == int(HudSuite::Count)-1);
+static_assert([] {
+	bool seen[int(HudSuite::Count)]{};
+	for (const auto& menu : kHudSuites) {
+		if (!menu.rows.parts || menu.suite == HudSuite::Off || seen[int(menu.suite)]) return false;
+		seen[int(menu.suite)] = true;
+	}
+	return true;
+}(), "Each suite needs one menu and one components link");
+
 struct HudSuitePage {
 	const HudSuiteMenuItem* items;
 	int count, parent;
-	HudSuite suite = HudSuite::Off;
-	const HudSuiteMenuSpec* spec = nullptr;
+	HudSuite suite;
+	UiTextEntry title, description;
+
+	constexpr HudSuiteMenuItem row(int index) const {
+		if (items) return items[index];
+		const auto& entry = kHudSuites[index];
+		return {entry.id,entry.text,entry.targetPage,-1};
+	}
 };
-inline HudSuitePage HudSuiteLookup(int page) {
-	if (page == kMenuPageHudSuites) return {kHudSuites,_countof(kHudSuites),kMenuPageRoot};
-	for (const auto& m : kSuiteMenus) {
-		if (page == m.page) return {m.items,m.count,kMenuPageHudSuites,m.suite,&m};
-		if (page == m.parts) return {kHudSuiteParts,_countof(kHudSuiteParts),m.page,m.suite,&m};
+inline constexpr HudSuitePage HudSuiteLookup(int page) {
+	if (page == kMenuPageHudSuites)
+		return {nullptr,_countof(kHudSuites),kMenuPageRoot,HudSuite::Off,{UiId::HudSuitesTitle,L"HUD套件"},{}};
+	for (const auto& m : kHudSuites) {
+		if (page == m.targetPage)
+			return {m.rows.items,m.rows.count,kMenuPageHudSuites,m.suite,{m.id,m.text},m.description};
+		const auto& parts = *m.rows.parts;
+		if (page == parts.targetPage)
+			return {kHudSuiteParts,_countof(kHudSuiteParts),m.targetPage,m.suite,{parts.id,parts.text},{}};
 	}
 	return {};
 }
@@ -224,14 +245,7 @@ void HudSuiteMenuPaint(Line line, Rule rule, Footer footerNav, COLORREF title, C
 	COLORREF muted, OnOff onoff, Col col) {
 	const auto page = HudSuiteLookup(g_menuPage);
 	const int pages = MenuRowPagesFor(page.count);
-	const wchar_t* heading = UiText(UiId::HudSuitesTitle,L"HUD套件");
-	if (page.spec) {
-		const bool parts = page.items == kHudSuiteParts;
-		const auto* rows = parts ? page.spec->items : kHudSuites;
-		const int count = parts ? page.spec->count : _countof(kHudSuites);
-		for (int i=0; i<count; ++i)
-			if (rows[i].targetPage == g_menuPage) heading = UiText(rows[i].id,rows[i].text);
-	}
+	const wchar_t* heading = UiText(page.title.id,page.title.chinese);
 	wchar_t titleBuf[96]{};
 	if (pages > 1) swprintf_s(titleBuf, L"%s (%d/%d)", heading, g_menuSub + 1, pages);
 	line(10,title,pages > 1 ? titleBuf : heading);
@@ -240,10 +254,10 @@ void HudSuiteMenuPaint(Line line, Rule rule, Footer footerNav, COLORREF title, C
 	const int start = g_menuSub * kMenuItemsPerPage;
 	const int end = (start + kMenuItemsPerPage < page.count) ? start + kMenuItemsPerPage : page.count;
 	for (int i=start; i<end; ++i) {
-		const auto& item = page.items[i];
+		const auto item = page.row(i);
 		wchar_t buf[128]{};
 		const auto name = UiText(item.id,item.text);
-		const int digit = i - start + 1;
+		const int digit = MenuRowDigit(i);
 		if (item.targetPage >= 0) {
 			swprintf_s(buf,UiText(UiId::MenuEnterSettingsFmt,L"[%d] %s 【进入设置】"),digit,name);
 			line(y,text,buf);
@@ -257,8 +271,8 @@ void HudSuiteMenuPaint(Line line, Rule rule, Footer footerNav, COLORREF title, C
 		}
 		y += MenuDesignLineH();
 	}
-	if (page.spec && g_menuPage == page.spec->page)
-		SurfWrapDesign(y,muted,UiText(page.spec->description,page.spec->hint),MenuHintGap());
+	if (page.description.chinese)
+		SurfWrapDesign(y,muted,UiText(page.description.id,page.description.chinese),MenuHintGap());
 	if (page.items == kHudSuiteParts && g_menuSub == 0)
 		SurfWrapDesign(y,muted,UiText(UiId::HudSuitePartsHint,L"    右上角击杀列表和底部个人击杀广播可分别开关。"),MenuHintGap());
 	footerNav();

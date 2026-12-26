@@ -45,7 +45,7 @@ bool SurfTryTextureSize(int id, int* w, int* h) {
 }
 static bool checkNative;
 static int edgeSamples;
-static int left, top, rightEdge, bottom;
+static int left, top, rightEdge, bottom, lastTexture;
 void SurfDrawArc(int,int,int,float,float,int,int,int,int,int) { assert(false); }
 void SurfColor(int, int, int, int) {}
 void SurfOutline(int x,int y,int r,int b) { assert(x<r && y<b); }
@@ -74,6 +74,7 @@ bool SurfDrawTexturedUv(int x, int y, int r, int b, int id, float u, float v, fl
             samples += rgba[(j*widthPx+i)*4+3] >= 64;
     assert(samples > 0);
     left = x; top = y; rightEdge = r; bottom = b;
+    lastTexture = id;
     lastWidth = r - x;
     ++draws;
     return true;
@@ -104,7 +105,7 @@ int main() {
         const int count=uploads;
         assert(Digits(0,0,size,0,L"0123456789:.-+/% ") && uploads==count);
         checkNative=false;
-        for (int i = 0; i <= int(Mark::LaserModule); ++i)
+        for (int i = 0; i <= int(Mark::Streak); ++i)
             assert(Icon(Mark(i),0,0,size,0));
     }
     // The zero's middle row crosses two solid stems. Exact-size UVs
@@ -210,6 +211,31 @@ int main() {
     const int before=uploads;
     assert(!Stopwatch(0,0,52,0,0.f) && !Stopwatch(0,0,52,0,1.f));
     assert(uploads==before+1);
+    failed=false;
+    ++epoch;
+    const int laserIds=allocations;
+    for (int size : {24,36,38,48,62,63,72,144,152}) {
+        const int start=draws;
+        assert(LaserSight(2,3,size) && draws==start+1);
+        assert(left==2 && top==3 && rightEdge==2+size && bottom==3+size);
+        // Inspect the uploaded RGBA, not just the calls. The bright emitter
+        // needs a red surround even after converting the GDI+ channel order.
+        const auto& lens=images[lastTexture];
+        const auto* dot=lens.rgba.data()+4*((1+size*49/112)*lens.w+1+size/2);
+        assert(dot[0]>225 && dot[1]>180 && dot[3]>230);
+        const auto* red=dot+4*((size+5)/11);
+        assert(red[0]>190 && red[0]>red[2]+100 && red[3]>230);
+    }
+    assert(allocations==laserIds+4);
+    // The chapter notice and equipped sight share art but have separate sizes.
+    assert(LaserSight(0,0,36) && LaserSight(0,0,38));
+    const int ready=uploads;
+    for (int frame=0; frame<20; ++frame)
+        assert(LaserSight(0,0,36) && LaserSight(0,0,38));
+    assert(uploads==ready);
+    ++epoch;
+    failed=true;
+    assert(!LaserSight(0,0,36) && !LaserSight(0,0,36) && uploads==ready+1);
     Gdiplus::GdiplusShutdown(token);
 }
 '''

@@ -159,7 +159,7 @@ void SafeMusicPaintPump(bool menu, const char* gameDirectory, const std::atomic_
 			g_safeMusicRandom, g_safeMusicSelected);
 	}
 	SkeetoSafeMusicResourcePump(!g_paintLoading.load(std::memory_order_relaxed));
-	if (menu && SkeetoSafeMusicGetCatalog(&g_safeMusicCatalog)) MenuMarkDirty();
+	if (menu) SkeetoSafeMusicGetCatalog(&g_safeMusicCatalog);
 	// Event is only a fallback: do not replace stock music when the existing ABI hook failed.
 	if (g_safeMusicEventPending.exchange(false, std::memory_order_acq_rel)
 		&& soundHookInstalled.load(std::memory_order_acquire)) SafeMusicRequestChapter();
@@ -173,7 +173,6 @@ void SafeMusicAdjustVolume(int delta) {
 	g_safeMusicVolume = ClampAdd(g_safeMusicVolume, delta, 0, 100);
 	AudioMixerPushConVars();
 	RequestDeferredSettingsSave(GetTickCount() + 400);
-	MenuMarkDirty();
 }
 
 bool SafeMusicHookWanted() {

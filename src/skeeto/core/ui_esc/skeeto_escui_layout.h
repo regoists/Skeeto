@@ -1,4 +1,5 @@
 #pragma once
+#include "ui_esc/skeeto_escui_actions.h"
 #include <algorithm>
 #include <cstddef>
 #include <cstdio>
@@ -11,10 +12,8 @@
 // Independent bounded document. Children use the flyout content rectangle;
 // parent indices are remapped by every operation that changes array order.
 namespace skesc {
-constexpr int kMaxItems=128,kLabelBytes=128,kParamBytes=192,kActionCount=33,kFileBytes=131072,kPageItems=8,kDepth=8;
+constexpr int kMaxItems=128,kLabelBytes=128,kParamBytes=192,kFileBytes=131072,kPageItems=8,kDepth=8;
 constexpr int kFlyoutLeft=416,kFlyoutTop=160,kFlyoutRight=1888,kFlyoutBottom=936;
-constexpr int kCommand=14,kSlider=15,kFlyout=16,kPinnedSlider=17,kVote=18,kQuit=19,kDifficulty=20,kScenario=21,kRestart=22,kLobby=23,kAllTalk=24,kNativeVote=25,kServerInfo=26,kCvarPresets=27,kBattleReport=28;
-constexpr int kMapInfo=29,kClock=30,kRoundTimer=31,kNativeOptions=32;
 inline const char* ComponentOptions(int action){
     switch(action){case kServerInfo:return "all server map ping players address";case kMapInfo:return "all campaign chapter code";case kClock:return "time date full";case kRoundTimer:return "hms seconds";default:return nullptr;}
 }
@@ -147,21 +146,21 @@ inline Layout Defaults(){
     const char* fieldZh[]={u8"服务器名称",u8"服务器延迟",u8"服务器人数",u8"连接地址"};
     const char* fieldEn[]={"Server name","Server ping","Player count","Connection address"};
     for(int i=0;i<4;++i){int at=add(kServerInfo,fx[i],88,fw[i],56,fieldZh[i],fieldEn[i],fields[i]);l.items[at].color=6;}
-    const int team[]={8,9,kNativeVote,10,kScenario,kDifficulty};for(int i=0;i<6;++i){int at=add(team[i],32,184+i*68,340,56);l.items[at].color=3;if(team[i]==kNativeVote){std::strcpy(l.items[at].zh,u8"发起投票");std::strcpy(l.items[at].en,"Call vote");}}
-    const int info[]={12,kBattleReport,13};for(int i=0;i<3;++i){int at=add(info[i],32,628+i*58,340,48);l.items[at].color=4;}
+    const int team[]={kIdle,kInvite,kNativeVote,kBoot,kScenario,kDifficulty};for(int i=0;i<6;++i){int at=add(team[i],32,184+i*68,340,56);l.items[at].color=3;if(team[i]==kNativeVote){std::strcpy(l.items[at].zh,u8"发起投票");std::strcpy(l.items[at].en,"Call vote");}}
+    const int info[]={kStats,kBattleReport,kAddons};for(int i=0;i<3;++i){int at=add(info[i],32,628+i*58,340,48);l.items[at].color=4;}
     int options=add(kNativeOptions,32,802,340,48);l.items[options].color=4;
-    int disconnect=add(6,32,868,340,56);l.items[disconnect].color=5;
+    int disconnect=add(kDisconnect,32,868,340,56);l.items[disconnect].color=5;
     int quit=add(kQuit,32,936,340,56);l.items[quit].color=5;
     int volume=add(kSlider,1548,164,340,68,u8"游戏音量","Game volume","volume 0 1 0.01");l.items[volume].color=2;
     int music=add(kSlider,1548,244,340,68,u8"音乐音量","Music volume","snd_musicvolume 0 1 0.01");l.items[music].color=2;
     int audio=add(kFlyout,1548,324,340,52,u8"分类音量调节","Category volume mixer");l.items[audio].color=2;
-    int audioSettings=add(2,1548,388,340,48);l.items[audioSettings].color=2;
+    int audioSettings=add(kAudio,1548,388,340,48);l.items[audioSettings].color=2;
     int sensitivity=add(kSlider,1548,492,340,68,u8"鼠标灵敏度","Mouse sensitivity","sensitivity 0.1 10 0.1");l.items[sensitivity].color=1;
-    const int input[]={4,3};for(int i=0;i<2;++i){int at=add(input[i],1548,580+i*58,340,48);l.items[at].color=1;}
+    const int input[]={kKeyboard,kVideo};for(int i=0;i<2;++i){int at=add(input[i],1548,580+i*58,340,48);l.items[at].color=1;}
     int common=add(kFlyout,1548,724,340,52,u8"常用 ConVar 修改","Common ConVar controls");l.items[common].color=6;
     int presets=add(kCvarPresets,1548,788,340,48);l.items[presets].color=6;
     int hud=add(kFlyout,1548,846,340,48,u8"HUD 与采集控制","HUD and sampling");l.items[hud].color=6;
-    int native=add(7,1548,904,340,48,u8"原生 ESC 菜单","Native ESC menu");l.items[native].color=6;
+    int native=add(kNative,1548,904,340,48,u8"原生 ESC 菜单","Native ESC menu");l.items[native].color=6;
     child(hud,kCommand,u8"自定义 HUD","Custom HUD","skeeto_hud_toggle");
     child(hud,kCommand,u8"世界 HUD","World HUD","skeeto_world_hud_toggle");
     child(hud,kCommand,u8"准星","Crosshairs","skeeto_xhair_toggle");

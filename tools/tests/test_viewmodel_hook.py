@@ -53,10 +53,10 @@ static DWORD fakeNow=1000;
 static DWORD VmTestTick(){return fakeNow;}
 #define GetTickCount VmTestTick
 static int g_menuPage=0,kMenuPageViewModel=201,g_offModelIndex=0x80,g_offViewModel=0x120;
-static int origCalls=0,originWrites=0,angleWrites=0,reads=0,slotWrites=0,menuMarks=0;
+static int origCalls=0,originWrites=0,angleWrites=0,reads=0,slotWrites=0;
 static bool readOk=true,slotWriteOk=true;
 static bool SkeetoFeaturesOn(){return feature;}
-static void MenuMarkDirty(){++menuMarks;}
+
 template<class T> static bool EntRead(void* e,int off,T* out) {
     ++reads;if(!readOk)return false;std::memcpy(out,(char*)e+off,sizeof(T));return true;
 }

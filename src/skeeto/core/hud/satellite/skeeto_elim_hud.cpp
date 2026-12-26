@@ -437,6 +437,21 @@ void ElimPaintHud() {
 	}
 }
 
+static void HudSegGauge(int x, int y, int w, int h, int pct, COLORREF fg, int segs) {
+	const int gap = 2;
+	const int segW = (w - gap * (segs - 1)) / segs;
+	for (int i = 0; i < segs; ++i) {
+		const int sx = x + i * (segW + gap);
+		SurfColor(255, 255, 255, 22);
+		SurfFill(sx, y, sx + segW, y + h);
+		const int thresh = (i + 1) * 100 / segs;
+		if (pct >= thresh) {
+			SurfColor(GetRValue(fg), GetGValue(fg), GetBValue(fg), 220);
+			SurfFill(sx, y, sx + segW, y + h);
+		}
+	}
+}
+
 void SpeedPaintHud() {
 	if (!HudWantsDraw(g_optSpeed, 13)) return;
 	if (!g_run.load(std::memory_order_relaxed)) return;

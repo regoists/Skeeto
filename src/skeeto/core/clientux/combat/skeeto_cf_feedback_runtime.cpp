@@ -405,7 +405,7 @@ void CfFeedbackPreview() {
 	g_cfHudDemo.badges[0].showLevel = 1;
 	g_cfHudDemo.badges[0].at = now;
 	g_cfHudDemo.badges[0].sound = false;
-	g_cfHudDemoUntil = now + 10000; MenuMarkDirty();
+	g_cfHudDemoUntil = now + 10000;
 }
 
 const wchar_t* CfFeedbackDataLabel() {
@@ -448,5 +448,4 @@ void SkCmd_CfFeedback(int* cmd) {
 	else { ConEcho("skeeto_cf_feedback arena|bio|challenge|status"); return; }
 	CfFeedbackSetMode(next);
 	RequestDeferredSettingsSave(GetTickCount() + 400);
-	MenuMarkDirty();
 }

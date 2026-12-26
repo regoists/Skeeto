@@ -12,13 +12,9 @@ namespace {
 // previously always-on toast for existing masks.
 struct SuiteKeys { HudSuite suite; const char* key; bool separateAnnouncement; };
 constexpr SuiteKeys kSuiteKeys[] = {
-	{HudSuite::Signal,"hud_signal",true},
-	{HudSuite::DeadPrint,"hud_dead_print",false},
-	{HudSuite::Orbit,"hud_orbit",false},
-	{HudSuite::Koi,"hud_koi",false},
-	{HudSuite::Vesper,"hud_vesper",false},
-	{HudSuite::Soda,"hud_soda",false},
-	{HudSuite::Relay,"hud_relay",false},
+#define SKEETO_HUD_SUITE(id, stem) {HudSuite::id, "hud_" #stem, HudSuite::id == HudSuite::Signal},
+#include "hud/suites/skeeto_hud_suite_list.inl"
+#undef SKEETO_HUD_SUITE
 };
 static_assert(_countof(kSuiteKeys) == int(HudSuite::Count)-1);
 }

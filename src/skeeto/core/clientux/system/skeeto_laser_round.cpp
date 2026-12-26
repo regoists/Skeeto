@@ -216,7 +216,7 @@ void LaserRoundNoticePaint(int page) {
 	const int tx = x + pad + mark + gap;
 	const int line = y + (height + laserRoundFont.linePx) / 2;
 	skfinish::Wash(x, y, width, height, RGB(44, 6, 14), 106);
-	skfinish::Icon(skfinish::Mark::LaserModule, x + pad, y + (height - mark) / 2, mark, RGB(255, 245, 230));
+	skfinish::LaserSight(x + pad, y + (height - mark) / 2, mark);
 	SurfTextAt(font, tx, line - laserRoundFont.linePx - gap / 2, RGB(255, 244, 242), text);
 	// The beam is the sight's signature, not a duplicate crosshair.
 	skfinish::Wash(tx, line + 1, textWidth, HudScalePx(2, sc), RGB(255, 68, 82), 240);

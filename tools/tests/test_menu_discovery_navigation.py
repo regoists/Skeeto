@@ -29,11 +29,11 @@ int MenuChoiceDigit(){return g_menuChoiceDigit;}
 void MenuClearChoice(){g_menuChoiceDigit=0;}
 DWORD g_menuCmdStamp=0,g_menuIgnoreOpenUntil=0;void* g_engine=reinterpret_cast<void*>(1);
 bool EngInGame(){return true;}bool EngConnected(){return true;}bool SkeetoFeaturesOn(){return true;}
-void MenuShow(bool){}void Log(const char*,...){}
+void Log(const char*,...){}
 int g_sktFontEpoch=1,g_menuFontFlags=0;int g_menuClientCw=1920,g_menuClientCh=1080;int g_uiFont=18;float g_menuScale=1;
-int dirty=0,actions=0,refresh=0,measurements=0,searchClicks=0;int g_menuDiscoveryAnchor=-1;
+int actions=0,refresh=0,measurements=0,searchClicks=0;int g_menuDiscoveryAnchor=-1;
 std::atomic_bool g_mainUiMenuContext{false},g_mainUiInputReady{true};
-void MenuMarkDirty(){++dirty;}
+
 int NavMenuPageFirstSetting(int,int sub){return sub*9;}
 int RadarMenuSettingIndex(int,int sub,int){return sub*9;}
 int ViewModelMenuPageSelection(int sub){return sub;}
@@ -168,10 +168,13 @@ int main(){
  MenuNavigate(kMenuPageRoot,2);reopen();assert(g_menuPage==0&&g_menuSub==0);
  MenuNavigate(kMenuPageHitFeedback,1);g_menuIgnoreOpenUntil=0;MenuOpenPage(kMenuPageHitFeedback);assert(!g_menuVisible);
  g_menuIgnoreOpenUntil=0;MenuOpenPage(kMenuPageHitFeedback);assert(g_menuVisible&&g_menuPage==kMenuPageHitFeedback&&g_menuSub==0);
+ g_menuIgnoreOpenUntil=0;g_menuParked=true;MenuOpenPage(kMenuPageRoot);assert(g_menuVisible&&!g_menuParked&&g_menuPage==kMenuPageRoot);
+ g_menuIgnoreOpenUntil=0;MenuOpenPage(kMenuPageHitFeedback);assert(g_menuVisible&&g_menuPage==kMenuPageHitFeedback);
  // A full return stack is dropped rather than reused: back falls to the page's own target.
  MenuReturnReset();MenuNavigate(kMenuPageRoot);g_menuReturnDepth=kMenuReturnStackCapacity;
  MenuProcessKey(1);assert(g_menuPage==kMenuPagePhilosophy&&g_menuReturnDepth==0);
  MenuProcessKey(0);assert(g_menuPage==kMenuPageRoot&&g_menuReturnDepth==0);
+ g_menuParked=true;MenuToggle();assert(!g_menuVisible&&!g_menuParked);
  puts("PASS: production navigation, passive jumps, row anchors, nested history, pagination, query cancel/busy/close and Paint cache");
 }
 '''
@@ -197,6 +200,7 @@ class Navigation(unittest.TestCase):
         fixture += 'MenuReturnFrame* MenuReturnStackSlot(int depth){return depth>=0&&depth<kMenuReturnStackCapacity?&g_menuReturnStack[depth]:nullptr;}\n'
         fixture += 'int MenuReturnDepth(){return g_menuReturnDepth;}void MenuReturnSetDepth(int d){g_menuReturnDepth=d;}\n'
         fixture += 'void EngClientCmd(const char*){++searchClicks;}\n'
+        fixture += 'static void MenuRequestPage(int target,bool toggle){' + gen.body(input_runtime, r'^static void MenuRequestPage\(int target, bool toggle\)\s*\{') + '}\n'
         fixture += 'void MenuToggle(){' + gen.body(input_runtime, r'^void MenuToggle\(\)\s*\{') + '}\n'
         fixture += 'void MenuOpenPage(int target){' + gen.body(input_runtime, r'^void MenuOpenPage\(int target\)\s*\{') + '}\n'
         fixture += 'bool SkeetoOpenRootDoc(const char*,const wchar_t*){++actions;return true;}\n'

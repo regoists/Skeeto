@@ -80,16 +80,20 @@ std::atomic_bool g_run{true};
 extern "C" __declspec(dllexport) void __cdecl StopHost(){g_run=false;}
 std::atomic_bool g_ready{true},g_uiEnglish{false};
 static bool g_menuVisible=true,g_menuParked=false,g_optPluginPlatform=false,g_optForceMenuBind=true;
-static int g_menuPage=134,g_menuSub=0;
+#include "menu/shell/skeeto_menu_page_ids.h"
+static int g_menuPage=kMenuPagePluginPlatform,g_menuSub=0;
 static int g_navMenuSel=0,g_radarMenuSel=0,g_vmSelected=0;
-static constexpr int kMenuPageRoot=0,kMenuPageViewModel=999;
 static int NavMenuPageFirstSetting(int,int){return 0;}
 static int RadarMenuSettingIndex(int,int,int){return 0;}
 static int ViewModelMenuPageSelection(int){return 0;}
 static void ViewModelMenuSyncSubPage(int sub){g_vmSelected=ViewModelMenuPageSelection(sub);}
 static void RequestDeferredSettingsSave(DWORD) {}
-static constexpr int kMenuPagePluginPlatform=134,kMenuPagePluginPage=135,kMenuItemsPerPage=9,kPaintUiPanels=2;
-static void MenuMarkDirty(){}
+static constexpr int kMenuItemsPerPage=9,kPaintUiPanels=2;
+static void SupplyScanFilterFreshEntry(){assert(false);}
+static bool moving=true;
+static bool MenuPositionEditing(){return moving;}
+static void MenuSetPositionEditing(bool active){moving=active;}
+
 static int MenuPageCountForItems(int n){return n?(n+8)/9:1;}
 #include "menu/shell/skeeto_menu_navigate.h"
 void MenuClearChoice(){}
@@ -105,7 +109,7 @@ int wmain(int argc,wchar_t** argv){
  if(mode==113){assert(skplugins::Count()==2);assert(skplugins::At(1)->state==skplugins::State::DuplicateId);return 0;}
  if(mode==118){
   assert(skplugins::Count()==18);g_menuSub=2;
-  PluginMenuStep(1);assert(g_menuPage==kMenuPagePluginPage && g_pluginMenuSlot==17);
+  PluginMenuStep(1);assert(!moving && g_menuPage==kMenuPagePluginPage && g_pluginMenuSlot==17);
   PluginMenuStep(0);assert(g_menuPage==kMenuPagePluginPlatform && g_menuSub==2);
   PluginMenuStep(0);assert(g_menuPage==0 && g_menuSub==2);return 0;
  }

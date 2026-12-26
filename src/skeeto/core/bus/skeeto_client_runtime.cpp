@@ -233,7 +233,6 @@
 #include "menu/shell/skeeto_menu_pages.h"
 #include "platform/skeeto_background_externs.h"
 #include "settings/skeeto_escmenu_settings.h"
-#include "clientux/system/skeeto_cfg_override_externs.h"
 #include "shared/skeeto_perf_guard_externs.h"
 #include "hud/satellite/skeeto_satellite_hud_externs.h"
 #include "hud/satellite/skeeto_notice_hud_externs.h"
@@ -511,9 +510,6 @@ bool HitModeSiAllowed() { return g_optHitMode != 0; }
 bool NeedGunHitAttribution() {
 	return HitModeSiAllowed() || HitModeCiAllowed() || WorldNoticeAirborneTrackingWanted() || CfXhairWanted() || CfFeedbackWanted();
 }
-static bool NeedHealthProxyWork() {
-	return HitModeSiAllowed() || WorldNoticeAirborneTrackingWanted();
-}
 // Menu page IDs: single source menu/shell/skeeto_menu_pages.h
 int g_menuPage = 0;
 int g_menuSub = 0;          // 当前页的子页索引（>9 项的页才用；每页序号从 1 起）
@@ -561,11 +557,6 @@ bool SkeetoFeaturesOn();
 bool IdleSwapHudQuietActive();
 
 HWND g_gameHwnd = nullptr;
-static DWORD g_menuLastDrawAt = 0;
-static bool g_menuPaintDirty = false;
-HFONT g_menuGdiFont = nullptr;
-int g_menuGdiFontTall = 0;
-int g_menuGdiR = 255, g_menuGdiG = 255, g_menuGdiB = 255;
 static bool g_dbgNecolaOrig = false;
 static HMODULE g_necolaRuntime = nullptr;
 // g_optNecolaAutoload → skeeto_listen_local_settings.*
@@ -598,12 +589,9 @@ static void IdleSwapHudClearQuiet();
 
 void SurfEnsureHudSubFont();
 static void* EngNetChan();
-void MenuShellApplyLayeredAlpha();
-void MenuMarkDirty() { g_menuPaintDirty = true; }
 
 void EscUiScheduleSettingsSave() {
     RequestDeferredSettingsSave(GetTickCount() + 400u);
-    MenuMarkDirty();
 }
 // Design size (logical). Scale fit uses this reference; painted panel height is content-driven.
 int g_menuW = kMenuDesignW;
@@ -898,19 +886,6 @@ void HudNudgeAbs(bool* abs, int* ox, int* oy, int align, int dx, int dy) {
 	RequestDeferredSettingsSave(GetTickCount() + 400);
 }
 
-static const wchar_t* HudAlignName6(int a) {
-	static constexpr UiTextList<6> k = {{
-		{UiId::Text_4a90093f, L"左上"},
-		{UiId::Text_0ab9940d, L"右上"},
-		{UiId::Text_538b387e, L"左下"},
-		{UiId::Text_13a2a54c, L"右下"},
-		{UiId::Text_c345c03e, L"上中"},
-		{UiId::Text_fe25e98e, L"下中"}
-	}};
-	if (a < 0 || a > 5) return k[0];
-	return k[a];
-}
-
 void ClampHud6(int* align, int* ox, int* oy, int* font, bool abs) {
 	if (*align < 0) *align = 0;
 	if (*align > 5) *align = 5;
@@ -971,24 +946,6 @@ static void HudPlacePanel(int sw, int sh, int pw, int ph, int align, int ox, int
 	*y = py;
 }
 
-static void HudNudge6(int align, int* ox, int* oy, int dx, int dy) {
-	if (!dx && !dy) return;
-	if (align == 1 || align == 3) dx = -dx;
-	if (align == 2 || align == 3 || align == 5) dy = -dy;
-	const bool mid = (align == 4 || align == 5);
-	const int oxLo = mid ? -400 : 0;
-	const int oxHi = mid ? 400 : 600;
-	int nx = *ox + dx;
-	int ny = *oy + dy;
-	if (nx < oxLo) nx = oxLo;
-	if (nx > oxHi) nx = oxHi;
-	if (ny < 0) ny = 0;
-	if (ny > 600) ny = 600;
-	*ox = nx;
-	*oy = ny;
-	RequestDeferredSettingsSave(GetTickCount() + 400);
-}
-
 void ElimInvalidateFont() {
 	g_hudFont = 0;
 	g_hudFontTall = 0;
@@ -1036,18 +993,6 @@ void ElimOnMissionLost() {
 		ElimResetCounts();
 }
 
-static void MenuStyleReset() {
-	g_uiSizePct = 100;
-	g_uiAlignX = 0;
-	g_uiAlignY = 1;
-	g_uiBgAlpha = 90;
-	g_uiBg = 0;
-	g_uiText = 0;
-	g_uiTitle = 0;
-	g_uiFont = 20;
-	g_uiOutline = 1;
-	MenuShellInvalidateFont();
-}
 char g_gameL4d2Dir[MAX_PATH]{}; // .../Left 4 Dead 2/left4dead2
 // First-run: issue bind [ "skeeto_menu" once (existing ini never overwritten).
 bool g_needDefaultMenuBind = false;
@@ -1756,9 +1701,6 @@ bool CvarWriteValue(const char* name, const char* value);
 // Matches Necola SDK player_info_t layout (L4D2)
 bool EntReadable(void* e);
 bool MenuEnsureSurf();
-bool MenuGdiNow() {
-	return g_menuPaintDc && GetCurrentThreadId() == g_menuPaintTid;
-}
 void* EntGet(int i);
 int EntHighestIndex();
 void* EntNetworkable(int i);
@@ -3031,222 +2973,6 @@ void MenuUpdateScale() {
 	MenuPlacePanelXY();
 }
 
-
-// SurfEnsureSpeedTimerFonts → skeeto_elim_hud.cpp
-// SurfEnsureDmg* → skeeto_client_dmg_num.cpp
-
-void HudPanelShadow(int x, int y, int w, int h) {
-	SurfColor(0, 0, 0, 52);
-	SurfFill(x + 3, y + 3, x + w + 3, y + h + 3);
-}
-
-void HudGlassBody(int x, int y, int w, int h) {
-	SurfColor(8, 10, 16, 96);
-	SurfFill(x, y, x + w, y + h);
-	SurfColor(255, 255, 255, 18);
-	SurfFill(x + 1, y + 1, x + w - 1, y + 2);
-}
-
-void HudCornerBrackets(int x, int y, int w, int h, int len, COLORREF c, int alpha) {
-	const int ar = GetRValue(c), ag = GetGValue(c), ab = GetBValue(c);
-	SurfColor(ar, ag, ab, alpha);
-	SurfFill(x, y, x + len, y + 1);
-	SurfFill(x, y, x + 1, y + len);
-	SurfFill(x + w - len, y, x + w, y + 1);
-	SurfFill(x + w - 1, y, x + w, y + len);
-	SurfFill(x, y + h - 1, x + len, y + h);
-	SurfFill(x, y + h - len, x + 1, y + h);
-	SurfFill(x + w - len, y + h - 1, x + w, y + h);
-	SurfFill(x + w - 1, y + h - len, x + w, y + h);
-}
-
-void HudTopAccent(int x, int y, int w, COLORREF c, int h) {
-	SurfColor(GetRValue(c), GetGValue(c), GetBValue(c), 230);
-	SurfFill(x, y, x + w, y + h);
-	SurfColor(255, 255, 255, 50);
-	SurfFill(x, y + h, x + w, y + h + 1);
-}
-
-void HudSideAccent(int x, int y, int h, COLORREF c, int w) {
-	SurfColor(GetRValue(c), GetGValue(c), GetBValue(c), 230);
-	SurfFill(x, y, x + w, y + h);
-	SurfColor(255, 255, 255, 60);
-	SurfFill(x + w, y, x + w + 1, y + h);
-}
-
-void HudTagPill(int x, int y, unsigned long font, const wchar_t* text, COLORREF fg, COLORREF bg) {
-	if (!font || !text || !text[0]) return;
-	const int tw = SurfTextWFont(font, text);
-	const int pad = 4;
-	SurfColor(GetRValue(bg), GetGValue(bg), GetBValue(bg), 180);
-	SurfFill(x, y, x + tw + pad * 2, y + 14);
-	SurfTextAt(font, x + pad, y, fg, text);
-}
-
-void HudSegGauge(int x, int y, int w, int h, int pct, COLORREF fg, int segs) {
-	if (segs < 2) segs = 2;
-	if (pct < 0) pct = 0;
-	if (pct > 100) pct = 100;
-	const int gap = 2;
-	const int segW = (w - gap * (segs - 1)) / segs;
-	for (int i = 0; i < segs; ++i) {
-		const int sx = x + i * (segW + gap);
-		SurfColor(255, 255, 255, 22);
-		SurfFill(sx, y, sx + segW, y + h);
-		const int thresh = (i + 1) * 100 / segs;
-		if (pct >= thresh) {
-			SurfColor(GetRValue(fg), GetGValue(fg), GetBValue(fg), 220);
-			SurfFill(sx, y, sx + segW, y + h);
-		}
-	}
-}
-
-void HudIntensityColor(int iv, int* r, int* g, int* b) {
-	if (!r || !g || !b) return;
-	*r = 80; *g = 220; *b = 120;
-	if (iv >= 85) { *r = 255; *g = 72; *b = 72; }
-	else if (iv >= 50) { *r = 255; *g = 186; *b = 64; }
-}
-
-static void HudGlassPanel(int x, int y, int w, int h, int stripe, COLORREF accent, bool preview, int headerH = 22) {
-	if (headerH < 18) headerH = 18;
-	if (headerH > h - 4) headerH = h - 4;
-	HudPanelShadow(x, y, w, h);
-	HudGlassBody(x, y, w, h);
-	HudSideAccent(x, y, h, accent, stripe > 0 ? stripe : 3);
-	SurfColor(255, 255, 255, 40);
-	SurfFill(x + stripe, y, x + w, y + 1);
-	SurfColor(GetRValue(accent), GetGValue(accent), GetBValue(accent), 36);
-	SurfFill(x + stripe, y + 1, x + w - 1, y + headerH);
-	if (preview) {
-		SurfColor(GetRValue(accent), GetGValue(accent), GetBValue(accent), 180);
-		SurfOutline(x, y, x + w, y + h);
-	}
-}
-
-// ElimPaintHud / SpeedPaintHud / TimerPaintHud / RoundElapsedMs → skeeto_elim_hud.cpp
-
-// void ClockPaintHud → skeeto_clock_hud.cpp
-
-
-// INetChannelInfo::GetRemoteFramerate after GetTotalPackets in L4D2 HL2SDK layout.
-// Stock L4D2 net_graph prints sv as 1/frameTime (Hz), Var as stdev*1000 (msec).
-// NetGraphHudRemoteFramerate → skeeto_netgraph_hud.cpp
-
-// Engine lerp: max(cl_interp, cl_interp_ratio / cl_updaterate) when ratio > 0.
-// Takes ConVar pointers so callers that sample repeatedly can cache the lookups.
-// NetGraphHudLerpMsFrom → skeeto_netgraph_hud.cpp
-
-// NetGraphHudClientLerpMs → skeeto_netgraph_hud.cpp
-
-// NetGraphHudSample → skeeto_netgraph_hud.cpp
-
-
-
-
-// Official chapter counts (c1..c14). Dark Carnival=5, Cold Stream=4, etc.
-
-
-// Custom map prefix before "_mN" (e.g. uf_m2_xxx -> "uf"). Empty if none.
-
-
-
-// Bound scan of loose maps/*.bsp once per stem; also track session max for VPK-only packs.
-
-
-
-unsigned long g_teamFont = 0;
-int g_teamFontPx = 0;
-unsigned long g_teamFontSm = 0;
-int g_teamFontSmPx = 0;
-unsigned long g_teamFontLg = 0;
-int g_teamFontLgPx = 0;
-unsigned long g_dirFont = 0;
-int g_dirFontPx = 0;
-static constexpr int kDirHudFontPx = 24;
-unsigned long g_teamWorldFont = 0;
-
-// =============================================================================
-
-
-
-// Layout/text and AV are sampled only while this HUD is visible, at most 1 Hz.
-// Paint uses cached extents; no VA-region scan, engine cache enumeration or I/O.
-
-
-// Mod VTFs often pack "big icon + small icon" side-by-side. Drawing UV 0–1 = ghost duplicate.
-// Return UV width (s1) to use from the left; 1.f = full texture.
-
-
-// Vanilla HUD weapon panel uses vgui/hud/icon_* (weapon TextureData), not iconsheet equip tiles.
-// L4D1 sheet names are traps: equip_rifle = hunting rifle, equip_machinegun = M16.
-// Prefer icon_* FIRST so weapon/HUD mods that replace those materials show correctly;
-// fall back to iconsheet UV, then text. Do not sheet-first (breaks mod icons).
-
-// vanillaOnly unused for primary (see TeamHudDrawPrimaryIcon). Kept for secondary/items.
-
-
-// Character HUD slots: 0 Nick / 1 Rochelle / 2 Coach / 3 Ellis / 4 Bill / 5 Zoey / 6 Francis / 7 Louis.
-// Layout positions use player order (ent index), not character — faces still use m_survivorCharacter.
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// Cheap local-only control edge tracker. Five handle reads at most every 50 ms,
-// only while the rescue notice option is enabled; no player/entity scan.
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// Close-range kill emblems need to read clearly even at 1080p. The optional
-// global resolution scale still applies on top for 1440p/4K users.
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 void StatusHudNameId(wchar_t* out, int outN, const wchar_t* name, int uid, bool showUid) {
 	if (!out || outN <= 0) return;
 	const wchar_t* n = (name && name[0]) ? name : L"?";
@@ -3433,12 +3159,6 @@ static void RegisterSkeetoCvarCommands() {
 }
 
 
-void CfgOvMenuScanPresets() { CfgOvScanPresets(); }
-bool CfgOvMenuLoadCurrent() { return CfgOvLoadCurrent(); }
-void CfgOvMenuApply(bool chapterEdge) { CfgOvApply(chapterEdge); }
-bool CfgOvMenuCycle(int delta, bool applyNow) { return CfgOvCycle(delta, applyNow); }
-void CfgOvMenuRestoreTouched() { CfgOvRestoreTouched(); }
-bool CfgOvMenuSetById(const char* id, bool applyNow) { return CfgOvSetById(id, applyNow); }
 
 
 
@@ -3689,10 +3409,6 @@ bool CkptReadZombieKills(void* e, int out[kCkptZkN]) {
 
 void SkeetoOnLocalShotReverb() {
 	ScriptExtrasOnLocalShot();
-}
-
-static bool FpbLocalOnLadder() {
-	return ScriptExtrasLocalOnLadder();
 }
 
 bool CmdLineHasFlag(const char* flag) {
@@ -4035,7 +3751,7 @@ static DWORD WINAPI MainThread(LPVOID) {
 		RegisterSkeetoMenuCommand();
 		ListenLocalCsEnsure();
 		FxHpCsEnsure();
-		Log("menu: Win32 overlay (GDI); [ key or: bind <key> skeeto_menu");
+		Log("menu: engine Paint (ISurface); [ key or: bind <key> skeeto_menu");
 
 		const char* dispPat =
 			"55 8B EC 8B 45 08 50 E8 ?? ?? ?? ?? 8B 4D 1C 8B 55 18 51 8B 4D 14 52 8B";
@@ -4254,7 +3970,6 @@ static DWORD WINAPI MainThread(LPVOID) {
 	if (g_backgroundCoreInitialized.load(std::memory_order_acquire))
 		SkeetoBackgroundSignalStop();
 	MenuForceClose();
-	MenuDestroyWindow();
 	SkeetoSafeMusicShutdown();
 	SkeetoLastMusicShutdown();
 	if (g_backgroundCoreInitialized.exchange(false, std::memory_order_acq_rel))

@@ -12,7 +12,9 @@ struct MainUiFlyItem {
 	int quickLoadoutMapId = 0;
 };
 
-inline constexpr int kMainUiFirstThemeAction = 590;
+// Transient buttons shared by the settings rail and the editor. The persisted
+// theme is the zero-based offset, never this action number.
+inline constexpr int kMainUiFirstThemeAction = 560;
 inline constexpr int kMainUiFirstAccentAction = 594;
 inline constexpr int kMainUiAccentCount = 6;
 inline constexpr int kMainUiMotionAction = 589;

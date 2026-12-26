@@ -317,7 +317,6 @@ bool XhairMenuKey(int digit) {
 		break;
 	case RingCrosshairMenuAction::OpenCf:
 		MenuNavigate(kMenuPageCfCrosshair);
-		MenuMarkDirty();
 		EngClientCmd("play buttons/button14");
 		return true;
 	default:

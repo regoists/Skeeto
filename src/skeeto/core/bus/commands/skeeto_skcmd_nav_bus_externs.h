@@ -5,7 +5,6 @@
 int CmdArgC(const int* cmd);
 const char* CmdArg(const int* cmd, int i);
 void ConEcho(const char* s);
-void MenuMarkDirty();
 
 extern bool g_optSupplyRadar;
 extern bool g_optSupplyScan;

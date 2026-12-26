@@ -4,6 +4,7 @@
 namespace skesc::art {
 struct Tile { int x, y, w, h; };
 struct Theme {
+    const wchar_t* label;
     void (*paint)(Gdiplus::Graphics&,Part);
     COLORREF ink, accent, shade, activeInk, danger, numeral;
     float slant, weight, rightExtent;
@@ -12,7 +13,7 @@ struct Atlas {
     int id, width, height;
     const Theme* theme;
     Tile ceiling, key, alert;
-    Tile parts[int(Part::Count)], icons[43], numbers[13], clock[13];
+    Tile parts[int(Part::Count)], icons[IconCount], numbers[13], clock[13];
     Tile part(Part p) const { return parts[int(p)]; }
 };
 

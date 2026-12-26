@@ -56,7 +56,7 @@ static const NativeUiMenuItem* NativeUiMenuItemAt(int,int){static NativeUiMenuIt
 static constexpr int kMenuItemsPerPage = 9;
 static int choice;
 static bool MenuSelectChoice(int digit){choice=digit;return true;}
-static void MenuMarkDirty(){}
+
 static void NativeUiChanged(int target,const sknativeui::Config& c){NativeUiStore(target,c);}
 #ifndef _countof
 #define _countof(x) (sizeof(x)/sizeof((x)[0]))

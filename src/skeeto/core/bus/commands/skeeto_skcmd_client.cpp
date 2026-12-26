@@ -23,7 +23,6 @@ static void SkCmd_SetClientOption(int* cmd, bool* option, const char* name) {
 	}
 	*option = value;
 	RequestDeferredSettingsSave(GetTickCount() + 400u);
-	MenuMarkDirty();
 	char done[128]{};
 	snprintf(done, sizeof(done), "[Skeeto] %s: %s", name, value ? "ON" : "OFF");
 	ConEcho(done);
@@ -37,7 +36,6 @@ void SkCmd_HudToggle(int* cmd) {
 	}
 	g_optHideAllCustomHud = value;
 	RequestDeferredSettingsSave(GetTickCount() + 400u);
-	MenuMarkDirty();
 	ConEcho(value ? "[Skeeto] Custom HUD: HIDDEN" : "[Skeeto] Custom HUD: SHOWN");
 }
 void SkCmd_EmsHudToggle(int* cmd) {
@@ -48,14 +46,13 @@ void SkCmd_EmsHudToggle(int* cmd) {
 	}
 	if (HudHideSetScriptHidden(hidden)) {
 		RequestDeferredSettingsSave(GetTickCount() + 400u);
-		MenuMarkDirty();
 	}
 	ConEcho(hidden ? "[Skeeto] EMS script HUD: HIDDEN" : "[Skeeto] EMS script HUD: SHOWN");
 }
 
 void SkCmd_HudPause(int* cmd) {
     bool value=false;if(!SkCmdToggleOrSet(cmd,g_optPauseSampling,&value)){ConEcho("usage: skeeto_hud_pause [0|1]");return;}
-    g_optPauseSampling=value;RequestDeferredSettingsSave(GetTickCount()+400u);MenuMarkDirty();
+    g_optPauseSampling=value;RequestDeferredSettingsSave(GetTickCount()+400u);
 }
 void SkCmd_BugToggle(int* cmd) {
 	if (!ListenDetectHost()) {
@@ -88,7 +85,6 @@ void SkCmd_AcidOutlineToggle(int* cmd) {
 	}
 	if (AcidOutlineSetEnabled(value)) {
 		RequestDeferredSettingsSave(GetTickCount() + 400u);
-		MenuMarkDirty();
 	}
 	ConEcho(value
 		? "[Skeeto] Acid outline estimate: ON"
@@ -110,7 +106,6 @@ void SkCmd_WorldHudToggle(int* cmd) {
 	}
 	g_optHideAllWorldHud = value;
 	RequestDeferredSettingsSave(GetTickCount() + 400u);
-	MenuMarkDirty();
 	ConEcho(value ? "[Skeeto] World HUD: HIDDEN" : "[Skeeto] World HUD: SHOWN");
 }
 void SkCmd_XhairToggle(int* cmd) {
@@ -123,7 +118,6 @@ void SkCmd_XhairToggle(int* cmd) {
 	RequestDeferredSettingsSave(GetTickCount() + 400u);
 	XhairNotifyChanged();
 	XhairTick();
-	MenuMarkDirty();
 	ConEcho(value ? "[Skeeto] Crosshairs: HIDDEN" : "[Skeeto] Crosshairs: SHOWN");
 }
 void SkCmd_CharacterChangeToggle(int* cmd) {
@@ -134,7 +128,6 @@ void SkCmd_CharacterChangeToggle(int* cmd) {
 	}
 	LocalPlaySetCharChangeEnabled(value, "char-console");
 	RequestDeferredSettingsSave(GetTickCount() + 400u);
-	MenuMarkDirty();
 	ConEcho(value
 		? "[Skeeto] Local character change: ON"
 		: "[Skeeto] Local character change: OFF");

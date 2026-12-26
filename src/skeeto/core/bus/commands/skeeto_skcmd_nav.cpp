@@ -18,7 +18,6 @@ void SkCmd_Navigation(int* cmd) {
 	}
 	skeeto_nav::Set(0, enabled ? 1 : 0);
 	RequestDeferredSettingsSave(GetTickCount() + 400u);
-	MenuMarkDirty();
 	ConEcho(enabled ? "[Skeeto] Minimap: ON" : "[Skeeto] Minimap: OFF");
 }
 void SkCmd_SupplyRadar(int* cmd) {
@@ -87,7 +86,6 @@ void SkCmd_NavigationGoal(int* cmd) {
 	}
 	skeeto_nav::Set(9, value);
 	RequestDeferredSettingsSave(GetTickCount() + 400u);
-	MenuMarkDirty();
 	if (value == 0)
 		ConEcho("[Skeeto] Safehouse selection: Auto");
 	else {

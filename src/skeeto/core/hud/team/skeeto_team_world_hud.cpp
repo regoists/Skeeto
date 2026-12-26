@@ -17,10 +17,12 @@ int g_teamWorldNamesSize = 14;
 bool g_optNativeWorldNames = false; // stock style, bounded team cache, realism disabled
 bool g_optTeamWorldNames = false; // independent survivor nameplates, disabled in realism
 
+unsigned long g_teamWorldFont = 0;
 static unsigned long g_teamWorldNamesFont = 0;
 static int g_teamWorldNamesFontPx = 0;
 
-void TeamWorldNamesInvalidateFont() {
+void TeamWorldHudInvalidateFonts() {
+	g_teamWorldFont = 0;
 	g_teamWorldNamesFont = 0;
 	g_teamWorldNamesFontPx = 0;
 }

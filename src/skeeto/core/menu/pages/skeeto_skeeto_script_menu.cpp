@@ -31,18 +31,16 @@ if (item->action == SkeetoScriptMenuAction::OpenDissolve
 if (item->action == SkeetoScriptMenuAction::OpenLastMusic) {
 	MenuNavigate(item->targetPage);
 	LastMusicBeginMenu();
-	MenuMarkDirty();
 	return true;
 }
 if (item->action == SkeetoScriptMenuAction::OpenTpsAim) {
 	MenuNavigate(item->targetPage);
-	MenuMarkDirty();
 	EngClientCmd("play buttons/button14");
 	return true;
 }
 if (item->action == SkeetoScriptMenuAction::OpenCampaignCompletion) {
 	MenuNavigate(item->targetPage);
-	MenuMarkDirty(); EngClientCmd("play buttons/button14"); return true;
+	EngClientCmd("play buttons/button14"); return true;
 }
 if (item->action == SkeetoScriptMenuAction::ToggleLowHealthCue) {
 	g_optClientLowHealthCue = !g_optClientLowHealthCue;
@@ -106,13 +104,11 @@ if (item->action == SkeetoScriptMenuAction::OpenShotgunReload) {
 }
 if (item->action == SkeetoScriptMenuAction::OpenViewRoll) {
 	MenuNavigate(item->targetPage);
-	MenuMarkDirty();
 	EngClientCmd("play buttons/button14");
 	return true;
 }
 if (item->action == SkeetoScriptMenuAction::OpenBackItems) {
 	MenuNavigate(item->targetPage);
-	MenuMarkDirty();
 	EngClientCmd("play buttons/button14");
 	return true;
 }

@@ -105,7 +105,7 @@ static const wchar_t* UiText(UiId id,const wchar_t* fallback) {
 }
 static unsigned MainUiServicesText(const wchar_t*,const char*,int){return 1;}
 static void SaveSettings(){}
-static void MenuMarkDirty(){}
+
 
 static bool SkeetoFeaturesOn(){return true;}
 static bool EngDrawingLoading(){return false;}

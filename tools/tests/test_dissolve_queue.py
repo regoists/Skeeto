@@ -19,7 +19,11 @@ static DWORD nowMs;
     fprintf(stderr, "line %d, tick %lu: %s\n", __LINE__, nowMs, #expr); exit(1); \
 } } while (0)
 
-struct Target { float origin[3]; const char* kind; };
+struct Target { float origin[3]; const char* kind; uint8_t mode; uint32_t tint; int flags; };
+int g_offRenderMode = offsetof(Target, mode), g_offClrRender = offsetof(Target, tint);
+int g_offEffects = offsetof(Target, flags);
+static bool liveFx[16];
+static int deleted;
 static Target* slots[128]{};
 static void* emitted[16];
 static int count;
@@ -47,7 +51,15 @@ int EvInt(void* e, const char*, int def) { return e ? *static_cast<int*>(e) : de
 void Log(const char*, ...) {}
 void DissLog(const char*) {}
 bool ClientUxDissolveResolve() { return true; }
-bool DissIsFx(void*) { return false; }
+bool DissIsFx(void* ptr) {
+    for (auto& live : liveFx) if (ptr == &live) return live;
+    return false;
+}
+static void DissDeleteFx(void* fx) {
+    CHECK(DissIsFx(fx));
+    *static_cast<bool*>(fx) = false;
+    ++deleted;
+}
 bool DissReadOrigin(void* e, float out[3]) {
     if (!e) return false;
     memcpy(out, static_cast<Target*>(e)->origin, 3 * sizeof(float));
@@ -55,8 +67,6 @@ bool DissReadOrigin(void* e, float out[3]) {
 }
 int DissTeam(void*) { return 3; }
 // @ragdoll_classes
-static const void* g_dissGlow = nullptr;
-static DWORD g_dissGlowRetryAt;
 static int lookups;
 static void* g_dissModelInfo = &lookups;
 static const void* findSprite(void* mi, const char*) {
@@ -66,21 +76,12 @@ static auto g_dissFindModel = findSprite;
 #define GetTickCount() (nowMs)
 // @production_effects
 #undef GetTickCount
-void DissEffectsPump(DWORD) {}
-void DissEffectsDrop() { g_dissActiveN = g_dissRecentN = 0; }
-void DissEffectsShutdown(bool) { DissEffectsDrop(); }
-bool DissApply(void* target, int index, bool, int uid, unsigned) {
-    DissRemember(uid, target);
-    CHECK(target && EntGet(index) == target && count < 16);
-    emitted[count++] = target;
-    return true;
-}
 
 static void beginCase(DWORD start) {
     nowMs = start;
     ClientUxDissolveDrop();
     memset(slots, 0, sizeof(slots));
-    count = cleanups = 0;
+    count = cleanups = deleted = 0;
     g_optClientDissolveRagClean = false;
 }
 static void pump(DWORD t) {
@@ -131,18 +132,16 @@ static void commonFallback() {
     slots[91] = &nearRag;
     pump(7056);
     CHECK(count == 1 && emitted[0] == &nearRag);
-    g_dissActive[0] = {};
-    g_dissActive[0].target = emitted[0];
-    g_dissActive[0].ragdollTarget = ClientUxIsClientRagdollClass(nearRag.kind);
-    g_dissActiveN = 1;
+    CHECK(DissEffectsHoldRagdoll() && nearRag.mode == kRenderNone && nearRag.flags == kEfNoDraw);
+    CHECK(!neighbor.flags && !farRag.flags);
     g_optClientDissolveRagClean = true;
     ClientUxDissolveRagCleanPump();
     CHECK(!cleanups);
-    nowMs += kDissRagCleanIntervalMs;
+    pump(7056 + 549);
     ClientUxDissolveRagCleanPump();
-    CHECK(!cleanups); // destroying the parent would remove the effect
-    g_dissActiveN = 0;
-    ++nowMs;
+    CHECK(!cleanups && !deleted); // destroying the parent would remove the effect
+    pump(nowMs + 1);
+    CHECK(deleted == 1 && !DissEffectsHoldRagdoll());
     ClientUxDissolveRagCleanPump();
     CHECK(cleanups == 1); // first safe frame, no new interval
     g_optClientDissolveRagClean = false;
@@ -168,7 +167,9 @@ static void commonSpacing() {
     CHECK(count == 2 && emitted[1] == &b);
     pump(9016 + 350);
     CHECK(count == 2 && ClientUxDissolveStats().attached == 2);
+    CHECK(DissEffectsCommonCount() == 2 && !a.flags && !b.flags);
     ClientUxDissolveShutdown(true);
+    CHECK(deleted == 2 && !DissEffectsActiveCount() && !DissTargetBusy(&a));
     CHECK(ClientUxDissolveStats().queued == 0 && ClientUxDissolveStats().attached == 0);
 }
 
@@ -192,9 +193,12 @@ static void playerLives() {
     pump(11197);
     CHECK(count == 1 && DissTargetBusy(&si));
     ClientUxDissolveOnPlayerSpawn(&currentUser);
-    CHECK(!DissTargetBusy(&si));
+    si.mode = 4; si.tint = 123; si.flags = 7; // render values from a new player life
+    pump(nowMs + 1);
+    CHECK(deleted == 1 && !DissTargetBusy(&si));
+    CHECK(si.mode == 4 && si.tint == 123 && si.flags == 7);
     DissEnqueue(1, 5, currentUser);
-    pump(11229);
+    pump(nowMs + 32);
     CHECK(count == 2); // quick respawn: the previous duplicate window must not suppress this death
 }
 
@@ -210,9 +214,7 @@ static void delayedSecondEvent() {
     CHECK(cleanups == 0);
     pump(13032);
     CHECK(count == 1 && emitted[0] == &si);
-    g_dissActive[0] = {};
-    g_dissActive[0].target = &si;
-    g_dissActiveN = 1;
+    CHECK(!DissEffectsHoldRagdoll() && !si.mode && !si.flags);
     slots[90] = &rag;
     ClientUxDissolveRagCleanPump();
     CHECK(cleanups == 1); // player owns the effect, not the separate ragdoll
@@ -224,6 +226,9 @@ static void delayedSecondEvent() {
     nowMs = 13032 + kDissRagCleanIntervalMs;
     ClientUxDissolveRagCleanPump();
     CHECK(cleanups == 2);
+    si.mode = 4; si.tint = 456; si.flags = 8;
+    pump(13032 + 550);
+    CHECK(deleted == 1 && !DissEffectsActiveCount() && !si.mode && !si.tint && !si.flags);
     g_optClientNoCorpseCi = false;
 }
 
@@ -239,10 +244,7 @@ static void crowdedQueue() {
     CHECK(!cleanups);
     pump(nowMs + 16);
     CHECK(count == 1 && g_dissPendingN == 1);
-    g_dissActive[0] = {};
-    g_dissActive[0].target = &a;
-    g_dissActive[0].commonTarget = true;
-    g_dissActiveN = 1;
+    CHECK(DissEffectsCommonCount() == 1);
     pump(nowMs + 34);
     ClientUxDissolveRagCleanPump();
     CHECK(cleanups == 1 && g_dissPendingN == 1); // backlog cannot starve cleanup
@@ -252,6 +254,11 @@ static void crowdedQueue() {
     pump(nowMs + 1);
     ClientUxDissolveRagCleanPump();
     CHECK(cleanups == 2 && count == 2); // deadline crossed the tick wrap
+    liveFx[0] = false; // engine already removed the first effect
+    pump(nowMs + 1);
+    CHECK(!deleted && DissEffectsCommonCount() == 1 && !a.flags && !a.mode);
+    ClientUxDissolveDrop(); // no engine access on an invalid world
+    CHECK(!deleted && !DissEffectsActiveCount() && !DissTargetBusy(&b));
 }
 
 int main() {
@@ -286,11 +293,25 @@ int main() {
 if __name__ == "__main__":
     path = CORE / "clientux/system/skeeto_corpse_dissolve_effects.cpp"
     effects = path.read_text(encoding="utf-8-sig")
-    logic = effects[effects.index("struct DissActive {"):effects.index("static int g_dissBackend =")]
+    logic = effects[effects.index("struct DissActive {"):effects.index("static void* (__cdecl* g_dissAlloc)")]
+    logic += effects[effects.index("static const void* g_dissGlow ="):effects.index("void DissLog(")]
     for name in ("DissRemember", "DissRecentHit", "DissTargetBusy", "DissEffectsActiveCount",
-                 "DissEffectsCommonCount", "DissEffectsHoldPlayer", "DissEffectsHoldRagdoll", "DissGlowModel"):
-        logic += block(effects, rf"^(?:static )?(?:const void\*|bool|void|int) {name}\(", label=path) + "\n"
+                 "DissEffectsCommonCount", "DissEffectsHoldPlayer", "DissEffectsHoldRagdoll", "DissGlowModel",
+                 "DissRestoreTarget", "DissHideTarget", "DissEffectsPump", "DissEffectsDrop", "DissEffectsShutdown"):
+        logic += block(effects, rf"^(?:static )?(?:const void\*|bool|void|int) {name}\([^;]*?\) \{{", label=path) + "\n"
+    # Substitute only native effect creation. Keep production identity guards,
+    # slot registration, render snapshots, retirement and shutdown.
+    apply = block(effects, r"^bool DissApply\(", label=path)
+    logic += apply[:apply.index("const void* glow =")] + r"""
+    CHECK(target && EntGet(targetIndex) == target && count < 16);
+    const void* glow = nullptr;
+    const int ms = 550;
+    void* fx = &liveFx[count];
+    liveFx[count] = true;
+    emitted[count++] = target;
+    """ + apply[apply.index("if (g_dissActiveN >= kDissActiveMax)"):]
     common = (CORE / "clientux/system/skeeto_corpse_common.cpp").read_text(encoding="utf-8-sig")
-    checks = TEST.replace("// @ragdoll_classes", common[common.index("bool ClientUxIsClientRagdollClass("):])
+    checks = TEST.replace("// @ragdoll_classes", block(common, r"^bool ClientUxIsPlayerPawnClass\(")
+                          + "\n" + common[common.index("bool ClientUxIsClientRagdollClass("):])
     with tempfile.TemporaryDirectory(prefix="skeeto-dissolve-") as tmp:
         compile_run(checks.replace("// @production_effects", logic), Path(tmp))

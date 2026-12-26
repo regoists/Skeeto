@@ -8,9 +8,9 @@ namespace skesc::art {
 namespace {
 using namespace Gdiplus;
 constexpr Theme themes[] = {
-    {Aftermath, RGB(253,243,216), RGB(255,194,62), RGB(190,178,155), RGB(27,24,20), RGB(255,143,121), RGB(255,216,121), 0.f,3.25f,.64f},
-    {Signal, RGB(255,247,226), RGB(97,255,205), RGB(169,193,193), RGB(7,29,33), RGB(255,149,120), RGB(255,193,78), .14f,3.3f,1.f},
-    {Frost, RGB(240,248,255), RGB(146,227,255), RGB(164,185,210), RGB(12,38,67), RGB(255,170,178), RGB(176,235,255), 0.f,2.25f,1.f}
+    {L"AFTERMATH", Aftermath, RGB(253,243,216), RGB(255,194,62), RGB(190,178,155), RGB(27,24,20), RGB(255,143,121), RGB(255,216,121), 0.f,3.25f,.64f},
+    {L"SIGNAL", Signal, RGB(255,247,226), RGB(97,255,205), RGB(169,193,193), RGB(7,29,33), RGB(255,149,120), RGB(255,193,78), .14f,3.3f,1.f},
+    {L"FROST", Frost, RGB(240,248,255), RGB(146,227,255), RGB(164,185,210), RGB(12,38,67), RGB(255,170,178), RGB(176,235,255), 0.f,2.25f,1.f}
 };
 static_assert(_countof(themes)+1 == kEscUiThemeCount);
 
@@ -92,6 +92,7 @@ bool Bake(Atlas& a, BYTE* pixels, float scale) {
         auto r=parts[i];
         if (!render(a.parts[i],r.x,r.y,r.w,r.h,[&]{a.theme->paint(g,Part(i));})) return false;
     }
+    static_assert(IconCount-1 <= 8*6, "Next icon shelf overlaps the number rows");
     for (int i=1;i<int(_countof(a.icons));++i) {
         int n=i-1;
         if (!render(a.icons[i],752+(n%8)*32,60+(n/8)*32,24,24,[&]{Icon(g,i);})) return false;

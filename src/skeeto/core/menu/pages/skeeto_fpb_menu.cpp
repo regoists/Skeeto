@@ -61,17 +61,14 @@ bool FpbMenuKey(int digit) {
 		MenuNavigate(kMenuPageFpbDynamic);
 		g_fpbMenuNote[0] = 0;
 		EngClientCmd("play buttons/button14");
-		MenuMarkDirty();
 		return true;
 	case FpbMenuAction::OpenPos:
 		MenuNavigate(kMenuPageFpbPos);
 		EngClientCmd("play buttons/button14");
-		MenuMarkDirty();
 		return true;
 	case FpbMenuAction::OpenDiag:
 		MenuNavigate(kMenuPageFpbDiag);
 		EngClientCmd("play buttons/button14");
-		MenuMarkDirty();
 		return true;
 	case FpbMenuAction::DynamicToggle:
 		g_fpb.dynamicAnchor = !g_fpb.dynamicAnchor;
@@ -127,7 +124,6 @@ bool FpbMenuKey(int digit) {
 		return false;
 	}
 	SaveSettings();
-	MenuMarkDirty();
 	EngClientCmd("play buttons/button14");
 	return true;
 }

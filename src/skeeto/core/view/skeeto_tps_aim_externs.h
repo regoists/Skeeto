@@ -44,6 +44,5 @@ const char* CmdArg(const int* cmd, int i);
 int CmdArgC(const int* cmd);
 void* CvarFind(const char* name);
 int ConVarReadIntBounded(void* cvar, int lo, int hi);
-void MenuMarkDirty();
 void SurfDrawHudXhair();
 bool SkeetoXhairSuppressed();

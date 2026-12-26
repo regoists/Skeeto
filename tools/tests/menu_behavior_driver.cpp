@@ -27,6 +27,7 @@ bool HudMenuPage(int page);
 #include "settings/skeeto_settings_save_schedule.h"
 #include "shared/skeeto_runtime.h"
 #include "menu/shell/skeeto_menu_shell_externs.h"
+#include "menu/shell/art/skeeto_menu_themes.h"
 #include "menu/shell/skeeto_menu_input_bus_externs.h"
 #include "menu/shell/skeeto_menu_discovery_host.h"
 #include "menu/pages/skeeto_supply_scan_menu.h"
@@ -36,6 +37,7 @@ bool HudMenuPage(int page);
 #include "ui_main/skeeto_mainui_paint_state.h"
 #include "ui_main/skeeto_mainui_shell_state.h"
 #include "menu/shell/skeeto_menu_shell_externs.h"
+#include "menu/shell/art/skeeto_menu_themes.h"
 #include "menu/pages/skeeto_elim_menu.h"
 #include "menu/pages/skeeto_supply_radar_menu.h"
 #include "clientux/system/skeeto_tongue_cut.h"
@@ -497,7 +499,7 @@ static void CheckPanelMove() {
 	MenuRouteAdjust(-1);
 	const Lines classic = Snapshot();
 	MenuRouteAdjust(-1);
-	const bool wrapped = g_uiMenuTheme == 3;
+	const bool wrapped = g_uiMenuTheme == skmenuart::lastTheme;
 	Load(classic);
 	const bool theme = selected && wrapped && g_uiMenuTheme == 0;
 	Fresh(kMenuPageMenuStyle, 0);

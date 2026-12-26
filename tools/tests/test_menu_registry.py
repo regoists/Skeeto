@@ -129,8 +129,8 @@ overlay_ammo_items = table_body(source("skeeto_overlay_hud_menu.h"), "static con
 overlay_reload_items = table_body(source("skeeto_overlay_hud_menu.h"), "static constexpr OverlayHudEditMenuItem kOverlayReloadEditItems[] = {")
 overlay_fire_items = table_body(source("skeeto_overlay_hud_menu.h"), "static constexpr OverlayHudEditMenuItem kOverlayFireEditItems[] = {")
 
-assert initializer_count(root_items) == 25
 root_ids = re.findall(r'\{UiId::(\w+),', root_items)
+assert len(root_ids) == initializer_count(root_items) == len(set(root_ids)), "check root labels"
 assert root_ids[:2] == ["AboutEntry", "FindRootSearch"]
 assert "FindRootOverview" not in root_ids
 assert root_ids[6:8] == ["HudSuites", "GameUiRootEntry"]
@@ -138,7 +138,7 @@ assert root_ids[9:11] == ["FastLoadEntry", "MainBackgroundEntry"]
 assert root_ids[11] == "NavRoot", "navigation stays on the second root page"
 # Root rendering renumbers an existing prefix; absent prefixes lose the key hint.
 english = locate("skeeto_ui_en.inc").read_text(encoding="utf-8")
-for ui_id, chinese in re.findall(r'\{UiId::(\w+), L"([^"\n]*)"', root_items):
+for ui_id, chinese in re.findall(r'\{UiId::(\w+),\s*L"([^"\n]*)"', root_items):
     assert re.match(r"\[[1-9]\] ", chinese), f"missing root key prefix: {ui_id} (zh)"
     localized = re.search(r'SKEETO_UI\(' + ui_id + r', L"([^"\n]*)"', english)
     assert localized and re.match(r"\[[1-9]\] ", localized[1]), f"missing root key prefix: {ui_id} (en)"
@@ -635,7 +635,7 @@ assert "for (const auto& item : kMainUiActions) if (item.action == action) retur
 assert "static_assert(MainUiActionCatalogUnique()" in EDITOR
 
 print(
-    f"menu registry wiring passed: root=25, main-menu setup={initializer_count(setup_items)}, combat={initializer_count(combat_items)}, "
+    f"menu registry wiring passed: root={initializer_count(root_items)}, main-menu setup={initializer_count(setup_items)}, combat={initializer_count(combat_items)}, "
     f"navigation=4, world HUD={initializer_count(world_items)}, sound volume=17, serialized actions={len(action_ids)}"
 )
 

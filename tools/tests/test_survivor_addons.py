@@ -148,7 +148,7 @@ static bool g_optIncapRoll=false,g_optLadderStep=false,g_optJockeyLeap=false;
 static bool g_optScorch=false,g_optGunReverb=false,g_optClientDspLock=false;
 static int g_optLocalViewRollAngle=0,saves=0,sounds=0;
 static void SaveSettings(){++saves;}static void EngClientCmd(const char*){++sounds;}
-static void Log(const char*,...){}static void MenuMarkDirty(){}
+static void Log(const char*,...){}
 static void ClientUxClearScreenFadeKind(int){}static void ClientUxResetHealthCueArms(){}
 static void ClientUxClearDelayedSfxKind(int){}static void ClientUxApplyViewRoll(bool){}
 static void ClientUxApplyForceCvars(bool){}static void ParrySoundRefreshList(){}

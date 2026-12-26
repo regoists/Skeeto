@@ -123,11 +123,6 @@ static void SktUiDropAllFonts() {
 	skeeto_nav::InvalidateFonts();
 	SurfFillFlush();
 	SurfDrawColorInvalidate();
-	if (g_menuGdiFont) {
-		DeleteObject(g_menuGdiFont);
-		g_menuGdiFont = nullptr;
-	}
-	g_menuGdiFontTall = 0;
 	g_menuFont = 0;
 	g_menuFontTall = 0;
 	g_hudFont = 0;
@@ -155,15 +150,10 @@ static void SktUiDropAllFonts() {
 	g_dirPhaseFontId = 0;
 	g_hudSubFont = 0;
 	StaggerHudInvalidateFont();
-	g_teamFont = 0;
-	g_teamFontSm = 0;
-	g_teamFontLg = 0;
-	g_dirFont = 0;
-	TeamWorldNamesInvalidateFont();
-	g_teamWorldFont = 0;
+	TeamHudInvalidateFonts();
+	TeamWorldHudInvalidateFonts();
 	g_worldKillFont = 0;
 	MateAlertInvalidateFont();
-	MenuMarkDirty();
 }
 
 static bool SktUiSoftReload(bool force) {

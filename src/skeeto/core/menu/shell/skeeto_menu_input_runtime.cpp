@@ -3,7 +3,6 @@
 #include "menu/shell/skeeto_menu_route_dispatch.h"
 #include "settings/skeeto_settings_save_schedule.h"
 #include "menu/shell/skeeto_menu_input_bus_externs.h"
-#include "menu/shell/skeeto_menu_paint_engine.h"
 #include "menu/shell/skeeto_menu_discovery_runtime.h"
 #include "menu/shell/skeeto_menu_shell_pages.h"
 #include "menu/shell/skeeto_menu_shell_externs.h"
@@ -31,17 +30,6 @@ void MenuCancelHudHold() {
 	g_menuHoldReset.store(true, std::memory_order_release);
 }
 
-static HWND g_menuHwnd = nullptr;
-static DWORD g_menuWndTid = 0;
-static int g_menuLastPx = INT_MIN, g_menuLastPy = INT_MIN, g_menuLastPw = 0, g_menuLastPh = 0;
-HDC g_menuPaintDc = nullptr;
-DWORD g_menuPaintTid = 0;
-static HDC g_menuMemDc = nullptr;
-static HBITMAP g_menuMemBmp = nullptr;
-static HGDIOBJ g_menuMemOld = nullptr;
-static int g_menuMemW = 0, g_menuMemH = 0;
-static const wchar_t* kMenuClass = L"SkeetoMenuWnd";
-
 static int g_menuChoiceDigit = 0;
 void MenuClearChoice() { g_menuChoiceDigit = 0; }
 static int g_menuChoicePage = 0, g_menuChoiceSub = 0;
@@ -60,7 +48,6 @@ bool MenuSelectChoice(int digit) {
 static void MenuOnVk(DWORD vk) {
 	if (!g_menuVisible || g_menuParked || skedit::Active()) return;
 	if(vk=='R' && g_menuPage==kMenuPagePluginPage){PluginMenuRefresh();return;}
-	MenuMarkDirty();
 	if (vk == VK_ESCAPE) {
 		MenuToggle();
 		return;
@@ -85,265 +72,30 @@ static void MenuOnVk(DWORD vk) {
 		MenuProcessKey((int)(vk - VK_NUMPAD0));
 }
 
-static void MenuReleaseBackbuffer() {
-	if (g_menuMemDc) {
-		if (g_menuMemOld)
-			SelectObject(g_menuMemDc, g_menuMemOld);
-		g_menuMemOld = nullptr;
-		if (g_menuMemBmp)
-			DeleteObject(g_menuMemBmp);
-		g_menuMemBmp = nullptr;
-		DeleteDC(g_menuMemDc);
-		g_menuMemDc = nullptr;
-		g_menuMemW = 0;
-		g_menuMemH = 0;
-	}
-}
-
-static bool MenuEnsureBackbuffer(int w, int h) {
-	if (w < 8 || h < 8)
-		return false;
-	if (g_menuMemDc && g_menuMemBmp && g_menuMemW == w && g_menuMemH == h)
-		return true;
-	MenuReleaseBackbuffer();
-	BITMAPINFO bi{};
-	bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-	bi.bmiHeader.biWidth = w;
-	bi.bmiHeader.biHeight = -h;
-	bi.bmiHeader.biPlanes = 1;
-	bi.bmiHeader.biBitCount = 32;
-	bi.bmiHeader.biCompression = BI_RGB;
-	g_menuMemDc = CreateCompatibleDC(nullptr);
-	if (!g_menuMemDc)
-		return false;
-	void* bits = nullptr;
-	g_menuMemBmp = CreateDIBSection(g_menuMemDc, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
-	if (!g_menuMemBmp) {
-		DeleteDC(g_menuMemDc);
-		g_menuMemDc = nullptr;
-		return false;
-	}
-	g_menuMemOld = SelectObject(g_menuMemDc, g_menuMemBmp);
-	g_menuMemW = w;
-	g_menuMemH = h;
-	return true;
-}
-
-static void MenuPaintGdi(HWND hwnd) {
-	PAINTSTRUCT ps{};
-	HDC hdc = BeginPaint(hwnd, &ps);
-	RECT rc{};
-	GetClientRect(hwnd, &rc);
-	const int w = rc.right - rc.left;
-	const int h = rc.bottom - rc.top;
-	HDC mem = nullptr;
-	if (MenuEnsureBackbuffer(w, h))
-		mem = g_menuMemDc;
-
-	g_menuPaintTid = GetCurrentThreadId();
-	g_menuPaintDc = mem ? mem : hdc;
-	MenuPaintEngine();
-	g_menuPaintDc = nullptr;
-	g_menuPaintTid = 0;
-
-	if (mem)
-		BitBlt(hdc, 0, 0, w, h, mem, 0, 0, SRCCOPY);
-	EndPaint(hwnd, &ps);
-}
-
-static LRESULT CALLBACK MenuWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
-	switch (msg) {
-	case WM_PAINT:
-		MenuPaintGdi(hwnd);
-		return 0;
-	case WM_ERASEBKGND:
-		return 1;
-	case WM_NCHITTEST:
-		return HTTRANSPARENT;
-	case WM_MOUSEACTIVATE:
-		return MA_NOACTIVATE;
-	case WM_ACTIVATE:
-	case WM_SETFOCUS:
-	case WM_NCACTIVATE:
-		return TRUE;
-	case WM_DESTROY:
-		if (hwnd == g_menuHwnd) {
-			g_menuHwnd = nullptr;
-			g_menuWndTid = 0;
-			g_menuLastPx = INT_MIN;
-		}
-		return 0;
-	default:
-		return DefWindowProcW(hwnd, msg, wp, lp);
-	}
-}
-
-void MenuShellApplyLayeredAlpha() {
-	if (!g_menuHwnd) return;
-	int a = UiBgA();
-	if (a < 140) a = 140;
-	if (a > 245) a = 245;
-	static HWND s_hwnd = nullptr;
-	static int s_a = -1;
-	if (s_hwnd == g_menuHwnd && s_a == a) return;
-	s_hwnd = g_menuHwnd;
-	s_a = a;
-	SetLayeredWindowAttributes(g_menuHwnd, 0, (BYTE)a, LWA_ALPHA);
-}
-
-static void MenuSyncWindowPos() {
-	if (!g_menuHwnd) return;
-	MenuUpdateScale();
-	g_gameHwnd = FindGameWindow();
-	if (!g_gameHwnd) return;
-	POINT pt{ g_menuOx, g_menuOy };
-	ClientToScreen(g_gameHwnd, &pt);
-	if (pt.x == g_menuLastPx && pt.y == g_menuLastPy
-		&& g_menuW == g_menuLastPw && g_menuH == g_menuLastPh)
-		return;
-	g_menuLastPx = pt.x;
-	g_menuLastPy = pt.y;
-	g_menuLastPw = g_menuW;
-	g_menuLastPh = g_menuH;
-	SetWindowPos(g_menuHwnd, HWND_TOPMOST, pt.x, pt.y, g_menuW, g_menuH,
-		SWP_NOACTIVATE | SWP_NOOWNERZORDER);
-	MenuMarkDirty();
-}
-
-static void MenuEnsureWindow() {
-	if (g_paintTid && GetCurrentThreadId() != g_paintTid)
-		return;
-	if (g_menuHwnd && IsWindow(g_menuHwnd)) return;
-
-	WNDCLASSEXW wc{};
-	wc.cbSize = sizeof(wc);
-	wc.lpfnWndProc = MenuWndProc;
-	wc.hInstance = g_self ? g_self : GetModuleHandleW(nullptr);
-	wc.lpszClassName = kMenuClass;
-	wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
-	RegisterClassExW(&wc);
-
-	MenuUpdateScale();
-	g_gameHwnd = FindGameWindow();
-	g_menuHwnd = CreateWindowExW(
-		WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
-		kMenuClass, L"",
-		WS_POPUP,
-		40, 120, g_menuW, g_menuH,
-		nullptr, nullptr, wc.hInstance, nullptr);
-	if (!g_menuHwnd) {
-		Log("menu ERROR: CreateWindowEx failed err=%lu", GetLastError());
-		return;
-	}
-	g_menuWndTid = GetCurrentThreadId();
-	g_menuLastPx = INT_MIN;
-	MenuShellApplyLayeredAlpha();
-	ShowWindow(g_menuHwnd, SW_HIDE);
-	Log("menu Win32 window hwnd=%p game=%p scale=%.2f %dx%d tid=%lu",
-		(void*)g_menuHwnd, (void*)g_gameHwnd, g_menuScale, g_menuW, g_menuH,
-		(unsigned long)g_menuWndTid);
-}
-
-void MenuDestroyWindow() {
-	HWND h = g_menuHwnd;
-	if (h) {
-		if (g_menuWndTid && GetCurrentThreadId() != g_menuWndTid) {
-			PostMessageW(h, WM_CLOSE, 0, 0);
-			g_menuHwnd = nullptr;
-			g_menuWndTid = 0;
-			g_menuLastPx = INT_MIN;
-		} else {
-			g_menuHwnd = nullptr;
-			g_menuWndTid = 0;
-			g_menuLastPx = INT_MIN;
-			DestroyWindow(h);
-		}
-	}
-	MenuReleaseBackbuffer();
-	if (g_menuGdiFont) {
-		DeleteObject(g_menuGdiFont);
-		g_menuGdiFont = nullptr;
-		g_menuGdiFontTall = 0;
-	}
-}
-
-static void MenuPumpMessages() {
-	if (!g_menuHwnd) return;
-	if (g_menuWndTid && GetCurrentThreadId() != g_menuWndTid) return;
-	MSG msg{};
-	int n = 0;
-	while (n < 8 && PeekMessageW(&msg, g_menuHwnd, 0, 0, PM_REMOVE)) {
-		TranslateMessage(&msg);
-		DispatchMessageW(&msg);
-		++n;
-	}
-}
-
-static void MenuShow(bool show) {
-	g_menuParked = false;
-	if (show)
-		Log("menu Win32 overlay on");
-}
-
 void MenuForceClose() {
 	MenuCancelHudHold();
 	MenuDiscoveryCancelInput();
 	MenuReturnReset();
-	if (!g_menuVisible && !g_menuParked) {
-		if (g_menuHwnd) MenuDestroyWindow();
-		return;
-	}
+	if (!g_menuVisible && !g_menuParked) return;
 	g_menuVisible = false;
 	g_menuParked = false;
 	MenuNavigate(kMenuPageRoot);
 	g_menuIgnoreOpenUntil = GetTickCount() + 300;
-	MenuShow(false);
-	if (g_menuHwnd) MenuDestroyWindow();
 	Log("necola-dlc menu force-close (left game / main menu)");
 }
 
-void MenuToggle() {
+static void MenuRequestPage(int target, bool toggle) {
 	g_menuChoiceDigit = 0;
 	MenuDiscoveryCancelInput();
 	g_menuCmdStamp = GetTickCount();
-	if (g_menuVisible) {
+	if (g_menuVisible && (toggle || g_menuPage == target)) {
 		MenuReturnReset();
 		g_menuVisible = false;
 		g_menuIgnoreOpenUntil = GetTickCount() + 300;
 		Log("necola-dlc menu close page=%d", g_menuPage);
 		if (g_engine && EngInGame())
 			EngClientCmd("play buttons/button11");
-		MenuShow(false);
-		return;
-	}
-	if (!g_engine || (!(EngConnected() && EngInGame())
-		&& !g_mainUiInputReady.load(std::memory_order_acquire))) return;
-	if (!SkeetoFeaturesOn()) return;
-	if (GetTickCount() < g_menuIgnoreOpenUntil) return;
-	MenuReturnReset();
-	g_menuVisible = true;
-	MenuNavigate(kMenuPageRoot);
-	g_menuIgnoreOpenUntil = GetTickCount() + 200; // ignore still-held [
-	MenuMarkDirty();
-	Log("necola-dlc menu open page=%d", g_menuPage);
-	EngClientCmd("play buttons/button14");
-	MenuShow(true);
-}
-
-// 控制台命令专用：打开菜单并直接跳到指定页面；若已停留在该页则再触发一次即关闭。
-// 打开条件与 MenuToggle 一致，返回栈清空，使 0/Esc 走默认回根页/关闭逻辑。
-void MenuOpenPage(int target) {
-	g_menuChoiceDigit = 0;
-	MenuDiscoveryCancelInput();
-	g_menuCmdStamp = GetTickCount();
-	if (g_menuVisible && g_menuPage == target) {
-		MenuReturnReset();
-		g_menuVisible = false;
-		g_menuIgnoreOpenUntil = GetTickCount() + 300;
-		Log("necola-dlc menu close page=%d", g_menuPage);
-		if (g_engine && EngInGame())
-			EngClientCmd("play buttons/button11");
-		MenuShow(false);
+		g_menuParked = false;
 		return;
 	}
 	if (!g_engine || (!(EngConnected() && EngInGame())
@@ -354,10 +106,18 @@ void MenuOpenPage(int target) {
 	g_menuVisible = true;
 	MenuNavigate(target);
 	g_menuIgnoreOpenUntil = GetTickCount() + 200;
-	MenuMarkDirty();
 	Log("necola-dlc menu open page=%d", target);
 	EngClientCmd("play buttons/button14");
-	MenuShow(true);
+	g_menuParked = false;
+}
+
+void MenuToggle() {
+	MenuRequestPage(kMenuPageRoot, true);
+}
+
+// Direct commands switch pages, or close the menu when already on the target.
+void MenuOpenPage(int target) {
+	MenuRequestPage(target, false);
 }
 
 static void MenuProcessKeyImpl(int digit) {
@@ -375,7 +135,6 @@ void MenuProcessKey(int digit) {
 	const bool deselect = digit != 0 && digit == MenuChoiceDigit();
 	g_menuChoiceDigit = 0;
 	if (deselect) {
-		MenuMarkDirty();
 		EngClientCmd("play buttons/button14");
 		return;
 	}
@@ -408,7 +167,6 @@ void MenuProcessKey(int digit) {
 				const MenuReturnFrame frame = *slot;
 				MenuReturnSetDepth(MenuReturnDepth() - 1);
 				MenuDiscoveryRestore(frame);
-				MenuMarkDirty();
 			} else {
 				MenuReturnReset();
 			}
@@ -433,7 +191,6 @@ static void MenuSubTurn(int delta) {
 	const int n = MenuPageSubCount(g_menuPage);
 	if (n <= 1) return;
 	MenuNavigate(g_menuPage, (g_menuSub + delta + n) % n);
-	MenuMarkDirty();
 	EngClientCmd("play buttons/button14");
 	Log("menu: page=%d sub=%d/%d", g_menuPage, g_menuSub, n);
 }
@@ -704,8 +461,4 @@ void MenuTick() {
 	// Only the Paint/game thread writes hold state, positions and move saves.
 	if (GetCurrentThreadId() == g_paintTid)
 		MenuTickHudMove();
-	// Destroy any leftover 1.4.5 Win32 menu HWND (engine draw needs none).
-	if (g_menuHwnd)
-		MenuDestroyWindow();
 }
-

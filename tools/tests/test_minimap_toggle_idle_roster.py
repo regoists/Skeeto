@@ -33,7 +33,7 @@ int ClampAdd(int v,int d,int lo,int hi){v+=d;return v<lo?lo:v>hi?hi:v;}
 int NavMenuSettingIndexForRow(int,int,int row){return row==2?kNavStyleSetting:row==4?1:row==0?0:-1;}
 struct {int targetPage;} kNavCategoryItems[]={{kMenuPageNavDisplay}};
 int NavCategoryItemCount(){return 1;}
-void EngClientCmd(const char*){} void MenuToggle(){} void MenuMarkDirty(){}
+void EngClientCmd(const char*){} void MenuToggle(){}
 unsigned GetTickCount(){return 100;}
 void RequestDeferredSettingsSave(unsigned t){assert(t==500);++saveCount;}
 """

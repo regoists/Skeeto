@@ -100,7 +100,7 @@ bool MenuShellStyleAdjust(int dir) {
 	if (!item) return true;
 	switch (item->action) {
 	case MenuStyleAction::CycleTheme:
-		g_uiMenuTheme = MenuCycleWrap(g_uiMenuTheme, 0, 3, dir);
+		g_uiMenuTheme = MenuCycleWrap(g_uiMenuTheme, 0, skmenuart::lastTheme, dir);
 		break;
 	case MenuStyleAction::SetLanguage:
 		g_uiLang = MenuCycleWrap(g_uiLang, 0, 2, dir);
@@ -137,7 +137,6 @@ bool MenuShellStyleAdjust(int dir) {
 		return true;
 	}
 	MenuShellClampStyle();
-	if (item->action == MenuStyleAction::CycleBackgroundAlpha) MenuShellApplyLayeredAlpha();
 	SaveSettings();
 	EngClientCmd("play buttons/button14");
 	return true;

@@ -1,5 +1,6 @@
 #include "ui_main/skeeto_mainui_home_paint.h"
 #include "ui_main/skeeto_mainui_skin.h"
+#include "ui_main/art/skeeto_mainui_themes.h"
 #include "ui_main/skeeto_mainui_config.h"
 
 #include "ui_main/skeeto_mainui_shell_state.h"
@@ -19,6 +20,7 @@
 #include "ui_main/skeeto_mainui_shortcuts.h"
 #include "ui_main/skeeto_mainui_slot_paint.h"
 
+#include <algorithm>
 #include <cstring>
 
 struct MainUiCampaign {
@@ -44,9 +46,7 @@ static const MainUiCampaign kMainUiCampaigns[] = {
 };
 static_assert(sizeof(kMainUiCampaigns) / sizeof(kMainUiCampaigns[0]) == 14, "mainmenu campaign tiers");
 const wchar_t* MainUiThemeLabel(int theme) {
-	const wchar_t* names[] = {UiText(UiId::MainUiClassic, L"经典"), L"AFTERMATH", L"SIGNAL", L"FROST"};
-	static_assert(_countof(names) == kMainUiThemeCount);
-	return names[theme];
+	return theme == 0 ? UiText(UiId::MainUiClassic, L"经典") : skmainart::looks[theme - 1].name;
 }
 
 COLORREF MainUiAccentColor() {
@@ -331,11 +331,13 @@ void MainUiDrawHome(bool registerButtons) {
 				text(0,rail,oy+U(154),white,L"SKEETO",width);
 				text(2,rail,oy+U(214),accent,MainUiElementText(931),width);
 			}
+			// Keep the theme rail above the motion switch (y=504).
+			constexpr int themePitch=(std::min)(43,(504-298)/kMainUiThemeCount);
 			for(int i=0;i<kMainUiThemeCount;++i) {
-				const int y=oy+U(298+i*43);
-				button(rail,y,width,U(37),kMainUiFirstThemeAction+i,MainUiThemeLabel(i));
+				const int y=oy+U(298+i*themePitch);
+				button(rail,y,width,U(themePitch-6),kMainUiFirstThemeAction+i,MainUiThemeLabel(i));
 				if(!registerButtons&&MainUiTheme()==i)
-					fill(rail-U(7),y+U(6),U(3),U(25),themed?skmain::Accent():accent,255);
+					fill(rail-U(7),y+U(6),U(3),U(themePitch-18),themed?skmain::Accent():accent,255);
 			}
 			if(MainUiTheme()!=0)
 				button(rail,oy+U(504),width,U(36),kMainUiMotionAction,MainUiMotionEnabled()?

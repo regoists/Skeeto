@@ -7,24 +7,11 @@
 #include "hud/satellite/skeeto_elim_hud.h"
 #include "hud/satellite/skeeto_hud.h"
 
-extern int g_menuW;
-extern int g_menuH;
-extern HMODULE g_self;
 extern HWND g_gameHwnd;
-extern HFONT g_menuGdiFont;
-extern int g_menuGdiFontTall;
-extern int g_menuGdiR;
-extern int g_menuGdiG;
-extern int g_menuGdiB;
-extern bool g_menuPaintDirty;
-extern DWORD g_menuLastDrawAt;
 extern std::atomic<bool> g_paintGameUiVisible;
 extern std::atomic<DWORD> g_menuBracketPendingAt;
 extern DWORD g_menuIgnoreOpenUntil;
 extern DWORD g_menuCmdStamp;
 
-int UiBgA();
-void MenuUpdateScale();
 int MenuPageSubCount(int page);
-void ElimInvalidateFont();
 HWND FindGameWindow();

@@ -39,7 +39,7 @@ static struct { void Reset() {} } g_fpbViewLatch;
 static void FpbEndSession() {}
 static void FpbResetTrack() {}
 static void SaveSettings() {}
-static void MenuMarkDirty() {}
+
 static void EngClientCmd(const char*) {}
 
 using FpbStudioFn = void(__thiscall*)(void*, void*, const void*, float(*)[3][4], float*, float*, const float*, int);

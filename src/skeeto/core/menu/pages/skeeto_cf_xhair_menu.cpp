@@ -34,7 +34,6 @@ bool CfXhairMenuKey(int digit) {
 	default: break;
 	}
 	SaveSettings();
-	MenuMarkDirty();
 	EngClientCmd("play buttons/button14");
 	return true;
 }
@@ -49,7 +48,6 @@ bool CfXhairMenuAdjust(int dir) {
 	else if (item->action == CfXhairMenuAction::HitTime) CfXhairCycleHold(dir);
 	else CfXhairAdjustField(CfXhairFieldForAction(item->action), dir < 0 ? -1 : 1);
 	SaveSettings();
-	MenuMarkDirty();
 	EngClientCmd("play buttons/button14");
 	return true;
 }

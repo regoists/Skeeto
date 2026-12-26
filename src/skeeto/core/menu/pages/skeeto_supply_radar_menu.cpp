@@ -11,7 +11,6 @@ void RadarMenuChanged() {
 	g_optSupplyRadar = skeeto_nav::RadarEnabled();
 	if (!g_optSupplyRadar) g_radarEditRequest.store(-1, std::memory_order_release);
 	RequestDeferredSettingsSave(GetTickCount() + 400u);
-	MenuMarkDirty();
 }
 
 bool RadarMenuAdjust(int direction) {

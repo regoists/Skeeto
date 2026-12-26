@@ -21,7 +21,6 @@ bool ListenAddrIsLoopback(const char* address);
 const char* ListenChanAddr(void* channel);
 DWORD RoundElapsedMs();
 
-void MenuMarkDirty();
 void MenuForceClose();
 void MenuToggle();
 void EscUiScheduleSettingsSave();

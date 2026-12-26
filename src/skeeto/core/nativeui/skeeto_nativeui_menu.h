@@ -43,7 +43,7 @@ static const NativeUiMenuItem* NativeUiMenuItemAt(int target,int index) {
     for(const auto& item:kNativeUiMenuItems)if(item.targets&(1<<target)){if(index--==0)return &item;}return nullptr;
 }
 static void NativeUiChanged(int target,const sknativeui::Config& c) {
-    NativeUiStore(target,c);RequestDeferredSettingsSave(GetTickCount()+400);MenuMarkDirty();
+    NativeUiStore(target,c);RequestDeferredSettingsSave(GetTickCount()+400);
 }
 static void NativeUiMenuStep(int target,int index,int delta,bool clicked) {
     using namespace sknativeui;
@@ -54,7 +54,6 @@ static void NativeUiMenuStep(int target,int index,int delta,bool clicked) {
         if (clicked) {
             g_nativeUiMenuSelection[target] = index;
             MenuNavigate(kMenuPageChatUiPosition);
-            MenuMarkDirty();
         }
         return;
     }

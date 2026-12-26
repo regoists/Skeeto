@@ -61,6 +61,10 @@ struct Suite {
 	void (*announcement)(const Announcement&);
 };
 
+#define SKEETO_HUD_SUITE(id, stem) namespace stem##_suite { const Suite& Definition(); }
+#include "hud/suites/skeeto_hud_suite_list.inl"
+#undef SKEETO_HUD_SUITE
+
 // Null for Off and unknown ids.
 const Suite* FindSuite(HudSuite id);
 }

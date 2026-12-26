@@ -15,6 +15,7 @@ HOST = r"""
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "shared/skeeto_ui_text.cpp"
 #include "ui_main/skeeto_mainui_layout.h"
+#include "ui_main/skeeto_mainui_home_paint.h"
 #include "ui_main/skeeto_mainui_services.h"
 #include "shared/skeeto_inline_edit.h"
 
@@ -116,7 +117,7 @@ int main() {
     assert(g_mainUiButtonCount > 0 && MainUiEditorHitAllowed(kMainUiEditorHitBase));
     assert(!MainUiEditorHitAllowed(kMainUiEditorHitBase + savedCount));
 
-    // Four independent theme tabs are usable on an empty canvas too. Registration
+    // All theme tabs are usable on an empty canvas too. Registration
     // cannot bake textures. Only the preview sees a draft until Apply is pressed.
     for(int width:{640,1024,1920,3440}) {
         g_mainUiSw=width;g_mainUiSh=width==640?480:width==1024?768:1080;
@@ -124,15 +125,15 @@ int main() {
         int tabs=0,right=0;
         for(int i=0;i<g_mainUiButtonCount;++i){
             auto& hit=g_mainUiButtons[i];
-            if(hit.action<726||hit.action>729)continue;
-            assert(hit.action==726+tabs&&MainUiEditorHitAllowed(hit.action));
+            if(hit.action<kMainUiFirstThemeAction||hit.action>=kMainUiFirstThemeAction+kMainUiThemeCount)continue;
+            assert(hit.action==kMainUiFirstThemeAction+tabs&&MainUiEditorHitAllowed(hit.action));
             assert(hit.x0>=right&&hit.x1<=g_mainUiSw&&hit.x1>hit.x0&&hit.y0>=0&&hit.y1>hit.y0);
             right=hit.x1;++tabs;
         }
-        assert(tabs==4&&previewTheme==-1);
+        assert(tabs==kMainUiThemeCount&&previewTheme==-1);
     }
     for(int i:{0,1,3,2}){
-        MainUiEditorAction(726+i);
+        MainUiEditorAction(kMainUiFirstThemeAction+i);
         banners=plates=0;
         MainUiDrawEditor(false);
         assert(previewTheme==i&&savedTheme==3&&saves==0);
@@ -140,14 +141,14 @@ int main() {
     }
     MainUiEditorAction(703);
     assert(MainUiEditorActive() && MainUiEditorHitAllowed(892) && !MainUiEditorHitAllowed(700));
-    assert(!MainUiEditorHitAllowed(726));
-    MainUiEditorAction(726);
+    assert(!MainUiEditorHitAllowed(kMainUiFirstThemeAction));
+    MainUiEditorAction(kMainUiFirstThemeAction);
     MainUiEditorBack();
     MainUiDrawEditor(false);assert(previewTheme==2);
     assert(MainUiEditorActive() && MainUiEditorHitAllowed(700));
     MainUiEditorAction(702);
     assert(MainUiEditorTextActive() && MainUiEditorHitAllowed(732) && !MainUiEditorHitAllowed(724));
-    assert(!MainUiEditorHitAllowed(727) && !MainUiEditorHitAllowed(733) && !MainUiEditorHitAllowed(737));
+    assert(!MainUiEditorHitAllowed(kMainUiFirstThemeAction+1) && !MainUiEditorHitAllowed(733) && !MainUiEditorHitAllowed(737));
     g_mainUiFonts[2]=37;g_mainUiFontPx[2]=18;
     for (int width:{640,1024,1920,3440}) {
         g_mainUiSw=width;g_mainUiSh=width==640?360:width==1024?768:1080;
@@ -162,7 +163,7 @@ int main() {
         MainUiDrawEditor(false);
         assert(skedit::paints==before+1);
     }
-    MainUiEditorAction(727);
+    MainUiEditorAction(kMainUiFirstThemeAction+1);
     MainUiEditorAction(732);
     MainUiDrawEditor(false);assert(previewTheme==2);
     assert(!MainUiEditorTextActive());
@@ -173,7 +174,7 @@ int main() {
 
     MainUiEditorBegin();
     MainUiDrawEditor(false);assert(previewTheme==3&&savedTheme==3);
-    MainUiEditorAction(727);
+    MainUiEditorAction(kMainUiFirstThemeAction+1);
     MainUiEditorAction(710);
     MainUiEditorAction(724);
     assert(!MainUiEditorActive() && saves == 1 && savedTheme == 1);
@@ -181,7 +182,7 @@ int main() {
     assert(g_mainUiInputSeed && g_mainUiFocus == -1 && g_mainUiPressed == -1);
 
     MainUiEditorBegin();
-    MainUiEditorAction(728);
+    MainUiEditorAction(kMainUiFirstThemeAction+2);
     MainUiEditorAction(725);
     assert(savedTheme==1&&saves==1);
     MainUiEditorBegin();
@@ -300,9 +301,43 @@ int main() {
     MainUiEditorAbort();
     skedit::End(other);
 
+    // A slider makes a five-row page, including a narrower first row. A hidden
+    // server cannot force the two-column grid. A visible one takes precedence.
+    auto& slots=g_mainUiAppliedLayout.slots;
+    g_mainUiAppliedLayout.count=11;
+    for(int i=0;i<11;++i){
+        auto& item=slots[i];item=MainUiLayoutBlank();item.id=600+i;
+        item.parent=i?600:-1;item.action=i?902:903;
+    }
+    slots[1].action=910;slots[10].action=900;slots[10].visible=0;
+    auto page=[&](int selected,int first,int count,bool wide) {
+        MainUiEditorAction(kMainUiEditorHitBase+selected);
+        MainUiDrawEditor(true);
+        int seen=0;
+        MainUiButton left{};
+        for(int i=0;i<g_mainUiButtonCount;++i) {
+            auto hit=g_mainUiButtons[i];
+            if(hit.action<kMainUiEditorHitBase)continue;
+            assert(hit.action==kMainUiEditorHitBase+first+seen);
+            if(!seen)left=hit;
+            if(seen==1){
+                if(wide)assert(hit.y0==left.y0&&hit.x0>left.x1);
+                else assert(hit.y0>left.y1&&hit.x0==left.x0);
+                if(slots[first].action==910&&!wide)assert(hit.x1>left.x1);
+            }
+            ++seen;
+        }
+        assert(seen==count);
+    };
+    MainUiEditorBegin();page(1,1,5,false);page(6,6,4,false);MainUiEditorAbort();
+    slots[1].action=902;
+    MainUiEditorBegin();page(1,1,9,false);MainUiEditorAbort();
+    slots[1].action=910;slots[10].visible=1;
+    MainUiEditorBegin();page(1,1,10,true);MainUiEditorAbort();
+
     g_mainUiAppliedLayout.count=0;
     MainUiEditorBegin();
-    MainUiEditorAction(726);MainUiDrawEditor(false);
+    MainUiEditorAction(kMainUiFirstThemeAction);MainUiDrawEditor(false);
     assert(previewTheme==0&&savedTheme==3);
     MainUiEditorAction(724);assert(savedTheme==0);
     puts("PASS: editor theme tabs, draft preview, inline editing, validation, modal isolation, cancel, apply, reset and empty layout");

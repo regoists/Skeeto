@@ -17,11 +17,9 @@
 
 // Paint owns the draft and input. Layout IO uses the existing homepage services.
 static bool g_mainUiEditing=false;
-static constexpr int kEditorThemeFirst=726;
-static_assert(kEditorThemeFirst+kMainUiThemeCount<=730); // Text dialog starts at 730.
 static int g_mainUiDraftTheme=-1;
 static bool IsThemeTab(int action) {
-	return action>=kEditorThemeFirst&&action<kEditorThemeFirst+kMainUiThemeCount;
+	return action>=kMainUiFirstThemeAction&&action<kMainUiFirstThemeAction+kMainUiThemeCount;
 }
 static MainUiLayoutSlot g_mainUiDraft[kMainUiLayoutMax]{},g_mainUiEditOriginal{};
 static int g_mainUiDraftCount=0,g_mainUiEditSelected=0,g_mainUiEditStatus=0,g_mainUiEditDrag=-1,g_mainUiEditPressed=-1;
@@ -337,7 +335,7 @@ void MainUiEditorAction(int action) {
         return;
     }
 	if(IsThemeTab(action)) {
-		if(g_mainUiEditing&&MainUiEditorHitAllowed(action))g_mainUiDraftTheme=action-kEditorThemeFirst;
+		if(g_mainUiEditing&&MainUiEditorHitAllowed(action))g_mainUiDraftTheme=action-kMainUiFirstThemeAction;
 		return;
 	}
 	if(action>=kMainUiEditorHitBase&&action<kMainUiEditorHitBase+g_mainUiDraftCount){g_mainUiEditSelected=action-kMainUiEditorHitBase;return;}
@@ -474,7 +472,7 @@ void MainUiDrawEditor(bool registration) {
 	text(232,10,UiText(UiId::MainUiEditorTheme,L"视觉主题"),128,muted);
 	constexpr int pitch=664/kMainUiThemeCount;
 	for(int i=0;i<kMainUiThemeCount;++i) {
-		const int id=kEditorThemeFirst+i,x=ox+U(370+i*pitch),y=oy,w=U(pitch-8),h=U(34);
+		const int id=kMainUiFirstThemeAction+i,x=ox+U(370+i*pitch),y=oy,w=U(pitch-8),h=U(34);
 		if(registration) {
 			MainUiEditorAddHit(x,y,x+w,y+h,id);
 			continue;
@@ -521,11 +519,29 @@ void MainUiDrawEditor(bool registration) {
 			skmain::Banner({cx+left,cy+px(welcome.y),right-left,px(welcome.h)});
 		}
 	}
-	int childRow=0;
-	for(int i=0;i<g_mainUiDraftCount;++i){const auto& b=g_mainUiDraft[i];if(b.parent!=viewParent||(!b.visible&&!g_mainUiEditShowHidden))continue;float z=g_mainUiEditCanvasScale;
+	auto shown=[&](const MainUiLayoutSlot& b) {
+		return b.parent==viewParent&&(b.visible||g_mainUiEditShowHidden);
+	};
+	MainUiFlyoutGrid grid{};
+	int pageStart=0, childRow=0;
+	if(viewParent>=0) {
+		grid=MainUiFlyoutFor(g_mainUiDraft,g_mainUiDraftCount,viewParent);
+		int selectedRow=0;
+		for(int j=0;j<g_mainUiEditSelected;++j)if(shown(g_mainUiDraft[j]))++selectedRow;
+		pageStart=selectedRow/grid.perPage*grid.perPage;
+	}
+	for(int i=0;i<g_mainUiDraftCount;++i) {
+		const auto& b=g_mainUiDraft[i];
+		if(!shown(b))continue;
+		float z=g_mainUiEditCanvasScale;
 		int bx=b.x,by=b.y,bw=b.w,bh=b.h;
-		if(viewParent>=0){int row=childRow++;int selectedRow=0;for(int j=0;j<g_mainUiEditSelected;++j)if(g_mainUiDraft[j].parent==viewParent&&(g_mainUiDraft[j].visible||g_mainUiEditShowHidden))++selectedRow;
-		bool serverMenu=viewParent==217;for(int k=0;k<g_mainUiDraftCount;++k)if(g_mainUiDraft[k].parent==viewParent&&(g_mainUiDraft[k].action==900||g_mainUiDraft[k].action==910))serverMenu=true;int perPage=serverMenu?kMainUiCustomServerPageSize:9;if(row/perPage!=selectedRow/perPage)continue;if(serverMenu){const int cols=2,gap=24,colW=(984-gap)/2,i=row%perPage,col=i%cols,r=i/cols;bx=28+col*(colW+gap);by=140+r*33;bw=colW;bh=31;}else{bx=312;by=175+(row%perPage)*36;bw=b.action==910?(b.w<320?b.w:320):728;bh=b.action==910?36:32;}}
+		if(viewParent>=0) {
+			const int row=childRow++-pageStart;
+			if(row<0)continue;
+			if(row>=grid.perPage)break;
+			const auto cell=grid.At(row,b);
+			bx=grid.Left()+cell.x; by=grid.Top()+cell.y; bw=cell.w; bh=cell.h;
+		}
 		int x=cx+(int)(bx*z+.5f),y=cy+(int)(by*z+.5f),w=(int)(bw*z+.5f),h=(int)(bh*z+.5f);
 		int hitH=h;if(MainUiIsAccentLine(b.action)&&hitH<10)hitH=10;
 		if(registration){MainUiEditorAddHit(x,y,x+w,y+hitH,kMainUiEditorHitBase+i);continue;}

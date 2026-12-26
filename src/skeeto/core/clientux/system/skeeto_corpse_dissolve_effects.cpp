@@ -30,7 +30,6 @@ static constexpr int kDissType = 0x658;
 static constexpr int kDissNextSpark = 0x65C;
 
 struct DissActive {
-	int fxIndex;
 	void* fx;
 	int targetIndex;
 	void* target;
@@ -125,19 +124,12 @@ static void** g_dissDeleteMgr = nullptr;
 static void** g_dissVt = nullptr;
 static void (__thiscall* g_dissAddFlags)(void*, int) = nullptr;
 static void (__thiscall* g_dissSetEffect)(void*, void*) = nullptr;
-static void (__thiscall* g_dissAddLeaf)(void*, int) = nullptr;
-static void (__thiscall* g_dissThink)(void*) = nullptr;
 static void* g_dissModelInfo = nullptr;
 static const void* (__thiscall* g_dissFindModel)(void*, const char*) = nullptr;
 static const void* g_dissGlow = nullptr;
 static DWORD g_dissGlowRetryAt = 0;
 static DWORD g_dissBackendRetryAt = 0;
 static int g_dissApplyLogLeft = 3;
-// Deferred hide of -lv client ragdoll that spawns a tick after dissolve apply.
-static float g_dissPulseOrg[3]{};
-static DWORD g_dissPulseNextAt = 0;
-static DWORD g_dissPulseUntil = 0;
-static int g_dissPulseLeft = 0;
 
 void DissLog(const char* msg) {
 	if (g_dissLogLeft <= 0) return;
@@ -155,14 +147,6 @@ static uintptr_t DissRelCall(uintptr_t insn) {
 	const int32_t rel = *(int32_t*)(insn + 1);
 	const uintptr_t dest = insn + 5 + (uintptr_t)rel;
 	return IsExec((void*)dest) ? dest : 0;
-}
-
-static void** DissRttiVtable(HMODULE mod, const char* rttiName) {
-	// Disabled: a previous page-walk called VirtualQuery per byte across client.dll
-	// and froze the game on the first SI death before backend-ready could log.
-	(void)mod;
-	(void)rttiName;
-	return nullptr;
 }
 
 bool ClientUxDissolveResolve() {
@@ -267,11 +251,10 @@ bool ClientUxDissolveResolve() {
 	void* think = (thinkVt && PtrCommitted(thinkVt)) ? thinkVt[1] : nullptr;
 	g_dissAddFlags = (void (__thiscall*)(void*, int))addFlags;
 	g_dissSetEffect = (void (__thiscall*)(void*, void*))setEffect;
-	g_dissAddLeaf = nullptr;
-	g_dissThink = IsExec(think) ? (void (__thiscall*)(void*))think : nullptr;
+	const bool thinkAvailable = IsExec(think);
 	g_dissLogLeft = 24;
 	g_dissBackend = 1;
-	Log("dissolve: backend ready think=%d", g_dissThink ? 1 : 0);
+	Log("dissolve: backend ready think=%d", thinkAvailable ? 1 : 0);
 	return true;
 }
 
@@ -290,18 +273,6 @@ static void DissDeleteFx(void* fx) {
 	void* mgr = *g_dissDeleteMgr;
 	if (!mgr || !EntReadable(mgr)) return;
 	g_dissDelete(mgr, fx);
-}
-
-static void DissDrawFx(void* fx) {
-	if (!DissIsFx(fx)) return;
-	void* rend = (uint8_t*)fx + 4;
-	if (!EntReadable(rend)) return;
-	void** rvt = *(void***)rend;
-	if (!PtrCommitted(rvt) || !IsExec(rvt[9])) return;
-	auto drawModel = (int (__thiscall*)(void*, int, void*))rvt[9];
-	uint8_t inst[16]{};
-	inst[0] = 255;
-	drawModel(rend, 1, inst);
 }
 
 bool DissReadOrigin(void* e, float out[3]) {
@@ -384,27 +355,12 @@ static const void* DissGlowModel() {
 	return g_dissGlow;
 }
 
-static int DissFindIndex(void* fx) {
-	if (!fx || !g_entlist) return 0;
-	int hi = EntHighestIndex();
-	if (hi > 2048) hi = 2048;
-	int lo = hi > 96 ? hi - 96 : 1;
-	if (lo < 1) lo = 1;
-	for (int i = hi; i >= lo; --i) {
-		if (EntGet(i) == fx) return i;
-	}
-	return 0;
-}
-
 static void DissWriteFloat(void* fx, int off, float v) {
 	float* p = (float*)((uint8_t*)fx + off);
 	if (PtrCommitted(p)) *p = v;
 }
 
 static void DissHideTarget(const DissActive* slot);
-static void DissHideNearOrigin(const float* origin, void* except);
-static void DissArmRagPulse(const float* origin);
-static void DissPumpRagPulse(DWORD now);
 
 bool DissApply(void* target, int targetIndex, bool trustExactId,
 	int playerUserId, unsigned int playerSpawnEpoch) {
@@ -516,8 +472,6 @@ bool DissApply(void* target, int targetIndex, bool trustExactId,
 	DissActive* slot = &g_dissActive[g_dissActiveN++];
 	*slot = {};
 	slot->fx = fx;
-	// Skip DissFindIndex (up to 96 EntGet) on the hot apply path.
-	slot->fxIndex = 0;
 	slot->target = target;
 	slot->targetIndex = targetIndex;
 	slot->playerUserId = playerPawn ? playerUserId : 0;
@@ -602,84 +556,6 @@ static void DissHideTarget(const DissActive* slot) {
 	}
 }
 
-static bool DissNear(const float* a, const float* b) {
-	const float dx = a[0] - b[0];
-	const float dy = a[1] - b[1];
-	const float dz = a[2] - b[2];
-	return dx * dx + dy * dy + dz * dz <= 384.f * 384.f;
-}
-
-// Hide at most ONE leftover client ragdoll near the dissolve target.
-// Never hide Infected class entities here — wrong lifeState would make living commons vanish.
-static bool DissHideOneRagdollNear(const float* origin, void* except, float maxDist) {
-	if (!origin || !g_entlist || maxDist <= 0.f) return false;
-	const float maxD2 = maxDist * maxDist;
-	int hi = EntHighestIndex();
-	if (hi > 2048) hi = 2048;
-	int lo = hi > 64 ? hi - 64 : 1;
-	if (lo < 1) lo = 1;
-	int bestIdx = -1;
-	void* bestE = nullptr;
-	float bestD = maxD2;
-	for (int i = hi; i >= lo; --i) {
-		if (ClientUxIsPlayerSlot(i)) continue;
-		void* e = EntGet(i);
-		if (!e || e == except || !EntReadable(e) || DissIsFx(e)) continue;
-		const char* cn = EntNetClassName(i);
-		if (!ClientUxIsClientRagdollClass(cn)) continue;
-		if (IsCommonInfectedClass(cn) || IsWitchClass(cn)) continue;
-		float o[3];
-		if (!DissReadOrigin(e, o)) continue;
-		const float dx = origin[0] - o[0];
-		const float dy = origin[1] - o[1];
-		const float dz = origin[2] - o[2];
-		const float d = dx * dx + dy * dy + dz * dz;
-		if (d > bestD) continue;
-		bestD = d;
-		bestIdx = i;
-		bestE = e;
-	}
-	if (!bestE || bestIdx <= 0) return false;
-	if (g_offEffects >= 0 && g_offEffects <= 0x4000) {
-		int* fxFlags = (int*)((uint8_t*)bestE + g_offEffects);
-		if (PtrCommitted(fxFlags)) *fxFlags |= kEfNoDraw;
-	}
-	if (g_offRenderMode >= 0 && g_offRenderMode <= 0x4000) {
-		uint8_t* mode = (uint8_t*)bestE + g_offRenderMode;
-		if (PtrCommitted(mode)) *mode = (uint8_t)kRenderNone;
-	}
-	return true;
-}
-
-static void DissHideNearOrigin(const float* origin, void* except) {
-	DissHideOneRagdollNear(origin, except, 128.f);
-}
-
-static void DissArmRagPulse(const float* origin) {
-	if (!origin) return;
-	g_dissPulseOrg[0] = origin[0];
-	g_dissPulseOrg[1] = origin[1];
-	g_dissPulseOrg[2] = origin[2];
-	const DWORD now = GetTickCount();
-	g_dissPulseUntil = now + 450;
-	g_dissPulseNextAt = now + 50;
-	g_dissPulseLeft = 5;
-}
-
-static void DissPumpRagPulse(DWORD now) {
-	if (g_dissPulseLeft <= 0) return;
-	if ((LONG)(now - g_dissPulseUntil) >= 0) {
-		g_dissPulseLeft = 0;
-		return;
-	}
-	if ((LONG)(now - g_dissPulseNextAt) < 0) return;
-	g_dissPulseNextAt = now + 80;
-	--g_dissPulseLeft;
-	// One hide attempt per pulse tick; stop early once a ragdoll was found.
-	if (DissHideOneRagdollNear(g_dissPulseOrg, nullptr, 160.f))
-		g_dissPulseLeft = 0;
-}
-
 int DissEffectsActiveCount() { return g_dissActiveN; }
 
 int DissEffectsCommonCount() {
@@ -715,8 +591,7 @@ void DissEffectsPump(DWORD now) {
 			DissDeleteFx(slot.fx);
 			continue;
 		}
-		const bool alive = DissIsFx(slot.fx)
-			&& (slot.fxIndex <= 0 || EntGet(slot.fxIndex) == slot.fx);
+		const bool alive = DissIsFx(slot.fx);
 		const bool sameTarget = slot.target && slot.targetIndex > 0
 			&& EntGet(slot.targetIndex) == slot.target;
 		const bool playerPawn = sameTarget
@@ -750,8 +625,6 @@ void DissEffectsDrop() {
 	g_dissBackendRetryAt = 0;
 	g_dissApplyLogLeft = 3;
 	g_dissLogLeft = 6;
-	g_dissPulseLeft = 0;
-	g_dissPulseUntil = 0;
 	if (g_dissBackend < 0) g_dissBackend = 0;
 }
 

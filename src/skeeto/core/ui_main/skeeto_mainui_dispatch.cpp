@@ -15,7 +15,6 @@
 #include "platform/skeeto_vgui_panel.h"
 #include "ui_main/skeeto_mainui_widgets_pump.h"
 #include "clientux/system/skeeto_catalog_precache.h"
-#include "clientux/system/skeeto_cfg_override_externs.h"
 #include "clientux/system/skeeto_game_events_shared.h"
 #include "clientux/system/skeeto_skt_cvar.h"
 #include "menu/shell/skeeto_menu_shell_externs.h"
@@ -186,7 +185,6 @@ static void MainUiOpenSettings(int page) {
 	if (!g_menuVisible) MenuToggle();
 	if (!g_menuVisible) return;
 	MenuNavigate(page);
-	MenuMarkDirty();
 	g_mainUiInputSeed = true;
 }
 struct MainUiMode { const char* id; UiTextEntry title; bool solo; const char* team; };
@@ -420,7 +418,7 @@ void MainUiSelectPanel(int panel) {
 	}
 }
 static bool MainUiAppearanceAction(int action) {
-	static_assert(kMainUiFirstThemeAction+kMainUiThemeCount<=kMainUiFirstAccentAction);
+	static_assert(kMainUiFirstThemeAction+kMainUiThemeCount<=580, "Appearance toggles start at 580");
 	if(action>=kMainUiFirstThemeAction&&action<kMainUiFirstThemeAction+kMainUiThemeCount) {
 		const int theme=action-kMainUiFirstThemeAction;
 		if(theme==MainUiTheme())return true;

@@ -7,6 +7,7 @@
 #include "bus/skeeto_proxy_bridge.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "shared/skeeto_ui_text.h"
+#include "menu/shell/art/skeeto_menu_themes.h"
 #include "skeeto_version.generated.h"
 #if !defined(SKEETO_CLIENT_RUNTIME_MENU_IDS)
 #include "menu/shell/skeeto_menu_pages.h"
@@ -66,16 +67,14 @@ static constexpr bool MenuRootItemsValid() {
 		const MenuRootItem& item = kMenuRootItems[i];
 		if ((item.action == MenuRootAction::OpenChangelog) != (item.targetPage < 0)) return false;
 	}
-	return MenuRootItemCount() > 0 && MenuRootPageCount() <= 3;
+	return MenuRootItemCount() > 0;
 }
 static const MenuRootItem* MenuRootItemAt(int subpage, int digit) {
 	if (subpage < 0 || digit < 1 || digit > kMenuRootItemsPerPage) return nullptr;
 	const int index = subpage * kMenuRootItemsPerPage + digit - 1;
 	return index >= 0 && index < MenuRootItemCount() ? &kMenuRootItems[index] : nullptr;
 }
-static_assert(MenuRootItemCount() == 25, "root menu item count changed; review pagination and key mapping");
-static_assert(MenuRootPageCount() == 3, "root menu pagination changed; review visible slots");
-;
+static_assert(MenuRootItemsValid(), "root menu item has an invalid target");
 
 enum class MenuStyleAction : unsigned char {
 	SetLanguage,
@@ -273,9 +272,8 @@ void MenuShellStylePaint(Line line, Rule rule, Footer footerNav, Pager pageNav,
 		case MenuStyleAction::ToggleOutline: toggle = g_uiOutline != 0; break;
 		case MenuStyleAction::ToggleKbListSection: toggle = g_optKbListSection; break;
 		case MenuStyleAction::CycleTheme: {
-			const wchar_t* styles[]={UiText(UiId::MenuClassic,L"经典"), UiText(UiId::MenuDusk,L"暮城 DUSK"),
-				UiText(UiId::MenuSonar,L"夜航 SONAR"),UiText(UiId::MenuRedline,L"赤印 REDLINE")};
-			swprintf_s(buf,192,format,styles[g_uiMenuTheme]);
+			const auto& label = skmenuart::themes[g_uiMenuTheme].label;
+			swprintf_s(buf, 192, format, UiText(label.id, label.chinese));
 			break;
 		}
 		case MenuStyleAction::TogglePositionEdit:

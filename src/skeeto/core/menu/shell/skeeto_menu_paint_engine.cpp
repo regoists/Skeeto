@@ -244,7 +244,7 @@ void MenuPaintEngine() {
 	SurfEnsureFont((int)(g_uiFont * g_menuScale + 0.5f));
 
 	MenuChrome chrome{};
-	if (g_uiMenuTheme && !g_menuPaintDc && g_menuPage!=kMenuPagePhilosophy)
+	if (g_uiMenuTheme && g_menuPage!=kMenuPagePhilosophy)
 		chrome.style=skmenuart::Acquire(g_uiMenuTheme,g_menuScale,chrome.id);
 	bool themed=chrome.style!=nullptr;
 	const COLORREF background = themed && !g_uiBg ? chrome.style->body : UiBgRgb();

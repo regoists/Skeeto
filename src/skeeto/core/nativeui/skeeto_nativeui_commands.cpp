@@ -9,12 +9,10 @@
 int CmdArgC(const int* cmd);
 const char* CmdArg(const int* cmd, int i);
 void ConEcho(const char* s);
-void MenuMarkDirty();
 
 static void NativeUiChanged(int target, const sknativeui::Config& c) {
 	NativeUiStore(target, c);
 	RequestDeferredSettingsSave(GetTickCount() + 400);
-	MenuMarkDirty();
 }
 
 bool WorldNamesParseInt(const char* text,int lo,int hi,int* out) {

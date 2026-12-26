@@ -31,6 +31,14 @@ Keep existing explicit reset shortcuts distinct. The volume mixer resets an alre
 
 The numbered menu shell owns its appearance. SONAR is the default when no theme is saved. Keep the theme picker first, followed by layout and palette settings. The second page groups language, typography and key bindings. Preserve explicit selections, including Classic. Keep content and actions in the same page painters for Classic and themed rendering. Add artwork under `menu/shell/art/` and compose it in `MenuChrome`. The atlas is shared across pages and replaced on a theme, UI scale or resource change. Rasterize button icons at their display size because the procedural Surface texture uses point sampling. Keep real text, shortcuts and wrap measurements live. The standalone philosophy poster keeps its own artwork.
 
+Theme and layout ownership under `src/skeeto/core/`:
+
+- Register numbered-menu styles in `menu/shell/art/skeeto_menu_themes.h`. The selector and saved range follow the table. Visible menus paint each frame through ISurface, so controls only need to invalidate the data they cache.
+- Register main-menu art and labels in `ui_main/art/skeeto_mainui_themes.h`. Match `kMainUiThemeCount` in the layout contract. Use `MainUiFlyoutFor` for both the editor and the live submenu so visible entries determine the same grid and page size.
+- Register ESC art and labels in `ui_esc/art/skeeto_esc_atlas.cpp` and match `kEscUiThemeCount` in settings. Append saved actions in `ui_esc/skeeto_escui_actions.h` and give each a label and optional native command in `kEscUiActions`. Contextual icons start after the action IDs.
+
+Keep existing theme and action IDs stable. After adding a theme, check both the editor preview and the saved selection after a reload.
+
 ### Paging, movement and focus
 
 | State | Arrow keys | Exit |
@@ -81,7 +89,7 @@ case KillFeedMenuAction::CycleSiLang:
     break;
 ```
 
-The adjustment handler passes `MenuChoiceDigit()` back through the same row lookup only when selected. Use `ClampAdd` for bounded numbers and `MenuCycleValue` for an ordered set of presets. Preserve owner-specific invalidation, click sounds, dirty marks and save timing. For commands missing `CLIENTCMD_CAN_EXECUTE`, check the existing `UnlockConCommand` / `EngClientCmdUnrestricted` path.
+The adjustment handler passes `MenuChoiceDigit()` back through the same row lookup only when selected. Use `ClampAdd` for bounded numbers and `MenuCycleValue` for an ordered set of presets. Preserve owner-specific invalidation, click sounds and save timing. For commands missing `CLIENTCMD_CAN_EXECUTE`, check the existing `UnlockConCommand` / `EngClientCmdUnrestricted` path.
 
 ### Transitions, search and movement
 

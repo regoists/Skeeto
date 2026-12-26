@@ -14,6 +14,28 @@
 const char kSkeetoDeveloperUrl[] = "https://space.bilibili.com/424692729?spm_id_from=333.1007.0.0";
 const char kSkeetoOpenSourceUrl[] = "https://github.com/regoists/Skeeto";
 
+MainUiFlyoutGrid MainUiFlyoutFor(const MainUiLayoutSlot* slots, int count, int parent) {
+    if (parent == 217) return {kMainUiCustomServerPageSize};
+    bool sliders = false;
+    for (int i = 0; i < count; ++i) {
+        const auto& slot = slots[i];
+        if (slot.parent != parent || !slot.visible) continue;
+        if (slot.action == 900) return {kMainUiCustomServerPageSize};
+        if (slot.action == 910) sliders = true;
+    }
+    return {sliders ? 5 : 9};
+}
+
+MainUiFlyoutGrid::Cell MainUiFlyoutGrid::At(int index, const MainUiLayoutSlot& slot) const {
+    if (Servers()) {
+        constexpr int gap = 24, width = (984 - gap) / 2;
+        return {12 + index % 2 * (width + gap), 140 + index / 2 * 33, width, 31};
+    }
+    const int top = 53 + index * (perPage == 5 ? 60 : 36);
+    if (slot.action == 910) return {18, top, slot.w < 320 ? slot.w : 320, 36};
+    return {18, top, 692, perPage == 5 ? 56 : 32};
+}
+
 // Shared by the default preset and explicit editor insertion, never auto-overwrites a user layout.
 static void MainUiLayoutWebPresets(MainUiLayoutSlot* slots,int* count,int parent) {
  const char* urls[]={"https://www.kitasoda.com/serverList","https://www.kitasoda.com/maps","http://61.147.247.41:23361/","https://niguban.echocn.cn/index.php?p=servers"};

@@ -1,5 +1,4 @@
 #include "ui_main/art/skeeto_mainui_atlas.h"
-#include "ui_main/art/skeeto_mainui_masthead.h"
 #include "ui_main/art/skeeto_mainui_symbols.h"
 #include "ui_main/skeeto_mainui_layout.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
@@ -9,11 +8,6 @@
 namespace skmainart {
 namespace {
 using namespace Gdiplus;
-constexpr Style looks[]={
-    {Exodus,RGB(255,244,213),RGB(255,185,66),RGB(255,225,133),RGB(30,23,22),RGB(255,130,103),0,0},
-    {Transmission,RGB(244,250,238),RGB(85,251,203),RGB(174,255,223),RGB(6,28,36),RGB(255,134,117),0,8},
-    {Alpine,RGB(240,249,255),RGB(132,223,255),RGB(213,246,255),RGB(10,25,50),RGB(255,157,171),8,0}
-};
 static_assert(_countof(looks)+1==kMainUiThemeCount);
 
 Color Tone(COLORREF c,int a=255) {return Color(BYTE(a),GetRValue(c),GetGValue(c),GetBValue(c));}
@@ -87,11 +81,11 @@ void Plate(Graphics& g,const Style& s,Part part,int w,int h) {
     }
 }
 
-void PaintPart(Graphics& g,const Style& style,Part part,int theme,int w,int h) {
+void PaintPart(Graphics& g,const Style& style,Part part,int w,int h) {
     switch(part){
     case Part::Wordmark:
         g.ScaleTransform(.5f,.5f);
-        Masthead(g,theme);
+        style.wordmark(g);
         break;
     case Part::Swatch: {
         GraphicsPath mask;
@@ -155,7 +149,7 @@ void PaintPart(Graphics& g,const Style& style,Part part,int theme,int w,int h) {
     }
 }
 
-bool Bake(Atlas& atlas,int theme,float scale,BYTE* pixels) {
+bool Bake(Atlas& atlas,float scale,BYTE* pixels) {
     XhairGdiplusInit();
     XhairGdiBorrow borrow;
     if(!borrow.live)return false;
@@ -185,7 +179,7 @@ bool Bake(Atlas& atlas,int theme,float scale,BYTE* pixels) {
     for(int i=0;i<int(Part::Count);i++){
         auto r=areas[i];
         const Tile tile{2*r.x,2*r.y,2*r.w,2*r.h};
-        if(!stamp(atlas.regions[i],tile,r.w,r.h,[&]{PaintPart(g,*atlas.style,Part(i),theme,r.w,r.h);}))return false;
+        if(!stamp(atlas.regions[i],tile,r.w,r.h,[&]{PaintPart(g,*atlas.style,Part(i),r.w,r.h);}))return false;
     }
     // Standard buttons, featured shortcuts and flyout arrows use different
     // pixel sizes. Rasterize each on its own grid to avoid point downsampling.
@@ -239,7 +233,7 @@ const Atlas* Acquire(int theme,float scale) {
     auto factory=SurfFindRgbaTextureFactory();
     if(!factory.create)return nullptr;
     std::unique_ptr<BYTE[]> pixels(new(std::nothrow) BYTE[width*height*4]);
-    if(!pixels||!Bake(sheet,theme,scale,pixels.get()))return nullptr;
+    if(!pixels||!Bake(sheet,scale,pixels.get()))return nullptr;
     if(sheet.id<0)sheet.id=factory.create(factory.surface,true);
     ready=sheet.id>=0&&Upload(sheet.id,pixels.get());
     return ready?&sheet:nullptr;

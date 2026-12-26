@@ -23,7 +23,6 @@ void PluginMenuEnter(unsigned slot) {
 	g_pluginMenuRestoreSub = -1;
 	MenuNavigate(kMenuPagePluginPage);
 	skplugins::RequestPage(slot, 0);
-	MenuMarkDirty();
 }
 
 } // namespace
@@ -96,11 +95,10 @@ void PluginMenuPaintPump(int mode) {
 	if (g_menuPage == kMenuPagePluginPage && PluginMenuSnapshotReady() && !skplugins::Pending() && g_pluginMenuRestoreSub >= 0) {
 		MenuNavigate(g_menuPage, g_pluginMenuRestoreSub);
 		g_pluginMenuRestoreSub = -1;
-		MenuMarkDirty();
 	}
 	if (g_menuPage == kMenuPagePluginPage && PluginMenuSnapshotReady()) {
 		const int pages = PluginMenuPageCount(kMenuPagePluginPage);
-		if (g_menuSub >= pages) { MenuNavigate(g_menuPage, pages - 1); MenuMarkDirty(); }
+		if (g_menuSub >= pages) MenuNavigate(g_menuPage, pages - 1);
 	}
 }
 
@@ -111,7 +109,6 @@ void PluginMenuStep(int digit) {
 		if (index == 0) {
 			g_optPluginPlatform = !g_optPluginPlatform;
 			RequestDeferredSettingsSave(GetTickCount() + 400);
-			MenuMarkDirty();
 		} else if (index > 0 && index <= (int)skplugins::Count())
 			PluginMenuEnter((unsigned)index - 1);
 		return;
@@ -133,7 +130,6 @@ void PluginMenuStep(int digit) {
 		} else {
 			MenuNavigate(kMenuPagePluginPlatform, (int)(g_pluginMenuSlot + 1) / kMenuItemsPerPage);
 		}
-		MenuMarkDirty();
 		return;
 	}
 	if (!PluginMenuSnapshotReady() || skplugins::Pending()) return;
@@ -142,7 +138,6 @@ void PluginMenuStep(int digit) {
 	if (index >= page.count) return;
 	const auto& item = page.items[index];
 	g_pluginMenuSelection = (int)index;
-	MenuMarkDirty();
 	if (item.flags & SKT_MENU_DISABLED) return;
 	if (item.type == SKT_MENU_SUBMENU) {
 		if (g_pluginMenuDepth == skplugins::kMaxDepth) return;

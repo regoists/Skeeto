@@ -1,11 +1,11 @@
 {
   "files": {
     "bus/helpers/skeeto_surf_helpers.cpp": {
-      "lines": 1525,
+      "lines": 1375,
       "reason": "existing debt at gate introduction"
     },
     "bus/skeeto_client_runtime.cpp": {
-      "lines": 4535,
+      "lines": 4050,
       "reason": "existing debt at gate introduction; +10 host Paint dispatch that keeps director panel and bug boxes under chapter stats, TAB and score"
     },
     "chapstats/skeeto_chapstats_panel.cpp": {
@@ -13,7 +13,7 @@
       "reason": "existing debt at gate introduction"
     },
     "clientux/combat/skeeto_hit_feedback.cpp": {
-      "lines": 1450,
+      "lines": 1425,
       "reason": "existing debt at gate introduction"
     },
     "clientux/combat/skeeto_si_health.cpp": {
@@ -41,23 +41,19 @@
       "reason": "existing debt at gate introduction"
     },
     "hud/satellite/skeeto_satellite_hud.cpp": {
-      "lines": 1600,
+      "lines": 1550,
       "reason": "existing debt at gate introduction; +25 to receive its own HUD toggles from the bus (file was 1837 before interact/revive moved out)"
     },
     "hud/team/skeeto_team_hud.cpp": {
-      "lines": 2450,
+      "lines": 2325,
       "reason": "existing debt at gate introduction"
     },
     "hud/world/skeeto_world_notice.cpp": {
-      "lines": 1600,
+      "lines": 1500,
       "reason": "existing debt at gate introduction"
     },
     "killfeed/skeeto_killfeed_mod.cpp": {
-      "lines": 1400,
-      "reason": "existing debt at gate introduction"
-    },
-    "menu/shell/skeeto_menu_input_runtime.cpp": {
-      "lines": 1150,
+      "lines": 1350,
       "reason": "existing debt at gate introduction"
     },
     "platform/skeeto_background.cpp": {
@@ -73,7 +69,7 @@
       "reason": "existing debt at gate introduction"
     },
     "tab/skeeto_tab_board.cpp": {
-      "lines": 1125,
+      "lines": 1100,
       "reason": "existing debt at gate introduction"
     },
     "ui_esc/skeeto_escui_editor.cpp": {
@@ -81,12 +77,12 @@
       "reason": "existing debt at gate introduction"
     },
     "view/skeeto_freecam_fpb.cpp": {
-      "lines": 1050,
+      "lines": 1025,
       "reason": "existing debt at gate introduction"
     }
   },
   "externs": {
-    "total": 1804,
+    "total": 1752,
     "reason": "existing debt at gate introduction"
   },
   "broad_headers": {
@@ -95,7 +91,7 @@
       "reason": "existing reach at gate extension"
     },
     "hud/satellite/skeeto_hud.h": {
-      "lines": 425,
+      "lines": 400,
       "reason": "existing reach at gate extension"
     }
   }

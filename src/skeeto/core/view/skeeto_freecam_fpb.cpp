@@ -942,12 +942,10 @@ void SkCmd_FreeCam(int* cmd) {
 		if (!g_optFreeCam) g_optFreeCam = true;
 		FreeCamToggleFlying();
 		RequestDeferredSettingsSave(GetTickCount() + 400u);
-		MenuMarkDirty();
 	} else if (!strcmp(arg, "0") || !strcmp(arg, "1")) {
 		g_optFreeCam = arg[0] == '1';
 		if (!g_optFreeCam) FreeCamSetFlying(false);
 		RequestDeferredSettingsSave(GetTickCount() + 400u);
-		MenuMarkDirty();
 	}
 	char line[224];
 	snprintf(line, sizeof(line),
