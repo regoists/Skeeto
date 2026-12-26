@@ -16,6 +16,7 @@ HOST = r"""
 #include "shared/skeeto_ui_text.cpp"
 #include "ui_main/skeeto_mainui_layout.h"
 #include "ui_main/skeeto_mainui_services.h"
+#include "shared/skeeto_inline_edit.h"
 
 #include <cassert>
 #include <initializer_list>
@@ -64,9 +65,39 @@ void SurfColor(int, int, int, int) {}
 void SurfFill(int, int, int, int) {}
 void SurfLine(int, int, int, int) {}
 bool MainUiExternalValid(int, const char*) { return true; }
-void MainUiServicesCancelText(MainUiTextRequest) {}
-MainUiTextRequest MainUiServicesText(const wchar_t*, const char*, int) { return 1; }
-MainUiTextResult MainUiServicesTakeText(MainUiTextRequest, wchar_t*, int) { return MainUiTextResult::None; }
+namespace skedit {
+unsigned current=0, sequence=0;
+int capacity=0, paints=0, suspends=0;
+wchar_t input[384]{};
+Result result=Result::Editing;
+unsigned Begin(const wchar_t* seed, int limit) {
+    if (current) return 0;
+    capacity=limit;
+    wcscpy_s(input,seed);
+    result=Result::Editing;
+    return current=++sequence;
+}
+void Suspend(unsigned ticket) { assert(current && ticket==current); ++suspends; }
+void End(unsigned ticket) { assert(current && ticket==current); current=0; }
+bool Paste(unsigned ticket) {
+    assert(current && ticket==current);
+    wcscpy_s(input,L"联机开黑");
+    return true;
+}
+Result Read(unsigned ticket,wchar_t* out,int cap,bool focused) {
+    assert(focused);
+    assert(current && ticket==current && cap>capacity);
+    wcscpy_s(out,cap,input);
+    auto next=result;
+    result=Result::Editing;
+    return next;
+}
+void Paint(unsigned ticket,int x,int y,int w,int h,unsigned long font,int tall,COLORREF,COLORREF,const wchar_t*) {
+    assert(current && ticket==current && font==g_mainUiFonts[2] && tall==g_mainUiFontPx[2]);
+    assert(x>=0 && y>=0 && w>0 && h>=tall && x+w<=g_mainUiSw && y+h<=g_mainUiSh);
+    ++paints;
+}
+}
 """
 
 CASES = r"""
@@ -116,7 +147,21 @@ int main() {
     assert(MainUiEditorActive() && MainUiEditorHitAllowed(700));
     MainUiEditorAction(702);
     assert(MainUiEditorTextActive() && MainUiEditorHitAllowed(732) && !MainUiEditorHitAllowed(724));
-    assert(!MainUiEditorHitAllowed(727));
+    assert(!MainUiEditorHitAllowed(727) && !MainUiEditorHitAllowed(733) && !MainUiEditorHitAllowed(737));
+    g_mainUiFonts[2]=37;g_mainUiFontPx[2]=18;
+    for (int width:{640,1024,1920,3440}) {
+        g_mainUiSw=width;g_mainUiSh=width==640?360:width==1024?768:1080;
+        int before=skedit::paints;
+        MainUiDrawEditor(true);
+        assert(g_mainUiButtonCount==3 && skedit::paints==before);
+        for (int i=0;i<g_mainUiButtonCount;++i) {
+            const auto& hit=g_mainUiButtons[i];
+            assert(MainUiEditorHitAllowed(hit.action));
+            assert(hit.x0>=0 && hit.y0>=0 && hit.x1<=width && hit.y1<=g_mainUiSh);
+        }
+        MainUiDrawEditor(false);
+        assert(skedit::paints==before+1);
+    }
     MainUiEditorAction(727);
     MainUiEditorAction(732);
     MainUiDrawEditor(false);assert(previewTheme==2);
@@ -169,12 +214,98 @@ int main() {
     MainUiConfigValues restored{};
     assert(MainUiConfigReadProfile(profile, restored));
     assert(g_mainUiAppliedLayout.slots[element].parent == -1);
+    // Click paste/apply, type Chinese, cancel a replacement and re-open the draft.
+    auto& slot=g_mainUiAppliedLayout.slots[button];
+    slot.action=910;
+    strcpy_s(slot.parameter,"volume 0 1 0.01");
+    wcscpy_s(slot.paramText,L"volume 0 1 0.01");
+    MainUiEditorBegin();
+    MainUiEditorAction(kMainUiEditorHitBase+button);
+    MainUiEditorAction(702);
+    assert(skedit::capacity==63 && !MainUiEditorHitAllowed(733));
+    MainUiEditorAction(730);
+    unsigned ticket=skedit::current;
+    MainUiEditorSuspendInput();
+    assert(skedit::suspends==1 && skedit::current==ticket);
+    MainUiEditorAction(731);
+    assert(!skedit::current && !MainUiEditorTextActive() && wcscmp(slot.text,L"联机开黑"));
+    MainUiEditorAction(702);
+    assert(!wcscmp(skedit::input,L"联机开黑"));
+    wcscpy_s(skedit::input,L"放弃");
+    skedit::result=skedit::Result::Cancelled;
+    MainUiEditorPoll();
+    assert(!skedit::current && MainUiEditorActive());
+
+    MainUiEditorAction(738);
+    const unsigned rgbTicket=skedit::current;
+    wcscpy_s(skedit::input,L"256 2 3");
+    skedit::result=skedit::Result::Accepted;
+    MainUiEditorPoll();
+    assert(MainUiEditorTextActive() && skedit::current==rgbTicket);
+    wcscpy_s(skedit::input,L"33 127 255");
+    skedit::result=skedit::Result::Accepted;
+    MainUiEditorPoll();
+    assert(!skedit::current);
+    MainUiEditorAction(704);
+    MainUiDrawEditor(true);
+    assert(g_mainUiButtonCount==7 && skedit::capacity==383);
+    wcscpy_s(skedit::input,L"volume 0 5 0.25");
+    MainUiEditorAction(734);
+    assert(!wcscmp(skedit::input,L"0"));
+    wcscpy_s(skedit::input,L"invalid");
+    MainUiEditorAction(735);
+    assert(!wcscmp(skedit::input,L"invalid"));
+    wcscpy_s(skedit::input,L"1");
+    MainUiEditorAction(735);
+    assert(!wcscmp(skedit::input,L"5"));
+    MainUiEditorAction(731);
+    MainUiEditorAction(724);
+    assert(!skedit::current && !wcscmp(slot.text,L"联机开黑"));
+    assert(slot.color==(0x1000000|RGB(33,127,255)) && !strcmp(slot.parameter,"volume 1 5 0.25"));
+
+    MainUiEditorBegin();
+    MainUiEditorAction(kMainUiEditorHitBase+element);
+    MainUiEditorAction(702);
+    assert(skedit::capacity==383);
+    MainUiEditorBack();
+    assert(!skedit::current && MainUiEditorActive());
+    MainUiEditorAction(739);
+    skedit::result=skedit::Result::Failed;
+    MainUiEditorPoll();
+    assert(!skedit::current && !MainUiEditorTextActive());
+    MainUiEditorAction(739);
+    MainUiEditorAbort();
+    assert(!skedit::current);
+
+    // A server address uses a generic parameter field, retaining the existing validator.
+    slot.action=900;
+    strcpy_s(slot.parameter,"127.0.0.1:27015");
+    wcscpy_s(slot.paramText,L"127.0.0.1:27015");
+    MainUiEditorBegin();
+    MainUiEditorAction(kMainUiEditorHitBase+button);
+    MainUiEditorAction(704);
+    assert(!wcscmp(skedit::input,slot.paramText));
+    wcscpy_s(skedit::input,L"invalid address");
+    MainUiEditorAction(731);
+    assert(MainUiEditorTextActive());
+    wcscpy_s(skedit::input,L"127.0.0.1:27016");
+    MainUiEditorAction(731);
+    MainUiEditorAction(724);
+    assert(!strcmp(slot.parameter,"127.0.0.1:27016"));
+
+    unsigned other=skedit::Begin(L"busy",63);
+    MainUiEditorBegin();
+    MainUiEditorAction(702);
+    assert(!MainUiEditorTextActive() && skedit::current==other);
+    MainUiEditorAbort();
+    skedit::End(other);
+
     g_mainUiAppliedLayout.count=0;
     MainUiEditorBegin();
     MainUiEditorAction(726);MainUiDrawEditor(false);
     assert(previewTheme==0&&savedTheme==3);
     MainUiEditorAction(724);assert(savedTheme==0);
-    puts("PASS: editor theme tabs, draft preview, modal isolation, cancel, apply, reset and empty layout");
+    puts("PASS: editor theme tabs, draft preview, inline editing, validation, modal isolation, cancel, apply, reset and empty layout");
 }
 """
 

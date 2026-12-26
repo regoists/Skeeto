@@ -435,11 +435,17 @@ void MainUiServicesTestDialogGate(HANDLE gate){dialogTestGate=gate;}
 bool MainUiServicesTestDialogActive(){return profileDialog.thread!=nullptr;}
 #endif
 
-MainUiTextRequest MainUiServicesText(const wchar_t* seed,const char* caption,int limit){
- if(!seed||!caption||limit<1||limit>383||wcsnlen(seed,384)>(size_t)limit||strlen(caption)>=512||dialogBusy.load()||!TryAcquireSRWLockExclusive(&lock))return 0;
+MainUiTextRequest MainUiServicesReserveText(){
+ if(dialogBusy.load()||!TryAcquireSRWLockExclusive(&lock))return 0;
  if(activeTextTicket.load()||!accepting.load()){ReleaseSRWLockExclusive(&lock);return 0;}
  if(++nextTextTicket==0)++nextTextTicket;unsigned ticket=nextTextTicket;activeTextTicket=ticket;textResult=MainUiTextResult::None;textReadyTicket=0;
- ReleaseSRWLockExclusive(&lock);Job job{};job.type=8;job.generation=ticket;job.textLimit=limit;strcpy_s(job.parameter,caption);
+ ReleaseSRWLockExclusive(&lock);return ticket;
+}
+MainUiTextRequest MainUiServicesText(const wchar_t* seed,const char* caption,int limit){
+ if(!seed||!caption||limit<1||limit>383||wcsnlen(seed,384)>(size_t)limit||strlen(caption)>=512)return 0;
+ unsigned ticket=MainUiServicesReserveText();
+ if(!ticket)return 0;
+ Job job{};job.type=8;job.generation=ticket;job.textLimit=limit;strcpy_s(job.parameter,caption);
  if(Post(job,seed,(wcslen(seed)+1)*sizeof(wchar_t)))return ticket;
  activeTextTicket.compare_exchange_strong(ticket,0);return 0;
 }

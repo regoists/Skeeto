@@ -1,3 +1,4 @@
+#include "shared/skeeto_inline_edit.h"
 #include "menu/shell/skeeto_menu_input_runtime.h"
 #include "menu/shell/skeeto_menu_route_dispatch.h"
 #include "settings/skeeto_settings_save_schedule.h"
@@ -57,7 +58,7 @@ bool MenuSelectChoice(int digit) {
 }
 
 static void MenuOnVk(DWORD vk) {
-	if (!g_menuVisible || g_menuParked) return;
+	if (!g_menuVisible || g_menuParked || skedit::Active()) return;
 	if(vk=='R' && g_menuPage==kMenuPagePluginPage){PluginMenuRefresh();return;}
 	MenuMarkDirty();
 	if (vk == VK_ESCAPE) {
@@ -525,6 +526,25 @@ void MenuPollPaintKeys() {
 	static bool pMinus = false, pPlus = false, pSub = false, pAdd = false;
 	static bool pLeft = false, pRight = false;
 
+	// These keys are polled independently of window focus. Consume their
+	// edges during input and on return, including the Esc that dismissed it.
+	static bool wasTyping = false;
+	const bool typing = skedit::Active();
+	if (typing || wasTyping) {
+		wasTyping = typing;
+		MenuKeyEdge(VK_OEM_4, &pOem4);
+		MenuKeyEdge(VK_ESCAPE, &pEsc);
+		MenuKeyEdge(VK_OEM_MINUS, &pMinus); MenuKeyEdge(VK_OEM_PLUS, &pPlus);
+		MenuKeyEdge(VK_SUBTRACT, &pSub); MenuKeyEdge(VK_ADD, &pAdd);
+		MenuKeyEdge(VK_LEFT, &pLeft); MenuKeyEdge(VK_RIGHT, &pRight);
+		for (int d = 0; d < 10; ++d) {
+			MenuKeyEdge('0' + d, &pDigit[d]);
+			MenuKeyEdge(VK_NUMPAD0 + d, &pNum[d]);
+		}
+		g_menuBracketPendingAt.store(0, std::memory_order_release);
+		return;
+	}
+
 	const bool bracketPressed = MenuKeyEdge(VK_OEM_4, &pOem4);
 	if (g_optForceMenuBind && bracketPressed && GetTickCount() >= g_menuIgnoreOpenUntil) {
 		if (GetTickCount() - g_menuCmdStamp >= 120)
@@ -569,6 +589,9 @@ void MenuPollPaintKeys() {
 		if (MenuKeyEdge('0' + d, &pDigit[d])) MenuOnVk((DWORD)('0' + d));
 		if (MenuKeyEdge(VK_NUMPAD0 + d, &pNum[d])) MenuOnVk((DWORD)(VK_NUMPAD0 + d));
 	}
+	// A digit above may just have opened search. The next Paint can receive
+	// and consume Esc before we have polled even one frame of editing.
+	wasTyping = skedit::Active();
 	// 自由组合页的非数字键：方向键/F/C/V。
 	if (g_menuPage == kMenuPageFeedbackPicker) {
 		static bool pPicker[7]{};
@@ -658,7 +681,7 @@ void MenuTick() {
 	// While stock dialogs/console own the main menu, park our settings too.
 	// Worker reads only Paint-published flags and cannot unpark over a dialog.
 	if (!ingame && g_mainUiMenuContext.load(std::memory_order_acquire)
-		&& !g_mainUiInputReady.load(std::memory_order_acquire) && !MenuDiscoveryOwnsFocus(GetForegroundWindow())) {
+		&& !g_mainUiInputReady.load(std::memory_order_acquire)) {
 		g_menuParked = true;
 		MenuCancelHudHold();
 		return;
@@ -667,7 +690,7 @@ void MenuTick() {
 	if (!g_gameHwnd || !IsWindow(g_gameHwnd))
 		g_gameHwnd = FindGameWindow();
 	HWND fg = GetForegroundWindow();
-	const bool otherApp = (!fg || !g_gameHwnd || fg != g_gameHwnd) && !MenuDiscoveryOwnsFocus(fg);
+	const bool otherApp = !fg || !g_gameHwnd || fg != g_gameHwnd;
 	if (otherApp) {
 		if (!g_menuParked) {
 			g_menuParked = true;

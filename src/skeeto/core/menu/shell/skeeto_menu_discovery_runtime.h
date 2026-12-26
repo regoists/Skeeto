@@ -11,7 +11,6 @@ int MenuDiscoveryPageCount(int page);
 void MenuDiscoveryLayout();
 bool MenuDiscoveryRequest(bool newSearch);
 void MenuDiscoveryRestore(const MenuReturnFrame& frame);
-bool MenuDiscoveryOwnsFocus(HWND foreground);
 void MenuDiscoveryCancelInput();
 void MenuDiscoveryPump();
 void MenuDiscoveryKey(int digit);

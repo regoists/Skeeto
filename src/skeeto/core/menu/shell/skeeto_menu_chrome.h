@@ -16,6 +16,7 @@ struct MenuChrome {
     int smallPx=0;
     bool Frame(COLORREF bg,int alpha,int page,int sub);
     void Heading(const wchar_t* label,bool brand,COLORREF ink) const;
+    void SearchField(unsigned ticket, int y, int lineHeight, int length) const;
     void Home(int y,int key,int target,const wchar_t* label,COLORREF ink,int height) const;
     bool Row(int& x,int y,int key,const wchar_t* label,COLORREF ink,bool inlineValue,COLORREF swatch) const;
     void Footer(int page,int sub,int pages) const;

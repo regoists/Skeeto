@@ -104,15 +104,20 @@ static void Network(int family,bool bracket=true,bool silentFirst=false){
 }
 static void TextRequests(const char* gameRoot){
  MainUiServicesInit(gameRoot);wchar_t output[384]{};
- auto first=MainUiServicesText(L"", "Skeeto search input test",64);assert(first);
+ auto inlineTicket=MainUiServicesReserveText();assert(inlineTicket);
+ assert(!MainUiServicesText(L"", "Skeeto competing dialog"));
+ MainUiServicesCancelText(inlineTicket+1);assert(!MainUiServicesReserveText());
+ MainUiServicesCancelText(inlineTicket);
+ auto first=MainUiServicesText(L"", "Skeeto dialog input test",64);assert(first);
  assert(!MainUiServicesText(L"other", "Skeeto competing editor test"));
  MainUiServicesCancelText(first+1);MainUiServicesWorkerPump();
  HWND window=nullptr;DWORD until=GetTickCount()+2000;
- while((LONG)(GetTickCount()-until)<0){window=FindWindowW(nullptr,L"Skeeto search input test");if(window&&GetDlgItem(window,100))break;Sleep(1);}assert(window);
+ while((LONG)(GetTickCount()-until)<0){window=FindWindowW(nullptr,L"Skeeto dialog input test");if(window&&GetDlgItem(window,100))break;Sleep(1);}assert(window);
  assert(SendDlgItemMessageW(window,100,EM_GETLIMITTEXT,0,0)==64);
  assert(MainUiServicesTextOwnsWindow(first,(uintptr_t)window));
  assert(!MainUiServicesTextOwnsWindow(first+1,(uintptr_t)window));
  assert(!MainUiServicesTextOwnsWindow(first,(uintptr_t)GetDesktopWindow()));
+ assert(!MainUiServicesReserveText());
  assert(MainUiServicesTakeText(first+1,output,384)==MainUiTextResult::None);
  SetDlgItemTextW(window,100,L"持枪 镜像");SendMessageW(window,WM_COMMAND,IDOK,0);
  MainUiTextResult result=MainUiTextResult::None;until=GetTickCount()+2000;

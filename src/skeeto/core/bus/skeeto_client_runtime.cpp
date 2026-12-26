@@ -3348,7 +3348,6 @@ const wchar_t* ThrowLandStyleHint() {
 #include "menu/pages/skeeto_cf_feedback_menu.h"
 #undef SKEETO_CLIENT_RUNTIME_MENU_IDS
 
-bool MainUiMenuDiscoveryOwnsFocus(HWND fg) { return MenuDiscoveryOwnsFocus(fg); }
 
 bool MenuShellDiscoveryRequest(bool newSearch) {
 	return MenuDiscoveryRequest(newSearch);

@@ -3,7 +3,7 @@
 #include "menu/shell/skeeto_menu_pages.h"
 #include "menu/shell/skeeto_menu_discovery_host.h"
 #include "menu/shell/skeeto_menu_input_runtime.h"
-#include "ui_main/skeeto_mainui_services.h"
+#include "shared/skeeto_inline_edit.h"
 #include "menu/pages/skeeto_navigation_menu.h"
 #include "menu/pages/skeeto_supply_radar_menu.h"
 #include "menu/pages/skeeto_sound_volume_menu.h"
@@ -13,8 +13,13 @@
 
 static int g_menuSearchRows = kMenuDiscoveryPerPage;
 static bool g_menuSearchNewRequest = false;
-skmenufind::Index<_countof(kMenuDiscoveryEntries)> g_menuSearch(kMenuDiscoveryEntries);
-std::atomic_uint g_menuSearchRequest{0};
+static MenuSearchIndex g_menuSearch(kMenuDiscoveryEntries), preview(kMenuDiscoveryEntries);
+static wchar_t draft[skmenufind::kQueryLimit + 1]{};
+static std::atomic_uint g_menuSearchRequest{0};
+MenuSearchView MenuDiscoveryResults() {
+	const unsigned ticket = g_menuSearchRequest.load();
+	return {ticket ? preview : g_menuSearch, ticket, ticket ? static_cast<int>(wcslen(draft)) : 0};
+}
 unsigned g_menuDiscoveryRevision = 0;
 DWORD g_menuDiscoveryNoticeUntil = 0;
 bool g_menuDiscoveryFailed = false;
@@ -42,7 +47,7 @@ void MenuDiscoveryLayout() {
 	const int available = g_menuClientCh > 80 && g_menuScale > 0.01f
 		? static_cast<int>((g_menuClientCh - 2 * kMenuMargin) / g_menuScale)
 		: kMenuDesignH;
-	const int header = 48 + height * 2 + 4;
+	const int header = 48 + height * 2 + 22;
 	const int footer = MenuFooterReserve() + height + 20;
 	const int rows = (std::max)(1, (std::min)(kMenuDiscoveryPerPage, (available - header - footer) / (3 * height + 6)));
 	if (g_menuSearchRows != rows) {
@@ -59,11 +64,12 @@ static void MenuDiscoveryNotice(bool failed) {
 }
 bool MenuDiscoveryRequest(bool newSearch) {
 	if (g_menuSearchRequest) { MenuDiscoveryNotice(false); return false; }
-	wchar_t title[96]{}; char caption[512]{};
-	swprintf_s(title, L"Skeeto - %s", UiText(UiId::FindSearchTitle, L"搜索功能"));
-	WideCharToMultiByte(CP_UTF8, 0, title, -1, caption, _countof(caption), nullptr, nullptr);
-	const auto ticket = MainUiServicesText(g_menuSearch.query, caption, skmenufind::kQueryLimit);
+	const auto ticket = skedit::Begin(g_menuSearch.query, skmenufind::kQueryLimit);
 	if (!ticket) { MenuDiscoveryNotice(false); return false; }
+	g_menuDiscoveryNoticeUntil = 0;
+	wcscpy_s(draft, g_menuSearch.query);
+	preview.Search(draft);
+	++g_menuDiscoveryRevision;
 	g_menuSearchRequest = ticket;
 	g_menuSearchNewRequest = newSearch;
 	if (newSearch) MenuNavigate(kMenuPageSearch);
@@ -80,34 +86,44 @@ void MenuDiscoveryRestore(const MenuReturnFrame& frame) {
 	if (RadarMenuSelectionValid(frame.parentPage, frame.parentSub, frame.parentRadarSelection))
 		g_radarMenuSel = frame.parentRadarSelection;
 }
-bool MenuDiscoveryOwnsFocus(HWND foreground) {
-	return MainUiServicesTextOwnsWindow(g_menuSearchRequest.load(std::memory_order_relaxed), reinterpret_cast<std::uintptr_t>(foreground));
-}
 void MenuDiscoveryCancelInput() {
-	MainUiServicesCancelText(g_menuSearchRequest.exchange(0, std::memory_order_acq_rel));
+	skedit::End(g_menuSearchRequest.exchange(0));
 }
 void MenuDiscoveryPump() {
-	if (!g_menuSearchRequest) return;
-	if (g_menuVisible && g_menuPage == kMenuPageSearch && MenuDiscoveryOwnsFocus(GetForegroundWindow())) g_menuParked = false;
+	const unsigned ticket = g_menuSearchRequest.load();
+	if (!ticket) return;
 	if (!g_menuVisible || g_menuPage != kMenuPageSearch) { MenuDiscoveryCancelInput(); return; }
 	wchar_t text[skmenufind::kQueryLimit + 1]{};
-	const auto result = MainUiServicesTakeText(g_menuSearchRequest, text, _countof(text));
-	// Worker can park a main-menu view using the previous input-ready snapshot
-	// just after the dialog closes. Consume a completed result before parking
-	// hides the view; only Paint owns query/navigation state. A parked view
-	// also retains its request if the service lock is momentarily occupied.
-	if (result == MainUiTextResult::None) return;
-	g_menuSearchRequest = 0;
-	if (result == MainUiTextResult::Accepted) {
+	const auto result = skedit::Read(ticket, text, _countof(text), !g_menuParked);
+	if (result == skedit::Result::PasteRejected) {
+		MenuDiscoveryNotice(true);
+		return;
+	}
+	if (result == skedit::Result::Editing) {
+		// Keep raw input separate from the matcher, which normalizes spaces.
+		if (wcscmp(text, draft)) {
+			g_menuDiscoveryNoticeUntil = 0;
+			wcscpy_s(draft, text);
+			preview.Search(draft);
+			++g_menuDiscoveryRevision;
+			MenuMarkDirty();
+		}
+		return;
+	}
+	unsigned expected = ticket;
+	if (!g_menuSearchRequest.compare_exchange_strong(expected, 0)) return;
+	skedit::End(ticket);
+	g_menuDiscoveryNoticeUntil = 0;
+	++g_menuDiscoveryRevision;
+	if (result == skedit::Result::Accepted) {
 		g_menuSearch.Search(text);
 		MenuNavigate(g_menuPage);
-		++g_menuDiscoveryRevision;
 	} else {
 		if (g_menuSearchNewRequest) {
 			const bool parked = g_menuParked; g_menuParked = false;
 			MenuProcessKey(0); g_menuParked = parked;
 		}
-		if (result == MainUiTextResult::Failed) MenuDiscoveryNotice(true);
+		if (result == skedit::Result::Failed) MenuDiscoveryNotice(true);
 	}
 	MenuMarkDirty();
 }
@@ -120,7 +136,7 @@ static void MenuDiscoveryJump(int index) {
 }
 void MenuDiscoveryKey(int digit) {
 	if (digit == 0) {
-		if (g_menuSearchRequest) { MainUiServicesCancelText(g_menuSearchRequest); g_menuSearchRequest = 0; }
+		MenuDiscoveryCancelInput();
 		MenuNavigate(kMenuPageRoot);
 		return;
 	}
@@ -134,7 +150,7 @@ void MenuDiscoveryKey(int digit) {
 }
 
 // The cache touches only this page's five entries. It is invalidated by actual
-// list/page/language/font/scale changes; Paint never searches or sorts a catalog.
+// list/page/language/font/scale changes. Measuring and drawing never run the matcher.
 void MenuDiscoveryFit(wchar_t* text, int width) {
 	const int length = static_cast<int>(wcslen(text));
 	if (MenuTextDesignW(text) <= width) return;

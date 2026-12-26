@@ -1,0 +1,16 @@
+#pragma once
+#include <Windows.h>
+
+// The caller owns its ticket through confirmation/validation. Only End may
+// run off the game window thread. Accepted and Cancelled are consumed once.
+namespace skedit {
+enum class Result { Editing, Accepted, Cancelled, PasteRejected, Failed };
+unsigned Begin(const wchar_t* seed, int limit);
+Result Read(unsigned ticket, wchar_t* out, int cap, bool focused = true);
+bool Paste(unsigned ticket);
+void Suspend(unsigned ticket);
+void End(unsigned ticket);
+bool Active();
+void Paint(unsigned ticket, int x, int y, int w, int h, unsigned long font, int tall,
+           COLORREF ink, COLORREF accent, const wchar_t* placeholder);
+}

@@ -26,6 +26,7 @@ Skeeto 公开交流群：1134573906
 - HUD 套件新增 VESPER（暮星）、SODA（汽水）和 RELAY（中继站），各有独立的队伍布局、生命与弹药显示、准星和击杀反馈，可分别保存组件开关。 (@regoists)
 修改：
 - 重新整理「菜单样式」和「战斗信息可视化」的分类与顺序，将在场数量等 HUD 的显示选项集中在大小和位置设置之前。 (@regoists)
+- Skeeto 功能搜索和自定义主菜单编辑器改用游戏内输入框，支持中文输入、选取和粘贴文字。搜索时可实时预览结果。 (@regoists)
 - 优化自定义主菜单和 Skeeto 菜单的图标、数字和翻页箭头，减少缩放时的模糊与锯齿。 (@regoists)
 修复：
 - 修复主菜单切换统一背景色后 RGB 数值未及时刷新的问题。 (@regoists)
@@ -42,6 +43,7 @@ Added:
 - Added VESPER, SODA and RELAY to HUD suites. Each has its own squad layout, health and ammo displays, crosshair, kill feedback and saved component settings. (@regoists)
 Changed:
 - Regrouped Menu appearance and Combat information. Infected counts and other HUDs now list display options before size and position. (@regoists)
+- Feature search and the custom main menu editor now use in-game text fields with Chinese input, selection and paste support. Search results update as you type. (@regoists)
 - Sharpened icons, numbers and navigation arrows in the custom main menu and Skeeto menu to reduce blur and jagged edges at different scales. (@regoists)
 Fixed:
 - Fixed the RGB readout failing to refresh after changing the main menu background color. (@regoists)

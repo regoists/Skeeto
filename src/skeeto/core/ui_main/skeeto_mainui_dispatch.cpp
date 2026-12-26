@@ -174,8 +174,7 @@ void MainUiRestore() {
 	g_mainUiDraw = false;g_mainUiShortcuts.capture=-1;
 	g_mainUiUnderlay.store(false, std::memory_order_release);
 	g_mainUiInputReady.store(false, std::memory_order_release);
-	if (g_menuVisible && g_mainUiMenuContext.load(std::memory_order_relaxed)
-		&& !MainUiMenuDiscoveryOwnsFocus(GetForegroundWindow())) {
+	if (g_menuVisible && g_mainUiMenuContext.load(std::memory_order_relaxed)) {
 		g_menuParked = true;
 		MenuCancelHudHold();
 	}

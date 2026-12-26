@@ -1,3 +1,4 @@
+#include "shared/skeeto_inline_edit.h"
 #include "ui_main/skeeto_mainui_paint.h"
 
 #include "bus/helpers/skeeto_engine_helpers.h"
@@ -190,7 +191,8 @@ void MainUiBeforePaint(int mode) {
 	if (!g_gameHwnd || !IsWindow(g_gameHwnd)) g_gameHwnd = FindGameWindow();
 	const bool foreground = g_gameHwnd && GetForegroundWindow() == g_gameHwnd;
 	if (!foreground) { g_mainUiHotkeySeed=true;g_mainUiInputSeed=true;g_mainUiPressed=-1;MainUiEditorSuspendInput(); }
-	if(foreground)MainUiShortcutsPumpBridge();
+	const bool typing = skedit::Active();
+	if (foreground && !typing) MainUiShortcutsPumpBridge();
 	const bool f8 = foreground && g_mainUiShortcuts.capture<0 && !MainUiEditorTextActive() && g_mainUiShortcuts.nativeKey && (GetAsyncKeyState(g_mainUiShortcuts.nativeKey) & 0x8000) != 0;
 	const bool f9 = foreground && g_mainUiShortcuts.capture<0 && !MainUiEditorTextActive() && g_mainUiShortcuts.homeKey && (GetAsyncKeyState(g_mainUiShortcuts.homeKey) & 0x8000) != 0;
 	const bool editKey=foreground&&g_mainUiShortcuts.capture<0&&!MainUiEditorTextActive()&&g_mainUiShortcuts.editorKey&&(GetAsyncKeyState(g_mainUiShortcuts.editorKey)&0x8000)!=0;
@@ -201,15 +203,15 @@ void MainUiBeforePaint(int mode) {
         g_mainUiBackgroundEsc=esc;
     }
 
-	if (!g_mainUiHotkeySeed) {
+	if (!g_mainUiHotkeySeed && !typing) {
 		if (f8 && !g_mainUiF8 && !console) MainUiShortcutRequest(0);
 		if (f9 && !g_mainUiF9 && !console) MainUiShortcutRequest(1);
         if(editKey&&!g_mainUiEditorKeyDown&&!console)MainUiShortcutRequest(2);
 	}
-	g_mainUiHotkeySeed = !foreground; g_mainUiF8 = f8; g_mainUiF9 = f9;g_mainUiEditorKeyDown=editKey;
+	g_mainUiHotkeySeed = !foreground || typing; g_mainUiF8 = f8; g_mainUiF9 = f9;g_mainUiEditorKeyDown=editKey;
 	// Suspend before the standard Steam overlay chord can produce click-through
 	// user actions. Remain suspended until explicitly resumed by a configured key or command.
-	if (foreground && !MainUiEditorActive() && !MainUiEditorTextActive() && (GetAsyncKeyState(VK_SHIFT) & 0x8000) && (GetAsyncKeyState(VK_TAB) & 0x8000)) MainUiUseNative();
+	if (foreground && !typing && !MainUiEditorActive() && !MainUiEditorTextActive() && (GetAsyncKeyState(VK_SHIFT) & 0x8000) && (GetAsyncKeyState(VK_TAB) & 0x8000)) MainUiUseNative();
 	const int request = foreground ? g_mainUiRequest.exchange(0, std::memory_order_acq_rel) : 0;
 	if (request) {
 		g_mainUiNative = request == 2;

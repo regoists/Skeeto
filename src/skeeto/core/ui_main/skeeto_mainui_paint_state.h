@@ -89,4 +89,3 @@ void MainUiMenuDiscoveryPump();
 void MainUiShortcutsPumpBridge();
 
 void MainUiSelectPanel(int panel);
-bool MainUiMenuDiscoveryOwnsFocus(HWND fg);

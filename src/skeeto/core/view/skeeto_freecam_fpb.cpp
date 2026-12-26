@@ -1,3 +1,4 @@
+#include "shared/skeeto_inline_edit.h"
 #include "view/skeeto_freecam_fpb.h"
 #include "settings/skeeto_settings_save_schedule.h"
 #include "bus/skeeto_proxy_bridge.h"
@@ -747,7 +748,7 @@ void FreeCamApplyCreateMove(void* command) {
 	}
 	// Flight keys come from the physical keyboard, never from usercmd buttons.
 	// Reading IN_DUCK/IN_JUMP would briefly leak crouch/jump to the server body.
-	const bool focused = GetForegroundWindow() == g_gameHwnd;
+	const bool focused = GetForegroundWindow() == g_gameHwnd && !skedit::Active();
 	if (!g_freeCamPaused && focused) {
 		g_freeCamMouse.Push(cmd->mousedx, cmd->mousedy);
 		const auto down = [](int vk) { return (GetAsyncKeyState(vk) & 0x8000) != 0; };

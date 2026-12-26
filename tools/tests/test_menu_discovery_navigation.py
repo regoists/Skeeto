@@ -20,7 +20,8 @@ PRELUDE = r'''
 #include <vector>
 #include <string>
 #include "shared/skeeto_ui_text.cpp"
-#include "ui_main/skeeto_mainui_services.h"
+#include <atomic>
+#include "shared/skeeto_inline_edit.h"
 int g_menuPage=0,g_menuSub=0,g_navMenuSel=0,g_radarMenuSel=0,g_vmSelected=0,g_soundVolumeMenuSel=0,g_soundVolumeAuxSel=-1;
 bool g_menuVisible=true,g_menuParked=false;
 int g_menuChoiceDigit=0;
@@ -41,14 +42,18 @@ void CareerArchiveRefresh(){++refresh;}
 int MenuDesignLineH(){return g_uiFont+4;}
 int MenuFooterReserve(){return MenuDesignLineH()+24;}
 int MenuTextDesignW(const wchar_t* s){++measurements;return int(wcslen(s))*9;}
-unsigned active=0,nextTicket=0;MainUiTextResult nextResult=MainUiTextResult::None;wchar_t input[65]{};
-MainUiTextRequest MainUiServicesText(const wchar_t*,const char*,int limit){assert(limit==64);if(active)return 0;return active=++nextTicket;}
-bool MainUiServicesTextOwnsWindow(MainUiTextRequest,std::uintptr_t){return false;}
-void MainUiServicesCancelText(MainUiTextRequest request){if(active==request)active=0;}
-MainUiTextResult MainUiServicesTakeText(MainUiTextRequest request,wchar_t* out,int cap){
- if(request!=active||nextResult==MainUiTextResult::None)return MainUiTextResult::None;
- auto result=nextResult;nextResult=MainUiTextResult::None;active=0;if(result==MainUiTextResult::Accepted)wcscpy_s(out,cap,input);return result;
+unsigned active=0,nextTicket=0;skedit::Result nextResult=skedit::Result::Editing;wchar_t input[65]{};
+unsigned skedit::Begin(const wchar_t* seed,int limit){
+ assert(limit==64);if(active)return 0;wcscpy_s(input,seed);return active=++nextTicket;
 }
+void skedit::Suspend(unsigned ticket){assert(active==ticket);}
+void skedit::End(unsigned ticket){if(active==ticket)active=0;}
+skedit::Result skedit::Read(unsigned request,wchar_t* out,int cap,bool focused){
+ assert(focused!=g_menuParked);
+ assert(request==active);wcscpy_s(out,cap,input);
+ auto result=nextResult;nextResult=skedit::Result::Editing;return result;
+}
+struct Chrome {void SearchField(unsigned ticket,int,int,int n)const{assert(ticket==active&&n<=64);}};
 void MenuProcessKey(int);
 void MenuReturnReset();
 void SupplyScanFilterFreshEntry(){}
@@ -62,23 +67,22 @@ void MenuReturnApplyPending(){}
 TEST = r'''
 static int Find(const wchar_t* name,int page=-1){for(int i=0;i<_countof(kMenuDiscoveryEntries);++i)
  if(!wcscmp(kMenuDiscoveryEntries[i].nameZh,name)&&(page<0||kMenuDiscoveryEntries[i].target.page==page))return i;assert(false);return -1;}
-static void Search(const wchar_t* text){wcscpy_s(input,text);nextResult=MainUiTextResult::Accepted;MenuDiscoveryPump();}
+static void Search(const wchar_t* text){wcscpy_s(input,text);nextResult=skedit::Result::Accepted;MenuDiscoveryPump();}
 static void Select(int entry){g_menuSearch.results[0]={entry,0};g_menuSearch.count=1;g_menuSub=0;MenuProcessKey(2);}
 static int paintedBottom=0;
 static void Paint(){paintedBottom=0;auto line=[](int y,COLORREF,const wchar_t*){paintedBottom=(std::max)(paintedBottom,y+MenuDesignLineH());};auto noop=[](){};auto pager=[](int){};
- MenuDiscoveryPaint(line,noop,noop,pager,0,0,0,0);}
+ MenuDiscoveryPaint(line,noop,noop,pager,0,0,0,0,Chrome{});}
 int main(){
  // New search cancel restores original root subpage, preserving the previous query.
  g_menuSub=0;active=++nextTicket;MenuProcessKey(2);assert(g_menuPage==0&&g_menuReturnDepth==0&&searchClicks==0);active=0;
  MenuProcessKey(2);assert(active&&g_menuPage==kMenuPageSearch&&g_menuReturnDepth==1);assert(searchClicks==1);
- nextResult=MainUiTextResult::Cancelled;WorkerGate();MenuDiscoveryPump();assert(g_menuPage==0&&g_menuReturnDepth==0);g_menuParked=false;
+ nextResult=skedit::Result::Cancelled;WorkerGate();MenuDiscoveryPump();assert(g_menuPage==0&&g_menuReturnDepth==0);g_menuParked=false;
  MenuProcessKey(1);assert(g_menuPage==kMenuPagePhilosophy&&g_menuSub==0&&!active);
  MenuProcessKey(0);assert(g_menuPage==kMenuPageRoot&&g_menuSub==0&&g_menuReturnDepth==0);
  MenuProcessKey(2);Search(L"viewmodel 镜像");assert(g_menuSearch.count>0);
- // Worker may park the menu with its prior input-ready snapshot after the
- // dialog closes. Its already published result must still reach Paint.
- MenuProcessKey(1);wcscpy_s(input,L"viewmodel 镜像");nextResult=MainUiTextResult::Accepted;
- WorkerGate();assert(g_menuSearchRequest);auto ready=nextResult;nextResult=MainUiTextResult::None;MenuDiscoveryPump();assert(g_menuSearchRequest);nextResult=ready;MenuDiscoveryPump();assert(!wcscmp(g_menuSearch.query,L"viewmodel 镜像"));g_menuParked=false;
+ // A parked menu retains the draft and may consume an already confirmed result.
+ MenuProcessKey(1);wcscpy_s(input,L"viewmodel 镜像");nextResult=skedit::Result::Accepted;
+ WorkerGate();assert(g_menuSearchRequest);auto ready=nextResult;nextResult=skedit::Result::Editing;MenuDiscoveryPump();assert(g_menuSearchRequest);nextResult=ready;MenuDiscoveryPump();assert(!wcscmp(g_menuSearch.query,L"viewmodel 镜像"));g_menuParked=false;
  const int mirror=Find(L"全局镜像反转",kMenuPageViewModel);
  Select(mirror);assert(g_menuPage==kMenuPageViewModel&&g_menuSub==0);
  assert(actions==0&&wcsstr(MenuDiscoveryHeading(L"title"),L"[2]"));
@@ -120,7 +124,14 @@ int main(){
  // Edit cancel/busy never takes another owner's request and never loses list position.
  MenuProcessKey(1);assert(active);const unsigned owned=active;
  MenuProcessKey(1);assert(active==owned);
- nextResult=MainUiTextResult::Cancelled;MenuDiscoveryPump();assert(g_menuSub==3&&g_menuSearch.count==savedCount);
+ nextResult=skedit::Result::PasteRejected;MenuDiscoveryPump();assert(active==owned&&g_menuSub==3);
+ wcscpy_s(input,L"  viewmodel  镜像 ");MenuDiscoveryPump();
+ assert(g_menuSearch.count==savedCount&&g_menuSub==3&&!*g_menuSearch.query);
+ assert(!wcscmp(MenuDiscoveryResults().index.query,L"viewmodel 镜像")&&MenuDiscoveryResults().index.count>0);
+ const unsigned revision=g_menuDiscoveryRevision;MenuDiscoveryPump();assert(g_menuDiscoveryRevision==revision);
+ MenuProcessKey(2);assert(g_menuPage==kMenuPageSearch&&g_menuSub==3&&actions==0);
+ wcscpy_s(input,L"不存在的结果");MenuDiscoveryPump();assert(!MenuDiscoveryResults().index.count);
+ nextResult=skedit::Result::Cancelled;MenuDiscoveryPump();assert(g_menuSub==3&&g_menuSearch.count==savedCount);
  active=++nextTicket;MenuProcessKey(1);assert(active&&!g_menuSearchRequest);active=0;
  // A root action is only located, including the root's native close/back exception.
  const int changelog=Find(L"打开 Skeeto 更新日志");Select(changelog);assert(g_menuPage==0&&actions==0);
@@ -142,7 +153,7 @@ int main(){
  // target turned a subpage and the live query changed.
  g_menuClientCh=1080;g_menuScale=1;g_menuVisible=false;g_menuParked=false;g_menuIgnoreOpenUntil=0;MenuReturnReset();
  MenuOpenPage(kMenuPageSearch);assert(g_menuPage==kMenuPageSearch&&g_menuSub==0);
- wcscpy_s(input,L"HUD");g_menuSearchRequest=active=++nextTicket;g_menuSearchNewRequest=false;nextResult=MainUiTextResult::Accepted;MenuDiscoveryPump();
+ wcscpy_s(input,L"HUD");g_menuSearchRequest=active=++nextTicket;g_menuSearchNewRequest=false;nextResult=skedit::Result::Accepted;MenuDiscoveryPump();
  assert(g_menuSearch.count>kMenuDiscoveryPerPage&&!wcscmp(g_menuSearch.query,L"HUD"));
  MenuNavigate(kMenuPageSearch,1);const int hits=g_menuSearch.count;
  const auto picked=kMenuDiscoveryEntries[g_menuSearch.results[kMenuDiscoveryPerPage].index].target;

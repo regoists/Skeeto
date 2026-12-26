@@ -1,4 +1,6 @@
 #include "menu/shell/art/skeeto_menu_art.h"
+#include "shared/skeeto_inline_edit.h"
+#include "shared/skeeto_ui_text.h"
 #include "menu/shell/skeeto_menu_chrome.h"
 #include "menu/shell/skeeto_menu_layout.h"
 #include "menu/shell/skeeto_menu_page.h"
@@ -109,6 +111,40 @@ void MenuChrome::Heading(const wchar_t* label,bool brand,COLORREF ink) const {
     if (start+width>end-Px(222))
         Fill(start-Px(5),cy-g_menuFontTall/2-2,width+Px(10),g_menuFontTall+4,style->body,215);
     SurfText(start,cy-g_menuFontTall/2,ink,label);
+}
+
+void MenuChrome::SearchField(unsigned ticket,int y,int lineHeight,int length) const {
+    if (g_menuLayoutDry) return;
+    const int x=MenuSx(14), right=MenuSx(MenuFrameDesignW()-14);
+    const int top=MenuSy(y), h=MenuSy(y+lineHeight+12)-top;
+    const int lead=style && smallFont ? h : 0;
+    if (lead) {
+        Fill(x,top,lead,h,title,235);
+        const int side=std::min(Px(23),h-4);
+        Stamp(id,Icon(SymbolIndex(kMenuPageSearch)),x+(lead-side)/2,top+(h-side)/2,side,side,style->body);
+    }
+    skedit::Paint(ticket,x+lead,top,right-x-lead,h,g_menuFont,g_menuFontTall,text,title,
+        UiText(UiId::FindPlaceholder,L"输入功能名或关键词，留空查看全部"));
+
+    const unsigned long font=smallFont?smallFont:g_menuFont;
+    const int tall=smallFont?smallPx:g_menuFontTall;
+    const int cy=MenuSy(y+lineHeight+18)+Px(lineHeight)/2;
+    const int pad=std::max(3,Px(6));
+    int at=x;
+    auto hint=[&](const wchar_t* key,const wchar_t* label) {
+        const int kw=SurfTextWFont(font,key), lw=SurfTextWFont(font,label);
+        Fill(at,cy-tall/2-1,kw+pad*2,tall+2,title,45);
+        SurfTextAt(font,at+pad,cy-tall/2,title,key);
+        at+=kw+3*pad;
+        SurfTextAt(font,at,cy-tall/2,text,label);
+        at+=lw+pad*4;
+    };
+    hint(L"Enter",UiText(UiId::FindConfirm,L"查看结果"));
+    hint(L"Esc",UiText(UiId::MainUiCancel,L"取消"));
+    wchar_t count[24]{};
+    swprintf_s(count,L"%d / 64",length);
+    const int cx=right-SurfTextWFont(font,count);
+    if (cx>=at) SurfTextAt(font,cx,cy-tall/2,length==64?adjust:title,count);
 }
 
 void MenuChrome::Home(int y,int key,int target,const wchar_t* label,COLORREF ink,int height) const {

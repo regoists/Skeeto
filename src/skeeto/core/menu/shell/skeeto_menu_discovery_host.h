@@ -9,22 +9,37 @@
 #include "bus/skeeto_proxy_bridge.h"
 #include <atomic>
 
-extern skmenufind::Index<_countof(kMenuDiscoveryEntries)> g_menuSearch;
-extern std::atomic_uint g_menuSearchRequest;
+using MenuSearchIndex = skmenufind::Index<_countof(kMenuDiscoveryEntries)>;
+struct MenuSearchView {
+	const MenuSearchIndex& index;
+	unsigned ticket;
+	int length;
+};
+MenuSearchView MenuDiscoveryResults();
 extern unsigned g_menuDiscoveryRevision;
 extern DWORD g_menuDiscoveryNoticeUntil;
 extern bool g_menuDiscoveryFailed;
 
-template<class Line, class Rule, class Footer, class Pager>
+template<class Line, class Rule, class Footer, class Pager, class Chrome>
 static void MenuDiscoveryPaint(Line line, Rule rule, Footer footer, Pager pager,
-	COLORREF title, COLORREF text, COLORREF hint, COLORREF accent) {
+	COLORREF title, COLORREF text, COLORREF hint, COLORREF accent, const Chrome& chrome) {
 	MenuDiscoveryLayout();
 	wchar_t buffer[768]{};
-	swprintf_s(buffer, L"%s (%d/%d)", UiText(UiId::FindSearchTitle, L"搜索功能"),
+	const auto view = MenuDiscoveryResults();
+	const auto& index = view.index;
+	const unsigned ticket = view.ticket;
+	const int shownPage = ticket ? 0 : g_menuSub;
+	if (ticket) swprintf_s(buffer, UiText(UiId::FindPreview, L"搜索功能   /   %d 项"), index.count);
+	else swprintf_s(buffer, L"%s (%d/%d)", UiText(UiId::FindSearchTitle, L"搜索功能"),
 		g_menuSub + 1, MenuDiscoveryPageCount(kMenuPageSearch));
 	line(10, title, buffer); rule();
 	int y = 48, height = MenuDesignLineH();
-	{
+	if (ticket) {
+		chrome.SearchField(ticket, y, height, view.length);
+		y += height + 18;
+		line(y, accent, L"");
+		y += height + 4;
+	} else {
 		static wchar_t queryLine[768]{};
 		static unsigned queryRev = ~0u;
 		static int queryWidth = -1, queryFont = -1, queryEpoch = -1, queryFlags = -1;
@@ -37,27 +52,28 @@ static void MenuDiscoveryPaint(Line line, Rule rule, Footer footer, Pager pager,
 			queryRev = g_menuDiscoveryRevision; queryWidth = budget; queryFont = g_uiFont;
 			queryEpoch = g_sktFontEpoch; queryFlags = g_menuFontFlags; queryScale = g_menuScale; queryEnglish = en;
 			swprintf_s(queryLine, UiText(UiId::FindQuery, L"关键词：%s"),
-				g_menuSearch.query[0] ? g_menuSearch.query : UiText(UiId::FindEmptyQuery, L"全部功能"));
+				index.query[0] ? index.query : UiText(UiId::FindEmptyQuery, L"全部功能"));
 			MenuDiscoveryFit(queryLine, budget);
 		}
 		line(y, hint, queryLine); y += height;
+		line(y, accent, UiText(UiId::FindEditQuery, L"[1] 修改关键词（最多 64 字）")); y += height + 4;
 	}
-	line(y, accent, UiText(UiId::FindEditQuery, L"[1] 修改关键词（最多 64 字）")); y += height + 4;
-	if (g_menuSearchRequest) line(y, hint, UiText(UiId::FindWaiting, L"请在输入窗口确认或取消。"));
-	else if (!g_menuSearch.count) line(y, hint, UiText(UiId::FindNoResults, L"没有结果。请换用功能名称或常用叫法。"));
+	if (!index.count) line(y, hint, UiText(UiId::FindNoResults, L"没有结果。请换用功能名称或常用叫法。"));
 	else {
 		static wchar_t cache[kMenuDiscoveryPerPage][3][768]{};
 		static unsigned revision = ~0u; static int page = -1, sub = -1, font = -1, epoch = -1, flags = -1, width = -1; static float scale = 0; static bool english = false;
 		const bool en = g_uiEnglish.load(std::memory_order_relaxed);
 		const int budget = MenuDiscoveryWidth();
-		if (revision != g_menuDiscoveryRevision || page != g_menuPage || sub != g_menuSub || font != g_uiFont || epoch != g_sktFontEpoch || flags != g_menuFontFlags || width != budget || scale != g_menuScale || english != en) {
-			revision = g_menuDiscoveryRevision; page = g_menuPage; sub = g_menuSub; font = g_uiFont; epoch = g_sktFontEpoch; flags = g_menuFontFlags; width = budget; scale = g_menuScale; english = en;
+		if (revision != g_menuDiscoveryRevision || page != g_menuPage || sub != shownPage || font != g_uiFont || epoch != g_sktFontEpoch || flags != g_menuFontFlags || width != budget || scale != g_menuScale || english != en) {
+			revision = g_menuDiscoveryRevision; page = g_menuPage; sub = shownPage; font = g_uiFont; epoch = g_sktFontEpoch; flags = g_menuFontFlags; width = budget; scale = g_menuScale; english = en;
 			for (int row = 0; row < kMenuDiscoveryPerPage; ++row) {
-				const int at = g_menuSub * MenuDiscoveryRows(kMenuPageSearch) + row;
+				const int at = shownPage * MenuDiscoveryRows(kMenuPageSearch) + row;
 				cache[row][0][0] = 0;
-				if (at >= g_menuSearch.count || row >= MenuDiscoveryRows(kMenuPageSearch)) continue;
-				const auto& item = kMenuDiscoveryEntries[g_menuSearch.results[at].index];
-				swprintf_s(cache[row][0], L"[%d]%s%s %s", row + 2,
+				if (at >= index.count || row >= MenuDiscoveryRows(kMenuPageSearch)) continue;
+				const auto& item = kMenuDiscoveryEntries[index.results[at].index];
+				wchar_t key[8]{};
+				if (!ticket) swprintf_s(key, L"[%d]", row + 2);
+				swprintf_s(cache[row][0], L"%s%s%s %s", key,
 					item.localOnly ? UiText(UiId::FindLocalTag, L" [仅本地服]") : L"",
 					item.experimental ? UiText(UiId::FindExperimentalTag, L" [实验]") : L"",
 					en ? item.nameEn : item.nameZh);
@@ -72,5 +88,5 @@ static void MenuDiscoveryPaint(Line line, Rule rule, Footer footer, Pager pager,
 			line(y, hint, cache[row][2]); y += height + 6;
 		}
 	}
-	footer(); pager(MenuDiscoveryPageCount(kMenuPageSearch));
+	if (!ticket) { footer(); pager(MenuDiscoveryPageCount(kMenuPageSearch)); }
 }

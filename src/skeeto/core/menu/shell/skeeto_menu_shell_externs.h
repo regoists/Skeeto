@@ -2,7 +2,6 @@
 
 #include <Windows.h>
 
-bool MenuDiscoveryOwnsFocus(HWND foreground);
 
 constexpr int kUiBgCount = 6;
 constexpr int kUiTextCount = 5;

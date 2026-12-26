@@ -5,7 +5,7 @@
 #include "ui_main/skeeto_mainui_layout.h"
 #include "ui_main/skeeto_mainui_skin.h"
 #include "ui_main/skeeto_mainui_slot_paint.h"
-#include "ui_main/skeeto_mainui_services.h"
+#include "shared/skeeto_inline_edit.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "shared/skeeto_ui_text.h"
 
@@ -29,9 +29,10 @@ static int g_mainUiEditActionPage=-1,g_mainUiEditActionGroup=-1;
 static bool g_mainUiEditShowHidden=false;
 static bool g_mainUiCvarEditing=false;static wchar_t g_mainUiCvarFields[4][64]{};
 static int g_mainUiEditStartX=0,g_mainUiEditStartY=0,g_mainUiEditTextField=0;
-static MainUiTextRequest g_mainUiTextRequest=0;
-static bool g_mainUiDraftDecor=true,g_mainUiEditSnap=true,g_mainUiEditResize=false,g_mainUiEditTextAll=false;
-static bool g_mainUiEditInputSeed=true,g_mainUiEditKeys[64]{};
+static unsigned g_mainUiTextRequest=0;
+static bool g_mainUiDraftDecor=true,g_mainUiEditSnap=true,g_mainUiEditResize=false;
+static constexpr int kEditorKeys[]={VK_LBUTTON,VK_UP,VK_DOWN,VK_LEFT,VK_RIGHT,VK_TAB,VK_RETURN,VK_ESCAPE};
+static bool g_mainUiEditInputSeed=true,g_mainUiEditKeys[_countof(kEditorKeys)]{};
 static wchar_t g_mainUiEditText[384]{};
 static float g_mainUiEditCanvasScale=1.f;
 
@@ -39,17 +40,19 @@ bool MainUiEditorActive() { return g_mainUiEditing; }
 bool MainUiEditorTextActive() { return g_mainUiEditTextField != 0; }
 
 void MainUiEditorSuspendInput() {
+    if (g_mainUiTextRequest) skedit::Suspend(g_mainUiTextRequest);
     g_mainUiEditInputSeed = true;
     g_mainUiEditDrag = -1;
 }
 
 void MainUiEditorBack() {
-    if (g_mainUiEditActionPage >= 0) MainUiEditorAction(891);
+    if (g_mainUiEditTextField) MainUiEditorAction(732);
+    else if (g_mainUiEditActionPage >= 0) MainUiEditorAction(891);
     else MainUiEditorAbort();
 }
 
 bool MainUiEditorHitAllowed(int action) {
-    if (g_mainUiEditTextField) return action >= 730 && action <= 737;
+    if (g_mainUiEditTextField) return action >= 730 && action <= (g_mainUiCvarEditing ? 736 : 732);
     if (g_mainUiEditActionPage >= 0) return action >= 880 && action <= 898;
     return IsThemeTab(action) || action == 738 || action == 739 || (action >= 700 && action <= 725)
         || (action >= kMainUiEditorHitBase && action < kMainUiEditorHitBase + g_mainUiDraftCount);
@@ -189,11 +192,21 @@ static void MainUiEditorDeleteTree(){
 }
 
 static bool g_mainUiDraftDefaultBackdrop=false;
+static void MainUiEditorTextEnd() {
+    if (g_mainUiTextRequest) skedit::End(g_mainUiTextRequest);
+    g_mainUiTextRequest = 0;
+    g_mainUiEditTextField = 0;
+    g_mainUiCvarEditing = false;
+    g_mainUiEditStatus = 0;
+    g_mainUiEditInputSeed = true;
+}
 void MainUiEditorAbort() {
- g_mainUiDraftTheme=-1;
- g_mainUiDraftDefaultBackdrop=false;
- MainUiServicesCancelText(g_mainUiTextRequest);g_mainUiTextRequest=0;
-	g_mainUiEditing=false;g_mainUiCvarEditing=false;g_mainUiEditTextField=0;g_mainUiEditActionPage=-1;g_mainUiEditDrag=-1;g_mainUiEditInputSeed=true;
+    MainUiEditorTextEnd();
+    g_mainUiDraftTheme = -1;
+    g_mainUiDraftDefaultBackdrop = false;
+    g_mainUiEditing = false;
+    g_mainUiEditActionPage = -1;
+    g_mainUiEditDrag = -1;
 	MainUiEditorLeaveHome();
 }
 void MainUiEditorBegin() {
@@ -201,15 +214,12 @@ void MainUiEditorBegin() {
     g_mainUiDraftTheme = -1;
     g_mainUiDraftDefaultBackdrop = false;
     g_mainUiEditing = true;
+    MainUiEditorTextEnd();
     g_mainUiEditSelected = 0;
-    g_mainUiEditStatus = 0;
     g_mainUiEditDrag = -1;
-    g_mainUiEditTextField = 0;
     g_mainUiEditActionPage = -1;
     g_mainUiEditActionGroup = -1;
     g_mainUiEditShowHidden = false;
-    g_mainUiCvarEditing = false;
-    g_mainUiEditInputSeed = true;
     MainUiEditorEnterHome();
 }
 static int MainUiEditorUnusedId() {
@@ -243,32 +253,39 @@ static const wchar_t* MainUiGameHint(int action){
  return UiText(UiId::MainUiParamNativeHint,L"填已支持的原生菜单动作，例如 SoloPlay_mutation17、FriendsMatch_coop、Video。不是控制台指令或函数地址，完整清单见教程。");
 }
 static void MainUiEditorTextStart(int field) {
- MainUiServicesCancelText(g_mainUiTextRequest);g_mainUiTextRequest=0;
-	g_mainUiEditTextField=field;const auto& b=g_mainUiDraft[g_mainUiEditSelected];
-	if(field>=3&&field<=6){if(!g_mainUiCvarEditing)MainUiEditorCvarInit();wcscpy_s(g_mainUiEditText,g_mainUiCvarFields[field-3]);
-    }else if(field==8){swprintf_s(g_mainUiEditText,L"%d",b.font>=1008?b.font-1000:b.font==0?14:b.font==2?30:22);}
- else if(field==7){COLORREF rgb=MainUiSlotColor(b.color);swprintf_s(g_mainUiEditText,L"%d %d %d",GetRValue(rgb),GetGValue(rgb),GetBValue(rgb));}else if(field==1)wcscpy_s(g_mainUiEditText,MainUiSlotTitle(b));else MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,b.parameter,-1,g_mainUiEditText,384);
-	g_mainUiEditTextAll=true;g_mainUiEditInputSeed=true;g_mainUiEditStatus=0;MainUiEditorInvalidateText();
-
-}
-static void MainUiEditorPaste() {
-	if(!OpenClipboard(g_gameHwnd)){g_mainUiEditStatus=3;return;}
-	HANDLE h=GetClipboardData(CF_UNICODETEXT);SIZE_T bytes=h?GlobalSize(h):0;
-	const wchar_t* p=bytes>=2&&bytes<=4096?(const wchar_t*)GlobalLock(h):nullptr;
-	if(p){size_t length=0,limit=bytes/2;while(length<limit&&p[length])++length;
-		if(length<limit&&length<(g_mainUiEditTextField==1?64u:384u)){
-			bool valid=true;for(size_t i=0;i<length;++i)if(p[i]<32||p[i]==127)valid=false;
-			if(valid){wmemcpy(g_mainUiEditText,p,length);g_mainUiEditText[length]=0;g_mainUiEditTextAll=false;MainUiEditorInvalidateText();}else g_mainUiEditStatus=3;
-		}else g_mainUiEditStatus=3;GlobalUnlock(h);
-	}else g_mainUiEditStatus=3;
-	CloseClipboard();
+    const auto& b = g_mainUiDraft[g_mainUiEditSelected];
+    if (g_mainUiTextRequest) skedit::End(g_mainUiTextRequest);
+    if (field>=3 && field<=6) {
+        if (!g_mainUiCvarEditing) MainUiEditorCvarInit();
+        wcscpy_s(g_mainUiEditText, g_mainUiCvarFields[field-3]);
+    } else if (field==8) {
+        swprintf_s(g_mainUiEditText, L"%d", b.font>=1008 ? b.font-1000 : b.font==0 ? 14 : b.font==2 ? 30 : 22);
+    } else if (field==7) {
+        COLORREF rgb = MainUiSlotColor(b.color);
+        swprintf_s(g_mainUiEditText, L"%d %d %d", GetRValue(rgb), GetGValue(rgb), GetBValue(rgb));
+    } else if (field==1) {
+        wcscpy_s(g_mainUiEditText, MainUiSlotTitle(b));
+    } else {
+        MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, b.parameter, -1, g_mainUiEditText, _countof(g_mainUiEditText));
+    }
+    const bool shortTitle = field==1 && !(b.action>=930 && b.action<=937);
+    g_mainUiTextRequest = skedit::Begin(g_mainUiEditText, shortTitle ? 63 : 383);
+    if (!g_mainUiTextRequest) {
+        MainUiEditorTextEnd();
+        g_mainUiEditStatus = 4;
+        return;
+    }
+    g_mainUiEditTextField = field;
+    g_mainUiEditInputSeed = true;
+    g_mainUiEditStatus = 0;
+    MainUiEditorInvalidateText();
 }
 static void MainUiEditorTextApply() {
  if(g_mainUiEditTextField==1&&!(g_mainUiDraft[g_mainUiEditSelected].action>=930&&g_mainUiDraft[g_mainUiEditSelected].action<=937)&&wcslen(g_mainUiEditText)>=64){g_mainUiEditStatus=2;return;}
  for(const wchar_t* p=g_mainUiEditText;*p;++p)if(*p<32||*p==127){g_mainUiEditStatus=2;return;}
 	auto& b=g_mainUiDraft[g_mainUiEditSelected];char utf8[384]{};
- if(g_mainUiEditTextField==8){wchar_t* end=nullptr;long n=wcstol(g_mainUiEditText,&end,10);if(end==g_mainUiEditText||*end||n<8||n>96){g_mainUiEditStatus=2;return;}b.font=1000+(int)n;g_mainUiEditTextField=0;g_mainUiEditInputSeed=true;MainUiEditorInvalidateText();return;}
- if(g_mainUiEditTextField==7){int rgb[3]{};const wchar_t* at=g_mainUiEditText;for(int i=0;i<3;++i){wchar_t* end=nullptr;long n=wcstol(at,&end,10);if(end==at||n<0||n>255||(i<2&&*end!=L' ')){g_mainUiEditStatus=2;return;}rgb[i]=(int)n;at=end;}while(*at==L' ')++at;if(*at){g_mainUiEditStatus=2;return;}b.color=0x1000000|(int)RGB(rgb[0],rgb[1],rgb[2]);g_mainUiEditTextField=0;g_mainUiEditInputSeed=true;MainUiEditorInvalidateText();return;}
+ if(g_mainUiEditTextField==8){wchar_t* end=nullptr;long n=wcstol(g_mainUiEditText,&end,10);if(end==g_mainUiEditText||*end||n<8||n>96){g_mainUiEditStatus=2;return;}b.font=1000+(int)n;MainUiEditorTextEnd();MainUiEditorInvalidateText();return;}
+ if(g_mainUiEditTextField==7){int rgb[3]{};const wchar_t* at=g_mainUiEditText;for(int i=0;i<3;++i){wchar_t* end=nullptr;long n=wcstol(at,&end,10);if(end==at||n<0||n>255||(i<2&&*end!=L' ')){g_mainUiEditStatus=2;return;}rgb[i]=(int)n;at=end;}while(*at==L' ')++at;if(*at){g_mainUiEditStatus=2;return;}b.color=0x1000000|(int)RGB(rgb[0],rgb[1],rgb[2]);MainUiEditorTextEnd();MainUiEditorInvalidateText();return;}
 
 	int n=WideCharToMultiByte(CP_UTF8,WC_ERR_INVALID_CHARS,g_mainUiEditText,-1,utf8,sizeof(utf8),nullptr,nullptr);
 	if(!n||(g_mainUiEditTextField==1&&!(b.action>=930&&b.action<=937)&&strlen(utf8)>=192)
@@ -276,13 +293,49 @@ static void MainUiEditorTextApply() {
     if(g_mainUiEditTextField>=3&&g_mainUiEditTextField<=6){if(!MainUiEditorCvarStore()){g_mainUiEditStatus=2;return;}char fields[4][64]{};
         for(int i=0;i<4;++i)if(!WideCharToMultiByte(CP_UTF8,0,g_mainUiCvarFields[i],-1,fields[i],64,nullptr,nullptr)){g_mainUiEditStatus=2;return;}
         snprintf(utf8,sizeof(utf8),"%s %s %s %s",fields[0],fields[1],fields[2],fields[3]);if(!MainUiCvarParse(utf8,nullptr)){g_mainUiEditStatus=2;return;}
-        MultiByteToWideChar(CP_UTF8,0,utf8,-1,g_mainUiEditText,384);g_mainUiCvarEditing=false;
+        MultiByteToWideChar(CP_UTF8,0,utf8,-1,g_mainUiEditText,384);
     }
 	if(g_mainUiEditTextField==1&&b.action>=930&&b.action<=937){strcpy_s(b.parameter,utf8);wcscpy_s(b.paramText,g_mainUiEditText);b.title[0]=0;b.text[0]=0;}
  else if(g_mainUiEditTextField==1){strcpy_s(b.title,utf8);wcscpy_s(b.text,g_mainUiEditText);}else {strcpy_s(b.parameter,utf8);wcscpy_s(b.paramText,g_mainUiEditText);}
-	g_mainUiEditTextField=0;g_mainUiEditStatus=0;g_mainUiEditInputSeed=true;MainUiEditorInvalidateText();
+	MainUiEditorTextEnd();MainUiEditorInvalidateText();
+}
+// Enter and mouse actions consume the same committed text. Invalid input keeps
+// the session alive, so the player can correct it without reopening the field.
+static bool MainUiEditorTextRead(int action = 0) {
+    wchar_t input[_countof(g_mainUiEditText)]{};
+    auto result = skedit::Read(g_mainUiTextRequest, input, _countof(input));
+    if (result == skedit::Result::Cancelled || result == skedit::Result::Failed) {
+        MainUiEditorTextEnd();
+        if (result == skedit::Result::Failed) g_mainUiEditStatus = 4;
+        return true;
+    }
+    if (wcscmp(input, g_mainUiEditText)) {
+        wcscpy_s(g_mainUiEditText, input);
+        g_mainUiEditStatus = 0;
+    }
+    if (result == skedit::Result::PasteRejected) {
+        g_mainUiEditStatus = 3;
+        return true;
+    }
+    if (result == skedit::Result::Accepted || action == 731) {
+        MainUiEditorTextApply();
+        return true;
+    }
+    if (action >= 733 && action <= 736) {
+        if (MainUiEditorCvarStore()) MainUiEditorTextStart(action-730);
+        else g_mainUiEditStatus = 2;
+        return true;
+    }
+    return false;
 }
 void MainUiEditorAction(int action) {
+    if (g_mainUiEditTextField) {
+        if (!MainUiEditorHitAllowed(action)) return;
+        if (action == 730) g_mainUiEditStatus = skedit::Paste(g_mainUiTextRequest) ? 0 : 3;
+        else if (action == 732) MainUiEditorTextEnd();
+        else MainUiEditorTextRead(action);
+        return;
+    }
 	if(IsThemeTab(action)) {
 		if(g_mainUiEditing&&MainUiEditorHitAllowed(action))g_mainUiDraftTheme=action-kEditorThemeFirst;
 		return;
@@ -303,7 +356,7 @@ void MainUiEditorAction(int action) {
  case 739:MainUiEditorTextStart(8);break;
 	case 702:MainUiEditorTextStart(1);break;
 	case 703:g_mainUiEditActionGroup=-1;g_mainUiEditActionPage=0;MainUiEditorSetFocus(892);g_mainUiEditInputSeed=true;break;
-	case 704:if(b.action==910){g_mainUiCvarEditing=false;MainUiEditorTextStart(3);}else if((b.action>=900&&b.action<=925&&b.action!=903))MainUiEditorTextStart(2);break;
+	case 704:if(b.action==910)MainUiEditorTextStart(3);else if((b.action>=900&&b.action<=925&&b.action!=903))MainUiEditorTextStart(2);break;
 	case 705:b.visible=!b.visible;break;
     case 718:g_mainUiEditShowHidden=!g_mainUiEditShowHidden;break;
 	case 706:b.font=(b.font+1)%3;break;
@@ -331,11 +384,6 @@ void MainUiEditorAction(int action) {
 		if(g_mainUiDraftTheme>=0)MainUiSetTheme(g_mainUiDraftTheme);
 		MainUiEditorApplyLayout(g_mainUiDraft, g_mainUiDraftCount, g_mainUiDraftDecor, g_mainUiDraftDefaultBackdrop);MainUiEditorAbort();MainUiSettingsChanged();return;
 	case 725:MainUiEditorAbort();return;
-	case 730:MainUiEditorPaste();return;
-	case 731:MainUiEditorTextApply();return;
-	case 737:{if(g_mainUiTextRequest){g_mainUiEditStatus=4;return;}char caption[512]{};WideCharToMultiByte(CP_UTF8,0,UiText(UiId::MainUiSystemInput,L"Skeeto 文本输入（支持中文）"),-1,caption,512,nullptr,nullptr);g_mainUiTextRequest=MainUiServicesText(g_mainUiEditText,caption);if(!g_mainUiTextRequest)g_mainUiEditStatus=3;return;}
-	case 732:MainUiServicesCancelText(g_mainUiTextRequest);g_mainUiTextRequest=0;g_mainUiCvarEditing=false;g_mainUiEditTextField=0;g_mainUiEditInputSeed=true;return;
-    case 733:case 734:case 735:case 736:if(MainUiEditorCvarStore())MainUiEditorTextStart(action-730);else g_mainUiEditStatus=2;return;
 	}
 	for(int i=0;i<g_mainUiDraftCount;++i)MainUiLayoutClamp(g_mainUiDraft[i]);
 	MainUiEditorInvalidateText();
@@ -354,36 +402,23 @@ void MainUiEditorAddServer(int parent){
  wcscpy_s(b.text,UiText(UiId::MainUiNewServer,L"新服务器（点击修改标题）"));WideCharToMultiByte(CP_UTF8,0,b.text,-1,b.title,192,nullptr,nullptr);MainUiEditorInvalidateText();
 }
 void MainUiEditorPoll() {
- if(g_mainUiEditTextField&&g_mainUiTextRequest){wchar_t input[384]{};auto result=MainUiServicesTakeText(g_mainUiTextRequest,input,384);if(result!=MainUiTextResult::None){g_mainUiTextRequest=0;if(result==MainUiTextResult::Accepted){wcscpy_s(g_mainUiEditText,input);g_mainUiEditTextAll=false;MainUiEditorInvalidateText();MainUiEditorTextApply();}else if(result==MainUiTextResult::Failed)g_mainUiEditStatus=3;}}
-
-	const int keys[]={VK_LBUTTON,VK_UP,VK_DOWN,VK_LEFT,VK_RIGHT,VK_TAB,VK_RETURN,VK_ESCAPE,0,VK_BACK,VK_DELETE,
-		'V','A','B','C','D','E','F','G','H','I','J','K','L','M','N','O','P','Q','R','S','T','U','W','X','Y','Z',
-		'0','1','2','3','4','5','6','7','8','9',VK_SPACE,VK_OEM_PERIOD,VK_OEM_MINUS,VK_OEM_1,VK_OEM_2,VK_OEM_5,VK_OEM_7};
-	bool down[64]{};const int n=(int)(sizeof(keys)/sizeof(keys[0]));
-	const int pollCount=g_mainUiEditTextField?n:9;
-	for(int i=0;i<pollCount;++i)down[i]=keys[i] && (GetAsyncKeyState(keys[i])&0x8000)!=0;
+    if (g_mainUiEditTextField && MainUiEditorTextRead()) return;
+    constexpr int n = _countof(kEditorKeys);
+    bool down[n]{};
+    const int pollCount = g_mainUiEditTextField ? 1 : n;
+    for (int i=0; i<pollCount; ++i) down[i] = (GetAsyncKeyState(kEditorKeys[i])&0x8000)!=0;
 	if(g_mainUiEditInputSeed){memcpy(g_mainUiEditKeys,down,sizeof(down));g_mainUiEditInputSeed=false;g_mainUiEditDrag=-1;g_mainUiEditPressed=-1;return;}
-	auto edge=[&](int key){for(int i=0;i<n;++i)if(keys[i]==key)return down[i]&&!g_mainUiEditKeys[i];return false;};
+	auto edge=[&](int key){for(int i=0;i<n;++i)if(kEditorKeys[i]==key)return down[i]&&!g_mainUiEditKeys[i];return false;};
 	bool shift=(GetAsyncKeyState(VK_SHIFT)&0x8000)!=0,ctrl=(GetAsyncKeyState(VK_CONTROL)&0x8000)!=0;
 	int mx=0,my=0;bool mouse=MainUiMouse(&mx,&my);int hit=mouse?MainUiHit(mx,my):-1;
 	static int lastHover=-1;
 	if(mouse&&hit>=0&&hit!=lastHover&&!down[0])MainUiSound(false);
 	lastHover=hit;
-	if(g_mainUiEditTextField) {
-		if(edge(VK_ESCAPE))MainUiEditorAction(732);
-		else if(edge(VK_RETURN))MainUiEditorTextApply();
-		else if(ctrl&&edge('V'))MainUiEditorPaste();
-		else if(ctrl&&edge('A'))g_mainUiEditTextAll=true;
-		else if(edge(VK_BACK)||edge(VK_DELETE)) {size_t len=wcslen(g_mainUiEditText);if(g_mainUiEditTextAll||edge(VK_DELETE))g_mainUiEditText[0]=0;else if(len)g_mainUiEditText[len-1]=0;g_mainUiEditTextAll=false;MainUiEditorInvalidateText();}
-		else if(!ctrl)for(int i=0;i<n;++i)if(down[i]&&!g_mainUiEditKeys[i]) {
-			int key=keys[i];wchar_t c=key>='A'&&key<='Z'?(wchar_t)((shift!=((GetKeyState(VK_CAPITAL)&1)!=0))?key:key+32):key>='0'&&key<='9'?(wchar_t)key:key==VK_SPACE?L' ':key==VK_OEM_PERIOD?L'.':key==VK_OEM_MINUS?(shift?L'_':L'-'):key==VK_OEM_1?(shift?L':':L';'):key==VK_OEM_2?L'/':key==VK_OEM_5?(shift?L'|':L'\\'):key==VK_OEM_7?(shift?L'"':L'\''):0;
-			if(c){if(g_mainUiEditTextAll)g_mainUiEditText[0]=0;g_mainUiEditTextAll=false;size_t len=wcslen(g_mainUiEditText);if(len<(g_mainUiEditTextField==1?63u:383u)){g_mainUiEditText[len]=c;g_mainUiEditText[len+1]=0;MainUiEditorInvalidateText();}}
-		}
-	} else if(g_mainUiEditActionPage>=0) {
+	if(!g_mainUiEditTextField && g_mainUiEditActionPage>=0) {
 		if(edge(VK_ESCAPE))MainUiEditorAction(891);
 		else if(edge(VK_TAB)||edge(VK_UP)||edge(VK_DOWN))MainUiEditorSetFocus(MainUiFocusStep(edge(VK_UP)||shift?-1:1));
 		else if(edge(VK_RETURN))MainUiEditorAction(MainUiEditorFocus());
-	} else {
+	} else if(!g_mainUiEditTextField) {
 		if(edge(VK_ESCAPE))MainUiEditorAbort();
 		else if(edge(VK_TAB))MainUiEditorSetFocus(MainUiFocusStep(shift?-1:1));
 		else if(edge(VK_RETURN)&&MainUiEditorFocus()>=700)MainUiEditorAction(MainUiEditorFocus());
@@ -403,7 +438,7 @@ void MainUiEditorPoll() {
 		if(g_mainUiEditSnap&&!shift){b.x=(b.x+4)/8*8;b.y=(b.y+4)/8*8;b.w=(b.w+4)/8*8;b.h=(b.h+4)/8*8;}MainUiLayoutClamp(b);
 	}
 	if(!down[0]&&g_mainUiEditKeys[0]) {
-		if(g_mainUiEditDrag<0&&hit==g_mainUiEditPressed&&hit>=700){MainUiEditorSetFocus(hit);MainUiSound(true);MainUiEditorAction(hit);}
+		if(g_mainUiEditDrag<0&&hit==g_mainUiEditPressed&&hit>=700){if(!g_mainUiEditTextField)MainUiEditorSetFocus(hit);MainUiSound(true);MainUiEditorAction(hit);}
 		g_mainUiEditDrag=-1;g_mainUiEditPressed=-1;
 	}
 	memcpy(g_mainUiEditKeys,down,sizeof(down));
@@ -426,7 +461,7 @@ void MainUiDrawEditor(bool registration) {
 	auto button=[&](int x,int y,int w,int h,int id,const wchar_t* title){
 		if(registration){MainUiEditorAddHit(ox+U(x),oy+U(y),ox+U(x+w),oy+U(y+h),id);return;}
 		SurfColor(18,25,32,230);SurfFill(ox+U(x),oy+U(y),ox+U(x+w),oy+U(y+h));
-		text(x+8,y+8,title,w-16,(focus==id||(id>=733&&id<=736&&g_mainUiEditTextField==id-730))?accent:white);
+		text(x+8,y+8,title,w-16,focus==id?accent:white);
 	};
 	const int cx=ox,cy=oy+U(85),cw=U(710),ch=U(410);
 	g_mainUiEditCanvasScale=float(cw)/1040.f;
@@ -562,22 +597,77 @@ void MainUiDrawEditor(bool registration) {
 	const UiTextEntry toolbar[]={{UiId::MainUiEditorAdd,L"新增按钮"},{UiId::MainUiEditorDuplicate,L"复制按钮"},{UiId::MainUiEditorDelete,L"删除按钮及子项"},{UiId::MainUiEditorReset,L"恢复默认"},{UiId::MainUiEditorApply,L"应用并保存"},{UiId::MainUiCancel,L"取消"}};
 	for(int i=0;i<6;++i)button(i*174,551,164,34,720+i,UiText(toolbar[i].id,toolbar[i].chinese));
 	if(g_mainUiEditStatus==1){if(!registration){swprintf_s(number,UiText(UiId::MainUiEditorLimit,L"按钮数量已达 %d 个；在主菜单设置调整上限。"),MainUiEditorButtonLimit());text(0,590,number,1040,accent);}}
-	else if(g_mainUiEditStatus)text(0,590,UiText(g_mainUiEditStatus==2?UiId::MainUiEditorInvalid:UiId::MainUiEditorPasteError,
-		g_mainUiEditStatus==2?L"内容无效或超长；请检查动作参数或主菜单方案格式。":L"无法粘贴：请使用较短的纯文本并重试。"),1040,accent);
-	if(g_mainUiEditTextField) {
-		if(registration)MainUiEditorClearHits();
-		if(!registration){SurfColor(12,18,24,255);SurfFill(ox+U(80),oy+U(190),ox+U(960),oy+U(432));}
-		text(106,211,UiText(UiId::MainUiEditorTextHint,L"键盘输入 / Ctrl+V 粘贴（支持中文） / Ctrl+A 全选；Enter 应用，Esc 取消。"),826,white);
-		if(g_mainUiDraft[g_mainUiEditSelected].action==910&&g_mainUiEditTextField!=7){const UiTextEntry fields[]={{UiId::MainUiCvarName,L"变量名"},{UiId::MainUiCvarMin,L"最小值"},{UiId::MainUiCvarMax,L"最大值"},{UiId::MainUiCvarStep,L"步进"}};static wchar_t titles[4][96]{};for(int i=0;i<4;++i){if(!registration)swprintf_s(titles[i],L"%s: %s",UiText(fields[i].id,fields[i].chinese),g_mainUiCvarFields[i]);button(106+i*210,237,196,28,733+i,titles[i]);}}
-        text(106,278,g_mainUiEditText,826,accent);
-        if(g_mainUiEditTextField==8)text(106,306,UiText(UiId::MainUiFontHint,L"输入参考字号8–96；分辨率自适应开启时按布局比例缩放。"),826,muted);
-        if(g_mainUiEditTextField==7)text(106,306,UiText(UiId::MainUiRgbHint,L"依次输入 R G B，范围0–255，例如 105 222 235。"),826,muted);
-        else if(g_mainUiDraft[g_mainUiEditSelected].action>=911&&g_mainUiDraft[g_mainUiEditSelected].action<=925)text(106,306,MainUiGameHint(g_mainUiDraft[g_mainUiEditSelected].action),826,muted);
-        else if(g_mainUiDraft[g_mainUiEditSelected].action>=904&&g_mainUiDraft[g_mainUiEditSelected].action<=909)text(106,306,MainUiExternalHint(g_mainUiDraft[g_mainUiEditSelected].action),826,muted);
-        else if(g_mainUiDraft[g_mainUiEditSelected].action==910)text(106,306,UiText(UiId::MainUiCvarExample,L"分别填写变量名 / 最小值 / 最大值 / 步进；变量名栏也可粘贴完整四项。"),826,muted);
-		button(106,347,238,40,730,UiText(UiId::MainUiEditorPaste,L"从剪贴板粘贴"));button(356,347,270,40,731,UiText(UiId::MainUiEditorTextApply,L"应用文字"));button(638,347,294,40,732,UiText(UiId::MainUiCancel,L"取消"));
-        button(106,394,826,34,737,UiText(UiId::MainUiSystemInput,L"Skeeto 文本输入（支持中文）"));
-	}
+    else if(g_mainUiEditStatus==4)text(0,590,UiText(UiId::FindInputFailed,L"文字输入暂时不可用，请重试。"),1040,accent);
+    if(g_mainUiEditTextField) {
+        const auto& slot = g_mainUiDraft[g_mainUiEditSelected];
+        const int field = g_mainUiEditTextField;
+        const int top = g_mainUiCvarEditing ? 152 : 176;
+        const int line = top + (g_mainUiCvarEditing ? 100 : 52);
+        const COLORREF tint = themed ? skmain::Accent() : accent;
+        auto fill = [&](int x,int y,int width,int height,COLORREF ink,int opacity) {
+            SurfColor(GetRValue(ink),GetGValue(ink),GetBValue(ink),opacity);
+            SurfFill(ox+U(x),oy+U(y),ox+U(x+width),oy+U(y+height));
+        };
+        int mx=0, my=0;
+        const int hover = !registration && MainUiMouse(&mx,&my) ? MainUiHit(mx,my) : -1;
+        auto control = [&](int id,int x,int y,int width,const wchar_t* caption) {
+            if (registration) {
+                MainUiEditorAddHit(ox+U(x),oy+U(y),ox+U(x+width),oy+U(y+38),id);
+                return;
+            }
+            bool active = id>=733 && field==id-730;
+            bool primary = id==731;
+            fill(x,y,width,38,primary||active||hover==id?tint:white,
+                 primary?(hover==id?255:222):active||hover==id?45:16);
+            if (active) fill(x,y+36,width,2,tint,240);
+            MainUiText(view.bodyFont,ox+U(x+14),oy+U(y+19)-view.fontPx[2]/2,
+                       primary?RGB(10,17,23):active||hover==id?tint:white,caption,U(width-28));
+        };
+        if (registration) MainUiEditorClearHits();
+        else {
+            SurfColor(2,6,12,148);
+            SurfFill(0,0,view.width,view.height);
+            fill(78,top,884,line-top+196,RGB(14,22,31),250);
+            fill(78,top,884,2,tint,145);
+            fill(104,top+17,4,20,tint,255);
+            const wchar_t* title = field==8 ? UiText(UiId::MainUiExactFont,L"精确字号")
+                : field==7 ? UiText(UiId::MainUiExactRgb,L"精确 RGB")
+                : field==2 && slot.action==900 ? UiText(UiId::MainUiEditorServerAddress,L"编辑服务器 IP / 端口")
+                : field==2 && slot.action==902 ? UiText(UiId::MainUiEditorCommand,L"编辑控制台指令")
+                : field==2 ? UiText(UiId::MainUiEditorParameter,L"编辑动作参数")
+                : MainUiActionTitle(slot.action);
+            text(118,top+17,title,816,tint);
+            skedit::Paint(g_mainUiTextRequest,ox+U(104),oy+U(line),U(832),U(54),
+                          view.bodyFont,view.fontPx[2],white,tint,L"");
+
+            const wchar_t* hint = nullptr;
+            if (g_mainUiEditStatus==2) hint=UiText(UiId::MainUiEditorInvalid,L"内容无效或超长；请检查动作参数或主菜单方案格式。");
+            else if (g_mainUiEditStatus==3) hint=UiText(UiId::MainUiEditorPasteError,L"无法粘贴：请使用较短的纯文本并重试。");
+            else if (field==8) hint=UiText(UiId::MainUiFontHint,L"输入参考字号8–96；分辨率自适应开启时按布局比例缩放。");
+            else if (field==7) hint=UiText(UiId::MainUiRgbHint,L"依次输入 R G B，范围0–255，例如 105 222 235。");
+            else if (g_mainUiCvarEditing) hint=UiText(UiId::MainUiCvarExample,L"分别填写变量名 / 最小值 / 最大值 / 步进；变量名栏也可粘贴完整四项。");
+            else if (field==2 && slot.action>=911 && slot.action<=925) hint=MainUiGameHint(slot.action);
+            else if (field==2 && slot.action>=904 && slot.action<=909) hint=MainUiExternalHint(slot.action);
+            else if (slot.action==900) hint=UiText(UiId::MainUiEditorServerEntryHint,L"标题填服名，参数填 IP:端口。");
+            if (hint) text(104,line+66,hint,832,g_mainUiEditStatus?RGB(255,165,122):white);
+            text(104,line+(hint?94:79),UiText(UiId::MainUiEditorTextHint,L"Ctrl+A  全选     Ctrl+V  粘贴     Enter  应用     Esc  取消"),832,muted);
+        }
+        if (g_mainUiCvarEditing) {
+            const UiTextEntry fields[]={{UiId::MainUiCvarName,L"变量名"},{UiId::MainUiCvarMin,L"最小值"},{UiId::MainUiCvarMax,L"最大值"},{UiId::MainUiCvarStep,L"步进"}};
+            static wchar_t titles[4][96]{};
+            for (int i=0;i<4;++i) {
+                if (!registration) {
+                    const wchar_t* label = UiText(fields[i].id,fields[i].chinese);
+                    if (field==3+i) wcscpy_s(titles[i],label);
+                    else swprintf_s(titles[i],L"%s: %s",label,g_mainUiCvarFields[i]);
+                }
+                control(733+i,104+i*210,top+50,202,titles[i]);
+            }
+        }
+        control(730,104,line+134,262,UiText(UiId::MainUiEditorPaste,L"从剪贴板粘贴"));
+        control(732,536,line+134,178,UiText(UiId::MainUiCancel,L"取消"));
+        control(731,724,line+134,212,UiText(UiId::MainUiEditorTextApply,L"应用文字"));
+    }
     if(g_mainUiEditActionPage>=0){
         if(registration)MainUiEditorClearHits();
         if(!registration){SurfColor(12,18,24,255);SurfFill(ox+U(86),oy+U(65),ox+U(950),oy+U(552));SurfColor(42,52,64,255);SurfFill(ox+U(340),oy+U(110),ox+U(342),oy+U(484));}

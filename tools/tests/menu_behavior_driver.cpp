@@ -467,11 +467,15 @@ static const struct { const char* name; int page; } kPages[] = {
 };
 
 static bool OpenSearchTarget(const wchar_t* query, int page, int sub, int row) {
-	MenuNavigate(kMenuPageSearch);
-	g_menuSearch.Search(query);
+	MenuReturnFrame search{};
+	search.parentPage = kMenuPageSearch;
+	search.parentNavSelection = search.parentRadarSelection = -1;
+	wcscpy_s(search.discoveryQuery, query);
+	MenuDiscoveryRestore(search);
+	const auto& index = MenuDiscoveryResults().index;
 	int found = -1;
-	for (int i = 0; i < g_menuSearch.count; ++i) {
-		const auto& target = kMenuDiscoveryEntries[g_menuSearch.results[i].index].target;
+	for (int i = 0; i < index.count; ++i) {
+		const auto& target = kMenuDiscoveryEntries[index.results[i].index].target;
 		if (target.page == page && target.sub == sub && target.row == row) { found = i; break; }
 	}
 	if (found < 0) return false;
@@ -600,7 +604,7 @@ static void Remediate() {
 	const int savesOpen = s_saves;
 	MenuProcessKey(0);
 	const int pageBack = g_menuPage;
-	const int queryKept = !wcscmp(g_menuSearch.query, L"Guns") ? 1 : 0;
+	const int queryKept = !wcscmp(MenuDiscoveryResults().index.query, L"Guns") ? 1 : 0;
 	OpenSearchTarget(L"Guns", kMenuPageSupplyScanFilter, 0, 3);
 	const int catAgain = g_supplyScanFilterCat;
 	MenuProcessKey(3);

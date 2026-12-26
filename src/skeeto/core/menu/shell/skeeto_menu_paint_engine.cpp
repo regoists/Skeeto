@@ -273,8 +273,8 @@ void MenuPaintEngine() {
 			text = MenuDiscoveryHeading(text);
 			if ((g_menuPage == kMenuPageRoot || MenuDiscoveryPage(g_menuPage)) && g_menuDiscoveryNoticeUntil
 				&& static_cast<int>(g_menuDiscoveryNoticeUntil - GetTickCount()) > 0)
-				text = g_menuDiscoveryFailed ? UiText(UiId::FindInputFailed,L"输入窗口打开或读取失败，请重试。")
-					: UiText(UiId::FindInputBusy,L"文字输入服务正忙，请先完成其他输入窗口。");
+				text = g_menuDiscoveryFailed ? UiText(UiId::FindInputFailed,L"文字输入暂时不可用，请重试。")
+					: UiText(UiId::FindInputBusy,L"文字输入正忙，请稍后重试。");
 		}
 		MenuNoteBottom(y + MenuDesignLineH());
 		if (!text || !*text) return;
