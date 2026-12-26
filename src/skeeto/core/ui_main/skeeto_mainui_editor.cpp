@@ -414,7 +414,7 @@ void MainUiEditorPoll() {
 	} else if(!g_mainUiEditTextField) {
 		if(keys.back.pressed)MainUiEditorAbort();
 		else if(keys.tab.pressed)MainUiEditorSetFocus(MainUiFocusStep(shift?-1:1));
-		else if(keys.enter.pressed&&MainUiEditorFocus()>=700)MainUiEditorAction(MainUiEditorFocus());
+		else if(keys.enter.pressed&&MainUiEditorHitAllowed(MainUiEditorFocus()))MainUiEditorAction(MainUiEditorFocus());
 		else if(keys.up.pressed||keys.down.pressed||keys.left.pressed||keys.right.pressed) {
 			auto& b=g_mainUiDraft[g_mainUiEditSelected];int d=shift?10:1;if(b.parent>=0)d=0;
 			int dx=keys.right.pressed?d:keys.left.pressed?-d:0,dy=keys.down.pressed?d:keys.up.pressed?-d:0;
@@ -431,7 +431,11 @@ void MainUiEditorPoll() {
 		if(g_mainUiEditSnap&&!shift){b.x=(b.x+4)/8*8;b.y=(b.y+4)/8*8;b.w=(b.w+4)/8*8;b.h=(b.h+4)/8*8;}MainUiLayoutClamp(b);
 	}
 	if(keys.click.released) {
-		if(g_mainUiEditDrag<0&&hit==g_mainUiEditPressed&&hit>=700){if(!g_mainUiEditTextField)MainUiEditorSetFocus(hit);MainUiSound(true);MainUiEditorAction(hit);}
+		if(g_mainUiEditDrag<0 && hit==g_mainUiEditPressed && MainUiEditorHitAllowed(hit)) {
+			if(!g_mainUiEditTextField) MainUiEditorSetFocus(hit);
+			MainUiSound(true);
+			MainUiEditorAction(hit);
+		}
 		g_mainUiEditDrag=-1;g_mainUiEditPressed=-1;
 	}
 	g_mainUiEditKeys=keys;

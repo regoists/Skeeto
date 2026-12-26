@@ -50,9 +50,10 @@ Label Button(const MainUiLayoutSlot&,Box b,COLORREF ink,bool,bool,bool,bool,bool
 }
 }
 void MainUiSettingsChanged() { ++saves; }
-int MainUiFocusStep(int direction) { return g_mainUiFocus + direction; }
-bool MainUiMouse(int*, int*) { return false; }
-int MainUiHit(int, int) { return -1; }
+static int mouseX=-1,mouseY=-1,key=-1;
+short EditorTestKey(int vk){return key==vk?short(0x8000):0;}
+bool MainUiMouse(int* x,int* y){*x=mouseX;*y=mouseY;return mouseX>=0;}
+bool MainUiActionAllowed(int action,bool){return MainUiEditorActive()&&MainUiEditorHitAllowed(action);}
 void MainUiSound(bool) {}
 COLORREF MainUiAccentColor() { return RGB(105, 222, 235); }
 COLORREF MainUiSlotColor(int) { return RGB(255, 255, 255); }
@@ -132,13 +133,39 @@ int main() {
         }
         assert(tabs==kMainUiThemeCount&&previewTheme==-1);
     }
-    for(int i:{0,1,3,2}){
-        MainUiEditorAction(kMainUiFirstThemeAction+i);
+    // Drive the registered rectangles through Poll, including the press and
+    // release edges. Calling EditorAction directly missed the old ID cutoff.
+    auto frame=[](int tab,int pressed) {
+        MainUiDrawEditor(true);
+        mouseX=mouseY=-1;
+        if(tab>=0) {
+            for(int i=0;i<g_mainUiButtonCount;++i) {
+                const auto& hit=g_mainUiButtons[i];
+                if(hit.action!=kMainUiFirstThemeAction+tab)continue;
+                mouseX=(hit.x0+hit.x1)/2;mouseY=(hit.y0+hit.y1)/2;
+                break;
+            }
+            assert(mouseX>=0&&MainUiHit(mouseX,mouseY)==kMainUiFirstThemeAction+tab);
+        }
+        key=pressed;
+        MainUiEditorPoll();
         banners=plates=0;
         MainUiDrawEditor(false);
+    };
+    frame(-1,-1); // Seed the editor's first input sample.
+    frame(0,VK_LBUTTON);frame(1,-1);
+    assert(previewTheme==3); // Releasing on another tab cancels the click.
+    for(int i=0;i<kMainUiThemeCount;++i){
+        frame(i,VK_LBUTTON);frame(i,-1);
+        assert(g_mainUiFocus==kMainUiFirstThemeAction+i);
         assert(previewTheme==i&&savedTheme==3&&saves==0);
         assert(i ? banners==1&&plates>4 : !banners&&!plates);
     }
+    frame(1,VK_LBUTTON);frame(1,-1);
+    frame(-1,VK_TAB);frame(-1,-1);
+    assert(g_mainUiFocus==kMainUiFirstThemeAction+2&&previewTheme==1);
+    frame(-1,VK_RETURN);frame(-1,-1);
+    assert(previewTheme==2&&savedTheme==3&&saves==0);
     MainUiEditorAction(703);
     assert(MainUiEditorActive() && MainUiEditorHitAllowed(892) && !MainUiEditorHitAllowed(700));
     assert(!MainUiEditorHitAllowed(kMainUiFirstThemeAction));
@@ -348,12 +375,19 @@ int main() {
 def main():
     runtime = (CORE / "ui_main/skeeto_mainui_dispatch.cpp").read_text(encoding="utf-8")
     start = runtime.index("bool MainUiEditorCopyLayout(")
-    adapter = runtime[start:len(runtime)]
+    navigation = runtime[runtime.index("int MainUiFocusStep("):runtime.index("bool MainUiMouse(")]
+    adapter = navigation + runtime[start:]
     with tempfile.TemporaryDirectory(prefix="skeeto-mainui-editor-") as temp:
         folder = Path(temp)
         cpp = write_cpp(folder / "fixture.cpp", HOST + adapter + CASES)
         exe = folder / "fixture.exe"
-        compile_cpp([cpp, CORE / "ui_main/skeeto_mainui_editor.cpp",
+        editor = write_cpp(folder / "editor.cpp", """
+#include <Windows.h>
+short EditorTestKey(int);
+#define GetAsyncKeyState EditorTestKey
+#include "ui_main/skeeto_mainui_editor.cpp"
+""")
+        compile_cpp([cpp, editor,
                      CORE / "ui_main/skeeto_mainui_layout_model.cpp", CORE / "ui_main/skeeto_mainui_layout.cpp"], exe, flags=(*CPP17, "/W3", "/D_CRT_SECURE_NO_WARNINGS"), includes=[CORE], libs=["user32.lib"])
         check_fixture(exe)
 
