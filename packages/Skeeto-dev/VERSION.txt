@@ -1,5 +1,5 @@
-Skeeto 2.3.6
-released=2026-12-27
-semver=2.3.6
+Skeeto 2.3.5
+released=2026-12-26
+semver=2.3.5
 module=steam-bootstrap-transactional-update
-note=Smart key macros, automatic Smoker tongue dodge, and outline-free CF dynamic crosshairs
+note=New HUD suites, menu and scoreboard themes, and in-game text input

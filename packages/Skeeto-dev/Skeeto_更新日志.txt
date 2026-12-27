@@ -18,7 +18,7 @@ Current Skeeto Development Team Members (Collaborators Welcome)
 Skeeto 当前开发团队成员（欢迎加入）：@regoists(regoists) @深巷里的布偶丶(ragdoll632-maker) @星空玩偶丶夜云(yeyunyyds) @西红柿炒蕃茄吖(whistle003) @Rain_wen(wen285) @Miku哒呦_(WALZX123)
 Skeeto 公开交流群：1134573906
 
-## 2.3.6（2026-12-27） ——> 本次更新由 @regoists (regoists) 和 @Rain_wen (wen285) 共同开发。Developed by @regoists (regoists) and @Rain_wen (wen285).
+## 未发布 / Unreleased
 	Skeeto核心：
 新增：
 - 「战斗增强与视听优化」新增「自动躲舌」，默认关闭。根据舌尖距离、飞行速度和网络延迟预判命中，提前闲置，确认闲置至少半秒后再接管。手持利器近战或电锯时不触发。需要服务器允许闲置。 (@regoists)
@@ -33,9 +33,6 @@ Added:
 Changed:
 - Reordered page three of the Skeeto menu. The plugin platform and Smart key macros come first, with About Skeeto last. (@regoists)
 - Removed the black outline from all six CF dynamic crosshair styles while preserving their colors, stroke widths and dynamic spread. (@wen285)
-
-	本版本贡献者 / Contributors
-开发 / Development — @regoists (regoists), @Rain_wen (wen285)
 
 ========================================================================================================================================================================
 
