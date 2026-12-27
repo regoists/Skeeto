@@ -5,15 +5,10 @@
 #include <cwchar>
 #include <vector>
 
-// The original range stores Source ButtonCodes. Extra triggers live in a
-// separate namespace and are never passed to a Source input/binding lookup.
 namespace skmacro {
 constexpr int MaxMacros = 48, MaxSteps = 96, MaxKeys = 12;
 constexpr int MaxTime = 120000, MaxCount = 999, MaxId = 99999999;
 constexpr int KeyLimit = 114, Escape = 70, Mouse1 = 107, WheelUp = 112;
-constexpr int F13 = 256, BrowserBack = F13 + 12, WheelLeft = BrowserBack + 18;
-constexpr int Mouse6 = WheelLeft + 2, TriggerLimit = Mouse6 + 27;
-constexpr bool Extended(int k) { return k >= F13 && k < TriggerLimit; }
 constexpr int CommandSize = 160;
 enum class Mode { Once, Hold, Toggle, Count, Landing };
 constexpr bool HeldMode(Mode mode) { return mode == Mode::Hold || mode == Mode::Landing; }
@@ -21,13 +16,13 @@ enum class Team { Any, Survivor, Infected };
 enum class State { Any, Standing, Down };
 enum class Weapon {
     Any, Primary, Secondary, Melee, Pistol, Shotgun, Rifle, Smg, Sniper, Throwable,
-    PistolRapid, ShotgunReload
+    SemiAutoRapid = 10 // Keep the saved rapid-fire condition ID.
 };
-constexpr bool SmartWeapon(Weapon w) { return w == Weapon::PistolRapid || w == Weapon::ShotgunReload; }
+constexpr bool SmartWeapon(Weapon w) { return w == Weapon::SemiAutoRapid; }
 enum class Server { Any, Local, Remote };
 
 constexpr bool Wheel(int key) {
-    return key == WheelUp || key == WheelUp + 1 || key == WheelLeft || key == WheelLeft + 1;
+    return key == WheelUp || key == WheelUp + 1;
 }
 constexpr bool Bindable(int key) {
     // Esc is always available to leave capture/recording. 104..106 are LED events.
@@ -44,7 +39,7 @@ struct Chord {
         return false;
     }
     bool Append(int k) {
-        if (size >= MaxKeys || (!Bindable(k) && !Extended(k)) || Has(k) || Wheel(Main())) return false;
+        if (size >= MaxKeys || !Bindable(k) || Has(k) || Wheel(Main())) return false;
         keys[size++] = k;
         return true;
     }
@@ -121,8 +116,8 @@ struct Player {
     Server server = Server::Any;
     int actor = 0;
     int grounded = -1; // unknown, airborne, on ground
-    int weaponHandle = 0, weaponKind = 0;
-    bool rapidReady = false, reloadAvailable = false;
+    int weaponHandle = 0;
+    bool rapidReady = false;
     bool ownIdleBot = false;
     bool MatchesPlayer(const Macro& m) const {
         if (m.mode == Mode::Landing && grounded < 0) return false;
@@ -136,11 +131,8 @@ struct Player {
         if (m.weapon == Weapon::Primary)
             return weapon == Weapon::Primary || (weapon >= Weapon::Shotgun && weapon <= Weapon::Sniper);
         if (m.weapon == Weapon::Secondary) return weapon == Weapon::Melee || weapon == Weapon::Pistol;
-        if (SmartWeapon(m.weapon)) {
-            if (team != Team::Survivor || state != State::Standing || !weaponHandle) return false;
-            return m.weapon == Weapon::PistolRapid ? weapon == Weapon::Pistol && rapidReady
-                                                   : weapon == Weapon::Shotgun && reloadAvailable;
-        }
+        if (SmartWeapon(m.weapon))
+            return team == Team::Survivor && state == State::Standing && weaponHandle && rapidReady;
         return m.weapon == Weapon::Any || m.weapon == weapon;
     }
 };
@@ -148,7 +140,7 @@ struct Player {
 bool ValidCommand(const char* text, bool fromBinding = false);
 bool ValidMacro(const Macro& m);
 int Conflict(const Library& lib, int index);
-constexpr int PresetCount = 9;
+constexpr int PresetCount = 8;
 const wchar_t* PresetName(int index);
 Macro Preset(int index, bool useOriginalKeys);
 }

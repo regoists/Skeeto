@@ -11,7 +11,7 @@ const char* Binding(int key);
 bool InPlay();
 bool Foreground();
 struct PlayerReads {
-    bool weapon = false, server = false, rapid = false, reload = false;
+    bool weapon = false, server = false, rapid = false;
 };
 bool ReadPlayer(Player& p, const PlayerReads& needs, bool allowIdle);
 bool Apply(const Library& draft);

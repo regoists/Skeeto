@@ -1,6 +1,5 @@
 #include "macro/skeeto_macro.h"
 #include "macro/session.h"
-#include "macro/extra_input.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "menu/shell/skeeto_menu_input_runtime.h"
 #include "shared/skeeto_inline_edit.h"
@@ -15,8 +14,7 @@ Timeline timeline({Binding, EngClientCmdUnrestricted});
 Player player;
 PlayerReads needs;
 bool active = false;
-bool armed = false, owned[KeyLimit]{}, trigger[TriggerLimit]{};
-extra::Watch watch = extra::Watch::Off;
+bool armed = false, owned[KeyLimit]{}, trigger[KeyLimit]{};
 unsigned mapEpoch = 0;
 enum class Page { Closed, Opening, Editing, HomePaused, Hiding, Recording, Interrupted };
 Page page = Page::Closed;
@@ -36,22 +34,15 @@ bool overflowed = false;
 void Index() {
     active = false;
     needs = {};
-    watch = extra::Watch::Off;
     memset(trigger, 0, sizeof(trigger));
     if (!library.enabled) return;
     for (const Macro& m : library.list) {
         if (!m.enabled) continue;
         active = true;
         trigger[m.chord.Main()] = true;
-        for (int i=0;i<m.chord.size;++i) {
-            int key=m.chord.keys[i];
-            if (key>=Mouse6) watch=extra::Watch::KeysAndMouse;
-            else if (Extended(key) && watch==extra::Watch::Off) watch=extra::Watch::Keys;
-        }
         needs.weapon |= m.weapon != Weapon::Any;
         needs.server |= m.server != Server::Any;
-        needs.rapid |= m.weapon == Weapon::PistolRapid;
-        needs.reload |= m.weapon == Weapon::ShotgunReload;
+        needs.rapid |= m.weapon == Weapon::SemiAutoRapid;
     }
 }
 void Show(bool resume) {
@@ -63,7 +54,6 @@ void Show(bool resume) {
     if (!home && !EngGameUiVisible()) EngClientCmdUnrestricted("gameui_activate");
 }
 void Abandon() {
-    extra::Listen(extra::Watch::Off);
     page = Page::Closed;
     back = false;
     editor::End();
@@ -107,10 +97,8 @@ void Startup(const wchar_t* root) {
     Index();
 }
 bool Enabled() { return library.enabled; }
-bool NeedsShotgunCapacity() { return needs.reload; }
 
 void Stop() {
-    extra::Listen(extra::Watch::Off);
     timeline.Stop();
     armed = overflowed = false;
     queued = 0;
@@ -138,7 +126,6 @@ bool EditorWanted() { return page == Page::Opening || page == Page::Editing; }
 void SuspendEditorInput(bool nativeHome) {
     if (!EditorWanted()) return;
     back = false;
-    extra::Listen(extra::Watch::Off);
     editor::ResetView();
     // Shift+Tab hands the homepage back to Valve until the user resumes Skeeto.
     if (nativeHome && home) page = Page::HomePaused;
@@ -196,14 +183,6 @@ static bool TriggerPress(int key) {
     return !m.pass && !overflowed;
 }
 
-bool extra::Trigger(int key, bool down) {
-    if (!down) {
-        if (armed && trigger[key]) SessionCommand(0,key,true);
-        return false;
-    }
-    return !g_menuVisible && SkeetoFeaturesOn() && TriggerPress(key);
-}
-
 bool KeyEvent(int key, int event) {
     if ((unsigned)key >= KeyLimit || (event != 0 && event != 1)) return false;
     if (!event) {
@@ -243,10 +222,6 @@ void Pump(bool live, bool gameUi, unsigned epoch, bool gamePanel) {
         }
     }
     if (!active && page == Page::Closed) { mapEpoch = epoch; return; }
-    if (extra::LostFocus()) {
-        if (EditorWanted()) SuspendEditorInput();
-        else Stop();
-    }
     const bool changed = epoch != mapEpoch;
     mapEpoch = epoch;
     if (page == Page::HomePaused) {
@@ -308,7 +283,6 @@ void Pump(bool live, bool gameUi, unsigned epoch, bool gamePanel) {
     if (!gamePanel) return;
     if (!ReadPlayer(player, needs, timeline.IdleHandoff(now))) { Stop(); return; }
     armed = player.team != Team::Any;
-    extra::Listen(armed ? watch : extra::Watch::Off);
     Drain(now);
 }
 }

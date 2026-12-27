@@ -76,20 +76,20 @@ void Ink::Shelf() {
     Label({220,391,58,30},UiText(UiId::MacroByKey, L"键位"),14,ui.original?White:Dim,Face::Bold,Align::Center);
     static constexpr struct { Icon glyph; Tint color; } badges[]={
         {Icon::Reload,Blue}, {Icon::Skeet,Fire}, {Icon::Sword,Lilac}, {Icon::Shove,Sun},
-        {Icon::Hop,Mint}, {Icon::Mouse,Red}, {Icon::Loop,0xff79dcef},
+        {Icon::Hop,Mint}, {Icon::Mouse,Red},
         {Icon::Capsule,0xffb5e98b}, {Icon::Axe,0xffff95c6}
     };
     static_assert(_countof(badges)==PresetCount);
-    constexpr int top=430, stride=30;
+    constexpr int top=430, stride=34;
     static_assert(top+stride*PresetCount<=707);
     for (int i=0; i<PresetCount; ++i) {
         const int y=top+stride*i;
         const auto& badge=badges[i];
         ui.layout.Add({17,y,267,stride},Act::Preset,i,UiText(UiId::MacroAddPreset, L"添加预设并选择触发键"));
-        Rect({25,y+4,22,22},Opacity(badge.color,31),5);
-        Glyph(badge.glyph,36,y+15.f,badge.color,17,2.1f);
+        Rect({25,y+6,22,22},Opacity(badge.color,31),5);
+        Glyph(badge.glyph,36,y+17.f,badge.color,17,2.1f);
         Label({59,y,189,stride},PresetName(i),16,White);
-        Glyph(Icon::Plus,263,y+15.f,Fog,16);
+        Glyph(Icon::Plus,263,y+17.f,Fog,16);
     }
 }
 

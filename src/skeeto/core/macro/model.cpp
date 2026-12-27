@@ -18,42 +18,7 @@ const wchar_t* KeyName(int key) {
         L"M1",L"M2",L"M3",L"M4",L"M5",L"Wheel ↑",L"Wheel ↓"
     };
     static_assert(sizeof(keys) / sizeof(*keys) == KeyLimit);
-    if (!Extended(key)) return keys[(unsigned)key < KeyLimit ? key : 0];
-    static constexpr const wchar_t* functions[] = {
-        L"F13",L"F14",L"F15",L"F16",L"F17",L"F18",L"F19",L"F20",L"F21",L"F22",L"F23",L"F24"
-    };
-    static constexpr UiTextList<Mouse6-BrowserBack> media{{
-        {UiId::MacroKeyBack, L"网页后退"},
-        {UiId::MacroKeyForward, L"网页前进"},
-        {UiId::MacroKeyRefresh, L"刷新"},
-        {UiId::MacroKeyWebStop, L"停止加载"},
-        {UiId::MacroKeySearch, L"搜索"},
-        {UiId::MacroKeyFavorites, L"收藏夹"},
-        {UiId::MacroKeyHome, L"浏览器主页"},
-        {UiId::MacroKeyMute, L"静音"},
-        {UiId::MacroKeyQuieter, L"音量 −"},
-        {UiId::MacroKeyLouder, L"音量 +"},
-        {UiId::MacroKeyNext, L"下一首"},
-        {UiId::MacroKeyPrev, L"上一首"},
-        {UiId::MacroKeyStop, L"停止播放"},
-        {UiId::MacroKeyPause, L"播放/暂停"},
-        {UiId::MacroKeyMail, L"邮件"},
-        {UiId::MacroKeyMedia, L"媒体"},
-        {UiId::MacroKeyApp1, L"应用 1"},
-        {UiId::MacroKeyApp2, L"应用 2"},
-        {UiId::MacroKeyLeft, L"滚轮 ←"},
-        {UiId::MacroKeyRight, L"滚轮 →"},
-    }};
-    static constexpr const wchar_t* mouse[] = {
-        L"M6",L"M7",L"M8",L"M9",L"M10",L"M11",L"M12",L"M13",L"M14",L"M15",
-        L"M16",L"M17",L"M18",L"M19",L"M20",L"M21",L"M22",L"M23",L"M24",L"M25",
-        L"M26",L"M27",L"M28",L"M29",L"M30",L"M31",L"M32"
-    };
-    static_assert(sizeof(functions) / sizeof(*functions) == BrowserBack-F13);
-    static_assert(sizeof(mouse) / sizeof(*mouse) == TriggerLimit-Mouse6);
-    if (key < BrowserBack) return functions[key-F13];
-    if (key < Mouse6) return media[key-BrowserBack];
-    return mouse[key-Mouse6];
+    return keys[(unsigned)key < KeyLimit ? key : 0];
 }
 
 bool ValidCommand(const char* text, bool fromBinding) {
@@ -85,7 +50,7 @@ bool ValidMacro(const Macro& m) {
         || (unsigned)m.gap > MaxTime || (unsigned)m.gapJitter > MaxTime
         || (HeldMode(m.mode) && Wheel(m.chord.Main()))
         || (unsigned)m.team > (unsigned)Team::Infected || (unsigned)m.state > (unsigned)State::Down
-        || (unsigned)m.server > (unsigned)Server::Remote || (unsigned)m.weapon > (unsigned)Weapon::ShotgunReload
+        || (unsigned)m.server > (unsigned)Server::Remote || (unsigned)m.weapon > (unsigned)Weapon::SemiAutoRapid
         || (unsigned)m.actor > 8 || (m.team == Team::Any && m.actor)) return false;
     for (int i = 0; i < m.count; ++i) {
         const Step& s = m.steps[i];
@@ -115,9 +80,8 @@ const wchar_t* PresetName(int index) {
     case 3: return UiText(UiId::MacroShove, L"速推宏");
     case 4: return UiText(UiId::MacroHop, L"连跳宏");
     case 5: return UiText(UiId::MacroRapid, L"鼠标连射宏");
-    case 6: return UiText(UiId::MacroReload, L"自动换弹宏");
-    case 7: return UiText(UiId::MacroMeds, L"一键吃药宏");
-    case 8: return UiText(UiId::MacroQuickMelee, L"快速近战宏");
+    case 6: return UiText(UiId::MacroMeds, L"一键吃药宏");
+    case 7: return UiText(UiId::MacroQuickMelee, L"快速近战宏");
     default: return L"";
     }
 }
@@ -166,19 +130,16 @@ Macro Preset(int index, bool useOriginalKeys) {
         m.mode = Mode::Landing;
         m.gap = 50;
         break;
-    case 5: case 6: {
-        // These conditions refer to game actions, even on a remapped keyboard.
-        const bool rapid = index == 5;
-        add(0, rapid ? 10 : 24, 0, rapid ? "+attack" : "+reload");
-        m.mode = rapid ? Mode::Hold : Mode::Toggle;
-        m.gap = rapid ? 40 : 226;
+    case 5:
+        add(0, 10, 0, "+attack");
+        m.mode = Mode::Hold;
+        m.gap = 40;
         m.team = Team::Survivor;
         m.state = State::Standing;
-        m.weapon = rapid ? Weapon::PistolRapid : Weapon::ShotgunReload;
+        m.weapon = Weapon::SemiAutoRapid;
         break;
-    }
-    case 7: case 8:
-        add(0, 10, 0, index == 7 ? UseMeds : QuickMelee);
+    case 6: case 7:
+        add(0, 10, 0, index == 6 ? UseMeds : QuickMelee);
         m.team = Team::Survivor;
         m.state = State::Standing;
         break;

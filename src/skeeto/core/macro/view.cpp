@@ -1,5 +1,4 @@
 #include "macro/studio.h"
-#include "macro/extra_input.h"
 #include "macro/skeeto_macro.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
@@ -20,7 +19,6 @@ struct View {
     bool english=false, seed=true, lastLeft=false;
     Pane pane=Pane::Main;
     int ticks[KeyLimit]{};
-    unsigned extraPresses[TriggerLimit-F13]{};
     Hit hover{};
     Time since=0;
     wchar_t detail[224]{};
@@ -102,34 +100,17 @@ bool View::Display() {
 void View::Capture(Studio& s) {
     const bool capture=s.pane==Pane::Trigger || s.pane==Pane::Key;
     if (capture) {
-        auto detected=[&](int key) {
-            if (seed || pane!=s.pane) return;
-            if (s.pane==Pane::Trigger) {
-                s.detected=key;
-                if (Extended(key)) s.extraKeys=true;
-                s.repaint=true;
-                if (s.chord.Has(key)) return;
-            }
-            s.PushKey(key);
-        };
         // The engine can report the modifier and the mouse button in one poll.
         // Take modifiers first, and reserve the pointer's left click for the UI.
         auto read=[&](int key) {
             if (!Bindable(key) || key==Mouse1) return;
             int tick=PressTick(key);
-            if (tick!=ticks[key]) detected(key);
+            if (!seed && pane==s.pane && tick!=ticks[key]
+                && (s.pane!=Pane::Trigger || !s.chord.Has(key))) s.PushKey(key);
             ticks[key]=tick;
         };
         for (int k=79;k<=86;++k) read(k);
         for (int k=1;k<KeyLimit;++k) if(k<79||k>86) read(k);
-        if (s.pane==Pane::Trigger) {
-            for (int k=F13;k<TriggerLimit;++k) {
-                unsigned& previous=extraPresses[k-F13];
-                unsigned current=extra::Presses(k);
-                if (current!=previous) detected(k);
-                previous=current;
-            }
-        }
     }
     if (!capture && s.pane==Pane::Main) {
         int up=PressTick(WheelUp),down=PressTick(WheelUp+1);

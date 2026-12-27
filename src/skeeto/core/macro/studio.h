@@ -21,7 +21,7 @@ enum class Act {
     Rename, Enable, Clone, Remove, Trigger, Timing, Filter, Pass, Add, Record, Preview,
     Step, Bar, StepUp, StepDown, Duplicate, Delete, Action, StepScroll, Zoom, Fit, Pan,
     Edit, Adjust, SetMode, Choose, Key, Command, Button, Clear, Pop, Cancel, Ok,
-    Team, Actor, State, Weapon, Server, Reset, ExtraKeys
+    Team, Actor, State, Weapon, Server, Reset
 };
 enum class Field { Name, Command, Start, Duration, Jitter, HoldJitter, Gap, GapJitter, Times };
 struct Hit {
@@ -66,8 +66,6 @@ struct Studio {
     int window = 0, offset = 0;
     Pane pane = Pane::Main, previous = Pane::Main;
     Chord chord;
-    bool extraKeys = false;
-    int detected = 0;
     Field field = Field::Start;
     unsigned ticket = 0;
     wchar_t input[192]{};

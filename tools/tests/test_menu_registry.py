@@ -152,7 +152,9 @@ assert initializer_count(setup_items) == 7
 assert_shared_menu_lookup('skeeto_ui_main_menu', 'kMainUiSetupItems[i]', 'MenuRowAt(kMainUiSetupItems, g_menuSub, digit)')
 assert "MainUiSetupItemCount() <= kMenuItemsPerPage" in source("skeeto_ui_main_menu.h")
 
-assert initializer_count(combat_items) == 15
+assert initializer_count(combat_items) == 16
+dodge_row = array_rows(source("skeeto_combat_visual_menu.h"), "kCombatVisualMenuItems")[15]
+assert dodge_row[0] == "UiId::TongueDodgeRow" and dodge_row[-2:] == ["CombatVisualMenuAction::ToggleTongueDodge", "-1"]
 assert "CombatVisualMenuAction::OpenExplosionFlash, kMenuPageExplosionFlash" in combat_items
 assert "CombatVisualMenuAction::OpenInteractScan" in combat_items
 assert "CombatVisualMenuAction::OpenInteractScan, kMenuPageInteractScan" in combat_items

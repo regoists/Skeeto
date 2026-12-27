@@ -1,4 +1,5 @@
 #include "macro/timeline.h"
+#include "clientux/combat/skeeto_tongue_dodge.h"
 #include <cstdio>
 
 namespace skmacro {
@@ -70,7 +71,7 @@ void Timeline::Start(const Macro& m, int source, Time now, int weaponHandle) {
     Prepare(*free, now);
     // Both key edges may already be in the Paint queue. Source preserves the
     // attack impulse even if the player releases before the first Pump.
-    if (m.weapon == Weapon::PistolRapid && m.count == 1 && !free->cycle.notes[0].begin
+    if (m.weapon == Weapon::SemiAutoRapid && m.count == 1 && !free->cycle.notes[0].begin
         && !_stricmp(m.steps[0].command, "+attack")) {
         if (Press(*free, 0, now)) ++free->cursor;
         else Cancel(*free);
@@ -88,7 +89,10 @@ bool Timeline::Press(Run& r, int index, Time now) {
     if (step.key && (!cmd || !*cmd)) { error = Error::NoBinding; return false; }
     if (step.key && !ValidCommand(cmd, true)) { error = Error::BadCommand; return false; }
     if (cmd[0] != '+') {
-        if (!_stricmp(cmd, "go_away_from_keyboard")) r.idleUntil = now + 1500;
+        if (!_stricmp(cmd, "go_away_from_keyboard")) {
+            if (!TongueDodgeAllowsMacroIdle(true)) return false;
+            r.idleUntil = now + 1500;
+        }
         io.send(cmd);
         return true;
     }
@@ -209,14 +213,6 @@ void Timeline::Pump(Time now, DownFn down, const Player& player) {
                 if (r.leases[i] && now >= r.origin + r.cycle.notes[i].end) Up(r.leases[i]);
         if (!r.cursor && !switching && now >= r.origin + r.cycle.length) r.origin = now;
         for (int pass = 0; pass < 2 && budget; ++pass) {
-            // A full magazine or an active shove skips a cycle, not the toggle.
-            // Only sample reserve and action readiness at the next press edge.
-            if (!switching && m.weapon == Weapon::ShotgunReload && !r.cursor
-                && now >= r.origin + r.Offset(r.events[0]) && !ShotgunReady(player)) {
-                if (r.repetitions == 1) Cancel(r);
-                else r.origin = now + r.cycle.length;
-                break;
-            }
             while (r.cursor < 2 * m.count && budget && now >= r.origin + r.Offset(r.events[r.cursor])) {
                 const int e = r.events[r.cursor];
                 --budget;
@@ -229,7 +225,7 @@ void Timeline::Pump(Time now, DownFn down, const Player& player) {
                     // ClientMode to spec_next. Raw +attack bypasses that route.
                     if (!r.idleUntil || now > r.idleUntil) { Cancel(r); break; }
                     if (!player.ownIdleBot) break;
-                    io.send("spec_next");
+                    if (TongueDodgeAllowsMacroIdle(false)) io.send("spec_next");
                     Cancel(r);
                     break;
                 }

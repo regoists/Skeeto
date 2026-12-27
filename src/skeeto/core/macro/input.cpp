@@ -1,13 +1,11 @@
 #include "macro/session.h"
 #include "macro/skeeto_macro.h"
-#include "macro/extra_input.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "bus/skeeto_game_window.h"
-#include "clientux/system/skeeto_hold_to_fire.h"
+#include "clientux/system/skeeto_semi_weapon.h"
 #include "clientux/system/skeeto_hold_to_fire_externs.h"
 #include "clientux/system/skeeto_netvars.h"
-#include "hud/ammo/skeeto_weapon_capacity.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "hud/team/skeeto_team_roster.h"
 #include "platform/skeeto_player_resource.h"
@@ -23,13 +21,11 @@ struct Buttons {
     int (__thiscall* pressed)(void*, int) = nullptr;
 };
 Buttons buttons;
-int observerTarget = -1, inSwing = -1;
+int inSwing = -1;
 std::atomic<unsigned> medicineSerial{0};
 }
 
 void ResolveClass(ClientClass* cc) {
-    if (!strcmp(cc->name, "CTerrorPlayer"))
-        observerTarget = FindOffset(cc->table, "m_hObserverTarget");
     if (!strcmp(cc->name, "CTerrorMeleeWeapon"))
         inSwing = FindOffset(cc->table, "m_bInMeleeSwing");
 }
@@ -57,7 +53,6 @@ bool InputReady() {
     return true;
 }
 bool Down(int key) {
-    if (Extended(key)) return extra::Held(key);
     return buttons.api && (unsigned)key < KeyLimit && buttons.held(buttons.api, key);
 }
 int PressTick(int key) {
@@ -113,33 +108,18 @@ static void Equipped(Player& p, void* me, const PlayerReads& needs) {
     void* weapon = EntFromHandleStrict(p.weaponHandle);
     if (!weapon) return;
     const int index = EntIndexFromHandle(p.weaponHandle);
-    p.weaponKind = TeamHudWepKindCorrected(index, EntNetClassName(index));
-    p.weapon = Family(p.weaponKind);
+    const char* cn = EntNetClassName(index);
+    const int kind = TeamHudWepKindCorrected(index, cn);
+    p.weapon = Family(kind);
     if (p.team != Team::Survivor || p.state != State::Standing) return;
-    // The legacy features emit physical input, which also reaches KeyEvent.
-    // Let their bindings pass through instead of pulsing the same action twice.
-    if (needs.rapid && p.weapon == Weapon::Pistol && !g_optClientHoldSemiFire) {
+    // Hold-to-fire emits physical input, which also reaches KeyEvent.
+    // Let its bindings pass through instead of pulsing the same action twice.
+    if (needs.rapid && !g_optClientHoldSemiFire && HoldSemiWeaponAllowed(index, kind, cn)) {
         unsigned char loading = 0;
         int clip = 0;
         p.rapidReady = EntRead(weapon,g_offClip1,&clip) && clip > 0
             && EntRead(weapon,g_offInReload,&loading) && !loading && HandsFree(me);
     }
-    if (needs.reload && p.weapon == Weapon::Shotgun) {
-        const bool pump = p.weaponKind == TW_Pump || p.weaponKind == TW_Chrome;
-        p.reloadAvailable = !(pump ? g_optShotgunReloadPump : g_optShotgunReloadAuto);
-    }
-}
-
-bool ShotgunReady(const Player& p) {
-    void* weapon = EntFromHandleStrict(p.weaponHandle);
-    void* me = EntGet(EngLocal());
-    unsigned char loading = 0;
-    int clip = 0, type = 0, reserve = 0;
-    return EntRead(weapon,g_offInReload,&loading) && !loading
-        && EntRead(weapon,g_offClip1,&clip) && clip >= 0 && clip < WeaponClipCapacity(weapon,p.weaponKind)
-        && EntRead(weapon,g_offAmmoType,&type) && (unsigned)type < 32 && g_offAmmo >= 0
-        && EntRead(me,g_offAmmo+4*type,&reserve) && reserve > 0
-        && HandsFree(me) && ShotgunReloadActionReady(weapon);
 }
 
 static const char* Slot(int kind) {
@@ -199,16 +179,6 @@ bool ReadWeaponFrame(Quick kind, const Gear& gear, WeaponFrame& frame) {
     return true;
 }
 
-static bool OwnIdleBot(void* me, int slot) {
-    int mode = 0, target = 0;
-    if (!EntRead(me, g_offObserverMode, &mode) || mode <= 0
-        || !EntRead(me, observerTarget, &target) || !EntFromHandleStrict(target)) return false;
-    const int bot = EntIndexFromHandle(target);
-    PlayerInfo self{}, info{};
-    return EngPlayerInfo(slot, &self) && self.userid > 0 && EngPlayerInfo(bot, &info)
-        && TabPrIdleOwner(bot, info.userid) == self.userid;
-}
-
 bool ReadPlayer(Player& p, const PlayerReads& needs, bool allowIdle) {
     p = Player{};
     int slot = EngLocal();
@@ -217,7 +187,10 @@ bool ReadPlayer(Player& p, const PlayerReads& needs, bool allowIdle) {
     unsigned char life = 0, down = 0;
     if (!EntRead(me, g_offTeam, &team)) return false;
     if (team == 1) {
-        if (allowIdle) p.ownIdleBot = OwnIdleBot(me, slot);
+        if (allowIdle) {
+            PlayerInfo self{};
+            p.ownIdleBot = EngPlayerInfo(slot, &self) && TabPrOwnIdleBot(me, self.userid);
+        }
         return allowIdle;
     }
     if ((team != 2 && team != 3) || !EntRead(me, g_offLifeState, &life) || life != 0) return false;

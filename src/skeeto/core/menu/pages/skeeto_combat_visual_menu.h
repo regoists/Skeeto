@@ -1,4 +1,5 @@
 #pragma once
+#include "clientux/combat/skeeto_tongue_dodge.h"
 #include "clientux/scan/skeeto_clientux_scan.h"
 #include "settings/skeeto_client_visual_settings.h"
 #include "view/skeeto_scene_view.h"
@@ -34,6 +35,7 @@ enum class CombatVisualMenuAction : unsigned char {
 	OpenFreeCam,
 	ToggleSteady,
 	OpenExplosionFlash,
+	ToggleTongueDodge,
 };
 struct CombatVisualMenuItem {
 	UiId labelId;
@@ -61,6 +63,7 @@ inline constexpr CombatVisualMenuItem kCombatVisualMenuItems[] = {
 	{UiId::FreeCamEntry, L"[4] 自由镜头，即Free Camera 【进入设置】", UiId::FreeCamHint, L"    镜头与身体脱钩：WASD 飞行，Space 上升，Ctrl/Shift 下降，鼠标转向。实验性纯客户端视角，默认关。键盘/鼠标里绑定 skeeto_freecam。", UiId{}, L"", CombatVisualMenuAction::OpenFreeCam, kMenuPageFreeCam},
 	{UiId::SceneSteady, L"[5] 彻底关闭屏幕抖动 %s", UiId::SceneSteadyHint, L"    抑制开火、受击、爆炸和地图震动，关闭走路时的视角起伏。只影响画面，弹道和散布不变。", UiId{}, L"", CombatVisualMenuAction::ToggleSteady, -1},
 	{UiId::ExplosionFlashEntry, L"[6] 爆炸闪光强度 【进入设置】", UiId::ExplosionFlashHint, L"    分别调节六种爆炸的闪光，保留烟雾、碎片和土制炸弹指示灯。", UiId{}, L"", CombatVisualMenuAction::OpenExplosionFlash, kMenuPageExplosionFlash},
+	{UiId::TongueDodgeRow, L"[7] 自动躲舌 %s", UiId::TongueDodgeHint, L"    舌头飞向你时自动闲置再接管。手持利器近战时不触发，可自行断舌。需服务器允许闲置。", UiId{}, L"", CombatVisualMenuAction::ToggleTongueDodge, -1},
 };
 
 inline constexpr int CombatVisualMenuItemCount() {
@@ -72,7 +75,7 @@ inline constexpr int CombatVisualMenuPageCount() {
 inline const CombatVisualMenuItem* CombatVisualMenuItemAt(int subpage, int digit) {
 	return MenuRowAt(kCombatVisualMenuItems, subpage, digit);
 }
-static_assert(CombatVisualMenuItemCount() == 15
+static_assert(CombatVisualMenuItemCount() == 16
 	&& CombatVisualMenuPageCount() == 2, "combat visual menu order/targets need review");
 
 bool CombatVisualMenuKey(int digit);
@@ -159,6 +162,12 @@ void CombatVisualMenuPaint(Line line, Rule rule, Footer footerNav, PageNav pageN
 				? UiText(UiId::SceneSteadyMissing, L"【仅关闭走路起伏】") : onoff(g_sceneView.steady));
 			color = col(g_sceneView.steady);
 			break;
+		case CombatVisualMenuAction::ToggleTongueDodge: {
+			const bool enabled = TongueDodgeEnabled();
+			swprintf_s(text, _countof(text), UiText(item->labelId, item->labelFallback), onoff(enabled));
+			color = col(enabled);
+			break;
+		}
 		case CombatVisualMenuAction::OpenCampaignOutline:
 		case CombatVisualMenuAction::OpenSurvivorGlow:
 		case CombatVisualMenuAction::OpenForceCvar:

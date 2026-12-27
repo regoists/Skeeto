@@ -9,7 +9,7 @@ constexpr Keycap qrow[] = {{67,6},{27},{33},{15},{28},{30},{35},{31},{19},{25},{
 constexpr Keycap arow[] = {{68,7},{11},{29},{14},{16},{17},{18},{20},{21},{22},{55},{56},{64,9}};
 constexpr Keycap zrow[] = {{79,9},{36},{34},{13},{32},{12},{24},{23},{58},{59},{60},{80,7},{88}};
 constexpr Keycap bottom[] = {{83,6},{85},{81,5},{65,15},{82,5},{86},{87},{84,5},{89},{90},{91}};
-constexpr Keycap extra[][4] = {
+constexpr Keycap numpad[][4] = {
     {{72},{74},{76},{73}},{{75},{77},{69},{47}},
     {{44},{45},{46},{48}},{{41},{42},{43},{49}},
     {{38},{39},{40},{50}},{{37},{52},{51,8},{0,0}}
@@ -30,17 +30,6 @@ void Ink::KeyPanel() {
     const bool trigger=ui.pane==Pane::Trigger;
     Rect({80,82,1200,596},Deck,17,Edge);
     Label({113,99,454,55},trigger?UiText(UiId::MacroSelectTrigger, L"绑定触发键"):UiText(UiId::MacroSelectKey, L"选择游戏按键"),26,White,Face::Bold);
-    if (trigger) {
-        if (ui.detected) {
-            wchar_t name[80];
-            swprintf_s(name,UiText(UiId::MacroDetected,L"最近收到   %s"),KeyName(ui.detected));
-            Dot(622,125,4,Mint);
-            Label({638,99,310,53},name,17,Mint,Face::Bold);
-        }
-        Button({955,101,235,44},Act::ExtraKeys,0,
-            ui.extraKeys?UiText(UiId::MacroStandard,L"常用按键"):UiText(UiId::MacroExtras,L"扩展键  /  DPI ±"),
-            ui.extraKeys?Icon::Key:Icon::Mouse,ui.extraKeys?Surface:0xff293e4e,ui.extraKeys?White:Blue);
-    }
     IconButton({1209,100,46,46},Act::Cancel,0,Icon::Times,nullptr);
     Label({113,157,1108,29},trigger?
         UiText(UiId::MacroChordHint, L"依次按下组合键，最后一个是触发键。鼠标左键请点选 M1，Esc 取消。"):
@@ -60,44 +49,31 @@ void Ink::KeyPanel() {
         Label(b,label,b.w<50&&wcslen(label)>=4?12:15,main?Night:pressed?Mint:White,Face::Bold,Align::Center);
         ui.layout.Add(b,Act::Button,code);
     };
-    if (trigger && ui.extraKeys) {
-        Fade({113,283,1130,101},0xff223c41,0xff202c36,false,9);
-        Glyph(Icon::Mouse,148,331,Mint,32);
-        Label({184,292,1044,36},UiText(UiId::MacroExtraTry,L"按一下鼠标上的 DPI+、DPI− 或 DIY 键，查看上方收到的键名。"),18,White,Face::Bold);
-        Label({184,331,1044,38},UiText(UiId::MacroExtraHelp,L"没反应？先在鼠标驱动中把它们分别映射到空闲键，例如 F13、F14 或小键盘 7、9，再回来按一次。"),16,Fog);
-        for(int i=0;i<12;++i) keycap({113+95*i,405,86,41},F13+i);
-        for(int i=0;i<20;++i) keycap({113+114*(i%10),456+51*(i/10),105,41},BrowserBack+i);
-    } else {
-        auto row=[&](const auto& keys,int left,int y) {
-            int x=left;
-            for (auto key:keys) {
-                if (!key.units) break;
-                keycap({x,y,12*key.units-5,39},key.code);
-                x+=12*key.units;
-            }
-        };
-        row(fun,113,286); row(nums,113,332); row(qrow,113,378);
-        row(arow,113,424); row(zrow,113,470); row(bottom,113,516);
-        for (int i=0;i<6;++i) row(extra[i],847,286+46*i);
-        Line(1051,287,1051,555,Edge);
-        Rect({1077,286,162,269},Inset,62,Edge);
-        keycap({1090,308,65,68},107);
-        keycap({1161,308,65,68},108);
-        keycap({1090,383,136,37},109);
-        keycap({1090,427,65,38},110);
-        keycap({1161,427,65,38},111);
-        keycap({1090,472,65,48},112,L"↑");
-        keycap({1161,472,65,48},113,L"↓");
-        Label({1079,523,158,26},UiText(UiId::MacroWheel, L"滚轮"),13,Dim,Face::Bold,Align::Center);
-    }
+    auto row=[&](const auto& keys,int left,int y) {
+        int x=left;
+        for (auto key:keys) {
+            if (!key.units) break;
+            keycap({x,y,12*key.units-5,39},key.code);
+            x+=12*key.units;
+        }
+    };
+    row(fun,113,286); row(nums,113,332); row(qrow,113,378);
+    row(arow,113,424); row(zrow,113,470); row(bottom,113,516);
+    for (int i=0;i<6;++i) row(numpad[i],847,286+46*i);
+    Line(1051,287,1051,555,Edge);
+    Rect({1077,286,162,269},Inset,62,Edge);
+    keycap({1090,308,65,68},107);
+    keycap({1161,308,65,68},108);
+    keycap({1090,383,136,37},109);
+    keycap({1090,427,65,38},110);
+    keycap({1161,427,65,38},111);
+    keycap({1090,472,65,48},112,L"↑");
+    keycap({1161,472,65,48},113,L"↓");
+    Label({1079,523,158,26},UiText(UiId::MacroWheel, L"滚轮"),13,Dim,Face::Bold,Align::Center);
     const bool holdWheel=trigger && Wheel(ui.chord.Main()) && HeldMode(ui.Item().mode);
     if(holdWheel) Label({113,591,795,56},UiText(UiId::MacroWheelOnce, L"滚轮没有按住状态，绑定后改为执行一次。"),16,Sun);
-    else if (trigger && ui.extraKeys)
-        Label({113,591,793,56},UiText(UiId::MacroExtraMouse,L"能上报独立按键的鼠标可直接按下 M6–M32 绑定。按住循环需映射到可持续按住的键。"),15,Fog);
-    else if (trigger && ui.Item().weapon==Weapon::PistolRapid)
-        Label({113,591,805,56},UiText(UiId::MacroRapidTip,L"手枪有弹时按住连射。若已开启半自动武器按住连发，优先使用原功能。"),16,Sun);
-    else if (trigger && ui.Item().weapon==Weapon::ShotgunReload)
-        Label({113,591,805,56},UiText(UiId::MacroReloadTip,L"建议绑定侧键。按一次开启霰弹枪空闲补弹，再按一次或切枪停止。"),16,Sun);
+    else if (trigger && ui.Item().weapon==Weapon::SemiAutoRapid)
+        Label({113,591,805,56},UiText(UiId::MacroRapidTip,L"适用武器与「半自动武器按住连发」相同。两者同时开启时，优先使用原功能。"),16,Sun);
     else if (trigger && ui.Item().count==1 && Adaptive(ui.Item()))
         Label({113,591,805,56},WaitHint(ui.Item().steps[0].command),16,Mint);
     else Label({113,591,780,56},trigger?
@@ -225,10 +201,8 @@ void Ink::Filters() {
     if (m.team==Team::Any) Label({491,274,650,45},UiText(UiId::MacroActorHint, L"先选择阵营，再指定角色。"),15,Dim);
     choices(333,UiText(UiId::MacroFilterState, L"状态"),Act::State,3,(int)m.state);
     choices(392,UiText(UiId::MacroFilterWeapon, L"武器"),Act::Weapon,10,(int)m.weapon);
-    choices(451,UiText(UiId::MacroSmart, L"智能条件"),Act::Weapon,2,(int)m.weapon,(int)Weapon::PistolRapid);
-    Label({695,451,496,45},m.weapon==Weapon::ShotgunReload
-        ? UiText(UiId::MacroLoadWhen,L"有备弹且弹匣未满时补弹，开火、推击或互动时等待。")
-        : m.weapon==Weapon::PistolRapid ? UiText(UiId::MacroFireWhen,L"仅限有弹的手枪，换弹或互动时停止。")
+    choices(451,UiText(UiId::MacroSmart, L"智能条件"),Act::Weapon,1,(int)m.weapon,(int)Weapon::SemiAutoRapid);
+    Label({500,451,690,45},m.weapon==Weapon::SemiAutoRapid ? UiText(UiId::MacroFireWhen,L"手枪、霰弹枪、狙击枪和榴弹发射器。空仓、换弹或互动时停止。")
         : UiText(UiId::MacroSmartAlt,L"也可在此选择带弹药判断的武器条件。"),15,Fog);
     choices(510,UiText(UiId::MacroFilterServer, L"服务器"),Act::Server,3,(int)m.server);
     Button({164,586,162,46},Act::Reset,0,UiText(UiId::MacroReset, L"重置条件"),Icon::Undo);

@@ -2,8 +2,8 @@
 // graphics and input boundaries are substituted. No real input or clipboard use.
 #include "macro/skeeto_macro.h"
 #include "macro/document.h"
-#include "macro/extra_input.h"
 #include "macro/studio.h"
+#include "clientux/system/skeeto_semi_weapon.h"
 #include "shared/skeeto_inline_edit.h"
 #include <atomic>
 #include <cassert>
@@ -19,8 +19,6 @@ bool foreground = true, blocked = false, gameUi = false, playable = true, connec
 Player local;
 Gear inventory;
 WeaponFrame weapon;
-bool reloadReady = false;
-int reloadChecks = 0;
 int ground = 1;
 std::vector<std::string> commands;
 std::map<std::string, void(*)(int*)> callbacks;
@@ -28,8 +26,12 @@ const char* args[3]{};
 const char* reload = "+reload";
 editor::Studio* view = nullptr;
 }
+static bool dodge=false;
+bool TongueDodgeAllowsMacroIdle(bool) { return !dodge; }
 bool g_menuVisible=false, g_mainUiOwned=false;
 HWND g_gameHwnd=nullptr;
+bool TeamHudIsHuntRifle(const char* cn) { return !strcmp(cn,"HuntAlias"); }
+const char* WeaponEntModelNameDirect(int index) { return index==41 ? "w_pistol.mdl" : nullptr; }
 std::atomic_bool g_run{true};
 bool SkeetoFeaturesOn() { return true; }
 bool EngConnected() { return connected; }
@@ -52,7 +54,7 @@ void End(unsigned) {}
 }
 namespace skmacro {
 Time Now() { return clockMs; }
-bool Down(int k) { return Extended(k) ? extra::Held(k) : held[k]; }
+bool Down(int k) { return held[k]; }
 bool Foreground() { return foreground; }
 bool InputReady() { return true; }
 bool InPlay() { return foreground && !blocked && !g_menuVisible; }
@@ -69,13 +71,11 @@ const char* Binding(int k) {
     default: return nullptr;
     }
 }
-bool ShotgunReady(const Player&) { ++reloadChecks; return reloadReady; }
 bool SelectGear(Quick, Gear& gear) { gear=inventory; return gear.target!=0; }
 bool ReadWeaponFrame(Quick, const Gear&, WeaponFrame& frame) { frame=weapon; return true; }
 bool ReadPlayer(Player& player, const PlayerReads& needs, bool allowIdle) {
     player=local;
     if (!needs.rapid) player.rapidReady=false;
-    if (!needs.reload) player.reloadAvailable=false;
     player.grounded=ground;
     return playable && (player.team!=Team::Any || allowIdle);
 }
@@ -117,11 +117,11 @@ static void Press(int key,bool eat=true) { held[key]=true; assert(KeyEvent(key,1
 static void ReleaseKey(int key,bool eat=true) { held[key]=false; assert(KeyEvent(key,0)==eat); }
 
 static void Presets() {
-    const wchar_t* names[]={L"闲置换弹宏",L"空爆宏",L"速砍宏",L"速推宏",L"连跳宏",L"鼠标连射宏",L"自动换弹宏",L"一键吃药宏",L"快速近战宏"};
-    const int lengths[]={227,75,572,48,67,50,250,10,10};
-    const int starts[][4]={{0,50,207},{0,30,40,70},{0,30,52},{0,27,41},{0},{0},{0},{0},{0}};
-    const int holds[][4]={{30,7,20},{25,5,25,5},{20,2,20},{20,7,7},{17},{10},{24},{10},{10}};
-    const int keys[][4]={{28,0,0},{107,2,108,3},{107,2,3},{108,27,27},{0},{0},{0},{0},{0}};
+    const wchar_t* names[]={L"闲置换弹宏",L"空爆宏",L"速砍宏",L"速推宏",L"连跳宏",L"鼠标连射宏",L"一键吃药宏",L"快速近战宏"};
+    const int lengths[]={227,75,572,48,67,50,10,10};
+    const int starts[][4]={{0,50,207},{0,30,40,70},{0,30,52},{0,27,41},{0},{0},{0},{0}};
+    const int holds[][4]={{30,7,20},{25,5,25,5},{20,2,20},{20,7,7},{17},{10},{10},{10}};
+    const int keys[][4]={{28,0,0},{107,2,108,3},{107,2,3},{108,27,27},{0},{0},{0},{0}};
     static_assert(_countof(names)==PresetCount);
     for(int i=0; i<PresetCount; ++i) {
         Macro m=Preset(i,true);
@@ -157,6 +157,14 @@ static void Presets() {
     Press(110); ReleaseKey(110); Frame(0); Frame(50);
     Expect({"+reload -2","-reload -2","go_away_from_keyboard"});
     Frame(157); Frame(1500); Expect({}); // server refused idle, no click on a live gun
+    dodge=true;
+    Press(110); ReleaseKey(110); Frame(0); Frame(50);
+    Expect({"+reload -2","-reload -2"}); // Dodge already requested idle.
+    dodge=false;
+    Press(110); ReleaseKey(110); Frame(0); Frame(50);
+    Expect({"+reload -2","-reload -2","go_away_from_keyboard"});
+    local.team=Team::Any; local.ownIdleBot=true; dodge=true; Frame(157); Expect({});
+    dodge=false; local.ownIdleBot=false; local.team=Team::Survivor; Frame(1); Expect({});
     m=Preset(1,true);
     Configure(m,WheelUp);
     Press(WheelUp); ReleaseKey(WheelUp); Frame(0); Frame(25); Frame(5); Frame(10); Frame(25); Frame(5);
@@ -178,7 +186,7 @@ static void Presets() {
 
 static void QuickPresets() {
     local.state=State::Standing;
-    Macro m=Preset(8,true);
+    Macro m=Preset(7,true);
     local.weapon=Weapon::Rifle;
     m.weapon=Weapon::Primary;
     Configure(m,110);
@@ -202,7 +210,7 @@ static void QuickPresets() {
     tap(); Expect({"+attack -2","-attack -2"}); // already deployed
     weapon.nextPrimary=2; weapon.ready=false; Frame(150); Expect({});
     weapon.ready=true; Frame(1); Expect({"slot1"}); // missed the swing between frames
-    m=Preset(7,false);
+    m=Preset(6,false);
     Configure(m,110);
     inventory={22,55,22,4,1,"slot2"};
     tap(); Expect({"slot5"});
@@ -218,7 +226,7 @@ static void QuickPresets() {
     Frame(4001); Frame(1); Expect({});
     tap(); Expect({"slot5"});
     Stop(); Frame(1); Expect({});
-    m=Preset(8,false);
+    m=Preset(7,false);
     m.steps[1]=m.steps[0]; m.steps[1].at=1;
     m.steps[0]={}; strcpy_s(m.steps[0].command,"+duck"); m.count=2;
     Configure(m,110);
@@ -229,13 +237,23 @@ static void QuickPresets() {
 }
 
 static void WeaponPresets() {
+    for (int kind : {TW_Pistol,TW_Magnum,TW_Pump,TW_Chrome,TW_Auto,TW_Spas,
+                     TW_Hunt,TW_Mil,TW_Scout,TW_Awp,TW_GL})
+        assert(HoldSemiWeaponAllowed(42,kind,"Weapon"));
+    for (int kind : {TW_Ak,TW_Smg,TW_Melee,TW_Pipe,TW_Kit,TW_Carry})
+        assert(!HoldSemiWeaponAllowed(41,kind,"Pistol")); // classified items never fall back
+    assert(HoldSemiWeaponAllowed(42,TW_None,"CTerrorPistol"));
+    assert(HoldSemiWeaponAllowed(42,TW_None,"HuntAlias"));
+    assert(HoldSemiWeaponAllowed(41,TW_None,"Weapon"));
+    assert(!HoldSemiWeaponAllowed(42,TW_None,"Weapon"));
+    assert(!HoldSemiWeaponAllowed(41,TW_Pistol,nullptr));
     local.state=State::Standing;
     local.weapon=Weapon::Pistol;
     local.weaponHandle=1234;
     Macro m=Preset(5,true);
-    assert(!m.pass && m.mode==Mode::Hold && m.weapon==Weapon::PistolRapid);
+    assert(!m.pass && m.mode==Mode::Hold && m.weapon==Weapon::SemiAutoRapid);
+    assert(Preset(5,false).weapon==m.weapon);
     Configure(m,Mouse1);
-    assert(!NeedsShotgunCapacity());
     Press(Mouse1,false); ReleaseKey(Mouse1,false); Frame(); Expect({}); // not ready, native input wins
     local.rapidReady=true; Frame();
     Press(Mouse1); ReleaseKey(Mouse1); Frame(); Expect({"+attack -2","-attack -2"});
@@ -244,29 +262,25 @@ static void WeaponPresets() {
     local.rapidReady=false; Frame(); Expect({"-attack -2"});
     local.rapidReady=true; Frame(60); Expect({}); ReleaseKey(Mouse1);
     local.state=State::Down; Frame(); Press(Mouse1,false); ReleaseKey(Mouse1,false);
-    local.state=State::Standing; local.weapon=Weapon::Rifle; Frame();
+    local.state=State::Standing; local.weapon=Weapon::Rifle;
+    local.rapidReady=HoldSemiWeaponAllowed(42,TW_Ak,"Weapon"); Frame();
     Press(Mouse1,false); ReleaseKey(Mouse1,false); Frame(); Expect({});
-    local.weapon=Weapon::Pistol; Frame();
+    Library saved,restored;
+    saved.enabled=true;
+    assert(saved.Add(m));
+    const std::string bytes=EncodeLibrary(saved);
+    assert(bytes.find("\"weapon\":10,")!=std::string::npos && DecodeLibrary(bytes,restored));
+    assert(restored.list[0].weapon==Weapon::SemiAutoRapid);
+    assert(Apply(restored)); Worker();
+    for (Weapon family : {Weapon::Shotgun,Weapon::Sniper,Weapon::Primary,Weapon::Any}) {
+        local.weapon=family; local.rapidReady=true; Frame();
+        Press(Mouse1); ReleaseKey(Mouse1); Frame(); Expect({"+attack -2","-attack -2"});
+        local.rapidReady=false; Frame(); // Hold-to-fire owns input
+        Press(Mouse1,false); ReleaseKey(Mouse1,false); Frame(); Expect({});
+    }
+    local.weapon=Weapon::Pistol; local.rapidReady=true; Frame();
     Press(Mouse1); ++local.weaponHandle; Frame(); ReleaseKey(Mouse1); Frame(); Expect({});
 
-    m=Preset(6,false);
-    local.weapon=Weapon::Shotgun;
-    Configure(m,110);
-    assert(NeedsShotgunCapacity() && m.mode==Mode::Toggle);
-    Macro imported;
-    assert(DecodeItem(EncodeItem(m),imported) && imported.weapon==Weapon::ShotgunReload);
-    Press(110,false); ReleaseKey(110,false); Frame(); Expect({}); // existing shotgun option
-    local.reloadAvailable=true; Frame();
-    Press(110); ReleaseKey(110); Frame(); Expect({});
-    assert(reloadChecks==1);
-    reloadReady=true; Frame(249); Expect({}); assert(reloadChecks==1);
-    Frame(1); Expect({"+reload -2"}); Frame(24); Expect({"-reload -2"});
-    reloadReady=false; Frame(226); Expect({}); // top-up pauses, still toggled on
-    reloadReady=true; Frame(250); Expect({"+reload -2"});
-    Press(110); ReleaseKey(110); Frame(); Expect({"-reload -2"});
-    Frame(250); Expect({});
-    Press(110); ReleaseKey(110); Frame(); Expect({"+reload -2"});
-    ++local.weaponHandle; Frame(); Expect({"-reload -2"}); Frame(300); Expect({});
     local=Player{}; local.team=Team::Survivor;
 }
 
@@ -365,63 +379,48 @@ static void GatesAndCommands() {
     assert(!CapturesMenuKeys());
 }
 
-static void ExtraTriggers() {
-    // Deliver test messages to a private message-only window. No system input.
-    g_gameHwnd=CreateWindowExW(0,L"STATIC",L"",0,0,0,0,0,HWND_MESSAGE,nullptr,nullptr,nullptr);
-    assert(g_gameHwnd);
-    auto send=[](UINT msg, WPARAM vk, LPARAM data=0) { SendMessageW(g_gameHwnd,msg,vk,data); };
-    extra::MouseState buttons;
-    assert(!buttons.Update(1,31));
-    assert(buttons.Update(1,32)==32 && !buttons.Update(1,32));
-    assert(!buttons.Update(2,0) && buttons.Update(2,1u<<31)==(1u<<31));
-    assert(buttons.Update(1,0)==32 && buttons.Update(2,0)==(1u<<31));
-
+static void StandardTriggers() {
     Macro m=Preset(4,true);
     m.mode=Mode::Hold;
     m.steps[0].duration=200;
-    Configure(m,F13);
-    assert(!KeyEvent(F13,1) && !KeyEvent(114,1)); // neither a joystick nor an extra key is a Source bind
-    send(WM_KEYDOWN,VK_F13); send(WM_KEYDOWN,VK_F13,1u<<30);
-    Frame(); Expect({"+jump -2"});
-    assert(extra::Held(F13) && extra::Presses(F13)==1);
-    send(WM_KEYUP,VK_F13); Frame(); Expect({"-jump -2"});
-    send(WM_KEYDOWN,VK_F13); Frame(); Expect({"+jump -2"});
-    send(WM_KILLFOCUS,0); Frame(); Expect({"-jump -2"});
-    send(WM_KEYDOWN,VK_F13,1u<<30); Frame(); Expect({});
-    send(WM_KEYUP,VK_F13);
-
-    m.mode=Mode::Once;
-    Configure(m,WheelLeft);
-    send(WM_MOUSEHWHEEL,MAKEWPARAM(0,-120)); Frame(); Expect({"+jump -2"});
-    Frame(201); Expect({"-jump -2"});
-    send(WM_MOUSEHWHEEL,MAKEWPARAM(0,120)); Frame(); Expect({});
-    m.mode=Mode::Hold;
-    assert(!ValidMacro(m));
+    Configure(m,110);
+    assert(!KeyEvent(KeyLimit,1) && !KeyEvent(256,1));
+    Press(110); Frame(); Expect({"+jump -2"});
+    ReleaseKey(110); Frame(); Expect({"-jump -2"});
     m.chord={};
-    m.chord.Append(F13+1); m.chord.Append(110);
-    Library lib,decoded;
-    lib.enabled=true;
-    assert(lib.Add(m) && DecodeLibrary(EncodeLibrary(lib),decoded));
-    assert(m.chord.Same(decoded.list[0].chord) && Apply(decoded));
-    Worker(); Frame();
-    Press(110,false); ReleaseKey(110,false); Frame(); Expect({});
-    send(WM_KEYDOWN,VK_F14); Press(110); Frame(); Expect({"+jump -2"});
-    send(WM_KEYUP,VK_F14); Frame(); Expect({"-jump -2"}); ReleaseKey(110);
-    m.steps[0]={}; m.steps[0].key=F13;
-    assert(!ValidMacro(m) && !DecodeItem(EncodeItem(m),m));
-    assert(!wcscmp(KeyName(TriggerLimit-1),L"M32") && !wcscmp(KeyName(F13+11),L"F24"));
+    assert(m.chord.Append(WheelUp) && !ValidMacro(m));
+    m.mode=Mode::Once;
+    assert(ValidMacro(m));
+    assert(!m.chord.Append(110));
 
-    Command("skeeto_macro","off"); Worker(); Frame();
-    unsigned before=extra::Presses(F13);
-    send(WM_KEYDOWN,VK_F13); send(WM_KEYUP,VK_F13);
-    assert(before==extra::Presses(F13));
-    assert(extra::Listen(extra::Watch::Capture));
-    send(WM_KEYDOWN,VK_F13); send(WM_KEYUP,VK_F13);
-    send(WM_KEYDOWN,VK_VOLUME_UP); send(WM_KEYUP,VK_VOLUME_UP);
-    assert(extra::Presses(F13)==before+1 && extra::Presses(BrowserBack+9)==1);
-    assert(!extra::Held(F13));
-    DestroyWindow(g_gameHwnd); g_gameHwnd=nullptr;
-    assert(extra::LostFocus());
+    // A binding with an unavailable key must not become a bare Ctrl trigger.
+    Library book, decoded;
+    book.enabled=true;
+    m.chord={};
+    assert(m.chord.Append(83) && m.chord.Append(110) && book.Add(m));
+    m.chord={};
+    assert(m.chord.Append(111) && book.Add(m));
+    auto json=EncodeLibrary(book);
+    json.replace(json.find("[83,110]"),8,"[83,256]");
+    assert(DecodeLibrary(json,decoded) && decoded.list.size()==2);
+    const auto& first=decoded.list[0];
+    assert(!first.enabled && !first.chord.size && first.steps[0].duration==200);
+    assert(decoded.list[1].enabled && decoded.list[1].chord.Main()==111);
+    // Retain a saved custom sequence, without applying the retired condition.
+    Macro old=Preset(5,false);
+    old.chord.Append(110);
+    old.mode=Mode::Toggle;
+    old.weapon=static_cast<Weapon>(11);
+    strcpy_s(old.steps[0].command,"+reload");
+    old.steps[0].duration=24;
+    old.gap=226;
+    assert(book.Add(old) && DecodeLibrary(EncodeLibrary(book),decoded));
+    const auto& retired=decoded.list.back();
+    assert(!retired.enabled && retired.weapon==Weapon::Shotgun && retired.chord.Main()==110);
+    assert(!strcmp(retired.steps[0].command,"+reload") && retired.steps[0].duration==24 && retired.gap==226);
+    assert(decoded.list[0].enabled && decoded.list[1].enabled);
+    json.replace(json.find("[83,256]"),8,"[83,999]");
+    assert(!DecodeLibrary(json,decoded));
 }
 
 static void Document(const wchar_t* dir) {
@@ -509,6 +508,6 @@ int wmain(int argc,wchar_t** argv) {
     assert(callbacks.size()==5);
     local.team=Team::Survivor;
     Frame();
-    Presets(); QuickPresets(); WeaponPresets(); Scheduling(); ExtraTriggers(); GatesAndCommands(); Document(argv[1]); Editor();
+    Presets(); QuickPresets(); WeaponPresets(); Scheduling(); StandardTriggers(); GatesAndCommands(); Document(argv[1]); Editor();
     puts("PASS macros: portable presets, release ownership, real timings, overlap, gates, editor, recording, JSON and persistence");
 }

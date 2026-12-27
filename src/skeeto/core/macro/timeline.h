@@ -18,7 +18,6 @@ struct Output {
 };
 using DownFn = bool (*)(int key);
 int Match(const Library& lib, const Player& player, int key, DownFn down);
-bool ShotgunReady(const Player& player);
 
 // Snapshot the inventory once. Later frames check only these exact handles.
 struct Gear {

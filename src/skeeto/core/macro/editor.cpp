@@ -1,5 +1,4 @@
 #include "macro/studio.h"
-#include "macro/extra_input.h"
 #include "macro/skeeto_macro.h"
 #include "bus/skeeto_game_window.h"
 #include "shared/skeeto_inline_edit.h"
@@ -51,11 +50,7 @@ void Studio::Enter(Pane p) {
     preview.origin=0;
     repaint=true;
     message=nullptr;
-    if (p==Pane::Trigger) {
-        chord=Item().chord;
-        extraKeys=Extended(chord.Main());
-        detected=0;
-    }
+    if (p==Pane::Trigger) chord=Item().chord;
     if (p==Pane::Key) chord={};
     if (p==Pane::Timing || p==Pane::Conditions) { before=Item(); beforeDirty=dirty; }
 }
@@ -173,7 +168,7 @@ void Studio::FinishText(bool accept) {
 }
 
 void Studio::PushKey(int key) {
-    if(!Bindable(key) && !(pane==Pane::Trigger && Extended(key))) return;
+    if (!Bindable(key)) return;
     if(chord.Has(key)) {
         int n=0;
         for(int i=0;i<chord.size;++i) if(chord.keys[i]!=key) chord.keys[n++]=chord.keys[i];
@@ -298,11 +293,6 @@ void Notify(storage::Result result,Macro& item) {
     default: break;
     }
 }
-void Present(int width,int height) {
-    Draw(studio,width,height);
-    if (!extra::Listen(studio.pane==Pane::Trigger ? extra::Watch::Capture : extra::Watch::Off))
-        studio.Toast(UiText(UiId::MacroExtraUnavailable, L"扩展键监听不可用，请先用鼠标驱动映射到普通键。"));
-}
 }
 
-void skmacro::DrawEditor(int width,int height) { editor::Present(width,height); }
+void skmacro::DrawEditor(int width,int height) { editor::Draw(editor::studio,width,height); }

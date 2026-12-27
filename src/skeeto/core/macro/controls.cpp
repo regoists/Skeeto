@@ -114,8 +114,7 @@ void Studio::Activate(Hit h) {
     case Act::Key: Enter(Pane::Key); break;
     case Act::Command: BeginText(Field::Command); break;
     case Act::Button: PushKey(n); break;
-    case Act::ExtraKeys: extraKeys=!extraKeys; break;
-    case Act::Clear: chord={}; detected=0; break;
+    case Act::Clear: chord={}; break;
     case Act::Pop: if(chord.size) --chord.size; break;
     case Act::Ok:
         if(pane==Pane::Text) { FinishText(true); break; }

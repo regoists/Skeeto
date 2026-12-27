@@ -33,5 +33,5 @@ static constexpr MenuDiscoverySummary kMenuDiscoverySummaries[] = {
     {kMenuPageConsoleUi,{UiId::FindAboutConsole,L"调整控制台文字、背景、边框与颜色。"}},
     {kMenuPageRoot,{UiId::FindAboutChangelog,L"打开随 Skeeto 安装的版本更新说明。"}},
     {kMenuPagePhilosophy,{UiId::FindAboutPhilosophy,L"了解玩家选择权、Skeeto 的核心价值观和社区愿景。"}},
-    {kMenuPageMacros,{UiId::MacroSummary,L"绑定键鼠组合、扩展键或鼠标 DPI 键映射，录制动作或选择闲置换弹宏、空爆宏、速砍宏、速推宏、连跳宏、鼠标连射宏、自动换弹宏、一键吃药宏、快速近战宏。"}},
+    {kMenuPageMacros,{UiId::MacroSummary,L"绑定键鼠组合，录制动作或选择闲置换弹宏、空爆宏、速砍宏、速推宏、连跳宏、鼠标连射宏、一键吃药宏、快速近战宏。"}},
 };

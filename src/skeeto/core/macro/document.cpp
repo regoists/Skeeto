@@ -131,6 +131,7 @@ bool ReadStep(Reader& r, Step& s) {
 }
 
 bool ReadItem(Reader& r, Macro& m) {
+    bool rebind = false;
     if (!r.Fields({"id","name","enabled","pass","trigger","mode","times","gap","gapJitter",
         "team","actor","state","weapon","server","steps"}, [&](const std::string& k) -> bool {
         if (k == "id") return r.Num(m.id);
@@ -143,7 +144,10 @@ bool ReadItem(Reader& r, Macro& m) {
         if (k == "pass") return r.Flag(m.pass);
         if (k == "trigger") return r.Array(MaxKeys, [&](int) {
             int key;
-            return r.Num(key) && m.chord.Append(key);
+            if (!r.Num(key)) return false;
+            // A retired shortcut in a v1 library must not invalidate unrelated macros.
+            if (key >= 256 && key <= 314) { rebind = true; return true; }
+            return m.chord.Append(key);
         });
         if (k == "mode") return r.Enum(m.mode);
         if (k == "times") return r.Num(m.times);
@@ -155,7 +159,18 @@ bool ReadItem(Reader& r, Macro& m) {
         if (k == "weapon") return r.Enum(m.weapon);
         if (k == "server") return r.Enum(m.server);
         return r.Array(MaxSteps, [&](int) { return ReadStep(r, m.steps[m.count++]); });
-    }) || !ValidMacro(m)) return false;
+    })) return false;
+    // Retain the user's steps and shortcut, but never run the removed
+    // automatic reload condition as a generic repeating command on load.
+    if ((int)m.weapon == 11) {
+        m.weapon = Weapon::Shotgun;
+        m.enabled = false;
+    }
+    if (!ValidMacro(m)) return false;
+    if (rebind) {
+        m.chord = {}; // Never turn the rest of a chord into a live shortcut.
+        m.enabled = false;
+    }
     // Earlier idle-reload presets stored a click. Upgrade just that gesture in
     // memory, preserving the user's shortcut, edits, timing and original file.
     if (m.count == 3 && (m.steps[0].key == 28 || !_stricmp(m.steps[0].command,"+reload"))

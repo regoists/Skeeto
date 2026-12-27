@@ -1,5 +1,6 @@
 #include "hud/ammo/skeeto_weapon_capacity.h"
 #include "clientux/system/skeeto_hold_to_fire.h"
+#include "clientux/system/skeeto_semi_weapon.h"
 #include "menu/pages/skeeto_hold_to_fire_menu.h"
 #include "platform/skeeto_source_keys.h"
 #include "clientux/system/skeeto_hold_to_fire_externs.h"
@@ -38,28 +39,6 @@ static constexpr DWORD kHoldSemiRateSpan[kHoldSemiRateCount] = { 10, 20, 40, 40,
 // =============================================================================
 static constexpr unsigned kHoldSemiInAttack = 0x1u;   // IN_ATTACK (m_nButtons bit)
 
-// Whitelist, shaped like the field-proven HUD weapon-family test: the entity's netclass name
-// first, the model path second. These are family tests, not exact-string tests, because the
-// class name these entities actually carry is not always the weapon script name (an exact
-// "weapon_pistol" comparison silently matched nothing in game). Families are ordered magnum ->
-// hunting -> military -> pistol because "weapon_pistol_magnum" also contains "pistol".
-// Scout, AWP, melee and throwables match none of the four families, so they stay untouched.
-static bool HoldSemiNameAllowed(const char* s) {
-	if (!s || !s[0]) return false;
-	char low[128];
-	size_t n = 0;
-	for (; s[n] && n + 1 < sizeof(low); ++n) {
-		const char c = s[n];
-		low[n] = (c >= 'A' && c <= 'Z') ? (char)(c - 'A' + 'a') : c;
-	}
-	low[n] = 0;
-	if (strstr(low, "magnum")) return true;
-	if (strstr(low, "hunting") || strstr(low, "hunt_rifle")) return true;
-	if (strstr(low, "military")) return true;
-	if (strstr(low, "pistol")) return true;
-	return false;
-}
-
 static int g_holdSemiKindSeen = TW_None;   // last classifier result, used by the auto-reload gate
 
 // 0 = unknown, 1 = fires once per press (semi-auto / bolt-action / single shot), 2 = identified as
@@ -81,19 +60,7 @@ static int HoldSemiWeaponState() {
 	if (!cn || !cn[0]) return 0;
 	const int kind = TeamHudWepKindCorrected(idx, cn);
 	g_holdSemiKindSeen = kind;
-	// Pistols, the magnum, all four shotguns, the rifles that fire once per press, and the grenade
-	// launcher. Full-auto weapons, melee, throwables and hold-action items (medkit, defib, fuel) stay
-	// out of the set, which is exactly what keeps their normal behaviour intact.
-	if (kind == TW_Pistol || kind == TW_Magnum
-		|| kind == TW_Pump || kind == TW_Chrome || kind == TW_Auto || kind == TW_Spas
-		|| kind == TW_Hunt || kind == TW_Mil || kind == TW_Scout || kind == TW_Awp
-		|| kind == TW_GL)
-		return 1;
-	if (kind != TW_None) return 2;
-	if (HoldSemiNameAllowed(cn) || TeamHudIsHuntRifle(cn)) return 1;
-	const char* md = WeaponEntModelNameDirect(idx);
-	if (md && md[0] && HoldSemiNameAllowed(md)) return 1;
-	return 2;
+	return HoldSemiWeaponAllowed(idx, kind, cn) ? 1 : 2;
 }
 
 // Three-state identity of the active weapon: 0 unknown, 1 fires once per press, 2 identified other.
@@ -353,7 +320,7 @@ static bool HoldSemiReloadNeeded(void* wep, int kind) {
 
 // Pump shotguns rely on fire-shove timing. A reload edge during either action cancels the sequence,
 // so wait for current fire/shove input, the weapon fire gate and the player's shove gate to clear.
-bool ShotgunReloadActionReady(void* wep) {
+static bool ShotgunReloadActionReady(void* wep) {
 	if (!wep || g_offNextPrimaryAttack < 0 || g_offNextPrimaryAttack > 0x4000) return false;
 	if (HoldSemiBindingDown("+attack", VK_LBUTTON)
 		|| HoldSemiBindingDown("+attack2", VK_RBUTTON))

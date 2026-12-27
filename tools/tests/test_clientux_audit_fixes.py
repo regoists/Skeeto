@@ -523,9 +523,18 @@ int wmain(int argc,wchar_t** argv) {
     compile_run(code, folder, libs=['shell32.lib'])
 
 
+def tongue_dodge(folder):
+    resource = read('skeeto_player_resource.cpp')
+    shared = ''.join(function(resource, 'bool ' + name + '(')
+                     for name in ('TabPrCanCheckIdleOwner', 'TabPrOwnIdleBot'))
+    code = (Path(__file__).with_name('test_tongue_dodge.cpp')).read_text(encoding='utf-8')
+    run(folder, 'tongue_dodge', code.replace('// Player resource functions', shared))
+
+
 def main():
     with tempfile.TemporaryDirectory(prefix='skeeto-clientux-audit-') as tmp:
         folder = Path(tmp)
+        tongue_dodge(folder)
         server_character(folder)
         outline_edges(folder)
         acid_visibility(folder)

@@ -1,6 +1,7 @@
 #include "view/skeeto_explosion_flash.h"
 #include "macro/skeeto_macro.h"
 #include "clientux/combat/skeeto_damage_kill_hud.h"
+#include "clientux/combat/skeeto_tongue_dodge.h"
 #include "shared/skeeto_animation_clock.h"
 #include "clientux/system/skeeto_game_events.h"
 #include "ui_main/skeeto_mainui_battle_capture.h"
@@ -642,6 +643,7 @@ void GameEventsHandle(void* ev) {
 	else if (!strcmp(n, "round_start")) {
 		SilentSiClear(false);
 		TongueCutHudClear();
+		TongueDodgeReset();
 		HudMapEnterStableArm("round_start");
 		g_overlayBoundaryClearPending.store(true, std::memory_order_release);
 		ClientUxClearNoCorpseTracks();
@@ -680,6 +682,7 @@ void GameEventsHandle(void* ev) {
 		TabBoardResetCheckpointKills(false); // keep absolute ckpt values if the board is still painted
 		SilentSiClear(false);
 		TongueCutHudClear();
+		TongueDodgeReset();
 		g_overlayBoundaryClearPending.store(true, std::memory_order_release);
 		WorldNoticeClear();
 		TankRockNoticeClear();
@@ -707,6 +710,7 @@ void GameEventsHandle(void* ev) {
 		TabBoardResetCheckpointKills(false);
 		SilentSiClear(false);
 		TongueCutHudClear();
+		TongueDodgeReset();
 		g_overlayBoundaryClearPending.store(true, std::memory_order_release);
 		WorldNoticeClear();
 		TankRockNoticeClear();
@@ -733,6 +737,7 @@ void GameEventsHandle(void* ev) {
 		TabBoardResetCheckpointKills(true); // next attempt's first sample is the leftover base
 		SilentSiClear(false);
 		TongueCutHudClear();
+		TongueDodgeReset();
 		g_overlayBoundaryClearPending.store(true, std::memory_order_release);
 		WorldNoticeClear();
 		TankRockNoticeClear();
@@ -818,6 +823,7 @@ void GameEventsHandle(void* ev) {
 		TpsAimOnPlayerLifecycle(playerUid);
 		GameEventsLocalPlayOnCharBotSwap(ev, n[0] == 'b');
 		IdleSwapHudOnSwapEvent(n, playerUid, botUid);
+		TongueDodgeOnSwap(playerUid, botUid, n[0] == 'b');
 		IdleFlashlightOnSwap(n, playerUid, botUid);
 		IdleViewRestoreOnSwap(n, playerUid, botUid);
 		IdlePersonRestoreOnSwap(n, playerUid, botUid);

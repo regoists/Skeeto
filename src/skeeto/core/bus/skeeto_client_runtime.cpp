@@ -46,6 +46,7 @@
 #include "clientux/system/skeeto_screenfade_externs.h"
 #include "clientux/system/skeeto_script_extras.h"
 #include "clientux/system/skeeto_tongue_cut.h"
+#include "clientux/combat/skeeto_tongue_dodge.h"
 #include "clientux/system/skeeto_tongue_cut_externs.h"
 #include "clientux/system/skeeto_sound_volume_defs.h"
 #include "clientux/system/skeeto_hold_to_fire.h"
@@ -1765,6 +1766,7 @@ void __fastcall Hooked_LevelInitPreEntity(void* ecx, void* edx, const char* mapN
 	g_silentSiSoundsPrepared = false;
 	SilentSiClear();
 	TongueCutHudClear();
+	TongueDodgeReset();
 	if (g_optClientSilentSi)
 		SilentSiPrepareSounds();
 	WorldNoticeClear();
@@ -2142,7 +2144,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	WeaponCapacityPump(playableWorld && !loadingWorld && g_ready.load(std::memory_order_acquire) && SkeetoFeaturesOn()
 		&& ((!HudCustomHidden() && (g_optTeamHud || HudSuiteEnabled() || g_optAmmoHud || g_optAmmoHudSecClip || g_ammoGfxStyle != 0))
 			|| g_overlayHudSettings.ammo.enabled || g_optClientLowAmmoSound
-			|| g_optShotgunReloadPump || g_optShotgunReloadAuto || skmacro::NeedsShotgunCapacity()));
+			|| g_optShotgunReloadPump || g_optShotgunReloadAuto));
 	SiHealthHitArmTick(playableWorld && !loadingWorld);
 	PumpBoundaryOverlayClear();
 	CampaignOutlinePump(); // Native state owner: also release on UI-only/loading Paint.
@@ -2256,6 +2258,9 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	MemoryHudTick();
 	TickPurePolicy(g_paintConnected.load(std::memory_order_relaxed),
 		g_paintInGame.load(std::memory_order_relaxed));
+	if ((mode & kPaintInGamePanels) || !sceneLive)
+		TongueDodgePump(sceneLive && SkeetoFeaturesOn() && !g_hudPostMissionQuiet && !g_mapEnterGameThreadResetPending.load(std::memory_order_relaxed),
+			!gameUiVisibleNow && !g_menuVisible && !g_freeCamFlying);
 	skmacro::Pump(sceneLive, gameUiVisibleNow, g_campaignMapEpoch.load(std::memory_order_relaxed), (mode & kPaintInGamePanels) != 0);
 	if (SpotlightVisionNeedsTick())
 		SpotlightVisionTick();

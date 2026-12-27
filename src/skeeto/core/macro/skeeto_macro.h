@@ -12,7 +12,6 @@ void OnMedicineUse(int userId);
 void Pump(bool live, bool gameUi, unsigned epoch, bool gamePanel);
 bool KeyEvent(int key, int event);
 bool Enabled();
-bool NeedsShotgunCapacity();
 bool SetEnabled(bool enabled);
 void Stop();
 void OpenEditor();

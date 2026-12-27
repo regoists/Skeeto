@@ -101,8 +101,7 @@ const wchar_t* FilterName(Act a, int v, Team team) {
     case 6: return UiText(UiId::MacroWeaponSmg, L"冲锋枪");
     case 7: return UiText(UiId::MacroWeaponSniper, L"狙击枪");
     case 8: return UiText(UiId::MacroWeaponBomb, L"投掷物");
-    case 9: return UiText(UiId::MacroGunRapid, L"手枪连射");
-    case 10: return UiText(UiId::MacroGunTopUp, L"霰弹枪补弹");
+    case 9: return UiText(UiId::MacroGunRapid, L"半自动连射");
         }
     }
     if (a==Act::Actor) {

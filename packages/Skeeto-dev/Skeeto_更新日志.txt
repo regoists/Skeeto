@@ -21,12 +21,14 @@ Skeeto 公开交流群：1134573906
 ## 未发布 / Unreleased
 	Skeeto核心：
 新增：
-- Skeeto 菜单新增「智能按键宏」，可在游戏内录制键鼠操作、编辑动作与间隔，支持组合键、F13–F24、多媒体键、横向滚轮和驱动上报的额外鼠标键。内置空爆宏、闲置换弹宏、速砍宏、速推宏、连跳宏、鼠标连射宏、自动换弹宏、一键吃药宏和快速近战宏，默认关闭。 (@regoists)
+- 「战斗增强与视听优化」新增「自动躲舌」，默认关闭。Smoker 向你伸舌时自动闲置再接管，手持利器近战或电锯时留给你自己断舌。需要服务器允许闲置。 (@regoists)
+- Skeeto 菜单新增「智能按键宏」，可在游戏内录制键鼠操作、编辑动作与间隔，支持键盘和鼠标组合键。内置空爆宏、闲置换弹宏、速砍宏、速推宏、连跳宏、鼠标连射宏（支持半自动武器）、一键吃药宏和快速近战宏，默认关闭。 (@regoists)
 修改：
 - 调整 Skeeto 菜单首页第三页的选项顺序，「Skeeto插件平台」和「智能按键宏」排在前两项，「关于 Skeeto」移至末尾。 (@regoists)
 	Skeeto Core:
 Added:
-- Added Smart key macros to the Skeeto menu. Record keyboard and mouse input in game and edit actions and timing. Triggers include chords, F13–F24, media keys, horizontal scrolling and extra mouse buttons reported by the driver. Includes Skeet, Idle reload, Rapid slashes, Quick shove, Bunny hop, Rapid fire, Auto reload, Quick meds and Quick melee presets. Macros are off by default. (@regoists)
+- Added Auto-dodge Smoker tongues under Combat and audiovisual enhancements. It goes idle and takes back control when a Smoker fires its tongue at you, leaving you in control with a sharp melee weapon or chainsaw. Off by default. Requires a server that allows idling. (@regoists)
+- Added Smart key macros to the Skeeto menu. Record keyboard and mouse input in game and edit actions and timing. Bind keyboard and mouse shortcuts, including chords. Includes Skeet, Idle reload, Rapid slashes, Quick shove, Bunny hop, Rapid fire for semi-automatic weapons, Quick meds and Quick melee presets. Macros are off by default. (@regoists)
 Changed:
 - Reordered page three of the Skeeto menu. The plugin platform and Smart key macros come first, with About Skeeto last. (@regoists)
 
