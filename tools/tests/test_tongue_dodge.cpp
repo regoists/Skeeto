@@ -24,6 +24,7 @@ int g_offOrigin = offsetof(Entity, origin), g_offViewOffset = offsetof(Entity, v
 int g_offTongueTipPos = offsetof(Entity, tip), g_offAbsVelocity = offsetof(Entity, velocity);
 static int reads, idle, take, owner, traces;
 static bool blocked;
+void Log(const char*, ...) {}
 static float stamp = 10.f, rtt, pps = 30.f;
 float EngLastTimeStamp() { return stamp; }
 void* EngNetChanFromClient() { return slots; }
@@ -166,29 +167,32 @@ int main() {
     };
     traces = 0;
     tip.tip[0] = 600.f; fire(); tick(650);
-    sample(300.f, .300f); sample(100.f, .200f);
+    sample(300.f, .300f); sample(235.f, .065f);
     assert(idle == 6 && !traces);
-    sample(67.f, .033f); assert(idle == 7 && traces == 1);
+    sample(195.f, .040f); assert(idle == 7 && traces == 1); // sparse snapshots
     TongueDodgeReset();
 
-    // Same range, different flight speeds, plus incoming/outgoing packet delays.
-    tip.tip[0] = 300.f; fire(); sample(60.f, .480f); assert(idle == 7);
-    sample(35.f, .050f); assert(idle == 8);
+    // The first two samples distinguish modified slow and fast tongues.
+    tip.tip[0] = 200.f; fire(); sample(100.f, .200f); assert(idle == 8);
     TongueDodgeReset();
-    tip.tip[0] = 300.f; fire(); sample(120.f, .090f); assert(idle == 9);
+    tip.tip[0] = 300.f; fire(); sample(240.f, .030f); assert(idle == 9);
     TongueDodgeReset();
-    rtt = .080f; tip.tip[0] = 300.f; fire(); sample(140.f, .160f); assert(idle == 10);
+    rtt = .080f; tip.tip[0] = 260.f; fire(); assert(idle == 9);
+    sample(230.f, .030f); assert(idle == 10);
     TongueDodgeReset();
-    rtt = 0.f; pps = 60.f;
-    tip.tip[0] = 60.f; fire(); assert(idle == 10);
-    sample(35.f, .025f); assert(idle == 11);
+    // High-rate local play must not shrink lead time to just 33 ms.
+    rtt = 0.f; pps = 128.f;
+    tip.tip[0] = 180.f; fire(); assert(idle == 10);
+    for (int step = 1; step <= 3; ++step) sample(180.f - step * 7.8125f, 1.f / 128.f);
+    assert(idle == 10);
+    sample(148.75f, 1.f / 128.f); assert(idle == 11);
     TongueDodgeReset();
 
     // Recheck direction, walls, weapon, target and cancellation at impact.
     pps = 30.f; player.velocity[0] = -200.f;
-    tip.tip[0] = 65.f; fire(); assert(idle == 11);
+    tip.tip[0] = 145.f; fire(); assert(idle == 11);
     player.velocity[0] = 200.f;
-    tip.tip[0] = 80.f; fire(); assert(idle == 12);
+    tip.tip[0] = 175.f; fire(); assert(idle == 12);
     TongueDodgeReset();
     player.velocity[0] = 0.f;
     tip.tip[0] = 300.f; fire(); blocked = true;
@@ -219,4 +223,13 @@ int main() {
     tick(499); assert(take == 6);
     tick(1); assert(take == 7);
     tick(350); assert(take == 8);
+
+    // At 30 Hz the previous trigger would miss the 72-unit sample and wait
+    // until only 39 units remained. Allow time for the queued idle command.
+    player.team = 2; tip.tip[0] = 172.f; fire(); assert(idle == 15);
+    sample(139.f, .033f); assert(idle == 16);
+    TongueDodgeReset();
+    tip.tip[0] = 190.f; fire(); sample(175.f, .030f); sample(145.f, .060f);
+    assert(idle == 16); // Slower server tongue still has 280 ms to travel.
+    sample(85.f, .120f); assert(idle == 17);
 }

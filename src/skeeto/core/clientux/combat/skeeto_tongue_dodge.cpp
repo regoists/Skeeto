@@ -33,7 +33,7 @@ bool macroIdleRequested;
 struct Flight {
     int target;
     float tip[3];
-    float stamp, speed, lead;
+    float stamp, speed, lead, gap, eta;
     bool imminent;
 };
 struct Launch {
@@ -84,18 +84,23 @@ void* Flying(const tongue_watch::Smoker& smoker, int& target) {
     return EntRead(tongue, tipTarget, &target) ? tongue : nullptr;
 }
 
-// The tip is a raw snapshot, not an interpolated render position. Budget
-// one RTT plus a snapshot and command interval. Idle takes effect in PreThink.
-float CommandLead() {
-    constexpr float tick = 1.f / 30.f;
+// Paint sees a snapshot after input. ClientCmd queues the idle command, and
+// stock servers apply it in PreThink. High packet rates do not remove those
+// stages. Keep 150 ms at normal rates, plus RTT and any slower packet cadence.
+constexpr float normalPeriod = 1.f / 30.f;
+void SampleLead(Flight& f) {
+    f.lead = 0.150f;
+    f.gap = normalPeriod;
     void* channel = EngNetChanFromClient();
-    if (!channel) return 2.f * tick;
+    if (!channel) return;
     const float rtt = NetGraphHudChanFloat(channel, 10, 0, 0.f, 1.f);
+    if (rtt > 0.f) f.lead += rtt;
     const auto interval = [channel](int flow) {
         const float pps = NetGraphHudChanFloat(channel, 14, flow, 10.f, 1000.f);
-        return pps > 0.f ? 1.f / (pps > 60.f ? 60.f : pps) : 1.f / 30.f;
+        return pps > 0.f && pps < 30.f ? 1.f / pps : normalPeriod;
     };
-    return (rtt > 0.f ? rtt : 0.f) + interval(1) + interval(0);
+    f.lead += interval(0) - normalPeriod;
+    f.gap = interval(1);
 }
 
 float Distance(const float* a, const float* b) {
@@ -119,9 +124,12 @@ bool NearImpact(Flight& f, void* tongue, int target, void* me) {
     if (f.target != target) {
         f = {};
         f.target = target;
-        f.lead = CommandLead();
+        SampleLead(f);
     } else if (f.stamp > 0.f && stamp > f.stamp) {
-        const float measured = Distance(tip, f.tip) / (stamp - f.stamp);
+        const float dt = stamp - f.stamp;
+        // Low frame rates can skip several snapshots even on a local server.
+        if (dt > f.gap) f.gap = dt < 0.100f ? dt : 0.100f;
+        const float measured = Distance(tip, f.tip) / dt;
         if (measured > 0.f && std::isfinite(measured))
             f.speed = f.speed > 0.f ? 0.70f * f.speed + 0.30f * measured : measured;
     }
@@ -136,7 +144,9 @@ bool NearImpact(Flight& f, void* tongue, int target, void* me) {
     if (distance > 5.f && EntReadBlock(me, g_offAbsVelocity, velocity, sizeof(velocity))) {
         for (int i = 0; i < 3; ++i) closing += (tip[i] - eye[i]) * velocity[i] / distance;
     }
-    if (distance > 5.f && !(distance - 5.f <= closing * f.lead)) return false;
+    if (distance > 5.f && !(closing > 0.f)) return false;
+    f.eta = distance > 5.f ? (distance - 5.f) / closing : 0.f;
+    if (f.eta > f.lead + (f.gap - normalPeriod)) return false;
 
     // Reject solid world geometry on the last segment. Let the server handle
     // breakable entities and other players; grates do not stop a flying tongue.
@@ -170,7 +180,10 @@ void Resume(unsigned now, int local, void* me, int team) {
     // player_bot_replace can precede both team replication and SetHumanSpectator.
     if (team != 1) return;
     // Start the half second when the spectator state arrives, not on command send.
-    if (!pending.idleSince) pending.idleSince = now;
+    if (!pending.idleSince) {
+        pending.idleSince = now;
+        Log("[TongueDodge] idle confirmed after %ums", age);
+    }
     const unsigned idleMs = now - pending.idleSince;
     if (idleMs < 500u || (pending.attempts && now - pending.lastAttempt < 350u)) return;
     // Keep the existing flight timeout: a stale snapshot must not strand us in idle.
@@ -184,6 +197,7 @@ void Resume(unsigned now, int local, void* me, int team) {
 
 void Observe(unsigned now, int local, void* me, bool allowStart) {
     const auto& roster = tongue_watch::Candidates(now);
+    bool warming = false;
     for (int i = 0; i < roster.count; ++i) {
         const auto& smoker = roster.entries[i];
         auto& launch = launches[smoker.slot];
@@ -194,12 +208,23 @@ void Observe(unsigned now, int local, void* me, bool allowStart) {
         // victim in m_currentTipTarget at launch, including on harder AI settings.
         if (EntFromHandleStrict(target) != me) continue;
         // An idle macro already sent the command. Only take over its return.
-        if (!macroIdleRequested && !NearImpact(launch.flight, tongue, target, me)) continue;
+        auto& flight = launch.flight;
+        const bool first = flight.target != target;
+        if (!macroIdleRequested && !NearImpact(flight, tongue, target, me)) {
+            // Start bounded player-resource discovery while the tongue is still far away.
+            if (first && flight.target && !warming) {
+                TabPrCanCheckIdleOwner();
+                warming = true;
+            }
+            continue;
+        }
         launch.handled = true;
         if (!allowStart || !g_gameHwnd || GetForegroundWindow() != g_gameHwnd
-            || BackgroundConsoleOpen() || tongue_watch::Controlled(me)
-            || !WeaponAllowsDodge(me)) continue;
-        // Resource discovery advances one bounded batch per Paint.
+            || BackgroundConsoleOpen() || tongue_watch::Controlled(me)) continue;
+        if (!WeaponAllowsDodge(me)) {
+            Log("[TongueDodge] skip weapon smoker=%d", smoker.slot);
+            continue;
+        }
         if (!TabPrCanCheckIdleOwner()) {
             launch.handled = false;
             return;
@@ -207,7 +232,15 @@ void Observe(unsigned now, int local, void* me, bool allowStart) {
         PlayerInfo info{};
         if (!EngPlayerInfo(local, &info) || info.userid <= 0 || PlayerInfoIsBot(info)) continue;
         pending = {info.userid, 0, target, now};
-        if (!macroIdleRequested) EngClientCmdUnrestricted("go_away_from_keyboard");
+        // A single decision per extension. Never log every Paint or tip sample.
+        if (macroIdleRequested) {
+            Log("[TongueDodge] using macro idle smoker=%d", smoker.slot);
+        } else {
+            EngClientCmdUnrestricted("go_away_from_keyboard");
+            Log("[TongueDodge] request idle smoker=%d eta=%.0fms lead=%.0fms speed=%.0f",
+                smoker.slot, flight.eta * 1000.f, (flight.lead + flight.gap - normalPeriod) * 1000.f,
+                flight.speed > 0.f ? flight.speed : 1000.f);
+        }
         macroIdleRequested = false;
         return;
     }
