@@ -213,9 +213,11 @@ for action in ("ToggleEnabled", "CycleStyle", "CycleRefreshRate", "CycleShowMode
 assert "MenuRowAt(kThrowLandMenuItems, g_menuSub, digit)" in throw_keys
 assert "MenuNavigate(kMenuPageWorldHud, ThrowLandParentSubpageForMenu());" in throw_keys, "return preserves the world HUD entry page"
 assert "return ThrowLandParentSubpage();" in source("skeeto_client_feature_menu.h")
-root_targets = re.findall(r"MenuRootAction::OpenPage, (kMenuPage\w+)", root_items)
-necola_index = root_targets.index("kMenuPageNecolaStartup")
-assert root_targets[necola_index-1:necola_index+2] == ["kMenuPageCrashGuard", "kMenuPageNecolaStartup", "kMenuPageLocalListen"]
+root_targets = re.findall(r"MenuRootAction::\w+,\s*(kMenuPage\w+|-1)", root_items)
+assert root_targets[18:26] == [
+    "kMenuPagePluginPlatform", "kMenuPageMacros", "kMenuPageNecolaStartup", "kMenuPageLocalListen",
+    "kMenuPageCareerArchive", "kMenuPageMenuStyle", "-1", "kMenuPageHelpDebug",
+]
 necola_items = table_body(source("skeeto_platform_menu.h"), "static constexpr NecolaStartupMenuItem kNecolaStartupMenuItems[] = {")
 assert re.findall(r"NecolaStartupMenuAction::(\w+)", necola_items) == ["ToggleAutoload"]
 assert "case NecolaStartupMenuAction::ToggleAutoload:" in necola_paint

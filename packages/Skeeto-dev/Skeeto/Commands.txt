@@ -22,6 +22,35 @@ ConCommand（控制台命令 / Commands）
 skeeto_menu
     打开或关闭 Skeeto 数字菜单。 / Toggle the Skeeto numbered menu.
 
+skeeto_macro_editor
+    打开智能按键宏编辑器。选择快速预设或录制键鼠操作，设置触发键，打开宏总开关并保存。编辑器不会改写原有 bind。
+    鼠标连射宏：按住触发键时对有弹手枪尝试连射，默认按下 10 ms、松开 40 ms，实际射速由游戏决定。绑定左键请点选 M1 并关闭「保留原键」。
+    自动换弹宏：持霰弹枪时按一次开启，再按停止。每 250 ms 检查一次，弹匣未满且有备弹时补弹。开火、推击、互动或正在换弹时等待。
+    两种智能条件仅对未倒地的生还者生效，切枪或离开操作界面后停止。同类连发或相应霰弹枪自动换弹已开启时，优先使用原功能。
+    闲置换弹宏用 R（键位模式）或 +reload（动作模式）换弹，再闲置（go_away_from_keyboard），确认自己的闲置人机后接管（spec_next）。无需绑定 E 或左键。
+    一键吃药宏会使用止痛药或肾上腺素，然后切回原武器。快速近战宏会切出近战武器，砍一刀后切回主武器。
+    这两个动作会等待武器就绪，无需额外设置部署延时。在「添加动作」的「游戏动作」里也可以单独选用。
+    在「绑定触发键」里按下 DPI± 或自定义键，查看「最近收到」。若无反应，请在鼠标驱动里把这些键分别映射到空闲键，再回来绑定。
+    扩展键仅用作触发键或组合键。支持 F13–F24、浏览器键、多媒体键、横向滚轮，以及驱动向游戏提供独立原始按键状态的 M6–M32。
+    Open the smart key macro editor. Pick a preset or record in a map, assign a trigger, enable macros and save. Editor shortcuts leave existing binds intact.
+    Rapid fire: hold to fire a loaded pistol (10 ms down, 40 ms up). The game sets the actual fire rate. For left click, select M1 and turn off key passthrough.
+    Auto reload: press to toggle while holding a shotgun. Checks every 250 ms for room and spare ammo. Waits during fire, shoves, interactions and reloads.
+    Both smart filters require a standing survivor and stop on weapon switch or loss of gameplay input. Existing semi-auto fire and matching shotgun reload options take priority.
+    Idle reload uses R in key mode or +reload in action mode, then go_away_from_keyboard. It calls spec_next once your idle bot is confirmed. No E or left-click bind is required.
+    Quick meds uses pills or adrenaline and restores your previous weapon. Quick melee switches to melee, swings once and returns to your primary.
+    Both wait for the weapon to be ready. No extra deploy delay is needed. You can also pick either action under Add action > Game actions.
+    Press a DPI or custom button in Bind a shortcut and check Last input. If nothing appears, assign separate unused keys in your mouse software and try again.
+    F13–F24, browser and media keys, horizontal wheel and M6–M32 (when the driver exposes their raw button states) can trigger macros or form chords.
+skeeto_macro [status|on|off|<id>]
+    不带参数或 status 列出宏编号和状态。on 开启，off 关闭，默认关闭。用编号执行一次，例如 bind F6 "skeeto_macro 1"。
+    List macro IDs and status, enable or disable macros (off by default), or play an ID once. Example: bind F6 "skeeto_macro 1".
++skeeto_macro <id>
+-skeeto_macro <id>
+    按编辑器所选方式执行。示例 bind MOUSE4 "+skeeto_macro 1"。松开后游戏自动发送对应的 - 命令，停止按住型宏。
+    Play in the configured mode. Example: bind MOUSE4 "+skeeto_macro 1". The game sends the matching - command on release to stop hold modes.
+skeeto_macro_stop
+    停止所有正在执行的宏，松开宏按住的动作。 / Stop all running macros and release their actions.
+
 skeeto_escmenu [0|1|home|native|edit|status]
     自定义局内 ESC 菜单，默认关闭。0 关闭，1 开启，home 打开 Skeeto ESC 首页，native 本次使用原生菜单，edit 打开编辑器，status 或不带参数输出模块状态。进入地图后使用；布局与自定义主菜单独立。
     Custom in-game ESC menu, disabled by default. 0 off, 1 on, home opens Skeeto, native uses the stock menu for this visit, edit opens the editor, status/no argument reports state. For use in a map; its layout is independent from the main menu.

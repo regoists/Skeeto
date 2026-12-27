@@ -1,4 +1,5 @@
 #include "shared/skeeto_inline_edit.h"
+#include "macro/skeeto_macro.h"
 #include "menu/shell/skeeto_menu_input_runtime.h"
 #include "menu/shell/skeeto_menu_route_dispatch.h"
 #include "settings/skeeto_settings_save_schedule.h"
@@ -297,7 +298,7 @@ void MenuPollPaintKeys() {
 	// These keys are polled independently of window focus. Consume their
 	// edges during input and on return, including the Esc that dismissed it.
 	static bool wasTyping = false;
-	const bool typing = skedit::Active();
+	const bool typing = skedit::Active() || skmacro::CapturesMenuKeys();
 	if (typing || wasTyping) {
 		wasTyping = typing;
 		MenuKeyEdge(VK_OEM_4, &pOem4);

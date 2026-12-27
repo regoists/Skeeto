@@ -47,13 +47,14 @@ int SymbolIndex(int targetPage) {
     case kMenuPageCombatVisual:     return Eye;
     case kMenuPageClientConvenience:return Repair;
     case kMenuPageCrashGuard:       return Shield;
+    case kMenuPagePluginPlatform:   return Plugin;
+    case kMenuPageMacros:           return KeyMacro;
     case kMenuPageNecolaStartup:    return Chain;
     case kMenuPageLocalListen:      return Server;
     case kMenuPageCareerArchive:    return Trophy;
     case kMenuPageMenuStyle:        return BrushTip;
     case -1:                       return Document;
     case kMenuPageHelpDebug:        return About;
-    case kMenuPagePluginPlatform:   return Plugin;
     default:                       return Generic;
     }
 }
@@ -214,6 +215,12 @@ void Symbol(Gdiplus::Graphics& g,int index) {
         bar(6,1,3,7); bar(15,1,3,7);
         solid({{3,7},{21,7},{21,10},{19,10},{19,14},{15,18},
                {14,18},{14,23},{10,23},{10,18},{9,18},{5,14},{5,10},{3,10}});
+        break;
+    case KeyMacro:
+        path({{9,18},{2,18},{2,4},{22,4},{22,11}});
+        for (int x : {5,10,15}) bar(x,7,3,3);
+        bar(5,12,7,2);
+        solid({{14,12},{23,17},{14,22}});
         break;
     default:
         for (int x : {3,14}) for (int y : {3,14}) bar(x,y,7,7);

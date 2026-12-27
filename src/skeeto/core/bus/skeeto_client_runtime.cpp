@@ -264,6 +264,7 @@
 #include "shared/skeeto_tex_xhair.h"
 #include "shared/skeeto_tex_xhair_externs.h"
 #include "ui_esc/skeeto_escui_editor.h"
+#include "macro/skeeto_macro.h"
 #include "ui_esc/skeeto_escui_platform.h"
 #include <ShlObj.h>
 #include "shared/skeeto_bootstrap_runtime.h"
@@ -2141,7 +2142,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	WeaponCapacityPump(playableWorld && !loadingWorld && g_ready.load(std::memory_order_acquire) && SkeetoFeaturesOn()
 		&& ((!HudCustomHidden() && (g_optTeamHud || HudSuiteEnabled() || g_optAmmoHud || g_optAmmoHudSecClip || g_ammoGfxStyle != 0))
 			|| g_overlayHudSettings.ammo.enabled || g_optClientLowAmmoSound
-			|| g_optShotgunReloadPump || g_optShotgunReloadAuto));
+			|| g_optShotgunReloadPump || g_optShotgunReloadAuto || skmacro::NeedsShotgunCapacity()));
 	SiHealthHitArmTick(playableWorld && !loadingWorld);
 	PumpBoundaryOverlayClear();
 	CampaignOutlinePump(); // Native state owner: also release on UI-only/loading Paint.
@@ -2255,6 +2256,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	MemoryHudTick();
 	TickPurePolicy(g_paintConnected.load(std::memory_order_relaxed),
 		g_paintInGame.load(std::memory_order_relaxed));
+	skmacro::Pump(sceneLive, gameUiVisibleNow, g_campaignMapEpoch.load(std::memory_order_relaxed), (mode & kPaintInGamePanels) != 0);
 	if (SpotlightVisionNeedsTick())
 		SpotlightVisionTick();
 	// L4D2 may pass combined bits (UI|INGAME). Exact `==` would skip HUD/xhair.
@@ -3290,6 +3292,7 @@ static DWORD WINAPI MainThread(LPVOID) {
 	ViewModelIoSetRoot(bootRoot);
 	SktJoinPath(bootRoot, L"left4dead2\\skeeto\\fpb\\profiles.ini", g_fpbPath);
 	EscUiConfigStartupLoad(bootRoot); // Win32-only, before ready; missing document creates no directory.
+	skmacro::Startup(bootRoot);
 	ResolveGameDir();
 	LoadSettings(); // Read the saved startup policy before native Necola can run.
 	if (SettingsSavesBlocked())
@@ -3493,6 +3496,7 @@ static DWORD WINAPI MainThread(LPVOID) {
 			KbListSectionWorkerPump();
 			ViewModelWorkerPump();
 			EscUiWorkerPump(); // One bounded DLL-owned configuration snapshot, no Source calls.
+			skmacro::Worker();
 			MainUiServicesWorkerPump(); // bounded Win32/UDP jobs; never Source APIs
 			MemoryHudWorkerPump(); // bounded Windows-only address-space scan
 			DamageKillHudCounterWorker(false);
@@ -3640,6 +3644,7 @@ static DWORD WINAPI MainThread(LPVOID) {
 	skeeto_cache::StopWorker();
 	ViewModelWorkerPump(); // Finish a posted profile snapshot; no game-owned state reads.
 	EscUiWorkerPump(); // Finish a posted ESC document; never restore game-owned panels here.
+	skmacro::Worker();
 	if (g_elimPersistLoadPending.exchange(false, std::memory_order_acq_rel))
 		ElimPersistLoad();
 	if (g_elimPersistSavePending.exchange(false, std::memory_order_acq_rel)

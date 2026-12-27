@@ -17,6 +17,7 @@ This is the directory map for `src/skeeto/core/`. For specific owners and entry 
 | `clientux/music/` | Gameplay music policy, including saferoom and last-survivor triggers and presentation. |
 | `clientux/scan/` | Client-side entity discovery and world outlines. |
 | `clientux/system/` | Legacy client runtime, including audio, event wiring, and gameplay options. Do not treat it as the default home for unrelated new features. |
+| `macro/` | Game-only input bindings, timeline playback and recording, user macro library, editor and its artwork. |
 | `hud/` | In-game presentation and its display-specific state. |
 | `hud/ammo/` | Ammo/map HUD settings consumers and the separate overlay window and renderer. |
 | `hud/satellite/` | HUD host and small HUDs, including elimination counters and persistence, clock, NetGraph, and Cache Offload HUD. |

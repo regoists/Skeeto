@@ -274,7 +274,8 @@ int main() {
     assert(!MenuRootItemAt(MenuRootPageCount(), 1));
     const int expected[]={kMenuPageFastLoad,kMenuPageBackgroundEngine,kMenuPageNavigation,kMenuPageSupplyRadar,
         kMenuPageViewModel,kMenuPageSoundVolume,kMenuPageCombatVisual,kMenuPageClientConvenience,kMenuPageCrashGuard,
-        kMenuPageNecolaStartup,kMenuPageLocalListen,kMenuPageCareerArchive,kMenuPageMenuStyle};
+        kMenuPagePluginPlatform,kMenuPageMacros,kMenuPageNecolaStartup,kMenuPageLocalListen,
+        kMenuPageCareerArchive,kMenuPageMenuStyle};
     const int length=int(sizeof(expected)/sizeof(expected[0]));
     int changes=0;
     while(changes<MenuRootItemCount()&&kMenuRootItems[changes].action!=MenuRootAction::OpenChangelog) ++changes;

@@ -353,7 +353,7 @@ static bool HoldSemiReloadNeeded(void* wep, int kind) {
 
 // Pump shotguns rely on fire-shove timing. A reload edge during either action cancels the sequence,
 // so wait for current fire/shove input, the weapon fire gate and the player's shove gate to clear.
-static bool HoldSemiPumpReloadActionReady(void* wep) {
+bool ShotgunReloadActionReady(void* wep) {
 	if (!wep || g_offNextPrimaryAttack < 0 || g_offNextPrimaryAttack > 0x4000) return false;
 	if (HoldSemiBindingDown("+attack", VK_LBUTTON)
 		|| HoldSemiBindingDown("+attack2", VK_RBUTTON))
@@ -396,7 +396,7 @@ static void HoldSemiAutoReloadTick(bool reloadActive, DWORD now) {
 	const bool kindOk = (g_optShotgunReloadPump && pump)
 		|| (g_optShotgunReloadAuto && (k == TW_Auto || k == TW_Spas));
 	void* wep = kindOk ? HoldSemiActiveWeaponEnt() : nullptr;
-	if (!kindOk || !HoldSemiReloadNeeded(wep, k) || (pump && !HoldSemiPumpReloadActionReady(wep))) {
+	if (!kindOk || !HoldSemiReloadNeeded(wep, k) || (pump && !ShotgunReloadActionReady(wep))) {
 		g_holdSemiReloadNextAt = now + 200;
 		return;
 	}

@@ -28,6 +28,11 @@ FIXTURES = {
     "freecam": ([], ["/W4", "/WX"], [], []),
     "nav_budget": ([], ["/W4", "/WX"], [], []),
     "ui_text": ([UI_TEXT], ["/W4", "/WX"], [], []),
+    "macros": (
+        [UI_TEXT, *(CORE / "macro" / (name + ".cpp") for name in
+                    ("model", "document", "storage", "timeline", "session", "commands", "editor", "controls", "labels", "extra_input"))],
+        ["/W3", "/MP4", CRT], ["user32.lib", "shell32.lib"], [],
+    ),
 }
 
 
@@ -46,6 +51,8 @@ def main():
             (scratch / "left4dead2").mkdir()
             for mode in ("text", "write", "read"):
                 check_fixture(exe, scratch, mode)
+        elif name == "macros":
+            check_fixture(exe, scratch)
         else:
             check_fixture(exe)
 

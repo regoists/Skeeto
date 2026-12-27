@@ -8,6 +8,7 @@ bool HoldSemiMenuAdjust(int dir);
 #include <Windows.h>
 
 void ClientUxHoldSemiPump();
+bool ShotgunReloadActionReady(void* weapon);
 void ClampHoldSemiRate();
 void HoldSemiShutdownHookThread();
 void HoldSemiRequestStop();

@@ -1,4 +1,5 @@
 #include "shared/skeeto_inline_edit.h"
+#include "macro/skeeto_macro.h"
 #include "ui_main/skeeto_mainui_paint.h"
 
 #include "bus/helpers/skeeto_engine_helpers.h"
@@ -193,9 +194,10 @@ void MainUiBeforePaint(int mode) {
 	if (!foreground) { g_mainUiHotkeySeed=true;g_mainUiInputSeed=true;g_mainUiPressed=-1;MainUiEditorSuspendInput(); }
 	const bool typing = skedit::Active();
 	if (foreground && !typing) MainUiShortcutsPumpBridge();
-	const bool f8 = foreground && g_mainUiShortcuts.capture<0 && !MainUiEditorTextActive() && g_mainUiShortcuts.nativeKey && (GetAsyncKeyState(g_mainUiShortcuts.nativeKey) & 0x8000) != 0;
-	const bool f9 = foreground && g_mainUiShortcuts.capture<0 && !MainUiEditorTextActive() && g_mainUiShortcuts.homeKey && (GetAsyncKeyState(g_mainUiShortcuts.homeKey) & 0x8000) != 0;
-	const bool editKey=foreground&&g_mainUiShortcuts.capture<0&&!MainUiEditorTextActive()&&g_mainUiShortcuts.editorKey&&(GetAsyncKeyState(g_mainUiShortcuts.editorKey)&0x8000)!=0;
+	const bool shortcuts = foreground && g_mainUiShortcuts.capture<0 && !MainUiEditorTextActive() && !skmacro::EditorWanted();
+	const bool f8 = shortcuts && g_mainUiShortcuts.nativeKey && (GetAsyncKeyState(g_mainUiShortcuts.nativeKey) & 0x8000) != 0;
+	const bool f9 = shortcuts && g_mainUiShortcuts.homeKey && (GetAsyncKeyState(g_mainUiShortcuts.homeKey) & 0x8000) != 0;
+	const bool editKey=shortcuts&&g_mainUiShortcuts.editorKey&&(GetAsyncKeyState(g_mainUiShortcuts.editorKey)&0x8000)!=0;
 	const bool console = BackgroundConsoleOpen();
     if(g_mainUiBackgroundOnly.load(std::memory_order_relaxed)&&foreground&&!console){
         const bool esc=(GetAsyncKeyState(VK_ESCAPE)&0x8000)!=0;
@@ -211,7 +213,10 @@ void MainUiBeforePaint(int mode) {
 	g_mainUiHotkeySeed = !foreground || typing; g_mainUiF8 = f8; g_mainUiF9 = f9;g_mainUiEditorKeyDown=editKey;
 	// Suspend before the standard Steam overlay chord can produce click-through
 	// user actions. Remain suspended until explicitly resumed by a configured key or command.
-	if (foreground && !typing && !MainUiEditorActive() && !MainUiEditorTextActive() && (GetAsyncKeyState(VK_SHIFT) & 0x8000) && (GetAsyncKeyState(VK_TAB) & 0x8000)) MainUiUseNative();
+	if (foreground && !typing && !MainUiEditorActive() && !MainUiEditorTextActive() && (GetAsyncKeyState(VK_SHIFT) & 0x8000) && (GetAsyncKeyState(VK_TAB) & 0x8000)) {
+		skmacro::SuspendEditorInput(true);
+		MainUiUseNative();
+	}
 	const int request = foreground ? g_mainUiRequest.exchange(0, std::memory_order_acq_rel) : 0;
 	if (request) {
 		g_mainUiNative = request == 2;
@@ -276,7 +281,7 @@ void MainUiBeforePaint(int mode) {
 	}
 	g_mainUiDraw = g_mainUiOwned;
 	g_mainUiUnderlay.store(g_mainUiDraw && (console || g_mainUiModal), std::memory_order_release);
-	if (blocked) { g_mainUiInputSeed=true; g_mainUiPressed=-1; MainUiEditorSuspendInput(); }
+	if (blocked) { g_mainUiInputSeed=true; g_mainUiPressed=-1; MainUiEditorSuspendInput(); skmacro::SuspendEditorInput(); }
 	MainUiGate(!foreground ? "focus-input-paused" : g_mainUiUnderlay ? (console ? "console-underlay" : "popup-underlay") : g_mainUiDraw ? "ready" : "home-not-owned");
 	g_mainUiInputReady.store(g_mainUiDraw && !blocked, std::memory_order_release);
     if(g_mainUiEditorRequested && g_mainUiDraw && !blocked){g_mainUiEditorRequested=false;MainUiEditorBegin();}
@@ -314,6 +319,11 @@ void MainUiAfterPaint(int mode) {
 	SurfDrawingLease drawing;
 	if (!drawing.ready) return;
 	SurfDrawColorInvalidate();
+	if(skmacro::EditorWanted()){
+		g_mainUiInputSeed=true;g_mainUiPressed=-1;
+		if(g_mainUiInputReady.load(std::memory_order_acquire))skmacro::DrawEditor(g_mainUiSw,g_mainUiSh);
+		SurfFillFlush();SurfDrawColorInvalidate();return;
+	}
 	if(!g_mainUiInputReady.load(std::memory_order_acquire)){MenuCancelHudHold();if(g_menuVisible&&!g_menuParked)MainUiMenuPaintEngine();else MainUiDrawHome(false);++g_mainUiDrawCount;SurfFillFlush();SurfDrawColorInvalidate();return;}
 	MainUiMenuPollPaintKeys(); MainUiMenuTick();
 	if (g_menuVisible && !g_menuParked) {

@@ -8,6 +8,8 @@ The default menu check, `--check menu-smoke`, links the just-built core objects.
 
 Windows CI exercises HUD behavior with `--check hud-suites` and personal and world interaction indicators with `--check hud-suite-progress`. Use `--check hud-suite-draws` for a full visual regression comparison across suites and resolutions. It includes the interaction checks. Use `--capture DIR` on the draw script when you need the raw streams and atlas hashes.
 
+Use `python -X utf8 tools/verify_refactor.py --check macros` to exercise preset timing, input ownership, playback, recording, editor actions and JSON persistence. The fixture uses a temporary library, a controlled clock and simulated game bindings. It does not send real input, touch the clipboard or measure server behavior.
+
 Run a focused test directly from the repository root, for example:
 
     python tools/tests/test_feedback_dispatch.py

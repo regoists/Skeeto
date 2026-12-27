@@ -1,4 +1,5 @@
 #include "hud/ammo/skeeto_weapon_capacity.h"
+#include "macro/skeeto_macro.h"
 #include "clientux/system/skeeto_netvars.h"
 #include "view/skeeto_scene_view.h"
 // Single writer storage for client RecvProp offsets (resolved in SkeetoResolveNetvars).
@@ -162,6 +163,7 @@ void SkeetoResolveNetvars() {
 		}
 		ThrowNoticeOnClientClass(cc);
 		WeaponCapacityOnClass(cc);
+		skmacro::ResolveClass(cc);
 		if (!strcmp(cc->name, "CTerrorPlayer")) SceneViewResolve(FindOffset(cc->table,"m_vecPunchAngle"));
 		if (g_offThrowTime < 0 && (!strcmp(cc->name, "CMolotov")
 			|| !strcmp(cc->name, "CPipeBomb") || !strcmp(cc->name, "CVomitJar"))) {

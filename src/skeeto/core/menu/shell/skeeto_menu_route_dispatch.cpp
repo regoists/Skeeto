@@ -81,6 +81,7 @@
 #include "menu/pages/skeeto_memory_hud_menu.h"
 #include "menu/pages/skeeto_clock_hud_menu.h"
 #include "menu/pages/skeeto_hold_to_fire_menu.h"
+#include "menu/pages/skeeto_macro_menu.h"
 #include "menu/pages/skeeto_tps_aim_menu.h"
 #include "menu/pages/skeeto_viewmodel_menu.h"
 #include "menu/pages/skeeto_fpb_menu.h"

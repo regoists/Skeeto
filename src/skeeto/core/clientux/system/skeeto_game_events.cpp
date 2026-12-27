@@ -1,4 +1,5 @@
 #include "view/skeeto_explosion_flash.h"
+#include "macro/skeeto_macro.h"
 #include "clientux/combat/skeeto_damage_kill_hud.h"
 #include "shared/skeeto_animation_clock.h"
 #include "clientux/system/skeeto_game_events.h"
@@ -828,11 +829,16 @@ void GameEventsHandle(void* ev) {
 		ClientUxOnWeaponReloadClank(ev);
 	}
 	else if (!strcmp(n, "pills_used")) {
+		skmacro::OnMedicineUse(EvInt(ev, "userid"));
 		ClientUxOnHealFadeEvent(ev);
+	}
+	else if (!strcmp(n, "pills_used_fail")) {
+		skmacro::OnMedicineUse(EvInt(ev, "userid"));
 	}
 	else if (!strcmp(n, "adrenaline_used")) {
 		ClientUxOnHealFadeEvent(ev);
 		const int uid = EvInt(ev, "userid");
+		skmacro::OnMedicineUse(uid);
 		bool localUse = false;
 		if (uid > 0 && g_localUserId > 0 && uid == g_localUserId)
 			localUse = true;
@@ -935,6 +941,7 @@ void GameEventsEnsureListeners() {
 	listening |= GameEventsAddListener("map_transition");
 	listening |= GameEventsAddListener("mission_lost");
 	listening |= GameEventsAddListener("pills_used");
+	listening |= GameEventsAddListener("pills_used_fail");
 	listening |= GameEventsAddListener("adrenaline_used");
 	listening |= GameEventsAddListener("finale_start");
 	listening |= GameEventsAddListener("finale_radio_start");

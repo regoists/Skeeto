@@ -416,6 +416,21 @@
     <ClCompile Include="core\hud\suites\mw4\skeeto_mw4_art.cpp" />
     <ClCompile Include="core\hud\suites\mw4\skeeto_mw4_interaction.cpp" />
     <ClCompile Include="core\hud\suites\mw4\skeeto_mw4_layout.cpp" />
+    <ClCompile Include="core\macro\commands.cpp" />
+    <ClCompile Include="core\macro\controls.cpp" />
+    <ClCompile Include="core\macro\dialogs.cpp" />
+    <ClCompile Include="core\macro\document.cpp" />
+    <ClCompile Include="core\macro\editor.cpp" />
+    <ClCompile Include="core\macro\extra_input.cpp" />
+    <ClCompile Include="core\macro\ink.cpp" />
+    <ClCompile Include="core\macro\input.cpp" />
+    <ClCompile Include="core\macro\labels.cpp" />
+    <ClCompile Include="core\macro\model.cpp" />
+    <ClCompile Include="core\macro\session.cpp" />
+    <ClCompile Include="core\macro\storage.cpp" />
+    <ClCompile Include="core\macro\studio.cpp" />
+    <ClCompile Include="core\macro\timeline.cpp" />
+    <ClCompile Include="core\macro\view.cpp" />
     <!-- skeeto-core-clcompile:end -->
     <Resource Include="$(IntDir)skeeto_resources.res" />
     <MenuSource Include="core\shared\skeeto_ui_en.inc;core\*.h;core\*.inc;core\menu\shell\*.h;core\menu\shell\*.inc;core\menu\pages\*.h;core\menu\pages\*.inl;core\hud\team\*.h;core\hud\world\*.h;core\hud\ammo\*.h;core\hud\satellite\*.h;core\clientux\combat\*.h;core\clientux\scan\*.h;core\clientux\listen\*.h;core\clientux\system\*.h;core\view\*.h;core\killfeed\*.h;core\killfeed\*.inl;core\tab\*.h;core\nativeui\*.h;core\ui_main\*.h;core\ui_esc\*.h;core\navigation\*.h;core\bus\*.h;core\bus\helpers\*.h;core\bus\commands\*.h;core\bus\skeeto_proxy.cpp;core\bus\skeeto_client_runtime.cpp"
