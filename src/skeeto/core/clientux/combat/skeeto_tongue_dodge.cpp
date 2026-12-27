@@ -8,6 +8,8 @@
 #include "platform/skeeto_player_resource.h"
 #include "settings/skeeto_settings_registry.h"
 #include "ui_main/skeeto_mainui_background.h"
+#include "shared/skeeto_trace_types.h"
+#include <cmath>
 #include <cstring>
 
 namespace {
@@ -23,14 +25,21 @@ struct Register {
 struct Handoff {
     int playerUid, botUid;
     int target;
-    unsigned requested, lastAttempt, attempts;
+    unsigned requested, idleSince, lastAttempt, attempts;
 };
 Handoff pending{};
 unsigned macroIdleAt;
 bool macroIdleRequested;
+struct Flight {
+    int target;
+    float tip[3];
+    float stamp, speed, lead;
+    bool imminent;
+};
 struct Launch {
     int ability;
     bool handled; // One request per extension, including a server refusal.
+    Flight flight;
 };
 Launch launches[tongue_watch::MaxPlayers + 1]{};
 
@@ -53,26 +62,90 @@ bool WeaponAllowsDodge(void* survivor) {
 }
 
 // Only use a CTongue belonging to the current live Smoker in this slot.
-bool Flying(const tongue_watch::Smoker& smoker, int& target) {
+void* Flying(const tongue_watch::Smoker& smoker, int& target) {
     int ability;
     void* entity = EntGet(smoker.slot);
     if (entity != smoker.identity || !tongue_watch::Live(entity)
-        || !EntRead(entity, g_offCustomAbility, &ability)) return false;
+        || !EntRead(entity, g_offCustomAbility, &ability)) return nullptr;
     void* tongue = EntFromHandleStrict(ability);
-    if (!tongue) return false;
+    if (!tongue) return nullptr;
     auto& launch = launches[smoker.slot];
     if (launch.ability != ability) {
         const char* cls = EntNetClassName(ability & 0xFFF);
-        if (!cls || strcmp(cls, "CTongue")) return false;
-        launch = {ability, false};
+        if (!cls || strcmp(cls, "CTongue")) return nullptr;
+        launch = {ability};
     }
     int state;
-    if (!EntRead(tongue, g_offTongueStateNv, &state)) return false;
+    if (!EntRead(tongue, g_offTongueStateNv, &state)) return nullptr;
     if (state != tongue_watch::Extending) {
-        launch.handled = false;
-        return false;
+        if (launch.handled || launch.flight.target) launch = {ability};
+        return nullptr;
     }
-    return EntRead(tongue, tipTarget, &target);
+    return EntRead(tongue, tipTarget, &target) ? tongue : nullptr;
+}
+
+// The tip is a raw snapshot, not an interpolated render position. Budget
+// one RTT plus a snapshot and command interval. Idle takes effect in PreThink.
+float CommandLead() {
+    constexpr float tick = 1.f / 30.f;
+    void* channel = EngNetChanFromClient();
+    if (!channel) return 2.f * tick;
+    const float rtt = NetGraphHudChanFloat(channel, 10, 0, 0.f, 1.f);
+    const auto interval = [channel](int flow) {
+        const float pps = NetGraphHudChanFloat(channel, 14, flow, 10.f, 1000.f);
+        return pps > 0.f ? 1.f / (pps > 60.f ? 60.f : pps) : 1.f / 30.f;
+    };
+    return (rtt > 0.f ? rtt : 0.f) + interval(1) + interval(0);
+}
+
+float Distance(const float* a, const float* b) {
+    const float x = a[0] - b[0], y = a[1] - b[1], z = a[2] - b[2];
+    return sqrtf(x*x + y*y + z*z);
+}
+
+bool NearImpact(Flight& f, void* tongue, int target, void* me) {
+    float tip[3], eye[3], view[3];
+    if (!EntReadBlock(tongue, g_offTongueTipPos, tip, sizeof(tip))) return false;
+    if (f.target == target && !memcmp(f.tip, tip, sizeof(tip))) return f.imminent;
+    if (!EntReadBlock(me, g_offOrigin, eye, sizeof(eye))
+        || !EntReadBlock(me, g_offViewOffset, view, sizeof(view))) return false;
+    eye[2] += view[2]; // CTongue follows EyePositionZOnly, even in third person.
+    const float distance = Distance(tip, eye);
+    if (!std::isfinite(distance)) return false;
+
+    // tongue_fly_speed is server-only. Measure actual travel in server time;
+    // repeated Paint calls on a single snapshot must not advance the tongue.
+    const float stamp = EngLastTimeStamp();
+    if (f.target != target) {
+        f = {};
+        f.target = target;
+        f.lead = CommandLead();
+    } else if (f.stamp > 0.f && stamp > f.stamp) {
+        const float measured = Distance(tip, f.tip) / (stamp - f.stamp);
+        if (measured > 0.f && std::isfinite(measured))
+            f.speed = f.speed > 0.f ? 0.70f * f.speed + 0.30f * measured : measured;
+    }
+    memcpy(f.tip, tip, sizeof(tip));
+    f.stamp = stamp;
+    f.imminent = false;
+
+    // Use the stock speed only until two distinct samples are available.
+    // Project player motion along the remaining segment, not total run speed.
+    float closing = f.speed > 0.f ? f.speed : 1000.f;
+    float velocity[3];
+    if (distance > 5.f && EntReadBlock(me, g_offAbsVelocity, velocity, sizeof(velocity))) {
+        for (int i = 0; i < 3; ++i) closing += (tip[i] - eye[i]) * velocity[i] / distance;
+    }
+    if (distance > 5.f && !(distance - 5.f <= closing * f.lead)) return false;
+
+    // Reject solid world geometry on the last segment. Let the server handle
+    // breakable entities and other players; grates do not stop a flying tongue.
+    constexpr unsigned travel = kContentsSolid | kContentsWindow | kContentsMoveable
+        | kContentsMonster | 0x2000u; // CONTENTS_IGNORE_NODRAW_OPAQUE
+    TraceResultPod hit{};
+    f.imminent = EngTraceLineWorld(tip, eye, travel, &hit)
+        && !hit.startsolid && !hit.allsolid && hit.fraction == 1.f;
+    return f.imminent;
 }
 
 bool StillFlying(unsigned now) {
@@ -87,15 +160,21 @@ bool StillFlying(unsigned now) {
 }
 
 void Resume(unsigned now, int local, void* me, int team) {
-    const unsigned age = now - pending.requested;
+    // A late idle confirmation must still leave time for the hold and retry.
+    const unsigned age = now - (pending.idleSince ? pending.idleSince : pending.requested);
     if (age >= 2500u || (team != 1 && team != 2)
-        || (team == 2 && (pending.attempts || (!pending.botUid && age >= 1000u)))) {
+        || (team == 2 && (pending.idleSince || (!pending.botUid && age >= 1000u)))) {
         pending = {};
         return;
     }
     // player_bot_replace can precede both team replication and SetHumanSpectator.
-    if (team != 1 || (pending.attempts && now - pending.lastAttempt < 350u)) return;
-    if (age < 1500u && StillFlying(now)) return;
+    if (team != 1) return;
+    // Start the half second when the spectator state arrives, not on command send.
+    if (!pending.idleSince) pending.idleSince = now;
+    const unsigned idleMs = now - pending.idleSince;
+    if (idleMs < 500u || (pending.attempts && now - pending.lastAttempt < 350u)) return;
+    // Keep the existing flight timeout: a stale snapshot must not strand us in idle.
+    if (idleMs < 1500u && StillFlying(now)) return;
     if (EngPlayerForUserID(pending.playerUid) != local
         || !TabPrOwnIdleBot(me, pending.playerUid, pending.botUid)) return;
     pending.lastAttempt = now;
@@ -109,10 +188,13 @@ void Observe(unsigned now, int local, void* me, bool allowStart) {
         const auto& smoker = roster.entries[i];
         auto& launch = launches[smoker.slot];
         int target;
-        if (!Flying(smoker, target) || launch.handled) continue;
+        void* tongue = Flying(smoker, target);
+        if (!tongue || launch.handled) continue;
         // m_potentialTarget can change during flight. CTongue fixes the actual
         // victim in m_currentTipTarget at launch, including on harder AI settings.
         if (EntFromHandleStrict(target) != me) continue;
+        // An idle macro already sent the command. Only take over its return.
+        if (!macroIdleRequested && !NearImpact(launch.flight, tongue, target, me)) continue;
         launch.handled = true;
         if (!allowStart || !g_gameHwnd || GetForegroundWindow() != g_gameHwnd
             || BackgroundConsoleOpen() || tongue_watch::Controlled(me)

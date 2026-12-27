@@ -2,12 +2,14 @@
 #include "bus/helpers/skeeto_memread.h"
 #include "settings/skeeto_settings_registry.h"
 #include "platform/skeeto_player_resource.h"
+#include "shared/skeeto_trace_types.h"
 #include <cassert>
 #include <initializer_list>
 
 struct Entity {
     int team, zombie, ability, weapon, state, target, observer, mode, pinned;
     unsigned char life, ghost, down;
+    float origin[3], view[3], tip[3], velocity[3];
 } slots[50]{};
 static auto& player = slots[1];
 static auto& tip = slots[40];
@@ -18,7 +20,24 @@ int g_offActiveWeapon = offsetof(Entity, weapon), g_offCustomAbility = offsetof(
 int g_offTongueStateNv = offsetof(Entity, state), g_offTongueOwner = offsetof(Entity, pinned);
 int g_offObserverMode = offsetof(Entity, mode), g_offIsIncapacitated = offsetof(Entity, down);
 int g_offPounceAttacker = -1, g_offJockeyAttacker = -1, g_offCarryAttacker = -1, g_offPummelAttacker = -1;
-static int reads, idle, take, owner;
+int g_offOrigin = offsetof(Entity, origin), g_offViewOffset = offsetof(Entity, view);
+int g_offTongueTipPos = offsetof(Entity, tip), g_offAbsVelocity = offsetof(Entity, velocity);
+static int reads, idle, take, owner, traces;
+static bool blocked;
+static float stamp = 10.f, rtt, pps = 30.f;
+float EngLastTimeStamp() { return stamp; }
+void* EngNetChanFromClient() { return slots; }
+float NetGraphHudChanFloat(void*, int index, int, float, float) {
+    assert(index == 10 || index == 14);
+    return index == 10 ? rtt : pps;
+}
+bool EngTraceLineWorld(const float*, const float* eye, unsigned mask, TraceResultPod* hit) {
+    assert(eye[0] == player.origin[0] && eye[2] == player.origin[2] + player.view[2]);
+    assert((mask & kContentsSolid) && !(mask & 8)); // No grates.
+    ++traces;
+    hit->fraction = blocked ? 0.5f : 1.f;
+    return true;
+}
 static unsigned clockMs = 0xffffff00u;
 static const char* weapon = "CRifle";
 static const char* melee = "";
@@ -58,6 +77,10 @@ static void fire(bool allow = true) {
 int main() {
     player.team = 2;
     player.weapon = 4096 + 41;
+    player.view[0] = 15.f; // Server ignores horizontal eye offsets.
+    player.view[2] = 62.f;
+    tip.tip[2] = 62.f;
+    tip.tip[0] = 48.f;
     // The fifth Smoker is the one targeting us, beyond the trainer's display cap.
     for (int i = 3; i <= 7; ++i) slots[i] = {3, 1};
     slots[7].ability = 4096 + 40;
@@ -90,7 +113,7 @@ int main() {
     TongueDodgeOnSwap(104, 102, false);
     TongueDodgeOnSwap(101, 102, false);
     player.team = 1; owner = 101; player.mode = 5; tick();
-    tip.state = 4; player.mode = 0; tick();
+    tip.state = 4; player.mode = 0; tick(500);
     owner = 104; player.mode = 5; tick();
     assert(!take);
     owner = 101; tick(); tick(200);
@@ -99,7 +122,7 @@ int main() {
     assert(take == 1);
     player.team = 2; fire();
     player.team = 1; tip.state = 0; tick();  // Missing event and no observer target.
-    player.observer = 8194; tick();
+    player.observer = 8194; tick(500);
     assert(take == 1);
     player.observer = 4098; tick();
     assert(take == 2);
@@ -118,7 +141,7 @@ int main() {
     g_tbOffHumanSpecUid = 1; tick(); assert(idle == 6 && !TongueDodgeAllowsMacroIdle(true));
     TongueDodgeOnSwap(101, 102, false);
     slots[6].ability = 4096 + 42; slots[42].target = 4097; slots[42].state = 2;
-    tip.state = 4; player.team = 1; tick(240);
+    tip.state = 4; player.team = 1; tick(240); tick(500);
     assert(take == 3 && !TongueDodgeAllowsMacroIdle(false));
     slots[42].state = 4; tick(); assert(take == 4);
     TongueDodgeOnSwap(101, 102, true);
@@ -127,5 +150,73 @@ int main() {
     player.team = 2;
     assert(TongueDodgeAllowsMacroIdle(true));
     fire(); assert(idle == 6 && !TongueDodgeAllowsMacroIdle(false));
-    player.team = 1; tip.state = 4; tick(); assert(take == 5);
+    // A delayed server acknowledgment must not eat into the idle interval.
+    tick(650);
+    player.team = 1; tip.state = 4; tick(); tick(499); assert(take == 4);
+    tick(1); assert(take == 5);
+    TongueDodgeOnSwap(101, 102, true);
+    player.team = 2; slots[6].ability = 0;
+
+    // 600 units at stock speed. Wall time and repeated Paint calls on a single
+    // snapshot cannot cause idle. The next samples use server time only.
+    const auto sample = [](float x, float seconds) {
+        stamp += seconds;
+        tip.tip[0] = x;
+        tick();
+    };
+    traces = 0;
+    tip.tip[0] = 600.f; fire(); tick(650);
+    sample(300.f, .300f); sample(100.f, .200f);
+    assert(idle == 6 && !traces);
+    sample(67.f, .033f); assert(idle == 7 && traces == 1);
+    TongueDodgeReset();
+
+    // Same range, different flight speeds, plus incoming/outgoing packet delays.
+    tip.tip[0] = 300.f; fire(); sample(60.f, .480f); assert(idle == 7);
+    sample(35.f, .050f); assert(idle == 8);
+    TongueDodgeReset();
+    tip.tip[0] = 300.f; fire(); sample(120.f, .090f); assert(idle == 9);
+    TongueDodgeReset();
+    rtt = .080f; tip.tip[0] = 300.f; fire(); sample(140.f, .160f); assert(idle == 10);
+    TongueDodgeReset();
+    rtt = 0.f; pps = 60.f;
+    tip.tip[0] = 60.f; fire(); assert(idle == 10);
+    sample(35.f, .025f); assert(idle == 11);
+    TongueDodgeReset();
+
+    // Recheck direction, walls, weapon, target and cancellation at impact.
+    pps = 30.f; player.velocity[0] = -200.f;
+    tip.tip[0] = 65.f; fire(); assert(idle == 11);
+    player.velocity[0] = 200.f;
+    tip.tip[0] = 80.f; fire(); assert(idle == 12);
+    TongueDodgeReset();
+    player.velocity[0] = 0.f;
+    tip.tip[0] = 300.f; fire(); blocked = true;
+    sample(50.f, .250f); tick(); blocked = false; tip.state = 4; tick();
+    tip.tip[0] = 300.f; fire(); weapon = "CTerrorMeleeWeapon"; melee = "katana";
+    sample(50.f, .250f); weapon = "CRifle"; tick();
+    tip.tip[0] = 300.f; fire(); tip.target = 4098; sample(50.f, .250f);
+    tip.target = 4097; tip.tip[0] = 300.f; fire(); tip.state = 3; sample(1.f, .300f);
+    assert(idle == 12);
+    tip.tip[0] = 300.f; weapon = "CTerrorMeleeWeapon"; fire();
+    weapon = "CRifle"; sample(50.f, .250f); assert(idle == 13);
+
+    // A manual takeover during the half second cancels the delayed command.
+    player.team = 1; tip.state = 4; tick(); tick(300);
+    TongueDodgeOnSwap(101, 102, true); tick(400); assert(take == 5);
+
+    // An old in-flight snapshot must not leave the player idle indefinitely.
+    player.team = 2; tip.tip[0] = 40.f; fire(); assert(idle == 14);
+    player.team = 1; tick(); tick(1499); assert(take == 5);
+    tick(1); assert(take == 6);
+    TongueDodgeOnSwap(101, 102, true);
+
+    // Swap event arrives before the spectator netvar. The initial request
+    // timeout must not consume the half-second hold or the retry window.
+    player.team = 2; fire(); assert(idle == 15);
+    TongueDodgeOnSwap(101, 102, false);
+    tick(2000); player.team = 1; tip.state = 4; tick(100);
+    tick(499); assert(take == 6);
+    tick(1); assert(take == 7);
+    tick(350); assert(take == 8);
 }

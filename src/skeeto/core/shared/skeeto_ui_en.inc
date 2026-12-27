@@ -4659,7 +4659,7 @@ SKEETO_UI(HudNudgeDesc, L"    Press the number key to select or deselect. Range 
 SKEETO_UI(ExplosionFlashEntry, L"[6] Explosion Flash Intensity 【Settings】")
 SKEETO_UI(ExplosionFlashHint, L"    Adjust six explosion sources separately. Smoke, debris and pipe bomb indicators stay visible.")
 SKEETO_UI(TongueDodgeRow, L"[7] Auto-dodge Smoker tongues %s")
-SKEETO_UI(TongueDodgeHint, L"    Goes idle and takes back control as a tongue approaches. With a sharp melee weapon, you stay in control to cut it yourself. The server must allow idling.")
+SKEETO_UI(TongueDodgeHint, L"    Goes idle just before a predicted grab, then takes back control. Skips sharp melee weapons and chainsaws. Requires a server that allows idling.")
 SKEETO_UI(ExplosionFlashTitle, L"Explosion Flash Intensity")
 SKEETO_UI(ExplosionFlashRange, L"Select a row and use - / + in 5% steps. 100% keeps the original flash. 0% hides it.")
 SKEETO_UI(ExplosionFlashShared, L"Some effects are shared. Unidentified sources keep their original intensity. Gas cans adjust only the ignition glow.")
