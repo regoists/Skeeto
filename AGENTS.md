@@ -93,6 +93,7 @@ Read only the matching task skill. Use the repository copy in `.agents/skills/`;
 | Handoff and development continuity | [skeeto-handoff](.agents/skills/skeeto-handoff/SKILL.md) |
 | Hit/kill assets, animation, audio, event JSON (not DLL logic) | [skeeto-hit-feedback](.agents/skills/skeeto-hit-feedback/SKILL.md) |
 | HUD and UI design, by module | [skeeto-hud-design](.agents/skills/skeeto-hud-design/SKILL.md) |
+| Gameplay recording, video editing and Bilibili showcases using the player's normal MODs, L4N and Skeeto settings | [skeeto-video-production](.agents/skills/skeeto-video-production/SKILL.md) |
 | Review, pre-commit self-check, cross-module performance/crash/isolation | [skeeto-code-review](.agents/skills/skeeto-code-review/SKILL.md) |
 | Needless defense, over-design, scope, repeated verification | [stop-that-shit](.agents/skills/stop-that-shit/SKILL.md) (advisory only) |
 | Skeeto/Source/L4D2 binary analysis; ordinary source work does not invoke REA | [skeeto-reverse-engineering](.agents/skills/skeeto-reverse-engineering/SKILL.md) |
