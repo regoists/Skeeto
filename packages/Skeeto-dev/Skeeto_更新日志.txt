@@ -16,7 +16,7 @@ We're always looking for collaborators to help develop and maintain Skeeto. If y
 Thank you for all your support and for being part of this journey!
 
 Current Skeeto Maintainers (New Collaborators Welcome)
-Skeeto 当前维护团队成员（欢迎加入）：@regoists(regoists) @深巷里的布偶丶(ragdoll632-maker) @星空玩偶丶夜云(yeyunyyds) @西红柿炒蕃茄吖(whistle003) @Rain_wen(wen285) @Miku哒呦_(WALZX123)
+Skeeto 当前维护团队成员（欢迎加入）：@regoists(regoists) @深巷里的布偶丶(ragdoll632-maker) @星空玩偶丶夜云(yeyunyyds) @千早ですわ(Ano7ia) @西红柿炒蕃茄吖(whistle003) @Rain_wen(wen285) @Miku哒呦_(WALZX123)
 Skeeto 公开交流群：1134573906
 
 ## 2.3.6（2026-12-27） ——> 本次更新由 @regoists (regoists) 和 @Rain_wen (wen285) 共同开发。Developed by @regoists (regoists) and @Rain_wen (wen285).
