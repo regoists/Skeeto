@@ -18,6 +18,15 @@ Current Skeeto Development Team Members (Collaborators Welcome)
 Skeeto 当前开发团队成员（欢迎加入）：@regoists(regoists) @深巷里的布偶丶(ragdoll632-maker) @星空玩偶丶夜云(yeyunyyds) @西红柿炒蕃茄吖(whistle003) @Rain_wen(wen285) @Miku哒呦_(WALZX123)
 Skeeto 公开交流群：1134573906
 
+## 未发布 / Unreleased
+	Skeeto核心：
+修改：
+- 移除 CF 动态准星全部六种样式的黑色描边，保留原有颜色、粗细和动态扩散。 (@wen285)
+
+	Skeeto Core:
+Changed:
+- Removed the black outline from all six CF dynamic crosshair styles while preserving their colors, stroke widths and dynamic spread. (@wen285)
+
 ## 2.3.5（2026-12-26） ——> 本次更新由 @regoists (regoists)、@西红柿炒蕃茄吖 (whistle003) 和 @Miku哒呦_ (WALZX123) 共同开发。Developed by @regoists (regoists), @西红柿炒蕃茄吖 (whistle003) and @Miku哒呦_ (WALZX123).
 	Skeeto核心：
 新增：

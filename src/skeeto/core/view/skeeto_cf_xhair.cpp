@@ -24,7 +24,8 @@ static bool g_optCfXhair = false;
 static constexpr bool kCfXhairArtDefault = true;
 static bool g_cfXhairArt = kCfXhairArtDefault;
 static int g_cfXhairHold = 150;
-static XhairTune g_cfXhairTune = {1, 100, 8, 4, 2, 0, 1, 100};
+static constexpr XhairTune kCfXhairDefaultTune = {1, 100, 8, 4, 2, 0, 0, 100};
+static XhairTune g_cfXhairTune = kCfXhairDefaultTune;
 static int g_cfXhairSel = 1;
 static int g_cfXhairStyle = 0;
 static int g_cfXhairShotgunGap = 12;
@@ -377,7 +378,7 @@ void CfXhairReset() {
 	g_cfXhairStyle = 0;
 	g_cfXhairShotgunGap = 12;
 	g_cfXhairShotgunRing = 100;
-	g_cfXhairTune = {1, 100, 8, 4, 2, 0, 1, 100};
+	g_cfXhairTune = kCfXhairDefaultTune;
 	g_cfXhairHold = 150;
 	g_cfXhairArt = kCfXhairArtDefault;
 	g_cfXhairMotion = {};
@@ -482,7 +483,7 @@ static void CfXhairTuneLoad(const char* key, const char* value) {
 }
 
 static void CfXhairSettingsReset() {
-	g_cfXhairTune = {1, 100, 8, 4, 2, 0, 1, 100};
+	g_cfXhairTune = kCfXhairDefaultTune;
 	g_cfXhairMotion = {};
 	g_cfXhairHitAt = 0;
 	g_cfXhairTimeline = {};
