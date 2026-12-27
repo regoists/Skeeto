@@ -128,6 +128,14 @@ int wmain(int argc, wchar_t** argv) {
     Gdiplus::GdiplusStartup(&token, &input, nullptr);
     const std::wstring path = argv[1];
     std::vector<BYTE> reference;
+    // The numbered menu centres the panel and reserves room for its Back hint.
+    for (auto screen : {POINT{640,480}, POINT{1280,720}, POINT{1920,1080}, POINT{2560,1440},
+                        POINT{3440,1440}, POINT{7680,4320}}) {
+        const auto p = sksupport::Layout(screen.x, screen.y);
+        assert(p.w == (std::min)({int(screen.x)*80/100, int(screen.y)*78/54, 4096}));
+        assert(p.h == p.w*54/100 && p.h <= screen.y*78/100);
+        assert(p.x == (screen.x-p.w)/2 && p.y == (screen.y-p.h)/2);
+    }
     const int screens[][2] = {
         {640, 345}, {1000, 540}, {1024, 553}, {1025, 553},
         {1536, 829}, {1896, 1024}, {2048, 1105}, {3072, 1658},

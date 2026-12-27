@@ -2,8 +2,6 @@
 #include "ui_main/skeeto_mainui_skin.h"
 #include "ui_main/art/skeeto_mainui_themes.h"
 #include "ui_main/skeeto_mainui_config.h"
-#include "hud/shared/skeeto_hud_finish.h"
-#include "menu/pages/skeeto_support.h"
 
 #include "ui_main/skeeto_mainui_shell_state.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
@@ -140,72 +138,6 @@ int MainUiFlyoutItems(MainUiFlyItem* items) {
 	return n;
 }
 
-// Keep the entry above the toolbar in both the stock and compact layouts.
-// A custom top row can move it left, or into the margin if the row is full.
-static skmain::Box MainUiSupportEntry(float scale, int ox, int oy, bool english) {
-	const auto U = [scale](int v) { return int(v * scale + .5f); };
-	const int width = english ? (std::max)(186,U(232)) : (std::max)(112,U(156));
-	const int height = (std::max)(28,U(34)), right = ox+U(1040), top = (std::max)(6,oy+U(30)-height);
-	const skmain::Box docks[] = {
-		{right-width, top, width, height},
-		{right-2*width-U(8), top, width, height}
-	};
-	const auto welcome = MainUiWelcomeArea(g_mainUiAppliedLayout.slots,g_mainUiAppliedLayout.count);
-	for (const auto& dock : docks) {
-		if (welcome.w && oy+U(welcome.y)<top+height+2 && ox+U(welcome.x+welcome.w)>dock.x-2
-			&& ox+U(welcome.x)<dock.x+width+2) continue;
-		bool clear = true;
-		for (int i=0; i<g_mainUiAppliedLayout.count; ++i) {
-			const auto& b = g_mainUiAppliedLayout.slots[i];
-			if (!b.visible || b.parent >= 0) continue;
-			const int x = ox+U(b.x), y = oy+U(b.y);
-			if (x >= dock.x+dock.w+2 || x+U(b.w)+2 <= dock.x || y >= dock.y+dock.h+2) continue;
-			if (y+MainUiSlotHeight(b.action,U(b.h),g_mainUiFontPx[2])+2 > dock.y) {
-				clear = false;
-				break;
-			}
-		}
-		if (clear) return dock;
-	}
-	const int h = (std::min)(oy-4,height), w = (std::min)(width,h*(english?10:6));
-	return {right-w,oy-h-2,w,h};
-}
-
-static void MainUiPaintSupportEntry(skmain::Box box, bool themed, bool hot, bool pressed) {
-	const auto [x,y,w,h] = box;
-	const COLORREF rose = RGB(255,144,165), ivory = RGB(255,248,241);
-	// Readable even with the optional background veil turned all the way down.
-	SurfColor(15,19,28,pressed ? 235 : hot ? 218 : 188);
-	SurfFill(x,y,x+w,y+h);
-	if (themed) {
-		auto slot = MainUiLayoutBlank();
-		slot.id = slot.action = kMainUiSupportAction;
-		skmain::Button(slot,box,ivory,false,pressed,true,false);
-	}
-	const COLORREF ink = hot ? (themed ? skmain::Accent() : rose) : ivory;
-	if (hot) {
-		const int edge = (std::max)(2,h/15);
-		SurfColor(GetRValue(ink),GetGValue(ink),GetBValue(ink),240);
-		SurfFill(x,y+h-edge,x+w,y+h);
-	}
-	const wchar_t* title = UiText(UiId::SupportAuthor,L"支持作者");
-	const int px = (std::max)(14,(h*9/17)&~1), d = h*2/3, gap = h/4;
-	const auto font = MainUiElementFont(px);
-	static unsigned long face;
-	static unsigned revision;
-	static const wchar_t* caption;
-	static int measured;
-	if (face != font || revision != g_mainUiTextRevision || caption != title) {
-		face = font;
-		revision = g_mainUiTextRevision;
-		caption = title;
-		measured = SurfTextWFont(font,title);
-	}
-	const int pad = (std::max)(gap/2,(w-measured-d-gap)/2);
-	skfinish::BossIcon(skfinish::BossMark::Heart,x+pad,y+(h-d)/2,d,rose);
-	MainUiText(font,x+pad+d+gap,y+(h-px)/2,ink,title,w-pad-d-gap);
-}
-
 void MainUiDrawHome(bool registerButtons) {
 	if(MainUiEditorActive()){MainUiDrawEditor(registerButtons);return;}
 	const float a=(g_mainUiSw-48.f)/1040.f,b=(g_mainUiSh-48.f)/600.f;
@@ -288,23 +220,6 @@ void MainUiDrawHome(bool registerButtons) {
 	// Accent line is a layout element (action 938), edited like version / logo.
 	if(g_mainUiPanel==0) {
 		MainUiDrawLayout(registerButtons);
-		if (g_mainUiFlyout < 0 && !g_mainUiUnderlay) {
-			const auto dock = MainUiSupportEntry(s,ox,oy,g_uiEnglish.load(std::memory_order_relaxed));
-			const auto [x,y,w,h] = dock;
-			region(x,y,w,h,kMainUiSupportAction);
-			if (!registerButtons) MainUiPaintSupportEntry(dock,themed,focus==kMainUiSupportAction,
-				g_mainUiPressed==kMainUiSupportAction);
-		}
-		if (g_mainUiFlyout == kMainUiSupportFlyout && !g_mainUiUnderlay) {
-			const auto [x,y,w,h] = sksupport::Layout(g_mainUiSw,g_mainUiSh);
-			if (!registerButtons) {
-				fill(0,0,g_mainUiSw,g_mainUiSh,RGB(7,10,18),148);
-				sksupport::Paint(x,y,w,h);
-			}
-			const int backW = (std::max)(140,U(184));
-			button((g_mainUiSw-backW)/2,y+h+U(10),backW,(std::max)(28,U(36)),13,
-				UiText(UiId::MainUiBackHome,L"返回主菜单"));
-		}
 	}
 	else {
 		if (!registerButtons) fill(rx,oy+U(hubWide?kMainUiHubPanelY:122),rw,U(hubWide?kMainUiHubPanelH:438),MainUiBackdropColor(accent),MulDiv(232,g_mainUiBackdrop,100));

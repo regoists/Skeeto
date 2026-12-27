@@ -2,8 +2,7 @@
 #include <algorithm>
 
 namespace sksupport {
-// Limit the actual panel, never stretch a smaller raster to fill it. Both menu
-// hosts use its bottom edge to place their respective back controls.
+// Limit the actual panel, never stretch a smaller raster to fill it.
 inline constexpr int kMaxWidth = 4096;
 struct Bounds { int x, y, w, h; };
 inline Bounds Layout(int sw, int sh) {
