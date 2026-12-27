@@ -170,10 +170,38 @@ Skeeto was inspired by Necola at the start of the project, and its developer pro
 
 ## 赞助 / Sponsor
 
-如果 Skeeto 对你有帮助，欢迎自愿赞助。感谢支持！
+### 谢谢你的支持
 
-If you find Skeeto useful, you can support the project below. Thank you!
+Skeeto 一路走来，我独自完成了绝大部分开发与维护工作。
 
-| 微信支付 / WeChat Pay | 支付宝 / Alipay |
-| :---: | :---: |
-| <a href="packages/Skeeto-dev/Skeeto/Sponsor/wechat.png"><img src="packages/Skeeto-dev/Skeeto/Sponsor/wechat.png" width="240" alt="微信收款码 / WeChat Pay QR code"></a> | <a href="packages/Skeeto-dev/Skeeto/Sponsor/alipay.png"><img src="packages/Skeeto-dev/Skeeto/Sponsor/alipay.png" width="240" alt="支付宝收款码 / Alipay QR code"></a> |
+由于我是一个对细节有着近乎偏执追求的完美主义者，总觉得还可以做得更好。小到一个图标、一次动画，大到一整套功能的设计与实现，我都愿意花上许多时间去反复打磨。
+
+这份对极致的追求，也让我在 Skeeto 上投入了大量的时间成本和金钱成本。
+
+如果 Skeeto 让你玩得更开心，<br>
+欢迎请我喝杯咖啡，帮我缓解一些开发开销，<br>
+也让屏幕这头的我，感受到来自你的那份温暖。
+
+*—— regoists*
+
+**Skeeto 将始终保持免费、开源。赞助完全自愿，所有玩家都享有同样完整的功能。**
+
+### Thanks, survivor.
+
+I've handled most of Skeeto's development and maintenance on my own.
+
+I'm a perfectionist with an almost obsessive eye for detail. I always think I can do better. From a single icon or animation to a whole set of features, I'll happily spend hours refining the design and the code.
+
+That pursuit of perfection has cost me a lot of time and money.
+
+If Skeeto makes your runs more fun,<br>
+you're welcome to buy me a coffee. It'll help cover development costs<br>
+and send a little warmth my way, too.
+
+*— regoists*
+
+**Skeeto will always be free and open source. Support is entirely optional. Everyone gets the same full set of features.**
+
+| 微信支付 / WeChat Pay | 支付宝 / Alipay | [爱发电 / Afdian](https://ifdian.net/a/regoists) |
+| :---: | :---: | :---: |
+| <a href="packages/Skeeto-dev/Skeeto/Sponsor/wechat.png"><img src="packages/Skeeto-dev/Skeeto/Sponsor/wechat.png" width="205" alt="微信收款码 / WeChat Pay QR code"></a> | <a href="packages/Skeeto-dev/Skeeto/Sponsor/alipay.png"><img src="packages/Skeeto-dev/Skeeto/Sponsor/alipay.png" width="205" alt="支付宝收款码 / Alipay QR code"></a> | <a href="https://ifdian.net/a/regoists"><img src="packages/Skeeto-dev/Skeeto/Sponsor/afdian.png" width="225" alt="爱发电二维码 / Afdian QR code"></a> |

@@ -40,8 +40,8 @@ Keep the extracted package for maintenance and documentation. General settings l
 2  找到功能 / Find a setting
 ----------------------------
 
-按 [ 打开数字菜单。首页 [1] 是「设计哲学与愿景」，[2] 是「搜索功能」。若已改绑，使用自己的按键，也可以在控制台输入 skeeto_menu。
-Press [ to open the menu. [1] opens Philosophy and Vision, [2] opens Search features. If you changed the binding, use your assigned key or type skeeto_menu in the console.
+按 [ 打开数字菜单。首页 [1] 是「设计哲学与愿景」，[2] 是「支持作者」，[3] 是「搜索功能」。若已改绑，使用自己的按键，也可以在控制台输入 skeeto_menu。
+Press [ to open the menu. [1] opens Philosophy and Vision, [2] opens Support the creator and [3] opens Search features. If you changed the binding, use your assigned key or type skeeto_menu in the console.
 
 · 搜索支持中文、英文、常用别名和多个关键词。试试“击杀统计”“viewmodel 镜像”或“聊天 字号”。输入时会预览结果，Enter 确认，Esc 取消输入。留空按 Enter 可浏览全部收录条目。
   Search by name, alias or several keywords in English or Chinese. Try “HUD suites” or “viewmodel”. Results update as you type. Enter confirms, Esc cancels editing. Submit a blank query to browse the full index.

@@ -10,8 +10,18 @@
 extern void MenuShellLanguagePublish();
 extern bool g_needDefaultMenuBind;
 
+void MenuShellRootAdjust(int dir) {
+	// Reuse the normal navigation stack, including any search result under Home.
+	if (dir > 0) MenuProcessKey('+');
+}
+
 bool MenuShellRootKey(int digit) {
 	if (g_menuPage != kMenuPageRoot) return false;
+	if (digit == '+') {
+		MenuNavigate(kMenuPageSponsor);
+		EngClientCmd("play buttons/button14");
+		return true;
+	}
 	if (digit == 0) {
 		if (g_menuSub > 0) {
 			MenuNavigate(g_menuPage);

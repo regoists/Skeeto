@@ -629,6 +629,9 @@ def main() -> None:
         panel = remediate["panel"]
         require([f"{flag} {panel}" for flag, value in panel.items() if flag != "op" and not value],
                 "menu panel movement")
+        support = remediate["support"]
+        require([f"{flag} {support}" for flag, value in support.items() if flag != "op" and not value],
+                "support shortcuts, passive navigation and return")
         paint = remediate["paint"]
         require([] if paint["open"] and not paint["preview"] and not paint["parked"] and not paint["closed"]
                 else [f"menu paint {paint}"], "menu-only paint demand")

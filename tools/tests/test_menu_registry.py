@@ -131,11 +131,11 @@ overlay_fire_items = table_body(source("skeeto_overlay_hud_menu.h"), "static con
 
 root_ids = re.findall(r'\{UiId::(\w+),', root_items)
 assert len(root_ids) == initializer_count(root_items) == len(set(root_ids)), "check root labels"
-assert root_ids[:2] == ["AboutEntry", "FindRootSearch"]
+assert root_ids[:3] == ["AboutEntry", "SupportAuthorEntry", "FindRootSearch"]
 assert "FindRootOverview" not in root_ids
-assert root_ids[6:8] == ["HudSuites", "GameUiRootEntry"]
-assert root_ids[9:11] == ["FastLoadEntry", "MainBackgroundEntry"]
-assert root_ids[11] == "NavRoot", "navigation stays on the second root page"
+assert root_ids[7:9] == ["HudSuites", "GameUiRootEntry"]
+assert root_ids[9:12] == ["MainScriptEntry", "FastLoadEntry", "MainBackgroundEntry"]
+assert root_ids[12] == "NavRoot", "navigation stays on the second root page"
 # Root rendering renumbers an existing prefix; absent prefixes lose the key hint.
 english = locate("skeeto_ui_en.inc").read_text(encoding="utf-8")
 for ui_id, chinese in re.findall(r'\{UiId::(\w+),\s*L"([^"\n]*)"', root_items):
@@ -216,7 +216,8 @@ assert "MenuRowAt(kThrowLandMenuItems, g_menuSub, digit)" in throw_keys
 assert "MenuNavigate(kMenuPageWorldHud, ThrowLandParentSubpageForMenu());" in throw_keys, "return preserves the world HUD entry page"
 assert "return ThrowLandParentSubpage();" in source("skeeto_client_feature_menu.h")
 root_targets = re.findall(r"MenuRootAction::\w+,\s*(kMenuPage\w+|-1)", root_items)
-assert root_targets[18:26] == [
+assert root_targets[18:] == [
+    "kMenuPageCrashGuard",
     "kMenuPagePluginPlatform", "kMenuPageMacros", "kMenuPageNecolaStartup", "kMenuPageLocalListen",
     "kMenuPageCareerArchive", "kMenuPageMenuStyle", "-1", "kMenuPageHelpDebug",
 ]

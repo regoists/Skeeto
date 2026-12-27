@@ -478,6 +478,7 @@ def build(*, table_targets=None):
     default_label=re.search(r'label\s*=\s*UiText\(UiId::(RadarFilterEntry),\s*('+LITERAL+r')\)',source)
     if not default_label:raise ValueError('Radar filter default label moved; update its catalog adapter')
     actions['RadarMenuAction::OpenItemFilter']=(default_label[1],wide(default_label[2]))
+    root_titles = {}
     for table, page_names in TABLES.items():
         if table not in declarations:
             raise ValueError('Missing registered table: ' + table)
@@ -520,6 +521,11 @@ def build(*, table_targets=None):
                 try: target = number(target)
                 except ValueError: target = -1
                 if target < 0: target=action_targets.get(action,-1)
+                # A second link to a root page (e.g. Support under About) shares
+                # its catalog identity. Both rows still claim their destination.
+                if target >= 0:
+                    if table == 'kMenuRootItems': root_titles[target] = (ident, zh)
+                    elif target in root_titles: ident, zh = root_titles[target]
                 sub,row = divmod(index,9);row += 1
                 if table == 'kSoundVolumeMenuItems':
                     if index < 7: sub,row=0,index+3

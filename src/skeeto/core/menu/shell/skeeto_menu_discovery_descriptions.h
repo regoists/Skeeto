@@ -34,4 +34,5 @@ static constexpr MenuDiscoverySummary kMenuDiscoverySummaries[] = {
     {kMenuPageRoot,{UiId::FindAboutChangelog,L"打开随 Skeeto 安装的版本更新说明。"}},
     {kMenuPagePhilosophy,{UiId::FindAboutPhilosophy,L"了解玩家选择权、Skeeto 的核心价值观和社区愿景。"}},
     {kMenuPageMacros,{UiId::MacroSummary,L"绑定键鼠组合，录制动作或选择闲置换弹宏、空爆宏、速砍宏、速推宏、连跳宏、鼠标连射宏、一键吃药宏、快速近战宏。"}},
+    {kMenuPageSponsor,{UiId::FindAboutSupport,L"自愿赞助 Skeeto，支持作者持续开发。"}},
 };

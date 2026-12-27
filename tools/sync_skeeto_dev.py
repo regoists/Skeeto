@@ -35,6 +35,7 @@ PACKAGE_EXTRAS = (
     "Skeeto/Support Skeeto - 赞助 Skeeto.html",
     "Skeeto/Sponsor/wechat.png",
     "Skeeto/Sponsor/alipay.png",
+    "Skeeto/Sponsor/afdian.png",
 )
 PAYLOAD_FILES = (
     "skeeto.dll", "bin/wininet.dll", "VERSION.txt", "SKEETO_WORKSHOP.txt",

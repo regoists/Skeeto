@@ -159,6 +159,11 @@ static void MainUiDrawSlot(const MainUiLayoutSlot& b,int x,int y,int w,int h,boo
         draw = draw.replace(f"g_mainUiHomeState.{field}", f"g_mainUi{fixture}")
     source += draw
     source += function(home_view, "int MainUiSlotHeight(")
+    source += function(home_paint, "static skmain::Box MainUiSupportEntry(")
+    source += '#include "menu/pages/skeeto_support.h"\n'
+    source += "static int g_mainUiFlyAnchor=-1; static void MainUiCustomBack(){assert(false);}\n"
+    source += function(dispatch, "static void MainUiFlyoutBack(")
+    source += function(dispatch, "static bool MainUiSupportDispatch(")
     background = function(home_paint, '\t\telse if (g_mainUiPanel==1) {')
     background = background[background.index('{') + 1:background.rfind('}')]
     source += f'#include "{locate("skeeto_background.h").as_posix()}"\n'
@@ -312,6 +317,53 @@ int main(int argc,char**){
  MainUiSetTheme(3);
  g_mainUiFlyout=-1;MainUiDrawLayout(false);MainUiDrawLayout(true);assert(drawCalls>0&&registerCalls>0);
  assert(skmain::banners==1);
+ // Support is a transient control. It must yield to saved layouts and other panels.
+ assert(!MainUiActionKnown(kMainUiSupportAction));
+ for (auto size:{POINT{640,360},POINT{800,600},POINT{1280,720},POINT{2560,1440},POINT{3440,1440}}) {
+  float scale=std::min((size.x-48.f)/1040.f,(size.y-48.f)/600.f);
+  auto U=[=](int v){return int(v*scale+.5f);};
+  int ox=(size.x-U(1040))/2,oy=(size.y-U(600))/2;
+  for (bool english:{false,true}) {
+   auto dock=MainUiSupportEntry(scale,ox,oy,english);
+   assert(dock.x+dock.w==ox+U(1040) && dock.y+dock.h+2<=oy+U(34));
+   assert(dock.y>=0 && dock.h>=28 && dock.w>=112);
+  }
+ }
+ // A compact two-column scheme has a footer notice and a low server row.
+ // Both used to displace the entry into a 20px strip, even without a notice.
+ auto& server=g_mainUiAppliedLayout.slots[g_mainUiAppliedLayout.count++];
+ server=MainUiLayoutBlank();server.x=264;server.y=440;server.h=40;
+ auto* notice=MainUiLayoutFind(706);assert(notice);
+ const int savedX=notice->x;notice->x=232;
+ auto live=MainUiSupportEntry(2.32f,73,24,false);
+ assert(live.x==2124 && live.y==15 && live.w==362 && live.h==79);
+ notice->x=savedX;--g_mainUiAppliedLayout.count;
+ auto& obstacle=g_mainUiAppliedLayout.slots[g_mainUiAppliedLayout.count++];
+ obstacle=MainUiLayoutBlank();obstacle.x=884;obstacle.y=0;obstacle.w=156;
+ auto shifted=MainUiSupportEntry(1,24,24,false);
+ assert(shifted.x+shifted.w<24+884 && shifted.h==34);
+ obstacle.x=0;obstacle.w=1040;
+ auto safe=MainUiSupportEntry(1,24,24,false);assert(safe.y>=0 && safe.y+safe.h<=24);
+ --g_mainUiAppliedLayout.count;
+ assert(sksupport::Layout(2560,1440).w==2048 && sksupport::Layout(2560,1440).h==1105);
+ assert(sksupport::Layout(7680,4320).w==sksupport::kMaxWidth);
+ for(auto size:{POINT{640,480},POINT{1280,720},POINT{1920,1080},POINT{3440,1440}}) {
+  const auto p=sksupport::Layout(size.x,size.y);
+  assert(p.w<=size.x*80/100 && p.h<=size.y*78/100 && p.h==p.w*54/100);
+  assert(p.x==(size.x-p.w)/2 && p.y==(size.y-p.h)/2);
+ }
+ g_mainUiPanel=4;assert(MainUiSupportDispatch(kMainUiSupportAction)&&g_mainUiFlyout==-1);
+ g_mainUiPanel=0;g_mainUiFlyout=12;
+ assert(MainUiSupportDispatch(kMainUiSupportAction)&&g_mainUiFlyout==12);
+ g_mainUiFlyout=-1;assert(MainUiSupportDispatch(kMainUiSupportAction));
+ assert(g_mainUiFlyout==kMainUiSupportFlyout && g_mainUiFocus==13);
+ const int hits=registerCalls,paints=drawCalls;
+ MainUiDrawLayout(true);MainUiDrawLayout(false);
+ assert(registerCalls==hits && drawCalls==paints);
+ assert(MainUiSupportDispatch(208)&&g_mainUiFlyout==kMainUiSupportFlyout);
+ assert(MainUiSupportDispatch(13)&&g_mainUiFlyout==-1&&g_mainUiFocus==kMainUiSupportAction);
+ assert(MainUiSupportDispatch(kMainUiSupportAction));MainUiFlyoutBack();
+ assert(g_mainUiFlyout==-1&&g_mainUiFocus==kMainUiSupportAction);
  auto* tool=MainUiLayoutFind(208);assert(tool);const int toolY=tool->y;
  tool->y=96;MainUiDrawLayout(false);tool->y=toolY;assert(skmain::banners==1);
  auto* welcome=MainUiLayoutFind(700);assert(welcome);++welcome->x;

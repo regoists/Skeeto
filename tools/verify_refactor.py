@@ -78,6 +78,7 @@ CHECKS.update({
     "mainui-battle-events": ("test_mainui_battle_events.py",),
     "sound-volume-menu": ("test_sound_volume_menu.py",),
     "philosophy-page": ("test_philosophy_page.py",),
+    "support-postcard": ("test_support_postcard.py",),
     "feedback-dispatch": ("test_feedback_dispatch.py",),
     "feedback-sources": ("test_feedback_sources.py",),
     "cf-feedback": ("test_cf_feedback.py",),

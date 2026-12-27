@@ -31,7 +31,8 @@ struct MenuRootItem {
 static constexpr int kMenuRootItemsPerPage = kMenuItemsPerPage;
 static constexpr MenuRootItem kMenuRootItems[] = {
 	{UiId::AboutEntry, L"[1] 设计哲学与愿景", MenuRootAction::OpenPage, kMenuPagePhilosophy},
-	{UiId::FindRootSearch, L"[2] 搜索功能", MenuRootAction::OpenSearch, kMenuPageSearch},
+	{UiId::SupportAuthorEntry, L"[2] 支持作者", MenuRootAction::OpenPage, kMenuPageSponsor},
+	{UiId::FindRootSearch, L"[3] 搜索功能", MenuRootAction::OpenSearch, kMenuPageSearch},
 	{UiId::Text_bbdb9fb3, L"[1] 命中反馈", MenuRootAction::OpenPage, kMenuPageHitFeedback},
 	{UiId::Text_9882479e, L"[2] 准星设置", MenuRootAction::OpenPage, kMenuPageCrosshairHub},
 	{UiId::Text_03a08d5f, L"[4] 战斗信息可视化", MenuRootAction::OpenPage, kMenuPageCustomHudHub},
@@ -174,6 +175,7 @@ constexpr int MenuShellRootPageCount() { return MenuRootPageCount(); }
 constexpr int MenuShellStylePageCount() { return MenuStylePageCount(); }
 
 bool MenuShellRootKey(int digit);
+void MenuShellRootAdjust(int dir);
 bool MenuShellStyleKey(int digit);
 bool MenuShellStyleAdjust(int dir);
 int MenuShellRootSubForTargetPage(int targetPage);
@@ -204,6 +206,7 @@ void MenuShellRootPaint(Line line,Footer footerNav,Pager pageNav,COLORREF cTitle
 		wchar_t text[192]{};
 		wcsncpy_s(text, _countof(text), UiText(item->labelId, item->fallback), _TRUNCATE);
 		MenuRenumberItem(text, _countof(text), row + 1);
+		if (!themed && item->targetPage == kMenuPageSponsor) wcscat_s(text, L"  [+]");
 		const int y = dividerY + 10 + row * rh;
 		if (item->targetPage == kMenuPageCustomHudHub && g_optPauseSampling) {
 			swprintf_s(buf, 192, L"%s %s", text, UiText(UiId::HudPausedSuffix, L"（已暂停）"));

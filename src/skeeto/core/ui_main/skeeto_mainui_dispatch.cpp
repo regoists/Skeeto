@@ -411,9 +411,31 @@ static bool MainUiAppearanceAction(int action) {
 	return true;
 }
 
+static void MainUiFlyoutBack() {
+    if(g_mainUiFlyout==12){MainUiCustomBack();return;}
+    g_mainUiFlyout=g_mainUiFlyout==11 ? 10 : -1;
+    g_mainUiFocus=g_mainUiFlyout<0 ? g_mainUiFlyAnchor : 300;
+}
+
+static bool MainUiSupportDispatch(int action) {
+	if (g_mainUiFlyout == kMainUiSupportFlyout) {
+		if (action == 13) MainUiFlyoutBack();
+		return true;
+	}
+	if (action != kMainUiSupportAction) return false;
+	if (g_mainUiPanel == 0 && g_mainUiFlyout < 0) {
+		g_mainUiFlyAnchor = action;
+		g_mainUiFlyout = kMainUiSupportFlyout;
+		g_mainUiPressed = -1;
+		g_mainUiFocus = 13;
+	}
+	return true;
+}
+
 void MainUiDispatch(int action) {
 	if (!g_mainUiDraw || !g_mainUiInputReady.load(std::memory_order_relaxed)) return;
 	if(MainUiEditorActive()){MainUiEditorAction(action);return;}
+	if (MainUiSupportDispatch(action)) return;
  if(action>=10000&&action<50000&&MainUiFriendHitAllowed(action)){int row=(action-10000)%32;if(row==31){MainUiFriendsNext((action-10000)/32);g_mainUiPressed=-1;}else MainUiOpenNative("FriendsMatch_");return;}
 
 	if(g_mainUiFlyout==12&&!g_mainUiResolving&&MainUiCustomDispatch(action))return;
@@ -521,6 +543,7 @@ void MainUiDispatch(int action) {
 	}
 }
 bool MainUiActionAllowed(int action,bool keyboard) {
+	if (g_mainUiFlyout == kMainUiSupportFlyout) return action == 13;
  if(action>=10000&&action<50000)return !MainUiEditorActive()&&MainUiFriendHitAllowed(action);
 	if (MainUiEditorActive()) return MainUiEditorHitAllowed(action);
 	if(action==208)return true;
@@ -566,12 +589,6 @@ bool MainUiMouse(int* mx, int* my) {
 	*my = MulDiv(p.y, g_mainUiSh, rect.bottom);
 	return *mx >= 0 && *my >= 0 && *mx < g_mainUiSw && *my < g_mainUiSh;
 }
-static void MainUiFlyoutBack() {
-    if(g_mainUiFlyout==12){MainUiCustomBack();return;}
-    g_mainUiFlyout=g_mainUiFlyout==11 ? 10 : -1;
-    g_mainUiFocus=g_mainUiFlyout<0 ? g_mainUiFlyAnchor : 300;
-}
-
 void MainUiPollInputBridge() {
 	if(MainUiCaptureInput(g_mainUiInputSeed, g_mainUiHotkeySeed, g_mainUiTextRevision, MainUiSettingsChanged))return;
 	auto keys=g_mainUiKeys;
@@ -598,7 +615,7 @@ void MainUiPollInputBridge() {
         if(mouse&&(g_mainUiPressed==584||g_mainUiPressed==585))MainUiDragSlider(g_mainUiPressed,mx,true);
         if(mouse&&MainUiActionAllowed(g_mainUiPressed,false)&&MainUiCustomSlider(g_mainUiPressed))MainUiCustomSliderDrag(g_mainUiPressed,mx,true);
 		if (hit>=0 && hit==g_mainUiPressed && !MainUiSliderValue(hit) && !MainUiCustomSlider(hit) && !MainUiPlaybackSlider(hit)) action=hit;
-		else if (hit<0 && g_mainUiFlyout>=0) { g_mainUiFlyout=-1; g_mainUiFocus=g_mainUiFlyAnchor; }
+		else if (hit<0 && g_mainUiFlyout>=0 && g_mainUiFlyout!=kMainUiSupportFlyout) { g_mainUiFlyout=-1; g_mainUiFocus=g_mainUiFlyAnchor; }
 		g_mainUiPressed=-1;
 	}
 	if (keys.up.pressed || keys.down.pressed || keys.tab.pressed) {

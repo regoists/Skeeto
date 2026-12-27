@@ -30,7 +30,7 @@ constexpr Tile RowNumber(int n) { return {810+20*n,46,16,20}; }
 enum SymbolId {
     Vision=1, SearchLens, Hit, Reticle, Pulse, Globe, Layers, Layout, Script,
     Boost, Landscape, Compass, Sweep, Sidearm, Mixer, Eye, Repair, Shield,
-    Chain, Server, Trophy, BrushTip, Document, About, Plugin, KeyMacro, Generic
+    Chain, Server, Trophy, BrushTip, Document, About, Plugin, KeyMacro, SupportHeart, Generic
 };
 constexpr Tile Icon(int i) { return {610+(i-1)%14*28,74+(i-1)/14*30,24,24}; }
 

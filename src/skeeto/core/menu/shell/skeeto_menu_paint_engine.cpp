@@ -253,7 +253,8 @@ void MenuPaintEngine() {
 	SurfEnsureFont((int)(g_uiFont * g_menuScale + 0.5f));
 
 	MenuChrome chrome{};
-	if (g_uiMenuTheme && g_menuPage!=kMenuPagePhilosophy)
+	const bool postcard = g_menuPage == kMenuPageSponsor;
+	if (g_uiMenuTheme && g_menuPage!=kMenuPagePhilosophy && !postcard)
 		chrome.style=skmenuart::Acquire(g_uiMenuTheme,g_menuScale,chrome.id,g_menuFontTall);
 	bool themed=chrome.style!=nullptr;
 	const COLORREF background = themed && !g_uiBg ? chrome.style->body : UiBgRgb();
@@ -350,6 +351,13 @@ void MenuPaintEngine() {
 		if (themed) { hasFooter=true; return; }
 		const int fy = g_menuFrameDesignH - MenuFooterReserve() + 6;
 		SurfText(MenuSx(14), MenuSy(fy), cAccent, nav);
+		if (g_menuPage == kMenuPageRoot && g_menuSub != MenuShellRootSubForTargetPage(kMenuPageSponsor)) {
+			wchar_t shortcut[64]{};
+			swprintf_s(shortcut, L"[+] %s", UiText(UiId::SupportAuthor, L"支持作者"));
+			const int sx = MenuSx(MenuFrameDesignW() - 14) - SurfTextW(shortcut);
+			if (sx >= MenuSx(26) + SurfTextW(nav))
+				SurfText(sx, MenuSy(fy), RGB(255, 180, 152), shortcut);
+		}
 	};
 	// 新增多页功能必须绘制独立的红色描边翻页提示，不能只写进灰色说明。
 	// 同时参加测量预留高度；复用 epoch 字体，禁止在逐帧路径反复创建字体。
@@ -390,7 +398,7 @@ void MenuPaintEngine() {
 	// Pass 0 = measure content (no draw). Pass 1 = fill panel, draw.
 	// Width: two measure passes so wrap height tracks the widened panel.
 	// CRITICAL: never Commit after wiping contentBottom — that shrunk every page to a stub.
-	for (int pass = 0; pass < 2; ++pass) {
+	for (int pass = postcard ? 1 : 0; pass < 2; ++pass) {
 		const int measureIters = (pass == 0) ? 2 : 1;
 		for (int mi = 0; mi < measureIters; ++mi) {
 		g_menuLayoutDry = (pass == 0);
@@ -412,7 +420,7 @@ void MenuPaintEngine() {
 			// Translate the page origin together with all absolute wrap metrics.
 			g_menuOy+=chrome.inset;
 		}
-		if (pass == 1 && !themed) {
+		if (pass == 1 && !themed && !postcard) {
 			const COLORREF bg = UiBgRgb();
 			SurfColor(GetRValue(bg), GetGValue(bg), GetBValue(bg), UiBgA());
 			SurfFill(g_menuOx, g_menuOy, g_menuOx + g_menuW, g_menuOy + g_menuH);

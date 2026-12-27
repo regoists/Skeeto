@@ -13,6 +13,10 @@ struct MainUiFlyItem {
 	int quickLoadoutMapId = 0;
 };
 
+// Transient homepage control, outside the saved layout and custom flyout rows.
+inline constexpr int kMainUiSupportAction = 352;
+inline constexpr int kMainUiSupportFlyout = 15;
+
 // Transient buttons shared by the settings rail and the editor. The persisted
 // theme is the zero-based offset, never this action number.
 inline constexpr int kMainUiFirstThemeAction = 560;

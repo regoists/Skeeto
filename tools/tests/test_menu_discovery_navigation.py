@@ -76,12 +76,15 @@ static void Paint(){paintedBottom=0;auto line=[](int y,COLORREF,const wchar_t*){
  MenuDiscoveryPaint(line,noop,noop,pager,0,0,0,0,Chrome{});}
 int main(){
  // New search cancel restores original root subpage, preserving the previous query.
- g_menuSub=0;active=++nextTicket;MenuProcessKey(2);assert(g_menuPage==0&&g_menuReturnDepth==0&&searchClicks==0);active=0;
- MenuProcessKey(2);assert(active&&g_menuPage==kMenuPageSearch&&g_menuReturnDepth==1);assert(searchClicks==1);
+ constexpr int searchKey=3;
+ g_menuSub=0;active=++nextTicket;MenuProcessKey(searchKey);assert(g_menuPage==0&&g_menuReturnDepth==0&&searchClicks==0);active=0;
+ MenuProcessKey(searchKey);assert(active&&g_menuPage==kMenuPageSearch&&g_menuReturnDepth==1);assert(searchClicks==1);
  nextResult=skedit::Result::Cancelled;WorkerGate();MenuDiscoveryPump();assert(g_menuPage==0&&g_menuReturnDepth==0);g_menuParked=false;
  MenuProcessKey(1);assert(g_menuPage==kMenuPagePhilosophy&&g_menuSub==0&&!active);
  MenuProcessKey(0);assert(g_menuPage==kMenuPageRoot&&g_menuSub==0&&g_menuReturnDepth==0);
- MenuProcessKey(2);Search(L"viewmodel 镜像");assert(g_menuSearch.count>0);
+ MenuProcessKey(2);assert(g_menuPage==kMenuPageSponsor&&!active);
+ MenuProcessKey(0);assert(g_menuPage==kMenuPageRoot&&g_menuSub==0&&g_menuReturnDepth==0);
+ MenuProcessKey(searchKey);Search(L"viewmodel 镜像");assert(g_menuSearch.count>0);
  // A parked menu retains the draft and may consume an already confirmed result.
  MenuProcessKey(1);wcscpy_s(input,L"viewmodel 镜像");nextResult=skedit::Result::Accepted;
  WorkerGate();assert(g_menuSearchRequest);auto ready=nextResult;nextResult=skedit::Result::Editing;MenuDiscoveryPump();assert(g_menuSearchRequest);nextResult=ready;MenuDiscoveryPump();assert(!wcscmp(g_menuSearch.query,L"viewmodel 镜像"));g_menuParked=false;
@@ -149,9 +152,9 @@ int main(){
  const int changelog=Find(L"打开 Skeeto 更新日志");Select(changelog);assert(g_menuPage==0&&actions==0);
  MenuProcessKey(0);assert(g_menuPage==kMenuPageSearch&&g_menuVisible);
  // Query/classification snapshots share the existing return stack, even with nested searches.
- Select(changelog);g_menuSub=0;MenuProcessKey(2);Search(L"不存在的结果");assert(!g_menuSearch.count);
+ Select(changelog);g_menuSub=0;MenuProcessKey(searchKey);Search(L"不存在的结果");assert(!g_menuSearch.count);
  MenuProcessKey(0);MenuProcessKey(0);assert(g_menuPage==kMenuPageSearch&&g_menuSearch.count==savedCount&&!g_menuSearch.query[0]);
- MenuProcessKey(0);assert(g_menuPage==0);g_menuSub=0;MenuProcessKey(2);assert(active);g_menuPage=kMenuPageSearch;g_menuSub=0;
+ MenuProcessKey(0);assert(g_menuPage==0);g_menuSub=0;MenuProcessKey(searchKey);assert(active);g_menuPage=kMenuPageSearch;g_menuSub=0;
  g_menuSearch.Search(L"");++g_menuDiscoveryRevision;
  Paint();Paint(); // warm layout + text cache
  int measured=measurements;
@@ -160,7 +163,7 @@ int main(){
  g_menuClientCh=720;g_menuScale=2;Paint();
  assert(paintedBottom+MenuFooterReserve()+MenuDesignLineH()+10<=(g_menuClientCh-2*kMenuMargin)/g_menuScale);
  g_menuClientCh=1080;g_menuScale=1;g_uiFont=18;Paint();
- MenuProcessKey(0);g_menuSub=0;MenuProcessKey(2);assert(active);g_menuVisible=false;MenuDiscoveryPump();assert(!active&&!g_menuSearchRequest);
+ MenuProcessKey(0);g_menuSub=0;MenuProcessKey(searchKey);assert(active);g_menuVisible=false;MenuDiscoveryPump();assert(!active&&!g_menuSearchRequest);
  // Back from a search result restores the query and the result page, even after the
  // target turned a subpage and the live query changed.
  g_menuClientCh=1080;g_menuScale=1;g_menuVisible=false;g_menuParked=false;g_menuIgnoreOpenUntil=0;MenuReturnReset();

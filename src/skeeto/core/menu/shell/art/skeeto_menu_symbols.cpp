@@ -30,6 +30,7 @@ void Monogram(Gdiplus::Graphics& g,const Theme& theme) {
 int SymbolIndex(int targetPage) {
     switch (targetPage) {
     case kMenuPagePhilosophy:       return Vision;
+    case kMenuPageSponsor:          return SupportHeart;
     case kMenuPageSearch:           return SearchLens;
     case kMenuPageHitFeedback:      return Hit;
     case kMenuPageCrosshairHub:     return Reticle;
@@ -74,6 +75,16 @@ void Symbol(Gdiplus::Graphics& g,int index) {
     auto dot=[&](int x,int y,int d){g.FillEllipse(&ink,x,y,d,d);};
     auto bar=[&](int x,int y,int w,int h){g.FillRectangle(&ink,x,y,w,h);};
     switch (index) {
+    case SupportHeart: {
+        GraphicsPath heart;
+        heart.AddBezier(12,22,9,19,1,14,1,8);
+        heart.AddBezier(1,8,1,2,8,0,12,6);
+        heart.AddBezier(12,6,16,0,23,2,23,8);
+        heart.AddBezier(23,8,23,14,15,19,12,22);
+        heart.CloseFigure();
+        g.FillPath(&ink,&heart);
+        break;
+    }
     case Vision:
         solid({{10,1},{13,10},{21,13},{13,16},{10,23},{7,16},{1,13},{7,10}});
         solid({{19,1},{20,4},{23,5},{20,6},{19,9},{18,6},{15,5},{18,4}});

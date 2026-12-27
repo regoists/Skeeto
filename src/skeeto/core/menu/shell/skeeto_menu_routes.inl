@@ -2,7 +2,7 @@
 // movement, preview and menu-paint switches, and read by tools/generate_menu_discovery.py.
 // Fields: page, (row tables for search), key, adjust, page count, movement, layout preview, menu paint, paint.
 // File order is the search catalog order, so keep related pages together.
-SKEETO_MENU_ROUTE(kMenuPageRoot, (kMenuRootItems), MenuShellRootKey, MenuIgnoreInput, MenuShellRootPageCount(), nullptr, false, false,
+SKEETO_MENU_ROUTE(kMenuPageRoot, (kMenuRootItems), MenuShellRootKey, MenuShellRootAdjust, MenuShellRootPageCount(), nullptr, false, false,
 	MenuShellRootPaint(line, footerNav, pageNav, cTitle, cText, themed))
 SKEETO_MENU_ROUTE(kMenuPageNavigation, (kNavCategoryItems), NavigationMenuKey, NavMenuAdjust, MenuPageCountForItems(NavCategoryItemCount()), nullptr, false, false,
 	NavigationMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col))
@@ -394,5 +394,7 @@ SKEETO_MENU_ROUTE(kMenuPageBf6Parts, (kHudSuiteParts), CustomHudHubMenuKey, Menu
 	HudSuiteMenuPaint(line, rule, footerNav, cTitle, cText, cMuted, onoff, col))
 SKEETO_MENU_ROUTE(kMenuPagePhilosophy, (), PhilosophyMenuKey, MenuIgnoreInput, 1, nullptr, false, false,
 	PhilosophyPaint(cText); footerNav())
+SKEETO_MENU_ROUTE(kMenuPageSponsor, (), SponsorMenuKey, MenuIgnoreInput, 1, nullptr, false, false,
+	SponsorMenuPaint())
 SKEETO_MENU_ROUTE(kMenuPageMacros, (kMacroMenuItems), MacroMenuKey, MenuIgnoreInput, MenuRowPages(kMacroMenuItems), nullptr, false, false,
 	MacroMenuPaint(line, rule, footerNav, cTitle, cText, cHint))

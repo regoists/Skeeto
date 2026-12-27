@@ -585,6 +585,47 @@ static void CheckInfectedCounts() {
 		opened, common.c_str(), selected, scale.c_str(), returned && back);
 }
 
+static void CheckSupportPage() {
+	Fresh(kMenuPageRoot, 0);
+	const Lines before = Snapshot();
+	auto shortcut = [](int key, int sub) {
+		MenuNavigate(kMenuPageRoot, sub);
+		Tap(VK_OEM_MINUS, false);
+		if (g_menuPage != kMenuPageRoot) return false;
+		Tap(key, false);
+		if (g_menuPage != kMenuPageSponsor) return false;
+		Tap('1', false);
+		Tap(VK_ADD, false);
+		if (g_menuPage != kMenuPageSponsor) return false;
+		Tap('0', false);
+		return g_menuPage == kMenuPageRoot && g_menuSub == sub && !MenuReturnDepth();
+	};
+	const int last = MenuPageSubCount(kMenuPageRoot) - 1;
+	const bool home = shortcut('2', 0) && shortcut(VK_NUMPAD2, 0)
+		&& shortcut(VK_OEM_PLUS, 0) && shortcut(VK_ADD, last);
+	MenuNavigate(kMenuPageRoot, last);
+	Tap('9', false);
+	Tap(VK_ADD, false);
+	const bool scoped = g_menuPage == kMenuPageHelpDebug;
+	Tap('5', false);
+	const bool about = g_menuPage == kMenuPageSponsor;
+	Tap(VK_NUMPAD0, false);
+	const bool back = g_menuPage == kMenuPageHelpDebug;
+	auto search = [](const wchar_t* query) {
+		if (!OpenSearchTarget(query, kMenuPageSponsor, 0, 0)) return false;
+		MenuProcessKey(0);
+		return g_menuPage == kMenuPageSearch && !wcscmp(MenuDiscoveryResults().index.query, query);
+	};
+	const bool found = search(L"支持作者") && search(L"赞助 Skeeto") && search(L"Support Skeeto");
+	MenuNavigate(kMenuPageRoot);
+	Tap(VK_ADD, false);
+	Tap(VK_ESCAPE, false);
+	const bool close = !g_menuVisible && !MenuReturnDepth();
+	const bool passive = !s_saves && !DeferredSettingsSavePending() && Snapshot() == before;
+	printf("{\"op\":\"support\",\"home\":%d,\"scope\":%d,\"about\":%d,\"back\":%d,\"search\":%d,\"close\":%d,\"passive\":%d}\n",
+		home, scoped, about, back, found, close, passive);
+}
+
 static void Remediate() {
 	g_engine = reinterpret_cast<decltype(g_engine)>(1);
 	g_paintTid = GetCurrentThreadId();
@@ -871,6 +912,7 @@ static void Remediate() {
 		stylePaint, stylePreview, styleParked, styleClosed);
 	CheckPanelMove();
 	CheckInfectedCounts();
+	CheckSupportPage();
 }
 
 int main(int argc, char** argv) {

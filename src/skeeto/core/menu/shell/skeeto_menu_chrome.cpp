@@ -186,7 +186,7 @@ void MenuChrome::Home(int y,int key,int target,const wchar_t* label,COLORREF ink
     }
     Key(*this,key,MenuSx(22),cy,Px(26),find?style->secondary:style->soft,false);
     const int side=Px(24);
-    Stamp(id,Icon(SymbolIndex(target)),MenuSx(72),cy-side/2,side,side,color);
+    Stamp(id,Icon(SymbolIndex(target)),MenuSx(72),cy-side/2,side,side,target==kMenuPageSponsor?coral:color);
     SurfText(MenuSx(style->labelStart),y,find&&ink==text?style->secondary:ink,label);
     Stamp(id,next,g_menuOx+g_menuW-Px(44),cy-Px(10),Px(20),Px(20),find?style->secondary:style->soft);
 }
@@ -293,4 +293,24 @@ void MenuChrome::Footer(int page,int sub,int pages) const {
     const int num=tip-Px(18)-SurfTextWFont(smallFont,position);
     if (num>closeEnd+Px(8))
         SurfTextAt(smallFont,num,ty,style->ink,position);
+    if (page!=kMenuPageRoot) return;
+
+    // A quiet shortcut in the remaining gap. Never displace navigation.
+    const int start=closeEnd+Px(12);
+    const int end=(num>closeEnd+Px(8)?num:tip)-Px(12);
+    const int heart=std::max(13,Px(18)), key=kh*7/6, pad=Px(6);
+    const int marks=key+pad+heart;
+    if (end-start<marks) return;
+    // Page one already names the action next to the matching heart.
+    const auto label=sub?UiText(UiId::SupportAuthor,L"支持作者"):nullptr;
+    const int full=label?marks+pad+SurfTextWFont(smallFont,label):marks;
+    const int width=full<=end-start?full:marks;
+    const int x=std::clamp(g_menuOx+(g_menuW-width)/2,start,end-width);
+    constexpr COLORREF peach=RGB(255,203,176);
+    Stamp(id,footerCap,x,cy-kh/2,key,kh,peach);
+    const int d=std::max(3,Px(5)), t=std::max(1,Px(2));
+    Fill(x+key/2-d,cy-t/2,d*2+1,t,peach,255);
+    Fill(x+key/2-t/2,cy-d,t,d*2+1,peach,255);
+    Stamp(id,Icon(SupportHeart),x+key+pad,cy-heart/2,heart,heart,coral);
+    if (label && width==full) SurfTextAt(smallFont,x+marks+pad,ty,peach,label);
 }

@@ -1,9 +1,9 @@
 ﻿Skeeto 指令速查 / Console reference
 ====================================
 
-按 [ 打开 Skeeto 菜单。想查某个功能，可在菜单首页按 2 搜索，或在此文件中按 Ctrl+F 查找命令。
+按 [ 打开 Skeeto 菜单。想查某个功能，可在菜单首页按 3 搜索，或在此文件中按 Ctrl+F 查找命令。
 在游戏控制台输入命令。方括号内是可选参数，尖括号内替换为实际值，竖线表示任选其一。不要照抄括号或竖线。
-Press [ for the Skeeto menu, then 2 on its first page to search. In this file, use Ctrl+F to find a command.
+Press [ for the Skeeto menu, then 3 on its first page to search. In this file, use Ctrl+F to find a command.
 Enter commands in the game console. [ ] marks optional arguments, < > marks a value to supply, and | separates alternatives. Omit those symbols.
 
 按键绑定会替换该键原来的操作。先用 bind F6 查询绑定，再选择空闲键。示例如下。

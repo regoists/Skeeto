@@ -9,18 +9,20 @@
 #endif
 #include <Windows.h>
 
-enum class HelpDebugMenuAction : unsigned char { ToggleDebugLog, OpenDisclaimer, OpenDeveloperUrl, OpenOpenSourceUrl, OpenSponsorUrl };
-struct HelpDebugMenuItem { HelpDebugMenuAction action; };
+enum class HelpDebugMenuAction : unsigned char { ToggleDebugLog, OpenDisclaimer, OpenDeveloperUrl, OpenOpenSourceUrl, OpenSponsor };
+struct HelpDebugMenuItem { HelpDebugMenuAction action; int targetPage; };
 static constexpr HelpDebugMenuItem kHelpDebugMenuItems[] = {
-	{HelpDebugMenuAction::ToggleDebugLog}, {HelpDebugMenuAction::OpenDisclaimer},
-	{HelpDebugMenuAction::OpenDeveloperUrl}, {HelpDebugMenuAction::OpenOpenSourceUrl},
-	{HelpDebugMenuAction::OpenSponsorUrl},
+	{HelpDebugMenuAction::ToggleDebugLog, -1}, {HelpDebugMenuAction::OpenDisclaimer, -1},
+	{HelpDebugMenuAction::OpenDeveloperUrl, -1}, {HelpDebugMenuAction::OpenOpenSourceUrl, -1},
+	{HelpDebugMenuAction::OpenSponsor, kMenuPageSponsor},
 };
 
 
 
 bool HelpDebugMenuKey(int digit);
 bool DisclaimerMenuKey(int digit);
+bool SponsorMenuKey(int digit);
+void SponsorMenuPaint();
 
 template <class Line, class Rule, class Footer>
 void DisclaimerMenuPaint(Line line, Rule rule, Footer footerNav,
@@ -71,8 +73,8 @@ for (int i = MenuRowBegin(kHelpDebugMenuItems, g_menuSub); i < MenuRowEnd(kHelpD
 	case HelpDebugMenuAction::OpenOpenSourceUrl:
 		wcsncpy_s(buf, _countof(buf), UiText(UiId::SkeetoOpenSourceEntry, L"[4] skeeto开源仓库"), _TRUNCATE);
 		break;
-	case HelpDebugMenuAction::OpenSponsorUrl:
-		wcsncpy_s(buf, _countof(buf), UiText(UiId::SkeetoSponsorEntry, L"[5] 赞助 Skeeto"), _TRUNCATE);
+	case HelpDebugMenuAction::OpenSponsor:
+		wcsncpy_s(buf, _countof(buf), UiText(UiId::SkeetoSponsorEntry, L"[5] 赞助 Skeeto 【进入说明】"), _TRUNCATE);
 		break;
 	default:
 		buf[0] = L'\0';

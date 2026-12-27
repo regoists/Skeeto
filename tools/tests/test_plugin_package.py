@@ -35,6 +35,7 @@ def main():
         page.as_posix(),
         'Skeeto/Sponsor/wechat.png',
         'Skeeto/Sponsor/alipay.png',
+        'Skeeto/Sponsor/afdian.png',
     }
     assert sponsor_files.isdisjoint(engine_paths), 'Sponsor files must not become game files'
     sponsor_page = (preview/page).read_text(encoding='utf-8')
