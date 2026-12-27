@@ -103,7 +103,7 @@ class DiscoveryCatalog(unittest.TestCase):
             "NavEdit": {(85, 1, 4)},
             "NavReload": {(86, 0, 4)},
             "NavWorldEdit": {(86, 0, 7)},
-            "RadarHomeChanges": {(0, 2, 5)},
+            "RadarHomeChanges": {(0, 2, 7)},
             "AboutEntry": {(197, 0, 0)},
             "HudSuites": {(175, 0, 0)},
             "HudSuiteSelfOnly": {(page, 0, 3) for page, _ in suites.values()},
@@ -127,6 +127,10 @@ class DiscoveryCatalog(unittest.TestCase):
             "MenuPanelMove": {(4, 0, 3)},
             "SiPresenceToggleCommon": {(50, 0, 3)},
             "PluginPlatformEntry": {(134, 0, 0)},
+            "MacroEntry": {(215, 0, 0)},
+            "MacroMaster": {(215, 0, 1)},
+            "MacroEditor": {(215, 0, 2)},
+            "MacroStop": {(215, 0, 3)},
         }.items():
             self.assertEqual({(r['page'], r['sub'], r['row']) for r in by_id[ident]}, expected, ident)
         pages = set(menu_page_ids().values())

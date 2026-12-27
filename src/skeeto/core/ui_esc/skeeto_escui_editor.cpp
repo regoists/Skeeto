@@ -1,4 +1,5 @@
 #include "ui_esc/skeeto_escui_editor.h"
+#include "macro/skeeto_macro.h"
 #include "ui_esc/skeeto_escui_controls.h"
 #include "ui_esc/skeeto_esc_skin.h"
 #include "ui_esc/skeeto_esc_type.h"
@@ -289,8 +290,9 @@ void EscUiBeforePaint(int mode) {
             }
         }
     }
-    if(!g_optEscMenuUi&&!g_escUiHome&&!g_escUiHomeTable){g_escUiOpen=false;g_escUiGate="disabled";return;}
-    const bool allowed=g_engine&&EscUiContext(g_optEscMenuUi,g_run.load(std::memory_order_relaxed),SkeetoFeaturesOn(),
+    const bool wantsHome=g_optEscMenuUi||skmacro::EditorWanted();
+    if(!wantsHome&&!g_escUiHome&&!g_escUiHomeTable){g_escUiOpen=false;g_escUiGate="disabled";return;}
+    const bool allowed=g_engine&&EscUiContext(wantsHome,g_run.load(std::memory_order_relaxed),SkeetoFeaturesOn(),
         EngConnected(),EngInGame(),EngDrawingLoading());
     if(!allowed){
         EscUiExtrasClose();
@@ -298,6 +300,7 @@ void EscUiBeforePaint(int mode) {
         EscUiRestore();
         g_escUiOpen=false;g_escUiRoute=EscUiRoute::Custom;g_escUiSearchAt=0;g_escUiGate="disabled-or-outside-game";return;
     }
+    if(skmacro::EditorWanted()&&g_escUiRoute==EscUiRoute::Native)g_escUiRoute=EscUiRoute::Custom;
     if(g_escUiRoute!=EscUiRoute::Native&&!g_escUiFault&&!g_hvPanelFaulted&&!g_escUiOwned){
         if(!HudVguiReady()||!EscUiNativeAcquire()){
             g_escUiFault=true;EscUiRestore();g_escUiGate="native-bridge-unavailable";return;
@@ -348,6 +351,7 @@ void EscUiBeforePaint(int mode) {
     // closing/reopening ESC or an explicit home/edit request returns ownership.
     if(steamChord)g_escUiRoute=EscUiRoute::Suspended;
     if(!foreground||console||g_escUiRoute==EscUiRoute::Suspended||(g_menuVisible&&!g_menuParked)){
+        skmacro::SuspendEditorInput();
         EscUiSuspendInput();g_escUiGate="interaction-suspended";return;
     }
     if(!SurfGetScreenSize(&g_escUiWidth,&g_escUiHeight)||g_escUiWidth<640||g_escUiHeight<360){
@@ -643,8 +647,9 @@ void EscUiAfterPaint(int mode){
     if(!g_escUiDraw||!(mode&kPaintUiPanels))return;
     // Native RunFrame/OnOpen can change windows inside the original Paint.
     // Decide ownership at the final consumer, immediately before input/drawing.
-    if(!EscUiNativeHomeReady()){EscUiSuspendInput();return;}
+    if(!EscUiNativeHomeReady()){skmacro::SuspendEditorInput();EscUiSuspendInput();return;}
     SurfDrawingLease drawing;if(!drawing.ready)return;
+    if(skmacro::EditorWanted()){skmacro::DrawEditor(g_escUiWidth,g_escUiHeight);return;}
     auto& l=g_escUiEditing?g_escUiDraft:g_escUiLayout;
     const int theme=g_escUiEditing&&g_escUiDraftTheme>=0?g_escUiDraftTheme:EscUiTheme();
     EscUiFrame frame(l,g_escUiEditing,theme,g_escUiWidth,g_escUiHeight);

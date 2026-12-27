@@ -1,6 +1,7 @@
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "hud/shared/skeeto_hud_finish.h"
 #include "clientux/system/skeeto_tongue_cut.h"
+#include "clientux/combat/skeeto_tongue_watch.h"
 #include "clientux/system/skeeto_tongue_cut_externs.h"
 #include "settings/skeeto_settings_registry.h"
 #include "bus/skeeto_proxy_bridge.h"
@@ -56,14 +57,13 @@ static constexpr float kTongueCutFarSpeed = 1000.f;
 static constexpr float kTongueCutMediumEta = 0.300f;
 static constexpr float kTongueCutPrepEstimate = 1.0f; // 中/远档发射前倒计时条的估算，发射后改实算
 static constexpr float kTongueCutTrialTimeout = 4.0f;
-static constexpr DWORD kTongueCutScanMs = 250;
 static constexpr DWORD kTongueCutResultMs = 800;
 static constexpr DWORD kTongueCutPulledMs = 500;
 static constexpr DWORD kTongueCutEngageMs = 4000;
 // CTongue::m_tongueState：server.dll 状态表 0x107b0ea0 起依次为
 // IN_MOUTH / MISFIRE / EXTENDING / ATTACHED_TO_TARGET / DROPPING_TO_GROUND（0..4）。
 static constexpr int kTongueStateInMouth = 0;
-static constexpr int kTongueStateExtending = 2;
+static constexpr int kTongueStateExtending = tongue_watch::Extending;
 static constexpr int kTongueStateAttached = 3;
 static constexpr DWORD kTongueCutFlowMs = 3000;     // 吐舌时距本次计时开始/提示不超过此值才算“本轮”
 static constexpr float kTongueCutAimGraceSec = 0.3f; // 吐舌前 0.3s 内瞄着自己也算以自己为目标
@@ -119,7 +119,7 @@ struct TongueCutSmoker {
 
 static TongueCutSmoker g_tcSmokers[kTongueCutMaxSmokers];
 static int g_tcSmokerCount = 0;
-static DWORD g_tcScanAt = 0;
+static unsigned g_tcRosterRevision = 0;
 static int g_tcWeaponHandle = 0;
 static int g_tcWeaponModel = 0;
 static int g_tcProfile = -1;
@@ -175,9 +175,10 @@ void TongueCutHudDropResult() {
 }
 
 void TongueCutHudClear() {
+	tongue_watch::Reset();
 	memset(g_tcSmokers, 0, sizeof(g_tcSmokers));
 	g_tcSmokerCount = 0;
-	g_tcScanAt = 0;
+	g_tcRosterRevision = 0;
 	g_tcWeaponHandle = 0;
 	g_tcWeaponModel = 0;
 	g_tcProfile = -1;
@@ -207,7 +208,7 @@ static void TongueCutDropSmokers() {
 	if (!g_tcSmokerCount) return;
 	memset(g_tcSmokers, 0, sizeof(g_tcSmokers));
 	g_tcSmokerCount = 0;
-	g_tcScanAt = 0;
+	g_tcRosterRevision = 0;
 }
 
 static bool TongueCutEngaged(DWORD now) {
@@ -310,22 +311,6 @@ static int TongueCutLocalProfile(void* me) {
 	return g_tcProfile;
 }
 
-// 倒地 / 被任何特感控住（含已被舌头拉住）都不再计时。
-static bool TongueCutLocalControlled(const uint8_t* mb) {
-	if (g_offIsIncapacitated >= 0 && g_offIsIncapacitated <= 0x4000) {
-		const uint8_t* p = mb + g_offIsIncapacitated;
-		if (PtrCommitted(p) && *p) return true;
-	}
-	const int offs[5] = { g_offTongueOwner, g_offPounceAttacker, g_offJockeyAttacker,
-		g_offCarryAttacker, g_offPummelAttacker };
-	for (int i = 0; i < 5; ++i) {
-		if (offs[i] < 0 || offs[i] > 0x4000) continue;
-		const int* h = (const int*)(mb + offs[i]);
-		if (PtrCommitted(h) && EntIndexFromHandle(*h) > 0) return true;
-	}
-	return false;
-}
-
 // 被拉：本地 m_tongueOwner 持续有效 500ms 且期间没收到自己砍断的事件。
 static void TongueCutTrackPulled(const uint8_t* mb, DWORD now) {
 	if (g_offTongueOwner < 0 || g_offTongueOwner > 0x4000) return;
@@ -384,18 +369,14 @@ void TongueCutHudOnGrab(void* ev) {
 }
 
 static void TongueCutRefreshSmokers(DWORD now) {
-	if (g_tcScanAt && (DWORD)(now - g_tcScanAt) < kTongueCutScanMs) return;
-	g_tcScanAt = now ? now : 1;
-	TongueCutSmoker next[kTongueCutMaxSmokers];
-	memset(next, 0, sizeof(next));
+	const auto& roster = tongue_watch::Candidates(now);
+	if (g_tcRosterRevision == roster.revision) return;
+	g_tcRosterRevision = roster.revision;
+	TongueCutSmoker next[kTongueCutMaxSmokers]{};
 	int n = 0;
-	for (int i = 1; i <= 32 && n < kTongueCutMaxSmokers; ++i) {
-		void* e = EntGet(i);
-		if (!SilentSiPlayerSpanReadable(e)) continue;
-		const uint8_t* b = (const uint8_t*)e;
-		if (*(const int*)(b + g_offTeam) != 3 || *(b + g_offLifeState) != 0
-			|| *(const int*)(b + g_offZombieClass) != 1 || *(b + g_offIsGhost) != 0)
-			continue;
+	for (; n < roster.count && n < kTongueCutMaxSmokers; ++n) {
+		const int i = roster.entries[n].slot;
+		void* e = roster.entries[n].identity;
 		const TongueCutSmoker* keep = nullptr;
 		for (int k = 0; k < g_tcSmokerCount; ++k) {
 			if (g_tcSmokers[k].ent == i && g_tcSmokers[k].entPtr == e) {
@@ -414,7 +395,6 @@ static void TongueCutRefreshSmokers(DWORD now) {
 			next[n].cueCt = -1.f;
 			if (TongueCutLogAllow()) Log("[TongueCut]: track smoker ent=%d", i);
 		}
-		++n;
 	}
 	memcpy(g_tcSmokers, next, sizeof(next));
 	g_tcSmokerCount = n;
@@ -636,7 +616,7 @@ static void TongueCutStepSmoker(TongueCutSmoker& s, int local, const float* eye,
 	// 舌头发射
 	if (state != s.lastState && TongueCutLogAllow())
 		Log("[TongueCut]: state ent=%d %d->%d dist=%.0f ct=%.3f me=%d", s.ent, s.lastState, state, dist, ct, targetsMe ? 1 : 0);
-	if (state == 2 && s.lastState != 2) {
+	if (state == kTongueStateExtending && s.lastState != kTongueStateExtending) {
 		if (s.trial && s.branch == kTongueCutBranchClose)
 			TongueCutFire(s, "close-launch", ct, now); // 近距兜底：发射了还没到点，立刻提示
 		const bool aimedMe = targetsMe || (s.meSeen && ct - s.lastMeCt >= 0.f && ct - s.lastMeCt <= kTongueCutAimGraceSec);
@@ -742,7 +722,7 @@ static void TongueCutHudTick(DWORD now) {
 	}
 	g_tcDirty = true;
 	TongueCutTrackPulled(mb, now);
-	if (TongueCutLocalControlled(mb)) {
+	if (tongue_watch::Controlled(mb)) {
 		TongueCutDropSmokers();
 		return;
 	}

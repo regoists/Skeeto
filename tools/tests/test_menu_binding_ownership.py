@@ -17,6 +17,10 @@ static int g_menuPage=0, forwarded=0,lastCode=-1,lastEvent=-1;
 static constexpr int kMenuPagePluginPage=135,kMenuPageFeedbackPicker=136;
 static std::atomic<DWORD> g_menuBracketPendingAt{0};
 static std::atomic_bool g_cfBoostArmed{false},g_cfBoostRequest{false};
+namespace skmacro {
+    static bool capture=false;
+    bool KeyEvent(int key,int){return capture && key==110;}
+}
 namespace skeeto_nav {
 static bool edit=false,world=false,radar=false;
 bool Editing(){return edit;}
@@ -104,6 +108,13 @@ int main(){
  Expect(53,0,true);
  Expect(-1,0,false);
  Expect(92,1,false);
+
+ skmacro::capture=true;
+ Expect(110,1,true,"+attack");
+ Expect(110,0,true,"+attack");
+ Expect(111,1,false);
+ skmacro::capture=false;
+ Expect(110,1,false,"+attack");
 
  g_cfBoostArmed=true;
  Expect(16,1,false);

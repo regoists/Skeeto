@@ -7,6 +7,7 @@
 #include "view/skeeto_freecam_fpb.h"
 #include "view/skeeto_tps_aim.h"
 #include "ui_esc/skeeto_escui_editor.h"
+#include "macro/skeeto_macro.h"
 #include "nativeui/skeeto_nativeui_commands.h"
 #include "tab/skeeto_tab_input.h"
 #include "hud/satellite/skeeto_memory_hud.h"
@@ -114,6 +115,7 @@ void RegisterSkeetoMenuCommand() {
 		"Hold primary attack for semi-auto weapons: 0|1|status; no argument reports status");
 	RegisterEngineCommand("skeeto_mainmenu_native",(void*)&SkCmd_MainMenuNative,"Show stock main menu; bind/unbind supported");
 	RegisterEngineCommand("skeeto_escmenu",(void*)&SkCmd_EscMenuUi,"Custom in-game ESC menu: 0|1|home|native|edit|status");
+	skmacro::RegisterCommands();
     RegisterEngineCommand("skeeto_escmenu_native",(void*)&SkCmd_EscMenuNative,"Open native ESC menu; bindable");
     RegisterEngineCommand("skeeto_escmenu_home",(void*)&SkCmd_EscMenuHome,"Open Skeeto ESC menu; bindable");
     RegisterEngineCommand("skeeto_escmenu_edit",(void*)&SkCmd_EscMenuEdit,"Open ESC layout editor; bindable");

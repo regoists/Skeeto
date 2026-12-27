@@ -1,5 +1,7 @@
 #include "hud/ammo/skeeto_weapon_capacity.h"
+#include "macro/skeeto_macro.h"
 #include "clientux/system/skeeto_netvars.h"
+#include "clientux/combat/skeeto_tongue_dodge.h"
 #include "view/skeeto_scene_view.h"
 // Single writer storage for client RecvProp offsets (resolved in SkeetoResolveNetvars).
 int g_offFlags = -1;
@@ -162,6 +164,7 @@ void SkeetoResolveNetvars() {
 		}
 		ThrowNoticeOnClientClass(cc);
 		WeaponCapacityOnClass(cc);
+		skmacro::ResolveClass(cc);
 		if (!strcmp(cc->name, "CTerrorPlayer")) SceneViewResolve(FindOffset(cc->table,"m_vecPunchAngle"));
 		if (g_offThrowTime < 0 && (!strcmp(cc->name, "CMolotov")
 			|| !strcmp(cc->name, "CPipeBomb") || !strcmp(cc->name, "CVomitJar"))) {
@@ -389,12 +392,13 @@ void SkeetoResolveNetvars() {
 		}
 		if (!strcmp(cc->name, "CLunge") && g_offIsLunging < 0)
 			g_offIsLunging = FindOffset(cc->table, "m_isLunging");
-		// 砍舌提示 HUD：CTongue（DT_AbilityTongue）三属性；m_potentialTarget 是表顶层 EHANDLE，不在 local 子表。
+		// The trainer anticipates a possible lock. Dodge requires the actual in-flight target.
 		if (g_offTonguePotentialTarget < 0 && (!strcmp(cc->name, "CTongue")
 			|| (cc->table->name && !strcmp(cc->table->name, "DT_AbilityTongue")))) {
 			g_offTonguePotentialTarget = FindOffset(cc->table, "m_potentialTarget");
 			g_offTongueStateNv = FindOffset(cc->table, "m_tongueState");
 			g_offTongueTipPos = FindOffset(cc->table, "m_tipPosition");
+			TongueDodgeResolve(FindOffset(cc->table, "m_currentTipTarget"));
 		}
 		if (!strcmp(cc->name, "CPredictedViewModel") || !strcmp(cc->name, "CBaseViewModel")
 			|| !strcmp(cc->name, "CTerrorViewModel") || !strcmp(cc->name, "CBaseAnimating")) {

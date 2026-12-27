@@ -48,13 +48,14 @@ static constexpr MenuRootItem kMenuRootItems[] = {
 	{UiId::RadarHomeClient, L"[3] 战斗增强与视听优化", MenuRootAction::OpenPage, kMenuPageCombatVisual},
 	{UiId::RadarHomeConvenience, L"[4] 缺陷修复与功能便利", MenuRootAction::OpenPage, kMenuPageClientConvenience},
 	{UiId::RadarHomeCrash, L"[5] 防闪退功能集成", MenuRootAction::OpenPage, kMenuPageCrashGuard},
-	{UiId::NecolaStartupEntry, L"[6] Necola 启动联动", MenuRootAction::OpenPage, kMenuPageNecolaStartup},
-	{UiId::RadarHomeLocal, L"[6] 本地服体验优化", MenuRootAction::OpenPage, kMenuPageLocalListen},
-	{UiId::RadarHomeCareer, L"[7] L4D2生涯档案", MenuRootAction::OpenCareerArchive, kMenuPageCareerArchive},
-	{UiId::RadarHomeStyle, L"[8] 菜单样式", MenuRootAction::OpenPage, kMenuPageMenuStyle},
-	{UiId::RadarHomeChanges, L"[9] 打开 Skeeto 更新日志", MenuRootAction::OpenChangelog, -1},
-	{UiId::RadarHomeHelp, L"[1] 关于 Skeeto", MenuRootAction::OpenPage, kMenuPageHelpDebug},
-	{UiId::PluginPlatformEntry,L"[5] Skeeto插件平台",MenuRootAction::OpenPage,kMenuPagePluginPlatform},
+	{UiId::PluginPlatformEntry, L"[1] Skeeto插件平台", MenuRootAction::OpenPage, kMenuPagePluginPlatform},
+	{UiId::MacroEntry, L"[2] 智能按键宏", MenuRootAction::OpenPage, kMenuPageMacros},
+	{UiId::NecolaStartupEntry, L"[3] Necola 启动联动", MenuRootAction::OpenPage, kMenuPageNecolaStartup},
+	{UiId::RadarHomeLocal, L"[4] 本地服体验优化", MenuRootAction::OpenPage, kMenuPageLocalListen},
+	{UiId::RadarHomeCareer, L"[5] L4D2生涯档案", MenuRootAction::OpenCareerArchive, kMenuPageCareerArchive},
+	{UiId::RadarHomeStyle, L"[6] 菜单样式", MenuRootAction::OpenPage, kMenuPageMenuStyle},
+	{UiId::RadarHomeChanges, L"[7] 打开 Skeeto 更新日志", MenuRootAction::OpenChangelog, -1},
+	{UiId::RadarHomeHelp, L"[8] 关于 Skeeto", MenuRootAction::OpenPage, kMenuPageHelpDebug},
 };
 static constexpr int MenuRootItemCount() {
 	return static_cast<int>(sizeof(kMenuRootItems) / sizeof(kMenuRootItems[0]));

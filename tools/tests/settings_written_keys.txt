@@ -209,6 +209,7 @@ client_throw_land_on_attack
 client_throw_land_style
 client_throwable_volume
 client_tongue_cut_hud
+client_tongue_dodge
 client_ui_volume
 client_vehicle_volume
 client_weapon_handling_volume

@@ -19,6 +19,10 @@ struct PlayerInfo;
 // never use a replacement-event or name cache as ownership evidence.
 // Event callers pass false to keep resource discovery on Paint.
 int TabPrIdleOwner(int botEnt, int botUserId, PlayerInfo* ownerInfo = nullptr, bool allowResourceScan = true);
+// Paint: preflight before requesting idle, then check the current spectator
+// and the replacement bot (or the observed bot when no event is available).
+bool TabPrCanCheckIdleOwner();
+bool TabPrOwnIdleBot(void* spectator, int playerUid, int botUid = 0);
 // The resource is borrowed for the current call and never retained by callers.
 void* TabPrFindResource();
 bool TabPrHasField(TabPrField field);

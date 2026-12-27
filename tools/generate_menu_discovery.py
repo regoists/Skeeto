@@ -92,6 +92,7 @@ ROOT_GROUPS = {
     "kMenuPageNecolaStartup": "System", "kMenuPageLocalListen": "Local",
     "kMenuPageCareerArchive": "Hud", "kMenuPageMenuStyle": "Interface",
     "kMenuPageHelpDebug": "System", "kMenuPagePluginPlatform": "System",
+    "kMenuPageMacros": "Combat",
 }
 
 

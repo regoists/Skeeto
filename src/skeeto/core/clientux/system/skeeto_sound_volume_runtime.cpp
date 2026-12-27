@@ -1,4 +1,5 @@
 #include "clientux/system/skeeto_sound_volume_runtime.h"
+#include "macro/skeeto_macro.h"
 #include "ui_main/skeeto_mainui_background.h"
 #include "settings/skeeto_settings_save_schedule.h"
 #include "clientux/system/skeeto_sound_volume_bus_externs.h"
@@ -762,6 +763,7 @@ static bool MenuOwnsKeyEvent(int keynum, int eventcode) {
 static int __fastcall Hooked_InKeyEvent(void* ecx, void* edx, int eventcode, int keynum,
 	const char* pszCurrentBinding) {
 	if (MenuOwnsKeyEvent(keynum, eventcode)) return 0;
+	if (skmacro::KeyEvent(keynum, eventcode)) return 0;
 	if (eventcode == 1 && !g_optForceMenuBind && keynum == 53 && pszCurrentBinding
 		&& _stricmp(pszCurrentBinding, "skeeto_menu") == 0)
 		g_menuBracketPendingAt.store(GetTickCount(), std::memory_order_release);

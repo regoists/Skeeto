@@ -394,3 +394,5 @@ SKEETO_MENU_ROUTE(kMenuPageBf6Parts, (kHudSuiteParts), CustomHudHubMenuKey, Menu
 	HudSuiteMenuPaint(line, rule, footerNav, cTitle, cText, cMuted, onoff, col))
 SKEETO_MENU_ROUTE(kMenuPagePhilosophy, (), PhilosophyMenuKey, MenuIgnoreInput, 1, nullptr, false, false,
 	PhilosophyPaint(cText); footerNav())
+SKEETO_MENU_ROUTE(kMenuPageMacros, (kMacroMenuItems), MacroMenuKey, MenuIgnoreInput, MenuRowPages(kMacroMenuItems), nullptr, false, false,
+	MacroMenuPaint(line, rule, footerNav, cTitle, cText, cHint))

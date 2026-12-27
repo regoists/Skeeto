@@ -17,6 +17,7 @@ static TabPrArr& TabPrLayout(TabPrField field) {
 }
 
 static int g_tbOffHumanSpecUid = -1;    // SurvivorBot::m_humanSpectatorUserID
+static int observerTarget = -1;
 static int g_tbPrIdx = 0;
 static int g_tbPrScanNext = 1;
 static DWORD g_tbPrRetryAt = 0;
@@ -59,6 +60,8 @@ void TabPrResolveOffsets() {
 			TabPrLayout(TabPrField::Ghost) = TabPrArray(cc->table, "m_isGhost");
 			TabPrLayout(TabPrField::Team) = TabPrArray(cc->table, "m_iTeam");
 			TabPrLayout(TabPrField::Incapacitated) = TabPrArray(cc->table, "m_isIncapacitated");
+		} else if (!strcmp(cc->name, "CTerrorPlayer")) {
+			observerTarget = FindOffset(cc->table, "m_hObserverTarget");
 		} else if (!strcmp(cc->name, "SurvivorBot")) {
 			const int o = FindOffset(cc->table, "m_humanSpectatorUserID");
 			g_tbOffHumanSpecUid = (o > 0 && o < 0x8000) ? o : -1;
@@ -130,6 +133,24 @@ void* TabPrFindResource() {
 
 bool TabPrHasField(TabPrField field) {
 	return TabPrLayout(field).base >= 0;
+}
+
+bool TabPrCanCheckIdleOwner() {
+	return g_offObserverMode >= 0 && TabPrFindResource() && g_tbOffHumanSpecUid >= 0
+		&& TabPrHasField(TabPrField::Team) && TabPrHasField(TabPrField::Connected);
+}
+
+bool TabPrOwnIdleBot(void* spectator, int playerUid, int botUid) {
+	int mode;
+	if (playerUid <= 0 || !EntRead(spectator, g_offObserverMode, &mode) || mode <= 0) return false;
+	if (botUid > 0) return TabPrIdleOwner(EngPlayerForUserID(botUid), botUid) == playerUid;
+
+	TabPrResolveOffsets();
+	int target;
+	if (!EntRead(spectator, observerTarget, &target) || !EntFromHandleStrict(target)) return false;
+	const int bot = target & 0xFFF;
+	PlayerInfo info{};
+	return EngPlayerInfo(bot, &info) && TabPrIdleOwner(bot, info.userid) == playerUid;
 }
 
 // Current client state is the authority. Replacement events also occur on

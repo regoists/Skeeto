@@ -152,7 +152,9 @@ assert initializer_count(setup_items) == 7
 assert_shared_menu_lookup('skeeto_ui_main_menu', 'kMainUiSetupItems[i]', 'MenuRowAt(kMainUiSetupItems, g_menuSub, digit)')
 assert "MainUiSetupItemCount() <= kMenuItemsPerPage" in source("skeeto_ui_main_menu.h")
 
-assert initializer_count(combat_items) == 15
+assert initializer_count(combat_items) == 16
+dodge_row = array_rows(source("skeeto_combat_visual_menu.h"), "kCombatVisualMenuItems")[15]
+assert dodge_row[0] == "UiId::TongueDodgeRow" and dodge_row[-2:] == ["CombatVisualMenuAction::ToggleTongueDodge", "-1"]
 assert "CombatVisualMenuAction::OpenExplosionFlash, kMenuPageExplosionFlash" in combat_items
 assert "CombatVisualMenuAction::OpenInteractScan" in combat_items
 assert "CombatVisualMenuAction::OpenInteractScan, kMenuPageInteractScan" in combat_items
@@ -213,9 +215,11 @@ for action in ("ToggleEnabled", "CycleStyle", "CycleRefreshRate", "CycleShowMode
 assert "MenuRowAt(kThrowLandMenuItems, g_menuSub, digit)" in throw_keys
 assert "MenuNavigate(kMenuPageWorldHud, ThrowLandParentSubpageForMenu());" in throw_keys, "return preserves the world HUD entry page"
 assert "return ThrowLandParentSubpage();" in source("skeeto_client_feature_menu.h")
-root_targets = re.findall(r"MenuRootAction::OpenPage, (kMenuPage\w+)", root_items)
-necola_index = root_targets.index("kMenuPageNecolaStartup")
-assert root_targets[necola_index-1:necola_index+2] == ["kMenuPageCrashGuard", "kMenuPageNecolaStartup", "kMenuPageLocalListen"]
+root_targets = re.findall(r"MenuRootAction::\w+,\s*(kMenuPage\w+|-1)", root_items)
+assert root_targets[18:26] == [
+    "kMenuPagePluginPlatform", "kMenuPageMacros", "kMenuPageNecolaStartup", "kMenuPageLocalListen",
+    "kMenuPageCareerArchive", "kMenuPageMenuStyle", "-1", "kMenuPageHelpDebug",
+]
 necola_items = table_body(source("skeeto_platform_menu.h"), "static constexpr NecolaStartupMenuItem kNecolaStartupMenuItems[] = {")
 assert re.findall(r"NecolaStartupMenuAction::(\w+)", necola_items) == ["ToggleAutoload"]
 assert "case NecolaStartupMenuAction::ToggleAutoload:" in necola_paint

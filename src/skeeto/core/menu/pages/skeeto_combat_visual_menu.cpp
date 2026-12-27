@@ -67,6 +67,11 @@ bool CombatVisualMenuKey(int digit) {
 		SaveSettings();
 		EngClientCmd("play buttons/button14");
 		return true;
+	case CombatVisualMenuAction::ToggleTongueDodge:
+		TongueDodgeToggle();
+		SaveSettings();
+		EngClientCmd("play buttons/button14");
+		return true;
 	case CombatVisualMenuAction::OpenCampaignOutline:
 	case CombatVisualMenuAction::OpenSurvivorGlow:
 	case CombatVisualMenuAction::OpenSpotlight:
