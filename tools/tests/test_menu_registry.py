@@ -152,9 +152,11 @@ assert initializer_count(setup_items) == 7
 assert_shared_menu_lookup('skeeto_ui_main_menu', 'kMainUiSetupItems[i]', 'MenuRowAt(kMainUiSetupItems, g_menuSub, digit)')
 assert "MainUiSetupItemCount() <= kMenuItemsPerPage" in source("skeeto_ui_main_menu.h")
 
-assert initializer_count(combat_items) == 16
-dodge_row = array_rows(source("skeeto_combat_visual_menu.h"), "kCombatVisualMenuItems")[15]
-assert dodge_row[0] == "UiId::TongueDodgeRow" and dodge_row[-2:] == ["CombatVisualMenuAction::ToggleTongueDodge", "-1"]
+assert initializer_count(combat_items) == 15 and "TongueDodge" not in combat_items
+assert array_rows(source("skeeto_local_listen_menu.h"), "kLocalAssistMenuItems") == [
+    ["LocalListenMenuAction::OpenMacros", "kMenuPageMacros"],
+    ["LocalListenMenuAction::ToggleTongueDodge"],
+]
 assert "CombatVisualMenuAction::OpenExplosionFlash, kMenuPageExplosionFlash" in combat_items
 assert "CombatVisualMenuAction::OpenInteractScan" in combat_items
 assert "CombatVisualMenuAction::OpenInteractScan, kMenuPageInteractScan" in combat_items
@@ -218,7 +220,7 @@ assert "return ThrowLandParentSubpage();" in source("skeeto_client_feature_menu.
 root_targets = re.findall(r"MenuRootAction::\w+,\s*(kMenuPage\w+|-1)", root_items)
 assert root_targets[18:] == [
     "kMenuPageCrashGuard",
-    "kMenuPagePluginPlatform", "kMenuPageMacros", "kMenuPageNecolaStartup", "kMenuPageLocalListen",
+    "kMenuPagePluginPlatform", "kMenuPageNecolaStartup", "kMenuPageLocalListen",
     "kMenuPageCareerArchive", "kMenuPageMenuStyle", "-1", "kMenuPageHelpDebug",
 ]
 necola_items = table_body(source("skeeto_platform_menu.h"), "static constexpr NecolaStartupMenuItem kNecolaStartupMenuItems[] = {")
@@ -607,7 +609,7 @@ listen_key_fn = function_body(source("skeeto_local_listen_menu.cpp"), "bool Loca
 listen_key_start = listen_key_fn.index("if (g_menuPage == kMenuPageLocalListen)")
 listen_key_end = listen_key_fn.index("if (g_menuPage == kMenuPage", listen_key_start + 1)
 listen_key = listen_key_fn[listen_key_start:listen_key_end]
-assert listen_key.index("if (digit == 0)") < listen_key.index("if (!ListenDetectHost())") < listen_key.index("LocalListenMenuItemAt(g_menuSub, digit)")
+assert listen_key.index("if (digit == 0)") < listen_key.index("LocalListenMenuItemAt(g_menuSub, digit)") < listen_key.index("if (!ListenDetectHost())") < listen_key.index("switch (item->action)")
 for action in re.findall(r"LocalListenMenuAction::(\w+)", local_listen_items):
     assert f"case LocalListenMenuAction::{action}:" in listen_key
 listen_paint_start = listen_header.index("if (g_menuPage == kMenuPageLocalListen)")
@@ -617,7 +619,7 @@ assert "LocalListenMenuItemAt(g_menuSub, digit)" in listen_paint
 # Item loop must finish before the multi-page footer; do not pin absolute indent.
 _item_guard = listen_paint.rfind("LocalListenMenuItemAt(g_menuSub, digit)")
 assert _item_guard >= 0
-assert re.search(r"if\s*\(\s*subN\s*>\s*1\s*\)", listen_paint[_item_guard:]), (
+assert "pageNav(subN)" in listen_paint[_item_guard:], (
 	"local listen item guard must close before page footer handling"
 )
 

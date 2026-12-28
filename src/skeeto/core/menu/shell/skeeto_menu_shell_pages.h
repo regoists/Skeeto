@@ -50,7 +50,6 @@ static constexpr MenuRootItem kMenuRootItems[] = {
 	{UiId::RadarHomeConvenience, L"[4] 缺陷修复与功能便利", MenuRootAction::OpenPage, kMenuPageClientConvenience},
 	{UiId::RadarHomeCrash, L"[5] 防闪退功能集成", MenuRootAction::OpenPage, kMenuPageCrashGuard},
 	{UiId::PluginPlatformEntry, L"[1] Skeeto插件平台", MenuRootAction::OpenPage, kMenuPagePluginPlatform},
-	{UiId::MacroEntry, L"[2] 智能按键宏", MenuRootAction::OpenPage, kMenuPageMacros},
 	{UiId::NecolaStartupEntry, L"[3] Necola 启动联动", MenuRootAction::OpenPage, kMenuPageNecolaStartup},
 	{UiId::RadarHomeLocal, L"[4] 本地服体验优化", MenuRootAction::OpenPage, kMenuPageLocalListen},
 	{UiId::RadarHomeCareer, L"[5] L4D2生涯档案", MenuRootAction::OpenCareerArchive, kMenuPageCareerArchive},

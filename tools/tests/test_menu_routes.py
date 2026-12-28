@@ -117,7 +117,7 @@ page_h = (CORE / "menu/shell/skeeto_menu_page.h").read_text(encoding="utf-8-sig"
 renumber = block(page_h, r"^inline void MenuRenumberItem\(")
 table = head[head.index("enum class SiHeadMarkMenuAction"):head.index("enum class StaggerHudMenuAction")]
 at = head.index("void SiHeadMarkMenuPaint(")
-paint = "template <class Line, class Rule, class Footer, class OnOff, class Col>\n" + block(head[at:], r"^void SiHeadMarkMenuPaint\(")
+paint = "template <class Line, class Rule, class Footer, class OnOff, class Col, class PageNav>\n" + block(head[at:], r"^void SiHeadMarkMenuPaint\(")
 branch = block(impl, r"^\s*if \(g_menuPage == kMenuPageSiHeadMark\) \{")
 ids = sorted(set(re.findall(r"UiId::(\w+)", table + paint)))
 digits = r'''
@@ -137,6 +137,11 @@ static void MenuNavigate(int page, int sub = 0, int = -1, int = -2) { g_menuPage
 constexpr int kMenuPageSiHeadMark = 1, kMenuPageWorldHud = 2;
 enum { kSiHeadMarkSmoker, kSiHeadMarkBoomer, kSiHeadMarkHunter, kSiHeadMarkSpitter, kSiHeadMarkJockey, kSiHeadMarkCharger, kSiHeadMarkWitch, kSiHeadMarkTank };
 static bool master, kinds[8];
+static int selected;
+static bool MenuSelectChoice(int digit) { selected = digit; return true; }
+static COLORREF MenuPreviewLabel(wchar_t*, size_t, int, COLORREF color) { return color; }
+static COLORREF SiHeadMarkColorRgb() { return RGB(255,36,36); }
+static const wchar_t* SiHeadMarkColorName() { return L"Red"; }
 static bool SiHeadMarkEnabled() { return master; }
 static void SiHeadMarkSetEnabled(bool v) { master = v; }
 static bool SiHeadMarkKindEnabled(int k) { return kinds[k]; }
@@ -150,7 +155,7 @@ int main() {
     for (g_menuSub = 0; g_menuSub < MenuRowPages(kSiHeadMarkMenuItems); ++g_menuSub) {
         std::vector<std::wstring> rows;
         SiHeadMarkMenuPaint([&](int, COLORREF, const wchar_t* t) { if (t[0] == L'[') rows.push_back(t); },
-            [] {}, [] {}, 0, 0, 0, 0, 0, [](bool) { return L""; }, [](bool) { return COLORREF(0); });
+            [] {}, [] {}, 0, 0, 0, 0, 0, [](bool) { return L""; }, [](bool) { return COLORREF(0); }, [](int pages) { assert(pages == 2); });
         for (size_t i = 0; i < rows.size(); ++i) {
             const int digit = (int)i + 1;
             assert(rows[i].compare(0, 3, L"[" + std::to_wstring(digit) + L"]") == 0);
@@ -158,6 +163,11 @@ int main() {
             // The visible digit must run the action of the row drawn there, saving once.
             bool before[9]{ master };
             for (int k = 0; k < 8; ++k) before[k + 1] = kinds[k];
+            if (row->action == SiHeadMarkMenuAction::CycleColor) {
+                assert(Key(digit) && selected == digit && saves == expectedSaves);
+                ++total;
+                continue;
+            }
             assert(Key(digit) && saves == ++expectedSaves);
             bool after[9]{ master };
             for (int k = 0; k < 8; ++k) after[k + 1] = kinds[k];

@@ -12,6 +12,9 @@ enum SiHeadMarkKind {
 	kSiHeadMarkKindCount
 };
 
+unsigned long SiHeadMarkColorRgb();
+const wchar_t* SiHeadMarkColorName();
+void SiHeadMarkAdjustColor(int direction);
 bool SiHeadMarkEnabled();
 void SiHeadMarkSetEnabled(bool enabled);
 bool SiHeadMarkKindEnabled(int kind);

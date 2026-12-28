@@ -278,7 +278,7 @@ void TongueDodgeOnSwap(int playerUid, int botUid, bool takeover) {
 
 void TongueDodgePump(bool inPlay, bool allowStart) {
     if (!enabled) return;
-    if (!inPlay || tipTarget < 0) {
+    if (!inPlay || tipTarget < 0 || !g_listenHost.load(std::memory_order_relaxed)) {
         pending = {};
         macroIdleRequested = false;
         return;

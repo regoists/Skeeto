@@ -509,14 +509,14 @@ void ExerciseHudMenuPaint(Line line, Footer footer, COLORREF color, OnOff onoff)
     require(save_violations(run) + layout_violations(run), "extended layout")
 
     mark = "kMenuPageSiHeadMark"
-    assert run.subs[mark] == 2, "ten rows make two pages"
-    assert len(run.rows(mark, 0)) == 9 and run.rows(mark, 1)[1].startswith("Tank"), run.rows(mark, 1)
+    assert run.subs[mark] == 2, "eleven rows make two pages"
+    assert len(run.rows(mark, 0)) == 9 and run.rows(mark, 1)[2].startswith("Tank"), run.rows(mark, 1)
     assert run.rows(mark, 0)[2].startswith("练习行"), run.rows(mark, 0)
-    assert run.press[(mark, 0, 2)]["changed"] == run.press[(mark, 1, 1)]["changed"] != [], "row 2 runs its own action"
-    assert run.press[(mark, 0, 3)]["changed"] != run.press[(mark, 0, 2)]["changed"]
+    assert run.press[(mark, 0, 2)]["changed"] == run.press[(mark, 1, 2)]["changed"] != [], "row 2 runs its own action"
+    assert run.press[(mark, 0, 4)]["changed"] != run.press[(mark, 0, 2)]["changed"]
     assert run.press[(mark, 1, 0)]["dest"][0] != run.ids[mark], "return leaves the page"
     assert ("练习行", run.ids[mark], 0, 2) in catalog_entries(root), "search follows the inserted row"
-    assert ("Tank", run.ids[mark], 1, 1) in catalog_entries(root), "search follows the moved row"
+    assert ("Tank", run.ids[mark], 1, 2) in catalog_entries(root), "search follows the moved row"
 
     page = "kMenuPageExerciseHud"
     assert run.press[("kMenuPageGameUi", 0, 5)]["dest"] == [run.ids[page], 0], "parent link opens the page"

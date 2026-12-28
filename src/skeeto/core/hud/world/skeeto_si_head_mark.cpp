@@ -35,8 +35,6 @@ constexpr int kVmtSetupBones = 13;
 // Retail C_BaseAnimating::SetupBones copies this renderable cache when the caller buffer is large enough.
 constexpr int kRenderableBoneCache = 0x8F4;
 constexpr int kRenderableBoneCount = 0x900;
-constexpr COLORREF kMarkColor = RGB(255, 36, 36);
-constexpr COLORREF kMarkCenter = RGB(255, 236, 236);
 constexpr int kMaxHeadshotMarks = 4;
 
 // Retail x86 client GetClientRenderable / C_BaseAnimating::SetupBones shapes.
@@ -229,9 +227,7 @@ bool BakeHeadRings(int id, RingCell* cells) {
 				const float d = std::fabs(std::sqrt(float(dx * dx + dy * dy)) - (r - .5f));
 				const float coverage = (std::clamp)(1.5f - d, 0.f, 1.f);
 				BYTE* p = rgba.get() + ((y + center + dy) * kRingSide + x + center + dx) * 4;
-				p[0] = BYTE(coverage * GetRValue(kMarkColor));
-				p[1] = BYTE(coverage * GetGValue(kMarkColor));
-				p[2] = BYTE(coverage * GetBValue(kMarkColor));
+				p[0] = p[1] = p[2] = BYTE(coverage * 255);
 				p[3] = BYTE((std::clamp)(2.5f - d, 0.f, 1.f) * 255);
 			}
 		}
@@ -241,7 +237,7 @@ bool BakeHeadRings(int id, RingCell* cells) {
 	return UploadHeadRings(id, rgba.get());
 }
 
-bool DrawHeadRing(int cx, int cy, int r) {
+bool DrawHeadRing(int cx, int cy, int r, COLORREF tint) {
 	static RingCell cells[kRingMax + 1]{};
 	static int epoch = -1, id = -1;
 	static void* surface = nullptr;
@@ -263,7 +259,7 @@ bool DrawHeadRing(int cx, int cy, int r) {
 	const auto cell = cells[r];
 	const float u = (cell.x - .5f) / (kRingSide - 1), v = (cell.y - .5f) / (kRingSide - 1);
 	const float extent = float(2 * pad + 1) / (kRingSide - 1);
-	SurfColor(255, 255, 255, 255);
+	SurfColor(GetRValue(tint), GetGValue(tint), GetBValue(tint), 255);
 	return SurfDrawTexturedUv(cx - pad, cy - pad, cx + pad + 1, cy + pad + 1, id, u, v, u + extent, v + extent);
 }
 
@@ -398,16 +394,18 @@ bool DrawHeadReticle(const float* bone, const float* bbmin, const float* bbmax, 
 	}
 	radius = (std::clamp)(radius, kRingMin, kRingMax);
 	const int ix = (int)cx, iy = (int)cy;
-	if (!DrawHeadRing(ix, iy, radius)) {
+	const COLORREF mark = SiHeadMarkColorRgb();
+	if (!DrawHeadRing(ix, iy, radius, mark)) {
 		for (int d = 1; d >= -1; --d) {
-			const COLORREF color = d == 1 ? RGB(0, 0, 0) : kMarkColor;
+			const COLORREF color = d == 1 ? RGB(0, 0, 0) : mark;
 			SurfDrawArc(ix, iy, radius + d, 0.f, 6.2831853f, 24,
 				GetRValue(color), GetGValue(color), GetBValue(color), 255);
 		}
 	}
 	SurfColor(0, 0, 0, 230);
 	SurfFill(ix - 2, iy - 2, ix + 3, iy + 3);
-	SurfColor(GetRValue(kMarkCenter), GetGValue(kMarkCenter), GetBValue(kMarkCenter), 255);
+	const auto highlight = [](int channel) { return 233 + (channel * 22 + 127) / 255; };
+	SurfColor(highlight(GetRValue(mark)), highlight(GetGValue(mark)), highlight(GetBValue(mark)), 255);
 	SurfFill(ix - 1, iy - 1, ix + 2, iy + 2);
 	return true;
 }

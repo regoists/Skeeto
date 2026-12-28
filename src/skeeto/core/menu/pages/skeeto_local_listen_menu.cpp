@@ -71,17 +71,17 @@ bool LocalListenHubMenuKey(int digit) {
 	}
 	if (g_menuPage == kMenuPageLocalListen) {
 		if (digit == 0) {
-			MenuNavigate(kMenuPageRoot, 1);
+			MenuNavigate(kMenuPageRoot, 2);
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
+		const LocalListenMenuItem* item = LocalListenMenuItemAt(g_menuSub, digit);
+		if (!item) return true;
 		if (!ListenDetectHost()) {
 			Log("menu: local options locked (not listen host)");
 			EngClientCmd("play buttons/button10");
 			return true;
 		}
-		const LocalListenMenuItem* item = LocalListenMenuItemAt(g_menuSub, digit);
-		if (!item) return true;
 		switch (item->action) {
 		case LocalListenMenuAction::CycleTick:
 			g_optLocalTick = ListenCycleTick(g_optLocalTick);
@@ -147,6 +147,12 @@ bool LocalListenHubMenuKey(int digit) {
 		case LocalListenMenuAction::ToggleBlockSmoker:
 			g_optLocalBlockSmoker = !g_optLocalBlockSmoker;
 			break;
+		case LocalListenMenuAction::ToggleTongueDodge:
+			TongueDodgeToggle();
+			SaveSettings();
+			EngClientCmd("play buttons/button14");
+			return true;
+		case LocalListenMenuAction::OpenMacros:
 		case LocalListenMenuAction::OpenSlots:
 			MenuNavigate(item->targetPage);
 			EngClientCmd("play buttons/button14");

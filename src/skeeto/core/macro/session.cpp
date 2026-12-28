@@ -14,6 +14,7 @@ Timeline timeline({Binding, EngClientCmdUnrestricted});
 Player player;
 PlayerReads needs;
 bool active = false;
+bool sessionLive = false;
 bool armed = false, owned[KeyLimit]{}, trigger[KeyLimit]{};
 unsigned mapEpoch = 0;
 enum class Page { Closed, Opening, Editing, HomePaused, Hiding, Recording, Interrupted };
@@ -96,10 +97,12 @@ void Startup(const wchar_t* root) {
     timeline.Seed((unsigned)Now());
     Index();
 }
+bool Available() { return g_listenHost.load(std::memory_order_relaxed); }
 bool Enabled() { return library.enabled; }
 
 void Stop() {
     timeline.Stop();
+    sessionLive = false;
     armed = overflowed = false;
     queued = 0;
     // Keep release ownership. Source still routes our consumed downs back here.
@@ -112,6 +115,7 @@ bool Apply(const Library& draft) {
     return true;
 }
 bool SetEnabled(bool value) {
+    if (value && EngConnected() && !Available()) return false;
     if (library.enabled == value) return true;
     if (page != Page::Closed || !storage::Writable()) return false;
     if (!value) Stop();
@@ -138,6 +142,10 @@ void OpenEditor() {
     home = g_mainUiOwned && !EngConnected();
     if (!g_run.load() || !SkeetoFeaturesOn() || (!home && (!EngConnected() || !EngInGame())) || EngDrawingLoading()) {
         ConEcho("Skeeto macro: open the editor after entering a map.");
+        return;
+    }
+    if (!home && !Available()) {
+        ConEcho("Skeeto macro: listen host only.");
         return;
     }
     Stop();
@@ -169,7 +177,7 @@ void Status() {
 }
 
 void SessionCommand(int id, int source, bool release) {
-    if (!armed) return;
+    if (!armed || !Available()) return;
     if (queued == _countof(queue)) { overflowed = true; return; }
     queue[queued++] = {id, source, release, Now(), player.weaponHandle};
 }
@@ -197,7 +205,7 @@ bool KeyEvent(int key, int event) {
     if (!SkeetoFeaturesOn()) return false;
     if (page == Page::Editing) {
         if (key != Escape || g_menuVisible || !Foreground() || BackgroundConsoleOpen()) return false;
-    } else if ((page != Page::Recording && !trigger[key]) || !InPlay()) return false;
+    } else if ((page != Page::Recording && !trigger[key]) || !Available() || !InPlay()) return false;
     if (key == Escape && (page == Page::Recording || page == Page::Editing) && !skedit::Active()) {
         back = true;
         return owned[key] = true;
@@ -235,8 +243,8 @@ void Pump(bool live, bool gameUi, unsigned epoch, bool gamePanel) {
         if (back) { back = false; editor::Back(); }
         return;
     }
-    if (!live || changed || (home && EditorWanted()) || !SkeetoFeaturesOn()) {
-        Stop();
+    if (!live || changed || (home && EditorWanted()) || !SkeetoFeaturesOn() || !Available()) {
+        if (sessionLive) Stop();
         if (page != Page::Closed) Abandon();
         return;
     }
@@ -282,6 +290,7 @@ void Pump(bool live, bool gameUi, unsigned epoch, bool gamePanel) {
     }
     if (!gamePanel) return;
     if (!ReadPlayer(player, needs, timeline.IdleHandoff(now))) { Stop(); return; }
+    sessionLive = true;
     armed = player.team != Team::Any;
     Drain(now);
 }

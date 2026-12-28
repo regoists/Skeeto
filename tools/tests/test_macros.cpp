@@ -34,6 +34,7 @@ bool TeamHudIsHuntRifle(const char* cn) { return !strcmp(cn,"HuntAlias"); }
 const char* WeaponEntModelNameDirect(int index) { return index==41 ? "w_pistol.mdl" : nullptr; }
 std::atomic_bool g_run{true};
 bool SkeetoFeaturesOn() { return true; }
+std::atomic_bool g_listenHost{true};
 bool EngConnected() { return connected; }
 bool EngInGame() { return true; }
 bool EngDrawingLoading() { return false; }
@@ -354,6 +355,21 @@ static void GatesAndCommands() {
         foreground=playable=true;
         g_menuVisible=blocked=gameUi=false;
         Frame(); Frame(); Expect({});
+    }
+    {
+        // A saved local switch must never consume input or execute a console
+        // binding on a remote server, including a transition during a hold.
+        Press(110); Frame(); Expect({"+attack -2"});
+        g_listenHost=false;
+        Command("skeeto_macro","1"); // Host status changed before the next Paint.
+        Frame(); Expect({"-attack -2"}); ReleaseKey(110);
+        assert(Enabled() && !Available());
+        Press(110,false); ReleaseKey(110,false);
+        Command("skeeto_macro","1"); Command("+skeeto_macro","1","110");
+        Command("skeeto_macro_editor"); Frame();
+        assert(!EditorWanted()); Expect({});
+        g_listenHost=true;
+        Frame(); Expect({});
     }
     Configure(m,110,true);
     Press(110,false); Frame(); Expect({"+attack -2"});

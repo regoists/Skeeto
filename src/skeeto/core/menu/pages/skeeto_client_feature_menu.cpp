@@ -364,6 +364,7 @@ bool WorldHudPagesMenuKey(int digit) {
 		const SiHeadMarkMenuItem* item = MenuRowAt(kSiHeadMarkMenuItems, g_menuSub, digit);
 		if (!item) return true;
 		switch (item->action) {
+		case SiHeadMarkMenuAction::CycleColor: return MenuSelectChoice(digit);
 		case SiHeadMarkMenuAction::ToggleMaster: SiHeadMarkSetEnabled(!SiHeadMarkEnabled()); break;
 		case SiHeadMarkMenuAction::ToggleSmoker: SiHeadMarkSetKindEnabled(kSiHeadMarkSmoker, !SiHeadMarkKindEnabled(kSiHeadMarkSmoker)); break;
 		case SiHeadMarkMenuAction::ToggleBoomer: SiHeadMarkSetKindEnabled(kSiHeadMarkBoomer, !SiHeadMarkKindEnabled(kSiHeadMarkBoomer)); break;
@@ -451,7 +452,11 @@ bool ClientFeatureHubMenuAdjust(int dir) {
 bool WorldHudPagesMenuAdjust(int dir) {
 	const int digit = MenuChoiceDigit();
 	if (!digit) return false;
-	if (g_menuPage == kMenuPageStaggerHud) {
+	if (g_menuPage == kMenuPageSiHeadMark) {
+		const auto* item = MenuRowAt(kSiHeadMarkMenuItems, g_menuSub, digit);
+		if (!item || item->action != SiHeadMarkMenuAction::CycleColor) return false;
+		SiHeadMarkAdjustColor(dir);
+	} else if (g_menuPage == kMenuPageStaggerHud) {
 		const auto* item = MenuRowAt(kStaggerHudMenuItems, g_menuSub, digit);
 		if (!item || item->action != StaggerHudMenuAction::CycleStyle) return false;
 		g_staggerHudStyle = !g_staggerHudStyle;

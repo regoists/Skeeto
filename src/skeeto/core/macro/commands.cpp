@@ -17,7 +17,7 @@ void Run(int* cmd) {
     const char* arg = CmdArg(cmd, 1);
     if (!*arg || !_stricmp(arg, "status")) { Status(); return; }
     if (!_stricmp(arg, "on") || !_stricmp(arg, "off")) {
-        if (!SetEnabled(!_stricmp(arg, "on"))) ConEcho("Skeeto macro: close the editor or check macros/current.json.");
+        if (!SetEnabled(!_stricmp(arg, "on"))) ConEcho("Skeeto macro: check listen host status, editor and macros/current.json.");
         return;
     }
     const int id = Number(arg, MaxId);

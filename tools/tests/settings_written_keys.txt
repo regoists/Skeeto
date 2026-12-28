@@ -836,6 +836,7 @@ world_rock_skeet_texture
 world_si_head_mark
 world_si_head_mark_boomer
 world_si_head_mark_charger
+world_si_head_mark_color
 world_si_head_mark_hunter
 world_si_head_mark_jockey
 world_si_head_mark_smoker

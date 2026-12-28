@@ -65,6 +65,7 @@ void EngClientCmdUnrestricted(const char* cmd) {
 #define GetForegroundWindow() g_gameHwnd
 #define GetTickCount() clockMs
 #include "clientux/combat/skeeto_tongue_watch.cpp"
+std::atomic_bool g_listenHost{true};
 #include "clientux/combat/skeeto_tongue_dodge.cpp"
 
 static void tick(unsigned dt = 10, bool allow = true) {
@@ -232,4 +233,16 @@ int main() {
     tip.tip[0] = 190.f; fire(); sample(175.f, .030f); sample(145.f, .060f);
     assert(idle == 16); // Slower server tongue still has 280 ms to travel.
     sample(85.f, .120f); assert(idle == 17);
+    {
+        // Losing host status cancels a pending takeover before any entity read.
+        const int heldReads = reads;
+        g_listenHost = false;
+        player.team = 1;
+        TongueDodgeOnSwap(101, 102, false);
+        tick(); tick(600);
+        player.team = 2; tip.tip[0] = 20.f; fire();
+        assert(reads == heldReads && idle == 17 && take == 8 && TongueDodgeEnabled());
+        g_listenHost = true;
+        fire(); assert(idle == 18 && take == 8);
+    }
 }

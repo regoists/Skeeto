@@ -16,9 +16,9 @@ inline constexpr MacroMenuItem kMacroMenuItems[] = {
 };
 
 inline void MacroMenuKey(int digit) {
-    if (!digit) { MenuNavigate(kMenuPageRoot); return; }
+    if (!digit) { MenuNavigate(kMenuPageLocalListen, 2); return; }
     const auto* item = MenuRowAt(kMacroMenuItems, g_menuSub, digit);
-    if (!item) return;
+    if (!item || !skmacro::Available()) return;
     switch (item->action) {
     case MacroMenuAction::Toggle: skmacro::SetEnabled(!skmacro::Enabled()); break;
     case MacroMenuAction::Edit: skmacro::OpenEditor(); break;
@@ -27,7 +27,8 @@ inline void MacroMenuKey(int digit) {
 }
 
 template<class Line, class Rule, class Footer>
-void MacroMenuPaint(Line line, Rule rule, Footer footer, COLORREF title, COLORREF text, COLORREF hint) {
+void MacroMenuPaint(Line line, Rule rule, Footer footer, COLORREF title, COLORREF text, COLORREF hint, COLORREF muted) {
+    const bool unlocked = skmacro::Available();
     wchar_t label[192]{};
     swprintf_s(label, UiText(UiId::MacroPage, L"智能按键宏  v%s"), SKEETO_VERSION_W);
     line(10, title, label);
@@ -39,11 +40,11 @@ void MacroMenuPaint(Line line, Rule rule, Footer footer, COLORREF title, COLORRE
         if (toggle) swprintf_s(label, UiText(item.id, item.text), MenuOnOff(skmacro::Enabled()));
         else wcscpy_s(label, UiText(item.id, item.text));
         MenuRenumberItem(label, _countof(label), MenuRowDigit(i));
-        MenuRowStyle style = text;
-        if (toggle) style = MenuToggleStyle(skmacro::Enabled());
+        MenuRowStyle style = unlocked ? text : muted;
+        if (toggle && unlocked) style = MenuToggleStyle(skmacro::Enabled());
         line(y, style, label);
         y += MenuDesignLineH();
-        if (toggle) y = SurfWrapDesign(y, hint, UiText(UiId::MacroGateHint, L"    仅在游戏操作期间触发。请遵守所在服务器的规则。"), MenuHintGap());
+        if (toggle) y = SurfWrapDesign(y, hint, UiText(UiId::AssistLocal, L"    仅本地服主机可用"), MenuHintGap());
         if (item.action == MacroMenuAction::Edit)
             y = SurfWrapDesign(y, hint, UiText(UiId::MacroEditHint, L"    选择预设或录制键鼠操作，设置组合键、时间轴和触发条件。"), MenuHintGap());
     }

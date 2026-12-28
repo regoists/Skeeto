@@ -206,7 +206,7 @@ inline int ThrowLandParentSubpageForMenu() { return ThrowLandParentSubpage(); }
 
 enum class SiHeadMarkMenuAction : unsigned char {
 	ToggleMaster, ToggleSmoker, ToggleBoomer, ToggleHunter, ToggleSpitter,
-	ToggleJockey, ToggleCharger, ToggleWitch, ToggleTank
+	ToggleJockey, ToggleCharger, ToggleWitch, ToggleTank, CycleColor
 };
 struct SiHeadMarkMenuItem {
 	UiId nameId;
@@ -217,6 +217,7 @@ struct SiHeadMarkMenuItem {
 };
 inline constexpr SiHeadMarkMenuItem kSiHeadMarkMenuItems[] = {
 	{UiId::SiHeadMarkMaster, L"特感头部标记", UiId::SiHeadMarkMasterHint, L"    打开后，下面各项分别控制对应特感。默认关闭。", SiHeadMarkMenuAction::ToggleMaster},
+	{UiId::SiHeadMarkColor, L"标记颜色", UiId{}, L"", SiHeadMarkMenuAction::CycleColor},
 	{UiId::SiHeadMarkSmoker, L"Smoker", UiId::SiHeadMarkKindHint, L"    标记该特感看得见的头部和颈部。", SiHeadMarkMenuAction::ToggleSmoker},
 	{UiId::SiHeadMarkBoomer, L"Boomer", UiId::SiHeadMarkKindHint, L"    标记该特感看得见的头部和颈部。", SiHeadMarkMenuAction::ToggleBoomer},
 	{UiId::SiHeadMarkHunter, L"Hunter", UiId::SiHeadMarkKindHint, L"    标记该特感看得见的头部和颈部。", SiHeadMarkMenuAction::ToggleHunter},
@@ -826,9 +827,9 @@ for (int i = MenuRowBegin(kWorldTankPredictMenuItems, g_menuSub); i < MenuRowEnd
 footerNav();
 }
 
-template <class Line, class Rule, class Footer, class OnOff, class Col>
+template <class Line, class Rule, class Footer, class OnOff, class Col, class PageNav>
 void SiHeadMarkMenuPaint(Line line, Rule rule, Footer footerNav,
-	COLORREF cTitle, COLORREF cText, COLORREF cHint, COLORREF cMuted, COLORREF cAdjust, OnOff onoff, Col col) {
+	COLORREF cTitle, COLORREF cText, COLORREF cHint, COLORREF cMuted, COLORREF cAdjust, OnOff onoff, Col col, PageNav pageNav) {
 	if (!(g_menuPage == kMenuPageSiHeadMark)) return;
 	wchar_t buf[192]{};
 	swprintf_s(buf, 192, UiText(UiId::SiHeadMarkTitle, L"特感头部标记  v%s"), SKEETO_VERSION_W);
@@ -837,12 +838,17 @@ void SiHeadMarkMenuPaint(Line line, Rule rule, Footer footerNav,
 	int y = 48;
 	const int lh = MenuDesignLineH();
 	y = SurfWrapDesign(y, cHint, UiText(UiId::SiHeadMarkPageHint,
-		L"在看得见的头部和颈部画红色准星。颈部打中也算爆头。隔墙不显示。"), MenuHintGap());
+		L"在看得见的头部和颈部画准星。颈部打中也算爆头。隔墙不显示。"), MenuHintGap());
 	for (int i = MenuRowBegin(kSiHeadMarkMenuItems, g_menuSub); i < MenuRowEnd(kSiHeadMarkMenuItems, g_menuSub); ++i) {
 		const int digit = MenuRowDigit(i);
 		const SiHeadMarkMenuItem& item = kSiHeadMarkMenuItems[i];
 		bool on = false;
 		switch (item.action) {
+		case SiHeadMarkMenuAction::CycleColor:
+			swprintf_s(buf, 192, L"[%d] %s 【%s】", digit, UiText(item.nameId, item.name), SiHeadMarkColorName());
+			line(y, MenuPreviewLabel(buf, _countof(buf), digit, SiHeadMarkColorRgb()), buf);
+			y += lh + 4;
+			continue;
 		case SiHeadMarkMenuAction::ToggleMaster: on = SiHeadMarkEnabled(); break;
 		case SiHeadMarkMenuAction::ToggleSmoker: on = SiHeadMarkKindEnabled(kSiHeadMarkSmoker); break;
 		case SiHeadMarkMenuAction::ToggleBoomer: on = SiHeadMarkKindEnabled(kSiHeadMarkBoomer); break;
@@ -852,6 +858,7 @@ void SiHeadMarkMenuPaint(Line line, Rule rule, Footer footerNav,
 		case SiHeadMarkMenuAction::ToggleCharger: on = SiHeadMarkKindEnabled(kSiHeadMarkCharger); break;
 		case SiHeadMarkMenuAction::ToggleWitch: on = SiHeadMarkKindEnabled(kSiHeadMarkWitch); break;
 		case SiHeadMarkMenuAction::ToggleTank: on = SiHeadMarkKindEnabled(kSiHeadMarkTank); break;
+		default: continue;
 		}
 		swprintf_s(buf, 192, L"[%d] %s %s", digit, UiText(item.nameId, item.name), onoff(on));
 		MenuRenumberItem(buf, _countof(buf), digit);
@@ -860,6 +867,7 @@ void SiHeadMarkMenuPaint(Line line, Rule rule, Footer footerNav,
 		y = SurfWrapDesign(y - 4, cMuted, UiText(item.descId, item.desc), MenuHintGap());
 	}
 	footerNav();
+	pageNav(MenuRowPages(kSiHeadMarkMenuItems));
 }
 
 bool WorldHudPagesMenuKey(int digit);

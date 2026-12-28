@@ -604,7 +604,7 @@ static void CheckSupportPage() {
 	const bool home = shortcut('2', 0) && shortcut(VK_NUMPAD2, 0)
 		&& shortcut(VK_OEM_PLUS, 0) && shortcut(VK_ADD, last);
 	MenuNavigate(kMenuPageRoot, last);
-	Tap('9', false);
+	Tap('8', false);
 	Tap(VK_ADD, false);
 	const bool scoped = g_menuPage == kMenuPageHelpDebug;
 	Tap('5', false);

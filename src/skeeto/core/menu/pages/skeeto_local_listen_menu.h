@@ -1,4 +1,6 @@
 #pragma once
+#include "macro/skeeto_macro.h"
+#include "clientux/combat/skeeto_tongue_dodge.h"
 #include "menu/shell/skeeto_menu_page.h"
 #include "bus/skeeto_proxy_bridge.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
@@ -116,8 +118,10 @@ enum class LocalListenMenuAction : unsigned char {
 	TogglePausable,
 	OpenSlots,
 	ToggleBlockSmoker,
+	OpenMacros,
+	ToggleTongueDodge,
 };
-struct LocalListenMenuItem { LocalListenMenuAction action; int targetPage = -1; };
+struct LocalListenMenuItem { LocalListenMenuAction action; int targetPage; };
 inline constexpr LocalListenMenuItem kLocalListenMenuItems[] = {
 	{LocalListenMenuAction::CycleTick},
 	{LocalListenMenuAction::CycleNextbotRate},
@@ -139,19 +143,19 @@ inline constexpr LocalListenMenuItem kLocalListenExtraMenuItems[] = {
 	{LocalListenMenuAction::OpenSlots, kMenuPageLocalSlots},
 	{LocalListenMenuAction::ToggleBlockSmoker},
 };
-inline constexpr int LocalListenMenuItemCount() {
-	return static_cast<int>(_countof(kLocalListenMenuItems) + _countof(kLocalListenExtraMenuItems));
-}
+inline constexpr LocalListenMenuItem kLocalAssistMenuItems[] = {
+	{LocalListenMenuAction::OpenMacros, kMenuPageMacros},
+	{LocalListenMenuAction::ToggleTongueDodge},
+};
+inline constexpr int kLocalAssistSub = 2;
 inline const LocalListenMenuItem* LocalListenMenuItemAt(int subpage, int digit) {
-	if (subpage < 0 || digit < 1 || digit > kMenuItemsPerPage) return nullptr;
-	const int index = subpage * kMenuItemsPerPage + digit - 1;
-	if (index < (int)_countof(kLocalListenMenuItems)) return &kLocalListenMenuItems[index];
-	const int extra = index - (int)_countof(kLocalListenMenuItems);
-	if (extra >= 0 && extra < (int)_countof(kLocalListenExtraMenuItems))
-		return &kLocalListenExtraMenuItems[extra];
-	return nullptr;
+	switch (subpage) {
+	case 0: return MenuRowAt(kLocalListenMenuItems, 0, digit);
+	case 1: return MenuRowAt(kLocalListenExtraMenuItems, 0, digit);
+	case kLocalAssistSub: return MenuRowAt(kLocalAssistMenuItems, 0, digit);
+	default: return nullptr;
+	}
 }
-
 enum class LocalSlotsMenuAction : unsigned char { Toggle, CycleCapacity };
 struct LocalSlotsMenuItem { UiId labelId; const wchar_t* label; LocalSlotsMenuAction action; };
 inline constexpr LocalSlotsMenuItem kLocalSlotsMenuItems[] = {
@@ -191,21 +195,21 @@ void LocalListenHubMenuPaint(Line line, Rule rule, Footer footerNav, PageNav pag
 	wchar_t buf[192]{};
 	if (g_menuPage == kMenuPageLocalListen) {
 
-const int subN = MenuPageSubCount(8);
+const int subN = MenuPageSubCount(kMenuPageLocalListen);
 const bool host = ListenDetectHost();
 const COLORREF lockCol = host ? cText : RGB(255, 80, 80);
 swprintf_s(buf, 192, UiText(UiId::Text_26917579, L"本地服体验优化 (%d/%d)  v%s"), g_menuSub + 1, subN, SKEETO_VERSION_W);
 line(10, cTitle, buf);
 rule();
 line(48, lockCol, host ? UiText(UiId::Text_5454e9d0, L"状态 【本地听服主机 - 可改】") : UiText(UiId::Text_97e432ea, L"状态 【未在本地主机 - 已锁定】"));
-if (g_menuSub == 0)
+if (g_menuSub == 0 || g_menuSub == kLocalAssistSub)
 	line(68, cHint, UiText(UiId::Text_1b3af06b, L"自己开的本地服可用（含大厅本地联机）。进别人的服会锁定。"));
 else
 	line(68, cHint, UiText(UiId::Text_1841999f, L"本地听服调试功能；专服无效。"));
 
 int y = 88;
 const int lh = MenuDesignLineH();
-if (g_menuSub == 0 || g_menuSub == 1) {
+{
 	for (int digit = 1; digit <= kMenuItemsPerPage; ++digit) {
 		const LocalListenMenuItem* item = LocalListenMenuItemAt(g_menuSub, digit);
 		if (!item) break;
@@ -362,6 +366,18 @@ if (g_menuSub == 0 || g_menuSub == 1) {
 			y = SurfWrapDesign(y, host ? cHint : cMuted, UiText(UiId::LocalBlockSmokerHint,
 				L"仅本地战役、写实、生存模式；下次载图生效。不影响对抗。"), MenuHintGap());
 			break;
+		case LocalListenMenuAction::OpenMacros:
+			wcscpy_s(buf, UiText(UiId::MacroEntry, L"[1] 智能按键宏 【进入设置】"));
+			MenuRenumberItem(buf, _countof(buf), digit);
+			line(y, host ? cText : cMuted, buf); y += lh;
+			break;
+		case LocalListenMenuAction::ToggleTongueDodge:
+			swprintf_s(buf, UiText(UiId::TongueDodgeRow, L"[2] 自动躲舌 %s"), onoff(TongueDodgeEnabled()));
+			MenuRenumberItem(buf, _countof(buf), digit);
+			line(y, host ? col(TongueDodgeEnabled()) : cMuted, buf); y += lh;
+			y = SurfWrapDesign(y, cHint, UiText(UiId::TongueDodgeHint,
+				L"    预计即将被拉时自动闲置再接管。手持利器近战或电锯时不触发。需服务器允许闲置。"), MenuHintGap());
+			break;
 		case LocalListenMenuAction::OpenSlots:
 			wcsncpy_s(buf, _countof(buf), UiText(UiId::LocalSlotsEntry,
 				L"[6] 玩家槽位数量 【进入设置】"), _TRUNCATE);
@@ -375,31 +391,8 @@ if (g_menuSub == 0 || g_menuSub == 1) {
 	}
 }
 
-if (subN > 1) {
-	MenuNoteBottom(g_menuContentBottom + MenuDesignLineH() + 10);
-	if (!g_menuLayoutDry) {
-		wchar_t tip[96]{};
-		if (g_menuSub <= 0)
-			wcsncpy(tip, UiText(UiId::Text_b825dd88, L"→ 下一页（→键）"), 95);
-		else
-			wcsncpy(tip, UiText(UiId::Text_465c2dbc, L"← 上一页（←键）"), 95);
-		tip[95] = 0;
-		static unsigned long s_localPageTipFont = 0;
-		static int s_localPageTipFontEpoch = 0;
-		const unsigned long useFont = MenuOutlineTipFont(&s_localPageTipFont, &s_localPageTipFontEpoch);
-		const int tipY = MenuSy(g_menuFrameDesignH - MenuFooterReserve() - MenuDesignLineH());
-		const int tipX = MenuSx(14);
-		const int tipMaxR = MenuSx(MenuFrameDesignW() - 14);
-		int tipW = SurfTextWFont(useFont, tip);
-		int drawX = tipX;
-		if (drawX + tipW > tipMaxR)
-			drawX = tipMaxR - tipW;
-		if (drawX < tipX) drawX = tipX;
-		SurfTextAt(useFont, drawX, tipY, RGB(255, 56, 56), tip);
-	}
-}
-
 footerNav();
+pageNav(subN);
 
 	}
 	else if (g_menuPage == kMenuPageLocalBug) {

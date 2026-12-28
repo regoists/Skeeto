@@ -23,6 +23,7 @@ skeeto_menu
     打开或关闭 Skeeto 数字菜单。 / Toggle the Skeeto numbered menu.
 
 skeeto_macro_editor
+    仅限本地服主机。
     打开智能按键宏编辑器。选择快速预设或录制键鼠操作，设置触发键，打开宏总开关并保存。编辑器不会改写原有 bind。
     鼠标连射宏：按住触发键时对有弹的半自动武器尝试连射，武器范围与「半自动武器按住连发」一致，默认按下 10 ms、松开 40 ms，实际射速由游戏决定。绑定左键请点选 M1 并关闭「保留原键」。
     连射仅对未倒地的生还者生效，切枪、空仓、换弹或互动时停止。已启用「半自动武器按住连发」时，优先使用原功能。
@@ -30,6 +31,7 @@ skeeto_macro_editor
     一键吃药宏会使用止痛药或肾上腺素，然后切回原武器。快速近战宏会切出近战武器，砍一刀后切回主武器。
     这两个动作会等待武器就绪，无需额外设置部署延时。在「添加动作」的「游戏动作」里也可以单独选用。
     触发键支持游戏内的键盘按键、鼠标左右键、中键、两个侧键和上下滚轮。滚轮不支持按住触发。
+    Macros run only on a listen host.
     Open the smart key macro editor. Pick a preset or record in a map, assign a trigger, enable macros and save. Editor shortcuts leave existing binds intact.
     Rapid fire: hold to fire a loaded semi-automatic weapon (10 ms down, 40 ms up). Supports the same weapons as hold-to-fire. The game sets the actual fire rate. For left click, select M1 and turn off key passthrough.
     Rapid fire requires a standing survivor and stops on weapon switch, empty clip, reload or interaction. Hold-to-fire takes priority when enabled.
