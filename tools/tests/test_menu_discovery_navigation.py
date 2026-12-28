@@ -148,6 +148,20 @@ int main(){
  wcscpy_s(input,L"不存在的结果");MenuDiscoveryPump();assert(!MenuDiscoveryResults().index.count);
  nextResult=skedit::Result::Cancelled;MenuDiscoveryPump();assert(g_menuSub==3&&g_menuSearch.count==savedCount);
  active=++nextTicket;MenuProcessKey(1);assert(active&&!g_menuSearchRequest);active=0;
+ // #31: repeated valid picks return automatically, never grow history.
+ Select(Find(L"战斗增强与视听优化"));assert(g_menuPage==kMenuPageCombatVisual);
+ const int combatDepth=MenuReturnDepth();
+ MenuProcessKey(8);assert(g_menuPage==kMenuPageSafeMusic);
+ for(int i=0;i<24;++i){
+  MenuProcessKey(3);assert(g_menuPage==kMenuPageSafeMusicList);
+  MenuNavigate(kMenuPageSafeMusicList,1);
+  MenuProcessKey(4);assert(g_menuPage==kMenuPageSafeMusicList&&musicSaves==i);
+  MenuProcessKey(i%3+1);
+  assert(selectedTrack==9+i%3&&musicSaves==i+1&&g_menuPage==kMenuPageSafeMusic);
+  assert(MenuReturnDepth()==combatDepth+1);
+ }
+ MenuProcessKey(0);assert(g_menuPage==kMenuPageCombatVisual&&MenuReturnDepth()==combatDepth);
+ MenuProcessKey(0);assert(g_menuPage==kMenuPageSearch);
  // A root action is only located, including the root's native close/back exception.
  const int changelog=Find(L"打开 Skeeto 更新日志");Select(changelog);assert(g_menuPage==0&&actions==0);
  MenuProcessKey(0);assert(g_menuPage==kMenuPageSearch&&g_menuVisible);
@@ -220,7 +234,14 @@ class Navigation(unittest.TestCase):
         fixture += 'bool SkeetoOpenRootDoc(const char*,const wchar_t*){++actions;return true;}\n'
         fixture += 'bool MenuShellRootKey(int digit){' + gen.body(root_keys, r'^bool MenuShellRootKey\(int digit\)\s*\{') + '}\n'
         fixture += 'int MenuShellRootSubForTargetPage(int targetPage){' + gen.body(root_keys, r'^int MenuShellRootSubForTargetPage\(int targetPage\)\s*\{') + '}\n'
-        fixture += 'void MenuProcessKeyImpl(int digit){if(MenuDiscoveryPage(g_menuPage)){MenuDiscoveryKey(digit);return;}if(MenuShellRootKey(digit))return;else if(digit==0)MenuNavigate(0);else ++actions;}\n'
+        music = locate("skeeto_safe_music_menu.cpp").read_text(encoding="utf-8-sig")
+        fixture += '#include "menu/pages/skeeto_safe_music_menu.h"\n'
+        fixture += 'int selectedTrack=-1,musicSaves=0;int SafeMusicCatalogEntryCount(){return 12;}\n'
+        fixture += 'void SafeMusicSelectTrack(int index){selectedTrack=index;}void SafeMusicLeaveMenu(){}\n'
+        fixture += 'bool SafeMusicApplyMenuAction(SafeMusicMenuAction,int){return false;}void SaveSettings(){++musicSaves;}\n'
+        fixture += 'bool MenuSelectChoice(int){return true;}\n'
+        fixture += 'bool SafeMusicMenuKey(int digit){' + gen.body(music, r'^bool SafeMusicMenuKey\(int digit\)\s*\{') + '}\n'
+        fixture += 'void MenuProcessKeyImpl(int digit){if(MenuDiscoveryPage(g_menuPage)){MenuDiscoveryKey(digit);return;}if(g_menuPage==kMenuPageCombatVisual&&digit==8){MenuNavigate(kMenuPageSafeMusic);return;}if(SafeMusicMenuKey(digit)||MenuShellRootKey(digit))return;else if(digit==0)MenuNavigate(0);else ++actions;}\n'
         dispatch = locate("skeeto_menu_route_dispatch.cpp").read_text(encoding="utf-8-sig")
         fixture += 'void MenuNavigate(int page,int sub,int navSelection,int anchor){' + gen.body(dispatch, r"^void MenuNavigate\(int page, int sub, int navSelection, int anchor\)\s*\{") + '}\n'
         fixture += discovery_body

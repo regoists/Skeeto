@@ -168,7 +168,12 @@ void MenuProcessKey(int digit) {
 	}
 	const int childPage = g_menuPage;
 	if (childPage == parentPage) return;
-	if (digit == 0) {
+	// A picker can finish by navigating straight back to its caller. Consume
+	// that exact frame once. Search links can intentionally start a new query.
+	const auto* top = MenuReturnStackSlot(MenuReturnDepth() - 1);
+	const bool selected = top && top->childPage == parentPage && top->parentPage == childPage
+		&& parentPage != kMenuPageSearch && childPage != kMenuPageSearch;
+	if (digit == 0 || selected) {
 		if (MenuReturnDepth() == 0 && childPage == kMenuPageRoot) {
 			const int sub = MenuShellRootSubForTargetPage(parentPage);
 			if (sub >= 0) MenuNavigate(kMenuPageRoot, sub);
