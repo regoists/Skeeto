@@ -19,17 +19,17 @@ Current Skeeto Maintainers (New Collaborators Welcome)
 Skeeto 当前维护团队成员（欢迎加入）：@regoists(regoists) @深巷里的布偶丶(ragdoll632-maker) @星空玩偶丶夜云(yeyunyyds) @千早ですわ(Ano7ia) @西红柿炒蕃茄吖(whistle003) @Rain_wen(wen285) @Miku哒呦_(WALZX123)
 Skeeto 公开交流群：1134573906
 
-## 未发布 / Unreleased
+## 2.3.7（2026-12-28）
 	Skeeto核心：
 新增：
-- 世界 HUD 的特感头部标记新增 12 种可选颜色，默认保留原来的红色。 (@regoists)
+- 世界 HUD 的特感头部标记新增 12 种可选颜色，默认保留原来的红色。
 修复：
-- 修复在「安全屋结算音乐」中反复选曲后，需要多次按 0 才能返回上级菜单的问题。 (@regoists)
+- 修复在「安全屋结算音乐」中反复选曲后，需要多次按 0 才能返回上级菜单的问题。
 	Skeeto Core:
 Added:
-- Added 12 color choices for special infected head marks in World HUD. The original red remains the default. (@regoists)
+- Added 12 color choices for special infected head marks in World HUD. The original red remains the default.
 Fixed:
-- Fixed having to press 0 repeatedly to go back after choosing multiple tracks in Safe-room completion music. (@regoists)
+- Fixed having to press 0 repeatedly to go back after choosing multiple tracks in Safe-room completion music.
 
 ## 2.3.6（2026-12-27） ——> 本次更新由 @regoists (regoists) 和 @Rain_wen (wen285) 共同开发。Developed by @regoists (regoists) and @Rain_wen (wen285).
 	Skeeto核心：

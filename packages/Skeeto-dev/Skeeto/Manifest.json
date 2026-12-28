@@ -4,12 +4,12 @@
   "update_protocol": 1,
   "requires_manual_migrate": false,
   "install_layout": 2,
-  "semver": "2.3.6",
+  "semver": "2.3.7",
   "files": [
     {
       "relative": "skeeto.dll",
       "role": "core",
-      "hash": "f1c851f789a0932e721abeeb29ef8da6ae12dc1f509eb874347fc6680ed253dc"
+      "hash": "c8cf4ae20f68246296397ba3797ec2c993a7b80b1b73d644aad3ec9ba5d8df21"
     },
     {
       "relative": "bin\\wininet.dll",
@@ -19,7 +19,7 @@
     {
       "relative": "VERSION.txt",
       "role": "marker",
-      "hash": "493b8456e8ad3e991a759440106053bbf09cda3d084c0d29fd534f7309b8098d"
+      "hash": "90e6d29b0d1b1813d8233762b3fea82f139764811320991338eb8b115ab2b02f"
     },
     {
       "relative": "SKEETO_WORKSHOP.txt",

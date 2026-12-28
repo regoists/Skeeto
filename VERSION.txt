@@ -1,5 +1,5 @@
-Skeeto 2.3.6
-released=2026-12-27
-semver=2.3.6
+Skeeto 2.3.7
+released=2026-12-28
+semver=2.3.7
 module=steam-bootstrap-transactional-update
-note=Smart key macros, automatic Smoker tongue dodge, in-game creator support and outline-free CF dynamic crosshairs
+note=Special infected head marker colors and safe-room music menu navigation fix
