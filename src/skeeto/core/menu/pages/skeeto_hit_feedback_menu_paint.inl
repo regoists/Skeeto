@@ -179,7 +179,7 @@ void HitFeedbackMenuPaint(Line line, Rule rule, Footer footer, PageNav pageNav,
 				toggle(label, g_optCfThrowVoice, color);
 			}
 			hint = UiText(UiId::FeedbackThrowVoiceHint,
-			L"    需选用支持投掷喊话的普感配音包；缺少对应语音时保留原声。");
+			L"    投出后才播放普感配音包的喊话，缺少对应语音时保留原声。");
 			break;
 		default:
 			continue;

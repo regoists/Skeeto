@@ -19,6 +19,15 @@ Current Skeeto Maintainers (New Collaborators Welcome)
 Skeeto 当前维护团队成员（欢迎加入）：@regoists(regoists) @深巷里的布偶丶(ragdoll632-maker) @星空玩偶丶夜云(yeyunyyds) @千早ですわ(Ano7ia) @西红柿炒蕃茄吖(whistle003) @Rain_wen(wen285) @Miku哒呦_(WALZX123)
 Skeeto 公开交流群：1134573906
 
+## 未发布 / Unreleased
+	Skeeto核心：
+修复：
+- 修复开启「投掷喊话替换」后仍能听到自己拉栓喊话的问题。普感配音包有对应语音时，燃烧瓶、土制炸弹和胆汁瓶投出后才播放一次，取消投掷时不播放。缺少对应语音时保留原声。 (@wen285)
+
+	Skeeto Core:
+Fixed:
+- Fixed original throw callouts playing during preparation with throw callout replacement enabled. A matching Common Infected pack line plays once after you throw a Molotov, pipe bomb or bile jar. Canceling the throw plays no pack line. Missing lines keep the original callout. (@wen285)
+
 ## 2.3.7（2026-12-28）
 	Skeeto核心：
 新增：

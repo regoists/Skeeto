@@ -38,9 +38,10 @@ bool g_throwNoticeHudAbs = false;
 int g_throwNoticeHudAlign = 4;
 int g_throwNoticeHudOffX = 0;
 int g_throwNoticeHudOffY = 108;
-struct ThrowNoticeProp { uint8_t* prop = nullptr; RecvVarProxyFn original = nullptr; };
+struct ThrowNoticeProp { uint8_t* prop = nullptr; RecvVarProxyFn original = nullptr; unsigned kinds = 0; };
 static ThrowNoticeProp g_throwNoticeProps[3]{};
 static unsigned g_throwNoticePropCount = 0;
+static unsigned g_throwNoticeLiveKinds = 0;
 static void* g_throwNoticeClasses[3]{};
 
 static int g_throwNoticeUserId = 0;
@@ -48,7 +49,8 @@ static int g_throwNoticeKind = 0;
 static DWORD g_throwNoticeUntil = 0;
 static wchar_t g_throwNoticeName[24]{};
 
-struct ThrowNoticeJob { void* entity; int index, thrower; DWORD at; };
+struct ThrowNoticeJob { void* entity; int index, thrower; DWORD at; unsigned voiceSession; };
+static std::atomic<unsigned> g_throwVoiceSession{0};
 static ThrowNoticeJob g_throwNoticeQueue[32]{};
 static unsigned g_throwNoticeQueued = 0;
 static SRWLOCK g_throwNoticeLock = SRWLOCK_INIT;
@@ -65,44 +67,48 @@ std::atomic<bool> g_cfThrowVoiceReady{false};
 static std::atomic<bool> g_cfThrowHookWanted{false};
 static DlcFx g_cfThrowFx[3]{};
 
-// Owned by the Paint/game thread, including the guarded EmitSound callback.
-static skthrowvoice::Evidence g_cfThrowEvidence;
-static unsigned g_cfThrowEpoch = ~0u;
-static int g_cfThrowPredictedHandle = 0;
+// Only Paint selects assets or emits sounds. A received projectile belongs
+// to the voice selection and player that were active when it was queued.
+static std::atomic<skthrowvoice::Gate> g_cfThrowGate{};
+static skthrowvoice::Window g_cfThrowWindow;
 static int g_cfThrowLocal = 0;
-static bool g_cfThrowAvailable[3]{};
+
+static void CfThrowVoiceInvalidate() {
+	g_cfThrowGate.store({}, std::memory_order_release);
+	g_cfThrowWindow = {};
+	g_throwVoiceSession.fetch_add(1, std::memory_order_relaxed);
+}
 
 static bool CfThrowAssetExists(const char* path) {
-	if (!path || !path[0] || skthrowvoice::Classify(path) != skthrowvoice::Callout::None) return false;
+	path = NormSoundSample(path);
+	if (!path[0] || skthrowvoice::Classify(path)) return false;
 	char resource[104]{};
 	snprintf(resource, sizeof(resource), "sound/%s", path);
 	return DlcGameFileExists(resource);
 }
 
-static bool CfThrowVoiceRefresh() {
+static unsigned CfThrowVoiceRefresh() {
 	static unsigned generation = ~0u, epoch = ~0u;
 	static char selected[48]{};
-	static bool any = false;
+	static unsigned available = 0;
 	const bool wanted = g_optCfThrowVoice && g_optSound && g_optSfxVol > 0
 		&& g_run.load(std::memory_order_relaxed) && SkeetoFeaturesOn() && !g_optPauseSampling
 		&& g_paintInGame.load(std::memory_order_relaxed) && !g_paintLoading.load(std::memory_order_relaxed)
 		&& !g_hudPostMissionQuiet && FeedbackLocalSurvivorActive();
-	if (!wanted) return false;
+	if (!wanted) return 0;
 	const char* id = DlcGetSoundSelected("ci");
 	if (!_stricmp(id, "follow")) id = DlcGetSelected("ci");
 	const unsigned world = g_feedbackQueueEpoch.load(std::memory_order_relaxed);
 	const unsigned catalog = DlcCatalogGeneration();
-	if (generation == catalog && epoch == world && !_stricmp(selected, id)) return any;
-	g_cfThrowEvidence = {};
-	g_cfThrowVoiceReady.store(false, std::memory_order_release);
-	if (!DlcEngineCatalogReady()) return false;
+	if (generation == catalog && epoch == world && !_stricmp(selected, id)) return available;
+	if (!DlcEngineCatalogReady()) return 0;
+	CfThrowVoiceInvalidate();
 	generation = catalog; epoch = world;
 	strncpy_s(selected, id, _TRUNCATE);
-	any = false;
+	available = 0;
 	static const char* keys[] = {"throw_molotov", "throw_pipe", "throw_vomitjar"};
 	for (int i = 0; i < 3; ++i) {
 		DlcFx& fx = g_cfThrowFx[i];
-		g_cfThrowAvailable[i] = false;
 		if (!DlcResolveKillVoiceNamed("ci", keys[i], &fx)) continue;
 		if (!CfThrowAssetExists(fx.sound)) fx.sound[0] = 0;
 		int kept = 0;
@@ -112,10 +118,9 @@ static bool CfThrowVoiceRefresh() {
 			++kept;
 		}
 		fx.soundExtraCount = kept;
-		g_cfThrowAvailable[i] = fx.sound[0] || kept;
-		any = any || g_cfThrowAvailable[i];
+		if (fx.sound[0] || kept) available |= 1u << i;
 	}
-	return any;
+	return available;
 }
 
 bool CfThrowVoiceHooksWanted() {
@@ -123,45 +128,30 @@ bool CfThrowVoiceHooksWanted() {
 		&& g_run.load(std::memory_order_relaxed);
 }
 
-static bool CfThrowVoiceCanReplace() {
-	if (!g_cfThrowVoiceReady.load(std::memory_order_acquire)
-		|| !g_paintTid || GetCurrentThreadId() != g_paintTid) return false;
-	if (!g_optCfThrowVoice || !g_optSound || g_optSfxVol <= 0
-		|| g_optPauseSampling || g_hudPostMissionQuiet || !SkeetoFeaturesOn()
-		|| !g_run.load(std::memory_order_relaxed)
-		|| !g_paintInGame.load(std::memory_order_relaxed) || g_paintLoading.load(std::memory_order_relaxed)
-		|| g_cfThrowEpoch != g_feedbackQueueEpoch.load(std::memory_order_relaxed)
-		|| g_cfThrowLocal != g_dbgLocalEnt.load(std::memory_order_relaxed)) return false;
-	return true;
-}
-
-static void CfThrowVoiceEmit(int kind) {
-	if (g_cfThrowEvidence.consumed || g_cfThrowEvidence.activeEmitted) return;
-	char sample[96]{};
-	if (DlcPickSound(&g_cfThrowFx[kind - 1], sample, sizeof(sample)))
-		g_cfThrowEvidence.activeEmitted = EngEmitLocalSfx(NormSoundSample(sample),
-			static_cast<float>(g_optSfxVol) / 100.f);
-}
-
-// The sentence route can bypass EmitSound. Suppress its stock line only after
-// the matching local throw has already emitted the replacement.
 bool CfThrowVoiceMuteVanilla(int emitter, int speaker, const char* sample, int flags) {
-	if (!CfThrowVoiceCanReplace() || !g_cfThrowEvidence.activeEmitted) return false;
-	if (!g_cfThrowEvidence.candidate(sample, emitter, g_cfThrowLocal, speaker, flags, GetTickCount()))
-		return false;
-	g_cfThrowEvidence.consumed = true;
-	return true;
+	const auto gate = g_cfThrowGate.load(std::memory_order_acquire);
+	return gate.matches(emitter, speaker, sample, flags)
+		&& gate.epoch == g_feedbackQueueEpoch.load(std::memory_order_relaxed)
+		&& emitter == g_dbgLocalEnt.load(std::memory_order_relaxed)
+		&& g_run.load(std::memory_order_relaxed) && SkeetoFeaturesOn() && FeedbackLocalSurvivorActive();
 }
 
-bool CfThrowVoiceReplacement(int emitter, int speaker, const char* sample, int flags,
-	char (&replacement)[96], float& volume) {
-	if (volume <= 0.f || !CfThrowVoiceCanReplace() || g_cfThrowEvidence.activeEmitted) return false;
-	const int kind = g_cfThrowEvidence.candidate(NormSoundSample(sample), emitter, g_cfThrowLocal, speaker, flags, GetTickCount());
-	if (!kind || !g_cfThrowAvailable[kind - 1]
-		|| !DlcPickSound(&g_cfThrowFx[kind - 1], replacement, sizeof(replacement))) return false;
-	g_cfThrowEvidence.consumed = true;
-	volume = static_cast<float>(g_optSfxVol) / 100.f;
-	return true;
+static void CfThrowVoicePublish(int local, int kind, unsigned available, DWORD now) {
+	g_cfThrowWindow.observe(kind, available, now);
+	g_cfThrowGate.store({g_feedbackQueueEpoch.load(std::memory_order_relaxed),
+		static_cast<unsigned short>(local), static_cast<unsigned short>(g_cfThrowWindow.mask)},
+		std::memory_order_release);
+}
+
+static void CfThrowVoiceOnProjectile(const ThrowNoticeJob& job, int kind, unsigned available, DWORD now) {
+	if (!(available & skthrowvoice::Mask(kind))
+		|| job.voiceSession != g_throwVoiceSession.load(std::memory_order_relaxed)) return;
+	char sample[96]{};
+	if (DlcPickSound(&g_cfThrowFx[kind - 1], sample, sizeof(sample))
+		&& EngEmitLocalSfx(NormSoundSample(sample), static_cast<float>(g_optSfxVol) / 100.f))
+		CfThrowVoicePublish(g_cfThrowLocal, kind, available, now);
+	else
+		CfThrowVoiceInvalidate(); // allow any still-pending stock line on dispatch failure
 }
 
 void ThrowNoticeHudClear() {
@@ -200,7 +190,8 @@ static void ThrowNoticeRecv(const void* data, void* entity, void* out) {
 		return;
 	}
 	if (g_throwNoticeQueued < _countof(g_throwNoticeQueue))
-		g_throwNoticeQueue[g_throwNoticeQueued++] = {entity, value->objectId, thrower, GetTickCount()};
+		g_throwNoticeQueue[g_throwNoticeQueued++] = {entity, value->objectId, thrower, GetTickCount(),
+			g_throwVoiceSession.load(std::memory_order_relaxed)};
 	ReleaseSRWLockExclusive(&g_throwNoticeLock);
 }
 
@@ -208,6 +199,7 @@ static void ThrowNoticePatch(bool wanted) {
 	if (g_throwNoticeHooksOn.load(std::memory_order_relaxed) == wanted)
 		return;
 	g_throwNoticeWanted.store(false, std::memory_order_release);
+	g_throwNoticeLiveKinds = 0;
 	for (unsigned i = 0; i < g_throwNoticePropCount; ++i) {
 		auto& prop = g_throwNoticeProps[i];
 		auto* slot = reinterpret_cast<PVOID volatile*>(prop.prop + 0x20);
@@ -215,6 +207,8 @@ static void ThrowNoticePatch(bool wanted) {
 		void* replacement = wanted ? reinterpret_cast<void*>(&ThrowNoticeRecv) : reinterpret_cast<void*>(prop.original);
 		if (InterlockedCompareExchangePointer(slot, replacement, expected) != expected)
 			skmem::NoteFault((uintptr_t)_ReturnAddress());
+		else if (wanted)
+			g_throwNoticeLiveKinds |= prop.kinds;
 	}
 	g_throwNoticeHooksOn = wanted;
 }
@@ -232,13 +226,18 @@ static void ThrowNoticeConfigure(bool wanted) {
 }
 
 void ThrowNoticeHudResetProjectiles() {
+	// Toggling only the teammate HUD must not discard or re-arm a local throw.
+	if (g_optCfThrowVoice && CfThrowVoiceHooksWanted()) return;
 	AcquireSRWLockExclusive(&g_throwNoticeLock);
 	g_throwNoticeQueued = 0;
 	ReleaseSRWLockExclusive(&g_throwNoticeLock);
 	memset(g_throwNoticeSeen, 0, sizeof(g_throwNoticeSeen));
 }
 
-void ThrowNoticeRestoreProxy() { ThrowNoticePatch(false); }
+void ThrowNoticeRestoreProxy() {
+	g_cfThrowGate.store({}, std::memory_order_release);
+	ThrowNoticePatch(false);
+}
 
 void ThrowNoticeOnClientClass(ClientClass* cc) {
 	if (!cc || !cc->name || !cc->table)
@@ -260,40 +259,35 @@ void ThrowNoticeOnClientClass(ClientClass* cc) {
 			if (IsExec(reinterpret_cast<void*>(original)))
 				g_throwNoticeProps[g_throwNoticePropCount++] = {prop, original};
 		}
+		// The three classes can share one inherited m_hThrower property.
+		if (n < g_throwNoticePropCount) g_throwNoticeProps[n].kinds |= 1u << k;
 		break;
 	}
 }
 
 void ThrowNoticeHudPump() {
-	const bool resources = CfThrowVoiceRefresh();
+	const unsigned resources = CfThrowVoiceRefresh();
 	const bool baseLive = SkeetoFeaturesOn() && g_run.load(std::memory_order_relaxed)
 		&& g_paintInGame.load(std::memory_order_relaxed) && !g_paintLoading.load(std::memory_order_relaxed)
 		&& !g_hudPostMissionQuiet;
 	const bool wanted = ((g_optThrowNoticeHud && baseLive) || resources);
 	ThrowNoticeConfigure(wanted);
-	g_cfThrowHookWanted.store(resources, std::memory_order_release);
-	const bool voiceReady = resources && (g_engineSoundInternalHooked.load(std::memory_order_acquire)
+	const unsigned available = resources & g_throwNoticeLiveKinds;
+	g_cfThrowHookWanted.store(available != 0, std::memory_order_release);
+	const bool voiceReady = available && (g_engineSoundInternalHooked.load(std::memory_order_acquire)
 		|| g_engineSoundHooked || g_soundStartHooked.load(std::memory_order_acquire));
-	const unsigned epoch = g_feedbackQueueEpoch.load(std::memory_order_relaxed);
 	const int local = voiceReady ? g_dbgLocalEnt.load(std::memory_order_relaxed) : 0;
-	if (!voiceReady || epoch != g_cfThrowEpoch || local != g_cfThrowLocal) {
-		g_cfThrowEvidence = {};
-		g_cfThrowPredictedHandle = 0;
-		g_cfThrowEpoch = epoch;
+	if (local != g_cfThrowLocal) {
+		CfThrowVoiceInvalidate();
 		g_cfThrowLocal = local;
 	}
 	g_cfThrowVoiceReady.store(voiceReady, std::memory_order_release);
 	g_throwNoticeWanted.store(wanted, std::memory_order_release);
-	if (voiceReady && local > 0) {
+	if (local > 0) {
 		void* pawn = nullptr;
 		int handle = 0;
 		const int kind = ClientUxLocalThrowableKind(&pawn, &handle);
-		if (kind > 0 && g_cfThrowAvailable[kind - 1] && handle != g_cfThrowPredictedHandle
-			&& ClientUxThrowAccepted(handle)) {
-			g_cfThrowPredictedHandle = handle;
-			g_cfThrowEvidence.note(kind, GetTickCount());
-			if (g_soundStartHooked.load(std::memory_order_acquire)) CfThrowVoiceEmit(kind);
-		}
+		CfThrowVoicePublish(local, kind, available, GetTickCount());
 	}
 	if (!wanted) return;
 	ThrowNoticeJob jobs[32];
@@ -323,28 +317,25 @@ void ThrowNoticeHudPump() {
 			}
 		if (!kind)
 			continue;
-		using RefFn = const unsigned long*(__thiscall*)(void*);
-		auto ref = reinterpret_cast<RefFn>(VGet(job.entity, 2));
-		unsigned long handle = 0;
-		if (!ref || !IsExec(reinterpret_cast<void*>(ref)) || !skmem::Copy(&handle, ref(job.entity), sizeof(handle))
-			|| !handle || handle == ~0ul || (handle & 0xfff) != unsigned(job.index))
+		const unsigned handle = static_cast<unsigned>(EntGetRefHandle(current));
+		if ((handle & 0xfff) != unsigned(job.index))
 			continue;
 		if (g_throwNoticeSeen[job.index] == handle)
 			continue;
 		void* player = EntFromHandleStrict(job.thrower);
 		const int playerIndex = job.thrower & 0xfff;
 		int team = 0;
-		PlayerInfo info{};
-		if (!player || !EntRead(player, g_offTeam, &team) || team != 2
-			|| !EngPlayerInfo(playerIndex, &info) || info.userid <= 0)
+		if (!player || !EntRead(player, g_offTeam, &team) || team != 2)
 			continue;
 		g_throwNoticeSeen[job.index] = handle;
 		if (playerIndex == EngLocal()) {
-			if (voiceReady && g_cfThrowAvailable[kind - 1] && now - job.at <= 650u)
-				g_cfThrowEvidence.note(kind, job.at);
+			if (playerIndex == local)
+				CfThrowVoiceOnProjectile(job, kind, available, now);
 			continue;
 		}
-		if (!g_optThrowNoticeHud || g_hudPostMissionQuiet)
+		PlayerInfo info{};
+		if (!g_optThrowNoticeHud || g_hudPostMissionQuiet
+			|| !EngPlayerInfo(playerIndex, &info) || info.userid <= 0)
 			continue;
 		g_throwNoticeUserId = info.userid;
 		g_throwNoticeKind = kind;

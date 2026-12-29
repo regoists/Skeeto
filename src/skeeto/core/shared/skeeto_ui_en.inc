@@ -4553,7 +4553,7 @@ SKEETO_UI(FeedbackPickerEnter, L"[1] Free Mix (icons / voice) [Settings]")
 SKEETO_UI(FeedbackPickerVisualPageInfo, L"Page %d/%d · icons available: %d")
 SKEETO_UI(FeedbackPickerVoicePageInfo, L"Page %d/%d · voices available: %d")
 SKEETO_UI(FeedbackThrowVoice, L"[6] Throw callout replacement %s")
-SKEETO_UI(FeedbackThrowVoiceHint, L"    Requires a compatible Common Infected voice pack. Missing lines keep the original callout.")
+SKEETO_UI(FeedbackThrowVoiceHint, L"    Plays the Common Infected pack line after release. Missing lines keep the original callout.")
 
 // CF bio/challenge kill feedback (independent page, 18 items / 2 sub-pages).
 SKEETO_UI(CfHudTitle, L"CF Bio/Challenge Kill Feedback  v%s")

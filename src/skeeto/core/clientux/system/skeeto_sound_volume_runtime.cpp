@@ -552,7 +552,7 @@ extern "C" void __cdecl SkeetoScaleSoundStartVolume(void* params) {
 		if (CfThrowVoiceHooksWanted() && *volume > 0.f && CfThrowVoiceMuteVanilla(
 			*reinterpret_cast<const int*>(start + 0x04),
 			*reinterpret_cast<const int*>(start + 0x3C),
-			name, *reinterpret_cast<const int*>(start + 0x30))) {
+			NormalizeSoundSample(name), *reinterpret_cast<const int*>(start + 0x30))) {
 			*volume = 0.f;
 			return;
 		}
@@ -573,11 +573,10 @@ static void __fastcall Hooked_EngineSoundEmitLevel(void* ecx, void* edx, void* f
 	if (vol <= 0.f && IdleFlashMuteActive() && IsFlashlightSample(sample))
 		return;
 	if (g_origEngineSoundEmitLevel && (void*)g_origEngineSoundEmitLevel != (void*)&Hooked_EngineSoundEmitLevel) {
-		char replacement[96];
-		float outVolume = vol;
-		const bool replaced = !internal && CfThrowVoiceReplacement(entIndex, speakerEntity, sample, flags, replacement, outVolume);
-		g_origEngineSoundEmitLevel(ecx, filter, entIndex, channel, replaced ? replacement : sample,
-			outVolume, soundLevel, flags, pitch,
+		if (!internal && vol > 0.f && CfThrowVoiceHooksWanted()
+			&& CfThrowVoiceMuteVanilla(entIndex, speakerEntity, NormalizeSoundSample(sample), flags)) return;
+		g_origEngineSoundEmitLevel(ecx, filter, entIndex, channel, sample,
+			vol, soundLevel, flags, pitch,
 			origin, direction, origins, updatePositions, soundTime, speakerEntity);
 	}
 }
@@ -593,11 +592,10 @@ static void __fastcall Hooked_EngineSoundEmitAtten(void* ecx, void* edx, void* f
 	if (vol <= 0.f && IdleFlashMuteActive() && IsFlashlightSample(sample))
 		return;
 	if (g_origEngineSoundEmitAtten && (void*)g_origEngineSoundEmitAtten != (void*)&Hooked_EngineSoundEmitAtten) {
-		char replacement[96];
-		float outVolume = vol;
-		const bool replaced = !internal && CfThrowVoiceReplacement(entIndex, speakerEntity, sample, flags, replacement, outVolume);
-		g_origEngineSoundEmitAtten(ecx, filter, entIndex, channel, replaced ? replacement : sample,
-			outVolume, attenuation, flags, pitch,
+		if (!internal && vol > 0.f && CfThrowVoiceHooksWanted()
+			&& CfThrowVoiceMuteVanilla(entIndex, speakerEntity, NormalizeSoundSample(sample), flags)) return;
+		g_origEngineSoundEmitAtten(ecx, filter, entIndex, channel, sample,
+			vol, attenuation, flags, pitch,
 			origin, direction, origins, updatePositions, soundTime, speakerEntity);
 	}
 }
@@ -613,11 +611,10 @@ static void __fastcall Hooked_EngineSoundEmitInternal(void* ecx, void* edx, void
 		return;
 	EngineSoundEmitFn original = g_origEngineSoundEmitInternal;
 	if (original && (void*)original != (void*)&Hooked_EngineSoundEmitInternal) {
-		char replacement[96];
-		float outVolume = vol;
-		const bool replaced = CfThrowVoiceReplacement(entIndex, speakerEntity, sample, flags, replacement, outVolume);
-		original(ecx, filter, entIndex, channel, replaced ? replacement : sample,
-			outVolume, soundLevel, flags, pitch,
+		if (vol > 0.f && CfThrowVoiceHooksWanted()
+			&& CfThrowVoiceMuteVanilla(entIndex, speakerEntity, NormalizeSoundSample(sample), flags)) return;
+		original(ecx, filter, entIndex, channel, sample,
+			vol, soundLevel, flags, pitch,
 			origin, direction, origins, updatePositions, soundTime, speakerEntity);
 	}
 }

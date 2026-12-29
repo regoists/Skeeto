@@ -24,12 +24,10 @@ void ThrowNoticeRestoreProxy();
 bool ThrowNoticeHudFlashActive(DWORD now);
 
 // CF throw voice state (owned by skeeto_throw_notice.cpp).
-bool CfThrowVoiceReplacement(int emitter, int speaker, const char* sample, int flags,
-	char (&replacement)[96], float& volume);
 // True while the throw-voice consumer needs an engine sound hook installed,
 // even when no standalone sound-volume slider is active.
 bool CfThrowVoiceHooksWanted();
-// Consume the matching stock callout only after a successful local emit.
+// Only mute matching local throw speech. Paint owns pack playback.
 bool CfThrowVoiceMuteVanilla(int emitter, int speaker, const char* sample, int flags);
 extern bool g_optCfThrowVoice;
 extern std::atomic<bool> g_cfThrowVoiceReady;
