@@ -15,6 +15,7 @@ from skeeto_core_paths import CLIENT_RUNTIME, locate
 CORE = ROOT / "src/skeeto/core"
 HARNESS = r'''
 void Log(const char*, ...) {}
+void RuntimeEvent(const char*, const char*) {}
 static bool Save(SettingsFileSave& save) {
     FILE* f = save.Stream();
 SAVE_TAIL
@@ -513,7 +514,7 @@ def main():
     assert '"speed=%d\\n"' not in bus[save_begin:save_end]
     assert '"client_gunfire_volume=%d\\n"' not in bus[save_begin:save_end]
     assert 'fprintf(f, "client_silent_si=%d\\n"' not in bus[save_begin:save_end]
-    save_body = bus[save_begin:save_end].replace("if (!SkeetoSettingsSaveAll(f)) return;", "if (!SkeetoSettingsSaveAll(f)) return false;")
+    save_body = bus[save_begin:save_end].replace("return;", "return false;")
     body = HARNESS.replace("SAVE_TAIL", stock_save + "\n" + save_body)
     host_loop = block(load, r"^\twhile \(char\* line = settings.Next\(\)\) \{")
     body = body.replace("HOST_DISPATCH_LOOP", host_loop).replace("HUD_DISPATCH", calls)

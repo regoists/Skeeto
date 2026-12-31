@@ -91,10 +91,22 @@ STARTUP = r'''
 #include "shared/skeeto_bootstrap_abi.h"
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <string>
 static bool Cleaned(){
- FILE* f=fopen("skeeto.log","rb");if(!f)return false;
- char text[16384]{};fread(text,1,sizeof(text)-1,f);fclose(f);
- return strstr(text,"worker exit (clean shutdown)")!=nullptr;
+ namespace fs=std::filesystem;
+ if(!fs::is_directory("Skeeto_Logs"))return false;
+ for(const auto& entry:fs::recursive_directory_iterator("Skeeto_Logs")){
+  if(entry.path().extension()!=".log")continue;
+  std::ifstream file(entry.path());
+  bool exited=false;
+  for(std::string line;std::getline(file,line);){
+   if(line.find("worker exit (clean shutdown)")!=std::string::npos)exited=true;
+   if(exited && line.find("[Core] session-end")!=std::string::npos)return true;
+  }
+ }
+ return false;
 }
 int wmain(int argc,wchar_t** argv){
  if(argc!=4)return 2;

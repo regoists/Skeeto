@@ -212,15 +212,14 @@ bool g_mainUiServerHandoff = false;
 
 const wchar_t* MainUiFailureHint() {
 	const char* stage = s_nativeFailure.stage;
-	const bool english = g_uiEnglish.load(std::memory_order_relaxed);
 	if (stage && !strcmp(stage, "home-identity"))
-		return english ? L"Home panel changed or unavailable. Reopen the menu." : L"主界面已变化或暂不可用，请重新打开菜单。";
+		return UiText(UiId::MainUiHomeChanged, L"主界面已变化或暂不可用，请重新打开菜单。");
 	if (stage && !strncmp(stage, "lobby-", 6))
-		return english ? L"Lobby action failed. Use the stock lobby entry." : L"大厅操作失败，请使用原版大厅入口。";
+		return UiText(UiId::MainUiLobbyFailed, L"大厅操作失败，请使用原版大厅入口。");
 	if (stage && !strcmp(stage, "panel-missing"))
-		return english ? L"GameUI panel unavailable. Retry from the main menu." : L"原生面板暂不可用，请返回主菜单后重试。";
+		return UiText(UiId::MainUiPanelMissing, L"原生面板暂不可用，请返回主菜单后重试。");
 	if (stage && !strcmp(stage, "command-exception"))
-		return english ? L"Native action failed. Use the stock menu." : L"原生操作执行异常，请使用原版菜单。";
+		return UiText(UiId::MainUiActionFailed, L"原生操作执行异常，请使用原版菜单。");
 	return UiText(UiId::MainUiNativeUnavailable,L"原生入口未通过兼容核验；可从原版主菜单入口操作。");
 }
 

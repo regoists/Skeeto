@@ -65,20 +65,19 @@ for (int i = MenuRowBegin(kHelpDebugMenuItems, g_menuSub); i < MenuRowEnd(kHelpD
 	case HelpDebugMenuAction::ToggleDebugLog: {
 		const int mode = g_debugLogLaunch ? g_debugLogLaunch : g_optDebugLog;
 		swprintf_s(buf, 192, UiText(UiId::Text_305b68ab, L"[1] 平台运行日志 %s"),
-			mode == 2 ? (g_uiEnglish.load() ? L"Light" : L"轻量") : mode == 1 ? (g_uiEnglish.load() ? L"Full" : L"完整") : onoff(false));
-		const bool en = g_uiEnglish.load();
+			mode == 2 ? (UiText(UiId::DebugLogLight, L"轻量")) : mode == 1 ? (UiText(UiId::DebugLogFull, L"完整")) : onoff(false));
 		const auto state = RuntimeLogState();
 		if (mode && state != LogState::Active) {
-			const wchar_t* suffix = state == LogState::Limit ? (en ? L" (limit reached)" : L"（已达上限）") :
-				state == LogState::Pending ? (en ? L" (starting)" : L"（启动中）") :
-				(en ? L" (write failed)" : L"（写入失败）");
+			const wchar_t* suffix = state == LogState::Limit ? (UiText(UiId::DebugLogLimit, L"（已达上限）")) :
+				state == LogState::Pending ? (UiText(UiId::DebugLogStarting, L"（启动中）")) :
+				(UiText(UiId::DebugLogFailed, L"（写入失败）"));
 			wcscat_s(buf, 192, suffix);
 		} else {
 			const auto last = LastLogEnd();
 			if (last == LogState::Failed)
-				wcscat_s(buf, 192, en ? L" (previous write failed)" : L"（上次收尾写入失败）");
+				wcscat_s(buf, 192, UiText(UiId::DebugLogLastFailed, L"（上次收尾写入失败）"));
 			else if (last == LogState::Limit)
-				wcscat_s(buf, 192, en ? L" (previous limit reached)" : L"（上次收尾达上限）");
+				wcscat_s(buf, 192, UiText(UiId::DebugLogLastLimit, L"（上次收尾达上限）"));
 		}
 		rowColor = g_debugLogLaunch ? cMuted : col(mode != 0);
 	}

@@ -108,6 +108,12 @@ def compile_cpp(sources, output: Path, *, flags=(), includes=(), libs=(),
                f"/Fo{obj}\\", f"/Fe{output}", *map(str, paths), *libs]
         if link_flags:
             cmd.extend(["/link", *link_flags])
+        # Long checkout paths can put the settings probe above CreateProcessW's limit.
+        if len(subprocess.list2cmdline(cmd).encode("utf-16-le")) >= 32767 * 2:
+            rsp = Path(obj) / "compile.rsp"
+            rsp.write_text("\n".join(subprocess.list2cmdline([arg]) for arg in cmd[1:]),
+                           encoding="utf-16")
+            cmd = [cl, "@" + str(rsp)]
         # With /utf-8, cl writes UTF-8 diagnostics. Decoding them with the ANSI
         # code page (GBK) swallows the ASCII byte after each quote and breaks
         # assertions that match identifiers in compiler errors.
