@@ -3035,6 +3035,8 @@ SKEETO_UI(NavLabel49, L"Route HUD vertical position")
 SKEETO_UI(NavLabel50, L"Minimap shape")
 SKEETO_UI(NavLabel51, L"Route guidance HUD")
 SKEETO_UI(NavHeightWindow, L"Height window (above and below)")
+// L"敌人位置（仅 PvE）"
+SKEETO_UI(NavEnemies, L"Enemy positions (PvE only)")
 SKEETO_UI(NavLabel52, L"Supply marker style")
 SKEETO_UI(NavItemStyleIcon, L"Icons")
 SKEETO_UI(NavItemStyleText, L"Text")

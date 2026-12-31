@@ -1990,6 +1990,7 @@
     NavLabel50,
     NavLabel51,
     NavHeightWindow,
+    NavEnemies,
     NavLabel52,
     NavItemStyleIcon,
     NavItemStyleText,

@@ -3,6 +3,7 @@
 // Skeeto's Paint/menu/settings lifecycle and has no L4N platform dependency.
 #include "navigation/skeeto_navigation.h"
 #include "bus/skeeto_host.h"
+const char* ReadMpGamemode(); // not the helper header: its SDK types clash with navigation/sdk.h
 #include "settings/skeeto_hud_gate_settings.h"
 #include "clientux/listen/skeeto_listen_director.h"
 #include "clientux/system/skeeto_laser_round.h"
@@ -20,7 +21,7 @@
 extern bool SkeetoNavUploadRgba(int id,const unsigned char* data,int width,int height);
 extern std::atomic<unsigned> g_campaignMapEpoch;
 struct Blob {unsigned char* data=nullptr;unsigned size=0;void Clear(){if(data)HeapFree(GetProcessHeap(),0,data);data=nullptr;size=0;}bool Allocate(unsigned n){Clear();if(!n||n>nav::MaxBytes)return false;data=(unsigned char*)HeapAlloc(GetProcessHeap(),0,n);size=data?n:0;return data!=nullptr;}};
-static_assert(controls::PersistCount==skeeto_nav::kSettingCount && controls::HeightIndex==skeeto_nav::kHeightWindowSetting);
+static_assert(controls::PersistCount==skeeto_nav::kSettingCount && controls::HeightIndex==skeeto_nav::kHeightWindowSetting && controls::EnemiesIndex==skeeto_nav::kEnemiesSetting);
 static controls::Settings settings;static nav::Mesh mesh;static nav::ParseJob parser;static Blob loading;
 static minimap::Raster raster;
 static minimap::RasterAt<minimap::DetailedPixels> detailedRaster;
@@ -134,6 +135,7 @@ static bool Player(int index,Vec& position,int& team,bool local){
     return ReadProperty(player,cls,"m_iTeamNum",team)&&team==2&&ReadProperty(player,cls,"m_lifeState",life)&&life==0&&ReadProperty(player,cls,"m_vecOrigin",position)&&Finite(position.x)&&Finite(position.y)&&Finite(position.z)&&nav::Abs(position.x)<1000000&&nav::Abs(position.y)<1000000&&nav::Abs(position.z)<1000000;
 }
 #include "navigation/skeeto_navigation/bug_scan.h"
+#include "navigation/skeeto_navigation/enemy_scan.h"
 static void CancelRead(){if(navFile&&filesystem)VCall<void(__thiscall*)(void*,void*)>(filesystem,3)(filesystem,navFile);navFile=nullptr;parser.Cancel();loading.Clear();readAt=0;}
 static bool MayInspectSupplementalSupply(ClientClass* cls);
 struct ItemClass {ClientClass* cls;items::Kind kind;bool spawn;bool upgrade;items::Label label;int offsets[6];unsigned span;bool supplemental=false;};static ItemClass itemClasses[256];static unsigned itemClassCount;
@@ -404,6 +406,7 @@ static void UpdateFrame(){performance::Measure timing(frameCost);int index=VCall
     v.markerScale=Limit(float(minimap::Pixels)/screenLayout.size,2.f/3,2.f);
     view=v;
     if(settings.teammates){int maxClients=Limit(VCall<int(__thiscall*)(void*)>(engine,21)(engine),1,64);for(int i=1;i<=maxClients;++i)if(i!=index){Vec p;int otherTeam=0;if(Player(i,p,otherTeam,false)&&otherTeam==team)next.teammates[next.count++]=p;}}
+    if(settings.enemies)enemy_scan::Collect(next,Limit(VCall<int(__thiscall*)(void*)>(engine,21)(engine),1,64));else enemy_scan::Reset();
     const bool detailed=minimap::WantsDetailedRaster(screenLayout.size);
     const bool tierChanged=detailed!=detailedFrame;
     if(!sceneValid||!liveFrame||tierChanged||!lastScene.Matches(next)){
@@ -411,7 +414,7 @@ static void UpdateFrame(){performance::Measure timing(frameCost);int index=VCall
             if(tierChanged||!terrainValid||!terrainScene.TerrainMatches(next)){
                 target.BuildTerrain(mesh,v);terrainScene=next;terrainValid=true;
             }
-            target.Compose(mesh,v,next.teammates,next.count,settings.navigation?&navigator:nullptr);
+            target.Compose(mesh,v,next.teammates,next.count,settings.navigation?&navigator:nullptr,next.enemies,next.enemyCount);
         };
         if(detailed)compose(detailedRaster);else compose(raster);
         detailedFrame=detailed;
