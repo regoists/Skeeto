@@ -261,6 +261,12 @@ bool Report(wchar_t* path,const MainUiCareerReport& career,const char* avatarUri
 }
 void Open(const Job& job){
  wchar_t path[MAX_PATH*2]{};if(job.kind==3){swprintf_s(path,L"%s\\Skeeto_更新日志.txt",root);}
+ else if(job.kind==5){
+  if(!root[0] || swprintf_s(path,L"%s\\Skeeto_Logs",root)<0){data.status=3;return;}
+  if(!CreateDirectoryW(path,nullptr)&&GetLastError()!=ERROR_ALREADY_EXISTS){data.status=3;return;}
+  const DWORD attrs=GetFileAttributesW(path);
+  if(attrs==INVALID_FILE_ATTRIBUTES||!(attrs&FILE_ATTRIBUTE_DIRECTORY)||(attrs&FILE_ATTRIBUTE_REPARSE_POINT)){data.status=3;return;}
+ }
  else if(job.kind==4){if(ApplyLabels(job))Save();wchar_t report[MAX_PATH]{};const char* avatarUri=job.bytes&&workerBody[0]=='d'?workerBody:nullptr;if(!Report(report,job.career,avatarUri)){data.status=3;return;}wcscpy_s(path,report);}
  else {
   if(!MainUiExternalValid(job.kind,job.parameter)||!Utf8(job.parameter,path,(int)_countof(path))){data.status=2;return;}
@@ -405,6 +411,12 @@ bool MainUiServicesRecent(const MainUiServerRecord& row){Job j{};j.type=1;j.serv
 bool MainUiServicesBattle(const MainUiBattleRecord& row){Job j{};j.type=2;j.battle=row;return Post(j);}
 bool MainUiServicesQuery(const char* addresses,int n){if(!addresses||n<0||n>kMainUiQueryMax)return false;Job j{};j.type=3;j.kind=n;return Post(j,addresses,n*96);}
 bool MainUiServicesRefresh(){Job j{};j.type=4;return Post(j);}
+bool MainUiServicesOpenLogFolder() {
+ Job j{};
+ j.type=5;
+ j.kind=5; // Fixed game root. Never accept a path from a profile.
+ return Post(j);
+}
 bool MainUiServicesOpen(int kind,const char* text){if(kind<0||kind>4||(kind<3&&!MainUiExternalValid(kind,text)))return false;Job j{};j.type=5;j.kind=kind;if(text)strncpy_s(j.parameter,text,_TRUNCATE);return Post(j);}
 bool MainUiServicesOpenReport(const MainUiCareerReport& career,const MainUiBattleLabel* labels,int labelCount){Job j{};j.type=5;j.kind=4;j.career=career;if(labels&&labelCount>0){if(labelCount>10)labelCount=10;j.labelCount=labelCount;memcpy(j.labels,labels,sizeof(MainUiBattleLabel)*labelCount);}const size_t n=strnlen(g_mainUiAvatarUri,kMainUiAvatarUriChars);if(n&&n<kMainUiAvatarUriChars&&g_mainUiAvatarUri[0]=='d')return Post(j,g_mainUiAvatarUri,n+1);return Post(j);}
 bool MainUiServicesProfile(int kind,const char* text,const char* body){if(kind<0||kind>3||((kind==0||kind==3)&&!body)||((kind==2||kind==3)&&!ProfileLeaf(text)))return false;Job j{};j.type=6;j.kind=kind;j.generation=profileGeneration.load();if(text)strncpy_s(j.parameter,text,_TRUNCATE);if(body){size_t n=strnlen(body,kMainUiProfileBytes);if(n>=kMainUiProfileBytes)return false;return Post(j,body,n+1);}return Post(j);}

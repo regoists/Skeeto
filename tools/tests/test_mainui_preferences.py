@@ -72,6 +72,7 @@ static bool MainUiEditorTextActive(){return g_mainUiEditTextField != 0;}
 static DWORD g_mainUiBindingsAt=0,g_mainUiShortcutStamp=0,g_mainUiConfigSaveAt=0;
 static unsigned g_mainUiTextRevision=0;
 static bool g_mainUiConfigDirty=false;
+static void RuntimeEvent(const char*,const char*) {}
 static std::atomic_int g_mainUiRequest{0};
 static std::map<std::string,std::string> bindings;
 static std::vector<std::string> commands;
@@ -101,6 +102,7 @@ static bool Post(const Job& j,const char* = nullptr,size_t = 0) {
     return true;
 }
 """
+    source += function(services, "bool MainUiServicesOpenLogFolder(")
     source += function(services, "bool MainUiServicesOpen(")
     source += function(services, "bool MainUiServicesOpenReport(")
 
@@ -185,6 +187,7 @@ int main(int argc,char**){
  MainUiCareerReport career{};career.stats.infectedKills={true,12345};strcpy_s(career.weaponNames[0],"AK-47");
  assert(MainUiServicesOpenReport(career)&&queuedOpen==4&&queuedCareer.stats.infectedKills.value==12345);
  career.stats.infectedKills.value=9;career.weaponNames[0][0]='x';assert(queuedCareer.stats.infectedKills.value==12345&&!strcmp(queuedCareer.weaponNames[0],"AK-47"));
+ assert(MainUiServicesOpenLogFolder()&&queuedOpen==5);
  assert(MainUiServicesOpen(4,nullptr)&&queuedOpen==4);
  assert(MainUiServicesOpen(3,nullptr)&&queuedOpen==3);
  assert(!MainUiServicesOpen(5,nullptr)&&!MainUiServicesOpen(-1,nullptr));

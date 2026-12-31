@@ -122,8 +122,8 @@ Run skeeto_render_probe watch after joining a map. Close the console and play. A
 
 报告问题 / Report an issue
 https://github.com/regoists/Skeeto/issues
-附上版本、游戏模式、本地服或专服、复现步骤、预期和实际结果。显示问题请补充分辨率、缩放、套件和截图。需要日志时，可临时在 Steam 启动项加 -skeeto_debug，复现后退出，查看游戏根目录的 skeeto.log，再移除该启动项。公开分享前遮去个人信息、地址和口令。
-Include the version, mode, local or dedicated server, steps, expected result and actual result. For visual issues add resolution, scale, suite and a screenshot. For a diagnostic log, launch once with -skeeto_debug in Steam, reproduce the issue and exit. Look for skeeto.log in the game root and remove the launch option. Redact personal details, addresses and credentials before sharing.
+附上版本、游戏模式、本地服或专服、复现步骤、预期和实际结果。显示问题请补充分辨率、缩放、套件和截图。需要日志时，可临时在 Steam 启动项加 -skeeto_debug，复现后退出，查看游戏根目录下 Skeeto_Logs 中对应日期的日志，再移除该启动项。公开分享前遮去个人信息、地址和口令。
+Include the version, mode, local or dedicated server, steps, expected result and actual result. For visual issues add resolution, scale, suite and a screenshot. For a diagnostic log, launch once with -skeeto_debug in Steam, reproduce the issue and exit. Open Skeeto_Logs in the game root and select the session date and remove the launch option. Redact personal details, addresses and credentials before sharing.
 
 6  更多设置 / More settings
 ----------------------------

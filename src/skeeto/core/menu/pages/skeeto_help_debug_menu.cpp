@@ -24,14 +24,8 @@ bool HelpDebugMenuKey(int digit) {
 			EngClientCmd("play buttons/button10");
 			return true;
 		}
-		g_optDebugLog = !g_optDebugLog;
-		if (g_optDebugLog) {
-			LogOpenIfEnabled();
-			Log("menu: debugLog=1");
-		} else {
-			Log("menu: debugLog=0");
-			LogClose();
-		}
+		g_optDebugLog = g_optDebugLog == 0 ? 2 : g_optDebugLog == 2 ? 1 : 0;
+		RequestLogMode(g_optDebugLog);
 		SaveSettings();
 		EngClientCmd("play buttons/button14");
 		return true;
@@ -44,6 +38,9 @@ bool HelpDebugMenuKey(int digit) {
 		return true;
 	case HelpDebugMenuAction::OpenOpenSourceUrl:
 		MainUiServicesOpen(0, kSkeetoOpenSourceUrl);
+		return true;
+	case HelpDebugMenuAction::OpenLogFolder:
+		if (!MainUiServicesOpenLogFolder()) EngClientCmd("play buttons/button10");
 		return true;
 	case HelpDebugMenuAction::OpenSponsor:
 		MenuNavigate(item->targetPage);

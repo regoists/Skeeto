@@ -5109,7 +5109,7 @@ client_tongue_dodge=0
 -client_tongue_dodge=0
 +world_si_head_mark_tank=1
 +client_tongue_dodge=1
-== seven sha256=70bb12dc1e3019514e194d3245f151a820950d2b27aa1e05119f24e493f5118a
+== seven sha256=20c13d34fcfeb469c80b5b0de485ef153ce9c3908d012c031277a4468f82ed31
 @@ -1,11 +1,11 @@
 -client_dsp_lock=0
 -client_dsp_off=0
@@ -6703,14 +6703,13 @@ client_tongue_dodge=0
 +hud_stock_steam_avatars=1
 +hud_hide_all_custom=1
 +hud_pause_sampling=1
-@@ -972,5 +973,5 @@
+@@ -972 +973 @@
 -sound=0
--debug_log=0
++sound=1
+@@ -974,3 +975,3 @@
 -sfx_volume=100
 -icon=0
 -menu_default_bind=0
-+sound=1
-+debug_log=1
 +sfx_volume=7
 +icon=1
 +menu_default_bind=1
@@ -7236,7 +7235,7 @@ client_tongue_dodge=0
 -client_tongue_dodge=0
 +world_si_head_mark_tank=1
 +client_tongue_dodge=1
-== huge sha256=de6533a5671103cab8f5f711982b52d1f8fe9bd60c8e16a311422affbe5af0b3
+== huge sha256=adc316f1f14800c9ab92eadd531eade3ec1a7e8936d0d4b62407917a943e05b6
 @@ -1,11 +1,11 @@
 -client_dsp_lock=0
 -client_dsp_off=0
@@ -8771,11 +8770,9 @@ client_tongue_dodge=0
 +hud_stock_steam_avatars=1
 +hud_hide_all_custom=1
 +hud_pause_sampling=1
-@@ -972,2 +973,2 @@
+@@ -972 +973 @@
 -sound=0
--debug_log=0
 +sound=1
-+debug_log=1
 @@ -975,2 +976,2 @@
 -icon=0
 -menu_default_bind=0
@@ -9289,7 +9286,7 @@ client_tongue_dodge=0
 -client_tongue_dodge=0
 +world_si_head_mark_tank=1
 +client_tongue_dodge=1
-== negative sha256=cfbe9634dbcc6e0cbb13cab46b020302000e885cc16780b8e23df9f229cd0965
+== negative sha256=a9ab14790e31b0e7b6cf64b90a40ab9ce1d56b60abc884b943af1614b0e1b2b2
 @@ -1,9 +1,9 @@
 -client_dsp_lock=0
 -client_dsp_off=0
@@ -10751,14 +10748,13 @@ client_tongue_dodge=0
 +hud_stock_steam_avatars=1
 +hud_hide_all_custom=1
 +hud_pause_sampling=1
-@@ -972,5 +973,5 @@
+@@ -972 +973 @@
 -sound=0
--debug_log=0
++sound=1
+@@ -974,3 +975,3 @@
 -sfx_volume=100
 -icon=0
 -menu_default_bind=0
-+sound=1
-+debug_log=1
 +sfx_volume=0
 +icon=1
 +menu_default_bind=1
@@ -11258,7 +11254,7 @@ client_tongue_dodge=0
 @@ -586 +586 @@
 -supply_scan_kinds=3fffffffffff
 +supply_scan_kinds=0
-== tuple sha256=50e25d3fdcd5f5a12f2431001d3fc392b8d9024d0129e7926a326c20df79a6cf
+== tuple sha256=4580617cafc4c6a1cab801f0ea7c1640b4e969b1bc74445a7b08ffe282b85cdb
 @@ -1,8 +1,8 @@
 -client_dsp_lock=0
 -client_dsp_off=0
@@ -12836,14 +12832,13 @@ client_tongue_dodge=0
 +hud_stock_steam_avatars=1
 +hud_hide_all_custom=1
 +hud_pause_sampling=1
-@@ -972,5 +973,5 @@
+@@ -972 +973 @@
 -sound=0
--debug_log=0
++sound=1
+@@ -974,3 +975,3 @@
 -sfx_volume=100
 -icon=0
 -menu_default_bind=0
-+sound=1
-+debug_log=1
 +sfx_volume=3
 +icon=1
 +menu_default_bind=1
@@ -15055,7 +15050,7 @@ client_tongue_dodge=0
 +world_si_head_mark_jockey=0
 +world_si_head_mark_charger=0
 +world_si_head_mark_witch=0
-== duplicates-bad-last sha256=2265e2215ce723a7ae404dac184c79f450cccd129e775cf0213a637fdee54069
+== duplicates-bad-last sha256=1bd98acf08d3bd2eed5dd255576e092611faeb6828d8edff090b9c52affa2c84
 @@ -1,11 +1,11 @@
 -client_dsp_lock=0
 -client_dsp_off=0
@@ -16662,14 +16657,13 @@ client_tongue_dodge=0
 +hud_stock_steam_avatars=1
 +hud_hide_all_custom=1
 +hud_pause_sampling=1
-@@ -972,5 +973,5 @@
+@@ -972 +973 @@
 -sound=0
--debug_log=0
++sound=1
+@@ -974,3 +975,3 @@
 -sfx_volume=100
 -icon=0
 -menu_default_bind=0
-+sound=1
-+debug_log=1
 +sfx_volume=5
 +icon=1
 +menu_default_bind=1
@@ -17195,7 +17189,7 @@ client_tongue_dodge=0
 -client_tongue_dodge=0
 +world_si_head_mark_tank=1
 +client_tongue_dodge=1
-== reverse-order sha256=6b081f9024ffc52b31a4ba0464619d3e83e42fe522d92b66758517b7b114f4ff
+== reverse-order sha256=e330d82e122edd9db36522875098c5ce579392363f743f781df4d63982b93798
 @@ -1,12 +1,12 @@
 -client_dsp_lock=0
 -client_dsp_off=0
@@ -18807,7 +18801,7 @@ client_tongue_dodge=0
 -icon=0
 -menu_default_bind=0
 +sound=1
-+debug_log=1
++debug_log=2
 +sfx_volume=2
 +icon=1
 +menu_default_bind=1

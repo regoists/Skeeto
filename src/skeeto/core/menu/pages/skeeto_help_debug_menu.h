@@ -1,6 +1,7 @@
 #pragma once
 #include "menu/shell/skeeto_menu_page.h"
 #include "bus/skeeto_proxy_bridge.h"
+#include "bus/skeeto_hub_menu_externs.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "shared/skeeto_ui_text.h"
 #include "skeeto_version.generated.h"
@@ -9,12 +10,13 @@
 #endif
 #include <Windows.h>
 
-enum class HelpDebugMenuAction : unsigned char { ToggleDebugLog, OpenDisclaimer, OpenDeveloperUrl, OpenOpenSourceUrl, OpenSponsor };
+enum class HelpDebugMenuAction : unsigned char { ToggleDebugLog, OpenDisclaimer, OpenDeveloperUrl, OpenOpenSourceUrl, OpenSponsor, OpenLogFolder };
 struct HelpDebugMenuItem { HelpDebugMenuAction action; int targetPage; };
 static constexpr HelpDebugMenuItem kHelpDebugMenuItems[] = {
 	{HelpDebugMenuAction::ToggleDebugLog, -1}, {HelpDebugMenuAction::OpenDisclaimer, -1},
 	{HelpDebugMenuAction::OpenDeveloperUrl, -1}, {HelpDebugMenuAction::OpenOpenSourceUrl, -1},
 	{HelpDebugMenuAction::OpenSponsor, kMenuPageSponsor},
+	{HelpDebugMenuAction::OpenLogFolder, -1},
 };
 
 
@@ -60,9 +62,26 @@ for (int i = MenuRowBegin(kHelpDebugMenuItems, g_menuSub); i < MenuRowEnd(kHelpD
 	const int digit = MenuRowDigit(i);
 	MenuRowStyle rowColor = cText;
 	switch (kHelpDebugMenuItems[i].action) {
-	case HelpDebugMenuAction::ToggleDebugLog:
-		swprintf_s(buf, 192, UiText(UiId::Text_305b68ab, L"[1] 输出 debug 日志 skeeto.log %s"), onoff(DebugLogWanted()));
-		rowColor = g_debugLogLaunch ? cMuted : col(g_optDebugLog);
+	case HelpDebugMenuAction::ToggleDebugLog: {
+		const int mode = g_debugLogLaunch ? g_debugLogLaunch : g_optDebugLog;
+		swprintf_s(buf, 192, UiText(UiId::Text_305b68ab, L"[1] 平台运行日志 %s"),
+			mode == 2 ? (g_uiEnglish.load() ? L"Light" : L"轻量") : mode == 1 ? (g_uiEnglish.load() ? L"Full" : L"完整") : onoff(false));
+		const bool en = g_uiEnglish.load();
+		const auto state = RuntimeLogState();
+		if (mode && state != LogState::Active) {
+			const wchar_t* suffix = state == LogState::Limit ? (en ? L" (limit reached)" : L"（已达上限）") :
+				state == LogState::Pending ? (en ? L" (starting)" : L"（启动中）") :
+				(en ? L" (write failed)" : L"（写入失败）");
+			wcscat_s(buf, 192, suffix);
+		} else {
+			const auto last = LastLogEnd();
+			if (last == LogState::Failed)
+				wcscat_s(buf, 192, en ? L" (previous write failed)" : L"（上次收尾写入失败）");
+			else if (last == LogState::Limit)
+				wcscat_s(buf, 192, en ? L" (previous limit reached)" : L"（上次收尾达上限）");
+		}
+		rowColor = g_debugLogLaunch ? cMuted : col(mode != 0);
+	}
 		break;
 	case HelpDebugMenuAction::OpenDisclaimer:
 		wcsncpy_s(buf, _countof(buf), UiText(UiId::DisclaimerEntry, L"[2] 免责说明 【进入说明】"), _TRUNCATE);
@@ -72,6 +91,9 @@ for (int i = MenuRowBegin(kHelpDebugMenuItems, g_menuSub); i < MenuRowEnd(kHelpD
 		break;
 	case HelpDebugMenuAction::OpenOpenSourceUrl:
 		wcsncpy_s(buf, _countof(buf), UiText(UiId::SkeetoOpenSourceEntry, L"[4] skeeto开源仓库"), _TRUNCATE);
+		break;
+	case HelpDebugMenuAction::OpenLogFolder:
+		wcsncpy_s(buf, _countof(buf), UiText(UiId::OpenLogFolder, L"[6] 打开日志文件夹"), _TRUNCATE);
 		break;
 	case HelpDebugMenuAction::OpenSponsor:
 		wcsncpy_s(buf, _countof(buf), UiText(UiId::SkeetoSponsorEntry, L"[5] 赞助 Skeeto 【进入说明】"), _TRUNCATE);
@@ -86,8 +108,8 @@ for (int i = MenuRowBegin(kHelpDebugMenuItems, g_menuSub); i < MenuRowEnd(kHelpD
 	y += lh;
 	if (kHelpDebugMenuItems[i].action == HelpDebugMenuAction::ToggleDebugLog) {
 		y = SurfWrapDesign(y, cMuted, g_debugLogLaunch
-			? UiText(UiId::DebugLogLaunchHint, L"    -skeeto_debug 已在本次启动强制开启日志；移除启动项并重启后可在此切换。")
-			: UiText(UiId::Text_da823711, L"    默认关闭。关闭时不创建、不写入该文件，对游戏无影响"), MenuHintGap());
+			? UiText(UiId::DebugLogLaunchHint, L"    启动项已指定日志模式，移除后重启可切换。")
+			: UiText(UiId::Text_da823711, L"    默认关闭。轻量记录关键事件，完整增加调试信息。仅保存在本地。"), MenuHintGap());
 	}
 }
 footerNav();

@@ -2,10 +2,14 @@
 // Shared runtime hooks for Phase E hub menu TUs (paint/key); not a feature settings dump.
 #include <atomic>
 
+enum class LogState { Off, Pending, Active, Failed, Limit };
+LogState RuntimeLogState();
+LogState LastLogEnd();
+void RequestLogMode(int mode);
 void LogOpenIfEnabled();
 void LogClose();
-extern bool g_debugLogLaunch;
-extern bool g_optDebugLog;
+extern int g_debugLogLaunch;
+extern int g_optDebugLog;
 
 inline constexpr int kDissMsStep = 50;
 

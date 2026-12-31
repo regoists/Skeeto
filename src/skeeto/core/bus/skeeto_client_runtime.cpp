@@ -337,7 +337,9 @@ void* g_cvar = nullptr;
 #include "bus/commands/skeeto_skcmd_mainmenu_bus_externs.h"
 #include "clientux/system/skeeto_game_events_bus_externs.h"
 
-static FILE* g_log = nullptr;
+void LogFlushPending();
+void LogWorkerPump();
+void LogUiModules();
 HMODULE g_self = nullptr;
 static bool g_mapRoundStartSeen = false;
 // Chapter edges are observed by the Sleep worker through Paint-owned atomics.
@@ -396,7 +398,6 @@ void XhairHideNow();
 
 
 static bool HwndIsGameOwned(HWND w);
-static void HwndClassShort(HWND w, char* out, int cap);
 static bool InputFocusSample(HWND* fg, HWND* focus, HWND* cap);
 static void InputFocusTick();
 static void EnsureClientLevelHooks();
@@ -460,8 +461,7 @@ void HudRefreshResolutionScale();
 // g_optSound -> skeeto_menu_shell_settings.*
 // Debug log to game-root skeeto.log. Missing ini key = off (old and new users).
 // g_optDebugLog -> skeeto_menu_shell_settings.*
-bool g_debugLogLaunch = false; // -skeeto_debug only affects this process; never saved to ini.
-bool DebugLogWanted() { return g_optDebugLog || g_debugLogLaunch; }
+
 // Independent feedback SFX volume (0–100). Multiplies EmitAmbientSound only —
 // does NOT touch engine volume / snd_musicvolume.
 int g_optSfxVol = 100;
@@ -900,39 +900,6 @@ char g_gameL4d2Dir[MAX_PATH]{}; // .../Left 4 Dead 2/left4dead2
 bool g_needDefaultMenuBind = false;
 // g_menuDefaultBindDone -> skeeto_menu_shell_settings.*
 
-void Log(const char* fmt, ...) {
-	if (!DebugLogWanted() || !g_log) return;
-	va_list ap; va_start(ap, fmt);
-	vfprintf(g_log, fmt, ap);
-	fputc('\n', g_log);
-	// Always flush early boot lines so crashes leave a trail; later throttle.
-	static int s_logLines = 0;
-	++s_logLines;
-	if (s_logLines <= 64 || (s_logLines & 15) == 0)
-		fflush(g_log);
-	va_end(ap);
-}
-
-void LogClose() {
-	if (!g_log) return;
-	fflush(g_log);
-	fclose(g_log);
-	g_log = nullptr;
-}
-
-void LogOpenIfEnabled() {
-	if (!DebugLogWanted()) {
-		LogClose();
-		return;
-	}
-	if (g_log) return;
-	char dir[MAX_PATH]{};
-	SkeetoGameRoot(dir, sizeof(dir));
-	char logp[MAX_PATH]{};
-	snprintf(logp, sizeof(logp), "%s\\skeeto.log", dir[0] ? dir : ".");
-	g_log = fopen(logp, "a");
-}
-
 static void SettingsFilePath(char* out, size_t n) {
 	char dir[MAX_PATH]{};
 	SkeetoGameRoot(dir, sizeof(dir));
@@ -962,15 +929,15 @@ void SaveSettings() {
 	SettingsFilePath(path, sizeof(path));
 	SettingsFileSave save(path);
 	FILE* f = save.Stream();
-	if (!f) return;
+	if (!f) { RuntimeEvent("Settings", "save-unavailable"); return; }
 	TexXhairRememberCurrent();
 	const char* ci = DlcGetSelected("ci");
 	const char* si = DlcGetSelected("si");
 	const char* ff = DlcGetSelected("ff");
 	const char* fx = DlcGetSelected("fx");
 	save.WritePreservedNotes();
-	if (!SkeetoSettingsSaveAll(f)) return;
-	if (!save.Commit()) return;
+	if (!SkeetoSettingsSaveAll(f)) { RuntimeEvent("Settings", "write-failed"); return; }
+	if (!save.Commit()) { RuntimeEvent("Settings", "commit-failed"); return; }
 	CancelDeferredSettingsSave();
 	Log("settings: saved ci=%s si=%s ff=%d/%s sound=%d sfxVol=%d icon=%d hitMode=%d siVis=%d siSnd=%d killFx=%d fx=%s xhair=%d ring=%d",
 		(ci && ci[0]) ? ci : "off", (si && si[0]) ? si : "off",
@@ -2678,19 +2645,7 @@ static bool HwndIsGameOwned(HWND w) {
 	return IsChild(g_gameHwnd, w) != FALSE;
 }
 
-static void HwndClassShort(HWND w, char* out, int cap) {
-	if (!out || cap < 5)
-		return;
-	out[0] = 0;
-	if (!w) {
-		strncpy(out, "null", cap - 1);
-		out[cap - 1] = 0;
-		return;
-	}
-	if (!GetClassNameA(w, out, cap) || !out[0])
-		strncpy(out, "?", cap - 1);
-	out[cap - 1] = 0;
-}
+
 
 static bool InputFocusSample(HWND* fg, HWND* focus, HWND* cap) {
 	if (fg) *fg = GetForegroundWindow();
@@ -2743,30 +2698,16 @@ static void InputFocusTick() {
 	}
 	if (ours == s_ours)
 		return;
-	char fgc[64]{}, foc[64]{}, capc[64]{};
-	HwndClassShort(fg, fgc, 64);
-	HwndClassShort(focus, foc, 64);
-	HwndClassShort(cap, capc, 64);
 	if (!ours) {
 		g_focusLeftAt = GetTickCount();
 		s_ours = false;
-		Log("input-focus left fg=%s focus=%s cap=%s", fgc, foc, capc);
+		Log("input-focus left foreground=%d focus=%d capture=%d", fgGame, focusGame, cap != nullptr);
 		return;
 	}
 	s_ours = true;
 	const DWORD leftMs = g_focusLeftAt ? (GetTickCount() - g_focusLeftAt) : 0;
-	const bool ingame = g_paintInGame.load(std::memory_order_relaxed);
-	if (!ingame) {
-		Log("input-focus restore fg=%s focus=%s cap=%s (not in-game)", fgc, foc, capc);
-		return;
-	}
-	if (leftMs < 200) {
-		Log("input-focus restore skip (left %lums < 200) fg=%s focus=%s",
-			(unsigned long)leftMs, fgc, foc);
-		return;
-	}
-	Log("input-focus restore fg=%s focus=%s cap=%s left=%lums (no unstick)",
-		fgc, foc, capc, (unsigned long)leftMs);
+	Log("input-focus restore foreground=%d focus=%d capture=%d ingame=%d left=%lums",
+		fgGame, focusGame, cap != nullptr, int(g_paintInGame.load(std::memory_order_relaxed)), leftMs);
 }
 
 void StatusHudNameId(wchar_t* out, int outN, const wchar_t* name, int uid, bool showUid) {
@@ -3231,7 +3172,7 @@ static LONG WINAPI SkeetoCrashFilter(EXCEPTION_POINTERS* ep) {
 	// included: it is the same bounded walk the pre-P0 code used. Only the old unbounded
 	// stack-word scan was removed.
 	static volatile LONG s_foreignLogged = 0;
-	const bool foreign = !skip && !ours && g_log && code != 0xC00000FDu
+	const bool foreign = !skip && !ours && DebugLogWanted() && code != 0xC00000FDu
 		&& InterlockedIncrement(&s_foreignLogged) <= 3;
 	if (ours || foreign) {
 		void* at = ep && ep->ExceptionRecord ? ep->ExceptionRecord->ExceptionAddress : nullptr;
@@ -3263,7 +3204,7 @@ static LONG WINAPI SkeetoCrashFilter(EXCEPTION_POINTERS* ep) {
 			(g_paintTid && tid == g_paintTid) ? 1 : 0,
 			at, (unsigned)rva, CrashBcName(g_crashBc.load(std::memory_order_relaxed)),
 			tail);
-		if (g_log) fflush(g_log);
+		LogFlushPending();
 	}
 	if (g_prevCrashFilter)
 		return g_prevCrashFilter(ep);
@@ -3327,8 +3268,9 @@ static DWORD WINAPI MainThread(LPVOID) {
 		return 0;
 	}
 
-	g_debugLogLaunch = CmdLineHasFlag("-skeeto_debug");
+	g_debugLogLaunch = CmdLineHasFlag("-skeeto_debug") ? 1 : CmdLineHasFlag("-skeeto_debug_light") ? 2 : 0;
 	LogOpenIfEnabled();
+	if (SettingsSavesBlocked()) RuntimeEvent("Settings", "load-failed-saves-blocked");
 	if (g_necolaCmdOverride == -2)
 		Log("necola autoload: invalid -skeeto_necola value; using saved=%d", g_optNecolaAutoload ? 1 : 0);
 	else if (g_necolaCmdOverride >= 0)
@@ -3408,6 +3350,7 @@ static DWORD WINAPI MainThread(LPVOID) {
 			}
 			break;
 		}
+		LogWorkerPump();
 		Sleep(500);
 	}
 	if ((g_optBackgroundEngine||g_optMainMenuUi||g_nativeUiWanted.load(std::memory_order_relaxed)||g_mainUiBackgroundOnly.load(std::memory_order_relaxed)) && !g_backgroundEarlyPaintHooked && GetModuleHandleA("gameui.dll")) {
@@ -3415,6 +3358,7 @@ static DWORD WINAPI MainThread(LPVOID) {
 			g_engine = GetIface("engine.dll", "VEngineClient013");
 		InstallBackgroundEarlyPaintHook();
 	}
+	LogWorkerPump();
 	Sleep(2500);
 	// A final no-op-safe attempt covers late Necola initialization without
 	// extending the regular Skeeto bootstrap beyond its existing delay.
@@ -3436,13 +3380,14 @@ static DWORD WINAPI MainThread(LPVOID) {
 	// A missing required interface must not publish ready or install entity consumers.
 	// Optional interfaces retain their existing per-feature fallback paths.
 	if (!g_engine || !g_entlist) {
-		Log("core startup stopped: required engine/entity interface missing");
+		RuntimeEvent("Core", "dependency-missing: engine/entity");
 		SktBootstrapMark(SKT_BOOT_FAILED);
 	} else {
 		UnlockOverlayCommand();
 		XhairEngineUnlockCvars();
 		PrepareSkeetoOwnedConVarABI();
 		RegisterSkeetoMenuCommand();
+		LogWorkerPump();
 		hud_suite::registerLoadoutIconsCommand();
 		ListenLocalCsEnsure();
 		FxHpCsEnsure();
@@ -3461,6 +3406,7 @@ static DWORD WINAPI MainThread(LPVOID) {
 			g_dispatch = (DispatchParticleFn)disp;
 			Log("DispatchParticleEffect=%p", (void*)disp);
 		} else {
+			RuntimeEvent("Resources", "particle-dispatch-unavailable");
 			Log("ERROR: DispatchParticleEffect not found (need exactly 1 hit, got %d)", dispCount);
 		}
 
@@ -3470,7 +3416,7 @@ static DWORD WINAPI MainThread(LPVOID) {
 			g_precache = (PrecacheParticleFn)prec;
 			Log("PrecacheParticleSystem=%p", (void*)prec);
 		} else {
-			Log("ERROR: PrecacheParticleSystem not found");
+			RuntimeEvent("Resources", "particle-precache-unavailable");
 		}
 
 		SkeetoResolveNetvars();
@@ -3484,7 +3430,9 @@ static DWORD WINAPI MainThread(LPVOID) {
 		SktProbe(bootRoot, "core", "ready");
 		GameEventsEnsureListeners();
 		EnsureClientLevelHooks();
-		Log("ready listening=%d (worker: no engine APIs after Paint owns thread)", GameEventsListening() ? 1 : 0);
+		RuntimeEvent("Core", GameEventsListening() ? "ready" : "event-listener-unavailable");
+	LogUiModules();
+	Log("ready listening=%d (worker: no engine APIs after Paint owns thread)", GameEventsListening() ? 1 : 0);
 		skplugins::Start(bootRoot,pluginPlatformAtLaunch); // One-shot, off before filesystem work; core is already ready.
 
 		bool wasInGame = false;
@@ -3610,31 +3558,17 @@ static DWORD WINAPI MainThread(LPVOID) {
 				if ((tick % 200) == 0 && DebugLogWanted()) {
 					HWND hFg = nullptr, hFocus = nullptr, hCap = nullptr;
 					InputFocusSample(&hFg, &hFocus, &hCap);
-					char fgc[64]{}, foc[64]{}, capc[64]{};
-					HwndClassShort(hFg, fgc, 64);
-					HwndClassShort(hFocus, foc, 64);
-					HwndClassShort(hCap, capc, 64);
-					Log("heartbeat calls=%ld local=%d life=%d team=%d obs=%d incap=%d localUid=%d hitArmed=%d streak=%d ci=%s si=%s v=%s pureOff=%d listen=%d tick=%d menu=%d park=%d fg=%s focus=%s cap=%s",
+					Log("heartbeat calls=%ld foreground=%d focus=%d capture=%d",
 						(long)g_fireCalls,
-						g_dbgLocalEnt.load(std::memory_order_relaxed),
-						g_dbgLifeState.load(std::memory_order_relaxed),
-						g_dbgLocalTeam.load(std::memory_order_relaxed),
-						g_dbgObsMode.load(std::memory_order_relaxed),
-						g_dbgIncap.load(std::memory_order_relaxed),
-						g_localUserId, g_hitDetectArmed.load() ? 1 : 0,
-						HitFeedbackDiagSiStreak(),
-						DlcGetSelected("ci")[0] ? DlcGetSelected("ci") : "off",
-						DlcGetSelected("si")[0] ? DlcGetSelected("si") : "off",
-						SKEETO_VERSION, SkeetoFeaturesOn() ? 0 : 1,
-						ListenIsHost() ? 1 : 0, g_optLocalTick,
-						g_menuVisible ? 1 : 0, g_menuParked ? 1 : 0,
-						fgc, foc, capc);
+						hFg == g_gameHwnd && hFg, hFocus == g_gameHwnd && hFocus,
+						hCap == g_gameHwnd && hCap);
 				}
 			} else {
 				++tick;
 				if (!g_paintTid && (!g_enginePaintHookLogged || !g_levelInitHookLogged))
 					EnsureClientLevelHooks();
 			}
+			LogWorkerPump();
 			Sleep(50);
 		}
 	}

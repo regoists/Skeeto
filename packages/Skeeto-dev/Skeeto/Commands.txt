@@ -437,8 +437,8 @@ skeeto_last_music_volume <0-100>
 Use the game’s launch options in Steam. Restart after adding or removing an override.
 
 -skeeto_debug
-    仅本次启动强制开启 skeeto.log 调试日志；不修改 ini 中保存的开关。
-    Enable skeeto.log for this launch.
+    仅本次启动强制开启调试日志，保存到游戏根目录 Skeeto_Logs/YYYY-MM-DD；不修改 ini 中保存的开关。
+    Enable debug logs under Skeeto_Logs/YYYY-MM-DD for this launch.
 -hide_skeeto
     跳过本次 Skeeto 核心的后续初始化。若还要排除 Necola 联动，请同时使用 -skeeto_necola 0。
     Skip further Skeeto core initialization. Add -skeeto_necola 0 as well to rule out Necola autoload.

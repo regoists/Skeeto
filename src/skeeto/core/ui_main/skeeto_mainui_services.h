@@ -68,6 +68,7 @@ bool MainUiServicesRecent(const MainUiServerRecord& row);
 bool MainUiServicesBattle(const MainUiBattleRecord& row);
 bool MainUiServicesQuery(const char* addresses,int count); // fixed kMainUiQueryMax x 96 copied slots
 bool MainUiServicesRefresh();
+bool MainUiServicesOpenLogFolder();
 bool MainUiServicesOpen(int kind,const char* parameter); // 0 web,1 path,2 Steam,3 changelog,4 HTML report
 bool MainUiServicesOpenReport(const MainUiCareerReport& career, const MainUiBattleLabel* labels=nullptr, int labelCount=0); // Paint copies Steam cache; worker never calls Steam.
 bool MainUiServicesProfile(int kind,const char* parameter,const char* body=nullptr); // 0 save dialog,1 import dialog,2 load,3 named save

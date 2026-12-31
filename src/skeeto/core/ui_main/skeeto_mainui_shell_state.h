@@ -40,6 +40,8 @@ extern int g_mainUiPanel;
 extern int g_mainUiFlyout;
 extern char g_mainUiLastCommand[64];
 extern int g_mainUiNotice;
+const wchar_t* MainUiFailureHint();
+void MainUiFailureStatus(char* line, size_t size);
 extern std::atomic_bool g_mainUiUnderlay;
 extern int g_mainUiBackdrop;
 extern int g_mainUiAddonsState;

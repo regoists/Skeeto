@@ -590,8 +590,8 @@ SKEETO_UI(Text_2fed61ea, L"    Show only the bar, without names or health number
 // L"[1] 刷新 Steam 生涯数据"
 SKEETO_UI(Text_303c716f, L"[1] Refresh Steam career data")
 // L"[1] 输出 debug 日志 skeeto.log %s"
-SKEETO_UI(Text_305b68ab, L"[1] Write debug log to skeeto.log %s")
-SKEETO_UI(DebugLogLaunchHint, L"    -skeeto_debug forces logging for this launch. Remove the launch option and restart to use this switch.")
+SKEETO_UI(Text_305b68ab, L"[1] Runtime log %s")
+SKEETO_UI(DebugLogLaunchHint, L"    Launch option overrides logging. Remove it and restart to change modes.")
 // L"军用狙击"
 SKEETO_UI(Text_30aed739, L"Military Sniper")
 // L"[1] 显示惊扰女巫提示 HUD %s"
@@ -1928,7 +1928,7 @@ SKEETO_UI(Text_da71bd51, L"White text forced by server EMS scripts (HudScriptedM
 // L"开麦提示 HUD"
 SKEETO_UI(Text_da7bd7d8, L"Voice activity HUD")
 // L"    默认关闭。关闭时不创建、不写入该文件，对游戏无影响"
-SKEETO_UI(Text_da823711, L"    Off by default. When disabled, no file is created or written; gameplay is unaffected.")
+SKEETO_UI(Text_da823711, L"    Off by default. Light records key events. Full adds debug details. Stored locally.")
 // L"  ... 另有 %d 行未列出"
 SKEETO_UI(Text_da83dde3, L"  ... %d more lines not shown")
 // L"    可自行DIY新增，JSON文件可配置所有路径与规则"
@@ -4018,6 +4018,7 @@ SKEETO_UI(AboutLegacy, L"We also want Skeeto to outlast any one developer, so th
 SKEETO_UI(AboutCommunity, L"Created by players. Sustained by the community.")
 SKEETO_UI(AboutStrip, L"Open Source   ·   Free   ·   Accessible   ·   Open")
 SKEETO_UI(AboutEntry, L"[1] Philosophy and Vision")
+SKEETO_UI(OpenLogFolder, L"[6] Open log folder")
 SKEETO_UI(SkeetoSponsorEntry, L"[5] Support Skeeto [Info]")
 SKEETO_UI(SupportAuthor, L"Support the creator")
 SKEETO_UI(SupportAuthorEntry, L"[2] Support the creator")

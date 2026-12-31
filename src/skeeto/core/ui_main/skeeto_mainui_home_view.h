@@ -9,7 +9,7 @@ constexpr int kMainUiCustomItemMax = 22;
 
 MainUiLayoutSlot* MainUiLayoutFind(int id);
 bool MainUiLayoutDispatch(int action);
-bool MainUiCustomDispatch(int action);
+bool MainUiCustomDispatch(int& action);
 void MainUiCustomBack();
 int MainUiCustomChildren(int* indices);
 int MainUiCustomPageSize();

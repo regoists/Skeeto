@@ -16,6 +16,7 @@ MOCK = r"""
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <cstdio>
 #include <map>
 #include <string>
 
@@ -44,8 +45,12 @@ static std::map<std::string, Entry> g_registry;
 
 static void __cdecl Command1(int*) {}
 static void __cdecl Command2(int*) {}
-static void Log(const char* format, ...) {
-    if (std::strncmp(format, "WARN:", 5) == 0) ++g_warningLogCount;
+static void Log(const char*, ...) {}
+static std::string warning;
+static void RuntimeEvent(const char* module, const char* message) {
+    assert(std::string(module)=="Command");
+    warning=message;
+    ++g_warningLogCount;
 }
 static void EngClientCmd(const char* text) {
     assert(std::strcmp(text, "bind [ \"skeeto_menu\"") == 0);
@@ -106,6 +111,9 @@ int main() {
 
     g_lookupAvailable = false;
     assert(!RegisterEngineCommand("unavailable", cb, "test"));
+    assert(warning=="unconfirmed other: ICvar lookup unavailable");
+    assert(!RegisterEngineCommand("skeeto_mainmenu", cb, "test"));
+    assert(warning=="unconfirmed skeeto_mainmenu: ICvar lookup unavailable");
     assert(g_ctorCount == 0);
     g_lookupAvailable = true;
 

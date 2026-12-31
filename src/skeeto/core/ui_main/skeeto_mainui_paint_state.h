@@ -52,6 +52,8 @@ extern uint32_t g_mainUiIdentity;
 extern DWORD g_mainUiSearchAt;
 extern DWORD g_mainUiPopupAt;
 extern bool g_mainUiQuitting;
+extern DWORD g_mainUiQuitAt;
+extern bool g_mainUiServerHandoff;
 extern bool g_mainUiMouseMode;
 extern int g_mainUiVolumePage;
 extern int g_mainUiSettingsPage;

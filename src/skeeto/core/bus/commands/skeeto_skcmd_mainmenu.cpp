@@ -1,6 +1,7 @@
 #include "bus/commands/skeeto_skcmd_decls.h"
 #include "bus/commands/skeeto_skcmd_mainmenu_bus_externs.h"
 #include <Windows.h>
+#include "bus/skeeto_proxy_bridge.h"
 #include <cstdlib>
 #include <cstdio>
 #include <cstring>
@@ -27,15 +28,18 @@ void SkCmd_MainMenuUi(int* cmd) {
 		ConEcho(line);
 		snprintf(line,sizeof(line),"mainmenu: panel=%d flyout=%d native-command=%s notice=%d underlay=%d layer-hook=%d backdrop=%d",g_mainUiPanel,g_mainUiFlyout,g_mainUiLastCommand,g_mainUiNotice,g_mainUiUnderlay.load(std::memory_order_relaxed)?1:0,g_backgroundGameUiHooked?1:0,g_mainUiBackdrop);
 		ConEcho(line);
+		MainUiFailureStatus(line, sizeof(line));
+		ConEcho(line);
 		snprintf(line,sizeof(line),"mainmenu: addon-load=%s (native GameUI completion state; sampled only beside a visible Addons button)",g_mainUiAddonsState<0?"unknown":g_mainUiAddonsState?"loading":"complete");
 		ConEcho(line); return;
 	}
-	if(arg && !_stricmp(arg,"edit")){MainUiSetEnabled(true);g_mainUiRequest.store(3,std::memory_order_release);ConEcho("Close console to edit the homepage.");return;}
-	if (arg && !_stricmp(arg,"native")) { MainUiUseNative(); return; }
+	if(arg && !_stricmp(arg,"edit")){RuntimeEvent("MainUI","console=editor");MainUiSetEnabled(true);g_mainUiRequest.store(3,std::memory_order_release);ConEcho("Close console to edit the homepage.");return;}
+	if (arg && !_stricmp(arg,"native")) { RuntimeEvent("MainUI","console=native"); MainUiUseNative(); return; }
 	if (arg && (!_stricmp(arg,"1") || !_stricmp(arg,"home"))) MainUiSetEnabled(true);
 	else if (arg && !_stricmp(arg,"0")) MainUiSetEnabled(false);
 	else if (CmdArgC(cmd)<=1) MainUiSetEnabled(!g_optMainMenuUi);
 	else { ConEcho("Usage: skeeto_mainmenu [0|1|home|native|edit|status]"); return; }
+	RuntimeEvent("MainUI",g_optMainMenuUi ? "console=home" : "console=disabled");
 	ConEcho(g_optMainMenuUi ? "Skeeto homepage enabled. Close console to show it. Shortcuts: Homepage settings." : "Skeeto homepage disabled; stock UI restored on next Paint.");
 }
 

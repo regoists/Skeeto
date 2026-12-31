@@ -456,6 +456,7 @@ void MenuTick() {
 	// Worker reads only Paint-published flags and cannot unpark over a dialog.
 	if (!ingame && g_mainUiMenuContext.load(std::memory_order_acquire)
 		&& !g_mainUiInputReady.load(std::memory_order_acquire)) {
+		if (!g_menuParked) Log("menu parked reason=main-input-paused");
 		g_menuParked = true;
 		MenuCancelHudHold();
 		return;
@@ -473,7 +474,7 @@ void MenuTick() {
 		MenuCancelHudHold();
 	} else if (g_menuParked) {
 		g_menuParked = false;
-		Log("menu unparked");
+		Log("menu unparked reason=foreground ingame=%d",int(ingame));
 	}
 	// Only the Paint/game thread writes hold state, positions and move saves.
 	if (GetCurrentThreadId() == g_paintTid)

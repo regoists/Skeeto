@@ -21,8 +21,111 @@
 #include "menu/shell/skeeto_menu_input_runtime.h"
 
 #include <cstring>
+#include <cstdio>
+#include "shared/skeeto_ui_text.h"
+
+// Paint-owned, full logs only. No queries into VGUI or other overlays.
+struct UiTraceBudget {
+	DWORD start = 0;
+	unsigned used = 0;
+	bool take(unsigned maxEvents) {
+		const DWORD now = GetTickCount();
+		if (now - start >= 1000u) { start = now; used = 0; }
+		if (used >= maxEvents) return false;
+		++used;
+		return true;
+	}
+};
+
+void MainUiTraceAction(const char* stage, int action, int hit, int mouse) {
+	static UiTraceBudget budget;
+	if (!DebugLogWanted() || !budget.take(24)) return;
+	char text[112];
+	snprintf(text,sizeof(text),"%s action=%d hit=%d mouse=%d panel=%d flyout=%d",
+		stage,action,hit,mouse,g_mainUiPanel,g_mainUiFlyout);
+	RuntimeEvent("MainUI",text);
+}
+
+static void TraceDraw(const char* route) {
+	static UiTraceBudget budget;
+	static const char* last = "";
+	static int flags = -1;
+	if (!DebugLogWanted()) { last = ""; return; }
+	const int state = int(g_menuVisible) | (int(g_menuParked)<<1) |
+		(int(g_mainUiInputReady.load(std::memory_order_relaxed))<<2);
+	if (state == flags && !strcmp(route,last)) return;
+	if (!budget.take(6)) return;
+	flags = state;
+	last = route;
+	char text[112];
+	snprintf(text,sizeof(text),"draw=%s menu=%d parked=%d input=%d buttons=%d",
+		route,state&1,(state>>1)&1,(state>>2)&1,g_mainUiButtonCount);
+	RuntimeEvent("MainUI",text);
+}
+
+static void TracePopupScan(bool browser) {
+	static UiTraceBudget budget;
+	static int last = -1;
+	if (!DebugLogWanted()) { last = -1; return; }
+	const int state = int(g_mainUiModal) | (int(browser)<<1) |
+		(int(g_mainUiModalKeyboard)<<2) | (int(g_mainUiModalMouse)<<3) |
+		(int(g_mainUiServerHandoff)<<4);
+	if (state == last || !budget.take(6)) return;
+	last = state;
+	char text[112];
+	snprintf(text,sizeof(text),"scan modal=%d browser=%d keys=%d mouse=%d handoff=%d checked=%d",
+		state&1,(state>>1)&1,(state>>2)&1,(state>>3)&1,(state>>4)&1,g_mainUiPopupChecked);
+	RuntimeEvent("MainUI",text);
+}
+
+static void TraceBrowserGate(const char* reason) {
+	static const char* last = "";
+	static DWORD changed, reported;
+	static int lastCount = -1;
+	static bool lastMouse, lastKeys;
+	if (!g_mainUiServerHandoff || RuntimeLogState() != LogState::Active) { last = ""; return; }
+	if (!strcmp(reason,"paint-mode")) return;
+	const DWORD now = GetTickCount();
+	const bool change = strcmp(last,reason) || lastCount != g_mainUiModalChildren ||
+		lastMouse != g_mainUiModalMouse || lastKeys != g_mainUiModalKeyboard;
+	if (!change && (!strcmp(reason,"ready") || now-reported < 5000u)) return;
+	if (change) changed=now;
+	last = reason;
+	reported = now;
+	lastCount = g_mainUiModalChildren;
+	lastMouse = g_mainUiModalMouse;
+	lastKeys = g_mainUiModalKeyboard;
+	const bool server = !_stricmp(g_mainUiModalName,"CServerBrowserDialog") ||
+		!_stricmp(g_mainUiModalClass,"CServerBrowserDialog");
+	char text[160];
+	snprintf(text,sizeof(text),"browser gate=%s ms=%lu owned=%d draw=%d input=%d server=%d keys=%d mouse=%d children=%d",
+		reason,now-changed,g_mainUiOwned,g_mainUiDraw,g_mainUiInputReady.load(std::memory_order_relaxed),
+		server,lastKeys,lastMouse,lastCount);
+	RuntimeEvent("MainUI",text);
+}
+
+// Only fixed gate labels and existing Paint observations. No extra VGUI queries.
+static void TraceHomeGate(const char* reason) {
+	static const char* last = "";
+	static DWORD start;
+	static unsigned count;
+	if (RuntimeLogState() != LogState::Active) { last = ""; return; }
+	if (!strcmp(reason,"paint-mode") || !strcmp(last,reason)) return;
+	const DWORD now = GetTickCount();
+	if (now-start >= 1000u) { start = now; count = 0; }
+	if (count >= 6) return;
+	++count;
+	last = reason;
+	char text[116];
+	snprintf(text,sizeof(text),"gate=%s root=%d visited=%d hits=%d owned=%d fault=%d panelFault=%d",
+		reason, g_mainUiSearchRoot != 0, g_mainUiSearchVisited, g_mainUiSearchHits,
+		int(g_mainUiOwned), int(g_mainUiFault), int(g_hvPanelFaulted));
+	RuntimeEvent("MainUI",text);
+}
 
 void MainUiGate(const char* reason) {
+	TraceHomeGate(reason);
+	TraceBrowserGate(reason);
 	g_mainUiGate = reason;
 	// Console/focus transitions must not erase the actual last display blocker.
 	if (strcmp(reason,"console") && strcmp(reason,"focus")) g_mainUiLastGate = reason;
@@ -74,6 +177,32 @@ static bool MainUiIsHomeDescendant(unsigned int p) {
 	}
 	return false;
 }
+// A disabled container can outlive its dialog. Only release it when all
+// direct children are hidden. Unknown or oversized trees stay blocking.
+static bool MainUiPopupOwnsInput(unsigned int panel, bool keyboard, bool mouse, int children) {
+	if (keyboard || mouse || children > 32) return true;
+	for (int i=0; i<children; ++i) {
+		const unsigned int child = HudVguiChild(panel, i);
+		if (!child || g_hvPanelFaulted || HudVguiIsVisible(child) || g_hvPanelFaulted) return true;
+	}
+	return false;
+}
+
+// Observe only complete outside clicks. Never replay a click into the home.
+struct BrowserClick {
+	unsigned panel = 0, frame = 0;
+	bool down = false, armed = false;
+	bool edge(unsigned tick, unsigned id, bool held, bool outside) {
+		const bool same = id && panel == id && tick == frame + 1;
+		const bool fire = same && armed && down && !held && outside;
+		armed = same && held && (down ? armed : outside);
+		down = held;
+		panel = id;
+		frame = tick;
+		return fire;
+	}
+};
+static unsigned s_browserPanel;
 static bool MainUiScanPopups() {
 	using CountFn = int(__thiscall*)(void*);
 	using GetFn = unsigned int(__thiscall*)(void*, int);
@@ -95,6 +224,7 @@ static bool MainUiScanPopups() {
 	g_mainUiModalKeyboard = g_mainUiModalMouse = false;
 	g_mainUiModalChildren = 0;
 	g_mainUiPopupChecked = 0;
+	s_browserPanel = 0;
 	__try {
 		const int total = count(g_surf);
 		g_mainUiPopupTotal = total;
@@ -115,15 +245,16 @@ static bool MainUiScanPopups() {
 			const bool hasKeyboard = keyboard(g_ipanel,p), hasMouse = mouse(g_ipanel,p);
 			const int childCount = children(g_ipanel,p);
 			if (childCount < 0 || childCount > 1024) return false;
-			// Noninteractive leaf overlays do not own a dialog. Keep unknown
-			// containers blocking: their descendants may still receive input.
-			if (!hasKeyboard && !hasMouse && childCount == 0) continue;
+			if (!MainUiPopupOwnsInput(p, hasKeyboard, hasMouse, childCount)) continue;
+			if (g_hvPanelFaulted) return false;
 			const char* name = HudVguiName(p);
 			const char* cls = HudVguiClass(p);
 			if (g_hvPanelFaulted) return false;
 			if (strstr(name, "Tooltip") || strstr(name, "ToolTip")
 				|| strstr(cls, "Tooltip") || strstr(cls, "ToolTip")) continue;
 			g_mainUiModal = true;
+			if (!_stricmp(name,"CServerBrowserDialog") || !_stricmp(cls,"CServerBrowserDialog"))
+				s_browserPanel = p;
 			strncpy_s(g_mainUiModalName, name[0] ? name : cls, _TRUNCATE);
 			strncpy_s(g_mainUiModalClass, cls, _TRUNCATE);
 			g_mainUiModalKeyboard = hasKeyboard; g_mainUiModalMouse = hasMouse;
@@ -131,6 +262,7 @@ static bool MainUiScanPopups() {
 			break;
 		}
 	} __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+	if (!g_hvPanelFaulted) TracePopupScan(s_browserPanel != 0);
 	return !g_hvPanelFaulted;
 }
 // Paint-owned four HFonts, re-glyphed in place on size/epoch changes. This
@@ -174,6 +306,8 @@ void MainUiBeforePaint(int mode) {
 		&& g_engine && !g_mainUiConnected && !g_mainUiInGame && !g_mainUiLoading;
 	g_mainUiMenuContext.store(context, std::memory_order_release);
 	if (!context) {
+		g_mainUiServerHandoff = false;
+		g_mainUiQuitting = false;
         g_mainUiBackgroundOnly.store(false,std::memory_order_relaxed);
 		if(MainUiEditorActive()) MainUiEditorAbort();
 		MainUiRestore();
@@ -188,7 +322,14 @@ void MainUiBeforePaint(int mode) {
 	}
 	if (!(mode & kPaintUiPanels)) { MainUiGate("paint-mode"); return; }
 	g_mainUiInputReady.store(false, std::memory_order_release);
-    if(g_mainUiQuitting){g_mainUiDraw=g_mainUiOwned;MainUiGate("quitting");return;}
+    if(g_mainUiQuitting) {
+		if (GetTickCount()-g_mainUiQuitAt < 3000u) { g_mainUiDraw=g_mainUiOwned; MainUiGate("quitting"); return; }
+		// A rejected command must not latch the input gate for the session.
+		g_mainUiQuitting=false;
+		g_mainUiInputSeed=true;
+		g_mainUiPopupAt=0;
+		RuntimeEvent("MainUI","quit still on homepage after 3s");
+	}
 	if (!g_gameHwnd || !IsWindow(g_gameHwnd)) g_gameHwnd = FindGameWindow();
 	const bool foreground = g_gameHwnd && GetForegroundWindow() == g_gameHwnd;
 	if (!foreground) { g_mainUiHotkeySeed=true;g_mainUiInputSeed=true;g_mainUiPressed=-1;MainUiEditorSuspendInput(); }
@@ -213,12 +354,19 @@ void MainUiBeforePaint(int mode) {
 	g_mainUiHotkeySeed = !foreground || typing; g_mainUiF8 = f8; g_mainUiF9 = f9;g_mainUiEditorKeyDown=editKey;
 	// Suspend before the standard Steam overlay chord can produce click-through
 	// user actions. Remain suspended until explicitly resumed by a configured key or command.
-	if (foreground && !typing && !MainUiEditorActive() && !MainUiEditorTextActive() && (GetAsyncKeyState(VK_SHIFT) & 0x8000) && (GetAsyncKeyState(VK_TAB) & 0x8000)) {
+	const bool overlayChord = foreground && !typing && !MainUiEditorActive() && !MainUiEditorTextActive() && (GetAsyncKeyState(VK_SHIFT) & 0x8000) && (GetAsyncKeyState(VK_TAB) & 0x8000);
+	if (overlayChord) {
 		skmacro::SuspendEditorInput(true);
 		MainUiUseNative();
 	}
 	const int request = foreground ? g_mainUiRequest.exchange(0, std::memory_order_acq_rel) : 0;
 	if (request) {
+		if (request==2) g_mainUiEditorRequested=false;
+		if (g_mainUiNative != (request == 2)) {
+			const bool chord = request == 2 && overlayChord;
+			RuntimeEvent("MainUI", chord ? "mode=native shift-tab-held" :
+				request == 2 ? "mode=native request" : "mode=custom request");
+		}
 		g_mainUiNative = request == 2;
         if(request==2)g_mainUiBackgroundOnly.store(false,std::memory_order_relaxed);
         if(request==4){if(MainUiEditorActive())MainUiEditorAbort();MenuForceClose();g_mainUiBackgroundEsc=(GetAsyncKeyState(VK_ESCAPE)&0x8000)!=0;}
@@ -232,7 +380,8 @@ void MainUiBeforePaint(int mode) {
 		MainUiGate(g_mainUiNative ? "native" : "gameui-hidden"); MainUiRestore(); return;
 	}
 	if (g_mainUiFault || g_hvPanelFaulted) { MainUiGate("panel-fault"); MainUiRestore(); return; }
-	if (!MenuEnsureSurf() || !HudVguiReady()) { MainUiGate("surface-or-ipanel"); MainUiRestore(); return; }
+	if (!MenuEnsureSurf()) { MainUiGate("surface"); MainUiRestore(); return; }
+	if (!HudVguiReady()) { MainUiGate("ipanel"); MainUiRestore(); return; }
 	if (!SurfEnsureDrawingFns()) { MainUiGate("drawing-api"); MainUiRestore(); return; }
 	const DWORD now = GetTickCount();
 	if (g_mainUiHome && !MainUiHomeMatches()) {
@@ -256,11 +405,38 @@ void MainUiBeforePaint(int mode) {
 		void** layerSlot=nullptr;uintptr_t layerPaint=0;
 		MainUiBackgroundLocateGameUiPaint(GetModuleHandleA("gameui.dll"),&layerSlot,&layerPaint);
 	}
-	if (!g_mainUiPopupAt || (LONG)(now - g_mainUiPopupAt) >= 0) {
+	static BrowserClick click;
+	const bool watch = g_mainUiServerHandoff && s_browserPanel && foreground && !console && !typing &&
+		g_mainUiOwned && !g_menuVisible && !MainUiEditorActive();
+	const bool held = watch && (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
+	const bool edge = watch && held != click.down;
+	if (edge || !g_mainUiPopupAt || (LONG)(now - g_mainUiPopupAt) >= 0) {
 		g_mainUiPopupAt = now + 100u;
 		if (!MainUiScanPopups()) { g_mainUiFault = true; MainUiGate("popup-api"); MainUiRestore(); return; }
 	}
+	// Only use a panel handle from this edge's fresh scan. Popup coordinates
+	// are in the same surface space as MainUiMouse. Exclude resize borders.
+	bool outside = false;
+	if (edge && s_browserPanel) {
+		int x=0,y=0,w=0,h=0,mx=0,my=0;
+		HudVguiGetPos(s_browserPanel,&x,&y);
+		HudVguiGetSize(s_browserPanel,&w,&h);
+		if (g_hvPanelFaulted) { g_mainUiFault=true; MainUiRestore(); return; }
+		if (w>0 && h>0 && MainUiMouse(&mx,&my)) {
+			const long long dx=(long long)mx-x, dy=(long long)my-y;
+			outside = dx < -8 || dy < -8 || dx >= (long long)w+8 || dy >= (long long)h+8;
+		}
+	}
+	if (click.edge(g_mainUiPaintCount,watch ? s_browserPanel : 0,held,outside)) {
+		RuntimeEvent("MainUI","browser outside-release refocus");
+		if (!MainUiOpenNative("OpenServerBrowser")) {
+			RuntimeEvent("MainUI","browser refocus failed");
+			if (g_mainUiFault) return;
+		}
+	}
 	const bool blocked = console || g_mainUiModal || !foreground;
+	// Native dialogs own input. Keep the custom home underneath them.
+	// Restoring the stock home here can create another blocking popup.
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh) || sw < 640 || sh < 360) { MainUiGate("screen-size"); MainUiRestore(); return; }
 	if (sw != g_mainUiSw || sh != g_mainUiSh) {
@@ -282,8 +458,9 @@ void MainUiBeforePaint(int mode) {
 	g_mainUiDraw = g_mainUiOwned;
 	g_mainUiUnderlay.store(g_mainUiDraw && (console || g_mainUiModal), std::memory_order_release);
 	if (blocked) { g_mainUiInputSeed=true; g_mainUiPressed=-1; MainUiEditorSuspendInput(); skmacro::SuspendEditorInput(); }
-	MainUiGate(!foreground ? "focus-input-paused" : g_mainUiUnderlay ? (console ? "console-underlay" : "popup-underlay") : g_mainUiDraw ? "ready" : "home-not-owned");
 	g_mainUiInputReady.store(g_mainUiDraw && !blocked, std::memory_order_release);
+	MainUiGate(!foreground ? "focus-input-paused" : g_mainUiUnderlay ? (console ? "console-underlay" : "popup-underlay") : g_mainUiDraw ? "ready" : "home-not-owned");
+
     if(g_mainUiEditorRequested && g_mainUiDraw && !blocked){g_mainUiEditorRequested=false;MainUiEditorBegin();}
 }
 void MainUiPrepareLayer() {
@@ -303,39 +480,51 @@ void MainUiPaintUnderlay() {
 	// another one or poll input; foreground native controls retain their input.
 	SurfFillFlush(); SurfDrawColorInvalidate();
 	MainUiDrawHome(false); ++g_mainUiDrawCount;
+	TraceDraw("underlay");
 	SurfFillFlush(); SurfDrawColorInvalidate();
 }
 void MainUiPaintStartup(int mode){
  if(g_mainUiBackgroundOnly.load(std::memory_order_relaxed)||!g_mainUiDraw||g_mainUiUnderlay||!(mode&kPaintUiPanels))return;
- SurfFillFlush();SurfDrawingLease drawing;if(!drawing.ready)return;SurfDrawColorInvalidate();MainUiDrawHome(false);++g_mainUiDrawCount;
+ SurfFillFlush();SurfDrawingLease drawing;if(!drawing.ready){TraceDraw("startup-no-surface");return;}SurfDrawColorInvalidate();MainUiDrawHome(false);++g_mainUiDrawCount;
+ TraceDraw("startup");
  SurfFillFlush();SurfDrawColorInvalidate();
 }
 void MainUiAfterPaint(int mode) {
     if(g_mainUiBackgroundOnly.load(std::memory_order_relaxed))return;
 	if (g_mainUiUnderlay) return; // Drawn beneath native panels, never over them.
 	if (!g_mainUiDraw || !(mode & kPaintUiPanels)) return;
-	if (g_mainUiFontEpoch != g_sktFontEpoch && !MainUiEnsureFonts()) { MainUiRestore(); return; }
+	if (g_mainUiFontEpoch != g_sktFontEpoch && !MainUiEnsureFonts()) { TraceDraw("font-failed"); MainUiRestore(); return; }
 	SurfFillFlush();
 	SurfDrawingLease drawing;
-	if (!drawing.ready) return;
+	if (!drawing.ready) { TraceDraw("no-surface"); return; }
 	SurfDrawColorInvalidate();
+	if (g_mainUiQuitting) {
+		MainUiDrawHome(false);
+		TraceDraw("quit");
+		++g_mainUiDrawCount;
+		SurfFillFlush();
+		SurfDrawColorInvalidate();
+		return;
+	}
 	if(skmacro::EditorWanted()){
 		g_mainUiInputSeed=true;g_mainUiPressed=-1;
-		if(g_mainUiInputReady.load(std::memory_order_acquire))skmacro::DrawEditor(g_mainUiSw,g_mainUiSh);
+		if(g_mainUiInputReady.load(std::memory_order_acquire)) { skmacro::DrawEditor(g_mainUiSw,g_mainUiSh); TraceDraw("macro"); }
+		else TraceDraw("macro-paused");
 		SurfFillFlush();SurfDrawColorInvalidate();return;
 	}
-	if(!g_mainUiInputReady.load(std::memory_order_acquire)){MenuCancelHudHold();if(g_menuVisible&&!g_menuParked)MainUiMenuPaintEngine();else MainUiDrawHome(false);++g_mainUiDrawCount;SurfFillFlush();SurfDrawColorInvalidate();return;}
+	if(!g_mainUiInputReady.load(std::memory_order_acquire)){MenuCancelHudHold();if(g_menuVisible&&!g_menuParked){MainUiMenuPaintEngine();TraceDraw("menu-paused");}else {MainUiDrawHome(false);TraceDraw("home-paused");}++g_mainUiDrawCount;SurfFillFlush();SurfDrawColorInvalidate();return;}
 	MainUiMenuPollPaintKeys(); MainUiMenuTick();
 	if (g_menuVisible && !g_menuParked) {
 		g_mainUiInputSeed = true; g_mainUiPressed = -1;
 		MainUiMenuPaintEngine();
+		TraceDraw("menu");
 		++g_mainUiDrawCount;
 	} else if (g_mainUiDraw) {
 		MainUiDrawHome(true); // Hit regions only; no dry-pass drawing/measurement.
 		if(!MainUiEditorActive())g_mainUiFocus=MainUiFocusStep(0);
 		if(MainUiEditorActive())MainUiEditorPoll();else MainUiPollInputBridge();
-		if (g_mainUiDraw && !g_menuVisible) { MainUiDrawHome(false); ++g_mainUiDrawCount; }
-		else if (g_menuVisible) { MainUiMenuPaintEngine(); ++g_mainUiDrawCount; }
+		if (g_mainUiDraw && !g_menuVisible) { MainUiDrawHome(false); ++g_mainUiDrawCount; TraceDraw("home"); }
+		else if (g_menuVisible) { MainUiMenuPaintEngine(); ++g_mainUiDrawCount; TraceDraw("menu"); }
 	}
 	SurfFillFlush();
 	SurfDrawColorInvalidate();

@@ -17,6 +17,7 @@
 #include "clientux/combat/skeeto_cf_feedback_runtime.h"
 #include <atomic>
 #include <cstdlib>
+#include <cstdio>
 #include <cstring>
 
 extern bool g_needDefaultMenuBind;
@@ -40,7 +41,12 @@ static uintptr_t g_conCmdCtor = 0;
 static void WarnCommandRegistration(const char* name, const char* reason) {
 	if (g_engineCommandWarnings >= 12) return;
 	++g_engineCommandWarnings;
-	Log("WARN: cmd '%s' not confirmed: %s", name, reason);
+	// Only internal identifiers, never arguments, help text or external registry data.
+	const bool safe = strlen(name) <= 42 && strspn(name, "abcdefghijklmnopqrstuvwxyz0123456789_") == strlen(name)
+		&& (!strncmp(name,"skeeto_",7) || !strncmp(name,"skt_",4));
+	char warning[112];
+	snprintf(warning,sizeof(warning),"unconfirmed %.42s: %s",safe ? name : "other",reason);
+	RuntimeEvent("Command",warning);
 }
 
 void* RegisterEngineCommand(const char* name, void* cb, const char* help) {
@@ -93,7 +99,6 @@ void* RegisterEngineCommand(const char* name, void* cb, const char* help) {
 		WarnCommandRegistration(name, "native registry did not return the constructed command");
 		return nullptr;
 	}
-	Log("cmd '%s' registered ctor=%p cmd=%p", name, (void*)g_conCmdCtor, mem);
 	return mem;
 }
 
@@ -265,6 +270,7 @@ void RegisterSkeetoMenuCommand() {
 		"Open the CF bio/challenge feedback page directly (bindable)");
 	RegisterEngineCommand("skeeto_cf_xhair", (void*)&SkCmd_CfXhairPage,
 		"Open the CF crosshair settings page directly (bindable)");
+	Log("commands constructed=%u warnings=%u",g_ownedEngineCommandCount,g_engineCommandWarnings);
 }
 
 void EnsureDefaultMenuBind() {

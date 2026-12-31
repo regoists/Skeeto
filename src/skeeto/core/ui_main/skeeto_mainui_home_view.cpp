@@ -164,7 +164,7 @@ void MainUiCustomBack() {
  if(parent>=0){g_mainUiHomeState.customMenu=parent;g_mainUiHomeState.customPage=0;g_mainUiHomeState.focus=kMainUiCustomItemAction;}
  else {g_mainUiHomeState.flyout=-1;g_mainUiHomeState.focus=g_mainUiHomeState.customMenu;}g_mainUiHomeState.pressed=-1;
 }
-bool MainUiCustomDispatch(int action) {
+bool MainUiCustomDispatch(int& action) {
  if(action==318){MainUiCustomBack();return true;}
  if(action==320){g_mainUiHomeState.queryServers=!g_mainUiHomeState.queryServers;MainUiSettingsChanged();++g_mainUiHomeState.textRevision;return true;}
  if(action==321){MainUiEditorAddServer(g_mainUiHomeState.customMenu);return true;}
@@ -173,6 +173,8 @@ bool MainUiCustomDispatch(int action) {
  if(action<kMainUiCustomItemAction||action>=kMainUiCustomItemAction+kMainUiCustomItemMax)return false;
  int at=g_mainUiHomeState.customPage*perPage+action-kMainUiCustomItemAction;if(at>=count)return true;
  int id=g_mainUiAppliedLayout.slots[indices[at]].id;if(g_mainUiAppliedLayout.slots[indices[at]].action==910)return true;g_mainUiHomeState.flyout=-1;
+ // Keep the resolved slot identity for native failure history across pages.
+ action=id;
  MainUiLayoutDispatch(id);return true;
 }
 void MainUiDrawCustomFlyout(bool registration) {

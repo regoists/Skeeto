@@ -225,7 +225,9 @@ void MainUiHubDraw(bool registration){
  const int cols=wide?kMainUiHubCols:1;
  const int colW=cols>1?(inner-(cols-1)*colGap)/cols:inner;
  const int rowsPerCol=(kMainUiHubPageSize+cols-1)/cols;
- auto button=[&](int px,int py,int width,int id,const wchar_t* label){MainUiLayoutSlot b=MainUiLayoutBlank();b.id=id;b.font=id>=540&&id<=549?0:1;if(id==540||id==541||id==543)b.color=(id==540?g_optMainUiRememberServers:id==541?g_optMainUiServerQuery:g_optMainUiBattleArchive)?2:4;int mx=0,my=0;int hover=!registration&&!g_mainUiUnderlay&&MainUiMouse(&mx,&my)?MainUiHit(mx,my):-1;MainUiDrawSlot(b,px,py,width,U(34),registration,hover,-1,-1,label);};
+ int mx=0,my=0;
+ const int hover=!registration&&!g_mainUiUnderlay&&MainUiMouse(&mx,&my)?MainUiHit(mx,my):-1;
+ auto button=[&](int px,int py,int width,int id,const wchar_t* label){MainUiLayoutSlot b=MainUiLayoutBlank();b.id=id;b.font=id>=540&&id<=549?0:1;if(id==540||id==541||id==543)b.color=(id==540?g_optMainUiRememberServers:id==541?g_optMainUiServerQuery:g_optMainUiBattleArchive)?2:4;MainUiDrawSlot(b,px,py,width,U(34),registration,hover,-1,-1,label);};
  auto text=[&](int px,int py,const wchar_t* label,int width,COLORREF c=RGB(180,188,197)){if(!registration)MainUiText(g_mainUiFonts[2],px,py,c,label,width,g_mainUiHubRowsRevision);};
  if(g_mainUiPanel==8){static const int actions[]={209,210,211,212,213,214};for(int i=0;i<6;++i)button(x+U(28),oy+U(211+i*44),U(672),actions[i],MainUiActionTitle(actions[i]));return;}
 
@@ -253,7 +255,7 @@ void MainUiHubDraw(bool registration){
  }
  for(int i=0;i<kMainUiHubPageSize&&first+i<count;++i){
   const int col=i/rowsPerCol,row=i%rowsPerCol;const int px=x+U(28)+col*(colW+colGap);const int y=oy+U(kMainUiHubListY+row*kMainUiHubRowPitch);const int textW=colW-U(20);const int h=U(kMainUiHubRowH);
-  if(g_mainUiPanel==5){MainUiLayoutSlot b=MainUiLayoutBlank();b.id=kMainUiHubRowAction+i;int mx=0,my=0,hover=!registration&&!g_mainUiUnderlay&&MainUiMouse(&mx,&my)?MainUiHit(mx,my):-1;
+  if(g_mainUiPanel==5){MainUiLayoutSlot b=MainUiLayoutBlank();b.id=kMainUiHubRowAction+i;
    MainUiDrawSlot(b,px,y,colW,h,registration,hover,-1,-1,L"");
    if(!registration){int nf=1;if(g_mainUiFontPx[nf]+g_mainUiFontPx[2]+4>h)nf=2;
     if(g_mainUiFontPx[nf]+g_mainUiFontPx[2]+4<=h){const int top=y+(h-g_mainUiFontPx[nf]-g_mainUiFontPx[2]-2)/2;

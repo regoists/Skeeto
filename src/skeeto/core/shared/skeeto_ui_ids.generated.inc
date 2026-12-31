@@ -2916,6 +2916,7 @@
     AboutCommunity,
     AboutStrip,
     AboutEntry,
+    OpenLogFolder,
     SkeetoSponsorEntry,
     SupportAuthor,
     SupportAuthorEntry,

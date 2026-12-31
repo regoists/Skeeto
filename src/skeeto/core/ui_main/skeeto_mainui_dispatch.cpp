@@ -138,6 +138,7 @@ bool g_mainUiEditorRequested=false;
 void MainUiShortcutRequest(int which){
  if(!g_engine||!SkeetoFeaturesOn()||EngConnected()||EngInGame()||EngDrawingLoading()||g_mainUiShortcuts.capture>=0||MainUiEditorTextActive())return;
  DWORD now=GetTickCount();if(g_mainUiShortcutStamp&&(DWORD)(now-g_mainUiShortcutStamp)<80u)return;g_mainUiShortcutStamp=now;
+ RuntimeEvent("MainUI", which==0 ? "shortcut=native" : which==1 ? "shortcut=home" : "shortcut=editor");
  if(which==0)g_mainUiRequest.store(2,std::memory_order_release);
  else {if(!g_optMainMenuUi)MainUiSetEnabled(true);g_mainUiRequest.store(which==2?(MainUiEditorActive()?5:3):1,std::memory_order_release);}
 }
@@ -155,6 +156,7 @@ void MainUiSettingsChanged() { MainUiConfigMarkDirty(GetTickCount() + 400u); }
 static void MainUiSharedSettingsChanged(){RequestDeferredSettingsSave(GetTickCount()+400u);}
 void MainUiSetEnabled(bool enabled) {
 	g_optMainMenuUi = enabled;
+	RuntimeEvent("MainUI", enabled ? "setting=enabled" : "setting=disabled");
 	g_mainUiRequest.store(enabled ? 1 : 2, std::memory_order_release);
 	MainUiSettingsChanged();
 }
@@ -174,6 +176,7 @@ void MainUiRestore() {
 	g_mainUiUnderlay.store(false, std::memory_order_release);
 	g_mainUiInputReady.store(false, std::memory_order_release);
 	if (g_menuVisible && g_mainUiMenuContext.load(std::memory_order_relaxed)) {
+		if (!g_menuParked && DebugLogWanted()) RuntimeEvent("MainUI","menu parked reason=home-restore");
 		g_menuParked = true;
 		MenuCancelHudHold();
 	}
@@ -188,6 +191,69 @@ static void MainUiOpenSettings(int page) {
 	g_mainUiInputSeed = true;
 }
 struct MainUiMode { const char* id; UiTextEntry title; bool solo; const char* team; };
+// Paint-owned history survives a menu reset. Keep no user-provided command text.
+static struct {
+	const char* stage = nullptr;
+	DWORD at = 0;
+	int action = -1;
+	int flyout = -1;
+	unsigned count = 0;
+	bool recovered = false;
+} s_nativeFailure;
+static int s_dispatchAction = -1;
+static int s_dispatchFlyout = -1;
+
+static bool SameFailedAction() {
+	return !s_nativeFailure.recovered && s_nativeFailure.action == s_dispatchAction &&
+		s_nativeFailure.flyout == s_dispatchFlyout;
+}
+DWORD g_mainUiQuitAt = 0;
+bool g_mainUiServerHandoff = false;
+
+const wchar_t* MainUiFailureHint() {
+	const char* stage = s_nativeFailure.stage;
+	const bool english = g_uiEnglish.load(std::memory_order_relaxed);
+	if (stage && !strcmp(stage, "home-identity"))
+		return english ? L"Home panel changed or unavailable. Reopen the menu." : L"主界面已变化或暂不可用，请重新打开菜单。";
+	if (stage && !strncmp(stage, "lobby-", 6))
+		return english ? L"Lobby action failed. Use the stock lobby entry." : L"大厅操作失败，请使用原版大厅入口。";
+	if (stage && !strcmp(stage, "panel-missing"))
+		return english ? L"GameUI panel unavailable. Retry from the main menu." : L"原生面板暂不可用，请返回主菜单后重试。";
+	if (stage && !strcmp(stage, "command-exception"))
+		return english ? L"Native action failed. Use the stock menu." : L"原生操作执行异常，请使用原版菜单。";
+	return UiText(UiId::MainUiNativeUnavailable,L"原生入口未通过兼容核验；可从原版主菜单入口操作。");
+}
+
+void MainUiFailureStatus(char* line, size_t size) {
+	const auto& f = s_nativeFailure;
+	snprintf(line, size, "mainmenu: last-stage=%s action=%d age-ms=%lu count=%u recovered=%d flyout=%d",
+		f.stage ? f.stage : "none", f.action, f.stage ? GetTickCount()-f.at : 0UL, f.count, f.recovered ? 1 : 0, f.flyout);
+}
+
+static bool MainUiNativeFailure(const char* stage) {
+	auto& f = s_nativeFailure;
+	const bool repeat = f.stage && SameFailedAction() && !strcmp(stage, f.stage);
+	f.count = repeat ? f.count + 1 : 1;
+	f.stage = stage;
+	f.action = s_dispatchAction;
+	f.flyout = s_dispatchFlyout;
+	f.at = GetTickCount();
+	f.recovered = false;
+	g_mainUiNotice = 1;
+	char message[96];
+	snprintf(message, sizeof(message), "failed stage=%s action=%d", stage, f.action);
+	RuntimeEvent("MainUI", message);
+	return false;
+}
+
+static void MainUiNativeSuccess(bool lobby) {
+	auto& f = s_nativeFailure;
+	if (f.stage && SameFailedAction() && lobby == !strncmp(f.stage, "lobby-", 6)) {
+		f.recovered = true;
+		RuntimeEvent("MainUI", "native-recovered");
+	}
+}
+
 bool MainUiOpenNative(const char* command) {
 	// Click/Enter edge on Paint thread, never a per-frame command or a worker call.
 	// VGUI_Panel009::GetPanel(55) checks the module and returns the primary Panel.
@@ -197,33 +263,44 @@ bool MainUiOpenNative(const char* command) {
 	static HMODULE checkedModule = nullptr;
 	static uintptr_t expectedCommand = 0;
 	HMODULE module = GetModuleHandleA("gameui.dll");
-	if (!module || !command || !command[0] || !MainUiHomeMatches()) { g_mainUiNotice=1; return false; }
+	if (!module) return MainUiNativeFailure("module-unavailable");
+	if (!command || !command[0]) return MainUiNativeFailure("empty-command");
+	if (!MainUiHomeMatches()) return MainUiNativeFailure("home-identity");
 	if (module != checkedModule) {
 		checkedModule=module;
 		// Unique retail command dispatcher, verified against the current x86 DLL.
 		expectedCommand=FindPat("gameui.dll", "55 8B EC 81 EC CC 01 00 00 A1 ? ? ? ? 33 C5 89 45 FC 53 8B 5D 08 56 57 8B F1 89 9D 68 FE FF FF");
 	}
 	auto getPanel=(GetPanelFn)VGet(g_ipanel,55);
-	if (!expectedCommand || !getPanel || !IsExec((void*)getPanel)) { g_mainUiNotice=1; return false; }
+	if (!expectedCommand) return MainUiNativeFailure("dispatcher-unavailable");
+	if (!getPanel || !IsExec((void*)getPanel)) return MainUiNativeFailure("panel-api");
 	__try {
 		void* panel=getPanel(g_ipanel,g_mainUiHome,"GameUI");
 		auto onCommand=panel ? (CommandFn)VGet(panel,96) : nullptr;
 		if (!onCommand || (uintptr_t)onCommand!=expectedCommand || !IsExec((void*)onCommand)) {
-			g_mainUiNotice=1; return false;
+			return MainUiNativeFailure(!panel ? "panel-missing" : !onCommand ? "command-missing" :
+				(uintptr_t)onCommand != expectedCommand ? "command-mismatch" : "command-unavailable");
 		}
 		// Restore the parent for native dialog close/focus handling. This is a
 		// temporary handoff, not F8/native mode: the custom home resumes itself.
-		MainUiRestore();
+		// Reactivating an existing browser must not expose the native home.
+		if (!(g_mainUiOwned && g_mainUiServerHandoff && g_mainUiModal &&
+			!_stricmp(command,"OpenServerBrowser"))) MainUiRestore();
 		g_mainUiNative=false; g_mainUiFlyout=-1;
 		strncpy_s(g_mainUiLastCommand,command,_TRUNCATE);
+		g_mainUiServerHandoff = !_stricmp(command,"OpenServerBrowser");
+		if (g_mainUiServerHandoff) RuntimeEvent("MainUI","server-browser dispatch");
+		MainUiTraceAction("native-call",s_dispatchAction);
 		onCommand(panel,command);
+		MainUiTraceAction("native-return",s_dispatchAction);
+		MainUiNativeSuccess(false);
 		// This action opens Steam's binding overlay rather than a VGUI dialog.
 		// Its active state is not exposed by our current input gate.
-		if (!_stricmp(command,"SteamController")) g_mainUiNative=true;
+		if (!_stricmp(command,"SteamController")) { g_mainUiNative=true; RuntimeEvent("MainUI","mode=native controller-dialog"); }
 		g_mainUiPopupAt=0; g_mainUiInputSeed=true; g_mainUiNotice=0;
 		return true;
 	} __except (EXCEPTION_EXECUTE_HANDLER) {
-		g_mainUiFault=true; g_mainUiNotice=1; MainUiGate("native-command-fault"); MainUiRestore(); return false;
+		g_mainUiServerHandoff=false; g_mainUiFault=true; MainUiNativeFailure("command-exception"); MainUiGate("native-command-fault"); MainUiRestore(); return false;
 	}
 }
 
@@ -418,11 +495,19 @@ static void MainUiFlyoutBack() {
 }
 
 void MainUiDispatch(int action) {
-	if (!g_mainUiDraw || !g_mainUiInputReady.load(std::memory_order_relaxed)) return;
+	s_dispatchAction = action;
+	s_dispatchFlyout = action >= 300 && action < 316 ? g_mainUiFlyout : -1;
+	if (!g_mainUiDraw || !g_mainUiInputReady.load(std::memory_order_relaxed)) {
+		MainUiTraceAction("dispatch-blocked",action);
+		return;
+	}
+	MainUiTraceAction("dispatch",action);
+	if (g_mainUiServerHandoff) RuntimeEvent("MainUI","server-browser next-action");
+	g_mainUiServerHandoff = false;
 	if(MainUiEditorActive()){MainUiEditorAction(action);return;}
  if(action>=10000&&action<50000&&MainUiFriendHitAllowed(action)){int row=(action-10000)%32;if(row==31){MainUiFriendsNext((action-10000)/32);g_mainUiPressed=-1;}else MainUiOpenNative("FriendsMatch_");return;}
 
-	if(g_mainUiFlyout==12&&!g_mainUiResolving&&MainUiCustomDispatch(action))return;
+	if(g_mainUiFlyout==12&&!g_mainUiResolving&&MainUiCustomDispatch(s_dispatchAction))return;
 	if(!g_mainUiResolving && MainUiLayoutDispatch(action))return;
 	if(action==208){MainUiEditorBegin();return;}
 	if(MainUiHubDispatch(action))return;
@@ -471,8 +556,14 @@ void MainUiDispatch(int action) {
 	case 3: MainUiSelectPanel(1); break;
 	case 4: MainUiRestore(); g_mainUiNative=true; g_mainUiFlyout=-1; break;
 	case 5:
-        MainUiConfigRequestImmediateSave();
-        g_mainUiQuitting=true;g_mainUiInputReady.store(false,std::memory_order_release);g_mainUiPressed=-1; EngClientCmdUnrestricted("quit"); break;
+		g_mainUiQuitting = true;
+		g_mainUiQuitAt = GetTickCount();
+		g_mainUiInputReady.store(false,std::memory_order_release);
+		g_mainUiPressed = -1;
+		MainUiConfigRequestImmediateSave();
+		RuntimeEvent("MainUI","quit requested");
+		EngClientCmdUnrestricted("quit");
+		break;
 	case 8: MainUiSelectPanel(4); break;
 	case 11: MainUiSelectPanel(2); break;
 	case 12: MainUiSelectPanel(3); break;
@@ -544,11 +635,14 @@ bool MainUiActionAllowed(int action,bool keyboard) {
 	return true;
 }
 int MainUiFocusStep(int dir) {
-	int eligible[kMainUiHitMax]{},n=0,selected=-1;
+	int eligible[kMainUiHitMax],n=0,selected=-1;
 	for (int i=0;i<g_mainUiButtonCount && i<kMainUiHitMax;++i) {
 		const int action=g_mainUiButtons[i].action;
 		if (!MainUiActionAllowed(action,true)) continue;
-		if (action==g_mainUiFocus) selected=n;
+		if (action==g_mainUiFocus) {
+			if (!dir) return action;
+			selected=n;
+		}
 		eligible[n++]=action;
 	}
 	if (!n) return -1;
@@ -558,8 +652,8 @@ int MainUiFocusStep(int dir) {
 int MainUiHit(int x,int y) {
 	for (int i=g_mainUiButtonCount-1;i>=0;--i) {
 		const auto& b=g_mainUiButtons[i];
-		if (!MainUiActionAllowed(b.action,false)) continue;
-		if (x>=b.x0 && y>=b.y0 && x<b.x1 && y<b.y1) return b.action;
+		if (x>=b.x0 && y>=b.y0 && x<b.x1 && y<b.y1
+			&& MainUiActionAllowed(b.action,false)) return b.action;
 	}
 	return -1;
 }
@@ -586,6 +680,7 @@ void MainUiPollInputBridge() {
 	if (mouse && (mx!=g_mainUiMouseX || my!=g_mainUiMouseY)) g_mainUiMouseMode=true;
 	g_mainUiMouseX=mx; g_mainUiMouseY=my;
 	if (keys.click.pressed) {
+		MainUiTraceAction("press",-1,hit,int(mouse));
 		g_mainUiMouseMode=true; g_mainUiPressed=hit;
 		if (MainUiSliderValue(hit)||MainUiCustomSlider(hit)||MainUiPlaybackSlider(hit)){g_mainUiFocus=hit;MainUiSound(true);}
 	}
@@ -599,6 +694,7 @@ void MainUiPollInputBridge() {
         if(mouse&&MainUiActionAllowed(g_mainUiPressed,false)&&MainUiCustomSlider(g_mainUiPressed))MainUiCustomSliderDrag(g_mainUiPressed,mx,true);
 		if (hit>=0 && hit==g_mainUiPressed && !MainUiSliderValue(hit) && !MainUiCustomSlider(hit) && !MainUiPlaybackSlider(hit)) action=hit;
 		else if (hit<0 && g_mainUiFlyout>=0) { g_mainUiFlyout=-1; g_mainUiFocus=g_mainUiFlyAnchor; }
+		MainUiTraceAction(action>=0 ? "release-match" : "release-no-action",g_mainUiPressed,hit,int(mouse));
 		g_mainUiPressed=-1;
 	}
 	if (keys.up.pressed || keys.down.pressed || keys.tab.pressed) {

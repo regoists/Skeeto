@@ -40,17 +40,18 @@ bool MainUiOpenLobbyPreset(const char* parameter){
  // No command execution while importing/editing; this is reached by a click edge.
  if(!g_mainUiInputReady.load(std::memory_order_relaxed)||g_mainUiUnderlay||MainUiEditorActive()||g_mainUiConnected||g_mainUiInGame||g_mainUiLoading||!MainUiHomeMatches())return false;
  char settings[768]{};if(!MainUiLobbySettingsText(parameter,settings,sizeof(settings))){g_mainUiNotice=2;return false;}
- MainUiLobbyNativeApi api{};if(!MainUiLobbyNativeBind(&api)){g_mainUiNotice=1;return false;}
+ MainUiLobbyNativeApi api{};if(!MainUiLobbyNativeBind(&api))return MainUiNativeFailure("lobby-bind");
  // FromString allocates via GameUI's own KeyValues allocator; OpenWindow copies
  // synchronously through GameSettings::SetDataSettings. The caller then deletes.
  __try{
-  void* manager=api.base();if(!manager||!IfaceAlive(manager)){g_mainUiNotice=1;return false;}
-  void* values=api.parse("Settings",settings,nullptr);if(!values){g_mainUiNotice=1;return false;}
+  void* manager=api.base();if(!manager||!IfaceAlive(manager))return MainUiNativeFailure("lobby-manager");
+  void* values=api.parse("Settings",settings,nullptr);if(!values)return MainUiNativeFailure("lobby-parse");
   MainUiRestore();g_mainUiNative=false;g_mainUiFlyout=-1;
   // Match retail CreateGame: CloseAllWindows(0) before GameSettings.
   api.close(manager,0);
   const int window=11;void* panel=api.open(manager,&window,nullptr,true,values);api.destroy(values);
-  if(!panel){g_mainUiNotice=1;return false;}
+  if(!panel)return MainUiNativeFailure("lobby-open");
+  MainUiNativeSuccess(true);
   snprintf(g_mainUiLastCommand,sizeof(g_mainUiLastCommand),"CreateLobby preset: %.60s",parameter);g_mainUiPopupAt=0;g_mainUiInputSeed=true;g_mainUiNotice=0;return true;
- }__except(EXCEPTION_EXECUTE_HANDLER){g_mainUiFault=true;g_mainUiNotice=1;MainUiGate("lobby-preset-fault");MainUiRestore();return false;}
+ }__except(EXCEPTION_EXECUTE_HANDLER){g_mainUiFault=true;MainUiNativeFailure("lobby-exception");MainUiGate("lobby-preset-fault");MainUiRestore();return false;}
 }

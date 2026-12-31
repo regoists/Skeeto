@@ -41,11 +41,25 @@ def build_env() -> dict[str, str]:
     msvc = _newest_complete(vs / "VC/Tools/MSVC",
                             ("bin/Hostx86/x86/cl.exe", "bin/Hostx86/x86/link.exe",
                              "include/vcruntime.h", "lib/x86/libcmt.lib")) if vs else None
-    kits = Path(os.environ.get("ProgramFiles(x86)", "")) / "Windows Kits/10"
-    sdk = _newest_complete(kits / "Include",
-                           ("ucrt/corecrt.h", "um/Windows.h", "shared/sdkddkver.h",
-                            "../../Lib/{name}/ucrt/x86/ucrt.lib",
-                            "../../Lib/{name}/um/x86/kernel32.lib"))
+    roots = []
+    if os.name == "nt":
+        import winreg
+        for view in (winreg.KEY_WOW64_32KEY, winreg.KEY_WOW64_64KEY):
+            try:
+                with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE,
+                                    r"SOFTWARE\Microsoft\Windows Kits\Installed Roots",
+                                    0, winreg.KEY_READ | view) as key:
+                    roots.append(Path(winreg.QueryValueEx(key, "KitsRoot10")[0]))
+            except OSError:
+                continue
+    roots.append(Path(os.environ.get("ProgramFiles(x86)", "")) / "Windows Kits/10")
+    for kits in dict.fromkeys(roots):
+        sdk = _newest_complete(kits / "Include",
+                               ("ucrt/corecrt.h", "um/Windows.h", "shared/sdkddkver.h",
+                                "../../Lib/{name}/ucrt/x86/ucrt.lib",
+                                "../../Lib/{name}/um/x86/kernel32.lib"))
+        if sdk is not None:
+            break
     if msvc is None or sdk is None:
         raise RuntimeError("Skeeto offline tests: complete x86 MSVC/Windows SDK not found; "
                            "install the Desktop development with C++ workload and Windows SDK.")

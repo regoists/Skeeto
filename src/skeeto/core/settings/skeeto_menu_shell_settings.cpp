@@ -9,7 +9,7 @@
 
 int g_uiLang = 0;
 bool g_optSound = false;
-bool g_optDebugLog = false;
+int g_optDebugLog = 0; // 1 preserves legacy full logs, 2 is light.
 bool g_optIcon = false;
 
 int g_uiSizePct = 100;
@@ -55,6 +55,10 @@ void MenuShellClampSfxVol() {
 	if (g_optSfxVol > 100) g_optSfxVol = 100;
 }
 
+static void ValidateLogMode() {
+	if (g_optDebugLog < 0 || g_optDebugLog > 2) g_optDebugLog = 0;
+}
+
 static void MenuShellLanguageSave(FILE* f) {
 	fprintf(f, "ui_lang=%s\n", UiSettingName(g_uiLang));
 }
@@ -71,7 +75,7 @@ static void MenuShellSettingsReset() {
 static const SkeetoSettingsField kMenuShellFields[] = {
 	SkeetoCustomLines(&MenuShellLanguageSave),
 	SkeetoField("sound", g_optSound),
-	SkeetoField("debug_log", g_optDebugLog),
+	SkeetoField("debug_log", g_optDebugLog).OnSet(&ValidateLogMode),
 	SkeetoField("sfx_volume", g_optSfxVol).OnSet(&MenuShellClampSfxVol),
 	SkeetoField("icon", g_optIcon),
 	SkeetoField("menu_default_bind", g_menuDefaultBindDone).KeepOnReset(),

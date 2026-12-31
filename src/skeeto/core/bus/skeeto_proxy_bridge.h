@@ -52,6 +52,8 @@ int MenuFooterReserve();
 int MenuTextDesignW(const wchar_t* text);
 int MenuHintGap();
 bool DebugLogWanted();
+// Only stable, non-personal event codes. Never pass user data.
+void RuntimeEvent(const char* module, const char* event);
 DWORD WINAPI MainThread(LPVOID);
 constexpr int MenuPageCountForItems(int itemCount);
 bool VtProtectWrite(void** slot, void* neu, void** prevOut);

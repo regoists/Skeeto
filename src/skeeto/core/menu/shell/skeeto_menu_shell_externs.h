@@ -10,7 +10,7 @@ constexpr int kMenuPositionUnit = 1000000;
 
 extern int g_uiLang;
 extern bool g_optSound;
-extern bool g_optDebugLog;
+extern int g_optDebugLog;
 extern int g_optSfxVol;
 extern bool g_optIcon;
 
