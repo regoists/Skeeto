@@ -46,6 +46,9 @@ std::string Blocker(const Profile&, const Rule&, const std::string& map);
 // Wheel name a command re-points a key to ("alias +x +mouse_menu Name"), else empty.
 std::string LinkedMenu(const std::string& command);
 std::vector<std::string> Scenes(const Profile&, const Rule&);
+struct Reply { std::string who, scene; };
+// The conversation that "then" starts after a line, one entry per possible speaker and step.
+std::vector<Reply> Conversation(const Profile&, const std::string& scene, const std::string& speaker);
 std::vector<std::string> Followups(const std::string& scene); // {target, concept_, delay}
 void ApplySlotEdits(Profile&, const Edits&);
 std::string SaveEdits(const Edits&);

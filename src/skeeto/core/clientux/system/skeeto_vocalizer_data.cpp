@@ -207,6 +207,37 @@ void VpkConcepts(const std::string& dirVpk, const ReadAt& read, std::set<std::st
 			}
 }
 
+std::vector<Reply> Conversation(const Profile& p, const std::string& scene, const std::string& speaker) {
+	static const char* const kSurvivors[] = { "Gambler", "Producer", "Coach", "Mechanic", "NamVet", "TeenGirl", "Biker", "Manager" };
+	std::vector<Reply> out;
+	std::set<std::string> visited;
+	std::vector<std::string> then = Followups(scene);
+	std::string current = speaker;
+	while (!then.empty() && out.size() < 32) {
+		const std::string target = Lower(then[0]), concept_ = then[1];
+		bool named = false;
+		for (const char* who : kSurvivors) named = named || target == Lower(who);
+		std::vector<std::string> next;
+		std::string nextSpeaker;
+		for (const char* who : kSurvivors) {
+			// A name or "self" picks one survivor; "any" and "all" mean anyone else.
+			const bool match = named ? target == Lower(who)
+				: target == "self" ? Lower(current) == Lower(who) : Lower(current) != Lower(who);
+			if (!match || !visited.insert(Lower(concept_) + "|" + who).second) continue;
+			const auto rules = RulesFor(p, concept_, who);
+			if (rules.empty()) continue;
+			const auto scenes = Scenes(p, *rules[0]);
+			if (scenes.empty()) continue;
+			out.push_back({ who, scenes[0] });
+			for (auto& line : scenes)
+				if (next.empty() && !Followups(line).empty()) next = Followups(line), nextSpeaker = who;
+		}
+		then = next;
+		current = nextSpeaker;
+	}
+	return out;
+}
+
 bool Load(Profile& p, const Reader& read) {
 	p = Profile{};
 	std::string radial;

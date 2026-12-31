@@ -29,7 +29,7 @@ struct State {
 	bool open = false, drawn = false, down = false, click = false;
 	DWORD openedAt = 0;
 	View view = View::Lines;
-	int who = 0, wheel = 0, slot = 0, ruleIndex = 0, wheelTop = 0, listTop = 0;
+	int who = 0, wheel = 0, slot = 0, ruleIndex = 0, wheelTop = 0, listTop = 0, replyTop = 0;
 	std::string message;
 	int mx = 0, my = 0;
 	float scale = 1.f;
@@ -170,7 +170,7 @@ void SelectWheel(const voc::Profile& profile, int wheel) {
 	s.wheel = wheel;
 	s.wheelName = profile.wheels[wheel].name;
 	s.wheelTop = wheel / 18 * 18;
-	s.slot = s.ruleIndex = s.listTop = 0;
+	s.slot = s.ruleIndex = s.listTop = s.replyTop = 0;
 	s.view = View::Lines;
 }
 
@@ -236,7 +236,7 @@ void Wheel(voc::Profile& profile, voc::Edits& edits) {
 			: !concept_.empty() ? concept_ : !shown.command.empty() ? shown.command : std::string("+ empty");
 		if (Button(465 + place->x - 75, 340 + place->y - 13, 150, link ? label + "  >>" : label, i == s.slot, color)) {
 			s.slot = i;
-			s.ruleIndex = s.listTop = 0;
+			s.ruleIndex = s.listTop = s.replyTop = 0;
 			s.view = View::Lines;
 		}
 	}
@@ -306,8 +306,8 @@ void Lines(voc::Profile& profile, voc::Edits& edits) {
 	const auto all = voc::RulesFor(profile, concept_, kWho[s.who]);
 	const auto rules = s.showAll ? all : Usable(profile, concept_);
 	const size_t hidden = all.size() - Usable(profile, concept_).size();
-	if (hidden && Button(730, 605, 250, s.showAll ? "Hide unreachable rules" : "Show " + std::to_string(hidden) + " unreachable"))
-		s.showAll = !s.showAll, s.ruleIndex = s.listTop = 0;
+	if (hidden && Button(730, 640, 250, s.showAll ? "Hide unreachable rules" : "Show " + std::to_string(hidden) + " unreachable"))
+		s.showAll = !s.showAll, s.ruleIndex = s.listTop = s.replyTop = 0;
 	if (rules.empty()) {
 		Text(730, 130, 510, all.empty() ? std::string("No rule for ") + kName[s.who] + " in the loaded files"
 			: std::string("Vocalize cannot make ") + kName[s.who] + " say this: " + voc::Blocker(profile, *all[0], s.map), kBad);
@@ -374,18 +374,24 @@ void Lines(voc::Profile& profile, voc::Edits& edits) {
 		Changed();
 	}
 
-	// Interaction preview: who can answer this line.
+	// Interaction preview: the whole exchange that follows this line.
 	if (!follow.empty()) {
-		Text(730, 468, 510, "Replies  ->  " + follow, kAccent);
-		int shown = 0;
-		for (int who = 0; who < 8 && shown < 6; ++who) {
-			if (who == s.who) continue;
-			const auto replies = voc::RulesFor(profile, follow, kWho[who]);
-			if (replies.empty()) continue;
-			const auto lines = voc::Scenes(profile, *replies[0]);
-			if (!lines.empty() && Button(730, 494 + shown++ * 28, 510, std::string(">  ") + kName[who] + ":  " + voc::SceneText(lines[0]))) Play(lines[0]);
+		std::string first;
+		for (auto& scene : current.scenes)
+			if (first.empty() && !voc::Followups(scene).empty()) first = scene;
+		const auto talk = voc::Conversation(profile, first, kWho[s.who]);
+		const int count = (int)talk.size(), page = 5;
+		s.replyTop = (std::max)(0, (std::min)(s.replyTop, count - 1));
+		Text(730, 468, 400, "Replies  ->  " + follow, kAccent);
+		if (count > page) Scroll(1150, 464, s.replyTop, count, page);
+		for (int i = 0; i < page && s.replyTop + i < count; ++i) {
+			const voc::Reply& reply = talk[s.replyTop + i];
+			std::string name = reply.who;
+			for (int who = 0; who < 8; ++who)
+				if (reply.who == kWho[who]) name = kName[who];
+			if (Button(730, 494 + i * 28, 510, ">  " + name + ":  " + voc::SceneText(reply.scene))) Play(reply.scene);
 		}
-		if (!shown) Text(730, 498, 510, "No reply rules in the loaded files", kDim);
+		if (!count) Text(730, 498, 510, "No reply rules in the loaded files", kDim);
 	}
 }
 }
@@ -426,7 +432,7 @@ void VocEditorOpen() {
 	s.message = VocalizerProfile().warnings.empty() ? "" :
 		std::to_string(VocalizerProfile().warnings.size()) + " file warnings (Warnings button prints them)";
 	s.openedAt = GetTickCount();
-	s.down = true;
+	s.down = false; // a click needs a press seen by the editor
 	// Same order as the macro editor.
 	MenuForceClose();
 	if (BackgroundConsoleOpen()) EngClientCmdUnrestricted("hideconsole");
