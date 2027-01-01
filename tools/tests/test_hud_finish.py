@@ -209,7 +209,25 @@ int main() {
         assert(top>noon && uploads==before+1 && draws==start+4);
     }
     assert(allocations==loaded+3);
+    const int clockIds=allocations;
+    for (int size : {20,21,27,32,36,38,39,48,52,69,96,126,127,168,307,384}) {
+        const int before=uploads, start=draws;
+        for (bool night : {false,true,false}) {
+            edgeSamples=0;
+            assert(ClockIcon(night,3,7,size,0));
+            assert(edgeSamples>size && left==3 && top==7 && rightEdge==3+size && bottom==7+size);
+        }
+        assert(uploads==before+1 && draws==start+3);
+        const auto& image=images[lastTexture];
+        for (int y=0;y<size+2;++y) for (int x=0;x<2*(size+2);++x) {
+            const int col=x%(size+2);
+            if (!y || y==size+1 || !col || col==size+1)
+                assert(!image.rgba[(y*image.w+x)*4+3]);
+        }
+    }
+    assert(allocations==clockIds+2);
     held=true;
+    assert(!ClockIcon(false,0,0,52,0));
     assert(!Stopwatch(0,0,52,0,0.f));
     held=false;
     ++epoch;
@@ -217,8 +235,11 @@ int main() {
     const int before=uploads;
     assert(!Stopwatch(0,0,52,0,0.f) && !Stopwatch(0,0,52,0,1.f));
     assert(uploads==before+1);
+    assert(!ClockIcon(false,0,0,52,0) && !ClockIcon(true,0,0,52,0));
+    assert(uploads==before+2);
     failed=false;
     ++epoch;
+    assert(ClockIcon(false,0,0,52,0) && uploads==before+3);
     // A single filtered sheet serves all four panels, with four independent
     // corner masks and stable texture ownership through size edits.
     checkNative=false;

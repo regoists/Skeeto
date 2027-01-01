@@ -51,12 +51,7 @@ bool HudSuitesBegin() {
 	if (team == 2 && g_dbgLifeState.load(std::memory_order_relaxed) > 0) {
 		ui.self = nullptr;
 	} else if (team == 1) {
-		ui.self = nullptr;
-		for (const auto& slot : g_teamHudSlots)
-			if (slot.present && slot.idleOwnerUid > 0 && slot.idleOwnerUid == g_localUserId) {
-				ui.self = &slot;
-				break;
-			}
+		ui.self = TeamHudIdleBody(g_localUserId);
 		if (!ui.self) return false;
 	} else if (ui.self->ent != EngLocal()) return false;
 	if (ui.self) {

@@ -30,6 +30,7 @@ Skeeto 公开交流群：1134573906
 - 可从「关于 Skeeto」打开日志目录。日志按日期和会话保存在 Skeeto_Logs，轻量和完整日志分别按 4 和 16 MiB 分卷。完整模式汇总附加内容配置数量。 (@WALZX123, @regoists)
 - 在「关于 Skeeto」中选择关闭、轻量或完整本地日志。主菜单 status 命令显示最近一次原生操作失败的阶段。 (@WALZX123, @regoists)
 修改：
+- 世界时间的太阳、月牙和星芒按实际显示尺寸绘制，减少曲线和斜边的锯齿。 (@regoists)
 - 服务器浏览器打开时保留自定义主页，弹窗关闭后重新检查输入状态。退出时保留主页画面并暂停交互。 (@WALZX123, @regoists)
 - 减少自定义主页按钮和键盘焦点的重复检查。检测到服务器浏览器已关闭后，停止为它逐帧查询鼠标左键。 (@WALZX123, @regoists)
 - 兼容性提示：通过 L4D2 EVO（EVO）或 L4Next（原 ZBC）启动游戏时，建议不要同时启用 Skeeto 自定义主页和 EVO 面板、FemmeBarMenu 等其他菜单。界面同时处理鼠标输入时，可能出现主页不显示、按钮点击无反应，或关闭服务器浏览器后鼠标焦点未回到主页。请先关闭其他菜单；如需保留，可在控制台输入 skeeto_mainmenu native 切回游戏原版主页。后续版本可能修复这些兼容问题，目前尚无确定时间。 (@WALZX123)
@@ -39,6 +40,7 @@ Skeeto 公开交流群：1134573906
 - 修复 MW4、BF6 等 HUD 套件在长按机关时缺少自身进度条的问题。计时按钮和脚本机关会显示剩余时间，并保留可读取的地图提示。 (@whistle003)
 - 物资扫描和可交互物品扫描在实体移除时同步注销对应轮廓，降低物品消失或实体槽位复用后发生崩溃的风险。 (@whistle003)
 - 修复换队后 TAB 计分面板可能漏掉自己、个人血条消失，以及按住 TAB 关闭游戏菜单后面板未恢复的问题。 (@regoists)
+- 修复闲置时个人血条消失的问题。确认接管自己的人机后，血量仍显示在个人位置，开启「仅自己」时也有效。调位预览缺少血量信息时显示「暂无数据」。 (@regoists)
 - 修复在一代地图使用 CSM 切换角色后，TAB 计分面板仍显示原角色缩写的问题。 (@regoists)
 - 修复完整日志在隐藏敏感文本时一并丢失部分计数和耗时的问题。 (@regoists)
 - 修复开启「投掷喊话替换」后仍能听到自己拉栓喊话的问题。普感配音包有对应语音时，燃烧瓶、土制炸弹和胆汁瓶投出后才播放一次，取消投掷时不播放。缺少对应语音或本地播放接口不可用时保留原声。 (@wen285, @regoists)
@@ -54,6 +56,7 @@ Added:
 - Open the log folder from About Skeeto. Skeeto_Logs groups sessions by date with 4 MiB Light and 16 MiB Full parts. Full includes configured add-on counts. (@WALZX123, @regoists)
 - Choose Off, Light or Full local logs in About Skeeto. Main menu status reports the last failed native action stage. (@WALZX123, @regoists)
 Changed:
+- The world clock renders the sun, crescent and star at their display size to smooth curved and diagonal edges. (@regoists)
 - Keep the custom home beneath the server browser and recheck input on return. Preserve the home during quit with input suspended. (@WALZX123, @regoists)
 - Reduce repeated button and keyboard focus checks. Once the server browser is detected as closed, stop polling the left mouse button for it each frame. (@WALZX123, @regoists)
 - Compatibility: When launching through L4D2 EVO (EVO) or L4Next (formerly ZBC), avoid running the Skeeto custom home screen alongside the EVO panel, FemmeBarMenu or similar menus. Overlapping input handling may leave the home screen hidden, buttons unresponsive or focus stuck after closing the server browser. Disable the other menu, or enter skeeto_mainmenu native in the console to use the original home screen. A future update may fix these issues. No date has been set. (@WALZX123)
@@ -63,6 +66,7 @@ Fixed:
 - Fixed missing personal progress bars for timed buttons and scripted interactions in MW4, BF6 and other HUD suites. They now show the time remaining and any available map instructions. (@whistle003)
 - Supply and interactable scans now unregister outlines when the client removes an entity, reducing the risk of a crash when items disappear or entity slots are reused. (@whistle003)
 - Fixed the local player disappearing from the TAB scoreboard and personal health HUD after a team change. The scoreboard also reappears when closing the game menu while holding TAB. (@regoists)
+- Fixed the personal health bar disappearing while idle. A confirmed replacement bot's health stays in the player's own position, including in self-only mode. The layout preview shows “No data” when health is unavailable. (@regoists)
 - Fixed the TAB scoreboard showing the previous character abbreviation after a CSM character switch on L4D1 maps. (@regoists)
 - Fixed Full logs dropping some counters and timings when redacting sensitive text. (@regoists)
 - Fixed original throw callouts playing during preparation with throw callout replacement enabled. A matching Common Infected pack line plays once after you throw a Molotov, pipe bomb or bile jar. Canceling the throw plays no pack line. The original callout is kept if the line or local playback interface is unavailable. (@wen285, @regoists)

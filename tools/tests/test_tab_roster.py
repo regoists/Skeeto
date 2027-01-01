@@ -13,6 +13,7 @@ HOST = r'''
 #include "bus/helpers/skeeto_memread.h"
 #include "hud/team/skeeto_team_roster.h"
 #include "platform/skeeto_player_resource.h"
+#include <algorithm>
 #include <cassert>
 #include <cwchar>
 
@@ -22,7 +23,7 @@ struct Pawn {
     unsigned char renderFx=0, renderMode=0, life=0, incap=0;
 };
 Pawn players[33];
-int local=15, count=27;
+int local=15, count=27, botSlot=0, idleOwner=0;
 int g_offTeam=offsetof(Pawn, team), g_offZombieClass=offsetof(Pawn, zombieClass);
 int g_offHealth=offsetof(Pawn, hp), g_offObserverMode=offsetof(Pawn, observer);
 int g_offSurvivorCharacter=offsetof(Pawn, character), g_offModelIndex=offsetof(Pawn, model);
@@ -43,16 +44,18 @@ bool PtrCommitted(const void* p){return p!=nullptr;}
 bool EngPlayerInfo(int i, PlayerInfo* out){
     if(i>count) return false;
     out->userid=100+i;
+    out->pad1[72]=i==botSlot;
     strcpy_s(out->name, "Human");
     return true;
 }
-const char* EntNetClassName(int){return "CTerrorPlayer";}
+int classQueries;
+const char* EntNetClassName(int i){++classQueries; return i==botSlot ? "SurvivorBot" : "CTerrorPlayer";}
 bool ClientUxIsPlayerPawnClass(const char*){return true;}
 int HudReadEntityIntOr(void* e,int offset,int fallback){
     int value;
     return EntRead(e,offset,&value) ? value : fallback;
 }
-int TabPrIdleOwner(int,int,PlayerInfo*,bool){return 0;}
+int TabPrIdleOwner(int i,int uid,PlayerInfo*,bool){return i==botSlot && uid==100+i ? idleOwner : 0;}
 void* TabPrFindResource(){return nullptr;}
 bool TabPrRead(void*,TabPrField,int,int*){return false;}
 bool TabPrHasField(TabPrField){return false;}
@@ -63,6 +66,8 @@ bool g_teamHudNameVoted, g_teamHudSetLogged, spectating;
 PlayerInfo g_teamHudPlayerInfoCache[33];
 bool g_teamHudPlayerInfoValid[33];
 TeamHudSlot s_teamHudLocal{}, s_teamHudSlots[kTeamHudMax]{};
+const TeamHudSlot& g_teamHudLocal=s_teamHudLocal;
+const TeamHudSlot (&g_teamHudSlots)[kTeamHudMax]=s_teamHudSlots;
 bool IdleSwapHudQuietActive(){return false;}
 bool g_hudPostMissionQuiet, g_worldHudRealism, g_optMateLastLife, g_optMateLowHp;
 bool NativeWorldNamesWanted(){return false;}
@@ -77,7 +82,10 @@ int TeamHudReadHandleIdx(void*,int){return 0;}
 bool TeamHudReadBool(void*,int){return false;}
 float TeamHudReadProgressFrac(void*,float* =nullptr){return -1.f;}
 void TeamHudReadWepsCached(void*,int,TeamHudSlot*,DWORD){}
-void TeamHudApplyName(TeamHudSlot& s,int,int,bool,const PlayerInfo* pi){s.userid=pi->userid;}
+void TeamHudApplyName(TeamHudSlot& s,int ent,int,bool,const PlayerInfo* pi){
+    s.userid=pi->userid;
+    if(PlayerInfoIsBot(*pi)) s.idleOwnerUid=TabPrIdleOwner(ent,s.userid);
+}
 void TeamHudFillTag(int,int*,wchar_t*,int){}
 bool g_optHudSteamAvatars=false;
 int TabAvatarPlayerAccount(const PlayerInfo&){return 0;}
@@ -88,6 +96,30 @@ struct Display {int maxRows=32; bool showSpecialStatus=true;} display;
 const Display& TabBoardDisplay(){return display;}
 void TabBoardKillsFor(int,int*,int*,int*){}
 int TabBoardCreditUid(int uid){return uid;}
+
+std::atomic_bool g_run{true};
+constexpr int kTeamHudScaleMax=kHudScaleMax;
+bool IdleSwapDeferEntityHud(bool){return false;}
+bool SkeetoFeaturesOn(){return true;}
+bool MenuEnsureSurf(){return true;}
+bool SurfGetScreenSize(int* w,int* h){*w=1920; *h=1080; return true;}
+void TeamHudEnsureFonts(){}
+void TeamHudCardWH(int*,int*){}
+void TeamHudCardWHAtScale(int*,int*,int){}
+void HudPlaceAbs(int,int,int,int,int,int,int*,int*){}
+int g_teamFont=1, g_teamHudShow, g_teamHudSel, g_teamHudScale=100, g_teamHudPxOverride;
+int g_selfHudX,g_selfHudY,g_teamHudX[8],g_teamHudY[8],g_teamHudMaxOthers=8;
+int selfEnt, selfHp, shown;
+void TeamHudPaintCard(const TeamHudSlot& s,int slot,int,int,int,int,bool,bool self){
+    assert(s.present);
+    if(self){
+        assert(!selfEnt && slot==kTeamHudSelSelf);
+        selfEnt=s.ent; selfHp=s.hp;
+    } else {
+        assert(s.ent!=selfEnt && slot==shown);
+        ++shown;
+    }
+}
 
 ModelNameCacheEntry g_modelNameCache[32]{};
 int g_modelNameCacheN=0;
@@ -187,6 +219,36 @@ int main(){
     modelInfoAlive=true;
     spectating=true;
     role(0,1,L"Ni",4);
+
+    // Follow only our confirmed idle body. Keep its entity in the remote
+    // snapshot for world consumers, but draw it once at the self anchor.
+    auto paint=[](int body,int hp,int others){
+        g_teamHudGatherPaintAt=0;
+        TeamHudGather(false);
+        selfEnt=selfHp=shown=0;
+        TeamHudPaintHud();
+        assert(selfEnt==body && selfHp==hp && shown==others);
+    };
+    local=1; count=32; g_localUserId=101;
+    players[local].team=g_dbgLocalTeam=1;
+    botSlot=2; players[botSlot].hp=61; idleOwner=101;
+    classQueries=0;
+    paint(2,61,8);
+    assert(!classQueries && !g_teamHudLocal.present && g_teamHudSlots[0].ent==2);
+    g_teamHudShow=kTeamHudShowSelf;
+    paint(2,61,0);
+    idleOwner=103; paint(0,0,0);
+    idleOwner=0; paint(0,0,0);
+    botSlot=32; players[botSlot].hp=37; idleOwner=101;
+    classQueries=0;
+    paint(32,37,0);
+    assert(classQueries==15 && g_teamHudSlots[kTeamHudMax-1].ent==32);
+    idleOwner=0; paint(0,0,0);
+    assert(g_teamHudSlots[kTeamHudMax-1].ent==17);
+    spectating=false;
+    players[local].team=g_dbgLocalTeam=2;
+    players[local].hp=74;
+    paint(1,74,0);
 }
 '''
 
@@ -204,7 +266,7 @@ def main():
             "TeamHudFullReady", "TeamHudModelNameInner", "TeamHudPropFromName", "TeamHudPropFromModel",
             "TeamHudResolveCharacter", "TeamHudResolveAvatarProp", "TeamHudTabCharacter",
             "TeamHudEntGhostObs", "TeamHudEntPriority", "TeamHudEntQualifies", "TeamHudDedupRecs",
-            "TeamHudFillSlot", "TeamHudGather"]
+            "TeamHudFillSlot", "TeamHudGather", "TeamHudPaintHud"]
     tab = ["TabRowBefore", "TabRowSort", "TabReadByte", "TabBoardGather"]
     definitions = board[board.index("static constexpr int kTabRowsMax"):board.index("static void TabBoardName(")]
     fixture = "\n".join([HOST, *(function(hud, name) for name in team), definitions, BOARD_STUBS,

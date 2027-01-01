@@ -1505,13 +1505,16 @@ void TeamHudGather(bool suiteProgress) {
 	int recProp[kTeamHudMax + 1]{};
 	void* recEnt[kTeamHudMax + 1]{};
 	int recUid[kTeamHudMax + 1]{};
-	int nRec = 0, others = 0;
+	int nRec = 0, others = 0, lastOther = 0;
 	for (int i = 1; i <= 32; ++i) {
 		if (i != local && others == kTeamHudMax) continue;
 		void* e = EntGet(i);
 		int prop = -1;
 		if (!TeamHudEntQualifies(i, e, &prop)) continue;
-		if (i != local) ++others;
+		if (i != local) {
+			lastOther = i;
+			++others;
+		}
 		recIdx[nRec] = i;
 		recProp[nRec] = prop;
 		recEnt[nRec] = e;
@@ -1572,6 +1575,25 @@ void TeamHudGather(bool suiteProgress) {
 			continue;
 		TeamHudFillSlot(s_teamHudSlots[teammateSlot], e, i, faceCh, false, true, TeamHudPlayerInfoCached(i));
 		++teammateSlot;
+	}
+
+	// An idle player's bot may be past the normal 16-survivor sample. Only
+	// inspect the remaining bot slots when the regular gather missed our body.
+	if (others < kTeamHudMax || g_dbgLocalTeam.load(std::memory_order_relaxed) != 1
+		|| g_localUserId <= 0 || !(HudWantsDraw(g_optTeamHud, 15) || HudSuitesWanted())
+		|| TeamHudIdleBody(g_localUserId)) return;
+	for (int i = lastOther + 1; i <= 32; ++i) {
+		const char* cls = EntNetClassName(i);
+		if (!cls || strcmp(cls, "SurvivorBot")) continue;
+		void* e = EntGet(i);
+		int face = -1;
+		if (!TeamHudEntQualifies(i, e, &face)) continue;
+		TeamHudSlot bot{};
+		TeamHudFillSlot(bot, e, i, face, false, true, TeamHudPlayerInfoCached(i));
+		if (bot.idleOwnerUid == g_localUserId) {
+			s_teamHudSlots[(std::min)(teammateSlot, kTeamHudMax - 1)] = bot;
+			break;
+		}
 	}
 }
 
@@ -1967,7 +1989,7 @@ void TeamHudPaintCard(const TeamHudSlot& s, int layoutSlot, int x, int y, int w,
 			int subY = hpY;
 			if (hpY <= nameY + 1)
 				subY = nameY + fontH + TeamHudPx(2);
-			SurfTextAt(smallFont, tx, subY, RGB(110, 118, 128), UiText(UiId::Text_f6c72650, L"不在局内"));
+			SurfTextAt(smallFont, tx, subY, RGB(110, 118, 128), UiText(UiId::Text_f6c72650, L"暂无数据"));
 		}
 		if (st == 3 && pipN > 0)
 			TeamHudPaintPipsVert(pipX, fy, pipW, face, pipN, 0, 0, 100, RGB(70, 70, 74));
@@ -2093,8 +2115,10 @@ void TeamHudPaintHud() {
 	const bool layoutEdit = preview;
 	const bool selfOnly = (g_teamHudShow == kTeamHudShowSelf);
 	const bool moveSelf = (g_teamHudSel == kTeamHudSelSelf);
-	const bool showSelf = g_teamHudLocal.present || layoutEdit;
-	if (showSelf) {
+	const TeamHudSlot* idle = g_dbgLocalTeam.load(std::memory_order_relaxed) == 1
+		? TeamHudIdleBody(g_localUserId) : nullptr;
+	const TeamHudSlot& self = idle ? *idle : g_teamHudLocal;
+	if (self.present || layoutEdit) {
 		int selfScale = g_teamHudScale + 20;
 		if (selfScale > kTeamHudScaleMax) selfScale = kTeamHudScaleMax;
 		int selfW = 368, selfH = 96;
@@ -2102,29 +2126,24 @@ void TeamHudPaintHud() {
 		int x = 0, y = 0;
 		HudPlaceAbs(sw, sh, selfW, selfH, g_selfHudX, g_selfHudY, &x, &y);
 		g_teamHudPxOverride = selfScale;
-		TeamHudPaintCard(g_teamHudLocal, kTeamHudSelSelf, x, y, selfW, selfH, layoutEdit && moveSelf, true);
+		TeamHudPaintCard(self, kTeamHudSelSelf, x, y, selfW, selfH, layoutEdit && moveSelf, true);
 		g_teamHudPxOverride = 0;
 	}
 
 	if (selfOnly)
 		return;
-	int shownOthers = 0;
-	for (int i = 0; i < kTeamHudCardMax; ++i) {
-		const bool selHere = layoutEdit && g_teamHudSel == i;
-		if (!layoutEdit && !g_teamHudSlots[i].present)
+	const int cap = layoutEdit ? kTeamHudCardMax : std::clamp(g_teamHudMaxOthers, 1, kTeamHudCardMax);
+	int shownOthers = 0, anchor = 0;
+	for (const auto& slot : g_teamHudSlots) {
+		if (anchor == kTeamHudCardMax || shownOthers == cap) break;
+		if (&slot == idle) continue;
+		const int i = anchor++;
+		if (!layoutEdit && !slot.present)
 			continue;
-		if (!layoutEdit) {
-			int cap = g_teamHudMaxOthers;
-			if (cap < 1) cap = 1;
-			if (cap > kTeamHudCardMax) cap = kTeamHudCardMax;
-			if (shownOthers >= cap)
-				continue;
-		}
 		int x = 0, y = 0;
 		HudPlaceAbs(sw, sh, cardW, cardH, g_teamHudX[i], g_teamHudY[i], &x, &y);
-		TeamHudPaintCard(g_teamHudSlots[i], i, x, y, cardW, cardH, selHere, false);
-		if (!layoutEdit && g_teamHudSlots[i].present)
-			++shownOthers;
+		TeamHudPaintCard(slot, i, x, y, cardW, cardH, layoutEdit && g_teamHudSel == i, false);
+		++shownOthers;
 	}
 }
 

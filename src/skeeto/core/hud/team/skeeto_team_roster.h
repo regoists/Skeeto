@@ -84,3 +84,12 @@ struct TeamHudGearCache {
 // Read-only views of storage private to skeeto_team_hud.cpp; addresses are stable.
 extern const TeamHudSlot (&g_teamHudSlots)[kTeamHudMax];
 extern const TeamHudSlot& g_teamHudLocal;
+
+// Only the gathered SurvivorBot binding identifies an idle player's body.
+// Watching a teammate does not transfer ownership of that teammate's card.
+inline const TeamHudSlot* TeamHudIdleBody(int ownerUid) {
+	if (ownerUid <= 0) return nullptr;
+	for (const auto& slot : g_teamHudSlots)
+		if (slot.present && slot.idleOwnerUid == ownerUid) return &slot;
+	return nullptr;
+}

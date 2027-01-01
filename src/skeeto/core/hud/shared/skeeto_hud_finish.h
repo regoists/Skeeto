@@ -22,8 +22,9 @@ void WitchFrame(int x, int y, int w, int h, int corner);
 
 enum class Mark { Fire, Burst, Toss, Scan, Focus, Headshot, Hourglass, Alert, Streak };
 bool Icon(Mark mark, int x, int y, int size, COLORREF ink, int alpha = 255);
-enum class Stamp { Special, Common, Knife, Skeet, Slash, Headshot, Tank, Witch, Day, Night, Speed, Tally };
+enum class Stamp { Special, Common, Knife, Skeet, Slash, Headshot, Tank, Witch, Speed, Tally };
 bool Emblem(Stamp stamp, int x, int y, int size, COLORREF ink);
+bool ClockIcon(bool night, int x, int y, int size, COLORREF ink);
 enum class Round { Incendiary, Explosive };
 bool AmmoRound(Round kind, int x, int y, int size);
 bool LaserSight(int x, int y, int size);

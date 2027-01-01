@@ -401,8 +401,7 @@ RectPx StampTile(Stamp kind,int size) {
     const int i=int(kind);
     if (size<=24) return {2+i*22,74,20,20};
     if (size<=38) return {290+i*34,71,32,32};
-    if (i<10) return {100+(i%5)*52,406+(i/5)*53,48,48};
-    return {478+(i-10)*54,390,48,48};
+    return {100+(i%5)*52,406+(i/5)*53,48,48};
 }
 void StampArt(Graphics& g,Stamp kind) {
     GraphicsPath p(FillModeAlternate);
@@ -455,22 +454,6 @@ void StampArt(Graphics& g,Stamp kind) {
             int x=7+i*23, y=i==1 ? 8 : 17;
             add({{x,92},{x+12,41},{x+39,y},{x+25,47}});
         }
-        break;
-    case Stamp::Day:
-        p.AddArc(23,28,54,54,180,180); p.CloseFigure();
-        for (int i=-2;i<=2;++i) {
-            const float angle=i*.645f;
-            disc(50+int(std::sin(angle)*40),55-int(std::cos(angle)*40),5);
-        }
-        p.AddRectangle(Rect(8,61,84,7));
-        p.AddRectangle(Rect(20,74,60,5));
-        p.AddRectangle(Rect(34,85,32,4));
-        break;
-    case Stamp::Night:
-        p.AddBezier(55,10,27,33,51,72,88,57);
-        p.AddBezier(88,57,81,97,19,95,13,59);
-        p.AddBezier(13,59,8,34,25,13,55,10);
-        add({{72,10},{77,25},{91,30},{77,35},{72,49},{67,35},{52,30},{67,25}});
         break;
     case Stamp::Speed:
         for (int x:{6,35,64}) add({{x,75},{x+21,24},{x+33,24},{x+12,75}});
@@ -557,6 +540,48 @@ void LaserArt(Graphics& g,int size) {
     g.FillRectangle(&beam,lens,y,tip-lens,beamH);
     if (line==1) g.FillRectangle(&core,lens-1,y,2,1);
     else g.FillEllipse(&core,lens-line,mid-line,2*line,2*line);
+}
+
+// The clock can land between the emblem tiers or far above them. Bake both
+// silhouettes at their final pixel size so dawn and dusk only switch UVs.
+void ClockArt(Graphics& g,int size) {
+    const float unit=size*.01f, cx=size*.5f, horizon=std::round(size*.55f);
+    GraphicsPath sun;
+    sun.AddArc(cx-27*unit,horizon-27*unit,54*unit,54*unit,180.f,180.f);
+    sun.CloseFigure();
+    const float radius=std::max(1.f,5*unit);
+    for (int i=-2;i<=2;++i) {
+        const float theta=i*.645f;
+        sun.AddEllipse(cx+40*unit*std::sin(theta)-radius,horizon-40*unit*std::cos(theta)-radius,
+            radius*2,radius*2);
+    }
+    // Level waterlines share a pixel-aligned baseline and equal end margins.
+    auto line=[&](int inset,int y,int thickness) {
+        const int x=int(std::round(inset*unit));
+        sun.AddRectangle(Rect(x,int(std::round(y*unit)),size-2*x,std::max(1,int(std::round(thickness*unit)))));
+    };
+    line(8,61,7);
+    line(20,74,5);
+    line(34,85,4);
+    SolidBrush light(Color::White);
+    Pen edge(Color(196,5,10,17),std::max(1.5f,5*unit));
+    edge.SetLineJoin(LineJoinRound);
+    g.TranslateTransform(1.f,1.f);
+    g.DrawPath(&edge,&sun);
+    g.FillPath(&light,&sun);
+
+    GraphicsPath moon;
+    moon.AddBezier(55,10,27,33,51,72,88,57);
+    moon.AddBezier(88,57,81,97,19,95,13,59);
+    moon.AddBezier(13,59,8,34,25,13,55,10);
+    moon.CloseFigure();
+    const Point star[]={{72,10},{77,25},{91,30},{77,35},{72,49},{67,35},{52,30},{67,25}};
+    moon.AddPolygon(star,8);
+    g.TranslateTransform(float(size+2),0.f);
+    g.ScaleTransform(unit,unit);
+    edge.SetWidth(edge.GetWidth()/unit);
+    g.DrawPath(&edge,&moon);
+    g.FillPath(&light,&moon);
 }
 
 // Bake the dial and its moving pin at the destination size. Only the
@@ -747,6 +772,13 @@ bool Icon(Mark mark,int x,int y,int size,COLORREF ink,int alpha) {
 bool Emblem(Stamp kind,int x,int y,int size,COLORREF ink) {
     auto* atlas=Texture();
     return Draw(atlas,StampTile(kind,size),x,y,size,size,ink,255);
+}
+bool ClockIcon(bool night,int x,int y,int size,COLORREF ink) {
+    if (size<20 || size>510) return false;
+    static Atlas normal,large;
+    const int side=size<=126 ? 128 : 512;
+    auto* atlas=Prepare(side==128 ? normal : large,2*side,side,size,ClockArt);
+    return Draw(atlas,{night ? size+3 : 1,1,size,size},x,y,size,size,ink,255,2*side,side);
 }
 bool BossIcon(BossMark mark,int x,int y,int size,COLORREF ink,int alpha) {
     auto* atlas=BossTexture();

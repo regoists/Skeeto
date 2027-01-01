@@ -2236,8 +2236,8 @@ SKEETO_UI(Text_f6a1e46d, L"Extra primary ammo HUD  v%s")
 SKEETO_UI(Text_f6a21fa3, L"Cricket Bat")
 // L"球杆"
 SKEETO_UI(Text_f6bd8e60, L"Golf Club")
-// L"不在局内"
-SKEETO_UI(Text_f6c72650, L"Not In Game")
+// L"暂无数据"
+SKEETO_UI(Text_f6c72650, L"No data")
 // L"球棒"
 SKEETO_UI(Text_f6e691af, L"Bat")
 // L"%s / 坦克事件 %d"

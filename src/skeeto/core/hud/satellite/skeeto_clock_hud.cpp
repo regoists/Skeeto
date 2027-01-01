@@ -196,8 +196,7 @@ void ClockPaintHud() {
 	const int right = x + panelW - 2*gap, top = y + gap;
 	const int dy = top + (timeH-digitH)/2;
 	skfinish::Ribbon(x, y, panelW, panelH, 106);
-	skfinish::Emblem(night ? skfinish::Stamp::Night : skfinish::Stamp::Day,
-		x+2*gap, y+(panelH-icon)/2, icon, ink);
+	skfinish::ClockIcon(night, x+2*gap, y+(panelH-icon)/2, icon, ink);
 	if (skfinish::Digits(right-faceW, dy, digitH, white, timeBuf)) {
 		if (skfinish::Digits(right-secW, dy, secH, ink, seconds)) {
 			const int rule = dy + digitH - (std::max)(1,gap/2);
