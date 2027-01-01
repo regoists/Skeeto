@@ -391,6 +391,10 @@ int main() {
     LoadText("xhair_ring_style=99\nxhair_ring_scale=1\nxhair_ring_motion=-1\n");
     assert(g_xhairSettings.ringStyle == 0 && g_xhairSettings.ringScale == 70);
     assert(g_xhairSettings.ringMotion == 1);
+    LoadText("xhair_ring_style=8\n");
+    assert(g_xhairSettings.ringStyle == 8);
+    LoadText("xhair_ring_style=9\n");
+    assert(g_xhairSettings.ringStyle == 0);
     LoadText("xhair_ring_motion=3\n");
     assert(g_xhairSettings.ringMotion == 1);
     LoadText("xhair_ring_motion=0\n");
@@ -569,12 +573,14 @@ int main() {
         const auto shape = Silhouette(Arrange(style, 48, 1080, 100, false, 0.f));
         assert(shape != Silhouette(Arrange(style, 2, 1080, 100, false, 0.f)));
         assert(shapes.insert(shape).second);
-        for (float turn : {0.f, .17f, .5f, .79f}) {
-            const auto pose = Arrange(style, 48, 1080, 100, false, turn);
-            CheckLayout(pose, 48);
-            const auto rotated = Silhouette(pose);
-            for (auto [x,y] : rotated) assert(rotated.count({-y,x}));
-            if (turn == .17f) assert(rotated != shape);
+        for (int radius : {0, 48}) {
+            for (float turn : {0.f, .17f, .5f, .79f, .999f}) {
+                const auto pose = Arrange(style, radius, 1080, 100, false, turn);
+                CheckLayout(pose, radius);
+                const auto rotated = Silhouette(pose);
+                for (auto [x,y] : rotated) assert(rotated.count({-y,x}));
+                if (radius == 48 && turn == .17f) assert(rotated != shape);
+            }
         }
     }
     Gdiplus::GdiplusShutdown(token);

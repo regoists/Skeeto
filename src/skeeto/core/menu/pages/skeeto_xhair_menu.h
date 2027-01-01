@@ -62,7 +62,11 @@ static constexpr UiTextList<kXhairRingStyleCount> kXhairRingStyleNames = {{
 	{UiId::XhairRingOrbit, L"星轨"},
 	{UiId::XhairRingViewfinder, L"取景框"},
 	{UiId::XhairRingLotus, L"莲华"},
-	{UiId::XhairRingPrism, L"棱镜"}
+	{UiId::XhairRingPrism, L"棱镜"},
+	{UiId::XhairRingRazor, L"回刃"},
+	{UiId::XhairRingPulse, L"脉冲"},
+	{UiId::XhairRingRime, L"霜星"},
+	{UiId::XhairRingCorona, L"日冕"}
 }};
 static constexpr UiTextList<kXhairRingMotionCount> kXhairRingMotionNames = {{
 	{UiId::XhairRingSpreadOnly, L"仅收放"},

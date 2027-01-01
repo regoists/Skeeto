@@ -6,7 +6,7 @@ namespace Gdiplus { class Graphics; }
 
 constexpr int kXhairStyleCount = 20;
 constexpr int kXhairTpStyleCount = 4;
-constexpr int kXhairRingStyleCount = 5;
+constexpr int kXhairRingStyleCount = 9;
 constexpr int kXhairRingMotionCount = 3;
 constexpr int kXhairRingScaleMin = 70;
 constexpr int kXhairRingScaleMax = 160;

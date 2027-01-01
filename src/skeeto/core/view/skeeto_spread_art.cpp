@@ -194,6 +194,93 @@ void Prism(Pose& p) {
     p.wheel(p.r,p.turn);
     p.sparks(p.r+p.px(5.5f),p.turn+.5f);
 }
+
+// RAZOR. A hooked blade with an open notch and a sharpened silver edge.
+// Its trailing cut follows the sweep while the inner teeth stay on axis.
+void RazorTooth(Ink& a) {
+    a.plane({{0,0},{3.6f,-1.8f},{3.6f,1.8f}},a.white,.95f);
+}
+void RazorBlade(Ink& a) {
+    GraphicsPath blade;
+    blade.AddBezier(-1.65f,-12.f, 3.6f,-9.6f, 7.2f,-4.f, 6.2f,4.9f);
+    blade.AddLine(6.2f,4.9f, 4.f,2.5f);
+    blade.AddBezier(4.f,2.5f, 3.5f,5.4f, 1.4f,7.5f, -1.2f,8.3f);
+    blade.AddBezier(-1.2f,8.3f, .1f,5.8f, .3f,1.4f, -.4f,-1.2f);
+    blade.AddLine(-.4f,-1.2f, 2.f,.2f);
+    blade.AddBezier(2.f,.2f, 1.7f,-4.f, 1.4f,-8.7f, -1.65f,-12.f);
+    Pen keyline(a.edge,1.95f);
+    keyline.SetLineJoin(LineJoinRound);
+    a.g.DrawPath(&keyline,&blade);
+    SolidBrush enamel(a.dye);
+    a.g.FillPath(&enamel,&blade);
+    a.plane({{-1.65f,-12},{1.6f,-8.2f},{3.2f,-5.1f},{5,1},{2,.2f},{1.4f,-5.6f}},a.depth);
+    a.plane({{-1.65f,-12},{1.2f,-10},{3.6f,-6.8f},{5.2f,-2.7f},{2,-7}},a.white);
+    a.plane({{-1.2f,8.3f},{.2f,4.5f},{-.4f,-1.2f},{1.8f,.4f},{1,4.8f}},a.glint);
+    a.plane({{2.2f,1.2f},{6.2f,4.9f},{4,2.5f},{3,5.5f}},a.depth);
+}
+void Razor(Pose& p) {
+    p.quad(Fixed,p.r,0);
+    p.wheel(p.r+p.px(8.6f),.5f+p.turn);
+}
+
+// PULSE. Stationary split bars keep the center readable even at full turn.
+// The end caps extend as they line up with the bars, then retract.
+void PulseRail(Ink& a) {
+    a.plane({{0,-1},{8,-1},{8,1},{0,1}},a.dye,1);
+    a.plane({{0,-1},{2,-1},{2,1},{0,1}},a.white);
+    a.stroke({{5,-1.2f},{5,1.2f}},a.edge,1.15f);
+}
+void PulseEcho(Ink& a) {
+    a.plane({{0,-4.2f},{2.4f,-1.8f},{2.4f,1.8f},{0,4.2f}},a.dye,.95f);
+    a.plane({{4.5f,-1.2f},{6.3f,-1.2f},{6.3f,1.2f},{4.5f,1.2f}},a.white,.9f);
+}
+void Pulse(Pose& p) {
+    p.quad(Fixed,p.r,0);
+    const float pulse = std::sin(p.turn*2*Quarter);
+    p.wheel(p.r+p.px(7.5f+6*pulse*pulse),.5f-p.turn);
+}
+
+// RIME. Pairs of ice branches grow from a single needle. Diamond flakes
+// stay midway between the branches as the entire crystal turns.
+void RimeNeedle(Ink& a) {
+    for (float s : {-1.f,1.f}) {
+        a.plane({{.7f,0},{6.4f,6.6f*s},{6.1f,3.6f*s},{3.1f,0}},a.dye,.85f);
+        a.plane({{5.1f,0},{10.4f,5.7f*s},{10,3.1f*s},{7.8f,0}},a.glint,.85f);
+    }
+    a.plane({{0,0},{3.1f,-1.1f},{8,-.75f},{11.4f,-1.4f},{14.1f,0},
+             {11.4f,1.4f},{8,.75f},{3.1f,1.1f}},a.dye,.7f);
+    a.plane({{0,0},{11.4f,-.8f},{14.1f,0},{11.4f,.8f}},a.white);
+}
+void RimeFlake(Ink& a) {
+    a.plane({{0,-2.4f},{2.4f,0},{0,2.4f},{-2.4f,0}},a.glint,.8f);
+    a.plane({{0,-1.1f},{1.1f,0},{0,1.1f},{-1.1f,0}},a.depth);
+}
+void Rime(Pose& p) {
+    p.wheel(p.r,-p.turn);
+    p.sparks(p.r+p.px(10.5f),.5f-p.turn);
+}
+
+// CORONA. A hollow crown of rays turns around four counter-rotating
+// points of light. Their separate radii keep the two paths clear.
+void CoronaCrown(Ink& a) {
+    for (float s : {-1.f,1.f}) {
+        a.plane({{-1,0},{-1.5f,5*s},{-2.6f,8.1f*s},{.8f,6.6f*s},{1.9f,5*s},
+                 {5.8f,7.9f*s},{4.2f,3.7f*s},{6.7f,1.5f*s},{3.7f,0}},a.dye,1);
+        a.plane({{.2f,0},{-.6f,5*s},{1.6f,2.8f*s},{4,5.4f*s},{3,2*s},{4.3f,0}},a.depth);
+        a.plane({{-2.6f,8.1f*s},{-1.3f,4.5f*s},{-.6f,.1f},{.6f,2*s},{-.4f,6.1f*s}},a.glint);
+    }
+    a.plane({{.6f,0},{5.2f,-2.7f},{13.6f,0},{5.2f,2.7f}},a.dye,1);
+    a.plane({{.6f,0},{5.2f,-1.5f},{13.6f,0},{5.2f,1.5f}},a.white);
+    a.plane({{3.2f,0},{5.2f,-1.2f},{7.2f,0},{5.2f,1.2f}},a.depth);
+}
+void CoronaStar(Ink& a) {
+    a.plane({{0,-1.8f},{1.8f,0},{0,1.8f},{-1.8f,0}},a.dye,.85f);
+}
+void Corona(Pose& p) {
+    p.wheel(p.r+p.px(8),p.turn);
+    p.sparks(p.r,.5f-p.turn);
+}
+
 struct Design {
     void (*fixed)(Ink&);
     void (*rotor)(Ink&);
@@ -206,7 +293,11 @@ constexpr Design designs[] = {
     {OrbitDial,OrbitTrack,nullptr,Orbit,.82f,2450},
     {FinderShoe,FinderSweep,nullptr,Finder,.5f,1800},
     {LotusHeart,LotusPetal,LotusPearl,Lotus,.42f,3800},
-    {nullptr,PrismFacet,PrismFlare,Prism,.5f,2900}
+    {nullptr,PrismFacet,PrismFlare,Prism,.5f,2900},
+    {RazorTooth,RazorBlade,nullptr,Razor,.9f,1650},
+    {PulseRail,PulseEcho,nullptr,Pulse,.5f,2100},
+    {nullptr,RimeNeedle,RimeFlake,Rime,.38f,4450},
+    {nullptr,CoronaCrown,CoronaStar,Corona,.64f,3600}
 };
 static_assert(sizeof(designs)/sizeof(Design) + 1 == kXhairRingStyleCount);
 
