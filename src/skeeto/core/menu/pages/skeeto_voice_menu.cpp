@@ -19,6 +19,9 @@ static bool VoiceHudMenuKeyImpl(int digit) {
 			break;
 		case VoiceHudMenuAction::AdjustScale:
 			return MenuSelectChoice(digit);
+		case VoiceHudMenuAction::VocalizerAuto:
+			g_optVocalizerAuto = !g_optVocalizerAuto;
+			break;
 		case VoiceHudMenuAction::ResetPosition:
 			g_voiceHudAbs = false;
 			g_voiceHudAlign = 4;

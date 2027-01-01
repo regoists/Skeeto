@@ -71,6 +71,7 @@
     <ClCompile Include="core\killfeed\skeeto_killfeed_mod.cpp" />
     <ClCompile Include="core\hud\team\skeeto_mate_alert.cpp" />
     <ClCompile Include="core\hud\satellite\skeeto_voice_hud.cpp" />
+    <ClCompile Include="core\clientux\system\skeeto_vocalizer.cpp" />
     <ClCompile Include="core\hud\world\skeeto_tank_notice_hud.cpp" />
     <ClCompile Include="core\settings\skeeto_memory_si_settings.cpp" />
     <ClCompile Include="core\hud\satellite\skeeto_memory_hud.cpp" />
