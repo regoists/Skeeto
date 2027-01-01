@@ -12,7 +12,7 @@ struct Settings {
     // style: 0 classic, 1 tactical night, 2 survey manuscript (default), 3 starbloom.
     int worldNavigation=1,refreshFps=10,style=2,worldArrowColor=0,worldHudX=5000,worldHudY=1400,shape=0,worldHud=1,itemStyle=0;
     int extraSupplies[ExtraSupplyCount]={1,1,1,1,1,1};
-    int heightWindow=96,enemies=0,edit=0,reload=0;
+    int heightWindow=96,enemies=1,edit=0,reload=0;
 };
 struct Spec {const char* name;const WCHAR* key;int minimum,maximum;};
 static constexpr Spec specs[]={

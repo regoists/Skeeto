@@ -1,4 +1,4 @@
-== default sha256=58ae692e3d18395d0bd5a482c7f6c70fb32c1acc57c6cad106425422667729b0
+== default sha256=ddfa0fffa99134340064752c4d596d24c5d191449d798c492c768b5e11a1d5e0
 client_dsp_lock=0
 client_dsp_off=0
 client_idle_flashlight=0
@@ -1096,7 +1096,7 @@ skeeto_nav_item_gnome=1
 skeeto_nav_item_explosive_ammo=1
 skeeto_nav_item_incendiary_ammo=1
 skeeto_nav_height_window=96
-skeeto_nav_enemies=0
+skeeto_nav_enemies=1
 supply_radar_enabled=0
 supply_radar_range=40
 supply_radar_count=1
@@ -1346,9 +1346,9 @@ world_si_head_mark_charger=1
 world_si_head_mark_witch=1
 world_si_head_mark_tank=0
 client_tongue_dodge=0
-== no-file sha256=58ae692e3d18395d0bd5a482c7f6c70fb32c1acc57c6cad106425422667729b0
-== empty sha256=58ae692e3d18395d0bd5a482c7f6c70fb32c1acc57c6cad106425422667729b0
-== saved-defaults sha256=4146cf1698486f007ed730cb1bdb5f944cbc3c104bf9bef0083ab382c440aca7
+== no-file sha256=ddfa0fffa99134340064752c4d596d24c5d191449d798c492c768b5e11a1d5e0
+== empty sha256=ddfa0fffa99134340064752c4d596d24c5d191449d798c492c768b5e11a1d5e0
+== saved-defaults sha256=72f855a5a8897f8c352368d2073a8b1d9ea2f0f90dbc34f23ed794e9adb0227c
 @@ -273 +273 @@
 -tab_board_alpha=85
 +tab_board_alpha=80
@@ -2720,7 +2720,7 @@ client_tongue_dodge=0
 @@ -1089 +1090 @@
 -skeeto_nav_world_hud=1
 +skeeto_nav_world_hud=0
-@@ -1091,7 +1092,7 @@
+@@ -1091,8 +1092,8 @@
 -skeeto_nav_item_gascan=1
 -skeeto_nav_item_fireworks=1
 -skeeto_nav_item_cola=1
@@ -2728,6 +2728,7 @@ client_tongue_dodge=0
 -skeeto_nav_item_explosive_ammo=1
 -skeeto_nav_item_incendiary_ammo=1
 -skeeto_nav_height_window=96
+-skeeto_nav_enemies=1
 +skeeto_nav_item_gascan=0
 +skeeto_nav_item_fireworks=0
 +skeeto_nav_item_cola=0
@@ -2735,6 +2736,7 @@ client_tongue_dodge=0
 +skeeto_nav_item_explosive_ammo=0
 +skeeto_nav_item_incendiary_ammo=0
 +skeeto_nav_height_window=32
++skeeto_nav_enemies=0
 @@ -1100,7 +1101,7 @@
 -supply_radar_range=40
 -supply_radar_count=1
@@ -4733,13 +4735,12 @@ client_tongue_dodge=0
 @@ -1090 +1091 @@
 -skeeto_nav_item_style=0
 +skeeto_nav_item_style=1
-@@ -1097,4 +1098,4 @@
+@@ -1097 +1098 @@
 -skeeto_nav_height_window=96
--skeeto_nav_enemies=0
++skeeto_nav_height_window=32
+@@ -1099,2 +1100,2 @@
 -supply_radar_enabled=0
 -supply_radar_range=40
-+skeeto_nav_height_window=32
-+skeeto_nav_enemies=1
 +supply_radar_enabled=1
 +supply_radar_range=5
 @@ -1102,2 +1103,2 @@
@@ -6875,13 +6876,12 @@ client_tongue_dodge=0
 @@ -1090 +1091 @@
 -skeeto_nav_item_style=0
 +skeeto_nav_item_style=1
-@@ -1097,4 +1098,4 @@
+@@ -1097 +1098 @@
 -skeeto_nav_height_window=96
--skeeto_nav_enemies=0
++skeeto_nav_height_window=32
+@@ -1099,2 +1100,2 @@
 -supply_radar_enabled=0
 -supply_radar_range=40
-+skeeto_nav_height_window=32
-+skeeto_nav_enemies=1
 +supply_radar_enabled=1
 +supply_radar_range=7
 @@ -1102,2 +1103,2 @@
@@ -8945,13 +8945,12 @@ client_tongue_dodge=0
 @@ -1090 +1091 @@
 -skeeto_nav_item_style=0
 +skeeto_nav_item_style=1
-@@ -1097,4 +1098,4 @@
+@@ -1097 +1098 @@
 -skeeto_nav_height_window=96
--skeeto_nav_enemies=0
++skeeto_nav_height_window=320
+@@ -1099,2 +1100,2 @@
 -supply_radar_enabled=0
 -supply_radar_range=40
-+skeeto_nav_height_window=320
-+skeeto_nav_enemies=1
 +supply_radar_enabled=1
 +supply_radar_range=120
 @@ -1102 +1103 @@
@@ -10980,7 +10979,7 @@ client_tongue_dodge=0
 @@ -1089 +1090 @@
 -skeeto_nav_world_hud=1
 +skeeto_nav_world_hud=0
-@@ -1091,7 +1092,7 @@
+@@ -1091,8 +1092,8 @@
 -skeeto_nav_item_gascan=1
 -skeeto_nav_item_fireworks=1
 -skeeto_nav_item_cola=1
@@ -10988,6 +10987,7 @@ client_tongue_dodge=0
 -skeeto_nav_item_explosive_ammo=1
 -skeeto_nav_item_incendiary_ammo=1
 -skeeto_nav_height_window=96
+-skeeto_nav_enemies=1
 +skeeto_nav_item_gascan=0
 +skeeto_nav_item_fireworks=0
 +skeeto_nav_item_cola=0
@@ -10995,6 +10995,7 @@ client_tongue_dodge=0
 +skeeto_nav_item_explosive_ammo=0
 +skeeto_nav_item_incendiary_ammo=0
 +skeeto_nav_height_window=32
++skeeto_nav_enemies=0
 @@ -1100,7 +1101,7 @@
 -supply_radar_range=40
 -supply_radar_count=1
@@ -11248,7 +11249,7 @@ client_tongue_dodge=0
 -client_tongue_dodge=0
 +world_si_head_mark_tank=1
 +client_tongue_dodge=1
-== text sha256=718f3520d80b5d24b0eef89ce82cc680283f15f15985b139f2ff1a07f0972269
+== text sha256=5a3d38f48f2a1d465c5948579069ed0fe27ccae5458fe37b5a4f2cfff3e088af
 @@ -197 +197 @@
 -killstreakhud_sound_file=
 +killstreakhud_sound_file=abc
@@ -11303,7 +11304,7 @@ client_tongue_dodge=0
 @@ -1334 +1335 @@
 -safe_music_selected=
 +safe_music_selected=abc
-== blank sha256=f1c6793285e1ac3f06a3a44b1ee1f6ea545e3095ef028a5d06b7bde4b6070fda
+== blank sha256=98904809bb12a616047f172eaa4c87aa1c0cd6ccdc54e846150eda3420856613
 @@ -594 +594 @@
 -supply_scan_kinds=3fffffffffff
 +supply_scan_kinds=0
@@ -13030,13 +13031,12 @@ client_tongue_dodge=0
 @@ -1090 +1091 @@
 -skeeto_nav_item_style=0
 +skeeto_nav_item_style=1
-@@ -1097,4 +1098,4 @@
+@@ -1097 +1098 @@
 -skeeto_nav_height_window=96
--skeeto_nav_enemies=0
++skeeto_nav_height_window=32
+@@ -1099,2 +1100,2 @@
 -supply_radar_enabled=0
 -supply_radar_range=40
-+skeeto_nav_height_window=32
-+skeeto_nav_enemies=1
 +supply_radar_enabled=1
 +supply_radar_range=5
 @@ -1102,2 +1103,2 @@
@@ -13434,7 +13434,7 @@ client_tongue_dodge=0
 -client_tongue_dodge=0
 +world_si_head_mark_tank=1
 +client_tongue_dodge=1
-== path sha256=ecb8b8ae26d7e957b8cda542a5261fca4c196727551eb93c3e5a6dd019a5a7fa
+== path sha256=c4bc8ea53320d24ad92edcc6763543771ca0befbc4acbd994d50af38b3660d62
 @@ -197 +197 @@
 -killstreakhud_sound_file=
 +killstreakhud_sound_file=scope/test,100,1
@@ -14859,7 +14859,7 @@ client_tongue_dodge=0
 @@ -1089 +1090 @@
 -skeeto_nav_world_hud=1
 +skeeto_nav_world_hud=0
-@@ -1091,7 +1092,7 @@
+@@ -1091,8 +1092,8 @@
 -skeeto_nav_item_gascan=1
 -skeeto_nav_item_fireworks=1
 -skeeto_nav_item_cola=1
@@ -14867,6 +14867,7 @@ client_tongue_dodge=0
 -skeeto_nav_item_explosive_ammo=1
 -skeeto_nav_item_incendiary_ammo=1
 -skeeto_nav_height_window=96
+-skeeto_nav_enemies=1
 +skeeto_nav_item_gascan=0
 +skeeto_nav_item_fireworks=0
 +skeeto_nav_item_cola=0
@@ -14874,6 +14875,7 @@ client_tongue_dodge=0
 +skeeto_nav_item_explosive_ammo=0
 +skeeto_nav_item_incendiary_ammo=0
 +skeeto_nav_height_window=32
++skeeto_nav_enemies=0
 @@ -1100,7 +1101,7 @@
 -supply_radar_range=40
 -supply_radar_count=1
@@ -16877,13 +16879,12 @@ client_tongue_dodge=0
 @@ -1090 +1091 @@
 -skeeto_nav_item_style=0
 +skeeto_nav_item_style=1
-@@ -1097,4 +1098,4 @@
+@@ -1097 +1098 @@
 -skeeto_nav_height_window=96
--skeeto_nav_enemies=0
++skeeto_nav_height_window=32
+@@ -1099,2 +1100,2 @@
 -supply_radar_enabled=0
 -supply_radar_range=40
-+skeeto_nav_height_window=32
-+skeeto_nav_enemies=1
 +supply_radar_enabled=1
 +supply_radar_range=5
 @@ -1102,2 +1103,2 @@
@@ -19025,13 +19026,12 @@ client_tongue_dodge=0
 @@ -1090 +1091 @@
 -skeeto_nav_item_style=0
 +skeeto_nav_item_style=1
-@@ -1097,4 +1098,4 @@
+@@ -1097 +1098 @@
 -skeeto_nav_height_window=96
--skeeto_nav_enemies=0
++skeeto_nav_height_window=32
+@@ -1099,2 +1100,2 @@
 -supply_radar_enabled=0
 -supply_radar_range=40
-+skeeto_nav_height_window=32
-+skeeto_nav_enemies=1
 +supply_radar_enabled=1
 +supply_radar_range=5
 @@ -1102,2 +1103,2 @@
@@ -20333,13 +20333,12 @@ client_tongue_dodge=0
 @@ -1090 +1090 @@
 -skeeto_nav_item_style=0
 +skeeto_nav_item_style=1
-@@ -1097,4 +1097,4 @@
+@@ -1097 +1097 @@
 -skeeto_nav_height_window=96
--skeeto_nav_enemies=0
++skeeto_nav_height_window=32
+@@ -1099,2 +1099,2 @@
 -supply_radar_enabled=0
 -supply_radar_range=40
-+skeeto_nav_height_window=32
-+skeeto_nav_enemies=1
 +supply_radar_enabled=1
 +supply_radar_range=5
 @@ -1102,2 +1102,2 @@
@@ -20688,41 +20687,41 @@ client_tongue_dodge=0
 @@ -1347 +1347 @@
 -client_tongue_dodge=0
 +client_tongue_dodge=1
-== legacy-hud-suite sha256=58ae692e3d18395d0bd5a482c7f6c70fb32c1acc57c6cad106425422667729b0
-== legacy-memory sha256=2dea7b6aa282f502155e0026162b9b49f937ae1cbe7a01ed8803753e5c33fc1d
+== legacy-hud-suite sha256=ddfa0fffa99134340064752c4d596d24c5d191449d798c492c768b5e11a1d5e0
+== legacy-memory sha256=58bb24f1c6b902d05812d4b7fb394f6741f647ea82d5e00cb2a2da6f6243402e
 @@ -139 +139 @@
 -memory_hud=0
 +memory_hud=1
 @@ -142 +142 @@
 -memory_hud_offset_x=24
 +memory_hud_offset_x=57
-== legacy-memory-current-wins sha256=4df9d6f4c2b93e18de99f96c0bc29057745f446b4f8a1a98ebdd0632b604e517
+== legacy-memory-current-wins sha256=495d8a77c971dceafa779890e0a35adb4f342d13c13a04a20652f4e7078eca98
 @@ -142 +142 @@
 -memory_hud_offset_x=24
 +memory_hud_offset_x=19
 @@ -144 +144 @@
 -memory_hud_font=18
 +memory_hud_font=22
-== legacy-ammo sha256=4c5aa45e7f7c7599e26b5540022c619046394f6203098671e5fec40586ddfcae
+== legacy-ammo sha256=0ec069a25972e6eba3739c18b82d8aae10bd1311db02ce4cafa7cd034c0961d2
 @@ -512 +512 @@
 -ammo_gfx_style=0
 +ammo_gfx_style=1
 @@ -514 +514 @@
 -ammo_gfx_scale=100
 +ammo_gfx_scale=80
-== legacy-ammo-mode sha256=58ae692e3d18395d0bd5a482c7f6c70fb32c1acc57c6cad106425422667729b0
-== legacy-overlay-anchor sha256=8782df79c856ce8d28ad61608fbfa00e9033f52a46cd253c07470cec8f430089
+== legacy-ammo-mode sha256=ddfa0fffa99134340064752c4d596d24c5d191449d798c492c768b5e11a1d5e0
+== legacy-overlay-anchor sha256=b46cde956748a3dc9439d2ec8604f0b9097ee82fde3dbcdf61882cd2a5bbc2a1
 @@ -399 +399 @@
 -ammo_arc_overlay_ox=0
 +ammo_arc_overlay_ox=24
-== current-overlay-anchor sha256=743bcbfceb067f34062af229128716b02014ad0e6f2677bdc151634aacecd2b7
+== current-overlay-anchor sha256=36bc2b11a3e48aeab4cd6989ee1754d70a88a3ea85cef371448f5b4268491b75
 @@ -399 +399 @@
 -ammo_arc_overlay_ox=0
 +ammo_arc_overlay_ox=100
 @@ -407 +407 @@
 -ammo_arc_overlay_side=3
 +ammo_arc_overlay_side=1
-== legacy-xhair-shared sha256=7d0c3af8a488efdf28f291dace3722fee1b2dbb1fff9a3a6141eafb58718c6b0
+== legacy-xhair-shared sha256=fa5ae2be60d484cf6fbe2ad8a50fdd9678fa204d85f0cbb0a43cfdc5898896e4
 @@ -243,20 +243,20 @@
 -xhair_p0=2,100,8,4,2,0,1,100
 -xhair_p1=2,100,8,4,2,3,1,100
@@ -20764,8 +20763,8 @@ client_tongue_dodge=0
 +xhair_p17=3,120,16,4,2,3,1,100
 +xhair_p18=3,120,16,4,2,0,1,100
 +xhair_p19=3,120,16,4,2,3,1,100
-== legacy-xhair-vanilla sha256=58ae692e3d18395d0bd5a482c7f6c70fb32c1acc57c6cad106425422667729b0
-== legacy-hit sha256=7bc44b43edaa3282d83d9b8ecf5adbf8944839daa5d9219813ef5a1b1185be8b
+== legacy-xhair-vanilla sha256=ddfa0fffa99134340064752c4d596d24c5d191449d798c492c768b5e11a1d5e0
+== legacy-hit sha256=a3a49ff76d0bf194d471548aac7fac008795e3cea184d8f1daeb464db8d2c078
 @@ -1000,2 +1000,2 @@
 -hit_mode=0
 -ci_style_id=off
@@ -20777,11 +20776,11 @@ client_tongue_dodge=0
 @@ -1013 +1013 @@
 -feedback_streak_window=0
 +feedback_streak_window=8
-== legacy-hit-mode-wins sha256=41048be32c4cc7cc49c3a8726c3777cb5706c2bff97d8345d994c03c871a907b
+== legacy-hit-mode-wins sha256=ff8b9f14dac92f9c0b239524907aa41f10fada364ce3edcdd01f612c375dfd08
 @@ -1000 +1000 @@
 -hit_mode=0
 +hit_mode=1
-== legacy-hud-hide sha256=e477dbce6217679789d00e8b7e9be7fbf5ba5bd3a471bdc31e86768bd97c3421
+== legacy-hud-hide sha256=4294300c1510f2b0cc8bf9ffff9712bd14cf2eb7c3660d9a17b5b5579ec9d9ff
 @@ -165,4 +165,4 @@
 -hud_hide=0
 -hud_hide_team=0
@@ -20791,65 +20790,65 @@ client_tongue_dodge=0
 +hud_hide_team=1
 +hud_hide_wep=1
 +hud_hide_pickup=1
-== legacy-hud-hide-parts sha256=58ae692e3d18395d0bd5a482c7f6c70fb32c1acc57c6cad106425422667729b0
-== legacy-fast-load sha256=58ae692e3d18395d0bd5a482c7f6c70fb32c1acc57c6cad106425422667729b0
-== legacy-dissolve sha256=116355da8bc0328bedace9090c29fc9f197e6f3376ed321518fa8e42275e2d07
+== legacy-hud-hide-parts sha256=ddfa0fffa99134340064752c4d596d24c5d191449d798c492c768b5e11a1d5e0
+== legacy-fast-load sha256=ddfa0fffa99134340064752c4d596d24c5d191449d798c492c768b5e11a1d5e0
+== legacy-dissolve sha256=99ccd52c166dd5cad1ac55f01a28077c1438db2682f43f323cbcba57349b6e7c
 @@ -22,2 +22,2 @@
 -client_corpse_dissolve=0
 -client_corpse_dissolve_ci=0
 +client_corpse_dissolve=1
 +client_corpse_dissolve_ci=1
-== legacy-kill-icons sha256=044611aebadde5467231d802bbac48aa84df2caadfc40f8619fb791e9994362f
+== legacy-kill-icons sha256=f9cd67c826761291dd75306792262861bc2c310698317b14196b85580b9a3c13
 @@ -983 +983 @@
 -icon=0
 +icon=1
-== legacy-notes sha256=7dbb44ab0974155c422cc9ee9603176a324e3be72442b90e7926813727d5a177
+== legacy-notes sha256=26e6484227fb7230adcd6d485b6e6b9304e7a5ee10529877c258f24369ef539a
 @@ -0,0 +1 @@
 +# user note
 @@ -223 +224 @@
 -xhair=0
 +xhair=1
-== tab-theme sha256=f073b40ec6ef4e36178334a071e2e2b39abe4502d72ed92e4d11ded7f862a825
+== tab-theme sha256=21f854ac98e04768eea3a3c23029401bef924f73749b5a0296ed1c8ff06762e3
 @@ -285,2 +285,2 @@
 -tab_board_style_theme=2
 -tab_board_style_motion=1
 +tab_board_style_theme=0
 +tab_board_style_motion=0
-== chapter-theme sha256=270d25cd8c29a71708869c5c115e0b312eed830f01ed88ad25f56bceaef828bb
+== chapter-theme sha256=4aea030284644d9c8285e289972a933547e6cb0f61b2b673606176cbd6132c66
 @@ -336,2 +336,2 @@
 -chapter_stats_style_theme=2
 -chapter_stats_style_motion=1
 +chapter_stats_style_theme=3
 +chapter_stats_style_motion=0
-== suite-screen sha256=389b5a8e7d7d440349e4c72973a522fe7139f4a056acf1f57ce6490f85411190
+== suite-screen sha256=bc60da2b0b284cbf289a9a32d7cbb3477bd6d223f14909b29402f72ec09d2184
 @@ -929 +929 @@
 -hud_bloom_parts=255
 +hud_bloom_parts=0
 @@ -933 +933 @@
 -hud_bloom_interaction=1
 +hud_bloom_interaction=0
-== suite-world sha256=92f0961db36a97e11d5987dd212150a80f9ee9c1c3d01a557cac37d84325d677
+== suite-world sha256=97de1ed9ec20e9e60f948d867d6a39c9e0fec141c09b9e194a6a97bc8053a942
 @@ -927 +927 @@
 -hud_rush_world_interaction=1
 +hud_rush_world_interaction=0
-== personal-progress sha256=6fcab5c331aee3da7940e1d1833ea1f1166a3b298a6b566629b08737376754b6
+== personal-progress sha256=29d4f8dcdc59adefcc62a80d557cdf6effe9b61d63438ea1d08a315d965c0be2
 @@ -645 +645 @@
 -interacthud_style=2
 +interacthud_style=13
-== teammate-progress sha256=4c174be8d80b71d20f1092b9d1749bc9f0b6540bb365bec6f413feb97ba9aca1
+== teammate-progress sha256=1fce5372f00f18a7b56ee7d77249e1901c8679199379062f035f97c609696636
 @@ -471 +471 @@
 -world_action_progress_style=2
 +world_action_progress_style=4
-== menu-sonar sha256=b0b27c60647b271fc36c61f6aa549cad55d29b4027a6953f3f130d1195e3bc90
+== menu-sonar sha256=550a7e163dd026341f7cf5de887a0f313fb78bb3a66142e4257cfa10f23d83a5
 @@ -989 +989 @@
 -ui_menu_theme=5
 +ui_menu_theme=2
-== esc-frost sha256=9ce077657168f96fdc87108bcbd7621be1ffeb18cd2a21776e88f7c352489dc9
+== esc-frost sha256=23a02483294096b52fd35087c9fe414959b01ea3f842fffa49ed9a6fd204583e
 @@ -1031 +1031 @@
 -escmenu_theme=6
 +escmenu_theme=3
-== reverse-compat-on sha256=07752ff3bf781e204b71c3e945f844934b16b3a90564d2d6d8fe2999e3ffdb4e
+== reverse-compat-on sha256=c8da8a093e4cfed85435bd7b67b687f2ced81bbfdc083c8ca75dadc4cba10c1c
 @@ -718 +718 @@
 -friendly_fire_reverse_compat=0
 +friendly_fire_reverse_compat=1
-== reverse-compat-off sha256=58ae692e3d18395d0bd5a482c7f6c70fb32c1acc57c6cad106425422667729b0
+== reverse-compat-off sha256=ddfa0fffa99134340064752c4d596d24c5d191449d798c492c768b5e11a1d5e0

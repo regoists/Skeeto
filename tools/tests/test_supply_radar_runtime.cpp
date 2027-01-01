@@ -100,7 +100,8 @@ static void* __fastcall Network(void*,void*,int slot){
     return scanClass.name?&fakeNetworkable:nullptr;
 }
 static void Markers(){
-    Check(!skeeto_nav::Get(skeeto_nav::kEnemiesSetting),"enemy markers default off");
+    Check(skeeto_nav::Get(skeeto_nav::kEnemiesSetting) && !skeeto_nav::Enabled(),
+          "enemy markers default on without enabling the minimap");
     static RecvProp fields[7]{};
     static RecvTable table{fields,7};
     const char* names[]={"m_vecOrigin","m_iTeamNum","m_zombieClass","m_lifeState","m_isGhost","m_bClientSideRagdoll","m_usSolidFlags"};
@@ -150,6 +151,9 @@ static void Markers(){
     skeeto_nav::Set(skeeto_nav::kEnemiesSetting,0);
     Check(!enemy_scan::count&&!enemy_scan::cursor,"disabling clears tracking");
     tick(400);ResetSession();Check(!enemy_scan::count,"session reset clears tracking");
+    Check(!skeeto_nav::Get(skeeto_nav::kEnemiesSetting),"session reset preserves disabled enemy markers");
+    skeeto_nav::ResetDefaults();
+    Check(skeeto_nav::Get(skeeto_nav::kEnemiesSetting),"reset restores enemy markers");
     entities=saved;scanObject=nullptr;scanDormant=false;scanClass={};scanMethods[0]=(void*)&ScanNetworkable;highestIndex=0;::propertyCount=0;
 }
 }
