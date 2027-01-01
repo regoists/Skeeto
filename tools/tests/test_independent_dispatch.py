@@ -13,7 +13,7 @@ import re
 import tempfile
 
 from skeeto_core_paths import CLIENT_RUNTIME, locate
-from test_support.harness import CPP17, block, check_fixture, compile_cpp, write_cpp
+from test_support.harness import CORE, CPP17, block, check_fixture, compile_cpp, write_cpp
 
 PRELUDE = r'''
 #include <cassert>
@@ -22,6 +22,8 @@ PRELUDE = r'''
 #include <map>
 #include <string>
 #include <vector>
+#include "hud/world/skeeto_ammo_map_hud_runtime.h"
+UpgradeAmmoHudSettings g_upgradeAmmoHud;
 static std::map<std::string, int> on;       // stub return values
 static std::vector<std::string> calls;
 static int Call(const char* name) { calls.push_back(name); return on[name]; }
@@ -64,6 +66,7 @@ static int At(const char* name) { for (int i = 0; i < (int)calls.size(); ++i) if
 static int Last(const char* name) { for (int i = (int)calls.size() - 1; i >= 0; --i) if (calls[i] == name) return i; return -1; }
 static void Reset() {
     on.clear(); RESET
+    g_upgradeAmmoHud = {};
     on["MenuEnsureSurf"] = 1;
 }
 static void Under(const char* marker, const char* panel) {
@@ -73,6 +76,16 @@ int main() {
     Reset(); Dispatch();
     assert(!Count("ListenDirectorPanelPaint") && !Count("PaintBug") && !Count("ClientUxLowAmmoPaintTick"));
     assert(Count("HitFeedbackBloodSplatPaint") == 1);   // polls its own due flag
+
+    // Exercise the actual group and component switches, even when another HUD is visible.
+    on["HudAnyCustomPaintWanted"] = 1;
+    for (bool enabled : {false, true}) {
+        for (int mask = 0; mask < 8; ++mask) {
+            g_upgradeAmmoHud = {enabled, bool(mask & 1), bool(mask & 2), bool(mask & 4)};
+            Dispatch();
+            assert(Count("UpgradeAmmoHudPaint") == int(enabled && mask));
+        }
+    }
 
     // The local panel follows the actual suite owner, including an idle bot.
     // A teammate marker can still be available during the death camera.
@@ -323,14 +336,14 @@ def dispatch_source(runtime):
 
 def stubbed(dispatch, production=()):
     """Stub every name the dispatch uses, except those compiled from production."""
-    keywords = {"if", "for", "while", "switch", "sizeof", "return", "drawMarkers", "load", "Enter",
+    keywords = {"if", "for", "while", "switch", "sizeof", "return", "drawMarkers", "load", "Enter", "Wanted",
                 "TankSpawnNoticePaint", "TankTargetHudPaint", "WitchRageHudPaint", "WitchHpHudPaint",
                 "HudSuitesPaint", "HudSuitePartEnabled", "InteractHudPaint", "WorldNoticePaint"}
     functions = sorted(set(re.findall(r"\b([A-Za-z_]\w*)\s*\(", dispatch)) - keywords - set(production))
     variables = sorted((set(re.findall(r"(?<![\w.])(g_\w+|k[A-Z]\w+|HudPart\w+)\b(?!\s*\()", dispatch))
                         | {"g_optPauseSampling", "g_hudPostMissionQuiet", "g_optClock"}))
     settings = [name for name in variables if name.endswith("Settings")]
-    plain = [name for name in variables if name not in settings and name not in production]
+    plain = [name for name in variables if name not in settings and name not in production and name != "g_upgradeAmmoHud"]
     stubs = [f"static Any {name};" for name in plain]
     stubs += [f"static Settings {name};" for name in settings]
     stubs.append("static int previewPage = 0;")
@@ -342,7 +355,7 @@ def stubbed(dispatch, production=()):
 
 def build(folder, name, source):
     exe = folder / f"{name}.exe"
-    compile_cpp([write_cpp(folder / f"{name}.cpp", source)], exe, flags=CPP17)
+    compile_cpp([write_cpp(folder / f"{name}.cpp", source)], exe, flags=CPP17, includes=[CORE])
     check_fixture(exe)
 
 

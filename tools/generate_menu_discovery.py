@@ -3,6 +3,7 @@
 Runs at build time only. Table order, UI text and direct numbered rows are read
 from the current source; no game process, user config or package is inspected.
 """
+from functools import lru_cache
 from pathlib import Path
 import argparse
 import ast
@@ -100,6 +101,11 @@ def masked(text):
     return LEX.sub(lambda m: "".join("\n" if c == "\n" else " " for c in m[0]), text)
 
 
+# Hundreds of tables share one source. Mask that input once per pass, without
+# retaining the many short-lived fields and fragments parsed inside each table.
+masked_source = lru_cache(maxsize=1)(masked)
+
+
 def end_pair(text, start, opening="{", closing="}"):
     depth = 0
     for i in range(start, len(text)):
@@ -116,7 +122,7 @@ def body(text, marker):
     match = re.search(marker, text, re.M)
     if not match:
         raise ValueError("Missing menu source: " + marker)
-    clean = masked(text)
+    clean = masked_source(text)
     start = clean.index("{", match.start())
     return text[start + 1:end_pair(clean, start) - 1]
 
@@ -450,7 +456,7 @@ def build(*, table_targets=None):
     # A table with action-only rows still gets its text from the real painter.
     scoped = {}
     switches = list(re.finditer(r'switch\s*\(\s*(k\w+)\[\w+\]\.action\s*\)\s*\{', source))
-    clean_source = masked(source)
+    clean_source = masked_source(source)
     switch_index = switch_end = 0
     table_name = ''
     cases = list(re.finditer(r'\bcase\s+(\w+::\w+)\s*:', source))

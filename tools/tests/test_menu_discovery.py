@@ -73,9 +73,6 @@ class DiscoveryCatalog(unittest.TestCase):
         self.assertGreater(len(rows), 300)
         keys = [(r["page"], r["sub"], r["row"]) for r in rows]
         self.assertEqual(len(keys), len(set(keys)))
-        labels = {r["id"] for r in rows}
-        for required in ("ViewModelMirror", "ViewModelMoveStep", "NativeUiFontSize", "SoundVolumeUi", "NavLabel47", "RadarLabel4", "PluginPlatformEntry"):
-            self.assertIn(required, labels)
         self.assertTrue(all(r["zh"] and r["en"] and r["path_zh"] and r["path_en"] for r in rows))
         by_id = {}
         for row in rows:
@@ -90,6 +87,24 @@ class DiscoveryCatalog(unittest.TestCase):
             "Regalia": (205, 206), "Rush": (207, 208), "Bloom": (209, 210),
             "Mw4": (211, 212), "Bf6": (213, 214),
         }
+        # Navigation actions share slots with settings. Check what the target
+        # digit selects in the menu, even after an insertion or page break.
+        nav = (CORE / "menu/pages/skeeto_navigation_menu.h").read_text(encoding="utf-8-sig")
+        page_ids = menu_page_ids()
+        for page, table, targets in (
+            ("kMenuPageNavDisplay", "kNavDisplaySettings", {
+                "NavEdit": "kNavRowEditMap", "NavEnemies": "60", "NavLabel46": "46",
+            }),
+            ("kMenuPageNavRoute", "kNavRouteRows", {
+                "NavReload": "kNavRowReload", "NavWorldEdit": "kNavRowWorldEdit",
+                "NavLabel47": "kNavArrowColorSetting", "NavLabel51": "kNavWorldHudSetting",
+            }),
+        ):
+            slots = generator.fields(generator.body(nav, table + r"\[\]\s*=\s*\{"))
+            for ident, target in targets.items():
+                sub, digit = divmod(slots.index(target), 9)
+                actual = [(r["page"], r["sub"], r["row"]) for r in by_id[ident]]
+                self.assertEqual(actual, [(page_ids[page], sub, digit + 1)], ident)
         # These are actual consumer positions, including the two shared target
         # filters and the sound mixer's reserved controls (not a flat /9 grid).
         for ident, expected in {
@@ -97,12 +112,6 @@ class DiscoveryCatalog(unittest.TestCase):
             "ViewModelMoveStep": {(121, 1, 1)},
             "NativeUiFontSize": {(131, 0, 5), (132, 0, 4)},
             "SoundVolumeUi": {(70, 1, 7)},
-            "NavLabel46": {(85, 0, 3)},
-            "NavLabel47": {(86, 0, 5)},
-            "NavLabel51": {(86, 0, 6)},
-            "NavEdit": {(85, 1, 4)},
-            "NavReload": {(86, 0, 4)},
-            "NavWorldEdit": {(86, 0, 7)},
             "RadarHomeChanges": {(0, 2, 7)},
             "AboutEntry": {(197, 0, 0)},
             "SupportAuthorEntry": {(216, 0, 0)},
@@ -135,7 +144,7 @@ class DiscoveryCatalog(unittest.TestCase):
             "MacroStop": {(215, 0, 3)},
         }.items():
             self.assertEqual({(r['page'], r['sub'], r['row']) for r in by_id[ident]}, expected, ident)
-        pages = set(menu_page_ids().values())
+        pages = set(page_ids.values())
         self.assertTrue(all(r['page'] in pages and 0 <= r['row'] <= 9 and 0 <= r['sub'] < 5 for r in rows))
         self.assertFalse(any(r['page'] in (48, 135, 136, 137, 138) for r in rows))
         self.assertFalse(any(re.search('Diagnostic|PrintStatus',r['id']) for r in rows))
