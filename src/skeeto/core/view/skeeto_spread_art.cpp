@@ -1,101 +1,9 @@
-#include "view/skeeto_spread_art.h"
+#include "view/skeeto_spread_ink.h"
 #include "view/skeeto_xhair_style.h"
-#include <Windows.h>
-#include <gdiplus.h>
-#include <cmath>
-#include <initializer_list>
 
 namespace spread_art {
+using namespace detail;
 namespace {
-using namespace Gdiplus;
-constexpr int Columns = Side / Tile;
-constexpr int Dot = 0, Fixed = 1, Spark = 3, Rotor = 4;
-constexpr int Steps = (Columns * Columns - Rotor) / 2;
-constexpr float Quarter = 1.570796327f;
-using Points = std::initializer_list<PointF>;
-
-// Each motif faces right, with its inner tip anchored to the spread boundary.
-// Color channels are swapped here because the Surface upload expects RGBA.
-Color pigment(int r, int g, int b, int a = 255) {
-    return Color(BYTE(a), BYTE(b), BYTE(g), BYTE(r));
-}
-
-struct Ink {
-    Graphics& g;
-    Color dye, glint, depth;
-    const Color white = pigment(247,253,255);
-    const Color edge = pigment(4,10,20,245);
-
-    void at(int tile, float degrees = 0.f) {
-        g.ResetTransform();
-        g.TranslateTransform(float(tile % Columns * Tile + Tile/2), float(tile / Columns * Tile + Tile/2));
-        g.ScaleTransform(2.f,2.f);
-        g.RotateTransform(degrees);
-    }
-
-    void plane(Points path, Color fill, float rim = 0.f) {
-        if (rim > 0) {
-            Pen pen(edge,2*rim);
-            pen.SetLineJoin(LineJoinRound);
-            g.DrawPolygon(&pen,path.begin(),int(path.size()));
-        }
-        SolidBrush brush(fill);
-        g.FillPolygon(&brush,path.begin(),int(path.size()));
-    }
-
-    void stroke(Points path, Color color, float width, float rim = 0.f) {
-        auto line = [&](Color c, float w) {
-            Pen pen(c,w);
-            pen.SetLineJoin(LineJoinRound);
-            pen.SetLineCap(LineCapFlat,LineCapFlat,DashCapFlat);
-            g.DrawLines(&pen,path.begin(),int(path.size()));
-        };
-        if (rim > 0) line(edge,width+rim*2);
-        line(color,width);
-    }
-
-    void band(float x, float r, float start, float span, float width, Color color) {
-        Pen pen(color,width);
-        g.DrawArc(&pen,x-r,-r,r*2,r*2,start,span);
-    }
-};
-
-struct Pose {
-    Layout layout{};
-    float r, unit, turn;
-    float px(float value) const { return value * unit; }
-
-    // Negating both the coordinates and UV axes gives the exact opposite.
-    // No independent rounding or trigonometry for the remaining quadrants.
-    void quad(int tile, float x, float y) {
-        auto* p = layout.pieces + layout.count;
-        p[0] = {tile,    x, y,false,false};
-        p[1] = {tile+1, -y, x,false,false};
-        p[2] = {tile,   -x,-y,true,true};
-        p[3] = {tile+1,  y,-x,true,true};
-        layout.count += 4;
-    }
-    void wheel(float distance, float phase) {
-        const float t = phase - std::floor(phase);
-        int step = int(t*Steps + .5f);
-        float a = t * Quarter;
-        if (step == Steps) {
-            step = 0;
-            a -= Quarter;
-        }
-        quad(Rotor+2*step,distance*std::cos(a),distance*std::sin(a));
-    }
-    void sparks(float distance, float phase) {
-        const float a = phase * Quarter;
-        const float x = distance*std::cos(a), y = distance*std::sin(a);
-        auto* p = layout.pieces + layout.count;
-        p[0] = {Spark, x, y,false,false};
-        p[1] = {Spark,-y, x,false,false};
-        p[2] = {Spark,-x,-y,false,false};
-        p[3] = {Spark, y,-x,false,false};
-        layout.count += 4;
-    }
-};
 
 // ORBIT. Two concentric tracks move past the four fixed sight teeth.
 void OrbitDial(Ink& a) {
@@ -288,42 +196,22 @@ struct Design {
     void (*pose)(Pose&);
     float travel;
     float period;
+    Accents accents;
 };
 constexpr Design designs[] = {
-    {OrbitDial,OrbitTrack,nullptr,Orbit,.82f,2450},
-    {FinderShoe,FinderSweep,nullptr,Finder,.5f,1800},
-    {LotusHeart,LotusPetal,LotusPearl,Lotus,.42f,3800},
-    {nullptr,PrismFacet,PrismFlare,Prism,.5f,2900},
-    {RazorTooth,RazorBlade,nullptr,Razor,.9f,1650},
-    {PulseRail,PulseEcho,nullptr,Pulse,.5f,2100},
-    {nullptr,RimeNeedle,RimeFlake,Rime,.38f,4450},
-    {nullptr,CoronaCrown,CoronaStar,Corona,.64f,3600}
+    {OrbitDial,OrbitTrack,nullptr,Orbit,.82f,2450,     {0,1,false,true,   9,11,15}},
+    {FinderShoe,FinderSweep,nullptr,Finder,.5f,1800,  {1,0,false,true,  10,16,20}},
+    {LotusHeart,LotusPetal,LotusPearl,Lotus,.42f,3800,{0,1,false,true,  10,15,20}},
+    {nullptr,PrismFacet,PrismFlare,Prism,.5f,2900,    {0,0,true, false, 12,12,15}},
+    {RazorTooth,RazorBlade,nullptr,Razor,.9f,1650,    {0,1,false,true,   8,12,16}},
+    {PulseRail,PulseEcho,nullptr,Pulse,.5f,2100,      {0,1,false,true,  12,13,15}},
+    {nullptr,RimeNeedle,RimeFlake,Rime,.38f,4450,     {0,0,true, false, 14,12,16}},
+    {nullptr,CoronaCrown,CoronaStar,Corona,.64f,3600,  {1,0,true, false, 14,16,23}}
 };
 static_assert(sizeof(designs)/sizeof(Design) + 1 == kXhairRingStyleCount);
-
-// Store the perpendicular copy once at upload. Surface can then draw every
-// orientation using the suite's filtered rectangles and double-axis UV flips.
-int offset(int tile, int x, int y) {
-    return 4*((tile/Columns*Tile+y)*Side + tile%Columns*Tile+x);
-}
-void perpendicular(unsigned char* pixels, int tile) {
-    for (int y=0; y<Tile; ++y)
-        for (int x=0; x<Tile; ++x)
-            memcpy(pixels+offset(tile+1,Tile-1-y,x),pixels+offset(tile,x,y),4);
-}
-void radial(unsigned char* pixels, int tile) {
-    for (int y=0; y<Tile/2; ++y) {
-        for (int x=0; x<Tile/2; ++x) {
-            const auto* src = pixels+offset(tile,x,y);
-            memcpy(pixels+offset(tile,Tile-1-y,x),src,4);
-            memcpy(pixels+offset(tile,Tile-1-x,Tile-1-y),src,4);
-            memcpy(pixels+offset(tile,y,Tile-1-x),src,4);
-        }
-    }
-}
 }
 
-bool Bake(unsigned char* rgba, unsigned rgb, int style) {
+bool Bake(unsigned char* rgba, unsigned rgb, int style, bool accents) {
     if (style < 1 || style >= kXhairRingStyleCount) return false;
     const Design& design = designs[style-1];
     {
@@ -345,16 +233,26 @@ bool Bake(unsigned char* rgba, unsigned rgb, int style) {
             a.at(Spark);
             design.spark(a);
         }
-        for (int i=0; i<Steps; ++i) {
+        // Non-rotating effects only need the resting 0 and 45 degree tiles.
+        const int stride = accents ? Steps/2 : 1;
+        for (int i=0; i<Steps; i+=stride) {
             a.at(Rotor+2*i,i*90.f/Steps);
             design.rotor(a);
         }
+        if (accents) PaintAccents(a,design.accents);
         if (g.GetLastStatus()!=Ok) return false;
     }
     radial(rgba,Dot);
     if (design.spark) radial(rgba,Spark);
     if (design.fixed) perpendicular(rgba,Fixed);
-    for (int i=0; i<Steps; ++i) perpendicular(rgba,Rotor+2*i);
+    if (accents) {
+        perpendicular(rgba,Rotor);
+        perpendicular(rgba,Rotor+Steps);
+        const auto rest = Arrange(style,16,1080,100,false,0,0);
+        FinishAccents(rgba,rest.pieces[4*design.accents.lit]);
+    } else {
+        for (int i=0; i<Steps; ++i) perpendicular(rgba,Rotor+2*i);
+    }
     return true;
 }
 
@@ -366,8 +264,21 @@ float Motion::update(int design, int motion, int radius, int height, std::uint32
     style = design;
     mode = motion;
     if (!motion) return turn=0;
+    if (motion >= 3) {
+        const unsigned duration = EffectDuration(motion);
+        if (reset) elapsed = duration;
+        else {
+            if (elapsed < duration) elapsed += dt;
+            // Let a sweep finish during automatic fire. A constant spread,
+            // even a wide shotgun pattern, never starts another cycle.
+            if (elapsed >= duration && radius > previousRadius) elapsed = 0;
+        }
+        previousRadius = radius;
+        return elapsed < duration ? float(elapsed)/duration : 0.f;
+    }
     if (motion == 2) {
-        turn = reset ? 0.f : turn + dt/spec.period;
+        constexpr float continuousSpeed = 1.4f;
+        turn = reset ? 0.f : turn + dt*continuousSpeed/spec.period;
         turn -= std::floor(turn);
     } else {
         // A shotgun can be wide even at rest. Respond to widening, then
@@ -384,15 +295,17 @@ float Motion::update(int design, int motion, int radius, int height, std::uint32
     return turn;
 }
 
-Layout Arrange(int style, int radius, int height, int scale, bool center, float turn) {
+Layout Arrange(int style, int radius, int height, int scale, bool center, int mode, float phase) {
     if (style < 1 || style >= kXhairRingStyleCount) return {};
     Pose p{};
     const float base = height < 900 ? 900.f : (height > 2160 ? 2160.f : float(height));
     p.layout.half = int(std::lround(16.f * base * scale / 108000.f));
     p.unit = p.layout.half / 16.f;
     p.r = radius < p.px(5) ? p.px(5) : float(radius);
-    p.turn = turn;
-    designs[style-1].pose(p);
+    p.turn = mode == 1 || mode == 2 ? phase : 0.f;
+    const Design& design = designs[style-1];
+    design.pose(p);
+    if (mode >= 3 && phase > 0.f && phase < 1.f) ApplyEffect(p,design.accents,mode,phase);
     if (center) p.layout.pieces[p.layout.count++] = {Dot,0,0,false,false};
     return p.layout;
 }

@@ -71,7 +71,11 @@ static constexpr UiTextList<kXhairRingStyleCount> kXhairRingStyleNames = {{
 static constexpr UiTextList<kXhairRingMotionCount> kXhairRingMotionNames = {{
 	{UiId::XhairRingSpreadOnly, L"仅收放"},
 	{UiId::XhairRingAdaptive, L"随散布旋转"},
-	{UiId::XhairRingContinuous, L"持续旋转"}
+	{UiId::XhairRingContinuous, L"持续旋转"},
+	{UiId::XhairRingRecoil, L"机械回弹"},
+	{UiId::XhairRingWings, L"双翼开合"},
+	{UiId::XhairRingGlint, L"晶面流光"},
+	{UiId::XhairRingEcho, L"扩散余波"}
 }};
 enum class TextureCrosshairMenuAction : unsigned char { Toggle, CycleGroup, CycleMaterial, CycleSize, ToggleFullScreen };
 struct TextureCrosshairMenuItem { UiId id; const wchar_t* text; TextureCrosshairMenuAction action; };
@@ -319,9 +323,13 @@ for (int i = MenuRowBegin(kRingCrosshairMenuItems, g_menuSub); i < MenuRowEnd(kR
 	case RingCrosshairMenuAction::CycleStyle:
 		y = SurfWrapDesign(y - 4, cHint, UiText(UiId::XhairRingStyleHint, L"    第一人称持枪时生效，缺少散布数据时沿用原版圆环"), MenuHintGap());
 		break;
-	case RingCrosshairMenuAction::CycleMotion:
-		y = SurfWrapDesign(y - 4, cHint, UiText(UiId::XhairRingMotionHint, L"    尺寸和动效仅影响自定义图形。只旋转装饰，散布范围不变"), MenuHintGap());
+	case RingCrosshairMenuAction::CycleMotion: {
+		const wchar_t* hint = g_xhairSettings.ringStyle != 0 && g_xhairSettings.ringMotion >= 3
+			? UiText(UiId::XhairRingReactiveHint, L"    散布扩大时触发动效，内侧标记始终跟随当前散布")
+			: UiText(UiId::XhairRingMotionHint, L"    尺寸和动效仅影响自定义图形，散布范围不变");
+		y = SurfWrapDesign(y - 4, cHint, hint, MenuHintGap());
 		break;
+	}
 	case RingCrosshairMenuAction::ToggleGunDebugSpread:
 		y = SurfWrapDesign(y - 4, cHint, UiText(UiId::Text_813fbba1, L"    开枪后在控制台观察 spread / avg / max 输出"), MenuHintGap());
 		y = SurfWrapDesign(y, cHint, UiText(UiId::Text_4dc365f8, L"    用于临时测试枪械实际散布，关闭后恢复原值"), MenuHintGap());

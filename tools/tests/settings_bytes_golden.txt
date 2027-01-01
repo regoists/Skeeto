@@ -11307,7 +11307,7 @@ client_tongue_dodge=0
 @@ -594 +594 @@
 -supply_scan_kinds=3fffffffffff
 +supply_scan_kinds=0
-== tuple sha256=f3c825447f619ac44e4bddbf07a8d677301fc3782bbe0e096743b1abc026f61a
+== tuple sha256=2c8a7a4c69343fc34aa45b0be0f72a0fa56b09ef04fec311c1176fe9d05b6899
 @@ -1,8 +1,8 @@
 -client_dsp_lock=0
 -client_dsp_off=0
@@ -11698,14 +11698,11 @@ client_tongue_dodge=0
 +xhair=1
 +xhair_ring=1
 +xhair_ring_color=3
-@@ -227,3 +227,3 @@
+@@ -227,37 +227,38 @@
 -xhair_ring_alpha=70
 -xhair_ring_style=0
 -xhair_ring_scale=100
-+xhair_ring_alpha=10
-+xhair_ring_style=3
-+xhair_ring_scale=70
-@@ -231,33 +231,34 @@
+-xhair_ring_motion=1
 -xhair_thirdperson_fix=0
 -xhair_tp_style=0
 -xhair_tp_color=2
@@ -11739,6 +11736,10 @@ client_tongue_dodge=0
 -xhair_p18=2,100,8,3,2,0,1,100
 -xhair_p19=2,100,8,3,2,3,1,100
 -cf_xhair=0
++xhair_ring_alpha=10
++xhair_ring_style=3
++xhair_ring_scale=70
++xhair_ring_motion=3
 +xhair_thirdperson_fix=1
 +xhair_tp_style=3
 +xhair_tp_color=3
@@ -15127,7 +15128,7 @@ client_tongue_dodge=0
 +world_si_head_mark_jockey=0
 +world_si_head_mark_charger=0
 +world_si_head_mark_witch=0
-== duplicates-bad-last sha256=78fa0fec7a8ab869eae35dc2545a0891e77097dd01f5910af60074250b0349ee
+== duplicates-bad-last sha256=8015476e9327fced02aec1302f8be46978d169199058f18175551a2bfcd7560b
 @@ -1,11 +1,11 @@
 -client_dsp_lock=0
 -client_dsp_off=0
@@ -15517,14 +15518,11 @@ client_tongue_dodge=0
 +xhair=1
 +xhair_ring=1
 +xhair_ring_color=5
-@@ -227,3 +227,3 @@
+@@ -227,16 +227,16 @@
 -xhair_ring_alpha=70
 -xhair_ring_style=0
 -xhair_ring_scale=100
-+xhair_ring_alpha=10
-+xhair_ring_style=5
-+xhair_ring_scale=70
-@@ -231,12 +231,12 @@
+-xhair_ring_motion=1
 -xhair_thirdperson_fix=0
 -xhair_tp_style=0
 -xhair_tp_color=2
@@ -15537,6 +15535,10 @@ client_tongue_dodge=0
 -xhair_gun_debug_spread=0
 -xhair_hide_all=0
 -xhair_hide_on_reach=0
++xhair_ring_alpha=10
++xhair_ring_style=5
++xhair_ring_scale=70
++xhair_ring_motion=5
 +xhair_thirdperson_fix=1
 +xhair_tp_style=3
 +xhair_tp_color=5

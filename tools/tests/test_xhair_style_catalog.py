@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[2]
 from skeeto_core_paths import CORE, locate
 
 STYLE = locate("skeeto_xhair_style.cpp")
+SPREAD_SOURCES = [locate("skeeto_spread_art.cpp"), locate("skeeto_spread_effects.cpp")]
 
 FIXTURE = r'''
 #include <Windows.h>
@@ -395,7 +396,13 @@ int main() {
     assert(g_xhairSettings.ringStyle == 8);
     LoadText("xhair_ring_style=9\n");
     assert(g_xhairSettings.ringStyle == 0);
-    LoadText("xhair_ring_motion=3\n");
+    for (int mode=3; mode<=6; ++mode) {
+        LoadText(("xhair_ring_motion=" + std::to_string(mode) + "\n").c_str());
+        assert(g_xhairSettings.ringMotion == mode);
+        ReloadSettings();
+        assert(g_xhairSettings.ringMotion == mode);
+    }
+    LoadText("xhair_ring_motion=7\n");
     assert(g_xhairSettings.ringMotion == 1);
     LoadText("xhair_ring_motion=0\n");
     assert(g_xhairSettings.ringMotion == 0);
@@ -453,21 +460,24 @@ int main() {
 SPREAD_ART = r'''
 #include <Windows.h>
 #include <gdiplus.h>
+#include <algorithm>
 #include <cassert>
 #include <cmath>
 #include <set>
 #include <tuple>
+#include <vector>
 #include "view/skeeto_spread_art.h"
 #include "view/skeeto_xhair_style.h"
 using namespace spread_art;
 
-using Mask = std::set<std::pair<int,int>>;
+using Pixel = std::tuple<int,int,int>;
+using Mask = std::set<Pixel>;
 constexpr int columns = Side / Tile;
-static Mask tiles[columns * columns];
+static std::vector<Pixel> tiles[columns * columns];
 
-static void CheckAtlas(int style, COLORREF color) {
+static void CheckAtlas(int style, COLORREF color, bool accents) {
     static unsigned char rgba[Side * Side * 4];
-    assert(Bake(rgba, color, style));
+    assert(Bake(rgba, color, style, accents));
     for (auto& tile : tiles) tile.clear();
     bool dyed = false;
     for (int y = 0; y < Side; ++y) for (int x = 0; x < Side; ++x) {
@@ -475,7 +485,7 @@ static void CheckAtlas(int style, COLORREF color) {
         if (!p[3]) continue;
         const int u = x % Tile, v = y % Tile;
         assert(u && v && u < Tile - 1 && v < Tile - 1); // transparent gutter for filtering
-        tiles[y / Tile * columns + x / Tile].emplace(u, v);
+        tiles[y / Tile * columns + x / Tile].emplace_back(u, v, p[3]);
         if (p[3] == 255 && p[0] == GetRValue(color) && p[1] == GetGValue(color)
                 && p[2] == GetBValue(color)) dyed = true;
     }
@@ -483,15 +493,18 @@ static void CheckAtlas(int style, COLORREF color) {
 }
 
 using Parts = std::multiset<std::tuple<int,float,float,bool,bool>>;
-static Parts CheckLayout(const Layout& pose, int radius) {
+static Parts CheckLayout(const Layout& pose, int radius, bool effect = false) {
     assert(pose.count > 0 && pose.count <= _countof(pose.pieces) && pose.half > 0);
+    assert(pose.count <= (effect ? 21 : 13));
     Parts parts;
     int onRim = 0;
     for (int i = 0; i < pose.count; ++i) {
         const auto& p = pose.pieces[i];
         assert(p.tile >= 0 && p.tile < _countof(tiles) && !tiles[p.tile].empty());
         const double distance = std::hypot(p.dx, p.dy);
-        assert(distance <= radius + 2 * pose.half);
+        assert(distance <= radius + (effect ? 2.5 : 2) * pose.half);
+        assert(p.alpha > 0 && p.alpha <= 255);
+        if (!effect || !p.tile) assert(p.alpha == 255);
         if (p.tile && std::abs(distance - radius) <= 1.001) ++onRim;
         parts.emplace(p.tile, p.dx, p.dy, p.mirror, p.flip);
     }
@@ -505,15 +518,58 @@ static Mask Silhouette(const Layout& pose) {
     Mask shape;
     for (int i = 0; i < pose.count; ++i) {
         const auto& p = pose.pieces[i];
-        for (auto [u,v] : tiles[p.tile]) {
+        for (auto [u,v,alpha] : tiles[p.tile]) {
             // Pixel centers, in units of 1/Tile screen pixel.
             const int x = (2*u + 1 - Tile) * (p.mirror ? -1 : 1);
             const int y = (2*v + 1 - Tile) * (p.flip ? -1 : 1);
             shape.emplace(std::lround(p.dx * Tile) + x * pose.half,
-                          std::lround(p.dy * Tile) + y * pose.half);
+                          std::lround(p.dy * Tile) + y * pose.half, alpha * p.alpha);
         }
     }
     return shape;
+}
+
+static void CheckSymmetry(const Mask& shape) {
+    for (auto [x,y,a] : shape) assert(shape.count({-y,x,a}));
+}
+
+// At minimum spread the inner four tips still clear the center by five design units.
+static std::set<std::pair<float,float>> Anchors(const Layout& pose, int radius) {
+    const float rim = (std::max)(float(radius), 5.f * pose.half / 16.f);
+    std::set<std::pair<float,float>> anchors;
+    for (int i=0; i<pose.count; ++i) {
+        const auto& p = pose.pieces[i];
+        if (!p.tile) continue;
+        const float distance = std::hypot(p.dx,p.dy);
+        assert(distance >= rim - .001f);
+        if (std::abs(distance - rim) < .001f) {
+            assert(p.alpha == 255);
+            anchors.emplace(p.dx,p.dy); // a glint can recolor the tile in place
+        }
+    }
+    assert(anchors.size() == 4);
+    return anchors;
+}
+
+static void CheckEffect(int style, int mode, int radius, int scale, const Mask& base) {
+    const auto rest = Arrange(style,radius,1080,scale,true,mode,0.f);
+    CheckLayout(rest,radius);
+    assert(Silhouette(rest) == base);
+    const auto anchors = Anchors(rest,radius);
+    bool faded = false, changed = false;
+    // Sample the short, style-dependent glint fades as well as the peaks.
+    for (int frame=1; frame<16; ++frame) {
+        const float phase = frame / 16.f;
+        const auto pose = Arrange(style,radius,1080,scale,true,mode,phase);
+        CheckLayout(pose,radius,true);
+        assert(Anchors(pose,radius) == anchors);
+        const auto shape = Silhouette(pose);
+        CheckSymmetry(shape);
+        changed |= shape != base;
+        for (int i=0; i<pose.count; ++i) faded |= pose.pieces[i].alpha < 255;
+    }
+    assert(changed);
+    if (mode >= 4) assert(faded);
 }
 
 static void CheckMotion() {
@@ -534,9 +590,41 @@ static void CheckMotion() {
     Motion fast{}, slow{};
     for (unsigned t=2000; t<=2400; t+=8) fast.update(2,2,12,1080,t);
     for (unsigned t=2000; t<=2400; t+=16) slow.update(2,2,48,1080,t);
-    assert(fast.turn > 0.f && std::abs(fast.turn-slow.turn) < .0001f);
+    // Viewfinder moves 28 degrees in 400 ms, independent of the spread sample.
+    assert(std::abs(fast.turn-28.f/90.f) < .0001f);
+    assert(std::abs(fast.turn-slow.turn) < .0001f);
     assert(fast.update(3,2,12,1080,2416) == 0.f);
     assert(slow.update(2,2,48,1080,3000) == 0.f); // returning after a long absence
+    for (unsigned t=3100; t<=4400; t+=100) slow.update(2,2,0,1080,t);
+    assert(std::abs(slow.turn-8.f/90.f) < .0001f); // 98 degrees wraps at a quarter turn
+
+    constexpr unsigned durations[] = {600,640,550,550};
+    for (int mode=3; mode<=6; ++mode) {
+        const unsigned duration = durations[mode-3];
+        Motion event{};
+        assert(event.update(1,mode,48,1080,1000) == 0.f);
+        assert(event.update(1,mode,48,1080,1016) == 0.f);
+        assert(event.update(1,mode,12,1080,1032) == 0.f);
+        assert(event.update(1,mode,48,1080,1048) == 0.f);
+        // A second widening must not restart an active burst. Holding a
+        // wide spread after it has finished must not start another one.
+        for (unsigned dt=10; dt<=720; dt+=10) {
+            const int radius = dt<100 ? 48 : 64;
+            const float phase = event.update(1,mode,radius,1080,1048+dt);
+            assert(phase == (dt<duration ? float(dt)/duration : 0.f));
+            assert(event.update(1,mode,radius,1080,1048+dt) == phase);
+        }
+        assert(event.update(1,mode,12,1080,1784) == 0.f);
+        event.update(1,mode,48,1080,1800);
+        assert(event.update(1,mode,48,1080,1864) > 0.f);
+        assert(event.update(1,mode,60,1080,2700) == 0.f);
+        assert(event.update(1,mode,60,1080,2716) == 0.f);
+        assert(event.update(2,mode,100,1080,2732) == 0.f);
+        assert(event.update(2,mode,100,1080,2748) == 0.f);
+        const int next = mode==6 ? 3 : mode+1;
+        assert(event.update(2,next,120,1080,2764) == 0.f);
+        assert(event.update(2,next,120,1080,2780) == 0.f);
+    }
 }
 
 int main() {
@@ -545,17 +633,17 @@ int main() {
     ULONG_PTR token = 0;
     assert(Gdiplus::GdiplusStartup(&token, &input, nullptr) == Gdiplus::Ok);
     for (int invalid : {-1, 0, kXhairRingStyleCount})
-        assert(!Arrange(invalid, 12, 1080, 100, true, 0.f).count);
+        assert(!Arrange(invalid, 12, 1080, 100, true, 1, 0.f).count);
     std::set<Mask> shapes;
     for (int style = 1; style < kXhairRingStyleCount; ++style) {
-        CheckAtlas(style, RGB(245, 83, 31));
-        CheckAtlas(style, RGB(17, 164, 239));
+        CheckAtlas(style, RGB(245, 83, 31), false);
+        CheckAtlas(style, RGB(17, 164, 239), false);
         for (int height : {480, 900, 1080, 1440, 2160, 4320}) {
             for (int radius : {0, 2, 13, 48, 512}) {
                 int previous = 0;
                 for (int scale : {kXhairRingScaleMin, 100, kXhairRingScaleMax}) {
-                    const auto open = Arrange(style, radius, height, scale, false, 0.f);
-                    const auto dot = Arrange(style, radius, height, scale, true, 0.f);
+                    const auto open = Arrange(style, radius, height, scale, false, 1, 0.f);
+                    const auto dot = Arrange(style, radius, height, scale, true, 1, 0.f);
                     assert(open.half > previous && open.half == dot.half);
                     previous = open.half;
                     auto marked = CheckLayout(dot, radius);
@@ -570,17 +658,24 @@ int main() {
                 }
             }
         }
-        const auto shape = Silhouette(Arrange(style, 48, 1080, 100, false, 0.f));
-        assert(shape != Silhouette(Arrange(style, 2, 1080, 100, false, 0.f)));
+        const auto shape = Silhouette(Arrange(style, 48, 1080, 100, false, 1, 0.f));
+        assert(shape != Silhouette(Arrange(style, 2, 1080, 100, false, 1, 0.f)));
         assert(shapes.insert(shape).second);
         for (int radius : {0, 48}) {
             for (float turn : {0.f, .17f, .5f, .79f, .999f}) {
-                const auto pose = Arrange(style, radius, 1080, 100, false, turn);
+                const auto pose = Arrange(style, radius, 1080, 100, false, 1, turn);
                 CheckLayout(pose, radius);
                 const auto rotated = Silhouette(pose);
-                for (auto [x,y] : rotated) assert(rotated.count({-y,x}));
+                CheckSymmetry(rotated);
                 if (radius == 48 && turn == .17f) assert(rotated != shape);
             }
+        }
+        const auto closed = Silhouette(Arrange(style,0,1080,70,true,0,0.f));
+        const auto open = Silhouette(Arrange(style,48,1080,160,true,0,0.f));
+        for (int mode=3; mode<=6; ++mode) {
+            if (mode == 4) CheckAtlas(style, RGB(17,164,239), true);
+            CheckEffect(style,mode,0,70,closed);
+            CheckEffect(style,mode,48,160,open);
         }
     }
     Gdiplus::GdiplusShutdown(token);
@@ -593,18 +688,24 @@ SPREAD_PAINT = r'''
 #include <gdiplus.h>
 #include <cassert>
 #include <cmath>
+#include "shared/skeeto_animation_clock.h"
+static unsigned clockMs=1000;
+#define SkeetoAnimationMs() clockMs
 #include "view/skeeto_spread_sight.cpp"
+#undef SkeetoAnimationMs
 
 XhairSettings g_xhairSettings{};
 bool g_optPauseSampling=false, g_freeCamFlying=false;
 static bool cf=false, valid=false, suite=false, drawOk=true;
 static int reads=0, uploads=0, draws=0, dots=0, epoch=1, rim=0;
+static int opacity=0, painted[21];
+static float scatter=2.f;
 void* g_surf=&uploads;
 bool CfXhairWanted(){ return cf; }
 bool XhairSuiteActive(){ return suite; }
 int XhairRingAlphaEngine(){ return 179; }
 bool spread_sight::ReadLocalGun(Sample& s){
-    ++reads; s={1.f, 2.f, 90.f}; return valid;
+    ++reads; s={1.f, scatter, 90.f}; return valid;
 }
 void XhairGdiplusInit(){}
 XhairGdiBorrow::XhairGdiBorrow():live(true){}
@@ -612,7 +713,8 @@ XhairGdiBorrow::~XhairGdiBorrow(){}
 bool MenuEnsureSurf(){ return true; }
 bool SurfGetScreenSize(int* w,int* h){ *w=1921; *h=1081; return true; }
 int SurfUiFontEpoch(){ return epoch; }
-struct Factory { int create(bool procedural){ assert(procedural); return 55; } };
+static int creations=0;
+struct Factory { int create(bool procedural){ assert(procedural); ++creations; return 55; } };
 SurfRgbaTextureFactory SurfFindRgbaTextureFactory(){
     static Factory factory;
     auto method=&Factory::create;
@@ -621,18 +723,45 @@ SurfRgbaTextureFactory SurfFindRgbaTextureFactory(){
     memcpy(&f.create,&method,sizeof(method)); f.surface=&factory; return f;
 }
 void SurfSetTextureRGBA(int id,const unsigned char*,int w,int h,int filter){
-    assert(id==55 && w==Side && h==Side && filter==1); ++uploads;
+    assert(id==55 && w==512 && h==512 && filter==1); ++uploads;
 }
 bool SurfTryTextureSize(int,int* w,int* h){ *w=*h=Side; return true; }
-void SurfColor(int r,int g,int b,int a){ assert(r==255 && g==255 && b==255 && a==179); }
+void SurfColor(int r,int g,int b,int a){
+    assert(r==255 && g==255 && b==255 && a>=0 && a<=179);
+    opacity=a;
+}
 bool SurfDrawTexturedUv(int x,int y,int right,int bottom,int id,float,float,float,float){
     assert(id==55 && right>x && bottom>y);
-    ++draws;
+    assert(draws < _countof(painted));
+    if (g_xhairSettings.ringMotion<=2) assert(opacity==179);
+    painted[draws++]=opacity;
     const double r=std::hypot((x+right)/2.-960,(y+bottom)/2.-540);
-    if (r==0) ++dots;
+    if (r==0) { assert(opacity==179); ++dots; }
     // 1921 px, 3 degrees, 90 degree FOV, with a pixel for screen rounding.
     if (std::abs(r-(g_xhairSettings.ringMode==0 ? 64 : 25))<=2.) ++rim;
     return drawOk;
+}
+static void CheckEffectPaint(int mode,int expectedUploads){
+    auto& s=g_xhairSettings;
+    s.ringMotion=mode;
+    Motion reference{};
+    bool faded=false;
+    for (int step=0; step<=8; ++step) {
+        clockMs+=step<2 ? 16 : 100;
+        scatter=step ? 7.f : 2.f;
+        assert(SpreadSightPrepare() && uploads==expectedUploads);
+        draws=dots=opacity=0;
+        SpreadSightDraw();
+        const int radius=step ? 68 : 25; // 1921 px at 90 degree FOV in reduced mode
+        const float phase=reference.update(s.ringStyle,mode,radius,1081,clockMs);
+        const auto pose=Arrange(s.ringStyle,radius,1081,s.ringScale,true,mode,phase);
+        assert(draws==pose.count && dots==1);
+        for (int i=0; i<draws; ++i) {
+            assert(painted[i]==std::lround(179.f*pose.pieces[i].alpha/255.f));
+            faded |= painted[i]<179;
+        }
+    }
+    if (mode>=4) assert(faded);
 }
 int main(){
     Gdiplus::GdiplusStartupInput input;
@@ -657,13 +786,18 @@ int main(){
         }
     }
     for (bool* other : {&s.enabled,&s.textureEnabled,&suite}) {
-        *other=true; dots=0; SpreadSightDraw(); assert(!dots); *other=false;
+        *other=true; dots=draws=0; SpreadSightDraw(); assert(!dots); *other=false;
     }
     s.ringStyle=2; assert(SpreadSightPrepare() && uploads==2);
     s.ringColor=2; assert(SpreadSightPrepare() && uploads==3);
     drawOk=false; draws=0; SpreadSightDraw(); assert(draws==1);
     assert(!SpreadSightPrepare() && uploads==3);
     ++epoch; drawOk=true; assert(SpreadSightPrepare() && uploads==4);
+    CheckEffectPaint(3,4); // 0..3 share all rotation tiles
+    for (int mode : {4,5,6}) CheckEffectPaint(mode,5);
+    s.ringMotion=0; assert(SpreadSightPrepare() && uploads==6);
+    s.ringMotion=2; assert(SpreadSightPrepare() && uploads==6);
+    assert(creations==1);
     Gdiplus::GdiplusShutdown(token);
 }
 '''
@@ -675,7 +809,7 @@ class XhairStyleCatalogChecks(unittest.TestCase):
             work = Path(temp)
             cpp = write_cpp(work / "paint.cpp", SPREAD_PAINT)
             exe = work / "paint.exe"
-            compile_cpp([cpp, locate("skeeto_spread_art.cpp")], exe, flags=CPP17,
+            compile_cpp([cpp, *SPREAD_SOURCES], exe, flags=CPP17,
                         includes=[CORE], libs=["gdiplus.lib"])
             check_fixture(exe, timeout=10)
 
@@ -684,7 +818,7 @@ class XhairStyleCatalogChecks(unittest.TestCase):
             work = Path(temp)
             cpp = write_cpp(work / "spread.cpp", SPREAD_ART)
             exe = work / "spread.exe"
-            compile_cpp([cpp, locate("skeeto_spread_art.cpp")], exe, flags=CPP17,
+            compile_cpp([cpp, *SPREAD_SOURCES], exe, flags=(*CPP17, "/O2"),
                         includes=[CORE], libs=["gdiplus.lib"])
             check_fixture(exe, timeout=10)
 
