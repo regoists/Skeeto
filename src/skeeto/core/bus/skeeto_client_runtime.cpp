@@ -697,7 +697,7 @@ static bool HudAnyCustomPaintWanted() {
 		&& !g_optHideAllWorldHud && !g_optPauseSampling) return true;
 	if (SurvivorGlowWanted()) return true;
 	if (g_optThrowNoticeHud) return true;
-	if (g_optVoiceHud || g_optVocalizerAuto || VocalizerListening()) return true;
+	if (g_optVoiceHud) return true;
 	if (g_optKillFeed) return true;
 	if (TabBoardShowing()) return true;
 	if (g_chapStatsSettings.enabled || ChapStatsLiveWanted()) return true; // avatar prefetch + held/preview panel
@@ -1683,6 +1683,7 @@ void __fastcall Hooked_LevelInitPreEntity(void* ecx, void* edx, const char* mapN
 	// Loading Paint and round_start may both be absent across a chapter load.
 	// Retire the previous trigger edge on the next Paint even in that case.
 	LastMusicOnLevelInit();
+	VocalizerResetSession();
 
 	if (!g_run.load(std::memory_order_relaxed) || !g_ready.load(std::memory_order_relaxed))
 		return;
@@ -2228,6 +2229,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	MemoryHudTick();
 	TickPurePolicy(g_paintConnected.load(std::memory_order_relaxed),
 		g_paintInGame.load(std::memory_order_relaxed));
+	VocalizerTick(); // After the policy tick; also runs under the editor and a hidden HUD.
 	if ((mode & kPaintInGamePanels) || !sceneLive)
 		TongueDodgePump(sceneLive && SkeetoFeaturesOn() && !g_hudPostMissionQuiet && !g_mapEnterGameThreadResetPending.load(std::memory_order_relaxed),
 			!gameUiVisibleNow && !g_menuVisible && !g_freeCamFlying);
@@ -2355,7 +2357,6 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 			TankRockNoticePaint();
 		if (customHudVisible && (g_optThrowNoticeHud || (g_menuVisible && g_menuPage == kMenuPageThrowNoticeHud)))
 			ThrowNoticeHudPaint();
-		VocalizerTick();
 		if (customHudVisible && HudWantsDraw(g_optVoiceHud, kMenuPageVoiceHud))
 			VoiceHudPaint();
 		if (customHudVisible && HudWantsDraw(g_upgradeAmmoHud.Wanted(), kMenuPageUpgradeAmmoHud))

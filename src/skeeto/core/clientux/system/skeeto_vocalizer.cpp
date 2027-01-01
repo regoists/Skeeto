@@ -7,6 +7,7 @@
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "bus/skeeto_host.h"
+#include "shared/skeeto_runtime.h"
 #include "bus/skeeto_level_init_bus_externs.h"
 #include "platform/skeeto_game_files_internal.h"
 #include "shared/skeeto_filesystem.h"
@@ -26,6 +27,7 @@ constexpr char kWheel[] = { 'N', 'R', 'C', 'E', 'B', 'Z', 'F', 'L' };
 const char* const kWho[] = { "Gambler", "Producer", "Coach", "Mechanic", "NamVet", "TeenGirl", "Biker", "Manager" };
 int g_applied = -1;
 DWORD g_next = 0;
+bool g_aliased = false; // +ch1..+ch9 currently hold our wheels
 
 voc::Profile g_profile;
 voc::Edits g_edits;
@@ -83,6 +85,26 @@ std::string Base(std::string path) {
 	const size_t slash = path.find_last_of("\\/");
 	if (slash != std::string::npos) path.erase(0, slash + 1);
 	return path.substr(0, path.find_last_of('.'));
+}
+
+// Stops listening, which lets the shared sound hooks come out again.
+void ReleaseTest() {
+	std::lock_guard<std::mutex> hold(g_lock);
+	g_listen.store(false);
+	g_pending.clear();
+	g_wanted.clear();
+}
+
+// Records the pending test's result once it is heard or times out.
+void FinishTest() {
+	{
+		std::lock_guard<std::mutex> hold(g_lock);
+		const std::string key = voc::Lower(g_pending);
+		if (g_heard.load()) g_status[key] = 1;
+		else if (LONG(GetTickCount() - g_deadline) < 0) return;
+		else if (g_status[key] != 1) g_status[key] = 2;
+	}
+	ReleaseTest();
 }
 
 void SayCommand(int* cmd) {
@@ -177,6 +199,7 @@ bool VocalizerUndoWheelsFile(std::string& message) {
 }
 
 void VocalizerSay(const std::string& concept_) {
+	if (!g_run.load() || !SkeetoFeaturesOn()) { ConEcho("Skeeto vocalizer: Skeeto features are off on this server."); return; }
 	if (!EngInGame() || concept_.empty()) return;
 	for (char c : concept_)
 		if (!isalnum((unsigned char)c) && c != '_') return; // never pass a second command through
@@ -192,8 +215,8 @@ void VocalizerSay(const std::string& concept_) {
 		g_pending = g_wanted.empty() ? std::string() : concept_; // unknown lines cannot be judged
 		g_deadline = GetTickCount() + 3000u;
 		g_heard.store(false);
+		g_listen.store(!g_wanted.empty());
 	}
-	g_listen.store(true);
 	char cmd[160];
 	sprintf_s(cmd, "vocalize %.96s #%d", concept_.c_str(), (int)(EngClientCurTime() * 10.f));
 	EngClientCmdUnrestricted(cmd);
@@ -212,33 +235,41 @@ void VocalizerObserveSound(int emitter, const char* sample) {
 	if (hold.owns_lock() && !g_pending.empty() && g_wanted.count(Base(sample))) g_heard.store(true);
 }
 
-void VocalizerTick() {
-	{
-		std::lock_guard<std::mutex> hold(g_lock);
-		if (!g_pending.empty()) {
-			const std::string key = voc::Lower(g_pending);
-			if (g_heard.load()) { g_status[key] = 1; g_pending.clear(); }
-			else if (LONG(GetTickCount() - g_deadline) >= 0) {
-				if (g_status[key] != 1) g_status[key] = 2;
-				g_pending.clear();
-			}
-		}
+// The aliases are undefined until something sets them, so emptying them is the way back.
+void ClearWheels() {
+	if (!g_aliased) return;
+	for (int i = 1; i <= 9; ++i) {
+		char cmd[32];
+		sprintf_s(cmd, "alias +ch%d \"\"", i);
+		EngClientCmdUnrestricted(cmd);
 	}
-	static DWORD s_gone = 0;
-	if (!EngInGame()) {
-		// A long absence means a new server may follow: forget what the last one answered.
-		if (!s_gone) s_gone = GetTickCount();
-		else if (GetTickCount() - s_gone > 10000u) g_status.clear();
+	g_aliased = false;
+}
+
+void VocalizerTick() {
+	if (!SkeetoFeaturesOn()) {
+		VocEditorDismiss();
+		if (g_listen.load()) ReleaseTest();
+		ClearWheels();
 		g_applied = -1;
 		return;
 	}
-	s_gone = 0;
-	if (!g_optVocalizerAuto) { g_applied = -1; return; }
+	if (g_listen.load()) FinishTest();
+	if (!g_optVocalizerAuto) ClearWheels();
+	if (!g_optVocalizerAuto || !EngInGame()) { g_applied = -1; return; }
 	const DWORD now = GetTickCount();
 	if (g_next && LONG(now - g_next) < 0) return;
 	g_next = now + 500u;
 	const int who = VocalizerSurvivor();
 	if (who < 0 || who == g_applied) return;
 	ApplyWheels(who);
+	g_aliased = true;
 	g_applied = who;
+}
+
+void VocalizerResetSession() {
+	ReleaseTest();
+	g_status.clear();
+	g_applied = -1;
+	g_next = 0;
 }

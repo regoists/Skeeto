@@ -407,6 +407,7 @@ void Lines(voc::Profile& profile, voc::Edits& edits) {
 }
 
 bool VocEditorWanted() { return s.open; }
+void VocEditorDismiss() { s.open = false; }
 
 bool VocEditorStalled() {
 	// Escape hides the game UI and stops the draw calls, so close from here.

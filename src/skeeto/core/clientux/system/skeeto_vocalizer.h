@@ -5,7 +5,8 @@
 namespace voc { struct Profile; struct Edits; }
 
 extern bool g_optVocalizerAuto;
-void VocalizerTick();
+void VocalizerTick();          // every Paint
+void VocalizerResetSession();  // level load: drop results, pending test and applied wheels
 void VocalizerRegisterCommands();
 int VocalizerSurvivor();                          // 0..7 (Nick..Louis), -1 unknown
 
@@ -30,5 +31,6 @@ void VocalizerObserveSound(int emitter, const char* sample); // sound thread
 
 bool VocEditorWanted();
 void VocEditorOpen();
+void VocEditorDismiss();
 bool VocEditorStalled(); // true once, when an opened editor never got to draw
 void VocEditorDraw(int width, int height);
