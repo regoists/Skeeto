@@ -21,6 +21,8 @@ static void* g_listenerManagerAtRegistration=&descriptor, *g_events=&descriptor;
 static void CfXhairBoundaryReset(){++crosshairClears;}
 static void HitFeedbackClearOnMapBoundary(){++feedbackClears;}
 static void DamageKillHudOnDisconnect(){++disconnects;}
+static unsigned idleKillResets=0;
+static void ChapStatsResetIdleKills(){++idleKillResets;}
 static void TeamHudResetSurvivorSetCache(){++survivorClears;}
 static unsigned suiteClears=0;
 static void HudSuitesReset(){++suiteClears;}
@@ -51,6 +53,7 @@ static void Frame(bool connected,bool playable,bool loading) {
     PumpClientWorldExit(connected,playable,loading);
     PumpGameThreadMapEnterReset();
     assert(suiteClears==teamClears);
+    assert(idleKillResets==disconnects);
 }
 static void Arm(){
     g_mapEnterGameThreadResetPending=true;
