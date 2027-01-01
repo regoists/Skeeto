@@ -73,6 +73,7 @@ static const UiTextEntry kNavUiLabels[] = {
 	{UiId::RadarItem37, L"高爆弹"},
 	{UiId::RadarItem38, L"燃烧弹"},
 	{UiId::NavHeightWindow, L"高度窗口（上下各）"},
+	{UiId::NavEnemies, L"敌人位置（仅 PvE）"},
 };
 static_assert(sizeof(kNavUiLabels)/sizeof(kNavUiLabels[0]) == skeeto_nav::kSettingCount, "navigation menu labels");
 struct NavCategoryItem {
@@ -101,7 +102,7 @@ static_assert(NavCategoryItemsUnique(), "duplicate navigation root target page")
 static constexpr int kNavRowEditMap = -4; // -1 is an empty digit slot.
 static constexpr int kNavRowReload = -2;
 static constexpr int kNavRowWorldEdit = -3;
-static constexpr int kNavDisplaySettings[] = {0, 50, 46, 45, 1, 2, 3, 4, 5, 6, 7, 52, kNavRowEditMap, 59};
+static constexpr int kNavDisplaySettings[] = {0, 50, 46, 45, 1, 2, 3, 4, 5, 6, 7, 52, kNavRowEditMap, 59, 60};
 static_assert([]() constexpr {
 	bool height = false, edit = false;
 	for (int i = 0; i < (int)_countof(kNavDisplaySettings); ++i) {

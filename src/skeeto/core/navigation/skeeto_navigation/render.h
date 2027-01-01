@@ -30,8 +30,11 @@ struct View {
     float LayerZ()const{return ground+layer*192.f;}
 };
 inline unsigned Color(unsigned r,unsigned g,unsigned b,unsigned a=255){return r|(g<<8)|(b<<16)|(a<<24);}
+enum class EnemyKind : unsigned char {Common,Special,Tank,Witch};
+struct Enemy {Vec position;EnemyKind kind;};
+constexpr int MaxEnemies=96;
 struct Scene {
-    View view;Vec teammates[64]{};int count=0;unsigned meshSerial=0,overlaySerial=0,routeSerial=0;
+    View view;Vec teammates[64]{};int count=0;Enemy enemies[MaxEnemies]{};int enemyCount=0;unsigned meshSerial=0,overlaySerial=0,routeSerial=0;
     static bool Moved(Vec a,Vec b,float tolerance){return nav::Abs(a.x-b.x)>tolerance||nav::Abs(a.y-b.y)>tolerance||nav::Abs(a.z-b.z)>2;}
     bool TerrainMatches(const Scene& other)const {
         const auto& a=view;const auto& b=other.view;
@@ -43,10 +46,11 @@ struct Scene {
     bool Matches(const Scene& other)const {
         const auto& a=view;const auto& b=other.view;
         float delta=nav::Abs(a.yaw-b.yaw);if(delta>180)delta=nav::Abs(delta-360);
-        if(meshSerial!=other.meshSerial||overlaySerial!=other.overlaySerial||routeSerial!=other.routeSerial||count!=other.count||a.style!=b.style||a.shape!=b.shape||delta>.25f||
+        if(meshSerial!=other.meshSerial||overlaySerial!=other.overlaySerial||routeSerial!=other.routeSerial||count!=other.count||enemyCount!=other.enemyCount||a.style!=b.style||a.shape!=b.shape||delta>.25f||
            a.markerScale!=b.markerScale||a.range!=b.range||a.groundArea!=b.groundArea||a.band!=b.band||a.layer!=b.layer||a.rotate!=b.rotate||a.layering!=b.layering||
            nav::Abs(a.ground-b.ground)>2||Moved(a.player,b.player,.35f/a.scale))return false;
         for(int i=0;i<count;++i)if(Moved(teammates[i],other.teammates[i],.35f/a.scale))return false;
+        for(int i=0;i<enemyCount;++i)if(enemies[i].kind!=other.enemies[i].kind||Moved(enemies[i].position,other.enemies[i].position,.35f/a.scale))return false;
         return true;
     }
 };
@@ -695,7 +699,7 @@ struct RasterAt {
         case 3: pen(-5,-4,-3,4);pen(-3,4,0,-1);pen(0,-1,3,4);pen(3,4,5,-4);break;
         }
     }
-    void Compose(const nav::Mesh& mesh,const View& v,const Vec* teammates=nullptr,int count=0,const guidance::Navigator* navigator=nullptr){
+    void Compose(const nav::Mesh& mesh,const View& v,const Vec* teammates=nullptr,int count=0,const guidance::Navigator* navigator=nullptr,const Enemy* enemies=nullptr,int enemyCount=0){
         for(int i=0;i<Size*Size;++i)rgba[i]=terrain[i];
         const float kMarker=v.markerScale;
         const DiscPalette palette=Palette(v.style);
@@ -730,6 +734,7 @@ struct RasterAt {
             }
         }
         if(navigator)Navigation(mesh,v,*navigator);
+        for(int i=0;i<enemyCount;++i)EnemyMarker(v,enemies[i]);
         for(int i=0;i<count;++i)Teammate(v,teammates[i]);
         Cardinal(north,0,kMarker,palette);
         Heading(v);
@@ -828,6 +833,17 @@ struct RasterAt {
         Line(point(2,0),point(2,3),ink,wall);
         Line(point(0,0),point(0,2),ink,wall);
         Line(point(0,2),point(0,6),color,Limit(int(1.5f*k),1,3));
+    }
+    void EnemyMarker(const View& v,const Enemy& enemy){
+        bool edge=false;const Point at=TeamPoint(v,enemy.position,&edge);
+        if(edge&&enemy.kind==EnemyKind::Common)return;
+        const bool tank=enemy.kind==EnemyKind::Tank;
+        const float size=enemy.kind==EnemyKind::Common?2.f:tank?7.f:4.f;
+        const int r=Limit(int(size*v.markerScale+.5f),1,14);
+        const unsigned color=enemy.kind==EnemyKind::Common?Color(236,142,54)
+            :enemy.kind==EnemyKind::Witch?Color(214,92,255):Color(240,54,54);
+        Dot(at,Color(20,8,8),r+1);Dot(at,color,r);
+        if(tank)Dot(at,Color(255,224,210),r/3);
     }
     void Teammate(const View& v,Vec p){
         bool edge=false;const Point at=TeamPoint(v,p,&edge);const float k=v.markerScale;
