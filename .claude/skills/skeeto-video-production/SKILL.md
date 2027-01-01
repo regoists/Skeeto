@@ -1,28 +1,31 @@
 ---
 name: skeeto-video-production
-description: Record and edit real Skeeto gameplay, feature comparisons, HUD and menu showcases, trailers and Bilibili update videos. Use for planning shots, directing an authorized local game, cutting existing footage, mixing sound or preparing a re-editable video delivery. Preserve the player's normal MODs, L4N and Skeeto setup throughout.
+description: Plan, record, edit or review Skeeto videos, including Bilibili trailers, gameplay, tutorials, comparisons, release recaps and re-edits of existing footage.
 ---
 
 # Skeeto video production
 
-**Film the game the player actually plays.** Use their usual launch path, enabled Workshop and local MODs in their existing order, L4N and other platforms, graphics, audio, binds, Skeeto settings and other HUDs. Keep anything they normally have off turned off. This applies to pilots, pickups, comparisons and covers too.
+## Work from this brief
 
-The 2.3 shoot used a stripped-down copy. That made the result look different from everyday play. Do not repeat that setup by default. Improve a busy shot with camera position, timing, a second angle or a brief crop of the real frame. If a genuine conflict remains, keep working on other shots and get agreement before changing the setup. A request to show a particular toggle allows switching that control for the shot and restoring it.
+What should the intended viewer feel, notice, decide or be able to do? What would make an attractive cut fail them? Let the answer and the actual material guide the direction, capture method, length, sound and edit.
 
-## Start with the audience
+A past favorite tells you something about the player's taste. Carry forward the quality they valued, such as the clarity of a change in a busy fight. Invent the treatment for this piece. Reuse a previous format when continuity serves the brief. The examples below are optional answers to particular production problems. None defines a house style.
 
-- Give each shot one question a player might ask. Show where to find a feature, what action triggers it and what changes on screen. Let the best moment play before explaining it. Use the player's language and the actual labels in the running build.
-- For a release recap, map the requested versions from the [canonical changelog](../../../packages/Skeeto-dev/Skeeto_更新日志.txt) to visible events, menu paths and notes. Distinguish core, preset pack, unrelated MODs and local-server-only behavior. Credit the actual contributors. List changes with no visible proof in the notes.
-- Copy [the example shot list](assets/shot-list.csv) to a production folder outside the repository. Replace the examples with the brief, locations and available gear. Reuse footage when it answers the question. An edit request alone does not authorize starting or driving the game.
+Honor the requested stage. A plan can end with a pitch. An edit of existing material does not authorize driving the game. When the player asks for a fresh shoot, record new material and keep it separate from earlier deliveries. Publishing needs separate authorization.
 
-## Capture
+## Use the notes that fit
 
-Follow the [live guide](../../../docs/agent-guides/l4d2-live-verification-and-ui.md) and [recording notes](references/recording.md) for a new shoot. Start with one short take and watch the saved file. Check a familiar MOD, the expected platform effects and the player's usual overlays against the live view before committing to a batch. A capture source can miss a visible overlay.
+- **Trailer, portrait or showcase.** [Direction](references/direction.md) covers finding worthwhile moments, choosing between treatments and judging a rough cut. A project trailer can express the [project philosophy](../../../README.md) through play.
+- **Tutorial or quick answer.** [Teaching from real play](references/tutorials.md) covers discovery, exercises and testing transfer. A newcomer should be able to repeat the task. Match depth to the question.
+- **Comparison.** Let viewers inspect visual differences. To claim an effect, isolate the change, show the observation and identify limits. Performance claims need comparable measurements.
+- **Update.** Trace the requested versions in the [canonical changelog](../../../packages/Skeeto-dev/Skeeto_更新日志.txt). Preserve contributor credits and flag changes without visual proof.
 
-Direct repeated actions in a private local session. Show actual input and UI transitions when teaching controls. Separately staged takes can carry one continuous movement across themes. Record input cues, verify the visible events and keep enough lead-in and tail for the cut. Restore just the controls touched for filming and verify the result.
+For mixed or unusual briefs, give priority to what the viewer came for. Keep the distinction between Skeeto, optional packs, other MODs and editorial effects clear. Identify local-server-only behavior where it matters.
 
-## Edit and deliver
+## Work with real material
 
-Use [the editing notes](references/editing.md) for matched cuts, sound, frame checks and delivery. Let the scene and the player's taste determine the pacing, typography, transitions and tools. Preserve a full view before a detail and leave time to read it. A viewer should be able to tell what came from Skeeto, what came from other MODs and what the editor added.
+**On an authorized shoot**, use the player's everyday launch path, load order, MODs, L4N, ReShade and Skeeto setup as found. Respect their instructions about temporary changes and restoration. See [recording](references/recording.md) for staging, input and capturing the right layers.
 
-Play back the exported files. Check the strongest action, smallest type, audio sync, comparisons and ending. Deliver local links to the film and the re-edit material requested. Say which shots used scripted events, what remains unshown and any approved deviation from normal play. Keep publishing separate from making the video.
+**When cutting**, use [editing and delivery](references/editing.md) for attention, rhythm, sound and output. Review a difficult passage at viewing size while a pickup or a different treatment is still possible.
+
+Keep working files outside the repository and game. Preserve sources and previous deliveries. Judge the actual export against the brief. Link the requested results and disclose consequential staging, deviations from normal play or gaps in coverage.

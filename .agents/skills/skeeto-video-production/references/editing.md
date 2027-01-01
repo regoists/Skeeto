@@ -1,68 +1,48 @@
 # From takes to a film
 
-## Let the player see the change
+## Attention and rhythm
 
-Open on the strongest recognizable action. A sequence of the same turn across several interfaces can introduce the range in seconds. Then keep one complete action long enough to see what triggers the effect, where to look and how to enable it. Group the rest by what a player is doing, such as choosing a theme, fighting, helping a teammate and checking the result. Use chapters when a viewer might want to jump back to a menu.
+Cut around what a viewer can perceive. Watch the rough cut at speed. Where did you look? What changed while you were looking elsewhere? Use [the lesson test](tutorials.md) for teaching or [the film test](direction.md) for a trailer. Different work deserves its own test.
 
-- Establish the whole frame before pushing into a health number or menu entry. Source close-ups from those same frames. Keep the pointer, selected row and outcome visible. Check a phone-size preview with subtitles on. Shift the caption or change the framing if the player's own HUD competes with it.
-- Use the weapon, a mouse gesture, a change of light or a sound to motivate a cut. Give a signature animation time to finish. Keep promotional type out of the way of the interface. A label taken from the game and one short observation usually suffice.
-- Keep comparison footage at the same exposure, speed, crop and elapsed time. If two controls change, name both or record another take. For example, the 2.3 propane shot changed flash **and** shake. It cannot establish a brightness curve. Call out local-server conditions, staged outcomes, freeze frames and post-added cues where they affect interpretation.
-- A teaser can carry its own single idea. Choose an opening that works without sound and a closing composition that also works on a cover. Take the cover from the actual footage. Recompose type for each aspect ratio instead of blindly cropping.
+- **The best action vanishes in the cut.** Find the first readable cue, the action and its consequence in the source. A tongue-cut prompt, the blade and the success message may each need a different amount of screen time. Trim dead travel or a repeat before sacrificing the consequence. If the shot ends too early, look for another take.
+- **Lots of variety feels monotonous.** Watch a strip of frames from across the piece, then play it with sound. Does every reveal use the same distance, density, duration or accent? Try varying the viewer's experience of time. Hold something worth exploring, compress familiar motion or let the audience anticipate an event. Keep a steady pattern where it helps direct comparison.
+- **A transition steals the reveal.** Try a plain cut at the point of action. If a more expressive cut earns its place, protect the actual in-game animation and the eye's landing point. See [matching repeated actions](matched-cuts.md) when bridging separate takes.
 
-## Match a movement across HUDs
+## Picture and typography
 
-Put a copy of [shot-list.csv](../assets/shot-list.csv) beside the `raw` directory. Each row names one constant-rate `raw/<roll>.mp4` and its [ordered markers](recording.md) in `raw/<roll>.json`. Run this read-only example from the folder containing the CSV. It locates the first event between each take's start and end, so the two `fire` cues in `dialA` stay separate. Confirm timing on the frames themselves.
+When a detail is hard to read, locate it in the original frame. A centered push can send a corner HUD out of frame. Anchor the crop to the relevant edge and look through the entire move, including pop-outs and the return to play. For a corner at top right, a zoom factor `z` on a `W × H` source gives a crop of `W/z × H/z` starting at `(W - W/z, 0)`. If a vertical crop separates cause and effect, try a different composition using the actual views. Keep editorial enlargements distinct from the game's layout.
 
-```python
-import csv, json, subprocess
-from fractions import Fraction
-from functools import cache
-from pathlib import Path
+Design type and movement over representative footage. Test the real Chinese glyphs, contrast and line breaks against the busiest frames. Let the viewer read and then find the action. A label can disappear just as the game supplies its own answer. Try reading the copy aloud. Replace generic praise with a specific action, result or something a player might say. Silence and unlabelled pictures are available too.
 
-@cache
-def roll(name):
-    base = Path("raw") / name
-    rate = subprocess.check_output([
-        "ffprobe", "-v", "error", "-select_streams", "v:0",
-        "-show_entries", "stream=avg_frame_rate", "-of", "csv=p=0",
-        str(base) + ".mp4"
-    ], text=True).strip()
-    marks = json.loads(Path(str(base) + ".json").read_text(encoding="utf-8"))["marks"]
-    return Fraction(rate), marks
+Match exposure, speed, crop and elapsed time when they affect a comparison. Explain uncontrolled differences. Changing both flash and shake cannot establish a brightness curve. Disclose staging or retiming that changes how a viewer would interpret the result.
 
-with open("shot-list.csv", encoding="utf-8-sig", newline="") as sheet:
-    for row in csv.DictReader(sheet):
-        fps, marks = roll(row["roll"])
-        labels = [label for _, label in marks]
-        start = labels.index(row["mark_in"])
-        end = labels.index(row["mark_out"], start + 1)
-        cue = labels.index(row["mark_event"], start + 1, end)
-        t = marks[cue][0]
-        print(row["shot"], "delay", round(t - marks[start][0], 3),
-              "frame", round(t*fps), "at +0.15s", round((t+.15)*fps))
-```
+## Sound
 
-- **Match cut.** In the two sample takes, the fire cue falls 2.051 seconds after each action begins. For the 2.3 opening, slice `j` starts at `origin[j] + 1.15 + j × 0.5` seconds and runs for 0.5 seconds. The next design enters **later in the movement**, keeping the motion continuous. At 60 fps that is 30 frames per slice. If the burst or pan varies, align visible landmarks or choose another take. This montage says nothing about menu switching latency.
-- **Side by side.** The two running shots mark the hit at 3.988 and 3.971 seconds. At 60 fps the cues land near zero-based frames 239 and 238. A comparison nine frames later uses frames 248 and 247. The 2.3 cut froze those readings for 132 extra frames. Check the same health drop on both sides. Never transfer these offsets to another take.
-- **Timing.** Use presentation timestamps for variable-rate footage. For constant-rate footage quantize against the actual frame rate once, use inclusive in and exclusive out, and compute durations from absolute endpoints. Verify the first visible frame on both sides of important cuts. An input cue may precede the response by several frames.
+Decide what should be heard in the foreground at each important moment. A cut can happen in the ear before it happens on screen. Audition a busy section with one layer removed. A quiet change in perspective may sell a pause better than another impact. Keep room tone where it helps continuity. For speech, check pronunciation and intelligibility on small speakers.
 
-## Mix and master
+Use original or authorized audio. Keep gameplay, voice, music and added effects separable where useful. Align designed hits by the audible transient. Keep real gameplay timing and relative level intact when demonstrating a sound. A cinematic replacement cannot establish how the feature sounds.
 
-Anchor sync with a visible action near the start and end of a roll. Correct a fixed offset once. Drift needs a clock or sample-rate fix. A sidecar can describe a correction already baked into a WAV. Check before applying it. Keep a clean game stem and a separate music stem. Let a shot, menu change or teammate response breathe, duck music under key sounds and avoid a second burst on the next cut. Use original or authorized audio. Keep a record of any effects added in post.
+Check a visible event near both ends of a roll. A fixed offset needs one correction. Drift needs a clock or sample-rate fix. Check whether the recorder already applied the offset recorded in a sidecar. Listen across cuts for doubled attacks or abruptly cut tails. Measure integrated loudness and true peak on the encoded mix, then listen through the largest changes in intensity.
 
-Keep an editable timeline and native-resolution source. A proven SDR delivery from the 2.3 film used H.264 4:2:0, BT.709, 48 kHz stereo AAC and MP4 fast start. Match the source and target, especially for HDR. Correct the actual color transform before tagging it. A 4:4:4 intermediate helps small colored type, but some editors require proxies. Inspect the final 4:2:0 export for damage to fine strokes.
+## Finish and review
 
-In PowerShell, set `$film` to the exported MP4. Probe the actual file and decode the intended picture and sound streams. For quick iterations, test the edited range first. Run the whole pass once on delivery.
+Use presentation timestamps for variable-rate sources. For constant-rate edits use the actual frame rate, quantize absolute endpoints once and keep the out frame exclusive. Inspect both sides of fast cuts. Keep native sources and an editable timeline. Rendering a changed section separately can speed up revisions. Check the join with neighboring sections for picture and sound continuity.
+
+Match color and format to source and destination. Correct the transform before tagging, especially for HDR. A 4:4:4 intermediate can help small colored type. Check the final subsampled result for fine strokes and fringes. One SDR option is H.264 4:2:0, BT.709, 48 kHz stereo AAC and MP4 fast start.
+
+Check the revised range during iteration. For a finished master, set `$film` to the actual export in PowerShell. The example expects picture and sound so a missing mix fails the check. For an intentionally video-only export, confirm that ffprobe lists no audio stream and omit `-map 0:a:0`.
 
 ```powershell
-ffprobe -v error -show_entries 'format=duration:stream=codec_name,width,height,pix_fmt,color_space,avg_frame_rate,nb_frames,sample_rate,channels,duration:chapter=start_time,end_time:chapter_tags=title' -of json "$film"
+ffprobe -v error -show_entries 'format=duration:stream=codec_name,width,height,pix_fmt,color_range,color_space,color_transfer,color_primaries,avg_frame_rate,nb_frames,sample_rate,channels,duration:chapter=start_time,end_time:chapter_tags=title' -of json "$film"
 ffmpeg -v error -xerror -i "$film" -map 0:v:0 -map 0:a:0 -f null NUL
 ```
 
-Watch the exported film with sound at normal speed. Check HUD legibility, chapter jumps, transitions, first and last frames, and any private details. Compare the delivered shots with the original list. Clearly distinguish playable footage, montage, a static catalog and changes documented only in notes.
+Watch the export with sound at normal speed, including the opening and ending. Check the hardest passage at audience size. If the destination starts muted, try the opening that way too. Inspect cut boundaries, edges and menu changes at full resolution for fleeting debug text, private details, clipped interface elements or stale captions. A contact sheet helps locate trouble but can miss a single bad frame. After a timing change, recheck affected chapter jumps, subtitles and any teaser or posting timestamps.
 
 ## Leave a usable edit
 
-For a full production, keep the master alongside the requested covers, teaser or posting copy. Put the edit, raw rolls, markers, credits and a short rebuild note together. Record frame rate and time zero. Use relative source paths. Open the result from the delivery folder. Test a representative re-render when delivering a scripted edit.
+Open the deliverables from their final folder. For a re-editable project, keep source paths portable, identify the editing tool or scripted timeline and test a representative rebuild. Note time zero, frame rate, baked-in titles and audio. Keep raw footage containing private information out of public packages.
 
-With aligned stems the recipient can combine silent picture and full mix, **or** silent picture, game and music. Combining the full mix with the stems doubles the sound. State whether the picture already has titles and where to find the uncaptioned originals. A script-based timeline should be identified as such. Preserve the user's existing editing workflow.
+If supplying stems, align each to the same start and duration. State whether they include master processing. For stems meant to reproduce the mix, sum them at unity and compare with the lossless master. Combine silent picture with **either** the full mix **or** those stems. Layering both doubles the sound.
+
+For requested extras, test the cover at feed size with space for the duration badge. Recompose for each aspect ratio. Give a teaser a reason to watch on its own. Follow the user's existing editing workflow.

@@ -1,46 +1,44 @@
-# Directing a Skeeto shoot
+# Recording Skeeto
 
-## One short pilot before the batch
+## Capture the player's view
 
-1. Start from the player's usual Steam or launcher session with their existing arguments and load order. Record the build, map, mode, target feature values and recognizable signs of the daily setup in private production notes. Avoid collecting the entire profile or personal server list.
-2. Leave the user's Workshop and loose files, L4N, other platforms, materials, companion HUDs, key binds, audio and video settings alone. Do not introduce launch overrides such as `-noworkshop` or `-hide_neko`, replace assets, curate a subset of add-ons, or clean up the screen by turning off unrelated controls. Never assume that installed means enabled.
-3. Record a short action with an easy sync point, such as a reload and one shot, then open the relevant menu. Review the **file** at native size. Compare the weapon or character skin, map, overlays, menu, cursor and sound with the live view. Check motion for repeated frames and type for color fringes. Check a second point near the end for audio drift.
-4. If a layered crosshair or platform overlay is missing only in the file, try a compatible window or composite source. A region capture should include just the game and the intended layers. Keep personal notifications, desktop apps, chats and private server details out of the footage. Reframe or retake first. Do not draw a missing HUD in post. If the game itself looks wrong, investigate the launch path and load order before filming more.
-5. When a conflict survives the pilot, keep the normal setup. Change the scene, action or capture method. Report the concrete problem before proposing an exception. Rehearse the other shots in the meantime.
+Use the player's usual Steam or launcher session, arguments, load order and enabled content. Leave unrelated HUDs, graphics, sound and bindings as found. A plugin on disk tells you little about what is active. Respect the player's normal differences between the main menu and gameplay, including how they handle ReShade. Verify the appearance before toggling anything. Do not assume an old hotkey still has the same effect.
 
-## Picking a shot
+Use the controls in scope for the demonstration. Follow any explicit permission to restage or reset the setup. Otherwise solve clutter with timing, placement, light, angle or a detail from a real frame. Avoid launch overrides such as `-noworkshop` or `-hide_neko`, curated add-on lists and silent platform changes. If a conflict remains, continue with unaffected material and describe what would need to change before going beyond the brief.
 
-| What needs to read | Direct the shot | Check the recording |
-| --- | --- | --- |
-| A HUD in a busy fight | Face a contrasting background, turn through the light and fire a short burst. | A player can follow the health or ammo change at full frame. Show one real detail crop if helpful. |
-| A menu path | Start in gameplay, open the menu, hover, select, hold for the transition, exit back to the effect. | The selected row, cursor and changed setting all appear. Verify saved state only if claiming persistence. |
-| Different visual themes | Repeat a move with the same spawn, weapon, camera and cue. Also take a longer shot in a location that suits each theme. | A match cut preserves direction. A longer example gives the viewer time to read the design. |
-| A mechanic | Hold position, map, equipment, enemy, damage, speed, camera and timing constant. Vary the requested control. | Both takes show the same trigger. Identify any secondary variable, local-server staging and bot involvement. |
+Select the intended window and audio sources before recording. Exclude private chats, unrelated apps and microphone input outside the brief. Before recording a batch, try a passage likely to expose a problem. Compare the saved file with live play at native size and at the audience's viewing size.
 
-Use the map as production design. The 2.3 film paired neon with ORBIT, a sunset bridge with BLOOM and a stock car with RUSH. Choose new locations from the player's enabled content to suit the next brief. Look for a quiet patch **behind** the relevant HUD and motion elsewhere. A wider shot gives the viewer the location of a later close-up.
+| Symptom | How to separate causes |
+| --- | --- |
+| An overlay, crosshair or cursor disappears or doubles | Compare the game, preview and file through the actual transition. A window capture can miss a separate layer. Try another source or composite the real layers once. Check whether the game draws its own pointer. |
+| Menu lettering blooms or small colored numbers break up | Compare bright menus and busy gameplay before and after encoding. Check the effect state, capture range, scaling and chroma conversion where the first visible difference appears. |
+| A moving shot judders despite a high reported frame rate | Step through a smooth turn in the recording. Inspect unique motion and pacing. Reduce recorder load or use a sustainable capture rate before changing the player's game. |
+| A background will appear inside another recording | Inspect the clean source first, including its edges and any loop seam. Record the real feature playing it. A one-frame notification can repeat through every later theme. |
 
-## How to direct repeatable movement
+Choose the recorder by the result. OBS, NVIDIA recording and a window-targeted FFmpeg pipeline are options. Use the pilot's byte rate to estimate space for a long shoot. Preserve system volume and mute state. Check the saved frames for notifications, friend lists and private server details. A different source, framing or pickup can save a shot. Never reconstruct missing game feedback in post.
 
-Use the [live guide](../../../../docs/agent-guides/l4d2-live-verification-and-ui.md) for access, focus and real input. Run scripted staging only in an authorized private local session. Never drive the player's online match or send input while the player is in control.
+## Give the editor choices
 
-- Separate the setup from the demonstration. Local map commands can reset the camera, bots, loadout and event. Use the real keyboard and mouse path for the action being explained. Read current binds, menu labels and page state. Do not rely on an old numbered sequence or use a prepared setting to imply a click worked.
-- For short repeatable takes a local controller can send held keys, mouse buttons and relative motion. Check the foreground process, window and expected screen before input and during holds. Track only synthetic downs, pair them with releases and handle interruption. On focus loss or user intervention stop the sequence, clear owned holds safely and verify control before resuming. Never replay queued keys into another window.
-- For a pan, normalize elapsed time to `t` from 0 to 1. Blend a linear sweep and smoothstep with `u = (1-k)*t + k*t*t*(3-2*t)`. At each tick send `round(total_delta*u) - already_sent`. A late tick then catches up without accumulating rounding errors. Calibrate against the user's current sensitivity and verify the end view. Use a brisk linear middle for matched cuts and easing for a reveal.
-- Wait for an observed transition before starting the action clock. Give the editor some room on both sides, often a second or two. Use elapsed time from a monotonic clock to cue actions inside a settled take. Mark the input and the visible response separately when timing matters. Retake a missed transition.
-- For automation, keep launch and input logic separate from the shot list. A useful take reads like `establish view → start capture → ready → move → fire → release → settle → stop`. One bad take should cost one pickup.
+Look for a quiet patch behind the thing that has to read, even in a noisy fight. An action moving toward the relevant corner can draw the eye there. If the product is a sound, scout for a gap in competing voices, music or gunfire. Pick the site for the subject.
 
-## Capture and bookkeeping
+- **A fleeting effect.** Roll through anticipation, trigger and aftermath. Review the visible or audible result before breaking down the setup. A take with a sharp prompt can still miss the successful action. If the result comes late, give it more tail.
+- **A menu operation.** Capture the starting context, choice, apply state and the result in use. Let the pointer rest clear of text. Reopen if persistence matters. A control demonstration may need a different angle or sound recording from the result.
+- **A range of looks.** Matching the camera and action helps comparisons. A setting chosen for each look can better express character. Choose by purpose. See [matching repeated actions](matched-cuts.md) when continuity matters.
+- **A mechanical claim.** Match map, route, loadout, event, timing and other relevant variables. Record the conditions that affect the conclusion, including bot involvement or local staging. Distinguish tests from dramatization.
 
-Use the recorder that captures the complete pilot reliably. OBS, NVIDIA recording or a window-targeted FFmpeg pipeline can all work. The 2.3 session used FFmpeg Windows Graphics Capture targeting the game window, NVENC HEVC 4:4:4 at 2560×1440 and 60 fps, and separate 48 kHz stereo process audio. Use the actual resolution and sustained cadence of this session. If capture stutters, reduce the recorder's workload while keeping the player's game settings intact. Check available disk space with the pilot's byte rate.
+Record useful alternatives where they change the edit, such as a different outcome, a held reaction, a clean view of the target or isolated sound. A concise take note might say “prompt visible, blade hidden” or “both cues clear, cut before the console opens”. A label like “feature on” cannot tell an editor which take works. After a promising passage, try it in context while pickups are cheap.
 
-Capture only intended game audio. Keep system volume and mute state intact. Avoid unrelated voice, microphone and desktop audio. Preserve the user's playback settings. When a track cannot be used in the edit, isolate it on the recording side, pick another take or leave that audio out.
+## Direct repeatable actions when useful
 
-Keep the working directory outside the game and repository. A simple roll has matching stems such as `bridge_02.mp4`, `bridge_02.wav` and `bridge_02.json`. Embedded audio and an editor's markers are equally valid. Define marker time zero at the first captured video frame, correct any clock offset once, and indicate whether audio is already aligned.
+Follow the [live guide](../../../../docs/agent-guides/l4d2-live-verification-and-ui.md) for focus, input and interruptions. Use scripted staging only in an authorized private local session. Never drive the player's online match or send input while the player is in control.
 
-For the [shot list](../assets/shot-list.csv), record the file stem in `roll`. Give each take a distinct `mark_in` within that roll. Keep the ordered pairs of seconds and label, including repeated `mark_event` and `mark_out` labels. The two theme rows use these markers from the 2.3 shoot.
+- Separate setup from the demonstration. Local commands can reset the camera, bots, loadout and event. Use the actual input path for the action being explained. Read current binds, labels and page state. A prepared setting cannot prove that a click worked.
+- Check foreground process, window and expected screen before input and during holds. Track synthetic downs, pair them with releases and handle interruption. On focus loss or user intervention stop the sequence, clear owned holds safely and verify control before resuming. Never replay queued keys into another window.
+- For a repeatable pan, normalize elapsed time to `t` from 0 to 1. One useful curve is `u = (1-k)*t + k*t*t*(3-2*t)`, where `k` ranges from linear at 0 to smoothstep at 1. Send `round(total_delta*u) - already_sent` each tick to avoid accumulating rounding error. Calibrate with the current sensitivity and verify the end view.
+- Wait for an observed transition before cueing motion. Use a monotonic clock within a settled take. Leave room for the cut on either side. Keep input cues distinct from visible events. After an interruption, recheck the actual game state and resume with the missing take.
 
-```json
-{"file":"dialA","marks":[[2.388,"signal"],[4.439,"fire"],[8.688,"end"],[10.426,"dead_print"],[12.477,"fire"],[16.727,"end"]]}
-```
+## Keep the shoot recoverable
 
-Close out each group by restoring only the featured options that changed. Compare their actual values, check held inputs and verify the familiar setup still appears. Respect any user changes made in the meantime. Do not copy back a whole configuration, change launch options, or close someone else's game for cleanup. Keep the original capture and sidecars for [editing](editing.md).
+Keep native sources and the minimum notes needed to resume. For repeatable setups, a camera reference frame, map, subject settings and a useful action cue often suffice. Give pickups distinct names. With separate audio and markers, define time zero against the first video frame and note any correction already applied. Embedded tracks and an editor's markers work too.
+
+On wrap, restore only what filming changed unless the player directed otherwise. Check the affected values and held inputs. Respect intervening user changes. Remove your temporary shooting files from the game. Leave the user's session and unrelated files alone. Preserve the originals for [editing](editing.md).

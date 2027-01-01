@@ -1,6 +1,6 @@
 interface:
   display_name: "Skeeto video production"
-  short_description: "Record and edit Skeeto gameplay and release videos"
-  default_prompt: "Use $skeeto-video-production to capture and edit a Skeeto showcase with my normal gameplay setup."
+  short_description: "Plan, record and edit Skeeto videos for the intended audience"
+  default_prompt: "Use $skeeto-video-production to choose an approach that fits my audience, footage and goals for this video."
 policy:
   allow_implicit_invocation: true
