@@ -751,7 +751,7 @@ static void CheckEffectPaint(int mode,int expectedUploads){
         scatter=step ? 7.f : 2.f;
         assert(SpreadSightPrepare() && uploads==expectedUploads);
         draws=dots=opacity=0;
-        SpreadSightDraw();
+        assert(SpreadSightDraw());
         const int radius=step ? 68 : 25; // 1921 px at 90 degree FOV in reduced mode
         const float phase=reference.update(s.ringStyle,mode,radius,1081,clockMs);
         const auto pose=Arrange(s.ringStyle,radius,1081,s.ringScale,true,mode,phase);
@@ -780,17 +780,17 @@ int main(){
             for (int motion : {0,1,2}) {
                 s.ringMotion=motion;
                 assert(SpreadSightPrepare());
-                draws=dots=rim=0; SpreadSightDraw();
+                draws=dots=rim=0; assert(SpreadSightDraw());
                 assert(dots==1 && rim>=4 && draws<=13 && uploads==1);
             }
         }
     }
     for (bool* other : {&s.enabled,&s.textureEnabled,&suite}) {
-        *other=true; dots=draws=0; SpreadSightDraw(); assert(!dots); *other=false;
+        *other=true; dots=draws=0; assert(!SpreadSightDraw()); assert(!dots); *other=false;
     }
     s.ringStyle=2; assert(SpreadSightPrepare() && uploads==2);
     s.ringColor=2; assert(SpreadSightPrepare() && uploads==3);
-    drawOk=false; draws=0; SpreadSightDraw(); assert(draws==1);
+    drawOk=false; draws=0; assert(!SpreadSightDraw()); assert(draws==1);
     assert(!SpreadSightPrepare() && uploads==3);
     ++epoch; drawOk=true; assert(SpreadSightPrepare() && uploads==4);
     CheckEffectPaint(3,4); // 0..3 share all rotation tiles

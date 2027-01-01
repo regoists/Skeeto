@@ -321,7 +321,7 @@ for (int i = MenuRowBegin(kRingCrosshairMenuItems, g_menuSub); i < MenuRowEnd(kR
 	y += lh + 4;
 	switch (kRingCrosshairMenuItems[i].action) {
 	case RingCrosshairMenuAction::CycleStyle:
-		y = SurfWrapDesign(y - 4, cHint, UiText(UiId::XhairRingStyleHint, L"    第一人称持枪时生效，缺少散布数据时沿用原版圆环"), MenuHintGap());
+		y = SurfWrapDesign(y - 4, cHint, UiText(UiId::XhairRingStyleHint, L"    支持第一人称和肩后视角。单独开启的第三人称准星优先，缺少散布数据时沿用原版圆环"), MenuHintGap());
 		break;
 	case RingCrosshairMenuAction::CycleMotion: {
 		const wchar_t* hint = g_xhairSettings.ringStyle != 0 && g_xhairSettings.ringMotion >= 3

@@ -5,7 +5,8 @@
 void XhairTick();
 // Paint already ran ReachAnimRefreshSuppress this frame; do not sample it again.
 void XhairTickAfterReachSample(bool gamePanels);
-void XhairPaintSpread();
+// True when the spread sight supplied its own center dot this frame.
+bool XhairPaintSpread();
 void XhairHideNow();
 void XhairNotifyChanged();
 void XhairShutdown();

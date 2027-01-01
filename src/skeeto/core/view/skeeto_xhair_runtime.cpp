@@ -631,8 +631,8 @@ void ReachAnimRefreshSuppress() {
 
 static bool s_spreadPrepared = false;
 
-void XhairPaintSpread() {
-	if (s_spreadPrepared) SpreadSightDraw();
+bool XhairPaintSpread() {
+	return s_spreadPrepared && SpreadSightDraw();
 }
 
 enum class XhairFrame { Input, Ui, World };
@@ -792,7 +792,9 @@ static void XhairUpdate(XhairFrame frame) {
 	}
 	// Input and UI-only calls can be interleaved with world frames. Keep the
 	// engine switch stable without sampling a weapon or uploading art on them.
-	const bool shaped = wantRing && g_xhairSettings.ringStyle != 0 && centerVisible && !tpsCenter;
+	// Shoulder aim correction shares the screen center with the spread sight.
+	// The separate projected third-person marker already takes priority in wantRing.
+	const bool shaped = wantRing && g_xhairSettings.ringStyle != 0 && centerVisible;
 	if (frame == XhairFrame::World && shaped && !IdleSwapDeferEntityHud(false))
 		s_spreadPrepared = SpreadSightPrepare();
 	XhairSyncEngineHud(wantRing && !(shaped && s_spreadPrepared), wantCustom, wantSuite);

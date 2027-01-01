@@ -2262,9 +2262,9 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	// (that VMT slot crashed on MinGW before the first paint log flushed).
 	const bool gameUiVisible = g_paintGameUiVisible.load(std::memory_order_relaxed);
 	if (!g_hudPostMissionQuiet && !gameUiVisible && !g_xhairSettings.hideAll && !SkeetoXhairSuppressed()) {
-		XhairPaintSpread();
+		const bool spreadDot = XhairPaintSpread();
 		SurfDrawTexXhair();
-		SurfDrawTpsAimCenter();
+		if (!spreadDot) SurfDrawTpsAimCenter();
 		SurfDrawThirdPersonAimMarker();
 	}
 	// CF 动态准星沿用旧版独立 Surf 绘制路径，内部自带完整门控（g_optCfXhair 等），

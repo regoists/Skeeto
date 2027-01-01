@@ -22,7 +22,7 @@ Skeeto 公开交流群：1134573906
 ## 未发布 / Unreleased
 	Skeeto核心：
 新增：
-- 动态准星新增星轨、取景框、莲华、棱镜、回刃、脉冲、霜星和日冕八款对称样式。第一人称持枪时随散布收放，可调尺寸。无需素材包，默认保留原版圆环。 (@regoists)
+- 动态准星新增星轨、取景框、莲华、棱镜、回刃、脉冲、霜星和日冕八款对称样式。持枪时随散布收放，可调尺寸。开启第三人称瞄准修正后，切换肩后视角仍会保留所选样式和动效。无需素材包，默认保留原版圆环。 (@regoists)
 - 八款动态准星都可在「动效」中选择机械回弹、双翼开合、晶面流光或扩散余波。散布扩大时四向同步触发，内侧标记跟随当前散布。持续旋转提速 40%，仅收放和随散布旋转保持原样。 (@regoists)
 - 小地图新增「敌人位置」，默认开启，保留已保存的开关设置。战役、写实和生还者模式下，可用不同颜色和大小的标记查看普感、特感、Tank 和 Witch 的位置。 (@NullExir, @regoists)
 - 高爆弹、燃烧弹和激光瞄准器的 HUD 图标可分别开关。TAB 计分面板设置第二页可单独隐藏主、副武器，隐藏主武器时一并隐藏弹药数，血条会利用腾出的空间。五项默认开启，沿用原有总开关。 (@regoists, @whistle003)
@@ -46,7 +46,7 @@ Skeeto 公开交流群：1134573906
 - 主菜单日志改由后台写入。日志写入失败或达到本次运行上限时，「关于 Skeeto」会显示提示。轻量模式过滤完整日志时不再计入丢弃数。自定义菜单翻页后按实际按钮区分快速匹配的失败与恢复。 (@WALZX123, @regoists)
 	Skeeto Core:
 Added:
-- Added eight symmetric dynamic sights for first-person guns. Orbit, Viewfinder, Lotus, Prism, Razor, Pulse, Rime and Corona track weapon spread and support independent sizing. No asset pack is required. The classic ring remains the default. (@regoists)
+- Added eight symmetric dynamic sights for guns. Orbit, Viewfinder, Lotus, Prism, Razor, Pulse, Rime and Corona track weapon spread and support independent sizing. Switching to shoulder view with third-person aim correction enabled keeps the selected style and motion. No asset pack is required. The classic ring remains the default. (@regoists)
 - All eight sights now offer Mechanical recoil, Wings, Facet glint and Echo wave under Motion. The four arms move in sync when spread widens, while the inner markers follow the current spread. Continuous rotation is 40% faster. Spread only and adaptive rotation are unchanged. (@regoists)
 - The minimap can now mark Common Infected, Special Infected, Tanks and Witches by color and size in Campaign, Realism and Survival. Enemy positions are on by default. Existing preferences are preserved. (@NullExir, @regoists)
 - Toggle the explosive ammo, incendiary ammo and laser sight HUD icons separately. Page 2 of the TAB scoreboard settings lets you hide either weapon column to give health bars more room. Hiding the primary weapon also hides its ammo. All five options default to on and respect the master switches. (@regoists, @whistle003)

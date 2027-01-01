@@ -80,7 +80,7 @@ bool SpreadSightPrepare() {
     return EnsureAtlas(g_xhairSettings.ringColor,g_xhairSettings.ringStyle,UsesAccents(g_xhairSettings.ringMotion));
 }
 
-void SpreadSightDraw() {
+bool SpreadSightDraw() {
     const auto& s = g_xhairSettings;
     const bool center = !s.enabled && !s.textureEnabled && !XhairSuiteActive();
     const float phase = motion.update(s.ringStyle,s.ringMotion,frame.radius,frame.height,SkeetoAnimationMs());
@@ -112,7 +112,8 @@ void SpreadSightDraw() {
             part.mirror ? u : u+span, part.flip ? v : v+span)) {
             atlas.ready = false;
             atlas.failedAt = GetTickCount();
-            break;
+            return false;
         }
     }
+    return center;
 }

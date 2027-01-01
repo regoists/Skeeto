@@ -298,6 +298,41 @@ int main() {
     SyncCenter(true,true); SurfDrawTpsAimCenter(); assert(suiteActive && centerLines==0);
     SyncCenter(false,true); SurfDrawTpsAimCenter(); assert(!suiteActive && centerLines>0);
     SyncCenter(false,false);
+    // Shoulder correction keeps the spread sight, without adding the fallback cross.
+    centerLines=0;
+    g_xhairSettings.ringEnabled=true;
+    int worldFrames=0;
+    for (int sight=1;sight<kXhairRingStyleCount;++sight) {
+        g_xhairSettings.ringStyle=sight;
+        for (int motion=0;motion<kXhairRingMotionCount;++motion) {
+            g_xhairSettings.ringMotion=motion;
+            for (bool shoulder : {false,true,false}) {
+                SyncCenter(false,shoulder);
+                assert(s_spreadPrepared && !engineRing);
+                PaintCenter();
+                ++worldFrames;
+                assert(!centerLines && g_xhairSettings.ringStyle==sight && g_xhairSettings.ringMotion==motion);
+                for (auto frame : {XhairFrame::Input,XhairFrame::Ui}) {
+                    SyncCenter(false,shoulder,false,frame);
+                    assert(s_spreadPrepared && !engineRing);
+                }
+                assert(prepares==worldFrames && spreadDraws==worldFrames);
+            }
+        }
+    }
+    drawSuppliesDot=false;
+    SyncCenter(false,true); PaintCenter(); assert(centerLines>0);
+    drawSuppliesDot=true; centerLines=0;
+    canPrepare=false;
+    SyncCenter(false,true); assert(engineRing && !s_spreadPrepared);
+    PaintCenter(); assert(centerLines>0 && spreadDraws==worldFrames+1);
+    canPrepare=true;
+    SyncCenter(false,true,true); assert(!engineRing && !s_spreadPrepared); // projected marker
+    g_xhairSettings.ringStyle=0;
+    SyncCenter(false,true); assert(engineRing && !s_spreadPrepared); // classic ring
+    g_xhairSettings.ringEnabled=false;
+    SyncCenter(false,false);
+    std::puts("PASS: spread styles and motions across shoulder switches, center fallback and marker priority");
     // Suite reticle is not demoted by other Skeeto styles; suite alone keeps the path alive.
     assert(!CrosshairAllOff(true));
     g_xhairSettings.hideAll=true;assert(CrosshairAllOff(true));
@@ -356,15 +391,31 @@ def run():
     source += styles.replace("HudSuitePartEnabled(HudPartReticle)", "enabled")
     source += "return " + all_off + "; }\n"
     source += proxy[proxy.index("void SurfDrawTpsAimCenter() {"):proxy.index("bool XhairThirdPersonActive() {")]
-    source += """static void SyncCenter(bool suite, bool tpsCenter) {
-        const bool feat=true,ingame=true,hideScene=false,transitionQuiet=false;
-        const bool gameUiVisible=false,localAlive=true,thirdFix=false,reachHidesXhair=false;
+    source += """
+    static bool canPrepare=true,drawSuppliesDot=true,engineRing=false;
+    static int prepares=0,spreadDraws=0;
+    static bool SpreadSightPrepare() { ++prepares; return canPrepare; }
+    static bool SpreadSightDraw() { ++spreadDraws; return drawSuppliesDot; }
+    static bool IdleSwapDeferEntityHud(bool) { return false; }
+    static void XhairSyncEngineHud(bool ring,bool,bool suite) { engineRing=ring; suiteActive=suite; }
+    static void SurfDrawTexXhair() {}
     """
-    source += xhair_tick[xhair_tick.index("const bool centerVisible"):xhair_tick.index("const bool wantRing")]
-    source += """suiteActive=wantSuite;
+    source += xhair_runtime[xhair_runtime.index("static bool s_spreadPrepared"):
+                            xhair_runtime.index("static void XhairUpdate(XhairFrame frame);")]
+    host = locate("skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
+    first = host.index("const bool spreadDot = XhairPaintSpread();")
+    source += "static void PaintCenter() {\n" + host[first:host.index("SurfDrawThirdPersonAimMarker();", first)] + "}\n"
+    source += """static void SyncCenter(bool suite, bool tpsCenter, bool thirdFix=false, XhairFrame frame=XhairFrame::World) {
+        const bool feat=true,ingame=true,hideScene=false,transitionQuiet=false;
+        const bool gameUiVisible=false,localAlive=true,reachHidesXhair=false;
         g_tpsAimCenterVisible.store(tpsCenter);
-        assert(!wantOverlay);
-    }""" + CASES
+    """
+    source += xhair_tick[xhair_tick.index("if (frame == XhairFrame::World) s_spreadPrepared"):].splitlines()[0] + "\n"
+    first = xhair_tick.index("const bool centerVisible")
+    source += xhair_tick[first:xhair_tick.index("HWND fg", first)]
+    source += "assert(!wantOverlay);\n"
+    first = xhair_tick.index("const bool shaped =")
+    source += xhair_tick[first:xhair_tick.index("\n}", first)] + "\n}\n" + CASES
     # Validate the new UI against real calls, without inheriting unrelated catalog defects.
     catalog = dict(re.findall(r'SKEETO_UI\((TpsAim\w+),\s*('+check_ui_text.WIDE+r')\)',
         locate("skeeto_ui_en.inc").read_text(encoding="utf-8-sig")))
