@@ -1,6 +1,8 @@
 # Skeeto offline native fixtures
 
-For a quick source-only check, run `python -X utf8 tools/verify_refactor.py --profile quick` and add relevant `--check` entries. To match a code push, run `--profile preflight` before the build and `--profile post-build` afterwards. Use `--profile windows-ci` for both groups on a fresh build. Each script reports wall time.
+For a quick source-only check, run `python -X utf8 tools/verify_refactor.py --profile quick` and add relevant `--check` entries. To match a code push locally, run `--profile preflight` before the normal build and `--profile post-build` afterwards. Use `--profile windows-ci` for both groups on a fresh build. Each script reports wall time.
+
+CI runs `--profile fixtures` in a separate checkout alongside the native build. These tests use tracked sources and the generated version header. The `offline` job runs `--profile built` against the new DLLs, objects and package. Add any new build-dependent check to `BUILT` in `verify_refactor.py`. Only the CI build immediately following successful preflight for the same commit sets `SKEETO_SOURCES_VERIFIED=1` to reuse the verified project and menu files. Local builds still generate them.
 
 Use `python -X utf8 tools/verify_refactor.py --profile panels` for the shared TAB and chapter themes. It exercises native GDI+ rasterization and texture reuse, board input and positioning, chapter layouts and quiet loading-screen draws. The Surface host and roster are fixtures, so confirm final text and animation in game separately.
 

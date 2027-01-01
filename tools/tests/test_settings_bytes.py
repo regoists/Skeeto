@@ -148,21 +148,17 @@ def main():
         emitted = [line.split("=", 1)[0].lower() for line in default.decode("utf-8").splitlines() if "=" in line]
         assert len(emitted) == len(set(emitted)), "duplicate emitted settings key in SaveAll output"
         cases = scenarios(base)
-        with ThreadPoolExecutor(max_workers=8) as pool:
-            outputs = dict(zip(cases, pool.map(
-                lambda item: run_probe(exe, work / item[0], item[1]), cases.items())))
-            repeated = dict(zip(cases, pool.map(
-                lambda item: run_probe(exe, work / ("again-" + item[0]), item[1], "again"), cases.items())))
+        def check_case(name):
+            initial = run_probe(exe, work / name, cases[name])
+            repeated = run_probe(exe, work / ("again-" + name), cases[name], "again")
             # A second load in one process reads either the untouched input or the file the
-            # first load rewrote. Anything else is state leaking between loads.
-            def restarted(item):
-                folder = work / ("restart-" + item[0])
-                run_probe(exe, folder, item[1])
-                return run_probe(exe, folder, None)
-            restarts = dict(zip(cases, pool.map(restarted, cases.items())))
-        differs = [name for name in cases if repeated[name] not in (outputs[name], restarts[name])]
-        assert not differs, f"repeated initialization leaks state: {differs}"
-        outputs = {"default": default, **outputs}
+            # first load rewrote. Restart on that exact file, without replaying setup.
+            restarted = run_probe(exe, work / name, None)
+            assert repeated in (initial, restarted), f"repeated initialization leaks state: {name}"
+            return initial
+
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            outputs = {"default": default, **dict(zip(cases, pool.map(check_case, cases)))}
     for name, (_, kept) in ROUNDTRIP.items():
         assert kept in outputs[name].decode("utf-8").splitlines(), f"{name}: {kept} did not survive load and save"
     actual = {name: render(name, data, base) for name, data in outputs.items()}

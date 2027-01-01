@@ -15,12 +15,15 @@ concurrency:
   group: windows-x86-${{ github.ref }}-${{ github.event_name == 'push' && github.sha || 'pr' }}
   cancel-in-progress: true
 
+env:
+  PYTHONDONTWRITEBYTECODE: '1'
+
 jobs:
-  offline:
+  preflight:
     runs-on: windows-2022
-    timeout-minutes: 25
-    env:
-      PYTHONDONTWRITEBYTECODE: '1'
+    timeout-minutes: 5
+    outputs:
+      mode: ${{ steps.scope.outputs.mode }}
     steps:
       - name: Check out candidate
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
@@ -38,20 +41,40 @@ jobs:
         run: python -X utf8 tools/verify_refactor.py --check project-skills
       - name: Check tracked generators and project skills before building
         if: steps.scope.outputs.mode == 'verify'
+        run: python -X utf8 tools/verify_refactor.py --profile preflight
+
+  fixtures:
+    needs: preflight
+    if: needs.preflight.outputs.mode == 'verify' || needs.preflight.outputs.mode == 'fixtures'
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+        with:
+          persist-credentials: false
+      - name: Run source-only regressions alongside the build
         run: |
-          python -X utf8 tools/verify_refactor.py --profile preflight
+          python -X utf8 tools/generate_skeeto_version.py VERSION.txt src/skeeto/core/skeeto_version.generated.h
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -X utf8 tools/verify_refactor.py --profile fixtures
+
+  offline:
+    needs: preflight
+    if: needs.preflight.outputs.mode == 'verify'
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+        with:
+          persist-credentials: false
       - name: Install native build Python dependencies
-        if: steps.scope.outputs.mode == 'verify'
-        run: |
-          python -m pip install --only-binary=:all: --require-hashes -r tools/requirements-build.txt
+        run: python -m pip install --disable-pip-version-check --only-binary=:all: --require-hashes -r tools/requirements-build.txt
       - name: Build development payload without deploying
-        if: steps.scope.outputs.mode == 'verify'
+        env:
+          SKEETO_SOURCES_VERIFIED: '1'
+          SKEETO_GAME_ROOT: ${{ runner.temp }}\skeeto-no-game
         run: |
-          $env:SKEETO_GAME_ROOT = Join-Path $env:RUNNER_TEMP 'skeeto-no-game'
           if (Test-Path -LiteralPath $env:SKEETO_GAME_ROOT) { throw 'Build target unexpectedly exists' }
           cmd /d /c src\skeeto\build.bat
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Offline regressions and payload verification
-        if: steps.scope.outputs.mode == 'verify'
-        run: python -X utf8 tools/verify_refactor.py --profile post-build
+        run: python -X utf8 tools/verify_refactor.py --profile built

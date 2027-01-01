@@ -7,6 +7,11 @@ import subprocess
 
 def is_doc(path: str) -> bool:
     file = PurePosixPath(path)
+    # Only these skill resources are documentation. Scripts still need full verification.
+    if path.startswith((".agents/skills/", ".claude/skills/")):
+        if (file.parts[3:] == ("agents", "openai.yaml")
+                or file.parts[2:] == ("skeeto-video-production", "assets", "shot-list.csv")):
+            return True
     return (file.suffix == ".md"
             or path in {"docs/LOGO.png", "packages/Skeeto-dev/Skeeto_更新日志.txt",
                         "packages/Skeeto-dev/Skeeto/Commands.txt"}
@@ -33,13 +38,11 @@ def verified_dev_run(sha: str):
     for run in runs["workflow_runs"]:
         if run["head_sha"] != sha or run["conclusion"] != "success":
             continue
-        # A docs-only dev push may follow code that main has never received.
+        # A green docs-only push skips both jobs and cannot cover earlier code.
         jobs = actions(f"runs/{run['id']}/jobs")
-        for job in jobs["jobs"]:
-            if job["name"] == "offline" and job["conclusion"] == "success" and any(
-                    step["name"] == "Offline regressions and payload verification"
-                    and step["conclusion"] == "success" for step in job["steps"]):
-                return run["html_url"]
+        passed = {job["name"] for job in jobs["jobs"] if job["conclusion"] == "success"}
+        if {"fixtures", "offline"} <= passed:
+            return run["html_url"]
 
 
 def scope():
@@ -50,6 +53,13 @@ def scope():
     paths = changed_paths(base)
     if all(map(is_doc, paths)):
         return "skills" if any("/skills/" in p or "/Agent Skills/" in p for p in paths) else "docs"
+    # Only standalone test scripts can skip the native build. Shared helpers,
+    # build-backed tests and unregistered scripts take the normal path.
+    if all(p.startswith("tools/tests/") for p in paths):
+        from verify_refactor import CHECKS, PROFILES
+        standalone = {"tools/tests/" + CHECKS[name][0] for name in PROFILES["fixtures"]}
+        if set(paths) <= standalone:
+            return "fixtures"
     if push and os.environ["GITHUB_REF"] == "refs/heads/main":
         url = verified_dev_run(os.environ["GITHUB_SHA"])
         if url:

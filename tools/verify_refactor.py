@@ -161,8 +161,11 @@ PROFILES = {
     ),
 }
 
-# The workflow already checked these exact inputs before building.
+# Only these checks load the DLL, link MSBuild objects or inspect the package.
+BUILT = ("payload", "startup", "menu-smoke", "settings-bytes")
 PROFILES["post-build"] = tuple(name for name in PROFILES["windows-ci"] if name not in PREFLIGHT)
+PROFILES["fixtures"] = tuple(name for name in PROFILES["post-build"] if name not in BUILT)
+PROFILES["built"] = BUILT
 
 def binary_hashes(manifest_text):
     entries = json.loads(manifest_text)["files"]
@@ -253,8 +256,8 @@ def run_tests(root, checks, jobs=1):
         command = [sys.executable, "-X", "utf8", str(check_script(root, script)), *args]
         return run_check(name, command, root)
 
-    # Keep the exhaustive menu suite and settings round trips out of the fixture pool.
-    serial = [name for name in checks if name in ("menu-behavior", "settings-bytes")]
+    # Only the exhaustive menu suite builds its own copy of the whole core.
+    serial = [name for name in checks if name == "menu-behavior"]
     with ThreadPoolExecutor(max_workers=jobs) as pool:
         outcomes = list(pool.map(run, (name for name in checks if name not in serial)))
     outcomes.extend(map(run, serial))
@@ -333,7 +336,7 @@ def main():
     if args.ref:
         outcomes = [verify_ref(ref, checks) for ref in args.ref]
         return 0 if all(outcomes) else 1
-    jobs = 3 if args.profile in ("windows-ci", "preflight", "post-build", "quick") else 1
+    jobs = 3 if args.profile in ("windows-ci", "preflight", "post-build", "fixtures", "built", "quick") else 1
     offline_ok = run_tests(ROOT, checks, jobs)
     installed_ok = not args.installed_root or verify_installed(args.installed_root, args.installed_ref)
     return 0 if offline_ok and installed_ok else 1

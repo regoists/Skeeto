@@ -453,6 +453,7 @@
     <Touch Files="$(IntDir)version.stamp" AlwaysCreate="true" />
   </Target>
   <Target Name="GenerateCoreMenu" BeforeTargets="ClCompile"
+          Condition="'$(SKEETO_SOURCES_VERIFIED)' != '1'"
           Inputs="@(MenuSource);$(ToolsDir)\generate_menu_discovery.py;$(MSBuildProjectFullPath)"
           Outputs="$(IntDir)menu.stamp">
     <Exec Command="python &quot;$(ToolsDir)\generate_menu_discovery.py&quot;" />

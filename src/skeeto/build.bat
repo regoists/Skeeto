@@ -41,8 +41,11 @@ if defined SKEETO_GAME_ROOT set "GAME_ROOT=%SKEETO_GAME_ROOT%"
 if not exist "%ROOT%packages\Skeeto\dll" mkdir "%ROOT%packages\Skeeto\dll"
 if not exist "%ROOT%packages\Skeeto\source" mkdir "%ROOT%packages\Skeeto\source"
 
-python "%ROOT%tools\generate_core_sources.py"
-if errorlevel 1 exit /b 1
+rem The CI preflight already checked the tracked project and menu files for this SHA.
+if not "%SKEETO_SOURCES_VERIFIED%"=="1" (
+  python "%ROOT%tools\generate_core_sources.py"
+  if errorlevel 1 exit /b 1
+)
 "%VSINSTALL%\MSBuild\Current\Bin\MSBuild.exe" "%~dp0Skeeto.Native.proj" /nologo /verbosity:minimal
 if errorlevel 1 exit /b 1
 
