@@ -19,7 +19,7 @@ Current Skeeto Maintainers (New Collaborators Welcome)
 Skeeto 当前维护团队成员（欢迎加入）：@regoists(regoists) @深巷里的布偶丶(ragdoll632-maker) @星空玩偶丶夜云(yeyunyyds) @千早ですわ(Ano7ia) @西红柿炒蕃茄吖(whistle003) @Rain_wen(wen285) @Miku哒呦_(WALZX123)
 Skeeto 公开交流群：1134573906
 
-## 未发布 / Unreleased
+## 2.3.8（2027-01-02） ——> 本次更新由 @regoists (regoists)、@NullExir (NullExir)、@西红柿炒蕃茄吖 (whistle003)、@Miku哒呦_ (WALZX123) 和 @Rain_wen (wen285) 共同开发。Developed by @regoists (regoists), @NullExir (NullExir), @西红柿炒蕃茄吖 (whistle003), @Miku哒呦_ (WALZX123) and @Rain_wen (wen285).
 	Skeeto核心：
 新增：
 - 动态准星新增星轨、取景框、莲华、棱镜、回刃、脉冲、霜星和日冕八款对称样式。持枪时随散布收放，可调尺寸。开启第三人称瞄准修正后，切换肩后视角仍会保留所选样式和动效。无需素材包，默认保留原版圆环。 (@regoists)
@@ -74,6 +74,9 @@ Fixed:
 - Fixed original throw callouts playing during preparation with throw callout replacement enabled. A matching Common Infected pack line plays once after you throw a Molotov, pipe bomb or bile jar. Canceling the throw plays no pack line. The original callout is kept if the line or local playback interface is unavailable. (@wen285, @regoists)
 - Startup logs drain in batches and retain event times. Diagnostics now distinguish menu interface, panel lookup and command registration issues, and report queue capacity and contention drops separately. (@WALZX123)
 - Menu logs now write in the background. About Skeeto shows write failures and process limits. Light mode excludes filtered messages from drop counts. Quick Match tracks failures by button across custom menu pages. (@WALZX123, @regoists)
+	本版本贡献者 / Contributors
+开发 / Development — @regoists (regoists), @NullExir (NullExir), @西红柿炒蕃茄吖 (whistle003), @Miku哒呦_ (WALZX123), @Rain_wen (wen285)
+问题反馈与建议 / Bug reports and suggestions — @NeoMika (#32), @dajier005 (#33, #37), @MeowMeowHaqimi (#34)
 
 ## 2.3.7（2026-12-28）
 	Skeeto核心：

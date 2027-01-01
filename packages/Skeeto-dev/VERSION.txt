@@ -1,5 +1,5 @@
-Skeeto 2.3.7
-released=2026-12-28
-semver=2.3.7
+Skeeto 2.3.8
+released=2027-01-02
+semver=2.3.8
 module=steam-bootstrap-transactional-update
-note=Special infected head marker colors and safe-room music menu navigation fix
+note=Dynamic spread crosshairs, minimap enemy markers, HUD fixes and local server menu improvements

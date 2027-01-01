@@ -4,22 +4,22 @@
   "update_protocol": 1,
   "requires_manual_migrate": false,
   "install_layout": 2,
-  "semver": "2.3.7",
+  "semver": "2.3.8",
   "files": [
     {
       "relative": "skeeto.dll",
       "role": "core",
-      "hash": "43b80977ed85e728cc6a01590b91f6da0d6d8d555773061ec26c2675cfc156f5"
+      "hash": "c09d6484f444cd42099137d2fdc2270fe863426393d6921c875c0abd96bafabe"
     },
     {
       "relative": "bin\\wininet.dll",
       "role": "proxy",
-      "hash": "135f5d6f0ac8ad794ee27bc0027787fda17d5150ad0f3d895a30253f2e7c5464"
+      "hash": "b419de74f98c877e6805769217303028ee631287622a7adbe832a62231ff4b49"
     },
     {
       "relative": "VERSION.txt",
       "role": "marker",
-      "hash": "90e6d29b0d1b1813d8233762b3fea82f139764811320991338eb8b115ab2b02f"
+      "hash": "1d268746b77015385662aab4767b407fb9ae7db3c8ef2078d04ef3a3ea7373d9"
     },
     {
       "relative": "SKEETO_WORKSHOP.txt",
@@ -34,7 +34,7 @@
     {
       "relative": "Skeeto Setup.exe",
       "role": "tool",
-      "hash": "9d7311f2ab4a64258b1bae5c4fca1d192879ed1506b9e490a7f9921a1b26af89"
+      "hash": "18b4dc4b719b86045199228de1bc66674a5b59ab15bcfae1fe52f7ed983ed5d2"
     },
     {
       "relative": "Skeeto\\Maintain.ps1",
