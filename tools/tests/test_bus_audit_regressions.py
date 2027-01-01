@@ -280,7 +280,8 @@ void XhairTick();
 PRODUCTION
 int main() {
     g_paintTid=GetCurrentThreadId();
-    ReachAnimRefreshSuppress(); XhairTickAfterReachSample(); assert(samples==1); // Paint
+    ReachAnimRefreshSuppress(); XhairTickAfterReachSample(true); assert(samples==1);
+    XhairTickAfterReachSample(false); assert(samples==1);
     XhairTick(); assert(samples==2); // menu / command callers still refresh
 }
 '''
@@ -366,11 +367,10 @@ def main():
     load_head = load[load.index("\tchar path[MAX_PATH]{};"):load.index("\tHitFeedbackSettingsLoadBegin();")]
     partial = load[load.index("\tsettings.Close();"):load.index("\tif (OverlayHudSettingsLoadEnd())")]
     rewrite = load[load.index("\tif (!settings.ReadFailed()"):load.index("\tif (g_chapStatsSettings.enabled")]
-    wrapper = block(xhair, r"^void XhairTickAfterReachSample\(\) \{")
-    tick = xhair[xhair.index("void XhairTick() {"):]
+    tick = xhair[xhair.index("enum class XhairFrame"):]
     tick = tick[:tick.index("\tconst bool reachHidesXhair")] + "}\n"
     paint = bus[bus.index("\tFeedbackCatalogPump();\n\tReachAnimRefreshSuppress();"):]
-    assert "\n\tXhairTickAfterReachSample();" in paint[:500] and "\n\tXhairTick();" not in paint[:500]
+    assert "\n\tXhairTickAfterReachSample((mode & kPaintInGamePanels) != 0);" in paint[:500] and "\n\tXhairTick();" not in paint[:500]
     assert "if ((tick % 200) == 0 && DebugLogWanted()) {" in bus
     with tempfile.TemporaryDirectory(prefix="skeeto-bus-audit-") as temp:
         work = Path(temp)
@@ -383,7 +383,7 @@ def main():
             "LOAD_PARTIAL", partial + rewrite),
             [locate("skeeto_settings_file_save.cpp")])
         run(work, "xhair", XHAIR.replace(
-            "PRODUCTION", "static bool s_reachSampledForTick=false;\n" + wrapper + "\n" + tick))
+            "PRODUCTION", tick))
     print("PASS background handoff, server hook ownership, settings preservation, single reach sample")
 
 

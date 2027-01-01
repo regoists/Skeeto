@@ -868,6 +868,9 @@ xhair_ring
 xhair_ring_alpha
 xhair_ring_color
 xhair_ring_mode
+xhair_ring_motion
+xhair_ring_scale
+xhair_ring_style
 xhair_style
 xhair_tex
 xhair_tex_full

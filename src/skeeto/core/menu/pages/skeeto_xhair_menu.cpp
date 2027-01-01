@@ -119,13 +119,26 @@ static void MenuAdjustRingCrosshair(int dir) {
 		g_xhairSettings.ringAlpha = next;
 		break;
 	}
+	case RingCrosshairMenuAction::CycleStyle:
+		g_xhairSettings.ringStyle = CycleWrapDir(g_xhairSettings.ringStyle, 0, kXhairRingStyleCount - 1, step);
+		break;
+	case RingCrosshairMenuAction::AdjustScale: {
+		const int next = ClampAdd(g_xhairSettings.ringScale, step * 10, kXhairRingScaleMin, kXhairRingScaleMax);
+		if (next == g_xhairSettings.ringScale) return;
+		g_xhairSettings.ringScale = next;
+		break;
+	}
+	case RingCrosshairMenuAction::CycleMotion:
+		g_xhairSettings.ringMotion = CycleWrapDir(g_xhairSettings.ringMotion, 0, kXhairRingMotionCount - 1, step);
+		break;
 	default:
 		return;
 	}
-	XhairEngineInvalidate();
+	const bool artOnly = item->action == RingCrosshairMenuAction::AdjustScale || item->action == RingCrosshairMenuAction::CycleMotion;
+	if (!artOnly) XhairEngineInvalidate();
 	ClampXhair();
 	SaveSettings();
-	XhairTick();
+	if (!artOnly) XhairTick();
 	EngClientCmd("play buttons/button14");
 }
 
@@ -285,9 +298,7 @@ bool XhairMenuKey(int digit) {
 	}
 	const RingCrosshairMenuItem* item = MenuRowAt(kRingCrosshairMenuItems, g_menuSub, digit);
 	if (!item) return false;
-	if (item->action == RingCrosshairMenuAction::CycleColor
-		|| item->action == RingCrosshairMenuAction::CycleMode
-		|| item->action == RingCrosshairMenuAction::CycleAlpha) {
+	if (RingCrosshairAdjustable(item->action)) {
 		return MenuSelectChoice(digit);
 	}
 	switch (item->action) {

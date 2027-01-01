@@ -602,7 +602,8 @@ assert [row[2].split("::")[-1] for row in cf_rows] == [
 ]
 ring_rows = array_rows(source("skeeto_xhair_menu.h"), "kRingCrosshairMenuItems")
 assert [row[0].split("::")[-1] for row in ring_rows] == [
-    "Toggle", "OpenCf", "CycleColor", "CycleMode", "CycleAlpha", "ToggleGunDebugSpread"
+    "Toggle", "OpenCf", "CycleColor", "CycleMode", "CycleAlpha", "ToggleGunDebugSpread",
+    "CycleStyle", "AdjustScale", "CycleMotion",
 ]
 texture_rows = array_rows(XHAIR_HEADER, "kTextureCrosshairMenuItems")
 assert [row[2].split("::")[-1] for row in texture_rows] == [

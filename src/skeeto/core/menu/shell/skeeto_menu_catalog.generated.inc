@@ -1060,6 +1060,9 @@ static constexpr skmenufind::Entry kMenuDiscoveryEntries[] = {
     {L"范围", L"Range", L"动态准星", L"Dynamic crosshair", L"准星设置 > 动态准星", L"Crosshairs > Dynamic crosshair", L"", {19, 0, 4}, false, false}, // Text_eed6ce6f
     {L"透明度", L"Opacity", L"动态准星", L"Dynamic crosshair", L"准星设置 > 动态准星", L"Crosshairs > Dynamic crosshair", L"", {19, 0, 5}, false, false}, // Text_5931784e
     {L"枪械散布调试", L"Weapon spread debug", L"动态准星", L"Dynamic crosshair", L"准星设置 > 动态准星", L"Crosshairs > Dynamic crosshair", L"", {19, 0, 6}, false, false}, // Text_6bcb8876
+    {L"动态准星样式", L"Dynamic crosshair style", L"动态准星", L"Dynamic crosshair", L"准星设置 > 动态准星", L"Crosshairs > Dynamic crosshair", L"crosshair", {19, 0, 7}, false, false}, // XhairRingStyle
+    {L"样式尺寸", L"Style size", L"动态准星", L"Dynamic crosshair", L"准星设置 > 动态准星", L"Crosshairs > Dynamic crosshair", L"", {19, 0, 8}, false, false}, // XhairRingScale
+    {L"动效", L"Motion", L"动态准星", L"Dynamic crosshair", L"准星设置 > 动态准星", L"Crosshairs > Dynamic crosshair", L"", {19, 0, 9}, false, false}, // XhairRingMotion
     {L"CF 动态准星", L"CF Dynamic Crosshair", L"CF 动态准星", L"CF Dynamic Crosshair", L"准星设置 > 动态准星 > CF 动态准星", L"Crosshairs > Dynamic crosshair > CF Dynamic Crosshair", L"crosshair", {158, 0, 1}, false, false}, // CfXhairToggle
     {L"CF 原版命中贴图", L"Stock CF Hit Texture", L"CF 动态准星", L"CF Dynamic Crosshair", L"准星设置 > 动态准星 > CF 动态准星", L"Crosshairs > Dynamic crosshair > CF Dynamic Crosshair", L"", {158, 0, 2}, false, false}, // CfXhairHitArt
     {L"准星样式", L"Crosshair Style", L"CF 动态准星", L"CF Dynamic Crosshair", L"准星设置 > 动态准星 > CF 动态准星", L"Crosshairs > Dynamic crosshair > CF Dynamic Crosshair", L"crosshair", {158, 0, 3}, false, false}, // CfXhairStyle

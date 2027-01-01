@@ -6,6 +6,10 @@ namespace Gdiplus { class Graphics; }
 
 constexpr int kXhairStyleCount = 20;
 constexpr int kXhairTpStyleCount = 4;
+constexpr int kXhairRingStyleCount = 5;
+constexpr int kXhairRingMotionCount = 3;
+constexpr int kXhairRingScaleMin = 70;
+constexpr int kXhairRingScaleMax = 160;
 
 struct XhairTune { int color, size, length, gap, thick, dot, outline, alpha; };
 struct XhairTpTune { int length, gap, thick, dot; };
@@ -19,6 +23,9 @@ struct XhairSettings {
 	int ringColor = 1;
 	int ringMode = 2;
 	int ringAlpha = 70;
+	int ringStyle = 0;
+	int ringScale = 100;
+	int ringMotion = 1;
 	bool textureEnabled = false;
 	bool textureFullscreen = false;
 	int textureSize = 80;

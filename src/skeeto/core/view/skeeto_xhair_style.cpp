@@ -101,8 +101,8 @@ void TexXhairApplyCurrentOrDefault(int defaultSize) {
 }
 
 const wchar_t* XhairRingModeName() {
-	if (g_xhairSettings.ringMode == 0) return UiText(UiId::Text_76bd9035, L"瞄准误差+散布（偏大）");
-	return UiText(UiId::Text_109694c3, L"严格贴合散布");
+	if (g_xhairSettings.ringMode == 0) return UiText(UiId::Text_76bd9035, L"瞄准误差 + 弹丸散布");
+	return UiText(UiId::Text_109694c3, L"紧凑（约 40%）");
 }
 
 int XhairRingAlphaEngine() {
@@ -623,6 +623,9 @@ static const SkeetoSettingsField kXhairFields[] = {
 	SkeetoField("xhair_ring_color", g_xhairSettings.ringColor),
 	SkeetoField("xhair_ring_mode", g_xhairSettings.ringMode),
 	SkeetoField("xhair_ring_alpha", g_xhairSettings.ringAlpha),
+	SkeetoField("xhair_ring_style", g_xhairSettings.ringStyle).Reject(0, kXhairRingStyleCount - 1),
+	SkeetoField("xhair_ring_scale", g_xhairSettings.ringScale).Clamp(kXhairRingScaleMin, kXhairRingScaleMax),
+	SkeetoField("xhair_ring_motion", g_xhairSettings.ringMotion).Reject(0, kXhairRingMotionCount - 1),
 	SkeetoField("xhair_thirdperson_fix", g_xhairSettings.thirdPersonEnabled),
 	SkeetoField("xhair_tp_style", g_xhairSettings.thirdPersonStyle),
 	SkeetoField("xhair_tp_color", g_xhairSettings.thirdPersonColor),

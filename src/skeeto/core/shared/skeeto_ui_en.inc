@@ -320,8 +320,8 @@ SKEETO_UI(Text_0fdbe35f, L"    Top to bottom: throwable, medkit/defibrillator, p
 SKEETO_UI(Text_1039ff3e, L"    Flashes green once when taking pain pills or adrenaline.")
 // L"玩家2"
 SKEETO_UI(Text_10676922, L"Player2")
-// L"严格贴合散布"
-SKEETO_UI(Text_109694c3, L"Exact Spread")
+// L"紧凑（约 40%）"
+SKEETO_UI(Text_109694c3, L"Compact (~40%)")
 // L"[1] 启用过关自动执行 %s"
 SKEETO_UI(Text_10b4b817, L"[1] Auto-run after chapter changes %s")
 // L"[4] 字号 +2（循环）"
@@ -462,8 +462,6 @@ SKEETO_UI(Text_20ebe881, L"Teammate black-and-white indicator")
 SKEETO_UI(Text_2122c59c, L"[6] Prevent decal creation %s")
 // Memory HUD / independent datacache cleanup.
 SKEETO_UI(Text_21274482, L"    Game cache usage, remaining virtual address space and current client entity count")
-// L"    内置引擎层，用来判断散布"
-SKEETO_UI(Text_21329731, L"    Drawn by the engine to indicate weapon spread.")
 // L"因为无法照搬原有逻辑，skt从结果反推客户端实现，效果上可能无法完全还原。"
 SKEETO_UI(Text_2171be0a, L"The original logic cannot be copied directly; SKT recreates the effects client-side, so results may differ.")
 // L"    队友进入黑白时，屏幕左侧提示约 5 秒。默认关。"
@@ -1126,8 +1124,8 @@ SKEETO_UI(HudSteamAvatarsDesc, L"    Configure Skeeto's custom HUDs and the game
 SKEETO_UI(HudSteamAvatarsCustom, L"[1] Prefer Steam Avatars in Skeeto HUDs %s")
 SKEETO_UI(HudSteamAvatarsStock, L"[2] Prefer Steam Avatars in Stock Survivor Health Panels %s")
 SKEETO_UI(HudSteamAvatarsFallback, L"    Bots and players with pending avatars still use character portraits.")
-// L"瞄准误差+散布（偏大）"
-SKEETO_UI(Text_76bd9035, L"Aim Error + Spread (Larger)")
+// L"瞄准误差 + 弹丸散布"
+SKEETO_UI(Text_76bd9035, L"Aim error + pellet spread")
 // L"R砖"
 SKEETO_UI(Text_76dbb07c, L"R Rock")
 // L"刺骨寒溪"
@@ -1818,8 +1816,8 @@ SKEETO_UI(Text_cd5441a1, L"Network stats HUD")
 SKEETO_UI(Text_cd705db6, L"Spotlight night vision")
 // L"    换弹时按武器类型延迟播放弹匣落地声（需 weapons/spent_mags/* 素材；对应工坊 Clank!）"
 SKEETO_UI(Text_cdf4601a, L"    Plays delayed magazine impacts by weapon type on reload (requires weapons/spent_mags/* assets; Workshop: Clank!).")
-// L"    引擎散布圈"
-SKEETO_UI(Text_ce05d245, L"    Engine-drawn spread circle")
+// L"    原版圆环与自定义散布准星"
+SKEETO_UI(Text_ce05d245, L"    Classic ring and custom spread indicators")
 // L"    开启此项才关闭原版默认显示的第一人称枪械曳光；关闭选项时恢复原值。"
 SKEETO_UI(Text_ce0ce477, L"    Disables vanilla first-person weapon tracers when enabled; restores the original value when disabled.")
 // L"参与战役"
@@ -2097,8 +2095,6 @@ SKEETO_UI(Text_e740f374, L"[1] Show recovery ring %s")
 SKEETO_UI(Text_e7605f38, L"Pain pills  Used / Shared")
 // L"[5] 过关前撤销旧预设写入 %s"
 SKEETO_UI(Text_e7f0cc90, L"[5] Restore old preset values before chapter changes %s")
-// L"    建议把原版十字线透明度调到 0（控制台 cl_crosshair_alpha 0）"
-SKEETO_UI(Text_e866349b, L"    Set vanilla crosshair opacity to 0 (console: cl_crosshair_alpha 0).")
 // L"[2] Nextbot刷新率 【0.1】"
 SKEETO_UI(Text_e8698489, L"[2] NextBot update interval [0.1]")
 // L"—— 1. 粒子平台 ——"
@@ -2338,7 +2334,20 @@ SKEETO_UI(TextShotgunReloadPumpHint, L"    pumpshotgun / shotgun_chrome")
 SKEETO_UI(TextShotgunReloadAuto, L"[2] Auto reload for auto shotguns %s")
 SKEETO_UI(TextShotgunReloadAutoHint, L"    autoshotgun / shotgun_spas")
 SKEETO_UI(TextXhairTpHint, L"    Press 5 for its sub-page: switch, style, colour and size; independent of the dynamic crosshair above")
-SKEETO_UI(TextXhairTpPageHint, L"    Third person uses a lightweight ray-traced aim marker; first person keeps the spread ring; independent of the dynamic crosshair")
+SKEETO_UI(TextXhairTpPageHint, L"    A static marker tracks your aim in third person. First person keeps your usual crosshair.")
+SKEETO_UI(XhairRingClassic, L"Classic ring")
+SKEETO_UI(XhairRingOrbit, L"Orbit")
+SKEETO_UI(XhairRingViewfinder, L"Viewfinder")
+SKEETO_UI(XhairRingLotus, L"Lotus")
+SKEETO_UI(XhairRingPrism, L"Prism")
+SKEETO_UI(XhairRingStyle, L"[7] Dynamic crosshair style [%s]")
+SKEETO_UI(XhairRingScale, L"[8] Style size [%d%%]")
+SKEETO_UI(XhairRingMotion, L"[9] Motion [%s]")
+SKEETO_UI(XhairRingSpreadOnly, L"Spread only")
+SKEETO_UI(XhairRingAdaptive, L"Adaptive")
+SKEETO_UI(XhairRingContinuous, L"Continuous")
+SKEETO_UI(XhairRingStyleHint, L"    For guns in first person. The classic ring returns if spread data is unavailable.")
+SKEETO_UI(XhairRingMotionHint, L"    Size and motion affect custom styles only. Rotating accents leave the spread radius unchanged.")
 SKEETO_UI(TextXhairTpPage, L"Third-person crosshair  v%s")
 SKEETO_UI(TextXhairTpToggle, L"[1] Third-person crosshair %s")
 SKEETO_UI(TextXhairTpStyleSub, L"[2] Style [%s]")

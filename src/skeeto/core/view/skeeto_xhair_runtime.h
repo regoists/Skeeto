@@ -4,7 +4,8 @@
 
 void XhairTick();
 // Paint already ran ReachAnimRefreshSuppress this frame; do not sample it again.
-void XhairTickAfterReachSample();
+void XhairTickAfterReachSample(bool gamePanels);
+void XhairPaintSpread();
 void XhairHideNow();
 void XhairNotifyChanged();
 void XhairShutdown();

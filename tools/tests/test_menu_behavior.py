@@ -195,6 +195,7 @@ def menu_choice_violations(run: Run, classic: Run) -> list[str]:
         "OverlayFireGate": "fire_gate_overlay_size fire_gate_overlay_side",
         "OverlayReload": "reload_ring_overlay_size reload_ring_overlay_color",
         "ParryFlash": "script_parry_flash_tenths",
+        "RingCrosshair": "xhair_ring_style xhair_ring_scale xhair_ring_motion",
         "RoundTimer": "timer_texture",
         "RouteProgressHud": "route_progress_mode",
         "SafeMusic": "safe_music_random safe_music_volume_step",

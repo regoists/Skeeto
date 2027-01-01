@@ -1,4 +1,5 @@
 #include "view/skeeto_xhair_runtime.h"
+#include "view/skeeto_spread_sight.h"
 #include "shared/skeeto_animation_clock.h"
 #include "view/skeeto_xhair_runtime_state.h"
 #include "bus/skeeto_proxy_bridge.h"
@@ -628,24 +629,33 @@ void ReachAnimRefreshSuppress() {
 	}
 }
 
-static bool s_reachSampledForTick = false; // Paint thread only.
+static bool s_spreadPrepared = false;
 
-void XhairTickAfterReachSample() {
-	s_reachSampledForTick = true;
-	XhairTick();
+void XhairPaintSpread() {
+	if (s_spreadPrepared) SpreadSightDraw();
+}
+
+enum class XhairFrame { Input, Ui, World };
+static void XhairUpdate(XhairFrame frame);
+
+void XhairTickAfterReachSample(bool gamePanels) {
+	XhairUpdate(gamePanels ? XhairFrame::World : XhairFrame::Ui);
 }
 
 void XhairTick() {
+	XhairUpdate(XhairFrame::Input);
+}
+
+static void XhairUpdate(XhairFrame frame) {
 	if (!g_run.load(std::memory_order_relaxed)) return;
 	// fable5/1.4.6: XhairTick may ClientCmd/cvar — Paint thread only after hook is up.
 	if (g_paintTid && GetCurrentThreadId() != g_paintTid)
 		return;
-	const bool reachSampled = s_reachSampledForTick;
-	s_reachSampledForTick = false;
 	if (g_xhairBoundaryReset.load(std::memory_order_acquire))
 		OverlayUiPostSync();
-	if (!reachSampled) ReachAnimRefreshSuppress();
+	if (frame == XhairFrame::Input) ReachAnimRefreshSuppress();
 	const bool reachHidesXhair = SkeetoXhairSuppressed();
+	if (frame == XhairFrame::World) s_spreadPrepared = false;
 	// Suite reticle stays on from its own switch. Other Skeeto crosshairs keep
 	// their own Wanted paths and must not demote or be demoted by the suite.
 	const bool explicitStyle = g_xhairSettings.enabled || g_xhairSettings.ringEnabled || g_xhairSettings.textureEnabled;
@@ -780,7 +790,12 @@ void XhairTick() {
 			OverlayUiPostSync();
 		}
 	}
-	XhairSyncEngineHud(wantRing, wantCustom, wantSuite);
+	// Input and UI-only calls can be interleaved with world frames. Keep the
+	// engine switch stable without sampling a weapon or uploading art on them.
+	const bool shaped = wantRing && g_xhairSettings.ringStyle != 0 && centerVisible && !tpsCenter;
+	if (frame == XhairFrame::World && shaped && !IdleSwapDeferEntityHud(false))
+		s_spreadPrepared = SpreadSightPrepare();
+	XhairSyncEngineHud(wantRing && !(shaped && s_spreadPrepared), wantCustom, wantSuite);
 }
 
 void XhairShutdown() {

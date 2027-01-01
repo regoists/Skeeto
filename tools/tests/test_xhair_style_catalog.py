@@ -69,6 +69,7 @@ static void CheckSettings() {
     const auto& s = g_xhairSettings;
     assert(!s.enabled && s.ringEnabled && s.hideAll && s.hideOnReach && g_optGunDebugSpread);
     assert(s.ringMode == 2 && s.ringAlpha == 100);
+    assert(s.ringStyle == 4 && s.ringScale == 160 && s.ringMotion == 2);
     assert(s.thirdPersonEnabled && s.thirdPersonStyle == 3 && s.thirdPersonSize == 60);
     assert(s.textureEnabled && s.textureFullscreen && s.textureSize == 145);
     assert(!strcmp(s.textureMaterial, "scope/test"));
@@ -385,12 +386,22 @@ static void CheckTextureCatalog() {
 int main() {
     LoadText("");
     assert(!g_xhairSettings.enabled && g_xhairSettings.style == 1 && XhairT().dot == 3);
+    assert(g_xhairSettings.ringStyle == 0 && g_xhairSettings.ringScale == 100);
+    assert(g_xhairSettings.ringMotion == 1);
+    LoadText("xhair_ring_style=99\nxhair_ring_scale=1\nxhair_ring_motion=-1\n");
+    assert(g_xhairSettings.ringStyle == 0 && g_xhairSettings.ringScale == 70);
+    assert(g_xhairSettings.ringMotion == 1);
+    LoadText("xhair_ring_motion=3\n");
+    assert(g_xhairSettings.ringMotion == 1);
+    LoadText("xhair_ring_motion=0\n");
+    assert(g_xhairSettings.ringMotion == 0);
     LoadText("xhair_length=16\nxhair_dot=11\nxhair_style=2\n"
              "xhair_tex_mat=vgui/gfx/vgui/crosshair\nxhair_tex_full=1\n");
     assert(XhairT().length == 16 && XhairT().dot == 4);
     assert(!g_xhairSettings.textureMaterial[0] && !g_xhairSettings.textureFullscreen);
 
     LoadText("xhair=1\nxhair=0\nXHAIR=1\nxhair_ring=1\nxhair_ring_mode=1\nxhair_ring_alpha=999\n"
+             "xhair_ring_style=4\nxhair_ring_scale=999\nxhair_ring_motion=2\n"
              "xhair_hide_all=1\nxhair_hide_on_reach=1\nxhair_gun_debug_spread=1\n"
              "xhair_thirdperson_fix=1\nxhair_tp_style=999\nxhair_tp_size=1\n"
              "xhair_style=19\nxhair_length=3\nxhair_p20=1,100,8,4,2,0,1,100\n"
@@ -435,7 +446,242 @@ int main() {
 '''
 
 
+SPREAD_ART = r'''
+#include <Windows.h>
+#include <gdiplus.h>
+#include <cassert>
+#include <cmath>
+#include <set>
+#include <tuple>
+#include "view/skeeto_spread_art.h"
+#include "view/skeeto_xhair_style.h"
+using namespace spread_art;
+
+using Mask = std::set<std::pair<int,int>>;
+constexpr int columns = Side / Tile;
+static Mask tiles[columns * columns];
+
+static void CheckAtlas(int style, COLORREF color) {
+    static unsigned char rgba[Side * Side * 4];
+    assert(Bake(rgba, color, style));
+    for (auto& tile : tiles) tile.clear();
+    bool dyed = false;
+    for (int y = 0; y < Side; ++y) for (int x = 0; x < Side; ++x) {
+        auto* p = rgba + 4 * (y * Side + x);
+        if (!p[3]) continue;
+        const int u = x % Tile, v = y % Tile;
+        assert(u && v && u < Tile - 1 && v < Tile - 1); // transparent gutter for filtering
+        tiles[y / Tile * columns + x / Tile].emplace(u, v);
+        if (p[3] == 255 && p[0] == GetRValue(color) && p[1] == GetGValue(color)
+                && p[2] == GetBValue(color)) dyed = true;
+    }
+    assert(dyed); // the texture upload expects RGBA, not GDI+ BGRA
+}
+
+using Parts = std::multiset<std::tuple<int,float,float,bool,bool>>;
+static Parts CheckLayout(const Layout& pose, int radius) {
+    assert(pose.count > 0 && pose.count <= _countof(pose.pieces) && pose.half > 0);
+    Parts parts;
+    int onRim = 0;
+    for (int i = 0; i < pose.count; ++i) {
+        const auto& p = pose.pieces[i];
+        assert(p.tile >= 0 && p.tile < _countof(tiles) && !tiles[p.tile].empty());
+        const double distance = std::hypot(p.dx, p.dy);
+        assert(distance <= radius + 2 * pose.half);
+        if (p.tile && std::abs(distance - radius) <= 1.001) ++onRim;
+        parts.emplace(p.tile, p.dx, p.dy, p.mirror, p.flip);
+    }
+    // At very small spreads, the tips leave room for the aiming dot.
+    if (radius >= 48) assert(onRim >= 4);
+    return parts;
+}
+
+// Compare composed silhouettes, independent of atlas indices, palette and draw order.
+static Mask Silhouette(const Layout& pose) {
+    Mask shape;
+    for (int i = 0; i < pose.count; ++i) {
+        const auto& p = pose.pieces[i];
+        for (auto [u,v] : tiles[p.tile]) {
+            // Pixel centers, in units of 1/Tile screen pixel.
+            const int x = (2*u + 1 - Tile) * (p.mirror ? -1 : 1);
+            const int y = (2*v + 1 - Tile) * (p.flip ? -1 : 1);
+            shape.emplace(std::lround(p.dx * Tile) + x * pose.half,
+                          std::lround(p.dy * Tile) + y * pose.half);
+        }
+    }
+    return shape;
+}
+
+static void CheckMotion() {
+    Motion reactive{};
+    const float rest = reactive.update(1,1,0,1080,1000);
+    const float first = reactive.update(1,1,48,1080,1016);
+    assert(reactive.update(1,1,48,1080,1016) == first); // second Paint, same instant
+    float peak = first;
+    for (unsigned t=1032; t<=1200; t+=16)
+        peak = reactive.update(1,1,48,1080,t);
+    assert(peak>first && first>rest);
+    for (unsigned t=1208; t<=5000; t+=16)
+        reactive.update(1,1,48,1080,t);
+    assert(reactive.turn==0.f); // a wide stationary weapon also settles square
+    assert(reactive.update(1,0,48,1080,5016) == 0.f);
+
+    // Equal wall time at two frame rates, with different spreads.
+    Motion fast{}, slow{};
+    for (unsigned t=2000; t<=2400; t+=8) fast.update(2,2,12,1080,t);
+    for (unsigned t=2000; t<=2400; t+=16) slow.update(2,2,48,1080,t);
+    assert(fast.turn > 0.f && std::abs(fast.turn-slow.turn) < .0001f);
+    assert(fast.update(3,2,12,1080,2416) == 0.f);
+    assert(slow.update(2,2,48,1080,3000) == 0.f); // returning after a long absence
+}
+
+int main() {
+    CheckMotion();
+    Gdiplus::GdiplusStartupInput input;
+    ULONG_PTR token = 0;
+    assert(Gdiplus::GdiplusStartup(&token, &input, nullptr) == Gdiplus::Ok);
+    for (int invalid : {-1, 0, kXhairRingStyleCount})
+        assert(!Arrange(invalid, 12, 1080, 100, true, 0.f).count);
+    std::set<Mask> shapes;
+    for (int style = 1; style < kXhairRingStyleCount; ++style) {
+        CheckAtlas(style, RGB(245, 83, 31));
+        CheckAtlas(style, RGB(17, 164, 239));
+        for (int height : {480, 900, 1080, 1440, 2160, 4320}) {
+            for (int radius : {0, 2, 13, 48, 512}) {
+                int previous = 0;
+                for (int scale : {kXhairRingScaleMin, 100, kXhairRingScaleMax}) {
+                    const auto open = Arrange(style, radius, height, scale, false, 0.f);
+                    const auto dot = Arrange(style, radius, height, scale, true, 0.f);
+                    assert(open.half > previous && open.half == dot.half);
+                    previous = open.half;
+                    auto marked = CheckLayout(dot, radius);
+                    for (const auto& part : CheckLayout(open, radius)) {
+                        auto match = marked.find(part);
+                        assert(match != marked.end());
+                        marked.erase(match);
+                    }
+                    assert(marked.size() == 1);
+                    const auto& [tile,x,y,mirror,flip] = *marked.begin();
+                    assert(!tile && !x && !y);
+                }
+            }
+        }
+        const auto shape = Silhouette(Arrange(style, 48, 1080, 100, false, 0.f));
+        assert(shape != Silhouette(Arrange(style, 2, 1080, 100, false, 0.f)));
+        assert(shapes.insert(shape).second);
+        for (float turn : {0.f, .17f, .5f, .79f}) {
+            const auto pose = Arrange(style, 48, 1080, 100, false, turn);
+            CheckLayout(pose, 48);
+            const auto rotated = Silhouette(pose);
+            for (auto [x,y] : rotated) assert(rotated.count({-y,x}));
+            if (turn == .17f) assert(rotated != shape);
+        }
+    }
+    Gdiplus::GdiplusShutdown(token);
+}
+'''
+
+
+SPREAD_PAINT = r'''
+#include <Windows.h>
+#include <gdiplus.h>
+#include <cassert>
+#include <cmath>
+#include "view/skeeto_spread_sight.cpp"
+
+XhairSettings g_xhairSettings{};
+bool g_optPauseSampling=false, g_freeCamFlying=false;
+static bool cf=false, valid=false, suite=false, drawOk=true;
+static int reads=0, uploads=0, draws=0, dots=0, epoch=1, rim=0;
+void* g_surf=&uploads;
+bool CfXhairWanted(){ return cf; }
+bool XhairSuiteActive(){ return suite; }
+int XhairRingAlphaEngine(){ return 179; }
+bool spread_sight::ReadLocalGun(Sample& s){
+    ++reads; s={1.f, 2.f, 90.f}; return valid;
+}
+void XhairGdiplusInit(){}
+XhairGdiBorrow::XhairGdiBorrow():live(true){}
+XhairGdiBorrow::~XhairGdiBorrow(){}
+bool MenuEnsureSurf(){ return true; }
+bool SurfGetScreenSize(int* w,int* h){ *w=1921; *h=1081; return true; }
+int SurfUiFontEpoch(){ return epoch; }
+struct Factory { int create(bool procedural){ assert(procedural); return 55; } };
+SurfRgbaTextureFactory SurfFindRgbaTextureFactory(){
+    static Factory factory;
+    auto method=&Factory::create;
+    SurfRgbaTextureFactory f{};
+    static_assert(sizeof(method)==sizeof(f.create));
+    memcpy(&f.create,&method,sizeof(method)); f.surface=&factory; return f;
+}
+void SurfSetTextureRGBA(int id,const unsigned char*,int w,int h,int filter){
+    assert(id==55 && w==Side && h==Side && filter==1); ++uploads;
+}
+bool SurfTryTextureSize(int,int* w,int* h){ *w=*h=Side; return true; }
+void SurfColor(int r,int g,int b,int a){ assert(r==255 && g==255 && b==255 && a==179); }
+bool SurfDrawTexturedUv(int x,int y,int right,int bottom,int id,float,float,float,float){
+    assert(id==55 && right>x && bottom>y);
+    ++draws;
+    const double r=std::hypot((x+right)/2.-960,(y+bottom)/2.-540);
+    if (r==0) ++dots;
+    // 1921 px, 3 degrees, 90 degree FOV, with a pixel for screen rounding.
+    if (std::abs(r-(g_xhairSettings.ringMode==0 ? 64 : 25))<=2.) ++rim;
+    return drawOk;
+}
+int main(){
+    Gdiplus::GdiplusStartupInput input;
+    ULONG_PTR token=0;
+    assert(Gdiplus::GdiplusStartup(&token,&input,nullptr)==Gdiplus::Ok);
+    auto& s=g_xhairSettings; s.ringStyle=1;
+    for (bool* flag : {&cf,&g_optPauseSampling,&g_freeCamFlying}) {
+        *flag=true; assert(!SpreadSightPrepare()); *flag=false;
+    }
+    assert(!reads && !SpreadSightPrepare() && reads==1 && !uploads);
+    valid=true;
+    for (int mode : {0,2}) {
+        s.ringMode=mode;
+        for (int scale : {70,160}) {
+            s.ringScale=scale;
+            for (int motion : {0,1,2}) {
+                s.ringMotion=motion;
+                assert(SpreadSightPrepare());
+                draws=dots=rim=0; SpreadSightDraw();
+                assert(dots==1 && rim>=4 && draws<=13 && uploads==1);
+            }
+        }
+    }
+    for (bool* other : {&s.enabled,&s.textureEnabled,&suite}) {
+        *other=true; dots=0; SpreadSightDraw(); assert(!dots); *other=false;
+    }
+    s.ringStyle=2; assert(SpreadSightPrepare() && uploads==2);
+    s.ringColor=2; assert(SpreadSightPrepare() && uploads==3);
+    drawOk=false; draws=0; SpreadSightDraw(); assert(draws==1);
+    assert(!SpreadSightPrepare() && uploads==3);
+    ++epoch; drawOk=true; assert(SpreadSightPrepare() && uploads==4);
+    Gdiplus::GdiplusShutdown(token);
+}
+'''
+
+
 class XhairStyleCatalogChecks(unittest.TestCase):
+    def test_spread_surface(self):
+        with tempfile.TemporaryDirectory(prefix="skeeto-spread-paint-") as temp:
+            work = Path(temp)
+            cpp = write_cpp(work / "paint.cpp", SPREAD_PAINT)
+            exe = work / "paint.exe"
+            compile_cpp([cpp, locate("skeeto_spread_art.cpp")], exe, flags=CPP17,
+                        includes=[CORE], libs=["gdiplus.lib"])
+            check_fixture(exe, timeout=10)
+
+    def test_spread_atlas_and_layout(self):
+        with tempfile.TemporaryDirectory(prefix="skeeto-spread-art-") as temp:
+            work = Path(temp)
+            cpp = write_cpp(work / "spread.cpp", SPREAD_ART)
+            exe = work / "spread.exe"
+            compile_cpp([cpp, locate("skeeto_spread_art.cpp")], exe, flags=CPP17,
+                        includes=[CORE], libs=["gdiplus.lib"])
+            check_fixture(exe, timeout=10)
+
     def test_x_variants_are_appended_with_factory_tunes_and_draw_cases(self):
         source = STYLE.read_text(encoding="utf-8-sig")
         count_match = re.search(r"kXhairStyleCount\s*=\s*(\d+)", STYLE.with_suffix(".h").read_text())

@@ -43,14 +43,32 @@ static const StaticCrosshairMenuItem* StaticCrosshairMenuItemAt(int subpage, int
 	return MenuRowAt(kStaticCrosshairMenuItems, subpage, digit);
 }
 enum class RingCrosshairMenuAction : unsigned char {
-	Toggle, CycleColor, CycleMode, CycleAlpha, ToggleGunDebugSpread, OpenCf,
+	Toggle, CycleColor, CycleMode, CycleAlpha, ToggleGunDebugSpread, OpenCf, CycleStyle, AdjustScale, CycleMotion,
 };
 struct RingCrosshairMenuItem { RingCrosshairMenuAction action; };
 static constexpr RingCrosshairMenuItem kRingCrosshairMenuItems[] = {
 	{RingCrosshairMenuAction::Toggle}, {RingCrosshairMenuAction::OpenCf},
 	{RingCrosshairMenuAction::CycleColor}, {RingCrosshairMenuAction::CycleMode},
 	{RingCrosshairMenuAction::CycleAlpha}, {RingCrosshairMenuAction::ToggleGunDebugSpread},
+	{RingCrosshairMenuAction::CycleStyle}, {RingCrosshairMenuAction::AdjustScale}, {RingCrosshairMenuAction::CycleMotion},
 };
+static constexpr bool RingCrosshairAdjustable(RingCrosshairMenuAction action) {
+	return action == RingCrosshairMenuAction::CycleColor || action == RingCrosshairMenuAction::CycleMode
+		|| action == RingCrosshairMenuAction::CycleAlpha || action == RingCrosshairMenuAction::CycleStyle
+		|| action == RingCrosshairMenuAction::AdjustScale || action == RingCrosshairMenuAction::CycleMotion;
+}
+static constexpr UiTextList<kXhairRingStyleCount> kXhairRingStyleNames = {{
+	{UiId::XhairRingClassic, L"原版圆环"},
+	{UiId::XhairRingOrbit, L"星轨"},
+	{UiId::XhairRingViewfinder, L"取景框"},
+	{UiId::XhairRingLotus, L"莲华"},
+	{UiId::XhairRingPrism, L"棱镜"}
+}};
+static constexpr UiTextList<kXhairRingMotionCount> kXhairRingMotionNames = {{
+	{UiId::XhairRingSpreadOnly, L"仅收放"},
+	{UiId::XhairRingAdaptive, L"随散布旋转"},
+	{UiId::XhairRingContinuous, L"持续旋转"}
+}};
 enum class TextureCrosshairMenuAction : unsigned char { Toggle, CycleGroup, CycleMaterial, CycleSize, ToggleFullScreen };
 struct TextureCrosshairMenuItem { UiId id; const wchar_t* text; TextureCrosshairMenuAction action; };
 static constexpr TextureCrosshairMenuItem kTextureCrosshairMenuItems[] = {
@@ -128,7 +146,7 @@ for (int i = MenuRowBegin(kCrosshairHubMenuItems, g_menuSub); i < MenuRowEnd(kCr
 		y += lh;
 		break;
 	case CrosshairHubMenuAction::OpenRing:
-		line(y, cMuted, UiText(UiId::Text_ce05d245, L"    引擎散布圈"));
+		line(y, cMuted, UiText(UiId::Text_ce05d245, L"    原版圆环与自定义散布准星"));
 		y += lh;
 		break;
 	case CrosshairHubMenuAction::OpenTexture:
@@ -265,6 +283,15 @@ for (int i = MenuRowBegin(kRingCrosshairMenuItems, g_menuSub); i < MenuRowEnd(kR
 		swprintf_s(buf, 192, UiText(UiId::Text_6bcb8876, L"[6] 枪械散布调试 %s"), onoff(g_optGunDebugSpread));
 		rowColor = col(g_optGunDebugSpread);
 		break;
+	case RingCrosshairMenuAction::CycleStyle:
+		swprintf_s(buf, 192, UiText(UiId::XhairRingStyle, L"[7] 动态准星样式 【%s】"), kXhairRingStyleNames[g_xhairSettings.ringStyle]);
+		break;
+	case RingCrosshairMenuAction::AdjustScale:
+		swprintf_s(buf, 192, UiText(UiId::XhairRingScale, L"[8] 样式尺寸 【%d%%】"), g_xhairSettings.ringScale);
+		break;
+	case RingCrosshairMenuAction::CycleMotion:
+		swprintf_s(buf, 192, UiText(UiId::XhairRingMotion, L"[9] 动效 【%s】"), kXhairRingMotionNames[g_xhairSettings.ringMotion]);
+		break;
 	case RingCrosshairMenuAction::OpenCf:
 		wcsncpy_s(buf, 192, UiText(UiId::CfXhairEnter, L"[2] CF 动态准星 【进入设置】"), _TRUNCATE);
 		break;
@@ -275,9 +302,7 @@ for (int i = MenuRowBegin(kRingCrosshairMenuItems, g_menuSub); i < MenuRowEnd(kR
 	}
 	{
 		const RingCrosshairMenuAction ringAction = kRingCrosshairMenuItems[i].action;
-		if (ringAction == RingCrosshairMenuAction::CycleColor
-			|| ringAction == RingCrosshairMenuAction::CycleMode
-			|| ringAction == RingCrosshairMenuAction::CycleAlpha) {
+		if (RingCrosshairAdjustable(ringAction)) {
 			rowColor = ringAction == RingCrosshairMenuAction::CycleColor
 				? MenuPreviewLabel(buf, _countof(buf), digit, rowColor.ink)
 				: MenuChoiceLabel(buf, _countof(buf), digit, cAdjust);
@@ -287,9 +312,11 @@ for (int i = MenuRowBegin(kRingCrosshairMenuItems, g_menuSub); i < MenuRowEnd(kR
 	line(y, rowColor, buf);
 	y += lh + 4;
 	switch (kRingCrosshairMenuItems[i].action) {
-	case RingCrosshairMenuAction::Toggle:
-		y = SurfWrapDesign(y - 4, cHint, UiText(UiId::Text_21329731, L"    内置引擎层，用来判断散布"), MenuHintGap());
-		y = SurfWrapDesign(y, cHint, UiText(UiId::Text_e866349b, L"    建议把原版十字线透明度调到 0（控制台 cl_crosshair_alpha 0）"), MenuHintGap());
+	case RingCrosshairMenuAction::CycleStyle:
+		y = SurfWrapDesign(y - 4, cHint, UiText(UiId::XhairRingStyleHint, L"    第一人称持枪时生效，缺少散布数据时沿用原版圆环"), MenuHintGap());
+		break;
+	case RingCrosshairMenuAction::CycleMotion:
+		y = SurfWrapDesign(y - 4, cHint, UiText(UiId::XhairRingMotionHint, L"    尺寸和动效仅影响自定义图形。只旋转装饰，散布范围不变"), MenuHintGap());
 		break;
 	case RingCrosshairMenuAction::ToggleGunDebugSpread:
 		y = SurfWrapDesign(y - 4, cHint, UiText(UiId::Text_813fbba1, L"    开枪后在控制台观察 spread / avg / max 输出"), MenuHintGap());
@@ -386,7 +413,7 @@ swprintf_s(buf, 192, UiText(UiId::TextXhairTpPage, L"第三人称准星  v%s"), 
 line(10, cTitle, buf);
 rule();
 int y = 48;
-y = SurfWrapDesign(y, cHint, UiText(UiId::TextXhairTpPageHint, L"    第三人称改用轻量射线静态瞄点，第一人称仍显示散布圈；与动态准星互相独立"), MenuHintGap());
+y = SurfWrapDesign(y, cHint, UiText(UiId::TextXhairTpPageHint, L"    第三人称改用射线定位的静态瞄点，第一人称保留原有准星设置"), MenuHintGap());
 for (int i = MenuRowBegin(kXhairTpMenuItems, g_menuSub); i < MenuRowEnd(kXhairTpMenuItems, g_menuSub); ++i) {
 	const int digit = MenuRowDigit(i);
 	const XhairTpMenuItem& item = kXhairTpMenuItems[i];
