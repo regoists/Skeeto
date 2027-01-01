@@ -20,6 +20,24 @@ bool g_menuVisible=false,g_menuParked=false,g_mainUiModal=false,g_mainUiModalKey
 bool g_mainUiModalMouse=false,g_mainUiServerHandoff=false;
 std::atomic<bool> g_mainUiInputReady{true};
 """ + paint[paint.index("struct UiTraceBudget"):paint.index("static void TraceBrowserGate")]
+    core = Path(__file__).resolve().parents[2]/"src/skeeto/core"
+    probe = (core/"clientux/system/skeeto_memprobe_runtime.cpp").read_text(encoding="utf8")
+    cf = (core/"clientux/combat/skeeto_cf_feedback_runtime.cpp").read_text(encoding="utf8")
+    background = (core/"platform/skeeto_background.cpp").read_text(encoding="utf8")
+    writer += """
+static std::string consoleLine;
+static void ConEcho(const char* line){consoleLine=line;}
+""" + probe[probe.index("template<class... Args>"):probe.index("void MemProbeReport()")]
+    writer += """
+static bool ListenIsHost(){return true;}
+static void cfStatus(){
+    int g_cfFeedbackMode=2;
+    std::atomic_int g_cfHudHostEvents{8},g_cfHudClientEvents{13},g_cfHudChargeStatus{18},g_cfHudDropped{4};
+""" + cf.split('void SkCmd_CfFeedback(',1)[1].split('if (!strcmp(arg, "status")) {',1)[1].split('int next = g_cfFeedbackMode;',1)[0]
+    writer += """
+namespace background {
+static auto g_log=&Log;
+""" + background[background.index("template<class... Args>"):background.index("static DWORD WINAPI DecoderThread(void*);")] + "}\n"
     with tempfile.TemporaryDirectory() as tmp:
         cpp = Path(tmp)/"log.cpp"
         cpp.write_text("""
@@ -121,6 +139,17 @@ int main(){
     LogWorkerPump();
     assert(s_logLimit==16*1024*1024);
     Log("name=%s","PRIVATE");
+    Log("[TongueCut]: trial start ent=%d branch=%s dist=%.0f melee=%s cue=%.3f",7,"PRIVATE",20.,"PRIVATE",1.25);
+    Log("percent=%%s name=%.32s wide=%ls count=%u","PRIVATE",L"PRIVATE",24u);
+    Log("unknown=%.*s",7,"PRIVATE");
+    Log("%s","PRIVATE");
+    ReportProbe("[memprobe] window %.1fs, %u paint frames, VirtualQuery %u",1.5,60u,19u);
+    assert(consoleLine=="[memprobe] window 1.5s, 60 paint frames, VirtualQuery 19");
+    ReportProbe("[memprobe]  site skeeto+%08X  queries %u",0x80u,16u);
+    cfStatus();
+    assert(consoleLine=="[Skeeto CF] mode=2 host=1 host_events=8 client_events=13 charge=18/40 dropped=4");
+    background::BgLog("Loading video background: %s (source=%dx%d)","PRIVATE",1920,1080);
+    background::BgLog("Background load failed: worker initialization");
     LogClose();
     assert(!g_log && g_optDebugLog==2);
     g_debugLogLaunch=0;
@@ -196,6 +225,14 @@ int main(){
         assert any(line.startswith("[09:08:07.654]") and "detail=42" in line for line in data.splitlines())
         assert data.count("session-end")==4 and "over-budget" not in data
         assert "full-only" not in data and "PRIVATE" not in data
+        assert "[TongueCut]: trial start ent=7 branch=[redacted] dist=20 melee=[redacted] cue=1.250" in data
+        assert "percent=%s name=[redacted] wide=[redacted] count=24" in data
+        assert "unknown=[details withheld]" in data
+        assert "[memprobe] window 1.5s, 60 paint frames, VirtualQuery 19" in data
+        assert "[memprobe]  site skeeto+00000080  queries 16" in data
+        assert "[Skeeto CF] mode=2 host=1 host_events=8 client_events=13 charge=18/40 dropped=4" in data
+        assert "Loading video background: [redacted] (source=1920x1080)" in data
+        assert "Background load failed: worker initialization" in data
         assert "patch=2.2.4.3" in data and "steam-buildid=unknown" in data
         assert "enabled=1 disabled=1" in data and "hidden.vpk" not in data
         assert data.count("panel-missing")==1 and "detail=42" in data

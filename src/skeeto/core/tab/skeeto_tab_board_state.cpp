@@ -45,6 +45,8 @@ static const SkeetoSettingsField kTabBoardFields[] = {
 	SkeetoField("tab_board_alpha", g_display.style.alpha).Normalize([](int v) -> int { return v < 60 ? 60 : (v > 100 ? 100 : (v / 10) * 10); }),
 	SkeetoCustomLines(&TabBoardDoubleTapSave),
 	SkeetoField("tab_board_si_status", g_display.showSpecialStatus),
+	SkeetoField("tab_board_primary", g_display.showPrimary),
+	SkeetoField("tab_board_secondary", g_display.showSecondary),
 	SkeetoField("tab_board_max_rows", g_display.maxRows).Normalize([](int v) -> int { return v <= 8 ? 8 : (v <= 12 ? 12 : (v <= 16 ? 16 : (v <= 24 ? 24 : 32))); }),
 	SkeetoCustomLines([](FILE* f) { PanelStyleSave(f, "tab_board_style_", g_display.style); }),
 };
@@ -61,54 +63,103 @@ struct TabBoardSettingsReg {
 	}
 };
 static TabBoardSettingsReg g_tabBoardSettingsReg;
-struct TabKillRec { int userid; int ci; int si; int sk; int ciBase; int siBase; bool ckptArmed; };
+// The human and SurvivorBot own separate checkpoint counters. Carry only
+// progress made while this bot was confirmed as the human's idle replacement.
+struct TabKillCounter {
+	int personal = 0, base = 0, carried = 0;
+	int idleStart = 0, lastBot = -1, gained = 0, events = 0;
+
+	int Total() const {
+		// A server can mirror the same kills on the human while idle or at takeover.
+		const int idleTotal = idleStart + (events > gained ? events : gained);
+		return carried + (personal > idleTotal ? personal : idleTotal);
+	}
+
+	void ChangeBot(bool idle) {
+		carried = Total() - personal;
+		idleStart = idle ? personal : 0;
+		lastBot = -1;
+		gained = events = 0;
+	}
+
+	void Sample(int raw, bool first) {
+		if ((first && g_tbCkptSubtractBase) || raw < base) base = raw;
+		personal = raw - base;
+		if (personal < idleStart) idleStart = personal;
+	}
+
+	void ObserveBot(int raw, bool useTotals) {
+		// Event delivery and replication can arrive in either order. Neither
+		// the event count nor a counter reset establishes a previous raw value.
+		if (lastBot < 0) lastBot = useTotals ? 0 : raw;
+		if (raw > lastBot) gained += raw - lastBot;
+		lastBot = raw;
+	}
+};
+
+struct TabKillRec {
+	int userid, sk, idleBot;
+	bool ckptArmed;
+	TabKillCounter ci, si;
+
+	void ChangeBot(int bot) {
+		if (idleBot == bot) return;
+		ci.ChangeBot(bot != 0);
+		si.ChangeBot(bot != 0);
+		idleBot = bot;
+	}
+};
 static TabKillRec g_tbKills[64];
 static int g_tbKillN = 0;
 
 void TabBoardKillsClear() { g_tbKillN = 0; }
-// kind: 0 common, 1 special, 2 survivor (killed by an infected player)
+
+static TabKillRec* TabKills(int uid, bool create) {
+	if (uid <= 0) return nullptr;
+	for (int i = 0; i < g_tbKillN; ++i)
+		if (g_tbKills[i].userid == uid) return &g_tbKills[i];
+	if (!create) return nullptr;
+	int slot = g_tbKillN;
+	if (slot == 64) {
+		// Zero samples arm the wipe baseline, but should never crowd out kills.
+		for (slot = 0; slot < 64; ++slot) {
+			const auto& old = g_tbKills[slot];
+			if (!old.idleBot && !old.sk && !old.ci.Total() && !old.si.Total()) break;
+		}
+		if (slot == 64) return nullptr;
+	} else ++g_tbKillN;
+	auto& rec = g_tbKills[slot];
+	rec = {};
+	rec.userid = uid;
+	return &rec;
+}
+
+// Event-only fallback when the checkpoint fields are unavailable.
 void TabBoardRecordKill(int uid, int kind) {
-	if (uid <= 0) return;
-	int n = g_tbKillN;
-	if (n < 0 || n > 64) n = 0;
-	int i = 0;
-	for (; i < n; ++i)
-		if (g_tbKills[i].userid == uid) break;
-	if (i == n) {
-		if (n >= 64) return;
-		g_tbKills[n] = TabKillRec{ uid, 0, 0, 0, 0, 0, false };
-		g_tbKillN = n + 1;
+	auto* rec = TabKills(uid, true);
+	if (!rec) return;
+	if (kind == 1) ++rec->si.personal;
+	else if (kind == 2) ++rec->sk;
+	else ++rec->ci.personal;
+}
+
+void TabBoardIdleSpecialKill(int owner, int bot) {
+	if (auto* rec = TabKills(owner, true)) {
+		rec->ChangeBot(bot);
+		++rec->si.events;
 	}
-	if (kind == 1) ++g_tbKills[i].si;
-	else if (kind == 2) ++g_tbKills[i].sk;
-	else ++g_tbKills[i].ci;
 }
 
 void TabBoardUndoCommonKill(int uid) {
-	if (uid <= 0) return;
-	int n = g_tbKillN;
-	if (n < 0 || n > 64) n = 0;
-	for (int i = 0; i < n; ++i) {
-		if (g_tbKills[i].userid != uid) continue;
-		if (g_tbKills[i].ci > 0) --g_tbKills[i].ci;
-		return;
-	}
+	auto* rec = TabKills(uid, false);
+	if (rec && rec->ci.personal > 0) --rec->ci.personal;
 }
 
 void TabBoardKillsFor(int uid, int* ci, int* si, int* sk) {
-	*ci = 0;
-	*si = 0;
-	*sk = 0;
-	int n = g_tbKillN;
-	if (n < 0 || n > 64) n = 0;
-	for (int i = 0; i < n; ++i) {
-		if (g_tbKills[i].userid == uid) {
-			*ci = g_tbKills[i].ci;
-			*si = g_tbKills[i].si;
-			*sk = g_tbKills[i].sk;
-			return;
-		}
-	}
+	const auto* rec = TabKills(uid, false);
+	*ci = rec ? rec->ci.Total() : 0;
+	*si = rec ? rec->si.Total() : 0;
+	*sk = rec ? rec->sk : 0;
 }
 
 void TabBoardResetCheckpointKills(bool subtractBase) {
@@ -116,34 +167,22 @@ void TabBoardResetCheckpointKills(bool subtractBase) {
 	g_tbCkptSubtractBase = subtractBase;
 }
 
-void TabBoardSampleCheckpointKills(int uid, int ci, int si) {
-	int n = g_tbKillN;
-	if (n < 0 || n > 64) n = 0;
-	int slot = -1;
-	for (int j = 0; j < n; ++j) {
-		if (g_tbKills[j].userid == uid) { slot = j; break; }
+void TabBoardSampleCheckpointKills(int uid, int ci, int si, int bot, int botCi, int botSi) {
+	auto* rec = TabKills(uid, true);
+	if (!rec) return;
+	const bool first = !rec->ckptArmed;
+	rec->ckptArmed = true;
+	rec->ci.Sample(ci, first);
+	rec->si.Sample(si, first);
+	rec->ChangeBot(bot);
+	if (!bot) return;
+	// An event can create the idle record before we have seen its owner.
+	if (first) {
+		rec->ci.idleStart = rec->ci.personal;
+		rec->si.idleStart = rec->si.personal;
 	}
-	if (slot < 0) {
-		if (n >= 64 || (ci <= 0 && si <= 0)) return;
-		g_tbKills[n] = TabKillRec{ uid, 0, 0, 0, 0, 0, false };
-		slot = n;
-		g_tbKillN = n + 1;
-	}
-	TabKillRec& rec = g_tbKills[slot];
-	if (!rec.ckptArmed) {
-		if (g_tbCkptSubtractBase) {
-			rec.ciBase = ci;
-			rec.siBase = si;
-		} else {
-			rec.ciBase = 0;
-			rec.siBase = 0;
-		}
-		rec.ckptArmed = true;
-	} else if (ci < rec.ciBase || si < rec.siBase) {
-		// Engine dropped leftover totals mid-attempt — rebase independently.
-		if (ci < rec.ciBase) rec.ciBase = ci;
-		if (si < rec.siBase) rec.siBase = si;
-	}
-	rec.ci = ci - rec.ciBase;
-	rec.si = si - rec.siBase;
+	const bool useTotals = !(first && g_tbCkptSubtractBase) && ci == 0 && si == 0
+		&& !rec->ci.carried && !rec->si.carried;
+	rec->ci.ObserveBot(botCi, useTotals);
+	rec->si.ObserveBot(botSi, useTotals);
 }

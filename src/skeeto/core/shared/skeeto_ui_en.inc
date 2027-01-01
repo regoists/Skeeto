@@ -1348,7 +1348,7 @@ SKEETO_UI(Text_92ad7249, L"[3] Reset position (top center)")
 // L"写实战役"
 SKEETO_UI(Text_92c3fc1d, L"Realism campaigns")
 // L"[3] 复位位置（准星左下方）"
-SKEETO_UI(Text_93260568, L"[3] Reset position (below-left of crosshair)")
+SKEETO_UI(Text_93260568, L"[6] Reset position (below-left of crosshair)")
 // L"撬棍"
 SKEETO_UI(Text_93928d5b, L"Crowbar")
 // L"换人物失败：SetModel不可用"
@@ -1743,8 +1743,11 @@ SKEETO_UI(Text_c487d4ab, L"Tactical Grid")
 SKEETO_UI(Text_c49176e4, L"    Plays another directional cue within about 300 units; disable this separately if unwanted.")
 // L"不改"
 SKEETO_UI(Text_c495bc74, L"Unchanged")
-// L"主武器带高爆弹、燃烧弹或激光瞄准器时显示图标，并在图标旁标出剩余特殊弹药。特殊弹药打完消失，激光会一直留着。"
-SKEETO_UI(Text_c4a7ca12, L"Primary weapon upgrade icons, with the remaining special rounds beside each ammo icon. Special ammo disappears when spent; laser stays.")
+// L"总开关控制整组显示，关闭后保留下方各项选择。特殊弹药图标旁显示剩余发数，打完后图标消失。"
+SKEETO_UI(Text_c4a7ca12, L"Turning off the whole HUD keeps your selections below. Special ammo icons show remaining rounds and disappear when empty.")
+SKEETO_UI(UpgradeAmmoExplosive, L"[2] Show explosive ammo %s")
+SKEETO_UI(UpgradeAmmoIncendiary, L"[3] Show incendiary ammo %s")
+SKEETO_UI(UpgradeAmmoLaser, L"[4] Show laser sight %s")
 // L"    当前约 %d. 128 很吃 CPU"
 SKEETO_UI(Text_c4dfc6ff, L"    Current ~%d. 128 is CPU-intensive.")
 // L"被 Charger 带走"
@@ -2579,6 +2582,8 @@ SKEETO_UI(TabBoardResScaleHint, L"    Scales this panel by screen height on its 
 SKEETO_UI(TabBoardRestoreTab, L"[7] Restore TAB to the vanilla scoreboard")
 SKEETO_UI(TabBoardBindTab, L"[8] TAB single: Skeeto, double: vanilla")
 SKEETO_UI(TabBoardBindVanillaTab, L"[9] TAB single: vanilla, double: Skeeto")
+SKEETO_UI(TabBoardShowPrimary, L"[1] Show primary weapon and ammo %s")
+SKEETO_UI(TabBoardShowSecondary, L"[2] Show secondary weapon %s")
 SKEETO_UI(TabBoardCmdDone, L" [Done]")
 SKEETO_UI(TabBoardDataHint, L"    Kills come from events the client receives, reset every round; kills before you joined are not counted. Ping comes from PlayerResource, bots show BOT. Avatars are requested from Steam and cached, and may appear a moment later the first time.")
 SKEETO_UI(KbListSectionToggle, L"[5] Skeeto section in the key bindings list %s")

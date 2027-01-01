@@ -703,8 +703,10 @@ tab_board
 tab_board_alpha
 tab_board_double_ms
 tab_board_max_rows
+tab_board_primary
 tab_board_res_scale
 tab_board_scale
+tab_board_secondary
 tab_board_si_status
 tank_rock_notice
 tank_rock_notice_ms
@@ -772,6 +774,9 @@ ui_menu_theme
 upgradeammo_hud
 upgradeammo_hud_abs
 upgradeammo_hud_align
+upgradeammo_hud_explosive
+upgradeammo_hud_incendiary
+upgradeammo_hud_laser
 upgradeammo_hud_offset_x
 upgradeammo_hud_offset_y
 upgradeammo_hud_scale

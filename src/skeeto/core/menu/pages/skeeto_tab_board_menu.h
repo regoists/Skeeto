@@ -19,7 +19,7 @@
 #include "tab/skeeto_tab_input.h"
 enum class TabBoardMenuAction : unsigned char {
 	Toggle, AdjustScale, OpenStyle, ToggleSiStatus, CycleMaxRows, ToggleResScale, RestoreTab, BindTabSkeeto,
-	BindTabVanilla,
+	BindTabVanilla, TogglePrimary, ToggleSecondary,
 };
 struct TabBoardMenuItem { TabBoardMenuAction action; UiId label; const wchar_t* chinese; int targetPage; const char* binding; };
 inline constexpr TabBoardMenuItem kTabBoardMenuItems[] = {
@@ -32,6 +32,8 @@ inline constexpr TabBoardMenuItem kTabBoardMenuItems[] = {
 	{TabBoardMenuAction::RestoreTab, UiId::TabBoardRestoreTab, L"[7] 恢复 TAB 为原版计分板", -1, "+showscores"},
 	{TabBoardMenuAction::BindTabSkeeto, UiId::TabBoardBindTab, L"[8] TAB 单击 Skeeto、双击原版", -1, "+skeeto_tab"},
 	{TabBoardMenuAction::BindTabVanilla, UiId::TabBoardBindVanillaTab, L"[9] TAB 单击原版、双击 Skeeto", -1, "+skeeto_tab_vanilla"},
+	{TabBoardMenuAction::TogglePrimary, UiId::TabBoardShowPrimary, L"[1] 显示主武器和弹药 %s", -1, nullptr},
+	{TabBoardMenuAction::ToggleSecondary, UiId::TabBoardShowSecondary, L"[2] 显示副武器 %s", -1, nullptr},
 };
 
 struct PanelStyleMenuItem {
@@ -149,6 +151,14 @@ for (int i = MenuRowBegin(kTabBoardMenuItems, g_menuSub); i < MenuRowEnd(kTabBoa
 	case TabBoardMenuAction::ToggleSiStatus:
 		swprintf_s(buf, 192, UiText(row.label, row.chinese), onoff(TabBoardDisplay().showSpecialStatus));
 		rowColor = col(TabBoardDisplay().showSpecialStatus);
+		break;
+	case TabBoardMenuAction::TogglePrimary:
+		swprintf_s(buf, 192, UiText(row.label, row.chinese), onoff(TabBoardDisplay().showPrimary));
+		rowColor = col(TabBoardDisplay().showPrimary);
+		break;
+	case TabBoardMenuAction::ToggleSecondary:
+		swprintf_s(buf, 192, UiText(row.label, row.chinese), onoff(TabBoardDisplay().showSecondary));
+		rowColor = col(TabBoardDisplay().showSecondary);
 		break;
 	case TabBoardMenuAction::CycleMaxRows:
 		swprintf_s(buf, 192, UiText(row.label, row.chinese), TabBoardDisplay().maxRows);

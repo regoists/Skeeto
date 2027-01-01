@@ -11,6 +11,15 @@
 // report. Sites are Skeeto RVAs; map them with skeeto.pdb of the same build.
 static std::atomic_bool g_memProbeRequested{false};
 static uint32_t g_memProbeFrames = 0;
+
+template<class... Args>
+static void ReportProbe(const char* format, Args... values) {
+	char line[256];
+	snprintf(line, sizeof(line), format, values...);
+	ConEcho(line);
+	Log(format, values...);
+}
+
 void MemProbeReport() {
 	const DWORD now = GetTickCount();
 	const DWORD started = skmem::g_windowStart.load(std::memory_order_relaxed);
@@ -21,13 +30,11 @@ void MemProbeReport() {
 	QueryPerformanceFrequency(&freq);
 	const double tickUs = freq.QuadPart > 0 ? 1e6 / (double)freq.QuadPart : 0.0;
 	char line[256];
-	sprintf_s(line, "[memprobe] window %.1fs, %u paint frames, VirtualQuery %u (%.1f/frame), exec-cache hits %u, guarded faults %u, guard rearm %u, slot overflow %u",
+	ReportProbe("[memprobe] window %.1fs, %u paint frames, VirtualQuery %u (%.1f/frame), exec-cache hits %u, guarded faults %u, guard rearm %u, slot overflow %u",
 		secs, g_memProbeFrames, queries, g_memProbeFrames ? (double)queries / g_memProbeFrames : 0.0,
 		skmem::g_execCacheHits.exchange(0, std::memory_order_relaxed),
 		faults, skmem::g_guardRearmed.load(std::memory_order_relaxed),
 		skmem::g_slotOverflow.load(std::memory_order_relaxed));
-	ConEcho(line);
-	Log("%s", line);
 	if (!started) ConEcho("[memprobe] first call opens the window; run it again after playing a while.");
 	const BackItemsStatus backItems = ClientUxBackItemsStatus();
 	sprintf_s(line, "[back items] enabled=%d hook=%d failed=%d calls=%u filtered=%u wrong-thread=%u (process totals)",
@@ -70,11 +77,12 @@ void MemProbeReport() {
 		const uintptr_t site = s.site.load(std::memory_order_relaxed);
 		const uint32_t q = s.queries.load(std::memory_order_relaxed);
 		const double totalUs = (double)s.ticks.load(std::memory_order_relaxed) * tickUs;
-		sprintf_s(line, "[memprobe]  site %s%08X  queries %u  total %.0fus  avg %.2fus  faults %u",
-			site >= base && site - base < 0x01000000u ? "skeeto+" : "abs ", (unsigned)(site >= base && site - base < 0x01000000u ? site - base : site),
+		const bool relative = site >= base && site - base < 0x01000000u;
+		ReportProbe(relative
+			? "[memprobe]  site skeeto+%08X  queries %u  total %.0fus  avg %.2fus  faults %u"
+			: "[memprobe]  site abs %08X  queries %u  total %.0fus  avg %.2fus  faults %u",
+			(unsigned)(relative ? site - base : site),
 			q, totalUs, q ? totalUs / q : 0.0, s.faults.load(std::memory_order_relaxed));
-		ConEcho(line);
-		Log("%s", line);
 	}
 	skmem::ResetCounters();
 	g_memProbeFrames = 0;

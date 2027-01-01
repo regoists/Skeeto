@@ -55,6 +55,8 @@ void* EntNetworkable(int){return nullptr;}
 void* EntFromHandle(int){return nullptr;}
 static int g_highest=0;
 int EntHighestIndex(){return g_highest;}
+void* CvarFind(const char*){return nullptr;}
+bool CvarReadNativeText(void*,char*,size_t){return false;}
 int EngLocal(){return 1;}
 bool EngInGame(){return true;}
 bool ListenCampaignFlowPercent(int*){return false;}

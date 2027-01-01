@@ -37,7 +37,7 @@ struct SkeetoBackgroundNativeVideo {
 	int fit;
 };
 
-using SkeetoBackgroundLogFn = void(*)(const char* text);
+using SkeetoBackgroundLogFn = void(*)(const char* format, ...);
 
 // All public control functions except SignalStop/Shutdown run on Skeeto's Paint
 // thread. Source IFileSystem access therefore never escapes to the decoder worker.

@@ -81,7 +81,6 @@ void TeamHudDrawSiMark(int x, int y, int sz, int cap);
 void TeamHudDrawCornerTicks(int x, int y, int w, int h, COLORREF rgb, int a);
 void TeamHudEnsureFonts();
 const wchar_t* TeamHudMeleeLabel(const char* stem);
-const char* TeamHudModelName(int modelIndex);
 bool TeamHudMeleeStemFromModel(const char* model, char* out, int outN);
 void TeamHudFillMeleeStem(int wepIdx, char* out, int outN, bool forDeathEvent);
 void TeamHudReadWeps(void* e, TeamHudSlot* s);
@@ -89,11 +88,9 @@ bool TeamHudFullReady(bool menuPreview = false);
 void TeamHudCopyGear(TeamHudSlot* dst, const TeamHudSlot& src);
 void TeamHudReadWepsCached(void* e, int entIdx, TeamHudSlot* s, DWORD maxAgeMs = 250u);
 int TeamHudPropFromName(const char* n);
-int TeamHudPropFromModel(void* e);
 bool TeamHudEntGhostObs(void* e);
 int TeamHudEntPriority(void* e, int entIdx);
 int TeamHudDedupRecs(int nRec, int* idx, int* prop, void** ents, int* userids);
-bool TeamHudEntQualifies(int entIdx, void* e, int* outProp);
 void TeamHudFillSlot(TeamHudSlot& s, void* e, int entIdx, int faceCh, bool isLocal, bool showIdleOwner, const PlayerInfo* sampled);
 void TeamHudFillChamfer(int x, int y, int w, int h, int cut);
 void TeamHudPaintFaceAt(const TeamHudSlot& s, int layoutSlot, int fx, int fy, int face, bool empty);
@@ -233,7 +230,7 @@ struct TeamHudNameCacheEntry {
 	int userid;
 	wchar_t name[24];
 };
-static TeamHudNameCacheEntry g_teamHudNameCache[16]{};
+static TeamHudNameCacheEntry g_teamHudNameCache[kTeamHudMax + 1]{};
 static int g_teamHudNameCacheN = 0;
 
 void TeamHudNameCacheClear() {
@@ -852,42 +849,32 @@ const char* TeamHudModelNameInner(int modelIndex, bool skipLoadGate, bool allowW
 	if (!s_tried) {
 		s_tried = true;
 		s_mi = GetIface("engine.dll", "VModelInfoClient004");
-		if (!s_mi) s_mi = GetIface("engine.dll", "VModelInfoClient003");
 		Log("teamhud modelinfo=%p", s_mi);
 	}
 	if (!s_mi || !IfaceAlive(s_mi)) return nullptr;
 	using GetModelFn = void*(__thiscall*)(void*, int);
 	using GetNameFn = const char*(__thiscall*)(void*, const void*);
+	// VModelInfoClient004 uses the same GetModel/GetModelName pair as the viewmodel.
+	auto getModel = (GetModelFn)VGet(s_mi, 1);
+	auto getName = (GetNameFn)VGet(s_mi, 3);
+	if (!getModel || !getName || !IsExec((void*)getModel) || !IsExec((void*)getName))
+		return nullptr;
 	const char* n = nullptr;
-	for (int pass = 0; pass < 2 && !n; ++pass) {
-		const int gm = (pass == 0) ? 1 : 0;
-		const int gn = (pass == 0) ? 3 : 2;
-		auto getModel = (GetModelFn)VGet(s_mi, gm);
-		auto getName = (GetNameFn)VGet(s_mi, gn);
-		if (!getModel || !getName || !IsExec((void*)getModel) || !IsExec((void*)getName))
-			continue;
-		__try {
-			void* mdl = getModel(s_mi, modelIndex);
-			if (!mdl || !PtrCommitted(mdl)) continue;
-			const char* t = getName(s_mi, mdl);
-			if (!t || !PtrCommitted(t) || !t[0]) continue;
-			if (!strstr(t, ".mdl") && !strstr(t, ".MDL")) continue;
-			n = t;
-		} __except (EXCEPTION_EXECUTE_HANDLER) {
-			n = nullptr;
-		}
+	__try {
+		void* mdl = getModel(s_mi, modelIndex);
+		if (!mdl || !PtrCommitted(mdl)) return nullptr;
+		n = getName(s_mi, mdl);
+		if (!n || !PtrCommitted(n) || (!strstr(n, ".mdl") && !strstr(n, ".MDL"))) return nullptr;
+	} __except (EXCEPTION_EXECUTE_HANDLER) {
+		return nullptr;
 	}
-	if (n && g_modelNameCacheN < 32) {
+	if (g_modelNameCacheN < 32) {
 		g_modelNameCache[g_modelNameCacheN].idx = modelIndex;
 		strncpy(g_modelNameCache[g_modelNameCacheN].name, n, 79);
 		g_modelNameCache[g_modelNameCacheN].name[79] = 0;
 		++g_modelNameCacheN;
 	}
 	return n;
-}
-
-const char* TeamHudModelName(int modelIndex) {
-	return TeamHudModelNameInner(modelIndex, false);
 }
 
 int TeamHudWepKindCorrected(int wepIdx, const char* cn) {
@@ -1129,16 +1116,18 @@ int TeamHudPropFromName(const char* n) {
 	return -1;
 }
 
-int TeamHudPropFromModel(void* e) {
-	if (!e || g_offModelIndex < 0 || g_offModelIndex > 0x4000) return -1;
-	int* pm = (int*)((uint8_t*)e + g_offModelIndex);
-	if (!PtrCommitted(pm)) return -1;
-	const char* model = TeamHudModelName(*pm);
-	if (!model || !model[0]) return -1;
-	char buf[80]{};
-	strncpy(buf, model, 79);
+static int TeamHudPropFromModel(void* e, bool forTab, bool stockOnly) {
+	// m_nModelIndex is a short. A wider read also picks up render FX and mode.
+	short index = 0;
+	if (!EntRead(e, g_offModelIndex, &index)) return -1;
+	const char* model = TeamHudModelNameInner(index, false, forTab);
+	char buf[80];
+	// Preserve the bounded prefix match for long custom model paths.
+	skmem::CopyCStr(buf, sizeof(buf), model);
+	if (!buf[0]) return -1;
 	for (char* p = buf; *p; ++p) {
 		if (*p >= 'A' && *p <= 'Z') *p = (char)(*p - 'A' + 'a');
+		if (*p == '\\') *p = '/';
 	}
 	struct Tok { const char* s; int prop; };
 	static const Tok kMap[] = {
@@ -1152,18 +1141,24 @@ int TeamHudPropFromModel(void* e) {
 		{ "survivor_manager", 7 },
 	};
 	for (const Tok& t : kMap) {
-		if (strstr(buf, t.s)) return t.prop;
+		const char* match = strstr(buf, t.s);
+		if (!match) continue;
+		if (!stockOnly) return t.prop;
+		constexpr char prefix[] = "models/survivors/";
+		if (match == buf + sizeof(prefix) - 1 && !strncmp(buf, prefix, sizeof(prefix) - 1)
+			&& !strcmp(match + strlen(t.s), ".mdl")) return t.prop;
 	}
 	return -1;
 }
 
-int TeamHudResolveAvatarProp(void* e, int rawProp, const PlayerInfo* playerInfo) {
-	// Return canonical portrait indices (Nick..Ellis=0..3, Bill/Zoey/Francis/Louis=4..7).
-	// Explicit 4..7 character IDs take precedence over replacement models.
-	if (rawProp >= 4 && rawProp <= 7) return rawProp;
-	// A model-resolved index must NEVER be remapped using the campaign's cast.
-	const int fromModel = TeamHudPropFromModel(e);
+static int TeamHudResolveCharacter(void* e, int rawProp, const PlayerInfo* playerInfo, bool forTab) {
+	// CSM can change the displayed survivor without updating the L4D1 character ID.
+	// Only TAB prefers an exact stock model over that ID. Keep portrait and MOD identity.
+	const bool explicitId = rawProp >= 4 && rawProp <= 7;
+	if (explicitId && !forTab) return rawProp;
+	const int fromModel = TeamHudPropFromModel(e, forTab, explicitId);
 	if (fromModel >= 0) return fromModel;
+	if (explicitId) return rawProp;
 
 	// Only exact default BOT names are identity evidence. Human nicknames and
 	// customized BOT names must not select a portrait by substring matching.
@@ -1174,6 +1169,16 @@ int TeamHudResolveAvatarProp(void* e, int rawProp, const PlayerInfo* playerInfo)
 	// Only the unresolved raw 0..3 fallback is generation-dependent. Known
 	// L4D1 BOT portraits in the same team must not disable this local fallback.
 	return TeamHudFaceFromProp(rawProp, TeamHudQuerySurvivorSet() == 1);
+}
+
+int TeamHudResolveAvatarProp(void* e, int rawProp, const PlayerInfo* playerInfo) {
+	return TeamHudResolveCharacter(e, rawProp, playerInfo, false);
+}
+
+int TeamHudTabCharacter(void* e, const PlayerInfo& playerInfo) {
+	int rawProp = -1;
+	EntRead(e, g_offSurvivorCharacter, &rawProp);
+	return TeamHudResolveCharacter(e, rawProp, &playerInfo, true);
 }
 
 bool TeamHudEntGhostObs(void* e) {
@@ -1222,7 +1227,7 @@ int TeamHudEntPriority(void* e, int entIdx) {
 int TeamHudDedupRecs(int nRec, int* idx, int* prop, void** ents, int* userids) {
 	// The human can still qualify as a survivor while an idle BOT holds the body.
 	// Use the same confirmed owner as the nameplate, not the name or character.
-	int idleOwners[16]{};
+	int idleOwners[kTeamHudMax + 1]{};
 	int idleOwnerCount = 0;
 	for (int i = 0; i < nRec; ++i) {
 		const PlayerInfo* pi = TeamHudPlayerInfoCached(idx[i]);
@@ -1266,34 +1271,21 @@ int TeamHudDedupRecs(int nRec, int* idx, int* prop, void** ents, int* userids) {
 	return out;
 }
 
-bool TeamHudEntQualifies(int entIdx, void* e, int* outProp) {
-	if (!e || !EntReadable(e) || entIdx <= 0 || entIdx > 32) return false;
+static bool TeamHudEntQualifies(int entIdx, void* e, int* outProp) {
+	// A player who switched teams may retain the previous infected class.
+	int team = 0;
+	if (!EntRead(e, g_offTeam, &team) || team != 2) return false;
 	if (TeamHudEntGhostObs(e)) return false;
 	PlayerInfo pi{};
 	const bool havePi = EngPlayerInfo(entIdx, &pi);
+	if ((!havePi || !pi.name[0]) && !ClientUxIsPlayerPawnClass(EntNetClassName(entIdx))) return false;
 	if (havePi) {
 		g_teamHudPlayerInfoCache[entIdx] = pi;
 		g_teamHudPlayerInfoValid[entIdx] = true;
 	}
-	const bool hasPi = havePi && pi.name[0];
-	const char* cn = EntNetClassName(entIdx);
-	const bool pawn = ClientUxIsPlayerPawnClass(cn);
-	if (!hasPi && !pawn) return false;
-	if (g_offTeam >= 0 && g_offTeam <= 0x4000) {
-		int* pt = (int*)((uint8_t*)e + g_offTeam);
-		if (!PtrCommitted(pt) || *pt != 2) return false;
-	} else return false;
-	if (g_offZombieClass >= 0 && g_offZombieClass <= 0x4000) {
-		int* pz = (int*)((uint8_t*)e + g_offZombieClass);
-		if (PtrCommitted(pz) && *pz >= 1 && *pz <= 8) return false;
-	}
 	int rawProp = -1;
-	if (g_offSurvivorCharacter >= 0 && g_offSurvivorCharacter <= 0x4000) {
-		int* pc = (int*)((uint8_t*)e + g_offSurvivorCharacter);
-		if (PtrCommitted(pc)) rawProp = *pc;
-	}
-	const int prop = TeamHudResolveAvatarProp(e, rawProp, havePi ? &pi : nullptr);
-	if (outProp) *outProp = prop;
+	EntRead(e, g_offSurvivorCharacter, &rawProp);
+	*outProp = TeamHudResolveAvatarProp(e, rawProp, havePi ? &pi : nullptr);
 	return true;
 }
 
@@ -1508,41 +1500,25 @@ void TeamHudGather(bool suiteProgress) {
 	if (!g_entlist) return;
 	const int local = EngLocal();
 
-	int recIdx[16]{};
-	int recProp[16]{};
-	void* recEnt[16]{};
-	int recUid[16]{};
-	int nRec = 0;
-	for (int i = 1; i <= 32 && nRec < 16; ++i) {
+	// Keep slot order and reserve the local card independently of the teammate limit.
+	int recIdx[kTeamHudMax + 1]{};
+	int recProp[kTeamHudMax + 1]{};
+	void* recEnt[kTeamHudMax + 1]{};
+	int recUid[kTeamHudMax + 1]{};
+	int nRec = 0, others = 0;
+	for (int i = 1; i <= 32; ++i) {
+		if (i != local && others == kTeamHudMax) continue;
 		void* e = EntGet(i);
 		int prop = -1;
 		if (!TeamHudEntQualifies(i, e, &prop)) continue;
+		if (i != local) ++others;
 		recIdx[nRec] = i;
 		recProp[nRec] = prop;
 		recEnt[nRec] = e;
-		recUid[nRec] = 0;
 		const PlayerInfo* pi = TeamHudPlayerInfoCached(i);
 		if (pi && pi->userid > 0)
 			recUid[nRec] = pi->userid;
 		++nRec;
-	}
-	for (int i = 1; i < nRec; ++i) {
-		const int ti = recIdx[i];
-		const int tp = recProp[i];
-		void* te = recEnt[i];
-		const int tu = recUid[i];
-		int j = i;
-		while (j > 0 && recIdx[j - 1] > ti) {
-			recIdx[j] = recIdx[j - 1];
-			recProp[j] = recProp[j - 1];
-			recEnt[j] = recEnt[j - 1];
-			recUid[j] = recUid[j - 1];
-			--j;
-		}
-		recIdx[j] = ti;
-		recProp[j] = tp;
-		recEnt[j] = te;
-		recUid[j] = tu;
 	}
 	nRec = TeamHudDedupRecs(nRec, recIdx, recProp, recEnt, recUid);
 

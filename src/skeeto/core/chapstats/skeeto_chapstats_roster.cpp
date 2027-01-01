@@ -100,30 +100,25 @@ void ChapStatsCkptPaintPump() {
 			}
 		}
 		if (wantTab) {
-			// After a wipe, some clients keep leftover m_checkpointZombieKills.
-			// Subtract the first sample for this attempt, and rebase if the engine later drops.
-			int uid = pi.userid;
-			int ci = zk[0];
+			const int ci = zk[0];
 			int si = 0;
 			for (int k = 1; k < kCkptZkN; ++k) si += zk[k];
 			if (PlayerInfoIsBot(pi)) {
 				const int hu = TabPrIdleOwner(i, pi.userid);
 				if (hu > 0) {
-					uid = hu;
 					const int he = EngPlayerForUserID(hu);
 					void* hs = he > 0 ? EntGet(he) : nullptr;
 					int zkH[kCkptZkN]{};
 					if (hs && EntReadable(hs) && CkptReadZombieKills(hs, zkH)) {
-						int ciH = zkH[0], siH = 0;
+						int siH = 0;
 						for (int k = 1; k < kCkptZkN; ++k) siH += zkH[k];
-						// Prefer the idle human's ledger only when it has counts; keep bot totals otherwise.
-						if (ciH > 0 || siH > 0) { ci = ciH; si = siH; }
-					} else if (ci <= 0 && si <= 0) {
-						continue;
+						TabBoardSampleCheckpointKills(hu, zkH[0], siH, pi.userid, ci, si);
 					}
+					// Never substitute the bot's absolute totals for a missing human sample.
+					continue;
 				}
 			}
-			TabBoardSampleCheckpointKills(uid, ci, si);
+			TabBoardSampleCheckpointKills(pi.userid, ci, si);
 		}
 	}
 }

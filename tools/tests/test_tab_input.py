@@ -78,6 +78,10 @@ static void CheckSettings() {
     assert(TabBoardLoadSetting("tab_board_scale=125"));
     assert(TabBoardLoadSetting("tab_board_res_scale=0"));
     assert(TabBoardLoadSetting("tab_board_si_status=0"));
+    assert(settings.showPrimary && settings.showSecondary);
+    assert(TabBoardLoadSetting("tab_board_primary=0"));
+    assert(!settings.showPrimary && settings.showSecondary);
+    assert(TabBoardLoadSetting("tab_board_secondary=0"));
     assert(TabBoardLoadSetting("tab_board_max_rows=20"));
     assert(!TabBoardLoadSetting("tab_board_max_rows=broken"));
     assert(TabBoardLoadSetting("tab_board_alpha=94"));
@@ -90,13 +94,15 @@ static void CheckSettings() {
     TabBoardSaveSettings(file);
     rewind(file);
     TabBoardResetSettings();
+    assert(settings.showPrimary && settings.showSecondary);
     char line[256];
     int count = 0;
     while (fgets(line, sizeof(line), file)) {
         assert(TabBoardLoadSetting(line));
         ++count;
     }
-    assert(!ferror(file) && fclose(file) == 0 && count == 15);
+    assert(!ferror(file) && fclose(file) == 0 && count == 17);
+    assert(!settings.showPrimary && !settings.showSecondary);
     assert(settings.scale == 125 && !settings.resolutionScale && !settings.showSpecialStatus);
     assert(settings.maxRows == 24 && settings.style.alpha == 90);
     assert(settings.style.cr == 0 && settings.style.cg == 40 && settings.style.cb == 255);
@@ -124,6 +130,61 @@ static void CheckCheckpoint() {
     TabBoardUndoCommonKill(10);
     TabBoardRecordKill(10, 2);
     CheckKills(10, 4, 14, 1);
+
+    TabBoardResetCheckpointKills(false);
+    TabBoardSampleCheckpointKills(10, 4, 0);
+    TabBoardSampleCheckpointKills(10, 4, 0, 42, 9, 1);
+    CheckKills(10, 4, 0, 0);
+    TabBoardSampleCheckpointKills(10, 4, 0, 42, 10, 2);
+    CheckKills(10, 5, 1, 0);
+    TabBoardIdleSpecialKill(10, 42); // Event and checkpoint describe the same kill.
+    TabBoardSampleCheckpointKills(10, 4, 0, 42, 10, 2);
+    CheckKills(10, 5, 1, 0);
+    TabBoardIdleSpecialKill(10, 42); // Takeover before the next checkpoint pump.
+    TabBoardSampleCheckpointKills(10, 4, 0);
+    CheckKills(10, 5, 2, 0);
+    TabBoardSampleCheckpointKills(10, 5, 1);
+    CheckKills(10, 6, 3, 0);
+    TabBoardSampleCheckpointKills(10, 5, 1, 47, 0, 0);
+    TabBoardSampleCheckpointKills(10, 5, 1, 47, 0, 1);
+    TabBoardSampleCheckpointKills(10, 5, 2); // One already transferred.
+    CheckKills(10, 6, 4, 0);
+    TabBoardResetCheckpointKills(true);
+    TabBoardSampleCheckpointKills(10, 0, 0);
+    TabBoardSampleCheckpointKills(10, 1, 1);
+    CheckKills(10, 1, 1, 0);
+    TabBoardIdleSpecialKill(10, 48);
+    TabBoardSampleCheckpointKills(10, 1, 1, 48, 0, 1);
+    CheckKills(10, 1, 2, 0);
+    TabBoardResetCheckpointKills(false);
+    TabBoardSampleCheckpointKills(10, 0, 0, 42, 9, 2);
+    CheckKills(10, 9, 2, 0);
+    TabBoardResetCheckpointKills(true);
+    TabBoardSampleCheckpointKills(10, 0, 0, 42, 9, 2);
+    CheckKills(10, 0, 0, 0);
+    TabBoardResetCheckpointKills(false);
+    TabBoardSampleCheckpointKills(10, 0, 1);
+    TabBoardIdleSpecialKill(10, 43);
+    TabBoardSampleCheckpointKills(10, 0, 1, 43, 0, 1);
+    TabBoardSampleCheckpointKills(10, 0, 1, 43, 0, 2);
+    CheckKills(10, 0, 2, 0);
+    TabBoardSampleCheckpointKills(10, 0, 2, 43, 0, 2);
+    CheckKills(10, 0, 2, 0);
+    TabBoardSampleCheckpointKills(10, 0, 2);
+    CheckKills(10, 0, 2, 0);
+    TabBoardSampleCheckpointKills(10, 0, 2, 44, 0, 1);
+    TabBoardSampleCheckpointKills(10, 0, 2, 44, 0, 3);
+    TabBoardSampleCheckpointKills(10, 0, 2, 44, 0, 0);
+    TabBoardSampleCheckpointKills(10, 0, 2, 44, 0, 1);
+    CheckKills(10, 0, 5, 0);
+    TabBoardResetCheckpointKills(false);
+    for (int i = 1; i <= 64; ++i) TabBoardSampleCheckpointKills(i, 0, 0);
+    TabBoardSampleCheckpointKills(65, 3, 2);
+    CheckKills(65, 3, 2, 0);
+    TabBoardResetCheckpointKills(false);
+    TabBoardIdleSpecialKill(10, 42);
+    TabBoardSampleCheckpointKills(10, 4, 3, 42, 0, 1);
+    CheckKills(10, 4, 4, 0);
 }
 
 int main() {
@@ -215,6 +276,35 @@ int main() {
     CheckCommands({"-showscores"});
     SkCmd_TabVanillaUp(nullptr);
     CheckCommands({});
+
+    TabBoardToggle();
+    now += 1000;
+    SkCmd_TabDown(nullptr);
+    const int beforeMenu = gathers;
+    g_paintGameUiVisible = true;
+    TabBoardTick();
+    assert(!TabBoardShowing());
+    g_paintGameUiVisible = false;
+    TabBoardTick();
+    TabBoardTick();
+    assert(TabBoardShowing() && gathers == beforeMenu + 1);
+    hidden = true;
+    TabBoardTick();
+    assert(!TabBoardShowing());
+    SkCmd_TabUp(nullptr);
+    hidden = false;
+    TabBoardTick();
+    assert(!TabBoardShowing()); // A release while hidden must not reopen it.
+    CheckCommands({});
+
+    hidden = true;
+    SkCmd_TabDown(nullptr);
+    CheckCommands({"+showscores"});
+    hidden = false;
+    TabBoardTick();
+    assert(!TabBoardShowing()); // Respect the route chosen on key-down.
+    SkCmd_TabUp(nullptr);
+    CheckCommands({"-showscores"});
 }
 '''
 

@@ -670,7 +670,7 @@ static bool HudAnyCustomPaintWanted() {
 		|| (g_optFireGateHud && (g_fireGateHudReload || g_fireGateHudFire)) || g_optHazMolotov || g_optHazBileJar || g_optHazSpitter) return true;
 	if (g_optAmmoHud || g_optAmmoHudSecClip || g_optItemHud) return true;
 	if (g_ammoGfxStyle != 0) return true;
-	if (g_optUpgradeAmmoHud) return true;
+	if (g_upgradeAmmoHud.Wanted()) return true;
 	if (g_optBwSelfHud) return true;
 	if (g_optCustomDirectorHud || g_optDirectorPhaseHud) return true;
 	if (g_optRouteProgressHud && (g_routeProgressMode == 1
@@ -2346,7 +2346,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 			ThrowNoticeHudPaint();
 		if (customHudVisible && HudWantsDraw(g_optVoiceHud, kMenuPageVoiceHud))
 			VoiceHudPaint();
-		if (customHudVisible && HudWantsDraw(g_optUpgradeAmmoHud, kMenuPageUpgradeAmmoHud))
+		if (customHudVisible && HudWantsDraw(g_upgradeAmmoHud.Wanted(), kMenuPageUpgradeAmmoHud))
 			UpgradeAmmoHudPaint();
 		if (customHudVisible && HudWantsDraw(g_optBwSelfHud, kMenuPageBwSelfHud))
 			BwSelfHudPaint();

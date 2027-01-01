@@ -90,7 +90,6 @@ extern bool g_optHideAllCustomHud;
 extern bool g_optMateLastLife, g_optMateSave, g_optMateLowHp;
 void MateAlertOnRescue(int helper);
 void WorldNoticeRescuePump();
-extern bool g_optUpgradeAmmoHud;
 extern bool g_upgradeAmmoHudAbs;
 extern int g_upgradeAmmoHudAlign, g_upgradeAmmoHudOffX, g_upgradeAmmoHudOffY, g_upgradeAmmoHudScale;
 extern bool g_optBwSelfHud;
@@ -370,7 +369,7 @@ constexpr int kTeamCapSmoker = 1;
 // Returns a canonical portrait index; only unresolved raw slots use cast fallback.
 // playerInfo must describe e at this sampling point (no engine queries or retained pointer).
 int TeamHudResolveAvatarProp(void* e, int rawProp, const PlayerInfo* playerInfo);
-bool TeamHudEntQualifies(int entIdx, void* e, int* outProp);
+int TeamHudTabCharacter(void* e, const PlayerInfo& playerInfo);
 void TeamHudFillSlot(TeamHudSlot& s, void* e, int entIdx, int faceCh, bool isLocal, bool showIdleOwner, const PlayerInfo* sampled);
 void TeamHudReadWepsCached(void* e, int entIdx, TeamHudSlot* s, DWORD maxAgeMs);
 void TeamHudReadWeps(void* e, TeamHudSlot* s);

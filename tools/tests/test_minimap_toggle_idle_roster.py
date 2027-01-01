@@ -43,6 +43,7 @@ HUD_STUBS = r"""
 #include <cstring>
 #include <cwchar>
 #include <Windows.h>
+constexpr int kTeamHudMax = 16;
 struct PlayerInfo { bool bot; int userid; char name[32]; unsigned char pad1[80]; };
 PlayerInfo info[33]{};
 int owners[33]{},teams[33]{};

@@ -185,23 +185,45 @@ void RuntimeEvent(const char* module, const char* event) {
 	ReleaseSRWLockExclusive(&s_queueLock);
 }
 
+// A zero-precision string conversion consumes the same argument without
+// displaying a name, path or command. Keep the surrounding counters and
+// timings. Unknown conversions and dynamic widths fail closed.
+static const char* PrivateLogFormat(const char* fmt) {
+	static char safe[1024]; // Held under s_queueLock, including formatting.
+	const char* from = fmt;
+	size_t used = 0;
+	for (const char* p = fmt; (p = strchr(p, '%')) != nullptr; ++p) {
+		const char* field = p++;
+		p += strspn(p, "-+ #0.123456789hljztLI");
+		if (!*p) return nullptr;
+		if (strchr("diuoxXfFeEgGaAp%", *p)) continue;
+		if (*p != 's') return nullptr;
+		const char* hidden = p[-1] == 'l' ? "%.0ls[redacted]" : "%.0s[redacted]";
+		const size_t keep = field - from, length = strlen(hidden);
+		if (used + keep + length >= sizeof(safe)) return nullptr;
+		memcpy(safe + used, from, keep);
+		memcpy(safe + used + keep, hidden, length);
+		used += keep + length;
+		from = p + 1;
+	}
+	if (!used) return fmt;
+	const size_t tail = strlen(from);
+	if (used + tail >= sizeof(safe)) return nullptr;
+	memcpy(safe + used, from, tail + 1);
+	return safe;
+}
+
 void Log(const char* fmt, ...) {
 	if (!BeginLine(true)) return;
 	{
 		char line[1024];
 		const int prefix = snprintf(line,sizeof(line),"[+%lu ms] [Debug] ",GetTickCount()-s_logStart);
-		// Legacy string arguments can include player names, paths and commands.
-		bool redact = false;
-		for (const char* p = fmt; (p = strchr(p, '%')) != nullptr; ++p) {
-			++p;
-			p += strspn(p, "-+ #0.*123456789hljztLI");
-			if (!*p || !strchr("diuoxXfFeEgGaAp%", *p)) { redact = true; break; }
-		}
 		const bool crash = !strncmp(fmt, "crash filter code=", 18);
-		if (redact && !crash) snprintf(line+prefix,sizeof(line)-prefix, "%.*s[details withheld]", int(strcspn(fmt, "%\r\n")), fmt);
+		const char* format = crash ? fmt : PrivateLogFormat(fmt);
+		if (!format) snprintf(line+prefix,sizeof(line)-prefix, "%.*s[details withheld]", int(strcspn(fmt, "%\r\n")), fmt);
 		else {
 			va_list ap; va_start(ap, fmt);
-			vsnprintf(line+prefix,sizeof(line)-prefix,fmt,ap);
+			vsnprintf(line+prefix,sizeof(line)-prefix,format,ap);
 			va_end(ap);
 		}
 		line[strcspn(line,"\r\n")] = 0;

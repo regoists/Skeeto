@@ -73,8 +73,9 @@ static std::atomic<skthrowvoice::Gate> g_cfThrowGate{};
 static skthrowvoice::Window g_cfThrowWindow;
 static int g_cfThrowLocal = 0;
 
-static void CfThrowVoiceInvalidate() {
+void CfThrowVoiceInvalidate() {
 	g_cfThrowGate.store({}, std::memory_order_release);
+	g_cfThrowVoiceReady.store(false, std::memory_order_release);
 	g_cfThrowWindow = {};
 	g_throwVoiceSession.fetch_add(1, std::memory_order_relaxed);
 }
@@ -266,7 +267,9 @@ void ThrowNoticeOnClientClass(ClientClass* cc) {
 }
 
 void ThrowNoticeHudPump() {
-	const unsigned resources = CfThrowVoiceRefresh();
+	// A stock-sound hook can be live even without the separate local SFX interface.
+	unsigned resources = CfThrowVoiceRefresh();
+	if (resources && !EngLocalSfxAvailable()) resources = 0;
 	const bool baseLive = SkeetoFeaturesOn() && g_run.load(std::memory_order_relaxed)
 		&& g_paintInGame.load(std::memory_order_relaxed) && !g_paintLoading.load(std::memory_order_relaxed)
 		&& !g_hudPostMissionQuiet;

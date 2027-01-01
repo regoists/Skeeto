@@ -256,6 +256,24 @@ def hud_choice_violations(run: Run) -> list[str]:
             clear = actions[key + ("deselect",)]
             if clear["choice"] or clear["marked"][1] or clear["changed"] or persisted(clear):
                 bad.append(f"deselect {key}: {clear}")
+    toggles = {
+        "kMenuPageUpgradeAmmoHud": {
+            "显示高爆弹 / 燃烧弹 / 激光 HUD": "upgradeammo_hud",
+            "显示高爆弹": "upgradeammo_hud_explosive",
+            "显示燃烧弹": "upgradeammo_hud_incendiary",
+            "显示激光瞄准器": "upgradeammo_hud_laser",
+        },
+        "kMenuPageTabBoard": {
+            "显示主武器和弹药": "tab_board_primary",
+            "显示副武器": "tab_board_secondary",
+        },
+    }
+    for page, labels in toggles.items():
+        for label, field in labels.items():
+            matches = [run.press[page, sub, digit] for sub in range(run.subs[page])
+                       for digit, text in run.rows(page, sub).items() if text.split("【")[0].strip() == label]
+            if len(matches) != 1 or matches[0]["changed"] != [field] or matches[0]["saves"] != 1:
+                bad.append(f"{page} {label}: expected one edit to {field}, got {matches}")
     return bad
 
 
@@ -552,7 +570,8 @@ def main() -> None:
         app = Tree(work, "app", built_core=args.smoke)
         # Exercise paging, toggles, numeric choices and dynamic HUD rows. Each
         # sampled key still starts in its own process with fresh settings.
-        sample = {"kMenuPageRoot", "kMenuPageElimHud", "kMenuPageSpeed", "kMenuPageTankRockNotice"}
+        sample = {"kMenuPageRoot", "kMenuPageElimHud", "kMenuPageSpeed", "kMenuPageTankRockNotice",
+                  "kMenuPageUpgradeAmmoHud", "kMenuPageTabBoard"}
         only = sample if args.smoke else None
         default = app.run(only=only)
         assert {page for page, _ in default.paint} == (only or set(default.ids)), "missing menu pages"

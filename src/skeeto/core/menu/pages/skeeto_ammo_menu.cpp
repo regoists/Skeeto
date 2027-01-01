@@ -51,9 +51,11 @@ static bool UpgradeAmmoHudMenuKeyImpl(int digit) {
 	const UpgradeAmmoHudMenuItem* item = MenuRowAt(kUpgradeAmmoHudMenuItems, g_menuSub, digit);
 	if (!item) return false;
 	switch (item->action) {
-	case UpgradeAmmoHudMenuAction::Toggle:
-		g_optUpgradeAmmoHud = !g_optUpgradeAmmoHud;
+	case UpgradeAmmoHudMenuAction::Toggle: {
+		bool& enabled = g_upgradeAmmoHud.*item->option;
+		enabled = !enabled;
 		break;
+	}
 	case UpgradeAmmoHudMenuAction::AdjustScale:
 		return MenuSelectChoice(digit);
 	case UpgradeAmmoHudMenuAction::ResetPosition:
@@ -66,7 +68,7 @@ static bool UpgradeAmmoHudMenuKeyImpl(int digit) {
 	ClampUpgradeAmmoHud();
 	SaveSettings();
 	Log("menu: upgradeAmmoHud=%d ox=%d oy=%d scale=%d",
-		g_optUpgradeAmmoHud ? 1 : 0, g_upgradeAmmoHudOffX, g_upgradeAmmoHudOffY,
+		g_upgradeAmmoHud.enabled ? 1 : 0, g_upgradeAmmoHudOffX, g_upgradeAmmoHudOffY,
 		g_upgradeAmmoHudScale);
 	EngClientCmd("play buttons/button14");
 	return true;

@@ -168,26 +168,6 @@ static int TabReadByte(void* e, int off, int dflt) {
 }
 
 
-// Survivor row qualification for the board. Same as TeamHudEntQualifies except
-// that dead survivors (observer, lifeState dead, hp 0) stay listed: the teammate
-// HUD's ghost/observer filter is not reused here.
-static bool TabSurvQualify(int i, void* e, const PlayerInfo& playerInfo, int* outProp, bool* deadObs) {
-	*deadObs = false;
-	*outProp = -1;
-	if (TeamHudEntQualifies(i, e, outProp)) return true;
-	if (HudReadEntityIntOr(e, g_offTeam, 0) != 2) return false;
-	const int zc = HudReadEntityIntOr(e, g_offZombieClass, 0);
-	if (zc >= 1 && zc <= 8) return false;
-	const bool alive = TabReadByte(e, g_offLifeState, 1) == 0;
-	const int hp = HudReadEntityIntOr(e, g_offHealth, 0);
-	if (alive && hp > 0) return false; // not the dead-observer case: keep the shared filter
-	int rawProp = HudReadEntityIntOr(e, g_offSurvivorCharacter, -1);
-	int prop = TeamHudResolveAvatarProp(e, rawProp, &playerInfo);
-	*outProp = prop;
-	*deadObs = true;
-	return true;
-}
-
 static void TabBoardGather() {
 	const DWORD now = GetTickCount();
 	if (g_tbGatherAt && (now - g_tbGatherAt) < 100u) return;
@@ -254,15 +234,15 @@ static void TabBoardGather() {
 		}
 		if (team == 2) {
 			if (nSurv >= kTabRowsMax) continue;
-			int prop = -1;
-			bool deadObs = false;
-			if (!TabSurvQualify(i, e, pi, &prop, &deadObs)) continue;
+			// The current team and PlayerInfo admit the row, including dead observers.
+			// A previous infected class can persist after a player becomes a survivor.
+			const int prop = TeamHudTabCharacter(e, pi);
 			TeamHudSlot s{};
 			// TAB checks the idle owner against the current scoreboard roster.
 			TeamHudFillSlot(s, e, i, prop, r.local, false, &pi);
 			int v = 0;
 			const bool prDead = pr && TabPrRead(pr, TabPrField::Alive, i, &v) && v == 0;
-			const bool dead = s.dead || deadObs || prDead;
+			const bool dead = s.dead || prDead;
 			if (gearOk && !dead) TeamHudReadWepsCached(e, i, &s, 250u);
 			r.ch = (prop >= 0 && prop < kTeamHudCharMax) ? prop : -1;
 			r.hp = dead ? 0 : s.hp;
@@ -591,7 +571,8 @@ void TabBoardDraw(bool preview, bool quiet) {
 		ps.quiet = quiet;
 		panel_ui::Animate(ps, false, 0);
 	}
-	const auto& d = tab_ui::For(ps.theme);
+	const auto& design = tab_ui::For(ps.theme);
+	const auto d = design.WithWeapons(display.showPrimary, display.showSecondary);
 	const int tier = rows > 16 ? 2 : (rows > 8 ? 1 : 0);
 	const int rowD = d.rows[tier];
 	const int moreLines = (g_tbSurvMore > 0 ? 1 : 0) + (g_tbInfMore > 0 ? 1 : 0);
@@ -618,7 +599,7 @@ void TabBoardDraw(bool preview, bool quiet) {
 		if (sc > fit && sc - kHudScaleStep >= kHudScaleMin) sc -= kHudScaleStep;
 	}
 	auto U = [&](int n) { return HudScalePxPanel(n, sc, display.resolutionScale); };
-	TabBoardEnsureFonts(sc, d);
+	TabBoardEnsureFonts(sc, design);
 	if (!g_tbFontName || !g_tbFontSmall) return;
 
 	const int W = U(d.width);
@@ -894,7 +875,7 @@ void TabBoardDraw(bool preview, bool quiet) {
 			// Weapons (same letterbox icons as the teammate HUD) + items. During HUD
 			// quiet no material icons are touched.
 			if (!r.dead && icons) {
-				if (r.wep != TW_None) {
+				if (d.HasPrimary() && r.wep != TW_None) {
 					const int priX = x0 + U(d.primary);
 					int iconW = U(d.primaryWidth - 6);
 					wchar_t ammoText[12]{};
@@ -913,13 +894,13 @@ void TabBoardDraw(bool preview, bool quiet) {
 					if (ammoText[0] && ammoX >= priX)
 						TbText(g_tbFontSmall, ammoX, cy + U(1), g_tbPxSmall,
 							r.clip == 0 ? RGB(234, 84, 84) : RGB(206, 212, 222), ammoText);
-				} else {
+				} else if (d.HasPrimary()) {
 					TbText(g_tbFontSmall, x0 + U(d.primary), cy, g_tbPxSmall, cDim, L"\x2014");
 				}
-				if (r.side != TW_None) {
+				if (d.HasSecondary() && r.side != TW_None) {
 					TeamHudDrawWepIconLetterbox(x0 + U(d.secondary), cy - wepH / 2, U(kTbWSec - 4), wepH, r.side,
 						r.side == TW_Melee ? r.melee : nullptr);
-				} else {
+				} else if (d.HasSecondary()) {
 					TbText(g_tbFontSmall, x0 + U(d.secondary), cy, g_tbPxSmall, cDim, L"\x2014");
 				}
 				const int is = itemS, ig = U(5);
@@ -1007,8 +988,9 @@ void TabBoardOnPlayerDeath(void* ev) {
 	if (atk <= 0 || atk == vic) return;
 	const int kind = KillFeedVicKind(EvStr(ev, "victimname"));
 	if (kind >= kKfVicHunter && kind <= kKfVicTank) { // SI incl. Tank; no witch/commons
-		if (!CkptZombieKillsReady())
-			TabBoardCountKindKill(atk, 1);
+		const int credited = TabBoardCreditUid(atk);
+		if (!CkptZombieKillsReady()) TabBoardRecordKill(credited, 1);
+		else if (credited != atk) TabBoardIdleSpecialKill(credited, atk);
 		return;
 	}
 	// Survivor player killed: credit an infected attacker (versus board column).

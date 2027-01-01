@@ -31,7 +31,7 @@ static int botOwner;
 static int unownedBotSamples;
 static bool idleResourceAvailable=true,ownerConnected=true;
 static int g_tbOffHumanSpecUid=4;
-static int optionalReads, tabSamples, ownerCommon, ownerSpecial;
+static int optionalReads, tabSamples, ownerCommon, ownerSpecial, proxyUid, proxyCommon, proxySpecial;
 static DWORD tick = 1000;
 
 void* g_engine = slots;
@@ -90,12 +90,15 @@ bool EntRead(const void* entity,int offset,int* out) {
     *out=botOwner; return true;
 }
 /* SHARED_IDLE_OWNER */
-void TabBoardSampleCheckpointKills(int uid, int common, int special) {
+void TabBoardSampleCheckpointKills(int uid, int common, int special, int bot, int botCi, int botSi) {
     ++tabSamples;
     if (uid==13) ++unownedBotSamples;
     if (uid == botOwner) {
         ownerCommon = common;
         ownerSpecial = special;
+        proxyUid = bot;
+        proxyCommon = botCi;
+        proxySpecial = botSi;
     }
 }
 void ChapStatsApplyCheckpointFields(ChapStatsRec&, void*) { ++optionalReads; }
@@ -145,6 +148,7 @@ int main() {
     assert(bot->st[kCsCi] == 9 && bot->st[kCsTank] == 2);
     assert(optionalReads == 3 && tabSamples == 3);
     assert(ownerCommon == 4 && ownerSpecial == 1);
+    assert(proxyUid == 13 && proxyCommon == 9 && proxySpecial == 2);
 
     slots[4].kills[0] = slots[4].kills[1] = 0;
     tick += 499;
@@ -152,7 +156,8 @@ int main() {
     assert(tabSamples == 3 && ownerCommon == 4);
     ++tick;
     ChapStatsCkptPaintPump();
-    assert(tabSamples == 6 && ownerCommon == 9 && ownerSpecial == 2);
+    assert(tabSamples == 6 && ownerCommon == 0 && ownerSpecial == 0);
+    assert(proxyUid == 13 && proxyCommon == 9 && proxySpecial == 2);
 
     first->st[kCsCi] = 17;
     PutPlayer(1, 11, 2, 201, false, "Replacement");

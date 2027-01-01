@@ -25,7 +25,7 @@ static std::atomic_int g_dbgLocalEnt{3};
 static std::atomic_bool g_engineSoundInternalHooked{true},g_soundStartHooked{true};
 static bool g_engineSoundHooked=false, g_optSound=true,g_optPauseSampling=false,g_hudPostMissionQuiet=false;
 static int g_optSfxVol=58, held=0, emits=0, picks=0, forwarded=0, faults=0;
-static bool survivor=true,emitOk=true,features=true;
+static bool survivor=true,features=true,loseSlotOnPick=false;
 static unsigned catalog=1, available=7;
 static const char* pack="ci_test";
 static char last[96]{};
@@ -48,11 +48,21 @@ static bool DlcResolveKillVoiceNamed(const char* channel,const char* key,DlcFx* 
     else strcpy_s(fx->sound,kind==2&&!strcmp(pack,"partial")?"missing.wav":key);
     return true;
 }
-static bool DlcPickSound(const DlcFx* fx,char* out,size_t count){
-    ++picks;strcpy_s(out,count,fx->sound[0]?fx->sound:fx->soundExtra[0]);return *out!=0;
+static void __fastcall LocalSound(void*,void*,void*,int source,int channel,const char* name,float vol,
+        float,int,int,const float*,const float*,void*,bool,float,int){
+    assert(source==-1 && channel>=136 && channel<144 && vol==.58f);
+    ++emits;strcpy_s(last,name);
 }
-static bool EngEmitLocalSfx(const char* name,float vol){
-    assert(vol==.58f);if(!emitOk)return false;++emits;strcpy_s(last,name);return true;
+enum class SfxEmitBus { KillFeedback, ClientUx };
+static void* g_engine=nullptr;
+static constexpr int kEmitSoundIdx=5;
+static bool g_emitSoundOk=true;
+static void* entries[kEmitSoundIdx+1]{};
+static void** table=entries;
+static void* g_engineSound=nullptr;
+static bool DlcPickSound(const DlcFx* fx,char* out,size_t count){
+    if(loseSlotOnPick) entries[kEmitSoundIdx]=nullptr;
+    ++picks;strcpy_s(out,count,fx->sound[0]?fx->sound:fx->soundExtra[0]);return *out!=0;
 }
 struct ClientClass {const char* name;uint8_t* table;};
 struct PlayerInfo {int userid;char name[32];};
@@ -61,9 +71,10 @@ static ClientClass* activeClass;
 static int g_offTeam=1;
 namespace skmem {
 static void NoteFault(uintptr_t){++faults;}
+static bool Copy(void* out,const void* src,size_t size){memcpy(out,src,size);return true;}
 }
 static uint8_t* FindRecvProp(uint8_t* table,const char*){return table;}
-static bool IsExec(void* p){return p!=nullptr;}
+static bool IsExec(void* p){return p && p!=&projectile;}
 static void* EntGet(int n){return n==55?&projectile:nullptr;}
 static void* EntClientClass(int){return activeClass;}
 static int EntGetRefHandle(void* entity){return static_cast<int>(*static_cast<unsigned long*>(entity));}
@@ -123,6 +134,13 @@ int main() {
     auto equip=[&](int kind){held=kind;ThrowNoticeHudPump();};
     equip(1);assert(start(molly)==.9f && !CfThrowVoiceHooksWanted());
     g_optCfThrowVoice=true;
+    // Sound interception can succeed without the separate playback interface.
+    equip(1);assert(!g_cfThrowVoiceReady && !CfThrowVoiceHooksWanted() && start(molly)==.9f);
+    g_engineSound=&table;
+    equip(1);assert(!g_cfThrowVoiceReady && start(molly)==.9f);
+    entries[kEmitSoundIdx]=&projectile;
+    equip(1);assert(!g_cfThrowVoiceReady && start(molly)==.9f && g_emitSoundOk);
+    entries[kEmitSoundIdx]=reinterpret_cast<void*>(&LocalSound);
     equip(1);assert(g_cfThrowVoiceReady && !g_optThrowNoticeHud);
     assert(start(molly)==0 && start(molly)==0 && start(shared)==0);
     assert(start(pipe)==.9f && start(bile)==.9f && start(molly,4)==.9f);
@@ -166,8 +184,13 @@ int main() {
     equip(1);g_dbgLocalEnt=5;assert(start(molly)==.9f);g_dbgLocalEnt=3;
     survivor=false;assert(start(molly)==.9f);survivor=true;
     projectile+=4096;receive(1);clockMs+=1001;equip(0);assert(emits==4);
-    emitOk=false;projectile+=4096;receive(1);equip(0);assert(start(molly)==.9f && emits==4);
-    emitOk=true;
+    // Failure after the readiness check must immediately release pending speech.
+    loseSlotOnPick=true;projectile+=4096;receive(1);equip(0);
+    assert(start(molly)==.9f && emits==4 && !g_emitSoundOk && !g_cfThrowVoiceReady);
+    loseSlotOnPick=false;
+    entries[kEmitSoundIdx]=reinterpret_cast<void*>(&LocalSound);
+    equip(1);assert(!CfThrowVoiceHooksWanted() && !g_cfThrowVoiceReady && start(molly)==.9f);
+    g_emitSoundOk=true; // fresh engine session for the remaining cases
     g_optSound=false;equip(1);assert(!g_cfThrowVoiceReady && start(molly)==.9f);
     g_optSound=true;g_optSfxVol=0;equip(1);assert(start(molly)==.9f);
     g_optSfxVol=58;g_optPauseSampling=true;equip(1);assert(start(molly)==.9f);
@@ -180,7 +203,9 @@ int main() {
     projectile+=4096;receive(1);equip(0);assert(emits==5);
     clockMs=0xfffffff0u;equip(1);clockMs=500;equip(0);assert(start(molly)==0);
     clockMs=1300;equip(0);assert(start(molly)==.9f);
-    g_optCfThrowVoice=false;equip(0);
+    equip(1);assert(start(molly)==0);
+    toggleVoice();assert(!g_optCfThrowVoice && !g_cfThrowVoiceReady && start(molly)==.9f);
+    equip(0);
     assert(*slot==Native && *jarSlot==Foreign && !g_cfThrowVoiceReady && start(molly)==.9f);
 }
 '''
@@ -188,7 +213,13 @@ int main() {
 def main():
     throw = (CORE / "clientux/combat/skeeto_throw_notice.cpp").read_text(encoding="utf-8-sig")
     sound = (CORE / "clientux/system/skeeto_sound_volume_runtime.cpp").read_text(encoding="utf-8-sig")
+    engine = (CORE / "bus/helpers/skeeto_engine_sound.cpp").read_text(encoding="utf-8-sig")
+    emit = engine[engine.index("using LocalEmitSoundFn"):engine.index("int EngEmitLocalSpatialVoice(")]
+    emit = "bool EngEmitLocalSfxBus(const char*,float,SfxEmitBus,int=100);\n" + emit
     production = throw[throw.index("bool g_optThrowNoticeHud ="):throw.index("void ThrowNoticeHudPaint()")]
+    menu = (CORE / "menu/pages/skeeto_hit_feedback_menu.cpp").read_text(encoding="utf-8-sig")
+    toggle = menu.split("case HitFeedbackMenuAction::ToggleThrowVoice:",1)[1].split("break;",1)[0]
+    production += "\nstatic void toggleVoice(){" + toggle + "}\n"
     hooks = "\n".join(block(sound, pattern) for pattern in (
         r'^static constexpr char SoundPathLower\(',
         r'^static constexpr bool SoundPathStartsWith\(',
@@ -201,7 +232,7 @@ def main():
     ))
     with tempfile.TemporaryDirectory(prefix="skeeto-throw-voice-") as directory:
         work = Path(directory)
-        cpp = write_cpp(work / "fixture.cpp", PREFIX + production + hooks + CASES)
+        cpp = write_cpp(work / "fixture.cpp", PREFIX + emit + production + hooks + CASES)
         exe = work / "fixture.exe"
         compile_cpp([cpp], exe, flags=("/MT", *CPP17, "/W3", "/WX"), includes=[CORE])
         check_fixture(exe, timeout=10)

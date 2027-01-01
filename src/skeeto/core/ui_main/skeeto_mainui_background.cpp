@@ -40,10 +40,6 @@ static bool g_backgroundScanAttempted = false;
 static void BackgroundRestoreOriginal();
 static void BackgroundClearHoldPlaceholder();
 
-static void BackgroundLogBridge(const char* text) {
-	if (text && text[0]) Log("%s", text);
-}
-
 static bool BackgroundCoreWanted() {
 	return g_optBackgroundEngine;
 }
@@ -53,7 +49,7 @@ static bool BackgroundEnsureInitialized() {
 	if (g_backgroundShutdownPending.load(std::memory_order_acquire)) return false;
 	if (g_backgroundCoreInitialized.load(std::memory_order_acquire)) return true;
 	if (!BackgroundCoreWanted()) return false;
-	SkeetoBackgroundInitialize(g_gameL4d2Dir, &BackgroundLogBridge);
+	SkeetoBackgroundInitialize(g_gameL4d2Dir, &Log);
 	g_backgroundCoreInitialized.store(true, std::memory_order_release);
 	return true;
 }

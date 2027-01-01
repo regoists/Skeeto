@@ -295,6 +295,25 @@ const Design& For(PanelTheme theme) {
 	return designs[static_cast<int>(theme)];
 }
 
+Design Design::WithWeapons(bool showPrimary, bool showSecondary) const {
+	Design layout = *this;
+	const int pri = showPrimary ? secondary - primary : 0;
+	const int sec = showSecondary ? items - secondary : 0;
+	const int freed = items - primary - pri - sec;
+	// Keep scores and infected rows fixed. The survivor gauge grows toward
+	// the loadout, which sits to its left in Tsuki and to its right elsewhere.
+	if (survivors.hp > items) {
+		layout.items -= freed;
+		layout.survivors.hp -= freed;
+	} else {
+		layout.primary += freed;
+		layout.survivors.status += freed;
+	}
+	layout.survivors.barWidth += freed;
+	layout.secondary = layout.primary + pri;
+	return layout;
+}
+
 int Stage::Badge(int x, int cy, int h, int pad, const wchar_t* label, COLORREF fill, int alpha, COLORREF text) const {
 	if (!label || !*label) return 0;
 	const int w = SurfTextWFont(smallFont, label) + 2 * pad;
@@ -366,8 +385,8 @@ void Stage::Columns(int y, int height, bool inf, bool detail) const {
 		left(v.status, v.status + d.statusWidth, UiText(UiId::TabBoardColStatus, L"状态"), d.muted);
 	}
 	if (!inf) {
-		left(d.primary, d.secondary, UiText(UiId::TabBoardColPri, L"主武器"), d.muted);
-		left(d.secondary, d.items, UiText(UiId::TabBoardColSec, L"副武器"), d.muted);
+		if (d.HasPrimary()) left(d.primary, d.secondary, UiText(UiId::TabBoardColPri, L"主武器"), d.muted);
+		if (d.HasSecondary()) left(d.secondary, d.items, UiText(UiId::TabBoardColSec, L"副武器"), d.muted);
 		left(d.items, d.items + 82, UiText(UiId::TabBoardColItems, L"物品"), d.muted);
 		TbTextRight(smallFont, X(d.ci), cy, smallPx, d.muted, UiText(UiId::TabBoardColCi, L"普感"));
 	}

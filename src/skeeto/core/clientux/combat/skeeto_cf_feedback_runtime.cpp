@@ -431,13 +431,15 @@ void CfFeedbackResetLayout() {
 void SkCmd_CfFeedback(int* cmd) {
 	const char* arg = CmdArgC(cmd) > 1 ? CmdArg(cmd, 1) : "";
 	if (!strcmp(arg, "status")) {
+		constexpr char format[] = "[Skeeto CF] mode=%d host=%d host_events=%d client_events=%d charge=%d/40 dropped=%d";
+		const int mode = g_cfFeedbackMode, host = ListenIsHost() ? 1 : 0;
+		const int hostEvents = g_cfHudHostEvents.load(), clientEvents = g_cfHudClientEvents.load();
+		const int charge = g_cfHudChargeStatus.load(), dropped = g_cfHudDropped.load();
 		char text[240]{};
-		snprintf(text, sizeof(text),
-			"[Skeeto CF] mode=%d host=%d host_events=%d client_events=%d charge=%d/40 dropped=%d",
-			g_cfFeedbackMode, ListenIsHost() ? 1 : 0,
-			g_cfHudHostEvents.load(), g_cfHudClientEvents.load(),
-			g_cfHudChargeStatus.load(), g_cfHudDropped.load());
-		ConEcho(text); Log("%s", text); return;
+		snprintf(text, sizeof(text), format, mode, host, hostEvents, clientEvents, charge, dropped);
+		ConEcho(text);
+		Log(format, mode, host, hostEvents, clientEvents, charge, dropped);
+		return;
 	}
 	int next = g_cfFeedbackMode;
 	if (!arg[0]) next = (next + 1) % 3;

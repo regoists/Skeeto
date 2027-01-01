@@ -13,7 +13,14 @@ int SurfTextWFont(unsigned long,const wchar_t*){return 0;}
 void* EntGet(int){++calls;return nullptr;}
 void* EntNetworkable(int){++calls;return nullptr;}
 void* EntFromHandle(int){++calls;return nullptr;}
-int EntHighestIndex(){++calls;return 0;}
+static int highestIndex=0;
+static const char* gameMode="coop";
+void* CvarFind(const char* name){return Same(name,"mp_gamemode")?&gameMode:nullptr;}
+bool CvarReadNativeText(void* var,char* out,size_t cap){
+    if(var!=&gameMode||!gameMode)return false;
+    return strcpy_s(out,cap,gameMode)==0;
+}
+int EntHighestIndex(){++calls;return highestIndex;}
 int EngLocal(){++calls;return 1;}
 bool EngInGame(){++calls;return false;}
 bool ListenCampaignFlowPercent(int*){return false;}
@@ -74,6 +81,78 @@ static void* scanObject=nullptr;
 static void* __fastcall ScanEntity(void*,void*,int){++liveLookups;return scanObject;}
 static void* scanMethods[4]={(void*)&ScanNetworkable,nullptr,nullptr,(void*)&ScanEntity};
 static void** fakeEntityList=scanMethods;
+namespace enemy_fixture {
+struct Pawn {
+    Vec pos;
+    int team=3,kind=3;
+    unsigned char life=0,ghost=0,ragdoll=0;
+    unsigned short solid=0;
+    const char* name=nullptr;
+    bool dormant=false;
+};
+static Pawn slots[513];
+static int probes;
+static void* __fastcall Network(void*,void*,int slot){
+    ++probes;
+    scanClass.name=slots[slot].name;
+    scanDormant=slots[slot].dormant;
+    scanObject=&slots[slot];
+    return scanClass.name?&fakeNetworkable:nullptr;
+}
+static void Markers(){
+    Check(!skeeto_nav::Get(skeeto_nav::kEnemiesSetting),"enemy markers default off");
+    static RecvProp fields[7]{};
+    static RecvTable table{fields,7};
+    const char* names[]={"m_vecOrigin","m_iTeamNum","m_zombieClass","m_lifeState","m_isGhost","m_bClientSideRagdoll","m_usSolidFlags"};
+    const int offsets[]={offsetof(Pawn,pos),offsetof(Pawn,team),offsetof(Pawn,kind),offsetof(Pawn,life),
+                         offsetof(Pawn,ghost),offsetof(Pawn,ragdoll),offsetof(Pawn,solid)};
+    for(int i=0;i<7;++i){fields[i].name=names[i];fields[i].offset=offsets[i];}
+    auto saved=entities;
+    scanClass.table=&table;::propertyCount=0;entities=&fakeEntityList;scanMethods[0]=(void*)&Network;
+    minimap::Scene scene;
+    scene.view.Prepare();
+    auto tick=[&](unsigned now){enemy_scan::Tick(now,scene.view,8);enemy_scan::Collect(scene);};
+    auto has=[](int slot){
+        for(int i=0;i<enemy_scan::count;++i)if(enemy_scan::tracked[i].slot==slot)return true;
+        return false;
+    };
+    for(int i=1;i<=5;++i)slots[i].name="CTerrorPlayer";
+    slots[1].team=2;slots[2].ghost=1;slots[3].life=1;slots[4].kind=8;
+    highestIndex=512;
+    for(int i=9;i<=264;++i){
+        slots[i].name="Infected";slots[i].pos.x=float(500-i);
+    }
+    slots[9].pos.x=20;slots[10].pos.x=801;slots[11].pos.z=201;
+    slots[12].ragdoll=1;slots[13].solid=4;slots[14].dormant=true;
+    slots[265].name="Witch";slots[265].pos.x=4000;
+    slots[512].name="Infected";slots[512].pos.x=10;
+    tick(100);
+    Check(probes==8+256&&scene.enemyCount==96&&has(9)&&has(264)&&!has(120),"immediate low slot and nearest commons within one bounded slice");
+    Check(has(4)&&has(5)&&!has(1)&&!has(2)&&!has(3),"only live non-ghost infected");
+    tick(104);
+    Check(probes==8+256&&!has(265),"high refresh rate does not rerun discovery");
+    slots[9].name="CWeaponSpawn";
+    tick(125);
+    Check(scene.enemyCount==96&&has(265)&&has(512)&&!has(9)&&has(4)&&has(5),"Witch and nearby high slot displace distant commons; stale slot removed");
+    Check(scene.enemies[95].kind==minimap::EnemyKind::Witch&&scene.enemies[94].kind==minimap::EnemyKind::Tank,"Witch and Tank retain their own markers");
+    highestIndex=15;slots[15].pos.x=800;slots[15].pos.z=200;
+    tick(150);
+    Check(scene.enemyCount==3&&has(15)&&!has(265),"dormancy, corpses, range, height, and shrinking slot range");
+    for(const char* mode:{"realism","survival","coop"}){
+        gameMode=mode;tick(200);Check(scene.enemyCount==3,"supported PvE modes");
+        for(const char* excluded:{"versus","scavenge","mutation12","custom",""}){
+            gameMode=excluded;tick(201);
+            Check(!scene.enemyCount&&!enemy_scan::cursor,"non-PvE mode clears even inside the throttle");
+        }
+    }
+    gameMode=nullptr;tick(220);Check(!scene.enemyCount,"unknown live mode cannot fall back to coop");
+    gameMode="coop";skeeto_nav::Set(skeeto_nav::kEnemiesSetting,1);tick(300);
+    skeeto_nav::Set(skeeto_nav::kEnemiesSetting,0);
+    Check(!enemy_scan::count&&!enemy_scan::cursor,"disabling clears tracking");
+    tick(400);ResetSession();Check(!enemy_scan::count,"session reset clears tracking");
+    entities=saved;scanObject=nullptr;scanDormant=false;scanClass={};scanMethods[0]=(void*)&ScanNetworkable;highestIndex=0;::propertyCount=0;
+}
+}
 static void FilteredDiscovery(){
     skeeto_nav::RadarResetDefaults();ClearMap();entities=&fakeEntityList;liveLookups=0;
     Candidate found{};
@@ -688,4 +767,4 @@ static void DeferredNav(){
     Check(!mapmeta::identity[0]&&!mapmeta::Checkpoint()&&!navFile&&navCloses==1&&!inSession,"the last consumer releases both");
     reset();supplyScanReady=false;radarReady=false;laserModelCalls=0;filesystem=savedFilesystem;
 }
-int main(){SharedMapMetadata();DeferredNav();NavigationCuesAndProgress();MapNoticeSelection();GroundArrowDetail();DefaultsAndIsolation();LaserPrecache();FilteredDiscovery();RequestedSupplyLabels();StockSupplyInspection();SavedLayoutSurvivesMapCleanup();LiveEditing();MenuDrivenEditStart();ScanBudgetAndRecovery();MapUploadRecovery();ArtworkAndFonts(true);ArtworkAndFonts(false);StatsLine();std::printf("%d runtime checks, %d failures\n",checks,failures);return failures?1:0;}
+int main(){enemy_fixture::Markers();SharedMapMetadata();DeferredNav();NavigationCuesAndProgress();MapNoticeSelection();GroundArrowDetail();DefaultsAndIsolation();LaserPrecache();FilteredDiscovery();RequestedSupplyLabels();StockSupplyInspection();SavedLayoutSurvivesMapCleanup();LiveEditing();MenuDrivenEditStart();ScanBudgetAndRecovery();MapUploadRecovery();ArtworkAndFonts(true);ArtworkAndFonts(false);StatsLine();std::printf("%d runtime checks, %d failures\n",checks,failures);return failures?1:0;}

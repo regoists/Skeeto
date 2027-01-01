@@ -33,6 +33,10 @@ struct Design {
 	void (*team)(const Stage&, int cy, int height, bool infected);
 	void (*row)(const Stage&, int y0, int y1, bool local, bool infected);
 	void (*gauge)(const Stage&, int x, int y, int w, int h, int solid, int temp, COLORREF color);
+
+	Design WithWeapons(bool showPrimary, bool showSecondary) const;
+	bool HasPrimary() const { return primary < secondary; }
+	bool HasSecondary() const { return secondary < items; }
 };
 
 const Design& For(PanelTheme theme);

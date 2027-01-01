@@ -1,5 +1,6 @@
 #pragma once
 #include "hud/satellite/skeeto_hud.h"
+#include "hud/world/skeeto_ammo_map_hud_runtime.h"
 #include "menu/shell/skeeto_menu_page.h"
 #if !defined(SKEETO_CLIENT_RUNTIME_MENU_IDS)
 #include "menu/shell/skeeto_menu_pages.h"
@@ -17,13 +18,20 @@ inline constexpr AmmoGfxHudMenuItem kAmmoGfxHudMenuItems[] = {
 };
 
 enum class UpgradeAmmoHudMenuAction : unsigned char { Toggle, AdjustScale, ResetPosition };
-struct UpgradeAmmoHudMenuItem { UpgradeAmmoHudMenuAction action; };
-inline constexpr UpgradeAmmoHudMenuItem kUpgradeAmmoHudMenuItems[] = {
-	{UpgradeAmmoHudMenuAction::Toggle}, {UpgradeAmmoHudMenuAction::AdjustScale},
-	{UpgradeAmmoHudMenuAction::ResetPosition},
+struct UpgradeAmmoHudMenuItem {
+	UpgradeAmmoHudMenuAction action;
+	UiId label;
+	const wchar_t* chinese;
+	bool UpgradeAmmoHudSettings::*option;
 };
-
-#include "hud/world/skeeto_ammo_map_hud_runtime.h"
+inline constexpr UpgradeAmmoHudMenuItem kUpgradeAmmoHudMenuItems[] = {
+	{UpgradeAmmoHudMenuAction::Toggle, UiId::Text_65bd37b1, L"[1] 显示高爆弹 / 燃烧弹 / 激光 HUD %s", &UpgradeAmmoHudSettings::enabled},
+	{UpgradeAmmoHudMenuAction::Toggle, UiId::UpgradeAmmoExplosive, L"[2] 显示高爆弹 %s", &UpgradeAmmoHudSettings::explosive},
+	{UpgradeAmmoHudMenuAction::Toggle, UiId::UpgradeAmmoIncendiary, L"[3] 显示燃烧弹 %s", &UpgradeAmmoHudSettings::incendiary},
+	{UpgradeAmmoHudMenuAction::Toggle, UiId::UpgradeAmmoLaser, L"[4] 显示激光瞄准器 %s", &UpgradeAmmoHudSettings::laser},
+	{UpgradeAmmoHudMenuAction::AdjustScale, UiId::Text_0b10195e, L"[5] 整体 【%d%%】  `-`/`=`", nullptr},
+	{UpgradeAmmoHudMenuAction::ResetPosition, UiId::Text_93260568, L"[6] 复位位置（准星左下方）", nullptr},
+};
 
 
 template <class Line, class Rule, class Footer>
@@ -111,21 +119,25 @@ void UpgradeAmmoHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitl
 	int y = 48;
 	const int lh = MenuDesignLineH();
 	y = SurfWrapDesign(y, cHint,
-		UiText(UiId::Text_c4a7ca12, L"主武器带高爆弹、燃烧弹或激光瞄准器时显示图标，并在图标旁标出剩余特殊弹药。特殊弹药打完消失，激光会一直留着。"), MenuHintGap());
+		UiText(UiId::Text_c4a7ca12, L"总开关控制整组显示，关闭后保留下方各项选择。特殊弹药图标旁显示剩余发数，打完后图标消失。"), MenuHintGap());
 	for (int i = MenuRowBegin(kUpgradeAmmoHudMenuItems, g_menuSub); i < MenuRowEnd(kUpgradeAmmoHudMenuItems, g_menuSub); ++i) {
 		const int digit = MenuRowDigit(i);
 		MenuRowStyle rowColor = cText;
-		switch (kUpgradeAmmoHudMenuItems[i].action) {
-		case UpgradeAmmoHudMenuAction::Toggle:
-			swprintf_s(buf, 192, UiText(UiId::Text_65bd37b1, L"[1] 显示高爆弹 / 燃烧弹 / 激光 HUD %s"), MenuOnOff(g_optUpgradeAmmoHud));
-			rowColor = MenuToggleStyle(g_optUpgradeAmmoHud);
+		const auto& row = kUpgradeAmmoHudMenuItems[i];
+		const auto* label = UiText(row.label, row.chinese);
+		switch (row.action) {
+		case UpgradeAmmoHudMenuAction::Toggle: {
+			const bool enabled = g_upgradeAmmoHud.*row.option;
+			swprintf_s(buf, 192, label, MenuOnOff(enabled));
+			rowColor = MenuToggleStyle(enabled);
 			break;
+		}
 		case UpgradeAmmoHudMenuAction::AdjustScale:
-			swprintf_s(buf, 192, UiText(UiId::Text_be32b066, L"[2] 整体 【%d%%】  `-`/`=`"), g_upgradeAmmoHudScale);
-			rowColor = MenuShortcutLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
+			swprintf_s(buf, 192, label, g_upgradeAmmoHudScale);
+			rowColor = MenuShortcutLabel(buf, _countof(buf), digit, cAdjust);
 			break;
 		case UpgradeAmmoHudMenuAction::ResetPosition:
-			wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_93260568, L"[3] 复位位置（准星左下方）"), _TRUNCATE);
+			wcsncpy_s(buf, _countof(buf), label, _TRUNCATE);
 			break;
 		default:
 			buf[0] = L'\0';
@@ -135,8 +147,9 @@ void UpgradeAmmoHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitl
 		MenuRenumberItem(buf, _countof(buf), digit);
 		line(y, rowColor, buf);
 		y += lh + 4;
-		if (kUpgradeAmmoHudMenuItems[i].action == UpgradeAmmoHudMenuAction::AdjustScale) {
+		if (row.action == UpgradeAmmoHudMenuAction::AdjustScale) {
 			line(y, RGB(180, 220, 255), UiText(UiId::Text_5e126387, L"    方向键全屏挪位置（按住连移，Shift 大步）"));
+			y += lh;
 		}
 	}
 	footer();

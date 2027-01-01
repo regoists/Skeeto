@@ -55,9 +55,10 @@ static void TabBoardSetVanilla(bool on) {
 	EngClientCmdUnrestricted(on ? "+showscores" : "-showscores");
 }
 
-static void TabBoardApplyHeld() {
+static void TabBoardApplyHeld(bool active) {
 	g_tbHeld = g_tbHeldMask != 0;
-	const bool skeeto = TabBoardActive() && ((g_tbSkeetoMask & g_tbHeldMask) != 0);
+	const bool skeeto = active && ((g_tbSkeetoMask & g_tbHeldMask) != 0);
+	if (skeeto && !g_tabBoardShow) TabBoardRequestGather();
 	g_tabBoardShow = skeeto;
 	TabBoardSetVanilla(!skeeto && ((g_tbVanillaMask & g_tbHeldMask) != 0));
 }
@@ -85,7 +86,7 @@ static void TabBoardDown(bool skeetoFirst, int source) {
 		g_tbVanillaMask |= bit;
 		g_tbSkeetoMask &= ~bit;
 		g_tbHeldAt[slot] = now;
-		TabBoardApplyHeld();
+		TabBoardApplyHeld(false);
 		return;
 	}
 	const DWORD dblMs = (DWORD)(g_tabBoardDoubleMs < 150 ? 150 : (g_tabBoardDoubleMs > 600 ? 600 : g_tabBoardDoubleMs));
@@ -97,12 +98,11 @@ static void TabBoardDown(bool skeetoFirst, int source) {
 	if (skeeto) {
 		g_tbSkeetoMask |= bit;
 		g_tbVanillaMask &= ~bit;
-		TabBoardRequestGather();
 	} else {
 		g_tbVanillaMask |= bit;
 		g_tbSkeetoMask &= ~bit;
 	}
-	TabBoardApplyHeld();
+	TabBoardApplyHeld(true);
 	// No Steam work on key-down: prefetch runs on Paint. Upload happens while drawn.
 }
 
@@ -113,7 +113,7 @@ static void TabBoardUp(int source) {
 	g_tbHeldMask &= ~bit;
 	g_tbVanillaMask &= ~bit;
 	g_tbSkeetoMask &= ~bit;
-	TabBoardApplyHeld();
+	TabBoardApplyHeld(TabBoardActive());
 }
 
 void SkCmd_TabDown(int*) { TabBoardDown(true, 1); }
@@ -143,10 +143,13 @@ void TabBoardToggle() {
 	}
 }
 
-// Cheap per-paint guard: drop the Skeeto board when it can no longer be shown.
+// A transient GameUI or HUD mask can hide a held board without a new key event.
 void TabBoardTick() {
 	if (!g_tabBoardShow && !g_tbHeld && !g_tbVanillaOn) return;
-	if (TabBoardActive()) return;
+	if (TabBoardActive()) {
+		if (!g_tabBoardShow && (g_tbSkeetoMask & g_tbHeldMask)) TabBoardApplyHeld(true);
+		return;
+	}
 	g_tabBoardShow = false;
 	TabBoardClearCachedRows();
 	// Map change / disconnect: drop the held latch so a missed release can't stick.

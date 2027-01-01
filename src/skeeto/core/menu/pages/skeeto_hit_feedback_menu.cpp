@@ -54,7 +54,8 @@ bool HitFeedbackMenuKey(int digit) {
 		g_optFeedbackWorkshopRecovery = !g_optFeedbackWorkshopRecovery;
 		break;
 	case HitFeedbackMenuAction::ToggleThrowVoice:
-		g_optCfThrowVoice = !g_optCfThrowVoice; // pump 下一帧重算 ready/hook 状态
+		g_optCfThrowVoice = !g_optCfThrowVoice;
+		if (!g_optCfThrowVoice) CfThrowVoiceInvalidate();
 		break;
 	case HitFeedbackMenuAction::ToggleParticlePlatform:
 		g_optSkeetoParticlePlatform = !g_optSkeetoParticlePlatform;
@@ -65,6 +66,7 @@ bool HitFeedbackMenuKey(int digit) {
 		break;
 	case HitFeedbackMenuAction::ToggleSound:
 		g_optSound = !g_optSound;
+		if (!g_optSound) CfThrowVoiceInvalidate();
 		Log("menu: sound=%d", g_optSound ? 1 : 0);
 		break;
 	case HitFeedbackMenuAction::ToggleInterruptSound:
@@ -108,6 +110,7 @@ bool HitFeedbackMenuAdjust(int dir) {
 		break;
 	case HitFeedbackMenuAction::AdjustVolume:
 		g_optSfxVol = ClampAdd(g_optSfxVol, dir * 10, 0, 100);
+		if (!g_optSfxVol) CfThrowVoiceInvalidate();
 		AudioMixerPushConVars();
 		Log("menu: sfxVol=%d", g_optSfxVol);
 		break;

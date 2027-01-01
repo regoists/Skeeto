@@ -17,11 +17,11 @@ static int inits=0, shutdowns=0, staleCalls=0;
 static bool tearingDown=false;
 static void (*duringShutdown)()=nullptr;
 static char g_gameL4d2Dir[8]{};
-static void BackgroundLogBridge(const char*) {}
+static void Log(const char*, ...) {}
 static void SkeetoSafeMusicLifecyclePump() {}
 static void SkeetoLastMusicLifecyclePump() {}
 static void Touch() { if (tearingDown || !alive) ++staleCalls; }
-static void SkeetoBackgroundInitialize(const char*, void (*)(const char*)) { if (!alive) { alive=true; ++inits; } }
+static void SkeetoBackgroundInitialize(const char*, void (*)(const char*, ...)) { if (!alive) { alive=true; ++inits; } }
 static void SkeetoBackgroundShutdown() {
     tearingDown=true;
     if (duringShutdown) { auto run=duringShutdown; duringShutdown=nullptr; run(); }

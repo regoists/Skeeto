@@ -29,7 +29,7 @@ int g_ammoHudOffY = 0;
 int g_ammoHudFont = 36;
 int g_ammoHudScale = 100;
 int g_ammoHudLayoutFont = 36;
-bool g_optUpgradeAmmoHud = false;
+UpgradeAmmoHudSettings g_upgradeAmmoHud;
 bool g_upgradeAmmoHudAbs = false;
 int g_upgradeAmmoHudAlign = 4;
 int g_upgradeAmmoHudOffX = 0;
@@ -554,7 +554,8 @@ void HudOverlayReloadRingPaint() {
 
 void UpgradeAmmoHudPaint() {
 	const bool preview = HudMenuPage(kMenuPageUpgradeAmmoHud);
-	if (!HudWantsDraw(g_optUpgradeAmmoHud, kMenuPageUpgradeAmmoHud)) return;
+	const auto& parts = g_upgradeAmmoHud;
+	if (!parts.Any() || (!preview && !parts.enabled)) return;
 	if (!g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()) return;
 	if (!g_engine || !EngInGame() || EngDrawingLoading()) return;
 	if (!MenuEnsureSurf()) return;
@@ -564,7 +565,7 @@ void UpgradeAmmoHudPaint() {
 	bool exp = false;
 	bool laser = false;
 	int upgraded = -1;
-	const int local = EngLocal();
+	const int local = preview ? 0 : EngLocal();
 	if (local > 0 && g_offUpgradeBitVec >= 0 && g_offUpgradeBitVec <= 0x4000) {
 		void* me = EntGet(local);
 		if (EntReadable(me)) {
@@ -580,9 +581,9 @@ void UpgradeAmmoHudPaint() {
 					int* pb = (int*)((uint8_t*)wep + g_offUpgradeBitVec);
 					if (PtrCommitted(pb)) {
 						const int bits = *pb;
-						inc = (bits & 1) != 0;
-						exp = (bits & 2) != 0;
-						laser = (bits & 4) != 0;
+						inc = parts.incendiary && (bits & 1) != 0;
+						exp = parts.explosive && (bits & 2) != 0;
+						laser = parts.laser && (bits & 4) != 0;
 					}
 					// Client RecvPropInt writes this unsigned char field as one byte.
 					if ((inc || exp) && g_offUpgradedAmmo >= 0 && g_offUpgradedAmmo <= 0x4000) {
@@ -594,11 +595,11 @@ void UpgradeAmmoHudPaint() {
 		}
 	}
 	if (preview || (!inc && !exp && !laser
-		&& HudLayoutPeer(g_optUpgradeAmmoHud, kMenuPageUpgradeAmmoHud))) {
-		inc = true;
-		exp = true;
-		laser = true;
-		upgraded = 15;
+		&& HudLayoutPeer(parts.enabled, kMenuPageUpgradeAmmoHud))) {
+		inc = parts.incendiary;
+		exp = parts.explosive;
+		laser = parts.laser;
+		if (inc || exp) upgraded = 15;
 	}
 	if (!inc && !exp && !laser) return;
 

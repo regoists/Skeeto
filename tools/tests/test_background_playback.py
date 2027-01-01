@@ -29,9 +29,8 @@ def run():
 #include "shared/skeeto_fcvar_bits.h"
 struct DlcCacheExtract {};
 static void DlcCacheExtractCancel(DlcCacheExtract*) {}
-static void BgLog(const char*,...) {}
 '''
-    source += cpp[cpp.index('constexpr int kAssetMax'):cpp.index('static void BgLog(const char* fmt')]
+    source += cpp[cpp.index('constexpr int kAssetMax'):cpp.index('static DWORD WINAPI DecoderThread(void*);')]
     source += r'''
 static LONGLONG clockNow=100000000;
 static LONGLONG VideoClock100ns(){return clockNow;}

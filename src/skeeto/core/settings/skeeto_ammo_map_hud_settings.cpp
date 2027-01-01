@@ -1,5 +1,6 @@
 #include "settings/skeeto_ammo_map_hud_settings.h"
 #include "hud/satellite/skeeto_hud.h"
+#include "hud/world/skeeto_ammo_map_hud_runtime.h"
 #include "bus/skeeto_host.h"
 #include "settings/skeeto_settings_registry.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
@@ -84,7 +85,10 @@ static const SkeetoSettingsField kAmmoMapHudFields[] = {
 	SkeetoField("maphud_scale", g_mapHudScale),
 	SkeetoField("maphud_layout_font", g_mapHudLayoutFont).OnSet([] { g_ammoMapHadMapLayoutFont = true; }),
 	SkeetoField("ammohud_layout_font", g_ammoHudLayoutFont).OnSet([] { g_ammoMapHadAmmoLayoutFont = true; }),
-	SkeetoField("upgradeammo_hud", g_optUpgradeAmmoHud),
+	SkeetoField("upgradeammo_hud", g_upgradeAmmoHud.enabled),
+	SkeetoField("upgradeammo_hud_explosive", g_upgradeAmmoHud.explosive),
+	SkeetoField("upgradeammo_hud_incendiary", g_upgradeAmmoHud.incendiary),
+	SkeetoField("upgradeammo_hud_laser", g_upgradeAmmoHud.laser),
 	SkeetoField("upgradeammo_hud_abs", g_upgradeAmmoHudAbs),
 	SkeetoField("upgradeammo_hud_align", g_upgradeAmmoHudAlign),
 	SkeetoField("upgradeammo_hud_offset_x", g_upgradeAmmoHudOffX),

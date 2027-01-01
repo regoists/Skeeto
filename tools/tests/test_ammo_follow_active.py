@@ -9,6 +9,8 @@ from test_support.harness import ROOT,block
 HARNESS=r'''
 #include <windows.h>
 #include <atomic>
+#include <algorithm>
+#include <cassert>
 #include <cstdint>
 #include <initializer_list>
 #include "bus/helpers/skeeto_surf_helpers.h"
@@ -22,7 +24,7 @@ static int g_offActiveWeapon=0,held=100;
 static int mask=0,primaryReads=0,secondaryReads=0,shownClip=-1,shownReserve=-1,shownSide=-1;
 struct TeamHudSlot{int wep=1,side=2,priWepIdx=100,sideWepIdx=101,clip=-1,ammo=-1,sideClip=-1;};
 struct GearCache{DWORD nextReadAt=999;};static GearCache g_teamHudGearCache[33];
-static bool HudMenuPage(int page){return page==21&&preview;}
+static bool HudMenuPage(int){return preview;}
 static bool HudLayoutSubPage(){return layout;}
 static bool HudLayoutPeer(bool opt,int){return layout&&opt&&!preview;}
 static bool IdleSwapHudQuietActive(){return quiet;}
@@ -36,10 +38,14 @@ unsigned long SurfAcquireOwnedHudFont(SurfOwnedHudFont& slot,int size,int,int,co
  slot.px=size;return 1;
 }
 static bool SurfGetScreenSize(int* w,int* h){*w=1920;*h=1080;return true;}
-static int EngLocal(){return 1;}static void* EntGet(int){return &held;}
-static bool EntReadable(void*){return true;}static bool PtrCommitted(void*){return true;}
+static struct { int bits; unsigned char rounds; } weapon{0, 12};
+static int gearReads, countReads;
+static int EngLocal(){return 1;}
+static void* EntGet(int index){return index == 100 ? (void*)&weapon : (void*)&held;}
+static bool EntReadable(void*){return true;}
+static bool PtrCommitted(void* ptr){if(ptr == &weapon.rounds) ++countReads; return true;}
 static int EntIndexFromHandle(int handle){return handle;}
-static void TeamHudReadWepsCached(void*,int,TeamHudSlot*,unsigned){}
+static void TeamHudReadWepsCached(void*,int,TeamHudSlot*,unsigned){++gearReads;}
 static void TeamHudReadWeps(void*,TeamHudSlot*){}
 static bool TeamHudIsGun(int kind){return kind==1||kind==2;}
 static bool TeamHudIsPrimary(int kind){return kind==1;}
@@ -56,9 +62,64 @@ static int page=99;
 enum{ kMenuPageTabBoard=10,kMenuPageTabBoardStyle=11,kMenuPageChapStats=12,kMenuPageChapStatsStyle=13,kMenuPageChapStatsSize=14,kMenuPageChapStatsDisplay=15};
 static bool PanelMenuPage(int p){return page==p;}
 '''
+UPGRADE = r'''
+#include "hud/world/skeeto_ammo_map_hud_runtime.h"
+#include "hud/shared/skeeto_hud_finish.h"
+UpgradeAmmoHudSettings g_upgradeAmmoHud;
+static int g_upgradeAmmoHudScale = 100, g_upgradeAmmoHudOffX, g_upgradeAmmoHudOffY;
+static bool g_upgradeAmmoHudAbs = true;
+enum { kMenuPageUpgradeAmmoHud = 60, kFontFlagOutline = 0x200 };
+static int g_offUpgradeBitVec = 0, g_offUpgradedAmmo = sizeof(int);
+static bool EntNetworkable(int){return true;}
+int HudClampScale(int sc){return sc;}
+static void HudPlaceAbs(int,int,int,int,int,int,int* x,int* y){*x=*y=0;}
+int SurfTextWFont(unsigned long,const wchar_t*){return 0;}
+void SurfTextAt(unsigned long,int,int,COLORREF,const wchar_t*){assert(false);}
+static int drawn, counts;
+namespace skfinish {
+int DigitsWidth(int,const wchar_t* text){return 8 * int(wcslen(text));}
+bool Digits(int,int,int,COLORREF,const wchar_t* text,int){
+    assert(!wcscmp(text, countReads ? L"12" : L"15"));
+    ++counts;
+    return true;
+}
+bool AmmoRound(Round kind,int,int,int){drawn |= kind == Round::Incendiary ? 1 : 2; return true;}
+bool LaserSight(int,int,int){drawn |= 4; return true;}
+}
+void UpgradeAmmoHudPaint();
+static void CheckUpgrades() {
+    assert(!g_upgradeAmmoHud.Wanted() && g_upgradeAmmoHud.explosive
+        && g_upgradeAmmoHud.incendiary && g_upgradeAmmoHud.laser);
+    for (int selected = 0; selected < 8; ++selected) {
+        g_upgradeAmmoHud.incendiary = (selected & 1) != 0;
+        g_upgradeAmmoHud.explosive = (selected & 2) != 0;
+        g_upgradeAmmoHud.laser = (selected & 4) != 0;
+        for (bool enabled : {false, true}) {
+            g_upgradeAmmoHud.enabled = enabled;
+            assert(g_upgradeAmmoHud.Wanted() == (enabled && selected != 0));
+            for (int mode : {0, 1, 2}) {
+                preview = mode == 1;
+                layout = mode == 2;
+                for (weapon.bits = 0; weapon.bits < 8; ++weapon.bits) {
+                    gearReads = countReads = drawn = counts = 0;
+                    UpgradeAmmoHudPaint();
+                    const int live = enabled ? selected & weapon.bits : 0;
+                    const int expected = preview || (layout && enabled && !live) ? selected : live;
+                    assert(drawn == expected);
+                    assert(counts == ((expected & 1) != 0) + ((expected & 2) != 0));
+                    assert(gearReads == (!preview && enabled && selected != 0));
+                    assert(countReads == (!preview && (live & 3) != 0));
+                }
+            }
+        }
+    }
+    preview = layout = false;
+}
+'''
 FIXTURE=r'''
 static void sample(int active){held=active;mask=primaryReads=secondaryReads=0;SampleAmmo();}
 int main(){
+ CheckUpgrades();
  sample(100);if(mask!=1||shownClip!=30||shownReserve!=180||primaryReads!=1||secondaryReads)return 1;
  sample(101);if(mask!=2||shownSide!=15||primaryReads||secondaryReads!=1)return 2;
  for(int active:{0,102,103}){sample(active);if(mask||primaryReads||secondaryReads)return 3;}
@@ -81,6 +142,7 @@ class AmmoFollowActive(unittest.TestCase):
  def test_switching_options_preview_and_large_panel_exclusion(self):
   hud=(ROOT/'src/skeeto/core/hud/world/skeeto_ammo_map_hud_runtime.cpp').read_text(encoding='utf-8-sig')
   ammo=block(hud,r'^void AmmoHudPaintHud\(\) \{')
+  upgrade=block(hud,r'^void UpgradeAmmoHudPaint\(\) \{')
   ammo=ammo[:ammo.index('\n\twchar_t clipBuf')].replace('void AmmoHudPaintHud()', 'static void SampleAmmo()')
   ammo+='\n mask=(drawPri?1:0)|(drawSec?2:0);shownClip=clip;shownReserve=ammo;shownSide=secClip;\n}\n'
   chap_paint=(ROOT/'src/skeeto/core/chapstats/skeeto_chapstats_paint.cpp').read_text(encoding='utf-8')
@@ -91,7 +153,7 @@ class AmmoFollowActive(unittest.TestCase):
   board=board[:board.index('\n\tif (!g_run')].replace('void TabBoardDraw(bool preview, bool quiet) {', 'static bool BoardVisible() {\n\tconst bool preview = TabBoardPreviewActive();').replace('return;', 'return false;')+'\nreturn true;\n}\n'
   with tempfile.TemporaryDirectory(prefix='skeeto-ammo-') as directory:
    out=Path(directory);cpp=out/'test.cpp';exe=out/'test.exe'
-   cpp.write_text(HARNESS+ammo+chap+tab_preview+board+FIXTURE,encoding='utf-8')
+   cpp.write_text(HARNESS+UPGRADE+upgrade+ammo+chap+tab_preview+board+FIXTURE,encoding='utf-8')
    compile_cpp([cpp], exe, flags=CPP17, includes=[CORE])
 
    result=subprocess.run([str(exe)],capture_output=True,text=True);self.assertEqual(result.returncode,0,result.stdout+result.stderr)

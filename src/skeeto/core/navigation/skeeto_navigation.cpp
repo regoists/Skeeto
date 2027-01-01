@@ -3,7 +3,7 @@
 // Skeeto's Paint/menu/settings lifecycle and has no L4N platform dependency.
 #include "navigation/skeeto_navigation.h"
 #include "bus/skeeto_host.h"
-const char* ReadMpGamemode(); // not the helper header: its SDK types clash with navigation/sdk.h
+bool CvarReadNativeText(void* var, char* out, size_t cap); // engine_helpers.h and navigation/sdk.h define distinct SDK types
 #include "settings/skeeto_hud_gate_settings.h"
 #include "clientux/listen/skeeto_listen_director.h"
 #include "clientux/system/skeeto_laser_round.h"
@@ -18,6 +18,7 @@ const char* ReadMpGamemode(); // not the helper header: its SDK types clash with
 #include <cstring>
 #include <cwchar>
 #include <atomic>
+#include <algorithm>
 extern bool SkeetoNavUploadRgba(int id,const unsigned char* data,int width,int height);
 extern std::atomic<unsigned> g_campaignMapEpoch;
 struct Blob {unsigned char* data=nullptr;unsigned size=0;void Clear(){if(data)HeapFree(GetProcessHeap(),0,data);data=nullptr;size=0;}bool Allocate(unsigned n){Clear();if(!n||n>nav::MaxBytes)return false;data=(unsigned char*)HeapAlloc(GetProcessHeap(),0,n);size=data?n:0;return data!=nullptr;}};
@@ -346,7 +347,9 @@ static void OpenNav(){
     if(!loading.Allocate(n)){navStatus=L"导航过大";CancelRead();Log("NAV size/allocation rejected.");return;}navStatus=L"正在读取地图";
 }
 static void LoadDeferredNav(){if(navDeferred&&inSession&&NavWanted())OpenNav();}
-static void StartMap(const char* name){const bool keepAnchor=name&&mapName[0]&&!_stricmp(name,mapName)&&anchorValid;const Vec keptAnchor=sessionAnchor;navDeferred=false;BugOnMapCleared();supplyradar::ClearMap();mapmeta::Release();EndPositionEdit();CancelRead();navigator.Clear();worldOverlay.Clear();itemCursor=0;modelCheckCount=0;itemClassCount=propertyCount=0;itemSnapshot.count=0;lastItemPoll=lastRoutePoll=0;anchorValid=false;++overlaySerial;mesh.Clear();floorTracker.Reset();sceneValid=terrainValid=false;++meshSerial;liveFrame=false;firstFrameReported=false;settings.goal=0;mapName[0]=0;navPath[0]=0;
+static void StartMap(const char* name){
+    enemy_scan::Reset();
+    const bool keepAnchor=name&&mapName[0]&&!_stricmp(name,mapName)&&anchorValid;const Vec keptAnchor=sessionAnchor;navDeferred=false;BugOnMapCleared();supplyradar::ClearMap();mapmeta::Release();EndPositionEdit();CancelRead();navigator.Clear();worldOverlay.Clear();itemCursor=0;modelCheckCount=0;itemClassCount=propertyCount=0;itemSnapshot.count=0;lastItemPoll=lastRoutePoll=0;anchorValid=false;++overlaySerial;mesh.Clear();floorTracker.Reset();sceneValid=terrainValid=false;++meshSerial;liveFrame=false;firstFrameReported=false;settings.goal=0;mapName[0]=0;navPath[0]=0;
     ResetProgress();progressRoundEnded=false;navigator.measureLength=progressEnabled;
     if(!name||!MapPath(name)){navStatus=L"地图名不可用";Log("Map path unavailable.");return;}
     if(!keepAnchor)rescueVehicleReady.store(false,std::memory_order_release);
@@ -384,7 +387,7 @@ static void ReadStep(){if(!navFile)return;unsigned amount=loading.size-readAt;if
         else navStatus=L"正在解析地图";
     }
 }
-static void UpdateFrame(){performance::Measure timing(frameCost);int index=VCall<int(__thiscall*)(void*)>(engine,12)(engine);Vec position,angles{};int team=0;if(!Player(index,position,team,true)){liveFrame=false;progressPlayable=false;return;}
+static void UpdateFrame(unsigned now){performance::Measure timing(frameCost);int index=VCall<int(__thiscall*)(void*)>(engine,12)(engine);Vec position,angles{};int team=0;if(!Player(index,position,team,true)){liveFrame=false;progressPlayable=false;return;}
     progressPlayable=true;
     // Progress alone needs position and one shared route update, no camera,
     // terrain composition, teammates, supplies, or texture upload.
@@ -405,8 +408,17 @@ static void UpdateFrame(){performance::Measure timing(frameCost);int index=VCall
     auto screenLayout=minimap::Layout::Make(screenW,screenH,settings.size,settings.posX,settings.posY);
     v.markerScale=Limit(float(minimap::Pixels)/screenLayout.size,2.f/3,2.f);
     view=v;
-    if(settings.teammates){int maxClients=Limit(VCall<int(__thiscall*)(void*)>(engine,21)(engine),1,64);for(int i=1;i<=maxClients;++i)if(i!=index){Vec p;int otherTeam=0;if(Player(i,p,otherTeam,false)&&otherTeam==team)next.teammates[next.count++]=p;}}
-    if(settings.enemies)enemy_scan::Collect(next,Limit(VCall<int(__thiscall*)(void*)>(engine,21)(engine),1,64));else enemy_scan::Reset();
+    if(settings.teammates||settings.enemies){
+        const int maxClients=Limit(VCall<int(__thiscall*)(void*)>(engine,21)(engine),1,64);
+        if(settings.teammates)for(int i=1;i<=maxClients;++i)if(i!=index){
+            Vec p;int otherTeam=0;
+            if(Player(i,p,otherTeam,false)&&otherTeam==team)next.teammates[next.count++]=p;
+        }
+        if(settings.enemies){
+            enemy_scan::Tick(now,v,maxClients);
+            enemy_scan::Collect(next);
+        }
+    }
     const bool detailed=minimap::WantsDetailedRaster(screenLayout.size);
     const bool tierChanged=detailed!=detailedFrame;
     if(!sceneValid||!liveFrame||tierChanged||!lastScene.Matches(next)){
@@ -593,6 +605,7 @@ static void ResetMinimapTextures(){
     textureDirty=true;
 }
 static void ResetSession(){
+    enemy_scan::Reset();
     ResetProgress();BugOnMapCleared();
     supplyradar::ClearMap();mapmeta::Release();CancelRead();navigator.Clear();worldOverlay.Clear();EndPositionEdit();
     ResetMinimapTextures();labelRaster=labelOverlay=~0u;
@@ -602,6 +615,7 @@ static void ResetSession(){
     mapName[0]=navPath[0]=0;firstFrameReported=false;navStatus=L"等待地图";++meshSerial;
 }
 static void ResetMinimapPresentation(){
+    enemy_scan::Reset();
     if(!worldHudEditing)mapEditor.End();
     ResetMinimapTextures();labelRaster=labelOverlay=~0u;
     itemCursor=0;itemSnapshot.count=0;lastItemPoll=0;
@@ -724,10 +738,11 @@ int Get(int index){return index>=0&&index<kSettingCount?((int*)&settings)[index]
 const char* Key(int index){return index>=0&&index<kSettingCount?controls::specs[index].name:nullptr;}
 int Minimum(int index){return index>=0&&index<kSettingCount?controls::specs[index].minimum:0;}
 int Maximum(int index){return index>=0&&index<kSettingCount?controls::specs[index].maximum:0;}
-void ResetDefaults(){settings=controls::Settings{};}
+void ResetDefaults(){enemy_scan::Reset();settings=controls::Settings{};}
 void Set(int index,int value){if(index<0||index>=kSettingCount)return;value=Limit(value,Minimum(index),Maximum(index));if(index==controls::RefreshIndex)value=10+5*((value-10+2)/5);int& slot=((int*)&settings)[index];if(slot==value)return;slot=value;
     // The map was loaded for the radar only; the minimap / world route now needs its NAV.
     if(value)LoadDeferredNav();
+    if(index==controls::EnemiesIndex){enemy_scan::Reset();lastFrame=0;return;}
     if(index==10&&!value)ReleaseArtworkIfUnused();
     if(index==controls::ItemStyleIndex){labelRaster=~0u;ReleaseArtworkIfUnused();}
     if((index==8||index==controls::WorldIndex||index==0)&&!value&&
@@ -754,7 +769,7 @@ static bool pausedByUser=false;
 void SetPaused(bool paused){pausedByUser=paused;}
 void Pump(bool inGame,bool gameUiVisible,bool menuVisible){
     const int boundary=progressBoundary.exchange(0,std::memory_order_acq_rel);
-    if(boundary){ResetProgress();progressRoundEnded=boundary==2;
+    if(boundary){enemy_scan::Reset();ResetProgress();progressRoundEnded=boundary==2;
         navigator.measureLength=progressEnabled&&!progressRoundEnded;navigator.routeSource=nav::Invalid;lastFrame=0;}
     if(!Active()){if(inSession||navFile||mesh.count)ResetSession();return;}
     menuShown=menuVisible;uiShown=gameUiVisible;
@@ -809,7 +824,12 @@ void Pump(bool inGame,bool gameUiVisible,bool menuVisible){
             else changed=mapEditor.Step(now,w,h,settings.size,settings.posX,settings.posY,HudPositionStep(fastStep, 8));}
         if(changed){if(!worldHudEditing)sceneValid=terrainValid=false;settingsChanged=true;}}
     const bool presentation=settings.enabled||(settings.navigation&&settings.worldNavigation);
-    if((presentation||(progressEnabled&&!progressRoundEnded))&&now-lastFrame>=unsigned(presentation?(1000+settings.refreshFps-1)/settings.refreshFps:500)){lastFrame=now;UpdateFrame();}
+    if((presentation||(progressEnabled&&!progressRoundEnded))&&now-lastFrame>=unsigned(presentation?(1000+settings.refreshFps-1)/settings.refreshFps:500)){
+        lastFrame=now;UpdateFrame(now);
+    }else if(settings.enabled&&settings.enemies&&liveFrame&&enemy_scan::DiscoveryDue(now)){
+        performance::Measure timing(frameCost);
+        enemy_scan::Tick(now,view,Limit(VCall<int(__thiscall*)(void*)>(engine,21)(engine),1,64));
+    }
 }
 void Paint(bool showMap,bool showWorld,bool showRadar){showMap=showMap&&settings.enabled;showWorld=(showWorld||worldHudEditing)&&settings.navigation&&settings.worldNavigation;if(Active()&&liveFrame&&ready&&!uiShown&&(showMap||showWorld))Draw(showMap,showWorld);if(showRadar&&RadarEnabled()&&supplyradar::live&&ready&&!uiShown)supplyradar::Draw();}
 bool DrawSupplyIcon(unsigned label,int x,int y,int w,int h,unsigned& uploadsLeft){

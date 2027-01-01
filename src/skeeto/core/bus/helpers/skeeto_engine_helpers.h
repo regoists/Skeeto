@@ -35,6 +35,7 @@ void EngClientCmdUnrestricted(const char* cmd);
 int EngLocal();
 void EngGetViewAngles(float* pitchYawRoll);
 void EngSetViewAngles(const float* pitchYawRoll);
+bool EngLocalSfxAvailable();
 bool EngEmitLocalSfxBus(const char* sample, float vol, SfxEmitBus bus, int pitch = 100);
 bool EngEmitLocalSfx(const char* sample, float vol);
 int EngEmitLocalSpatialVoice(int entIndex, const char* sample, const float origin[3]);

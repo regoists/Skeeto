@@ -84,6 +84,7 @@ CHECKS.update({
     "cf-feedback": ("test_cf_feedback.py",),
     "throw-voice": ("test_throw_voice.py",),
     "tab-avatar": ("test_tab_avatar.py",),
+    "tab-roster": ("test_tab_roster.py",),
     "tab-input": ("test_tab_input.py",),
     "tab-board": ("test_tab_board_paint.py",),
     "chapter-pages": ("test_chapstats_pages.py",),
@@ -146,7 +147,7 @@ PROFILES = {
     "quick": ("core-sources", "structure", "dependencies", "menu", "ui-text", "settings-ownership"),
     "feedback": ("catalog", "menu", "feedback-dispatch", "feedback-sources",
                  "cf-feedback", "throw-voice", "crosshair", "damage-routing"),
-    "panels": ("panel-themes", "tab-board", "tab-input", "tab-avatar", "chapter-pages"),
+    "panels": ("panel-themes", "tab-board", "tab-input", "tab-roster", "tab-avatar", "chapter-pages"),
     "hud": ("menu", "custom-hud-menu", "hud-settings", "tab-avatar", "world-lifecycle", "team-hud-icons", "scene-view", "explosion-flash", "weapon-capacity", "hud-suites", "hud-suite-draws", "director-hud-portrait", "tank-rock-path", "infected-portraits", "killfeed-players", "world-notice-style", "mate-alert-card", "hud-finish", "instrument-hud-skin", "interaction-hud-skin", "killstreak-hud-skin", "shove-hud-skin", "shove-hud-art", "status-hud-layout"),
     "windows-ci": CURRENT_CHECKS + (
         "project-skills", "structure", "dependencies", "fast-load-menu", "local-transition-wait", "listen-slots", "local-melee-timing", "listen-smoker-gate", "tps-aim", "client-mode", "freecam-input",

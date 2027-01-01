@@ -8,6 +8,7 @@
 static TabBoardDisplaySettings settings{100, true, true, 32, {0, 85, 0, 0, 1, true, 12, 15, 21}};
 static int raw = 100, width = 1920, height = 1080;
 static int uploads, materials, weapons, banners, crests, animates;
+static int primaryIcons, secondaryIcons, itemIcons;
 static bool showing = true;
 static RECT frame, banner;
 struct Label {
@@ -39,8 +40,12 @@ bool TeamHudFullReady(bool) { return true; }
 int TeamHudBindFace(int ch, bool) { ++materials; return 100 + ch; }
 int SurfHudMat(const char*) { ++materials; return 200; }
 void TeamHudSetIconAlpha(int a) { assert(a == 255); }
-void TeamHudDrawWepIconLetterbox(int, int, int, int, int, const char*) { ++weapons; }
-void TeamHudDrawIcon(int, int, int, int, int, const char*) { ++materials; }
+void TeamHudDrawWepIconLetterbox(int, int, int, int, int kind, const char*) {
+	++weapons;
+	if (kind == TW_Ak) ++primaryIcons;
+	if (kind == TW_Melee) ++secondaryIcons;
+}
+void TeamHudDrawIcon(int, int, int, int, int, const char*) { ++materials; ++itemIcons; }
 bool TeamHudIsGun(int) { return true; }
 COLORREF TeamHudCharColor(int ch) {
 	const COLORREF colors[] = {RGB(53, 166, 177), RGB(210, 95, 135), RGB(122, 96, 197), RGB(204, 148, 61)};
@@ -129,6 +134,7 @@ static int Find(const wchar_t* match) {
 static void Paint(bool preview, bool quiet) {
 	labels.clear();
 	uploads = materials = weapons = banners = crests = animates = 0;
+	primaryIcons = secondaryIcons = itemIcons = 0;
 	TabBoardDraw(preview, quiet);
 	if (!showing && !preview) { assert(labels.empty() && !uploads && !animates); return; }
 	const bool themed = settings.style.theme != PanelTheme::Classic;
@@ -148,6 +154,30 @@ static void Paint(bool preview, bool quiet) {
 				int(settings.style.theme), raw, g_tbRowN, int(g_uiEnglish.load()),
 				a.x,a.y,a.w,a.h,b.x,b.y,b.w,b.h);
 			exit(5);
+		}
+	}
+}
+
+static void CheckWeaponColumns(PanelTheme theme, bool english) {
+	const auto& base = tab_ui::For(theme);
+	const int infected = Find(english ? L"Ghost" : L"灵魂");
+	for (int mask = 0; mask < 4; ++mask) {
+		settings.showPrimary = (mask & 1) != 0;
+		settings.showSecondary = (mask & 2) != 0;
+		const auto d = base.WithWeapons(settings.showPrimary, settings.showSecondary);
+		const int freed = (settings.showPrimary ? 0 : base.secondary - base.primary)
+			+ (settings.showSecondary ? 0 : base.items - base.secondary);
+		assert(d.survivors.barWidth == base.survivors.barWidth + freed);
+		assert(d.items - d.primary == base.items - base.primary - freed);
+		Paint(true, false);
+		assert(Find(english ? L"Ghost" : L"灵魂") == infected);
+		assert(itemIcons == 12 && secondaryIcons == (settings.showSecondary ? 4 : 0));
+		assert((Find(L"38/207") >= 0) == settings.showPrimary);
+		if (!settings.showPrimary) assert(primaryIcons == 0);
+		if (raw == 100) {
+			assert(primaryIcons == (settings.showPrimary ? 4 : 0));
+			assert((Find(english ? L"PRIMARY" : L"主武器") >= 0) == settings.showPrimary);
+			assert((Find(english ? L"SECONDARY" : L"副武器") >= 0) == settings.showSecondary);
 		}
 	}
 }
@@ -175,6 +205,7 @@ int main() {
 				else if (theme == PanelTheme::Tsuki) assert(ammo < hp && hp < ci);
 				else assert(hp < ammo && ammo < ci);
 				assert(Find(english ? L"Ghost" : L"灵魂") > 0);
+				CheckWeaponColumns(theme, english);
 				settings.showSpecialStatus = false;
 				Paint(true, true);
 				assert(Find(english ? L"Ghost" : L"灵魂") < 0);

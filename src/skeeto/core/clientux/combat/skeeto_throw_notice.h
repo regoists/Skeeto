@@ -27,6 +27,8 @@ bool ThrowNoticeHudFlashActive(DWORD now);
 // True while the throw-voice consumer needs an engine sound hook installed,
 // even when no standalone sound-volume slider is active.
 bool CfThrowVoiceHooksWanted();
+// Game/Paint thread. Release pending stock speech before the next Paint.
+void CfThrowVoiceInvalidate();
 // Only mute matching local throw speech. Paint owns pack playback.
 bool CfThrowVoiceMuteVanilla(int emitter, int speaker, const char* sample, int flags);
 extern bool g_optCfThrowVoice;

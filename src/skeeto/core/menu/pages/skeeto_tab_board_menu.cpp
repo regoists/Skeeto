@@ -61,6 +61,12 @@ static bool TabBoardHubMenuKeyImpl(int digit, int dir) {
 		case TabBoardMenuAction::ToggleSiStatus:
 			TabBoardDisplay().showSpecialStatus = !TabBoardDisplay().showSpecialStatus;
 			break;
+		case TabBoardMenuAction::TogglePrimary:
+			TabBoardDisplay().showPrimary = !TabBoardDisplay().showPrimary;
+			break;
+		case TabBoardMenuAction::ToggleSecondary:
+			TabBoardDisplay().showSecondary = !TabBoardDisplay().showSecondary;
+			break;
 		case TabBoardMenuAction::CycleMaxRows: {
 			if (!dir) return MenuSelectChoice(digit);
 			TabBoardDisplay().maxRows = MenuCycleValue({8, 12, 16, 24, 32}, TabBoardDisplay().maxRows, dir);

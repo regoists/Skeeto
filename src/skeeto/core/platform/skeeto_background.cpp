@@ -17,7 +17,6 @@
 #include <propvarutil.h>
 #include <mmsystem.h>
 #include <cstdio>
-#include <cstdarg>
 #include <cstddef>
 #include <cstdlib>
 #include <cstring>
@@ -143,7 +142,11 @@ static int g_videoStatsPresented = 0;
 static int g_videoStatsMinDepth = kVideoQueueDefault;
 static LONGLONG g_videoQpcFrequency = 0;
 
-static void BgLog(const char* fmt, ...);
+// Preserve field boundaries for the runtime logger's string redaction.
+template<class... Args>
+static void BgLog(const char* fmt, Args... args) {
+	if (g_log) g_log(fmt, args...);
+}
 static DWORD WINAPI DecoderThread(void*);
 
 static LONGLONG VideoClock100ns() {
@@ -260,17 +263,6 @@ static bool LooseNativePath(const char* relPath, char* out, size_t outN) {
 	DWORD size = 0;
 	return out && outN >= 2 && LooseFileInfo(relPath, out, outN, &size)
 		&& size > 0 && size <= kBikMax;
-}
-
-static void BgLog(const char* fmt, ...) {
-	if (!g_log) return;
-	char text[512]{};
-	va_list ap;
-	va_start(ap, fmt);
-	vsnprintf(text, sizeof(text), fmt, ap);
-	va_end(ap);
-	text[sizeof(text) - 1] = 0;
-	g_log(text);
 }
 
 static const char* BaseName(const char* path) {

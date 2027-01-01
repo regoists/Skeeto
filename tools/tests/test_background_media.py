@@ -30,6 +30,7 @@ def run():
 #include <atomic>
 #include <cassert>
 #include <cstdio>
+#include <cstdarg>
 static std::atomic_int pauses{0},restarts{0},resets{0};
 static MMRESULT TestPause(HWAVEOUT out){++pauses;return waveOutPause(out);}
 static MMRESULT TestRestart(HWAVEOUT out){++restarts;return waveOutRestart(out);}
@@ -54,7 +55,9 @@ DlcGameGlobScan* DlcGameGlobScanBegin(const char*){return nullptr;}
 int DlcGameGlobScanPump(DlcGameGlobScan*,int,void(*)(const char*,void*),void*){return -1;}
 void DlcGameGlobScanCancel(DlcGameGlobScan*){}
 void DlcGameGlobScanAbandon(DlcGameGlobScan*){}
-static void log(const char* text){puts(text);}
+static void log(const char* format,...){
+ va_list args;va_start(args,format);vprintf(format,args);va_end(args);putchar('\n');
+}
 static void paint(){SkeetoBackgroundFrame frame{};SkeetoBackgroundAcquireFrame(&frame);}
 static bool waitPosition(LONGLONG min,LONGLONG max){for(int i=0;i<300;++i){paint();const auto s=SkeetoBackgroundGetPlayback();if(s.available&&SkeetoBackgroundHasFrame()&&s.position>=min&&s.position<=max)return true;Sleep(10);}return false;}
 static void advance(int ms){for(int i=0;i<ms/10;++i){paint();Sleep(10);}}
