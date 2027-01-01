@@ -15,6 +15,8 @@ SOURCE = r'''
 #include "chapstats/skeeto_chapstats_roster.h"
 #include "settings/skeeto_chapstats_settings.h"
 #include "platform/skeeto_player_resource.h"
+#include "clientux/combat/skeeto_damage_kill_hud.h"
+#include "settings/skeeto_hud_gate_settings.h"
 
 #include <cassert>
 #include <cstring>
@@ -37,6 +39,18 @@ static DWORD tick = 1000;
 void* g_engine = slots;
 void* g_entlist = slots;
 std::atomic_bool g_run{true};
+std::atomic_int g_dbgLocalTeam{1}, g_dbgLocalEnt{4};
+bool g_optElim = true;
+HudSuite g_hudSuite = HudSuite::Off;
+HudSuiteOptions g_hudSuiteOptions[int(HudSuite::Count)];
+bool HudCustomHidden() { return false; }
+DamageKillHudSettings g_damageKillHud{};
+bool DamageKillHudWanted() { return g_damageKillHud.enabled; }
+static int idleSpecial, idleCommon, idleBoss, extraSpecial;
+void ElimCreditIdleKills(int ci,int si,int witch,int tank) {
+    idleSpecial+=si;idleCommon+=ci;idleBoss+=witch+tank;
+}
+void DamageKillHudCreditIdle(int,int si,int) {extraSpecial+=si;}
 int g_offTeam = 0;
 int g_offSurvivorCharacter = -1;
 ChapStatsSettings g_chapStatsSettings{true};
@@ -44,7 +58,8 @@ ChapStatsSettings g_chapStatsSettings{true};
 static DWORD TestTick() { return tick; }
 bool SkeetoFeaturesOn() { return true; }
 bool EngInGame() { return true; }
-bool TabBoardEnabled() { return true; }
+static bool tabEnabled = true;
+bool TabBoardEnabled() { return tabEnabled; }
 bool CkptZombieKillsReady() { return true; }
 void* EntGet(int ent) { return ent > 0 && ent < 5 ? &slots[ent] : nullptr; }
 bool EntReadable(void* entity) { return entity && static_cast<Slot*>(entity)->readable; }
@@ -145,19 +160,46 @@ int main() {
     slots[4].kills[0] = 4;
     slots[4].kills[1] = 1;
     ChapStatsCkptPaintPump();
+    auto* owner = ChapStatsFindLiveRecord(14);
+    assert(owner && owner->survivor && !bot->survivor && !idleBoss);
     assert(bot->st[kCsCi] == 9 && bot->st[kCsTank] == 2);
+    assert(owner->st[kCsCi] == 4 && owner->st[kCsTank] == 0);
     assert(optionalReads == 3 && tabSamples == 3);
     assert(ownerCommon == 4 && ownerSpecial == 1);
     assert(proxyUid == 13 && proxyCommon == 9 && proxySpecial == 2);
 
-    slots[4].kills[0] = slots[4].kills[1] = 0;
+    ++slots[3].kills[0];
+    ++slots[3].kills[1];
     tick += 499;
     ChapStatsCkptPaintPump();
     assert(tabSamples == 3 && ownerCommon == 4);
     ++tick;
     ChapStatsCkptPaintPump();
-    assert(tabSamples == 6 && ownerCommon == 0 && ownerSpecial == 0);
-    assert(proxyUid == 13 && proxyCommon == 9 && proxySpecial == 2);
+    assert(tabSamples == 6 && ownerCommon == 4 && ownerSpecial == 1);
+    assert(proxyUid == 13 && proxyCommon == 10 && proxySpecial == 3);
+    assert(owner->st[kCsCi] == 5);
+    assert(idleSpecial==1 && idleCommon==1 && owner->st[kCsSmoker]==2);
+    ChapStatsIdleDeath(3,13,"Smoker"); // late event for the replicated kill
+    ChapStatsCkptPaintPump();
+    assert(idleSpecial==1 && ownerSpecial==1 && proxySpecial==3);
+    ChapStatsIdleDeath(3,13,"Hunter"); // counters have not arrived yet
+    ChapStatsCkptPaintPump();
+    assert(ownerSpecial==1 && proxySpecial==3 && idleSpecial==2 && extraSpecial==2);
+    assert(owner->st[kCsHunter]==1 && owner->st[kCsSmoker]==2);
+    ++slots[3].kills[3];
+    ++slots[4].kills[1];
+    ++slots[4].kills[3];
+    tick+=500;ChapStatsCkptPaintPump();
+    assert(ownerSpecial==3 && proxySpecial==4 && idleSpecial==2);
+    ChapStatsRefreshPlayers();
+    assert(!bot->survivor && owner->st[kCsHunter]==1);
+    bot->st[kCsRescue]=1;
+    bot->st[kCsHunter]=5; // unrelated history, already excluded by the live ledger
+    ChapStatsFreezeRecords();
+    const auto& frozen = ChapStatsFrozenRecords();
+    assert(frozen.n==3 && frozen.rec[2].userid==14);
+    assert(frozen.rec[2].st[kCsHunter]==1 && frozen.rec[2].st[kCsRescue]==1);
+    assert(frozen.rec[0].st[kCsRescue]==0);
 
     first->st[kCsCi] = 17;
     PutPlayer(1, 11, 2, 201, false, "Replacement");
@@ -167,15 +209,21 @@ int main() {
     assert(!second->present && second->acct == 102);
 
     g_chapStatsSettings.enabled = false;
+    const int beforeTab=tabSamples, beforeOptional=optionalReads;
     tick += 500;
     ChapStatsCkptPaintPump();
-    assert(tabSamples == 8 && optionalReads == 6);
+    assert(tabSamples == beforeTab+2 && optionalReads == beforeOptional);
 
     const auto sampleOwner = [&](bool confirmed) {
         const int before=unownedBotSamples;
         tick+=500;ChapStatsCkptPaintPump();
         assert(unownedBotSamples==before+(confirmed?0:1));
     };
+    slots[4].kills[0] = slots[4].kills[1] = slots[4].kills[3] = 0;
+    sampleOwner(true);
+    assert(ownerCommon == 0 && ownerSpecial == 0);
+    assert(proxyUid == 13 && proxyCommon == 10 && proxySpecial == 4);
+    slots[4].kills[0]=4;slots[4].kills[1]=2;slots[4].kills[3]=1;
     sampleOwner(true);
     botOwner=0;sampleOwner(false); // Cleared association, human remains online.
     slots[4].team=2;sampleOwner(false); // Return to play.
@@ -185,6 +233,45 @@ int main() {
     ownerConnected=true;sampleOwner(true);
     idleResourceAvailable=false;sampleOwner(false);
     idleResourceAvailable=true;sampleOwner(true);
+    // A new idle interval starts at the bot's current totals. Without a
+    // server-side copy, keep the missing kill on return and count the next one.
+    g_chapStatsSettings.enabled=true;
+    ++slots[3].kills[2];sampleOwner(true);
+    assert(ownerSpecial==3 && proxySpecial==5 && idleSpecial==3 && owner->st[kCsBoomer]==1);
+    slots[4].team=2;slots[3].readable=false;
+    ChapStatsOnSwap(14,13,true); ChapStatsCkptPaintPump();
+    assert(ownerSpecial==3 && !proxyUid && owner->st[kCsBoomer]==1);
+    ++slots[4].kills[2];tick+=500;ChapStatsCkptPaintPump();
+    assert(ownerSpecial==4 && owner->st[kCsBoomer]==2);
+    ChapStatsResetIdleKills();
+    ChapStatsCkptPaintPump();
+    assert(ownerSpecial==4 && owner->st[kCsBoomer]==1);
+    g_chapStatsSettings.enabled=false;
+    // A standalone kill HUD must not depend on TAB or the chapter panel.
+    tabEnabled=false;slots[4].team=1;slots[3].readable=true;
+    ChapStatsOnSwap(14,13,false);ChapStatsCkptPaintPump();
+    ++slots[3].kills[5];tick+=500;ChapStatsCkptPaintPump();
+    assert(idleSpecial==4);
+    ownerConnected=false; ++slots[3].kills[5];tick+=500;ChapStatsCkptPaintPump();
+    assert(idleSpecial==4);
+    ownerConnected=true;tick+=500;ChapStatsCkptPaintPump();
+    ChapStatsIdleDeath(-1,13,"Hunter");
+    ChapStatsOnSwap(14,13,true);
+    slots[4].team=2;slots[3].readable=false;g_dbgLocalTeam=2;
+    ChapStatsCkptPaintPump();
+    assert(idleSpecial==5 && extraSpecial==5);
+    tick+=500;ChapStatsCkptPaintPump();
+    assert(idleSpecial==5);
+    // Match TAB when a proxy's counters restart without a new bot userid.
+    // No death events are needed for these replicated gains.
+    tabEnabled=true;g_chapStatsSettings.enabled=true;
+    slots[4].team=1;slots[3].readable=true;g_dbgLocalTeam=1;
+    ChapStatsOnSwap(14,13,false);ChapStatsCkptPaintPump();
+    slots[3].kills[6]=2;sampleOwner(true);
+    assert(owner->st[kCsCharger]==2 && idleSpecial==7);
+    slots[3].kills[6]=0;sampleOwner(true);
+    slots[3].kills[6]=1;sampleOwner(true);
+    assert(owner->st[kCsCharger]==3 && idleSpecial==8);
 }
 '''
 

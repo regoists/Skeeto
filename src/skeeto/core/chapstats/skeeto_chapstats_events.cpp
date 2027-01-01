@@ -7,6 +7,7 @@
 #include "chapstats/skeeto_chapstats_model.h"
 #include "chapstats/skeeto_chapstats_roster.h"
 #include "chapstats/skeeto_checkpoint_stats.h"
+#include "tab/skeeto_tab_board.h"
 #include "settings/skeeto_chapstats_settings.h"
 #include "bus/skeeto_host.h"
 #include "hud/satellite/skeeto_hud.h"
@@ -73,7 +74,8 @@ void ChapStatsOnEvent(const char* n, void* ev) {
 		if (!strcmp(n, "infected_death")) {
 			// Witch also fires infected_death; undo only needed when ledger is unavailable.
 			ChapStatsForgetCommonKill();
-			const int atk = EvInt(ev, "attacker", 0);
+			const int killer = EvInt(ev, "attacker", 0);
+			const int atk = CkptZombieKillsReady() ? killer : TabBoardCreditUid(killer);
 			ChapStatsRec* r = ChapStatsRecFor(atk);
 			if (!r) return;
 			const bool headshot = EvBool(ev, "headshot", false);
@@ -126,13 +128,15 @@ void ChapStatsOnEvent(const char* n, void* ev) {
 			if (stat >= 0) {
 				if (atk <= 0 || atk == vic) return;
 				if (stat == kCsTank && ChapStatsTankDup(vic)) return;
-				ChapStatsRec* r = ChapStatsRecFor(atk);
+				// Keep headshots on the same row as the attacker's checkpoint.
+				// Settlement folds the bot's non-kill stats into its idle owner once.
+				const bool ckpt = CkptZombieKillsReady();
+				ChapStatsRec* r = ChapStatsRecFor(ckpt ? atk : TabBoardCreditUid(atk));
 				if (!r) return;
 				const bool headshot = EvBool(ev, "headshot", false);
 				const bool toast = ChapStatsScoreHudCaptureWanted(atk);
 				const int before = toast ? ChapStatsScoreTotal(*r) : 0;
 				int killDetail = kCsDetailNone;
-				const bool ckpt = CkptZombieKillsReady();
 				if (!ckpt) ++r->st[stat];
 				if (headshot) {
 					++r->st[kCsHs]; // keep event HS even when kill ledger is checkpoint-backed
@@ -188,7 +192,7 @@ void ChapStatsOnEvent(const char* n, void* ev) {
 			const int tank = EvInt(ev, "userid", 0);
 			if (atk <= 0 || atk == tank || ChapStatsTankDup(tank)) return;
 			if (!CkptZombieKillsReady())
-				ChapStatsBump(atk, kCsTank);
+				ChapStatsBump(TabBoardCreditUid(atk), kCsTank);
 		} else if (!strcmp(n, "tongue_pull_stopped")) {
 			const int who = EvInt(ev, "userid", 0);
 			const int vic = EvInt(ev, "victim", 0);
@@ -222,7 +226,8 @@ void ChapStatsOnEvent(const char* n, void* ev) {
 		return;
 	case 'w':
 		if (!strcmp(n, "witch_killed")) {
-			const int who = EvInt(ev, "userid", 0);
+			const int killer = EvInt(ev, "userid", 0);
+			const int who = CkptZombieKillsReady() ? killer : TabBoardCreditUid(killer);
 			const auto& undo = ChapStatsPendingCommonKill();
 			if (undo.valid && undo.uid == who) {
 				ChapStatsRec* undoRec = ChapStatsRecFor(who);

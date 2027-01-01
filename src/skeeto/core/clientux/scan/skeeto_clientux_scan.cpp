@@ -1,6 +1,7 @@
 #include "clientux/scan/skeeto_clientux_scan.h"
 #include "shared/skeeto_animation_clock.h"
 #include "clientux/scan/skeeto_outline_slots.h"
+#include "clientux/scan/skeeto_scan_glow.h"
 #include "clientux/scan/skeeto_clientux_scan_externs.h"
 
 #include "clientux/scan/skeeto_acid_outline.h"
@@ -143,17 +144,18 @@ static OutlineSlots<InteractScanSlot> g_interactScanSlots;
 static int SupplyScanKindByClass(const char* name);
 
 int CampaignOutlineHandle(void* entity) {
-	using GetRef = const unsigned long*(__thiscall*)(void*);
-	auto fn = (GetRef)VGet(entity, 2);
-	int handle = 0;
-	if (!fn || !IsExec((void*)fn) || !skmem::Copy(&handle, fn(entity), sizeof(handle))) return 0;
-	return handle != -1 && EntFromHandle(handle) == entity ? handle : 0;
+	const int handle = EntGetRefHandle(entity);
+	return handle && EntFromHandleStrict(handle) == entity ? handle : 0;
+}
+
+static bool ScanWorldReady() {
+	return g_engine && EngInGame() && !EngDrawingLoading()
+		&& g_campaignSeenEpoch == g_campaignMapEpoch.load(std::memory_order_relaxed);
 }
 
 static void SupplyScanDropSlot(SupplyScanSlot& slot, bool restore) {
 	if (!slot.glow.handle) return;
-	if (restore) CampaignOutlineRestore(slot.glow);
-	else { slot.glow = {}; --g_campaignOwnedCount; }
+	scan_glow::Release(slot.glow, restore);
 	slot.offAt = 0;
 	slot.dist2 = 0.f;
 	slot.group = 0;
@@ -265,7 +267,7 @@ static bool CampaignOutlineLaserSight(void* entity) {
 
 static void InteractScanClear(bool restore) {
 	g_interactScanSlots.RemoveIf([restore](InteractScanSlot& slot) {
-		if (restore) CampaignOutlineRestore(slot.glow); else CampaignOutlineForgetSlot(slot.glow);
+		scan_glow::Release(slot.glow, restore);
 		return true;
 	});
 	g_interactScanPulseAt = 0;
@@ -479,17 +481,16 @@ static void SupplyScanDrawGrid(void* local, DWORD now, DWORD pulseAt, int radius
 void InteractScanPump() {
 	// Paint only. Closed/idle are O(1). Pulse reuses CampaignOutline glow ownership.
 	// Sound/FX share Supply Scan toggles and the same scan.wav / sweep drawer.
-	if (!g_optInteractScan) {
-		if (g_interactScanSlots.Size()) InteractScanClear(true);
+	if (!g_optInteractScan || g_interactScanRelease) {
+		if (g_interactScanSlots.Size()) InteractScanClear(ScanWorldReady());
 		else { g_interactScanPulseAt = 0; g_interactScanArm = false; g_interactScanRelease = false; }
 		return;
 	}
-	if (!g_interactScanRelease && !g_interactScanArm && !g_interactScanPulseAt && !g_interactScanSlots.Size())
+	if (!g_interactScanArm && !g_interactScanPulseAt && !g_interactScanSlots.Size())
 		return;
-	if (g_interactScanRelease) { InteractScanClear(true); return; }
-	if (!g_engine || !EngInGame() || EngDrawingLoading() || !SkeetoFeaturesOn()) {
-		if (g_interactScanSlots.Size()) InteractScanClear(false);
-		else g_interactScanPulseAt = 0;
+	const bool ready = ScanWorldReady();
+	if (!ready || !SkeetoFeaturesOn()) {
+		InteractScanClear(ready);
 		return;
 	}
 	void* local = EntGet(EngLocal());
@@ -528,33 +529,17 @@ void InteractScanPump() {
 	const DWORD holdMs = (DWORD)g_interactScanHoldSec * 1000u;
 	g_interactScanSlots.RemoveIf([&](InteractScanSlot& slot) {
 		void* entity = EntFromHandleStrict(slot.glow.handle);
-		int current[4]{};
 		if (!entity || (LONG)(now - slot.offAt) >= 0
-			|| !EntReadBlock(entity, g_campaignGlowTypeOffset, current, sizeof(current))) {
-			CampaignOutlineRestore(slot.glow);
+			|| !scan_glow::Refresh(slot.glow, entity, color, radius)) {
+			scan_glow::Release(slot.glow, true);
 			return true;
 		}
-		const bool stillOurs = current[3] == slot.glow.written[3] || current[0] == slot.glow.written[0];
-		const bool released = current[0] == slot.glow.before[0] && current[3] == slot.glow.before[3];
-		if (!stillOurs && !released) { CampaignOutlineRestore(slot.glow); return true; }
-		if (current[1] != radius)
-			EntWrite(entity, g_campaignGlowTypeOffset + 4, radius);
-		if (current[2] != 0)
-			EntWrite(entity, g_campaignGlowTypeOffset + 8, 0);
-		if (current[3] != color)
-			CampaignOutlineWriteColor(entity, color);
-		if (current[0] != 3 && g_campaignSetGlowType)
-			g_campaignSetGlowType((uint8_t*)entity + g_campaignGlowOffset, 3);
-		slot.glow.written[0] = 3;
-		slot.glow.written[1] = radius;
-		slot.glow.written[2] = 0;
-		slot.glow.written[3] = color;
 		return false;
 	});
 	bool discovering = g_interactScanPulseAt
 		&& (LONG)(now - (g_interactScanPulseAt + holdMs)) < 0
 		&& !(g_interactScanCovering && g_interactScanCoverLeft <= 0);
-	if (discovering && HandleLookupUsable()) {
+	if (discovering && HandleLookupUsable() && scan_glow::Prepare(uintptr_t(g_campaignSetGlowType))) {
 		InteractScanBind();
 		float eye[3]{};
 		const bool haveEye = (g_campaignOriginOffset >= 0
@@ -586,7 +571,7 @@ void InteractScanPump() {
 				if (!handle) continue;
 				g_interactScanSlots.Add(handle, [&](InteractScanSlot& slot) {
 					slot.offAt = g_interactScanPulseAt + holdMs;
-					return CampaignOutlineAcquire(slot.glow, entity, handle, kInteractScanKind, color, radius);
+					return scan_glow::Acquire(slot.glow, entity, handle, kInteractScanKind, color, radius);
 				});
 			}
 		}
@@ -1032,22 +1017,21 @@ static void SupplyScanHudPublish() {
 
 void SupplyScanPump() {
 	// Paint thread only. Closed and idle (option on, no pulse) return before any entity work.
-	if (!g_optSupplyScan) {
+	if (!g_optSupplyScan || g_supplyScanRelease) {
 		g_supplyScanHudKinds = 0;
-		if (g_supplyScanOwned) SupplyScanClear(true);
+		if (g_supplyScanOwned) SupplyScanClear(ScanWorldReady());
 		else { g_supplyScanPulseAt = 0; g_supplyScanArm = false; g_supplyScanRelease = false; }
 		SupplyScanHudPublish();
 		return;
 	}
 	// Idle: no key, no sweep, no outlines. Do not read the pawn or walk entities.
-	if (!g_supplyScanRelease && !g_supplyScanArm && !g_supplyScanPulseAt && !g_supplyScanOwned) {
+	if (!g_supplyScanArm && !g_supplyScanPulseAt && !g_supplyScanOwned) {
 		SupplyScanHudPublish();
 		return;
 	}
-	if (g_supplyScanRelease) { SupplyScanClear(true); g_supplyScanHudKinds = 0; SupplyScanHudPublish(); return; }
-	if (!g_engine || !EngInGame() || EngDrawingLoading() || !SkeetoFeaturesOn()) {
-		if (g_supplyScanOwned) SupplyScanClear(false);
-		else g_supplyScanPulseAt = 0;
+	const bool ready = ScanWorldReady();
+	if (!ready || !SkeetoFeaturesOn()) {
+		SupplyScanClear(ready);
 		g_supplyScanHudKinds = 0;
 		SupplyScanHudPublish();
 		return;
@@ -1106,30 +1090,11 @@ void SupplyScanPump() {
 		const int index = slot.glow.handle & 0xFFF;
 		const int group = slot.group < 4 ? slot.group : 0;
 		const int color = (int)AcidOutlineColorRgb(g_supplyScanColor[group]);
-		int current[4]{};
 		if (!entity || (LONG)(now - slot.offAt) >= 0
 			|| !SupplyScanWorldItem(entity, index, SupplyScanWeaponOwnerOff(EntClientClass(index)))
-			|| !EntReadBlock(entity, g_campaignGlowTypeOffset, current, sizeof(current))) {
+			|| !scan_glow::Refresh(slot.glow, entity, color, kSupplyScanGlowRange)) {
 			SupplyScanDropSlot(slot, true);
-			continue;
 		}
-		// Type 3 is the same through-wall glow as laser sights. A networked update
-		// can clear type and color together; that slot is still ours until offAt.
-		const bool stillOurs = current[3] == slot.glow.written[3] || current[0] == slot.glow.written[0];
-		const bool released = current[0] == slot.glow.before[0] && current[3] == slot.glow.before[3];
-		if (!stillOurs && !released) { SupplyScanDropSlot(slot, true); continue; }
-		if (current[1] != kSupplyScanGlowRange)
-			EntWrite(entity, g_campaignGlowTypeOffset + 4, kSupplyScanGlowRange);
-		if (current[2] != 0)
-			EntWrite(entity, g_campaignGlowTypeOffset + 8, 0);
-		if (current[3] != color)
-			CampaignOutlineWriteColor(entity, color);
-		if (current[0] != 3 && g_campaignSetGlowType)
-			g_campaignSetGlowType((uint8_t*)entity + g_campaignGlowOffset, 3);
-		slot.glow.written[0] = 3;
-		slot.glow.written[1] = kSupplyScanGlowRange;
-		slot.glow.written[2] = 0;
-		slot.glow.written[3] = color;
 	}
 	const int radius = g_supplyScanRadius;
 	const float radius2 = (float)radius * (float)radius;
@@ -1138,6 +1103,7 @@ void SupplyScanPump() {
 		&& (LONG)(now - (g_supplyScanPulseAt + holdMs)) < 0
 		&& !(g_supplyScanCovering && g_supplyScanCoverLeft <= 0);
 	if (discovering && HandleLookupUsable() && CampaignOutlineResolve()) {
+		const bool canGlow = scan_glow::Prepare(uintptr_t(g_campaignSetGlowType));
 		SupplyScanBindClasses();
 		float eye[3]{};
 		const bool haveEye = (g_campaignOriginOffset >= 0
@@ -1186,6 +1152,7 @@ void SupplyScanPump() {
 						}
 					}
 				}
+				if (!canGlow) continue;
 				const int handle = CampaignOutlineHandle(entity);
 				if (!handle) continue;
 				bool already = false;
@@ -1204,7 +1171,7 @@ void SupplyScanPump() {
 				}
 				if (!freeSlot) continue;
 				const int color = (int)AcidOutlineColorRgb(g_supplyScanColor[group]);
-				if (!CampaignOutlineAcquire(freeSlot->glow, entity, handle, 5, color, kSupplyScanGlowRange)) continue;
+				if (!scan_glow::Acquire(freeSlot->glow, entity, handle, 5, color, kSupplyScanGlowRange)) continue;
 				freeSlot->offAt = now + holdMs;
 				freeSlot->dist2 = dist2;
 				freeSlot->group = (uint8_t)group;

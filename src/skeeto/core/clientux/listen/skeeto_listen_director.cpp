@@ -220,7 +220,7 @@ static bool ListenDirectorSample(ListenDirectorInfo* out) {
 	return true;
 }
 
-void ListenDirectorPanelPaint() {
+void ListenDirectorPanelPaint(RECT& bounds) {
 	const bool preview = HudMenuPage(kMenuPageLocalDirector);
 	const bool peer = HudLayoutPeer(g_optLocalDirector, kMenuPageLocalDirector);
 	if (!preview && !ListenDetectHost()) return;
@@ -273,6 +273,7 @@ void ListenDirectorPanelPaint() {
 	int x = 0, y = 0;
 	HudFinalizePos(&g_localDirectorAbs, &g_localDirectorOffX, &g_localDirectorOffY,
 		g_localDirectorAlign, sw, sh, panelW, panelH, &x, &y);
+	bounds = {x, y, x + panelW, y + panelH};
 	const COLORREF accent = DirectorTempoColor(accentTempo);
 	skfinish::Plate(x, y, panelW, panelH, accent, 105);
 	// The phase is the primary readout. Smaller markers group the optional details.

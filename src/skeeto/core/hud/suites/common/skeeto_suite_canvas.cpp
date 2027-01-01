@@ -11,7 +11,9 @@ void tint(COLORREF c, int a) {
 void box(int x, int y, int w, int h, COLORREF c, int a) {
 	if (w <= 0 || h <= 0) return;
 	tint(c,a);
-	SurfFill(ui.px(x),ui.px(y),ui.px(x+w),ui.px(y+h));
+	const int left=ui.px(x), top=ui.px(y), right=ui.px(x+w), bottom=ui.px(y+h);
+	ui.include(left,top,right,bottom);
+	SurfFill(left,top,right,bottom);
 }
 
 // Supply texel boundaries. Source maps normalized UVs into its own
@@ -27,7 +29,7 @@ void blit(Region r, int x, int y, int w, int h, COLORREF c, int alpha,
 		mirror ? u0 : u1,flip ? v0 : v1)) {
 		ui.atlas = nullptr;
 		failedEpoch[int(ui.suite->id)] = SurfUiFontEpoch();
-	}
+	} else ui.include(x,y,x+w,y+h);
 }
 
 void soft(int key, int x, int y, int w, int h, COLORREF c, int alpha,
@@ -70,7 +72,9 @@ int label(const SurfOwnedHudFont& font, int x, int cy, int width, const wchar_t*
 		text = cut;
 		tw = SurfTextWFont(font.handle,text);
 	}
-	SurfTextAt(font.handle,ui.px(x) + (right ? limit-tw : 0),ui.px(cy)-font.linePx/2,color,text);
+	const int left=ui.px(x) + (right ? limit-tw : 0), top=ui.px(cy)-font.linePx/2;
+	ui.include(left,top,left+tw,top+font.linePx);
+	SurfTextAt(font.handle,left,top,color,text);
 	return tw;
 }
 

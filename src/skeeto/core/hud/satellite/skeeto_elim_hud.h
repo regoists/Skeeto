@@ -4,10 +4,13 @@
 #endif
 #include <Windows.h>
 
-void ElimPaintHud();
+#include "hud/shared/skeeto_director_bounds.h"
+
+void ElimPaintHud(const DirectorHudBounds& bounds);
 // Paint-owned checkpoint baseline. A pause does not reset it.
 void ElimCkptPaintPump();
 void ElimCkptResetSample();
+void ElimCreditIdleKills(int common, int special, int witch, int tank);
 float LocalHorizSpeed();
 void SpeedPaintHud();
 void TimerPaintHud();

@@ -78,8 +78,10 @@ Enable one suite at a time, then open its components. Each suite remembers its o
   Use the arrow keys to browse components. The kill feed, personal kill banner, suite crosshair and voice icons start enabled with each suite. Each suite saves your switches separately and keeps your existing settings.
 · 「自身互动进度 HUD」和「队友互动进度 · 世界 HUD」默认随套件开启，可分别关闭。不用整套 HUD 时，也可在「战斗信息可视化」和「世界 HUD」中分别选择进度条样式。
   Personal and overhead teammate progress bars start enabled with each suite and have separate switches. Without a suite, choose their styles separately in Combat information and World HUD.
-· 套件能显示自身互动进度时才自动隐藏原版进度条。地图计时按钮和脚本进度仍由原版显示。如需自动切换，请将「隐藏原版 HUD」中的「进度条」保持关闭。
-  A suite hides the stock progress bar only when it can show your progress. Timed map buttons and scripted actions keep their stock bars. For automatic switching, leave Progress bars off under Hide stock HUD.
+· 套件能显示自身互动进度时才自动隐藏原版进度条。计时按钮和脚本机关会显示套件进度条及可读取的地图提示。如需自动切换，请将「隐藏原版 HUD」中的「进度条」保持关闭。
+  A suite hides the stock progress bar only when it can show your progress. Timed buttons and scripted interactions use the suite bar and show map prompts when available. For automatic switching, leave Progress bars off under Hide stock HUD.
+· 「战斗信息可视化」的特殊弹药 HUD 可分别开关高爆弹、燃烧弹和激光瞄准器。TAB 计分面板设置第二页可分别开关主武器（含弹药）和副武器。五项默认显示，总开关仍有效。
+  In Combat information, select explosive ammo, incendiary ammo and the laser sight separately. Page 2 of the TAB board settings controls the primary weapon with its ammo and the secondary weapon independently. All five options default to visible under their master switches.
 · 画面上有两份相同信息时，先对照「战斗信息可视化」中的独立开关。看到多个准星时，检查套件准星、静态准星、动态散布圈、贴图准星和其他 MOD。
   For duplicate counters, check individual Combat information switches. For overlapping sights, check the suite crosshair, static sight, spread ring, texture sight and other mods.
 · 「菜单样式」只改变 Skeeto 数字菜单。新配置默认使用 RUSH；自定义主菜单默认 REGALIA，ESC 菜单默认 BLOOM。三处外观和 HUD 套件可分别选择。换主题不会自动打开自定义菜单，也不会覆盖已保存的其他主题选择。

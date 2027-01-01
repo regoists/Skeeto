@@ -217,7 +217,9 @@ void director(bool known, int phase) {
 		const int id = TeamHudBindPlayerFace(s.steamAccount,s.character,s.incap);
 		if (id >= 0) {
 			tint(RGB(255,255,255),s.dead ? 92 : 255);
-			SurfDrawTextured(ui.px(x),ui.px(cy-face/2),ui.px(x+face),ui.px(cy+face/2),id);
+			const int l=ui.px(x), t=ui.px(cy-face/2), r=ui.px(x+face), b=ui.px(cy+face/2);
+			ui.include(l,t,r,b);
+			SurfDrawTextured(l,t,r,b,id);
 		} else if (!i && ui.self) stamp(Cross,x-5,cy-20,Mint);
 		else {
 			stamp(Badge,x-3,cy-10,c);

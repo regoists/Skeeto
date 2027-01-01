@@ -110,7 +110,7 @@ void DirectorTempoWave(int x, int cy, int step, int height, int tempo, int alpha
 	}
 }
 
-void DirectorPhaseHudPaint() {
+void DirectorPhaseHudPaint(RECT& bounds) {
 	const bool preview = HudMenuPage(kMenuPageDirectorPhaseHud);
 	if (!HudWantsDraw(g_optDirectorPhaseHud, kMenuPageDirectorPhaseHud)) return;
 	if (!g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()) return;
@@ -158,6 +158,7 @@ void DirectorPhaseHudPaint() {
 	int x = 0, y = 0;
 	HudFinalizePos(&g_dirPhaseHudAbs, &g_dirPhaseHudOffX, &g_dirPhaseHudOffY,
 		g_dirPhaseHudAlign, sw, sh, panelW, panelH, &x, &y);
+	bounds = {x, y, x + panelW, y + panelH};
 	skfinish::Ribbon(x, y, panelW, panelH, alpha * 108 / 255);
 	DirectorTempoWave(x + pad, y + panelH / 2, step, textH, state, alpha);
 	SurfTextAt(g_dirPhaseFontId, x + labelX, y + pad / 2, RGB(249, 246, 233), text);

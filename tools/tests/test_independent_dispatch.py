@@ -27,10 +27,10 @@ UpgradeAmmoHudSettings g_upgradeAmmoHud;
 static std::map<std::string, int> on;       // stub return values
 static std::vector<std::string> calls;
 static int Call(const char* name) { calls.push_back(name); return on[name]; }
-struct RECT { long left, top, right, bottom; };
+#include "hud/shared/skeeto_director_bounds.h"
 namespace render_probe { enum Stage { NavDraw, Hud }; }
 static struct { void Enter(render_probe::Stage) {} } renderProbe;
-static const void* HudSuitesPaint() { return Call("HudSuitesPaint") ? &on : nullptr; }
+static const void* HudSuitesPaint(DirectorHudBounds*) { return Call("HudSuitesPaint") ? &on : nullptr; }
 static bool HudSuitePartEnabled(int bit) { return (on["parts"] & bit) != 0; }
 struct SuiteInteraction {};
 static void InteractHudPaint(const void* owner, const SuiteInteraction&) {
@@ -84,6 +84,26 @@ int main() {
             g_upgradeAmmoHud = {enabled, bool(mask & 1), bool(mask & 2), bool(mask & 4)};
             Dispatch();
             assert(Count("UpgradeAmmoHudPaint") == int(enabled && mask));
+        }
+    }
+
+    // Draw once after the active director panels and before the screen fade.
+    Reset(); on["HudAnyCustomPaintWanted"] = on["HudSuitesBegin"] = 1;
+    on["ClientUxScreenFadePending"] = 1;
+    for (int mask = 0; mask < 16; ++mask) {
+        g_optElim = mask & 1;
+        g_optCustomDirectorHud = (mask >> 1) & 1;
+        g_optDirectorPhaseHud = (mask >> 2) & 1;
+        g_optLocalDirector = (mask >> 3) & 1;
+        Dispatch();
+        assert(Count("ClientUxPaintScreenFade") == 1);
+        assert(Count("ElimPaintHud") == (mask & 1));
+        if (mask & 1) {
+            Under("HudSuitesPaint", "ElimPaintHud");
+            if (mask & 2) Under("DirectorHudPaint", "ElimPaintHud");
+            if (mask & 4) Under("DirectorPhaseHudPaint", "ElimPaintHud");
+            if (mask & 8) Under("ListenDirectorPanelPaint", "ElimPaintHud");
+            Under("ElimPaintHud", "ClientUxPaintScreenFade");
         }
     }
 
@@ -173,13 +193,6 @@ int main() {
 HOST_STUBS = r'''
 #include <atomic>
 #include <cwchar>
-typedef unsigned long COLORREF;
-typedef wchar_t WCHAR;
-#define RGB(r,g,b) ((COLORREF)((r)|((g)<<8)|((b)<<16)))
-#define GetRValue(c) ((c)&255)
-#define GetGValue(c) (((c)>>8)&255)
-#define GetBValue(c) (((c)>>16)&255)
-#define _TRUNCATE 0
 // Host identity comes from the net channel address, read by production code.
 static std::atomic<bool> g_run{true}, g_listenMapHost{false}, g_listenServerSimLive{false};
 static int engineObject, netChannel;

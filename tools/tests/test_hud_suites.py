@@ -1437,7 +1437,12 @@ int main() {
                     (1<<(suite==HudSuite::Soda ? HudPartKills : HudPartDirector)) : 0);
                 headerPanels=consolePanels=0;
                 assert(HudSuitesBegin());
-                HudSuitesPaint();
+                DirectorHudBounds bounds;
+                HudSuitesPaint(&bounds);
+                assert((bounds.mission.right > bounds.mission.left) == bool(mask&1));
+                assert((bounds.threats.bottom > bounds.threats.top) == bool(mask&2));
+                assert((bounds.director.right > bounds.director.left) == (bool(mask&4) && suite!=HudSuite::Soda));
+                assert((bounds.kills.right > bounds.kills.left) == (bool(mask&4) && suite==HudSuite::Soda));
                 assert(headerPanels==int((mask & (suite==HudSuite::Soda ? 5 : 7))!=0));
                 if (suite==HudSuite::Relay) assert(consolePanels==1);
             }
@@ -1457,7 +1462,11 @@ int main() {
         directorX=directorTextY=-1;
         faceRequests=0;
         assert(HudSuitesBegin());
-        HudSuitesPaint();
+        DirectorHudBounds bounds;
+        HudSuitesPaint(&bounds);
+        assert(bounds.director.left <= directorX && directorX < bounds.director.right);
+        // This probe records the bottom edge of the director title stamp.
+        assert(bounds.director.top < directorTextY && directorTextY <= bounds.director.bottom);
         assert(faceRequests==8 && firstCardY>=20+size && firstCardY<height);
         assert(directorTextY>0 && firstFeedY<height);
         if (size==480) assert(directorX>width/2 && directorTextY<firstFeedY);

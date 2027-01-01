@@ -1,5 +1,6 @@
 #include "hud/interaction/skeeto_interaction_draw.h"
 #include "hud/interaction/skeeto_progress_atlas.h"
+#include "hud/shared/skeeto_hud_text_fit.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "shared/skeeto_animation_clock.h"
 #include "shared/skeeto_ui_text.h"
@@ -110,7 +111,8 @@ struct Panel {
 };
 }
 
-bool DrawPersonal(HudSuite style,bool attached,int sw,int sh,float fraction,float seconds,const wchar_t* title) {
+bool DrawPersonal(HudSuite style,bool attached,int sw,int sh,float fraction,float seconds,
+	const wchar_t* title,const MapPrompt* prompt) {
 	if(style==HudSuite::Off || SurfUiFontsHeld()) return false;
 	const float scale=attached ? std::clamp((std::min)(sw/1500.f,sh/1024.f),.65f,2.25f)
 		: (std::max)(.5f,HudScalePx(100,g_interactHudScale)*.01f);
@@ -141,6 +143,21 @@ bool DrawPersonal(HudSuite style,bool attached,int sw,int sh,float fraction,floa
 		if(width<=row.px(80))
 			SurfTextAt(caption.handle,x+row.px(layout.titleX)-width/2,
 				y+row.px(layout.titleY)-caption.linePx/2,color(layout.title),title);
+		// Map authors can supply two full lines. Keep the fixed title slot
+		// and timer intact and put the instructions above the plate.
+		if(prompt) {
+			int top=y-row.px(4);
+			for(int i=1;i>=0;--i) {
+				if(!prompt->lines[i][0]) continue;
+				wchar_t line[64];
+				wcscpy_s(line,prompt->lines[i]);
+				auto measure=[](const wchar_t* str){return SurfTextWFont(caption.handle,str);};
+				hud_text::FitText(line,(std::min)(sw-16,row.px(520)),measure);
+				top-=caption.linePx+row.px(2);
+				SurfTextAt(caption.handle,(sw-measure(line))/2,top,
+					i ? color(layout.title) : RGB(255,255,255),line);
+			}
+		}
 	}
 	return true;
 }

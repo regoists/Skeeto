@@ -23,7 +23,7 @@ Skeeto 公开交流群：1134573906
 	Skeeto核心：
 新增：
 - 小地图新增「敌人位置」，默认关闭。战役、写实和生还者模式下，可用不同颜色和大小的标记查看普感、特感、Tank 和 Witch 的位置。 (@NullExir, @regoists)
-- 高爆弹、燃烧弹和激光瞄准器的 HUD 图标可分别开关。TAB 计分面板可单独隐藏主武器和副武器，血条会利用腾出的空间。 (@regoists)
+- 高爆弹、燃烧弹和激光瞄准器的 HUD 图标可分别开关。TAB 计分面板设置第二页可单独隐藏主、副武器，隐藏主武器时一并隐藏弹药数，血条会利用腾出的空间。五项默认开启，沿用原有总开关。 (@regoists, @whistle003)
 - 完整日志记录主菜单绘制、按钮交互、原生弹窗和菜单暂停原因。启动就绪或切到完整日志时，仅按固定模块名记录本进程的加载线索。 (@WALZX123)
 - 可从「关于 Skeeto」打开日志目录。日志按日期和会话保存在 Skeeto_Logs，轻量和完整日志分别按 4 和 16 MiB 分卷。完整模式汇总附加内容配置数量。 (@WALZX123, @regoists)
 - 在「关于 Skeeto」中选择关闭、轻量或完整本地日志。主菜单 status 命令显示最近一次原生操作失败的阶段。 (@WALZX123, @regoists)
@@ -32,7 +32,10 @@ Skeeto 公开交流群：1134573906
 - 减少自定义主页按钮和键盘焦点的重复检查。检测到服务器浏览器已关闭后，停止为它逐帧查询鼠标左键。 (@WALZX123, @regoists)
 - 兼容性提示：通过 L4D2 EVO（EVO）或 L4Next（原 ZBC）启动游戏时，建议不要同时启用 Skeeto 自定义主页和 EVO 面板、FemmeBarMenu 等其他菜单。界面同时处理鼠标输入时，可能出现主页不显示、按钮点击无反应，或关闭服务器浏览器后鼠标焦点未回到主页。请先关闭其他菜单；如需保留，可在控制台输入 skeeto_mainmenu native 切回游戏原版主页。后续版本可能修复这些兼容问题，目前尚无确定时间。 (@WALZX123)
 修复：
-- 修复闲置期间 BOT 击杀特感后，TAB 计分面板未计入击杀的问题。 (@regoists)
+- 独立击杀统计会自动避开小地图、导演信息和套件特感计数。原位置空出后自动复位，手动调整时仍显示用户设定的坐标。 (@whistle003)
+- 修复闲置期间接管人机击杀特感时 TAB 计分面板、个人击杀栏和章节统计可能漏计的问题。回接时避免重复计算，章节结算也不会重复统计同一次特感爆头。 (@regoists, @whistle003)
+- 修复 MW4、BF6 等 HUD 套件在长按机关时缺少自身进度条的问题。计时按钮和脚本机关会显示剩余时间，并保留可读取的地图提示。 (@whistle003)
+- 物资扫描和可交互物品扫描在实体移除时同步注销对应轮廓，降低物品消失或实体槽位复用后发生崩溃的风险。 (@whistle003)
 - 修复换队后 TAB 计分面板可能漏掉自己、个人血条消失，以及按住 TAB 关闭游戏菜单后面板未恢复的问题。 (@regoists)
 - 修复在一代地图使用 CSM 切换角色后，TAB 计分面板仍显示原角色缩写的问题。 (@regoists)
 - 修复完整日志在隐藏敏感文本时一并丢失部分计数和耗时的问题。 (@regoists)
@@ -42,7 +45,7 @@ Skeeto 公开交流群：1134573906
 	Skeeto Core:
 Added:
 - The minimap can now mark Common Infected, Special Infected, Tanks and Witches by color and size in Campaign, Realism and Survival. Enemy positions are off by default. (@NullExir, @regoists)
-- Toggle the explosive ammo, incendiary ammo and laser sight HUD icons separately. Hide either weapon column on the TAB scoreboard to give health bars more room. (@regoists)
+- Toggle the explosive ammo, incendiary ammo and laser sight HUD icons separately. Page 2 of the TAB scoreboard settings lets you hide either weapon column to give health bars more room. Hiding the primary weapon also hides its ammo. All five options default to on and respect the master switches. (@regoists, @whistle003)
 - Full logs trace menu drawing, clicks, native popups and input pauses. At startup readiness or when switching to Full, fixed module names are checked in the game process. (@WALZX123)
 - Open the log folder from About Skeeto. Skeeto_Logs groups sessions by date with 4 MiB Light and 16 MiB Full parts. Full includes configured add-on counts. (@WALZX123, @regoists)
 - Choose Off, Light or Full local logs in About Skeeto. Main menu status reports the last failed native action stage. (@WALZX123, @regoists)
@@ -51,7 +54,10 @@ Changed:
 - Reduce repeated button and keyboard focus checks. Once the server browser is detected as closed, stop polling the left mouse button for it each frame. (@WALZX123, @regoists)
 - Compatibility: When launching through L4D2 EVO (EVO) or L4Next (formerly ZBC), avoid running the Skeeto custom home screen alongside the EVO panel, FemmeBarMenu or similar menus. Overlapping input handling may leave the home screen hidden, buttons unresponsive or focus stuck after closing the server browser. Disable the other menu, or enter skeeto_mainmenu native in the console to use the original home screen. A future update may fix these issues. No date has been set. (@WALZX123)
 Fixed:
-- Fixed the TAB scoreboard missing Special Infected kills made by the bot covering an idle player. (@regoists)
+- The standalone kill counter moves clear of the minimap, director panels and suite threat counts. It returns when its saved position is free. Manual positioning still shows the saved coordinates. (@whistle003)
+- Fixed missed Special Infected kills on the TAB scoreboard, personal counters and chapter records when a bot takes over for an idle player. Returning to play no longer counts kills twice. Chapter results count each Special Infected headshot once. (@regoists, @whistle003)
+- Fixed missing personal progress bars for timed buttons and scripted interactions in MW4, BF6 and other HUD suites. They now show the time remaining and any available map instructions. (@whistle003)
+- Supply and interactable scans now unregister outlines when the client removes an entity, reducing the risk of a crash when items disappear or entity slots are reused. (@whistle003)
 - Fixed the local player disappearing from the TAB scoreboard and personal health HUD after a team change. The scoreboard also reappears when closing the game menu while holding TAB. (@regoists)
 - Fixed the TAB scoreboard showing the previous character abbreviation after a CSM character switch on L4D1 maps. (@regoists)
 - Fixed Full logs dropping some counters and timings when redacting sensitive text. (@regoists)

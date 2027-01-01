@@ -2,6 +2,11 @@
 #include "chapstats/skeeto_chapstats_roster.h"
 
 #include "chapstats/skeeto_checkpoint_stats.h"
+#include "chapstats/skeeto_idle_kills.h"
+#include "clientux/combat/skeeto_damage_kill_hud.h"
+#include "hud/satellite/skeeto_elim_hud.h"
+#include "settings/skeeto_hud_gate_settings.h"
+#include "killfeed/skeeto_killfeed_types.h"
 #include "clientux/system/skeeto_netvars.h"
 #include "chapstats/skeeto_chapstats_model.h"
 #include "settings/skeeto_chapstats_settings.h"
@@ -57,22 +62,111 @@ bool ChapStatsUidIsSurvivor(int uid) {
 	return e && EntReadable(e) && HudReadEntityIntOr(e, g_offTeam, 0) == 2;
 }
 
-// Paint ~2 Hz: absolute checkpoint ledger for base kills / incap / death / revive / FF caused.
-// Special ops and toasts stay on the event path.
+namespace {
+struct IdleBotSample {
+	int uid = 0;
+	int owner = 0;
+	int slot = 0;
+};
+
+IdleKillRecord humans[33];
+IdleBotSample bots[33];
+DWORD lastSample = 0;
+bool tracking = false;
+bool swapPending = false;
+
+bool LocalKillsWanted() {
+	return g_optElim || HudSuitePartEnabled(HudPartKills) || (DamageKillHudWanted() && g_damageKillHud.counter);
+}
+
+void CreditLocal(const int* added) {
+	int si = 0;
+	for (int k = 1; k <= 6; ++k) si += added[k];
+	if (!added[0] && !si && !added[7] && !added[8]) return;
+	ElimCreditIdleKills(added[0], si, added[7], added[8]);
+	DamageKillHudCreditIdle(added[0], si, added[7] + added[8]);
+}
+
+int SpecialKills(const int* zk) {
+	int si = 0;
+	for (int k = 1; k < kCkptZkN; ++k) si += zk[k];
+	return si;
+}
+
+void StoreChapterKills(ChapStatsRec& r, const int* zk) {
+	for (int k = 0; k <= kCsCharger; ++k) r.st[k] = zk[k];
+	r.st[kCsWitch] = zk[7];
+	r.st[kCsTank] = zk[8];
+}
+
+unsigned PlayerAccount(const PlayerInfo& pi) {
+	unsigned account;
+	memcpy(&account, pi.pad1 + 36, sizeof(account));
+	return account;
+}
+}
+
+void ChapStatsResetIdleKills() {
+	if (tracking) {
+		for (auto& human : humans) human = {};
+		for (auto& bot : bots) bot = {};
+	}
+	tracking = swapPending = false;
+	lastSample = 0;
+}
+
+void ChapStatsOnSwap(int playerUid, int botUid, bool takeover) {
+	// Replacement alone (including an ordinary team change) cannot start credit.
+	swapPending = true;
+	if (!tracking || !takeover) return;
+	for (auto& record : humans) {
+		if (record.bound && record.uid == playerUid && record.bot == botUid)
+			record.returning = true;
+	}
+}
+
+void ChapStatsIdleDeath(int slot, int uid, const char* victim) {
+	// No entity lookups from the event. Paint rechecks the complete pair
+	// before consuming these counts, including on servers with stale counters.
+	if (!tracking || uid <= 0) return;
+	if (slot < 1 || slot > 32 || bots[slot].uid != uid) {
+		// The engine may already have released the bot on a same-frame swap.
+		if (slot > 0) return;
+		for (slot = 1; slot <= 32 && bots[slot].uid != uid; ++slot) {}
+		if (slot > 32) return;
+	}
+	auto& owner = humans[bots[slot].slot];
+	if (!owner.bound || owner.uid != bots[slot].owner || owner.bot != uid) return;
+	const int kind = KillFeedVicKind(victim);
+	if (kind < kKfVicHunter || kind > kKfVicTank) return;
+	constexpr int checkpointIndex[] = {0, 3, 1, 2, 4, 5, 6, 8};
+	++owner.events[checkpointIndex[kind]];
+	lastSample = 0; // Consume on the next Paint, even just before a takeover.
+}
+
+// Paint at 2 Hz, plus a refresh on a control change. Only idle humans need
+// two checkpoint samples. A local-only HUD has no roster work during play.
 void ChapStatsCkptPaintPump() {
-	const bool wantChap = g_chapStatsSettings.enabled;
-	const bool wantTab = TabBoardEnabled();
-	if (!wantChap && !wantTab) return;
-	if (!CkptZombieKillsReady()) return;
+	const bool ckpt = CkptZombieKillsReady();
+	const bool wantChap = ckpt && g_chapStatsSettings.enabled;
+	const bool wantTab = ckpt && TabBoardEnabled();
+	const int local = g_dbgLocalEnt.load(std::memory_order_relaxed);
+	const bool returning = local > 0 && local <= 32 && humans[local].returning;
+	const bool wantLocal = (returning || g_dbgLocalTeam.load(std::memory_order_relaxed) == 1) && LocalKillsWanted();
+	if (!wantChap && !wantTab && !wantLocal) {
+		if (tracking) ChapStatsResetIdleKills();
+		return;
+	}
 	if (!g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()
 		|| !g_engine || !EngInGame()) return;
-	static DWORD s_at = 0;
 	const DWORD now = GetTickCount();
-	if (s_at && now - s_at < 500u) return;
-	s_at = now;
-
-	// All survivor slots: checkpoint RecvProps are on every CTerrorPlayer the client has.
+	if (!swapPending && lastSample && now - lastSample < 500u) return;
+	swapPending = false;
+	tracking = true;
+	lastSample = now;
+	bool observed[33]{};
 	for (int i = 1; i <= 32; ++i) {
+		bots[i] = {};
 		void* e = EntGet(i);
 		if (!EntReadable(e)) continue;
 		PlayerInfo pi{};
@@ -81,46 +175,68 @@ void ChapStatsCkptPaintPump() {
 			const int* team = (const int*)((const uint8_t*)e + g_offTeam);
 			if (!PtrCommitted(team) || *team != 2) continue;
 		}
+		const bool bot = PlayerInfoIsBot(pi);
+		PlayerInfo owner{};
+		const int hu = bot ? TabPrIdleOwner(i, pi.userid, &owner) : 0;
+		const int he = hu > 0 ? EngPlayerForUserID(hu) : 0;
+		if (!wantChap && !wantTab && he != local && !(returning && i == local)) continue;
 		int zk[kCkptZkN]{};
-		if (!CkptReadZombieKills(e, zk)) continue;
-
+		if (ckpt && !CkptReadZombieKills(e, zk)) continue;
+		if (hu > 0) {
+			if (he <= 0 || he > 32) continue;
+			int human[kCkptZkN]{};
+			void* spectator = EntGet(he);
+			if (ckpt && (!EntReadable(spectator) || !CkptReadZombieKills(spectator, human))) continue;
+			// TAB reconciles its own events against the two raw checkpoints.
+			// Feeding it the chapter total would credit idle kills twice.
+			if (wantTab)
+				TabBoardSampleCheckpointKills(hu, human[0], SpecialKills(human), pi.userid, zk[0], SpecialKills(zk));
+			if (!wantChap && !(wantLocal && he == local)) continue;
+			auto& record = humans[he];
+			record.Identify(hu, PlayerAccount(owner));
+			int added[kCkptZkN]{};
+			record.Observe(pi.userid, human, zk, added);
+			bots[i] = {pi.userid, hu, he};
+			observed[he] = true;
+			if (he == local) CreditLocal(added);
+			if (wantChap) {
+				if (auto* player = ChapStatsRecFor(hu)) {
+					player->survivor = true; // Idle players are on the spectator team.
+					StoreChapterKills(*player, record.total);
+				}
+				if (auto* r = ChapStatsRecFor(pi.userid)) {
+					// Keep the bot's raw counters, but never add them to the owner's row.
+					StoreChapterKills(*r, zk);
+					r->survivor = false;
+					r->idleOwner = hu;
+					r->idleAccount = record.account;
+					ChapStatsApplyCheckpointFields(*r, e);
+				}
+			}
+			continue;
+		}
+		if (wantTab) TabBoardSampleCheckpointKills(pi.userid, zk[0], SpecialKills(zk));
+		if (!wantChap && !(wantLocal && i == local)) continue;
+		const int* counts = zk;
+		if (!bot) {
+			auto& record = humans[i];
+			record.Identify(pi.userid, PlayerAccount(pi));
+			int added[kCkptZkN]{};
+			record.Playing(zk, added);
+			if (i == local && returning) CreditLocal(added);
+			counts = record.total;
+		}
 		if (wantChap) {
-			ChapStatsRec* r = ChapStatsRecFor(pi.userid);
-			if (r) {
-				r->st[kCsCi] = zk[0];
-				r->st[kCsSmoker] = zk[1];
-				r->st[kCsBoomer] = zk[2];
-				r->st[kCsHunter] = zk[3];
-				r->st[kCsSpitter] = zk[4];
-				r->st[kCsJockey] = zk[5];
-				r->st[kCsCharger] = zk[6];
-				r->st[kCsWitch] = zk[7];
-				r->st[kCsTank] = zk[8];
+			if (auto* r = ChapStatsRecFor(pi.userid)) {
+				StoreChapterKills(*r, counts);
+				r->survivor = true;
+				r->idleOwner = 0;
 				ChapStatsApplyCheckpointFields(*r, e);
 			}
 		}
-		if (wantTab) {
-			const int ci = zk[0];
-			int si = 0;
-			for (int k = 1; k < kCkptZkN; ++k) si += zk[k];
-			if (PlayerInfoIsBot(pi)) {
-				const int hu = TabPrIdleOwner(i, pi.userid);
-				if (hu > 0) {
-					const int he = EngPlayerForUserID(hu);
-					void* hs = he > 0 ? EntGet(he) : nullptr;
-					int zkH[kCkptZkN]{};
-					if (hs && EntReadable(hs) && CkptReadZombieKills(hs, zkH)) {
-						int siH = 0;
-						for (int k = 1; k < kCkptZkN; ++k) siH += zkH[k];
-						TabBoardSampleCheckpointKills(hu, zkH[0], siH, pi.userid, ci, si);
-					}
-					// Never substitute the bot's absolute totals for a missing human sample.
-					continue;
-				}
-			}
-			TabBoardSampleCheckpointKills(pi.userid, ci, si);
-		}
 	}
+	for (int i = 1; i <= 32; ++i)
+		if (!observed[i]) humans[i].bound = false;
 }
 
 // Paint thread, bounded 1..32: presence, survivor flag, character and names.
@@ -159,6 +275,12 @@ void ChapStatsRefreshPlayers() {
 		}
 		r->present = true;
 		if (team == 2) {
+			if (r->idleOwner && PlayerInfoIsBot(pi)
+				&& TabPrIdleOwner(i, pi.userid) == r->idleOwner) {
+				r->survivor = false; // Shown under the human, never fold into a namesake.
+				continue;
+			}
+			r->idleOwner = 0;
 			r->survivor = true;
 			const int raw = HudReadEntityIntOr(e, g_offSurvivorCharacter, -1);
 			int prop = TeamHudResolveAvatarProp(e, raw, &pi);

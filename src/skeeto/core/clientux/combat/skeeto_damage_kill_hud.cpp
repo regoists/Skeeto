@@ -96,6 +96,7 @@ struct PaintState {
     unsigned nextKill = 0;
     int totals[3]{};
     int eventKills[3]{};
+    int idleKills[3]{}; // Paint only. The server can mirror these in the checkpoint.
     int startTotals[3]{};
     int startCheckpoint[3]{};
     int startEvents[3]{};
@@ -138,12 +139,12 @@ void IncrementKill(std::atomic<int>& count, int add = 1) {
         std::memory_order_relaxed)) {}
 }
 
-void CollectKill(unsigned tier) {
+void CollectKill(unsigned tier, int count = 1) {
     if (g_damageKillHud.counterMode == DamageKillCounterMode::Persistent) {
-        IncrementKill(g_savedKills[tier]);
+        IncrementKill(g_savedKills[tier], count);
         g_counterDirty.store(true, std::memory_order_release);
     } else {
-        IncrementKill(g_sessionKills[tier]);
+        IncrementKill(g_sessionKills[tier], count);
     }
 }
 
@@ -179,7 +180,8 @@ unsigned DrainKills(Kill (&deaths)[kMaxPops]) {
     g_inboxCount = 0;
     ReleaseSRWLockExclusive(&g_inboxLock);
     SyncPaintGeneration(generation);
-    memcpy(g_paint.eventKills, eventKills, sizeof(eventKills));
+    for (int i = 0; i < 3; ++i)
+        g_paint.eventKills[i] = eventKills[i] + (std::min)(INT_MAX - eventKills[i], g_paint.idleKills[i]);
     return count;
 }
 
@@ -575,6 +577,18 @@ struct DamageKillHudSettingsReg {
 };
 static DamageKillHudSettingsReg g_damageKillHudSettingsReg;
 } // namespace
+
+// Share campaign de-duplication with the event stream without enqueuing a popup.
+void DamageKillHudCreditIdle(int common, int special, int boss) {
+    if (!DamageKillHudWanted() || !g_damageKillHud.counter) return;
+    const int kills[] = {common, special, boss};
+    for (int i = 0; i < 3; ++i) {
+        if (!kills[i]) continue;
+        g_paint.idleKills[i] += (std::min)(INT_MAX - g_paint.idleKills[i], kills[i]);
+        if (g_damageKillHud.counterMode != DamageKillCounterMode::Campaign)
+            CollectKill(i, kills[i]);
+    }
+}
 
 void DamageKillHudReset() {
     AcquireSRWLockExclusive(&g_inboxLock);

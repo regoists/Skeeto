@@ -10,6 +10,7 @@ void DamageKillHudOnCommonImpact(int entity, const float* point, bool headshot);
 bool DamageKillHudOnCommonDamage(int entity, const float* point, int damage, bool headshot);
 void DamageKillHudOnSpecialDamage(int entity, void* target, const float* point, int damage, int remainingHp, bool witch = false, int serverHitgroup = -1);
 void DamageKillHudOnKill(DamageKillTier tier, int entity, const float* point, bool headshot, bool witch = false);
+void DamageKillHudCreditIdle(int common, int special, int boss);
 void DamageKillHudReset();
 void DamageKillHudOnChapter(bool sameMap);
 void DamageKillHudOnMissionLost();

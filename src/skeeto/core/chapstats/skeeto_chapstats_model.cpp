@@ -159,8 +159,8 @@ void ChapStatsFreezeRecords() {
 		int slotByCh[8];
 		for (int i = 0; i < 8; ++i) slotByCh[i] = -1;
 		const int n = (g_csLive.n >= 0 && g_csLive.n <= kCsRecMax) ? g_csLive.n : 0;
-		auto mergeSt = [](ChapStatsRec& dst, const ChapStatsRec& src) {
-			for (int s = 0; s < kCsStatN; ++s) dst.st[s] += src.st[s];
+		auto mergeSt = [](ChapStatsRec& dst, const ChapStatsRec& src, int first = 0) {
+			for (int s = first; s < kCsStatN; ++s) dst.st[s] += src.st[s];
 			for (int s = 0; s <= kCsWitch; ++s) dst.hsKill[s] += src.hsKill[s];
 		};
 		for (int i = 0; i < n; ++i) {
@@ -174,6 +174,18 @@ void ChapStatsFreezeRecords() {
 		}
 		for (int i = 0; i < n; ++i) {
 			const ChapStatsRec& src = g_csLive.rec[i];
+			if (src.bot && src.idleOwner) {
+				// Kills already reached the human via the live ledger. Keep
+				// other contributions, even when several survivors share a model.
+				for (int j = 0; j < out.n; ++j) {
+					auto& owner = out.rec[j];
+					if (owner.bot || owner.userid != src.idleOwner) continue;
+					if (!src.idleAccount || !owner.acct || owner.acct == src.idleAccount)
+						mergeSt(owner, src, kCsHs);
+					break;
+				}
+				continue;
+			}
 			if (src.present || !src.survivor || src.ch < 0 || src.ch > 7) continue;
 			bool any = false;
 			for (int s = 0; s < kCsStatN; ++s) if (src.st[s]) { any = true; break; }

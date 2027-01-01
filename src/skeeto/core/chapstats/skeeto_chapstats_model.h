@@ -40,6 +40,8 @@ struct ChapStatsRec {
 	uint32_t acct;       // player_info_t::friendsID (0 = bot / unknown)
 	int ch;              // survivor character 0..7, -1 unknown
 	bool bot, survivor, present;
+	int idleOwner; // Confirmed recipient of this bot's non-kill contributions at settlement.
+	uint32_t idleAccount;
 	int st[kCsStatN];
 	// Headshots attributed to each kill type (kCsCi..kCsWitch) for base*hs_mul scoring.
 	int hsKill[kCsWitch + 1];

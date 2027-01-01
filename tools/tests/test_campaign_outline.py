@@ -71,6 +71,14 @@ def main():
     ownership = source.split('// Campaign outline ownership begin', 1)[1].split('// Campaign outline ownership end', 1)[0]
     scan_h = locate('skeeto_clientux_scan.h').read_text(encoding='utf-8-sig')
     slot_type = re.search(r'^struct CampaignOutlineSlot \{.*?^\};', scan_h, re.M|re.S).group()
+    glow = locate('skeeto_scan_glow.cpp').read_text(encoding='utf-8')
+    # Keep the production callback and lifetime logic. Bind to a fake entity
+    # list and glow manager instead of resolving a particular client image.
+    watch = (glow[glow.index('namespace scan_glow {'):glow.index('// Cold binding')]
+             + glow[glow.index('void Unlink('):glow.index('bool ChangeRoute(')]
+             + 'bool ChangeRoute(void* expected,void* value) { ++swaps;if(denied)return false;return InterlockedCompareExchangePointer(api.removeSlot,value,expected)==expected; }\n'
+             + glow[glow.index('void DetachIfIdle('):glow.index('bool Prepare(')]
+             + glow[glow.index('bool Acquire('):])
     fixture = r'''
 #include <Windows.h>
 #include <cstdint>
@@ -78,7 +86,7 @@ def main():
 #include <cstring>
 #include <cstdio>
 #include <cstdlib>
-struct Fake { int handle; int glow[4]; int flashing; float cached[3]; unsigned char life, tankGlow; float rage, wander; short laserModel; int laserEffects; unsigned laserOwner; } entities[2048]{};
+struct Fake { int handle; int glow[4]; int flashing; float cached[3]; int pad[2]; Fake* outer; unsigned char life, tankGlow; float rage, wander; short laserModel; int laserEffects; unsigned laserOwner; } entities[2048]{};
 struct RecvProxyDataPod { const void* recvProp; int valueInt; int pad0[2]; int valueType,element,objectId; };
 using RecvVarProxyFn=void(*)(const void*,void*,void*);
 static void SetColor(const void* data,void* p,void* out) {
@@ -116,6 +124,68 @@ static void require(bool b,const char* msg) { if(!b) {puts(msg);exit(1);} }
                 'static void Discover(){scannedCount=0;\n' + discovery +
                 'scanned[scannedCount++]=index;}}\n')
     fixture += '#include "clientux/scan/skeeto_outline_slots.h"\n' + slot_type + '\n' + ownership + alive + props + laser + r'''
+static std::atomic<unsigned> g_campaignMapEpoch{1};
+static std::atomic_bool g_run{true};
+static DWORD g_paintTid=GetCurrentThreadId();
+static void* lastKey;
+static int unlinks, forwards, swaps;
+static bool denied;
+namespace skmem { bool Copy(void* dest, const void* src, size_t n) { memcpy(dest,src,n);return true; } }
+static void __fastcall Original(void*,void*,void*,int) { ++forwards; }
+static void __fastcall UnlinkKey(void*,void*,void* key) { ++unlinks; lastKey=key; }
+''' + function(source, 'int CampaignOutlineGlowOffset() {') + function(source, 'int CampaignOutlineGlowTypeOffset() {') + function(source, 'void CampaignOutlineForgetSlot(CampaignOutlineSlot& slot) {') + function(source, 'void CampaignOutlineInvokeSetGlowType(void* glowEntity, int type) {') + watch + r'''
+static void TestScanRemoval(){
+ using namespace scan_glow;
+ static_assert(offsetof(Fake,outer)==0x2c);
+ void* hook=(void*)&Original;
+ void* manager=&unlinks;
+ api={entities,&hook,(RemoveEntity)&Original,&manager,(RemoveGlow)&UnlinkKey};
+ Fake &e=entities[60], &f=entities[61];
+ e.handle=0x103c; f.handle=0x103d; f.outer=&f;
+ CampaignOutlineSlot s{}, t{};
+ auto light=[&]{return Acquire(s,&e,e.handle,5,777,8192);};
+ require(!light()&&!swaps,"invalid owner must not register");
+ e.outer=&e; e.glow[0]=2;
+ require(!light()&&!swaps,"preexisting glow must not change the callback");
+ e.glow[0]=0; denied=true;
+ require(!light()&&!count&&!s.handle&&!e.glow[0],"callback write denied before glow registration");
+ denied=false;
+ require(light()&&Acquire(t,&f,f.handle,7,888,2000)&&count==2,"both scans share removal coverage");
+ require(!Acquire(t,&e,e.handle,7,999,2),"no duplicate registration");
+ Removing(entities,nullptr,&f,e.handle);
+ Removing(entities,nullptr,&e,e.handle+0x1000);
+ require(!unlinks&&forwards==2,"unrelated removal still forwards");
+ const int old=e.handle, calls=setterCalls;
+ e.handle=-1; // the engine invalidates GetRefEHandle before notifying
+ Removing(entities,nullptr,&e,old);
+ Removing(entities,nullptr,&e,old);
+ require(unlinks==1&&lastKey==&e&&forwards==4&&setterCalls==calls,"unlink once without touching the dying object");
+ e.handle=old+0x1000; e.glow[3]=555;
+ Release(s,true);
+ require(e.glow[3]==555&&setterCalls==calls&&count==1&&hook==(void*)&Removing,"replacement untouched, peer still covered");
+ f.glow[0]=0;f.glow[3]=0;
+ require(Refresh(t,&f,123,1500)&&f.glow[0]==3&&f.glow[1]==1500&&f.glow[3]==123,"network reset renews visual");
+ f.glow[3]=321;
+ require(!Refresh(t,&f,123,1500),"yield to external color");
+ Release(t,true);
+ require(f.glow[0]==3&&f.glow[3]==321&&hook==(void*)&Original&&!count,"preserve server takeover and detach");
+ e.glow[0]=0; require(light(),"index reused by new scan");
+ e.glow[0]=0; e.glow[3]=999;
+ Release(s,true);
+ require(unlinks==2&&e.glow[3]==999,"network zero unlinks without overwriting new color");
+ require(light(),"rearm");
+ ++g_campaignMapEpoch;
+ Removing(entities,nullptr,&e,e.handle);
+ Release(s,false);
+ require(unlinks==2&&e.glow[0]==3&&!count&&!g_campaignOwnedCount,"no writes across map epoch");
+ e.glow[0]=0; e.glow[3]=999; require(light(),"next map");
+ Release(s,true);
+ require(!e.glow[0]&&e.glow[3]==999&&!count&&hook==(void*)&Original,"normal expiry restores and detaches");
+ require(light(),"attach to previous route");
+ hook=(void*)&UnlinkKey;
+ Release(s,true);
+ require(hook==(void*)&UnlinkKey&&!count&&!light(),"never overwrite a later callback");
+}
 int main() {
  high=32;g_campaignDiscoverCursor=33;Discover();
  require(!scannedCount,"no discovery when there are no non-player slots");
@@ -133,6 +203,7 @@ int main() {
  g_campaignGlowTypeOffset=offsetof(Fake,glow); g_campaignGlowOffset=g_campaignGlowTypeOffset-4;
  g_campaignSetGlowType=(CampaignSetGlowTypeFn)&SetType;
  g_campaignGlowColorProxy=&SetColor;
+ TestScanRemoval();
  Fake& e=entities[50]; e.handle=0x1032; e.glow[0]=0; e.glow[1]=77; e.glow[2]=9; e.glow[3]=123;
  CampaignOutlineSlot slot{};
  require(CampaignOutlineAcquire(slot,&e,e.handle,1,0xabcdef,1500),"acquire");

@@ -68,7 +68,17 @@ void loadout() {
 	ui.suite->weapon({me,kinds,slot,clip,reserve,capacity});
 }
 
-void mission() {
+template<class Draw>
+void drawRow(RECT* bounds, Draw draw) {
+	if (!bounds) return draw();
+	ui.extent = {};
+	ui.measuring = true;
+	draw();
+	ui.measuring = false;
+	*bounds = ui.extent;
+}
+
+void mission(DirectorHudBounds* bounds) {
 	if (HudSuiteMissionOn()) {
 		if (!level.sampled || ui.now-level.sampled >= 1000u) {
 			level = {};
@@ -84,22 +94,24 @@ void mission() {
 		char time[20];
 		if (sec >= 3600) sprintf_s(time,"%lu:%02lu:%02lu",sec/3600,sec/60%60,sec%60);
 		else sprintf_s(time,"%02lu:%02lu",sec/60,sec%60);
-		ui.suite->missionHeader(time);
+		drawRow(bounds ? &bounds->mission : nullptr, [&] { ui.suite->missionHeader(time); });
 	}
 	if (!HudSuiteSiCountOn()) return;
-	if (ui.suite->threatBackdrop) ui.suite->threatBackdrop();
-	const auto counts = SiPresenceHudCounts();
-	ui.suite->threat(0,Biohazard,SpecialText,counts.special);
-	ui.suite->threat(1,Tank,TankText,counts.tanks);
-	ui.suite->threat(2,Claws,WitchText,counts.witches);
+	drawRow(bounds ? &bounds->threats : nullptr, [] {
+		if (ui.suite->threatBackdrop) ui.suite->threatBackdrop();
+		const auto counts = SiPresenceHudCounts();
+		ui.suite->threat(0,Biohazard,SpecialText,counts.special);
+		ui.suite->threat(1,Tank,TankText,counts.tanks);
+		ui.suite->threat(2,Claws,WitchText,counts.witches);
+	});
 }
 
-void instruments() {
-	if (HudSuitePartEnabled(HudPartKills)) ui.suite->kills();
+void instruments(DirectorHudBounds* bounds) {
+	if (HudSuitePartEnabled(HudPartKills)) drawRow(bounds ? &bounds->kills : nullptr, ui.suite->kills);
 	if (HudSuitePartEnabled(HudPartDirector)) {
 		int phase = 0;
 		const bool known = DirectorTempoRead(&phase) && phase>=0 && phase<=3;
-		ui.suite->director(known,phase);
+		drawRow(bounds ? &bounds->director : nullptr, [&] { ui.suite->director(known,phase); });
 	}
 	int line = ui.h-ui.suite->telemetryInset;
 	wchar_t text[96]{};
@@ -169,11 +181,11 @@ void reticle() {
 }
 } // namespace
 
-void PaintFrame() {
+void PaintFrame(DirectorHudBounds* bounds) {
 	squad();
 	if (ui.self) loadout();
-	mission();
-	instruments();
+	mission(bounds);
+	instruments(bounds);
 	dispatches();
 	reticle();
 }

@@ -40,10 +40,13 @@ bool TeamHudFullReady(bool) { return true; }
 int TeamHudBindFace(int ch, bool) { ++materials; return 100 + ch; }
 int SurfHudMat(const char*) { ++materials; return 200; }
 void TeamHudSetIconAlpha(int a) { assert(a == 255); }
-void TeamHudDrawWepIconLetterbox(int, int, int, int, int kind, const char*) {
+void TeamHudDrawWepIconLetterbox(int, int, int, int, int kind, const char* melee) {
 	++weapons;
 	if (kind == TW_Ak) ++primaryIcons;
-	if (kind == TW_Melee) ++secondaryIcons;
+	if (kind == TW_Melee) {
+		assert(melee && !strcmp(melee, "katana"));
+		++secondaryIcons;
+	}
 }
 void TeamHudDrawIcon(int, int, int, int, int, const char*) { ++materials; ++itemIcons; }
 bool TeamHudIsGun(int) { return true; }
@@ -115,6 +118,7 @@ static void Sample(int survivors, int infected) {
 		row.ping = 33 + i * 7;
 		row.clip = 38; row.ammo = 207;
 		row.wep = TW_Ak; row.side = TW_Melee;
+		strcpy_s(row.melee, "katana");
 		row.kit = TW_Kit; row.nade = TW_Pipe; row.pills = TW_Adren;
 		row.incap = i == 1;
 		row.third = i == 1;
@@ -161,6 +165,7 @@ static void Paint(bool preview, bool quiet) {
 static void CheckWeaponColumns(PanelTheme theme, bool english) {
 	const auto& base = tab_ui::For(theme);
 	const int infected = Find(english ? L"Ghost" : L"灵魂");
+	const int score = Find(L"128");
 	for (int mask = 0; mask < 4; ++mask) {
 		settings.showPrimary = (mask & 1) != 0;
 		settings.showSecondary = (mask & 2) != 0;
@@ -171,11 +176,11 @@ static void CheckWeaponColumns(PanelTheme theme, bool english) {
 		assert(d.items - d.primary == base.items - base.primary - freed);
 		Paint(true, false);
 		assert(Find(english ? L"Ghost" : L"灵魂") == infected);
+		assert(Find(L"128") == score);
 		assert(itemIcons == 12 && secondaryIcons == (settings.showSecondary ? 4 : 0));
 		assert((Find(L"38/207") >= 0) == settings.showPrimary);
-		if (!settings.showPrimary) assert(primaryIcons == 0);
+		assert(primaryIcons == (settings.showPrimary ? 4 : 0));
 		if (raw == 100) {
-			assert(primaryIcons == (settings.showPrimary ? 4 : 0));
 			assert((Find(english ? L"PRIMARY" : L"主武器") >= 0) == settings.showPrimary);
 			assert((Find(english ? L"SECONDARY" : L"副武器") >= 0) == settings.showSecondary);
 		}
@@ -212,7 +217,14 @@ int main() {
 				settings.showSpecialStatus = true;
 				for (int n : {0, 8, 9, 16, 17, 32}) {
 					Sample(n / 2, n - n / 2);
-					Paint(true, false);
+					for (int mask = 0; mask < 4; ++mask) {
+						settings.showPrimary = (mask & 1) != 0;
+						settings.showSecondary = (mask & 2) != 0;
+						Paint(true, false);
+						assert(itemIcons == 3 * (n / 2));
+						assert(!primaryIcons || settings.showPrimary);
+						assert(!secondaryIcons || settings.showSecondary);
+					}
 				}
 				if (theme == PanelTheme::Classic) continue;
 				for (int manual : {50, 125, 200}) {

@@ -22,6 +22,20 @@ struct Frame {
 	const TeamHudSlot* self;
 	VoiceSpeakers speakers;
 	int px(int v) const { return int(v*scale + .5f); }
+
+	// Measure the actual row, including any map-dependent shift and roster wrap.
+	bool measuring;
+	RECT extent;
+	void include(int x, int y, int right, int bottom) {
+		if (!measuring) return;
+		if (extent.right <= extent.left) extent = {x,y,right,bottom};
+		else {
+			if (x < extent.left) extent.left = x;
+			if (y < extent.top) extent.top = y;
+			if (right > extent.right) extent.right = right;
+			if (bottom > extent.bottom) extent.bottom = bottom;
+		}
+	}
 };
 inline Frame ui{};
 

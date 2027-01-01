@@ -7,7 +7,7 @@
 void ClampDirectorPhaseHud();
 void DirectorPhaseHudResetPos();
 void DirectorPhaseHudNudgeScreen(int dx, int dy);
-void DirectorPhaseHudPaint();
+void DirectorPhaseHudPaint(RECT& bounds);
 constexpr int kDirectorWaveSamples = 9;
 void DirectorTempoWave(int x, int cy, int step, int height, int tempo, int alpha);
 void DirectorPhaseHudReset();

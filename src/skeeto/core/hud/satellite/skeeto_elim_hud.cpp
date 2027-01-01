@@ -15,6 +15,8 @@
 #include "bus/helpers/skeeto_memread.h"
 #include "shared/skeeto_ui_text.h"
 #include "menu/shell/skeeto_menu_pages.h"
+#include "menu/shell/skeeto_menu_route_dispatch.h"
+#include "navigation/skeeto_navigation.h"
 #include <Windows.h>
 #include <atomic>
 #include <cmath>
@@ -39,14 +41,29 @@ void ElimCkptResetSample() {
 	g_elimCkptHaveSample = false;
 }
 
+void ElimCreditIdleKills(int common, int special, int witch, int tank) {
+	if (!g_optElim && !HudSuitePartEnabled(HudPartKills)) return;
+	// All-deaths mode already counts a non-local Tank via the normal event path.
+	if (g_elimTankMode == 1) tank = 0;
+	if (common) g_elimCi.fetch_add(common, std::memory_order_relaxed);
+	if (special || witch) g_elimSi.fetch_add(special + witch, std::memory_order_relaxed);
+	if (witch) g_elimWitch.fetch_add(witch, std::memory_order_relaxed);
+	if (tank) g_elimTank.fetch_add(tank, std::memory_order_relaxed);
+	if (common || special || witch || tank) ElimPersistMarkChanged();
+}
+
 // Paint: local m_checkpointZombieKills deltas drive elim CI/SI/Witch/Tank counts.
 void ElimCkptPaintPump() {
 	if ((!g_optElim && !HudSuitePartEnabled(HudPartKills)) || !CkptZombieKillsReady()) {
 		g_elimCkptHaveSample = false;
 		return;
 	}
+	// A kill and player_bot_replace may arrive together. Read the outgoing
+	// human's last delta once, then disarm until control returns.
+	const bool active = FeedbackLocalSurvivorActive();
+	const bool leaving = !active && g_elimCkptHaveSample && g_dbgLocalTeam.load(std::memory_order_relaxed) == 1;
 	if (!g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()
-		|| !FeedbackLocalSurvivorActive() || !g_engine || !EngInGame()) {
+		|| (!active && !leaving) || !g_engine || !EngInGame()) {
 		g_elimCkptHaveSample = false;
 		return;
 	}
@@ -61,6 +78,7 @@ void ElimCkptPaintPump() {
 		g_elimCkptHaveSample = true;
 		return;
 	}
+	if (leaving) g_elimCkptHaveSample = false;
 	// A chapter/checkpoint reset invalidates the whole sample, not just one counter.
 	for (int i = 0; i < kCkptZkN; ++i) {
 		if (zk[i] < g_elimCkptZk[i]) {
@@ -315,7 +333,82 @@ float LocalHorizSpeed() {
 	return sqrtf(pv[0] * pv[0] + pv[1] * pv[1]);
 }
 
-void ElimPaintHud() {
+// Only move the painted panel. The saved anchor remains the starting point
+// on every frame, including while the minimap is being moved or resized.
+static void ElimPosition(int sw, int sh, instrument::Size panel, int& x, int& y,
+	const DirectorHudBounds& bounds) {
+	HudFinalizePos(&g_elimAbs, &g_elimOffX, &g_elimOffY, g_elimAlign, sw, sh, panel.w, panel.h, &x, &y);
+	if (HudMenuPage(kMenuPageElimHud) && MenuPositionEditing()) return;
+	RECT map{};
+	int mx, my, size;
+	if (skeeto_nav::MinimapBounds(mx, my, size)) map = {mx, my, mx + size, my + size};
+
+	const RECT* rows[8];
+	int count = 0;
+	auto add = [&](const RECT& r) {
+		if (r.right > r.left && r.bottom > r.top) rows[count++] = &r;
+	};
+	add(map);
+	add(bounds.threats);
+	add(bounds.director);
+	add(bounds.pressure);
+	add(bounds.phase);
+	add(bounds.local);
+	const int ox = x, oy = y;
+	auto overlap = [&](int px, int py, int first, int end, int gap) {
+		// Preserve the existing clearance along an axis that did not move.
+		const int dx = px == ox ? 0 : gap, dy = py == oy ? 0 : gap;
+		int total = 0;
+		for (int i = first; i < end; ++i) {
+			const RECT& r = *rows[i];
+			const int w = (std::min)(px + panel.w + dx, int(r.right)) - (std::max)(px - dx, int(r.left));
+			const int h = (std::min)(py + panel.h + dy, int(r.bottom)) - (std::max)(py - dy, int(r.top));
+			if (w > 0 && h > 0) total += w * h;
+		}
+		return total;
+	};
+	int covered = overlap(x, y, 0, count, 0);
+	if (!covered) return;
+
+	// Headers help choose a free destination but never displace a clear anchor.
+	const int primary = count;
+	add(bounds.mission);
+	add(bounds.kills);
+	int headers = overlap(x, y, primary, count, 0);
+	int travel = 0;
+	// Crossing two edges also finds pockets between the map and another row.
+	// Try a flush fit only if the normal gutter left no clear position.
+	for (int gap = HudScalePx(12, 100); ; gap = 0) {
+		int xs[1 + 2 * _countof(rows)]{ox}, ys[1 + 2 * _countof(rows)]{oy};
+		for (int i = 0; i < count; ++i) {
+			const RECT& r = *rows[i];
+			xs[2*i+1] = r.right + gap;
+			xs[2*i+2] = r.left - panel.w - gap;
+			ys[2*i+1] = r.bottom + gap;
+			ys[2*i+2] = r.top - panel.h - gap;
+		}
+		for (int j = 0; j <= 2*count; ++j) {
+			for (int i = 0; i <= 2*count; ++i) {
+				int px, py;
+				HudPlaceAbs(sw, sh, panel.w, panel.h, xs[i], ys[j], &px, &py);
+				const int distance = std::abs(px - ox) + std::abs(py - oy);
+				if (!covered && !headers && distance >= travel) continue;
+				const int area = overlap(px, py, 0, primary, gap);
+				if (area > covered) continue;
+				const int extra = overlap(px, py, primary, count, gap);
+				if (area == covered && (extra > headers || (extra == headers && distance >= travel))) continue;
+				covered = area;
+				headers = extra;
+				travel = distance;
+				x = px;
+				y = py;
+			}
+		}
+		if (!gap || (!covered && !headers)) break;
+	}
+}
+
+void ElimPaintHud(const DirectorHudBounds& bounds) {
 	const bool preview = HudMenuPage(5) || HudMenuPage(kMenuPageElimLines);
 	if (!preview && !HudWantsDraw(g_optElim, 5)) return;
 	if (!g_run.load(std::memory_order_relaxed)) return;
@@ -362,8 +455,10 @@ void ElimPaintHud() {
 		size = Fit(size, ElimLabels, textWidth, textH);
 		size = Fit(size, ElimValues, valW, textH);
 		int px = 0, py = 0;
-		if (DrawPlate(Elims, &g_elimAbs, &g_elimOffX, &g_elimOffY, g_elimAlign,
-			sw, sh, size, &px, &py)) {
+		const int plate = ResolvePlate(Elims, size, sw, sh);
+		if (plate >= 0) ElimPosition(sw, sh, size, px, py, bounds);
+		if (plate >= 0 && DrawPlatePart(Elims, plate, px, py, size,
+			{0, 0, 100, 100}, {0, 0, 512, Elims.usedHeight})) {
 			SurfTextAt(layoutFont, px + Px(size.w, ElimTitle.left),
 				CenterY(py, size, ElimTitle, layoutPx), RGB(252, 244, 231), title);
 			int ty = py + Px(size.h, ElimLabels.top);
@@ -410,7 +505,7 @@ void ElimPaintHud() {
 	const int panelW = inner + 2*inset;
 	const int panelH = 2*gap + topH + nLines*row + breaks*gap;
 	int x = 0, y = 0;
-	HudFinalizePos(&g_elimAbs, &g_elimOffX, &g_elimOffY, g_elimAlign, sw, sh, panelW, panelH, &x, &y);
+	ElimPosition(sw, sh, {panelW, panelH}, x, y, bounds);
 	const int left = x + inset, right = left + inner, labelX = left + sign + gap;
 	const COLORREF paper = RGB(250, 244, 230), coral = RGB(255, 121, 94);
 	skfinish::Wash(x, y, panelW, panelH, RGB(9, 15, 23), 103);

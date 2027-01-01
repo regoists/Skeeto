@@ -241,7 +241,7 @@ static COLORREF DirectorIntensityColor(int iv) {
 	return RGB(80, 220, 120);
 }
 
-void DirectorHudPaint() {
+void DirectorHudPaint(RECT& bounds) {
 	const bool preview = HudMenuPage(17);
 	if (IdleSwapDeferEntityHud(preview)) return;
 	if (!HudWantsDraw(g_optCustomDirectorHud, 17)) return;
@@ -307,6 +307,7 @@ void DirectorHudPaint() {
 	const int panelH = deckY + rows * rowPitch - gap;
 	int x = 0, y = 0;
 	HudFinalizePos(&g_dirHudAbs, &g_dirHudX, &g_dirHudY, 4, sw, sh, panelW, panelH, &x, &y);
+	bounds = {x, y, x + panelW, y + panelH};
 	if (moodW) {
 		const int side = (panelW - titleW) / 2, left = x + side;
 		const int mid = y + titleH / 2;

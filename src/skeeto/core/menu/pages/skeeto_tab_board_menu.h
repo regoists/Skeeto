@@ -198,7 +198,7 @@ for (int i = MenuRowBegin(kTabBoardMenuItems, g_menuSub); i < MenuRowEnd(kTabBoa
 		break;
 	case TabBoardMenuAction::BindTabVanilla:
 		y = SurfWrapDesign(y, cHint, UiText(UiId::TabBoardDataHint,
-			L"    击杀数来自客户端收到的事件，每回合清零，中途进服前的击杀不计；延迟来自 PlayerResource，人机显示 BOT。头像向 Steam 请求并缓存，首次可能稍后出现。"), MenuHintGap());
+			L"    击杀每回合清零。确认闲置归属后，接管人机新增的击杀计入本人。人机延迟栏显示 BOT。Steam 头像首次加载可能稍慢。"), MenuHintGap());
 		break;
 	default:
 		break;

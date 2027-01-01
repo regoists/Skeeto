@@ -207,6 +207,7 @@ void BwSelfHudNudgeScreen(int dx, int dy);
 void ItemHudNudgeScreen(int dx, int dy);
 void MapHudInvalidateFont();
 void MapHudPaintHud();
+void MapHudResolveText(const char* text, wchar_t (&out)[64]);
 bool MapHudChapterCounts(const char* stem, int* chapter, int* total);
 const wchar_t* MapHudMissionName(const char* stem, bool chapterName); // completed current-map cache only
 // Paint only. Official chapters resolve one localization token; custom names come from the mission cache.
@@ -311,7 +312,7 @@ void AmmoSegHudResetPos();
 void AmmoSegHudNudgeScreen(int dx, int dy);
 void HudOverlayReloadRingPaint();
 void ItemHudPaint();
-void DirectorHudPaint();
+void DirectorHudPaint(RECT& bounds);
 void WitchStartleHudClear();
 void WitchStartleHudPaint();
 void WitchStartleOnEvent(void* ev);

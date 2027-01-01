@@ -70,7 +70,7 @@ int main() {
 def main():
     path = ROOT / "src/skeeto/core/hud/satellite/skeeto_hud_nest_paint.cpp"
     source = path.read_text(encoding="utf-8-sig")
-    start = source.index("\t\tconst bool present = sp && sp->present;", source.index("void DirectorHudPaint()"))
+    start = source.index("\t\tconst bool present = sp && sp->present;", source.index("void DirectorHudPaint("))
     end = source.index("\n\t}\n\tif (preview)", start)
     production = "void paint(const TeamHudSlot* sp, int c, int fx, int fy, int face, int sc) {\n" + source[start:end] + "\n}\n"
     with TemporaryDirectory(prefix="skeeto-director-portrait-") as temp:

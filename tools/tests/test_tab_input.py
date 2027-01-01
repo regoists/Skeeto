@@ -79,6 +79,10 @@ static void CheckSettings() {
     assert(TabBoardLoadSetting("tab_board_res_scale=0"));
     assert(TabBoardLoadSetting("tab_board_si_status=0"));
     assert(settings.showPrimary && settings.showSecondary);
+    assert(TabBoardLoadSetting("tab_board_show_primary=0"));
+    assert(TabBoardLoadSetting("tab_board_show_secondary=0"));
+    assert(!settings.showPrimary && !settings.showSecondary);
+    assert(TabBoardLoadSetting("tab_board_secondary=1"));
     assert(TabBoardLoadSetting("tab_board_primary=0"));
     assert(!settings.showPrimary && settings.showSecondary);
     assert(TabBoardLoadSetting("tab_board_secondary=0"));
@@ -98,6 +102,7 @@ static void CheckSettings() {
     char line[256];
     int count = 0;
     while (fgets(line, sizeof(line), file)) {
+        assert(!strstr(line, "tab_board_show_"));
         assert(TabBoardLoadSetting(line));
         ++count;
     }

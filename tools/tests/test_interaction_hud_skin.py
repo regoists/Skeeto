@@ -60,7 +60,27 @@ bool Icon(Mark, int, int, int, COLORREF, int) { return available; }
 
 // Exercise the real paint dispatch with an actor, an idle stand-in and
 // an unrelated new pawn in the same entity slot.
-struct Actor { float start, duration; int action, reviveOwner, reviveTarget; };
+struct Actor { float start, duration; int action, reviveOwner, reviveTarget, target; };
+constexpr int g_offUseActionTarget=20;
+struct FixtureObject { int script; char title[64], sub[64]; };
+FixtureObject door{0,"Bunker door",""}, box{0x1043}, script{0,"Repair","Hold the switch"};
+struct ClientClass { const char* name; int table; };
+ClientClass doorType{"CButtonTimed",1}, boxType{"CPhysicsProp",2}, scriptType{"CPointScriptUseTarget",3};
+void* EntFromHandleStrict(int h) {
+    return h==0x1041 ? &door : h==0x1042 ? &box : h==0x1043 ? &script : nullptr;
+}
+ClientClass* EntClientClass(int i) { return i==65 ? &doorType : i==66 ? &boxType : &scriptType; }
+int FindOffset(int type,const char* name) {
+    if(type==2) return !strcmp(name,"m_hScriptUseTarget") ? 0 : -1;
+    return !strcmp(name,"m_sUseString") ? 4 : !strcmp(name,"m_sUseSubString") ? 68 : -1;
+}
+bool EntReadBlock(void* p,int off,void* out,size_t n) {
+    assert((off==4 || off==68) && n==64); memcpy(out,(char*)p+off,n); return true;
+}
+int resolutions;
+void MapHudResolveText(const char* text,wchar_t (&out)[64]) {
+    ++resolutions; swprintf_s(out,L"%hs",text);
+}
 Actor localPawn{10,4,1}, botPawn{10,4,8};
 constexpr int g_offProgStart=0, g_offProgDur=4, g_offUseAction=8, g_offReviveOwner=12, g_offReviveTarget=16;
 static float stamp=12;
@@ -99,7 +119,10 @@ int screenCalls, overheadCalls;
 HudSuite screen, overhead;
 const wchar_t* caption;
 bool attached, missing;
-bool interaction_hud::DrawPersonal(HudSuite theme,bool suite,int,int,float frac,float seconds,const wchar_t* label) {
+const interaction_hud::MapPrompt* shown;
+bool interaction_hud::DrawPersonal(HudSuite theme,bool suite,int,int,float frac,float seconds,const wchar_t* label,
+                                   const interaction_hud::MapPrompt* prompt) {
+    shown=prompt;
     ++screenCalls; screen=theme; attached=suite; caption=label;
     assert(preview ? frac==.62f : (frac==.5f && seconds==2.f));
     return !missing;
@@ -141,7 +164,7 @@ void CheckDispatch() {
     localPawn.reviveOwner=0; localPawn.reviveTarget=2;
     assert(!wcscmp(InteractionCaption(&localPawn),L"救人中"));
     localPawn.reviveTarget=0; localPawn.action=11;
-    for (int action : {0,10,11,99}) {
+    for (int action : {0,99}) {
         botPawn.action=action;
         assert(!InteractHudSample(bot).pawn);
         paintBot();
@@ -185,6 +208,30 @@ void CheckDispatch() {
     InteractHudPaint(nullptr,{});
     assert(screenCalls==before+32 && !attached && screen==HudSuite::Signal && !wcscmp(caption,L"互动中"));
     assert(g_selfInteractionStyle==4 && g_worldInteractionStyle==7);
+    g_optInteractHud=false;
+    for (auto theme : {HudSuite::Mw4,HudSuite::Bf6}) {
+        g_hudSuite=theme;
+        botPawn={10,4,10,0,0,0x1041};
+        const int initial=screenCalls;
+        paintBot();
+        assert(screenCalls==initial+1 && attached && screen==theme && shown);
+        assert(!wcscmp(shown->lines[0],L"Bunker door") && !shown->lines[1][0]);
+        botPawn.action=11; botPawn.target=0x1042;
+        strcpy_s(script.sub,"Hold the switch");
+        paintBot();
+        assert(shown && !wcscmp(shown->lines[0],L"Repair") && !wcscmp(shown->lines[1],L"Hold the switch"));
+        const int cached=resolutions;
+        paintBot(); assert(resolutions==cached);
+        strcpy_s(script.sub,"Almost done"); paintBot();
+        assert(resolutions==cached+1 && !wcscmp(shown->lines[1],L"Almost done"));
+        box.script=0x2043; paintBot(); box.script=0x1043;
+        assert(!shown && !wcscmp(caption,L"互动中") && screenCalls==initial+5);
+        botPawn.target=0x2042; paintBot();
+        assert(!shown && screenCalls==initial+6);
+        botPawn.duration=0; paintBot();
+        botPawn.duration=4; stamp=15; paintBot(); stamp=12;
+        assert(screenCalls==initial+6);
+    }
     meters=0;
 }
 int main() {
@@ -258,6 +305,8 @@ team = (CORE / "hud/team/skeeto_team_hud.cpp").read_text(encoding="utf-8-sig")
 personal = (CORE / "hud/satellite/skeeto_interact_hud.cpp").read_text(encoding="utf-8-sig")
 PROGRAM = PROGRAM.replace("%TIMING%", "\n".join([
     block(team, r"^float TeamHudReadProgressFrac\(void\* e, float\* remainOut\) \{"),
+    personal[personal.index("static char g_promptTokens"):personal.index("void InteractHudDropFont")],
+    block(personal, r"^static const interaction_hud::MapPrompt\* MapUsePrompt\("),
     block(personal, r"^static const wchar_t\* InteractionCaption\("),
     block(personal, r"^SuiteInteraction InteractHudSample\("),
     block(personal, r"^void InteractHudPaint\("),

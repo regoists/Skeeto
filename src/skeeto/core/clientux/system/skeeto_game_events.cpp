@@ -24,6 +24,7 @@
 #include "settings/skeeto_fast_load_settings.h"
 #include "settings/skeeto_chapstats_settings.h"
 #include "chapstats/skeeto_chapstats_events.h"
+#include "chapstats/skeeto_chapstats_roster.h"
 #include "chapstats/skeeto_chapstats_lifecycle.h"
 #include "chapstats/skeeto_chapstats_events_host.h"
 #include "chapstats/skeeto_chapstats_panel.h"
@@ -238,6 +239,8 @@ static void OnDeath(void* ev) {
 	WorldNoticeOnPinKill(ev);
 
 	const bool localKill = IsLocalAttacker(ev);
+	if (!localKill && atk != EvInt(ev, "userid"))
+		ChapStatsIdleDeath(atkEnt, atk, vn);
 	// Count the Tank death before the local-killer gate when the user selected the
 	// all-deaths mode. Both event paths share the same userid/time de-dup state.
 	// Checkpoint ledger owns Tank kills when ready (local path); all-deaths mode
@@ -488,6 +491,8 @@ void GameEventsHandle(void* ev) {
 	if (n && !strcmp(n, "game_newmap"))
 		g_campaignMapEpoch.fetch_add(1, std::memory_order_relaxed);
 	if (n && !strcmp(n, "round_start")) g_campaignRoundReset.store(true, std::memory_order_release);
+	if (n && (!strcmp(n, "round_start") || !strcmp(n, "game_newmap") || !strcmp(n, "mission_lost")))
+		ChapStatsResetIdleKills();
 	if (n && !strcmp(n, "server_spawn")) {
 		MainUiHubServerSpawn(ev);
 		// Event thread: store only. Paint/LevelInit apply the lock.
@@ -823,6 +828,7 @@ void GameEventsHandle(void* ev) {
 		TpsAimOnPlayerLifecycle(playerUid);
 		GameEventsLocalPlayOnCharBotSwap(ev, n[0] == 'b');
 		IdleSwapHudOnSwapEvent(n, playerUid, botUid);
+		ChapStatsOnSwap(playerUid, botUid, n[0] == 'b');
 		TongueDodgeOnSwap(playerUid, botUid, n[0] == 'b');
 		IdleFlashlightOnSwap(n, playerUid, botUid);
 		IdleViewRestoreOnSwap(n, playerUid, botUid);

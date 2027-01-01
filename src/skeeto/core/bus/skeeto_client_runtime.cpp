@@ -1694,6 +1694,7 @@ void __fastcall Hooked_LevelInitPreEntity(void* ecx, void* edx, const char* mapN
 	CrashMark(kBcLevelInit);
 	// round_start is not guaranteed across chapter loads; retire TAB's per-round counters here too.
 	TabBoardResetCheckpointKills(false);
+	ChapStatsResetIdleKills();
 	// Coalesce all chapter-edge event-manager/recv resets onto the next Paint.
 	// LevelInit is a game-thread hook, but the event manager can still rebuild
 	// later in the transition; the Paint pump is the stable common boundary.
@@ -1894,6 +1895,7 @@ static void PumpClientWorldExit(bool connected, bool playable, bool loading) {
 		g_mapEnterCvarReapplyPending.store(false, std::memory_order_release);
 		g_levelInitResetRequestedAt.store(0, std::memory_order_relaxed);
 		DamageKillHudOnDisconnect();
+		ChapStatsResetIdleKills();
 	}
 	if (leavingWorld || disconnected) {
 		CfXhairBoundaryReset();
@@ -2273,11 +2275,12 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	const bool directorPanel = sceneVisible && !HudCustomHidden()
 		&& HudWantsDraw(g_optLocalDirector, kMenuPageLocalDirector);
 	const bool bugBoxes = sceneVisible && skeeto_nav::BugBoxesWanted() && !g_optPauseSampling;
+	DirectorHudBounds directorBounds;
 	bool markersDrawn = false;
 	auto drawMarkers = [&] {
 		if (markersDrawn) return;
 		markersDrawn = true;
-		if (directorPanel) ListenDirectorPanelPaint();
+		if (directorPanel) ListenDirectorPanelPaint(directorBounds.local);
 		if (bugBoxes && MenuEnsureSurf()) {
 			SurfFillFlush();
 			SurfDrawColorInvalidate();
@@ -2322,7 +2325,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 			SurfDrawColorInvalidate();
 		}
 		renderProbe.Enter(render_probe::Hud);
-		if (customHudVisible && HudWantsDraw(g_optElim, 5)) ElimPaintHud();
+		const bool drawElim = customHudVisible && HudWantsDraw(g_optElim, 5);
 		if (customHudVisible && HudWantsDraw(g_optClock, kMenuPageWorldClock)) ClockPaintHud();
 		const bool suiteFrame = customHudVisible && playableWorld && HudSuitesBegin();
 		const bool netGraph = customHudVisible && HudWantsDraw(g_optNetGraphHud, kMenuPageNetGraphHud);
@@ -2331,7 +2334,13 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 		if (customHudVisible && HudWantsDraw(g_optMemoryHud, kMenuPageMemoryHud)) MemoryHudPaint();
 		if (customHudVisible && CacheOffloadHudWanted()) CacheOffloadHudPaint();
 		if (customHudVisible) SiPresenceHudPaint(kMenuPageSiPresenceHud, kMenuPageBossPresenceHud, suiteFrame && HudSuiteSiCountOn());
-		const auto* suiteOwner = suiteFrame ? HudSuitesPaint() : nullptr;
+		const auto* suiteOwner = suiteFrame ? HudSuitesPaint(drawElim ? &directorBounds : nullptr) : nullptr;
+		const bool drawPhase = customHudVisible && HudWantsDraw(g_optDirectorPhaseHud, kMenuPageDirectorPhaseHud);
+		const bool drawPressure = customHudVisible && HudWantsDraw(g_optCustomDirectorHud, 17);
+		// Stay below world markers and screen effects unless the independent
+		// director panels still need to supply their rectangles this frame.
+		const bool deferredElim = drawElim && (drawPhase || drawPressure || directorPanel);
+		if (drawElim && !deferredElim) ElimPaintHud(directorBounds);
 		if (customHudVisible && HudWantsDraw(g_optSpeed, 13)) SpeedPaintHud();
 		if (customHudVisible && HudWantsDraw(g_optTimer, 14)) TimerPaintHud();
 		if (customHudVisible && (HudWantsDraw(g_optFinaleRescueHud, 32) || FinaleRescueHudIsLive())) FinaleRescueHudPaint();
@@ -2363,7 +2372,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 			LaserRoundNoticePaint(kMenuPageLaserRoundNotice);
 		if (customHudVisible && HudWantsDraw(g_optSupplyScanHud, kMenuPageSupplyScanHud))
 			SupplyScanHudPaint();
-		if (customHudVisible && HudWantsDraw(g_optDirectorPhaseHud, kMenuPageDirectorPhaseHud)) DirectorPhaseHudPaint();
+		if (drawPhase) DirectorPhaseHudPaint(directorBounds.phase);
 		if (customHudVisible && HudWantsDraw(g_optRouteProgressHud, kMenuPageRouteProgressHud)) RouteProgressHudPaint();
 		if (customHudVisible && (g_optKillStreakHud || g_killStreakShowUntil || HudMenuPage(kMenuPageKillStreakHud)))
 			KillStreakHudPaint();
@@ -2410,9 +2419,13 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 		if (ClientUxDelayedSfxPending()) ClientUxPumpDelayedSfx();
 		if (g_optClientLowHealthCue) ClientUxHealthCuePaintTick();
 		if (ScriptExtrasActive()) ScriptExtrasPaint();
-		if (ClientUxScreenFadePending()) ClientUxPaintScreenFade();
-		if (customHudVisible && HudWantsDraw(g_optCustomDirectorHud, 17)) DirectorHudPaint();
+		if (!deferredElim && ClientUxScreenFadePending()) ClientUxPaintScreenFade();
+		if (drawPressure) DirectorHudPaint(directorBounds.pressure);
 		drawMarkers();
+		if (deferredElim) {
+			ElimPaintHud(directorBounds);
+			if (ClientUxScreenFadePending()) ClientUxPaintScreenFade();
+		}
 		// Throw-landing prediction (Trace) and the acid scan are paused with the HUDs.
 		if (g_optClientThrowLand && !g_optPauseSampling && (worldHudVisible || HazHudThrowNotifyWanted()))
 			ClientUxPaintThrowLand();

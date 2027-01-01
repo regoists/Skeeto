@@ -19,6 +19,7 @@ bool HudSuitePartEnabled(HudSuitePart) { return suiteKills; }
 static bool g_optElim=true, readOK=true, ready=true, active=true, inGame=true;
 static std::atomic_bool g_run{true};
 static std::atomic_int g_dbgLocalEnt{1};
+static std::atomic_int g_dbgLocalTeam{2};
 static std::atomic_int g_elimCi{0}, g_elimSi{0}, g_elimWitch{0}, g_elimTank{0};
 static void* g_engine=current;
 static unsigned reads=0, persistenceCalls=0;
@@ -97,6 +98,14 @@ int main() {
     ++current[0];
     ElimCkptPaintPump();
     assert(g_elimCi==9 && persistenceCalls==7);
+    // Last kill and go_away_from_keyboard arrive before the same Paint.
+    const int before = g_elimSi;
+    ++current[1]; active=false; g_dbgLocalTeam=1;
+    ElimCkptPaintPump();
+    assert(g_elimSi==before+1);
+    ++current[1]; ElimCkptPaintPump();
+    active=true; g_dbgLocalTeam=2; ElimCkptPaintPump();
+    assert(g_elimSi==before+1);
     return 0;
 }
 """

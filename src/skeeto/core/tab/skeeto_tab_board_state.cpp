@@ -47,6 +47,9 @@ static const SkeetoSettingsField kTabBoardFields[] = {
 	SkeetoField("tab_board_si_status", g_display.showSpecialStatus),
 	SkeetoField("tab_board_primary", g_display.showPrimary),
 	SkeetoField("tab_board_secondary", g_display.showSecondary),
+	// The local 2.3.8 installer used these names. Save only the dev keys.
+	SkeetoField("tab_board_show_primary", g_display.showPrimary).Alias(),
+	SkeetoField("tab_board_show_secondary", g_display.showSecondary).Alias(),
 	SkeetoField("tab_board_max_rows", g_display.maxRows).Normalize([](int v) -> int { return v <= 8 ? 8 : (v <= 12 ? 12 : (v <= 16 ? 16 : (v <= 24 ? 24 : 32))); }),
 	SkeetoCustomLines([](FILE* f) { PanelStyleSave(f, "tab_board_style_", g_display.style); }),
 };

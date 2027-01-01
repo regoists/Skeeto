@@ -18,6 +18,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cstdio>
+#include <cstring>
 
 bool g_optInteractHud = false;   // screen HUD: local player's own interaction progress
 bool g_optInteractHudAbs = false;
@@ -53,14 +54,63 @@ int g_selfInteractionStyle = interaction_hud::kDefaultStyle;
 static unsigned long g_interactHudFontId = 0;
 static int g_interactHudFontPx = 0;
 
+// Cache only the two map strings, never the source entity. A script can
+// change either line while the player is still holding the same button.
+static char g_promptTokens[2][64]{};
+static interaction_hud::MapPrompt g_mapPrompt;
+
 void InteractHudDropFont() {
 	g_interactHudFontId = 0;
 	g_interactHudFontPx = 0;
+	g_promptTokens[0][0] = g_promptTokens[1][0] = 0;
+	g_mapPrompt = {};
 }
 
-// CHudProgressBar checks revive handles first. Map buttons and script objects
-// carry arbitrary text, so leave those to the game's own prompt.
-static const wchar_t* InteractionCaption(void* pawn) {
+static const interaction_hud::MapPrompt* MapUsePrompt(void* pawn, bool scripted) {
+	int handle = 0;
+	if (!EntRead(pawn, g_offUseActionTarget, &handle)) return nullptr;
+	void* target = EntFromHandleStrict(handle);
+	if (!target) return nullptr;
+	auto* type = EntClientClass(handle & 0xfff);
+	if (!type || !type->name) return nullptr;
+	if (scripted && strcmp(type->name, "CPointScriptUseTarget")) {
+		// The action points to the usable model. Its linked script target
+		// owns the strings, even when the model is an ordinary physics prop.
+		static ClientClass* modelClass;
+		static int link;
+		if (modelClass != type) {
+			link = FindOffset(type->table, "m_hScriptUseTarget");
+			modelClass = type;
+		}
+		if (!EntRead(target, link, &handle)) return nullptr;
+		target = EntFromHandleStrict(handle);
+		if (!target) return nullptr;
+		type = EntClientClass(handle & 0xfff);
+	}
+	if (!type || !type->name || strcmp(type->name, scripted ? "CPointScriptUseTarget" : "CButtonTimed"))
+		return nullptr;
+	struct Fields { ClientClass* type; int offset[2]; };
+	static Fields fields[2]{};
+	auto& f = fields[scripted];
+	if (f.type != type) {
+		f = {type, {FindOffset(type->table, "m_sUseString"), FindOffset(type->table, "m_sUseSubString")}};
+	}
+	for (int i = 0; i < 2; ++i) {
+		// Both client receive tables declare 64-byte string buffers.
+		char token[64];
+		if (!EntReadBlock(target, f.offset[i], token, sizeof(token))) token[0] = 0;
+		token[sizeof(token)-1] = 0;
+		if (strcmp(token, g_promptTokens[i])) {
+			strcpy_s(g_promptTokens[i], token);
+			MapHudResolveText(token, g_mapPrompt.lines[i]);
+		}
+	}
+	return &g_mapPrompt;
+}
+
+// Revive handles take priority. Only recognized timed actions replace the
+// stock panel. A missing map label does not invalidate the player's timer.
+static const wchar_t* InteractionCaption(void* pawn, const interaction_hud::MapPrompt** prompt = nullptr) {
 	int action = 0;
 	if (pawn) {
 		if (TeamHudReadHandleIdx(pawn, g_offReviveTarget) > 0)
@@ -79,6 +129,10 @@ static const wchar_t* InteractionCaption(void* pawn) {
 	case 7: return UiText(UiId::InteractionDeploy, L"部署中");
 	case 8: return UiText(UiId::InteractionFuel, L"灌油中");
 	case 9: return UiText(UiId::InteractionCola, L"交付中");
+	case 10: // func_button_timed
+	case 11: // point_script_use_target
+		if (prompt) *prompt = MapUsePrompt(pawn, action == 11);
+		return UiText(UiId::InteractionActive, L"互动中");
 	default: return nullptr;
 	}
 }
@@ -90,9 +144,10 @@ SuiteInteraction InteractHudSample(const TeamHudSlot& owner) {
 	float remain;
 	const float frac = TeamHudReadProgressFrac(pawn, &remain);
 	if (frac < 0.f) return {};
-	const auto* caption = InteractionCaption(pawn);
-	if (!caption) return {}; // Map-defined or unknown action: leave the whole native panel intact.
-	return {pawn, caption, frac, remain};
+	const interaction_hud::MapPrompt* prompt = nullptr;
+	const auto* caption = InteractionCaption(pawn, &prompt);
+	if (!caption) return {};
+	return {pawn, caption, frac, remain, prompt};
 }
 
 void InteractHudPaint(const TeamHudSlot* suiteOwner, const SuiteInteraction& sample) {
@@ -123,7 +178,7 @@ void InteractHudPaint(const TeamHudSlot* suiteOwner, const SuiteInteraction& sam
 		}
 	}
 	if (suiteOwner) {
-		if (interaction_hud::DrawPersonal(g_hudSuite, true, sw, sh, frac, remain, caption)) return;
+		if (interaction_hud::DrawPersonal(g_hudSuite, true, sw, sh, frac, remain, caption, sample.prompt)) return;
 		// A failed suite upload must not initialize or save the standalone HUD's position.
 		if (!g_optInteractHud) {
 			const int w = HudScalePx(168, 100);

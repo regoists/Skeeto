@@ -28,20 +28,29 @@ static bool checkpointDeath;
 static bool frozenFromEvent;
 static ChapStatsRec records[33]{};
 
-struct Event { int userid, victim, rescuer; };
+struct Event { int userid, victim, rescuer, attacker; };
 int EvInt(void* event, const char* name, int fallback) {
     const auto& e = *static_cast<Event*>(event);
     if (!strcmp(name, "userid")) return e.userid;
     if (!strcmp(name, "victim")) return e.victim;
     if (!strcmp(name, "rescuer")) return e.rescuer;
+    if (!strcmp(name, "attacker")) return e.attacker;
     return fallback;
 }
-bool EvBool(void*, const char*, bool fallback) { return fallback; }
-const char* EvStr(void*, const char*, const char* fallback) { return fallback; }
-ChapStatsRec* ChapStatsRecFor(int uid) { return uid > 0 && uid < 33 ? &records[uid] : nullptr; }
+bool EvBool(void* event, const char* name, bool fallback) {
+    return static_cast<Event*>(event)->attacker && !strcmp(name,"headshot") ? true : fallback;
+}
+const char* EvStr(void* event, const char* name, const char* fallback) {
+    return static_cast<Event*>(event)->attacker && !strcmp(name,"victimname") ? "Hunter" : fallback;
+}
+ChapStatsRec* ChapStatsRecFor(int uid) {
+    if (auto* r = ChapStatsFindLiveRecord(uid)) return r;
+    return uid > 0 && uid < 33 ? &records[uid] : nullptr;
+}
 bool ChapStatsScoreHudCaptureWanted(int) { return toastWanted; }
 int ChapStatsScoreTotal(const ChapStatsRec& r) { return -100*r.st[kCsPinned] + 50*r.st[kCsRescue]; }
 bool ChapStatsUidIsSurvivor(int uid) { return uid > 0 && uid < 33; }
+int TabBoardCreditUid(int uid) { return uid == 13 ? 14 : uid; }
 bool CkptZombieKillsReady() { return checkpointReady; }
 bool ChapStatsCheckpointHasStat(int stat) { return checkpointReady && checkpointDeath && stat == kCsDeath; }
 void ChapStatsFreezeFromEvent() {
@@ -109,6 +118,25 @@ int main(){
  ChapStatsOnEvent("round_start",&e);
  CHECK(!ChapStatsSnapshotPending()&&frozenFromEvent);
  CHECK(ChapStatsFrozenRecords().n==1&&ChapStatsLiveRecords().n==0&&ChapStatsScoreToastCount()==0);
+ // One Hunter headshot is reported by both player_death and the bot checkpoint.
+ auto* owner=ChapStatsAllocateLiveRecord(14);
+ auto* bot=ChapStatsAllocateLiveRecord(13);
+ CHECK(owner && bot);
+ owner->survivor=true;
+ bot->bot=true;
+ bot->idleOwner=14;
+ Event hunter{20,0,0,13};
+ toastWanted=false;
+ ChapStatsOnEvent("player_death",&hunter);
+ bot->st[kCsHs]=1; // replicated checkpoint headshots
+ owner->st[kCsHunter]=1; // credited by the idle kill ledger
+ ChapStatsFreezeRecords();
+ const auto& snapshot=ChapStatsFrozenRecords();
+ CHECK(snapshot.n==1 && snapshot.rec[0].userid==14);
+ CHECK(snapshot.rec[0].st[kCsHs]==1 && snapshot.rec[0].hsKill[kCsHunter]==1);
+ checkpointReady=false;
+ ChapStatsOnEvent("player_death",&hunter);
+ CHECK(owner->st[kCsHunter]==2 && owner->hsKill[kCsHunter]==1);
  return 0;
 }
 '''

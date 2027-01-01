@@ -185,8 +185,8 @@ static bool g_mapMissionDone = false, g_mapMissionConflict = false;
 static DWORD g_mapMissionNext = 0;
 
 // Resolve at scan completion on Paint, never in either HUD's draw loop.
-// Mission text is UTF-8; older locally encoded mission files use the ANSI fallback.
-static void MapHudResolveMissionText(const char* text, wchar_t (&out)[64]) {
+// Map titles and interaction prompts accept localization tokens or literal text.
+void MapHudResolveText(const char* text, wchar_t (&out)[64]) {
 	out[0] = 0;
 	if (!text[0]) return;
 	if (text[0] == '#') {
@@ -261,7 +261,7 @@ void MapHudMissionPump(const char* mode) {
 			if (chapter > 0) {
 				char token[80]{};
 				snprintf(token, sizeof(token), "#L4D360UI_LevelName_COOP_C%dM%d", camp, chapter);
-				MapHudResolveMissionText(token, g_mapMissionChapterName);
+				MapHudResolveText(token, g_mapMissionChapterName);
 			}
 		}
 		g_mapHudLayoutStem[0] = 0;
@@ -277,8 +277,8 @@ void MapHudMissionPump(const char* mode) {
 		// An incomplete inventory or conflicting definitions cannot establish a denominator.
 		if (g_mapMissionConflict || result != 1) { g_mapMissionChap = 0; g_mapMissionChapters = {}; }
 		if (g_mapMissionChap > 0) {
-			MapHudResolveMissionText(g_mapMissionChapters.title, g_mapMissionTitle);
-			MapHudResolveMissionText(g_mapMissionChapters.names[g_mapMissionChap - 1], g_mapMissionChapterName);
+			MapHudResolveText(g_mapMissionChapters.title, g_mapMissionTitle);
+			MapHudResolveText(g_mapMissionChapters.names[g_mapMissionChap - 1], g_mapMissionChapterName);
 		}
 		g_mapHudLayoutStem[0] = 0;
 	}
@@ -316,7 +316,7 @@ void MapHudCopyDisplayNames(const char* map, wchar_t* campaign, int campaignCap,
 		char token[80]{};
 		snprintf(token, sizeof(token), "#L4D360UI_LevelName_COOP_C%dM%d", camp, chap);
 		wchar_t resolved[64]{};
-		MapHudResolveMissionText(token, resolved);
+		MapHudResolveText(token, resolved);
 		if (resolved[0]) wcsncpy_s(chapter, chapterCap, resolved, _TRUNCATE);
 	}
 }
