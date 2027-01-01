@@ -14,6 +14,7 @@ int VocalizerSurvivor();                          // 0..7 (Nick..Louis), -1 unkn
 voc::Profile& VocalizerProfile();
 voc::Edits& VocalizerEdits();
 void VocalizerReload();
+int VocalizerLoadCount(); // changes on every reload, for cached lists
 bool VocalizerSave();
 void VocalizerExport(std::string& report);
 

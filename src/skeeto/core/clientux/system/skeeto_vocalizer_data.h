@@ -51,6 +51,8 @@ std::string LinkedMenu(const std::string& command);
 // True if a relative path cannot leave the folder it is written under.
 bool SafeRelative(const std::string& path);
 std::vector<std::string> Scenes(const Profile&, const Rule&);
+// Every line one survivor has, once each, ordered by path.
+std::vector<std::string> SurvivorLines(const Profile&, const std::string& who);
 struct Reply { std::string who, scene; };
 // The conversation that "then" starts after a line, one entry per possible speaker and step.
 std::vector<Reply> Conversation(const Profile&, const std::string& scene, const std::string& speaker);

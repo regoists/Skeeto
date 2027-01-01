@@ -1,4 +1,5 @@
 #include "clientux/system/skeeto_vocalizer.h"
+#include "clientux/system/skeeto_vocalizer_externs.h"
 #include "clientux/system/skeeto_vocalizer_data.h"
 #include "clientux/system/skeeto_vocalizer_files.h"
 #include "clientux/system/skeeto_netvars.h"
@@ -8,7 +9,6 @@
 #include "bus/helpers/skeeto_memread.h"
 #include "bus/skeeto_host.h"
 #include "shared/skeeto_runtime.h"
-#include "bus/skeeto_level_init_bus_externs.h"
 #include "platform/skeeto_game_files_internal.h"
 #include "shared/skeeto_filesystem.h"
 #include <Windows.h>
@@ -32,6 +32,7 @@ bool g_aliased = false; // +ch1..+ch9 currently hold our wheels
 voc::Profile g_profile;
 voc::Edits g_edits;
 bool g_loaded = false;
+int g_loadCount = 0;
 bool g_editsUnreadable = false; // never save over edits that could not be read
 std::map<std::string, int> g_status;
 
@@ -148,7 +149,10 @@ voc::Edits& VocalizerEdits() {
 	return g_edits;
 }
 
+int VocalizerLoadCount() { return g_loadCount; }
+
 void VocalizerReload() {
+	++g_loadCount;
 	voc::Load(g_profile, GameRead);
 	std::string text;
 	const voc::DiskState state = voc::DiskRead(Folder() + "\\edits.txt", text);

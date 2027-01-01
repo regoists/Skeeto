@@ -1,11 +1,11 @@
 // Mouse editor drawn over the game UI. Immediate mode: every frame draws and handles clicks.
 #include "clientux/system/skeeto_vocalizer.h"
+#include "clientux/system/skeeto_vocalizer_externs.h"
 #include "clientux/system/skeeto_vocalizer_data.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "bus/skeeto_game_window.h"
 #include "bus/skeeto_host.h"
-#include "bus/skeeto_level_init_bus_externs.h"
 #include "bus/skeeto_proxy_bridge.h"
 #include "shared/skeeto_runtime.h"
 #include "ui_main/skeeto_mainui_background.h"
@@ -267,7 +267,7 @@ void Assign(voc::Profile& profile, voc::Edits& edits) {
 	// Rebuilt only when the choice or the loaded files change.
 	static std::set<std::string> concepts;
 	static std::string built;
-	const std::string key = std::to_string(s.who) + s.map + (s.showAll ? "a" : "u") + std::to_string((size_t)profile.rules.data());
+	const std::string key = std::to_string(s.who) + s.map + (s.showAll ? "a" : "u") + std::to_string(VocalizerLoadCount());
 	const bool stale = built != key;
 	if (stale) concepts.clear(), built = key;
 	if (stale) for (auto& r : profile.rules)
@@ -338,18 +338,16 @@ void Lines(voc::Profile& profile, voc::Edits& edits) {
 	voc::Edit current = edited ? found->second : voc::Edit{ voc::Scenes(profile, rule), 0 };
 
 	if (s.view == View::AddLine) {
-		// Every line this survivor has in the loaded files.
-		std::map<std::string, std::string> all;
-		for (auto& r : profile.rules)
-			if (r.who == kWho[s.who])
-				for (auto& scene : voc::Scenes(profile, r)) all.insert({ voc::Lower(voc::ScenePath(scene)), scene });
-		int n = 0;
-		for (auto& line : all) {
-			const int i = n++ - s.listTop;
-			if (i < 0 || i >= 16) continue;
-			if (Button(730, 154 + i * 30, 40, " >")) Play(line.second);
-			if (Button(776, 154 + i * 30, 464, voc::SceneText(line.second))) {
-				current.scenes.push_back(line.second);
+		// Rebuilt only when the survivor or the loaded files change.
+		static std::vector<std::string> all;
+		static int built = -1;
+		const int key = VocalizerLoadCount() * 8 + s.who;
+		if (built != key) all = voc::SurvivorLines(profile, kWho[s.who]), built = key;
+		for (int i = 0; i < 16 && s.listTop + i < (int)all.size(); ++i) {
+			const std::string& line = all[s.listTop + i];
+			if (Button(730, 154 + i * 30, 40, " >")) Play(line);
+			if (Button(776, 154 + i * 30, 464, voc::SceneText(line))) {
+				current.scenes.push_back(line);
 				edits.rules[rule.name] = current;
 				Changed();
 				s.view = View::Lines;

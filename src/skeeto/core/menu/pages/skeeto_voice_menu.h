@@ -11,11 +11,11 @@
 #include "clientux/system/skeeto_vocalizer.h"
 #include <Windows.h>
 
-enum class VoiceHudMenuAction : unsigned char { Toggle, AdjustScale, ResetPosition, VocalizerAuto };
+enum class VoiceHudMenuAction : unsigned char { Toggle, AdjustScale, ResetPosition, VocalizerAuto, VocalizerEditor };
 struct VoiceHudMenuItem { VoiceHudMenuAction action; };
 inline constexpr VoiceHudMenuItem kVoiceHudMenuItems[] = {
 	{VoiceHudMenuAction::Toggle}, {VoiceHudMenuAction::AdjustScale}, {VoiceHudMenuAction::ResetPosition},
-	{VoiceHudMenuAction::VocalizerAuto},
+	{VoiceHudMenuAction::VocalizerAuto}, {VoiceHudMenuAction::VocalizerEditor},
 };
 
 enum class BwSelfHudMenuAction : unsigned char { Toggle, AdjustScale, ResetPosition, ToggleStyle };
@@ -60,6 +60,9 @@ void VoiceHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COL
 			case VoiceHudMenuAction::VocalizerAuto:
 				swprintf_s(buf, 192, UiText(UiId::VocalizerAutoToggle, L"[4] 语音轮盘自动匹配角色 %s"), MenuOnOff(g_optVocalizerAuto));
 				rowColor = MenuToggleStyle(g_optVocalizerAuto);
+				break;
+			case VoiceHudMenuAction::VocalizerEditor:
+				wcsncpy_s(buf, _countof(buf), UiText(UiId::VocalizerEditorOpen, L"[5] 打开语音轮盘编辑器"), _TRUNCATE);
 				break;
 			default:
 				buf[0] = L'\0';

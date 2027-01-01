@@ -333,6 +333,16 @@ std::string LinkedMenu(const std::string& command) {
 	return command.substr(start, command.find_first_of(" ;\"", start) - start);
 }
 
+std::vector<std::string> SurvivorLines(const Profile& p, const std::string& who) {
+	std::map<std::string, std::string> unique;
+	for (auto& r : p.rules)
+		if (r.who == who)
+			for (auto& scene : Scenes(p, r)) unique.insert({ Lower(ScenePath(scene)), scene });
+	std::vector<std::string> out;
+	for (auto& line : unique) out.push_back(line.second);
+	return out;
+}
+
 bool SafeRelative(const std::string& path) {
 	if (path.find(':') != std::string::npos) return false;
 	for (size_t start = 0;;) {

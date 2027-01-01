@@ -22,6 +22,10 @@ static bool VoiceHudMenuKeyImpl(int digit) {
 		case VoiceHudMenuAction::VocalizerAuto:
 			g_optVocalizerAuto = !g_optVocalizerAuto;
 			break;
+		case VoiceHudMenuAction::VocalizerEditor:
+			EngClientCmd("play buttons/button14");
+			VocEditorOpen(); // closes this menu; nothing to save
+			return true;
 		case VoiceHudMenuAction::ResetPosition:
 			g_voiceHudAbs = false;
 			g_voiceHudAlign = 4;

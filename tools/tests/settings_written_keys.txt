@@ -785,6 +785,7 @@ viewmodel_enabled
 viewmodel_mirror
 viewmodel_mirror_per_model
 viewmodel_move_step
+vocalizer_auto
 voice_hud
 voice_hud_abs
 voice_hud_align

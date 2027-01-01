@@ -95,7 +95,18 @@ static void HistoryAfterReload() {
 	CHECK(empty.wheels.empty() && voc::WheelNamed(empty, "A") == -1);
 }
 
+static void LineList() {
+	voc::Profile profile;
+	voc::Load(profile, Files({ { "scripts/talker/terror_player.txt",
+		"criterion \"IsCoach\" \"who\" \"Coach\"\n"
+		"Response R\n{\n scene \"scenes/b.vcd\"\n scene \"scenes/a.vcd\"\n scene \"scenes/B.vcd\"\n}\n"
+		"Rule One\n{\n criteria IsCoach\n response R\n}\nRule Two\n{\n criteria IsCoach\n response R\n}\n" } }));
+	CHECK(voc::SurvivorLines(profile, "Coach").size() == 2);
+	CHECK(voc::SurvivorLines(profile, "Gambler").empty());
+}
+
 int main() {
+	LineList();
 	HistoryAfterReload();
 	SlotFields();
 	ExportStaysInside();
