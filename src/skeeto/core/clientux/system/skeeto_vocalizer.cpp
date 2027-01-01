@@ -2,6 +2,7 @@
 #include "clientux/system/skeeto_vocalizer_externs.h"
 #include "clientux/system/skeeto_vocalizer_data.h"
 #include "clientux/system/skeeto_vocalizer_files.h"
+#include "clientux/system/skeeto_vocalizer_redirect.h"
 #include "clientux/system/skeeto_netvars.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "bus/commands/skeeto_skcmd_register.h"
@@ -36,6 +37,10 @@ int g_loadCount = 0;
 bool g_editsUnreadable = false; // never save over edits that could not be read
 std::map<std::string, int> g_status;
 
+// Applied wheels live in a file of our own, which the game is redirected to.
+int g_live = -1; // 1 applied wheels exist, 0 none, -1 not checked yet
+bool g_redirected = false;
+
 // The pending test. g_wanted is read by the sound thread under g_lock.
 std::mutex g_lock;
 std::set<std::string> g_wanted;          // expected wav base names
@@ -44,6 +49,35 @@ DWORD g_deadline = 0;
 std::atomic<bool> g_heard{ false }, g_listen{ false };
 
 std::string Folder() { return std::string(g_gameL4d2Dir) + "\\skeeto_vocalizer"; }
+
+std::string LiveFile() { return Folder() + "\\live\\scripts\\radialmenu.txt"; }
+
+// Points the game at the applied wheels (or back) and has it read its radial menu again.
+bool RedirectWheels(bool on) {
+	if (on) {
+		IFileSystem* fs = FsGet();
+		if (!fs || !voc::StartRedirect(static_cast<IBaseFileSystem*>(fs), "scripts/radialmenu.txt", LiveFile().c_str()))
+			return false;
+	}
+	else voc::StopRedirect();
+	g_redirected = on;
+	EngClientCmdUnrestricted("cl_engine_reload_rosetta");
+	return true;
+}
+
+// Brings back wheels applied in an earlier session, and drops them while features are off.
+void SyncWheels() {
+	if (!g_gameL4d2Dir[0] || !FsGet()) return;
+	if (g_live < 0) {
+		std::string text;
+		g_live = voc::DiskRead(LiveFile(), text) == voc::DiskState::Ok;
+	}
+	const bool want = g_live == 1 && SkeetoFeaturesOn();
+	if (want != g_redirected && !RedirectWheels(want)) {
+		ConEcho("Skeeto vocalizer: could not apply your wheels.");
+		g_live = 0; // do not retry every frame
+	}
+}
 
 bool GameRead(const std::string& path, std::string& out) {
 	IFileSystem* fs = FsGet();
@@ -183,20 +217,27 @@ std::string VocalizerApplyWheelsFile() {
 	if (VocalizerProfile().wheels.empty()) return "Not applied: no wheels are loaded";
 	std::vector<std::string> warnings;
 	const std::string text = voc::Export(VocalizerProfile(), g_edits, warnings)["scripts/radialmenu.txt"];
-	if (const char* error = voc::WriteWheels(std::string(g_gameL4d2Dir) + "\\scripts\\radialmenu.txt", text)) return error;
-	EngClientCmdUnrestricted("cl_engine_reload_rosetta");
-	std::string live;
-	if (GameRead("scripts/radialmenu.txt", live) && live.find(text) == std::string::npos)
-		return "Written, but an addon's radialmenu.txt has priority over it";
+	if (!voc::DiskWrite(LiveFile(), text)) return "Not applied: could not write to skeeto_vocalizer/live";
+	g_live = 1;
+	if (!RedirectWheels(true)) return "Saved, but the game could not be redirected to it";
+	std::string seen;
+	if (!GameRead("scripts/radialmenu.txt", seen) || seen != text)
+		return "Saved, but the game is not reading it";
 	return "Wheels applied";
 }
 
 bool VocalizerUndoWheelsFile(std::string& message) {
-	if (const char* error = voc::RestoreWheels(std::string(g_gameL4d2Dir) + "\\scripts\\radialmenu.txt")) {
-		message = error;
+	std::string unused;
+	if (voc::DiskRead(LiveFile(), unused) == voc::DiskState::Missing) {
+		message = "Nothing to undo";
 		return false;
 	}
-	EngClientCmdUnrestricted("cl_engine_reload_rosetta");
+	if (!voc::DiskRemove(LiveFile())) {
+		message = "Not undone: could not remove the applied wheels";
+		return false;
+	}
+	g_live = 0;
+	RedirectWheels(false);
 	VocalizerReload();
 	message = "Wheels restored";
 	return true;
@@ -250,7 +291,10 @@ void ClearWheels() {
 	g_aliased = false;
 }
 
+void VocalizerReleaseHooks() { voc::StopRedirect(); }
+
 void VocalizerTick() {
+	SyncWheels();
 	if (!SkeetoFeaturesOn()) {
 		VocEditorDismiss();
 		if (g_listen.load()) ReleaseTest();

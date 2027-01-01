@@ -1,6 +1,7 @@
 // Vocalizer data and disk fixtures. Runs in an empty scratch directory.
 #include "clientux/system/skeeto_vocalizer_data.h"
 #include "clientux/system/skeeto_vocalizer_files.h"
+#include "clientux/system/skeeto_vocalizer_redirect.h"
 #include <Windows.h>
 #include <cstdio>
 
@@ -55,33 +56,26 @@ static void ExportStaysInside() {
 }
 
 static void WheelFile() {
-	const std::string path = ".\\game\\scripts\\radialmenu.txt", backup = path + ".skeeto_backup";
+	const std::string path = ".\\game\\live\\scripts\\radialmenu.txt";
 	std::string unused;
-	CHECK(voc::RestoreWheels(path) != nullptr); // nothing to undo
-	CHECK(voc::DiskWrite(path, "mine"));
-	CHECK(!voc::WriteWheels(path, "new"));
-	CHECK(Text(backup) == "mine");
-	CHECK(!voc::WriteWheels(path, "newer")); // our own file never replaces the backup
-	CHECK(Text(backup) == "mine");
+	CHECK(voc::DiskRead(path, unused) == voc::DiskState::Missing);
+	CHECK(!voc::DiskRemove(path));
+	CHECK(voc::DiskWrite(path, "first")); // creates the folders
+	CHECK(voc::DiskWrite(path, "second"));
+	CHECK(Text(path) == "second");
 
-	// A file that cannot be read stops the operation instead of counting as missing.
-	for (const std::string& locked : { path, backup }) {
-		const HANDLE hold = CreateFileA(locked.c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
-		CHECK(voc::DiskRead(locked, unused) == voc::DiskState::Error);
-		CHECK(voc::RestoreWheels(path) != nullptr);
-		if (locked == path) CHECK(voc::WriteWheels(path, "lost") != nullptr);
-		CloseHandle(hold);
-		CHECK(Text(backup) == "mine");
-	}
-	// A failed replacement keeps both the file and the backup.
+	// A file that cannot be read is an error, not a missing file.
+	const HANDLE hold = CreateFileA(path.c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+	CHECK(voc::DiskRead(path, unused) == voc::DiskState::Error);
+	CloseHandle(hold);
+	// A failed replacement keeps the old file.
 	SetFileAttributesA(path.c_str(), FILE_ATTRIBUTE_READONLY);
-	CHECK(voc::RestoreWheels(path) != nullptr);
-	CHECK(Text(backup) == "mine" && Text(path).find("newer") != std::string::npos);
+	CHECK(!voc::DiskWrite(path, "third"));
+	CHECK(Text(path) == "second");
 	SetFileAttributesA(path.c_str(), FILE_ATTRIBUTE_NORMAL);
 
-	CHECK(!voc::RestoreWheels(path));
-	CHECK(Text(path) == "mine");
-	CHECK(voc::DiskRead(backup, unused) == voc::DiskState::Missing);
+	CHECK(voc::DiskRemove(path));
+	CHECK(voc::DiskRead(path, unused) == voc::DiskState::Missing);
 }
 
 // Back after a restore must not reach into a shorter or empty wheel list.
@@ -105,7 +99,40 @@ static void LineList() {
 	CHECK(voc::SurvivorLines(profile, "Gambler").empty());
 }
 
+// Stands in for the IBaseFileSystem vtable: Read, Write, Open.
+struct FakeFileSystem {
+	std::string opened, missing;
+	virtual int Read() { return 0; }
+	virtual int Write() { return 0; }
+	virtual void* Open(const char* name, const char*, const char*) {
+		opened = name;
+		return missing == name ? nullptr : this;
+	}
+};
+
+static void Redirect() {
+	FakeFileSystem fake;
+	FakeFileSystem* volatile fs = &fake; // keeps the calls virtual
+	auto open = [&](const char* name, const char* options) {
+		CHECK(fs->Open(name, options, nullptr) != nullptr);
+		return fake.opened;
+	};
+	CHECK(voc::StartRedirect(&fake, "scripts/radialmenu.txt", "C:\\mine.txt"));
+	CHECK(open("scripts/RadialMenu.txt", "rb") == "C:\\mine.txt");
+	CHECK(open("scripts/other.txt", "rb") == "scripts/other.txt");
+	CHECK(open("scripts/radialmenu.txt", "wb") == "scripts/radialmenu.txt");
+	fake.missing = "C:\\mine.txt"; // our copy is gone: the game's file still opens
+	CHECK(open("scripts/radialmenu.txt", "rb") == "scripts/radialmenu.txt");
+	fake.missing.clear();
+	voc::StopRedirect();
+	CHECK(open("scripts/radialmenu.txt", "rb") == "scripts/radialmenu.txt");
+	CHECK(voc::StartRedirect(&fake, "scripts/radialmenu.txt", "C:\\mine.txt"));
+	CHECK(open("scripts/radialmenu.txt", "rb") == "C:\\mine.txt");
+	voc::StopRedirect();
+}
+
 int main() {
+	Redirect();
 	LineList();
 	HistoryAfterReload();
 	SlotFields();

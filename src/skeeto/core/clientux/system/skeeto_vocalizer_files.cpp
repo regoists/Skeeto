@@ -2,12 +2,6 @@
 #include <Windows.h>
 
 namespace voc {
-namespace {
-constexpr char kMarker[] = "// Written by Skeeto"; // no newline: an editor may save CRLF
-
-bool Ours(const std::string& text) { return text.rfind(kMarker, 0) == 0; }
-}
-
 DiskState DiskRead(const std::string& path, std::string& out) {
 	out.clear();
 	const HANDLE file = CreateFileA(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
@@ -39,29 +33,5 @@ bool DiskWrite(const std::string& path, const std::string& text) {
 	return ok;
 }
 
-const char* WriteWheels(const std::string& path, const std::string& radial) {
-	std::string old;
-	const DiskState state = DiskRead(path, old);
-	if (state == DiskState::Error) return "Not applied: could not read your radialmenu.txt";
-	if (state == DiskState::Ok && !Ours(old) && !DiskWrite(path + ".skeeto_backup", old))
-		return "Not applied: could not back up your radialmenu.txt";
-	if (!DiskWrite(path, std::string(kMarker) + "\n" + radial)) return "Not applied: could not write scripts/radialmenu.txt";
-	return nullptr;
-}
-
-const char* RestoreWheels(const std::string& path) {
-	const std::string backup = path + ".skeeto_backup";
-	std::string text;
-	const DiskState state = DiskRead(path, text);
-	if (state == DiskState::Error) return "Not undone: could not read radialmenu.txt";
-	if (state == DiskState::Missing || !Ours(text)) return "Nothing to undo";
-	switch (DiskRead(backup, text)) {
-	case DiskState::Error: return "Not undone: could not read the backup";
-	case DiskState::Missing: return DeleteFileA(path.c_str()) ? nullptr : "Not undone: could not remove radialmenu.txt";
-	default:
-		if (!DiskWrite(path, text)) return "Not undone: could not restore radialmenu.txt";
-		DeleteFileA(backup.c_str()); // only after the replacement succeeded
-		return nullptr;
-	}
-}
+bool DiskRemove(const std::string& path) { return DeleteFileA(path.c_str()) != 0; }
 }

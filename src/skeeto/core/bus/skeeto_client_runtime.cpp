@@ -3659,6 +3659,7 @@ BOOL APIENTRY ClientRuntimeDllMain(HMODULE hModule, DWORD reason, LPVOID lpReser
 		if (!SktBootstrapOwnsRuntime()) return TRUE;
 		if (!lpReserved) {
 			WeaponCapacityStop(); LaserRoundRestoreProxy(); ThrowNoticeRestoreProxy(); CrashGuardRestoreIndexEntry();
+			VocalizerReleaseHooks();
 		}
 		// Stop worker before CRT/engine teardown. Do not Wait here (DllMain deadlock risk).
 		g_run = false;

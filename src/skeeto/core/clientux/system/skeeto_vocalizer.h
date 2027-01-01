@@ -6,6 +6,7 @@ namespace voc { struct Profile; struct Edits; }
 
 extern bool g_optVocalizerAuto;
 void VocalizerTick();          // every Paint
+void VocalizerReleaseHooks();  // explicit DLL unload, while the game modules are alive
 void VocalizerResetSession();  // level load: drop results, pending test and applied wheels
 void VocalizerRegisterCommands();
 int VocalizerSurvivor();                          // 0..7 (Nick..Louis), -1 unknown
@@ -20,7 +21,7 @@ void VocalizerExport(std::string& report);
 
 // True for concepts the unmodified game defines, so every server has them.
 bool VocalizerStock(const std::string& concept_);
-// Writes the edited wheels as a loose file and reloads the game's radial menu.
+// Saves the edited wheels, redirects the game to them and reloads its radial menu.
 std::string VocalizerApplyWheelsFile();
 bool VocalizerUndoWheelsFile(std::string& message); // true if the files were reloaded
 

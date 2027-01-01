@@ -7,9 +7,6 @@ namespace voc {
 enum class DiskState { Ok, Missing, Error };
 DiskState DiskRead(const std::string& path, std::string& out);
 bool DiskWrite(const std::string& path, const std::string& text); // creates folders
+bool DiskRemove(const std::string& path); // false if there was no file or it stays
 
-// Loose radialmenu.txt. The user's own file is kept as <path>.skeeto_backup.
-// Both return null on success, else what went wrong.
-const char* WriteWheels(const std::string& path, const std::string& radial);
-const char* RestoreWheels(const std::string& path);
 }
