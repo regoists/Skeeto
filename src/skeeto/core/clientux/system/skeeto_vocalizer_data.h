@@ -42,6 +42,7 @@ void VpkConcepts(const std::string& dirVpk, const ReadAt& read, std::set<std::st
 std::string ScenePath(const std::string& scene);
 std::string SceneText(const std::string& scene);   // subtitle comment, else file name
 bool Load(Profile& out, const Reader& read);
+int WheelNamed(const Profile&, const std::string& name); // -1 if the loaded files lack it
 std::vector<const Rule*> RulesFor(const Profile&, const std::string& concept_, const std::string& who);
 // Empty if a plain "vocalize" can reach the rule on this map, else why not. map may be empty.
 std::string Blocker(const Profile&, const Rule&, const std::string& map);

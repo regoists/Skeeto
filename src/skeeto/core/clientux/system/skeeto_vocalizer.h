@@ -20,7 +20,7 @@ void VocalizerExport(std::string& report);
 bool VocalizerStock(const std::string& concept_);
 // Writes the edited wheels as a loose file and reloads the game's radial menu.
 std::string VocalizerApplyWheelsFile();
-std::string VocalizerUndoWheelsFile();
+bool VocalizerUndoWheelsFile(std::string& message); // true if the files were reloaded
 
 // Sends "vocalize <concept>" with the timestamp the server requires and watches for the reply.
 void VocalizerSay(const std::string& concept_);

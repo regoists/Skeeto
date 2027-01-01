@@ -84,7 +84,19 @@ static void WheelFile() {
 	CHECK(voc::DiskRead(backup, unused) == voc::DiskState::Missing);
 }
 
+// Back after a restore must not reach into a shorter or empty wheel list.
+static void HistoryAfterReload() {
+	voc::Profile before, after, empty;
+	voc::Load(before, Files({ { "scripts/radialmenu.txt", "\"RadialMenu\" { \"A\" {} \"B\" {} }" } }));
+	voc::Load(after, Files({ { "scripts/radialmenu.txt", "\"RadialMenu\" { \"A\" {} }" } }));
+	voc::Load(empty, Files({}));
+	CHECK(voc::WheelNamed(before, "B") == 1 && voc::WheelNamed(after, "A") == 0);
+	CHECK(voc::WheelNamed(after, "B") == -1);
+	CHECK(empty.wheels.empty() && voc::WheelNamed(empty, "A") == -1);
+}
+
 int main() {
+	HistoryAfterReload();
 	SlotFields();
 	ExportStaysInside();
 	WheelFile();

@@ -273,6 +273,12 @@ bool Load(Profile& p, const Reader& read) {
 	return !p.wheels.empty() || !p.rules.empty();
 }
 
+int WheelNamed(const Profile& p, const std::string& name) {
+	for (size_t i = 0; i < p.wheels.size(); ++i)
+		if (p.wheels[i].name == name) return (int)i;
+	return -1;
+}
+
 std::vector<const Rule*> RulesFor(const Profile& p, const std::string& concept_, const std::string& who) {
 	std::vector<const Rule*> out;
 	auto found = p.index.find(Lower(concept_) + "|" + Lower(who));

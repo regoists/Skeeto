@@ -38,7 +38,7 @@ struct State {
 	bool showAll = false;           // include rules a vocalize cannot reach
 	int survivor = -1;              // who was being played at the last open
 	std::string map, wheelName;
-	std::vector<int> history;       // wheels left through a menu link
+	std::vector<std::string> history; // wheels left through a menu link, by name
 	int toggleKey = 0;          // VK of the key bound to skeeto_voc_editor
 	bool toggleDown = true;
 } s;
@@ -185,8 +185,16 @@ void Follow(const voc::Profile& profile, const std::string& menu) {
 		if (found < 0 || name.substr((std::min)(name.find(','), name.size())) == team) found = i;
 	}
 	if (found < 0) { s.message = "No wheel called " + menu; return; }
-	s.history.push_back(s.wheel);
+	s.history.push_back(from);
 	SelectWheel(profile, found);
+}
+
+// Indices into the old profile mean nothing after a reload.
+void ResetNavigation() {
+	s.history.clear();
+	s.wheelName.clear();
+	s.wheel = s.slot = s.ruleIndex = s.wheelTop = s.listTop = s.replyTop = 0;
+	s.view = View::Lines;
 }
 
 void WheelColumn(voc::Profile& profile) {
@@ -209,7 +217,8 @@ void WheelColumn(voc::Profile& profile) {
 }
 
 // The selected wheel, laid out like the in-game radial menu.
-void Wheel(voc::Profile& profile, voc::Edits& edits) {
+// False if the profile was reloaded, which ends this draw pass.
+bool Wheel(voc::Profile& profile, voc::Edits& edits) {
 	struct Place { const char* dir; int x, y; };
 	static constexpr Place kPlaces[] = { {"center",0,0}, {"north",0,-190}, {"northeast",145,-125}, {"east",180,0},
 		{"southeast",145,125}, {"south",0,190}, {"southwest",-145,125}, {"west",-180,0}, {"northwest",-145,-125} };
@@ -242,15 +251,16 @@ void Wheel(voc::Profile& profile, voc::Edits& edits) {
 	}
 	Text(220, 575, 490, "Orange untested, green answered, red no reply, grey not sayable", kDim);
 	if (!s.history.empty() && Button(220, 90, 90, "< Back")) {
-		const int back = s.history.back();
+		const int back = voc::WheelNamed(profile, s.history.back());
 		s.history.pop_back();
-		SelectWheel(profile, back);
+		if (back >= 0) SelectWheel(profile, back);
 	}
 	if (Button(220, 605, 150, "Apply wheels")) s.message = VocalizerApplyWheelsFile();
-	if (Button(380, 605, 150, "Undo apply")) {
-		s.message = VocalizerUndoWheelsFile();
-		s.wheel = s.slot = s.wheelTop = s.listTop = 0;
+	if (Button(380, 605, 150, "Undo apply") && VocalizerUndoWheelsFile(s.message)) {
+		ResetNavigation();
+		return false;
 	}
+	return true;
 }
 
 void Assign(voc::Profile& profile, voc::Edits& edits) {
@@ -419,10 +429,8 @@ void VocEditorOpen() {
 	const voc::Profile& profile = VocalizerProfile();
 	const int wheels = (int)profile.wheels.size();
 	if (wheels && (s.wheel >= wheels || profile.wheels[s.wheel].name != s.wheelName)) {
-		int found = 0; // files changed: find the wheel by name
-		for (int i = 0; i < wheels; ++i)
-			if (profile.wheels[i].name == s.wheelName) found = i;
-		SelectWheel(profile, found);
+		// files changed: find the wheel by name
+		SelectWheel(profile, (std::max)(0, voc::WheelNamed(profile, s.wheelName)));
 		s.history.clear();
 	}
 	s.open = true;
@@ -467,7 +475,7 @@ void VocEditorDraw(int width, int height) {
 	Box(0, 0, 1260, 690, 14, 18, 24, 242);
 	Text(20, 18, 300, "SKEETO VOCALIZER", kAccent);
 	if (Button(220, 14, 200, std::string("Character: ") + kName[s.who])) { s.who = (s.who + 1) % 8; s.ruleIndex = s.listTop = 0; }
-	if (Button(440, 14, 110, "Reload")) { VocalizerReload(); s.history.clear(); s.wheelName.clear(); s.wheel = s.slot = s.wheelTop = s.listTop = 0; s.message = "Reloaded game files"; return; }
+	if (Button(440, 14, 110, "Reload")) { VocalizerReload(); ResetNavigation(); s.message = "Reloaded game files"; return; }
 	if (Button(560, 14, 110, "Warnings")) {
 		for (auto& w : profile.warnings) ConEcho(("Skeeto vocalizer: " + w).c_str());
 		s.message = std::to_string(profile.warnings.size()) + " warnings printed to console";
@@ -482,8 +490,7 @@ void VocEditorDraw(int width, int height) {
 	}
 	s.wheel = (std::min)(s.wheel, (int)profile.wheels.size() - 1);
 	WheelColumn(profile);
-	if (s.wheel >= (int)profile.wheels.size()) return; // Undo apply reloads
-	Wheel(profile, edits);
+	if (!Wheel(profile, edits)) return;
 	if (s.view == View::Assign) Assign(profile, edits);
 	else Lines(profile, edits);
 	Text(20, 670, 1220, "Line edits reach the server only after Export and installing the files there.", kDim);

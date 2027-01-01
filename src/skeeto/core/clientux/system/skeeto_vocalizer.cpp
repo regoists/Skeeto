@@ -165,11 +165,15 @@ std::string VocalizerApplyWheelsFile() {
 	return "Wheels applied";
 }
 
-std::string VocalizerUndoWheelsFile() {
-	if (const char* error = voc::RestoreWheels(std::string(g_gameL4d2Dir) + "\\scripts\\radialmenu.txt")) return error;
+bool VocalizerUndoWheelsFile(std::string& message) {
+	if (const char* error = voc::RestoreWheels(std::string(g_gameL4d2Dir) + "\\scripts\\radialmenu.txt")) {
+		message = error;
+		return false;
+	}
 	EngClientCmdUnrestricted("cl_engine_reload_rosetta");
 	VocalizerReload();
-	return "Wheels restored";
+	message = "Wheels restored";
+	return true;
 }
 
 void VocalizerSay(const std::string& concept_) {
