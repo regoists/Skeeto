@@ -1,3 +1,4 @@
+#include "clientux/system/skeeto_vocalizer.h"
 #include "ui_esc/skeeto_escui_editor.h"
 #include "macro/skeeto_macro.h"
 #include "ui_esc/skeeto_escui_controls.h"
@@ -267,6 +268,7 @@ static void EscUiFindHome(unsigned int p,int depth,int& budget,unsigned int& fou
         EscUiFindHome(HudVguiChild(p,i),depth+1,budget,found,hits);
 }
 void EscUiBeforePaint(int mode) {
+    if(VocEditorStalled()){char line[128]{};snprintf(line,sizeof(line),"Skeeto vocalizer: editor could not draw, reason: %s",g_escUiGate);ConEcho(line);}
     EscUiConfigPump();EscUiExtrasPump();
     const int request=g_escUiRequest.exchange(0,std::memory_order_acq_rel);
     if(request==1)EscUiSetEnabled(true);
@@ -290,7 +292,7 @@ void EscUiBeforePaint(int mode) {
             }
         }
     }
-    const bool wantsHome=g_optEscMenuUi||skmacro::EditorWanted();
+    const bool wantsHome=g_optEscMenuUi||skmacro::EditorWanted()||VocEditorWanted();
     if(!wantsHome&&!g_escUiHome&&!g_escUiHomeTable){g_escUiOpen=false;g_escUiGate="disabled";return;}
     const bool allowed=g_engine&&EscUiContext(wantsHome,g_run.load(std::memory_order_relaxed),SkeetoFeaturesOn(),
         EngConnected(),EngInGame(),EngDrawingLoading());
@@ -300,7 +302,7 @@ void EscUiBeforePaint(int mode) {
         EscUiRestore();
         g_escUiOpen=false;g_escUiRoute=EscUiRoute::Custom;g_escUiSearchAt=0;g_escUiGate="disabled-or-outside-game";return;
     }
-    if(skmacro::EditorWanted()&&g_escUiRoute==EscUiRoute::Native)g_escUiRoute=EscUiRoute::Custom;
+    if((skmacro::EditorWanted()||VocEditorWanted())&&g_escUiRoute==EscUiRoute::Native)g_escUiRoute=EscUiRoute::Custom;
     if(g_escUiRoute!=EscUiRoute::Native&&!g_escUiFault&&!g_hvPanelFaulted&&!g_escUiOwned){
         if(!HudVguiReady()||!EscUiNativeAcquire()){
             g_escUiFault=true;EscUiRestore();g_escUiGate="native-bridge-unavailable";return;
@@ -650,6 +652,7 @@ void EscUiAfterPaint(int mode){
     if(!EscUiNativeHomeReady()){skmacro::SuspendEditorInput();EscUiSuspendInput();return;}
     SurfDrawingLease drawing;if(!drawing.ready)return;
     if(skmacro::EditorWanted()){skmacro::DrawEditor(g_escUiWidth,g_escUiHeight);return;}
+    if(VocEditorWanted()){VocEditorDraw(g_escUiWidth,g_escUiHeight);return;}
     auto& l=g_escUiEditing?g_escUiDraft:g_escUiLayout;
     const int theme=g_escUiEditing&&g_escUiDraftTheme>=0?g_escUiDraftTheme:EscUiTheme();
     EscUiFrame frame(l,g_escUiEditing,theme,g_escUiWidth,g_escUiHeight);

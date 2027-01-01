@@ -697,7 +697,7 @@ static bool HudAnyCustomPaintWanted() {
 		&& !g_optHideAllWorldHud && !g_optPauseSampling) return true;
 	if (SurvivorGlowWanted()) return true;
 	if (g_optThrowNoticeHud) return true;
-	if (g_optVoiceHud || g_optVocalizerAuto) return true;
+	if (g_optVoiceHud || g_optVocalizerAuto || VocalizerListening()) return true;
 	if (g_optKillFeed) return true;
 	if (TabBoardShowing()) return true;
 	if (g_chapStatsSettings.enabled || ChapStatsLiveWanted()) return true; // avatar prefetch + held/preview panel

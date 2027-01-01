@@ -1,6 +1,34 @@
 #pragma once
-// Vocalizer: points the character wheel binds (+ch1..+ch9) at the survivor being played.
+// Vocalizer runtime and editor. All calls are on the game thread unless noted.
+#include <string>
+
+namespace voc { struct Profile; struct Edits; }
 
 extern bool g_optVocalizerAuto;
-void VocalizerTick();      // game thread
-int VocalizerSurvivor();   // 0..7 (Nick..Louis), -1 unknown
+void VocalizerTick();
+void VocalizerRegisterCommands();
+int VocalizerSurvivor();                          // 0..7 (Nick..Louis), -1 unknown
+
+// Profile read from the mounted game files, plus the user's edits.
+voc::Profile& VocalizerProfile();
+voc::Edits& VocalizerEdits();
+void VocalizerReload();
+bool VocalizerSave();
+void VocalizerExport(std::string& report);
+
+// True for concepts the unmodified game defines, so every server has them.
+bool VocalizerStock(const std::string& concept_);
+// Writes the edited wheels as a loose file and reloads the game's radial menu.
+std::string VocalizerApplyWheelsFile();
+std::string VocalizerUndoWheelsFile();
+
+// Sends "vocalize <concept>" with the timestamp the server requires and watches for the reply.
+void VocalizerSay(const std::string& concept_);
+int VocalizerStatus(const std::string& concept_); // 0 untested, 1 heard, 2 no reply
+bool VocalizerListening();                        // any thread
+void VocalizerObserveSound(int emitter, const char* sample); // sound thread
+
+bool VocEditorWanted();
+void VocEditorOpen();
+bool VocEditorStalled(); // true once, when an opened editor never got to draw
+void VocEditorDraw(int width, int height);
