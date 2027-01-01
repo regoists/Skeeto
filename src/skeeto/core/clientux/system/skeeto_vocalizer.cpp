@@ -1,5 +1,6 @@
 #include "clientux/system/skeeto_vocalizer.h"
 #include "clientux/system/skeeto_vocalizer_data.h"
+#include "clientux/system/skeeto_vocalizer_files.h"
 #include "clientux/system/skeeto_netvars.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "bus/commands/skeeto_skcmd_register.h"
@@ -29,6 +30,7 @@ DWORD g_next = 0;
 voc::Profile g_profile;
 voc::Edits g_edits;
 bool g_loaded = false;
+bool g_editsUnreadable = false; // never save over edits that could not be read
 std::map<std::string, int> g_status;
 
 // The pending test. g_wanted is read by the sound thread under g_lock.
@@ -52,26 +54,6 @@ bool GameRead(const std::string& path, std::string& out) {
 		ok = !size || fs->Read(&out[0], (int)size, file) == (int)size;
 	}
 	fs->Close(file);
-	return ok;
-}
-
-bool DiskRead(const std::string& path, std::string& out) {
-	FILE* file = nullptr;
-	if (fopen_s(&file, path.c_str(), "rb") || !file) return false;
-	out.clear();
-	char chunk[4096];
-	for (size_t n; (n = fread(chunk, 1, sizeof(chunk), file)) > 0;) out.append(chunk, n);
-	fclose(file);
-	return true;
-}
-
-bool DiskWrite(const std::string& path, const std::string& text) {
-	for (size_t i = path.find_first_of("\\/", 3); i != std::string::npos; i = path.find_first_of("\\/", i + 1))
-		CreateDirectoryA(path.substr(0, i).c_str(), nullptr);
-	FILE* file = nullptr;
-	if (fopen_s(&file, path.c_str(), "wb") || !file) return false;
-	const bool ok = fwrite(text.data(), 1, text.size(), file) == text.size();
-	fclose(file);
 	return ok;
 }
 
@@ -147,17 +129,20 @@ voc::Edits& VocalizerEdits() {
 void VocalizerReload() {
 	voc::Load(g_profile, GameRead);
 	std::string text;
-	g_edits = DiskRead(Folder() + "\\edits.txt", text) ? voc::LoadEdits(text) : voc::Edits{};
+	const voc::DiskState state = voc::DiskRead(Folder() + "\\edits.txt", text);
+	g_edits = state == voc::DiskState::Ok ? voc::LoadEdits(text) : voc::Edits{};
+	g_editsUnreadable = state == voc::DiskState::Error;
+	if (g_editsUnreadable) ConEcho("Skeeto vocalizer: could not read edits.txt, edits will not be saved.");
 	g_loaded = true;
 }
 
-bool VocalizerSave() { return DiskWrite(Folder() + "\\edits.txt", voc::SaveEdits(g_edits)); }
+bool VocalizerSave() { return !g_editsUnreadable && voc::DiskWrite(Folder() + "\\edits.txt", voc::SaveEdits(g_edits)); }
 
 void VocalizerExport(std::string& report) {
 	std::vector<std::string> warnings;
 	int failed = 0;
 	for (auto& file : voc::Export(VocalizerProfile(), g_edits, warnings))
-		if (!DiskWrite(Folder() + "\\export\\" + file.first, file.second)) ++failed;
+		if (!voc::DiskWrite(Folder() + "\\export\\" + file.first, file.second)) ++failed;
 	for (auto& w : warnings) ConEcho(("Skeeto vocalizer: " + w).c_str());
 	report = failed ? "Export failed, check the folder is writable"
 		: "Exported to left4dead2/skeeto_vocalizer/export" + std::string(warnings.empty() ? "" : " (see console warnings)");
@@ -168,31 +153,20 @@ bool VocalizerStock(const std::string& concept_) {
 	return key == "smartlook" || StockConcepts().count(key) != 0; // smartlook is handled in code
 }
 
-namespace { const char kMarker[] = "// Written by Skeeto\n"; }
-
 std::string VocalizerApplyWheelsFile() {
+	if (VocalizerProfile().wheels.empty()) return "Not applied: no wheels are loaded";
 	std::vector<std::string> warnings;
-	const std::string text = kMarker + voc::Export(VocalizerProfile(), g_edits, warnings)["scripts/radialmenu.txt"];
-	const std::string path = std::string(g_gameL4d2Dir) + "\\scripts\\radialmenu.txt";
-	std::string old;
-	if (DiskRead(path, old) && old.rfind(kMarker, 0) != 0 && !DiskWrite(path + ".skeeto_backup", old))
-		return "Not applied: could not back up your radialmenu.txt";
-	if (!DiskWrite(path, text)) return "Not applied: could not write scripts/radialmenu.txt";
+	const std::string text = voc::Export(VocalizerProfile(), g_edits, warnings)["scripts/radialmenu.txt"];
+	if (const char* error = voc::WriteWheels(std::string(g_gameL4d2Dir) + "\\scripts\\radialmenu.txt", text)) return error;
 	EngClientCmdUnrestricted("cl_engine_reload_rosetta");
 	std::string live;
-	if (GameRead("scripts/radialmenu.txt", live) && live != text)
+	if (GameRead("scripts/radialmenu.txt", live) && live.find(text) == std::string::npos)
 		return "Written, but an addon's radialmenu.txt has priority over it";
 	return "Wheels applied";
 }
 
 std::string VocalizerUndoWheelsFile() {
-	const std::string path = std::string(g_gameL4d2Dir) + "\\scripts\\radialmenu.txt";
-	std::string text;
-	if (!DiskRead(path, text) || text.rfind(kMarker, 0) != 0) return "Nothing to undo";
-	if (DiskRead(path + ".skeeto_backup", text)) {
-		if (!DiskWrite(path, text)) return "Could not restore radialmenu.txt";
-		DeleteFileA((path + ".skeeto_backup").c_str());
-	} else if (!DeleteFileA(path.c_str())) return "Could not remove radialmenu.txt";
+	if (const char* error = voc::RestoreWheels(std::string(g_gameL4d2Dir) + "\\scripts\\radialmenu.txt")) return error;
 	EngClientCmdUnrestricted("cl_engine_reload_rosetta");
 	VocalizerReload();
 	return "Wheels restored";

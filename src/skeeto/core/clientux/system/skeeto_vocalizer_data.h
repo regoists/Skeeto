@@ -7,8 +7,10 @@
 #include <vector>
 
 namespace voc {
-struct Slot { std::string dir, command, text; };
-struct Wheel { std::string name; std::vector<Slot> slots; };
+// Keys Skeeto does not edit ("owner", "label", ...), written back on export.
+using Fields = std::vector<std::pair<std::string, std::string>>;
+struct Slot { std::string dir, command, text; Fields extra; };
+struct Wheel { std::string name; std::vector<Slot> slots; Fields extra; };
 struct Criterion { std::string key, value, definition; };
 struct Response { std::string name; std::vector<std::string> other, scenes; };
 struct Rule {
@@ -45,6 +47,8 @@ std::vector<const Rule*> RulesFor(const Profile&, const std::string& concept_, c
 std::string Blocker(const Profile&, const Rule&, const std::string& map);
 // Wheel name a command re-points a key to ("alias +x +mouse_menu Name"), else empty.
 std::string LinkedMenu(const std::string& command);
+// True if a relative path cannot leave the folder it is written under.
+bool SafeRelative(const std::string& path);
 std::vector<std::string> Scenes(const Profile&, const Rule&);
 struct Reply { std::string who, scene; };
 // The conversation that "then" starts after a line, one entry per possible speaker and step.

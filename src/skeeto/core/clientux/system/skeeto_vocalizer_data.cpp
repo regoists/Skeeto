@@ -51,17 +51,28 @@ void ParseRadial(const std::string& text, std::vector<Wheel>& wheels) {
 	std::vector<std::string> t;
 	std::istringstream in(text);
 	for (std::string line; std::getline(in, line);)
-		for (auto& token : Tokens(Code(line))) t.push_back(token);
+		for (auto& token : Tokens(Code(line)))
+			if (token.rfind("[$", 0) != 0 && token.rfind("[!$", 0) != 0) t.push_back(token); // platform conditions
 	int depth = 0;
 	for (size_t i = 0; i < t.size(); ++i) {
 		if (t[i] == "{") { ++depth; continue; }
 		if (t[i] == "}") { --depth; continue; }
-		if (depth == 1 && i + 1 < t.size() && t[i + 1] == "{") wheels.push_back({ t[i], {} });
-		else if (depth == 2 && !wheels.empty() && i + 1 < t.size() && t[i + 1] == "{") wheels.back().slots.push_back({ t[i], "", "" });
-		else if (depth == 3 && !wheels.empty() && !wheels.back().slots.empty() && i + 1 < t.size()) {
+		if (i + 1 >= t.size() || (wheels.empty() && depth != 1)) continue;
+		const bool block = t[i + 1] == "{", pair = !block && t[i + 1] != "}";
+		if (depth == 1 && block) wheels.push_back({ t[i], {}, {} });
+		else if (depth == 2 && block) wheels.back().slots.push_back({ t[i], "", "", {} });
+		else if (depth == 2 && pair) {
+			wheels.back().extra.push_back({ t[i], t[i + 1] });
+			++i;
+		} else if (depth == 3 && pair && !wheels.back().slots.empty()) {
 			Slot& s = wheels.back().slots.back();
-			if (Lower(t[i]) == "command") s.command = t[++i];
-			else if (Lower(t[i]) == "text") s.text = t[++i];
+			const std::string key = Lower(t[i]);
+			if (key == "command") s.command = t[++i];
+			else if (key == "text") s.text = t[++i];
+			else {
+				s.extra.push_back({ t[i], t[i + 1] });
+				++i;
+			}
 		}
 	}
 }
@@ -248,7 +259,7 @@ bool Load(Profile& p, const Reader& read) {
 		for (const char* dir : { "Center", "North", "NorthEast", "East", "SouthEast", "South", "SouthWest", "West", "NorthWest" }) {
 			bool present = false;
 			for (auto& s : w.slots) present = present || Lower(s.dir) == Lower(dir);
-			if (!present) w.slots.push_back({ dir, "", "" });
+			if (!present) w.slots.push_back({ dir, "", "", {} });
 		}
 	std::set<std::string> seen;
 	ParseTalker(p, read, "scripts/talker/terror_player.txt", seen, false);
@@ -316,6 +327,18 @@ std::string LinkedMenu(const std::string& command) {
 	return command.substr(start, command.find_first_of(" ;\"", start) - start);
 }
 
+bool SafeRelative(const std::string& path) {
+	if (path.find(':') != std::string::npos) return false;
+	for (size_t start = 0;;) {
+		const size_t end = path.find_first_of("/\\", start);
+		const std::string part = path.substr(start, end - start);
+		// Rejects "..", and the trailing dots and spaces Windows strips from names.
+		if (part.empty() || part.back() == '.' || part.back() == ' ') return false;
+		if (end == std::string::npos) return true;
+		start = end + 1;
+	}
+}
+
 std::vector<std::string> Scenes(const Profile& p, const Rule& r) {
 	std::vector<std::string> out;
 	for (auto& name : r.responses) {
@@ -376,8 +399,18 @@ std::map<std::string, std::string> Export(const Profile& source, const Edits& ed
 	std::string radial = "\"RadialMenu\"\n{\n";
 	for (auto& w : p.wheels) {
 		radial += "\t\"" + w.name + "\"\n\t{\n";
-		for (auto& s : w.slots)
-			if (!s.command.empty() || !s.text.empty()) radial += "\t\t\"" + s.dir + "\"\n\t\t{\n\t\t\t\"command\" \"" + s.command + "\"\n\t\t\t\"text\" \"" + s.text + "\"\n\t\t}\n";
+		auto field = [&radial](const char* indent, const std::string& key, const std::string& value) {
+			radial += indent + ("\"" + key + "\" \"" + value + "\"\n");
+		};
+		for (auto& f : w.extra) field("\t\t", f.first, f.second);
+		for (auto& s : w.slots) {
+			if (s.command.empty() && s.text.empty() && s.extra.empty()) continue;
+			radial += "\t\t\"" + s.dir + "\"\n\t\t{\n";
+			if (!s.command.empty() || s.extra.empty()) field("\t\t\t", "command", s.command);
+			if (!s.text.empty() || s.extra.empty()) field("\t\t\t", "text", s.text);
+			for (auto& f : s.extra) field("\t\t\t", f.first, f.second);
+			radial += "\t\t}\n";
+		}
 		radial += "\t}\n";
 	}
 	files["scripts/radialmenu.txt"] = radial + "}\n";
@@ -451,6 +484,12 @@ std::map<std::string, std::string> Export(const Profile& source, const Edits& ed
 	}
 	if (p.addonFiles.empty()) warnings.push_back("requires_dlc1.txt not found, export may drop stock DLC content");
 	files["scripts/talker/requires_dlc1.txt"] = hook + "#include \"talker/skeeto_overrides.txt\"\n";
+	// Include paths come from addon files, so keep every destination inside the export folder.
+	for (auto it = files.begin(); it != files.end();) {
+		if (SafeRelative(it->first)) { ++it; continue; }
+		warnings.push_back("skipped, path leaves the export folder: " + it->first);
+		it = files.erase(it);
+	}
 	return files;
 }
 }

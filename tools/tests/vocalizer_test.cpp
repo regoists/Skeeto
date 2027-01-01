@@ -1,0 +1,93 @@
+// Vocalizer data and disk fixtures. Runs in an empty scratch directory.
+#include "clientux/system/skeeto_vocalizer_data.h"
+#include "clientux/system/skeeto_vocalizer_files.h"
+#include <Windows.h>
+#include <cstdio>
+
+static int failures = 0;
+#define CHECK(x) do { if (!(x)) { std::printf("FAIL line %d: %s\n", __LINE__, #x); ++failures; } } while (0)
+
+static const char kRadial[] =
+	"\"RadialMenu\"\n{\n \"Orders,Survivor,Alive\"\n {\n  \"owner\" \"me\"\n  \"North\"\n  {\n"
+	"   \"command\" \"vocalize PlayerLook\" [$WIN32]\n   \"label\" \"My label\"\n   \"text\" \"Look\"\n   \"owner\" \"nick\"\n  }\n }\n}\n";
+
+static voc::Reader Files(std::map<std::string, std::string> files) {
+	return [files](const std::string& path, std::string& out) {
+		auto found = files.find(path);
+		if (found == files.end()) return false;
+		out = found->second;
+		return true;
+	};
+}
+
+static std::string Text(const std::string& path) {
+	std::string out;
+	CHECK(voc::DiskRead(path, out) == voc::DiskState::Ok);
+	return out;
+}
+
+static void SlotFields() {
+	voc::Profile profile;
+	voc::Load(profile, Files({ { "scripts/radialmenu.txt", kRadial } }));
+	voc::Edits edits;
+	edits.slots["Orders,Survivor,Alive|North"] = { "", "vocalize PlayerYes", "Yes", {} };
+	std::vector<std::string> warnings;
+	const std::string out = voc::Export(profile, edits, warnings)["scripts/radialmenu.txt"];
+	for (const char* kept : { "\"owner\" \"me\"", "\"owner\" \"nick\"", "\"label\" \"My label\"", "\"command\" \"vocalize PlayerYes\"" })
+		CHECK(out.find(kept) != std::string::npos);
+	voc::Profile again;
+	voc::Load(again, Files({ { "scripts/radialmenu.txt", out } }));
+	CHECK(again.wheels.size() == 1 && again.wheels[0].extra.size() == 1 && again.wheels[0].slots[0].extra.size() == 2);
+}
+
+static void ExportStaysInside() {
+	CHECK(voc::SafeRelative("scripts/talker/a.txt") && voc::SafeRelative("addoninfo.txt"));
+	for (const char* bad : { "", "/a", "\\a", "C:\\a", "a/../../b", "a\\..\\b", "a/.. /b", "a//b" })
+		CHECK(!voc::SafeRelative(bad));
+	voc::Profile profile;
+	voc::Load(profile, Files({
+		{ "scripts/talker/terror_player.txt", "#include \"talker/requires_dlc1.txt\"\n" },
+		{ "scripts/talker/requires_dlc1.txt", "#include \"../../../evil.txt\"\n" },
+		{ "scripts/../../../evil.txt", "\n" } }));
+	std::vector<std::string> warnings;
+	for (auto& file : voc::Export(profile, {}, warnings)) CHECK(voc::SafeRelative(file.first));
+	CHECK(!warnings.empty());
+}
+
+static void WheelFile() {
+	const std::string path = ".\\game\\scripts\\radialmenu.txt", backup = path + ".skeeto_backup";
+	std::string unused;
+	CHECK(voc::RestoreWheels(path) != nullptr); // nothing to undo
+	CHECK(voc::DiskWrite(path, "mine"));
+	CHECK(!voc::WriteWheels(path, "new"));
+	CHECK(Text(backup) == "mine");
+	CHECK(!voc::WriteWheels(path, "newer")); // our own file never replaces the backup
+	CHECK(Text(backup) == "mine");
+
+	// A file that cannot be read stops the operation instead of counting as missing.
+	for (const std::string& locked : { path, backup }) {
+		const HANDLE hold = CreateFileA(locked.c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+		CHECK(voc::DiskRead(locked, unused) == voc::DiskState::Error);
+		CHECK(voc::RestoreWheels(path) != nullptr);
+		if (locked == path) CHECK(voc::WriteWheels(path, "lost") != nullptr);
+		CloseHandle(hold);
+		CHECK(Text(backup) == "mine");
+	}
+	// A failed replacement keeps both the file and the backup.
+	SetFileAttributesA(path.c_str(), FILE_ATTRIBUTE_READONLY);
+	CHECK(voc::RestoreWheels(path) != nullptr);
+	CHECK(Text(backup) == "mine" && Text(path).find("newer") != std::string::npos);
+	SetFileAttributesA(path.c_str(), FILE_ATTRIBUTE_NORMAL);
+
+	CHECK(!voc::RestoreWheels(path));
+	CHECK(Text(path) == "mine");
+	CHECK(voc::DiskRead(backup, unused) == voc::DiskState::Missing);
+}
+
+int main() {
+	SlotFields();
+	ExportStaysInside();
+	WheelFile();
+	std::printf("%s vocalizer\n", failures ? "FAIL" : "PASS");
+	return failures != 0;
+}
