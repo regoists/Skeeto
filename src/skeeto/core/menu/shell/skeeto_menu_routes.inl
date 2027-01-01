@@ -134,7 +134,7 @@ SKEETO_MENU_ROUTE(kMenuPageOverlayReload, (kOverlayReloadEditItems), OverlayHudH
 	OverlayHudHubMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, onoff, col, cAdjust))
 SKEETO_MENU_ROUTE(kMenuPageOverlayFireGate, (kOverlayFireEditItems), OverlayHudHubMenuKey, OverlayHudHubMenuAdjust, MenuPageCountForItems(OverlayHudEditMenuItemCountForPage(page)), &MenuMovePx<MenuNudgeOverlayHud>, false, true,
 	OverlayHudHubMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, onoff, col, cAdjust))
-SKEETO_MENU_ROUTE(kMenuPageLocalListen, (kLocalListenMenuItems, kLocalListenExtraMenuItems, kLocalAssistMenuItems), LocalListenHubMenuKey, MenuIgnoreInput, kLocalAssistSub + 1, nullptr, false, false,
+SKEETO_MENU_ROUTE(kMenuPageLocalListen, (kLocalListenMenuItems), LocalListenHubMenuKey, MenuIgnoreInput, MenuRowPages(kLocalListenMenuItems), nullptr, false, false,
 	LocalListenHubMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col))
 SKEETO_MENU_ROUTE(kMenuPageLocalBug, (kLocalBugMenuItems), LocalListenHubMenuKey, MenuIgnoreInput, MenuRowPages(kLocalBugMenuItems), nullptr, false, false,
 	LocalListenHubMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col))

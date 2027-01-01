@@ -117,7 +117,7 @@ assert initializer_count(setup_items) == 7
 assert_shared_menu_lookup('skeeto_ui_main_menu', 'kMainUiSetupItems[i]', 'MenuRowAt(kMainUiSetupItems, g_menuSub, digit)')
 
 assert initializer_count(combat_items) == 15 and "TongueDodge" not in combat_items
-assert array_rows(source("skeeto_local_listen_menu.h"), "kLocalAssistMenuItems") == [
+assert array_rows(source("skeeto_local_listen_menu.h"), "kLocalListenMenuItems")[17:] == [
     ["LocalListenMenuAction::OpenMacros", "kMenuPageMacros"],
     ["LocalListenMenuAction::ToggleTongueDodge"],
 ]
@@ -533,19 +533,25 @@ assert re.findall(r"LocalListenMenuAction::(\w+)", local_listen_items) == [
     "CycleTick", "CycleNextbotRate", "ToggleAllowZeroLerp", "CycleLerp",
     "ToggleSoloIdle", "ToggleNoIdleDelay", "CycleAirAcceleration",
     "OpenCharacterSettings", "OpenDebugCvars",
+    "OpenBugTool", "OpenListenDirector", "ToggleNoFall", "ToggleNoDamageSlow",
+    "ToggleMeleeScriptTiming", "TogglePausable", "OpenSlots", "ToggleBlockSmoker", "OpenMacros",
+    "ToggleTongueDodge",
 ]
+assert ROUTES["kMenuPageLocalListen"].pages == "MenuRowPages(kLocalListenMenuItems)"
+assert "MenuNavigate(kMenuPageLocalListen, 1)" in source("skeeto_macro_menu.h")
 listen_key_fn = function_body(source("skeeto_local_listen_menu.cpp"), "bool LocalListenHubMenuKey(int digit) {")
 listen_key_start = listen_key_fn.index("if (g_menuPage == kMenuPageLocalListen)")
 listen_key_end = listen_key_fn.index("if (g_menuPage == kMenuPage", listen_key_start + 1)
 listen_key = listen_key_fn[listen_key_start:listen_key_end]
-assert listen_key.index("if (digit == 0)") < listen_key.index("LocalListenMenuItemAt(g_menuSub, digit)") < listen_key.index("if (!ListenDetectHost())") < listen_key.index("switch (item->action)")
+listen_lookup = "MenuRowAt(kLocalListenMenuItems, g_menuSub, digit)"
+assert listen_key.index("if (digit == 0)") < listen_key.index(listen_lookup) < listen_key.index("if (!ListenDetectHost())") < listen_key.index("switch (item->action)")
 for action in re.findall(r"LocalListenMenuAction::(\w+)", local_listen_items):
     assert f"case LocalListenMenuAction::{action}:" in listen_key
 listen_paint_start = listen_header.index("if (g_menuPage == kMenuPageLocalListen)")
 listen_paint_end = listen_header.index("else if (g_menuPage ==", listen_paint_start + 1)
 listen_paint = listen_header[listen_paint_start:listen_paint_end]
 # Item loop must finish before the multi-page footer; do not pin absolute indent.
-_item_guard = listen_paint.rfind("LocalListenMenuItemAt(g_menuSub, digit)")
+_item_guard = listen_paint.rfind(listen_lookup)
 assert _item_guard >= 0
 assert "pageNav(subN)" in listen_paint[_item_guard:], (
 	"local listen item guard must close before page footer handling"

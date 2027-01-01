@@ -75,7 +75,7 @@ bool LocalListenHubMenuKey(int digit) {
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
-		const LocalListenMenuItem* item = LocalListenMenuItemAt(g_menuSub, digit);
+		const auto* item = MenuRowAt(kLocalListenMenuItems, g_menuSub, digit);
 		if (!item) return true;
 		if (!ListenDetectHost()) {
 			Log("menu: local options locked (not listen host)");

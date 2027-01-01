@@ -138,7 +138,7 @@ class DiscoveryCatalog(unittest.TestCase):
             "SiPresenceToggleCommon": {(50, 0, 3)},
             "PluginPlatformEntry": {(134, 0, 0)},
             "MacroEntry": {(215, 0, 0)},
-            "TongueDodgeRow": {(8, 2, 2)},
+            "TongueDodgeRow": {(8, 2, 1)},
             "MacroMaster": {(215, 0, 1)},
             "MacroEditor": {(215, 0, 2)},
             "MacroStop": {(215, 0, 3)},

@@ -16,7 +16,7 @@ inline constexpr MacroMenuItem kMacroMenuItems[] = {
 };
 
 inline void MacroMenuKey(int digit) {
-    if (!digit) { MenuNavigate(kMenuPageLocalListen, 2); return; }
+    if (!digit) { MenuNavigate(kMenuPageLocalListen, 1); return; }
     const auto* item = MenuRowAt(kMacroMenuItems, g_menuSub, digit);
     if (!item || !skmacro::Available()) return;
     switch (item->action) {

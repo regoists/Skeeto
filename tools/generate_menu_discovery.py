@@ -544,11 +544,6 @@ def build(*, table_targets=None):
                     else:
                         rest=content-7
                         sub,row=1+rest//9,rest%9+1
-                # Extra listen rows continue after the first full page of main items.
-                if table == 'kLocalListenExtraMenuItems':
-                    content=len(array_rows(source,'kLocalListenMenuItems'))+index
-                    sub,row=divmod(content,9);row += 1
-                if table == 'kLocalAssistMenuItems': sub = 2
                 if table_targets is not None and not is_diagnostic_label(ident):
                     destination = (target, 0, 0) if target >= 0 else (page, sub, row)
                     table_targets.setdefault(table, []).append((ident, *destination))

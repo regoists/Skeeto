@@ -132,8 +132,6 @@ inline constexpr LocalListenMenuItem kLocalListenMenuItems[] = {
 	{LocalListenMenuAction::CycleAirAcceleration},
 	{LocalListenMenuAction::OpenCharacterSettings},
 	{LocalListenMenuAction::OpenDebugCvars},
-};
-inline constexpr LocalListenMenuItem kLocalListenExtraMenuItems[] = {
 	{LocalListenMenuAction::OpenBugTool},
 	{LocalListenMenuAction::OpenListenDirector},
 	{LocalListenMenuAction::ToggleNoFall},
@@ -142,20 +140,9 @@ inline constexpr LocalListenMenuItem kLocalListenExtraMenuItems[] = {
 	{LocalListenMenuAction::TogglePausable},
 	{LocalListenMenuAction::OpenSlots, kMenuPageLocalSlots},
 	{LocalListenMenuAction::ToggleBlockSmoker},
-};
-inline constexpr LocalListenMenuItem kLocalAssistMenuItems[] = {
 	{LocalListenMenuAction::OpenMacros, kMenuPageMacros},
 	{LocalListenMenuAction::ToggleTongueDodge},
 };
-inline constexpr int kLocalAssistSub = 2;
-inline const LocalListenMenuItem* LocalListenMenuItemAt(int subpage, int digit) {
-	switch (subpage) {
-	case 0: return MenuRowAt(kLocalListenMenuItems, 0, digit);
-	case 1: return MenuRowAt(kLocalListenExtraMenuItems, 0, digit);
-	case kLocalAssistSub: return MenuRowAt(kLocalAssistMenuItems, 0, digit);
-	default: return nullptr;
-	}
-}
 enum class LocalSlotsMenuAction : unsigned char { Toggle, CycleCapacity };
 struct LocalSlotsMenuItem { UiId labelId; const wchar_t* label; LocalSlotsMenuAction action; };
 inline constexpr LocalSlotsMenuItem kLocalSlotsMenuItems[] = {
@@ -202,7 +189,7 @@ swprintf_s(buf, 192, UiText(UiId::Text_26917579, L"本地服体验优化 (%d/%d)
 line(10, cTitle, buf);
 rule();
 line(48, lockCol, host ? UiText(UiId::Text_5454e9d0, L"状态 【本地听服主机 - 可改】") : UiText(UiId::Text_97e432ea, L"状态 【未在本地主机 - 已锁定】"));
-if (g_menuSub == 0 || g_menuSub == kLocalAssistSub)
+if (g_menuSub == 0 || g_menuSub == subN - 1)
 	line(68, cHint, UiText(UiId::Text_1b3af06b, L"自己开的本地服可用（含大厅本地联机）。进别人的服会锁定。"));
 else
 	line(68, cHint, UiText(UiId::Text_1841999f, L"本地听服调试功能；专服无效。"));
@@ -211,7 +198,7 @@ int y = 88;
 const int lh = MenuDesignLineH();
 {
 	for (int digit = 1; digit <= kMenuItemsPerPage; ++digit) {
-		const LocalListenMenuItem* item = LocalListenMenuItemAt(g_menuSub, digit);
+		const auto* item = MenuRowAt(kLocalListenMenuItems, g_menuSub, digit);
 		if (!item) break;
 		switch (item->action) {
 		case LocalListenMenuAction::CycleTick: {
@@ -342,7 +329,7 @@ const int lh = MenuDesignLineH();
 			break;
 		case LocalListenMenuAction::ToggleMeleeScriptTiming:
 			swprintf_s(buf, 192, UiText(UiId::LocalMeleeScriptTiming,
-				L"[4] 近战攻速与动画长度解耦 %s"), onoff(g_optLocalMeleeScriptTiming));
+				L"[5] 近战攻速与动画长度解耦 %s"), onoff(g_optLocalMeleeScriptTiming));
 			MenuRenumberItem(buf, _countof(buf), digit);
 			line(y, host ? col(g_optLocalMeleeScriptTiming) : cMuted, buf); y += lh;
 			y = SurfWrapDesign(y, host ? cHint : cMuted, UiText(UiId::LocalMeleeScriptTimingHint,
@@ -351,7 +338,7 @@ const int lh = MenuDesignLineH();
 			break;
 		case LocalListenMenuAction::TogglePausable:
 			swprintf_s(buf, 192, UiText(UiId::LocalPausable,
-				L"[5] 允许本地服无条件暂停游戏 %s"), onoff(g_optLocalPausable));
+				L"[6] 允许本地服无条件暂停游戏 %s"), onoff(g_optLocalPausable));
 			MenuRenumberItem(buf, _countof(buf), digit);
 			line(y, host ? col(g_optLocalPausable) : cMuted, buf); y += lh;
 			y = SurfWrapDesign(y, host ? cHint : cMuted, UiText(UiId::LocalPausableHint,
@@ -360,19 +347,19 @@ const int lh = MenuDesignLineH();
 			break;
 		case LocalListenMenuAction::ToggleBlockSmoker:
 			swprintf_s(buf, _countof(buf), UiText(UiId::LocalBlockSmoker,
-				L"[7] 删除 Smoker %s"), onoff(g_optLocalBlockSmoker));
+				L"[8] 删除 Smoker %s"), onoff(g_optLocalBlockSmoker));
 			MenuRenumberItem(buf, _countof(buf), digit);
 			line(y, host ? col(g_optLocalBlockSmoker) : cMuted, buf); y += lh;
 			y = SurfWrapDesign(y, host ? cHint : cMuted, UiText(UiId::LocalBlockSmokerHint,
 				L"仅本地战役、写实、生存模式；下次载图生效。不影响对抗。"), MenuHintGap());
 			break;
 		case LocalListenMenuAction::OpenMacros:
-			wcscpy_s(buf, UiText(UiId::MacroEntry, L"[1] 智能按键宏 【进入设置】"));
+			wcscpy_s(buf, UiText(UiId::MacroEntry, L"[9] 智能按键宏 【进入设置】"));
 			MenuRenumberItem(buf, _countof(buf), digit);
 			line(y, host ? cText : cMuted, buf); y += lh;
 			break;
 		case LocalListenMenuAction::ToggleTongueDodge:
-			swprintf_s(buf, UiText(UiId::TongueDodgeRow, L"[2] 自动躲舌 %s"), onoff(TongueDodgeEnabled()));
+			swprintf_s(buf, UiText(UiId::TongueDodgeRow, L"[1] 自动躲舌 %s"), onoff(TongueDodgeEnabled()));
 			MenuRenumberItem(buf, _countof(buf), digit);
 			line(y, host ? col(TongueDodgeEnabled()) : cMuted, buf); y += lh;
 			y = SurfWrapDesign(y, cHint, UiText(UiId::TongueDodgeHint,
@@ -380,7 +367,7 @@ const int lh = MenuDesignLineH();
 			break;
 		case LocalListenMenuAction::OpenSlots:
 			wcsncpy_s(buf, _countof(buf), UiText(UiId::LocalSlotsEntry,
-				L"[6] 玩家槽位数量 【进入设置】"), _TRUNCATE);
+				L"[7] 玩家槽位数量 【进入设置】"), _TRUNCATE);
 			MenuRenumberItem(buf, _countof(buf), digit);
 			line(y, host ? cText : cMuted, buf); y += lh;
 			break;
