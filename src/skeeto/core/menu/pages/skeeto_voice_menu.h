@@ -1,9 +1,10 @@
 #pragma once
 
-enum class VoiceHudMenuAction : unsigned char { Toggle, AdjustScale, ResetPosition };
-struct VoiceHudMenuItem { VoiceHudMenuAction action; };
+#include "hud/satellite/skeeto_voice_hud.h"
+
+struct VoiceHudMenuItem { VoiceHudEdit action; };
 inline constexpr VoiceHudMenuItem kVoiceHudMenuItems[] = {
-	{VoiceHudMenuAction::Toggle}, {VoiceHudMenuAction::AdjustScale}, {VoiceHudMenuAction::ResetPosition},
+	{VoiceHudEdit::Toggle}, {VoiceHudEdit::AdjustScale}, {VoiceHudEdit::ResetPosition},
 };
 
 enum class BwSelfHudMenuAction : unsigned char { Toggle, AdjustScale, ResetPosition, ToggleStyle };

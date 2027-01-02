@@ -1,23 +1,17 @@
 #pragma once
-// Voice HUD — true TU API (defs in skeeto_voice_hud.cpp).
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif
-#include <Windows.h>
-#include <cstdint>
 
-// Paint-only snapshot. The local talk indicator is separate from remote slots.
-struct VoiceSpeakers {
-	uint32_t remote;
-	bool local;
+struct VoiceHudSettings {
+	bool enabled = false;
+	bool absolute = false;
+	int align = 4;
+	int x = 0, y = 0;
+	int font = 16, scale = 100;
 };
-VoiceSpeakers VoiceHudSpeakers();
 
+extern const VoiceHudSettings& g_voiceHud;
+enum class VoiceHudEdit : unsigned char { Toggle, AdjustScale, AdjustFont, ResetPosition };
+void VoiceHudApplyEdit(VoiceHudEdit edit, int direction);
 void ClampVoiceHud();
 void VoiceHudPaint();
 void VoiceHudClear();
 void VoiceHudNudgeScreen(int dx, int dy);
-void VoiceHudInvalidateFont();
-void VoiceHudResetPos();
-
-void VoiceHudResetForSettingsLoad();

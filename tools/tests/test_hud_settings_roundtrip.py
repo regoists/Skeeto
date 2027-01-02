@@ -40,7 +40,6 @@ static std::string Read(const char* path) {
 
 static void Load(const char* path) {
     SkeetoSettingsResetAll();
-    VoiceHudResetForSettingsLoad();
     TankNoticeResetSettings();
     HudHideSettingsLoadBegin();
     CapHudSettingsLoadBegin();
@@ -137,8 +136,8 @@ static void CheckValues() {
     assert(g_bossPresence.tank && !g_bossPresence.witch && g_bossPresence.y == 220);
     assert(!g_siPresenceHud.total && !g_siPresenceHud.smoker && !g_siPresenceHud.common && g_siPresenceHud.align == 5);
     assert(g_siPresenceHud.x == -400 && g_siPresenceHud.y == 86);
-    assert(!g_optVoiceHud && g_voiceHudAbs && g_voiceHudOffX == 7680);
-    assert(g_voiceHudOffY == 0 && g_voiceHudFont == 10 && g_voiceHudScale == 200);
+    assert(!g_voiceHud.enabled && g_voiceHud.absolute && g_voiceHud.x == 7680);
+    assert(g_voiceHud.y == 0 && g_voiceHud.font == 10 && g_voiceHud.scale == 200);
     assert(!strcmp(g_parrySoundSelected, "skeeto/parry/wood hit.wav"));
     assert(g_optTankSpawnNotice && g_optHordeNotice);
     assert(g_tankNoticeHudAlign == 5 && g_tankNoticeHudOffY == 87);
@@ -324,13 +323,30 @@ int main() {
     assert(!TankRockPathEnabled());
     assert(HudPositionStep(false) == 1);
     assert(!g_bossPresence.tank && !g_bossPresence.witch && g_bossPresence.y == 182);
-    assert(!g_memoryHud.enabled && !g_siPresenceHud.total && !g_siPresenceHud.smoker && !g_siPresenceHud.common && !g_optVoiceHud);
-    assert(g_memoryHud.x == 24 && g_siPresenceHud.y == 86 && g_voiceHudFont == 16);
+    assert(!g_memoryHud.enabled && !g_siPresenceHud.total && !g_siPresenceHud.smoker && !g_siPresenceHud.common && !g_voiceHud.enabled);
+    assert(g_memoryHud.x == 24 && g_siPresenceHud.y == 86 && g_voiceHud.font == 16);
     // No-file startup returns after reset without running any load finalizers.
     SkeetoSettingsLoadLine("memory_hud_font=72");
     ClampMemoryHud();
     assert(g_memoryHud.font == 72);
+    SkeetoSettingsLoadLine("voice_hud_abs=1");
+    SkeetoSettingsLoadLine("voice_hud_align=1");
+    SkeetoSettingsLoadLine("voice_hud_offset_x=192");
+    SkeetoSettingsLoadLine("voice_hud_offset_y=385");
+    ClampVoiceHud();
+    assert(g_voiceHud.absolute && g_voiceHud.align == 1 && g_voiceHud.x == 192 && g_voiceHud.y == 385);
+    const int clears = voiceClears;
+    VoiceHudApplyEdit(VoiceHudEdit::Toggle, 0);
+    VoiceHudApplyEdit(VoiceHudEdit::AdjustScale, 1);
+    VoiceHudApplyEdit(VoiceHudEdit::AdjustFont, -1);
+    VoiceHudApplyEdit(VoiceHudEdit::ResetPosition, 0);
+    assert(!g_voiceHud.absolute && g_voiceHud.align == 4 && g_voiceHud.x == 0 && g_voiceHud.y == 0);
+    assert(g_voiceHud.enabled && g_voiceHud.font == 14 && g_voiceHud.scale == 105 && voiceClears == clears);
+    VoiceHudApplyEdit(VoiceHudEdit::Toggle, 0);
+    assert(!g_voiceHud.enabled && voiceClears == clears + 1);
+    VoiceHudApplyEdit(VoiceHudEdit::Toggle, 0);
     SkeetoSettingsResetAll();
+    assert(!g_voiceHud.enabled && g_voiceHud.font == 16 && g_voiceHud.scale == 100 && voiceClears == clears + 2);
     assert(g_memoryHud.font == 18 && g_memoryHud.scale == 100);
     assert(!PresenceHudEnabled() && g_siPresenceHud.font == 18 && g_bossPresence.font == 18);
     SkeetoSettingsLoadLine("si_presence_hud_boss_tank=1");
@@ -495,7 +511,7 @@ def main():
     tank = locate("skeeto_tank_notice_hud.cpp").read_text(encoding="utf-8")
     voice = locate("skeeto_voice_hud.cpp").read_text(encoding="utf-8-sig")
     script = locate("skeeto_script_extras.cpp").read_text(encoding="utf-8-sig")
-    voice_settings = voice[voice.index("void VoiceHudResetPos()"):]
+    voice_settings = voice[voice.index("static VoiceHudSettings voiceHud"):voice.index("static SurfOwnedHudFont voiceHudFontSlot")]
     tank_defs = re.findall(
         r"^static (?:bool|int) g_(?:optTankSpawnNotice|optHordeNotice|tankNoticeHud\w+|tankNoticeHadLayoutFont) = [^\n]+",
         tank, re.M)
@@ -504,7 +520,6 @@ def main():
     tank_settings = "\n".join(block(tank, rf"^(?:void|bool) {name}\([^\n]*\) \{{")
                                for name in tank_functions)
     tank_settings += "\n" + tank[tank.index("static const SkeetoSettingsField kTankNoticeHudFields[]"):]
-    voice_defs = re.findall(r"^(?:bool|int) g_\w+ = [^\n]+", voice, re.M)
     script_settings = script[script.index("static void ParrySoundSave("):]
     script_parry_defs = re.findall(
         r"^static (?:char|bool) g_parrySound(?:Selected|Scanned)\b[^\n]+", script, re.M)
@@ -550,8 +565,9 @@ def main():
         block(presence, r"^void BossPresenceHudApplyEdit\("),
         'bool SurfGetScreenSize(int*, int*) { assert(false); return false; }',
         "static StockHudOptions g_stockHud{};", stock_settings,
-        "\n".join(voice_defs), "static void VoiceHudClear() {}",
-        block(voice, r"^void ClampVoiceHud\("), voice_settings,
+        '#include "hud/satellite/skeeto_voice_hud.h"', voice_settings,
+        'static int voiceClears; void VoiceHudClear() { ++voiceClears; }',
+        block(voice, r"^void VoiceHudApplyEdit\("),
         '#include "clientux/system/skeeto_audio_modes.h"', 'void GunFeelStart() { assert(false); }', 'void GunFeelStop() { assert(false); }',
         script_defs, script_parry_state, "static DWORD g_tankNoticeFlashUntil, g_tankNoticeFlashT0, g_hordeNoticeFlashUntil, g_hordeNoticeFlashT0;",
         "\n".join(tank_defs), tank_settings, script_settings, body,

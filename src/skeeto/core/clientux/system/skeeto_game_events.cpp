@@ -65,7 +65,6 @@
 #include "tab/skeeto_tab_board_state.h"
 #include "clientux/combat/skeeto_client_dmg_num.h"
 #include "settings/skeeto_clientux_settings.h"
-#include "hud/satellite/skeeto_voice_hud_externs.h"
 #include "hud/team/skeeto_mate_alert_externs.h"
 #include "hud/world/skeeto_director_phase_hud.h"
 #include "clientux/system/skeeto_idle_flashlight.h"
