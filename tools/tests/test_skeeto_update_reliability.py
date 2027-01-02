@@ -405,7 +405,8 @@ bool g_optWorkshopUpdate=true;
 char g_workshopId[24]="3787239937";
 HMODULE g_self=nullptr;
 std::atomic_bool g_run{true};
-void Log(const char* fmt,...){va_list args;va_start(args,fmt);vprintf(fmt,args);puts("");va_end(args);}
+static unsigned missingReports=0;
+void Log(const char* fmt,...){if(strstr(fmt,"not found yet"))++missingReports;va_list args;va_start(args,fmt);vprintf(fmt,args);puts("");va_end(args);}
 void SkeetoGameRoot(char* out,size_t n){strcpy_s(out,n,testRoot);}
 #include "platform/skeeto_workshop.cpp"
 // skeeto_workshop.cpp now resolves UiText() from skeeto_ui_text.h. The shared
@@ -420,6 +421,26 @@ int main(int argc,char**argv){
  failOneLaunch=!strcmp(mode,"launch-retry") || slowLaunch;
  missingTar=!strcmp(mode,"no-tar");
  declineUpdate=!strcmp(mode,"declined-update");
+ if(!strcmp(mode,"missing-vpk")){
+  g_optWorkshopUpdate=false;
+  SkeetoWorkshopUpdatePump();
+  if(g_wsUpdateThread || g_wsUpdateEnabled.load())return 119;
+  g_optWorkshopUpdate=true;
+  g_wsUpdateEnabled=true;
+  for(int i=0;i<301;++i)Pump();
+  printf("missing VPK observations=301 reports=%u\n",missingReports);
+  if(missingReports!=1)return 115;
+  char path[MAX_PATH]{}, moved[MAX_PATH]{};
+  sprintf_s(path,"%s\\left4dead2\\addons\\workshop\\3787239937.vpk",testRoot);
+  sprintf_s(moved,"%s\\moved.vpk",testRoot);
+  FILE* f=nullptr;
+  if(fopen_s(&f,path,"wb"))return 116;
+  fputs("incomplete",f);fclose(f);
+  Pump();Pump();
+  if(!MoveFileA(path,moved))return 117;
+  Pump();Pump();
+  return missingReports==2 && !processStarts && !dialogs ? 0 : 118;
+ }
  if(!strcmp(mode,"host-nonblocking")){
   acceptedEvent=CreateEventW(nullptr,TRUE,FALSE,nullptr);
   SkeetoWorkshopUpdatePump();
@@ -507,7 +528,13 @@ int main(int argc,char**argv){
     # Keep this synthetic PE genuinely small rather than measuring incidental CRT size.
     compile_cpp([native / 'tiny_core.cpp'], native / 'tiny_core.dll',
                 flags=('/LD', '/MT', '/O1'), link_flags=('/NOENTRY', '/NODEFAULTLIB'))
-    for mode in modes or ('idle','current-version','one-preparation','missing-changelog','declined-update','helper-retry','damaged-stage','manual-retry','launch-retry','slow-launch-retry','download-retry','ack-failure','no-tar','small-package','host-nonblocking','current-core-recovery','same-version-ready','pending-silent','apply-failed-start','apply-failed-budget'):
+    for mode in modes or ('missing-vpk','idle','current-version','one-preparation','missing-changelog','declined-update','helper-retry','damaged-stage','manual-retry','launch-retry','slow-launch-retry','download-retry','ack-failure','no-tar','small-package','host-nonblocking','current-core-recovery','same-version-ready','pending-silent','apply-failed-start','apply-failed-budget'):
+        if mode=='missing-vpk':
+            root=SCRATCH/mode
+            (root/'left4dead2/addons/workshop').mkdir(parents=True)
+            subprocess.run([native/'worker.exe',root,mode],check=True,timeout=15)
+            passed('missing-vpk')
+            continue
         root=fixture('worker-'+mode+("'s" if mode=='no-tar' else ''))
         if mode in ('current-core-recovery','same-version-ready','current-version'):
             stamp_dll_semver(root/'skeeto.dll', '2.0.2')

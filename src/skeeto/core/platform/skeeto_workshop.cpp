@@ -680,7 +680,7 @@ enum SkeetoWsAttempt {
 	kWsDisabled = 2,
 	kWsDeclined = 3,
 	kWsManual = 5,
-	kWsWatching = 4, // installed version is current; wait for VPK metadata to change
+	kWsWatching = 4, // wait for VPK appearance or metadata change
 };
 
 static bool g_wsSessionSettled = false;
@@ -821,6 +821,7 @@ static SkeetoWsAttempt SkeetoWorkshopUpdateAttempt(SkeetoWsZipWatch* zipWatch) {
 	snprintf(fileName, sizeof(fileName), "%s.vpk", g_workshopId);
 	snprintf(zipPath, sizeof(zipPath), "%s\\%s", workshopDir, fileName);
 	if (GetFileAttributesA(zipPath) == INVALID_FILE_ATTRIBUTES) {
+		const DWORD error = GetLastError();
 		if (zipWatch) {
 			zipWatch->lastSize = 0;
 			zipWatch->lastWriteLow = 0;
@@ -829,6 +830,10 @@ static SkeetoWsAttempt SkeetoWorkshopUpdateAttempt(SkeetoWsZipWatch* zipWatch) {
 		}
 		Log("workshop: %s not found yet (subscribe https://steamcommunity.com/sharedfiles/filedetails/?id=%s)",
 			fileName, g_workshopId);
+		// The worker already notices a late download and pending recovery.
+		// Retry access errors, but do not repeat setup for an absent file.
+		if (!recoveryPending && (error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND))
+			return kWsWatching;
 		return kWsRetry;
 	}
 	if (!zipWatch || !SkeetoWorkshopZipReady(zipPath, zipWatch))
