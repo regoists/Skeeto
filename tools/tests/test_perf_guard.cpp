@@ -119,6 +119,29 @@ static void Presets() {
     assert(writes==25 && vars==9); // One restoration after a settings reset.
 }
 
+static void Limits() {
+    const int cache=Digit(kCrashGuardMenuItems, CrashGuardMenuAction::CycleCacheLimit);
+    const int index=Digit(kCrashGuardMenuItems, CrashGuardMenuAction::CycleIndexBuffer);
+    g_menuPage=kMenuPageCrashGuard;
+    saved=plays=deferred=0;
+    assert(CrashGuardHubMenuKey(cache));
+    for (int mb : {512,1024,2048,0})
+        assert(CrashGuardHubMenuAdjust(1) && g_crashGuard.cacheMb==mb);
+    assert(CrashGuardHubMenuKey(index));
+    for (int count : {131072,65535,32768,0})
+        assert(CrashGuardHubMenuAdjust(-1) && g_crashGuard.indexCount==count);
+    assert(!saved && plays==8 && deferred==8);
+    deferred=0;
+    SkeetoSettingsLoadLine("crashguard_datacache_mb=2048");
+    SkeetoSettingsLoadLine("crashguard_index_buffer_size=65535");
+    SkeetoSettingsLoadLine("crashguard_clear_decals_interval=120");
+    assert(g_crashGuard.cacheMb==2048 && g_crashGuard.indexCount==65535 && g_crashGuard.clearDecalsInterval==120);
+    SkeetoSettingsLoadLine("crashguard_datacache_mb=-1");
+    SkeetoSettingsLoadLine("crashguard_index_buffer_size=99999");
+    SkeetoSettingsLoadLine("crashguard_clear_decals_interval=15");
+    assert(!g_crashGuard.cacheMb && !g_crashGuard.indexCount && g_crashGuard.clearDecalsInterval==60);
+}
+
 static void Decals() {
     const int toggle=Digit(kClearDecalsMenuItems, ClearDecalsMenuAction::ToggleEnabled);
     const int interval=Digit(kClearDecalsMenuItems, ClearDecalsMenuAction::CycleInterval);
@@ -137,14 +160,14 @@ static void Decals() {
     now+=59999; CrashGuardClearDecalsPump(); assert(clears==1);
     ++now; CrashGuardClearDecalsPump(); assert(clears==2 && logs==1);
     assert(CrashGuardHubMenuKey(interval) && choice==interval && saved==1);
-    assert(CrashGuardHubMenuAdjust(-1) && g_optCrashGuardClearDecalsInterval==30 && saved==2);
+    assert(CrashGuardHubMenuAdjust(-1) && g_crashGuard.clearDecalsInterval==30 && saved==2);
     now+=30000; CrashGuardClearDecalsPump(); assert(clears==3 && logs==2);
     assert(CrashGuardHubMenuKey(toggle) && CrashGuardHubMenuKey(toggle));
     CrashGuardClearDecalsPump(); assert(clears==4 && logs==2);
     assert(CrashGuardHubMenuKey(toggle) && CrashGuardHubMenuKey(toggle) && CrashGuardHubMenuKey(toggle));
     CrashGuardClearDecalsPump(); assert(clears==4);
     SkeetoSettingsResetAll();
-    assert(!g_optCrashGuardAutoClearDecals && g_optCrashGuardClearDecalsInterval==60);
+    assert(!g_crashGuard.autoClearDecals && g_crashGuard.clearDecalsInterval==60);
     SkeetoSettingsLoadLine("crashguard_auto_clear_decals=1");
     now=0xffffff00u; CrashGuardClearDecalsPump(); assert(clears==5 && logs==3);
     now+=59999; CrashGuardClearDecalsPump(); assert(clears==5);
@@ -194,6 +217,7 @@ static void Reports() {
 
 int main() {
     Presets();
+    Limits();
     Decals();
     Datacache();
     Reports();

@@ -65,17 +65,14 @@ bool CrashGuardHubMenuKey(int digit) {
 		if (!item) return true;
 		switch (item->action) {
 		case ClearDecalsMenuAction::ToggleEnabled:
-			g_optCrashGuardAutoClearDecals = !g_optCrashGuardAutoClearDecals;
-			if (g_optCrashGuardAutoClearDecals) CrashGuardResetDecalSchedule();
-			break;
+			CrashGuardToggleDecalCleanup();
+			EngClientCmd("play buttons/button14");
+			return true;
 		case ClearDecalsMenuAction::CycleInterval:
 			return MenuSelectChoice(digit);
 		default:
 			return true;
 		}
-		SaveSettings();
-		EngClientCmd("play buttons/button14");
-		return true;
 	}
 	if (g_menuPage == kMenuPageCacheOffload) {
 		if (digit == 0) {
@@ -127,24 +124,14 @@ bool CrashGuardHubMenuAdjust(int dir) {
 		const auto* item = CrashGuardMenuItemAt(g_menuSub, digit);
 		if (!item || (item->action != CrashGuardMenuAction::CycleCacheLimit
 			&& item->action != CrashGuardMenuAction::CycleIndexBuffer)) return false;
-		const int cacheChoices[] = {0, 512, 1024, 2048};
-		const int indexChoices[] = {0, 32768, 65535, 131072};
-		const bool cacheChoice = item->action == CrashGuardMenuAction::CycleCacheLimit;
-		int& selected = cacheChoice ? g_optCrashGuardCacheMb : g_optCrashGuardIndexCount;
-		const int* choices = cacheChoice ? cacheChoices : indexChoices;
-		int current = 0;
-		for (int i = 0; i < 4; ++i)
-			if (choices[i] == selected) current = i;
-		selected = choices[(current + dir + 4) % 4];
-		RequestDeferredSettingsSave(GetTickCount() + 400u);
+		CrashGuardCycleLimit(item->action == CrashGuardMenuAction::CycleCacheLimit
+			? CrashGuardLimit::Datacache : CrashGuardLimit::IndexBuffer, dir);
 		EngClientCmd("play buttons/button14");
 		return true;
 	}
 	const auto* item = ClearDecalsMenuItemAt(g_menuSub, digit);
 	if (g_menuPage != kMenuPageClearDecals || !item || item->action != ClearDecalsMenuAction::CycleInterval) return false;
-	static constexpr int intervals[] = {30, 60, 90, 120};
-	g_optCrashGuardClearDecalsInterval = MenuCycleValue(intervals, g_optCrashGuardClearDecalsInterval, dir);
-	SaveSettings();
+	CrashGuardCycleDecalInterval(dir);
 	return true;
 }
 
@@ -165,12 +152,12 @@ void CrashGuardHubMenuPaint(MenuPagePaint& ui) {
 		wchar_t cache[48]{}, indices[48]{};
 		CrashGuardStatusText status;
 		CrashGuardDescribeState(status);
-		if (g_optCrashGuardCacheMb)
-			swprintf_s(cache, L"%d MB", g_optCrashGuardCacheMb);
+		if (g_crashGuard.cacheMb)
+			swprintf_s(cache, L"%d MB", g_crashGuard.cacheMb);
 		else
 			wcscpy_s(cache, UiText(UiId::CrashGuardNoChange, L"不改"));
-		if (g_optCrashGuardIndexCount)
-			swprintf_s(indices, L"%d", g_optCrashGuardIndexCount);
+		if (g_crashGuard.indexCount)
+			swprintf_s(indices, L"%d", g_crashGuard.indexCount);
 		else
 			wcscpy_s(indices, UiText(UiId::CrashGuardNoChange, L"不改"));
 		const int crashGuardLh = MenuDesignLineH();
@@ -250,7 +237,7 @@ void CrashGuardHubMenuPaint(MenuPagePaint& ui) {
 				y += crashGuardLh + 6;
 				break;
 			case CrashGuardMenuAction::OpenClearDecals:
-				swprintf_s(buf, 192, UiText(item->labelId, item->label), MenuOnOff(g_optCrashGuardAutoClearDecals));
+				swprintf_s(buf, 192, UiText(item->labelId, item->label), MenuOnOff(g_crashGuard.autoClearDecals));
 				MenuRenumberItem(buf, _countof(buf), digit);
 				ui.Line(y, ui.cText, buf);
 				y += crashGuardLh + 6;
@@ -281,13 +268,13 @@ void CrashGuardHubMenuPaint(MenuPagePaint& ui) {
 			if (!item) break;
 			switch (item->action) {
 			case ClearDecalsMenuAction::ToggleEnabled:
-				swprintf_s(buf, 192, UiText(item->labelId, item->label), MenuOnOff(g_optCrashGuardAutoClearDecals));
+				swprintf_s(buf, 192, UiText(item->labelId, item->label), MenuOnOff(g_crashGuard.autoClearDecals));
 				MenuRenumberItem(buf, _countof(buf), digit);
-				ui.Line(y, MenuToggleStyle(g_optCrashGuardAutoClearDecals), buf);
+				ui.Line(y, MenuToggleStyle(g_crashGuard.autoClearDecals), buf);
 				y += lh + 6;
 				break;
 			case ClearDecalsMenuAction::CycleInterval:
-				swprintf_s(buf, 192, UiText(item->labelId, item->label), g_optCrashGuardClearDecalsInterval);
+				swprintf_s(buf, 192, UiText(item->labelId, item->label), g_crashGuard.clearDecalsInterval);
 				MenuRenumberItem(buf, _countof(buf), digit);
 				ui.Line(y, MenuChoiceLabel(buf, _countof(buf), digit, ui.cAdjust), buf);
 				y += lh + 6;

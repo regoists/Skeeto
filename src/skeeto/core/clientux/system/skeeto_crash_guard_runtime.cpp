@@ -201,8 +201,8 @@ static void __fastcall CrashGuardIndexInitHook(void* object, void*) {
 	if (g_crashGuardIndexInit) g_crashGuardIndexInit(object);
 }
 void CrashGuardBootstrap() {
-	g_crashGuardLaunchCacheMb = g_optCrashGuardCacheMb;
-	g_crashGuardLaunchIndexCount = g_optCrashGuardIndexCount;
+	g_crashGuardLaunchCacheMb = g_crashGuard.cacheMb;
+	g_crashGuardLaunchIndexCount = g_crashGuard.indexCount;
 	g_crashGuardStartedAt = GetTickCount();
 	if (g_crashGuardLaunchCacheMb) g_crashGuardCacheState.store(kCrashGuardPending, std::memory_order_release);
 	if (!g_crashGuardLaunchIndexCount) return; // No loading, scanning, patching or Hook at "No change".
@@ -443,7 +443,7 @@ static void CrashGuardReport() {
 	CrashGuardStatusText status;
 	CrashGuardDescribeState(status);
 	swprintf_s(line, UiText(UiId::CrashGuardReportCache, L"Datacache: 保存=%d MB, 本次启动=%d MB, 状态=%s (0=不改)"),
-		g_optCrashGuardCacheMb, g_crashGuardLaunchCacheMb, status.cache);
+		g_crashGuard.cacheMb, g_crashGuardLaunchCacheMb, status.cache);
 	CrashGuardEcho(line);
 	unsigned used = 0, limit = 0;
 	if (MemoryHudReadDc(&used, &limit)) {
@@ -451,7 +451,7 @@ static void CrashGuardReport() {
 		CrashGuardEcho(line);
 	} else CrashGuardEcho(UiText(UiId::CrashGuardCacheUnavailable, L"Datacache: 当前接口不可用，无法核验实际上限。"));
 	swprintf_s(line, UiText(UiId::CrashGuardReportIndex, L"index_buffer_size: 保存=%d, 本次启动=%d, 状态=%s (0=不改)"),
-		g_optCrashGuardIndexCount, g_crashGuardLaunchIndexCount, status.index);
+		g_crashGuard.indexCount, g_crashGuardLaunchIndexCount, status.index);
 	CrashGuardEcho(line);
 	const char* name = CmdLineHasFlag("-vulkan") ? "shaderapivk.dll" : "shaderapidx9.dll";
 	const HMODULE module = GetModuleHandleA(name); // Diagnostic is read-only; never load a backend.
@@ -493,10 +493,10 @@ void CrashGuardResetDecalSchedule() {
 }
 
 static void CrashGuardClearDecalsPump() {
-	if (!g_optCrashGuardAutoClearDecals || !g_run.load(std::memory_order_relaxed)
+	if (!g_crashGuard.autoClearDecals || !g_run.load(std::memory_order_relaxed)
 		|| !SkeetoFeaturesOn() || !g_engine || !EngInGame() || EngDrawingLoading()) return;
 	const DWORD now = GetTickCount();
-	const DWORD intervalMs = (DWORD)g_optCrashGuardClearDecalsInterval * 1000u;
+	const DWORD intervalMs = (DWORD)g_crashGuard.clearDecalsInterval * 1000u;
 	if (g_crashGuardClearDecalsLastAt && now - g_crashGuardClearDecalsLastAt < intervalMs) return;
 	g_crashGuardClearDecalsLastAt = now;
 	UnlockConCommand("r_cleardecals", 0, kFCvarClientCmdCanExecute);
@@ -504,7 +504,7 @@ static void CrashGuardClearDecalsPump() {
 	static DWORD s_loggedAt = 0;
 	if (!s_loggedAt || now - s_loggedAt > 60000u) {
 		s_loggedAt = now;
-		Log("crashguard: r_cleardecals interval=%ds", g_optCrashGuardClearDecalsInterval);
+		Log("crashguard: r_cleardecals interval=%ds", g_crashGuard.clearDecalsInterval);
 	}
 }
 

@@ -82,9 +82,9 @@ int main() {
     for(unsigned mb: {64u,512u,1024u,2048u})
         ok &= check(convert(mb<<20)==mb,"megabytes conversion failed");
     ok &= check(convert(0xffffffffu)==0,"native minus-one rounding changed");
-    ok &= check(PerfGuardNormalizeIndex(65535)==65535 && PerfGuardNormalizeIndex(131072)==131072,"index settings rejected");
-    ok &= check(PerfGuardNormalizeMb(2048)==2048 && PerfGuardNormalizeMb(512)==512,"cache settings rejected");
-    ok &= check(PerfGuardNormalizeMb(-1)==0 && PerfGuardNormalizeIndex(99999)==0,"invalid setting enabled a patch");
+    ok &= check(GuardChoice(kIndexCounts, 65535)==65535 && GuardChoice(kIndexCounts, 131072)==131072,"index settings rejected");
+    ok &= check(GuardChoice(kCacheMb, 2048)==2048 && GuardChoice(kCacheMb, 512)==512,"cache settings rejected");
+    ok &= check(GuardChoice(kCacheMb, -1)==0 && GuardChoice(kIndexCounts, 99999)==0,"invalid setting enabled a patch");
     VirtualFree(memory,0,MEM_RELEASE);
     return ok ? 0 : 1;
 }
@@ -99,11 +99,10 @@ class CrashGuardTests(unittest.TestCase):
                   block(source, r'^struct CrashGuardCommitResult \{') + ';']
         for name in ['CrashGuardReadable', 'CrashGuardChange', 'CrashGuardCommit']:
             pieces.append(block(source, rf'^static [^\n]+ {name}\([^\n]*\) \{{'))
-        # Compile the normalizers actually registered on the two settings.
+        # Check the same choice sets as the menu. The linked perf-guard fixture
+        # also dispatches these keys through the production INI registry.
         settings = locate('skeeto_perf_guard_settings.cpp').read_text(encoding='utf-8-sig')
-        for name in ['PerfGuardNormalizeMb', 'PerfGuardNormalizeIndex']:
-            self.assertIn(f'.Normalize(&{name})', settings)
-            pieces.append(block(settings, rf'^static int {name}\('))
+        pieces.append(settings[settings.index('static constexpr int kCacheMb[]'):settings.index('void CrashGuardCycleLimit(')])
         self.compile_run('\n'.join(pieces), CASES[CASES.index('int main()'):])
 
     def test_native_index_init_default_conflict_late_and_real_capacity(self):
@@ -112,7 +111,9 @@ class CrashGuardTests(unittest.TestCase):
         end = source.index('static int CrashGuardApplyCache()', start)
         setup = r'''
 #include <atomic>
-static int g_optCrashGuardCacheMb=0, g_optCrashGuardIndexCount=0;
+#include "settings/skeeto_perf_guard_settings.h"
+static CrashGuardSettings options;
+const CrashGuardSettings& g_crashGuard = options;
 static std::atomic_bool g_run{true};
 static void Log(const char*, ...) {}
 static HMODULE fixtureModule=nullptr;
@@ -163,7 +164,7 @@ int main() {
     prepare(base);CrashGuardBootstrap();
     ok &= check(moduleReads==0 && moduleLoads==0 && !g_crashGuardIndexEntryOwned,"No change touched shader loading/Hook");
     for(int preset: {32768,65535,131072}) {
-        prepare(base);g_optCrashGuardIndexCount=preset;CrashGuardBootstrap();
+        prepare(base);options.indexCount=preset;CrashGuardBootstrap();
         ok &= check(g_crashGuardIndexState==kCrashGuardArmed,"native Init Hook not armed");
         g_crashGuardIndexInit=(CrashGuardIndexInitFn)&FixtureOriginalInit;
         ((CrashGuardIndexInitFn)(base+0xCC90))(base+0xCE488);
@@ -173,7 +174,7 @@ int main() {
         ok &= check(*(unsigned*)(base+0xCE488+0x3CC)==expected*2u,"index bytes and count diverged");
         ok &= check(!g_crashGuardIndexEntryOwned && base[0xCC90]==0x56,"one-shot entry was not restored");
     }
-    prepare(base);g_optCrashGuardIndexCount=131072;*(void**)(base+0xCE488+0x1EC)=(void*)1;
+    prepare(base);options.indexCount=131072;*(void**)(base+0xCE488+0x1EC)=(void*)1;
     CrashGuardBootstrap();
     ok &= check(g_crashGuardIndexState==kCrashGuardLate && base[0xCC90]==0x56,"late injection modified a live buffer");
     prepare(base);*(unsigned*)(base+0xCCD6)=123;CrashGuardBootstrap();

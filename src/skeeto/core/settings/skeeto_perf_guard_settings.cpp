@@ -11,10 +11,8 @@
 
 bool g_optClientPerf[kClientPerfGroupCount]{};
 bool g_optClientAutoClearDatacache = false;
-int g_optCrashGuardCacheMb = 0;
-int g_optCrashGuardIndexCount = 0;
-bool g_optCrashGuardAutoClearDecals = false;
-int g_optCrashGuardClearDecalsInterval = 60;
+static CrashGuardSettings s_crashGuard;
+const CrashGuardSettings& g_crashGuard = s_crashGuard;
 static CacheOffloadSettings s_cacheOffload;
 const CacheOffloadSettings& g_cacheOffload = s_cacheOffload;
 
@@ -60,20 +58,41 @@ void CacheOffloadHudPlace(int sw, int sh, int w, int h, int* x, int* y) {
 	HudFinalizePos(&pos.absolute, &pos.x, &pos.y, pos.align, sw, sh, w, h, x, y);
 }
 
-static int PerfGuardNormalizeMb(int value) {
-	return value == 512 || value == 1024 || value == 2048 ? value : 0;
+// A zero step validates an INI value with the same choices as the menu.
+// Each cycle starts at its safe default.
+static constexpr int kCacheMb[] = {0, 512, 1024, 2048};
+static constexpr int kIndexCounts[] = {0, 32768, 65535, 131072};
+static constexpr int kDecalIntervals[] = {60, 90, 120, 30};
+
+template <std::size_t N>
+static int GuardChoice(const int (&choices)[N], int value, int direction = 0) {
+	constexpr int count = static_cast<int>(N);
+	for (int i = 0; i < count; ++i)
+		if (choices[i] == value) return choices[(i + direction + count) % count];
+	return choices[0];
 }
 
-static int PerfGuardNormalizeIndex(int value) {
-	return value == 32768 || value == 65535 || value == 131072 ? value : 0;
+void CrashGuardCycleLimit(CrashGuardLimit limit, int direction) {
+	if (limit == CrashGuardLimit::Datacache)
+		s_crashGuard.cacheMb = GuardChoice(kCacheMb, s_crashGuard.cacheMb, direction);
+	else
+		s_crashGuard.indexCount = GuardChoice(kIndexCounts, s_crashGuard.indexCount, direction);
+	RequestDeferredSettingsSave(GetTickCount() + 400u);
+}
+
+void CrashGuardToggleDecalCleanup() {
+	s_crashGuard.autoClearDecals = !s_crashGuard.autoClearDecals;
+	if (s_crashGuard.autoClearDecals) CrashGuardResetDecalSchedule();
+	SaveSettings();
+}
+
+void CrashGuardCycleDecalInterval(int direction) {
+	s_crashGuard.clearDecalsInterval = GuardChoice(kDecalIntervals, s_crashGuard.clearDecalsInterval, direction);
+	SaveSettings();
 }
 
 static void PerfGuardSettingsResetDefaults() {
 	g_optClientAutoClearDatacache = false;
-	g_optCrashGuardCacheMb = 0;
-	g_optCrashGuardIndexCount = 0;
-	g_optCrashGuardAutoClearDecals = false;
-	g_optCrashGuardClearDecalsInterval = 60;
 	CrashGuardResetDecalSchedule();
 	CacheOffloadHudInvalidateFont();
 	for (int i = 0; i < kClientPerfGroupCount; ++i) g_optClientPerf[i] = false;
@@ -87,10 +106,10 @@ static const SkeetoSettingsField kPerfGuardFields[] = {
 	SkeetoField("client_perf_sound", g_optClientPerf[3]),
 	SkeetoField("client_perf_listen_net", g_optClientPerf[4]),
 	SkeetoField("client_auto_clear_datacache", g_optClientAutoClearDatacache),
-	SkeetoField("crashguard_datacache_mb", g_optCrashGuardCacheMb).Normalize(&PerfGuardNormalizeMb),
-	SkeetoField("crashguard_index_buffer_size", g_optCrashGuardIndexCount).Normalize(&PerfGuardNormalizeIndex),
-	SkeetoField("crashguard_auto_clear_decals", g_optCrashGuardAutoClearDecals),
-	SkeetoField("crashguard_clear_decals_interval", g_optCrashGuardClearDecalsInterval).Normalize([](int v) -> int { return (v == 30 || v == 90 || v == 120) ? v : 60; }),
+	SkeetoField("crashguard_datacache_mb", s_crashGuard.cacheMb).Normalize([](int v) { return GuardChoice(kCacheMb, v); }),
+	SkeetoField("crashguard_index_buffer_size", s_crashGuard.indexCount).Normalize([](int v) { return GuardChoice(kIndexCounts, v); }),
+	SkeetoField("crashguard_auto_clear_decals", s_crashGuard.autoClearDecals),
+	SkeetoField("crashguard_clear_decals_interval", s_crashGuard.clearDecalsInterval).Normalize([](int v) { return GuardChoice(kDecalIntervals, v); }),
 	SkeetoField("cache_offload_enabled", s_cacheOffload.enabled),
 	SkeetoField("cache_offload_hud", s_cacheOffload.hud),
 	SkeetoField("cache_offload_hud_font", s_cacheOffload.font),
