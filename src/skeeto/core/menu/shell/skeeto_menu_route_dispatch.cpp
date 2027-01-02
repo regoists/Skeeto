@@ -2,7 +2,6 @@
 #include "menu/shell/skeeto_menu_page_paint.h"
 #include "clientux/combat/skeeto_throw_notice.h"
 #include "hud/team/skeeto_mate_alert.h"
-#include "killfeed/skeeto_killfeed_mod.h"
 #include "hud/satellite/skeeto_item_hud.h"
 #include "clientux/combat/skeeto_damage_kill_hud.h"
 #include "hud/world/skeeto_route_progress_hud.h"

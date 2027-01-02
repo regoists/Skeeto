@@ -73,6 +73,7 @@
 #include "hud/world/skeeto_tank_rock_path.h"
 #include "hud/world/skeeto_world_notice.h"
 #include "killfeed/skeeto_killfeed_mod.h"
+#include "killfeed/skeeto_killfeed_settings.h"
 #include "menu/shell/skeeto_menu_hud_preview.h"
 #include "menu/shell/skeeto_menu_input_runtime.h"
 #include "menu/shell/skeeto_menu_navigate.h"
@@ -137,7 +138,7 @@ static bool HudAnyCustomPaintWanted() {
 	if (SurvivorGlowWanted()) return true;
 	if (g_optThrowNoticeHud) return true;
 	if (g_voiceHud.enabled) return true;
-	if (g_optKillFeed) return true;
+	if (g_killFeedSettings.enabled) return true;
 	if (TabBoardShowing()) return true;
 	if (g_chapStatsSettings.enabled || ChapStatsLiveWanted()) return true; // avatar prefetch + held/preview panel
 	if (g_optMateLastLife || g_optMateSave || g_optMateLowHp) return true;
@@ -252,7 +253,7 @@ void PaintGameScene(render_probe::Paint& renderProbe, const SuiteInteraction& in
 			UpgradeAmmoHudPaint();
 		if (customHudVisible && HudWantsDraw(g_optBwSelfHud, kMenuPageBwSelfHud))
 			BwSelfHudPaint();
-		if (customHudVisible && HudWantsDraw(g_optKillFeed, kMenuPageKillFeed))
+		if (customHudVisible && HudWantsDraw(g_killFeedSettings.enabled, kMenuPageKillFeed))
 			KillFeedPaint();
 		if (customHudVisible && (HudWantsDraw(g_optMateLastLife, kMenuPageMateLast)
 			|| HudWantsDraw(g_optMateLowHp, kMenuPageMateLow)

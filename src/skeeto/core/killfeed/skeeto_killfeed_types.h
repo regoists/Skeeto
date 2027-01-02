@@ -1,9 +1,6 @@
 #pragma once
 // Shared KillFeed victim-kind helpers used by KillFeed and chapter stats.
-#include "shared/skeeto_ui_text.h"
-
 #include <cstring>
-#include "killfeed/skeeto_killfeed_mod.h"
 
 constexpr int kKfVicPlayer = 0, kKfVicHunter = 1, kKfVicSmoker = 2, kKfVicBoomer = 3,
 	kKfVicSpitter = 4, kKfVicJockey = 5, kKfVicCharger = 6, kKfVicTank = 7, kKfVicWitch = 8;
@@ -19,21 +16,6 @@ inline int KillFeedVicKind(const char* vn) {
 	if (!_stricmp(vn, "Tank")) return kKfVicTank;
 	if (!_stricmp(vn, "Witch")) return kKfVicWitch;
 	return kKfVicPlayer;
-}
-
-inline const wchar_t* KillFeedVicLabel(int kind, const wchar_t* player) {
-	const bool en = (UiHudLanguage(g_killFeedSiLang) == 0);
-	switch (kind) {
-	case kKfVicHunter: return en ? L"HUNTER" : L"猎人";
-	case kKfVicSmoker: return en ? L"SMOKER" : L"舌头";
-	case kKfVicBoomer: return en ? L"BOOMER" : L"胖子";
-	case kKfVicSpitter: return en ? L"SPITTER" : L"口水";
-	case kKfVicJockey: return en ? L"JOCKEY" : L"猴子";
-	case kKfVicCharger: return en ? L"CHARGER" : L"牛";
-	case kKfVicTank: return en ? L"TANK" : L"坦克";
-	case kKfVicWitch: return en ? L"WITCH" : L"女巫";
-	default: return player;
-	}
 }
 
 inline void KillFeedVicRgb(int kind, int* r, int* g, int* b) {

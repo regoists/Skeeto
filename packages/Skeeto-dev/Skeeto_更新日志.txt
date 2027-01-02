@@ -65,6 +65,7 @@ Skeeto 公开交流群：1134573906
 - 修复在同一帧内关闭再开启或切回 CF 挑战模式时，上一轮的能量、加速请求和伤害记录可能被保留的问题。 (@regoists)
 - 修复隐藏世界 HUD 或暂停采样后，Tank 行为预测可能保留上一次出拳计时和动作记录的问题。 (@regoists)
 - 修复主菜单刷新快捷键时恰好松开鼠标后，按钮按下状态或播放进度预览可能卡住的问题。 (@regoists)
+- 修复首次读取原版击杀提示参数失败时，关闭自定义击杀列表后原版提示可能仍被隐藏的问题。 (@regoists)
 	Skeeto Core:
 Fixed:
 - Wait for a missing Workshop package to appear instead of repeating update setup every 30 seconds. (@WALZX123)
@@ -110,6 +111,7 @@ Fixed:
 - Fixed CF Challenge mode carrying over charge, a pending boost or queued damage when toggled off and back on or switched away and back within a frame. (@regoists)
 - Fixed stale Tank punch timers and gesture history after hiding the world HUD or pausing sampling. (@regoists)
 - Fixed a stuck button press or playback preview when the mouse was released during a main menu shortcut refresh. (@regoists)
+- Fixed vanilla death notices staying hidden after disabling the custom kill feed if their original settings could not be read. (@regoists)
 
 ## 2.3.8（2027-01-02） ——> 本次更新由 @regoists (regoists)、@NullExir (NullExir)、@西红柿炒蕃茄吖 (whistle003)、@Miku哒呦_ (WALZX123) 和 @Rain_wen (wen285) 共同开发。Developed by @regoists (regoists), @NullExir (NullExir), @西红柿炒蕃茄吖 (whistle003), @Miku哒呦_ (WALZX123) and @Rain_wen (wen285).
 	Skeeto核心：

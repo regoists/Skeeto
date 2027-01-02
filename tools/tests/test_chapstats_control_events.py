@@ -23,7 +23,6 @@ HARNESS = r'''
 #include "bus/helpers/skeeto_player_info.h"
 #include "shared/skeeto_runtime.h"
 #include "hud/satellite/skeeto_hud.h"
-#include "killfeed/skeeto_killfeed_mod_externs.h"
 
 ChapStatsSettings g_chapStatsSettings{true};
 static bool toastWanted = true;

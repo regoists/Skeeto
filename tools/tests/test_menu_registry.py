@@ -713,6 +713,8 @@ _literal_digit_rows = (
 assert _literal_digit_rows == 0, f"new fixed rows must use tables ({_literal_digit_rows} literal digit tests)"
 
 # Action symmetry for dedicated setup tables (paint + key both switch on Action::).
+_killfeed_key = function_body(source("skeeto_killfeed_menu.cpp"), "bool KillFeedHudMenuKeyImpl(")
+assert "KillFeedApplyEdit(item->action," in _killfeed_key
 _SETUP_ACTION_TABLES = (
     # Action stem, table owner, paint entry, and actual key handler.
     ("ViewRoll", "skeeto_interact_scan_menu", "ViewRollSetupMenuPaint", _interact_key),
@@ -722,7 +724,7 @@ _SETUP_ACTION_TABLES = (
     ("Dissolve", "skeeto_interact_scan_menu", "DissolveSetupMenuPaint", _interact_key),
     ("AcidOutline", "skeeto_interact_scan_menu", "AcidOutlineSetupMenuPaint", _interact_key),
     ("KillFeed", "skeeto_killfeed_menu", "KillFeedMenuPaint",
-     function_body(source("skeeto_killfeed_menu.cpp"), "bool KillFeedHudMenuKeyImpl(")),
+     function_body(source("skeeto_killfeed_settings.cpp"), "void KillFeedApplyEdit(")),
     ("TabBoard", "skeeto_tab_board_menu", "TabBoardHubMenuPaint", _tab_key),
     ("TongueCutHud", "skeeto_tongue_cut_menu", "TongueCutHudMenuPaint",
      function_body(source("skeeto_tongue_cut_menu.cpp"), "bool TongueCutHudMenuKeyImpl(")),
@@ -730,18 +732,18 @@ _SETUP_ACTION_TABLES = (
      function_body(source("skeeto_client_convenience_menu.cpp"), "bool WModelScaleMenuKey(")),
 )
 for _stem, _owner, _paint_fn, _key_body in _SETUP_ACTION_TABLES:
-    _action_enum = _stem + "MenuAction"
     _table_name = "k" + _stem + "MenuItems"
     _header = source(_owner + ".h")
     _unit = locate(_owner + ".cpp")
     _code = _header + "\n" + source(_unit.name) if _unit.is_file() else _header
     _paint_body = function_body(_code, f"void {_paint_fn}(")
     _tbody = table_body(_code, _table_name)
-    _actions = re.findall(rf"{_action_enum}::(\w+)", _tbody)
+    # The menu or its feature owner can define the command enum.
+    _actions = re.findall(rf"\b({_stem}(?:MenuAction|Edit))::(\w+)", _tbody)
     assert _actions, f"no actions in {_table_name}"
     assert _table_name in _paint_body, f"paint must iterate {_table_name}"
     _paints_every_row = f"{_table_name}[i]" in _paint_body or f"{_table_name}[digit" in _paint_body
-    for _action in set(_actions):
+    for _action_enum, _action in set(_actions):
         _case = f"case {_action_enum}::{_action}:"
         _eq = f"== {_action_enum}::{_action}"
         assert _case in _paint_body or _eq in _paint_body or _paints_every_row, (

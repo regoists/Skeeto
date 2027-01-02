@@ -1,17 +1,16 @@
 #pragma once
 
-enum class KillFeedMenuAction : unsigned char {
-	Toggle, AdjustScale, ResetPosition, CycleSiLang, CycleSide, CycleStyle, CycleIconStyle,
-};
-struct KillFeedMenuItem { KillFeedMenuAction action; };
+#include "killfeed/skeeto_killfeed_settings.h"
+
+struct KillFeedMenuItem { KillFeedEdit action; };
 inline constexpr KillFeedMenuItem kKillFeedMenuItems[] = {
-	{KillFeedMenuAction::Toggle},
-	{KillFeedMenuAction::CycleSiLang},
-	{KillFeedMenuAction::CycleStyle},
-	{KillFeedMenuAction::CycleIconStyle},
-	{KillFeedMenuAction::CycleSide},
-	{KillFeedMenuAction::AdjustScale},
-	{KillFeedMenuAction::ResetPosition},
+	{KillFeedEdit::Toggle},
+	{KillFeedEdit::CycleSiLang},
+	{KillFeedEdit::CycleStyle},
+	{KillFeedEdit::CycleIconStyle},
+	{KillFeedEdit::CycleSide},
+	{KillFeedEdit::AdjustScale},
+	{KillFeedEdit::ResetPosition},
 };
 
 struct MenuPagePaint;

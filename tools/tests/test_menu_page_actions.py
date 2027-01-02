@@ -56,31 +56,27 @@ def run(name: str, source: str) -> None:
 
 
 # Regular single-page table with toggles, a direct shortcut and choices: kill feed.
-feed_h = locate("skeeto_killfeed_menu.h").read_text(encoding="utf-8-sig")
+feed_settings = locate("skeeto_killfeed_settings.cpp").read_text(encoding="utf-8-sig")
 feed = locate("skeeto_killfeed_menu.cpp").read_text(encoding="utf-8-sig")
-feed_table = feed_h[feed_h.index("enum class KillFeedMenuAction"):feed_h.index("struct MenuPagePaint;")]
+feed_edits = block(feed_settings, r"^static int CycleThree\(") + block(feed_settings, r"^void KillFeedApplyEdit\(")
 feed_paint = block(feed, r"^void KillFeedMenuPaint\(") + "\n"
 run("killfeed", ids(feed_paint) + r'''
 static const wchar_t* UiText(UiId, const wchar_t* t) { return t; }
 constexpr int kMenuPageKillFeed = 1, kMenuPageCustomHudHub = 2;
-static bool g_optKillFeed;
+#include "menu/pages/skeeto_killfeed_menu.h"
+#include "shared/skeeto_bounded_step.h"
+static KillFeedSettings killFeedSettings{};
+const KillFeedSettings& g_killFeedSettings = killFeedSettings;
 static int recordResets;
 static void StockDamageRecordResetSearch() { ++recordResets; }
-static int g_killFeedScale = 100, g_killFeedSiLang, g_killFeedSide, g_optKillFeedStyle, g_killFeedIconStyle;
-static bool g_killFeedCs2ModIcons; static int selected, cleared;
+static int selected, cleared;
 static int MenuChoiceDigit() { return selected; }
 static bool MenuSelectChoice(int digit) { selected = digit; return true; }
 static void KillFeedClear() { ++cleared; }
-static void KillFeedResetPos() {}
-static void ClampKillFeed() {}
-static int g_killFeedOffX, g_killFeedOffY;
+void ClampKillFeed() {}
 constexpr int kHudScaleStep = 5, kHudScaleMin = 50, kHudScaleMax = 200;
-static int ClampAdd(int v, int d, int lo, int hi) { v += d; return v < lo ? lo : v > hi ? hi : v; }
-static int HudClampScale(int v) { return v; }
 static COLORREF MenuChoiceLabel(wchar_t*, size_t, int, COLORREF c) { return c; }
-static int MenuCycleWrap(int v, int lo, int hi, int d) { v += d; return v > hi ? lo : v < lo ? hi : v; }
-static const wchar_t* Language() { return L"x"; }
-''' + feed_table + feed_paint + block(feed, r"^static bool KillFeedHudMenuKeyImpl\(int digit, int dir\) \{")
+''' + feed_edits + block(feed, r"^static bool KillFeedChoice\(") + feed_paint + block(feed, r"^static bool KillFeedHudMenuKeyImpl\(int digit, int dir\) \{")
     + block(feed, r"^bool KillFeedHudMenuKey\(int digit\) \{")
     + block(feed, r"^bool KillFeedHudMenuAdjust\(int dir\) \{") + r'''
 int main() {
@@ -88,27 +84,40 @@ int main() {
     KillFeedMenuPaint(painter);
     CheckDigits(_countof(kKillFeedMenuItems));
     // -/+ without a selected row changes nothing and saves nothing.
-    assert(KillFeedHudMenuAdjust(1) && saves == 0 && g_killFeedScale == 100);
+    assert(KillFeedHudMenuAdjust(1) && saves == 0 && g_killFeedSettings.scale == 100);
     for (int digit = 1; digit <= (int)_countof(kKillFeedMenuItems); ++digit) {
         const auto action = MenuRowAt(kKillFeedMenuItems, 0, digit)->action;
         const int before = saves, sel = selected;
-        const bool on = g_optKillFeed;
+        const bool on = g_killFeedSettings.enabled;
         const int resetsBefore = recordResets;
         assert(KillFeedHudMenuKey(digit));
-        assert(recordResets == resetsBefore + (action == KillFeedMenuAction::Toggle));
-        const bool choice = action == KillFeedMenuAction::AdjustScale || action == KillFeedMenuAction::CycleSiLang
-            || action == KillFeedMenuAction::CycleSide || action == KillFeedMenuAction::CycleStyle
-            || action == KillFeedMenuAction::CycleIconStyle;
+        assert(recordResets == resetsBefore + (action == KillFeedEdit::Toggle));
+        const bool choice = action == KillFeedEdit::AdjustScale || action == KillFeedEdit::CycleSiLang
+            || action == KillFeedEdit::CycleSide || action == KillFeedEdit::CycleStyle
+            || action == KillFeedEdit::CycleIconStyle;
         // A choice row only selects; every other row acts once and saves once.
         assert(choice ? (selected == digit && saves == before) : saves == before + 1);
-        if (action == KillFeedMenuAction::Toggle) assert(g_optKillFeed != on && cleared == (on ? 1 : 0));
+        if (action == KillFeedEdit::Toggle) assert(g_killFeedSettings.enabled != on && cleared == (on ? 1 : 0));
         if (!choice) selected = sel;
     }
     for (int i = 0; i < (int)_countof(kKillFeedMenuItems); ++i)
-        if (kKillFeedMenuItems[i].action == KillFeedMenuAction::AdjustScale) selected = MenuRowDigit(i);
-    assert(KillFeedHudMenuAdjust(1) && g_killFeedScale == 105 && saves == 3);
+        if (kKillFeedMenuItems[i].action == KillFeedEdit::AdjustScale) selected = MenuRowDigit(i);
+    assert(KillFeedHudMenuAdjust(1) && g_killFeedSettings.scale == 105 && saves == 3);
     assert(!KillFeedHudMenuKey(8) && saves == 3);
-    assert(KillFeedHudMenuKey(0) && g_menuPage == kMenuPageCustomHudHub && saves == 3);
+    const auto choose = [](KillFeedEdit edit, int dir) {
+        for (int i = 0; i < (int)_countof(kKillFeedMenuItems); ++i)
+            if (kKillFeedMenuItems[i].action == edit) {
+                assert(KillFeedHudMenuKey(MenuRowDigit(i)) && KillFeedHudMenuAdjust(dir));
+                return;
+            }
+        assert(false);
+    };
+    choose(KillFeedEdit::CycleIconStyle, 1);
+    assert(g_killFeedSettings.iconMode == 0 && !g_killFeedSettings.cs2ModIcons);
+    choose(KillFeedEdit::CycleStyle, -1);
+    choose(KillFeedEdit::CycleIconStyle, -1);
+    assert(g_killFeedSettings.iconMode == 0 && g_killFeedSettings.cs2ModIcons && cleared == 1);
+    assert(KillFeedHudMenuKey(0) && g_menuPage == kMenuPageCustomHudHub && saves == 6);
     painted.rows.clear(); painted.footer = false;
     KillFeedMenuPaint(painter);
     assert(painted.rows.empty());  // another page paints nothing here

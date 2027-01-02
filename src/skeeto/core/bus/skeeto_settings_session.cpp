@@ -31,7 +31,7 @@
 #include "hud/world/skeeto_director_phase_hud.h"
 #include "hud/world/skeeto_map_hud.h"
 #include "hud/world/skeeto_tank_notice_hud.h"
-#include "killfeed/skeeto_killfeed_mod.h"
+#include "killfeed/skeeto_killfeed_settings.h"
 #include "menu/pages/skeeto_sound_volume_menu.h"
 #include "menu/shell/skeeto_menu_binding.h"
 #include "platform/skeeto_game_paths.h"
@@ -86,7 +86,6 @@ void PumpDeferredSettings() {
 
 static void BeginSettingsLoad() {
 	HitFeedbackSettingsLoadBegin();
-	g_killFeedIconModeLoaded = false;
 	HudHideSettingsLoadBegin();
 	ElimHudSettingsLoadBegin();
 	TeamWorldHudSettingsLoadBegin();

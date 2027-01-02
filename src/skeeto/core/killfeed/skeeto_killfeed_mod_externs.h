@@ -1,5 +1,0 @@
-#pragma once
-#include <Windows.h>
-#include "killfeed/skeeto_killfeed_mod.h"
-
-extern bool g_killFeedCs2ModIcons;

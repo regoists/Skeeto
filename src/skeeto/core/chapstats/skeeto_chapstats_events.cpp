@@ -14,7 +14,6 @@
 #include "bus/helpers/skeeto_player_info.h"
 #include "bus/helpers/skeeto_event_fields.h"
 #include "shared/skeeto_runtime.h"
-#include "killfeed/skeeto_killfeed_mod_externs.h"
 #include "killfeed/skeeto_killfeed_types.h"
 
 #include <cstring>

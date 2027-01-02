@@ -241,7 +241,10 @@ static constexpr int kKillFeedMax = 8, kKfRifle = 1, kKfMelee = 2, kKfSmg = 3, k
  kKfShotPump = 6, kKfVicHunter = 1, kKfVicWitch = 2, kKfVicSmoker = 3, kKfVicCharger = 4, kKfVicSpitter = 5,
  kMenuPageKillFeed = 1;
 static constexpr DWORD kKillFeedCs2HoldLocalMs = 1, kKillFeedCs2OutMs = 1, kKillFeedLifeMs = 1, kKillFeedOutMs = 1;
-static KillFeedRow g_killFeed[kKillFeedMax]; static int g_killFeedN; static bool g_optKillFeed = true;
+static KillFeedRow g_killFeed[kKillFeedMax]; static int g_killFeedN;
+#include "killfeed/skeeto_killfeed_settings.h"
+const KillFeedSettings g_feed{true};
+const KillFeedSettings& g_killFeedSettings = g_feed;
 static bool KillFeedStyleCs2() { return true; }
 static DWORD SkeetoAnimationMs() { return 5000; }
 static int KillFeedCs2Alpha(const KillFeedRow&, DWORD) { return 0; }

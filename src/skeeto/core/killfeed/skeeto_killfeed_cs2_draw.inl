@@ -276,14 +276,8 @@ static void KillFeedPaintCs2(KillFeedRow* show, int n, bool preview, int sw, int
 		if (show[i].chargeBreak || show[i].hunterAirshot || show[i].jockeyAirshot) ++goldCount;
 	const int height = rowHeight * n + gap * (n > 0 ? n - 1 : 0) + (goldHeight - rowHeight) * goldCount;
 
-	if (!g_killFeedAbs) {
-		g_killFeedOffX = sw - width - HudScalePx(10, sc);
-		g_killFeedOffY = HudScalePx(72, sc);
-		if (g_killFeedOffX < 0) g_killFeedOffX = 0;
-		g_killFeedAbs = true;
-	}
 	int ax = 0, ay = 0;
-	HudPlaceAbs(sw, sh, width, height, g_killFeedOffX, g_killFeedOffY, &ax, &ay);
+	KillFeedPlace(sw, sh, width, height, ax, ay);
 
 	const DWORD now = SkeetoAnimationMs();
 	int cursorY = ay;
@@ -322,7 +316,7 @@ static void KillFeedPaintCs2(KillFeedRow* show, int n, bool preview, int sw, int
 		const int portraitTex = w + portraitSize + space <= width ? KillFeedBindVictimPortrait(row.vicKind) : -1;
 		const int portraitW = portraitTex >= 0 ? portraitSize + space : 0;
 		w = kfcs2::ClampI(w + portraitW, 1, width);
-		const int x = g_killFeedSide ? ax : (ax + width - w);
+		const int x = g_killFeedSettings.side ? ax : (ax + width - w);
 		float targetY = (float)(cursorY - ay);
 		if (preview) row.y = targetY;
 		else {
@@ -452,7 +446,7 @@ static void KillFeedPaintCs2(KillFeedRow* show, int n, bool preview, int sw, int
 			specialSprite = KillFeedCs2ChargeSprite(row.jockeyAirshot ? 2 : row.hunterAirshot ? 1 : 0,
 				frame, spriteLeft, spriteTop, sprW, sprH, alpha);
 		}
-		const bool modIcon = !specialSprite && g_killFeedCs2ModIcons
+		const bool modIcon = !specialSprite && g_killFeedSettings.cs2ModIcons
 			&& KillFeedDrawGameWeaponInBox(ix, y + (h - iconH) / 2, iconW, iconH, row, alpha, false);
 		if (!specialSprite && !modIcon && !KillFeedCs2DrawIcon(row.wepKey[0] ? row.wepKey : KillFeedPreviewWepKey(row.wep),
 			ix, y + (h - iconH) / 2, iconW, iconH, iconTint, theme, alpha)) {
