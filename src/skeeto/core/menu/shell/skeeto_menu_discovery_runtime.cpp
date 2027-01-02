@@ -117,10 +117,7 @@ void MenuDiscoveryPump() {
 		g_menuSearch.Search(text);
 		MenuNavigate(g_menuPage);
 	} else {
-		if (g_menuSearchNewRequest) {
-			const bool parked = g_menuParked; g_menuParked = false;
-			MenuProcessKey(0); g_menuParked = parked;
-		}
+		if (g_menuSearchNewRequest) MenuReturnFromSearch();
 		if (result == skedit::Result::Failed) MenuDiscoveryNotice(true);
 	}
 }

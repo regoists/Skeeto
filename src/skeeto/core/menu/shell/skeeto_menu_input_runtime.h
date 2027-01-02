@@ -4,11 +4,14 @@
 
 // Only the cancellation signal crosses threads. Menu state belongs to Paint.
 void MenuWatchFocus(HWND game);
+void MenuParkInput();
 void MenuSuspendInput();
+void MenuPollDialogFocus(unsigned request);
 void MenuPollPaintKeys();
 void MenuTick();
 void MenuCancelHudHold();
 void MenuProcessKey(int digit);
+void MenuReturnFromSearch();
 void MenuForceClose();
 void MenuToggle();
 
@@ -18,3 +21,7 @@ bool MenuOwnsKeyEvent(int keynum, int eventcode);
 void MenuNoteBoundBracket(const char* binding);
 void MenuToggleFromCommand();
 void MenuOpenPage(int target);
+
+// Paint has already validated the local chat request. It always opens the
+// target, preserving the current focus and the keyboard binding's cooldown.
+void MenuOpenFromChat(int target);

@@ -15,6 +15,7 @@
 #include "settings/skeeto_nativeui_settings.h"
 #include "nativeui/skeeto_nativeui_game_menu.h"
 #include "ui_main/skeeto_mainui_paint_state.h"
+#include "ui_main/skeeto_mainui_services.h"
 #include "ui_main/skeeto_mainui_shell_state.h"
 #include "navigation/skeeto_navigation.h"
 #include "view/skeeto_viewmodel_runtime.h"
@@ -157,6 +158,17 @@ void MenuForceClose() {
 	Log("necola-dlc menu force-close (left game / main menu)");
 }
 
+static void MenuStartAtPage(int target) {
+	MenuReturnReset();
+	g_menuVisible = true;
+	MenuNavigate(target);
+}
+
+void MenuOpenFromChat(int target) {
+	MenuStartAtPage(target);
+	EngClientCmd("play buttons/button14");
+}
+
 static void MenuRequestPage(int target, bool toggle) {
 	g_menuChoiceDigit = 0;
 	MenuDiscoveryCancelInput();
@@ -175,9 +187,7 @@ static void MenuRequestPage(int target, bool toggle) {
 		&& !g_mainUiInputReady.load(std::memory_order_acquire))) return;
 	if (!SkeetoFeaturesOn()) return;
 	if (GetTickCount() < g_menuIgnoreOpenUntil) return;
-	MenuReturnReset();
-	g_menuVisible = true;
-	MenuNavigate(target);
+	MenuStartAtPage(target);
 	g_menuIgnoreOpenUntil = GetTickCount() + 200;
 	Log("necola-dlc menu open page=%d", target);
 	EngClientCmd("play buttons/button14");
@@ -274,6 +284,15 @@ void MenuProcessKey(int digit) {
 	} else {
 		MenuReturnReset();
 	}
+}
+
+// A cancelled new search follows the same Back action as digit 0, even
+// while a native dialog owns focus. Resume normal input only on focus gain.
+void MenuReturnFromSearch() {
+	const bool parked = g_menuParked;
+	g_menuParked = false;
+	MenuProcessKey(0);
+	g_menuParked = parked;
 }
 
 // </> 翻页：仅多子页页生效（HUD 编辑页方向键留给挪 HUD，不会进这里）
@@ -494,6 +513,16 @@ static void MenuTickHudMove() {
 	move(dx, dy, fast);
 }
 
+void MenuParkInput() {
+	g_menuParked = true;
+	MenuCancelHudHold();
+}
+
+void MenuPollDialogFocus(unsigned request) {
+	const auto window = reinterpret_cast<std::uintptr_t>(GetForegroundWindow());
+	if (MainUiServicesTextOwnsWindow(request, window)) g_menuParked = false;
+}
+
 void MenuSuspendInput() {
 	if (!g_menuVisible && !g_menuParked) return;
 	if (!g_mainUiMenuContext.load(std::memory_order_acquire) || !SkeetoFeaturesOn()) {
@@ -501,8 +530,7 @@ void MenuSuspendInput() {
 		return;
 	}
 	if (!g_menuParked) Log("menu parked reason=main-input-paused");
-	g_menuParked = true;
-	MenuCancelHudHold();
+	MenuParkInput();
 }
 
 void MenuTick() {
@@ -526,11 +554,9 @@ void MenuTick() {
 	HWND fg = GetForegroundWindow();
 	const bool otherApp = !fg || !g_gameHwnd || fg != g_gameHwnd;
 	if (otherApp) {
-		if (!g_menuParked) {
-			g_menuParked = true;
-			Log("menu parked (other app focused)");
-		}
-		MenuCancelHudHold();
+		const bool wasParked = g_menuParked;
+		MenuParkInput();
+		if (!wasParked) Log("menu parked (other app focused)");
 	} else if (g_menuParked) {
 		g_menuParked = false;
 		Log("menu unparked reason=foreground ingame=%d",int(ingame));

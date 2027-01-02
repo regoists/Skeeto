@@ -1,4 +1,5 @@
 #include "menu/pages/skeeto_feedback_picker.h"
+#include "menu/shell/skeeto_menu_input_runtime.h"
 #include "shared/ui_ids/feedback.generated.h"
 
 #include "ui_main/skeeto_mainui_services.h"
@@ -142,20 +143,17 @@ void FeedbackPickerCancelInput() {
 	MainUiServicesCancelText(g_feedbackPickerText.exchange(0, std::memory_order_acq_rel));
 }
 
-bool FeedbackPickerOwnsFocus(HWND window) {
-	return MainUiServicesTextOwnsWindow(g_feedbackPickerText.load(std::memory_order_relaxed), (std::uintptr_t)window);
-}
-
 void FeedbackPickerPump() {
 	if (!g_menuVisible || g_menuPage != kMenuPageFeedbackPicker) {
 		if (g_feedbackPickerText) FeedbackPickerCancelInput();
 		return;
 	}
 	if (g_feedbackPickerGeneration != DlcCatalogGeneration()) FeedbackPickerCollect();
-	if (!g_feedbackPickerText) return;
-	if (FeedbackPickerOwnsFocus(GetForegroundWindow())) g_menuParked = false;
+	const MainUiTextRequest request = g_feedbackPickerText.load();
+	if (!request) return;
+	MenuPollDialogFocus(request);
 	wchar_t query[65]{};
-	const MainUiTextResult result = MainUiServicesTakeText(g_feedbackPickerText, query, _countof(query));
+	const MainUiTextResult result = MainUiServicesTakeText(request, query, _countof(query));
 	if (result == MainUiTextResult::None) return;
 	g_feedbackPickerText = 0;
 	if (result == MainUiTextResult::Accepted) {
