@@ -9,6 +9,7 @@
 #include "clientux/system/skeeto_game_events_shared.h"
 #include "bus/engine/skeeto_netvars.h"
 #include "bus/skeeto_host.h"
+#include "hud/shared/skeeto_hud_layout.h"
 #include "chapstats/skeeto_chapstats_events.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "settings/skeeto_chapstats_settings.h"
@@ -19,8 +20,6 @@
 #include "ui_main/skeeto_mainui_services.h"
 #include "view/skeeto_xhair_runtime_state.h"
 #include "clientux/combat/skeeto_damage_events_queue.h"
-
-extern int g_hudResolutionScaleRawPct;
 
 bool ChapStatsSpecialTrackWanted() {
 	return g_chapStatsSettings.enabled && g_chapStatsSettings.special;

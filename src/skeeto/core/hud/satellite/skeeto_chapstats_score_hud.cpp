@@ -12,6 +12,7 @@
 #include "settings/skeeto_chapstats_settings.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
+#include "hud/shared/skeeto_hud_layout.h"
 #include "shared/ui_ids/common.generated.h"
 #include "shared/ui_ids/statistics.generated.h"
 #include "settings/skeeto_hud_gate_settings.h"

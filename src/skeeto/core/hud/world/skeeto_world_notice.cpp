@@ -19,6 +19,7 @@
 #include "bus/helpers/skeeto_memread.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
+#include "hud/shared/skeeto_hud_layout.h"
 #include "clientux/combat/skeeto_si_health.h"
 #include "bus/skeeto_paint_boundary.h"
 #include "bus/engine/skeeto_netvars.h"

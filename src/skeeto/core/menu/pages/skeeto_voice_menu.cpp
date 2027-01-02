@@ -1,6 +1,7 @@
 #include "menu/pages/skeeto_voice_menu.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
+#include "hud/shared/skeeto_hud_layout.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "menu/shell/skeeto_menu_page.h"
 #include "shared/skeeto_runtime.h"

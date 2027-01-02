@@ -8,6 +8,7 @@
 #include "skeeto_version.generated.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
+#include "hud/shared/skeeto_hud_layout.h"
 #include "shared/skeeto_runtime.h"
 
 bool LaserRoundNoticeMenuKey(int digit) {

@@ -1,6 +1,7 @@
 #include "menu/pages/skeeto_ammo_menu.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
+#include "hud/shared/skeeto_hud_layout.h"
 #include "hud/ammo/skeeto_ammo_hud.h"
 #include "shared/skeeto_runtime.h"
 

@@ -8,6 +8,7 @@
 #include "bus/helpers/skeeto_memread.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "bus/skeeto_host.h"
+#include "settings/skeeto_hud_visibility.h"
 #include "bus/skeeto_proxy_bridge.h"
 #include "menu/shell/skeeto_menu_pages.h"
 #include "chapstats/skeeto_checkpoint_stats.h"

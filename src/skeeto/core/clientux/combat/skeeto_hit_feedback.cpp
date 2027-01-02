@@ -15,6 +15,7 @@
 #include "settings/skeeto_hit_feedback_settings.h"
 #include "clientux/combat/skeeto_style.h"
 #include "bus/skeeto_host.h"
+#include "settings/skeeto_hud_visibility.h"
 #include "bus/engine/skeeto_netvars.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "hud/satellite/skeeto_hud.h"
@@ -1173,7 +1174,6 @@ void HitFeedbackOnBulletImpact(void* ev) {
 	LeaveCriticalSection(&g_fxHpCs);
 }
 
-
 void HitFeedbackOnKill(void* ev, bool specialInfected) {
 	if (!IsLocalAttacker(ev)) return;
 	if (CfFeedbackWanted()) {
@@ -1217,7 +1217,6 @@ void HitFeedbackOnKill(void* ev, bool specialInfected) {
 			HitFeedbackCi(EvBool(ev, "blast") ? "grenade" : "kill", false, melee, false, wx, wy, wz);
 	}
 }
-
 
 static const int kKillStreakWindows[] = { 3, 5, 8, 10, 20, 30, 60, 0 };
 static constexpr int kKillStreakWindowCount = sizeof(kKillStreakWindows) / sizeof(kKillStreakWindows[0]);

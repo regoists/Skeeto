@@ -7,6 +7,8 @@
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "settings/skeeto_settings_registry.h"
 #include "bus/skeeto_host.h"
+#include "settings/skeeto_hud_visibility.h"
+#include "hud/shared/skeeto_hud_layout.h"
 #include "bus/engine/skeeto_netvars.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "shared/skeeto_recv_proxy.h"

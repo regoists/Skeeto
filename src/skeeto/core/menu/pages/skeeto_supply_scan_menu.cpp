@@ -2,6 +2,7 @@
 #include "shared/skeeto_client_perf_types.h"
 #include "clientux/system/skeeto_no_corpse_externs.h"
 #include "bus/skeeto_proxy_bridge.h"
+#include "hud/shared/skeeto_hud_layout.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "clientux/system/skeeto_force_cvars.h"

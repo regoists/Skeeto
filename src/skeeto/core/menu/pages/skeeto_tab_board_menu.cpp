@@ -5,6 +5,7 @@
 #include "chapstats/skeeto_chapstats_model.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
+#include "hud/shared/skeeto_hud_layout.h"
 #include "bus/skeeto_hub_menu_externs.h"
 #include "panels/skeeto_panel_draw.h"
 #include "menu/pages/skeeto_tab_board_menu_externs.h"

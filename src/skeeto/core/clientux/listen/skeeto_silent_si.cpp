@@ -6,6 +6,7 @@
 #include "clientux/listen/skeeto_silent_si_bus_externs.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "bus/skeeto_host.h"
+#include "hud/shared/skeeto_hud_layout.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include <algorithm>

@@ -4,6 +4,7 @@
 #include "hud/world/skeeto_director_phase_hud_externs.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
+#include "hud/shared/skeeto_hud_layout.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "settings/skeeto_memory_si_settings.h"
 #include "menu/shell/skeeto_menu_pages.h"

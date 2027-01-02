@@ -7,6 +7,7 @@
 
 #include "platform/skeeto_music_playback.h"
 #include "bus/skeeto_host.h"
+#include "hud/shared/skeeto_hud_layout.h"
 #include "bus/engine/skeeto_netvars.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "platform/skeeto_player_resource.h"

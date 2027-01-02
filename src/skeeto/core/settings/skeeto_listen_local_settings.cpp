@@ -1,6 +1,7 @@
 #include "settings/skeeto_listen_local_settings.h"
 
 #include "bus/skeeto_host.h"
+#include "hud/shared/skeeto_hud_layout.h"
 #include "clientux/listen/skeeto_listen_local.h"
 #include "clientux/listen/skeeto_listen_slots_policy.h"
 #include "clientux/listen/skeeto_listen_director.h"

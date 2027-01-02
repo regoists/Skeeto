@@ -6,5 +6,3 @@ extern bool g_optWorldTankPredictFacing;
 extern bool g_optWorldTankPredictRange;
 extern bool g_optWorldTankPredictTarget;
 extern int g_wtpSlotCount;
-extern bool g_optHideAllWorldHud;
-extern bool g_optPauseSampling;

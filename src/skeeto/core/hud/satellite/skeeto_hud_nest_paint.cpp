@@ -20,6 +20,7 @@
 #include "bus/helpers/skeeto_memread.h"
 #include "hud/world/skeeto_director_phase_hud.h"
 #include "bus/skeeto_host.h"
+#include "hud/shared/skeeto_hud_layout.h"
 #include "shared/skeeto_runtime.h"
 #include <algorithm>
 #include <cstring>

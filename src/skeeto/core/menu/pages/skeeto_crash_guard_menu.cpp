@@ -2,6 +2,7 @@
 #include "settings/skeeto_settings_save_schedule.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
+#include "hud/shared/skeeto_hud_layout.h"
 #include "platform/skeeto_cache_offload.h"
 #include "settings/skeeto_clientux_settings.h"
 #include "clientux/system/skeeto_force_cvars.h"

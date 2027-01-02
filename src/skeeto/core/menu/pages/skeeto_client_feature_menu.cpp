@@ -7,6 +7,7 @@
 #include "clientux/system/skeeto_bot_names.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
+#include "settings/skeeto_hud_visibility.h"
 #include "bus/skeeto_hub_menu_externs.h"
 #include "clientux/system/skeeto_script_extras.h"
 #include "clientux/system/skeeto_screenfade.h"
@@ -391,7 +392,6 @@ bool WorldHudPagesMenuKey(int digit) {
 	}
 	return false;
 }
-
 
 bool ClientFeatureHubMenuAdjust(int dir) {
 	const int digit = MenuChoiceDigit();

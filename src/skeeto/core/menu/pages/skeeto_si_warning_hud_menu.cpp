@@ -1,6 +1,7 @@
 #include "menu/pages/skeeto_si_warning_hud_menu.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
+#include "hud/shared/skeeto_hud_layout.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "menu/pages/skeeto_local_listen_menu_externs.h"
 

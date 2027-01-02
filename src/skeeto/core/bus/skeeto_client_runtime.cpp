@@ -1,4 +1,5 @@
 #include "hud/ammo/skeeto_weapon_capacity.h"
+#include "hud/shared/skeeto_hud_layout.h"
 #include "clientux/system/skeeto_audio_modes.h"
 #include "hud/team/skeeto_idle_swap_hud.h"
 #include "shared/skeeto_animation_clock.h"
@@ -198,6 +199,7 @@
 #include "platform/skeeto_workshop.h"
 #include "clientux/combat/skeeto_attack_attribution.h"
 #include "bus/skeeto_host.h"
+#include "settings/skeeto_hud_visibility.h"
 #include "bus/skeeto_paint_boundary.h"
 #include "hud/world/skeeto_map_hud.h"
 #include "hud/satellite/skeeto_revive_hud.h"
@@ -293,7 +295,6 @@ int g_optCrashGuardCacheMb = 0;
 int g_optCrashGuardIndexCount = 0;
 bool g_optCacheOffload = false;
 bool g_cacheOffloadLaunch = false;
-
 
 std::atomic_bool g_cacheOffloadReportRequested{false};
 
@@ -398,14 +399,9 @@ static std::atomic_bool g_enginePaintFullReady{ false };
 static constexpr int kVmtEngineVGuiPaint = 14;
 static constexpr int kPaintInGamePanels = (1 << 1);
 
-
-
 static void PumpBoundaryOverlayClear();
 
-
 void XhairHideNow();
-
-
 
 static bool HwndIsGameOwned(HWND w);
 static bool InputFocusSample(HWND* fg, HWND* focus, HWND* cap);
@@ -420,10 +416,7 @@ std::atomic_bool g_mainUiUnderlay{false}; // Background lifecycle may read this 
 void TankSpawnNoticeClear();
 void SurvivorGlowConfigChanged();
 
-
 void AdrenHudOnLocalUsed();
-
-
 
 void HazHudOnThrow(int kind, const float* land, float flightSec);
 bool HazHudThrowNotifyWanted();
@@ -433,18 +426,10 @@ void HudPostMissionQuietBegin(const char* why);
 static void HudPostMissionQuietClear(const char* why);
 void HudMapEnterStableArm(const char* why);
 
-
-
 void AudioMixerPushConVars();
 static void PumpSkeetoOwnedConVars();
 int ConVarReadIntBounded(void* var, int lo, int hi);
 bool CvarPokeFloatValue(void* var, float v);
-
-
-
-
-
-
 
 void ConEcho(const char* s);
 static void RegisterSkeetoCvarCommands();
@@ -452,7 +437,6 @@ static void RegisterSkeetoCvarCommands();
 std::atomic<unsigned> g_campaignMapEpoch{1};
 std::atomic_bool g_campaignRoundReset{false};
 static void ClientUxApplyMapStableCvars();
-void HudRefreshResolutionScale();
 
 
 
@@ -535,14 +519,6 @@ void EscUiScheduleSettingsSave() {
 
 // Kill-count HUD runtime (settings → skeeto_elim_hud_settings.*; persist → skeeto_elim_persist.*).
 char g_elimLastMap[64] = {};
-bool g_optHideAllCustomHud = false; // master visibility gate; vanilla HUD hiding stays independent
-bool g_optHideAllWorldHud = false;  // master visibility gate; child switches remain unchanged
-// Diagnostic pause: custom/world HUD drawing and their data sampling stop; menu, crosshair and
-// driver modules stay. Edge actions live in PauseSamplingEdgePump (Paint thread).
-bool g_optPauseSampling = false;
-int g_hudResolutionScalePct = 100;
-int g_hudResolutionScaleRawPct = 100; // always refreshed; panels may opt in without master
-static constexpr int kElimFontStep = kHudFontStep;
 // Client UX auto datacache clear; pump and HUD runtime in skeeto_memory_hud.cpp
 bool g_optClientAutoClearDatacache = false;
 // Active SI counters. Only enabled metrics trigger a bounded 1..32 player-slot
@@ -702,89 +678,10 @@ static bool HudAnyCustomPaintWanted() {
 unsigned long g_hudFont = 0;
 int g_hudFontTall = 0;
 int g_hudFontLang = -1;
-static int g_hudLayoutFontTall = 0;
 // clock fonts → skeeto_clock_hud.cpp
 // speed/timer fonts → skeeto_elim_hud.cpp
 unsigned long g_hudSubFont = 0;
 int g_hudSubFontTall = 0;
-// ClampElimHud / ClampSpeedHud / ClampTimerHud → skeeto_elim_hud_settings.cpp
-
-// void ClampClockHud → skeeto_clock_hud.cpp
-
-int HudClampScale(int s);
-void HudClampFont(int* font);
-// ClampNetGraphHud → skeeto_netgraph_hud.cpp
-
-// NetGraphHudInvalidateFont → skeeto_netgraph_hud.cpp
-
-// void ClockInvalidateFont → skeeto_clock_hud.cpp
-
-
-
-
-// KillStreakHudResetPos → skeeto_killstreak_hud.cpp
-// KillStreakHudClear → skeeto_killstreak_hud.cpp
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-void HudNudgeAbs(bool* abs, int* ox, int* oy, int align, int dx, int dy) {
-	if (!dx && !dy) return;
-	if (abs && ox && oy && !*abs) {
-		int sw = 0, sh = 0;
-		if (SurfGetScreenSize(&sw, &sh)) {
-			int x = 0, y = 0;
-			HudPlacePanel(sw, sh, 240, 72, align, *ox, *oy, &x, &y);
-			*ox = x;
-			*oy = y;
-			*abs = true;
-		}
-	}
-	if (ox) *ox += dx;
-	if (oy) *oy += dy;
-	if (ox && *ox < 0) *ox = 0;
-	if (oy && *oy < 0) *oy = 0;
-	if (ox && *ox > 7680) *ox = 7680;
-	if (oy && *oy > 4320) *oy = 4320;
-	RequestDeferredSettingsSave(GetTickCount() + 400);
-}
-
-void ClampHud6(int* align, int* ox, int* oy, int* font, bool abs) {
-	if (*align < 0) *align = 0;
-	if (*align > 5) *align = 5;
-	const bool mid = (*align == 4 || *align == 5);
-	ClampHudAbsCoord(abs, ox, oy, mid ? -400 : 0, mid ? 400 : 600);
-	if (*font < kElimFontMin) *font = kElimFontMin;
-	if (*font > kElimFontMax) *font = kElimFontMax;
-}
-
-
-
-
-int HudFontPx(int base) {
-	// Match SurfAcquireOwnedHudFont: layout and the number atlas must use the
-	// same pixel height as the adjacent Surface text, also at 720p.
-	const int n = (base * g_hudResolutionScalePct + 50) / 100;
-	return n < kSurfOwnedFontMinPx ? kSurfOwnedFontMinPx : (n > kSurfOwnedFontMaxPx ? kSurfOwnedFontMaxPx : n);
-}
-
-void HudClampFont(int* font) {
-	if (!font) return;
-	if (*font < kHudFontMin) *font = kHudFontMin;
-	if (*font > kHudFontMax) *font = kHudFontMax;
-}
-
-// int ClockDateLayoutTall → skeeto_clock_hud.cpp
 
 static bool MenuFontKeyHeld() {
 	return (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0
@@ -801,23 +698,6 @@ static bool MenuShiftHeld() {
 static bool MenuCtrlHeld() {
 	return (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
 }
-// ClampDirectorPhaseHud → skeeto_director_phase_hud.cpp
-
-static void HudPlacePanel(int sw, int sh, int pw, int ph, int align, int ox, int oy, int* x, int* y) {
-	int px = ox, py = oy;
-	if (align == 4 || align == 5)
-		px = (sw - pw) / 2 + ox;
-	else if (align == 1 || align == 3)
-		px = sw - pw - ox;
-	if (align == 2 || align == 3 || align == 5)
-		py = sh - ph - oy;
-	if (px < 0) px = 0;
-	if (py < 0) py = 0;
-	if (px + pw > sw) px = sw - pw;
-	if (py + ph > sh) py = sh - ph;
-	*x = px;
-	*y = py;
-}
 
 void ElimInvalidateFont() {
 	g_hudFont = 0;
@@ -825,7 +705,6 @@ void ElimInvalidateFont() {
 	g_hudFontLang = -1;
 	ClientDmgNumInvalidateFonts();
 }
-
 
 void ElimHudMarkFontDirty() {
 	ElimInvalidateFont();
@@ -908,7 +787,6 @@ static void PumpDeferredSettings() {
 	if (ConsumeDeferredSettingsSaveIfDue()) SaveSettings();
 }
 
-
 static int CycleWrap(int v, int lo, int hi) {
 	int n = v + 1;
 	if (n > hi) n = lo;
@@ -921,7 +799,6 @@ static int CycleWrapDir(int v, int lo, int hi, int dir) {
 	if (dir < 0) return v <= lo ? hi : v - 1;
 	return v >= hi ? lo : v + 1;
 }
-
 
 int ClampAdd(int v, int d, int lo, int hi) {
 	v += d;
@@ -945,9 +822,6 @@ int ClampAdd(int v, int d, int lo, int hi) {
 
 
 // DirectorPhaseHudNudgeScreen → skeeto_director_phase_hud.cpp
-
-
-
 
 static void LoadSettings() {
 	SkeetoSettingsResetAll();
@@ -1167,10 +1041,6 @@ __declspec(noinline) bool PtrCommitted(const void* p) {
 	return skmem::ProbeAt(p, (uintptr_t)_ReturnAddress());
 }
 
-
-
-
-
 static void* EvVt(void* ev, int idx) { return (*(void***)ev)[idx]; }
 
 const char* EvName(void* ev) {
@@ -1210,7 +1080,6 @@ static uint8_t** s_pureClientState = nullptr;
 static uint32_t s_pureWlOff = 0;
 static bool s_pureResolved = false;
 static bool s_pureResolveOk = false;
-
 
 static bool IsKnownMpGamemodeCstr(const char* s) {
 	if (!s) return false;
@@ -1377,7 +1246,6 @@ bool SkeetoFeaturesOn() {
 	return !g_pureSuppress.load(std::memory_order_relaxed);
 }
 
-
 static void PurePolicyApply(bool lock, int eclipse, int pureMode, const char* mode, const char* trigger) {
 	const bool was = g_pureSuppress.exchange(lock);
 	if (lock == was) return;
@@ -1468,8 +1336,6 @@ static void TickPurePolicy(bool connected, bool ingame) {
 // Same trick as the working SourceMod hit-feedback plugin:
 // clear FCVAR_CHEAT on r_screenoverlay, and allow ClientCmd to run it.
 
-
-
 bool CvarWriteValue(const char* name, const char* value);
 
 
@@ -1501,7 +1367,6 @@ bool CvarWriteValue(const char* name, const char* value);
 // the engine clears on chapter change).
 // NOT for r_flashlightbrightness: that needs the renderer command callback —
 // see IdleFlashlightBrightWrite / floatCommandPin.
-
 
 using StaggerActivityFn = int(__thiscall*)(void*, int);
 StaggerActivityFn g_staggerActivityFn = nullptr;
@@ -2589,8 +2454,6 @@ static bool HwndIsGameOwned(HWND w) {
 	return IsChild(g_gameHwnd, w) != FALSE;
 }
 
-
-
 static bool InputFocusSample(HWND* fg, HWND* focus, HWND* cap) {
 	if (fg) *fg = GetForegroundWindow();
 	if (focus) *focus = nullptr;
@@ -2678,7 +2541,6 @@ void MenuPaintCrashMark() { CrashMark(kBcMenu); }
 void MainUiMenuPollPaintKeys() { MenuPollPaintKeys(); }
 void MainUiMenuTick() { MenuTick(); }
 
-
 void XhairNotifyChanged();
 
 static void MenuBumpHudScale(int* scale, int delta) {
@@ -2695,10 +2557,6 @@ void MenuBumpHudScaleBridge(int* scale, int delta) {
 bool MenuShiftHeldBridge() { return MenuShiftHeld(); }
 bool MenuCtrlHeldBridge() { return MenuCtrlHeld(); }
 int CycleWrapBridge(int v, int lo, int hi) { return CycleWrap(v, lo, hi); }
-
-
-
-
 
 int CmdArgC(const int* cmd) {
 	if (!cmd) return 0;
@@ -2761,13 +2619,7 @@ static void RegisterSkeetoCvarCommands() {
 // Only a visible GameUI opening discovers panels (192 nodes / 6 levels).
 // Native ownership lives in skeeto_escui_native.h; no Paint file IO/entity work.
 
-
-
 #include "nativeui/skeeto_nativeui_commands.h"
-
-
-
-
 
 static void PumpSkeetoOwnedConVars() {
 	static bool registered = false;
@@ -2776,33 +2628,6 @@ static void PumpSkeetoOwnedConVars() {
 	RegisterSkeetoBackgroundVolumeConVar();
 	RegisterSkeetoAudioMixerConVars();
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 bool LocalBugTeleport() {
 	if (!ListenDetectHost() || !g_optLocalBug) return false;
@@ -2836,17 +2661,6 @@ bool LocalBugTeleport() {
 	EngClientCmdUnrestricted(cmd);
 	return true;
 }
-
-
-
-
-
-
-
-
-
-
-
 
 void TankSpawnNoticeClear() {
 	TankNoticeResetFlashes();
@@ -2943,8 +2757,6 @@ bool IsWitchClass(const char* name) {
 
 
 // SpotlightVision nest lives in skeeto_spotlight.cpp
-
-
 
 bool CkptZombieKillsReady() {
 	return g_offCkptZombieKills >= 0 && g_offCkptZombieKills <= 0x4000;
@@ -3466,7 +3278,6 @@ static DWORD WINAPI MainThread(LPVOID) {
 	LogClose();
 	return 0;
 }
-
 
 bool HitFeedbackMenuCatalogRecoveryDone() { return g_feedbackCatalogRecoveryDone; }
 void HitFeedbackMenuCycleStreakWindow(int dir) { HitFeedbackCycleStreakWindow(dir); }

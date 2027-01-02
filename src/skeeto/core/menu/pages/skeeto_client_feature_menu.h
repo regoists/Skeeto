@@ -5,6 +5,7 @@
 #include "menu/pages/skeeto_interaction_style_menu.h"
 #include "menu/shell/skeeto_menu_page.h"
 #include "bus/skeeto_proxy_bridge.h"
+#include "settings/skeeto_hud_visibility.h"
 #include "clientux/system/skeeto_bot_names.h"
 #include "hud/world/skeeto_world_notice.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
@@ -255,7 +256,6 @@ inline constexpr WorldTankPredictMenuItem kWorldTankPredictMenuItems[] = {
 	{WorldTankPredictMenuAction::ToggleTarget},
 };
 
-
 enum class BotNamesMenuAction : unsigned char {
 	Toggle, OpenEditRole0, OpenEditRole1, OpenEditRole2, OpenEditRole3, OpenEditRole4, OpenEditRole5, OpenEditRole6, OpenEditRole7,
 };
@@ -278,7 +278,6 @@ inline constexpr SpotlightVisionMenuItem kSpotlightVisionMenuItems[] = {
 	{SpotlightVisionMenuAction::PresetNatural}, {SpotlightVisionMenuAction::PresetWarm},
 	{SpotlightVisionMenuAction::PresetCool},
 };
-
 
 enum class ThrowLandMenuAction : unsigned char { ToggleEnabled, CycleStyle, CycleRefreshRate, CycleShowMode };
 struct ThrowLandMenuItem { ThrowLandMenuAction action; };

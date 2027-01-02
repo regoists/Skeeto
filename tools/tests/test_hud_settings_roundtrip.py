@@ -487,15 +487,6 @@ def main():
     script_parry_state = "\n".join(script_parry_defs)
     script_defs = "".join(f"static {line}\n" for line in re.findall(
         r"^(?:bool|int) g_(?:opt\w+|parryFlashDurationTenths) = [^\n]+", script, re.M))
-    surf = locate("skeeto_surf_helpers.cpp").read_text(encoding="utf-8-sig")
-    clamp_owner = {
-        "ClampHudAbsCoord": surf,
-        "HudClampScale": surf,
-        "HudClampFont": bus,
-        "ClampHud6": bus,
-    }
-    clamp = "\n".join(block(clamp_owner[name], rf"^(?:void|int) {name}\([^;\n]+\) \{{")
-                      for name in ("ClampHudAbsCoord", "HudClampFont", "HudClampScale", "ClampHud6"))
     save = block(bus, r"^void SaveSettings\(\) \{")
     load = block(bus, r"^static void LoadSettings\(\) \{")
     assert "VoiceHudLoadSetting(" not in load and "HudHideLoadSetting(" not in load
@@ -516,14 +507,16 @@ def main():
     body = body.replace("HOST_DISPATCH_LOOP", host_loop).replace("HUD_DISPATCH", calls)
     source = "\n".join((
         '#include <cassert>\n#include <cstring>\n#include <string>',
+        '#include "hud/shared/skeeto_hud_layout.h"',
         '#include "bus/skeeto_host.h"\n#include "settings/skeeto_memory_si_settings.h"',
         '#include "settings/skeeto_settings_registry.h"\n#include "hud/satellite/skeeto_stock_hud.h"',
         '#include "settings/skeeto_chapstats_settings.h"\n#include "hud/world/skeeto_tank_rock_path.h"',
         '#include "settings/skeeto_settings_file_save.h"\n#include "settings/skeeto_cap_hud_settings.h"\n#include "settings/skeeto_settings_file_read.h"\n#include "settings/skeeto_elim_hud_settings.h"',
         '#include "settings/skeeto_hud_gate_settings.h"',
-        'bool g_optHideAllCustomHud=false, g_optPauseSampling=false; int g_hudResolutionScalePct=100, g_hudResolutionScaleRawPct=100;',
+        '#include "settings/skeeto_hud_visibility.h"',
+        'bool SurfGetScreenSize(int*, int*) { assert(false); return false; }',
         "static StockHudOptions g_stockHud{};", stock_settings,
-        clamp, "\n".join(voice_defs), "static void VoiceHudClear() {}",
+        "\n".join(voice_defs), "static void VoiceHudClear() {}",
         block(voice, r"^void ClampVoiceHud\("), voice_settings,
         '#include "clientux/system/skeeto_audio_modes.h"', 'void GunFeelStop() { assert(false); }',
         script_defs, script_parry_state, "static DWORD g_tankNoticeFlashUntil, g_tankNoticeFlashT0, g_hordeNoticeFlashUntil, g_hordeNoticeFlashT0;",
@@ -533,7 +526,7 @@ def main():
         work = Path(temp)
         cpp = write_cpp(work / "fixture.cpp", source)
         exe = work / "fixture.exe"
-        modules = ("skeeto_settings_file_read.cpp", "skeeto_cap_hud_settings.cpp",
+        modules = ("skeeto_hud_layout.cpp", "skeeto_settings_file_read.cpp", "skeeto_cap_hud_settings.cpp",
                    "skeeto_chapstats_settings.cpp", "skeeto_panel_style.cpp", "skeeto_ui_text.cpp",
                    "skeeto_memory_si_settings.cpp", "skeeto_hud_gate_settings.cpp", "skeeto_elim_hud_settings.cpp",
                    "skeeto_settings_registry.cpp", "skeeto_settings_fields.cpp",

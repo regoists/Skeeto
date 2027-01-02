@@ -4,6 +4,8 @@
 #include "hud/satellite/skeeto_hud.h"
 #include "menu/shell/skeeto_menu_page.h"
 #include "bus/skeeto_proxy_bridge.h"
+#include "settings/skeeto_hud_visibility.h"
+#include "hud/shared/skeeto_hud_layout.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "tab/skeeto_tab_input.h"
 #include "shared/ui_ids/common.generated.h"
@@ -354,9 +356,6 @@ unsigned long MenuOutlineTipFont(unsigned long* slot, int* epoch);
 extern DWORD g_sktUiReloadNoticeUntil;
 extern bool g_sktUiReloadRequest;
 extern bool g_sktUiVideoRequest;
-extern bool g_optHideAllCustomHud;
-extern int g_hudResolutionScalePct;
-void HudRefreshResolutionScale();
 
 static constexpr UiTextList<7> kHudGroupTitles = {{
 	{UiId::HudGroupDisplay, L"全局与显示"},

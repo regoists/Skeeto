@@ -11,6 +11,7 @@
 #include "view/skeeto_xhair_runtime.h"
 #include "view/skeeto_xhair_runtime_state.h"
 #include "bus/skeeto_host.h"
+#include "settings/skeeto_hud_visibility.h"
 #include "bus/skeeto_paint_boundary.h"
 #include "bus/skeeto_proxy_bridge.h"
 #include "bus/helpers/skeeto_engine_helpers.h"

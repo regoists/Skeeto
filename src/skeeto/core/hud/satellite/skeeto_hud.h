@@ -1,5 +1,6 @@
 #pragma once
 #include "bus/skeeto_host.h"
+#include "hud/shared/skeeto_hud_layout.h"
 #include "hud/team/skeeto_team_roster.h"
 #include "hud/world/skeeto_world_notice_players.h"
 
@@ -43,7 +44,6 @@ extern int g_damageSourceHudMode;
 extern bool g_optInteractHud;
 extern bool g_optCustomDirectorHud, g_optThrowNoticeHud;
 extern bool g_optItemHud;
-extern bool g_optHideAllCustomHud;
 extern bool g_optMateLastLife, g_optMateSave, g_optMateLowHp;
 extern bool g_optBwSelfHud;
 extern bool g_bwSelfHudAbs;

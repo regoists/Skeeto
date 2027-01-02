@@ -1,6 +1,7 @@
 #include "tab/skeeto_tab_board_state.h"
 
 #include "bus/skeeto_host.h"
+#include "hud/shared/skeeto_hud_layout.h"
 #include "settings/skeeto_settings_registry.h"
 #include "tab/skeeto_tab_input.h"
 

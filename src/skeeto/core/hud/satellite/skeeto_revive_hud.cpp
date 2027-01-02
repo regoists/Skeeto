@@ -5,6 +5,7 @@
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
+#include "hud/shared/skeeto_hud_layout.h"
 #include "hud/satellite/skeeto_satellite_hud_paint.h"
 #include "hud/satellite/skeeto_revive_hud.h"
 #include "hud/satellite/skeeto_hud.h"

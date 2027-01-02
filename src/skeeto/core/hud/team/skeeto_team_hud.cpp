@@ -15,6 +15,7 @@
 #include "settings/skeeto_cap_hud_settings.h"
 #include "settings/skeeto_hud_gate_settings.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
+#include "hud/shared/skeeto_hud_layout.h"
 #include "tab/skeeto_tab_avatar.h"
 #include "hud/team/skeeto_survivor_gear.h"
 #include <cstring>

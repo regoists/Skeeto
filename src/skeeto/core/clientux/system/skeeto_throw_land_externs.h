@@ -9,5 +9,4 @@ extern bool g_throwLandOnAttack;
 extern int g_throwLandStyle;
 extern int g_throwLandHz;
 extern std::atomic_bool g_throwLandReset;
-extern bool g_optHideAllWorldHud;
 extern ThrowPredictDiag g_throwPredictDiag;

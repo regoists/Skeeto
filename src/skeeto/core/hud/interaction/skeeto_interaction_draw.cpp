@@ -2,6 +2,7 @@
 #include "hud/interaction/skeeto_progress_atlas.h"
 #include "hud/shared/skeeto_hud_text_fit.h"
 #include "hud/satellite/skeeto_hud.h"
+#include "hud/shared/skeeto_hud_layout.h"
 #include "shared/skeeto_animation_clock.h"
 #include "shared/ui_ids/hud_status.generated.h"
 

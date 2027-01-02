@@ -4,6 +4,7 @@
 #include "hud/satellite/skeeto_clock_hud.h"
 #include "hud/satellite/skeeto_clock_hud_externs.h"
 #include "bus/skeeto_proxy_bridge.h"
+#include "hud/shared/skeeto_hud_layout.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "shared/ui_ids/common.generated.h"
 #include "shared/ui_ids/hud_status.generated.h"

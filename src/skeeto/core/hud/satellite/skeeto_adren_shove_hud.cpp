@@ -9,6 +9,7 @@
 #include "hud/satellite/skeeto_satellite_hud_externs.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "bus/skeeto_host.h"
+#include "hud/shared/skeeto_hud_layout.h"
 #include "bus/engine/skeeto_netvars.h"
 #include "shared/ui_ids/common.generated.h"
 #include "shared/ui_ids/hud_status.generated.h"

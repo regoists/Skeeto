@@ -1,5 +1,6 @@
 #pragma once
 #include "bus/skeeto_host.h"
+#include "settings/skeeto_hud_visibility.h"
 #include "menu/shell/skeeto_menu_page.h"
 #include "menu/shell/skeeto_menu_layout.h"
 #include "menu/shell/skeeto_menu_route_dispatch.h"

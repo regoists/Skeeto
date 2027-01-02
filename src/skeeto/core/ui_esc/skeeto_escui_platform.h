@@ -11,9 +11,6 @@
 struct MainUiServerRecord;
 bool MainUiTryReadCurrentServer(MainUiServerRecord& out);
 
-extern bool g_optHideAllWorldHud;
-extern bool g_optPauseSampling;
-
 bool EngGameUiVisible();
 const char* CmdArg(const int* cmd, int index);
 bool VtProtectWrite(void** slot, void* replacement, void** previous);

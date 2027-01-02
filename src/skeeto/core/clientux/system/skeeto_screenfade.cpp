@@ -8,6 +8,7 @@
 #include "clientux/system/skeeto_screenfade_externs.h"
 #include "bus/skeeto_proxy_bridge.h"
 #include "bus/skeeto_host.h"
+#include "settings/skeeto_hud_visibility.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "shared/skeeto_runtime.h"
 #include "shared/skeeto_ui_text.h"

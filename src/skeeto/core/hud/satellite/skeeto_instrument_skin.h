@@ -2,6 +2,7 @@
 #include "hud/satellite/skeeto_instrument_layout.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "bus/skeeto_host.h"
+#include "hud/shared/skeeto_hud_layout.h"
 
 namespace instrument {
 struct Plate { const char* material; int textureHeight, usedHeight; };

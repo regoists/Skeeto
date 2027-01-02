@@ -23,16 +23,9 @@ inline bool PlayerInfoIsBot(const PlayerInfo& pi) {
 extern void* g_engine;
 extern void* g_entlist;
 extern bool g_menuVisible, g_menuParked;
-extern bool g_optPauseSampling;
-extern int g_hudResolutionScalePct;
 
 bool HudMenuPage(int page);
 bool HudWantsDraw(bool opt, int page);
-void HudClampFont(int* font);
-void ClampHud6(int* align, int* ox, int* oy, int* font, bool abs);
-int HudFontPx(int base);
-void HudPlaceAbs(int sw, int sh, int pw, int ph, int ox, int oy, int* x, int* y);
-void HudNudgeAbs(bool* abs, int* ox, int* oy, int align, int dx, int dy);
 bool MenuEnsureSurf();
 
 bool SurfGetScreenSize(int* sw, int* sh);
@@ -72,12 +65,6 @@ bool CvarReadPair(void* var, int* nOut, float* fOut);
 int CvarGetIntRange(const char* name, int lo, int hi, int fallback);
 void CvarSetInt(const char* name, int value);
 
-constexpr int kHudFontMin = 10;
-constexpr int kHudFontMax = 72;
-constexpr int kHudFontStep = 2;
-constexpr int kHudScaleMin = 50;
-constexpr int kHudScaleMax = 200;
-constexpr int kHudScaleStep = 5;
 constexpr int kFontFlagAntiAlias = 0x010;
 constexpr int kFontFlagDropShadow = 0x080;
 constexpr int kFontFlagOutline = 0x200;
@@ -88,14 +75,10 @@ float EvFloat(void* ev, const char* k, float def = 0.f);
 int EvInt(void* ev, const char* k, int def = 0);
 const char* EvStr(void* ev, const char* k, const char* def = "");
 void* GetIface(const char* mod, const char* name);
-int HudClampScale(int s);
-void HudFinalizePos(bool* abs, int* ox, int* oy, int align, int sw, int sh, int pw, int ph, int* x, int* y);
 bool HudLayoutPeer(bool opt, int page);
 bool HudLayoutSubPage();
 bool HudMenuCustomPaintPage();
 bool ListenPtrLooksObject(void* inst);
-int HudScalePx(int base, int scalePct);
-int HudSmLayoutBase(int layoutMain);
 bool IfaceAlive(void* inst);
 bool IsExec(void* p);
 bool LocalPlayWorldToScreen(const float* world, float* outSx, float* outSy, int sw, int sh);

@@ -4,6 +4,7 @@
 #include "hud/satellite/skeeto_killstreak_hud_externs.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
+#include "hud/shared/skeeto_hud_layout.h"
 #include "clientux/combat/skeeto_hit_feedback.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "menu/pages/skeeto_local_listen_menu_externs.h"

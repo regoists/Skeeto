@@ -18,6 +18,7 @@
 #include "chapstats/skeeto_chapstats_events.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
+#include "settings/skeeto_hud_visibility.h"
 #include "shared/skeeto_runtime.h"
 #include "bus/helpers/skeeto_memread.h"
 #include <Windows.h>
@@ -136,7 +137,6 @@ void EnqueueSpecialDeath(int victimUserId) {
     event.siDeath = true;
     PushDamageEvent(event);
 }
-
 
 static bool DamageEventReadTeam(int ent, int* team) {
 	if (!team || ent <= 0 || ent > 64 || g_offTeam < 0 || g_offTeam > 0x4000) return false;
@@ -457,6 +457,4 @@ void DrainDamageEventQueue(bool allowChapterSettle) {
 			DamageSourceHudOnEvent(attackerEnt, event.damage);
 	}
 }
-
-
 

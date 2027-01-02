@@ -2,6 +2,7 @@
 #include "menu/pages/skeeto_mate_menu.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
+#include "hud/shared/skeeto_hud_layout.h"
 #include "shared/skeeto_runtime.h"
 
 bool MateAlertHudMenuKey(int digit) {

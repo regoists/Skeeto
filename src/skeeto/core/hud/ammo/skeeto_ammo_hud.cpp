@@ -1,4 +1,5 @@
 #include "bus/helpers/skeeto_engine_helpers.h"
+#include "hud/shared/skeeto_hud_layout.h"
 #include "clientux/system/skeeto_reload_progress.h"
 #include "view/skeeto_xhair_runtime.h"
 #include "hud/team/skeeto_survivor_gear.h"

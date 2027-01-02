@@ -9,6 +9,7 @@
 #include "clientux/scan/skeeto_acid_outline.h"
 #include "clientux/scan/skeeto_clientux_scan_kinds.h"
 #include "bus/skeeto_host.h"
+#include "settings/skeeto_hud_visibility.h"
 #include "bus/skeeto_paint_boundary.h"
 #include "clientux/system/skeeto_laser_round.h"
 #include "bus/helpers/skeeto_memread.h"
@@ -1177,8 +1178,6 @@ void SupplyScanPump() {
 	}
 	SupplyScanHudPublish();
 }
-
-
 
 void CampaignOutlineInvokeSetGlowType(void* glowEntity, int type) {
 	if (g_campaignSetGlowType)

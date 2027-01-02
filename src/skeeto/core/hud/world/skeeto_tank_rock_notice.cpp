@@ -6,6 +6,7 @@
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "hud/shared/skeeto_hud_finish.h"
 #include "bus/skeeto_host.h"
+#include "hud/shared/skeeto_hud_layout.h"
 #include "menu/shell/skeeto_menu_pages.h"
 #include "bus/engine/skeeto_netvars.h"
 #include "shared/ui_ids/world.generated.h"

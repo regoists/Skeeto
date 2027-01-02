@@ -38,6 +38,11 @@ def main():
 #include <cstring>
 #include "settings/skeeto_settings_fields.cpp"
 #include "test_support/settings_capture.h"
+#include "hud/shared/skeeto_hud_layout.h"
+#include "settings/skeeto_settings_save_schedule.h"
+bool g_optHudResolutionScale = false;
+bool SurfGetScreenSize(int*, int*) { assert(false); return false; }
+void RequestDeferredSettingsSave(std::uint32_t) { assert(false); }
 static DWORD fakeNow = 1000;
 static bool g_optBloodSplat = true, g_optSound = true, g_optFeedbackInterruptSound = false;
 static bool featuresOn = true, inGame = true, loading = false;
@@ -49,11 +54,6 @@ static bool EngDrawingLoading() { return loading; }
 enum class SfxEmitBus { InterruptFeedback, ClientUx };
 static void EngEmitLocalSfxBus(const char*, float, SfxEmitBus) { ++emits; }
 """,
-        definitions("skeeto_host.h", r"^constexpr int kHudFont(?:Min|Max) = .*;", 2),
-        definitions("skeeto_host.h", r"^constexpr int kHudScale(?:Min|Max|Step) = .*;", 3),
-        require_block(locate("skeeto_client_runtime.cpp"), r"^void HudClampFont\(int\* font\) \{"),
-        require_block(locate("skeeto_surf_helpers.cpp"), r"^void ClampHudAbsCoord\("),
-        require_block(locate("skeeto_surf_helpers.cpp"), r"^int HudClampScale\("),
         definitions(clock, r"^(?:static )?(?:int|bool) g_(?:optClock|clock(?:Align|Abs|OffX|OffY|Font|Scale|LayoutFont|HudSawLayoutFont|Texture)) = [^;\n]+;", 10),
         definitions(netgraph, r"^(?:int|bool) g_(?:optNetGraphHud|netGraphHud(?:Detail|Align|Abs|OffX|OffY|Font|Scale|LayoutFont|Texture)) = [^;\n]+;", 10),
         definitions(cache_hud, r"^(?:static )?(?:int|bool) g_(?:optCacheOffloadHud|cacheHud(?:Font|Abs|OffX|Dirty)) = [^;\n]+;", 5),
@@ -172,7 +172,7 @@ int main() {
         folder = Path(temp)
         cpp = write_cpp(folder / "case.cpp", "\n".join(parts))
         exe = folder / "case.exe"
-        compile_cpp([cpp], exe, flags=CPP17, includes=[CORE])
+        compile_cpp([cpp, CORE / "hud/shared/skeeto_hud_layout.cpp"], exe, flags=CPP17, includes=[CORE])
         check_fixture(exe)
     print("PASS feature-owned Clock, NetGraph, Cache Offload HUD and Blood Splat settings and lifecycle")
 

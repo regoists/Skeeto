@@ -12,6 +12,7 @@ HOST = r'''
 #include "bus/skeeto_host.h"
 #include "bus/engine/skeeto_netvars.h"
 #include "bus/helpers/skeeto_memread.h"
+#include "hud/shared/skeeto_hud_layout.h"
 #include "hud/team/skeeto_team_roster.h"
 #include "platform/skeeto_player_resource.h"
 #include <algorithm>

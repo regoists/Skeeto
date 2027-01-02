@@ -13,7 +13,6 @@ extern bool g_optParrySkeet;
 extern bool g_optParryMeleeSkeet;
 extern bool g_optLadderStep;
 extern bool g_optJockeyLeap;
-extern bool g_optPauseSampling;
 extern int g_parryFlashDurationTenths;
 
 // Loose parry cues are scanned under the game directory (def in client_runtime).

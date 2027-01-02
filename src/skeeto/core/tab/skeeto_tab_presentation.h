@@ -1,6 +1,7 @@
 #pragma once
 
 #include "panels/skeeto_panel_draw.h"
+#include "hud/shared/skeeto_hud_layout.h"
 
 // A design moves whole data groups. The sampled row, team order, score
 // ownership and icon lookup stay in the TAB board.

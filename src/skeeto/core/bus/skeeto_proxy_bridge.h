@@ -13,8 +13,6 @@ extern bool g_menuParked;
 extern int g_menuPage;
 extern int g_menuSub;
 extern bool g_optPluginPlatform;
-extern bool g_optHideAllWorldHud;
-extern bool g_optPauseSampling;
 extern std::atomic_bool g_mapEnterGameThreadResetPending;
 extern std::atomic<int> g_dbgLifeState;
 extern int g_handleLookupState;

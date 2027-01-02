@@ -8,8 +8,6 @@ void ConEcho(const char* s);
 bool ListenDetectHost();
 bool EngInGame();
 
-extern bool g_optHideAllCustomHud;
-extern bool g_optPauseSampling;
 extern bool g_optLocalBug;
 extern bool g_optClientAcidOutline;
 extern bool g_optCampaignTankPropOutline;
@@ -17,7 +15,6 @@ extern bool g_optCampaignTankBodyOutline;
 extern bool g_optCampaignWitchOutline;
 extern bool g_optLaserSightOutline;
 extern bool g_optInteractScan;
-extern bool g_optHideAllWorldHud;
 extern bool g_interactScanArm;
 extern bool g_optLocalCharChange;
 

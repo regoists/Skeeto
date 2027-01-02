@@ -1,8 +1,14 @@
 #include "settings/skeeto_hud_gate_settings.h"
+#include "settings/skeeto_hud_visibility.h"
 #include "settings/skeeto_settings_registry.h"
 
 #include <cstdio>
 #include <cstring>
+#include <iterator>
+
+bool g_optHideAllCustomHud = false;
+bool g_optHideAllWorldHud = false;
+bool g_optPauseSampling = false;
 
 HudSuite g_hudSuite = HudSuite::Off;
 HudSuiteOptions g_hudSuiteOptions[int(HudSuite::Count)];
@@ -16,7 +22,7 @@ constexpr SuiteKeys kSuiteKeys[] = {
 #include "hud/suites/skeeto_hud_suite_list.inl"
 #undef SKEETO_HUD_SUITE
 };
-static_assert(_countof(kSuiteKeys) == int(HudSuite::Count)-1);
+static_assert(std::size(kSuiteKeys) == int(HudSuite::Count)-1);
 }
 static constexpr int kAnnouncement = 1 << HudPartAnnouncement;
 // Each independent component owns one key outside the original *_parts mask.

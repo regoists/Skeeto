@@ -1,5 +1,6 @@
 #include "settings/skeeto_cap_hud_settings.h"
 #include "bus/skeeto_host.h"
+#include "hud/shared/skeeto_hud_layout.h"
 #include "settings/skeeto_settings_registry.h"
 #include "view/skeeto_xhair_palette.h"
 

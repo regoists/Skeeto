@@ -1,6 +1,7 @@
 #include "menu/pages/skeeto_killfeed_menu.h"
 #include "hud/satellite/skeeto_stock_hud.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
+#include "hud/shared/skeeto_hud_layout.h"
 #include "shared/skeeto_runtime.h"
 
 static bool KillFeedHudMenuKeyImpl(int digit, int dir) {

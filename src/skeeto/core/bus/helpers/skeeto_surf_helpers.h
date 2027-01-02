@@ -76,14 +76,6 @@ bool SurfApplyGlyphFace(void* surf,
 extern bool g_sktUiFontsHold;
 extern DWORD g_sktUiReloadNoticeUntil;
 
-// HUD layout (defs in client_runtime).
-int HudClampScale(int s);
-int HudScalePx(int base, int scalePct);
-void ClampHudAbsCoord(bool abs, int* ox, int* oy, int oxLo, int oxHi);
-void HudPlacePanel(int sw, int sh, int pw, int ph, int align, int ox, int oy, int* x, int* y);
-void HudFinalizePos(bool* abs, int* ox, int* oy, int align, int sw, int sh, int pw, int ph, int* x, int* y);
-
-
 struct SurfPaintDrawingScope {
 	SurfPaintDrawingScope* previous;
 	bool active = false;
@@ -106,8 +98,6 @@ private:
 	int prevH;
 };
 
-void HudRefreshResolutionScale();
-int HudScalePxPanel(int base, int scalePct, bool panelResScale);
 void SurfOutline(int x0, int y0, int x1, int y1);
 void SurfDrawTextured(int x0, int y0, int x1, int y1, int id);
 bool SurfDrawTexturedUv(int x0, int y0, int x1, int y1, int id, float s0, float t0, float s1, float t1);
