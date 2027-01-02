@@ -24,4 +24,5 @@ void CfgOvLoadPreviewIfNeeded();
 void CfgOvApply(bool chapterEdge);
 bool CfgOvCycle(int delta);
 bool CfgOvSetById(const char* id);
+void CfgOvToggleRestore();
 void CfgOvRestoreTouched();

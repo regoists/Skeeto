@@ -30,6 +30,7 @@ Skeeto 公开交流群：1134573906
 - 修复多开游戏时准星、按键转发、对话框或剪贴板操作可能关联到另一个游戏窗口的问题。 (@regoists)
 - 修复读取不完整的玩家数据时，TAB 面板或章节统计可能触发访问异常的问题。无效的击杀统计样本会整组丢弃。 (@regoists)
 - 修复关闭 Skeeto 时，主页或宏编辑器的文本框可能继续占用键盘焦点的问题。 (@regoists)
+- 修复关闭再开启 CFG 还原后，停用预设可能用旧值覆盖玩家手动调整的问题。 (@regoists)
 	Skeeto Core:
 Fixed:
 - Wait for a missing Workshop package to appear instead of repeating update setup every 30 seconds. (@WALZX123)
@@ -40,6 +41,7 @@ Fixed:
 - Fixed the crosshair, forwarded input, dialogs and clipboard operations targeting another game window when multiple instances are running. (@regoists)
 - Fixed a possible access violation in the TAB panel and chapter statistics when a player field is only partly readable. Incomplete kill samples are discarded. (@regoists)
 - Fixed a home screen or macro editor text field retaining keyboard focus when Skeeto shuts down. (@regoists)
+- Fixed disabling a CFG preset restoring stale values over manual edits after restore tracking was switched off and back on. (@regoists)
 
 ## 2.3.8（2027-01-02） ——> 本次更新由 @regoists (regoists)、@NullExir (NullExir)、@西红柿炒蕃茄吖 (whistle003)、@Miku哒呦_ (WALZX123) 和 @Rain_wen (wen285) 共同开发。Developed by @regoists (regoists), @NullExir (NullExir), @西红柿炒蕃茄吖 (whistle003), @Miku哒呦_ (WALZX123) and @Rain_wen (wen285).
 	Skeeto核心：

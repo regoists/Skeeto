@@ -8,8 +8,6 @@
 #include <string>
 #include <vector>
 
-static SkeetoSettingsModule settings;
-bool SkeetoSettingsRegister(const SkeetoSettingsModule& module) { settings = module; return true; }
 char g_gameL4d2Dir[MAX_PATH] = ".";
 int g_menuPage = kMenuPageCfgOverride, g_menuSub = 0;
 void* g_cvar = nullptr;
@@ -25,13 +23,27 @@ bool MenuSelectChoice(int digit) { selection = digit; return true; }
 void SaveSettings() { ++saves; }
 void Log(const char*, ...) {}
 void ConEcho(const char* line) { output.emplace_back(line); }
-void EngClientCmd(const char* command) { commands.emplace_back(command); }
+// Stand in for the client process. The production parser and restore ledger
+// read this value before the fake engine applies the selected file.
+static int speed, reads, restores;
+void EngClientCmd(const char* command) {
+    commands.emplace_back(command);
+    if (!strcmp(command, "exec skeeto_alpha")) speed = 7;
+}
 bool SkeetoFeaturesOn() { return true; }
 bool UnlockConCommand(const char*, int, int) { return true; }
-void* CvarFind(const char*) { return nullptr; }
-bool CvarReadValueSnapshot(void*, CvarValueSnapshot&) { return false; }
-CvarTextResult CvarRestoreNativeClientValue(void*, const CvarValueSnapshot&) {
-    return CvarTextResult::Unavailable;
+void* CvarFind(const char* name) { return !strcmp(name, "test_speed") ? &speed : nullptr; }
+bool CvarReadValueSnapshot(void* var, CvarValueSnapshot& value) {
+    assert(var == &speed);
+    ++reads;
+    value.integer = speed;
+    return true;
+}
+CvarTextResult CvarRestoreNativeClientValue(void* var, const CvarValueSnapshot& value) {
+    assert(var == &speed);
+    ++restores;
+    speed = value.integer;
+    return CvarTextResult::Applied;
 }
 
 static void run(const char* op, const char* id = nullptr) {
@@ -47,6 +59,40 @@ static void preset(const char* name, const char* contents) {
     fclose(file);
 }
 
+enum class Restart { Menu, Console, Reapply, Reload, NoApply, SettingsReset };
+
+static void CheckRestoreLifetime(Restart restart) {
+    SkeetoSettingsResetAll();
+    speed = 10;
+    reads = restores = 0;
+    assert(CfgOverrideMenuKey(5));
+    run("set", "skeeto_alpha");
+    assert(speed == 7 && reads == 1 && !restores);
+    if (restart == Restart::SettingsReset) {
+        SkeetoSettingsResetAll();
+        SkeetoSettingsLoadLine("cfg_override=1");
+        SkeetoSettingsLoadLine("cfg_override_preset=skeeto_alpha");
+        SkeetoSettingsLoadLine("cfg_override_restore=1");
+    } else {
+        assert(CfgOverrideMenuKey(5));
+        if (restart == Restart::Menu) assert(CfgOverrideMenuKey(1));
+        if (restart == Restart::Console) run("off");
+    }
+    assert(speed == 7 && !restores);
+
+    // Once tracking ends, an intervening player edit must survive the next
+    // restore, even if the override itself stayed on the entire time.
+    speed = 40;
+    if (restart != Restart::SettingsReset) assert(CfgOverrideMenuKey(5));
+    if (restart == Restart::Menu || restart == Restart::Console) run("on");
+    if (restart == Restart::Reapply) assert(CfgOverrideMenuKey(4));
+    if (restart == Restart::Reload || restart == Restart::SettingsReset) run("reload");
+    const bool applied = restart != Restart::NoApply;
+    assert(speed == (applied ? 7 : 40));
+    assert(CfgOverrideMenuKey(1));
+    assert(speed == 40 && reads == (applied ? 2 : 1) && restores == (applied ? 1 : 0));
+}
+
 int main() {
     static_assert(sizeof(g_cfgOverridePreset) == 48);
     assert(CreateDirectoryA("cfg", nullptr));
@@ -59,7 +105,7 @@ int main() {
     preset("skeeto_beta.cfg", "\xef\xbb\xbf// preview\r\nvolume 1\n");
     preset("skeeto_alpha.cfg", "volume 0\n");
     preset("other.cfg", "ignored\n");
-    settings.load("cvar_override_preset", "  skeeto_beta\t");
+    SkeetoSettingsLoadDispatch("cvar_override_preset", "  skeeto_beta\t");
     run("list");
     assert(output.size() == 2 && output[0] == "  skeeto_alpha" && output[1] == "  skeeto_beta  <--");
     assert(!saves && commands.empty() && !g_optCfgOverride);
@@ -81,12 +127,16 @@ int main() {
     assert(!g_optCfgOverride && commands.size() == 3 && saves == 6);
     SkCmd_CfgApply(nullptr);
     assert(g_optCfgOverride && commands.size() == 4 && commands.back() == "exec skeeto_beta" && saves == 7);
-    settings.reset();
+    SkeetoSettingsResetAll();
     assert(g_cfgOvNeedScan && !g_cfgOvLoaded && !g_cfgOverridePreset[0] && !g_cfgOvPresetCount);
-    settings.load("cfg_override_preset", "skeeto_12345678901234567890123456789012345678901234567890");
+    SkeetoSettingsLoadDispatch("cfg_override_preset", "skeeto_12345678901234567890123456789012345678901234567890");
     assert(strlen(g_cfgOverridePreset) == sizeof(g_cfgOverridePreset)-1);
     run("list");
     assert(g_cfgOvPresetIdx == 0 && !strcmp(g_cfgOverridePreset, "skeeto_alpha"));
     assert(saves == 7 && commands.size() == 4);
+    preset("skeeto_alpha.cfg", "test_speed 7\n");
+    for (auto restart : {Restart::Menu, Restart::Console, Restart::Reapply,
+                         Restart::Reload, Restart::NoApply, Restart::SettingsReset})
+        CheckRestoreLifetime(restart);
     puts("CFG command, menu, preset loading and settings checks passed");
 }

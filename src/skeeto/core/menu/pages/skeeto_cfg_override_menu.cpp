@@ -33,7 +33,7 @@ static bool CfgOverrideMenuKeyImpl(int digit, int dir) {
 		CfgOvApply(false);
 		break;
 	case CfgOverrideMenuAction::ToggleRestore:
-		g_optCfgOverrideRestore = !g_optCfgOverrideRestore;
+		CfgOvToggleRestore();
 		break;
 	default:
 		return false;
