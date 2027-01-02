@@ -43,6 +43,7 @@ def snapshot(root):
         CORE, PROXY, HELPER, RESOURCE, CORE_LINK, PROXY_LINK,
         SOURCE / "core/skeeto_version.generated.h",
         SOURCE / "core/shared/skeeto_ui_ids.generated.inc",
+        SOURCE / "core/shared/skeeto_ui_en.inc",
         locate("skeeto_menu_catalog.generated.inc", root / SOURCE / "core").relative_to(root),
         OBJECTS / "wininet/generated/wininet.def",
         OBJECTS / "wininet/generated/wininet_thunks.asm",
@@ -168,10 +169,10 @@ def main():
         assert_changed(shared_header, changed_helper, {CORE, CORE_LINK, HELPER, RESOURCE, OBJECTS / "cache_host/skeeto_cache_host.obj"})
         verify_images(root)
 
-        english = root / SOURCE / "core/shared/skeeto_ui_en.inc"
+        english = root / SOURCE / "core/shared/ui_en/hud_status.inc"
         copy_before = english.read_bytes()
-        old = b'SKEETO_UI(ScriptDamageKillCounterMode, L"Kill counter mode")'
-        new = b'SKEETO_UI(ScriptDamageKillCounterMode, L"Probe kill counter mode")'
+        old = b'ScriptDamageKillCounterMode, L"Kill counter mode")'
+        new = b'ScriptDamageKillCounterMode, L"Probe kill counter mode")'
         assert copy_before.count(old) == 1
         english.write_bytes(copy_before.replace(old, new))
         catalog = locate("skeeto_menu_catalog.generated.inc", root / SOURCE / "core")
@@ -180,7 +181,8 @@ def main():
         build(root, no_game, "One English menu label")
         changed_english = snapshot(root)
         assert_changed(changed_helper, changed_english, {
-            CORE, CORE_LINK, catalog.relative_to(root), OBJECTS / "core/skeeto_ui_text.obj",
+            CORE, CORE_LINK, catalog.relative_to(root), SOURCE / "core/shared/skeeto_ui_en.inc",
+            OBJECTS / "core/skeeto_ui_text.obj",
         } | consumers)
         assert b'Probe kill counter mode' in catalog.read_bytes()
 

@@ -3,7 +3,7 @@
 #include "shared/skeeto_ui_text.h"
 // Build-time catalog descriptions; names/order/targets remain in the menus.
 // Generated catalog references these immutable Chinese strings, with English
-// from the same UiId in skeeto_ui_en.inc.
+// from the same UiId in shared/ui_en/.
 struct MenuDiscoverySummary { int page; UiTextEntry text; };
 static constexpr MenuDiscoverySummary kMenuDiscoverySummaries[] = {
     {kMenuPageHitFeedback,{UiId::FindAboutFeedback,L"为命中和击杀选择图像、声音等反馈，并分别配置不同目标。"}},

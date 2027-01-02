@@ -524,8 +524,8 @@ void ExerciseHudMenuPaint(Line line, Footer footer, COLORREF color, OnOff onoff)
 	footer();
 }
 ''', encoding="utf-8-sig")
-    english = root / CORE / "shared/skeeto_ui_en.inc"
-    english.write_text(english.read_text(encoding="utf-8-sig") + "".join(
+    english = root / CORE / "shared/ui_en/exercise.inc"
+    english.write_text("".join(
         f'\nSKEETO_UI({name}, L"{text}")' for name, text in (
             ("ExerciseRow", "Exercise row"), ("ExerciseRowHint", "Exercise"),
             ("ExerciseHudEntry", "[5] Exercise HUD [Settings]"), ("ExerciseHudToggle", "[1] Exercise switch %s")))
