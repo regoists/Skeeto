@@ -37,6 +37,9 @@ def fixture():
         block(adren, r"^void AdrenHudOnLocalUsed\("),
         finale[finale.index("static constexpr int kFinaleTankNodeMax"):finale.index("static void FinaleHudEnsureFonts")],
         finale[finale.index("void FinaleRescueHudClear()"):finale.index("void FinaleRescueHudPaint()")],
+        "static std::wstring clockText(bool fake) {",
+        finale[finale.index("const int elapsedSec ="):finale.index("wchar_t status[")],
+        "return num; }",
         rows[rows.index("enum class PosScaleHudMenuAction"):rows.index("#endif", rows.index("enum class PosScaleHudMenuAction"))],
         block(rows, r"^inline constexpr PosScaleHudMenuItem kFinaleHudMenuItems") + ";",
         block(menu, r"^bool FinaleHudMenuKey\("),
@@ -49,6 +52,8 @@ def fixture():
 
 STUBS = r'''
 #include <cassert>
+#include <cstdarg>
+#include <cstdio>
 #include <string>
 #include "settings/skeeto_settings_registry.h"
 #include "settings/skeeto_satellite_hud_settings.h"
@@ -69,7 +74,13 @@ int g_menuPage = kMenuPageFinaleHud, g_menuSub, saves;
 DWORD tick = 100;
 #define GetTickCount() tick
 bool SkeetoFeaturesOn() { return enabled; }
-void Log(const char*, ...) {}
+char lastEvent[128];
+void Log(const char* format, ...) {
+    va_list args;
+    va_start(args, format);
+    vsnprintf(lastEvent, sizeof(lastEvent), format, args);
+    va_end(args);
+}
 void EngClientCmd(const char*) {}
 void MenuNavigate(int) {}
 bool MenuSelectChoice(int) { return true; }
@@ -144,7 +155,24 @@ int main() {
     assert(FinaleHudMenuKey(3) && !g_finaleHudAbs && !g_finaleHudOffX && g_finaleHudOffY == 34);
     assert(FinaleRescueHudIsLive() && g_finaleRescueVehicleReady);
     assert(FinaleHudMenuKey(1) && !FinaleRescueHudIsLive() && !g_finaleTankNodeCount);
-    assert(!g_finaleRescueVehicleReady && !g_finaleRescueVehicleAt && saves == 5);
+    assert(!g_finaleRescueVehicleReady && !g_finaleRescueT0 && saves == 5);
+    assert(clockText(true) == L"02:35");
+    assert(FinaleHudMenuKey(1) && g_optFinaleRescueHud);
+    for (DWORD start : {0ul, 100ul, 0xfffffff0ul}) {
+        tick = start;
+        FinaleRescueHudStart("start");
+        assert(clockText(false) == L"00:00");
+        tick += 2016;
+        assert(clockText(false) == L"00:02");
+        FinaleRescueHudOnTankSpawn();
+        assert(std::string(lastEvent) == "finale rescue tank node=1 elapsed=2s");
+        tick += 60000;
+        FinaleRescueHudOnVehicleReady();
+        assert(std::string(lastEvent) == "finale rescue vehicle_ready elapsed=62s");
+        tick += 1000;
+        assert(clockText(false) == L"01:03");
+        FinaleRescueHudClear();
+    }
     AdrenHudOnLocalUsed();
     assert(g_adrenRefresh);
     g_hazZones[7].type = 2; g_groundHazards[0].visible = true;

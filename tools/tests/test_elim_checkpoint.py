@@ -1,4 +1,4 @@
-"""Exercise Elimination's production checkpoint sampler and Paint boundaries."""
+"""Exercise the production checkpoint sampler, Paint boundaries and round clock."""
 import _fixture_paths
 from pathlib import Path
 import tempfile
@@ -10,6 +10,12 @@ PRELUDE = r"""
 #include <atomic>
 #include <cassert>
 #include <cstring>
+#include <initializer_list>
+
+using DWORD = unsigned long;
+static DWORD tick = 0;
+static unsigned clockReads = 0;
+static DWORD GetTickCount() { ++clockReads; return tick; }
 
 constexpr int kCkptZkN = 9;
 static int current[kCkptZkN]{};
@@ -40,7 +46,31 @@ static void ElimPersistMarkChanged() { ++persistenceCalls; }
 """
 
 CASES = r"""
+static void testRoundClock() {
+    RoundTimerOnEnd();
+    assert(RoundElapsedMs() == 0 && clockReads == 0);
+    for (DWORD start : {0ul, 100ul, 0xfffffff0ul}) {
+        tick = start;
+        RoundTimerOnStart();
+        assert(RoundElapsedMs() == 0);
+        tick += 16;
+        assert(RoundElapsedMs() == 16);
+        tick += 2000;
+        assert(RoundElapsedMs() == 2016);
+        RoundTimerOnEnd();
+        const auto frozenReads = clockReads;
+        tick += 5000;
+        RoundTimerOnEnd();
+        assert(RoundElapsedMs() == 2016 && clockReads == frozenReads);
+    }
+    RoundTimerOnStart();
+    tick += 300;
+    RoundTimerOnStart();
+    assert(RoundElapsedMs() == 0);
+}
+
 int main() {
+    testRoundClock();
     current[0]=4;
     ElimCkptPaintPump();
     assert(g_elimCi==0 && persistenceCalls==0 && reads==1);
@@ -121,6 +151,12 @@ def main():
     assert "ElimCkptResetSample" not in block(feedback, r"^static void DiscardFeedbackWork\(")
 
     definitions = [
+        required_match(elim, r"^static DWORD g_roundT0[^\n]+;", label="Round start"),
+        required_match(elim, r"^static bool g_roundTiming[^\n]+;", label="Round running"),
+        required_match(elim, r"^static DWORD g_roundFrozenMs[^\n]+;", label="Round end"),
+        block(elim, r"^void RoundTimerOnStart\("),
+        block(elim, r"^void RoundTimerOnEnd\("),
+        block(elim, r"^DWORD RoundElapsedMs\("),
         required_match(elim, r"^static int g_elimCkptZk[^\n]+;", label="Elimination baseline"),
         required_match(elim, r"^static bool g_elimCkptHaveSample[^\n]+;", label="Elimination validity"),
         block(elim, r"^void ElimCkptResetSample\("),
@@ -128,7 +164,7 @@ def main():
     ]
     with tempfile.TemporaryDirectory(prefix="skeeto-elim-checkpoint-") as temp:
         compile_run("\n".join([PRELUDE, *definitions, CASES]), Path(temp))
-    print("Elimination checkpoint and Paint boundary checks passed")
+    print("Elimination checkpoint, Paint boundary and round clock checks passed")
 
 
 if __name__ == "__main__":
