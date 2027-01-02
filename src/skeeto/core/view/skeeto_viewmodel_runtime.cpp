@@ -7,17 +7,12 @@
 #include "bus/skeeto_paint_thread.h"
 #include "bus/skeeto_paint_snapshot.h"
 #include "bus/skeeto_paint_pawn.h"
-#include "settings/skeeto_settings_save_schedule.h"
-#include "menu/shell/skeeto_menu_page.h"
 
 #include "shared/skeeto_runtime.h"
-#include "menu/shell/skeeto_menu_input_runtime.h"
-#include "menu/shell/skeeto_menu_navigate.h"
 #include "bus/helpers/skeeto_entity_handle.h"
 #include "bus/engine/skeeto_netvars.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "view/skeeto_skviewmodel.h"
-#include "shared/ui_ids/camera.generated.h"
 #include "view/skeeto_viewmodel_io.h"
 #include "settings/skeeto_viewmodel_settings.h"
 
@@ -39,8 +34,7 @@ static skviewmodel::Store g_vmStore{};
 static bool g_vmIoBusy = false, g_vmReady = false, g_vmWritable = true;
 static bool g_vmDirty = false, g_vmSaveFailed = false;
 static DWORD g_vmSaveAt = 0;
-static int g_vmEditSlot = 0;
-static UiToken g_vmStatus = UiId::VmStatusInitial;
+static ViewModelStatus g_vmStatus = ViewModelStatus::Initial;
 static ViewModelBinding g_vmBindings[2]{};
 static void* g_vmLocal = nullptr;
 using ViewModelCalcFn = void(__thiscall*)(void*, void*, const skviewmodel::Vec&, const skviewmodel::Vec&);
@@ -54,184 +48,105 @@ static uint32_t g_vmSaveRequests = 0, g_vmLoadRequests = 0;
 void ViewModelRequestSave() {
     if (!g_vmReady || !g_vmWritable || g_vmIoBusy || !g_vmDirty) return;
     g_vmDirty = false; g_vmSaveFailed = false; g_vmIoBusy = true;
-    g_vmStatus = UiId::VmStatusSaving;
+    g_vmStatus = ViewModelStatus::Saving;
     ++g_vmSaveRequests;
     ViewModelIoQueueSave(g_vmStore);
 }
 
-static constexpr ViewModelMenuItem kViewModelMenuItems[] = {
-    {UiId::ViewModelEnabled, L"持枪视角调整", ViewModelMenuAction::Enabled},
-    {UiId::ViewModelMirror, L"全局镜像反转", ViewModelMenuAction::Mirror},
-    {UiId::ViewModelMirrorModel, L"当前模型镜像反转", ViewModelMenuAction::MirrorModel},
-    {UiId::ViewModelPosX, L"左右位置 X", ViewModelMenuAction::PosX},
-    {UiId::ViewModelPosY, L"前后位置 Y", ViewModelMenuAction::PosY},
-    {UiId::ViewModelPosZ, L"上下位置 Z", ViewModelMenuAction::PosZ},
-    {UiId::ViewModelPitch, L"上下俯仰 Pitch", ViewModelMenuAction::Pitch},
-    {UiId::ViewModelYaw, L"左右偏转 Yaw", ViewModelMenuAction::Yaw},
-    {UiId::ViewModelRoll, L"侧向倾斜 Roll", ViewModelMenuAction::Roll},
-    {UiId::ViewModelMoveStep, L"移动步长", ViewModelMenuAction::MoveStep},
-    {UiId::ViewModelAngleStep, L"旋转步长", ViewModelMenuAction::AngleStep},
-    {UiId::ViewModelPivotX, L"旋转原点左右 X", ViewModelMenuAction::PivotX},
-    {UiId::ViewModelPivotY, L"旋转原点前后 Y", ViewModelMenuAction::PivotY},
-    {UiId::ViewModelPivotZ, L"旋转原点上下 Z", ViewModelMenuAction::PivotZ},
-    {UiId::ViewModelScale, L"模型缩放", ViewModelMenuAction::Scale},
-    {UiId::ViewModelSlot, L"编辑模型", ViewModelMenuAction::Slot},
-    {UiId::ViewModelResetPosition, L"归零当前位置", ViewModelMenuAction::ResetPosition},
-    {UiId::ViewModelResetRotation, L"归零当前旋转", ViewModelMenuAction::ResetRotation},
-    {UiId::ViewModelResetAll, L"归零当前模型全部调整", ViewModelMenuAction::ResetAll},
-    {UiId::ViewModelReload, L"重新读取已保存配置", ViewModelMenuAction::Reload},
-};
-static constexpr int kViewModelMenuPageCount = (sizeof(kViewModelMenuItems) / sizeof(kViewModelMenuItems[0]) + 8) / 9;
-static_assert(sizeof(kViewModelMenuItems) / sizeof(kViewModelMenuItems[0]) == 20, "viewmodel menu must keep full pages before the final action");
-const ViewModelMenuItem* ViewModelMenuItemAt(int sub, int digit) {
-    if (sub < 0 || sub >= kViewModelMenuPageCount || digit < 1 || digit > 9) return nullptr;
-    const int index = sub * 9 + digit - 1;
-    return index < int(sizeof(kViewModelMenuItems) / sizeof(kViewModelMenuItems[0])) ? &kViewModelMenuItems[index] : nullptr;
+ViewModelPreview ViewModelInspect(bool secondary) {
+    const auto& b = g_vmBindings[secondary];
+    ViewModelPreview info{b.label, nullptr, g_vmStatus};
+    if (g_vmReady && b.model[0]) {
+        static const skviewmodel::Pose zero{};
+        info.pose = b.profile < 0 ? &zero : &g_vmStore.records[b.profile].pose;
+    }
+    if ((g_viewModelSettings.mirrorEnabled || g_viewModelSettings.mirrorPerModel) && g_vmMirrorFailed)
+        info.status = ViewModelStatus::MirrorError;
+    else if (g_vmMirrorConflict)
+        info.status = ViewModelStatus::MirrorConflict;
+    else if (g_viewModelSettings.enabled && g_vmHookFailed)
+        info.status = ViewModelStatus::HookError;
+    return info;
 }
 
-const skviewmodel::Pose* ViewModelMenuPose() {
-    const auto& b = g_vmBindings[g_vmEditSlot];
-    if (!g_vmReady || !b.model[0]) return nullptr;
-    static const skviewmodel::Pose zero{};
-    return b.profile < 0 ? &zero : &g_vmStore.records[b.profile].pose;
-}
-const wchar_t* ViewModelMenuModelName() {
-    const auto& b = g_vmBindings[g_vmEditSlot];
-    return b.label[0] ? b.label : UiText(UiId::VmNoModel, L"进入游戏并拿起需要调整的武器或物品。");
-}
-const wchar_t* ViewModelStatusText() {
-    if ((g_viewModelSettings.mirrorEnabled || g_viewModelSettings.mirrorPerModel) && g_vmMirrorFailed) return UiText(UiId::ViewModelMirrorError, L"镜像接口不匹配，已停止镜像。位置与角度调整仍可使用。");
-    if (g_vmMirrorConflict) return UiText(UiId::ViewModelMirrorConflict, L"逐模型镜像状态不一致，且共用或无法确认武器脚本句柄；为保持剔除与骨骼方向一致，已暂停这对模型的镜像。");
-    if (g_viewModelSettings.enabled && g_vmHookFailed)
-        return UiText(UiId::VmStatusHookError, L"当前游戏接口不匹配，调整未启用。");
-    switch (g_vmStatus) {
-    case UiId::VmStatusInitial: return UiText(UiId::VmStatusInitial, L"打开菜单或启用功能时读取模型配置。");
-    case UiId::VmStatusLoading: return UiText(UiId::VmStatusLoading, L"正在读取模型配置...");
-    case UiId::VmStatusReady: return UiText(UiId::VmStatusReady, L"按模型自动保存；与 L4N 的位置调整叠加。");
-    case UiId::VmStatusSaving: return UiText(UiId::VmStatusSaving, L"正在保存模型配置...");
-    case UiId::VmStatusSaved: return UiText(UiId::VmStatusSaved, L"模型配置已保存。");
-    case UiId::VmStatusEdited: return UiText(UiId::VmStatusEdited, L"已调整，稍后自动保存。");
-    case UiId::VmStatusLoadError: return UiText(UiId::VmStatusLoadError, L"配置读取失败，保留原文件。修正后在最后一页重新读取。");
-    case UiId::VmStatusSaveError: return UiText(UiId::VmStatusSaveError, L"自动保存失败，原文件保留。排除占用后再次调整重试。");
-    case UiId::VmStatusHookError: return UiText(UiId::VmStatusHookError, L"当前游戏接口不匹配，调整未启用。");
-    case UiId::VmStatusCapacity: return UiText(UiId::VmStatusCapacity, L"已达到 256 个模型配置上限。");
-    case UiId::VmStatusBusy: return UiText(UiId::VmStatusBusy, L"正在自动保存当前调整，请稍后重新读取。");
-    default: return L"";
+void ViewModelRequestReload() {
+    if (g_vmIoBusy || (g_vmDirty && g_vmWritable)) {
+        g_vmStatus = ViewModelStatus::Busy;
+        return;
     }
+    g_vmDirty = false;
+    g_vmReady = false;
 }
-skviewmodel::Pose* ViewModelEditablePose() {
-    auto& b = g_vmBindings[g_vmEditSlot];
+
+static skviewmodel::Pose* ViewModelEditablePose(bool secondary) {
+    auto& b = g_vmBindings[secondary];
     if (!g_vmReady || !b.model[0]) return nullptr;
     if (b.profile < 0) {
         b.profile = g_vmStore.Ensure(b.model, b.checksum);
-        if (b.profile < 0) { g_vmStatus = UiId::VmStatusCapacity; return nullptr; }
+        if (b.profile < 0) { g_vmStatus = ViewModelStatus::Capacity; return nullptr; }
         for (auto& other : g_vmBindings)
             if (other.checksum == b.checksum && skviewmodel::SameProfileModel(other.model, b.model)) other.profile = b.profile;
     }
     return &g_vmStore.records[b.profile].pose;
 }
-static float* ViewModelAxis(skviewmodel::Pose* pose, ViewModelMenuAction action) {
-    switch (action) {
-    case ViewModelMenuAction::PosX: return &pose->position.x;
-    case ViewModelMenuAction::PosY: return &pose->position.y;
-    case ViewModelMenuAction::PosZ: return &pose->position.z;
-    case ViewModelMenuAction::Pitch: return &pose->rotation.x;
-    case ViewModelMenuAction::Yaw: return &pose->rotation.y;
-    case ViewModelMenuAction::Roll: return &pose->rotation.z;
-    case ViewModelMenuAction::PivotX: return &pose->pivot.x;
-    case ViewModelMenuAction::PivotY: return &pose->pivot.y;
-    case ViewModelMenuAction::PivotZ: return &pose->pivot.z;
-    default: return nullptr;
-    }
-}
+
 static void ViewModelEdited(skviewmodel::Pose& pose) {
     pose.Rebuild();
     if (!g_vmDirty || g_vmSaveFailed) g_vmSaveAt = GetTickCount() + 750u;
     g_vmDirty = true; g_vmSaveFailed = false;
-    g_vmStatus = g_vmWritable ? UiId::VmStatusEdited : UiId::VmStatusLoadError;
+    g_vmStatus = g_vmWritable ? ViewModelStatus::Edited : ViewModelStatus::LoadError;
 }
-static void ViewModelStepsChanged() {
-    RequestDeferredSettingsSave(GetTickCount() + 400u);
+
+void ViewModelToggleModelMirror(bool secondary) {
+    auto* pose = ViewModelEditablePose(secondary);
+    if (!pose) return;
+    pose->mirror = !pose->mirror;
+    ViewModelEdited(*pose);
+    ViewModelMirrorUseProfile(pose->mirror);
 }
-bool ViewModelGlobalMirrorActive() {
-    return !g_viewModelSettings.mirrorPerModel && g_viewModelSettings.mirrorEnabled;
-}
-void ViewModelMirrorSetGlobal(int command) {
-    const bool wasGlobalOn = ViewModelGlobalMirrorActive();
-    g_viewModelSettings.mirrorPerModel = false;
-    g_viewModelSettings.mirrorEnabled = command == 2 ? !wasGlobalOn : command != 0;
-    if (g_viewModelSettings.mirrorEnabled) g_viewModelSettings.enabled = true;
-    ViewModelStepsChanged();
-}
-void ViewModelMenuAdjust(int direction) {
-    const auto* selected = ViewModelMenuItemAt(g_menuSub, MenuChoiceDigit());
-    if (!selected) return;
-    const auto action = selected->action;
-    const bool fine = (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
-    if (action == ViewModelMenuAction::MoveStep || action == ViewModelMenuAction::AngleStep) {
-        const bool angle = action == ViewModelMenuAction::AngleStep;
-        g_viewModelSettings.AdjustStep(angle, direction, fine);
-        ViewModelStepsChanged(); return;
-    }
-    auto* pose = ViewModelEditablePose(); if (!pose) return;
-    if (action == ViewModelMenuAction::Scale) {
-        const float unit = .05f;
-        const float step = fine ? unit * .1f : unit;
-        pose->scale = skviewmodel::ClampScale(pose->scale + direction * step);
-        ViewModelEdited(*pose); return;
-    }
-    float* value = ViewModelAxis(pose, action); if (!value) return;
-    const bool angle = action >= ViewModelMenuAction::Pitch && action <= ViewModelMenuAction::Roll;
-    const float step = (angle ? g_viewModelSettings.angleStep : g_viewModelSettings.moveStep) * (fine ? .1f : 1.f);
-    const float limit = angle ? 180.f : 100.f;
-    *value = std::fmax(-limit, std::fmin(limit, *value + direction * step));
+
+void ViewModelResetPose(bool secondary, ViewModelReset part) {
+    auto* pose = ViewModelEditablePose(secondary);
+    if (!pose) return;
+    if (part == ViewModelReset::Position) pose->position = {};
+    else if (part == ViewModelReset::Rotation) pose->rotation = {};
+    else *pose = {};
     ViewModelEdited(*pose);
 }
-void ViewModelMenuKey(int digit) {
-    if (digit == 0) { ViewModelRequestSave(); MenuNavigate(kMenuPageRoot); return; }
-    const auto* item = ViewModelMenuItemAt(g_menuSub, digit); if (!item) return;
-    switch (item->action) {
-    case ViewModelMenuAction::Enabled:
-        g_viewModelSettings.enabled = !g_viewModelSettings.enabled; ViewModelStepsChanged(); break;
-    case ViewModelMenuAction::Mirror:
-        ViewModelMirrorSetGlobal(2); break;
-    case ViewModelMenuAction::MirrorModel: {
-        auto* pose = ViewModelEditablePose(); if (!pose) break;
-        pose->mirror = !pose->mirror;
-        g_viewModelSettings.mirrorPerModel = true;
-        if (pose->mirror) g_viewModelSettings.enabled = true;
-        ViewModelEdited(*pose); ViewModelStepsChanged(); break;
+
+template<class Pose>
+static auto& AxisValue(Pose& pose, ViewModelAxis action) {
+    switch (action) {
+    case ViewModelAxis::PosX: return pose.position.x;
+    case ViewModelAxis::PosY: return pose.position.y;
+    case ViewModelAxis::PosZ: return pose.position.z;
+    case ViewModelAxis::Pitch: return pose.rotation.x;
+    case ViewModelAxis::Yaw: return pose.rotation.y;
+    case ViewModelAxis::Roll: return pose.rotation.z;
+    case ViewModelAxis::PivotX: return pose.pivot.x;
+    case ViewModelAxis::PivotY: return pose.pivot.y;
+    case ViewModelAxis::PivotZ: return pose.pivot.z;
+    default: return pose.scale;
     }
-    case ViewModelMenuAction::Slot:
-        g_vmEditSlot ^= 1; break;
-    case ViewModelMenuAction::ResetPosition: case ViewModelMenuAction::ResetRotation: case ViewModelMenuAction::ResetAll: {
-        auto* pose = ViewModelEditablePose(); if (!pose) break;
-        if (item->action == ViewModelMenuAction::ResetPosition) pose->position = {};
-        else if (item->action == ViewModelMenuAction::ResetRotation) pose->rotation = {};
-        else { *pose = {}; pose->scale = 1.f; }
-        ViewModelEdited(*pose); break;
-    }
-    case ViewModelMenuAction::Reload:
-        if (g_vmIoBusy || (g_vmDirty && g_vmWritable)) { g_vmStatus = UiId::VmStatusBusy; break; }
-        g_vmDirty = false; g_vmReady = false; break;
-    default:
-        MenuSelectChoice(digit);
-        return;
-    }
-    EngClientCmd("play buttons/button14");
 }
-// Held edits use time, not a wait loop tied to FPS. At most one adjustment per
-// Paint, 12.5 repeats/s; leaving this page or releasing keys clears the repeat.
-void ViewModelHeldEditPump() {
-    static int previous = 0; static DWORD at = 0;
-    if (g_menuPage != kMenuPageViewModel) { previous = 0; return; }
-    const bool minus = (GetAsyncKeyState(VK_OEM_MINUS) & 0x8000) || (GetAsyncKeyState(VK_SUBTRACT) & 0x8000);
-    const bool plus = (GetAsyncKeyState(VK_OEM_PLUS) & 0x8000) || (GetAsyncKeyState(VK_ADD) & 0x8000);
-    const int direction = int(plus) - int(minus); const DWORD now = GetTickCount();
-    if (direction && (direction != previous || now - at >= 80u)) {
-        ViewModelMenuAdjust(direction); at = now;
-    }
-    previous = direction;
+
+float ViewModelPreview::Value(ViewModelAxis axis) const {
+    if (pose) return AxisValue(*pose, axis);
+    return axis == ViewModelAxis::Scale ? 1.f : 0.f;
+}
+
+void ViewModelAdjustPose(bool secondary, ViewModelAxis axis, int direction, bool fine) {
+    auto* pose = ViewModelEditablePose(secondary);
+    if (!pose) return;
+    const bool angle = axis >= ViewModelAxis::Pitch && axis <= ViewModelAxis::Roll;
+    const bool scaling = axis == ViewModelAxis::Scale;
+    const float unit = scaling ? .05f : angle ? g_viewModelSettings.angleStep : g_viewModelSettings.moveStep;
+    const float step = unit * (fine ? .1f : 1.f);
+    const float limit = angle ? 180.f : 100.f;
+    float& value = AxisValue(*pose, axis);
+    const float next = value + direction * step;
+    value = scaling ? skviewmodel::ClampScale(next) : std::fmax(-limit, std::fmin(limit, next));
+    ViewModelEdited(*pose);
 }
 
 // Retail client.dll x86 SHA256:
@@ -695,31 +610,30 @@ static void ViewModelMirrorPump(bool wanted) {
     g_vmMirrorActive = !g_vmMirrorFailed && (g_vmMirrorOwners[0].info || g_vmMirrorOwners[1].info);
 }
 
-void ViewModelGamePump() {
+void ViewModelGamePump(bool editing) {
     const int mirrorCommand = g_vmMirrorCommand.exchange(-1, std::memory_order_acquire);
     if (mirrorCommand >= 0) {
         ViewModelMirrorSetGlobal(mirrorCommand);
     }
     // Disabled + closed + no pending IO: one flag check, no module work.
-    const bool menu = g_menuVisible && !g_menuParked && g_menuPage == kMenuPageViewModel;
     const bool pendingSave = g_vmDirty && g_vmWritable && !g_vmSaveFailed;
-    if (!g_viewModelSettings.enabled && !menu && !g_vmIoBusy && !pendingSave && (!g_vmHooked || g_vmHookFailed) && !g_vmMirrorActive) return;
+    if (!g_viewModelSettings.enabled && !editing && !g_vmIoBusy && !pendingSave && (!g_vmHooked || g_vmHookFailed) && !g_vmMirrorActive) return;
     const auto result = ViewModelIoTakeResult(g_vmStore);
     if (result != ViewModelIoResult::None) {
         g_vmIoBusy = false;
         if (result == ViewModelIoResult::Loaded || result == ViewModelIoResult::Missing
             || result == ViewModelIoResult::LoadFailed) {
             g_vmReady = true; g_vmWritable = result != ViewModelIoResult::LoadFailed;
-            g_vmStatus = result == ViewModelIoResult::LoadFailed ? UiId::VmStatusLoadError : UiId::VmStatusReady;
+            g_vmStatus = result == ViewModelIoResult::LoadFailed ? ViewModelStatus::LoadError : ViewModelStatus::Ready;
             for (auto& b : g_vmBindings) b.entity = nullptr;
         } else {
             g_vmSaveFailed = result == ViewModelIoResult::SaveFailed;
             if (g_vmSaveFailed) g_vmDirty = true;
-            g_vmStatus = result == ViewModelIoResult::SaveFailed ? UiId::VmStatusSaveError : g_vmDirty ? UiId::VmStatusEdited : UiId::VmStatusSaved;
+            g_vmStatus = result == ViewModelIoResult::SaveFailed ? ViewModelStatus::SaveError : g_vmDirty ? ViewModelStatus::Edited : ViewModelStatus::Saved;
         }
     }
     if (!g_vmReady && !g_vmIoBusy) {
-        g_vmIoBusy = true; g_vmStatus = UiId::VmStatusLoading;
+        g_vmIoBusy = true; g_vmStatus = ViewModelStatus::Loading;
         ++g_vmLoadRequests;
         ViewModelIoQueueLoad();
     }
@@ -735,7 +649,7 @@ void ViewModelGamePump() {
     }
     // Live engine edge: g_paintInGame can lag one Paint behind disconnect/Free.
     const bool worldLive = g_engine && EngConnected() && EngInGame() && !EngDrawingLoading();
-    if ((!wanted && !menu) || !g_paintInGame.load(std::memory_order_relaxed) || !worldLive
+    if ((!wanted && !editing) || !g_paintInGame.load(std::memory_order_relaxed) || !worldLive
         || g_offViewModel < 0 || g_offModelIndex < 0) {
         g_vmLocal = nullptr; for (auto& b : g_vmBindings) { b = {}; b.profile = -1; }
         ViewModelScaleFieldPump(false);
@@ -757,15 +671,11 @@ void ViewModelGamePump() {
     for (int i = 0; i < 2; ++i) ViewModelBind(i, EntFromHandle(handles[i]));
     if (wanted && !g_vmHooked && !g_vmHookFailed && g_vmBindings[0].entity) {
         if (!ViewModelInstall(g_vmBindings[0].entity)) {
-            g_vmHookFailed = true; g_vmStatus = UiId::VmStatusHookError;
+            g_vmHookFailed = true; g_vmStatus = ViewModelStatus::HookError;
         }
     }
     ViewModelScaleFieldPump(wanted);
     ViewModelMirrorPump(wanted);
-}
-
-void ViewModelPublishMirrorCommand(int action) {
-    g_vmMirrorCommand.store(action, std::memory_order_release);
 }
 
 void ViewModelConsoleMirror(int* cmd) {
@@ -775,11 +685,8 @@ void ViewModelConsoleMirror(int* cmd) {
     else if (!strcmp(value, "1")) action = 1;
     else if (!strcmp(value, "toggle")) action = 2;
     else { ConEcho("usage: skeeto_viewmodel_mirror 0|1|toggle"); return; }
-    ViewModelPublishMirrorCommand(action);
+    g_vmMirrorCommand.store(action, std::memory_order_release);
 }
-
-int ViewModelEditSlot() { return g_vmEditSlot; }
-int ViewModelMenuPageCount() { return kViewModelMenuPageCount; }
 
 void ViewModelFormatProcessStats(char* line, size_t cap) {
     sprintf_s(line, (int)cap,

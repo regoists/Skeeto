@@ -112,7 +112,7 @@ SKEETO_MENU_ROUTE(kMenuPageCustomHudHub, (kCustomHudMenu), CustomHudHubMenuKey, 
 SKEETO_MENU_ROUTE(kMenuPageHudSteamAvatars, (kHudSteamAvatarMenuItems), CustomHudHubMenuKey, MenuIgnoreInput, MenuRowPages(kHudSteamAvatarMenuItems), nullptr, false, false,
 	HudSteamAvatarMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageViewModel, (kViewModelMenuItems), ViewModelMenuKey, ViewModelMenuAdjust, ViewModelMenuPageCount(), nullptr, false, false,
-	ViewModelMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cMuted, cAdjust))
+	ViewModelMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageFastLoad, (kFastLoadMenuItems), FastLoadMenuKey, MenuIgnoreInput, FastLoadMenuPageCount(page), nullptr, false, false,
 	FastLoadMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageFastLoadExperiments, (kFastLoadExperimentItems), FastLoadMenuKey, MenuIgnoreInput, FastLoadMenuPageCount(page), nullptr, false, false,
@@ -133,12 +133,12 @@ SKEETO_MENU_ROUTE(kMenuPageInteractScanFilter, (kInteractScanFilterMenuItems), I
 	InteractScanMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageViewRollSetup, (kViewRollMenuItems), ClientUxScanMenuKey, ClientUxScanMenuAdjust, MenuRowPages(kViewRollMenuItems), nullptr, false, false,
 	ViewRollSetupMenuPaint(painter))
-SKEETO_MENU_ROUTE(kMenuPageShotgunReload, (kShotgunReloadMenuItems), ShotgunReloadMenuKey, MenuIgnoreInput, MenuRowPages(kShotgunReloadMenuItems), nullptr, false, false,
-	ShotgunReloadMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col))
+SKEETO_MENU_ROUTE(kMenuPageShotgunReload, (kShotgunReloadMenuItems), ShotgunReloadMenuKey, MenuIgnoreInput, ShotgunReloadMenuPageCount(), nullptr, false, false,
+	ShotgunReloadMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageXhairThirdPerson, (kXhairTpMenuItems), XhairMenuKey, XhairMenuAdjust, MenuRowPages(kXhairTpMenuItems), nullptr, false, false,
 	XhairTpMenuPaint(painter))
-SKEETO_MENU_ROUTE(kMenuPageHoldSemiSetup, (kHoldSemiMenuItems), HoldSemiMenuKey, HoldSemiMenuAdjust, MenuRowPages(kHoldSemiMenuItems), nullptr, false, false,
-	HoldSemiMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cAdjust))
+SKEETO_MENU_ROUTE(kMenuPageHoldSemiSetup, (kHoldSemiMenuItems), HoldSemiMenuKey, HoldSemiMenuAdjust, HoldSemiMenuPageCount(), nullptr, false, false,
+	HoldSemiMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageDissolveSetup, (kDissolveMenuItems), ClientUxScanMenuKey, ClientUxScanMenuAdjust, MenuRowPages(kDissolveMenuItems), nullptr, false, false,
 	DissolveSetupMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageAcidOutlineSetup, (kAcidOutlineMenuItems), ClientUxScanMenuKey, ClientUxScanMenuAdjust, MenuRowPages(kAcidOutlineMenuItems), nullptr, false, false,

@@ -33,7 +33,7 @@ PRELUDE = r'''
 #include <cstring>
 #include <cwchar>
 #include <cassert>
-#include "shared/ui_ids/camera.generated.h"
+#include "view/skeeto_viewmodel_runtime.h"
 '''
 
 STUBS = r'''
@@ -49,11 +49,11 @@ static std::atomic<bool> g_run{true},g_paintInGame{false};
 #include "bus/skeeto_paint_pawn.h"
 static PaintLocalPawn testPawn{{1}, {-1}, {-1}, {-1}};
 const PaintLocalPawn& g_paintPawn = testPawn;
-static bool feature=true,g_menuVisible=false,g_menuParked=false;
+static bool feature=true;
 static DWORD fakeNow=1000;
 static DWORD VmTestTick(){return fakeNow;}
 #define GetTickCount VmTestTick
-static int g_menuPage=0,kMenuPageViewModel=201,g_offModelIndex=0x80,g_offViewModel=0x120;
+static int g_offModelIndex=0x80,g_offViewModel=0x120;
 static int origCalls=0,originWrites=0,angleWrites=0,reads=0,slotWrites=0;
 static bool readOk=true,slotWriteOk=true;
 static bool SkeetoFeaturesOn(){return feature;}
@@ -72,7 +72,7 @@ static bool VtProtectWrite(void** slot,void* value,void*) {
 }
 static void* EntGet(int){return nullptr;}
 static void* EntFromHandle(int){return nullptr;}
-static void ViewModelStepsChanged(){}
+void RequestDeferredSettingsSave(uint32_t){}
 static void ViewModelMirrorPump(bool){}
 static void ViewModelScaleFieldPump(bool){}
 static void ViewModelBind(int,void*){assert(false);}
@@ -101,7 +101,7 @@ static void Run(void* player=&playerStorage){
     Hooked_ViewModelCalc(entity,nullptr,player,origin,angles);
 }
 static void Reset(){
-    g_paintTid=GetCurrentThreadId();g_viewModelSettings.enabled=true;g_run=true;feature=true;g_vmReady=true;g_vmHookFailed=false;
+    g_paintTid=GetCurrentThreadId();s_viewModelSettings.enabled=true;g_run=true;feature=true;g_vmReady=true;g_vmHookFailed=false;
     g_vmLocal=&playerStorage;g_vmStore={};g_vmStore.Ensure("models/weapons/v_test.mdl",123);
     g_vmStore.records[0].pose.position={1,2,3};g_vmStore.records[0].pose.Rebuild();
     g_vmBindings[0]={};g_vmBindings[0].entity=entity;g_vmBindings[0].modelIndex=7;
@@ -116,7 +116,7 @@ int main(){
     Reset();Run();auto o=Origin();assert(origCalls==1&&originWrites==1&&angleWrites==0&&o.x==12&&o.y==19&&o.z==33);
     for(int i=0;i<100;++i)Run();o=Origin();assert(o.x==12&&o.y==19&&o.z==33&&origCalls==101);
     puts("PASS upstream first, additive result and no accumulation");
-    Reset();g_viewModelSettings.enabled=false;Run();assert(origCalls==1&&originWrites==0&&reads==0);
+    Reset();s_viewModelSettings.enabled=false;Run();assert(origCalls==1&&originWrites==0&&reads==0);
     Reset();g_paintTid=GetCurrentThreadId()+1;Run();assert(origCalls==1&&originWrites==0&&reads==0);
     Reset();Run(other);assert(origCalls==1&&originWrites==0&&reads==0);
     Reset();g_run=false;Run();assert(originWrites==0);Reset();feature=false;Run();assert(originWrites==0);
@@ -136,18 +136,19 @@ int main(){
     g_vmHooked=true;slot=(void*)&SetOrigin;slotWrites=0;ViewModelRemove();assert(slot==(void*)&SetOrigin&&!g_vmHooked&&slotWrites==0);
     g_vmHooked=true;slot=(void*)&Hooked_ViewModelCalc;slotWriteOk=false;g_vmHookFailed=false;ViewModelRemove();assert(g_vmHooked&&g_vmHookFailed&&slot==(void*)&Hooked_ViewModelCalc);
     puts("PASS remove restores only owned slot and reports restore failure");
-    Reset();g_vmHooked=false;g_vmIoBusy=false;g_vmDirty=false;g_vmReady=false;g_viewModelSettings.enabled=true;g_vmIoJob=ViewModelIoJob::None;g_vmIoResult=ViewModelIoResult::None;
-    ViewModelGamePump();assert(g_vmIoBusy&&g_vmIoJob==ViewModelIoJob::Load&&g_vmStatus==UiId::VmStatusLoading);
+    Reset();g_vmHooked=false;g_vmIoBusy=false;g_vmDirty=false;g_vmReady=false;s_viewModelSettings.enabled=false;g_vmIoJob=ViewModelIoJob::None;g_vmIoResult=ViewModelIoResult::None;
+    ViewModelGamePump(false);assert(!g_vmIoBusy&&g_vmIoJob==ViewModelIoJob::None);
+    ViewModelGamePump(true);assert(g_vmIoBusy&&g_vmIoJob==ViewModelIoJob::Load&&g_vmStatus==ViewModelStatus::Loading);
     g_vmIoStore={};g_vmIoStore.Ensure("models/weapons/v_loaded.mdl",55);g_vmIoResult=ViewModelIoResult::Loaded;g_vmIoJob=ViewModelIoJob::None;
-    ViewModelGamePump();assert(g_vmReady&&g_vmWritable&&!g_vmIoBusy&&g_vmStore.records[0].checksum==55);
-    g_vmIoResult=ViewModelIoResult::LoadFailed;g_vmIoBusy=true;ViewModelGamePump();assert(g_vmReady&&!g_vmWritable&&g_vmStore.records[0].checksum==55);
+    ViewModelGamePump(false);assert(g_vmReady&&g_vmWritable&&!g_vmIoBusy&&g_vmStore.records[0].checksum==55);
+    s_viewModelSettings.enabled=true;g_vmIoResult=ViewModelIoResult::LoadFailed;g_vmIoBusy=true;ViewModelGamePump(false);assert(g_vmReady&&!g_vmWritable&&g_vmStore.records[0].checksum==55);
     g_vmWritable=true;g_vmDirty=true;ViewModelRequestSave();assert(g_vmIoBusy&&!g_vmDirty&&g_vmIoJob==ViewModelIoJob::Save&&g_vmIoStore.records[0].checksum==55);
-    g_vmIoResult=ViewModelIoResult::SaveFailed;ViewModelGamePump();assert(!g_vmIoBusy&&g_vmSaveFailed&&g_vmDirty&&g_vmStatus==UiId::VmStatusSaveError);
-    ViewModelGamePump();assert(!g_vmIoBusy); // failed save is not silently retried every Paint
+    g_vmIoResult=ViewModelIoResult::SaveFailed;ViewModelGamePump(false);assert(!g_vmIoBusy&&g_vmSaveFailed&&g_vmDirty&&g_vmStatus==ViewModelStatus::SaveError);
+    ViewModelGamePump(false);assert(!g_vmIoBusy); // failed save is not silently retried every Paint
     ViewModelRequestSave();assert(g_vmIoBusy&&!g_vmDirty&&!g_vmSaveFailed);
-    g_vmIoResult=ViewModelIoResult::Saved;ViewModelGamePump();assert(!g_vmSaveFailed&&g_vmStatus==UiId::VmStatusSaved);
+    g_vmIoResult=ViewModelIoResult::Saved;ViewModelGamePump(false);assert(!g_vmSaveFailed&&g_vmStatus==ViewModelStatus::Saved);
     puts("PASS load/save transport ownership, error preservation and no retry loop");
-    g_viewModelSettings.mirrorPerModel=true;g_viewModelSettings.mirrorEnabled=false;g_viewModelSettings.enabled=false;
+    s_viewModelSettings.mirrorPerModel=true;s_viewModelSettings.mirrorEnabled=false;s_viewModelSettings.enabled=false;
     ViewModelMirrorSetGlobal(2);assert(!g_viewModelSettings.mirrorPerModel&&g_viewModelSettings.mirrorEnabled&&g_viewModelSettings.enabled);
     ViewModelMirrorSetGlobal(2);assert(!g_viewModelSettings.mirrorPerModel&&!g_viewModelSettings.mirrorEnabled);
     ViewModelMirrorSetGlobal(1);assert(!g_viewModelSettings.mirrorPerModel&&g_viewModelSettings.mirrorEnabled);
@@ -157,13 +158,13 @@ int main(){
     // queued as a second snapshot only at its own deadline (also across wrap).
     g_vmDirty=true;g_vmSaveAt=2000;g_vmStore.records[0].pose.position.x=1;
     ViewModelRequestSave();g_vmStore.records[0].pose.position.x=2;g_vmDirty=true;
-    g_vmIoResult=ViewModelIoResult::Saved;ViewModelGamePump();
-    assert(g_vmDirty&&!g_vmIoBusy&&g_vmStatus==UiId::VmStatusEdited&&g_vmIoStore.records[0].pose.position.x==1);
-    fakeNow=2000;ViewModelGamePump();assert(g_vmIoBusy&&!g_vmDirty&&g_vmIoStore.records[0].pose.position.x==2);
-    g_vmIoResult=ViewModelIoResult::Saved;ViewModelGamePump();
+    g_vmIoResult=ViewModelIoResult::Saved;ViewModelGamePump(false);
+    assert(g_vmDirty&&!g_vmIoBusy&&g_vmStatus==ViewModelStatus::Edited&&g_vmIoStore.records[0].pose.position.x==1);
+    fakeNow=2000;ViewModelGamePump(false);assert(g_vmIoBusy&&!g_vmDirty&&g_vmIoStore.records[0].pose.position.x==2);
+    g_vmIoResult=ViewModelIoResult::Saved;ViewModelGamePump(false);
     fakeNow=0xffffff00u;g_vmSaveAt=0x100u;g_vmDirty=true;
-    ViewModelGamePump();assert(!g_vmIoBusy&&g_vmDirty);
-    fakeNow=0x100u;ViewModelGamePump();assert(g_vmIoBusy&&!g_vmDirty);
+    ViewModelGamePump(false);assert(!g_vmIoBusy&&g_vmDirty);
+    fakeNow=0x100u;ViewModelGamePump(false);assert(g_vmIoBusy&&!g_vmDirty);
     puts("PASS pending edits survive prior save and deadline handles DWORD wrap");
     return 0;
 }
@@ -176,7 +177,7 @@ def main():
     begin = text.index("static bool g_vmMirrorActive =")
     end = text.index("void ViewModelRequestSave() {", begin)
     source += text[begin:end] + STUBS
-    for signature in ("void ViewModelRequestSave() {", "static void __fastcall Hooked_ViewModelCalc(", "static void ViewModelRemove() {", "bool ViewModelGlobalMirrorActive() {", "void ViewModelMirrorSetGlobal(", "void ViewModelGamePump() {"):
+    for signature in ("void ViewModelRequestSave() {", "static void __fastcall Hooked_ViewModelCalc(", "static void ViewModelRemove() {", "void ViewModelGamePump(bool editing) {"):
         source += function(text, signature)
     source += TEST
     with tempfile.TemporaryDirectory(prefix="skeeto-viewmodel-hook-") as tmp:

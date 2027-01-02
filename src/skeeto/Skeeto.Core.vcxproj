@@ -516,6 +516,8 @@
     <!-- core/killfeed/ -->
     <!-- core/macro/ -->
     <!-- core/menu/pages/ -->
+    <ClCompile Include="core\menu\pages\skeeto_hold_to_fire_menu.cpp" />
+    <ClCompile Include="core\menu\pages\skeeto_viewmodel_menu.cpp" />
     <!-- core/menu/shell/ -->
     <ClCompile Include="core\menu\shell\skeeto_menu_language.cpp" />
     <!-- core/menu/shell/art/ -->

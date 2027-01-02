@@ -136,15 +136,14 @@ def check_controls(source, directory):
     # owner. No hook, engine callbacks or synthesized input reach this fixture.
     options = source[source.index("static HoldToFireSettings s_holdToFire"):
                      source.index("static constexpr DWORD kHoldSemiRateBase")]
-    settings = source[source.index("static const SkeetoSettingsField kHoldToFireFields"):
-                      source.index("void HoldSemiEnableFromCommand")]
-    actions = [block(source, rf"^(?:bool|void) {name}\(") for name in (
-        "HoldSemiEnableFromCommand", "HoldSemiMenuKey", "HoldSemiMenuAdjust", "ShotgunReloadMenuKey")]
-    write_cpp(directory / "hold_controls.inc", "\n".join([options, settings, *actions]))
+    settings = source[source.index("static const SkeetoSettingsField kHoldToFireFields"):]
+    write_cpp(directory / "hold_controls.inc", "\n".join([options, settings]))
     (directory / "skeeto_version.generated.h").write_text('#define SKEETO_VERSION_W L"0"\n')
     exe = directory / "controls.exe"
     compile_cpp([Path(__file__).with_name("test_hold_semi_controls.cpp"),
                  CORE / "bus/commands/skeeto_skcmd_hold_viewmodel.cpp",
+                 CORE / "menu/pages/skeeto_hold_to_fire_menu.cpp",
+                 Path(__file__).parents[1] / "test_support/menu_input_only.cpp",
                  CORE / "settings/skeeto_settings_registry.cpp",
                  CORE / "settings/skeeto_settings_fields.cpp"],
                 exe, flags=CPP17, includes=[directory, CORE])

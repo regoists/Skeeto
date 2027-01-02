@@ -16,7 +16,11 @@ struct HoldToFireSettings {
 extern const HoldToFireSettings& g_holdToFire;
 extern const std::atomic_bool& g_holdSemiThreadAlive;
 
+// Command saves are deferred. Interactive edits publish with the current menu action.
 void HoldSemiEnableFromCommand(bool enabled);
+void HoldToFireToggle(bool HoldToFireSettings::*option);
+void HoldSemiCycleRate(int direction);
+
 void ClientUxHoldSemiPump();
 void HoldSemiRequestStop();
 void HoldSemiReleaseOwnedInput();

@@ -1,13 +1,16 @@
 #include "settings/skeeto_viewmodel_settings.h"
 
 #include "settings/skeeto_settings_registry.h"
+#include "settings/skeeto_settings_save_schedule.h"
 
+#include <Windows.h>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <iterator>
 
-ViewModelSettings g_viewModelSettings;
+static ViewModelSettings s_viewModelSettings;
+const ViewModelSettings& g_viewModelSettings = s_viewModelSettings;
 
 static constexpr float kMoveSteps[]{.001f, .002f, .01f, .02f, .1f, .5f, 1.f, 5.f};
 static constexpr float kAngleSteps[]{.01f, .04f, .1f, .4f, 1.f, 5.f, 15.f};
@@ -18,24 +21,49 @@ static float ClampViewModelStep(float value, bool angle) {
 	return std::fmax(minimum, std::fmin(maximum, value));
 }
 
-void ViewModelSettings::AdjustStep(bool angle, int direction, bool fine) {
-	float& value = angle ? angleStep : moveStep;
+static void ViewModelSettingsChanged() {
+	RequestDeferredSettingsSave(GetTickCount() + 400u);
+}
+
+void ViewModelAdjustStep(bool angle, int direction, bool fine) {
+	float& value = angle ? s_viewModelSettings.angleStep : s_viewModelSettings.moveStep;
 	const float* choices = angle ? kAngleSteps : kMoveSteps;
 	const int count = angle ? (int)std::size(kAngleSteps) : (int)std::size(kMoveSteps);
 	if (fine) {
 		const float unit = choices[0];
 		value = ClampViewModelStep(std::round((value + direction * unit) / unit) * unit, angle);
-		return;
-	}
-	int next = direction > 0 ? 0 : count - 1;
-	if (direction > 0) {
-		while (next < count && choices[next] <= value + .000001f) ++next;
-		if (next == count) next = 0;
 	} else {
-		while (next >= 0 && choices[next] >= value - .000001f) --next;
-		if (next < 0) next = count - 1;
+		int next = direction > 0 ? 0 : count - 1;
+		if (direction > 0) {
+			while (next < count && choices[next] <= value + .000001f) ++next;
+			if (next == count) next = 0;
+		} else {
+			while (next >= 0 && choices[next] >= value - .000001f) --next;
+			if (next < 0) next = count - 1;
+		}
+		value = choices[next];
 	}
-	value = choices[next];
+	ViewModelSettingsChanged();
+}
+
+void ViewModelToggleEnabled() {
+	s_viewModelSettings.enabled = !s_viewModelSettings.enabled;
+	ViewModelSettingsChanged();
+}
+
+void ViewModelMirrorSetGlobal(int command) {
+	auto& s = s_viewModelSettings;
+	const bool wasGlobalOn = s.GlobalMirrorActive();
+	s.mirrorPerModel = false;
+	s.mirrorEnabled = command == 2 ? !wasGlobalOn : command != 0;
+	if (s.mirrorEnabled) s.enabled = true;
+	ViewModelSettingsChanged();
+}
+
+void ViewModelMirrorUseProfile(bool mirrored) {
+	s_viewModelSettings.mirrorPerModel = true;
+	if (mirrored) s_viewModelSettings.enabled = true;
+	ViewModelSettingsChanged();
 }
 
 static void ViewModelStepSave(SkeetoSettingsSnapshot& out) {
@@ -43,7 +71,7 @@ static void ViewModelStepSave(SkeetoSettingsSnapshot& out) {
 }
 
 static void ViewModelStepLoad(const char* key, const char* value) {
-	auto& s = g_viewModelSettings;
+	auto& s = s_viewModelSettings;
 	float step = 0.f;
 	if (!strcmp(key, "viewmodel_move_step") && sscanf(value, "%f", &step) == 1) {
 		if (std::isfinite(step)) s.moveStep = ClampViewModelStep(step, false);
@@ -53,14 +81,14 @@ static void ViewModelStepLoad(const char* key, const char* value) {
 }
 
 static void ViewModelSettingsReset() {
-	g_viewModelSettings = {};
+	s_viewModelSettings = {};
 }
 
 static const SkeetoSettingsField kViewModelFields[] = {
-	SkeetoField("viewmodel_enabled", g_viewModelSettings.enabled),
+	SkeetoField("viewmodel_enabled", s_viewModelSettings.enabled),
 	SkeetoCustomLines(&ViewModelStepSave),
-	SkeetoField("viewmodel_mirror", g_viewModelSettings.mirrorEnabled),
-	SkeetoField("viewmodel_mirror_per_model", g_viewModelSettings.mirrorPerModel),
+	SkeetoField("viewmodel_mirror", s_viewModelSettings.mirrorEnabled),
+	SkeetoField("viewmodel_mirror_per_model", s_viewModelSettings.mirrorPerModel),
 };
 
 static void ViewModelClaims(void* ctx, SkeetoSettingsVisitFn visit) {

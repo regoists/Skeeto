@@ -26,7 +26,7 @@
 #include "ui_main/skeeto_mainui_services.h"
 #include "ui_main/skeeto_mainui_shell_state.h"
 #include "navigation/skeeto_navigation.h"
-#include "view/skeeto_viewmodel_runtime.h"
+#include "menu/pages/skeeto_viewmodel_menu.h"
 #include "settings/skeeto_overlay_hud_settings.h"
 #include "menu/pages/skeeto_feedback_picker.h"
 #include "menu/pages/skeeto_navigation_menu.h"
