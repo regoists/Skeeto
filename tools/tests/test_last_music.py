@@ -159,7 +159,7 @@ static void SurvivorGlowUnhook(){}
 static void ListenOnLevelInit(){}
 namespace skvpkexp{struct Controller{unsigned enabled=0;void SetMap(const char*){}};static Controller g_controller;}
 namespace skload{static std::atomic<DWORD> g_ownerThread{0};}
-static std::atomic<unsigned> g_campaignMapEpoch{0};static void TpsAimRequestReset(){}
+static void ClientWorldInvalidateMap(){}static void TpsAimRequestReset(){}
 static void MainUiConsumeExpertPending(){}static void MainUiQuickTestLoadoutLevelInit(const char*){}
 #define GetModuleHandleA(name) ((HMODULE)1)
 '''

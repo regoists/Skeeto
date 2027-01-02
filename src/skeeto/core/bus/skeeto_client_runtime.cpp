@@ -121,6 +121,8 @@
 #include "view/skeeto_xhair_palette.h"
 #include "view/skeeto_xhair_surface.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "bus/skeeto_world_state.h"
+#include "bus/skeeto_world_lifecycle.h"
 #include "platform/skeeto_game_paths.h"
 #include "bus/helpers/skeeto_particle_api.h"
 #include "bus/helpers/skeeto_engine_client.h"
@@ -194,7 +196,6 @@
 #include "hud/ammo/skeeto_ammo_hud.h"
 #include "bus/commands/skeeto_skcmd_decls.h"
 #include "bus/commands/skeeto_kb_list_section.h"
-#include "clientux/system/skeeto_cfg_override_impl.h"
 #include "clientux/system/skeeto_skt_cvar.h"
 #include "platform/skeeto_launch_options.h"
 #include "menu/shell/skeeto_menu_language.h"
@@ -211,7 +212,6 @@
 #include "bus/skeeto_paint_snapshot.h"
 #include "menu/shell/skeeto_menu_layout.h"
 #include "settings/skeeto_hud_visibility.h"
-#include "bus/skeeto_paint_boundary.h"
 #include "hud/world/skeeto_map_hud.h"
 #include "hud/satellite/skeeto_revive_hud.h"
 #include "bus/commands/skeeto_skcmd_register.h"
@@ -320,17 +320,6 @@ void* g_cvar = nullptr;
 #include "clientux/system/skeeto_game_events_bus_externs.h"
 
 HMODULE g_self = nullptr;
-static bool g_mapRoundStartSeen = false;
-// LevelInit, round events and the first playable Paint coalesce on one reset.
-std::atomic_bool g_mapEnterGameThreadResetPending{false};
-static std::atomic<DWORD> g_levelInitResetRequestedAt{0};
-// LevelInit/round_start arm one game-thread cleanup. Engine loading state,
-// rather than an arbitrary elapsed time, decides when it can run.
-std::atomic_bool g_mapEnterCvarReapplyPending{false};
-// Mirrors the post-mission transition state for readers outside Paint. No
-// elapsed-time HUD gate: LevelInit/round_start clears it immediately.
-std::atomic_bool g_hudTransitionQuiet{false};
-
 using LevelInitPreFn = void(__fastcall*)(void*, void*, const char*);
 using ServerLevelInitFn = bool(__fastcall*)(void*, void*, const char*, const char*, const char*, const char*, bool, bool);
 using ServerLevelShutdownFn = void(__fastcall*)(void*, void*);
@@ -359,24 +348,15 @@ static std::atomic_bool g_enginePaintFullReady{ false };
 static constexpr int kVmtEngineVGuiPaint = 14;
 static constexpr int kPaintInGamePanels = (1 << 1);
 
-
 static void InputFocusTick();
 static void EnsureClientLevelHooks();
 static bool InstallBackgroundEarlyPaintHook();
 void MainUiHubParameterized(int action,const char* parameter);
 void TankSpawnNoticeClear();
 
-void HudPostMissionQuietBegin(const char* why);
-static void HudPostMissionQuietClear(const char* why);
-void HudMapEnterStableArm(const char* why);
-
 static void PumpSkeetoOwnedConVars();
 
 static void RegisterSkeetoCvarCommands();
-
-std::atomic<unsigned> g_campaignMapEpoch{1};
-std::atomic_bool g_campaignRoundReset{false};
-static void ClientUxApplyMapStableCvars();
 
 // =============================================================================
 // Menu: IEngineVGui::Paint + ISurface (engine HUD draw). No Win32 menu HWND.
@@ -397,8 +377,6 @@ std::atomic<int> g_dbgLifeState{ -1 };
 std::atomic<int> g_dbgLocalTeam{ -1 };
 std::atomic<int> g_dbgObsMode{ -1 };
 static std::atomic<int> g_dbgIncap{ -1 };
-// Post-mission / transition: skip TeamHud + entity HUD that hit vgui surface hard while stats UI is up.
-bool g_hudPostMissionQuiet = false;
 std::atomic<bool> g_paintInGame{ false };
 std::atomic<bool> g_paintConnected{ false };
 std::atomic<bool> g_paintLoading{ false };
@@ -410,8 +388,6 @@ void EscUiScheduleSettingsSave() {
     RequestDeferredSettingsSave(GetTickCount() + 400u);
 }
 
-// Kill-count HUD runtime (settings → skeeto_elim_hud_settings.*; persist → skeeto_elim_persist.*).
-char g_elimLastMap[64] = {};
 // Active SI counters. Only enabled metrics trigger a bounded 1..32 player-slot
 // sample once per second; no general entity-table traversal is used.
 
@@ -525,41 +501,6 @@ static bool HudAnyCustomPaintWanted() {
 	if (g_optTankRockNotice && TankRockNoticeAnyLive()) return true;
 	if (CfXhairWanted()) return true;
 	return false;
-}
-
-static void ElimRememberMap(const char* mapName) {
-	if (!mapName || !mapName[0]) {
-		g_elimLastMap[0] = 0;
-		return;
-	}
-	strncpy(g_elimLastMap, mapName, sizeof(g_elimLastMap) - 1);
-	g_elimLastMap[sizeof(g_elimLastMap) - 1] = 0;
-}
-
-// Chapter load / same-map wipe reload. Mode 1 never clears here.
-// Mode 0 skips a same-map LevelInit so campaign wipes do not look like a new chapter.
-static void ElimOnChapterLoad(const char* mapName) {
-	const bool sameMap = mapName && mapName[0] && g_elimLastMap[0]
-		&& _stricmp(g_elimLastMap, mapName) == 0;
-	DamageKillHudOnChapter(sameMap);
-	if (g_elimMode == 1 || g_elimMode == 3) {
-		ElimRememberMap(mapName);
-		return;
-	}
-	if (g_elimMode == 2) {
-		ElimResetCounts();
-		ElimRememberMap(mapName);
-		return;
-	}
-	if (!sameMap)
-		ElimResetCounts();
-	ElimRememberMap(mapName);
-}
-
-void ElimOnMissionLost() {
-	DamageKillHudOnMissionLost();
-	if (g_elimMode == 2)
-		ElimResetCounts();
 }
 
 static void SettingsFilePath(char* out, size_t n) {
@@ -994,7 +935,7 @@ static void TickPurePolicy(bool connected, bool ingame) {
 			// L4D2 无 game_disconnect 事件；退服清理只靠已验证的 !connected 边沿。
 			TpsAimRequestReset();
 			LastMusicRequestReset();
-			g_campaignMapEpoch.fetch_add(1, std::memory_order_relaxed);
+			ClientWorldInvalidateMap();
 			MainUiBattleOnDisconnect();
 			LaserRoundRequestClear();
 			WorldTankPredictClear();
@@ -1124,7 +1065,7 @@ void EnsureServerGameHooks() {
 
 void __fastcall Hooked_LevelInitPreEntity(void* ecx, void* edx, const char* mapName) {
 	FastLoadOnClientLevelInit(mapName);
-	g_campaignMapEpoch.fetch_add(1, std::memory_order_relaxed);
+	ClientWorldInvalidateMap();
 	TpsAimRequestReset();
 	// Drop the previous chapter's entity cache before the engine starts rebuilding
 	// client entities. The hook itself is shared by the class vtable, but the
@@ -1152,9 +1093,9 @@ void __fastcall Hooked_LevelInitPreEntity(void* ecx, void* edx, const char* mapN
 	// Coalesce all chapter-edge event-manager/recv resets onto the next Paint.
 	// LevelInit is a game-thread hook, but the event manager can still rebuild
 	// later in the transition; the Paint pump is the stable common boundary.
-	HudMapEnterStableArm("LevelInit");
+	HudMapEnterStableArm(WorldEntry::LevelInit);
 	g_overlayBoundaryClearPending.store(true, std::memory_order_release);
-	ElimOnChapterLoad(mapName);
+	ClientWorldEnterChapter(mapName);
 
 	PurePolicyRecheck("level_init");
 	hud_suite::loadoutIconsLevelInit();
@@ -1207,46 +1148,8 @@ void __fastcall Hooked_LevelInitPreEntity(void* ecx, void* edx, const char* mapN
 // and other numbered server menus). Team / weapon / pickup: VGUI named panels only.
 static constexpr int kHideHudMask =
 	(1 << 3);   // HEALTH (legacy; no longer pinned — kept for restore of old sessions)
-void HudPostMissionQuietBegin(const char* why) {
-	SiPresenceHudRequestReset();
-	g_hudTransitionQuiet.store(true, std::memory_order_relaxed);
-	if (g_hudPostMissionQuiet) return;
-	g_hudPostMissionQuiet = true;
-	// The static crosshair is an ownerless topmost layered window.  Do not carry
-	// that HWND across renderer/map transitions: its UI thread will release it
-	// now, and XhairTick recreates it when the new map is no longer loading.
-	XhairResetWindowOnBoundary();
-	Log("hud post-mission quiet on [%s]", why ? why : "?");
-}
-
-void HudPostMissionQuietClear(const char* why) {
-	g_hudTransitionQuiet.store(false, std::memory_order_relaxed);
-	if (!g_hudPostMissionQuiet) return;
-	g_hudPostMissionQuiet = false;
-	Log("hud post-mission quiet off [%s]", why ? why : "?");
-}
-
-void HudMapEnterStableArm(const char* why) {
-	g_localDebugHitboxesApplied = false;
-	SiPresenceHudRequestReset();
-	if (LaserRoundNoticeEnabled()) LaserRoundRequestArm(); // LevelInit also covers loads with no loading Paint.
-	if (why && !strcmp(why, "LevelInit"))
-		g_mapRoundStartSeen = false;
-	else if (why && !strcmp(why, "round_start"))
-		g_mapRoundStartSeen = true;
-	g_levelInitResetRequestedAt.store(GetTickCount(), std::memory_order_relaxed);
-	g_mapEnterGameThreadResetPending.store(true, std::memory_order_release);
-	g_mapEnterCvarReapplyPending.store(true, std::memory_order_release);
-	// Drop free-cam flight / FPB decorate before the first new-map view; Paint may lag one frame.
-	if (GetCurrentThreadId() == g_paintTid || !g_paintTid) {
-		FreeCamEndSession();
-		FpbEndSession();
-	}
-	HudPostMissionQuietClear(why);
-}
-
 // In-game vgui apply (SetVisible hide/show). Must not use g_paintInGame — HudHideTick runs before PaintCacheLocalPawn updates it.
-void PaintCacheLocalPawn() {
+static void PaintCacheLocalPawn() {
 	const bool connected = g_engine && EngConnected();
 	const bool ingame = g_engine && EngInGame();
 	const bool loading = EngDrawingLoading();
@@ -1281,90 +1184,6 @@ void PaintCacheLocalPawn() {
 	g_dbgIncap.store(incap, std::memory_order_relaxed);
 }
 
-// Paint owns feature teardown. A loading frame can report disconnected; do
-// not consume the connection edge or cancel a pending map entry on that frame.
-static void PumpClientWorldTransition(bool connected, bool playable, bool loading) {
-	ElimPersistApplyLoaded();
-	static bool hadConnection = false;
-	static bool hadPlayableWorld = false;
-	const bool disconnected = hadConnection && !connected && !loading && !playable;
-	const bool leavingWorld = hadPlayableWorld && !playable;
-	const bool enteringWorld = !hadPlayableWorld && playable;
-	if (leavingWorld || enteringWorld)
-		MenuForceClose();
-	if (enteringWorld || disconnected) {
-		InvalidateLocalUserId();
-		IdleSwapHudClearQuiet();
-		if (ElimPersistOnWorldBoundary(disconnected))
-			ElimRememberMap(nullptr);
-	}
-	if (leavingWorld) XhairHideNow();
-	if (enteringWorld) {
-		const DWORD now = GetTickCount();
-		ThrowLandOnWorldEnter(now);
-		LocalPlayInvalidateCharacterOffset();
-		// The first ready Paint also covers startup and a missed LevelInit.
-		// An already armed reset is consumed below, even after a long load.
-		const DWORD levelAt = g_levelInitResetRequestedAt.load(std::memory_order_relaxed);
-		if (!levelAt || now - levelAt > 10000u) {
-			g_mapEnterGameThreadResetPending.store(true, std::memory_order_release);
-			g_mapEnterCvarReapplyPending.store(true, std::memory_order_release);
-			g_overlayBoundaryClearPending.store(true, std::memory_order_release);
-		} else if (!g_mapEnterGameThreadResetPending.load(std::memory_order_acquire)) {
-			// A short loading interruption can follow an already consumed chapter reset.
-			HitFeedbackResetStyleStreaks();
-		}
-	}
-	if (connected || playable) hadConnection = true;
-	hadPlayableWorld = playable;
-	if (disconnected) {
-		hadConnection = false;
-		g_mapEnterGameThreadResetPending.store(false, std::memory_order_release);
-		g_mapEnterCvarReapplyPending.store(false, std::memory_order_release);
-		g_levelInitResetRequestedAt.store(0, std::memory_order_relaxed);
-		DamageKillHudOnDisconnect();
-		ChapStatsResetIdleKills();
-	}
-	if (leavingWorld || disconnected) {
-		CfXhairBoundaryReset();
-		NetGraphHudClearSample();
-		ClientUxResetShotCues();
-		HitFeedbackClearOnMapBoundary();
-		TeamHudResetSurvivorSetCache();
-		TeamHudResetRuntimeState();
-		HudSuitesReset();
-	}
-}
-
-void PumpGameThreadMapEnterReset() {
-	if (!g_mapEnterGameThreadResetPending.load(std::memory_order_acquire))
-		return;
-	if (!g_paintInGame.load(std::memory_order_relaxed)
-		|| g_paintLoading.load(std::memory_order_relaxed)) {
-		return;
-	}
-	if (g_mapEnterGameThreadResetPending.exchange(false, std::memory_order_acq_rel)) {
-		// This Paint consumes pending before FeedbackCatalogPump can see it.
-		// Cancel unfinished work even when no loading Paint preceded this map.
-		FeedbackCatalogSuspendRecovery();
-		CfXhairBoundaryReset();
-		NetGraphHudClearSample();
-		ClientUxResetShotCues();
-		HitFeedbackClearOnMapBoundary();
-		SiHealthResetCombatCache();
-		TeamHudResetSurvivorSetCache();
-		TeamHudResetRuntimeState();
-		HudSuitesReset();
-		// Receiving round_start proves that this listener pod survived the map
-		// boundary. Avoid removing and re-adding the whole event set on the same
-		// Paint that releases HUDs; only repair a genuinely missing/stale binding.
-		if (!GameEventsListening() || !g_mapRoundStartSeen)
-			GameEventsEnsureListeners();
-		HudPostMissionQuietClear("map-enter-paint");
-		Log("map enter: feedback/listener reset on first ready Paint");
-	}
-}
-
 static void PumpBoundaryOverlayClear() {
 	if (!g_overlayBoundaryClearPending.load(std::memory_order_acquire))
 		return;
@@ -1379,31 +1198,6 @@ static void PumpBoundaryOverlayClear() {
 	// when this module has no active clear deadline.
 	if (g_overlayClearAt)
 		HitFeedbackClearOverlay();
-}
-
-void ClientUxApplyMapStableCvars() {
-	if (!g_mapEnterCvarReapplyPending.load(std::memory_order_acquire))
-		return;
-	// Without early view, IsDrawingLoadingImage stays up until this freeze
-	// clears, so the chapter exec lands at the real start. Early view hides
-	// that plaque first; consuming the one-shot exec then lets the later
-	// start overwrite it. Chapter changes usually are not frozen here.
-	if (FastLoadHoldsFrozenPreview())
-		return;
-	if (!g_mapEnterCvarReapplyPending.exchange(false, std::memory_order_acq_rel))
-		return;
-	SktCvarReapplyOnMapEnter();
-	ClientUxApplyForceCvars(true);
-	ClientPerfPump(true);
-	ClientUxApplyDirectorHud(true);
-	NetGraphHudApplyVanilla(g_optNetGraphHud && SkeetoFeaturesOn());
-	ClientUxApplyViewRoll(true);
-	// Chapter edge: restore earlier preset leftovers, then exec current only.
-	CfgOvOnChapterStart();
-	// A map may reset the engine circle Cvars. Re-arm only when the ring owns
-	// them; a completely disabled crosshair must have zero chapter-edge writes.
-	if (g_xhairSettings.enabled || g_xhairSettings.ringEnabled || g_xhairSettings.textureEnabled || XhairEngineHasOverride())
-		XhairEngineInvalidate();
 }
 
 struct SurfFillBatchScope {

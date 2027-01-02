@@ -9,7 +9,6 @@
 #include "menu/shell/skeeto_menu_navigate.h"
 #include "bus/skeeto_paint_snapshot.h"
 #include "settings/skeeto_hud_visibility.h"
-#include "bus/skeeto_paint_boundary.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "clientux/combat/skeeto_si_health.h"
 #include "clientux/combat/skeeto_hit_feedback.h"
@@ -17,6 +16,7 @@
 #include "clientux/combat/skeeto_style.h"
 #include "platform/skeeto_game_files.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "bus/skeeto_world_state.h"
 #include "bus/helpers/skeeto_engine_client.h"
 #include "bus/helpers/skeeto_entity.h"
 #include "bus/helpers/skeeto_engine_commands.h"
@@ -28,7 +28,6 @@
 #include "clientux/system/skeeto_sound_volume_defs.h"
 #include "settings/skeeto_hit_feedback_settings.h"
 #include "menu/shell/skeeto_menu_page_ids.h"
-#include "view/skeeto_xhair_runtime_state.h"
 #include "shared/ui_ids/feedback.generated.h"
 #include <cstdio>
 #include <cstring>

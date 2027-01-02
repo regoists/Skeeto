@@ -1,4 +1,5 @@
 #include "hud/satellite/skeeto_stock_hud.h"
+#include "bus/skeeto_world_state.h"
 #include "bus/helpers/skeeto_engine_client.h"
 #include "bus/helpers/skeeto_entity.h"
 #include "bus/helpers/skeeto_interfaces.h"
@@ -12,7 +13,6 @@
 #include "hud/suites/skeeto_hud_suites.h"
 
 #include "menu/shell/skeeto_menu_input_runtime.h"
-#include "bus/skeeto_paint_boundary.h"
 #include "bus/engine/skeeto_netvars.h"
 #include "settings/skeeto_hud_gate_settings.h"
 #include "settings/skeeto_settings_registry.h"

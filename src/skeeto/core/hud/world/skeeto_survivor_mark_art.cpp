@@ -4,8 +4,8 @@
 #include "hud/satellite/skeeto_hud.h"
 #include "menu/shell/skeeto_menu_pages.h"
 #include "menu/shell/skeeto_menu_hud_preview.h"
-#include "bus/skeeto_paint_boundary.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "bus/skeeto_world_state.h"
 
 #include <gdiplus.h>
 #include <objidl.h>

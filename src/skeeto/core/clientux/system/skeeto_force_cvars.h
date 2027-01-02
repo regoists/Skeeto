@@ -9,5 +9,4 @@ void ClientUxViewRollPump();
 void ClientPerfResetSchedule();
 void ClientPerfPump(bool force = false);
 
-// Set while sv_showhitboxes is pinned; the host clears it on map reset.
-extern bool g_localDebugHitboxesApplied;
+void ClientUxForceCvarsOnMapEnter();

@@ -1,5 +1,6 @@
 #pragma once
 #include "platform/skeeto_text_input.h"
+#include "bus/skeeto_world_state.h"
 #include "shared/ui_ids/escape.generated.h"
 #include "bus/helpers/skeeto_engine_client.h"
 #include "bus/helpers/skeeto_player_info.h"
@@ -8,7 +9,6 @@
 #include "bus/helpers/skeeto_engine_commands.h"
 #include "bus/helpers/skeeto_network_channel.h"
 #include "clientux/listen/skeeto_listen_local.h"
-#include "bus/skeeto_paint_boundary.h"
 #include "hud/satellite/skeeto_elim_hud.h"
 #include "hud/world/skeeto_map_hud.h"
 // Included after the ESC text helpers. Paint owns these snapshots/actions;
@@ -54,7 +54,7 @@ static void EscUiServerSample(){
     const wchar_t* missing=UiText(UiId::EscInfoMissing,L"未获取");
     wchar_t name[192]{},map[96]{},endpoint[96]{};
     if(same&&server.name[0])MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,server.name,-1,name,192);
-    if(g_elimLastMap[0])MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,g_elimLastMap,-1,map,96);
+    if(g_lastChapterMap[0])MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,g_lastChapterMap,-1,map,96);
     if(g_escUiServerAddress[0])MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,g_escUiServerAddress,-1,endpoint,96);
     swprintf_s(g_escUiServerText[0],UiText(UiId::EscInfoServer,L"服务器：%.150s"),name[0]?name:missing);
     swprintf_s(g_escUiServerText[1],UiText(UiId::EscInfoMap,L"地图：%s"),map[0]?map:missing);
@@ -89,7 +89,7 @@ static void EscUiComponentText(const skesc::Item& b,wchar_t (&out)[192],wchar_t*
         if(!strcmp(parameter,"seconds"))swprintf_s(out,UiText(UiId::EscTimerSeconds,L"本局 %u s"),sec);
         else swprintf_s(out,UiText(UiId::EscTimerValue,L"本局 %02u:%02u:%02u"),sec/3600u,sec/60u%60u,sec%60u);return;
     }
-    char stem[80]{};MapHudStem(g_elimLastMap,stem,80);int camp=0,chapter=0;MapHudParse(stem,&camp,&chapter);
+    char stem[80]{};MapHudStem(g_lastChapterMap,stem,80);int camp=0,chapter=0;MapHudParse(stem,&camp,&chapter);
     wchar_t code[80]{};MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,stem,-1,code,80);
     const wchar_t* campaign=MapHudCampaignName(camp);if(!campaign)campaign=MapHudMissionName(stem,false);
     const wchar_t* level=MapHudMissionName(stem,true);if(!campaign)campaign=code;if(!level)level=code;
@@ -119,7 +119,7 @@ static void EscUiCopyServer(){
     swprintf_s(command,L"connect %s",address);EscUiCopyCommand(command);
 }
 static void EscUiCopyMap(){
-    char stem[80]{};MapHudStem(g_elimLastMap,stem,80);
+    char stem[80]{};MapHudStem(g_lastChapterMap,stem,80);
     if(!stem[0]){EscUiExtraNotice(UiText(UiId::EscMapMissing,L"当前没有可复制的建图代码"));return;}
     wchar_t code[80]{},command[96]{};MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,stem,-1,code,80);
     swprintf_s(command,L"map %s",code);EscUiCopyCommand(command);

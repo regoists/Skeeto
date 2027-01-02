@@ -31,8 +31,8 @@ def fixture():
         block(source, r"^static void SupplyScanClear\("),
         block(source, r"^static void InteractScanClear\(bool restore\) \{"),
         block(source, r"^static void CampaignOutlineClear\("),
-        source[source.index("void CampaignOutlinePump()"):source.index("if (!g_optCampaignTankPropOutline")] + "}",
         source[source.index("void InteractScanRequest()"):source.index("void CampaignOutlinePump()")],
+        source[source.index("void CampaignOutlinePump()"):source.index("if (!g_optCampaignTankPropOutline")] + "}",
         source[source.index("void SupplyScanRequest()"):source.index("void CampaignOutlineInvokeSetGlowType(")],
         block(read("bus/commands/skeeto_skcmd_nav.cpp"), r"^void SkCmd_SupplyScan\("),
         block(read("bus/commands/skeeto_skcmd_client.cpp"), r"^void SkCmd_InteractScan\("),
@@ -67,7 +67,6 @@ DWORD nowMs = 1000;
 #define GetTickCount() nowMs
 DWORD SkeetoAnimationMs() { return nowMs; }
 std::atomic<unsigned> g_campaignMapEpoch{0};
-std::atomic_bool g_campaignRoundReset{false};
 bool g_engine = true, loading = false, enabled = true, glow = true;
 int g_campaignLaserModelKey, g_campaignOwnedCount, g_campaignSetGlowType;
 int visits, reads, sounds, grids, restores, forgets;
@@ -190,7 +189,7 @@ int main() {
         nowMs += 750;
         request(); paint();
         assert(drew);
-        g_campaignRoundReset = edge == 0;
+        if (edge == 0) CampaignOutlineOnRoundStart();
         enabled = edge != 1;
         team = edge == 2 ? 3 : 2;
         loading = edge == 3;

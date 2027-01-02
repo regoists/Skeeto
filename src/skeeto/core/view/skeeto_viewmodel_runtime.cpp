@@ -19,7 +19,6 @@
 #include "shared/ui_ids/camera.generated.h"
 #include "view/skeeto_viewmodel_io.h"
 #include "settings/skeeto_viewmodel_settings.h"
-#include "view/skeeto_tps_aim_externs.h"
 
 #include <Windows.h>
 #include <atomic>

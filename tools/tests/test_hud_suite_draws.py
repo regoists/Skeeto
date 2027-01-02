@@ -80,7 +80,7 @@ static unsigned HashW(const wchar_t* s) {
 }
 
 // ---- host state the suites read --------------------------------------------
-bool g_hudPostMissionQuiet;
+std::atomic_bool g_hudPostMissionQuiet{};
 int g_hudResolutionScalePct=100, g_hudResolutionScaleRawPct=100;
 bool SkeetoSettingsRegister(const SkeetoSettingsModule&) { return true; }
 static bool preview, quiet, observer, fail, sight=true;
@@ -93,7 +93,7 @@ const TeamHudSlot& g_teamHudLocal = s_teamHudLocal;
 const TeamHudSlot (&g_teamHudSlots)[kTeamHudMax] = s_teamHudSlots;
 #define g_teamHudLocal s_teamHudLocal
 #define g_teamHudSlots s_teamHudSlots
-char g_elimLastMap[64]="streets";
+char g_lastChapterMap[64]="streets";
 static int clipValue=150, reserveValue=9999, capValue=0, faceId=-1, portraitId=97;
 static float speed=218;
 static int phase=1;

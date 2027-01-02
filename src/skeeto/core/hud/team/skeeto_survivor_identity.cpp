@@ -1,8 +1,8 @@
 #include "hud/team/skeeto_survivor_identity.h"
+#include "bus/skeeto_world_state.h"
 #include "bus/helpers/skeeto_player_info.h"
 #include "shared/skeeto_runtime.h"
 #include "bus/engine/skeeto_netvars.h"
-#include "bus/skeeto_paint_boundary.h"
 #include "bus/helpers/skeeto_model_lookup.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "hud/satellite/skeeto_elim_persist.h"
@@ -86,13 +86,13 @@ static int TeamHudOfficialSet(const char* map) {
 }
 
 static int TeamHudQuerySurvivorSet() {
-	if (!g_elimLastMap[0])
+	if (!g_lastChapterMap[0])
 		return g_teamHudSetCached;
-	if (g_teamHudSetMap[0] && _stricmp(g_teamHudSetMap, g_elimLastMap) == 0)
+	if (g_teamHudSetMap[0] && _stricmp(g_teamHudSetMap, g_lastChapterMap) == 0)
 		return g_teamHudSetCached;
-	strncpy(g_teamHudSetMap, g_elimLastMap, 63);
+	strncpy(g_teamHudSetMap, g_lastChapterMap, 63);
 	g_teamHudSetMap[63] = 0;
-	g_teamHudSetCached = TeamHudOfficialSet(g_elimLastMap);
+	g_teamHudSetCached = TeamHudOfficialSet(g_lastChapterMap);
 	return g_teamHudSetCached;
 }
 

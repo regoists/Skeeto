@@ -48,6 +48,17 @@ void ElimCkptResetSample() {
 	g_elimCkptHaveSample = false;
 }
 
+void ElimOnChapterLoad(bool sameMap) {
+	// Campaign wipes may reload the very same chapter. Only mode 2 counts
+	// these as resets. Modes 1 and 3 keep their totals across chapter changes.
+	if (g_elimMode == 1 || g_elimMode == 3) return;
+	if (g_elimMode == 2 || !sameMap) ElimResetCounts();
+}
+
+void ElimOnMissionLost() {
+	if (g_elimMode == 2) ElimResetCounts();
+}
+
 void ElimCreditIdleKills(int common, int special, int witch, int tank) {
 	if (!g_optElim && !HudSuitePartEnabled(HudPartKills)) return;
 	// All-deaths mode already counts a non-local Tank via the normal event path.

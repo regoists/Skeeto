@@ -1,8 +1,8 @@
 #include "chapstats/skeeto_chapstats_lifecycle.h"
 
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "bus/skeeto_world_state.h"
 #include "bus/helpers/skeeto_engine_client.h"
-#include "bus/skeeto_paint_boundary.h"
 #include "hud/world/skeeto_map_hud.h"
 #include "chapstats/skeeto_chapstats_display.h"
 #include "chapstats/skeeto_chapstats_event_state.h"
@@ -39,8 +39,8 @@ void ChapStatsFreezeChapter() {
 	ChapStatsResetPanelWarmup();
 	ChapStatsNativeDisarm();
 	wchar_t campaign[64], chapter[64];
-	MapHudCopyDisplayNames(g_elimLastMap, campaign, 64, chapter, 64);
-	ChapStatsSnapshotSetLocation(g_elimLastMap, campaign, chapter);
+	MapHudCopyDisplayNames(g_lastChapterMap, campaign, 64, chapter, 64);
+	ChapStatsSnapshotSetLocation(g_lastChapterMap, campaign, chapter);
 	// Account for the next chapter immediately — do not wait for round_start.
 	// Human userid is stable across maps; bots get new userids — both must wipe.
 	ChapStatsSetClear(ChapStatsLiveRecords());

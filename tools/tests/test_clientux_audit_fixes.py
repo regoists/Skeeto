@@ -269,8 +269,8 @@ def client_perf(folder):
     menu = read('skeeto_crash_guard_menu.cpp')
     pages = read('skeeto_client_convenience_menu.h')
     memory = read('skeeto_memory_hud.cpp')
-    bus = read('skeeto_client_runtime.cpp')
-    map_apply = between(function(bus, 'void ClientUxApplyMapStableCvars() {'), 'ClientUxApplyForceCvars(true);', 'ClientUxApplyDirectorHud(true);')
+    world = read('skeeto_world_lifecycle.cpp')
+    map_apply = between(function(world, 'void ClientUxApplyMapStableCvars() {'), 'ClientUxApplyForceCvars(true);', 'ClientUxApplyDirectorHud(true);')
     perf = block(read('skeeto_supply_scan_menu.cpp'), r'^\s*if \(g_menuPage == kMenuPageClientPerf\) \{')
     production = '\n'.join((
         between(guard, 'bool g_cacheOffloadLaunch = false;', 'const wchar_t* CacheOffloadStateName('),

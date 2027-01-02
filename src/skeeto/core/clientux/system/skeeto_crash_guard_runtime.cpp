@@ -1,4 +1,5 @@
 #include "clientux/system/skeeto_crash_guard_runtime.h"
+#include "bus/skeeto_world_state.h"
 #include "bus/helpers/skeeto_engine_client.h"
 #include "bus/helpers/skeeto_interfaces.h"
 #include "bus/helpers/skeeto_cvar.h"
@@ -8,7 +9,6 @@
 #include "bus/skeeto_paint_snapshot.h"
 #include "platform/skeeto_cache_offload.h"
 #include "shared/ui_ids/system.generated.h"
-#include "bus/skeeto_paint_boundary.h"
 #include "shared/skeeto_fcvar_bits.h"
 #include "settings/skeeto_perf_guard_settings.h"
 #include "settings/skeeto_hud_gate_settings.h"

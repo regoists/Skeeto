@@ -1,6 +1,6 @@
 #include "ui_main/skeeto_mainui_battle_capture.h"
+#include "bus/skeeto_world_state.h"
 
-#include "bus/skeeto_paint_boundary.h"
 #include "hud/world/skeeto_map_hud.h"
 #include "chapstats/skeeto_chapstats_model.h"
 #include "chapstats/skeeto_chapstats_lifecycle.h"
@@ -119,7 +119,7 @@ void CaptureLiveChapter() {
 	static_assert(_countof(weights) == kCsStatN);
 	memcpy(row.weights, weights, sizeof(weights));
 	CopySquad(liveRecords, personal.userid, row);
-	strncpy_s(row.map, g_elimLastMap, _TRUNCATE);
+	strncpy_s(row.map, g_lastChapterMap, _TRUNCATE);
 	strncpy_s(row.version, SKEETO_VERSION, _TRUNCATE);
 	WideCharToMultiByte(CP_UTF8, 0, personal.name, -1, row.player, sizeof(row.player), nullptr, nullptr);
 	wchar_t campaign[64]{}, chapterName[64]{};

@@ -679,7 +679,7 @@ static bool scoreHudPeer, scoreHudPreview, hudLoading;
 static bool hudInGame = true, hudConnected = true;
 static bool battleCapturePending, showGameUi;
 static std::string lifecycleCalls;
-bool g_hudPostMissionQuiet = true;
+std::atomic_bool g_hudPostMissionQuiet{true};
 void ChapStatsDrainPendingDamage() { lifecycleCalls += "damage "; }
 void ChapStatsWarmPanel() { lifecycleCalls += "warm "; ChapStatsWarmAfterFreeze(100); }
 bool ChapStatsGameUiVisible() { return showGameUi; }
@@ -693,7 +693,7 @@ SurfDrawingLease::~SurfDrawingLease() { lifecycleCalls += "unlease "; }
 void SurfFillFlush() { lifecycleCalls += "flush "; }
 static int chapPreviewPage = -1, rosterRefreshes, avatarUploads, rosterRefreshesAtUpload;
 static char lastMapStem[64]{};
-char g_elimLastMap[64] = "live_map";
+char g_lastChapterMap[64] = "live_map";
 static int faceBinds;
 void* g_surf = reinterpret_cast<void*>(1);
 void* g_engine = reinterpret_cast<void*>(1);

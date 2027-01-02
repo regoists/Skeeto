@@ -23,7 +23,6 @@ def function(source, signature):
 def main():
     source = locate('skeeto_clientux_scan.cpp').read_text(encoding='utf-8')
     registration = locate('skeeto_skcmd_register.cpp').read_text(encoding='utf-8')
-    runtime = locate('skeeto_client_runtime.cpp').read_text(encoding='utf-8')
     menu = locate('skeeto_interact_scan_menu.h').read_text(encoding='utf-8')
     assert '// Campaign outline ownership begin' in source, 'campaign outline ownership is not implemented'
     assert 'g_campaignWitchPublished' not in source, 'Witch no longer needs an Event queue'
@@ -67,7 +66,6 @@ def main():
     assert 'kAlarmCarCap' not in alarm
     assert 'n < budget' in source
     assert 'inline constexpr CampaignOutlineMenuItem kCampaignOutlineMenuItems[]' in menu
-    assert 'g_campaignMapEpoch.fetch_add' in runtime
     ownership = source.split('// Campaign outline ownership begin', 1)[1].split('// Campaign outline ownership end', 1)[0]
     scan_h = locate('skeeto_clientux_scan.h').read_text(encoding='utf-8-sig')
     slot_type = re.search(r'^struct CampaignOutlineSlot \{.*?^\};', scan_h, re.M|re.S).group()

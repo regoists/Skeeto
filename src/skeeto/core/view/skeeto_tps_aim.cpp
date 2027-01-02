@@ -2,7 +2,6 @@
 #include "view/skeeto_tps_aim.h"
 #include "view/skeeto_client_mode_layout.h"
 #include "settings/skeeto_settings_save_schedule.h"
-#include "view/skeeto_tps_aim_externs.h"
 #include "view/skeeto_xhair_runtime.h"
 #include "menu/shell/skeeto_menu_pages.h"
 #include "menu/shell/skeeto_menu_page.h"
@@ -12,13 +11,13 @@
 #include "menu/shell/skeeto_menu_navigate.h"
 #include "bus/skeeto_paint_snapshot.h"
 #include "bus/helpers/skeeto_entity_handle.h"
-#include "bus/skeeto_paint_boundary.h"
 #include "bus/engine/skeeto_netvars.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "shared/skeeto_runtime.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "shared/skeeto_trace_types.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "bus/skeeto_world_state.h"
 #include "bus/helpers/skeeto_engine_client.h"
 #include "bus/helpers/skeeto_player_info.h"
 #include "bus/helpers/skeeto_entity.h"
@@ -318,7 +317,7 @@ static bool TpsAimTeammate(void* entity) {
 }
 static bool TpsAimSceneReady() {
 	return g_engine && g_entlist && g_trace && EngInGame() && !EngDrawingLoading() && !EngGameUiVisible()
-		&& !g_hudTransitionQuiet.load(std::memory_order_relaxed) && !g_hudPostMissionQuiet
+		&& !g_hudPostMissionQuiet.load(std::memory_order_relaxed)
 		&& !g_mapEnterGameThreadResetPending.load(std::memory_order_acquire)
 		&& !IdleViewRestoreBusy();
 }

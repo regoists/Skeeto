@@ -1,9 +1,9 @@
 ﻿#include "ui_main/skeeto_mainui_hub.h"
 
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "bus/skeeto_world_state.h"
 #include "bus/helpers/skeeto_engine_commands.h"
 #include "bus/skeeto_feature_gate.h"
-#include "bus/skeeto_paint_boundary.h"
 #include "hud/world/skeeto_map_hud.h"
 #include "clientux/listen/skeeto_listen_local.h"
 #include "ui_main/skeeto_mainui_paint_state.h"
@@ -163,7 +163,7 @@ void MainUiHubPump(){
     if(TryAcquireSRWLockShared(&g_mainUiServerLock)){row=g_mainUiCurrentServer;generation=g_mainUiServerGeneration.load(std::memory_order_acquire);ReleaseSRWLockShared(&g_mainUiServerLock);copied=true;}
     if(copied){bool handled=true;
      if(row.address[0]&&!ListenAddrIsLoopback(row.address)&&!ListenAddrIsStrictLoopback(row.address)&&MainUiLayoutParamValid(900,row.address)&&_stricmp(row.address,g_mainUiLastRecordedServer)){
-      strncpy_s(row.map,g_elimLastMap,_TRUNCATE);handled=MainUiServicesRecent(row);if(handled)strcpy_s(g_mainUiLastRecordedServer,row.address);
+      strncpy_s(row.map,g_lastChapterMap,_TRUNCATE);handled=MainUiServicesRecent(row);if(handled)strcpy_s(g_mainUiLastRecordedServer,row.address);
      }if(handled){consumedServer=generation;retryServerAt=0;}
     }
    }

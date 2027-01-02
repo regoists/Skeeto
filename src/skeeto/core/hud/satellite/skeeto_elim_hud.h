@@ -10,6 +10,8 @@ void ElimPaintHud(const DirectorHudBounds& bounds);
 // Paint-owned checkpoint baseline. A pause does not reset it.
 void ElimCkptPaintPump();
 void ElimCkptResetSample();
+void ElimOnChapterLoad(bool sameMap);
+void ElimOnMissionLost();
 void ElimCreditIdleKills(int common, int special, int witch, int tank);
 float LocalHorizSpeed();
 void SpeedPaintHud();

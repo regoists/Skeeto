@@ -22,7 +22,7 @@ bool g_mainUiDraw = false, g_mainUiNative = false;
 int g_mainUiPanel, g_mainUiFlyout, g_mainUiNotice;
 std::atomic_bool g_mainUiInputReady{}, g_mainUiUnderlay{};
 int g_localUserId = 7;
-char g_elimLastMap[64] = "test1";
+char g_lastChapterMap[64] = "test1";
 SRWLOCK g_mainUiServerLock = SRWLOCK_INIT;
 MainUiServerRecord g_mainUiCurrentServer{};
 std::atomic_uint g_mainUiServerGeneration{};
@@ -89,7 +89,7 @@ bool MainUiServicesTakeProfile(char*, int) {
 // The real chapter model owns the pending request and both rosters. Give it
 // the event counters used here and keep unrelated HUD work dormant.
 void* g_engine = &policy;
-bool g_hudPostMissionQuiet = true;
+std::atomic_bool g_hudPostMissionQuiet{true};
 bool EngConnected() { return g_mainUiConnected; }
 bool EngInGame() { return g_mainUiInGame; }
 bool EngDrawingLoading() { return g_mainUiLoading; }

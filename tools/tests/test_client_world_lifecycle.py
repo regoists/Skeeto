@@ -10,16 +10,13 @@ PREFIX = r"""
 #include <cassert>
 #include <cstring>
 using DWORD=unsigned;
-static std::atomic_bool g_mapEnterGameThreadResetPending{false}, g_mapEnterCvarReapplyPending{false};
 static std::atomic_bool g_paintLoading{false}, g_paintInGame{false};
-static std::atomic<DWORD> g_levelInitResetRequestedAt{0};
 static unsigned menuCloses=0, identityQueries=0, tick=50;
 using LONG=int;
 static DWORD GetTickCount(){return tick;}
 static int g_localUserId=-1, user=42;
 static DWORD g_lastLocalUidRefreshAt=0, g_idleSwapHudQuietUntil=0;
 static std::atomic_bool g_listenHost{false};
-static bool g_hudPostMissionQuiet=false;
 struct PlayerInfo {int userid;char name[32];};
 static int EngLocal(){return 2;}
 static bool EngPlayerInfo(int, PlayerInfo* info){
@@ -30,8 +27,8 @@ static bool EngPlayerInfo(int, PlayerInfo* info){
 static void (*closeMenu)();
 static void MenuForceClose(){++menuCloses; if(closeMenu) closeMenu();}
 static unsigned feedbackClears=0, teamClears=0, survivorClears=0, disconnects=0, healthClears=0;
-static unsigned bindingRepairs=0, quietClears=0, catalogCancels=0, crosshairClears=0;
-static bool g_feedbackCatalogRecoveryRunning=false, g_mapRoundStartSeen=true;
+static unsigned bindingRepairs=0, catalogCancels=0, crosshairClears=0;
+static bool g_feedbackCatalogRecoveryRunning=false;
 static int descriptor=0, g_feedbackCatalogReadAt=0, g_feedbackCatalogMountState=-1;
 static void* g_listenerManagerAtRegistration=&descriptor, *g_events=&descriptor;
 static void CfXhairBoundaryReset(){++crosshairClears;}
@@ -54,7 +51,6 @@ static void HitFeedbackResetStyleStreaks(){streak=0;}
 static void HitFeedbackClearOnMapBoundary(){++feedbackClears;HitFeedbackResetStyleStreaks();}
 static void XhairHideNow(){++hides;}
 static void LocalPlayInvalidateCharacterOffset(){++offsets;}
-static void ElimRememberMap(const char* name){assert(!name);}
 static void DamageKillHudOnDisconnect(){++disconnects;}
 static unsigned idleKillResets=0;
 static void ChapStatsResetIdleKills(){++idleKillResets;}
@@ -76,9 +72,39 @@ static bool GameEventsAddListener(const char* name){
     if(!strcmp(name,"jockey_headshot")) sawLast=true;
     return allEvents || !strcmp(name,"melee_kill");
 }
-static void HudPostMissionQuietClear(const char*){++quietClears;}
 static void DlcCatalogRecoveryCancel(){++catalogCancels;}
 static void Log(const char*,...){}
+static bool frozenPreview, engineOverride, g_optNetGraphHud, features=true;
+static struct {bool enabled,ringEnabled,textureEnabled;} g_xhairSettings;
+static unsigned applied, armCount;
+static bool FastLoadHoldsFrozenPreview(){return frozenPreview;}
+static void SktCvarReapplyOnMapEnter(){assert(!applied);applied=1;}
+static void ClientUxApplyForceCvars(bool force){assert(force && applied==1);++applied;}
+static void ClientPerfPump(bool force){assert(force && applied==2);++applied;}
+static void ClientUxApplyDirectorHud(bool force){assert(force && applied==3);++applied;}
+static bool SkeetoFeaturesOn(){return features;}
+static void NetGraphHudApplyVanilla(bool on){assert(applied==4 && on==(g_optNetGraphHud&&features));++applied;}
+static void ClientUxApplyViewRoll(bool force){assert(force && applied==5);++applied;}
+static void CfgOvOnChapterStart(){assert(applied==6);++applied;}
+static bool XhairEngineHasOverride(){return engineOverride;}
+static void XhairEngineInvalidate(){assert(applied==7);++armCount;}
+static std::atomic<DWORD> g_paintTid{1};
+static DWORD currentThread=1;
+static DWORD GetCurrentThreadId(){return currentThread;}
+static unsigned resets, windows, flights, body, pins, lasers;
+static bool laserEnabled;
+static void SiPresenceHudRequestReset(){++resets;}
+static void XhairResetWindowOnBoundary(){++windows;}
+static void ClientUxForceCvarsOnMapEnter(){++pins;}
+static bool LaserRoundNoticeEnabled(){return laserEnabled;}
+static void LaserRoundRequestArm(){++lasers;}
+static void FreeCamEndSession(){++flights;}
+static void FpbEndSession(){++body;}
+static int g_elimMode, boundary, cleared;
+static bool reloaded;
+static void DamageKillHudOnChapter(bool same){boundary=1;reloaded=same;}
+static void DamageKillHudOnMissionLost(){boundary=2;}
+static void ElimResetCounts(){assert(boundary);++cleared;}
 """
 
 CASES = r"""
@@ -90,12 +116,43 @@ static void Frame(bool connected,bool playable,bool loading) {
     assert(suiteClears==teamClears && shotResets==feedbackClears);
     assert(idleKillResets==disconnects);
 }
-static void Arm(){
-    g_mapEnterGameThreadResetPending=true;
-    g_mapEnterCvarReapplyPending=true;
-    g_levelInitResetRequestedAt=42;
+static void Arm(WorldEntry entry=WorldEntry::RoundStart){
+    HudMapEnterStableArm(entry);
+    assert(g_mapEnterGameThreadResetPending && g_mapEnterCvarReapplyPending);
+    assert(g_levelInitResetRequestedAt==tick && !g_hudPostMissionQuiet);
+}
+static void ChapterCases(){
+    for (int mode=0;mode<=3;++mode) {
+        g_elimMode=mode;
+        cleared=0; boundary=0;
+        ClientWorldEnterChapter("c1m1_hotel");
+        assert(boundary==1 && !reloaded && cleared==(mode==0 || mode==2));
+        boundary=0; cleared=0;
+        ClientWorldInvalidateMap();
+        assert(!strcmp(g_lastChapterMap,"c1m1_hotel"));
+        ClientWorldEnterChapter("C1M1_HOTEL");
+        assert(boundary==1 && reloaded && cleared==(mode==2));
+        assert(!strcmp(g_lastChapterMap,"C1M1_HOTEL"));
+        boundary=0; cleared=0;
+        ClientWorldMissionLost();
+        assert(boundary==2 && cleared==(mode==2));
+        cleared=0;
+        ClientWorldEnterChapter("c1m2_streets");
+        assert(!reloaded && cleared==(mode==0 || mode==2));
+        ClientWorldEnterChapter(nullptr);
+        assert(!reloaded && !g_lastChapterMap[0]);
+    }
+    char longName[96]; memset(longName,'a',95); longName[95]=0;
+    ClientWorldEnterChapter(longName);
+    assert(strlen(g_lastChapterMap)==63 && !strncmp(g_lastChapterMap,longName,63));
+    ClientWorldEnterChapter("");
+    assert(!g_lastChapterMap[0]);
 }
 int main(){
+    const auto epoch=g_campaignMapEpoch.load();
+    ChapterCases();
+    assert(g_campaignMapEpoch==epoch+4);
+    ClientWorldEnterChapter("before");
     Frame(false,false,false); // Idle Paints do not clear repeatedly.
     g_levelInitResetRequestedAt=42; // short interruption after an already consumed arm
     streak=8;
@@ -111,18 +168,29 @@ int main(){
     IdleSwapHudOnSwapEvent("bot_player_replace",27,42);
     tick+=699; assert(IdleSwapHudQuietActive());
     user=101;
-    Arm();
+    HudPostMissionQuietBegin("mission_lost");
+    HudPostMissionQuietBegin("round_end");
+    assert(g_hudPostMissionQuiet && windows==1 && resets==2);
+    currentThread=2; Arm(WorldEntry::LevelInit);
+    assert(!flights && !body && !lasers && pins==1 && resets==3);
+    currentThread=1; laserEnabled=true; Arm();
+    assert(flights==1 && body==1 && lasers==1 && pins==2 && resets==4);
     Frame(false,false,true); // Missing connection flag while loading is not disconnect.
     Frame(false,false,true);
     assert(feedbackClears==1 && teamClears==1 && disconnects==0 && menuCloses==2);
     assert(g_mapEnterGameThreadResetPending && g_mapEnterCvarReapplyPending);
     assert(hides==1 && !elimClears && killBoundaries==1);
     tick+=12000; // A slow load must still coalesce into a single reset.
+    HudPostMissionQuietBegin("map_transition");
     g_feedbackCatalogRecoveryRunning=true;
     Frame(true,true,false);
-    assert(feedbackClears==2 && teamClears==2 && healthClears==1 && quietClears==1);
+    assert(feedbackClears==2 && teamClears==2 && healthClears==1 && !g_hudPostMissionQuiet);
     assert(catalogCancels==1 && bindingRepairs==0);
     assert(!g_mapEnterGameThreadResetPending && g_mapEnterCvarReapplyPending);
+    frozenPreview=true; ClientUxApplyMapStableCvars();
+    assert(!applied && g_mapEnterCvarReapplyPending);
+    frozenPreview=false; ClientUxApplyMapStableCvars();
+    assert(applied==7 && !armCount && !g_mapEnterCvarReapplyPending);
     Frame(true,true,false);
     assert(feedbackClears==2 && menuCloses==3 && !IdleSwapHudQuietActive());
     assert(g_localUserId==-1);
@@ -143,7 +211,9 @@ int main(){
     assert(networkClears==4 && disconnects==1 && feedbackClears==4 && teamClears==4 && survivorClears==4);
     assert(!g_mapEnterGameThreadResetPending && !g_mapEnterCvarReapplyPending && !g_levelInitResetRequestedAt);
     assert(bindingRepairs==0 && g_localUserId==-1 && elimClears==1 && hides==2);
+    assert(!g_lastChapterMap[0]);
     persistentKills=true; g_overlayBoundaryClearPending=false;
+    ClientWorldEnterChapter("persist");
     Frame(true,true,false);
     // Missing LevelInit: first playable Paint performs the former delayed fallback.
     assert(feedbackClears==5 && disconnects==1 && crosshairClears==5 && menuCloses==5);
@@ -163,32 +233,47 @@ int main(){
     assert(bindingRepairs==2 && GameEventsListening() && sawLast);
     Arm(); Frame(true,true,false);
     assert(bindingRepairs==2);
-    g_mapRoundStartSeen=false;
-    Arm(); Frame(true,true,false);
+    Arm(WorldEntry::LevelInit); Frame(true,true,false);
     assert(bindingRepairs==3);
+    for (int gate=0;gate<4;++gate) {
+        Arm();
+        g_xhairSettings={gate==0,gate==1,gate==2}; engineOverride=gate==3;
+        g_optNetGraphHud=gate%2; features=gate<2;
+        applied=0;
+        ClientUxApplyMapStableCvars();
+        assert(applied==7 && armCount==unsigned(gate+1) && !g_mapEnterCvarReapplyPending);
+    }
     Frame(false,false,false);
+    assert(!strcmp(g_lastChapterMap,"persist"));
     assert(elimClears==1 && killBoundaries==5 && !streak && hides==3);
 }
 """
 
 
 def production_source():
-    src = locate("skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
-    hooks = "\n".join(block(src, rx) for rx in (
-        r"^static void PumpClientWorldTransition\(",
-        r"^void PumpGameThreadMapEnterReset\(",
-    ))
-    catalog = locate("skeeto_catalog_precache.cpp").read_text(encoding="utf-8-sig")
-    hooks = block(catalog, r"^void FeedbackCatalogSuspendRecovery\(") + hooks
-    preview = locate("skeeto_throw_land.cpp").read_text(encoding="utf-8-sig")
-    hooks = block(preview, r"^void ThrowLandOnWorldEnter\(") + hooks
-    engine = locate("skeeto_player_info.cpp").read_text(encoding="utf-8-sig")
-    identity = block(engine, r"^void InvalidateLocalUserId\(") + block(engine, r"^void RefreshLocalUserId\(")
-    swap = locate("skeeto_idle_swap_hud.cpp").read_text(encoding="utf-8-sig")
-    hooks = identity + swap[swap.index("void IdleSwapHudClearQuiet("):] + hooks
-    events = locate("skeeto_game_events.cpp").read_text(encoding="utf-8-sig")
-    hooks = block(events, r"^bool GameEventsListening\(") + block(events, r"^void GameEventsEnsureListeners\(") + hooks
-    return PREFIX + hooks
+    def read(name):
+        return locate(name).read_text(encoding="utf-8-sig")
+
+    def world_unit(name):
+        return "\n".join(line for line in read(name).splitlines()
+                         if not line.startswith(("#include", "#pragma once")))
+
+    elim = read("skeeto_elim_hud.cpp")
+    events = read("skeeto_game_events.cpp")
+    engine = read("skeeto_player_info.cpp")
+    swap = read("skeeto_idle_swap_hud.cpp")
+    return "\n".join((
+        PREFIX,
+        world_unit("skeeto_world_state.h"),
+        world_unit("skeeto_world_lifecycle.h"),
+        block(elim, r"^void ElimOnChapterLoad\("), block(elim, r"^void ElimOnMissionLost\("),
+        block(events, r"^bool GameEventsListening\("), block(events, r"^void GameEventsEnsureListeners\("),
+        block(engine, r"^void InvalidateLocalUserId\("), block(engine, r"^void RefreshLocalUserId\("),
+        swap[swap.index("void IdleSwapHudClearQuiet("):],
+        block(read("skeeto_catalog_precache.cpp"), r"^void FeedbackCatalogSuspendRecovery\("),
+        block(read("skeeto_throw_land.cpp"), r"^void ThrowLandOnWorldEnter\("),
+        world_unit("skeeto_world_lifecycle.cpp"),
+    )) + "\n"
 
 
 if __name__ == "__main__":

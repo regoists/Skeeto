@@ -11,6 +11,7 @@ struct CampaignOutlineSlot {
 	int written[4]{};
 };
 
+void CampaignOutlineOnRoundStart();
 void CampaignOutlinePump();
 extern bool g_campaignOutlineRejected;
 

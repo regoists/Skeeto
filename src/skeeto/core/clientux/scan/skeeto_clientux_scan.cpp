@@ -4,20 +4,19 @@
 #include "shared/skeeto_animation_clock.h"
 #include "clientux/scan/skeeto_outline_slots.h"
 #include "clientux/scan/skeeto_scan_glow.h"
-#include "clientux/scan/skeeto_clientux_scan_externs.h"
 
 #include "clientux/scan/skeeto_acid_outline.h"
 #include "clientux/scan/skeeto_alarm_car_glow.h"
 #include "clientux/scan/skeeto_clientux_scan_kinds.h"
 #include "bus/helpers/skeeto_entity_handle.h"
 #include "settings/skeeto_hud_visibility.h"
-#include "bus/skeeto_paint_boundary.h"
 #include "clientux/system/skeeto_laser_round.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "shared/skeeto_recv_proxy.h"
 #include "shared/skeeto_render_effects.h"
 #include "shared/skeeto_runtime.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "bus/skeeto_world_state.h"
 #include "bus/helpers/skeeto_engine_client.h"
 #include "bus/helpers/skeeto_recv_table.h"
 #include "bus/helpers/skeeto_entity.h"
@@ -590,6 +589,12 @@ void InteractScanPump() {
 		if ((LONG)(now - g_interactScanPulseAt) >= (LONG)kInteractScanFxLife)
 			g_interactScanPulseAt = 0;
 	}
+}
+
+static std::atomic_bool g_campaignRoundReset{false};
+
+void CampaignOutlineOnRoundStart() {
+	g_campaignRoundReset.store(true, std::memory_order_release);
 }
 
 void CampaignOutlinePump() {

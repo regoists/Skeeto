@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[2]
 def run_cases(style_path=None, cases=range(18)):
     core = ROOT / "src/skeeto/core"
     style = (style_path or locate("skeeto_style.cpp")).read_text(encoding="utf-8-sig")
-    proxy = locate("skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
+    world = locate("skeeto_world_lifecycle.cpp").read_text(encoding="utf-8-sig")
     preload = locate("skeeto_catalog_precache.cpp").read_text(encoding="utf-8-sig")
     settings = locate("skeeto_hit_feedback_settings.cpp").read_text(encoding="utf-8-sig")
     prefix = r'''
@@ -120,7 +120,7 @@ static void Log(const char*,...){}
     # Off by default; the table row is its only save, load and reset definition.
     assert setting.endswith("= false;")
     assert 'SkeetoField("feedback_workshop_recovery", g_optFeedbackWorkshopRecovery),' in settings
-    map_reset = block(proxy, r"^void PumpGameThreadMapEnterReset\(\) \{")
+    map_reset = block(world, r"^void PumpGameThreadMapEnterReset\(\) \{")
     suffix = r'''
 static File Json(const char* id){return {std::string("skeeto_")+id+".json",std::string("{\"id\":\"")+id+"\",\"name\":\""+id+"\",\"channel\":\"ci\",\"kill\":{\"sound\":\"test.wav\"}}"};}
 static void Frame(DWORD delta=16){fixtureNow+=delta;PumpGameThreadMapEnterReset();FeedbackCatalogPump();}

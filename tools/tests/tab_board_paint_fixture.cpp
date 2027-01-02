@@ -20,7 +20,7 @@ static const wchar_t* map = L"Dark Carnival";
 
 std::atomic_bool g_run{true};
 void* g_engine = &settings;
-char g_elimLastMap[64] = "c2m4_barns";
+char g_lastChapterMap[64] = "c2m4_barns";
 TabBoardDisplaySettings& TabBoardDisplay() { return settings; }
 bool TabBoardShowing() { return showing; }
 bool SkeetoFeaturesOn() { return true; }

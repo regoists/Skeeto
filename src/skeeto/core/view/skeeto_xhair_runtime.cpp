@@ -2,7 +2,6 @@
 #include "hud/team/skeeto_idle_swap_hud.h"
 #include "view/skeeto_spread_sight.h"
 #include "shared/skeeto_animation_clock.h"
-#include "view/skeeto_xhair_runtime_state.h"
 #include "menu/pages/skeeto_overlay_hud_menu.h"
 #include "menu/shell/skeeto_menu_pages.h"
 #include "bus/engine/skeeto_sequence_activity.h"
@@ -17,6 +16,8 @@
 #include "view/skeeto_xhair_style.h"
 #include "view/skeeto_tps_aim.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "settings/skeeto_overlay_hud_settings.h"
+#include "bus/skeeto_world_state.h"
 #include "bus/skeeto_crash_report.h"
 #include "bus/helpers/skeeto_engine_client.h"
 #include "bus/helpers/skeeto_recv_table.h"
@@ -32,7 +33,6 @@
 #include "bus/helpers/skeeto_entity_handle.h"
 #include "shared/skeeto_runtime.h"
 #include "clientux/system/skeeto_reload_progress.h"
-#include "bus/skeeto_paint_boundary.h"
 #include "bus/skeeto_game_window.h"
 #include "bus/engine/skeeto_netvars.h"
 #include "shared/skeeto_client_perf_types.h"
@@ -701,7 +701,7 @@ static void XhairUpdate(XhairFrame frame) {
 		: (g_engine && EngInGame());
 	const bool feat = SkeetoFeaturesOn();
 	const bool hideScene = g_xhairHideScene.load(std::memory_order_relaxed);
-	const bool transitionQuiet = g_hudTransitionQuiet.load(std::memory_order_relaxed);
+	const bool transitionQuiet = g_hudPostMissionQuiet.load(std::memory_order_relaxed);
 	const bool gameUiVisible = g_paintGameUiVisible.load(std::memory_order_relaxed);
 	const bool localAlive = g_dbgLifeState.load(std::memory_order_relaxed) == 0
 		&& g_dbgLocalTeam.load(std::memory_order_relaxed) == 2

@@ -3,7 +3,6 @@
 
 #include "menu/shell/skeeto_menu_hud_preview.h"
 #include "settings/skeeto_hud_gate_settings.h"
-#include "bus/skeeto_paint_boundary.h"
 #include "hud/world/skeeto_map_hud.h"
 #include "chapstats/skeeto_chapstats_display.h"
 #include "chapstats/skeeto_chapstats_model.h"
@@ -17,6 +16,7 @@
 #include "bus/helpers/skeeto_player_info.h"
 #include "bus/skeeto_feature_gate.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "bus/skeeto_world_state.h"
 #include "shared/skeeto_runtime.h"
 #include "killfeed/skeeto_killfeed_mod_externs.h"
 #include "menu/shell/skeeto_menu_pages.h"
@@ -46,7 +46,7 @@ static void ChapStatsPlaceLine(bool live, int humans, int bots, wchar_t* out, in
 	const auto& snapshot = ChapStatsSnapshot();
 	wchar_t campaign[64]{}, level[64]{};
 	if (live)
-		MapHudCopyDisplayNames(g_elimLastMap, campaign, 64, level, 64);
+		MapHudCopyDisplayNames(g_lastChapterMap, campaign, 64, level, 64);
 	else {
 		wcsncpy_s(campaign, snapshot.campaign, _TRUNCATE);
 		wcsncpy_s(level, snapshot.chapter, _TRUNCATE);
@@ -54,7 +54,7 @@ static void ChapStatsPlaceLine(bool live, int humans, int bots, wchar_t* out, in
 			MapHudCopyDisplayNames(snapshot.map, campaign, 64, level, 64);
 	}
 	char stem[64]{};
-	MapHudStem(live ? g_elimLastMap : snapshot.map, stem, 64);
+	MapHudStem(live ? g_lastChapterMap : snapshot.map, stem, 64);
 	int camp = 0, chap = 0;
 	MapHudParse(stem, &camp, &chap);
 	int total = 0;

@@ -2,7 +2,6 @@
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "bus/helpers/skeeto_interfaces.h"
 #include "bus/helpers/skeeto_hud_mat_cache.h"
-#include "bus/skeeto_paint_boundary.h"
 #include "shared/skeeto_runtime.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "platform/skeeto_vgui_panel.h"

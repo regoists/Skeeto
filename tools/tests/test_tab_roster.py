@@ -79,12 +79,13 @@ void* TabPrFindResource(){return nullptr;}
 bool TabPrRead(void*,TabPrField,int,int*){return false;}
 bool TabPrHasField(TabPrField){return false;}
 void Log(const char*,...) {}
-char g_elimLastMap[64]="c5m3_cemetery";
+char g_lastChapterMap[64]="c5m3_cemetery";
 bool spectating, glow;
 bool SurvivorGlowWanted(){return glow;}
 bool HudCustomHidden(){return false;}
 bool IdleSwapHudQuietActive(){return false;}
-bool g_hudPostMissionQuiet, g_worldHudRealism, g_optMateLastLife, g_optMateLowHp;
+std::atomic_bool g_hudPostMissionQuiet{};
+bool g_worldHudRealism, g_optMateLastLife, g_optMateLowHp;
 bool NativeWorldNamesWanted(){return false;}
 bool TeamWorldNamesWanted(){return false;}
 bool HudSuitesWanted(){return suite;}
@@ -213,7 +214,7 @@ void Sample(int survivors, int infected, bool selfCard, bool selfRow=true){
 
 void CheckCharacterEvidence(){
     TeamHudResetSurvivorSetCache();
-    strcpy_s(g_elimLastMap,"my_custom_map");
+    strcpy_s(g_lastChapterMap,"my_custom_map");
     PlayerInfo human{}, bill{}, zoey{};
     strcpy_s(human.name,"Bill");
     strcpy_s(bill.name,"BiLL");
@@ -364,7 +365,7 @@ int main(){
     for(int i=0;i<kTeamHudMax;++i) assert(s_teamHudSlots[i].ent==i+2);
 
     count=local=4;
-    strcpy_s(g_elimLastMap,"c12m2_traintunnel");
+    strcpy_s(g_lastChapterMap,"c12m2_traintunnel");
     Pawn& pick=players[4];
     auto role=[&](int raw, short model, const wchar_t* badge, int portrait) {
         pick.character=raw; pick.model=model;

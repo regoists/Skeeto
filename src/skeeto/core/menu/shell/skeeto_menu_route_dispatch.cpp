@@ -16,7 +16,6 @@
 #include "menu/shell/skeeto_menu_pages.h"
 #include "navigation/skeeto_navigation.h"
 #include "view/skeeto_viewmodel_runtime.h"
-#include "view/skeeto_xhair_runtime_state.h"
 #include "clientux/system/skeeto_spotlight.h"
 #include "clientux/system/skeeto_force_cvars.h"
 #include "clientux/system/skeeto_laser_round.h"

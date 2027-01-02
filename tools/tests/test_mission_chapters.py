@@ -26,7 +26,7 @@ void* fakeVtable[3]={nullptr,nullptr,(void*)&FakeFind};
 void** fakeLocalize=fakeVtable;
 void* GetIface(const char*,const char*){return &fakeLocalize;}
 bool IfaceAlive(void* p){return p!=nullptr;}
-char g_elimLastMap[80]{},g_mapHudLayoutStem[80]{};
+char g_lastChapterMap[80]{},g_mapHudLayoutStem[80]{};
 void MapHudStem(const char* s,char* out,int){char stem[80]{};skmission::Stem(s,stem);strcpy(out,stem);}
 void MapHudParse(const char* stem,int* camp,int* chapter){*camp=!strcmp(stem,"c1m1_hotel")?1:0;*chapter=*camp?1:0;}
 int MapHudCampaignChapters(int){return 0;}
@@ -44,37 +44,37 @@ bool DlcReadGameBinaryLimited(const char*,const char* path,void** out,int* size,
 #undef GetTickCount
 static void FreshScan(const char* stem){
 	MapHudMissionPump(nullptr);
-	strcpy(g_elimLastMap,"__reset__");tick+=200;MapHudMissionPump("coop");
-	strcpy(g_elimLastMap,stem);tick+=200;MapHudMissionPump("coop");
+	strcpy(g_lastChapterMap,"__reset__");tick+=200;MapHudMissionPump("coop");
+	strcpy(g_lastChapterMap,stem);tick+=200;MapHudMissionPump("coop");
 }
 void TestDriver(){
  files={"mission {modes {coop {1 {Map first} 2 {Map second}}}}","mission {modes {coop {1 {Map first} 2 {Map second} 3 {Map third}}}}"};
- strcpy(g_elimLastMap,"first");MapHudMissionPump("coop");require(readCalls==1&&!g_mapMissionDone,"partial inventory stays pending");
+ strcpy(g_lastChapterMap,"first");MapHudMissionPump("coop");require(readCalls==1&&!g_mapMissionDone,"partial inventory stays pending");
  MapHudMissionPump("coop");require(readCalls==1,"100ms rate bound");
- strcpy(g_elimLastMap,"second");tick+=200;MapHudMissionPump("coop");require(readCalls==2&&!g_mapMissionDone,"mid-scan chapter change must not publish candidate cache");
+ strcpy(g_lastChapterMap,"second");tick+=200;MapHudMissionPump("coop");require(readCalls==2&&!g_mapMissionDone,"mid-scan chapter change must not publish candidate cache");
  tick+=200;MapHudMissionPump("coop");require(g_mapMissionDone&&g_mapMissionConflict&&g_mapMissionChap==0,"conflicting mission totals remain unknown");
  int before=readCalls;tick+=200;MapHudMissionPump("coop");require(readCalls==before,"completed scan does not read again");
  MapHudMissionPump(nullptr);require(!g_mapMissionScan,"disabled closes iterator");
- files.resize(1);strcpy(g_elimLastMap,"first");tick+=200;MapHudMissionPump("coop");require(g_mapMissionDone&&g_mapMissionChap==1,"complete mission published");
+ files.resize(1);strcpy(g_lastChapterMap,"first");tick+=200;MapHudMissionPump("coop");require(g_mapMissionDone&&g_mapMissionChap==1,"complete mission published");
  int chapter=0,total=0;require(MapHudChapterCounts("first",&chapter,&total)&&chapter==1&&total==2,"TAB reads shared completed mission");
  require(!MapHudChapterCounts("different",&chapter,&total),"TAB cannot use another map cache");
- before=readCalls;strcpy(g_elimLastMap,"second");tick+=200;MapHudMissionPump("coop");require(g_mapMissionChap==2&&readCalls==before+1,"new chapter rescans its own mission definitions");
+ before=readCalls;strcpy(g_lastChapterMap,"second");tick+=200;MapHudMissionPump("coop");require(g_mapMissionChap==2&&readCalls==before+1,"new chapter rescans its own mission definitions");
  MapHudMissionPump(nullptr);require(!g_mapMissionScan,"disable stops the iterator");
  files={"mission {modes {coop {1 {Map first} 2 {Map second}}}}","mission {modes {coop {1 {Map second} 2 {Map third}}}}"};
 	FreshScan("first");
- strcpy(g_elimLastMap,"first");tick+=200;MapHudMissionPump("coop");tick+=200;MapHudMissionPump("coop");
+ strcpy(g_lastChapterMap,"first");tick+=200;MapHudMissionPump("coop");tick+=200;MapHudMissionPump("coop");
  require(g_mapMissionDone&&g_mapMissionChap==1&&!g_mapMissionConflict,"first belongs to only one definition");
- strcpy(g_elimLastMap,"second");tick+=200;MapHudMissionPump("coop");tick+=200;MapHudMissionPump("coop");
+ strcpy(g_lastChapterMap,"second");tick+=200;MapHudMissionPump("coop");tick+=200;MapHudMissionPump("coop");
  require(g_mapMissionDone&&g_mapMissionConflict&&!g_mapMissionChap,"overlap appearing only in the next chapter must be rechecked");
  MapHudMissionPump(nullptr);
- files.assign(300,files[0]);strcpy(g_elimLastMap,"first");
+ files.assign(300,files[0]);strcpy(g_lastChapterMap,"first");
 	FreshScan("first");
  for(int i=0;i<256;++i){tick+=200;MapHudMissionPump("coop");}
  require(g_mapMissionDone&&!g_mapMissionScan&&!g_mapMissionChap,"inventory bound cannot publish incomplete total");
  MapHudMissionPump(nullptr);
  files={u8"mission {DisplayTitle \"作者战役名\" modes {coop {1 {Map first DisplayName \"第一章\"}}}}"};
 	FreshScan("first");
- strcpy(g_elimLastMap,"first");tick+=200;MapHudMissionPump("coop");
+ strcpy(g_lastChapterMap,"first");tick+=200;MapHudMissionPump("coop");
  require(!wcscmp(MapHudMissionName("first",false),L"作者战役名"),"HUD and TAB receive UTF8 campaign title");
  require(!wcscmp(MapHudMissionName("first",true),L"第一章"),"TAB receives chapter display name");
  require(!MapHudMissionName("different",false),"title cannot leak to another map");
@@ -109,7 +109,7 @@ void TestDriver(){
  MapHudMissionPump("survival");require(!MapHudMissionName("first",false),"mode change cannot reuse old title");
  MapHudMissionPump(nullptr);
 	FreshScan("c1m1_hotel");
- before=readCalls;strcpy(g_elimLastMap,"c1m1_hotel");tick+=200;MapHudMissionPump("coop");
+ before=readCalls;strcpy(g_lastChapterMap,"c1m1_hotel");tick+=200;MapHudMissionPump("coop");
  require(readCalls==before,"official chapter names keep the no-mission-IO fast path");
  require(!wcscmp(MapHudMissionName("c1m1_hotel",true),L"旅馆"),"official chapter name comes from game localization");
  MapHudMissionPump(nullptr);

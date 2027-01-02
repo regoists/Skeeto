@@ -1,4 +1,5 @@
 #include "clientux/system/skeeto_hold_to_fire.h"
+#include "bus/skeeto_world_state.h"
 #include "clientux/combat/skeeto_hit_feedback.h"
 #include "view/skeeto_xhair_texture.h"
 #include "bus/helpers/skeeto_engine_commands.h"
@@ -9,7 +10,6 @@
 #include "clientux/system/skeeto_throw_land.h"
 #include "bus/skeeto_paint_snapshot.h"
 #include "bus/helpers/skeeto_entity_handle.h"
-#include "bus/skeeto_paint_boundary.h"
 #include "bus/engine/skeeto_netvars.h"
 #include "bus/helpers/skeeto_hud_mat_cache.h"
 #include <Windows.h>

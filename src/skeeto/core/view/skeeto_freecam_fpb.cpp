@@ -1,4 +1,5 @@
 #include "platform/skeeto_inline_edit.h"
+#include "bus/skeeto_world_state.h"
 #include "bus/helpers/skeeto_engine_client.h"
 #include "bus/helpers/skeeto_entity.h"
 #include "bus/helpers/skeeto_interfaces.h"
@@ -13,7 +14,6 @@
 #include "menu/shell/skeeto_menu_input_runtime.h"
 #include "bus/skeeto_paint_snapshot.h"
 #include "bus/helpers/skeeto_entity_handle.h"
-#include "bus/skeeto_paint_boundary.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "shared/skeeto_runtime.h"
 #include "view/skeeto_freecam.h"

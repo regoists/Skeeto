@@ -38,6 +38,8 @@
 #include "killfeed/skeeto_killfeed_mod.h"
 #include "tab/skeeto_tab_board.h"
 #include "hud/satellite/skeeto_hud.h"
+#include "bus/skeeto_world_lifecycle.h"
+#include "clientux/scan/skeeto_clientux_scan.h"
 #include "bus/skeeto_crash_report.h"
 #include "bus/helpers/skeeto_engine_client.h"
 #include "bus/helpers/skeeto_player_info.h"
@@ -307,8 +309,8 @@ void GameEventsHandle(void* ev) {
 	else if (n && !strcmp(n, "map_transition"))
 		SafeMusicRequestTransition();
 	if (n && !strcmp(n, "game_newmap"))
-		g_campaignMapEpoch.fetch_add(1, std::memory_order_relaxed);
-	if (n && !strcmp(n, "round_start")) g_campaignRoundReset.store(true, std::memory_order_release);
+		ClientWorldInvalidateMap();
+	if (n && !strcmp(n, "round_start")) CampaignOutlineOnRoundStart();
 	if (n && (!strcmp(n, "round_start") || !strcmp(n, "game_newmap") || !strcmp(n, "mission_lost")))
 		ChapStatsResetIdleKills();
 	if (n && !strcmp(n, "server_spawn")) {
@@ -456,7 +458,7 @@ void GameEventsHandle(void* ev) {
 		SilentSiClear(false);
 		TongueCutHudClear();
 		TongueDodgeReset();
-		HudMapEnterStableArm("round_start");
+		HudMapEnterStableArm(WorldEntry::RoundStart);
 		g_overlayBoundaryClearPending.store(true, std::memory_order_release);
 		ClientUxClearNoCorpseTracks();
 		WorldNoticeClear();
@@ -563,7 +565,7 @@ void GameEventsHandle(void* ev) {
 		KillFeedClear();
 		MateAlertClear();
 		KillStreakHudClear();
-		ElimOnMissionLost();
+		ClientWorldMissionLost();
 		FinaleRescueHudClear();
 		DirectorPhaseHudReset();
 		HazHudClearZones();

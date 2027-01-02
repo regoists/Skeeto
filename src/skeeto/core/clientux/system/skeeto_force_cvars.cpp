@@ -1,4 +1,5 @@
 #include "clientux/system/skeeto_force_cvars.h"
+#include "bus/skeeto_world_state.h"
 #include "bus/helpers/skeeto_engine_client.h"
 #include "bus/helpers/skeeto_cvar.h"
 #include "bus/helpers/skeeto_engine_commands.h"
@@ -8,7 +9,6 @@
 #include "clientux/system/skeeto_no_corpse.h"
 #include "bus/skeeto_paint_snapshot.h"
 #include "hud/team/skeeto_survivor_glow.h"
-#include "bus/skeeto_paint_boundary.h"
 #include "settings/skeeto_client_visual_settings.h"
 #include "settings/skeeto_clientux_settings.h"
 #include "settings/skeeto_glow_settings.h"
@@ -23,7 +23,12 @@
 #include <cmath>
 #include <cstring>
 
-bool g_localDebugHitboxesApplied = false;
+static bool g_localDebugHitboxesApplied = false;
+
+void ClientUxForceCvarsOnMapEnter() {
+	// The new map no longer carries the pin applied to the previous server.
+	g_localDebugHitboxesApplied = false;
+}
 
 // Optional client-side renderer pins.  Values are captured once per cvar and
 // restored when the corresponding option is disabled; writes happen only on

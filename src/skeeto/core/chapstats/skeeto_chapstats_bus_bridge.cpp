@@ -18,7 +18,6 @@
 #include "tab/skeeto_tab_avatar.h"
 #include "tab/skeeto_tab_board.h"
 #include "tab/skeeto_tab_input.h"
-#include "view/skeeto_xhair_runtime_state.h"
 #include "clientux/combat/skeeto_damage_events_queue.h"
 
 bool ChapStatsSpecialTrackWanted() {

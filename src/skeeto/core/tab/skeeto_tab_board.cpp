@@ -14,12 +14,12 @@
 
 #include "menu/shell/skeeto_menu_hud_preview.h"
 #include "hud/shared/skeeto_hud_layout.h"
-#include "bus/skeeto_paint_boundary.h"
 #include "hud/world/skeeto_map_hud.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "hud/team/skeeto_team_hud_icons.h"
 #include "platform/skeeto_player_resource.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "bus/skeeto_world_state.h"
 #include "bus/helpers/skeeto_engine_client.h"
 #include "bus/helpers/skeeto_player_info.h"
 #include "bus/helpers/skeeto_entity.h"
@@ -646,7 +646,7 @@ void TabBoardDraw(bool preview, bool quiet) {
 	{
 		tab_ui::Header header{};
 		char stem[80]{};
-		MapHudStem(g_elimLastMap, stem, 80);
+		MapHudStem(g_lastChapterMap, stem, 80);
 		int camp = 0, chap = 0;
 		MapHudParse(stem, &camp, &chap);
 		const wchar_t* campName = MapHudCampaignName(camp);

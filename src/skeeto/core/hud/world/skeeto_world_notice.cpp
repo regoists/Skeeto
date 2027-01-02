@@ -10,6 +10,7 @@
 #include "hud/shared/skeeto_hud_finish.h"
 #include "hud/ammo/skeeto_overlay_frame.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "bus/skeeto_world_state.h"
 #include "bus/helpers/skeeto_engine_client.h"
 #include "bus/helpers/skeeto_player_info.h"
 #include "bus/helpers/skeeto_entity.h"
@@ -26,7 +27,6 @@
 #include "bus/helpers/skeeto_memread.h"
 #include "hud/shared/skeeto_hud_layout.h"
 #include "clientux/combat/skeeto_si_health.h"
-#include "bus/skeeto_paint_boundary.h"
 #include "bus/engine/skeeto_netvars.h"
 #include "shared/skeeto_runtime.h"
 #include <atomic>

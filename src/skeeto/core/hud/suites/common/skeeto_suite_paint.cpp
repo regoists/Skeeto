@@ -1,4 +1,5 @@
 #include "bus/helpers/skeeto_weapon_readout.h"
+#include "bus/skeeto_world_state.h"
 #include "bus/helpers/skeeto_player_info.h"
 #include "bus/helpers/skeeto_entity_handle.h"
 #include "bus/engine/skeeto_netvars.h"
@@ -12,7 +13,6 @@
 #include "hud/satellite/skeeto_netgraph_hud.h"
 #include "hud/satellite/skeeto_si_presence_hud.h"
 #include "hud/world/skeeto_director_phase_hud.h"
-#include "bus/skeeto_paint_boundary.h"
 #include "hud/world/skeeto_map_hud.h"
 #include "killfeed/skeeto_killfeed_types.h"
 #include <cstdio>
@@ -91,7 +91,7 @@ void mission(DirectorHudBounds* bounds) {
 			level = {};
 			level.sampled = ui.now;
 			char stem[80]{};
-			MapHudStem(g_elimLastMap,stem,80);
+			MapHudStem(g_lastChapterMap,stem,80);
 			MapHudChapterCounts(stem,&level.chapter,&level.total);
 			wchar_t campaign[64]{};
 			MapHudCopyDisplayNames(stem,campaign,64,level.name,80);

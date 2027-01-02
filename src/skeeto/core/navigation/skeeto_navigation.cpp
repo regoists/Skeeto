@@ -6,6 +6,7 @@
 #include "bus/helpers/skeeto_engine_client.h"
 #include "bus/helpers/skeeto_entity.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "bus/skeeto_world_state.h"
 #include "shared/ui_ids/navigation.generated.h"
 #include "settings/skeeto_hud_gate_settings.h"
 #include "clientux/listen/skeeto_listen_director.h"
@@ -24,7 +25,6 @@
 #include <cwchar>
 #include <atomic>
 #include <algorithm>
-extern std::atomic<unsigned> g_campaignMapEpoch;
 struct Blob {unsigned char* data=nullptr;unsigned size=0;void Clear(){if(data)HeapFree(GetProcessHeap(),0,data);data=nullptr;size=0;}bool Allocate(unsigned n){Clear();if(!n||n>nav::MaxBytes)return false;data=(unsigned char*)HeapAlloc(GetProcessHeap(),0,n);size=data?n:0;return data!=nullptr;}};
 static_assert(controls::PersistCount==skeeto_nav::kSettingCount && controls::HeightIndex==skeeto_nav::kHeightWindowSetting && controls::EnemiesIndex==skeeto_nav::kEnemiesSetting);
 static controls::Settings settings;static nav::Mesh mesh;static nav::ParseJob parser;static Blob loading;

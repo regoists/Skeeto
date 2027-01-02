@@ -1,9 +1,9 @@
 #include "hud/satellite/skeeto_stock_hud.h"
 
 #include "settings/skeeto_hud_visibility.h"
-#include "bus/skeeto_paint_boundary.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "bus/skeeto_world_state.h"
 #include "bus/helpers/skeeto_engine_client.h"
 #include "bus/helpers/skeeto_interfaces.h"
 #include "bus/skeeto_feature_gate.h"

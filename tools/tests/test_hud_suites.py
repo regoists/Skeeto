@@ -22,7 +22,8 @@ static bool isSuite(HudSuite id) { return ui.atlas && ui.atlas->art==&FindSuite(
 static bool isPrint() { return isSuite(HudSuite::DeadPrint); }
 static bool isOrbit() { return isSuite(HudSuite::Orbit); }
 static bool isKoi() { return isSuite(HudSuite::Koi); }
-bool g_hudPostMissionQuiet, g_optHideAllCustomHud, g_optPauseSampling, preview, quiet, observer, fail;
+std::atomic_bool g_hudPostMissionQuiet{};
+bool g_optHideAllCustomHud, g_optPauseSampling, preview, quiet, observer, fail;
 bool& hidden=g_optHideAllCustomHud;
 bool suiteSight;
 int sights;
@@ -56,7 +57,7 @@ const TeamHudSlot& g_teamHudLocal = s_teamHudLocal;
 const TeamHudSlot (&g_teamHudSlots)[kTeamHudMax] = s_teamHudSlots;
 #define g_teamHudLocal s_teamHudLocal
 #define g_teamHudSlots s_teamHudSlots
-char g_elimLastMap[64]="streets";
+char g_lastChapterMap[64]="streets";
 __CUSTOM_HIDDEN__
 bool HudLayoutSubPage() { return preview; }
 bool IdleSwapHudQuietActive() { return quiet; }
@@ -1093,11 +1094,14 @@ int main() {
     g_teamHudSlots[2].revive=.5f;
     assert(!HudSuitesBegin() && !HudSuitesReplacingStock());
     g_hudSuite=HudSuite::Signal;
-    for (auto gate : {&hidden,&preview,&quiet,&observer,&g_hudPostMissionQuiet,&m.dead}) {
+    for (auto gate : {&hidden,&preview,&quiet,&observer,&m.dead}) {
         *gate=true;
         assert(!HudSuitesBegin());
         *gate=false;
     }
+    g_hudPostMissionQuiet=true;
+    assert(!HudSuitesBegin());
+    g_hudPostMissionQuiet=false;
     m.sampledPawn=nullptr;
     assert(!HudSuitesBegin() && !atlasCreates);
     m.sampledPawn=EntGet(1);

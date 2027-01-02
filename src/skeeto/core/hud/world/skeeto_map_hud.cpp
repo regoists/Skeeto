@@ -2,13 +2,13 @@
 #include "hud/shared/skeeto_hud_text_fit.h"
 #include <algorithm>
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "bus/skeeto_world_state.h"
 #include "bus/helpers/skeeto_engine_client.h"
 #include "bus/helpers/skeeto_interfaces.h"
 #include "bus/skeeto_feature_gate.h"
 #include "shared/skeeto_runtime.h"
 #include "menu/shell/skeeto_menu_hud_preview.h"
 #include "hud/shared/skeeto_hud_layout.h"
-#include "bus/skeeto_paint_boundary.h"
 #include "hud/world/skeeto_map_hud.h"
 #include "hud/ammo/skeeto_overlay_frame.h"
 #include "shared/ui_ids/navigation.generated.h"
@@ -246,7 +246,7 @@ static void MapHudMissionFile(const char* filename, void*) {
 }
 
 void MapHudMissionPump(const char* mode) {
-	if (!mode || !mode[0] || !g_elimLastMap[0]) {
+	if (!mode || !mode[0] || !g_lastChapterMap[0]) {
 		if (g_mapMissionScan) { DlcGameGlobScanCancel(g_mapMissionScan); g_mapMissionScan = nullptr; }
 		// Keep a finished name cache across the loading paint. Chapter stats
 		// freezes the display names, and a null mode must not wipe them first.
@@ -259,7 +259,7 @@ void MapHudMissionPump(const char* mode) {
 		}
 		return;
 	}
-	char stem[80]{}; MapHudStem(g_elimLastMap, stem, 80);
+	char stem[80]{}; MapHudStem(g_lastChapterMap, stem, 80);
 	if (_stricmp(g_mapMissionStem, stem) || _stricmp(g_mapMissionMode, mode)) {
 		if (g_mapMissionScan) { DlcGameGlobScanCancel(g_mapMissionScan); g_mapMissionScan = nullptr; }
 		strncpy_s(g_mapMissionStem, stem, _TRUNCATE); strncpy_s(g_mapMissionMode, mode, _TRUNCATE);
@@ -347,7 +347,7 @@ void MapHudPaintHud() {
 	const int sc = g_mapHudScale;
 
 	char stem[80]{};
-	MapHudStem(g_elimLastMap[0] ? g_elimLastMap : nullptr, stem, 80);
+	MapHudStem(g_lastChapterMap[0] ? g_lastChapterMap : nullptr, stem, 80);
 	if (!stem[0] && (preview || HudLayoutPeer(g_optMapHud, 22)))
 		strncpy(stem, "c1m2_streets", 79);
 	if (!stem[0]) return;

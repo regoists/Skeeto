@@ -16,10 +16,12 @@ static void Frame(bool connected, bool playable, bool loading) {
     assert(world::idleKillResets == world::disconnects);
 }
 
-static void LevelInit() {
-    world::g_mapEnterGameThreadResetPending = true;
-    world::g_mapEnterCvarReapplyPending = true;
-    world::g_levelInitResetRequestedAt = now;
+static void LevelInit(bool roundStart = true) {
+    world::tick = now;
+    world::ClientWorldInvalidateMap();
+    world::HudMapEnterStableArm(world::WorldEntry::LevelInit);
+    world::ClientWorldEnterChapter("test_map");
+    if (roundStart) world::HudMapEnterStableArm(world::WorldEntry::RoundStart);
 }
 
 void BeginSession(unsigned cycle) {
@@ -94,8 +96,7 @@ void FinishSession(unsigned cycle) {
     Frame(true, true, false);
     assert(!world::g_mapEnterGameThreadResetPending && world::catalogCancels == cycle);
     assert(!world::IdleSwapHudQuietActive() && world::g_localUserId == -1);
-    LevelInit();
-    world::g_mapRoundStartSeen = cycle % 8 != 0;
+    LevelInit(cycle % 8 != 0);
     Frame(true, true, false); // Chapter change with no loading Paint.
     assert(world::bindingRepairs == cycle / 8 && world::GameEventsListening());
     LevelInit();
@@ -103,6 +104,7 @@ void FinishSession(unsigned cycle) {
     Frame(false, false, false);
     assert(!world::g_mapEnterGameThreadResetPending && !world::g_mapEnterCvarReapplyPending);
     assert(!world::g_levelInitResetRequestedAt && world::disconnects == cycle);
+    assert(world::g_campaignMapEpoch == 1 + 3 * cycle && !world::g_lastChapterMap[0]);
     assert(world::healthClears == cycle * 3 && world::feedbackClears == cycle * 5);
     assert(world::menuCloses == cycle * 4 && unsigned(collects) == cycle / 2);
     assert(!g_menuVisible && !g_menuParked && !depth && g_menuPage == kMenuPageRoot);

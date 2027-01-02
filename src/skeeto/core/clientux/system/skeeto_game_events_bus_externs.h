@@ -10,16 +10,10 @@
 #include <atomic>
 
 extern volatile LONG g_fireCalls;
-extern std::atomic<unsigned> g_campaignMapEpoch;
-extern std::atomic_bool g_campaignRoundReset;
 extern std::atomic<int> g_eclipseVanilla;
 extern std::atomic_bool g_policyDirty;
 
-void HudMapEnterStableArm(const char* why);
-void HudPostMissionQuietBegin(const char* why);
-
 void TankSpawnNoticeClear();
-void ElimOnMissionLost();
 
 extern void* g_events;
 
