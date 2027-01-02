@@ -1,6 +1,6 @@
 #define NOMINMAX
 #include "panels/art/skeeto_panel_illustration.h"
-#include "hud/ammo/skeeto_overlay_window.h"
+#include "platform/skeeto_gdiplus_session.h"
 #include "shared/skeeto_animation_clock.h"
 #include <cassert>
 
@@ -14,9 +14,9 @@ static int epoch, bakes, creates, uploads, stamps, fills, tw, th;
 static bool fail;
 void* g_surf = &epoch;
 int SurfUiFontEpoch() { return epoch; }
-void XhairGdiplusInit() { ++bakes; }
-XhairGdiBorrow::XhairGdiBorrow() : live(true) {}
-XhairGdiBorrow::~XhairGdiBorrow() {}
+void GdiPlusInit() { ++bakes; }
+GdiPlusBorrow::GdiPlusBorrow() : live(true) {}
+GdiPlusBorrow::~GdiPlusBorrow() {}
 
 static int __fastcall Create(void*, void*, bool procedural) {
 	assert(procedural);

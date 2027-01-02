@@ -1,4 +1,6 @@
 #include "hud/suites/common/skeeto_suite_glyphs.h"
+#include "bus/helpers/skeeto_surf_helpers.h"
+#include "platform/skeeto_gdiplus_session.h"
 #include <memory>
 
 namespace hud_suite {
@@ -69,8 +71,8 @@ bool Pack(Atlas& a, float scale) {
 }
 
 bool Bake(BYTE* data, const Atlas& a) {
-	XhairGdiplusInit();
-	XhairGdiBorrow borrow;
+	GdiPlusInit();
+	GdiPlusBorrow borrow;
 	if (!borrow.live) return false;
 	Bitmap bitmap(a.width,a.height,4*a.width,PixelFormat32bppARGB,data);
 	if (bitmap.GetLastStatus() != Ok) return false;

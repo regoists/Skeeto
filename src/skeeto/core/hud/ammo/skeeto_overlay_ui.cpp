@@ -5,6 +5,7 @@
 #include "hud/ammo/skeeto_overlay_frame.h"
 #include "hud/ammo/skeeto_overlay_render.h"
 #include "hud/ammo/skeeto_overlay_window.h"
+#include "platform/skeeto_gdiplus_session.h"
 #include "view/skeeto_xhair_window.h"
 
 #include <mutex>
@@ -44,8 +45,8 @@ static DWORD WINAPI OverlayUiThread(void*) {
 	// the latest visibility and HUD snapshot, including changes made during startup.
 	g_overlayUiTid.store(GetCurrentThreadId(), std::memory_order_release);
 	OverlayUiDisableIme();
-	XhairGdiplusInit();
-	g_hudLayerCanDraw.store(XhairGdiplusReady(), std::memory_order_release);
+	GdiPlusInit();
+	g_hudLayerCanDraw.store(GdiPlusReady(), std::memory_order_release);
 	Log("xhair ui thread start tid=%lu", GetCurrentThreadId());
 	OverlayUiApplyHostState();
 	MSG msg{};
@@ -56,7 +57,7 @@ static DWORD WINAPI OverlayUiThread(void*) {
 			continue;
 		}
 		if (HudLayerConsumeRenderRetry(msg)) {
-			if (XhairGdiplusReady()) {
+			if (GdiPlusReady()) {
 				g_hudLayerCanDraw.store(true, std::memory_order_release);
 				OverlayUiApplyHostState();
 			}
@@ -74,7 +75,7 @@ static DWORD WINAPI OverlayUiThread(void*) {
 	OverlayUiDestroyHud();
 	HudLayerReleaseFont();
 	g_hudLayerCanDraw.store(false, std::memory_order_release);
-	XhairGdiplusShutdown();
+	GdiPlusShutdown();
 	Log("xhair ui thread exit");
 	g_overlayUiRun.store(false, std::memory_order_release);
 	return 0;
@@ -163,6 +164,6 @@ void OverlayUiShutdown() {
 		OverlayUiReleaseJoinedThread();
 	}
 	XhairWindowResetAfterJoin();
-	XhairGdiplusShutdown(); // Also covers Surface-only crosshairs with no UI thread.
+	GdiPlusShutdown(); // Also covers Surface-only crosshairs with no UI thread.
 	// Windows and drawing resources were released by the UI owner thread.
 }

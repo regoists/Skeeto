@@ -3,7 +3,7 @@
 #include "ui_main/skeeto_mainui_layout.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "shared/skeeto_atlas_pixels.h"
-#include "hud/ammo/skeeto_overlay_window.h"
+#include "platform/skeeto_gdiplus_session.h"
 #include <memory>
 
 namespace skmainart {
@@ -152,8 +152,8 @@ void PaintPart(Graphics& g,const Style& style,Part part,int w,int h) {
 }
 
 bool Bake(Atlas& atlas,float scale,BYTE* pixels) {
-    XhairGdiplusInit();
-    XhairGdiBorrow borrow;
+    GdiPlusInit();
+    GdiPlusBorrow borrow;
     if(!borrow.live)return false;
     Bitmap sheet(width,height,4*width,PixelFormat32bppARGB,pixels);
     if(sheet.GetLastStatus()!=Ok)return false;

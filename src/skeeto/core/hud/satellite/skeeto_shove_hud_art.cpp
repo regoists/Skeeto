@@ -1,5 +1,5 @@
 #include "hud/satellite/skeeto_shove_hud_art.h"
-#include "hud/ammo/skeeto_overlay_window.h"
+#include "platform/skeeto_gdiplus_session.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 
 #include <gdiplus.h>
@@ -207,8 +207,8 @@ bool Digits(BYTE* atlas, const Atlas& a) {
 }
 
 bool Bake(BYTE* data, const Atlas& a) {
-	XhairGdiplusInit();
-	XhairGdiBorrow borrow;
+	GdiPlusInit();
+	GdiPlusBorrow borrow;
 	if (!borrow.live) return false;
 	std::fill(data, data + a.width * a.height * 4, BYTE(0));
 	if (!Digits(data, a)) return false;

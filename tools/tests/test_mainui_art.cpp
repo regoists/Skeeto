@@ -5,7 +5,7 @@
 #include "ui_main/skeeto_mainui_layout_types.h"
 #include "ui_main/skeeto_mainui_skin.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
-#include "hud/ammo/skeeto_overlay_window.h"
+#include "platform/skeeto_gdiplus_session.h"
 #include <cassert>
 #include <vector>
 
@@ -16,9 +16,9 @@ bool SurfUiFontsHeld() { return false; }
 static std::vector<BYTE> alpha;
 void* g_surf=&alpha;
 int SurfUiFontEpoch() { return epoch; }
-void XhairGdiplusInit() {}
-XhairGdiBorrow::XhairGdiBorrow():live(true) {}
-XhairGdiBorrow::~XhairGdiBorrow() {}
+void GdiPlusInit() {}
+GdiPlusBorrow::GdiPlusBorrow():live(true) {}
+GdiPlusBorrow::~GdiPlusBorrow() {}
 static int __fastcall NewTexture(void*,void*,bool procedural) {
     assert(procedural);
     return ++ids;

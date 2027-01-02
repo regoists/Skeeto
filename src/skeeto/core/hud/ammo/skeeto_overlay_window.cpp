@@ -1,49 +1,10 @@
 #include "hud/ammo/skeeto_overlay_window.h"
 #include "bus/skeeto_game_window.h"
 #include "hud/ammo/skeeto_overlay_render.h"
-#include "shared/skeeto_runtime.h"
+#include "platform/skeeto_gdiplus_session.h"
 
 #include <gdiplus.h>
 #include <new>
-
-static ULONG_PTR g_gdiplusToken = 0;
-static std::atomic_bool g_gdiplusOk{false};
-static SRWLOCK g_xhairGdiLock = SRWLOCK_INIT;
-
-void XhairGdiplusInit() {
-	if (g_gdiplusOk) return;
-	AcquireSRWLockExclusive(&g_xhairGdiLock);
-	if (!g_gdiplusOk && g_run.load(std::memory_order_acquire)) {
-		Gdiplus::GdiplusStartupInput in;
-		g_gdiplusOk = (Gdiplus::GdiplusStartup(&g_gdiplusToken, &in, nullptr) == Gdiplus::Ok);
-		Log("xhair gdiplus=%d", g_gdiplusOk ? 1 : 0);
-	}
-	ReleaseSRWLockExclusive(&g_xhairGdiLock);
-}
-
-// Only the infrequent HUD texture bake borrows the UI's GDI+ session.
-// Its scope ends before texture upload / any Source call; no per-frame lock.
-XhairGdiBorrow::XhairGdiBorrow() {
-	AcquireSRWLockShared(&g_xhairGdiLock);
-	live = g_run.load(std::memory_order_acquire) && g_gdiplusOk.load();
-}
-
-XhairGdiBorrow::~XhairGdiBorrow() {
-	ReleaseSRWLockShared(&g_xhairGdiLock);
-}
-
-bool XhairGdiplusReady() {
-	return g_gdiplusOk.load();
-}
-
-void XhairGdiplusShutdown() {
-	AcquireSRWLockExclusive(&g_xhairGdiLock);
-	if (g_gdiplusOk) {
-		Gdiplus::GdiplusShutdown(g_gdiplusToken);
-		g_gdiplusOk = false; g_gdiplusToken = 0;
-	}
-	ReleaseSRWLockExclusive(&g_xhairGdiLock);
-}
 
 struct HudLayerSurface {
 	HWND hwnd = nullptr;
@@ -243,7 +204,7 @@ void HudLayerPresent(const HudLayerSnapshot& frame, const std::atomic_bool& want
 			for (auto* layer : layers) { HudLayerHide(*layer); HudLayerReleaseBitmap(*layer); }
 			// A transient layered-window/GDI failure must not disable these HUDs
 			// until the next DLL load. Retry on this owner thread at a bounded rate.
-			if (XhairGdiplusReady()) s_hudRetry.Schedule();
+			if (GdiPlusReady()) s_hudRetry.Schedule();
 			return;
 		}
 		lastRendered[i] = frame;

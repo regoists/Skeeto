@@ -1,7 +1,7 @@
 #include "panels/art/skeeto_panel_illustration.h"
 #include "panels/skeeto_panel_atlas.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
-#include "hud/ammo/skeeto_overlay_window.h"
+#include "platform/skeeto_gdiplus_session.h"
 
 #include <memory>
 
@@ -97,8 +97,8 @@ void Finish(BYTE* data) {
 }
 
 bool Rasterize(const InkSet& ink, BYTE* data) {
-	XhairGdiplusInit();
-	XhairGdiBorrow borrow;
+	GdiPlusInit();
+	GdiPlusBorrow borrow;
 	if (!borrow.live) return false;
 	Bitmap bitmap(Width,Height,Width*4,PixelFormat32bppARGB,data);
 	if (bitmap.GetLastStatus()!=Ok) return false;

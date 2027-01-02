@@ -22,13 +22,13 @@ FIXTURE = r"""
 #pragma comment(lib, "gdiplus.lib")
 
 static ULONG_PTR gdiToken = 0;
-void XhairGdiplusInit() {
+void GdiPlusInit() {
     if (gdiToken) return;
     Gdiplus::GdiplusStartupInput in;
     Gdiplus::GdiplusStartup(&gdiToken, &in, nullptr);
 }
-XhairGdiBorrow::XhairGdiBorrow() : live(true) {}
-XhairGdiBorrow::~XhairGdiBorrow() {}
+GdiPlusBorrow::GdiPlusBorrow() : live(true) {}
+GdiPlusBorrow::~GdiPlusBorrow() {}
 void* g_surf = &gdiToken;
 int epoch = 1;
 int SurfUiFontEpoch() { return epoch; }

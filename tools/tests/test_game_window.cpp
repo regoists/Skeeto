@@ -1,5 +1,6 @@
 // Only the Win32 boundary is synthetic. No desktop, game or graphics device.
 #include "bus/skeeto_game_window.h"
+#include "platform/skeeto_gdiplus_session.h"
 #include <atomic>
 #include <cassert>
 #include <cstdio>
@@ -91,7 +92,7 @@ static RECT clientSize{0, 0, 640, 360};
 static HWND converted, measured, posted;
 static int g_mainUiSw = 1280, g_mainUiSh = 720;
 static HWND XhairWindowHandle() { return dialog; }
-static bool XhairGdiplusReady() { return ready; }
+bool GdiPlusReady() { return ready; }
 struct XhairStaticStyle {};
 struct XhairDrawing {
     XhairStaticStyle style;
