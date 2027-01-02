@@ -30,10 +30,8 @@ static bool SkeetoFeaturesOn() { return features; }
 static bool EngInGame() { return ingame; }
 static bool EngDrawingLoading() { return loading; }
 static bool g_optClientAutoClearDatacache = false;
-static bool g_optMemoryHud = false;
-static bool g_memoryHudTexture = false;
-static int g_memoryHudAbs = 0, g_memoryHudAlign = 0, g_memoryHudOffX = 0, g_memoryHudOffY = 0;
-static int g_memoryHudFont = 18, g_memoryHudScale = 100, g_memoryHudStyle = 0, g_memoryHudInfo = 1;
+#include "hud/satellite/skeeto_memory_hud.h"
+static MemoryHudSettings memoryHud{};
 static unsigned g_memoryLastReleasedBytes = 0;
 static unsigned g_memoryDcBytes = 0, g_memoryDcLimitBytes = 0, g_memoryDcLockedBytes = 0;
 static unsigned long long g_memoryAvailBytes = 0, g_memoryWorkingSetBytes = 0, g_memoryPrivateBytes = 0;
@@ -65,7 +63,7 @@ static bool dcReady = true, clearOk = true;
 static unsigned used = 1900u*1048576u, limit = 2048u*1048576u;
 static unsigned calls = 0, released = 123u*1048576u;
 static unsigned long long avail = 512ull*1048576ull;
-static bool MemoryHudReadDc(unsigned* u, unsigned* l) {
+bool MemoryHudReadDc(unsigned* u, unsigned* l) {
     if (!dcReady) return false; *u = used; *l = limit; return true;
 }
 static bool MemoryHudFlushDc(unsigned* bytes) {
@@ -135,9 +133,9 @@ int main(int argc, char** argv) {
         ok &= Check(MemoryHudHaveFreeSnapshot(), 0, "late publication from old generation is ignored");
     } else if (test == 9) {
         MemoryHudRow rows[7]{};
-        g_memoryHudInfo = 0;
+        memoryHud.info = 0;
         ok &= Check(MemoryHudBuildRows(rows, false), 3, "basic information has exactly three rows");
-        g_memoryHudInfo = 1; g_optMemoryHud = true;
+        memoryHud.info = 1; memoryHud.enabled = true;
         ok &= Check(MemoryHudBuildRows(rows, true), 7, "detailed information in preview");
         ok &= Check(wcscmp(rows[4].value, L"--") == 0, 1, "enabled unavailable process is not fake");
         g_memoryHaveDc = true; g_memoryDcBytes = 124u*1048576u;
@@ -199,22 +197,22 @@ int main(int argc, char** argv) {
     } else if (test == 7) {
         g_memoryHudLoadKeys = 0;
         Feed("l4n_usage_hud_offset_x=57");
-        ok &= Check(g_memoryHudOffX, 57, "legacy position preserved");
+        ok &= Check(memoryHud.x, 57, "legacy position preserved");
         Feed("l4n_usage_hud_offset_x=58");
-        ok &= Check(g_memoryHudOffX, 58, "retired lines stay last-wins");
+        ok &= Check(memoryHud.x, 58, "retired lines stay last-wins");
         Feed("memory_hud_offset_x=19");
         Feed("l4n_usage_hud_offset_x=81");
-        ok &= Check(g_memoryHudOffX, 19, "new key wins independent of legacy order");
+        ok &= Check(memoryHud.x, 19, "new key wins independent of legacy order");
         Feed("memory_hud_info=0");
-        ok &= Check(g_memoryHudInfo, 0, "information mode persisted");
+        ok &= Check(memoryHud.info, 0, "information mode persisted");
         Feed("l4n_usage_hud_info=1");
-        ok &= Check(g_memoryHudInfo, 0, "information mode has no retired spelling");
+        ok &= Check(memoryHud.info, 0, "information mode has no retired spelling");
         Feed("memory_hud_texture=1");
-        ok &= Check(g_memoryHudTexture, 1, "explicit texture opt-in loaded");
+        ok &= Check(memoryHud.texture, 1, "explicit texture opt-in loaded");
         Feed("l4n_usage_hud_texture=0");
-        ok &= Check(g_memoryHudTexture, 1, "texture has no retired spelling");
+        ok &= Check(memoryHud.texture, 1, "texture has no retired spelling");
         Feed("memory_hud_texture=0");
-        ok &= Check(g_memoryHudTexture, 0, "drawing opt-out persisted");
+        ok &= Check(memoryHud.texture, 0, "drawing opt-out persisted");
     } else if (test == 6) {
         g_optClientAutoClearDatacache = true;
         const unsigned limits[] = {512u, 1024u, 2048u};
@@ -262,9 +260,8 @@ class MemoryHud(unittest.TestCase):
         source = locate('skeeto_memory_hud.cpp').read_text(encoding='utf-8-sig')
         policy = block(source, r'^static bool MemoryHudPressure\(')
         pump = block(source, r'^void MemoryDatacachePump\(\) \{')
-        settings_source = locate('skeeto_memory_si_settings.cpp').read_text(encoding='utf-8')
-        first = settings_source.index('// One bit per current key')
-        settings = 'static unsigned g_memoryHudLoadKeys = 0;\n' + settings_source[first:settings_source.index('static const SkeetoSettingsField kSiPresenceFields[]')]
+        first = source.index("static unsigned g_memoryHudLoadKeys")
+        settings = source[first:source.index("static void MemoryHudClaims")]
         settings += SHIM
         worker = block(source, r'^void MemoryHudWorkerPump\(\) \{')
         lifecycle = block(source, r'^static void MemoryHudSetScanWanted\(')

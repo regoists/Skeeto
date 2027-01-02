@@ -1,17 +1,5 @@
 #pragma once
 
-extern bool g_optMemoryHud;
-extern bool g_memoryHudTexture;
-extern bool g_memoryHudAbs;
-extern int g_memoryHudAlign;
-extern int g_memoryHudOffX;
-extern int g_memoryHudOffY;
-extern int g_memoryHudFont;
-extern int g_memoryHudScale;
-extern int g_memoryHudStyle;
-extern int g_memoryHudInfo;
-extern int g_memoryHudLayoutFont;
-
 extern bool g_optSiPresenceTotal;
 extern bool g_optSiPresenceSmoker;
 extern bool g_optSiPresenceCommon;

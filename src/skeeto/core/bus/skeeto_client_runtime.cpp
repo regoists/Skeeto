@@ -302,7 +302,7 @@ static bool HudAnyCustomPaintWanted() {
 	if (HudMenuCustomPaintPage()) return true;
 	if (LastMusicNoticeWanted()) return true;
 	if (CacheOffloadHudWanted()) return true;
-	if (HudSuitesWanted() || skeeto_nav::PresentationActive() || g_optElim || g_optClock || g_optSpeed || g_optTimer || g_optMapHud || g_optNetGraphHud || g_optMemoryHud
+	if (HudSuitesWanted() || skeeto_nav::PresentationActive() || g_optElim || g_optClock || g_optSpeed || g_optTimer || g_optMapHud || g_optNetGraphHud || g_memoryHud.enabled
 		|| g_optSiPresenceTotal || g_optSiPresenceSmoker || g_optSiPresenceCommon
 		|| g_bossPresence.tank || g_bossPresence.witch) return true;
 	if (g_overlayHudSettings.AnyEnabled()) return true;
@@ -892,7 +892,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 		const bool netGraph = customHudVisible && HudWantsDraw(g_optNetGraphHud, kMenuPageNetGraphHud);
 		if (netGraph || (suiteFrame && HudSuitePartEnabled(HudPartNetwork))) NetGraphHudSample();
 		if (netGraph) NetGraphHudPaint();
-		if (customHudVisible && HudWantsDraw(g_optMemoryHud, kMenuPageMemoryHud)) MemoryHudPaint();
+		if (customHudVisible && HudWantsDraw(g_memoryHud.enabled, kMenuPageMemoryHud)) MemoryHudPaint();
 		if (customHudVisible && CacheOffloadHudWanted()) CacheOffloadHudPaint();
 		if (customHudVisible) SiPresenceHudPaint(kMenuPageSiPresenceHud, kMenuPageBossPresenceHud, suiteFrame && HudSuiteSiCountOn());
 		const auto* suiteOwner = suiteFrame ? HudSuitesPaint(drawElim ? &directorBounds : nullptr) : nullptr;
