@@ -16,7 +16,6 @@
 #include "clientux/combat/skeeto_client_dmg_num.h"
 #include "clientux/combat/skeeto_si_health.h"
 #include "clientux/combat/skeeto_stagger_hud.h"
-#include "clientux/combat/skeeto_stagger_hud_externs.h"
 #include "clientux/system/skeeto_tank_predict.h"
 #include "clientux/system/skeeto_tank_predict_externs.h"
 #include "hud/satellite/skeeto_hud.h"
@@ -214,7 +213,7 @@ bool WorldHudPagesMenuKey(int digit) {
 		Log("menu: worldHud hp=%d compact=%d dmg=%d ffDmg=%d team=%d stagger=%d witch=%d tank=%d rescue=%d meleeSkeet=%d level=%d skeet=%d tongue=%d meleeCrown=%d crown=%d action=%d bile=%d tankSlayer=%d startle=%d blackWhite=%d",
 			g_optClientInfectedHp ? 1 : 0, g_optClientInfectedHpCompact ? 1 : 0, g_optClientDmgNum ? 1 : 0,
 			g_optWorldFriendlyFireDmgNum ? 1 : 0,
-			g_optTeamWorldHud ? 1 : 0, g_optStaggerHud ? 1 : 0,
+			g_optTeamWorldHud ? 1 : 0, g_staggerHud.enabled ? 1 : 0,
 			g_optWorldWitchKill ? 1 : 0,
 			g_optWorldTankKill ? 1 : 0, g_optWorldRescue ? 1 : 0,
 			g_optWorldMeleeSkeet ? 1 : 0, g_optWorldLevel ? 1 : 0,
@@ -258,8 +257,7 @@ bool WorldHudPagesMenuKey(int digit) {
 		if (!item) return true;
 		switch (item->action) {
 		case StaggerHudMenuAction::Toggle:
-			g_optStaggerHud = !g_optStaggerHud;
-			if (!g_optStaggerHud) StaggerHudClear();
+			StaggerHudToggle();
 			break;
 		case StaggerHudMenuAction::CycleStyle:
 			return MenuSelectChoice(digit);
@@ -267,7 +265,7 @@ bool WorldHudPagesMenuKey(int digit) {
 			return true;
 		}
 		SaveSettings();
-		Log("menu: staggerHud=%d style=%d", g_optStaggerHud ? 1 : 0, g_staggerHudStyle);
+		Log("menu: staggerHud=%d style=%d", g_staggerHud.enabled ? 1 : 0, g_staggerHud.style);
 		EngClientCmd("play buttons/button14");
 		return true;
 	}
@@ -329,7 +327,7 @@ bool WorldHudPagesMenuAdjust(int dir) {
 	} else if (g_menuPage == kMenuPageStaggerHud) {
 		const auto* item = MenuRowAt(kStaggerHudMenuItems, g_menuSub, digit);
 		if (!item || item->action != StaggerHudMenuAction::CycleStyle) return false;
-		g_staggerHudStyle = !g_staggerHudStyle;
+		StaggerHudCycleStyle();
 	} else if (g_menuPage == kMenuPageWorldInteraction && digit == 2) {
 		g_worldInteractionStyle = interaction_hud::NextStyle(g_worldInteractionStyle, dir);
 	} else {
@@ -484,11 +482,11 @@ void StaggerHudMenuPaint(MenuPagePaint& ui) {
 		MenuRowStyle rowColor = ui.cText;
 		switch (kStaggerHudMenuItems[i].action) {
 		case StaggerHudMenuAction::Toggle:
-			swprintf_s(buf, 192, UiText(UiId::Text_83cd1191, L"[1] 显示踉跄提示 %s"), MenuOnOff(g_optStaggerHud));
-			rowColor = MenuToggleStyle(g_optStaggerHud);
+			swprintf_s(buf, 192, UiText(UiId::Text_83cd1191, L"[1] 显示踉跄提示 %s"), MenuOnOff(g_staggerHud.enabled));
+			rowColor = MenuToggleStyle(g_staggerHud.enabled);
 			break;
 		case StaggerHudMenuAction::CycleStyle: {
-			const wchar_t* styleName = g_staggerHudStyle == 0 ? UiText(UiId::Text_f4446c93, L"黄色竖向进度条")
+			const wchar_t* styleName = g_staggerHud.style == 0 ? UiText(UiId::Text_f4446c93, L"黄色竖向进度条")
 				: UiText(UiId::Text_6d3f2498, L"倒三角沙漏倒计时");
 			swprintf_s(buf, 192, UiText(UiId::Text_14f381a3, L"[2] 显示样式 【%s】"), styleName);
 			rowColor = RGB(180, 220, 255);
@@ -504,7 +502,7 @@ void StaggerHudMenuPaint(MenuPagePaint& ui) {
 			: MenuChoiceLabel(buf, _countof(buf), MenuRowDigit(i), ui.cAdjust), buf);
 		y += lh + 4;
 		if (kStaggerHudMenuItems[i].action == StaggerHudMenuAction::CycleStyle) {
-			y = SurfWrapDesign(y - 4, ui.cMuted, g_staggerHudStyle == 0
+			y = SurfWrapDesign(y - 4, ui.cMuted, g_staggerHud.style == 0
 				? UiText(UiId::Text_2a598591, L"    黄色余量从顶部向下收缩，避免遮挡特感模型和血条。")
 				: UiText(UiId::Text_975aa751, L"    倒三角沙漏随剩余时间减少填充，中央显示整数秒；最后 1 秒变红。"), MenuHintGap());
 		}

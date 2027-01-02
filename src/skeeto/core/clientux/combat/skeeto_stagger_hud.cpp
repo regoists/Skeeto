@@ -9,7 +9,6 @@
 #include "bus/helpers/skeeto_interfaces.h"
 #include "bus/helpers/skeeto_event_fields.h"
 #include "shared/skeeto_runtime.h"
-#include "clientux/combat/skeeto_stagger_hud_externs.h"
 #include "settings/skeeto_settings_registry.h"
 #include "hud/shared/skeeto_status_fonts.h"
 #include "clientux/combat/skeeto_si_health.h"
@@ -22,25 +21,20 @@
 #include <cstdio>
 #include <cstdint>
 
-bool g_optStaggerHud = false;         // local-interaction SI stagger window (single world target)
-int g_staggerHudStyle = 0;            // 0=yellow vertical strip (side), 1=hourglass above head
+static StaggerHudSettings staggerHud{};
+const StaggerHudSettings& g_staggerHud = staggerHud;
 
-// =============================================================================
-// SI stagger window HUD. Event-selected single target from player_shoved;
-// Paint samples shove activity (621..643) + optional m_staggerTimer.
-// Resolver lives in client_runtime (shared with tank predict / auto-reach).
-// =============================================================================
-
-static int g_staggerTrackEnt = 0;
-static int g_staggerTrackUid = 0;
-static int g_staggerTrackZc = 0;
-static DWORD g_staggerProbeUntil = 0;
-static bool g_staggerAnimSeen = false;
-static int g_staggerAnimSequence = -1;
+// A local shove starts a short wait for the target's animation to replicate.
+struct StaggerTarget {
+	int entity = 0, userId = 0, zombieClass = 0;
+	DWORD probeStart = 0;
+	bool animationSeen = false;
+};
+static StaggerTarget target;
 static unsigned long g_staggerHudFont = 0;
 
 bool StaggerHudHasTarget() {
-	return g_staggerTrackEnt > 0;
+	return target.entity > 0;
 }
 
 void StaggerHudInvalidateFont() {
@@ -48,16 +42,20 @@ void StaggerHudInvalidateFont() {
 }
 
 void StaggerHudClear() {
-	g_staggerTrackEnt = 0;
-	g_staggerTrackUid = 0;
-	g_staggerTrackZc = 0;
-	g_staggerProbeUntil = 0;
-	g_staggerAnimSeen = false;
-	g_staggerAnimSequence = -1;
+	target = {};
 }
 
-static void StaggerHudTrackVictim(void* ev) {
-	if (!g_optStaggerHud || !ev || !IsLocalAttacker(ev)) return;
+void StaggerHudToggle() {
+	staggerHud.enabled = !staggerHud.enabled;
+	if (!staggerHud.enabled) StaggerHudClear();
+}
+
+void StaggerHudCycleStyle() {
+	staggerHud.style = !staggerHud.style;
+}
+
+void StaggerHudOnPlayerShoved(void* ev) {
+	if (!staggerHud.enabled || !ev || !IsLocalAttacker(ev)) return;
 	const int uid = EvInt(ev, "userid");
 	const int ent = EngPlayerForUserID(uid);
 	if (ent < 1 || ent > 64) return;
@@ -65,32 +63,25 @@ static void StaggerHudTrackVictim(void* ev) {
 	if (!EntReadable(e) || g_offTeam < 0 || g_offTeam > 0x4000) return;
 	if (*(int*)((uint8_t*)e + g_offTeam) != 3 || LocalPlayEntIsDead(e)) return;
 
-	if (ent != g_staggerTrackEnt) {
-		g_staggerAnimSeen = false;
-		g_staggerAnimSequence = -1;
-	}
-	g_staggerTrackEnt = ent;
-	g_staggerTrackUid = uid;
-	g_staggerTrackZc = (g_offZombieClass >= 0 && g_offZombieClass <= 0x4000)
+	if (ent != target.entity) target.animationSeen = false;
+	target.entity = ent;
+	target.userId = uid;
+	target.zombieClass = (g_offZombieClass >= 0 && g_offZombieClass <= 0x4000)
 		? *(int*)((uint8_t*)e + g_offZombieClass) : 0;
 	// The timer may arrive one or two snapshots after the event. Probe only this entity briefly.
-	g_staggerProbeUntil = GetTickCount() + 900;
-}
-
-void StaggerHudOnPlayerShoved(void* ev) {
-	StaggerHudTrackVictim(ev);
+	target.probeStart = GetTickCount();
 }
 
 void StaggerHudOnPlayerDeath(void* ev) {
-	if (!ev || g_staggerTrackEnt <= 0) return;
+	if (!ev || target.entity <= 0) return;
 	const int uid = EvInt(ev, "userid");
 	const int ent = EngPlayerForUserID(uid);
-	if ((uid > 0 && uid == g_staggerTrackUid) || (ent > 0 && ent == g_staggerTrackEnt))
+	if ((uid > 0 && uid == target.userId) || (ent > 0 && ent == target.entity))
 		StaggerHudClear();
 }
 
-static bool StaggerHudAnimSample(uint8_t* base, int* seqOut, float* remainFracOut) {
-	if (!base || !seqOut || !remainFracOut) return false;
+static bool StaggerHudAnimSample(uint8_t* base, float& remainFrac) {
+	if (!base) return false;
 	if (g_offAnimSequence < 0 || g_offAnimSequence > 0x3FF0
 		|| g_offAnimCycle < 0 || g_offAnimCycle > 0x3FF0) return false;
 	const int* seqP = (const int*)(base + g_offAnimSequence);
@@ -110,8 +101,7 @@ static bool StaggerHudAnimSample(uint8_t* base, int* seqOut, float* remainFracOu
 	if (activity.id < 621 || activity.id > 643) return false;
 	if (cycle < 0.f) cycle = 0.f;
 	if (cycle > 1.f) cycle = 1.f;
-	*seqOut = seq;
-	*remainFracOut = 1.f - cycle;
+	remainFrac = 1.f - cycle;
 	return true;
 }
 
@@ -147,42 +137,33 @@ static void StaggerHudDrawHourglass(int cx, int top, int w, int h, float remainF
 }
 
 void StaggerHudPaint() {
-	if (!g_optStaggerHud || g_staggerTrackEnt < 1 || g_staggerTrackEnt > 64) return;
+	if (!staggerHud.enabled || target.entity < 1 || target.entity > 64) return;
 	if (!g_run.load(std::memory_order_relaxed) || !g_engine || !EngInGame()) return;
 	if (!sequence_activity::Available() || g_offAnimSequence < 0 || g_offAnimCycle < 0) return;
 
-	void* e = EntGet(g_staggerTrackEnt);
+	void* e = EntGet(target.entity);
 	if (!EntReadable(e) || g_offTeam < 0 || *(int*)((uint8_t*)e + g_offTeam) != 3
 		|| LocalPlayEntIsDead(e)) {
 		StaggerHudClear();
 		return;
 	}
-	int animSeq = -1;
 	float frac = 0.f;
-	if (!StaggerHudAnimSample((uint8_t*)e, &animSeq, &frac)) {
+	if (!StaggerHudAnimSample((uint8_t*)e, frac)) {
 		// Once the shove activity changes, the SI has entered its next actionable animation.
-		if (g_staggerAnimSeen || GetTickCount() > g_staggerProbeUntil)
+		if (target.animationSeen || GetTickCount() - target.probeStart > 900u)
 			StaggerHudClear();
 		return;
 	}
-	g_staggerAnimSeen = true;
-	g_staggerAnimSequence = animSeq;
+	target.animationSeen = true;
 
 	if (!MenuEnsureSurf()) return;
 	int sw = 0, sh = 0;
-	using SzFn = void(__thiscall*)(void*, int*, int*);
-	static SzFn s_getSz = nullptr;
-	if (!s_getSz) {
-		s_getSz = (SzFn)VGet(g_surf, 35);
-		if (!s_getSz || !IsExec((void*)s_getSz)) { s_getSz = nullptr; return; }
-	}
-	s_getSz(g_surf, &sw, &sh);
-	if (sw < 80 || sh < 80 || g_offOrigin < 0 || g_offOrigin > 0x4000) return;
+	if (!SurfGetScreenSize(&sw, &sh) || g_offOrigin < 0 || g_offOrigin > 0x4000) return;
 
 	const float* o = (const float*)((const uint8_t*)e + g_offOrigin);
 	if (!PtrCommitted(o)) return;
 	float world[3] = { o[0], o[1], o[2] };
-	float lift = LocalPlayHeadLift(g_staggerTrackZc);
+	float lift = LocalPlayHeadLift(target.zombieClass);
 	if (g_offViewOffset >= 0 && g_offViewOffset <= 0x4000) {
 		const float* vo = (const float*)((const uint8_t*)e + g_offViewOffset);
 		if (PtrCommitted(vo) && vo[2] > 20.f && vo[2] < 120.f)
@@ -193,10 +174,10 @@ void StaggerHudPaint() {
 	WorldHudScale scale;
 	if (!WorldHudProject(world, &sx, &sy, sw, sh, scale)) return;
 
-	const int widgetW = scale.Px(g_staggerHudStyle == 0 ? 10 : 36);
-	const int widgetH = scale.Px(g_staggerHudStyle == 0 ? 58 : 46);
+	const int widgetW = scale.Px(staggerHud.style == 0 ? 10 : 36);
+	const int widgetH = scale.Px(staggerHud.style == 0 ? 58 : 46);
 	int x0 = 0, y0 = 0;
-	if (g_staggerHudStyle == 0) {
+	if (staggerHud.style == 0) {
 		const int sideGap = scale.Px(34);
 		const bool placeRight = (int)sx + sideGap + widgetW <= sw - 4;
 		x0 = placeRight ? (int)sx + sideGap : (int)sx - sideGap - widgetW;
@@ -208,13 +189,13 @@ void StaggerHudPaint() {
 		const int hpBarAbove = scale.Px(16);
 		const int hpName = (g_hudFontTall > 0 ? g_hudFontTall : 16) + 4;
 		const int extra = scale.Px(12);
-		const int classExtra = scale.Px(g_staggerTrackZc == 8 ? 22 : (g_staggerTrackZc == 6 ? 10 : 0));
+		const int classExtra = scale.Px(target.zombieClass == 8 ? 22 : (target.zombieClass == 6 ? 10 : 0));
 		x0 = (int)(sx + 0.5f) - widgetW / 2;
 		y0 = (int)(sy + 0.5f) - hpBarAbove - hpName - extra - classExtra - widgetH;
 	}
 	if (x0 < -widgetW || y0 < -widgetH || x0 > sw || y0 > sh) return;
 
-	if (g_staggerHudStyle == 0) {
+	if (staggerHud.style == 0) {
 		const int trackX = x0 + 1;
 		const int trackY = y0;
 		const int trackW = scale.Px(7);
@@ -248,8 +229,8 @@ void StaggerHudPaint() {
 }
 
 static const SkeetoSettingsField kStaggerHudFields[] = {
-	SkeetoField("staggerhud", g_optStaggerHud),
-	SkeetoField("staggerhud_style", g_staggerHudStyle).Normalize([](int v) -> int { return v < 0 || v > 1 ? 0 : v; }),
+	SkeetoField("staggerhud", staggerHud.enabled),
+	SkeetoField("staggerhud_style", staggerHud.style).Normalize([](int v) -> int { return v < 0 || v > 1 ? 0 : v; }),
 };
 
 struct StaggerHudSettingsReg {
