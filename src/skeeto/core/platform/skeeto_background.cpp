@@ -1499,7 +1499,6 @@ bool SkeetoBackgroundStep(int dir) {
 	return true;
 }
 
-bool SkeetoBackgroundNext() { return SkeetoBackgroundStep(1); }
 
 static bool SelectNextMp4(bool randomPick) {
 	int mp4Idx[kAssetMax];

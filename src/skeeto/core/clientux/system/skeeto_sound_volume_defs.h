@@ -49,6 +49,5 @@ void AudioMixerToggleCategories();
 void AudioMixerToggleFeedback();
 void CycleSoundVolStep(int dir);
 void AudioMixerPushConVars();
-void BackgroundPushVolumeConVar(int value);
 void AudioMixerSyncFromConVars();
 void RegisterSkeetoAudioMixerConVars();

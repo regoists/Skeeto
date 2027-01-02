@@ -6,7 +6,8 @@
 #include "shared/ui_ids/common.generated.h"
 #include "clientux/system/skeeto_audio_modes.h"
 #include "bus/skeeto_hub_menu_externs.h"
-#include "platform/skeeto_background.h"
+#include "shared/skeeto_bounded_step.h"
+#include "ui_main/skeeto_background_controls.h"
 #include "settings/skeeto_background_settings.h"
 #include "settings/skeeto_clientux_settings.h"
 #include "menu/shell/skeeto_menu_navigate.h"
@@ -34,11 +35,7 @@ static void MenuAdjustAudioMixerAux(int delta) {
 	} else if (action == SoundVolumeAuxAction::AdjustSafeMusic) {
 		SafeMusicAdjustVolume(delta);
 	} else {
-		g_backgroundVolume += delta;
-		if (g_backgroundVolume < 0) g_backgroundVolume = 0;
-		if (g_backgroundVolume > 100) g_backgroundVolume = 100;
-		SkeetoBackgroundSetVolume(g_backgroundVolume);
-		BackgroundPushVolumeConVar(g_backgroundVolume);
+		BackgroundAdjustVolume(ClampAdd(g_backgroundVolume, delta, 0, 100));
 	}
 	SaveSettings();
 	EngClientCmd("play buttons/button14");
@@ -112,9 +109,7 @@ case SoundVolumeAuxAction::AdjustHitFeedback:
 	return true;
 case SoundVolumeAuxAction::AdjustBackground:
 	if (g_soundVolumeAuxSel == item->selectionIndex) {
-		g_backgroundVolume = 100;
-		SkeetoBackgroundSetVolume(g_backgroundVolume);
-		BackgroundPushVolumeConVar(g_backgroundVolume);
+		BackgroundAdjustVolume(100);
 		SaveSettings();
 	} else { g_soundVolumeAuxSel = item->selectionIndex; g_soundVolumeMenuSel = -1; }
 	EngClientCmd("play buttons/button14");

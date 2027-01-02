@@ -12,6 +12,11 @@ char g_backgroundId[64]{};
 int g_backgroundFit = -1;
 int g_backgroundVolume = 100;
 
+void BackgroundRememberAsset(const char* id) {
+	std::strncpy(g_backgroundId, id ? id : "", sizeof(g_backgroundId) - 1);
+	g_backgroundId[sizeof(g_backgroundId) - 1] = 0;
+}
+
 static void BackgroundIdSave(SkeetoSettingsSnapshot& out) {
 	out.Print("background_id=%s\n", g_backgroundId[0] ? g_backgroundId : "@auto");
 }

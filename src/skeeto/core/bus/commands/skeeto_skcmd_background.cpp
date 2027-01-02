@@ -1,12 +1,13 @@
 #include "bus/commands/skeeto_skcmd_helpers.h"
 #include "bus/helpers/skeeto_engine_commands.h"
 #include "settings/skeeto_settings_save_schedule.h"
+#include "ui_main/skeeto_background_controls.h"
 #include "ui_main/skeeto_mainui_background.h"
 #include "platform/skeeto_background.h"
 #include "settings/skeeto_background_settings.h"
-#include "settings/skeeto_settings_file_save.h"
 #include <Windows.h>
 #include <atomic>
+#include <cstdio>
 #include <cstring>
 
 inline int SkCmdArgC(const int* cmd) { return CmdArgC(cmd); }
@@ -43,29 +44,18 @@ void SkCmd_BackgroundPause(int* cmd) {
 	g_backgroundPauseRequest.store(value,std::memory_order_release);
 }
 void SkCmd_BackgroundToggle(int*) {
-	g_optBackgroundEngine = !g_optBackgroundEngine;
-	BackgroundApplyConfig();
-	if (g_optBackgroundEngine
-		&& g_backgroundCoreInitialized.load(std::memory_order_acquire)
-		&& !g_backgroundShutdownPending.load(std::memory_order_acquire)
-		&& SkeetoBackgroundCount() <= 0)
-		SkeetoBackgroundScan();
+	BackgroundToggleEngine();
 	SaveSettings();
 	ConEcho(g_optBackgroundEngine
 		? "[Skeeto] Background Engine: ON"
 		: "[Skeeto] Background Engine: OFF");
 }
 void SkCmd_BackgroundReload(int*) {
-	if (!g_optBackgroundEngine
-		|| !g_backgroundCoreInitialized.load(std::memory_order_acquire)
-		|| g_backgroundShutdownPending.load(std::memory_order_acquire)) {
+	if (!BackgroundCanSelect()) {
 		ConEcho("[Skeeto] Background Engine is OFF. Enable it before scanning.");
 		return;
 	}
-	const bool ok = SkeetoBackgroundReload();
-	const char* current = SkeetoBackgroundCurrentId();
-	strncpy(g_backgroundId, current ? current : "", sizeof(g_backgroundId) - 1);
-	g_backgroundId[sizeof(g_backgroundId) - 1] = 0;
+	const bool ok = BackgroundReloadAssets();
 	SaveSettings();
 	char out[128]{};
 	snprintf(out, sizeof(out), "[Skeeto] Background scan: %d asset(s)%s",
@@ -73,19 +63,14 @@ void SkCmd_BackgroundReload(int*) {
 	ConEcho(out);
 }
 void SkCmd_BackgroundNext(int*) {
-	if (!g_optBackgroundEngine
-		|| !g_backgroundCoreInitialized.load(std::memory_order_acquire)
-		|| g_backgroundShutdownPending.load(std::memory_order_acquire)) {
+	if (!BackgroundCanSelect()) {
 		ConEcho("[Skeeto] Background Engine is OFF. Enable it before selecting assets.");
 		return;
 	}
-	if (!SkeetoBackgroundNext()) {
+	if (!BackgroundStepAsset(1)) {
 		ConEcho("[Skeeto] No background assets found. Use skeeto_background_reload after installing one.");
 		return;
 	}
-	const char* current = SkeetoBackgroundCurrentId();
-	strncpy(g_backgroundId, current ? current : "", sizeof(g_backgroundId) - 1);
-	g_backgroundId[sizeof(g_backgroundId) - 1] = 0;
 	SaveSettings();
 	char out[192]{};
 	snprintf(out, sizeof(out), "[Skeeto] Background: %s", SkeetoBackgroundCurrentName());

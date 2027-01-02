@@ -269,6 +269,7 @@
 #include "view/skeeto_fpb.h"
 #include "view/skeeto_fpb_dynamic.h"
 #include "view/skeeto_fpb_viewcompat.h"
+#include "ui_main/skeeto_background_controls.h"
 #include "ui_main/skeeto_mainui_background.h"
 #include "platform/skeeto_inline_edit.h"
 #include "ui_main/skeeto_mainui_services.h"
