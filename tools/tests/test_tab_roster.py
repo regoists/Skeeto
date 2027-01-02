@@ -24,6 +24,7 @@ struct Pawn {
     short model=1;
     unsigned char renderFx=0, renderMode=0, life=0, incap=0, hangingTongue=0;
     int pummel=0, carry=0, pounce=0, jockey=0, tongue=0, reviveBy=0, intensity=0;
+    float start=0.f, duration=0.f;
 };
 Pawn players[33];
 int local=15, count=27, botSlot=0, idleOwner=0;
@@ -86,7 +87,20 @@ bool LocalIsSpectating(){return spectating;}
 enum { kMenuPageWorldHud = 22 };
 bool HudMenuPage(int){return preview;}
 int g_offProgStart=-1, g_offProgDur=-1;
-float EngLastTimeStamp(){return 0.f;}
+struct TimingReads { int starts[33], durations[33], stamps; };
+TimingReads reads{};
+int failedOffset=-1;
+float stamp;
+float EngLastTimeStamp(){++reads.stamps; return stamp;}
+bool EntRead(void* pawn,int off,float* out){
+    if(off<0) return false;
+    const auto index=static_cast<Pawn*>(pawn)-players;
+    assert(index>0 && index<=32);
+    if(off==g_offProgStart) ++reads.starts[index];
+    else if(off==g_offProgDur) ++reads.durations[index];
+    if(index==1 && off==failedOffset) return false;
+    return EntRead<float>(pawn,off,out);
+}
 int ClientReadTempHealth(void*,int){return 0;}
 int EntReadHandleIndex(void* pawn,int off){
     if(off<0) return 0;
@@ -213,6 +227,71 @@ void CheckCharacterEvidence(){
     assert(TeamHudResolveAvatarProp(&pawn,3,&bill)==6);
     TeamHudResetSurvivorSetCache();
     assert(TeamHudResolveAvatarProp(&pawn,3,&human)==3);
+}
+
+void CheckProgress(){
+    count=2;
+    g_offProgStart=offsetof(Pawn,start);
+    g_offProgDur=offsetof(Pawn,duration);
+    g_offReviveOwner=offsetof(Pawn,reviveBy);
+    Pawn& target=players[1];
+    Pawn& owner=players[2];
+    target.reviveBy=2;
+    target.start=owner.start=0.f;
+    target.duration=4.f;
+    owner.duration=8.f;
+    PlayerInfo pi{}; pi.userid=101;
+    TeamHudSlot slot;
+    auto sample=[&](float at,float action,float remain,float revive,int ownerReads,int stamps){
+        stamp=at;
+        reads={};
+        SampleSurvivorStatus(slot,{&target,1,0,&pi},true,SurvivorName::Player);
+        assert(slot.actionProgress==action && slot.actionRemain==remain && slot.revive==revive);
+        assert(reads.starts[1]==1 && reads.durations[1]==(failedOffset==g_offProgStart ? 0 : 1));
+        assert(reads.starts[2]==ownerReads && reads.durations[2]==ownerReads && reads.stamps==stamps);
+    };
+    sample(2,.5f,2,.5f,0,1);
+    sample(-1,0,4,0,0,1);
+    // A timed action expires only beyond 120 ms. Revive remains clamped to
+    // one even when the owner has a different, still active timer.
+    const float limit=target.duration+.12f;
+    sample(limit,1,0,1,0,1);
+    sample(std::nextafter(limit,5.f),-1,-1,1,0,1);
+    target.duration=.2f;
+    sample(0,0,.2f,0,0,1);
+    target.duration=30.f;
+    sample(0,0,30,0,0,1);
+    for(float duration:{.19f,30.01f,NAN}){
+        target.duration=duration;
+        sample(2,-1,-1,.25f,1,1);
+    }
+    target.duration=4.f;
+    target.start=NAN;
+    sample(2,-1,-1,.25f,1,2);
+    target.start=0.f;
+    for(int field:{g_offProgStart,g_offProgDur}){
+        failedOffset=field;
+        sample(2,-1,-1,.25f,1,1);
+    }
+    failedOffset=-1;
+    owner.duration=target.duration=0.f;
+    sample(2,-1,-1,2,1,0);
+    target.reviveBy=1;
+    sample(2,-1,-1,2,0,0);  // A self-link cannot supply a second clock.
+
+    target.duration=4.f;
+    target.reviveBy=0;
+    sample(2,.5f,2,-1,0,1);
+    target.reviveBy=3;
+    sample(2,.5f,2,-1,0,1);
+
+    reads={};
+    g_hudPostMissionQuiet=true;
+    TeamHudGather(true);
+    g_hudPostMissionQuiet=false;
+    assert(!reads.starts[1] && !reads.starts[2] && !reads.stamps);
+    target.reviveBy=0;
+    g_offProgStart=g_offProgDur=-1;
 }
 
 void CheckStatus(){
@@ -398,6 +477,7 @@ int main(){
     ++now;
     assert(!TeamHudRosterFresh());
     CheckCharacterEvidence();
+    CheckProgress();
     CheckStatus();
 }
 '''

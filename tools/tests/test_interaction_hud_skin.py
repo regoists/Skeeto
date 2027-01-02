@@ -84,11 +84,12 @@ void MapHudResolveText(const char* text,wchar_t (&out)[64]) {
 Actor localPawn{10,4,1}, botPawn{10,4,8};
 constexpr int g_offProgStart=0, g_offProgDur=4, g_offUseAction=8, g_offReviveOwner=12, g_offReviveTarget=16;
 static float stamp=12;
-int samples;
+int samples, timeFields;
 bool actionReadable=true, timingReadable=true;
 float EngLastTimeStamp() { ++samples; return stamp; }
 bool PtrCommitted(const void* p) { return p!=nullptr && timingReadable; }
 bool EntRead(void* p,int off,float* out) {
+    ++timeFields;
     if(!p || !timingReadable || off<0 || off>0x4000) return false;
     memcpy(out,(char*)p+off,sizeof(*out)); return true;
 }
@@ -157,12 +158,25 @@ void CheckDispatch() {
     bot.actionProgress=.5f; bot.actionRemain=2.f;
     g_optInteractHud=true;
     auto paintBot=[&] { InteractHudPaint(&bot,InteractHudSample(bot)); };
+    g_run=false;
+    InteractHudPaint(nullptr,{});
+    assert(!samples && !timeFields && !screenCalls);
+    g_run=true;
     const auto sample=InteractHudSample(bot);
     InteractHudPaint(&bot,sample);
-    assert(samples==1);
+    assert(samples==1 && timeFields==2);
     assert(screenCalls==1 && screen==HudSuite::Bloom && attached && !wcscmp(caption,L"灌油中"));
     InteractHudPaint(nullptr,{});
+    assert(samples==2 && timeFields==4);
     assert(screenCalls==2 && screen==HudSuite::Signal && !attached && !wcscmp(caption,L"治疗中"));
+    // A fresh suite sample must not reuse the roster's previous action fraction.
+    botPawn.start=0;
+    stamp=botPawn.duration+.12f;
+    const auto endpoint=InteractHudSample(bot);
+    assert(endpoint.pawn==&botPawn && endpoint.fraction==1 && endpoint.remain==0);
+    stamp=std::nextafter(stamp,5.f);
+    assert(!InteractHudSample(bot).pawn && samples==4 && timeFields==8);
+    botPawn.start=10; stamp=12;
     localPawn.reviveOwner=2;
     assert(!wcscmp(InteractionCaption(&localPawn),L"正被救起"));
     localPawn.reviveOwner=0; localPawn.reviveTarget=2;
@@ -175,7 +189,9 @@ void CheckDispatch() {
     }
     botPawn.action=8;
     actionReadable=false; paintBot(); actionReadable=true;
+    const int beforeFailure=samples, fieldsBeforeFailure=timeFields;
     timingReadable=false; paintBot(); timingReadable=true;
+    assert(samples==beforeFailure && timeFields==fieldsBeforeFailure+1);
     botPawn.duration=31; paintBot(); botPawn.duration=4;
     assert(screenCalls==2);
     WorldActions(true);
@@ -308,7 +324,7 @@ PROGRAM = PROGRAM.replace("%WORLD%", "\n".join(
 team = (CORE / "hud/team/skeeto_team_roster.cpp").read_text(encoding="utf-8-sig")
 personal = (CORE / "hud/satellite/skeeto_interact_hud.cpp").read_text(encoding="utf-8-sig")
 PROGRAM = PROGRAM.replace("%TIMING%", "\n".join([
-    block(team, r"^float TeamHudReadProgressFrac\(void\* e, float\* remainOut\) \{"),
+    block(team, r"^SurvivorProgress ReadSurvivorProgress\("),
     personal[personal.index("static char g_promptTokens"):personal.index("void InteractHudDropFont")],
     block(personal, r"^static const interaction_hud::MapPrompt\* MapUsePrompt\("),
     block(personal, r"^static const wchar_t\* InteractionCaption\("),

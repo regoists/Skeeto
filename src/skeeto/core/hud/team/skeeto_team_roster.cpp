@@ -203,18 +203,16 @@ static bool TeamHudEntQualifies(int ent, PlayerInfo& scratch, SurvivorIdentity& 
 	return true;
 }
 
-float TeamHudReadProgressFrac(void* e, float* remainOut) {
-	if (remainOut) *remainOut = -1.f;
-	float start, dur;
-	if (!EntRead(e, g_offProgStart, &start) || !EntRead(e, g_offProgDur, &dur)) return -1.f;
-	if (!(dur >= 0.2f && dur <= 30.f)) return -1.f;
+SurvivorProgress ReadSurvivorProgress(void* pawn) {
+	float start, duration;
+	if (!EntRead(pawn, g_offProgStart, &start) || !EntRead(pawn, g_offProgDur, &duration)) return {};
+	if (!(duration >= 0.2f && duration <= 30.f)) return {};
 	const float elapsed = EngLastTimeStamp() - start;
-	// Revive state can still use the clamped fraction. A timed interaction
-	// must expire even if its duration was left set after completion.
-	if (!std::isfinite(elapsed) || (remainOut && elapsed > dur + .12f)) return -1.f;
-	const float t = std::clamp(elapsed / dur, 0.f, 1.f);
-	if (remainOut) *remainOut = dur * (1.f - t);
-	return t;
+	if (!std::isfinite(elapsed)) return {};
+	// The server may leave the duration set. Only the timed action expires here.
+	if (elapsed > duration + .12f) return {1.f, -1.f};
+	const float fraction = std::clamp(elapsed / duration, 0.f, 1.f);
+	return {fraction, duration * (1.f - fraction)};
 }
 
 static void TeamHudFillTag(int ent, int* uid, wchar_t* name, int nameN) {
@@ -285,19 +283,19 @@ void SampleSurvivorStatus(TeamHudSlot& s, const SurvivorIdentity& who, bool isLo
 	s.hanging = TeamHudReadBool(e, g_offHanging);
 	s.third = TeamHudReadBool(e, g_offThirdStrike);
 	SampleCaptor(s, e);
-	s.actionProgress = TeamHudReadProgressFrac(e, &s.actionRemain);
-	{
-		const int ownerIdx = EntReadHandleIndex(e, g_offReviveOwner);
-		if (ownerIdx > 0 && ownerIdx < 2048 && EntNetworkable(ownerIdx)) {
-			s.reviveBy = ownerIdx;
-			float rv = TeamHudReadProgressFrac(e);
-			if (rv < 0.f) {
-				void* ow = EntGet(ownerIdx);
-				if (EntReadable(ow))
-					rv = TeamHudReadProgressFrac(ow);
-			}
-			s.revive = (rv >= 0.f) ? rv : 2.f;
+	const auto progress = ReadSurvivorProgress(e);
+	s.actionProgress = progress.TimedFraction();
+	s.actionRemain = progress.remaining;
+	const int ownerIdx = EntReadHandleIndex(e, g_offReviveOwner);
+	if (ownerIdx > 0 && ownerIdx < 2048 && EntNetworkable(ownerIdx)) {
+		s.reviveBy = ownerIdx;
+		float revive = progress.fraction;
+		if (revive < 0.f) {
+			void* owner = EntGet(ownerIdx);
+			if (owner != e && EntReadable(owner))
+				revive = ReadSurvivorProgress(owner).fraction;
 		}
+		s.revive = revive >= 0.f ? revive : 2.f;
 	}
 	int intensity;
 	if (EntRead(e, g_offClientIntensity, &intensity))
