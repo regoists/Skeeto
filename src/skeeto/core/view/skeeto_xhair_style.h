@@ -4,7 +4,12 @@
 
 namespace Gdiplus { class Graphics; }
 
-constexpr int kXhairStyleCount = 20;
+// Keep label and drawing dependencies private to the renderer.
+constexpr int kXhairStyleCount =
+#define SKEETO_XHAIR_STYLE(...) 1 +
+#include "view/skeeto_xhair_styles.inl"
+#undef SKEETO_XHAIR_STYLE
+    0;
 constexpr int kXhairTpStyleCount = 4;
 constexpr int kXhairRingStyleCount = 9;
 constexpr int kXhairRingMotionCount = 7;

@@ -11,57 +11,31 @@
 #include <cstring>
 #include <gdiplus.h>
 
-
 bool g_optGunDebugSpread = false; // z_gun_debug_spread targets local player index
 
 XhairSettings g_xhairSettings;
 static int g_xhairDrawH = 0;
 
-static constexpr UiTextList<kXhairStyleCount> kXhairStyleNames = {{
-		{UiId::Text_c1adb402, L"十字"},
-		{UiId::Text_fabef1d2, L"十字+点"},
-		{UiId::Text_3b27f5aa, L"点"},
-		{UiId::Text_3c9a35e5, L"圆环"},
-		{UiId::Text_02ead771, L"圆环+点"},
-		{UiId::Text_021696c7, L"圆环+十字"},
-		{UiId::Text_42512f45, L"T字"},
-		{UiId::Text_c183ba6c, L"T字+点"},
-		{UiId::Text_4073da1a, L"方框"},
-		{UiId::Text_a85e33af, L"方框+点"},
-		{UiId::Text_f284ad89, L"菱形"},
-		{UiId::Text_a8540134, L"人字"},
-		{UiId::Text_bcf873e9, L"四角"},
-		{UiId::Text_f3685d71, L"双环"},
-		{UiId::Text_ff08f7db, L"横线"},
-		{UiId::Text_8197cb27, L"三角"},
-		{UiId::XhairStyleX, L"X字形"},
-		{UiId::XhairStyleXDot, L"X字形+点"},
-		{UiId::XhairStyleXRing, L"X字形+圆环"},
-		{UiId::XhairStyleXRingDot, L"X字形+圆环+点"}
-	}};
-// color, size%, length, gap, thick, center-dot, outline, alpha
-static const XhairTune kXhairFactory[kXhairStyleCount] = {
-	{ 2, 100, 8, 4, 2, 0, 1, 100 }, // 十字
-	{ 2, 100, 8, 4, 2, 3, 1, 100 }, // 十字+点
-	{ 2, 100, 8, 0, 2, 4, 1, 100 }, // 点
-	{ 2, 100, 7, 0, 2, 0, 1, 100 }, // 圆环
-	{ 2, 100, 7, 0, 2, 3, 1, 100 }, // 圆环+点
-	{ 2, 100, 7, 3, 2, 0, 1, 100 }, // 圆环+十字
-	{ 2, 100, 8, 4, 2, 0, 1, 100 }, // T字
-	{ 2, 100, 8, 4, 2, 3, 1, 100 }, // T字+点
-	{ 2, 100, 6, 2, 2, 0, 1, 100 }, // 方框
-	{ 2, 100, 6, 2, 2, 3, 1, 100 }, // 方框+点
-	{ 2, 100, 7, 0, 2, 0, 1, 100 }, // 菱形
-	{ 2, 100, 8, 2, 2, 0, 1, 100 }, // 人字
-	{ 2, 100, 5, 6, 2, 0, 1, 100 }, // 四角
-	{ 2, 100, 8, 3, 2, 0, 1, 100 }, // 双环
-	{ 2, 100, 10, 4, 2, 0, 1, 100 }, // 横线
-	{ 2, 100, 8, 0, 2, 0, 1, 100 }, // 三角
-	{ 2, 100, 8, 4, 2, 0, 1, 100 }, // X字形
-	{ 2, 100, 8, 4, 2, 3, 1, 100 }, // X字形+点
-	{ 2, 100, 8, 3, 2, 0, 1, 100 }, // X字形+圆环
-	{ 2, 100, 8, 3, 2, 3, 1, 100 }, // X字形+圆环+点
+namespace {
+enum class XhairShape {
+	Cross, Dot, Ring, RingCross, Tee, Square, Diamond, Chevron, Corners,
+	DoubleRing, Horizontal, Triangle, X, XRing
 };
+
+struct XhairStyle {
+	XhairShape shape;
+	UiTextEntry name;
+	XhairTune factory;
+};
+
+constexpr XhairStyle kXhairStyles[] = {
+#define SKEETO_XHAIR_STYLE(shape, id, zh, color, size, length, gap, thick, dot, outline, alpha) \
+	{XhairShape::shape, {id, zh}, {color, size, length, gap, thick, dot, outline, alpha}},
+#include "view/skeeto_xhair_styles.inl"
+#undef SKEETO_XHAIR_STYLE
+};
+}
+
 static XhairTune g_xhairTune[kXhairStyleCount]{};
 static TexXhairTune g_texXhairTune[kTexXhairMax]{};
 static int g_texXhairTuneCount = 0;
@@ -145,12 +119,12 @@ XhairTune& XhairT() {
 
 static void XhairLoadFactoryAll() {
 	for (int i = 0; i < kXhairStyleCount; ++i)
-		g_xhairTune[i] = kXhairFactory[i];
+		g_xhairTune[i] = kXhairStyles[i].factory;
 }
 
 void XhairResetCurrentStyle() {
 	if (g_xhairSettings.style < 0 || g_xhairSettings.style >= kXhairStyleCount) g_xhairSettings.style = 0;
-	g_xhairTune[g_xhairSettings.style] = kXhairFactory[g_xhairSettings.style];
+	g_xhairTune[g_xhairSettings.style] = kXhairStyles[g_xhairSettings.style].factory;
 }
 
 static void ClampXhairTune(XhairTune& t) {
@@ -197,21 +171,20 @@ void ClampXhair() {
 		ClampXhairTune(g_xhairTune[i]);
 }
 
-static bool LoadXhairPerTune(const char* line, XhairTune* out, int* outIdx) {
+static void LoadXhairPerTune(const char* line, XhairLoadContext& ctx) {
 	int idx = -1;
 	XhairTune pt{};
 	if (sscanf(line, "xhair_p%d=%d,%d,%d,%d,%d,%d,%d,%d",
 		&idx, &pt.color, &pt.size, &pt.length, &pt.gap,
 		&pt.thick, &pt.dot, &pt.outline, &pt.alpha) == 9
 		&& idx >= 0 && idx < kXhairStyleCount) {
-		if (out) *out = pt;
-		if (outIdx) *outIdx = idx;
-		return true;
+		g_xhairTune[idx] = pt;
+		ctx.hadXhairPer = true;
 	}
-	return false;
 }
 
-static void LoadSettingsXhairLine(const char* line, int v, XhairLoadContext& ctx) {
+static void LoadSharedXhairTune(const char* line, XhairLoadContext& ctx) {
+	int v = 0;
 	if (sscanf(line, "xhair_color=%d", &v) == 1) { ctx.xhairOldShare.color = v; ctx.hadXhairOldShare = true; return; }
 	if (sscanf(line, "xhair_size=%d", &v) == 1) { ctx.xhairOldShare.size = v; ctx.hadXhairOldShare = true; return; }
 	if (sscanf(line, "xhair_length=%d", &v) == 1) { ctx.xhairOldShare.length = v; ctx.hadXhairOldShare = true; return; }
@@ -220,14 +193,6 @@ static void LoadSettingsXhairLine(const char* line, int v, XhairLoadContext& ctx
 	if (sscanf(line, "xhair_dot=%d", &v) == 1) { ctx.xhairOldShare.dot = v; ctx.hadXhairOldShare = true; return; }
 	if (sscanf(line, "xhair_outline=%d", &v) == 1) { ctx.xhairOldShare.outline = v; ctx.hadXhairOldShare = true; return; }
 	if (sscanf(line, "xhair_alpha=%d", &v) == 1) { ctx.xhairOldShare.alpha = v; ctx.hadXhairOldShare = true; return; }
-	if (strncmp(line, "xhair_p", 7) == 0) {
-		XhairTune pt{};
-		int idx = -1;
-		if (LoadXhairPerTune(line, &pt, &idx) && idx >= 0 && idx < kXhairStyleCount) {
-			g_xhairTune[idx] = pt;
-			ctx.hadXhairPer = true;
-		}
-	}
 }
 
 static void LoadSettingsTexTuneLine(const char* line) {
@@ -249,10 +214,11 @@ static void LoadSettingsTexTuneLine(const char* line) {
 static void XhairLoadCustomLine(const char* line, XhairLoadContext& ctx) {
 	if (sscanf(line, "xhair_tex_mat=%79s", g_xhairSettings.textureMaterial) == 1) return;
 	if (strncmp(line, "xhair_tex_t", 11) == 0) { LoadSettingsTexTuneLine(line); return; }
-	if (strncmp(line, "xhair_", 6) == 0) LoadSettingsXhairLine(line, 0, ctx);
+	if (strncmp(line, "xhair_p", 7) == 0) { LoadXhairPerTune(line, ctx); return; }
+	if (strncmp(line, "xhair_", 6) == 0) LoadSharedXhairTune(line, ctx);
 }
 
-XhairLoadContext::XhairLoadContext() : xhairOldShare(kXhairFactory[1]) {}
+XhairLoadContext::XhairLoadContext() : xhairOldShare(kXhairStyles[1].factory) {}
 
 // Strings and tune tables; the plain settings reset from the table.
 static void XhairSettingsReset() {
@@ -266,7 +232,7 @@ static void XhairFinishLoading(const XhairLoadContext& ctx) {
 	if (!ctx.hadXhairPer && ctx.hadXhairOldShare) {
 		for (int i = 0; i < kXhairStyleCount; ++i) {
 			g_xhairTune[i] = ctx.xhairOldShare;
-			g_xhairTune[i].dot = kXhairFactory[i].dot;
+			g_xhairTune[i].dot = kXhairStyles[i].factory.dot;
 		}
 	}
 	if (TexXhairIsVanillaTest(g_xhairSettings.textureMaterial)) {
@@ -295,7 +261,10 @@ static void XhairSaveStyleSettings(SkeetoSettingsSnapshot& out) {
 	}
 }
 
-const wchar_t* XhairStyleName() { return kXhairStyleNames[g_xhairSettings.style]; }
+const wchar_t* XhairStyleName() {
+	const auto& name = kXhairStyles[g_xhairSettings.style].name;
+	return UiText(name.id, name.chinese);
+}
 
 void XhairSetDrawHeight(int height) { g_xhairDrawH = height; }
 int XhairDrawHeight() { return g_xhairDrawH; }
@@ -418,7 +387,6 @@ void XhairDrawAll(Gdiplus::Graphics& g, float cx, float cy) {
 	const float thick = XhairScaleF(t.thick, 1.f);
 	const float outline = (t.outline <= 0) ? 0.f : XhairScaleF(t.outline, 1.f);
 	float dot = (t.dot <= 0) ? 0.f : XhairScaleF(t.dot, 1.f);
-	const int style = g_xhairSettings.style;
 
 	auto cross = [&]() {
 		XhairArmAA(g, cx, cy, 1.f, 0.f, length, thick, gap, col, outline, oc);
@@ -447,58 +415,30 @@ void XhairDrawAll(Gdiplus::Graphics& g, float cx, float cy) {
 		arm(-1.f, 1.f);
 		arm(1.f, 1.f);
 	};
-	auto maybeDot = [&]() {
-		if (dot > 0.f)
-			XhairDotAA(g, cx, cy, dot, col, outline, oc);
-	};
 
-	switch (style) {
-	case 0: // 十字
+	switch (kXhairStyles[g_xhairSettings.style].shape) {
+	case XhairShape::Cross:
 		cross();
-		maybeDot();
 		break;
-	case 1: // 十字+点
-		cross();
-		maybeDot();
-		break;
-	case 2: // 点
+	case XhairShape::Dot:
 		if (dot <= 0.f) dot = XhairScaleF(4, 1.f);
-		XhairDotAA(g, cx, cy, dot, col, outline, oc);
 		break;
-	case 3: // 圆环
+	case XhairShape::Ring:
 		XhairCircleAA(g, cx, cy, length + gap, thick, col, outline, oc);
-		maybeDot();
 		break;
-	case 4: // 圆环+点
-		XhairCircleAA(g, cx, cy, length + gap, thick, col, outline, oc);
-		maybeDot();
-		break;
-	case 5: // 圆环+十字
+	case XhairShape::RingCross:
 		XhairCircleAA(g, cx, cy, length + gap + thick, thick, col, outline, oc);
 		cross();
-		maybeDot();
 		break;
-	case 6: // T字
+	case XhairShape::Tee:
 		tee();
-		maybeDot();
 		break;
-	case 7: // T字+点
-		tee();
-		maybeDot();
-		break;
-	case 8: { // 方框
+	case XhairShape::Square: {
 		const float r = length + gap;
 		XhairRectAA(g, cx - r, cy - r, r * 2.f, r * 2.f, thick, col, outline, oc);
-		maybeDot();
 		break;
 	}
-	case 9: { // 方框+点
-		const float r = length + gap;
-		XhairRectAA(g, cx - r, cy - r, r * 2.f, r * 2.f, thick, col, outline, oc);
-		maybeDot();
-		break;
-	}
-	case 10: { // 菱形
+	case XhairShape::Diamond: {
 		const float r = length + gap;
 		if (outline > 0.f) {
 			XhairStrokeLine(g, cx, cy - r, cx + r, cy, thick + outline * 2.f, oc);
@@ -510,10 +450,9 @@ void XhairDrawAll(Gdiplus::Graphics& g, float cx, float cy) {
 		XhairStrokeLine(g, cx + r, cy, cx, cy + r, thick, col);
 		XhairStrokeLine(g, cx, cy + r, cx - r, cy, thick, col);
 		XhairStrokeLine(g, cx - r, cy, cx, cy - r, thick, col);
-		maybeDot();
 		break;
 	}
-	case 11: { // 人字
+	case XhairShape::Chevron: {
 		const float r = length + gap;
 		if (outline > 0.f) {
 			XhairStrokeLine(g, cx, cy - r, cx - r, cy + r * 0.5f, thick + outline * 2.f, oc);
@@ -521,10 +460,9 @@ void XhairDrawAll(Gdiplus::Graphics& g, float cx, float cy) {
 		}
 		XhairStrokeLine(g, cx, cy - r, cx - r, cy + r * 0.5f, thick, col);
 		XhairStrokeLine(g, cx, cy - r, cx + r, cy + r * 0.5f, thick, col);
-		maybeDot();
 		break;
 	}
-	case 12: { // 四角
+	case XhairShape::Corners: {
 		const float inn = gap;
 		const float arm = length;
 		auto corner = [&](float ix, float iy, float hx, float vy) {
@@ -535,24 +473,21 @@ void XhairDrawAll(Gdiplus::Graphics& g, float cx, float cy) {
 		corner(cx + inn, cy - inn, 1.f, -1.f);
 		corner(cx - inn, cy + inn, -1.f, 1.f);
 		corner(cx + inn, cy + inn, 1.f, 1.f);
-		maybeDot();
 		break;
 	}
-	case 13: { // 双环
+	case XhairShape::DoubleRing: {
 		const float outer = length + gap;
 		float inner = outer - thick * 3.f - 2.f;
 		if (inner < thick + 1.f) inner = outer * 0.55f;
 		XhairCircleAA(g, cx, cy, outer, thick, col, outline, oc);
 		XhairCircleAA(g, cx, cy, inner, thick, col, outline, oc);
-		maybeDot();
 		break;
 	}
-	case 14: // 横线
+	case XhairShape::Horizontal:
 		XhairArmAA(g, cx, cy, 1.f, 0.f, length, thick, gap, col, outline, oc);
 		XhairArmAA(g, cx, cy, -1.f, 0.f, length, thick, gap, col, outline, oc);
-		maybeDot();
 		break;
-	case 15: { // 三角
+	case XhairShape::Triangle: {
 		const float r = length + gap;
 		const float x1 = cx, y1 = cy - r;
 		const float x2 = cx - r * 0.86f, y2 = cy + r * 0.5f;
@@ -566,32 +501,18 @@ void XhairDrawAll(Gdiplus::Graphics& g, float cx, float cy) {
 		XhairStrokeLine(g, x1, y1, x2, y2, thick, col);
 		XhairStrokeLine(g, x2, y2, x3, y3, thick, col);
 		XhairStrokeLine(g, x3, y3, x1, y1, thick, col);
-		maybeDot();
 		break;
 	}
-	case 16: // X字形
+	case XhairShape::X:
 		xCross();
-		maybeDot();
 		break;
-	case 17: // X字形+点
-		xCross();
-		maybeDot();
-		break;
-	case 18: // X字形+圆环
+	case XhairShape::XRing:
 		xCross();
 		XhairCircleAA(g, cx, cy, length + gap, thick, col, outline, oc);
-		maybeDot();
-		break;
-	case 19: // X字形+圆环+点
-		xCross();
-		XhairCircleAA(g, cx, cy, length + gap, thick, col, outline, oc);
-		maybeDot();
-		break;
-	default:
-		cross();
-		maybeDot();
 		break;
 	}
+	if (dot > 0.f)
+		XhairDotAA(g, cx, cy, dot, col, outline, oc);
 }
 
 int XhairStyleSig() {
