@@ -106,7 +106,7 @@ static bool HudAnyCustomPaintWanted() {
 	if (HudMenuCustomPaintPage()) return true;
 	if (LastMusicNoticeWanted()) return true;
 	if (CacheOffloadHudWanted()) return true;
-	if (HudSuitesWanted() || skeeto_nav::PresentationActive() || g_optElim || g_optClock || g_optSpeed || g_optTimer || g_optMapHud || g_optNetGraphHud || g_memoryHud.enabled
+	if (HudSuitesWanted() || skeeto_nav::PresentationActive() || g_elimHud.enabled || g_optClock || g_optSpeed || g_optTimer || g_optMapHud || g_optNetGraphHud || g_memoryHud.enabled
 		|| PresenceHudEnabled()) return true;
 	if (g_overlayHudSettings.AnyEnabled()) return true;
 	if (NativeWorldNamesWanted() || TeamWorldNamesWanted() || g_optTeamHud || (!g_worldHudRealism && g_optTeamWorldHud)
@@ -219,7 +219,7 @@ void PaintGameScene(render_probe::Paint& renderProbe, const SuiteInteraction& in
 			SurfDrawColorInvalidate();
 		}
 		renderProbe.Enter(render_probe::Hud);
-		const bool drawElim = customHudVisible && HudWantsDraw(g_optElim, kMenuPageElimHud);
+		const bool drawElim = customHudVisible && HudWantsDraw(g_elimHud.enabled, kMenuPageElimHud);
 		if (customHudVisible && HudWantsDraw(g_optClock, kMenuPageWorldClock)) ClockPaintHud();
 		const bool suiteFrame = customHudVisible && playableWorld && HudSuitesBegin();
 		const bool netGraph = customHudVisible && HudWantsDraw(g_optNetGraphHud, kMenuPageNetGraphHud);

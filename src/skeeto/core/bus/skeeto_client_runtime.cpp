@@ -1011,7 +1011,7 @@ static DWORD WINAPI MainThread(LPVOID) {
 	SktCvarEnsureLoaded(); // File only, before menu/console edits. Apply live pins on map entry.
 	MainUiLayoutReset(); // Generate defaults after ini/launch language initialization.
 	{char root[MAX_PATH]{};SkeetoGameRoot(root,sizeof(root));MainUiServicesInit(root);MainUiConfigStartupLoad();}
-	ElimPersistStartup(g_optElim, g_elimMode);
+	ElimPersistStartup(g_elimHud.enabled, g_elimHud.mode);
 	DamageKillHudSyncCounterSettings();
 	const int particleOverride = launch.particlePlatform;
 	ParticleManifestSetLaunchOverride(particleOverride);

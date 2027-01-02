@@ -40,8 +40,6 @@ inline constexpr InstrumentHudMenuItem kRoundTimerMenuItems[] = {
 	{InstrumentHudMenuAction::ResetPosition},
 };
 
-const wchar_t* ElimHudMenuModeLabel();
-
 bool ElimHudMenuKey(int digit);
 bool ElimHudLinesMenuKey(int digit);
 bool SpeedHudMenuKey(int digit);

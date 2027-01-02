@@ -1,30 +1,20 @@
 #include "settings/skeeto_elim_hud_settings.h"
 #include "settings/skeeto_settings_registry.h"
-#include "bus/helpers/skeeto_surf_helpers.h"
+#include "hud/satellite/skeeto_elim_persist.h"
+#include "hud/shared/skeeto_status_fonts.h"
+#include "clientux/combat/skeeto_attack_attribution.h"
+#include "clientux/combat/skeeto_client_dmg_num.h"
+#include "shared/skeeto_bounded_step.h"
 #include "hud/shared/skeeto_hud_layout.h"
 #include "shared/skeeto_ui_text.h"
 
-#include <cstdio>
-#include <cstring>
+#include <algorithm>
 
-bool g_optElim = false;
+static ElimHudSettings elimHud{};
+const ElimHudSettings& g_elimHud = elimHud;
+
 bool g_optSpeed = false;
 bool g_optTimer = false;
-
-bool g_elimTexture = false;
-int g_elimMode = 0;
-int g_elimAlign = 0;
-bool g_elimAbs = false;
-int g_elimOffX = 16;
-int g_elimOffY = 16;
-int g_elimFont = 22;
-int g_elimScale = 100;
-int g_elimLayoutFont = 22;
-int g_elimLang = 2;
-int g_elimCompact = 0;
-int g_elimShow = kElimShowAll;
-int g_elimNumStyle = 0;
-int g_elimTankMode = 0;
 
 int g_speedAlign = 5;
 bool g_speedAbs = false;
@@ -50,27 +40,96 @@ static bool g_elimHudSawLayoutFont = false;
 static bool g_speedHudSawLayoutFont = false;
 static bool g_timerHudSawLayoutFont = false;
 
-void ElimApplyPreset(bool compact) {
-	g_elimCompact = compact ? 1 : 0;
-	g_elimShow = g_elimCompact ? kElimShowCompact : kElimShowAll;
+static void ElimApplyPreset(bool compact) {
+	elimHud.compact = compact ? 1 : 0;
+	elimHud.show = elimHud.compact ? kElimShowCompact : kElimShowAll;
 }
 
-void ClampElimHud() {
-	if (g_elimMode < 0) g_elimMode = 0;
-	if (g_elimMode > 3) g_elimMode = 3;
-	if (g_elimAlign < 0) g_elimAlign = 0;
-	if (g_elimAlign > 3) g_elimAlign = 3;
-	ClampHudAbsCoord(g_elimAbs, &g_elimOffX, &g_elimOffY, 0, 600);
-	if (g_elimFont < kElimFontMin) g_elimFont = kElimFontMin;
-	if (g_elimFont > kElimFontMax) g_elimFont = kElimFontMax;
-	g_elimLang = UiNormalizeHudLanguage(g_elimLang);
-	g_elimShow &= kElimShowAll;
-	if (g_elimShow == kElimShowCompact) g_elimCompact = 1;
-	else if (g_elimShow == kElimShowAll) g_elimCompact = 0;
-	if (g_elimNumStyle < 0) g_elimNumStyle = 0;
-	if (g_elimNumStyle > 2) g_elimNumStyle = 2;
-	if (g_elimTankMode < 0) g_elimTankMode = 0;
-	if (g_elimTankMode > 1) g_elimTankMode = 1;
+void ClampElimHudPosition() {
+	ClampHudAbsCoord(elimHud.absolute, &elimHud.x, &elimHud.y, 0, 600);
+}
+
+static void ClampElimHud() {
+	elimHud.mode = std::clamp(elimHud.mode, 0, 3);
+	elimHud.align = std::clamp(elimHud.align, 0, 3);
+	ClampElimHudPosition();
+	HudClampFont(&elimHud.font);
+	elimHud.language = UiNormalizeHudLanguage(elimHud.language);
+	elimHud.show &= kElimShowAll;
+	if (elimHud.show == kElimShowCompact) elimHud.compact = 1;
+	else if (elimHud.show == kElimShowAll) elimHud.compact = 0;
+	elimHud.numberStyle = std::clamp(elimHud.numberStyle, 0, 2);
+	elimHud.tankMode = std::clamp(elimHud.tankMode, 0, 1);
+}
+
+void ElimNudgeScreen(int dx, int dy) {
+	HudNudgeAbs(&elimHud.absolute, &elimHud.x, &elimHud.y, elimHud.align, dx, dy);
+}
+
+void ElimHudPlace(int sw, int sh, int width, int height, int& x, int& y) {
+	HudFinalizePos(&elimHud.absolute, &elimHud.x, &elimHud.y, elimHud.align, sw, sh, width, height, &x, &y);
+}
+
+void ElimHudToggleLine(int line) {
+	if (line < 0 || line >= kElimLineCount) return;
+	elimHud.show ^= 1 << line;
+	ClampElimHud();
+}
+
+static void ElimHudMarkFontDirty() {
+	HudStatusInvalidateFont();
+	ClientDmgNumInvalidateFonts();
+}
+
+static int NextChoice(int value, int last, int direction) {
+	const int next = value + direction;
+	return next > last ? 0 : next < 0 ? last : next;
+}
+
+void ElimHudApplyEdit(ElimHudEdit edit, int direction) {
+	switch (edit) {
+	case ElimHudEdit::Toggle:
+		elimHud.enabled = !elimHud.enabled;
+		ElimPersistOnHudToggle(elimHud.enabled, elimHud.mode);
+		AttackClearUnusedTrackers();
+		break;
+	case ElimHudEdit::Mode: {
+		// UI order differs from the values persisted in the settings file.
+		constexpr int modes[] = {0, 2, 1, 3};
+		constexpr int last = static_cast<int>(_countof(modes)) - 1;
+		int index = 0;
+		const int previous = elimHud.mode;
+		while (index < last && modes[index] != previous) ++index;
+		elimHud.mode = modes[NextChoice(index, last, direction)];
+		ElimPersistOnModeChange(previous, elimHud.mode, elimHud.enabled);
+		break;
+	}
+	case ElimHudEdit::Language:
+		elimHud.language = NextChoice(elimHud.language, 2, direction);
+		ElimHudMarkFontDirty();
+		break;
+	case ElimHudEdit::Preset:
+		ElimApplyPreset(elimHud.show == kElimShowAll);
+		break;
+	case ElimHudEdit::Texture:
+		elimHud.texture = !elimHud.texture;
+		break;
+	case ElimHudEdit::TankMode:
+		elimHud.tankMode = elimHud.tankMode == 0 ? 1 : 0;
+		break;
+	case ElimHudEdit::NumberStyle:
+		elimHud.numberStyle = NextChoice(elimHud.numberStyle, 2, direction);
+		break;
+	case ElimHudEdit::Font:
+		elimHud.font = ClampAdd(elimHud.font, direction * kHudFontStep, kHudFontMin, kHudFontMax);
+		ClampElimHud();
+		ElimHudMarkFontDirty();
+		return;
+	case ElimHudEdit::Scale:
+		elimHud.scale = HudClampScale(ClampAdd(elimHud.scale, direction * kHudScaleStep, kHudScaleMin, kHudScaleMax));
+		return;
+	}
+	ClampElimHud();
 }
 
 void ClampSpeedHud() {
@@ -94,42 +153,43 @@ bool ElimHudSettingsNeedsSaveRewrite() {
 }
 
 void ElimHudSettingsLoadEnd() {
+	constexpr int kElimShowLegacyFull = 31;
 	if (!g_elimHudHadShow) {
-		ElimApplyPreset(g_elimCompact != 0);
-		if (g_elimFont == 28) g_elimFont = 22;
-	} else if (g_elimShow == kElimShowLegacyFull) {
-		g_elimShow = kElimShowAll;
+		ElimApplyPreset(elimHud.compact != 0);
+		if (elimHud.font == 28) elimHud.font = 22;
+	} else if (elimHud.show == kElimShowLegacyFull) {
+		elimHud.show = kElimShowAll;
 	}
 	ClampElimHud();
 	ClampSpeedHud();
 	ClampTimerHud();
-	g_elimScale = HudClampScale(g_elimScale);
+	elimHud.scale = HudClampScale(elimHud.scale);
 	g_speedScale = HudClampScale(g_speedScale);
 	g_timerScale = HudClampScale(g_timerScale);
-	if (!g_elimHudSawLayoutFont) g_elimLayoutFont = g_elimFont;
+	if (!g_elimHudSawLayoutFont) elimHud.layoutFont = elimHud.font;
 	if (!g_speedHudSawLayoutFont) g_speedLayoutFont = g_speedFont;
 	if (!g_timerHudSawLayoutFont) g_timerLayoutFont = g_timerFont;
-	HudClampFont(&g_elimLayoutFont);
+	HudClampFont(&elimHud.layoutFont);
 	HudClampFont(&g_speedLayoutFont);
 	HudClampFont(&g_timerLayoutFont);
 }
 
 static const SkeetoSettingsField kElimHudFields[] = {
-	SkeetoField("elim", g_optElim).OnSet([] { g_elimHudHadKeys = true; }),
-	SkeetoField("elim_mode", g_elimMode).OnSet([] { g_elimHudHadKeys = true; }),
-	SkeetoField("elim_align", g_elimAlign).OnSet([] { g_elimHudHadKeys = true; }),
-	SkeetoField("elim_abs", g_elimAbs),
-	SkeetoField("elim_offset_x", g_elimOffX).OnSet([] { g_elimHudHadKeys = true; }),
-	SkeetoField("elim_offset_y", g_elimOffY).OnSet([] { g_elimHudHadKeys = true; }),
-	SkeetoField("elim_font", g_elimFont).OnSet([] { g_elimHudHadKeys = true; }),
-	SkeetoField("elim_lang", g_elimLang).OnSet([] { g_elimHudHadKeys = true; }),
-	SkeetoField("elim_compact", g_elimCompact).OnSet([] { g_elimHudHadKeys = true; }),
-	SkeetoField("elim_show", g_elimShow).OnSet([] { g_elimHudHadKeys = true; g_elimHudHadShow = true; }),
-	SkeetoField("elim_num_style", g_elimNumStyle),
-	SkeetoField("elim_tank_mode", g_elimTankMode),
-	SkeetoField("elim_scale", g_elimScale),
-	SkeetoField("elim_layout_font", g_elimLayoutFont).OnSet([] { g_elimHudSawLayoutFont = true; }),
-	SkeetoField("elim_texture", g_elimTexture),
+	SkeetoField("elim", elimHud.enabled).OnSet([] { g_elimHudHadKeys = true; }),
+	SkeetoField("elim_mode", elimHud.mode).OnSet([] { g_elimHudHadKeys = true; }),
+	SkeetoField("elim_align", elimHud.align).OnSet([] { g_elimHudHadKeys = true; }),
+	SkeetoField("elim_abs", elimHud.absolute),
+	SkeetoField("elim_offset_x", elimHud.x).OnSet([] { g_elimHudHadKeys = true; }),
+	SkeetoField("elim_offset_y", elimHud.y).OnSet([] { g_elimHudHadKeys = true; }),
+	SkeetoField("elim_font", elimHud.font).OnSet([] { g_elimHudHadKeys = true; }),
+	SkeetoField("elim_lang", elimHud.language).OnSet([] { g_elimHudHadKeys = true; }),
+	SkeetoField("elim_compact", elimHud.compact).OnSet([] { g_elimHudHadKeys = true; }),
+	SkeetoField("elim_show", elimHud.show).OnSet([] { g_elimHudHadKeys = true; g_elimHudHadShow = true; }),
+	SkeetoField("elim_num_style", elimHud.numberStyle),
+	SkeetoField("elim_tank_mode", elimHud.tankMode),
+	SkeetoField("elim_scale", elimHud.scale),
+	SkeetoField("elim_layout_font", elimHud.layoutFont).OnSet([] { g_elimHudSawLayoutFont = true; }),
+	SkeetoField("elim_texture", elimHud.texture),
 	SkeetoField("speed", g_optSpeed),
 	SkeetoField("speed_align", g_speedAlign),
 	SkeetoField("speed_abs", g_speedAbs),

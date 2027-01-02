@@ -177,7 +177,7 @@ int main() {
     Reset(); on["HudAnyCustomPaintWanted"] = on["HudSuitesBegin"] = 1;
     on["ClientUxScreenFadePending"] = 1;
     for (int mask = 0; mask < 16; ++mask) {
-        g_optElim = mask & 1;
+        g_elimHud.enabled = mask & 1;
         g_optCustomDirectorHud = (mask >> 1) & 1;
         g_optDirectorPhaseHud = (mask >> 2) & 1;
         g_optLocalDirector = (mask >> 3) & 1;
@@ -449,7 +449,7 @@ def stubbed(dispatch, production=()):
     functions = sorted(set(re.findall(r"\b([A-Za-z_]\w*)\s*\(", dispatch)) - keywords - set(production))
     variables = sorted((set(re.findall(r"(?<![\w.])(g_\w+|k[A-Z]\w+|HudPart\w+)\b(?!\s*\()", dispatch))
                         | {"g_optPauseSampling", "g_hudPostMissionQuiet", "g_optClock"}))
-    settings = [name for name in variables if name.endswith("Settings") or name in ("g_memoryHud", "g_voiceHud", "g_supplyScanHud")]
+    settings = [name for name in variables if name.endswith("Settings") or name in ("g_memoryHud", "g_voiceHud", "g_supplyScanHud", "g_elimHud")]
     plain = [name for name in variables if name not in settings and name not in production and name not in {"g_upgradeAmmoHud", "g_ammoGauge", "g_throwLand"}]
     stubs = [f"static Any {name};" for name in plain]
     stubs += [f"static Settings {name};" for name in settings]

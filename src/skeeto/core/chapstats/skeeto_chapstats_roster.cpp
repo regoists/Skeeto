@@ -83,7 +83,7 @@ bool tracking = false;
 bool swapPending = false;
 
 bool LocalKillsWanted() {
-	return g_optElim || HudSuitePartEnabled(HudPartKills) || (DamageKillHudWanted() && g_damageKillHud.counter);
+	return g_elimHud.enabled || HudSuitePartEnabled(HudPartKills) || (DamageKillHudWanted() && g_damageKillHud.counter);
 }
 
 void CreditLocal(const int* added) {

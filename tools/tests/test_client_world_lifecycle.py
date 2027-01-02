@@ -105,7 +105,10 @@ static bool LaserRoundNoticeEnabled(){return laserEnabled;}
 static void LaserRoundRequestArm(){++lasers;}
 static void FreeCamEndSession(){++flights;}
 static void FpbEndSession(){++body;}
-static int g_elimMode, boundary, cleared;
+#include "settings/skeeto_elim_hud_settings.h"
+static ElimHudSettings worldElim{};
+const ElimHudSettings& g_elimHud = worldElim;
+static int boundary, cleared;
 static bool reloaded;
 static void DamageKillHudOnChapter(bool same){boundary=1;reloaded=same;}
 static void DamageKillHudOnMissionLost(){boundary=2;}
@@ -129,7 +132,7 @@ static void Arm(WorldEntry entry=WorldEntry::RoundStart){
 }
 static void ChapterCases(){
     for (int mode=0;mode<=3;++mode) {
-        g_elimMode=mode;
+        worldElim.mode=mode;
         cleared=0; boundary=0;
         ClientWorldEnterChapter("c1m1_hotel");
         assert(boundary==1 && !reloaded && cleared==(mode==0 || mode==2));

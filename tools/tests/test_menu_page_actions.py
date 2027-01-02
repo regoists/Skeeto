@@ -125,27 +125,28 @@ int main() {
 ''')
 
 # Specialized page: runtime-named line toggles only. Tank mode lives on the settings page.
+elim_settings = locate("skeeto_elim_hud_settings.cpp").read_text(encoding="utf-8-sig")
 elim_h = locate("skeeto_elim_menu.h").read_text(encoding="utf-8-sig")
 elim = locate("skeeto_elim_menu.cpp").read_text(encoding="utf-8-sig")
 elim_table = elim_h[elim_h.index("// Row-settings page"):elim_h.index("static_assert(_countof(kElimLinesMenuItems)")]
 elim_paint = block(elim, r"^void ElimHudLinesMenuPaint\(") + "\n"
 run("elim-lines", ids(elim_paint) + r'''
 static const wchar_t* UiText(UiId, const wchar_t* t) { return t; }
-constexpr int kMenuPageElimLines = 1, kMenuPageElimHud = 2, kElimLineCount = 8;
-static int g_elimTankMode, g_elimShow = 0xFF;
-static bool ElimLineOn(int i) { return (g_elimShow & (1 << i)) != 0; }
-static void ElimSetLine(int i, bool on) { g_elimShow = on ? g_elimShow | (1 << i) : g_elimShow & ~(1 << i); }
+#include "settings/skeeto_elim_hud_settings.h"
+constexpr int kMenuPageElimLines = 1, kMenuPageElimHud = 2;
+static ElimHudSettings elimHud{};
+const ElimHudSettings& g_elimHud = elimHud;
 static void ElimFormatLine(int i, wchar_t* buf, int) { swprintf_s(buf, 96, L"line%d", i); }
 static void ClampElimHud() {}
-''' + elim_table + elim_paint + block(elim, r"^bool ElimHudLinesMenuKey\(int digit\) \{") + r'''
+''' + elim_table + block(elim_settings, r"^void ElimHudToggleLine\(") + elim_paint + block(elim, r"^bool ElimHudLinesMenuKey\(int digit\) \{") + r'''
 int main() {
     g_menuPage = kMenuPageElimLines;
     ElimHudLinesMenuPaint(painter);
     CheckDigits(kElimLineCount);
     for (int digit = 1; digit <= kElimLineCount; ++digit) {
-        assert(ElimHudLinesMenuKey(digit) && !ElimLineOn(digit - 1) && saves == digit && g_elimTankMode == 0);
+        assert(ElimHudLinesMenuKey(digit) && !g_elimHud.LineOn(digit - 1) && saves == digit && g_elimHud.tankMode == 0);
     }
-    assert(!ElimHudLinesMenuKey(9) && saves == 8 && g_elimTankMode == 0);
+    assert(!ElimHudLinesMenuKey(9) && saves == 8 && g_elimHud.tankMode == 0);
     ElimHudLinesMenuKey(0);
     assert(g_menuPage == kMenuPageElimHud && saves == 8);
 }

@@ -915,10 +915,10 @@ static void Remediate() {
 	MenuNavigate(kMenuPageElimHud);
 	s_down.clear();
 	Guard(MenuTick);
-	const int elim0 = g_elimOffX;
+	const int elim0 = g_elimHud.x;
 	Tap(VK_RIGHT, false);
 	const int elimPaged = g_menuSub;
-	const int elimHeld = g_elimOffX;
+	const int elimHeld = g_elimHud.x;
 	MenuNavigate(kMenuPageElimHud, 1);
 	MenuProcessKey(2);
 	const bool editing = MenuPositionEditing();
@@ -926,7 +926,7 @@ static void Remediate() {
 	Guard(MenuTick);
 	s_down.insert(VK_RIGHT);
 	Guard(MenuTick);
-	const int elimMoved = g_elimOffX;
+	const int elimMoved = g_elimHud.x;
 	const int elimSub = g_menuSub;
 	s_down.clear();
 	MenuProcessKey(0);
