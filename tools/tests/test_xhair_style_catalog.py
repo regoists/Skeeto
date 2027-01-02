@@ -28,6 +28,7 @@ FIXTURE = r'''
 #include <set>
 #include <string>
 #include <utility>
+#include <type_traits>
 #include <vector>
 
 #include "test_support/game_window_fixture.h"
@@ -346,12 +347,12 @@ static void CheckTextureCatalog() {
     Selection(Group::Bo7,0,2);
     const std::string first=cfg.textureMaterial;
     assert(!cfg.textureFullscreen);
-    cfg.textureSize=190;
+    assert(XhairAdjust(&XhairSettings::textureSize,190-cfg.textureSize,20,800));
     assert(TexXhairCycle(false,1));
     Selection(Group::Bo7,1,2);
     const std::string second=cfg.textureMaterial;
     assert(first!=second && cfg.textureSize!=190);
-    cfg.textureSize=250;
+    assert(XhairAdjust(&XhairSettings::textureSize,250-cfg.textureSize,20,800));
     assert(TexXhairCycle(true,1));
     Selection(Group::Presets,0,1);
     assert(cfg.textureSize==145 && cfg.textureFullscreen);
@@ -372,8 +373,8 @@ static void CheckTextureCatalog() {
     assert(TexXhairCurrentSelection().count==256 && TexXhairPickCurrent());
     for (int i=0;i<256;++i) {
         Selection(Group::Custom,i,256);
-        cfg.textureSize=20+i;
-        cfg.textureFullscreen=i%3==0;
+        XhairAdjust(&XhairSettings::textureSize,20+i-cfg.textureSize,20,800);
+        if(cfg.textureFullscreen!=(i%3==0)) XhairToggle(&XhairSettings::textureFullscreen);
         assert(TexXhairCycle(false,1));
     }
     ReloadSettings();
@@ -433,6 +434,18 @@ int main() {
     assert(XhairT().length == 8 && XhairT().dot == 3 && XhairT().alpha == 100);
 
     CheckEngineCvars();
+    static_assert(std::is_same_v<decltype(XhairT()),const XhairTune&>);
+    const bool hidden = g_xhairSettings.hideAll;
+    XhairToggle(&XhairSettings::hideAll);
+    assert(g_xhairSettings.hideAll != hidden);
+    assert(XhairAdjust(&XhairTune::length,100,2,24) && XhairT().length==24);
+    assert(!XhairAdjust(&XhairTune::length,1,2,24));
+    assert(XhairCycle(&XhairSettings::style,1,kXhairStyleCount));
+    assert(XhairT().length!=24);
+    assert(XhairCycle(&XhairSettings::style,-1,kXhairStyleCount) && XhairT().length==24);
+    XhairResetCurrentStyle();
+    assert(XhairT().length==8);
+    assert(XhairCycle(&XhairTune::color,1,kXhairColorCount) && XhairT().color==3);
     CheckTextureCatalog();
 #ifdef SKEETO_TEST_XHAIR_VARIANT
     const int added = kXhairStyleCount - 1;
@@ -453,7 +466,9 @@ int main() {
     assert(Gdiplus::GdiplusStartup(&token, &in, nullptr) == Gdiplus::Ok);
     XhairSetDrawHeight(1080);
     for (int style = 0; style < kXhairStyleCount; ++style) {
-        g_xhairSettings.style = style;
+        if (!style) LoadText("xhair_style=0\n");
+        else assert(XhairCycle(&XhairSettings::style,1,kXhairStyleCount));
+        assert(g_xhairSettings.style==style);
         XhairResetCurrentStyle();
         const int size = XhairWantWin();
         assert(size >= 32 && size <= 512);
@@ -729,7 +744,8 @@ static unsigned clockMs=1000;
 #include "view/skeeto_spread_sight.cpp"
 #undef SkeetoAnimationMs
 
-XhairSettings g_xhairSettings{};
+static XhairSettings fixtureXhair;
+const XhairSettings& g_xhairSettings = fixtureXhair;
 bool g_optPauseSampling=false, g_freeCamFlying=false;
 static bool cf=false, valid=false, suite=false, drawOk=true;
 static int reads=0, uploads=0, draws=0, dots=0, epoch=1, rim=0;
@@ -777,7 +793,7 @@ bool SurfDrawTexturedUv(int x,int y,int right,int bottom,int id,float,float,floa
     return drawOk;
 }
 static void CheckEffectPaint(int mode,int expectedUploads){
-    auto& s=g_xhairSettings;
+    auto& s=fixtureXhair;
     s.ringMotion=mode;
     Motion reference{};
     bool faded=false;
@@ -802,7 +818,7 @@ int main(){
     Gdiplus::GdiplusStartupInput input;
     ULONG_PTR token=0;
     assert(Gdiplus::GdiplusStartup(&token,&input,nullptr)==Gdiplus::Ok);
-    auto& s=g_xhairSettings; s.ringStyle=1;
+    auto& s=fixtureXhair; s.ringStyle=1;
     for (bool* flag : {&cf,&g_optPauseSampling,&g_freeCamFlying}) {
         *flag=true; assert(!SpreadSightPrepare()); *flag=false;
     }

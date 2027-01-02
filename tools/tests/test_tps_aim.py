@@ -46,7 +46,8 @@ static bool scene=true,loading=false,gameUi=false,third=true,pawn=true,ray=true,
 static bool idleBusy=false;
 static bool IdleViewRestoreBusy(){return idleBusy;}
 static std::atomic<bool> g_hudPostMissionQuiet{false},g_mapEnterGameThreadResetPending{false},g_xhairHideScene{false};
-XhairSettings g_xhairSettings;
+static XhairSettings fixtureXhair;
+const XhairSettings& g_xhairSettings = fixtureXhair;
 static unsigned thread=7,tick=12,upstreamCalls=0,traceCalls=0,viewCalls=0;
 static float target[3]={100,-20,5},lastView[3]{};
 static unsigned GetCurrentThreadId() { return thread; }
@@ -253,7 +254,7 @@ int main() {
     assert(Hooked_TpsAimCreateMove(g_tpsAimMode,nullptr,0.03f,live));
     assert(traceCalls==traces);
     // The production scene gate must not depend on the old visual hide timer.
-    scene=true;g_xhairHideScene.store(true);g_xhairSettings.hideAll=true;
+    scene=true;g_xhairHideScene.store(true);fixtureXhair.hideAll=true;
     assert(TpsAimSceneReady());
     idleBusy=true;assert(!TpsAimSceneReady());idleBusy=false;
     g_hudPostMissionQuiet.store(true);assert(!TpsAimSceneReady());
@@ -292,7 +293,7 @@ int main() {
     assert(Hooked_TpsAimCreateMove(g_tpsAimMode,nullptr,0.03f,live) && flightCalls==1);
     g_optFreeCam=g_freeCamFlying=false;g_offTpsMoveType=0x144;
     assert(CrosshairAllOff()); // global visibility hides the reticle only
-    g_xhairSettings.hideAll=false;assert(!CrosshairAllOff()); // TPS alone owns the reticle
+    fixtureXhair.hideAll=false;assert(!CrosshairAllOff()); // TPS alone owns the reticle
     g_optClientTpsAim=false;assert(CrosshairAllOff());
     // Switching views keeps the suite sight. TPS supplies a cross only without a sight.
     SyncCenter(true,false); assert(suiteActive);
@@ -301,12 +302,12 @@ int main() {
     SyncCenter(false,false);
     // Shoulder correction keeps the spread sight, without adding the fallback cross.
     centerLines=0;
-    g_xhairSettings.ringEnabled=true;
+    fixtureXhair.ringEnabled=true;
     int worldFrames=0;
     for (int sight=1;sight<kXhairRingStyleCount;++sight) {
-        g_xhairSettings.ringStyle=sight;
+        fixtureXhair.ringStyle=sight;
         for (int motion=0;motion<kXhairRingMotionCount;++motion) {
-            g_xhairSettings.ringMotion=motion;
+            fixtureXhair.ringMotion=motion;
             for (bool shoulder : {false,true,false}) {
                 SyncCenter(false,shoulder);
                 assert(s_spreadPrepared && !engineRing);
@@ -329,17 +330,17 @@ int main() {
     PaintCenter(); assert(centerLines>0 && spreadDraws==worldFrames+1);
     canPrepare=true;
     SyncCenter(false,true,true); assert(!engineRing && !s_spreadPrepared); // projected marker
-    g_xhairSettings.ringStyle=0;
+    fixtureXhair.ringStyle=0;
     SyncCenter(false,true); assert(engineRing && !s_spreadPrepared); // classic ring
-    g_xhairSettings.ringEnabled=false;
+    fixtureXhair.ringEnabled=false;
     SyncCenter(false,false);
     std::puts("PASS: spread styles and motions across shoulder switches, center fallback and marker priority");
     // Suite reticle is not demoted by other Skeeto styles; suite alone keeps the path alive.
     assert(!CrosshairAllOff(true));
-    g_xhairSettings.hideAll=true;assert(CrosshairAllOff(true));
-    g_xhairSettings.hideAll=false;g_optClientTpsAim=true;
-    g_xhairSettings.enabled=true;g_xhairHideScene.store(false);
-    g_xhairSettings.enabled=false; XhairSurfacePaint(); g_xhairSettings.enabled=true;
+    fixtureXhair.hideAll=true;assert(CrosshairAllOff(true));
+    fixtureXhair.hideAll=false;g_optClientTpsAim=true;
+    fixtureXhair.enabled=true;g_xhairHideScene.store(false);
+    fixtureXhair.enabled=false; XhairSurfacePaint(); fixtureXhair.enabled=true;
     void* engine=g_engine; g_engine=nullptr; XhairSurfacePaint(); g_engine=engine;
     suppressed=true; XhairSurfacePaint(); suppressed=false;
     scene=false; XhairSurfacePaint(); scene=true;

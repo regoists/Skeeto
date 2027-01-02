@@ -40,7 +40,7 @@ struct XhairSettings {
 	int thirdPersonColor = 2;
 	int thirdPersonSize = 100;
 };
-extern XhairSettings g_xhairSettings;
+extern const XhairSettings& g_xhairSettings;
 extern bool g_optGunDebugSpread;
 
 struct XhairLoadContext {
@@ -54,7 +54,14 @@ void XhairSettingsLoadBegin();
 void XhairSettingsLoadEnd();
 void ClampXhair();
 
-XhairTune& XhairT();
+// The menu supplies its direction and bounds. Only the style owner edits a
+// setting or a tune, and a limit hit is not a new revision.
+void XhairToggle(bool XhairSettings::* option);
+bool XhairCycle(int XhairSettings::* option, int direction, int count);
+bool XhairCycle(int XhairTune::* option, int direction, int count);
+bool XhairAdjust(int XhairSettings::* option, int amount, int low, int high);
+bool XhairAdjust(int XhairTune::* option, int amount, int low, int high);
+const XhairTune& XhairT();
 const wchar_t* XhairStyleName();
 void XhairResetCurrentStyle();
 const XhairTpTune& XhairTpT();
@@ -64,7 +71,7 @@ int XhairRingAlphaEngine();
 bool TexXhairIsVanillaTest(const char* mat);
 void TexXhairRememberCurrent();
 void TexXhairApplyCurrent();
-void TexXhairApplyCurrentOrDefault(int defaultSize = 80);
+void TexXhairSelectMaterial(const char* material, int defaultSize);
 
 void XhairSetDrawHeight(int height);
 int XhairDrawHeight();

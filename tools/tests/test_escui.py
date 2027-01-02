@@ -142,7 +142,8 @@ static void EscUiShow(bool){}
 static bool g_escUiMulti[skesc::kMaxItems]{};
 static bool g_escUiMapInfoWanted=false;
 static bool g_optPauseSampling=false,g_optHideAllCustomHud=false,g_optHideAllWorldHud=false;
-XhairSettings g_xhairSettings;
+static XhairSettings fixtureXhair;
+const XhairSettings& g_xhairSettings = fixtureXhair;
 static int extrasClosed=0;
 static void EscUiExtrasClose(){++extrasClosed;}
 
@@ -291,8 +292,8 @@ static void check_editor(){
     g_optHideAllCustomHud=false;
     strcpy_s(toggle.parameter,"skeeto_xhair_toggle");
     assert(EscUiButtonState(toggle)==0);
-    g_xhairSettings.hideAll=true;assert(EscUiButtonState(toggle)==1);
-    g_xhairSettings.hideAll=false;
+    fixtureXhair.hideAll=true;assert(EscUiButtonState(toggle)==1);
+    fixtureXhair.hideAll=false;
     g_escUiLayout=skesc::Defaults();EscUiBeginEditor();g_escUiDraft.items[0].x=500;
     const int original=EscUiTheme();
     assert(original==6 && EscUiMotionEnabled()); // BLOOM

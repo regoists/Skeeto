@@ -102,7 +102,8 @@ void SurfColor(int r, int g, int b, int a) { assert(r == 255 && g == r && b == r
 bool SurfGetScreenSize(int* w, int* h) { *w = 801; *h = 601; return true; }
 bool MenuEnsureSurf() { return g_surf != nullptr; }
 
-XhairSettings g_xhairSettings;
+static XhairSettings fixtureXhair;
+const XhairSettings& g_xhairSettings = fixtureXhair;
 static std::atomic_bool g_run{true}, g_xhairHideScene{false};
 static void* g_engine = &surface;
 static bool EngInGame() { return true; }
@@ -123,9 +124,9 @@ static void Paint(DWORD elapsed = 0) {
 int main(int argc, char** argv) {
     assert(argc == 2);
     const std::string test = argv[1];
-    strcpy_s(g_xhairSettings.textureMaterial, "skeeto/xhair/fixture");
-    g_xhairSettings.textureEnabled = true;
-    g_xhairSettings.textureSize = 81;
+    strcpy_s(fixtureXhair.textureMaterial, "skeeto/xhair/fixture");
+    fixtureXhair.textureEnabled = true;
+    fixtureXhair.textureSize = 81;
 
     if (test == "unavailable") {
         HudMatPaintScope paint;
@@ -276,7 +277,7 @@ int main(int argc, char** argv) {
         assert(SurfTryUploadRgba(7, rgba, 2, 3) && uploads == 2);
     } else if (test == "normal") {
         suppressed = true; Paint();
-        suppressed = false; third = g_xhairSettings.thirdPersonEnabled = true; Paint();
+        suppressed = false; third = fixtureXhair.thirdPersonEnabled = true; Paint();
         third = false; g_xhairHideScene = true; Paint();
         assert(!creates && !draws && !probes);
         g_xhairHideScene = false;
@@ -284,9 +285,9 @@ int main(int argc, char** argv) {
         assert(creates == 1 && !probes && !draws && !g_texXhairInvalidations);
         allowed = true; Paint();
         assert(left == 360 && top == 260 && right == 441 && bottom == 341);
-        g_xhairSettings.textureSize = 955; Paint();
+        fixtureXhair.textureSize = 955; Paint();
         assert(left == 100 && top == 0 && right == 701 && bottom == 601);
-        g_xhairSettings.textureFullscreen = true;
+        fixtureXhair.textureFullscreen = true;
         for (int i = 0; i < 120; ++i) Paint();
         assert(!left && !top && right == 801 && bottom == 601);
         assert(draws == 122 && probes == 2 && queries == 1 && creates == 1 && flushes == 123);
@@ -340,7 +341,7 @@ int main(int argc, char** argv) {
         assert(g_hudMat[0].id == -1 && !g_hudMat[0].retry && g_hudMatInvalidations == 2);
         assert(g_texXhairInvalidations == 5 && g_surfTextureDrawFaults == 7);
         failSet = failDraw = false;
-        strcpy_s(g_xhairSettings.textureMaterial, "skeeto/xhair/replacement"); Paint();
+        strcpy_s(fixtureXhair.textureMaterial, "skeeto/xhair/replacement"); Paint();
         assert(creates == 6 && lastId == 106 && draws == 1);
     }
 }

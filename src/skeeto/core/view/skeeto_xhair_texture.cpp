@@ -234,12 +234,10 @@ bool TexXhairCycle(bool byGroup, int step) {
 		index = (cur.index + direction + cur.count) % cur.count;
 		if (index == cur.index) return false;
 	}
-	TexXhairRememberCurrent();
 	if (cur.index >= 0)
 		strcpy_s(g_texXhairGroups[int(cur.group)].last, g_xhairSettings.textureMaterial);
 	const char* mat = g_texXhairGroups[target].materials[index];
-	strcpy_s(g_xhairSettings.textureMaterial, mat);
-	TexXhairApplyCurrentOrDefault(TexXhairDefaultSize(TexXhairGroup(target), mat));
+	TexXhairSelectMaterial(mat, TexXhairDefaultSize(TexXhairGroup(target), mat));
 	g_texXhairBound[0] = 0;
 	TexXhairClearRetry();
 	return true;
@@ -296,14 +294,8 @@ static void TexXhairRetireBinding() {
 static bool TexXhairEnsure() {
 	if (!MenuEnsureSurf()) return false;
 	const char* mat = g_xhairSettings.textureMaterial[0] ? g_xhairSettings.textureMaterial : TexXhairPickCurrent();
-	if (mat && TexXhairIsVanillaTest(mat)) {
-		g_xhairSettings.textureMaterial[0] = 0;
-		mat = TexXhairPickCurrent();
-	}
-	if (!mat || !mat[0]) {
-		mat = TexXhairPickCurrent();
-		if (!mat) return false;
-	}
+	// Both load and catalog selection exclude the retired vanilla test material.
+	if (!mat || !mat[0]) return false;
 	if (g_texXhairBound[0] && _stricmp(g_texXhairBound, mat))
 		g_texXhairRecoveryCount = 0;
 	if (g_texXhairRecoveryBlockedMat[0]) {
@@ -406,10 +398,6 @@ static bool TexXhairEnsure() {
 	g_texXhairCreateFailures = 0;
 	strncpy(g_texXhairBound, mat, sizeof(g_texXhairBound) - 1);
 	g_texXhairBound[sizeof(g_texXhairBound) - 1] = 0;
-	if (_stricmp(g_xhairSettings.textureMaterial, mat) != 0) {
-		strncpy(g_xhairSettings.textureMaterial, mat, sizeof(g_xhairSettings.textureMaterial) - 1);
-		g_xhairSettings.textureMaterial[sizeof(g_xhairSettings.textureMaterial) - 1] = 0;
-	}
 	Log("xhairTex id=%d mat=%s vtf=%dx%d draw=%d", id, mat, tw, th, g_xhairSettings.textureSize);
 	return true;
 }
