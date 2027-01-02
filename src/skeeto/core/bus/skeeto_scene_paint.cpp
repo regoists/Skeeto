@@ -64,6 +64,7 @@
 #include "hud/world/skeeto_downed_mark.h"
 #include "hud/world/skeeto_finale_rescue_hud.h"
 #include "hud/world/skeeto_map_hud.h"
+#include "settings/skeeto_ammo_map_hud_settings.h"
 #include "hud/world/skeeto_rescue_notice.h"
 #include "hud/world/skeeto_route_progress_hud.h"
 #include "hud/world/skeeto_si_head_mark.h"
@@ -105,7 +106,7 @@ static bool HudAnyCustomPaintWanted() {
 	if (HudMenuCustomPaintPage()) return true;
 	if (LastMusicNoticeWanted()) return true;
 	if (CacheOffloadHudWanted()) return true;
-	if (HudSuitesWanted() || skeeto_nav::PresentationActive() || g_elimHud.enabled || g_clockHud.enabled || g_optSpeed || g_optTimer || g_optMapHud || g_optNetGraphHud || g_memoryHud.enabled
+	if (HudSuitesWanted() || skeeto_nav::PresentationActive() || g_elimHud.enabled || g_clockHud.enabled || g_optSpeed || g_optTimer || g_mapHud.enabled || g_optNetGraphHud || g_memoryHud.enabled
 		|| PresenceHudEnabled()) return true;
 	if (g_overlayHudSettings.AnyEnabled()) return true;
 	if (NativeWorldNamesWanted() || TeamWorldNamesWanted() || g_optTeamHud || (!g_worldHudRealism && g_optTeamWorldHud)
@@ -273,7 +274,7 @@ void PaintGameScene(render_probe::Paint& renderProbe, const SuiteInteraction& in
 		if (customHudVisible && HudWantsDraw(g_optRouteProgressHud, kMenuPageRouteProgressHud)) RouteProgressHudPaint();
 		if (customHudVisible && (g_optKillStreakHud || g_killStreakShowUntil || HudMenuPage(kMenuPageKillStreakHud)))
 			KillStreakHudPaint();
-		if (customHudVisible && HudWantsDraw(g_optMapHud, kMenuPageMapProgressHud)) MapHudPaintHud();
+		if (customHudVisible && HudWantsDraw(g_mapHud.enabled, kMenuPageMapProgressHud)) MapHudPaintHud();
 		if (customHudVisible && HudWantsDraw(g_optTeamHud, kMenuPageTeamHealth)) TeamHudPaintHud();
 		if (worldHudVisible && !g_worldHudRealism
 			&& (HudWantsDraw(g_optTeamWorldHud, kMenuPageWorldHud) || TeamWorldNamesWanted()))

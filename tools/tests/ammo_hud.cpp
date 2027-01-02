@@ -43,8 +43,9 @@ void ReadSurvivorGear(void*, int, int, SurvivorGear&, DWORD) { assert(false); }
 bool skfinish::AmmoRound(Round, int, int, int) { assert(false); return false; }
 bool skfinish::LaserSight(int, int, int) { assert(false); return false; }
 
-bool g_optMapHud, g_mapHudAbs, g_optHudResolutionScale;
-int g_mapHudAlign, g_mapHudOffX, g_mapHudOffY, g_mapHudFont=32, g_mapHudScale=100, g_mapHudLayoutFont=32;
+bool g_optHudResolutionScale;
+static int mapFontInvalidations;
+void MapHudInvalidateFont() { ++mapFontInvalidations; }
 int g_menuPage, g_menuSub, choice, saves, moves;
 void MenuNavigate(int page, int, int, int) { g_menuPage=page; }
 int MenuChoiceDigit() { return choice; }
@@ -223,6 +224,20 @@ static void numbers() {
 }
 
 int main() {
+    assert(!load({"maphud=1", "maphud_abs=1", "maphud_offset_y=1400", "maphud_font=30",
+                  "ammohud_scale=87", "maphud_scale=103", "maphud_layout_font=26"}));
+    assert(g_mapHud.enabled && g_mapHud.absolute && g_mapHud.y==1400);
+    assert(g_mapHud.font==30 && g_mapHud.layoutFont==26 && g_mapHud.scale==105);
+    assert(snapshot().find("maphud_font=30\nammohud_scale=85\nmaphud_scale=105\nmaphud_layout_font=26\n")!=std::string::npos);
+    MapHudApplyEdit(MapHudEdit::AdjustFont, 1);
+    MapHudApplyEdit(MapHudEdit::AdjustScale, -1);
+    MapHudApplyEdit(MapHudEdit::ResetPosition, 0);
+    assert(!g_mapHud.absolute && g_mapHud.align==4 && !g_mapHud.x && g_mapHud.y==8);
+    assert(g_mapHud.font==32 && g_mapHud.layoutFont==26 && g_mapHud.scale==100 && mapFontInvalidations==1);
+    assert(!load({"maphud_font=999", "maphud_layout_font=bad", "maphud_scale=-5", "maphud_align=42"}));
+    assert(!g_mapHud.enabled && g_mapHud.font==72 && g_mapHud.layoutFont==72 && g_mapHud.scale==50 && g_mapHud.align==5);
+    assert(!load({}));
+    assert(g_mapHud.font==22 && g_mapHud.layoutFont==22 && g_mapHud.scale==100 && g_mapHud.align==4);
     migration();
     gauge();
     numbers();

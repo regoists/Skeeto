@@ -28,7 +28,6 @@
 #include "hud/suites/skeeto_hud_suites.h"
 #include "hud/team/skeeto_mate_alert.h"
 #include "hud/world/skeeto_director_phase_hud.h"
-#include "hud/world/skeeto_map_hud.h"
 #include "hud/world/skeeto_tank_notice_hud.h"
 #include "killfeed/skeeto_killfeed_settings.h"
 #include "menu/pages/skeeto_sound_volume_menu.h"
@@ -125,7 +124,6 @@ static bool FinishSettingsLoad() {
 	ClampCacheOffloadHud();
 	ClampSiPresenceHud();
 	ClampVoiceHud();
-	ClampMapHud();
 	CapHudSettingsLoadEnd();
 	TankTargetHudClamp();
 	DamageSourceHudClamp();
@@ -142,7 +140,6 @@ static bool FinishSettingsLoad() {
 	ClampLocalViewRollAngle();
 	ClampLocalViewRollSpeed();
 	ClampItemHud();
-	g_mapHudScale = HudClampScale(g_mapHudScale);
 	g_dirHudScale = HudClampScale(g_dirHudScale);
 	HudClampFont(&g_dirHudFont);
 	TankNoticeSettingsLoadEnd();

@@ -111,6 +111,7 @@
 #include "hud/world/skeeto_director_phase_hud.h"
 #include "hud/world/skeeto_finale_rescue_hud.h"
 #include "hud/world/skeeto_map_hud.h"
+#include "settings/skeeto_ammo_map_hud_settings.h"
 #include "hud/world/skeeto_route_progress_hud.h"
 #include "hud/world/skeeto_tank_rock_notice.h"
 #include "hud/world/skeeto_tank_rock_path.h"
@@ -585,7 +586,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	AlarmCarGlowPump(); // SkeetoScript armed alarm-car outlines; closed path is O(1).
 	ClientPerfPump(); // SkeetoScript client perf preset ConVars; throttled pin/restore.
 	ListenLocalNoFallSync();
-	const bool needMission = (g_optMapHud || (HudSuitesWanted() && HudSuiteMissionOn()) || TabBoardEnabled()
+	const bool needMission = (g_mapHud.enabled || (HudSuitesWanted() && HudSuiteMissionOn()) || TabBoardEnabled()
 		|| g_chapStatsSettings.enabled || EscUiWantsMapInfo()) && SkeetoFeaturesOn()
 		&& g_paintInGame.load(std::memory_order_relaxed);
 	MapHudMissionPump(needMission ? ReadMatchMode().name : nullptr);

@@ -5,14 +5,11 @@
 #include "skeeto_version.generated.h"
 #include "menu/shell/skeeto_menu_layout.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
-#include "hud/satellite/skeeto_hud.h"
 #include "bus/helpers/skeeto_engine_commands.h"
-#include "shared/skeeto_bounded_step.h"
 #include "menu/shell/skeeto_menu_page.h"
 #include "menu/shell/skeeto_menu_navigate.h"
 #include "settings/skeeto_settings_save_schedule.h"
-#include "hud/shared/skeeto_hud_layout.h"
-#include "hud/world/skeeto_map_hud.h"
+#include "settings/skeeto_ammo_map_hud_settings.h"
 #include "shared/skeeto_runtime.h"
 
 bool MapProgressHudMenuKey(int digit) {
@@ -26,36 +23,27 @@ bool MapProgressHudMenuKey(int digit) {
 	if (!item) return false;
 	switch (item->action) {
 	case PosScaleHudMenuAction::Toggle:
-		g_optMapHud = !g_optMapHud;
+		MapHudApplyEdit(MapHudEdit::Toggle, 0);
 		break;
 	case PosScaleHudMenuAction::AdjustScale:
 		return MenuSelectChoice(digit);
 	case PosScaleHudMenuAction::ResetPosition:
-		MapHudResetPos();
+		MapHudApplyEdit(MapHudEdit::ResetPosition, 0);
 		break;
 	default:
 		return false;
 	}
-	ClampMapHud();
 	SaveSettings();
 	Log("menu: maphud=%d align=%d ox=%d oy=%d font=%d",
-		g_optMapHud ? 1 : 0, g_mapHudAlign, g_mapHudOffX, g_mapHudOffY, g_mapHudFont);
+		g_mapHud.enabled ? 1 : 0, g_mapHud.align, g_mapHud.x, g_mapHud.y, g_mapHud.font);
 	EngClientCmd("play buttons/button14");
 	return true;
 }
 
 bool MapProgressHudMenuAdjust(int dir) {
 	if (g_menuPage != kMenuPageMapProgressHud) return false;
-	if (MenuFontAdjustHeld()) {
-		g_mapHudFont = ClampAdd(g_mapHudFont, dir * kHudFontStep, kHudFontMin, kHudFontMax);
-		MapHudInvalidateFont();
-		ClampMapHud();
-		SaveSettings();
-	} else {
-		g_mapHudScale = ClampAdd(g_mapHudScale, dir * kHudScaleStep, kHudScaleMin, kHudScaleMax);
-		g_mapHudScale = HudClampScale(g_mapHudScale);
-		SaveSettings();
-	}
+	MapHudApplyEdit(MenuFontAdjustHeld() ? MapHudEdit::AdjustFont : MapHudEdit::AdjustScale, dir);
+	SaveSettings();
 	return true;
 }
 
@@ -75,13 +63,13 @@ void MapProgressHudMenuPaint(MenuPagePaint& ui) {
 		MenuRowStyle rowColor = ui.cText;
 		switch (kMapProgressHudMenuItems[i].action) {
 		case PosScaleHudMenuAction::Toggle:
-			swprintf_s(buf, 192, UiText(UiId::Text_1aa7c28f, L"[1] 显示关卡名 HUD %s"), MenuOnOff(g_optMapHud));
-			rowColor = MenuToggleStyle(g_optMapHud);
+			swprintf_s(buf, 192, UiText(UiId::Text_1aa7c28f, L"[1] 显示关卡名 HUD %s"), MenuOnOff(g_mapHud.enabled));
+			rowColor = MenuToggleStyle(g_mapHud.enabled);
 			break;
 		case PosScaleHudMenuAction::AdjustScale:
 			swprintf_s(buf, 192,
 			    UiText(UiId::Text_9b0dc29a, L"[2] 整体 【%d%%】  `-`/`=`  字号 【%d】  Shift/Ctrl+`-`/`=`"),
-			    g_mapHudScale, g_mapHudFont);
+			    g_mapHud.scale, g_mapHud.font);
 			rowColor = MenuShortcutLabel(buf, _countof(buf), MenuRowDigit(i), ui.cAdjust);
 			break;
 		case PosScaleHudMenuAction::ResetPosition:

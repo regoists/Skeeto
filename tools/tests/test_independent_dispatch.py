@@ -94,7 +94,7 @@ static void Under(const char* marker, const char* panel) {
 }
 namespace mission {
 static int mask, modeReads, pumps;
-static bool g_optMapHud;
+static Settings g_mapHud;
 static Settings g_chapStatsSettings;
 static Any g_paintInGame;
 static bool HudSuitesWanted() { return mask & 2; }
@@ -111,7 +111,7 @@ static void MapHudMissionPump(const char* mode) {
 }
 void Check() {
     for (mask = 0; mask < 256; ++mask) {
-        g_optMapHud = (mask & 1) != 0;
+        g_mapHud.enabled = (mask & 1) != 0;
         g_chapStatsSettings.enabled = mask & 16;
         g_paintInGame = mask & 128;
         pumps = modeReads = 0;

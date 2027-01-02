@@ -10,6 +10,7 @@
 #include "menu/shell/skeeto_menu_hud_preview.h"
 #include "hud/shared/skeeto_hud_layout.h"
 #include "hud/world/skeeto_map_hud.h"
+#include "settings/skeeto_ammo_map_hud_settings.h"
 #include "hud/ammo/skeeto_overlay_frame.h"
 #include "shared/ui_ids/navigation.generated.h"
 #include "hud/satellite/skeeto_hud.h"
@@ -20,23 +21,7 @@
 #include <cstring>
 #include <cstdio>
 
-static SurfOwnedHudFont mapLayoutFontSlot;
-static SurfOwnedHudFont mapLayoutFontSmSlot;
-
 // Map / campaign chapter HUD + mission title pump.
-
-bool g_optMapHud = false;
-int g_mapHudAlign = 4;
-bool g_mapHudAbs = false;
-int g_mapHudOffX = 0;
-int g_mapHudOffY = 8;
-int g_mapHudFont = 22;
-int g_mapHudScale = 100;
-int g_mapHudLayoutFont = 22;
-static unsigned long g_mapHudFontId = 0;
-static int g_mapHudFontTall = 0;
-static unsigned long g_mapHudFontSmId = 0;
-static int g_mapHudFontSmTall = 0;
 static char g_mapHudLayoutStem[80]{};
 static wchar_t g_mapHudLayoutLine1[80]{};
 static wchar_t g_mapHudLayoutLine2[80]{};
@@ -47,43 +32,13 @@ static int g_mapHudLayoutChapPct = 0, g_mapHudLayoutGaugeSegs = 8;
 static int g_mapHudLayoutScale = -1;
 static int g_mapHudLayoutFontBase = -1;
 
-void ClampMapHud() { ClampHud6(&g_mapHudAlign, &g_mapHudOffX, &g_mapHudOffY, &g_mapHudFont, g_mapHudAbs); }
-void MapHudResetPos() {
-	g_mapHudAlign = 4;
-	g_mapHudOffX = 0;
-	g_mapHudOffY = 8;
-	g_mapHudAbs = false;
-}
-void MapHudNudgeScreen(int dx, int dy) {
-	HudNudgeAbs(&g_mapHudAbs, &g_mapHudOffX, &g_mapHudOffY, g_mapHudAlign, dx, dy);
-}
 void MapHudInvalidateText() {
 	g_mapHudLayoutStem[0] = 0;
 }
 void MapHudInvalidateFont() {
-	g_mapHudFontId = 0;
-	g_mapHudFontTall = 0;
-	g_mapHudFontSmId = 0;
-	g_mapHudFontSmTall = 0;
 	MapHudInvalidateText();
 	g_mapHudLayoutScale = -1;
 	g_mapHudLayoutFontBase = -1;
-}
-
-void MapHudEnsureFonts() {
-	ClampMapHud();
-	const int flags = kFontFlagAntiAlias | kFontFlagDropShadow | kFontFlagOutline;
-	int sm = g_mapHudFont * 3 / 4;
-	if (sm < 16) sm = 16;
-	const int mainWant = HudFontPx(g_mapHudFont);
-	const int smWant = HudFontPx(sm);
-	static SurfOwnedHudFont mapMainFont, mapSmallFont;
-	// The owned font slots cache requested sizes. Reserve the measured line
-	// height, including the outline on the headline, when stacking the names.
-	g_mapHudFontId = SurfAcquireOwnedHudFont(mapMainFont, mainWant, 800, flags);
-	g_mapHudFontTall = mapMainFont.linePx;
-	g_mapHudFontSmId = SurfAcquireOwnedHudFont(mapSmallFont, smWant, 650, kFontFlagAntiAlias | kFontFlagDropShadow);
-	g_mapHudFontSmTall = mapSmallFont.linePx;
 }
 
 void MapHudStem(const char* map, char* out, int outN) {
@@ -334,26 +289,39 @@ void MapHudCopyDisplayNames(const char* map, wchar_t* campaign, int campaignCap,
 
 void MapHudPaintHud() {
 	const bool preview = HudMenuPage(22);
-	if (!HudWantsDraw(g_optMapHud, 22)) return;
+	if (!HudWantsDraw(g_mapHud.enabled, 22)) return;
 	if (!g_run.load(std::memory_order_relaxed)) return;
 	if (!SkeetoFeaturesOn()) return;
 	if (!g_engine || !EngInGame()) return;
 	if (!MenuEnsureSurf()) return;
-	MapHudEnsureFonts();
-	if (!g_mapHudFontId) return;
+	ClampMapHud();
+	const int flags = kFontFlagAntiAlias | kFontFlagDropShadow | kFontFlagOutline;
+	int sm = g_mapHud.font * 3 / 4;
+	if (sm < 16) sm = 16;
+	const int mainWant = HudFontPx(g_mapHud.font);
+	const int smWant = HudFontPx(sm);
+	static SurfOwnedHudFont mapMainFont, mapSmallFont;
+	// The owned font slots cache requested sizes. Reserve the measured line
+	// height, including the outline on the headline, when stacking the names.
+	const unsigned long mainFont = SurfAcquireOwnedHudFont(mapMainFont, mainWant, 800, flags);
+	const int mainTall = mapMainFont.linePx;
+	const unsigned long smallFont = SurfAcquireOwnedHudFont(mapSmallFont, smWant, 650, kFontFlagAntiAlias | kFontFlagDropShadow);
+	const int smallTall = mapSmallFont.linePx;
+	if (!mainFont) return;
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh)) return;
 
-	const int sc = g_mapHudScale;
+	const int sc = g_mapHud.scale;
 
 	char stem[80]{};
 	MapHudStem(g_lastChapterMap[0] ? g_lastChapterMap : nullptr, stem, 80);
-	if (!stem[0] && (preview || HudLayoutPeer(g_optMapHud, 22)))
+	if (!stem[0] && (preview || HudLayoutPeer(g_mapHud.enabled, 22)))
 		strncpy(stem, "c1m2_streets", 79);
 	if (!stem[0]) return;
 
-	const int layoutMainPx = HudScalePx(g_mapHudLayoutFont, sc);
-	int layoutSmBase = HudSmLayoutBase(g_mapHudLayoutFont);
+	static SurfOwnedHudFont mapLayoutFontSlot, mapLayoutFontSmSlot;
+	const int layoutMainPx = HudScalePx(g_mapHud.layoutFont, sc);
+	int layoutSmBase = HudSmLayoutBase(g_mapHud.layoutFont);
 	const int layoutSmPx = HudScalePx(layoutSmBase, sc);
 	unsigned long layoutMainFont = HudAcquireLayoutFont(layoutMainPx, mapLayoutFontSlot, 800);
 	unsigned long layoutSmFont = HudAcquireLayoutFont(layoutSmPx, mapLayoutFontSmSlot, 650);
@@ -368,17 +336,17 @@ void MapHudPaintHud() {
 	static int currentChapter = 0;
 	const bool layoutStale = sw != lastScreenW || _stricmp(g_mapHudLayoutStem, stem) != 0
 		|| g_mapHudLayoutScale != sc
-		|| g_mapHudLayoutFontBase != g_mapHudLayoutFont
+		|| g_mapHudLayoutFontBase != g_mapHud.layoutFont
 		|| measuredMainPx != mapLayoutFontSlot.px || measuredSmallPx != mapLayoutFontSmSlot.px
-		|| drawMainPx != g_mapHudFontTall || drawSmallPx != g_mapHudFontSmTall;
+		|| drawMainPx != mainTall || drawSmallPx != smallTall;
 	if (layoutStale) {
 		lastScreenW = sw;
-		drawMainPx = g_mapHudFontTall;
-		drawSmallPx = g_mapHudFontSmTall;
+		drawMainPx = mainTall;
+		drawSmallPx = smallTall;
 		strncpy(g_mapHudLayoutStem, stem, 79);
 		g_mapHudLayoutStem[79] = 0;
 		g_mapHudLayoutScale = sc;
-		g_mapHudLayoutFontBase = g_mapHudLayoutFont;
+		g_mapHudLayoutFontBase = g_mapHud.layoutFont;
 		measuredMainPx = mapLayoutFontSlot.px;
 		measuredSmallPx = mapLayoutFontSmSlot.px;
 		int camp = 0, chap = 0;
@@ -402,8 +370,8 @@ void MapHudPaintHud() {
 			swprintf_s(g_mapHudLayoutLine2, 80, L"%s", chapterName);
 		else
 			swprintf_s(g_mapHudLayoutLine2, 80, L"%S", stem);
-		g_mapHudLayoutH1 = (std::max)(mapLayoutFontSlot.linePx, g_mapHudFontTall);
-		g_mapHudLayoutH2 = (std::max)(mapLayoutFontSmSlot.linePx, g_mapHudFontSmTall);
+		g_mapHudLayoutH1 = (std::max)(mapLayoutFontSlot.linePx, mainTall);
+		g_mapHudLayoutH2 = (std::max)(mapLayoutFontSmSlot.linePx, smallTall);
 		const int face = g_mapHudLayoutH1 + g_mapHudLayoutH2;
 		indexH = (std::min)(face - gap, kSurfOwnedFontMaxPx);
 		totalH = (std::max)(12, indexH / 2);
@@ -413,20 +381,20 @@ void MapHudPaintHud() {
 			if (total > 0) swprintf_s(denominator, L"/%02d", total);
 		}
 		indexW = skfinish::DigitsWidth(indexH, index);
-		const auto secondary = g_mapHudFontSmId ? g_mapHudFontSmId : g_mapHudFontId;
+		const auto secondary = smallFont ? smallFont : mainFont;
 		const int totalW = (std::max)(skfinish::DigitsWidth(totalH, denominator), SurfTextWFont(secondary, denominator));
 		titleOffset = indexW ? indexW + totalW + padX : 0;
 		// Reserve the chapter number before fitting either translated name.
 		const int available = (std::max)(0, sw - padX * 2 - titleOffset);
-		hud_text::FitText(g_mapHudLayoutLine1, available, [&](auto t){ return SurfTextWFont(g_mapHudFontId, t); });
-		if (g_mapHudFontSmId)
-			hud_text::FitText(g_mapHudLayoutLine2, available, [&](auto t){ return SurfTextWFont(g_mapHudFontSmId, t); });
-		g_mapHudLayoutW1 = SurfTextWFont(g_mapHudFontId, g_mapHudLayoutLine1);
-		g_mapHudLayoutW2 = g_mapHudFontSmId ? SurfTextWFont(g_mapHudFontSmId, g_mapHudLayoutLine2) : 0;
+		hud_text::FitText(g_mapHudLayoutLine1, available, [&](auto t){ return SurfTextWFont(mainFont, t); });
+		if (smallFont)
+			hud_text::FitText(g_mapHudLayoutLine2, available, [&](auto t){ return SurfTextWFont(smallFont, t); });
+		g_mapHudLayoutW1 = SurfTextWFont(mainFont, g_mapHudLayoutLine1);
+		g_mapHudLayoutW2 = smallFont ? SurfTextWFont(smallFont, g_mapHudLayoutLine2) : 0;
 		g_mapHudLayoutInner = titleOffset + (std::min)(available, (std::max)({HudScalePx(105, sc),
 			g_mapHudLayoutW1, g_mapHudLayoutW2, SurfTextWFont(layoutMainFont, g_mapHudLayoutLine1),
 			layoutSmFont ? SurfTextWFont(layoutSmFont, g_mapHudLayoutLine2) : 0}));
-		hud_text::FitText(compactTitle, g_mapHudLayoutInner, [&](auto t){ return SurfTextWFont(g_mapHudFontId, t); });
+		hud_text::FitText(compactTitle, g_mapHudLayoutInner, [&](auto t){ return SurfTextWFont(mainFont, t); });
 		g_mapHudLayoutPanelW = padX * 2 + g_mapHudLayoutInner;
 		g_mapHudLayoutPanelH = padY * 2 + face + (total > 0 && chap > 0 ? gap + trackH : 0);
 		currentChapter = chap;
@@ -436,7 +404,7 @@ void MapHudPaintHud() {
 	const int inner = g_mapHudLayoutInner;
 	const int panelW = g_mapHudLayoutPanelW, panelH = g_mapHudLayoutPanelH;
 	int x = 0, y = 0;
-	HudFinalizePos(&g_mapHudAbs, &g_mapHudOffX, &g_mapHudOffY, g_mapHudAlign, sw, sh, panelW, panelH, &x, &y);
+	MapHudPlace(sw, sh, panelW, panelH, x, y);
 	const COLORREF accent = RGB(255, 192, 85);
 	skfinish::Wash(x, y, panelW, panelH, RGB(8, 17, 28), 110);
 	const int tx = x + padX, ty = y + padY;
@@ -445,14 +413,14 @@ void MapHudPaintHud() {
 	const bool badge = indexW && skfinish::Digits(tx, indexY, indexH, accent, index);
 	if (badge && denominator[0]) {
 		if (!skfinish::Digits(tx + indexW, indexY + indexH - totalH, totalH, RGB(220, 230, 237), denominator)) {
-			const auto fallback = g_mapHudFontSmId ? g_mapHudFontSmId : g_mapHudFontId;
+			const auto fallback = smallFont ? smallFont : mainFont;
 			SurfTextAt(fallback, tx + indexW, ty + g_mapHudLayoutH1, RGB(220, 230, 237), denominator);
 		}
 	}
-	SurfTextAt(g_mapHudFontId, tx + (badge ? titleOffset : 0), ty + (g_mapHudLayoutH1 - g_mapHudFontTall) / 2,
+	SurfTextAt(mainFont, tx + (badge ? titleOffset : 0), ty + (g_mapHudLayoutH1 - mainTall) / 2,
 		RGB(255, 248, 232), badge ? g_mapHudLayoutLine1 : compactTitle);
-	if (g_mapHudFontSmId)
-		SurfTextAt(g_mapHudFontSmId, tx + (badge ? titleOffset : 0), ty + g_mapHudLayoutH1 + (g_mapHudLayoutH2 - g_mapHudFontSmTall) / 2,
+	if (smallFont)
+		SurfTextAt(smallFont, tx + (badge ? titleOffset : 0), ty + g_mapHudLayoutH1 + (g_mapHudLayoutH2 - smallTall) / 2,
 			RGB(208, 224, 236), g_mapHudLayoutLine2);
 	const int railY = ty + face + gap;
 	const int count = g_mapHudLayoutGaugeSegs;

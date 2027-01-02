@@ -4,11 +4,14 @@
 #include "hud/shared/skeeto_hud_layout.h"
 #include "hud/world/skeeto_map_hud.h"
 #include "settings/skeeto_settings_registry.h"
-#include "bus/helpers/skeeto_surf_helpers.h"
+#include "shared/skeeto_bounded_step.h"
 
 #include <cstdio>
 #include <cstring>
 
+// Map fields stay interleaved with ammo in the existing file order.
+static MapHudSettings mapHud{};
+const MapHudSettings& g_mapHud = mapHud;
 static bool g_ammoMapHadMapLayoutFont = false;
 static bool g_ammoMapHadAmmoLayoutFont = false;
 
@@ -45,6 +48,42 @@ static bool ApplyAmmoGfxMigration(AmmoGaugeSettings& gauge, const AmmoGfxLoadSta
 	return migrated;
 }
 
+void ClampMapHud() {
+	ClampHud6(&mapHud.align, &mapHud.x, &mapHud.y, &mapHud.font, mapHud.absolute);
+}
+
+void MapHudNudgeScreen(int dx, int dy) {
+	HudNudgeAbs(&mapHud.absolute, &mapHud.x, &mapHud.y, mapHud.align, dx, dy);
+}
+
+void MapHudPlace(int sw, int sh, int width, int height, int& x, int& y) {
+	HudFinalizePos(&mapHud.absolute, &mapHud.x, &mapHud.y, mapHud.align, sw, sh, width, height, &x, &y);
+}
+
+void MapHudApplyEdit(MapHudEdit edit, int direction) {
+	switch (edit) {
+	case MapHudEdit::Toggle:
+		mapHud.enabled = !mapHud.enabled;
+		break;
+	case MapHudEdit::AdjustScale:
+		mapHud.scale = HudClampScale(ClampAdd(mapHud.scale, direction * kHudScaleStep, kHudScaleMin, kHudScaleMax));
+		return;
+	case MapHudEdit::AdjustFont:
+		mapHud.font = ClampAdd(mapHud.font, direction * kHudFontStep, kHudFontMin, kHudFontMax);
+		MapHudInvalidateFont();
+		break;
+	case MapHudEdit::ResetPosition: {
+		constexpr MapHudSettings defaults;
+		mapHud.absolute = defaults.absolute;
+		mapHud.align = defaults.align;
+		mapHud.x = defaults.x;
+		mapHud.y = defaults.y;
+		break;
+	}
+	}
+	ClampMapHud();
+}
+
 void AmmoMapHudSettingsLoadBegin() {
 	g_ammoMapHadMapLayoutFont = false;
 	g_ammoMapHadAmmoLayoutFont = false;
@@ -52,8 +91,10 @@ void AmmoMapHudSettingsLoadBegin() {
 }
 
 bool AmmoMapHudSettingsLoadEnd() {
-	if (!g_ammoMapHadMapLayoutFont) g_mapHudLayoutFont = g_mapHudFont;
-	HudClampFont(&g_mapHudLayoutFont);
+	ClampMapHud();
+	mapHud.scale = HudClampScale(mapHud.scale);
+	if (!g_ammoMapHadMapLayoutFont) mapHud.layoutFont = mapHud.font;
+	HudClampFont(&mapHud.layoutFont);
 	auto gauge = g_ammoGauge;
 	const bool migrated = ApplyAmmoGfxMigration(gauge, g_ammoGfxLoad);
 	AmmoHudFinishLoad(gauge, g_ammoMapHadAmmoLayoutFont);
@@ -77,15 +118,15 @@ static const SkeetoSettingsField kAmmoMapHudFields[] = {
 	SkeetoField("ammohud_offset_x", g_ammoHudOffX),
 	SkeetoField("ammohud_offset_y", g_ammoHudOffY),
 	SkeetoField("ammohud_font", g_ammoHudFont),
-	SkeetoField("maphud", g_optMapHud),
-	SkeetoField("maphud_abs", g_mapHudAbs),
-	SkeetoField("maphud_align", g_mapHudAlign),
-	SkeetoField("maphud_offset_x", g_mapHudOffX),
-	SkeetoField("maphud_offset_y", g_mapHudOffY),
-	SkeetoField("maphud_font", g_mapHudFont),
+	SkeetoField("maphud", mapHud.enabled),
+	SkeetoField("maphud_abs", mapHud.absolute),
+	SkeetoField("maphud_align", mapHud.align),
+	SkeetoField("maphud_offset_x", mapHud.x),
+	SkeetoField("maphud_offset_y", mapHud.y),
+	SkeetoField("maphud_font", mapHud.font),
 	SkeetoField("ammohud_scale", g_ammoHudScale),
-	SkeetoField("maphud_scale", g_mapHudScale),
-	SkeetoField("maphud_layout_font", g_mapHudLayoutFont).OnSet([] { g_ammoMapHadMapLayoutFont = true; }),
+	SkeetoField("maphud_scale", mapHud.scale),
+	SkeetoField("maphud_layout_font", mapHud.layoutFont).OnSet([] { g_ammoMapHadMapLayoutFont = true; }),
 	SkeetoField("ammohud_layout_font", g_ammoHudLayoutFont).OnSet([] { g_ammoMapHadAmmoLayoutFont = true; }),
 	SkeetoField("upgradeammo_hud", g_upgradeAmmoHud.enabled),
 	SkeetoField("upgradeammo_hud_explosive", g_upgradeAmmoHud.explosive),
