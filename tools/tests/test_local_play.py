@@ -16,7 +16,7 @@ def fixture():
     commands = read("bus/commands/skeeto_skcmd_client.cpp")
     menu = read("menu/pages/skeeto_local_listen_menu.cpp")
     health = read("clientux/combat/skeeto_si_health.cpp")
-    features = read("menu/pages/skeeto_client_feature_menu.cpp")
+    features = block(read("menu/pages/skeeto_world_hud_menu.cpp"), r"^bool WorldHudPagesMenuKey\(")
     toggle = features.split("case InfectedHpMenuAction::Toggle:", 1)[1].split("break;", 1)[0]
     return "\n".join([
         STUBS,

@@ -18,7 +18,8 @@ def run():
 
     def menu_case(file, case):
         src = (CORE / "menu/pages" / file).read_text(encoding="utf-8")
-        return src.split(f"case {case}:", 1)[1].split("break;", 1)[0]
+        key = block(src, r"^(?:static )?bool \w+MenuKey(?:Impl)?\(")
+        return key.split(f"case {case}:", 1)[1].split("break;", 1)[0]
 
     constants = header[header.index("constexpr int kDmgNumSizeN"):header.index("int ClientDmgNumFontPx()")]
     settings = header[header.index("enum class DmgNumMotion"):header.index("extern DmgNumMotion")] + constants + bus[bus.index("const int kDmgNumSizeVals"):bus.index("static bool g_clientVisualDirectorHudLoaded")]
@@ -112,7 +113,7 @@ static void* VGet(void*,int slot){
         block(proxy, r"^void ClientDmgNumToggle\("),
         block(proxy, r"^void ClientUxPaintDmgNums\("),
         "void ToggleInfected() {" + menu_case("skeeto_client_dmg_num_menu.cpp", "ClientDmgNumMenuAction::Toggle") + "}",
-        "void ToggleFriendly() {" + menu_case("skeeto_client_feature_menu.cpp", "WorldHudMenuAction::ToggleFriendlyFireDamage") + "}",
+        "void ToggleFriendly() {" + menu_case("skeeto_world_hud_menu.cpp", "WorldHudMenuAction::ToggleFriendlyFireDamage") + "}",
     ])
     source += r'''
 static bool ParseThresholdLine(const char* line){

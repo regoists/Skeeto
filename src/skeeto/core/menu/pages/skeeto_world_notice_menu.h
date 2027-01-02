@@ -1,4 +1,5 @@
 #pragma once
+#include "hud/satellite/skeeto_hud.h"
 #include "hud/satellite/skeeto_notice_hud_externs.h"
 #include "hud/world/skeeto_finale_rescue_hud.h"
 #include "menu/shell/skeeto_menu_page.h"
