@@ -96,7 +96,6 @@
 #include "hud/world/skeeto_world_notice.h"
 #include "hud/world/skeeto_tank_rock_notice.h"
 #include "menu/shell/skeeto_menu_return.h"
-#include "shared/skeeto_acid_externs.h"
 // Former skeeto_proxy.cpp monolith (green packages baseline).
 // Thin skeeto_proxy.cpp only forwards DllMain here.
 
@@ -563,7 +562,7 @@ static bool HudAnyCustomPaintWanted() {
 	if (g_optRouteProgressHud && (g_routeProgressMode == 1
 		? skeeto_nav::ProgressPercent() >= 0 : skeeto_nav::ProgressNotice() != 0)) return true;
 	if (LaserRoundNoticePending()) return true;
-	if (g_optSupplyScanHud && g_supplyScanHudLive) return true;
+	if (g_optSupplyScanHud && g_supplyScanHud.live) return true;
 	if (g_optClientLowAmmoSound || g_optClientEmptyMagSound) return true;
 	if (g_silentSiSettings.enabled || HudMenuPage(kMenuPageSiWarningHud)) return true;
 	if (g_optClientShellImpact || (g_optClientClankReload && ClientUxDelayedSfxPending())) return true;

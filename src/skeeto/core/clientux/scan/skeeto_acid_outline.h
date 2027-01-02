@@ -4,6 +4,12 @@
 #define NOMINMAX
 #endif
 #include <Windows.h>
+
+extern bool g_optClientAcidOutline;
+extern int g_optClientAcidOutlineRadius;
+extern int g_optClientAcidOutlineWidth;
+extern int g_optClientAcidOutlineColor;
+
 constexpr int kAcidOutlineColorCount = 12;
 bool AcidOutlineWanted();
 // Single runtime write entry: updates the option and clears cache on disable.

@@ -2,7 +2,6 @@
 
 #include <cstdint>
 #include "settings/skeeto_scan_outline_settings.h"
-#include "settings/skeeto_scan_outline_settings.h"
 
 struct ClientClass;
 struct CampaignOutlineSlot {
@@ -13,20 +12,24 @@ struct CampaignOutlineSlot {
 };
 
 void CampaignOutlinePump();
-void InteractScanPump();
-void SupplyScanPump();
-
 extern bool g_campaignOutlineRejected;
 
-extern bool g_interactScanArm;
-extern bool g_interactScanRelease;
-extern bool g_supplyScanArm;
-extern bool g_supplyScanRelease;
+// Commands request a pulse. Disabling schedules release on the next Paint,
+// even if the option is enabled again before that Paint.
+void InteractScanRequest();
+void InteractScanToggle();
+void InteractScanPump();
+void SupplyScanRequest();
+void SupplyScanToggle();
+void SupplyScanHudToggle();
+void SupplyScanPump();
 
-extern bool g_supplyScanHudLive;
-extern int g_supplyScanHudKinds;
-extern uint16_t g_supplyScanHudCount[kSupplyScanKindCount];
-extern uint8_t g_supplyScanHudSeen[256];
+struct SupplyScanSummary {
+	bool live = false;
+	int kinds = 0;
+	uint16_t count[kSupplyScanKindCount]{};
+};
+extern const SupplyScanSummary& g_supplyScanHud;
 
 bool CampaignOutlineResolve();
 bool CampaignOutlineAcquire(CampaignOutlineSlot& slot, void* entity, int handle, int kind, int color, int range);
@@ -38,5 +41,4 @@ int CampaignOutlineGlowOffset();
 int CampaignOutlineGlowTypeOffset();
 ClientClass* CampaignOutlineCarClass();
 
-#include "clientux/scan/skeeto_alarm_car_glow.h"
 void CampaignOutlineForgetSlot(CampaignOutlineSlot& slot);

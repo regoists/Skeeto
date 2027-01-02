@@ -1,6 +1,8 @@
 #include "hud/shared/skeeto_hud_finish.h"
 #include "hud/satellite/skeeto_supply_scan_hud.h"
-#include "hud/satellite/skeeto_supply_scan_hud_bus_externs.h"
+#include "clientux/scan/skeeto_clientux_scan.h"
+#include "clientux/scan/skeeto_clientux_scan_kinds.h"
+#include "settings/skeeto_scan_outline_settings.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "menu/shell/skeeto_menu_hud_preview.h"
 #include "hud/shared/skeeto_hud_layout.h"
@@ -41,7 +43,7 @@ void SupplyScanHudNudgeScreen(int dx, int dy) {
 void SupplyScanHudPaint() {
 	const bool preview = HudMenuPage(kMenuPageSupplyScanHud)
 		|| HudLayoutPeer(g_optSupplyScanHud, kMenuPageSupplyScanHud);
-	const bool live = g_supplyScanHudLive;
+	const bool live = g_supplyScanHud.live;
 	if (!preview && !live) return;
 	if (!MenuEnsureSurf()) return;
 	ClampSupplyScanHud();
@@ -52,12 +54,12 @@ void SupplyScanHudPaint() {
 	int hidden = 0;
 	int total = 0;
 	if (live) {
-		for (int kind = 0; kind < kSupplyScanKindCount; ++kind) total += g_supplyScanHudCount[kind];
-		for (int kind = 0; kind < kSupplyScanKindCount && shown < kSupplyScanHudMaxRows; ++kind) {
-			if (!g_supplyScanHudCount[kind]) continue;
-			rows[shown++] = { kind, (int)g_supplyScanHudCount[kind] };
+		for (int kind = 0; kind < kSupplyScanKindCount; ++kind) {
+			const int count = g_supplyScanHud.count[kind];
+			total += count;
+			if (count && shown < kSupplyScanHudMaxRows) rows[shown++] = { kind, count };
 		}
-		hidden = g_supplyScanHudKinds - shown;
+		hidden = g_supplyScanHud.kinds - shown;
 	} else {
 		rows[0] = { 0, 2 };
 		rows[1] = { 7, 1 };

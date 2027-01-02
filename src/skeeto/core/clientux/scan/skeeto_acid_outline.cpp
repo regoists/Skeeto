@@ -1,5 +1,4 @@
 #include "clientux/scan/skeeto_acid_outline.h"
-#include "shared/skeeto_acid_externs.h"
 #include "settings/skeeto_settings_registry.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "bus/helpers/skeeto_engine_client.h"

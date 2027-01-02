@@ -6,6 +6,8 @@
 #include "settings/skeeto_settings_save_schedule.h"
 #include "bus/commands/skeeto_skcmd_client_bus_externs.h"
 #include "clientux/scan/skeeto_acid_outline.h"
+#include "clientux/scan/skeeto_clientux_scan.h"
+#include "settings/skeeto_scan_outline_settings.h"
 #include "hud/satellite/skeeto_stock_hud.h"
 #include "view/skeeto_xhair_runtime.h"
 #include "view/skeeto_xhair_style.h"
@@ -100,8 +102,7 @@ void SkCmd_TankBodyOutline(int* cmd) { SkCmd_SetClientOption(cmd, &g_optCampaign
 void SkCmd_WitchOutline(int* cmd) { SkCmd_SetClientOption(cmd, &g_optCampaignWitchOutline, "skeeto_witch_outline"); }
 void SkCmd_LaserOutline(int* cmd) { SkCmd_SetClientOption(cmd, &g_optLaserSightOutline, "skeeto_laser_outline"); }
 void SkCmd_InteractScan(int*) {
-	if (!g_optInteractScan) return;
-	g_interactScanArm = true;
+	InteractScanRequest();
 }
 void SkCmd_WorldHudToggle(int* cmd) {
 	bool value = false;

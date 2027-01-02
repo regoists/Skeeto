@@ -67,9 +67,6 @@ extern int g_supplyScanFilterCat;
 // A visit that did not stay on this page starts at the category list.
 void SupplyScanFilterFreshEntry();
 
-void SupplyScanHudResetPos();
-void ClampSupplyScanHud();
-
 bool SupplyScanMenuKey(int digit);
 bool SupplyScanMenuAdjust(int direction);
 

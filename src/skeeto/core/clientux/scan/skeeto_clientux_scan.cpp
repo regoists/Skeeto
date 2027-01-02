@@ -7,6 +7,7 @@
 #include "clientux/scan/skeeto_clientux_scan_externs.h"
 
 #include "clientux/scan/skeeto_acid_outline.h"
+#include "clientux/scan/skeeto_alarm_car_glow.h"
 #include "clientux/scan/skeeto_clientux_scan_kinds.h"
 #include "bus/helpers/skeeto_entity_handle.h"
 #include "settings/skeeto_hud_visibility.h"
@@ -33,10 +34,6 @@
 #include <cstring>
 
 static constexpr int kEngWorldToScreenMatrix = 37;
-
-extern bool g_hudPostMissionQuiet;
-extern std::atomic<unsigned> g_campaignMapEpoch;
-extern std::atomic_bool g_campaignRoundReset;
 
 // Campaign outline ownership begin
 // Game/Paint only. No retained entity pointer: restore resolves the complete
@@ -96,6 +93,11 @@ static OutlineSlots<CampaignOutlineSlot, 32> g_campaignTanks; // Tank bodies are
 static constexpr int kSupplyScanGlowRange = 8192;
 struct SupplyScanSlot { CampaignOutlineSlot glow; DWORD offAt = 0; float dist2 = 0.f; uint8_t group = 0; };
 static SupplyScanSlot g_supplyScanSlots[kSupplyScanSlotMax];
+static bool g_supplyScanArm = false;
+static bool g_supplyScanRelease = false;
+static uint8_t g_supplyScanHudSeen[256]{};
+static SupplyScanSummary g_supplyScanSummary;
+const SupplyScanSummary& g_supplyScanHud = g_supplyScanSummary;
 static int g_supplyScanOwned = 0;
 static DWORD g_supplyScanGridStart = 0;
 static DWORD g_supplyScanPulseAt = 0, g_supplyScanReadyAt = 0, g_supplyScanNextAt = 0;
@@ -119,6 +121,8 @@ static unsigned g_campaignSeenEpoch = 0;
 static int g_campaignDiscoverCursor = 33;
 
 static constexpr int kInteractScanKind = 7;
+static bool g_interactScanArm = false;
+static bool g_interactScanRelease = false;
 static DWORD g_interactScanGridStart = 0;
 static DWORD g_interactScanPulseAt = 0, g_interactScanReadyAt = 0, g_interactScanNextAt = 0;
 static int g_interactScanCursor = 33;
@@ -473,6 +477,15 @@ static void InteractScanBind() {
 }
 
 static void SupplyScanDrawGrid(void* local, DWORD now, DWORD pulseAt, int radius);
+
+void InteractScanRequest() {
+	if (g_optInteractScan) g_interactScanArm = true;
+}
+
+void InteractScanToggle() {
+	g_optInteractScan = !g_optInteractScan;
+	if (!g_optInteractScan) g_interactScanRelease = true;
+}
 
 void InteractScanPump() {
 	// Paint only. Closed/idle are O(1). Pulse reuses CampaignOutline glow ownership.
@@ -992,14 +1005,40 @@ static void SupplyScanDrawGrid(void* local, DWORD now, DWORD pulseAt, int radius
 	}
 }
 
+void SupplyScanRequest() {
+	if (g_optSupplyScan) g_supplyScanArm = true;
+}
+
+void SupplyScanToggle() {
+	g_optSupplyScan = !g_optSupplyScan;
+	if (!g_optSupplyScan) g_supplyScanRelease = true;
+}
+
+void SupplyScanHudToggle() {
+	g_optSupplyScanHud = !g_optSupplyScanHud;
+	if (!g_optSupplyScanHud) g_supplyScanSummary.live = false;
+}
+
+static void SupplyScanRecord(int index, int kind) {
+	if (!g_optSupplyScanHud || index < 0 || index >= 2048 || kind < 0 || kind >= kSupplyScanKindCount) return;
+	auto& seen = g_supplyScanHudSeen[index >> 3];
+	const auto bit = (uint8_t)(1u << (index & 7));
+	if (seen & bit) return;
+	seen |= bit;
+	auto& count = g_supplyScanSummary.count[kind];
+	if (count >= 999) return;
+	if (!count) ++g_supplyScanSummary.kinds;
+	++count;
+}
+
 static void SupplyScanHudPublish() {
-	g_supplyScanHudLive = g_optSupplyScanHud && g_supplyScanPulseAt != 0 && g_supplyScanHudKinds > 0;
+	g_supplyScanSummary.live = g_optSupplyScanHud && g_supplyScanPulseAt != 0 && g_supplyScanSummary.kinds > 0;
 }
 
 void SupplyScanPump() {
 	// Paint thread only. Closed and idle (option on, no pulse) return before any entity work.
 	if (!g_optSupplyScan || g_supplyScanRelease) {
-		g_supplyScanHudKinds = 0;
+		g_supplyScanSummary.kinds = 0;
 		if (g_supplyScanOwned) SupplyScanClear(ScanWorldReady());
 		else { g_supplyScanPulseAt = 0; g_supplyScanArm = false; g_supplyScanRelease = false; }
 		SupplyScanHudPublish();
@@ -1013,7 +1052,7 @@ void SupplyScanPump() {
 	const bool ready = ScanWorldReady();
 	if (!ready || !SkeetoFeaturesOn()) {
 		SupplyScanClear(ready);
-		g_supplyScanHudKinds = 0;
+		g_supplyScanSummary.kinds = 0;
 		SupplyScanHudPublish();
 		return;
 	}
@@ -1023,7 +1062,7 @@ void SupplyScanPump() {
 		|| !EntRead(local, g_offLifeState, &life) || life != 0) {
 		if (g_supplyScanOwned) SupplyScanClear(true);
 		else { g_supplyScanPulseAt = 0; g_supplyScanArm = false; }
-		g_supplyScanHudKinds = 0;
+		g_supplyScanSummary.kinds = 0;
 		SupplyScanHudPublish();
 		return;
 	}
@@ -1042,8 +1081,8 @@ void SupplyScanPump() {
 			g_supplyScanCovering = false;
 			g_supplyScanCoverLeft = 0;
 			memset(g_supplyScanHudSeen, 0, sizeof g_supplyScanHudSeen);
-			memset(g_supplyScanHudCount, 0, sizeof g_supplyScanHudCount);
-			g_supplyScanHudKinds = 0;
+			memset(g_supplyScanSummary.count, 0, sizeof g_supplyScanSummary.count);
+			g_supplyScanSummary.kinds = 0;
 			if (g_optSupplyScanSound)
 				EngEmitLocalSfxBus("skeeto/scan/scan.wav", 1.f, SfxEmitBus::ClientUx);
 		}
@@ -1122,17 +1161,7 @@ void SupplyScanPump() {
 				float dist2 = 0.f;
 				for (int a = 0; a < 3; ++a) { float d = origin[a] - eye[a]; dist2 += d * d; }
 				if (dist2 > radius2) continue;
-				if (g_optSupplyScanHud && index >= 0 && index < 2048 && kind >= 0 && kind < kSupplyScanKindCount) {
-					const unsigned byte = (unsigned)index >> 3;
-					const unsigned bit = 1u << (index & 7);
-					if (!(g_supplyScanHudSeen[byte] & bit)) {
-						g_supplyScanHudSeen[byte] |= (uint8_t)bit;
-						if (g_supplyScanHudCount[kind] < 999) {
-							if (!g_supplyScanHudCount[kind]) ++g_supplyScanHudKinds;
-							++g_supplyScanHudCount[kind];
-						}
-					}
-				}
+				SupplyScanRecord(index, kind);
 				if (!canGlow) continue;
 				const int handle = CampaignOutlineHandle(entity);
 				if (!handle) continue;
@@ -1184,11 +1213,3 @@ void CampaignOutlineForgetSlot(CampaignOutlineSlot& slot) {
 }
 
 bool g_campaignOutlineRejected = false;
-bool g_interactScanArm = false;
-bool g_interactScanRelease = false;
-bool g_supplyScanArm = false;
-bool g_supplyScanRelease = false;
-bool g_supplyScanHudLive = false;
-int g_supplyScanHudKinds = 0;
-uint16_t g_supplyScanHudCount[kSupplyScanKindCount]{};
-uint8_t g_supplyScanHudSeen[256]{};
