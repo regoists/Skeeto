@@ -47,7 +47,7 @@ static bool RescueTrackWanted() {
 	return g_optWorldRescue || g_optMateSave;
 }
 
-static void WorldNoticeClearPinTrack() {
+static void WorldNoticeClearActivePin() {
 	g_worldControlledBy = 0;
 	g_worldPinKind = 0;
 	g_worldRescueCandidate = 0;
@@ -58,6 +58,9 @@ static void WorldNoticeClearPinTrack() {
 	g_worldRecentController = 0;
 	g_worldRecentPinKind = 0;
 	g_worldControlledRecentUntil = 0;
+}
+
+static void WorldNoticeClearPending() {
 	g_worldPendingShoveHelper = 0;
 	g_worldPendingShoveTarget = 0;
 	g_worldPendingShoveAt = 0;
@@ -68,12 +71,33 @@ static void WorldNoticeClearPinTrack() {
 
 void WorldRescueReset() {
 	g_worldRescueNotice = {};
-	WorldNoticeClearPinTrack();
+	WorldNoticeClearActivePin();
+	WorldNoticeClearPending();
 }
 
 void WorldRescueOptionsChanged() {
-	if (!g_optWorldRescue) g_worldRescueNotice = {};
-	if (!RescueTrackWanted()) WorldNoticeClearPinTrack();
+	if (!RescueTrackWanted()) WorldRescueReset();
+	else if (!g_optWorldRescue) g_worldRescueNotice = {};
+}
+
+void WorldRescueForgetPlayer(int slot) {
+	if (!RescueTrackWanted()) return;
+	if (g_worldRescueNotice.player.ent == slot) g_worldRescueNotice = {};
+	if (g_worldControlledBy == slot || g_worldRecentController == slot) WorldNoticeClearActivePin();
+	if (g_worldRescueCandidate == slot) {
+		g_worldRescueCandidate = 0;
+		g_worldRescueCandidateAt = 0;
+	}
+	if (g_worldPendingShoveHelper == slot || g_worldPendingShoveTarget == slot) {
+		g_worldPendingShoveHelper = 0;
+		g_worldPendingShoveTarget = 0;
+		g_worldPendingShoveAt = 0;
+	}
+	if (g_worldPendingKillHelper == slot || g_worldPendingKillVictim == slot) {
+		g_worldPendingKillHelper = 0;
+		g_worldPendingKillVictim = 0;
+	}
+	if (!g_worldPendingShoveHelper && !g_worldPendingKillVictim) g_worldPinProbeUntil = 0;
 }
 
 void WorldRescueToggle() {
@@ -97,7 +121,7 @@ static bool WorldNoticeReadLocalPin(int* entOut, int* kindOut) {
 		kWorldPinCharger, kWorldPinCharger };
 	for (int i = 0; i < 5; ++i) {
 		const int ent = EntReadHandleIndex(me, offsets[i]);
-		if (ent > 0 && ent <= 64) {
+		if (ent > 0 && ent <= kWorldNoticePlayerMax) {
 			if (entOut) *entOut = ent;
 			if (kindOut) *kindOut = kinds[i];
 			return true;
@@ -107,7 +131,7 @@ static bool WorldNoticeReadLocalPin(int* entOut, int* kindOut) {
 }
 
 static void WorldNoticeRememberPin(int controller, int kind) {
-	if (controller <= 0 || controller > 64) return;
+	if (controller <= 0 || controller > kWorldNoticePlayerMax) return;
 	if (controller != g_worldControlledBy) {
 		g_worldRescueCandidate = 0;
 		g_worldRescueCandidateAt = 0;
@@ -132,15 +156,6 @@ static int WorldNoticeKillController() {
 
 static bool WorldNoticeShoveCanFree(int kind) {
 	return kind == kWorldPinTongue || kind == kWorldPinPounce || kind == kWorldPinJockey;
-}
-
-static void WorldNoticeClearPending() {
-	g_worldPendingShoveHelper = 0;
-	g_worldPendingShoveTarget = 0;
-	g_worldPendingShoveAt = 0;
-	g_worldPendingKillVictim = 0;
-	g_worldPendingKillHelper = 0;
-	g_worldPinProbeUntil = 0;
 }
 
 static bool WorldNoticeShoveMatches(int kind, int controller, int shoved) {
@@ -179,11 +194,13 @@ void WorldNoticeOnControlStarted(void* ev, int kind) {
 }
 
 static void WorldNoticeTriggerRescue(int helper) {
-	if (!RescueTrackWanted() || !WorldNoticeSurvivorEnt(helper)) return;
+	if (!RescueTrackWanted()) return;
+	const void* pawn = WorldNoticeSurvivorPawn(helper);
+	if (!pawn) return;
 	if (g_optMateSave)
 		MateAlertOnRescue(helper);
 	if (!g_optWorldRescue) return;
-	g_worldRescueNotice = {helper, {SkeetoAnimationMs(), 2000u}};
+	g_worldRescueNotice = {{helper, pawn}, {SkeetoAnimationMs(), 2000u}};
 }
 
 static void WorldNoticeBeginReleaseWait() {

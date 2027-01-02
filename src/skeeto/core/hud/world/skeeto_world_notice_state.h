@@ -14,8 +14,15 @@ struct WorldNoticeTime {
 	bool Live(DWORD now) const { return now - born < duration; }
 };
 
-struct WorldNoticeState {
+// An entity index can be reassigned before the marker expires. The sampled
+// pointer is an identity token only. Project the newly resolved pawn.
+struct WorldNoticePlayer {
 	int ent = 0;
+	const void* sampledPawn = nullptr;
+};
+
+struct WorldNoticeState {
+	WorldNoticePlayer player;
 	WorldNoticeTime time;
 };
 

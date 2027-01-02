@@ -18,8 +18,8 @@ def check_world_state(folder: Path, source: str, settings: str):
     actions = block(paint, r"^\tif \(actions\) \{")
     write_cpp(folder / "world_notice_state.inc", "\n".join((
         flags, storage, controls, "static const auto badgeField = " + option.removesuffix(",") + ";",
-        block(rescue, r"^static bool RescueTrackWanted\("),
-        block(rescue, r"^WorldNoticeState WorldRescueSnapshot\("),
+        rescue[rescue.index("bool g_optWorldRescue ="):rescue.index("static bool WorldNoticeEventIsLocal")],
+        rescue[rescue.index("static bool RescueTrackWanted()"):rescue.index("static bool WorldNoticeReadLocalPin")],
         block(rescue, r"^static void WorldNoticeTriggerRescue\("),
         block(source, r"^static int WorldNoticeFade\("),
         block(source, r"^static void WorldNoticePaintBlackWhite\("),

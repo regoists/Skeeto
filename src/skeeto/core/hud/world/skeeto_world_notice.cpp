@@ -58,7 +58,7 @@ struct WorldInfectedNoticeState {
 	WorldNoticeTime time;
 };
 struct WorldBileNoticeState {
-	int ent = 0;
+	WorldNoticePlayer player;
 	DWORD born = 0;
 };
 
@@ -127,8 +127,8 @@ static WorldNoticeState g_worldFfNotice{};
 static WorldNoticeState g_worldWitchNotice{};
 static WorldNoticeState g_worldTankNotice{};
 // Kill-credit fallback while BossDmg settle picks the top damage contributor.
-static int g_worldWitchTrophyFallback = 0;
-static int g_worldTankTrophyFallback = 0;
+static WorldNoticePlayer g_worldWitchTrophyFallback{};
+static WorldNoticePlayer g_worldTankTrophyFallback{};
 static WorldInfectedNoticeState g_worldMeleeSkeetNotice{};
 static WorldInfectedNoticeState g_worldLevelNotice{};
 static WorldInfectedNoticeState g_worldSkeetNotice{};
@@ -160,8 +160,14 @@ static void ToggleMarker(bool& enabled, Notice& marker) {
 	if (!enabled) marker = {};
 }
 
-void WorldNoticeToggleWitchKill() { ToggleMarker(g_optWorldWitchKill, g_worldWitchNotice); }
-void WorldNoticeToggleTankKill() { ToggleMarker(g_optWorldTankKill, g_worldTankNotice); }
+void WorldNoticeToggleWitchKill() {
+	ToggleMarker(g_optWorldWitchKill, g_worldWitchNotice);
+	if (!g_optWorldWitchKill) g_worldWitchTrophyFallback = {};
+}
+void WorldNoticeToggleTankKill() {
+	ToggleMarker(g_optWorldTankKill, g_worldTankNotice);
+	if (!g_optWorldTankKill) g_worldTankTrophyFallback = {};
+}
 void WorldNoticeToggleMeleeSkeet() { ToggleMarker(g_optWorldMeleeSkeet, g_worldMeleeSkeetNotice); }
 void WorldNoticeToggleLevel() { ToggleMarker(g_optWorldLevel, g_worldLevelNotice); }
 void WorldNoticeToggleSkeet() { ToggleMarker(g_optWorldSkeet, g_worldSkeetNotice); }
@@ -179,12 +185,14 @@ void WorldNoticeToggleCrown() {
 	if (!g_optWorldCrown && g_worldCrownNotice.kind != 1) g_worldCrownNotice = {};
 }
 
+static void ClearBileMarkers() {
+	for (auto& marker : g_worldBileNotices) marker = {};
+	g_worldBileAnyActive = false;
+}
+
 void WorldNoticeToggleBileMark() {
 	g_optWorldBileMark = !g_optWorldBileMark;
-	if (!g_optWorldBileMark) {
-		memset(g_worldBileNotices, 0, sizeof(g_worldBileNotices));
-		g_worldBileAnyActive = false;
-	}
+	if (!g_optWorldBileMark) ClearBileMarkers();
 }
 
 void WorldNoticeToggleRockSkeet() {
@@ -214,12 +222,38 @@ void WorldNoticeClear() {
 	g_worldTongueCutNotice = {};
 	g_worldCrownNotice = {};
 	g_worldTankSlayerNotice = {};
-	g_worldWitchTrophyFallback = 0;
-	g_worldTankTrophyFallback = 0;
-	memset(g_worldBileNotices, 0, sizeof(g_worldBileNotices));
-	g_worldBileAnyActive = false;
+	WorldNoticeBossDmgClearTrophyState();
+	ClearBileMarkers();
 	ClearWitchStartleMarkers();
 	WorldRescueReset();
+}
+
+template<class Marker>
+static void ForgetPlayerMarker(Marker (&markers)[kTeamHudMax], bool& active, int slot) {
+	if (!active) return;
+	active = false;
+	for (auto& marker : markers) {
+		if (marker.player.ent == slot) marker = {};
+		else if (marker.player.ent) active = true;
+	}
+}
+
+// The client spawn event is a life boundary even if the same pawn address is
+// reused. Discard only player-bound notices, never fixed world-space snapshots.
+void WorldNoticeOnPlayerSpawn(int slot) {
+	if (slot <= 0 || slot > kWorldNoticePlayerMax) return;
+	if (g_worldFfNotice.player.ent == slot) g_worldFfNotice = {};
+	if (g_worldWitchNotice.player.ent == slot) g_worldWitchNotice = {};
+	if (g_worldTankNotice.player.ent == slot) g_worldTankNotice = {};
+	if (g_worldWitchTrophyFallback.ent == slot) g_worldWitchTrophyFallback = {};
+	if (g_worldTankTrophyFallback.ent == slot) g_worldTankTrophyFallback = {};
+	ForgetPlayerMarker(g_worldBileNotices, g_worldBileAnyActive, slot);
+	ForgetPlayerMarker(g_worldWitchStartleNotice, g_worldWitchStartleAny, slot);
+	if (g_optWorldBlackWhite) {
+		for (auto& badge : g_worldBlackWhiteBadges)
+			if (badge.ent == slot) badge = {};
+	}
+	WorldRescueForgetPlayer(slot);
 }
 
 // Event-only: player_now_it / player_no_longer_it. No idle remapping —
@@ -227,23 +261,19 @@ void WorldNoticeClear() {
 void WorldNoticeOnBile(void* ev, bool active) {
 	if (!g_optWorldBileMark || !ev) return;
 	const int ent = EventPlayerSlot(ev, "userid", "subject");
-	if (!WorldNoticeSurvivorEnt(ent)) return;
+	const void* pawn = WorldNoticeSurvivorPawn(ent);
+	if (!pawn) return;
 	if (!active) {
-		for (int i = 0; i < kTeamHudMax; ++i)
-			if (g_worldBileNotices[i].ent == ent) g_worldBileNotices[i] = {};
-		g_worldBileAnyActive = false;
-		for (int i = 0; i < kTeamHudMax; ++i)
-			if (g_worldBileNotices[i].ent) { g_worldBileAnyActive = true; break; }
+		ForgetPlayerMarker(g_worldBileNotices, g_worldBileAnyActive, ent);
 		return;
 	}
 	int freeSlot = -1;
 	for (int i = 0; i < kTeamHudMax; ++i) {
-		if (g_worldBileNotices[i].ent == ent) { freeSlot = i; break; }
-		if (freeSlot < 0 && g_worldBileNotices[i].ent == 0) freeSlot = i;
+		if (g_worldBileNotices[i].player.ent == ent) { freeSlot = i; break; }
+		if (freeSlot < 0 && g_worldBileNotices[i].player.ent == 0) freeSlot = i;
 	}
 	if (freeSlot < 0) freeSlot = 0;
-	g_worldBileNotices[freeSlot].ent = ent;
-	g_worldBileNotices[freeSlot].born = SkeetoAnimationMs();
+	g_worldBileNotices[freeSlot] = {{ent, pawn}, SkeetoAnimationMs()};
 	g_worldBileAnyActive = true;
 }
 
@@ -299,13 +329,15 @@ void WorldNoticeOnCrown(bool melee, bool perfect, float x, float y, float z) {
 }
 
 void WorldNoticeOnWitchStartle(int ent, DWORD now) {
+	const void* pawn = WorldNoticeSurvivorPawn(ent);
+	if (!pawn) return;
 	int slot = -1;
 	for (int i = 0; i < kTeamHudMax; ++i) {
-		if (g_worldWitchStartleNotice[i].ent == ent) { slot = i; break; }
+		if (g_worldWitchStartleNotice[i].player.ent == ent) { slot = i; break; }
 		if (slot < 0 && !g_worldWitchStartleNotice[i].time.Live(now)) slot = i;
 	}
 	if (slot < 0) slot = 0;
-	g_worldWitchStartleNotice[slot] = {ent, {now, 5000u}};
+	g_worldWitchStartleNotice[slot] = {{ent, pawn}, {now, 5000u}};
 	g_worldWitchStartleAny = true;
 }
 
@@ -314,7 +346,7 @@ void WorldNoticeOnWitchKilled(void* ev) {
 	int killerUid = EvInt(ev, "userid");
 	if (killerUid <= 0) killerUid = EvInt(ev, "attacker");
 	const int killer = killerUid > 0 ? EngPlayerForUserID(killerUid) : 0;
-	g_worldWitchTrophyFallback = WorldNoticeSurvivorEnt(killer) ? killer : 0;
+	g_worldWitchTrophyFallback = {killer, WorldNoticeSurvivorPawn(killer)};
 	// Arm after the same settle window as BossDmgBoard (top damage, not kill credit).
 	BossDmgBoardOnWitchKilled();
 }
@@ -326,7 +358,7 @@ void WorldNoticeOnTankKilled(void* ev) {
 	int killerUid = EvInt(ev, "attacker");
 	if (killerUid <= 0) killerUid = EvInt(ev, "userid");
 	const int killer = killerUid > 0 ? EngPlayerForUserID(killerUid) : 0;
-	g_worldTankTrophyFallback = WorldNoticeSurvivorEnt(killer) ? killer : 0;
+	g_worldTankTrophyFallback = {killer, WorldNoticeSurvivorPawn(killer)};
 	BossDmgBoardOnTankKilled();
 }
 
@@ -344,10 +376,13 @@ void WorldNoticeOnTankSlayer(void* ev) {
 	}
 }
 
-static bool WorldNoticeHeadScreen(int ent, float* sx, float* sy, int sw, int sh, WorldHudScale& scale,
-	const void* sampled = nullptr) {
-	void* e = WorldNoticeSurvivorPawn(ent);
-	if (!e || (sampled && sampled != e) || g_offOrigin < 0 || g_offOrigin > 0x4000) return false;
+static const void* WorldNoticeCurrentPawn(WorldNoticePlayer player) {
+	const void* current = WorldNoticeSurvivorPawn(player.ent);
+	return current == player.sampledPawn ? current : nullptr;
+}
+
+static bool WorldNoticeProjectHead(const void* e, float* sx, float* sy, int sw, int sh, WorldHudScale& scale) {
+	if (g_offOrigin < 0 || g_offOrigin > 0x4000) return false;
 	const float* o = (const float*)((const uint8_t*)e + g_offOrigin);
 	if (!PtrCommitted(o)) return false;
 	float world[3] = { o[0], o[1], o[2] };
@@ -359,6 +394,12 @@ static bool WorldNoticeHeadScreen(int ent, float* sx, float* sy, int sw, int sh,
 	}
 	world[2] += lift;
 	return WorldHudProject(world, sx, sy, sw, sh, scale);
+}
+
+static bool WorldNoticeHeadScreen(int ent, float* sx, float* sy, int sw, int sh, WorldHudScale& scale,
+	const void* sampled) {
+	const void* current = WorldNoticeCurrentPawn({ent, sampled});
+	return current && WorldNoticeProjectHead(current, sx, sy, sw, sh, scale);
 }
 
 // Small captions sit under a silhouette. Measure the actual label in the
@@ -922,7 +963,14 @@ void WorldNoticePaint(bool suiteProgress) {
 		}
 		WorldHudScale scale;
 		float sx = 0.f, sy = 0.f;
-		if (!WorldNoticeHeadScreen(n.ent, &sx, &sy, sw, sh, scale)) continue;
+		const void* current = WorldNoticeSurvivorPawn(n.player.ent);
+		if (!current) continue;
+		if (current != n.player.sampledPawn) {
+			if (kind == 3) WorldRescueForgetPlayer(n.player.ent);
+			else n = {};
+			continue;
+		}
+		if (!WorldNoticeProjectHead(current, &sx, &sy, sw, sh, scale)) continue;
 		const int alpha = WorldNoticeFade(n.time, now);
 		const int cx = (int)(sx + 0.5f);
 		const int cy = (int)(sy + 0.5f) - scale.Px(kind == 0 ? 72 : (kind == 3 ? 82 : 104));
@@ -998,8 +1046,14 @@ void WorldNoticePaint(bool suiteProgress) {
 			if (theme != HudSuite::Off) {
 				if (cx < 0 || cx >= sw || cy < 0 || cy >= sh) continue;
 				int lift = g_optWorldBlackWhite && s.third ? 72 : 0;
-				if (g_worldBileAnyActive) for (const auto& n : g_worldBileNotices) if (n.ent == s.ent) lift = 110;
-				if (g_worldWitchStartleAny) for (const auto& n : g_worldWitchStartleNotice) if (n.ent == s.ent) lift = 122;
+				if (g_worldBileAnyActive) {
+					for (const auto& n : g_worldBileNotices)
+						if (n.player.ent == s.ent && n.player.sampledPawn == s.sampledPawn) lift = 110;
+				}
+				if (g_worldWitchStartleAny) {
+					for (const auto& n : g_worldWitchStartleNotice)
+						if (n.player.ent == s.ent && n.player.sampledPawn == s.sampledPawn) lift = 122;
+				}
 				if (batch.draw(cx, cy, scale, s.actionProgress, s.actionRemain, lift)) continue;
 			}
 			WorldNoticeDrawActionProgress(cx, cy, s.actionProgress, s.actionRemain, scale);
@@ -1010,12 +1064,13 @@ void WorldNoticePaint(bool suiteProgress) {
 		bool anyBile = false;
 		for (int i = 0; i < kTeamHudMax; ++i) {
 			WorldBileNoticeState& bile = g_worldBileNotices[i];
-			if (!bile.ent) continue;
-			if (!WorldNoticeSurvivorEnt(bile.ent)) { bile = {}; continue; }
+			if (!bile.player.ent) continue;
+			const void* current = WorldNoticeCurrentPawn(bile.player);
+			if (!current) { bile = {}; continue; }
 			anyBile = true;
 			WorldHudScale scale;
 			float sx = 0.f, sy = 0.f;
-			if (!WorldNoticeHeadScreen(bile.ent, &sx, &sy, sw, sh, scale)) continue;
+			if (!WorldNoticeProjectHead(current, &sx, &sy, sw, sh, scale)) continue;
 			const DWORD age = now - bile.born;
 			const int pulse = 210 + (int)((age / 90u) % 2u) * 35;
 			WorldNoticeDrawBile((int)(sx + 0.5f), (int)(sy + 0.5f) - scale.Px(88), pulse, scale.Badge());
@@ -1027,11 +1082,12 @@ void WorldNoticePaint(bool suiteProgress) {
 		for (int i = 0; i < kTeamHudMax; ++i) {
 			WorldNoticeState& n = g_worldWitchStartleNotice[i];
 			if (!n.time.duration) continue;
-			if (!WorldNoticeSurvivorEnt(n.ent)) { n = {}; continue; }
+			const void* current = WorldNoticeCurrentPawn(n.player);
+			if (!current) { n = {}; continue; }
 			anyStartle = true;
 			WorldHudScale scale;
 			float sx = 0.f, sy = 0.f;
-			if (!WorldNoticeHeadScreen(n.ent, &sx, &sy, sw, sh, scale)) continue;
+			if (!WorldNoticeProjectHead(current, &sx, &sy, sw, sh, scale)) continue;
 			const int alpha = WorldNoticeFade(n.time, now, 400u, 70);
 			WorldNoticeDrawWitchStartle((int)(sx + 0.5f), (int)(sy + 0.5f) - scale.Px(96), alpha, scale.Badge());
 		}
@@ -1040,22 +1096,24 @@ void WorldNoticePaint(bool suiteProgress) {
 }
 
 void WorldNoticeSetFriendlyFire(int attackerEnt) {
-	if (!g_optWorldFriendlyFire || !WorldNoticeSurvivorEnt(attackerEnt)) return;
-	g_worldFfNotice = {attackerEnt, {SkeetoAnimationMs(), 2200u}};
+	if (!g_optWorldFriendlyFire) return;
+	const void* pawn = WorldNoticeSurvivorPawn(attackerEnt);
+	if (!pawn) return;
+	g_worldFfNotice = {{attackerEnt, pawn}, {SkeetoAnimationMs(), 2200u}};
 }
 
 void WorldNoticeBossDmgClearTrophyState() {
-	g_worldTankTrophyFallback = 0;
-	g_worldWitchTrophyFallback = 0;
+	g_worldTankTrophyFallback = {};
+	g_worldWitchTrophyFallback = {};
 }
 
 void WorldNoticeBossDmgApplyTrophy(bool tank, int topEnt) {
-	WorldNoticeState& notice = tank ? g_worldTankNotice : g_worldWitchNotice;
-	int chosen = WorldNoticeSurvivorEnt(topEnt) ? topEnt : 0;
-	const int fallback = tank ? g_worldTankTrophyFallback : g_worldWitchTrophyFallback;
-	if (!chosen && WorldNoticeSurvivorEnt(fallback)) chosen = fallback;
-	if (tank) g_worldTankTrophyFallback = 0;
-	else g_worldWitchTrophyFallback = 0;
-	if (!chosen) return;
+	auto& fallback = tank ? g_worldTankTrophyFallback : g_worldWitchTrophyFallback;
+	WorldNoticePlayer chosen{topEnt, WorldNoticeSurvivorPawn(topEnt)};
+	if (!chosen.sampledPawn && fallback.sampledPawn && WorldNoticeCurrentPawn(fallback))
+		chosen = fallback;
+	fallback = {};
+	if (!chosen.sampledPawn) return;
+	auto& notice = tank ? g_worldTankNotice : g_worldWitchNotice;
 	notice = {chosen, {SkeetoAnimationMs(), 5000u}};
 }

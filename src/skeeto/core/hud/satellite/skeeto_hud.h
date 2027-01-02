@@ -2,7 +2,6 @@
 #include "hud/shared/skeeto_hud_layout.h"
 #include "bus/helpers/skeeto_player_info.h"
 #include "hud/team/skeeto_team_roster.h"
-#include "hud/world/skeeto_world_notice_players.h"
 
 // Transitional declarations for the remaining shared HUDs. Each independent
 // HUD keeps its paint, layout and settings declarations with its owner.

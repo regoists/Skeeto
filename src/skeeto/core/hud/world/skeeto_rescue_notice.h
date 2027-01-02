@@ -7,6 +7,7 @@ extern bool g_optWorldRescue;
 void WorldRescueToggle();
 void WorldRescueOptionsChanged();
 void WorldRescueReset();
+void WorldRescueForgetPlayer(int slot);
 void WorldNoticeRescuePump();
 WorldNoticeState WorldRescueSnapshot(DWORD now);
 

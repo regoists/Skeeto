@@ -59,7 +59,7 @@ int main() {
         WorldNoticeOnPinKill(&killed);
         auto badge = WorldRescueSnapshot(tick);
         assert(bool(badge.time.duration) == marker && alerts == int(mate));
-        if (marker) assert(badge.ent == 2 && badge.time.born == tick && badge.time.duration == 2000);
+        if (marker) assert(badge.player.ent == 2 && badge.time.born == tick && badge.time.duration == 2000);
         WorldNoticeOnReviveSuccess(&revive);
         WorldNoticeOnDefibSuccess(&revive);
         assert(alerts == 3 * int(mate));
@@ -92,14 +92,33 @@ int main() {
     WorldRescueReset();
     WorldNoticeOnPinKill(&killed);
     assert(!WorldRescueSnapshot(tick).time.duration && alerts == 1);
+    Load(true, true);
+    WorldNoticeOnControlStarted(&pin, kWorldPinPounce);
+    WorldRescueForgetPlayer(3);
+    WorldNoticeOnPinKill(&killed);
+    WorldNoticeOnPinShove(&killed);
+    assert(!alerts && !WorldRescueSnapshot(tick).player.ent);
+    assert(g_worldPendingKillVictim == 3 && g_worldPendingShoveHelper == 2 && g_worldPinProbeUntil);
+    WorldRescueForgetPlayer(2);
+    assert(!g_worldPendingKillVictim && !g_worldPendingShoveHelper && !g_worldPinProbeUntil);
+    WorldNoticeOnControlStarted(&pin, kWorldPinPounce);
+    WorldNoticeOnPinShove(&killed);
+    assert(g_worldRescueCandidate == 2);
+    WorldRescueForgetPlayer(2);
+    assert(g_worldControlledBy == 3 && !g_worldRescueCandidate);
+    WorldNoticeOnPinKill(&killed);
+    assert(alerts == 1 && WorldRescueSnapshot(tick).player.ent == 2);
+    WorldRescueForgetPlayer(2);
+    assert(!WorldRescueSnapshot(tick).player.ent);
+
     for (DWORD start : {0u, 0u - 2000u, 0xfffffff0u}) {
         Load(true, false);
         tick = start;
         WorldNoticeOnReviveSuccess(&revive);
         auto badge = WorldRescueSnapshot(tick);
-        assert(badge.ent == 2 && badge.time.born == tick && !alerts);
-        assert(WorldRescueSnapshot(tick + 1999).ent == 2);
-        assert(!WorldRescueSnapshot(tick + 2000).ent);
+        assert(badge.player.ent == 2 && badge.time.born == tick && !alerts);
+        assert(WorldRescueSnapshot(tick + 1999).player.ent == 2);
+        assert(!WorldRescueSnapshot(tick + 2000).player.ent);
     }
     std::puts("PASS rescue consumers, shutdown orders, wrap-safe expiry, pin lifetime and map reset");
 }

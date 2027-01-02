@@ -36,6 +36,7 @@ void WorldNoticeClearRockSkeet();
 void WorldNoticeClearBlackWhite();
 bool WorldNoticeWanted(DWORD now);
 void WorldNoticeClear();
+void WorldNoticeOnPlayerSpawn(int slot);
 void WorldNoticeSetFriendlyFire(int attackerEnt);
 void WorldNoticeOnBile(void* ev, bool active);
 void WorldNoticeOnWitchKilled(void* ev);

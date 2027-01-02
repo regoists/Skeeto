@@ -18,9 +18,6 @@ static DWORD SkeetoAnimationMs() { return tick; }
 static void Log(const char*, ...) {}
 static void TankRockSkeetClear() {}
 static bool g_optMateSave;
-bool g_optWorldRescue;
-static WorldNoticeState g_worldRescueNotice{};
-void WorldRescueReset() { g_worldRescueNotice = {}; }
 static void MateAlertOnRescue(int) { assert(false); }
 static bool g_hudPostMissionQuiet, publish, hidden;
 static int alpha, projections, surfaces, fonts, drawn;
@@ -44,7 +41,6 @@ static void* EntGet(int i) { return i > 0 ? visiblePawn : nullptr; }
 static bool EntReadable(void* p) { return p != nullptr; }
 static bool PtrCommitted(const void* p) { return p != nullptr; }
 void* WorldNoticeSurvivorPawn(int i) { ++projections; return EntGet(i); }
-bool WorldNoticeSurvivorEnt(int i) { return WorldNoticeSurvivorPawn(i) != nullptr; }
 static int EngPlayerForUserID(int id) { return id; }
 static int EventPlayerSlot(void* e, const char*, const char*) { return *static_cast<int*>(e); }
 static const char* EvStr(void*, const char*) { return "Tank"; }
@@ -138,6 +134,9 @@ static void CheckLastLife() {
     Sample(244u, false, 40);
     Sample(245u, false, 0);
     Sample(500, true, 40);
+    WorldNoticeOnPlayerSpawn(3);
+    Sample(500, false, 0);
+    Sample(501, true, 40);
     s.present = false;
     Sample(510, false, 0);
     assert(!projections);
@@ -211,7 +210,88 @@ static void CheckTimers() {
     g_optWorldTankKill = g_optWorldRescue = false;
 }
 
+static void CheckPlayers() {
+    int ent = 2;
+    auto check = [&](bool& option, auto arm, auto toggle) {
+        WorldNoticeClear();
+        visiblePawn = &pawnA;
+        option = true;
+        tick = 700;
+        arm();
+        projections = 0;
+        Paint(700, 1);
+        assert(projections == 1);
+        hidden = true;
+        Paint(701, 0);
+        hidden = false;
+        Paint(702, 1);
+        visiblePawn = &pawnB;
+        Paint(703, 0);
+        visiblePawn = &pawnA;
+        Paint(704, 0);
+        arm();
+        projections = 0;
+        for (int slot : {0, -1, 65, 3}) WorldNoticeOnPlayerSpawn(slot);
+        assert(!projections);
+        Paint(705, 1);
+        WorldNoticeOnPlayerSpawn(ent);
+        Paint(705, 0);
+        arm();
+        Paint(705, 1);
+        toggle();
+        toggle();
+        Paint(705, 0);
+        option = false;
+    };
+    check(g_optWorldFriendlyFire, [&] { WorldNoticeSetFriendlyFire(ent); }, WorldNoticeToggleFriendlyFire);
+    check(g_optWorldWitchKill, [&] {
+        WorldNoticeOnWitchKilled(&ent);
+        WorldNoticeBossDmgApplyTrophy(false, 0);
+    }, WorldNoticeToggleWitchKill);
+    check(g_optWorldTankKill, [&] { WorldNoticeBossDmgApplyTrophy(true, ent); }, WorldNoticeToggleTankKill);
+    check(g_optWorldRescue, [&] { WorldNoticeTriggerRescue(ent); }, WorldRescueToggle);
+    check(g_optWorldBileMark, [&] { WorldNoticeOnBile(&ent, true); }, WorldNoticeToggleBileMark);
+    check(g_optWorldWitchStartle, [&] { WorldNoticeOnWitchStartle(ent, tick); }, WorldNoticeToggleWitchStartle);
+
+    // The boss board can settle after a player replacement or a settings change.
+    g_optWorldTankKill = true;
+    WorldNoticeOnTankKilled(&ent);
+    visiblePawn = &pawnB;
+    WorldNoticeBossDmgApplyTrophy(true, 0);
+    Paint(706, 0);
+    WorldNoticeOnTankKilled(&ent);
+    WorldNoticeOnPlayerSpawn(ent);
+    WorldNoticeBossDmgApplyTrophy(true, 0);
+    Paint(706, 0);
+    WorldNoticeOnTankKilled(&ent);
+    WorldNoticeToggleTankKill();
+    WorldNoticeToggleTankKill();
+    WorldNoticeBossDmgApplyTrophy(true, 0);
+    Paint(706, 0);
+    g_optWorldTankKill = false;
+
+    // Another player's badges and a fixed kill location survive the spawn.
+    int other = kWorldNoticePlayerMax;
+    float point[] = {200.f, 320.f, 410.f};
+    g_optWorldBileMark = g_optWorldWitchStartle = g_optWorldLevel = true;
+    WorldNoticeOnLevel(ent, point);
+    for (int id : {ent, other}) {
+        WorldNoticeOnBile(&id, true);
+        WorldNoticeOnWitchStartle(id, tick);
+    }
+    Paint(tick, 5);
+    WorldNoticeOnPlayerSpawn(ent);
+    Paint(tick, 3);
+    WorldNoticeOnBile(&other, false);
+    Paint(tick, 2);
+    WorldNoticeOnPlayerSpawn(other);
+    Paint(tick, 1);
+    WorldNoticeClear();
+    Paint(tick, 0);
+}
+
 int main() {
     CheckLastLife();
     CheckTimers();
+    CheckPlayers();
 }

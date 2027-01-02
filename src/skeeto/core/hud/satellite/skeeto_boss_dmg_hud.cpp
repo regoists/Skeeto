@@ -265,13 +265,8 @@ static int BossDmgBuildBoard(bool tank, DWORD now, bool fillBoard, ListenBossDmg
 	}
 	// World trophy only on the true damage leader. Local #1 → no trophy (do not
 	// promote #2). Killer fallback is suppressed by returning -1 in that case.
-	int topEnt = 0;
-	if (total > 0) {
-		if (all[0].local || all[0].ent == local)
-			topEnt = -1;
-		else if (WorldNoticeSurvivorEnt(all[0].ent))
-			topEnt = all[0].ent;
-	}
+	// WorldNoticeBossDmgApplyTrophy resolves the current pawn if a trophy is wanted.
+	const int topEnt = total ? (all[0].local ? -1 : all[0].ent) : 0;
 	if (fillBoard) {
 		int boardN = total;
 		if (boardN > kBossDmgBoardMaxRows) boardN = kBossDmgBoardMaxRows;

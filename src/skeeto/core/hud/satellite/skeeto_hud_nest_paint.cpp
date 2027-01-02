@@ -444,6 +444,6 @@ void WitchStartleOnEvent(void* ev) {
 		wcsncpy(g_witchStartleName, name[0] ? name : UiText(UiId::Text_d455cf05, L"幸存者"), 23);
 		g_witchStartleName[23] = 0;
 	}
-	if (g_optWorldWitchStartle && WorldNoticeSurvivorEnt(ent)) WorldNoticeOnWitchStartle(ent, now);
+	if (g_optWorldWitchStartle) WorldNoticeOnWitchStartle(ent, now);
 	Log("witch_harasser_set first=1 ent=%d", ent);
 }

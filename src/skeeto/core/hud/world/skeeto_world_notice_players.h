@@ -1,9 +1,5 @@
 #pragma once
 
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif
-#include <Windows.h>
-
+inline constexpr int kWorldNoticePlayerMax = 64;
 void* WorldNoticeSurvivorPawn(int ent);
 bool WorldNoticeSurvivorEnt(int ent);
