@@ -2,6 +2,7 @@
 #include "bus/helpers/skeeto_engine_commands.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "shared/skeeto_runtime.h"
+#include "shared/skeeto_bounded_step.h"
 #include "shared/ui_ids/audio.generated.h"
 #include "shared/ui_ids/common.generated.h"
 #include "clientux/system/skeeto_audio_modes.h"
@@ -20,8 +21,7 @@
 static void MenuAdjustSoundVolume(int delta) {
 	int* value = SoundVolumePercentPtr(g_soundVolumeMenuSel);
 	if (!value) return;
-	*value += delta;
-	ClientUxSettingsClampVolumes();
+	*value = ClampAdd(*value, delta, 0, kSoundVolumeMax);
 	AudioMixerPushConVars();
 	SaveSettings();
 	Log("menu: classifiedSoundVolume selection=%d value=%d", g_soundVolumeMenuSel, *value);
@@ -95,8 +95,7 @@ if (digit >= 1 && digit <= kMenuItemsPerPage) {
 		const int selected = slider->settingIndex;
 		if (selected == g_soundVolumeMenuSel) {
 			int* value = SoundVolumePercentPtr(selected);
-			if (value) *value = 100;
-			ClientUxSettingsClampVolumes();
+			if (value) *value = kSoundVolumeMax;
 			AudioMixerPushConVars();
 			SaveSettings();
 		} else {

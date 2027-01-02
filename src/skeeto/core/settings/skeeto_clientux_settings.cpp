@@ -1,5 +1,6 @@
 #include "settings/skeeto_clientux_settings.h"
 
+#include "clientux/system/skeeto_sound_volume_defs.h"
 #include "settings/skeeto_settings_registry.h"
 
 #include <cstdio>
@@ -23,46 +24,12 @@ bool g_optClientBackItemHidden[(int)ClientBackItemCategory::Count]{};
 
 bool g_optClientSoundVolume = false;
 int g_optClientSoundVolStep = 1;
-int g_optClientGunfireVol = 100;
-int g_optClientWeaponHandlingVol = 100;
-int g_optClientMeleeVol = 100;
-int g_optClientChainsawVol = 100;
-int g_optClientFootstepVol = 100;
-int g_optClientSurvivorVoiceVol = 100;
-int g_optClientSpecialInfectedVol = 100;
-int g_optClientCommonInfectedVol = 100;
-int g_optClientTankVol = 100;
-int g_optClientWitchVol = 100;
-int g_optClientExplosionVol = 100;
-int g_optClientThrowableVol = 100;
-int g_optClientAmbientVol = 100;
-int g_optClientUiVol = 100;
-int g_optClientVehicleVol = 100;
-int g_optClientItemVol = 100;
-int g_optClientScriptCueVol = 100;
-
-
-void ClientUxSettingsClampVolumes() {
-	int* values[] = {
-		&g_optClientGunfireVol, &g_optClientWeaponHandlingVol,
-		&g_optClientMeleeVol, &g_optClientChainsawVol, &g_optClientFootstepVol,
-		&g_optClientSurvivorVoiceVol, &g_optClientSpecialInfectedVol,
-		&g_optClientCommonInfectedVol, &g_optClientTankVol, &g_optClientWitchVol,
-		&g_optClientExplosionVol, &g_optClientThrowableVol, &g_optClientAmbientVol,
-		&g_optClientUiVol, &g_optClientVehicleVol, &g_optClientItemVol,
-		&g_optClientScriptCueVol,
-	};
-	for (int* value : values) {
-		if (*value < 0) *value = 0;
-		if (*value > kSoundVolumeMax) *value = kSoundVolumeMax;
-	}
+static constexpr ClassifiedVolumes DefaultClassifiedVolumes() {
+	ClassifiedVolumes values{};
+	for (int& value : values) value = kSoundVolumeMax;
+	return values;
 }
-
-void ClientUxSettingsClampVolStep() {
-	if (g_optClientSoundVolStep != 1 && g_optClientSoundVolStep != 5
-		&& g_optClientSoundVolStep != 10 && g_optClientSoundVolStep != 20)
-		g_optClientSoundVolStep = 1;
-}
+ClassifiedVolumes g_classifiedVolumes = DefaultClassifiedVolumes();
 
 static void ClampWModelScaleFloat(float* value) {
 	if (!(*value == *value)) *value = 1.f;
@@ -93,23 +60,23 @@ static const SkeetoSettingsField kClientUxFields[] = {
 	SkeetoField("client_hide_back_tongue", g_optClientBackItemHidden[(int)ClientBackItemCategory::Tongue]),
 	SkeetoField("client_sound_volume", g_optClientSoundVolume),
 	SkeetoField("client_sound_volume_step", g_optClientSoundVolStep).Normalize(&ClientUxNormalizeVolStep),
-	SkeetoField("client_gunfire_volume", g_optClientGunfireVol).Clamp(0, kSoundVolumeMax),
-	SkeetoField("client_weapon_handling_volume", g_optClientWeaponHandlingVol).Clamp(0, kSoundVolumeMax),
-	SkeetoField("client_melee_volume", g_optClientMeleeVol).Clamp(0, kSoundVolumeMax),
-	SkeetoField("client_chainsaw_volume", g_optClientChainsawVol).Clamp(0, kSoundVolumeMax),
-	SkeetoField("client_footstep_volume", g_optClientFootstepVol).Clamp(0, kSoundVolumeMax),
-	SkeetoField("client_survivor_voice_volume", g_optClientSurvivorVoiceVol).Clamp(0, kSoundVolumeMax),
-	SkeetoField("client_special_infected_volume", g_optClientSpecialInfectedVol).Clamp(0, kSoundVolumeMax),
-	SkeetoField("client_common_infected_volume", g_optClientCommonInfectedVol).Clamp(0, kSoundVolumeMax),
-	SkeetoField("client_tank_volume", g_optClientTankVol).Clamp(0, kSoundVolumeMax),
-	SkeetoField("client_witch_volume", g_optClientWitchVol).Clamp(0, kSoundVolumeMax),
-	SkeetoField("client_explosion_volume", g_optClientExplosionVol).Clamp(0, kSoundVolumeMax),
-	SkeetoField("client_throwable_volume", g_optClientThrowableVol).Clamp(0, kSoundVolumeMax),
-	SkeetoField("client_ambient_volume", g_optClientAmbientVol).Clamp(0, kSoundVolumeMax),
-	SkeetoField("client_ui_volume", g_optClientUiVol).Clamp(0, kSoundVolumeMax),
-	SkeetoField("client_vehicle_volume", g_optClientVehicleVol).Clamp(0, kSoundVolumeMax),
-	SkeetoField("client_item_volume", g_optClientItemVol).Clamp(0, kSoundVolumeMax),
-	SkeetoField("client_script_cue_volume", g_optClientScriptCueVol).Clamp(0, kSoundVolumeMax),
+	SkeetoField("client_gunfire_volume", g_classifiedVolumes[SoundVolumeIndex(SoundVolumeGroup::Gunfire)]).Clamp(0, kSoundVolumeMax),
+	SkeetoField("client_weapon_handling_volume", g_classifiedVolumes[SoundVolumeIndex(SoundVolumeGroup::WeaponHandling)]).Clamp(0, kSoundVolumeMax),
+	SkeetoField("client_melee_volume", g_classifiedVolumes[SoundVolumeIndex(SoundVolumeGroup::Melee)]).Clamp(0, kSoundVolumeMax),
+	SkeetoField("client_chainsaw_volume", g_classifiedVolumes[SoundVolumeIndex(SoundVolumeGroup::Chainsaw)]).Clamp(0, kSoundVolumeMax),
+	SkeetoField("client_footstep_volume", g_classifiedVolumes[SoundVolumeIndex(SoundVolumeGroup::Footsteps)]).Clamp(0, kSoundVolumeMax),
+	SkeetoField("client_survivor_voice_volume", g_classifiedVolumes[SoundVolumeIndex(SoundVolumeGroup::SurvivorVoice)]).Clamp(0, kSoundVolumeMax),
+	SkeetoField("client_special_infected_volume", g_classifiedVolumes[SoundVolumeIndex(SoundVolumeGroup::SpecialInfected)]).Clamp(0, kSoundVolumeMax),
+	SkeetoField("client_common_infected_volume", g_classifiedVolumes[SoundVolumeIndex(SoundVolumeGroup::CommonInfected)]).Clamp(0, kSoundVolumeMax),
+	SkeetoField("client_tank_volume", g_classifiedVolumes[SoundVolumeIndex(SoundVolumeGroup::Tank)]).Clamp(0, kSoundVolumeMax),
+	SkeetoField("client_witch_volume", g_classifiedVolumes[SoundVolumeIndex(SoundVolumeGroup::Witch)]).Clamp(0, kSoundVolumeMax),
+	SkeetoField("client_explosion_volume", g_classifiedVolumes[SoundVolumeIndex(SoundVolumeGroup::Explosions)]).Clamp(0, kSoundVolumeMax),
+	SkeetoField("client_throwable_volume", g_classifiedVolumes[SoundVolumeIndex(SoundVolumeGroup::Throwables)]).Clamp(0, kSoundVolumeMax),
+	SkeetoField("client_ambient_volume", g_classifiedVolumes[SoundVolumeIndex(SoundVolumeGroup::Ambient)]).Clamp(0, kSoundVolumeMax),
+	SkeetoField("client_ui_volume", g_classifiedVolumes[SoundVolumeIndex(SoundVolumeGroup::Ui)]).Clamp(0, kSoundVolumeMax),
+	SkeetoField("client_vehicle_volume", g_classifiedVolumes[SoundVolumeIndex(SoundVolumeGroup::Vehicles)]).Clamp(0, kSoundVolumeMax),
+	SkeetoField("client_item_volume", g_classifiedVolumes[SoundVolumeIndex(SoundVolumeGroup::Items)]).Clamp(0, kSoundVolumeMax),
+	SkeetoField("client_script_cue_volume", g_classifiedVolumes[SoundVolumeIndex(SoundVolumeGroup::ScriptCue)]).Clamp(0, kSoundVolumeMax),
 };
 
 // World-model scales are floats with their own format and NaN guard.
