@@ -111,6 +111,7 @@
 #include "hud/satellite/skeeto_fire_gate_hud.h"
 #include "hud/satellite/skeeto_haz_hud.h"
 #include "hud/satellite/skeeto_hud.h"
+#include "hud/satellite/skeeto_item_hud.h"
 #include "hud/satellite/skeeto_interact_hud.h"
 #include "hud/satellite/skeeto_killstreak_hud.h"
 #include "hud/satellite/skeeto_killstreak_hud_externs.h"
@@ -309,7 +310,7 @@ static bool HudAnyCustomPaintWanted() {
 		|| g_optTankTargetHud || g_optDamageSourceHud || g_optFriendlyFireHud || g_optAdrenHud || g_optShoveHud
 		|| g_optSiAggroHud || g_optWitchRageHud || g_optWitchHpHud || g_optBossDmgBoardHud || g_optIgniteHud
 		|| (g_optFireGateHud && (g_fireGateHudReload || g_fireGateHudFire)) || g_optHazMolotov || g_optHazBileJar || g_optHazSpitter) return true;
-	if (g_optAmmoHud || g_optAmmoHudSecClip || g_optItemHud) return true;
+	if (g_optAmmoHud || g_optAmmoHudSecClip || g_itemHudSettings.enabled) return true;
 	if (g_ammoGfxStyle != 0) return true;
 	if (g_upgradeAmmoHud.Wanted()) return true;
 	if (g_optBwSelfHud) return true;
@@ -1032,7 +1033,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 			HudOverlayReloadRingPaint();
 			HudOverlayFireGatePaint();
 		}
-		if (customHudVisible && HudWantsDraw(g_optItemHud, kMenuPageItemHud)) ItemHudPaint();
+		if (customHudVisible && HudWantsDraw(g_itemHudSettings.enabled, kMenuPageItemHud)) ItemHudPaint();
 	if (g_silentSiSettings.enabled) SilentSiTick();
 	if (customHudVisible && ((g_silentSiSettings.enabled && (g_optClientSiSpawnHud || g_optClientSiProximityHud))
 		|| HudMenuPage(kMenuPageSiWarningHud)))

@@ -17,11 +17,7 @@ bool ItemHudMenuKey(int digit) {
 	if (!item) return false;
 	switch (item->action) {
 	case PosScaleHudMenuAction::Toggle:
-		g_optItemHud = !g_optItemHud;
-		if (!g_optItemHud) {
-			g_itemHudNade = g_itemHudKit = g_itemHudPills = TW_None;
-			g_itemHudSampleAt = 0;
-		}
+		ItemHudToggle();
 		break;
 	case PosScaleHudMenuAction::AdjustScale:
 		return MenuSelectChoice(digit);
@@ -32,16 +28,16 @@ bool ItemHudMenuKey(int digit) {
 		return false;
 	}
 	SaveSettings();
-	Log("menu: itemhud=%d scale=%d ox=%d oy=%d", g_optItemHud ? 1 : 0,
-		g_itemHudScale, g_itemHudOffX, g_itemHudOffY);
+	Log("menu: itemhud=%d scale=%d ox=%d oy=%d", g_itemHudSettings.enabled ? 1 : 0,
+		g_itemHudSettings.scale, g_itemHudSettings.offsetX, g_itemHudSettings.offsetY);
 	EngClientCmd("play buttons/button14");
 	return true;
 }
 
 bool ItemHudMenuAdjust(int dir) {
 	if (g_menuPage != kMenuPageItemHud) return false;
-	g_itemHudScale = ClampAdd(g_itemHudScale, dir * kHudScaleStep, kHudScaleMin, kHudScaleMax);
-	g_itemHudScale = HudClampScale(g_itemHudScale);
+	auto& scale = g_itemHudSettings.scale;
+	scale = HudClampScale(ClampAdd(scale, dir * kHudScaleStep, kHudScaleMin, kHudScaleMax));
 	SaveSettings();
 	return true;
 }

@@ -18,6 +18,7 @@
 #include "hud/satellite/skeeto_clock_hud.h"
 #include "hud/satellite/skeeto_clock_hud_externs.h"
 #include "hud/satellite/skeeto_hud.h"
+#include "hud/satellite/skeeto_item_hud.h"
 #include "hud/satellite/skeeto_killstreak_hud.h"
 #include "hud/satellite/skeeto_killstreak_hud_externs.h"
 #include "hud/satellite/skeeto_memory_hud.h"
@@ -154,10 +155,7 @@ static bool FinishSettingsLoad() {
 	g_memoryHudScale = HudClampScale(g_memoryHudScale);
 	g_siPresenceHudScale = HudClampScale(g_siPresenceHudScale);
 	g_ammoHudScale = HudClampScale(g_ammoHudScale);
-	g_itemHudScale = HudClampScale(g_itemHudScale);
-	if (g_itemHudAlign < 0) g_itemHudAlign = 0;
-	if (g_itemHudAlign > 5) g_itemHudAlign = 5;
-	ClampHudAbsCoord(g_itemHudAbs, &g_itemHudOffX, &g_itemHudOffY, -400, 600);
+	ClampItemHud();
 	g_mapHudScale = HudClampScale(g_mapHudScale);
 	g_dirHudScale = HudClampScale(g_dirHudScale);
 	HudClampFont(&g_dirHudFont);

@@ -490,6 +490,7 @@
     <!-- core/hud/ammo/ -->
     <!-- core/hud/interaction/ -->
     <!-- core/hud/satellite/ -->
+    <ClCompile Include="core\hud\satellite\skeeto_item_hud.cpp" />
     <!-- core/hud/shared/ -->
     <ClCompile Include="core\hud\shared\skeeto_hud_layout.cpp" />
     <ClCompile Include="core\hud\shared\skeeto_status_fonts.cpp" />

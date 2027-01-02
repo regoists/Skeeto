@@ -6,6 +6,7 @@
 #include "hud/satellite/skeeto_fire_gate_hud.h"
 #include "hud/world/skeeto_finale_rescue_hud.h"
 #include "hud/satellite/skeeto_hud.h"
+#include "hud/satellite/skeeto_item_hud.h"
 #include "hud/satellite/skeeto_interact_hud.h"
 #include "hud/satellite/skeeto_revive_hud.h"
 #include "settings/skeeto_settings_registry.h"
@@ -59,8 +60,7 @@ static void SatelliteHudSettingsReset() {
 	BossDmgBoardClear();
 	IgniteHudClear();
 	HazHudClearZones();
-	g_itemHudNade = g_itemHudKit = g_itemHudPills = 0;
-	g_itemHudSampleAt = 0;
+	ItemHudClearSample();
 }
 
 static const SkeetoSettingsField kSatelliteHudFields[] = {
@@ -182,12 +182,12 @@ static const SkeetoSettingsField kSatelliteHudFields[] = {
 	SkeetoField("ignite_hud_offset_y", g_igniteHudOffY),
 	SkeetoField("ignite_hud_font", g_igniteHudFont),
 	SkeetoField("ignite_hud_scale", g_igniteHudScale),
-	SkeetoField("itemhud", g_optItemHud),
-	SkeetoField("itemhud_abs", g_itemHudAbs),
-	SkeetoField("itemhud_align", g_itemHudAlign),
-	SkeetoField("itemhud_offset_x", g_itemHudOffX),
-	SkeetoField("itemhud_offset_y", g_itemHudOffY),
-	SkeetoField("itemhud_scale", g_itemHudScale),
+	SkeetoField("itemhud", g_itemHudSettings.enabled),
+	SkeetoField("itemhud_abs", g_itemHudSettings.absolute),
+	SkeetoField("itemhud_align", g_itemHudSettings.align),
+	SkeetoField("itemhud_offset_x", g_itemHudSettings.offsetX),
+	SkeetoField("itemhud_offset_y", g_itemHudSettings.offsetY),
+	SkeetoField("itemhud_scale", g_itemHudSettings.scale),
 };
 
 struct SatelliteHudSettingsReg {
