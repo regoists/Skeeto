@@ -1,7 +1,8 @@
 #pragma once
 
-#include "ui_main/skeeto_mainui_services.h"
+struct MainUiCareerReport;
 
 void MainUiFriendsStop();
+
 void MainUiPrefetchReportAvatar();
 void MainUiFillReportIdentity(MainUiCareerReport* out);
