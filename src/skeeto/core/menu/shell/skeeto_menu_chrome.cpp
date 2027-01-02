@@ -129,8 +129,8 @@ void MenuChrome::Heading(const wchar_t* label,bool brand,COLORREF ink) const {
     const int start=left+width<=end?left:MenuSx(14);
     if (start==left) Stamp(id,logo,x,cy-mark/2,mark,mark);
     if (start+width>end-Px(222))
-        Fill(start-Px(5),cy-g_menuFontTall/2-2,width+Px(10),g_menuFontTall+4,style->body,215);
-    SurfText(start,cy-g_menuFontTall/2,ink,label);
+        Fill(start-Px(5),cy-g_surfDefaultText.tall/2-2,width+Px(10),g_surfDefaultText.tall+4,style->body,215);
+    SurfText(start,cy-g_surfDefaultText.tall/2,ink,label);
 }
 
 void MenuChrome::SearchField(unsigned ticket,int y,int lineHeight,int length) const {
@@ -143,11 +143,11 @@ void MenuChrome::SearchField(unsigned ticket,int y,int lineHeight,int length) co
         const int side=std::min(Px(23),h-4);
         Stamp(id,Icon(SymbolIndex(kMenuPageSearch)),x+(lead-side)/2,top+(h-side)/2,side,side,style->body);
     }
-    skedit::Paint(ticket,x+lead,top,right-x-lead,h,g_menuFont,g_menuFontTall,text,title,
+    skedit::Paint(ticket,x+lead,top,right-x-lead,h,g_surfDefaultText.font,g_surfDefaultText.tall,text,title,
         UiText(UiId::FindPlaceholder,L"输入功能名或关键词，留空查看全部"));
 
-    const unsigned long font=smallFont?smallFont:g_menuFont;
-    const int tall=smallFont?smallPx:g_menuFontTall;
+    const unsigned long font=smallFont?smallFont:g_surfDefaultText.font;
+    const int tall=smallFont?smallPx:g_surfDefaultText.tall;
     const int cy=MenuSy(y+lineHeight+18)+Px(lineHeight)/2;
     const int pad=std::max(3,Px(6));
     int at=x;
@@ -168,7 +168,7 @@ void MenuChrome::SearchField(unsigned ticket,int y,int lineHeight,int length) co
 }
 
 void MenuChrome::Home(int y,int key,int target,const wchar_t* label,COLORREF ink,int height) const {
-    const int cy=y+g_menuFontTall/2;
+    const int cy=y+g_surfDefaultText.tall/2;
     const bool find=target==kMenuPageSearch;
     const COLORREF color=find?style->secondary:style->accent;
     const int x=MenuSx(12),top=cy-height/2,w=g_menuW-Px(24);
@@ -192,17 +192,17 @@ void MenuChrome::Home(int y,int key,int target,const wchar_t* label,COLORREF ink
 }
 
 bool MenuChrome::Row(int& x,int y,int key,const wchar_t* label,MenuRowStyle row,bool inlineValue,COLORREF swatch) const {
-    const int cy=y+g_menuFontTall/2;
+    const int cy=y+g_surfDefaultText.tall/2;
     const int end=g_menuOx+g_menuW-Px(18);
     const bool selected=row.active && (row.kind==MenuRowStyle::Adjust ||
         row.kind==MenuRowStyle::Shortcut || row.kind==MenuRowStyle::Preview);
     if (selected) {
-        const int left=MenuSx(6),w=g_menuW-Px(12),height=g_menuFontTall+2;
+        const int left=MenuSx(6),w=g_menuW-Px(12),height=g_surfDefaultText.tall+2;
         Stamp(id,focus,left,y-1,w,height,style->illustrated?white:adjust);
         if (style->animate)
             style->animate({Motion::Selection,id,left,y-1,w,height,selectionElapsed});
     }
-    const int h=std::min(Px(24),std::max(Px(17),g_menuFontTall));
+    const int h=std::min(Px(24),std::max(Px(17),g_surfDefaultText.tall));
     Key(*this,key,x,cy,h,selected?adjust:(row.kind==MenuRowStyle::Plain&&row.ink==muted)?muted:style->accent,selected);
     x+=h*7/6+Px(9);
     if (inlineValue || row.kind==MenuRowStyle::Plain || row.kind==MenuRowStyle::Preview) return false;
@@ -225,7 +225,7 @@ bool MenuChrome::Row(int& x,int y,int key,const wchar_t* label,MenuRowStyle row,
     const int bodyRight=x+SurfTextW(body)+Px(8);
     if (toggle) {
         const COLORREF accent=on?RGB(103,237,184):coral;
-        const int railH=std::min(Px(18),g_menuFontTall);
+        const int railH=std::min(Px(18),g_surfDefaultText.tall);
         const int railW=railH*32/18,d=railH*10/18;
         const int tx=end-railW-Px(9)-SurfTextW(token);
         if (tx<bodyRight) return false;
@@ -238,7 +238,7 @@ bool MenuChrome::Row(int& x,int y,int key,const wchar_t* label,MenuRowStyle row,
         const int tx=end-SurfTextW(label+cut)-(selected?0:SurfTextW(L"  <"));
         if (tx<bodyRight) return false;
         SurfText(x,y,text,body);
-        const int chip=std::min(Px(14),g_menuFontTall-2);
+        const int chip=std::min(Px(14),g_surfDefaultText.tall-2);
         if (swatch!=CLR_INVALID && tx>=bodyRight+chip*2+Px(6))
             SurfColorSwatch(bodyRight,cy-chip/2,chip*2,chip,swatch);
         SurfText(tx,y,adjust,label+cut);

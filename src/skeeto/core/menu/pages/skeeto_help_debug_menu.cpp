@@ -82,9 +82,9 @@ void SponsorMenuPaint() {
 
 	const auto nav = UiText(UiId::Text_7ddb0a2b, L"[0] 返回    [/Esc 关闭");
 	const int tw = SurfTextW(nav), tx = (cw - tw) / 2;
-	const int pad = (std::max)(3, g_menuFontTall / 3);
+	const int pad = (std::max)(3, g_surfDefaultText.tall / 3);
 	const int ty = y + h + 2 * pad;
 	SurfColor(13, 19, 30, 211);
-	SurfFill(tx - 2 * pad, ty - pad, tx + tw + 2 * pad, ty + g_menuFontTall + pad);
+	SurfFill(tx - 2 * pad, ty - pad, tx + tw + 2 * pad, ty + g_surfDefaultText.tall + pad);
 	SurfText(tx, ty, RGB(255, 241, 223), nav);
 }

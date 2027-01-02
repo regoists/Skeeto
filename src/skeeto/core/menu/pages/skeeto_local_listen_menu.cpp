@@ -674,7 +674,7 @@ void LocalDebugCvarsMenuPaint(MenuPagePaint& ui) {
 		const wchar_t* tip = g_menuSub <= 0 ? UiText(UiId::Text_b825dd88, L"→ 下一页（→键）")
 			: g_menuSub >= pageCount - 1 ? UiText(UiId::Text_465c2dbc, L"← 上一页（←键）")
 			: UiText(UiId::Text_240b755c, L"←/→ 翻页（方向键）");
-		SurfTextAt(g_menuFont, MenuSx(14),
+		SurfTextAt(g_surfDefaultText.font, MenuSx(14),
 			MenuSy(g_menuFrameDesignH - MenuFooterReserve() - MenuDesignLineH()),
 			RGB(255, 56, 56), tip);
 	}

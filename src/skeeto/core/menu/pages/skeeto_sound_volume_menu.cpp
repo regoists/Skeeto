@@ -17,8 +17,6 @@
 #include "menu/shell/skeeto_menu_layout.h"
 #include "menu/shell/skeeto_menu_pages.h"
 
-unsigned long MenuOutlineTipFont(unsigned long* slot, int* epoch);
-
 static void MenuAdjustSoundVolume(int delta) {
 	int* value = SoundVolumePercentPtr(g_soundVolumeMenuSel);
 	if (!value) return;

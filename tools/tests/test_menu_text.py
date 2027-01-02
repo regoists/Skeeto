@@ -1,0 +1,150 @@
+"""Exercise menu layout and shared Surface measurement with deterministic glyphs."""
+import _fixture_paths  # noqa: F401
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from test_support.harness import CORE, CPP17, block, check_fixture, compile_cpp, write_cpp
+
+PRELUDE = r'''
+#include "menu/shell/skeeto_menu_layout.cpp"
+#include <cassert>
+#include <cstdio>
+#include <map>
+#include <string>
+#include <string_view>
+#include <tuple>
+#include <vector>
+
+SurfDefaultText g_surfDefaultText{};
+void* g_surf = (void*)1;
+int g_uiFont = 20, g_uiOutline = 1, g_uiBgAlpha = 90, g_uiSizePct = 100;
+int g_uiAlignX = 0, g_uiAlignY = 1, g_uiMenuPosX = -1, g_uiMenuPosY = -1;
+HWND ResolveGameWindow(GameWindowLookup) { return nullptr; }
+bool MenuEnsureSurf() { return true; }
+bool SurfGetScreenSize(int*, int*) { return false; }
+int g_sktFontEpoch = 1;
+bool g_sktUiFontsHold = false;
+
+static int x, y, attempts;
+static bool fontOk = true;
+struct Draw { int x, y; std::wstring text; };
+static std::vector<Draw> stream;
+static void __fastcall Pos(void*, void*, int left, int top) { x = left; y = top; }
+static void __fastcall Print(void*, void*, const wchar_t* text, int n, int) {
+    stream.push_back({x, y, std::wstring(text, n)});
+}
+static void __fastcall SetFont(void*, void*, unsigned long) {}
+static void __fastcall Color(void*, void*, int, int, int, int) {}
+static void __fastcall Measure(void*, void*, unsigned long, const wchar_t* text, int* w, int* h) {
+    *h = 17;
+    *w = 0;
+    while (*text) *w += *text++ > 127 ? 16 : 8;
+}
+static void* VGet(void*, int index) {
+    switch (index) {
+    case kVmtSurfGetTextSize: return (void*)Measure;
+    case kVmtSurfDrawSetTextPos: return (void*)Pos;
+    case kVmtSurfDrawSetTextFont: return (void*)SetFont;
+    case kVmtSurfDrawSetTextColor: return (void*)Color;
+    case kVmtSurfDrawPrintText: return (void*)Print;
+    default: assert(false); return nullptr;
+    }
+}
+static bool IsExec(void*) { return true; }
+static bool SurfDrawingTouch() { return true; }
+void SurfFillFlush() {}
+static int SurfOwnedFontLinePx(unsigned long, int px) { return px; }
+static bool SurfReconfigureOwnedFont(unsigned long, int, int, int, const char*) { return fontOk; }
+unsigned long SurfMakeGameFontRaw(int, int, int, const char*) { ++attempts; return fontOk ? attempts : 0; }
+'''
+
+CASES = r'''
+
+static void VerifyText(int px, bool outline, int tracking) {
+    g_uiFont = px;
+    g_uiOutline = outline;
+    MenuShellInvalidateFont();
+    assert(!g_surfDefaultText.font && g_surfDefaultText.flags == -1);
+    MenuShellEnsureFont(px * 2);
+    const auto font = g_surfDefaultText.font;
+    assert(font && g_surfDefaultText.tall == px * 2);
+    SurfOwnedHudFont slot;
+    assert(font == SurfAcquireOwnedHudFont(slot, px * 2, 700, outline ? kFontFlagOutline : kFontFlagAntiAlias));
+    assert(SurfTextWFont(slot.handle, L"A中B") == 32 + tracking * 2);
+    assert(SurfTextWFont(font + 100, L"A中B") == 32);
+    stream.clear();
+    SurfTextAt(slot.handle, 13, 35, RGB(1, 2, 3), L"A中B");
+    assert(stream.size() == (tracking ? 3 : 1));
+    if (tracking) assert(stream[2].x == 13 + 24 + tracking * 2 && stream[2].y == 35);
+    SurfTextAt(font + 100, 13, 35, 0, L"A中B");
+    assert(stream.back().text == L"A中B");
+}
+
+int main() {
+    VerifyText(18, true, 0);
+    VerifyText(20, true, 1);
+    VerifyText(22, true, 2);
+    VerifyText(24, false, 0);
+    g_menuFrameDesignW = 116;
+    const wchar_t* text = L"  123456789";
+    g_menuLayoutDry = true;
+    stream.clear();
+    int end = SurfWrapDesign(8, 0, text, 9);
+    assert(end == 8 + 2 * (48 + 4) + 4 && g_menuContentBottom == end);
+    assert(g_menuContentRight == 14 + 80 && stream.empty());
+    g_menuLayoutDry = false;
+    assert(SurfWrapDesign(8, 0, text, 9) == end && stream.size() == 2);
+    assert(stream[0].text == L"  12345678" && stream[1].text == L"  9");
+    assert(stream[1].y == MenuSy(8) + 52);
+    assert(SurfWrapDesign(8, 0, nullptr) == 8 && SurfWrapDesign(8, 0, L"") == 8);
+    g_menuFrameDesignW = 4096;
+    stream.clear();
+    SurfWrapDesign(8, 0, std::wstring(251, L'a').c_str());
+    assert(stream.size() == 2 && stream[0].text.size() == 250 && stream[1].text == L"a");
+
+    unsigned long tip = 0;
+    int epoch = -1;
+    const auto first = MenuOutlineTipFont(&tip, &epoch);
+    assert(first && first == tip && epoch == 1);
+    MenuShellEnsureFont(1);
+    assert(g_surfDefaultText.tall == 12);
+    MenuShellEnsureFont(200);
+    assert(g_surfDefaultText.tall == 64);
+    fontOk = false;
+    MenuShellEnsureFont(36);
+    assert(!g_surfDefaultText.font && g_surfDefaultText.tall == 64);
+    const auto before = attempts;
+    MenuShellEnsureFont(36);
+    assert(attempts == before);
+    ++g_sktFontEpoch;
+    g_sktUiFontsHold = true;
+    MenuShellInvalidateFont();
+    MenuShellEnsureFont(36);
+    assert(!g_surfDefaultText.font && !g_surfDefaultText.tall && attempts == before);
+    assert(!MenuOutlineTipFont(&tip, &epoch) && !tip && epoch == 2);
+    g_sktUiFontsHold = false;
+    fontOk = true;
+    MenuShellEnsureFont(36);
+    assert(g_surfDefaultText.font && g_surfDefaultText.tall == 36 && attempts == before + 1);
+    const auto restored = MenuOutlineTipFont(&tip, &epoch);
+    assert(restored && restored == first && restored == tip);
+}
+'''
+
+
+def main():
+    surface = (CORE / "bus/helpers/skeeto_surf_helpers.cpp").read_text(encoding="utf-8-sig")
+    source = PRELUDE
+    for name in ("SurfAcquireOwnedHudFont", "SurfGlyphAdvance", "SurfTextAt", "SurfTextAtAlpha",
+                 "SurfText", "SurfTextWFont", "SurfTextW"):
+        source += block(surface, rf"^(?:unsigned long|int|void) {name}\(.*\) \{{") + "\n"
+    with TemporaryDirectory(prefix="skeeto-menu-text-") as temp:
+        exe = Path(temp) / "layout.exe"
+        cpp = write_cpp(exe.with_suffix(".cpp"), source + CASES)
+        compile_cpp([cpp], exe, flags=(*CPP17, "/O2", "/W3"), includes=[CORE], libs=["user32.lib"])
+        check_fixture(exe)
+    print("PASS shared font tracking, wrap layout, font reset and failed acquisitions")
+
+
+if __name__ == "__main__":
+    main()

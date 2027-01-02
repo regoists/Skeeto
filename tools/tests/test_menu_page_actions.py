@@ -213,7 +213,9 @@ with tempfile.TemporaryDirectory(prefix="skeeto-menu-rows-") as temp:
 #include <string>
 using namespace skmenuart;
 constexpr COLORREF coral = 6, white = RGB(255,255,255);
-static int g_menuFontTall = 20, g_menuOx = 0, g_menuW = 600;
+#include "bus/helpers/skeeto_surf_helpers.h"
+SurfDefaultText g_surfDefaultText{0, 20};
+static int g_menuOx = 0, g_menuW = 600;
 static int focused, switches, swatches;
 static std::wstring caption, hint;
 int MenuChoiceDigit() { return 2; }

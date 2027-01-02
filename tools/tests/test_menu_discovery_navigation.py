@@ -31,7 +31,9 @@ static std::atomic<DWORD> g_menuBracketPendingAt{0};
 DWORD g_menuCmdStamp=0,g_menuIgnoreOpenUntil=0;void* g_engine=reinterpret_cast<void*>(1);
 bool EngInGame(){return true;}bool EngConnected(){return true;}bool SkeetoFeaturesOn(){return true;}
 void Log(const char*,...){}
-int g_sktFontEpoch=1,g_menuFontFlags=0;int g_menuClientCw=1920,g_menuClientCh=1080;int g_uiFont=18;float g_menuScale=1;
+#include "bus/helpers/skeeto_surf_helpers.h"
+SurfDefaultText g_surfDefaultText{};
+int g_sktFontEpoch=1;int g_menuClientCw=1920,g_menuClientCh=1080;int g_uiFont=18;float g_menuScale=1;
 int actions=0,refresh=0,measurements=0,searchClicks=0;int g_menuDiscoveryAnchor=-1;
 std::atomic_bool g_mainUiMenuContext{false},g_mainUiInputReady{true};
 

@@ -352,8 +352,6 @@ void HudSteamAvatarMenuPaint(Line line, Rule rule, Footer footerNav, COLORREF cT
 	footerNav();
 }
 
-void MenuNoteBottom(int designY);
-unsigned long MenuOutlineTipFont(unsigned long* slot, int* epoch);
 extern DWORD g_sktUiReloadNoticeUntil;
 extern bool g_sktUiReloadRequest;
 extern bool g_sktUiVideoRequest;

@@ -177,8 +177,8 @@ const wchar_t* MenuDiscoveryHeading(const wchar_t* original) {
 	static int anchor = -1, epoch = -1, flags = -1, font = -1, width = -1; static float scale = 0; static bool english = false;
 	const bool en = g_uiEnglish.load(std::memory_order_relaxed);
 	const int budget = MenuDiscoveryWidth();
-	if (anchor != MenuDiscoveryAnchor() || epoch != g_sktFontEpoch || flags != g_menuFontFlags || font != g_uiFont || width != budget || scale != g_menuScale || english != en) {
-		anchor = MenuDiscoveryAnchor(); font = g_uiFont; epoch = g_sktFontEpoch; flags = g_menuFontFlags; width = budget; scale = g_menuScale; english = en;
+	if (anchor != MenuDiscoveryAnchor() || epoch != g_sktFontEpoch || flags != g_surfDefaultText.flags || font != g_uiFont || width != budget || scale != g_menuScale || english != en) {
+		anchor = MenuDiscoveryAnchor(); font = g_uiFont; epoch = g_sktFontEpoch; flags = g_surfDefaultText.flags; width = budget; scale = g_menuScale; english = en;
 		const wchar_t* format = entry.target.row ? UiText(UiId::FindLocatedRow, L"定位到：%s / 本页 [%d]")
 			: UiText(UiId::FindLocatedPage, L"定位到：%s / 设置页");
 		wchar_t name[768]{}, suffix[128]{};

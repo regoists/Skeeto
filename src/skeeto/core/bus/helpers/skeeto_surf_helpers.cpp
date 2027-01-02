@@ -1,16 +1,13 @@
 // Surface drawing, textures and screen access.
 #include "bus/helpers/skeeto_surf_helpers.h"
-#include "shared/skeeto_ui_text.h"
 #include "bus/helpers/skeeto_interfaces.h"
 #include "bus/helpers/skeeto_hud_mat_cache.h"
-#include "settings/skeeto_menu_shell_settings.h"
 #include "bus/skeeto_paint_boundary.h"
 #include "shared/skeeto_runtime.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "platform/skeeto_vgui_panel.h"
 #include "platform/skeeto_game_files.h"
 #include "shared/skeeto_fcvar_bits.h"
-#include "menu/shell/skeeto_menu_layout.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -20,6 +17,7 @@
 #include <tuple>
 
 void* g_surf = nullptr;
+SurfDefaultText g_surfDefaultText{};
 
 // Never wipe+recreate when full: that leaked CreateNewTextureID calls in Paint and
 // matched "teamhud on > multiplayer play a while > crash" (solo sees fewer unique mats).
@@ -48,8 +46,6 @@ constexpr int kHudMatSoftInvalidationLifeMax = 64;
 
 static void SurfHudMatQuerySize(int texId, int* tw, int* th);
 static bool SurfDrawingTouch();
-void SurfEnsureFont(int tall);
-void SurfText(int x, int y, COLORREF rgb, const wchar_t* text);
 
 bool MenuEnsureSurf() {
 	if (g_surf) return true;
@@ -591,27 +587,6 @@ void SurfLine(int x0, int y0, int x1, int y1) {
 // path (never hardcode YaHei), otherwise L4N font changes are bypassed.
 static const char kGameUiFontFace[] = "Tahoma";
 
-void SurfEnsureFont(int tall) {
-	if (tall < 12) tall = 12;
-	// Menu scale is based on a 1080p reference. 2K/4K must be allowed to grow
-	// the font together with the panel instead of stopping at the old 32px cap.
-	if (tall > 64) tall = 64;
-	const int flags = g_uiOutline ? kFontFlagOutline : kFontFlagAntiAlias;
-	static SurfOwnedHudFont menuFont;
-	g_menuFont = SurfAcquireOwnedHudFont(menuFont, tall, 700, flags);
-	if (!g_menuFont) return;
-	g_menuFontTall = tall;
-	g_menuFontFlags = flags;
-}
-
-int SurfMenuTrackPx() {
-	if (!g_uiOutline) return 0;
-	const int t = g_uiFont;
-	if (t >= 22) return 2;
-	if (t >= 20) return 1;
-	return 0;
-}
-
 int SurfGlyphAdvance(unsigned long font, wchar_t ch) {
 	using SzFn = void(__thiscall*)(void*, unsigned long, const wchar_t*, int*, int*);
 	static SzFn s_sz = nullptr;
@@ -631,7 +606,7 @@ int SurfGlyphAdvance(unsigned long font, wchar_t ch) {
 		s_sz(g_surf, font, one, &w, &h);
 		if (w > 0) return w;
 	}
-	return (g_menuFontTall > 0 ? g_menuFontTall : 16);
+	return (g_surfDefaultText.tall > 0 ? g_surfDefaultText.tall : 16);
 }
 
 void SurfTextAt(unsigned long font, int x, int y, COLORREF rgb, const wchar_t* text) {
@@ -653,7 +628,7 @@ void SurfTextAtAlpha(unsigned long font, int x, int y, COLORREF rgb, const wchar
 	if (!setFont || !setCol || !setPos || !print) return;
 	setFont(g_surf, font);
 	setCol(g_surf, GetRValue(rgb), GetGValue(rgb), GetBValue(rgb), alpha);
-	const int track = (font == g_menuFont) ? SurfMenuTrackPx() : 0;
+	const int track = (font == g_surfDefaultText.font) ? g_surfDefaultText.trackPx : 0;
 	if (track <= 0 || !text[1]) {
 		setPos(g_surf, x, y);
 		print(g_surf, text, (int)wcslen(text), 0);
@@ -670,7 +645,7 @@ void SurfTextAtAlpha(unsigned long font, int x, int y, COLORREF rgb, const wchar
 }
 
 void SurfText(int x, int y, COLORREF rgb, const wchar_t* text) {
-	SurfTextAt(g_menuFont, x, y, rgb, text);
+	SurfTextAt(g_surfDefaultText.font, x, y, rgb, text);
 }
 
 int SurfTextWFont(unsigned long font, const wchar_t* text) {
@@ -679,7 +654,7 @@ int SurfTextWFont(unsigned long font, const wchar_t* text) {
 	using Fn = void(__thiscall*)(void*, unsigned long, const wchar_t*, int*, int*);
 	static Fn s_fn = nullptr;
 	if (!s_fn) {
-		const int em = (g_menuFontTall > 0) ? g_menuFontTall : 16;
+		const int em = (g_surfDefaultText.tall > 0) ? g_surfDefaultText.tall : 16;
 		if (!g_surf) return (int)wcslen(text) * em;
 		s_fn = (Fn)VGet(g_surf, kVmtSurfGetTextSize);
 		if (!s_fn || !IsExec((void*)s_fn)) {
@@ -689,9 +664,9 @@ int SurfTextWFont(unsigned long font, const wchar_t* text) {
 	}
 	int w = 0, h = 0;
 	s_fn(g_surf, font, text, &w, &h);
-	if (font == g_menuFont) {
+	if (font == g_surfDefaultText.font) {
 		const int n = (int)wcslen(text);
-		const int tr = SurfMenuTrackPx();
+		const int tr = g_surfDefaultText.trackPx;
 		if (n > 1 && tr > 0)
 			w += tr * (n - 1);
 	}
@@ -699,7 +674,7 @@ int SurfTextWFont(unsigned long font, const wchar_t* text) {
 }
 
 int SurfTextW(const wchar_t* text) {
-	return SurfTextWFont(g_menuFont, text);
+	return SurfTextWFont(g_surfDefaultText.font, text);
 }
 
 bool SurfApplyGlyphFace(void* surf,
@@ -814,20 +789,6 @@ unsigned long SurfAcquireWorldNamesFont(int tall, int* linePx) {
 }
 
 DWORD g_sktUiReloadNoticeUntil = 0;
-
-// 多页菜单的翻页提示统一使用本字体和 RGB(255, 56, 56)，独占底部提示行。
-// 新模块同时预留测量高度；不能仅在灰色操作说明里写“左右键翻页”。
-// MenuPaintEngine 的 pageNav 可复用这一绘制约定。
-unsigned long MenuOutlineTipFont(unsigned long* slot, int* epoch) {
-	if (!slot || !epoch) return g_menuFont;
-	if (*epoch != g_sktFontEpoch) {
-		*slot = 0;
-		*epoch = g_sktFontEpoch;
-	}
-	if (!*slot)
-		*slot = SurfAcquireFixedFont<22, 800, kFontFlagAntiAlias | kFontFlagDropShadow | kFontFlagOutline>();
-	return *slot ? *slot : g_menuFont;
-}
 
 static void SurfHudMatQuerySize(int texId, int* tw, int* th);
 
@@ -1089,65 +1050,7 @@ void SurfColorSwatch(int x, int y, int w, int h, COLORREF fill) {
 	SurfColor(GetRValue(fill), GetGValue(fill), GetBValue(fill), 255);
 	SurfFill(x, y, x + w, y + h);
 }
-int SurfWrapDesign(int designY, COLORREF rgb, const wchar_t* text, int afterPad) {
-	if (!text || !text[0]) return designY;
-	if (g_uiFont >= 24 && afterPad > 4) afterPad = 4;
-	const int x0 = MenuSx(14);
-	const int rightPad = g_uiOutline ? 26 : 22;
-	int maxW = MenuSx(MenuFrameDesignW() - rightPad) - x0;
-	if (maxW < 80) maxW = 80;
-	int indentN = 0;
-	while (text[indentN] == L' ' && indentN < 8)
-		++indentN;
-	int y = MenuSy(designY);
-	const int lineH = (g_menuFontTall > 0 ? g_menuFontTall : 18) + 4;
-	const int track = SurfMenuTrackPx();
-	int spaceW = SurfGlyphAdvance(g_menuFont, L' ');
-	if (spaceW < 1) spaceW = 8;
-	const int indentW = indentN * spaceW;
-	wchar_t line[256]{};
-	int n = 0;
-	int curW = 0;
-	auto emit = [&]() {
-		if (n <= 0) return;
-		line[n] = 0;
-		if (g_menuLayoutDry)
-			MenuNoteTextDesign(14, line);
-		else
-			SurfText(x0, y, rgb, line);
-		y += lineH;
-		n = 0;
-		curW = 0;
-	};
-	auto startCont = [&]() {
-		n = 0;
-		curW = 0;
-		if (indentN <= 0) return;
-		for (int i = 0; i < indentN && i < 250; ++i)
-			line[n++] = L' ';
-		curW = indentW;
-	};
-	for (const wchar_t* p = text; *p; ++p) {
-		if (n >= 250) {
-			emit();
-			startCont();
-		}
-		const int glyph = SurfGlyphAdvance(g_menuFont, *p);
-		const int extra = (n > 0) ? track : 0;
-		if (n > indentN && curW + extra + glyph > maxW) {
-			emit();
-			startCont();
-		}
-		const int extra2 = (n > 0) ? track : 0;
-		line[n++] = *p;
-		curW += extra2 + glyph;
-	}
-	emit();
-	if (afterPad < 0) afterPad = 0;
-	const int outY = (int)((y - g_menuOy) / (g_menuScale > 0.01f ? g_menuScale : 1.f) + 0.5f) + afterPad;
-	MenuNoteBottom(outY);
-	return outY;
-}
+
 void HudMatRebuildHot() {
 	memset(g_hudMatNameHot, 0, sizeof(g_hudMatNameHot));
 	memset(g_hudMatIdHot, 0, sizeof(g_hudMatIdHot));

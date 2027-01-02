@@ -51,9 +51,9 @@ static void MenuDiscoveryPaint(Line line, Rule rule, Footer footer, Pager pager,
 		const bool en = g_uiEnglish.load(std::memory_order_relaxed);
 		const int budget = MenuDiscoveryWidth();
 		if (queryRev != g_menuDiscoveryRevision || queryWidth != budget || queryFont != g_uiFont
-			|| queryEpoch != g_sktFontEpoch || queryFlags != g_menuFontFlags || queryScale != g_menuScale || queryEnglish != en) {
+			|| queryEpoch != g_sktFontEpoch || queryFlags != g_surfDefaultText.flags || queryScale != g_menuScale || queryEnglish != en) {
 			queryRev = g_menuDiscoveryRevision; queryWidth = budget; queryFont = g_uiFont;
-			queryEpoch = g_sktFontEpoch; queryFlags = g_menuFontFlags; queryScale = g_menuScale; queryEnglish = en;
+			queryEpoch = g_sktFontEpoch; queryFlags = g_surfDefaultText.flags; queryScale = g_menuScale; queryEnglish = en;
 			swprintf_s(queryLine, UiText(UiId::FindQuery, L"关键词：%s"),
 				index.query[0] ? index.query : UiText(UiId::FindEmptyQuery, L"全部功能"));
 			MenuDiscoveryFit(queryLine, budget);
@@ -67,8 +67,8 @@ static void MenuDiscoveryPaint(Line line, Rule rule, Footer footer, Pager pager,
 		static unsigned revision = ~0u; static int page = -1, sub = -1, font = -1, epoch = -1, flags = -1, width = -1; static float scale = 0; static bool english = false;
 		const bool en = g_uiEnglish.load(std::memory_order_relaxed);
 		const int budget = MenuDiscoveryWidth();
-		if (revision != g_menuDiscoveryRevision || page != g_menuPage || sub != shownPage || font != g_uiFont || epoch != g_sktFontEpoch || flags != g_menuFontFlags || width != budget || scale != g_menuScale || english != en) {
-			revision = g_menuDiscoveryRevision; page = g_menuPage; sub = shownPage; font = g_uiFont; epoch = g_sktFontEpoch; flags = g_menuFontFlags; width = budget; scale = g_menuScale; english = en;
+		if (revision != g_menuDiscoveryRevision || page != g_menuPage || sub != shownPage || font != g_uiFont || epoch != g_sktFontEpoch || flags != g_surfDefaultText.flags || width != budget || scale != g_menuScale || english != en) {
+			revision = g_menuDiscoveryRevision; page = g_menuPage; sub = shownPage; font = g_uiFont; epoch = g_sktFontEpoch; flags = g_surfDefaultText.flags; width = budget; scale = g_menuScale; english = en;
 			for (int row = 0; row < kMenuDiscoveryPerPage; ++row) {
 				const int at = shownPage * MenuDiscoveryRows(kMenuPageSearch) + row;
 				cache[row][0][0] = 0;

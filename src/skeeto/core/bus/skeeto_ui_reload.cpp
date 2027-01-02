@@ -247,12 +247,12 @@ void SktUiReloadNoticePaint() {
 	if (!g_surf || !MenuEnsureSurf()) return;
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh) || sw < 80) return;
-	if (!g_menuFont)
-		SurfEnsureFont(g_uiFont > 0 ? g_uiFont : 18);
-	if (!g_menuFont) return;
+	if (!g_surfDefaultText.font)
+		MenuShellEnsureFont(g_uiFont > 0 ? g_uiFont : 18);
+	if (!g_surfDefaultText.font) return;
 	const wchar_t* text = UiText(UiId::SktUiReloadDone, L"SKT UI 已重载");
-	const int tw = SurfTextWFont(g_menuFont, text);
-	const int th = g_menuFontTall > 0 ? g_menuFontTall : 18;
+	const int tw = SurfTextWFont(g_surfDefaultText.font, text);
+	const int th = g_surfDefaultText.tall > 0 ? g_surfDefaultText.tall : 18;
 	const int pad = 12;
 	const int w = tw + pad * 2;
 	const int h = th + 14;
@@ -263,7 +263,7 @@ void SktUiReloadNoticePaint() {
 	SurfFill(x, y, x + w, y + h);
 	SurfColor(90, 220, 130, 240);
 	SurfFill(x, y, x + w, y + 3);
-	SurfTextAt(g_menuFont, x + pad, y + 6, RGB(190, 255, 200), text);
+	SurfTextAt(g_surfDefaultText.font, x + pad, y + 6, RGB(190, 255, 200), text);
 }
 
 void SktUiWatchScreen() {
