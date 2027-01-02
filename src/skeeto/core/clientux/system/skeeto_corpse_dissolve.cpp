@@ -18,14 +18,16 @@
 #include <cstdio>
 #include <cstring>
 #include <cstdint>
+#include <optional>
 
 // Periodic cl_destroy_ragdolls. Standalone OK; also compatible with dissolve (unlike no-corpse
 // cvar zeroing, does not fight particle parenting).
 bool g_optClientDissolveRagClean = false;
-static DWORD g_dissRagCleanNextAt = 0;
+// A deadline of zero is valid at the GetTickCount wrap.
+static std::optional<DWORD> g_dissRagCleanNextAt;
 
 void ClientUxResetDissolveRagCleanTimer() {
-	g_dissRagCleanNextAt = 0;
+	g_dissRagCleanNextAt.reset();
 }
 
 void ClientUxToggleDissolveRagClean() {
@@ -203,14 +205,14 @@ void ClientUxDissolveRagCleanPump() {
 		return;
 	}
 	const DWORD now = GetTickCount();
-	if (!g_dissRagCleanNextAt) g_dissRagCleanNextAt = now;
-	const LONG dueMs = (LONG)(now - g_dissRagCleanNextAt);
+	if (!g_dissRagCleanNextAt) g_dissRagCleanNextAt.emplace(now);
+	const LONG dueMs = (LONG)(now - *g_dissRagCleanNextAt);
 	if (dueMs < 0) return;
 	// Allow one initial target selection window, even in a continuous death queue.
 	// Only a client ragdoll parent would lose its effect to cl_destroy_ragdolls.
 	if (g_dissPendingN && (DWORD)dueMs < kDissWitchDeferMs) return;
 	if (DissEffectsHoldRagdoll()) return;
-	g_dissRagCleanNextAt = now + kDissRagCleanIntervalMs;
+	g_dissRagCleanNextAt.emplace(now + kDissRagCleanIntervalMs);
 	ClientUxFireDestroyRagdolls();
 	static int s_fireLog = 12;
 	if (s_fireLog > 0) {

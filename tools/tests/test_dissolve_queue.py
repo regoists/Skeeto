@@ -262,6 +262,48 @@ static void crowdedQueue() {
     CHECK(!deleted && !DissEffectsActiveCount() && !DissTargetBusy(&b));
 }
 
+static void ragCleanAtZero() {
+    // A 200 ms interval ending exactly on the DWORD wrap still has a deadline.
+    beginCase(0u - kDissRagCleanIntervalMs);
+    g_optClientDissolveRagClean = true;
+    ClientUxDissolveRagCleanPump();
+    CHECK(cleanups == 1);
+    ++nowMs;
+    ClientUxDissolveRagCleanPump();
+    CHECK(cleanups == 1);
+    nowMs = 0xffffffffu;
+    ClientUxDissolveRagCleanPump();
+    CHECK(cleanups == 1);
+    nowMs = 0;
+    ClientUxDissolveRagCleanPump();
+    CHECK(cleanups == 2);
+
+    g_engine = nullptr;
+    ClientUxDissolveRagCleanPump();
+    CHECK(cleanups == 2);
+    g_engine = slots;
+    ClientUxDissolveRagCleanPump();
+    CHECK(cleanups == 3);
+}
+
+static void ragCleanDeferAtZero() {
+    // A first frame at tick zero must not restart the target-selection grace period.
+    beginCase(0);
+    g_optClientDissolveRagClean = true;
+    Target witch{{3, 4, 5}, "Witch"};
+    slots[89] = &witch;
+    DissEnqueue(3, 89);
+    ClientUxDissolveRagCleanPump();
+    CHECK(!cleanups);
+    nowMs = kDissWitchDeferMs - 1;
+    ClientUxDissolveRagCleanPump();
+    CHECK(!cleanups);
+    ++nowMs;
+    ClientUxDissolveRagCleanPump();
+    CHECK(cleanups == 1);
+    ClientUxDissolveDrop();
+}
+
 int main() {
     g_optClientCorpseDissolve = true;
     g_optClientCorpseDissolveCi = true;
@@ -279,6 +321,8 @@ int main() {
     playerLives();
     delayedSecondEvent();
     crowdedQueue();
+    ragCleanAtZero();
+    ragCleanDeferAtZero();
     nowMs = 0xfffffc00u;
     CHECK(!DissGlowModel() && lookups == 4);
     nowMs += 1999u;
