@@ -54,16 +54,16 @@ int main() {
         const bool marker = (mask & 1) != 0, mate = (mask & 2) != 0;
         Load(marker, mate);
         WorldNoticeOnDefibSuccess(&remote);
-        assert(!alerts && !WorldRescueSnapshot(tick).until);
+        assert(!alerts && !WorldRescueSnapshot(tick).time.duration);
         WorldNoticeOnControlStarted(&pin, kWorldPinPounce);
         WorldNoticeOnPinKill(&killed);
         auto badge = WorldRescueSnapshot(tick);
-        assert(bool(badge.until) == marker && alerts == int(mate));
-        if (marker) assert(badge.ent == 2 && badge.born == tick && badge.until == tick + 2000);
+        assert(bool(badge.time.duration) == marker && alerts == int(mate));
+        if (marker) assert(badge.ent == 2 && badge.time.born == tick && badge.time.duration == 2000);
         WorldNoticeOnReviveSuccess(&revive);
         WorldNoticeOnDefibSuccess(&revive);
         assert(alerts == 3 * int(mate));
-        assert(!WorldRescueSnapshot(tick + 2000).until);
+        assert(!WorldRescueSnapshot(tick + 2000).time.duration);
         WorldNoticeRescuePump();
         if (!mask) assert(!queries);
     }
@@ -74,16 +74,16 @@ int main() {
         if (markerFirst) WorldRescueToggle();
         else SetMate(false);
         WorldNoticeOnPinKill(&killed);
-        assert(bool(WorldRescueSnapshot(tick).until) == !markerFirst);
+        assert(bool(WorldRescueSnapshot(tick).time.duration) == !markerFirst);
         assert(alerts == int(markerFirst));
         WorldNoticeOnControlStarted(&pin, kWorldPinPounce);
         if (markerFirst) SetMate(false);
         else WorldRescueToggle();
-        assert(!WorldRescueSnapshot(tick).until);
+        assert(!WorldRescueSnapshot(tick).time.duration);
         WorldRescueToggle();
         SetMate(true);
         WorldNoticeOnPinKill(&killed);
-        assert(!WorldRescueSnapshot(tick).until && alerts == int(markerFirst));
+        assert(!WorldRescueSnapshot(tick).time.duration && alerts == int(markerFirst));
     }
 
     Load(true, true);
@@ -91,6 +91,15 @@ int main() {
     WorldNoticeOnControlStarted(&pin, kWorldPinPounce);
     WorldRescueReset();
     WorldNoticeOnPinKill(&killed);
-    assert(!WorldRescueSnapshot(tick).until && alerts == 1);
-    std::puts("PASS rescue consumers, both shutdown orders, expiry, pin lifetime and map reset");
+    assert(!WorldRescueSnapshot(tick).time.duration && alerts == 1);
+    for (DWORD start : {0u, 0u - 2000u, 0xfffffff0u}) {
+        Load(true, false);
+        tick = start;
+        WorldNoticeOnReviveSuccess(&revive);
+        auto badge = WorldRescueSnapshot(tick);
+        assert(badge.ent == 2 && badge.time.born == tick && !alerts);
+        assert(WorldRescueSnapshot(tick + 1999).ent == 2);
+        assert(!WorldRescueSnapshot(tick + 2000).ent);
+    }
+    std::puts("PASS rescue consumers, shutdown orders, wrap-safe expiry, pin lifetime and map reset");
 }

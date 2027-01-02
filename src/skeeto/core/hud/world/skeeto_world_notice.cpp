@@ -1,5 +1,7 @@
 #include "bus/helpers/skeeto_event_player.h"
 #include "hud/world/skeeto_world_notice.h"
+#include "hud/world/skeeto_world_notice_state.h"
+#include "hud/world/skeeto_world_notice_players.h"
 #include "hud/world/skeeto_rescue_notice.h"
 #include "clientux/combat/skeeto_attack_attribution.h"
 #include "hud/shared/skeeto_world_hud_scale.h"
@@ -53,8 +55,7 @@ bool g_optWorldRockSkeet = false;
 
 struct WorldInfectedNoticeState {
 	float world[3]{};
-	DWORD born = 0;
-	DWORD until = 0;
+	WorldNoticeTime time;
 };
 struct WorldBileNoticeState {
 	int ent = 0;
@@ -100,24 +101,26 @@ void WorldNoticeClearBlackWhite() {
 	for (auto& badge : g_worldBlackWhiteBadges) badge = {};
 }
 
-static WorldInfectedNoticeState g_worldRockSkeet{};
-static bool g_worldRockSkeetAnchored = false;
+struct WorldRockSkeetNotice {
+	float world[3]{};
+	WorldNoticeTime time;
+	bool anchored = false;
+};
+static WorldRockSkeetNotice g_worldRockSkeet{};
 
 void WorldNoticeSetRockSkeet(const float* world) {
-	const DWORD now = SkeetoAnimationMs();
-	g_worldRockSkeet.until = now + 2000u;
-	g_worldRockSkeetAnchored = world != nullptr;
+	g_worldRockSkeet.time = {SkeetoAnimationMs(), 2000u};
+	g_worldRockSkeet.anchored = world != nullptr;
 	if (world) memcpy(g_worldRockSkeet.world, world, sizeof(g_worldRockSkeet.world));
 }
 
 void WorldNoticeClearRockSkeet() {
 	TankRockSkeetClear();
 	g_worldRockSkeet = {};
-	g_worldRockSkeetAnchored = false;
 }
 
 static bool WorldNoticeRockSkeetActive(DWORD now) {
-	return g_optWorldRockSkeet && g_worldRockSkeet.until && LONG(g_worldRockSkeet.until - now) > 0;
+	return g_optWorldRockSkeet && WorldNoticeRefresh(g_worldRockSkeet, now);
 }
 
 static WorldNoticeState g_worldFfNotice{};
@@ -130,9 +133,13 @@ static WorldInfectedNoticeState g_worldMeleeSkeetNotice{};
 static WorldInfectedNoticeState g_worldLevelNotice{};
 static WorldInfectedNoticeState g_worldSkeetNotice{};
 static WorldInfectedNoticeState g_worldTongueCutNotice{};
-static WorldInfectedNoticeState g_worldCrownNotice{};
 static WorldInfectedNoticeState g_worldTankSlayerNotice{};
-static int g_worldCrownKind = 0; // 1 melee crown, 2 crown, 3 perfect crown
+struct WorldCrownNotice {
+	float world[3]{};
+	WorldNoticeTime time;
+	int kind = 0; // 1 melee crown, 2 crown, 3 perfect crown
+};
+static WorldCrownNotice g_worldCrownNotice{};
 static WorldBileNoticeState g_worldBileNotices[kTeamHudMax]{};
 static bool g_worldBileAnyActive = false;
 static WorldNoticeState g_worldWitchStartleNotice[kTeamHudMax]{};
@@ -164,18 +171,12 @@ void WorldNoticeToggleFriendlyFire() { ToggleMarker(g_optWorldFriendlyFire, g_wo
 
 void WorldNoticeToggleMeleeCrown() {
 	g_optWorldMeleeCrown = !g_optWorldMeleeCrown;
-	if (!g_optWorldMeleeCrown && g_worldCrownKind == 1) {
-		g_worldCrownNotice = {};
-		g_worldCrownKind = 0;
-	}
+	if (!g_optWorldMeleeCrown && g_worldCrownNotice.kind == 1) g_worldCrownNotice = {};
 }
 
 void WorldNoticeToggleCrown() {
 	g_optWorldCrown = !g_optWorldCrown;
-	if (!g_optWorldCrown && g_worldCrownKind != 1) {
-		g_worldCrownNotice = {};
-		g_worldCrownKind = 0;
-	}
+	if (!g_optWorldCrown && g_worldCrownNotice.kind != 1) g_worldCrownNotice = {};
 }
 
 void WorldNoticeToggleBileMark() {
@@ -191,12 +192,14 @@ void WorldNoticeToggleRockSkeet() {
 	if (!g_optWorldRockSkeet) WorldNoticeClearRockSkeet();
 }
 
+static void ClearWitchStartleMarkers() {
+	for (auto& marker : g_worldWitchStartleNotice) marker = {};
+	g_worldWitchStartleAny = false;
+}
+
 void WorldNoticeToggleWitchStartle() {
 	g_optWorldWitchStartle = !g_optWorldWitchStartle;
-	if (!g_optWorldWitchStartle) {
-		memset(g_worldWitchStartleNotice, 0, sizeof(g_worldWitchStartleNotice));
-		g_worldWitchStartleAny = false;
-	}
+	if (!g_optWorldWitchStartle) ClearWitchStartleMarkers();
 }
 
 void WorldNoticeClear() {
@@ -211,13 +214,11 @@ void WorldNoticeClear() {
 	g_worldTongueCutNotice = {};
 	g_worldCrownNotice = {};
 	g_worldTankSlayerNotice = {};
-	g_worldCrownKind = 0;
 	g_worldWitchTrophyFallback = 0;
 	g_worldTankTrophyFallback = 0;
 	memset(g_worldBileNotices, 0, sizeof(g_worldBileNotices));
 	g_worldBileAnyActive = false;
-	memset(g_worldWitchStartleNotice, 0, sizeof(g_worldWitchStartleNotice));
-	g_worldWitchStartleAny = false;
+	ClearWitchStartleMarkers();
 	WorldRescueReset();
 }
 
@@ -264,9 +265,7 @@ static bool WorldNoticeSnapshotInfected(WorldInfectedNoticeState* out, int ent, 
 	out->world[0] = x;
 	out->world[1] = y;
 	out->world[2] = z + LocalPlayHeadLift(zc) + 12.f;
-	const DWORD now = SkeetoAnimationMs();
-	out->born = now;
-	out->until = now + 2000u;
+	out->time = {SkeetoAnimationMs(), 2000u};
 	return true;
 }
 
@@ -295,22 +294,18 @@ void WorldNoticeOnCrown(bool melee, bool perfect, float x, float y, float z) {
 	g_worldCrownNotice.world[1] = y;
 	// The caller has already lifted the Witch position by 40 units.
 	g_worldCrownNotice.world[2] = z + 12.f;
-	const DWORD now = SkeetoAnimationMs();
-	g_worldCrownNotice.born = now;
-	g_worldCrownNotice.until = now + 2200u;
-	g_worldCrownKind = melee ? 1 : (perfect ? 3 : 2);
+	g_worldCrownNotice.time = {SkeetoAnimationMs(), 2200u};
+	g_worldCrownNotice.kind = melee ? 1 : (perfect ? 3 : 2);
 }
 
 void WorldNoticeOnWitchStartle(int ent, DWORD now) {
 	int slot = -1;
 	for (int i = 0; i < kTeamHudMax; ++i) {
 		if (g_worldWitchStartleNotice[i].ent == ent) { slot = i; break; }
-		if (slot < 0 && !g_worldWitchStartleNotice[i].until) slot = i;
+		if (slot < 0 && !g_worldWitchStartleNotice[i].time.Live(now)) slot = i;
 	}
 	if (slot < 0) slot = 0;
-	g_worldWitchStartleNotice[slot].ent = ent;
-	g_worldWitchStartleNotice[slot].born = now;
-	g_worldWitchStartleNotice[slot].until = now + 5000u;
+	g_worldWitchStartleNotice[slot] = {ent, {now, 5000u}};
 	g_worldWitchStartleAny = true;
 }
 
@@ -345,7 +340,7 @@ void WorldNoticeOnTankSlayer(void* ev) {
 		// SnapshotInfected already applies Tank's head-height anchor. Lower this
 		// large badge to the upper torso instead of placing it above the model.
 		g_worldTankSlayerNotice.world[2] -= 18.f;
-		g_worldTankSlayerNotice.until = g_worldTankSlayerNotice.born + 2600u;
+		g_worldTankSlayerNotice.time.duration = 2600u;
 	}
 }
 
@@ -824,6 +819,12 @@ void WorldNoticeDrawBlackWhite(int cx, int cy, int alpha, int scalePct, WorldNot
 	stroke(pulse, 255, 66, 56);
 }
 
+// Paint has already expired every marker at this same animation tick.
+static int WorldNoticeFade(WorldNoticeTime time, DWORD now, DWORD fadeMs = 350u, int minimum = 80) {
+	const DWORD left = time.duration - (now - time.born);
+	return left < fadeMs ? minimum + static_cast<int>((245 - minimum) * left / fadeMs) : 245;
+}
+
 static void WorldNoticePaintBlackWhite(DWORD now, int sw, int sh) {
 	for (int i = 0; i < kTeamHudMax; ++i) {
 		const TeamHudSlot& s = g_teamHudSlots[i];
@@ -842,15 +843,15 @@ static void WorldNoticePaintBlackWhite(DWORD now, int sw, int sh) {
 }
 
 bool WorldNoticeWanted(DWORD now) {
-	return (g_optWorldWitchKill && g_worldWitchNotice.until > now)
-		|| (g_optWorldTankKill && g_worldTankNotice.until > now)
-		|| WorldRescueSnapshot(now).until
-		|| (g_optWorldMeleeSkeet && g_worldMeleeSkeetNotice.until > now)
-		|| (g_optWorldLevel && g_worldLevelNotice.until > now)
-		|| (g_optWorldSkeet && g_worldSkeetNotice.until > now)
-		|| (g_optWorldTongueCut && g_worldTongueCutNotice.until > now)
-		|| ((g_optWorldMeleeCrown || g_optWorldCrown) && g_worldCrownNotice.until > now)
-		|| (g_optWorldTankSlayer && g_worldTankSlayerNotice.until > now)
+	return (g_optWorldWitchKill && WorldNoticeRefresh(g_worldWitchNotice, now))
+		|| (g_optWorldTankKill && WorldNoticeRefresh(g_worldTankNotice, now))
+		|| WorldRescueSnapshot(now).time.duration
+		|| (g_optWorldMeleeSkeet && WorldNoticeRefresh(g_worldMeleeSkeetNotice, now))
+		|| (g_optWorldLevel && WorldNoticeRefresh(g_worldLevelNotice, now))
+		|| (g_optWorldSkeet && WorldNoticeRefresh(g_worldSkeetNotice, now))
+		|| (g_optWorldTongueCut && WorldNoticeRefresh(g_worldTongueCutNotice, now))
+		|| ((g_optWorldMeleeCrown || g_optWorldCrown) && WorldNoticeRefresh(g_worldCrownNotice, now))
+		|| (g_optWorldTankSlayer && WorldNoticeRefresh(g_worldTankSlayerNotice, now))
 		|| WorldNoticeRockSkeetActive(now)
 		|| g_optWorldActionProgress || (g_optWorldBileMark && g_worldBileAnyActive)
 		|| g_optWorldBlackWhite
@@ -866,45 +867,40 @@ void WorldNoticePaint(bool suiteProgress) {
 		&& !g_optWorldBlackWhite
 		&& !g_optWorldTankSlayer && !g_optWorldWitchStartle && !g_optWorldRockSkeet) || !SkeetoFeaturesOn()) return;
 	if (!g_engine || !EngInGame() || EngDrawingLoading() || g_hudPostMissionQuiet) return;
-	const DWORD now = SkeetoAnimationMs();
 	// Trophy options keep BossDmg baseline/settle alive even when the board HUD is off.
 	if (g_optWorldTankKill || g_optWorldWitchKill)
 		BossDmgBoardPump(GetTickCount());
 	WorldNoticeRescuePump();
-	if (g_worldFfNotice.until && now >= g_worldFfNotice.until) g_worldFfNotice = {};
-	if (g_worldWitchNotice.until && now >= g_worldWitchNotice.until) g_worldWitchNotice = {};
-	if (g_worldTankNotice.until && now >= g_worldTankNotice.until) g_worldTankNotice = {};
+
+	// Both pumps can publish a new marker. Sample after them so a first frame
+	// never sees its own start time as a negative elapsed interval.
+	const DWORD now = SkeetoAnimationMs();
 	WorldNoticeState rescue = WorldRescueSnapshot(now);
-	if (g_worldMeleeSkeetNotice.until && now >= g_worldMeleeSkeetNotice.until) g_worldMeleeSkeetNotice = {};
-	if (g_worldLevelNotice.until && now >= g_worldLevelNotice.until) g_worldLevelNotice = {};
-	if (g_worldSkeetNotice.until && now >= g_worldSkeetNotice.until) g_worldSkeetNotice = {};
-	if (g_worldTongueCutNotice.until && now >= g_worldTongueCutNotice.until) g_worldTongueCutNotice = {};
-	if (g_worldCrownNotice.until && now >= g_worldCrownNotice.until) { g_worldCrownNotice = {}; g_worldCrownKind = 0; }
-	if (g_worldTankSlayerNotice.until && now >= g_worldTankSlayerNotice.until) g_worldTankSlayerNotice = {};
-	if (g_optWorldWitchStartle) {
-		bool anyStartle = false;
-		for (int i = 0; i < kTeamHudMax; ++i) {
-			if (g_worldWitchStartleNotice[i].until && now >= g_worldWitchStartleNotice[i].until)
-				g_worldWitchStartleNotice[i] = {};
-			if (g_worldWitchStartleNotice[i].until) anyStartle = true;
-		}
-		g_worldWitchStartleAny = anyStartle;
-	} else if (g_worldWitchStartleAny) {
-		memset(g_worldWitchStartleNotice, 0, sizeof(g_worldWitchStartleNotice));
-		g_worldWitchStartleAny = false;
-	}
+	WorldNoticeState* notices[] = { &g_worldFfNotice, &g_worldWitchNotice, &g_worldTankNotice, &rescue };
+	WorldInfectedNoticeState* infected[] = { &g_worldMeleeSkeetNotice, &g_worldLevelNotice,
+		&g_worldSkeetNotice, &g_worldTongueCutNotice };
+	// The rescue owner already expired its snapshot at this tick.
+	bool any = rescue.time.duration != 0;
+	for (int i = 0; i < _countof(notices) - 1; ++i)
+		if (WorldNoticeRefresh(*notices[i], now)) any = true;
+	for (auto* marker : infected)
+		if (WorldNoticeRefresh(*marker, now)) any = true;
+	const bool crown = WorldNoticeRefresh(g_worldCrownNotice, now);
+	const bool slayer = WorldNoticeRefresh(g_worldTankSlayerNotice, now);
 	const bool rockSkeet = WorldNoticeRockSkeetActive(now);
-	if (!g_worldFfNotice.until && !g_worldWitchNotice.until && !g_worldTankNotice.until
-		&& !rescue.until && !g_worldMeleeSkeetNotice.until && !g_worldLevelNotice.until
-		&& !g_worldSkeetNotice.until && !g_worldTongueCutNotice.until && !g_worldCrownNotice.until
-		&& !g_worldTankSlayerNotice.until && !actions && !g_optWorldBileMark
-		&& !g_optWorldBlackWhite
-		&& !g_worldWitchStartleAny && !rockSkeet) return;
+	if (g_worldWitchStartleAny && !g_optWorldWitchStartle) ClearWitchStartleMarkers();
+	if (g_worldWitchStartleAny) {
+		g_worldWitchStartleAny = false;
+		for (auto& marker : g_worldWitchStartleNotice)
+			if (WorldNoticeRefresh(marker, now)) g_worldWitchStartleAny = true;
+	}
+	if (!any && !crown && !slayer && !rockSkeet && !actions && !g_optWorldBileMark
+		&& !g_optWorldBlackWhite && !g_worldWitchStartleAny) return;
 	if (!MenuEnsureSurf()) return;
 	if (!g_worldNoticeFont)
 		g_worldNoticeFont = SurfAcquireFixedFont<14, 700, kFontFlagAntiAlias | kFontFlagDropShadow>();
-	const bool closeKillActive = g_worldMeleeSkeetNotice.until || g_worldLevelNotice.until
-		|| g_worldCrownNotice.until || rockSkeet;
+	const bool closeKillActive = g_worldMeleeSkeetNotice.time.duration || g_worldLevelNotice.time.duration
+		|| crown || rockSkeet;
 	if (closeKillActive) {
 		const int want = HudScalePx(16, 140);
 		if (!g_worldKillFont || g_worldKillFontTall != want) {
@@ -916,10 +912,9 @@ void WorldNoticePaint(bool suiteProgress) {
 	}
 	int sw = 0, sh = 0;
 	if (!g_worldNoticeFont || !SurfGetScreenSize(&sw, &sh)) return;
-	WorldNoticeState* notices[4] = { &g_worldFfNotice, &g_worldWitchNotice, &g_worldTankNotice, &rescue };
-	for (int kind = 0; kind < 4; ++kind) {
+	for (int kind = 0; kind < _countof(notices); ++kind) {
 		WorldNoticeState& n = *notices[kind];
-		if (!n.until || now >= n.until) { n = {}; continue; }
+		if (!n.time.duration) continue;
 		if ((kind == 0 && !g_optWorldFriendlyFire) || (kind == 1 && !g_optWorldWitchKill)
 			|| (kind == 2 && !g_optWorldTankKill) || (kind == 3 && !g_optWorldRescue)) {
 			n = {};
@@ -928,23 +923,18 @@ void WorldNoticePaint(bool suiteProgress) {
 		WorldHudScale scale;
 		float sx = 0.f, sy = 0.f;
 		if (!WorldNoticeHeadScreen(n.ent, &sx, &sy, sw, sh, scale)) continue;
-		const DWORD life = n.until - n.born;
-		const DWORD left = n.until - now;
-		int alpha = 245;
-		if (life && left < 350u) alpha = 80 + (int)(165u * left / 350u);
+		const int alpha = WorldNoticeFade(n.time, now);
 		const int cx = (int)(sx + 0.5f);
 		const int cy = (int)(sy + 0.5f) - scale.Px(kind == 0 ? 72 : (kind == 3 ? 82 : 104));
 		if (kind == 0) WorldNoticeDrawFriendlyFire(cx, cy, alpha, scale.Badge());
 		else if (kind == 3) WorldNoticeDrawRescue(cx, cy, alpha, scale.Badge());
 		else WorldNoticeDrawTrophy(cx, cy, alpha, kind == 1 ? L"WITCH" : L"TANK", scale.Badge());
 	}
-	WorldInfectedNoticeState* infected[4] = { &g_worldMeleeSkeetNotice, &g_worldLevelNotice,
-		&g_worldSkeetNotice, &g_worldTongueCutNotice };
 	const bool enabled[4] = { g_optWorldMeleeSkeet, g_optWorldLevel, g_optWorldSkeet, g_optWorldTongueCut };
-	for (int kind = 0; kind < 4; ++kind) {
+	for (int kind = 0; kind < _countof(infected); ++kind) {
 		WorldInfectedNoticeState& n = *infected[kind];
 		if (!enabled[kind]) { n = {}; continue; }
-		if (!n.until || now >= n.until) continue;
+		if (!n.time.duration) continue;
 		WorldHudScale scale;
 		float sx = 0.f, sy = 0.f;
 		const bool closeKill = kind == 0 || kind == 1;
@@ -957,8 +947,7 @@ void WorldNoticePaint(bool suiteProgress) {
 			sy += (float)scale.Px(WorldNoticeKillPx(52));
 		else if (kind == 1)
 			sy += (float)scale.Px(WorldNoticeKillPx(46));
-		const DWORD left = n.until - now;
-		int alpha = left < 350u ? 80 + (int)(165u * left / 350u) : 245;
+		const int alpha = WorldNoticeFade(n.time, now);
 		const int cx = (int)(sx + 0.5f);
 		const int cy = (int)(sy + 0.5f);
 		if (kind == 0) WorldNoticeDrawMeleeSkeet(cx, cy, alpha, scale.Badge());
@@ -966,36 +955,33 @@ void WorldNoticePaint(bool suiteProgress) {
 		else if (kind == 2) WorldNoticeDrawSkeet(cx, cy, alpha, scale.Badge());
 		else WorldNoticeDrawTongueCut(cx, cy, alpha, scale.Badge());
 	}
-	if (g_worldCrownNotice.until && now < g_worldCrownNotice.until) {
-		const bool enabled = (g_worldCrownKind == 1) ? g_optWorldMeleeCrown : g_optWorldCrown;
-		if (!enabled) { g_worldCrownNotice = {}; g_worldCrownKind = 0; }
+	if (crown) {
+		const bool enabled = (g_worldCrownNotice.kind == 1) ? g_optWorldMeleeCrown : g_optWorldCrown;
+		if (!enabled) g_worldCrownNotice = {};
 		else {
 			WorldHudScale scale;
 			float sx = 0.f, sy = 0.f;
 			if (WorldNoticeProjectCloseKill(g_worldCrownNotice.world, &sx, &sy, sw, sh, scale)) {
-				const DWORD left = g_worldCrownNotice.until - now;
-				const int alpha = left < 350u ? 80 + (int)(165u * left / 350u) : 245;
-				WorldNoticeDrawCrown((int)(sx + 0.5f), (int)(sy + 0.5f), alpha, g_worldCrownKind, scale.Badge());
+				const int alpha = WorldNoticeFade(g_worldCrownNotice.time, now);
+				WorldNoticeDrawCrown((int)(sx + 0.5f), (int)(sy + 0.5f), alpha, g_worldCrownNotice.kind, scale.Badge());
 			}
 		}
 	}
 	if (rockSkeet) {
 		WorldHudScale scale;
 		float sx = 0.f, sy = 0.f;
-		if (!g_worldRockSkeetAnchored || !WorldHudProject(g_worldRockSkeet.world, &sx, &sy, sw, sh, scale)) {
+		if (!g_worldRockSkeet.anchored || !WorldHudProject(g_worldRockSkeet.world, &sx, &sy, sw, sh, scale)) {
 			sx = sw * .5f;
 			sy = sh * .5f + WorldNoticeKillPx(76);
 		}
-		const DWORD left = g_worldRockSkeet.until - now;
-		const int alpha = left < 350u ? 80 + int(165u * left / 350u) : 245;
+		const int alpha = WorldNoticeFade(g_worldRockSkeet.time, now);
 		WorldNoticeDrawRockSkeet(int(sx + .5f), int(sy + .5f), alpha, scale.Badge());
 	}
-	if (g_optWorldTankSlayer && g_worldTankSlayerNotice.until && now < g_worldTankSlayerNotice.until) {
+	if (g_optWorldTankSlayer && slayer) {
 		WorldHudScale scale;
 		float sx = 0.f, sy = 0.f;
 		if (WorldHudProject(g_worldTankSlayerNotice.world, &sx, &sy, sw, sh, scale)) {
-			const DWORD left = g_worldTankSlayerNotice.until - now;
-			const int alpha = left < 400u ? 70 + (int)(175u * left / 400u) : 245;
+			const int alpha = WorldNoticeFade(g_worldTankSlayerNotice.time, now, 400u, 70);
 			WorldNoticeDrawTankSlayer((int)(sx + 0.5f), (int)(sy + 0.5f), alpha, scale.Badge());
 		}
 	}
@@ -1040,16 +1026,13 @@ void WorldNoticePaint(bool suiteProgress) {
 		bool anyStartle = false;
 		for (int i = 0; i < kTeamHudMax; ++i) {
 			WorldNoticeState& n = g_worldWitchStartleNotice[i];
-			if (!n.until || now >= n.until) { n = {}; continue; }
+			if (!n.time.duration) continue;
 			if (!WorldNoticeSurvivorEnt(n.ent)) { n = {}; continue; }
 			anyStartle = true;
 			WorldHudScale scale;
 			float sx = 0.f, sy = 0.f;
 			if (!WorldNoticeHeadScreen(n.ent, &sx, &sy, sw, sh, scale)) continue;
-			const DWORD life = n.until - n.born;
-			const DWORD left = n.until - now;
-			int alpha = 245;
-			if (life && left < 400u) alpha = 70 + (int)(175u * left / 400u);
+			const int alpha = WorldNoticeFade(n.time, now, 400u, 70);
 			WorldNoticeDrawWitchStartle((int)(sx + 0.5f), (int)(sy + 0.5f) - scale.Px(96), alpha, scale.Badge());
 		}
 		g_worldWitchStartleAny = anyStartle;
@@ -1058,10 +1041,7 @@ void WorldNoticePaint(bool suiteProgress) {
 
 void WorldNoticeSetFriendlyFire(int attackerEnt) {
 	if (!g_optWorldFriendlyFire || !WorldNoticeSurvivorEnt(attackerEnt)) return;
-	const DWORD now = SkeetoAnimationMs();
-	g_worldFfNotice.ent = attackerEnt;
-	g_worldFfNotice.born = now;
-	g_worldFfNotice.until = now + 2200u;
+	g_worldFfNotice = {attackerEnt, {SkeetoAnimationMs(), 2200u}};
 }
 
 void WorldNoticeBossDmgClearTrophyState() {
@@ -1077,8 +1057,5 @@ void WorldNoticeBossDmgApplyTrophy(bool tank, int topEnt) {
 	if (tank) g_worldTankTrophyFallback = 0;
 	else g_worldWitchTrophyFallback = 0;
 	if (!chosen) return;
-	const DWORD now = SkeetoAnimationMs();
-	notice.ent = chosen;
-	notice.born = now;
-	notice.until = now + 5000u;
+	notice = {chosen, {SkeetoAnimationMs(), 5000u}};
 }

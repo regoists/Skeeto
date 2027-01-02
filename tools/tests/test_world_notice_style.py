@@ -7,13 +7,25 @@ from test_support.harness import CORE, CPP17, block, check_fixture, compile_cpp,
 
 
 def check_world_state(folder: Path, source: str, settings: str):
-    storage = source[source.index("bool g_optWorldRockSkeet ="):source.index("void WorldNoticeInvalidateFont")]
+    # Exercise event publication, Paint and expiry together. The action-progress
+    # renderer has its own suite fixture and must never run in these marker cases.
+    flags = source[source.index("bool g_optWorldFriendlyFire ="):source.index("int g_worldInteractionStyle =")]
+    storage = source[source.index("bool g_optWorldRockSkeet ="):source.index("// Small captions")]
     controls = settings[settings.index("static bool s_worldBlackWhite"):settings.index("static void TeamHudCardPositionSave")]
     option = next(line.strip() for line in settings.splitlines() if 'SkeetoField("world_black_white"' in line)
+    rescue = (CORE / "hud/world/skeeto_rescue_notice.cpp").read_text(encoding="utf-8-sig")
+    paint = block(source, r"^void WorldNoticePaint\(")
+    actions = block(paint, r"^\tif \(actions\) \{")
     write_cpp(folder / "world_notice_state.inc", "\n".join((
-        storage, controls, "static const auto badgeField = " + option.removesuffix(",") + ";",
-        block(source, r"^void WorldNoticeClear\("),
+        flags, storage, controls, "static const auto badgeField = " + option.removesuffix(",") + ";",
+        block(rescue, r"^static bool RescueTrackWanted\("),
+        block(rescue, r"^WorldNoticeState WorldRescueSnapshot\("),
+        block(rescue, r"^static void WorldNoticeTriggerRescue\("),
+        block(source, r"^static int WorldNoticeFade\("),
         block(source, r"^static void WorldNoticePaintBlackWhite\("),
+        block(source, r"^bool WorldNoticeWanted\("),
+        paint.replace(actions, "if (actions) assert(false);"),
+        source[source.index("void WorldNoticeSetFriendlyFire("):],
     )))
     exe = folder / "world_state.exe"
     compile_cpp([Path(__file__).with_name("test_world_notice_state.cpp")], exe,

@@ -1,6 +1,7 @@
 #include "bus/engine/skeeto_netvars.h"
 #include "bus/helpers/skeeto_event_player.h"
 #include "hud/world/skeeto_rescue_notice.h"
+#include "hud/world/skeeto_world_notice_players.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "bus/helpers/skeeto_engine_client.h"
 #include "bus/helpers/skeeto_entity.h"
@@ -82,7 +83,7 @@ void WorldRescueToggle() {
 
 WorldNoticeState WorldRescueSnapshot(DWORD now) {
 	if (!g_optWorldRescue) return {};
-	if (g_worldRescueNotice.until && now >= g_worldRescueNotice.until) g_worldRescueNotice = {};
+	WorldNoticeRefresh(g_worldRescueNotice, now);
 	return g_worldRescueNotice;
 }
 
@@ -182,10 +183,7 @@ static void WorldNoticeTriggerRescue(int helper) {
 	if (g_optMateSave)
 		MateAlertOnRescue(helper);
 	if (!g_optWorldRescue) return;
-	const DWORD now = SkeetoAnimationMs();
-	g_worldRescueNotice.ent = helper;
-	g_worldRescueNotice.born = now;
-	g_worldRescueNotice.until = now + 2000u;
+	g_worldRescueNotice = {helper, {SkeetoAnimationMs(), 2000u}};
 }
 
 static void WorldNoticeBeginReleaseWait() {

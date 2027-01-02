@@ -1,6 +1,6 @@
 #pragma once
 
-#include "hud/world/skeeto_world_notice_players.h"
+#include "hud/world/skeeto_world_notice_state.h"
 
 // The marker and the mate alert share the same pin and release observations.
 extern bool g_optWorldRescue;
