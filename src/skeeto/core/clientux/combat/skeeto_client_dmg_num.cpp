@@ -565,7 +565,7 @@ void ClientUxPaintDmgNums() {
 
 		const bool diagonal = !friendlyFire && g_dmgNumMotion == DmgNumMotion::Drift;
 		const bool left = cosf(ang) < 0.f;
-		if (g_optClientInfectedHp && g_hpTrackEnt == g_dmg[i].ent && g_hpTrackUntil && GetTickCount() <= g_hpTrackUntil) {
+		if (SiHealthBarCovers(g_dmg[i].ent)) {
 			const int barW = distance.Px(78);
 			const int barH = distance.Px(7);
 			const int barX0 = (int)(hsx - barW * 0.5f);

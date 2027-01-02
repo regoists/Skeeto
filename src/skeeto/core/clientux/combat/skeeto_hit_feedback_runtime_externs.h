@@ -8,7 +8,6 @@
 #include <optional>
 
 // Hit feedback, damage queues and health sampling share this state.
-extern int g_hitDetectLogLeft;
 extern std::atomic_bool g_hitDetectArmed;
 
 extern float g_lastImpactPos[3];

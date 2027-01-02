@@ -81,7 +81,7 @@ int main() {
     client=false; SkeetoResolveNetvars(); sync(); expect(" iface iface");
     client=true; slot=false; sync(); expect(" iface slot");
     slot=true; executable=false; notify(); expect(" iface slot check");
-    assert(g_hpTrackMax==80 && g_offMaxHealth==-1);
+    assert(s_hpBar.maximum==80 && g_offMaxHealth==-1);
     executable=true; sync(); expect(" iface slot check classes log");
     sync(); expect(" iface slot check classes");
 
@@ -97,16 +97,16 @@ int main() {
     assert(g_offMaxHealth==-1 && g_offSurvivorCharacter==-1 && g_offModelIndex==-1);
     base.table=&player; // Late resolution must ignore even a populated CBasePlayer.
     notify(); expect(" iface slot check classes max char");
-    assert(g_hpTrackMax==80 && g_offSurvivorCharacter==-1);
+    assert(s_hpBar.maximum==80 && g_offSurvivorCharacter==-1);
     terror.table=&player; player.nProps=1;
     notify(); expect(" iface slot check classes max char");
-    assert(g_offMaxHealth==4 && g_hpTrackMax==320 && g_offSurvivorCharacter==-1);
+    assert(g_offMaxHealth==4 && s_hpBar.maximum==320 && g_offSurvivorCharacter==-1);
     values[0].offset=12; player.nProps=2;
     sync(); expect(" iface slot check classes char");
     assert(g_offSurvivorCharacter==8 && pawn[g_offSurvivorCharacter/4]==4);
     notify(); sync(); expect("");
     LocalPlayInvalidateCharacterOffset();
-    assert(g_offSurvCharServer==-1 && g_offSurvivorCharacter==8 && g_hpTrackMax==320);
+    assert(g_offSurvCharServer==-1 && g_offSurvivorCharacter==8 && s_hpBar.maximum==320);
 
     Prop model{"m_nModelIndex",{},nullptr,4};
     RecvTable entity{&model,1};
@@ -141,7 +141,7 @@ int main() {
     SkeetoResolveNetvars(); expect(" iface begin slot classes char max hook model char max hook end");
     assert(g_offModelIndex==0 && g_offMaxHealth==12 && g_offSurvivorCharacter==8);
     notify(); sync(); expect("");
-    assert(g_hpTrackMax==87);
+    assert(s_hpBar.maximum==87);
 }
 '''
 
@@ -156,11 +156,11 @@ def main():
         block(local, r"^static void LocalPlayResolveClientProps\("),
         block(local, r"^void LocalPlayInvalidateCharacterOffset\("),
         block(local, r"^void LocalPlaySync\("),
-        health[health.index("static constexpr int kSiHpLimit"):health.index("static int g_hpLocalSiEnt")],
+        '#include "clientux/combat/skeeto_si_focus.h"',
+        health[health.index("static constexpr int kSiHpLimit"):health.index("static SiLocalHit s_localHit")],
         block(health, r"^bool LocalPlayEntIsDead\("),
         block(health, r"^static bool LocalPlayHpEntIsDead\("),
         block(health, r"^static void LocalPlayBuildGauge\([^;]+?\) \{"),
-        block(health, r"^static void LocalPlayClearHpTrack\(\) \{"),
         block(health, r"^static void LocalPlayMarkSiDead\([^;]+?\) \{"),
         block(health, r"^static void LocalPlayNotifySiHp\([^;]+?\) \{"),
         scan[scan.index("static unsigned g_supplyScanClassEpoch"):scan.index("static ClientClass* g_campaignCarClass")],

@@ -482,6 +482,7 @@
     <!-- core/chapstats/ -->
     <ClCompile Include="core\chapstats\skeeto_checkpoint_stats.cpp" />
     <!-- core/clientux/combat/ -->
+    <ClCompile Include="core\clientux\combat\skeeto_checkpoint_damage.cpp" />
     <!-- core/clientux/listen/ -->
     <!-- core/clientux/loading/ -->
     <!-- core/clientux/music/ -->

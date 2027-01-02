@@ -4,26 +4,22 @@
 #include "clientux/combat/skeeto_damage_kill_hud.h"
 #include "clientux/combat/skeeto_si_health.h"
 #include "clientux/combat/skeeto_damage_events_queue.h"
-#include "clientux/system/skeeto_local_play.h"
 #include "clientux/combat/skeeto_hit_feedback.h"
 #include "clientux/combat/skeeto_hit_feedback_runtime_externs.h"
 #include "clientux/combat/skeeto_attack_attribution.h"
 #include "clientux/combat/skeeto_cf_feedback_runtime.h"
-#include "clientux/listen/skeeto_listen_local.h"
-#include "clientux/listen/skeeto_listen_local_externs.h"
 #include "clientux/combat/skeeto_client_dmg_num.h"
 #include "shared/skeeto_recv_proxy.h"
 #include "menu/shell/skeeto_menu_input_runtime.h"
 #include "bus/helpers/skeeto_entity_handle.h"
 #include "hud/shared/skeeto_status_fonts.h"
 #include "settings/skeeto_hud_visibility.h"
-#include "hud/satellite/skeeto_hud.h"
 #include "shared/skeeto_runtime.h"
 #include "bus/helpers/skeeto_memread.h"
-#include "settings/skeeto_clientux_settings.h"
 #include "shared/ui_ids/common.generated.h"
 #include "shared/ui_ids/count.generated.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "clientux/combat/skeeto_si_focus.h"
 #include "bus/helpers/skeeto_engine_client.h"
 #include "bus/helpers/skeeto_player_info.h"
 #include "bus/helpers/skeeto_recv_table.h"
@@ -43,17 +39,10 @@
 
 static RecvVarProxyFn g_origHealthProxy = nullptr;
 static int g_healthProxyHooks = 0;
-static int g_ckptDmgTankLast = -1;
-static int g_ckptDmgWitchLast = -1;
-static bool g_ckptDmgHaveSample = false;
-static int g_ckptWitchCachedId = 0;
-static int g_ckptTankCachedId = 0;
-
 static bool NeedHealthProxyWorkLocal() {
 	return HitModeSiAllowed() || AttackAirborneTrackingWanted() || CfFeedbackWanted();
 }
 
-static void LocalPlayMarkLocalSi(int ent, void* entity, unsigned generation);
 static void LocalPlayNotifySiHp(void* ent, int objectId, int newHp, int userid);
 
 struct HpAimCache {
@@ -99,19 +88,8 @@ static std::atomic_int g_hpLifeUid[65]{};
 static std::atomic_uint g_hpLifeSpawn[65]{};
 static std::atomic_bool g_hpLifeDead[65]{};
 static unsigned g_hpSeenSpawn[65]{};
-int g_hpTrackEnt = 0;
-static int g_hpTrackUid = 0;
-static void* g_hpTrackEntity = nullptr;
-static unsigned g_hpTrackSpawn = 0;
-static int g_hpTrackNow = 0;
-static int g_hpTrackMax = 1;
-static int g_hpTrackZc = 0;
-DWORD g_hpTrackUntil = 0;
-static wchar_t g_hpTrackName[32]{};
-static int g_hpLocalSiEnt = 0;
-static void* g_hpLocalSiEntity = nullptr;
-static unsigned g_hpLocalSiGeneration = 0;
-static DWORD g_hpLocalSiUntil = 0;
+static SiHealthBar s_hpBar;
+static SiLocalHit s_localHit;
 
 enum { kHpDropMax = 32 };
 struct HpDropJob {
@@ -247,311 +225,6 @@ static bool HpAimHitConfirm(void* ent, float maxDist, float minDot, HpAimCache& 
 	return std::isfinite(dot) && dot >= minDot;
 }
 
-void CheckpointDmgResetSample() {
-	g_ckptDmgTankLast = -1;
-	g_ckptDmgWitchLast = -1;
-	g_ckptDmgHaveSample = false;
-}
-
-void CheckpointDmgResetMap() {
-	CheckpointDmgResetSample();
-	g_ckptWitchCachedId = 0;
-	g_ckptTankCachedId = 0;
-}
-
-void CheckpointOnTankSpawn(int userId) {
-	const int entity = userId > 0 ? EngPlayerForUserID(userId) : 0;
-	if (entity > 0) g_ckptTankCachedId = entity;
-}
-
-bool CheckpointObserveWitch(int entity) {
-	if (entity <= 0) return false;
-	g_ckptWitchCachedId = entity;
-	return true;
-}
-
-int CheckpointWitchKillTarget(void* event) {
-	// An explicit zero is not a missing event field.
-	return EvInt(event, "witchid", g_ckptWitchCachedId);
-}
-
-void CheckpointOnWitchKilled() {
-	g_ckptWitchCachedId = 0;
-}
-
-bool CheckpointReadHostWitchHealth(int* health, int* maximum) {
-	return ListenIsHost() && g_ckptWitchCachedId > 0
-		&& ListenReadWitchHealth(g_ckptWitchCachedId, health, maximum);
-}
-
-static bool CheckpointDmgWanted() {
-	if (g_offCheckpointDamageToTank < 0 && g_offCheckpointDamageToWitch < 0)
-		return false;
-	return HitModeSiAllowed() || HitModeCiAllowed() || g_optClientDmgNum
-		|| DamageKillHudNeedsSpecialDamage() || CfFeedbackWanted();
-}
-
-static bool CheckpointTankReadPos(int id, void** outEnt, float* outPos) {
-	if (id <= 0 || id > 32) return false;
-	if (!g_entlist || g_offTeam < 0 || g_offZombieClass < 0 || g_offLifeState < 0
-		|| g_offOrigin < 0 || g_offOrigin > 0x4000)
-		return false;
-	void* e = EntGet(id);
-	if (!EntReadable(e) || !EntNetworkable(id)) return false;
-	const int* team = (const int*)((const uint8_t*)e + g_offTeam);
-	const int* zc = (const int*)((const uint8_t*)e + g_offZombieClass);
-	const uint8_t* life = (const uint8_t*)e + g_offLifeState;
-	if (!PtrCommitted(team) || !PtrCommitted(zc) || !PtrCommitted(life)) return false;
-	if (*team != 3 || *zc != 8 || *life != 0) return false;
-	const float* o = (const float*)((const uint8_t*)e + g_offOrigin);
-	if (!PtrCommitted(o)) return false;
-	if (outEnt) *outEnt = e;
-	if (outPos) { outPos[0] = o[0]; outPos[1] = o[1]; outPos[2] = o[2]; }
-	return true;
-}
-
-// Checkpoint totals do not name which Tank was hit. With several alive: HP-bar
-// lock → recent nearby impact → aim cone (min score) → prior cache. Never the
-// lowest entity index just because it appears first.
-static int CheckpointFindAliveTank(void** outEnt, float* outPos) {
-	if (outEnt) *outEnt = nullptr;
-	int ids[8]{};
-	void* ents[8]{};
-	float poss[8][3]{};
-	int n = 0;
-	for (int i = 1; i <= 32 && n < 8; ++i) {
-		if (!CheckpointTankReadPos(i, &ents[n], poss[n])) continue;
-		ids[n++] = i;
-	}
-	if (n <= 0) {
-		g_ckptTankCachedId = 0;
-		return 0;
-	}
-	int pick = 0;
-	if (n > 1) {
-		bool chose = false;
-		auto tryId = [&](int want) {
-			if (want <= 0 || chose) return;
-			for (int i = 0; i < n; ++i) {
-				if (ids[i] != want) continue;
-				pick = i;
-				chose = true;
-				return;
-			}
-		};
-		// Visible SI HP bar first (what the player is watching), then combat lock.
-		if (g_hpTrackEnt > 0 && g_hpTrackZc == 8 && g_hpTrackUntil
-			&& (LONG)(GetTickCount() - g_hpTrackUntil) < 0)
-			tryId(g_hpTrackEnt);
-		tryId(g_hpLocalSiEnt);
-		if (!chose && g_haveImpactPos) {
-			const DWORD gunAt = g_lastLocalGunImpactAt.load(std::memory_order_relaxed);
-			const DWORD nowImp = GetTickCount();
-			if (gunAt && nowImp - gunAt < 500u) {
-				constexpr float kMaxDist2 = 180.f * 180.f;
-				float best = kMaxDist2;
-				for (int i = 0; i < n; ++i) {
-					const float dx = poss[i][0] - g_lastImpactPos[0];
-					const float dy = poss[i][1] - g_lastImpactPos[1];
-					const float dz = poss[i][2] + 40.f - g_lastImpactPos[2];
-					const float d2 = dx * dx + dy * dy + dz * dz;
-					if (d2 < best) { best = d2; pick = i; chose = true; }
-				}
-			}
-		}
-		if (!chose) {
-			float eye[3]{};
-			float forward[3]{};
-			// ~35° cone — do not force-pick a Tank behind / beside the crosshair.
-			float bestScore = 0.82f;
-			if (LocalEyePos(eye)) {
-				float angles[3]{};
-				EngGetViewAngles(angles);
-				AngleVectors(angles[0], angles[1], forward);
-				for (int i = 0; i < n; ++i) {
-					const float dx = poss[i][0] - eye[0];
-					const float dy = poss[i][1] - eye[1];
-					const float dz = poss[i][2] + 40.f - eye[2];
-					const float len = sqrtf(dx * dx + dy * dy + dz * dz);
-					if (len <= 1.f) continue;
-					const float score = (dx * forward[0] + dy * forward[1] + dz * forward[2]) / len;
-					if (score > bestScore) {
-						bestScore = score;
-						pick = i;
-						chose = true;
-					}
-				}
-			}
-		}
-		if (!chose)
-			tryId(g_ckptTankCachedId);
-		if (!chose) pick = 0;
-	}
-	g_ckptTankCachedId = ids[pick];
-	if (outEnt) *outEnt = ents[pick];
-	if (outPos) {
-		outPos[0] = poss[pick][0];
-		outPos[1] = poss[pick][1];
-		outPos[2] = poss[pick][2];
-	}
-	return ids[pick];
-}
-
-// O(1)/O(8): cached Trace id, then g_witchId slots. Never scan EntHighestIndex here.
-static bool CheckpointWitchReadPos(int id, float (&outPos)[3]) {
-	if (id <= 0 || id >= 2048) return false;
-	if (!IsWitchClass(EntNetClassName(id))) return false;
-	void* e = EntGet(id);
-	if (!EntReadable(e)) return false;
-	if (g_offLifeStateCommon >= 0 && g_offLifeStateCommon <= 0x4000) {
-		const uint8_t* life = (const uint8_t*)e + g_offLifeStateCommon;
-		if (!PtrCommitted(life) || *life != 0) return false;
-	}
-	const int orgOff = (g_offOriginCommon >= 0 && g_offOriginCommon <= 0x4000)
-		? g_offOriginCommon : g_offOrigin;
-	if (orgOff < 0 || orgOff > 0x4000) return false;
-	const float* o = (const float*)((const uint8_t*)e + orgOff);
-	if (!PtrCommitted(o)) return false;
-	memcpy(outPos, o, sizeof(outPos));
-	return true;
-}
-
-static int CheckpointFindWitchTarget(float (&outPos)[3]) {
-	if (!g_entlist) return 0;
-
-	if (CheckpointWitchReadPos(g_ckptWitchCachedId, outPos))
-		return g_ckptWitchCachedId;
-
-	float eye[3]{};
-	float forward[3]{};
-	const bool haveAim = LocalEyePos(eye);
-	if (haveAim) {
-		float angles[3]{};
-		EngGetViewAngles(angles);
-		AngleVectors(angles[0], angles[1], forward);
-	}
-
-	int bestId = 0;
-	float bestScore = -1e30f;
-	for (int i = 0; i < 8; ++i) {
-		const int id = g_witchId[i];
-		float pos[3]{};
-		if (!CheckpointWitchReadPos(id, pos)) continue;
-		float score = 0.f;
-		if (haveAim) {
-			const float dx = pos[0] - eye[0], dy = pos[1] - eye[1], dz = pos[2] + 40.f - eye[2];
-			const float len = sqrtf(dx * dx + dy * dy + dz * dz);
-			if (len > 1.f)
-				score = (dx * forward[0] + dy * forward[1] + dz * forward[2]) / len;
-		}
-		if (!bestId || score > bestScore) {
-			bestId = id;
-			memcpy(outPos, pos, sizeof(outPos));
-			bestScore = score;
-		}
-	}
-	g_ckptWitchCachedId = bestId;
-	return bestId;
-}
-
-// Paint / game thread. O(1) when options off; two int reads on local survivor when on.
-// Positive local deltas drive Tank/Witch hit FX and damage numbers (own hits only).
-void SiHealthCheckpointDmgPaintPump() {
-	if (!CheckpointDmgWanted() || !g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()
-		|| !FeedbackLocalSurvivorActive() || !g_engine || !EngInGame()) {
-		if (g_ckptDmgHaveSample) CheckpointDmgResetSample();
-		return;
-	}
-	const int local = g_paintPawn.index.load(std::memory_order_relaxed);
-	if (local <= 0) { CheckpointDmgResetSample(); return; }
-	void* me = EntGet(local);
-	if (!EntReadable(me)) { CheckpointDmgResetSample(); return; }
-	WitchHpApplyPending();
-
-	int tankDmg = -1, witchDmg = -1;
-	if (g_offCheckpointDamageToTank >= 0 && g_offCheckpointDamageToTank <= 0x4000) {
-		int* p = (int*)((uint8_t*)me + g_offCheckpointDamageToTank);
-		if (!PtrCommitted(p)) return;
-		tankDmg = *p;
-		if (tankDmg < 0 || tankDmg > 1000000) return;
-	}
-	if (g_offCheckpointDamageToWitch >= 0 && g_offCheckpointDamageToWitch <= 0x4000) {
-		int* p = (int*)((uint8_t*)me + g_offCheckpointDamageToWitch);
-		if (!PtrCommitted(p)) return;
-		witchDmg = *p;
-		if (witchDmg < 0 || witchDmg > 1000000) return;
-	}
-
-	if (!g_ckptDmgHaveSample) {
-		g_ckptDmgTankLast = tankDmg;
-		g_ckptDmgWitchLast = witchDmg;
-		g_ckptDmgHaveSample = true;
-		return;
-	}
-	// Reuse the HP-attribution timestamps: bullet_impact and melee/chainsaw
-	// sampling, never weapon_fire. Only gate Hit FX; always advance totals below.
-	const bool bossHitAllowed = !(HitModeSiAllowed() || HitModeCiAllowed())
-		|| HitFeedbackBossActiveAttack(GetTickCount());
-
-	if (tankDmg >= 0 && g_ckptDmgTankLast >= 0 && tankDmg > g_ckptDmgTankLast
-		&& !ListenDamageSourceAvailable(ListenDamageSource::Tank)) {
-		const int delta = tankDmg - g_ckptDmgTankLast;
-		void* tankEnt = nullptr;
-		float pos[3]{};
-		const int tankId = CheckpointFindAliveTank(&tankEnt, pos);
-		if (CfFeedbackWanted()) CfFeedbackEnqueue(1, tankId > 0 ? CfFeedbackSiTarget(tankId) : 1500000000, delta, 1, 0, 1);
-		if (tankId > 0) {
-			if ((g_optClientDmgNum || DamageKillHudNeedsSpecialDamage()))
-				ClientUxDmgOnSi(tankEnt, tankId, delta);
-			if (bossHitAllowed && (HitModeSiAllowed() || HitModeCiAllowed()))
-				HitFeedbackSiHit(pos[0], pos[1], pos[2] + 40.f, tankId);
-			if (g_hitDetectLogLeft > 0) {
-				--g_hitDetectLogLeft;
-				Log("ckpt-tank dmg=%d id=%d total=%d hit_allowed=%d active_only=%d",
-					delta, tankId, tankDmg, bossHitAllowed ? 1 : 0, g_optBossHitActiveOnly ? 1 : 0);
-			}
-		}
-	}
-	if (witchDmg >= 0 && g_ckptDmgWitchLast >= 0 && witchDmg > g_ckptDmgWitchLast
-		&& !ListenDamageSourceAvailable(ListenDamageSource::Witch)) {
-		const int delta = witchDmg - g_ckptDmgWitchLast;
-		float pos[3]{};
-		const int witchId = CheckpointFindWitchTarget(pos);
-		if (CfFeedbackWanted()) CfFeedbackEnqueue(1, CfFeedbackWitchTarget(witchId), delta, 1, 0, 2);
-		if (witchId > 0) {
-			ClientUxDmgOnWitchEnt(witchId, pos, delta);
-			if (bossHitAllowed && (HitModeSiAllowed() || HitModeCiAllowed()))
-				HitFeedbackCi("hit", true, false, true, pos[0], pos[1], pos[2] + 40.f);
-			if (g_hitDetectLogLeft > 0) {
-				--g_hitDetectLogLeft;
-				Log("ckpt-witch dmg=%d id=%d total=%d hit_allowed=%d active_only=%d",
-					delta, witchId, witchDmg, bossHitAllowed ? 1 : 0, g_optBossHitActiveOnly ? 1 : 0);
-			}
-		} else {
-			// No cached Witch id: place FX at recent local impact or eye. Never scan entlist.
-			float posFb[3]{};
-			bool havePos = false;
-			if (g_haveImpactPos) {
-				posFb[0] = g_lastImpactPos[0];
-				posFb[1] = g_lastImpactPos[1];
-				posFb[2] = g_lastImpactPos[2];
-				havePos = true;
-			} else if (LocalEyePos(posFb)) {
-				posFb[2] += 8.f;
-				havePos = true;
-			}
-			if (havePos) {
-				ClientUxDmgOnWitchEnt(0, posFb, delta);
-				if (bossHitAllowed && (HitModeSiAllowed() || HitModeCiAllowed()))
-					HitFeedbackCi("hit", true, false, true, posFb[0], posFb[1], posFb[2] + 40.f);
-			}
-		}
-	}
-
-	// Chapter/reset can drop totals; resync without firing.
-	if (tankDmg >= 0) g_ckptDmgTankLast = tankDmg;
-	if (witchDmg >= 0) g_ckptDmgWitchLast = witchDmg;
-}
 // SI hit, world HP bar and damage numbers share this attributed HP update.
 static void OnSiHealthDecreased(void* ent, int objectId, int oldHp, int newHp, bool gun, HpAimCache& aim) {
 	if (objectId <= 0 || objectId > 64) return;
@@ -567,14 +240,14 @@ static void OnSiHealthDecreased(void* ent, int objectId, int oldHp, int newHp, b
 		const int uid = EngPlayerInfo(objectId, &pi) && pi.userid > 0 ? pi.userid : 0;
 		LocalPlayNotifySiHp(ent, objectId, newHp, uid);
 	};
-	const bool locked = g_hpLocalSiEnt == objectId && g_hpLocalSiEntity == ent
-		&& g_hpLocalSiGeneration == g_hpEntityGeneration[objectId].load(std::memory_order_relaxed)
-		&& g_hpLocalSiUntil && (LONG)(g_hpLocalSiUntil - now) >= 0;
+	const auto generation = SiDamageGeneration(objectId);
+	const auto spawn = g_hpLifeSpawn[objectId].load(std::memory_order_acquire);
+	const bool locked = s_localHit.Matches(objectId, ent, generation, spawn, now);
 	if (!locked) {
 		if (HitFeedbackThrottled(now) && !(g_optClientDmgNum || DamageKillHudNeedsSpecialDamage() || CfFeedbackWanted())) return;
 		if (!gun && !HpAimHitConfirm(ent, 110.f, 0.90f, aim)) return;
 		if (g_optClientInfectedHp)
-			LocalPlayMarkLocalSi(objectId, ent, g_hpEntityGeneration[objectId].load(std::memory_order_relaxed));
+			s_localHit = {objectId, ent, generation, now, spawn};
 	}
 	AttackTrackAirborneHit(ent, objectId);
 	showBar(); // Notification alone never renews the lock.
@@ -596,8 +269,7 @@ static void OnSiHealthDecreased(void* ent, int objectId, int oldHp, int newHp, b
 		&& !ListenDamageSourceAvailable(zc == 8 ? ListenDamageSource::Tank : ListenDamageSource::Special)
 		&& (zc == 8 || (zc >= 1 && zc <= 6)))
 		CfFeedbackEnqueue(1, CfFeedbackSiTarget(objectId), 100, 1, 0, zc == 8 ? 1 : zc + 2);
-	if (g_hitDetectLogLeft > 0) {
-		--g_hitDetectLogLeft;
+	if (HitFeedbackTakeDetectionLog()) {
 		Log("si-hit hp id=%d gun=%d locked=%d tankCkpt=%d", objectId, gun ? 1 : 0, locked ? 1 : 0,
 			tankCkpt ? 1 : 0);
 	}
@@ -651,11 +323,9 @@ void SiHealthSampleMeleeWindow() {
 		return;
 	const bool needMeleeWindow = NeedHealthProxyWorkLocal() || g_optClientInfectedHp || (g_optClientDmgNum || DamageKillHudNeedsSpecialDamage());
 	if (!needMeleeWindow || !SkeetoFeaturesOn() || !FeedbackLocalSurvivorActive()) {
-		if (g_feedbackMeleeSample.localEnt || g_hpLocalSiEnt || g_meleeAttackUntil.load(std::memory_order_relaxed)) {
+		if (g_feedbackMeleeSample.localEnt || s_localHit.slot || g_meleeAttackUntil.load(std::memory_order_relaxed)) {
 			g_meleeAttackUntil = 0;
-			g_hpLocalSiEnt = 0;
-			g_hpLocalSiEntity = nullptr;
-			g_hpLocalSiUntil = 0;
+			s_localHit = {};
 			g_feedbackMeleeSample = FeedbackMeleeSample{};
 		}
 		return;
@@ -689,9 +359,7 @@ void SiHealthSampleMeleeWindow() {
 
 void SiHealthResetCombatCache() {
 	AttackAttributionReset();
-	g_hpLocalSiEnt = 0;
-	g_hpLocalSiEntity = nullptr;
-	g_hpLocalSiUntil = 0;
+	s_localHit = {};
 	g_feedbackMeleeSample = FeedbackMeleeSample{};
 	g_hitDetectArmed = false;
 	g_hitDetectEnableAt = GetTickCount() + 4000;
@@ -736,35 +404,18 @@ float LocalPlayHeadLift(int zc) {
 static void LocalPlayBuildGauge(int nowHp, int maxHp, const wchar_t* name) {
 	if (maxHp < 1) maxHp = 1;
 	if (nowHp < 0) nowHp = 0;
-	g_hpTrackNow = nowHp;
-	g_hpTrackMax = maxHp;
-	g_hpTrackUntil = GetTickCount() + 3500;
-	wcsncpy(g_hpTrackName, name ? name : UiText(UiId::Text_b1024cf3, L"特感"), 31);
-	g_hpTrackName[31] = 0;
-}
-
-static void LocalPlayClearHpTrack() {
-	g_hpTrackUntil = 0;
-	g_hpTrackEnt = 0;
-	g_hpTrackUid = 0;
-	g_hpTrackEntity = nullptr;
-	g_hpTrackSpawn = 0;
-	g_hpTrackNow = 0;
-}
-
-static void LocalPlayMarkLocalSi(int ent, void* entity, unsigned generation) {
-	if (ent <= 0) return;
-	g_hpLocalSiEnt = ent;
-	g_hpLocalSiEntity = entity;
-	g_hpLocalSiGeneration = generation;
-	g_hpLocalSiUntil = GetTickCount() + 400;
+	s_hpBar.health = nowHp;
+	s_hpBar.maximum = maxHp;
+	s_hpBar.shownAt = GetTickCount();
+	wcsncpy(s_hpBar.name, name ? name : UiText(UiId::Text_b1024cf3, L"特感"), 31);
+	s_hpBar.name[31] = 0;
 }
 
 static void LocalPlayMarkSiDead(int uid, int ent) {
 	if (ent < 1 || ent > 64) return;
 	if (uid > 0 && g_hpLifeUid[ent].load(std::memory_order_relaxed) != uid) return;
 	g_hpLifeDead[ent].store(true, std::memory_order_release);
-	if (ent == g_hpTrackEnt) LocalPlayClearHpTrack();
+	if (ent == s_hpBar.slot) s_hpBar = {};
 }
 
 static void LocalPlayNotifySiHp(void* ent, int objectId, int newHp, int userid) {
@@ -784,7 +435,7 @@ static void LocalPlayNotifySiHp(void* ent, int objectId, int newHp, int userid) 
 		g_hpSeenSpawn[objectId] = spawn;
 		g_hpMax[objectId] = 0;
 		g_hpZc[objectId] = 0;
-		if (g_hpTrackEnt == objectId) LocalPlayClearHpTrack();
+		if (s_hpBar.slot == objectId) s_hpBar = {};
 	}
 	// A corpse health reset is not a new life. Only spawn/user identity clears death.
 	if (g_hpLifeDead[objectId].load(std::memory_order_acquire)) return;
@@ -800,8 +451,8 @@ static void LocalPlayNotifySiHp(void* ent, int objectId, int newHp, int userid) 
 	}
 	// Apply the refill guard before BuildGauge can overwrite the previous value.
 	// A positive increase alone may be a server heal; it is not proof of death.
-	if (g_hpTrackEnt == objectId && g_hpTrackNow > 0 && newHp > g_hpTrackNow) {
-		LocalPlayClearHpTrack();
+	if (s_hpBar.slot == objectId && s_hpBar.health > 0 && newHp > s_hpBar.health) {
+		s_hpBar = {};
 		return;
 	}
 	const int zc = (g_offZombieClass >= 0) ? *(int*)((uint8_t*)ent + g_offZombieClass) : 0;
@@ -831,11 +482,11 @@ static void LocalPlayNotifySiHp(void* ent, int objectId, int newHp, int userid) 
 		{UiId::Count, L"Tank"}
 	}};
 	const wchar_t* name = (zc >= 0 && zc <= 8) ? kZcName[zc] : UiText(UiId::Text_b1024cf3, L"特感");
-	g_hpTrackEnt = objectId;
-	g_hpTrackUid = userid;
-	g_hpTrackEntity = ent;
-	g_hpTrackSpawn = spawn;
-	g_hpTrackZc = zc;
+	s_hpBar.slot = objectId;
+	s_hpBar.userId = userid;
+	s_hpBar.pawn = ent;
+	s_hpBar.spawn = spawn;
+	s_hpBar.zombieClass = zc;
 	LocalPlayBuildGauge(newHp, g_hpMax[objectId], name);
 }
 void SiHealthOnHpLifeEvent(void* ev, bool spawn) {
@@ -866,16 +517,30 @@ void SiHealthResetLives() {
 		g_hpLifeDead[i].store(false, std::memory_order_relaxed);
 	}
 	memset(g_hpZc, 0, sizeof(g_hpZc));
-	LocalPlayClearHpTrack();
-	g_hpLocalSiEnt = 0;
-	g_hpLocalSiEntity = nullptr;
-	g_hpLocalSiGeneration = 0;
-	g_hpLocalSiUntil = 0;
+	s_hpBar = {};
+	s_localHit = {};
 }
 
 void SiHealthToggleInfectedHp() {
 	g_optClientInfectedHp = !g_optClientInfectedHp;
 	if (!g_optClientInfectedHp) SiHealthResetLives();
+}
+
+bool SiHealthBarCovers(int slot) {
+	return g_optClientInfectedHp && slot == s_hpBar.slot && s_hpBar.Active(GetTickCount());
+}
+
+TankFocus SiHealthTankFocus(int slot, const void* pawn, DWORD now) {
+	if (slot != s_hpBar.slot && slot != s_localHit.slot) return TankFocus::None;
+	if (g_hpLifeDead[slot].load(std::memory_order_acquire)) return TankFocus::None;
+	const unsigned spawn = g_hpLifeSpawn[slot].load(std::memory_order_acquire);
+	if (slot == s_hpBar.slot && pawn == s_hpBar.pawn && s_hpBar.zombieClass == 8
+		&& s_hpBar.Active(now) && spawn == s_hpBar.spawn
+		&& g_hpLifeUid[slot].load(std::memory_order_relaxed) == s_hpBar.userId)
+		return TankFocus::HealthBar;
+	if (s_localHit.slot == slot && s_localHit.Matches(slot, pawn, SiDamageGeneration(slot), spawn, now))
+		return TankFocus::RecentHit;
+	return TankFocus::None;
 }
 
 void SiHealthInfectedHpPaint() {
@@ -889,54 +554,54 @@ void SiHealthInfectedHpPaint() {
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh)) return;
 
-	if (!g_hpTrackUntil || GetTickCount() > g_hpTrackUntil) {
-		if (g_hpTrackUntil && GetTickCount() > g_hpTrackUntil)
-			LocalPlayClearHpTrack();
+	if (!s_hpBar.slot) return;
+	if (!s_hpBar.Active(GetTickCount())) {
+		s_hpBar = {};
 		return;
 	}
 
 	float world[3]{};
 	bool have = false;
-	if (g_hpTrackEnt >= 1 && g_hpTrackEnt <= 64 && g_offOrigin >= 0 && g_offOrigin <= 0x4000) {
-		void* e = EntGet(g_hpTrackEnt);
-		if (!EntReadable(e) || e != g_hpTrackEntity
-			|| g_hpLifeUid[g_hpTrackEnt].load(std::memory_order_relaxed) != g_hpTrackUid
-			|| g_hpLifeSpawn[g_hpTrackEnt].load(std::memory_order_acquire) != g_hpTrackSpawn) {
-			LocalPlayClearHpTrack();
+	if (s_hpBar.slot >= 1 && s_hpBar.slot <= 64 && g_offOrigin >= 0 && g_offOrigin <= 0x4000) {
+		void* e = EntGet(s_hpBar.slot);
+		if (!EntReadable(e) || e != s_hpBar.pawn
+			|| g_hpLifeUid[s_hpBar.slot].load(std::memory_order_relaxed) != s_hpBar.userId
+			|| g_hpLifeSpawn[s_hpBar.slot].load(std::memory_order_acquire) != s_hpBar.spawn) {
+			s_hpBar = {};
 			return;
 		}
-		if (g_hpLifeDead[g_hpTrackEnt].load(std::memory_order_acquire)) {
-			LocalPlayClearHpTrack();
+		if (g_hpLifeDead[s_hpBar.slot].load(std::memory_order_acquire)) {
+			s_hpBar = {};
 			return;
 		}
 		PlayerInfo pi{};
-		if (!EngPlayerInfo(g_hpTrackEnt, &pi) || pi.userid != g_hpTrackUid) {
-			LocalPlayClearHpTrack();
+		if (!EngPlayerInfo(s_hpBar.slot, &pi) || pi.userid != s_hpBar.userId) {
+			s_hpBar = {};
 			return;
 		}
 		if (g_offTeam >= 0 && *(int*)((uint8_t*)e + g_offTeam) != 3) {
-			LocalPlayClearHpTrack();
+			s_hpBar = {};
 			return;
 		}
 		if (LocalPlayHpEntIsDead(e)) {
-			LocalPlayMarkSiDead(g_hpTrackUid, g_hpTrackEnt);
+			LocalPlayMarkSiDead(s_hpBar.userId, s_hpBar.slot);
 			return;
 		}
 		if (g_offHealth >= 0) {
 			int hp = *(int*)((uint8_t*)e + g_offHealth);
 			if (hp >= 0 && hp <= kSiHpLimit) {
 				// Never refill this sample; only explicit death state latches the life.
-				if (g_hpTrackNow > 0 && hp > g_hpTrackNow) {
-					LocalPlayClearHpTrack();
+				if (s_hpBar.health > 0 && hp > s_hpBar.health) {
+					s_hpBar = {};
 					return;
 				}
-				g_hpTrackNow = hp;
+				s_hpBar.health = hp;
 			}
-			if (hp <= 0) { LocalPlayMarkSiDead(g_hpTrackUid, g_hpTrackEnt); return; }
+			if (hp <= 0) { LocalPlayMarkSiDead(s_hpBar.userId, s_hpBar.slot); return; }
 		}
 		float* o = (float*)((uint8_t*)e + g_offOrigin);
 		world[0] = o[0]; world[1] = o[1]; world[2] = o[2];
-		float lift = LocalPlayHeadLift(g_hpTrackZc);
+		float lift = LocalPlayHeadLift(s_hpBar.zombieClass);
 		if (g_offViewOffset >= 0 && g_offViewOffset <= 0x4000) {
 			float* vo = (float*)((uint8_t*)e + g_offViewOffset);
 			if (vo[2] > 20.f && vo[2] < 120.f)
@@ -944,8 +609,8 @@ void SiHealthInfectedHpPaint() {
 		}
 		// Tank is much taller than the regular SI view offset suggests. Apply the
 		// extra clearance only to this HP bar, without moving stagger/world notices.
-		if (g_hpTrackZc == 8) lift += 18.f;
-		else if (g_hpTrackZc == 6) lift += 8.f;
+		if (s_hpBar.zombieClass == 8) lift += 18.f;
+		else if (s_hpBar.zombieClass == 6) lift += 8.f;
 		world[2] += lift;
 		have = true;
 	}
@@ -961,8 +626,8 @@ void SiHealthInfectedHpPaint() {
 	const int y0 = (int)(sy - scale.Px(14));
 	if (x0 < -40 || y0 < -40 || x0 > sw || y0 > sh) return;
 
-	int maxHp = g_hpTrackMax > 0 ? g_hpTrackMax : 1;
-	int nowHp = g_hpTrackNow;
+	int maxHp = s_hpBar.maximum > 0 ? s_hpBar.maximum : 1;
+	int nowHp = s_hpBar.health;
 	if (nowHp < 0) nowHp = 0;
 	if (nowHp > maxHp) nowHp = maxHp;
 	const float t = (float)nowHp / (float)maxHp;
@@ -987,7 +652,7 @@ void SiHealthInfectedHpPaint() {
 
 	if (!g_optClientInfectedHpCompact) {
 		wchar_t label[64]{};
-		swprintf_s(label, 64, L"%s  %d/%d", g_hpTrackName, nowHp, maxHp);
+		swprintf_s(label, 64, L"%s  %d/%d", s_hpBar.name, nowHp, maxHp);
 		int height = g_hudFontTall > 0 ? g_hudFontTall : 12;
 		unsigned long font = g_hudFont;
 		if (scale.factor != 1.f) {

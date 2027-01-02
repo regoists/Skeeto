@@ -18,7 +18,7 @@ SOURCE = r'''
 #include "clientux/combat/skeeto_damage_events_queue.h"
 
 static DWORD now=1000;
-#define GetTickCount() now
+#define GetTickCount() (::now)
 struct Pawn { int tankDamage,witchDamage,team,zc,life; float origin[3]; bool witch; };
 static Pawn world[2048];
 static int g_offCheckpointDamageToTank=offsetof(Pawn,tankDamage), g_offCheckpointDamageToWitch=offsetof(Pawn,witchDamage);
@@ -55,8 +55,15 @@ static bool g_optWitchHpHud=true;
 static int WitchHpSumCheckpointDmg() { return 0; }
 static int WitchHpMaxHp() { return 1000; }
 static void WitchHpApplyPending() {}
-static int g_hpTrackEnt, g_hpTrackZc, g_hpLocalSiEnt, g_witchId[8], g_hitDetectLogLeft;
-static DWORD g_hpTrackUntil;
+#include "clientux/combat/skeeto_si_focus.h"
+#include "clientux/combat/skeeto_si_health.h"
+static int g_witchId[8];
+static SiHealthBar s_hpBar;
+static SiLocalHit s_localHit;
+static std::atomic_uint g_hpLifeSpawn[65]{}, g_hpEntityGeneration[65]{};
+static std::atomic_int g_hpLifeUid[65]{};
+static std::atomic_bool g_hpLifeDead[65]{};
+bool HitFeedbackTakeDetectionLog() { return false; }
 static bool g_haveImpactPos, g_optClientDmgNum, g_optBossHitActiveOnly;
 static float g_lastImpactPos[3];
 static std::atomic<DWORD> g_lastLocalGunImpactAt;
@@ -168,7 +175,7 @@ static void TeamHudResetRuntimeState() {}
 static void sample(int tank, int witch) {
     world[1].tankDamage+=tank; world[1].witchDamage+=witch;
     entityReads=classReads=eyeReads=0; tankHit=witchHit=-1;
-    SiHealthCheckpointDmgPaintPump();
+    CheckpointDamagePaintPump();
 }
 int main() {
     world[101].witch=world[102].witch=world[103].witch=true;
@@ -183,10 +190,40 @@ int main() {
     g_optClientDmgNum=true;
     sample(10,10); assert(entityReads==1 && tankHit==-1 && witchHit==-1);
     sample(10,10); assert(tankHit==7 && witchHit==101 && entityReads==34 && classReads==1 && eyeReads==1);
-    g_hpTrackEnt=2; g_hpTrackZc=8; g_hpTrackUntil=2000;
+    s_hpBar.slot=2; s_hpBar.pawn=&world[2]; s_hpBar.zombieClass=8; s_hpBar.shownAt=now;
+    s_hpBar.userId=102; g_hpLifeUid[2]=102;
     sample(1,0); assert(tankHit==2 && !eyeReads);
-    g_hpTrackEnt=0; sample(1,0); assert(tankHit==2);
+    s_hpBar={}; sample(1,0); assert(tankHit==2);
     dispatch("tank_spawn",{-1,0,107});
+
+    // Two Tanks. Prefer active evidence, then a recent nearby impact.
+    world[2].origin[0]=200.f; world[7].origin[0]=700.f;
+    g_lastImpactPos[0]=700.f; g_haveImpactPos=true;
+    auto target = [](DWORD at,int expected) {
+        now=at; g_lastLocalGunImpactAt=at;
+        sample(1,0);
+        assert(tankHit==expected && entityReads==33 && !eyeReads);
+    };
+    for (DWORD start : {1000ul,0ul-3500ul,0ul-400ul,0ul-100ul}) {
+        s_localHit={2,&world[2],0,start};
+        target(start+400,2);
+        target(start+401,7);
+        s_hpBar.slot=2; s_hpBar.userId=102; s_hpBar.pawn=&world[2];
+        s_hpBar.zombieClass=8; s_hpBar.shownAt=start;
+        target(start+3500,2);
+        target(start+3501,7);
+        target(start+15000,7);
+        s_hpBar={};
+    }
+    s_localHit={2,&world[7],0,900}; target(1000,7);
+    s_localHit={2,&world[2],1,900}; target(1000,7);
+    s_localHit={2,&world[2],0,900};
+    g_hpLifeSpawn[2]=1; target(1000,7);
+    g_hpLifeSpawn[2]=0;
+    g_hpLifeDead[2]=true; target(1000,7);
+    g_hpLifeDead[2]=false; s_localHit={};
+    world[2].origin[0]=world[7].origin[0]=0.f;
+    g_haveImpactPos=false; g_lastImpactPos[0]=0; g_lastLocalGunImpactAt=0;
 
     bool head=false; hit=true;
     TryCiHitTrace({},head,true); checkHost(101);
@@ -243,9 +280,11 @@ def main():
 
     health, hud, events, queue, fx = map(read, (
         "si_health", "satellite_hud", "game_events", "damage_events_queue", "hit_feedback"))
+    checkpoint = read("checkpoint_damage")
     source = SOURCE.replace("// CHECKPOINT", "\n".join((
-        health[health.index("static int g_ckptDmgTankLast"):health.index("static bool NeedHealthProxyWorkLocal")],
-        health[health.index("void CheckpointDmgReset"):health.index("// SI hit, world HP bar")],
+        block(health, r"^unsigned SiDamageGeneration\("),
+        block(health, r"^TankFocus SiHealthTankFocus\("),
+        checkpoint[checkpoint.index("static int g_ckptDmgTankLast"):],
     ))).replace("// HUD", "\n".join((
         hud[hud.index("static constexpr int kWitchHpDefaultMax"):hud.index("void WitchHpHudResetPos")],
         block(hud, r"^static void WitchHpCaptureBaseline\("),

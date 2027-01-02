@@ -7,7 +7,7 @@
 
 struct RecvTable;
 
-// SI HP proxy, drop queue, checkpoint boss dmg, infected HP bar (Phase F-extra wave 6).
+// SI health proxy, attributed drops and the live infected health bar.
 
 void SiHealthProxyResolveBegin();
 int SiHealthProxyHookCount();
@@ -16,7 +16,6 @@ bool SiHealthHookRecvTable(RecvTable* table, const char* className);
 void SiHealthSampleMeleeWindow();
 void SiHealthResetCombatCache();
 void SiHealthHitArmTick(bool playable);
-void SiHealthCheckpointDmgPaintPump();
 extern bool g_optClientInfectedHp;
 extern bool g_optClientInfectedHpCompact;
 void SiHealthToggleInfectedHp();
@@ -31,14 +30,8 @@ unsigned SiDamageGeneration(int ent);
 unsigned SiDamageEpoch();
 
 void DrainHpDropQueue();
-// Checkpoint damage and the last observed boss have different lifetimes.
-void CheckpointDmgResetSample();
-void CheckpointDmgResetMap();
-void CheckpointOnTankSpawn(int userId);
-bool CheckpointObserveWitch(int entity);
-int CheckpointWitchKillTarget(void* event);
-void CheckpointOnWitchKilled();
-bool CheckpointReadHostWitchHealth(int* health, int* maximum);
 
-extern int g_hpTrackEnt;
-extern DWORD g_hpTrackUntil;
+// Hints never query the engine or retain a candidate from the caller.
+enum class TankFocus { None, RecentHit, HealthBar };
+TankFocus SiHealthTankFocus(int slot, const void* pawn, DWORD now);
+bool SiHealthBarCovers(int slot);

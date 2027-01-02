@@ -27,6 +27,7 @@
 #include "bus/helpers/skeeto_particle_api.h"
 #include "bus/helpers/skeeto_player_info.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "clientux/combat/skeeto_checkpoint_damage.h"
 #include "bus/skeeto_crash_report.h"
 #include "bus/skeeto_feature_gate.h"
 #include "bus/skeeto_game_window.h"
@@ -740,7 +741,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 		if (!g_hudVisibility.pauseSampling) {
 			AttackSampleJockeyHeight();
 			// Own Tank/Witch damage from local checkpoint fields (Paint thread, O(1) closed).
-			SiHealthCheckpointDmgPaintPump();
+			CheckpointDamagePaintPump();
 			ElimCkptPaintPump();
 			ChapStatsCkptPaintPump();
 		}

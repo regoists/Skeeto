@@ -22,8 +22,8 @@ def fixture():
         STUBS,
         *[line for line in settings.splitlines() if line.startswith(("bool g_optLocalCharChange ", "bool g_optLocalBug"))],
         local[local.index("static wchar_t s_characterNotice"):local.index("static bool LocalPlayOptsWanted")],
+        '#include "clientux/combat/skeeto_si_focus.h"',
         health[health.index("bool g_optClientInfectedHp ="):health.index("enum { kHpDropMax")],
-        block(health, r"^static void LocalPlayClearHpTrack\(\) \{"),
         block(health, r"^void SiHealthResetLives\("),
         block(health, r"^void SiHealthToggleInfectedHp\("),
         "void ToggleInfectedHp() {" + toggle + "}",
@@ -202,11 +202,11 @@ int main() {
 
     // SI health is independent of listen-server ownership.
     host = false;
-    g_hpTrackEnt = g_hpLocalSiEnt = 12;
+    s_hpBar.slot = s_localHit.slot = 12;
     g_hpLifeUid[64] = 1; g_hpLifeDead[64] = true;
-    ToggleInfectedHp(); assert(g_hpTrackEnt);
+    ToggleInfectedHp(); assert(s_hpBar.slot);
     ToggleInfectedHp();
-    assert(!g_hpTrackEnt && !g_hpLocalSiEnt && !g_hpLifeUid[64] && !g_hpLifeDead[64]);
+    assert(!s_hpBar.slot && !s_localHit.slot && !g_hpLifeUid[64] && !g_hpLifeDead[64]);
     g_hpMax[1] = 600; g_hpLifeSpawn[1] = 7; g_witchId[0] = 13;
     GameEventsLocalPlayOnRoundBoundary(false); assert(g_hpMax[1] == 600 && g_witchId[0] == 13);
     GameEventsLocalPlayOnRoundBoundary(true);

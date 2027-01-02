@@ -45,8 +45,9 @@ static void* g_engine=(void*)1;
 static void* g_surf=(void*)1;
 static bool g_menuVisible=false,g_menuParked=false;
 static bool g_optClientInfectedHp=false;
-static int g_offOrigin=-1,g_hpTrackEnt=0,g_hudFontTall=12;
-static DWORD g_hpTrackUntil=0;
+#include "clientux/combat/skeeto_si_focus.h"
+static SiHealthBar s_hpBar;
+static int g_offOrigin=-1,g_hudFontTall=12;
 static unsigned long g_dmgFont=1,g_hudFont=3,g_dmgCritFont=2;
 static unsigned long g_dmgFriendlyFireFont=4;
 static int g_dmgFontTall=24,g_dmgCritFontTall=34;
@@ -108,7 +109,8 @@ static void* VGet(void*,int slot){
         block(surface, r"^SurfScreenPaintCacheScope::~SurfScreenPaintCacheScope\("),
         block(surface, r"^bool SurfGetScreenSize\("),
         block(local, r"^static void PaintCharacterNotice\("),
-        block(health, r"^void SiHealthInfectedHpPaint\(").split("if (!g_hpTrackUntil", 1)[0] + "}",
+        block(health, r"^bool SiHealthBarCovers\("),
+        block(health, r"^void SiHealthInfectedHpPaint\(").split("if (!s_hpBar.slot)", 1)[0] + "}",
     ]) + "\n"
     source += proxy[proxy.index("bool g_optClientDmgNum ="):proxy.index("static int g_dmgPalLast")]
     source += settings + "\n".join([
@@ -282,7 +284,7 @@ int main(){
  assert(riseFirst.x==riseLast.x && riseLast.y<riseFirst.y);
  assert(driftLast.x-driftFirst.x>=45 && driftLast.y<driftFirst.y);
  g_optClientInfectedHp=true;
- g_hpTrackEnt=1;g_hpTrackUntil=clockNow+100;
+ s_hpBar.slot=1;s_hpBar.shownAt=clockNow-3400;
  for(float angle : {0.f,3.14f}){
   const auto start=position(DmgNumMotion::Drift,10,angle);
   const auto end=position(DmgNumMotion::Drift,300,angle);

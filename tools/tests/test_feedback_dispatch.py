@@ -130,10 +130,8 @@ static void FriendlyFireHudOnEvent(const PlayerInfo& attacker,const PlayerInfo& 
 static int uidOffset=100;
 static bool EngPlayerInfo(int idx, PlayerInfo* p) { p->userid=idx+uidOffset; return true; }
 static int EngPlayerForUserID(int userid) { return userid > 100 && userid <= 164 ? userid - 100 : 0; }
-static int g_hpLocalSiEnt = 0;
-static void* g_hpLocalSiEntity = nullptr;
-static unsigned g_hpLocalSiGeneration = 0;
-static DWORD g_hpLocalSiUntil = 0;
+#include "clientux/combat/skeeto_si_focus.h"
+static SiLocalHit s_localHit;
 static constexpr int kSiHpLimit = 1000000;
 static std::atomic_int g_hpLifeUid[65]{};
 static std::atomic_uint g_hpLifeSpawn[65]{};
@@ -142,7 +140,7 @@ static std::atomic_bool g_hpLifeDead[65]{};
 // queue and attribution implementations below remain production code.
 static void SiHealthResetLives() {
     for(int i=1;i<=64;++i) { g_hpLifeUid[i]=0; g_hpLifeSpawn[i]=0; g_hpLifeDead[i]=false; }
-    g_hpLocalSiEnt=0; g_hpLocalSiEntity=nullptr; g_hpLocalSiGeneration=0; g_hpLocalSiUntil=0;
+    s_localHit={};
 }
 static int g_offCheckpointDamageToTank = -1;
 static void ElimCkptResetSample() {}
@@ -154,7 +152,8 @@ static void WitchHpHudClear() {}
 static void BossDmgBoardClear() {}
 static void IgniteHudClear() {}
 static void TeamHudResetRuntimeState() {}
-static int g_hitDetectLogLeft = 0, g_feedbackLogLeft = 0;
+bool HitFeedbackTakeDetectionLog() { return false; }
+static int g_feedbackLogLeft = 0;
 static void LocalPlayNotifySiHp(void*,int,int,int) { ++bars; }
 static void ClientUxDmgOnSi(void*,int,int,int) { if(g_optClientDmgNum) ++damages; }
 static int deathCalls, deathSlot;
@@ -303,10 +302,10 @@ static bool ExtraCase(int test) {
         ok &= Check(particles==0 && g_fxJobN==1,"concurrent event must queue, not invoke Source effects");
         g_inFxPump=false; PumpGameThreadFeedback(); ok &= Check(particles==1,"queued concurrent work runs on Paint");
     } else if(test==11) {
-        g_hpLocalSiEnt=2; g_hpLocalSiEntity=&siPawn; g_hpLocalSiUntil=1200;
+        s_localHit={2,&siPawn,0,800};
         HpAimCache cache{};
         OnSiHealthDecreased(&siPawn,2,100,90,false,cache);
-        ok &= Check(bars==1 && g_hpLocalSiUntil==1200,"locked follow-up does not renew attribution");
+        ok &= Check(bars==1 && s_localHit.at==800,"locked follow-up does not renew attribution");
         tickNow=1201; siPawn.origin[1]=400;
         OnSiHealthDecreased(&siPawn,2,90,80,false,cache);
         ok &= Check(bars==1,"expired lock requires fresh aim confirmation");
@@ -472,7 +471,7 @@ static bool ExtraCase(int test) {
         g_lastLocalGunImpactAt=1000; Drop(2,90); DrainHpDropQueue();
         ok &= Check(traceCalls==0 && bars==0 && damages==0,"SI outside cone rejects both world consumers");
     } else if(test==39) {
-        g_hpLocalSiEnt=2; g_hpLocalSiEntity=&siPawn; g_hpLocalSiUntil=1400;
+        s_localHit={2,&siPawn,0,1000};
         siPawn.origin[0]=0; siPawn.origin[1]=200;
         g_lastLocalGunImpactAt=1000; Drop(2,90); DrainHpDropQueue();
         ok &= Check(traceCalls==0 && bars==0 && damages==0,"locked SI gun follow-up cannot bypass the aim cone");
@@ -806,7 +805,6 @@ class FeedbackDispatch(unittest.TestCase):
         extracted += section
         extracted += block(source, r'^void HitFeedbackResetStyleStreaks\(\)') + '\n'
         extracted += block(source, r'^void HitFeedbackPaintPump\(\)') + '\n'
-        extracted += block(si_health, r'^static void LocalPlayMarkLocalSi\([^;]+?\) \{') + '\n'
         for pattern in [r'^static bool HpAimHitConfirm\(',
                         r'^static void OnSiHealthDecreased\([^;]+?\) \{',
                         r'^void DrainHpDropQueue\(\) \{',

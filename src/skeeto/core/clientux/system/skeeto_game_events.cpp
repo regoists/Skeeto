@@ -36,6 +36,7 @@
 #include "killfeed/skeeto_killfeed_mod.h"
 #include "tab/skeeto_tab_board.h"
 #include "hud/satellite/skeeto_hud.h"
+#include "clientux/combat/skeeto_checkpoint_damage.h"
 #include "bus/skeeto_server_session.h"
 #include "bus/skeeto_world_lifecycle.h"
 #include "clientux/scan/skeeto_clientux_scan.h"

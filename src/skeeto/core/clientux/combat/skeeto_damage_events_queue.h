@@ -14,6 +14,7 @@ void EnqueueListenDamageEvent(void* ev, bool infected);
 void EnqueueListenBossSpawn(void* ev, bool tank);
 bool ListenDamageEventsPending();
 void DrainListenDamageEvents();
+bool HitFeedbackTakeDetectionLog();
 bool ListenDamageWanted();
 enum class ListenDamageSource { Common, Witch, Special, Tank };
 bool ListenDamageSourceAvailable(ListenDamageSource source);

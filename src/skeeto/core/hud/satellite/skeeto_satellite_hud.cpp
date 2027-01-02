@@ -2,6 +2,7 @@
 #include "hud/team/skeeto_idle_swap_hud.h"
 #include "hud/team/skeeto_team_hud_fonts.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "clientux/combat/skeeto_checkpoint_damage.h"
 #include "bus/helpers/skeeto_engine_client.h"
 #include "bus/helpers/skeeto_player_info.h"
 #include "bus/helpers/skeeto_entity.h"
@@ -18,7 +19,6 @@
 #include "hud/satellite/skeeto_hud.h"
 #include "clientux/listen/skeeto_listen_local.h"
 #include "clientux/listen/skeeto_listen_local_externs.h"
-#include "clientux/combat/skeeto_si_health.h"
 #include "clientux/combat/skeeto_hit_feedback.h"
 #include <algorithm>
 #include <climits>

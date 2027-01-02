@@ -10,9 +10,9 @@
 #include "clientux/combat/skeeto_client_dmg_num.h"
 #include "clientux/combat/skeeto_damage_kill_hud.h"
 #include "clientux/listen/skeeto_listen_local_externs.h"
-#include "clientux/combat/skeeto_si_health.h"
 #include "bus/engine/skeeto_netvars.h"
 #include "hud/satellite/skeeto_hud.h"
+#include "clientux/combat/skeeto_checkpoint_damage.h"
 #include "bus/helpers/skeeto_engine_client.h"
 #include "bus/helpers/skeeto_player_info.h"
 #include "bus/helpers/skeeto_entity.h"
@@ -29,7 +29,13 @@
 #include <cmath>
 #include <cstring>
 
-int g_hitDetectLogLeft = 80;
+// Paint drains all three sources against one diagnostic budget for this run.
+bool HitFeedbackTakeDetectionLog() {
+	static int remaining = 80;
+	if (remaining == 0) return false;
+	--remaining;
+	return true;
+}
 
 struct DamageEventRecord {
     DWORD sampledAt;
@@ -199,8 +205,7 @@ static void DispatchFriendlyFireConsumers(int localEnt, int localTeam,
 			}
 		}
 		HitFeedbackFf(damage, wx, wy, wz);
-		if (g_hitDetectLogLeft > 0) {
-			--g_hitDetectLogLeft;
+		if (HitFeedbackTakeDetectionLog()) {
 			Log("ff-event attacker=%d victim=%d/%d damage=%d",
 				localEnt, victimInfo.userid, victimEnt, damage);
 		}
