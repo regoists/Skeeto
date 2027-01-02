@@ -25,7 +25,7 @@ extern bool g_menuLayoutDry;
 void MenuUpdateScale();
 void MenuShellInvalidateFont();
 void MenuShellEnsureFont(int tall);
-unsigned long MenuOutlineTipFont(unsigned long* slot, int* epoch);
+unsigned long MenuOutlineTipFont();
 int SurfWrapDesign(int designY, COLORREF rgb, const wchar_t* text, int afterPad = 6);
 int UiBgA();
 int MenuSx(int x);

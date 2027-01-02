@@ -645,9 +645,7 @@ if (subN > 1) {
 		else
 			wcsncpy(tip, UiText(UiId::Text_465c2dbc, L"← 上一页（←键）"), 95);
 		tip[95] = 0;
-		static unsigned long s_worldPageTipFont = 0;
-		static int s_worldPageTipFontEpoch = 0;
-		const unsigned long useFont = MenuOutlineTipFont(&s_worldPageTipFont, &s_worldPageTipFontEpoch);
+		const unsigned long useFont = MenuOutlineTipFont();
 		const int tipY = MenuSy(g_menuFrameDesignH - MenuFooterReserve() - MenuDesignLineH());
 		const int tipX = MenuSx(14);
 		const int tipMaxR = MenuSx(MenuFrameDesignW() - 14);

@@ -196,9 +196,7 @@ void CareerArchiveMenuPaint(Line line, Rule rule, Footer footerNav, PageNav page
 	if (!g_menuLayoutDry) {
 		const wchar_t* tip = g_menuSub == 0 ? UiText(UiId::Text_b825dd88, L"→ 下一页（→键）")
 			: (g_menuSub == subN - 1 ? UiText(UiId::Text_465c2dbc, L"← 上一页（←键）") : UiText(UiId::Text_240b755c, L"←/→ 翻页（方向键）"));
-		static unsigned long s_careerTipFont = 0;
-		static int s_careerTipFontEpoch = 0;
-		const unsigned long useFont = MenuOutlineTipFont(&s_careerTipFont, &s_careerTipFontEpoch);
+		const unsigned long useFont = MenuOutlineTipFont();
 		const int tipY = MenuSy(g_menuFrameDesignH - MenuFooterReserve() - MenuDesignLineH());
 		SurfTextAt(useFont, MenuSx(14), tipY, RGB(255, 56, 56), tip);
 	}

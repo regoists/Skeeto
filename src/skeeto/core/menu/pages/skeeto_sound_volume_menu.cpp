@@ -246,9 +246,7 @@ if (!g_menuLayoutDry) {
 		: (g_menuSub >= subN - 1
 			? UiText(UiId::Text_465c2dbc, L"← 上一页（←键）")
 			: UiText(UiId::Text_240b755c, L"←/→ 翻页（方向键）"));
-	static unsigned long s_soundVolTipFont = 0;
-	static int s_soundVolTipFontEpoch = 0;
-	const unsigned long useFont = MenuOutlineTipFont(&s_soundVolTipFont, &s_soundVolTipFontEpoch);
+	const unsigned long useFont = MenuOutlineTipFont();
 	const int tipY = MenuSy(g_menuFrameDesignH - MenuFooterReserve() - MenuDesignLineH());
 	const int tipX = MenuSx(14);
 	const int tipMaxR = MenuSx(MenuFrameDesignW() - 14);

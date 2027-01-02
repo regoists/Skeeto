@@ -102,10 +102,11 @@ int main() {
     SurfWrapDesign(8, 0, std::wstring(251, L'a').c_str());
     assert(stream.size() == 2 && stream[0].text.size() == 250 && stream[1].text == L"a");
 
-    unsigned long tip = 0;
-    int epoch = -1;
-    const auto first = MenuOutlineTipFont(&tip, &epoch);
-    assert(first && first == tip && epoch == 1);
+    const auto first = MenuOutlineTipFont();
+    assert(first && first != g_surfDefaultText.font);
+    const auto warm = attempts;
+    for (int i = 0; i < 1000; ++i) assert(MenuOutlineTipFont() == first);
+    assert(attempts == warm);
     MenuShellEnsureFont(1);
     assert(g_surfDefaultText.tall == 12);
     MenuShellEnsureFont(200);
@@ -121,13 +122,19 @@ int main() {
     MenuShellInvalidateFont();
     MenuShellEnsureFont(36);
     assert(!g_surfDefaultText.font && !g_surfDefaultText.tall && attempts == before);
-    assert(!MenuOutlineTipFont(&tip, &epoch) && !tip && epoch == 2);
+    assert(!MenuOutlineTipFont() && attempts == before);
     g_sktUiFontsHold = false;
     fontOk = true;
     MenuShellEnsureFont(36);
     assert(g_surfDefaultText.font && g_surfDefaultText.tall == 36 && attempts == before + 1);
-    const auto restored = MenuOutlineTipFont(&tip, &epoch);
-    assert(restored && restored == first && restored == tip);
+    assert(MenuOutlineTipFont() == first);
+    ++g_sktFontEpoch;
+    MenuShellInvalidateFont();
+    MenuShellEnsureFont(36);
+    fontOk = false;
+    const auto retries = attempts;
+    for (int i = 0; i < 1000; ++i) assert(MenuOutlineTipFont() == g_surfDefaultText.font);
+    assert(attempts == retries + 1);
 }
 '''
 

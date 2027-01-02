@@ -287,9 +287,7 @@ void MenuPagePaint::PageNav(int pages) {
 	const wchar_t* tip = g_menuSub <= 0 ? UiText(UiId::Text_b825dd88, L"→ 下一页（→键）")
 		: g_menuSub >= pages - 1 ? UiText(UiId::Text_465c2dbc, L"← 上一页（←键）")
 		: UiText(UiId::Text_bf89c110, L"← 上一页（←键）   → 下一页（→键）");
-	static unsigned long tipFont = 0;
-	static int tipFontEpoch = 0;
-	const unsigned long useFont = MenuOutlineTipFont(&tipFont, &tipFontEpoch);
+	const unsigned long useFont = MenuOutlineTipFont();
 	const int left = MenuSx(14), right = MenuSx(MenuFrameDesignW() - 14);
 	const int width = SurfTextWFont(useFont, tip);
 	int x = left;

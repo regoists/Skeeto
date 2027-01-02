@@ -171,9 +171,7 @@ void SurvivorGlowMenuPaint(Line line, Rule rule, Footer footerNav,
 		const wchar_t* tip = g_menuSub <= 0 ? UiText(UiId::Text_b825dd88, L"→ 下一页（→键）")
 			: g_menuSub >= pageCount - 1 ? UiText(UiId::Text_465c2dbc, L"← 上一页（←键）")
 			: UiText(UiId::Text_240b755c, L"←/→ 翻页（方向键）");
-		static unsigned long s_glowPageTipFont = 0;
-		static int s_glowPageTipFontEpoch = 0;
-		const unsigned long useFont = MenuOutlineTipFont(&s_glowPageTipFont, &s_glowPageTipFontEpoch);
+		const unsigned long useFont = MenuOutlineTipFont();
 		const int tipY = MenuSy(g_menuFrameDesignH - MenuFooterReserve() - MenuDesignLineH());
 		SurfTextAt(useFont, MenuSx(14), tipY, RGB(255, 56, 56), tip);
 	}

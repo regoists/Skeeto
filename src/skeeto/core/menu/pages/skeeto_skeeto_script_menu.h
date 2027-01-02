@@ -292,9 +292,7 @@ if (!g_menuLayoutDry && subN > 1) {
 		: (g_menuSub + 1 < subN
 			? UiText(UiId::ScriptPageBoth, L"← 上一页 / → 下一页")
 			: UiText(UiId::Text_465c2dbc, L"← 上一页（←键）"));
-	static unsigned long s_sktScriptPageTipFont = 0;
-	static int s_sktScriptPageTipFontEpoch = 0;
-	const unsigned long useFont = MenuOutlineTipFont(&s_sktScriptPageTipFont, &s_sktScriptPageTipFontEpoch);
+	const unsigned long useFont = MenuOutlineTipFont();
 	const int tipY = MenuSy(g_menuFrameDesignH - MenuFooterReserve() - MenuDesignLineH());
 	const int tipX = MenuSx(14);
 	const int tipMaxR = MenuSx(MenuFrameDesignW() - 14);
