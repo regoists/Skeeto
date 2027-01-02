@@ -141,7 +141,7 @@ void weapon(const Loadout& l) {
 		if (live) soft(Glow,k-14,ty-6,102,75,Gold,133);
 		stamp(Plug,k,ty,color,live ? 255 : 151);
 		number(k+4,ty+10,13,i+1,color);
-		if (l.kinds[i]) icon(k+10,ty+13,55,34,l.kinds[i],l.me.melee);
+		if (l.kinds[i]) icon(k+10,ty+13,55,34,l.kinds[i],l.gear.melee);
 		else box(k+29,ty+30,16,2,Muted,148);
 	}
 }

@@ -121,7 +121,7 @@ void weapon(const Loadout& l) {
 		stamp(Keycap,x,top+4,selected?candy:Ink,215);
 		stamp(Keycap,x,top,selected?Gold:Paper,selected?255:145);
 		soft(Keycap,x+3,top+3,62,58,Ink,selected?211:186);
-		if (l.kinds[i]) icon(x+6,top+12,56,41,l.kinds[i],l.me.melee);
+		if (l.kinds[i]) icon(x+6,top+12,56,41,l.kinds[i],l.gear.melee);
 		else box(x+27,top+33,14,3,Muted,150);
 		soft(Bubble,x-4,top-6,24,23,selected?Gold:Paper,252);
 		centeredNumber(x+8,top+6,13,i+1,Ink);

@@ -304,7 +304,7 @@ void plate(Region r,float x,float y,float w,float h,DWORD color) {
     const auto b=bounds(x,y,w,h);
     blit(r,b.x,b.y,b.w,b.h,rgb(color),color>>24);
 }
-bool dual(const TeamHudSlot& me) { return loadoutDual(me); }
+bool dual(const SurvivorGear& gear) { return loadoutDual(gear); }
 void item(int kind,const char* melee,bool pair,float x,float y,float w,float h,bool center) {
     if (drawLoadoutIcon(px(x),px(y),px(w),px(h),kind,melee,pair,center)) return;
     if (texture<0) {

@@ -51,8 +51,9 @@ void ammoGauge(int clip, int capacity) {
 void loadout() {
 	const auto& me = *ui.self;
 	const int active = TeamHudReadHandleIdx(me.sampledPawn,g_offActiveWeapon);
-	const int kinds[] = {me.wep,me.side,me.nade,me.kit,me.pills};
-	const int ids[] = {me.priWepIdx,me.sideWepIdx,me.nadeIdx,me.kitIdx,me.pillsIdx};
+	const auto& gear = me.gear;
+	const int kinds[] = {gear.wep,gear.side,gear.nade,gear.kit,gear.pills};
+	const int ids[] = {gear.priWepIdx,gear.sideWepIdx,gear.nadeIdx,gear.kitIdx,gear.pillsIdx};
 	int slot = -1;
 	if (active > 0) {
 		for (int i=0; i<5; ++i)
@@ -65,10 +66,10 @@ void loadout() {
 	const int capacity = kind != TW_None ? WepClipCapResolve(active, kind) : 0;
 	if (capacity > 0) {
 		ReadWeaponAmmo(me.sampledPawn,active,kind,&clip,slot == 0 ? &reserve : nullptr);
-		if (slot == 0 && reserve < 0) reserve = me.ammo;
+		if (slot == 0 && reserve < 0) reserve = gear.ammo;
 	}
 	ammoGauge(clip,capacity);
-	ui.suite->weapon({me,kinds,slot,clip,reserve,capacity});
+	ui.suite->weapon({gear,kinds,slot,clip,reserve,capacity});
 }
 
 template<class Draw>

@@ -119,7 +119,7 @@ void squad(const TeamHudSlot* const* rows,int n) {
 			box(left+total-2,cy-2,2,10,Paper,227);
 		}
 		if (s.revive>=0 && s.revive<=1) box(left,cy+8,int(218*s.revive),2,Paper);
-		const int gear[]={s.nade,s.kit,s.pills};
+		const int gear[]={s.gear.nade,s.gear.kit,s.gear.pills};
 		for (int k=0;k<3;++k) icon(left+k*33,cy+10,27,22,gear[k]);
 		if (director) intensity(s,left+143,cy+21,OrbitMeter,105);
 	}
@@ -133,7 +133,7 @@ void gauge(const Gauge& g) {
 }
 
 void weapon(const Loadout& l) {
-	const auto& [me,kinds,slot,clip,reserve,capacity]=l;
+	const auto& [gear,kinds,slot,clip,reserve,capacity]=l;
 	const int cx=139, cy=ui.h-135;
 	const bool loaded=clip>=0 && capacity>0;
 	const float fraction=loaded ? (std::min)(1.f,float(clip)/capacity) : 1.f;
@@ -160,8 +160,8 @@ void weapon(const Loadout& l) {
 		const int h=clip<100 ? 55 : clip<1000 ? 42 : 30;
 		centeredNumber(cx,cy-3,h,clip,c==Mint ? Paper : c,true);
 		if (slot==0) centeredNumber(cx,cy+43,20,reserve,Muted);
-		icon(cx-45,cy-62,90,26,kinds[slot],me.melee);
-	} else if (slot>=0) icon(cx-45,cy-34,90,68,kinds[slot],me.melee);
+		icon(cx-45,cy-62,90,26,kinds[slot],gear.melee);
+	} else if (slot>=0) icon(cx-45,cy-34,90,68,kinds[slot],gear.melee);
 	else stamp(OrbitLogo,cx-38,cy-33,Muted);
 	if (slot>=0) label(ui.name,261,cy-34,195,TeamHudWepLabel(kinds[slot]),Paper);
 	box(254,cy-9,313,1,Muted,116);
@@ -175,7 +175,7 @@ void weapon(const Loadout& l) {
 			soft(Glow,x-32,y+4,64,37,c,138);
 			box(x-8,y+25,16,3,c);
 		}
-		if (kinds[i]) icon(x-22,y-16,44,32,kinds[i],me.melee);
+		if (kinds[i]) icon(x-22,y-16,44,32,kinds[i],gear.melee);
 		else box(x-6,y,12,2,Muted);
 		centeredNumber(x,y+39,13,i+1,active ? c : Muted);
 	}

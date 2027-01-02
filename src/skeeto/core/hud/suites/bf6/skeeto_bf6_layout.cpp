@@ -44,7 +44,7 @@ void rosterRow(const TeamHudSlot& s,int index,float top) {
 	} else if (!s.dead) {
 		const int used=number(right,int(middle*scale),13,value,c,true);
 		nameWidth-=(used+6)/scale;
-		const int kinds[]={s.nade,s.kit,s.pills};
+		const int kinds[]={s.gear.nade,s.gear.kit,s.gear.pills};
 		for (int i=0;i<3;++i) if (kinds[i])
 			kit::item(kinds[i],nullptr,false,x+1+13*i,middle-4.4f,8.8f,8.8f);
 	}
@@ -88,13 +88,13 @@ void gun(const Loadout& l,int i,const WeaponRow& row) {
 	if (!kind) return;
 	const auto [left,top,width,height]=equipmentPanel(i,true);
 	const float right=left+width,cy=top+height/2;
-	kit::item(kind,l.me.melee,kind==TW_Pistol && kit::dual(l.me),
+	kit::item(kind,l.gear.melee,kind==TW_Pistol && kit::dual(l.gear),
 		left+row.iconX,cy-row.iconHeight/2,45,row.iconHeight,false);
 
 	// Active rounds are sampled during this paint. The other row retains
 	// the inventory snapshot, including while holding a utility item.
-	const int clip=l.slot==i && l.clip>=0 ? l.clip : i ? l.me.sideClip : l.me.clip;
-	const int reserve=i || kind==TW_M60 ? -1 : l.slot==0 && l.reserve>=0 ? l.reserve : l.me.ammo;
+	const int clip=l.slot==i && l.clip>=0 ? l.clip : i ? l.gear.sideClip : l.gear.clip;
+	const int reserve=i || kind==TW_M60 ? -1 : l.slot==0 && l.reserve>=0 ? l.reserve : l.gear.ammo;
 	if (clip>=0) ammo(row,clip,reserve,right-6,cy,left+row.iconX+47.5f);
 }
 

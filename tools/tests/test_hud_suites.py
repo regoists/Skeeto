@@ -746,7 +746,7 @@ void checkTactical() {
     inspectingPanels=inspectingVoice=false;
     g_uiEnglish=false;
     auto& me=g_teamHudLocal;
-    me.clip=50; me.sideClip=15; me.ammo=360;
+    me.gear.clip=50; me.gear.sideClip=15; me.gear.ammo=360;
     me.hp=100; me.tempHp=0;
     for (auto& s : g_teamHudSlots) s={};
     for (int i=0;i<8;++i) {
@@ -799,7 +799,7 @@ void checkTactical() {
                 assert(uploads==before && sheetUploads==baked && atlasCreates==allocated);
             };
             for (int kind : {TW_SmgS,TW_M16}) {
-                me.wep=kind;
+                me.gear.wep=kind;
                 const auto stable=paint();
                 checkRoster(stable,8);
                 // MAC-10 50/1023 and M16 150/9999. BF6 adds the slash
@@ -852,10 +852,10 @@ void checkTactical() {
             assert(settled.panels[0]==0x1d && settled.panels[1]==2 && !settled.panels[2]);
             assert(settled.liveFills<moving.liveFills);
             if (!mw) {
-                me.pills=TW_None;
+                me.gear.pills=TW_None;
                 const auto empty=paint();
                 assert(empty.panels[2]==(1<<4) && empty.items==4);
-                me.pills=TW_Pills;
+                me.gear.pills=TW_Pills;
             }
             active=8;
             assert(paint().items==5 && !magazineReads);
@@ -1082,10 +1082,10 @@ int main() {
     Gdiplus::GdiplusStartupInput startup;
     assert(Gdiplus::GdiplusStartup(&token,&startup,nullptr)==Gdiplus::Ok);
     auto& m=g_teamHudLocal;
-    m.ent=1; m.present=m.nadeValid=true; m.sampledPawn=EntGet(1);
+    m.ent=1; m.present=m.gear.nadeValid=true; m.sampledPawn=EntGet(1);
     m.maxHp=100; m.hp=91; m.tempHp=8; m.revive=-1;
-    m.wep=TW_M16; m.priWepIdx=5; m.side=TW_Pistol; m.sideWepIdx=6;
-    m.nade=TW_Bile; m.nadeIdx=7; m.kit=TW_Kit; m.kitIdx=8; m.pills=TW_Pills; m.pillsIdx=9;
+    m.gear.wep=TW_M16; m.gear.priWepIdx=5; m.gear.side=TW_Pistol; m.gear.sideWepIdx=6;
+    m.gear.nade=TW_Bile; m.gear.nadeIdx=7; m.gear.kit=TW_Kit; m.gear.kitIdx=8; m.gear.pills=TW_Pills; m.gear.pillsIdx=9;
     wcscpy(m.name,L"一位名字非常长的玩家");
     for (auto& s : g_teamHudSlots) s=m;
     g_teamHudSlots[0].third=true;
@@ -1298,7 +1298,7 @@ int main() {
         HudSuiteMask(HudSuite::DeadPrint)=HudSuiteMask(HudSuite::Signal)=kHudSuitePartsAll;
         observer=true;
         g_dbgLifeState=2;
-        m.present=m.nadeValid=false;
+        m.present=m.gear.nadeValid=false;
         m.sampledPawn=nullptr;
         fishDraws=wakes=magazineReads=elimLines=0;
         assert(HudSuitesBegin() && !ui.self);
@@ -1307,7 +1307,7 @@ int main() {
         assert(!magazineReads && !fishDraws && !wakes && elimLines==5 && HudSuitesNeedKillFeed());
         g_dbgLifeState=0;
         observer=false;
-        m.present=m.nadeValid=true;
+        m.present=m.gear.nadeValid=true;
         m.sampledPawn=EntGet(1);
         assert(HudSuitesBegin() && ui.self==&m);
         HudSuitesPaint();

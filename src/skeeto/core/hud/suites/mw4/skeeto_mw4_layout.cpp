@@ -79,7 +79,7 @@ void rosterRow(const TeamHudSlot& s,float y,int variant,int index) {
 		widgets::velocity(int((x+146*k)*scale),line,Muted);
 		return;
 	}
-	const int supplies[]={s.nade,s.kit,s.pills};
+	const int supplies[]={s.gear.nade,s.gear.kit,s.gear.pills};
 	const float cy=y+(19-147*rake)*k;
 	for (int slot=0;slot<3;++slot) {
 		if (!supplies[slot]) continue;
@@ -157,24 +157,24 @@ void weapon(const Loadout& l) {
 	t::select(l.slot);
 	const float gun=t::right()-139;
 	const auto& kit=Kit();
-	const bool dual=l.me.side==TW_Pistol && t::dual(l.me);
+	const bool dual=l.gear.side==TW_Pistol && t::dual(l.gear);
 	for (const auto& c : cells) {
 		const int index=c.slot;
 		const float x=gun+c.offset;
 		const float weight=t::weight(index);
 		kit.background(c,gun,weight);
 		if (l.kinds[index]) {
-			t::item(l.kinds[index],l.me.melee,dual && index==1,x+c.w*.12f,c.y+c.h*.12f,
+			t::item(l.kinds[index],l.gear.melee,dual && index==1,x+c.w*.12f,c.y+c.h*.12f,
 				c.w*.76f,c.h*(c.quantity ? .56f : .76f));
 			if (c.quantity) kit.quantity[index].draw(gun);
 		}
 	}
 	kit.keys.draw(gun);
 
-	const int slot=l.slot>=0 ? l.slot : (l.me.wep ? 0 : 1);
+	const int slot=l.slot>=0 ? l.slot : (l.gear.wep ? 0 : 1);
 	const int kind=l.kinds[slot];
-	const int clip=l.clip>=0 ? l.clip : slot==0 ? l.me.clip : slot==1 ? l.me.sideClip : -1;
-	const int reserve=slot!=0 || kind==TW_M60 ? -1 : l.reserve>=0 ? l.reserve : l.me.ammo;
+	const int clip=l.clip>=0 ? l.clip : slot==0 ? l.gear.clip : slot==1 ? l.gear.sideClip : -1;
+	const int reserve=slot!=0 || kind==TW_M60 ? -1 : l.reserve>=0 ? l.reserve : l.gear.ammo;
 	const float left=gun-91, right=gun-12;
 	if (clip>=0) t::quad(left-8,399,99,61,0x84d8e9a0,t::MwAmmoLight);
 	for (const auto& band : kit.corners) band.draw(gun);
@@ -182,7 +182,7 @@ void weapon(const Loadout& l) {
 		kit.ticks.draw(gun);
 		ammunition(clip,reserve,right,right-left);
 	}
-	if (kind) t::title(kind,l.me.melee,dual && slot==1,right,435);
+	if (kind) t::title(kind,l.gear.melee,dual && slot==1,right,435);
 	if (clip>=0) {
 		const bool burst=(kind>=TW_Smg && kind<=TW_Mp5) || (kind>=TW_M16 && kind<=TW_M60);
 		kit.fire[burst].draw(gun);

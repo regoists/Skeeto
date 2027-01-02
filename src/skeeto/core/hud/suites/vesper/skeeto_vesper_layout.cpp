@@ -131,7 +131,7 @@ void weapon(const Loadout& l) {
 			soft(Glow,cx-47,cy-38,94,76,Gold,102);
 			stamp(Diadem,cx-45,cy-61,Gold);
 		}
-		icon(cx-23,cy-15,46,27,l.kinds[i],l.me.melee);
+		icon(cx-23,cy-15,46,27,l.kinds[i],l.gear.melee);
 		number(cx+5,cy+18,13,i+1,selected ? Gold : Paper,true);
 	}
 }

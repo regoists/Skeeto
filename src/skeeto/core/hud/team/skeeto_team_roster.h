@@ -1,5 +1,5 @@
 #pragma once
-#include "shared/skeeto_weapon_kind.h"
+#include "hud/team/skeeto_survivor_gear.h"
 #include <Windows.h>
 #include <cstdint>
 
@@ -42,26 +42,9 @@ struct TeamHudSlot {
 	int reviveBy;
 	int reviveByUserId;
 	wchar_t reviveByName[24];
-	int wep;
-	int side;
-	int clip;
-	int ammo;
-	int sideClip; // secondary gun magazine (-1 if none / melee)
-	int priWepIdx;
-	int sideWepIdx;
-	int nadeIdx, kitIdx, pillsIdx;
-	int nade;
-	bool nadeValid;
-	int kit;
-	int pills;
+	SurvivorGear gear;
 	int intensity;
-	char melee[24];
 	wchar_t name[24];
-};
-struct TeamHudGearCache {
-	void* pawn;
-	DWORD nextReadAt;
-	TeamHudSlot gear;
 };
 
 // Read-only views of storage private to skeeto_team_hud.cpp; addresses are stable.

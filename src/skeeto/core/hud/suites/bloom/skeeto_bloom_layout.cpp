@@ -139,7 +139,7 @@ void weapon(const Loadout& l) {
 		stamp(Wreath,x,y,White,selected ? 255 : l.kinds[i] ? 198 : 114);
 		stamp(Pip,x-3,y,selected ? Rose : Ink,selected ? 255 : 232);
 		centeredNumber(x+10,y+13,16,i+1,selected ? Ink : Paper);
-		icon(x+14,y+22,58,40,l.kinds[i],l.me.melee);
+		icon(x+14,y+22,58,40,l.kinds[i],l.gear.melee);
 	}
 }
 

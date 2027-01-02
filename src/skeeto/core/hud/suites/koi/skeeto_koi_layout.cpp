@@ -99,7 +99,7 @@ void squad(const TeamHudSlot* const* rows,int n) {
 			label(ui.micro,left+28-sw/2,top+57,sw,state,s.dead ? Paper : c);
 		}
 		if (s.dead) continue;
-		const int gear[]={s.nade,s.kit,s.pills};
+		const int gear[]={s.gear.nade,s.gear.kit,s.gear.pills};
 		for(int j=0;j<3;++j) icon(x+j*32,top+43,25,24,gear[j]);
 		if (director) intensity(s,x+113,top+55);
 	}
@@ -113,7 +113,7 @@ void gauge(const Gauge& g) {
 }
 
 void weapon(const Loadout& l) {
-	const auto& [me,kinds,slot,clip,reserve,capacity]=l;
+	const auto& [gear,kinds,slot,clip,reserve,capacity]=l;
 	const int y=page.right, right=ui.w-36;
 	const bool loaded=clip>=0 && capacity>0;
 	const auto c=loaded && clip*10<=capacity ? Coral : loaded && clip*4<=capacity ? Gold : Paper;
@@ -131,8 +131,8 @@ void weapon(const Loadout& l) {
 			}
 			edge-=number(edge,y+62,h,clip,c,true,true)+18;
 		}
-		if (loaded) icon(edge-142,y+28,140,42,kinds[slot],me.melee);
-		else icon(edge-73,y+28,72,58,kinds[slot],me.melee);
+		if (loaded) icon(edge-142,y+28,140,42,kinds[slot],gear.melee);
+		else icon(edge-73,y+28,72,58,kinds[slot],gear.melee);
 		label(ui.caption,edge-182,y+(loaded ? 89 : 105),180,TeamHudWepLabel(kinds[slot]),Paper,true);
 		if (loaded) {
 			stamp(KoiRail,right-190,y+109,Paper,61);
@@ -158,7 +158,7 @@ void weapon(const Loadout& l) {
 		}
 		const auto col=chosen ? Paper : kinds[i] ? Gold : Muted;
 		number(axis+31,cy-19,13,i+1,col,true);
-		if (kinds[i]) icon(cx-24,cy-17,48,38,kinds[i],me.melee);
+		if (kinds[i]) icon(cx-24,cy-17,48,38,kinds[i],gear.melee);
 		else box(cx-7,cy,14,2,Muted,152);
 		if (i<4 && !chosen && slot!=i+1) stamp(KoiPetal,axis-18,cy+pitch/2-10,Gold,154);
 	}

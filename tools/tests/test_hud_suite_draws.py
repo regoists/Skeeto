@@ -245,11 +245,11 @@ static void Step(const char* label) {
 
 static void Player(TeamHudSlot& s,int i) {
     s={};
-    s.present=s.nadeValid=true; s.ent=1; s.sampledPawn=EntGet(1); s.character=i&7;
+    s.present=s.gear.nadeValid=true; s.ent=1; s.sampledPawn=EntGet(1); s.character=i&7;
     s.maxHp=100; s.hp=91; s.tempHp=8; s.revive=-1; s.userid=20+i; s.steamAccount=100+i;
-    s.wep=TW_M16; s.priWepIdx=5; s.side=TW_Pistol; s.sideWepIdx=6;
-    s.nade=TW_Bile; s.nadeIdx=7; s.kit=TW_Kit; s.kitIdx=8; s.pills=TW_Pills; s.pillsIdx=9;
-    s.ammo=360; s.intensity=(i*29)%101;
+    s.gear.wep=TW_M16; s.gear.priWepIdx=5; s.gear.side=TW_Pistol; s.gear.sideWepIdx=6;
+    s.gear.nade=TW_Bile; s.gear.nadeIdx=7; s.gear.kit=TW_Kit; s.gear.kitIdx=8; s.gear.pills=TW_Pills; s.gear.pillsIdx=9;
+    s.gear.ammo=360; s.intensity=(i*29)%101;
     swprintf_s(s.name,L"Long survivor name %d",i);
 }
 
@@ -285,14 +285,14 @@ static void States(HudSuite suite) {
         // every optional instrument is off. Replay an interrupted switch.
         HudSuiteMask(suite)=0;
         HudSuiteSiCountFlag(suite)=HudSuiteMissionFlag(suite)=false;
-        me.clip=clipValue=50; me.sideClip=15; reserveValue=360;
+        me.gear.clip=clipValue=50; me.gear.sideClip=15; reserveValue=360;
         Step("roster and gear");
         active=6; clipValue=14; Step("sidearm");
         g_clock+=44; Step("half selected");
         active=8; Step("interrupt with kit");
         g_clock+=140; Step("kit selected");
         paired=true; active=6; clipValue=30; Step("dual pistols");
-        paired=false; me.wep=TW_None; me.priWepIdx=0; me.clip=15; clipValue=15;
+        paired=false; me.gear.wep=TW_None; me.gear.priWepIdx=0; me.gear.clip=15; clipValue=15;
         Step("pistol without primary");
         active=5; clipValue=150; reserveValue=9999;
         Player(me,0); Defaults(suite);
@@ -316,8 +316,8 @@ static void States(HudSuite suite) {
     me.cap=2; Step("pinned"); me.cap=0;
     me.third=true; me.hp=30; Step("third"); me.third=false;
     me.revive=.5f; Step("revive"); me.revive=-1;
-    me.tempHp=0; me.nade=me.kit=me.pills=TW_None; Step("empty gear");
-    me.side=TW_Melee; strcpy_s(me.melee,"katana"); active=6; Step("melee"); active=5;
+    me.tempHp=0; me.gear.nade=me.gear.kit=me.gear.pills=TW_None; Step("empty gear");
+    me.gear.side=TW_Melee; strcpy_s(me.gear.melee,"katana"); active=6; Step("melee"); active=5;
     Player(me,0);
     // Damage trail over time.
     me.hp=100; me.tempHp=0; Step("trail full"); me.hp=65; me.tempHp=10; Step("trail hit");
@@ -331,7 +331,7 @@ static void States(HudSuite suite) {
     g_teamHudSlots[0].dead=true; g_teamHudSlots[0].hp=0;
     g_teamHudSlots[1].incap=true; g_teamHudSlots[2].hanging=true; g_teamHudSlots[3].cap=1;
     g_teamHudSlots[4].third=true; g_teamHudSlots[4].hp=20; g_teamHudSlots[5].revive=.25f;
-    g_teamHudSlots[6].hp=1200; g_teamHudSlots[6].maxHp=1500; g_teamHudSlots[7].nade=TW_None;
+    g_teamHudSlots[6].hp=1200; g_teamHudSlots[6].maxHp=1500; g_teamHudSlots[7].gear.nade=TW_None;
     Step("squad conditions");
     faceId=60; Step("squad faces"); faceId=-1;
     // Components.
@@ -383,7 +383,7 @@ static void States(HudSuite suite) {
     }
     mapSize=0;
     // Death camera, idle and gates.
-    g_dbgLifeState=2; observer=true; me.present=me.nadeValid=false; me.sampledPawn=nullptr; Step("death camera");
+    g_dbgLifeState=2; observer=true; me.present=me.gear.nadeValid=false; me.sampledPawn=nullptr; Step("death camera");
     g_dbgLifeState=0; observer=false; Player(me,0);
     me.dead=true; Step("dead local slot"); me.dead=false;
     g_dbgLocalTeam=1; Step("idle without bot");
