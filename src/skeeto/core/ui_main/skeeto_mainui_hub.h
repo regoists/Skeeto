@@ -1,6 +1,7 @@
 #pragma once
 
 struct MainUiLayoutSlot;
+struct MainUiHitList;
 
 constexpr int kMainUiHubPageSize = 22;
 constexpr int kMainUiHubCols = 2;
@@ -27,6 +28,6 @@ void MainUiHubParameterized(int action, const char* parameter);
 bool MainUiOpenBattleReport();
 bool MainUiHubDispatch(int action);
 void MainUiHubPump();
-void MainUiHubDraw(bool registration);
+void MainUiHubDraw(MainUiHitList* registration);
 void MainUiServerPresentation(const MainUiLayoutSlot& slot, const wchar_t** name, const wchar_t** details,
                               unsigned* version);

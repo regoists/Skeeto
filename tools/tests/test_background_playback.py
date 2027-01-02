@@ -18,9 +18,12 @@ def check_controls(folder, skcmd):
     end = dispatch.index('case 19: AudioMixerToggleCategories()', start)
     home = 'static void Home(int action) {switch(action) {\n' + dispatch[start:end] + '}}\n'
     write_cpp(folder / "background_handlers.inc", "\n".join(commands + [home]))
+    # Exercise the control handlers without linking the separate Surface presentation.
+    menu = locate("skeeto_background_menu.cpp").read_text(encoding="utf-8-sig")
+    controls = write_cpp(folder / "background_keys.cpp", menu[:menu.index("void BackgroundEngineMenuPaint(")])
     exe = folder / "controls.exe"
     compile_cpp([Path(__file__).with_name("test_background_controls.cpp"),
-                 locate("skeeto_background_menu.cpp"), locate("skeeto_background_controls.cpp"),
+                 controls, locate("skeeto_background_controls.cpp"),
                  locate("skeeto_background_settings.cpp"), locate("skeeto_settings_registry.cpp"),
                  locate("skeeto_settings_fields.cpp")], exe, flags=(*CPP17, "/D_CRT_SECURE_NO_WARNINGS"),
                 includes=[CORE, folder])
@@ -42,7 +45,7 @@ def run():
 #include <cstdio>
 #include <float.h>
 #include "platform/skeeto_background.h"
-#include "menu/shell/skeeto_menu_params.h"
+#include "ui_main/skeeto_mainui_hits.h"
 #include "shared/skeeto_fcvar_bits.h"
 struct DlcCacheExtract {};
 static void DlcCacheExtractCancel(DlcCacheExtract*) {}
@@ -61,9 +64,8 @@ int SkeetoBackgroundFitMode(){return 0;}
                     r'^bool SkeetoBackgroundAcquireFrame\(']:
         source += block(cpp, pattern)
     source += r'''
-struct MainUiLayoutSlot{int id,action,parent,visible;char parameter[384]{};};
 static struct {
- MainUiLayoutSlot slots[3]={{709,929,-1,1},{710,928,-1,1},{711,929,800,1}};
+ MainUiLayoutSlot slots[3]{};
  int count=3;
 } g_mainUiAppliedLayout;
 static int g_mainUiPanel=0,g_mainUiFlyout=-1,g_mainUiCustomPage=0,g_mainUiCustomMenu=800;
@@ -71,8 +73,8 @@ static bool g_mainUiEditing=false;
 static bool MainUiEditorActive(){return g_mainUiEditing;}
 static int MainUiCustomPageSize(){return 9;}
 static MainUiLayoutSlot* MainUiLayoutFind(int id){for(auto& b:g_mainUiAppliedLayout.slots)if(b.id==id)return &b;return nullptr;}
-struct MainUiButton{int x0,y0,x1,y1,action;};static MainUiButton g_mainUiButtons[]={{0,0,240,46,709}};
-static int g_mainUiButtonCount=1,g_mainUiPlaybackDragId=-1;static double g_mainUiPlaybackFraction=0;
+static MainUiHitList hits;
+static int g_mainUiPlaybackDragId=-1;static double g_mainUiPlaybackFraction=0;
 static std::atomic_int g_backgroundPauseRequest{-1};
 static int echoes=0;
 static void ConEcho(const char*){++echoes;}
@@ -86,9 +88,6 @@ static bool SkCmdParseBoundedAt(const int* cmd,int,int lo,int hi,int* out){if(cm
     source += block(sliders, r'^void MainUiPlaybackDrag\(')
     source += block(skcmd, r'^void SkCmd_BackgroundPause\(')
     source += r'''
-using MainUiCvarSpec = skmenu::CvarSpec;
-static bool MainUiCvarParse(const char* text, MainUiCvarSpec* out){return skmenu::CvarParse(text,out);}
-static constexpr int kMainUiLayoutMax=3;
 static DWORD cvarTick=1000;
 static int cvarFlags=0,cvarReads=0,cvarWrites=0;
 static float cvarValue=2;
@@ -131,6 +130,11 @@ static void CheckCvarSlider(){
 }
 int main(){
  CheckCvarSlider();
+ for(int i=0;i<3;++i){
+  auto& slot=g_mainUiAppliedLayout.slots[i];slot=MainUiLayoutBlank();
+  slot.id=709+i;slot.action=i==1?928:929;slot.parent=i==2?800:-1;
+ }
+ hits.Add(0,0,240,46,709);
  InitializeCriticalSection(&g_lock);g_lockReady=true;g_enabled=true;g_menuActive=true;
  g_wake=CreateEventW(nullptr,FALSE,FALSE,nullptr);g_audioWake=CreateEventW(nullptr,FALSE,FALSE,nullptr);
  g_playbackDuration=600000000;g_playbackSeekable=true;
@@ -161,15 +165,15 @@ int main(){
  assert(SkeetoBackgroundSeek(400000000));assert(g_seekEpoch!=workerEpoch);PlaybackSeekRequest(&target);assert(target==400000000);
  // Production progress input: previews do not seek; a release submits once.
  assert(MainUiPlaybackSlider(709)&&!MainUiPlaybackSlider(710));const unsigned beforeDrag=g_seekEpoch;
- for(int x=0;x<300;x+=10)MainUiPlaybackDrag(g_mainUiButtons,g_mainUiButtonCount,709,x,false);
+ for(int x=0;x<300;x+=10)MainUiPlaybackDrag(hits,709,x,false);
  assert(g_seekEpoch==beforeDrag&&g_mainUiPlaybackDragId==709&&g_mainUiPlaybackFraction==1);
- MainUiPlaybackDrag(g_mainUiButtons,g_mainUiButtonCount,709,120,true);assert(g_seekEpoch==beforeDrag+1&&g_mainUiPlaybackDragId==-1);PlaybackSeekRequest(&target);assert(target==300000000);
+ MainUiPlaybackDrag(hits,709,120,true);assert(g_seekEpoch==beforeDrag+1&&g_mainUiPlaybackDragId==-1);PlaybackSeekRequest(&target);assert(target==300000000);
  g_render.sourceTime=100000000;MainUiPlaybackStep(709,1);PlaybackSeekRequest(&target);assert(target==150000000);
  MainUiPlaybackStep(709,-1);PlaybackSeekRequest(&target);assert(target==50000000);
  g_mainUiFlyout=12;assert(MainUiPlaybackSlider(kMainUiCustomItemAction));g_mainUiEditing=true;assert(!MainUiPlaybackSlider(kMainUiCustomItemAction));g_mainUiEditing=false;
  g_mainUiPanel=1;assert(MainUiPlaybackSlider(929)&&!MainUiPlaybackSlider(928)&&!MainUiPlaybackSlider(kMainUiCustomItemAction));g_mainUiPanel=2;assert(!MainUiPlaybackSlider(929));g_mainUiPanel=0;
  g_mainUiAppliedLayout.slots[2].visible=0;assert(!MainUiPlaybackSlider(kMainUiCustomItemAction));g_mainUiAppliedLayout.slots[2].visible=1;g_mainUiFlyout=-1;
- g_playbackSeekable=false;const unsigned unavailable=g_seekEpoch;MainUiPlaybackDrag(g_mainUiButtons,g_mainUiButtonCount,709,240,true);assert(g_seekEpoch==unavailable);g_playbackSeekable=true;
+ g_playbackSeekable=false;const unsigned unavailable=g_seekEpoch;MainUiPlaybackDrag(hits,709,240,true);assert(g_seekEpoch==unavailable);g_playbackSeekable=true;
  // Console callback only publishes bounded intent, without touching playback.
  int command[]={1,0};SkCmd_BackgroundPause(command);assert(g_backgroundPauseRequest==2);
  command[0]=2;SkCmd_BackgroundPause(command);assert(g_backgroundPauseRequest==0);command[1]=1;SkCmd_BackgroundPause(command);assert(g_backgroundPauseRequest==1);

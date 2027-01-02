@@ -27,8 +27,6 @@ int MainUiHit(int x, int y);
 void MainUiSound(bool select);
 
 MainUiEditorView MainUiEditorGetView();
-void MainUiEditorClearHits();
-void MainUiEditorAddHit(int x0, int y0, int x1, int y1, int action);
 bool MainUiEditorResizeHit(int action, int x, int y);
 COLORREF MainUiAccentColor();
 COLORREF MainUiSlotColor(int preset);

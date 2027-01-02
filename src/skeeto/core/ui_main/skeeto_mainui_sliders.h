@@ -3,10 +3,10 @@
 #include <Windows.h>
 
 struct MainUiLayoutSlot;
-struct MainUiButton { int x0, y0, x1, y1, action; };
+struct MainUiHitList;
 
 // All slider caches and drag previews belong to Paint.
-void MainUiPlaybackDrag(const MainUiButton* buttons, int count, int action, int x, bool final);
+void MainUiPlaybackDrag(const MainUiHitList& hits, int action, int x, bool final);
 void MainUiPlaybackCancelDrag();
 void MainUiSetCvarSlider(const MainUiLayoutSlot& slot, unsigned revision, float fraction, int direction,
 	bool throttled, bool final);

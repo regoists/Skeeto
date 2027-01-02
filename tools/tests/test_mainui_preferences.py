@@ -142,8 +142,10 @@ void MainUiServicesMarkCurrentInvalid(){}
     source += r'''
 #include "ui_main/skeeto_mainui_home_view.h"
 #include "ui_main/skeeto_mainui_slot_paint.h"
-static int g_mainUiSw=1920,g_mainUiSh=1080,drawCalls=0,g_mainUiButtonCount=0;
-static MainUiButton g_mainUiButtons[kMainUiHitMax]{}, paintedQuit{};
+#include "ui_main/skeeto_mainui_hits.h"
+static int g_mainUiSw=1920,g_mainUiSh=1080,drawCalls=0;
+static MainUiHitList s_homeHits;
+static MainUiButton paintedQuit{};
 static unsigned long g_mainUiFonts[4]{1,2,3,4};
 static bool g_mainUiMouseMode=false;
 static std::atomic_bool g_mainUiUnderlay{false};
@@ -160,7 +162,7 @@ static int banners=0;
 static bool Active(){return MainUiTheme()!=0;}
 static void Banner(Box){++banners;}
 }
-void MainUiDrawFriends(const MainUiLayoutSlot&,int,int,int,int,bool reg){if(!reg)++drawCalls;}
+void MainUiDrawFriends(const MainUiLayoutSlot&,int,int,int,int,MainUiHitList* reg){if(!reg)++drawCalls;}
 void MainUiDrawElement(const MainUiLayoutSlot&,int,int,int,int){++drawCalls;}
 void MainUiDrawAccentLine(const MainUiLayoutSlot&,int,int,int,int){++drawCalls;}
 static int g_mainUiFontPx[4]{};
@@ -174,7 +176,7 @@ void MainUiPaintSlot(const MainUiLayoutSlot&, const MainUiSlotPaintState&, int i
     source += function(home_view, "MainUiLayoutSlot* MainUiLayoutFind(int id)")
     source += function(home_view, "int MainUiSlotHeight(")
     source += function(home_view, "void MainUiDrawSlot(")
-    source += function(home_view, "void MainUiDrawLayout(bool registration)")
+    source += function(home_view, "void MainUiDrawLayout(MainUiHitList* registration)")
     source += r'''
 static int g_sktFontEpoch=1, measurements, usage;
 static wchar_t drawn[192];
@@ -198,8 +200,8 @@ static bool g_optBackgroundEngine=true,g_optBackgroundRandomStart=false;
 static int g_backgroundFit=0;
 static wchar_t g_mainUiBgName[]=L"test.mp4";
 static const wchar_t* BackgroundFitNameW(int){return L"Cover";}
-static void BackgroundPage(bool registerButtons,int sw,int sh,bool autoScale){
- g_mainUiButtonCount=0;
+static void BackgroundPage(MainUiHitList* registerButtons,int sw,int sh,bool autoScale){
+ if (registerButtons) registerButtons->Clear();
  float scale=(sw-48.f)/1040.f;float v=(sh-48.f)/600.f;if(v<scale)scale=v;
  const int bodyFontPx = std::clamp(int(14 * (autoScale ? scale : 1.f) + .5f), 12, 192);
  g_mainUiFontPx[2] = (bodyFontPx + 1) & ~1;
@@ -207,7 +209,7 @@ static void BackgroundPage(bool registerButtons,int sw,int sh,bool autoScale){
  COLORREF white=RGB(244,245,246),muted=RGB(145,155,167);
  auto text=[](int,int,int,COLORREF,const wchar_t*,int){};
  auto button=[&](int x,int y,int w,int h,int id,const wchar_t*) {
-     if (registerButtons) g_mainUiButtons[g_mainUiButtonCount++]={x,y,x+w,y+h,id};
+     if (registerButtons) registerButtons->Add(x, y, x+w, y+h, id);
  };
  auto slider=[&](int y,int action,const wchar_t*){button(rx+U(250),y-U(4),U(358),U(30),action,nullptr);};
 '''
@@ -252,17 +254,17 @@ static void DefaultQuitBounds() {
     for (const auto& screen : screens) {
         g_mainUiSw = screen[0];
         g_mainUiSh = screen[1];
-        g_mainUiButtonCount = 0;
+        s_homeHits.count = 0;
         paintedQuit = {};
-        MainUiDrawLayout(true);
-        MainUiDrawLayout(false);
+        MainUiDrawLayout(&s_homeHits);
+        MainUiDrawLayout(nullptr);
         const auto& q = paintedQuit;
         assert(q.action == 5 && q.x0 >= 0 && q.y0 >= 0 && q.x1 <= g_mainUiSw && q.y1 < g_mainUiSh);
         assert(MainUiHit(q.x0,q.y0) == 5 && MainUiHit(q.x1-1,q.y1-1) == 5);
         assert(MainUiHit(q.x0,q.y0-1) != 5 && MainUiHit(q.x1-1,q.y1) != 5);
         int above = 0, below = g_mainUiSh;
-        for (int i = 0; i < g_mainUiButtonCount; ++i) {
-            const auto& b = g_mainUiButtons[i];
+        for (int i = 0; i < s_homeHits.count; ++i) {
+            const auto& b = s_homeHits.rows[i];
             if (b.action == 5 || b.x1 <= q.x0 || b.x0 >= q.x1) continue;
             assert(b.y1 < q.y0 || b.y0 > q.y1);
             if (b.y1 < q.y0) above = (std::max)(above,b.y1);
@@ -272,7 +274,7 @@ static void DefaultQuitBounds() {
     }
     g_mainUiSw = 1920;
     g_mainUiSh = 1080;
-    drawCalls = g_mainUiButtonCount = skmain::banners = 0;
+    drawCalls = s_homeHits.count = skmain::banners = 0;
 }
 
 static void ProfileDefaults() {
@@ -591,39 +593,39 @@ int main(int argc,char**){
  std::string missing=body;pos=missing.find("fixed_shortcuts=");end=missing.find('\n',pos);missing.erase(pos,end-pos+1);assert(MainUiConfigApply(missing.data(),true));assert(g_mainUiShortcuts.fixed);
  // Use the production draw/registration function: transparent flyouts suppress every root item.
  MainUiApplyEditorAppearance(3, false);
- g_mainUiFlyout=-1;MainUiDrawLayout(false);MainUiDrawLayout(true);assert(drawCalls>0&&g_mainUiButtonCount>0);
+ g_mainUiFlyout=-1;MainUiDrawLayout(nullptr);MainUiDrawLayout(&s_homeHits);assert(drawCalls>0&&s_homeHits.count>0);
  assert(skmain::banners==1);
  auto* tool=MainUiLayoutFind(208);assert(tool);const int toolY=tool->y;
- tool->y=96;MainUiDrawLayout(false);tool->y=toolY;assert(skmain::banners==1);
+ tool->y=96;MainUiDrawLayout(nullptr);tool->y=toolY;assert(skmain::banners==1);
  auto* welcome=MainUiLayoutFind(700);assert(welcome);++welcome->x;
- MainUiDrawLayout(false);--welcome->x;assert(skmain::banners==1);
- g_mainUiAppliedLayout.hideDecor=true;MainUiDrawLayout(false);
+ MainUiDrawLayout(nullptr);--welcome->x;assert(skmain::banners==1);
+ g_mainUiAppliedLayout.hideDecor=true;MainUiDrawLayout(nullptr);
  g_mainUiAppliedLayout.hideDecor=false;assert(skmain::banners==1);
  // A compact profile leaves a header band above two columns. An occupied band must not be painted.
  MainUiLayoutSlot compact[]={*welcome,MainUiLayoutBlank(),MainUiLayoutBlank()};
  compact[0].x=0;compact[0].y=16;compact[1].y=compact[2].y=120;compact[2].x=264;
  memcpy(g_mainUiAppliedLayout.slots,compact,sizeof(compact));g_mainUiAppliedLayout.count=3;
- MainUiDrawLayout(false);MainUiDrawLayout(true);assert(skmain::banners==2);
- g_mainUiAppliedLayout.slots[2].y=12;MainUiDrawLayout(false);assert(skmain::banners==2);
+ MainUiDrawLayout(nullptr);MainUiDrawLayout(&s_homeHits);assert(skmain::banners==2);
+ g_mainUiAppliedLayout.slots[2].y=12;MainUiDrawLayout(nullptr);assert(skmain::banners==2);
  MainUiLayoutReset();
- drawCalls=g_mainUiButtonCount=0;g_mainUiFlyout=12;g_mainUiBackdrop=0;MainUiDrawLayout(false);MainUiDrawLayout(true);assert(!drawCalls&&!g_mainUiButtonCount);
- g_mainUiBackdrop=100;MainUiDrawLayout(false);MainUiDrawLayout(true);assert(!drawCalls&&!g_mainUiButtonCount);
- g_mainUiFlyout=-1;MainUiDrawLayout(false);MainUiDrawLayout(true);assert(drawCalls>0&&g_mainUiButtonCount>0);
+ drawCalls=s_homeHits.count=0;g_mainUiFlyout=12;g_mainUiBackdrop=0;MainUiDrawLayout(nullptr);MainUiDrawLayout(&s_homeHits);assert(!drawCalls&&!s_homeHits.count);
+ g_mainUiBackdrop=100;MainUiDrawLayout(nullptr);MainUiDrawLayout(&s_homeHits);assert(!drawCalls&&!s_homeHits.count);
+ g_mainUiFlyout=-1;MainUiDrawLayout(nullptr);MainUiDrawLayout(&s_homeHits);assert(drawCalls>0&&s_homeHits.count>0);
  DisplayPreferences();
  puts("PASS: display controls and retry timing, fixed keys without bind mutation, opt-out/custom bind/unbind, action grouping, appearance roundtrip and invalid-color rollback, imported scheme key isolation, local opt-out persistence, transparent submenu draw/hit suppression and restore.");
  if(argc>1)return 0;
  // Actual background-page branch: one pause/progress row and disjoint hitboxes.
  const int screens[][2]={{640,480},{1024,768},{1920,1080},{2560,1080}};
  for (const auto& screen : screens) for (bool autoScale : {false,true}) {
-    BackgroundPage(true,screen[0],screen[1],autoScale);
+    BackgroundPage(&s_homeHits,screen[0],screen[1],autoScale);
     bool pause=false,progress=false;
-    for (int i=0; i<g_mainUiButtonCount; ++i) {
-        const auto& a = g_mainUiButtons[i];
+    for (int i=0; i<s_homeHits.count; ++i) {
+        const auto& a = s_homeHits.rows[i];
         assert(a.x0<a.x1 && a.y0<a.y1 && a.x0>=0 && a.y0>=0 && a.x1<=screen[0] && a.y1<=screen[1]);
         if (a.action==928) {assert(!pause);pause=true;}
         if (a.action==929) {assert(!progress);progress=true;}
-        for (int j=i+1; j<g_mainUiButtonCount; ++j) {
-            const auto& b = g_mainUiButtons[j];
+        for (int j=i+1; j<s_homeHits.count; ++j) {
+            const auto& b = s_homeHits.rows[j];
             if (!(a.x1<=b.x0 || b.x1<=a.x0 || a.y1<=b.y0 || b.y1<=a.y0)) {
                 fprintf(stderr,"Overlapping background hitboxes at %d x %d: %d and %d\n",screen[0],screen[1],a.action,b.action);
                 return 1;
@@ -631,8 +633,10 @@ int main(int argc,char**){
         }
     }
     assert(pause && progress);
-    BackgroundPage(false,screen[0],screen[1],autoScale);
-    assert(!g_mainUiButtonCount);
+    const auto registered = s_homeHits;
+    BackgroundPage(nullptr,screen[0],screen[1],autoScale);
+    assert(s_homeHits.count==registered.count);
+    assert(!memcmp(s_homeHits.rows,registered.rows,sizeof(MainUiButton)*registered.count));
  }
 }
 '''

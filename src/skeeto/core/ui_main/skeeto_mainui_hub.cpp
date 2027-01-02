@@ -201,7 +201,7 @@ void MainUiServerPresentation(const MainUiLayoutSlot& b,const wchar_t** name,con
  *name=c.name;*details=c.details;*version=g_mainUiHub.revision+1;
 }
 
-void MainUiHubDraw(bool registration){
+void MainUiHubDraw(MainUiHitList* registration){
  float s=(g_mainUiSw-48.f)/1040.f;if((g_mainUiSh-48.f)/600.f<s)s=(g_mainUiSh-48.f)/600.f;auto U=[=](int v){return (int)(v*s+.5f);};int ox=(g_mainUiSw-U(1040))/2,oy=(g_mainUiSh-U(600))/2;
  const bool wide=g_mainUiPanel>=5&&g_mainUiPanel<=7;
  int x=ox+U(wide?kMainUiHubPadX:312);

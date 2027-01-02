@@ -1,4 +1,5 @@
 #include "ui_main/skeeto_mainui_home_paint.h"
+#include "ui_main/skeeto_mainui_hits.h"
 #include "ui_main/skeeto_mainui_skin.h"
 #include "ui_main/art/skeeto_mainui_themes.h"
 #include "ui_main/skeeto_mainui_preferences.h"
@@ -149,7 +150,7 @@ int MainUiFlyoutItems(MainUiFlyItem* items) {
 static DWORD g_mainUiBgReadAt=0;
 static wchar_t g_mainUiBgName[112]{};
 
-void MainUiDrawHome(bool registerButtons) {
+void MainUiDrawHome(MainUiHitList* registerButtons) {
 	if(MainUiEditorActive()){MainUiDrawEditor(registerButtons);return;}
 	const float a=(g_mainUiSw-48.f)/1040.f,b=(g_mainUiSh-48.f)/600.f;
 	const float s=a<b ? a : b;
@@ -172,7 +173,7 @@ void MainUiDrawHome(bool registerButtons) {
 	const int focus=g_mainUiMouseMode?hover:g_mainUiFocus;
 	const bool themed=!registerButtons&&skmain::Begin(MainUiTheme(),s,g_mainUiSw,g_mainUiSh,
 	    MainUiMotionEnabled()&&!g_mainUiUnderlay,focus,g_mainUiPanel,g_mainUiFlyout);
-	if (registerButtons) g_mainUiButtonCount=0;
+	if (registerButtons) registerButtons->Clear();
 	else if (g_mainUiPanel==1) {
 		// Invalidate fitted text before any labels are drawn, not mid-frame.
 		const DWORD now=GetTickCount();
@@ -183,7 +184,7 @@ void MainUiDrawHome(bool registerButtons) {
 		}
 	}
 	auto region=[&](int x,int y,int w,int h,int id) {
-		if (registerButtons && g_mainUiButtonCount<kMainUiHitMax) g_mainUiButtons[g_mainUiButtonCount++]={x,y,x+w,y+h,id};
+		if (registerButtons) registerButtons->Add(x, y, x+w, y+h, id);
 	};
 	auto button=[&](int x,int y,int w,int h,int id,const wchar_t* title,bool arrow=false) {
 		region(x,y,w,h,id);

@@ -32,9 +32,9 @@ static unsigned g_mainUiTextRevision = 0;
 static unsigned long g_mainUiFonts[4]{};
 static int g_mainUiFontPx[4]{};
 static std::atomic_bool g_mainUiInputReady{false}, g_mainUiUnderlay{false};
-struct MainUiButton { int x0, y0, x1, y1, action; };
-static MainUiButton g_mainUiButtons[kMainUiHitMax]{};
-static int g_mainUiButtonCount = 0, saves = 0;
+#include "ui_main/skeeto_mainui_hits.h"
+static MainUiHitList s_homeHits;
+static int saves = 0;
 
 static int s_mainUiTheme=3, previewTheme=-1, banners=0, plates=0;
 const wchar_t* MainUiThemeLabel(int index){assert(index>=0&&index<kMainUiThemeCount);return L"Theme";}
@@ -113,18 +113,18 @@ int main() {
     g_mainUiInputReady = true;
     MainUiEditorBegin();
     assert(MainUiEditorActive() && g_mainUiFocus == kMainUiEditorHitBase);
-    MainUiDrawEditor(true);
-    assert(g_mainUiButtonCount > 0 && MainUiEditorHitAllowed(kMainUiEditorHitBase));
+    MainUiDrawEditor(&s_homeHits);
+    assert(s_homeHits.count > 0 && MainUiEditorHitAllowed(kMainUiEditorHitBase));
     assert(!MainUiEditorHitAllowed(kMainUiEditorHitBase + savedCount));
 
     // All theme tabs are usable on an empty canvas too. Registration
     // cannot bake textures. Only the preview sees a draft until Apply is pressed.
     for(int width:{640,1024,1920,3440}) {
         g_mainUiSw=width;g_mainUiSh=width==640?480:width==1024?768:1080;
-        MainUiDrawEditor(true);
+        MainUiDrawEditor(&s_homeHits);
         int tabs=0,right=0;
-        for(int i=0;i<g_mainUiButtonCount;++i){
-            auto& hit=g_mainUiButtons[i];
+        for(int i=0;i<s_homeHits.count;++i){
+            auto& hit=s_homeHits.rows[i];
             if(hit.action<kMainUiFirstThemeAction||hit.action>=kMainUiFirstThemeAction+kMainUiThemeCount)continue;
             assert(hit.action==kMainUiFirstThemeAction+tabs&&MainUiEditorHitAllowed(hit.action));
             assert(hit.x0>=right&&hit.x1<=g_mainUiSw&&hit.x1>hit.x0&&hit.y0>=0&&hit.y1>hit.y0);
@@ -135,11 +135,11 @@ int main() {
     // Drive the registered rectangles through Poll, including the press and
     // release edges. Calling EditorAction directly missed the old ID cutoff.
     auto frame=[](int tab,int pressed) {
-        MainUiDrawEditor(true);
+        MainUiDrawEditor(&s_homeHits);
         mouseX=mouseY=-1;
         if(tab>=0) {
-            for(int i=0;i<g_mainUiButtonCount;++i) {
-                const auto& hit=g_mainUiButtons[i];
+            for(int i=0;i<s_homeHits.count;++i) {
+                const auto& hit=s_homeHits.rows[i];
                 if(hit.action!=kMainUiFirstThemeAction+tab)continue;
                 mouseX=(hit.x0+hit.x1)/2;mouseY=(hit.y0+hit.y1)/2;
                 break;
@@ -149,7 +149,7 @@ int main() {
         key=pressed;
         MainUiEditorPoll();
         banners=plates=0;
-        MainUiDrawEditor(false);
+        MainUiDrawEditor(nullptr);
     };
     frame(-1,-1); // Seed the editor's first input sample.
     frame(0,VK_LBUTTON);frame(1,-1);
@@ -170,7 +170,7 @@ int main() {
     assert(!MainUiEditorHitAllowed(kMainUiFirstThemeAction));
     MainUiEditorAction(kMainUiFirstThemeAction);
     MainUiEditorBack();
-    MainUiDrawEditor(false);assert(previewTheme==2);
+    MainUiDrawEditor(nullptr);assert(previewTheme==2);
     assert(MainUiEditorActive() && MainUiEditorHitAllowed(700));
     MainUiEditorAction(702);
     assert(MainUiEditorTextActive() && MainUiEditorHitAllowed(732) && !MainUiEditorHitAllowed(724));
@@ -179,19 +179,19 @@ int main() {
     for (int width:{640,1024,1920,3440}) {
         g_mainUiSw=width;g_mainUiSh=width==640?360:width==1024?768:1080;
         int before=skedit::paints;
-        MainUiDrawEditor(true);
-        assert(g_mainUiButtonCount==3 && skedit::paints==before);
-        for (int i=0;i<g_mainUiButtonCount;++i) {
-            const auto& hit=g_mainUiButtons[i];
+        MainUiDrawEditor(&s_homeHits);
+        assert(s_homeHits.count==3 && skedit::paints==before);
+        for (int i=0;i<s_homeHits.count;++i) {
+            const auto& hit=s_homeHits.rows[i];
             assert(MainUiEditorHitAllowed(hit.action));
             assert(hit.x0>=0 && hit.y0>=0 && hit.x1<=width && hit.y1<=g_mainUiSh);
         }
-        MainUiDrawEditor(false);
+        MainUiDrawEditor(nullptr);
         assert(skedit::paints==before+1);
     }
     MainUiEditorAction(kMainUiFirstThemeAction+1);
     MainUiEditorAction(732);
-    MainUiDrawEditor(false);assert(previewTheme==2);
+    MainUiDrawEditor(nullptr);assert(previewTheme==2);
     assert(!MainUiEditorTextActive());
     MainUiEditorAction(710);
     assert(g_mainUiAppliedLayout.slots[0].w == savedWidth);
@@ -199,7 +199,7 @@ int main() {
     assert(!MainUiEditorActive() && saves == 0 && g_mainUiAppliedLayout.slots[0].w == savedWidth);
 
     MainUiEditorBegin();
-    MainUiDrawEditor(false);assert(previewTheme==3&&MainUiTheme()==3);
+    MainUiDrawEditor(nullptr);assert(previewTheme==3&&MainUiTheme()==3);
     MainUiEditorAction(kMainUiFirstThemeAction+1);
     MainUiEditorAction(710);
     MainUiEditorAction(724);
@@ -218,7 +218,7 @@ int main() {
     assert(g_mainUiAppliedLayout.slots[0].w == savedWidth + 10);
     MainUiEditorBegin();
     MainUiEditorAction(723);
-    MainUiDrawEditor(false);assert(previewTheme==kMainUiDefaultTheme&&MainUiTheme()==1);
+    MainUiDrawEditor(nullptr);assert(previewTheme==kMainUiDefaultTheme&&MainUiTheme()==1);
     assert(g_mainUiBackdrop == 40);
     MainUiEditorAction(724);
     assert(!MainUiEditorActive() && saves == 2 && g_mainUiBackdrop == 0 && MainUiTheme() == kMainUiDefaultTheme);
@@ -279,8 +279,8 @@ int main() {
     MainUiEditorPoll();
     assert(!skedit::current);
     MainUiEditorAction(704);
-    MainUiDrawEditor(true);
-    assert(g_mainUiButtonCount==7 && skedit::capacity==383);
+    MainUiDrawEditor(&s_homeHits);
+    assert(s_homeHits.count==7 && skedit::capacity==383);
     wcscpy_s(skedit::input,L"volume 0 5 0.25");
     MainUiEditorAction(734);
     assert(!wcscmp(skedit::input,L"0"));
@@ -343,11 +343,11 @@ int main() {
     slots[1].action=910;slots[10].action=900;slots[10].visible=0;
     auto page=[&](int selected,int first,int count,bool wide) {
         MainUiEditorAction(kMainUiEditorHitBase+selected);
-        MainUiDrawEditor(true);
+        MainUiDrawEditor(&s_homeHits);
         int seen=0;
         MainUiButton left{};
-        for(int i=0;i<g_mainUiButtonCount;++i) {
-            auto hit=g_mainUiButtons[i];
+        for(int i=0;i<s_homeHits.count;++i) {
+            auto hit=s_homeHits.rows[i];
             if(hit.action<kMainUiEditorHitBase)continue;
             assert(hit.action==kMainUiEditorHitBase+first+seen);
             if(!seen)left=hit;
@@ -368,7 +368,7 @@ int main() {
 
     g_mainUiAppliedLayout.count=0;
     MainUiEditorBegin();
-    MainUiEditorAction(kMainUiFirstThemeAction);MainUiDrawEditor(false);
+    MainUiEditorAction(kMainUiFirstThemeAction);MainUiDrawEditor(nullptr);
     assert(previewTheme==0&&MainUiTheme()==kMainUiDefaultTheme);
     MainUiEditorAction(724);assert(MainUiTheme()==0);
     puts("PASS: editor theme tabs, draft preview, inline editing, validation, modal isolation, cancel, apply, reset and empty layout");

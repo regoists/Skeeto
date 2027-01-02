@@ -10,7 +10,6 @@
 
 #include "ui_main/skeeto_mainui_layout_types.h"
 #include "ui_main/skeeto_mainui_shortcuts.h"
-#include "ui_main/skeeto_mainui_sliders.h"
 
 extern bool g_mainUiDraw;
 extern std::atomic_bool g_mainUiInputReady;
@@ -35,8 +34,6 @@ extern bool g_mainUiMouseMode;
 extern int g_mainUiVolumePage;
 extern int g_mainUiSettingsPage;
 extern int g_mainUiCareerPage;
-extern int g_mainUiButtonCount;
-extern MainUiButton g_mainUiButtons[kMainUiHitMax];
 
 bool MainUiActionAllowed(int action, bool keyboard);
 const int* MainUiSliderValue(int action);

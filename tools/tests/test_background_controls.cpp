@@ -1,6 +1,9 @@
 // Replay the console, settings menu and homepage with a deterministic media backend.
 #define NOMINMAX
 #include "menu/pages/skeeto_background_menu.h"
+#include "menu/shell/skeeto_menu_page.h"
+#include "settings/skeeto_background_settings.h"
+#include "platform/skeeto_background.h"
 #include "ui_main/skeeto_background_controls.h"
 #include "bus/helpers/skeeto_cvar.h"
 #include "bus/helpers/skeeto_owned_cvar.h"

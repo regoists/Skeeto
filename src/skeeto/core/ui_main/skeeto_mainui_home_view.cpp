@@ -1,4 +1,5 @@
 #include "ui_main/skeeto_mainui_home_view.h"
+#include "ui_main/skeeto_mainui_hits.h"
 #include "ui_main/skeeto_mainui_skin.h"
 
 #include "platform/skeeto_background.h"
@@ -9,6 +10,7 @@
 #include "ui_main/skeeto_mainui_editor_host.h"
 #include "ui_main/skeeto_mainui_layout.h"
 #include "ui_main/skeeto_mainui_slot_paint.h"
+#include "ui_main/skeeto_mainui_sliders.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "shared/ui_ids/main.generated.h"
 
@@ -140,7 +142,6 @@ void MainUiCustomSliderSet(int action,float fraction,int direction,bool throttle
  if (const auto* b = MainUiCustomSliderSlot(action))
   MainUiSetCvarSlider(*b, g_mainUiTextRevision, fraction, direction, throttled, final);
 }
-void MainUiCustomSliderDrag(int action,int x,bool final){for(int i=0;i<g_mainUiButtonCount;++i){const auto& b=g_mainUiButtons[i];if(b.action!=action)continue;int padding=(b.x1-b.x0)/24;if(padding<4)padding=4;int span=b.x1-b.x0-2*padding;if(span<=0)return;float f=float(x-b.x0-padding)/span;if(f<0)f=0;if(f>1)f=1;MainUiCustomSliderSet(action,f,0,true,final);return;}}
 int MainUiSlotHeight(int action, int height, int bodyFontPx, bool titleOverride) {
 	const int minimum = bodyFontPx + 16;
 	if ((action == 910 || action == 929) && !titleOverride && height < minimum)
@@ -148,15 +149,18 @@ int MainUiSlotHeight(int action, int height, int bodyFontPx, bool titleOverride)
 	return height;
 }
 
-void MainUiDrawSlot(const MainUiLayoutSlot& b,int x,int y,int w,int h,bool registration,int hoverId,int inputId,int fontOverride,const wchar_t* titleOverride) {
+void MainUiDrawSlot(const MainUiLayoutSlot& b,int x,int y,int w,int h,MainUiHitList* registration,int hoverId,int inputId,int fontOverride,const wchar_t* titleOverride) {
 	const int id=inputId<0?b.id:inputId;
 	h = MainUiSlotHeight(b.action, h, g_mainUiFontPx[2], titleOverride != nullptr);
-	if(registration){if(g_mainUiButtonCount<kMainUiHitMax)g_mainUiButtons[g_mainUiButtonCount++]={x,y,x+w,y+h,id};return;}
+	if (registration) {
+		registration->Add(x, y, x+w, y+h, id);
+		return;
+	}
 	const MainUiSlotPaintState paint{g_mainUiFonts, g_mainUiFontPx, g_mainUiUnderlay, g_mainUiMouseMode,
 		g_mainUiFocus, g_mainUiPressed, g_mainUiBackdrop, g_mainUiTextRevision};
 	MainUiPaintSlot(b, paint, id, x, y, w, h, hoverId, fontOverride, titleOverride);
 }
-void MainUiDrawLayout(bool registration) {
+void MainUiDrawLayout(MainUiHitList* registration) {
     // Any open flyout owns the screen. Home buttons stay out of both pixels and hits.
     if(g_mainUiFlyout>=0)return;
 	float s=(g_mainUiSw-48.f)/1040.f;float v=(g_mainUiSh-48.f)/600.f;if(v<s)s=v;
@@ -192,7 +196,7 @@ static MainUiFlyoutGrid MainUiLiveGrid() {
     return MainUiFlyoutFor(g_mainUiAppliedLayout.slots, g_mainUiAppliedLayout.count, g_mainUiCustomMenu);
 }
 int MainUiCustomPageSize() { return MainUiLiveGrid().perPage; }
-void MainUiDrawCustomFlyout(bool registration) {
+void MainUiDrawCustomFlyout(MainUiHitList* registration) {
  auto* menu=MainUiLayoutFind(g_mainUiCustomMenu);if(!menu||menu->action!=903)return;
  const auto grid=MainUiLiveGrid();
  int indices[kMainUiLayoutMax]{};int count=MainUiCustomChildren(indices),perPage=grid.perPage,pages=(count+perPage-1)/perPage;
