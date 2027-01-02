@@ -2,10 +2,12 @@
 import _fixture_paths
 import re
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from generate_menu_discovery import array_rows
 from skeeto_core_paths import locate
-from test_support.harness import block
+from test_support.harness import CPP17, ROOT, block, check_fixture, compile_cpp, write_cpp
 
 
 def function(text, name):
@@ -19,6 +21,25 @@ class MainUiReleaseRegressionTests(unittest.TestCase):
         cls.home_paint = locate("skeeto_mainui_home_paint.cpp").read_text(encoding="utf-8-sig")
         cls.home_view = locate('skeeto_mainui_home_view.cpp').read_text(encoding='utf-8-sig')
         cls.actions = function(cls.dispatch, "MainUiDispatch")
+
+    def test_homepage_requests_and_input_lifetime(self):
+        paint = locate("skeeto_mainui_paint_frame.cpp").read_text(encoding="utf-8-sig")
+        commands = locate("skeeto_skcmd_mainmenu.cpp").read_text(encoding="utf-8-sig")
+        owner = paint[paint.index("std::atomic_bool g_mainUiMenuContext{"):paint.index("struct UiTraceBudget")]
+        driver = "\n".join((
+            owner,
+            function(commands, "SkCmd_MainMenuUi"),
+            function(commands, "SkCmd_MainMenuBackground"),
+            block(paint, r"^struct BrowserClick") + ";",
+            function(paint, "MainUiBeforePaint"),
+        ))
+        with TemporaryDirectory(prefix="skeeto-mainui-presentation-") as tmp:
+            folder = Path(tmp)
+            write_cpp(folder / "home_driver.inc", driver)
+            exe = folder / "home.exe"
+            compile_cpp([Path(__file__).with_name("test_mainui_presentation.cpp")], exe,
+                        flags=("/O2", "/MT", *CPP17), includes=[folder, ROOT / "src/skeeto/core"])
+            check_fixture(exe)
 
     def test_solo_play_does_not_force_expert_but_other_shortcuts_keep_it(self):
         solo = re.search(r'\bcase\s+108\s*:(.*?)\bbreak\s*;', self.actions, re.S)

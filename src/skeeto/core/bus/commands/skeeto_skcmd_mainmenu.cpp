@@ -1,4 +1,6 @@
 #include "shared/skeeto_runtime.h"
+#include "ui_main/skeeto_mainui_paint.h"
+#include "ui_main/skeeto_mainui_shortcuts.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/commands/skeeto_skcmd_decls.h"
 #include "bus/commands/skeeto_skcmd_mainmenu_bus_externs.h"
@@ -34,7 +36,7 @@ void SkCmd_MainMenuUi(int* cmd) {
 		snprintf(line,sizeof(line),"mainmenu: addon-load=%s (native GameUI completion state; sampled only beside a visible Addons button)",g_mainUiAddonsState<0?"unknown":g_mainUiAddonsState?"loading":"complete");
 		ConEcho(line); return;
 	}
-	if(arg && !_stricmp(arg,"edit")){RuntimeEvent("MainUI","console=editor");MainUiSetEnabled(true);g_mainUiRequest.store(3,std::memory_order_release);ConEcho("Close console to edit the homepage.");return;}
+	if(arg && !_stricmp(arg,"edit")){RuntimeEvent("MainUI","console=editor");MainUiRequestEditor();ConEcho("Close console to edit the homepage.");return;}
 	if (arg && !_stricmp(arg,"native")) { RuntimeEvent("MainUI","console=native"); MainUiUseNative(); return; }
 	if (arg && (!_stricmp(arg,"1") || !_stricmp(arg,"home"))) MainUiSetEnabled(true);
 	else if (arg && !_stricmp(arg,"0")) MainUiSetEnabled(false);
@@ -56,7 +58,7 @@ void SkCmd_MainMenuBgRgb(int* cmd){
 }
 void SkCmd_MainMenuBackground(int* cmd){
  const char* arg=CmdArg(cmd,1);if(CmdArgC(cmd)>1&&strcmp(arg,"0")&&strcmp(arg,"1")){ConEcho("Usage: skeeto_mainmenu_background [0|1]; Esc restores menus");return;}
- if(CmdArgC(cmd)>1&&!strcmp(arg,"0")){g_mainUiBackgroundOnly.store(false,std::memory_order_relaxed);g_mainUiRequest.store(1,std::memory_order_release);return;}
- g_mainUiBackgroundOnly.store(true,std::memory_order_relaxed);g_mainUiRequest.store(4,std::memory_order_release);
+ if(CmdArgC(cmd)>1&&!strcmp(arg,"0")){MainUiShowHome();return;}
+ MainUiShowBackground();
  ConEcho("Background view requested. Close console; Esc restores menus.");
 }

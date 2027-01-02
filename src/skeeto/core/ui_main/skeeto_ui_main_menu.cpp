@@ -1,5 +1,6 @@
 #include "shared/skeeto_runtime.h"
 #include "ui_main/skeeto_ui_main_menu.h"
+#include "ui_main/skeeto_mainui_paint.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
 #include "menu/shell/skeeto_menu_page.h"
@@ -29,7 +30,7 @@ bool MainUiSetupMenuKey(int digit) {
 	case MainUiSetupAction::ShowHome:
 		if (g_mainUiMenuContext.load(std::memory_order_acquire)) {
 			RuntimeEvent("MainUI","menu=home");
-			g_mainUiRequest.store(1, std::memory_order_release);
+			MainUiShowHome();
 			MenuForceClose();
 		}
 		break;

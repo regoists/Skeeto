@@ -89,7 +89,6 @@ bool g_mainUiConnected = false;
 bool g_mainUiInGame = false;
 bool g_mainUiLoading = false;
 unsigned int g_mainUiSearchRoot = 0;
-std::atomic_int g_mainUiRequest{0}; // 1 resume, 2 original; applied only by Paint.
 unsigned long g_mainUiFonts[4]{};
 int g_mainUiFontPx[4]{};
 int g_mainUiFontEpoch = 0;
@@ -129,18 +128,9 @@ bool g_mainUiShowGameName = true;
 bool g_mainUiShowLogo = true;
 bool g_mainUiShowAccentLine = true;
 bool g_mainUiTextAutoScale = true;
-static DWORD g_mainUiShortcutStamp=0;
 bool g_mainUiEditorKeyDown=false;
 int g_mainUiSettingsPage=0;
 int g_mainUiCareerPage=0;
-bool g_mainUiEditorRequested=false;
-void MainUiShortcutRequest(int which){
- if(!g_engine||!SkeetoFeaturesOn()||EngConnected()||EngInGame()||EngDrawingLoading()||g_mainUiShortcuts.capture>=0||MainUiEditorTextActive())return;
- DWORD now=GetTickCount();if(g_mainUiShortcutStamp&&(DWORD)(now-g_mainUiShortcutStamp)<80u)return;g_mainUiShortcutStamp=now;
- RuntimeEvent("MainUI", which==0 ? "shortcut=native" : which==1 ? "shortcut=home" : "shortcut=editor");
- if(which==0)g_mainUiRequest.store(2,std::memory_order_release);
- else {if(!g_optMainMenuUi)MainUiSetEnabled(true);g_mainUiRequest.store(which==2?(MainUiEditorActive()?5:3):1,std::memory_order_release);}
-}
 static void MainUiShortcutsPump(){
  if(!g_ready.load(std::memory_order_relaxed))return;
  if(MainUiRefreshBindings()){g_mainUiHotkeySeed=true;g_mainUiInputSeed=true;++g_mainUiTextRevision;}
@@ -153,35 +143,6 @@ int g_mainUiButtonCount = 0;
 
 void MainUiSettingsChanged() { MainUiConfigMarkDirty(GetTickCount() + 400u); }
 static void MainUiSharedSettingsChanged(){RequestDeferredSettingsSave(GetTickCount()+400u);}
-void MainUiSetEnabled(bool enabled) {
-	g_optMainMenuUi = enabled;
-	RuntimeEvent("MainUI", enabled ? "setting=enabled" : "setting=disabled");
-	g_mainUiRequest.store(enabled ? 1 : 2, std::memory_order_release);
-	MainUiSettingsChanged();
-}
-void MainUiUseNative() {
-	g_mainUiRequest.store(2, std::memory_order_release);
-}
-static void MainUiAddonsStop(){g_mainUiAddonsState=-1;g_mainUiAddonsReadAt=0;}
-void MainUiRestore() {
- MainUiFriendsStop();
- MainUiAddonsStop();
-	if (!g_mainUiQuitting && g_mainUiOwned && MainUiHomeMatches()) {
-		if (!HudVguiIsVisible(g_mainUiHome) && !g_hvPanelFaulted)
-			HudVguiSetVisible(g_mainUiHome, true);
-	}
-	g_mainUiOwned = false;
-	g_mainUiDraw = false;g_mainUiShortcuts.capture=-1;
-	g_mainUiUnderlay.store(false, std::memory_order_release);
-	g_mainUiInputReady.store(false, std::memory_order_release);
-	if (g_menuVisible && g_mainUiMenuContext.load(std::memory_order_relaxed)) {
-		if (!g_menuParked && DebugLogWanted()) RuntimeEvent("MainUI","menu parked reason=home-restore");
-		MenuParkInput();
-	}
-	g_mainUiInputSeed = true;
-	g_mainUiPressed = -1;
-	MainUiEditorSuspendInput();
-}
 static void MainUiOpenSettings(int page) {
 	if (!g_menuVisible) MenuToggle();
 	if (!g_menuVisible) return;
@@ -205,7 +166,6 @@ static bool SameFailedAction() {
 	return !s_nativeFailure.recovered && s_nativeFailure.action == s_dispatchAction &&
 		s_nativeFailure.flyout == s_dispatchFlyout;
 }
-DWORD g_mainUiQuitAt = 0;
 bool g_mainUiServerHandoff = false;
 
 const wchar_t* MainUiFailureHint() {
@@ -553,13 +513,7 @@ void MainUiDispatch(int action) {
 	case 3: MainUiSelectPanel(1); break;
 	case 4: MainUiRestore(); g_mainUiNative=true; g_mainUiFlyout=-1; break;
 	case 5:
-		g_mainUiQuitting = true;
-		g_mainUiQuitAt = GetTickCount();
-		g_mainUiInputReady.store(false,std::memory_order_release);
-		g_mainUiPressed = -1;
-		MainUiConfigRequestImmediateSave();
-		RuntimeEvent("MainUI","quit requested");
-		EngClientCmdUnrestricted("quit");
+		MainUiRequestQuit();
 		break;
 	case 8: MainUiSelectPanel(4); break;
 	case 11: MainUiSelectPanel(2); break;
@@ -595,7 +549,7 @@ void MainUiDispatch(int action) {
     case 538:g_mainUiCareerPage=(g_mainUiCareerPage+1)%5;++g_mainUiTextRevision;break;
     case 539:CareerArchiveRefresh();g_mainUiCareerReadAt=GetTickCount();++g_mainUiTextRevision;break;
     case 528: {const int next=g_mainUiButtonLimit==256?512:256;if(g_mainUiAppliedLayout.count<=next){g_mainUiButtonLimit=next;MainUiSettingsChanged();}break;}
-	case 27: g_mainUiBackgroundOnly.store(true,std::memory_order_relaxed);g_mainUiRequest.store(4,std::memory_order_release);break;
+	case 27: MainUiShowBackground(); break;
 	case 928: {const auto state=SkeetoBackgroundGetPlayback();if(state.available)SkeetoBackgroundSetPaused(!state.paused);break;}
 	case 929: break;
 	case 24: EngClientCmdUnrestricted("skeeto_background_reload"); break;

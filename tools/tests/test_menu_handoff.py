@@ -13,7 +13,7 @@ def definitions(source, *names):
 def production_source():
     menu = locate("skeeto_menu_input_runtime.cpp").read_text(encoding="utf-8-sig")
     local = locate("skeeto_local_play.cpp").read_text(encoding="utf-8-sig")
-    home = locate("skeeto_mainui_dispatch.cpp").read_text(encoding="utf-8-sig")
+    home = locate("skeeto_mainui_paint_frame.cpp").read_text(encoding="utf-8-sig")
     picker = locate("skeeto_feedback_picker.cpp").read_text(encoding="utf-8-sig")
     services = locate("skeeto_mainui_services.cpp").read_text(encoding="utf-8-sig")
     return "\n".join((

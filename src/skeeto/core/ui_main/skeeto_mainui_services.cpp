@@ -33,8 +33,6 @@ bool MainUiTryReadCurrentServer(MainUiServerRecord& out) {
     return true;
 }
 std::atomic_uint g_mainUiServerGeneration{0};
-int g_mainUiAddonsState=-1;
-DWORD g_mainUiAddonsReadAt=0;
 int g_mainUiAccent = 0;
 bool g_mainUiBackdropFollow = false;
 int g_mainUiBackdropRgb=0;

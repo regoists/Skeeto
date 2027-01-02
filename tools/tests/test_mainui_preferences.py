@@ -69,15 +69,13 @@ static int g_mainUiEditTextField=0;
 static int g_mainUiFlyout=-1,g_mainUiPanel=0,g_mainUiPressed=-1,g_mainUiFocus=0,g_mainUiNotice=0;
 static bool MainUiEditorActive(){return g_mainUiEditing;}
 static bool MainUiEditorTextActive(){return g_mainUiEditTextField != 0;}
-static DWORD g_mainUiBindingsAt=0,g_mainUiShortcutStamp=0,g_mainUiConfigSaveAt=0;
+static DWORD g_mainUiBindingsAt=0,g_mainUiConfigSaveAt=0;
 static unsigned g_mainUiTextRevision=0;
 static bool g_mainUiConfigDirty=false;
 static void RuntimeEvent(const char*,const char*) {}
-static std::atomic_int g_mainUiRequest{0};
 static std::map<std::string,std::string> bindings;
 static std::vector<std::string> commands;
 static void MainUiSettingsChanged(){g_mainUiConfigDirty=true;}
-static void MainUiSetEnabled(bool v){g_optMainMenuUi=v;}
 static bool SkeetoFeaturesOn(){return true;}
 static bool EngConnected(){return connected;}
 static bool EngInGame(){return inGame;}
@@ -117,8 +115,7 @@ static bool Post(const Job& j,const char* = nullptr,size_t = 0) {
     source += function(shortcuts, "static void MainUiSeedCapturedKeys(")
     source += function(shortcuts, "void MainUiStartKeyCapture(")
     source += function(shortcuts, "bool MainUiCaptureInput(")
-    for marker in ["void MainUiShortcutRequest(", "static void MainUiShortcutsPump("]:
-        source += function(dispatch, marker)
+    source += function(dispatch, "static void MainUiShortcutsPump(")
     source += function(home_paint, "COLORREF MainUiBackdropColor(COLORREF accent){")
     source += actions
     source += 'int MainUiServicesReadCurrent(char*,int){return 0;} bool MainUiServicesSaveCurrent(const char*){return true;} void MainUiServicesMarkCurrentInvalid(){}\n'
@@ -232,12 +229,6 @@ int main(int argc,char**){
  assert(g_mainUiShortcuts.capture==-1&&bindings["F6"]=="skeeto_mainmenu_home"&&bindings.count("F7")==0);
  clockNow+=250;MainUiShortcutsPump();assert(g_mainUiShortcuts.homeKey==VK_F6);
 
- g_mainUiRequest=0;connected=true;MainUiShortcutRequest(1);assert(g_mainUiRequest==0);connected=false;
- inGame=true;MainUiShortcutRequest(2);assert(g_mainUiRequest==0);inGame=false;
- loading=true;MainUiShortcutRequest(0);assert(g_mainUiRequest==0);loading=false;
- g_mainUiEditTextField=1;MainUiShortcutRequest(0);assert(g_mainUiRequest==0);g_mainUiEditTextField=0;
- MainUiShortcutRequest(2);assert(g_mainUiRequest==3);g_mainUiRequest=0;MainUiShortcutRequest(2);assert(g_mainUiRequest==0);
- clockNow+=100;g_mainUiEditing=true;MainUiShortcutRequest(2);assert(g_mainUiRequest==5);g_mainUiEditing=false;
  assert(MainUiLayoutParamValid(900,"[2001:db8::1]:27015@27016"));assert(MainUiLayoutParamValid(900,"::1"));
  assert(!MainUiLayoutParamValid(900,"[::1]:0"));assert(!MainUiLayoutParamValid(900,"[::1]:27015;quit"));assert(!MainUiLayoutParamValid(900,"[::1"));
  // All four numeric variable actions are contiguous in the actual picker.
@@ -332,7 +323,7 @@ int main(int argc,char**){
  drawCalls=registerCalls=0;g_mainUiFlyout=12;g_mainUiBackdrop=0;MainUiDrawLayout(false);MainUiDrawLayout(true);assert(!drawCalls&&!registerCalls);
  g_mainUiBackdrop=100;MainUiDrawLayout(false);MainUiDrawLayout(true);assert(!drawCalls&&!registerCalls);
  g_mainUiFlyout=-1;MainUiDrawLayout(false);MainUiDrawLayout(true);assert(drawCalls>0&&registerCalls>0);
- puts("PASS: fixed keys without bind mutation, opt-out/custom bind/unbind, in-game/loading/text gates, duplicate-edge suppression, action grouping, appearance roundtrip and invalid-color rollback, imported scheme key isolation, local opt-out persistence, transparent submenu draw/hit suppression and restore.");
+ puts("PASS: fixed keys without bind mutation, opt-out/custom bind/unbind, action grouping, appearance roundtrip and invalid-color rollback, imported scheme key isolation, local opt-out persistence, transparent submenu draw/hit suppression and restore.");
  if(argc>1)return 0;
  // Actual background-page branch: one pause/progress row and disjoint hitboxes.
  const int screens[][2]={{640,480},{1024,768},{1920,1080},{2560,1080}};

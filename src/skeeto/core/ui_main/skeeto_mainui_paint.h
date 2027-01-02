@@ -2,7 +2,14 @@
 
 #include <Windows.h>
 
-void MainUiBeforePaint(int mode);
+bool MainUiPaintWanted();
+void MainUiBeforePaint(int mode, bool startup = false);
+void MainUiSetEnabled(bool enabled);
+void MainUiUseNative();
+void MainUiShowHome();
+void MainUiShowBackground();
+void MainUiRequestEditor();
+void MainUiRequestQuit();
 void MainUiPrepareLayer();
 void MainUiPaintUnderlay();
 void MainUiPaintStartup(int mode);

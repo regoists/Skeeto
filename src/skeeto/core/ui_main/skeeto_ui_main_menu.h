@@ -16,10 +16,7 @@
 #include "ui_main/skeeto_mainui_shortcuts.h"
 #include <atomic>
 
-void MainUiSetEnabled(bool enabled);
-void MainUiUseNative();
 extern std::atomic_bool g_mainUiMenuContext;
-extern std::atomic_int g_mainUiRequest;
 extern bool g_mainUiHotkeySeed;
 extern int g_mainUiAccent;
 extern bool g_optMainMenuUi;
