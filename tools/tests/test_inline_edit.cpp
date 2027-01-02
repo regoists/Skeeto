@@ -25,6 +25,7 @@ static void paint(unsigned ticket) {
 }
 
 #include "test_support/game_window_fixture.h"
+#include "test_support/private_desktop.h"
 static std::atomic_uint reserved{0};
 unsigned MainUiServicesReserveText() {
     static unsigned next = 0;
@@ -162,13 +163,7 @@ static void exercise() {
 }
 
 int main() {
-    // SetFocus and IME processing stay on this thread's invisible desktop.
-    wchar_t name[64]{};
-    swprintf_s(name, L"skeeto-edit-%lu", GetCurrentProcessId());
-    HDESK isolated = CreateDesktopW(name, nullptr, nullptr, 0, GENERIC_ALL, nullptr);
-    // IMM keeps helper windows on this desktop. Leave it attached until the
-    // fixture process exits and Windows releases the desktop and its handles.
-    assert(isolated && SetThreadDesktop(isolated));
+    fixture::AttachPrivateDesktop();
     exercise();
     puts("PASS inline EDIT focus, Unicode, IME, selection, limit, commit, cancel, ticket isolation and teardown");
 }

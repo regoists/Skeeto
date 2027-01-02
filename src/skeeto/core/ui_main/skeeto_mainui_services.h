@@ -73,6 +73,7 @@ bool MainUiExternalValid(int kind,const char* parameter);
 bool MainUiA2sParse(const unsigned char* packet,int bytes,MainUiServerStatus* out);
 
 #ifdef SKEETO_MAINUI_SERVICE_TEST
+void MainUiServicesTestAttachDesktop(); // Provided by the native fixture.
 void MainUiServicesTestDialogGate(void* gate);
 bool MainUiServicesTestDialogActive();
 #endif

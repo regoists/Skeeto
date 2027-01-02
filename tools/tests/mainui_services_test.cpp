@@ -10,6 +10,9 @@
 #include <random>
 #include "ui_main/skeeto_mainui_services.h"
 #include "test_support/game_window_fixture.h"
+#include "test_support/private_desktop.h"
+
+void MainUiServicesTestAttachDesktop() { fixture::AttachPrivateDesktop(); }
 
 static std::vector<unsigned char> Packet(){
  std::vector<unsigned char> p={255,255,255,255,0x49,17};
@@ -134,7 +137,9 @@ static void TextRequests(const char* gameRoot){
  char path[MAX_PATH]{};sprintf_s(path,"%s\\left4dead2\\skeeto\\mainmenu",gameRoot);assert(GetFileAttributesA(path)==INVALID_FILE_ATTRIBUTES);
  puts("PASS: text tickets isolate editors/search, wrong cancellation is inert, Unicode accepted, 64-char input, cancellation delivered, no main-menu files created");
 }
-int main(int argc,char** argv){assert(argc==3);if(!strcmp(argv[2],"text")){TextRequests(argv[1]);return 0;}Parser();MainUiServicesInit(argv[1]);MainUiServicesSetWanted(true,false);MainUiServicesWorkerPump();
+int main(int argc,char** argv){
+ fixture::AttachPrivateDesktop();
+ assert(argc==3);if(!strcmp(argv[2],"text")){TextRequests(argv[1]);return 0;}Parser();MainUiServicesInit(argv[1]);MainUiServicesSetWanted(true,false);MainUiServicesWorkerPump();
  if(!strcmp(argv[2],"write")){
   for(int i=0;i<12;++i){MainUiServerRecord row{};sprintf_s(row.address,"192.0.2.%d:27015",i+1);sprintf_s(row.name,"Server %d",i+1);assert(MainUiServicesRecent(row));MainUiServicesWorkerPump();}
   auto s=Snapshot();assert(s.recentCount==10&&!strcmp(s.recent[0].address,"192.0.2.12:27015"));auto row=s.recent[4];assert(MainUiServicesRecent(row));MainUiServicesWorkerPump();s=Snapshot();assert(s.recentCount==10&&!strcmp(s.recent[0].address,row.address));
