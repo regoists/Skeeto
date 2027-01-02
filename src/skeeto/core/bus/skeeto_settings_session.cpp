@@ -32,6 +32,7 @@
 #include "hud/world/skeeto_map_hud.h"
 #include "hud/world/skeeto_tank_notice_hud.h"
 #include "killfeed/skeeto_killfeed_mod.h"
+#include "menu/pages/skeeto_sound_volume_menu.h"
 #include "menu/shell/skeeto_menu_binding.h"
 #include "menu/shell/skeeto_menu_shell_externs.h"
 #include "platform/skeeto_game_paths.h"
@@ -192,6 +193,7 @@ void LoadSettings() {
 	SkeetoSettingsResetAll();
 	// Settings defaults belong to each registration. What stays here is live state that
 	// is not persisted and the main-menu UI, which has its own file.
+	SoundVolumeMenuResetSelection();
 	MemoryHudResetRuntime();
 	SiPresenceHudResetSample();
 	HudSuitesReset();

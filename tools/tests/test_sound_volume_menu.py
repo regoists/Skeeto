@@ -10,6 +10,9 @@ from test_support.harness import CPP17, block, compile_cpp, required_match, writ
 
 FIXTURE = r"""
 #include "menu/pages/skeeto_sound_volume_menu.h"
+#include "clientux/system/skeeto_sound_volume_defs.h"
+#include "clientux/music/skeeto_safe_music.h"
+#include "clientux/music/skeeto_last_music.h"
 #include "menu/shell/skeeto_menu_chrome.h"
 #include "menu/shell/skeeto_menu_page.h"
 #include "menu/shell/skeeto_menu_page_paint.h"
@@ -273,7 +276,6 @@ static void CheckCategories() {
 int main(){
  CheckCategories();
  CheckMixer();
- g_soundVolumeMenuSel=-1;
  auto& volumes=g_classifiedVolumes;
  CheckModeChanges();
  g_uiEnglish=true;
@@ -285,13 +287,14 @@ int main(){
  auto first=Draw(0);
  assert(first.size()==10&&first[0].y==10&&first[0].style.ink==11&&Contains(first[0],L"(1/3)"));
  assert(first[1].style.kind==MenuRowStyle::Toggle&&!first[1].style.active&&Contains(first[1],MenuOnOff(false))&&Contains(first[2],L"1%"));
- assert(first[3].style.kind==MenuRowStyle::Adjust&&!first[3].style.active&&Contains(first[3],L"[3]")&&Contains(first[3],L"20%"));
+ assert(first[3].style.kind==MenuRowStyle::Adjust&&first[3].style.active&&Contains(first[3],L"[3]")&&Contains(first[3],L"20%"));
  assert(SoundVolumeMenuKey(1)&&g_optClientSoundVolume&&saves==1&&g_audioMixerPushPending);
  AudioMixerSyncFromConVars();
  assert(SoundVolumeMenuKey(2)&&choice==2&&g_optClientSoundVolStep==1&&saves==1);
  assert(SoundVolumeMenuAdjust(1)&&g_optClientSoundVolStep==5&&saves==2);
+ assert(Draw(0)[2].style.active&&!Draw(0)[3].style.active);
  choice=0; // Shell clears the selection before dispatching another digit.
- assert(SoundVolumeMenuKey(3)&&g_soundVolumeMenuSel==0&&saves==2);
+ assert(SoundVolumeMenuKey(3)&&Draw(0)[3].style.active&&saves==2);
  assert(SoundVolumeMenuAdjust(-1)&&volumes[0]==15&&saves==3&&g_audioMixerPushPending);
  AudioMixerSyncFromConVars();
  first=Draw(0,true);
@@ -307,21 +310,48 @@ int main(){
  assert(third.size()==7&&Contains(third[0],L"(3/3)")&&Contains(third[1],L"36%"));
  assert(Contains(third[2],MenuOnOff(false))&&third[2].style.ink==12);
  assert(Contains(third[3],L"61%")&&Contains(third[4],L"62%")&&Contains(third[5],L"63%")&&Contains(third[6],L"64%"));
- assert(SoundVolumeMenuKey(5)&&g_soundVolumeAuxSel==2&&g_soundVolumeMenuSel==-1);
- assert(SoundVolumeMenuAdjust(1)&&safe==68&&saves==7);
+ assert(SoundVolumeMenuKey(5)&&Draw(2)[5].style.active);
+ assert(!Draw(0)[3].style.active && !SoundVolumeMenuAdjust(1) && volumes[0]==0);
+ assert(!Draw(1)[1].style.active && !SoundVolumeMenuAdjust(1) && saves==6);
+ assert(Draw(2)[5].style.active && SoundVolumeMenuAdjust(1)&&safe==68&&saves==7);
  assert(SoundVolumeMenuKey(5)&&safe==100&&saves==8);
  assert(Contains(Draw(2)[5],L"100%"));
- assert(SoundVolumeMenuKey(6)&&g_soundVolumeAuxSel==3);
+ assert(SoundVolumeMenuKey(6)&&Draw(2)[6].style.active);
  assert(SoundVolumeMenuAdjust(1)&&last==74&&saves==9);
  assert(SoundVolumeMenuKey(6)&&last==100&&saves==10);
  assert(Contains(Draw(2)[6],L"100%"));
- assert(SoundVolumeMenuKey(3)&&g_soundVolumeAuxSel==0);
+ assert(SoundVolumeMenuKey(3)&&Draw(2)[3].style.active);
  SkeetoSettingsLoadLine("sfx_volume=3");
  assert(SoundVolumeMenuAdjust(-1)&&!g_optSfxVol&&invalidated==2&&saves==11);
  assert(SoundVolumeMenuKey(3)&&g_optSfxVol==100&&saves==12);
  assert(SoundVolumeMenuKey(2)&&g_menuPage==kMenuPageDspLock&&g_menuSub==0);
  g_menuPage=kMenuPageSoundVolume;
- Draw(2);
+ assert(Draw(2)[3].style.active); // Returning from DSP preserves the previous slider.
+ // Fresh entry (Home, search or a new settings session) must drop a previously selected
+ // auxiliary row. Re-entering the final page cannot make +/- or the first click reset it.
+ const int before=saves;
+ const int levels[]={g_optSfxVol,g_backgroundVolume,safe,last};
+ for(int digit=3;digit<=6;++digit) {
+  SoundVolumeMenuResetSelection();
+  assert(Draw(0)[3].style.active);
+  assert(!Draw(2)[digit].style.active && !SoundVolumeMenuAdjust(-1));
+  assert(SoundVolumeMenuKey(digit) && Draw(2)[digit].style.active && saves==before);
+  assert(!Draw(0)[3].style.active && !SoundVolumeMenuAdjust(1));
+  assert(g_optSfxVol==levels[0] && g_backgroundVolume==levels[1] && safe==levels[2] && last==levels[3]);
+ }
+ SoundVolumeMenuResetSelection();
+ assert(!Draw(2)[6].style.active && !SoundVolumeMenuAdjust(1) && saves==before);
+ // Console and main-menu changes share values, never the numbered menu's cursor.
+ Draw(0); assert(SoundVolumeMenuKey(1) && !g_optClientSoundVolume);
+ Draw(2); assert(SoundVolumeMenuKey(3));
+ AudioMixerSyncFromConVars();
+ vars[kAudioMixerHit]=48;
+ tick+=100; AudioMixerSyncFromConVars();
+ assert(g_optSfxVol==48 && Draw(2)[3].style.active);
+ assert(SoundVolumeMenuAdjust(-1) && g_optSfxVol==43 && !g_optClientSoundVolume);
+ MainUiSetSlider(518,37);
+ assert(safe==37 && Draw(2)[3].style.active && !Draw(2)[5].style.active);
+ assert(SoundVolumeMenuAdjust(1) && g_optSfxVol==48 && safe==37);
  assert(SoundVolumeMenuKey(0)&&g_menuPage==0&&g_menuSub==0&&strcmp(cmd,"play buttons/button11")==0);
 }
 """

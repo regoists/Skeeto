@@ -8,9 +8,6 @@
 #include <cstdio>
 #include <cstring>
 
-int g_soundVolumeMenuSel = 0; // category index across the mixer pages
-int g_soundVolumeAuxSel = -1; // hit / background / safe / last, or none
-
 int g_clientFlashlightBrightnessQ = 1; // 0..12 quarter steps; applied only with force flashlight
 bool g_optBossHitActiveOnly = true;
 
@@ -82,8 +79,6 @@ static void ClientUxSettingsLoad(const char* key, const char* value) {
 static void ClientUxSettingsReset() {
 	g_optWModelScaleSi = 1.f;
 	g_optWModelScaleCommon = 1.f;
-	g_soundVolumeMenuSel = 0;
-	g_soundVolumeAuxSel = -1;
 }
 
 static void ClientUxClaims(void* ctx, SkeetoSettingsVisitFn visit) {

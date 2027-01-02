@@ -14,6 +14,3 @@ inline float WModelScaleClamp(float v) {
 }
 
 extern int g_clientFlashlightBrightnessQ;
-
-extern int g_soundVolumeMenuSel;
-extern int g_soundVolumeAuxSel;

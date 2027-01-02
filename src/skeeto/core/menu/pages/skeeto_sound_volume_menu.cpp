@@ -11,35 +11,139 @@
 #include "shared/skeeto_bounded_step.h"
 #include "ui_main/skeeto_background_controls.h"
 #include "settings/skeeto_background_settings.h"
-#include "settings/skeeto_clientux_settings.h"
+#include "clientux/system/skeeto_sound_volume_defs.h"
+#include "clientux/music/skeeto_safe_music.h"
+#include "clientux/music/skeeto_last_music.h"
 #include "menu/shell/skeeto_menu_navigate.h"
 #include "settings/skeeto_settings_save_schedule.h"
 #include "menu/shell/skeeto_menu_layout.h"
 
-static void MenuAdjustSoundVolume(int delta) {
-	// Selection visibility has matched a validated category row.
-	const int selected = g_soundVolumeMenuSel;
-	AudioMixerEdit(selected + 1, g_classifiedVolumes[selected] + delta, AudioMixerInput::Menu);
-	SaveSettings();
-	Log("menu: classifiedSoundVolume selection=%d value=%d", selected, g_classifiedVolumes[selected]);
-	EngClientCmd("play buttons/button14");
+namespace {
+
+struct SoundVolumeMenuItem {
+	int settingIndex;
+	UiToken labelId;
+	const wchar_t* label;
+	UiToken hintId;
+	const wchar_t* hint;
+};
+enum class SoundVolumeAuxAction : unsigned char {
+	OpenDspLock,
+	AdjustHitFeedback,
+	AdjustBackground,
+	AdjustSafeMusic,
+	AdjustLastMusic,
+};
+struct SoundVolumeAuxMenuItem {
+	SoundVolumeAuxAction action;
+	UiToken labelId;
+	const wchar_t* label;
+	UiToken hintId;
+	const wchar_t* hint;
+};
+constexpr SoundVolumeAuxMenuItem kSoundVolumeAuxMenuItems[] = {
+	{SoundVolumeAuxAction::OpenDspLock, UiId::SoundVolumeDspEntry, L"[1] 优化听声辨位 【进入设置】 %s", UiId::SoundVolumeDspEntryHint, L"    关闭空间混响与回声等环境音效果，让脚步和特感的声音更容易分辨。"},
+	{SoundVolumeAuxAction::AdjustHitFeedback, UiId::SoundVolumeHitSfx, L"[2] 命中反馈音量 【%d%%】", UiId::SoundVolumeHitSfxHint, L"    与命中反馈页同一项，用 - / + 调节。只影响命中反馈音效，不走分类音量总开关。"},
+	{SoundVolumeAuxAction::AdjustBackground, UiId::SoundVolumeBackground, L"[3] MP4背景音量 【%d%%】", UiId::SoundVolumeBackgroundHint, L"    与背景引擎使用同一设置和 ConVar；这里只调节数值，不会启动解码器或加载背景资源。"},
+	{SoundVolumeAuxAction::AdjustSafeMusic, UiId::SafeMusicMixerVolume, L"[4] 安全屋音乐音量 【%d%%】", UiId::SafeMusicMixerHint, L"独立音量与安全屋音乐页一致，使用该页的步进（默认 5%）。仅调节数值，不启用音乐。"},
+	{SoundVolumeAuxAction::AdjustLastMusic, UiId::LastMusicMixerVolume, L"[5] 雨爱音乐音量 【%d%%】", UiId::LastMusicMixerHint, L"与雨爱设置页共用音量和步进（默认 5%），调节不会启用播放。"},
+};
+constexpr bool SoundVolumeAuxMenuItemsValid() {
+	bool seen[static_cast<int>(SoundVolumeAuxAction::AdjustLastMusic) + 1]{};
+	if (_countof(kSoundVolumeAuxMenuItems) != _countof(seen)) return false;
+	for (const auto& row : kSoundVolumeAuxMenuItems) {
+		const int id = static_cast<int>(row.action);
+		if (id >= (int)_countof(seen) || seen[id]) return false;
+		seen[id] = true;
+	}
+	return true;
+}
+static_assert(SoundVolumeAuxMenuItemsValid(), "invalid auxiliary sound selection");
+// The first page starts with these control rows; sliders and aux entries follow.
+enum class SoundVolumeControlAction : unsigned char { ToggleMaster, CycleStep };
+struct SoundVolumeControlMenuItem { SoundVolumeControlAction action; };
+constexpr SoundVolumeControlMenuItem kSoundVolumeControlMenuItems[] = {
+	{SoundVolumeControlAction::ToggleMaster}, {SoundVolumeControlAction::CycleStep},
+};
+constexpr int kSoundVolumeMainControlRows = (int)_countof(kSoundVolumeControlMenuItems);
+constexpr SoundVolumeMenuItem kSoundVolumeMenuItems[] = {
+	{0, UiId::SoundVolumeGunfire, L"[3] 枪械开火声 【%d%%】", UiId::SoundVolumeGunfireHint, L"    各枪开火、榴弹炮发射、固定机枪。不含爆炸。"},
+	{1, UiId::SoundVolumeHandling, L"[4] 武器操作声 【%d%%】", UiId::SoundVolumeHandlingHint, L"    换弹、拉栓、空仓、切枪。不含开火。"},
+	{2, UiId::SoundVolumeMelee, L"[5] 近战声 【%d%%】", UiId::SoundVolumeMeleeHint, L"    刀、斧、球棒等挥砍和命中，以及推击命中。不含电锯。"},
+	{3, UiId::SoundVolumeChainsaw, L"[6] 电锯 【%d%%】", UiId::SoundVolumeChainsawHint, L"    电锯启动、运转和命中。"},
+	{4, UiId::SoundVolumeFootstep, L"[7] 脚步声 【%d%%】", UiId::SoundVolumeFootstepHint, L"    玩家脚步。不含语音和感染者。"},
+	{5, UiId::SoundVolumeSurvivor, L"[8] 生还者语音 【%d%%】", UiId::SoundVolumeSurvivorHint, L"    生还者对白。不含挥砍和脚步。"},
+	{6, UiId::SoundVolumeSpecial, L"[9] 特感 【%d%%】", UiId::SoundVolumeSpecialHint, L"    Hunter、Smoker、Boomer、Charger、Jockey、Spitter。不含 Tank / Witch。"},
+	{7, UiId::SoundVolumeCommon, L"[1] 普通感染者 【%d%%】", UiId::SoundVolumeCommonHint, L"    普通感染者的叫声和动作。不含特感、Tank、Witch。"},
+	{8, UiId::SoundVolumeTank, L"[2] Tank 【%d%%】", UiId::SoundVolumeTankHint, L"    Tank 的吼叫和攻击；Tank 脚步由脚步声音量控制。"},
+	{9, UiId::SoundVolumeWitch, L"[3] Witch 【%d%%】", UiId::SoundVolumeWitchHint, L"    Witch 的哭声、惊吓和攻击。"},
+	{10, UiId::SoundVolumeExplosion, L"[4] 爆炸 【%d%%】", UiId::SoundVolumeExplosionHint, L"    榴弹/土制爆炸、气罐等爆破。不含开火。"},
+	{11, UiId::SoundVolumeThrowable, L"[5] 投掷物 【%d%%】", UiId::SoundVolumeThrowableHint, L"    火瓶、土制、胆汁的投掷、引信和燃烧。"},
+	{12, UiId::SoundVolumeAmbient, L"[6] 环境与场景 【%d%%】", UiId::SoundVolumeAmbientHint, L"    环境、门、物理碰撞等场景声。不含音乐。"},
+	{13, UiId::SoundVolumeUi, L"[7] UI / 菜单 【%d%%】", UiId::SoundVolumeUiHint, L"    菜单和界面按钮音。也会影响 Skeeto 自己的提示音。"},
+	{14, UiId::SoundVolumeVehicle, L"[8] 载具 / 救援 【%d%%】", UiId::SoundVolumeVehicleHint, L"    直升机、飞机螺旋桨、船等载具与救援相关声。不含音乐轨。"},
+	{15, UiId::SoundVolumeItem, L"[9] 物品拾取与使用 【%d%%】", UiId::SoundVolumeItemHint, L"    药、针、弹药盒等拾取与使用。手电点击仍可由闲置手电单独静音。"},
+	{16, UiId::SoundVolumeScriptCue, L"[1] 弹药提示音 【%d%%】", UiId::SoundVolumeScriptCueHint, L"    空仓射击、低弹药点击、换弹弹匣落地共用。不含开火、抛壳和命中反馈。"},
+};
+
+constexpr int kCategoryCount = (int)_countof(kSoundVolumeMenuItems);
+constexpr int kContentCount = kCategoryCount + (int)_countof(kSoundVolumeAuxMenuItems);
+constexpr int kPageCount = MenuRowPagesFor(kSoundVolumeMainControlRows + kContentCount);
+
+constexpr bool SoundVolumeMenuItemsValid() {
+	if (kCategoryCount != kSoundVolumeSliderCount || kSoundVolumeMainControlRows > kMenuItemsPerPage)
+		return false;
+	bool seen[kSoundVolumeSliderCount]{};
+	for (const auto& row : kSoundVolumeMenuItems) {
+		if (row.settingIndex < 0 || row.settingIndex >= kSoundVolumeSliderCount || seen[row.settingIndex]) return false;
+		seen[row.settingIndex] = true;
+	}
+	return true;
+}
+static_assert(SoundVolumeMenuItemsValid(), "invalid sound volume settings or paging");
+
+// Content rows follow the first-page controls. A single index selects either a category
+// or an auxiliary slider. The step control is handled by the shell's choice mechanism.
+constexpr int SoundVolumeContentIndex(int subpage, int row) {
+	if (subpage < 0 || subpage >= kPageCount || row < 0 || row >= kMenuItemsPerPage) return -1;
+	const int index = subpage * kMenuItemsPerPage + row - kSoundVolumeMainControlRows;
+	return index >= 0 && index < kContentCount ? index : -1;
 }
 
-static void MenuAdjustAudioMixerAux(int delta) {
-	const SoundVolumeAuxMenuItem* item = SoundVolumeAuxItemForSelection(g_soundVolumeAuxSel);
-	if (!item || item->action == SoundVolumeAuxAction::OpenDspLock) return;
-	const SoundVolumeAuxAction action = item->action;
-	if (action == SoundVolumeAuxAction::AdjustHitFeedback) {
-		AudioMixerEdit(kAudioMixerHit, g_optSfxVol + delta, AudioMixerInput::Menu);
-	} else if (action == SoundVolumeAuxAction::AdjustLastMusic) {
-		LastMusicAdjustVolume(delta);
-	} else if (action == SoundVolumeAuxAction::AdjustSafeMusic) {
-		SafeMusicAdjustVolume(delta);
-	} else {
-		BackgroundAdjustVolume(ClampAdd(g_backgroundVolume, delta, 0, 100));
+constexpr int InitialSelection() {
+	for (int i = 0; i < kCategoryCount; ++i)
+		if (kSoundVolumeMenuItems[i].settingIndex == SoundVolumeIndex(SoundVolumeGroup::Gunfire)) return i;
+	return -1;
+}
+int selectedContent = InitialSelection();
+
+void AdjustAuxiliary(SoundVolumeAuxAction action, int direction) {
+	switch (action) {
+	case SoundVolumeAuxAction::AdjustHitFeedback:
+		AudioMixerEdit(kAudioMixerHit, g_optSfxVol + direction * g_optClientSoundVolStep, AudioMixerInput::Menu);
+		break;
+	case SoundVolumeAuxAction::AdjustBackground:
+		BackgroundAdjustVolume(ClampAdd(g_backgroundVolume, direction * g_optClientSoundVolStep, 0, 100));
+		break;
+	case SoundVolumeAuxAction::AdjustSafeMusic:
+		SafeMusicAdjustVolume(direction * SafeMusicOptions().volumeStep);
+		break;
+	case SoundVolumeAuxAction::AdjustLastMusic:
+		LastMusicAdjustVolume(direction * LastMusicMenuOptions().volumeStep);
+		break;
+	case SoundVolumeAuxAction::OpenDspLock:
+		break;
 	}
-	SaveSettings();
-	EngClientCmd("play buttons/button14");
+}
+
+} // namespace
+
+void SoundVolumeMenuResetSelection() {
+	selectedContent = InitialSelection();
+}
+
+int SoundVolumeMenuPageCount() {
+	return kPageCount;
 }
 
 bool SoundVolumeMenuAdjust(int direction) {
@@ -48,88 +152,75 @@ bool SoundVolumeMenuAdjust(int direction) {
 	if (control && control->action == SoundVolumeControlAction::CycleStep) {
 		CycleSoundVolStep(direction);
 		SaveSettings();
-	} else if (SoundVolumeSelectionVisible(g_menuSub, g_soundVolumeMenuSel))
-		MenuAdjustSoundVolume(direction * g_optClientSoundVolStep);
-	else if (SoundVolumeAuxSelectionVisible(g_menuSub, g_soundVolumeAuxSel))
-		MenuAdjustAudioMixerAux(direction * SoundVolumeAuxSelectedStep(g_soundVolumeAuxSel));
-	else return false;
+		return true;
+	}
+	if (selectedContent < 0 || (selectedContent + kSoundVolumeMainControlRows) / kMenuItemsPerPage != g_menuSub)
+		return false;
+	if (selectedContent < kCategoryCount) {
+		const int selected = kSoundVolumeMenuItems[selectedContent].settingIndex;
+		AudioMixerEdit(selected + 1, g_classifiedVolumes[selected] + direction * g_optClientSoundVolStep, AudioMixerInput::Menu);
+		SaveSettings();
+		Log("menu: classifiedSoundVolume selection=%d value=%d", selected, g_classifiedVolumes[selected]);
+	} else {
+		AdjustAuxiliary(kSoundVolumeAuxMenuItems[selectedContent - kCategoryCount].action, direction);
+		SaveSettings();
+	}
+	EngClientCmd("play buttons/button14");
 	return true;
 }
 
 bool SoundVolumeMenuKey(int digit) {
 	if (g_menuPage != kMenuPageSoundVolume) return false;
-
-if (digit == 0) {
-	MenuNavigate(kMenuPageRoot);
-	EngClientCmd("play buttons/button11");
-	return true;
-}
-if (const SoundVolumeControlMenuItem* control = g_menuSub == 0 ? MenuRowAt(kSoundVolumeControlMenuItems, 0, digit) : nullptr) {
-	switch (control->action) {
-	case SoundVolumeControlAction::ToggleMaster:
-		AudioMixerToggleCategories();
-		Log("menu: clientSoundVolume=%d", g_optClientSoundVolume ? 1 : 0);
-		SaveSettings();
-		break;
-	case SoundVolumeControlAction::CycleStep:
-		g_soundVolumeMenuSel = -1;
-		g_soundVolumeAuxSel = -1;
-		return MenuSelectChoice(digit);
-	}
-	EngClientCmd("play buttons/button14");
-	return true;
-}
-if (digit >= 1 && digit <= kMenuItemsPerPage) {
-	const SoundVolumeMenuItem* slider = SoundVolumeMenuItemAt(g_menuSub, digit - 1);
-	if (slider) {
-		const int selected = slider->settingIndex;
-		if (selected == g_soundVolumeMenuSel) {
-			AudioMixerEdit(selected + 1, kSoundVolumeMax, AudioMixerInput::Menu);
-			SaveSettings();
-		} else {
-			g_soundVolumeMenuSel = selected;
-			g_soundVolumeAuxSel = -1;
-		}
-		EngClientCmd("play buttons/button14");
+	if (digit == 0) {
+		MenuNavigate(kMenuPageRoot);
+		EngClientCmd("play buttons/button11");
 		return true;
 	}
-}
-const SoundVolumeAuxMenuItem* item = SoundVolumeAuxMenuItemAt(g_menuSub, digit - 1);
-if (!item) return true;
-switch (item->action) {
-case SoundVolumeAuxAction::OpenDspLock:
-	MenuNavigate(kMenuPageDspLock);
-	EngClientCmd("play buttons/button14");
+	const auto* control = g_menuSub == 0 ? MenuRowAt(kSoundVolumeControlMenuItems, 0, digit) : nullptr;
+	if (control) {
+		switch (control->action) {
+		case SoundVolumeControlAction::ToggleMaster:
+			AudioMixerToggleCategories();
+			Log("menu: clientSoundVolume=%d", g_optClientSoundVolume ? 1 : 0);
+			SaveSettings();
+			EngClientCmd("play buttons/button14");
+			return true;
+		case SoundVolumeControlAction::CycleStep:
+			selectedContent = -1;
+			return MenuSelectChoice(digit);
+		}
+	}
+	const int index = SoundVolumeContentIndex(g_menuSub, digit - 1);
+	if (index < 0) return true;
+	const bool reset = selectedContent == index;
+	bool playClick = true;
+	if (index < kCategoryCount) {
+		if (reset) AudioMixerEdit(kSoundVolumeMenuItems[index].settingIndex + 1, kSoundVolumeMax, AudioMixerInput::Menu);
+	} else {
+		switch (kSoundVolumeAuxMenuItems[index - kCategoryCount].action) {
+		case SoundVolumeAuxAction::OpenDspLock:
+			MenuNavigate(kMenuPageDspLock);
+			EngClientCmd("play buttons/button14");
+			return true;
+		case SoundVolumeAuxAction::AdjustHitFeedback:
+			if (reset) AudioMixerEdit(kAudioMixerHit, kSoundVolumeMax, AudioMixerInput::Menu);
+			break;
+		case SoundVolumeAuxAction::AdjustBackground:
+			if (reset) BackgroundAdjustVolume(100);
+			break;
+		case SoundVolumeAuxAction::AdjustSafeMusic:
+			if (reset) AudioMixerEdit(kAudioMixerSafeMusic, kSoundVolumeMax, AudioMixerInput::Menu);
+			break;
+		case SoundVolumeAuxAction::AdjustLastMusic:
+			if (reset) LastMusicResetVolume();
+			playClick = false;
+			break;
+		}
+	}
+	if (reset) SaveSettings();
+	else selectedContent = index;
+	if (playClick) EngClientCmd("play buttons/button14");
 	return true;
-case SoundVolumeAuxAction::AdjustHitFeedback:
-	if (g_soundVolumeAuxSel == item->selectionIndex) {
-		AudioMixerEdit(kAudioMixerHit, kSoundVolumeMax, AudioMixerInput::Menu);
-		SaveSettings();
-	} else { g_soundVolumeAuxSel = item->selectionIndex; g_soundVolumeMenuSel = -1; }
-	EngClientCmd("play buttons/button14");
-	return true;
-case SoundVolumeAuxAction::AdjustBackground:
-	if (g_soundVolumeAuxSel == item->selectionIndex) {
-		BackgroundAdjustVolume(100);
-		SaveSettings();
-	} else { g_soundVolumeAuxSel = item->selectionIndex; g_soundVolumeMenuSel = -1; }
-	EngClientCmd("play buttons/button14");
-	return true;
-case SoundVolumeAuxAction::AdjustSafeMusic:
-	if (g_soundVolumeAuxSel == item->selectionIndex) {
-		*SafeMusicVolumePtr() = 100;
-		AudioMixerPushConVars(); SaveSettings();
-	} else { g_soundVolumeAuxSel = item->selectionIndex; g_soundVolumeMenuSel = -1; }
-	EngClientCmd("play buttons/button14");
-	return true;
-case SoundVolumeAuxAction::AdjustLastMusic:
-	if (g_soundVolumeAuxSel == item->selectionIndex) {
-		LastMusicResetVolume();
-		SaveSettings();
-	} else { g_soundVolumeAuxSel = item->selectionIndex; g_soundVolumeMenuSel = -1; }
-	return true;
-}
-return true;
 }
 
 void SoundVolumeMenuPaint(MenuPagePaint& ui) {
@@ -174,14 +265,15 @@ void SoundVolumeMenuPaint(MenuPagePaint& ui) {
 	}
 	bool sawSlider = false;
 	for (int row = g_menuSub == 0 ? kSoundVolumeMainControlRows : 0; row < kMenuItemsPerPage; ++row) {
-		const SoundVolumeMenuItem* item = SoundVolumeMenuItemAt(g_menuSub, row);
-		const SoundVolumeAuxMenuItem* aux = SoundVolumeAuxMenuItemAt(g_menuSub, row);
-		if (!item && !aux) break;
+		const int index = SoundVolumeContentIndex(g_menuSub, row);
+		if (index < 0) break;
+		const auto* item = index < kCategoryCount ? &kSoundVolumeMenuItems[index] : nullptr;
+		const auto* aux = item ? nullptr : &kSoundVolumeAuxMenuItems[index - kCategoryCount];
 		if (item) {
 			sawSlider = true;
 			swprintf_s(buf, 192, UiText(item->labelId, item->label), g_classifiedVolumes[item->settingIndex]);
 			MenuRenumberItem(buf, _countof(buf), row + 1);
-			ui.Line(y, MenuAdjustLabel(buf, _countof(buf), item->settingIndex == g_soundVolumeMenuSel, ui.cAdjust),
+			ui.Line(y, MenuAdjustLabel(buf, _countof(buf), index == selectedContent, ui.cAdjust),
 			    buf);
 		} else {
 			switch (aux->action) {
@@ -206,8 +298,8 @@ void SoundVolumeMenuPaint(MenuPagePaint& ui) {
 			}
 			MenuRenumberItem(buf, _countof(buf), row + 1);
 			const MenuRowStyle color =
-			    aux->selectionIndex >= 0
-			        ? MenuAdjustLabel(buf, _countof(buf), aux->selectionIndex == g_soundVolumeAuxSel, ui.cAdjust)
+			    aux->action != SoundVolumeAuxAction::OpenDspLock
+			        ? MenuAdjustLabel(buf, _countof(buf), index == selectedContent, ui.cAdjust)
 			        : ui.cText;
 			ui.Line(y, color, buf);
 		}
