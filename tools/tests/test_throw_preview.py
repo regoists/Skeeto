@@ -3,6 +3,9 @@
 Extract the actual functions; engine/input/draw boundaries are counted stubs.
 Analytic sweeps exercise the real predictor separately from the Paint lifecycle.
 This does not measure native TraceRay cost or in-game FPS.
+
+With full history, --source-ref 33ce5646 --case unaccepted-release reproduces
+the pre-fix release. The same case passes on the last monolith at 09fc8d18.
 """
 import _fixture_paths
 from pathlib import Path
@@ -17,7 +20,8 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 from skeeto_core_paths import CLIENT_RUNTIME, CORE, locate
 
-BASELINE_PROXY = "src/skeeto/core/bus/skeeto_proxy.cpp"
+# Historical revisions with the whole preview implementation predate the bus/ layout.
+BASELINE_PROXY = "src/skeeto/core/skeeto_proxy.cpp"
 
 
 def function(source: str, name: str) -> str:
@@ -50,12 +54,13 @@ using DWORD = uint32_t;
 using LONG = int32_t;
 constexpr int VK_LBUTTON = 1;
 enum { kThrowStyleClassic, kThrowStyleBeam, kThrowStyleHelix, kThrowStyleTunnel, kThrowStyleCount };
-static struct { bool enabled, onAttack; int style, hz; } s_throwLand{};
+static struct { bool enabled, onAttack; int style, hz; } s_throwLand{true, true, LEGACY_STYLE, 0};
 static bool& g_optClientThrowLand = s_throwLand.enabled;
 static bool& g_throwLandOnAttack = s_throwLand.onAttack;
 static int& g_throwLandStyle = s_throwLand.style;
 static int& g_throwLandHz = s_throwLand.hz;
 static std::atomic_bool g_throwLandReset{true};
+static std::atomic<DWORD> g_spawnQuietUntil{0};
 '''
 
 HEADERS = r'''
@@ -73,7 +78,6 @@ constexpr int kHazMolotov = 1, kHazBileGround = 2;
 static bool g_optHideAllWorldHud = false, g_optPauseSampling = false;
 static bool g_menuVisible = false, g_menuParked = false;
 static std::atomic_bool g_run{true}, g_paintInGame{true};
-static DWORD g_spawnQuietUntil=0;
 static std::atomic<DWORD> g_paintLastDtMs{8};
 static std::atomic<int> g_dbgLifeState{0};
 static void* g_trace = (void*)1;
@@ -312,9 +316,10 @@ static void frame(unsigned advance=10) { tick+=advance;FrameDriver(); }
 static void releaseThrow() { pressed=false;weapons[pawn.weapon].throwTime=10.2f;frame(); }
 int main(int argc,char** argv) {
     const std::string selected=argc>1?argv[1]:"all";
+    bool ran=false;
     auto run=[&](const char* name,auto body) {
         if (selected!="all" && selected!=name) return;
-        reset();const unsigned before=failures;body();
+        ran=true;reset();const unsigned before=failures;body();
         std::printf("%s %s\n",failures==before?"PASS":"FAIL",name);
     };
     run("off",[] {
@@ -462,6 +467,7 @@ int main(int argc,char** argv) {
             nativeGravity=gravity;require(ClientUxSvGravity()==gravity,"valid zero/small/reversed gravity is not replaced by 800");
         }
     });
+    if (!ran) { std::fprintf(stderr,"No throw preview case '%s' in this revision\n",selected.c_str());return 2; }
     std::printf("throw preview failures=%u\n",failures);
     return failures?1:0;
 }
@@ -477,11 +483,13 @@ def run() -> None:
     code = PRELUDE
     linked = []
     if args.source_ref:
-        code += LEGACY
+        style = re.search(r"^(?:static )?int g_throwLandStyle = ([^;]+);", source, re.M)
+        code += LEGACY.replace("LEGACY_STYLE", style[1] if style else "kThrowStyleClassic")
     else:
         owner = locate("skeeto_throw_land.cpp").read_text(encoding="utf-8-sig")
         source += "\n" + owner
         code += HEADERS
+        code += owner[owner.index("static DWORD g_spawnQuietUntil"):owner.index("void ClientUxPaintThrowLand(")]
         code += owner[owner.index("static ThrowLandSettings s_throwLand"):owner.index("void ThrowLandBeginProbe(")]
         code += function(owner, "ThrowLandBeginProbe")
         code += owner[owner.index("static void ThrowLandInvalidatePreview("):]
@@ -497,7 +505,6 @@ def run() -> None:
     has_now = "DWORD now" in overlay.split("{", 1)[0]
     code += "static void DrawFixture(const float path[][3],int n,bool landed) { float land[3]={100,100,1};ClientUxDrawThrowOverlay(land,path,n,false,1280,1080," + ("tick," if has_now else "") + "landed); }\n"
     if not args.source_ref:
-        code += function(owner, "ThrowLandOnWorldEnter")
         constants = owner[owner.index("static constexpr float kThrowGravityScale"):owner.index("static int ClientUxThrowEntityIndex(")]
         filter_code = owner[owner.index("enum : unsigned {", owner.index("int ClientUxThrowEntityIndex(")):
                             owner.index("struct ClientUxThrowTrace {")]
