@@ -8,6 +8,7 @@
 #include "shared/skeeto_bounded_step.h"
 #include "menu/shell/skeeto_menu_page.h"
 #include "menu/shell/skeeto_menu_navigate.h"
+#include "menu/shell/skeeto_menu_input_runtime.h"
 #include "settings/skeeto_settings_save_schedule.h"
 #include "shared/skeeto_runtime.h"
 
@@ -32,6 +33,9 @@ static bool AmmoGfxHudMenuKeyImpl(int digit, int dir) {
 		break;
 	case AmmoGfxHudMenuAction::PosOrReset:
 		if (gauge.style == 1) {
+			// HUD paint precedes input. A held arrow must not place a reset
+			// widget at the generic panel origin before its next preview.
+			MenuCancelHudHold();
 			gauge.absolute = false;
 			gauge.x = gauge.y = 0;
 		} else if (gauge.style == 3) {
@@ -66,6 +70,7 @@ static bool UpgradeAmmoHudMenuKeyImpl(int digit) {
 	case UpgradeAmmoHudMenuAction::AdjustScale:
 		return MenuSelectChoice(digit);
 	case UpgradeAmmoHudMenuAction::ResetPosition:
+		MenuCancelHudHold();
 		UpgradeAmmoHudResetPos();
 		break;
 	default:
@@ -89,6 +94,7 @@ static bool ExtraAmmoHudMenuKeyImpl(int digit) {
 	const ExtraAmmoHudMenuItem* item = MenuRowAt(kExtraAmmoHudMenuItems, g_menuSub, digit);
 	if (!item) return false;
 	if (item->action == AmmoHudEdit::AdjustScale) return MenuSelectChoice(digit);
+	if (item->action == AmmoHudEdit::ResetPosition) MenuCancelHudHold();
 	AmmoHudApplyEdit(item->action, 0);
 	SaveSettings();
 	Log("menu: ammohud=%d clip_only=%d sec_clip=%d ox=%d oy=%d font=%d",

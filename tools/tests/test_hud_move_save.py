@@ -143,6 +143,22 @@ int main() {
 
     HoldOneSecond(kMenuPageSpeed, &overlayX);
     HoldOneSecond(kMenuPageAmmoGfxHud, &ammoGauge.x);
+
+    // A reset can arrive just as the next held-arrow repeat becomes due.
+    Tick(true);
+    now+=250;
+    MenuCancelHudHold();
+    ammoGauge.absolute=false;
+    ammoGauge.x=ammoGauge.y=0;
+    Tick(true);
+    assert(!ammoGauge.absolute && !ammoGauge.x && !ammoGauge.y);
+    ammoGauge.absolute=true;
+    ammoGauge.x=994;
+    Tick(true);
+    assert(ammoGauge.x==994);
+    Tick(false); Tick(true); Tick(false);
+    assert(ammoGauge.x==995);
+    Settle();
     Show(kMenuPageCacheOffload); saves = 0;
     Tick(true); Tick(false); Settle();
     assert(!saves && !g_cacheOffload.position.absolute);

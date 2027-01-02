@@ -47,7 +47,8 @@ bool skfinish::LaserSight(int x, int y, int) { laserX=x; laserY=y; return true; 
 bool g_optHudResolutionScale;
 static int mapFontInvalidations;
 void MapHudInvalidateFont() { ++mapFontInvalidations; }
-int g_menuPage, g_menuSub, choice, saves, moves;
+int g_menuPage, g_menuSub, choice, saves, moves, cancelledHolds;
+void MenuCancelHudHold() { ++cancelledHolds; }
 void MenuNavigate(int page, int, int) { g_menuPage=page; }
 int MenuChoiceDigit() { return choice; }
 bool MenuSelectChoice(int digit) { choice=digit; return true; }
@@ -275,7 +276,11 @@ int main() {
     assert(!load({}));
     assert(g_mapHud.font==22 && g_mapHud.layoutFont==22 && g_mapHud.scale==100 && g_mapHud.align==4);
     migration();
+    // Each page resets its position once. Other edits keep the active hold.
     gauge();
+    assert(cancelledHolds==1);
     numbers();
+    assert(cancelledHolds==2);
     upgrades();
+    assert(cancelledHolds==3);
 }
