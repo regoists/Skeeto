@@ -18,8 +18,8 @@ def fixture():
         block(hit, r"^void HitFeedbackToggleBloodSplat\("),
         block(hit, r"^void HitFeedbackRequestOverlayClear\("),
         block(hit, r"^void HitFeedbackPumpBoundaryOverlayClear\("),
-        block(picker, r"^const char\* FeedbackPickerChannel\("),
-        block(picker, r"^bool FeedbackPickerVoice\("),
+        block(picker, r"^static const char\* FeedbackPickerChannel\("),
+        block(picker, r"^static bool FeedbackPickerVoice\("),
         block(picker, r"^void FeedbackPickerDigit\("),
         CASES,
     ])
@@ -41,8 +41,8 @@ std::atomic<unsigned> g_bloodSplatDue;
 DWORD g_overlayClearAt;
 int g_feedbackPickerRole, g_feedbackPickerItems[kDlcMaxStyles + 2], g_feedbackPickerCount = 1;
 unsigned g_feedbackPickerGeneration;
-std::atomic_uint g_feedbackPickerText;
-std::atomic_int g_feedbackPickerPreview;
+unsigned g_feedbackPickerText;
+int g_feedbackPickerPreview;
 bool inGame = true, loading;
 void* g_engine = &inGame;
 int enters, loads;
@@ -64,10 +64,14 @@ void Log(const char*, ...) { note("log"); }
 void SaveSettings() { note("save"); }
 void EngClientCmd(const char* cmd) { assert(!strcmp(cmd,"play buttons/button14")); note("click"); }
 void MenuNavigate(int,int,int,int) { assert(false); }
+void MenuNoteBottom(int) { std::abort(); }
+bool FeedbackCatalogAwaitingWorkshop() { std::abort(); }
+const char* DlcChannelNameAt(const char*, int) { std::abort(); }
+int DlcIndexOfSelected(const char*) { std::abort(); }
+std::atomic_bool g_cfThrowVoiceReady;
 int MenuChoiceDigit() { return choice; }
 bool MenuSelectChoice(int) { assert(false); return false; }
-void FeedbackPickerCollect() { note("collect"); }
-void FeedbackPickerCancelInput() { assert(false); }
+void FeedbackPickerPreparePage() { note("collect"); }
 const char* FeedbackPickerId(int) { return "pack"; }
 void AudioMixerToggleFeedback() { assert(false); }
 bool AudioMixerEdit(int,int,AudioMixerInput) { assert(false); return false; }
@@ -180,7 +184,7 @@ int main() {
     g_menuPage = kMenuPageFeedbackPicker;
     events.clear();
     FeedbackPickerDigit(1);
-    assert(events == "collect");
+    assert(events.empty()); // Stale digits cannot change the selection before the next paint.
     g_feedbackPickerGeneration = DlcCatalogGeneration();
     for (g_feedbackPickerRole = 0; g_feedbackPickerRole < 4; ++g_feedbackPickerRole) {
         events.clear();
@@ -197,11 +201,16 @@ def compile_fixture(work, source):
     exe = work / "feedback.exe"
     compile_cpp([write_cpp(work / "actions.cpp", source), locate("skeeto_menu_shell_settings.cpp"),
                  locate("skeeto_hit_feedback_settings.cpp"), locate("skeeto_settings_registry.cpp"),
-                 locate("skeeto_settings_fields.cpp")], exe, flags=CPP17, includes=[work, CORE])
+                 locate("skeeto_settings_fields.cpp"), ROOT / "tools/test_support/menu_input_only.cpp"], exe, flags=CPP17, includes=[work, CORE])
     return exe
 
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="skeeto-feedback-menu-") as temp:
-        check_fixture(compile_fixture(Path(temp), fixture()))
+        work = Path(temp)
+        check_fixture(compile_fixture(work, fixture()))
+        picker = work / "picker.exe"
+        compile_cpp([Path(__file__).with_name("test_feedback_picker.cpp"), locate("skeeto_feedback_picker.cpp")],
+                    picker, flags=(*CPP17, "/O2", "/W4", "/WX"), includes=[CORE])
+        check_fixture(picker)
     print("PASS feedback menu, precache gates, delayed clears, picker and settings")

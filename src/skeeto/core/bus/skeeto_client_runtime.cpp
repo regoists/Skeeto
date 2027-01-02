@@ -147,6 +147,7 @@
 #include "killfeed/skeeto_killfeed_mod.h"
 #include "macro/skeeto_macro.h"
 #include "menu/pages/skeeto_feedback_picker.h"
+#include "menu/shell/skeeto_menu_page_ids.h"
 #include "menu/pages/skeeto_plugins_menu_runtime.h"
 #include "menu/shell/skeeto_menu_binding.h"
 #include "menu/shell/skeeto_menu_discovery_runtime.h"

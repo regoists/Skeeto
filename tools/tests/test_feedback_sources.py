@@ -90,15 +90,16 @@ static const char* EvStr(void*,const char*){return "";}
 static int EngPlayerForUserID(int){return 0;}
 static bool g_optPauseSampling=false;
 static std::string previewSound;
-static constexpr int kMenuPageFeedbackPicker=159;
+#include <utility>
+#include "menu/shell/skeeto_menu_pages.h"
 static int g_menuPage=kMenuPageFeedbackPicker,g_menuSub=0;
 static void MenuNavigate(int page, int sub = 0, int = -1, int = -2) { g_menuPage = page; g_menuSub = sub; }
 static bool g_menuVisible=true,g_menuParked=false;
 static int g_feedbackPickerRole=0,g_feedbackPickerCount=0,g_feedbackPickerItems[kDlcMaxStyles+2]{};
 static unsigned g_feedbackPickerGeneration=~0u;
 static wchar_t g_feedbackPickerQuery[65]{};
-static std::atomic_int g_feedbackPickerPreview{0};
-static std::atomic_uint g_feedbackPickerText{0};
+static int g_feedbackPickerPreview = 0;
+static unsigned g_feedbackPickerText = 0;
 enum class UiId { FeedbackPickerChannelDisabled, FeedbackPickerFollow, FeedbackPickerOff,
                   FeedbackPickerNoVoice, FeedbackPickerMissing };
 static const wchar_t* UiText(UiId id,const wchar_t* fallback) {
@@ -637,9 +638,9 @@ def main(source_path=None):
         runtime += '\n' + block(precache, r'^(?:static )?void ' + function + r'\(')
     picker = (core / 'menu/pages/skeeto_feedback_picker.cpp').read_text(encoding='utf-8-sig')
     for function in ('FeedbackPickerChannel', 'FeedbackPickerVoice', 'FeedbackPickerHasVisual',
-                     'FeedbackPickerHasVoice', 'FeedbackPickerMatches', 'FeedbackPickerCollect', 'FeedbackPickerEditing', 'FeedbackPickerPageCount',
+                     'FeedbackPickerHasVoice', 'FeedbackPickerMatches', 'FeedbackPickerPageCount', 'FeedbackPickerCollect',
                      'FeedbackPickerKey', 'FeedbackPickerPreviewPump', 'FeedbackPickerChoiceLabel'):
-        runtime += '\n' + block(picker, r'^(?:const char\*|bool|void|int) ' + function + r'\(')
+        runtime += '\n' + block(picker, r'^(?:static )?(?:const char\*|bool|void|int) ' + function + r'\(')
     settings = (core / 'settings/skeeto_hit_feedback_settings.cpp').read_text(encoding='utf-8-sig')
     for function in ('HitFeedbackSaveKillVoiceSelection', 'HitFeedbackLoadKillVoiceSelection'):
         runtime += '\n' + block(settings, r'^static void ' + function + r'\(')

@@ -83,7 +83,7 @@ static void MainUiEditorSuspendInput() {
 
 using MainUiTextRequest = unsigned;
 enum class MainUiTextResult { None, Accepted, Cancelled, Failed };
-static std::atomic_uint g_feedbackPickerText;
+static unsigned g_feedbackPickerText;
 static struct { std::atomic<HWND> window; } profileDialog;
 static unsigned g_feedbackPickerGeneration;
 static wchar_t g_feedbackPickerQuery[65];

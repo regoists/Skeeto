@@ -21,6 +21,7 @@
 #include "menu/shell/skeeto_menu_layout.h"
 #include "menu/shell/skeeto_menu_shell_externs.h"
 #include "menu/shell/skeeto_menu_discovery_runtime.h"
+#include "menu/pages/skeeto_feedback_picker.h"
 #include "shared/ui_ids/common.generated.h"
 #include "shared/ui_ids/menu.generated.h"
 #include "ui_main/skeeto_mainui_shell_state.h"
@@ -294,6 +295,7 @@ void MenuPaintEngine() {
 	if (!g_run.load(std::memory_order_relaxed)) return;
 	if (!MenuEnsureSurf()) return;
 	CrashMark(CrashSite::Menu);
+	if (g_menuPage == kMenuPageFeedbackPicker) FeedbackPickerPreparePage();
 
 	MenuUpdateScale();
 	MenuShellEnsureFont((int)(g_uiFont * g_menuScale + 0.5f));

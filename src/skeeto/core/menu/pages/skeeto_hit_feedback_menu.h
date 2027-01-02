@@ -1,20 +1,8 @@
 #pragma once
-#include "clientux/combat/skeeto_throw_notice.h"
-#include "clientux/system/skeeto_catalog_precache.h"
-#include "settings/skeeto_hit_feedback_settings.h"
-#include "settings/skeeto_clientux_settings.h"
 #include "menu/shell/skeeto_menu_page.h"
-#if !defined(SKEETO_CLIENT_RUNTIME_MENU_IDS)
-#include "menu/shell/skeeto_menu_pages.h"
-#endif
-#include "bus/helpers/skeeto_surf_helpers.h"
 #include "shared/ui_ids/feedback.generated.h"
-#include "skeeto_version.generated.h"
-#include "menu/shell/skeeto_menu_navigate.h"
-#include "menu/shell/skeeto_menu_layout.h"
-#include "clientux/combat/skeeto_style.h"
-#include "clientux/system/skeeto_sound_volume_defs.h"
-#include <Windows.h>
+
+struct MenuPagePaint;
 
 enum class HitFeedbackMenuAction : unsigned char {
 	ToggleParticlePlatform,
@@ -90,6 +78,4 @@ inline const HitFeedbackMenuItem* HitFeedbackMenuItemAt(int subpage, int digit) 
 bool HitFeedbackMenuKey(int digit);
 bool HitFeedbackMenuAdjust(int dir);
 
-// Paint body is large; see skeeto_hit_feedback_menu_paint.inl included below.
-#include "clientux/combat/skeeto_particle_manifest.h"
-#include "menu/pages/skeeto_hit_feedback_menu_paint.inl"
+void HitFeedbackMenuPaint(MenuPagePaint& ui);

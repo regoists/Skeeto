@@ -310,18 +310,19 @@ for i, row in enumerate(_hit_rows):
         ui_id = row[id_col].split("::")[-1]
         assert row[label_col].startswith(f'L"[{digit}] '), (ui_id, digit)
         assert f'SKEETO_UI({ui_id}, L"[{digit}] ' in english, (ui_id, digit)
-_picker_paint = source("skeeto_feedback_picker.h")
+_picker_paint = function_body(source("skeeto_feedback_picker.cpp"), "void FeedbackPickerPaint(")
 assert _picker_paint.index("UiId::FeedbackPickerTitle") < _picker_paint.index(
     "UiId::FeedbackPickerSwitchRole"
 ) < _picker_paint.index("UiId::FeedbackPickerSummaryEditing")
 assert "g_optCfThrowVoice" not in source("skeeto_feedback_picker.cpp")
 
-_hit_paint = source("skeeto_hit_feedback_menu_paint.inl")
-_hit_keys = source("skeeto_hit_feedback_menu.cpp")
+_hit_owner = source("skeeto_hit_feedback_menu.cpp")
+_hit_paint = function_body(_hit_owner, "void HitFeedbackMenuPaint(")
+_hit_keys = function_body(_hit_owner, "bool HitFeedbackMenuKey(") + function_body(_hit_owner, "bool HitFeedbackMenuAdjust(")
 assert "HitFeedbackMenuItemAt(g_menuSub, digit)" in _hit_paint and "HitFeedbackMenuItemAt(g_menuSub, digit)" in _hit_keys
 assert "HitFeedbackMenuItemAt(g_menuSub, MenuChoiceDigit())" in _hit_keys
-assert "footer();" in _hit_paint and "pageNav(kHitFeedbackMenuPageCount);" in _hit_paint
-assert re.search(r"line\([^;]*,\s*section\s*\)", _hit_paint)
+assert "ui.Footer();" in _hit_paint and "ui.PageNav(kHitFeedbackMenuPageCount);" in _hit_paint
+assert re.search(r"ui\.Line\([^;]*,\s*section\s*\)", _hit_paint)
 assert re.findall(r"case\s+HitFeedbackMenuAction::(\w+):\s*section\s*=\s*UiText\(UiId::(\w+)", _hit_paint) == [
     ("ToggleSound", "HitFeedbackGroupMain"), ("CycleCommonStyle", "HitFeedbackPackSection"),
     ("OpenCfFeedback", "HitFeedbackExtraSection"), ("CycleHitMode", "HitFeedbackHitSection"),
@@ -616,6 +617,10 @@ assert routes["kMenuPageFeedbackPicker"] == "FeedbackPickerPaint"
 
 assert ROUTES["kMenuPageFeedbackPicker"].key == "FeedbackPickerDigit"
 assert "FeedbackPickerPreviewPump()" in _engine_paint
+# A recovery pass can replace the catalog. Consume old input before exposing its new rows.
+assert _engine_paint.index("FeedbackCatalogPump();") < _engine_paint.index("MenuPollPaintKeys();") < _engine_paint.index("MenuPaintEngine();")
+_menu_draw = function_body(source("skeeto_menu_paint_engine.cpp"), "void MenuPaintEngine(")
+assert _menu_draw.index("FeedbackPickerPreparePage();") < _menu_draw.index("MenuPagePaint painter")
 assert ROUTES["kMenuPageCfCrosshair"].adjust == "CfXhairMenuAdjust"
 assert ROUTES["kMenuPageCfCrosshair"].key == "CfXhairMenuKey"
 for page, painter in {

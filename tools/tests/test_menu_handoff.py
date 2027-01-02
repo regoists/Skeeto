@@ -30,7 +30,7 @@ def production_source():
         definitions(home, "MainUiRestore"),
         definitions(services, "MainUiServicesTextOwnsWindow"),
         definitions(menu, "MenuPollDialogFocus"),
-        definitions(picker, "FeedbackPickerCancelInput", "FeedbackPickerPump"),
+        definitions(picker, "FeedbackPickerPump"),
     ))
 
 
