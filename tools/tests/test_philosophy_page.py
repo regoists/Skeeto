@@ -44,7 +44,7 @@ int g_menuPage = kMenuPagePhilosophy, g_menuSub = 0;
 bool MenuEnsureSurf() { return true; }
 bool SurfGetScreenSize(int* w, int* h);
 void EngClientCmd(const char*) {}
-void MenuNavigate(int page, int sub, int, int) { g_menuPage = page; g_menuSub = sub; }
+void MenuNavigate(int page, int sub, int) { g_menuPage = page; g_menuSub = sub; }
 
 // ---- software Surface
 static int W, H, creates, uploads, texW, texH, sr, sg, sb, sa;

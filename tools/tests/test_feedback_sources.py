@@ -93,7 +93,7 @@ static std::string previewSound;
 #include <utility>
 #include "menu/shell/skeeto_menu_pages.h"
 static int g_menuPage=kMenuPageFeedbackPicker,g_menuSub=0;
-static void MenuNavigate(int page, int sub = 0, int = -1, int = -2) { g_menuPage = page; g_menuSub = sub; }
+static void MenuNavigate(int page, int sub = 0, int = -2) { g_menuPage = page; g_menuSub = sub; }
 static bool g_menuVisible=true,g_menuParked=false;
 static int g_feedbackPickerRole=0,g_feedbackPickerCount=0,g_feedbackPickerItems[kDlcMaxStyles+2]{};
 static unsigned g_feedbackPickerGeneration=~0u;

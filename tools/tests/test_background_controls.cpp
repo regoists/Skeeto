@@ -24,7 +24,7 @@ static std::string events, echo;
 static int selected, count, fit, mode, volume;
 static const char* current = "new";
 
-void MenuNavigate(int, int, int, int) { assert(false); }
+void MenuNavigate(int, int, int) { assert(false); }
 bool MenuSelectChoice(int digit) { selected = digit; return true; }
 int MenuChoiceDigit() { return selected; }
 void ConEcho(const char* text) { echo = text; events += "echo "; }

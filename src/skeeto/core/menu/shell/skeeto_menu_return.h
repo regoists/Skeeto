@@ -5,7 +5,6 @@
 struct MenuReturnFrame {
 	int parentPage;
 	int parentSub;
-	int parentNavSelection;
 	int parentRadarSelection;
 	int childPage;
 	int discoveryAnchor;

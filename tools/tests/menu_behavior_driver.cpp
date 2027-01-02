@@ -498,7 +498,7 @@ static bool SearchKept(const wchar_t* expected) {
 static bool OpenSearchTarget(const wchar_t* query, int page, int sub, int row) {
 	MenuReturnFrame search{};
 	search.parentPage = kMenuPageSearch;
-	search.parentNavSelection = search.parentRadarSelection = -1;
+	search.parentRadarSelection = -1;
 	wcscpy_s(search.discoveryQuery, query);
 	MenuDiscoveryRestore(search);
 	// Derive the expected row independently of the live menu's result cache.

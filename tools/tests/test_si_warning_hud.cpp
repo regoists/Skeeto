@@ -37,7 +37,7 @@ void EngClientCmd(const char* cmd) {
     else { assert(!strcmp(cmd, "play buttons/button11")); ++backs; }
 }
 int g_menuPage = kMenuPageSiWarningHud, g_menuSub;
-void MenuNavigate(int page, int sub, int, int) { g_menuPage = page; g_menuSub = sub; MenuClearChoice(); }
+void MenuNavigate(int page, int sub, int) { g_menuPage = page; g_menuSub = sub; MenuClearChoice(); }
 struct MenuChrome {};
 static std::wstring rows;
 void MenuPagePaint::Line(int, MenuRowStyle, const wchar_t* text, COLORREF) const { rows += text; }

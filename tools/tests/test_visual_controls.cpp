@@ -73,7 +73,7 @@ void EngClientCmd(const char* cmd) {
 void SaveSettings() { ++saves; }
 
 int g_menuPage = kMenuPageSpotlightVision, g_menuSub;
-void MenuNavigate(int page, int sub, int, int) { g_menuPage = page; g_menuSub = sub; }
+void MenuNavigate(int page, int sub, int) { g_menuPage = page; g_menuSub = sub; }
 
 static void Run(void (*cmd)(int*), std::initializer_list<const char*> values, bool save, const char* output) {
     const int before = saves;

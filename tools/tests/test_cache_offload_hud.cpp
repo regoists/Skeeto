@@ -67,7 +67,7 @@ void SurfFill(int, int, int, int) {}
 void skfinish::Plate(int px, int py, int pw, int ph, COLORREF, int) {
     ++plates; x = px; y = py; w = pw; h = ph;
 }
-void MenuNavigate(int page, int sub, int, int) { g_menuPage = page; g_menuSub = sub; MenuClearChoice(); }
+void MenuNavigate(int page, int sub, int) { g_menuPage = page; g_menuSub = sub; MenuClearChoice(); }
 #include "cache_menu_choice.inc"
 
 struct MenuChrome {};

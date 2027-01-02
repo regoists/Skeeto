@@ -20,7 +20,7 @@ static std::vector<std::string> commands, output;
 static const char* args[3];
 int CmdArgC(const int*) { return args[2] ? 3 : 2; }
 const char* CmdArg(const int*, int i) { return args[i]; }
-void MenuNavigate(int, int, int, int) {}
+void MenuNavigate(int, int, int) {}
 int MenuChoiceDigit() { return selection; }
 bool MenuSelectChoice(int digit) { selection = digit; return true; }
 

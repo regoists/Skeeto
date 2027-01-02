@@ -63,7 +63,7 @@ void AttackClearUnusedTrackers() { note("track"); }
 void Log(const char*, ...) { note("log"); }
 void SaveSettings() { note("save"); }
 void EngClientCmd(const char* cmd) { assert(!strcmp(cmd,"play buttons/button14")); note("click"); }
-void MenuNavigate(int,int,int,int) { assert(false); }
+void MenuNavigate(int,int,int) { assert(false); }
 void MenuNoteBottom(int) { std::abort(); }
 bool FeedbackCatalogAwaitingWorkshop() { std::abort(); }
 const char* DlcChannelNameAt(const char*, int) { std::abort(); }

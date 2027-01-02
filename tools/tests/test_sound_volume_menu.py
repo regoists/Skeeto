@@ -26,7 +26,7 @@ FIXTURE = r"""
 #include <cstring>
 
 int g_menuPage=kMenuPageSoundVolume,g_menuSub=0;
-void MenuNavigate(int page,int sub,int,int){g_menuPage=page;g_menuSub=sub;}
+void MenuNavigate(int page,int sub,int){g_menuPage=page;g_menuSub=sub;}
 bool g_optClientHideBackItems = false;
 bool g_optClientBackItemHidden[(int)ClientBackItemCategory::Count]{};
 SilentSiSettings g_silentSiSettings{};

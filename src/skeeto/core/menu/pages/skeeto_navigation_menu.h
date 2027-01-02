@@ -3,7 +3,6 @@
 #include <cstdlib>
 #include "navigation/skeeto_navigation.h"
 #include "menu/shell/skeeto_menu_pages.h"
-#include "menu/shell/skeeto_menu_navigate.h"
 #include "shared/ui_ids/navigation.generated.h"
 #include "shared/ui_ids/radar.generated.h"
 
@@ -117,7 +116,6 @@ static constexpr int kNavArrowColorSetting = 47;
 static constexpr int kNavWorldHudSetting = 51;
 static constexpr int kNavItemStyleSetting = 52;
 static constexpr int kNavRouteRows[] = {8, 9, 44, kNavRowReload, kNavArrowColorSetting, kNavWorldHudSetting, kNavRowWorldEdit};
-extern int g_navMenuSel;
 static const wchar_t* NavArrowColorName(int value) {
 	static const UiTextEntry names[] = {
 		{UiId::NavArrowColor0, L"青绿"}, {UiId::NavArrowColor1, L"绿色"}, {UiId::NavArrowColor2, L"黄色"},
@@ -181,20 +179,6 @@ static bool NavMenuAdjustable(int index) {
 	return index == kNavArrowColorSetting || index == kNavShapeSetting || index == kNavStyleSetting
 		|| index == kNavItemStyleSetting || skeeto_nav::Maximum(index) != 1;
 }
-static int NavMenuPageFirstSetting(int page, int sub) {
-	if (page == kMenuPageNavDisplay) return -1;
-	if (page == kMenuPageNavRoute) return 8;
-	if (page == kMenuPageNavSupplies) return NavMenuSettingIndexForRow(page, sub, 0);
-	if (page == kMenuPageNavWeapons) return kNavWeaponsFirstSetting + sub * kMenuItemsPerPage;
-	return -1;
-}
-static bool NavMenuHasSettingSelection() {
-	// Action rows and the direct minimap toggle are not adjusted with -/+.
-	if (g_navMenuSel <= 0 || g_navMenuSel >= skeeto_nav::kSettingCount) return false;
-	for (int row = 0; row < NavMenuPageRows(g_menuPage, g_menuSub); ++row)
-		if (NavMenuSettingIndexForRow(g_menuPage, g_menuSub, row) == g_navMenuSel) return true;
-	return false;
-}
 static int NavMenuStep(int index) {
 	switch (index) {
 	case 1: return 20; case 2: return 100; case 5: case 6: return 250;
@@ -202,7 +186,6 @@ static int NavMenuStep(int index) {
 	case skeeto_nav::kHeightWindowSetting: return 16; default: return 1;
 	}
 }
-void NavMenuAdjust(int direction);
 
 void NavMenuAdjust(int direction);
 bool NavigationMenuKey(int digit);

@@ -87,7 +87,7 @@ void EngClientCmd(const char* cmd) {
 }
 int MenuChoiceDigit() { return choice; }
 bool MenuSelectChoice(int digit) { choice=digit; return true; }
-void MenuNavigate(int page, int sub, int, int) { g_menuPage=page; g_menuSub=sub; }
+void MenuNavigate(int page, int sub, int) { g_menuPage=page; g_menuSub=sub; }
 struct MenuChrome {};
 static int normal, locked, hints;
 int MenuHintGap() { return 5; }

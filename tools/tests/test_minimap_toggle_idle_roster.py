@@ -2,40 +2,50 @@
 import _fixture_paths
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from test_support.harness import CPP17, locate, require_block, compile_cpp, check_fixture, write_cpp
+from test_support.harness import CPP17, CORE, locate, require_block, compile_cpp, check_fixture, write_cpp
 
 NAV = locate("skeeto_navigation_menu.cpp")
+INPUT = locate("skeeto_menu_input_runtime.cpp")
+ROUTES = locate("skeeto_menu_route_dispatch.cpp")
 HUD = locate("skeeto_team_roster.cpp")
 RESOURCE = locate("skeeto_player_resource.cpp")
 
 NAV_STUBS = r"""
 #include <cassert>
-constexpr int kMenuPageRoot=0,kMenuPageNavigation=1,kMenuPageNavDisplay=2,kMenuPageNavRoute=3,
- kMenuPageNavSupplies=4,kMenuPageNavWeapons=5,kNavShapeSetting=50,kNavItemStyleSetting=52,kNavStyleSetting=46,kNavArrowColorSetting=47,kNavWorldHudSetting=51;
-constexpr int kNavRowEditMap=-4,kNavRowReload=-2,kNavRowWorldEdit=-3;
-int g_menuPage=kMenuPageNavDisplay,g_menuSub=0,g_navMenuSel=0,saveCount=0;
-static void MenuNavigate(int page, int sub = 0, int = -1, int = -2) { g_menuPage = page; g_menuSub = sub; }
+#include <cstring>
+#include "menu/pages/skeeto_navigation_menu.h"
+#include "menu/shell/skeeto_menu_navigate.h"
+#include "menu/shell/skeeto_menu_return.cpp"
+#include "navigation/skeeto_navigation/controls.h"
+#include "shared/skeeto_bounded_step.h"
+std::atomic<DWORD> g_paintTid{};
+int g_menuPage=0,g_menuSub=0,saveCount=0,clicks=0;
+int g_menuChoicePage=0,g_menuChoiceSub=0,g_menuChoiceDigit=0;
+bool g_menuVisible=true,g_menuParked=false;
 namespace skeeto_nav {
-constexpr int kSettingCount=59; int values[59]={1,300,1200,1};
-int Get(int i){return values[i];}
-void Set(int i,int v){values[i]=v;}
-int Maximum(int i){return i==kNavStyleSetting?3:i==1?480:i==2?4200:1;}
-int Minimum(int i){return i==1?180:i==2?600:0;}
+controls::Settings config;
+int Get(int i){return controls::specs[i].field(config);}
+void Set(int i,int v){controls::specs[i].field(config)=v;}
+int Maximum(int i){return controls::specs[i].maximum;}
+int Minimum(int i){return controls::specs[i].minimum;}
 unsigned GoalCount(){return 0;}
-bool Enabled(){return values[0]!=0;}
+bool Enabled(){return Get(0)!=0;}
 bool Active(){return Enabled();}
-void BeginEdit(){} void Reload(){} void BeginWorldHudEdit(){}
+void BeginEdit(){assert(false);} void Reload(){assert(false);} void BeginWorldHudEdit(){assert(false);}
 }
-bool NavMenuAdjustable(int index){return index==kNavStyleSetting||skeeto_nav::Maximum(index)!=1;}
-bool NavMenuHasSettingSelection(){return g_navMenuSel==kNavStyleSetting || (g_navMenuSel>=0 && g_navMenuSel<9);}
-int NavMenuStep(int i){return i==1?20:1;}
-int ClampAdd(int v,int d,int lo,int hi){v+=d;return v<lo?lo:v>hi?hi:v;}
-int NavMenuSettingIndexForRow(int,int,int row){return row==2?kNavStyleSetting:row==4?1:row==0?0:-1;}
-struct {int targetPage;} kNavCategoryItems[]={{kMenuPageNavDisplay}};
-int NavCategoryItemCount(){return 1;}
-void EngClientCmd(const char*){} void MenuToggle(){}
-unsigned GetTickCount(){return 100;}
+void MenuToggle(){assert(false);}
+void EngClientCmd(const char* cmd){assert(!strcmp(cmd,"play buttons/button14"));++clicks;}
 void RequestDeferredSettingsSave(unsigned t){assert(t==500);++saveCount;}
+#define GetTickCount() 100u
+void RadarMenuEnter(){}
+void SupplyScanFilterFreshEntry(){assert(false);}
+bool MenuPositionEditing(){return false;}
+void MenuSetPositionEditing(bool){assert(false);}
+int RadarMenuSelectionForReturn(){return -1;}
+void MenuDiscoveryCopyQuery(wchar_t*,size_t){assert(false);}
+void MenuDiscoveryRestore(const MenuReturnFrame&){assert(false);}
+int MenuShellRootSubForTargetPage(int){return -1;}
+void MenuProcessKeyImpl(int digit){NavigationMenuKey(digit);}
 """
 
 HUD_STUBS = r"""
@@ -82,31 +92,58 @@ def run(stubs, source, anchors, cases, name):
         root = Path(tmp)
         program = stubs + "\n" + "\n".join(require_block(source, p) for p in anchors) + cases
         exe = root / (name + ".exe")
-        compile_cpp([write_cpp(root / "fixture.cpp", program)], exe, flags=CPP17)
+        compile_cpp([write_cpp(root / "fixture.cpp", program)], exe, flags=CPP17, includes=[CORE])
         check_fixture(exe)
 
 
 def test_nav():
-    run(NAV_STUBS, NAV, [r"^static void NavMenuSetAndSave\(", r"^void NavMenuAdjust\(", r"^bool NavigationMenuKey\("], r"""
+    # Exercise the actual shell selection, page transitions and navigation row tables.
+    shell = "\n".join(require_block(INPUT, pattern) for pattern in (
+        r"^void MenuClearChoice\(", r"^int MenuChoiceDigit\(", r"^bool MenuSelectChoice\(",
+        r"^void MenuProcessKey\("))
+    shell += "\n" + require_block(ROUTES, r"^void MenuNavigate\(") + "\n"
+    run(NAV_STUBS + shell, NAV, [r"^static void NavMenuSetAndSave\(", r"^void NavMenuAdjust\(", r"^bool NavigationMenuKey\("], r"""
 int main(){
- NavMenuAdjust(+1); // Page's implicit initial selection must not toggle the master.
- assert(skeeto_nav::Enabled() && saveCount==0);
- assert(!NavigationMenuKey(9));
- assert(NavigationMenuKey(1));
- assert(!skeeto_nav::Enabled() && saveCount==1);
+ using namespace skeeto_nav;
+ for(const auto& page : kNavCategoryItems) {
+   for(int sub=0;sub<NavMenuPageCount(page.targetPage);++sub) {
+     MenuNavigate(page.targetPage,sub);
+     const int first=NavMenuSettingIndexForRow(page.targetPage,sub,0), before=Get(first);
+     NavMenuAdjust(+1);
+     assert(Get(first)==before && saveCount==0);
+     NavMenuAdjust(-1);
+     assert(Get(first)==before && saveCount==0 && clicks==0);
+   }
+ }
+ assert(!NavigationMenuKey(9)); // Empty row on the last weapon page.
+ MenuNavigate(kMenuPageNavDisplay);
+ config.enabled=1;
+ MenuProcessKey(1);
+ assert(!Enabled() && saveCount==1 && !MenuChoiceDigit());
  NavMenuAdjust(-1);
- assert(!skeeto_nav::Enabled() && saveCount==1);
- assert(NavigationMenuKey(5)); NavMenuAdjust(+1);
- assert(skeeto_nav::Get(1)==320 && !skeeto_nav::Enabled() && saveCount==2);
- assert(NavigationMenuKey(3)&&saveCount==2&&skeeto_nav::Get(kNavStyleSetting)==0);
- assert(NavigationMenuKey(3)&&g_navMenuSel==-1&&saveCount==2);
- assert(NavigationMenuKey(3));
+ assert(!Enabled() && saveCount==1);
+ MenuProcessKey(5); NavMenuAdjust(+1);
+ assert(Get(1)==320 && !Enabled() && saveCount==2);
+ const int initial=Get(kNavStyleSetting);
+ MenuProcessKey(3);
+ assert(saveCount==2 && Get(kNavStyleSetting)==initial && MenuChoiceDigit()==3);
+ MenuProcessKey(3);
+ NavMenuAdjust(+1);
+ assert(!MenuChoiceDigit() && saveCount==2 && clicks==4);
+ MenuProcessKey(3);
  for(int i=1;i<=4;++i) {
    NavMenuAdjust(+1);
-   assert(skeeto_nav::Get(kNavStyleSetting)==i%4);
+   assert(Get(kNavStyleSetting)==(initial+i)%4);
  }
  NavMenuAdjust(-1);
- assert(skeeto_nav::Get(kNavStyleSetting)==3 && !skeeto_nav::Enabled() && saveCount==7);
+ assert(Get(kNavStyleSetting)==(initial+3)%4 && !Enabled() && saveCount==7);
+ MenuNavigate(kMenuPageNavDisplay,1);
+ NavMenuAdjust(+1);
+ assert(!MenuChoiceDigit() && saveCount==7);
+ MenuNavigate(kMenuPageNavRoute);
+ MenuProcessKey(1);
+ NavMenuAdjust(-1);
+ assert(Get(8)==1 && saveCount==8 && !MenuChoiceDigit() && clicks==6);
 }
 """, "nav_menu_toggle")
 

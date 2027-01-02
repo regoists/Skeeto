@@ -15,17 +15,14 @@
 #include "menu/shell/skeeto_menu_navigate.h"
 #include "menu/pages/skeeto_interact_scan_menu.h"
 
-int g_navMenuSel = -1;
-
 static void NavMenuSetAndSave(int index, int value) {
 	skeeto_nav::Set(index, value);
 	RequestDeferredSettingsSave(GetTickCount() + 400u);
 }
 
 void NavMenuAdjust(int direction) {
-	if (!NavMenuHasSettingSelection()) return;
-	const int index = g_navMenuSel;
-	if (index <= 0 || index >= skeeto_nav::kSettingCount) return;
+	const int index = NavMenuSettingIndexForRow(g_menuPage, g_menuSub, MenuChoiceDigit() - 1);
+	if (index <= 0) return;
 	int value = skeeto_nav::Get(index);
 	if (skeeto_nav::Maximum(index) == 1)
 		value = value ? 0 : 1;
@@ -61,36 +58,24 @@ bool NavigationMenuKey(int digit) {
 	const int row = digit - 1;
 	const int index = NavMenuSettingIndexForRow(g_menuPage, g_menuSub, row);
 	if (index >= 0) {
-		if (index == 0) {
-			// The minimap master is a direct action, not an adjustable row.
-			g_navMenuSel = -1;
-			NavMenuSetAndSave(0, skeeto_nav::Enabled() ? 0 : 1);
-		} else {
-			if (NavMenuAdjustable(index)) {
-				g_navMenuSel = g_navMenuSel == index ? -1 : index;
-			} else {
-				g_navMenuSel = -1;
-				NavMenuSetAndSave(index, skeeto_nav::Get(index) ? 0 : 1);
-			}
-		}
+		if (NavMenuAdjustable(index)) return MenuSelectChoice(digit);
+		const bool enabled = index == 0 ? skeeto_nav::Enabled() : skeeto_nav::Get(index) != 0;
+		NavMenuSetAndSave(index, enabled ? 0 : 1);
 		EngClientCmd("play buttons/button14");
 		return true;
 	}
 	if (index == kNavRowEditMap && skeeto_nav::Enabled()) {
-		g_navMenuSel = -1;
 		MenuToggle();
 		skeeto_nav::BeginEdit();
 		return true;
 	}
 	if (index == kNavRowReload && skeeto_nav::Active()) {
-		g_navMenuSel = -1;
 		skeeto_nav::Reload();
 		EngClientCmd("play buttons/button14");
 		return true;
 	}
 	if (index == kNavRowWorldEdit
 		&& skeeto_nav::Get(8) && skeeto_nav::Get(44) && skeeto_nav::Get(kNavWorldHudSetting)) {
-		g_navMenuSel = -1;
 		MenuToggle();
 		skeeto_nav::BeginWorldHudEdit();
 		return true;
@@ -156,6 +141,7 @@ void NavigationMenuPaint(MenuPagePaint& ui) {
 	const bool categoryRoot = g_menuPage == kMenuPageNavigation;
 	const int subN = MenuPageSubCount(g_menuPage);
 	const int rows = categoryRoot ? 5 : NavMenuPageRows(g_menuPage, g_menuSub);
+	const int selection = NavMenuSettingIndexForRow(g_menuPage, g_menuSub, MenuChoiceDigit() - 1);
 	const wchar_t* pageTitle = UiText(UiId::NavTitle, L"小地图导航与物资提示");
 	if (g_menuPage == kMenuPageNavDisplay)
 		pageTitle = UiText(UiId::NavDisplayTitle, L"小地图显示与布局");
@@ -209,7 +195,7 @@ void NavigationMenuPaint(MenuPagePaint& ui) {
 				else
 					swprintf_s(buf, 192, UiText(UiId::NavRefreshRow, L"[%d] %s [%d]"), row + 1, name, value);
 				const auto color = NavMenuAdjustable(index)
-				                       ? MenuAdjustLabel(buf, _countof(buf), g_navMenuSel == index, ui.cAdjust)
+				                       ? MenuAdjustLabel(buf, _countof(buf), selection == index, ui.cAdjust)
 				                       : MenuToggleStyle(value != 0);
 				ui.Line(52 + row * rh, color, buf);
 			} else if (index == kNavRowEditMap) {
@@ -237,8 +223,8 @@ void NavigationMenuPaint(MenuPagePaint& ui) {
 		SurfWrapDesign(statusY + rh, ui.cMuted,
 		    UiText(UiId::NavRootHint,
 		        L"小地图开关：skeeto_nav [0|1]。单独显示世界路线时，同时开启“路线导航”和“世界路线提示”即可；切换安全屋：skeeto_nav_goal（无参数循环，auto 恢复自动）"));
-	} else if (NavMenuHasSettingSelection()) {
-		const wchar_t* selected = UiText(kNavUiLabels[g_navMenuSel].id, kNavUiLabels[g_navMenuSel].chinese);
+	} else if (selection > 0) {
+		const wchar_t* selected = UiText(kNavUiLabels[selection].id, kNavUiLabels[selection].chinese);
 		if (subN > 1)
 			swprintf_s(buf, 192, UiText(UiId::NavAdjustPageHint, L"[-/+] 调整：%s    ←/→ 切换子页"), selected);
 		else if (g_menuPage == kMenuPageNavDisplay)

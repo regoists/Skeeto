@@ -23,7 +23,7 @@ static const wchar_t* RecordUiText(UiToken id, const wchar_t* text) { shown = id
 #define UiText RecordUiText
 static int g_menuPage = kMenuPageFpbDynamic, g_menuSub;
 static int choice, saves;
-static void MenuNavigate(int page, int sub = 0, int = -1, int = -2) { g_menuPage = page; g_menuSub = sub; }
+static void MenuNavigate(int page, int sub = 0, int = -2) { g_menuPage = page; g_menuSub = sub; }
 bool MenuSelectChoice(int digit) { choice = digit; return true; }
 int MenuChoiceDigit() { return choice; }
 static void SaveSettings() { ++saves; }

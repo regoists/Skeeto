@@ -26,7 +26,7 @@ static void SaveSettings() { ++saves; }
 static void Log(const char*, ...) {}
 static void EngClientCmd(const char*) { ++clicks; }
 static int g_menuPage, g_menuSub;
-static void MenuNavigate(int page, int sub = 0, int = -1, int = -2) { g_menuPage = page; g_menuSub = sub; }
+static void MenuNavigate(int page, int sub = 0, int = -2) { g_menuPage = page; g_menuSub = sub; }
 struct Painted { std::vector<std::wstring> rows; bool footer = false; };
 static Painted painted;
 #include "menu/shell/skeeto_menu_chrome.h"

@@ -47,7 +47,7 @@ bool g_optHudResolutionScale;
 static int mapFontInvalidations;
 void MapHudInvalidateFont() { ++mapFontInvalidations; }
 int g_menuPage, g_menuSub, choice, saves, moves;
-void MenuNavigate(int page, int, int, int) { g_menuPage=page; }
+void MenuNavigate(int page, int, int) { g_menuPage=page; }
 int MenuChoiceDigit() { return choice; }
 bool MenuSelectChoice(int digit) { choice=digit; return true; }
 void SaveSettings() { ++saves; }
