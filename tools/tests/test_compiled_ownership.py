@@ -2,6 +2,7 @@
 import _fixture_paths
 
 from collections import defaultdict
+import json
 from pathlib import Path
 import re
 import shutil
@@ -9,7 +10,9 @@ import subprocess
 import tempfile
 
 from check_core_dependencies import collect, ownership_violations
-from measure_core_dependencies import compile_records, resolve
+from measure_core_dependencies import (
+    compile_records, declaration_gaps, declaration_headers, declaration_key, resolve,
+)
 from measure_state_access import accesses, operand_access
 from skeeto_core_paths import CORE
 from test_support.msvc import build_env
@@ -59,23 +62,94 @@ def violations(refs):
     return ownership_violations(edges)
 
 
+# The data definitions exposed by these interfaces own all direct stores.
+# Derive the names and their consumers from the current build, so a new field
+# in any of these publications gets the same policy without editing a list.
+PUBLICATIONS = {
+    "bus/skeeto_paint_pawn.h",
+    "bus/skeeto_paint_snapshot.h",
+    "bus/skeeto_paint_thread.h",
+    "bus/skeeto_world_state.h",
+    "clientux/combat/skeeto_hit_feedback.h",
+}
+
+
+def foreign_stores(units, refs, headers, publications, env):
+    owners, users = {}, {}
+    for src, dst, _, symbol in refs:
+        key = declaration_key(symbol)
+        if key[1] and headers.get(key, set()) & publications:
+            owners[symbol] = dst
+            users[src] = units[src]
+    unused = publications - {path for symbol in owners for path in headers[declaration_key(symbol)]}
+    if unused:
+        raise ValueError(f"no compiled data publications found in {sorted(unused)}")
+    stores = set()
+    for symbol, unit, function, kind in accesses(users, owners, env):
+        if unit != owners[symbol] and kind in ("write", "update"):
+            stores.add((unit, owners[symbol], symbol, function))
+    return sorted(stores)
+
+
 def negative_control(env):
     with tempfile.TemporaryDirectory(prefix="skeeto-ownership-") as tmp:
         folder = Path(tmp)
+        # These private headers declare the same names independently. A
+        # comment, quoted declaration or actual call is no substitute.
+        for name in ("local.h", "private.h"):
+            (folder / name).write_text("void Repair(); extern volatile int status;", encoding="ascii")
+        (folder / "common.h").write_text("""
+            /* void Repair(); extern volatile int status; */
+            static const char* sample = R"txt(void Repair(); extern volatile int status;)txt";
+            inline int Invoke(int (*Repair)()) { return Repair(); }
+            extern const int (&table)[2];
+            int Sum(int);
+        """, encoding="ascii")
+        (folder / "published.h").write_text("extern volatile int frame;", encoding="ascii")
         (folder / "adapter.cpp").write_text("""
-            extern volatile int status;
-            void Repair();
-            int Read() { return status; }
-            void Tick() { Repair(); status = 4; }
-            void Advance() { ++status; }
+            #include "local.h"
+            #include "common.h"
+            #include "published.h"
+            int Read() { return status + frame; }
+            void Tick() { Repair(); status = 4; frame = Sum(table[0]); }
+            void Advance() { ++status; ++frame; }
             volatile int* Address() { return &status; }
         """, encoding="ascii")
-        (folder / "feature.cpp").write_text("void Repair() {} volatile int status;", encoding="ascii")
-        subprocess.run([shutil.which("cl.exe", path=env["PATH"]), "/nologo", "/c",
-                        "adapter.cpp", "feature.cpp"], cwd=folder, env=env, check=True, stdout=subprocess.PIPE)
-        src, dst = "platform/adapter.cpp", "hud/feature.cpp"
-        objects = {src: folder / "adapter.obj", dst: folder / "feature.obj"}
+        (folder / "feature.cpp").write_text("""
+            #include "private.h"
+            #include "common.h"
+            #include "published.h"
+            void Repair() {}
+            volatile int status, frame;
+            static const int values[2] = {1, 2};
+            const int (&table)[2] = values;
+            int Sum(int v) { frame = v; return v + 1; }
+        """, encoding="ascii")
+        (folder / "observer.cpp").write_text("""
+            #include "local.h"
+            #include "published.h"
+            int Observe() { Repair(); return frame; }
+        """, encoding="ascii")
+        src, dst, peer = "platform/adapter.cpp", "hud/feature.cpp", "hud/observer.cpp"
+        objects, inputs = {}, {}
+        for unit in (src, dst, peer):
+            source = Path(unit).name
+            subprocess.run([shutil.which("cl.exe", path=env["PATH"]), "/nologo", "/c",
+                            "/sourceDependencies", "deps.json", source],
+                           cwd=folder, env=env, check=True, stdout=subprocess.PIPE)
+            objects[unit] = (folder / source).with_suffix(".obj")
+            report = json.loads((folder / "deps.json").read_text(encoding="utf-8-sig"))
+            inputs[unit] = {Path(h).relative_to(folder).as_posix() for h in report["Data"]["Includes"]
+                            if Path(h).is_relative_to(folder)}
         refs, _ = resolve(imports(objects, env))
+        headers = declaration_headers(folder, inputs)
+        missing = {(a, b, declaration_key(sym)[0]) for a, b, sym in declaration_gaps(inputs, refs, headers)}
+        if missing != {(src, dst, "Repair"), (src, dst, "status"), (peer, dst, "Repair")}:
+            raise ValueError(f"failed to distinguish common and local declarations: {missing}")
+        stores = foreign_stores(objects, refs, headers, {"published.h"}, env)
+        bad = {(a, b, declaration_key(sym)[0], func.split("@")[0]) for a, b, sym, func in stores}
+        if bad != {(src, dst, "frame", "?Tick"), (src, dst, "frame", "?Advance")}:
+            raise ValueError(f"missed a foreign write or flagged a reader: {stores}")
         calls = [ref for ref in refs if ref[3].startswith("?Repair@@")]
         if violations(calls) != [(src, dst)]:
             raise ValueError("missed a compiled Platform -> HUD call through a local declaration")
@@ -107,16 +181,23 @@ def main():
     env = build_env()
     env["VSLANG"] = "1033"
     negative_control(env)
-    units, _ = compile_records(CORE, CORE.parent / "obj/msbuild/core", collect(CORE)[0])
+    units, inputs = compile_records(CORE, CORE.parent / "obj/msbuild/core", collect(CORE)[0])
     refs, unmatched = resolve(imports(units, env))
     if not refs:
-        raise ValueError("cannot validate an empty cross-domain object graph")
-    print(f"{len(units)} compiled units, {len(refs)} cross-domain references, {len(unmatched)} unpaired names")
+        raise ValueError("cannot validate an empty inter-unit object graph")
+    headers = declaration_headers(CORE, inputs)
+    gaps = declaration_gaps(inputs, refs, headers)
+    stores = foreign_stores(units, refs, headers, PUBLICATIONS, env)
+    print(f"{len(units)} compiled units, {len(refs)} inter-unit references, {len(unmatched)} unpaired names")
+    for src, dst, symbol in gaps:
+        print(f"Missing common Core declaration: {src} -> {dst} ({symbol})")
+    for src, dst, symbol, function in stores:
+        print(f"Foreign Core store: {src} in {function} writes {symbol} owned by {dst}")
     blocked = set(violations(refs))
     for src, dst, _, symbol in refs:
         if (src, dst) in blocked:
             print(f"Forbidden compiled Core reference: {src} -> {dst} ({symbol})")
-    return int(bool(blocked))
+    return int(bool(blocked or gaps or stores))
 
 
 if __name__ == "__main__":

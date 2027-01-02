@@ -99,13 +99,27 @@ Use `--check engine-dispatch` to link the actual command and event adapters agai
 
 Use `--check engine-view` to link the x86 view adapter and check its matrix and angle queries, offscreen depth, HUD scaling and partial eye reads.
 
-The built profile uses MSVC dumpbin on the same object set for
-`--check compiled-ownership`. It checks Shared, Platform and engine helper boundaries
-against resolved symbol references. View and chapter accounting cannot import
-homepage code. A compiled negative control uses both a locally declared
-function and mutable storage to reach a forbidden owner. It does not require LLVM or discard the separate
-literal include checks. Unresolved and multiply defined symbols do not establish
-an ownership edge.
+The built and Windows CI profiles run `--check compiled-ownership` with MSVC
+dumpbin on the same Core build. LLVM is optional. Both the direct include check
+and the resolved import check enforce Shared, Platform and engine helper boundaries.
+View and chapter accounting cannot import homepage code. Unresolved and multiply
+defined symbols do not establish an ownership edge.
+
+For each ordinary named C++ import with one definition, both translation units
+must compile a common header declaring the function or external value. This
+includes calls within a domain. The LLVM report keeps `references` cross-domain
+and adds `unit_reference_count` and `declaration_gaps`. Fix a missing declaration
+in its owner's header, then include it on both sides. The spelling check uses
+real compiler inputs, strips comments and literals and distinguishes namespace
+storage from calls. It cannot resolve scopes, overloads, macro expansion or
+inactive branches. Keep the real declarations type-checked by the compiler.
+
+The same check rejects direct stores by consumers of the public Paint, world
+and hit feedback state listed under `PUBLICATIONS`. Each listed header must
+expose live data. An address operand or a write through a pointer still needs
+source review. A small compiled fixture tests valid reads, a shared array
+reference, duplicate private declarations, a forbidden call and direct stores.
+The build runs this fixture before checking the production objects.
 
 ## Where tools belong
 

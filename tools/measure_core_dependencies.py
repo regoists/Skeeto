@@ -10,7 +10,7 @@ from pathlib import Path
 import re
 import subprocess
 
-from check_core_dependencies import collect, domain
+from check_core_dependencies import COMMENT_OR_LITERAL, collect, domain
 from skeeto_core_paths import CORE, core_compile_paths, is_core_draft
 
 
@@ -94,6 +94,7 @@ def symbols(units, nm):
 
 
 def resolve(records):
+    """Collect inter-unit references, including private links inside each domain."""
     definitions, uses = defaultdict(set), defaultdict(set)
     for unit, kind, name in records:
         if kind == "U":
@@ -108,9 +109,48 @@ def resolve(records):
             continue
         target, kind = next(iter(targets))
         for caller in sorted(callers):
-            if domain(caller) != domain(target):
+            if caller != target:
                 refs.append((caller, target, kind, name))
     return refs, unresolved
+
+
+# The linker proves a reference. Only a header actually read by both compilers
+# can establish a common contract. The spelling check is intentionally lexical:
+# it cannot resolve overloads, shadowing, preprocessor branches or type aliases.
+FUNCTION_DECL = re.compile(
+    rb'(?:\b(?!(?:return|throw|case|new|delete|co_return|if|while|else|for|switch)\b)\w+\s+'
+    rb'|[*&]\s*|(?<!-)>\s*)([A-Za-z_]\w*)\s*\('
+)
+EXTERN_NAME = re.compile(rb'\b([A-Za-z_]\w*)\s*(?=[\[;,]|\)\s*[\[(])')
+
+
+def declaration_headers(core, inputs):
+    headers = defaultdict(set)
+    for path in sorted(set().union(*inputs.values())):
+        if path.endswith(".cpp"):
+            continue
+        source = COMMENT_OR_LITERAL.sub(b" ", (core / path).read_bytes())
+        source = re.sub(rb"\b__declspec\s*\([^)]*\)", b" ", source)
+        for name in set(FUNCTION_DECL.findall(source)):
+            headers[name.decode("ascii"), False].add(path)
+        for group in re.findall(rb"\bextern\b[^;{}]+;", source):
+            for name in EXTERN_NAME.findall(group):
+                headers[name.decode("ascii"), True].add(path)
+    return headers
+
+
+def declaration_key(symbol):
+    # MSVC ordinary named C++ symbols. @@3 is namespace-scope storage.
+    return symbol[1:].partition("@")[0], symbol.partition("@@")[2].startswith("3")
+
+
+def declaration_gaps(inputs, refs, headers):
+    gaps = []
+    for caller, owner, _, symbol in refs:
+        declarations = headers.get(declaration_key(symbol), set())
+        if not (declarations & inputs[owner] & inputs[caller]):
+            gaps.append((caller, owner, symbol))
+    return gaps
 
 
 def main():
@@ -120,7 +160,10 @@ def main():
     args = parser.parse_args()
     edges, *_ = collect(CORE)
     units, inputs = compile_records(CORE, CORE.parent / "obj/msbuild/core", edges)
-    refs, unresolved = resolve(symbols(units, args.nm))
+    all_refs, unresolved = resolve(symbols(units, args.nm))
+    gaps = declaration_gaps(inputs, all_refs, declaration_headers(CORE, inputs))
+    print(f"{len(all_refs)} inter-unit references, {len(gaps)} without a shared declaration")
+    refs = [ref for ref in all_refs if domain(ref[0]) != domain(ref[1])]
     included = {(domain(src), domain(dst)) for src, deps in edges.items() for dst in deps}
     indirect = Counter((domain(src), domain(dst)) for src, dst, *_ in refs
                        if (domain(src), domain(dst)) not in included)
@@ -135,7 +178,8 @@ def main():
         print(f"{count:4}  {name}")
     if args.json:
         report = {"inputs": {k: sorted(v) for k, v in inputs.items()},
-                  "references": refs, "unresolved": unresolved}
+                  "references": refs, "unresolved": unresolved,
+                  "unit_reference_count": len(all_refs), "declaration_gaps": gaps}
         args.json.write_text(json.dumps(report, sort_keys=True, indent=2) + "\n", encoding="utf-8")
 
 
