@@ -1,4 +1,3 @@
-#include "settings/skeeto_settings_save_schedule.h"
 #include "bus/helpers/skeeto_engine_client.h"
 #include "bus/helpers/skeeto_entity.h"
 #include "bus/helpers/skeeto_interfaces.h"
@@ -12,18 +11,10 @@
 #include "shared/skeeto_trace_types.h"
 #include <atomic>
 
-bool g_optSpotlightVision = false;    // client-only keyed omni dlight
-int g_spotlightBrightnessPct = 115;   // 20–200%; default brighter than v1
-int g_spotlightRadius = 350;           // Source units, 250–1200; GPU cost scales sharply with lit area
-int g_spotlightColorR = 235;
-int g_spotlightColorG = 240;
-int g_spotlightColorB = 230;
-int g_spotlightMenuSel = 0;            // 0=brightness 1=radius 2/3/4=RGB
-
 float SpotlightClampedOffset(const float* eye);
 
 // SpotlightVision nest. Paint-thread Tick; dlight pointer dies on map change (Reset).
-// Do not SaveSettings/ClientCmd from Tick. Menu/SkCmd stay in proxy.
+// Tick never issues commands or saves settings.
 
 struct SpotlightColorRGBExp32 { uint8_t r, g, b; int8_t exponent; };
 struct SpotlightDlight {
@@ -125,49 +116,6 @@ void SpotlightVisionReset() {
 	g_spotlightLightLive = false;
 }
 
-void SpotlightVisionSetEnabled(bool enabled, bool save) {
-	if (g_optSpotlightVision == enabled) {
-		if (save) SaveSettings();
-		return;
-	}
-	g_optSpotlightVision = enabled;
-	if (!enabled)
-		SpotlightVisionDestroy();
-	else
-		Log("Spotlight enabled");
-	if (save) SaveSettings();
-}
-
-void SpotlightVisionSetPreset(int preset) {
-	switch (preset) {
-	case 0: g_spotlightColorR = 235; g_spotlightColorG = 240; g_spotlightColorB = 230; break; // natural
-	case 1: g_spotlightColorR = 255; g_spotlightColorG = 218; g_spotlightColorB = 170; break; // warm
-	case 2: g_spotlightColorR = 190; g_spotlightColorG = 225; g_spotlightColorB = 255; break; // cool
-	default: return;
-	}
-	SaveSettings();
-}
-
-void SpotlightVisionAdjustSelected(int delta) {
-	if (delta == 0) return;
-	if (g_spotlightMenuSel == 0) {
-		g_spotlightBrightnessPct += delta > 0 ? kSpotlightBrightnessStep : -kSpotlightBrightnessStep;
-		if (g_spotlightBrightnessPct < kSpotlightBrightnessMin) g_spotlightBrightnessPct = kSpotlightBrightnessMin;
-		if (g_spotlightBrightnessPct > kSpotlightBrightnessMax) g_spotlightBrightnessPct = kSpotlightBrightnessMax;
-	} else if (g_spotlightMenuSel == 1) {
-		g_spotlightRadius += delta > 0 ? kSpotlightRadiusStep : -kSpotlightRadiusStep;
-		if (g_spotlightRadius < kSpotlightRadiusMin) g_spotlightRadius = kSpotlightRadiusMin;
-		if (g_spotlightRadius > kSpotlightRadiusMax) g_spotlightRadius = kSpotlightRadiusMax;
-	} else {
-		int* channel = g_spotlightMenuSel == 2 ? &g_spotlightColorR
-			: (g_spotlightMenuSel == 3 ? &g_spotlightColorG : &g_spotlightColorB);
-		*channel += delta > 0 ? 5 : -5;
-		if (*channel < 0) *channel = 0;
-		if (*channel > 255) *channel = 255;
-	}
-	SaveSettings();
-}
-
 // Edge-only diagnostics: when the light silently disappears in the field, a
 // single "paused" line per reason change in skeeto.log is the cheapest way to
 // tell why. Same reason never logs twice in a row; success resets the edge.
@@ -179,11 +127,11 @@ static void SpotlightVisionPauseLog(const char* reason) {
 }
 
 bool SpotlightVisionNeedsTick() {
-	return g_optSpotlightVision || g_spotlightLightLive;
+	return g_spotlight.enabled || g_spotlightLightLive;
 }
 
 void SpotlightVisionTick() {
-	if (!g_optSpotlightVision) {
+	if (!g_spotlight.enabled) {
 		SpotlightVisionPauseLog(nullptr);
 		SpotlightVisionDestroy();
 		return;
@@ -235,7 +183,8 @@ void SpotlightVisionTick() {
 		SpotlightVisionPauseLog("dlight-unavailable");
 		return;
 	}
-	float brightnessScale = (float)g_spotlightBrightnessPct / 100.f;
+	const SpotlightBeam& beam = g_spotlight.beam;
+	float brightnessScale = (float)beam.brightnessPct / 100.f;
 	int8_t brightnessExponent = 0;
 	if (brightnessScale > 1.f) {
 		brightnessScale *= 0.5f;
@@ -249,10 +198,10 @@ void SpotlightVisionTick() {
 	};
 	light->flags = 0;
 	light->origin[0] = pos[0]; light->origin[1] = pos[1]; light->origin[2] = pos[2];
-	light->radius = (float)g_spotlightRadius;
-	light->color.r = scale(g_spotlightColorR);
-	light->color.g = scale(g_spotlightColorG);
-	light->color.b = scale(g_spotlightColorB);
+	light->radius = (float)beam.radius;
+	light->color.r = scale(beam.color.r);
+	light->color.g = scale(beam.color.g);
+	light->color.b = scale(beam.color.b);
 	light->color.exponent = brightnessExponent;
 	light->die = EngClientCurTime() + 0.20f;
 	light->decay = 0.f;

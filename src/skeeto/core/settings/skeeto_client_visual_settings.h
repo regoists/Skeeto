@@ -1,7 +1,5 @@
 #pragma once
 
-#include "clientux/system/skeeto_spotlight.h"
-
 #include <cstdio>
 
 extern int g_optClientDmgNumSize;

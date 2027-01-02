@@ -123,57 +123,53 @@ void SkCmd_GlowZoey(int* c)     { SkCmd_SurvivorGlow(c, 5, "skeeto_glow_zoey"); 
 void SkCmd_GlowFrancis(int* c)  { SkCmd_SurvivorGlow(c, 6, "skeeto_glow_francis"); }
 void SkCmd_GlowLouis(int* c)    { SkCmd_SurvivorGlow(c, 7, "skeeto_glow_louis"); }
 void SkCmd_Spotlight(int*) {
-	SpotlightVisionSetEnabled(!g_optSpotlightVision, true);
-	ConEcho(g_optSpotlightVision
+	SpotlightVisionToggle();
+	ConEcho(g_spotlight.enabled
 		? "[Skeeto] Spotlight Vision: ON"
 		: "[Skeeto] Spotlight Vision: OFF");
 }
 void SkCmd_SpotlightBrightness(int* cmd) {
 	if (CmdArgC(cmd) >= 2) {
-		int v = 0;
-		if (!SkCmdParseBoundedAt(cmd, 1, kSpotlightBrightnessMin, kSpotlightBrightnessMax, &v)) {
+		SpotlightBeam beam = g_spotlight.beam;
+		if (!SkCmdParseBoundedAt(cmd, 1, kSpotlightBrightnessMin, kSpotlightBrightnessMax, &beam.brightnessPct)) {
 			ConEcho("usage: skeeto_spotlight_brightness 20-200");
 			return;
 		}
-		g_spotlightBrightnessPct = v;
-		SaveSettings();
+		SpotlightVisionApply(beam);
 	}
 	char b[96]{};
-	snprintf(b, sizeof(b), "[Skeeto] Spotlight brightness: %d%%", g_spotlightBrightnessPct);
+	snprintf(b, sizeof(b), "[Skeeto] Spotlight brightness: %d%%", g_spotlight.beam.brightnessPct);
 	ConEcho(b);
 }
 void SkCmd_SpotlightRadius(int* cmd) {
 	if (CmdArgC(cmd) >= 2) {
-		int v = 0;
-		if (!SkCmdParseBoundedAt(cmd, 1, kSpotlightRadiusMin, kSpotlightRadiusMax, &v)) {
+		SpotlightBeam beam = g_spotlight.beam;
+		if (!SkCmdParseBoundedAt(cmd, 1, kSpotlightRadiusMin, kSpotlightRadiusMax, &beam.radius)) {
 			ConEcho("usage: skeeto_spotlight_radius 250-1200");
 			return;
 		}
-		g_spotlightRadius = v;
-		SaveSettings();
+		SpotlightVisionApply(beam);
 	}
 	char b[96]{};
-	snprintf(b, sizeof(b), "[Skeeto] Spotlight radius: %d", g_spotlightRadius);
+	snprintf(b, sizeof(b), "[Skeeto] Spotlight radius: %d", g_spotlight.beam.radius);
 	ConEcho(b);
 }
 void SkCmd_SpotlightColor(int* cmd) {
 	if (CmdArgC(cmd) >= 2) {
-		int r = 0, g = 0, b = 0;
+		SpotlightColor color{};
 		if (CmdArgC(cmd) != 4
-			|| !SkCmdParseBoundedAt(cmd, 1, 0, 255, &r)
-			|| !SkCmdParseBoundedAt(cmd, 2, 0, 255, &g)
-			|| !SkCmdParseBoundedAt(cmd, 3, 0, 255, &b)) {
+			|| !SkCmdParseBoundedAt(cmd, 1, 0, 255, &color.r)
+			|| !SkCmdParseBoundedAt(cmd, 2, 0, 255, &color.g)
+			|| !SkCmdParseBoundedAt(cmd, 3, 0, 255, &color.b)) {
 			ConEcho("usage: skeeto_spotlight_color R G B  (0-255)");
 			return;
 		}
-		g_spotlightColorR = r;
-		g_spotlightColorG = g;
-		g_spotlightColorB = b;
-		SaveSettings();
+		SpotlightVisionApplyColor(color);
 	}
+	const SpotlightColor color = g_spotlight.beam.color;
 	char out[112]{};
 	snprintf(out, sizeof(out), "[Skeeto] Spotlight color: %d %d %d",
-		g_spotlightColorR, g_spotlightColorG, g_spotlightColorB);
+		color.r, color.g, color.b);
 	ConEcho(out);
 }
 static void SkCmdPanelBgRgb(int* cmd, PanelStyle* style, const char* command) {

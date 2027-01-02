@@ -1,16 +1,24 @@
 #pragma once
 
-// SpotlightVision nest API. Tick is Paint-thread only.
-// Menu / Save/Load / SkCmd stay in proxy. Do not put Listen/Xhair/HUD here.
-// This header is not a toolbox: no Log, SaveSettings, g_paint*, host.h.
+// The Paint thread owns the light. Commands and the menu commit one complete
+// beam edit at a time. Selection is transient and resets on settings reload.
+struct SpotlightColor { int r, g, b; };
+constexpr SpotlightColor kSpotlightNatural{235, 240, 230};
+constexpr SpotlightColor kSpotlightWarm{255, 218, 170};
+constexpr SpotlightColor kSpotlightCool{190, 225, 255};
 
-extern bool g_optSpotlightVision;
-extern int g_spotlightBrightnessPct;
-extern int g_spotlightRadius;
-extern int g_spotlightColorR;
-extern int g_spotlightColorG;
-extern int g_spotlightColorB;
-extern int g_spotlightMenuSel;
+enum class SpotlightControl { Brightness, Radius, Red, Green, Blue };
+struct SpotlightBeam {
+	int brightnessPct = 115;
+	int radius = 350; // Source units. GPU cost scales sharply with lit area.
+	SpotlightColor color = kSpotlightNatural;
+};
+struct SpotlightSettings {
+	bool enabled = false;
+	SpotlightControl selected = SpotlightControl::Brightness;
+	SpotlightBeam beam;
+};
+extern const SpotlightSettings& g_spotlight;
 
 constexpr int kSpotlightBrightnessMin = 20;
 constexpr int kSpotlightBrightnessMax = 200;
@@ -32,8 +40,10 @@ constexpr int kSpotlightVisionKey = 0x534B544C;
 
 bool SpotlightVisionNeedsTick();
 void SpotlightVisionTick();
-void SpotlightVisionSetEnabled(bool enabled, bool save);
+void SpotlightVisionToggle();
 void SpotlightVisionDestroy();
 void SpotlightVisionReset();
-void SpotlightVisionSetPreset(int preset);
+void SpotlightVisionSelect(SpotlightControl control);
+void SpotlightVisionApply(SpotlightBeam beam);
+void SpotlightVisionApplyColor(SpotlightColor color);
 void SpotlightVisionAdjustSelected(int delta);

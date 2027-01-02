@@ -1,10 +1,15 @@
 #include "settings/skeeto_client_visual_settings.h"
+#include "settings/skeeto_settings_save_schedule.h"
+#include "clientux/system/skeeto_spotlight.h"
+#include "shared/skeeto_bounded_step.h"
+#include "shared/skeeto_runtime.h"
 #include "clientux/combat/skeeto_client_dmg_num.h"
 #include "clientux/combat/skeeto_si_health.h"
 
 #include "settings/skeeto_settings_registry.h"
 #include "clientux/system/skeeto_bot_names.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 
@@ -118,8 +123,53 @@ static void ClientVisualDirectorSave(SkeetoSettingsSnapshot& out) {
 	out.Print("client_director_hud=%d\n", g_optClientDirectorHud ? 1 : 0);
 }
 
+static SpotlightSettings s_spotlight;
+const SpotlightSettings& g_spotlight = s_spotlight;
+
+void SpotlightVisionToggle() {
+	s_spotlight.enabled = !s_spotlight.enabled;
+	if (s_spotlight.enabled) Log("Spotlight enabled");
+	else SpotlightVisionDestroy();
+	SaveSettings();
+}
+
+void SpotlightVisionSelect(SpotlightControl control) {
+	s_spotlight.selected = control;
+}
+
+void SpotlightVisionApply(SpotlightBeam beam) {
+	s_spotlight.beam = beam;
+	SaveSettings();
+}
+
+void SpotlightVisionApplyColor(SpotlightColor color) {
+	s_spotlight.beam.color = color;
+	SaveSettings();
+}
+
+void SpotlightVisionAdjustSelected(int delta) {
+	if (!delta) return;
+	SpotlightBeam beam = s_spotlight.beam;
+	const int step = delta > 0 ? 1 : -1;
+	const int colorStep = step * 5;
+	switch (s_spotlight.selected) {
+	case SpotlightControl::Brightness:
+		beam.brightnessPct = ClampAdd(beam.brightnessPct, step * kSpotlightBrightnessStep,
+			kSpotlightBrightnessMin, kSpotlightBrightnessMax);
+		break;
+	case SpotlightControl::Radius:
+		beam.radius = ClampAdd(beam.radius, step * kSpotlightRadiusStep, kSpotlightRadiusMin, kSpotlightRadiusMax);
+		break;
+	case SpotlightControl::Red:   beam.color.r = ClampAdd(beam.color.r, colorStep, 0, 255); break;
+	case SpotlightControl::Green: beam.color.g = ClampAdd(beam.color.g, colorStep, 0, 255); break;
+	case SpotlightControl::Blue:  beam.color.b = ClampAdd(beam.color.b, colorStep, 0, 255); break;
+	}
+	SpotlightVisionApply(beam);
+}
+
 static void ClientVisualSpotlightColorSave(SkeetoSettingsSnapshot& out) {
-	out.Print("client_spotlight_color=%d,%d,%d\n", g_spotlightColorR, g_spotlightColorG, g_spotlightColorB);
+	const SpotlightColor c = s_spotlight.beam.color;
+	out.Print("client_spotlight_color=%d,%d,%d\n", c.r, c.g, c.b);
 }
 
 static void ClientVisualBotNamesSave(SkeetoSettingsSnapshot& out) {
@@ -154,9 +204,9 @@ static const SkeetoSettingsField kClientVisualFields[] = {
 	SkeetoField("client_no_model_decals", g_optClientNoModelDecals),
 	SkeetoField("client_disable_colorcorrection", g_optClientDisableColorCorrection),
 	SkeetoField("client_disable_colorcorrection_entities", g_optClientDisableColorCorrectionEntities),
-	SkeetoField("client_spotlight_vision", g_optSpotlightVision),
-	SkeetoField("client_spotlight_brightness", g_spotlightBrightnessPct).Clamp(kSpotlightBrightnessMin, kSpotlightBrightnessMax),
-	SkeetoField("client_spotlight_radius", g_spotlightRadius).Clamp(kSpotlightRadiusMin, kSpotlightRadiusMax),
+	SkeetoField("client_spotlight_vision", s_spotlight.enabled),
+	SkeetoField("client_spotlight_brightness", s_spotlight.beam.brightnessPct).Clamp(kSpotlightBrightnessMin, kSpotlightBrightnessMax),
+	SkeetoField("client_spotlight_radius", s_spotlight.beam.radius).Clamp(kSpotlightRadiusMin, kSpotlightRadiusMax),
 	SkeetoCustomLines(&ClientVisualSpotlightColorSave),
 	SkeetoField("client_bot_names", g_optClientBotNames),
 	SkeetoCustomLines(&ClientVisualBotNamesSave),
@@ -180,9 +230,7 @@ static void ClientVisualSettingsLoad(const char* key, const char* value) {
 	if (!_stricmp(key, "client_spotlight_color")) {
 		int r = 0, g = 0, b = 0;
 		if (sscanf(value, "%d,%d,%d", &r, &g, &b) == 3) {
-			g_spotlightColorR = r < 0 ? 0 : (r > 255 ? 255 : r);
-			g_spotlightColorG = g < 0 ? 0 : (g > 255 ? 255 : g);
-			g_spotlightColorB = b < 0 ? 0 : (b > 255 ? 255 : b);
+			s_spotlight.beam.color = {std::clamp(r, 0, 255), std::clamp(g, 0, 255), std::clamp(b, 0, 255)};
 		}
 		return;
 	}
@@ -200,10 +248,8 @@ static void ClientVisualSettingsReset() {
 	g_sceneView = {};
 	BotNameResetSettings();
 	g_optClientDirectorHud = false;
-	g_spotlightColorR = 235;
-	g_spotlightColorG = 240;
-	g_spotlightColorB = 230;
-	g_spotlightMenuSel = 0;
+	s_spotlight.beam.color = kSpotlightNatural;
+	s_spotlight.selected = SpotlightControl::Brightness;
 }
 
 static void ClientVisualClaims(void* ctx, SkeetoSettingsVisitFn visit) {
