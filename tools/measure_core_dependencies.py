@@ -11,7 +11,7 @@ import re
 import subprocess
 
 from check_core_dependencies import collect, domain
-from skeeto_core_paths import CORE
+from skeeto_core_paths import CORE, core_compile_paths, is_core_draft
 
 
 def compile_records(core, objects, files):
@@ -23,7 +23,7 @@ def compile_records(core, objects, files):
         if unit in units:
             raise ValueError(f"duplicate compile record for {unit}")
         units[unit] = Path(obj)
-    expected = {name for name in files if name.endswith(".cpp")}
+    expected = {name for name in files if name.endswith(".cpp") and not is_core_draft(name)}
     if expected != units.keys():
         raise ValueError(f"build and source units differ: {sorted(expected ^ units.keys())}")
     # On a same-basename source move, MSBuild may prune the old path from
@@ -45,6 +45,12 @@ def compile_records(core, objects, files):
     passed = [Path(a or b) for a, b in args]
     if set(passed) != expected_objects or len(passed) != len(units):
         raise ValueError("link inputs do not match compiled objects")
+    # Equal sets can still link constructors in a different order and change
+    # settings output. Compare arguments, not the tlog's tracking key.
+    project = (core.parent / "Skeeto.Core.vcxproj").read_text(encoding="utf-8-sig")
+    order = [name.removeprefix("core/") for name in core_compile_paths(project)]
+    if passed != [units.get(name) for name in order]:
+        raise ValueError("Core project, compiler and linker disagree on source order")
     paths = {str(core / name).upper(): name for name in files}
     times = {name: (core / name).stat().st_mtime_ns for name in files}
     inputs = {}

@@ -1,7 +1,9 @@
 """Register Skeeto core translation units and check the curated source mirror.
 
 ClCompile in Skeeto.Core.vcxproj is the full set of ``src/skeeto/core/**/*.cpp``
-(draft paths excluded). The ``build.bat`` package mirror between
+(draft paths excluded). Preserve the existing initialization order. New
+units have deterministic, independent insertion points after that sequence.
+The ``build.bat`` package mirror between
 ``skeeto-source-mirror:begin/end`` stays a hand-listed copy; this script reads
 that block and does not replace it with every cpp.
 
@@ -16,13 +18,14 @@ that block and does not replace it with every cpp.
 from __future__ import annotations
 
 import argparse
+from html import escape, unescape
 import os
 import re
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from skeeto_core_paths import CORE, ROOT, locate
+from skeeto_core_paths import CORE, ROOT, core_compile_paths, is_core_draft, locate
 
 SKEETO = ROOT / "src" / "skeeto"
 VCXPROJ = SKEETO / "Skeeto.Core.vcxproj"
@@ -30,6 +33,7 @@ BUILD_BAT = SKEETO / "build.bat"
 DOMAIN_DOC = CORE / "DOMAIN_LAYOUT.md"
 
 CL_BEGIN = "    <!-- skeeto-core-clcompile:begin -->"
+CL_EXTENSIONS = "    <!-- skeeto-core-clcompile:extensions -->"
 CL_END = "    <!-- skeeto-core-clcompile:end -->"
 MIRROR_BEGIN = "rem skeeto-source-mirror:begin"
 MIRROR_END = "rem skeeto-source-mirror:end"
@@ -67,19 +71,11 @@ def _write_text(path: Path, text: str, bom: bool, crlf: bool) -> None:
     path.write_bytes(data)
 
 
-def is_draft(rel_posix: str) -> bool:
-    parts = rel_posix.replace("\\", "/").lower().split("/")
-    if any(part in {"draft", "drafts"} for part in parts):
-        return True
-    name = parts[-1]
-    return ".draft." in name or name.endswith(".draft.cpp")
-
-
 def compilable_cpp() -> list[str]:
     found: list[str] = []
     for path in CORE.rglob("*.cpp"):
         rel = path.relative_to(SKEETO).as_posix()
-        if is_draft(rel):
+        if is_core_draft(rel):
             continue
         found.append(rel)
     return found
@@ -244,7 +240,7 @@ def check_domains(doc: str) -> list[str]:
     level2: set[tuple[str, str]] = set()
     for path in CORE.rglob("*.cpp"):
         rel = path.relative_to(CORE)
-        if is_draft("core/" + rel.as_posix()):
+        if is_core_draft("core/" + rel.as_posix()):
             continue
         parts = rel.parts
         if len(parts) == 1:
@@ -263,81 +259,85 @@ def check_domains(doc: str) -> list[str]:
     return errors
 
 
-def _vcx_entries(text: str) -> tuple[list[str], dict[str, str]]:
-    region = text
-    if CL_BEGIN in text and CL_END in text:
-        begin = text.index(CL_BEGIN)
-        end = text.index(CL_END)
-        outside = [
-            match.group(1).replace("\\", "/")
-            for match in TAG_RE.finditer(text)
-            if match.start() < begin or match.start() > end
-        ]
-        if outside:
-            raise RegistrationError(
-                "ClCompile Include outside skeeto-core-clcompile markers: " + ", ".join(outside)
-            )
-        region = text[begin:end]
-    order: list[str] = []
-    lines: dict[str, str] = {}
-    for match in TAG_RE.finditer(region):
-        posix = match.group(1).replace("\\", "/")
-        order.append(posix)
-        lines[posix] = f'    <ClCompile Include="{match.group(1)}" />'
-    return order, lines
+def _project_entries(text: str) -> tuple[list[str], list[str]]:
+    markers = (CL_BEGIN, CL_EXTENSIONS, CL_END)
+    if any(text.count(marker) != 1 for marker in markers):
+        raise RegistrationError("Expected one begin, extensions and end marker in Skeeto.Core.vcxproj")
+    begin, split, end = map(text.index, markers)
+    if not begin < split < end:
+        raise RegistrationError("Core registration markers are out of order")
+
+    def entries(region):
+        return [unescape(name).replace("\\", "/") for name in TAG_RE.findall(region)]
+
+    stable = entries(text[begin:split])
+    registered = stable + entries(text[split:end])
+    # The project is also opened directly by the C++ IDE. Restrict generated
+    # entries to literal ClCompile items without conditions, globs or metadata.
+    if core_compile_paths(text) != registered:
+        raise RegistrationError("Expected explicit ClCompile entries inside the Core registration block")
+    return stable, registered
+
+
+def _registration(stable: list[str], disk: list[str]) -> str:
+    owners = {}
+    groups = {}
+    for path in sorted(disk):
+        stem = Path(path).stem.casefold()
+        if stem in owners:
+            raise RegistrationError(f"Win32 object collision for {stem}.obj: {owners[stem]} and {path}")
+        owners[stem] = path
+        groups.setdefault(path.rpartition("/")[0], [])
+
+    # Never insert a new constructor ahead of the original settings writers.
+    # Generate even empty sections, so independent edits have distinct Git context.
+    available = set(disk)
+    retained = list(dict.fromkeys(path for path in stable if path in available))
+    for path in sorted(available.difference(retained)):
+        groups[path.rpartition("/")[0]].append(path)
+
+    def item(path):
+        relative = escape(path.replace("/", "\\"))
+        return f'    <ClCompile Include="{relative}" />'
+
+    lines = [CL_BEGIN, *map(item, retained), CL_EXTENSIONS]
+    for directory in sorted(groups):
+        lines.append(f"    <!-- {directory}/ -->")
+        lines.extend(map(item, groups[directory]))
+    lines.append(CL_END)
+    return "\n".join(lines)
 
 
 def check_vcxproj(text: str, disk: list[str]) -> list[str]:
     errors: list[str] = []
-    if CL_BEGIN not in text or CL_END not in text:
-        errors.append("Skeeto.Core.vcxproj is missing skeeto-core-clcompile begin/end markers")
-    order, _lines = _vcx_entries(text)
-    disk_set = set(disk)
-    listed = set(order)
-    if len(order) != len(listed):
+    stable, registered = _project_entries(text)
+    expected = _registration(stable, disk)
+    listed = set(registered)
+    if len(registered) != len(listed):
         errors.append("Skeeto.Core.vcxproj repeats a ClCompile path")
-    stale = sorted(listed - disk_set)
-    missing = sorted(disk_set - listed)
-    for rel in stale:
-        if is_draft(rel) or not rel.startswith("core/") or not (SKEETO / rel).is_file():
-            errors.append(f"draft or stale path in vcxproj: {rel}")
-        else:
-            errors.append(f"vcxproj cpp is not a compilable core file: {rel}")
-    for rel in missing:
+    for rel in sorted(listed.difference(disk)):
+        errors.append(f"draft or stale path in vcxproj: {rel}")
+    for rel in sorted(set(disk) - listed):
         errors.append(f"disk cpp missing from vcxproj: {rel}")
+    if not errors and expected not in text:
+        errors.append("Stale Core registration sections. Run tools/generate_core_sources.py")
     return errors
 
 
-def _ordered_lines(existing: list[str], line_for: dict[str, str], disk: list[str]) -> list[str]:
-    disk_set = set(disk)
-    kept: list[str] = []
-    seen: set[str] = set()
-    for rel in existing:
-        if rel in disk_set and rel not in seen:
-            kept.append(rel)
-            seen.add(rel)
-    added = sorted(disk_set - seen)
-    lines: list[str] = []
-    for rel in kept + added:
-        lines.append(line_for.get(rel) or f'    <ClCompile Include="{rel.replace("/", chr(92))}" />')
-    return lines
+def render_vcxproj(text: str, disk: list[str]) -> str:
+    stable, _ = _project_entries(text)
+    block = _registration(stable, disk)
+    begin = text.index(CL_BEGIN)
+    end = text.index(CL_END) + len(CL_END)
+    return text[:begin] + block + text[end:]
 
 
 def sync_vcxproj(disk: list[str]) -> bool:
     text, bom, crlf = _read_text(VCXPROJ)
-    existing, line_for = _vcx_entries(text)
-    block = "\n".join([CL_BEGIN, *_ordered_lines(existing, line_for, disk), CL_END])
-    if CL_BEGIN in text and CL_END in text:
-        begin = text.index(CL_BEGIN)
-        end = text.index(CL_END) + len(CL_END)
-        updated = text[:begin] + block + text[end:]
-    else:
-        matches = list(TAG_RE.finditer(text))
-        if not matches:
-            raise RegistrationError("Skeeto.Core.vcxproj has no ClCompile Include entries")
-        updated = text[:matches[0].start()] + block + text[matches[-1].end():]
+    updated = render_vcxproj(text, disk)
     if updated == text:
         return False
+    core_compile_paths(updated)  # Validate XML before touching the project.
     _write_text(VCXPROJ, updated, bom, crlf)
     return True
 
@@ -364,7 +364,7 @@ def main() -> int:
         bat_text, _bat_bom, _bat_crlf = _read_text(BUILD_BAT)
         vcx_text, _vcx_bom, _vcx_crlf = _read_text(VCXPROJ)
         errors, mirror_files, mirror_cpp = run_checks(bat_text, vcx_text, disk)
-    except RegistrationError as exc:
+    except (RegistrationError, ValueError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1
     if errors:

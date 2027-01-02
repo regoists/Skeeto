@@ -4,10 +4,26 @@ from __future__ import annotations
 from functools import lru_cache
 from pathlib import Path
 import re
+import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 CORE = ROOT / "src/skeeto/core"
 PLUGIN_SDK_INCLUDE = ROOT / "src/skeeto/plugin_sdk/include"
+
+
+def is_core_draft(name: str) -> bool:
+    parts = name.replace("\\", "/").lower().split("/")
+    return any(p in {"draft", "drafts"} for p in parts) or ".draft." in parts[-1]
+
+
+def core_compile_paths(project_xml: str) -> list[str]:
+    """Read the explicit VC++ compile and link order, relative to src/skeeto."""
+    try:
+        project = ET.fromstring(project_xml)
+    except ET.ParseError as error:
+        raise ValueError(f"Invalid Core project XML: {error}") from error
+    return [item.attrib["Include"].replace("\\", "/")
+            for item in project.findall(".//{*}ClCompile[@Include]")]
 
 
 def locate(name: str, core: Path | None = None) -> Path:
@@ -34,7 +50,8 @@ def _locate_in(name: str, base: Path) -> Path:
     direct = base / name
     if direct.is_file():
         return direct
-    matches = sorted(path for path in base.rglob(name) if path.is_file())
+    matches = sorted(path for path in base.rglob(name)
+                     if path.is_file() and not is_core_draft(path.relative_to(base).as_posix()))
     if len(matches) > 1:
         raise FileNotFoundError(
             f"ambiguous core basename {name!r}: {[m.relative_to(base).as_posix() for m in matches]}"

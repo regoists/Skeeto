@@ -447,6 +447,57 @@
     <ClCompile Include="core\hud\world\skeeto_rescue_notice.cpp" />
     <ClCompile Include="core\hud\world\skeeto_world_notice_players.cpp" />
     <ClCompile Include="core\bus\engine\skeeto_netvars.cpp" />
+    <!-- skeeto-core-clcompile:extensions -->
+    <!-- core/bus/ -->
+    <!-- core/bus/commands/ -->
+    <!-- core/bus/engine/ -->
+    <!-- core/bus/helpers/ -->
+    <!-- core/chapstats/ -->
+    <!-- core/clientux/combat/ -->
+    <!-- core/clientux/listen/ -->
+    <!-- core/clientux/loading/ -->
+    <!-- core/clientux/music/ -->
+    <!-- core/clientux/scan/ -->
+    <!-- core/clientux/system/ -->
+    <!-- core/hud/ammo/ -->
+    <!-- core/hud/interaction/ -->
+    <!-- core/hud/satellite/ -->
+    <!-- core/hud/shared/ -->
+    <!-- core/hud/suites/ -->
+    <!-- core/hud/suites/bf6/ -->
+    <!-- core/hud/suites/bloom/ -->
+    <!-- core/hud/suites/common/ -->
+    <!-- core/hud/suites/dead_print/ -->
+    <!-- core/hud/suites/koi/ -->
+    <!-- core/hud/suites/mw4/ -->
+    <!-- core/hud/suites/orbit/ -->
+    <!-- core/hud/suites/regalia/ -->
+    <!-- core/hud/suites/relay/ -->
+    <!-- core/hud/suites/rush/ -->
+    <!-- core/hud/suites/signal/ -->
+    <!-- core/hud/suites/soda/ -->
+    <!-- core/hud/suites/vesper/ -->
+    <!-- core/hud/team/ -->
+    <!-- core/hud/world/ -->
+    <!-- core/killfeed/ -->
+    <!-- core/macro/ -->
+    <!-- core/menu/pages/ -->
+    <!-- core/menu/shell/ -->
+    <!-- core/menu/shell/art/ -->
+    <!-- core/nativeui/ -->
+    <!-- core/navigation/ -->
+    <!-- core/navigation/skeeto_navigation/supply_radar/ -->
+    <!-- core/panels/ -->
+    <!-- core/panels/art/ -->
+    <!-- core/platform/ -->
+    <!-- core/settings/ -->
+    <!-- core/shared/ -->
+    <!-- core/tab/ -->
+    <!-- core/ui_esc/ -->
+    <!-- core/ui_esc/art/ -->
+    <!-- core/ui_main/ -->
+    <!-- core/ui_main/art/ -->
+    <!-- core/view/ -->
     <!-- skeeto-core-clcompile:end -->
     <Resource Include="$(IntDir)skeeto_resources.res" />
     <EnglishSource Include="core\shared\ui_en\*.inc" />
