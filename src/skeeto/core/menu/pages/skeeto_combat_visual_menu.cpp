@@ -108,7 +108,9 @@ bool CombatVisualMenuKey(int digit) {
 
 bool FreeCamMenuAdjust(int direction) {
 	if (g_menuPage != kMenuPageFreeCam) return false;
-	g_freeCamSpeed = skeeto_freecam::ClampSpeed(g_freeCamSpeed + direction * 50);
+	const int speed = skeeto_freecam::ClampSpeed(g_freeCamSpeed + direction * 50);
+	if (speed == g_freeCamSpeed) return true;
+	g_freeCamSpeed = speed;
 	SaveSettings();
 	return true;
 }
@@ -125,8 +127,7 @@ bool FreeCamMenuKey(int digit) {
 	bool persist = true;  // the speed row and flight itself are not saved settings
 	switch (item->action) {
 	case FreeCamMenuAction::Toggle:
-		g_optFreeCam = !g_optFreeCam;
-		if (!g_optFreeCam) FreeCamSetFlying(false);
+		persist = FreeCamChangeEnabled(!g_optFreeCam);
 		break;
 	case FreeCamMenuAction::HideVm:
 		g_optFreeCamHideVm = !g_optFreeCamHideVm;

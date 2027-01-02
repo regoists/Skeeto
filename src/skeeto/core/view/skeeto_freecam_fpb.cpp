@@ -108,23 +108,32 @@ bool FreeCamSceneReady() {
 		&& !g_mapEnterGameThreadResetPending.load(std::memory_order_acquire);
 }
 bool ClientModeMoveWanted() {
-	return (g_optClientTpsAim || FreeCamWanted()) && g_run.load(std::memory_order_relaxed) && SkeetoFeaturesOn();
+	return (g_optClientTpsAim || g_optFreeCam) && g_run.load(std::memory_order_relaxed) && SkeetoFeaturesOn();
 }
 static void FreeCamHaltMotion() {
 	g_freeCam.Halt();
 	g_freeCamInput = {};
 	g_freeCamMouse.Drop();
 }
-void FreeCamSetFlying(bool on) {
-	if (!on) {
-		g_freeCamPending = false;
-		g_freeCamFlying = false;
-		g_freeCamHaveAim = false;
-		FreeCamHaltMotion();
-		g_freeCam.ready = false;
-		FreeCamSetDrawLocal(false);
-		if (g_freeCamState == FreeCamState::Flying || g_freeCamState == FreeCamState::Paused)
-			g_freeCamState = FreeCamWanted() ? FreeCamState::Idle : FreeCamState::Off;
+void FreeCamEndSession() {
+	g_freeCamPending = false;
+	g_freeCamFlying = false;
+	g_freeCamHaveAim = false;
+	FreeCamHaltMotion();
+	g_freeCam.ready = false;
+	FreeCamSetDrawLocal(false);
+	if (g_freeCamState == FreeCamState::Flying || g_freeCamState == FreeCamState::Paused)
+		g_freeCamState = FreeCamWanted() ? FreeCamState::Idle : FreeCamState::Off;
+}
+bool FreeCamChangeEnabled(bool enabled) {
+	const bool changed = g_optFreeCam != enabled;
+	if (changed) g_optFreeCam = enabled;
+	if (!enabled) FreeCamEndSession();
+	return changed;
+}
+void FreeCamToggleFlying() {
+	if (g_freeCamFlying || g_freeCamPending) {
+		FreeCamEndSession();
 		return;
 	}
 	// A hotkey can enable the feature and request flight in the same frame.
@@ -132,12 +141,6 @@ void FreeCamSetFlying(bool on) {
 	if (!FreeCamWanted() || !FreeCamSceneReady() || g_freeCamFlying
 		|| g_freeCamState == FreeCamState::Conflict || g_freeCamState == FreeCamState::Unsupported) return;
 	g_freeCamPending = true;
-}
-void FreeCamEndSession() {
-	FreeCamSetFlying(false);
-}
-void FreeCamToggleFlying() {
-	FreeCamSetFlying(!g_freeCamFlying && !g_freeCamPending);
 }
 const wchar_t* FreeCamStateText() {
 	if (!g_optFreeCam) return UiText(UiId::FreeCamOff, L"已关闭");
@@ -778,7 +781,7 @@ static void __fastcall Hooked_FreeCamOverrideView(void* self, void*, void* setup
 		// A rejected primary view must not leave CreateMove, FPB or the weapon
 		// attached to a camera that the player cannot see.
 		if (g_freeCamFlying) {
-			FreeCamSetFlying(false);
+			FreeCamEndSession();
 			g_freeCamPending = true;
 		}
 		g_freeCamState = FreeCamState::Waiting;
@@ -789,7 +792,7 @@ static void __fastcall Hooked_FreeCamOverrideView(void* self, void*, void* setup
 	if (!g_freeCam.ready) return;
 	g_freeCam.Frame(g_freeCamInput, g_freeCamMouse, skeeto_freecam::Camera::Clock::now());
 	if (!FreeCamWriteView(setup, g_freeCam.origin, g_freeCam.angles)) {
-		FreeCamSetFlying(false);
+		FreeCamEndSession();
 		g_freeCamState = FreeCamState::Conflict;
 		return;
 	}
@@ -905,15 +908,15 @@ void SkCmd_FreeCam(int* cmd) {
 		ConEcho("[Skeeto] skeeto_freecam [0|1|toggle|status] — bind toggles flight");
 		return;
 	}
+	bool changed = false;
 	if (argc <= 1 || !_stricmp(arg, "toggle")) {
-		if (!g_optFreeCam) g_optFreeCam = true;
+		changed = FreeCamChangeEnabled(true);
 		FreeCamToggleFlying();
-		RequestDeferredSettingsSave(GetTickCount() + 400u);
 	} else if (!strcmp(arg, "0") || !strcmp(arg, "1")) {
-		g_optFreeCam = arg[0] == '1';
-		if (!g_optFreeCam) FreeCamSetFlying(false);
-		RequestDeferredSettingsSave(GetTickCount() + 400u);
+		changed = FreeCamChangeEnabled(arg[0] == '1');
 	}
+	// Flight is transient. Repeated binds must not postpone another settings edit.
+	if (changed) RequestDeferredSettingsSave(GetTickCount() + 400u);
 	char line[224];
 	snprintf(line, sizeof(line),
 		"[Skeeto FreeCam] enabled=%d flying=%d state=%d speed=%d hide_vm=%d draw_local=%d view=%d vm=%d pending=%d input=%d",

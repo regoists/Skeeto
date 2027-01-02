@@ -3,28 +3,44 @@ import _fixture_paths
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from test_support.harness import CORE, compile_run
+from test_support.harness import CORE, block, compile_run
 
 
 BOUNDARY = r"""
 #include "view/skeeto_tps_aim.h"
 #include "view/skeeto_freecam.h"
+#include "view/skeeto_freecam_fpb.h"
+#include "menu/pages/skeeto_combat_visual_menu.h"
+#include "menu/shell/skeeto_menu_navigate.h"
+#include "bus/helpers/skeeto_engine_commands.h"
 #include <cassert>
 #include <cstring>
 
 bool g_optClientTpsAim=false, g_optFreeCam=true, g_optFreeCamHideVm=true;
-static std::atomic<bool> g_run{true}, g_mapEnterGameThreadResetPending{false};
+std::atomic<bool> g_run{true}, g_mapEnterGameThreadResetPending{false};
 static bool g_menuVisible=false, g_hudPostMissionQuiet=false, inGame=true, loading=false;
 static DWORD g_paintTid=GetCurrentThreadId(), tick=10;
 #define GetTickCount() tick
-static bool SkeetoFeaturesOn() { return true; }
+#include "settings/skeeto_settings_file_save.cpp"
+static bool allowed=true;
+static int policyChecks, stops, saves, clicks;
+static bool SkeetoFeaturesOn() { ++policyChecks; return allowed; }
+static const char* arg="";
+int CmdArgC(const int*) { return *arg ? 2 : 1; }
+const char* CmdArg(const int*,int i) { assert(i==1);return arg; }
+void ConEcho(const char*) {}
+static void Command(const char* value) { arg=value;SkCmd_FreeCam(nullptr); }
+int g_menuPage=kMenuPageFreeCam,g_menuSub=0;
+void MenuNavigate(int,int,int) { assert(false); }
+void EngClientCmd(const char*) { ++clicks; }
+void SaveSettings() { ++saves; }
 static bool EngInGame() { assert(g_optFreeCam); return inGame; }
 static bool EngDrawingLoading() { return loading; }
 static bool EngGameUiVisible() { return false; }
 
 static void* table[31]{};
 static int foreign;
-static int g_freeCamSpeed=1000;
+int g_freeCamSpeed=1000;
 #include "test_support/game_window_fixture.h"
 namespace skedit { bool Active(){return false;} }
 #define GetForegroundWindow() testGameWindow
@@ -56,7 +72,7 @@ static bool Copy(void* dst, const void* src, size_t bytes) {
 }
 }
 static bool IsExec(void* p) { return p!=nullptr; }
-static void Log(const char*,...) {}
+void Log(const char*,...) {}
 #define GetModuleHandleExA(...) TRUE
 static void __fastcall Hooked_FreeCamOverrideView(void*,void*,void*);
 static bool __fastcall Hooked_FreeCamShouldDrawViewModel(void*,void*);
@@ -106,14 +122,68 @@ static void Flying() {
     assert(g_freeCamViewHooked && table[19]==(void*)&Hooked_FreeCamOverrideView);
 }
 static void Disable() {
-    g_optFreeCam=false;
-    FreeCamSetFlying(false); // menu and skeeto_freecam 0 stop motion before Paint
+    FreeCamChangeEnabled(false);
     Paint(ClientModeState::Waiting);
     Stopped();
     assert(g_freeCamState==FreeCamState::Off);
     assert(!g_freeCamViewHooked && !g_freeCamVmHooked);
 }
+static void CheckControls() {
+    for (int mask=0;mask<16;++mask) {
+        g_optClientTpsAim=(mask&1)!=0;
+        FreeCamChangeEnabled((mask&2)!=0);
+        g_run=(mask&4)!=0;
+        allowed=(mask&8)!=0;
+        policyChecks=0;
+        assert(ClientModeMoveWanted()==((mask&3)!=0 && (mask&12)==12));
+        assert(policyChecks==int((mask&3)!=0 && g_run));
+    }
+    g_optClientTpsAim=false;
+
+    // Flight-only binds must not move a deadline already owned by another edit.
+    RequestDeferredSettingsSave(500);
+    for (tick=200;tick<1500;tick+=100) {
+        Command(tick%200 ? "toggle" : "");
+        assert(ConsumeDeferredSettingsSaveIfDue()==(tick==500));
+    }
+    assert(g_freeCamPending);
+    Command("toggle");
+    Command("1");
+    loading=true;
+    Command("");
+    loading=false;
+    assert(!DeferredSettingsSavePending() && !g_freeCamPending);
+
+    tick=2000;Command("0");
+    const int before=stops;
+    tick=2100;Command("0");
+    assert(!g_optFreeCam && stops==before+1);
+    tick=2399;assert(!ConsumeDeferredSettingsSaveIfDue());
+    tick=2400;assert(ConsumeDeferredSettingsSaveIfDue());
+    tick=2500;Command("");
+    assert(g_optFreeCam && g_freeCamPending);
+    tick=2600;Command("toggle");
+    tick=2900;assert(ConsumeDeferredSettingsSaveIfDue() && !g_freeCamPending);
+    tick=3200;Command("0");
+    tick=3300;Command("1");
+    tick=3600;assert(!ConsumeDeferredSettingsSaveIfDue());
+    tick=3700;assert(ConsumeDeferredSettingsSaveIfDue());
+
+    assert(FreeCamMenuKey(1) && !g_optFreeCam && saves==1);
+    assert(FreeCamMenuKey(4) && !g_freeCamPending && !g_optFreeCam && saves==1);
+    assert(FreeCamMenuKey(1) && g_optFreeCam && saves==2 && clicks==3);
+    assert(FreeCamMenuKey(4) && g_freeCamPending && saves==2);
+    assert(FreeCamMenuKey(4) && !g_freeCamPending && saves==2);
+    g_freeCamSpeed=2500;
+    assert(FreeCamMenuAdjust(1) && saves==2);
+    assert(FreeCamMenuAdjust(-1) && g_freeCamSpeed==2450 && saves==3);
+    g_freeCamSpeed=30;
+    assert(FreeCamMenuAdjust(-1) && saves==3);
+    g_freeCamSpeed=1000;
+    Stopped();
+}
 int main() {
+    CheckControls();
     using State=ClientModeState;
     table[19]=(void*)&nativeView;
     table[30]=(void*)&nativeVm;
@@ -170,7 +240,7 @@ int main() {
     assert(g_freeCamState==FreeCamState::Conflict);
     Disable();
     skmem::writable=true;
-    g_optFreeCam=true;
+    FreeCamChangeEnabled(true);
     FreeCamToggleFlying();
     Paint(State::Ready);
     Flying();
@@ -184,7 +254,7 @@ int main() {
 
     for (auto state : {State::Unsupported, State::Ready}) {
         Disable();
-        g_optFreeCam=true;
+        FreeCamChangeEnabled(true);
         viewSupported=state!=State::Ready;
         FreeCamToggleFlying();
         Paint(state);
@@ -194,10 +264,10 @@ int main() {
     }
     Disable();
     viewSupported=true;
-    g_optFreeCam=true;
+    FreeCamChangeEnabled(true);
     FreeCamToggleFlying();
     Disable(); // Closed before the first Paint.
-    g_optFreeCam=true;
+    FreeCamChangeEnabled(true);
     Paint(State::Waiting);
     Stopped();
     FreeCamToggleFlying();
@@ -239,25 +309,25 @@ int main() {
     for (int i=0; i<65; ++i) {
         Disable();
         assert(table[19]==&nativeView && table[30]==&nativeVm);
-        g_optFreeCam=true;
+        FreeCamChangeEnabled(true);
         FreeCamToggleFlying();
         Paint(State::Ready);
         Flying();
     }
 
     Disable();
-    g_optFreeCam=true;
+    FreeCamChangeEnabled(true);
     FreeCamToggleFlying();
     Paint(State::Ready);
     Flying();
     // The menu and console disable the option and stop flight before Paint.
-    g_optFreeCam=false;
-    FreeCamSetFlying(false);
+    assert(FreeCamMenuKey(1) && !g_optFreeCam);
+    Stopped();
     Disable();
     assert(table[19]==&nativeView && table[30]==&nativeVm);
 
     vmSupported=false; // Optional hide-weapon support is unavailable.
-    g_optFreeCam=true;
+    FreeCamChangeEnabled(true);
     FreeCamToggleFlying();
     Paint(State::Ready);
     Flying();
@@ -280,13 +350,16 @@ int main() {
 if __name__ == "__main__":
     impl = (CORE / "view/skeeto_freecam_fpb.cpp").read_text(encoding="utf-8-sig")
     state = impl[impl.index("enum class FreeCamState"):impl.index("static bool FreeCamReadable(")]
-    draw = "static void FreeCamSetDrawLocal(bool enable) { g_freeCamDrawOpen=enable; }\n"
+    draw = "static void FreeCamSetDrawLocal(bool enable) { if (!enable) ++stops; g_freeCamDrawOpen=enable; }\n"
     controls = impl[impl.index("static bool FreeCamWanted("):impl.index("const wchar_t* FreeCamStateText(")]
     release = impl[impl.index("static void FreeCamUnhookView("):impl.index("static void FreeCamSetDrawLocal(bool enable) {")]
     paint = impl[impl.index("void FreeCamApplyCreateMove("):impl.index("void SkCmd_FreeCam(")]
     tps = (CORE / "view/skeeto_tps_aim.cpp").read_text(encoding="utf-8-sig")
     gate = tps[tps.index("if (g_optFreeCam && g_freeCamFlying)"):tps.index("if (!g_optClientTpsAim || g_offTpsMoveType")]
     move = "bool Move(void* command) { constexpr bool nativeReturn=true; " + gate + "return true; }\n"
+    menu = (CORE / "menu/pages/skeeto_combat_visual_menu.cpp").read_text(encoding="utf-8-sig")
+    actions = "\n".join([block(impl, r"^void SkCmd_FreeCam\("), block(menu, r"^bool FreeCamMenuKey\("),
+                         block(menu, r"^bool FreeCamMenuAdjust\(")])
     with TemporaryDirectory(prefix="skeeto-freecam-input-") as folder:
-        compile_run(BOUNDARY + state + draw + controls + release + paint + move + CASES, Path(folder))
+        compile_run(BOUNDARY + state + draw + controls + release + paint + move + actions + CASES, Path(folder))
     print("PASS FreeCam input readiness, cancellation, recovery, teardown and foreign slot ownership")
