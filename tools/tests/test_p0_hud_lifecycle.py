@@ -169,9 +169,12 @@ int main(int argc, char** argv) {
         ok &= Check(px == 35 && py == 46 && visible, "owned state is restored");
         ok &= Check(sizeWrites == 0, "owned restoration never resizes");
     } else if (test == 4) {
+        g_hvSearchAt = 87;
         HudVguiApplyBag(&b, true); identity = 456;
         HudVguiApplyBag(&b, false);
         ok &= Check(posWrites == 1 && visWrites == 1 && b.n == 0, "restore must not mutate a replacement panel");
+        ok &= Check(g_hvRepairNeeded && g_hvSearchAt == 0 && g_hvSearchTries == 3,
+            "same apply observes identity loss without a fresh search budget");
     } else if (test == 5) {
         faultPos = true;
         HudVguiApplyBag(&b, true); g_hvPanelFaulted = false;
@@ -351,10 +354,13 @@ int main(int argc, char** argv) {
         ok &= Check(!HudVguiBagCheckCached(&b, 0) && b.n == 0, "aliased slot is dropped");
         ok &= Check(g_hvIdentityDropsTotal == 1 && g_hvRepairNeeded
             && g_hvSearchAt == 0 && g_hvSearchTries == 3, "alias requests bounded discovery");
+        g_hvRepairNeeded = false;
+        g_hvSearchAt = 77;
         HudVguiBagAdd(&b, 1);
         g_hvPanelFaulted = true;
         ok &= Check(!HudVguiBagCheckCached(&b, 0) && b.n == 0 && g_hvIdentityDropsTotal == 1,
             "fault drops the entry without reporting an identity mismatch");
+        ok &= Check(!g_hvRepairNeeded && g_hvSearchAt == 77, "cached interface fault has separate recovery");
     } else return 2;
     return ok ? 0 : 1;
 }
@@ -405,15 +411,15 @@ class P0HudLifecycle(unittest.TestCase):
         extracted += block(surf_cpp, r'^(?:static )?(?:bool|int) SurfUiFontEpoch\(\)') + '\n'
         extracted += block(dmg, r'^(?:static )?void SurfEnsureDmgFont\(\) \{') + '\n'
         extracted += block(dmg, r'^(?:static )?void SurfEnsureDmgCritFont\(\) \{') + '\n'
-        extracted += 'void HudVguiRequestRepair();\n'
         for pattern in [r'^static void HudVguiBagDropAt\(', r'^static bool HudVguiBagValidateAt\(',
                         r'^void HudVguiBagAdd\(', r'^bool HudVguiBagKeepOwned\(',
-                        r'^bool HudVguiBagCheckCached\(', r'^void HudVguiApplyBag\(']:
+                        r'^bool HudVguiCheckCachedIdentity\(', r'^bool HudVguiUpdateBag\(']:
             extracted += block(panels, pattern) + '\n'
-        extracted += block(stock_hud, r'^void HudVguiRequestRepair\(') + '\n'
+        for pattern in (r'^static void HudVguiRequestRepair\(', r'^static bool HudVguiBagCheckCached\(',
+                        r'^static void HudVguiApplyBag\(', r'^static void KillFeedRecordApply\('):
+            extracted += block(stock_hud, pattern) + '\n'
         extracted += block(stock_hud, r'^static void HudVguiHandleFault\(') + '\n'
         for pattern in [r'^unsigned long SurfAcquireOwnedHudFont\([^\n]+\) \{',
-                        r'^static void KillFeedRecordApply\(',
                         r'^static (?:void|bool) SurfDrawingBegin\([^\n]*\) \{', r'^static void SurfDrawingEnd\([^\n]*\) \{',
                         r'^static uint8_t\* SurfDrawingSharedFlag\(',
                         r'^SurfPaintDrawingScope::SurfPaintDrawingScope\(', r'^bool SurfPaintDrawingScope::Touch\(',

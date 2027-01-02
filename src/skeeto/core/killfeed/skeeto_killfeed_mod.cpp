@@ -21,7 +21,7 @@
 #include "hud/satellite/skeeto_hud.h"
 #include "hud/team/skeeto_team_hud_icons.h"
 #include "hud/skeeto_infected_portrait.h"
-#include "platform/skeeto_vgui_panel.h"
+#include "hud/satellite/skeeto_stock_hud.h"
 #include "menu/shell/skeeto_menu_pages.h"
 #include <Windows.h>
 #include <atomic>
@@ -142,7 +142,6 @@ static KillFeedCvarPin g_kfCvarDmg{};
 static KillFeedCvarPin g_kfCvarThreats{};
 static KillFeedCvarPin g_kfCvarBots{};
 static bool g_kfCvarsPinned = false;
-static int g_kfRecordLogLeft = 4;
 
 static bool KillFeedHideVanillaWanted() {
 	return (g_optKillFeed || HudSuitesNeedKillFeed()) && !HudCustomHidden()
@@ -183,38 +182,6 @@ static void KillFeedUnpinCvar(KillFeedCvarPin* p) {
 	p->have = false;
 }
 
-static bool KillFeedIsDmgRecord(const char* n, const char* cls) {
-	if (n && n[0] && strstr(n, "PZDamageRecord"))
-		return true;
-	if (cls && cls[0] && strstr(cls, "PZDamageRecord"))
-		return true;
-	return false;
-}
-
-static void KillFeedRecordConsider(unsigned int p) {
-	if (!p) return;
-	if (KillFeedIsDmgRecord(HudVguiName(p), HudVguiClass(p)))
-		HudVguiBagAdd(&g_hvDmgRecord, p);
-}
-
-static void KillFeedRecordSearchOnce() {
-	if (!HudVguiSearchContextOk()) return;
-	const unsigned int client = HudVguiEnginePanel(kPanelClientDll);
-	if (!client) return;
-	HudVguiVisitViewportLeaves(client, KillFeedRecordConsider);
-	if (g_hvDmgRecord.n > 0 && g_kfRecordLogLeft > 0) {
-		--g_kfRecordLogLeft;
-		Log("killfeed: pz-record n=%d name=%s class=%s",
-			g_hvDmgRecord.n,
-			HudVguiName(g_hvDmgRecord.pan[0]),
-			HudVguiClass(g_hvDmgRecord.pan[0]));
-	}
-}
-
-static void KillFeedRecordApply(bool hide) {
-	HudVguiApplyBag(&g_hvDmgRecord, hide);
-}
-
 void KillFeedRecordTick() {
 	if (!g_optKillFeed && g_killFeedN && !HudSuitesNeedKillFeed()) KillFeedClear();
 	const bool want = KillFeedHideVanillaWanted();
@@ -225,15 +192,7 @@ void KillFeedRecordTick() {
 			KillFeedUnpinCvar(&g_kfCvarBots);
 			g_kfCvarsPinned = false;
 		}
-		if (g_hvDmgRecord.n > 0) {
-			if (!HudVguiApplyContextOk()) return;
-			KillFeedRecordApply(false);
-			if (g_hvPanelFaulted) return;
-			HudVguiBagClear(&g_hvDmgRecord);
-		}
-		g_killFeedRecordGaveUp = false;
-		g_killFeedRecordTries = 0;
-		g_killFeedRecordSearchAt = 0;
+		StockDamageRecordApply(false);
 		return;
 	}
 	if (!g_kfCvarsPinned)
@@ -243,20 +202,7 @@ void KillFeedRecordTick() {
 	KillFeedPinCvar(&g_kfCvarBots, "hud_deathnotice_bots", 0.f);
 	if (IdleSwapHudQuietActive() || g_hudPostMissionQuiet)
 		return;
-	if (!HudVguiApplyContextOk())
-		return;
-	if (g_hvDmgRecord.n <= 0 && !g_killFeedRecordGaveUp) {
-		const DWORD now = GetTickCount();
-		if (!g_killFeedRecordSearchAt || (LONG)(now - g_killFeedRecordSearchAt) >= 2000) {
-			g_killFeedRecordSearchAt = now;
-			++g_killFeedRecordTries;
-			KillFeedRecordSearchOnce();
-			if (g_hvDmgRecord.n <= 0 && g_killFeedRecordTries >= 3)
-				g_killFeedRecordGaveUp = true;
-		}
-	}
-	if (g_hvDmgRecord.n > 0)
-		KillFeedRecordApply(true);
+	StockDamageRecordApply(true);
 }
 
 void KillFeedCopyUtf8(wchar_t* dst, int cap, const char* utf8) {

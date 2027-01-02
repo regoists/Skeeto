@@ -6,7 +6,6 @@
 
 extern void* g_surf;
 void* HudVguiPaintInterface();
-void HudVguiRequestRepair();
 
 void* g_ipanel = nullptr;
 bool g_hvPanelFaulted = false;
@@ -329,7 +328,6 @@ static bool HudVguiBagValidateAt(HudVguiBag* b, int at) {
 	HudVguiBagDropAt(b, at);
 	++g_hvChapterIdentityDrops;
 	++g_hvIdentityDropsTotal;
-	HudVguiRequestRepair();
 	return false;
 }
 
@@ -344,7 +342,7 @@ void HudVguiBagAdd(HudVguiBag* b, unsigned int p) {
 	++b->n;
 }
 
-bool HudVguiBagCheckCached(HudVguiBag* b, int at) {
+bool HudVguiCheckCachedIdentity(HudVguiBag* b, int at) {
 	const unsigned int p = b->pan[at];
 	const uint32_t expected = b->identity[at];
 	const uint32_t current = HudVguiPanelIdentity(p);
@@ -353,7 +351,6 @@ bool HudVguiBagCheckCached(HudVguiBag* b, int at) {
 	HudVguiBagDropAt(b, at);
 	++g_hvChapterIdentityDrops;
 	++g_hvIdentityDropsTotal;
-	HudVguiRequestRepair();
 	Log("hud vgui stale/aliased panel dropped pan=%u expected=%08X current=%08X",
 		p, (unsigned)expected, (unsigned)current);
 	return false;
@@ -367,17 +364,18 @@ bool HudVguiBagKeepOwned(HudVguiBag* b) {
 	return b->n > 0;
 }
 
-void HudVguiApplyBag(HudVguiBag* b, bool hide) {
-	if (!b) return;
+bool HudVguiUpdateBag(HudVguiBag* b, bool hide) {
+	bool identityLost = false;
+	if (!b) return identityLost;
 	for (int i = 0; i < b->n;) {
 		const unsigned int p = b->pan[i];
 		if (!p) { HudVguiBagDropAt(b, i); continue; }
 		if (!hide && !b->parked[i] && !b->saved[i]) { ++i; continue; }
 		int cx = 0, cy = 0;
 		HudVguiGetPos(p, &cx, &cy);
-		if (g_hvPanelFaulted) { HudVguiBagDropAt(b, i); return; }
+		if (g_hvPanelFaulted) { HudVguiBagDropAt(b, i); return identityLost; }
 		const bool visible = HudVguiIsVisible(p);
-		if (g_hvPanelFaulted) { HudVguiBagDropAt(b, i); return; }
+		if (g_hvPanelFaulted) { HudVguiBagDropAt(b, i); return identityLost; }
 		if (hide) {
 			// Do not adopt a panel already parked by the game or another mod.
 			if (!b->saved[i] && (cx <= -2000 || cy <= -2000)) { ++i; continue; }
@@ -385,7 +383,8 @@ void HudVguiApplyBag(HudVguiBag* b, bool hide) {
 			// The rotating canary is cheap for stable parked panels. Every actual
 			// mutation additionally verifies identity, even between canary ticks.
 			if ((!b->saved[i] || move || visible) && !HudVguiBagValidateAt(b, i)) {
-				if (g_hvPanelFaulted) return;
+				identityLost = true;
+				if (g_hvPanelFaulted) return identityLost;
 				continue;
 			}
 			if (!b->saved[i]) {
@@ -396,28 +395,29 @@ void HudVguiApplyBag(HudVguiBag* b, bool hide) {
 				// Retain the latest native layout rather than the first map's layout.
 				b->x[i] = cx; b->y[i] = cy;
 				HudVguiSetPos(p, -8000, -8000);
-				if (g_hvPanelFaulted) { HudVguiBagDropAt(b, i); return; }
+				if (g_hvPanelFaulted) { HudVguiBagDropAt(b, i); return identityLost; }
 			}
 			if (visible) {
 				HudVguiSetVisible(p, false);
 				++g_hvChapterVisibleCalls;
-				if (g_hvPanelFaulted) { HudVguiBagDropAt(b, i); return; }
+				if (g_hvPanelFaulted) { HudVguiBagDropAt(b, i); return identityLost; }
 			}
 			b->parked[i] = true;
 		} else {
 			if (!HudVguiBagValidateAt(b, i)) {
-				if (g_hvPanelFaulted) return;
+				identityLost = true;
+				if (g_hvPanelFaulted) return identityLost;
 				continue;
 			}
 			// Restore only state we still own. A native/mod relayout takes priority;
 			// SetSize was never part of hiding and must not run during restoration.
 			if (b->saved[i] && cx == -8000 && cy == -8000) {
 				HudVguiSetPos(p, b->x[i], b->y[i]);
-				if (g_hvPanelFaulted) { HudVguiBagDropAt(b, i); return; }
+				if (g_hvPanelFaulted) { HudVguiBagDropAt(b, i); return identityLost; }
 				if (visible != b->wasVisible[i]) {
 					HudVguiSetVisible(p, b->wasVisible[i]);
 					++g_hvChapterVisibleCalls;
-					if (g_hvPanelFaulted) { HudVguiBagDropAt(b, i); return; }
+					if (g_hvPanelFaulted) { HudVguiBagDropAt(b, i); return identityLost; }
 				}
 			}
 			b->parked[i] = false;
@@ -425,6 +425,7 @@ void HudVguiApplyBag(HudVguiBag* b, bool hide) {
 		}
 		++i;
 	}
+	return identityLost;
 }
 
 bool HudVguiBagIdle(const HudVguiBag* b, bool hide) {

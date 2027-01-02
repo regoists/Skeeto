@@ -951,6 +951,29 @@ SuiteInteraction InteractHudSample(const TeamHudSlot& owner) {
     return {owner.sampledPawn,L"Healing",.5f,2.f};
 }
 
+void checkStockDamageRecord() {
+    StockDamageRecordApply(false);
+    for (int i=1; i<=3; ++i) {
+        g_killFeedRecordSearchAt=0;
+        StockDamageRecordApply(true);
+        assert(!g_hvDmgRecord.n && g_killFeedRecordTries==i);
+        StockDamageRecordApply(true);
+        assert(g_killFeedRecordTries==i);
+    }
+    assert(g_killFeedRecordGaveUp);
+    const char* name=stock[2].name;
+    stock[2].name="PZDamageRecord";
+    g_killFeedRecordSearchAt=0;
+    StockDamageRecordApply(true);
+    assert(!g_hvDmgRecord.n && stock[2].visible);
+    StockDamageRecordResetSearch();
+    StockDamageRecordApply(true);
+    assert(g_hvDmgRecord.n==1 && !stock[2].visible && stock[2].x==-8000);
+    StockDamageRecordApply(false);
+    assert(!g_hvDmgRecord.n && stock[2].visible && stock[2].x==35 && !g_killFeedRecordTries);
+    stock[2].name=name;
+}
+
 void checkStockProgress() {
     inspectingStock=true;
     SuiteInteraction sample;
@@ -1607,6 +1630,7 @@ int main() {
     }
     checkTactical();
     checkLoadoutIcons();
+    checkStockDamageRecord();
     checkStockProgress();
     Gdiplus::GdiplusShutdown(token);
     puts("PASS HUD suite layout, AA, gear, survivor ownership, stock progress takeover, independent feed, portrait fallback, victim colors and UI reload");

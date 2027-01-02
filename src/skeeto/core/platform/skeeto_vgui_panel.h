@@ -22,11 +22,7 @@ struct HudVguiBag {
 };
 
 extern void* g_ipanel;
-extern HudVguiBag g_hvDmgRecord;
 extern bool g_hvPanelFaulted;
-extern int g_killFeedRecordTries;
-extern DWORD g_killFeedRecordSearchAt;
-extern bool g_killFeedRecordGaveUp;
 
 bool HudVguiReady();
 void* HudVguiMethod(int slot);
@@ -52,14 +48,14 @@ struct HudVguiBagDiagnostics {
 
 HudVguiBagDiagnostics HudVguiBagCounters();
 void HudVguiResetChapterBagCounters();
-bool HudVguiBagCheckCached(HudVguiBag* b, int at);
+[[nodiscard]] bool HudVguiCheckCachedIdentity(HudVguiBag* b, int at);
 bool HudVguiBagKeepOwned(HudVguiBag* b);
 bool HudVguiBagIdle(const HudVguiBag* b, bool hide);
 void HudVguiBagClear(HudVguiBag* b);
 void HudVguiBagAdd(HudVguiBag* b, unsigned int p);
-void HudVguiApplyBag(HudVguiBag* b, bool hide);
+// True only if identity validation discarded a panel during this update.
+// Interface faults remain independently observable through g_hvPanelFaulted.
+[[nodiscard]] bool HudVguiUpdateBag(HudVguiBag* b, bool hide);
 void HudVguiVisitViewportLeaves(unsigned int root, void (*fn)(unsigned int));
-bool HudVguiSearchContextOk();
-bool HudVguiApplyContextOk();
 
 int HudVguiFillKids(unsigned int root, unsigned int* out, int maxOut);

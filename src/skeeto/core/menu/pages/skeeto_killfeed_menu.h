@@ -9,7 +9,6 @@
 #include "bus/skeeto_proxy_bridge.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "shared/skeeto_ui_text.h"
-#include "platform/skeeto_vgui_panel.h"
 #include "skeeto_version.generated.h"
 #include <Windows.h>
 

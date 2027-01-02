@@ -89,10 +89,10 @@ static void HudHideSyncMaster() {
 
 static HudVguiBag g_hvTeam{}, g_hvWep{}, g_hvPickup{}, g_hvScript{};
 static HudVguiBag g_hvProgress{}, g_hvTips{}, g_hvTargetId{};
-HudVguiBag g_hvDmgRecord{};
-int g_killFeedRecordTries = 0;
-DWORD g_killFeedRecordSearchAt = 0;
-bool g_killFeedRecordGaveUp = false;
+static HudVguiBag g_hvDmgRecord{};
+static int g_killFeedRecordTries = 0;
+static DWORD g_killFeedRecordSearchAt = 0;
+static bool g_killFeedRecordGaveUp = false;
 static DWORD g_hvSearchAt = 0;
 static int g_hvSearchTries = 0;
 static bool g_hvSearchGaveUpLog = false;
@@ -106,16 +106,27 @@ static int g_hvFaultAttempts = 0;
 static bool g_hvFaultBlocked = false;
 static unsigned int g_hvChapterSearches = 0;
 static unsigned int g_hvChapterFaults = 0;
-void HudVguiRequestRepair() {
+static void HudVguiRequestRepair() {
 	g_hvRepairNeeded = true;
 	g_hvSearchAt = 0; // Preserve the chapter search budget.
+}
+
+static bool HudVguiBagCheckCached(HudVguiBag* bag, int at) {
+	if (HudVguiCheckCachedIdentity(bag, at)) return true;
+	if (!g_hvPanelFaulted) HudVguiRequestRepair();
+	return false;
+}
+
+static void HudVguiApplyBag(HudVguiBag* bag, bool hide) {
+	const bool identityLost = HudVguiUpdateBag(bag, hide);
+	if (identityLost) HudVguiRequestRepair();
 }
 
 static DWORD g_hvIdentityCheckAt = 0;
 static int g_hvIdentityBagCursor = 0;
 static int g_hvIdentityItemCursor[7]{};
 
-bool HudVguiApplyContextOk() {
+static bool HudVguiApplyContextOk() {
 	if (!HudVguiReady()) return false;
 	if (!g_engine || !EngInGame() || EngDrawingLoading()) return false;
 	return true;
@@ -129,7 +140,7 @@ static bool HudVguiTraverseContextOk() {
 }
 
 // Panel discovery may run while menu is open so toggling hide works immediately.
-bool HudVguiSearchContextOk() {
+static bool HudVguiSearchContextOk() {
 	return HudVguiApplyContextOk();
 }
 
@@ -377,6 +388,74 @@ void HudVguiVisitViewportLeaves(unsigned int root, void (*fn)(unsigned int)) {
 	}
 }
 
+// The native PZDamageRecord panel has its own three-attempt search budget.
+static int g_kfRecordLogLeft = 4;
+
+void StockDamageRecordResetSearch() {
+	g_killFeedRecordGaveUp = false;
+	g_killFeedRecordTries = 0;
+	g_killFeedRecordSearchAt = 0;
+}
+
+static bool KillFeedIsDmgRecord(const char* n, const char* cls) {
+	if (n && n[0] && strstr(n, "PZDamageRecord"))
+		return true;
+	if (cls && cls[0] && strstr(cls, "PZDamageRecord"))
+		return true;
+	return false;
+}
+
+static void KillFeedRecordConsider(unsigned int p) {
+	if (!p) return;
+	if (KillFeedIsDmgRecord(HudVguiName(p), HudVguiClass(p)))
+		HudVguiBagAdd(&g_hvDmgRecord, p);
+}
+
+static void KillFeedRecordSearchOnce() {
+	if (!HudVguiSearchContextOk()) return;
+	const unsigned int client = HudVguiEnginePanel(kPanelClientDll);
+	if (!client) return;
+	HudVguiVisitViewportLeaves(client, KillFeedRecordConsider);
+	if (g_hvDmgRecord.n > 0 && g_kfRecordLogLeft > 0) {
+		--g_kfRecordLogLeft;
+		Log("killfeed: pz-record n=%d name=%s class=%s",
+			g_hvDmgRecord.n,
+			HudVguiName(g_hvDmgRecord.pan[0]),
+			HudVguiClass(g_hvDmgRecord.pan[0]));
+	}
+}
+
+static void KillFeedRecordApply(bool hide) {
+	HudVguiApplyBag(&g_hvDmgRecord, hide);
+}
+
+void StockDamageRecordApply(bool hide) {
+	if (!hide) {
+		if (g_hvDmgRecord.n > 0) {
+			if (!HudVguiApplyContextOk()) return;
+			KillFeedRecordApply(false);
+			if (g_hvPanelFaulted) return;
+			HudVguiBagClear(&g_hvDmgRecord);
+		}
+		StockDamageRecordResetSearch();
+		return;
+	}
+	if (!HudVguiApplyContextOk())
+		return;
+	if (g_hvDmgRecord.n <= 0 && !g_killFeedRecordGaveUp) {
+		const DWORD now = GetTickCount();
+		if (!g_killFeedRecordSearchAt || (LONG)(now - g_killFeedRecordSearchAt) >= 2000) {
+			g_killFeedRecordSearchAt = now;
+			++g_killFeedRecordTries;
+			KillFeedRecordSearchOnce();
+			if (g_hvDmgRecord.n <= 0 && g_killFeedRecordTries >= 3)
+				g_killFeedRecordGaveUp = true;
+		}
+	}
+	if (g_hvDmgRecord.n > 0)
+		KillFeedRecordApply(true);
+}
+
 static void HudVguiLogKids(unsigned int root, const char* tag) {
 	if (!root || g_hvPanelFaulted) return;
 	unsigned int kids[32];
@@ -490,9 +569,7 @@ static void HudVguiInvalidate() {
 	owned |= HudVguiBagKeepOwned(&g_hvTips);
 	owned |= HudVguiBagKeepOwned(&g_hvTargetId);
 	HudVguiBagKeepOwned(&g_hvDmgRecord); // Restored by its own KillFeedRecordTick owner.
-	g_killFeedRecordTries = 0;
-	g_killFeedRecordSearchAt = 0;
-	g_killFeedRecordGaveUp = false;
+	StockDamageRecordResetSearch();
 	g_hvSearchAt = 0;
 	g_hvSearchTries = 0;
 	g_hvSearchGaveUpLog = false;

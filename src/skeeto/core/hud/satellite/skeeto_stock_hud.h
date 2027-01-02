@@ -24,6 +24,8 @@ bool HudHideSetScriptHidden(bool hidden);
 struct SuiteInteraction;
 void HudHideTick(SuiteInteraction& interaction);
 void HudHideInvalidate();
+void StockDamageRecordResetSearch();
+void StockDamageRecordApply(bool hide);
 bool StockHudSteamAvatarBeforePaint(bool gamePanels);
 void StockHudSteamAvatarAfterPaint();
 

@@ -58,7 +58,9 @@ feed_paint = feed_paint[:feed_paint.index("\n}\n") + 3]
 run("killfeed", ids(feed_paint) + r'''
 static const wchar_t* UiText(UiId, const wchar_t* t) { return t; }
 constexpr int kMenuPageKillFeed = 1, kMenuPageCustomHudHub = 2;
-static bool g_optKillFeed, g_killFeedRecordGaveUp; static int g_killFeedRecordTries, g_killFeedRecordSearchAt;
+static bool g_optKillFeed;
+static int recordResets;
+static void StockDamageRecordResetSearch() { ++recordResets; }
 static int g_killFeedScale = 100, g_killFeedSiLang, g_killFeedSide, g_optKillFeedStyle, g_killFeedIconStyle;
 static bool g_killFeedCs2ModIcons; static int selected, cleared;
 static int MenuChoiceDigit() { return selected; }
@@ -86,7 +88,9 @@ int main() {
         const auto action = MenuRowAt(kKillFeedMenuItems, 0, digit)->action;
         const int before = saves, sel = selected;
         const bool on = g_optKillFeed;
+        const int resetsBefore = recordResets;
         assert(KillFeedHudMenuKey(digit));
+        assert(recordResets == resetsBefore + (action == KillFeedMenuAction::Toggle));
         const bool choice = action == KillFeedMenuAction::AdjustScale || action == KillFeedMenuAction::CycleSiLang
             || action == KillFeedMenuAction::CycleSide || action == KillFeedMenuAction::CycleStyle
             || action == KillFeedMenuAction::CycleIconStyle;
