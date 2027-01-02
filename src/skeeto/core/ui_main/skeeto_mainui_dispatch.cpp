@@ -176,8 +176,7 @@ void MainUiRestore() {
 	g_mainUiInputReady.store(false, std::memory_order_release);
 	if (g_menuVisible && g_mainUiMenuContext.load(std::memory_order_relaxed)) {
 		if (!g_menuParked && DebugLogWanted()) RuntimeEvent("MainUI","menu parked reason=home-restore");
-		g_menuParked = true;
-		MenuCancelHudHold();
+		MenuParkInput();
 	}
 	g_mainUiInputSeed = true;
 	g_mainUiPressed = -1;

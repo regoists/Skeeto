@@ -1,7 +1,7 @@
 """Compile the production navigation host/return wrapper with inert game stubs."""
 import _fixture_paths
 from pathlib import Path
-from test_support.harness import CPP17, CORE, compile_cpp, write_cpp, run_fixture
+from test_support.harness import CPP17, block, compile_cpp, write_cpp, run_fixture
 import importlib.util
 import re
 import tempfile
@@ -51,7 +51,14 @@ unsigned skedit::Begin(const wchar_t* seed,int limit){
  assert(limit==64);if(active)return 0;wcscpy_s(input,seed);return active=++nextTicket;
 }
 void skedit::Suspend(unsigned ticket){assert(active==ticket);}
-void skedit::End(unsigned ticket){if(active==ticket)active=0;}
+static DWORD menuClock=1000;
+#define GetTickCount() menuClock
+static void (*onEnd)();
+void skedit::End(unsigned ticket){
+ if(!ticket||active!=ticket)return;
+ active=0;
+ if(onEnd){auto run=onEnd;onEnd=nullptr;run();}
+}
 skedit::Result skedit::Read(unsigned request,wchar_t* out,int cap,bool focused){
  assert(focused!=g_menuParked);
  assert(request==active);wcscpy_s(out,cap,input);
@@ -81,7 +88,17 @@ int main(){
  constexpr int searchKey=3;
  g_menuSub=0;active=++nextTicket;MenuProcessKey(searchKey);assert(g_menuPage==0&&g_menuReturnDepth==0&&searchClicks==0);active=0;
  MenuProcessKey(searchKey);assert(active&&g_menuPage==kMenuPageSearch&&g_menuReturnDepth==1);assert(searchClicks==1);
- nextResult=skedit::Result::Cancelled;NativeDialog();MenuDiscoveryPump();assert(g_menuPage==0&&g_menuReturnDepth==0);g_menuParked=false;
+ // The dialog keeps ordinary keys parked. Only cancellation may follow the return frame.
+ nextResult=skedit::Result::Cancelled;NativeDialog();
+ onEnd=[]{
+  assert(!active&&!g_menuSearchRequest&&g_menuParked);
+  MenuDiscoveryPump();MenuProcessKey(0);
+  assert(g_menuPage==kMenuPageSearch&&g_menuReturnDepth==1);
+ };
+ MenuDiscoveryPump();
+ assert(!onEnd&&g_menuVisible&&g_menuParked&&g_menuPage==0&&g_menuReturnDepth==0&&searchClicks==1);
+ MenuProcessKey(1);assert(g_menuPage==0);
+ g_menuParked=false;
  MenuProcessKey(1);assert(g_menuPage==kMenuPagePhilosophy&&g_menuSub==0&&!active);
  MenuProcessKey(0);assert(g_menuPage==kMenuPageRoot&&g_menuSub==0&&g_menuReturnDepth==0);
  MenuProcessKey(2);assert(g_menuPage==kMenuPageSponsor&&!active);
@@ -201,6 +218,17 @@ int main(){
  g_menuIgnoreOpenUntil=0;MenuOpenPage(kMenuPageHitFeedback);assert(g_menuVisible&&g_menuPage==kMenuPageHitFeedback&&g_menuSub==0);
  g_menuIgnoreOpenUntil=0;g_menuParked=true;MenuOpenPage(kMenuPageRoot);assert(g_menuVisible&&!g_menuParked&&g_menuPage==kMenuPageRoot);
  g_menuIgnoreOpenUntil=0;MenuOpenPage(kMenuPageHitFeedback);assert(g_menuVisible&&g_menuPage==kMenuPageHitFeedback);
+ // Ending the edit can dispatch window messages before a direct binding finishes.
+ MenuNavigate(kMenuPageRoot);MenuProcessKey(searchKey);assert(active&&MenuReturnDepth()==1);
+ g_menuIgnoreOpenUntil=0;g_menuBracketPendingAt=menuClock-5;
+ onEnd=[]{
+  assert(!g_menuSearchRequest&&!g_menuBracketPendingAt&&g_menuCmdStamp==menuClock);
+  menuClock+=17;
+  MenuDiscoveryPump();
+ };
+ MenuOpenPage(kMenuPageHitFeedback);
+ assert(!onEnd&&!active&&g_menuCmdStamp==menuClock&&g_menuIgnoreOpenUntil==menuClock+200);
+ assert(g_menuVisible&&!g_menuParked&&g_menuPage==kMenuPageHitFeedback&&MenuReturnDepth()==0);
  // A full return stack is dropped rather than reused: back falls to the page's own target.
  MenuReturnReset();MenuNavigate(kMenuPageRoot);g_menuReturnDepth=kMenuReturnStackCapacity;
  MenuProcessKey(1);assert(g_menuPage==kMenuPagePhilosophy&&g_menuReturnDepth==0);
@@ -230,6 +258,7 @@ class Navigation(unittest.TestCase):
         fixture += 'MenuReturnFrame* MenuReturnStackSlot(int depth){return depth>=0&&depth<kMenuReturnStackCapacity?&g_menuReturnStack[depth]:nullptr;}\n'
         fixture += 'int MenuReturnDepth(){return g_menuReturnDepth;}void MenuReturnSetDepth(int d){g_menuReturnDepth=d;}\n'
         fixture += 'void EngClientCmd(const char*){++searchClicks;}\n'
+        fixture += block(input_runtime, r'^static void MenuStartAtPage\(') + '\n'
         fixture += 'static void MenuRequestPage(int target,bool toggle){' + gen.body(input_runtime, r'^static void MenuRequestPage\(int target, bool toggle\)\s*\{') + '}\n'
         fixture += 'void MenuToggle(){' + gen.body(input_runtime, r'^void MenuToggle\(\)\s*\{') + '}\n'
         fixture += 'void MenuOpenPage(int target){' + gen.body(input_runtime, r'^void MenuOpenPage\(int target\)\s*\{') + '}\n'
@@ -246,6 +275,8 @@ class Navigation(unittest.TestCase):
         fixture += 'void MenuProcessKeyImpl(int digit){if(MenuDiscoveryPage(g_menuPage)){MenuDiscoveryKey(digit);return;}if(g_menuPage==kMenuPageCombatVisual&&digit==8){MenuNavigate(kMenuPageSafeMusic);return;}if(SafeMusicMenuKey(digit)||MenuShellRootKey(digit))return;else if(digit==0)MenuNavigate(0);else ++actions;}\n'
         dispatch = locate("skeeto_menu_route_dispatch.cpp").read_text(encoding="utf-8-sig")
         fixture += 'void MenuNavigate(int page,int sub,int navSelection,int anchor){' + gen.body(dispatch, r"^void MenuNavigate\(int page, int sub, int navSelection, int anchor\)\s*\{") + '}\n'
+        fixture += block(input_runtime, r'^void MenuReturnFromSearch\(') + '\n'
+        fixture += block(input_runtime, r'^void MenuParkInput\(') + '\n'
         fixture += discovery_body
         fixture += 'void MenuForceClose(){' + gen.body(input_runtime, r'^void MenuForceClose\(') + '}\n'
         fixture += 'void MenuSuspendInput(){' + gen.body(input_runtime, r'^void MenuSuspendInput\(') + '}\n'

@@ -1,6 +1,5 @@
 #include "clientux/system/skeeto_local_play.h"
-#include "menu/shell/skeeto_menu_navigate.h"
-#include "menu/shell/skeeto_menu_return.h"
+#include "menu/shell/skeeto_menu_input_runtime.h"
 #include "menu/shell/skeeto_menu_pages.h"
 #include "clientux/listen/skeeto_listen_local.h"
 #include "clientux/listen/skeeto_listen_local_externs.h"
@@ -16,7 +15,6 @@
 #include "shared/skeeto_runtime.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "shared/ui_ids/listen.generated.h"
-#include "menu/shell/skeeto_menu_shell_externs.h"
 #include <Windows.h>
 #include <atomic>
 #include <cstdio>
@@ -437,10 +435,7 @@ void LocalPlayPumpCharacterCommand() {
 	if (character < 0) return;
 	if (!g_optLocalCharChange || !ListenDetectHost() || !EngInGame()) return;
 	if (character == 8) {
-		MenuReturnReset();
-		g_menuVisible = true;
-		MenuNavigate(kMenuPageLocalCharacterHub);
-		EngClientCmd("play buttons/button14");
+		MenuOpenFromChat(kMenuPageLocalCharacterHub);
 		return;
 	}
 	if (character >= (int)(sizeof(kLocalPlayChars) / sizeof(kLocalPlayChars[0]))) return;

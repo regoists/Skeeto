@@ -49,7 +49,6 @@ const wchar_t* FeedbackPickerName(int item, wchar_t* buffer, int capacity);
 // 四通道摘要用的当前选用显示名（role 0..3）。
 void FeedbackPickerChoiceLabel(int role, wchar_t* buffer, int capacity);
 void FeedbackPickerCancelInput();
-bool FeedbackPickerOwnsFocus(HWND window);
 
 template <class Line, class Rule, class Footer, class Pages>
 bool FeedbackPickerPaint(Line line, Rule rule, Footer footer, Pages pages,
