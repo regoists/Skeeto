@@ -1,4 +1,5 @@
 #include "shared/ui_ids/system.generated.h"
+#include "platform/skeeto_workshop_options.h"
 #include "platform/skeeto_workshop.h"
 #include "bus/skeeto_game_window.h"
 #include "shared/skeeto_runtime.h"
@@ -11,10 +12,8 @@
 #include <cwchar>
 #include <bcrypt.h>
 
-extern bool g_optWorkshopUpdate;
-extern char g_workshopId[24];
+WorkshopOptions g_workshopOptions = kWorkshopDefaults;
 
-const char kSkeetoWorkshopIdDefault[] = "3787239937";
 // The maintenance engine reads this from the installed core. It replaces a
 // game-root version file; the workshop package still carries VERSION.txt.
 static const char kSkeetoInstalledSemver[] = "SkeetoInstalledSemver=" SKEETO_VERSION;
@@ -96,13 +95,13 @@ static bool SkeetoWorkshopVersionMarkerMatches(const char* leaf, const char* ver
 }
 
 static void SkeetoWorkshopMarkChangelogPending(const char* ver) {
-	if (!g_optWorkshopUpdate || !ver || !ver[0]) return;
+	if (!g_workshopOptions.enabled || !ver || !ver[0]) return;
 	SkeetoWorkshopWriteVersionMarker(kSkeetoWsChangelogPendingFile, ver);
 	Log("workshop: marked changelog pending (%s)", ver);
 }
 
 void SkeetoWorkshopTryOpenChangelog() {
-	if (!g_optWorkshopUpdate) return;
+	if (!g_workshopOptions.enabled) return;
 	char root[MAX_PATH]{};
 	SkeetoGameRoot(root, sizeof(root));
 	if (!root[0]) return;
@@ -358,7 +357,6 @@ static bool SkeetoIsWorkshopPackageDir(const char* dir) {
 static constexpr unsigned kSkeetoUpdateProtocol = 1;
 static bool g_wsManualRequired = false;
 static HANDLE g_wsApplyProcess = nullptr; // One worker-owned handle; released on helper exit/process exit.
-static std::atomic_bool g_wsUpdateEnabled{false};
 static bool SkeetoReadUpdateField(const char* dir, const char* key, char* out, size_t cap) {
     char path[MAX_PATH * 2]{}; snprintf(path, sizeof(path), "%s\\SKEETO_WORKSHOP.txt", dir);
     FILE* f = fopen(path, "r"); if (!f) return false;
@@ -677,7 +675,6 @@ static bool SkeetoWorkshopZipReady(const char* zipPath, SkeetoWsZipWatch* watch)
 enum SkeetoWsAttempt {
 	kWsRetry = 0,
 	kWsDone = 1,
-	kWsDisabled = 2,
 	kWsDeclined = 3,
 	kWsManual = 5,
 	kWsWatching = 4, // wait for VPK appearance or metadata change
@@ -702,7 +699,7 @@ static bool SkeetoWorkshopNotifyRetryableError(const wchar_t* body, const char* 
 // Requires apply_failed.txt — quiet deferrals exit 0 without that receipt.
 // Never attach to the success Arm notify thread.
 static void SkeetoWorkshopNotifyApplyFailedOnce(const char* root) {
-	if (!root || !root[0] || !g_optWorkshopUpdate) return;
+	if (!root || !root[0] || !g_workshopOptions.enabled) return;
 	char readyPath[MAX_PATH]{}, failPath[MAX_PATH]{}, receipt[480]{};
 	snprintf(readyPath, sizeof(readyPath), "%s\\skeeto_update\\READY", root);
 	snprintf(failPath, sizeof(failPath), "%s\\%s", root, kSkeetoWsApplyFailedFile);
@@ -748,7 +745,7 @@ static DWORD WINAPI SkeetoMigrationNoticeThread(LPVOID) {
 
 void SkeetoBootstrapMigrationNoticeOnce() {
 	static bool done = false;
-	if (done || !g_optWorkshopUpdate) return;
+	if (done || !g_workshopOptions.enabled) return;
 	done = true;
 	char root[MAX_PATH]{}; SkeetoGameRoot(root, sizeof(root));
 	if (!root[0]) return;
@@ -762,12 +759,6 @@ void SkeetoBootstrapMigrationNoticeOnce() {
 
 static SkeetoWsAttempt SkeetoWorkshopUpdateAttempt(SkeetoWsZipWatch* zipWatch) {
 	g_wsManualRequired = false; // Each attempt evaluates current files afresh.
-	if (!g_wsUpdateEnabled.load(std::memory_order_relaxed))
-		return kWsDisabled;
-	if (!g_workshopId[0]) {
-		strncpy(g_workshopId, kSkeetoWorkshopIdDefault, sizeof(g_workshopId) - 1);
-		g_workshopId[sizeof(g_workshopId) - 1] = 0;
-	}
 
 	char root[MAX_PATH]{};
 	SkeetoGameRoot(root, sizeof(root));
@@ -818,7 +809,7 @@ static SkeetoWsAttempt SkeetoWorkshopUpdateAttempt(SkeetoWsZipWatch* zipWatch) {
 
 	char fileName[64]{};
 	char zipPath[MAX_PATH]{};
-	snprintf(fileName, sizeof(fileName), "%s.vpk", g_workshopId);
+	snprintf(fileName, sizeof(fileName), "%s.vpk", g_workshopOptions.id);
 	snprintf(zipPath, sizeof(zipPath), "%s\\%s", workshopDir, fileName);
 	if (GetFileAttributesA(zipPath) == INVALID_FILE_ATTRIBUTES) {
 		const DWORD error = GetLastError();
@@ -829,7 +820,7 @@ static SkeetoWsAttempt SkeetoWorkshopUpdateAttempt(SkeetoWsZipWatch* zipWatch) {
 			zipWatch->retryValidationAt = 0;
 		}
 		Log("workshop: %s not found yet (subscribe https://steamcommunity.com/sharedfiles/filedetails/?id=%s)",
-			fileName, g_workshopId);
+			fileName, g_workshopOptions.id);
 		// The worker already notices a late download and pending recovery.
 		// Retry access errors, but do not repeat setup for an absent file.
 		if (!recoveryPending && (error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND))
@@ -956,7 +947,7 @@ static SkeetoWsAttempt SkeetoWorkshopUpdateAttempt(SkeetoWsZipWatch* zipWatch) {
 }
 
 static void SkeetoWorkshopUpdateWorkerPump() {
-	if (g_wsSessionSettled || !g_run.load(std::memory_order_relaxed) || !g_wsUpdateEnabled.load(std::memory_order_relaxed))
+	if (g_wsSessionSettled || !g_run.load(std::memory_order_relaxed))
 		return;
 	const DWORD now = GetTickCount();
 	static DWORD s_nextAt = 0;
@@ -1001,14 +992,10 @@ static void SkeetoWorkshopUpdateWorkerPump() {
 	// path one metadata read. Full archive/stage/doc validation runs only on first
 	// observation, a real VPK change, a pending READY, or a slow retry after an
 	// actual transient failure. An unchanged current package does no extraction.
-	if (!g_workshopId[0]) {
-		strncpy(g_workshopId, kSkeetoWorkshopIdDefault, sizeof(g_workshopId) - 1);
-		g_workshopId[sizeof(g_workshopId) - 1] = 0;
-	}
 	char root[MAX_PATH]{}, zipPath[MAX_PATH]{}, readyPath[MAX_PATH]{};
 	SkeetoGameRoot(root, sizeof(root));
 	if (root[0]) {
-		snprintf(zipPath, sizeof(zipPath), "%s\\left4dead2\\addons\\workshop\\%s.vpk", root, g_workshopId);
+		snprintf(zipPath, sizeof(zipPath), "%s\\left4dead2\\addons\\workshop\\%s.vpk", root, g_workshopOptions.id);
 		snprintf(readyPath, sizeof(readyPath), "%s\\skeeto_update\\READY", root);
 	}
 	WIN32_FILE_ATTRIBUTE_DATA fad{};
@@ -1050,7 +1037,7 @@ static void SkeetoWorkshopUpdateWorkerPump() {
     const bool readyStillPresent = (readyPath[0] && GetFileAttributesA(readyPath) != INVALID_FILE_ATTRIBUTES)
         || (activePath[0] && GetFileAttributesA(activePath) != INVALID_FILE_ATTRIBUTES);
 	s_readyRetryAt = (readyStillPresent && r != kWsDone) ? finishedAt + (r == kWsManual ? 600000u : 30000u) : 0;
-	if (r == kWsDisabled || r == kWsDeclined)
+	if (r == kWsDeclined)
 		g_wsSessionSettled = true;
 }
 
@@ -1062,7 +1049,8 @@ static HANDLE g_wsUpdateThread = nullptr; // Host worker owns this handle.
 static DWORD WINAPI SkeetoWorkshopUpdateThread(LPVOID) {
 	SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN);
 	while (g_run.load(std::memory_order_relaxed) && !g_wsUpdateStop.load(std::memory_order_relaxed)) {
-		if (g_wsUpdateEnabled.load(std::memory_order_relaxed)) SkeetoWorkshopUpdateWorkerPump();
+		SkeetoWorkshopUpdateWorkerPump();
+		if (g_wsSessionSettled) break; // Declined for this session. No more polling.
 		Sleep(1000);
 	}
 	if (g_wsApplyProcess) { CloseHandle(g_wsApplyProcess); g_wsApplyProcess = nullptr; }
@@ -1070,8 +1058,7 @@ static DWORD WINAPI SkeetoWorkshopUpdateThread(LPVOID) {
 	return 0;
 }
 void SkeetoWorkshopUpdatePump() {
-	g_wsUpdateEnabled.store(g_optWorkshopUpdate, std::memory_order_relaxed);
-	if (g_wsUpdateThread || !g_optWorkshopUpdate || g_wsUpdateStop.load(std::memory_order_relaxed)) return;
+	if (g_wsUpdateThread || !g_workshopOptions.enabled || g_wsUpdateStop.load(std::memory_order_relaxed)) return;
 	static DWORD retryAt = 0;
 	const DWORD now = GetTickCount();
 	if (retryAt && (LONG)(now - retryAt) < 0) return;
