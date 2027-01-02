@@ -28,7 +28,10 @@ bool EngInGame() { return true; }
 bool EngDrawingLoading() { return false; }
 bool MenuEnsureSurf() { return true; }
 bool SurfGetScreenSize(int* w, int* h) { *w = width; *h = height; return true; }
-const char* ReadMpGamemode() { return "coop"; }
+static MatchMode mode{"coop"};
+static MatchDifficulty difficulty = MatchDifficulty::Expert;
+MatchMode ReadMatchMode() { return mode; }
+MatchDifficulty ReadMatchDifficulty() { return difficulty; }
 void MapHudStem(const char* name, char* out, int n) { strcpy_s(out, n, name); }
 void MapHudParse(const char*, int* camp, int* chapter) { *camp = 2; *chapter = 4; }
 bool MapHudChapterCounts(const char*, int*, int* total) { *total = 5; return true; }
@@ -185,7 +188,32 @@ static void CheckWeaponColumns(PanelTheme theme, bool english) {
 	}
 }
 
+static void CheckMatchLabels() {
+	for (bool english : {false, true}) {
+		g_uiEnglish = english;
+		mode = {"mutation12"};
+		assert(std::wstring(TabModeLabel()) == (english ? L"Mutation" : L"突变"));
+		mode = {"teamplay_alt"};
+		assert(std::wstring(TabModeLabel()) == L"teamplay_alt");
+		mode = {};
+		assert(!TabModeLabel());
+		mode = {"coop"};
+		assert(std::wstring(TabModeLabel()) == (english ? L"Campaign" : L"战役"));
+		difficulty = MatchDifficulty::Unavailable;
+		assert(!TabDifficultyLabel());
+		difficulty = MatchDifficulty::Easy;
+		assert(std::wstring(TabDifficultyLabel()) == (english ? L"Easy" : L"简单"));
+		difficulty = MatchDifficulty::Normal;
+		assert(std::wstring(TabDifficultyLabel()) == (english ? L"Normal" : L"普通"));
+		difficulty = MatchDifficulty::Hard;
+		assert(std::wstring(TabDifficultyLabel()) == (english ? L"Advanced" : L"高级"));
+		difficulty = MatchDifficulty::Expert;
+		assert(std::wstring(TabDifficultyLabel()) == (english ? L"Expert" : L"专家"));
+	}
+}
+
 int main() {
+	CheckMatchLabels();
 	showing = false;
 	Paint(false, false);
 	for (const auto theme : {PanelTheme::Classic, PanelTheme::Tide, PanelTheme::Beat, PanelTheme::Tsuki}) {

@@ -46,6 +46,7 @@ Skeeto 公开交流群：1134573906
 - 修复 Windows 长时间运行后，命中提示可能提前播放或被旧击杀记录错误压制的问题。 (@regoists)
 - 修复系统计时器回绕时，布偶清理偶尔提前触发或延迟的问题。 (@regoists)
 - 修复首页好友列表在 Steam 异常时残留旧数据、系统长时间运行后不刷新，以及单个头像加载失败导致其他头像无法显示的问题。Steam 头像接口不可用时，战报仍保留玩家名和 Steam ID。 (@regoists)
+- 修复突变、自定义模式或大小写混合的模式名被误判成战役的问题。TAB 在无法读取当前难度时不再显示默认难度。 (@regoists)
 	Skeeto Core:
 Fixed:
 - Wait for a missing Workshop package to appear instead of repeating update setup every 30 seconds. (@WALZX123)
@@ -72,6 +73,7 @@ Fixed:
 - Fixed hit feedback playing early or being suppressed by a previous kill after prolonged Windows uptime. (@regoists)
 - Fixed rare early or delayed ragdoll cleanup when the system timer wraps. (@regoists)
 - The home screen now clears stale friends when Steam is unavailable, refreshes after long system uptimes and loads other portraits when one fails. Battle reports retain player names and Steam IDs when the avatar interface is unavailable. (@regoists)
+- Fixed mutations, custom modes and mixed-case mode names being mistaken for Campaign. TAB no longer shows the default difficulty when the current value is unavailable. (@regoists)
 
 ## 2.3.8（2027-01-02） ——> 本次更新由 @regoists (regoists)、@NullExir (NullExir)、@西红柿炒蕃茄吖 (whistle003)、@Miku哒呦_ (WALZX123) 和 @Rain_wen (wen285) 共同开发。Developed by @regoists (regoists), @NullExir (NullExir), @西红柿炒蕃茄吖 (whistle003), @Miku哒呦_ (WALZX123) and @Rain_wen (wen285).
 	Skeeto核心：

@@ -18,6 +18,7 @@
 #include "bus/helpers/skeeto_entity.h"
 #include "bus/helpers/skeeto_interfaces.h"
 #include "bus/helpers/skeeto_cvar.h"
+#include "bus/helpers/skeeto_match_rules.h"
 #include "bus/skeeto_feature_gate.h"
 #include "shared/skeeto_runtime.h"
 #include <Windows.h>
@@ -303,15 +304,9 @@ void AdrenHudPaint() {
 // Shove fatigue ConVars split into coop vs versus families. Known modes win over
 // any sticky helper flag; realism uses the vs pair (community-verified).
 static bool ShoveUseVsPenaltyCvars() {
-	const char* mode = ReadMpGamemode();
-	if (mode && mode[0]) {
-		if (!_stricmp(mode, "coop") || !_stricmp(mode, "survival")
-			|| !_stricmp(mode, "holdout"))
-			return false;
-		if (!_stricmp(mode, "versus") || !_stricmp(mode, "scavenge")
-			|| !_stricmp(mode, "realism"))
-			return true;
-	}
+	const auto mode = ReadMatchMode();
+	if (mode.Is("coop") || mode.Is("survival") || mode.Is("holdout")) return false;
+	if (mode.Is("versus") || mode.Is("scavenge") || mode.Is("realism")) return true;
 	// Mutations / unknown mode: engine flag when readable.
 	return ConVarReadIntBounded(CvarFind("playercontrolledzombies"), 0, 1) == 1;
 }

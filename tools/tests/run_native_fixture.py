@@ -28,6 +28,7 @@ FIXTURES = {
         ["/Od", "/Gy", "/RTC1", "/W3", CRT], ["user32.lib"], ["/OPT:REF"],
     ),
     "supply_radar_settings": ([], ["/W3", "/WX", CRT], [], []),
+    "match_rules": ([], ["/O2", "/W3", CRT], [], []),
     "memread": ([], ["/O2", "/W4", "/WX"], [], []),
     "minimap_disc": ([UI_TEXT], ["/W3", "/WX"], [], []),
     "crash_report": ([], ["/O2", "/MT", "/W3", "/WX"], [], []),

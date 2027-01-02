@@ -1,3 +1,4 @@
+#include "bus/helpers/skeeto_match_rules.h"
 // Link only the production enemy scanner. No navigation host, renderer, files or live game.
 #include "navigation/skeeto_navigation/enemy_scan.h"
 #include "navigation/skeeto_navigation/entity_properties.h"
@@ -145,10 +146,11 @@ void TableLookup() {
 } // namespace
 
 int EntHighestIndex() { ++highestQueries; return highest; }
-void* CvarFind(const char* name) { return Same(name, "mp_gamemode") ? &mode : nullptr; }
-bool CvarReadNativeText(void* var, char* out, size_t cap) {
+MatchMode ReadMatchMode() {
     ++modeReads;
-    return var == &mode && strcpy_s(out, cap, mode) == 0;
+    MatchMode sample;
+    if (mode) strcpy_s(sample.name, mode);
+    return sample;
 }
 
 int main() {

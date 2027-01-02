@@ -21,7 +21,7 @@
 #include "bus/helpers/skeeto_recv_table.h"
 #include "bus/helpers/skeeto_entity.h"
 #include "bus/helpers/skeeto_interfaces.h"
-#include "bus/helpers/skeeto_cvar.h"
+#include "bus/helpers/skeeto_match_rules.h"
 #include "bus/helpers/skeeto_engine_sound.h"
 #include "bus/helpers/skeeto_engine_view.h"
 #include "bus/skeeto_feature_gate.h"
@@ -623,7 +623,7 @@ void CampaignOutlinePump() {
 	if (g_campaignNextAt && (LONG)(now - g_campaignNextAt) < 0) return;
 	g_campaignNextAt = now + 200;
 	if (!HandleLookupUsable()) return; // No index-only fallback for ownership/restoration.
-	const char* mode = ReadMpGamemode();
+	const auto mode = ReadMatchMode();
 	void* local = EntGet(EngLocal()); int team = 0; uint8_t life = 1;
 	const bool loading = EngDrawingLoading();
 	const bool playing = SkeetoFeaturesOn() && !loading && !g_hudPostMissionQuiet
@@ -638,7 +638,7 @@ void CampaignOutlinePump() {
 		return;
 	}
 	if (!survivor) { CampaignOutlineClearGroups(true); return; }
-	const bool campaign = mode && (!_stricmp(mode, "coop") || !_stricmp(mode, "realism"));
+	const bool campaign = mode.IsCampaign();
 	if (!CampaignOutlineResolve()) return;
 	if (g_optLaserSightOutline && g_campaignLaserModelKey <= 0)
 		g_campaignLaserModelKey = LaserRoundModelKey(); // Paint, at most once per 200 ms until precache answers.

@@ -1,5 +1,5 @@
 #include "clientux/listen/skeeto_listen_smoker_gate.h"
-#include "bus/helpers/skeeto_cvar.h"
+#include "bus/helpers/skeeto_match_rules.h"
 #include "bus/skeeto_feature_gate.h"
 #include "shared/skeeto_runtime.h"
 #include "settings/skeeto_listen_local_settings.h"
@@ -70,8 +70,8 @@ void EndLevel() {
 void BeforeLevelInit(bool background) {
     EndLevel();
     if (g_entry || !g_optLocalBlockSmoker || background || !SkeetoFeaturesOn()) return;
-    const char* mode = ReadMpGamemode();
-    if (!mode || !WantsMap(true, true, false, mode)) return;
+    const auto mode = ReadMatchMode();
+    if (!WantsMap(true, true, false, mode.name)) return;
     HMODULE module = GetModuleHandleW(L"server.dll");
     auto* entry = ResolveFactory(module);
     // 55 8B EC => 33 C0 C3 (return nullptr); preserve the next byte.
@@ -82,6 +82,6 @@ void BeforeLevelInit(bool background) {
     }
     g_entry = entry;
     g_owner = module;
-    Log("listen smoker: AI factory blocked for %s", mode);
+    Log("listen smoker: AI factory blocked for %s", mode.name);
 }
 }

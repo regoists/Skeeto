@@ -1,6 +1,6 @@
 #include "bus/skeeto_server_session.h"
 #include "bus/engine/skeeto_server_rules.h"
-#include "bus/helpers/skeeto_cvar.h"
+#include "bus/helpers/skeeto_match_rules.h"
 #include "bus/skeeto_feature_gate.h"
 #include "bus/skeeto_paint_thread.h"
 #include "bus/skeeto_world_lifecycle.h"
@@ -61,8 +61,9 @@ static void PurePolicyApply(bool lock, int eclipse, int pureMode, const char* mo
 }
 
 void ServerSessionRecheckPolicy(const char* trigger) {
-	const char* mode = ReadMpGamemode();
-	g_worldHudRealism = mode && _stricmp(mode, "realism") == 0;
+	const auto current = ReadMatchMode();
+	const char* mode = current.name[0] ? current.name : nullptr;
+	g_worldHudRealism = current.Is("realism");
 	const bool listen = ListenIsHost();
 	const int eclipse = g_eclipseVanilla.load(std::memory_order_relaxed);
 	const int pureMode = ReadClientSvPureMode();

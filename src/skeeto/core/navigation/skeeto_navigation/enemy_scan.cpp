@@ -1,5 +1,5 @@
 #include "navigation/skeeto_navigation/enemy_scan.h"
-#include "bus/helpers/skeeto_cvar.h"
+#include "bus/helpers/skeeto_match_rules.h"
 #include "bus/helpers/skeeto_entity.h"
 #include "navigation/skeeto_navigation/entity_properties.h"
 #include "navigation/skeeto_navigation/minimap_scene.h"
@@ -25,10 +25,8 @@ bool moreSlots;
 
 // Survivors in PvE only; mutations and unknown modes stay hidden.
 bool Allowed() {
-    // Never fall back to the default cvar string when a live mutation is unknown.
-    char mode[32];
-    return CvarReadNativeText(CvarFind("mp_gamemode"), mode, sizeof mode)
-           && (!_stricmp(mode, "coop") || !_stricmp(mode, "realism") || !_stricmp(mode, "survival"));
+    const auto mode = ReadMatchMode();
+    return mode.IsCampaign() || mode.Is("survival");
 }
 
 nav::ClientClass* ActiveClass(void* entities, int index) {

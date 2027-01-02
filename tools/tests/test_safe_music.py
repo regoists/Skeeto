@@ -68,7 +68,8 @@ static std::atomic_bool g_paintLoading{false};
 static DWORD testNow=10000;
 #define GetTickCount() testNow
 static bool SkeetoFeaturesOn() { return true; }
-static const char* ReadMpGamemode() { ++modeReads; return "coop"; }
+#include "bus/helpers/skeeto_match_rules.h"
+MatchMode ReadMatchMode() { ++modeReads; return {"coop"}; }
 static void SkeetoSafeMusicCancel() { ++resets; }
 static void SkeetoSafeMusicConfigure(const char*,bool,int,bool,const char*) { ++configureCalls; }
 static bool SkeetoSafeMusicGetCatalog(int*) { return false; }

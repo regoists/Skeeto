@@ -1,3 +1,4 @@
+#include "bus/helpers/skeeto_match_rules.h"
 // Compile the real adapter and exercise the radar lifecycle, live layout editing and artwork decode without a game.
 #include <Windows.h>
 
@@ -24,11 +25,11 @@ void* EntNetworkable(int){++calls;return nullptr;}
 void* EntFromHandle(int){++calls;return nullptr;}
 static int highestIndex=0,modeReads=0;
 static const char* gameMode="coop";
-void* CvarFind(const char* name){return Same(name,"mp_gamemode")?&gameMode:nullptr;}
-bool CvarReadNativeText(void* var,char* out,size_t cap){
+MatchMode ReadMatchMode() {
     ++modeReads;
-    if(var!=&gameMode||!gameMode)return false;
-    return strcpy_s(out,cap,gameMode)==0;
+    MatchMode sample;
+    if (gameMode) strcpy_s(sample.name, gameMode);
+    return sample;
 }
 int EntHighestIndex(){++calls;return highestIndex;}
 int EngLocal(){++calls;return 1;}

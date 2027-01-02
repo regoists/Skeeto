@@ -7,6 +7,7 @@
 #include "bus/helpers/skeeto_engine_client.h"
 #include "bus/helpers/skeeto_interfaces.h"
 #include "bus/helpers/skeeto_cvar.h"
+#include "bus/helpers/skeeto_match_rules.h"
 #include "bus/skeeto_feature_gate.h"
 #include "shared/skeeto_runtime.h"
 #include "bus/skeeto_paint_thread.h"
@@ -133,8 +134,7 @@ bool ListenLiveCommonCount(int& count) {
 
 bool ListenCampaignFlowPercent(int* percent) {
 	if (!ListenIsHost()) return false;
-	const char* mode = ReadMpGamemode();
-	if (!mode || (_stricmp(mode, "coop") && _stricmp(mode, "realism"))) return false;
+	if (!ReadMatchMode().IsCampaign()) return false;
 	// server.dll x86 6c543884...: GetMaxFlowDistance's registered VScript
 	// accessor loads TheNavMesh and returns its +0x5f8 float. The director
 	// getter independently returns +0x24c (GetFurthestSurvivorFlow).
@@ -202,9 +202,9 @@ static bool ListenDirectorSample(ListenDirectorInfo* out) {
 	}
 	if (mode && flag && pace && PtrCommitted(mode) && PtrCommitted((uint8_t*)mode + 0x111)
 		&& PtrCommitted(flag) && PtrCommitted((uint8_t*)pace + 8)) {
-		const char* gameMode = ReadMpGamemode();
+		const auto gameMode = ReadMatchMode();
 		out->haveLock = true;
-		out->locked = (gameMode && !_stricmp(gameMode, "versus"))
+		out->locked = gameMode.Is("versus")
 			|| *(int*)mode != 5
 			|| *(uint8_t*)flag != 0
 			|| *(uint8_t*)((uint8_t*)mode + 0x111) != 0
@@ -216,7 +216,7 @@ static bool ListenDirectorSample(ListenDirectorInfo* out) {
 		int limitN = 0;
 		float limit = 0.f;
 		static void* travel = nullptr;
-		if (!travel) travel = FindCvarVar("director_relax_max_flow_travel");
+		if (!travel) travel = CvarFind("director_relax_max_flow_travel");
 		if (travel && CvarReadPair(travel, &limitN, &limit)
 			&& ListenFloatOk(anchor, 0.f, 1000000.f) && ListenFloatOk(lead, 0.f, 1000000.f)
 			&& ListenFloatOk(limit, 0.f, 100000.f)) {

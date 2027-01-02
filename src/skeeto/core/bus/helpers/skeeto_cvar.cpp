@@ -1,4 +1,5 @@
 #include "bus/helpers/skeeto_cvar.h"
+#include "bus/helpers/skeeto_match_rules.h"
 #include "bus/helpers/skeeto_engine_commands.h"
 #include "bus/helpers/skeeto_interfaces.h"
 #include "shared/skeeto_fcvar_bits.h"
@@ -125,31 +126,41 @@ constexpr int kCvarIConVarSetStringSlot = 3;
 constexpr int kCvarInternalSetStringSlot = 12;
 using CvarStringSetter = void(__thiscall*)(void*, const char*);
 
-bool CvarReadNativeTarget(void* var, uint8_t*& root, int& flags) {
+// One guarded read of the contiguous part of a registration. Only the
+// canonical parent supplies the current text. The default is not a fallback.
+struct CvarTextFields {
+	int flags;
+	void* secondary;
+	const uint8_t* parent;
+	const char* defaultText;
+	const char* text;
+	int allocated;
+};
+static_assert(offsetof(CvarTextFields, secondary) + kCvarFlags == kCvarIConVar);
+static_assert(offsetof(CvarTextFields, parent) + kCvarFlags == kCvarParent);
+static_assert(offsetof(CvarTextFields, text) + kCvarFlags == kCvarString);
+static_assert(offsetof(CvarTextFields, allocated) + kCvarFlags == kCvarStringCapacity);
+
+bool CvarReadNativeTarget(void* var, CvarTextFields& fields, int& flags) {
 	if (!var) return false;
 	const auto* bytes = static_cast<const uint8_t*>(var);
-	if (!skmem::Copy(&root, bytes + kCvarParent, sizeof(root)) || !root
-		|| !skmem::Copy(&flags, bytes + kCvarFlags, sizeof(flags)))
+	if (!skmem::Copy(&fields, bytes + kCvarFlags, sizeof(fields)) || !fields.parent)
 		return false;
-	if (root != bytes) {
-		uint8_t* canonical = nullptr;
-		int rootFlags = 0;
-		if (!skmem::Copy(&canonical, root + kCvarParent, sizeof(canonical)) || canonical != root
-			|| !skmem::Copy(&rootFlags, root + kCvarFlags, sizeof(rootFlags)))
+	flags = fields.flags;
+	if (fields.parent != bytes) {
+		const auto* root = fields.parent;
+		if (!skmem::Copy(&fields, root + kCvarFlags, sizeof(fields)) || fields.parent != root)
 			return false;
-		flags |= rootFlags;
+		flags |= fields.flags;
 	}
 	return true;
 }
 
-bool CvarReadNativeValue(const uint8_t* root, char* out, size_t cap) {
-	const char* str = nullptr;
-	int allocated = 0;
-	if (!skmem::Copy(&str, root + kCvarString, sizeof(str)) || !str
-		|| !skmem::Copy(&allocated, root + kCvarStringCapacity, sizeof(allocated)) || allocated <= 0)
-		return false;
-	const size_t count = static_cast<size_t>(allocated) < cap ? static_cast<size_t>(allocated) : cap;
-	if (skmem::Copy(out, str, count) && std::memchr(out, 0, count)) return true;
+bool CvarReadNativeValue(const CvarTextFields& fields, char* out, size_t cap) {
+	if (!fields.text || fields.allocated <= 0) return false;
+	const size_t allocated = static_cast<size_t>(fields.allocated);
+	const size_t count = allocated < cap ? allocated : cap;
+	if (skmem::Copy(out, fields.text, count) && std::memchr(out, 0, count)) return true;
 	out[0] = 0;
 	return false;
 }
@@ -192,32 +203,32 @@ CvarStringSetter CvarVerifiedStringSetter(void* iconvar, const uint8_t* root) {
 bool CvarReadNativeText(void* var, char* out, size_t cap) {
 	if (!out || cap == 0) return false;
 	out[0] = 0;
-	uint8_t* root = nullptr;
+	CvarTextFields fields;
 	int flags = 0;
-	return CvarReadNativeTarget(var, root, flags) && !(flags & (kCvarProtected | kCvarNeverAsString))
-		&& CvarReadNativeValue(root, out, cap);
+	return CvarReadNativeTarget(var, fields, flags) && !(flags & (kCvarProtected | kCvarNeverAsString))
+		&& CvarReadNativeValue(fields, out, cap);
 }
 
 bool CvarReadValueSnapshot(void* var, CvarValueSnapshot& snapshot) {
-	uint8_t* root = nullptr;
+	CvarTextFields fields;
 	int flags = 0;
-	return CvarReadNativeTarget(var, root, flags) && !(flags & (kCvarProtected | kCvarNeverAsString))
-		&& CvarReadNativeValue(root, snapshot.text, sizeof(snapshot.text))
-		&& CvarReadNativeNumeric(root, snapshot);
+	return CvarReadNativeTarget(var, fields, flags) && !(flags & (kCvarProtected | kCvarNeverAsString))
+		&& CvarReadNativeValue(fields, snapshot.text, sizeof(snapshot.text))
+		&& CvarReadNativeNumeric(fields.parent, snapshot);
 }
 
 bool CvarMatchesNumericSnapshot(void* var, const CvarValueSnapshot& snapshot) {
-	uint8_t* root = nullptr;
+	CvarTextFields fields;
 	int flags = 0;
-	return CvarReadNativeTarget(var, root, flags) && !(flags & (kCvarProtected | kCvarNeverAsString))
-		&& CvarNumericMatches(root, snapshot);
+	return CvarReadNativeTarget(var, fields, flags) && !(flags & (kCvarProtected | kCvarNeverAsString))
+		&& CvarNumericMatches(fields.parent, snapshot);
 }
 
 bool CvarCanSetNativeClientText(void* var) {
-	uint8_t* root = nullptr;
+	CvarTextFields fields;
 	int flags = 0;
-	return CvarReadNativeTarget(var, root, flags) && !(flags & kCvarNeedsEnginePolicy)
-		&& CvarVerifiedStringSetter(static_cast<uint8_t*>(var) + kCvarIConVar, root);
+	return CvarReadNativeTarget(var, fields, flags) && !(flags & kCvarNeedsEnginePolicy)
+		&& CvarVerifiedStringSetter(static_cast<uint8_t*>(var) + kCvarIConVar, fields.parent);
 }
 
 static CvarTextResult CvarSetNativeClientTextImpl(void* var, const char* value, char* actual, size_t cap,
@@ -226,18 +237,18 @@ static CvarTextResult CvarSetNativeClientTextImpl(void* var, const char* value, 
 	actual[0] = 0;
 	if (!value || strnlen_s(value, kCvarNativeTextCapacity) >= kCvarNativeTextCapacity)
 		return CvarTextResult::Unavailable;
-	uint8_t* root = nullptr;
+	CvarTextFields fields;
 	int flags = 0;
-	if (!CvarReadNativeTarget(var, root, flags))
+	if (!CvarReadNativeTarget(var, fields, flags))
 		return CvarTextResult::Unavailable;
 	if (flags & kCvarNeedsEnginePolicy)
 		return CvarTextResult::Restricted;
-	if (!CvarReadNativeValue(root, actual, cap))
+	if (!CvarReadNativeValue(fields, actual, cap))
 		return CvarTextResult::Unavailable;
 	// A legacy numeric write can leave the old text behind even after flags change.
-	if (std::strcmp(value, actual) != 0 || (baseline && !CvarNumericMatches(root, *baseline))) {
+	if (std::strcmp(value, actual) != 0 || (baseline && !CvarNumericMatches(fields.parent, *baseline))) {
 		auto* iconvar = static_cast<uint8_t*>(var) + kCvarIConVar;
-		const auto setter = CvarVerifiedStringSetter(iconvar, root);
+		const auto setter = CvarVerifiedStringSetter(iconvar, fields.parent);
 		if (!setter) return CvarTextResult::Unavailable;
 		setter(iconvar, value);
 		if (!CvarReadNativeText(var, actual, cap))
@@ -261,6 +272,66 @@ int CvarGetIntRange(const char* name, int lo, int hi, int fallback) {
 	int v = ConVarReadIntBounded(CvarFind(name), lo, hi);
 	if (v < lo || v > hi) return fallback;
 	return v;
+}
+
+namespace {
+// Cache the registration, never the value. The current string may be
+// reallocated on a mode change, so no pointer to it leaves this adapter.
+struct RuleVariable {
+	void* registry = nullptr;
+	void* variable = nullptr;
+	DWORD attemptedAt = 0;
+
+	bool Read(const char* key, char* out, size_t capacity, int requiredFlags, DWORD retryMs) {
+		if (!g_cvar) {
+			registry = variable = nullptr;
+			return false;
+		}
+		if (registry != g_cvar || !variable) {
+			const DWORD now = retryMs ? GetTickCount() : 0;
+			if (registry == g_cvar && retryMs && now - attemptedAt <= retryMs) return false;
+			registry = g_cvar;
+			attemptedAt = now;
+			variable = CvarFind(key);
+			if (!variable) return false;
+		}
+		CvarTextFields fields;
+		int flags = 0;
+		if (!CvarReadNativeTarget(variable, fields, flags)) {
+			variable = nullptr;
+			return false;
+		}
+		// A linked variable's own flags cannot establish server replication.
+		return (fields.flags & requiredFlags) == requiredFlags && !(flags & (kCvarProtected | kCvarNeverAsString))
+			&& CvarReadNativeValue(fields, out, capacity);
+	}
+};
+} // namespace
+
+MatchMode ReadMatchMode() {
+	static thread_local RuleVariable mode;
+	MatchMode result;
+	if (!mode.Read("mp_gamemode", result.name, sizeof(result.name), 0, 0)) return result;
+	// A current mode is a token used as a mission section name. A mutation
+	// must not inherit the registered default ("coop") or its gameplay gates.
+	for (char* c = result.name; *c; ++c) {
+		if (*c >= 'A' && *c <= 'Z') *c += 'a' - 'A';
+		else if (!(*c >= 'a' && *c <= 'z') && !(*c >= '0' && *c <= '9') && *c != '_' && *c != '-')
+			return {};
+	}
+	return result;
+}
+
+MatchDifficulty ReadMatchDifficulty() {
+	static RuleVariable difficulty;
+	char value[16];
+	if (difficulty.Read("z_difficulty", value, sizeof(value), kFCvarReplicated, 5000)) {
+		if (!_stricmp(value, "easy")) return MatchDifficulty::Easy;
+		if (!_stricmp(value, "normal")) return MatchDifficulty::Normal;
+		if (!_stricmp(value, "hard")) return MatchDifficulty::Hard;
+		if (!_stricmp(value, "impossible")) return MatchDifficulty::Expert;
+	}
+	return MatchDifficulty::Unavailable;
 }
 
 void* CvarParent(void* var) {

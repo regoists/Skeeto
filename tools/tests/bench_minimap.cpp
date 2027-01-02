@@ -1,3 +1,4 @@
+#include "bus/helpers/skeeto_match_rules.h"
 // Offline minimap benchmark: compiles the real navigation adapter, drives the
 // production Pump/Paint path against stubbed engine, entity, filesystem and
 // Surface interfaces, and reports cost plus a digest of everything drawn.
@@ -55,8 +56,7 @@ void* EntNetworkable(int){return nullptr;}
 void* EntFromHandle(int){return nullptr;}
 static int g_highest=0;
 int EntHighestIndex(){return g_highest;}
-void* CvarFind(const char*){return nullptr;}
-bool CvarReadNativeText(void*,char*,size_t){return false;}
+MatchMode ReadMatchMode() { return {}; }
 int EngLocal(){return 1;}
 bool EngInGame(){return true;}
 bool ListenCampaignFlowPercent(int*){return false;}

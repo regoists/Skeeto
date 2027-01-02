@@ -1,6 +1,6 @@
 // Production server-session policy with deterministic engine observations and sinks.
 #include "bus/engine/skeeto_server_rules.h"
-#include "bus/helpers/skeeto_cvar.h"
+#include "bus/helpers/skeeto_match_rules.h"
 #include "bus/skeeto_feature_gate.h"
 #include "bus/skeeto_paint_thread.h"
 #include "bus/skeeto_server_session.h"
@@ -20,7 +20,12 @@ static const char* mode;
 static std::string calls;
 
 void Log(const char*, ...) {}
-const char* ReadMpGamemode() { ++modeReads; return mode; }
+MatchMode ReadMatchMode() {
+    ++modeReads;
+    MatchMode sample;
+    if (mode) strcpy_s(sample.name, mode);
+    return sample;
+}
 int ReadClientSvPureMode() { ++observations; return policy; }
 void MenuForceClose() { assert(!SkeetoFeaturesOn()); calls += "close "; }
 void SktCvarSuspendLive() { calls += "suspend "; }

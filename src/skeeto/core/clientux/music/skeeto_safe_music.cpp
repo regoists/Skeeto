@@ -1,5 +1,5 @@
 #include "clientux/music/skeeto_safe_music.h"
-#include "bus/helpers/skeeto_cvar.h"
+#include "bus/helpers/skeeto_match_rules.h"
 #include "bus/skeeto_feature_gate.h"
 #include "bus/skeeto_paint_snapshot.h"
 #include "shared/skeeto_bounded_step.h"
@@ -147,8 +147,8 @@ void SafeMusicPaintPump(bool menu, const char* gameDirectory, const std::atomic_
 	const DWORD now = GetTickCount();
 	if (feature && (!modeAt || (LONG)(now - modeAt) >= 0)) {
 		modeAt = now + 1000;
-		const char* mode = ReadMpGamemode();
-		scavenge = !mode || strstr(mode, "scavenge") != nullptr;
+		const auto mode = ReadMatchMode();
+		scavenge = !mode.name[0] || strstr(mode.name, "scavenge") != nullptr;
 	}
 	const bool hookWanted = feature && !scavenge && connected.load(std::memory_order_acquire);
 	const bool wasWanted = g_safeMusicHookWanted.exchange(hookWanted, std::memory_order_acq_rel);

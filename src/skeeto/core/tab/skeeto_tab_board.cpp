@@ -24,7 +24,7 @@
 #include "bus/helpers/skeeto_player_info.h"
 #include "bus/helpers/skeeto_entity.h"
 #include "bus/helpers/skeeto_interfaces.h"
-#include "bus/helpers/skeeto_cvar.h"
+#include "bus/helpers/skeeto_match_rules.h"
 #include "bus/helpers/skeeto_event_fields.h"
 #include "bus/skeeto_feature_gate.h"
 #include "shared/skeeto_runtime.h"
@@ -525,48 +525,32 @@ static const wchar_t* TabCapLabel(int cap) {
 }
 
 static const wchar_t* TabModeLabel() {
-	const char* m = ReadMpGamemode();
-	if (!m || !m[0]) return nullptr;
-	if (!_stricmp(m, "coop")) return UiText(UiId::TabBoardModeCoop, L"战役");
-	if (!_stricmp(m, "realism")) return UiText(UiId::TabBoardModeRealism, L"写实");
-	if (!_stricmp(m, "versus")) return UiText(UiId::TabBoardModeVersus, L"对抗");
-	if (!_stricmp(m, "survival")) return UiText(UiId::TabBoardModeSurvival, L"生存");
-	if (!_stricmp(m, "scavenge")) return UiText(UiId::TabBoardModeScavenge, L"清道夫");
+	const auto mode = ReadMatchMode();
+	const char* m = mode.name;
+	if (!m[0]) return nullptr;
+	if (mode.Is("coop")) return UiText(UiId::TabBoardModeCoop, L"战役");
+	if (mode.Is("realism")) return UiText(UiId::TabBoardModeRealism, L"写实");
+	if (mode.Is("versus")) return UiText(UiId::TabBoardModeVersus, L"对抗");
+	if (mode.Is("survival")) return UiText(UiId::TabBoardModeSurvival, L"生存");
+	if (mode.Is("scavenge")) return UiText(UiId::TabBoardModeScavenge, L"清道夫");
 	if (!_strnicmp(m, "mutation", 8)) return UiText(UiId::TabBoardModeMutation, L"突变");
-	static wchar_t s_raw[32];
-	MultiByteToWideChar(CP_ACP, 0, m, -1, s_raw, 32);
-	s_raw[31] = 0;
+	static wchar_t s_raw[sizeof(mode.name)];
+	MultiByteToWideChar(CP_ACP, 0, m, -1, s_raw, _countof(s_raw));
+	s_raw[_countof(s_raw) - 1] = 0;
 	return s_raw;
 }
 
 static constexpr int kTbWBadge = 30, kTbWSec = 58;
 static constexpr int kTbColH = 28, kTbGroupH = 36, kTbSpecH = 26, kTbMoreH = 20;
 
-// z_difficulty only when the client really has it: registered here and
-// FCVAR_REPLICATED (server value mirrored). Otherwise nothing is shown.
 static const wchar_t* TabDifficultyLabel() {
-	static void* s_var = nullptr;
-	static DWORD s_findAt = 0;
-	const DWORD now = GetTickCount();
-	if (!s_var && (!s_findAt || now - s_findAt > 5000u)) {
-		s_findAt = now;
-		s_var = FindCvarVar("z_difficulty");
+	switch (ReadMatchDifficulty()) {
+	case MatchDifficulty::Easy: return UiText(UiId::TabBoardDiffEasy, L"简单");
+	case MatchDifficulty::Normal: return UiText(UiId::TabBoardDiffNormal, L"普通");
+	case MatchDifficulty::Hard: return UiText(UiId::TabBoardDiffHard, L"高级");
+	case MatchDifficulty::Expert: return UiText(UiId::TabBoardDiffExpert, L"专家");
+	default: return nullptr;
 	}
-	if (!s_var || (CvarFlagsOf(s_var) & 0x2000) == 0) return nullptr; // FCVAR_REPLICATED
-	void* parent = CvarParent(s_var);
-	if (!parent) parent = s_var;
-	static const int kStrOff[] = { 0x24, 0x20, 0x28 };
-	for (int j = 0; j < 3; ++j) {
-		const uint8_t* slot = (const uint8_t*)parent + kStrOff[j];
-		if (!PtrCommitted(slot)) continue;
-		const char* s = *(const char* const*)slot;
-		if (!s || !PtrCommitted(s)) continue;
-		if (!_stricmp(s, "easy")) return UiText(UiId::TabBoardDiffEasy, L"简单");
-		if (!_stricmp(s, "normal")) return UiText(UiId::TabBoardDiffNormal, L"普通");
-		if (!_stricmp(s, "hard")) return UiText(UiId::TabBoardDiffHard, L"高级");
-		if (!_stricmp(s, "impossible")) return UiText(UiId::TabBoardDiffExpert, L"专家");
-	}
-	return nullptr;
 }
 
 void TabBoardDraw(bool preview, bool quiet) {

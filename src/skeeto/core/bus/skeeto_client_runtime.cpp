@@ -17,13 +17,13 @@
 #include "bus/engine/skeeto_key_event.h"
 #include "bus/engine/skeeto_netvars.h"
 #include "bus/helpers/skeeto_cvar.h"
+#include "bus/helpers/skeeto_match_rules.h"
 #include "bus/helpers/skeeto_engine_client.h"
 #include "bus/helpers/skeeto_engine_sound.h"
 #include "bus/helpers/skeeto_engine_trace.h"
 #include "bus/helpers/skeeto_entity.h"
 #include "bus/helpers/skeeto_hud_mat_cache.h"
 #include "bus/helpers/skeeto_interfaces.h"
-#include "bus/helpers/skeeto_memread.h"
 #include "bus/helpers/skeeto_owned_cvar.h"
 #include "bus/helpers/skeeto_particle_api.h"
 #include "bus/helpers/skeeto_player_info.h"
@@ -352,70 +352,6 @@ static bool HudAnyCustomPaintWanted() {
 	return false;
 }
 
-static bool IsKnownMpGamemodeCstr(const char* s) {
-	if (!s) return false;
-	static const char* kModes[] = {
-		"coop", "realism", "versus", "survival", "scavenge", "holdout", nullptr
-	};
-	for (int i = 0; kModes[i]; ++i) {
-		if (_stricmp(s, kModes[i]) == 0) return true;
-	}
-	return false;
-}
-
-static bool IsReadableLowerName(const char* s, int maxLen) {
-	char buf[32];
-	if (!s || maxLen <= 0 || maxLen >= (int)sizeof(buf)) return false;
-	// One guarded copy; a string that is not terminated within the buffer is rejected.
-	if (!skmem::CopyCStr(buf, sizeof(buf), s)) return false;
-	int len = 0;
-	for (int i = 0; i < maxLen; ++i) {
-		const char c = buf[i];
-		if (!c) break;
-		if (!((c >= 'a' && c <= 'z') || c == '_')) return false;
-		++len;
-	}
-	return len >= 3 && len <= 16;
-}
-
-static const char* ConVarReadKnownGamemode(void* var) {
-	if (!var) return nullptr;
-	static const int kParentOff[] = { 0x1C, 0x18 };
-	static const int kStrOff[] = { 0x24, 0x20, 0x28 };
-	for (int i = 0; i < 2; ++i) {
-		void* parent = *(void**)((uint8_t*)var + kParentOff[i]);
-		if (!parent) parent = var;
-		for (int j = 0; j < 3; ++j) {
-			const char* s = nullptr;
-			if (!skmem::Copy(&s, (uint8_t*)parent + kStrOff[j], sizeof(s))) continue;
-			if (!IsReadableLowerName(s, 24)) continue;
-			if (IsKnownMpGamemodeCstr(s)) return s;
-		}
-	}
-	return nullptr;
-}
-
-void* FindCvarVar(const char* name) {
-	if (!g_cvar || !name) return nullptr;
-	using FindVarFn = void*(__thiscall*)(void*, const char*);
-	static FindVarFn s_fn = nullptr;
-	if (!s_fn) {
-		s_fn = (FindVarFn)VGet(g_cvar, 12); // ICvar::FindVar; FindCommandBase is [10]
-		if (!s_fn || !IsExec((void*)s_fn)) return nullptr;
-	}
-	return s_fn(g_cvar, name);
-}
-
-const char* ReadMpGamemode() {
-	static void* s_var = nullptr;
-	if (!s_var) s_var = FindCvarVar("mp_gamemode");
-	if (!s_var) return nullptr;
-	return ConVarReadKnownGamemode(s_var);
-}
-
-// Use ClientCmd (idx 7) only for general cmds. ClientCmd_Unrestricted bypasses
-// FCVAR_CLIENTCMD_CAN_EXECUTE. L4D2 VEngineClient013 index is 107 (not 105).
-
 // Same trick as the working SourceMod hit-feedback plugin:
 // clear FCVAR_CHEAT on r_screenoverlay, and allow ClientCmd to run it.
 
@@ -742,7 +678,10 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	AlarmCarGlowPump(); // SkeetoScript armed alarm-car outlines; closed path is O(1).
 	ClientPerfPump(); // SkeetoScript client perf preset ConVars; throttled pin/restore.
 	ListenLocalNoFallSync();
-	MapHudMissionPump((g_optMapHud || (HudSuitesWanted() && HudSuiteMissionOn()) || TabBoardEnabled() || g_chapStatsSettings.enabled || EscUiWantsMapInfo()) && SkeetoFeaturesOn() && g_paintInGame.load(std::memory_order_relaxed) ? ReadMpGamemode() : nullptr);
+	const bool needMission = (g_optMapHud || (HudSuitesWanted() && HudSuiteMissionOn()) || TabBoardEnabled()
+		|| g_chapStatsSettings.enabled || EscUiWantsMapInfo()) && SkeetoFeaturesOn()
+		&& g_paintInGame.load(std::memory_order_relaxed);
+	MapHudMissionPump(needMission ? ReadMatchMode().name : nullptr);
 	FastLoadGamePump(); // Main/Paint-only configuration; closed path is O(1).
 	SiPresenceHudPumpReset();
 	ThrowNoticeHudPump();

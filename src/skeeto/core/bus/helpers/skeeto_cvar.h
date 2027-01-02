@@ -13,8 +13,6 @@ bool CvarReadPair(void* var, int* nOut, float* fOut);
 bool CvarWriteValue(const char* name, const char* value);
 bool UnlockConCommand(const char* name, int clearFlags, int setFlags);
 void UnlockOverlayCommand();
-const char* ReadMpGamemode();
-void* FindCvarVar(const char* name);
 void* CvarParent(void* var);
 int CvarFlagsOf(void* var);
 void CvarWriteFlags(void* var, int flags);

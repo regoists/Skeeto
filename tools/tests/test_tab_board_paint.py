@@ -13,8 +13,6 @@ def board_fixture(work):
              block(board, r"^static void TabBoardUniqueNames\(") +
              "\nstatic void TabBoardGather() {}\n" +
              board[board.index("static unsigned long g_tbFontTitle"):board.index("int TabAvatarBoardAccounts(")])
-    board = board.replace(block(board, r"^static const wchar_t\* TabDifficultyLabel\("),
-                          'static const wchar_t* TabDifficultyLabel() { return L"Expert"; }')
     return write_cpp(work / "board_fixture.inc", board)
 
 

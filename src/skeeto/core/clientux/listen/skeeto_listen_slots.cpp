@@ -119,7 +119,7 @@ bool __fastcall SpawnNewGame(void* server, unsigned char background, char* map, 
     if (server != g_server) return g_spawn(server, map, startSpot);
     g_directWorld = false;
     auto& capacity = Field<int>(server, kCapacity);
-    const bool wanted = g_optLocalExpandedSlots && SkeetoFeaturesOn() && !FindCvarVar("sv_setmax");
+    const bool wanted = g_optLocalExpandedSlots && SkeetoFeaturesOn() && !CvarFind("sv_setmax");
     const int selected = g_optLocalSlotCapacity;
     const int requested = PlanCapacity(wanted, background != 0, capacity, g_ownedCapacity, selected);
     const bool useExpandedCapacity = wanted && !background && requested == selected
