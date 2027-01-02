@@ -127,7 +127,7 @@ void MenuDiscoveryPump() {
 static void MenuDiscoveryJump(int index) {
 	const auto& target = kMenuDiscoveryEntries[index].target;
 	MenuNavigate(target.page, target.sub, -1, index);
-	if (target.page == kMenuPageSoundVolume) g_soundVolumeMenuSel = 0;
+	if (target.page == kMenuPageSoundVolume) SoundVolumeMenuResetSelection();
 	if (target.page == kMenuPageCareerArchive) CareerArchiveRefresh();
 	if (target.page == kMenuPageTextureCrosshair) TexXhairRefreshList();
 }

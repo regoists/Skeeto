@@ -76,11 +76,11 @@ setup_items = table_body(source("skeeto_ui_main_menu.h"), "kMainUiSetupItems")
 combat_items = table_body(source("skeeto_combat_visual_menu.h"), "kCombatVisualMenuItems")
 nav_items = table_body(source("skeeto_navigation_menu.h"), "kNavCategoryItems")
 world_items = table_body(source("skeeto_world_hud_menu.h"), "kWorldHudMenu")
-sound_items = table_body(source("skeeto_sound_volume_menu.h"), "kSoundVolumeMenuItems")
+sound_items = table_body(source("skeeto_sound_volume_menu.cpp"), "kSoundVolumeMenuItems")
 script_items = table_body(source("skeeto_skeeto_script_menu.h"), "kSkeetoScriptMenuItems")
 style_items = table_body(source("skeeto_menu_shell_pages.h"), "kMenuStyleItems")
 local_debug_items = table_body(source("skeeto_local_listen_menu.h"), "kLocalDebugMenuItems")
-sound_aux_items = table_body(source("skeeto_sound_volume_menu.h"), "kSoundVolumeAuxMenuItems")
+sound_aux_items = table_body(source("skeeto_sound_volume_menu.cpp"), "kSoundVolumeAuxMenuItems")
 career_sections = table_body(source("skeeto_career_archive_menu.h"), "kCareerArchiveSections")
 convenience_items = table_body(source("skeeto_client_convenience_menu.h"), "kClientConvenienceMenuItems")
 force_cvar_items = table_body(source("skeeto_client_convenience_menu.h"), "kForceCvarMenuItems")
@@ -208,10 +208,10 @@ for action in world_actions:
     assert f"WorldHudMenuAction::{action}" in world_key
 
 sound_indices = list(map(int, re.findall(r"\{\s*(\d+)\s*,\s*UiId::SoundVolume", sound_items)))
-assert sound_indices == list(range(17)), "sound volume rows must remain aligned with setting indices"
+assert sorted(sound_indices) == list(range(17)), "every classified channel needs exactly one mixer row"
 sound_paint = function_body(source("skeeto_sound_volume_menu.cpp"), "void SoundVolumeMenuPaint(")
-assert "SoundVolumeMenuItemAt(g_menuSub, row)" in sound_paint
-assert "SoundVolumeMenuItemAt(g_menuSub, digit - 1)" in source("skeeto_sound_volume_menu.cpp"), "sound volume paint and input must share row lookup"
+assert "SoundVolumeContentIndex(g_menuSub, row)" in sound_paint
+assert "SoundVolumeContentIndex(g_menuSub, digit - 1)" in _sound_key, "sound volume paint and input must share row lookup"
 assert_shared_menu_lookup('skeeto_safe_music_menu', 'SafeMusicTrackIndexAt(g_menuSub, row + 1)', 'SafeMusicTrackIndexAt(g_menuSub, digit)')
 
 # Formatting uses fixed printf arguments, so these descriptors must not drift
@@ -243,16 +243,8 @@ assert re.search(
     radar_key_body,
 ), "unused digits on the last radar page must keep their button feedback"
 
-# Derive visible selections and auxiliary adjustment steps from the same rows.
-sound_adjust_body = function_body(source("skeeto_sound_volume_menu.cpp"), "bool SoundVolumeMenuAdjust(int direction) {")
-assert "SoundVolumeSelectionVisible(g_menuSub, g_soundVolumeMenuSel)" in sound_adjust_body
-aux_adjust_body = function_body(source("skeeto_sound_volume_menu.cpp"), "static void MenuAdjustAudioMixerAux(")
-assert "SoundVolumeAuxItemForSelection(g_soundVolumeAuxSel)" in aux_adjust_body
-assert "g_soundVolumeAuxSel == 3" not in aux_adjust_body
-assert "g_soundVolumeAuxSel == 2" not in aux_adjust_body
-assert "SoundVolumeAuxSelectedStep(g_soundVolumeAuxSel)" in source("skeeto_sound_volume_menu.cpp")
-assert "MenuAdjustLabel(buf, _countof(buf), item->settingIndex == g_soundVolumeMenuSel, ui.cAdjust)" in sound_paint
-assert re.search(r"aux->selectionIndex >= 0\s*\? MenuAdjustLabel\(buf, _countof\(buf\), aux->selectionIndex == g_soundVolumeAuxSel, ui\.cAdjust\)\s*:\s*ui\.cText", sound_paint)
+# The compiled mixer fixture covers exclusive selection, paging, per-source steps and reset.
+aux_adjust_body = function_body(source("skeeto_sound_volume_menu.cpp"), "void AdjustAuxiliary(")
 
 # An unhandled action must not reuse the previous row's text.
 # Scan real menu owners per file, including the numbered tables owned by
@@ -443,21 +435,11 @@ assert "RadarMainMenuItemAt(g_menuSub, digit - 1)" in source("skeeto_supply_rada
 assert ROUTES["kMenuPageSupplyRadarItems"].pages == "MenuPageCountForItems(RadarMenuItemCount(false))"
 assert ROUTES["kMenuPageSupplyRadarLayout"].pages == "MenuPageCountForItems(RadarMenuItemCount(true))"
 
-assert ROUTES["kMenuPageSoundVolume"].pages == "SoundVolumeMenuPageCount()" and "SoundVolumeContentIndex(" in source("skeeto_sound_volume_menu.h")
-assert all("kSoundVolumePages" not in text for text in (sound_paint, _sound_key))
-sound_aux_rows = re.findall(
-    r"\{\s*SoundVolumeAuxAction::(\w+)\s*,\s*(-?\d+)\s*,", sound_aux_items, re.MULTILINE
-)
+assert ROUTES["kMenuPageSoundVolume"].pages == "SoundVolumeMenuPageCount()"
+sound_aux_rows = re.findall(r"\{\s*SoundVolumeAuxAction::(\w+)\s*,", sound_aux_items)
 assert sound_aux_rows == [
-    ("OpenDspLock", "-1"),
-    ("AdjustHitFeedback", "0"),
-    ("AdjustBackground", "1"),
-    ("AdjustSafeMusic", "2"),
-    ("AdjustLastMusic", "3"),
-], "sound auxiliary order or selection indexes changed"
-assert "SoundVolumeAuxMenuItemAt(g_menuSub, row)" in sound_paint
-assert "SoundVolumeAuxMenuItemAt(g_menuSub, digit - 1)" in source("skeeto_sound_volume_menu.cpp")
-assert "SoundVolumeAuxSelectionVisible(g_menuSub, g_soundVolumeAuxSel)" in sound_adjust_body
+    "OpenDspLock", "AdjustHitFeedback", "AdjustBackground", "AdjustSafeMusic", "AdjustLastMusic",
+], "sound auxiliary order changed"
 
 assert ROUTES["kMenuPageCareerArchive"].pages == "CareerArchiveSectionCount()"
 assert re.findall(r"CareerArchiveSection::(\w+)", career_sections) == [

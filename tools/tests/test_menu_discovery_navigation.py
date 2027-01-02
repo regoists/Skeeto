@@ -29,7 +29,8 @@ PRELUDE = r'''
 #include "menu/shell/skeeto_menu_discovery.h"
 #include "menu/shell/skeeto_menu_discovery_descriptions.h"
 #include "menu/shell/skeeto_menu_catalog.generated.inc"
-int g_menuPage=0,g_menuSub=0,g_navMenuSel=0,g_radarMenuSel=0,g_vmSelected=0,g_soundVolumeMenuSel=0,g_soundVolumeAuxSel=-1;
+int g_menuPage=0,g_menuSub=0,g_navMenuSel=0,g_radarMenuSel=0,g_vmSelected=0,mixerEntries=0;
+void SoundVolumeMenuResetSelection(){++mixerEntries;}
 bool g_menuVisible=true,g_menuParked=false;
 int g_menuChoiceDigit=0;
 int MenuChoiceDigit(){return g_menuChoiceDigit;}
@@ -138,6 +139,11 @@ int main(){
  Select(mirror);assert(g_menuPage==kMenuPageViewModel&&g_menuSub==0);
  assert(actions==0&&wcsstr(MenuDiscoveryHeading(L"title"),L"[2]"));
  MenuProcessKey(0);assert(g_menuPage==kMenuPageSearch&&!wcscmp(g_menuSearch.query,L"viewmodel 镜像"));
+ // Search starts a fresh mixer selection even when the result opens its final page.
+ assert(mixerEntries==0);
+ Select(Find(L"命中反馈音量",kMenuPageSoundVolume));
+ assert(g_menuPage==kMenuPageSoundVolume&&g_menuSub==2&&mixerEntries==1);
+ MenuProcessKey(0);assert(g_menuPage==kMenuPageSearch);
  // Opening a category from search must populate it without changing the active texture.
  MenuSearchIndex crosshairSearch(kMenuDiscoveryEntries);
  for(const auto* query:{L"BO6",L"BO7"}){

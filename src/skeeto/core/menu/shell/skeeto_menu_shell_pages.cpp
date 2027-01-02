@@ -22,7 +22,7 @@
 
 #include "menu/shell/skeeto_menu_input_runtime.h"
 #include "menu/shell/skeeto_menu_discovery_runtime.h"
-#include "settings/skeeto_clientux_settings.h"
+#include "menu/pages/skeeto_sound_volume_menu.h"
 
 void MenuShellRootAdjust(int dir) {
 	// Reuse the normal navigation stack, including any search result under Home.
@@ -55,8 +55,7 @@ bool MenuShellRootKey(int digit) {
 		break;
 	case MenuRootAction::OpenSoundMixer:
 		MenuNavigate(item->targetPage);
-		g_soundVolumeMenuSel = 0;
-		g_soundVolumeAuxSel = -1;
+		SoundVolumeMenuResetSelection();
 		break;
 	case MenuRootAction::OpenCareerArchive:
 		MenuNavigate(item->targetPage);
