@@ -114,6 +114,11 @@ static HWND WINAPI FakeForegroundWindow() { return kGameWindow; }
 static HWND WINAPI FakeFindWindowA(LPCSTR name, LPCSTR) {
 	return name && !strcmp(name, "Valve001") ? kGameWindow : nullptr;
 }
+static DWORD WINAPI FakeWindowThread(HWND w, DWORD* pid) {
+	if (w != kGameWindow) return 0;
+	if (pid) *pid = GetCurrentProcessId();
+	return GetCurrentThreadId();
+}
 static BOOL WINAPI FakeIsWindow(HWND w) { return w == kGameWindow; }
 
 static void Replace(const char* name, void* with) {
@@ -956,6 +961,7 @@ int main(int argc, char** argv) {
 	Replace("GetForegroundWindow", FakeForegroundWindow);
 	Replace("IsWindow", FakeIsWindow);
 	Replace("FindWindowA", FakeFindWindowA);
+	Replace("GetWindowThreadProcessId", FakeWindowThread);
 	ResolveGameWindow(GameWindowLookup::Refresh);
 	setvbuf(stdout, nullptr, _IONBF, 0);
 	g_self = GetModuleHandleW(nullptr);  // the fixture directory is the game root

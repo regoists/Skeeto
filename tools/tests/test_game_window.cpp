@@ -7,8 +7,9 @@
 #include <thread>
 
 static HWND const a = HWND(1), b = HWND(2), child = HWND(3), dialog = HWND(4);
-static HWND candidate, invalid, foreground, focus, capture;
-static int searches, validations, queries, guiQueries;
+static HWND candidate, invalid, foreign, alternate, foreground, focus, capture;
+static int searches, validations, scans, enumerations, guiQueries;
+static bool crowded;
 static bool guiReady = true, haveThread = true;
 static DWORD wall = 100, g_focusLeftAt;
 static std::atomic_bool g_paintInGame{true};
@@ -19,8 +20,29 @@ static HWND FindValve(const char* name, const char* title) {
     ++searches;
     return candidate;
 }
-static BOOL Valid(HWND w) { ++validations; return w && w != invalid; }
-static DWORD Thread(HWND w, DWORD*) { assert(w == a); ++queries; return haveThread ? 10 : 0; }
+static DWORD Thread(HWND w, DWORD* pid) {
+    assert(w && pid);
+    ++validations;
+    *pid = w == foreign ? 2 : 1;
+    return haveThread && w != invalid ? 10 : 0;
+}
+static HWND NextValve(HWND parent, HWND after, const char* name, const char* title) {
+    assert(!parent && after && !strcmp(name, "Valve001") && !title);
+    ++scans;
+    return crowded ? foreign : alternate;
+}
+static BOOL Scan(WNDENUMPROC callback, LPARAM result) {
+    ++enumerations;
+    if (!alternate) return FALSE;
+    // A foreign Valve001, a local dialog and a local game window, in Z order.
+    if (!callback(foreign, result) || !callback(dialog, result)) return FALSE;
+    return callback(alternate, result);
+}
+static int ClassOf(HWND w, char* name, int size) {
+    assert(w != foreign);
+    strcpy_s(name, size, w == dialog ? "#32770" : "Valve001");
+    return int(strlen(name));
+}
 static BOOL Gui(DWORD tid, GUITHREADINFO* info) {
     assert(tid == 10 && info->cbSize == sizeof(*info));
     ++guiQueries;
@@ -35,7 +57,10 @@ static void Log(const char* message, ...) {
 }
 
 #define FindWindowA FindValve
-#define IsWindow Valid
+#define FindWindowExA NextValve
+#define GetCurrentProcessId() 1u
+#define EnumWindows Scan
+#define GetClassNameA ClassOf
 #define GetForegroundWindow() foreground
 #define GetWindowThreadProcessId Thread
 #define GetGUIThreadInfo Gui
@@ -96,7 +121,7 @@ static void FocusChanges() {
     InputFocusTick();
     ++wall;
     InputFocusTick(); // No second sample inside the 100 ms throttle.
-    assert(queries == 1 && guiQueries == 1 && !left && !restored);
+    assert(guiQueries == 1 && !left && !restored);
     Budget(0, 1);
     focus = dialog;
     wall += 100;
@@ -113,14 +138,19 @@ static void FocusChanges() {
     assert(sample.available && sample.focus == dialog && sample.capture == dialog && sample.flags == 99);
     haveThread = false;
     assert(!InputFocusSample(a).available && !InputFocusSample(nullptr).available);
-    assert(queries == 6 && guiQueries == 5);
-    Budget(0, 2);
+    assert(guiQueries == 5);
+    haveThread = true;
+    Budget(0, 5);
 }
 
 int main() {
     HWND game;
     assert(PollGameWindow(game) && !game && !Cached());
     Budget(1, 0);
+    candidate = foreign = b;
+    assert(PollGameWindow(game) && !game && !Cached()); // A different game cannot arm shutdown.
+    Budget(1, 1);
+    foreign = nullptr;
     candidate = invalid = a;
     assert(PollGameWindow(game) && !game); // Failed discovery does not arm shutdown.
     Budget(1, 1);
@@ -193,5 +223,36 @@ int main() {
     int noX = 5, noY = 7;
     assert(!GameWindowCursor(1920, 1080, noX, noY) && noX == 5 && noY == 7);
     Budget(3, 4);
+    scans = 0;
+    invalid = nullptr;
+    candidate = foreign = a;
+    alternate = b;
+    assert(!ResolveGameWindow() && !ResolveGameWindow(GameWindowLookup::Refresh) && !scans);
+    Budget(2, 2);
+    assert(ResolveGameWindow(GameWindowLookup::Probe) == b && !Cached() && scans == 1);
+    assert(PollGameWindow(game) && game == b && Cached() == b && scans == 2);
+    Budget(2, 4);
+    assert(!enumerations);
+    // Neither Paint nor a forced GDI refresh enumerates other windows.
+    assert(ResolveGameWindow() == b && ResolveGameWindow(GameWindowLookup::Refresh) == b);
+    assert(PollGameWindow(game) && game == b && scans == 2);
+    Budget(1, 4);
+
+    candidate = foreign = b; // The cached HWND has been recycled by a foreign process.
+    alternate = nullptr;
+    posted = nullptr;
+    XhairForwardToGame(WM_CLOSE, 0, 0);
+    assert(!posted && !InputFocusSample(b).local && guiQueries == 5);
+    assert(!PollGameWindow(game) && !game && scans == 3);
+    assert(!ResolveGameWindow() && !Cached());
+    Budget(2, 6);
+
+    // Endless changes ahead of the local window must neither loop nor
+    // make the worker infer shutdown from a fixed number of foreign games.
+    alternate = a;
+    crowded = true;
+    scans = 0;
+    assert(PollGameWindow(game) && game == a && Cached() == a);
+    assert(scans && scans <= 8 && enumerations == 1);
     puts("PASS game window discovery, shutdown, focus, GDI, per-frame HWND and overlay handoff");
 }

@@ -2,6 +2,7 @@
 #include "macro/storage.h"
 #include "macro/document.h"
 #include "shared/skeeto_bootstrap_common.h"
+#include "bus/skeeto_game_window.h"
 #include <ShlObj.h>
 #include <atomic>
 
@@ -14,7 +15,6 @@ struct Task {
     bool busy = false; // game thread owns this and the visible library
     Library snapshot;
     Macro item;
-    HWND owner = nullptr;
     void Post(Job j) {
         busy = true;
         request.store(j, std::memory_order_release);
@@ -56,24 +56,26 @@ bool WriteFileLibrary() {
 bool Copy() {
     std::string json = EncodeItem(task.item);
     int n = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, json.c_str(), -1, nullptr, 0);
-    if (!n || !task.owner) return false;
+    if (!n) return false;
     HGLOBAL block = GlobalAlloc(GMEM_MOVEABLE, n * sizeof(wchar_t));
     if (!block) return false;
     auto p = (wchar_t*)GlobalLock(block);
     if (p) {
         MultiByteToWideChar(CP_UTF8, 0, json.c_str(), -1, p, n);
         GlobalUnlock(block);
-    }
-    if (p && OpenClipboard(task.owner)) {
-        if (EmptyClipboard() && SetClipboardData(CF_UNICODETEXT, block)) block = nullptr;
-        CloseClipboard();
+        const HWND owner = ResolveGameWindow(GameWindowLookup::Verified);
+        if (owner && OpenClipboard(owner)) {
+            if (EmptyClipboard() && SetClipboardData(CF_UNICODETEXT, block)) block = nullptr;
+            CloseClipboard();
+        }
     }
     if (block) GlobalFree(block);
     return !block;
 }
 
 bool Paste() {
-    if (!OpenClipboard(task.owner)) return false;
+    const HWND owner = ResolveGameWindow(GameWindowLookup::Verified);
+    if (!owner || !OpenClipboard(owner)) return false;
     HANDLE block = GetClipboardData(CF_UNICODETEXT);
     std::string json;
     if (block) {
@@ -107,10 +109,9 @@ bool Save(const Library& lib) {
     task.Post(Job::Save);
     return true;
 }
-bool Share(const Macro* m, void* owner) {
+bool Share(const Macro* m) {
     if (task.busy) return false;
     if (m) task.item = *m;
-    task.owner = (HWND)owner;
     task.Post(m ? Job::Copy : Job::Paste);
     return true;
 }

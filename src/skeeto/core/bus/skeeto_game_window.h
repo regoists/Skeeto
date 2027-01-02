@@ -5,10 +5,11 @@
 // foreground check, coordinates and actions. Never retain it across callbacks.
 enum class GameWindowLookup {
 	Published, // No Win32 calls, including when the window is missing.
+	Verified,  // Local cached owner only. No discovery for messages or clipboard.
 	IfMissing, // Bootstrap only. Keep a non-null handle until a validating poll.
 	Validate,  // Rediscover on loss.
 	Refresh,   // GDI crosshair and menu scaling follow the current Valve001.
-	Probe,     // Like Validate, but a UI reload must not publish its fallback.
+	Probe,     // Cold, non-publishing search for dialogs and window-mode detection.
 };
 
 HWND ResolveGameWindow(GameWindowLookup lookup = GameWindowLookup::Validate);
@@ -22,6 +23,7 @@ struct GameInputFocus {
 	HWND focus{};
 	HWND capture{};
 	DWORD flags{};
+	bool local{};
 	bool available{};
 };
 

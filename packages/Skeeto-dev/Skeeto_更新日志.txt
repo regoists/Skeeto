@@ -27,6 +27,7 @@ Skeeto 公开交流群：1134573906
 - 修复击杀统计开启持久模式后立即清空或获得击杀时，旧存档覆盖新计数的问题。关闭后随即断线或切换模式也会保留关闭时的统计。 (@regoists)
 - 修复切换自定义主页、战报记录或章节统计后，部分章节战报漏记或同一章重复记录的问题。 (@regoists)
 - 修复切换服务器或取消编辑后仍会误开主页编辑器，以及从背景模式返回时主页仍被遮挡的问题。 (@regoists)
+- 修复多开游戏时准星、按键转发、对话框或剪贴板操作可能关联到另一个游戏窗口的问题。 (@regoists)
 	Skeeto Core:
 Fixed:
 - Wait for a missing Workshop package to appear instead of repeating update setup every 30 seconds. (@WALZX123)
@@ -34,6 +35,7 @@ Fixed:
 - Fixed saved kills overwriting a reset or new kills just after persistence was enabled. Disconnecting or switching modes immediately after disabling the HUD now preserves the closing totals. (@regoists)
 - Fixed missing or duplicate chapter reports after toggling the custom home screen, battle archive or chapter statistics. (@regoists)
 - Fixed the home screen editor opening after switching servers or cancelling an edit, and the background obscuring the home screen after returning from background mode. (@regoists)
+- Fixed the crosshair, forwarded input, dialogs and clipboard operations targeting another game window when multiple instances are running. (@regoists)
 
 ## 2.3.8（2027-01-02） ——> 本次更新由 @regoists (regoists)、@NullExir (NullExir)、@西红柿炒蕃茄吖 (whistle003)、@Miku哒呦_ (WALZX123) 和 @Rain_wen (wen285) 共同开发。Developed by @regoists (regoists), @NullExir (NullExir), @西红柿炒蕃茄吖 (whistle003), @Miku哒呦_ (WALZX123) and @Rain_wen (wen285).
 	Skeeto核心：
