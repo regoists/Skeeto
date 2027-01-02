@@ -26,4 +26,3 @@ bool HitModeSiAllowed();
 bool HitModeCiAllowed();
 
 extern CRITICAL_SECTION g_fxHpCs;
-const char* NormSoundSample(const char* relativePath);

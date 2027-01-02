@@ -22,7 +22,7 @@ void HitFeedbackMenuPaint(Line line, Rule rule, Footer footer, PageNav pageNav,
 			return;
 		}
 		const wchar_t* fallback = selected && selected[0]
-			? (g_optFeedbackWorkshopRecovery && !HitFeedbackMenuCatalogRecoveryDone()
+			? (FeedbackCatalogAwaitingWorkshop()
 				? UiText(UiId::FeedbackStyleWaiting, L"等待素材加载") : UiText(UiId::FeedbackStyleMissing, L"未找到素材"))
 			: UiText(UiId::StyleOff, L"关");
 		wcsncpy_s(name, fallback, _TRUNCATE);

@@ -112,7 +112,7 @@ static void Log(const char*,...){}
     files = locate("skeeto_game_files.cpp").read_text(encoding="utf-8-sig")
     scan = (files[files.index("struct DlcGameGlobScan {"):files.index("struct DlcCacheExtract {")]
             + style[style.index("struct DlcCatalogRecovery {"):])
-    state = preload[preload.index("bool g_feedbackCatalogRecoveryDone"):]
+    state = preload[preload.index("static bool g_feedbackCatalogRecoveryDone"):]
     # Keep the scheduler isolated from unrelated hooks declared after it.
     assert "void FeedbackCatalogPump()" in state
     setting = re.search(r"bool g_optFeedbackWorkshopRecovery = .*?;", settings).group()
@@ -133,6 +133,7 @@ int main(int argc,char** argv){
  DlcGamePathSettled();DlcGamePathSettled();DlcGamePathSettled();
  DlcSetSelected("ci","wanted");
  if(test==0){
+  assert(!FeedbackCatalogAwaitingWorkshop());
   g_paintConnected=false;g_paintInGame=false;files={Json("other")};
   for(int i=0;i<100000;++i)Frame();
   // Recovery disabled: no workshop polling, no GAME directory enumeration,
@@ -147,6 +148,7 @@ int main(int argc,char** argv){
   assert(!strcmp(DlcGetSelected("ci"),"wanted"));return 0;
  }
  g_optFeedbackWorkshopRecovery=true;
+ assert(FeedbackCatalogAwaitingWorkshop());
  if(test==1||test==2){
   if(test==2){files={Json("other")};DlcReloadCatalog("game",true);}
   for(int i=0;i<1000;++i)Frame(); // Workshop remains late beyond old 1.5-second window.
@@ -207,7 +209,7 @@ int main(int argc,char** argv){
   mountState=0;files={Json("other"),Json("wanted")};Frame();Frame(500);Frame();
   assert(g_feedbackCatalogRecoveryRunning && reads==1 && firsts==1);
   const int r=reads;g_mapEnterGameThreadResetPending=true;Frame(); // No loading Paint before this map boundary.
-  assert(suiteResets==1);
+  assert(suiteResets==1 && graphResets==1 && FeedbackCatalogAwaitingWorkshop());
   assert(!g_mapEnterGameThreadResetPending && closes==1 && reads==r && !g_feedbackCatalogRecoveryRunning);
   Frame();assert(firsts==1 && reads==r);Frame(500);assert(firsts==2 && reads==r);
   Finish();assert(DlcFindStyle("wanted") && closes==2 && precaches==1);return 0;
@@ -220,7 +222,11 @@ int main(int argc,char** argv){
   assert(graphResets == 1);
   // A map boundary keeps the finished catalog and pre-cache; the native poll
   // may re-sample once as the boundary is consumed.
-  assert(g_feedbackCatalogRecoveryDone && firsts==1 && precaches==1);return 0;
+  assert(!FeedbackCatalogAwaitingWorkshop() && firsts==1 && precaches==1);
+  features=false;Frame();
+  assert(FeedbackCatalogAwaitingWorkshop());
+  g_optFeedbackWorkshopRecovery=false;
+  assert(!FeedbackCatalogAwaitingWorkshop());return 0;
  }
  if(test==15){
   mountState=0;files={Json("wanted")};Frame();assert(!firsts);

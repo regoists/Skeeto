@@ -5,13 +5,12 @@
 #include "bus/helpers/skeeto_interfaces.h"
 #include "bus/skeeto_feature_gate.h"
 #include "shared/skeeto_runtime.h"
-#include "clientux/system/skeeto_catalog_precache_externs.h"
 #include "clientux/combat/skeeto_hit_feedback_externs.h"
 #include "menu/shell/skeeto_menu_shell_externs.h"
 #include "settings/skeeto_hit_feedback_settings.h"
 #include "clientux/combat/skeeto_style.h"
 #include "platform/skeeto_workshop.h"
-#include "platform/skeeto_background.h"
+#include "ui_main/skeeto_mainui_background.h"
 #include "bus/skeeto_paint_snapshot.h"
 #include "bus/helpers/skeeto_memread.h"
 #include <cstring>
@@ -171,10 +170,21 @@ int NativeAddonsLoadState() {
 	}
 }
 
-bool g_feedbackCatalogRecoveryDone = false;
-bool g_feedbackCatalogRecoveryRunning = false;
-DWORD g_feedbackCatalogReadAt = 0;
-int g_feedbackCatalogMountState = -1;
+static bool g_feedbackCatalogRecoveryDone = false;
+static bool g_feedbackCatalogRecoveryRunning = false;
+static DWORD g_feedbackCatalogReadAt = 0;
+static int g_feedbackCatalogMountState = -1;
+
+void FeedbackCatalogSuspendRecovery() {
+	if (g_feedbackCatalogRecoveryRunning) DlcCatalogRecoveryCancel();
+	g_feedbackCatalogRecoveryRunning = false;
+	g_feedbackCatalogReadAt = 0;
+	g_feedbackCatalogMountState = -1;
+}
+
+bool FeedbackCatalogAwaitingWorkshop() {
+	return g_optFeedbackWorkshopRecovery && !g_feedbackCatalogRecoveryDone;
+}
 
 void FeedbackCatalogPump() {
 	const bool menu = g_engine && !g_paintConnected.load(std::memory_order_relaxed)
@@ -184,11 +194,8 @@ void FeedbackCatalogPump() {
 		&& !g_mapEnterGameThreadResetPending.load(std::memory_order_acquire);
 
 	if (!SkeetoFeaturesOn()) {
-		if (g_feedbackCatalogRecoveryRunning) DlcCatalogRecoveryCancel();
-		g_feedbackCatalogRecoveryRunning = false;
+		FeedbackCatalogSuspendRecovery();
 		g_feedbackCatalogRecoveryDone = false;
-		g_feedbackCatalogReadAt = 0;
-		g_feedbackCatalogMountState = -1;
 		// Features off: menu may still list loose or already-mounted styles.
 		if (menu && (!DlcEngineGlobTried() || DlcGetCatalog()->count <= 0 || DlcStyleLimitPending())) {
 			if (DlcEnsureCatalog(g_gameL4d2Dir, true))
@@ -205,10 +212,7 @@ void FeedbackCatalogPump() {
 		|| g_mapEnterGameThreadResetPending.load(std::memory_order_acquire)
 		|| (!menu && !ingameReady)
 		|| (!menu && DlcStyleLimitPending())) {
-		if (g_feedbackCatalogRecoveryRunning) DlcCatalogRecoveryCancel();
-		g_feedbackCatalogRecoveryRunning = false;
-		g_feedbackCatalogReadAt = 0;
-		g_feedbackCatalogMountState = -1;
+		FeedbackCatalogSuspendRecovery();
 		return;
 	}
 

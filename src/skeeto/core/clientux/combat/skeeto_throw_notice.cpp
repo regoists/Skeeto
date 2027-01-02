@@ -34,7 +34,7 @@
 #include "clientux/combat/skeeto_style.h"
 #include "platform/skeeto_game_files.h"
 #include "clientux/system/skeeto_catalog_precache.h"
-#include "clientux/system/skeeto_catalog_precache_externs.h"
+#include "clientux/combat/skeeto_hit_feedback.h"
 #include "clientux/system/skeeto_throw_land.h"
 #include "clientux/system/skeeto_sound_volume_runtime.h"
 
