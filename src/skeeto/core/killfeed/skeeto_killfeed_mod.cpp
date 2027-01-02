@@ -9,10 +9,9 @@
 #include "killfeed/skeeto_killfeed_mod.h"
 #include "shared/skeeto_animation_clock.h"
 #include "hud/suites/skeeto_hud_suites.h"
-#include "killfeed/skeeto_killfeed_mod_externs.h"
+#include "killfeed/skeeto_killfeed_settings.h"
 #include "killfeed/skeeto_killfeed_cs2.h"
 #include "killfeed/skeeto_killfeed_types.h"
-#include "settings/skeeto_settings_registry.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "bus/skeeto_world_state.h"
 #include "bus/helpers/skeeto_engine_client.h"
@@ -112,7 +111,7 @@ static int g_kfNextCharge = 0;
 static int g_kfNextHunter = 0;
 static int g_kfNextJockey = 0;
 
-static bool KillFeedStyleCs2() { return g_optKillFeedStyle == 1; }
+static bool KillFeedStyleCs2() { return g_killFeedSettings.style == 1; }
 
 static void KillFeedClearCs2State() {
 	memset(g_kfStreaks, 0, sizeof(g_kfStreaks));
@@ -131,15 +130,19 @@ void KillFeedClear() {
 	KillFeedClearCs2State();
 }
 
-void KillFeedResetPos() {
-	g_killFeedAbs = false;
-	g_killFeedAlign = 2;
-	g_killFeedOffX = 0;
-	g_killFeedOffY = 0;
-}
-
-void KillFeedNudgeScreen(int dx, int dy) {
-	HudNudgeAbs(&g_killFeedAbs, &g_killFeedOffX, &g_killFeedOffY, g_killFeedAlign, dx, dy);
+static const wchar_t* KillFeedVicLabel(int kind, const wchar_t* player) {
+	const bool en = (UiHudLanguage(g_killFeedSettings.language) == 0);
+	switch (kind) {
+	case kKfVicHunter: return en ? L"HUNTER" : L"猎人";
+	case kKfVicSmoker: return en ? L"SMOKER" : L"舌头";
+	case kKfVicBoomer: return en ? L"BOOMER" : L"胖子";
+	case kKfVicSpitter: return en ? L"SPITTER" : L"口水";
+	case kKfVicJockey: return en ? L"JOCKEY" : L"猴子";
+	case kKfVicCharger: return en ? L"CHARGER" : L"牛";
+	case kKfVicTank: return en ? L"TANK" : L"坦克";
+	case kKfVicWitch: return en ? L"WITCH" : L"女巫";
+	default: return player;
+	}
 }
 
 struct KillFeedCvarPin {
@@ -154,7 +157,7 @@ static KillFeedCvarPin g_kfCvarBots{};
 static bool g_kfCvarsPinned = false;
 
 static bool KillFeedHideVanillaWanted() {
-	return (g_optKillFeed || HudSuitesNeedKillFeed()) && !HudCustomHidden()
+	return (g_killFeedSettings.enabled || HudSuitesNeedKillFeed()) && !HudCustomHidden()
 		&& g_run.load(std::memory_order_relaxed) && SkeetoFeaturesOn();
 }
 
@@ -163,16 +166,13 @@ static void KillFeedPinCvar(KillFeedCvarPin* p, const char* name, float want) {
 	p->name = name;
 	if (!p->var) p->var = CvarFind(name);
 	if (!p->var) return;
+	float cur;
+	if (!CvarReadPair(p->var, nullptr, &cur)) return;
 	if (!p->have) {
-		float f = want;
-		if (CvarReadPair(p->var, nullptr, &f))
-			p->snap = f;
-		else
-			p->snap = want;
+		p->snap = cur;
 		p->have = true;
 	}
-	float cur = want;
-	if (!CvarReadPair(p->var, nullptr, &cur) || cur != want) {
+	if (cur != want) {
 		char buf[32]{};
 		snprintf(buf, sizeof(buf), "%g", (double)want);
 		CvarWriteValue(name, buf);
@@ -193,7 +193,7 @@ static void KillFeedUnpinCvar(KillFeedCvarPin* p) {
 }
 
 void KillFeedRecordTick() {
-	if (!g_optKillFeed && g_killFeedN && !HudSuitesNeedKillFeed()) KillFeedClear();
+	if (!g_killFeedSettings.enabled && g_killFeedN && !HudSuitesNeedKillFeed()) KillFeedClear();
 	const bool want = KillFeedHideVanillaWanted();
 	if (!want) {
 		if (g_kfCvarsPinned) {
@@ -398,7 +398,7 @@ static void KillFeedPush(KillFeedRow row) {
 	row.seq = ++g_killFeedSeq;
 	if (!row.seq) row.seq = ++g_killFeedSeq;
 	row.y = -36.f * (float)(g_killFeedN + 1);
-	if (g_optKillFeed) {
+	if (g_killFeedSettings.enabled) {
 		KillFeedApplyGoldPending(row);
 		KillFeedCreditStreak(row);
 	}
@@ -423,7 +423,7 @@ static bool KillFeedWitchRecent(int ent) {
 }
 
 void KillFeedOnPlayerDeath(void* ev) {
-	if (!ev || (!g_optKillFeed && !HudSuitesNeedKillFeed())) return;
+	if (!ev || (!g_killFeedSettings.enabled && !HudSuitesNeedKillFeed())) return;
 	const char* vn = EvStr(ev, "victimname");
 	if (vn && !_stricmp(vn, "Infected")) return;
 	const int dmg = EvInt(ev, "type", 0);
@@ -475,14 +475,14 @@ void KillFeedOnPlayerDeath(void* ev) {
 		|| (atkUid > 0 && atkUid == vicUid && vicUid > 0);
 	if (row.envOnly) row.pendingBotAttacker = false;
 	if (row.envOnly && vicKind >= kKfVicHunter && vicKind <= kKfVicTank) {
-		const wchar_t* director = UiHudLanguage(g_killFeedSiLang) == 0 ? L"Director" : L"导演";
+		const wchar_t* director = UiHudLanguage(g_killFeedSettings.language) == 0 ? L"Director" : L"导演";
 		wcsncpy_s(row.atk, _countof(row.atk), director, _TRUNCATE);
 		// Keep the Director attribution visible on the attacker side of the row.
 		row.envOnly = false;
 	}
 	if (row.envOnly) row.atk[0] = 0;
 	// CS2 gold rows: reuse verified Skeeto skeet / charge windows (not L4N's sampler).
-	if (g_optKillFeed && KillFeedStyleCs2() && KillFeedGoldWeapon(row) && KillFeedSurvivorKill(row)) {
+	if (g_killFeedSettings.enabled && KillFeedStyleCs2() && KillFeedGoldWeapon(row) && KillFeedSurvivorKill(row)) {
 		const int ve = EngPlayerForUserID(vicUid);
 		if (vicKind == kKfVicHunter || vicKind == kKfVicJockey) {
 			if (VictimWasAirborne(ve, vicKind == kKfVicJockey, row.localAtk)) {
@@ -505,7 +505,7 @@ void KillFeedOnPlayerDeath(void* ev) {
 }
 
 void KillFeedMarkChargeBreak(int victimUid, int attackerUid) {
-	if (!g_optKillFeed || !KillFeedStyleCs2() || victimUid <= 0 || attackerUid <= 0) return;
+	if (!g_killFeedSettings.enabled || !KillFeedStyleCs2() || victimUid <= 0 || attackerUid <= 0) return;
 	const DWORD now = SkeetoAnimationMs();
 	for (int i = 0; i < g_killFeedN; ++i) {
 		KillFeedRow& row = g_killFeed[i];
@@ -522,7 +522,7 @@ void KillFeedMarkChargeBreak(int victimUid, int attackerUid) {
 }
 
 void KillFeedMarkHunterHead(int victimUid, int attackerUid) {
-	if (!g_optKillFeed || !KillFeedStyleCs2() || victimUid <= 0 || attackerUid <= 0) return;
+	if (!g_killFeedSettings.enabled || !KillFeedStyleCs2() || victimUid <= 0 || attackerUid <= 0) return;
 	const DWORD now = SkeetoAnimationMs();
 	for (int i = 0; i < g_killFeedN; ++i) {
 		KillFeedRow& row = g_killFeed[i];
@@ -539,7 +539,7 @@ void KillFeedMarkHunterHead(int victimUid, int attackerUid) {
 }
 
 void KillFeedMarkJockeyHead(int victimUid, int attackerUid) {
-	if (!g_optKillFeed || !KillFeedStyleCs2() || victimUid <= 0 || attackerUid <= 0) return;
+	if (!g_killFeedSettings.enabled || !KillFeedStyleCs2() || victimUid <= 0 || attackerUid <= 0) return;
 	const DWORD now = SkeetoAnimationMs();
 	for (int i = 0; i < g_killFeedN; ++i) {
 		KillFeedRow& row = g_killFeed[i];
@@ -556,7 +556,7 @@ void KillFeedMarkJockeyHead(int victimUid, int attackerUid) {
 }
 
 void KillFeedOnGoldEvent(void* ev, const char* name) {
-	if (!ev || !name || !g_optKillFeed || !KillFeedStyleCs2()) return;
+	if (!ev || !name || !g_killFeedSettings.enabled || !KillFeedStyleCs2()) return;
 	if (!strcmp(name, "charger_killed")) {
 		if (!EvBool(ev, "charging", false) && !EvInt(ev, "charging", 0)) return;
 		KillFeedMarkChargeBreak(EvInt(ev, "userid", 0), EvInt(ev, "attacker", 0));
@@ -576,7 +576,7 @@ void KillFeedOnGoldEvent(void* ev, const char* name) {
 }
 
 void KillFeedOnWitchKilled(void* ev) {
-	if (!ev || (!g_optKillFeed && !HudSuitesNeedKillFeed())) return;
+	if (!ev || (!g_killFeedSettings.enabled && !HudSuitesNeedKillFeed())) return;
 	const int witch = EvInt(ev, "witchid", 0);
 	const int eid = witch > 0 ? witch : EvInt(ev, "entityid", 0);
 	if (KillFeedWitchRecent(eid)) return;
@@ -932,8 +932,6 @@ static const char* KillFeedPreviewWepKey(int wep) {
 	}
 }
 
-bool g_killFeedCs2ModIcons = false;
-
 static bool KillFeedDrawGameWeaponInBox(int x, int y, int w, int h, const KillFeedRow& r, int alpha,
 	bool allowTextFallback) {
 	const char* key = r.wepKey[0] ? r.wepKey : KillFeedPreviewWepKey(r.wep);
@@ -946,7 +944,7 @@ static bool KillFeedDrawGameWeaponInBox(int x, int y, int w, int h, const KillFe
 	TeamHudSetIconAlpha(alpha);
 	// Match classic's selected game/MOD direction; if classic uses silhouettes,
 	// use its default mirrored direction for CS2's game/MOD icons.
-	TeamHudSetIconMirror(g_killFeedIconStyle != 1);
+	TeamHudSetIconMirror(g_killFeedSettings.iconMode != 1);
 	const char* meleeStem = stem[0] ? stem : nullptr;
 	bool drawn = true;
 	if (allowTextFallback)
@@ -960,7 +958,7 @@ static bool KillFeedDrawGameWeaponInBox(int x, int y, int w, int h, const KillFe
 
 static void KillFeedDrawWep(int x, int cy, const KillFeedRow& r, int a, int sc) {
 	const int boxH = HudScalePx(26, sc);
-	if (g_killFeedIconStyle >= 1
+	if (g_killFeedSettings.iconMode >= 1
 		&& KillFeedDrawGameWeaponInBox(x, cy - boxH / 2, HudScalePx(52, sc), boxH, r, a, true))
 		return;
 	KillFeedDrawWepClear(x, cy, r.wep, a, sc);
@@ -1036,16 +1034,17 @@ bool KillFeedRecent(int index, DWORD now, KillFeedEntry& out) {
 
 void KillFeedPaint() {
 	bool preview = HudMenuPage(kMenuPageKillFeed);
-	if (!g_optKillFeed && !preview && g_killFeedN)
+	if (!g_killFeedSettings.enabled && !preview && g_killFeedN)
 		KillFeedClear();
-	if (!HudWantsDraw(g_optKillFeed, kMenuPageKillFeed)) return;
+	if (!HudWantsDraw(g_killFeedSettings.enabled, kMenuPageKillFeed)) return;
 	if (!g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()) return;
 	if (!g_engine || !EngInGame() || EngDrawingLoading() || !MenuEnsureSurf()) return;
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh) || sw < 160 || sh < 120) return;
 	for (int i = 0; i < g_killFeedN; ++i) KillFeedResolvePaintFields(g_killFeed[i]);
-	ClampKillFeed();
-	const int sc = HudClampScale(g_killFeedScale);
+	// A move can precede the first measured frame even when the list is empty.
+	ClampKillFeedPosition();
+	const int sc = g_killFeedSettings.scale;
 	KillFeedRow show[kKillFeedMax]{};
 	int n = 0;
 	const bool cs2 = KillFeedStyleCs2();
@@ -1074,7 +1073,7 @@ void KillFeedPaint() {
 		}
 		g_killFeedN = w;
 	}
-	if (preview || (n <= 0 && HudLayoutPeer(g_optKillFeed, kMenuPageKillFeed))) {
+	if (preview || (n <= 0 && HudLayoutPeer(g_killFeedSettings.enabled, kMenuPageKillFeed))) {
 		n = 0;
 		preview = true;
 		auto fake = [&](const wchar_t* a, const wchar_t* v, int wep, int vk, bool hs, bool local,
@@ -1136,7 +1135,7 @@ void KillFeedPaint() {
 	const int gap = HudScalePx(5, sc);
 	const int padL = HudScalePx(14, sc);
 	const int padR = HudScalePx(16, sc);
-	const int glyphW = HudScalePx(g_killFeedIconStyle >= 1 ? 52 : 40, sc);
+	const int glyphW = HudScalePx(g_killFeedSettings.iconMode >= 1 ? 52 : 40, sc);
 	const int hsW = HudScalePx(20, sc);
 	const int hsGap = HudScalePx(8, sc);
 	int maxW = HudScalePx(180, sc);
@@ -1147,14 +1146,8 @@ void KillFeedPaint() {
 		rowW[i] = KillFeedRowContentW(show[i], font, padL, padR, glyphW, hsW, hsGap, sc, portraitW, portraitTex[i]);
 		if (rowW[i] > maxW) maxW = rowW[i];
 	}
-	if (!g_killFeedAbs) {
-		g_killFeedOffX = sw - maxW - HudScalePx(28, sc);
-		g_killFeedOffY = HudScalePx(48, sc);
-		if (g_killFeedOffX < 0) g_killFeedOffX = 0;
-		g_killFeedAbs = true;
-	}
 	int ax = 0, ay = 0;
-	HudPlaceAbs(sw, sh, maxW, n * rowH + (n - 1) * gap, g_killFeedOffX, g_killFeedOffY, &ax, &ay);
+	KillFeedPlace(sw, sh, maxW, n * rowH + (n - 1) * gap, ax, ay);
 	const DWORD now = SkeetoAnimationMs();
 	for (int i = 0; i < n; ++i) {
 		const DWORD born = preview ? now : show[i].born;
@@ -1182,7 +1175,7 @@ void KillFeedPaint() {
 		}
 		const int y = ay + (int)show[i].y;
 		const int rw = rowW[i];
-		const int x = g_killFeedSide ? (ax - xSlide) : (ax + (maxW - rw) + xSlide);
+		const int x = g_killFeedSettings.side ? (ax - xSlide) : (ax + (maxW - rw) + xSlide);
 		int br = 255;
 		if (show[i].envOnly) br = 165;
 		else if (!show[i].localAtk) br = 210;
@@ -1230,59 +1223,3 @@ void KillFeedPaint() {
 		}
 	}
 }
-
-#include "settings/skeeto_settings_registry.h"
-void ClampKillFeed() {
-	if (g_killFeedAlign < 0) g_killFeedAlign = 0;
-	if (g_killFeedAlign > 5) g_killFeedAlign = 5;
-	ClampHudAbsCoord(g_killFeedAbs, &g_killFeedOffX, &g_killFeedOffY, -400, 600);
-	g_killFeedScale = HudClampScale(g_killFeedScale);
-	g_killFeedSiLang = UiNormalizeHudLanguage(g_killFeedSiLang);
-	g_killFeedSide = g_killFeedSide ? 1 : 0;
-	if (g_optKillFeedStyle < 0) g_optKillFeedStyle = 0;
-	if (g_optKillFeedStyle > 1) g_optKillFeedStyle = 1;
-	if (g_killFeedIconStyle < 0) g_killFeedIconStyle = 0;
-	if (g_killFeedIconStyle > 2) g_killFeedIconStyle = 2;
-}
-
-void KillFeedSettingsResetDefaults() {
-	g_optKillFeed = false;
-	g_optKillFeedStyle = 0;
-	KillFeedClear();
-	KillFeedResetPos();
-	g_killFeedScale = 100;
-	g_killFeedSiLang = 2;
-	g_killFeedSide = 0;
-	g_killFeedIconStyle = 2;
-	g_killFeedCs2ModIcons = false;
-}
-
-// Read-only legacy key: only applies while killfeed_icon_mode has not been seen.
-static void KillFeedLegacyLoad(const char* key, const char* value) {
-	int v = 0;
-	if (!_stricmp(key, "killfeed_icon_style") && sscanf(value, "%d", &v) == 1 && !g_killFeedIconModeLoaded)
-		g_killFeedIconStyle = (v <= 0) ? 0 : 2;
-}
-
-static const SkeetoSettingsField kKillFeedFields[] = {
-	SkeetoField("killfeed_hud", g_optKillFeed),
-	SkeetoField("killfeed_style", g_optKillFeedStyle),
-	SkeetoField("killfeed_hud_abs", g_killFeedAbs),
-	SkeetoField("killfeed_hud_align", g_killFeedAlign),
-	SkeetoField("killfeed_hud_offset_x", g_killFeedOffX),
-	SkeetoField("killfeed_hud_offset_y", g_killFeedOffY),
-	SkeetoField("killfeed_hud_scale", g_killFeedScale),
-	SkeetoField("killfeed_si_lang", g_killFeedSiLang).Normalize([](int v) -> int { return UiNormalizeHudLanguage(v); }),
-	SkeetoField("killfeed_hud_side", g_killFeedSide).Flag(),
-	SkeetoField("killfeed_icon_mode", g_killFeedIconStyle).Normalize([](int v) -> int { return (v <= 0) ? 0 : (v >= 2 ? 2 : 1); }).OnSet([] { g_killFeedIconModeLoaded = true; }),
-	SkeetoField("killfeed_cs2_mod_icons", g_killFeedCs2ModIcons),
-};
-
-static void KillFeedClaims(void* ctx, SkeetoSettingsVisitFn visit) { visit(ctx, "killfeed_icon_style"); }
-
-struct KillFeedSettingsReg {
-	KillFeedSettingsReg() {
-		SkeetoSettingsRegisterFields("killfeed", kKillFeedFields, &KillFeedLegacyLoad, &KillFeedSettingsResetDefaults, false, &KillFeedClaims);
-	}
-};
-static KillFeedSettingsReg g_killFeedSettingsReg;

@@ -22,7 +22,7 @@
 #include "shared/skeeto_runtime.h"
 #include "shared/skeeto_trace_types.h"
 #include "clientux/system/skeeto_script_extras_externs.h"
-#include "killfeed/skeeto_killfeed_mod.h"
+#include "killfeed/skeeto_killfeed_settings.h"
 #include <cmath>
 #include <cstring>
 
@@ -165,13 +165,13 @@ bool AttackAirborneTrackingWanted() {
 	// CS2 kill-feed gold Airshot rows reuse the same verified airborne stamps.
 	return g_optWorldMeleeSkeet || g_optWorldSkeet || (g_optElim || HudSuitePartEnabled(HudPartKills)) || g_optKillFx
 		|| ChapStatsSpecialTrackWanted()
-		|| (g_optKillFeed && g_optKillFeedStyle == 1);
+		|| (g_killFeedSettings.enabled && g_killFeedSettings.style == 1);
 }
 
 bool AttackChargerTrackingWanted() {
 	// CS2 kill-feed Charge Break rows reuse the charge-window tracker.
 	return g_optWorldLevel || g_optKillFx || ChapStatsSpecialTrackWanted()
-		|| (g_optKillFeed && g_optKillFeedStyle == 1);
+		|| (g_killFeedSettings.enabled && g_killFeedSettings.style == 1);
 }
 
 void AttackClearUnusedTrackers() {

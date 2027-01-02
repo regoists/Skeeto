@@ -18,7 +18,6 @@
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "bus/skeeto_world_state.h"
 #include "shared/skeeto_runtime.h"
-#include "killfeed/skeeto_killfeed_mod_externs.h"
 #include "menu/shell/skeeto_menu_pages.h"
 #include "tab/skeeto_tab_avatar.h"
 
