@@ -2,7 +2,6 @@
 // expansions (including the offline page enumerator) need no page headers.
 #if defined(SKEETO_MENU_IMPORT_PAGES)
 #include "menu/shell/skeeto_menu_shell_pages.h"
-#include "nativeui/skeeto_nativeui_game_menu.h"
 #include "ui_main/skeeto_ui_main_menu.h"
 #include "ui_esc/skeeto_ui_esc_menu.h"
 #include "menu/pages/skeeto_ammo_menu.h"
@@ -40,6 +39,7 @@
 #include "menu/pages/skeeto_map_hud_menu.h"
 #include "menu/pages/skeeto_mate_menu.h"
 #include "menu/pages/skeeto_memory_hud_menu.h"
+#include "menu/pages/skeeto_nativeui_menu.h"
 #include "menu/pages/skeeto_navigation_menu.h"
 #include "menu/pages/skeeto_netgraph_hud_menu.h"
 #include "menu/pages/skeeto_overlay_hud_menu.h"
@@ -122,8 +122,8 @@ SKEETO_MENU_ROUTE(kMenuPageFastLoad, (kFastLoadMenuItems), FastLoadMenuKey, Menu
 	FastLoadMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageFastLoadExperiments, (kFastLoadExperimentItems), FastLoadMenuKey, MenuIgnoreInput, FastLoadMenuPageCount(page), nullptr, false, false,
 	FastLoadMenuPaint(painter))
-SKEETO_MENU_ROUTE(kMenuPageGameUi, (kGameUiMenuItems), GameUiHubMenuKey, MenuIgnoreInput, MenuRowPages(kGameUiMenuItems), nullptr, false, false,
-	GameUiHubMenuPaint(line, rule, footerNav, cTitle, cText))
+SKEETO_MENU_ROUTE(kMenuPageGameUi, (kGameUiMenuItems), GameUiHubMenuKey, MenuIgnoreInput, GameUiHubMenuPageCount(), nullptr, false, false,
+	GameUiHubMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageMainMenuUi, (kMainUiSetupItems), MainUiSetupMenuKey, MainUiSetupMenuAdjust, MenuRowPages(kMainUiSetupItems), nullptr, false, false,
 	MainUiSetupMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageEscMenuUi, (kEscUiSetupItems), EscUiSetupMenuKey, EscUiSetupMenuAdjust, MenuRowPages(kEscUiSetupItems), nullptr, false, false,
@@ -406,12 +406,8 @@ SKEETO_MENU_ROUTE(kMenuPageSupplyRadarItems, (), SupplyRadarMenuKey, RadarMenuAd
 	SupplyRadarMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageSupplyRadarLayout, (), SupplyRadarMenuKey, RadarMenuAdjust, MenuPageCountForItems(RadarMenuItemCount(true)), nullptr, false, false,
 	SupplyRadarMenuPaint(painter))
-SKEETO_MENU_ROUTE(kMenuPageChatUi, (), NativeUiPagesMenuKey, NativeUiRouteAdjust, MenuPageCountForItems(NativeUiMenuCount(NativeUiMenuTarget(page))), nullptr, false, false,
-	NativeUiPagesMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, col, cAdjust))
-SKEETO_MENU_ROUTE(kMenuPageConsoleUi, (), NativeUiPagesMenuKey, NativeUiRouteAdjust, MenuPageCountForItems(NativeUiMenuCount(NativeUiMenuTarget(page))), nullptr, false, false,
-	NativeUiPagesMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, col, cAdjust))
-SKEETO_MENU_ROUTE(kMenuPageChatUiPosition, (kChatUiPositionMenuItems), NativeUiPagesMenuKey, MenuIgnoreInput, MenuRowPages(kChatUiPositionMenuItems), &MenuMoveChatPosition, false, false,
-	NativeUiPagesMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, col, cAdjust))
+SKEETO_MENU_ROUTE(kMenuPageChatUiPosition, (kChatUiPositionMenuItems), NativeUiPagesMenuKey, MenuIgnoreInput, ChatUiPositionMenuPageCount(), &NativeUiMenuNudge, false, false,
+	NativeUiPagesMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPagePluginPlatform, (), PluginHubMenuKey, MenuIgnoreInput, PluginMenuPageCount(page), nullptr, false, false,
 	PluginHubMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPagePluginPage, (), PluginHubMenuKey, PluginHubMenuAdjust, PluginMenuPageCount(page), nullptr, false, false,
@@ -470,6 +466,10 @@ SKEETO_MENU_ROUTE(kMenuPageSponsor, (), SponsorMenuKey, MenuIgnoreInput, 1, null
 	SponsorMenuPaint())
 SKEETO_MENU_ROUTE(kMenuPageMacros, (kMacroMenuItems), MacroMenuKey, MenuIgnoreInput, MacroMenuPageCount(), nullptr, false, false,
 	MacroMenuPaint(painter))
+SKEETO_MENU_ROUTE(kMenuPageChatUi, (kNativeUiMenuItems), NativeUiPagesMenuKey, NativeUiMenuAdjust, NativeUiMenuPageCount(page), nullptr, false, false,
+	NativeUiPagesMenuPaint(painter))
+SKEETO_MENU_ROUTE(kMenuPageConsoleUi, (kNativeUiMenuItems), NativeUiPagesMenuKey, NativeUiMenuAdjust, NativeUiMenuPageCount(page), nullptr, false, false,
+	NativeUiPagesMenuPaint(painter))
 #else
 #error Define SKEETO_MENU_IMPORT_PAGES or SKEETO_MENU_ROUTE before including this file.
 #endif

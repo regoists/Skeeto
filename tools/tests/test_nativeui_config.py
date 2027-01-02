@@ -6,7 +6,6 @@ import re
 import shutil
 import subprocess
 import tempfile
-import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 from skeeto_core_paths import CORE, locate
@@ -17,12 +16,15 @@ HEADER = locate("skeeto_nativeui_config.h")
 
 def main():
     assert HEADER.is_file(), "native UI configuration is missing"
-    menu = (HEADER.parent / "skeeto_nativeui_menu.h").read_text(encoding="utf-8")
-    rows = re.findall(r"sknativeui::(\w+),(\d+)\}", menu)
+    page = locate("skeeto_nativeui_menu.cpp")
+    menu = page.read_text(encoding="utf-8-sig")
+    rows = re.findall(r"sknativeui::(\w+),\s*(\d+)\}", menu)
     assert rows, "native UI menu registry missing"
+    order = []
     coverage = ""
     for target in (0, 1):
         visible = [(field, int(mask)) for field, mask in rows if int(mask) & (1 << target)]
+        order.append(", ".join(f"sknativeui::{field}" for field, _ in visible))
         assert visible[0][0] == "Enabled", "master toggle must be first"
         if target == 0:
             assert visible[1][0] == "SayTime", "chat duration must be visible on the first page"
@@ -42,12 +44,20 @@ def main():
         coverage += f"for(int f=0;f<Count;++f)assert(seen[f] == (Applies((Field)f,{target})?1:0));\n}}\n"
         coverage += f"assert({len(visible)} <= 27);\n"
     source = r'''
-#include "nativeui/skeeto_nativeui_game_menu.h"
+#include "menu/pages/skeeto_nativeui_menu.h"
+#include "menu/shell/skeeto_menu_page.h"
+#include "menu/shell/skeeto_menu_page_paint.h"
+#include "menu/shell/skeeto_menu_chrome.h"
+#include "menu/shell/skeeto_menu_navigate.h"
+#include "bus/helpers/skeeto_surf_helpers.h"
+#include "settings/skeeto_nativeui_settings.h"
 #include "nativeui/skeeto_nativeui_commands.h"
 #include "settings/skeeto_settings_registry.h"
 #include "test_support/settings_capture.h"
 #include <cassert>
 #include <initializer_list>
+#include <string>
+#include <vector>
 
 int g_menuPage=0,g_menuSub=2;
 void MenuNavigate(int page, int sub, int, int) { g_menuPage=page;g_menuSub=sub; }
@@ -65,22 +75,99 @@ static void Command(int target,std::initializer_list<const char*> args) {
     if(target) SkCmd_ConsoleUi(nullptr);
     else SkCmd_ChatUi(nullptr);
 }
-static int RowFor(int target,sknativeui::Field field) {
-    for(int i=0;i<NativeUiMenuCount(target);++i)
-        if(NativeUiMenuItemAt(target,i)->field==field)return i;
+// Use the table order parsed independently in Python. Exercise real route entry
+// points so a mismatch between numbered rows and actions fails the fixture.
+static int RowFor(int target, sknativeui::Field field) {
+    static const sknativeui::Field chat[]{CHAT_FIELDS};
+    static const sknativeui::Field console[]{CONSOLE_FIELDS};
+    const auto* rows = target ? console : chat;
+    int count = target ? (int)_countof(console) : (int)_countof(chat);
+    for (int i = 0; i < count; ++i)
+        if (rows[i] == field) return i;
     assert(false);
     return -1;
 }
-static int Step(int target,sknativeui::Field field,int delta,bool clicked) {
-    const int index=RowFor(target,field);
-    NativeUiMenuStep(target,index,delta,clicked);
-    return index%kMenuItemsPerPage+1;
+static int Step(int target, sknativeui::Field field, int delta, bool clicked) {
+    const int index = RowFor(target, field), digit = MenuRowDigit(index);
+    MenuNavigate(target ? kMenuPageConsoleUi : kMenuPageChatUi, index / kMenuItemsPerPage);
+    if (clicked) assert(NativeUiPagesMenuKey(digit));
+    else {
+        choice = digit;
+        NativeUiMenuAdjust(delta);
+    }
+    return digit;
 }
+
+static std::vector<std::wstring> lines;
+static int screenW = 1920, screenH = 1080;
+static unsigned colors = 0, outlines = 0;
+static sknativeui::Rect preview{};
+bool SurfGetScreenSize(int* w, int* h) { *w=screenW; *h=screenH; return screenW>0; }
+void SurfColor(int r, int g, int b, int a) {
+    assert(r==153 && g==204 && b==255 && a==220);
+    ++colors;
+}
+void SurfOutline(int x, int y, int x1, int y1) {
+    preview={x,y,x1-x,y1-y};
+    ++outlines;
+}
+void MenuPagePaint::Line(int, MenuRowStyle, const wchar_t* text, COLORREF) const { lines.emplace_back(text); }
+void MenuPagePaint::Rule() const {}
+void MenuPagePaint::Footer() { hasFooter=true; }
+void MenuPagePaint::PageNav(int pages) { footerPages=pages; }
+
+static void TestMenu() {
+    MenuChrome chrome{};
+    const auto before = saves;
+    for(bool english : {false,true}) {
+        g_uiEnglish=english;
+        MenuPagePaint ui{chrome,false};
+        lines.clear(); MenuNavigate(kMenuPageGameUi);
+        GameUiHubMenuPaint(ui);
+        assert(lines.size()==5 && ui.hasFooter && GameUiHubMenuPageCount()==1);
+        assert(GameUiHubMenuKey(3) && g_menuPage==kMenuPageChatUi);
+        for(int page : {kMenuPageChatUi, kMenuPageConsoleUi}) {
+            assert(NativeUiMenuPageCount(page)==3);
+            const int target = page==kMenuPageConsoleUi;
+            for (int sub=0; sub<3; ++sub) {
+                MenuNavigate(page,sub); lines.clear(); ui.hasFooter=false; ui.footerPages=0;
+                NativeUiPagesMenuPaint(ui);
+                int count = RowFor(target, sknativeui::Count)+1 - sub*kMenuItemsPerPage;
+                if(count>kMenuItemsPerPage)count=kMenuItemsPerPage;
+                assert(ui.hasFooter && ui.footerPages==3 && (int)lines.size()==count+4);
+                for(int i=1;i<=count;++i)
+                    assert(lines[i].find(L"["+std::to_wstring(i)+L"] ")==0);
+            }
+        }
+    }
+    g_uiEnglish=false;
+    assert(before==saves);
+    MenuNavigate(kMenuPageChatUiPosition);
+    assert(ChatUiPositionMenuPageCount()==1);
+    NativeUiMenuNudge(1,1,true);
+    const auto c=NativeUiConfig(0);
+    const auto def=sknativeui::Defaults(0);
+    assert(c.v[sknativeui::Geometry] && c.v[sknativeui::X]==def.v[sknativeui::X]+4 && saves==before+1);
+    MenuPagePaint ui{chrome,false};
+    NativeUiPagesMenuPaint(ui);
+    const auto bounds=sknativeui::Bounds(c,screenW,screenH);
+    assert(colors==1 && outlines==1 && preview.x==bounds.x && preview.y==bounds.y && preview.w==bounds.w && preview.h==bounds.h);
+    screenW=0;
+    NativeUiPagesMenuPaint(ui);
+    assert(colors==1 && outlines==1 && saves==before+1);
+    assert(NativeUiPagesMenuKey(1) && saves==before+2);
+    const auto reset=NativeUiConfig(0);
+    assert(reset.v[sknativeui::X]==def.v[sknativeui::X] && reset.v[sknativeui::Y]==def.v[sknativeui::Y]);
+    assert(reset.v[sknativeui::Geometry]);
+    SkeetoSettingsResetAll();
+}
+
 #ifdef _MSC_VER
 void TestNativeUiPaint();
 #endif
 int main() {
     using namespace sknativeui;
+    TestMenu();
     const Field alphaFields[]={BgAlpha,InputBgAlpha};
     for(int target=0;target<2;++target){
         for(Field alpha:alphaFields){
@@ -222,11 +309,13 @@ int main() {
         cpp = Path(directory) / "config.cpp"
         exe = Path(directory) / "config.exe"
         source = source.replace("    using namespace sknativeui;", "    using namespace sknativeui;\n" + coverage)
+        source = source.replace("CHAT_FIELDS", order[0]).replace("CONSOLE_FIELDS", order[1])
         cpp.write_text(source, encoding="utf-8")
         registry = locate("skeeto_settings_registry.cpp")
         state = locate("skeeto_nativeui_state.cpp")
         commands = locate("skeeto_nativeui_commands.cpp")
         fields = locate("skeeto_settings_fields.cpp")
+        labels = locate("skeeto_ui_text.cpp")
         if os.name == "nt":
             runtime = locate("skeeto_nativeui_runtime.cpp").read_text(encoding="utf-8-sig")
             types = runtime[runtime.index("enum Role {"):runtime.index("static const char* kFaces")]
@@ -234,13 +323,13 @@ int main() {
             write_cpp(cpp.parent / "nativeui_tick.inc", block(runtime, r"^static void TickTarget\("))
             write_cpp(cpp.parent / "nativeui_pump.inc", block(runtime, r"^void NativeUiPaintPump\("))
             paint = Path(__file__).with_name("test_nativeui_paint.cpp")
-            compile_cpp([cpp, state, commands, registry, fields, paint], exe,
+            compile_cpp([cpp, state, commands, registry, fields, paint, page, labels], exe,
                         flags=CPP17, includes=[CORE, cpp.parent])
         else:
             compiler = shutil.which("g++") or shutil.which("clang++")
             assert compiler, "C++ compiler required"
             subprocess.run([compiler, "-std=c++17", "-I", str(CORE), str(cpp),
-                            str(state), str(commands), str(registry), str(fields), "-o", str(exe)], check=True)
+                            str(state), str(commands), str(registry), str(fields), str(page), str(labels), "-o", str(exe)], check=True)
         subprocess.run([str(exe)], check=True)
     print("native UI config: defaults, isolation, validation, round trip, bounds and alpha passed")
 

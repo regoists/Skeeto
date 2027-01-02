@@ -20,8 +20,6 @@
 #include "shared/skeeto_runtime.h"
 #include "shared/skeeto_ui_text.h"
 #include "menu/shell/skeeto_menu_pages.h"
-#include "settings/skeeto_nativeui_settings.h"
-#include "nativeui/skeeto_nativeui_game_menu.h"
 #include "ui_main/skeeto_mainui_paint_state.h"
 #include "ui_main/skeeto_mainui_services.h"
 #include "ui_main/skeeto_mainui_shell_state.h"

@@ -368,8 +368,19 @@ class DiscoveryCoverage(unittest.TestCase):
                     or (field.startswith("UiId::") and generator.is_diagnostic_label(field[6:]))
                     for field in row
                 ) for row in rows)
-                pages = len(generator.TABLES[table])
-                self.assertEqual(len(targets), pages * (len(rows) - hidden), "registered rows omitted before indexing")
+                if table == "kNativeUiMenuItems":
+                    # Check each visible field's digit, including shared fields
+                    # whose indices differ after the chat/console filters.
+                    locations = []
+                    page_ids = menu_page_ids()
+                    for mask, page in ((1, "kMenuPageChatUi"), (2, "kMenuPageConsoleUi")):
+                        labels = [row[0][6:] for row in rows if int(row[3]) & mask]
+                        locations.extend((label, page_ids[page], i // 9, i % 9 + 1)
+                                         for i, label in enumerate(labels))
+                    self.assertCountEqual(targets, locations)
+                else:
+                    pages = len(generator.TABLES[table])
+                    self.assertEqual(len(targets), pages * (len(rows) - hidden), "registered rows omitted before indexing")
                 self.assertTrue(set(targets) <= actual, f"missing catalog entries: {set(targets) - actual}")
         same_label = [r for r in catalog if r["zh"] == "背景颜色" and r["page"] in (82, 83)]
         self.assertEqual({(r["page"], r["path_zh"]) for r in same_label}, {
