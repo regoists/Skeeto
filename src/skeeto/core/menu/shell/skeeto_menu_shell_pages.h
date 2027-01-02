@@ -299,7 +299,7 @@ void MenuShellStylePaint(Line line, Rule rule, Footer footerNav, Pager pageNav,
 		case MenuStyleAction::CycleBackground:
 			if (!themed && !g_menuLayoutDry) {
 				const int tw = SurfTextW(buf);
-				const int fh = g_menuFontTall > 0 ? g_menuFontTall : 18;
+				const int fh = g_surfDefaultText.tall > 0 ? g_surfDefaultText.tall : 18;
 				const int box = (int)(28 * g_menuScale + 0.5f);
 				const int boxH = fh > 8 ? fh - 4 : fh;
 				SurfColorSwatch(

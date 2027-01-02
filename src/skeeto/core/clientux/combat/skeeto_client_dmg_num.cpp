@@ -304,7 +304,7 @@ void ClientUxDmgOnWitchEnt(int entIdx, const float* pos, int dmg, int serverHitg
 	if (g_optClientDmgNum) ClientUxDmgPush(entIdx, dmg, pos, 56.f, false, false, 0);
 }
 
-void SurfEnsureDmgFont() {
+static void SurfEnsureDmgFont() {
 	const int want = ClientDmgNumFontPx();
 	if (g_dmgFont && g_dmgFontTall == want)
 		return;
@@ -325,7 +325,7 @@ void SurfEnsureDmgFont() {
 	}
 }
 
-void SurfEnsureDmgCritFont() {
+static void SurfEnsureDmgCritFont() {
 	const int want = ClientDmgNumCritFontPx();
 	if (g_dmgCritFont && g_dmgCritFontTall == want)
 		return;
@@ -346,7 +346,7 @@ void SurfEnsureDmgCritFont() {
 	}
 }
 
-void SurfEnsureFriendlyFireDmgFont() {
+static void SurfEnsureFriendlyFireDmgFont() {
 	const int basePx = g_dmgFontTall > 0 ? g_dmgFontTall : ClientDmgNumFontPx();
 	const int fontPx = skeeto_damage::FriendlyFireDamageFontPx(basePx);
 	if (fontPx <= 0)

@@ -25,7 +25,6 @@ extern int g_uiBgAlpha;
 extern int g_uiBg;
 extern int g_uiText;
 extern int g_uiTitle;
-extern int g_uiOutline;
 
 extern bool g_menuDefaultBindDone;
 extern bool g_optForceMenuBind;

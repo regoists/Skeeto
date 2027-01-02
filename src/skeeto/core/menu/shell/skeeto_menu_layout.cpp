@@ -20,10 +20,6 @@ int g_menuContentRight = 0;
 int g_menuOx = 10;
 int g_menuOy = 10;
 
-unsigned long g_menuFont = 0;
-int g_menuFontTall = 0;
-int g_menuFontFlags = -1;
-
 int UiBgA() {
 	int a = g_uiBgAlpha * 255 / 100;
 	if (a < 40) a = 40;
@@ -32,9 +28,43 @@ int UiBgA() {
 }
 
 void MenuShellInvalidateFont() {
-	g_menuFont = 0;
-	g_menuFontTall = 0;
-	g_menuFontFlags = -1;
+	g_surfDefaultText = {};
+}
+
+static int MenuTrackingPx() {
+	if (!g_uiOutline) return 0;
+	const int t = g_uiFont;
+	if (t >= 22) return 2;
+	if (t >= 20) return 1;
+	return 0;
+}
+
+void MenuShellEnsureFont(int tall) {
+	if (tall < 12) tall = 12;
+	// Menu scale is based on a 1080p reference. 2K/4K must be allowed to grow
+	// the font together with the panel instead of stopping at the old 32px cap.
+	if (tall > 64) tall = 64;
+	const int flags = g_uiOutline ? kFontFlagOutline : kFontFlagAntiAlias;
+	static SurfOwnedHudFont menuFont;
+	g_surfDefaultText.font = SurfAcquireOwnedHudFont(menuFont, tall, 700, flags);
+	if (!g_surfDefaultText.font) return;
+	g_surfDefaultText.tall = tall;
+	g_surfDefaultText.flags = flags;
+	g_surfDefaultText.trackPx = MenuTrackingPx();
+}
+
+// 多页菜单的翻页提示统一使用本字体和 RGB(255, 56, 56)，独占底部提示行。
+// 新模块同时预留测量高度；不能仅在灰色操作说明里写“左右键翻页”。
+// MenuPaintEngine 的 pageNav 可复用这一绘制约定。
+unsigned long MenuOutlineTipFont(unsigned long* slot, int* epoch) {
+	if (!slot || !epoch) return g_surfDefaultText.font;
+	if (*epoch != g_sktFontEpoch) {
+		*slot = 0;
+		*epoch = g_sktFontEpoch;
+	}
+	if (!*slot)
+		*slot = SurfAcquireFixedFont<22, 800, kFontFlagAntiAlias | kFontFlagDropShadow | kFontFlagOutline>();
+	return *slot ? *slot : g_surfDefaultText.font;
 }
 
 // Resolution-aware menu scale. 100% means the established 1080p size; higher
@@ -87,7 +117,7 @@ int MenuSy(int y) { return g_menuOy + (int)(y * g_menuScale + 0.5f); }
 
 int MenuDesignLineH() {
 	const float s = g_menuScale > 0.01f ? g_menuScale : 1.f;
-	const int px = g_menuFontTall > 0 ? g_menuFontTall : g_uiFont;
+	const int px = g_surfDefaultText.tall > 0 ? g_surfDefaultText.tall : g_uiFont;
 	int h = (int)(px / s + 0.5f) + 4;
 	if (h < 18) h = 18;
 	if (h > 42) h = 42;
@@ -122,6 +152,66 @@ void MenuNoteTextDesign(int designX, const wchar_t* text) {
 	const int r = designX + MenuTextDesignW(text);
 	if (r > g_menuContentRight)
 		g_menuContentRight = r;
+}
+
+int SurfWrapDesign(int designY, COLORREF rgb, const wchar_t* text, int afterPad) {
+	if (!text || !text[0]) return designY;
+	if (g_uiFont >= 24 && afterPad > 4) afterPad = 4;
+	const int x0 = MenuSx(14);
+	const int rightPad = g_uiOutline ? 26 : 22;
+	int maxW = MenuSx(MenuFrameDesignW() - rightPad) - x0;
+	if (maxW < 80) maxW = 80;
+	int indentN = 0;
+	while (text[indentN] == L' ' && indentN < 8)
+		++indentN;
+	int y = MenuSy(designY);
+	const int lineH = (g_surfDefaultText.tall > 0 ? g_surfDefaultText.tall : 18) + 4;
+	const int track = MenuTrackingPx();
+	int spaceW = SurfGlyphAdvance(g_surfDefaultText.font, L' ');
+	if (spaceW < 1) spaceW = 8;
+	const int indentW = indentN * spaceW;
+	wchar_t line[256]{};
+	int n = 0;
+	int curW = 0;
+	auto emit = [&]() {
+		if (n <= 0) return;
+		line[n] = 0;
+		if (g_menuLayoutDry)
+			MenuNoteTextDesign(14, line);
+		else
+			SurfText(x0, y, rgb, line);
+		y += lineH;
+		n = 0;
+		curW = 0;
+	};
+	auto startCont = [&]() {
+		n = 0;
+		curW = 0;
+		if (indentN <= 0) return;
+		for (int i = 0; i < indentN && i < 250; ++i)
+			line[n++] = L' ';
+		curW = indentW;
+	};
+	for (const wchar_t* p = text; *p; ++p) {
+		if (n >= 250) {
+			emit();
+			startCont();
+		}
+		const int glyph = SurfGlyphAdvance(g_surfDefaultText.font, *p);
+		const int extra = (n > 0) ? track : 0;
+		if (n > indentN && curW + extra + glyph > maxW) {
+			emit();
+			startCont();
+		}
+		const int extra2 = (n > 0) ? track : 0;
+		line[n++] = *p;
+		curW += extra2 + glyph;
+	}
+	emit();
+	if (afterPad < 0) afterPad = 0;
+	const int outY = (int)((y - g_menuOy) / (g_menuScale > 0.01f ? g_menuScale : 1.f) + 0.5f) + afterPad;
+	MenuNoteBottom(outY);
+	return outY;
 }
 
 void MenuCommitWidthFromContent() {

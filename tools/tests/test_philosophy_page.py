@@ -37,6 +37,8 @@ static DWORD fakeNow = 1000;
 #pragma comment(lib, "user32.lib")
 #pragma comment(lib, "ole32.lib")
 
+SurfDefaultText g_surfDefaultText{};
+int g_sktFontEpoch = 1;
 int g_uiBgAlpha = 90;
 int g_uiFont = 18, g_uiOutline = 0, g_uiAlignX = 1, g_uiAlignY = 1, g_uiSizePct = 100;
 int g_uiMenuPosX = -1, g_uiMenuPosY = -1;
@@ -121,7 +123,7 @@ int SurfTextWFont(unsigned long font, const wchar_t* text) {
     GetTextExtentPoint32W(dc, text, int(wcslen(text)), &s);
     return s.cx;
 }
-int SurfTextW(const wchar_t* text) { return SurfTextWFont(g_menuFont, text); }
+int SurfTextW(const wchar_t* text) { return SurfTextWFont(g_surfDefaultText.font, text); }
 int SurfGlyphAdvance(unsigned long font, wchar_t c) { const wchar_t s[2]{c, 0}; return SurfTextWFont(font, s); }
 void SurfTextAt(unsigned long font, int x, int y, COLORREF rgb, const wchar_t* text) {
     SelectObject(dc, fonts[font].h);
@@ -130,15 +132,13 @@ void SurfTextAt(unsigned long font, int x, int y, COLORREF rgb, const wchar_t* t
     TextOutW(dc, x, y, text, int(wcslen(text)));
     GdiFlush();
 }
-void SurfText(int x, int y, COLORREF rgb, const wchar_t* text) { SurfTextAt(g_menuFont, x, y, rgb, text); }
+void SurfText(int x, int y, COLORREF rgb, const wchar_t* text) { SurfTextAt(g_surfDefaultText.font, x, y, rgb, text); }
 
 @@SHELL@@
 
 static void Frame(bool nav) {
     MenuUpdateScale();
-    static SurfOwnedHudFont menu;
-    g_menuFont = SurfAcquireOwnedHudFont(menu, int(g_uiFont * g_menuScale + .5f), 700, 0);
-    g_menuFontTall = menu.px;
+    MenuShellEnsureFont(int(g_uiFont * g_menuScale + .5f));
     for (int pass = 0; pass < 3; ++pass) {
         g_menuLayoutDry = pass < 2;
         if (g_menuLayoutDry) {

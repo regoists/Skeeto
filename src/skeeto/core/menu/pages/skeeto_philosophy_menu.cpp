@@ -1,6 +1,7 @@
 #include "menu/pages/skeeto_philosophy_menu.h"
 #include "menu/pages/skeeto_philosophy_art.h"
 #include "menu/shell/skeeto_menu_layout.h"
+#include "settings/skeeto_menu_shell_settings.h"
 #include "menu/shell/skeeto_menu_page.h"
 #include "menu/shell/skeeto_menu_pages.h"
 #include "menu/shell/skeeto_menu_navigate.h"

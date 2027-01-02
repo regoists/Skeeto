@@ -307,12 +307,12 @@ void MenuPaintEngine() {
 	MenuPaintCrashMark();
 
 	MenuUpdateScale();
-	SurfEnsureFont((int)(g_uiFont * g_menuScale + 0.5f));
+	MenuShellEnsureFont((int)(g_uiFont * g_menuScale + 0.5f));
 
 	MenuChrome chrome{};
 	const bool postcard = g_menuPage == kMenuPageSponsor;
 	if (g_uiMenuTheme && g_menuPage!=kMenuPagePhilosophy && !postcard)
-		chrome.style=skmenuart::Acquire(g_uiMenuTheme,g_menuScale,chrome.id,g_menuFontTall);
+		chrome.style=skmenuart::Acquire(g_uiMenuTheme,g_menuScale,chrome.id,g_surfDefaultText.tall);
 	bool themed=chrome.style!=nullptr;
 	const COLORREF background = themed && !g_uiBg ? chrome.style->body : UiBgRgb();
 	// Neutral numbered rows share one white, including the gray and warm-white themes.

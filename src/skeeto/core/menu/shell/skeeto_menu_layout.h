@@ -21,13 +21,12 @@ extern int g_menuContentRight;
 extern int g_menuW;
 extern int g_menuH;
 extern bool g_menuLayoutDry;
-extern unsigned long g_menuFont;
-extern int g_menuFontTall;
-extern int g_menuFontFlags;
-extern int g_uiOutline;
 
 void MenuUpdateScale();
 void MenuShellInvalidateFont();
+void MenuShellEnsureFont(int tall);
+unsigned long MenuOutlineTipFont(unsigned long* slot, int* epoch);
+int SurfWrapDesign(int designY, COLORREF rgb, const wchar_t* text, int afterPad = 6);
 int UiBgA();
 int MenuSx(int x);
 int MenuSy(int y);

@@ -90,7 +90,7 @@ void SurfLine(int, int, int, int) {}
 void SurfFill(int, int, int, int) {}
 void SurfOutline(int, int, int, int) {}
 bool MenuEnsureSurf() { return true; }
-void SurfEnsureFont(int) {}
+void MenuShellEnsureFont(int) {}
 unsigned long MenuOutlineTipFont(unsigned long*, int*) { return 1; }
 void MenuPaintCrashMark() {}
 

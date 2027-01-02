@@ -42,12 +42,22 @@ bool SurfGetScreenSize(int* w, int* h);
 void SurfColor(int r, int g, int b, int a);
 void SurfLine(int x0, int y0, int x1, int y1);
 void SurfFill(int x0, int y0, int x1, int y1);
+
+// Menu layout selects the default text style on Paint. All users of its exact
+// HFont share the same tracking when measuring and drawing, including HUDs.
+struct SurfDefaultText {
+	unsigned long font = 0;
+	int tall = 0;
+	int flags = -1;
+	int trackPx = 0;
+};
+extern SurfDefaultText g_surfDefaultText;
+
 void SurfText(int x, int y, COLORREF rgb, const wchar_t* text);
 void SurfTextAt(unsigned long font, int x, int y, COLORREF rgb, const wchar_t* text);
 void SurfTextAtAlpha(unsigned long font, int x, int y, COLORREF rgb, const wchar_t* text, int alpha);
 int SurfTextW(const wchar_t* text);
 int SurfTextWFont(unsigned long font, const wchar_t* text);
-void SurfEnsureFont(int tall);
 void SurfDrawColorInvalidate();
 void SurfFillFlush();
 struct SurfRgbaTextureFactory {
@@ -58,14 +68,9 @@ struct SurfRgbaTextureFactory {
 // The caller has already acquired a live Surface on the Paint thread.
 SurfRgbaTextureFactory SurfFindRgbaTextureFactory();
 void __declspec(noinline) SurfSetTextureRGBA(int id, const unsigned char* rgba, int wide, int tall, int hwFilter);
-int SurfMenuTrackPx();
 int SurfGlyphAdvance(unsigned long font, wchar_t ch);
-int SurfWrapDesign(int designY, COLORREF rgb, const wchar_t* text, int afterPad = 6);
 void SurfColorSwatch(int x, int y, int w, int h, COLORREF fill);
 void SurfHudMatHealthTick();
-void SurfEnsureDmgCritFont();
-void SurfEnsureDmgFont();
-void SurfEnsureFriendlyFireDmgFont();
 unsigned long SurfMakeGameFontRaw(int tall, int weight, int flags, const char* face = nullptr);
 bool SurfTryTextureSize(int id, int* tw, int* th);
 bool SurfSetTextureBGRX(int id, const unsigned char* bgrx, int wide, int tall);
