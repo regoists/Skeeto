@@ -42,7 +42,8 @@ static const SkeetoSettingsField kTabBoardFields[] = {
 	SkeetoCustomLines(&TabBoardEnabledSave),
 	SkeetoField("tab_board_scale", g_display.scale).Normalize([](int v) -> int { return HudClampScale(v); }),
 	SkeetoField("tab_board_res_scale", g_display.resolutionScale),
-	SkeetoField("tab_board_alpha", g_display.style.alpha).Normalize([](int v) -> int { return v < 60 ? 60 : (v > 100 ? 100 : (v / 10) * 10); }),
+	// Steps of ten start at 85 after reset and at 60/100 after hitting a bound.
+	SkeetoField("tab_board_alpha", g_display.style.alpha).Clamp(60, 100).Normalize([](int v) { return v / 5 * 5; }),
 	SkeetoCustomLines(&TabBoardDoubleTapSave),
 	SkeetoField("tab_board_si_status", g_display.showSpecialStatus),
 	SkeetoField("tab_board_primary", g_display.showPrimary),

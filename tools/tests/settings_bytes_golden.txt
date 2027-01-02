@@ -1348,10 +1348,7 @@ world_si_head_mark_tank=0
 client_tongue_dodge=0
 == no-file sha256=ddfa0fffa99134340064752c4d596d24c5d191449d798c492c768b5e11a1d5e0
 == empty sha256=ddfa0fffa99134340064752c4d596d24c5d191449d798c492c768b5e11a1d5e0
-== saved-defaults sha256=72f855a5a8897f8c352368d2073a8b1d9ea2f0f90dbc34f23ed794e9adb0227c
-@@ -273 +273 @@
--tab_board_alpha=85
-+tab_board_alpha=80
+== saved-defaults sha256=ddfa0fffa99134340064752c4d596d24c5d191449d798c492c768b5e11a1d5e0
 == zero sha256=9db9627c181e556f1afe31d8464b800d673b3b25e2d88bd0d6e749e455aa1569
 @@ -8,2 +8,2 @@
 -client_acid_outline_radius=75
