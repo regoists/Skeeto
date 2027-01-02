@@ -56,6 +56,7 @@ CHECKS.update({
     "settings-ownership": ("test_settings_ownership.py",),
     "settings-bytes": ("test_settings_bytes.py",),
     "memory-hud": ("test_memory_hud.py",),
+    "netvar-resolution": ("test_netvar_resolution.py",),
     "overlay-hud": ("test_overlay_ammo_geometry.py",),
     "crosshair": ("test_xhair_style_catalog.py",),
     "viewmodel-io": ("test_viewmodel_io.py",),

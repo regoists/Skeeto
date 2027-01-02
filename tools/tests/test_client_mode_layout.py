@@ -91,7 +91,6 @@ static uint8_t* client;
 #define GetModuleHandleExA(...) TRUE
 static bool g_optFreeCam=true, g_optFreeCamHideVm=true;
 bool g_optClientTpsAim=false;
-static int g_offTpsMoveType=-1;
 static DWORD g_tpsAimTryAt;
 static void TpsAimClear() {}
 static bool IsExec(void* p) { return p!=nullptr; }

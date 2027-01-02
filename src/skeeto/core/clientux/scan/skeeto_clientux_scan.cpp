@@ -791,8 +791,7 @@ static void SupplyScanBindClasses() {
 		++g_supplyScanCcN;
 		if (kind == 255 && cc->table)
 			g_supplyScanSpawnWeaponOff = FindOffset(cc->table, "m_weaponID");
-		if (g_offModelIndex < 0 && cc->table)
-			g_offModelIndex = FindOffset(cc->table, "m_nModelIndex");
+		ResolveMissingModelIndex(cc->table);
 	}
 }
 

@@ -12,7 +12,7 @@
 #include <cmath>
 #include <cstring>
 
-// Single writer storage for client RecvProp offsets (resolved in SkeetoResolveNetvars).
+// Shared client RecvProp offsets persist across maps. Late lookups fill only missing fields.
 int g_offFlags = -1;
 int g_offIsAttemptingToPounce = -1; // CTerrorPlayer::m_isAttemptingToPounce
 int g_offCustomAbility = -1;         // CTerrorPlayer::m_customAbility handle
@@ -97,7 +97,7 @@ int g_offProgDur = -1;
 int g_offThrowTime = -1;
 int g_offClientAddonBits = -1, g_offClientAddonWeapons = -1;
 int g_offTpsMountedGun = -1, g_offTpsMountedWeapon = -1;
-int g_offTpsMoveType = -1, g_offTpsWaterLevel = -1;
+int g_offTpsWaterLevel = -1;
 int g_offEffects = -1;               // CBaseEntity::m_fEffects
 int g_offOwnerEntity = -1;           // CBaseEntity::m_hOwnerEntity
 int g_offWeaponOwner = -1;           // CBaseCombatWeapon::m_hOwner
@@ -147,6 +147,28 @@ int ClientReadTempHealth(const void* player, int solidHealth) {
 	// GetActualHealth truncates the combined health; keep the displayed split consistent.
 	const float total = solidHealth + live;
 	return total < 2147483648.f ? static_cast<int>(total) - solidHealth : 0;
+}
+
+bool RetryMissingPlayerNetvars() {
+	if (g_offMaxHealth >= 0 && g_offSurvivorCharacter >= 0)
+		return false;
+	void* bc = GetIface("client.dll", "VClient016");
+	if (!bc) return false;
+	using Fn = ClientClass*(__thiscall*)(void*);
+	auto getCc = (Fn)VGet(bc, 7);
+	if (!getCc || !IsExec((void*)getCc)) return false;
+	for (auto* cc = getCc(bc); cc; cc = cc->next) {
+		if (!cc->name || !cc->table || strcmp(cc->name, "CTerrorPlayer")) continue;
+		if (g_offMaxHealth < 0) g_offMaxHealth = FindOffset(cc->table, "m_iMaxHealth");
+		if (g_offSurvivorCharacter < 0)
+			g_offSurvivorCharacter = FindOffset(cc->table, "m_survivorCharacter");
+	}
+	return true;
+}
+
+void ResolveMissingModelIndex(RecvTable* table) {
+	if (g_offModelIndex < 0 && table)
+		g_offModelIndex = FindOffset(table, "m_nModelIndex");
 }
 
 void SkeetoResolveNetvars() {
@@ -361,7 +383,7 @@ void SkeetoResolveNetvars() {
 			if (g_offRenderMode < 0) g_offRenderMode = FindOffset(cc->table, "m_nRenderMode");
 			if (g_offClrRender < 0) g_offClrRender = FindOffset(cc->table, "m_clrRender");
 			if (g_offOwnerEntity < 0) g_offOwnerEntity = FindOffset(cc->table, "m_hOwnerEntity");
-			if (g_offModelIndex < 0) g_offModelIndex = FindOffset(cc->table, "m_nModelIndex");
+			ResolveMissingModelIndex(cc->table);
 		}
 		if (!strcmp(cc->name, "CTerrorWeapon") || !strcmp(cc->name, "CBaseCombatWeapon")
 			|| !strcmp(cc->name, "CWeaponCSBase") || !strcmp(cc->name, "CPistol")) {

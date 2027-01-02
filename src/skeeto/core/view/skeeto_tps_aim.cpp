@@ -189,6 +189,7 @@ static std::atomic<void*> g_tpsAimOriginal{nullptr};
 static void** g_tpsAimSlot = nullptr;
 static client_mode_layout::Layout g_modeLayout;
 static ClientModeInput g_input;
+static int g_offTpsMoveType = -1;
 static bool g_checkedMove = false, g_checkedView = false, g_checkedVm = false;
 ClientModeInput CurrentClientModeInput() {
 	if (g_checkedView && !g_input.viewSupported && g_input.state!=ClientModeState::Conflict)
