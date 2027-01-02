@@ -33,7 +33,6 @@
 #include "chapstats/skeeto_chapstats_model.h"
 #include "view/skeeto_tps_aim.h"
 #include "hud/satellite/skeeto_killstreak_hud.h"
-#include "hud/satellite/skeeto_killstreak_hud_externs.h"
 #include "killfeed/skeeto_killfeed_mod.h"
 #include "tab/skeeto_tab_board.h"
 #include "hud/satellite/skeeto_hud.h"

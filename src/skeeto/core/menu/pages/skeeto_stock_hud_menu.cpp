@@ -8,15 +8,11 @@
 #include "menu/pages/skeeto_interact_scan_menu.h"
 #include "menu/shell/skeeto_menu_row.h"
 #include "hud/satellite/skeeto_killstreak_hud.h"
-#include "hud/satellite/skeeto_killstreak_hud_externs.h"
+#include <cstring>
 #include "shared/skeeto_runtime.h"
-#include "menu/shell/skeeto_menu_hud_scale.h"
-#include "shared/skeeto_bounded_step.h"
 #include "menu/shell/skeeto_menu_page.h"
 #include "menu/shell/skeeto_menu_navigate.h"
 #include "settings/skeeto_settings_save_schedule.h"
-#include "hud/shared/skeeto_hud_layout.h"
-#include "clientux/combat/skeeto_hit_feedback.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "bus/helpers/skeeto_engine_commands.h"
 
@@ -66,22 +62,17 @@ bool StockHudMenuKey(int digit) {
 bool KillStreakHudMenuAdjust(int dir) {
 	if (g_menuPage != kMenuPageKillStreakHud) return false;
 	const auto* selected = MenuRowAt(kKillStreakHudMenuItems, g_menuSub, MenuChoiceDigit());
-	if (selected && selected->action == KillStreakHudMenuAction::CycleWindow) {
-		CycleKillStreakWindow(dir);
-		KillStreakHudClear();
-		SaveSettings();
-	} else if (selected && selected->action == KillStreakHudMenuAction::CycleStyle) {
-		CycleKillStreakHudStyle(dir);
-		SaveSettings();
-	} else if ((GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0) {
-		g_killStreakHudFontCount = ClampAdd(g_killStreakHudFontCount, dir * kHudFontStep, kHudFontMin, kHudFontMax);
-		SaveSettings();
-	} else if (MenuFontAdjustHeld()) {
-		g_killStreakHudFontTitle = ClampAdd(g_killStreakHudFontTitle, dir * kHudFontStep, kHudFontMin, kHudFontMax);
-		SaveSettings();
-	} else {
-		MenuBumpHudScale(g_killStreakHudScale, dir * kHudScaleStep);
-	}
+	KillStreakAdjustment adjustment = KillStreakAdjustment::Scale;
+	if (selected && selected->action == KillStreakHudMenuAction::CycleWindow)
+		adjustment = KillStreakAdjustment::Window;
+	else if (selected && selected->action == KillStreakHudMenuAction::CycleStyle)
+		adjustment = KillStreakAdjustment::Style;
+	else if ((GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0)
+		adjustment = KillStreakAdjustment::CountFont;
+	else if (MenuFontAdjustHeld())
+		adjustment = KillStreakAdjustment::TitleFont;
+	KillStreakHudAdjust(adjustment, dir);
+	SaveSettings();
 	return true;
 }
 
@@ -96,31 +87,21 @@ bool KillStreakHudMenuKey(int digit) {
 	if (!item) return true;
 	switch (item->action) {
 	case KillStreakHudMenuAction::Toggle:
-		g_optKillStreakHud = !g_optKillStreakHud;
-		if (!g_optKillStreakHud) KillStreakHudClear();
+		KillStreakHudToggle();
 		break;
 	case KillStreakHudMenuAction::CycleWindow:
 		return MenuSelectChoice(digit);
 	case KillStreakHudMenuAction::ToggleSound:
-		if (!g_optKillStreakSound) {
-			if (!KillStreakSoundPick(false)) {
-				Log("menu: no streak mp3 in sound/skeeto/streak");
-				EngClientCmd("play buttons/button10");
-				return true;
-			}
-			g_optKillStreakSound = true;
-		} else {
-			g_optKillStreakSound = false;
-		}
-		break;
-	case KillStreakHudMenuAction::CycleSoundFile:
-		if (!KillStreakSoundPick(true)) {
+	case KillStreakHudMenuAction::CycleSoundFile: {
+		const bool changed = item->action == KillStreakHudMenuAction::ToggleSound
+			? KillStreakToggleSound() : KillStreakCycleSound();
+		if (!changed) {
 			Log("menu: no streak mp3 in sound/skeeto/streak");
 			EngClientCmd("play buttons/button10");
 			return true;
 		}
-		if (g_optKillStreakSound) PlayHitSound(g_killStreakSound);
 		break;
+	}
 	case KillStreakHudMenuAction::CycleStyle:
 		return MenuSelectChoice(digit);
 	case KillStreakHudMenuAction::ResetPosition:
@@ -134,8 +115,8 @@ bool KillStreakHudMenuKey(int digit) {
 	}
 	SaveSettings();
 	Log("menu: killStreakHud=%d window=%d sound=%d file=%s ox=%d oy=%d",
-		g_optKillStreakHud ? 1 : 0, g_killStreakWindowSec, g_optKillStreakSound ? 1 : 0,
-		g_killStreakSound, g_killStreakHudOffX, g_killStreakHudOffY);
+		g_killStreakHud.enabled ? 1 : 0, g_killStreakHud.windowSec, g_killStreakHud.sound ? 1 : 0,
+		g_killStreakHud.soundFile, g_killStreakHud.x, g_killStreakHud.y);
 	EngClientCmd("play buttons/button14");
 	return true;
 }
@@ -158,37 +139,39 @@ void KillStreakHudMenuPaint(MenuPagePaint& ui) {
 		switch (kKillStreakHudMenuItems[i].action) {
 		case KillStreakHudMenuAction::Toggle:
 			swprintf_s(buf, 192, UiText(UiId::Text_7401dcb2, L"[1] 显示特感连杀 HUD %s"),
-			    MenuOnOff(g_optKillStreakHud));
-			rowColor = MenuToggleStyle(g_optKillStreakHud);
+			    MenuOnOff(g_killStreakHud.enabled));
+			rowColor = MenuToggleStyle(g_killStreakHud.enabled);
 			break;
 		case KillStreakHudMenuAction::CycleWindow:
-			if (g_killStreakWindowSec > 0)
+			if (g_killStreakHud.windowSec > 0)
 				swprintf_s(buf, 192, UiText(UiId::Text_daec7718, L"[2] 连杀判定时间 【%d 秒】"),
-				    g_killStreakWindowSec);
+				    g_killStreakHud.windowSec);
 			else
 				wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_2e314c4b, L"[2] 连杀判定时间 【无】"), _TRUNCATE);
 			rowColor = MenuChoiceLabel(buf, _countof(buf), MenuRowDigit(i), ui.cAdjust);
 			break;
 		case KillStreakHudMenuAction::ToggleSound:
 			swprintf_s(buf, 192, UiText(UiId::Text_f11ffb66, L"[3] 同步播放连杀音效 %s"),
-			    MenuOnOff(g_optKillStreakSound));
-			rowColor = MenuToggleStyle(g_optKillStreakSound);
+			    MenuOnOff(g_killStreakHud.sound));
+			rowColor = MenuToggleStyle(g_killStreakHud.sound);
 			break;
 		case KillStreakHudMenuAction::CycleSoundFile: {
 			wchar_t soundW[128]{};
-			MultiByteToWideChar(CP_UTF8, 0, KillStreakSoundDisplayName(), -1, soundW, 128);
+			const char* slash = strrchr(g_killStreakHud.soundFile, '/');
+			const char* name = slash && slash[1] ? slash + 1 : g_killStreakHud.soundFile;
+			MultiByteToWideChar(CP_UTF8, 0, name, -1, soundW, 128);
 			if (!soundW[0]) wcsncpy_s(soundW, UiText(UiId::NoSelection, L"未选择"), _TRUNCATE);
 			swprintf_s(buf, 192, UiText(UiId::Text_19937804, L"[4] 连杀音效 【%s】"),
 			    soundW[0] ? soundW : UiText(UiId::Text_3d33b46e, L"未选择"));
-			rowColor = g_killStreakSound[0] ? ui.cText : ui.cMuted;
+			rowColor = g_killStreakHud.soundFile[0] ? ui.cText : ui.cMuted;
 			break;
 		}
 		case KillStreakHudMenuAction::AdjustScale:
-			swprintf_s(buf, 192, UiText(UiId::Text_0b10195e, L"[5] 整体 【%d%%】  `-`/`=`"), g_killStreakHudScale);
+			swprintf_s(buf, 192, UiText(UiId::Text_0b10195e, L"[5] 整体 【%d%%】  `-`/`=`"), g_killStreakHud.scale);
 			rowColor = MenuShortcutLabel(buf, _countof(buf), MenuRowDigit(i), ui.cAdjust);
 			break;
 		case KillStreakHudMenuAction::CycleStyle: {
-			const int style = KillStreakHudStyle();
+			const int style = g_killStreakHud.style;
 			const wchar_t* name = style == 1   ? UiText(UiId::InteractionTexture1, L"贴图样式 1")
 			                      : style == 2 ? UiText(UiId::InteractionTexture2, L"贴图样式 2")
 			                                   : UiText(UiId::WorldNoticeStyleClassic, L"原版绘制");
@@ -211,7 +194,7 @@ void KillStreakHudMenuPaint(MenuPagePaint& ui) {
 			swprintf_s(buf, 192,
 			    UiText(UiId::Text_48b5fe2e,
 			        L"    标题字号 【%d】 Shift/Ctrl+`-`/`=`  数字字号 【%d】 Ctrl+`-`/`=`"),
-			    g_killStreakHudFontTitle, g_killStreakHudFontCount);
+			    g_killStreakHud.titleFont, g_killStreakHud.countFont);
 			ui.Line(y, ui.cAdjust, buf);
 			y += lh + 8;
 			y = SurfWrapDesign(y, ui.cHint,
