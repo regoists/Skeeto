@@ -1,6 +1,6 @@
 #pragma once
 #include "menu/shell/skeeto_menu_page.h"
-#include "hud/satellite/skeeto_notice_hud_externs.h"
+#include "clientux/listen/skeeto_silent_si.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "menu/shell/skeeto_menu_navigate.h"
 #include "shared/ui_ids/common.generated.h"

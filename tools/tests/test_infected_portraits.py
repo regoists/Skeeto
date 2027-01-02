@@ -12,6 +12,7 @@ SOURCE = r"""
 #include <algorithm>
 #include <cstring>
 #include "hud/skeeto_infected_portrait.h"
+#include "clientux/listen/skeeto_silent_si.h"
 #include "killfeed/skeeto_killfeed_types.h"
 
 const char* loaded = nullptr;
@@ -26,10 +27,12 @@ void SurfDrawTextured(int l, int t, int r, int b, int tex) {
 }
 static int resolution = 100;
 int HudScalePx(int px, int scale) { return (px * resolution * scale + 5000) / 10000; }
-bool g_optClientSilentSi = true, g_optClientSiSpawnHud = true, g_optClientSiProximityHud = false;
+SilentSiSettings g_silentSiSettings{true};
+bool g_optClientSiSpawnHud = true, g_optClientSiProximityHud = false;
 int kMenuPageSiWarningHud, g_siWarnStyle, g_siWarnScale = 100;
 struct TestFont { int linePx; } hudLayoutFontSlot, siWarnIconFontSlot;
-int g_siWarnAbs, g_siWarnOffX, g_siWarnOffY, g_siWarnAlign, g_hudFont = 1;
+bool g_siWarnAbs;
+int g_siWarnOffX, g_siWarnOffY, g_siWarnAlign, g_hudFont = 1;
 bool preview, peer, proximity;
 int activeClass, measured, touched, epoch, badgeAlpha;
 bool HudMenuPage(int) { return preview; }
@@ -39,7 +42,7 @@ void HudStatusEnsureFont() {}
 bool SurfGetScreenSize(int*,int*) { return true; }
 int HudClampScale(int sc) { return sc; }
 void ClampSiWarningHud() {}
-void HudFinalizePos(int*,int*,int*,int,int,int,int,int,int*,int*) {}
+void HudFinalizePos(bool*,int*,int*,int,int,int,int,int,int*,int*) {}
 int HudAcquireLayoutFont(int size, TestFont& slot, int) { return slot.linePx = (std::max)(size, kSurfOwnedFontMinPx); }
 int SurfUiFontEpoch() { return epoch; }
 int SurfTextWFont(unsigned long, const wchar_t*) { ++measured; return 36; }

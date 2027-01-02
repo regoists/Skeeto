@@ -1,0 +1,183 @@
+"""Exercise Silent SI's real Paint, settings, spawn queue and spatial voice boundaries."""
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import _fixture_paths
+from test_support.harness import CORE, CPP17, block, check_fixture, compile_cpp, write_cpp
+
+
+HARNESS = r"""
+#include "clientux/listen/skeeto_silent_si.h"
+#include "bus/helpers/skeeto_engine_sound.h"
+#include "settings/skeeto_settings_registry.h"
+#include <cassert>
+#include <cstdint>
+#include <cstring>
+#include <intrin.h>
+
+int g_clientFlashlightBrightnessQ = 0;
+static DWORD fixtureNow = 1000;
+#define GetTickCount() fixtureNow
+
+struct Player {
+    int team, zombie, model, observer;
+    unsigned char life, ghost;
+    float origin[3];
+};
+static Player survivor{2}, infected{3, 1};
+static int g_offTeam = offsetof(Player, team), g_offLifeState = offsetof(Player, life);
+static int g_offModelIndex = offsetof(Player, model), g_offObserverMode = offsetof(Player, observer);
+static int g_offOrigin = offsetof(Player, origin), g_offIsGhost = offsetof(Player, ghost);
+static int g_offZombieClass = offsetof(Player, zombie);
+static void* g_engine = &survivor;
+static void* g_entlist = &infected;
+void* g_engineSound = &fixtureNow;
+static bool on = true, inGame = true, ready = true, failMusic = false, present = false;
+static int cached, prepared, emitted, resolves, unavailableSlot = -1, speaker;
+static const char* played;
+static bool SkeetoFeaturesOn() { return on; }
+static bool EngInGame() { return inGame; }
+static int EngLocal() { return 1; }
+static int EngPlayerForUserID(int id) { ++resolves; return id == 7 ? 2 : 0; }
+static int EvInt(void* ev, const char*, int) { return *static_cast<int*>(ev); }
+static void* EntGet(int i) { return i == 1 ? &survivor : i == 2 && present ? &infected : nullptr; }
+static const char* ClientModelName(int) { return "boomette"; }
+static void Log(const char*, ...) {}
+struct SurfOwnedHudFont {};
+namespace skmem {
+static bool SpanProbeAt(void* p, size_t bytes, uintptr_t) {
+    assert(bytes <= sizeof(Player));
+    return p == &survivor || p == &infected;
+}
+}
+
+static bool IfaceAlive(void* object) { return object == &fixtureNow && ready; }
+static bool IsExec(void* fn) { return fn != nullptr; }
+static bool __fastcall Cached(void*, void*, const char*) { ++cached; return false; }
+static bool __fastcall Prepare(void*, void*, const char* sample, bool preload, bool ui) {
+    assert(!preload && !ui);
+    ++prepared;
+    return !failMusic || strncmp(sample, "music/", 6);
+}
+static void __fastcall Emit(void*, void*, void*, int entity, int channel, const char* sample,
+        float volume, float attenuation, int flags, int pitch, const float* origin, const float*,
+        void*, bool update, float delay, int player) {
+    assert(channel == 6 && volume == 1.f && attenuation == .8f && !flags && pitch == 100);
+    assert(origin && update && !delay && player == -1);
+    ++emitted;
+    speaker = entity;
+    played = sample;
+}
+static int __fastcall Guid(void*, void*) { return 17; }
+static void* VGet(void*, int slot) {
+    if (slot == unavailableSlot) return nullptr;
+    switch (slot) {
+    case 0: return (void*)Prepare;
+    case 1: return (void*)Cached;
+    case 6: return (void*)Emit;
+    case 14: return (void*)Guid;
+    default: assert(false); return nullptr;
+    }
+}
+"""
+
+
+CASES = r"""
+int main() {
+    SkeetoSettingsSnapshot out;
+    assert(SkeetoSettingsSaveAll(out) && strstr(out.Data(),
+        "client_silent_si=0\nclient_silent_si_proximity=1\nclient_silent_si_source=0\n"));
+    SkeetoSettingsLoadLine("client_silent_si_source=1");
+    SkeetoSettingsLoadLine("client_silent_si_source=oops");
+    assert(g_silentSiSettings.source == 1);
+    SkeetoSettingsLoadLine("client_silent_si_source=2");
+    assert(!g_silentSiSettings.source);
+    SilentSiOnLevelInit();
+    int id = 7;
+    SilentSiOnPlayerSpawn(&id);
+    SilentSiTick();
+    assert(!prepared && !cached && !emitted && !g_silentSiPendingCount);
+
+    present = true;
+    SilentSiToggle();
+    assert(prepared == 7 && g_silentSiSettings.enabled && !emitted);
+    SilentSiTick();
+    assert(g_silentSiSlots[2].spawnDone && !emitted);
+    fixtureNow += 350;
+    SilentSiTick();
+    assert(!emitted);
+    fixtureNow += 100;
+    SilentSiTick();
+    assert(emitted == 1 && speaker == 1 && strstr(played, "smoker_alert"));
+
+    SilentSiOnPlayerSpawn(&id);
+    SilentSiOnPlayerSpawn(&id);
+    assert(g_silentSiPendingCount == 1 && !resolves && emitted == 1);
+    infected.zombie = 2;
+    fixtureNow += 100;
+    SilentSiTick();
+    assert(resolves == 1 && emitted == 2 && speaker == 2 && strstr(played, "female_boomer"));
+    SilentSiToggleProximity();
+    assert(!g_silentSiSettings.proximity && g_silentSiSlots[2].proximityArmed && !g_silentSiSlots[2].lastEmitAt);
+    SilentSiClear(false);
+    assert(!g_silentSiPendingCount && !g_silentSiSlots[2].entity);
+    present = false;
+    SilentSiCycleSource();
+    assert(g_silentSiSettings.source == 1 && prepared == 13);
+    fixtureNow += 450;
+    SilentSiTick();
+    assert(emitted == 3 && strstr(played, "music/bacteria/smoker"));
+
+    // A failed level init must not call the spatial emitter. HUD timing and
+    // bounded spawn processing still run while the sound interface recovers.
+    g_optClientSiSpawnHud = true;
+    present = true;
+    failMusic = true;
+    SilentSiOnLevelInit();
+    assert(prepared == 25);
+    SilentSiTick();
+    assert(prepared == 37 && emitted == 3 && g_silentSiSlots[2].hudUntil == fixtureNow + 2600);
+    failMusic = false;
+    fixtureNow += 999;
+    SilentSiTick();
+    assert(prepared == 37);
+    ++fixtureNow;
+    SilentSiTick();
+    assert(prepared == 43 && cached == 43 && emitted == 3);
+    SilentSiOnPlayerSpawn(&id);
+    fixtureNow += 100;
+    SilentSiTick();
+    assert(emitted == 4 && speaker == 2 && strstr(played, "boomerbacteria"));
+
+    unavailableSlot = 6;
+    assert(SilentSiEmit(2, played, infected.origin) == -1 && emitted == 4);
+    unavailableSlot = 14;
+    assert(SilentSiEmit(2, played, infected.origin) == -1 && emitted == 5);
+    ready = false;
+    assert(SilentSiEmit(2, played, infected.origin) == -1 && emitted == 5);
+    SilentSiToggle();
+    SilentSiTick();
+    assert(!g_silentSiSettings.enabled && !g_silentSiTestAt && !g_silentSiPendingCount);
+}
+"""
+
+
+def main():
+    sound = (CORE / "bus/helpers/skeeto_engine_sound.cpp").read_text(encoding="utf-8-sig")
+    feature = (CORE / "clientux/listen/skeeto_silent_si.cpp").read_text(encoding="utf-8-sig")
+    spatial = sound[sound.index("static constexpr int kVmtEngineSoundEmitAtten"):sound.index("static void* LocalSfxTarget")]
+    spatial += block(sound, r"^int EngEmitLocalSpatialVoice\(")
+    logic = feature[feature.index("SilentSiSettings g_silentSiSettings"):feature.index("void SilentSiDrawWarningIcon(")]
+    with TemporaryDirectory(prefix="skeeto-silent-si-") as tmp:
+        folder = Path(tmp)
+        fixture = write_cpp(folder / "fixture.cpp", "\n".join((HARNESS, spatial, logic, CASES)))
+        exe = folder / "fixture.exe"
+        compile_cpp([fixture, CORE / "settings/skeeto_clientux_settings.cpp",
+                     CORE / "settings/skeeto_settings_registry.cpp", CORE / "settings/skeeto_settings_fields.cpp"],
+                    exe, flags=CPP17, includes=[CORE])
+        check_fixture(exe)
+    print("PASS Silent SI settings, event queue, Paint, preparation retry, preview and spatial failure")
+
+
+if __name__ == "__main__":
+    main()

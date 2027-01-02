@@ -10,14 +10,6 @@ extern int g_tankRockNoticeHudOffX;
 extern int g_tankRockNoticeHudOffY;
 extern int g_tankRockNoticeHudFont;
 extern int g_tankRockNoticeHudScale;
-extern bool g_optClientSiSpawnHud;
-extern bool g_optClientSiProximityHud;
-extern int g_siWarnStyle;
-extern bool g_siWarnAbs;
-extern int g_siWarnAlign;
-extern int g_siWarnOffX;
-extern int g_siWarnOffY;
-extern int g_siWarnScale;
 
 void NoticeHudOnTankRockDisabled();
 void NoticeHudClampTankRockNoticeMs();

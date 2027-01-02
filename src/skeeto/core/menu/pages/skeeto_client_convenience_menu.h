@@ -7,6 +7,7 @@
 #include "shared/ui_ids/common.generated.h"
 #include "skeeto_version.generated.h"
 #include "settings/skeeto_clientux_settings.h"
+#include "clientux/listen/skeeto_silent_si.h"
 #include "settings/skeeto_perf_guard_settings.h"
 #include "bus/skeeto_hub_menu_externs.h"
 #if !defined(SKEETO_CLIENT_RUNTIME_MENU_IDS)
@@ -207,7 +208,7 @@ for (int digit = 1; digit <= kMenuItemsPerPage; ++digit) {
 		swprintf_s(buf, 192, UiText(item->labelId, item->label), onoff(g_optCfgOverride));
 		break;
 	case ClientConvenienceMenuAction::OpenSilentSi:
-		swprintf_s(buf, 192, UiText(item->labelId, item->label), onoff(g_optClientSilentSi));
+		swprintf_s(buf, 192, UiText(item->labelId, item->label), onoff(g_silentSiSettings.enabled));
 		break;
 	case ClientConvenienceMenuAction::OpenWModelScale:
 		wcsncpy_s(buf, _countof(buf), UiText(item->labelId, item->label), _TRUNCATE);

@@ -1,5 +1,6 @@
 #include "settings/skeeto_clientux_settings.h"
 
+#include "clientux/listen/skeeto_silent_si.h"
 #include "clientux/system/skeeto_sound_volume_defs.h"
 #include "settings/skeeto_settings_registry.h"
 
@@ -10,10 +11,6 @@ int g_soundVolumeMenuSel = 0; // category index across the mixer pages
 int g_soundVolumeAuxSel = -1; // hit / background / safe / last, or none
 
 bool g_optBossHitActiveOnly = true;
-
-bool g_optClientSilentSi = false;
-bool g_optClientSilentSiProximity = true;
-int g_optClientSilentSiSource = 0;
 
 bool g_optWModelScale = false;
 float g_optWModelScaleSi = 1.f;
@@ -46,9 +43,9 @@ static int ClientUxNormalizeSilentSiSource(int v) { return v == 1 ? 1 : 0; }
 static int ClientUxNormalizeVolStep(int v) { return v == 5 || v == 10 || v == 20 ? v : 1; }
 
 static const SkeetoSettingsField kClientUxFields[] = {
-	SkeetoField("client_silent_si", g_optClientSilentSi),
-	SkeetoField("client_silent_si_proximity", g_optClientSilentSiProximity),
-	SkeetoField("client_silent_si_source", g_optClientSilentSiSource).Normalize(&ClientUxNormalizeSilentSiSource),
+	SkeetoField("client_silent_si", g_silentSiSettings.enabled),
+	SkeetoField("client_silent_si_proximity", g_silentSiSettings.proximity),
+	SkeetoField("client_silent_si_source", g_silentSiSettings.source).Normalize(&ClientUxNormalizeSilentSiSource),
 	SkeetoField("wmodel_scale", g_optWModelScale),
 	SkeetoCustomLines(&ClientUxWModelScaleSave),
 	SkeetoField("boss_hit_active_only", g_optBossHitActiveOnly),

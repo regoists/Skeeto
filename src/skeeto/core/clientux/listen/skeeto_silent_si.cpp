@@ -3,7 +3,7 @@
 #include "hud/shared/skeeto_hud_finish.h"
 #include "hud/skeeto_infected_portrait.h"
 #include "clientux/listen/skeeto_silent_si.h"
-#include "clientux/listen/skeeto_silent_si_bus_externs.h"
+#include "menu/shell/skeeto_menu_pages.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "menu/shell/skeeto_menu_hud_preview.h"
 #include "hud/shared/skeeto_status_fonts.h"
@@ -20,6 +20,8 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+
+SilentSiSettings g_silentSiSettings{};
 
 bool g_optClientSiSpawnHud = false;
 bool g_optClientSiProximityHud = false;
@@ -67,7 +69,7 @@ static DWORD g_silentSiScanAt = 0;
 static DWORD g_silentSiPrepareRetryAt = 0;
 static DWORD g_silentSiTestAt = 0;
 static bool g_silentSiSuppressExistingOnce = false;
-bool g_silentSiSoundsPrepared = false;
+static bool g_silentSiSoundsPrepared = false;
 static int g_silentSiSoundsPreparedMode = -1; // which source the precache above belongs to
 
 static const char* const kSilentSiClassSound[7] = {
@@ -107,7 +109,7 @@ static const char* SilentSiClassName(int zombieClass) {
 
 static const char* SilentSiPickSound(int zombieClass, void* entity) {
 	if (zombieClass < 1 || zombieClass > 6) return nullptr;
-	if (g_optClientSilentSiSource == 1)
+	if (g_silentSiSettings.source == 1)
 		return kSilentSiMusicSound[zombieClass];
 	if (zombieClass == 2 && entity && g_offModelIndex >= 0 && g_offModelIndex <= 0x4000) {
 		const int modelIndex = *(const int*)((const uint8_t*)entity + g_offModelIndex);
@@ -118,8 +120,8 @@ static const char* SilentSiPickSound(int zombieClass, void* entity) {
 	return kSilentSiClassSound[zombieClass];
 }
 
-bool SilentSiPrepareSounds() {
-	if (g_silentSiSoundsPrepared && g_silentSiSoundsPreparedMode == g_optClientSilentSiSource)
+static bool SilentSiPrepareSounds() {
+	if (g_silentSiSoundsPrepared && g_silentSiSoundsPreparedMode == g_silentSiSettings.source)
 		return true;
 	if (!g_engineSound || !IfaceAlive(g_engineSound)) return false;
 	using IsPrecachedFn = bool(__thiscall*)(void*, const char*);
@@ -135,7 +137,7 @@ bool SilentSiPrepareSounds() {
 		ok = false;
 		return false;
 	};
-	if (g_optClientSilentSiSource == 1) {
+	if (g_silentSiSettings.source == 1) {
 		for (int i = 1; i <= 6; ++i) {
 			if (!want(kSilentSiMusicSound[i])) want(kSilentSiClassSound[i]);
 		}
@@ -144,21 +146,15 @@ bool SilentSiPrepareSounds() {
 		want(kSilentSiFemaleBoomerSound);
 	}
 	if (!ok) return false;
-	g_silentSiSoundsPreparedMode = g_optClientSilentSiSource;
+	g_silentSiSoundsPreparedMode = g_silentSiSettings.source;
 	g_silentSiSoundsPrepared = true;
 	return true;
 }
 
-struct SkRcptFilter {
-	virtual ~SkRcptFilter() {}
-	virtual bool IsReliable() { return false; }
-	virtual bool IsInitMessage() { return false; }
-	virtual int GetRecipientCount() { return 1; }
-	virtual int GetRecipientIndex(int) {
-		const int local = g_engine ? EngLocal() : 1;
-		return local > 0 ? local : 1;
-	}
-};
+static int SilentSiEmit(int index, const char* sample, const float origin[3]) {
+	if (!g_silentSiSoundsPrepared) return -1;
+	return EngEmitLocalSpatialVoice(index, sample, origin);
+}
 
 void SilentSiClear(bool suppressExisting) {
 	memset(g_silentSiSlots, 0, sizeof(g_silentSiSlots));
@@ -169,8 +165,38 @@ void SilentSiClear(bool suppressExisting) {
 	g_silentSiSuppressExistingOnce = suppressExisting;
 }
 
+void SilentSiOnLevelInit() {
+	g_silentSiSoundsPrepared = false;
+	SilentSiClear();
+	if (g_silentSiSettings.enabled) SilentSiPrepareSounds();
+}
+
+void SilentSiToggle() {
+	g_silentSiSettings.enabled = !g_silentSiSettings.enabled;
+	SilentSiClear(g_silentSiSettings.enabled && EngInGame());
+	g_silentSiSoundsPreparedMode = -1;
+	if (g_silentSiSettings.enabled && SilentSiPrepareSounds() && EngInGame())
+		g_silentSiTestAt = GetTickCount() + 450u;
+}
+
+void SilentSiToggleProximity() {
+	g_silentSiSettings.proximity = !g_silentSiSettings.proximity;
+	for (int i = 1; i <= 32; ++i) {
+		g_silentSiSlots[i].proximityArmed = true;
+		g_silentSiSlots[i].lastEmitAt = 0;
+	}
+}
+
+void SilentSiCycleSource() {
+	g_silentSiSettings.source = (g_silentSiSettings.source + 1) % 2;
+	g_silentSiSoundsPreparedMode = -1;
+	SilentSiPrepareSounds();
+	if (g_silentSiSettings.enabled && EngInGame())
+		g_silentSiTestAt = GetTickCount() + 450u;
+}
+
 void SilentSiOnPlayerSpawn(void* ev) {
-	if (!ev || !g_optClientSilentSi || !SkeetoFeaturesOn()) return;
+	if (!ev || !g_silentSiSettings.enabled || !SkeetoFeaturesOn()) return;
 	const int userId = EvInt(ev, "userid", 0);
 	if (userId <= 0) return;
 	const DWORD now = GetTickCount();
@@ -258,7 +284,7 @@ static bool SilentSiLocalOrigin(float out[3]) {
 }
 
 void SilentSiTick() {
-	if (!g_optClientSilentSi || !SkeetoFeaturesOn()) return;
+	if (!g_silentSiSettings.enabled || !SkeetoFeaturesOn()) return;
 	const DWORD now = GetTickCount();
 	// LevelInit can run before IEngineSound is ready. Retry preparation from the
 	// game-thread tick so an enabled source does not remain permanently
@@ -282,7 +308,7 @@ void SilentSiTick() {
 		g_silentSiTestAt = 0;
 		// Check tone for the smoker class, using whichever source is selected.
 		const char* probe = SilentSiPickSound(1, nullptr);
-		const int guid = EngEmitLocalSpatialVoice(EngLocal(), probe, localOrigin);
+		const int guid = SilentSiEmit(EngLocal(), probe, localOrigin);
 		Log("silent-si: toggle test smoker=%s guid=%d ok=%d",
 			probe ? probe : "?", guid, guid >= 0 ? 1 : 0);
 	}
@@ -319,7 +345,7 @@ void SilentSiTick() {
 		if (!eligible) continue;
 
 		float distSq = -1.f;
-		if (g_optClientSilentSiProximity || g_optClientSiProximityHud) {
+		if (g_silentSiSettings.proximity || g_optClientSiProximityHud) {
 			const float dx = origin[0] - localOrigin[0];
 			const float dy = origin[1] - localOrigin[1];
 			const float dz = origin[2] - localOrigin[2];
@@ -337,12 +363,12 @@ void SilentSiTick() {
 		if (suppressExisting) {
 			slot.spawnPending = false;
 			slot.spawnDone = true;
-			slot.proximityArmed = !g_optClientSilentSiProximity
+			slot.proximityArmed = !g_silentSiSettings.proximity
 				|| distSq > kSilentSiTriggerDistSq;
 			continue;
 		}
 
-		if (g_optClientSilentSiProximity && !slot.proximityArmed
+		if (g_silentSiSettings.proximity && !slot.proximityArmed
 			&& distSq >= kSilentSiRearmDistSq)
 			slot.proximityArmed = true;
 		if (attemptedThisScan) continue;
@@ -354,7 +380,7 @@ void SilentSiTick() {
 			reason = "spawn";
 			slot.spawnPending = false;
 			slot.spawnDone = true;
-		} else if (g_optClientSilentSiProximity && slot.proximityArmed
+		} else if (g_silentSiSettings.proximity && slot.proximityArmed
 			&& distSq <= kSilentSiTriggerDistSq
 			&& (!slot.lastEmitAt || (DWORD)(now - slot.lastEmitAt) >= kSilentSiCooldownMs)) {
 			shouldEmit = true;
@@ -364,7 +390,7 @@ void SilentSiTick() {
 
 		attemptedThisScan = true;
 		const char* sample = SilentSiPickSound(zc, e);
-		const int guid = EngEmitLocalSpatialVoice(i, sample, origin);
+		const int guid = SilentSiEmit(i, sample, origin);
 		const bool emitted = guid >= 0;
 		if ((strcmp(reason, "spawn") == 0 && g_optClientSiSpawnHud)
 			|| (strcmp(reason, "proximity") == 0 && g_optClientSiProximityHud)) {
@@ -372,9 +398,9 @@ void SilentSiTick() {
 			slot.hudProximity = strcmp(reason, "proximity") == 0;
 		}
 		if (!strcmp(reason, "proximity")
-			|| (g_optClientSilentSiProximity && distSq <= kSilentSiTriggerDistSq))
+			|| (g_silentSiSettings.proximity && distSq <= kSilentSiTriggerDistSq))
 			slot.lastEmitAt = now;
-		if (g_optClientSilentSiProximity && distSq <= kSilentSiTriggerDistSq)
+		if (g_silentSiSettings.proximity && distSq <= kSilentSiTriggerDistSq)
 			slot.proximityArmed = false;
 		Log("silent-si: %s %s ent=%d distance2=%.0f sample=%s guid=%d ok=%d",
 			reason, SilentSiClassName(zc), i, distSq, sample ? sample : "-", guid, emitted ? 1 : 0);
@@ -435,7 +461,7 @@ void ClampSiWarningHud() {
 
 void SilentSiWarningHudPaint() {
 	const bool preview = HudMenuPage(kMenuPageSiWarningHud);
-	if ((!g_optClientSilentSi && !preview) || (!g_optClientSiSpawnHud && !g_optClientSiProximityHud && !preview)) return;
+	if ((!g_silentSiSettings.enabled && !preview) || (!g_optClientSiSpawnHud && !g_optClientSiProximityHud && !preview)) return;
 	const DWORD now = GetTickCount();
 	int kind = 0;
 	bool nearSi = false;
@@ -451,7 +477,7 @@ void SilentSiWarningHudPaint() {
 	}
 	const bool sample = !kind;
 	if (sample) {
-		if (!preview && !HudLayoutPeer(g_optClientSilentSi && (g_optClientSiSpawnHud || g_optClientSiProximityHud), kMenuPageSiWarningHud))
+		if (!preview && !HudLayoutPeer(g_silentSiSettings.enabled && (g_optClientSiSpawnHud || g_optClientSiProximityHud), kMenuPageSiWarningHud))
 			return;
 		kind = 1;
 		nearSi = g_optClientSiProximityHud && !g_optClientSiSpawnHud;
@@ -496,15 +522,4 @@ void SilentSiWarningHudPaint() {
 	ClampSiWarningHud();
 	HudFinalizePos(&g_siWarnAbs, &g_siWarnOffX, &g_siWarnOffY, g_siWarnAlign, sw, sh, panelW, panelH, &x, &y);
 	SilentSiDrawWarningBadge(kind, nearSi, x, y, panelW, panelH, sc, font, widths[kind], mark, sample ? 190 : 255);
-}
-
-void SilentSiMenuInvalidatePrepared() { g_silentSiSoundsPreparedMode = -1; }
-void SilentSiMenuArmProximitySlots() {
-	for (int i = 1; i <= 32; ++i) {
-		g_silentSiSlots[i].proximityArmed = true;
-		g_silentSiSlots[i].lastEmitAt = 0;
-	}
-}
-void SilentSiMenuScheduleTestIfInGame() {
-	if (EngInGame()) g_silentSiTestAt = GetTickCount() + 450u;
 }
