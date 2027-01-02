@@ -11,8 +11,6 @@ import re
 import check_ui_text
 from skeeto_core_paths import locate
 
-ROOT = Path(__file__).resolve().parents[2]
-CORE = ROOT / "src/skeeto/core"
 
 HOOK_BOUNDARIES = r'''
 enum class TpsAimState { Off, Waiting, Unsupported, Conflict, FirstPerson, Paused, Active, NoRay, Guarding, Recovering, Obstructed };
@@ -379,7 +377,7 @@ def run():
     xhair_tick = xhair_runtime.split("void XhairTick() {", 1)[1]
     all_off = re.search(r'if \((g_xhairSettings\.hideAll \|\| \([^\n]+\))\) \{', xhair_tick).group(1)
     source = "#include <cmath>\n#include <cstring>\n#include <cassert>\n#include <cstdio>\n#include <cstdint>\n#include <cstddef>\n#include <limits>\n#include <initializer_list>\n#include <atomic>\n"
-    source += f'#include "{locate("skeeto_xhair_style.h").as_posix()}"\n'
+    source += '#include "view/skeeto_xhair_style.h"\n'
     view = locate("skeeto_fpb_viewcompat.h").read_text(encoding="utf-8-sig")
     source += "namespace skeeto_fpb::viewcompat {\n" + view[view.index("inline constexpr float kEyeTolerance"):view.index("inline bool CanDecorateCamera")] + "}\n"
     paint = surface[surface.index("void XhairSurfacePaint("):]
@@ -428,7 +426,7 @@ def run():
         folder = Path(temp)
         cpp = write_cpp(folder / "fixture.cpp", source)
         exe = folder / "fixture.exe"
-        compile_cpp([cpp], exe, flags=(*CPP17, "/W4", "/WX"))
+        compile_cpp([cpp], exe, flags=(*CPP17, "/W4", "/WX"), includes=[CORE])
         check_fixture(exe)
 
 if __name__ == "__main__":

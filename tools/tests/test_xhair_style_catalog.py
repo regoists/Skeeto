@@ -1,14 +1,12 @@
 import _fixture_paths
-import re
-import sys
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
-from test_support.harness import CPP17, CORE, compile_cpp, write_cpp, check_fixture
 
-
-ROOT = Path(__file__).resolve().parents[2]
 from skeeto_core_paths import CORE, locate
+from test_support.harness import CPP17, compile_cpp, write_cpp, check_fixture
+from ui_catalog import catalog_files, load_labels
 
 STYLE = locate("skeeto_xhair_style.cpp")
 SPREAD_SOURCES = [locate("skeeto_spread_art.cpp"), locate("skeeto_spread_effects.cpp")]
@@ -22,6 +20,7 @@ FIXTURE = r'''
 #include "platform/skeeto_game_files.h"
 #include "settings/skeeto_settings_registry.h"
 #include "test_support/settings_capture.h"
+#include "shared/skeeto_ui_text.h"
 #include <cassert>
 #include <cstring>
 #include <algorithm>
@@ -80,7 +79,6 @@ static void CheckSettings() {
     assert(XhairT().size == 50 && XhairT().alpha == 10);
 }
 
-#ifdef SKEETO_TEST_XHAIR_ENGINE
 static DWORD tick = 500;
 #define GetTickCount() tick
 #include "view/skeeto_xhair_engine.cpp"
@@ -196,7 +194,6 @@ static void CheckEngineCvars() {
     XhairEngineSetCfOverride(&engine, false);
     assert(stockCrosshair == 0 && !XhairEngineHasOverride());
 }
-#endif
 
 using Group=TexXhairGroup;
 static void Selection(Group expected,int index,int count) {
@@ -413,11 +410,18 @@ int main() {
     assert(XhairT().length == 16 && XhairT().dot == 4);
     assert(!g_xhairSettings.textureMaterial[0] && !g_xhairSettings.textureFullscreen);
 
+    LoadText("xhair_style=-1\n");
+    assert(g_xhairSettings.style == 0);
+    const std::string past = std::to_string(kXhairStyleCount);
+    LoadText(("xhair_length=14\nxhair_style=" + past + "\nxhair_p" + past +
+              "=1,100,5,2,2,0,1,100\nxhair_p-1=1,100,4,2,2,0,1,100\nxhair_p0=3,120,7\n").c_str());
+    assert(g_xhairSettings.style == kXhairStyleCount - 1 && XhairT().length == 14);
+
     LoadText("xhair=1\nxhair=0\nXHAIR=1\nxhair_ring=1\nxhair_ring_mode=1\nxhair_ring_alpha=999\n"
              "xhair_ring_style=4\nxhair_ring_scale=999\nxhair_ring_motion=2\n"
              "xhair_hide_all=1\nxhair_hide_on_reach=1\nxhair_gun_debug_spread=1\n"
              "xhair_thirdperson_fix=1\nxhair_tp_style=999\nxhair_tp_size=1\n"
-             "xhair_style=19\nxhair_length=3\nxhair_p20=1,100,8,4,2,0,1,100\n"
+             "xhair_style=19\nxhair_length=3\n"
              "xhair_p19=7,12,999,3,2,7,1,1\n"
              "xhair_tex=1\nxhair_tex_size=180\nxhair_tex_mat=scope/test\n"
              "xhair_tex_t0=scope/test,145,1\nxhair_tex_t1=scope/test,180,0");
@@ -427,10 +431,22 @@ int main() {
     XhairResetCurrentStyle();
     assert(XhairT().length == 8 && XhairT().dot == 3 && XhairT().alpha == 100);
 
-#ifdef SKEETO_TEST_XHAIR_ENGINE
     CheckEngineCvars();
-#endif
     CheckTextureCatalog();
+#ifdef SKEETO_TEST_XHAIR_VARIANT
+    const int added = kXhairStyleCount - 1;
+    const std::string slot = std::to_string(added);
+    LoadText(("xhair_style=" + slot + "\nxhair_p" + slot + "=4,100,13,2,1,3,1,80\n").c_str());
+    assert(g_xhairSettings.style == added && XhairT().length == 13);
+    ReloadSettings();
+    assert(g_xhairSettings.style == added && XhairT().length == 13);
+    XhairResetCurrentStyle();
+    assert(XhairT().length == 6 && XhairT().alpha == 95);
+    assert(!wcscmp(XhairStyleName(), L"紧凑 X"));
+    g_uiEnglish = true;
+    assert(!wcscmp(XhairStyleName(), L"Compact X"));
+    g_uiEnglish = false;
+#endif
     Gdiplus::GdiplusStartupInput in;
     ULONG_PTR token = 0;
     assert(Gdiplus::GdiplusStartup(&token, &in, nullptr) == Gdiplus::Ok);
@@ -453,6 +469,22 @@ int main() {
             for (int x = 0; x < size && !painted; ++x)
                 painted = bmp.GetPixel(x, y, &pixel) == Gdiplus::Ok && pixel.GetAlpha() != 0;
         assert(painted);
+        auto ink = [&](int x, int y) {
+            assert(bmp.GetPixel(size / 2 + x, size / 2 + y, &pixel) == Gdiplus::Ok);
+            return pixel.GetAlpha() != 0;
+        };
+        if (style >= 16 && style <= 19) {
+            const wchar_t* names[] = {L"X", L"X + Dot", L"X + Ring", L"X + Ring + Dot"};
+            g_uiEnglish = true;
+            assert(!wcscmp(XhairStyleName(), names[style - 16]));
+            g_uiEnglish = false;
+            for (int x : {-4, 4}) for (int y : {-4, 4}) assert(ink(x, y));
+            assert(ink(0, 0) == bool(style % 2));
+            assert(ink(11, 0) == (style >= 18));
+        }
+#ifdef SKEETO_TEST_XHAIR_VARIANT
+        if (style == added) assert(ink(4, 4) && ink(10, 0) && !ink(0, 0));
+#endif
     }
     Gdiplus::GdiplusShutdown(token);
 }
@@ -824,70 +856,39 @@ class XhairStyleCatalogChecks(unittest.TestCase):
                         includes=[CORE], libs=["gdiplus.lib"])
             check_fixture(exe, timeout=10)
 
-    def test_x_variants_are_appended_with_factory_tunes_and_draw_cases(self):
-        source = STYLE.read_text(encoding="utf-8-sig")
-        count_match = re.search(r"kXhairStyleCount\s*=\s*(\d+)", STYLE.with_suffix(".h").read_text())
-        self.assertIsNotNone(count_match)
-        count = int(count_match.group(1))
-
-        names_match = re.search(
-            r"kXhairStyleNames\s*=\s*\{\{(.*?)\}\};", source, re.S
-        )
-        self.assertIsNotNone(names_match)
-        names = re.findall(r"\{UiId::(\w+),\s*L\"[^\"]+\"\}", names_match.group(1))
-        self.assertEqual(count, len(names))
-        self.assertEqual(
-            names[-4:],
-            ["XhairStyleX", "XhairStyleXDot", "XhairStyleXRing", "XhairStyleXRingDot"],
-        )
-
-        factory_match = re.search(
-            r"kXhairFactory\[kXhairStyleCount\]\s*=\s*\{(.*?)\n\};", source, re.S
-        )
-        self.assertIsNotNone(factory_match)
-        tunes = re.findall(r"^\s*\{\s*\d+\s*,\s*\d+\s*,\s*\d+\s*,\s*\d+\s*,\s*\d+\s*,\s*\d+\s*,\s*\d+\s*,\s*\d+\s*\}", factory_match.group(1), re.M)
-        self.assertEqual(count, len(tunes))
-
-        draw_match = re.search(
-            r"void XhairDrawAll\(.*?\n\}(?=\n\nint XhairStyleSig)",
-            source,
-            re.S,
-        )
-        self.assertIsNotNone(draw_match)
-        draw = draw_match.group(0)
-        self.assertIn("auto xCross = [&]()", draw)
-        cases = {
-            int(number): body
-            for number, body in re.findall(
-                r"case\s+(\d+):\s*//[^\n]*([\s\S]*?)(?=\n\s*case\s+\d+:|\n\s*default:)",
-                draw,
-            )
-        }
-        self.assertTrue(all(i in cases for i in range(16, 20)))
-        for i in range(16, 20):
-            self.assertIn("xCross();", cases[i])
-        self.assertIn("maybeDot();", cases[17])
-        self.assertIn("XhairCircleAA", cases[18])
-        self.assertIn("XhairCircleAA", cases[19])
-        self.assertIn("maybeDot();", cases[19])
+    def test_one_new_variant_needs_only_a_preset_and_its_translation(self):
+        with tempfile.TemporaryDirectory(prefix="skeeto-xhair-add-") as temp:
+            work = Path(temp)
+            (work / "view").mkdir()
+            presets = Path("view/skeeto_xhair_styles.inl")
+            row = 'SKEETO_XHAIR_STYLE(XRing, UiId::CompactX, L"紧凑 X", 2, 100, 6, 4, 2, 0, 1, 95)'
+            write_cpp(work / presets, (CORE / presets).read_text(encoding="utf-8") + "\n" + row + "\n")
+            shared = work / "shared"
+            english = shutil.copytree(CORE / "shared/ui_en", shared / "ui_en")
+            with (english / "crosshair.inc").open("a", encoding="utf-8") as out:
+                out.write('\nSKEETO_UI(CompactX, L"Compact X")\n')
+            (shared / "ui_ids").mkdir()
+            for path, content in catalog_files(load_labels(english), shared):
+                path.write_text(content, encoding="utf-8")
+            self.run_static_styles(work, "/DSKEETO_TEST_XHAIR_VARIANT")
 
     def test_settings_roundtrip_and_factory_render(self):
         with tempfile.TemporaryDirectory(prefix="skeeto-xhair-style-") as temp:
-            work = Path(temp)
-            cpp = write_cpp(work / "fixture.cpp", FIXTURE)
-            exe = work / "fixture.exe"
-            xhair_engine = locate("skeeto_xhair_engine.cpp")
-            extra_flags = ("/DSKEETO_TEST_XHAIR_ENGINE",) if xhair_engine.is_file() else ()
-            settings = locate("skeeto_settings_registry.cpp")
-            extra = [settings, locate("skeeto_settings_fields.cpp")] if settings.is_file() else []
-            ui_text = locate("skeeto_ui_text.cpp")
-            # Compile the live catalog and selection code up to the renderer.
-            # Binding/drawing needs the engine, which the offline test does not own.
-            texture = locate("skeeto_xhair_texture.cpp").read_text(encoding="utf-8-sig")
-            catalog = write_cpp(work / "catalog.cpp", texture[:texture.index("\nvoid TexXhairRebind(")])
-            compile_cpp([cpp, STYLE, catalog, *extra, ui_text], exe, flags=(*CPP17, *extra_flags),
-                        includes=[CORE], libs=["user32.lib", "gdi32.lib", "gdiplus.lib"])
-            check_fixture(exe, timeout=10)
+            self.run_static_styles(Path(temp))
+
+    @staticmethod
+    def run_static_styles(work, *flags):
+        cpp = write_cpp(work / "fixture.cpp", FIXTURE)
+        exe = work / "fixture.exe"
+        # Compile the live catalog and selection code up to the renderer.
+        # Binding/drawing needs the engine, which the offline test does not own.
+        texture = locate("skeeto_xhair_texture.cpp").read_text(encoding="utf-8-sig")
+        catalog = write_cpp(work / "catalog.cpp", texture[:texture.index("\nvoid TexXhairRebind(")])
+        compile_cpp([cpp, STYLE, catalog, locate("skeeto_settings_registry.cpp"),
+                     locate("skeeto_settings_fields.cpp"), locate("skeeto_ui_text.cpp")],
+                    exe, flags=(*CPP17, *flags),
+                    includes=[work, CORE], libs=["user32.lib", "gdi32.lib", "gdiplus.lib"])
+        check_fixture(exe, timeout=10)
 
 
 if __name__ == "__main__":
