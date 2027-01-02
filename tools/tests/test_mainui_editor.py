@@ -1,7 +1,7 @@
 """Exercise the independently linked homepage editor with its live-layout adapter."""
 import _fixture_paths
 from pathlib import Path
-from test_support.harness import CORE, CPP17, compile_cpp, write_cpp, check_fixture
+from test_support.harness import CORE, CPP17, block, compile_cpp, write_cpp, check_fixture
 import tempfile
 
 from test_support.harness import ROOT
@@ -12,6 +12,7 @@ HOST = r"""
 #include <atomic>
 #include "ui_main/skeeto_mainui_editor.h"
 #include "ui_main/skeeto_mainui_editor_host.h"
+#include "ui_main/skeeto_mainui_preferences.h"
 #include "ui_main/skeeto_mainui_skin.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "shared/skeeto_ui_text.cpp"
@@ -23,9 +24,9 @@ HOST = r"""
 #include <cassert>
 #include <initializer_list>
 
-static int g_mainUiButtonLimit=256;
+int g_mainUiButtonLimit = 256, g_mainUiBackdrop = 40;
 static int g_mainUiSw = 1024, g_mainUiSh = 768, g_mainUiFocus = 0;
-static int g_mainUiPanel = 0, g_mainUiFlyout = -1, g_mainUiPressed = -1, g_mainUiBackdrop = 40;
+static int g_mainUiPanel = 0, g_mainUiFlyout = -1, g_mainUiPressed = -1;
 static bool g_mainUiInputSeed = false;
 static unsigned g_mainUiTextRevision = 0;
 static unsigned long g_mainUiFonts[4]{};
@@ -49,7 +50,7 @@ Label Button(const MainUiLayoutSlot&,Box b,COLORREF ink,bool,bool,bool,bool,bool
     ++plates; return {b.x,b.w,ink};
 }
 }
-void MainUiSettingsChanged() { ++saves; }
+void MainUiSettingsChanged() { assert(!MainUiEditorActive()); ++saves; }
 static int mouseX=-1,mouseY=-1,key=-1;
 short EditorTestKey(int vk){return key==vk?short(0x8000):0;}
 bool MainUiMouse(int* x,int* y){*x=mouseX;*y=mouseY;return mouseX>=0;}
@@ -214,6 +215,11 @@ int main() {
     assert(savedTheme==1&&saves==1);
     MainUiEditorBegin();
     MainUiEditorAction(723);
+    MainUiEditorAction(725);
+    assert(savedTheme == 1 && saves == 1 && g_mainUiBackdrop == 40);
+    assert(g_mainUiAppliedLayout.slots[0].w == savedWidth + 10);
+    MainUiEditorBegin();
+    MainUiEditorAction(723);
     MainUiDrawEditor(false);assert(previewTheme==kMainUiDefaultTheme&&savedTheme==1);
     assert(g_mainUiBackdrop == 40);
     MainUiEditorAction(724);
@@ -376,7 +382,8 @@ def main():
     runtime = (CORE / "ui_main/skeeto_mainui_dispatch.cpp").read_text(encoding="utf-8")
     start = runtime.index("bool MainUiEditorCopyLayout(")
     navigation = runtime[runtime.index("int MainUiFocusStep("):runtime.index("bool MainUiMouse(")]
-    adapter = navigation + runtime[start:]
+    config = (CORE / "ui_main/skeeto_mainui_config.cpp").read_text(encoding="utf-8")
+    adapter = navigation + runtime[start:] + block(config, r"^void MainUiApplyEditorAppearance\(")
     with tempfile.TemporaryDirectory(prefix="skeeto-mainui-editor-") as temp:
         folder = Path(temp)
         cpp = write_cpp(folder / "fixture.cpp", HOST + adapter + CASES)

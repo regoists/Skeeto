@@ -15,6 +15,11 @@ extern int g_mainUiButtonLimit;
 void MainUiRememberHomePreference(bool enabled);
 void MainUiSelectAccent(int accent);
 void MainUiSelectBackdropColor(int rgb);
+void MainUiAdjustBackdropOpacity(int percent);
+void MainUiToggleBackdropFollow();
+void MainUiApplyEditorAppearance(int theme, bool resetBackdrop);
+int MainUiNextButtonLimit(); // Zero if shrinking would discard existing slots.
+void MainUiToggleButtonLimit();
 void MainUiToggleServerHistory();
 void MainUiToggleServerQuery();
 void MainUiToggleBattleArchive();

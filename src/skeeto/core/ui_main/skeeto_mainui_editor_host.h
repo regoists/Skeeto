@@ -13,14 +13,11 @@ struct MainUiEditorView {
     int fontPx[4];
 };
 
-// Saved layout and live controls belong to the Paint host.
+// The Paint host gates editing on input readiness and manages live controls.
 bool MainUiEditorCopyLayout(MainUiLayoutSlot (&draft)[kMainUiLayoutMax], int& count, bool& decor);
-void MainUiEditorApplyLayout(const MainUiLayoutSlot (&draft)[kMainUiLayoutMax], int count, bool decor, bool resetBackdrop);
 void MainUiEditorEnterHome();
 void MainUiEditorLeaveHome();
 void MainUiEditorInvalidateText();
-int MainUiEditorButtonLimit();
-int MainUiEditorBackdrop();
 bool MainUiEditorUnderlay();
 int MainUiEditorFocus();
 void MainUiEditorSetFocus(int action);

@@ -66,6 +66,16 @@ void MainUiLayoutReset() {
 	ResetLayout(g_mainUiAppliedLayout);
 }
 
+void MainUiLayoutCommit(const MainUiLayoutSlot (&draft)[kMainUiLayoutMax], int count, bool decor) {
+	std::memcpy(g_mainUiAppliedLayout.slots, draft, sizeof(draft));
+	g_mainUiAppliedLayout.count = count;
+	g_mainUiAppliedLayout.hideDecor = !decor;
+}
+
+void MainUiLayoutToggleDecor() {
+	g_mainUiAppliedLayout.hideDecor = !g_mainUiAppliedLayout.hideDecor;
+}
+
 // Subpages follow the same hint component visibility as the homepage preset.
 bool MainUiLayoutHasNavigationHint() {
  for(int i=0;i<g_mainUiAppliedLayout.count;++i){const auto& b=g_mainUiAppliedLayout.slots[i];if(b.action==935&&b.visible&&b.opacity!=0&&b.parent<0)return true;}

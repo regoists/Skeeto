@@ -368,7 +368,7 @@ void MainUiEditorAction(int action) {
 		for(int i=0;i<g_mainUiDraftCount;++i)if(g_mainUiDraft[i].action==903&&!descendants[i]&&MainUiEditorParentAllowed(g_mainUiDraft[i].id,b.id))parents[n++]=g_mainUiDraft[i].id;
 		for(int i=0;i<n;++i)if(parents[i]==b.parent)at=i;b.parent=parents[(at+1)%n];break;}
 	case 720:case 721: {
-		if(g_mainUiDraftCount>=MainUiEditorButtonLimit()){g_mainUiEditStatus=1;return;}
+		if(g_mainUiDraftCount>=g_mainUiButtonLimit){g_mainUiEditStatus=1;return;}
 		MainUiLayoutSlot next=action==721?b:MainUiLayoutBlank();next.id=MainUiEditorUnusedId();
 		if(action==720){next.action=902;next.parent=!g_mainUiDraftCount?-1:b.action==903?b.id:b.parent;next.x=340;next.y=125;next.w=232;next.h=42;}
 		else {next.x+=12;next.y+=12;}
@@ -378,8 +378,11 @@ void MainUiEditorAction(int action) {
 		break;
 	case 723:g_mainUiDraftTheme=kMainUiDefaultTheme;g_mainUiDraftDefaultBackdrop=true;MainUiLayoutDefault(g_mainUiDraft,&g_mainUiDraftCount);g_mainUiDraftDecor=true;g_mainUiEditSelected=0;break;
 	case 724:
-		if(g_mainUiDraftTheme>=0)MainUiSetTheme(g_mainUiDraftTheme);
-		MainUiEditorApplyLayout(g_mainUiDraft, g_mainUiDraftCount, g_mainUiDraftDecor, g_mainUiDraftDefaultBackdrop);MainUiEditorAbort();MainUiSettingsChanged();return;
+		MainUiApplyEditorAppearance(g_mainUiDraftTheme, g_mainUiDraftDefaultBackdrop);
+		MainUiLayoutCommit(g_mainUiDraft, g_mainUiDraftCount, g_mainUiDraftDecor);
+		MainUiEditorAbort();
+		MainUiSettingsChanged();
+		return;
 	case 725:MainUiEditorAbort();return;
 	}
 	for(int i=0;i<g_mainUiDraftCount;++i)MainUiLayoutClamp(g_mainUiDraft[i]);
@@ -389,7 +392,7 @@ void MainUiEditorAddServer(int parent){
  MainUiEditorBegin();if(!g_mainUiEditing)return;
  int at=-1;for(int i=0;i<g_mainUiDraftCount;++i)if(g_mainUiDraft[i].id==parent&&(g_mainUiDraft[i].action==903||g_mainUiDraft[i].action==217))at=i;
  if(at<0)for(int i=0;i<g_mainUiDraftCount;++i)if(g_mainUiDraft[i].action==903&&g_mainUiDraft[i].parent<0&&!wcscmp(g_mainUiDraft[i].text,UiText(UiId::MainUiFavoritesTab,L"收藏服务器"))){at=i;break;}
- if(g_mainUiDraftCount+(at<0?2:1)>MainUiEditorButtonLimit()){g_mainUiEditStatus=1;return;}
+ if(g_mainUiDraftCount+(at<0?2:1)>g_mainUiButtonLimit){g_mainUiEditStatus=1;return;}
  // Explicit Add also works from a list action, never placing the entry on Home.
  if(at<0){at=g_mainUiDraftCount++;auto& menu=g_mainUiDraft[at];menu=MainUiLayoutBlank();menu.id=MainUiEditorUnusedId();menu.x=560;menu.y=262;
   wcscpy_s(menu.text,UiText(UiId::MainUiFavoritesTab,L"收藏服务器"));WideCharToMultiByte(CP_UTF8,0,menu.text,-1,menu.title,192,nullptr,nullptr);}
@@ -444,7 +447,7 @@ void MainUiEditorPoll() {
 void MainUiDrawEditor(bool registration) {
 	const auto view=MainUiEditorGetView();
 	const int focus=MainUiEditorFocus();
-	const int backdrop=MainUiEditorBackdrop();
+	const int backdrop=g_mainUiBackdrop;
 	float s=(view.width-48.f)/1040.f;float q=(view.height-48.f)/600.f;if(q<s)s=q;
 	auto U=[=](int n){return(int)(n*s+.5f);};int ox=(view.width-U(1040))/2,oy=(view.height-U(600))/2;
 	const COLORREF white=RGB(244,245,246),muted=RGB(180,188,197),accent=MainUiAccentColor();
@@ -617,7 +620,7 @@ void MainUiDrawEditor(bool registration) {
 	button(476,510,234,30,718,UiText(g_mainUiEditShowHidden?UiId::MainUiEditorHideHidden:UiId::MainUiEditorShowHidden,g_mainUiEditShowHidden?L"隐藏项：显示（点击收起）":L"显示隐藏项（用于恢复）"));
 	const UiTextEntry toolbar[]={{UiId::MainUiEditorAdd,L"新增按钮"},{UiId::MainUiEditorDuplicate,L"复制按钮"},{UiId::MainUiEditorDelete,L"删除按钮及子项"},{UiId::MainUiEditorReset,L"恢复默认"},{UiId::MainUiEditorApply,L"应用并保存"},{UiId::MainUiCancel,L"取消"}};
 	for(int i=0;i<6;++i)button(i*174,551,164,34,720+i,UiText(toolbar[i].id,toolbar[i].chinese));
-	if(g_mainUiEditStatus==1){if(!registration){swprintf_s(number,UiText(UiId::MainUiEditorLimit,L"按钮数量已达 %d 个；在主菜单设置调整上限。"),MainUiEditorButtonLimit());text(0,590,number,1040,accent);}}
+	if(g_mainUiEditStatus==1){if(!registration){swprintf_s(number,UiText(UiId::MainUiEditorLimit,L"按钮数量已达 %d 个；在主菜单设置调整上限。"),g_mainUiButtonLimit);text(0,590,number,1040,accent);}}
     else if(g_mainUiEditStatus==4)text(0,590,UiText(UiId::FindInputFailed,L"文字输入暂时不可用，请重试。"),1040,accent);
     if(g_mainUiEditTextField) {
         const auto& slot = g_mainUiDraft[g_mainUiEditSelected];
