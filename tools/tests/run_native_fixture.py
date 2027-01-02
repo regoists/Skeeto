@@ -13,7 +13,7 @@ UI_TEXT = CORE / "shared/skeeto_ui_text.cpp"
 # Extra sources, fixture compiler flags, libraries, and linker flags.
 FIXTURES = {
     "mainui_services": (
-        [CORE / "ui_main/skeeto_mainui_services.cpp"],
+        [CORE / "ui_main/skeeto_mainui_services.cpp", CORE / "platform/skeeto_text_input.cpp"],
         ["/W3", CRT, "/DSKEETO_MAINUI_SERVICE_TEST"],
         ["ws2_32.lib", "user32.lib", "shell32.lib", "ole32.lib", "comdlg32.lib"], [],
     ),

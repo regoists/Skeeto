@@ -1,5 +1,5 @@
 #pragma once
-#include "shared/skeeto_inline_edit.h"
+#include "platform/skeeto_inline_edit.h"
 
 namespace skedit {
 struct View {

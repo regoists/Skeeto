@@ -6,7 +6,7 @@
 #include "clientux/listen/skeeto_listen_local.h"
 #include "macro/session.h"
 #include "menu/shell/skeeto_menu_input_runtime.h"
-#include "shared/skeeto_inline_edit.h"
+#include "platform/skeeto_inline_edit.h"
 #include "ui_main/skeeto_mainui_background.h"
 #include "ui_main/skeeto_mainui_shell_state.h"
 #include <cstdio>

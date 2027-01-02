@@ -4,7 +4,7 @@
 #include "macro/document.h"
 #include "macro/studio.h"
 #include "clientux/system/skeeto_semi_weapon.h"
-#include "shared/skeeto_inline_edit.h"
+#include "platform/skeeto_inline_edit.h"
 #include <atomic>
 #include <cassert>
 #include <cstdio>

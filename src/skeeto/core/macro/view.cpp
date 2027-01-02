@@ -6,7 +6,7 @@
 #include "bus/helpers/skeeto_engine_commands.h"
 #include "bus/skeeto_game_window.h"
 #include "shared/skeeto_atlas_pixels.h"
-#include "shared/skeeto_inline_edit.h"
+#include "platform/skeeto_inline_edit.h"
 #include "hud/ammo/skeeto_overlay_window.h"
 
 namespace skmacro::editor {

@@ -75,7 +75,7 @@ class DailyHistory(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='skeeto-daily-history-') as tmp:
             folder = Path(tmp)
             cpp = write_cpp(folder / 'fixture.cpp', FIXTURE)
-            compile_cpp([cpp], folder / 'fixture.exe', flags=(*CPP17, '/W3', '/D_CRT_SECURE_NO_WARNINGS'),
+            compile_cpp([cpp, CORE / 'platform/skeeto_text_input.cpp'], folder / 'fixture.exe', flags=(*CPP17, '/W3', '/D_CRT_SECURE_NO_WARNINGS'),
                         includes=[CORE], libs=['ws2_32.lib', 'user32.lib', 'shell32.lib', 'ole32.lib', 'comdlg32.lib'])
             game = folder / 'game'
             (game / 'left4dead2').mkdir(parents=True)

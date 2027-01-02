@@ -124,7 +124,7 @@ static int g_escUiSelected=0,g_escUiIoKind=0,g_escUiIoProfile=1,g_escUiProfile=1
 static std::atomic_int g_escUiIoJob{0},g_escUiIoResult{0};
 static EscUiStatus g_escUiStatus=EscUiStatus::Ready;
 static unsigned g_escUiTextRequest=0;
-static void MainUiServicesCancelText(unsigned){}
+#include "platform/skeeto_text_input.h"
 static unsigned MainUiServicesText(const wchar_t*,const char*){return 1;}
 static int openedFolders=0;
 static bool MainUiServicesOpen(int,const char*){++openedFolders;return true;}
@@ -414,7 +414,7 @@ void check_lifetime(){
         folder = Path(temp)
         cpp = write_cpp(folder / "fixture.cpp", source)
         exe = folder / "fixture.exe"
-        compile_cpp([cpp, layout.parent / "skeeto_escui_controls.cpp"], exe, flags=('/O2', *CPP17, '/W4', '/WX', '/D_CRT_SECURE_NO_WARNINGS'), includes=[CORE], libs=['shell32.lib'])
+        compile_cpp([cpp, layout.parent / "skeeto_escui_controls.cpp", CORE / "platform/skeeto_text_input.cpp"], exe, flags=('/O2', *CPP17, '/W4', '/WX', '/D_CRT_SECURE_NO_WARNINGS'), includes=[CORE], libs=['shell32.lib'])
         check_fixture(exe)
         art = folder / "art.exe"
         compile_cpp([Path(__file__).with_name("test_esc_art.cpp"), layout.parent / "skeeto_esc_skin.cpp",

@@ -4,7 +4,7 @@ from pathlib import Path
 import re
 import tempfile
 
-from test_support.harness import CPP17, block, check_fixture, compile_cpp, locate, write_cpp
+from test_support.harness import CORE, CPP17, block, check_fixture, compile_cpp, locate, write_cpp
 
 
 def definitions(source, *names):
@@ -24,7 +24,7 @@ def production_source():
         block(local, r"^static const LocalPlayCharPick kLocalPlayChars") + ";",
         definitions(local, "LocalPlayQueueCharacter", "LocalPlayPumpCharacterCommand"),
         definitions(home, "MainUiRestore"),
-        definitions(services, "MainUiServicesTextOwnsWindow", "MainUiServicesCancelText"),
+        definitions(services, "MainUiServicesTextOwnsWindow"),
         definitions(menu, "MenuPollDialogFocus"),
         definitions(picker, "FeedbackPickerCancelInput", "FeedbackPickerPump"),
     ))
@@ -43,7 +43,8 @@ def main():
         folder = Path(temp)
         write_cpp(folder / "menu_handoff_production.inc", production_source())
         exe = folder / "menu_handoff.exe"
-        compile_cpp([Path(__file__).with_suffix(".cpp")], exe, flags=CPP17, includes=[folder])
+        compile_cpp([Path(__file__).with_suffix(".cpp"), CORE / "platform/skeeto_text_input.cpp"],
+                    exe, flags=CPP17, includes=[folder, CORE])
         check_fixture(exe)
 
 

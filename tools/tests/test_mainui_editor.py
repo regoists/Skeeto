@@ -18,7 +18,7 @@ HOST = r"""
 #include "ui_main/skeeto_mainui_layout.h"
 #include "ui_main/skeeto_mainui_home_paint.h"
 #include "ui_main/skeeto_mainui_services.h"
-#include "shared/skeeto_inline_edit.h"
+#include "platform/skeeto_inline_edit.h"
 
 #include <cassert>
 #include <initializer_list>

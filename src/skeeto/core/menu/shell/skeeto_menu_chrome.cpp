@@ -1,6 +1,6 @@
 #include "menu/shell/art/skeeto_menu_art.h"
 #include "shared/skeeto_animation_clock.h"
-#include "shared/skeeto_inline_edit.h"
+#include "platform/skeeto_inline_edit.h"
 #include "shared/ui_ids/common.generated.h"
 #include "shared/ui_ids/menu.generated.h"
 #include "menu/shell/skeeto_menu_chrome.h"

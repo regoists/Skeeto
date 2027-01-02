@@ -62,29 +62,32 @@ void FinishSession(unsigned cycle) {
     LocalPlayPumpCharacterCommand();
     LocalPlayPumpCharacterCommand();
     assert(g_charCommandPending == -1 && unsigned(sounds) == cycle);
-    const unsigned ticket = cycle * 2;
+    if (cycle == 1) sktext::Start();
+    const auto ticket = sktext::Reserve();
+    assert(ticket);
     g_menuPage = kMenuPageFeedbackPicker;
     g_feedbackPickerGeneration = DlcCatalogGeneration();
-    g_feedbackPickerText = activeTextTicket = ticket;
-    dialogTextTicket = ticket - 1;
+    g_feedbackPickerText = ticket;
+    sktext::DialogOpened(ticket + 1);
     profileDialog.window = foreground = &dialog;
     MenuTick();
     result = MainUiTextResult::None;
     FeedbackPickerPump();
     assert(g_menuParked && g_feedbackPickerText == ticket);
-    dialogTextTicket = ticket;
+    sktext::DialogClosed();
+    sktext::DialogOpened(ticket);
     FeedbackPickerPump();
     assert(!g_menuParked);
     if (cycle % 2 == 0) {
         result = MainUiTextResult::Accepted;
         FeedbackPickerPump();
         assert(!g_feedbackPickerText && !wcscmp(g_feedbackPickerQuery, L"role"));
-        activeTextTicket = 0; // The simulated dialog consumed the accepted request.
     }
     LevelInit();
     Frame(false, false, true);
     FeedbackPickerPump();
-    assert(!g_menuVisible && !g_menuParked && !g_feedbackPickerText && !activeTextTicket);
+    assert(!g_menuVisible && !g_menuParked && !g_feedbackPickerText && !sktext::Owns(ticket));
+    sktext::DialogClosed();
     assert(world::g_mapEnterGameThreadResetPending && world::disconnects == cycle - 1);
     Frame(false, false, true);
     now += cycle % 2 ? 12000 : 250;

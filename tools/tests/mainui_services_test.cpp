@@ -8,6 +8,7 @@
 #include <vector>
 #include <thread>
 #include <random>
+#include "platform/skeeto_text_input.h"
 #include "ui_main/skeeto_mainui_services.h"
 #include "test_support/private_desktop.h"
 
@@ -107,20 +108,20 @@ static void Network(int family,bool bracket=true,bool silentFirst=false){
 }
 static void TextRequests(const char* gameRoot){
  MainUiServicesInit(gameRoot);wchar_t output[384]{};
- auto inlineTicket=MainUiServicesReserveText();assert(inlineTicket);
+ auto inlineTicket=sktext::Reserve();assert(inlineTicket);
  assert(!MainUiServicesText(L"", "Skeeto competing dialog"));
- MainUiServicesCancelText(inlineTicket+1);assert(!MainUiServicesReserveText());
- MainUiServicesCancelText(inlineTicket);
+ sktext::Release(inlineTicket+1);assert(!sktext::Reserve());
+ sktext::Release(inlineTicket);
  auto first=MainUiServicesText(L"", "Skeeto dialog input test",64);assert(first);
  assert(!MainUiServicesText(L"other", "Skeeto competing editor test"));
- MainUiServicesCancelText(first+1);MainUiServicesWorkerPump();
+ sktext::Release(first+1);MainUiServicesWorkerPump();
  HWND window=nullptr;DWORD until=GetTickCount()+2000;
  while((LONG)(GetTickCount()-until)<0){window=FindWindowW(nullptr,L"Skeeto dialog input test");if(window&&GetDlgItem(window,100))break;Sleep(1);}assert(window);
  assert(SendDlgItemMessageW(window,100,EM_GETLIMITTEXT,0,0)==64);
  assert(MainUiServicesTextOwnsWindow(first,(uintptr_t)window));
  assert(!MainUiServicesTextOwnsWindow(first+1,(uintptr_t)window));
  assert(!MainUiServicesTextOwnsWindow(first,(uintptr_t)GetDesktopWindow()));
- assert(!MainUiServicesReserveText());
+ assert(!sktext::Reserve());
  assert(MainUiServicesTakeText(first+1,output,384)==MainUiTextResult::None);
  SetDlgItemTextW(window,100,L"持枪 镜像");SendMessageW(window,WM_COMMAND,IDOK,0);
  MainUiTextResult result=MainUiTextResult::None;until=GetTickCount()+2000;
@@ -128,10 +129,10 @@ static void TextRequests(const char* gameRoot){
  assert(result==MainUiTextResult::Accepted&&!wcscmp(output,L"持枪 镜像"));
  auto second=MainUiServicesText(L"kept", "Skeeto cancelled input test");assert(second&&second!=first);MainUiServicesWorkerPump();until=GetTickCount()+2000;window=nullptr;
  while((LONG)(GetTickCount()-until)<0){window=FindWindowW(nullptr,L"Skeeto cancelled input test");if(window&&GetDlgItem(window,100))break;Sleep(1);}assert(window);
- MainUiServicesCancelText(first);assert(MainUiServicesTakeText(first,output,384)==MainUiTextResult::None);
+ sktext::Release(first);assert(MainUiServicesTakeText(first,output,384)==MainUiTextResult::None);
  SendMessageW(window,WM_COMMAND,IDCANCEL,0);until=GetTickCount()+2000;
  while((LONG)(GetTickCount()-until)<0){MainUiServicesWorkerPump();result=MainUiServicesTakeText(second,output,384);if(result!=MainUiTextResult::None)break;Sleep(1);}assert(result==MainUiTextResult::Cancelled);
- auto queued=MainUiServicesText(L"discard", "Skeeto never opened input");assert(queued);MainUiServicesCancelText(queued);MainUiServicesWorkerPump();assert(!FindWindowW(nullptr,L"Skeeto never opened input"));
+ auto queued=MainUiServicesText(L"discard", "Skeeto never opened input");assert(queued);sktext::Release(queued);MainUiServicesWorkerPump();assert(!FindWindowW(nullptr,L"Skeeto never opened input"));
  auto pending=MainUiServicesText(L"", "Skeeto shutdown input");assert(pending);MainUiServicesShutdown();assert(!FindWindowW(nullptr,L"Skeeto shutdown input"));
  char path[MAX_PATH]{};sprintf_s(path,"%s\\left4dead2\\skeeto\\mainmenu",gameRoot);assert(GetFileAttributesA(path)==INVALID_FILE_ATTRIBUTES);
  puts("PASS: text tickets isolate editors/search, wrong cancellation is inert, Unicode accepted, 64-char input, cancellation delivered, no main-menu files created");
@@ -177,7 +178,7 @@ int main(int argc,char** argv){
   wchar_t text[384]{};bool ready=false;textEnd=GetTickCount()+2000;
   while((LONG)(GetTickCount()-textEnd)<0){MainUiServicesWorkerPump();if(MainUiServicesTakeText(request,text,384)==MainUiTextResult::Accepted){ready=true;break;}Sleep(1);}assert(ready&&!wcscmp(text,L"中文 ABC Mixed"));assert(MainUiServicesTakeText(request,text,384)==MainUiTextResult::None);
   // A queued input cancelled before starting cannot create a window or publish text.
-  request=MainUiServicesText(L"discard", "Skeeto cancelled text test");assert(request);MainUiServicesCancelText(request);MainUiServicesWorkerPump();assert(!FindWindowW(nullptr,L"Skeeto cancelled text test"));assert(MainUiServicesTakeText(request,text,384)==MainUiTextResult::None);
+  request=MainUiServicesText(L"discard", "Skeeto cancelled text test");assert(request);sktext::Release(request);MainUiServicesWorkerPump();assert(!FindWindowW(nullptr,L"Skeeto cancelled text test"));assert(MainUiServicesTakeText(request,text,384)==MainUiTextResult::None);
  }
  HANDLE shutdownGate=nullptr;
  if(!strcmp(argv[2],"read")){shutdownGate=CreateEventW(nullptr,TRUE,FALSE,nullptr);assert(shutdownGate);MainUiServicesTestDialogGate(shutdownGate);

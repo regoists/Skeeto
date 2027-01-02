@@ -1,7 +1,6 @@
-#include "ui_main/skeeto_inline_edit_state.h"
-#include "ui_main/skeeto_mainui_editor_host.h"
+#include "platform/skeeto_inline_edit_state.h"
 #include "bus/skeeto_game_window.h"
-#include "ui_main/skeeto_mainui_services.h"
+#include "platform/skeeto_text_input.h"
 #include <commctrl.h>
 #include <imm.h>
 #include <algorithm>
@@ -69,7 +68,7 @@ LRESULT CALLBACK Input(HWND box, UINT message, WPARAM key, LPARAM data,
         }
         child.store(nullptr);
         unsigned expected = ticket;
-        if (current.compare_exchange_strong(expected, 0)) MainUiServicesCancelText(ticket);
+        if (current.compare_exchange_strong(expected, 0)) sktext::Release(ticket);
         break;
     }
     case WM_IME_STARTCOMPOSITION:
@@ -120,7 +119,7 @@ unsigned Begin(const wchar_t* seed, int limit) {
     if (!parent || !focus || (focus != parent && !IsChild(parent, focus)) ||
         GetWindowThreadProcessId(parent, nullptr) != GetCurrentThreadId() || child.load() ||
         !seed || limit < 1 || limit > 383 || wcsnlen(seed, 384) > static_cast<size_t>(limit)) return 0;
-    const unsigned ticket = MainUiServicesReserveText();
+    const unsigned ticket = sktext::Reserve();
     if (!ticket) return 0;
     // Native single-line EDIT handles Unicode, IME, selection and clipboard.
     // Its zero-area child stays inside the client. ISurface draws the field.
@@ -128,7 +127,7 @@ unsigned Begin(const wchar_t* seed, int limit) {
         0, 0, 0, 0, parent, nullptr, GetModuleHandleW(nullptr), nullptr);
     if (!box || !SetWindowSubclass(box, Input, ticket, 0)) {
         if (box) DestroyWindow(box);
-        MainUiServicesCancelText(ticket);
+        sktext::Release(ticket);
         return 0;
     }
     edit = {};
@@ -155,7 +154,7 @@ void End(unsigned ticket) {
     HWND box = child.load();
     unsigned expected = ticket;
     if (!current.compare_exchange_strong(expected, 0)) return;
-    MainUiServicesCancelText(ticket);
+    sktext::Release(ticket);
     if (GetWindowThreadProcessId(box, nullptr) == GetCurrentThreadId()) Close(box);
     else PostMessageW(box, kRelease, ticket, 0);
 }
