@@ -13,6 +13,8 @@ FIXTURE = r'''
 #include <atomic>
 #include <cassert>
 #include "hud/shared/skeeto_hud_layout.h"
+#include "clientux/listen/skeeto_silent_si.h"
+#include <algorithm>
 #include "settings/skeeto_settings_save_schedule.h"
 
 static std::atomic_bool g_menuHoldReset{false};
@@ -32,9 +34,9 @@ PAGE_IDS
 GAUGE_TYPE;
 static AmmoGaugeSettings g_ammoGauge{1};
 static bool g_optCacheOffload = false;
-static bool g_routeProgressAbs=false, g_cacheHudAbs=false, g_siWarnAbs=true, g_tongueCutAbs=true;
+static bool g_routeProgressAbs=false, g_cacheHudAbs=false, g_tongueCutAbs=true;
 static int g_routeProgressX=0, g_routeProgressY=0, g_cacheHudOffX=0, g_cacheHudOffY=0, g_cacheHudAlign=0;
-static int g_siWarnOffX=10, g_siWarnOffY=10, g_siWarnAlign=0;
+static SiWarningHudSettings s_siWarning;
 static int g_tongueCutOffX=10, g_tongueCutOffY=10, g_tongueCutAlign=0;
 static int g_ammoSegOffX=10, g_ammoSegOffY=10;
 static bool g_ammoSegAbs=true;
@@ -50,7 +52,7 @@ static int ClampAdd(int v, int d, int lo, int hi) { v += d; if (v < lo) v = lo; 
 bool g_optHudResolutionScale = false;
 bool SurfGetScreenSize(int* w, int* h) { *w = 1920; *h = 1080; return true; }
 static void ClampAmmoSegHud() {}
-static void ClampSiWarningHud() {}
+WARNING_NUDGE
 static void ClampTongueCutHud() {}
 static void AmmoSegHudNudgeScreen(int dx, int dy) { HudNudgeAbs(&g_ammoSegAbs, &g_ammoSegOffX, &g_ammoSegOffY, 0, dx, dy); }
 static void SpeedNudgeScreen(int dx, int dy) { HudNudgeAbs(nullptr, &overlayX, &overlayY, 0, dx, dy); }
@@ -113,6 +115,7 @@ static void HoldOneSecond(int page, int* coordinate) {
 }
 
 int main() {
+    s_siWarning.position = {true, 0, 10, 10};
     // One move, then wait past the deadline.
     Show(kMenuPageSpeed); overlayX = 10; now = 1000; saves = 0;
     held = 1; MenuTickHudMove(); held = 0; MenuTickHudMove();
@@ -124,10 +127,10 @@ int main() {
     Settle();
     assert(saves == 1 && g_ammoSegOffX == 11);
 
-    Show(kMenuPageSiWarningHud); g_siWarnOffX = 10; now = 1000; saves = 0;
+    Show(kMenuPageSiWarningHud); s_siWarning.position.x = 10; now = 1000; saves = 0;
     held = 1; MenuTickHudMove(); held = 0; MenuTickHudMove();
     Settle();
-    assert(saves == 1 && g_siWarnOffX == 11);
+    assert(saves == 1 && s_siWarning.position.x == 11);
 
     Show(kMenuPageTongueCutHud); g_tongueCutOffX = 10; now = 1000; saves = 0;
     held = 1; MenuTickHudMove(); held = 0; MenuTickHudMove();
@@ -141,39 +144,39 @@ int main() {
 
     HoldOneSecond(kMenuPageSpeed, &overlayX);
     HoldOneSecond(kMenuPageAmmoGfxHud, &g_ammoSegOffX);
-    HoldOneSecond(kMenuPageSiWarningHud, &g_siWarnOffX);
+    HoldOneSecond(kMenuPageSiWarningHud, &s_siWarning.position.x);
     HoldOneSecond(kMenuPageTongueCutHud, &g_tongueCutOffX);
     HoldOneSecond(kMenuPageOverlayAmmo, &overlayX);
     HoldOneSecond(kMenuPageMenuStyle, &overlayX);
 
     // A second move before the deadline still ends as one save.
-    g_siWarnOffX = 10; now = 1000; saves = 0;
+    s_siWarning.position.x = 10; now = 1000; saves = 0;
     Show(kMenuPageSiWarningHud); held = 1; MenuTickHudMove();
     held = 0; MenuTickHudMove();
     now = 1100; held = 1; MenuTickHudMove(); held = 0; MenuTickHudMove();
     Settle();
-    assert(saves == 1 && g_siWarnOffX == 12);
+    assert(saves == 1 && s_siWarning.position.x == 12);
     // A hold belongs to the page it started on: it does not carry into another page.
     Show(kMenuPageSpeed); Tick(true);
-    g_siWarnOffX = 10; g_menuPage = kMenuPageSiWarningHud;
+    s_siWarning.position.x = 10; g_menuPage = kMenuPageSiWarningHud;
     for (int i = 0; i < 600; ++i) Tick(true);
-    assert(g_siWarnOffX == 10);
+    assert(s_siWarning.position.x == 10);
     Tick(false); Tick(true);
-    assert(g_siWarnOffX == 11);
+    assert(s_siWarning.position.x == 11);
     // Park (or close) and resume: still held does nothing; a new press keeps the 220 ms delay.
     g_menuParked = true; Tick(true); g_menuParked = false;
     for (int i = 0; i < 600; ++i) Tick(true);
-    assert(g_siWarnOffX == 11);
+    assert(s_siWarning.position.x == 11);
     Tick(false); Tick(true);
     for (int i = 0; i < 200; ++i) Tick(true);
-    assert(g_siWarnOffX == 12);
+    assert(s_siWarning.position.x == 12);
     Tick(false);
     Settle();
     // Tick rollover still schedules one save and keeps the new coordinate.
-    g_siWarnOffX = 10; now = 0xFFFFFFF0u; saves = 0;
+    s_siWarning.position.x = 10; now = 0xFFFFFFF0u; saves = 0;
     held = 1; MenuTickHudMove(); held = 0; MenuTickHudMove();
     now = 0xFFFFFFF0u + 400u; Pump();
-    assert(saves == 1 && g_siWarnOffX == 11);
+    assert(saves == 1 && s_siWarning.position.x == 11);
 
     // Shift applies the large step exactly once, on press and on repeat.
     shift = true;
@@ -181,10 +184,10 @@ int main() {
     held = 1; MenuTickHudMove(); held = 0; MenuTickHudMove();
     Settle();
     assert(saves == 1 && overlayX == 42);
-    Show(kMenuPageSiWarningHud); g_siWarnOffX = 10; now = 1000; saves = 0;
+    Show(kMenuPageSiWarningHud); s_siWarning.position.x = 10; now = 1000; saves = 0;
     Hold(kMenuPageSiWarningHud, 261);
     Settle();
-    assert(saves == 1 && g_siWarnOffX == 10 + 3 * 32);
+    assert(saves == 1 && s_siWarning.position.x == 10 + 3 * 32);
     shift = false;
 
     // Clamp: moving past the limit stops there and still settles into one save.
@@ -196,24 +199,24 @@ int main() {
     shift = false;
 
     // Re-entry: leaving and returning needs a fresh press and keeps the delay.
-    Show(kMenuPageSiWarningHud); g_siWarnOffX = 10; now = 1000; saves = 0;
+    Show(kMenuPageSiWarningHud); s_siWarning.position.x = 10; now = 1000; saves = 0;
     held = 1; MenuTickHudMove(); held = 0; MenuTickHudMove();
     Show(kMenuPageSpeed); Show(kMenuPageSiWarningHud);
     held = 1; MenuTickHudMove(); held = 0; MenuTickHudMove();
     Settle();
-    assert(saves == 1 && g_siWarnOffX == 12);
+    assert(saves == 1 && s_siWarning.position.x == 12);
 
     // Frames that only draw and pump neither move nor save again.
     saves = 0;
     for (int i = 0; i < 1000; ++i) { Pump(); ++now; }
-    assert(saves == 0 && g_siWarnOffX == 12);
+    assert(saves == 0 && s_siWarning.position.x == 12);
 
     // A hold that crosses the tick rollover keeps its cadence and saves once.
-    g_siWarnOffX = 10; now = 0xFFFFFF00u; saves = 0;
+    s_siWarning.position.x = 10; now = 0xFFFFFF00u; saves = 0;
     Show(kMenuPageSiWarningHud); now = 0xFFFFFF00u;
     Hold(kMenuPageSiWarningHud, 1000);
     Settle();
-    assert(saves == 1 && g_siWarnOffX == 31);
+    assert(saves == 1 && s_siWarning.position.x == 31);
 }
 '''
 
@@ -287,7 +290,10 @@ def main():
     source = locate("skeeto_menu_input_runtime.cpp").read_text(encoding="utf-8-sig")
     dispatch = locate("skeeto_menu_route_dispatch.cpp").read_text(encoding="utf-8-sig")
     wrappers = dispatch[dispatch.index("// Movement operations"):dispatch.index("} // namespace")]
-    for name in ("MenuNudgeAmmoSeg", "MenuNudgeSiWarning", "MenuNudgeTongueCut", "MenuNudgeOverlayHud"):
+    warning = locate("skeeto_notice_hud_settings.cpp").read_text(encoding="utf-8-sig")
+    si_move = block(warning, r"^void ClampSiWarningHud\(") + "\n" + block(warning, r"^void SiWarningHudNudge\(")
+    assert "SaveSettings" not in si_move
+    for name in ("MenuNudgeAmmoSeg", "MenuNudgeTongueCut", "MenuNudgeOverlayHud"):
         body = block(wrappers, rf"^void {name}\(")
         assert "SaveSettings" not in body, body
     assert "RequestDeferredSettingsSave" in block(wrappers, r"^void MenuNudgeOverlayHud\(")
@@ -301,8 +307,9 @@ def main():
     # A new movable page needs no edit here: stub any owner operation the fixture does not model.
     owners = sorted(set(re.findall(r"MenuMovePx<(\w+)>", move_switch)))
     extra = "".join(f"STUB({name}) " for name in owners
-                    if not re.search(rf"\b{name}\b", FIXTURE + wrappers))
+                    if not re.search(rf"\b{name}\b", FIXTURE + wrappers + si_move))
     text = FIXTURE.replace("PAGE_IDS", ids).replace("PRODUCTION", extra + "\n" + production)
+    text = text.replace("WARNING_NUDGE", si_move)
     ammo = locate("skeeto_ammo_hud.h").read_text(encoding="utf-8-sig")
     text = text.replace("GAUGE_TYPE", block(ammo, r"^struct AmmoGaugeSettings "))
     # NativeUiMenuNudge is called with three arguments.

@@ -108,11 +108,6 @@ void MenuNudgeMateAlert(int dx, int dy) {
 	MateAlertNudgeScreen(Kind, dx, dy);
 }
 
-void MenuNudgeSiWarning(int dx, int dy) {
-	HudNudgeAbs(&g_siWarnAbs, &g_siWarnOffX, &g_siWarnOffY, g_siWarnAlign, dx, dy);
-	ClampSiWarningHud();
-}
-
 void MenuNudgeTongueCut(int dx, int dy) {
 	HudNudgeAbs(&g_tongueCutAbs, &g_tongueCutOffX, &g_tongueCutOffY, g_tongueCutAlign, dx, dy);
 	ClampTongueCutHud();

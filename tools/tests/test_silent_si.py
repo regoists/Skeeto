@@ -16,6 +16,8 @@ HARNESS = r"""
 #include <cstring>
 #include <intrin.h>
 
+static SiWarningHudSettings warnings;
+const SiWarningHudSettings& g_siWarningHud = warnings;
 bool g_optClientHideBackItems = false;
 bool g_optClientBackItemHidden[(int)ClientBackItemCategory::Count]{};
 static DWORD fixtureNow = 1000;
@@ -132,7 +134,7 @@ int main() {
 
     // A failed level init must not call the spatial emitter. HUD timing and
     // bounded spawn processing still run while the sound interface recovers.
-    g_optClientSiSpawnHud = true;
+    warnings.spawn = true;
     present = true;
     failMusic = true;
     SilentSiOnLevelInit();
@@ -206,8 +208,70 @@ int main() {
     fixtureNow += 100;
     SilentSiTick();
     assert(emitted == beforeCues + 1 && !g_silentSiTestAt);
+
+    // The distance HUD also works without proximity voice. Crossing its
+    // trigger and rearm radii cannot schedule a new sound in that mode.
+    failMusic = false;
+    warnings.spawn = false;
+    warnings.proximity = true;
+    assert(!g_silentSiSettings.proximity && SilentSiWarningHudWanted());
+    infected.origin[0] = 500.f;
+    SilentSiOnLevelInit();
+    SilentSiTick();
+    const int afterSpawn = emitted;
+    auto& slot = g_silentSiSlots[2];
+    assert(slot.spawnDone && !slot.hudUntil);
+    infected.origin[0] = 300.f;
+    fixtureNow += 99;
+    SilentSiTick();
+    assert(!slot.hudUntil);
+    ++fixtureNow;
+    SilentSiTick();
+    assert(slot.hudProximity && slot.hudUntil == fixtureNow + 220 && emitted == afterSpawn);
+    infected.origin[0] = 400.f;
+    fixtureNow += 100;
+    SilentSiTick();
+    assert(!slot.hudUntil && !slot.hudProximity && emitted == afterSpawn);
+
+    // Conversely the sound remains independent of both display switches.
+    warnings.proximity = false;
+    SilentSiToggleProximity();
+    assert(g_silentSiSettings.proximity && !SilentSiWarningHudWanted());
+    infected.origin[0] = 270.f;
+    fixtureNow += 100;
+    SilentSiTick();
+    assert(emitted == afterSpawn + 1 && !slot.hudUntil);
+    warnings.spawn = true;
+    SilentSiOnPlayerSpawn(&id);
+    fixtureNow += 100;
+    SilentSiTick();
+    assert(slot.hudUntil == fixtureNow + 2600 && !slot.hudProximity);
+    SilentSiToggle();
+    assert(!slot.hudUntil && !g_silentSiPendingCount && !SilentSiWarningHudWanted());
 }
 """
+
+
+def build_warning(folder):
+    feature = (CORE / "clientux/listen/skeeto_silent_si.cpp").read_text(encoding="utf-8-sig")
+    inputs = (CORE / "menu/shell/skeeto_menu_input_runtime.cpp").read_text(encoding="utf-8-sig")
+    selection = inputs[inputs.index("static int g_menuChoiceDigit"):inputs.index("static bool MenuEatsButtonCode")]
+    state = feature[feature.index("SilentSiSettings g_silentSiSettings"):feature.index("static SurfOwnedHudFont hudLayoutFontSlot")]
+    write_cpp(folder / "si_warning.inc", "\n".join((
+        selection, state, block(feature, r"^struct SilentSiSlot ") + ";", "static SilentSiSlot g_silentSiSlots[33];",
+        block(feature, r"^static constexpr const wchar_t\* kWarnNames") + ";",
+        block(feature, r"^void SilentSiWarningHudPaint\("))))
+    write_cpp(folder / "skeeto_version.generated.h", '#define SKEETO_VERSION_W L"TEST"\n')
+    exe = folder / "warning.exe"
+    compile_cpp([Path(__file__).with_name("test_si_warning_hud.cpp"),
+                 CORE / "menu/pages/skeeto_si_warning_hud_menu.cpp",
+                 CORE / "settings/skeeto_notice_hud_settings.cpp",
+                 CORE / "settings/skeeto_settings_registry.cpp",
+                 CORE / "settings/skeeto_settings_fields.cpp",
+                 CORE / "hud/shared/skeeto_hud_layout.cpp",
+                 CORE / "shared/skeeto_ui_text.cpp"],
+                exe, flags=(*CPP17, "/O2", "/FItest_support/hud_layout_clock.h"), includes=[folder, CORE])
+    return exe
 
 
 def main():
@@ -224,7 +288,8 @@ def main():
                      CORE / "settings/skeeto_settings_registry.cpp", CORE / "settings/skeeto_settings_fields.cpp"],
                     exe, flags=CPP17, includes=[CORE])
         check_fixture(exe)
-    print("PASS Silent SI settings, event queue, Paint, preparation retry, preview and spatial failure")
+        check_fixture(build_warning(folder))
+    print("PASS Silent SI settings, event queue, Paint, preparation retry, preview, spatial failure and warning HUD")
 
 
 if __name__ == "__main__":
