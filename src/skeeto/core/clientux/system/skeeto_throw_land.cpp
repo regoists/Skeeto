@@ -604,6 +604,12 @@ void ClientUxDrawThrowOverlay(const float land[3], const float path[][3], int pa
 	SurfFill(cx - 2, cy - 2, cx + 3, cy + 3);
 }
 
+static DWORD g_spawnQuietUntil = 0;
+
+void ThrowLandOnWorldEnter(DWORD now) {
+	g_spawnQuietUntil = now + 3000u;
+}
+
 void ClientUxPaintThrowLand() {
 	if (IdleSwapHudQuietActive()) return;
 	if (!g_optClientThrowLand) return;
@@ -611,7 +617,7 @@ void ClientUxPaintThrowLand() {
 	if (!g_paintInGame.load(std::memory_order_relaxed)) return;
 	if (g_menuVisible && !g_menuParked) return;
 	if (!g_trace || !g_entlist) return;
-	const DWORD quietUntil = g_spawnQuietUntil.load(std::memory_order_relaxed);
+	const DWORD quietUntil = g_spawnQuietUntil;
 	if (quietUntil && (LONG)(GetTickCount() - quietUntil) < 0) return;
 
 	// Paint owns the fixed preview and linger snapshots. Only a selected live

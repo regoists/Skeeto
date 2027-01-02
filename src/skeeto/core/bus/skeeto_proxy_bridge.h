@@ -17,7 +17,6 @@ extern bool g_optHideAllWorldHud;
 extern bool g_optPauseSampling;
 extern std::atomic_bool g_mapEnterGameThreadResetPending;
 extern std::atomic<int> g_dbgLifeState;
-extern std::atomic<DWORD> g_spawnQuietUntil;
 extern int g_handleLookupState;
 extern int g_offThrowCollisionGroup;
 extern int g_offAbsVelocity;

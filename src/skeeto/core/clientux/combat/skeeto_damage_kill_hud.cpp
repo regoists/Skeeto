@@ -614,6 +614,7 @@ void DamageKillHudOnMissionLost() {
 }
 
 void DamageKillHudOnDisconnect() {
+    g_saveRequested.store(true, std::memory_order_release);
     ClearSessionKills();
     DamageKillHudReset();
 }

@@ -395,6 +395,7 @@ static void DropQueuedFxJobsLocked() {
 }
 
 void HitFeedbackClearOnMapBoundary() {
+	HitFeedbackResetStyleStreaks();
 	// Jobs contain old-map entity indices/origins. Drop them atomically instead of
 	// letting the first Paint of the new chapter dispatch stale FX or damage work.
 	FxHpCsEnsure();

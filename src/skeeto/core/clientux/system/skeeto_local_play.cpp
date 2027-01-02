@@ -23,7 +23,7 @@
 static constexpr int kSpawnVmt = 24;        // CBaseEntity::Spawn
 static constexpr int kSetModelVmt = 27;
 
-int g_offSurvCharServer = -1;
+static int g_offSurvCharServer = -1;
 static constexpr int kGlobalsPEdictsOff = 0x58;
 static constexpr int kEdictStride = 0x10;
 static constexpr int kEntEdictOff = 0x28;
@@ -563,8 +563,12 @@ void GameEventsLocalPlayOnWitchKilled(void* ev) {
 
 
 
-void LocalPlayRestore(const char* why) {
+void LocalPlayInvalidateCharacterOffset() {
 	g_offSurvCharServer = -1;
+}
+
+void LocalPlayRestore(const char* why) {
+	LocalPlayInvalidateCharacterOffset();
 	g_charCommandPending.store(-1, std::memory_order_release);
 	// HP bar is client UX now — do not clear it when leaving listen-host localplay.
 	g_hpTipUntil = 0;

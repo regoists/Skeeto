@@ -371,7 +371,8 @@ def main():
     tick = tick[:tick.index("\tconst bool reachHidesXhair")] + "}\n"
     paint = bus[bus.index("\tFeedbackCatalogPump();\n\tReachAnimRefreshSuppress();"):]
     assert "\n\tXhairTickAfterReachSample((mode & kPaintInGamePanels) != 0);" in paint[:500] and "\n\tXhairTick();" not in paint[:500]
-    assert "if ((tick % 200) == 0 && DebugLogWanted()) {" in bus
+    heartbeat = block(bus, r"^\s*if \(\+\+tick % 200 == 0 && g_paintInGame.load\([^\{]+?\{")
+    assert "SkeetoFeaturesOn() && DebugLogWanted()" in heartbeat and "InputFocusSample(" in heartbeat
     with tempfile.TemporaryDirectory(prefix="skeeto-bus-audit-") as temp:
         work = Path(temp)
         run(work, "render_probe", RENDER_PROBE)

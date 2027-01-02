@@ -682,7 +682,6 @@ void SiHealthResetCombatCache() {
 	g_pendingCommonHit = false;
 	g_pendingCommonHitAt = 0;
 	HitFeedbackClearDeferredCiImpacts();
-	HitFeedbackResetStyleStreaks();
 	Log("recv-hit arm in 4s (hooks=%d orig=%p)", g_healthProxyHooks, (void*)g_origHealthProxy);
 }
 bool LocalPlayEntIsDead(void* ent) {

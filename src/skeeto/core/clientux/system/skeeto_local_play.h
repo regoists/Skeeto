@@ -12,6 +12,7 @@ void GameEventsLocalPlayOnWitchKilled(void* ev);
 
 void LocalPlayPumpCharacterCommand();
 void LocalPlayTickCharPersist();
+void LocalPlayInvalidateCharacterOffset();
 void LocalPlayRestore(const char* why);
 void LocalPlaySync(const char* why);
 void LocalPlayPrecacheAllSurvivors(const char* why);
@@ -26,4 +27,3 @@ extern DWORD g_hpTipUntil;
 extern int g_witchId[8];
 extern float g_witchFxPos[8][3];
 extern bool g_witchFxPosValid[8];
-extern int g_offSurvCharServer;

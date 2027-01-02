@@ -67,7 +67,6 @@ static int g_listenAppliedTick = 30;
 static int g_aaCmdApplied = -1;
 // Last EngineVGui::Paint interval (ms). Used to skip heavy Trace work after hitch.
 std::atomic<DWORD> g_paintLastDtMs{ 0 };
-std::atomic<DWORD> g_spawnQuietUntil{ 0 };
 
 struct ListenCvarSnap {
 	const char* name;

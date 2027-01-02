@@ -349,9 +349,7 @@ void LogWorkerPump();
 void LogUiModules();
 HMODULE g_self = nullptr;
 static bool g_mapRoundStartSeen = false;
-// Chapter edges are observed by the Sleep worker through Paint-owned atomics.
-// The worker may only request a refresh; GAMEEVENTSMANAGER and recv-side state
-// are touched later by EngineVGui::Paint on the game thread.
+// LevelInit, round events and the first playable Paint coalesce on one reset.
 std::atomic_bool g_mapEnterGameThreadResetPending{false};
 static std::atomic<DWORD> g_levelInitResetRequestedAt{0};
 // LevelInit/round_start arm one game-thread cleanup. Engine loading state,
@@ -397,7 +395,6 @@ static constexpr int kPaintInGamePanels = (1 << 1);
 
 static void PumpBoundaryOverlayClear();
 
-void XhairTick();
 
 void XhairHideNow();
 
@@ -1835,7 +1832,7 @@ void PaintCacheLocalPawn() {
 
 // Paint owns feature teardown. A loading frame can report disconnected; do
 // not consume the connection edge or cancel a pending map entry on that frame.
-static void PumpClientWorldExit(bool connected, bool playable, bool loading) {
+static void PumpClientWorldTransition(bool connected, bool playable, bool loading) {
 	static bool hadConnection = false;
 	static bool hadPlayableWorld = false;
 	const bool disconnected = hadConnection && !connected && !loading && !playable;
@@ -1846,6 +1843,29 @@ static void PumpClientWorldExit(bool connected, bool playable, bool loading) {
 	if (enteringWorld || disconnected) {
 		InvalidateLocalUserId();
 		IdleSwapHudClearQuiet();
+		if (g_elimPersistActive.load(std::memory_order_acquire))
+			g_elimPersistSavePending.store(true, std::memory_order_release);
+		else if (disconnected) {
+			ElimResetCounts();
+			ElimRememberMap(nullptr);
+		}
+	}
+	if (leavingWorld) XhairHideNow();
+	if (enteringWorld) {
+		const DWORD now = GetTickCount();
+		ThrowLandOnWorldEnter(now);
+		LocalPlayInvalidateCharacterOffset();
+		// The first ready Paint also covers startup and a missed LevelInit.
+		// An already armed reset is consumed below, even after a long load.
+		const DWORD levelAt = g_levelInitResetRequestedAt.load(std::memory_order_relaxed);
+		if (!levelAt || now - levelAt > 10000u) {
+			g_mapEnterGameThreadResetPending.store(true, std::memory_order_release);
+			g_mapEnterCvarReapplyPending.store(true, std::memory_order_release);
+			g_overlayBoundaryClearPending.store(true, std::memory_order_release);
+		} else if (!g_mapEnterGameThreadResetPending.load(std::memory_order_acquire)) {
+			// A short loading interruption can follow an already consumed chapter reset.
+			HitFeedbackResetStyleStreaks();
+		}
 	}
 	if (connected || playable) hadConnection = true;
 	hadPlayableWorld = playable;
@@ -2066,7 +2086,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	PaintCacheLocalPawn();
 	const bool playableWorld = g_paintInGame.load(std::memory_order_relaxed);
 	const bool loadingWorld = g_paintLoading.load(std::memory_order_relaxed);
-	PumpClientWorldExit(g_paintConnected.load(std::memory_order_relaxed), playableWorld,
+	PumpClientWorldTransition(g_paintConnected.load(std::memory_order_relaxed), playableWorld,
 		loadingWorld);
 	// Retire the old generation before any module samples the new world.
 	PumpGameThreadMapEnterReset();
@@ -2719,7 +2739,6 @@ void MainUiMenuPollPaintKeys() { MenuPollPaintKeys(); }
 void MainUiMenuTick() { MenuTick(); }
 
 
-void XhairTick();
 void XhairNotifyChanged();
 
 static void MenuBumpHudScale(int* scale, int delta) {
@@ -3412,9 +3431,7 @@ static DWORD WINAPI MainThread(LPVOID) {
 	Log("ready listening=%d (worker: no engine APIs after Paint owns thread)", GameEventsListening() ? 1 : 0);
 		skplugins::Start(bootRoot,pluginPlatformAtLaunch); // One-shot, off before filesystem work; core is already ready.
 
-		bool wasInGame = false;
-		bool wasConnected = false;
-		int tick = 0;
+		unsigned tick = 0;
 		while (g_run.load(std::memory_order_relaxed)) {
 			CrashMark(kBcWorker);
 			SkeetoSafeMusicLifecyclePump();
@@ -3451,90 +3468,19 @@ static DWORD WINAPI MainThread(LPVOID) {
 			if (g_engine && !IfaceAlive(g_engine))
 				break;
 
-			// §21/§26 working shape: after Paint owns the game thread, worker must not
-			// call Eng*/ListenPump/Sample/XhairTick (ClientCmd/cvar/entity). Keep light
-			// Win32 park + session edges on atomics here — do NOT dump that onto Paint.
-			const bool paintOwns = g_paintTid != 0;
-			bool connected = false;
-			bool ingame = false;
-			if (paintOwns) {
-				connected = g_paintConnected.load(std::memory_order_relaxed);
-				ingame = g_paintInGame.load(std::memory_order_relaxed);
-			} else {
-				connected = g_engine && EngConnected();
-				ingame = g_engine && EngInGame();
-				TickPurePolicy(connected, ingame);
-				ListenPump();
-			}
-
-			if (ingame && !wasInGame) {
-				if (g_elimPersistActive.load(std::memory_order_acquire))
-					ElimPersistSaveWorker();
-				HitFeedbackResetStyleStreaks();
-				if (paintOwns) {
-					// LevelInit normally queued the same reset already. Only provide a
-					// fallback when that hook was unavailable/missed; do not refresh the
-					// event listener twice on every ordinary chapter.
-					const DWORD levelAt = g_levelInitResetRequestedAt.load(std::memory_order_relaxed);
-					const DWORD now = GetTickCount();
-					if (!levelAt || now - levelAt > 10000u) {
-						g_mapEnterGameThreadResetPending.store(true, std::memory_order_release);
-						g_mapEnterCvarReapplyPending.store(true, std::memory_order_release);
-						g_overlayBoundaryClearPending.store(true, std::memory_order_release);
-					}
-				}
-				else {
-					// Before EngineVGui::Paint owns the game thread this is the legacy
-					// startup path; there is no concurrent Paint/event-manager mutation.
-					HitFeedbackClearOnMapBoundary();
-					SiHealthResetCombatCache();
-					TeamHudResetSurvivorSetCache();
-					TeamHudResetRuntimeState();
-					HudSuitesReset();
-					GameEventsEnsureListeners();
-				}
-				g_spawnQuietUntil.store(GetTickCount() + 3000, std::memory_order_relaxed);
-				g_offSurvCharServer = -1;
-				Log("map enter observed: reset=%s styles=%d ci=%s si=%s",
-					paintOwns ? "paint-pending/coalesced" : "startup-direct",
-					DlcGetCatalog()->count,
-					DlcGetSelected("ci")[0] ? DlcGetSelected("ci") : "off",
-					DlcGetSelected("si")[0] ? DlcGetSelected("si") : "off");
-			}
-			if (!ingame && wasInGame) {
-				HitFeedbackResetStyleStreaks();
-				XhairHideNow();
-			}
-			if (!connected && wasConnected) {
-				if (!paintOwns) DamageKillHudOnDisconnect();
-				DamageKillHudCounterWorker(true);
-				if (g_elimPersistActive.load(std::memory_order_acquire)) {
-					ElimPersistSaveWorker();
-				} else {
-					ElimResetCounts();
-					g_elimLastMap[0] = 0;
-				}
-			}
-			wasInGame = ingame;
-			wasConnected = connected;
-			if (!paintOwns)
-				XhairTick();
-			if (ingame && SkeetoFeaturesOn()) {
-				if (!paintOwns)
-					SiHealthSampleMeleeWindow();
-				++tick;
-				if ((tick % 200) == 0 && DebugLogWanted()) {
-					HWND hFg = nullptr, hFocus = nullptr, hCap = nullptr;
-					InputFocusSample(&hFg, &hFocus, &hCap);
-					Log("heartbeat calls=%ld foreground=%d focus=%d capture=%d",
-						(long)g_fireCalls,
-						hFg == g_gameHwnd && hFg, hFocus == g_gameHwnd && hFocus,
-						hCap == g_gameHwnd && hCap);
-				}
-			} else {
-				++tick;
-				if (!g_paintTid && (!g_enginePaintHookLogged || !g_levelInitHookLogged))
-					EnsureClientLevelHooks();
+			// Hook installation may still need a retry. All regular engine, entity
+			// and world-transition work starts on the first full Paint.
+			if (!g_paintTid.load(std::memory_order_acquire) &&
+				(!g_enginePaintHookLogged || !g_levelInitHookLogged))
+				EnsureClientLevelHooks();
+			if (++tick % 200 == 0 && g_paintInGame.load(std::memory_order_relaxed)
+				&& SkeetoFeaturesOn() && DebugLogWanted()) {
+				HWND hFg = nullptr, hFocus = nullptr, hCap = nullptr;
+				InputFocusSample(&hFg, &hFocus, &hCap);
+				const HWND game = g_gameHwnd.load(std::memory_order_relaxed);
+				Log("heartbeat calls=%ld foreground=%d focus=%d capture=%d",
+					(long)g_fireCalls, hFg == game && hFg, hFocus == game && hFocus,
+					hCap == game && hCap);
 			}
 			LogWorkerPump();
 			Sleep(50);

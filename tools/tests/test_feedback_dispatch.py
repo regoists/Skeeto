@@ -218,9 +218,9 @@ bool DlcResolve(const char* channel,const char*,bool,bool melee,int,int,DlcFx* o
 }
 const char* DlcGetSelected(const char*) { return "fixture"; }
 static constexpr DWORD kOverlayClearMsHit = 200;
-static int g_siStreak = 0, g_feedbackStreakWindowSec = 3;
+static int g_ciStreak = 0, g_siStreak = 0, g_feedbackStreakWindowSec = 3;
 static int g_siMeleeStreak = 0, g_ciMeleeStreak = 0;
-static DWORD g_siStreakLastKillAt = 0, g_suppressCommonHitUntil = 0;
+static DWORD g_ciStreakLastKillAt = 0, g_siStreakLastKillAt = 0, g_suppressCommonHitUntil = 0;
 static DWORD g_siMeleeLastKillAt = 0, g_ciMeleeLastKillAt = 0;
 static bool g_haveImpactPos = false;
 static float g_lastImpactPos[3]{};
@@ -229,7 +229,7 @@ const DlcStyle* DlcFindStyle(const char*) { return nullptr; }
 const char* DlcGetSoundSelected(const char*) { return "follow"; }
 bool DlcResolveForStyle(const DlcStyle*,const char*,bool,bool,int,int,DlcFx*,bool) { return false; }
 struct FeedbackVoiceStreak { char source[48]{}; int count=0; DWORD lastKillAt=0; int meleeCount=0; DWORD meleeLastKillAt=0; };
-static FeedbackVoiceStreak g_siVoiceStreak;
+static FeedbackVoiceStreak g_ciVoiceStreak, g_siVoiceStreak;
 static bool CfXhairWanted() { return false; }
 static void CfXhairNoteHit() {}
 static bool CfFeedbackWanted() { return false; }
@@ -344,7 +344,11 @@ static bool ExtraCase(int test) {
         g_meleeAttackUntil=1400; g_dbgObsMode=4; Sample();
         ok &= Check(g_meleeAttackUntil==0,"entering observation clears melee state");
     } else if(test==22) {
+        g_ciStreak=g_siStreak=g_ciMeleeStreak=g_siMeleeStreak=3;
+        g_siVoiceStreak.count=g_ciVoiceStreak.count=2;
         g_lastLocalGunImpactAt=1000; Drop(2,90); ClearFeedbackQueuesOnMapBoundary();
+        ok &= Check(!g_ciStreak && !g_siStreak && !g_ciMeleeStreak && !g_siMeleeStreak
+            && !g_ciVoiceStreak.count && !g_siVoiceStreak.count,"map boundary retires both style and voice chains");
         DrainHpDropQueue(); ok &= Check(siHits==0 && !g_hpDropsPending,"map boundary cancels HP work");
         HpDropJob stale{}; stale.epoch=0; EnqueueHpDrop(stale);
         ok &= Check(g_hpDropN==0,"old producer cannot publish after boundary cancellation");
@@ -626,6 +630,7 @@ class FeedbackDispatch(unittest.TestCase):
         section = source[source.index('enum { kFxJobMax'):source.index('// Game-thread pump: CI TraceRay')]
         section = re.sub(r'^static thread_local bool g_inFxPump = false;\n?', '', section, flags=re.M)
         extracted += section
+        extracted += block(source, r'^void HitFeedbackResetStyleStreaks\(\)') + '\n'
         extracted += block(source, r'^void HitFeedbackPaintPump\(\)') + '\n'
         extracted += block(si_health, r'^static void LocalPlayMarkLocalSi\([^;]+?\) \{') + '\n'
         for pattern in [r'^static bool HpAimHitConfirm\(',

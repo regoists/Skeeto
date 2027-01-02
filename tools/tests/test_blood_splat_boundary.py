@@ -28,6 +28,7 @@ enum class SfxEmitBus { InterruptFeedback, ClientUx };
 static void EngEmitLocalSfxBus(const char*, float, SfxEmitBus) { ++emitted; }
 
 // Unrelated boundary work.
+static void HitFeedbackResetStyleStreaks() {}
 struct FxJob { struct { std::shared_ptr<int> overlaySequence; } fx; };
 static FxJob g_fxJobs[2][4];
 static int g_fxJobN, g_fxWriteBuffer, g_hpDropN, g_damageEventCount, g_ckptWitchCachedId, g_ckptTankCachedId;
