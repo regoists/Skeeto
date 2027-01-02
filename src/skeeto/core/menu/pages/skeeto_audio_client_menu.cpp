@@ -6,7 +6,6 @@
 #include "menu/shell/skeeto_menu_navigate.h"
 #include "settings/skeeto_settings_save_schedule.h"
 #include "settings/skeeto_clientux_settings.h"
-#include "clientux/system/skeeto_screenfade_externs.h"
 
 static bool AudioClientMenuKeyImpl(int digit, int dir);
 
@@ -35,11 +34,11 @@ static bool AudioClientMenuKeyImpl(int digit, int dir) {
 			break;
 		case GunFeelMenuAction::CyclePreset:
 			if (!dir) return MenuSelectChoice(digit);
-			g_gunFeelPreset = MenuCycleWrap(g_gunFeelPreset, 0, 3, dir);
+			g_gunFeel.preset = MenuCycleWrap(g_gunFeel.preset, 0, GunFeelSettings::kLastPreset, dir);
 			break;
 		case GunFeelMenuAction::AdjustGain:
 			if (!dir) return MenuSelectChoice(digit);
-			g_gunFeelGain = ClampAdd(g_gunFeelGain, dir * 5, 0, 100);
+			g_gunFeel.gain = ClampAdd(g_gunFeel.gain, dir * 5, 0, 100);
 			break;
 		default:
 			return true;

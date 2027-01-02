@@ -42,8 +42,6 @@ bool g_optParrySkeet = true;
 bool g_optParryMeleeSkeet = true;
 bool g_optLadderStep = false;
 bool g_optJockeyLeap = false;
-int g_gunFeelPreset = 0;
-int g_gunFeelGain = 55;
 static std::atomic<bool> g_parryPending{false};
 static std::atomic<int> g_parryShoveUserId{0};
 static DWORD g_parryNextAt = 0;

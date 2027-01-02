@@ -322,11 +322,26 @@ int main(){
 """
 
 
+def check_gun_feel(folder, runtime, classifier):
+    fade = locate("skeeto_screenfade.cpp").read_text(encoding="utf-8-sig")
+    fields = [line for line in fade.splitlines() if 'SkeetoField("gun_feel' in line]
+    inputs = classifier + block(runtime, r"^static void GunFeelNoteGunfire\(") + "\n"
+    inputs += "static const SkeetoSettingsField fields[] = {\n" + "\n".join(fields) + "\n};\n"
+    inputs += 'static const bool registered = SkeetoSettingsRegisterFields("screenfade", fields);\n'
+    write_cpp(folder / "gun_feel_inputs.h", inputs)
+    exe = folder / "gun_feel.exe"
+    compile_cpp([Path(__file__).with_name("test_gun_feel.cpp"), locate("skeeto_audio_modes.cpp"),
+                 locate("skeeto_settings_registry.cpp"), locate("skeeto_settings_fields.cpp")],
+                exe, flags=CPP17, includes=[folder, CORE])
+    subprocess.run([str(exe)], cwd=folder, check=True, timeout=15)
+
+
 def main():
     with tempfile.TemporaryDirectory(prefix="skeeto-sound-menu-") as tmp:
         folder = Path(tmp)
         runtime = locate("skeeto_sound_volume_runtime.cpp").read_text(encoding="utf-8-sig")
         volumes = runtime[runtime.index("static constexpr char SoundPathLower"):runtime.index("static bool SoundVolumesWanted")]
+        check_gun_feel(folder, runtime, volumes)
         for fn in ("static bool SoundVolumesWanted", "static int SoundVolumePercent", "static float ScaleClassifiedSoundVolume"):
             volumes += block(runtime, rf"^{fn}\(") + "\n"
         dispatch = locate("skeeto_mainui_dispatch.cpp").read_text(encoding="utf-8-sig")

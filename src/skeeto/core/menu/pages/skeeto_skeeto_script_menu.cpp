@@ -5,7 +5,6 @@
 #include "bus/skeeto_hub_menu_externs.h"
 #include "clientux/music/skeeto_last_music.h"
 #include "clientux/system/skeeto_screenfade.h"
-#include "clientux/system/skeeto_screenfade_externs.h"
 #include "clientux/system/skeeto_no_corpse.h"
 #include "clientux/system/skeeto_force_cvars.h"
 #include "clientux/system/skeeto_script_extras_externs.h"
