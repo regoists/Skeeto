@@ -69,11 +69,9 @@ static struct {
  int count=3;
  unsigned revision=0;
 } g_mainUiAppliedLayout;
-static int g_mainUiPanel=0,g_mainUiFlyout=-1,g_mainUiCustomPage=0,g_mainUiCustomMenu=800;
+static int g_mainUiPanel=0,g_mainUiFlyout=-1;
 static bool g_mainUiEditing=false;
 static bool MainUiEditorActive(){return g_mainUiEditing;}
-static int MainUiCustomPageSize(){return 9;}
-static MainUiLayoutSlot* MainUiLayoutFind(int id){for(auto& b:g_mainUiAppliedLayout.slots)if(b.id==id)return &b;return nullptr;}
 static MainUiHitList hits;
 static int g_mainUiPlaybackDragId=-1;static double g_mainUiPlaybackFraction=0;
 static std::atomic_int g_backgroundPauseRequest{-1};
@@ -82,8 +80,13 @@ static void ConEcho(const char*){++echoes;}
 static int CmdArgC(const int* cmd){return cmd[0];}
 static bool SkCmdParseBoundedAt(const int* cmd,int,int lo,int hi,int* out){if(cmd[1]<lo||cmd[1]>hi)return false;*out=cmd[1];return true;}
 '''
-    host = locate('skeeto_mainui_home_view.h').read_text(encoding='utf-8-sig')
-    source += '\n'.join(line for line in host.splitlines() if line.startswith('constexpr int kMainUiCustomItem')) + '\n'
+    dispatch = locate("skeeto_mainui_dispatch.cpp").read_text(encoding="utf-8-sig")
+    model = locate("skeeto_mainui_layout_model.cpp").read_text(encoding="utf-8-sig")
+    source += '#include "ui_main/skeeto_mainui_home_view.h"\n'
+    source += block(model, r"^MainUiFlyoutGrid MainUiFlyoutFor\(")
+    source += dispatch[dispatch.index("static MainUiCustomPage s_customPage"):dispatch.index("static void MainUiToggleFlyout(")]
+    source += block(home_view, r"^MainUiLayoutSlot\* MainUiLayoutFind\(")
+    source += block(home_view, r"^static const MainUiLayoutSlot\* MainUiSliderSlot\(")
     for name in ['MainUiPlaybackSlider', 'MainUiPlaybackStep']:
         source += block(home_view, r'^(?:bool|void) ' + name + r'\(')
     source += block(sliders, r'^void MainUiPlaybackDrag\(')
@@ -172,9 +175,11 @@ int main(){
  MainUiPlaybackDrag(hits,709,120,true);assert(g_seekEpoch==beforeDrag+1&&g_mainUiPlaybackDragId==-1);PlaybackSeekRequest(&target);assert(target==300000000);
  g_render.sourceTime=100000000;MainUiPlaybackStep(709,1);PlaybackSeekRequest(&target);assert(target==150000000);
  MainUiPlaybackStep(709,-1);PlaybackSeekRequest(&target);assert(target==50000000);
- g_mainUiFlyout=12;assert(MainUiPlaybackSlider(kMainUiCustomItemAction));g_mainUiEditing=true;assert(!MainUiPlaybackSlider(kMainUiCustomItemAction));g_mainUiEditing=false;
+ MainUiSelectCustomPage(800);g_mainUiFlyout=12;assert(MainUiPlaybackSlider(kMainUiCustomItemAction));g_mainUiEditing=true;assert(!MainUiPlaybackSlider(kMainUiCustomItemAction));g_mainUiEditing=false;
  g_mainUiPanel=1;assert(MainUiPlaybackSlider(929)&&!MainUiPlaybackSlider(928)&&!MainUiPlaybackSlider(kMainUiCustomItemAction));g_mainUiPanel=2;assert(!MainUiPlaybackSlider(929));g_mainUiPanel=0;
- g_mainUiAppliedLayout.slots[2].visible=0;assert(!MainUiPlaybackSlider(kMainUiCustomItemAction));g_mainUiAppliedLayout.slots[2].visible=1;g_mainUiFlyout=-1;
+ g_mainUiFlyout=-1;g_mainUiAppliedLayout.slots[2].visible=0;
+ MainUiSelectCustomPage(800);g_mainUiFlyout=12;assert(!MainUiPlaybackSlider(kMainUiCustomItemAction));
+ g_mainUiFlyout=-1;g_mainUiAppliedLayout.slots[2].visible=1;
  g_playbackSeekable=false;const unsigned unavailable=g_seekEpoch;MainUiPlaybackDrag(hits,709,240,true);assert(g_seekEpoch==unavailable);g_playbackSeekable=true;
  // Console callback only publishes bounded intent, without touching playback.
  int command[]={1,0};SkCmd_BackgroundPause(command);assert(g_backgroundPauseRequest==2);

@@ -19,9 +19,6 @@ extern int g_mainUiSh;
 extern unsigned long g_mainUiFonts[4];
 extern int g_mainUiFontPx[4];
 
-extern int g_mainUiCustomMenu;
-extern int g_mainUiCustomPage;
-
 extern int g_mainUiPressed;
 extern int g_mainUiFocus;
 extern bool g_mainUiInputSeed;

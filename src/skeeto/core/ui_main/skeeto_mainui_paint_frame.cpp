@@ -154,7 +154,7 @@ void MainUiRequestQuit() {
 	g_mainUiQuitting = true;
 	g_mainUiQuitAt = GetTickCount();
 	g_mainUiInputReady.store(false, std::memory_order_release);
-	MainUiInterruptInput(MainUiInputPause::QuitPending);
+	MainUiInterruptInput(MainUiInputPause::CancelPress);
 	MainUiConfigRequestImmediateSave();
 	RuntimeEvent("MainUI", "quit requested");
 	EngClientCmdUnrestricted("quit");

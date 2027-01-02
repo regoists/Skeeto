@@ -69,7 +69,11 @@ bool MainUiHubDispatch(int action){
  if(g_mainUiPanel<5)return false;
  if(action==540)MainUiToggleServerHistory();
  else if(action==541)MainUiToggleServerQuery();
- else if(action==542){g_mainUiServerTab=!g_mainUiServerTab;g_mainUiHubPage=0;}
+ else if (action == 542) {
+     g_mainUiServerTab = !g_mainUiServerTab;
+     g_mainUiHubPage = 0;
+     MainUiInterruptInput(MainUiInputPause::CancelPress);
+ }
  else if(action==543)MainUiToggleBattleArchive();
  else if(action==544){
   MainUiHubJob(MainUiOpenBattleReport());
@@ -78,7 +82,14 @@ bool MainUiHubDispatch(int action){
  else if(action==546||action==547){char* body=MainUiConfigBody();if(MainUiConfigCapture(body)){char name[48]{};sprintf_s(name,"profile_%02d.hud",g_mainUiSaveSlot+1);MainUiHubJob(MainUiServicesProfile(action==546?3:0,name,body));}}
  else if(action==553){MainUiEditorAddServer(217);return true;}
  else if(action==548)MainUiHubJob(MainUiServicesProfile(1,nullptr));
- else if(action==549){int rows[kMainUiLayoutMax]{};int count=g_mainUiPanel==5?(g_mainUiServerTab?MainUiHubFavorites(rows):g_mainUiHub.recentCount):g_mainUiPanel==6?g_mainUiHub.battleCount:g_mainUiHub.profileCount;int pages=(count+kMainUiHubPageSize-1)/kMainUiHubPageSize;g_mainUiHubPage=(g_mainUiHubPage+1)%(pages?pages:1);}
+ else if (action == 549) {
+     int rows[kMainUiLayoutMax]{};
+     const int count = g_mainUiPanel == 5 ? (g_mainUiServerTab ? MainUiHubFavorites(rows) : g_mainUiHub.recentCount)
+                       : g_mainUiPanel == 6 ? g_mainUiHub.battleCount : g_mainUiHub.profileCount;
+     const int pages = (count + kMainUiHubPageSize - 1) / kMainUiHubPageSize;
+     g_mainUiHubPage = pages ? (g_mainUiHubPage + 1) % pages : 0;
+     MainUiInterruptInput(MainUiInputPause::CancelPress);
+ }
  else if(action>=kMainUiHubRowAction&&action<kMainUiHubRowAction+kMainUiHubPageMax){int at=action-kMainUiHubRowAction+g_mainUiHubPage*kMainUiHubPageSize;
   if(g_mainUiPanel==5){const char* address=nullptr;int favorites[kMainUiLayoutMax]{};int n=MainUiHubFavorites(favorites);if(g_mainUiServerTab){if(at<n)address=g_mainUiAppliedLayout.slots[favorites[at]].parameter;}else if(at<g_mainUiHub.recentCount)address=g_mainUiHub.recent[at].address;
    if(address&&MainUiLayoutParamValid(900,address)){char cmd[128]{},connect[96]{};MainUiServerConnectParameter(address,connect,sizeof(connect));sprintf_s(cmd,"connect %s",connect);MainUiRestore();EngClientCmdUnrestricted(cmd);}}
@@ -117,11 +128,8 @@ static int MainUiCollectServerQueries(char (&addresses)[kMainUiQueryMax][96]) {
   for (int i = first; i < first+kMainUiHubPageSize && i < total; ++i)
    add(g_mainUiAppliedLayout.slots[indices[i]].parameter);
  } else if (g_mainUiPanel == 0 && g_mainUiFlyout == 12) {
-  int indices[kMainUiLayoutMax]{};
-  const int total = MainUiCustomChildren(indices), perPage = MainUiCustomPageSize();
-  const int first = g_mainUiCustomPage*perPage;
-  for (int i = first; i < first+perPage && i < total; ++i) {
-   const auto& slot = g_mainUiAppliedLayout.slots[indices[i]];
+  for (int i = 0; i < g_mainUiCustomPage.count; ++i) {
+   const auto& slot = g_mainUiAppliedLayout.slots[g_mainUiCustomPage.rows[i]];
    if (slot.action == 900) add(slot.parameter);
   }
  } else if (g_mainUiPanel == 0 && g_mainUiFlyout < 0) {
