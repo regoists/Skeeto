@@ -30,7 +30,8 @@ void MainUiApplyShortcutProfile(bool startup, bool fixed) {
 void MainUiToggleFixedShortcuts() {
 	s_shortcuts.fixed = !s_shortcuts.fixed;
 	g_mainUiBindingsAt = 0;
-	s_seedHotkeys = true;
+	// The numbered menu can switch policy while homepage input is suspended.
+	MainUiCancelKeyCapture(true);
 	MainUiSettingsChanged();
 }
 

@@ -105,6 +105,20 @@ static bool Post(const Job& j,const char* = nullptr,size_t = 0) {
     source += f'#include "{locate("skeeto_mainui_services.h").as_posix()}"\n'
     source += f'#include "{locate("skeeto_mainui_layout.h").as_posix()}"\n'
     source += shortcuts[shortcuts.index("static MainUiShortcutState") :]
+    setup = locate("skeeto_ui_main_menu.h").read_text(encoding="utf-8-sig")
+    source += r"""
+#include "menu/shell/skeeto_menu_page.h"
+static int g_menuPage = kMenuPageMainMenuUi, g_menuSub;
+static std::atomic_bool g_mainUiMenuContext{false};
+bool MenuSelectChoice(int) { assert(false); return false; }
+static void MenuNavigate(int target) { g_menuPage = target; }
+static void MainUiSetEnabled(bool) { assert(false); }
+static void MainUiShowHome() { assert(false); }
+static void MainUiUseNative() { assert(false); }
+static void MenuForceClose() { assert(false); }
+"""
+    source += setup[setup.index("enum class MainUiSetupAction"):setup.index("static constexpr int MainUiSetupItemCount")]
+    source += function(locate("skeeto_ui_main_menu.cpp").read_text(encoding="utf-8-sig"), "bool MainUiSetupMenuKey(")
     source += function(home_paint, "COLORREF MainUiBackdropColor(COLORREF accent){")
     source += actions
     source += r"""
@@ -334,6 +348,31 @@ static void ProfileDefaults() {
     assert(MainUiConfigCapture(actual) && !strcmp(fresh, actual));
 }
 
+static void FixedShortcutSwitchDuringCapture() {
+    // The numbered menu can take focus over an unfinished homepage rebind.
+    // Resume with a held key, then press a new one. Neither may replace F6.
+    const auto saved = bindings;
+    const auto count = commands.size();
+    assert(!g_mainUiShortcuts.fixed && g_mainUiShortcuts.homeKey == VK_F6);
+    for (int switches : {1, 2, 3}) {
+        assert(MainUiStartKeyCapture(1));
+        for (int i = 0; i < switches; ++i) assert(MainUiSetupMenuKey(7));
+        assert(MainUiSetupMenuKey(0) && g_menuPage == kMenuPageGameUi);
+        assert(g_mainUiShortcuts.fixed == (switches % 2 != 0));
+        assert(g_mainUiShortcuts.capture < 0);
+        MainUiRefreshBindings();
+        assert(g_mainUiShortcuts.homeKey == (g_mainUiShortcuts.fixed ? VK_F4 : VK_F6));
+        assert(MainUiCaptureInput(true) == MainUiCaptureResult::Inactive);
+        keyDown[VK_F8] = true;
+        assert(MainUiCaptureInput(false) == MainUiCaptureResult::Inactive);
+        keyDown[VK_F8] = false;
+        g_menuPage = kMenuPageMainMenuUi;
+        if (g_mainUiShortcuts.fixed) assert(MainUiSetupMenuKey(7));
+        MainUiRefreshBindings();
+        assert(g_mainUiShortcuts.homeKey == VK_F6 && commands.size() == count && bindings == saved);
+    }
+}
+
 static void DisplayPreferences() {
     MainUiConfigResetDefaults();
     MainUiConfigRequestImmediateSave();
@@ -461,6 +500,7 @@ int main(int argc,char**){
  assert(MainUiCaptureInput(false) == MainUiCaptureResult::Listening);
  MainUiCancelKeyCapture();
  assert(MainUiCaptureInput(false) == MainUiCaptureResult::Inactive && bindings["F6"]=="skeeto_mainmenu_home");
+ FixedShortcutSwitchDuringCapture();
 
  assert(MainUiLayoutParamValid(900,"[2001:db8::1]:27015@27016"));assert(MainUiLayoutParamValid(900,"::1"));
  assert(!MainUiLayoutParamValid(900,"[::1]:0"));assert(!MainUiLayoutParamValid(900,"[::1]:27015;quit"));assert(!MainUiLayoutParamValid(900,"[::1"));
