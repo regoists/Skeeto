@@ -15,22 +15,17 @@ static bool CfgOverrideMenuKeyImpl(int digit, int dir) {
 	if (!item) return false;
 	switch (item->action) {
 	case CfgOverrideMenuAction::ToggleEnabled:
-		g_optCfgOverride = !g_optCfgOverride;
-		if (!g_optCfgOverride && g_optCfgOverrideRestore) CfgOvRestoreTouched();
-		else if (g_optCfgOverride) { CfgOvLoadCurrent(); CfgOvApply(false); }
+		CfgOvSetEnabled(!g_cfgOverride.enabled);
 		break;
 	case CfgOverrideMenuAction::CyclePreset:
 		if (!dir) return MenuSelectChoice(digit);
 		if (!CfgOvCycle(dir)) { EngClientCmd("play buttons/button10"); return true; }
 		break;
 	case CfgOverrideMenuAction::RescanPresets:
-		CfgOvScanPresets();
-		CfgOvLoadCurrent();
+		CfgOvRescanPresets(CfgOvRescan::PreviewOnly);
 		break;
 	case CfgOverrideMenuAction::ApplyNow:
-		if (!g_cfgOverridePreset[0]) { EngClientCmd("play buttons/button10"); return true; }
-		g_optCfgOverride = true;
-		CfgOvApply(false);
+		if (!CfgOvApplyNow()) { EngClientCmd("play buttons/button10"); return true; }
 		break;
 	case CfgOverrideMenuAction::ToggleRestore:
 		CfgOvToggleRestore();

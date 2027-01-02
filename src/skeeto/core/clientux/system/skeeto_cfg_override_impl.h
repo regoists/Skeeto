@@ -6,23 +6,35 @@ constexpr int kCfgOvMaxPresets = 16;
 constexpr int kCfgOvMaxLines = 64;
 constexpr int kCfgOvLineMax = 240;
 
-extern bool g_optCfgOverride;
-extern bool g_optCfgOverrideRestore;
-extern char g_cfgOverridePreset[kCfgOvIdMax];
-extern bool g_cfgOvNeedScan;
-extern bool g_cfgOvLoaded;
-extern char g_cfgOvPresets[kCfgOvMaxPresets][kCfgOvIdMax];
-extern int g_cfgOvPresetCount;
-extern int g_cfgOvPresetIdx;
-extern char g_cfgOvLines[kCfgOvMaxLines][kCfgOvLineMax];
-extern int g_cfgOvLineCount;
-extern int g_cfgOvTouchedCount;
+struct CfgOverrideStatus {
+	bool enabled = false;
+	bool restore = false;
+	char preset[kCfgOvIdMax]{};
+	int presetIndex = -1; // resolved on scan, never persisted
+};
 
-void CfgOvScanPresets();
-bool CfgOvLoadCurrent();
+struct CfgOverridePresets {
+	char ids[kCfgOvMaxPresets][kCfgOvIdMax]{};
+	int count = 0;
+	char lines[kCfgOvMaxLines][kCfgOvLineMax]{};
+	int lineCount = 0;
+};
+
+// Borrowed on the game thread. Neither reading status nor painting another
+// page scans the directory or opens a file.
+extern const CfgOverrideStatus& g_cfgOverride;
+extern const CfgOverridePresets& g_cfgPresets;
+
+enum class CfgOvRescan { PreviewOnly, ApplyIfEnabled };
+
+void CfgOvScanIfNeeded();
 void CfgOvLoadPreviewIfNeeded();
-void CfgOvApply(bool chapterEdge);
+void CfgOvRescanPresets(CfgOvRescan mode);
+void CfgOvSetEnabled(bool enabled);
+void CfgOvToggleRestore();
+void CfgOvOnChapterStart();
+// False means no matching selection. A selected file may still be missing
+// on disk or execution may be suppressed by the feature gate.
+bool CfgOvApplyNow();
 bool CfgOvCycle(int delta);
 bool CfgOvSetById(const char* id);
-void CfgOvToggleRestore();
-void CfgOvRestoreTouched();

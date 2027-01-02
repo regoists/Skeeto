@@ -243,7 +243,6 @@
 #include "settings/skeeto_menu_shell_settings.h"
 #include "settings/skeeto_workshop_settings.h"
 #include "settings/skeeto_background_settings.h"
-#include "settings/skeeto_cfg_override_settings.h"
 #include "menu/shell/skeeto_menu_shell_externs.h"
 // hit_feedback_settings owns persisted style/settings; bus still owns live combat paint hooks via skeeto_hit_feedback_externs.
 #include "clientux/combat/skeeto_hit_feedback_externs.h"
@@ -1582,7 +1581,7 @@ void ClientUxApplyMapStableCvars() {
 	NetGraphHudApplyVanilla(g_optNetGraphHud && SkeetoFeaturesOn());
 	ClientUxApplyViewRoll(true);
 	// Chapter edge: restore earlier preset leftovers, then exec current only.
-	CfgOvApply(true);
+	CfgOvOnChapterStart();
 	// A map may reset the engine circle Cvars. Re-arm only when the ring owns
 	// them; a completely disabled crosshair must have zero chapter-edge writes.
 	if (g_xhairSettings.enabled || g_xhairSettings.ringEnabled || g_xhairSettings.textureEnabled || XhairEngineHasOverride())

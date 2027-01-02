@@ -204,7 +204,7 @@ for (int digit = 1; digit <= kMenuItemsPerPage; ++digit) {
 		swprintf_s(buf, 192, UiText(item->labelId, item->label), onoff(enabled));
 		break;
 	case ClientConvenienceMenuAction::OpenCfgOverride:
-		swprintf_s(buf, 192, UiText(item->labelId, item->label), onoff(g_optCfgOverride));
+		swprintf_s(buf, 192, UiText(item->labelId, item->label), onoff(g_cfgOverride.enabled));
 		break;
 	case ClientConvenienceMenuAction::OpenSilentSi:
 		swprintf_s(buf, 192, UiText(item->labelId, item->label), onoff(g_optClientSilentSi));

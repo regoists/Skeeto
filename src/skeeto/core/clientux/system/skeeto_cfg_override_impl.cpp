@@ -2,6 +2,7 @@
 #include "bus/helpers/skeeto_cvar.h"
 #include "bus/helpers/skeeto_engine_commands.h"
 #include "bus/skeeto_feature_gate.h"
+#include "settings/skeeto_cfg_override_settings.h"
 #include "shared/skeeto_runtime.h"
 #include "shared/skeeto_fcvar_bits.h"
 #include <Windows.h>
@@ -13,12 +14,10 @@ extern char g_gameL4d2Dir[MAX_PATH];
 
 static constexpr int kCfgOvMaxFileBytes = 64 * 1024;
 static constexpr int kCfgOvMaxTracked = 96;
-char g_cfgOvPresets[kCfgOvMaxPresets][kCfgOvIdMax]{};
-int g_cfgOvPresetCount = 0;
-int g_cfgOvPresetIdx = -1;
-char g_cfgOvLines[kCfgOvMaxLines][kCfgOvLineMax]{};
-int g_cfgOvLineCount = 0;
-// g_cfgOvNeedScan / g_cfgOvLoaded -> skeeto_cfg_override_settings.*
+static CfgOverridePresets s_presets{};
+const CfgOverridePresets& g_cfgPresets = s_presets;
+static bool g_cfgOvNeedScan = true;
+static bool g_cfgOvLoaded = false;
 static bool g_cfgOvApplying = false;
 static int g_cfgOvApplyLogLeft = 8;
 struct CfgOvTouch {
@@ -26,7 +25,30 @@ struct CfgOvTouch {
 	CvarValueSnapshot baseline;
 };
 static CfgOvTouch g_cfgOvTouched[kCfgOvMaxTracked]{};
-int g_cfgOvTouchedCount = 0;
+static int g_cfgOvTouchedCount = 0;
+
+void CfgOvLoadPresetSetting(const char* value) {
+	if (!value) return;
+	while (*value == ' ' || *value == '\t') ++value;
+	const char* end = value + strlen(value);
+	while (end > value && (end[-1] == '\r' || end[-1] == '\n' || end[-1] == ' ' || end[-1] == '\t')) --end;
+	const size_t valueLen = (size_t)(end - value);
+	const size_t copyLen = valueLen < sizeof(g_cfgOvStatus.preset) - 1 ? valueLen : sizeof(g_cfgOvStatus.preset) - 1;
+	memcpy(g_cfgOvStatus.preset, value, copyLen);
+	g_cfgOvStatus.preset[copyLen] = 0;
+	g_cfgOvNeedScan = true;
+	g_cfgOvLoaded = false;
+}
+
+void CfgOvResetForSettings() {
+	g_cfgOvStatus.preset[0] = 0;
+	g_cfgOvNeedScan = true;
+	g_cfgOvLoaded = false;
+	s_presets.lineCount = 0;
+	s_presets.count = 0;
+	g_cfgOvStatus.presetIndex = -1;
+	g_cfgOvTouchedCount = 0;
+}
 
 static bool CfgOvSafeIdChar(char c) {
 	return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
@@ -45,25 +67,25 @@ static bool CfgOvLooksLikeCfgName(const char* leaf) {
 }
 
 static void CfgOvAddPresetLeaf(const char* leaf) {
-	if (g_cfgOvPresetCount >= kCfgOvMaxPresets) return;
+	if (s_presets.count >= kCfgOvMaxPresets) return;
 	if (!CfgOvLooksLikeCfgName(leaf)) return;
 	char id[kCfgOvIdMax]{};
 	const size_t stemLen = strlen(leaf) - 4;
 	if (stemLen == 0 || stemLen >= sizeof(id)) return;
 	memcpy(id, leaf, stemLen);
 	id[stemLen] = 0;
-	for (int i = 0; i < g_cfgOvPresetCount; ++i) {
-		if (!_stricmp(g_cfgOvPresets[i], id)) return;
+	for (int i = 0; i < s_presets.count; ++i) {
+		if (!_stricmp(s_presets.ids[i], id)) return;
 	}
-	strncpy(g_cfgOvPresets[g_cfgOvPresetCount], id, sizeof(g_cfgOvPresets[0]) - 1);
-	g_cfgOvPresets[g_cfgOvPresetCount][sizeof(g_cfgOvPresets[0]) - 1] = 0;
-	++g_cfgOvPresetCount;
+	strncpy(s_presets.ids[s_presets.count], id, sizeof(s_presets.ids[0]) - 1);
+	s_presets.ids[s_presets.count][sizeof(s_presets.ids[0]) - 1] = 0;
+	++s_presets.count;
 }
 
 static int CfgOvPresetIndexOf(const char* id) {
 	if (!id || !id[0]) return -1;
-	for (int i = 0; i < g_cfgOvPresetCount; ++i) {
-		if (!_stricmp(g_cfgOvPresets[i], id)) return i;
+	for (int i = 0; i < s_presets.count; ++i) {
+		if (!_stricmp(s_presets.ids[i], id)) return i;
 	}
 	return -1;
 }
@@ -75,9 +97,9 @@ static bool CfgOvDiskPath(char* out, size_t outN, const char* stem) {
 }
 
 // Loose cfg/skeeto_*.cfg only — same path Host_Exec_f uses (exec <stem>).
-void CfgOvScanPresets() {
-	g_cfgOvPresetCount = 0;
-	g_cfgOvPresetIdx = -1;
+static void CfgOvScanPresets() {
+	s_presets.count = 0;
+	g_cfgOvStatus.presetIndex = -1;
 	g_cfgOvNeedScan = false;
 	if (g_gameL4d2Dir[0]) {
 		char pat[MAX_PATH]{};
@@ -88,53 +110,53 @@ void CfgOvScanPresets() {
 			do {
 				if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
 				CfgOvAddPresetLeaf(fd.cFileName);
-			} while (FindNextFileA(h, &fd) && g_cfgOvPresetCount < kCfgOvMaxPresets);
+			} while (FindNextFileA(h, &fd) && s_presets.count < kCfgOvMaxPresets);
 			FindClose(h);
 		}
 	}
-	for (int i = 0; i + 1 < g_cfgOvPresetCount; ++i) {
-		for (int j = i + 1; j < g_cfgOvPresetCount; ++j) {
-			if (_stricmp(g_cfgOvPresets[j], g_cfgOvPresets[i]) < 0) {
+	for (int i = 0; i + 1 < s_presets.count; ++i) {
+		for (int j = i + 1; j < s_presets.count; ++j) {
+			if (_stricmp(s_presets.ids[j], s_presets.ids[i]) < 0) {
 				char tmp[kCfgOvIdMax]{};
-				strncpy(tmp, g_cfgOvPresets[i], sizeof(tmp) - 1);
-				strncpy(g_cfgOvPresets[i], g_cfgOvPresets[j], sizeof(g_cfgOvPresets[i]) - 1);
-				strncpy(g_cfgOvPresets[j], tmp, sizeof(g_cfgOvPresets[j]) - 1);
+				strncpy(tmp, s_presets.ids[i], sizeof(tmp) - 1);
+				strncpy(s_presets.ids[i], s_presets.ids[j], sizeof(s_presets.ids[i]) - 1);
+				strncpy(s_presets.ids[j], tmp, sizeof(s_presets.ids[j]) - 1);
 			}
 		}
 	}
-	g_cfgOvPresetIdx = CfgOvPresetIndexOf(g_cfgOverridePreset);
-	if (g_cfgOvPresetCount == 0) {
-		g_cfgOverridePreset[0] = 0;
-	} else if (g_cfgOvPresetIdx < 0) {
-		g_cfgOvPresetIdx = 0;
-		strcpy_s(g_cfgOverridePreset, g_cfgOvPresets[0]);
+	g_cfgOvStatus.presetIndex = CfgOvPresetIndexOf(g_cfgOvStatus.preset);
+	if (s_presets.count == 0) {
+		g_cfgOvStatus.preset[0] = 0;
+	} else if (g_cfgOvStatus.presetIndex < 0) {
+		g_cfgOvStatus.presetIndex = 0;
+		strcpy_s(g_cfgOvStatus.preset, s_presets.ids[0]);
 	}
 	g_cfgOvLoaded = false;
-	g_cfgOvLineCount = 0;
+	s_presets.lineCount = 0;
 	Log("cfg_override: scanned %d preset(s), current=%s",
-		g_cfgOvPresetCount, g_cfgOverridePreset[0] ? g_cfgOverridePreset : "(none)");
+		s_presets.count, g_cfgOvStatus.preset[0] ? g_cfgOvStatus.preset : "(none)");
 }
 
 // Menu preview only — raw file lines, no format filtering.
 // On any open/read failure still mark loaded so the menu Paint path does not
 // fopen every frame; rescanning invalidates the preview.
-bool CfgOvLoadCurrent() {
-	g_cfgOvLineCount = 0;
+static void CfgOvLoadCurrent() {
+	s_presets.lineCount = 0;
 	g_cfgOvLoaded = false;
-	if (!g_cfgOverridePreset[0]) return false;
+	if (!g_cfgOvStatus.preset[0]) return;
 	char path[MAX_PATH]{};
-	if (!CfgOvDiskPath(path, sizeof(path), g_cfgOverridePreset)) return false;
+	if (!CfgOvDiskPath(path, sizeof(path), g_cfgOvStatus.preset)) return;
 	FILE* f = fopen(path, "rb");
 	if (!f) {
 		g_cfgOvLoaded = true;
 		Log("cfg_override: read failed %s", path);
-		return false;
+		return;
 	}
 	char* text = (char*)malloc(kCfgOvMaxFileBytes + 1);
 	if (!text) {
 		fclose(f);
 		g_cfgOvLoaded = true;
-		return false;
+		return;
 	}
 	const size_t rd = fread(text, 1, kCfgOvMaxFileBytes, f);
 	fclose(f);
@@ -147,7 +169,7 @@ bool CfgOvLoadCurrent() {
 		size -= 3;
 	}
 	int cursor = 0;
-	while (cursor < size && g_cfgOvLineCount < kCfgOvMaxLines) {
+	while (cursor < size && s_presets.lineCount < kCfgOvMaxLines) {
 		int lineStart = cursor;
 		while (cursor < size && body[cursor] != '\n' && body[cursor] != '\r') ++cursor;
 		const int lineLen = cursor - lineStart;
@@ -155,19 +177,22 @@ bool CfgOvLoadCurrent() {
 		if (cursor < size && body[cursor] == '\n') ++cursor;
 		if (lineLen <= 0) continue;
 		const int copy = lineLen < (kCfgOvLineMax - 1) ? lineLen : (kCfgOvLineMax - 1);
-		memcpy(g_cfgOvLines[g_cfgOvLineCount], body + lineStart, (size_t)copy);
-		g_cfgOvLines[g_cfgOvLineCount][copy] = 0;
-		++g_cfgOvLineCount;
+		memcpy(s_presets.lines[s_presets.lineCount], body + lineStart, (size_t)copy);
+		s_presets.lines[s_presets.lineCount][copy] = 0;
+		++s_presets.lineCount;
 	}
 	free(text);
 	g_cfgOvLoaded = true;
-	Log("cfg_override: preview %s lines=%d", g_cfgOverridePreset, g_cfgOvLineCount);
-	return true;
+	Log("cfg_override: preview %s lines=%d", g_cfgOvStatus.preset, s_presets.lineCount);
+}
+
+void CfgOvScanIfNeeded() {
+	if (g_cfgOvNeedScan) CfgOvScanPresets();
 }
 
 void CfgOvLoadPreviewIfNeeded() {
-	if (g_cfgOvNeedScan) CfgOvScanPresets();
-	if (g_cfgOverridePreset[0] && !g_cfgOvLoaded) CfgOvLoadCurrent();
+	CfgOvScanIfNeeded();
+	if (g_cfgOvStatus.preset[0] && !g_cfgOvLoaded) CfgOvLoadCurrent();
 }
 
 static void CfgOvUnlockExec() {
@@ -225,13 +250,13 @@ static void CfgOvUnlockCommandsInFile(const char* path) {
 }
 
 void CfgOvToggleRestore() {
-	g_optCfgOverrideRestore = !g_optCfgOverrideRestore;
+	g_cfgOvStatus.restore = !g_cfgOvStatus.restore;
 	// Ending tracking leaves live values alone. A later application must
 	// capture fresh baselines, including edits made while tracking was off.
-	if (!g_optCfgOverrideRestore) g_cfgOvTouchedCount = 0;
+	if (!g_cfgOvStatus.restore) g_cfgOvTouchedCount = 0;
 }
 
-void CfgOvRestoreTouched() {
+static void CfgOvRestoreTouched() {
 	int restored = 0;
 	int unavailable = 0;
 	for (int i = 0; i < g_cfgOvTouchedCount; ++i) {
@@ -323,13 +348,12 @@ static void CfgOvNoteTouchesFromFile(const char* path) {
 	free(text);
 }
 
-void CfgOvApply(bool chapterEdge) {
-	if (!g_optCfgOverride || !SkeetoFeaturesOn()) return;
-	if (g_cfgOvApplying) return;
-	if (g_cfgOvNeedScan) CfgOvScanPresets();
-	if (!g_cfgOverridePreset[0]) return;
+static void CfgOvExecute(bool chapterEdge) {
+	if (!SkeetoFeaturesOn() || g_cfgOvApplying) return;
+	CfgOvScanIfNeeded();
+	if (!g_cfgOvStatus.preset[0]) return;
 	char path[MAX_PATH]{};
-	if (!CfgOvDiskPath(path, sizeof(path), g_cfgOverridePreset)) return;
+	if (!CfgOvDiskPath(path, sizeof(path), g_cfgOvStatus.preset)) return;
 	if (GetFileAttributesA(path) == INVALID_FILE_ATTRIBUTES) {
 		if (g_cfgOvApplyLogLeft > 0) {
 			--g_cfgOvApplyLogLeft;
@@ -339,50 +363,78 @@ void CfgOvApply(bool chapterEdge) {
 	}
 	// Optional: undo ConVars written by earlier presets this session before
 	// chapter exec. Default off — cvars that naturally survive chapters stay.
-	if (chapterEdge && g_optCfgOverrideRestore)
+	if (chapterEdge && g_cfgOvStatus.restore)
 		CfgOvRestoreTouched();
-	if (g_optCfgOverrideRestore)
+	if (g_cfgOvStatus.restore)
 		CfgOvNoteTouchesFromFile(path);
 	CfgOvUnlockExec();
 	CfgOvUnlockCommandsInFile(path);
 	char cmd[96]{};
-	snprintf(cmd, sizeof(cmd), "exec %s", g_cfgOverridePreset);
+	snprintf(cmd, sizeof(cmd), "exec %s", g_cfgOvStatus.preset);
 	g_cfgOvApplying = true;
 	EngClientCmd(cmd);
 	g_cfgOvApplying = false;
 	if (g_cfgOvApplyLogLeft > 0) {
 		--g_cfgOvApplyLogLeft;
 		Log("cfg_override: %s chapter=%d restore=%d touched=%d",
-			cmd, chapterEdge ? 1 : 0, g_optCfgOverrideRestore ? 1 : 0, g_cfgOvTouchedCount);
+			cmd, chapterEdge ? 1 : 0, g_cfgOvStatus.restore ? 1 : 0, g_cfgOvTouchedCount);
 	}
+}
+
+void CfgOvOnChapterStart() {
+	if (g_cfgOvStatus.enabled) CfgOvExecute(true);
+}
+
+void CfgOvSetEnabled(bool enabled) {
+	g_cfgOvStatus.enabled = enabled;
+	if (enabled) {
+		CfgOvLoadCurrent();
+		CfgOvExecute(false);
+	} else if (g_cfgOvStatus.restore) {
+		CfgOvRestoreTouched();
+	} else {
+		g_cfgOvTouchedCount = 0;
+	}
+}
+
+void CfgOvRescanPresets(CfgOvRescan mode) {
+	CfgOvScanPresets();
+	CfgOvLoadCurrent();
+	if (mode == CfgOvRescan::ApplyIfEnabled && g_cfgOvStatus.enabled)
+		CfgOvExecute(false);
+}
+
+bool CfgOvApplyNow() {
+	if (!g_cfgOvStatus.preset[0]) return false;
+	g_cfgOvStatus.enabled = true;
+	CfgOvExecute(false);
+	return true;
 }
 
 // Cycle and explicit selection both start with a validated catalog index.
-static void CfgOvSelectAndApply(int idx) {
-	g_cfgOvPresetIdx = idx;
-	strcpy_s(g_cfgOverridePreset, g_cfgOvPresets[idx]);
+static bool CfgOvSelectAndApply(int idx) {
+	g_cfgOvStatus.presetIndex = idx;
+	strcpy_s(g_cfgOvStatus.preset, s_presets.ids[idx]);
 	CfgOvLoadCurrent();
-	g_optCfgOverride = true;
-	CfgOvApply(false);
+	return CfgOvApplyNow();
 }
 
 bool CfgOvCycle(int delta) {
-	if (g_cfgOvNeedScan) CfgOvScanPresets();
-	if (g_cfgOvPresetCount <= 0) return false;
-	int idx = g_cfgOvPresetIdx;
+	CfgOvScanIfNeeded();
+	if (s_presets.count <= 0) return false;
+	int idx = g_cfgOvStatus.presetIndex;
 	if (idx < 0) idx = 0;
 	else {
 		idx += (delta >= 0) ? 1 : -1;
-		if (idx < 0) idx = g_cfgOvPresetCount - 1;
-		if (idx >= g_cfgOvPresetCount) idx = 0;
+		if (idx < 0) idx = s_presets.count - 1;
+		if (idx >= s_presets.count) idx = 0;
 	}
-	CfgOvSelectAndApply(idx);
-	return true;
+	return CfgOvSelectAndApply(idx);
 }
 
 bool CfgOvSetById(const char* id) {
 	if (!id || !id[0]) return false;
-	if (g_cfgOvNeedScan) CfgOvScanPresets();
+	CfgOvScanIfNeeded();
 	char stem[kCfgOvIdMax]{};
 	strncpy(stem, id, sizeof(stem) - 1);
 	stem[sizeof(stem) - 1] = 0;
@@ -391,6 +443,5 @@ bool CfgOvSetById(const char* id) {
 		stem[n - 4] = 0;
 	int idx = CfgOvPresetIndexOf(stem);
 	if (idx < 0) return false;
-	CfgOvSelectAndApply(idx);
-	return true;
+	return CfgOvSelectAndApply(idx);
 }

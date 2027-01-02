@@ -261,7 +261,7 @@ if __name__ == "__main__":
     engine = load("bus/helpers/skeeto_engine_helpers.cpp")
     engine = engine[engine.index("// Retail x86 layout, corroborated"):engine.index("int CvarGetIntRange(")]
     cfg = load("clientux/system/skeeto_cfg_override_impl.cpp")
-    cfg = (block(cfg, r"^void CfgOvRestoreTouched\(\) \{")
+    cfg = (block(cfg, r"^static void CfgOvRestoreTouched\(\) \{")
            + "\n" + block(cfg, r"^static bool CfgOvExtractCvarName\("))
     pin = load("clientux/system/skeeto_skt_cvar.cpp")
     pin = pin[pin.index("static bool SktCvarUsesLegacyNumeric"):pin.index("static void SktCvarPrintValue")]
