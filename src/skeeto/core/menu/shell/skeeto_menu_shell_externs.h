@@ -9,7 +9,6 @@ constexpr int kUiTextCount = 5;
 constexpr int kUiTitleCount = 5;
 constexpr int kMenuPositionUnit = 1000000;
 
-extern int g_uiLang;
 extern int g_optDebugLog;
 extern bool g_optIcon;
 

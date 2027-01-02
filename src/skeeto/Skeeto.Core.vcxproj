@@ -508,6 +508,7 @@
     <!-- core/macro/ -->
     <!-- core/menu/pages/ -->
     <!-- core/menu/shell/ -->
+    <ClCompile Include="core\menu\shell\skeeto_menu_language.cpp" />
     <!-- core/menu/shell/art/ -->
     <!-- core/nativeui/ -->
     <!-- core/navigation/ -->
@@ -518,6 +519,7 @@
     <!-- core/platform/ -->
     <ClCompile Include="core\platform\skeeto_inline_edit.cpp" />
     <ClCompile Include="core\platform\skeeto_inline_edit_paint.cpp" />
+    <ClCompile Include="core\platform\skeeto_launch_options.cpp" />
     <ClCompile Include="core\platform\skeeto_text_input.cpp" />
     <!-- core/settings/ -->
     <!-- core/shared/ -->

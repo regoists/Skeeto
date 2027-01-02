@@ -14,7 +14,3 @@ void SktCvarSuspendLive();
 void SktCvarResumeLive();
 void SktCvarReapplyOnMapEnter();
 void SktCvarToggleRemember();
-
-void MenuShellLanguagePublish();
-void UiLanguagePump();
-const char* SktCvarReadCString(void* var);

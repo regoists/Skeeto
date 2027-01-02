@@ -14,8 +14,7 @@ host = locate("skeeto_plugins.cpp").read_text(encoding="utf-8-sig")
 assert "kMenuPagePluginPlatform" in menu_routes.load(), "platform root page missing"
 assert 'SkeetoField("plugin_platform", g_optPluginPlatform)' in settings
 assert 'bool g_optPluginPlatform = false;' in settings
-assert 'const bool pluginPlatformAtLaunch = LaunchOverrideEnabled(g_pluginPlatformCmdOverride, g_optPluginPlatform);' in bus
-assert 'CmdLineOverride01(L"-skeeto_plugin_platform")' in bus
+assert 'const bool pluginPlatformAtLaunch = LaunchOverrideEnabled(launch.pluginPlatform, g_optPluginPlatform);' in bus
 assert bus.index('skplugins::Start(bootRoot,pluginPlatformAtLaunch)') > bus.index('SktBootstrapMark(SKT_BOOT_READY)')
 assert 'PluginMenuPaintPump(mode);' in bus and 'skplugins::PaintPump(english);' in menu
 assert 'skplugins::RequestPage' in menu and 'skplugins::RequestAction' in menu

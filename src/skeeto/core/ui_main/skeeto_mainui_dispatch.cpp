@@ -20,7 +20,6 @@
 #include "ui_main/skeeto_mainui_widgets_pump.h"
 #include "clientux/system/skeeto_catalog_precache.h"
 #include "clientux/system/skeeto_game_events_shared.h"
-#include "clientux/system/skeeto_skt_cvar.h"
 #include "menu/shell/skeeto_menu_input_runtime.h"
 #include "platform/skeeto_background.h"
 #include "settings/skeeto_background_settings.h"
@@ -344,15 +343,23 @@ void MainUiQuickTestLoadoutPump() {
 	// The local test-map host gets one kit; laser attaches to the SMG.
 	EngClientCmdUnrestricted("sv_cheats 1; give katana; give smg_silenced; slot1; upgrade_add LASER_SIGHT; give first_aid_kit; give pain_pills; give molotov");
 }
-static void MainUiPlayCurrentMutation(){
- // Retail PlayChallenge reads this archived ConVar. Copy on click only.
- char mode[48]{};bool valid=false;
- __try{const char* value=SktCvarReadCString(CvarFind("ui_mainmenu_challenge"));if(value){size_t n=strnlen_s(value,sizeof(mode));valid=n>0&&n<sizeof(mode);for(size_t i=0;i<n&&valid;++i)valid=(value[i]>='a'&&value[i]<='z')||(value[i]>='A'&&value[i]<='Z')||(value[i]>='0'&&value[i]<='9')||value[i]=='_';if(valid)memcpy(mode,value,n);}}
- __except(EXCEPTION_EXECUTE_HANDLER){valid=false;}
- if(!valid){MainUiOpenNative("ChooseChallengeMode");return;}
- char command[64]{};snprintf(command,sizeof(command),"SoloPlay_%s",mode);
-	MainUiClearExpertPending();MainUiOpenNative(command);
+static void MainUiPlayCurrentMutation() {
+	// Read and validate a single mode token on click. Never retain the engine string.
+	char mode[48]{};
+	bool valid = CvarReadNativeText(CvarFind("ui_mainmenu_challenge"), mode, sizeof(mode)) && mode[0];
+	for (const char* p = mode; valid && *p; ++p)
+		valid = (*p >= 'a' && *p <= 'z') || (*p >= 'A' && *p <= 'Z')
+			|| (*p >= '0' && *p <= '9') || *p == '_';
+	if (!valid) {
+		MainUiOpenNative("ChooseChallengeMode");
+		return;
+	}
+	char command[64]{};
+	snprintf(command, sizeof(command), "SoloPlay_%s", mode);
+	MainUiClearExpertPending();
+	MainUiOpenNative(command);
 }
+
 struct MainUiNativeVolumeState {int percent=0,sent=-1;DWORD readAt=0,sendAt=0;bool available=false;};
 static MainUiNativeVolumeState g_mainUiNativeVolumes[2]{};
 static int* MainUiNativeVolumeValue(int action) {

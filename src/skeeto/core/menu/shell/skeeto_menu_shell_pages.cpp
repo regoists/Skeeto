@@ -1,4 +1,5 @@
 #include "menu/shell/skeeto_menu_shell_pages.h"
+#include "menu/shell/skeeto_menu_language.h"
 #include "bus/helpers/skeeto_engine_commands.h"
 #include "shared/skeeto_runtime.h"
 #include "shared/ui_ids/menu.generated.h"
@@ -14,8 +15,6 @@
 #include "menu/shell/skeeto_menu_input_runtime.h"
 #include "menu/shell/skeeto_menu_discovery_runtime.h"
 #include "settings/skeeto_clientux_settings.h"
-
-extern void MenuShellLanguagePublish();
 
 void MenuShellRootAdjust(int dir) {
 	// Reuse the normal navigation stack, including any search result under Home.

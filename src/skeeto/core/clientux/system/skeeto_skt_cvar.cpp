@@ -1,5 +1,5 @@
 #include "clientux/system/skeeto_skt_cvar.h"
-#include "shared/skeeto_ui_text.h"
+#include "settings/skeeto_escmenu_settings.h"
 #include "bus/helpers/skeeto_interfaces.h"
 #include "bus/helpers/skeeto_cvar.h"
 #include "bus/helpers/skeeto_engine_commands.h"
@@ -8,8 +8,6 @@
 #include "clientux/system/skeeto_skt_cvar_bus_externs.h"
 #include "shared/skeeto_bootstrap_common.h"
 #include "ui_esc/skeeto_escui_editor.h"
-#include "clientux/system/skeeto_bot_names.h"
-#include "hud/world/skeeto_map_hud.h"
 #include "clientux/system/skeeto_idle_flashlight.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "shared/skeeto_fcvar_bits.h"
@@ -26,10 +24,6 @@ static bool SktCvarSetFromString(void* var, const char* name, const char* value,
 static bool SktCvarRestore(void* var, const char* name, const CvarValueSnapshot& original);
 static bool SktCvarNameOk(const char* name);
 static bool SktCvarPinValueOk(const char* value);
-
-bool UiResolveEnglish(int mode, const char* language);
-extern bool g_optSktCvarRemember;
-extern int g_uiLang;
 
 struct SktCvarSlot {
 	char name[80];
@@ -141,53 +135,6 @@ static bool SktCvarNameOk(const char* s) {
 			return false;
 	}
 	return n >= 1;
-}
-
-const char* SktCvarReadCString(void* var) {
-	void* parent = CvarParent(var);
-	if (!parent) return nullptr;
-	const char* str = *(const char**)((uint8_t*)parent + 0x24);
-	const int slen = *(int*)((uint8_t*)parent + 0x28);
-	if (!str || !PtrCommitted(str) || slen < 0 || slen > 1024) return nullptr;
-	return str;
-}
-
-void MenuShellLanguagePublish() {
-	const bool english = g_uiLang == 2 || (g_uiLang == 0 && g_uiAutoEnglish);
-	if (g_uiEnglish.exchange(english, std::memory_order_relaxed) != english) {
-		MapHudInvalidateText();
-		g_botNameMenuStatus[0] = 0;
-	}
-}
-
-bool UiReadGameLanguage(char (&language)[32]) {
-	// Paint thread only. Use the existing ConVar layout; never retain engine strings.
-	__try {
-		const char* value = SktCvarReadCString(CvarFind("cl_language"));
-		if (!value || !value[0]) return false;
-		for (size_t i = 0; i < sizeof(language); ++i) {
-			language[i] = value[i];
-			if (!language[i]) return true;
-		}
-	} __except (EXCEPTION_EXECUTE_HANDLER) {}
-	language[0] = 0;
-	return false;
-}
-
-void UiLanguagePump() {
-	if (g_uiLanguageReady || !g_run.load(std::memory_order_relaxed)) return;
-	static DWORD nextAttempt = 0;
-	static unsigned attempts = 0;
-	const DWORD now = GetTickCount();
-	if (nextAttempt && (LONG)(now - nextAttempt) < 0) return;
-	nextAttempt = now + 500;
-	char language[32]{};
-	const bool found = g_cvar && UiReadGameLanguage(language);
-	if (found || ++attempts >= 20) {
-		g_uiAutoEnglish = found && UiResolveEnglish(0, language);
-		g_uiLanguageReady = true;
-		MenuShellLanguagePublish();
-	}
 }
 
 static bool SktCvarPinValueOk(const char* value) {

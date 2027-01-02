@@ -110,7 +110,6 @@
 #define WIN32_LEAN_AND_MEAN
 #include <Windows.h>
 #include <psapi.h>
-#include <shellapi.h>
 #include <objidl.h>
 #include <gdiplus.h>
 #include "hud/ammo/skeeto_overlay_window.h"
@@ -193,6 +192,8 @@
 #include "bus/commands/skeeto_kb_list_section.h"
 #include "clientux/system/skeeto_cfg_override_impl.h"
 #include "clientux/system/skeeto_skt_cvar.h"
+#include "platform/skeeto_launch_options.h"
+#include "menu/shell/skeeto_menu_language.h"
 #include "clientux/loading/skeeto_fastload_game_pump.h"
 #include "clientux/scan/skeeto_alarm_car_glow.h"
 #include "view/skeeto_wmodel_scale.h"
@@ -292,11 +293,6 @@
 #include "settings/skeeto_viewmodel_settings.h"
 #include "view/skeeto_viewmodel_io.h"
 #include "view/skeeto_viewmodel_runtime.h"
-bool g_uiAutoEnglish = false;
-bool g_uiLanguageReady = false;
-bool CmdLineHasFlag(const char* flag);
-// g_uiLang -> skeeto_menu_shell_settings.*
-void MenuShellLanguagePublish();
 
 using DispatchParticleFn = void(__cdecl*)(const char*, float*, float*, int, int, int);
 using PrecacheParticleFn = int(__cdecl*)(const char*);
@@ -415,7 +411,6 @@ static void ClientUxApplyMapStableCvars();
 static bool g_dbgNecolaOrig = false;
 static HMODULE g_necolaRuntime = nullptr;
 // g_optNecolaAutoload → skeeto_listen_local_settings.*
-static int g_necolaCmdOverride = -1; // -skeeto_necola 0/1 for this launch; -1 absent, -2 invalid
 std::atomic<int> g_dbgLocalEnt{ 0 };
 std::atomic<int> g_dbgLifeState{ -1 };
 std::atomic<int> g_dbgLocalTeam{ -1 };
@@ -481,7 +476,6 @@ int g_survivorGlowRenderSel = 0;       // 0=brightness, 1=blur
 // g_optBackgroundEngine -> skeeto_background_settings.*
 // g_optSktCvarRemember -> skeeto_escmenu_settings.*
 // g_optPluginPlatform -> skeeto_menu_shell_settings.*
-static int g_pluginPlatformCmdOverride = -1; // -skeeto_plugin_platform 0/1 for this launch; -1 absent, -2 invalid
 void PluginMenuPaintPump(int mode);
 bool PluginMenuRefresh();
 
@@ -2244,68 +2238,6 @@ void FxHpCsEnsure() {
 	g_fxHpCsInit = true;
 }
 
-bool CmdLineHasFlag(const char* flag) {
-	if (!flag || !flag[0]) return false;
-	const char* cmd = GetCommandLineA();
-	if (!cmd || !cmd[0]) return false;
-	const size_t n = strlen(flag);
-	for (const char* p = cmd; *p; ++p) {
-		if (_strnicmp(p, flag, n) != 0) continue;
-		const char next = p[n];
-		const bool boundary =
-			 next == 0 || next == ' ' || next == '\t' || next == '\r' || next == '\n';
-		if (!boundary) continue;
-		if (p > cmd) {
-			const char prev = p[-1];
-			if (prev != ' ' && prev != '\t' && prev != '"')
-				continue;
-		}
-		return true;
-	}
-	return false;
-}
-
-static void UiLanguageInit() {
-	// Startup worker, before hooks. Win32 arguments only; no engine interfaces.
-	int argc = 0;
-	LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
-	if (argv) {
-		for (int i = 1; i + 1 < argc; ++i) {
-			if (_wcsicmp(argv[i], L"-language") != 0) continue;
-			g_uiAutoEnglish = _wcsicmp(argv[i + 1], L"english") == 0;
-			g_uiLanguageReady = true;
-			break;
-		}
-		LocalFree(argv);
-	}
-	MenuShellLanguagePublish();
-}
-
-static int CmdLineOverride01(const wchar_t* flag) {
-	if (!flag || !flag[0]) return -1;
-	int argc = 0;
-	LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
-	if (!argv) return -1;
-	int value = -1;
-	for (int i = 1; i < argc; ++i) {
-		if (_wcsicmp(argv[i], flag) != 0) continue;
-		if (i + 1 < argc && !wcscmp(argv[i + 1], L"1")) value = 1;
-		else if (i + 1 < argc && !wcscmp(argv[i + 1], L"0")) value = 0;
-		else value = -2; // present but invalid: fall back to the saved menu setting
-		break;
-	}
-	LocalFree(argv);
-	return value;
-}
-
-static int CmdLineParticlePlatformOverride() {
-	return CmdLineOverride01(L"-skeeto_particle_platform");
-}
-
-static bool LaunchOverrideEnabled(int overrideValue, bool saved) {
-	return overrideValue >= 0 ? overrideValue != 0 : saved;
-}
-
 static LPTOP_LEVEL_EXCEPTION_FILTER g_prevCrashFilter = nullptr;
 
 static bool PtrInModule(void* addr, HMODULE mod) {
@@ -2452,10 +2384,9 @@ static DWORD WINAPI MainThread(LPVOID) {
 		SktProbe(bootRoot, "core", event);
 	}
 	FpbLoadProfiles(); // Per-MOD body calibration; independent of skeeto_setting.ini.
-	g_necolaCmdOverride = CmdLineOverride01(L"-skeeto_necola");
-	g_pluginPlatformCmdOverride = CmdLineOverride01(L"-skeeto_plugin_platform");
-	const bool necolaAtLaunch = LaunchOverrideEnabled(g_necolaCmdOverride, g_optNecolaAutoload);
-	const bool pluginPlatformAtLaunch = LaunchOverrideEnabled(g_pluginPlatformCmdOverride, g_optPluginPlatform);
+	const auto launch = ReadLaunchOptions();
+	const bool necolaAtLaunch = LaunchOverrideEnabled(launch.necola, g_optNecolaAutoload);
+	const bool pluginPlatformAtLaunch = LaunchOverrideEnabled(launch.pluginPlatform, g_optPluginPlatform);
 	HMODULE hOrig = SktFindNativeNecola(bootRoot, necolaAtLaunch);
 	g_necolaRuntime = hOrig;
 	g_dbgNecolaOrig = (hOrig != nullptr);
@@ -2472,23 +2403,23 @@ static DWORD WINAPI MainThread(LPVOID) {
 	g_debugLogLaunch = CmdLineHasFlag("-skeeto_debug") ? 1 : CmdLineHasFlag("-skeeto_debug_light") ? 2 : 0;
 	LogOpenIfEnabled();
 	if (SettingsSavesBlocked()) RuntimeEvent("Settings", "load-failed-saves-blocked");
-	if (g_necolaCmdOverride == -2)
+	if (launch.necola == -2)
 		Log("necola autoload: invalid -skeeto_necola value; using saved=%d", g_optNecolaAutoload ? 1 : 0);
-	else if (g_necolaCmdOverride >= 0)
-		Log("necola autoload: command-line override=%d saved=%d", g_necolaCmdOverride, g_optNecolaAutoload ? 1 : 0);
-	if (g_pluginPlatformCmdOverride == -2)
+	else if (launch.necola >= 0)
+		Log("necola autoload: command-line override=%d saved=%d", launch.necola, g_optNecolaAutoload ? 1 : 0);
+	if (launch.pluginPlatform == -2)
 		Log("plugin platform: invalid -skeeto_plugin_platform value; using saved=%d", g_optPluginPlatform ? 1 : 0);
-	else if (g_pluginPlatformCmdOverride >= 0)
-		Log("plugin platform: command-line override=%d saved=%d", g_pluginPlatformCmdOverride, g_optPluginPlatform ? 1 : 0);
+	else if (launch.pluginPlatform >= 0)
+		Log("plugin platform: command-line override=%d saved=%d", launch.pluginPlatform, g_optPluginPlatform ? 1 : 0);
 	CrashGuardBootstrap();
 	CacheOffloadBootstrap(bootRoot);
-	UiLanguageInit();
+	UiLanguageInit(launch.language);
 	SktCvarEnsureLoaded(); // File only, before menu/console edits. Apply live pins on map entry.
 	MainUiLayoutReset(); // Generate defaults after ini/launch language initialization.
 	{char root[MAX_PATH]{};SkeetoGameRoot(root,sizeof(root));MainUiServicesInit(root);MainUiConfigStartupLoad();}
 	ElimPersistStartup(g_optElim, g_elimMode);
 	DamageKillHudSyncCounterSettings();
-	const int particleOverride = CmdLineParticlePlatformOverride();
+	const int particleOverride = launch.particlePlatform;
 	ParticleManifestSetLaunchOverride(particleOverride);
 	if (particleOverride >= 0)
 		Log("particle platform: command-line override=%d saved=%d",

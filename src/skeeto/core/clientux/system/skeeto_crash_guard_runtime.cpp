@@ -12,7 +12,7 @@
 #include "shared/skeeto_fcvar_bits.h"
 #include "settings/skeeto_perf_guard_settings.h"
 #include "settings/skeeto_hud_gate_settings.h"
-#include "clientux/system/skeeto_crash_guard_bus_externs.h"
+#include "platform/skeeto_launch_options.h"
 #include "hud/satellite/skeeto_memory_hud.h"
 #include "hud/satellite/skeeto_cache_offload_hud.h"
 #include "bus/helpers/skeeto_memread.h"
