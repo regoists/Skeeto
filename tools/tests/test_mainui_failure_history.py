@@ -32,7 +32,7 @@ int g_mainUiNotice = 0;
 void RuntimeEvent(const char*, const char*) {}
 """ + history + """
 constexpr int kMainUiLayoutMax=5, kMainUiCustomItemAction=330, kMainUiCustomItemMax=22;
-int g_mainUiCustomPage, g_mainUiCustomMenu, g_mainUiFocus, g_mainUiFlyout, g_mainUiTextRevision;
+int g_mainUiCustomPage, g_mainUiCustomMenu, g_mainUiFocus, g_mainUiFlyout;
 int g_mainUiFlyAnchor, g_mainUiPressed, g_mainUiPopupAt, g_mainUiPanel;
 bool g_mainUiInputSeed, g_mainUiDraw = true;
 std::atomic_bool g_mainUiInputReady{true};
@@ -111,7 +111,6 @@ int main(){
     int query = 320;
     assert(MainUiCustomDispatch(query) && g_optMainUiServerQuery && saves == 1);
     assert(MainUiCustomDispatch(query) && !g_optMainUiServerQuery && saves == 2);
-    assert(g_mainUiTextRevision == 2);
     char status[256];
     MainUiFailureStatus(status, sizeof(status));
     assert(strstr(status,"last-stage=none"));

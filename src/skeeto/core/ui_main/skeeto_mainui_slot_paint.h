@@ -12,7 +12,6 @@ struct MainUiSlotPaintState {
 	int focus;
 	int pressed;
 	int backdrop;
-	unsigned textRevision;
 };
 
 inline bool MainUiSlotArrow(int action) {
@@ -20,7 +19,7 @@ inline bool MainUiSlotArrow(int action) {
 }
 
 void MainUiPaintSlot(const MainUiLayoutSlot& slot, const MainUiSlotPaintState& paint, int id,
-	int x, int y, int w, int h, int hoverId, int fontOverride, const wchar_t* titleOverride);
+	int x, int y, int w, int h, int hoverId, const wchar_t* titleOverride, unsigned titleVersion);
 
 // Existing Paint-owned sources of slot presentation data.
 int MainUiAddonsRead();

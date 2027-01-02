@@ -49,6 +49,27 @@ class MainUiReleaseRegressionTests(unittest.TestCase):
                         flags=("/O2", "/MT", *CPP17), includes=[folder, ROOT / "src/skeeto/core"])
             check_fixture(exe)
 
+    def test_hub_reuses_buffers_across_pages_and_snapshots(self):
+        hub = locate("skeeto_mainui_hub.cpp").read_text(encoding="utf-8-sig")
+        view = locate("skeeto_mainui_home_view.cpp").read_text(encoding="utf-8-sig")
+        layout = locate("skeeto_mainui_layout_model.cpp").read_text(encoding="utf-8-sig")
+        driver = "\n".join((
+            view[view.index("namespace {\nstruct TextFit {"):view.index("const wchar_t* MainUiSlotTitle(")],
+            self.home_paint[self.home_paint.index("static int s_formattedCareerPage"):
+                            self.home_paint.index("void MainUiDrawHome(")],
+            function(layout, "MainUiServerConnectParameter"),
+            hub[hub.index("static MainUiHubSnapshot g_mainUiHub"):hub.index("static char g_mainUiQueryAddresses")],
+            block(hub, r"^static int MainUiHubFavorites\("),
+            hub[hub.index("static const MainUiServerStatus* MainUiFindServerStatus("):],
+        ))
+        with TemporaryDirectory(prefix="skeeto-hub-rows-") as tmp:
+            folder = Path(tmp)
+            write_cpp(folder / "hub_rows.inc", driver)
+            exe = folder / "rows.exe"
+            compile_cpp([Path(__file__).with_name("test_mainui_hub_rows.cpp")], exe,
+                        flags=("/O2", "/MT", *CPP17), includes=[folder, ROOT / "src/skeeto/core"])
+            check_fixture(exe)
+
     def test_bounded_friend_scan_and_avatar_publication(self):
         with TemporaryDirectory(prefix="skeeto-mainui-friends-") as tmp:
             exe = Path(tmp) / "friends.exe"

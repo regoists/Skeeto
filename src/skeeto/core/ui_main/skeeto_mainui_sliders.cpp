@@ -28,7 +28,8 @@ struct MainUiSliderCache {
 	wchar_t number[48]{};
 };
 static MainUiSliderCache g_mainUiCvarCache[kMainUiLayoutMax]{};
-static MainUiSliderCache* MainUiCvarCache(const MainUiLayoutSlot& slot, unsigned revision) {
+static MainUiSliderCache* MainUiCvarCache(const MainUiLayoutSlot& slot) {
+	const unsigned revision = g_mainUiAppliedLayout.revision;
 	const uintptr_t offset = (uintptr_t)&slot - (uintptr_t)g_mainUiAppliedLayout.slots;
 	if (offset >= sizeof(g_mainUiAppliedLayout.slots) || offset % sizeof(MainUiLayoutSlot))
 		return nullptr;
@@ -74,9 +75,9 @@ static MainUiSliderCache* MainUiCvarCache(const MainUiLayoutSlot& slot, unsigned
 	return &cache;
 }
 
-void MainUiSetCvarSlider(const MainUiLayoutSlot& slot, unsigned revision, float fraction, int direction, bool throttled,
+void MainUiSetCvarSlider(const MainUiLayoutSlot& slot, float fraction, int direction, bool throttled,
                          bool final) {
-	auto* c = MainUiCvarCache(slot, revision);
+	auto* c = MainUiCvarCache(slot);
 	if (!c || !c->available)
 		return;
 	const auto& spec = c->spec;
@@ -173,9 +174,9 @@ void MainUiDrawPlaybackSlider(int id, int pressed, int x, int y, int w, int h, u
 	}
 }
 
-void MainUiDrawCvarSlider(const MainUiLayoutSlot& b, unsigned revision, int x, int y, int w, int h, unsigned long font,
+void MainUiDrawCvarSlider(const MainUiLayoutSlot& b, int x, int y, int w, int h, unsigned long font,
                           COLORREF color, COLORREF accent) {
-	auto* c = MainUiCvarCache(b, revision);
+	auto* c = MainUiCvarCache(b);
 	int pad = w / 24;
 	if (pad < 4)
 		pad = 4;

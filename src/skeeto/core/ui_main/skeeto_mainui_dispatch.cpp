@@ -23,7 +23,6 @@
 #include "platform/skeeto_background.h"
 #include "settings/skeeto_background_settings.h"
 #include "ui_main/skeeto_background_controls.h"
-#include "platform/skeeto_career.h"
 #include "settings/skeeto_chapstats_settings.h"
 #include "settings/skeeto_settings_registry.h"
 #include "shared/skeeto_runtime.h"
@@ -62,7 +61,6 @@ int g_mainUiFlyout = -1;
 static int g_mainUiFlyAnchor=100;
 int g_mainUiVolumePage=0;
 int g_mainUiNotice=0;
-DWORD g_mainUiCareerReadAt=0;
 char g_mainUiLastCommand[64]{};
 int g_mainUiCustomMenu = -1;
 int g_mainUiCustomPage = 0;
@@ -387,13 +385,7 @@ bool MainUiImportHomeProfile(const char* body) {
 void MainUiSelectPanel(int panel) {
 	g_mainUiPanel=panel;MainUiCancelKeyCapture();g_mainUiFlyout=-1;
 	g_mainUiPressed=-1; g_mainUiFocus=panel ? 13 : 100;
-	if (panel==3) {
-		// Same bounded Steam-stat refresh as the existing explicit menu action.
-		// No periodic refresh or file work in the homepage's Paint loop.
-		if (!g_mainUiCareerReadAt || (LONG)(GetTickCount()-g_mainUiCareerReadAt)>=2000) {
-			CareerArchiveRefresh(); g_mainUiCareerReadAt=GetTickCount();
-		}
-	}
+	if (panel == 3) MainUiRefreshCareer(false);
 }
 static bool MainUiAppearanceAction(int action) {
 	if(MainUiThemeTab(action)) {
@@ -545,9 +537,9 @@ static void MainUiDispatchFixed(int action) {
 		}
 		break;
     case 583: MainUiLayoutToggleDecor(); MainUiSettingsChanged(); break;
-    case 537:g_mainUiCareerPage=(g_mainUiCareerPage+4)%5;++g_mainUiTextRevision;break;
-    case 538:g_mainUiCareerPage=(g_mainUiCareerPage+1)%5;++g_mainUiTextRevision;break;
-    case 539:CareerArchiveRefresh();g_mainUiCareerReadAt=GetTickCount();++g_mainUiTextRevision;break;
+    case 537:g_mainUiCareerPage=(g_mainUiCareerPage+4)%5;break;
+    case 538:g_mainUiCareerPage=(g_mainUiCareerPage+1)%5;break;
+    case 539:MainUiRefreshCareer(true);break;
     case 528: MainUiToggleButtonLimit(); break;
 	case 27: MainUiShowBackground(); break;
 	case 928: {const auto state=SkeetoBackgroundGetPlayback();if(state.available)SkeetoBackgroundSetPaused(!state.paused);break;}
@@ -678,7 +670,7 @@ static void MainUiDispatchSlot(const MainUiLayoutSlot& slot) {
 
 static bool MainUiCustomDispatch(int action) {
 	if (action == 318) { MainUiFlyoutBack(); return true; }
-	if (action == 320) { MainUiToggleServerQuery(); ++g_mainUiTextRevision; return true; }
+	if (action == 320) { MainUiToggleServerQuery(); return true; }
 	if (action == 321) { MainUiEditorAddServer(g_mainUiCustomMenu); return true; }
 	if (action != 319 && (action < kMainUiCustomItemAction || action >= kMainUiCustomItemAction + kMainUiCustomItemMax))
 		return false;
@@ -767,7 +759,6 @@ void MainUiPollHomeInput() {
 	const auto capture = MainUiCaptureInput(g_mainUiInputSeed);
 	if (capture != MainUiCaptureResult::Inactive) {
 		g_mainUiInputSeed = capture != MainUiCaptureResult::Listening;
-		if (capture == MainUiCaptureResult::Changed) ++g_mainUiTextRevision;
 		return;
 	}
 	auto keys=g_mainUiKeys;
@@ -840,7 +831,7 @@ void MainUiEditorEnterHome() {
     g_mainUiPanel = 0;
     g_mainUiFlyout = -1;
     g_mainUiFocus = kMainUiEditorHitBase;
-    ++g_mainUiTextRevision;
+    MainUiInvalidateTextFits();
 }
 
 void MainUiEditorLeaveHome() {
@@ -849,10 +840,9 @@ void MainUiEditorLeaveHome() {
     g_mainUiFocus = -1;
     g_mainUiPanel = 0;
     g_mainUiFlyout = -1;
-    ++g_mainUiTextRevision;
+    MainUiInvalidateTextFits();
 }
 
-void MainUiEditorInvalidateText() { ++g_mainUiTextRevision; }
 bool MainUiEditorUnderlay() { return g_mainUiUnderlay.load(std::memory_order_relaxed); }
 int MainUiEditorFocus() { return g_mainUiFocus; }
 void MainUiEditorSetFocus(int action) { g_mainUiFocus = action; }

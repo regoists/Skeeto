@@ -118,7 +118,7 @@ void MainUiDrawFriends(const MainUiLayoutSlot& b, int x, int y, int w, int h, Ma
 	const wchar_t* label = b.paramText[0] ? b.paramText : b.text[0] ? b.text : MainUiElementText(937);
 	_snwprintf_s(title, _countof(title), _TRUNCATE, L"%s: %d", label, friends.total);
 	MainUiText(font, x + inset, y + inset / 3, heading, title, w - 2 * inset - arrowW,
-		friends.revision + g_mainUiTextRevision);
+		friends.revision);
 	if (!rows && h >= titleH + fontPx) {
 		const wchar_t* status = friends.available ? UiText(UiId::MainUiFriendsEmpty, L"暂无好友正在玩 L4D2")
 			: UiText(UiId::MainUiFriendsUnavailable, L"Steam 好友状态暂不可用");

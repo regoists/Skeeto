@@ -12,7 +12,7 @@
 #include <cstring>
 
 void MainUiPaintSlot(const MainUiLayoutSlot& b, const MainUiSlotPaintState& paint, int id, int x, int y, int w, int h,
-                     int hoverId, int fontOverride, const wchar_t* titleOverride) {
+                     int hoverId, const wchar_t* titleOverride, unsigned titleVersion) {
 	const bool addonButton = b.action == 201 || (b.action == 917 && !strcmp(b.parameter, "Addons"));
 	const int addonState = addonButton && !MainUiEditorActive() ? MainUiAddonsRead() : 0;
 	const bool addonBadge = addonButton && !MainUiEditorActive() && addonState != 0 && w >= 32 && h >= 16;
@@ -34,7 +34,7 @@ void MainUiPaintSlot(const MainUiLayoutSlot& b, const MainUiSlotPaintState& pain
 		SurfColor(GetRValue(accent), GetGValue(accent), GetBValue(accent), 255);
 		SurfFill(x, y, x + 2, y + h);
 	}
-	int size = fontOverride < 0 ? b.font : fontOverride;
+	const int size = b.font;
 	int f = size == 0 ? 2 : size == 2 ? 3 : 1;
 	int addonTitleWidth = 0, addonRadius = h / 5, addonGap = paint.fontPx[f] / 5;
 	if (addonRadius < 4)
@@ -47,16 +47,16 @@ void MainUiPaintSlot(const MainUiLayoutSlot& b, const MainUiSlotPaintState& pain
 	int addonReserve = 0;
 	if (addonBadge) {
 		const int fontEpoch = SurfUiFontEpoch();
-		// Font resizing reuses HFont: include the text revision to invalidate measured width.
+		// Resizing can change the glyph width without replacing the HFont.
 		static unsigned long captionFont = 0;
-		static unsigned captionRevision = 0;
+		static int captionPx = 0;
 		static int captionEpoch = 0, captionWidth = 0;
 		static const wchar_t* caption = nullptr;
-		if (captionFont != paint.fonts[2] || captionEpoch != fontEpoch || captionRevision != paint.textRevision ||
+		if (captionFont != paint.fonts[2] || captionEpoch != fontEpoch || captionPx != paint.fontPx[2] ||
 		    caption != addonCaption) {
 			captionFont = paint.fonts[2];
 			captionEpoch = fontEpoch;
-			captionRevision = paint.textRevision;
+			captionPx = paint.fontPx[2];
 			caption = addonCaption;
 			captionWidth = SurfTextWFont(captionFont, caption);
 		}
@@ -77,7 +77,7 @@ void MainUiPaintSlot(const MainUiLayoutSlot& b, const MainUiSlotPaintState& pain
 	if (b.action == 929 && !titleOverride) {
 		MainUiDrawPlaybackSlider(id, paint.pressed, x, y, w, h, paint.fonts[2], color, accent, enabled);
 	} else if (b.action == 910 && !titleOverride) {
-		MainUiDrawCvarSlider(b, paint.textRevision, x, y, w, h, paint.fonts[2], color, accent);
+		MainUiDrawCvarSlider(b, x, y, w, h, paint.fonts[2], color, accent);
 	} else if (b.action == 900 && !titleOverride) {
 		const wchar_t* name = nullptr;
 		const wchar_t* details = nullptr;
@@ -94,7 +94,7 @@ void MainUiPaintSlot(const MainUiLayoutSlot& b, const MainUiSlotPaintState& pain
 			MainUiText(paint.fonts[f], left, y + (h - paint.fontPx[f]) / 2, color, name, room, version);
 	} else
 		MainUiText(paint.fonts[f], left, y + (h - paint.fontPx[f]) / 2, color,
-		           titleOverride ? titleOverride : MainUiSlotTitle(b), room - addonReserve, 0,
+		           titleOverride ? titleOverride : MainUiSlotTitle(b), room - addonReserve, titleVersion,
 		           &addonTitleWidth);
 	if (arrow && !themed) {
 		SurfColor(GetRValue(accent), GetGValue(accent), GetBValue(accent), 160);

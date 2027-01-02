@@ -22,7 +22,6 @@ static int g_mainUiSw = 800, g_mainUiSh = 600, g_mainUiPaintMode, g_mainUiSearch
 static int g_mainUiPanel, g_mainUiFlyout, g_mainUiPressed, g_mainUiNotice;
 static bool g_optMainMenuUi = true, g_mainUiOwned, g_mainUiDraw, g_mainUiNative;
 static bool g_mainUiInputSeed, g_mainUiFault, g_mainUiModal, typing;
-static unsigned g_mainUiTextRevision;
 static bool g_mainUiConnected, g_mainUiInGame, g_mainUiLoading, g_mainUiServerHandoff;
 static bool g_hvPanelFaulted, g_menuVisible, g_menuParked;
 static std::atomic_bool g_run{true};

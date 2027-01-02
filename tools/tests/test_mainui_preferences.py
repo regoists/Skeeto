@@ -68,7 +68,6 @@ static int g_mainUiFlyout=-1,g_mainUiPanel=0,g_mainUiPressed=-1,g_mainUiFocus=0,
 static void MainUiEditorSuspendInput(){assert(false);}
 static bool MainUiEditorActive(){return g_mainUiEditing;}
 static bool MainUiEditorTextActive(){return g_mainUiEditTextField != 0;}
-static unsigned g_mainUiTextRevision=0;
 static void RuntimeEvent(const char*,const char*) {}
 static std::map<std::string,std::string> bindings;
 static std::vector<std::string> commands;
@@ -167,7 +166,7 @@ void MainUiDrawElement(const MainUiLayoutSlot&,int,int,int,int){++drawCalls;}
 void MainUiDrawAccentLine(const MainUiLayoutSlot&,int,int,int,int){++drawCalls;}
 static int g_mainUiFontPx[4]{};
 void MainUiPaintSlot(const MainUiLayoutSlot&, const MainUiSlotPaintState&, int id, int x, int y,
-                     int w, int h, int, int, const wchar_t*) {
+                     int w, int h, int, const wchar_t*, unsigned) {
     ++drawCalls;
     if (id == 5) paintedQuit = {x,y,x+w,y+h,id};
 }
@@ -189,7 +188,7 @@ static const char* CmdArg(int*,int i){return cmdArgs[i-1];}
 static void ConEcho(const char*){++usage;}
 '''
     source += function(home_paint, "static const wchar_t* MainUiBackdropCaption(")
-    source += function(home_view, "void MainUiText(unsigned long font,")
+    source += home_view[home_view.index("namespace {\nstruct TextFit {"):home_view.index("const wchar_t* MainUiSlotTitle(")]
     source += function(commands, "void SkCmd_MainMenuBgRgb(")
     background = function(home_paint, '\t\telse if (g_mainUiPanel==1) {')
     background = background[background.index('{') + 1:background.rfind('}')]
@@ -198,7 +197,8 @@ static void ConEcho(const char*){++usage;}
 static int g_optBackgroundMp4Advance=SKEETO_BG_MP4_SEQUENTIAL;
 static bool g_optBackgroundEngine=true,g_optBackgroundRandomStart=false;
 static int g_backgroundFit=0;
-static wchar_t g_mainUiBgName[]=L"test.mp4";
+static wchar_t backgroundName[]=L"test.mp4";
+static unsigned backgroundVersion=1;
 static const wchar_t* BackgroundFitNameW(int){return L"Cover";}
 static void BackgroundPage(MainUiHitList* registerButtons,int sw,int sh,bool autoScale){
  if (registerButtons) registerButtons->Clear();
@@ -207,7 +207,7 @@ static void BackgroundPage(MainUiHitList* registerButtons,int sw,int sh,bool aut
  g_mainUiFontPx[2] = (bodyFontPx + 1) & ~1;
  auto U=[=](int n){return(int)(n*scale+.5f);};int ox=(sw-U(1040))/2,oy=(sh-U(600))/2,rx=ox+U(312),rw=U(728),hover=-1;
  COLORREF white=RGB(244,245,246),muted=RGB(145,155,167);
- auto text=[](int,int,int,COLORREF,const wchar_t*,int){};
+ auto text=[](int,int,int,COLORREF,const wchar_t*,int,unsigned=0){};
  auto button=[&](int x,int y,int w,int h,int id,const wchar_t*) {
      if (registerButtons) registerButtons->Add(x, y, x+w, y+h, id);
  };
@@ -215,10 +215,38 @@ static void BackgroundPage(MainUiHitList* registerButtons,int sw,int sh,bool aut
 '''
     source += background + '\n}\n'
     source += r'''
+static void FittedLabels() {
+    static wchar_t first[64]=L"left", second[64]=L"unchanged";
+    auto draw=[](const wchar_t* text, unsigned version=0) {
+        MainUiText(g_mainUiFonts[2], 0, 0, 0, text, 300, version, nullptr);
+        assert(!wcscmp(drawn,text));
+    };
+    draw(first);
+    draw(second);
+    const int warm=measurements;
+    wcscpy_s(first,L"right");
+    draw(first,1);
+    draw(second);
+    assert(measurements==warm+1);
+    wcscpy_s(first,L"draft");
+    MainUiInvalidateTextFits();
+    draw(first,1);
+    assert(measurements==warm+2);
+    MainUiLayoutReset();
+    draw(first,1);
+    ++g_sktFontEpoch;
+    draw(first,1);
+    assert(measurements==warm+4);
+    wcscpy_s(first,L"another draft");
+    for(unsigned i=0;i<65535;++i) MainUiInvalidateTextFits();
+    draw(first,1);
+    assert(measurements==warm+5);
+}
+
 static void BackdropCommands() {
     auto paint = [] {
         const auto* caption = MainUiBackdropCaption();
-        MainUiText(g_mainUiFonts[1], 0, 0, 0, caption, 304, 0, nullptr);
+        MainUiText(g_mainUiFonts[1], 0, 0, 0, caption, 304, g_mainUiBackdropRgb, nullptr);
         assert(!wcscmp(drawn, caption));
     };
     for (bool english : {false,true}) for (int theme : {0,kMainUiDefaultTheme}) {
@@ -302,17 +330,17 @@ static void ProfileDefaults() {
     assert(MainUiConfigApply(shared, true) && !g_mainUiConfigDirty);
     assert(MainUiConfigCapture(actual) && !strcmp(shared, actual));
     assert(MainUiStartKeyCapture(1));
-    const unsigned revision = g_mainUiTextRevision;
+    const unsigned revision = g_mainUiAppliedLayout.revision;
     const DWORD deadline = g_mainUiConfigSaveAt;
     std::string duplicate = std::string(fresh) + "show_logo=1\n";
     assert(!MainUiImportHomeProfile(duplicate.c_str()));
-    assert(!g_mainUiConfigDirty && g_mainUiConfigSaveAt == deadline && g_mainUiTextRevision == revision);
+    assert(!g_mainUiConfigDirty && g_mainUiConfigSaveAt == deadline && g_mainUiAppliedLayout.revision == revision);
     assert(g_mainUiPanel == 7 && g_mainUiFlyout == 10 && g_mainUiPressed == 536);
     assert(g_mainUiFocus == 123 && !g_mainUiInputSeed && g_mainUiShortcuts.capture == 1);
     assert(MainUiImportHomeProfile(fresh) && g_optMainMenuUi && !g_mainUiShortcuts.fixed);
     assert(g_mainUiPanel == 0 && g_mainUiFlyout == -1 && g_mainUiPressed == -1);
     assert(g_mainUiFocus == 208 && g_mainUiInputSeed && g_mainUiShortcuts.capture == -1);
-    assert(g_mainUiTextRevision == revision + 1);
+    assert(g_mainUiAppliedLayout.revision == revision + 1);
     assert(!g_optMainUiRememberServers && !g_optMainUiServerQuery && !g_optMainUiBattleArchive);
     assert(g_mainUiConfigDirty && g_mainUiConfigSaveAt == clockNow + 400);
     clockNow += 399;
@@ -449,6 +477,7 @@ static void DisplayPreferences() {
 
 int main(int argc,char**){
  ProfileDefaults();
+ FittedLabels();
  BackdropCommands();
  MainUiCareerReport career{};career.stats.infectedKills={true,12345};strcpy_s(career.weaponNames[0],"AK-47");
  assert(MainUiServicesOpenReport(career)&&queuedOpen==4&&queuedCareer.stats.infectedKills.value==12345);
@@ -543,11 +572,11 @@ int main(int argc,char**){
  // The RGB caption is cached by pointer. Each click needs fresh text as well as a saved value.
  const int originalRgb=g_mainUiBackdropRgb;
  for(int i=0;i<=12;++i){
-  const unsigned previous=g_mainUiTextRevision;
+  const unsigned previous=g_mainUiAppliedLayout.revision;
   g_mainUiConfigDirty=false;
   assert(MainUiAppearanceAction(587)&&g_mainUiConfigDirty);
   assert(g_mainUiBackdropRgb==(i==12 ? 0 : int(MainUiSlotColor(i))));
-  assert(g_mainUiTextRevision!=previous);
+  assert(g_mainUiAppliedLayout.revision==previous);
  }
  g_mainUiBackdropRgb=originalRgb;
  assert(!MainUiAppearanceAction(588)&&!MainUiAppearanceAction(600));

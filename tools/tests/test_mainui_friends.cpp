@@ -108,7 +108,6 @@ std::atomic_bool g_mainUiInputReady{true}, g_mainUiUnderlay{false};
 int g_mainUiPressed = -1, g_mainUiFocus = -1;
 int g_mainUiSw = 1360, g_mainUiSh = 768, g_mainUiPanel, g_mainUiFlyout = -1, g_mainUiNotice;
 int g_sktFontEpoch = 1, g_mainUiFontPx[4];
-unsigned g_mainUiTextRevision = 1;
 unsigned long g_mainUiFonts[4];
 bool g_mainUiShowHints, g_mainUiShowVersion, g_mainUiShowGameName, g_mainUiShowLogo;
 bool g_mainUiShowAccentLine, g_mainUiTextAutoScale;

@@ -6,6 +6,7 @@ struct MainUiAppliedLayout {
 	MainUiLayoutSlot slots[kMainUiLayoutMax]{};
 	int count = 0;
 	bool hideDecor = false;
+	unsigned revision = 0; // Slot replacement only. Never serialized.
 };
 
 // Initialized before Paint starts, then modified only on the Paint thread.
