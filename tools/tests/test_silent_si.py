@@ -43,7 +43,6 @@ static bool SkeetoFeaturesOn() { return on; }
 static bool EngInGame() { return inGame; }
 static int EngLocal() { return 1; }
 static int EngPlayerForUserID(int id) { ++resolves; return id == 7 ? 2 : 0; }
-static int EvInt(void* ev, const char*, int) { return *static_cast<int*>(ev); }
 static void* EntGet(int i) { return i == 1 ? &survivor : i == 2 && present ? &infected : nullptr; }
 static const char* ClientModelName(int) { return "boomette"; }
 static void Log(const char*, ...) {}
@@ -98,7 +97,7 @@ int main() {
     assert(!g_silentSiSettings.source);
     SilentSiOnLevelInit();
     int id = 7;
-    SilentSiOnPlayerSpawn(&id);
+    SilentSiOnPlayerSpawn(id);
     SilentSiTick();
     assert(!prepared && !cached && !emitted && !g_silentSiPendingCount);
 
@@ -114,8 +113,8 @@ int main() {
     SilentSiTick();
     assert(emitted == 1 && speaker == 1 && strstr(played, "smoker_alert"));
 
-    SilentSiOnPlayerSpawn(&id);
-    SilentSiOnPlayerSpawn(&id);
+    SilentSiOnPlayerSpawn(id);
+    SilentSiOnPlayerSpawn(id);
     assert(g_silentSiPendingCount == 1 && !resolves && emitted == 1);
     infected.zombie = 2;
     fixtureNow += 100;
@@ -148,7 +147,7 @@ int main() {
     ++fixtureNow;
     SilentSiTick();
     assert(prepared == 43 && cached == 43 && emitted == 3);
-    SilentSiOnPlayerSpawn(&id);
+    SilentSiOnPlayerSpawn(id);
     fixtureNow += 100;
     SilentSiTick();
     assert(emitted == 4 && speaker == 2 && strstr(played, "boomerbacteria"));
@@ -204,7 +203,7 @@ int main() {
     failMusic = true;
     SilentSiToggle();
     SilentSiTick();
-    SilentSiOnPlayerSpawn(&id);
+    SilentSiOnPlayerSpawn(id);
     fixtureNow += 100;
     SilentSiTick();
     assert(emitted == beforeCues + 1 && !g_silentSiTestAt);
@@ -242,7 +241,7 @@ int main() {
     SilentSiTick();
     assert(emitted == afterSpawn + 1 && !slot.hudUntil);
     warnings.spawn = true;
-    SilentSiOnPlayerSpawn(&id);
+    SilentSiOnPlayerSpawn(id);
     fixtureNow += 100;
     SilentSiTick();
     assert(slot.hudUntil == fixtureNow + 2600 && !slot.hudProximity);

@@ -300,12 +300,14 @@ void GameEventsHandle(void* ev) {
 	if (!ev || !g_ready.load() || !g_run.load(std::memory_order_relaxed)) return;
 	const char* n = EvName(ev);
 	const bool playerDeath = n && !strcmp(n, "player_death");
+	const bool playerSpawn = n && !strcmp(n, "player_spawn");
+	const int spawnUser = playerSpawn ? EvInt(ev, "userid", 0) : 0;
 	if (n && !strcmp(n,"break_prop")) ExplosionFlashBreak(EvInt(ev, "entindex"));
 	if (n && (!strcmp(n,"round_start") || !strcmp(n,"round_end")
 		|| !strcmp(n,"game_newmap") || !strcmp(n,"map_transition") || !strcmp(n,"mission_lost")))
 		TpsAimRequestReset(); // No engine access on Event thread.
-	else if (n && (!strcmp(n,"player_spawn") || playerDeath || !strcmp(n,"player_team"))) {
-		TpsAimOnPlayerLifecycle(EvInt(ev, "userid", 0));
+	else if (n && (playerSpawn || playerDeath || !strcmp(n,"player_team"))) {
+		TpsAimOnPlayerLifecycle(playerSpawn ? spawnUser : EvInt(ev, "userid", 0));
 	}
 	if (n && !strcmp(n, "player_hurt_concise") && SkeetoFeaturesOn())
 		EnqueueDamageEvent(ev); // Event thread: bounded field copy; Paint resolves and dispatches consumers.
@@ -325,14 +327,14 @@ void GameEventsHandle(void* ev) {
 		// Event thread: store only. Paint/LevelInit apply the lock.
 		ServerSessionOnSpawn(EvBool(ev, "vanilla", false));
 	}
-	// Life tracking must still cancel an in-flight dissolve while global Skeeto
-	// features are being switched off; this only records the userid/epoch pair.
-	if (n && !strcmp(n, "player_spawn"))
-		ClientUxDissolveOnPlayerSpawn(ev);
-	// Preserve cached HP life boundaries through a global off/on transition too.
-	if (n && !strcmp(n, "player_spawn")) SiHealthOnHpLifeEvent(ev, true);
-	else if (playerDeath) SiHealthOnHpLifeEvent(ev, false);
-	if (!SkeetoFeaturesOn()) return;
+	// Cancel an in-flight dissolve and retire cached HP lives even while
+	// disabled. Resolving the player slot still requires active game features.
+	if (playerSpawn) ClientUxDissolveOnPlayerSpawn(spawnUser);
+	else if (playerDeath) SiHealthOnPlayerDeath(ev);
+	if (!SkeetoFeaturesOn()) {
+		if (playerSpawn) SiHealthOnPlayerSpawn(spawnUser, 0);
+		return;
+	}
 	CrashMark(CrashSite::Event);
 	if (!n) return;
 	if (!strcmp(n, "map_transition")) FastLoadOnMapTransition();
@@ -358,12 +360,13 @@ void GameEventsHandle(void* ev) {
 	if (!strcmp(n, "player_say")) {
 		GameEventsLocalPlayOnPlayerSay(ev);
 	}
-	else if (!strcmp(n, "player_spawn")) {
-		const int slot = EngPlayerForUserID(EvInt(ev, "userid", 0));
+	else if (playerSpawn) {
+		const int slot = spawnUser > 0 ? EngPlayerForUserID(spawnUser) : 0;
+		SiHealthOnPlayerSpawn(spawnUser, slot);
 		AttackClearJockeyHeight(slot);
 		StaggerHudOnPlayerSpawn(slot);
 		WorldNoticeOnPlayerSpawn(slot);
-		SilentSiOnPlayerSpawn(ev);
+		SilentSiOnPlayerSpawn(spawnUser);
 	}
 	else if (!strcmp(n, "charger_killed") || !strcmp(n, "hunter_headshot") || !strcmp(n, "jockey_headshot")) {
 		KillFeedOnGoldEvent(ev, n);

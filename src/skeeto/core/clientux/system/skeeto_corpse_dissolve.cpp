@@ -3,7 +3,6 @@
 #include "bus/helpers/skeeto_player_info.h"
 #include "bus/helpers/skeeto_entity.h"
 #include "bus/helpers/skeeto_interfaces.h"
-#include "bus/helpers/skeeto_event_fields.h"
 #include "bus/skeeto_feature_gate.h"
 #include "settings/skeeto_listen_local_settings.h"
 #include "clientux/system/skeeto_corpse_common.h"
@@ -153,11 +152,9 @@ void DissEnqueue(int kind, int id, int playerUserId) {
 	++g_dissStats.queued;
 }
 
-void ClientUxDissolveOnPlayerSpawn(void* ev) {
-	if (!ev) return;
-	const int userid = EvInt(ev, "userid");
-	if (userid > 0 && DissPlayerLifeTracked(userid))
-		DissPlayerLifeAdvance(userid);
+void ClientUxDissolveOnPlayerSpawn(int userId) {
+	if (userId > 0 && DissPlayerLifeTracked(userId))
+		DissPlayerLifeAdvance(userId);
 }
 
 // Ragdoll only near death anchor. Never "nearest living Infected" — that is the invisible-enemy bug.

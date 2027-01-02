@@ -20,7 +20,8 @@ extern bool g_optClientInfectedHp;
 extern bool g_optClientInfectedHpCompact;
 void SiHealthToggleInfectedHp();
 void SiHealthInfectedHpPaint();
-void SiHealthOnHpLifeEvent(void* ev, bool spawn);
+void SiHealthOnPlayerSpawn(int userId, int slot);
+void SiHealthOnPlayerDeath(void* ev);
 
 void SiHealthResetLives();
 bool LocalPlayEntIsDead(void* ent);

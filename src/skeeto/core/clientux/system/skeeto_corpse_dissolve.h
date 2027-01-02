@@ -21,7 +21,7 @@ void ClientUxResetDissolveRagCleanTimer();
 void ClientUxDissolveRagCleanPump();
 void ClientUxDissolveDrop();
 void ClientUxDissolveShutdown(bool restoreTargets);
-void ClientUxDissolveOnPlayerSpawn(void* ev);
+void ClientUxDissolveOnPlayerSpawn(int userId);
 bool ClientUxDissolveBackendFailed();
 struct DissolveStats {
 	unsigned queued, attached;

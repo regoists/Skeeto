@@ -48,7 +48,6 @@ bool IsCommonInfectedClass(const char* s) { return s && !strcmp(s, "Infected"); 
 bool IsWitchClass(const char* s) { return s && !strcmp(s, "Witch"); }
 bool ClientUxIsPlayerSlot(int i) { return i > 0 && i <= 64; }
 void ClientUxFireDestroyRagdolls() { ++cleanups; }
-int EvInt(void* e, const char*, int def) { return e ? *static_cast<int*>(e) : def; }
 void Log(const char*, ...) {}
 void DissLog(const char*) {}
 bool ClientUxDissolveResolve() { return true; }
@@ -180,7 +179,7 @@ static void playerLives() {
     Target si{{10, 20, 30}, "Hunter"};
     slots[5] = &si;
     DissEnqueue(1, 5, currentUser);
-    ClientUxDissolveOnPlayerSpawn(&currentUser);
+    ClientUxDissolveOnPlayerSpawn(currentUser);
     pump(11032);
     CHECK(count == 0); // same slot and pointer, new life
     DissEnqueue(1, 5, currentUser);
@@ -193,7 +192,7 @@ static void playerLives() {
     CHECK(count == 1 && emitted[0] == &si);
     pump(11197);
     CHECK(count == 1 && DissTargetBusy(&si));
-    ClientUxDissolveOnPlayerSpawn(&currentUser);
+    ClientUxDissolveOnPlayerSpawn(currentUser);
     si.mode = 4; si.tint = 123; si.flags = 7; // render values from a new player life
     pump(nowMs + 1);
     CHECK(deleted == 1 && !DissTargetBusy(&si));

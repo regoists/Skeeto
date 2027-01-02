@@ -240,11 +240,17 @@ static void CfFeedbackEnqueue(int,int,int,int,int,int) {}
 static const char* eventWeapon = "";
 static const char* EvStr(void*,const char*) { return eventWeapon; }
 static bool EvBool(void*,const char*) { return false; }
-struct TestEvent { int userid, attackerentid, dmg_health; };
+static int jockeyReset, staggerReset, worldReset, silentUser;
+static void AttackClearJockeyHeight(int slot) { jockeyReset=slot; }
+static void StaggerHudOnPlayerSpawn(int slot) { staggerReset=slot; }
+static void WorldNoticeOnPlayerSpawn(int slot) { worldReset=slot; }
+static void SilentSiOnPlayerSpawn(int uid) { silentUser=uid; }
+struct TestEvent { int userid, attackerentid, dmg_health, entityid; };
 static int EvInt(void* ev,const char* key,int def=0) {
     const TestEvent* e=(const TestEvent*)ev;
     if(!e||!key) return def;
     if(!strcmp(key,"userid")) return e->userid;
+    if(!strcmp(key,"entityid")) return e->entityid;
     if(!strcmp(key,"attackerentid")) return e->attackerentid;
     if(!strcmp(key,"dmg_health")) return e->dmg_health;
     return def;
@@ -718,6 +724,37 @@ static bool ExtraCase(int test) {
         tickNow=0xfffff000u; FeedbackSiKill((void*)1);
         tickNow=42; QueueHitFeedback(false,nullptr);
         ok &= Check(g_pendingCommonHitAt==tickNow,"a pre-rollover kill cannot suppress later hits indefinitely");
+    } else if(test==65 || test==66) {
+        g_optClientInfectedHp=test==65;
+        g_lastLocalGunImpactAt=tickNow;
+        Drop(2,90);
+        ok &= Check(g_hpDropN==1 && !g_hpLifeUid[2],"drop is waiting for first Paint identity check");
+        Spawn(102);
+        DrainHpDropQueue();
+        ok &= Check(!bars && !damages && !siHits && !g_hpDropsPending,
+                    "same address respawn cancels a drop even with the HP bar off");
+        ok &= Check(jockeyReset==2 && staggerReset==2 && worldReset==2 && silentUser==102,
+                    "slot consumers and user ID consumers receive the right identity");
+        Drop(2,80);
+        Spawn(103);
+        DrainHpDropQueue();
+        ok &= Check(damages==1 && bars==unsigned(g_optClientInfectedHp),
+                    "another player spawning does not cancel a current hit");
+    } else if(test==67) {
+        TestEvent death{102,0,0,2};
+        SiHealthOnPlayerDeath(&death);
+        ok &= Check(g_hpLifeUid[2]==102 && g_hpLifeDead[2],"death can establish an empty binding");
+        SiHealthOnPlayerSpawn(102,0);
+        ok &= Check(!g_hpLifeDead[2] && g_hpLifeSpawn[2]==1 && !SiDamageGeneration(2),
+                    "disabled or unresolved slot still clears known death without a slot lookup");
+        SiHealthOnPlayerDeath(&death);
+        Spawn(102);
+        ok &= Check(!g_hpLifeDead[2] && g_hpLifeUid[2]==102 && g_hpLifeSpawn[2]==2,
+                    "a new life keeps the same confirmed user");
+        g_hpLifeUid[2]=200;
+        Spawn(102);
+        ok &= Check(!g_hpLifeUid[2] && g_hpLifeSpawn[2]==3,
+                    "a replacement cannot inherit a departed player binding");
     } else return false;
     return ok;
 }
@@ -792,6 +829,11 @@ class FeedbackDispatch(unittest.TestCase):
         extracted += block(attribution, r'^bool FeedbackLocalSurvivorActive\(\)') + '\n'
         extracted += si_health[si_health.index('struct HpAimCache {'):si_health.index('std::atomic_bool g_hitDetectArmed')]
         extracted += si_health[si_health.index('enum { kHpDropMax'):si_health.index('bool SiHealthHookRecvTable(')]
+        extracted += block(si_health, r'^void SiHealthOnPlayerSpawn\(') + '\n'
+        extracted += block(si_health, r'^void SiHealthOnPlayerDeath\(') + '\n'
+        events = locate('skeeto_game_events.cpp').read_text(encoding='utf-8-sig')
+        spawn = block(events, r'else if \(playerSpawn\) \{')
+        extracted += 'static void Spawn(int spawnUser) ' + spawn[spawn.index('{'):] + '\n'
         extracted += damage_queue[damage_queue.index('struct DamageEventRecord {'):damage_queue.index('static void PushDamageEvent(')]
         overlay_state = source[source.index('DWORD g_overlayClearAt = 0;'):source.index('std::optional<DWORD> g_lastHitFeedbackAt;')]
         for pattern in [r'^static void HitFeedbackClearOverlay\(\) \{',
@@ -872,7 +914,7 @@ class FeedbackDispatch(unittest.TestCase):
         self.assertEqual(order, sorted(order))
         branches = re.findall(r'^    (?:} else )?if\(([^)]*)\)', QUEUE_CASES, re.M)
         ids = sorted(map(int, re.findall(r'\btest\s*==\s*(\d+)', ' '.join(branches))))
-        self.assertEqual(ids, list(range(4, 65)), 'attribution fixture coverage changed')
+        self.assertEqual(ids, list(range(4, 68)), 'attribution fixture coverage changed')
         for n in ids:
             with self.subTest(case=n):
                 self.case(n)

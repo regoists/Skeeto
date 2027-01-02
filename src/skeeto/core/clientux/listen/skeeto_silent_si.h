@@ -13,7 +13,7 @@ void SilentSiToggle();
 void SilentSiToggleProximity();
 void SilentSiCycleSource();
 void SilentSiOnLevelInit();
-void SilentSiOnPlayerSpawn(void* ev);
+void SilentSiOnPlayerSpawn(int userId);
 void SilentSiClear(bool suppressExisting = false);
 void SilentSiTick();
 bool SilentSiPlayerSpanReadable(void* entity);

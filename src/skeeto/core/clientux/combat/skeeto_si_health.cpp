@@ -114,8 +114,8 @@ void DiscardHpDropsLocked() {
 	g_hpDropsPending.store(false, std::memory_order_release);
 }
 
-// A health reset/heal invalidates older drop work, including common same-address
-// respawns. This is an observed HP generation, not an engine handle serial.
+// A health increase or a resolved spawn retires earlier hits, including
+// drops captured before the first Paint has identified the player.
 static std::atomic<unsigned> g_hpEntityGeneration[65]{};
 unsigned SiDamageGeneration(int ent) { return g_hpEntityGeneration[ent].load(std::memory_order_relaxed); }
 unsigned SiDamageEpoch() { return g_feedbackQueueEpoch.load(std::memory_order_relaxed); }
@@ -489,21 +489,43 @@ static void LocalPlayNotifySiHp(void* ent, int objectId, int newHp, int userid) 
 	s_hpBar.zombieClass = zc;
 	LocalPlayBuildGauge(newHp, g_hpMax[objectId], name);
 }
-void SiHealthOnHpLifeEvent(void* ev, bool spawn) {
-	if (!g_optClientInfectedHp || !ev) return;
+
+void SiHealthOnPlayerSpawn(int userId, int slot) {
+	if (userId <= 0) return;
+	if (slot >= 1 && slot <= 64) {
+		// Floating numbers and hit attribution also run with the bar off.
+		g_hpEntityGeneration[slot].fetch_add(1, std::memory_order_relaxed);
+		if (!g_optClientInfectedHp) return;
+		// Keep a confirmed binding only for a returning user. Paint will
+		// establish any new identity after checking the current pawn.
+		if (g_hpLifeUid[slot].load(std::memory_order_relaxed) != userId)
+			g_hpLifeUid[slot].store(0, std::memory_order_relaxed);
+		g_hpLifeDead[slot].store(false, std::memory_order_relaxed);
+		g_hpLifeSpawn[slot].fetch_add(1, std::memory_order_release);
+		return;
+	}
+	// During a global disable or before slot resolution, only an already
+	// tracked user can be matched. Do not query the engine from this path.
+	if (!g_optClientInfectedHp) return;
+	for (int i = 1; i <= 64; ++i) {
+		if (g_hpLifeUid[i].load(std::memory_order_relaxed) != userId) continue;
+		g_hpLifeDead[i].store(false, std::memory_order_relaxed);
+		g_hpLifeSpawn[i].fetch_add(1, std::memory_order_release);
+	}
+}
+
+void SiHealthOnPlayerDeath(void* ev) {
+	if (!g_optClientInfectedHp) return;
 	const int uid = EvInt(ev, "userid");
 	if (uid <= 0) return;
-	if (!spawn) {
-		const int ent = EvInt(ev, "entityid");
-		if (ent >= 1 && ent <= 64) {
-			int empty = 0;
-			g_hpLifeUid[ent].compare_exchange_strong(empty, uid, std::memory_order_release);
-		}
+	const int ent = EvInt(ev, "entityid");
+	if (ent >= 1 && ent <= 64) {
+		int empty = 0;
+		g_hpLifeUid[ent].compare_exchange_strong(empty, uid, std::memory_order_release);
 	}
 	for (int i = 1; i <= 64; ++i) {
-		if (g_hpLifeUid[i].load(std::memory_order_relaxed) != uid) continue;
-		g_hpLifeDead[i].store(!spawn, std::memory_order_release);
-		if (spawn) g_hpLifeSpawn[i].fetch_add(1, std::memory_order_release);
+		if (g_hpLifeUid[i].load(std::memory_order_relaxed) == uid)
+			g_hpLifeDead[i].store(true, std::memory_order_release);
 	}
 }
 

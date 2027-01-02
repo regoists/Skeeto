@@ -13,7 +13,6 @@
 #include "bus/helpers/skeeto_player_info.h"
 #include "bus/helpers/skeeto_entity.h"
 #include "bus/helpers/skeeto_interfaces.h"
-#include "bus/helpers/skeeto_event_fields.h"
 #include "bus/helpers/skeeto_engine_sound.h"
 #include "bus/skeeto_feature_gate.h"
 #include "shared/skeeto_runtime.h"
@@ -185,10 +184,8 @@ void SilentSiCycleSource() {
 		g_silentSiTestAt = GetTickCount() + 450u;
 }
 
-void SilentSiOnPlayerSpawn(void* ev) {
-	if (!ev || !g_silentSiSettings.enabled || !SkeetoFeaturesOn()) return;
-	const int userId = EvInt(ev, "userid", 0);
-	if (userId <= 0) return;
+void SilentSiOnPlayerSpawn(int userId) {
+	if (userId <= 0 || !g_silentSiSettings.enabled || !SkeetoFeaturesOn()) return;
 	const DWORD now = GetTickCount();
 	for (int i = 0; i < g_silentSiPendingCount; ++i) {
 		if (g_silentSiPending[i].userId == userId) {
