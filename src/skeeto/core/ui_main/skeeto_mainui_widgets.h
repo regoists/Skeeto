@@ -47,7 +47,7 @@ void MainUiDrawElement(const MainUiLayoutSlot& b,int x,int y,int w,int h){
  int px=MainUiElementPixels(b,scale);if(px>h)px=h;
  unsigned long font=themed&&b.action==930&&b.font==1030&&g_mainUiFontPx[3]<=h+1?g_mainUiFonts[3]:MainUiElementFont(px);
  const wchar_t* text=b.paramText[0]?b.paramText:b.text[0]?b.text:MainUiElementText(b.action);
- if(b.action==936&&!b.paramText[0]&&!b.text[0])text=g_mainUiNotice==5?UiText(UiId::MainUiHubIoError,L"文件读取、写入或打开失败；请检查路径、文件与权限。"):g_mainUiNotice==3?UiText(UiId::MainUiHubBusy,L"任务队列忙；请稍后重试。"):g_mainUiNotice==4?UiText(UiId::MainUiProfileApplied,L"主菜单方案已应用。"):g_mainUiNotice==2?UiText(UiId::MainUiEditorInvalid,L"内容无效或超长；请检查动作参数或主菜单方案格式。"):MainUiFailureHint();
+ if(b.action==936&&!b.paramText[0]&&!b.text[0])text=MainUiNoticeText();
  COLORREF ink=MainUiSlotColor(b.color);
  if(themed&&b.action==931)ink=skmain::Accent();
  MainUiText(font,x,y,ink,text,w);

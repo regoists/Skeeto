@@ -26,7 +26,6 @@ extern int g_mainUiPressed;
 extern int g_mainUiFocus;
 extern bool g_mainUiInputSeed;
 
-extern bool g_mainUiServerHandoff;
 extern bool g_mainUiMouseMode;
 extern int g_mainUiVolumePage;
 extern int g_mainUiSettingsPage;

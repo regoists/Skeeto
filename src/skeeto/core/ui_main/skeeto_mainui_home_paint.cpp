@@ -443,7 +443,7 @@ void MainUiDrawHome(MainUiHitList* registerButtons) {
 	const int hintAction=hover>=0 ? hover : g_mainUiFocus;
 	if (!g_mainUiNotice && (g_mainUiFlyout==10||g_mainUiFlyout==11)) text(2,rx,oy+U(568),muted,UiText(UiId::MainUiTestMapsHint,L"需安装对应地图；马尔代夫包含海景与沙滩场景。"),rw);
 	else if (!g_mainUiNotice && hintAction==207) text(2,rx,oy+U(568),muted,UiText(UiId::MainUiRebuildAudioHint,L"执行游戏音频缓存重建；请等待处理完成。"),rw);
-	else if (g_mainUiPanel!=0&&g_mainUiNotice) text(2,rx,oy+U(568),RGB(255,199,86),g_mainUiNotice==5?UiText(UiId::MainUiHubIoError,L"文件读取、写入或打开失败；请检查路径、文件与权限。"):g_mainUiNotice==3?UiText(UiId::MainUiHubBusy,L"任务队列忙；请稍后重试。"):g_mainUiNotice==4?UiText(UiId::MainUiProfileApplied,L"主菜单方案已应用。"):g_mainUiNotice==2 ? UiText(UiId::MainUiEditorInvalid,L"内容无效或超长；请检查动作参数或主菜单方案格式。") : MainUiFailureHint(),rw);
+	else if (g_mainUiPanel!=0&&g_mainUiNotice) text(2,rx,oy+U(568),RGB(255,199,86),MainUiNoticeText(),rw);
 	else if (g_mainUiPanel==2 && !registerButtons) {
 		wchar_t number[64]{}; swprintf_s(number,UiText(UiId::MainUiVolumePageState,L"第 %d / 3 页    调节步进 %d%%"),g_mainUiVolumePage+1,g_optClientSoundVolStep);
 		SurfTextAt(g_mainUiFonts[2],rx,oy+U(568),muted,number);

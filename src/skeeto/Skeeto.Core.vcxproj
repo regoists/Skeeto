@@ -553,6 +553,7 @@
     <!-- core/ui_main/ -->
     <ClCompile Include="core\ui_main\skeeto_background_controls.cpp" />
     <ClCompile Include="core\ui_main\skeeto_mainui_current_server.cpp" />
+    <ClCompile Include="core\ui_main\skeeto_mainui_native.cpp" />
     <!-- core/ui_main/art/ -->
     <!-- core/view/ -->
     <ClCompile Include="core\view\skeeto_fpb_profiles.cpp" />

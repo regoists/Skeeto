@@ -150,7 +150,7 @@ static void MainUiText(unsigned long, int, int, COLORREF, const wchar_t* text, i
     ++lines;
 }
 static COLORREF MainUiSlotColor(int) { return 0; }
-static const wchar_t* MainUiFailureHint() { return L""; }
+static const wchar_t* MainUiNoticeText() { return L""; }
 #define SKEETO_VERSION_W L"test"
 #include "ui_main/skeeto_mainui_widgets.h"
 

@@ -63,7 +63,6 @@ bool MainUiOpenBattleReport(){
   return MainUiServicesOpenReport(career,labels,labelCount);
 }
 bool MainUiHubDispatch(int action){
- if(action==0){MainUiOpenLobbyPreset("coop - - Impossible friends listen");return true;}
  if(action==217){g_mainUiServerTab=1;MainUiHubSelect(5);return true;}
  if(action==218||action==219){if(action==219)MainUiHubJob(MainUiServicesProfile(1,nullptr));else{char* body=MainUiConfigBody();MainUiHubJob(MainUiConfigCapture(body)&&MainUiServicesProfile(0,nullptr,body));}return true;}
  if(action>=209&&action<=216){switch(action){case 209:g_mainUiServerTab=0;MainUiHubSelect(5);break;case 210:MainUiHubSelect(6);break;case 211:MainUiHubSelect(7);break;case 212:MainUiHubJob(MainUiServicesOpen(3,nullptr));break;case 213:MainUiHubJob(MainUiServicesOpen(2,"steam://url/CommunityFilePage/3787239937"));break;case 214:MainUiHubJob(MainUiServicesOpen(1,"left4dead2\\skeeto"));break;case 216:MainUiHubSelect(8);break;}return true;}
