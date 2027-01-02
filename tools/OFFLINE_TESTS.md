@@ -30,6 +30,8 @@ with `python -X utf8 tools/sync_claude_skills.py`. The build syncs the validator
 and could mask an outdated tracked copy. This check needs Python and Git only.
 It does not require a game installation or a real asset checkout.
 
+Run `--check sequence-activity` for the shared animation reader. The x86 fixture links the production reader, runs the four consumers' classification code against synthetic entities and isolates resolution failures and call faults in separate processes. No game or installed client binary is needed.
+
 The Python fixtures use `test_support/harness.py` for production-block
 extraction and native fixture execution, and `test_support/msvc.py` for
 Windows x86 toolchain discovery. Install MSVC with the C++ workload

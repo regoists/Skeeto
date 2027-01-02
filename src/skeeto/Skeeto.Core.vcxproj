@@ -460,6 +460,7 @@
     <!-- core/bus/ -->
     <!-- core/bus/commands/ -->
     <!-- core/bus/engine/ -->
+    <ClCompile Include="core\bus\engine\skeeto_sequence_activity.cpp" />
     <!-- core/bus/helpers/ -->
     <!-- core/chapstats/ -->
     <!-- core/clientux/combat/ -->

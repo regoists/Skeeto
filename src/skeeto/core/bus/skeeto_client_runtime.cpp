@@ -1368,22 +1368,6 @@ bool CvarWriteValue(const char* name, const char* value);
 // NOT for r_flashlightbrightness: that needs the renderer command callback —
 // see IdleFlashlightBrightWrite / floatCommandPin.
 
-using StaggerActivityFn = int(__thiscall*)(void*, int);
-StaggerActivityFn g_staggerActivityFn = nullptr;
-static bool g_staggerActivityTried = false;
-
-void StaggerHudResolveActivityFn() {
-	if (g_staggerActivityTried) return;
-	g_staggerActivityTried = true;
-	uintptr_t hits[2]{};
-	const int n = CountPat("client.dll",
-		"55 8B EC 56 57 8B 7D 08 8B F1 83 FF FF 75 09 5F 83 C8 FF 5E 5D C2 04 00",
-		hits, 2);
-	if (n == 1 && IsExec((void*)hits[0]))
-		g_staggerActivityFn = (StaggerActivityFn)hits[0];
-	Log("staggerhud sequence-activity resolver hits=%d fn=%p", n, (void*)g_staggerActivityFn);
-}
-
 // =============================================================================
 // World HUD: Tank attack prediction (punch timer / facing / look-at).
 // Surface + W2S only. No AnimOverlay ABI. Punch gestures use proven m_NetGesture* Recv.

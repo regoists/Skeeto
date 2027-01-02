@@ -1,7 +1,7 @@
 #include "hud/world/skeeto_tank_rock_notice.h"
 #include "shared/skeeto_animation_clock.h"
 #include "hud/satellite/skeeto_notice_hud_externs.h"
-#include "clientux/combat/skeeto_stagger_hud.h"
+#include "bus/engine/skeeto_sequence_activity.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "hud/shared/skeeto_hud_finish.h"
@@ -102,29 +102,17 @@ static int TankRockKindFromSeq(int seq) {
 	return 0;
 }
 
-static int TankRockNoticeActivityOf(void* animating, int seq) {
-	if (!g_staggerActivityFn || !animating || seq < 0 || seq > 4096) return 0;
-	int activity = 0;
-	__try {
-		activity = g_staggerActivityFn(animating, seq);
-	} __except (EXCEPTION_EXECUTE_HANDLER) {
-		g_staggerActivityFn = nullptr;
-		return 0;
-	}
-	return activity > 0 ? activity : 0;
-}
-
 static int TankRockNoticeKindFromAnim(void* ent, int seq) {
 	const int fromSeq = TankRockKindFromSeq(seq);
 	if (fromSeq) {
-		const int act = TankRockNoticeActivityOf(ent, seq);
+		const int act = sequence_activity::Read(ent, seq).PositiveId();
 		if (act)
 			g_tankRockActByKind[fromSeq] = act;
 		return fromSeq;
 	}
 	if (!g_tankRockActByKind[1] && !g_tankRockActByKind[2] && !g_tankRockActByKind[3])
 		return 0;
-	const int act = TankRockNoticeActivityOf(ent, seq);
+	const int act = sequence_activity::Read(ent, seq).PositiveId();
 	if (!act) return 0;
 	for (int k = 1; k <= 3; ++k) {
 		if (g_tankRockActByKind[k] && g_tankRockActByKind[k] == act)
@@ -142,7 +130,7 @@ static void TankRockNoticeFill(TankRockNoticeSlot& s, int userId, DWORD now, DWO
 
 static void TankRockNoticeSampleKinds() {
 	if (g_offAnimSequence < 0 || g_offAnimSequence > 0x3FF0) return;
-	StaggerHudResolveActivityFn();
+	sequence_activity::ResolveOnce();
 	const DWORD now = SkeetoAnimationMs();
 	for (int i = 0; i < kTankRockNoticeMax; ++i) {
 		TankRockNoticeSlot& s = g_tankRockNotice[i];

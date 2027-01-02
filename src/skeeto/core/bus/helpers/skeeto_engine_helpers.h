@@ -108,9 +108,6 @@ unsigned SiDamageGeneration(int ent);
 bool LocalPlayEntIsDead(void* ent);
 bool LocalPlayOptsWanted();
 void LocalPlayResolveClientProps();
-using StaggerActivityFn = int(__thiscall*)(void*, int);
-extern StaggerActivityFn g_staggerActivityFn;
-void StaggerHudResolveActivityFn();
 void SkeetoOnLocalShotReverb();
 
 // Trace line; POD ABI in skeeto_trace_types.h.

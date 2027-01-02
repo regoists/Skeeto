@@ -50,7 +50,7 @@ void Log(const char* fmt,...) { if (strstr(fmt,"localplay: props")) trace+=" log
 void SiHealthProxyResolveBegin() { trace+=" begin"; }
 bool SiHealthHookRecvTable(RecvTable*,const char*) { trace+=" hook"; return true; }
 int SiHealthProxyHookCount() { return 0; }
-void StaggerHudResolveActivityFn() { trace+=" end"; }
+namespace sequence_activity { void ResolveOnce() { trace+=" end"; } }
 void LaserRoundSetUpgradeClass(ClientClass*) {}
 void LaserRoundResolveModelProxy(RecvTable*) {}
 void ThrowNoticeOnClientClass(ClientClass*) {}

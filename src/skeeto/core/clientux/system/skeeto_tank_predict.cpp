@@ -5,6 +5,7 @@
 #include "bus/skeeto_host.h"
 #include "settings/skeeto_hud_visibility.h"
 #include "bus/engine/skeeto_netvars.h"
+#include "bus/engine/skeeto_sequence_activity.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "shared/skeeto_runtime.h"
 #include "shared/skeeto_ui_text.h"
@@ -152,18 +153,6 @@ bool WorldTankPredictActKnown(const int* cache, int count, int act) {
 	return false;
 }
 
-static int WorldTankPredictActivityOf(void* animating, int seq) {
-	if (!g_staggerActivityFn || !animating || seq < 0 || seq > 4096) return 0;
-	int activity = 0;
-	__try {
-		activity = g_staggerActivityFn(animating, seq);
-	} __except (EXCEPTION_EXECUTE_HANDLER) {
-		g_staggerActivityFn = nullptr;
-		return 0;
-	}
-	return activity > 0 ? activity : 0;
-}
-
 bool WorldTankPredictIsPunchSeq(int seq) {
 	return seq >= 33 && seq <= 47;
 }
@@ -179,8 +168,7 @@ bool WorldTankPredictIsThrowSeq(int seq) {
 static int WorldTankPredictClassify(void* ent, int seq, int* actOut) {
 	if (actOut) *actOut = 0;
 	if (!ent || seq < 0 || seq > 4096) return 0;
-	StaggerHudResolveActivityFn();
-	const int act = WorldTankPredictActivityOf(ent, seq);
+	const int act = sequence_activity::Read(ent, seq).PositiveId();
 	if (actOut) *actOut = act;
 
 	if (WorldTankPredictIsThrowSeq(seq)) {
@@ -311,7 +299,7 @@ void WorldTankPredictSample(DWORD now) {
 		WorldTankPredictClear();
 		return;
 	}
-	StaggerHudResolveActivityFn();
+	sequence_activity::ResolveOnce();
 	WorldTankPredictRefreshCvars(now);
 	const float punchDur = WorldTankPredictPunchDuration();
 	const float curTime = EngClientCurTime();

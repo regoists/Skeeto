@@ -1,5 +1,5 @@
 #include "hud/world/skeeto_si_head_mark.h"
-#include "hud/satellite/skeeto_hud.h"
+#include "bus/engine/skeeto_sequence_activity.h"
 #include "clientux/system/skeeto_local_play.h"
 #include "bus/engine/skeeto_netvars.h"
 #include "bus/skeeto_host.h"
@@ -90,7 +90,7 @@ int HitboxSetOffset(int ent) {
 
 bool ReadStudio(void* entity, const uint8_t*& hdr, int& length, int& bones, int& sets, int& setIndex) {
 	hdr = nullptr;
-	const int hdrOff = SktAnimatingStudioHdrOff();
+	const int hdrOff = sequence_activity::StudioHeaderOffset();
 	if (hdrOff < 0x100 || hdrOff > skmem::kEntFieldMaxOff) return false;
 	// entity+off is CStudioHdr*; its first field is the studiohdr_t*.
 	const uint8_t* studioObj = nullptr;

@@ -9,6 +9,7 @@
 #include "bus/skeeto_host.h"
 #include "clientux/combat/skeeto_si_health.h"
 #include "bus/engine/skeeto_netvars.h"
+#include "bus/engine/skeeto_sequence_activity.h"
 #include "bus/helpers/skeeto_memread.h"
 #include <algorithm>
 #include <Windows.h>
@@ -84,7 +85,7 @@ void StaggerHudOnPlayerDeath(void* ev) {
 }
 
 static bool StaggerHudAnimSample(uint8_t* base, int* seqOut, float* remainFracOut) {
-	if (!base || !seqOut || !remainFracOut || !g_staggerActivityFn) return false;
+	if (!base || !seqOut || !remainFracOut) return false;
 	if (g_offAnimSequence < 0 || g_offAnimSequence > 0x3FF0
 		|| g_offAnimCycle < 0 || g_offAnimCycle > 0x3FF0) return false;
 	const int* seqP = (const int*)(base + g_offAnimSequence);
@@ -92,19 +93,16 @@ static bool StaggerHudAnimSample(uint8_t* base, int* seqOut, float* remainFracOu
 	if (!PtrCommitted(seqP) || !PtrCommitted(cycleP)) return false;
 	const int seq = *seqP;
 	float cycle = *cycleP;
-	if (seq < 0 || seq > 4096 || !(cycle == cycle) || cycle < -0.05f || cycle > 1.25f)
+	if (!(cycle == cycle) || cycle < -0.05f || cycle > 1.25f)
 		return false;
-	int activity = -1;
-	__try {
-		activity = g_staggerActivityFn(base, seq);
-	} __except (EXCEPTION_EXECUTE_HANDLER) {
-		g_staggerActivityFn = nullptr;
+	const auto activity = sequence_activity::Read(base, seq);
+	if (activity.fault) {
 		Log("staggerhud sequence-activity call fault; disabled");
 		return false;
 	}
 	// L4D2 shared activities 621..643: all four shove directions, melee/bat/chainsaw,
 	// wall impacts and seated shove variants. Engine IDs are global, not model sequence IDs.
-	if (activity < 621 || activity > 643) return false;
+	if (activity.id < 621 || activity.id > 643) return false;
 	if (cycle < 0.f) cycle = 0.f;
 	if (cycle > 1.f) cycle = 1.f;
 	*seqOut = seq;
@@ -146,7 +144,7 @@ static void StaggerHudDrawHourglass(int cx, int top, int w, int h, float remainF
 void StaggerHudPaint() {
 	if (!g_optStaggerHud || g_staggerTrackEnt < 1 || g_staggerTrackEnt > 64) return;
 	if (!g_run.load(std::memory_order_relaxed) || !g_engine || !EngInGame()) return;
-	if (!g_staggerActivityFn || g_offAnimSequence < 0 || g_offAnimCycle < 0) return;
+	if (!sequence_activity::Available() || g_offAnimSequence < 0 || g_offAnimCycle < 0) return;
 
 	void* e = EntGet(g_staggerTrackEnt);
 	if (!EntReadable(e) || g_offTeam < 0 || *(int*)((uint8_t*)e + g_offTeam) != 3
