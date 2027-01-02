@@ -107,8 +107,7 @@ for %%F in (skeeto_plugins_menu.h skeeto_plugins_menu.cpp skeeto_nativeui_menu.h
 copy /y "%~dp0plugin_sdk\include\skeeto_plugin_api.h" "%ROOT%packages\Skeeto\source\skeeto_plugin_api.h" >nul
 copy /y "%~dp0core\platform\skeeto_native_chat.cpp" "%ROOT%packages\Skeeto\source\skeeto_native_chat.cpp" >nul
 copy /y "%~dp0core\platform\skeeto_native_chat.h" "%ROOT%packages\Skeeto\source\skeeto_native_chat.h" >nul
-for %%F in (skeeto_nativeui_config.h skeeto_nativeui_runtime.cpp skeeto_nativeui_commands.h) do copy /y "%~dp0core\nativeui\%%F" "%ROOT%packages\Skeeto\source\%%F" >nul
-copy /y "%~dp0core\settings\skeeto_nativeui_settings.h" "%ROOT%packages\Skeeto\source\skeeto_nativeui_settings.h" >nul
+for %%F in (skeeto_nativeui_config.h skeeto_nativeui_settings.h skeeto_nativeui_runtime.h skeeto_nativeui_runtime.cpp skeeto_nativeui_state.cpp skeeto_nativeui_commands.h) do copy /y "%~dp0core\nativeui\%%F" "%ROOT%packages\Skeeto\source\%%F" >nul
 for %%F in (skeeto_escui_layout.h skeeto_escui_io.h skeeto_escui_editor.h skeeto_escui_editor.cpp skeeto_escui_native.h skeeto_escui_extras.h skeeto_escui_presets.h skeeto_escui_geometry.h) do copy /y "%~dp0core\ui_esc\%%F" "%ROOT%packages\Skeeto\source\%%F" >nul
 copy /y "%~dp0core\menu\shell\skeeto_menu_params.h" "%ROOT%packages\Skeeto\source\skeeto_menu_params.h" >nul
 for %%F in (skeeto_menu_discovery.h skeeto_menu_discovery_runtime.h skeeto_menu_discovery_runtime.cpp skeeto_menu_discovery_descriptions.h skeeto_menu_catalog.generated.inc) do copy /y "%~dp0core\menu\shell\%%F" "%ROOT%packages\Skeeto\source\%%F" >nul

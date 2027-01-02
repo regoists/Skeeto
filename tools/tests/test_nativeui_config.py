@@ -50,7 +50,8 @@ def main():
 #include "menu/shell/skeeto_menu_chrome.h"
 #include "menu/shell/skeeto_menu_navigate.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
-#include "settings/skeeto_nativeui_settings.h"
+#include "nativeui/skeeto_nativeui_runtime.h"
+#include "nativeui/skeeto_nativeui_settings.h"
 #include "nativeui/skeeto_nativeui_commands.h"
 #include "settings/skeeto_settings_registry.h"
 #include "test_support/settings_capture.h"
@@ -59,6 +60,7 @@ def main():
 #include <string>
 #include <vector>
 
+std::atomic<NativeUiReport> g_nativeUiReport[2]{};
 int g_menuPage=0,g_menuSub=2;
 void MenuNavigate(int page, int sub, int, int) { g_menuPage=page;g_menuSub=sub; }
 static int choice;

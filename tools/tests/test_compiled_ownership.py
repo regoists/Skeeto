@@ -70,6 +70,8 @@ PUBLICATIONS = {
     "bus/skeeto_paint_snapshot.h",
     "bus/skeeto_paint_thread.h",
     "bus/skeeto_world_state.h",
+    "nativeui/skeeto_nativeui_settings.h",
+    "nativeui/skeeto_nativeui_runtime.h",
     "clientux/combat/skeeto_hit_feedback.h",
 }
 

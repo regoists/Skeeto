@@ -1,4 +1,5 @@
-#include "settings/skeeto_nativeui_settings.h"
+#include "nativeui/skeeto_nativeui_runtime.h"
+#include "nativeui/skeeto_nativeui_settings.h"
 
 #include "bus/helpers/skeeto_memread.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
@@ -11,6 +12,8 @@
 #include <intrin.h>
 
 #include "platform/skeeto_native_chat.h"
+
+std::atomic<NativeUiReport> g_nativeUiReport[2]{};
 
 // Native VGUI appearance only. No hooks, message interception or replacement UI.
 // All object access happens on EnginePaint. Disabled: one atomic mask check.
@@ -188,8 +191,8 @@ static void DiscoverConsole(Target& s) {
     // Use the same retail popup API as MainUiScanPopups, with a fixed ceiling.
     using Count=int(__thiscall*)(void*);using Get=unsigned(__thiscall*)(void*,int);
     auto count=(Count)VGet(g_surf,76);auto get=(Get)VGet(g_surf,77);
-    if(!IsExec((void*)count) || !IsExec((void*)get)){g_nativeUiStatus[1].store(3);return;}
-    const int n=count(g_surf);if(n<0 || n>4096){g_nativeUiStatus[1].store(3);return;}
+    if(!IsExec((void*)count) || !IsExec((void*)get)){s.abiUnsupported=true;return;}
+    const int n=count(g_surf);if(n<0 || n>4096){s.abiUnsupported=true;return;}
     int budget=384;
     for(int i=n-1,seen=0;i>=0 && seen<128 && budget>0;--i,++seen){
         const unsigned id=get(g_surf,i);
@@ -334,54 +337,91 @@ static void ChatCvars(Target& s,const Config& c,bool enabled,bool changed) {
         }
     }
 }
-static void TickTarget(int target,unsigned wanted,unsigned revision,int sw,int sh,DWORD now,const std::atomic<DWORD>& mapEntryAt) {
-    Target& s=g_targets[target];
-    const bool enabled=(wanted&(1u<<target))!=0;
-    // Keep the final restore, but don't take the shared config lock for an idle target.
-    if(!enabled && !s.wasEnabled)return;
-    const Config c=NativeUiConfig(target);
-    const DWORD epoch=mapEntryAt.load(std::memory_order_relaxed);
-    const bool changed=revision!=s.revision || sw!=s.sw || sh!=s.sh || enabled!=s.wasEnabled || (!target && epoch!=s.mapEpoch);
-    const HMODULE module=GetModuleHandleA(target?"gameui.dll":"client.dll");
-    if(s.module && s.module!=module){
-        s.count=0;s.resolved=false;s.abiUnsupported=s.cvarUnsupported=false;s.richFont=s.entryFont=s.setString=s.frameScheme=s.setAlpha=nullptr;s.searchAt=0;
-        g_nativeUiBindings[target].store(0);g_nativeUiStatus[target].store(enabled?1:0);
-        if(!target)for(auto& cv:g_chatCvars){cv.object=nullptr;cv.before[0]=cv.last[0]=0;}
+static void TickTarget(int target, unsigned wanted, unsigned revision, int sw, int sh,
+                       DWORD now, const std::atomic<DWORD>& mapEntryAt) {
+    Target& s = g_targets[target];
+    const bool enabled = (wanted & (1u << target)) != 0;
+    if (!enabled && !s.wasEnabled) return;
+
+    const Config c = NativeUiConfig(target);
+    const DWORD epoch = mapEntryAt.load(std::memory_order_relaxed);
+    const bool changed = revision != s.revision || sw != s.sw || sh != s.sh ||
+        enabled != s.wasEnabled || (!target && epoch != s.mapEpoch);
+    const HMODULE module = GetModuleHandleA(target ? "gameui.dll" : "client.dll");
+    if (s.module && s.module != module) {
+        s.count = 0;
+        s.resolved = s.abiUnsupported = s.cvarUnsupported = false;
+        s.richFont = s.entryFont = s.setString = s.frameScheme = s.setAlpha = nullptr;
+        s.searchAt = 0;
+        if (!target) {
+            for (auto& cv : g_chatCvars) {
+                cv.object = nullptr;
+                cv.before[0] = cv.last[0] = 0;
+            }
+        }
     }
-    if(!target && epoch!=s.mapEpoch){s.mapEpoch=epoch;s.searchAt=0;}
-    Resolve(s,target);
-    if(!module){if(!enabled){s.wasEnabled=false;g_nativeUiStatus[target].store(0);}return;}
-    if(!enabled){
-        for(int i=0;i<s.count;++i)Restore(s,s.panels[i],target);
-        s.count=0;s.searchAt=0;g_nativeUiStatus[target].store(0);g_nativeUiBindings[target].store(0);
-    }else {
-        g_nativeUiStatus[target].store(1);
-        for(int i=0;i<s.count;){if(Alive(s.panels[i],target)){++i;continue;}s.panels[i]=s.panels[--s.count];s.searchAt=0;}
-        if(!s.searchAt || (LONG)(now-s.searchAt)>=0){
-            s.abiUnsupported=false;
-            if(target)DiscoverConsole(s);
+    if (!target && epoch != s.mapEpoch) {
+        s.mapEpoch = epoch;
+        s.searchAt = 0;
+    }
+    Resolve(s, target);
+    NativeUiReport report{enabled ? NativeUiStatus::Waiting : NativeUiStatus::Off, 0};
+    if (!module) {
+        s.wasEnabled = enabled;
+        s.sw = 0; // A replacement module must receive the current configuration.
+        g_nativeUiReport[target].store(report, std::memory_order_relaxed);
+        return;
+    }
+
+    if (!enabled) {
+        for (int i = 0; i < s.count; ++i) Restore(s, s.panels[i], target);
+        s.count = 0;
+        s.searchAt = 0;
+    } else {
+        for (int i = 0; i < s.count;) {
+            if (Alive(s.panels[i], target)) {
+                ++i;
+                continue;
+            }
+            s.panels[i] = s.panels[--s.count];
+            s.searchAt = 0;
+        }
+        if (!s.searchAt || (LONG)(now - s.searchAt) >= 0) {
+            s.abiUnsupported = false;
+            if (target) DiscoverConsole(s);
             else DiscoverChat(s);
-            s.searchAt=now+2000;
+            s.searchAt = now + 2000;
         }
-        unsigned bindings=0;
-        for(int i=0;i<s.count;++i){const auto& p=s.panels[i];bindings|=1u<<p.role;
-            if(p.special)bindings|=!target?128u:p.role==Root?256u:p.role==ConsolePage?128u:0u;}
-        g_nativeUiBindings[target].store(bindings);
-        if(s.count){
-            g_nativeUiStatus[target].store((bindings&7u)==7u?2:1);
-            if((c.v[FontOverride] && (!s.richFont || !s.entryFont))
-                || (!target && c.v[SayTime]==0 && !s.setAlpha)
-                || (target && (bindings&7u)==7u && (bindings&(128u|256u))!=(128u|256u)))g_nativeUiStatus[target].store(3);
-            bool fontChanged=false;
-            if(!Font(s,c,sh,fontChanged))g_nativeUiStatus[target].store(4);
-            for(int i=0;i<s.count;++i)Apply(s,s.panels[i],c,target,sw,sh,fontChanged);
+        unsigned bindings = 0;
+        for (int i = 0; i < s.count; ++i) {
+            const auto& p = s.panels[i];
+            bindings |= 1u << p.role;
+            if (p.special) bindings |= !target ? 128u : p.role == Root ? 256u : p.role == ConsolePage ? 128u : 0u;
+        }
+        report.bindings = static_cast<unsigned short>(bindings);
+        if (s.count) {
+            const bool ready = (bindings & 7u) == 7u;
+            report.status = ready ? NativeUiStatus::Active : NativeUiStatus::Waiting;
+            if ((c.v[FontOverride] && (!s.richFont || !s.entryFont)) ||
+                (!target && c.v[SayTime] == 0 && !s.setAlpha) ||
+                (target && ready && (bindings & (128u | 256u)) != (128u | 256u))) {
+                report.status = NativeUiStatus::Unsupported;
+            }
+            bool fontChanged = false;
+            if (!Font(s, c, sh, fontChanged)) report.status = NativeUiStatus::Fault;
+            for (int i = 0; i < s.count; ++i) Apply(s, s.panels[i], c, target, sw, sh, fontChanged);
         }
     }
-    if(!target)ChatCvars(s,c,enabled,changed);
-    if(enabled && (s.abiUnsupported || s.cvarUnsupported))g_nativeUiStatus[target].store(3);
-    s.wasEnabled=enabled;s.revision=revision;s.sw=sw;s.sh=sh;
+    if (!target) ChatCvars(s, c, enabled, changed);
+    if (enabled && (s.abiUnsupported || s.cvarUnsupported)) report.status = NativeUiStatus::Unsupported;
+    s.wasEnabled = enabled;
+    s.revision = revision;
+    s.sw = sw;
+    s.sh = sh;
+    g_nativeUiReport[target].store(report, std::memory_order_relaxed);
 }
 }
+
 void NativeUiPaintPump(int mode, const std::atomic<DWORD>& mapEntryAt) {
     using namespace sknativeui_runtime;
     unsigned wanted=g_nativeUiWanted.load(std::memory_order_acquire);
@@ -395,10 +435,15 @@ void NativeUiPaintPump(int mode, const std::atomic<DWORD>& mapEntryAt) {
     for(int target=0;target<2;++target){
         __try {TickTarget(target,wanted,g_nativeUiRevision[target].load(std::memory_order_acquire),sw,sh,now,mapEntryAt);}
         __except(skmem::FaultFilter(GetExceptionCode(),GetExceptionInformation())){
-            skmem::NoteFault((uintptr_t)_ReturnAddress());g_nativeUiStatus[target].store(4);
-            // Map/UI rebuild can invalidate VPANELs. Drop snapshots, never write
-            // through them from the worker or after an owning DLL unload.
-            g_targets[target].count=0;g_targets[target].searchAt=now+2000;
+            skmem::NoteFault((uintptr_t)_ReturnAddress());
+            // Never restore through a stale panel. A failed first apply still
+            // needs a disable tick for the report and any live chat cvars.
+            auto& s = g_targets[target];
+            s.count = 0;
+            s.searchAt = now + 2000;
+            s.wasEnabled = (wanted & (1u << target)) != 0;
+            s.sw = 0;
+            g_nativeUiReport[target].store({NativeUiStatus::Fault, 0}, std::memory_order_relaxed);
         }
     }
 }

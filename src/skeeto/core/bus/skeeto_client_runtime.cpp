@@ -176,7 +176,7 @@
 #include "settings/skeeto_listen_local_settings.h"
 #include "settings/skeeto_memory_si_settings.h"
 #include "settings/skeeto_menu_shell_settings.h"
-#include "settings/skeeto_nativeui_settings.h"
+#include "nativeui/skeeto_nativeui_runtime.h"
 #include "settings/skeeto_overlay_hud_settings.h"
 #include "settings/skeeto_scan_outline_settings.h"
 #include "settings/skeeto_settings_file_save.h"

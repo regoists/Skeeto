@@ -1,7 +1,8 @@
 #include "nativeui/skeeto_nativeui_commands.h"
 #include "bus/helpers/skeeto_engine_commands.h"
 #include "bus/commands/skeeto_skcmd_helpers.h"
-#include "settings/skeeto_nativeui_settings.h"
+#include "nativeui/skeeto_nativeui_runtime.h"
+#include "nativeui/skeeto_nativeui_settings.h"
 #include <Windows.h>
 #include <cstdio>
 #include <cstring>
@@ -11,9 +12,11 @@ static void NativeUiCommand(int* cmd,int target) {
     const int argc=CmdArgC(cmd);const char* action=CmdArg(cmd,1);
     Config c=NativeUiConfig(target);bool changed=false;
     if(argc==1 || (argc==2 && !_stricmp(action,"status"))){
-        char status[224]{};const unsigned b=g_nativeUiBindings[target].load();
+        const auto report = g_nativeUiReport[target].load(std::memory_order_relaxed);
+        const unsigned b = report.bindings;
+        char status[224]{};
         snprintf(status,sizeof(status),"[Skeeto] %s enabled=%d status=%d; root=%d history=%d input=%d outputColors=%d frameColors=%d (status: 0 off, 1 waiting, 2 active, 3 unsupported, 4 fault/font)",
-            target?"console_ui":"chat_ui",c.v[Enabled],g_nativeUiStatus[target].load(),!!(b&1),!!(b&2),!!(b&4),!!(b&128),!!(b&256));ConEcho(status);
+            target?"console_ui":"chat_ui",c.v[Enabled],static_cast<int>(report.status),!!(b&1),!!(b&2),!!(b&4),!!(b&128),!!(b&256));ConEcho(status);
         if(argc==2)return;
     }
     if(argc==2 && (!_stricmp(action,"on") || !_stricmp(action,"off"))){c.v[Enabled]=!_stricmp(action,"on");changed=true;}

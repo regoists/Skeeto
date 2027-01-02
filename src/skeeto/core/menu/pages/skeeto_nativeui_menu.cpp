@@ -3,7 +3,8 @@
 #include "menu/shell/skeeto_menu_page_paint.h"
 #include "menu/shell/skeeto_menu_navigate.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
-#include "settings/skeeto_nativeui_settings.h"
+#include "nativeui/skeeto_nativeui_runtime.h"
+#include "nativeui/skeeto_nativeui_settings.h"
 #include "shared/ui_ids/interface.generated.h"
 
 struct GameUiMenuItem { UiToken label; const wchar_t* chinese; int page; };
@@ -238,11 +239,11 @@ static void NativeUiMenuValue(const sknativeui::Config& c, sknativeui::Field f, 
 }
 
 static const wchar_t* NativeUiStatusText(int target) {
-	switch (g_nativeUiStatus[target].load(std::memory_order_relaxed)) {
-	case 1: return UiText(UiId::NativeUiWaiting, L"等待原生控件出现（打开聊天 / 控制台）");
-	case 2: return UiText(UiId::NativeUiActive, L"正在应用原生控件样式");
-	case 3: return UiText(UiId::NativeUiUnsupported, L"部分接口与当前游戏不匹配，相关属性未应用");
-	case 4: return UiText(UiId::NativeUiFault, L"控件重建或字体应用失败；请重新打开后检查");
+	switch (g_nativeUiReport[target].load(std::memory_order_relaxed).status) {
+	case NativeUiStatus::Waiting: return UiText(UiId::NativeUiWaiting, L"等待原生控件出现（打开聊天 / 控制台）");
+	case NativeUiStatus::Active: return UiText(UiId::NativeUiActive, L"正在应用原生控件样式");
+	case NativeUiStatus::Unsupported: return UiText(UiId::NativeUiUnsupported, L"部分接口与当前游戏不匹配，相关属性未应用");
+	case NativeUiStatus::Fault: return UiText(UiId::NativeUiFault, L"控件重建或字体应用失败；请重新打开后检查");
 	default: return UiText(UiId::NativeUiOff, L"关闭时使用接管前的原生样式");
 	}
 }
