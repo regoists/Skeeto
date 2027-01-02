@@ -5,7 +5,7 @@ import tempfile
 
 import _fixture_paths
 from skeeto_core_paths import CORE, locate
-from test_support.harness import CPP17, block, compile_cpp, write_cpp
+from test_support.harness import CPP17, block, compile_cpp, required_match, write_cpp
 
 
 FIXTURE = r"""
@@ -362,7 +362,9 @@ def main():
             sliders += f"\nstatic void Hit{name}({arguments}) {{" + handler[start:handler.index("break;", start)] + "}\n"
         controls = locate("skeeto_background_controls.cpp").read_text(encoding="utf-8-sig")
         volume = controls[controls.index("static void* g_backgroundVolumeVar"):]
-        fixture = write_cpp(folder / "fixture.cpp", FIXTURE.replace("PRODUCTION_VOLUMES", volumes)
+        settings = locate("skeeto_hit_feedback_settings.cpp").read_text(encoding="utf-8-sig")
+        icon = required_match(settings, r"^bool g_optIcon = [^;]+;", label="menu-shell icon field")
+        fixture = write_cpp(folder / "fixture.cpp", icon + "\n" + FIXTURE.replace("PRODUCTION_VOLUMES", volumes)
                             .replace("PRODUCTION_SLIDERS", sliders).replace("PRODUCTION_BACKGROUND_VOLUME", volume))
         exe = folder / "fixture.exe"
         compile_cpp([fixture, locate("skeeto_sound_volume_menu.cpp"), locate("skeeto_ui_text.cpp"),

@@ -1,5 +1,4 @@
 #include "settings/skeeto_hit_feedback_settings.h"
-#include "clientux/combat/skeeto_hit_feedback_externs.h"
 #include "settings/skeeto_settings_registry.h"
 #include "clientux/combat/skeeto_style.h"
 #include "clientux/combat/skeeto_hit_feedback.h"
@@ -7,6 +6,8 @@
 #include <cstdio>
 #include <cstring>
 
+// Registered in the original menu-shell field order alongside the sound controls.
+bool g_optIcon = false;
 int g_optHitMode = 0;
 bool g_optHitHead = false;
 bool g_optKillFx = false;
@@ -33,13 +34,23 @@ static int SkeetoParticleManifestLimitNormalize(int v) {
 	return kSkeetoParticleManifestDefault;
 }
 
-static const int kKillStreakWindows[] = { 3, 5, 8, 10, 20, 30, 60, 0 };
-static constexpr int kKillStreakWindowCount = sizeof(kKillStreakWindows) / sizeof(kKillStreakWindows[0]);
+static constexpr int kFeedbackWindows[] = { 3, 5, 8, 10, 20, 30, 60, 0 };
+static constexpr int kFeedbackWindowCount = sizeof(kFeedbackWindows) / sizeof(kFeedbackWindows[0]);
+
+static int FeedbackWindowIndex() {
+	for (int i = 0; i < kFeedbackWindowCount; ++i)
+		if (g_feedbackStreakWindowSec == kFeedbackWindows[i]) return i;
+	return kFeedbackWindowCount - 1; // Zero selects the default cycling rule.
+}
 
 void HitFeedbackClampStreakWindow() {
-	for (int i = 0; i < kKillStreakWindowCount; ++i)
-		if (g_feedbackStreakWindowSec == kKillStreakWindows[i]) return;
-	g_feedbackStreakWindowSec = 0;
+	g_feedbackStreakWindowSec = kFeedbackWindows[FeedbackWindowIndex()];
+}
+
+void HitFeedbackCycleStreakWindow(int dir) {
+	const int next = (FeedbackWindowIndex() + dir + kFeedbackWindowCount) % kFeedbackWindowCount;
+	g_feedbackStreakWindowSec = kFeedbackWindows[next];
+	HitFeedbackResetStyleStreaks();
 }
 
 static void MigrateLegacyStyleInts(int ciStyle, int siStyle) {

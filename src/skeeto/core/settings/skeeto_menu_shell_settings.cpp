@@ -1,4 +1,5 @@
 #include "settings/skeeto_menu_shell_settings.h"
+#include "settings/skeeto_hit_feedback_settings.h"
 #include "menu/shell/skeeto_menu_binding.h"
 #include "menu/shell/skeeto_menu_layout.h"
 #include "menu/shell/skeeto_menu_shell_externs.h"
@@ -12,7 +13,6 @@
 
 int g_uiLang = 0;
 int g_optDebugLog = 0; // 1 preserves legacy full logs, 2 is light.
-bool g_optIcon = false;
 
 int g_uiSizePct = 100;
 int g_uiAlignX = 0;

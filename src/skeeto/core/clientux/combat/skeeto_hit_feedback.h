@@ -20,7 +20,8 @@ void HitFeedbackOnKill(void* ev, bool specialInfected);
 void HitFeedbackBloodSplatPaint();
 void HitFeedbackBloodSplatReset();
 void HitFeedbackClearOverlay();
-void HitFeedbackCycleStreakWindow(int dir);
+void HitFeedbackToggleIcon();
+void HitFeedbackToggleBloodSplat();
 void HitFeedbackResetStyleStreaks();
 // Reset only one channel's streak (used by the feedback picker on selection).
 void HitFeedbackResetChannelStreak(const char* channel, bool voiceOnly);
@@ -36,7 +37,7 @@ void HitFeedbackCi(const char* kind, bool throttle, bool meleeKill, bool ignoreH
 void HitFeedbackFf(int dmg, float wx, float wy, float wz);
 extern DWORD g_lastHitFeedbackAt;
 
-// Bus sets these on map/menu edges; overlay pump reads them in HitFeedbackPaintPump.
+// Paint owns the overlay deadline. Level and round boundaries request a deferred clear.
 extern DWORD g_overlayClearAt;
 extern std::atomic_bool g_overlayBoundaryClearPending;
 extern std::atomic<unsigned> g_feedbackQueueEpoch;

@@ -26,7 +26,7 @@
 #include "bus/engine/skeeto_netvars.h"
 #include "clientux/listen/skeeto_listen_local_externs.h"
 #include "clientux/system/skeeto_sound_volume_defs.h"
-#include "menu/shell/skeeto_menu_shell_externs.h"
+#include "settings/skeeto_hit_feedback_settings.h"
 #include "menu/shell/skeeto_menu_page_ids.h"
 #include "view/skeeto_xhair_runtime_state.h"
 #include "shared/ui_ids/feedback.generated.h"

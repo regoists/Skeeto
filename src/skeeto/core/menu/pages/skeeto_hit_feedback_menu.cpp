@@ -6,7 +6,6 @@
 #include "settings/skeeto_settings_save_schedule.h"
 #include "settings/skeeto_hit_feedback_settings.h"
 #include "hud/satellite/skeeto_hud.h"
-#include "bus/helpers/skeeto_engine_client.h"
 #include "bus/helpers/skeeto_engine_commands.h"
 #include "clientux/combat/skeeto_style.h"
 #include "shared/skeeto_runtime.h"
@@ -30,11 +29,11 @@ bool HitFeedbackMenuKey(int digit) {
 		g_optKillFx = !g_optKillFx;
 		AttackClearUnusedTrackers();
 		Log("menu: killFx=%d", g_optKillFx ? 1 : 0);
-		if (g_optKillFx) HitFeedbackMenuOnKillFxEnabled();
+		if (g_optKillFx) PrecacheFeedbackSelectionInGame("menu-selection");
 		break;
 	case HitFeedbackMenuAction::ToggleFriendlyFire:
 		g_optFf = !g_optFf;
-		if (g_optFf && g_optIcon) HitFeedbackMenuPrecache("menu-friendly-fire");
+		if (g_optFf && g_optIcon) PrecacheFeedbackSelectionInGame("menu-friendly-fire");
 		Log("menu: ff=%d", g_optFf ? 1 : 0);
 		break;
 	case HitFeedbackMenuAction::AdjustVolume:
@@ -47,12 +46,11 @@ bool HitFeedbackMenuKey(int digit) {
 	case HitFeedbackMenuAction::CycleBossHitTrigger:
 		return MenuSelectChoice(digit);
 	case HitFeedbackMenuAction::ToggleBloodSplat:
-		g_optBloodSplat = !g_optBloodSplat;
-		if (!g_optBloodSplat) HitFeedbackMenuOnBloodSplatDisabled();
+		HitFeedbackToggleBloodSplat();
 		break;
 	case HitFeedbackMenuAction::ToggleHeadHit:
 		HitFeedbackSetHeadHitEnabled(!g_optHitHead);
-		if (g_optHitHead && g_optIcon) HitFeedbackMenuPrecache("menu-head-hit");
+		if (g_optHitHead && g_optIcon) PrecacheFeedbackSelectionInGame("menu-head-hit");
 		break;
 	case HitFeedbackMenuAction::ToggleWorkshopRecovery:
 		g_optFeedbackWorkshopRecovery = !g_optFeedbackWorkshopRecovery;
@@ -75,9 +73,7 @@ bool HitFeedbackMenuKey(int digit) {
 	case HitFeedbackMenuAction::ToggleInterruptSound:
 		return MenuSelectChoice(digit);
 	case HitFeedbackMenuAction::ToggleIcon:
-		g_optIcon = !g_optIcon;
-		if (g_optIcon) HitFeedbackMenuPrecache("menu-icon");
-		else HitFeedbackMenuOnIconDisabled();
+		HitFeedbackToggleIcon();
 		Log("menu: icon=%d", g_optIcon ? 1 : 0);
 		break;
 	case HitFeedbackMenuAction::ToggleSpecialVisual:
@@ -104,7 +100,7 @@ bool HitFeedbackMenuAdjust(int dir) {
 		break;
 	case HitFeedbackMenuAction::ToggleSpecialVisual:
 		g_optSiVisual = !g_optSiVisual;
-		if (g_optSiVisual && g_optIcon) HitFeedbackMenuPrecache("menu-si-visual");
+		if (g_optSiVisual && g_optIcon) PrecacheFeedbackSelectionInGame("menu-si-visual");
 		Log("menu: siVisual=%d", g_optSiVisual ? 1 : 0);
 		break;
 	case HitFeedbackMenuAction::ToggleSpecialSound:
@@ -126,17 +122,16 @@ bool HitFeedbackMenuAdjust(int dir) {
 		Log("menu: hitMode=%d", g_optHitMode);
 		break;
 	case HitFeedbackMenuAction::CycleStreakWindow:
-		HitFeedbackMenuCycleStreakWindow(dir);
+		HitFeedbackCycleStreakWindow(dir);
 		Log("menu: feedbackStreakWindow=%d", g_feedbackStreakWindowSec);
 		break;
 	case HitFeedbackMenuAction::CycleCommonStyle:
 	case HitFeedbackMenuAction::CycleSpecialStyle: {
 		const char* channel = item->action == HitFeedbackMenuAction::CycleCommonStyle ? "ci" : "si";
 		const char* id = DlcCycleChannel(channel, dir);
-		HitFeedbackMenuResetStyleStreaks();
+		HitFeedbackResetStyleStreaks();
 		Log("menu: %sStyle=%s", channel, id);
-		if (g_engine && EngInGame() && !EngDrawingLoading())
-			HitFeedbackMenuPrecache("menu-selection");
+		PrecacheFeedbackSelectionInGame("menu-selection");
 		break;
 	}
 	default:

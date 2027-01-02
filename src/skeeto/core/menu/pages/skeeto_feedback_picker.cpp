@@ -8,7 +8,7 @@
 #include "ui_main/skeeto_mainui_services.h"
 #include "clientux/system/skeeto_catalog_precache.h"
 #include "clientux/combat/skeeto_hit_feedback.h"
-#include "clientux/combat/skeeto_hit_feedback_externs.h"
+#include "settings/skeeto_hit_feedback_settings.h"
 #include "menu/shell/skeeto_menu_navigate.h"
 #include "settings/skeeto_settings_save_schedule.h"
 
@@ -187,7 +187,7 @@ void FeedbackPickerDigit(int digit) {
 	} else {
 		DlcSetSelected(channel, id);
 		if (g_feedbackPickerRole >= 2) g_optSiVisual = true;
-		if (g_engine && EngInGame() && !EngDrawingLoading()) PrecacheSelectedParticles("feedback-picker");
+		PrecacheFeedbackSelectionInGame("feedback-picker");
 	}
 	g_feedbackPickerPreview.store(0, std::memory_order_relaxed);
 	HitFeedbackResetChannelStreak(channel, FeedbackPickerVoice());

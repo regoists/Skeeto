@@ -18,6 +18,8 @@ Windows CI exercises HUD behavior with `--check hud-suites` and personal and wor
 
 Use `python -X utf8 tools/verify_refactor.py --check macros` to exercise preset timing, input ownership, playback, recording, editor actions and JSON persistence. The fixture uses a temporary library, a controlled clock and simulated game bindings. It does not send real input, touch the clipboard or measure server behavior.
 
+`--check feedback-menu` exercises the hit feedback menu, free mix picker, and both settings tables. It checks startup and reload defaults, selection and save order, precache gates, and deferred overlay cleanup during map changes.
+
 `--check scan-state` replays interaction and supply scan commands, menu toggles, both Paint pumps, and supply HUD row selection against a bounded fake world. It covers cooldowns, scan budgets, map and round invalidation, and visibility without loading the game.
 
 `--check local-play` runs the listen-server menu and console branches against fake host, navigation and engine inputs. It checks character handoff, loss of host status, local-only actions, and SI health resets across menu and round changes.

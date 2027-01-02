@@ -194,7 +194,7 @@ void HitFeedbackMenuPaint(Line line, Rule rule, Footer footer, PageNav pageNav,
 				L"建议将 Skeeto 预设素材包的 VPK 放到 left4dead2\\addons\\，不要只靠 addons\\workshop\\ 中的工坊订阅版。"), MenuHintGap());
 	}
 
-	HitFeedbackMenuNoteBottom(y);
+	MenuNoteBottom(y);
 	footer();
 	pageNav(kHitFeedbackMenuPageCount);
 }

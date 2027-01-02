@@ -2,7 +2,7 @@
 #include "hud/world/skeeto_world_notice.h"
 #include "clientux/combat/skeeto_damage_events_queue.h"
 #include "clientux/combat/skeeto_cf_feedback_runtime.h"
-#include "clientux/combat/skeeto_hit_feedback_externs.h"
+#include "settings/skeeto_hit_feedback_settings.h"
 #include "clientux/combat/skeeto_damage_events.h"
 #include "clientux/combat/skeeto_hit_feedback_runtime_externs.h"
 #include "clientux/combat/skeeto_hit_feedback.h"

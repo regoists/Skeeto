@@ -12,7 +12,6 @@
 #include "clientux/combat/skeeto_hit_feedback_runtime_externs.h"
 #include "view/skeeto_cf_xhair.h"
 #include "chapstats/skeeto_checkpoint_stats.h"
-#include "clientux/combat/skeeto_hit_feedback_externs.h"
 #include "settings/skeeto_hit_feedback_settings.h"
 #include "clientux/combat/skeeto_style.h"
 #include "settings/skeeto_hud_visibility.h"
@@ -40,7 +39,6 @@
 #include "shared/skeeto_trace_types.h"
 #include "shared/skeeto_runtime.h"
 #include "bus/helpers/skeeto_memread.h"
-#include "menu/shell/skeeto_menu_shell_externs.h"
 #include "clientux/system/skeeto_screenfade_externs.h"
 #include <Windows.h>
 #include <atomic>
@@ -719,6 +717,12 @@ static void ApplyDlcFx(const DlcFx* fx, bool throttle, float wx, float wy, float
 	}
 }
 
+void HitFeedbackToggleIcon() {
+	g_optIcon = !g_optIcon;
+	if (g_optIcon) PrecacheFeedbackSelectionInGame("menu-icon");
+	else if (g_overlayClearAt) g_overlayBoundaryClearPending.store(true, std::memory_order_release);
+}
+
 void HitFeedbackClearOverlay() {
 	UnlockOverlayCommand();
 	EngClientCmd("r_screenoverlay \"\"");
@@ -816,8 +820,9 @@ static void AssembleSiFx(const DlcFx* si, bool haveSi, const DlcFx* ci, bool hav
 static std::atomic<unsigned> g_bloodSplatDue{0};
 static std::atomic<unsigned> g_bloodSplatCooldown{0};
 
-void HitFeedbackMenuOnBloodSplatDisabled() {
-	g_bloodSplatDue.store(0, std::memory_order_release);
+void HitFeedbackToggleBloodSplat() {
+	g_optBloodSplat = !g_optBloodSplat;
+	if (!g_optBloodSplat) g_bloodSplatDue.store(0, std::memory_order_release);
 }
 
 void HitFeedbackBloodSplatReset() {
@@ -1224,19 +1229,6 @@ void HitFeedbackOnKill(void* ev, bool specialInfected) {
 			HitFeedbackCi("headshot", false, melee, false, wx, wy, wz);
 		else
 			HitFeedbackCi(EvBool(ev, "blast") ? "grenade" : "kill", false, melee, false, wx, wy, wz);
-	}
-}
-
-static const int kKillStreakWindows[] = { 3, 5, 8, 10, 20, 30, 60, 0 };
-static constexpr int kKillStreakWindowCount = sizeof(kKillStreakWindows) / sizeof(kKillStreakWindows[0]);
-
-void HitFeedbackCycleStreakWindow(int dir) {
-	HitFeedbackClampStreakWindow();
-	for (int i = 0; i < kKillStreakWindowCount; ++i) {
-		if (g_feedbackStreakWindowSec != kKillStreakWindows[i]) continue;
-		g_feedbackStreakWindowSec = kKillStreakWindows[(i + dir + kKillStreakWindowCount) % kKillStreakWindowCount];
-		HitFeedbackResetStyleStreaks();
-		return;
 	}
 }
 
