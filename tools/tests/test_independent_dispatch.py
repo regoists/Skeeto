@@ -26,12 +26,16 @@ PRELUDE = AMMO_GATE + r'''
 #include <string>
 #include <vector>
 #include "clientux/system/skeeto_throw_land.h"
+#include "bus/helpers/skeeto_hud_mat_cache.h"
+#include "bus/helpers/skeeto_match_rules.h"
 UpgradeAmmoHudSettings g_upgradeAmmoHud;
 static ThrowLandSettings preview;
 const ThrowLandSettings& g_throwLand = preview;
 static std::map<std::string, int> on;       // stub return values
 static std::vector<std::string> calls;
 static int Call(const char* name) { calls.push_back(name); return on[name]; }
+HudMatPaintScope::HudMatPaintScope() { Call("BeginMaterials"); }
+HudMatPaintScope::~HudMatPaintScope() { Call("EndMaterials"); }
 #include "hud/shared/skeeto_director_bounds.h"
 namespace render_probe { enum Stage { NavDraw, Hud }; }
 static struct { void Enter(render_probe::Stage) {} } renderProbe;
@@ -82,8 +86,42 @@ static void Reset() {
 static void Under(const char* marker, const char* panel) {
     assert(Count(marker) == 1 && Count(panel) >= 1 && At(marker) < At(panel));
 }
+namespace mission {
+static int mask, modeReads, pumps;
+static bool g_optMapHud;
+static Settings g_chapStatsSettings;
+static Any g_paintInGame;
+static bool HudSuitesWanted() { return mask & 2; }
+static bool HudSuiteMissionOn() { return mask & 4; }
+static bool TabBoardEnabled() { return mask & 8; }
+static bool EscUiWantsMapInfo() { return mask & 32; }
+static bool SkeetoFeaturesOn() { return mask & 64; }
+static MatchMode ReadMatchMode() { ++modeReads; return {"mutation12"}; }
+static std::string received;
+static void MapHudMissionPump(const char* mode) {
+    ++pumps;
+    assert(!mode || mode[0]);
+    received = mode ? mode : "";
+}
+void Check() {
+    for (mask = 0; mask < 256; ++mask) {
+        g_optMapHud = (mask & 1) != 0;
+        g_chapStatsSettings.enabled = mask & 16;
+        g_paintInGame = mask & 128;
+        pumps = modeReads = 0;
+        MISSION_DISPATCH
+        const bool consumer = (mask & (1 | 8 | 16 | 32)) || (mask & 6) == 6;
+        const bool wanted = consumer && (mask & 192) == 192;
+        assert(pumps == 1 && modeReads == int(wanted));
+        assert(received == (wanted ? "mutation12" : ""));
+    }
+}
+}
+
 int main() {
+    mission::Check();
     Reset(); Dispatch();
+    assert(!Count("BeginMaterials") && !Count("EndMaterials"));
     assert(!Count("ListenDirectorPanelPaint") && !Count("PaintBug") && !Count("ClientUxLowAmmoPaintTick"));
     assert(Count("HitFeedbackBloodSplatPaint") == 1);   // polls its own due flag
 
@@ -121,6 +159,9 @@ int main() {
         Dispatch();
         assert(Count("ClientUxPaintScreenFade") == 1);
         assert(Count("ElimPaintHud") == (mask & 1));
+        Under("BeginMaterials", "HudSuitesPaint");
+        Under("HudSuitesPaint", "EndMaterials");
+        assert(Count("EndMaterials") == 1);
         if (mask & 1) {
             Under("HudSuitesPaint", "ElimPaintHud");
             if (mask & 2) Under("DirectorHudPaint", "ElimPaintHud");
@@ -430,7 +471,7 @@ def host_source(runtime):
              "g_menuVisible", "g_menuPage", "g_run", "g_engine")
     stubs, reset = stubbed(dispatch, names)
     ui_ids = ", ".join(sorted(set(re.findall(r"UiId::(\w+)", panel))))
-    prelude = PRELUDE[:PRELUDE.index("int main()")]
+    prelude = PRELUDE[:PRELUDE.index("namespace mission {")]
     prelude = prelude.replace("STUBS", stubs + "\n" + HOST_STUBS.replace("UI_IDS", ui_ids) + "\n".join(production))
     return prelude.replace("RESET", reset).replace("DISPATCH", dispatch) + HOST_CASES.replace("SCAN", scan)
 
@@ -441,7 +482,10 @@ def main():
     stubs, reset = stubbed(dispatch)
     # Same contract as production: an enabled option draws (no menu preview here).
     stubs += "\nstatic bool HudWantsDraw(int option, int) { return option != 0; }"
-    order = PRELUDE.replace("STUBS", stubs).replace("RESET", reset).replace("DISPATCH", dispatch)
+    # Exercise the actual Paint gate, including disabled cleanup and every consumer combination.
+    gate = re.search(r"const bool needMission\s*=.*?;\s*MapHudMissionPump\(.*?\);", runtime, re.S).group(0)
+    order = PRELUDE.replace("MISSION_DISPATCH", gate.replace("std::memory_order_relaxed", "0"))
+    order = order.replace("STUBS", stubs).replace("RESET", reset).replace("DISPATCH", dispatch)
     with tempfile.TemporaryDirectory(prefix="skeeto-independent-dispatch-") as temp:
         build(Path(temp), "dispatch", order)
         build(Path(temp), "host", host_source(runtime))

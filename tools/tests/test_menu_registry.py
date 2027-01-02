@@ -587,7 +587,6 @@ assert [row.strip() for row in nav_rows.split(",") if row.strip()] == [
     "8", "9", "44", "kNavRowReload", "kNavArrowColorSetting", "kNavWorldHudSetting", "kNavRowWorldEdit"
 ]
 assert all(f"index == {row}" in _nav_cpp for row in ("kNavRowEditMap", "kNavRowReload", "kNavRowWorldEdit"))
-assert 'MapHudMissionPump((g_optMapHud || (HudSuitesWanted() && HudSuiteMissionOn()) || TabBoardEnabled() || g_chapStatsSettings.enabled || EscUiWantsMapInfo())' in _engine_paint
 
 # Read the declaration list directly; the header also checks numeric uniqueness in C++.
 _menu_page_ids = menu_page_ids()

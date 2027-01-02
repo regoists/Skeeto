@@ -64,6 +64,8 @@ CHECKS.update({
     "game-window": ("test_game_window.py",),
     "inline-edit": ("test_inline_edit.py",),
     "mainui-services": ("run_native_fixture.py", "mainui_services"),
+    "mainui-preferences": ("test_mainui_preferences.py", "--preferences-only"),
+    "mainui-editor": ("test_mainui_editor.py",),
     "overlay-hud": ("test_overlay_ammo_geometry.py",),
     "crosshair": ("test_xhair_style_catalog.py",),
     "viewmodel-io": ("test_viewmodel_io.py",),
