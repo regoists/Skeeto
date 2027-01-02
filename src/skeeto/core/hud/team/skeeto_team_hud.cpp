@@ -13,6 +13,7 @@
 #include "shared/ui_ids/common.generated.h"
 #include "shared/ui_ids/team.generated.h"
 #include "hud/satellite/skeeto_hud.h"
+#include "hud/team/skeeto_team_hud_fonts.h"
 #include "hud/team/skeeto_team_roster.h"
 #include "hud/team/skeeto_survivor_readout.h"
 #include "hud/team/skeeto_team_hud_icons.h"
@@ -30,6 +31,8 @@
 #include <cwchar>
 #include <algorithm>
 
+static unsigned long g_teamFontSm = 0;
+
 int g_selfHudX = 16;
 int g_selfHudY = 520;
 
@@ -40,15 +43,6 @@ static int TeamHudPx(int v) {
 	const int autoPct = g_hudResolutionScalePct;
 	int n = (v * s * autoPct + 5000) / 10000;
 	return n < 1 ? 1 : n;
-}
-
-static int TeamHudFontPx() {
-	int f = g_teamHudFont;
-	if (f < kTeamHudFontMin) f = kTeamHudFontMin;
-	if (f > kTeamHudFontMax) f = kTeamHudFontMax;
-	const int autoPct = g_hudResolutionScalePct;
-	f = (f * autoPct + 50) / 100;
-	return f < 1 ? 1 : f;
 }
 
 bool g_optTeamHud = false;
@@ -327,7 +321,6 @@ static void TeamHudDrawCornerTicks(int x, int y, int w, int h, COLORREF rgb, int
 
 static unsigned long g_teamFont = 0;
 static int g_teamFontPx = 0;
-unsigned long g_teamFontSm = 0;
 static int g_teamFontSmPx = 0;
 static unsigned long g_teamFontLg = 0;
 static int g_teamFontLgPx = 0;
@@ -342,11 +335,10 @@ void TeamHudInvalidateFonts() {
 }
 
 void TeamHudEnsureFonts() {
-	if (g_teamHudFont < kTeamHudFontMin) g_teamHudFont = kTeamHudFontMin;
-	if (g_teamHudFont > kTeamHudFontMax) g_teamHudFont = kTeamHudFontMax;
+	if (g_teamHudFont < kHudFontMin) g_teamHudFont = kHudFontMin;
+	if (g_teamHudFont > kHudFontMax) g_teamHudFont = kHudFontMax;
 	const int want = TeamHudFontPx();
-	int smWant = want * 5 / 6;
-	if (smWant < 14) smWant = 14;
+	const int smWant = TeamHudSmallFontPx(want);
 	int lgWant = want + 12;
 	if (lgWant < 28) lgWant = 28;
 	if (lgWant > 36) lgWant = 36;

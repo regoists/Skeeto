@@ -3,6 +3,7 @@ import _fixture_paths
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from test_owned_hud_fonts import font_surface
 from test_support.harness import compile_run
 
 
@@ -11,7 +12,8 @@ FIXTURE = r"""
 #include <cwchar>
 #include "hud/team/skeeto_team_hud_icons.cpp"
 
-unsigned long g_teamFontSm = 7;
+int g_teamHudFont = 22, g_hudResolutionScalePct = 100;
+static int expectedPx = 18;
 const wchar_t* const g_uiEnglishText[kUiTextCapacity]{};
 
 enum class Texture { Standalone, Sheet, Missing };
@@ -23,7 +25,8 @@ static Blit last;
 void SurfColor(int, int, int, int a) { alpha = a; }
 void SurfFill(int, int, int, int) { ++fills; }
 void SurfTextAt(unsigned long font, int, int, COLORREF, const wchar_t* text) {
-    assert(font == g_teamFontSm && text && *text);
+    assert(font && sizes[font] == expectedPx && weights[font] == 600 && text && *text);
+    assert(effects[font] == (kFontFlagAntiAlias | kFontFlagDropShadow));
     ++labels;
 }
 int SurfHudMat(const char* name) {
@@ -68,19 +71,47 @@ int main() {
     texture = Texture::Missing;
     assert(!TeamHudTryDrawWepIconLetterbox(10, 20, 80, 40, TW_M16, nullptr));
     assert(draws == 3 && fills == 0 && labels == 0); // CS2 can fall through to its atlas.
+    assert(!creates); // A texture hit and the non-text path need no label font.
+
+    // A missing item can be the first HUD drawn after startup or a UI reload.
     TeamHudDrawIcon(10, 20, 32, 32, TW_Kit, nullptr);
     assert(draws == 3 && fills == 1 && labels == 1);
     TeamHudDrawWepIconLetterbox(10, 20, 80, 40, TW_M16, nullptr);
     assert(draws == 3 && fills == 1 && labels == 2);
     TeamHudDrawIcon(10, 20, 80, 40, TW_Melee, "unknown");
-    assert(draws == 3 && fills == 1 && labels == 2);
+    assert(draws == 3 && fills == 1 && labels == 2 && creates == 1);
+    TeamHudDrawWepIconLetterbox(10, 20, 80, 40, TW_Kit, nullptr);
+    assert(fills == 1 && labels == 3); // Letterboxed items have no backdrop.
+    SurfOwnedHudFont card;
+    assert(HudAcquireLayoutFont(18, card, 600) && creates == 1); // Same raster as the team card.
+
+    g_teamHudFont = 32;
+    g_hudResolutionScalePct = 150;
+    expectedPx = 40;
+    TeamHudDrawIcon(10, 20, 32, 32, TW_Kit, nullptr);
+    assert(creates == 2 && labels == 4 && fills == 2);
+    ++g_sktFontEpoch;
+    g_sktUiFontsHold = true;
+    TeamHudDrawIcon(10, 20, 32, 32, TW_Kit, nullptr);
+    assert(creates == 2 && labels == 4 && fills == 2);
+    g_sktUiFontsHold = false;
+    g_hudResolutionScalePct = 65;
+    g_teamHudFont = 10;
+    expectedPx = 14;
+    glyphOk = false;
+    for (int i = 0; i < 60; ++i) TeamHudDrawIcon(10, 20, 32, 32, TW_Kit, nullptr);
+    assert(creates == 3 && labels == 4 && fills == 2);
+    glyphOk = true;
+    ++g_sktFontEpoch;
+    TeamHudDrawIcon(10, 20, 32, 32, TW_Kit, nullptr);
+    assert(creates == 4 && labels == 5 && fills == 3);
 }
 """
 
 
 def main():
     with TemporaryDirectory(prefix="skeeto-team-icons-") as temp:
-        compile_run(FIXTURE, Path(temp))
+        compile_run(font_surface() + FIXTURE, Path(temp))
     print("PASS equipment icon letterbox, mirrored fill and atlas/text fallbacks")
 
 

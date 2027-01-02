@@ -6,6 +6,7 @@
 #include "menu/shell/skeeto_menu_layout.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "hud/satellite/skeeto_hud.h"
+#include "hud/team/skeeto_team_hud_fonts.h"
 #include "bus/helpers/skeeto_engine_commands.h"
 #include "shared/skeeto_bounded_step.h"
 #include "menu/shell/skeeto_menu_page.h"
@@ -42,7 +43,7 @@ static bool TeamHealthMenuKeyImpl(int digit, int dir) {
 		break;
 	case TeamHealthMenuAction::AdjustFont:
 		if (!dir) return MenuSelectChoice(digit);
-		g_teamHudFont = ClampAdd(g_teamHudFont, dir * kHudFontStep, kTeamHudFontMin, kTeamHudFontMax);
+		g_teamHudFont = ClampAdd(g_teamHudFont, dir * kHudFontStep, kHudFontMin, kHudFontMax);
 		break;
 	case TeamHealthMenuAction::ResetAllPositions:
 		TeamHudResetPos();
