@@ -320,7 +320,7 @@ def check_crosshair(work, bus):
     action = block(overlay, r"^bool OverlayHudHubMenuKey\(")
     action = action.split("case OverlayHudEditAction::ToggleReloadHideXhair:", 1)[1].split("break;", 1)[0]
     production = "\n".join((
-        xhair[xhair.index("static std::atomic_bool g_xhairWantShown"):xhair.index("static DWORD g_hudLayerRetryAt")],
+        xhair[xhair.index("static std::atomic_bool g_xhairWantShown"):xhair.index("bool HudOverlayGetAmmoArcConfig(")],
         xhair[xhair.index("static constexpr int kReachLogLimit"):xhair.index("struct ReachSeqInfo")],
         runtime("XhairOnLevelInit"), runtime("XhairExtendSceneHide"), runtime("XhairOnReachSettingChanged"),
         runtime("XhairResetWindowOnBoundary"), runtime("XhairHideNow"), runtime("XhairKeepHiddenWhileLoading"),

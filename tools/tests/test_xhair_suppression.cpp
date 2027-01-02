@@ -62,7 +62,7 @@ static bool queueReady;
 static int startRequests;
 static bool OverlayUiHasThread() { return queueReady; }
 static void OverlayUiPostSync();
-static void HudLayerTryStartUiThread(DWORD now) { assert(now == wall); ++startRequests; }
+static void OverlayUiTryStart(DWORD now) { assert(now == wall); ++startRequests; }
 static void OverlayUiShutdown() { ++shutdowns; }
 static HWND XhairWindowHandle() { return nullptr; }
 static bool XhairWindowParked() { return false; }

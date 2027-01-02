@@ -5,8 +5,8 @@
 
 struct HudLayerSnapshot;
 
-// Start requests an owner without waiting. HasThread means its queue is ready.
-bool OverlayUiStart();
+// Request an owner without waiting. HasThread means its queue is ready.
+void OverlayUiTryStart(DWORD now);
 bool OverlayUiHasThread();
 bool OverlayUiRunning();
 bool OverlayUiCanDraw();

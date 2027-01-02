@@ -184,6 +184,7 @@ def main():
 #include "test_support/private_desktop.h"
 #include <atomic>
 #include <mutex>
+#include <optional>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -281,6 +282,15 @@ static HANDLE WINAPI CreateStopEvent(LPSECURITY_ATTRIBUTES attrs,BOOL manual,BOO
 #define CreateEventW CreateStopEvent
 #include "bus/skeeto_ui_worker.cpp"
 #undef CreateEventW
+static bool rejectThreadCreation = false;
+static unsigned attempts = 0;
+static HANDLE WINAPI StartUiThread(LPSECURITY_ATTRIBUTES attrs,SIZE_T stack,LPTHREAD_START_ROUTINE entry,
+                                   LPVOID context,DWORD flags,LPDWORD id) {
+    ++attempts;
+    if(rejectThreadCreation)return nullptr;
+    return CreateThread(attrs,stack,entry,context,flags,id);
+}
+#define CreateThread StartUiThread
 '''
     fixture += function(source, 'void HoldSemiRequestStop(') + '\n'
     for signature in ('static bool HoldSemiMakeRelease(', 'static bool HoldSemiInjectMouse(', 'static bool HoldSemiInjectReloadKey(', 'void HoldSemiReleaseOwnedInput('):
@@ -301,8 +311,7 @@ static HANDLE WINAPI CreateStopEvent(LPSECURITY_ATTRIBUTES attrs,BOOL manual,BOO
         for signature in ("void XhairWindowFinish()", "void XhairWindowResetAfterJoin()"):
             fixture += function(xhair_source, signature) + "\n"
     ui_source = ui.read_text(encoding="utf-8-sig")
-    fixture += ui_source[ui_source.index("static constexpr UINT WM_OVERLAY_SYNC"):] + "\n"
-    fixture += 'static DWORD g_hudLayerRetryAt;\n' + function(source,'static void HudLayerTryStartUiThread(') + '\n'
+    fixture += ui_source[ui_source.index("static constexpr UINT WM_OVERLAY_SYNC"):] + "\n#undef CreateThread\n"
     for signature in ('void XhairShutdown() {',
                       'static DWORD WINAPI HoldSemiHookThreadProc(', 'static void HoldSemiEnsureHookThread() {',
                       'void HoldSemiShutdownHookThread() {'):
@@ -326,13 +335,15 @@ int main(int argc,char** argv){
  }else ClientUiPrepareStopEvent();
  if(failStopEvent||lateStopEvent){
   HoldSemiEnsureHookThread();
-  require(!g_holdSemiHookThread&&!OverlayUiStart()&&!g_overlayUiThread,"no owner without wakeable stop or after exit");
+  OverlayUiTryStart(100);
+  require(!g_holdSemiHookThread&&!attempts&&!g_overlayUiThread,"no owner without wakeable stop or after exit");
   ClientUiSignalStop();
   require(g_clientUiWaitFaults==unsigned(failStopEvent),"count only actual event failure");
  }else if(!std::strcmp(mode,"joint-stop")){
   waitersReady=CreateEventW(nullptr,TRUE,FALSE,nullptr);
   HoldSemiEnsureHookThread();
-  require(OverlayUiStart()&&WaitForSingleObject(waitersReady,2000)==WAIT_OBJECT_0,"both owners idle");
+  OverlayUiTryStart(100);
+  require(WaitForSingleObject(waitersReady,2000)==WAIT_OBJECT_0,"both owners idle");
   g_run=false;ClientUiSignalStop();
   const HANDLE owners[]={g_overlayUiThread,g_holdSemiHookThread};
   require(WaitForMultipleObjects(2,owners,TRUE,1000)==WAIT_OBJECT_0,"single wake ends both loops without Paint or WM_QUIT");
@@ -349,7 +360,7 @@ int main(int argc,char** argv){
   startupGate=CreateEventW(nullptr,TRUE,FALSE,nullptr);
   HANDLE caller=CreateThread(nullptr,0,[](void*)->DWORD{
    fixture::AttachPrivateDesktop();
-   HudLayerTryStartUiThread(100);
+   OverlayUiTryStart(100);
    OverlayUiPostSync();
    return 0;
   },nullptr,0,nullptr);
@@ -361,7 +372,7 @@ int main(int argc,char** argv){
   for(unsigned revision=1;revision<=6;++revision){
    g_xhairWantShown=(revision%2)!=0;
    desiredRevision=revision;
-   HudLayerTryStartUiThread(100+revision);
+   OverlayUiTryStart(100+revision);
    OverlayUiPostSync();OverlayUiPostHudSync();
   }
   require(g_overlayUiThread==thread&&!g_hudLayerSyncPending&&!applies,"one starting owner without stranded messages");
@@ -379,24 +390,60 @@ int main(int argc,char** argv){
    XhairShutdown();
    require(!wrongOwner&&shutdowns==1&&!g_xhairHwnd,"owner released once after delayed startup");
   }
+ }else if(!std::strncmp(mode,"retry-",6)){
+  const DWORD failed=!std::strcmp(mode,"retry-zero")?0u-5000u:0xffffff00u;
+  rejectThreadCreation=true;
+  OverlayUiTryStart(failed);
+  require(attempts==1&&!g_overlayUiThread,"OS rejected startup");
+  OverlayUiTryStart(failed+1);OverlayUiTryStart(failed+4999u);
+  require(attempts==1,"no retry before deadline even when the deadline is zero");
+  rejectThreadCreation=false;
+  OverlayUiTryStart(failed+(!std::strcmp(mode,"retry-idle")?0x80002000u:5000u));
+  require(attempts==2&&WaitForSingleObject(ready,1000)==WAIT_OBJECT_0,"restart on deadline or after long idle");
+  XhairShutdown();
+ }else if(!std::strncmp(mode,"retiring-",9)){
+  // Keep the real thread handle unsignalled after its message loop has exited.
+  inputEntered=CreateEventW(nullptr,TRUE,FALSE,nullptr);
+  inputGate=CreateEventW(nullptr,TRUE,FALSE,nullptr);
+  waitFault=true;g_overlayUiRun=true;
+  g_overlayUiThread=CreateThread(nullptr,0,[](void*)->DWORD{
+   DWORD result=OverlayUiThread(nullptr);
+   SetEvent(inputEntered);WaitForSingleObject(inputGate,INFINITE);return result;
+  },nullptr,0,nullptr);
+  require(WaitForSingleObject(inputEntered,1000)==WAIT_OBJECT_0&&!OverlayUiRunning(),"loop exited before thread");
+  HANDLE old=g_overlayUiThread;
+  OverlayUiTryStart(101);
+  require(!attempts&&g_overlayUiThread==old,"failed owner still holds the thread handle");
+  SetEvent(inputGate);
+  require(WaitForSingleObject(old,1000)==WAIT_OBJECT_0,"failed owner exits completely");
+  waitFault=false;ResetEvent(ready);
+  OverlayUiTryStart(5100);
+  require(!attempts,"single cooldown still active");
+  const bool stop=!std::strcmp(mode,"retiring-stop");
+  if(stop){g_run=false;ClientUiSignalStop();}
+  OverlayUiTryStart(5101);
+  require(attempts==unsigned(!stop),"retry once after one cooldown unless the process is stopping");
+  if(!stop)require(WaitForSingleObject(ready,1000)==WAIT_OBJECT_0,"recovered after delayed thread termination");
+  XhairShutdown();
+  require(!g_overlayUiThread&&!wrongOwner&&shutdowns==unsigned(stop?1:2),"release each owner exactly once");
  }else if(!std::strcmp(mode,"queue-fault")){
-  waitFault=true;HudLayerTryStartUiThread(100);
+  waitFault=true;OverlayUiTryStart(100);
   require(g_overlayUiThread&&WaitForSingleObject(g_overlayUiThread,1000)==WAIT_OBJECT_0,"failed wait exits");
   require(!OverlayUiRunning()&&!OverlayUiHasThread()&&!OverlayUiCanDraw()&&g_clientUiWaitFaults==1,"withdraw stale owner");
   waitFault=false;
-  HudLayerTryStartUiThread(101);
-  require(!g_overlayUiThread&&g_hudLayerRetryAt==5101,"reap failed owner and back off");
+  OverlayUiTryStart(101);
+  require(!g_overlayUiThread&&attempts==1,"reap failed owner and back off");
   ResetEvent(ready);
-  HudLayerTryStartUiThread(5100);
+  OverlayUiTryStart(5100);
   require(!g_overlayUiThread,"no retry while cooling down");
-  HudLayerTryStartUiThread(5101);
+  OverlayUiTryStart(5101);
   require(WaitForSingleObject(ready,1000)==WAIT_OBJECT_0&&OverlayUiHasThread(),"replacement owns a live queue");
   XhairShutdown();
   require(!wrongOwner&&shutdowns==2,"failed and recovered sessions released once");
  }else if(!std::strcmp(mode,"start-busy")){
   const std::lock_guard<std::mutex> busy(g_overlayUiLifecycle);
   HANDLE caller=CreateThread(nullptr,0,[](void*)->DWORD{
-   require(!OverlayUiStart(),"busy lifecycle defers a start");return 0;
+   OverlayUiTryStart(100);return 0;
   },nullptr,0,nullptr);
   require(WaitForSingleObject(caller,1000)==WAIT_OBJECT_0&&!g_overlayUiThread,"Paint never waits for a lifecycle owner");
   CloseHandle(caller);
@@ -463,11 +510,13 @@ int main(int argc,char** argv){
   }
   if(!std::strcmp(mode,"late")){
    g_run=false;ClientUiSignalStop();
-   require(!OverlayUiStart()&&!OverlayUiHasThread(),"stopped client rejects new UI owner");
+   OverlayUiTryStart(100);
+   require(!attempts&&!OverlayUiHasThread(),"stopped client rejects new UI owner");
    g_overlayUiRun=true;
    g_overlayUiThread=CreateThread(nullptr,0,OverlayUiThread,nullptr,0,nullptr);
   }else{
-   require(OverlayUiStart(),"production startup creates UI owner");
+   OverlayUiTryStart(100);
+   require(g_overlayUiThread&&attempts==1,"production startup creates UI owner");
   }
   HANDLE thread=g_overlayUiThread;
   require(thread&&WaitForSingleObject(ready,1000)==WAIT_OBJECT_0,"UI ready");
@@ -492,7 +541,8 @@ int main(int argc,char** argv){
    require(!OverlayUiHasThread()&&!OverlayUiCanDraw(),"normal shutdown resets owner readiness");
   }else if(!std::strcmp(mode,"timeout")){
    Sleep(20);XhairShutdown();require(shutdowns==0&&g_overlayUiThread==thread,"timeout keeps live thread resources owned");
-   require(!OverlayUiStart()&&g_overlayUiThread==thread,"start cannot replace an owner after a join timeout");
+   OverlayUiTryStart(101);
+   require(attempts==1&&g_overlayUiThread==thread,"start cannot replace an owner after a join timeout");
    SetEvent(gate);require(WaitForSingleObject(thread,1000)==WAIT_OBJECT_0,"blocked owner finishes after release");
    OverlayUiShutdown();
    require(!OverlayUiHasThread()&&!g_overlayUiThread,"later join reaps the original owner");
@@ -510,6 +560,7 @@ int main(int argc,char** argv){
                     includes=[CORE, ROOT / "tools"], libs=["user32.lib"])
         for case in sys.argv[1:] or ['no-stop','late-stop','joint-stop','release-fault',
                                    'queue-delay','queue-stop','queue-fault','start-busy',
+                                   'retiring-retry','retiring-stop','retry-wrap','retry-zero','retry-idle',
                                    'owner','event','late','timeout','bake','sync','input-late','input-event','input-race','input-cycle','reload-only','physical-disable']:
             subprocess.run([str(folder/'fixture.exe'),case],check=True,timeout=8)
         if overlay.is_file() and not sys.argv[1:]:

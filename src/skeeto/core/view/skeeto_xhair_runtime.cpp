@@ -47,12 +47,6 @@ static DWORD g_xhairHideUntil = 0;
 static bool g_reloadOverlaySuppressXhair = false;
 
 static std::atomic_bool g_hudLayerWantShown{ false };
-static DWORD g_hudLayerRetryAt = 0; // Paint thread only; failed thread start backoff
-
-static void HudLayerTryStartUiThread(DWORD now) {
-	if (g_hudLayerRetryAt && static_cast<LONG>(now - g_hudLayerRetryAt) < 0) return;
-	g_hudLayerRetryAt = OverlayUiStart() ? 0 : now + 5000u;
-}
 
 bool HudOverlayGetAmmoArcConfig(int* offX, int* offY, int* scalePct, int* side, bool* preview) {
 	const bool showPreview = HudMenuPage(kMenuPageOverlayAmmo);
@@ -121,7 +115,7 @@ void HudOverlayFrameCommit(bool allowVisible) {
 	if (!sync) return;
 	const DWORD now = sync->tick;
 	if (sync->show && !OverlayUiHasThread())
-		HudLayerTryStartUiThread(now);
+		OverlayUiTryStart(now);
 	OverlayUiPostHudSync();
 }
 
@@ -279,7 +273,7 @@ void HudLayerTick() {
 		}
 	} else if (!want) s_haveWr = false;
 	if (want && !OverlayUiHasThread())
-		HudLayerTryStartUiThread(GetTickCount());
+		OverlayUiTryStart(GetTickCount());
 	// A newly enabled overlay publishes its first complete frame at the end of
 	// this Paint. Do not wake the UI thread early with the previous empty frame.
 	if (((changed && (!want || previouslyRouted)) || moved) && OverlayUiHasThread())
@@ -760,7 +754,7 @@ static void XhairUpdate(XhairFrame frame) {
 		// Do not mark anything posted before a queue exists. A quick off/on
 		// can otherwise hide the first update after the owner starts.
 		s_postedOpt = false;
-		HudLayerTryStartUiThread(now);
+		OverlayUiTryStart(now);
 	} else if (queueReady) {
 		static bool s_postedWant = false;
 		static bool s_postedPark = false;

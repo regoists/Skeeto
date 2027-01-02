@@ -331,13 +331,11 @@ int main() {
 def verify_frame_publication():
     menu_h = locate("skeeto_overlay_hud_menu.h").read_text(encoding="utf-8-sig")
     menu_cpp = locate("skeeto_overlay_hud_menu.cpp").read_text(encoding="utf-8-sig")
-    xhair = locate("skeeto_xhair_runtime.cpp").read_text(encoding="utf-8-sig")
     pages = menu_h[menu_h.index("enum class OverlayHudEditAction"):menu_h.index("bool OverlayHudHubMenuKey")]
     impl = menu_cpp.index("static const OverlayHudRootMenuItem kOverlayHudRootMenuItems[]")
     pages += "\n" + menu_cpp[impl:menu_cpp.index("bool OverlayHudHubMenuAdjust", impl)]
     page_h = locate("skeeto_menu_page.h").read_text(encoding="utf-8-sig")
     row_lookup = block(page_h, r"^template <typename Item, size_t N>\r?\nconstexpr const Item\* MenuRowAt\(") + "\n"
-    retry = block(xhair, r"^static void HudLayerTryStartUiThread\(DWORD now\) ")
     source = r'''
 #include <Windows.h>
 #include <cassert>
@@ -347,12 +345,6 @@ static DWORD frameTick = 100;
 #undef GetTickCount
 
 OverlayHudSettings g_overlayHudSettings;
-
-static DWORD g_hudLayerRetryAt;
-static int startAttempts;
-static bool startSucceeds;
-static bool OverlayUiStart() { ++startAttempts; return startSucceeds; }
-''' + retry + r'''
 
 #include "shared/ui_ids/hud.generated.h"
 constexpr int kMenuItemsPerPage = 9;
@@ -423,15 +415,6 @@ int main() {
     g_overlayHudSettings.reload.enabled = true;
     assert(g_overlayHudSettings.AnyEnabled());
 
-    HudLayerTryStartUiThread(0xffffff00u);
-    assert(startAttempts == 1 && g_hudLayerRetryAt == 4744u);
-    HudLayerTryStartUiThread(0xfffffff0u);
-    HudLayerTryStartUiThread(4743u);
-    assert(startAttempts == 1);
-    startSucceeds = true;
-    HudLayerTryStartUiThread(4744u);
-    assert(startAttempts == 2 && g_hudLayerRetryAt == 0);
-
     const auto* ammoPage = OverlayHudRootMenuItemAt(0, 1);
     const auto* reloadPage = OverlayHudRootMenuItemAt(0, 2);
     const auto* firePage = OverlayHudRootMenuItemAt(0, 3);
@@ -453,7 +436,7 @@ int main() {
 '''
     with tempfile.TemporaryDirectory(prefix="skeeto-overlay-frame-") as directory:
         compile_run(source, Path(directory))
-    print("PASS: frame routing, visibility, notification pacing, startup retry and menu bindings")
+    print("PASS: frame routing, visibility, notification pacing and menu bindings")
 
 
 if __name__ == "__main__":
