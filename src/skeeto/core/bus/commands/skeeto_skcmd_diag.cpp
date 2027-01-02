@@ -1,5 +1,6 @@
 #include "clientux/system/skeeto_hold_to_fire.h"
-#include "bus/commands/skeeto_skcmd_diag_bus_externs.h"
+#include "clientux/combat/skeeto_hit_feedback.h"
+#include "view/skeeto_xhair_texture.h"
 #include "bus/helpers/skeeto_engine_commands.h"
 #include "bus/skeeto_ui_worker.h"
 #include "clientux/system/skeeto_render_probe.h"

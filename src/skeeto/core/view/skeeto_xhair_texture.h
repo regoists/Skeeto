@@ -6,8 +6,6 @@
 // Texture crosshair: material list, binding, retry and Surface draw.
 // Owned by skeeto_xhair_texture.cpp. Paint thread only.
 
-extern char g_texXhairList[kTexXhairMax][80];
-extern int g_texXhairCount;
 extern unsigned int g_texXhairInvalidations;
 
 enum class TexXhairGroup { Presets, Bo6, Bo7, Custom };
@@ -21,9 +19,7 @@ struct TexXhairSelection {
 void TexXhairRefreshList();
 TexXhairSelection TexXhairCurrentSelection();
 bool TexXhairCycle(bool byGroup, int step);
-int TexXhairIndexOf(const char* mat);
 const char* TexXhairPickCurrent();
-void TexXhairForgetBinding();
 void TexXhairClearRetry();
 void TexXhairRebind();
 void SurfDrawTexXhair();

@@ -2,7 +2,7 @@
 #include "navigation/skeeto_navigation/supply_radar/radar_abi.h"
 // Installed L4D2 VGUI_Surface031 differs from Source SDK 2013's six-argument
 // DrawSetTextureRGBA. Slot 28 is RVA 0x9A60, ending C2 10 00 at RVA 0x9A86:
-// exactly four stack arguments. The host upload (SkeetoNavUploadRgba) relies on
+// exactly four stack arguments. The host upload (SurfTryUploadRgba) relies on
 // this four-argument contract; the six-argument SDK call would corrupt the stack.
 inline bool TextureUploadABI(void* surface){
     auto base=(unsigned char*)GetModuleHandleW(L"vguimatsurface.dll");

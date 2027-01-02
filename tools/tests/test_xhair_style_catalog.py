@@ -220,7 +220,7 @@ static void CheckTextureCatalog() {
     auto& cfg=g_xhairSettings;
     LoadText("");
     TexXhairRefreshList();
-    assert(g_texXhairCount==0 && !TexXhairPickCurrent());
+    assert(TexXhairCurrentSelection().count==0 && !TexXhairPickCurrent());
     assert(!TexXhairCycle(true,1) && !TexXhairCycle(false,-1));
     assert(!cfg.textureMaterial[0] && TexXhairCurrentSelection().index==-1);
 
@@ -254,7 +254,6 @@ static void CheckTextureCatalog() {
     mounted.insert(mounted.end(),{"PRO.VMT","BO6_S35SSWORD.vmt","pro_local.vmt","bo70_x.vmt","ignore.vtf"});
     workshop=true;
     TexXhairRefreshList();
-    assert(g_texXhairCount==51+17+33+4);
     Selection(Group::Presets,-1,51);
     assert(!TexXhairCurrentSelection().name && !cfg.textureMaterial[0]);
     assert(TexXhairPickCurrent() && cfg.textureSize==80 && !cfg.textureFullscreen);
@@ -293,6 +292,7 @@ static void CheckTextureCatalog() {
         assert((stem[2]=='6' ? bo6 : bo7).count(std::string("skeeto/xhair/")+stem));
     assert(TexXhairCycle(true,1));
     const auto custom=walk(Group::Custom,4);
+    assert(base.size()+bo6.size()+bo7.size()+custom.size()==51+17+33+4);
     for (auto key:{"vgui/crosshair","vgui/hud/crosshair","skeeto/xhair/pro_local","skeeto/xhair/bo70_x"})
         assert(custom.count(key));
     assert(TexXhairCycle(true,1));
@@ -369,7 +369,7 @@ static void CheckTextureCatalog() {
     mounted.clear();
     for (int i=0;i<270;++i) mounted.emplace_back("workshop_"+std::to_string(i)+".vmt");
     TexXhairRefreshList();
-    assert(g_texXhairCount==256 && TexXhairPickCurrent());
+    assert(TexXhairCurrentSelection().count==256 && TexXhairPickCurrent());
     for (int i=0;i<256;++i) {
         Selection(Group::Custom,i,256);
         cfg.textureSize=20+i;

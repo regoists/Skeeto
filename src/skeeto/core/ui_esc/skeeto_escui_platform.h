@@ -7,6 +7,4 @@
 #include <cstdint>
 #include "ui_main/skeeto_mainui_background.h"
 
-DWORD RoundElapsedMs();
-
 void EscUiScheduleSettingsSave();

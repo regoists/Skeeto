@@ -9,6 +9,7 @@
 #include "bus/helpers/skeeto_network_channel.h"
 #include "clientux/listen/skeeto_listen_local.h"
 #include "bus/skeeto_paint_boundary.h"
+#include "hud/satellite/skeeto_elim_hud.h"
 #include "hud/world/skeeto_map_hud.h"
 // Included after the ESC text helpers. Paint owns these snapshots/actions;
 // the preset worker receives fixed value copies, never Source pointers.

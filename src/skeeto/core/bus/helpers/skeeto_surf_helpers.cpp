@@ -523,7 +523,7 @@ void __declspec(noinline) SurfSetTextureRGBA(int id, const unsigned char* rgba, 
 	}
 }
 
-bool SkeetoNavUploadRgba(int id,const unsigned char* data,int width,int height) {
+bool SurfTryUploadRgba(int id, const unsigned char* data, int width, int height) {
 	if (!MenuEnsureSurf() || !data || id <= 0 || width <= 0 || height <= 0) return false;
 	void* fn = VGet(g_surf, kVmtSurfDrawSetTextureRGBA);
 	if (!fn || !IsExec(fn)) return false;

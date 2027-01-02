@@ -24,7 +24,6 @@
 #include <cwchar>
 #include <atomic>
 #include <algorithm>
-extern bool SkeetoNavUploadRgba(int id,const unsigned char* data,int width,int height);
 extern std::atomic<unsigned> g_campaignMapEpoch;
 struct Blob {unsigned char* data=nullptr;unsigned size=0;void Clear(){if(data)HeapFree(GetProcessHeap(),0,data);data=nullptr;size=0;}bool Allocate(unsigned n){Clear();if(!n||n>nav::MaxBytes)return false;data=(unsigned char*)HeapAlloc(GetProcessHeap(),0,n);size=data?n:0;return data!=nullptr;}};
 static_assert(controls::PersistCount==skeeto_nav::kSettingCount && controls::HeightIndex==skeeto_nav::kHeightWindowSetting && controls::EnemiesIndex==skeeto_nav::kEnemiesSetting);
@@ -498,7 +497,7 @@ static int MapTexture(int tier,int size){
         performance::Measure uploadTiming(uploadCost);
         const auto* pixels=detailedFrame?detailedRaster.rgba:raster.rgba;
         mapDisplay.Resolve(pixels,detailedFrame?minimap::DetailedPixels:minimap::Pixels,size,lastScene.view);
-        if(SkeetoNavUploadRgba(texture,reinterpret_cast<const unsigned char*>(mapDisplay.rgba),pitch,pitch)){
+        if(SurfTryUploadRgba(texture,reinterpret_cast<const unsigned char*>(mapDisplay.rgba),pitch,pitch)){
             textureDirty=false;++textureUploads;
         }else{
             // A previously published ID may be stale. Only a newly allocated

@@ -68,6 +68,8 @@ struct SurfRgbaTextureFactory {
 // The caller has already acquired a live Surface on the Paint thread.
 SurfRgbaTextureFactory SurfFindRgbaTextureFactory();
 void __declspec(noinline) SurfSetTextureRGBA(int id, const unsigned char* rgba, int wide, int tall, int hwFilter);
+// Paint-only filtered upload for an existing texture. A stale ID can fail in the renderer.
+bool SurfTryUploadRgba(int id, const unsigned char* data, int width, int height);
 int SurfGlyphAdvance(unsigned long font, wchar_t ch);
 void SurfColorSwatch(int x, int y, int w, int h, COLORREF fill);
 void SurfHudMatHealthTick();
