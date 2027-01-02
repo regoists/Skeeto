@@ -7,7 +7,7 @@ struct MenuChrome;
 // measurement passes, drawing, and a classic retry after a failed frame.
 struct MenuPagePaint {
 	MenuChrome& chrome;
-	const bool& themed;
+	bool themed; // Active layout, independent of the palette retained after a failed frame.
 	COLORREF background, cText, cHint, cMuted, cTitle, cAccent, cSection, cHudOff, cAdjust;
 
 	void Line(int y, MenuRowStyle row, const wchar_t* text, COLORREF inlineSwatch = CLR_INVALID) const;

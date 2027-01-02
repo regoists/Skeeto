@@ -3,7 +3,8 @@ import _fixture_paths  # noqa: F401
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from test_support.harness import CORE, CPP17, block, check_fixture, compile_cpp, write_cpp
+from generate_skeeto_version import generate
+from test_support.harness import CORE, CPP17, ROOT, block, check_fixture, compile_cpp, write_cpp
 
 PRELUDE = r'''
 #include "menu/shell/skeeto_menu_layout.cpp"
@@ -153,15 +154,19 @@ def main():
         pages = (CORE / "menu/shell/skeeto_menu_shell_pages.cpp").read_text(encoding="utf-8-sig")
         write_cpp(Path(temp) / "style_actions.inc",
                   "\n".join(block(pages, rf"^bool {name}\(") for name in ("MenuShellStyleKey", "MenuShellStyleAdjust")))
+        generate(ROOT / "VERSION.txt", Path(temp) / "skeeto_version.generated.h")
         style = Path(temp) / "style.exe"
         compile_cpp([Path(__file__).with_name("test_menu_style.cpp"),
                      CORE / "menu/shell/skeeto_menu_layout.cpp",
+                     CORE / "menu/shell/skeeto_menu_paint_engine.cpp",
+                     CORE / "menu/shell/skeeto_menu_chrome.cpp",
+                     CORE / "shared/skeeto_ui_text.cpp",
                      CORE / "settings/skeeto_menu_shell_settings.cpp",
                      CORE / "settings/skeeto_settings_fields.cpp",
                      CORE / "settings/skeeto_settings_registry.cpp"],
                     style, flags=(*CPP17, "/O2", "/MT"), includes=[CORE, temp], libs=["user32.lib"])
         check_fixture(style)
-    print("PASS shared font tracking, wrap layout, style load and editing, panel placement")
+    print("PASS shared font tracking, wrap layout, style load and editing, panel placement and paint fallback")
 
 
 if __name__ == "__main__":
