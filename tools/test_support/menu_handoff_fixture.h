@@ -57,7 +57,11 @@ static void EngClientCmd(const char* cmd) {
 
 static bool g_mainUiQuitting, g_mainUiOwned, g_mainUiDraw, g_hvPanelFaulted, g_mainUiInputSeed;
 static int g_mainUiHome, g_mainUiPressed, restores, parkLogs;
-static struct { int capture; } g_mainUiShortcuts;
+static int captureStops, reseeds;
+static void MainUiCancelKeyCapture(bool reseed) {
+    ++captureStops;
+    if (reseed) ++reseeds;
+}
 static std::atomic_bool g_mainUiUnderlay;
 static void MainUiFriendsStop() {}
 static void MainUiAddonsStop() {}

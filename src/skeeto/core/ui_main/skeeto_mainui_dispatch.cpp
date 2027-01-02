@@ -112,16 +112,8 @@ static bool MainUiFriendHitAllowed(int);
 static void MainUiFriendsNext(int);
 bool g_mainUiMouseMode = true;
 static int g_mainUiMouseX = -1, g_mainUiMouseY = -1;
-bool g_mainUiF8 = false;
-bool g_mainUiF9 = false;
-bool g_mainUiEditorKeyDown=false;
 int g_mainUiSettingsPage=0;
 int g_mainUiCareerPage=0;
-static void MainUiShortcutsPump(){
- if(!g_ready.load(std::memory_order_relaxed))return;
- if(MainUiRefreshBindings()){g_mainUiShortcuts.seedHotkeys=true;g_mainUiInputSeed=true;++g_mainUiTextRevision;}
-}
-void MainUiShortcutsPumpBridge() { MainUiShortcutsPump(); }
 void MainUiSound(bool select){static DWORD last=0;DWORD now=GetTickCount();if(!select && last && (DWORD)(now-last)<80u)return;last=now;EngClientCmd(select?"play UI/menu_accept.wav":"play UI/menu_focus.wav");}
 
 MainUiButton g_mainUiButtons[kMainUiHitMax]{};
@@ -409,7 +401,7 @@ static void MainUiDragSlider(int action,int x,bool final=false) {
 	}
 }
 void MainUiSelectPanel(int panel) {
-	g_mainUiPanel=panel;g_mainUiShortcuts.capture=-1;g_mainUiFlyout=-1;
+	g_mainUiPanel=panel;MainUiCancelKeyCapture();g_mainUiFlyout=-1;
 	g_mainUiPressed=-1; g_mainUiFocus=panel ? 13 : 100;
 	if (panel==3) {
 		// Same bounded Steam-stat refresh as the existing explicit menu action.
@@ -525,8 +517,13 @@ void MainUiDispatch(int action) {
 	case 21: g_mainUiPressed=-1; g_mainUiVolumePage=(g_mainUiVolumePage+1)%3; break;
     case 588: MainUiToggleFixedShortcuts(); break;
     case 586: MainUiToggleBackdropFollow(); break;
-	case 540:case 541:case 542:g_mainUiSettingsPage=action-540;g_mainUiShortcuts.capture=-1;break;
-    case 533:case 534:case 535:if(!g_mainUiShortcuts.fixed)MainUiStartKeyCapture(action-533, g_mainUiInputSeed, g_mainUiPressed);break;
+	case 540:case 541:case 542:g_mainUiSettingsPage=action-540;MainUiCancelKeyCapture();break;
+	case 533: case 534: case 535:
+		if (MainUiStartKeyCapture(action - 533)) {
+			g_mainUiInputSeed = false;
+			g_mainUiPressed = -1;
+		}
+		break;
     case 583: MainUiLayoutToggleDecor(); MainUiSettingsChanged(); break;
     case 537:g_mainUiCareerPage=(g_mainUiCareerPage+4)%5;++g_mainUiTextRevision;break;
     case 538:g_mainUiCareerPage=(g_mainUiCareerPage+1)%5;++g_mainUiTextRevision;break;
@@ -595,7 +592,12 @@ bool MainUiMouse(int* mx, int* my) {
 	return *mx >= 0 && *my >= 0 && *mx < g_mainUiSw && *my < g_mainUiSh;
 }
 void MainUiPollInputBridge() {
-	if(MainUiCaptureInput(g_mainUiInputSeed, g_mainUiTextRevision))return;
+	const auto capture = MainUiCaptureInput(g_mainUiInputSeed);
+	if (capture != MainUiCaptureResult::Inactive) {
+		g_mainUiInputSeed = capture != MainUiCaptureResult::Listening;
+		if (capture == MainUiCaptureResult::Changed) ++g_mainUiTextRevision;
+		return;
+	}
 	auto keys=g_mainUiKeys;
 	keys.PollAsync(VK_ESCAPE);
 	if (g_mainUiInputSeed) {

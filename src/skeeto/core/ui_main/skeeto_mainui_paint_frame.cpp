@@ -184,10 +184,11 @@ void MainUiRestore() {
 	}
 	g_mainUiOwned = false;
 	g_mainUiDraw = false;
-	g_mainUiShortcuts.capture = -1;
+	const bool inMenu = g_mainUiMenuContext.load(std::memory_order_relaxed);
+	MainUiCancelKeyCapture(!inMenu);
 	g_mainUiUnderlay.store(false, std::memory_order_release);
 	g_mainUiInputReady.store(false, std::memory_order_release);
-	if (g_menuVisible && g_mainUiMenuContext.load(std::memory_order_relaxed)) {
+	if (g_menuVisible && inMenu) {
 		if (!g_menuParked && DebugLogWanted()) RuntimeEvent("MainUI","menu parked reason=home-restore");
 		MenuParkInput();
 	}
@@ -490,9 +491,7 @@ void MainUiBeforePaint(int mode, bool startup) {
 		g_mainUiHome = 0; g_mainUiIdentity = 0; g_mainUiParent = 0;
 		g_mainUiSearchAt = 0; g_mainUiPopupAt = 0;
 		g_mainUiPanel=0; g_mainUiFlyout=-1; g_mainUiPressed=-1; g_mainUiNotice=0;
-		g_mainUiShortcuts.seedHotkeys = true;
 		if (wasContext) { g_mainUiNative = false; g_mainUiFault = false; MenuForceClose(); }
-		g_mainUiShortcuts.capture=-1;
 		MainUiGate(!g_optMainMenuUi ? "disabled" : !SkeetoFeaturesOn() ? "policy" : !g_engine ? "engine" : g_mainUiLoading ? "loading" : "connected-or-in-game");
 		return;
 	}
@@ -514,13 +513,17 @@ void MainUiBeforePaint(int mode, bool startup) {
 	}
 	const HWND game = ResolveGameWindow();
 	const bool foreground = game && GetForegroundWindow() == game;
-	if (!foreground) { g_mainUiShortcuts.seedHotkeys=true;g_mainUiInputSeed=true;g_mainUiPressed=-1;MainUiEditorSuspendInput(); }
+	if (!foreground) { g_mainUiInputSeed=true;g_mainUiPressed=-1;MainUiEditorSuspendInput(); }
 	const bool typing = skedit::Active();
-	if (foreground && !typing) MainUiShortcutsPumpBridge();
-	const bool shortcuts = foreground && g_mainUiShortcuts.capture<0 && !MainUiEditorTextActive() && !skmacro::EditorWanted();
-	const bool f8 = shortcuts && g_mainUiShortcuts.nativeKey && (GetAsyncKeyState(g_mainUiShortcuts.nativeKey) & 0x8000) != 0;
-	const bool f9 = shortcuts && g_mainUiShortcuts.homeKey && (GetAsyncKeyState(g_mainUiShortcuts.homeKey) & 0x8000) != 0;
-	const bool editKey=shortcuts&&g_mainUiShortcuts.editorKey&&(GetAsyncKeyState(g_mainUiShortcuts.editorKey)&0x8000)!=0;
+	if (foreground && !typing && MainUiRefreshBindings()) {
+		g_mainUiInputSeed = true;
+		++g_mainUiTextRevision;
+	}
+	const bool listen = foreground && g_mainUiShortcuts.capture < 0 && !MainUiEditorTextActive() && !skmacro::EditorWanted();
+	const auto keyHeld = [listen](int key) { return listen && key && (GetAsyncKeyState(key) & 0x8000) != 0; };
+	const MainUiShortcutKeys down{
+		keyHeld(g_mainUiShortcuts.nativeKey), keyHeld(g_mainUiShortcuts.homeKey), keyHeld(g_mainUiShortcuts.editorKey)
+	};
 	const bool console = BackgroundConsoleOpen();
 	if (foreground && !console && homeTransition.load(std::memory_order_acquire) == HomeTransition::ShowingBackground) {
 		const bool esc = (GetAsyncKeyState(VK_ESCAPE) & 0x8000) != 0;
@@ -531,12 +534,13 @@ void MainUiBeforePaint(int mode, bool startup) {
 		g_mainUiBackgroundEsc = esc;
 	}
 
-	if (!g_mainUiShortcuts.seedHotkeys && !typing) {
-		if (f8 && !g_mainUiF8 && !console) MainUiShortcutRequest(0);
-		if (f9 && !g_mainUiF9 && !console) MainUiShortcutRequest(1);
-        if(editKey&&!g_mainUiEditorKeyDown&&!console)MainUiShortcutRequest(2);
+	// Sample held keys even when a console blocks dispatch so closing it does not replay a press.
+	const auto pressed = MainUiShortcutPresses(down, !foreground || typing);
+	if (!console) {
+		if (pressed.native) MainUiShortcutRequest(0);
+		if (pressed.home) MainUiShortcutRequest(1);
+		if (pressed.editor) MainUiShortcutRequest(2);
 	}
-	g_mainUiShortcuts.seedHotkeys = !foreground || typing; g_mainUiF8 = f8; g_mainUiF9 = f9;g_mainUiEditorKeyDown=editKey;
 	// Suspend before the standard Steam overlay chord can produce click-through
 	// user actions. Remain suspended until explicitly resumed by a configured key or command.
 	const bool overlayChord = foreground && !typing && !MainUiEditorActive() && !MainUiEditorTextActive() && (GetAsyncKeyState(VK_SHIFT) & 0x8000) && (GetAsyncKeyState(VK_TAB) & 0x8000);

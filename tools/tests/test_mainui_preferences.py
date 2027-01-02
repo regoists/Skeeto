@@ -36,7 +36,6 @@ def main():
     services = locate("skeeto_mainui_services.cpp").read_text(encoding="utf-8-sig")
     shortcuts = locate("skeeto_mainui_shortcuts.cpp").read_text(encoding="utf-8")
     dispatch = locate("skeeto_mainui_dispatch.cpp").read_text(encoding="utf-8-sig")
-    declarations = shortcuts[shortcuts.index("static const char* kMainUiShortcutCommands"):shortcuts.index("bool MainUiRefreshBindings")]
     actions = editor[editor.index("struct MainUiActionDef"):editor.index("const wchar_t* MainUiActionTitle")]
     source = r'''
 #define NOMINMAX
@@ -53,7 +52,7 @@ def main():
 #include <vector>
 static DWORD clockNow=1000;
 #define GetTickCount() clockNow
-static bool keyDown[256]{}, g_mainUiCaptureKeys[256]{};
+static bool keyDown[256]{};
 #define GetAsyncKeyState(key) (keyDown[key] ? 0x8000 : 0)
 static bool connected=false,inGame=false,loading=false;
 static void* g_engine=(void*)1;
@@ -62,13 +61,11 @@ static std::atomic_bool g_ready{true};
 #include "ui_main/skeeto_mainui_config.h"
 #include "ui_main/skeeto_mainui_shortcuts.h"
 #include "platform/skeeto_source_keys.h"
-MainUiShortcutState g_mainUiShortcuts;
 static bool g_mainUiInputSeed=false,g_mainUiEditing=false;
 static int g_mainUiEditTextField=0;
 static int g_mainUiFlyout=-1,g_mainUiPanel=0,g_mainUiPressed=-1,g_mainUiFocus=0,g_mainUiNotice=0;
 static bool MainUiEditorActive(){return g_mainUiEditing;}
 static bool MainUiEditorTextActive(){return g_mainUiEditTextField != 0;}
-static DWORD g_mainUiBindingsAt=0;
 static unsigned g_mainUiTextRevision=0;
 static void RuntimeEvent(const char*,const char*) {}
 static std::map<std::string,std::string> bindings;
@@ -77,7 +74,8 @@ static bool SkeetoFeaturesOn(){return true;}
 static bool EngConnected(){return connected;}
 static bool EngInGame(){return inGame;}
 static bool EngDrawingLoading(){return loading;}
-static const char* EngLookupBinding(const char* command){for(auto& p:bindings)if(p.second==command)return p.first.c_str();return nullptr;}
+static int bindingReads;
+static const char* EngLookupBinding(const char* command){++bindingReads;for(auto& p:bindings)if(p.second==command)return p.first.c_str();return nullptr;}
 static void EngClientCmdUnrestricted(const char* command){commands.emplace_back(command);char key[32]{},value[96]{};
  if(sscanf(command,"bind %31s %95s",key,value)==2)bindings[key]=value;
  else if(sscanf(command,"unbind \"%31[^\"]\"",key)==1)bindings.erase(key);
@@ -106,14 +104,7 @@ static bool Post(const Job& j,const char* = nullptr,size_t = 0) {
     source += '#include "shared/ui_ids/common.generated.h"\n#include "shared/ui_ids/main.generated.h"\n'
     source += f'#include "{locate("skeeto_mainui_services.h").as_posix()}"\n'
     source += f'#include "{locate("skeeto_mainui_layout.h").as_posix()}"\n'
-    source += declarations
-    source += function(shortcuts, "void MainUiToggleFixedShortcuts(")
-    source += function(shortcuts, "bool MainUiRefreshBindings(")
-    source += function(shortcuts, "static bool MainUiBindShortcut(")
-    source += function(shortcuts, "static void MainUiSeedCapturedKeys(")
-    source += function(shortcuts, "void MainUiStartKeyCapture(")
-    source += function(shortcuts, "bool MainUiCaptureInput(")
-    source += function(dispatch, "static void MainUiShortcutsPump(")
+    source += shortcuts[shortcuts.index("static MainUiShortcutState") :]
     source += function(home_paint, "COLORREF MainUiBackdropColor(COLORREF accent){")
     source += actions
     source += r"""
@@ -426,34 +417,50 @@ int main(int argc,char**){
  assert(!SourceBindingKeyName(0)&&!SourceBindingKeyName(VK_NUMLOCK)&&!SourceBindingKeyName(VK_MBUTTON));
 
  // Fixed defaults must never issue bind commands or alter occupied engine keys.
- bindings["F3"]="my_existing_action";auto original=bindings;MainUiShortcutsPump();
+ bindings["F3"]="my_existing_action";auto original=bindings;MainUiRefreshBindings();
  assert(g_mainUiShortcuts.nativeKey==VK_F3&&g_mainUiShortcuts.homeKey==VK_F4&&g_mainUiShortcuts.editorKey==VK_F5);
  assert(commands.empty()&&bindings==original);
- bindings["F6"]="skeeto_mainmenu_home";clockNow+=250;MainUiShortcutsPump();assert(g_mainUiShortcuts.homeKey==VK_F4);
- g_mainUiShortcuts.seedHotkeys=false;
+ bindings["F6"]="skeeto_mainmenu_home";clockNow+=250;MainUiRefreshBindings();assert(g_mainUiShortcuts.homeKey==VK_F4);
+ assert(!MainUiStartKeyCapture(0) && MainUiCaptureInput(false) == MainUiCaptureResult::Inactive);
+ assert(!bindingReads);
+ MainUiShortcutPresses({}, false);
  MainUiToggleFixedShortcuts();
- assert(!g_mainUiShortcuts.fixed && g_mainUiShortcuts.seedHotkeys && commands.empty());
- MainUiShortcutsPump();assert(g_mainUiShortcuts.homeKey==VK_F6);
- assert(MainUiBindShortcut(1,0));clockNow+=250;MainUiShortcutsPump();assert(!g_mainUiShortcuts.homeKey&&bindings.count("F6")==0);
- assert(MainUiBindShortcut(1,VK_F7));clockNow+=250;MainUiShortcutsPump();assert(g_mainUiShortcuts.homeKey==VK_F7);
+ assert(!g_mainUiShortcuts.fixed && !MainUiShortcutPresses({true,false,false}, false).native && commands.empty());
+ g_ready = false;
+ assert(!MainUiRefreshBindings() && !bindingReads);
+ g_ready = true;
+ assert(MainUiRefreshBindings() && bindingReads == 3 && g_mainUiShortcuts.homeKey == VK_F6);
+ assert(!MainUiShortcutPresses({false,true,false}, false).home);
+ clockNow += 199;
+ assert(!MainUiRefreshBindings() && bindingReads == 3);
+ ++clockNow;
+ assert(!MainUiRefreshBindings() && bindingReads == 6);
+ assert(MainUiBindShortcut(1,0));clockNow+=250;MainUiRefreshBindings();assert(!g_mainUiShortcuts.homeKey&&bindings.count("F6")==0);
+ assert(MainUiBindShortcut(1,VK_F7));clockNow+=250;MainUiRefreshBindings();assert(g_mainUiShortcuts.homeKey==VK_F7);
  // Capture ignores held keys and modifiers; Escape cancels without changing binds.
  keyDown[VK_F7]=true;
- MainUiStartKeyCapture(1,g_mainUiInputSeed,g_mainUiPressed);
+ assert(MainUiStartKeyCapture(1));
  auto preCapture=bindings;
- assert(MainUiCaptureInput(g_mainUiInputSeed,g_mainUiTextRevision));
+ assert(MainUiCaptureInput(false) == MainUiCaptureResult::Listening);
  assert(g_mainUiShortcuts.capture==1&&bindings==preCapture);
  keyDown[VK_LSHIFT]=true;
- assert(MainUiCaptureInput(g_mainUiInputSeed,g_mainUiTextRevision));
+ assert(MainUiCaptureInput(false) == MainUiCaptureResult::Listening);
  assert(g_mainUiShortcuts.capture==1);
  keyDown[VK_ESCAPE]=true;
- assert(MainUiCaptureInput(g_mainUiInputSeed,g_mainUiTextRevision));
+ assert(MainUiCaptureInput(false) == MainUiCaptureResult::Cancelled);
  assert(g_mainUiShortcuts.capture==-1&&bindings==preCapture);
  keyDown[VK_ESCAPE]=keyDown[VK_LSHIFT]=keyDown[VK_F7]=false;
- MainUiStartKeyCapture(1,g_mainUiInputSeed,g_mainUiPressed);
+ assert(MainUiStartKeyCapture(1));
  keyDown[VK_F6]=true;
- assert(MainUiCaptureInput(g_mainUiInputSeed,g_mainUiTextRevision));
+ assert(MainUiCaptureInput(false) == MainUiCaptureResult::Changed);
  assert(g_mainUiShortcuts.capture==-1&&bindings["F6"]=="skeeto_mainmenu_home"&&bindings.count("F7")==0);
- clockNow+=250;MainUiShortcutsPump();assert(g_mainUiShortcuts.homeKey==VK_F6);
+ clockNow+=250;MainUiRefreshBindings();assert(g_mainUiShortcuts.homeKey==VK_F6);
+ assert(MainUiStartKeyCapture(1));
+ keyDown[VK_F7]=true;
+ assert(MainUiCaptureInput(true) == MainUiCaptureResult::Listening);
+ assert(MainUiCaptureInput(false) == MainUiCaptureResult::Listening);
+ MainUiCancelKeyCapture();
+ assert(MainUiCaptureInput(false) == MainUiCaptureResult::Inactive && bindings["F6"]=="skeeto_mainmenu_home");
 
  assert(MainUiLayoutParamValid(900,"[2001:db8::1]:27015@27016"));assert(MainUiLayoutParamValid(900,"::1"));
  assert(!MainUiLayoutParamValid(900,"[::1]:0"));assert(!MainUiLayoutParamValid(900,"[::1]:27015;quit"));assert(!MainUiLayoutParamValid(900,"[::1"));
@@ -525,9 +532,9 @@ int main(int argc,char**){
  int count=g_mainUiAppliedLayout.count;assert(!MainUiConfigApply(invalid.data()));assert(g_mainUiAppliedLayout.count==count&&g_mainUiBackdropRgb==(int)RGB(30,60,90));
  assert(MainUiConfigCapture(afterFailure)&&!strcmp(beforeFailure,afterFailure));
  // Importing someone's scheme must never import their keyboard bindings.
- int key=g_mainUiShortcuts.homeKey;auto before=bindings;g_mainUiShortcuts.fixed=false;assert(MainUiConfigApply(body));assert(g_mainUiShortcuts.homeKey==key&&bindings==before&&!g_mainUiShortcuts.fixed);
+ int key=g_mainUiShortcuts.homeKey;auto before=bindings;MainUiApplyShortcutProfile(true, false);assert(MainUiConfigApply(body));assert(g_mainUiShortcuts.homeKey==key&&bindings==before&&!g_mainUiShortcuts.fixed);
  // Local opt-out persists across startup; an older development file missing the key uses fixed defaults.
- g_mainUiShortcuts.fixed=false;assert(MainUiConfigCapture(body));g_mainUiShortcuts.fixed=true;assert(MainUiConfigApply(body,true));assert(!g_mainUiShortcuts.fixed);
+ MainUiApplyShortcutProfile(true, false);assert(MainUiConfigCapture(body));MainUiApplyShortcutProfile(true, true);assert(MainUiConfigApply(body,true));assert(!g_mainUiShortcuts.fixed);
  std::string missing=body;pos=missing.find("fixed_shortcuts=");end=missing.find('\n',pos);missing.erase(pos,end-pos+1);assert(MainUiConfigApply(missing.data(),true));assert(g_mainUiShortcuts.fixed);
  // Use the production draw/registration function: transparent flyouts suppress every root item.
  MainUiApplyEditorAppearance(3, false);
