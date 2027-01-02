@@ -754,10 +754,16 @@ static void XhairUpdate(XhairFrame frame) {
 		g_xhairWantShown.store(true, std::memory_order_relaxed);
 	}
 
-	if (g_xhairSettings.enabled || OverlayUiHasThread()) {
+	static bool s_postedOpt = false;
+	const bool queueReady = OverlayUiHasThread();
+	if (g_xhairSettings.enabled && !queueReady) {
+		// Do not mark anything posted before a queue exists. A quick off/on
+		// can otherwise hide the first update after the owner starts.
+		s_postedOpt = false;
+		HudLayerTryStartUiThread(now);
+	} else if (queueReady) {
 		static bool s_postedWant = false;
 		static bool s_postedPark = false;
-		static bool s_postedOpt = false;
 		static RECT s_postedWr{};
 		static bool s_postedWrOk = false;
 		RECT wr{};
@@ -770,16 +776,13 @@ static void XhairUpdate(XhairFrame frame) {
 			|| wantShown != s_postedWant
 			|| XhairWindowParked() != s_postedPark
 			|| g_xhairSettings.enabled != s_postedOpt
-			|| moved
-			|| (g_xhairSettings.enabled && !OverlayUiHasThread());
+			|| moved;
 		if (need) {
 			s_postedWant = wantShown;
 			s_postedPark = XhairWindowParked();
 			s_postedOpt = g_xhairSettings.enabled;
 			s_postedWr = wr;
 			s_postedWrOk = wrOk;
-			if (g_xhairSettings.enabled)
-				OverlayUiStartAndWait();
 			OverlayUiPostSync();
 		}
 	}

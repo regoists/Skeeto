@@ -10,11 +10,10 @@
 #include <mutex>
 
 static constexpr UINT WM_OVERLAY_SYNC = WM_APP + 21;
-// Start and join own the handle. Message producers only read the published ID.
+// Start and join own the handle. Only the queue owner publishes a usable ID.
 static std::mutex g_overlayUiLifecycle;
 static HANDLE g_overlayUiThread = nullptr;
 static std::atomic<DWORD> g_overlayUiTid{0};
-static HANDLE g_overlayUiReady = nullptr;
 static std::atomic_bool g_overlayUiRun{ false };
 static std::atomic_bool g_hudLayerCanDraw{ false };
 static volatile LONG g_hudLayerSyncPending = 0;
@@ -37,14 +36,15 @@ void OverlayUiDestroyHud() {
 	HudLayerMarkUiInactive();
 }
 
-static DWORD WINAPI OverlayUiThread(void* readyEvent) {
+static DWORD WINAPI OverlayUiThread(void*) {
 	MSG boot{};
 	PeekMessageW(&boot, nullptr, WM_USER, WM_USER, PM_NOREMOVE);
+	// Before this point there is no queue to wake. The initial apply below reads
+	// the latest visibility and HUD snapshot, including changes made during startup.
+	g_overlayUiTid.store(GetCurrentThreadId(), std::memory_order_release);
 	OverlayUiDisableIme();
 	XhairGdiplusInit();
 	g_hudLayerCanDraw.store(XhairGdiplusReady(), std::memory_order_release);
-	if (readyEvent)
-		SetEvent(readyEvent);
 	Log("xhair ui thread start tid=%lu", GetCurrentThreadId());
 	OverlayUiApplyHostState();
 	MSG msg{};
@@ -63,6 +63,7 @@ static DWORD WINAPI OverlayUiThread(void* readyEvent) {
 		}
 		DispatchMessageW(&msg);
 	}
+	g_overlayUiTid.store(0, std::memory_order_release);
 	HudLayerCancelRenderRetry();
 	XhairWindowFinish();
 	OverlayUiDestroyHud();
@@ -70,6 +71,7 @@ static DWORD WINAPI OverlayUiThread(void* readyEvent) {
 	g_hudLayerCanDraw.store(false, std::memory_order_release);
 	XhairGdiplusShutdown();
 	Log("xhair ui thread exit");
+	g_overlayUiRun.store(false, std::memory_order_release);
 	return 0;
 }
 
@@ -86,40 +88,32 @@ void OverlayUiPostHudSync() {
 		InterlockedExchange(&g_hudLayerSyncPending, 0);
 }
 
-static bool OverlayUiStartInternal(HANDLE* readyEvent) {
-	if (!g_run.load(std::memory_order_acquire) || !g_clientUiStopEvent) return false;
-	const std::lock_guard<std::mutex> lock(g_overlayUiLifecycle);
-	if (!g_run.load(std::memory_order_acquire)) return false;
-	if (g_overlayUiThread) {
-		if (readyEvent) *readyEvent = g_overlayUiReady;
-		return g_overlayUiRun.load(std::memory_order_relaxed);
-	}
-	g_overlayUiRun.store(true, std::memory_order_relaxed);
-	if (!g_overlayUiReady)
-		g_overlayUiReady = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-	if (g_overlayUiReady)
-		ResetEvent(g_overlayUiReady);
-	DWORD tid = 0;
-	g_overlayUiThread = CreateThread(nullptr, 0, OverlayUiThread, g_overlayUiReady, 0, &tid);
-	if (!g_overlayUiThread) {
-		g_overlayUiRun.store(false, std::memory_order_relaxed);
-		Log("xhair ERROR: ui thread create failed err=%lu", GetLastError());
-		return false;
-	}
-	g_overlayUiTid.store(tid, std::memory_order_release);
-	if (readyEvent) *readyEvent = g_overlayUiReady;
-	return true;
+static void OverlayUiReleaseJoinedThread() {
+	CloseHandle(g_overlayUiThread);
+	g_overlayUiThread = nullptr;
+	InterlockedExchange(&g_hudLayerSyncPending, 0);
 }
 
 bool OverlayUiStart() {
-	return OverlayUiStartInternal(nullptr);
-}
-
-bool OverlayUiStartAndWait() {
-	HANDLE readyEvent = nullptr;
-	if (!OverlayUiStartInternal(&readyEvent)) return false;
-	if (readyEvent)
-		WaitForSingleObject(readyEvent, 2000);
+	if (!g_run.load(std::memory_order_acquire) || !g_clientUiStopEvent) return false;
+	if (g_overlayUiRun.load(std::memory_order_acquire)) return true;
+	// Paint must not wait for queue/GDI initialization or a worker's shutdown join.
+	const std::unique_lock<std::mutex> lock(g_overlayUiLifecycle, std::try_to_lock);
+	if (!lock || !g_run.load(std::memory_order_acquire)) return false;
+	if (g_overlayUiThread) {
+		if (g_overlayUiRun.load(std::memory_order_acquire)) return true;
+		// An unexpected loop exit uses the same bounded retry as a failed start.
+		if (WaitForSingleObject(g_overlayUiThread, 0) == WAIT_OBJECT_0)
+			OverlayUiReleaseJoinedThread();
+		return false;
+	}
+	g_overlayUiRun.store(true, std::memory_order_release);
+	g_overlayUiThread = CreateThread(nullptr, 0, OverlayUiThread, nullptr, 0, nullptr);
+	if (!g_overlayUiThread) {
+		g_overlayUiRun.store(false, std::memory_order_release);
+		Log("xhair ERROR: ui thread create failed err=%lu", GetLastError());
+		return false;
+	}
 	return true;
 }
 
@@ -155,11 +149,8 @@ void OverlayUiShutdown() {
 			Log("xhair shutdown: UI owner not finished wait=%lu", g_overlayUiShutdownWait.load());
 			return; // The owner still owns its HWND/fonts/GDI+, including on timeout.
 		}
-		CloseHandle(g_overlayUiThread);
-		g_overlayUiThread = nullptr;
+		OverlayUiReleaseJoinedThread();
 	}
-	g_overlayUiTid.store(0, std::memory_order_release);
-	InterlockedExchange(&g_hudLayerSyncPending, 0);
 	XhairWindowResetAfterJoin();
 	XhairGdiplusShutdown(); // Also covers Surface-only crosshairs with no UI thread.
 	// Windows and drawing resources were released by the UI owner thread.
