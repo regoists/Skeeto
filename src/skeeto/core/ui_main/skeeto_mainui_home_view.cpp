@@ -4,6 +4,8 @@
 #include "platform/skeeto_background.h"
 #include "shared/skeeto_fcvar_bits.h"
 #include "ui_main/skeeto_mainui_editor.h"
+#include "ui_main/skeeto_mainui_preferences.h"
+#include "ui_main/skeeto_mainui_hub.h"
 #include "ui_main/skeeto_mainui_editor_host.h"
 #include "ui_main/skeeto_mainui_layout.h"
 #include "ui_main/skeeto_mainui_slot_paint.h"
@@ -121,7 +123,7 @@ void MainUiDrawSlot(const MainUiLayoutSlot& b,int x,int y,int w,int h,bool regis
 	h = MainUiSlotHeight(b.action, h, g_mainUiHomeState.fontPx[2], titleOverride != nullptr);
 	if(registration){if(g_mainUiHomeState.buttonCount<kMainUiHitMax)g_mainUiHomeState.buttons[g_mainUiHomeState.buttonCount++]={x,y,x+w,y+h,id};return;}
 	const MainUiSlotPaintState paint{g_mainUiHomeState.fonts, g_mainUiHomeState.fontPx, g_mainUiHomeState.underlay, g_mainUiHomeState.mouseMode,
-		g_mainUiHomeState.focus, g_mainUiHomeState.pressed, g_mainUiHomeState.backdrop, g_mainUiHomeState.textRevision};
+		g_mainUiHomeState.focus, g_mainUiHomeState.pressed, g_mainUiBackdrop, g_mainUiHomeState.textRevision};
 	MainUiPaintSlot(b, paint, id, x, y, w, h, hoverId, fontOverride, titleOverride);
 }
 void MainUiDrawLayout(bool registration) {
@@ -167,7 +169,7 @@ void MainUiCustomBack() {
 }
 bool MainUiCustomDispatch(int& action) {
  if(action==318){MainUiCustomBack();return true;}
- if(action==320){g_mainUiHomeState.queryServers=!g_mainUiHomeState.queryServers;MainUiSettingsChanged();++g_mainUiHomeState.textRevision;return true;}
+ if(action==320){MainUiToggleServerQuery();++g_mainUiHomeState.textRevision;return true;}
  if(action==321){MainUiEditorAddServer(g_mainUiHomeState.customMenu);return true;}
  int indices[kMainUiLayoutMax]{};int count=MainUiCustomChildren(indices),perPage=MainUiCustomPageSize();
  if(action==319){g_mainUiHomeState.customPage=(g_mainUiHomeState.customPage+1)%((count+perPage-1)/perPage? (count+perPage-1)/perPage:1);g_mainUiHomeState.focus=kMainUiCustomItemAction;return true;}
@@ -189,7 +191,7 @@ void MainUiDrawCustomFlyout(bool registration) {
  // Server lists reuse the raised wide 2-column chrome from skeeto_mainui_hub.h (16/1008, list 140, footer 510, 11x2=22).
  int x=ox+U(grid.Left()),y=oy+U(servers?24:grid.Top()),hover=-1,mx=0,my=0;COLORREF accent=MainUiAccentColor();
  if(!registration){if(!g_mainUiHomeState.underlay&&MainUiMouse(&mx,&my))hover=MainUiHit(mx,my);
-  COLORREF backdrop=MainUiBackdropColor(MainUiSlotColor(menu->color));SurfColor(GetRValue(backdrop),GetGValue(backdrop),GetBValue(backdrop),MulDiv(245,g_mainUiHomeState.backdrop,100));
+  COLORREF backdrop=MainUiBackdropColor(MainUiSlotColor(menu->color));SurfColor(GetRValue(backdrop),GetGValue(backdrop),GetBValue(backdrop),MulDiv(245,g_mainUiBackdrop,100));
   SurfFill(x,y,x+U(servers?1008:728),oy+U(servers?560:558));
   if(skmain::Active())skmain::Panel({x,y,U(servers?1008:728),oy+U(servers?560:558)-y});
   else {SurfColor(GetRValue(accent),GetGValue(accent),GetBValue(accent),255);SurfFill(x,y,x+U(3),oy+U(servers?560:558));}
@@ -206,7 +208,7 @@ void MainUiDrawCustomFlyout(bool registration) {
  if(servers){
   const int fy=oy+U(510),btnW=234,btnGap=16;int bx=x+U(12);
   MainUiLayoutSlot chrome=MainUiLayoutBlank();chrome.font=0;chrome.id=320;
-  MainUiDrawSlot(chrome,bx,fy,U(btnW),U(32),registration,hover,-1,-1,UiText(g_mainUiHomeState.queryServers?UiId::MainUiQueryOn:UiId::MainUiQueryOff,g_mainUiHomeState.queryServers?L"状态查询：开":L"状态查询：关"));
+  MainUiDrawSlot(chrome,bx,fy,U(btnW),U(32),registration,hover,-1,-1,UiText(g_optMainUiServerQuery?UiId::MainUiQueryOn:UiId::MainUiQueryOff,g_optMainUiServerQuery?L"状态查询：开":L"状态查询：关"));
   bx+=U(btnW+btnGap);chrome.id=321;MainUiDrawSlot(chrome,bx,fy,U(btnW),U(32),registration,hover,-1,-1,UiText(UiId::MainUiAddServer,L"添加服务器"));
   bx+=U(btnW+btnGap);chrome.id=318;MainUiDrawSlot(chrome,bx,fy,U(btnW),U(32),registration,hover,-1,-1,UiText(UiId::MainUiCustomBack,L"返回上级"));
   if(pages>1){bx+=U(btnW+btnGap);chrome.id=319;MainUiDrawSlot(chrome,bx,fy,U(btnW),U(32),registration,hover,-1,-1,UiText(UiId::MainUiCustomNext,L"下一页"));}

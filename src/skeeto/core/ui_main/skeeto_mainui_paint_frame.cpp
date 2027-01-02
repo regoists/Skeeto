@@ -1,6 +1,7 @@
 #include "platform/skeeto_inline_edit.h"
 #include "macro/skeeto_macro.h"
 #include "ui_main/skeeto_mainui_paint.h"
+#include "ui_main/skeeto_mainui_preferences.h"
 #include "ui_main/skeeto_mainui_config.h"
 #include "ui_main/skeeto_mainui_widgets_pump.h"
 #include "clientux/system/skeeto_catalog_precache.h"
@@ -58,8 +59,7 @@ bool BackgroundOnly() {
 }
 
 void SaveHomePreference(HomeTransition destination) {
-	g_optMainMenuUi = destination != HomeTransition::Native;
-	RuntimeEvent("MainUI", g_optMainMenuUi ? "setting=enabled" : "setting=disabled");
+	MainUiRememberHomePreference(destination != HomeTransition::Native);
 	homeTransition.store(destination, std::memory_order_release);
 	MainUiSettingsChanged();
 }

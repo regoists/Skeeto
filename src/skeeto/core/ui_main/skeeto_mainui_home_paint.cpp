@@ -1,7 +1,7 @@
 #include "ui_main/skeeto_mainui_home_paint.h"
 #include "ui_main/skeeto_mainui_skin.h"
 #include "ui_main/art/skeeto_mainui_themes.h"
-#include "ui_main/skeeto_mainui_config.h"
+#include "ui_main/skeeto_mainui_preferences.h"
 
 #include "ui_main/skeeto_mainui_shell_state.h"
 #include "bus/helpers/skeeto_surf_helpers.h"

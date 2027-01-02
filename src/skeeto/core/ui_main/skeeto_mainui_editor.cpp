@@ -1,6 +1,6 @@
 #include "ui_main/skeeto_mainui_editor.h"
 #include "ui_main/skeeto_mainui_editor_host.h"
-#include "ui_main/skeeto_mainui_config.h"
+#include "ui_main/skeeto_mainui_preferences.h"
 #include "ui_main/skeeto_mainui_home_paint.h"
 #include "ui_main/skeeto_mainui_layout.h"
 #include "ui_main/skeeto_mainui_skin.h"

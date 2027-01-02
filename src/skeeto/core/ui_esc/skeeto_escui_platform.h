@@ -7,10 +7,6 @@
 #include <cstdint>
 #include "ui_main/skeeto_mainui_background.h"
 
-struct MainUiServerRecord;
-bool MainUiTryReadCurrentServer(MainUiServerRecord& out);
-
 DWORD RoundElapsedMs();
 
 void EscUiScheduleSettingsSave();
-bool MainUiOpenBattleReport();

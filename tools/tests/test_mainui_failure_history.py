@@ -14,6 +14,9 @@ def test_failure_history():
     home = (Path(__file__).resolve().parents[2] /
             "src/skeeto/core/ui_main/skeeto_mainui_home_view.cpp").read_text(encoding="utf8")
     custom = home[home.index("bool MainUiCustomDispatch("):home.index("void MainUiDrawCustomFlyout(")]
+    config = (Path(__file__).resolve().parents[2] /
+              "src/skeeto/core/ui_main/skeeto_mainui_config.cpp").read_text(encoding="utf8")
+    toggle = config[config.index("void MainUiToggleServerQuery()"):].split("\n}", 1)[0] + "\n}\n"
     with tempfile.TemporaryDirectory() as tmp:
         cpp = Path(tmp) / "history.cpp"
         cpp.write_text("""
@@ -27,11 +30,14 @@ int g_mainUiNotice = 0;
 void RuntimeEvent(const char*, const char*) {}
 """ + history + """
 constexpr int kMainUiLayoutMax=2, kMainUiCustomItemAction=330, kMainUiCustomItemMax=22;
-struct { int customPage, customMenu, focus, flyout, textRevision; bool queryServers; } g_mainUiHomeState{};
+struct { int customPage, customMenu, focus, flyout, textRevision; } g_mainUiHomeState{};
 struct Layout { struct Slot { int id,action; } slots[2]; };
 Layout g_mainUiAppliedLayout{{{1001,911},{1002,911}}};
 void MainUiCustomBack(){}
-void MainUiSettingsChanged(){}
+bool g_optMainUiServerQuery = false;
+int saves;
+void MainUiSettingsChanged(){++saves;}
+""" + toggle + """
 void MainUiEditorAddServer(int){}
 int MainUiCustomChildren(int* ids){ids[0]=0;ids[1]=1;return 2;}
 int MainUiCustomPageSize(){return 1;}
@@ -50,6 +56,10 @@ void match(int page, bool fail){
     assert(MainUiCustomDispatch(s_dispatchAction));
 }
 int main(){
+    int query = 320;
+    assert(MainUiCustomDispatch(query) && g_optMainUiServerQuery && saves == 1);
+    assert(MainUiCustomDispatch(query) && !g_optMainUiServerQuery && saves == 2);
+    assert(g_mainUiHomeState.textRevision == 2);
     char status[256];
     MainUiFailureStatus(status, sizeof(status));
     assert(strstr(status,"last-stage=none"));

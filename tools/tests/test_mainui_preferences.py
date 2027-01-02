@@ -58,24 +58,22 @@ static bool keyDown[256]{}, g_mainUiCaptureKeys[256]{};
 static bool connected=false,inGame=false,loading=false;
 static void* g_engine=(void*)1;
 static std::atomic_bool g_ready{true};
-static bool g_optMainMenuUi=true,g_optMainUiRememberServers=false,g_optMainUiServerQuery=false,g_optMainUiBattleArchive=false;
+#include "ui_main/skeeto_mainui_preferences.h"
+#include "ui_main/skeeto_mainui_config.h"
 #include "ui_main/skeeto_mainui_shortcuts.h"
 #include "platform/skeeto_source_keys.h"
 MainUiShortcutState g_mainUiShortcuts;
-static bool g_mainUiBackdropFollow=false,g_mainUiHotkeySeed=false,g_mainUiInputSeed=false,g_mainUiEditing=false;
+static bool g_mainUiHotkeySeed=false,g_mainUiInputSeed=false,g_mainUiEditing=false;
 static bool g_mainUiShowHints=true,g_mainUiShowVersion=true,g_mainUiShowGameName=true,g_mainUiShowLogo=true,g_mainUiShowAccentLine=true,g_mainUiTextAutoScale=true;
-static int g_mainUiBackdropRgb=0,g_mainUiAccent=0,g_mainUiBackdrop=0,g_mainUiQuickMode=0,g_mainUiQuickDifficulty=1;
 static int g_mainUiEditTextField=0;
 static int g_mainUiFlyout=-1,g_mainUiPanel=0,g_mainUiPressed=-1,g_mainUiFocus=0,g_mainUiNotice=0;
 static bool MainUiEditorActive(){return g_mainUiEditing;}
 static bool MainUiEditorTextActive(){return g_mainUiEditTextField != 0;}
-static DWORD g_mainUiBindingsAt=0,g_mainUiConfigSaveAt=0;
+static DWORD g_mainUiBindingsAt=0;
 static unsigned g_mainUiTextRevision=0;
-static bool g_mainUiConfigDirty=false;
 static void RuntimeEvent(const char*,const char*) {}
 static std::map<std::string,std::string> bindings;
 static std::vector<std::string> commands;
-static void MainUiSettingsChanged(){g_mainUiConfigDirty=true;}
 static bool SkeetoFeaturesOn(){return true;}
 static bool EngConnected(){return connected;}
 static bool EngInGame(){return inGame;}
@@ -109,7 +107,6 @@ static bool Post(const Job& j,const char* = nullptr,size_t = 0) {
     source += '#include "shared/ui_ids/common.generated.h"\n#include "shared/ui_ids/main.generated.h"\n'
     source += f'#include "{locate("skeeto_mainui_services.h").as_posix()}"\n'
     source += f'#include "{locate("skeeto_mainui_layout.h").as_posix()}"\n'
-    source += 'static int g_mainUiButtonLimit=256;\n'
     source += declarations
     source += function(shortcuts, "bool MainUiRefreshBindings(")
     source += function(shortcuts, "static bool MainUiBindShortcut(")
@@ -119,11 +116,15 @@ static bool Post(const Job& j,const char* = nullptr,size_t = 0) {
     source += function(dispatch, "static void MainUiShortcutsPump(")
     source += function(home_paint, "COLORREF MainUiBackdropColor(COLORREF accent){")
     source += actions
-    source += 'int MainUiServicesReadCurrent(char*,int){return 0;} bool MainUiServicesSaveCurrent(const char*){return true;} void MainUiServicesMarkCurrentInvalid(){}\n'
-    source += f'#include "{locate("skeeto_mainui_config.h").as_posix()}"\n'
+    source += r"""
+static int saves;
+static bool busy;
+int MainUiServicesReadCurrent(char*,int){return 0;}
+bool MainUiServicesSaveCurrent(const char*){++saves;return !busy;}
+void MainUiServicesMarkCurrentInvalid(){}
+"""
     config_impl = locate("skeeto_mainui_config.cpp").read_text(encoding="utf-8-sig")
     config_body = config_impl[config_impl.index("static char g_mainUiConfigBody") :]
-    config_body = config_body.replace("static bool g_mainUiConfigDirty = false;", "").replace("static DWORD g_mainUiConfigSaveAt = 0;", "")
     source += config_body
     source += '\n#include "ui_main/skeeto_mainui_home_paint.h"\n'
     source += function(home_paint, "COLORREF MainUiAccentColor()")
@@ -182,7 +183,46 @@ static void BackgroundPage(bool registerButtons,int sw,int sh,bool autoScale){
 '''
     source += background + '\n}\n'
     source += r'''
+static void ProfileDefaults() {
+    MainUiConfigResetDefaults();
+    MainUiLayoutReset(); // Rebuilt after launch language selection.
+    static char fresh[kMainUiProfileBytes], actual[kMainUiProfileBytes], shared[kMainUiProfileBytes];
+    MainUiConfigValues defaults{};
+    defaults.difficulty = 1;
+    assert(MainUiConfigWriteProfile(fresh, defaults));
+    assert(MainUiConfigCapture(actual) && !strcmp(fresh, actual));
+    MainUiConfigValues custom{1,5,70,6,3,1,1,1,1,int(RGB(25,98,124)),512,0,0,0,0,0,0,0,2,0};
+    assert(MainUiConfigWriteProfile(shared, custom));
+    assert(MainUiConfigApply(shared, true) && !g_mainUiConfigDirty);
+    assert(MainUiConfigWriteProfile(shared, custom)); // Compare the same validated layout.
+    assert(MainUiConfigCapture(actual) && !strcmp(shared, actual));
+    assert(MainUiConfigApply(fresh) && g_optMainMenuUi && !g_mainUiShortcuts.fixed);
+    assert(!g_optMainUiRememberServers && !g_optMainUiServerQuery && !g_optMainUiBattleArchive);
+    assert(g_mainUiConfigDirty && g_mainUiConfigSaveAt == clockNow + 400);
+    clockNow += 399;
+    MainUiConfigPersistPump();
+    assert(!saves);
+    busy = true;
+    ++clockNow;
+    MainUiConfigPersistPump();
+    assert(saves == 1 && g_mainUiConfigDirty && g_mainUiConfigSaveAt == clockNow + 200);
+    busy = false;
+    clockNow += 200;
+    MainUiConfigPersistPump();
+    assert(saves == 2 && !g_mainUiConfigDirty);
+    assert(MainUiConfigApply(fresh, true) && !g_optMainMenuUi && g_mainUiShortcuts.fixed);
+    MainUiToggleServerHistory();
+    MainUiToggleServerQuery();
+    MainUiToggleBattleArchive();
+    assert(g_optMainUiRememberServers && g_optMainUiServerQuery && g_optMainUiBattleArchive);
+    assert(g_mainUiConfigDirty && g_mainUiConfigSaveAt == clockNow + 400);
+    MainUiConfigRequestImmediateSave();
+    assert(saves == 3 && !g_mainUiConfigDirty);
+    assert(MainUiConfigApply(fresh, true));
+}
+
 int main(int argc,char**){
+ ProfileDefaults();
  MainUiCareerReport career{};career.stats.infectedKills={true,12345};strcpy_s(career.weaponNames[0],"AK-47");
  assert(MainUiServicesOpenReport(career)&&queuedOpen==4&&queuedCareer.stats.infectedKills.value==12345);
  career.stats.infectedKills.value=9;career.weaponNames[0][0]='x';assert(queuedCareer.stats.infectedKills.value==12345&&!strcmp(queuedCareer.weaponNames[0],"AK-47"));

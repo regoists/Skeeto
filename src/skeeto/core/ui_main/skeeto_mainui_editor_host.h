@@ -18,7 +18,6 @@ bool MainUiEditorCopyLayout(MainUiLayoutSlot (&draft)[kMainUiLayoutMax], int& co
 void MainUiEditorApplyLayout(const MainUiLayoutSlot (&draft)[kMainUiLayoutMax], int count, bool decor, bool resetBackdrop);
 void MainUiEditorEnterHome();
 void MainUiEditorLeaveHome();
-void MainUiSettingsChanged();
 void MainUiEditorInvalidateText();
 int MainUiEditorButtonLimit();
 int MainUiEditorBackdrop();

@@ -14,8 +14,6 @@ extern std::atomic<unsigned> g_campaignMapEpoch;
 extern std::atomic_bool g_campaignRoundReset;
 extern std::atomic<int> g_eclipseVanilla;
 extern std::atomic_bool g_policyDirty;
-extern bool g_optMainMenuUi;
-extern bool g_optMainUiBattleArchive;
 
 const char* EvName(void* ev);
 void CrashMark(int bc);

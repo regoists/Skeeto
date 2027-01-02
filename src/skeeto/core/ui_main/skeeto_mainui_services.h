@@ -48,7 +48,6 @@ extern char g_mainUiAvatarUri[kMainUiAvatarUriChars];
 extern SRWLOCK g_mainUiServerLock;
 extern MainUiServerRecord g_mainUiCurrentServer;
 extern std::atomic_uint g_mainUiServerGeneration;
-extern int g_mainUiBackdrop;
 bool MainUiTryReadCurrentServer(MainUiServerRecord& out);
 // Init/Pump/Shutdown run on the existing Win32-only startup worker.
 void MainUiServicesInit(const char* gameRoot);

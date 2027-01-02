@@ -20,11 +20,6 @@
 #include "bus/skeeto_game_window.h"
 #include "ui_main/skeeto_mainui_report.h"
 
-int g_mainUiQuickMode = 0;
-int g_mainUiQuickDifficulty = 1;
-bool g_optMainUiRememberServers = false;
-bool g_optMainUiServerQuery = false;
-bool g_optMainUiBattleArchive=false;
 SRWLOCK g_mainUiServerLock=SRWLOCK_INIT;
 MainUiServerRecord g_mainUiCurrentServer{};
 
@@ -35,10 +30,6 @@ bool MainUiTryReadCurrentServer(MainUiServerRecord& out) {
     return true;
 }
 std::atomic_uint g_mainUiServerGeneration{0};
-int g_mainUiAccent = 0;
-bool g_mainUiBackdropFollow = false;
-int g_mainUiBackdropRgb=0;
-int g_mainUiBackdrop = 0; // 0 = text-only; 100 = original panel opacity.
 
 char g_mainUiAvatarUri[kMainUiAvatarUriChars];
 

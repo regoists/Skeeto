@@ -31,7 +31,7 @@
 #include "shared/ui_ids/main.generated.h"
 #include "shared/skeeto_ui_keys.h"
 #include "skeeto_version.generated.h"
-#include "ui_main/skeeto_mainui_config.h"
+#include "ui_main/skeeto_mainui_preferences.h"
 #include "ui_main/skeeto_mainui_editor.h"
 #include "ui_main/skeeto_mainui_editor_host.h"
 #include "bus/skeeto_game_window.h"
@@ -118,7 +118,6 @@ static int g_mainUiMouseX = -1, g_mainUiMouseY = -1;
 bool g_mainUiHotkeySeed = true;
 bool g_mainUiF8 = false;
 bool g_mainUiF9 = false;
-void MainUiSettingsChanged();
 COLORREF MainUiSlotColor(int);
 // Fixed F3/F4/F5 defaults never mutate engine binds; optional custom binds remain available.
 bool g_mainUiShowHints = true;
@@ -140,7 +139,6 @@ void MainUiSound(bool select){static DWORD last=0;DWORD now=GetTickCount();if(!s
 MainUiButton g_mainUiButtons[kMainUiHitMax]{};
 int g_mainUiButtonCount = 0;
 
-void MainUiSettingsChanged() { MainUiConfigMarkDirty(GetTickCount() + 400u); }
 static void MainUiSharedSettingsChanged(){RequestDeferredSettingsSave(GetTickCount()+400u);}
 static void MainUiOpenSettings(int page) {
 	if (!g_menuVisible) MenuToggle();
@@ -447,11 +445,13 @@ static bool MainUiAppearanceAction(int action) {
 		// The RGB caption reuses the same buffer across clicks.
 		++g_mainUiTextRevision;
 	} else if(action==23) {
-		g_mainUiAccent=(g_mainUiAccent+1)%kMainUiAccentCount;
+		MainUiSelectAccent((g_mainUiAccent + 1) % kMainUiAccentCount);
+		return true;
 	} else if(action>=kMainUiFirstAccentAction&&action<kMainUiFirstAccentAction+kMainUiAccentCount) {
 		const int accent=action-kMainUiFirstAccentAction;
 		if(g_mainUiAccent==accent)return true;
-		g_mainUiAccent=accent;
+		MainUiSelectAccent(accent);
+		return true;
 	} else return false;
 	MainUiSettingsChanged();
 	return true;
@@ -757,10 +757,10 @@ void MainUiText(unsigned long font, int x, int y, COLORREF color, const wchar_t*
 #include "ui_main/skeeto_mainui_widgets.h"
 const MainUiHomeState g_mainUiHomeState{
 	g_mainUiFonts, g_mainUiFontPx, g_mainUiButtons, g_mainUiButtonCount,
-	g_mainUiSw, g_mainUiSh, g_mainUiBackdrop, g_mainUiUnderlay, g_mainUiMouseMode,
+	g_mainUiSw, g_mainUiSh, g_mainUiUnderlay, g_mainUiMouseMode,
 	g_mainUiPanel, g_mainUiFocus, g_mainUiPressed, g_mainUiFlyout, g_mainUiFlyAnchor,
 	g_mainUiCustomMenu, g_mainUiCustomPage, g_mainUiInputSeed, g_mainUiNotice,
-	g_mainUiPopupAt, g_mainUiResolving, g_mainUiTextRevision, g_optMainUiServerQuery,
+	g_mainUiPopupAt, g_mainUiResolving, g_mainUiTextRevision,
 };
 
 bool MainUiEditorCopyLayout(MainUiLayoutSlot (&draft)[kMainUiLayoutMax], int& count, bool& decor) {

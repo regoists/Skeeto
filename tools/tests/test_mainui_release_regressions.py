@@ -26,7 +26,9 @@ class MainUiReleaseRegressionTests(unittest.TestCase):
         paint = locate("skeeto_mainui_paint_frame.cpp").read_text(encoding="utf-8-sig")
         commands = locate("skeeto_skcmd_mainmenu.cpp").read_text(encoding="utf-8-sig")
         owner = paint[paint.index("std::atomic_bool g_mainUiMenuContext{"):paint.index("struct UiTraceBudget")]
+        config = locate("skeeto_mainui_config.cpp").read_text(encoding="utf-8-sig")
         driver = "\n".join((
+            function(config, "MainUiRememberHomePreference"),
             owner,
             function(commands, "SkCmd_MainMenuUi"),
             function(commands, "SkCmd_MainMenuBackground"),

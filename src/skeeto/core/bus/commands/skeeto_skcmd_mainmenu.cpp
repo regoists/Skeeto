@@ -1,5 +1,6 @@
 #include "shared/skeeto_runtime.h"
 #include "bus/helpers/skeeto_engine_commands.h"
+#include "ui_main/skeeto_mainui_preferences.h"
 #include "ui_main/skeeto_mainui_paint.h"
 #include "ui_main/skeeto_mainui_shortcuts.h"
 #include "bus/commands/skeeto_skcmd_decls.h"

@@ -32,7 +32,6 @@ struct MainUiHomeState {
 	int& buttonCount;
 	const int& width;
 	const int& height;
-	const int& backdrop;
 	const std::atomic_bool& underlay;
 	const bool& mouseMode;
 	const int& panel;
@@ -47,13 +46,11 @@ struct MainUiHomeState {
 	DWORD& popupAt;
 	bool& resolving;
 	unsigned& textRevision;
-	bool& queryServers;
 };
 extern const MainUiHomeState g_mainUiHomeState;
 
 void MainUiDispatch(int action);
 void MainUiRestore();
-void MainUiHubParameterized(int action, const char* parameter);
 bool MainUiOpenNative(const char* command);
 bool MainUiOpenLobbyPreset(const char* parameter);
 void MainUiClearExpertPending();

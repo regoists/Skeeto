@@ -1,6 +1,6 @@
 #pragma once
 
-#include "ui_main/skeeto_mainui_layout_types.h"
+struct MainUiLayoutSlot;
 
 constexpr int kMainUiHubPageSize = 22;
 constexpr int kMainUiHubCols = 2;
