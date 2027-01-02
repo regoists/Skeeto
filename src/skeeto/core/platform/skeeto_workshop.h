@@ -1,7 +1,5 @@
 #pragma once
 
-extern const char kSkeetoWorkshopIdDefault[];
-
 void SkeetoWorkshopUpdatePump();
 void SkeetoWorkshopUpdateShutdown();
 void SkeetoWorkshopTryOpenChangelog();

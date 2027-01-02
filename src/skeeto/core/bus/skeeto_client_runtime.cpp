@@ -241,7 +241,6 @@
 #include "settings/skeeto_client_visual_settings.h"
 #include "settings/skeeto_hud_gate_settings.h"
 #include "settings/skeeto_menu_shell_settings.h"
-#include "settings/skeeto_workshop_settings.h"
 #include "settings/skeeto_background_settings.h"
 #include "menu/shell/skeeto_menu_shell_externs.h"
 // hit_feedback_settings owns persisted style/settings; bus still owns live combat paint hooks via skeeto_hit_feedback_externs.
@@ -420,10 +419,6 @@ char g_elimLastMap[64] = {};
 // sample once per second; no general entity-table traversal is used.
 
 // Extra HUD: speed / round timer settings → skeeto_elim_hud_settings.*.
-// Workshop auto-update (ZIP disguised as .vpk under addons/workshop/). Default on.
-bool g_optWorkshopUpdate = true;
-// Steam published file id — only probe addons\workshop\<id>.vpk (no folder scan).
-char g_workshopId[24] = "3787239937";
 // Adrenaline duration HUD — ampule + ECG (not glass-stripe panels).
 // Shove fatigue / cooldown HUD — punch dial (not glass / not adren ampule).
 // Hazard tags — ground molotov / bile jar / Spitter acid duration.
@@ -749,10 +744,6 @@ static void LoadSettings() {
 	ClampKillFeed();
 	ClampMateAlert();
 	HudHideFinishSettings();
-	if (!g_workshopId[0]) {
-		strncpy(g_workshopId, kSkeetoWorkshopIdDefault, sizeof(g_workshopId) - 1);
-		g_workshopId[sizeof(g_workshopId) - 1] = 0;
-	}
 	for (int i = 0; i < kBotNameCount; ++i)
 		BotNameRefreshUtf8(i);
 	// Old single toggle (dissolve=1, no ci key) → both SI and CI/Witch on.

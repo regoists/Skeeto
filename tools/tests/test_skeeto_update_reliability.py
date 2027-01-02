@@ -363,7 +363,7 @@ def check_failure_receipt_ownership():
 
 
 def check_worker(modes=None):
-    """Compile the entire unchanged update module; mock only UI/root/clock."""
+    """Compile the production update module and settings against synthetic game roots."""
     native=SCRATCH/'worker-native';native.mkdir()
     cpp=r'''
 #include <Windows.h>
@@ -373,6 +373,8 @@ def check_worker(modes=None):
 #include <cstring>
 #include <chrono>
 #include <cstdarg>
+#include <utility>
+#include "settings/skeeto_settings_registry.h"
 static char testRoot[MAX_PATH]{};
 static DWORD clockTick=2000;
 static std::atomic_uint processStarts{0}, updateHelpers{0}, dialogs{0}, documentDialogs{0}, changelogs{0};
@@ -390,6 +392,17 @@ static int WINAPI TestMessage(HWND,LPCWSTR body,LPCWSTR title,UINT flags){++dial
 static HINSTANCE WINAPI TestShell(HWND,LPCWSTR,LPCWSTR,LPCWSTR,LPCWSTR,INT){++changelogs;changelogAt=std::chrono::steady_clock::now();changelogBeforeApply=applyStarts==0;char ready[MAX_PATH]{};sprintf_s(ready,"%s\\skeeto_update\\READY",testRoot);changelogPrepared=GetFileAttributesA(ready)!=INVALID_FILE_ATTRIBUTES;return reinterpret_cast<HINSTANCE>(33);}
 static BOOL WINAPI TestCreateA(LPCSTR a,LPSTR b,LPSECURITY_ATTRIBUTES c,LPSECURITY_ATTRIBUTES d,BOOL e,DWORD f,LPVOID g,LPCSTR h,LPSTARTUPINFOA i,LPPROCESS_INFORMATION j){++processStarts;if(strstr(b," -xf ") && !strstr(b,"SKEETO_WORKSHOP.txt VERSION.txt"))++fullExtractions;return CreateProcessA(a,b,c,d,e,f,g,h,i,j);}
 static BOOL WINAPI TestCreateW(LPCWSTR a,LPWSTR b,LPSECURITY_ATTRIBUTES c,LPSECURITY_ATTRIBUTES d,BOOL e,DWORD f,LPVOID g,LPCWSTR h,LPSTARTUPINFOW i,LPPROCESS_INFORMATION j){++processStarts;if(wcsstr(b,L"-Mode Prepare"))++prepareStarts;if(wcsstr(b,L"-Mode Apply"))++applyStarts;if(wcsstr(b,L"-Mode Prepare") || wcsstr(b,L"-Mode Apply"))++updateHelpers;if(failOneLaunch && (!slowLaunch || wcsstr(b,L"-Mode Apply"))){failOneLaunch=false;if(slowLaunch)clockTick+=60000;SetLastError(ERROR_ACCESS_DENIED);return FALSE;}return CreateProcessW(a,b,c,d,e,f,g,h,i,j);}
+static unsigned metadataReads = 0;
+static char expectedArchive[MAX_PATH]{};
+static bool wrongPath = false;
+static BOOL WINAPI TestArchiveMetadata(LPCSTR path, GET_FILEEX_INFO_LEVELS level, LPVOID info) {
+    if (expectedArchive[0] && strstr(path,"\\addons\\workshop\\")) {
+        ++metadataReads;
+        if (_stricmp(path,expectedArchive)) wrongPath = true;
+    }
+    return GetFileAttributesExA(path,level,info);
+}
+#define GetFileAttributesExA TestArchiveMetadata
 #define GetTickCount TestTick
 #define MessageBoxW TestMessage
 #define ShellExecuteW TestShell
@@ -401,8 +414,6 @@ static BOOL WINAPI TestCreateW(LPCWSTR a,LPWSTR b,LPSECURITY_ATTRIBUTES c,LPSECU
 #include "skeeto_version.generated.h"
 #undef SKEETO_VERSION
 #define SKEETO_VERSION "2.0.2"
-bool g_optWorkshopUpdate=true;
-char g_workshopId[24]="3787239937";
 HMODULE g_self=nullptr;
 std::atomic_bool g_run{true};
 static unsigned missingReports=0;
@@ -416,18 +427,72 @@ void SkeetoGameRoot(char* out,size_t n){strcpy_s(out,n,testRoot);}
 // this table is never read; define it only to satisfy the linker.
 const wchar_t* const g_uiEnglishText[kUiTextCapacity] = {};
 static void Pump(){clockTick+=1000;SkeetoWorkshopUpdateWorkerPump();}
+static bool SettingsBytes(bool enabled, const char* id) {
+    SkeetoSettingsSnapshot snapshot;
+    char expected[128]{};
+    sprintf_s(expected, "workshop_update=%d\nworkshop_id=%s\n", enabled ? 1 : 0, id);
+    return SkeetoSettingsSaveAll(snapshot) && !strcmp(snapshot.Data(), expected);
+}
+static int CheckStartupPolicy() {
+    constexpr const char* defaultId = "3787239937";
+    if (!SettingsBytes(true, defaultId)) return 120;
+    for (const auto& test : {std::pair{"", defaultId}, {"   ", defaultId},
+            {"../../abc", defaultId}, {"1234_5678", "1234_5678"}, {"../12_3-4x5", "12_345"},
+            {"  1_2 34", "1_2"}, {"1234567890123456789012345678", "12345678901234567890123"}}) {
+        SkeetoSettingsResetAll();
+        SkeetoSettingsLoadLine("workshop_update=0");
+        SkeetoSettingsLoadDispatch("WORKSHOP_ID", test.first);
+        if (!SettingsBytes(false, test.second)) return 121;
+    }
+    sprintf_s(expectedArchive,"%s\\left4dead2\\addons\\workshop\\42_76.vpk",testRoot);
+    SkeetoWorkshopUpdatePump();
+    SkeetoWorkshopTryOpenChangelog();
+    SkeetoBootstrapMigrationNoticeOnce();
+    if (g_wsUpdateThread || processStarts || dialogs || changelogs || metadataReads) return 122;
+    SkeetoSettingsResetAll();
+    if (!SettingsBytes(true, defaultId)) return 123;
+    SkeetoSettingsLoadLine("workshop_id= 42_76 ");
+    SkeetoSettingsLoadLine("workshop_id=  \r\n");
+    for (int i=0; i<3; ++i) Pump();
+    if (metadataReads != 3 || wrongPath || missingReports != 1 || !SettingsBytes(true, "42_76")) return 124;
+
+    // An unsignalled local event stands in for a maintenance process still waiting.
+    g_wsApplyProcess = CreateEventW(nullptr,TRUE,FALSE,nullptr);
+    if (!g_wsApplyProcess) return 125;
+    SkeetoWorkshopUpdatePump();
+    HANDLE observer = nullptr;
+    HANDLE self = GetCurrentProcess();
+    if (!g_wsUpdateThread || !DuplicateHandle(self,g_wsUpdateThread,self,&observer,SYNCHRONIZE,FALSE,0)) return 126;
+    const HANDLE first = g_wsUpdateThread;
+    SkeetoWorkshopUpdatePump();
+    if (g_wsUpdateThread != first) return 127;
+    SkeetoWorkshopUpdateShutdown();
+    SkeetoWorkshopUpdateShutdown();
+    SkeetoWorkshopUpdatePump();
+    DWORD result = WaitForSingleObject(observer,5000);
+    CloseHandle(observer);
+    if (result != WAIT_OBJECT_0 || g_wsUpdateThread || g_wsApplyProcess || processStarts || dialogs || changelogs) return 128;
+    puts("PASS workshop defaults, ID normalization, exact archive path and worker shutdown");
+    return 0;
+}
 int main(int argc,char**argv){
- if(argc!=3)return 90;strcpy_s(testRoot,argv[1]);const char* mode=argv[2];g_wsUpdateEnabled=true;
+ if(argc!=3)return 90;strcpy_s(testRoot,argv[1]);const char* mode=argv[2];
+ if(!strcmp(mode,"startup-policy"))return CheckStartupPolicy();
+ if(!strcmp(mode,"settled-session")){
+  g_wsSessionSettled=true;
+  SkeetoWorkshopUpdatePump();
+  HANDLE first=g_wsUpdateThread;
+  if(!first || WaitForSingleObject(first,5000)!=WAIT_OBJECT_0)return 129;
+  SkeetoWorkshopUpdatePump();
+  if(g_wsUpdateThread!=first || processStarts || dialogs || changelogs)return 130;
+  SkeetoWorkshopUpdateShutdown();
+  return g_wsUpdateThread?131:0;
+ }
  slowLaunch=!strcmp(mode,"slow-launch-retry");
  failOneLaunch=!strcmp(mode,"launch-retry") || slowLaunch;
  missingTar=!strcmp(mode,"no-tar");
  declineUpdate=!strcmp(mode,"declined-update");
  if(!strcmp(mode,"missing-vpk")){
-  g_optWorkshopUpdate=false;
-  SkeetoWorkshopUpdatePump();
-  if(g_wsUpdateThread || g_wsUpdateEnabled.load())return 119;
-  g_optWorkshopUpdate=true;
-  g_wsUpdateEnabled=true;
   for(int i=0;i<301;++i)Pump();
   printf("missing VPK observations=301 reports=%u\n",missingReports);
   if(missingReports!=1)return 115;
@@ -523,18 +588,21 @@ int main(int argc,char**argv){
     # loaded or shipped as a game DLL and does not represent feature acceptance.
     (native/'tiny_core.cpp').write_text('extern "C" __declspec(dllexport) void necola_export(){}\nextern "C" __declspec(dllexport) const char* SkeetoBootstrapQuery(){return "Skeeto\\\\Maintain.ps1";}\n',encoding='utf-8')
     flags = ('/MT', '/O2', *CPP17)
+    settings = ROOT / "src/skeeto/core/settings"
     for name, extra in (('worker.exe', ()), ('current_worker.exe', ('/DTEST_CURRENT_CORE=1',))):
-        compile_cpp([worker], native / name, flags=(*flags, *extra),
+        compile_cpp([worker, settings / "skeeto_workshop_settings.cpp",
+                     settings / "skeeto_settings_registry.cpp", settings / "skeeto_settings_fields.cpp"],
+                    native / name, flags=(*flags, *extra),
                     includes=[ROOT / 'src/skeeto/core'], libs=('bcrypt.lib', 'user32.lib', 'shell32.lib'))
     # Keep this synthetic PE genuinely small rather than measuring incidental CRT size.
     compile_cpp([native / 'tiny_core.cpp'], native / 'tiny_core.dll',
                 flags=('/LD', '/MT', '/O1'), link_flags=('/NOENTRY', '/NODEFAULTLIB'))
-    for mode in modes or ('missing-vpk','idle','current-version','one-preparation','missing-changelog','declined-update','helper-retry','damaged-stage','manual-retry','launch-retry','slow-launch-retry','download-retry','ack-failure','no-tar','small-package','host-nonblocking','current-core-recovery','same-version-ready','pending-silent','apply-failed-start','apply-failed-budget'):
-        if mode=='missing-vpk':
+    for mode in modes or ('startup-policy','settled-session','missing-vpk','idle','current-version','one-preparation','missing-changelog','declined-update','helper-retry','damaged-stage','manual-retry','launch-retry','slow-launch-retry','download-retry','ack-failure','no-tar','small-package','host-nonblocking','current-core-recovery','same-version-ready','pending-silent','apply-failed-start','apply-failed-budget'):
+        if mode in ('startup-policy', 'settled-session', 'missing-vpk'):
             root=SCRATCH/mode
             (root/'left4dead2/addons/workshop').mkdir(parents=True)
             subprocess.run([native/'worker.exe',root,mode],check=True,timeout=15)
-            passed('missing-vpk')
+            passed(mode)
             continue
         root=fixture('worker-'+mode+("'s" if mode=='no-tar' else ''))
         if mode in ('current-core-recovery','same-version-ready','current-version'):
