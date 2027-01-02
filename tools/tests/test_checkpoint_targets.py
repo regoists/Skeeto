@@ -149,21 +149,11 @@ struct CiImpact { float point[3]; DWORD at; };
 static int TraceLocalBulletImpact(const float*,TraceResultPod&,bool) { return 102; }
 // TRACE
 
-static bool g_optPauseSampling,g_pendingCommonHit;
-static int g_hpDropN,g_damageEventCount;
-static DWORD g_pendingCommonHitAt,g_overlayClearAt;
-static std::atomic_int g_feedbackQueueEpoch;
-static std::atomic_bool g_hpDropsPending,g_damageEventsPending;
+static bool g_optPauseSampling;
+static DWORD g_overlayClearAt;
 static void HitFeedbackRequestOverlayClear() { assert(false); }
-static CRITICAL_SECTION g_fxHpCs;
-static void FxHpCsEnsure() {}
 static void HitFeedbackResetStyleStreaks() {}
-static void DropQueuedFxJobsLocked() {}
-static void ClearCiImpactsLocked() {}
-static void HitFeedbackBloodSplatReset() {}
-static void SiHealthResetLives() {}
-static void ResetHeadHitRuntime() {}
-static void DiscardFeedbackWork() {}
+static void DiscardFeedbackWork(bool) {}
 static void ElimCkptResetSample() {}
 static void DamageSourceHudClear() {}
 static void FriendlyFireHudClear() {}
@@ -181,7 +171,6 @@ static void sample(int tank, int witch) {
     SiHealthCheckpointDmgPaintPump();
 }
 int main() {
-    InitializeCriticalSection(&g_fxHpCs);
     world[101].witch=world[102].witch=world[103].witch=true;
     for(int i:{2,7}) { world[i].team=3; world[i].zc=8; }
     sample(1,1); assert(!entityReads && !classReads && !eyeReads);
@@ -244,7 +233,6 @@ int main() {
     sample(1,0); assert(tankHit==2 && entityReads==10); // local + 1..9, capped at eight Tanks
     g_offCheckpointDamageToTank=g_offCheckpointDamageToWitch=-1;
     sample(1,1); assert(!entityReads && !classReads && !eyeReads);
-    DeleteCriticalSection(&g_fxHpCs);
 }
 '''
 
@@ -272,6 +260,7 @@ def main():
         block(fx, "^enum class CiTraceOutcome") + ";",
         block(fx, r"^static CiTraceOutcome TryCiHitTrace\("),
     ))).replace("// BOUNDARIES", "\n".join((
+        block(fx, r"^static void ClearFeedbackHuds\("),
         block(fx, r"^void HitFeedbackPauseSamplingEdgePump\("),
         block(fx, r"^void HitFeedbackClearOnMapBoundary\("),
     )))

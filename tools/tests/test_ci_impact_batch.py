@@ -9,14 +9,14 @@ from test_support.harness import block, compile_run, locate
 BOUNDARIES = r"""
 #include <Windows.h>
 #include <atomic>
+#include <optional>
 #include <cassert>
 #include <cstring>
 
 static CRITICAL_SECTION g_fxHpCs;
-static void FxHpCsEnsure() {}
 static std::atomic_bool g_run{true}, g_hitDetectArmed{true};
 static std::atomic<unsigned> g_feedbackQueueEpoch{0};
-static DWORD fakeNow=100, g_suppressCommonHitUntil=0;
+static DWORD fakeNow=100;
 static constexpr DWORD kCiTraceMinIntervalMs=40, kHeadImpactMatchMs=80;
 #define GetTickCount() fakeNow
 static bool host=false, enabled=true, wantHit=true, wantDamage=false, wantCf=false;
@@ -112,7 +112,7 @@ int main(){
 
 CF_BOUNDARIES = r"""
 static bool g_optPauseSampling=false, g_optClientInfectedHp=false, g_optClientDmgNum=false;
-static bool g_pendingCommonHit=false, g_haveImpactPos=false, g_optHitHead=false;
+static bool g_haveImpactPos=false, g_optHitHead=false;
 static std::atomic<DWORD> g_lastLocalGunImpactAt{0};
 static DWORD g_headTraceImpactAt=0;
 static float g_lastImpactPos[3]{};
@@ -165,6 +165,10 @@ int main(){
     eventUserId=7; wantCf=false; wantHit=true; impact[0]=1.f;
     HitFeedbackOnBulletImpact(impact); RunDeferredCiTrace();
     assert(cfHits==2 && oldFeedback==1);
+    fakeNow=0xfffffff0u; g_hitSuppressionStartedAt=fakeNow;
+    HitFeedbackOnBulletImpact(impact); assert(!g_pendingCiImpactScan);
+    fakeNow+=400; HitFeedbackOnBulletImpact(impact);
+    RunDeferredCiTrace(); assert(oldFeedback==2);
     DeleteCriticalSection(&g_fxHpCs);
 }
 """
@@ -172,11 +176,11 @@ int main(){
 
 if __name__ == "__main__":
     source = locate("skeeto_hit_feedback.cpp").read_text(encoding="utf-8-sig")
-    state = source[source.index("static std::atomic_bool g_pendingCiImpactScan"):
+    state = source[source.index("static std::optional<DWORD> g_pendingCommonHitAt;"):
                    source.index("static float g_pendingCiFeedbackPoint")]
     helpers = "\n".join(block(source, rx) for rx in (
         r"^static void ClearCiImpactsLocked\(",
-        r"^void HitFeedbackClearDeferredCiImpacts\(",
+        r"^static void HitFeedbackClearDeferredCiImpacts\(",
         r"^static void QueueCiImpactLocked\(",
     ))
     pump = block(source, r"^static void RunDeferredCiTrace\(")

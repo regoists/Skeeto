@@ -41,8 +41,6 @@
 #include <cstdio>
 #include <cstring>
 
-static int g_lastHealth[65]{};
-static bool g_healthInit[65]{};
 static RecvVarProxyFn g_origHealthProxy = nullptr;
 static int g_healthProxyHooks = 0;
 static int g_ckptDmgTankLast = -1;
@@ -130,8 +128,13 @@ struct HpDropJob {
 	uint8_t gun;
 };
 static HpDropJob g_hpDrops[kHpDropMax];
-int g_hpDropN = 0;
+static int g_hpDropN = 0;
 std::atomic_bool g_hpDropsPending{false};
+
+void DiscardHpDropsLocked() {
+	g_hpDropN = 0;
+	g_hpDropsPending.store(false, std::memory_order_release);
+}
 
 // A health reset/heal invalidates older drop work, including common same-address
 // respawns. This is an observed HP generation, not an engine handle serial.
@@ -140,7 +143,6 @@ unsigned SiDamageGeneration(int ent) { return g_hpEntityGeneration[ent].load(std
 unsigned SiDamageEpoch() { return g_feedbackQueueEpoch.load(std::memory_order_relaxed); }
 static void EnqueueHpDrop(const HpDropJob& job) {
 	if (g_optPauseSampling) return;
-	FxHpCsEnsure();
 	EnterCriticalSection(&g_fxHpCs);
 	if (job.epoch == g_feedbackQueueEpoch.load(std::memory_order_relaxed) && g_hpDropN < kHpDropMax) {
 		g_hpDrops[g_hpDropN++] = job;
@@ -569,7 +571,7 @@ static void OnSiHealthDecreased(void* ent, int objectId, int oldHp, int newHp, b
 		&& g_hpLocalSiGeneration == g_hpEntityGeneration[objectId].load(std::memory_order_relaxed)
 		&& g_hpLocalSiUntil && (LONG)(g_hpLocalSiUntil - now) >= 0;
 	if (!locked) {
-		if (now - g_lastHitFeedbackAt < 70 && !(g_optClientDmgNum || DamageKillHudNeedsSpecialDamage() || CfFeedbackWanted())) return;
+		if (HitFeedbackThrottled(now) && !(g_optClientDmgNum || DamageKillHudNeedsSpecialDamage() || CfFeedbackWanted())) return;
 		if (!gun && !HpAimHitConfirm(ent, 110.f, 0.90f, aim)) return;
 		if (g_optClientInfectedHp)
 			LocalPlayMarkLocalSi(objectId, ent, g_hpEntityGeneration[objectId].load(std::memory_order_relaxed));
@@ -604,20 +606,14 @@ static void OnSiHealthDecreased(void* ent, int objectId, int oldHp, int newHp, b
 void DrainHpDropQueue() {
 	HpDropJob tmp[kHpDropMax];
 	HpAimCache aim{};
-	FxHpCsEnsure();
 	EnterCriticalSection(&g_fxHpCs);
 	int n = g_hpDropN;
-	if (n <= 0) {
-		g_hpDropsPending.store(false, std::memory_order_release);
-		LeaveCriticalSection(&g_fxHpCs);
-		return;
-	}
-	if (n > kHpDropMax)
-		n = kHpDropMax;
-	memcpy(tmp, g_hpDrops, sizeof(HpDropJob) * (size_t)n);
-	g_hpDropN = 0;
-	g_hpDropsPending.store(false, std::memory_order_release);
+	if (n > kHpDropMax) n = kHpDropMax;
+	if (n > 0)
+		memcpy(tmp, g_hpDrops, sizeof(HpDropJob) * (size_t)n);
+	DiscardHpDropsLocked();
 	LeaveCriticalSection(&g_fxHpCs);
+	if (n <= 0) return;
 	if (!g_engine || !EngInGame() || !SkeetoFeaturesOn() || !FeedbackLocalSurvivorActive())
 		return;
 	for (int i = 0; i < n; ++i) {
@@ -697,14 +693,9 @@ void SiHealthResetCombatCache() {
 	g_hpLocalSiEntity = nullptr;
 	g_hpLocalSiUntil = 0;
 	g_feedbackMeleeSample = FeedbackMeleeSample{};
-	memset(g_lastHealth, 0, sizeof(g_lastHealth));
-	memset(g_healthInit, 0, sizeof(g_healthInit));
 	g_hitDetectArmed = false;
 	g_hitDetectEnableAt = GetTickCount() + 4000;
-	g_suppressCommonHitUntil = 0;
-	g_pendingCommonHit = false;
-	g_pendingCommonHitAt = 0;
-	HitFeedbackClearDeferredCiImpacts();
+	HitFeedbackResetCommonHits();
 	Log("recv-hit arm in 4s (hooks=%d orig=%p)", g_healthProxyHooks, (void*)g_origHealthProxy);
 }
 bool LocalPlayEntIsDead(void* ent) {

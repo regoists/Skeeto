@@ -50,7 +50,6 @@
 #include "clientux/combat/skeeto_client_dmg_num.h"
 #include "clientux/combat/skeeto_damage_kill_hud.h"
 #include "clientux/combat/skeeto_hit_feedback.h"
-#include "clientux/combat/skeeto_hit_feedback_runtime_externs.h"
 #include "clientux/combat/skeeto_particle_manifest.h"
 #include "clientux/combat/skeeto_si_health.h"
 #include "clientux/combat/skeeto_stagger_hud.h"
@@ -1334,15 +1333,6 @@ static void PumpSkeetoOwnedConVars() {
 	RegisterSkeetoAudioMixerConVars();
 }
 
-// Recv proxy / game events may enqueue; Paint drains. Keep enqueue/drain atomic.
-CRITICAL_SECTION g_fxHpCs;
-static bool g_fxHpCsInit = false;
-void FxHpCsEnsure() {
-	if (g_fxHpCsInit) return;
-	InitializeCriticalSection(&g_fxHpCs);
-	g_fxHpCsInit = true;
-}
-
 static DWORD WINAPI MainThread(LPVOID) {
 	if (!SktBootstrapPinOwner()) { g_run = false; SktBootstrapAbandon(); return 0; }
 	g_clientUiStopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
@@ -1503,7 +1493,7 @@ static DWORD WINAPI MainThread(LPVOID) {
 		LogWorkerPump();
 		hud_suite::registerLoadoutIconsCommand();
 		ListenLocalCsEnsure();
-		FxHpCsEnsure();
+		HitFeedbackInitQueues();
 		Log("menu: engine Paint (ISurface); [ key or: bind <key> skeeto_menu");
 
 		const char* dispPat =

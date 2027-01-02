@@ -57,6 +57,13 @@ static bool NeedGunHitAttribution() {
 	return HitModeSiAllowed() || HitModeCiAllowed() || AttackAirborneTrackingWanted() || CfXhairWanted() || CfFeedbackWanted();
 }
 
+// Recv, event and Paint work share one publication boundary. Startup runs
+// once, before installing the proxies, listeners and full Paint hook.
+CRITICAL_SECTION g_fxHpCs;
+void HitFeedbackInitQueues() {
+	InitializeCriticalSection(&g_fxHpCs);
+}
+
 std::atomic<unsigned> g_feedbackQueueEpoch{0};
 DWORD g_overlayClearAt = 0;
 static std::atomic_bool g_overlayBoundaryClearPending{false};
@@ -70,10 +77,15 @@ static int g_overlaySequenceCount = 0;
 static int g_overlaySequenceIndex = 0;
 static DWORD g_overlaySequenceStartAt = 0;
 static DWORD g_overlaySequenceStepMs = 0;
-DWORD g_lastHitFeedbackAt = 0;
-DWORD g_suppressCommonHitUntil = 0;
-bool g_pendingCommonHit = false;
-DWORD g_pendingCommonHitAt = 0;
+std::optional<DWORD> g_lastHitFeedbackAt;
+static std::optional<DWORD> g_pendingCommonHitAt;
+static std::optional<DWORD> g_hitSuppressionStartedAt;
+
+// Elapsed time remains valid across GetTickCount rollover.
+static __forceinline bool CommonHitSuppressed(DWORD now) {
+	return g_hitSuppressionStartedAt && now - *g_hitSuppressionStartedAt < 400u;
+}
+
 // Stamp impact events here. Defer TraceRay and FX to Paint to avoid re-entering
 // or racing the datacache walk from events, FSN or worker callbacks.
 static std::atomic_bool g_pendingCiImpactScan{false};
@@ -90,11 +102,18 @@ static void ClearCiImpactsLocked() {
 	g_pendingCiImpactScan.store(false, std::memory_order_release);
 }
 
-void HitFeedbackClearDeferredCiImpacts() {
-	FxHpCsEnsure();
+static void HitFeedbackClearDeferredCiImpacts() {
 	EnterCriticalSection(&g_fxHpCs);
 	ClearCiImpactsLocked();
 	LeaveCriticalSection(&g_fxHpCs);
+}
+
+// Re-arming recv after map entry retires any impact posted since the
+// boundary drain. Disconnect and pause retain the existing kill window.
+void HitFeedbackResetCommonHits() {
+	g_hitSuppressionStartedAt.reset();
+	g_pendingCommonHitAt.reset();
+	HitFeedbackClearDeferredCiImpacts();
 }
 
 static void QueueCiImpactLocked(const float (&point)[3], DWORD at, bool remote) {
@@ -209,21 +228,20 @@ void PlayHitSound(const char* relativePath) {
 // Do not TraceRay/Dispatch from FireGameEvent, FSN, or the Sleep worker.
 static void QueueHitFeedback(bool headHit, const float* point) {
 	DWORD now = GetTickCount();
-	if (now < g_suppressCommonHitUntil)
+	if (CommonHitSuppressed(now))
 		return;
-	g_pendingCommonHit = true;
 	g_pendingCiFeedbackHasPoint = point != nullptr;
 	if (point) memcpy(g_pendingCiFeedbackPoint, point, sizeof(g_pendingCiFeedbackPoint));
 	if (g_optHitHead) g_pendingCommonHeadHit = headHit;
-	g_pendingCommonHitAt = now + 45;
+	g_pendingCommonHitAt = now;
 }
 
 static void FlushPendingCommonHit() {
-	if (!g_pendingCommonHit) return;
+	if (!g_pendingCommonHitAt) return;
 	DWORD now = GetTickCount();
-	if (now < g_pendingCommonHitAt) return;
-	g_pendingCommonHit = false;
-	if (now < g_suppressCommonHitUntil) return;
+	if (now - *g_pendingCommonHitAt < 45u) return;
+	g_pendingCommonHitAt.reset();
+	if (CommonHitSuppressed(now)) return;
 	if (!HitModeCiAllowed()) return;
 	const char* kind = g_optHitHead && g_pendingCommonHeadHit ? "hit_head" : "hit";
 	const float* point = g_pendingCiFeedbackHasPoint ? g_pendingCiFeedbackPoint :
@@ -330,10 +348,9 @@ static void RunDeferredCiTrace() {
 	const DWORD now = GetTickCount();
 	const bool wantHit = g_hitDetectArmed.load() && HitModeCiAllowed();
 	const bool wantDamage = DamageKillHudNeedsCommonImpact();
-	const bool suppressed = now < g_suppressCommonHitUntil;
+	const bool suppressed = CommonHitSuppressed(now);
 	CiImpact batch[kCiBatchCapacity];
 	unsigned n = 0;
-	FxHpCsEnsure();
 	EnterCriticalSection(&g_fxHpCs);
 	const unsigned epoch = g_feedbackQueueEpoch.load(std::memory_order_relaxed);
 	if (!g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()
@@ -393,29 +410,27 @@ static void DropQueuedFxJobsLocked() {
 	g_fxJobsPending.store(false, std::memory_order_release);
 }
 
-void HitFeedbackClearOnMapBoundary() {
-	HitFeedbackResetStyleStreaks();
-	// Jobs contain old-map entity indices/origins. Drop them atomically instead of
-	// letting the first Paint of the new chapter dispatch stale FX or damage work.
-	FxHpCsEnsure();
+static void DiscardFeedbackWork(bool mapBoundary) {
+	// Advance the epoch and retire queued records under one lock. Listen
+	// events are drained separately and keep their own epoch checks.
 	EnterCriticalSection(&g_fxHpCs);
 	g_feedbackQueueEpoch.fetch_add(1, std::memory_order_relaxed);
-	g_lastLocalGunImpactAt = 0;
+	if (mapBoundary) g_lastLocalGunImpactAt = 0;
 	DropQueuedFxJobsLocked();
-	g_hpDropN = 0;
-	g_damageEventCount = 0;
-	g_hpDropsPending.store(false, std::memory_order_release);
-	g_damageEventsPending.store(false, std::memory_order_release);
+	DiscardHpDropsLocked();
+	DiscardDamageEventsLocked();
 	ClearCiImpactsLocked();
 	LeaveCriticalSection(&g_fxHpCs);
-	// The delayed flesh sound belongs to a hit on the old map.
+
 	HitFeedbackBloodSplatReset();
-	SiHealthResetLives();
-	g_pendingCommonHit = false;
-	g_pendingCommonHitAt = 0;
+	if (mapBoundary) SiHealthResetLives();
+	g_pendingCommonHitAt.reset();
 	ResetHeadHitRuntime();
-	CheckpointDmgResetMap();
-	ElimCkptResetSample();
+	// Pause can clear now. Map cleanup waits for a stable Paint.
+	if (!mapBoundary && g_overlayClearAt) HitFeedbackClearOverlay();
+}
+
+static void ClearFeedbackHuds() {
 	DamageSourceHudClear();
 	FriendlyFireHudClear();
 	SiAggroHudClear();
@@ -423,51 +438,31 @@ void HitFeedbackClearOnMapBoundary() {
 	WitchHpHudClear();
 	BossDmgBoardClear();
 	IgniteHudClear();
-	if (g_overlayClearAt)
-		HitFeedbackRequestOverlayClear();
 }
 
-// Pause toggle edge (Paint thread). Both directions drop queued work so stale hit/damage
-// jobs never replay after the switch. The elimination checkpoint baseline is kept.
-// Drops queued hit/damage feedback and any live screen overlay. Paint thread only.
-static void DiscardFeedbackWork() {
-	FxHpCsEnsure();
-	EnterCriticalSection(&g_fxHpCs);
-	g_feedbackQueueEpoch.fetch_add(1, std::memory_order_relaxed);
-	DropQueuedFxJobsLocked();
-	g_hpDropN = 0;
-	g_damageEventCount = 0;
-	g_hpDropsPending.store(false, std::memory_order_release);
-	g_damageEventsPending.store(false, std::memory_order_release);
-	ClearCiImpactsLocked();
-	LeaveCriticalSection(&g_fxHpCs);
-	HitFeedbackBloodSplatReset();
-	g_pendingCommonHit = false;
-	g_pendingCommonHitAt = 0;
-	ResetHeadHitRuntime();
-	if (g_overlayClearAt) HitFeedbackClearOverlay();
+void HitFeedbackClearOnMapBoundary() {
+	HitFeedbackResetStyleStreaks();
+	DiscardFeedbackWork(/*mapBoundary=*/true);
+	CheckpointDmgResetMap();
+	ElimCkptResetSample();
+	ClearFeedbackHuds();
+	if (g_overlayClearAt)
+		HitFeedbackRequestOverlayClear();
 }
 
 void HitFeedbackPauseSamplingEdgePump() {
 	static bool s_applied = false;
 	if (s_applied == g_optPauseSampling) return;
 	s_applied = g_optPauseSampling;
-	DiscardFeedbackWork();
+	DiscardFeedbackWork(/*mapBoundary=*/false);
 	CheckpointDmgResetSample();
-	DamageSourceHudClear();
-	FriendlyFireHudClear();
-	SiAggroHudClear();
-	WitchRageHudClear();
-	WitchHpHudClear();
-	BossDmgBoardClear();
-	IgniteHudClear();
+	ClearFeedbackHuds();
 	TeamHudResetRuntimeState();
 	Log("hud pause sampling: %s", s_applied ? "paused" : "resumed");
 }
 
 static void EnqueueFxJob(const FxJob& job) {
 	if (g_optPauseSampling) return;
-	FxHpCsEnsure();
 	EnterCriticalSection(&g_fxHpCs);
 	if (job.epoch != g_feedbackQueueEpoch.load(std::memory_order_relaxed) || g_fxJobN >= kFxJobMax) {
 		LeaveCriticalSection(&g_fxHpCs);
@@ -479,7 +474,6 @@ static void EnqueueFxJob(const FxJob& job) {
 }
 
 static void DrainFxQueue() {
-	FxHpCsEnsure();
 	EnterCriticalSection(&g_fxHpCs);
 	int n = g_fxJobN;
 	if (n <= 0) {
@@ -522,14 +516,14 @@ void HitFeedbackPaintPump() {
 	if (g_optPauseSampling) {
 		if (listenPending) DrainListenDamageEvents();
 		if (g_fxJobsPending.load(std::memory_order_acquire) || g_hpDropsPending.load(std::memory_order_acquire)
-			|| DamageEventQueuePending() || g_pendingCiImpactScan || g_pendingCommonHit || g_overlayClearAt)
-			DiscardFeedbackWork();
+			|| DamageEventQueuePending() || g_pendingCiImpactScan || g_pendingCommonHitAt || g_overlayClearAt)
+			DiscardFeedbackWork(/*mapBoundary=*/false);
 		return;
 	}
 	const bool fxPending = g_fxJobsPending.load(std::memory_order_acquire);
 	const bool hpPending = g_hpDropsPending.load(std::memory_order_acquire);
 	const bool damageEventPending = DamageEventQueuePending();
-	if (!fxPending && !hpPending && !damageEventPending && !listenPending && !g_pendingCiImpactScan && !g_pendingCommonHit
+	if (!fxPending && !hpPending && !damageEventPending && !listenPending && !g_pendingCiImpactScan && !g_pendingCommonHitAt
 		&& !g_overlayClearAt)
 		return;
 	static bool s_pumpLogged = false;
@@ -544,8 +538,7 @@ void HitFeedbackPaintPump() {
 		if (hpPending) DrainHpDropQueue();
 		if (damageEventPending) DrainDamageEventQueue(false);
 		HitFeedbackClearDeferredCiImpacts();
-		g_pendingCommonHit = false;
-		g_pendingCommonHitAt = 0;
+		g_pendingCommonHitAt.reset();
 		ResetHeadHitRuntime();
 		if (g_overlayClearAt) HitFeedbackClearOverlay();
 		return;
@@ -689,7 +682,7 @@ static void ApplyDlcFx(const DlcFx* fx, bool throttle, float wx, float wy, float
 		return;
 	}
 	DWORD now = GetTickCount();
-	if (throttle && now - g_lastHitFeedbackAt < 70)
+	if (throttle && HitFeedbackThrottled(now))
 		return;
 	g_lastHitFeedbackAt = now;
 
@@ -897,7 +890,7 @@ void HitFeedbackCi(const char* kind, bool throttle, bool meleeKill, bool ignoreH
 	// Shotgun pellet storms: skip resolve work when hit FX already played.
 	if (throttle && isHit) {
 		DWORD now = GetTickCount();
-		if (now - g_lastHitFeedbackAt < 70)
+		if (HitFeedbackThrottled(now))
 			return;
 	}
 	const bool isHs = !_stricmp(kind, "headshot");
@@ -922,9 +915,9 @@ void HitFeedbackCi(const char* kind, bool throttle, bool meleeKill, bool ignoreH
 }
 
 void HitFeedbackListenHit(bool witch, int hitgroup, const float* point) {
-	if (!witch) g_pendingCommonHit = false;
+	if (!witch) g_pendingCommonHitAt.reset();
 	const DWORD now = GetTickCount();
-	if (now < g_suppressCommonHitUntil || (witch && !HitFeedbackBossActiveAttack(now))) return;
+	if (CommonHitSuppressed(now) || (witch && !HitFeedbackBossActiveAttack(now))) return;
 	HitFeedbackCi(g_optHitHead && hitgroup == 1 ? "hit_head" : "hit", true, false,
 		witch && HitModeSiAllowed(), point[0], point[1], point[2]);
 }
@@ -949,7 +942,7 @@ static bool HeadHitMediaEnabled(const char* channel, bool visual, bool sound) {
 }
 
 static bool MatchSiHeadImpact(int victim, DWORD now) {
-	if (!g_optHitHead || victim <= 0 || now < g_suppressCommonHitUntil) return false;
+	if (!g_optHitHead || victim <= 0 || CommonHitSuppressed(now)) return false;
 	const DWORD recent = g_lastLocalGunImpactAt.load(std::memory_order_relaxed);
 	if (!recent || now - recent > kHeadImpactMatchMs) return false;
 	if (!HeadHitMediaEnabled("si", g_optIcon && g_optSiVisual, g_optSound && g_optSiSound)
@@ -980,7 +973,7 @@ void HitFeedbackSiHit(float wx, float wy, float wz, int gunVictim, int serverHit
 	if (!HitModeSiAllowed() || !SiChannelOn()) return;
 	// Coalesce hit feedback before resolving its style.
 	DWORD now = GetTickCount();
-	if (now - g_lastHitFeedbackAt < 70)
+	if (HitFeedbackThrottled(now))
 		return;
 	BloodSplatNoteHit();
 
@@ -1127,7 +1120,7 @@ static void FeedbackSiKill(void* ev) {
 	if (!g_engine || !EngInGame() || !ev || !SiChannelOn()) return;
 	if (!g_optSound && !g_optIcon) return;
 	BloodSplatNoteHit();
-	g_suppressCommonHitUntil = GetTickCount() + 400;
+	g_hitSuppressionStartedAt = GetTickCount();
 
 	bool hs = EvBool(ev, "headshot") || EvInt(ev, "hitgroup", 0) == 1;
 	bool melee = EventWeaponIsMelee(ev);
@@ -1189,7 +1182,6 @@ void HitFeedbackOnBulletImpact(void* ev) {
 
 	DWORD now = GetTickCount();
 	const float point[3] = { EvFloat(ev, "x"), EvFloat(ev, "y"), EvFloat(ev, "z") };
-	FxHpCsEnsure();
 	EnterCriticalSection(&g_fxHpCs);
 	if (epoch != g_feedbackQueueEpoch.load(std::memory_order_relaxed)) {
 		LeaveCriticalSection(&g_fxHpCs);
@@ -1200,8 +1192,8 @@ void HitFeedbackOnBulletImpact(void* ev) {
 	g_lastLocalGunImpactAt.store(now, std::memory_order_relaxed);
 	// Keep the 3D path even when hit feedback is off or suppressed.
 	if (!g_optPauseSampling && (DamageKillHudNeedsCommonImpact() || CfXhairWanted()
-		|| (HitModeCiAllowed() && g_hitDetectArmed.load() && now >= g_suppressCommonHitUntil
-			&& !g_pendingCommonHit)))
+		|| (HitModeCiAllowed() && g_hitDetectArmed.load() && !CommonHitSuppressed(now)
+			&& !g_pendingCommonHitAt)))
 		QueueCiImpactLocked(point, now, !ListenIsHost());
 	LeaveCriticalSection(&g_fxHpCs);
 }
@@ -1227,11 +1219,10 @@ void HitFeedbackOnKill(void* ev, bool specialInfected) {
 	}
 	const bool blast = specialInfected ? (EvInt(ev, "type", 0) & (1 << 6)) != 0 : EvBool(ev, "blast");
 	if (!blast) CfXhairNoteHit();
-	g_pendingCommonHit = false;
-	g_pendingCommonHitAt = 0;
+	g_pendingCommonHitAt.reset();
 	if (!DamageKillHudNeedsCommonImpact())
 		HitFeedbackClearDeferredCiImpacts();
-	g_suppressCommonHitUntil = GetTickCount() + 400;
+	g_hitSuppressionStartedAt = GetTickCount();
 	if (specialInfected)
 		FeedbackSiKill(ev);
 	else {

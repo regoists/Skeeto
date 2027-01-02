@@ -18,7 +18,6 @@
 #include "chapstats/skeeto_checkpoint_stats.h"
 #include "bus/engine/skeeto_netvars.h"
 #include "hud/satellite/skeeto_hud.h"
-#include "clientux/combat/skeeto_hit_feedback_runtime_externs.h"
 #include "settings/skeeto_settings_registry.h"
 #include "shared/skeeto_runtime.h"
 
