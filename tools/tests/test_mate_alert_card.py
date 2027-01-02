@@ -100,8 +100,8 @@ int main(){
  TeamHudSlot s{};
  s.present=true; s.incap=true; s.hp=150; s.revive=.62f;
  wcscpy_s(s.name,L"ABCDEFGHIJKLMOPQRSTUV");
- s.wep=TW_M16; s.side=TW_Pistol; s.clip=10; s.ammo=9999;
- s.nade=TW_Bile; s.kit=TW_Kit; s.pills=TW_Pills;
+ s.gear.wep=TW_M16; s.gear.side=TW_Pistol; s.gear.clip=10; s.gear.ammo=9999;
+ s.gear.nade=TW_Bile; s.gear.kit=TW_Kit; s.gear.pills=TW_Pills;
  const int bw[]={360,400,320,340,380,360,360}, bh[]={108,56,48,104,120,104,90};
  for(int pct:{65,100,135})
  for(int font:{22,72})
@@ -140,21 +140,21 @@ int main(){
  g_teamFontSm=g_teamFontSmPx=18;
  atlas=true;
  capacityCalls=items=gearY=0;hasAmmo=false;
- TeamHudPaintGear(s,0,24,56,28,26,196);
+ TeamHudPaintGear(s.gear,0,24,56,28,26,196);
  assert(items==5 && !hasAmmo && capacityCalls==0 && gearEnd==196);
  capacityCalls=items=gearY=0;hasAmmo=false;
- TeamHudPaintGear(s,0,24,56,28,26,280);
+ TeamHudPaintGear(s.gear,0,24,56,28,26,280);
  assert(items==5 && hasAmmo && capacityCalls==1 && gearEnd==280);
  assert(ammoHeight==16);
  // When space is tight, reduce only enough to retain the reserve.
  capacityCalls=items=gearY=ammoHeight=0;hasAmmo=false;
- TeamHudPaintGear(s,0,24,56,28,26,264);
+ TeamHudPaintGear(s.gear,0,24,56,28,26,264);
  assert(items==5 && hasAmmo && ammoHeight==13 && gearEnd<=264);
 }
 """
 team = (CORE / "hud/team/skeeto_team_hud.cpp").read_text(encoding="utf-8-sig")
 source = source.replace("%CARD%", "\n".join(
-    block(team, rf"^(?:void|COLORREF|bool) {name}\([^;\)]+\) \{{") for name in
+    block(team, rf"^(?:static )?(?:void|COLORREF|bool) {name}\([^;\)]+\) \{{") for name in
     ("TeamHudCardWHAtScale", "TeamHudHpCol", "TeamHudPaintPipsVert", "TeamHudFillChamfer",
      "TeamHudPaintGear", "TeamHudPaintCard")))
 with TemporaryDirectory(prefix="skeeto-mate-card-") as tmp:

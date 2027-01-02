@@ -114,7 +114,7 @@ void gear(const Loadout& l) {
 		}
 		stamp(live ? TrackKey : PitKey,x,y,White,l.kinds[i] ? 255 : 126);
 		number(x+17,y+11,13,i+1,Ink);
-		icon(x+16,y+13,w-32,live ? 47 : 34,l.kinds[i],l.me.melee);
+		icon(x+16,y+13,w-32,live ? 47 : 34,l.kinds[i],l.gear.melee);
 		x+=w-10;
 	}
 }

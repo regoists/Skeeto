@@ -22,8 +22,8 @@ static int g_ammoHudScale=100,g_ammoHudFont=16,g_ammoHudLayoutFont=16;
 enum { kFontFlagAntiAlias=0x10, kFontFlagDropShadow=0x80 };
 static int g_offActiveWeapon=0,held=100;
 static int mask=0,primaryReads=0,secondaryReads=0,shownClip=-1,shownReserve=-1,shownSide=-1;
-struct TeamHudSlot{int wep=1,side=2,priWepIdx=100,sideWepIdx=101,clip=-1,ammo=-1,sideClip=-1;};
-struct GearCache{DWORD nextReadAt=999;};static GearCache g_teamHudGearCache[33];
+struct SurvivorGear{int wep=1,side=2,priWepIdx=100,sideWepIdx=101,clip=-1,ammo=-1,sideClip=-1;};
+int g_localUserId=101;
 static bool HudMenuPage(int){return preview;}
 static bool HudLayoutSubPage(){return layout;}
 static bool HudLayoutPeer(bool opt,int){return layout&&opt&&!preview;}
@@ -45,8 +45,8 @@ static void* EntGet(int index){return index == 100 ? (void*)&weapon : (void*)&he
 static bool EntReadable(void*){return true;}
 static bool PtrCommitted(void* ptr){if(ptr == &weapon.rounds) ++countReads; return true;}
 static int EntIndexFromHandle(int handle){return handle;}
-static void TeamHudReadWepsCached(void*,int,TeamHudSlot*,unsigned){++gearReads;}
-static void TeamHudReadWeps(void*,TeamHudSlot*){}
+static void ReadSurvivorGear(void*,int,int,SurvivorGear&,DWORD){++gearReads;}
+static int ReadActiveLocalGear(void*,int,SurvivorGear&){return held;}
 static bool WeaponUsesPrimaryOrSideSlot(int kind){return kind==1||kind==2;}
 static bool WeaponIsPrimary(int kind){return kind==1;}
 static void ReadWeaponAmmo(void*,int index,int,int* clip,int* reserve){

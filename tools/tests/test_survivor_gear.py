@@ -4,15 +4,15 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from skeeto_core_paths import locate
-from test_support.harness import block, compile_run
+from test_support.harness import compile_run
 
 HOST = r'''
-#include "hud/team/skeeto_team_roster.h"
+#include "hud/team/skeeto_survivor_gear.h"
 #include <cassert>
-#include <cctype>
+#include <cstdint>
 #include <cstring>
 
-struct Pawn { int handles[16]; };
+struct Pawn { int handles[16]; int active; };
 Pawn player{{1,2,3,4,5,6,7,8}}, other{{1}};
 const char* classes[] = {nullptr, "CWeaponAK47", "CPistol", "CPipeBomb",
     "CFirstAidKit", "CPainPills", nullptr, "CVomitJar", "CWeaponMelee"};
@@ -22,9 +22,9 @@ void* badAddress;
 bool hasStem;
 DWORD tick = 100;
 #define GetTickCount() tick
-TeamHudGearCache g_teamHudGearCache[33]{};
+int g_offActiveWeapon=offsetof(Pawn,active), g_localUserId=301;
 bool EntReadable(void* p) { return p != nullptr; }
-bool PtrCommitted(void* p) { return p != badAddress; }
+bool PtrCommitted(const void* p) { return p != badAddress; }
 int EntIndexFromHandle(int handle) { ++probes; return handle; }
 void* EntGet(int index) { return &classes[index]; }
 bool EntNetworkable(int index) { return index != 7; }
@@ -54,10 +54,10 @@ int main() {
     assert(WeaponKindFromEvent("RIFLE_AK47") == TW_Ak);
     assert(WeaponKindFromEvent("fireaxe") == TW_Melee);
     assert(WeaponKindFromEvent("weapon_hunting_rifle") == TW_Hunt);
-    TeamHudSlot out{};
+    SurvivorGear out{};
     auto sample = [&](DWORD time, DWORD age, int walks, Pawn& pawn) {
         tick = time;
-        TeamHudReadWepsCached(&pawn, 32, &out, age);
+        ReadSurvivorGear(&pawn, 32, 301, out, age);
         assert(probes == walks * 16);
     };
     sample(100, 250, 1, player);
@@ -87,21 +87,45 @@ int main() {
     // A partial handle array is different from an empty or stale slot.
     badAddress = &player.handles[2];
     tick = 184;
-    TeamHudReadWepsCached(&player, 32, &out, 100);
+    ReadSurvivorGear(&player, 32, 301, out, 100);
     assert(probes == 130 && !out.nadeValid && !out.nade && out.side == TW_Pistol && out.sideClip == 15);
+
+    // Reused address and slot, new userid. Rebuild before the old deadline.
+    badAddress = nullptr;
+    probes = queries = 0;
+    ReadSurvivorGear(&player, 32, 302, out, 100);
+    assert(probes == 16 && out.nadeValid && out.side == TW_Melee);
+    ResetSurvivorGear();
+    ReadSurvivorGear(&player, 32, 302, out, 100);
+    assert(probes == 32);
+
+    // Text and graphic ammo consume the same active handle. A held-weapon
+    // change invalidates once, even when neither widget had time to expire.
+    ResetSurvivorGear();
+    probes = queries = 0;
+    player.active = 1;
+    assert(ReadActiveLocalGear(&player, 32, out) == 1 && probes == 17);
+    assert(ReadActiveLocalGear(&player, 32, out) == 1 && probes == 18);
+    player.active = 8;
+    assert(ReadActiveLocalGear(&player, 32, out) == 8 && probes == 35);
+    ReadSurvivorGear(&player, 32, g_localUserId, out, 100);
+    assert(probes == 35 && queries == 14);
+    player.active = 0;
+    assert(ReadActiveLocalGear(&player, 32, out) == 0 && probes == 51);
+    // Larger local indices use the uncached walk without touching server reserve.
+    int reads = serverReads;
+    ReadSurvivorGear(&player, 33, 303, out, 100);
+    ReadSurvivorGear(&player, 33, 303, out, 100);
+    assert(probes == 83 && serverReads == reads && out.ammo == -1);
 }
 '''
 
 
 def main():
-    hud = locate("skeeto_team_hud.cpp").read_text(encoding="utf-8-sig")
-
-    def functions(source, names):
-        return "\n".join(block(source, rf"^(?:bool|int|void) {name}\([^;]*?\) \{{") for name in names)
-
+    gear = locate("skeeto_survivor_gear.cpp").read_text(encoding="utf-8-sig")
     fixture = "\n".join([
         '#include "shared/skeeto_weapon_kind.cpp"',
-        HOST, functions(hud, ["TeamHudReadWeps", "TeamHudCopyGear", "TeamHudReadWepsCached"]), CASES,
+        HOST, gear[gear.index("namespace {"):], CASES,
     ])
     with TemporaryDirectory(prefix="skeeto-survivor-gear-") as temp:
         compile_run(fixture, Path(temp))

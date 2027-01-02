@@ -1,3 +1,5 @@
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "hud/team/skeeto_survivor_gear.h"
 #include "bus/helpers/skeeto_model_lookup.h"
 #include "bus/engine/skeeto_netvars.h"
 #include "bus/helpers/skeeto_event_player.h"
@@ -181,13 +183,8 @@ void ItemHudSample() {
 	if (local <= 0) return;
 	void* me = EntGet(local);
 	if (!EntReadable(me) || LocalIsSpectating()) return;
-	TeamHudSlot tmp{};
-	// Same 100 ms cadence as before, but share the local inventory snapshot with
-	// Team/Ammo HUD consumers instead of doing a second 16-handle walk.
-	if (local <= 32)
-		TeamHudReadWepsCached(me, local, &tmp, 100u);
-	else
-		TeamHudReadWeps(me, &tmp);
+	SurvivorGear tmp;
+	ReadSurvivorGear(me, local, g_localUserId, tmp, 100u);
 	g_itemHudNade = tmp.nade;
 	g_itemHudKit = tmp.kit;
 	g_itemHudPills = tmp.pills;

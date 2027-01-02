@@ -60,7 +60,7 @@ bool HudSuitesBegin() {
 	if (ui.self) {
 		const auto& me = *ui.self;
 		if (!me.present || me.dead || !me.sampledPawn || me.sampledPawn != EntGet(me.ent)
-			|| !me.nadeValid || g_offActiveWeapon < 0 || g_offActiveWeapon > 0x4000) return false;
+			|| !me.gear.nadeValid || g_offActiveWeapon < 0 || g_offActiveWeapon > 0x4000) return false;
 	}
 	if (!MenuEnsureSurf() || SurfUiFontsHeld()) return false;
 	int sw,sh;

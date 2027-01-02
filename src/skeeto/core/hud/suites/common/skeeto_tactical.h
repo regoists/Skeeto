@@ -41,7 +41,7 @@ public:
 void plate(Region r,float x,float y,float w,float h,DWORD color=0xffffffff);
 void item(int kind, const char* melee, bool dualPistols, float x, float y, float w, float h, bool center = true);
 void title(int kind, const char* melee, bool dualPistols, float rightX, float y);
-bool dual(const TeamHudSlot& me);
+bool dual(const SurvivorGear& gear);
 void portrait(const TeamHudSlot& member, float x, float y, float w, float h, float tiltOrigin);
 void name(const TeamHudSlot& member, float x, float cy, float w, float h, DWORD color, bool large = false);
 }

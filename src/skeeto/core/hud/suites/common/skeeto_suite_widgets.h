@@ -41,7 +41,7 @@ inline void face(const TeamHudSlot& s,int index,int x,int y,int size) {
 }
 
 inline void supplies(const TeamHudSlot& s,int x,int y,int size=22) {
-	const int kinds[]={s.nade,s.kit,s.pills};
+	const int kinds[]={s.gear.nade,s.gear.kit,s.gear.pills};
 	for (int i=0;i<3;++i) icon(x+i*(size+5),y,size,size,kinds[i]);
 }
 
@@ -77,6 +77,6 @@ inline COLORREF rounds(const Loadout& l) {
 }
 
 inline void activeWeapon(const Loadout& l,int x,int y,int w,int h) {
-	if (l.slot>=0) icon(x,y,w,h,l.kinds[l.slot],l.me.melee);
+	if (l.slot>=0) icon(x,y,w,h,l.kinds[l.slot],l.gear.melee);
 }
 }

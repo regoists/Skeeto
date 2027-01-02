@@ -1,6 +1,6 @@
 #include "hud/suites/common/skeeto_loadout_icons.h"
 #include "hud/team/skeeto_team_hud_icons.h"
-#include "hud/team/skeeto_team_roster.h"
+#include "hud/team/skeeto_survivor_gear.h"
 #include "hud/ammo/skeeto_weapon_capacity.h"
 #include "bus/commands/skeeto_skcmd_register.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
@@ -306,8 +306,8 @@ void loadoutIconsLevelInit() {
     if (wanted()) load();
 }
 
-bool loadoutDual(const TeamHudSlot& me) {
-    return me.side == TW_Pistol && WeaponDualPistols(me.sideWepIdx);
+bool loadoutDual(const SurvivorGear& gear) {
+    return gear.side == TW_Pistol && WeaponDualPistols(gear.sideWepIdx);
 }
 
 const char* loadoutId(int kind, const char* melee, bool dual) {

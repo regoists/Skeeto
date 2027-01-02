@@ -1,3 +1,5 @@
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "hud/team/skeeto_survivor_gear.h"
 #include "bus/helpers/skeeto_weapon_readout.h"
 #include "bus/engine/skeeto_netvars.h"
 #include "hud/ammo/skeeto_weapon_capacity.h"
@@ -121,29 +123,8 @@ void AmmoHudPaintHud() {
 	if (local > 0) {
 		void* me = EntGet(local);
 		if (EntReadable(me)) {
-			// Inventory topology is comparatively slow-changing. Reuse the bounded
-			// Team HUD gear cache instead of resolving all 16 weapon handles and
-			// network class names every Paint. Active-weapon changes invalidate the
-			// local slot immediately; clip/reserve values remain freshly sampled below.
-			static int s_ownerEnt = 0;
-			static int s_activeHandle = 0;
-			int activeHandle = 0;
-			if (g_offActiveWeapon >= 0 && g_offActiveWeapon <= 0x4000) {
-				int* ph = (int*)((uint8_t*)me + g_offActiveWeapon);
-				if (PtrCommitted(ph)) activeHandle = *ph;
-			}
-			if (s_ownerEnt != local || s_activeHandle != activeHandle) {
-				if (local <= 32)
-					g_teamHudGearCache[local].nextReadAt = 0;
-				s_ownerEnt = local;
-				s_activeHandle = activeHandle;
-			}
-			TeamHudSlot tmp{};
-			if (local <= 32)
-				TeamHudReadWepsCached(me, local, &tmp, 100u);
-			else
-				TeamHudReadWeps(me, &tmp);
-			const int activeIdx = activeHandle ? EntIndexFromHandle(activeHandle) : 0;
+			SurvivorGear tmp;
+			const int activeIdx = ReadActiveLocalGear(me, local, tmp);
 			// Identity stays cached; refresh only the held gun's numbers each Paint.
 			if (wantPri && activeIdx > 0 && activeIdx == tmp.priWepIdx
 				&& WeaponIsPrimary(tmp.wep) && WeaponUsesPrimaryOrSideSlot(tmp.wep)) {
@@ -269,30 +250,8 @@ static bool AmmoGfxSampleClip(int* outClip, int* outMax) {
 	if (local <= 0) return false;
 	void* me = EntGet(local);
 	if (!EntReadable(me)) return false;
-	// Same active-weapon invalidation as AmmoHudPaintHud: gear cache is 100ms,
-	// but graphic ammo must follow primary↔side swaps immediately.
-	static int s_ownerEnt = 0;
-	static int s_activeHandle = 0;
-	int activeHandle = 0;
-	if (g_offActiveWeapon >= 0 && g_offActiveWeapon <= 0x4000) {
-		int* ph = (int*)((uint8_t*)me + g_offActiveWeapon);
-		if (PtrCommitted(ph)) activeHandle = *ph;
-	}
-	if (s_ownerEnt != local || s_activeHandle != activeHandle) {
-		if (local <= 32)
-			g_teamHudGearCache[local].nextReadAt = 0;
-		s_ownerEnt = local;
-		s_activeHandle = activeHandle;
-	}
-	TeamHudSlot tmp{};
-	if (local <= 32)
-		TeamHudReadWepsCached(me, local, &tmp, 100u);
-	else
-		TeamHudReadWeps(me, &tmp);
-
-	int activeIdx = 0;
-	if (activeHandle)
-		activeIdx = EntIndexFromHandle(activeHandle);
+	SurvivorGear tmp;
+	const int activeIdx = ReadActiveLocalGear(me, local, tmp);
 
 	int wepIdx = 0;
 	int kind = TW_None;
@@ -572,11 +531,8 @@ void UpgradeAmmoHudPaint() {
 	if (local > 0 && g_offUpgradeBitVec >= 0 && g_offUpgradeBitVec <= 0x4000) {
 		void* me = EntGet(local);
 		if (EntReadable(me)) {
-			TeamHudSlot tmp{};
-			if (local <= 32)
-				TeamHudReadWepsCached(me, local, &tmp, 100u);
-			else
-				TeamHudReadWeps(me, &tmp);
+			SurvivorGear tmp;
+			ReadSurvivorGear(me, local, g_localUserId, tmp, 100u);
 			const int wepIdx = tmp.priWepIdx;
 			if (wepIdx > 0 && wepIdx < 2048 && WeaponUsesPrimaryOrSideSlot(tmp.wep)) {
 				void* wep = EntGet(wepIdx);

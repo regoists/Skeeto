@@ -1,3 +1,4 @@
+#include "hud/team/skeeto_survivor_gear.h"
 #include "shared/skeeto_weapon_kind.h"
 #include "bus/engine/skeeto_netvars.h"
 #include "tab/skeeto_tab_board.h"
@@ -246,7 +247,7 @@ static void TabBoardGather() {
 			int v = 0;
 			const bool prDead = pr && TabPrRead(pr, TabPrField::Alive, i, &v) && v == 0;
 			const bool dead = s.dead || prDead;
-			if (gearOk && !dead) TeamHudReadWepsCached(e, i, &s, 250u);
+			if (gearOk && !dead) ReadSurvivorGear(e, i, pi.userid, s.gear, 250u);
 			r.ch = (prop >= 0 && prop < kTeamHudCharMax) ? prop : -1;
 			r.hp = dead ? 0 : s.hp;
 			r.maxHp = s.maxHp > 0 ? s.maxHp : 100;
@@ -260,14 +261,14 @@ static void TabBoardGather() {
 			r.revives = HudReadEntityIntOr(e, g_offReviveCount, -1);
 			if (r.revives < 0 || r.revives > 9) r.revives = -1;
 			if (!dead) {
-				r.wep = s.wep;
-				r.side = s.side;
-				r.clip = s.clip;
-				r.ammo = s.ammo;
-				r.nade = s.nade;
-				r.kit = s.kit;
-				r.pills = s.pills;
-				memcpy(r.melee, s.melee, sizeof(r.melee));
+				r.wep = s.gear.wep;
+				r.side = s.gear.side;
+				r.clip = s.gear.clip;
+				r.ammo = s.gear.ammo;
+				r.nade = s.gear.nade;
+				r.kit = s.gear.kit;
+				r.pills = s.gear.pills;
+				memcpy(r.melee, s.gear.melee, sizeof(r.melee));
 			} else {
 				r.wep = r.side = r.nade = r.kit = r.pills = TW_None;
 				r.clip = r.ammo = -1;

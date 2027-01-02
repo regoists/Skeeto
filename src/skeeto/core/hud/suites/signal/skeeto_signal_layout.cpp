@@ -48,7 +48,7 @@ void squad(const TeamHudSlot* const* rows, int n) {
 		healthRail(s,i,99,cy+7);
 		if (!s.dead) {
 			box(354,cy-14,1,29,Paper,48);
-			const int gear[] = {s.nade,s.kit,s.pills};
+			const int gear[] = {s.gear.nade,s.gear.kit,s.gear.pills};
 			for (int k=0; k<3; ++k) {
 				if (gear[k]) icon(368+37*k,cy-15,30,31,gear[k]);
 				else box(379+37*k,cy,8,2,Muted,84);
@@ -93,7 +93,7 @@ void gauge(const Gauge& g) {
 }
 
 void weapon(const Loadout& l) {
-	const auto& [me,kinds,slot,clip,reserve,capacity]=l;
+	const auto& [gear,kinds,slot,clip,reserve,capacity]=l;
 	const int kind = slot >= 0 ? kinds[slot] : TW_None;
 	const int x = ui.w-546, y = ui.h-103;
 	if (clip >= 0) {
@@ -107,7 +107,7 @@ void weapon(const Loadout& l) {
 	// The large silhouette, caption and its slot all share the same identity.
 	if (kind) {
 		label(ui.caption,x+292,y-86,220,TeamHudWepLabel(kind),Gold,true);
-		icon(x+303,y-72,205,55,kind,me.melee);
+		icon(x+303,y-72,205,55,kind,gear.melee);
 	}
 	constexpr int offsets[] = {0,142,254,341,428};
 	constexpr int plates[] = {Plate,Secondary,Item,Item,Item};
@@ -128,7 +128,7 @@ void weapon(const Loadout& l) {
 			box(tx+17,y,w-18,3,Gold);
 			stamp(Accent,tx+4,y+57,Gold);
 		}
-		if (kinds[i]) icon(tx+17,y+17,w-34,39,kinds[i],me.melee);
+		if (kinds[i]) icon(tx+17,y+17,w-34,39,kinds[i],gear.melee);
 		else box(tx+w/2-5,y+35,10,2,Muted,80);
 	}
 }

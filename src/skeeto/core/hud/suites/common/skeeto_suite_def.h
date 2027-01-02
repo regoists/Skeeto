@@ -10,7 +10,7 @@ namespace hud_suite {
 struct Palette { COLORREF paper, muted, ink, healthy, warning, danger; };
 
 struct Loadout {
-	const TeamHudSlot& me;
+	const SurvivorGear& gear;
 	const int (&kinds)[5];
 	int slot, clip, reserve, capacity;
 };

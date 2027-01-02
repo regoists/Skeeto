@@ -81,7 +81,7 @@ void squad(const TeamHudSlot* const* rows, int n) {
 			label(ui.micro,x+1,y+56,w,state,c);
 		}
 		if (!s.dead) {
-			const int gear[]={s.nade,s.kit,s.pills};
+			const int gear[]={s.gear.nade,s.gear.kit,s.gear.pills};
 			const int shift=state ? 26 : 0;
 			for (int k=0;k<3;++k) {
 				icon(l+shift+(state ? 24 : 31)*k,y+43,state ? 21 : 26,24,gear[k]);
@@ -146,7 +146,7 @@ void gauge(const Gauge& g) {
 }
 
 void weapon(const Loadout& l) {
-	const auto& [me,kinds,slot,clip,reserve,capacity]=l;
+	const auto& [gear,kinds,slot,clip,reserve,capacity]=l;
 	const int center=ui.w/2, cy=ui.h-91;
 	// Five cards, indexed by distance from the middle. Their outlines turn
 	// with the fan while the live item silhouettes stay upright.
@@ -159,7 +159,7 @@ void weapon(const Loadout& l) {
 		soft(card,x-42,y-54,84,108,selected ? RGB(172,40,30) : Ink,selected ? 224 : 108,d<0);
 		soft(card+1,x-42,y-54,84,108,color,selected ? 255 : 154,d<0);
 		number(x-5+3*d,y-29,13,i+1,color);
-		if (kinds[i]) icon(x-26,y-16,52,42,kinds[i],me.melee);
+		if (kinds[i]) icon(x-26,y-16,52,42,kinds[i],gear.melee);
 		else box(x-6,y+4,12,2,Muted);
 		if (selected) box(x-10-3*d,y+32,20,3,Paper);
 	}
@@ -169,7 +169,7 @@ void weapon(const Loadout& l) {
 	const auto color=loaded && clip*10<=capacity ? Coral : loaded && clip*5<=capacity ? Gold : Paper;
 	const int used=loaded ? number(x,cy,clip>999 ? 35 : clip>99 ? 55 : 70,clip,color,false,true)+10 : 0;
 	const int remaining=246-used;
-	icon(x+used,cy-30,remaining,36,kind,me.melee);
+	icon(x+used,cy-30,remaining,36,kind,gear.melee);
 	if (loaded && slot==0) {
 		const int w=number(x+246,cy+23,reserve>999 ? 16 : 20,reserve,Gold,true);
 		label(ui.micro,x+used,cy+23,remaining-w-7,TeamHudWepLabel(kind),Paper);

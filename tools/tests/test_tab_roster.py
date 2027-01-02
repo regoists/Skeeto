@@ -94,12 +94,12 @@ bool TeamHudReadBool(void*,int){return false;}
 float TeamHudReadProgressFrac(void*,float* =nullptr){return -1.f;}
 int gearRequests, lastSlot;
 DWORD maxAge;
-void TeamHudReadWepsCached(void*,int slot,TeamHudSlot*,DWORD age){
+void ReadSurvivorGear(void*,int slot,int,SurvivorGear&,DWORD age){
     ++gearRequests;
     lastSlot = slot;
     maxAge = age;
 }
-TeamHudGearCache g_teamHudGearCache[33]{};
+void ResetSurvivorGear(){}
 void WeaponCapacityReset(){}
 const wchar_t* TeamHudCharName(int){return L"Character";}
 #define UiText(key, text) text

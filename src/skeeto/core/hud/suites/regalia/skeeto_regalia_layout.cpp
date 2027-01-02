@@ -111,7 +111,7 @@ void weapon(const Loadout& l) {
 			if(t<1) sparkle(x+12+int(54*t),y+54,t);
 		}
 		number(x+10,y+13,13,i+1,active ? Paper : Brass);
-		icon(x+11,y+16,56,35,l.kinds[i],l.me.melee);
+		icon(x+11,y+16,56,35,l.kinds[i],l.gear.melee);
 	}
 }
 

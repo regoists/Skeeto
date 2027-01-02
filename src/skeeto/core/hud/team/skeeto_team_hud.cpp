@@ -25,7 +25,7 @@
 #include "shared/skeeto_mission.h"
 #include "bus/engine/skeeto_netvars.h"
 #include "clientux/system/skeeto_bot_names.h"
-#include "clientux/listen/skeeto_listen_local.h"
+#include "hud/team/skeeto_survivor_gear.h"
 #include <cstring>
 #include <cstdio>
 #include <cmath>
@@ -82,10 +82,6 @@ void TeamHudDrawSiMark(int x, int y, int sz, int cap);
 void TeamHudDrawCornerTicks(int x, int y, int w, int h, COLORREF rgb, int a);
 void TeamHudEnsureFonts();
 const wchar_t* TeamHudMeleeLabel(const char* stem);
-void TeamHudReadWeps(void* e, TeamHudSlot* s);
-bool TeamHudFullReady(bool menuPreview = false);
-void TeamHudCopyGear(TeamHudSlot* dst, const TeamHudSlot& src);
-void TeamHudReadWepsCached(void* e, int entIdx, TeamHudSlot* s, DWORD maxAgeMs = 250u);
 int TeamHudPropFromName(const char* n);
 bool TeamHudEntGhostObs(void* e);
 int TeamHudEntPriority(void* e, int entIdx);
@@ -94,7 +90,6 @@ void TeamHudFillSlot(TeamHudSlot& s, void* e, int entIdx, int faceCh, bool isLoc
 void TeamHudFillChamfer(int x, int y, int w, int h, int cut);
 void TeamHudPaintFaceAt(const TeamHudSlot& s, int layoutSlot, int fx, int fy, int face, bool empty);
 void TeamHudPaintPipsVert(int x, int y, int pw, int ph, int n, int hp, int tempHp, int capHp, COLORREF hc);
-void TeamHudPaintGear(const TeamHudSlot& s, int wx, int wy, int wepW, int wepH, int item, int rightEdge);
 void TeamHudPaintCard(const TeamHudSlot& s, int layoutSlot, int x, int y, int w, int h, bool preview, bool selfPanel);
 const wchar_t* TeamHudCapVerb(int cap, bool hanging);
 
@@ -688,126 +683,16 @@ const wchar_t* TeamHudMeleeLabel(const char* stem) {
 	return UiText(UiId::Text_2283d3cc, L"近战");
 }
 
-void TeamHudReadWeps(void* e, TeamHudSlot* s) {
-	s->wep = TW_None;
-	s->side = TW_None;
-	s->clip = -1;
-	s->ammo = -1;
-	s->sideClip = -1;
-	s->priWepIdx = 0;
-	s->sideWepIdx = 0;
-	s->nadeIdx = s->kitIdx = s->pillsIdx = 0;
-	s->nade = TW_None;
-	s->nadeValid = false;
-	s->kit = TW_None;
-	s->pills = TW_None;
-	s->melee[0] = 0;
-	// Spectating still needs other players' loadouts for Tab; Team/Item HUD paint stays gated.
-	if (!e || !EntReadable(e)) return;
-	int pri = TW_None, side = TW_None;
-	int priIdx = 0, sideIdx = 0;
-	if (g_offMyWeapons >= 0 && g_offMyWeapons <= 0x4000) {
-		bool inventoryValid = true;
-		for (int i = 0; i < 16; ++i) {
-			int* ph = (int*)((uint8_t*)e + g_offMyWeapons + i * 4);
-			if (!PtrCommitted(ph)) {
-				inventoryValid = false;
-				break;
-			}
-			const int idx = EntIndexFromHandle(*ph);
-			if (idx <= 0) continue;
-			void* wep = EntGet(idx);
-			if (!EntNetworkable(idx) || !EntReadable(wep)) {
-				// A just-thrown weapon can retain a stale handle for one snapshot.
-				// It is not evidence that the whole owner inventory is unreadable.
-				continue;
-			}
-			const char* wcn = EntNetClassName(idx);
-			if (!wcn || !wcn[0]) {
-				// Other slots may be transiently non-networked while inventory state
-				// remains usable. Do not suppress a confirmed throwable disappearance.
-				continue;
-			}
-			int k = WeaponKindAtEntity(idx, wcn);
-			if (k == TW_None) continue;
-			if (WeaponIsThrowable(k)) { s->nade = k; s->nadeIdx = idx; continue; }
-			if (WeaponIsKit(k)) { s->kit = k; s->kitIdx = idx; continue; }
-			if (WeaponIsPills(k)) { s->pills = k; s->pillsIdx = idx; continue; }
-			if (WeaponIsSidearm(k)) {
-				side = k;
-				sideIdx = idx;
-				if (k == TW_Melee)
-					ReadMeleeStem(idx, s->melee, 24);
-				continue;
-			}
-			if (WeaponIsPrimary(k)) { pri = k; priIdx = idx; }
-		}
-		s->nadeValid = inventoryValid;
-	}
-	if (pri != TW_None)
-		ReadWeaponAmmo(e, priIdx, pri, &s->clip, &s->ammo);
-	else if (side != TW_None)
-		ReadWeaponAmmo(e, sideIdx, side, &s->clip, &s->ammo);
-	if (side != TW_None && WeaponUsesPrimaryOrSideSlot(side))
-		ReadWeaponAmmo(e, sideIdx, side, &s->sideClip, nullptr);
-	s->priWepIdx = priIdx;
-	s->sideWepIdx = sideIdx;
-	s->wep = pri;
-	s->side = side;
-}
-
 bool TeamHudFullReady(bool menuPreview) {
 	if (menuPreview) return true;
 	return g_engine && EngInGame() && !EngDrawingLoading();
-}
-
-void TeamHudCopyGear(TeamHudSlot* dst, const TeamHudSlot& src) {
-	if (!dst) return;
-	dst->wep = src.wep;
-	dst->side = src.side;
-	dst->clip = src.clip;
-	dst->ammo = src.ammo;
-	dst->sideClip = src.sideClip;
-	dst->priWepIdx = src.priWepIdx;
-	dst->sideWepIdx = src.sideWepIdx;
-	dst->nadeIdx = src.nadeIdx;
-	dst->kitIdx = src.kitIdx;
-	dst->pillsIdx = src.pillsIdx;
-	dst->nade = src.nade;
-	dst->nadeValid = src.nadeValid;
-	dst->kit = src.kit;
-	dst->pills = src.pills;
-	memcpy(dst->melee, src.melee, sizeof(dst->melee));
-}
-
-void TeamHudReadWepsCached(void* e, int entIdx, TeamHudSlot* s,
-	DWORD maxAgeMs) {
-	if (!s || !e || entIdx <= 0 || entIdx > 32) return;
-	if (maxAgeMs < 16u) maxAgeMs = 16u;
-	if (maxAgeMs > 1000u) maxAgeMs = 1000u;
-	TeamHudGearCache& c = g_teamHudGearCache[entIdx];
-	const DWORD now = GetTickCount();
-	const DWORD remain = c.nextReadAt ? (c.nextReadAt - now) : 0u;
-	if (c.pawn != e || !c.nextReadAt || (LONG)(now - c.nextReadAt) >= 0
-		|| (LONG)remain > (LONG)maxAgeMs) {
-		TeamHudSlot fresh{};
-		TeamHudReadWeps(e, &fresh);
-		const int gunIndex = fresh.wep != TW_None ? fresh.priWepIdx : fresh.sideWepIdx;
-		if (fresh.clip >= 0 && fresh.ammo < 0 && gunIndex > 0)
-			fresh.ammo = ListenReadPlayerReserveAmmo(entIdx, gunIndex);
-		const bool retryStem = (fresh.side == TW_Melee || fresh.wep == TW_Melee) && !fresh.melee[0];
-		c.pawn = e;
-		c.nextReadAt = now + (retryStem ? 50u : maxAgeMs);
-		c.gear = fresh;
-	}
-	TeamHudCopyGear(s, c.gear);
 }
 
 void TeamHudResetRuntimeState() {
 	WeaponCapacityReset();
 	g_teamHudGatherPaintAt = 0;
 	TeamHudPlayerInfoCacheClear();
-	memset(g_teamHudGearCache, 0, sizeof(g_teamHudGearCache));
+	ResetSurvivorGear();
 	memset(s_teamHudSlots, 0, sizeof(s_teamHudSlots));
 	s_teamHudLocal = {};
 }
@@ -1170,11 +1055,11 @@ void TeamHudFillSlot(TeamHudSlot& s, void* e, int entIdx, int faceCh, bool isLoc
 	if (!s.dead && !LocalIsSpectating()
 		&& (HudWantsDraw(g_optTeamHud, 15) || HudSuitesWanted())
 		&& TeamHudFullReady(HudMenuPage(15)))
-		TeamHudReadWepsCached(e, entIdx, &s, isLocal && HudSuitesWanted() ? 100u : 250u);
+		ReadSurvivorGear(e, entIdx, sampled ? sampled->userid : 0, s.gear, isLocal && HudSuitesWanted() ? 100u : 250u);
 	TeamHudApplyName(s, entIdx, faceCh, showIdleOwner, sampled);
 	if (!s.dead && s.idleOwnerUid > 0 && s.idleOwnerUid == g_localUserId
 		&& g_dbgLocalTeam.load(std::memory_order_relaxed) == 1 && HudSuitesWanted())
-		TeamHudReadWepsCached(e, entIdx, &s, 200u);
+		ReadSurvivorGear(e, entIdx, s.userid, s.gear, 200u);
 	if (g_optHudSteamAvatars && sampled)
 		s.steamAccount = TabAvatarPlayerAccount(*sampled);
 	if (s.cap && s.capAtk > 0)
@@ -1433,9 +1318,8 @@ void TeamHudPaintPipsVert(int x, int y, int pw, int ph, int n, int hp, int tempH
 	}
 }
 
-void TeamHudPaintGear(const TeamHudSlot& s, int wx, int wy,
+static void TeamHudPaintGear(const SurvivorGear& s, int wx, int wy,
 	int wepW, int wepH, int item, int rightEdge) {
-	if (s.dead || LocalIsSpectating()) return;
 	// Pack left→right (pri / ammo / sec / items). Wide weapon cells keep native icon AR.
 	int priKind = WeaponIsPrimary(s.wep) ? s.wep : TW_None;
 	int secKind = WeaponIsSidearm(s.side) ? s.side : TW_None;
@@ -1819,7 +1703,8 @@ void TeamHudPaintCard(const TeamHudSlot& s, int layoutSlot, int x, int y, int w,
 		const int start = compact ? fx : barX;
 		skfinish::Meter(start, top, compact ? face : barW, height, progress, RGB(255, 213, 107));
 	}
-	if (wepH >= 6) TeamHudPaintGear(s, tx, wepY, wepW, wepH, item, rightEdge);
+	if (wepH >= 6 && !s.dead && !LocalIsSpectating())
+		TeamHudPaintGear(s.gear, tx, wepY, wepW, wepH, item, rightEdge);
 }
 
 void TeamHudPaintHud() {
@@ -1961,5 +1846,3 @@ bool g_teamHudNameVoted = false;
 
 
 DWORD g_teamHudGatherPaintAt = 0;
-
-TeamHudGearCache g_teamHudGearCache[33]{};
