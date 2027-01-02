@@ -199,7 +199,6 @@ extern unsigned long g_teamWorldFont;
 extern wchar_t g_witchStartleName[24];
 extern DWORD g_witchStartleT0;
 extern DWORD g_witchStartleUntil;
-int SktAnimatingStudioHdrOff();
 int TeamHudBindFace(int ch, bool incap);
 int TeamHudBindPlayerFace(uint32_t steamAccount, int ch, bool incap);
 COLORREF TeamHudCharColor(int ch);

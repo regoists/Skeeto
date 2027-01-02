@@ -8,7 +8,7 @@
 #include "clientux/combat/skeeto_si_health.h"
 #include "clientux/system/skeeto_laser_round.h"
 #include "clientux/combat/skeeto_throw_notice.h"
-#include "clientux/combat/skeeto_stagger_hud.h"
+#include "bus/engine/skeeto_sequence_activity.h"
 #include <cmath>
 #include <cstring>
 
@@ -453,7 +453,7 @@ void SkeetoResolveNetvars() {
 		g_offTongueOwner, g_offPounceAttacker, g_offJockeyAttacker, g_offJockeyVictim, g_offCarryAttacker,
 		g_offPummelAttacker, g_offHangingTongue, g_offReviveOwner, g_offProgStart, g_offProgDur,
 		g_offAdrenalineActive);
-	StaggerHudResolveActivityFn();
+	sequence_activity::ResolveOnce();
 	Log("staggerhud netvars timer=%d start=%d dist=%d sequence=%d cycle=%d",
 		g_offStaggerTimer, g_offStaggerStart, g_offStaggerDist, g_offAnimSequence, g_offAnimCycle);
 }

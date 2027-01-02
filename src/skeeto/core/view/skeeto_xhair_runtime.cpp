@@ -6,7 +6,7 @@
 #include "bus/skeeto_proxy_bridge.h"
 #include "menu/pages/skeeto_overlay_hud_menu.h"
 #include "menu/shell/skeeto_menu_pages.h"
-#include "clientux/combat/skeeto_stagger_hud.h"
+#include "bus/engine/skeeto_sequence_activity.h"
 #include "hud/ammo/skeeto_overlay_ui.h"
 #include "hud/ammo/skeeto_overlay_frame.h"
 #include "view/skeeto_xhair_window.h"
@@ -22,7 +22,6 @@
 #include "clientux/system/skeeto_reload_progress.h"
 #include "bus/skeeto_paint_boundary.h"
 #include "bus/engine/skeeto_netvars.h"
-#include "bus/helpers/skeeto_memread.h"
 #include "shared/skeeto_client_perf_types.h"
 #include <atomic>
 
@@ -284,7 +283,7 @@ void HudLayerTick() {
 // Cached per (studiohdr, checksum, seq). Option OFF => no VM read. Paint thread only.
 static bool g_reachResolveTried = false;
 static int g_reachHdrOff = -1;
-static const uint8_t* (__thiscall* g_reachSeqdescFn)(void*, int) = nullptr;
+static sequence_activity::SequenceDescFn g_reachSeqdescFn = nullptr;
 static int g_offVmLayerSeq = -1;
 static int g_offVmLayerStart = -1;
 static int g_reachLastMainSeq = -2;
@@ -367,52 +366,11 @@ static int ReachAnimPhaseFromActId(int act) {
 	return 0;
 }
 
-static int ReachAnimActivityOf(void* animating, int seq) {
-	if (!g_staggerActivityFn || !animating || seq < 0 || seq > 4096) return 0;
-	int activity = 0;
-	__try {
-		activity = g_staggerActivityFn(animating, seq);
-	} __except (EXCEPTION_EXECUTE_HANDLER) {
-		g_staggerActivityFn = nullptr;
-		return 0;
-	}
-	return activity;
-}
-
-int SktAnimatingStudioHdrOff() {
-	static int off = -2;
-	if (off != -2) return off;
-	off = -1;
-	StaggerHudResolveActivityFn();
-	const uint8_t* f = (const uint8_t*)g_staggerActivityFn;
-	if (f && PtrCommitted(f) && PtrCommitted(f + 0x1E)) {
-		// 83 BE imm32 00 : cmp dword ptr [esi+m_pStudioHdr], 0
-		unsigned char op[7]{};
-		if (skmem::Copy(op, f + 0x18, sizeof(op)) && op[0] == 0x83 && op[1] == 0xBE && op[6] == 0x00) {
-			const int v = *(const int*)(op + 2);
-			if (v >= 0x100 && v <= 0x3000) off = v;
-		}
-	}
-	return off;
-}
-
 static void ReachAnimResolve() {
 	if (g_reachResolveTried) return;
 	g_reachResolveTried = true;
-	g_reachHdrOff = SktAnimatingStudioHdrOff();
-	const uint8_t* f = (const uint8_t*)g_staggerActivityFn;
-	if (f && PtrCommitted(f) && PtrCommitted(f + 0x50)) {
-		if (f[0x4A] == 0xE8) {
-			const uint8_t* gsa = f + 0x4F + *(const int32_t*)(f + 0x4B);
-			static const uint8_t kGsa[] = { 0x55, 0x8B, 0xEC, 0x57, 0x8B, 0x7D, 0x08, 0x85, 0xFF, 0x74 };
-			if (IsExec((void*)gsa) && PtrCommitted(gsa + 0x32) && !memcmp(gsa, kGsa, sizeof(kGsa)) && gsa[0x2D] == 0xE8) {
-				const uint8_t* sd = gsa + 0x32 + *(const int32_t*)(gsa + 0x2E);
-				static const uint8_t kSd[] = { 0x55, 0x8B, 0xEC, 0x8B, 0x45, 0x08, 0x56, 0x8B, 0xF1, 0x85, 0xC0, 0x78 };
-				if (IsExec((void*)sd) && PtrCommitted(sd + 12) && !memcmp(sd, kSd, sizeof(kSd)))
-					g_reachSeqdescFn = (const uint8_t* (__thiscall*)(void*, int))sd;
-			}
-		}
-	}
+	g_reachHdrOff = sequence_activity::StudioHeaderOffset();
+	g_reachSeqdescFn = sequence_activity::FindSequenceDescriptor();
 	void* bc = GetIface("client.dll", "VClient016");
 	if (bc) {
 		using Fn = ClientClass*(__thiscall*)(void*);
@@ -508,7 +466,7 @@ static bool ReachAnimSeqInfo(void* vm, int seq, ReachSeqInfo* out) {
 	ReachAnimFillSeqInfo(hdrObj, studio, vmodel, seq, &info); // failures cache as phase 0
 	// Auto-reach backup when seqdesc act string is empty/odd.
 	if (!info.phase) {
-		const int actId = ReachAnimActivityOf(vm, seq);
+		const int actId = sequence_activity::Read(vm, seq).id;
 		info.phase = ReachAnimPhaseFromActId(actId);
 		if (info.phase && !info.act[0] && actId > 0)
 			snprintf(info.act, sizeof(info.act), "id:%d", actId);
