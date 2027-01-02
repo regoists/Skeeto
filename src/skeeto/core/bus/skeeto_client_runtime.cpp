@@ -148,7 +148,6 @@
 #include <cstdlib>
 #include <atomic>
 #include <new>
-#include <memory>
 #include "clientux/combat/skeeto_style.h"
 #include "platform/skeeto_game_files.h"
 #include "platform/skeeto_background.h"
@@ -207,6 +206,7 @@
 #include "settings/skeeto_settings_registry.h"
 #include "settings/skeeto_settings_file_read.h"
 #include "settings/skeeto_settings_file_save.h"
+#include "settings/skeeto_settings_writer.h"
 #include "settings/skeeto_settings_save_schedule.h"
 #include "settings/skeeto_overlay_hud_settings.h"
 #include "hud/ammo/skeeto_overlay_render.h"
@@ -887,40 +887,22 @@ static void ResolveGameDir() {
 }
 
 // =============================================================================
-// Settings IO — SaveSettings / LoadSettings / PumpDeferredSettings.
-// Do not call from IN_KeyEvent. Paint may run PumpDeferredSettings after HUD
-// batches (debounced); keep atomic file replace on the game/Paint thread.
+// Only the settings owner may read live feature state. The worker sees bytes.
+// Startup has the same owner as the initial file drain, before input is live.
 // =============================================================================
 void SaveSettings() {
-	if (HoldSettingsSave()) return;
-	if (SkeetoSettingsFirstRegistrationFailure().reason) return;
+	if (HoldSettingsSave() || SettingsSavesBlocked() || SkeetoSettingsFirstRegistrationFailure().reason) return;
 	CrashMark(kBcSettings);
-	ClientVisualSettingsClampDmgCrit();
 	ClampCacheOffloadHud();
-	char path[MAX_PATH]{};
-	SettingsFilePath(path, sizeof(path));
-	if (SettingsSavesBlocked()) return;
-	std::unique_ptr<SkeetoSettingsSnapshot> snapshot(new (std::nothrow) SkeetoSettingsSnapshot);
-	if (!snapshot) { RuntimeEvent("Settings", "save-unavailable"); return; }
 	TexXhairRememberCurrent();
-	const char* ci = DlcGetSelected("ci");
-	const char* si = DlcGetSelected("si");
-	const char* ff = DlcGetSelected("ff");
-	const char* fx = DlcGetSelected("fx");
-	if (!SkeetoSettingsSaveAll(*snapshot)) { RuntimeEvent("Settings", "write-failed"); return; }
-	switch (CommitSettingsSnapshot(path, *snapshot)) {
-	case SettingsCommitResult::Unavailable: RuntimeEvent("Settings", "save-unavailable"); return;
-	case SettingsCommitResult::WriteFailed: RuntimeEvent("Settings", "write-failed"); return;
-	case SettingsCommitResult::CommitFailed: RuntimeEvent("Settings", "commit-failed"); return;
-	case SettingsCommitResult::Saved: break;
-	}
+	if (!QueueSettingsSave()) return;
 	CancelDeferredSettingsSave();
-	Log("settings: saved ci=%s si=%s ff=%d/%s sound=%d sfxVol=%d icon=%d hitMode=%d siVis=%d siSnd=%d killFx=%d fx=%s xhair=%d ring=%d",
-		(ci && ci[0]) ? ci : "off", (si && si[0]) ? si : "off",
-		g_optFf ? 1 : 0, (ff && ff[0]) ? ff : "off",
-		g_optSound ? 1 : 0, g_optSfxVol, g_optIcon ? 1 : 0, g_optHitMode,
-		g_optSiVisual ? 1 : 0, g_optSiSound ? 1 : 0, g_optKillFx ? 1 : 0,
-		(fx && fx[0]) ? fx : "off", g_xhairSettings.enabled ? 1 : 0, g_xhairSettings.ringEnabled ? 1 : 0);
+	Log("settings: queued");
+}
+
+static void SaveStartupSettings(const char* path) {
+	SaveSettings();
+	SettingsWriterPump(path);
 }
 
 static void PumpDeferredSettings() {
@@ -1010,7 +992,7 @@ static void LoadSettings() {
 		g_needDefaultMenuBind = true;
 		g_menuDefaultBindDone = false;
 		g_optForceMenuBind = true;
-		SaveSettings();
+		SaveStartupSettings(path);
 		if (g_chapStatsSettings.enabled && g_chapStatsSettings.score)
 			ChapStatsScoreLoad();
 		return;
@@ -1153,7 +1135,7 @@ static void LoadSettings() {
 	AudioModesFinishLoad();
 	if (!settings.ReadFailed()
 		&& (migratedLegacySettings || ElimHudSettingsNeedsSaveRewrite() || settings.SkippedDuplicates()))
-		SaveSettings();
+		SaveStartupSettings(path);
 	if (g_chapStatsSettings.enabled && g_chapStatsSettings.score)
 		ChapStatsScoreLoad();
 	Log("settings: loaded ci=%s si=%s ff=%d sound=%d sfxVol=%d icon=%d hitMode=%d siVis=%d siSnd=%d killFx=%d fx=%s xhair=%d ring=%d",
@@ -3202,6 +3184,8 @@ static DWORD WINAPI MainThread(LPVOID) {
 	skmacro::Startup(bootRoot);
 	ResolveGameDir();
 	LoadSettings(); // Read the saved startup policy before native Necola can run.
+	char settingsPath[MAX_PATH]{};
+	SettingsFilePath(settingsPath, sizeof(settingsPath));
 	if (SettingsSavesBlocked())
 		SktProbe(bootRoot, "core", "settings-save-disabled: settings file unreadable");
 	const auto settingsFailure = SkeetoSettingsFirstRegistrationFailure();
@@ -3399,6 +3383,7 @@ static DWORD WINAPI MainThread(LPVOID) {
 		unsigned tick = 0;
 		while (g_run.load(std::memory_order_relaxed)) {
 			CrashMark(kBcWorker);
+			SettingsWriterPump(settingsPath);
 			SkeetoSafeMusicLifecyclePump();
 			SkeetoLastMusicLifecyclePump();
 			BackgroundLifecyclePump();
@@ -3460,6 +3445,7 @@ static DWORD WINAPI MainThread(LPVOID) {
 	HoldSemiReleaseOwnedInput();
 	XhairShutdown();
 	skeeto_cache::StopWorker();
+	SettingsWriterPump(settingsPath, true);
 	ViewModelWorkerPump(); // Finish a posted profile snapshot; no game-owned state reads.
 	EscUiWorkerPump(); // Finish a posted ESC document; never restore game-owned panels here.
 	skmacro::Worker();

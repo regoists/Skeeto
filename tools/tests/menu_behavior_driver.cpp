@@ -25,6 +25,7 @@ bool HudMenuPage(int page);
 #include "menu/shell/skeeto_menu_return.h"
 #include "settings/skeeto_settings_registry.h"
 #include "settings/skeeto_settings_save_schedule.h"
+#include "settings/skeeto_settings_writer.h"
 #include "shared/skeeto_runtime.h"
 #include "menu/shell/skeeto_menu_shell_externs.h"
 #include "menu/shell/art/skeeto_menu_themes.h"
@@ -73,7 +74,7 @@ static std::string Json(const std::string& s) {
 
 // ---- replaced boundaries ----------------------------------------------------------
 void Log(const char* fmt, ...) {
-	if (fmt && !strncmp(fmt, "settings: saved", 15)) ++s_saves;
+	if (fmt && !strcmp(fmt, "settings: queued")) ++s_saves;
 }
 void EngClientCmd(const char* cmd) { if (cmd) s_cmds.push_back(cmd); }
 void EngClientCmdUnrestricted(const char* cmd) { if (cmd) s_cmds.push_back(cmd); }
@@ -231,8 +232,12 @@ static void Tap(int vk, bool shift) {
 static std::string FileText() {
 	char dir[MAX_PATH]{};
 	SkeetoGameRoot(dir, sizeof(dir));
+	const std::string path = std::string(dir) + "\\skeeto_setting.ini";
+	// Flush exactly as the worker would. The input callback may only queue.
+	if (GetFileAttributesA(path.c_str()) != INVALID_FILE_ATTRIBUTES) std::abort();
+	SettingsWriterPump(path.c_str());
 	FILE* f = nullptr;
-	fopen_s(&f, (std::string(dir) + "\\skeeto_setting.ini").c_str(), "r");
+	fopen_s(&f, path.c_str(), "r");
 	if (!f) return {};
 	std::string out;
 	char buf[4096];

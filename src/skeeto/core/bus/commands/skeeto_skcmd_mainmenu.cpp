@@ -1,3 +1,4 @@
+#include "shared/skeeto_runtime.h"
 #include "bus/commands/skeeto_skcmd_decls.h"
 #include "bus/commands/skeeto_skcmd_mainmenu_bus_externs.h"
 #include <Windows.h>

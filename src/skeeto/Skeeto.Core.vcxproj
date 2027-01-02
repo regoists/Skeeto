@@ -136,6 +136,7 @@
     <ClCompile Include="core\settings\skeeto_settings_registry.cpp" />
     <ClCompile Include="core\settings\skeeto_settings_file_read.cpp" />
     <ClCompile Include="core\settings\skeeto_settings_file_save.cpp" />
+    <ClCompile Include="core\settings\skeeto_settings_writer.cpp" />
     <ClCompile Include="core\hud\ammo\skeeto_overlay_frame.cpp" />
     <ClCompile Include="core\settings\skeeto_overlay_hud_settings.cpp" />
     <ClCompile Include="core\hud\ammo\skeeto_overlay_render.cpp" />

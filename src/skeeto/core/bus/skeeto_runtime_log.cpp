@@ -1,3 +1,4 @@
+#include "shared/skeeto_runtime.h"
 #include <Windows.h>
 #include <atomic>
 #include <cstdarg>
@@ -8,7 +9,6 @@
 #include "bus/skeeto_hub_menu_externs.h"
 #include "skeeto_version.generated.h"
 
-void SkeetoGameRoot(char* out, size_t n);
 static FILE* g_log = nullptr;
 int g_debugLogLaunch = 0; // Process-only override.
 static std::atomic<int> s_logMode{0};

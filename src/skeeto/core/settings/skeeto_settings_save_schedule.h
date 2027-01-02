@@ -4,11 +4,11 @@
 
 // Absolute GetTickCount deadline; the latest request replaces any earlier one.
 // Scheduling never writes the file. Existing Paint pumps consume a due request
-// before attempting the synchronous save.
+// and publish its complete snapshot on the owner thread.
 void RequestDeferredSettingsSave(std::uint32_t deadline);
 bool ConsumeDeferredSettingsSaveIfDue();
 bool DeferredSettingsSavePending();
-// A completed full write already holds the pending edit, so the later rewrite is dropped.
+// An accepted snapshot already holds the pending edit. A retry uses those same owned bytes.
 void CancelDeferredSettingsSave();
 
 // One logical action persists at most once. While a hold is open on this thread,

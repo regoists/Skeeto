@@ -507,7 +507,8 @@ def main():
     assert "HudHideSaveSettings(f);" not in bus
     assert "ChapStatsSaveSettings(f);" not in bus
     assert not re.search(r"^\s*CapHudSave\w+\(f\);", bus, re.M)
-    assert save.index("SkeetoSettingsSaveAll(") < save.index("CommitSettingsSnapshot(")
+    assert save.index("QueueSettingsSave(") < save.index("CancelDeferredSettingsSave(")
+    assert "SettingsFile" not in save and "CommitSettingsSnapshot" not in save
     for key in ("elim_mode", "speed", "client_gunfire_volume", "client_silent_si"):
         assert f'"{key}=' not in save
     body = HARNESS

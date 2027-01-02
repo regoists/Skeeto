@@ -115,7 +115,7 @@ static struct { bool enabled, score; } g_chapStatsSettings;
 static void ChapStatsScoreLoad() {}
 static void SkeetoGameRoot(char* out, size_t n) { strcpy_s(out, n, "."); }
 static void SettingsFilePath(char* out, size_t n) { strcpy_s(out, n, "skeeto_setting.ini"); }
-static void SaveSettings() { ++defaultSaves; }
+static void SaveStartupSettings(const char*) { ++defaultSaves; }
 static void LoadHead() {
 LOAD_HEAD
     ++loaded;
@@ -199,7 +199,7 @@ static void ChapStatsScoreLoad() {}
 static void SkeetoGameRoot(char* out, size_t n) { strcpy_s(out, n, "."); }
 static void SettingsFilePath(char* out, size_t n) { strcpy_s(out, n, "skeeto_setting.ini"); }
 static int saves = 0;
-static void SaveSettings() { ++saves; }
+static void SaveStartupSettings(const char*) { ++saves; }
 static bool ElimHudSettingsNeedsSaveRewrite() { return true; }
 static bool fault = false;
 static int FaultFgetc(FILE* f) {

@@ -31,6 +31,7 @@ int main(int argc, char** argv) {
         LoadSettings();
     }
     SaveSettings();
+    SettingsWriterPump("skeeto_setting.ini", true);
     return 0;
 }
 '''
