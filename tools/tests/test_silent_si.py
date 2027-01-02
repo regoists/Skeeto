@@ -158,6 +158,52 @@ int main() {
     SilentSiToggle();
     SilentSiTick();
     assert(!g_silentSiSettings.enabled && !g_silentSiTestAt && !g_silentSiPendingCount);
+
+    // The menu's source choice is saved even while disabled. Neither the
+    // choice nor a disabled tick may precache or schedule a preview.
+    ready = true;
+    present = false;
+    unavailableSlot = -1;
+    fixtureNow += 2000;
+    const int before = prepared, beforeChecks = cached, beforeCues = emitted;
+    SilentSiCycleSource();
+    SilentSiTick();
+    assert(!g_silentSiSettings.source && !g_silentSiTestAt && prepared == before && cached == beforeChecks);
+    out.Reset();
+    assert(SkeetoSettingsSaveAll(out) && strstr(out.Data(), "client_silent_si_source=0\n"));
+
+    // An alert bank prepared successfully. A failed switch to music must
+    // block its preview, then retry on the existing Paint schedule.
+    SilentSiToggle();
+    assert(prepared == before + 7);
+    failMusic = true;
+    SilentSiCycleSource();
+    const int afterSwitch = prepared;
+    assert(afterSwitch == before + 7 + 12);
+    fixtureNow += 450;
+    SilentSiTick();
+    assert(emitted == beforeCues && prepared == afterSwitch + 12);
+    failMusic = false;
+    fixtureNow += 999;
+    SilentSiTick();
+    assert(prepared == afterSwitch + 12);
+    ++fixtureNow;
+    SilentSiTick();
+    assert(prepared == afterSwitch + 12 + 6);
+    present = true;
+    fixtureNow += 100;
+    SilentSiTick();
+    assert(emitted == beforeCues + 1 && strstr(played, "boomerbacteria"));
+
+    // Re-enabling the same source must also invalidate the last success.
+    SilentSiToggle();
+    failMusic = true;
+    SilentSiToggle();
+    SilentSiTick();
+    SilentSiOnPlayerSpawn(&id);
+    fixtureNow += 100;
+    SilentSiTick();
+    assert(emitted == beforeCues + 1 && !g_silentSiTestAt);
 }
 """
 
