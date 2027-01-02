@@ -41,6 +41,7 @@ Skeeto 公开交流群：1134573906
 - 修复快速关闭再开启主菜单背景时，后台线程和游戏线程可能同时恢复播放的问题。现在由游戏线程按最新设置恢复播放。 (@regoists)
 - 修复记录异常时可能因栈帧不可读而再次出错的问题。其他处理器恢复运行后，后续异常仍能正常转交。 (@regoists)
 - 修复系统计时器回绕时回合计时和终局救援计时可能暂时显示为零的问题。 (@regoists)
+- 修复枪声听感增强在切图、断线重连或快速停开后偶尔补播上一枪的问题，并避免多声源同时触发时混用音效。 (@regoists)
 	Skeeto Core:
 Fixed:
 - Wait for a missing Workshop package to appear instead of repeating update setup every 30 seconds. (@WALZX123)
@@ -62,6 +63,7 @@ Fixed:
 - Fixed a race when quickly switching menu backgrounds off and back on. Playback now resumes on the game thread with the latest settings. (@regoists)
 - Fixed a secondary fault when crash logging encountered an unreadable stack frame. Later exceptions still reach the previous handler after it resumes execution. (@regoists)
 - Fixed round and finale rescue timers briefly showing zero when the Windows tick counter wrapped. (@regoists)
+- Fixed gun sound enhancement replaying a previous shot after map changes, reconnects or quick toggles, and mixing up samples when sounds start together. (@regoists)
 
 ## 2.3.8（2027-01-02） ——> 本次更新由 @regoists (regoists)、@NullExir (NullExir)、@西红柿炒蕃茄吖 (whistle003)、@Miku哒呦_ (WALZX123) 和 @Rain_wen (wen285) 共同开发。Developed by @regoists (regoists), @NullExir (NullExir), @西红柿炒蕃茄吖 (whistle003), @Miku哒呦_ (WALZX123) and @Rain_wen (wen285).
 	Skeeto核心：

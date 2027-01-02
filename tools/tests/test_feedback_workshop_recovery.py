@@ -76,6 +76,7 @@ static bool StyleIdTokenOk(const char* id){if(!id||!id[0])return false;for(int n
 static unsigned graphResets = 0;
 static void NetGraphHudClearSample(){++graphResets;}
 static void CfXhairBoundaryReset(){}
+static void ClientUxResetShotCues(){}
 static void HitFeedbackClearOnMapBoundary(){}
 static void SiHealthResetCombatCache(){}
 static void TeamHudResetSurvivorSetCache(){}

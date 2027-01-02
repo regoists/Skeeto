@@ -1331,6 +1331,7 @@ static void PumpClientWorldTransition(bool connected, bool playable, bool loadin
 	if (leavingWorld || disconnected) {
 		CfXhairBoundaryReset();
 		NetGraphHudClearSample();
+		ClientUxResetShotCues();
 		HitFeedbackClearOnMapBoundary();
 		TeamHudResetSurvivorSetCache();
 		TeamHudResetRuntimeState();
@@ -1351,6 +1352,7 @@ void PumpGameThreadMapEnterReset() {
 		FeedbackCatalogSuspendRecovery();
 		CfXhairBoundaryReset();
 		NetGraphHudClearSample();
+		ClientUxResetShotCues();
 		HitFeedbackClearOnMapBoundary();
 		SiHealthResetCombatCache();
 		TeamHudResetSurvivorSetCache();

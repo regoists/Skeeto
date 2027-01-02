@@ -7,7 +7,7 @@
 #include "menu/shell/skeeto_menu_navigate.h"
 #include "menu/shell/skeeto_menu_layout.h"
 #include "bus/skeeto_hub_menu_externs.h"
-#include "clientux/system/skeeto_screenfade_externs.h"
+#include "clientux/system/skeeto_gun_feel.h"
 
 enum class DspLockMenuAction : unsigned char { ToggleLock, ToggleOff };
 struct DspLockMenuItem { DspLockMenuAction action; };
@@ -38,7 +38,7 @@ void GunFeelMenuPaint(Line line, Rule rule, Footer footerNav,
 		{UiId::ScriptGunFeelPunch, L"冲击"}, {UiId::ScriptGunFeelLow, L"低频"},
 		{UiId::ScriptGunFeelTail, L"短尾"}, {UiId::ScriptGunFeelBright, L"亮瞬态"},
 	};
-	const int preset = g_gunFeelPreset >= 0 && g_gunFeelPreset <= 3 ? g_gunFeelPreset : 0;
+	const int preset = GunFeelSettings::NormalizePreset(g_gunFeel.preset);
 	y = SurfWrapDesign(y, cHint, UiText(UiId::ScriptGunFeelHint,
 		L"    保留原版开火声，再叠一层明显变调的额外枪声。冲击更高，低频更沉，短尾会再跟一声，亮瞬态更尖。四种处理对所有枪相同。与「优化听声辨位」互斥，可与枪声房间混响同时开。默认关闭。"), MenuHintGap());
 	for (int i = MenuRowBegin(kGunFeelMenuItems, g_menuSub); i < MenuRowEnd(kGunFeelMenuItems, g_menuSub); ++i) {
@@ -55,7 +55,7 @@ void GunFeelMenuPaint(Line line, Rule rule, Footer footerNav,
 			rowColor = MenuChoiceLabel(buf, _countof(buf), digit, cAdjust);
 			break;
 		case GunFeelMenuAction::AdjustGain:
-			swprintf_s(buf, 192, UiText(UiId::ScriptGunFeelGain, L"[3] 叠层强度 【%d%%】"), g_gunFeelGain);
+			swprintf_s(buf, 192, UiText(UiId::ScriptGunFeelGain, L"[3] 叠层强度 【%d%%】"), g_gunFeel.gain);
 			rowColor = MenuChoiceLabel(buf, _countof(buf), digit, cAdjust);
 			break;
 		default:

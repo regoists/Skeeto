@@ -1,6 +1,5 @@
 #pragma once
-// Options and gun-feel state consumed by the screen fade and cue logic.
-#include <Windows.h>
+// Options consumed by the screen fade and cue logic.
 
 extern bool g_optClientLowAmmoClick;
 extern bool g_optClientHealthCue;
@@ -13,11 +12,3 @@ extern bool g_optClientEmptyMagSound;
 extern bool g_optClientShellImpact;
 extern bool g_optParry;
 extern bool g_optParryWhiteFlash;
-extern int g_gunFeelGain;
-extern int g_gunFeelPreset;
-extern char g_gunFeelTail[160];
-extern DWORD g_gunFeelTailAt;
-extern float g_gunFeelTailVol;
-extern int g_gunFeelTailPitch;
-extern DWORD g_gunFeelWaitSince;
-extern DWORD g_gunFeelWaitUntil;

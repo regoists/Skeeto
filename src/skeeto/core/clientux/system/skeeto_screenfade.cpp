@@ -2,7 +2,7 @@
 #include "bus/helpers/skeeto_weapon_readout.h"
 #include "hud/ammo/skeeto_weapon_capacity.h"
 #include "clientux/system/skeeto_audio_modes.h"
-#include "clientux/system/skeeto_sound_volume_runtime.h"
+#include "clientux/system/skeeto_gun_feel.h"
 #include "shared/skeeto_animation_clock.h"
 #include "clientux/system/skeeto_screenfade.h"
 #include "bus/engine/skeeto_netvars.h"
@@ -19,12 +19,10 @@
 #include "bus/skeeto_feature_gate.h"
 #include "clientux/system/skeeto_script_extras.h"
 #include "bus/helpers/skeeto_entity_handle.h"
-#include "settings/skeeto_hud_visibility.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "shared/skeeto_runtime.h"
 #include "shared/skeeto_ui_text.h"
 #include <Windows.h>
-#include <atomic>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -486,77 +484,24 @@ bool ClientUxWeaponInReload(int wepIdx) {
 	return (*(unsigned char*)(b + g_offInReload) != 0);
 }
 
-static const char* GunFeelFallbackSample() {
-	return "weapons/rifle/gunfire/rifle_fire_1.wav";
-}
-
-static void GunFeelEmitLayer(const char* sample) {
-	if (!sample || !sample[0] || g_gunFeelGain <= 0) return;
-	static const int kPitch[] = { 168, 45, 78, 210 };
-	const int preset = g_gunFeelPreset >= 0 && g_gunFeelPreset <= 3 ? g_gunFeelPreset : 0;
-	float vol = g_gunFeelGain / 100.f;
-	if (vol > 1.f) vol = 1.f;
-	if (g_optGunReverb) vol *= 0.75f;
-	EngEmitLocalSfxBus(sample, vol, SfxEmitBus::ClientUx, kPitch[preset]);
-	if (preset == 2) {
-		strncpy(g_gunFeelTail, sample, sizeof(g_gunFeelTail) - 1);
-		g_gunFeelTail[sizeof(g_gunFeelTail) - 1] = 0;
-		g_gunFeelTailPitch = 58;
-		g_gunFeelTailVol = vol * 0.55f;
-		g_gunFeelTailAt = GetTickCount() + 90;
-	}
-}
-
-static void GunFeelPump() {
-	if (!g_optGunFeel || g_optClientDspLock || g_optPauseSampling || !SkeetoFeaturesOn()
-		|| !EngInGame() || EngDrawingLoading()) {
-		GunFeelStop();
-		return;
-	}
-	const DWORD now = GetTickCount();
-	if (g_gunFeelTailAt && (LONG)(now - g_gunFeelTailAt) >= 0) {
-		char tail[160]{};
-		strncpy(tail, g_gunFeelTail, sizeof(tail) - 1);
-		const int pitch = g_gunFeelTailPitch;
-		const float vol = g_gunFeelTailVol;
-		g_gunFeelTailAt = 0;
-		g_gunFeelTail[0] = 0;
-		if (tail[0] && vol > 0.f)
-			EngEmitLocalSfxBus(tail, vol, SfxEmitBus::ClientUx, pitch);
-	}
-	if (!g_gunFeelWaitUntil) return;
-	char noted[160]{};
-	DWORD at = 0;
-	if (GunFeelCopyNoted(noted, (int)sizeof(noted), &at)
-		&& (LONG)(at - g_gunFeelWaitSince) >= 0
-		&& (LONG)(now - at) <= 120) {
-		g_gunFeelWaitUntil = 0;
-		GunFeelEmitLayer(noted);
-		return;
-	}
-	if ((LONG)(now - g_gunFeelWaitUntil) >= 0) {
-		g_gunFeelWaitUntil = 0;
-		GunFeelEmitLayer(GunFeelFallbackSample());
-	}
-}
-
-static void GunFeelOnLocalShot() {
-	if (!g_optGunFeel || g_optClientDspLock || g_optPauseSampling || g_gunFeelGain <= 0) return;
-	if (!SkeetoFeaturesOn() || !EngInGame() || EngDrawingLoading()) return;
-	char noted[160]{};
-	DWORD at = 0;
-	const DWORD now = GetTickCount();
-	if (GunFeelCopyNoted(noted, (int)sizeof(noted), &at) && (LONG)(now - at) >= 0 && (LONG)(now - at) <= 120) {
-		g_gunFeelWaitUntil = 0;
-		GunFeelEmitLayer(noted);
-		return;
-	}
-	g_gunFeelWaitSince = now;
-	g_gunFeelWaitUntil = now + 120;
-}
-
 bool ClientUxIsShotgunKind(int kind) {
 	return kind == TW_Pump || kind == TW_Chrome || kind == TW_Auto || kind == TW_Spas;
+}
+
+struct LocalShotSampler {
+	DWORD sampledAt = 0;
+	int weapon = 0;
+	int clip = -1;
+	bool reloadSuppressed = false;
+};
+
+static LocalShotSampler g_shotSampler{};
+
+// World boundaries retire the shared baseline. Toggling an individual
+// sound effect must not hide a real shot from the remaining consumers.
+void ClientUxResetShotCues() {
+	g_shotSampler = {};
+	GunFeelStop();
 }
 
 void ClientUxLowAmmoPaintTick() {
@@ -569,22 +514,14 @@ void ClientUxLowAmmoPaintTick() {
 	// tick/weapon fire rate while avoiding repeated entity/class/ammo reads on
 	// adjacent Paints. A long pause (loading, hitch, disable/re-enable) establishes
 	// a fresh baseline so accumulated changes cannot produce a false click/shell.
-	static DWORD s_lastSampleAt = 0;
-	static int s_lastWep = 0;
-	static int s_lastClip = -1;
-	static bool s_reloadSuppress = false;
 	const DWORD now = GetTickCount();
-	if (s_lastSampleAt) {
-		const DWORD elapsed = now - s_lastSampleAt;
+	if (g_shotSampler.sampledAt) {
+		const DWORD elapsed = now - g_shotSampler.sampledAt;
 		if (elapsed < 8u)
 			return;
-		if (elapsed > 250u) {
-			s_lastWep = 0;
-			s_lastClip = -1;
-			s_reloadSuppress = false;
-		}
+		if (elapsed > 250u) g_shotSampler = {};
 	}
-	s_lastSampleAt = now;
+	g_shotSampler.sampledAt = now;
 	const int local = EngLocal();
 	if (local <= 0) return;
 	void* me = EntGet(local);
@@ -603,23 +540,23 @@ void ClientUxLowAmmoPaintTick() {
 	ReadWeaponAmmo(me, wepIdx, kind, &clip, nullptr);
 	if (clip < 0) return;
 
-	if (wepIdx != s_lastWep) {
-		s_lastWep = wepIdx;
-		s_lastClip = clip;
-		s_reloadSuppress = false;
+	if (wepIdx != g_shotSampler.weapon) {
+		g_shotSampler.weapon = wepIdx;
+		g_shotSampler.clip = clip;
+		g_shotSampler.reloadSuppressed = false;
 		return;
 	}
 
 	const bool reloading = ClientUxWeaponInReload(wepIdx);
 	const bool shotgun = ClientUxIsShotgunKind(kind);
 	if (reloading && !shotgun)
-		s_reloadSuppress = true;
+		g_shotSampler.reloadSuppressed = true;
 
-	if (s_lastClip >= 0 && clip < s_lastClip) {
-		const int drop = s_lastClip - clip;
+	if (g_shotSampler.clip >= 0 && clip < g_shotSampler.clip) {
+		const int drop = g_shotSampler.clip - clip;
 		// Magazine reload can zero the clip first. Shotguns only add shells, and
 		// their reload bit can remain set on the shot which interrupts reloading.
-		const bool reloadLike = drop > 1 || (!shotgun && (reloading || s_reloadSuppress));
+		const bool reloadLike = drop > 1 || (!shotgun && (reloading || g_shotSampler.reloadSuppressed));
 		if (!reloadLike && drop == 1) {
 			if (g_optClientEmptyMagSound && clip == 0) {
 				const char* snd = ClientUxDryfireSoundForKind(kind);
@@ -636,16 +573,16 @@ void ClientUxLowAmmoPaintTick() {
 			if (g_optGunReverb) ScriptExtrasOnLocalShot();
 			if (g_optGunFeel) GunFeelOnLocalShot();
 		} else if (drop > 1 || reloading) {
-			s_reloadSuppress = true;
+			g_shotSampler.reloadSuppressed = true;
 		}
 	}
 
-	if (s_reloadSuppress && clip > s_lastClip)
-		s_reloadSuppress = false;
-	if (s_reloadSuppress && !reloading && clip > 0 && s_lastClip <= 0)
-		s_reloadSuppress = false;
+	if (g_shotSampler.reloadSuppressed && clip > g_shotSampler.clip)
+		g_shotSampler.reloadSuppressed = false;
+	if (g_shotSampler.reloadSuppressed && !reloading && clip > 0 && g_shotSampler.clip <= 0)
+		g_shotSampler.reloadSuppressed = false;
 
-	s_lastClip = clip;
+	g_shotSampler.clip = clip;
 }
 
 #include "settings/skeeto_settings_registry.h"
@@ -657,8 +594,8 @@ static const SkeetoSettingsField kScreenfadeFields[] = {
 	SkeetoField("client_shell_impact", g_optClientShellImpact),
 	SkeetoField("client_clank_reload", g_optClientClankReload),
 	SkeetoField("gun_feel", g_optGunFeel),
-	SkeetoField("gun_feel_preset", g_gunFeelPreset).Normalize([](int v) -> int { return v >= 0 && v <= 3 ? v : 0; }),
-	SkeetoField("gun_feel_gain", g_gunFeelGain).Clamp(0, 100),
+	SkeetoField("gun_feel_preset", g_gunFeel.preset).Normalize(GunFeelSettings::NormalizePreset),
+	SkeetoField("gun_feel_gain", g_gunFeel.gain).Clamp(0, 100),
 };
 
 struct ScreenfadeSettingsReg {

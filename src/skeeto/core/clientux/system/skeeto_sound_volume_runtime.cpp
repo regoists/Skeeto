@@ -1,6 +1,7 @@
 #include "clientux/system/skeeto_sound_volume_runtime.h"
 #include "bus/helpers/skeeto_interfaces.h"
 #include "shared/skeeto_runtime.h"
+#include "clientux/system/skeeto_gun_feel.h"
 #include "clientux/system/skeeto_audio_modes.h"
 #include "bus/helpers/skeeto_engine_sound.h"
 #include "clientux/system/skeeto_sound_volume_defs.h"
@@ -345,67 +346,25 @@ static bool SfxObjectName(void* sfx, char* buf, int cap) {
 	}
 }
 
-// Latest gunfire path seen by S_StartSound. The hook only publishes the name.
-// Paint emits the layer. Seqlock avoids a torn path.
-static char g_gunFeelNoted[160]{};
-static std::atomic<unsigned> g_gunFeelNoteSeq{0};
-static std::atomic<DWORD> g_gunFeelNoteAt{0};
-char g_gunFeelTail[160]{};
-DWORD g_gunFeelTailAt = 0;
-int g_gunFeelTailPitch = 100;
-float g_gunFeelTailVol = 0.f;
-DWORD g_gunFeelWaitUntil = 0;
-DWORD g_gunFeelWaitSince = 0;
-
-void GunFeelStop() {
-	g_gunFeelWaitUntil = 0;
-	g_gunFeelTailAt = 0;
-	g_gunFeelTail[0] = 0;
-}
-
-static void GunFeelNoteGunfire(const char* name) {
-	if (!g_optGunFeel || !name || !name[0]) return;
+static void GunFeelNoteGunfire(unsigned session, const char* name) {
 	const char* clean = NormalizeSoundSample(name);
 	if (!clean[0] || !_strnicmp(clean, "skeeto/", 7)) return;
 	if (ClassifySoundVolumeSample(clean) != SoundVolumeGroup::Gunfire) return;
-	const unsigned seq = g_gunFeelNoteSeq.load(std::memory_order_relaxed);
-	g_gunFeelNoteSeq.store(seq + 1, std::memory_order_release);
-	strncpy(g_gunFeelNoted, clean, sizeof(g_gunFeelNoted) - 1);
-	g_gunFeelNoted[sizeof(g_gunFeelNoted) - 1] = 0;
-	g_gunFeelNoteAt.store(GetTickCount(), std::memory_order_relaxed);
-	g_gunFeelNoteSeq.store(seq + 2, std::memory_order_release);
-}
-
-bool GunFeelCopyNoted(char* out, int cap, DWORD* atOut) {
-	if (!out || cap < 2) return false;
-	out[0] = 0;
-	if (atOut) *atOut = 0;
-	for (int attempt = 0; attempt < 2; ++attempt) {
-		const unsigned a = g_gunFeelNoteSeq.load(std::memory_order_acquire);
-		if (a & 1u) continue;
-		const DWORD at = g_gunFeelNoteAt.load(std::memory_order_relaxed);
-		strncpy(out, g_gunFeelNoted, cap - 1);
-		out[cap - 1] = 0;
-		const unsigned b = g_gunFeelNoteSeq.load(std::memory_order_acquire);
-		if (a == b && out[0] && at) {
-			if (atOut) *atOut = at;
-			return true;
-		}
-	}
-	return false;
+	GunFeelPublishSample(session, clean);
 }
 
 // edi at S_StartSound entry is the channel params. +0x0C is CSfxTable*, +0x28 is volume.
 extern "C" void __cdecl SkeetoScaleSoundStartVolume(void* params) {
 	if (!params) return;
+	const unsigned gunFeel = GunFeelCaptureSession();
 	if (!SoundVolumesWanted() && !IdleFlashMuteActive() && !SafeMusicHookWanted()
-		&& !g_optGunFeel && !CfThrowVoiceHooksWanted()) return;
+		&& !gunFeel && !CfThrowVoiceHooksWanted()) return;
 	__try {
 		void* sfx = *(void**)((uint8_t*)params + 0x0C);
 		char name[0x104];
 		if (!SfxObjectName(sfx, name, (int)sizeof(name))) return;
 		float* volume = (float*)((uint8_t*)params + 0x28);
-		if (g_optGunFeel) GunFeelNoteGunfire(name);
+		if (gunFeel) GunFeelNoteGunfire(gunFeel, name);
 		if (SafeMusicReplaceStockSample(name)) {
 			*volume = 0.f;
 			return;

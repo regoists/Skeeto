@@ -22,7 +22,8 @@ int g_menuPage=kMenuPageSoundVolume,g_menuSub=0;
 void MenuNavigate(int page,int sub,int,int){g_menuPage=page;g_menuSub=sub;}
 int g_clientFlashlightBrightnessQ=0;
 SilentSiSettings g_silentSiSettings{};
-static int stops;
+static int starts, stops;
+void GunFeelStart() { ++starts; }
 static bool stoppedBeforeClearing;
 void GunFeelStop() { ++stops; stoppedBeforeClearing = g_optGunFeel; }
 
@@ -30,7 +31,7 @@ static void CheckModeChanges() {
     for (int bits = 0; bits < 8; ++bits) {
         const bool lock = bits & 1, feel = bits & 2, reverb = bits & 4;
         auto reset = [&] {
-            stops = 0;
+            starts = stops = 0;
             g_optClientDspLock = lock;
             g_optGunFeel = feel;
             g_optGunReverb = reverb;
@@ -47,7 +48,7 @@ static void CheckModeChanges() {
         reset();
         AudioToggleGunFeel();
         assert(g_optGunFeel != feel && g_optClientDspLock == (lock && feel));
-        assert(g_optGunReverb == reverb && stops == feel);
+        assert(g_optGunReverb == reverb && stops == feel && starts == !feel);
         if (stops) assert(!stoppedBeforeClearing);
         reset();
         AudioToggleGunReverb();
@@ -322,11 +323,27 @@ int main(){
 """
 
 
+def check_gun_feel(folder, runtime, classifier):
+    fade = locate("skeeto_screenfade.cpp").read_text(encoding="utf-8-sig")
+    fields = [line for line in fade.splitlines() if 'SkeetoField("gun_feel' in line]
+    inputs = classifier + block(runtime, r"^static void GunFeelNoteGunfire\(") + "\n"
+    inputs += fade[fade.index("struct LocalShotSampler"):fade.index('#include "settings/skeeto_settings_registry.h"')]
+    inputs += "static const SkeetoSettingsField fields[] = {\n" + "\n".join(fields) + "\n};\n"
+    inputs += 'static const bool registered = SkeetoSettingsRegisterFields("screenfade", fields);\n'
+    write_cpp(folder / "gun_feel_inputs.h", inputs)
+    exe = folder / "gun_feel.exe"
+    compile_cpp([Path(__file__).with_name("test_gun_feel.cpp"), locate("skeeto_audio_modes.cpp"),
+                 locate("skeeto_settings_registry.cpp"), locate("skeeto_settings_fields.cpp")],
+                exe, flags=CPP17, includes=[folder, CORE])
+    subprocess.run([str(exe)], cwd=folder, check=True, timeout=15)
+
+
 def main():
     with tempfile.TemporaryDirectory(prefix="skeeto-sound-menu-") as tmp:
         folder = Path(tmp)
         runtime = locate("skeeto_sound_volume_runtime.cpp").read_text(encoding="utf-8-sig")
         volumes = runtime[runtime.index("static constexpr char SoundPathLower"):runtime.index("static bool SoundVolumesWanted")]
+        check_gun_feel(folder, runtime, volumes)
         for fn in ("static bool SoundVolumesWanted", "static int SoundVolumePercent", "static float ScaleClassifiedSoundVolume"):
             volumes += block(runtime, rf"^{fn}\(") + "\n"
         dispatch = locate("skeeto_mainui_dispatch.cpp").read_text(encoding="utf-8-sig")

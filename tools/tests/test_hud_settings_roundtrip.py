@@ -518,7 +518,7 @@ def main():
         "static StockHudOptions g_stockHud{};", stock_settings,
         "\n".join(voice_defs), "static void VoiceHudClear() {}",
         block(voice, r"^void ClampVoiceHud\("), voice_settings,
-        '#include "clientux/system/skeeto_audio_modes.h"', 'void GunFeelStop() { assert(false); }',
+        '#include "clientux/system/skeeto_audio_modes.h"', 'void GunFeelStart() { assert(false); }', 'void GunFeelStop() { assert(false); }',
         script_defs, script_parry_state, "static DWORD g_tankNoticeFlashUntil, g_tankNoticeFlashT0, g_hordeNoticeFlashUntil, g_hordeNoticeFlashT0;",
         "\n".join(tank_defs), tank_settings, script_settings, body,
     ))
