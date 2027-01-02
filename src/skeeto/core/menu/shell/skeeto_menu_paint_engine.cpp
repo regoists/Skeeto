@@ -25,7 +25,6 @@
 #include "platform/skeeto_background.h"
 #include "platform/skeeto_background_externs.h"
 #include "ui_main/skeeto_mainui_shell_state.h"
-#include "shared/skeeto_acid_externs.h"
 #include "clientux/listen/skeeto_listen_local.h"
 #include "hud/satellite/skeeto_killstreak_hud.h"
 #include "hud/satellite/skeeto_killstreak_hud_externs.h"

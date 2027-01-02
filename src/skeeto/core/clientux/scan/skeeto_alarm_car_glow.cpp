@@ -8,7 +8,8 @@
 #include "clientux/scan/skeeto_alarm_car_glow.h"
 #include "clientux/scan/skeeto_clientux_scan.h"
 #include "clientux/scan/skeeto_outline_slots.h"
-#include "menu/pages/skeeto_interact_scan_menu.h"
+#include "clientux/scan/skeeto_acid_outline.h"
+#include "clientux/scan/skeeto_clientux_scan_externs.h"
 #include "bus/helpers/skeeto_entity_handle.h"
 #include "settings/skeeto_hud_visibility.h"
 #include "bus/skeeto_paint_boundary.h"
@@ -20,9 +21,6 @@
 #include <Windows.h>
 #include <atomic>
 #include <cstring>
-
-extern bool g_hudPostMissionQuiet;
-extern std::atomic<unsigned> g_campaignMapEpoch;
 
 bool g_alarmCarGlowRejected = false;
 bool g_alarmCarGlowApproxArmed = false;

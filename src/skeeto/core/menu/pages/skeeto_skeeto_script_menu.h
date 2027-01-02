@@ -1,6 +1,7 @@
 #pragma once
 #include "menu/shell/skeeto_menu_page.h"
 #include "clientux/system/skeeto_audio_modes.h"
+#include "clientux/scan/skeeto_acid_outline.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "menu/shell/skeeto_menu_navigate.h"
 #include "menu/shell/skeeto_menu_layout.h"

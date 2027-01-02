@@ -2,7 +2,7 @@
 #include "bus/skeeto_ui_reload.h"
 #include "bus/helpers/skeeto_engine_commands.h"
 #include "settings/skeeto_settings_save_schedule.h"
-#include "bus/commands/skeeto_skcmd_nav_bus_externs.h"
+#include "clientux/scan/skeeto_clientux_scan.h"
 #include "navigation/skeeto_navigation.h"
 #include "menu/shell/skeeto_radar_input.h"
 #include <Windows.h>
@@ -102,6 +102,5 @@ void SkCmd_UiVideomodeReload(int*) {
 	SktUiRequestVideoReload();
 }
 void SkCmd_SupplyScan(int*) {
-	if (!g_optSupplyScan) return;
-	g_supplyScanArm = true;
+	SupplyScanRequest();
 }

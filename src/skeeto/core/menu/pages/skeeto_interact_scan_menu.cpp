@@ -15,7 +15,6 @@
 #include "clientux/system/skeeto_corpse_common.h"
 #include "clientux/system/skeeto_corpse_dissolve.h"
 #include "shared/skeeto_render_effects.h"
-#include "shared/skeeto_acid_externs.h"
 #include "clientux/scan/skeeto_acid_outline.h"
 
 bool InteractScanMenuAdjust(int direction) {
@@ -68,8 +67,7 @@ bool InteractScanMenuKey(int digit) {
 	if (InteractScanAdjustable(item->action)) return MenuSelectChoice(digit);
 	switch (item->action) {
 	case InteractScanMenuAction::Toggle:
-		g_optInteractScan = !g_optInteractScan;
-		if (!g_optInteractScan) g_interactScanRelease = true;
+		InteractScanToggle();
 		break;
 	case InteractScanMenuAction::CycleColor:
 		return MenuSelectChoice(digit);

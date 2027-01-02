@@ -2,6 +2,7 @@
 #include "shared/skeeto_client_perf_types.h"
 #include "hud/shared/skeeto_hud_layout.h"
 #include "hud/satellite/skeeto_hud.h"
+#include "hud/satellite/skeeto_supply_scan_hud.h"
 #include "bus/helpers/skeeto_engine_commands.h"
 #include "clientux/listen/skeeto_listen_local.h"
 #include "settings/skeeto_listen_local_settings.h"
@@ -135,8 +136,7 @@ bool SupplyScanMenuKey(int digit) {
 		if (SupplyScanAdjustable(item->action)) return MenuSelectChoice(digit);
 		switch (item->action) {
 		case SupplyScanMenuAction::Toggle:
-			g_optSupplyScan = !g_optSupplyScan;
-			if (!g_optSupplyScan) g_supplyScanRelease = true;
+			SupplyScanToggle();
 			break;
 		case SupplyScanMenuAction::ToggleSound:
 			g_optSupplyScanSound = !g_optSupplyScanSound;
@@ -203,8 +203,7 @@ bool SupplyScanMenuKey(int digit) {
 		if (!item) return true;
 		switch (item->action) {
 		case SupplyScanHudMenuAction::Toggle:
-			g_optSupplyScanHud = !g_optSupplyScanHud;
-			if (!g_optSupplyScanHud) g_supplyScanHudLive = false;
+			SupplyScanHudToggle();
 			break;
 		case SupplyScanHudMenuAction::AdjustScale:
 			return MenuSelectChoice(digit);

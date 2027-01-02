@@ -110,24 +110,13 @@ static constexpr int AlarmCarGlowMenuCount() { return (int)_countof(kAlarmCarGlo
 static const AlarmCarGlowMenuItem* AlarmCarGlowMenuItemAt(int subpage, int digit) {
 	return MenuRowAt(kAlarmCarGlowMenuItems, subpage, digit);
 }
-static int AlarmCarGlowNormRange(int range) {
-	static constexpr int kRanges[] = { 1000, 1500, 2000, 2500, 3000 };
-	int best = 2000, bestD = 1 << 30;
-	for (int r : kRanges) {
-		const int d = range - r;
-		const int ad = d < 0 ? -d : d;
-		if (ad < bestD) { bestD = ad; best = r; }
-	}
-	return best;
-}
 static void MenuCycleAlarmCarGlowRange(int dir) {
-	static constexpr int kRanges[] = { 1000, 1500, 2000, 2500, 3000 };
-	const int n = (int)_countof(kRanges);
+	const int n = (int)_countof(kAlarmCarGlowRanges);
 	int idx = 0;
 	const int cur = AlarmCarGlowNormRange(g_optAlarmCarGlowRange);
-	for (int i = 0; i < n; ++i) if (kRanges[i] == cur) { idx = i; break; }
+	for (int i = 0; i < n; ++i) if (kAlarmCarGlowRanges[i] == cur) { idx = i; break; }
 	idx = (idx + (dir >= 0 ? 1 : n - 1)) % n;
-	g_optAlarmCarGlowRange = kRanges[idx];
+	g_optAlarmCarGlowRange = kAlarmCarGlowRanges[idx];
 }
 static void MenuCycleAlarmCarGlowColor(int dir) {
 	g_optAlarmCarGlowColor = (AcidOutlineNormColor(g_optAlarmCarGlowColor) + dir + kAcidOutlineColorCount) % kAcidOutlineColorCount;
