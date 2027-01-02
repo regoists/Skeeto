@@ -1177,7 +1177,7 @@ static void TickPurePolicy(bool connected, bool ingame) {
 			TpsAimRequestReset();
 			LastMusicRequestReset();
 			g_campaignMapEpoch.fetch_add(1, std::memory_order_relaxed);
-			g_mainUiBattlePending = false;
+			MainUiBattleOnDisconnect();
 			LaserRoundRequestClear();
 			WorldTankPredictClear();
 			EscUiSetServerMax(0);

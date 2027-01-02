@@ -18,8 +18,6 @@
 #include "tab/skeeto_tab_avatar.h"
 #include "tab/skeeto_tab_board.h"
 #include "tab/skeeto_tab_input.h"
-#include "ui_main/skeeto_mainui_battle_capture.h"
-#include "ui_main/skeeto_mainui_services.h"
 #include "view/skeeto_xhair_runtime_state.h"
 #include "clientux/combat/skeeto_damage_events_queue.h"
 
@@ -40,17 +38,6 @@ bool ChapStatsCheckpointHasStat(int stat) {
 	case kCsRevive: return g_offCkptReviveOther >= 0;
 	}
 	return false;
-}
-
-void ChapStatsCancelBattleCapture() {
-	g_mainUiBattlePending = false;
-}
-
-void ChapStatsCapturePendingBattle(bool refreshPlayers) {
-	if (!g_mainUiBattlePending) return;
-	if (refreshPlayers) ChapStatsRefreshPlayers();
-	MainUiHubCaptureLive(0);
-	g_mainUiBattlePending = false;
 }
 
 void ChapStatsDrainPendingDamage() {

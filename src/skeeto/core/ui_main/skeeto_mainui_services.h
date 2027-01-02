@@ -45,9 +45,6 @@ struct MainUiHubSnapshot {
  char profiles[12][128]{};
 };
 extern char g_mainUiAvatarUri[kMainUiAvatarUriChars];
-extern bool g_mainUiBattlePending;
-extern bool g_mainUiBattleCaptured;
-extern DWORD g_mainUiBattleStart;
 extern SRWLOCK g_mainUiServerLock;
 extern MainUiServerRecord g_mainUiCurrentServer;
 extern std::atomic_uint g_mainUiServerGeneration;

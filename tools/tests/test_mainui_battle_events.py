@@ -3,7 +3,7 @@ import _fixture_paths
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from test_support.harness import compile_run, locate, require_block
+from test_support.harness import CPP17, ROOT, check_fixture, compile_cpp, locate, require_block, write_cpp
 
 
 def main():
@@ -22,54 +22,26 @@ def main():
     assert 'if (!strcmp(n, "round_start") || !strcmp(n, "game_newmap"))\n\t\tMainUiBattleOnChapterStart();' in dispatch
     assert "g_mainUiBattlePending" not in dispatch
 
-    owner = locate("skeeto_mainui_battle_capture.cpp")
-    production = "\n".join(require_block(owner, rf"^void {name}\(") for name in (
-        "MainUiBattleOnEventBeforeChapterStats", "MainUiBattleOnChapterStart",
+    paint = locate("skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
+    assert paint.index("MainUiHubPump();") < paint.index("ChapStatsTick();") < paint.index("TickPurePolicy(g_paintConnected")
+    disconnect = require_block(locate("skeeto_client_runtime.cpp"), r"^static void TickPurePolicy\(")
+    assert "MainUiBattleOnDisconnect();" in disconnect
+    lifecycle = locate("skeeto_chapstats_lifecycle.cpp")
+    driver = "\n".join((
+        require_block(locate("skeeto_mainui_hub.cpp"), r"^void MainUiHubPump\("),
+        require_block(lifecycle, r"^static void ChapStatsFreezeData\("),
+        require_block(lifecycle, r"^static void ChapStatsFreeze\("),
+        require_block(lifecycle, r"^void ChapStatsTick\("),
     ))
-    source = r"""
-#include <cassert>
-#include <cstring>
-static struct { bool enabled; } g_chapStatsSettings{true};
-static bool g_optMainMenuUi=true, g_optMainUiBattleArchive=true;
-static bool g_mainUiBattlePending=false, g_mainUiBattleCaptured=false, succeed=true;
-static unsigned long g_mainUiBattleStart=0;
-static unsigned refreshed=0, captured=0;
-static unsigned long GetTickCount() { return 42; }
-static void ChapStatsRefreshPlayers() { ++refreshed; }
-static void MainUiHubCaptureLive(int result) {
-    assert(result==0 && refreshed==captured+1);
-    ++captured; g_mainUiBattleCaptured=succeed;
-}
-""" + production + r"""
-int main() {
-    MainUiBattleOnEventBeforeChapterStats("bullet_impact");
-    assert(!g_mainUiBattlePending && !captured);
-    MainUiBattleOnEventBeforeChapterStats("map_transition");
-    assert(g_mainUiBattlePending && !captured && !refreshed); // preserve Paint capture
-    MainUiBattleOnEventBeforeChapterStats("mission_lost");
-    assert(!g_mainUiBattlePending && !captured);
-    g_optMainUiBattleArchive=false;
-    MainUiBattleOnEventBeforeChapterStats("finale_win");
-    assert(!g_mainUiBattlePending && !captured);
-    g_optMainUiBattleArchive=true; succeed=false;
-    MainUiBattleOnEventBeforeChapterStats("finale_win");
-    assert(g_mainUiBattlePending && captured==1 && refreshed==1);
-    succeed=true;
-    MainUiBattleOnEventBeforeChapterStats("finale_vehicle_leaving");
-    assert(!g_mainUiBattlePending && g_mainUiBattleCaptured && captured==2 && refreshed==2);
-    g_mainUiBattlePending=true; g_chapStatsSettings.enabled=false;
-    MainUiBattleOnEventBeforeChapterStats("finale_win");
-    assert(g_mainUiBattlePending && captured==2);
-    MainUiBattleOnChapterStart();
-    assert(!g_mainUiBattlePending && g_mainUiBattleCaptured && !g_mainUiBattleStart);
-    g_chapStatsSettings.enabled=true;
-    MainUiBattleOnChapterStart();
-    assert(!g_mainUiBattlePending && !g_mainUiBattleCaptured && g_mainUiBattleStart==42);
-}
-"""
     with TemporaryDirectory(prefix="skeeto-mainui-battle-events-") as scratch:
-        compile_run(source, Path(scratch))
-    print("MainUI battle archive event gates and Chapter Stats ordering passed")
+        folder = Path(scratch)
+        write_cpp(folder / "skeeto_version.generated.h", '#define SKEETO_VERSION "test"\n')
+        write_cpp(folder / "battle_driver.inc", driver)
+        exe = folder / "battle.exe"
+        compile_cpp([Path(__file__).with_suffix(".cpp")], exe, flags=("/O2", "/MT", *CPP17),
+                    includes=[folder, ROOT / "src/skeeto/core"])
+        check_fixture(exe)
+    print("MainUI battle archive event order, capture, retry, disable and disconnect passed")
 
 
 if __name__ == "__main__":
