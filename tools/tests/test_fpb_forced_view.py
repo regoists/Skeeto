@@ -15,6 +15,7 @@ BOUNDARIES = r"""
 #include <cstdio>
 #include <cstring>
 #include "view/skeeto_fpb_viewcompat.h"
+#include "view/skeeto_fpb_profiles.h"
 
 
 static DWORD g_paintTid=GetCurrentThreadId();
@@ -76,7 +77,7 @@ static bool FpbInstallStudioHook(){return g_fpbStudioHooked=true;}
 static void FpbRemoveStudioHook(){g_fpbStudioHooked=false;}
 static void FpbSetGate(bool enable){g_fpbGateOpen=enable;}
 static void FpbResetTrack(){g_fpbTrack.Reset();++g_fpbCamEpoch;}
-static skeeto_fpb::ProfileStore g_fpbProfiles{};
+static skeeto_fpb::ProfileLibrary g_fpbProfiles{};
 using FpbStudioFn=void(__thiscall*)(void*,void*,const void*,float(*)[3][4],float*,float*,const float*,int);
 static int drawCalls=0;
 static bool drewOriginal=false;

@@ -5,6 +5,7 @@
 #include "view/skeeto_xhair_runtime.h"
 #include "view/skeeto_tps_aim_aac.h"
 #include "view/skeeto_freecam_fpb.h"
+#include "view/skeeto_fpb_viewcompat.h"
 #include "bus/skeeto_paint_snapshot.h"
 #include "bus/helpers/skeeto_entity_handle.h"
 #include "bus/engine/skeeto_netvars.h"
