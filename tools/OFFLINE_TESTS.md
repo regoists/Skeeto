@@ -44,7 +44,10 @@ pinned PE reader:
 benchmark, not a pass/fail check. It drives the production minimap Pump/Paint
 path against stubbed engine and Surface calls. Compare `digest` lines between
 two trees to confirm identical drawn output; alternate `time` runs of kept
-executables to cancel machine drift.
+executables to cancel machine drift. The stubbed game mode leaves enemy
+discovery inactive. Use `--check enemy-scan` to link the scanner in isolation
+and exercise its query ceiling, tick rollover and cache invalidation. Use
+`--check radar-runtime` for the shared map, enable/disable and chapter paths.
 
 ## Compiled dependency measurements
 

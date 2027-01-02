@@ -100,23 +100,23 @@ static bool SafeSame(const char* a,const char* trusted){char copy[160];return sk
 static bool CopySafe(char* to,unsigned cap,const char* from){return skmem::CopyCStr(to,cap,from);}
 
 // ---- RecvTable offsets (cold: cached per table/name) -------------------------
-struct Property {RecvTable* table;const char* name;int offset;};static Property properties[1024];static unsigned propertyCount;
-static int FindRecvOffset(RecvTable* table,const char* name,unsigned depth=0){
-    if(depth>16||!Readable(table,sizeof *table)||table->count<1||table->count>4096||!Readable(table->props,table->count*sizeof(RecvProp)))return -1;
+struct Property {nav::RecvTable* table;const char* name;int offset;};static Property properties[1024];static unsigned propertyCount;
+static int FindRecvOffset(nav::RecvTable* table,const char* name,unsigned depth=0){
+    if(depth>16||!Readable(table,sizeof *table)||table->count<1||table->count>4096||!Readable(table->props,table->count*sizeof(nav::RecvProp)))return -1;
     for(int i=0;i<table->count;++i){auto& p=table->props[i];if(p.name&&SafeSame(p.name,name))return p.offset;}
     for(int i=0;i<table->count;++i){auto& p=table->props[i];if(p.type==6&&p.table){int o=FindRecvOffset(p.table,name,depth+1);if(o>=0&&p.offset>=0&&p.offset<65536-o)return o+p.offset;}}
     return -1;
 }
-static int TableOffset(RecvTable* table,const char* name){
+static int TableOffset(nav::RecvTable* table,const char* name){
     for(unsigned i=0;i<propertyCount;++i)if(properties[i].table==table&&Same(properties[i].name,name))return properties[i].offset;
     int off=FindRecvOffset(table,name);if(propertyCount<1024)properties[propertyCount++]={table,name,off};return off;
 }
-static int ClassOffset(ClientClass* cls,const char* name){return Readable(cls,sizeof *cls)?TableOffset(cls->table,name):-1;}
-template<class T>static bool Read(void* entity,ClientClass* cls,const char* name,T& value){
+static int ClassOffset(nav::ClientClass* cls,const char* name){return Readable(cls,sizeof *cls)?TableOffset(cls->table,name):-1;}
+template<class T>static bool Read(void* entity,nav::ClientClass* cls,const char* name,T& value){
     int off=ClassOffset(cls,name);if(!entity||off<0||unsigned(off)>65536-sizeof(T))return false;return EntRead(entity,off,&value);
 }
 static void* Entity(int index){return VCall<void*(__thiscall*)(void*,int)>(entities,3)(entities,index);}
-static ClientClass* Class(int index,bool& dormant){
+static nav::ClientClass* Class(int index,bool& dormant){
     void* net=VCall<void*(__thiscall*)(void*,int)>(entities,0)(entities,index);
     if(!Readable(net,sizeof(void*)))return nullptr;
     auto methods=*(void***)net;
@@ -125,7 +125,7 @@ static ClientClass* Class(int index,bool& dormant){
     auto classMethod=methods[1],dormantMethod=methods[7];
     if(!Executable(classMethod)||!Executable(dormantMethod))return nullptr;
     dormant=((bool(__thiscall*)(void*))dormantMethod)(net);if(dormant)return nullptr;
-    auto cls=((ClientClass*(__thiscall*)(void*))classMethod)(net);
+    auto cls=((nav::ClientClass*(__thiscall*)(void*))classMethod)(net);
     return Readable(cls,sizeof *cls)?cls:nullptr;
 }
 
@@ -197,7 +197,7 @@ static items::Label UpgradeLabel(short model){
     if(laserModelKey&&model==laserModelKey)return items::Label::Laser;
     char name[384];return StockModelName(model,name,sizeof name)?items::UpgradeModel(name):items::Label::None;
 }
-static bool MapIdentity(void* e,ClientClass* cls,unsigned parent,Vec& networkOrigin,char* parentModel){
+static bool MapIdentity(void* e,nav::ClientClass* cls,unsigned parent,Vec& networkOrigin,char* parentModel){
     if(!supplyHints.loaded||!Read(e,cls,"m_vecOrigin",networkOrigin))return false;parentModel[0]=0;
     if(parent&&parent!=~0u){
         unsigned char attachment=255;if(!parentHandleReady||!stockModels.object||!Read(e,cls,"m_iParentAttachment",attachment)||attachment)return false;
@@ -208,10 +208,10 @@ static bool MapIdentity(void* e,ClientClass* cls,unsigned parent,Vec& networkOri
     }
     return true;
 }
-static map_supply::Hint MapHint(void* e,ClientClass* cls,items::Label label,unsigned parent,bool displayOnly=false){Vec p{};char model[32];return MapIdentity(e,cls,parent,p,model)?supplyHints.Find({unsigned(label),p,model},displayOnly):map_supply::Unknown;}
-static items::Label MapDisplayLabel(void* e,ClientClass* cls,unsigned parent){Vec p{};char model[32];return MapIdentity(e,cls,parent,p,model)?items::Label(supplyHints.DisplayLabel({0,p,model})):items::Label::None;}
-static bool MapUnlimited(void* e,ClientClass* cls,items::Label label,bool spawn,unsigned parent){return spawn&&MapHint(e,cls,label,parent)==map_supply::Unlimited;}
-struct Candidate {int index;void* object;ClientClass* cls;items::Label label;Vec position;float direct;bool unlimited,valid;unsigned serialKey;};
+static map_supply::Hint MapHint(void* e,nav::ClientClass* cls,items::Label label,unsigned parent,bool displayOnly=false){Vec p{};char model[32];return MapIdentity(e,cls,parent,p,model)?supplyHints.Find({unsigned(label),p,model},displayOnly):map_supply::Unknown;}
+static items::Label MapDisplayLabel(void* e,nav::ClientClass* cls,unsigned parent){Vec p{};char model[32];return MapIdentity(e,cls,parent,p,model)?items::Label(supplyHints.DisplayLabel({0,p,model})):items::Label::None;}
+static bool MapUnlimited(void* e,nav::ClientClass* cls,items::Label label,bool spawn,unsigned parent){return spawn&&MapHint(e,cls,label,parent)==map_supply::Unlimited;}
+struct Candidate {int index;void* object;nav::ClientClass* cls;items::Label label;Vec position;float direct;bool unlimited,valid;unsigned serialKey;};
 #include "navigation/skeeto_navigation/supply_radar/scan_inspect.h"
 #include "navigation/skeeto_navigation/supply_radar/lite_scan.h"
 

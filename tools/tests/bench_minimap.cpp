@@ -109,11 +109,11 @@ static void* g_engineTable[64];static void** g_engineObject=g_engineTable;
 
 // ---- entities ---------------------------------------------------------------
 struct FakeEntity {
-    void** networkMethods;ClientClass* cls;bool present;
+    void** networkMethods;nav::ClientClass* cls;bool present;
     int team;unsigned char life;Vec origin;unsigned owner,weaponOwner;int effects;short model;int weaponId;
 };
 static FakeEntity g_entities[512];
-static ClientClass* __fastcall N1(void* self,void*){return reinterpret_cast<FakeEntity*>(self)->cls;}
+static nav::ClientClass* __fastcall N1(void* self,void*){return reinterpret_cast<FakeEntity*>(self)->cls;}
 static bool __fastcall N7(SELF){return false;}
 static void* g_networkTable[8];
 static void* __fastcall L0(SELF,int i){return i>0&&i<512&&g_entities[i].present?&g_entities[i]:nullptr;}
@@ -133,8 +133,8 @@ static void __fastcall F3(SELF,void*){}
 static unsigned __fastcall F7(SELF,void*){return unsigned(g_nav.size());}
 static void* g_fileTable[8];static void** g_fileObject=g_fileTable;
 
-static RecvProp g_props[8];static RecvTable g_table{g_props,8};
-static ClientClass g_playerClass{},g_itemClasses[6]{};
+static nav::RecvProp g_props[8];static nav::RecvTable g_table{g_props,8};
+static nav::ClientClass g_playerClass{},g_itemClasses[6]{};
 static void SetupFakes(){
     auto put=[](void** table,int slot,auto fn){table[slot]=reinterpret_cast<void*>(fn);};
     put(g_surfaceTable,11,S11);put(g_surfaceTable,12,S12);put(g_surfaceTable,15,S15);put(g_surfaceTable,17,S17);

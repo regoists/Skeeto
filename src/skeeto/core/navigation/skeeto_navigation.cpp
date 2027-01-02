@@ -3,11 +3,12 @@
 // Skeeto's Paint/menu/settings lifecycle and has no L4N platform dependency.
 #include "navigation/skeeto_navigation.h"
 #include "bus/skeeto_host.h"
-bool CvarReadNativeText(void* var, char* out, size_t cap); // engine_helpers.h and navigation/sdk.h define distinct SDK types
 #include "settings/skeeto_hud_gate_settings.h"
 #include "clientux/listen/skeeto_listen_director.h"
 #include "clientux/system/skeeto_laser_round.h"
 #include "navigation/skeeto_navigation/controls.h"
+#include "navigation/skeeto_navigation/enemy_scan.h"
+#include "navigation/skeeto_navigation/entity_properties.h"
 #include "navigation/skeeto_navigation/minimap_ui.h"
 #include "navigation/skeeto_navigation/nav_incremental.h"
 #include "navigation/skeeto_navigation/performance.h"
@@ -121,33 +122,36 @@ static bool ConsoleVisible(){return MethodOK(engine,11)&&VCall<bool(__thiscall*)
 // radar settings need the icons to stay live while the menu is open.
 static bool GameTextInputVisible(){return menuShown||uiShown||ConsoleVisible();}
 static bool GameUiOrConsoleVisible(){return uiShown||ConsoleVisible();}
-struct Property {RecvTable* table;const char* name;int offset;};static Property properties[512];static int propertyCount;
-static bool SafeSame(const char* a,const char* b){for(unsigned i=0;i<160;++i){if(!Readable(a+i,1)||a[i]!=b[i])return false;if(!b[i])return true;}return false;}
-static int FindOffset(RecvTable* table,const char* name,int depth=0){if(!Readable(table,sizeof *table)||depth>16||table->count<=0||table->count>4096||!Readable(table->props,table->count*sizeof(RecvProp)))return -1;
-    for(int i=0;i<table->count;++i){const auto& p=table->props[i];if(p.name&&SafeSame(p.name,name))return p.offset;}
-    for(int i=0;i<table->count;++i){const auto& p=table->props[i];if(p.type==6&&p.table){int off=FindOffset(p.table,name,depth+1);if(off>=0&&p.offset>=0&&p.offset<65536-off)return p.offset+off;}}return -1;}
-static int Offset(ClientClass* cls,const char* name){if(!Readable(cls,sizeof *cls))return -1;for(int i=0;i<propertyCount;++i)if(properties[i].table==cls->table&&Same(properties[i].name,name))return properties[i].offset;int off=FindOffset(cls->table,name);if(propertyCount<512)properties[propertyCount++]={cls->table,name,off};return off;}
-template<class T>static bool ReadProperty(void* entity,ClientClass* cls,const char* name,T& value){int off=Offset(cls,name);if(!entity||off<0||unsigned(off)>65536-sizeof(T)||!Readable((char*)entity+off,sizeof(T)))return false;value=*(T*)((char*)entity+off);return true;}
-static bool Player(int index,Vec& position,int& team,bool local){
-    if(index<1||index>64)return false;auto network=VCall<void*(__thiscall*)(void*,int)>(entities,0)(entities,index);if(!MethodOK(network,1))return false;
-    // IClientNetworkable::IsDormant is slot 7 in the current L4D2 ABI.
-    if(!local&&MethodOK(network,7)&&VCall<bool(__thiscall*)(void*)>(network,7)(network))return false;
-    auto cls=VCall<ClientClass*(__thiscall*)(void*)>(network,1)(network);auto player=VCall<void*(__thiscall*)(void*,int)>(entities,3)(entities,index);unsigned char life=1;
-    return ReadProperty(player,cls,"m_iTeamNum",team)&&team==2&&ReadProperty(player,cls,"m_lifeState",life)&&life==0&&ReadProperty(player,cls,"m_vecOrigin",position)&&Finite(position.x)&&Finite(position.y)&&Finite(position.z)&&nav::Abs(position.x)<1000000&&nav::Abs(position.y)<1000000&&nav::Abs(position.z)<1000000;
+static minimap::EntityProperties mapProperties;
+static bool Player(int index, Vec& position, int& team, bool local) {
+    if (index < 1 || index > minimap::MaxPlayers) return false;
+    auto network = VCall<void*(__thiscall*)(void*, int)>(entities, 0)(entities, index);
+    if (!MethodOK(network, 1)) return false;
+    // A teammate may lack a dormancy method. Enemy discovery requires a live one.
+    if (!local && MethodOK(network, 7) && VCall<bool(__thiscall*)(void*)>(network, 7)(network))
+        return false;
+    auto cls = VCall<nav::ClientClass*(__thiscall*)(void*)>(network, 1)(network);
+    auto player = VCall<void*(__thiscall*)(void*, int)>(entities, 3)(entities, index);
+    unsigned char life = 1;
+    return mapProperties.Read(player, cls, "m_iTeamNum", team) && team == 2
+        && mapProperties.Read(player, cls, "m_lifeState", life) && life == 0
+        && mapProperties.Read(player, cls, "m_vecOrigin", position)
+        && Finite(position.x) && Finite(position.y) && Finite(position.z)
+        && nav::Abs(position.x) < 1000000 && nav::Abs(position.y) < 1000000
+        && nav::Abs(position.z) < 1000000;
 }
 #include "navigation/skeeto_navigation/bug_scan.h"
-#include "navigation/skeeto_navigation/enemy_scan.h"
 static void CancelRead(){if(navFile&&filesystem)VCall<void(__thiscall*)(void*,void*)>(filesystem,3)(filesystem,navFile);navFile=nullptr;parser.Cancel();loading.Clear();readAt=0;}
-static bool MayInspectSupplementalSupply(ClientClass* cls);
-struct ItemClass {ClientClass* cls;items::Kind kind;bool spawn;bool upgrade;items::Label label;int offsets[6];unsigned span;bool supplemental=false;};static ItemClass itemClasses[256];static unsigned itemClassCount;
-static ItemClass ClassifyItem(ClientClass* cls){
+static bool MayInspectSupplementalSupply(nav::ClientClass* cls);
+struct ItemClass {nav::ClientClass* cls;items::Kind kind;bool spawn;bool upgrade;items::Label label;int offsets[6];unsigned span;bool supplemental=false;};static ItemClass itemClasses[256];static unsigned itemClassCount;
+static ItemClass ClassifyItem(nav::ClientClass* cls){
     for(unsigned i=0;i<itemClassCount;++i)if(itemClasses[i].cls==cls)return itemClasses[i];
     ItemClass result{cls,items::Kind::None,false,false,items::Label::None,{-1,-1,-1,-1,-1,-1},0};char name[80]{};
     if(Readable(cls,sizeof *cls)&&cls->name){unsigned i=0;for(;i<79&&Readable(cls->name+i,1)&&cls->name[i];++i)name[i]=cls->name[i];
         if(i<79){result.spawn=Same(name,"CWeaponSpawn");result.kind=items::FromClass(name);result.label=items::ClassLabel(name);result.upgrade=Same(name,"CBaseUpgradeItem");}}
     if(result.spawn||result.upgrade||result.kind!=items::Kind::None){
         const char* names[]={"m_hOwnerEntity","m_fEffects","m_nModelIndex","m_vecOrigin","m_hOwner","m_weaponID"};
-        for(int i=0;i<6;++i){int offset=Offset(cls,names[i]),width=i==3?12:i==2?2:4;
+        for(int i=0;i<6;++i){int offset=mapProperties.Offset(cls,names[i]),width=i==3?12:i==2?2:4;
             if(offset>=0&&offset<=65536-width){result.offsets[i]=offset;unsigned end=unsigned(offset+width);if(end>result.span)result.span=end;}}
         if(result.offsets[0]<0||result.offsets[1]<0||result.offsets[2]<0||result.offsets[3]<0||(result.spawn&&result.offsets[5]<0))result.span=0;
     }
@@ -170,7 +174,7 @@ static bool LaserModelIndex(int index){
     if(modelCheckCount<64)modelChecks[modelCheckCount++]={index,laser};return laser;
 }
 static bool MinimapSuppliesWanted(){return settings.enabled&&settings.items;}
-static bool InspectSupplementalSupply(int index,ClientClass* cls,unsigned mask,items::Label& label,Vec& position);
+static bool InspectSupplementalSupply(int index,nav::ClientClass* cls,unsigned mask,items::Label& label,Vec& position);
 static unsigned ItemMask(){
     static_assert(controls::ExtraSupplyFirst==skeeto_nav::kExtraSupplyFirst&&controls::ExtraSupplyCount==skeeto_nav::kExtraSupplyCount);
     constexpr items::Kind extraTypes[]={items::Kind::GasCan,items::Kind::Fireworks,items::Kind::Cola,
@@ -206,7 +210,7 @@ static void ScanItems(const minimap::View& v,unsigned budget=256){
             for(unsigned j=0;j<verifiedCount;++j)if(methods==verifiedTables[j]){verified=true;break;}
             if(!verified){if(!Readable(methods,8*4)||!Executable(methods[1])||!Executable(methods[7]))continue;if(verifiedCount<32)verifiedTables[verifiedCount++]=methods;}
             if(VCall<bool(__thiscall*)(void*)>(network,7)(network))continue;
-            auto cls=VCall<ClientClass*(__thiscall*)(void*)>(network,1)(network);auto info=ClassifyItem(cls);
+            auto cls=VCall<nav::ClientClass*(__thiscall*)(void*)>(network,1)(network);auto info=ClassifyItem(cls);
             if(!info.span){
                 items::Label label{};Vec p{};
                 if(info.supplemental&&InspectSupplementalSupply(i,cls,scanMask,label,p))
@@ -295,14 +299,14 @@ static void ApplyNavigationGoalHints(){
     }
     navigator.SetGoalHints(mesh,m.valid?&m.point:m.hasExit?&m.exit:nullptr,m.hasRadio?&m.radio:nullptr,m.hasFlowTarget?&m.flowTarget:nullptr,m.cabinets,m.cabinetCount,m.infectedLadders,m.infectedCount);
 }
-static bool MayInspectSupplementalSupply(ClientClass* cls){
+static bool MayInspectSupplementalSupply(nav::ClientClass* cls){
     if(!supplyradar::supplyScanReady||!Readable(cls,sizeof *cls))return false;
     using namespace supplyradar;
     auto p=scan_profile::Find(cls);if(!p)return false;
     constexpr unsigned flags=scan_profile::Spawn|scan_profile::Upgrade|scan_profile::Display|scan_profile::Physics;
     return (p->flags&flags)||(p->label>=supplyradar::items::Label::GasCan&&p->label!=supplyradar::items::Label::Safehouse);
 }
-static bool InspectSupplementalSupply(int index,ClientClass* cls,unsigned mask,items::Label& label,Vec& position){
+static bool InspectSupplementalSupply(int index,nav::ClientClass* cls,unsigned mask,items::Label& label,Vec& position){
     if(!supplyradar::supplyScanReady)return false;
     using RadarLabel=supplyradar::items::Label;
     static_assert(unsigned(RadarLabel::GasCan)==unsigned(items::Label::GasCan)&&
@@ -347,10 +351,41 @@ static void OpenNav(){
     if(!loading.Allocate(n)){navStatus=L"导航过大";CancelRead();Log("NAV size/allocation rejected.");return;}navStatus=L"正在读取地图";
 }
 static void LoadDeferredNav(){if(navDeferred&&inSession&&NavWanted())OpenNav();}
+// The minimap can be hidden while routes still sample player positions.
+// Reset shared entity state only at map/session boundaries.
+static void ResetMapEntityState() {
+    itemCursor = 0;
+    modelCheckCount = itemClassCount = 0;
+    mapProperties.Reset();
+    itemSnapshot.count = 0;
+    lastItemPoll = lastRoutePoll = 0;
+}
+
 static void StartMap(const char* name){
     enemy_scan::Reset();
-    const bool keepAnchor=name&&mapName[0]&&!_stricmp(name,mapName)&&anchorValid;const Vec keptAnchor=sessionAnchor;navDeferred=false;BugOnMapCleared();supplyradar::ClearMap();mapmeta::Release();EndPositionEdit();CancelRead();navigator.Clear();worldOverlay.Clear();itemCursor=0;modelCheckCount=0;itemClassCount=propertyCount=0;itemSnapshot.count=0;lastItemPoll=lastRoutePoll=0;anchorValid=false;++overlaySerial;mesh.Clear();floorTracker.Reset();sceneValid=terrainValid=false;++meshSerial;liveFrame=false;firstFrameReported=false;settings.goal=0;mapName[0]=0;navPath[0]=0;
-    ResetProgress();progressRoundEnded=false;navigator.measureLength=progressEnabled;
+    const bool keepAnchor = name && mapName[0] && !_stricmp(name, mapName) && anchorValid;
+    const Vec keptAnchor = sessionAnchor;
+    navDeferred = false;
+    BugOnMapCleared();
+    supplyradar::ClearMap();
+    mapmeta::Release();
+    EndPositionEdit();
+    CancelRead();
+    navigator.Clear();
+    worldOverlay.Clear();
+    ResetMapEntityState();
+    anchorValid = false;
+    ++overlaySerial;
+    mesh.Clear();
+    floorTracker.Reset();
+    sceneValid = terrainValid = false;
+    ++meshSerial;
+    liveFrame = firstFrameReported = false;
+    settings.goal = 0;
+    mapName[0] = navPath[0] = 0;
+    ResetProgress();
+    progressRoundEnded = false;
+    navigator.measureLength = progressEnabled;
     if(!name||!MapPath(name)){navStatus=L"地图名不可用";Log("Map path unavailable.");return;}
     if(!keepAnchor)rescueVehicleReady.store(false,std::memory_order_release);
     if(keepAnchor){sessionAnchor=keptAnchor;anchorValid=true;}
@@ -409,13 +444,13 @@ static void UpdateFrame(unsigned now){performance::Measure timing(frameCost);int
     v.markerScale=Limit(float(minimap::Pixels)/screenLayout.size,2.f/3,2.f);
     view=v;
     if(settings.teammates||settings.enemies){
-        const int maxClients=Limit(VCall<int(__thiscall*)(void*)>(engine,21)(engine),1,64);
+        const int maxClients = Limit(VCall<int(__thiscall*)(void*)>(engine, 21)(engine), 1, minimap::MaxPlayers);
         if(settings.teammates)for(int i=1;i<=maxClients;++i)if(i!=index){
             Vec p;int otherTeam=0;
             if(Player(i,p,otherTeam,false)&&otherTeam==team)next.teammates[next.count++]=p;
         }
         if(settings.enemies){
-            enemy_scan::Tick(now,v,maxClients);
+            enemy_scan::Tick(now, v, maxClients, entities, mapProperties);
             enemy_scan::Collect(next);
         }
     }
@@ -609,7 +644,7 @@ static void ResetSession(){
     ResetProgress();BugOnMapCleared();
     supplyradar::ClearMap();mapmeta::Release();CancelRead();navigator.Clear();worldOverlay.Clear();EndPositionEdit();
     ResetMinimapTextures();labelRaster=labelOverlay=~0u;
-    itemCursor=0;modelCheckCount=0;itemClassCount=propertyCount=0;itemSnapshot.count=0;lastItemPoll=lastRoutePoll=0;
+    ResetMapEntityState();
     anchorValid=false;++overlaySerial;mesh.Clear();floorTracker.Reset();
     sceneValid=terrainValid=false;liveFrame=false;inSession=false;
     mapName[0]=navPath[0]=0;firstFrameReported=false;navStatus=L"等待地图";++meshSerial;
@@ -879,7 +914,8 @@ void Pump(bool inGame,bool gameUiVisible,bool menuVisible){
         lastFrame=now;UpdateFrame(now);
     }else if(settings.enabled&&settings.enemies&&liveFrame&&enemy_scan::DiscoveryDue(now)){
         performance::Measure timing(frameCost);
-        enemy_scan::Tick(now,view,Limit(VCall<int(__thiscall*)(void*)>(engine,21)(engine),1,64));
+        const int maxClients = Limit(VCall<int(__thiscall*)(void*)>(engine, 21)(engine), 1, minimap::MaxPlayers);
+        enemy_scan::Tick(now, view, maxClients, entities, mapProperties);
     }
 }
 void Paint(bool showMap,bool showWorld,bool showRadar){showMap=showMap&&settings.enabled;showWorld=(showWorld||worldHudEditing)&&settings.navigation&&settings.worldNavigation;if(Active()&&liveFrame&&ready&&!uiShown&&(showMap||showWorld))Draw(showMap,showWorld);if(showRadar&&RadarEnabled()&&supplyradar::live&&ready&&!uiShown)supplyradar::Draw();}

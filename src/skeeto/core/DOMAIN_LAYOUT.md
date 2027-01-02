@@ -31,7 +31,7 @@ This is the directory map for `src/skeeto/core/`. For specific owners and entry 
 | `menu/pages/` | Feature pages and their action handlers. |
 | `menu/shell/` | Route dispatch owns page history, input runtime owns paired binding releases, bracket fallback and physical key state, and layout owns menu geometry and font invalidation. Classic and themed renderers consume the same typed rows. |
 | `nativeui/` | Adaptation and management of the game's native UI. |
-| `navigation/` | Minimap, route and supply radar orchestration; `navigation/skeeto_navigation/` holds the algorithms, domain internals, and artwork data. |
+| `navigation/` | Minimap, route and supply radar orchestration. Under `navigation/skeeto_navigation/`, `enemy_scan.cpp` owns rolling discovery, `entity_properties.h` defines the per-map receive cache shared with player and item reads, and `minimap_scene.h` defines projection and marker snapshots shared with the rasterizer. |
 | `platform/` | Source/Windows adapters and shared infrastructure for GAME/VPK files, media playback, plugins, Steam services and cache IPC. Keep feature policy and feature-only state in the owning domain. |
 | `settings/` | Settings registry and field tables, registered module persistence, INI read/write, and deferred-save scheduling. Each key has one owner, which declares it and its default; the host only orders reset, load and cross-module finalizers. Modules own their actual behavior and state. |
 | `shared/` | Thin cross-domain types and light infrastructure; no feature implementation. |

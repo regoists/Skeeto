@@ -18,8 +18,13 @@ FIXTURES = {
         ["ws2_32.lib", "user32.lib", "shell32.lib", "ole32.lib", "comdlg32.lib"], [],
     ),
     "supply_radar_algorithms": ([], ["/W4", CRT], [], []),
+    "enemy_scan": (
+        [CORE / "navigation/skeeto_navigation/enemy_scan.cpp"],
+        ["/Od", "/RTC1", "/W3", CRT], [], [],
+    ),
     "supply_radar_runtime": (
-        [CORE / "navigation/skeeto_navigation/supply_radar/classic_hud_artwork.cpp"],
+        [CORE / "navigation/skeeto_navigation/enemy_scan.cpp",
+         CORE / "navigation/skeeto_navigation/supply_radar/classic_hud_artwork.cpp"],
         ["/Od", "/Gy", "/RTC1", "/W3", CRT], ["user32.lib"], ["/OPT:REF"],
     ),
     "supply_radar_settings": ([], ["/W3", "/WX", CRT], [], []),
