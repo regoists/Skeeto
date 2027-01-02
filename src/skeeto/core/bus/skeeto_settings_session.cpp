@@ -20,7 +20,7 @@
 #include "hud/satellite/skeeto_killstreak_hud_externs.h"
 #include "hud/satellite/skeeto_memory_hud.h"
 #include "hud/satellite/skeeto_netgraph_hud.h"
-#include "hud/satellite/skeeto_notice_hud_externs.h"
+#include "settings/skeeto_notice_hud_settings.h"
 #include "hud/satellite/skeeto_si_presence_hud.h"
 #include "hud/satellite/skeeto_stock_hud.h"
 #include "hud/satellite/skeeto_supply_scan_hud.h"

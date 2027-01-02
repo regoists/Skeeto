@@ -1,5 +1,5 @@
 #include "settings/skeeto_notice_hud_settings.h"
-#include "hud/satellite/skeeto_notice_hud_externs.h"
+#include "hud/world/skeeto_tank_rock_notice.h"
 #include "clientux/listen/skeeto_silent_si.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "settings/skeeto_settings_registry.h"
@@ -7,6 +7,7 @@
 #include "hud/shared/skeeto_hud_layout.h"
 #include "clientux/combat/skeeto_throw_notice.h"
 #include "hud/world/skeeto_finale_rescue_hud.h"
+#include "shared/skeeto_bounded_step.h"
 
 #include <algorithm>
 
@@ -53,18 +54,73 @@ void SiWarningHudPlace(int sw, int sh, int w, int h, int* x, int* y) {
 	HudFinalizePos(&pos.absolute, &pos.x, &pos.y, pos.align, sw, sh, w, h, x, y);
 }
 
-void NoticeHudSettingsResetDefaults() {
+static TankRockNoticeHudSettings s_tankRockNoticeHud;
+const TankRockNoticeHudSettings& g_tankRockNoticeHud = s_tankRockNoticeHud;
+
+static void ClearDisabledTankRockNotice() {
+	if (!s_tankRockNoticeHud.enabled) TankRockNoticeClear();
+}
+
+void ClampTankRockNoticeHud() {
+	auto& hud = s_tankRockNoticeHud;
+	auto& pos = hud.position;
+	ClampHud6(&pos.align, &pos.x, &pos.y, &hud.font, pos.absolute);
+	hud.scale = HudClampScale(hud.scale);
+	hud.durationMs = std::clamp(hud.durationMs, 400, 10000);
+}
+
+void TankRockNoticeApplyEdit(TankRockNoticeEdit edit, int direction) {
+	auto& hud = s_tankRockNoticeHud;
+	switch (edit) {
+	case TankRockNoticeEdit::Toggle:
+		hud.enabled = !hud.enabled;
+		ClearDisabledTankRockNotice();
+		ClampTankRockNoticeHud();
+		break;
+	case TankRockNoticeEdit::CycleDuration: {
+		constexpr int durations[] = {1200, 1800, 2200, 2800, 3500};
+		constexpr int last = static_cast<int>(_countof(durations)) - 1;
+		int index = 2;
+		for (int i = 0; i <= last; ++i)
+			if (durations[i] == hud.durationMs) index = i;
+		index += direction;
+		hud.durationMs = durations[index > last ? 0 : index < 0 ? last : index];
+		break;
+	}
+	case TankRockNoticeEdit::AdjustScale:
+		hud.scale = HudClampScale(ClampAdd(hud.scale, direction * kHudScaleStep, kHudScaleMin, kHudScaleMax));
+		break;
+	case TankRockNoticeEdit::CycleFont:
+		hud.font = ClampAdd(hud.font, direction * kHudFontStep, kHudFontMin, kHudFontMax);
+		TankRockNoticeHudInvalidateFont();
+		ClampTankRockNoticeHud();
+		break;
+	case TankRockNoticeEdit::ResetPosition:
+		hud.position = {};
+		ClampTankRockNoticeHud();
+		break;
+	}
+	SaveSettings();
+}
+
+void TankRockNoticeHudNudgeScreen(int dx, int dy) {
+	auto& pos = s_tankRockNoticeHud.position;
+	HudNudgeAbs(&pos.absolute, &pos.x, &pos.y, pos.align, dx, dy);
+}
+
+void TankRockNoticeHudPlace(int sw, int sh, int w, int h, int* x, int* y) {
+	auto& pos = s_tankRockNoticeHud.position;
+	ClampHud6(&pos.align, &pos.x, &pos.y, nullptr, pos.absolute);
+	HudFinalizePos(&pos.absolute, &pos.x, &pos.y, pos.align, sw, sh, w, h, x, y);
+}
+
+static void NoticeHudSettingsResetDefaults() {
 	g_optThrowNoticeHud = false;
 	g_optCfThrowVoice = false;
 	ThrowNoticeHudClear();
 	ThrowNoticeHudResetProjectiles();
 	s_siWarning = {};
 	FinaleRescueHudReset();
-	g_optTankRockNotice = false;
-	g_tankRockNoticeMs = 2200;
-	TankRockNoticeHudResetPos();
-	g_tankRockNoticeHudFont = 18;
-	g_tankRockNoticeHudScale = 100;
 	TankRockNoticeClear();
 	TankRockNoticeHudInvalidateFont();
 	g_optCustomDirectorHud = false;
@@ -73,14 +129,14 @@ void NoticeHudSettingsResetDefaults() {
 static const SkeetoSettingsField kNoticeHudFields[] = {
 	SkeetoField("finale_rescue_hud", g_optFinaleRescueHud),
 	SkeetoField("client_finale_rescue_hud", g_optFinaleRescueHud).Alias(),
-	SkeetoField("tank_rock_notice", g_optTankRockNotice).OnSet([] { if (!g_optTankRockNotice) NoticeHudOnTankRockDisabled(); }),
-	SkeetoField("tank_rock_notice_ms", g_tankRockNoticeMs).OnSet(&NoticeHudClampTankRockNoticeMs),
-	SkeetoField("tankrocknoticehud_abs", g_tankRockNoticeHudAbs),
-	SkeetoField("tankrocknoticehud_align", g_tankRockNoticeHudAlign),
-	SkeetoField("tankrocknoticehud_offset_x", g_tankRockNoticeHudOffX),
-	SkeetoField("tankrocknoticehud_offset_y", g_tankRockNoticeHudOffY),
-	SkeetoField("tankrocknoticehud_font", g_tankRockNoticeHudFont),
-	SkeetoField("tankrocknoticehud_scale", g_tankRockNoticeHudScale),
+	SkeetoField("tank_rock_notice", s_tankRockNoticeHud.enabled).OnSet(&ClearDisabledTankRockNotice),
+	SkeetoField("tank_rock_notice_ms", s_tankRockNoticeHud.durationMs).OnSet(&ClampTankRockNoticeHud),
+	SkeetoField("tankrocknoticehud_abs", s_tankRockNoticeHud.position.absolute),
+	SkeetoField("tankrocknoticehud_align", s_tankRockNoticeHud.position.align),
+	SkeetoField("tankrocknoticehud_offset_x", s_tankRockNoticeHud.position.x),
+	SkeetoField("tankrocknoticehud_offset_y", s_tankRockNoticeHud.position.y),
+	SkeetoField("tankrocknoticehud_font", s_tankRockNoticeHud.font),
+	SkeetoField("tankrocknoticehud_scale", s_tankRockNoticeHud.scale),
 	SkeetoField("throw_notice_hud", g_optThrowNoticeHud),
 	SkeetoField("throw_notice_hud_abs", g_throwNoticeHudAbs),
 	SkeetoField("throw_notice_hud_align", g_throwNoticeHudAlign),

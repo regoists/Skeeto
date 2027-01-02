@@ -1,6 +1,7 @@
 #include "clientux/listen/skeeto_silent_si.h"
 #include "bus/helpers/skeeto_engine_commands.h"
 #include "hud/shared/skeeto_hud_layout.h"
+#include "hud/world/skeeto_tank_rock_notice.h"
 #include "menu/pages/skeeto_si_warning_hud_menu.h"
 #include "menu/shell/skeeto_menu_navigate.h"
 #include "menu/shell/skeeto_menu_page.h"
@@ -13,17 +14,12 @@
 #include <string>
 
 // Other rows in the production notice HUD table.
-bool g_optFinaleRescueHud, g_optTankRockNotice, g_tankRockNoticeHudAbs;
-int g_tankRockNoticeMs, g_tankRockNoticeHudAlign, g_tankRockNoticeHudOffX, g_tankRockNoticeHudOffY;
-int g_tankRockNoticeHudFont, g_tankRockNoticeHudScale;
+bool g_optFinaleRescueHud;
 bool g_optThrowNoticeHud, g_throwNoticeHudAbs, g_optCustomDirectorHud, g_optCfThrowVoice;
 int g_throwNoticeHudAlign, g_throwNoticeHudOffX, g_throwNoticeHudOffY;
-void NoticeHudOnTankRockDisabled() {}
-void NoticeHudClampTankRockNoticeMs() {}
 void ThrowNoticeHudClear() {}
 void ThrowNoticeHudResetProjectiles() {}
 void FinaleRescueHudReset() {}
-void TankRockNoticeHudResetPos() {}
 void TankRockNoticeClear() {}
 void TankRockNoticeHudInvalidateFont() {}
 

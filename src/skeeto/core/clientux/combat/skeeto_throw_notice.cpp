@@ -6,7 +6,6 @@
 #include "shared/skeeto_animation_clock.h"
 
 #include "clientux/combat/skeeto_throw_voice.h"
-#include "hud/satellite/skeeto_notice_hud_externs.h"
 #include "shared/skeeto_recv_proxy.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "bus/skeeto_world_state.h"

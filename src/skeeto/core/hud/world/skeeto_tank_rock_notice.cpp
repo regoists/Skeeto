@@ -1,6 +1,5 @@
 #include "hud/world/skeeto_tank_rock_notice.h"
 #include "shared/skeeto_animation_clock.h"
-#include "hud/satellite/skeeto_notice_hud_externs.h"
 #include "bus/engine/skeeto_sequence_activity.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "bus/helpers/skeeto_engine_client.h"
@@ -34,26 +33,9 @@ static int g_tankRockNoticeFontTall = 0;
 static int g_tankRockActByKind[4]{};
 static int g_tankRockKindLogLeft = 8;
 
-bool g_optTankRockNotice = false; // ability_use ability_throw ticket rail
-int g_tankRockNoticeMs = 2200;
-int g_tankRockNoticeHudAlign = 4;
-bool g_tankRockNoticeHudAbs = false;
-int g_tankRockNoticeHudOffX = 0;
-int g_tankRockNoticeHudOffY = 56;
-int g_tankRockNoticeHudFont = 18;
-int g_tankRockNoticeHudScale = 100;
-
 void TankRockNoticeClear() {
 	for (int i = 0; i < kTankRockNoticeMax; ++i)
 		g_tankRockNotice[i] = {};
-}
-
-void NoticeHudOnTankRockDisabled() {
-	if (!g_optTankRockNotice) TankRockNoticeClear();
-}
-
-void NoticeHudClampTankRockNoticeMs() {
-	ClampTankRockNoticeHud();
 }
 
 void TankRockNoticeClearUser(int userId) {
@@ -162,12 +144,9 @@ static void TankRockNoticeSampleKinds() {
 }
 
 static void TankRockNoticeArmUser(int userId) {
-	if (!g_optTankRockNotice || !SkeetoFeaturesOn() || userId <= 0) return;
+	if (!g_tankRockNoticeHud.enabled || !SkeetoFeaturesOn() || userId <= 0) return;
 	const DWORD now = SkeetoAnimationMs();
-	int ms = g_tankRockNoticeMs;
-	if (ms < 400) ms = 400;
-	if (ms > 10000) ms = 10000;
-	const DWORD until = now + (DWORD)ms;
+	const DWORD until = now + static_cast<DWORD>(g_tankRockNoticeHud.durationMs);
 	for (int i = 0; i < kTankRockNoticeMax; ++i) {
 		if (g_tankRockNotice[i].userId == userId && g_tankRockNotice[i].until) {
 			TankRockNoticeFill(g_tankRockNotice[i], userId, now, until);
@@ -189,22 +168,21 @@ static void TankRockNoticeArmUser(int userId) {
 }
 
 void TankRockNoticeOnAbilityUse(void* ev) {
-	if (!g_optTankRockNotice || !ev) return;
+	if (!g_tankRockNoticeHud.enabled || !ev) return;
 	const char* ability = EvStr(ev, "ability");
 	if (!ability || strcmp(ability, "ability_throw") != 0) return;
 	TankRockNoticeArmUser(EvInt(ev, "userid"));
 }
 
 void TankRockNoticeOnRockKilled() {
-	if (!g_optTankRockNotice) return;
+	if (!g_tankRockNoticeHud.enabled) return;
 	if (TankRockNoticeLiveCount() == 1)
 		TankRockNoticeClear();
 }
 
 static void TankRockNoticeHudEnsureFonts() {
-	ClampTankRockNoticeHud();
 	const int flags = kFontFlagAntiAlias | kFontFlagDropShadow | kFontFlagOutline;
-	const int want = HudFontPx(g_tankRockNoticeHudFont);
+	const int want = HudFontPx(g_tankRockNoticeHud.font);
 	if (!g_tankRockNoticeFontId || g_tankRockNoticeFontTall != want) {
 		static SurfOwnedHudFont noticeFont;
 		unsigned long f = SurfAcquireOwnedHudFont(noticeFont, want, 700, flags);
@@ -214,7 +192,7 @@ static void TankRockNoticeHudEnsureFonts() {
 
 void TankRockNoticePaint() {
 	const bool preview = HudMenuPage(kMenuPageTankRockNotice);
-	if (!preview && !g_optTankRockNotice) return;
+	if (!preview && !g_tankRockNoticeHud.enabled) return;
 	if (!g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()) return;
 	if (!g_engine || !EngInGame() || EngDrawingLoading()) return;
 
@@ -227,7 +205,7 @@ void TankRockNoticePaint() {
 	int rowN = 0;
 	const DWORD now = SkeetoAnimationMs();
 	if (preview) {
-		const float dur = (float)(g_tankRockNoticeMs < 400 ? 400 : g_tankRockNoticeMs) / 1000.f;
+		const float dur = static_cast<float>(g_tankRockNoticeHud.durationMs) / 1000.f;
 		rows[0] = { 1.6f, dur, 2 };
 		rows[1] = { 1.1f, dur, 1 };
 		rows[2] = { 0.7f, dur, 3 };
@@ -249,8 +227,8 @@ void TankRockNoticePaint() {
 			++rowN;
 		}
 	}
-	if (!rowN && HudLayoutPeer(g_optTankRockNotice, kMenuPageTankRockNotice)) {
-		const float dur = (float)(g_tankRockNoticeMs < 400 ? 400 : g_tankRockNoticeMs) / 1000.f;
+	if (!rowN && HudLayoutPeer(g_tankRockNoticeHud.enabled, kMenuPageTankRockNotice)) {
+		const float dur = static_cast<float>(g_tankRockNoticeHud.durationMs) / 1000.f;
 		rows[0] = { 1.6f, dur, 2 };
 		rows[1] = { 1.1f, dur, 1 };
 		rows[2] = { 0.7f, dur, 3 };
@@ -263,7 +241,7 @@ void TankRockNoticePaint() {
 
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh)) return;
-	const int sc = g_tankRockNoticeHudScale;
+	const int sc = g_tankRockNoticeHud.scale;
 	const int pad = HudScalePx(10, sc), gap = HudScalePx(4, sc);
 	const int fontH = g_tankRockNoticeFontTall;
 	const int rowH = fontH + 3 * gap;
@@ -278,8 +256,7 @@ void TankRockNoticePaint() {
 	const int panelW = 4 * pad + labelW + barW + (digitW > fallbackW ? digitW : fallbackW);
 	const int panelH = rowN * rowH + (rowN - 1) * gap;
 	int x = 0, y = 0;
-	HudFinalizePos(&g_tankRockNoticeHudAbs, &g_tankRockNoticeHudOffX, &g_tankRockNoticeHudOffY,
-		g_tankRockNoticeHudAlign, sw, sh, panelW, panelH, &x, &y);
+	TankRockNoticeHudPlace(sw, sh, panelW, panelH, &x, &y);
 	for (int r = 0; r < rowN; ++r) {
 		const Row& row = rows[r];
 		const int ry = y + r * (rowH + gap);
@@ -295,26 +272,6 @@ void TankRockNoticePaint() {
 		if (!skfinish::Digits(right - skfinish::DigitsWidth(fontH, sec), textY, fontH, accent, sec))
 			SurfTextAt(g_tankRockNoticeFontId, right - SurfTextWFont(g_tankRockNoticeFontId, sec), textY, accent, sec);
 	}
-}
-
-void TankRockNoticeHudNudgeScreen(int dx, int dy) {
-	HudNudgeAbs(&g_tankRockNoticeHudAbs, &g_tankRockNoticeHudOffX, &g_tankRockNoticeHudOffY,
-		g_tankRockNoticeHudAlign, dx, dy);
-}
-
-void TankRockNoticeHudResetPos() {
-	g_tankRockNoticeHudAlign = 4;
-	g_tankRockNoticeHudOffX = 0;
-	g_tankRockNoticeHudOffY = 56;
-	g_tankRockNoticeHudAbs = false;
-}
-
-void ClampTankRockNoticeHud() {
-	ClampHud6(&g_tankRockNoticeHudAlign, &g_tankRockNoticeHudOffX, &g_tankRockNoticeHudOffY,
-		&g_tankRockNoticeHudFont, g_tankRockNoticeHudAbs);
-	g_tankRockNoticeHudScale = HudClampScale(g_tankRockNoticeHudScale);
-	if (g_tankRockNoticeMs < 400) g_tankRockNoticeMs = 400;
-	if (g_tankRockNoticeMs > 10000) g_tankRockNoticeMs = 10000;
 }
 
 void TankRockNoticeHudInvalidateFont() {
