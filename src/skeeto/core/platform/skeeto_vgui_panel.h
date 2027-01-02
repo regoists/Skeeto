@@ -23,6 +23,8 @@ struct HudVguiBag {
 
 extern void* g_ipanel;
 extern bool g_hvPanelFaulted;
+// Shared observers stop on a fault. Only stock HUD recovery consumes it.
+bool HudVguiTakeFault();
 
 bool HudVguiReady();
 void* HudVguiMethod(int slot);

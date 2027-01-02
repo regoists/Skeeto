@@ -913,7 +913,10 @@ void checkTactical() {
 
 // Real stock HUD discovery and panel ownership, with a progress panel below
 // the shallow viewport walk. No player hide bits or cvars should be touched.
+static DWORD stockNow = 30000;
+#define GetTickCount() stockNow
 #include "hud/satellite/skeeto_stock_hud.cpp"
+#undef GetTickCount
 std::atomic_bool g_run{true}, g_paintGameUiVisible{false};
 bool g_menuVisible, g_menuParked, g_hvPanelFaulted;
 int g_offHideHUD=-1;
@@ -933,7 +936,8 @@ void TabAvatarClearStockPlayers() {}
 struct StockPanel { const char* name; int x=35, y=46; bool visible=true; };
 StockPanel stock[]={{""},{"root"},{"CHudTeamDisplay"},{"CHudWeaponSelection"},
     {"Viewport"},{"layer"},{"container"},{"CHudProgressBar"}};
-bool HudVguiReady() { return true; }
+static int panelChecks;
+bool HudVguiReady() { ++panelChecks; return true; }
 unsigned HudVguiEnginePanel(int type) { return type==kPanelClientDll ? 1 : 0; }
 unsigned HudVguiEmbedded() { return 0; }
 unsigned HudVguiParent(unsigned p) { return p>4 ? p-1 : 1; }
@@ -975,6 +979,56 @@ void checkStockDamageRecord() {
     StockDamageRecordApply(false);
     assert(!g_hvDmgRecord.n && stock[2].visible && stock[2].x==35 && !g_killFeedRecordTries);
     stock[2].name=name;
+}
+
+
+void checkStockRecovery() {
+    HudSuitesReset();
+    g_hudSuite = HudSuite::Off;
+    HudHideInvalidate();
+    SuiteInteraction sample;
+    HudHideTick(sample);
+    const int idleChecks = panelChecks;
+    for (int i = 0; i < 32; ++i) HudHideTick(sample);
+    assert(panelChecks == idleChecks); // never enabled: zero panel calls
+
+    HudHideToggle(HudHidePart::Progress);
+    HudHideTick(sample);
+    assert(!stock[7].visible);
+    const auto searches = HudHideDiagnostics().searches;
+    for (DWORD delay : {2500u, 10000u}) {
+        g_hvPanelFaulted = true;
+        const int before = panelChecks;
+        HudHideTick(sample);
+        assert(!g_hvPanelFaulted && !g_hvFaultBlocked);
+        stockNow += delay - 1;
+        HudHideTick(sample);
+        assert(panelChecks == before && !stock[7].visible);
+        ++stockNow;
+        HudHideTick(sample);
+        assert(panelChecks > before && HudHideDiagnostics().searches == searches);
+    }
+    g_hvPanelFaulted = true;
+    const int before = panelChecks;
+    HudHideTick(sample);
+    stockNow += 30000;
+    HudHideTick(sample);
+    assert(panelChecks == before && g_hvFaultBlocked && HudHideDiagnostics().faults == 3);
+
+    g_hvPanelFaulted = true;
+    assert(!HudHideSetScriptHidden(false) && g_hvPanelFaulted && g_hvFaultBlocked);
+    HudHideToggle(HudHidePart::Progress);
+    assert(!g_hvPanelFaulted && !g_hvFaultBlocked && !g_hvFaultAttempts);
+    assert(stock[7].visible && stock[7].x == 35 && stock[7].y == 46);
+
+    g_hvPanelFaulted = true;
+    assert(HudHideSetScriptHidden(true) && !g_hvPanelFaulted);
+    g_hvPanelFaulted = true;
+    assert(HudHideSetScriptHidden(false) && !g_hvPanelFaulted);
+    g_hvPanelFaulted = true;
+    HudHideInvalidate();
+    assert(!g_hvPanelFaulted && !HudHideDiagnostics().faults && !HudHideDiagnostics().searches);
+    HudHideTick(sample);
 }
 
 void checkStockProgress() {
@@ -1637,6 +1691,7 @@ int main() {
     checkTactical();
     checkLoadoutIcons();
     checkStockDamageRecord();
+    checkStockRecovery();
     checkStockProgress();
     Gdiplus::GdiplusShutdown(token);
     puts("PASS HUD suite layout, AA, gear, survivor ownership, stock progress takeover, independent feed, portrait fallback, victim colors and UI reload");

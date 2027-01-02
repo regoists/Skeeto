@@ -590,6 +590,15 @@ static void HudVguiInvalidate() {
 		|| TrackProgress() || g_stockHud.tips || TeamWorldNamesReady();
 }
 
+// A new chapter or explicit visibility change starts a fresh retry budget.
+// Discard an earlier panel fault before applying the new state.
+static void HudVguiResetRecovery() {
+	g_hvFaultAttempts = 0;
+	g_hvFaultBlocked = false;
+	g_hvFaultRetryAt = 0;
+	HudVguiTakeFault();
+}
+
 void HudHideInvalidate() {
 	TabAvatarClearStockPlayers();
 	const auto bags = HudVguiBagCounters();
@@ -604,10 +613,7 @@ void HudHideInvalidate() {
 	g_hvChapterSearches = 0;
 	g_hvChapterFaults = 0;
 	HudVguiResetChapterBagCounters();
-	g_hvFaultRetryAt = 0;
-	g_hvFaultAttempts = 0;
-	g_hvFaultBlocked = false;
-	g_hvPanelFaulted = false;
+	HudVguiResetRecovery();
 	HudVguiInvalidate();
 }
 
@@ -653,7 +659,6 @@ static void HudVguiUnparkOrphansOnce() {
 }
 
 static void HudVguiHandleFault() {
-	g_hvPanelFaulted = false;
 	++g_hvChapterFaults;
 	++g_hvFaultAttempts;
 	g_hvFaultBlocked = g_hvFaultAttempts >= kHudVguiFaultMax;
@@ -704,7 +709,7 @@ void HudHideTick(SuiteInteraction& interaction) {
 		&& g_hvProgress.n <= 0 && g_hvTips.n <= 0 && g_hvTargetId.n <= 0)
 		return;
 	HudHideRestore();
-	if (g_hvPanelFaulted) {
+	if (HudVguiTakeFault()) {
 		HudVguiHandleFault();
 		return;
 	}
@@ -884,20 +889,14 @@ void HudHideToggle(HudHidePart part) {
 	g_hvSearchAt = 0;
 	g_hvSearchTries = 0;
 	g_hvSearchGaveUpLog = false;
-	g_hvFaultAttempts = 0;
-	g_hvFaultBlocked = false;
-	g_hvFaultRetryAt = 0;
-	g_hvPanelFaulted = false;
+	HudVguiResetRecovery();
 	HudVguiApplyNow();
 }
 
 bool HudHideSetScriptHidden(bool hidden) {
 	if (g_stockHud.script == hidden) return false;
 	g_stockHud.script = hidden;
-	g_hvFaultAttempts = 0;
-	g_hvFaultBlocked = false;
-	g_hvFaultRetryAt = 0;
-	g_hvPanelFaulted = false;
+	HudVguiResetRecovery();
 	g_hvRepairNeeded = true;
 	g_hvUnparkScanned = false;
 	if (g_stockHud.script) {
