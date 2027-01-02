@@ -50,7 +50,7 @@
 #include "menu/pages/skeeto_supply_radar_menu.h"
 #include "clientux/system/skeeto_tongue_cut.h"
 #include "clientux/system/skeeto_skt_cvar.h"
-#include "clientux/system/skeeto_skt_cvar_bus_externs.h"
+#include "bus/skeeto_feature_gate.h"
 #include <atomic>
 extern std::atomic_bool g_paintInGame;
 
@@ -58,6 +58,11 @@ extern std::atomic_bool g_run;
 
 // ---- recorded effects -------------------------------------------------------------
 static int s_saves;
+// The driver supplies the result of the server policy, just like engine input.
+// The actual policy and its transitions run in the server-session fixture.
+static bool s_featuresEnabled = true;
+bool SkeetoFeaturesOn() { return s_featuresEnabled; }
+
 static std::vector<std::string> s_cmds;
 static std::map<int, std::wstring> s_lines;  // screen y -> text drawn on it
 
@@ -880,14 +885,14 @@ static void Remediate() {
 	Guard(MenuTick);
 	printf("{\"op\":\"worker\",\"before\":%d,\"after\":%d}\n", beforeWorker, afterWorker);
 
-	g_pureSuppress.store(true, std::memory_order_relaxed);
+	s_featuresEnabled = false;
 	s_down.insert(VK_RIGHT);
 	const int beforeMaster = g_siWarnOffX;
 	Guard(MenuTick);
 	const int afterMaster = g_siWarnOffX;
 	const int masterVisible = g_menuVisible ? 1 : 0;
 	s_down.clear();
-	g_pureSuppress.store(false, std::memory_order_relaxed);
+	s_featuresEnabled = true;
 	g_menuVisible = true;
 	g_menuParked = false;
 	printf("{\"op\":\"master\",\"before\":%d,\"after\":%d,\"visible\":%d}\n",

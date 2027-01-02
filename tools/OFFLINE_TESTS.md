@@ -8,9 +8,9 @@ Use `python -X utf8 tools/verify_refactor.py --profile panels` for the shared TA
 
 The default menu check, `--check menu-smoke`, links the just-built core objects. It samples the home menu, kill stats, speed, Tank rock alerts, weapon upgrades and the TAB board with a fresh process per key. It checks saves, layout, search, all page previews, focus and navigation. Run `--check menu-behavior` for every routed page and key when changing shared input or settings contracts. The full run includes classic panel choices, numpad equivalence, pending saves, reordered tables and extension fixtures. Preflight checks both generated files and search destinations from one catalog build.
 
-Use `--check entity-access` to exercise list lookups, dormancy, class resolution, unreadable page boundaries and publication of whole checkpoint samples on x86.
+Use `--check entity-access` to exercise list lookups, dormancy, class resolution, unreadable page boundaries, local player sampling during Paint, and publication of whole checkpoint samples on x86.
 
-Use `--check client-channel` for the production x86 network adapter, listen address policy and HUD cache. The fixture checks valid output units and flow directions, invalid and missing samples, page boundaries, clock wrap and the per-sample call budget. `--check world-lifecycle` covers world transitions.
+Use `--check client-channel` for the production x86 network adapter, listen address policy and HUD cache. The fixture checks valid output units and flow directions, invalid and missing samples, page boundaries, clock wrap and the per-sample call budget. `--check world-lifecycle` covers world transitions. `--check server-session` links the session coordinator against engine observations and checks policy transitions, thread ownership and teardown.
 
 Use `--check team-roster-view --check tab-roster --check survivor-gear` for survivor data changes. These cover read-only publication, portrait and TAB identity, idle takeover, sample cadence, slot reuse and shared text and graphic ammo reads. Add `--check chapter-pages --check team-hud-icons --check mate-alert-card` when changing consumers.
 

@@ -5,7 +5,6 @@
 #include "bus/helpers/skeeto_engine_commands.h"
 #include "bus/skeeto_feature_gate.h"
 #include "shared/skeeto_runtime.h"
-#include "clientux/system/skeeto_skt_cvar_bus_externs.h"
 #include "shared/skeeto_bootstrap_common.h"
 #include "ui_esc/skeeto_escui_editor.h"
 #include "clientux/system/skeeto_idle_flashlight.h"
@@ -244,7 +243,7 @@ int SktCvarMenuWrite(const char* name, float value) {
 	const bool needOriginal = !slot || !slot->haveOriginal;
 	if (needOriginal && !SktCvarBaseline(var, name, original)) return 0;
 	snprintf(desired, sizeof(desired), "%.9g", double(value));
-	if (g_pureSuppress.load(std::memory_order_relaxed)) {
+	if (!SkeetoFeaturesOn()) {
 		if (!SktCvarCanRecordWhilePaused(var, name, desired)) return 0;
 		SktCvarRemember(name, nullptr, desired);
 		return 2;
@@ -306,7 +305,7 @@ void SkCmd_Cvar(int* cmd) {
 		return;
 	}
 	char line[620]{};
-	if (g_pureSuppress.load(std::memory_order_relaxed)) {
+	if (!SkeetoFeaturesOn()) {
 		if (!SktCvarCanRecordWhilePaused(var, name, value)) {
 			SktCvarConPrint("[Skeeto] skt_cvar: unsupported value or variable (not pinned)");
 			return;

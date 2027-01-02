@@ -10,8 +10,6 @@
 #include <atomic>
 
 extern volatile LONG g_fireCalls;
-extern std::atomic<int> g_eclipseVanilla;
-extern std::atomic_bool g_policyDirty;
 
 void TankSpawnNoticeClear();
 

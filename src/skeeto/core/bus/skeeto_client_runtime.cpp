@@ -120,6 +120,7 @@
 #include "view/skeeto_xhair_palette.h"
 #include "view/skeeto_xhair_surface.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "bus/skeeto_server_session.h"
 #include "bus/skeeto_world_state.h"
 #include "bus/skeeto_world_lifecycle.h"
 #include "platform/skeeto_game_paths.h"
@@ -388,7 +389,6 @@ void EscUiScheduleSettingsSave() {
 // Adrenaline duration HUD — ampule + ECG (not glass-stripe panels).
 // Shove fatigue / cooldown HUD — punch dial (not glass / not adren ampule).
 // Hazard tags — ground molotov / bile jar / Spitter acid duration.
-bool g_worldHudRealism = false;
 #include "shared/skeeto_client_perf_types.h"
 // local_* INI / necola_autoload → skeeto_listen_local_settings.*
 // Listen-host only: post-hook StartMeleeSwing so cooldown follows scripts/melee
@@ -700,17 +700,6 @@ static void LoadSettings() {
 		g_xhairSettings.enabled ? 1 : 0, g_xhairSettings.ringEnabled ? 1 : 0);
 }
 
-// Remote mod-ban: Left4DHooks l4d2_addons_eclipse is FCVAR_NOTIFY only — the client
-// never has that ConVar. Engine copies SVC_ServerInfo+0x5D into server_spawn.vanilla.
-// sv_pure whitelist is a second lock. Recheck on event / connect / LevelInit / map-enter.
-std::atomic_bool g_pureSuppress{ false };
-std::atomic<int> g_eclipseVanilla{ -1 }; // -1 unknown, 0 addons on, 1 vanilla
-std::atomic_bool g_policyDirty{ false };
-static uint8_t** s_pureClientState = nullptr;
-static uint32_t s_pureWlOff = 0;
-static bool s_pureResolved = false;
-static bool s_pureResolveOk = false;
-
 static bool IsKnownMpGamemodeCstr(const char* s) {
 	if (!s) return false;
 	static const char* kModes[] = {
@@ -770,190 +759,6 @@ const char* ReadMpGamemode() {
 	if (!s_var) s_var = FindCvarVar("mp_gamemode");
 	if (!s_var) return nullptr;
 	return ConVarReadKnownGamemode(s_var);
-}
-
-// engine.dll GetClientState: A1 [cl] / add eax,8 / ret. Whitelist at body+imm from
-static char* FindModCString(const char* module, const char* needle) {
-	HMODULE h = GetModuleHandleA(module);
-	if (!h || !needle || !needle[0]) return nullptr;
-	auto dos = (PIMAGE_DOS_HEADER)h;
-	auto nt = (PIMAGE_NT_HEADERS)((uint8_t*)h + dos->e_lfanew);
-	auto base = (uint8_t*)h;
-	const size_t size = (size_t)nt->OptionalHeader.SizeOfImage;
-	const size_t nlen = strlen(needle);
-	if (nlen == 0 || nlen >= size) return nullptr;
-	for (size_t i = 0; i + nlen < size; ++i) {
-		if (base[i] != (uint8_t)needle[0]) continue;
-		if (memcmp(base + i, needle, nlen) == 0)
-			return (char*)(base + i);
-	}
-	return nullptr;
-}
-
-// the "The server is using sv_pure = 0 (no whitelist)" printer. Not FindVar.
-static void ResolveEngineSvPure() {
-	if (s_pureResolved) return;
-	s_pureResolved = true;
-	HMODULE h = GetModuleHandleA("engine.dll");
-	if (!h) {
-		Log("sv_pure policy: engine.dll not loaded");
-		return;
-	}
-	char* str = FindModCString("engine.dll", "The server is using sv_pure = 0 (no whitelist)");
-	if (!str) {
-		Log("sv_pure policy: printer string missing — fail-open");
-		return;
-	}
-	auto dos = (PIMAGE_DOS_HEADER)h;
-	if (!dos || dos->e_magic != IMAGE_DOS_SIGNATURE) return;
-	auto nt = (PIMAGE_NT_HEADERS)((uint8_t*)h + dos->e_lfanew);
-	if (!nt || nt->Signature != IMAGE_NT_SIGNATURE) return;
-	uint8_t* code = (uint8_t*)h + nt->OptionalHeader.BaseOfCode;
-	const size_t codeSize = (size_t)nt->OptionalHeader.SizeOfCode;
-	if (!codeSize || codeSize > 16u * 1024u * 1024u) return;
-	const uint32_t imm = (uint32_t)(uintptr_t)str;
-	uint8_t* push = nullptr;
-	for (size_t i = 0; i + 5 <= codeSize; ++i) {
-		if (code[i] == 0x68 && *(uint32_t*)(code + i + 1) == imm) {
-			push = code + i;
-			break;
-		}
-	}
-	if (!push) {
-		Log("sv_pure policy: printer xref missing — fail-open");
-		return;
-	}
-	for (int back = 12; back <= 96; ++back) {
-		if (push < code + (size_t)back) break;
-		uint8_t* p = push - back;
-		if (p[0] != 0xE8 || p[5] != 0x83 || p[6] != 0xB8 || p[11] != 0x00)
-			continue;
-		const uint32_t off = *(uint32_t*)(p + 7);
-		if (off < 0x1000 || off > 0x80000)
-			continue;
-		const int32_t rel = *(int32_t*)(p + 1);
-		uint8_t* getCl = p + 5 + rel;
-		if (!IsExec(getCl) || getCl[0] != 0xA1 || getCl[5] != 0x83
-			|| getCl[6] != 0xC0 || getCl[7] != 0x08 || getCl[8] != 0xC3)
-			continue;
-		uint8_t** slot = *(uint8_t***)(getCl + 1);
-		if (!slot || !PtrCommitted(slot))
-			continue;
-		s_pureClientState = slot;
-		s_pureWlOff = off;
-		s_pureResolveOk = true;
-		Log("sv_pure policy: CClientState+0x%x via engine printer", off);
-		return;
-	}
-	Log("sv_pure policy: printer decode failed — fail-open");
-}
-
-// -2 unread (fail-open), 0 no whitelist, 1 partial, 2 full. L4D2 NULL == sv_pure 0.
-static int ReadClientSvPureMode() {
-	ResolveEngineSvPure();
-	if (!s_pureResolveOk || !s_pureClientState)
-		return -2;
-	if (!PtrCommitted(s_pureClientState))
-		return -2;
-	uint8_t* raw = *s_pureClientState;
-	if (!raw || !PtrCommitted(raw + 8))
-		return -2;
-	uint8_t* cl = raw + 8;
-	if (!PtrCommitted(cl + s_pureWlOff + sizeof(void*) - 1))
-		return -2;
-	void* wl = *(void**)(cl + s_pureWlOff);
-	if (!wl)
-		return 0;
-	if (!PtrCommitted(wl))
-		return -2;
-	uint8_t* entire = (uint8_t*)wl + 0x88;
-	if (PtrCommitted(entire) && *entire)
-		return 2;
-	return 1;
-}
-
-bool SkeetoFeaturesOn() {
-	return !g_pureSuppress.load(std::memory_order_relaxed);
-}
-
-static void PurePolicyApply(bool lock, int eclipse, int pureMode, const char* mode, const char* trigger) {
-	const bool was = g_pureSuppress.exchange(lock);
-	if (lock == was) return;
-	if (lock) {
-		MenuForceClose();
-		NetGraphHudApplyVanilla(false);
-		SktCvarSuspendLive();
-		Log("eclipse=%d sv_pure=%d mp_gamemode=%s — Skeeto features off (mod-ban policy) [%s]",
-			eclipse, pureMode, mode ? mode : "?", trigger);
-	} else {
-		SktCvarResumeLive();
-		if (g_optNetGraphHud) NetGraphHudApplyVanilla(true);
-		Log("server policy clear — Skeeto features on (eclipse=%d sv_pure=%d mp_gamemode=%s) [%s]",
-			eclipse, pureMode, mode ? mode : "?", trigger);
-	}
-}
-
-void PurePolicyRecheck(const char* trigger) {
-	const char* mode = ReadMpGamemode();
-	g_worldHudRealism = mode && _stricmp(mode, "realism") == 0;
-	const bool listen = ListenIsHost();
-	const int eclipse = g_eclipseVanilla.load(std::memory_order_relaxed);
-	const int pureMode = ReadClientSvPureMode();
-	const bool lock = !listen && (eclipse == 1 || pureMode >= 1);
-	Log("mod-ban probe: eclipse=%d sv_pure=%d lock=%d listen=%d gamemode=%s [%s]",
-		eclipse, pureMode, lock ? 1 : 0, listen ? 1 : 0, mode ? mode : "?", trigger ? trigger : "?");
-	PurePolicyApply(lock, eclipse, pureMode, mode, trigger);
-}
-
-// Edge-triggered on Paint. LevelInit also rechecks on the game thread.
-static void TickPurePolicy(bool connected, bool ingame) {
-	if (g_paintTid && GetCurrentThreadId() != g_paintTid)
-		return;
-
-	static bool wasConnected = false;
-	static bool wasInGame = false;
-
-	if (!connected) {
-		if (wasConnected) {
-			g_eclipseVanilla.store(-1, std::memory_order_relaxed);
-			g_policyDirty.store(false, std::memory_order_relaxed);
-			if (g_pureSuppress.exchange(false)) {
-				SktCvarResumeLive();
-				Log("server policy: disconnected — Skeeto features re-enabled");
-			}
-			FreeCamEndSession();
-			FpbEndSession();
-			// Drop menu black-hold so disconnect→homepage cannot open under a stuck cover.
-			BackgroundResetHoldBudget();
-			// L4D2 无 game_disconnect 事件；退服清理只靠已验证的 !connected 边沿。
-			TpsAimRequestReset();
-			LastMusicRequestReset();
-			ClientWorldInvalidateMap();
-			MainUiBattleOnDisconnect();
-			LaserRoundRequestClear();
-			WorldTankPredictClear();
-			EscUiSetServerMax(0);
-			if (TryAcquireSRWLockExclusive(&g_mainUiServerLock)) {
-				g_mainUiCurrentServer = MainUiServerRecord{};
-				ReleaseSRWLockExclusive(&g_mainUiServerLock);
-			}
-		}
-		wasConnected = false;
-		wasInGame = false;
-		g_worldHudRealism = false;
-		return;
-	}
-
-	const bool connectEdge = !wasConnected;
-	const bool mapEdge = ingame && !wasInGame;
-	const bool eventEdge = g_policyDirty.exchange(false, std::memory_order_relaxed);
-	wasConnected = true;
-	wasInGame = ingame;
-
-	if (connectEdge || eventEdge || mapEdge) {
-		const char* why = connectEdge ? "connect" : (eventEdge ? "server_spawn" : "map_enter");
-		PurePolicyRecheck(why);
-	}
 }
 
 // Use ClientCmd (idx 7) only for general cmds. ClientCmd_Unrestricted bypasses
@@ -1090,7 +895,7 @@ void __fastcall Hooked_LevelInitPreEntity(void* ecx, void* edx, const char* mapN
 	g_overlayBoundaryClearPending.store(true, std::memory_order_release);
 	ClientWorldEnterChapter(mapName);
 
-	PurePolicyRecheck("level_init");
+	ServerSessionRecheckPolicy("level_init");
 	hud_suite::loadoutIconsLevelInit();
 
 	if (SkeetoFeaturesOn()) {
@@ -1400,7 +1205,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	TickChapterSettlement();
 	// Driver: auto monitoring must also work with the memory HUD hidden.
 	MemoryHudTick();
-	TickPurePolicy(g_paintConnected.load(std::memory_order_relaxed),
+	ServerSessionPaint(g_paintConnected.load(std::memory_order_relaxed),
 		g_paintInGame.load(std::memory_order_relaxed));
 	if ((mode & kPaintInGamePanels) || !sceneLive)
 		TongueDodgePump(sceneLive && SkeetoFeaturesOn() && !g_hudPostMissionQuiet && !g_mapEnterGameThreadResetPending.load(std::memory_order_relaxed),

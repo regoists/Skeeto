@@ -288,7 +288,7 @@ if __name__ == "__main__":
     assert not any(token in worker for token in ("g_localUserId", "RefreshLocalUserId(", "IdleSwapHudClearQuiet("))
     loop = worker[worker.index("while (g_run.load"):worker.index("XhairShutdown();")]
     for call in ("EngConnected(", "EngInGame(", "ListenPump(", "SiHealthSampleMeleeWindow(",
-                 "XhairTick(", "XhairHideNow(", "TickPurePolicy(", "ElimResetCounts(",
+                 "XhairTick(", "XhairHideNow(", "ServerSessionPaint(", "ElimResetCounts(",
                  "GameEventsEnsureListeners(", "HitFeedbackResetStyleStreaks(", "HitFeedbackClearOnMapBoundary(",
                  "g_mapEnterGameThreadResetPending.store", "SiHealthResetCombatCache("):
         assert call not in loop, call

@@ -38,6 +38,7 @@
 #include "killfeed/skeeto_killfeed_mod.h"
 #include "tab/skeeto_tab_board.h"
 #include "hud/satellite/skeeto_hud.h"
+#include "bus/skeeto_server_session.h"
 #include "bus/skeeto_world_lifecycle.h"
 #include "clientux/scan/skeeto_clientux_scan.h"
 #include "bus/skeeto_crash_report.h"
@@ -316,10 +317,7 @@ void GameEventsHandle(void* ev) {
 	if (n && !strcmp(n, "server_spawn")) {
 		MainUiHubServerSpawn(ev);
 		// Event thread: store only. Paint/LevelInit apply the lock.
-		const bool vanilla = EvBool(ev, "vanilla", false);
-		g_eclipseVanilla.store(vanilla ? 1 : 0, std::memory_order_relaxed);
-		g_policyDirty.store(true, std::memory_order_relaxed);
-		Log("server_spawn vanilla=%d (addons %s)", vanilla ? 1 : 0, vanilla ? "off" : "on");
+		ServerSessionOnSpawn(EvBool(ev, "vanilla", false));
 	}
 	// Life tracking must still cancel an in-flight dissolve while global Skeeto
 	// features are being switched off; this only records the userid/epoch pair.

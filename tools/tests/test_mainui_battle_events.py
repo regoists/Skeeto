@@ -21,8 +21,8 @@ def main():
     assert "g_mainUiBattlePending" not in dispatch
 
     paint = locate("skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
-    assert paint.index("MainUiHubPump();") < paint.index("TickChapterSettlement();") < paint.index("TickPurePolicy(g_paintConnected")
-    disconnect = require_block(locate("skeeto_client_runtime.cpp"), r"^static void TickPurePolicy\(")
+    assert paint.index("MainUiHubPump();") < paint.index("TickChapterSettlement();") < paint.index("ServerSessionPaint(g_paintConnected")
+    disconnect = require_block(locate("skeeto_server_session.cpp"), r"^void ServerSessionPaint\(")
     assert "MainUiBattleOnDisconnect();" in disconnect
     lifecycle = locate("skeeto_chapstats_lifecycle.cpp")
     menu = locate("skeeto_tab_board_menu.cpp").read_text(encoding="utf-8-sig")

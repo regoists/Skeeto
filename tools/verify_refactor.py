@@ -114,6 +114,7 @@ CHECKS.update({
     "panel-themes": ("test_panel_themes.py",),
     "custom-hud-menu": ("test_custom_hud_menu.py",),
     "world-lifecycle": ("test_client_world_lifecycle.py",),
+    "server-session": ("test_server_session.py",),
     "test-harness": ("test_skeeto_test_harness.py",),
     "test-mutations": ("test_harness_mutations.py",),
     "feature-owner-settings": ("test_feature_owner_settings.py",),
@@ -188,7 +189,7 @@ PROFILES = {
     "windows-ci": CURRENT_CHECKS + (
         "project-skills", "structure", "dependencies", "compiled-ownership", "dependency-paths", "fast-load-menu", "local-transition-wait", "listen-slots", "client-channel", "engine-dispatch", "crash-report", "launch-options", "engine-view", "idle-recovery", "hold-semi", "local-melee-timing", "listen-smoker-gate", "tps-aim", "client-mode", "freecam-input",
         "mainui-battle-events", "sound-volume-menu", "silent-si", "feedback-dispatch", "checkpoint-targets", "feedback-sources", "feedback-menu", "feedback-workshop", "cf-feedback",
-        "throw-voice", "tab-avatar", "custom-hud-menu", "world-lifecycle",
+        "throw-voice", "tab-avatar", "custom-hud-menu", "world-lifecycle", "server-session",
         "feature-owner-settings", "elim-checkpoint", "damage-routing", "player-death-dispatch",
         "jockey-height", "bot-names", "corpse-limit", "dissolve-events", "dissolve-queue",
         "cfg-override", "settings-save-schedule", "team-hud-icons", "scene-view", "explosion-flash", "weapon-capacity", "hud-suites", "hud-suite-progress", "director-hud-portrait", "tank-rock-path", "infected-portraits", "killfeed-players", "rescue-notice", "world-notice-style", "mate-alert-card", "hud-finish", "instrument-hud-skin", "interaction-hud-skin", "killstreak-hud-skin", "shove-hud-skin", "shove-hud-art", "status-hud-layout",
