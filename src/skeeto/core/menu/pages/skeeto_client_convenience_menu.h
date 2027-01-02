@@ -10,6 +10,7 @@
 #include "clientux/listen/skeeto_silent_si.h"
 #include "settings/skeeto_perf_guard_settings.h"
 #include "bus/skeeto_hub_menu_externs.h"
+#include "clientux/system/skeeto_idle_flashlight.h"
 #if !defined(SKEETO_CLIENT_RUNTIME_MENU_IDS)
 #include "menu/shell/skeeto_menu_pages.h"
 #endif
@@ -185,19 +186,19 @@ for (int digit = 1; digit <= kMenuItemsPerPage; ++digit) {
 		wcsncpy_s(buf, _countof(buf), UiText(item->labelId, item->label), _TRUNCATE);
 		break;
 	case ClientConvenienceMenuAction::ToggleIdleFlashlight:
-		toggle = true; enabled = g_optClientIdleFlashlight;
+		toggle = true; enabled = g_idleRecovery.flashlight;
 		swprintf_s(buf, 192, UiText(item->labelId, item->label), onoff(enabled));
 		break;
 	case ClientConvenienceMenuAction::ToggleIdleViewRestore:
-		toggle = true; enabled = g_optClientIdleViewRestore;
+		toggle = true; enabled = g_idleRecovery.view;
 		swprintf_s(buf, 192, UiText(item->labelId, item->label), onoff(enabled));
 		break;
 	case ClientConvenienceMenuAction::ToggleIdlePersonRestore:
-		toggle = true; enabled = g_optClientIdlePersonRestore;
+		toggle = true; enabled = g_idleRecovery.person;
 		swprintf_s(buf, 192, UiText(item->labelId, item->label), onoff(enabled));
 		break;
 	case ClientConvenienceMenuAction::ToggleIdleWeaponRestore:
-		toggle = true; enabled = g_optClientIdleWepRestore;
+		toggle = true; enabled = g_idleRecovery.weapon;
 		swprintf_s(buf, 192, UiText(item->labelId, item->label), onoff(enabled));
 		break;
 	case ClientConvenienceMenuAction::ToggleAutoClearDatacache:

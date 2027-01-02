@@ -13,15 +13,6 @@ extern int g_optDebugLog;
 
 inline constexpr int kDissMsStep = 50;
 
-void IdleFlashlightResetState(const char* reason);
-void IdleViewRestoreReset(const char* reason);
-void IdlePersonRestoreReset();
-void IdleWepRestoreReset(const char* reason);
-
-extern bool g_optClientIdleFlashlight;
-extern bool g_optClientIdleViewRestore;
-extern bool g_optClientIdlePersonRestore;
-extern bool g_optClientIdleWepRestore;
 extern int g_wmsMenuSel;
 
 bool OverlayHudEditPage(int page);

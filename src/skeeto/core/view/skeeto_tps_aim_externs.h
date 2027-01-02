@@ -5,5 +5,3 @@
 #include <atomic>
 
 extern std::atomic_bool g_hudTransitionQuiet;
-extern bool g_idleViewArmed;
-extern bool g_idleViewCapturePending;

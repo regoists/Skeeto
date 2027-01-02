@@ -66,7 +66,6 @@
 #include "hud/satellite/skeeto_voice_hud_externs.h"
 #include "hud/team/skeeto_mate_alert_externs.h"
 #include "hud/world/skeeto_director_phase_hud.h"
-#include "shared/skeeto_idle_externs.h"
 #include "clientux/system/skeeto_idle_flashlight.h"
 #include "clientux/system/skeeto_laser_round.h"
 #include "hud/satellite/skeeto_notice_hud_externs.h"
@@ -484,10 +483,10 @@ void GameEventsHandle(void* ev) {
 		HazHudClearZones();
 		BossDmgBoardOnRoundStart(); // Paint re-baselines checkpoint totals after entities settle
 		IdleFlashlightRoundBoundary();
-		IdleViewRestoreReset("round_start");
+		IdleViewRestoreReset();
 		IdlePersonRestoreReset();
 		skeeto_nav::ProgressRoundBoundary(false);
-		IdleWepRestoreReset("round_start");
+		IdleWepRestoreReset();
 
 	}
 	else if (!strcmp(n, "round_end")) {
@@ -511,10 +510,10 @@ void GameEventsHandle(void* ev) {
 		DirectorPhaseHudReset();
 		HazHudClearZones();
 		IdleFlashlightRoundBoundary();
-		IdleViewRestoreReset("round_end");
+		IdleViewRestoreReset();
 		IdlePersonRestoreReset();
 		skeeto_nav::ProgressRoundBoundary(true);
-		IdleWepRestoreReset("round_end");
+		IdleWepRestoreReset();
 		ClientUxDissolveShutdown(false);
 			ClientUxAcidOutlineClear();
 		HudPostMissionQuietBegin("round_end");
@@ -539,10 +538,10 @@ void GameEventsHandle(void* ev) {
 		DirectorPhaseHudReset();
 		HazHudClearZones();
 		IdleFlashlightRoundBoundary();
-		IdleViewRestoreReset("map_transition");
+		IdleViewRestoreReset();
 		IdlePersonRestoreReset();
 		skeeto_nav::ProgressRoundBoundary(true);
-		IdleWepRestoreReset("map_transition");
+		IdleWepRestoreReset();
 		ClientUxDissolveShutdown(false);
 			ClientUxAcidOutlineClear();
 		HudPostMissionQuietBegin("map_transition");
@@ -567,10 +566,10 @@ void GameEventsHandle(void* ev) {
 		DirectorPhaseHudReset();
 		HazHudClearZones();
 		IdleFlashlightRoundBoundary();
-		IdleViewRestoreReset("mission_lost");
+		IdleViewRestoreReset();
 		IdlePersonRestoreReset();
 		skeeto_nav::ProgressRoundBoundary(true);
-		IdleWepRestoreReset("mission_lost");
+		IdleWepRestoreReset();
 		ClientUxDissolveShutdown(false);
 			ClientUxAcidOutlineClear();
 		HudPostMissionQuietBegin("mission_lost");

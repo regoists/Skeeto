@@ -79,7 +79,7 @@ This table is the single maintained place for **responsibilities and search-entr
 | SI stagger / shove-window world HUD | `core/clientux/combat/skeeto_stagger_hud.cpp/.h` and `core/clientux/combat/skeeto_stagger_hud_externs.h` own the settings and tracked shove window. The menu lives in `core/menu/pages/skeeto_client_feature_menu.h/.cpp`. | `StaggerHud*` |
 | DSP lock (hearing) | `core/clientux/system/skeeto_dsp_lock.cpp/.h` | `DspLock*` |
 | Idle takeover HUD quiet period | `core/hud/team/skeeto_idle_swap_hud.cpp` owns the local swap deadline. The engine helper owns user ID and refresh invalidation. | `IdleSwapHudOnSwapEvent` / `IdleSwapHudQuietActive` / `InvalidateLocalUserId` |
-| Idle flashlight / person / weapon restore | `core/clientux/system/skeeto_idle_flashlight.cpp/.h` + `core/shared/skeeto_idle_externs.h`; the module owns the restore settings state | `Idle*` / `IdlePersonRestore*` |
+| Idle flashlight, view, person and weapon restore | `core/clientux/system/skeeto_idle_flashlight.cpp/.h` owns the recovery settings, toggle resets and view arbitration | `Idle*` / `IdlePersonRestore*` |
 | Spitter acid outline | `core/clientux/scan/skeeto_acid_outline.cpp/.h` + `core/shared/skeeto_acid_externs.h`; the module owns its settings state | `Acid*` / `ClientUxAcidOutlinePaint` |
 | Tank behavior predict (world HUD) | `core/clientux/system/skeeto_tank_predict.cpp/.h` + `core/clientux/system/skeeto_tank_predict_externs.h`; the module owns its settings state | `TankPredict*` |
 | Tank rock trajectory (world HUD) | `core/hud/world/skeeto_tank_rock_path.cpp` owns bounded projectile sampling and drawing; `core/settings/skeeto_tank_rock_path_settings.cpp` owns its default-off setting. | `TankRockPath*` |

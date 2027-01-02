@@ -36,6 +36,7 @@
 #include "menu/shell/skeeto_menu_input_bus_externs.h"
 #include "menu/shell/skeeto_menu_discovery_host.h"
 #include "menu/pages/skeeto_supply_scan_menu.h"
+#include "clientux/listen/skeeto_silent_si.h"
 #include "settings/skeeto_scan_outline_settings.h"
 #include "settings/skeeto_elim_hud_settings.h"
 #include "hud/satellite/skeeto_notice_hud_externs.h"
