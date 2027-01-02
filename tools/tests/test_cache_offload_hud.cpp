@@ -13,6 +13,7 @@
 #include "menu/shell/skeeto_menu_page_paint.h"
 #include "platform/skeeto_cache_offload.h"
 #include "settings/skeeto_perf_guard_settings.h"
+#include "settings/skeeto_client_visual_settings.h"
 #include "settings/skeeto_settings_registry.h"
 #include "settings/skeeto_settings_save_schedule.h"
 #include <cassert>
@@ -23,7 +24,8 @@ static int saves, deferred, sounds, reclaim, report, queries, samples, fonts, pl
 static bool preview, peer, modifier, fontFailure, available = true;
 static int width = 1920, height = 1080, x, y, w, h;
 static skeeto_cache::Snapshot sample;
-bool g_cacheOffloadLaunch, g_optClientNoModelDecals, g_optHudResolutionScale;
+bool g_cacheOffloadLaunch, g_optHudResolutionScale;
+const bool& g_optClientNoModelDecals = false;
 std::atomic_bool g_run{true};
 void* g_engine = &now;
 int g_menuPage = kMenuPageCacheOffload, g_menuSub;
@@ -35,7 +37,7 @@ void SaveSettings() { ++saves; }
 void EngClientCmd(const char* cmd) { assert(!strcmp(cmd, "play buttons/button14")); ++sounds; }
 void ClientPerfResetSchedule() {}
 void ClientPerfPump(bool) { assert(false); }
-void ClientUxApplyForceCvars(bool) { assert(false); }
+void ClientToggleNoModelDecals() { assert(false); }
 void CrashGuardResetDecalSchedule() {}
 void CrashGuardDescribeState(CrashGuardStatusText&) {}
 void MemoryHudCancelAutoClear() { assert(false); }

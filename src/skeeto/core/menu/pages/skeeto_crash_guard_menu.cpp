@@ -12,7 +12,6 @@
 #include "menu/shell/skeeto_menu_page.h"
 #include "menu/shell/skeeto_menu_navigate.h"
 #include "platform/skeeto_cache_offload.h"
-#include "clientux/system/skeeto_force_cvars.h"
 #include "hud/satellite/skeeto_memory_hud.h"
 #include "settings/skeeto_client_visual_settings.h"
 
@@ -30,8 +29,7 @@ bool CrashGuardHubMenuKey(int digit) {
 			EngClientCmd("play buttons/button14");
 			return true;
 		case CrashGuardMenuAction::ToggleNoModelDecals:
-			g_optClientNoModelDecals = !g_optClientNoModelDecals;
-			ClientUxApplyForceCvars(true);
+			ClientToggleNoModelDecals();
 			SaveSettings();
 			EngClientCmd("play buttons/button14");
 			return true;

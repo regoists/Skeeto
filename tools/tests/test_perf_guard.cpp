@@ -4,6 +4,11 @@
 #include <cassert>
 #include <cstring>
 #include <thread>
+#include <string>
+#include "clientux/system/skeeto_bot_names.h"
+#include "clientux/system/skeeto_no_corpse.h"
+#include "menu/pages/skeeto_client_convenience_menu.h"
+#include "settings/skeeto_client_visual_settings.h"
 #include "menu/pages/skeeto_client_perf_menu.h"
 #include "menu/shell/skeeto_menu_layout.h"
 #include "menu/shell/skeeto_menu_navigate.h"
@@ -24,7 +29,19 @@ static DWORD now=1000;
 DWORD TestTick() { return now; }
 static std::atomic_bool g_run{true}, g_ready{true}, g_paintGameUiVisible{};
 static std::atomic_bool g_memoryClearDcManual{}, g_memoryClearDcPending{};
-static bool g_optLocalAllow0Lerp, g_optClientNoModelDecals, g_hudPostMissionQuiet;
+static bool g_optLocalAllow0Lerp, g_hudPostMissionQuiet;
+static std::string actions;
+// Other fields and commands in the client visual settings module.
+int g_clientFlashlightBrightnessQ;
+bool g_optClientInfectedHp, g_optClientInfectedHpCompact, g_optClientDmgNum, g_optClientBotNames;
+const BotNameDef kBotNameDefs[] = {{"a"},{"b"},{"c"},{"d"},{"e"},{"f"},{"g"},{"h"}};
+void BotNameResetSettings() {}
+void BotNameLoadUtf8Value(int, const char*) {}
+void BotNameToUtf8(int, char* out, int) { *out = 0; }
+void ClientDmgNumOnSizeChanged() { assert(false); }
+void SpotlightVisionDestroy() { assert(false); }
+void ClientUxApplyNoCorpseCvars(bool) { assert(false); }
+void ClientUxApplyDirectorHud(bool) { assert(false); }
 int g_menuPage, g_menuSub;
 bool g_optHudResolutionScale = false;
 bool SurfGetScreenSize(int*, int*) { assert(false); return false; }
@@ -43,7 +60,10 @@ static void* CvarFind(const char*) { ++finds; return &vars; }
 static bool CvarReadPair(void*,int* n,float* f) { *n=9; *f=9.f; return true; }
 static void ClientUxForceWriteInt(const char*, int n) { ++writes; vars=n; }
 static void ClientUxForceWriteFloat(const char*, float f) { ++writes; vars=int(f); }
-void ClientUxApplyForceCvars(bool) { assert(false); }
+void ClientUxApplyForceCvars(bool force) {
+    assert(force);
+    actions += g_optClientNoModelDecals ? "enable " : "disable ";
+}
 void CacheOffloadHudInvalidateFont() { ++redraws; }
 static bool UnlockConCommand(const char* cmd,int clear,int flags) {
     assert(!strcmp(cmd,"r_cleardecals") && clear==0 && flags==kFCvarClientCmdCanExecute);
@@ -54,14 +74,16 @@ static void EngClientCmdUnrestricted(const char* cmd) {
     assert(!strcmp(cmd,"r_cleardecals") && unlocks==clears+1);
     ++clears;
 }
-static void Log(const char* msg,...) {
+void Log(const char* msg,...) {
+    if (strstr(msg,"menu: forceCvar")) actions += "log ";
     if (!strcmp(msg,"crashguard: r_cleardecals interval=%ds")) ++logs;
 }
-void SaveSettings() { ++saved; }
+void SaveSettings() { ++saved; actions += "save "; }
 void RequestDeferredSettingsSave(std::uint32_t when) { assert(when==now+400u); ++deferred; }
 void EngClientCmd(const char* cmd) {
     assert(!strcmp(cmd,"play buttons/button14") || !strcmp(cmd,"play buttons/button10") || !strcmp(cmd,"play buttons/button11"));
     ++plays;
+    if (!strcmp(cmd,"play buttons/button14")) actions += "accept ";
 }
 int MenuChoiceDigit() { return choice; }
 bool MenuSelectChoice(int digit) { choice=digit; return true; }
@@ -214,6 +236,24 @@ static void Datacache() {
     assert(g_optClientAutoClearDatacache && !g_memoryClearDcPending && g_memoryClearDcManual);
 }
 
+static void ModelDecals() {
+    const int guard=Digit(kCrashGuardMenuItems, CrashGuardMenuAction::ToggleNoModelDecals);
+    const int pin=Digit(kForceCvarMenuItems, ForceCvarMenuAction::ToggleNoModelDecals);
+    actions.clear();
+    SkeetoSettingsResetAll();
+    assert(!g_optClientNoModelDecals);
+    g_menuPage=kMenuPageCrashGuard;
+    assert(CrashGuardHubMenuKey(guard) && g_optClientNoModelDecals);
+    g_menuPage=kMenuPageForceCvar;
+    assert(ForceCvarMenuKey(pin) && !g_optClientNoModelDecals);
+    assert(actions=="enable save accept disable save log accept ");
+    actions.clear();
+    SkeetoSettingsLoadLine("client_no_model_decals=1");
+    assert(g_optClientNoModelDecals && actions.empty());
+    g_menuPage=kMenuPageCrashGuard;
+    assert(CrashGuardHubMenuKey(guard) && !g_optClientNoModelDecals && actions=="disable save accept ");
+}
+
 static void Reports() {
     const int report=Digit(kCacheOffloadMenuItems, CacheOffloadMenuAction::Report);
     const int toggle=Digit(kCacheOffloadMenuItems, CacheOffloadMenuAction::Toggle);
@@ -249,4 +289,5 @@ int main() {
     Decals();
     Datacache();
     Reports();
+    ModelDecals();
 }

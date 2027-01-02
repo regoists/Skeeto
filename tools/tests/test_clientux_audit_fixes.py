@@ -283,6 +283,7 @@ def client_perf(folder):
         function(guard, 'void CacheOffloadRequestReport()'),
         function(guard, 'void SkCmd_CacheStatus('),
         function(menu, 'bool CrashGuardHubMenuKey('),
+        function(read('skeeto_client_convenience_menu.cpp'), 'bool ForceCvarMenuKey('),
         function(menu, 'bool CrashGuardHubMenuAdjust('),
         'static void ApplyMap() {' + map_apply.split('ClientUxApplyForceCvars(true);')[1] + '}',
     ))
@@ -293,6 +294,7 @@ def client_perf(folder):
                  locate("skeeto_client_perf_menu.cpp"),
                  locate("skeeto_ui_text.cpp"),
                  locate("skeeto_perf_guard_settings.cpp"),
+                 locate("skeeto_client_visual_settings.cpp"),
                  locate("skeeto_settings_registry.cpp"),
                  locate("skeeto_settings_fields.cpp"),
                  locate("skeeto_hud_layout.cpp")],
