@@ -56,15 +56,11 @@ void MenuShellEnsureFont(int tall) {
 // 多页菜单的翻页提示统一使用本字体和 RGB(255, 56, 56)，独占底部提示行。
 // 新模块同时预留测量高度；不能仅在灰色操作说明里写“左右键翻页”。
 // MenuPaintEngine 的 pageNav 可复用这一绘制约定。
-unsigned long MenuOutlineTipFont(unsigned long* slot, int* epoch) {
-	if (!slot || !epoch) return g_surfDefaultText.font;
-	if (*epoch != g_sktFontEpoch) {
-		*slot = 0;
-		*epoch = g_sktFontEpoch;
-	}
-	if (!*slot)
-		*slot = SurfAcquireFixedFont<22, 800, kFontFlagAntiAlias | kFontFlagDropShadow | kFontFlagOutline>();
-	return *slot ? *slot : g_surfDefaultText.font;
+unsigned long MenuOutlineTipFont() {
+	static SurfOwnedHudFont tip;
+	const auto font = tip.epoch == g_sktFontEpoch ? tip.handle :
+		SurfAcquireOwnedHudFont(tip, 22, 800, kFontFlagAntiAlias | kFontFlagDropShadow | kFontFlagOutline);
+	return font ? font : g_surfDefaultText.font;
 }
 
 // Resolution-aware menu scale. 100% means the established 1080p size; higher

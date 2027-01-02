@@ -91,7 +91,7 @@ void SurfFill(int, int, int, int) {}
 void SurfOutline(int, int, int, int) {}
 bool MenuEnsureSurf() { return true; }
 void MenuShellEnsureFont(int) {}
-unsigned long MenuOutlineTipFont(unsigned long*, int*) { return 1; }
+unsigned long MenuOutlineTipFont() { return 1; }
 void MenuPaintCrashMark() {}
 
 // ---- desktop side effects never leave the fixture ----------------------------------

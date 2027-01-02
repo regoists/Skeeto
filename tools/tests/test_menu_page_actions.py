@@ -156,7 +156,7 @@ static void GlowStateDescribeW(int, wchar_t* b, int) { wcscpy_s(b, 72, L"v"); }
 static void SurvivorGlowConfigChanged() {}
 static void ClientUxApplyForceCvars(bool) { ++applied; }
 static void MenuNoteBottom(int) {}
-static unsigned long MenuOutlineTipFont(unsigned long*, int*) { return 0; }
+static unsigned long MenuOutlineTipFont() { return 0; }
 static int MenuSy(int v) { return v; } static int MenuSx(int v) { return v; }
 static int MenuFooterReserve() { return 0; }
 static void SurfTextAt(unsigned long, int, int, COLORREF, const wchar_t*) {}

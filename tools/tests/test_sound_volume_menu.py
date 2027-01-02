@@ -85,7 +85,7 @@ int MenuDesignLineH(){return 16;}
 int MenuHintGap(){return 3;}
 int SurfWrapDesign(int y,COLORREF,const wchar_t*,int afterPad){return y+9+afterPad;}
 void MenuNoteBottom(int y){assert(y==226);++notes;}
-unsigned long MenuOutlineTipFont(unsigned long*,int*){return 7;}
+unsigned long MenuOutlineTipFont(){return 7;}
 int MenuFooterReserve(){return 24;}
 int MenuFrameDesignW(){return 320;}
 int MenuSx(int x){return x+2;}
