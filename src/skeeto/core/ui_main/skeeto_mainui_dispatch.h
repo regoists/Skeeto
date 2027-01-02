@@ -5,8 +5,6 @@
 void MainUiConsumeExpertPending();
 void MainUiQuickTestLoadoutLevelInit(const char* mapName);
 void MainUiQuickTestLoadoutPump();
-bool MainUiOpenNative(const char* command);
-bool MainUiOpenLobbyPreset(const char* parameter);
 
 enum class MainUiInputPause {
 	HomeOnly, WithEditor, ModeChange, LeaveMenu,

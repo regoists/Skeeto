@@ -7,6 +7,7 @@
 #include <initializer_list>
 #include "ui_main/skeeto_mainui_shortcuts.h"
 #include "ui_main/skeeto_mainui_paint.h"
+#include "ui_main/skeeto_mainui_native.h"
 
 static DWORD clockMs = 1000;
 static bool foregroundWindow = true, consoleOpen = false, connected = false, loading = false;
@@ -30,7 +31,8 @@ static constexpr int kPaintUiPanels = 1;
 static const HWND g_game = reinterpret_cast<HWND>(1);
 #define GetTickCount() (::clockMs)
 #define GetForegroundWindow() (foregroundWindow ? g_game : 0)
-#define GetModuleHandleA(name) nullptr
+static HMODULE module = reinterpret_cast<HMODULE>(1);
+#define GetModuleHandleA(name) (::module)
 #define GetAsyncKeyState(key) (keys[key] ? 0x8000 : 0)
 #define g_engine (::engine)
 #include "shared/skeeto_ui_keys.h"
@@ -54,14 +56,16 @@ static void EngClientCmdUnrestricted(const char* command) {
 }
 static int CmdArgC(int*) { return argument ? 2 : 1; }
 static const char* CmdArg(int*, int) { return argument; }
-static const char *g_mainUiModalName = "", *g_mainUiGate = "", *g_mainUiLastGate = "", *g_mainUiModalClass = "",
-                  *g_mainUiLastCommand = "";
+static const char *g_mainUiModalName = "", *g_mainUiGate = "", *g_mainUiLastGate = "", *g_mainUiModalClass = "";
+static char g_mainUiLastCommand[64]{};
+static MainUiActionSource actionSource;
+const MainUiActionSource& g_mainUiActionSource = actionSource;
 static int g_mainUiPopupTotal, g_mainUiPopupChecked, g_mainUiModalChildren, g_mainUiBackdrop;
 static unsigned g_mainUiDrawCount;
 static bool g_mainUiModalKeyboard, g_mainUiModalMouse, g_optBackgroundEngine, g_backgroundWasMenuActive,
     g_backgroundGameUiHooked;
 static int echoes;
-static void MainUiFailureStatus(char*, size_t) {}
+void MainUiTraceAction(const char*, int, int, int) {}
 static void ConEcho(const char*) { ++echoes; }
 static int preferenceEvents;
 static void RuntimeEvent(const char* module, const char* event) {
@@ -108,10 +112,16 @@ static bool SurfGetScreenSize(int* w, int* h) {
     *h = 600;
     return true;
 }
-static void HudVguiSetVisible(unsigned, bool flag) { visibleHome = flag; }
-static bool HudVguiIsVisible(unsigned) { return visibleHome; }
-static void HudVguiGetPos(unsigned, int*, int*) {}
-static void HudVguiGetSize(unsigned, int*, int*) {}
+static bool childVisible;
+static int stockShows, browserPolls;
+static unsigned HudVguiChild(unsigned parent, int index) { return parent ? 2 + index : 0; }
+static void HudVguiSetVisible(unsigned, bool flag) {
+    if (flag) ++stockShows;
+    visibleHome = flag;
+}
+static bool HudVguiIsVisible(unsigned id) { return id == 1 ? visibleHome : childVisible; }
+static void HudVguiGetPos(unsigned, int* x, int* y) { *x = *y = 100; ++browserPolls; }
+static void HudVguiGetSize(unsigned, int* w, int* h) { *w = *h = 300; }
 static int HudVguiEnginePanel(int) { return 1; }
 static unsigned HudVguiPanelIdentity(unsigned) { return 2; }
 static unsigned HudVguiParent(unsigned) { return 3; }
@@ -120,14 +130,45 @@ static void MainUiFindHome(int, int, int*, unsigned* found, int* hits) {
     *hits = 1;
 }
 static void BackgroundLocateGameUiPaint(void*, void***, uintptr_t*) {}
-static bool MainUiScanPopups() { return true; }
-static bool MainUiMouse(int*, int*) { return false; }
-static bool MainUiOpenNative(const char*) {
-    assert(false);
-    return false;
+static bool browser, scanOk = true, homeMatches = true, panelMissing, commandFault;
+static unsigned liveBrowser = 7;
+static int cursor = 20, commands, scans;
+static bool MainUiScanPopups() {
+    ++scans;
+    if (browser) {
+        s_browserPanel = liveBrowser;
+        g_mainUiModal = liveBrowser != 0;
+    }
+    return scanOk;
 }
-void MainUiGate(const char*) {}
-bool MainUiHomeMatches() { return true; }
+static bool MainUiMouse(int* x, int* y) { *x = cursor; *y = 200; return true; }
+void MainUiGate(const char* gate) { g_mainUiGate = gate; }
+bool MainUiHomeMatches() { return homeMatches; }
+
+// Native entry points are local fakes. No game modules or real panels.
+static int panel, ui;
+static void* g_ipanel = &ui;
+static void* __fastcall GetHomePanel(void* self, void*, unsigned id, const char* name) {
+    assert(self == g_ipanel && id == g_mainUiHome && !strcmp(name, "GameUI"));
+    return panelMissing ? nullptr : &panel;
+}
+static void __fastcall OnHomeCommand(void* self, void*, const char* command) {
+    assert(self == &panel && !strcmp(command, g_mainUiLastCommand));
+    assert(!g_mainUiNative && g_mainUiFlyout == -1);
+    ++commands;
+    if (commandFault) RaiseException(0xE0000001, 0, 0, nullptr);
+}
+static uintptr_t FindPat(const char*, const char*) { return uintptr_t(OnHomeCommand); }
+static bool IsExec(void*) { return true; }
+static void* VGet(void* self, int index) {
+    if (self == g_ipanel && index == 55) return reinterpret_cast<void*>(GetHomePanel);
+    assert(self == &panel && index == 96);
+    return reinterpret_cast<void*>(OnHomeCommand);
+}
+struct MainUiLobbyNativeApi;
+static bool MainUiLobbyNativeBind(MainUiLobbyNativeApi*);
+static bool MainUiLobbySettingsText(const char* parameter, char*, size_t) { return parameter && *parameter; }
+static bool IfaceAlive(void* self) { return self == &ui; }
 bool MainUiEnsureFonts() { return true; }
 namespace skedit {
 bool Active() { return typing; }
@@ -150,6 +191,154 @@ static void Background(const char* arg) {
 static void Frame() {
     clockMs += 100;
     MainUiBeforePaint(kPaintUiPanels);
+}
+
+static int lobbyStep;
+enum class Lobby { Success, Missing, ParseFailed, Rejected, Fault };
+static Lobby lobby;
+static void* LobbyBase() {
+    assert(lobbyStep++ == 0);
+    if (lobby == Lobby::Fault) RaiseException(0xE0000002, 0, 0, nullptr);
+    return &ui;
+}
+static void* LobbyParse(const char*, const char*, const char**) {
+    assert(lobbyStep++ == 1);
+    return lobby == Lobby::ParseFailed ? nullptr : &panel;
+}
+static void __fastcall LobbyClose(void* self, void*, int flag) {
+    assert(lobbyStep++ == 2 && self == &ui && !flag);
+    assert(visibleHome && !g_mainUiOwned && !g_mainUiInputReady);
+}
+static void* __fastcall LobbyOpen(void* self, void*, const int* window, void*, bool active, void* data) {
+    assert(lobbyStep++ == 3 && self == &ui && *window == 11 && active && data == &panel);
+    return lobby == Lobby::Rejected ? nullptr : &panel;
+}
+static void __fastcall LobbyDestroy(void* data, void*) { assert(lobbyStep++ == 4 && data == &panel); }
+static bool MainUiLobbyNativeBind(MainUiLobbyNativeApi* api) {
+    api->base = LobbyBase;
+    api->parse = LobbyParse;
+    api->close = reinterpret_cast<decltype(api->close)>(LobbyClose);
+    api->open = reinterpret_cast<decltype(api->open)>(LobbyOpen);
+    api->destroy = reinterpret_cast<decltype(api->destroy)>(LobbyDestroy);
+    return lobby != Lobby::Missing;
+}
+
+static void CheckNativeDialogs() {
+    assert(g_mainUiOwned && g_mainUiInputReady);
+    assert(!MainUiPopupOwnsInput(1, false, false, 3));
+    assert(MainUiPopupOwnsInput(1, true, false, 0) && MainUiPopupOwnsInput(1, false, true, 0));
+    assert(MainUiPopupOwnsInput(1, false, false, 33) && MainUiPopupOwnsInput(0, false, false, 1));
+    childVisible = true;
+    assert(MainUiPopupOwnsInput(1, false, false, 1));
+    childVisible = false;
+    g_hvPanelFaulted = true;
+    assert(MainUiPopupOwnsInput(1, false, false, 1));
+    g_hvPanelFaulted = false;
+
+    g_mainUiPressed = 209;
+    g_mainUiInputSeed = false;
+    MainUiExpectPopup(MainUiPopupSource::CustomCommand);
+    assert(g_mainUiInputSeed && g_mainUiPressed == -1 && !g_mainUiPopupAt && g_mainUiOwned);
+    Frame();
+    actionSource = {1, -1};
+    assert(MainUiAcceptAction(1));
+    g_mainUiFlyout = 4;
+    module = nullptr;
+    assert(!MainUiOpenNative("OpenServerBrowser"));
+    module = reinterpret_cast<HMODULE>(1);
+    homeMatches = false;
+    assert(!MainUiOpenNative("OpenServerBrowser"));
+    homeMatches = true;
+    panelMissing = true;
+    assert(!MainUiOpenNative("OpenServerBrowser"));
+    assert(!commands && !g_mainUiFault && g_mainUiFlyout == 4 && !g_mainUiServerHandoff && !visibleHome);
+    panelMissing = false;
+    assert(MainUiOpenNative("OpenServerBrowser"));
+    assert(commands == 1 && g_mainUiServerHandoff && !g_mainUiOwned && visibleHome && !g_mainUiInputReady);
+    assert(s_nativeFailure.recovered && !g_mainUiPopupAt && !g_mainUiNotice && !g_mainUiNative);
+    assert(!MainUiAcceptAction(4) && g_mainUiServerHandoff);
+    browser = true;
+    Frame();
+    assert(!visibleHome && g_mainUiUnderlay && g_mainUiOwned && !g_mainUiInputReady);
+    const int shows = stockShows;
+    auto sample = [](bool held, int x) {
+        keys[VK_LBUTTON] = held;
+        cursor = x;
+        clockMs += 10;
+        MainUiBeforePaint(kPaintUiPanels);
+    };
+    sample(false, 20);
+    sample(true, 200); sample(false, 20); // drag
+    sample(true, 95); sample(false, 95);  // resize border
+    sample(true, 20); sample(false, 200);
+    sample(true, 20); foregroundWindow = false; sample(false, 20); foregroundWindow = true; sample(false, 20);
+    sample(true, 20); consoleOpen = true; sample(false, 20); consoleOpen = false; sample(false, 20);
+    sample(true, 20); MainUiBeforePaint(0); sample(false, 20); // world-only frame breaks the click
+    sample(true, 20); ++liveBrowser; sample(false, 20);
+    sample(true, 20); liveBrowser = 0; sample(false, 20);
+    assert(commands == 1 && stockShows == shows && !g_mainUiUnderlay && g_mainUiInputReady);
+    const int polls = browserPolls, before = scans;
+    for (int i = 0; i < 60; ++i) sample(i % 2 == 0, 20);
+    assert(browserPolls == polls && scans == before + 6);
+    liveBrowser = 8;
+    Frame();
+    sample(false, 20);
+    sample(true, 20); sample(false, 20); sample(false, 20);
+    assert(commands == 2 && stockShows == shows && !visibleHome && g_mainUiUnderlay);
+    commandFault = true;
+    sample(true, 20); sample(false, 20);
+    assert(commands == 3 && !g_mainUiServerHandoff && g_mainUiFault && visibleHome && !g_mainUiOwned);
+    assert(!strcmp(g_mainUiGate, "native-command-fault"));
+    commandFault = false;
+    liveBrowser = 0;
+    Frame();
+    assert(g_mainUiFault && !g_mainUiInputReady && !strcmp(g_mainUiGate, "panel-fault"));
+    MainUiShowHome();
+    Frame();
+    assert(!g_mainUiFault && g_mainUiInputReady);
+    assert(MainUiAcceptAction(4));
+    MainUiHandOff(MainUiDestination::StockHome);
+    assert(g_mainUiNative && !g_mainUiOwned && visibleHome);
+    MainUiShowHome();
+    Frame();
+    assert(MainUiOpenNative("SteamController") && g_mainUiNative && !g_mainUiInputReady);
+    Frame();
+    assert(!g_mainUiOwned && visibleHome);
+    MainUiShowHome();
+    Frame();
+    assert(g_mainUiInputReady && !g_mainUiNative);
+
+    actionSource = {0, -1};
+    assert(!MainUiOpenLobbyPreset("") && g_mainUiNotice == 2);
+    for (Lobby result : {Lobby::Missing, Lobby::ParseFailed, Lobby::Rejected, Lobby::Fault, Lobby::Success}) {
+        assert(MainUiAcceptAction(0));
+        lobby = result;
+        lobbyStep = 0;
+        assert(MainUiOpenLobbyPreset("preset") == (result == Lobby::Success));
+        if (result == Lobby::Missing || result == Lobby::ParseFailed) {
+            assert(lobbyStep == (result == Lobby::Missing ? 0 : 2));
+            assert(g_mainUiOwned && !visibleHome);
+        } else {
+            assert(!g_mainUiOwned && visibleHome && !g_mainUiInputReady);
+            if (result == Lobby::Fault) {
+                assert(lobbyStep == 1 && g_mainUiFault && !strcmp(g_mainUiGate, "lobby-preset-fault"));
+                MainUiShowHome();
+            } else {
+                assert(lobbyStep == 5 && !g_mainUiNative);
+                assert((g_mainUiNotice == 0) == (result == Lobby::Success));
+            }
+            assert(!MainUiOpenLobbyPreset("preset")); // no input gate while handed off
+        }
+        Frame();
+    }
+    assert(g_mainUiOwned && s_nativeFailure.recovered && !strcmp(g_mainUiLastCommand, "CreateLobby preset: preset"));
+    scanOk = false;
+    Frame();
+    assert(g_mainUiFault && visibleHome && !g_mainUiInputReady && !strcmp(g_mainUiGate, "popup-api"));
+    scanOk = true;
+    MainUiShowHome();
+    Frame();
+    assert(!g_mainUiFault && !visibleHome && g_mainUiInputReady);
 }
 
 int main() {
@@ -359,7 +548,12 @@ int main() {
     MainUiRequestQuit();
     assert(!g_mainUiInputSeed && g_mainUiPressed == -1);
     assert(!g_mainUiInputReady && immediate == 1 && quits == 1);
-    clockMs += 2899;
+    for (int i = 0; i < 60; ++i) {
+        clockMs += 16;
+        MainUiBeforePaint(kPaintUiPanels);
+        assert(!g_mainUiInputReady && g_mainUiDraw && !visibleHome);
+    }
+    clockMs += 2899 - 60 * 16;
     Frame();
     assert(!g_mainUiInputReady && !editing);
     ++clockMs;
@@ -463,4 +657,5 @@ int main() {
     keys[VK_F5] = true;
     Frame();
     assert(!editing);
+    CheckNativeDialogs();
 }

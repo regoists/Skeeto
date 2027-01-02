@@ -2,6 +2,7 @@
 #include "macro/skeeto_macro.h"
 #include "ui_main/skeeto_mainui_paint.h"
 #include "ui_main/skeeto_mainui_dispatch.h"
+#include "ui_main/skeeto_mainui_native.h"
 #include "ui_main/skeeto_mainui_preferences.h"
 #include "ui_main/skeeto_mainui_config.h"
 #include "ui_main/skeeto_mainui_widgets_pump.h"
@@ -46,7 +47,8 @@ bool g_mainUiNative = false;
 bool g_mainUiFault = false;
 bool g_mainUiModal = false;
 static DWORD g_mainUiSearchAt = 0;
-DWORD g_mainUiPopupAt = 0;
+static DWORD g_mainUiPopupAt = 0;
+static bool g_mainUiServerHandoff = false;
 char g_mainUiModalName[64]{};
 char g_mainUiModalClass[64]{};
 bool g_mainUiModalKeyboard = false;
@@ -230,6 +232,47 @@ void MainUiRestore() {
 		MenuParkInput();
 	}
 	MainUiInterruptInput(inMenu ? MainUiInputPause::WithEditor : MainUiInputPause::LeaveMenu);
+}
+
+bool MainUiAcceptAction(int action) {
+	if (!g_mainUiDraw || !g_mainUiInputReady.load(std::memory_order_relaxed)) {
+		MainUiTraceAction("dispatch-blocked",action);
+		return false;
+	}
+	MainUiTraceAction("dispatch",action);
+	if (g_mainUiServerHandoff) RuntimeEvent("MainUI","server-browser next-action");
+	g_mainUiServerHandoff = false;
+	return true;
+}
+
+// These synchronous Paint handoffs are distinct from commands queued for the
+// next panel pass. Only a browser refocus keeps the stock home hidden.
+void MainUiHandOff(MainUiDestination target) {
+	const bool server = target == MainUiDestination::ServerBrowser;
+	if (server && g_mainUiOwned && g_mainUiServerHandoff && g_mainUiModal) return;
+	MainUiRestore();
+	g_mainUiNative = target == MainUiDestination::StockHome;
+	MainUiInterruptInput(MainUiInputPause::ModeChange);
+	g_mainUiServerHandoff = server;
+}
+
+void MainUiExpectPopup(MainUiPopupSource source) {
+	if (source == MainUiPopupSource::Controller) {
+		// Steam's binding overlay is invisible to the VGUI input gate.
+		g_mainUiNative = true;
+		RuntimeEvent("MainUI","mode=native controller-dialog");
+	}
+	g_mainUiPopupAt = 0;
+	MainUiInterruptInput(source == MainUiPopupSource::CustomCommand
+		? MainUiInputPause::HomeOnly : MainUiInputPause::ReseedKeys);
+}
+
+void MainUiPanelFault(const char* gate, const char* failure) {
+	if (failure) g_mainUiServerHandoff = false;
+	g_mainUiFault = true;
+	if (failure) MainUiNativeFailure(failure);
+	if (gate) MainUiGate(gate);
+	MainUiRestore();
 }
 
 // Paint-owned, full logs only. No queries into VGUI or other overlays.
@@ -618,7 +661,7 @@ void MainUiBeforePaint(int mode, bool startup) {
 	const bool edge = watch && held != click.down;
 	if (edge || !g_mainUiPopupAt || (LONG)(now - g_mainUiPopupAt) >= 0) {
 		g_mainUiPopupAt = now + 100u;
-		if (!MainUiScanPopups()) { g_mainUiFault = true; MainUiGate("popup-api"); MainUiRestore(); return; }
+		if (!MainUiScanPopups()) { MainUiPanelFault("popup-api"); return; }
 	}
 	// Only use a panel handle from this edge's fresh scan. Popup coordinates
 	// are in the same surface space as MainUiMouse. Exclude resize borders.
@@ -627,7 +670,7 @@ void MainUiBeforePaint(int mode, bool startup) {
 		int x=0,y=0,w=0,h=0,mx=0,my=0;
 		HudVguiGetPos(s_browserPanel,&x,&y);
 		HudVguiGetSize(s_browserPanel,&w,&h);
-		if (g_hvPanelFaulted) { g_mainUiFault=true; MainUiRestore(); return; }
+		if (g_hvPanelFaulted) { MainUiPanelFault(); return; }
 		if (w>0 && h>0 && MainUiMouse(&mx,&my)) {
 			const long long dx=(long long)mx-x, dy=(long long)my-y;
 			outside = dx < -8 || dy < -8 || dx >= (long long)w+8 || dy >= (long long)h+8;
@@ -651,12 +694,12 @@ void MainUiBeforePaint(int mode, bool startup) {
 	}
 	if (!MainUiEnsureFonts()) { MainUiGate("fonts"); MainUiRestore(); return; }
 	const bool visible = HudVguiIsVisible(g_mainUiHome);
-	if (g_hvPanelFaulted) { g_mainUiFault = true; MainUiRestore(); return; }
+	if (g_hvPanelFaulted) { MainUiPanelFault(); return; }
 	if (!visible && !g_mainUiOwned) { MainUiGate("home-hidden"); return; } // Native manager has not opened home yet.
 	if (visible) {
 		HudVguiSetVisible(g_mainUiHome, false);
 		const bool stillVisible = HudVguiIsVisible(g_mainUiHome);
-		if (g_hvPanelFaulted) { g_mainUiFault = true; MainUiRestore(); return; }
+		if (g_hvPanelFaulted) { MainUiPanelFault(); return; }
 		if (stillVisible) { MainUiGate("home-hide-rejected"); MainUiRestore(); return; }
 		g_mainUiOwned = true;
 		++g_mainUiHideCount;

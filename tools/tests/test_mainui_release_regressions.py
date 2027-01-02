@@ -1,5 +1,6 @@
 """Guard native difficulty selection and local quick-test loadouts."""
 import _fixture_paths
+import test_server_browser_return
 import re
 import unittest
 from pathlib import Path
@@ -22,35 +23,7 @@ class MainUiReleaseRegressionTests(unittest.TestCase):
         cls.actions = function(cls.dispatch, "MainUiDispatchFixed")
 
     def test_homepage_requests_and_input_lifetime(self):
-        paint = locate("skeeto_mainui_paint_frame.cpp").read_text(encoding="utf-8-sig")
-        commands = locate("skeeto_skcmd_mainmenu.cpp").read_text(encoding="utf-8-sig")
-        owner = paint[paint.index("std::atomic_bool g_mainUiMenuContext{"):paint.index("struct UiTraceBudget")]
-        config = locate("skeeto_mainui_config.cpp").read_text(encoding="utf-8-sig")
-        shortcuts = locate("skeeto_mainui_shortcuts.cpp").read_text(encoding="utf-8-sig")
-        driver = "\n".join((
-            shortcuts[shortcuts.index("static MainUiShortcutState"):shortcuts.index("static bool MainUiBindShortcut")],
-            function(shortcuts, "MainUiSeedCapturedKeys"),
-            block(shortcuts, r"^bool MainUiStartKeyCapture\("),
-            function(config, "MainUiRememberHomePreference"),
-            block(locate("skeeto_mainui_dispatch.h").read_text(encoding="utf-8-sig"),
-                  r"^enum class MainUiInputPause") + ";",
-            function(self.dispatch, "MainUiInterruptInput"),
-            block(shortcuts, r"^MainUiCaptureResult MainUiCaptureInput\("),
-            function(locate("skeeto_mainui_sliders.cpp").read_text(encoding="utf-8-sig"), "MainUiPlaybackCancelDrag"),
-            block(self.dispatch, r"^static bool MainUiPollActionKeys\("),
-            owner,
-            function(commands, "SkCmd_MainMenuUi"),
-            function(commands, "SkCmd_MainMenuBackground"),
-            block(paint, r"^struct BrowserClick") + ";",
-            function(paint, "MainUiBeforePaint"),
-        ))
-        with TemporaryDirectory(prefix="skeeto-mainui-presentation-") as tmp:
-            folder = Path(tmp)
-            write_cpp(folder / "home_driver.inc", driver)
-            exe = folder / "home.exe"
-            compile_cpp([Path(__file__).with_name("test_mainui_presentation.cpp")], exe,
-                        flags=("/O2", "/MT", *CPP17), includes=[folder, ROOT / "src/skeeto/core"])
-            check_fixture(exe)
+        test_server_browser_return.test_return()
 
     def test_hub_reuses_buffers_across_pages_and_snapshots(self):
         hub = locate("skeeto_mainui_hub.cpp").read_text(encoding="utf-8-sig")

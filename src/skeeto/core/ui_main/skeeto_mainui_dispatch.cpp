@@ -1,15 +1,14 @@
 #include "ui_main/skeeto_mainui_dispatch.h"
+#include "ui_main/skeeto_mainui_native.h"
 #include "ui_main/skeeto_mainui_hits.h"
 #include "ui_main/skeeto_mainui_config.h"
 #include "ui_main/skeeto_mainui_skin.h"
 #include "settings/skeeto_settings_save_schedule.h"
 
 #include "bus/helpers/skeeto_surf_helpers.h"
-#include "bus/helpers/skeeto_engine_client.h"
 #include "bus/helpers/skeeto_interfaces.h"
 #include "bus/helpers/skeeto_cvar.h"
 #include "bus/helpers/skeeto_engine_commands.h"
-#include "bus/skeeto_feature_gate.h"
 #include "menu/shell/skeeto_menu_navigate.h"
 #include "bus/skeeto_paint_snapshot.h"
 #include "bus/skeeto_paint_pawn.h"
@@ -17,7 +16,6 @@
 #include "ui_main/skeeto_mainui_shell_state.h"
 #include "chapstats/skeeto_chapstats_score_config.h"
 #include "clientux/listen/skeeto_listen_local_externs.h"
-#include "platform/skeeto_vgui_panel.h"
 #include "ui_main/skeeto_mainui_background.h"
 #include "menu/shell/skeeto_menu_input_runtime.h"
 #include "platform/skeeto_background.h"
@@ -52,6 +50,8 @@
 #include <cstring>
 #include <cwchar>
 
+#include "ui_main/skeeto_mainui_widgets.h"
+
 int g_mainUiFocus = 0;
 int g_mainUiPressed = -1;
 bool g_mainUiInputSeed = true;
@@ -61,7 +61,8 @@ int g_mainUiFlyout = -1;
 static int g_mainUiFlyAnchor=100;
 int g_mainUiVolumePage=0;
 int g_mainUiNotice=0;
-char g_mainUiLastCommand[64]{};
+static MainUiActionSource s_dispatch;
+const MainUiActionSource& g_mainUiActionSource = s_dispatch;
 int g_mainUiCustomMenu = -1;
 int g_mainUiCustomPage = 0;
 bool g_mainUiMouseMode = true;
@@ -80,120 +81,6 @@ static void MainUiOpenSettings(int page) {
 	MenuNavigate(page);
 	g_mainUiInputSeed = true;
 }
-struct MainUiMode { const char* id; UiTextEntry title; bool solo; const char* team; };
-// Paint-owned history survives a menu reset. Keep no user-provided command text.
-static struct {
-	const char* stage = nullptr;
-	DWORD at = 0;
-	int action = -1;
-	int flyout = -1;
-	unsigned count = 0;
-	bool recovered = false;
-} s_nativeFailure;
-static int s_dispatchAction = -1;
-static int s_dispatchFlyout = -1;
-
-static bool SameFailedAction() {
-	return !s_nativeFailure.recovered && s_nativeFailure.action == s_dispatchAction &&
-		s_nativeFailure.flyout == s_dispatchFlyout;
-}
-bool g_mainUiServerHandoff = false;
-
-const wchar_t* MainUiFailureHint() {
-	const char* stage = s_nativeFailure.stage;
-	if (stage && !strcmp(stage, "home-identity"))
-		return UiText(UiId::MainUiHomeChanged, L"主界面已变化或暂不可用，请重新打开菜单。");
-	if (stage && !strncmp(stage, "lobby-", 6))
-		return UiText(UiId::MainUiLobbyFailed, L"大厅操作失败，请使用原版大厅入口。");
-	if (stage && !strcmp(stage, "panel-missing"))
-		return UiText(UiId::MainUiPanelMissing, L"原生面板暂不可用，请返回主菜单后重试。");
-	if (stage && !strcmp(stage, "command-exception"))
-		return UiText(UiId::MainUiActionFailed, L"原生操作执行异常，请使用原版菜单。");
-	return UiText(UiId::MainUiNativeUnavailable,L"原生入口未通过兼容核验；可从原版主菜单入口操作。");
-}
-
-void MainUiFailureStatus(char* line, size_t size) {
-	const auto& f = s_nativeFailure;
-	snprintf(line, size, "mainmenu: last-stage=%s action=%d age-ms=%lu count=%u recovered=%d flyout=%d",
-		f.stage ? f.stage : "none", f.action, f.stage ? GetTickCount()-f.at : 0UL, f.count, f.recovered ? 1 : 0, f.flyout);
-}
-
-static bool MainUiNativeFailure(const char* stage) {
-	auto& f = s_nativeFailure;
-	const bool repeat = f.stage && SameFailedAction() && !strcmp(stage, f.stage);
-	f.count = repeat ? f.count + 1 : 1;
-	f.stage = stage;
-	f.action = s_dispatchAction;
-	f.flyout = s_dispatchFlyout;
-	f.at = GetTickCount();
-	f.recovered = false;
-	g_mainUiNotice = 1;
-	char message[96];
-	snprintf(message, sizeof(message), "failed stage=%s action=%d", stage, f.action);
-	RuntimeEvent("MainUI", message);
-	return false;
-}
-
-static void MainUiNativeSuccess(bool lobby) {
-	auto& f = s_nativeFailure;
-	if (f.stage && SameFailedAction() && lobby == !strncmp(f.stage, "lobby-", 6)) {
-		f.recovered = true;
-		RuntimeEvent("MainUI", "native-recovered");
-	}
-}
-
-bool MainUiOpenNative(const char* command) {
-	// Click/Enter edge on Paint thread, never a per-frame command or a worker call.
-	// VGUI_Panel009::GetPanel(55) checks the module and returns the primary Panel.
-	// Retail MainMenu::OnCommand is primary-vtable slot 96 (thiscall, ret 4).
-	using GetPanelFn = void*(__thiscall*)(void*,unsigned int,const char*);
-	using CommandFn = void(__thiscall*)(void*,const char*);
-	static HMODULE checkedModule = nullptr;
-	static uintptr_t expectedCommand = 0;
-	HMODULE module = GetModuleHandleA("gameui.dll");
-	if (!module) return MainUiNativeFailure("module-unavailable");
-	if (!command || !command[0]) return MainUiNativeFailure("empty-command");
-	if (!MainUiHomeMatches()) return MainUiNativeFailure("home-identity");
-	if (module != checkedModule) {
-		checkedModule=module;
-		// Unique retail command dispatcher, verified against the current x86 DLL.
-		expectedCommand=FindPat("gameui.dll", "55 8B EC 81 EC CC 01 00 00 A1 ? ? ? ? 33 C5 89 45 FC 53 8B 5D 08 56 57 8B F1 89 9D 68 FE FF FF");
-	}
-	auto getPanel=(GetPanelFn)VGet(g_ipanel,55);
-	if (!expectedCommand) return MainUiNativeFailure("dispatcher-unavailable");
-	if (!getPanel || !IsExec((void*)getPanel)) return MainUiNativeFailure("panel-api");
-	__try {
-		void* panel=getPanel(g_ipanel,g_mainUiHome,"GameUI");
-		auto onCommand=panel ? (CommandFn)VGet(panel,96) : nullptr;
-		if (!onCommand || (uintptr_t)onCommand!=expectedCommand || !IsExec((void*)onCommand)) {
-			return MainUiNativeFailure(!panel ? "panel-missing" : !onCommand ? "command-missing" :
-				(uintptr_t)onCommand != expectedCommand ? "command-mismatch" : "command-unavailable");
-		}
-		// Restore the parent for native dialog close/focus handling. This is a
-		// temporary handoff, not F8/native mode: the custom home resumes itself.
-		// Reactivating an existing browser must not expose the native home.
-		if (!(g_mainUiOwned && g_mainUiServerHandoff && g_mainUiModal &&
-			!_stricmp(command,"OpenServerBrowser"))) MainUiRestore();
-		g_mainUiNative=false; g_mainUiFlyout=-1;
-		strncpy_s(g_mainUiLastCommand,command,_TRUNCATE);
-		g_mainUiServerHandoff = !_stricmp(command,"OpenServerBrowser");
-		if (g_mainUiServerHandoff) RuntimeEvent("MainUI","server-browser dispatch");
-		MainUiTraceAction("native-call",s_dispatchAction);
-		onCommand(panel,command);
-		MainUiTraceAction("native-return",s_dispatchAction);
-		MainUiNativeSuccess(false);
-		// This action opens Steam's binding overlay rather than a VGUI dialog.
-		// Its active state is not exposed by our current input gate.
-		if (!_stricmp(command,"SteamController")) { g_mainUiNative=true; RuntimeEvent("MainUI","mode=native controller-dialog"); }
-		g_mainUiPopupAt=0; g_mainUiInputSeed=true; g_mainUiNotice=0;
-		return true;
-	} __except (EXCEPTION_EXECUTE_HANDLER) {
-		g_mainUiServerHandoff=false; g_mainUiFault=true; MainUiNativeFailure("command-exception"); MainUiGate("native-command-fault"); MainUiRestore(); return false;
-	}
-}
-
-#include "ui_main/skeeto_mainui_native.h"
-#include "ui_main/skeeto_mainui_widgets.h"
 
 // Match UI keeps its own difficulty dropdown; z_difficulty before Open is often
 // overwritten when the player confirms. Reapply for a local listen-host start.
@@ -441,15 +328,8 @@ static void MainUiFlyoutBack() {
 }
 
 static bool MainUiBeginAction(int action) {
-	s_dispatchAction = action;
-	s_dispatchFlyout = action >= 300 && action < 316 ? g_mainUiFlyout : -1;
-	if (!g_mainUiDraw || !g_mainUiInputReady.load(std::memory_order_relaxed)) {
-		MainUiTraceAction("dispatch-blocked",action);
-		return false;
-	}
-	MainUiTraceAction("dispatch",action);
-	if (g_mainUiServerHandoff) RuntimeEvent("MainUI","server-browser next-action");
-	g_mainUiServerHandoff = false;
+	s_dispatch = { action, action >= 300 && action < 316 ? g_mainUiFlyout : -1 };
+	if (!MainUiAcceptAction(action)) return false;
 	if(MainUiEditorActive()){MainUiEditorAction(action);return false;}
 	if (MainUiIsFriendAction(action) && MainUiFriendHitAllowed(action)) {
 		const int offset = action - kFriendActionBase;
@@ -508,7 +388,7 @@ static void MainUiDispatchFixed(int action) {
 	case 1: MainUiOpenNative("OpenServerBrowser"); break;
 	case 2: g_mainUiFlyout=-1; MainUiOpenSettings(0); break;
 	case 3: MainUiSelectPanel(1); break;
-	case 4: MainUiRestore(); g_mainUiNative=true; g_mainUiFlyout=-1; break;
+	case 4: MainUiHandOff(MainUiDestination::StockHome); break;
 	case 5:
 		MainUiRequestQuit();
 		break;
@@ -657,8 +537,7 @@ static void MainUiDispatchSlot(const MainUiLayoutSlot& slot) {
 		g_mainUiNotice = 0;
 		g_mainUiFlyout = -1;
 		if (action != 902) MainUiRestore();
-		MainUiInterruptInput(MainUiInputPause::HomeOnly);
-		g_mainUiPopupAt = 0;
+		MainUiExpectPopup(MainUiPopupSource::CustomCommand);
 		EngClientCmdUnrestricted(command);
 		return;
 	}
@@ -688,7 +567,7 @@ static bool MainUiCustomDispatch(int action) {
 	if (slot.action == 910) return true;
 	g_mainUiFlyout = -1;
 	// Keep the resolved slot identity for native failure history across pages.
-	s_dispatchAction = slot.id;
+	s_dispatch.action = slot.id;
 	MainUiDispatchSlot(slot);
 	return true;
 }
