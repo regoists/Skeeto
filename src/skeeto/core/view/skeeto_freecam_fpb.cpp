@@ -10,6 +10,10 @@
 #include "bus/skeeto_paint_thread.h"
 #include "bus/skeeto_game_window.h"
 #include "view/skeeto_freecam_fpb.h"
+#include "view/skeeto_fpb_controls.h"
+#include "view/skeeto_fpb_dynamic.h"
+#include "view/skeeto_fpb_profiles.h"
+#include "view/skeeto_fpb_viewcompat.h"
 #include "settings/skeeto_settings_save_schedule.h"
 #include "menu/shell/skeeto_menu_input_runtime.h"
 #include "bus/skeeto_paint_snapshot.h"
@@ -35,31 +39,22 @@
 
 using CreateInterfaceFn = void* (*)(const char*, int*);
 
-static bool EnsureDirectory(const wchar_t* path) {
-	if (!path || !path[0]) return false;
-	if (CreateDirectoryW(path, nullptr)) return true;
-	if (GetLastError() != ERROR_ALREADY_EXISTS) return false;
-	const DWORD attrs = GetFileAttributesW(path);
-	return attrs != INVALID_FILE_ATTRIBUTES && (attrs & FILE_ATTRIBUTE_DIRECTORY) != 0;
-}
-
 bool g_optFreeCam = false;
 bool g_optFreeCamHideVm = true;
 int g_freeCamSpeed = 1000;
-skeeto_fpb::Settings g_fpb{};
-skeeto_fpb::ProfileStore g_fpbProfiles{};
-wchar_t g_fpbPath[SKT_PATH_CAP]{};
-skeeto_fpb::StudioInfo g_fpbStudio{};
-skeeto_fpb::dynamic::Track g_fpbTrack{};
-skeeto_fpb::viewcompat::CameraLatch g_fpbViewLatch{};
-skeeto_fpb::freecamerabody::Transition g_fpbCamTransition{};
-skeeto_fpb::viewcompat::Mode g_fpbViewMode = skeeto_fpb::viewcompat::Mode::Unknown;
-bool g_fpbWorldBody = false;
-bool g_fpbGateOpen = false;
-float g_fpbViewHoriz = -1.f, g_fpbViewEyeZ = -1.f;
-int g_fpbShoulderCached = -1;
-char g_fpbStatus[128] = "关闭：原生可见性保持不变";
-uint32_t g_fpbCamEpoch = 1;
+static skeeto_fpb::Settings g_fpb{};
+static skeeto_fpb::ProfileLibrary g_fpbProfiles{};
+static skeeto_fpb::StudioInfo g_fpbStudio{};
+static skeeto_fpb::dynamic::Track g_fpbTrack{};
+static skeeto_fpb::viewcompat::CameraLatch g_fpbViewLatch{};
+static skeeto_fpb::freecamerabody::Transition g_fpbCamTransition{};
+static skeeto_fpb::viewcompat::Mode g_fpbViewMode = skeeto_fpb::viewcompat::Mode::Unknown;
+static bool g_fpbWorldBody = false;
+static bool g_fpbGateOpen = false;
+static float g_fpbViewHoriz = -1.f, g_fpbViewEyeZ = -1.f;
+static int g_fpbShoulderCached = -1;
+static char g_fpbStatus[128] = "关闭：原生可见性保持不变";
+static uint32_t g_fpbCamEpoch = 1;
 
 enum class FreeCamState { Off, Waiting, Unsupported, Conflict, Idle, Flying, Paused };
 static FreeCamState g_freeCamState = FreeCamState::Off;
@@ -241,73 +236,62 @@ static void* g_fpbLocalEnt = nullptr;
 static float g_fpbViewOffset[3]{};
 static bool g_fpbHaveViewOffset = false;
 static skeeto_fpb::dynamic::Vec3 g_fpbMotionVelocity{};
-void FpbResetTrack() {
+static void FpbResetTrack() {
 	g_fpbTrack.Reset();
 	g_fpbCamEpoch++;
 }
-// Saving stays blocked until the file was read (or confirmed absent): after a failed
-// load memory is empty, and writing it back would erase every stored calibration.
-static bool g_fpbProfilesLoaded = false;
+
 bool FpbLoadProfiles() {
-	g_fpbProfilesLoaded = false;
-	g_fpbProfiles.Clear();
-	if (!g_fpbPath[0]) return false;
-	HANDLE file = CreateFileW(g_fpbPath, GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-	if (file == INVALID_HANDLE_VALUE) {
-		const DWORD err = GetLastError();
-		g_fpbProfilesLoaded = err == ERROR_FILE_NOT_FOUND || err == ERROR_PATH_NOT_FOUND;
-		return g_fpbProfilesLoaded;
+	return g_fpbProfiles.Load();
+}
+
+namespace skeeto_fpb {
+
+const Settings& currentSettings = g_fpb;
+
+Diagnostics ReadDiagnostics() {
+	return {g_fpbStatus, viewcompat::Label(g_fpbViewMode), g_fpbStudio.modelName, g_fpbShoulderCached,
+		g_fpbViewHoriz, g_fpbViewEyeZ, g_fpbGateOpen, g_fpbWorldBody,
+		g_fpbProfiles.Find(g_fpbStudio.modelName, g_fpbStudio.checksum) != nullptr};
+}
+
+void ToggleOption(Flag field) {
+	g_fpb.*field = !(g_fpb.*field);
+	if (field == &Settings::enabled && !g_fpb.enabled) FpbEndSession();
+	else if (field == &Settings::thirdPersonCompat) g_fpbViewLatch.Reset();
+	else if (field == &Settings::dynamicAnchor || field == &Settings::followCameraYaw) FpbResetTrack();
+}
+
+void AdjustOption(Value field, int direction) {
+	if (field == &Settings::step) {
+		static constexpr float steps[] = {0.5f, 1.f, 5.f};
+		const int index = g_fpb.step == 0.5f ? 0 : g_fpb.step == 1.f ? 1 : 2;
+		const int next = index + direction;
+		g_fpb.step = steps[next > 2 ? 0 : next < 0 ? 2 : next];
+		return;
 	}
-	LARGE_INTEGER size{};
-	DWORD read = 0;
-	char buf[256 * 1024 + 1];
-	const bool ok = GetFileSizeEx(file, &size) && size.QuadPart >= 0 && size.QuadPart <= 256 * 1024
-		&& ReadFile(file, buf, (DWORD)size.QuadPart, &read, nullptr) && read == (DWORD)size.QuadPart;
-	CloseHandle(file);
-	if (!ok) return false;
-	buf[read] = 0;
-	// Editors such as Notepad may prepend a UTF-8 BOM; an empty file holds nothing to protect.
-	const size_t skip = read >= 3 && !std::memcmp(buf, "\xEF\xBB\xBF", 3) ? 3 : 0;
-	skeeto_fpb::ProfileStore parsed{};
-	if (read > skip && !skeeto_fpb::ParseProfiles(buf + skip, read - skip, &parsed)) return false;
-	g_fpbProfiles = parsed;
-	g_fpbProfilesLoaded = true;
-	return true;
+	float& value = g_fpb.*field;
+	const float delta = field == &Settings::yawTrim ? 5.f
+		: field == &Settings::fallbackEyeHeight ? 1.f : g_fpb.step;
+	value += direction * delta;
+	Normalize(g_fpb);
+	FpbResetTrack();
 }
-bool FpbEnsureProfilesLoaded() {
-	return g_fpbProfilesLoaded || FpbLoadProfiles();
+
+void ResetPosition() {
+	g_fpb.forward = g_fpb.right = g_fpb.up = 0.f;
+	Normalize(g_fpb);
+	FpbResetTrack();
 }
-bool FpbSaveProfiles() {
-	if (!g_fpbProfilesLoaded || !g_fpbPath[0]) return false;
-	char buf[256 * 1024];
-	size_t length = 0;
-	if (!skeeto_fpb::FormatProfiles(g_fpbProfiles, buf, sizeof(buf), &length) || !length)
-		return false;
-	wchar_t parent[SKT_PATH_CAP], temporary[SKT_PATH_CAP];
-	const size_t pathLength = std::wcslen(g_fpbPath);
-	if (pathLength + 5 > _countof(temporary)) return false;
-	std::memcpy(temporary, g_fpbPath, pathLength * sizeof(wchar_t));
-	std::memcpy(temporary + pathLength, L".tmp", 5 * sizeof(wchar_t));
-	std::memcpy(parent, g_fpbPath, (pathLength + 1) * sizeof(wchar_t));
-	wchar_t* filename = std::wcsrchr(parent, L'\\');
-	if (!filename) return false;
-	*filename = 0;
-	wchar_t* folder = std::wcsrchr(parent, L'\\');
-	if (!folder) return false;
-	*folder = 0;
-	if (!EnsureDirectory(parent)) return false;
-	*folder = L'\\';
-	if (!EnsureDirectory(parent)) return false;
-	HANDLE file = CreateFileW(temporary, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-	if (file == INVALID_HANDLE_VALUE) return false;
-	DWORD written = 0;
-	bool ok = WriteFile(file, buf, (DWORD)length, &written, nullptr)
-		&& written == length && FlushFileBuffers(file);
-	if (!CloseHandle(file)) ok = false;
-	if (ok) ok = MoveFileExW(temporary, g_fpbPath, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
-	if (!ok) DeleteFileW(temporary);
-	return ok;
+
+ProfileResult EditCurrentProfile(ProfileEdit edit) {
+	const auto result = g_fpbProfiles.Edit(edit, g_fpbStudio, g_fpb);
+	if (result == ProfileResult::Applied) FpbResetTrack();
+	return result;
 }
+
+} // namespace skeeto_fpb
+
 static void __fastcall Hooked_FpbStudio(void* self, void*, void* results, const void* info,
 	float (*bones)[3][4], float* flex, float* delayed, const float* origin, int flags);
 
@@ -483,7 +467,7 @@ static void __fastcall Hooked_FpbStudio(void* self, void*, void* results, const 
 	float shift[3]{};
 	if (wantDynamic && haveCam) {
 		const auto rig = skeeto_fpb::dynamic::DiscoverRig(g_fpbStudio, g_fpb.fallbackEyeHeight);
-		const auto* mod = skeeto_fpb::FindProfile(g_fpbProfiles, g_fpbStudio.modelName, g_fpbStudio.checksum);
+		const auto* mod = g_fpbProfiles.Find(g_fpbStudio.modelName, g_fpbStudio.checksum);
 		const auto resolved = skeeto_fpb::dynamic::Compute(
 			g_fpbStudio, rig, temp, cam, g_fpb, mod, g_fpbCamEpoch, GetTickCount64(), g_fpbTrack);
 		if (resolved.ok && rig.anchor >= 0 && rig.anchor < count) {

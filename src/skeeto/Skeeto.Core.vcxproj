@@ -554,6 +554,7 @@
     <ClCompile Include="core\ui_main\skeeto_mainui_current_server.cpp" />
     <!-- core/ui_main/art/ -->
     <!-- core/view/ -->
+    <ClCompile Include="core\view\skeeto_fpb_profiles.cpp" />
     <!-- skeeto-core-clcompile:end -->
     <Resource Include="$(IntDir)skeeto_resources.res" />
     <EnglishSource Include="core\shared\ui_en\*.inc" />

@@ -4,31 +4,87 @@
 #include "skeeto_version.generated.h"
 #include "menu/shell/skeeto_menu_layout.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
-#include "view/skeeto_fpb.h"
-#include "view/skeeto_freecam_fpb.h"
+#include "view/skeeto_fpb_controls.h"
 #include "bus/helpers/skeeto_engine_commands.h"
 #include "shared/ui_ids/camera.generated.h"
 #include "menu/shell/skeeto_menu_page.h"
 #include "menu/shell/skeeto_menu_navigate.h"
 #include "settings/skeeto_settings_save_schedule.h"
 
+#include <cstring>
+#include <variant>
+
+namespace {
+
+using skeeto_fpb::Flag;
+using skeeto_fpb::Value;
+using skeeto_fpb::Settings;
+using skeeto_fpb::ProfileEdit;
+using skeeto_fpb::ProfileResult;
+
+enum class FpbMenuAction { OpenDynamic, OpenPos, OpenDiag, BindModel, EraseModel, ResetPos };
+struct FpbMenuItem {
+	UiToken id;
+	const wchar_t* text;
+	std::variant<FpbMenuAction, Flag, Value> action;
+};
+
 wchar_t g_fpbMenuNote[160]{};
 
+constexpr FpbMenuItem kFpbMenuItems[] = {
+	{UiId::FpbToggle, L"[1] 更好的第一人称身体 %s", &Settings::enabled},
+	{UiId::FpbHideHead, L"[2] 隐藏头部骨骼 %s", &Settings::hideHead},
+	{UiId::FpbHideArms, L"[3] 隐藏手臂骨骼 %s", &Settings::hideArms},
+	{UiId::FpbTpCompat, L"[4] 第三人称视角兼容 %s", &Settings::thirdPersonCompat},
+	{UiId::FpbHideLadder, L"[5] 爬梯时隐藏第一人称身体 %s", &Settings::hideOnLadder},
+	{UiId::FpbOpenDynamic, L"[6] 动态身体定位 / 校准 【进入设置】", FpbMenuAction::OpenDynamic},
+	{UiId::FpbOpenPos, L"[7] 模型位置 / 前后/左右/高度 【进入设置】", FpbMenuAction::OpenPos},
+	{UiId::FpbOpenDiag, L"[8] 运行状态与诊断 【进入设置】", FpbMenuAction::OpenDiag},
+};
+constexpr FpbMenuItem kFpbDynamicMenuItems[] = {
+	{UiId::FpbDynamic, L"[1] 动态身体定位 %s", &Settings::dynamicAnchor},
+	{UiId::FpbFollowYaw, L"[2] 胸肩朝向跟随视角 %s", &Settings::followCameraYaw},
+	{UiId::FpbFallbackEye, L"[3] 眼位失效回退高度 【%.1f】", &Settings::fallbackEyeHeight},
+	{UiId::FpbYawTrim, L"[4] 手动朝向补偿 【%.1f】度", &Settings::yawTrim},
+	{UiId::FpbBindModel, L"[5] 绑定当前 XYZ/朝向到本 MOD", FpbMenuAction::BindModel},
+	{UiId::FpbEraseModel, L"[6] 重置当前 MOD 独立校准", FpbMenuAction::EraseModel},
+};
+constexpr FpbMenuItem kFpbPosMenuItems[] = {
+	{UiId::FpbForward, L"[1] 前后偏移 【%.1f】", &Settings::forward},
+	{UiId::FpbRight, L"[2] 左右偏移 【%.1f】", &Settings::right},
+	{UiId::FpbUp, L"[3] 高度偏移 【%.1f】", &Settings::up},
+	{UiId::FpbStep, L"[4] 调节步长 【%.1f】", &Settings::step},
+	{UiId::FpbResetPos, L"[5] 重置模型位置", FpbMenuAction::ResetPos},
+};
+
 const FpbMenuItem* FpbMenuItemAt(int page, int subpage, int digit) {
-	const FpbMenuItem* table = nullptr;
-	int n = 0;
-	if (page == kMenuPageFpb) { table = kFpbMenuItems; n = (int)_countof(kFpbMenuItems); }
-	else if (page == kMenuPageFpbDynamic) { table = kFpbDynamicMenuItems; n = (int)_countof(kFpbDynamicMenuItems); }
-	else if (page == kMenuPageFpbPos) { table = kFpbPosMenuItems; n = (int)_countof(kFpbPosMenuItems); }
-	else return nullptr;
-	const int index = subpage * kMenuItemsPerPage + digit - 1;
-	return subpage >= 0 && digit >= 1 && digit <= kMenuItemsPerPage && index < n ? &table[index] : nullptr;
+	if (page == kMenuPageFpb) return MenuRowAt(kFpbMenuItems, subpage, digit);
+	if (page == kMenuPageFpbDynamic) return MenuRowAt(kFpbDynamicMenuItems, subpage, digit);
+	if (page == kMenuPageFpbPos) return MenuRowAt(kFpbPosMenuItems, subpage, digit);
+	return nullptr;
 }
 
+const wchar_t* ProfileNote(bool bind, ProfileResult result) {
+	switch (result) {
+	case ProfileResult::LoadBlocked:
+		return UiText(UiId::FpbLoadBlocked, L"无法读取 skeeto/fpb/profiles.ini（被占用或内容有误），原文件未改动");
+	case ProfileResult::SaveFailed:
+		return UiText(UiId::FpbSaveFail, L"写入 skeeto/fpb/profiles.ini 失败，本次改动未保存");
+	case ProfileResult::Applied:
+		return bind ? UiText(UiId::FpbBindOk, L"已绑定到本 MOD，并写入 skeeto/fpb/profiles.ini")
+			: UiText(UiId::FpbEraseOk, L"已从 skeeto/fpb/profiles.ini 清除本 MOD 校准");
+	default:
+		return bind ? UiText(UiId::FpbBindFail, L"未识别到本机 MOD，或校准槽已满")
+			: UiText(UiId::FpbEraseFail, L"本 MOD 没有独立校准");
+	}
+}
+
+} // namespace
+
 int FpbMenuPageCount(int page) {
-	if (page == kMenuPageFpb) return MenuPageCountForItems((int)_countof(kFpbMenuItems));
-	if (page == kMenuPageFpbDynamic) return MenuPageCountForItems((int)_countof(kFpbDynamicMenuItems));
-	if (page == kMenuPageFpbPos) return MenuPageCountForItems((int)_countof(kFpbPosMenuItems));
+	if (page == kMenuPageFpb) return MenuRowPages(kFpbMenuItems);
+	if (page == kMenuPageFpbDynamic) return MenuRowPages(kFpbDynamicMenuItems);
+	if (page == kMenuPageFpbPos) return MenuRowPages(kFpbPosMenuItems);
 	return 1;
 }
 
@@ -49,89 +105,37 @@ bool FpbMenuKey(int digit) {
 	if (g_menuPage == kMenuPageFpbDiag) return false;
 	const FpbMenuItem* item = FpbMenuItemAt(g_menuPage, g_menuSub, digit);
 	if (!item) return false;
-	switch (item->action) {
-	case FpbMenuAction::Toggle:
-		g_fpb.enabled = !g_fpb.enabled;
-		if (!g_fpb.enabled) FpbEndSession();
-		break;
-	case FpbMenuAction::HideHead:
-		g_fpb.hideHead = !g_fpb.hideHead;
-		break;
-	case FpbMenuAction::HideArms:
-		g_fpb.hideArms = !g_fpb.hideArms;
-		break;
-	case FpbMenuAction::TpCompat:
-		g_fpb.thirdPersonCompat = !g_fpb.thirdPersonCompat;
-		g_fpbViewLatch.Reset();
-		break;
-	case FpbMenuAction::HideLadder:
-		g_fpb.hideOnLadder = !g_fpb.hideOnLadder;
-		break;
-	case FpbMenuAction::OpenDynamic:
-		MenuNavigate(kMenuPageFpbDynamic);
-		g_fpbMenuNote[0] = 0;
-		EngClientCmd("play buttons/button14");
-		return true;
-	case FpbMenuAction::OpenPos:
-		MenuNavigate(kMenuPageFpbPos);
-		EngClientCmd("play buttons/button14");
-		return true;
-	case FpbMenuAction::OpenDiag:
-		MenuNavigate(kMenuPageFpbDiag);
-		EngClientCmd("play buttons/button14");
-		return true;
-	case FpbMenuAction::DynamicToggle:
-		g_fpb.dynamicAnchor = !g_fpb.dynamicAnchor;
-		FpbResetTrack();
-		break;
-	case FpbMenuAction::FollowYaw:
-		g_fpb.followCameraYaw = !g_fpb.followCameraYaw;
-		FpbResetTrack();
-		break;
-	case FpbMenuAction::FallbackEye:
-	case FpbMenuAction::YawTrim:
+	if (const auto* flag = std::get_if<Flag>(&item->action)) {
+		skeeto_fpb::ToggleOption(*flag);
+	} else if (std::holds_alternative<Value>(item->action)) {
 		return MenuSelectChoice(digit);
-	case FpbMenuAction::BindModel:
-	case FpbMenuAction::EraseModel: {
-		const bool bind = item->action == FpbMenuAction::BindModel;
-		const wchar_t* note = nullptr;
-		if (g_fpbStudio.modelName[0] && !FpbEnsureProfilesLoaded()) {
-			note = UiText(UiId::FpbLoadBlocked, L"无法读取 skeeto/fpb/profiles.ini（被占用或内容有误），原文件未改动");
-		} else {
-			// Kept so a failed write leaves both the calibration and the live offsets as they were.
-			const skeeto_fpb::ProfileStore oldProfiles = g_fpbProfiles;
-			const skeeto_fpb::Settings oldSettings = g_fpb;
-			const bool changed = g_fpbStudio.modelName[0] && (bind
-				? skeeto_fpb::StoreForModel(g_fpbProfiles, g_fpb, g_fpbStudio.modelName, g_fpbStudio.checksum)
-				: skeeto_fpb::EraseForModel(g_fpbProfiles, g_fpbStudio.modelName, g_fpbStudio.checksum));
-			if (!changed) {
-				note = bind ? UiText(UiId::FpbBindFail, L"未识别到本机 MOD，或校准槽已满")
-					: UiText(UiId::FpbEraseFail, L"本 MOD 没有独立校准");
-			} else if (!FpbSaveProfiles()) {
-				g_fpbProfiles = oldProfiles;
-				g_fpb = oldSettings;
-				note = UiText(UiId::FpbSaveFail, L"写入 skeeto/fpb/profiles.ini 失败，本次改动未保存");
-			} else {
-				note = bind ? UiText(UiId::FpbBindOk, L"已绑定到本 MOD，并写入 skeeto/fpb/profiles.ini")
-					: UiText(UiId::FpbEraseOk, L"已从 skeeto/fpb/profiles.ini 清除本 MOD 校准");
-				FpbResetTrack();
-			}
+	} else {
+		const auto action = std::get<FpbMenuAction>(item->action);
+		switch (action) {
+		case FpbMenuAction::OpenDynamic:
+			MenuNavigate(kMenuPageFpbDynamic);
+			g_fpbMenuNote[0] = 0;
+			EngClientCmd("play buttons/button14");
+			return true;
+		case FpbMenuAction::OpenPos:
+			MenuNavigate(kMenuPageFpbPos);
+			EngClientCmd("play buttons/button14");
+			return true;
+		case FpbMenuAction::OpenDiag:
+			MenuNavigate(kMenuPageFpbDiag);
+			EngClientCmd("play buttons/button14");
+			return true;
+		case FpbMenuAction::BindModel:
+		case FpbMenuAction::EraseModel: {
+			const bool bind = action == FpbMenuAction::BindModel;
+			const auto result = skeeto_fpb::EditCurrentProfile(bind ? ProfileEdit::Bind : ProfileEdit::Erase);
+			wcsncpy_s(g_fpbMenuNote, _countof(g_fpbMenuNote), ProfileNote(bind, result), _TRUNCATE);
+			break;
 		}
-		wcsncpy_s(g_fpbMenuNote, _countof(g_fpbMenuNote), note, _TRUNCATE);
-		break;
-	}
-	case FpbMenuAction::Forward:
-	case FpbMenuAction::Right:
-	case FpbMenuAction::Up:
-	case FpbMenuAction::Step:
-		return MenuSelectChoice(digit);
-	case FpbMenuAction::ResetPos:
-		g_fpb.forward = g_fpb.right = g_fpb.up = 0.f;
-		skeeto_fpb::Normalize(g_fpb);
-		FpbResetTrack();
-		break;
-	default:
-		return false;
+		case FpbMenuAction::ResetPos:
+			skeeto_fpb::ResetPosition();
+			break;
+		}
 	}
 	SaveSettings();
 	EngClientCmd("play buttons/button14");
@@ -140,39 +144,18 @@ bool FpbMenuKey(int digit) {
 
 bool FpbMenuAdjust(int dir) {
 	const auto* item = FpbMenuItemAt(g_menuPage, g_menuSub, MenuChoiceDigit());
-	if (!item) return false;
-	if (g_menuPage == kMenuPageFpbPos) {
-		if (item->action == FpbMenuAction::Step) {
-			static constexpr float steps[] = {0.5f, 1.f, 5.f};
-			const int index = g_fpb.step == 0.5f ? 0 : g_fpb.step == 1.f ? 1 : 2;
-			g_fpb.step = steps[MenuCycleWrap(index, 0, 2, dir)];
-			SaveSettings();
-			return true;
-		}
-		float* slot = item->action == FpbMenuAction::Right ? &g_fpb.right : (item->action == FpbMenuAction::Up ? &g_fpb.up : &g_fpb.forward);
-		*slot = skeeto_fpb::ClampAxis(*slot + dir * g_fpb.step);
-		skeeto_fpb::Normalize(g_fpb);
-		FpbResetTrack();
-		SaveSettings();
-		return true;
-	}
-	if (g_menuPage == kMenuPageFpbDynamic) {
-		if (item->action == FpbMenuAction::YawTrim)
-			g_fpb.yawTrim = skeeto_fpb::ClampRange(g_fpb.yawTrim + dir * 5.f, -40.f, 40.f, 0.f);
-		else
-			g_fpb.fallbackEyeHeight = skeeto_fpb::ClampRange(g_fpb.fallbackEyeHeight + dir * 1.f, -8.f, 24.f, 5.f);
-		skeeto_fpb::Normalize(g_fpb);
-		FpbResetTrack();
-		SaveSettings();
-		return true;
-	}
-	return false;
+	const auto* field = item ? std::get_if<Value>(&item->action) : nullptr;
+	if (!field) return false;
+	skeeto_fpb::AdjustOption(*field, dir);
+	SaveSettings();
+	return true;
 }
 
 void FpbMenuPaint(MenuPagePaint& ui) {
 	if (g_menuPage != kMenuPageFpb && g_menuPage != kMenuPageFpbDynamic && g_menuPage != kMenuPageFpbPos &&
 	    g_menuPage != kMenuPageFpbDiag)
 		return;
+	const auto& settings = skeeto_fpb::currentSettings;
 	wchar_t buf[192]{};
 	const wchar_t* title = UiText(UiId::FpbTitle, L"更好的第一人称身体  v%s");
 	if (g_menuPage == kMenuPageFpbDynamic)
@@ -200,32 +183,31 @@ void FpbMenuPaint(MenuPagePaint& ui) {
 		        L"    按 MOD 的校准保存在 left4dead2/skeeto/fpb/profiles.ini，不写入 skeeto_setting.ini。"),
 		    MenuHintGap());
 	if (g_menuPage == kMenuPageFpbDiag) {
+		const auto state = skeeto_fpb::ReadDiagnostics();
 		wchar_t wstatus[160]{};
-		MultiByteToWideChar(CP_UTF8, 0, g_fpbStatus, -1, wstatus, 160);
+		MultiByteToWideChar(CP_UTF8, 0, state.status, -1, wstatus, 160);
 		swprintf_s(buf, 192, L"    %s", wstatus[0] ? wstatus : L"-");
 		y = SurfWrapDesign(y, ui.cHint, buf, MenuHintGap());
 		swprintf_s(buf, 192, UiText(UiId::FpbDiagView, L"    视角：%hs  shoulder=%d  xy=%.0f  eyeZ=%.0f"),
-		    skeeto_fpb::viewcompat::Label(g_fpbViewMode), g_fpbShoulderCached, g_fpbViewHoriz, g_fpbViewEyeZ);
+		    state.mode, state.shoulder, state.horizontal, state.eyeZ);
 		y = SurfWrapDesign(y, ui.cHint, buf, MenuHintGap());
 		swprintf_s(buf, 192, UiText(UiId::FpbDiagBody, L"    门控=%s  世界锚定=%s  动态=%s  跟随偏航=%s"),
-		    MenuOnOff(g_fpbGateOpen), MenuOnOff(g_fpbWorldBody), MenuOnOff(g_fpb.dynamicAnchor),
-		    MenuOnOff(g_fpb.followCameraYaw));
+		    MenuOnOff(state.gateOpen), MenuOnOff(state.worldBody), MenuOnOff(settings.dynamicAnchor),
+		    MenuOnOff(settings.followCameraYaw));
 		y = SurfWrapDesign(y, ui.cHint, buf, MenuHintGap());
 		wchar_t wmodel[96]{};
-		if (g_fpbStudio.modelName[0]) {
-			const size_t n = std::strlen(g_fpbStudio.modelName);
-			const char* src = g_fpbStudio.modelName;
+		if (state.model[0]) {
+			const size_t n = std::strlen(state.model);
+			const char* src = state.model;
 			if (n > 54) src += n - 54;
 			MultiByteToWideChar(CP_UTF8, 0, src, -1, wmodel, 96);
 		} else {
 			wcsncpy_s(wmodel, _countof(wmodel), UiText(UiId::FpbDiagNoModel, L"尚未识别本机MOD"), _TRUNCATE);
 		}
-		const bool hasProf = g_fpbStudio.modelName[0] &&
-		                     skeeto_fpb::FindProfile(g_fpbProfiles, g_fpbStudio.modelName, g_fpbStudio.checksum);
 		swprintf_s(buf, 192, UiText(UiId::FpbDiagModel, L"    本机 MOD：%s"), wmodel);
 		y = SurfWrapDesign(y, ui.cHint, buf, MenuHintGap());
 		y = SurfWrapDesign(y, ui.cHint,
-		    hasProf ? UiText(UiId::FpbDiagProfYes, L"    本 MOD 校准已保存")
+		    state.hasProfile ? UiText(UiId::FpbDiagProfYes, L"    本 MOD 校准已保存")
 		            : UiText(UiId::FpbDiagProfNo, L"    本 MOD 没有单独校准"),
 		    MenuHintGap());
 		y = SurfWrapDesign(y, ui.cHint,
@@ -237,75 +219,16 @@ void FpbMenuPaint(MenuPagePaint& ui) {
 		const FpbMenuItem* item = FpbMenuItemAt(g_menuPage, g_menuSub, digit);
 		if (!item) break;
 		MenuRowStyle color = ui.cText;
-		buf[0] = 0;
-		switch (item->action) {
-		case FpbMenuAction::Toggle:
-			swprintf_s(buf, 192, UiText(item->id, item->text), MenuOnOff(g_fpb.enabled));
-			color = MenuToggleStyle(g_fpb.enabled);
-			break;
-		case FpbMenuAction::HideHead:
-			swprintf_s(buf, 192, UiText(item->id, item->text), MenuOnOff(g_fpb.hideHead));
-			color = MenuToggleStyle(g_fpb.hideHead);
-			break;
-		case FpbMenuAction::HideArms:
-			swprintf_s(buf, 192, UiText(item->id, item->text), MenuOnOff(g_fpb.hideArms));
-			color = MenuToggleStyle(g_fpb.hideArms);
-			break;
-		case FpbMenuAction::TpCompat:
-			swprintf_s(buf, 192, UiText(item->id, item->text), MenuOnOff(g_fpb.thirdPersonCompat));
-			color = MenuToggleStyle(g_fpb.thirdPersonCompat);
-			break;
-		case FpbMenuAction::HideLadder:
-			swprintf_s(buf, 192, UiText(item->id, item->text), MenuOnOff(g_fpb.hideOnLadder));
-			color = MenuToggleStyle(g_fpb.hideOnLadder);
-			break;
-		case FpbMenuAction::OpenDynamic:
-		case FpbMenuAction::OpenPos:
-		case FpbMenuAction::OpenDiag:
-			wcsncpy_s(buf, _countof(buf), UiText(item->id, item->text), _TRUNCATE);
-			break;
-		case FpbMenuAction::DynamicToggle:
-			swprintf_s(buf, 192, UiText(item->id, item->text), MenuOnOff(g_fpb.dynamicAnchor));
-			color = MenuToggleStyle(g_fpb.dynamicAnchor);
-			break;
-		case FpbMenuAction::FollowYaw:
-			swprintf_s(buf, 192, UiText(item->id, item->text), MenuOnOff(g_fpb.followCameraYaw));
-			color = MenuToggleStyle(g_fpb.followCameraYaw);
-			break;
-		case FpbMenuAction::FallbackEye:
-			swprintf_s(buf, 192, UiText(item->id, item->text), g_fpb.fallbackEyeHeight);
+		const auto* text = UiText(item->id, item->text);
+		if (const auto* flag = std::get_if<Flag>(&item->action)) {
+			const bool enabled = settings.*(*flag);
+			swprintf_s(buf, 192, text, MenuOnOff(enabled));
+			color = MenuToggleStyle(enabled);
+		} else if (const auto* field = std::get_if<Value>(&item->action)) {
+			swprintf_s(buf, 192, text, settings.*(*field));
 			color = MenuChoiceLabel(buf, _countof(buf), digit, ui.cAdjust);
-			break;
-		case FpbMenuAction::YawTrim:
-			swprintf_s(buf, 192, UiText(item->id, item->text), g_fpb.yawTrim);
-			color = MenuChoiceLabel(buf, _countof(buf), digit, ui.cAdjust);
-			break;
-		case FpbMenuAction::BindModel:
-		case FpbMenuAction::EraseModel:
-			wcsncpy_s(buf, _countof(buf), UiText(item->id, item->text), _TRUNCATE);
-			break;
-		case FpbMenuAction::Forward:
-			swprintf_s(buf, 192, UiText(item->id, item->text), g_fpb.forward);
-			color = MenuChoiceLabel(buf, _countof(buf), digit, ui.cAdjust);
-			break;
-		case FpbMenuAction::Right:
-			swprintf_s(buf, 192, UiText(item->id, item->text), g_fpb.right);
-			color = MenuChoiceLabel(buf, _countof(buf), digit, ui.cAdjust);
-			break;
-		case FpbMenuAction::Up:
-			swprintf_s(buf, 192, UiText(item->id, item->text), g_fpb.up);
-			color = MenuChoiceLabel(buf, _countof(buf), digit, ui.cAdjust);
-			break;
-		case FpbMenuAction::Step:
-			swprintf_s(buf, 192, UiText(item->id, item->text), g_fpb.step);
-			color = MenuChoiceLabel(buf, _countof(buf), digit, ui.cAdjust);
-			break;
-		case FpbMenuAction::ResetPos:
-			wcsncpy_s(buf, _countof(buf), UiText(item->id, item->text), _TRUNCATE);
-			break;
-		default:
-			color = ui.cMuted;
-			break;
+		} else {
+			wcsncpy_s(buf, _countof(buf), text, _TRUNCATE);
 		}
 		MenuRenumberItem(buf, _countof(buf), digit);
 		ui.Line(y, color, buf);
