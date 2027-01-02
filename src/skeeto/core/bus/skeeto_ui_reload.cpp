@@ -21,7 +21,6 @@
 #include "hud/satellite/skeeto_elim_hud.h"
 #include "hud/satellite/skeeto_cache_offload_hud.h"
 #include "hud/satellite/skeeto_si_presence_hud.h"
-#include "hud/satellite/skeeto_voice_hud.h"
 #include "hud/satellite/skeeto_killstreak_hud.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "hud/satellite/skeeto_adren_shove_hud.h"
@@ -124,7 +123,6 @@ static void SktUiDropAllFonts() {
 	ClockInvalidateFont();
 	ElimHudInvalidateSpeedTimerFonts();
 	CacheOffloadHudInvalidateFont();
-	VoiceHudInvalidateFont();
 	FinaleHudInvalidateFont();
 	LastMusicInvalidateFont();
 	TankNoticeHudInvalidateFont();

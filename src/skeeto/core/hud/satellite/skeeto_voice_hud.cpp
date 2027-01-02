@@ -1,9 +1,10 @@
 #include "hud/shared/skeeto_hud_text_fit.h"
 #include "hud/shared/skeeto_hud_finish.h"
 #include "hud/satellite/skeeto_voice_hud.h"
+#include "hud/satellite/skeeto_voice_speakers.h"
 #include "shared/skeeto_animation_clock.h"
 #include "settings/skeeto_settings_save_schedule.h"
-#include "hud/satellite/skeeto_voice_hud_externs.h"
+#include "shared/skeeto_bounded_step.h"
 #include "settings/skeeto_settings_registry.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
@@ -18,26 +19,44 @@
 #include "shared/ui_ids/hud_status.generated.h"
 #include "menu/shell/skeeto_menu_pages.h"
 #include <Windows.h>
+#include <algorithm>
 #include <atomic>
 #include <cstdio>
 #include <cstring>
 #include <cstdint>
 
-unsigned long g_voiceHudFontId = 0;
-int g_voiceHudFontTall = 0;
+static VoiceHudSettings voiceHud{};
+const VoiceHudSettings& g_voiceHud = voiceHud;
 
-bool g_optVoiceHud = false;     // speaking-player chips; CVoiceStatus bits, no ent scan
-bool g_voiceHudAbs = false;
-int g_voiceHudAlign = 4;
-int g_voiceHudOffX = 0;
-int g_voiceHudOffY = 0;
-int g_voiceHudFont = 16;
-int g_voiceHudScale = 100;
-int g_voiceHudLayoutFont = 16;
+static void ClampVoiceHudPosition() {
+	ClampHudAbsCoord(voiceHud.absolute, &voiceHud.x, &voiceHud.y, -400, 600);
+}
 
-// =============================================================================
-// Voice speaking chips HUD. Menu stays on the bus.
-// =============================================================================
+void ClampVoiceHud() {
+	voiceHud.align = std::clamp(voiceHud.align, 0, 5);
+	ClampVoiceHudPosition();
+	HudClampFont(&voiceHud.font);
+	voiceHud.scale = HudClampScale(voiceHud.scale);
+}
+
+static const SkeetoSettingsField kVoiceHudFields[] = {
+	SkeetoField("voice_hud", voiceHud.enabled),
+	SkeetoField("voice_hud_abs", voiceHud.absolute),
+	SkeetoField("voice_hud_align", voiceHud.align),
+	SkeetoField("voice_hud_offset_x", voiceHud.x),
+	SkeetoField("voice_hud_offset_y", voiceHud.y),
+	SkeetoField("voice_hud_font", voiceHud.font),
+	SkeetoField("voice_hud_scale", voiceHud.scale),
+};
+
+struct VoiceHudSettingsReg {
+	VoiceHudSettingsReg() {
+		SkeetoSettingsRegisterFields("voice_hud", kVoiceHudFields, nullptr, &VoiceHudClear, true);
+	}
+};
+static VoiceHudSettingsReg g_voiceHudSettingsReg;
+
+static SurfOwnedHudFont voiceHudFontSlot;
 
 // Paint-thread only. Same CVoiceStatus fields the stock HUD reads:
 //   +0x10 DWORD  = other players currently speaking (CHudVoiceStatus)
@@ -106,8 +125,8 @@ static void VoiceHudPulse(int x, int cy, int sc, int phase, COLORREF ink, int al
 
 void VoiceHudPaint() {
 	const bool preview = HudMenuPage(kMenuPageVoiceHud);
-	if (!HudWantsDraw(g_optVoiceHud, kMenuPageVoiceHud)) return;
-	if (!g_optVoiceHud && !preview) {
+	if (!HudWantsDraw(voiceHud.enabled, kMenuPageVoiceHud)) return;
+	if (!voiceHud.enabled && !preview) {
 		VoiceHudClear();
 		return;
 	}
@@ -175,21 +194,18 @@ void VoiceHudPaint() {
 			rows[n++] = { c.name, a, isLocal };
 		}
 	}
-	if (n <= 0 && HudLayoutPeer(g_optVoiceHud, kMenuPageVoiceHud)) {
+	if (n <= 0 && HudLayoutPeer(voiceHud.enabled, kMenuPageVoiceHud)) {
 		rows[n++] = { UiText(UiId::Text_bd40abe0, L"你自己"), 255, true };
 		rows[n++] = { L"SteamName_ExampleLongID", 255, false };
 	}
 	if (n <= 0) return;
-	ClampVoiceHud();
-	const int sc = HudClampScale(g_voiceHudScale);
-	const int fontPx = (std::max)(kSurfOwnedFontMinPx, HudScalePx(g_voiceHudLayoutFont, sc));
-	if (!g_voiceHudFontId || g_voiceHudFontTall != fontPx) {
-		static SurfOwnedHudFont voiceFont;
-		g_voiceHudFontId = SurfAcquireOwnedHudFont(voiceFont, fontPx, 700,
-			kFontFlagAntiAlias | kFontFlagDropShadow | kFontFlagOutline);
-		g_voiceHudFontTall = fontPx;
-	}
-	const unsigned long font = g_voiceHudFontId;
+	// A nudge before screen size is available still uses relative coordinates.
+	// Normalize before font acquisition, even if a UI reload holds drawing.
+	ClampVoiceHudPosition();
+	const int sc = voiceHud.scale;
+	const int fontPx = (std::max)(kSurfOwnedFontMinPx, HudScalePx(voiceHud.font, sc));
+	const unsigned long font = SurfAcquireOwnedHudFont(voiceHudFontSlot, fontPx, 700,
+		kFontFlagAntiAlias | kFontFlagDropShadow | kFontFlagOutline);
 	if (!font) return;
 	const int iconW = HudScalePx(32, sc);
 	const int gapX = HudScalePx(6, sc);
@@ -212,15 +228,15 @@ void VoiceHudPaint() {
 	const int panelW = maxW;
 	const int panelH = n * rowH + (n - 1) * gapY;
 	int x = 0, y = 0;
-	if (!g_voiceHudAbs) {
-		g_voiceHudOffX = (sw - panelW) / 2;
-		g_voiceHudOffY = sh / 2 + HudScalePx(36, sc);
-		if (g_voiceHudOffX < 0) g_voiceHudOffX = 0;
-		if (g_voiceHudOffY < 0) g_voiceHudOffY = 0;
-		g_voiceHudAbs = true;
+	if (!voiceHud.absolute) {
+		voiceHud.x = (sw - panelW) / 2;
+		voiceHud.y = sh / 2 + HudScalePx(36, sc);
+		if (voiceHud.x < 0) voiceHud.x = 0;
+		if (voiceHud.y < 0) voiceHud.y = 0;
+		voiceHud.absolute = true;
 		RequestDeferredSettingsSave(GetTickCount() + 800);
 	}
-	HudPlaceAbs(sw, sh, panelW, panelH, g_voiceHudOffX, g_voiceHudOffY, &x, &y);
+	HudPlaceAbs(sw, sh, panelW, panelH, voiceHud.x, voiceHud.y, &x, &y);
 	const int pulse = (int)(now % 840u) / 10;
 	for (int i = 0; i < n; ++i) {
 		const int cy0 = y + i * (rowH + gapY);
@@ -234,53 +250,30 @@ void VoiceHudPaint() {
 	}
 }
 
-void ClampVoiceHud() {
-	if (g_voiceHudAlign < 0) g_voiceHudAlign = 0;
-	if (g_voiceHudAlign > 5) g_voiceHudAlign = 5;
-	ClampHudAbsCoord(g_voiceHudAbs, &g_voiceHudOffX, &g_voiceHudOffY, -400, 600);
-	HudClampFont(&g_voiceHudFont);
-	g_voiceHudScale = HudClampScale(g_voiceHudScale);
-	g_voiceHudLayoutFont = g_voiceHudFont;
-}
-
-void VoiceHudInvalidateFont() {
-	g_voiceHudFontId = 0;
-	g_voiceHudFontTall = 0;
-}
-
 void VoiceHudNudgeScreen(int dx, int dy) {
-	HudNudgeAbs(&g_voiceHudAbs, &g_voiceHudOffX, &g_voiceHudOffY, g_voiceHudAlign, dx, dy);
+	HudNudgeAbs(&voiceHud.absolute, &voiceHud.x, &voiceHud.y, voiceHud.align, dx, dy);
 }
 
-void VoiceHudResetPos() {
-	g_voiceHudAbs = false;
-	g_voiceHudAlign = 4;
-	g_voiceHudOffX = 0;
-	g_voiceHudOffY = 0;
-	g_voiceHudFont = 16;
-	g_voiceHudScale = 100;
-	g_voiceHudLayoutFont = 16;
-}
-
-void VoiceHudResetForSettingsLoad() {
-	g_optVoiceHud = false;
-	VoiceHudClear();
-	VoiceHudResetPos();
-}
-
-static const SkeetoSettingsField kVoiceHudFields[] = {
-	SkeetoField("voice_hud", g_optVoiceHud),
-	SkeetoField("voice_hud_abs", g_voiceHudAbs),
-	SkeetoField("voice_hud_align", g_voiceHudAlign),
-	SkeetoField("voice_hud_offset_x", g_voiceHudOffX),
-	SkeetoField("voice_hud_offset_y", g_voiceHudOffY),
-	SkeetoField("voice_hud_font", g_voiceHudFont),
-	SkeetoField("voice_hud_scale", g_voiceHudScale),
-};
-
-struct VoiceHudSettingsReg {
-	VoiceHudSettingsReg() {
-		SkeetoSettingsRegisterFields("voice_hud", kVoiceHudFields, nullptr, &VoiceHudResetForSettingsLoad, true);
+void VoiceHudApplyEdit(VoiceHudEdit edit, int direction) {
+	switch (edit) {
+	case VoiceHudEdit::Toggle:
+		voiceHud.enabled = !voiceHud.enabled;
+		if (!voiceHud.enabled) VoiceHudClear();
+		break;
+	case VoiceHudEdit::AdjustScale:
+		voiceHud.scale = HudClampScale(ClampAdd(voiceHud.scale, direction * kHudScaleStep, kHudScaleMin, kHudScaleMax));
+		return;
+	case VoiceHudEdit::AdjustFont:
+		voiceHud.font = ClampAdd(voiceHud.font, direction * kHudFontStep, kHudFontMin, kHudFontMax);
+		break;
+	case VoiceHudEdit::ResetPosition: {
+		constexpr VoiceHudSettings defaults;
+		voiceHud.absolute = defaults.absolute;
+		voiceHud.align = defaults.align;
+		voiceHud.x = defaults.x;
+		voiceHud.y = defaults.y;
+		return;
 	}
-};
-static VoiceHudSettingsReg g_voiceHudSettingsReg;
+	}
+	ClampVoiceHudPosition();
+}

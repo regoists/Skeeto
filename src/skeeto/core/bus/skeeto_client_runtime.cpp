@@ -123,7 +123,6 @@
 #include "hud/satellite/skeeto_stock_hud.h"
 #include "hud/satellite/skeeto_supply_scan_hud.h"
 #include "hud/satellite/skeeto_voice_hud.h"
-#include "hud/satellite/skeeto_voice_hud_externs.h"
 #include "hud/shared/skeeto_hud_layout.h"
 #include "hud/suites/common/skeeto_loadout_icons.h"
 #include "hud/suites/skeeto_hud_suites.h"
@@ -335,7 +334,7 @@ static bool HudAnyCustomPaintWanted() {
 		&& !g_optHideAllWorldHud && !g_optPauseSampling) return true;
 	if (SurvivorGlowWanted()) return true;
 	if (g_optThrowNoticeHud) return true;
-	if (g_optVoiceHud) return true;
+	if (g_voiceHud.enabled) return true;
 	if (g_optKillFeed) return true;
 	if (TabBoardShowing()) return true;
 	if (g_chapStatsSettings.enabled || ChapStatsLiveWanted()) return true; // avatar prefetch + held/preview panel
@@ -912,7 +911,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 			TankRockNoticePaint();
 		if (customHudVisible && (g_optThrowNoticeHud || (g_menuVisible && g_menuPage == kMenuPageThrowNoticeHud)))
 			ThrowNoticeHudPaint();
-		if (customHudVisible && HudWantsDraw(g_optVoiceHud, kMenuPageVoiceHud))
+		if (customHudVisible && HudWantsDraw(g_voiceHud.enabled, kMenuPageVoiceHud))
 			VoiceHudPaint();
 		if (customHudVisible && HudWantsDraw(g_upgradeAmmoHud.Wanted(), kMenuPageUpgradeAmmoHud))
 			UpgradeAmmoHudPaint();
