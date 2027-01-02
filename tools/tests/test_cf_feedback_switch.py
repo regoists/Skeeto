@@ -11,13 +11,15 @@ settings = locate("skeeto_cf_feedback_settings.cpp")
 
 stubs = r"""
 #include <cassert>
+#include <atomic>
 #include <stdlib.h>
 constexpr int kMenuPageCfFeedback=160,kMenuPageHitFeedback=61;
 int g_menuPage=kMenuPageCfFeedback,g_menuSub=0,g_cfFeedbackMode=0,g_cfFeedbackScope=0;
 void MenuNavigate(int page, int sub = 0, int = -1, int = -2) { g_menuPage = page; g_menuSub = sub; }
 int g_cfBioStarSize,g_cfBioFlightSpeed,g_cfChallengeStarSize,g_cfChallengeFlightSpeed;
 int g_cfSideSize,g_cfSideX,g_cfSideY,g_cfEnergySize,g_cfEnergyX,g_cfEnergyY,g_cfBadgeSize,g_cfBadgeX,g_cfBadgeY;
-bool g_cfDefense=false,g_cfHudReset=false;
+bool g_cfDefense=false;
+std::atomic_bool g_cfHudReset{false};
 unsigned g_cfHudDemoUntil=10;
 void SaveSettings(){}
 

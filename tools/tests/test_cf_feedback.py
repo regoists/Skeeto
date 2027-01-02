@@ -11,6 +11,7 @@ PRE = r'''
 #include <atomic>
 #include <cassert>
 #include <cstring>
+#include <cstdio>
 #include "clientux/combat/skeeto_cf_feedback.h"
 static DWORD fixtureNow=1000, g_overlayClearAt=0;
 #define GetTickCount() fixtureNow
@@ -27,6 +28,15 @@ const PaintLocalPawn& g_paintPawn = testPawn;
 static std::atomic_uint g_feedbackQueueEpoch{1};
 static int gameFileChecks=0, playedSounds=0;
 static bool SkeetoFeaturesOn(){return g_features;}
+static const char* arg="";
+static int saves=0;
+static DWORD deadline=0;
+static int CmdArgC(const int*){return 2;}
+static const char* CmdArg(const int*,int){return arg;}
+static bool ListenIsHost(){return false;}
+static void ConEcho(const char*){}
+static void Log(const char*,...){}
+static void RequestDeferredSettingsSave(DWORD at){++saves;deadline=at;}
 static bool CkptZombieKillsReady(){return haveCheckpoint;}
 static void* EntGet(int ent){return ent > 0 ? &zombieKills : nullptr;}
 static bool EntRead(void* ent,int off,int* out){
@@ -48,6 +58,34 @@ static int Score(int key) {
     for (const auto& bank:g_cfHud.banks) if (bank.key==key) return bank.total;
     return 0;
 }
+static void Change(const char* mode) {
+    arg=mode; SkCmd_CfFeedback(nullptr);
+}
+static void ModeTransitions() {
+    for (const char* away:{"arena","bio"}) for (bool separate:{false,true}) {
+        ++g_feedbackQueueEpoch; CfFeedbackPaint();
+        g_cfHud.charge=40; g_cfHud.shown=40; CfFeedbackPaint();
+        Change("challenge"); CfFeedbackPaint();
+        assert(g_cfBoost==CfBoostState::Armed && g_cfHud.charge==40); // Same mode preserves the round.
+        CfFeedbackEnqueue(3,7,400,1,0,3);
+        SkCmd_CfBoost(nullptr);
+        const int before=saves;
+        Change(away);
+        if (separate) CfFeedbackPaint();
+        Change("challenge");
+        assert(saves==before+2 && deadline==fixtureNow+400);
+        CfFeedbackPaint();
+        assert(CfFeedbackWanted() && !Score(7) && !g_cfHud.boosting && !g_cfHud.charge && !g_cfHud.shown);
+        assert(g_cfBoost==CfBoostState::Idle);
+        CfFeedbackEnqueue(3,7,500,1,0,3); CfFeedbackPaint();
+        assert(Score(7)==500);
+        g_cfHud.charge=40; g_cfHud.shown=40; CfFeedbackPaint();
+        assert(!g_cfHud.boosting && g_cfBoost==CfBoostState::Armed);
+        CfFeedbackRequestBoost(); CfFeedbackPaint();
+        assert(g_cfHud.boosting && g_cfBoost==CfBoostState::Idle);
+    }
+}
+
 int main() {
     CfFeedbackPaint();
     CfFeedbackEnqueue(1,7,600,1,0,3);
@@ -133,6 +171,7 @@ int main() {
         CfFeedbackEnqueue(3,9,500,1,0,3); CfFeedbackPaint();
         assert(Score(9)==500 && !g_cfHud.boosting);
     }
+    ModeTransitions();
 }
 '''
 
@@ -140,7 +179,8 @@ def main():
     runtime = (CORE / "clientux/combat/skeeto_cf_feedback_runtime.cpp").read_text(encoding="utf-8-sig")
     production = runtime[runtime.index("int g_cfFeedbackMode ="):runtime.index("int CfFeedbackSiTarget(")]
     production += "\n".join(block(runtime, rf"^(?:static int|void) {name}\(") for name in (
-        "SkCmd_CfBoost", "CfCommonKillDelta", "CfFeedbackPaint", "CfFeedbackResetLayout"))
+        "SkCmd_CfBoost", "CfCommonKillDelta", "CfFeedbackPaint", "CfFeedbackResetLayout",
+        "CfFeedbackSetMode", "SkCmd_CfFeedback"))
     assert "CfFeedbackRegisterModeVar" not in runtime and "skeeto_cf_host_hit" not in runtime
     listen = (CORE / "clientux/combat/skeeto_damage_events_queue.cpp").read_text(encoding="utf-8-sig")
     assert "|| CfFeedbackWanted()" in listen and "CfFeedbackEnqueue(3," in listen
@@ -153,7 +193,7 @@ def main():
         if result.returncode:
             print(result.stdout, result.stderr)
             raise SystemExit(1)
-    print("PASS: CF Paint off-state, native/fallback scoring, per-target badges, assets, world reset and boost")
+    print("PASS: CF Paint off-state, native/fallback scoring, per-target badges, assets, world reset, mode re-entry and boost")
 
 if __name__ == "__main__":
     main()

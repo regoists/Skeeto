@@ -416,6 +416,8 @@ void CfFeedbackSetMode(int mode) {
 	if (g_cfFeedbackMode == mode) return;
 	g_cfFeedbackMode = mode;
 	g_cfHudDemoUntil = 0;
+	// Switching away and back before Paint must still retire the old round.
+	g_cfHudReset.store(true, std::memory_order_release);
 }
 
 void CfFeedbackPreview() {
@@ -451,7 +453,7 @@ void CfFeedbackResetLayout() {
 	g_cfSideSize = 100; g_cfSideX = 97; g_cfSideY = 38;
 	g_cfEnergySize = 180; g_cfEnergyX = 29; g_cfEnergyY = 100;
 	g_cfBadgeSize = 100; g_cfBadgeX = 50; g_cfBadgeY = 80;
-	g_cfHudReset = true;
+	g_cfHudReset.store(true, std::memory_order_release);
 }
 
 void SkCmd_CfFeedback(int* cmd) {
