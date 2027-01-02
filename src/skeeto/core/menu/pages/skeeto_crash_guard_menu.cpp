@@ -7,13 +7,10 @@
 #include "skeeto_version.generated.h"
 #include "clientux/system/skeeto_crash_guard_runtime.h"
 #include "settings/skeeto_perf_guard_settings.h"
-#include "hud/satellite/skeeto_cache_offload_hud.h"
 #include "bus/helpers/skeeto_engine_commands.h"
 #include "settings/skeeto_settings_save_schedule.h"
-#include "shared/skeeto_bounded_step.h"
 #include "menu/shell/skeeto_menu_page.h"
 #include "menu/shell/skeeto_menu_navigate.h"
-#include "hud/shared/skeeto_hud_layout.h"
 #include "platform/skeeto_cache_offload.h"
 #include "clientux/system/skeeto_force_cvars.h"
 #include "hud/satellite/skeeto_memory_hud.h"
@@ -87,11 +84,9 @@ bool CrashGuardHubMenuKey(int digit) {
 		}
 		const CacheOffloadMenuItem* item = MenuRowAt(kCacheOffloadMenuItems, 0, digit);
 		if (!item) return true;
-		bool changed = false;  // reclaim and report are actions, not settings
 		switch (item->action) {
 		case CacheOffloadMenuAction::Toggle:
-			g_optCacheOffload = !g_optCacheOffload;
-			changed = true;
+			CacheOffloadApplyEdit(CacheOffloadEdit::Toggle);
 			break;
 		case CacheOffloadMenuAction::Reclaim: {
 			const auto s = skeeto_cache::ReadSnapshot();
@@ -105,24 +100,12 @@ bool CrashGuardHubMenuKey(int digit) {
 		case CacheOffloadMenuAction::ToggleHud:
 		case CacheOffloadMenuAction::AdjustHudScale:
 		case CacheOffloadMenuAction::ResetHudPosition:
-			if (!g_optCacheOffload) return true;
-			if (item->action == CacheOffloadMenuAction::ToggleHud)
-				g_optCacheOffloadHud = !g_optCacheOffloadHud;
-			else if (item->action == CacheOffloadMenuAction::AdjustHudScale)
+			if (!g_cacheOffload.enabled) return true;
+			if (item->action == CacheOffloadMenuAction::AdjustHudScale)
 				return MenuSelectChoice(digit);
-			else {
-				g_cacheHudAlign = 1;
-				g_cacheHudAbs = false;
-				g_cacheHudOffX = 24;
-				g_cacheHudOffY = 168;
-			}
-			ClampCacheOffloadHud();
-			changed = true;
+			CacheOffloadApplyEdit(item->action == CacheOffloadMenuAction::ToggleHud
+				? CacheOffloadEdit::ToggleHud : CacheOffloadEdit::ResetPosition);
 			break;
-		}
-		if (changed) {
-			CacheOffloadHudInvalidateFont();
-			RequestDeferredSettingsSave(GetTickCount() + 400u);
 		}
 		EngClientCmd("play buttons/button14");
 		return true;
@@ -132,14 +115,8 @@ bool CrashGuardHubMenuKey(int digit) {
 
 bool CacheHudMenuAdjust(int dir) {
 	const auto* item = MenuRowAt(kCacheOffloadMenuItems, g_menuSub, MenuChoiceDigit());
-	if (!g_optCacheOffload || !item || item->action != CacheOffloadMenuAction::AdjustHudScale) return false;
-	if (MenuFontAdjustHeld())
-		g_cacheHudFont = ClampAdd(g_cacheHudFont, dir * kHudFontStep, kHudFontMin, kHudFontMax);
-	else
-		g_cacheHudScale = ClampAdd(g_cacheHudScale, dir * kHudScaleStep, kHudScaleMin, kHudScaleMax);
-	ClampCacheOffloadHud();
-	CacheOffloadHudInvalidateFont();
-	RequestDeferredSettingsSave(GetTickCount() + 400u);
+	if (!g_cacheOffload.enabled || !item || item->action != CacheOffloadMenuAction::AdjustHudScale) return false;
+	CacheOffloadApplyEdit(MenuFontAdjustHeld() ? CacheOffloadEdit::Font : CacheOffloadEdit::Scale, dir);
 	return true;
 }
 
@@ -339,9 +316,9 @@ void CrashGuardHubMenuPaint(MenuPagePaint& ui) {
 			switch (kCacheOffloadMenuItems[i].action) {
 			case CacheOffloadMenuAction::Toggle: {
 				swprintf_s(buf, 192, UiText(UiId::CacheOffloadToggle, L"[1] 缓存搬运 %s"),
-				    MenuOnOff(g_optCacheOffload));
+				    MenuOnOff(g_cacheOffload.enabled));
 				MenuRenumberItem(buf, _countof(buf), digit);
-				ui.Line(y, MenuToggleStyle(g_optCacheOffload), buf);
+				ui.Line(y, MenuToggleStyle(g_cacheOffload.enabled), buf);
 				y += MenuDesignLineH() + 4;
 				y = SurfWrapDesign(y, RGB(255, 205, 55),
 				    UiText(UiId::CacheOffloadRestart, L"默认关闭，改开关后须完全退出并重启游戏。"), MenuHintGap());
@@ -387,9 +364,9 @@ void CrashGuardHubMenuPaint(MenuPagePaint& ui) {
 			}
 			case CacheOffloadMenuAction::ToggleHud: {
 				swprintf_s(buf, 192, UiText(UiId::CacheHudToggle, L"[4] 缓存搬运 HUD %s"),
-				    MenuOnOff(g_optCacheOffloadHud));
+				    MenuOnOff(g_cacheOffload.hud));
 				MenuRenumberItem(buf, _countof(buf), digit);
-				ui.Line(y, g_optCacheOffload ? MenuToggleStyle(g_optCacheOffloadHud) : ui.cMuted, buf);
+				ui.Line(y, g_cacheOffload.enabled ? MenuToggleStyle(g_cacheOffload.hud) : ui.cMuted, buf);
 				y += MenuDesignLineH() + 4;
 				y = SurfWrapDesign(y, ui.cHint,
 				    UiText(UiId::CacheHudToggleHint,
@@ -401,9 +378,9 @@ void CrashGuardHubMenuPaint(MenuPagePaint& ui) {
 			case CacheOffloadMenuAction::AdjustHudScale: {
 				swprintf_s(buf, 192,
 				    UiText(UiId::CacheHudSize, L"[5] 整体 【%d%%】  `-`/`=`  字号 【%d】  Shift+`-`/`=`"),
-				    g_cacheHudScale, g_cacheHudFont);
+				    g_cacheOffload.scale, g_cacheOffload.font);
 				MenuRenumberItem(buf, _countof(buf), digit);
-				ui.Line(y, g_optCacheOffload ? MenuShortcutLabel(buf, _countof(buf), digit, ui.cAdjust) : ui.cMuted,
+				ui.Line(y, g_cacheOffload.enabled ? MenuShortcutLabel(buf, _countof(buf), digit, ui.cAdjust) : ui.cMuted,
 				    buf);
 				y += MenuDesignLineH() + 4;
 				y = SurfWrapDesign(y, ui.cHint,
@@ -416,7 +393,7 @@ void CrashGuardHubMenuPaint(MenuPagePaint& ui) {
 			case CacheOffloadMenuAction::ResetHudPosition: {
 				wcsncpy_s(buf, _countof(buf), UiText(UiId::CacheHudReset, L"[6] 复位 HUD 位置（右上）"), _TRUNCATE);
 				MenuRenumberItem(buf, _countof(buf), digit);
-				ui.Line(y, g_optCacheOffload ? ui.cText : ui.cMuted, buf);
+				ui.Line(y, g_cacheOffload.enabled ? ui.cText : ui.cMuted, buf);
 				break;
 			}
 			default:

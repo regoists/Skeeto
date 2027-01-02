@@ -14,7 +14,6 @@
 #include "settings/skeeto_hud_gate_settings.h"
 #include "platform/skeeto_launch_options.h"
 #include "hud/satellite/skeeto_memory_hud.h"
-#include "hud/satellite/skeeto_cache_offload_hud.h"
 #include "bus/helpers/skeeto_memread.h"
 #include <atomic>
 #include <cstring>
@@ -359,7 +358,7 @@ bool g_cacheOffloadLaunch = false;
 static std::atomic_bool g_cacheOffloadReportRequested{false};
 
 void CacheOffloadBootstrap(const wchar_t* gameRoot) {
-	g_cacheOffloadLaunch = g_optCacheOffload;
+	g_cacheOffloadLaunch = g_cacheOffload.enabled;
 	if (g_cacheOffloadLaunch) skeeto_cache::StartWorker(true, gameRoot);
 }
 
@@ -378,7 +377,7 @@ static void CacheOffloadReport() {
 	const auto s=skeeto_cache::ReadSnapshot();
 	wchar_t text[384]{};
 	swprintf_s(text,UiText(UiId::CacheOffloadReportLaunch,L"缓存搬运: 保存=%d, 本次启动=%d, 状态=%s"),
-		g_optCacheOffload?1:0,g_cacheOffloadLaunch?1:0,CacheOffloadStateName(s.status));
+		g_cacheOffload.enabled?1:0,g_cacheOffloadLaunch?1:0,CacheOffloadStateName(s.status));
 	CrashGuardEcho(text);
 	swprintf_s(text,UiText(UiId::CacheOffloadReportBytes,L"当前外置=%u 项 / %.2f MB; 模型=%.2f MB, 动画=%.2f MB, 声音=%.2f MB"),
 		s.coldItems,(s.meshBytes+s.animationBytes+s.audioBytes)/1048576.0,s.meshBytes/1048576.0,s.animationBytes/1048576.0,s.audioBytes/1048576.0);
@@ -423,7 +422,7 @@ void CacheOffloadGamePump() {
 	if(!g_run.load(std::memory_order_relaxed)||!g_ready.load(std::memory_order_acquire))return;
 	if(g_cacheOffloadLaunch){
 		const bool playing=EngInGame(),loading=EngDrawingLoading();
-		skeeto_cache::SetTimingEnabled(g_optCacheOffload && g_optCacheOffloadHud && SkeetoFeaturesOn()
+		skeeto_cache::SetTimingEnabled(g_cacheOffload.enabled && g_cacheOffload.hud && SkeetoFeaturesOn()
 			&& !HudCustomHidden() && !g_hudPostMissionQuiet && playing && !loading
 			&& !g_paintGameUiVisible.load(std::memory_order_relaxed));
 		skeeto_cache::Pump(playing,loading);

@@ -19,35 +19,11 @@
 
 // Independent screen HUD; default OFF, gated by the master option.
 // This HUD never starts a host or installs cache hooks.
-bool g_optCacheOffloadHud = false;
-int g_cacheHudFont = 16, g_cacheHudScale = 100, g_cacheHudAlign = 1;
-bool g_cacheHudAbs = false;
-int g_cacheHudOffX = 24, g_cacheHudOffY = 168;
 static bool g_cacheHudDirty = true;
-
-void CacheOffloadHudResetSettings() {
-	g_optCacheOffloadHud = false;
-	g_cacheHudFont = 16;
-	g_cacheHudScale = 100;
-	g_cacheHudAlign = 1;
-	g_cacheHudAbs = false;
-	g_cacheHudOffX = 24;
-	g_cacheHudOffY = 168;
-	CacheOffloadHudInvalidateFont();
-}
-
-void ClampCacheOffloadHud() {
-	if (g_cacheHudAlign < 0) g_cacheHudAlign = 0;
-	if (g_cacheHudAlign > 3) g_cacheHudAlign = 3;
-	ClampHudAbsCoord(g_cacheHudAbs, &g_cacheHudOffX, &g_cacheHudOffY, 0, 600);
-	HudClampFont(&g_cacheHudFont);
-	g_cacheHudScale = HudClampScale(g_cacheHudScale);
-}
-
 static constexpr int kCacheHudFitAttempts = 3;
 
 bool CacheOffloadHudWanted() {
-	return g_optCacheOffload && HudWantsDraw(g_optCacheOffloadHud, kMenuPageCacheOffload);
+	return g_cacheOffload.enabled && HudWantsDraw(g_cacheOffload.hud, kMenuPageCacheOffload);
 }
 
 struct CacheOffloadHudLayout {
@@ -80,8 +56,8 @@ static const wchar_t* CacheOffloadHudState(const skeeto_cache::Snapshot& s, bool
 static void CacheOffloadHudRefresh(CacheOffloadHudLayout& c, int sw, int sh, bool demo, DWORD now) {
 	c.valid = false; g_cacheHudDirty = false; c.at = now; c.sw = sw; c.sh = sh; c.demo = demo;
 	c.english = g_uiEnglish.load(std::memory_order_relaxed);
-	c.scale = HudClampScale(g_cacheHudScale);
-	c.requestedPx = HudScalePx(g_cacheHudFont, c.scale);
+	c.scale = HudClampScale(g_cacheOffload.scale);
+	c.requestedPx = HudScalePx(g_cacheOffload.font, c.scale);
 	c.title = UiText(UiId::CacheOffloadTitle, L"缓存搬运");
 	const auto s = skeeto_cache::ReadSnapshot();
 	c.tag = CacheOffloadHudState(s, demo);
@@ -152,24 +128,22 @@ static void CacheOffloadHudRefresh(CacheOffloadHudLayout& c, int sw, int sh, boo
 	c.bandEnds[0] = current > 0 ? int(inner * model / current + .5) : 0;
 	c.bandEnds[1] = current > 0 ? int(inner * (model + animation) / current + .5) : 0;
 	c.bandEnds[2] = current > 0 ? inner : 0;
-	g_cacheHudDirty = false;
 }
 void CacheOffloadHudPaint() {
 	if (!CacheOffloadHudWanted() || !g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()) return;
 	if (!g_engine || !EngInGame() || EngDrawingLoading() || !MenuEnsureSurf()) return;
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh) || sw <= 0 || sh <= 0) return;
-	const bool demo = HudMenuPage(kMenuPageCacheOffload) || HudLayoutPeer(g_optCacheOffloadHud, kMenuPageCacheOffload);
+	const bool demo = HudMenuPage(kMenuPageCacheOffload) || HudLayoutPeer(g_cacheOffload.hud, kMenuPageCacheOffload);
 	const DWORD now = GetTickCount();
 	static CacheOffloadHudLayout c;
 	if (g_cacheHudDirty || !c.at || c.sw != sw || c.sh != sh || c.demo != demo
 		|| c.english != g_uiEnglish.load(std::memory_order_relaxed)
-		|| c.scale != HudClampScale(g_cacheHudScale) || c.requestedPx != HudScalePx(g_cacheHudFont, c.scale)
+		|| c.scale != HudClampScale(g_cacheOffload.scale) || c.requestedPx != HudScalePx(g_cacheOffload.font, c.scale)
 		|| now - c.at >= 1000u) CacheOffloadHudRefresh(c, sw, sh, demo, now);
 	if (!c.valid) return;
 	int x = 0, y = 0;
-	HudFinalizePos(&g_cacheHudAbs, &g_cacheHudOffX, &g_cacheHudOffY, g_cacheHudAlign,
-		sw, sh, c.width, c.height, &x, &y);
+	CacheOffloadHudPlace(sw, sh, c.width, c.height, &x, &y);
 	skfinish::Plate(x, y, c.width, c.height, c.accent, demo ? 158 : 123);
 	const int tx = x + c.pad, end = x + c.width - c.pad;
 	SurfTextAt(c.font, tx, y + c.pad, RGB(255, 249, 233), c.title);

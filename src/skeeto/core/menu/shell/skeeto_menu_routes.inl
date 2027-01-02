@@ -398,7 +398,7 @@ SKEETO_MENU_ROUTE(kMenuPageLocalCharacterPick, (), LocalListenHubMenuKey, MenuIg
 	LocalCharacterPickMenuPaint)
 SKEETO_MENU_ROUTE(kMenuPageSafeMusicList, (), SafeMusicMenuKey, MenuIgnoreInput, MenuPageCountForItems(SafeMusicCatalogEntryCount()), nullptr, false, false,
 	SafeMusicMenuPaint)
-SKEETO_MENU_ROUTE(kMenuPageCacheOffload, (kCacheOffloadMenuItems), CrashGuardHubMenuKey, CacheHudMenuAdjust, MenuRowPages(kCacheOffloadMenuItems), g_optCacheOffload ? &MenuMovePx<MenuNudgeCacheHud> : nullptr, g_optCacheOffload, g_optCacheOffload,
+SKEETO_MENU_ROUTE(kMenuPageCacheOffload, (kCacheOffloadMenuItems), CrashGuardHubMenuKey, CacheHudMenuAdjust, MenuRowPages(kCacheOffloadMenuItems), g_cacheOffload.enabled ? &MenuMovePx<CacheOffloadHudNudge> : nullptr, g_cacheOffload.enabled, g_cacheOffload.enabled,
 	CrashGuardHubMenuPaint)
 SKEETO_MENU_ROUTE(kMenuPageTpsAim, (kTpsAimMenuItems), TpsAimMenuKey, MenuIgnoreInput, TpsAimMenuPageCount(), nullptr, false, false,
 	TpsAimMenuPaint)
