@@ -1,12 +1,13 @@
 #pragma once
 
-enum class ClockHudMenuAction : unsigned char { Toggle, AdjustScale, ResetPosition, ToggleTexture };
-struct ClockHudMenuItem { ClockHudMenuAction action; };
+#include "hud/satellite/skeeto_clock_hud.h"
+
+struct ClockHudMenuItem { ClockHudEdit action; };
 inline constexpr ClockHudMenuItem kClockHudMenuItems[] = {
-	{ClockHudMenuAction::Toggle},
-	{ClockHudMenuAction::ToggleTexture},
-	{ClockHudMenuAction::AdjustScale},
-	{ClockHudMenuAction::ResetPosition},
+	{ClockHudEdit::Toggle},
+	{ClockHudEdit::ToggleTexture},
+	{ClockHudEdit::AdjustScale},
+	{ClockHudEdit::ResetPosition},
 };
 
 struct MenuPagePaint;

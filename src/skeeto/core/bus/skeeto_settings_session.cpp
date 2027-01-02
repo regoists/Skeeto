@@ -13,7 +13,6 @@
 #include "clientux/system/skeeto_tongue_cut.h"
 #include "hud/satellite/skeeto_cache_offload_hud.h"
 #include "hud/satellite/skeeto_clock_hud.h"
-#include "hud/satellite/skeeto_clock_hud_externs.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "hud/satellite/skeeto_item_hud.h"
 #include "hud/satellite/skeeto_killstreak_hud.h"
@@ -92,7 +91,6 @@ static void BeginSettingsLoad() {
 	TeamWorldHudSettingsLoadBegin();
 	SatelliteHudSettingsLoadBegin();
 	ClientVisualSettingsLoadBegin();
-	ClockSettingsLoadBegin();
 	OverlayHudSettingsLoadBegin();
 	AmmoMapHudSettingsLoadBegin();
 	CapHudSettingsLoadBegin();
@@ -122,7 +120,6 @@ static bool FinishSettingsLoad() {
 	TeamWorldHudSettingsLoadEnd();
 	SatelliteHudSettingsLoadEnd();
 	ElimHudSettingsLoadEnd();
-	ClampClockHud();
 	NetGraphSettingsLoadEnd();
 	ClampSiWarningHud();
 	ClampTongueCutHud();
@@ -146,7 +143,6 @@ static bool FinishSettingsLoad() {
 	ClampDirectorPhaseHud();
 	ClampLocalViewRollAngle();
 	ClampLocalViewRollSpeed();
-	g_clockScale = HudClampScale(g_clockScale);
 	ClampItemHud();
 	g_mapHudScale = HudClampScale(g_mapHudScale);
 	g_dirHudScale = HudClampScale(g_dirHudScale);

@@ -2,7 +2,7 @@
 #include <algorithm>
 #include "hud/satellite/skeeto_clock_hud.h"
 #include "hud/satellite/skeeto_instrument_skin.h"
-#include "hud/satellite/skeeto_clock_hud_externs.h"
+#include "shared/skeeto_bounded_step.h"
 #include "settings/skeeto_settings_registry.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "bus/helpers/skeeto_engine_client.h"
@@ -20,77 +20,79 @@
 static SurfOwnedHudFont clockLayoutTimeFontSlot;
 static SurfOwnedHudFont clockLayoutDateFontSlot;
 
-bool g_optClock = false;
-int g_clockAlign = 1;    // legacy; ignored once g_clockAbs
-bool g_clockAbs = false;
-int g_clockOffX = 16;
-int g_clockOffY = 16;
-int g_clockFont = 26;    // time px; date is derived
-int g_clockScale = 100;
-bool g_clockTexture = false;
-int g_clockLayoutFont = 26;
-static bool g_clockHudSawLayoutFont = false;
+static ClockHudSettings clockHud{};
+const ClockHudSettings& g_clockHud = clockHud;
+static bool sawLayoutFont = false;
 
-void ClockSettingsLoadBegin() {
-	g_clockHudSawLayoutFont = false;
+static void ClockSettingsLoadBegin() {
+	sawLayoutFont = false;
+}
+
+static void ClampClockHud() {
+	clockHud.align = std::clamp(clockHud.align, 0, 3);
+	ClampHudAbsCoord(clockHud.absolute, &clockHud.x, &clockHud.y, 0, 600);
+	HudClampFont(&clockHud.font);
 }
 
 void ClockSettingsLoadEnd() {
-	if (!g_clockHudSawLayoutFont) g_clockLayoutFont = g_clockFont;
-	HudClampFont(&g_clockLayoutFont);
+	ClampClockHud();
+	clockHud.scale = HudClampScale(clockHud.scale);
+	if (!sawLayoutFont) clockHud.layoutFont = clockHud.font;
+	HudClampFont(&clockHud.layoutFont);
 }
 
-static unsigned long g_clockTimeFont = 0;
-static int g_clockTimeFontTall = 0;
-static unsigned long g_clockDateFont = 0;
-static int g_clockDateFontTall = 0;
-
-void ClampClockHud() {
-	if (g_clockAlign < 0) g_clockAlign = 0;
-	if (g_clockAlign > 3) g_clockAlign = 3;
-	ClampHudAbsCoord(g_clockAbs, &g_clockOffX, &g_clockOffY, 0, 600);
-	if (g_clockFont < kHudFontMin) g_clockFont = kHudFontMin;
-	if (g_clockFont > kHudFontMax) g_clockFont = kHudFontMax;
-}
+// Keep the last complete time/date pair until both requested fonts are ready.
+struct ClockFonts {
+	unsigned long time, date;
+	int timeTall, dateTall;
+};
+static ClockFonts clockFonts{};
 
 void ClockInvalidateFont() {
-	g_clockTimeFont = 0;
-	g_clockTimeFontTall = 0;
-	g_clockDateFont = 0;
-	g_clockDateFontTall = 0;
+	clockFonts = {};
 }
 
-void ClockResetPos() {
-	g_clockAlign = 1;
-	g_clockOffX = 16;
-	g_clockOffY = 16;
-	g_clockAbs = false;
-}
-
-int ClockDateLayoutTall(int layoutTimeFont) {
-	int d = layoutTimeFont * 3 / 4;
-	if (d < 18) d = 18;
-	if (layoutTimeFont > 20 && d > layoutTimeFont - 2) d = layoutTimeFont - 2;
-	return d;
+void ClockHudApplyEdit(ClockHudEdit edit, int direction) {
+	switch (edit) {
+	case ClockHudEdit::Toggle:
+		clockHud.enabled = !clockHud.enabled;
+		break;
+	case ClockHudEdit::AdjustScale:
+		clockHud.scale = HudClampScale(ClampAdd(clockHud.scale, direction * kHudScaleStep, kHudScaleMin, kHudScaleMax));
+		return;
+	case ClockHudEdit::AdjustFont:
+		clockHud.font += direction * kHudFontStep;
+		ClampClockHud();
+		ClockInvalidateFont();
+		return;
+	case ClockHudEdit::ToggleTexture:
+		clockHud.texture = !clockHud.texture;
+		return;
+	case ClockHudEdit::ResetPosition: {
+		constexpr ClockHudSettings defaults;
+		clockHud.absolute = defaults.absolute;
+		clockHud.align = defaults.align;
+		clockHud.x = defaults.x;
+		clockHud.y = defaults.y;
+		break;
+	}
+	}
+	ClampClockHud();
 }
 
 void ClockNudgeScreen(int dx, int dy) {
-	HudNudgeAbs(&g_clockAbs, &g_clockOffX, &g_clockOffY, g_clockAlign, dx, dy);
+	HudNudgeAbs(&clockHud.absolute, &clockHud.x, &clockHud.y, clockHud.align, dx, dy);
 }
 
-int ClockDateTall() {
-	int d = g_clockFont * 3 / 4;
-	if (d < 18) d = 18;
-	if (g_clockFont > 20 && d > g_clockFont - 2) d = g_clockFont - 2;
-	return d;
+static int ClockDateTall(int timeFont) {
+	return (std::max)(18, timeFont * 3 / 4);
 }
 
-void SurfEnsureClockFonts() {
-	ClampClockHud();
-	const int timeTall = HudFontPx(g_clockFont);
-	const int dateTall = HudFontPx(ClockDateTall());
-	if (g_clockTimeFont && g_clockTimeFontTall == timeTall
-		&& g_clockDateFont && g_clockDateFontTall == dateTall)
+static void SurfEnsureClockFonts() {
+	const int timeTall = HudFontPx(clockHud.font);
+	const int dateTall = HudFontPx(ClockDateTall(clockHud.font));
+	if (clockFonts.time && clockFonts.timeTall == timeTall
+		&& clockFonts.date && clockFonts.dateTall == dateTall)
 		return;
 	const int timeFlags = kFontFlagAntiAlias | kFontFlagDropShadow | kFontFlagOutline;
 	const int dateFlags = kFontFlagAntiAlias | kFontFlagDropShadow;
@@ -99,25 +101,23 @@ void SurfEnsureClockFonts() {
 	static SurfOwnedHudFont dateFont;
 	unsigned long df = SurfAcquireOwnedHudFont(dateFont, dateTall, 600, dateFlags);
 	if (!tf || !df) return;
-	g_clockTimeFont = tf;
-	g_clockTimeFontTall = timeTall;
-	g_clockDateFont = df;
-	g_clockDateFontTall = dateTall;
+	clockFonts = {tf, df, timeTall, dateTall};
 }
 
 void ClockPaintHud() {
-	if (!HudWantsDraw(g_optClock, kMenuPageWorldClock)) return;
+	if (!HudWantsDraw(clockHud.enabled, kMenuPageWorldClock)) return;
 	if (!g_run.load(std::memory_order_relaxed)) return;
 	if (!SkeetoFeaturesOn()) return;
 	if (!g_engine || !EngInGame()) return;
 	if (!MenuEnsureSurf()) return;
+	ClampHudAbsCoord(clockHud.absolute, &clockHud.x, &clockHud.y, 0, 600);
 	SurfEnsureClockFonts();
-	if (!g_clockTimeFont || !g_clockDateFont) return;
+	if (!clockFonts.time || !clockFonts.date) return;
 
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh)) return;
 
-	const int sc = g_clockScale;
+	const int sc = clockHud.scale;
 	SYSTEMTIME st{};
 	GetLocalTime(&st);
 	static constexpr UiTextList<7> kWeek = {{
@@ -136,20 +136,20 @@ void ClockPaintHud() {
 	wchar_t dateBuf[40]{};
 	swprintf_s(dateBuf, 40, UiText(UiId::Text_f0e98150, L"%u月%u日  周%s"), st.wMonth, st.wDay, week);
 
-	const int timeW = SurfTextWFont(g_clockTimeFont, timeBuf);
-	const int dateW = SurfTextWFont(g_clockDateFont, dateBuf);
+	const int timeW = SurfTextWFont(clockFonts.time, timeBuf);
+	const int dateW = SurfTextWFont(clockFonts.date, dateBuf);
 
-	if (g_clockTexture) {
+	if (clockHud.texture) {
 		using namespace instrument;
-		const int reserved = SurfTextWFont(g_clockTimeFont, L"88:88:88");
+		const int reserved = SurfTextWFont(clockFonts.time, L"88:88:88");
 		Size size = Fit({HudScalePx(214, sc), HudScalePx(76, sc)}, ClockDigits,
-			timeW > reserved ? timeW : reserved, g_clockTimeFontTall);
-		size = Fit(size, ClockDate, dateW, g_clockDateFontTall);
+			timeW > reserved ? timeW : reserved, clockFonts.timeTall);
+		size = Fit(size, ClockDate, dateW, clockFonts.dateTall);
 		int x = 0, y = 0;
-		if (DrawPlate(Clock, &g_clockAbs, &g_clockOffX, &g_clockOffY, g_clockAlign, sw, sh, size, &x, &y)) {
-			DrawCenter(x, y, size, ClockDigits, g_clockTimeFont, timeW, g_clockTimeFontTall,
+		if (DrawPlate(Clock, &clockHud.absolute, &clockHud.x, &clockHud.y, clockHud.align, sw, sh, size, &x, &y)) {
+			DrawCenter(x, y, size, ClockDigits, clockFonts.time, timeW, clockFonts.timeTall,
 				RGB(236, 252, 255), timeBuf);
-			DrawCenter(x, y, size, ClockDate, g_clockDateFont, dateW, g_clockDateFontTall,
+			DrawCenter(x, y, size, ClockDate, clockFonts.date, dateW, clockFonts.dateTall,
 				RGB(164, 216, 228), dateBuf);
 			const int bx = x + Px(size.w, 13), by = y + Px(size.h, 87);
 			const int width = Px(size.w, 76);
@@ -162,30 +162,30 @@ void ClockPaintHud() {
 		}
 	}
 
-	const int layoutTimePx = HudScalePx(g_clockLayoutFont, sc);
-	const int layoutDatePx = HudScalePx(ClockDateLayoutTall(g_clockLayoutFont), sc);
+	const int layoutTimePx = HudScalePx(clockHud.layoutFont, sc);
+	const int layoutDatePx = HudScalePx(ClockDateTall(clockHud.layoutFont), sc);
 	unsigned long layoutTimeFont = HudAcquireLayoutFont(layoutTimePx, clockLayoutTimeFontSlot, 800);
 	unsigned long layoutDateFont = HudAcquireLayoutFont(layoutDatePx, clockLayoutDateFontSlot, 600);
 	if (!layoutTimeFont || !layoutDateFont) return;
 
 	const int gap = HudScalePx(5, sc);
-	const int digitH = g_clockTimeFontTall;
-	const int timeH = (std::max)({digitH, g_clockDateFontTall, clockLayoutTimeFontSlot.linePx});
-	const int dateH = (std::max)(g_clockDateFontTall, clockLayoutDateFontSlot.linePx);
+	const int digitH = clockFonts.timeTall;
+	const int timeH = (std::max)({digitH, clockFonts.dateTall, clockLayoutTimeFontSlot.linePx});
+	const int dateH = (std::max)(clockFonts.dateTall, clockLayoutDateFontSlot.linePx);
 	const int secH = (std::max)(kSurfOwnedFontMinPx, digitH*2/3);
 	timeBuf[5] = 0;
 	const wchar_t* seconds = timeBuf + 6;
 	const int hmW = skfinish::DigitsWidth(digitH, timeBuf);
 	const int secW = skfinish::DigitsWidth(secH, seconds);
 	// The two sizes can exhaust their atlas pools independently.
-	const int fallbackW = SurfTextWFont(g_clockDateFont, seconds);
+	const int fallbackW = SurfTextWFont(clockFonts.date, seconds);
 	const int faceW = hmW + gap + (std::max)(secW, fallbackW);
 	const int inner = (std::max)({faceW, timeW, dateW, SurfTextWFont(layoutTimeFont, L"88:88:88"),
 		SurfTextWFont(layoutDateFont, dateBuf)});
 	const int icon = (std::max)(20, (timeH+dateH)*4/5);
 	const int panelW = inner + icon + 5*gap, panelH = 2*gap + timeH + dateH;
 	int x = 0, y = 0;
-	HudFinalizePos(&g_clockAbs, &g_clockOffX, &g_clockOffY, g_clockAlign, sw, sh, panelW, panelH, &x, &y);
+	HudFinalizePos(&clockHud.absolute, &clockHud.x, &clockHud.y, clockHud.align, sw, sh, panelW, panelH, &x, &y);
 
 	// A local-time dial. The warm and cool silhouettes also distinguish it
 	// from the elapsed-time stopwatch when both are in the same corner.
@@ -205,31 +205,31 @@ void ClockPaintHud() {
 				SurfFill(right-secW,rule,right-secW+length,rule+(std::max)(1,gap/3));
 			}
 		} else {
-			SurfTextAt(g_clockDateFont, right-fallbackW, top+(timeH-g_clockDateFontTall)/2, ink, seconds);
+			SurfTextAt(clockFonts.date, right-fallbackW, top+(timeH-clockFonts.dateTall)/2, ink, seconds);
 		}
 	} else {
 		timeBuf[5] = L':';
-		SurfTextAt(g_clockTimeFont, right-timeW, dy, white, timeBuf);
+		SurfTextAt(clockFonts.time, right-timeW, dy, white, timeBuf);
 	}
-	SurfTextAt(g_clockDateFont, right-dateW, top+timeH+(dateH-g_clockDateFontTall)/2,
+	SurfTextAt(clockFonts.date, right-dateW, top+timeH+(dateH-clockFonts.dateTall)/2,
 		RGB(217, 230, 241), dateBuf);
 }
 
 static const SkeetoSettingsField kClockHudFields[] = {
-	SkeetoField("clock", g_optClock),
-	SkeetoField("clock_align", g_clockAlign),
-	SkeetoField("clock_abs", g_clockAbs),
-	SkeetoField("clock_offset_x", g_clockOffX),
-	SkeetoField("clock_offset_y", g_clockOffY),
-	SkeetoField("clock_font", g_clockFont),
-	SkeetoField("clock_scale", g_clockScale),
-	SkeetoField("clock_layout_font", g_clockLayoutFont).OnSet([] { g_clockHudSawLayoutFont = true; }),
-	SkeetoField("clock_texture", g_clockTexture),
+	SkeetoField("clock", clockHud.enabled),
+	SkeetoField("clock_align", clockHud.align),
+	SkeetoField("clock_abs", clockHud.absolute),
+	SkeetoField("clock_offset_x", clockHud.x),
+	SkeetoField("clock_offset_y", clockHud.y),
+	SkeetoField("clock_font", clockHud.font),
+	SkeetoField("clock_scale", clockHud.scale),
+	SkeetoField("clock_layout_font", clockHud.layoutFont).OnSet([] { sawLayoutFont = true; }),
+	SkeetoField("clock_texture", clockHud.texture),
 };
 
 struct ClockHudSettingsReg {
 	ClockHudSettingsReg() {
-		SkeetoSettingsRegisterFields("clock_hud", kClockHudFields);
+		SkeetoSettingsRegisterFields("clock_hud", kClockHudFields, nullptr, &ClockSettingsLoadBegin);
 	}
 };
 static ClockHudSettingsReg g_clockHudSettingsReg;
