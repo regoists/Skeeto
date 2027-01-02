@@ -5,6 +5,7 @@
 #include "bus/skeeto_proxy_bridge.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
+#include "bus/engine/skeeto_netvars.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "view/skeeto_skviewmodel.h"
 #include "shared/ui_ids/camera.generated.h"
@@ -19,8 +20,6 @@
 #include <cstring>
 #include <intrin.h>
 
-extern int g_offViewModel;
-extern int g_offModelScale;
 extern std::atomic<int> g_dbgLocalEnt;
 extern void* g_engine;
 

@@ -23,5 +23,4 @@ extern float g_gunFeelTailVol;
 extern int g_gunFeelTailPitch;
 extern DWORD g_gunFeelWaitSince;
 extern DWORD g_gunFeelWaitUntil;
-extern int g_offInReload;
 extern int g_localUserId;

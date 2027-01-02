@@ -2,6 +2,7 @@
 #include "hud/world/skeeto_rescue_notice.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
+#include "bus/engine/skeeto_netvars.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "hud/team/skeeto_mate_alert.h"
 #include "shared/skeeto_animation_clock.h"

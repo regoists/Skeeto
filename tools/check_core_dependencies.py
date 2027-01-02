@@ -83,6 +83,25 @@ def ownership_violations(edges):
     return sorted(violations)
 
 
+def netvar_violations(core, edges):
+    """Raw offsets belong to the engine adapter and files which actually use them."""
+    owner = "bus/engine/skeeto_netvars.h"
+    violations = []
+    for name, includes in sorted(edges.items()):
+        if name == owner:
+            continue
+        source = (core / name).read_bytes()
+        if owner not in includes and b"g_off" not in source:
+            continue
+        code = COMMENT_OR_LITERAL.sub(b" ", source)
+        if re.search(rb"\bextern\s+int\s+g_off\w+", code):
+            violations.append(f"{name} redeclares engine offsets")
+        if owner in includes and not re.search(
+                rb"\b(?:g_off\w+|ClientReadTempHealth|SkeetoResolveNetvars)\b", code):
+            violations.append(f"{name} imports netvars without using them")
+    return violations
+
+
 def cycle_examples(edges):
     """One witness per DFS back-edge, not an exhaustive cycle enumeration."""
     visited = set()
@@ -115,6 +134,9 @@ def main():
     args = parser.parse_args()
     edges, bridges, noncanonical, unconditional, missing = collect(CORE)
     violations = ownership_violations(edges)
+    offsets = netvar_violations(CORE, edges)
+    for error in offsets:
+        print(error)
     hard_cycles = cycle_examples(unconditional)
     for src, spelling in missing:
         print(f"Missing Core include: {src} -> {spelling}")
@@ -138,7 +160,7 @@ def main():
     print(f"{len(edges)} files; {sum(map(len, edges.values()))} local include edges; "
           f"{len(bridges)} cross-domain bus extern edges; "
           f"{len(noncanonical)} non-canonical includes")
-    return int(args.check and bool(missing or bridges or noncanonical or violations or hard_cycles))
+    return int(args.check and bool(missing or bridges or noncanonical or violations or offsets or hard_cycles))
 
 
 if __name__ == "__main__":

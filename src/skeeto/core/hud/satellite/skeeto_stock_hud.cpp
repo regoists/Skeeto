@@ -6,14 +6,13 @@
 
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
+#include "bus/engine/skeeto_netvars.h"
 #include "settings/skeeto_hud_gate_settings.h"
 #include "settings/skeeto_settings_registry.h"
 #include "tab/skeeto_tab_avatar.h"
 
 #include <cstdio>
 #include <cstring>
-
-extern int g_offHideHUD;
 
 static StockHudOptions g_stockHud{};
 // Paint-only override. Never serialize a temporary HUD replacement.

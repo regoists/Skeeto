@@ -3,6 +3,7 @@
 #include "hud/world/skeeto_downed_mark.h"
 #include "hud/world/skeeto_survivor_mark_art.h"
 #include "bus/skeeto_host.h"
+#include "bus/engine/skeeto_netvars.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "bus/helpers/skeeto_surf_helpers.h"

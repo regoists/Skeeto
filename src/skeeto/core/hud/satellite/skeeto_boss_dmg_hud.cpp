@@ -5,6 +5,7 @@
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "bus/skeeto_host.h"
+#include "bus/engine/skeeto_netvars.h"
 #include "menu/shell/skeeto_menu_page_ids.h"
 #include "clientux/combat/skeeto_hit_feedback.h"
 #include "clientux/listen/skeeto_listen_local.h"

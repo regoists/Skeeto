@@ -2,9 +2,6 @@
 #include <Windows.h>
 #include <atomic>
 #include "hud/satellite/skeeto_adren_shove_hud.h"
-extern int g_offAdrenalineActive;
-extern int g_offShovePenalty;
-extern int g_offNextShoveTime;
 extern void* g_engine;
 extern void* g_entlist;
 extern std::atomic_bool g_run;

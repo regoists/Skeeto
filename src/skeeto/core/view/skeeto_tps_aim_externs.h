@@ -16,24 +16,6 @@ extern bool g_idleViewArmed;
 extern bool g_idleViewCapturePending;
 extern std::atomic_bool g_xhairHideScene;
 
-extern int g_offTeam;
-extern int g_offLifeState;
-extern int g_offOrigin;
-extern int g_offViewOffset;
-extern int g_offObserverMode;
-extern int g_offTongueOwner;
-extern int g_offPounceAttacker;
-extern int g_offJockeyAttacker;
-extern int g_offCarryAttacker;
-extern int g_offPummelAttacker;
-extern int g_offHanging;
-extern int g_offIsIncapacitated;
-extern int g_offTpsMountedGun;
-extern int g_offTpsMountedWeapon;
-extern int g_offTpsMoveType;
-extern int g_offTpsWaterLevel;
-
-
 bool SkeetoFeaturesOn();
 bool EngGameUiVisible();
 bool EngInGame();

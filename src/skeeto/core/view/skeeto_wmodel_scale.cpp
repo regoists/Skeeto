@@ -1,6 +1,7 @@
 #include "view/skeeto_wmodel_scale.h"
 #include "menu/pages/skeeto_client_convenience_menu.h"
 #include "bus/skeeto_host.h"
+#include "bus/engine/skeeto_netvars.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "clientux/system/skeeto_script_extras.h"
@@ -17,10 +18,6 @@
 #include <cstring>
 #include <intrin.h>
 
-extern int g_offTeam;
-extern int g_offOrigin;
-extern int g_offOriginCommon;
-extern int g_offModelScale;
 extern std::atomic_bool g_run;
 extern std::atomic_bool g_paintInGame;
 extern bool EntReadable(void* e);

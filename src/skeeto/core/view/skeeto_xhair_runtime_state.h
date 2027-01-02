@@ -22,12 +22,6 @@ extern bool g_reloadOverlaySuppressXhair;
 extern bool g_reachAnimSuppress;
 extern DWORD g_reachAnimHoldUntil;
 extern int g_reachLogLeft;
-extern int g_offViewModel;
-extern int g_offTeam;
-extern int g_offLifeState;
-extern int g_offObserverMode;
-extern int g_offAnimSequence;
-extern int g_offAnimCycle;
 extern void* g_engine;
 
 void Log(const char* fmt, ...);

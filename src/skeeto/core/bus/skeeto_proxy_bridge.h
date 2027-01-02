@@ -18,8 +18,6 @@ extern bool g_optPauseSampling;
 extern std::atomic_bool g_mapEnterGameThreadResetPending;
 extern std::atomic<int> g_dbgLifeState;
 extern int g_handleLookupState;
-extern int g_offThrowCollisionGroup;
-extern int g_offAbsVelocity;
 extern std::atomic<DWORD> g_paintLastDtMs;
 
 void SaveSettings();
@@ -35,8 +33,6 @@ extern int g_uiFont;
 extern unsigned long g_hudFont;
 extern int g_hudFontTall;
 extern int g_sktFontEpoch;
-extern int g_offAnimCycle;
-extern int g_offAnimSequence;
 
 int ClampAdd(int v, int d, int lo, int hi);
 

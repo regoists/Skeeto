@@ -4,7 +4,6 @@
 
 extern void* g_engine;
 extern void* g_entlist;
-extern int g_offAbsVelocity;
 extern std::atomic_bool g_run;
 extern unsigned long g_hudFont;
 extern int g_hudFontTall;

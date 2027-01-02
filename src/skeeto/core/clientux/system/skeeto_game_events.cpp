@@ -20,6 +20,7 @@
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "settings/skeeto_hud_gate_settings.h"
 #include "bus/skeeto_host.h"
+#include "bus/engine/skeeto_netvars.h"
 #include "shared/skeeto_runtime.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "clientux/music/skeeto_last_music.h"

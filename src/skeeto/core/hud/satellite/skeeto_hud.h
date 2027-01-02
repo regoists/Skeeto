@@ -117,8 +117,6 @@ void FriendlyFireHudPaint();
 // skeeto_hud.cpp; g_opt* and netvar offsets live in the proxy. Sampling stays on Paint.
 extern bool g_optSiAggroHud, g_optWitchRageHud, g_optWitchHpHud, g_optBossDmgBoardHud, g_optIgniteHud;
 extern bool g_witchRageHudWander;
-extern int g_offWitchRage, g_offWitchWanderRage;
-extern int g_offCheckpointDamageToTank, g_offCheckpointDamageToWitch;
 extern bool g_siAggroHudAbs;
 extern int g_siAggroHudAlign, g_siAggroHudOffX, g_siAggroHudOffY, g_siAggroHudFont, g_siAggroHudScale;
 extern bool g_witchRageHudAbs;

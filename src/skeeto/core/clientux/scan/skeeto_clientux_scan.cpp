@@ -27,17 +27,6 @@
 static constexpr int kEngWorldToScreenMatrix = 37;
 
 extern void* g_engine;
-extern int g_offTeam;
-extern int g_offLifeState;
-extern int g_offZombieClass;
-extern int g_offHealth;
-extern int g_offIsGhost;
-extern int g_offIsIncapacitated;
-extern int g_offEffects;
-extern int g_offOwnerEntity;
-extern int g_offModelIndex;
-extern int g_offOrigin;
-extern int g_offViewOffset;
 extern bool g_hudPostMissionQuiet;
 extern std::atomic<unsigned> g_campaignMapEpoch;
 extern std::atomic_bool g_campaignRoundReset;

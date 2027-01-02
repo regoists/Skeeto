@@ -7,6 +7,7 @@
 #include "settings/skeeto_settings_registry.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
+#include "bus/engine/skeeto_netvars.h"
 #include "bus/helpers/skeeto_memread.h"
 #include <algorithm>
 #include <Windows.h>

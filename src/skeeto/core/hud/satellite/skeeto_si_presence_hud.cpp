@@ -4,6 +4,7 @@
 
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
+#include "bus/engine/skeeto_netvars.h"
 #include "clientux/listen/skeeto_listen_director.h"
 #include "clientux/listen/skeeto_listen_local_externs.h"
 #include "bus/helpers/skeeto_memread.h"

@@ -3,6 +3,7 @@
 #include "bus/skeeto_proxy_bridge.h"
 #include "shared/skeeto_trace_types.h"
 #include "bus/skeeto_host.h"
+#include "bus/engine/skeeto_netvars.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "shared/skeeto_runtime.h"
 #include "shared/skeeto_ui_text.h"

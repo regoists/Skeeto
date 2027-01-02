@@ -1,6 +1,7 @@
 #include "hud/world/skeeto_world_notice_players.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
+#include "bus/engine/skeeto_netvars.h"
 
 void* WorldNoticeSurvivorPawn(int ent) {
 	if (ent <= 0 || ent > 64 || ent == EngLocal()) return nullptr;

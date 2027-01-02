@@ -16,12 +16,6 @@
 #include <cstring>
 
 extern void* g_engine;
-extern int g_offTeam;
-extern int g_offLifeState;
-extern int g_offEffects;
-extern int g_offModelIndex;
-extern int g_offRenderMode;
-extern int g_offClrRender;
 extern bool g_hudPostMissionQuiet;
 extern bool g_optPauseSampling;
 extern std::atomic<unsigned> g_campaignMapEpoch;

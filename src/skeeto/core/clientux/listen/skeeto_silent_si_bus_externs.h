@@ -9,13 +9,6 @@ extern void* g_engine;
 extern void* g_entlist;
 extern void* g_engineSound;
 extern std::atomic_bool g_run;
-extern int g_offTeam;
-extern int g_offLifeState;
-extern int g_offZombieClass;
-extern int g_offIsGhost;
-extern int g_offOrigin;
-extern int g_offModelIndex;
-extern int g_offObserverMode;
 extern unsigned long g_hudFont;
 
 bool SkeetoFeaturesOn();

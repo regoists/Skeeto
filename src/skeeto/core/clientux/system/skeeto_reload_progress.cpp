@@ -1,9 +1,7 @@
 #include "clientux/system/skeeto_reload_progress.h"
 #include "bus/skeeto_host.h"
+#include "bus/engine/skeeto_netvars.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
-extern int g_offNextPrimaryAttack;
-extern int g_offInReload;
-extern int g_offActiveWeapon;
 #include <cstring>
 
 static void* LocalActiveWeaponEnt() {

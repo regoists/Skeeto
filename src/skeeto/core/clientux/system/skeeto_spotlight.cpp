@@ -1,4 +1,5 @@
 #include "bus/skeeto_host.h"
+#include "bus/engine/skeeto_netvars.h"
 #include "clientux/system/skeeto_spotlight.h"
 #include "shared/skeeto_trace_types.h"
 #include "bus/helpers/skeeto_engine_helpers.h"

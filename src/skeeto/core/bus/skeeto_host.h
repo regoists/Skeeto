@@ -1,5 +1,4 @@
 #pragma once
-#include "bus/engine/skeeto_netvars.h"
 #include "shared/skeeto_ui_text.h"
 #include "shared/skeeto_runtime.h"
 #include <Windows.h>

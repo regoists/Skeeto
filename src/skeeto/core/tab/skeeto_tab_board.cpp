@@ -26,8 +26,6 @@
 #include <cstring>
 #include <cwchar>
 
-extern int g_offReviveCount;
-
 // Skeeto TAB board: +skeeto_tab / -skeeto_tab (custom HUD page 5 [7], settings
 // page kMenuPageTabBoard). Default off.
 // Off (or HUD hidden / policy off / not in game): the commands forward to the

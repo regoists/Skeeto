@@ -6,6 +6,7 @@
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "shared/skeeto_render_effects.h"
 #include "bus/skeeto_host.h"
+#include "bus/engine/skeeto_netvars.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "settings/skeeto_client_visual_settings.h"
 #include "shared/skeeto_runtime.h"

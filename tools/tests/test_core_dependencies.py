@@ -100,6 +100,10 @@ def main():
     with TemporaryDirectory(prefix="skeeto-core-boundaries-") as temp:
         root = Path(temp)
         cases = {
+            "bus/engine/skeeto_netvars.h": "extern int g_offTeam;\n",
+            "bus/umbrella.h": '#include "bus/engine/skeeto_netvars.h"\n// g_offTeam\n',
+            "hud/use.cpp": '#include "bus/engine/skeeto_netvars.h"\nint Id() { return g_offTeam; }\n',
+            "hud/bridge.h": 'extern /* alias */ int g_offTeam;\n',
             "shared/quiet.h": "#pragma once\n",
             "menu/stale.cpp": '#include "shared/deleted.h"\n',
             "shared/bad.h": '#include "menu/page.h"\n',
@@ -139,7 +143,10 @@ def main():
             assert "Missing Core include" in blocked.getvalue()
             assert "Forbidden Core ownership edge" in blocked.getvalue()
             assert "Unconditional literal include cycle" in blocked.getvalue()
-            for name in ("menu/stale.cpp", "platform/bad.cpp", "shared/bad.h", "shared/skeeto_survivor_glow_palette.h",
+            assert "bus/umbrella.h imports netvars without using them" in blocked.getvalue()
+            assert "hud/bridge.h redeclares engine offsets" in blocked.getvalue()
+            for name in ("bus/umbrella.h", "hud/bridge.h",
+                         "menu/stale.cpp", "platform/bad.cpp", "shared/bad.h", "shared/skeeto_survivor_glow_palette.h",
                          "menu/loop_a.h", "menu/loop_b.h"):
                 (root / name).unlink()
             with redirect_stdout(StringIO()):
