@@ -73,6 +73,8 @@ static void ClientUxApplyMapStableCvars(){}
 static int g_engineGlobEmptyTries = 0;
 static unsigned g_gamePathHash = 0, g_engineGlobAtPath = 0;
 static bool StyleIdTokenOk(const char* id){if(!id||!id[0])return false;for(int n=0;id[n];++n){if(n>=40)return false;unsigned char c=(unsigned char)id[n];if(!isalnum(c)&&c!='_'&&c!='-')return false;}return true;}
+static unsigned graphResets = 0;
+static void NetGraphHudClearSample(){++graphResets;}
 static void CfXhairBoundaryReset(){}
 static void HitFeedbackClearOnMapBoundary(){}
 static void SiHealthResetCombatCache(){}
@@ -213,6 +215,9 @@ int main(int argc,char** argv){
  if(test==14){
   mountState=0;files={Json("wanted")};Finish();
   g_mapEnterGameThreadResetPending=true;Frame(500);
+  assert(graphResets == 1);
+  Frame();
+  assert(graphResets == 1);
   // A map boundary keeps the finished catalog and pre-cache; the native poll
   // may re-sample once as the boundary is consumed.
   assert(g_feedbackCatalogRecoveryDone && firsts==1 && precaches==1);return 0;

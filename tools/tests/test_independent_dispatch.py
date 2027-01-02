@@ -25,7 +25,10 @@ PRELUDE = AMMO_GATE + r'''
 #include <map>
 #include <string>
 #include <vector>
+#include "clientux/system/skeeto_throw_land.h"
 UpgradeAmmoHudSettings g_upgradeAmmoHud;
+static ThrowLandSettings preview;
+const ThrowLandSettings& g_throwLand = preview;
 static std::map<std::string, int> on;       // stub return values
 static std::vector<std::string> calls;
 static int Call(const char* name) { calls.push_back(name); return on[name]; }
@@ -38,6 +41,10 @@ struct SuiteInteraction {};
 static void InteractHudPaint(const void* owner, const SuiteInteraction&) {
     Call("InteractHudPaint");
     on["personalSuite"] = owner != nullptr;
+}
+void ClientUxPaintThrowLand(bool visible) {
+    Call("ClientUxPaintThrowLand");
+    on["previewVisible"] = visible;
 }
 static void WorldNoticePaint(bool themed) {
     Call("WorldNoticePaint");
@@ -69,6 +76,7 @@ static int Last(const char* name) { for (int i = (int)calls.size() - 1; i >= 0; 
 static void Reset() {
     on.clear(); RESET
     g_upgradeAmmoHud = {};
+    preview = {};
     on["MenuEnsureSurf"] = 1;
 }
 static void Under(const char* marker, const char* panel) {
@@ -88,6 +96,19 @@ int main() {
             assert(Count("UpgradeAmmoHudPaint") == int(enabled && mask));
         }
     }
+
+    // A hidden world can still need landing notifications. Pausing stops the probe.
+    for (bool enabled : {false, true})
+        for (bool paused : {false, true})
+            for (bool hidden : {false, true}) {
+                Reset(); on["HudAnyCustomPaintWanted"] = 1;
+                preview.enabled = enabled;
+                g_optPauseSampling = paused;
+                g_optHideAllWorldHud = hidden;
+                Dispatch();
+                assert(Count("ClientUxPaintThrowLand") == int(enabled && !paused));
+                if (enabled && !paused) assert(on["previewVisible"] == int(!hidden));
+            }
 
     // Draw once after the active director panels and before the screen fade.
     Reset(); on["HudAnyCustomPaintWanted"] = on["HudSuitesBegin"] = 1;
@@ -358,12 +379,13 @@ def stubbed(dispatch, production=()):
     """Stub every name the dispatch uses, except those compiled from production."""
     keywords = {"if", "for", "while", "switch", "sizeof", "return", "drawMarkers", "load", "Enter", "Wanted",
                 "TankSpawnNoticePaint", "TankTargetHudPaint", "WitchRageHudPaint", "WitchHpHudPaint",
-                "HudSuitesPaint", "HudSuitePartEnabled", "InteractHudPaint", "WorldNoticePaint"}
+                "HudSuitesPaint", "HudSuitePartEnabled", "InteractHudPaint", "WorldNoticePaint",
+                "ClientUxPaintThrowLand"}
     functions = sorted(set(re.findall(r"\b([A-Za-z_]\w*)\s*\(", dispatch)) - keywords - set(production))
     variables = sorted((set(re.findall(r"(?<![\w.])(g_\w+|k[A-Z]\w+|HudPart\w+)\b(?!\s*\()", dispatch))
                         | {"g_optPauseSampling", "g_hudPostMissionQuiet", "g_optClock"}))
     settings = [name for name in variables if name.endswith("Settings")]
-    plain = [name for name in variables if name not in settings and name not in production and name != "g_upgradeAmmoHud"]
+    plain = [name for name in variables if name not in settings and name not in production and name not in {"g_upgradeAmmoHud", "g_throwLand"}]
     stubs = [f"static Any {name};" for name in plain]
     stubs += [f"static Settings {name};" for name in settings]
     stubs.append("static int previewPage = 0;")
