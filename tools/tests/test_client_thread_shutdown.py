@@ -13,6 +13,7 @@ from skeeto_core_paths import CLIENT_RUNTIME, locate
 
 OVERLAY_WINDOW = r'''
 #include <Windows.h>
+#include "test_support/private_desktop.h"
 static HWND testForeground, testGame;
 static HWND WINAPI TestFindGameWindow(LPCSTR, LPCSTR) { return testGame; }
 static int layerUpdates;
@@ -82,6 +83,7 @@ std::atomic_bool g_run{true};
 void Log(const char*, ...) {}
 
 int main() {
+    fixture::AttachPrivateDesktop();
     XhairGdiplusInit();
     assert(XhairGdiplusReady());
     HudLayerSurface layer;
@@ -179,6 +181,7 @@ def main():
     fixture = r'''
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include "test_support/private_desktop.h"
 #include <atomic>
 #include <mutex>
 #include <cstdio>
@@ -241,6 +244,15 @@ static HHOOK FakeHook(int,HOOKPROC,HINSTANCE,DWORD){++installs;return reinterpre
 static BOOL FakeUnhook(HHOOK){++unhooks;return TRUE;}
 #define SetWindowsHookExW FakeHook
 #define UnhookWindowsHookEx FakeUnhook
+// UI and input threads create their own queues. The process desktop is not inherited.
+static BOOL FixturePeek(MSG* msg, HWND window, UINT low, UINT high, UINT flags) {
+    static thread_local const bool isolated = [] {
+        fixture::AttachPrivateDesktop();
+        return true;
+    }();
+    return PeekMessageW(msg, window, low, high, flags);
+}
+#define PeekMessageW FixturePeek
 '''
     helpers = locate("skeeto_ui_worker.cpp").read_text(encoding="utf-8-sig")
     for signature in ('bool ClientUiNextMessage(', 'void HoldSemiRequestStop('):
@@ -271,6 +283,7 @@ static BOOL FakeUnhook(HHOOK){++unhooks;return TRUE;}
         fixture += function(source,signature)+'\n'
     fixture += r'''
 int main(int argc,char** argv){
+ fixture::AttachPrivateDesktop();
  require(argc==2,"case argument");g_clientUiStopEvent=CreateEventW(nullptr,TRUE,FALSE,nullptr);
  const char* mode=argv[1];
  if(!std::strcmp(mode,"reload-only")){
@@ -383,7 +396,7 @@ int main(int argc,char** argv){
         folder = Path(tmp)
         cpp = write_cpp(folder / "fixture.cpp", fixture)
         compile_cpp([cpp], folder / "fixture.exe", flags=("/O2", "/MT", *CPP17, "/W3"),
-                    libs=["user32.lib"])
+                    includes=[ROOT / "tools"], libs=["user32.lib"])
         for case in sys.argv[1:] or ['owner','event','late','timeout','bake','sync','input-late','input-event','input-race','input-cycle','reload-only','physical-disable']:
             subprocess.run([str(folder/'fixture.exe'),case],check=True,timeout=8)
         if overlay.is_file() and not sys.argv[1:]:
@@ -391,7 +404,7 @@ int main(int argc,char** argv){
             extra_flags = ("/DSKEETO_TEST_XHAIR_WINDOW",) if xhair.is_file() else ()
             models = [xhair] if xhair.is_file() else []
             compile_cpp([cpp, render, *models], folder / "overlay.exe",
-                        flags=("/MT", *CPP17, *extra_flags), includes=[CORE],
+                        flags=("/MT", *CPP17, *extra_flags), includes=[CORE, ROOT / "tools"],
                         libs=["user32.lib", "gdi32.lib", "gdiplus.lib"])
             subprocess.run([str(folder / "overlay.exe")], check=True, timeout=8)
             print("PASS overlay window/bitmap lifecycle and presentation retry")
