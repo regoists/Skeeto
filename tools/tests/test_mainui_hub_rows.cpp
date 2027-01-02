@@ -102,6 +102,18 @@ int main(){
     assert(!g_mainUiHubPage && Contains(L"favorite") && !Contains(L"host-22"));
     assert(version!=original && !wcscmp(name,L"favorite"));
     const int layoutChecks=validations;
+    // A local language change does not imply a new service snapshot or layout.
+    const auto* chinese=MainUiQueryMessage(nullptr);
+    g_uiEnglish=true;
+    Paint();
+    card();
+    const auto* english=MainUiQueryMessage(nullptr);
+    assert(wcscmp(chinese,english) && Contains(english) && !Contains(chinese));
+    assert(wcsstr(details,english) && !wcsstr(details,chinese));
+    g_uiEnglish=false;
+    Paint();
+    card();
+    assert(Contains(chinese) && !Contains(english) && wcsstr(details,chinese));
     const unsigned replaced=version;
     g_optMainUiServerQuery=true;
     Paint();
@@ -128,6 +140,17 @@ int main(){
     ++g_mainUiHub.revision;
     Paint();
     assert(Contains(L"second.hud") && !Contains(L"first.hud"));
+
+    g_mainUiPanel=6;
+    g_mainUiHub.battleCount=1;
+    Paint();
+    assert(Contains(L"评分关闭"));
+    g_uiEnglish=true;
+    Paint();
+    assert(!Contains(L"评分关闭") && Contains(UiText(UiId::MainUiScoreDisabled,L"评分关闭")));
+    g_uiEnglish=false;
+    Paint();
+    assert(Contains(L"评分关闭"));
 
     MainUiRefreshCareer(false);
     s_formattedCareerPage=4;

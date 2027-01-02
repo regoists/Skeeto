@@ -185,16 +185,29 @@ static const wchar_t* MainUiQueryMessage(const MainUiServerStatus* status) {
 }
 
 void MainUiServerPresentation(const MainUiLayoutSlot& b,const wchar_t** name,const wchar_t** details,unsigned* version){
- struct Card{unsigned revision=0,layout=0,version=0;bool ready=false,query=false;wchar_t name[192]{},details[192]{};};static Card cards[kMainUiLayoutMax]{};
+ struct Card {
+  unsigned revision=0,layout=0,version=0;
+  bool ready=false,query=false,english=false;
+  wchar_t name[192]{},details[192]{};
+ };
+ static Card cards[kMainUiLayoutMax]{};
  uintptr_t offset=(uintptr_t)&b-(uintptr_t)g_mainUiAppliedLayout.slots;int index=offset<sizeof(g_mainUiAppliedLayout.slots)?(int)(offset/sizeof(b)):-1;
  if(index<0){*name=b.text;*details=L"";*version=0;return;}auto& c=cards[index];
- if(!c.ready||c.revision!=g_mainUiHub.revision||c.layout!=g_mainUiAppliedLayout.revision||c.query!=g_optMainUiServerQuery){
+ // The query worker can stay idle while the menu language changes.
+ const bool english=g_uiEnglish.load(std::memory_order_relaxed);
+ if(!c.ready || c.revision!=g_mainUiHub.revision || c.layout!=g_mainUiAppliedLayout.revision ||
+    c.query!=g_optMainUiServerQuery || c.english!=english){
   const auto* status = MainUiFindServerStatus(b.parameter);
   wchar_t address[96]{},map[96]{};char connect[96]{};MainUiServerConnectParameter(b.parameter,connect,sizeof(connect));MultiByteToWideChar(CP_UTF8,0,connect,-1,address,96);
   if(status&&status->name[0])MultiByteToWideChar(CP_UTF8,0,status->name,-1,c.name,192);else wcscpy_s(c.name,b.text[0]?b.text:address);
   if(g_optMainUiServerQuery&&status&&status->state==QueryReady){MultiByteToWideChar(CP_UTF8,0,status->map,-1,map,96);swprintf_s(c.details,L"%s | %d/%d | %s",address,status->players,status->maxPlayers,map);}
   else swprintf_s(c.details,L"%s | %s",address,MainUiQueryMessage(status));
-  ++c.version;c.ready=true;c.revision=g_mainUiHub.revision;c.layout=g_mainUiAppliedLayout.revision;c.query=g_optMainUiServerQuery;
+  ++c.version;
+  c.ready=true;
+  c.revision=g_mainUiHub.revision;
+  c.layout=g_mainUiAppliedLayout.revision;
+  c.query=g_optMainUiServerQuery;
+  c.english=english;
  }
  *name=c.name;*details=c.details;*version=c.version;
 }
@@ -230,15 +243,16 @@ void MainUiHubDraw(MainUiHitList* registration){
  struct Page {
   unsigned snapshot,layout;
   int panel,page,tab;
-  bool query;
+  bool query,english;
  };
  static Page painted{};
  if(!registration){
   const Page next{g_mainUiHub.revision,g_mainUiAppliedLayout.revision,g_mainUiPanel,
-                  g_mainUiHubPage,g_mainUiServerTab,g_optMainUiServerQuery};
+                  g_mainUiHubPage,g_mainUiServerTab,g_optMainUiServerQuery,
+                  g_uiEnglish.load(std::memory_order_relaxed)};
   if(next.snapshot!=painted.snapshot || next.layout!=painted.layout ||
      next.panel!=painted.panel || next.page!=painted.page ||
-     next.tab!=painted.tab || next.query!=painted.query){
+     next.tab!=painted.tab || next.query!=painted.query || next.english!=painted.english){
    memset(titles,0,sizeof(titles));memset(details,0,sizeof(details));
    for(int i=0;i<kMainUiHubPageSize&&first+i<count;++i){int at=first+i;
     if(g_mainUiPanel==5){const char* address=g_mainUiServerTab?g_mainUiAppliedLayout.slots[rows[at]].parameter:g_mainUiHub.recent[at].address;const char* name=g_mainUiServerTab?g_mainUiAppliedLayout.slots[rows[at]].title:g_mainUiHub.recent[at].name;
