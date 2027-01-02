@@ -2,12 +2,18 @@
 #include "bus/helpers/skeeto_engine_commands.h"
 #include "clientux/system/skeeto_bot_names.h"
 #include "clientux/system/skeeto_force_cvars.h"
+#include "clientux/system/skeeto_no_corpse.h"
+#include "hud/team/skeeto_team_world_hud.h"
+#include "menu/pages/skeeto_combat_visual_menu.h"
 #include "menu/pages/skeeto_visual_client_menu.h"
+#include "menu/pages/skeeto_world_names_menu.h"
+#include "settings/skeeto_client_visual_settings.h"
 #include "menu/shell/skeeto_menu_layout.h"
 #include "menu/shell/skeeto_menu_navigate.h"
 #include "menu/shell/skeeto_menu_page.h"
 #include "menu/shell/skeeto_menu_page_paint.h"
 #include "settings/skeeto_settings_registry.h"
+#include "settings/skeeto_settings_save_schedule.h"
 #include <cassert>
 #include <initializer_list>
 #include <string>
@@ -20,7 +26,8 @@ static DWORD clockMs = 1000;
 static int pawn[] = {0, 2, 0};
 int g_offLifeState = 0, g_offTeam = 4, g_offObserverMode = 8;
 std::atomic<bool> g_paintInGame{true}, g_paintLoading{false};
-bool SkeetoFeaturesOn() { return true; }
+static bool features = true;
+bool SkeetoFeaturesOn() { return features; }
 int EngLocal() { return 1; }
 float EngClientCurTime() { return 42.f; }
 void* EntGet(int) { return pawn; }
@@ -150,6 +157,85 @@ static void Spotlight() {
     assert(VisualClientMenuKey(0) && back == 1 && g_menuPage == kMenuPageCombatVisual);
 }
 
+std::atomic_bool g_run{true}, g_hudPostMissionQuiet{false};
+bool g_worldHudRealism, g_optHideAllWorldHud, g_optLaserSightOutline;
+void *g_surf = pawn, *g_engine = pawn, *g_entlist = pawn;
+int g_offOrigin = 12;
+bool EngInGame() { return g_paintInGame; }
+bool EngDrawingLoading() { return g_paintLoading; }
+bool EngGameUiVisible() { return false; }
+bool IdleSwapHudQuietActive() { return false; }
+bool TeamHudRosterFresh() { return true; }
+void ClientUxToggleNoCorpse(CorpseGroup) { assert(false); }
+#include "names.inc"
+
+static void WorldNames() {
+    SkeetoSettingsResetAll();
+    assert(registered && !TeamWorldNamesWanted() && !NativeWorldNamesWanted());
+    Check("team_world_names_size=14\nteam_world_names_color=16772050\nteam_world_names=0\n");
+    SkeetoSettingsLoadLine("team_world_names_size=15\n");
+    SkeetoSettingsLoadLine("team_world_names_color=463137\n");
+    Run(SkCmd_WorldNamesSize, {}, false, "skeeto_world_names_size 16");
+    Run(SkCmd_WorldNamesColor, {}, false, "skeeto_world_names_color 33 17 7");
+    SkeetoSettingsLoadLine("team_world_names_size=23\n");
+    SkeetoSettingsLoadLine("team_world_names_color=-1\n");
+    Check("team_world_names_size=14\nteam_world_names_color=16772050\n");
+    const int before = saves;
+    assert(!WorldNamesMenuAdjust(1) && !WorldNamesMenuKey(1));
+    assert(CombatVisualMenuKey(9) && NativeWorldNamesWanted() && !TeamWorldNamesWanted());
+    MenuNavigate(kMenuPageWorldNamesColor);
+    assert(WorldNamesMenuKey(1) && TeamWorldNamesWanted() && !TeamWorldNamesReady());
+    g_teamWorldNamesFont = 3;
+    g_teamWorldNamesFontPx = 14;
+    assert(TeamWorldNamesReady());
+    assert(WorldNamesMenuAdjust(0) && !TeamWorldNamesReady());
+    assert(saves == before + 3);
+    Run(SkCmd_WorldNamesSize, {}, false, "skeeto_world_names_size 16");
+    Run(SkCmd_WorldNamesSize, {"13"}, true, "skeeto_world_names_size 14");
+    assert(TeamWorldNamesReady());
+    const char* sizeUsage = "[Skeeto] Usage: skeeto_world_names_size 12..22 | default";
+    Run(SkCmd_WorldNamesSize, {"22", "extra"}, false, sizeUsage);
+    Run(SkCmd_WorldNamesSize, {"11"}, false, sizeUsage);
+    Run(SkCmd_WorldNamesSize, {"21"}, true, "skeeto_world_names_size 22");
+    assert(!TeamWorldNamesReady());
+    Run(SkCmd_WorldNamesSize, {"DeFault"}, true, "skeeto_world_names_size 14");
+    Run(SkCmd_WorldNamesColor, {"33", "17", "7"}, true, "skeeto_world_names_color 33 17 7");
+    Run(SkCmd_WorldNamesColor, {"1", "3", "256"}, false,
+        "[Skeeto] Usage: skeeto_world_names_color R G B (0..255) | default");
+    Run(SkCmd_WorldNamesColor, {"1", "3"}, false, "[Skeeto] Usage: skeeto_world_names_color R G B | default");
+    Check("team_world_names_color=463137\n");
+    Draw(WorldNamesMenuPaint);
+    assert(rows.find(L"自定义") != rows.npos);
+    int edits = saves;
+    assert(WorldNamesMenuKey(2) && MenuChoiceDigit() == 2 && saves == edits);
+    assert(WorldNamesMenuAdjust(-1));
+    Run(SkCmd_WorldNamesColor, {}, false, "skeeto_world_names_color 245 245 245");
+    assert(WorldNamesMenuAdjust(1) && WorldNamesMenuAdjust(1));
+    Run(SkCmd_WorldNamesColor, {}, false, "skeeto_world_names_color 255 64 72");
+    assert(saves == edits + 3);
+    Run(SkCmd_WorldNamesColor, {"DEFAULT"}, true, "skeeto_world_names_color 210 235 255");
+    assert(WorldNamesMenuAdjust(1) && WorldNamesMenuKey(3));
+    for (int i = 0; i < 4; ++i) assert(WorldNamesMenuAdjust(-1));
+    Run(SkCmd_WorldNamesSize, {}, false, "skeeto_world_names_size 12");
+    edits = saves;
+    assert(WorldNamesMenuKey(4) && saves == edits + 1 && TeamWorldNamesReady() && NativeWorldNamesWanted());
+    Check("team_world_names_size=14\nteam_world_names_color=16772050\nteam_world_names=1\n");
+    Check("native_world_names=1\n");
+    g_optHideAllWorldHud = true;
+    assert(!TeamWorldNamesWanted() && NativeWorldNamesWanted());
+    g_optHideAllWorldHud = false;
+    g_worldHudRealism = true;
+    assert(!TeamWorldNamesWanted() && !NativeWorldNamesWanted());
+    g_worldHudRealism = false;
+    features = false;
+    assert(!TeamWorldNamesWanted() && !NativeWorldNamesWanted());
+    features = true;
+    TeamWorldHudInvalidateFonts();
+    assert(TeamWorldNamesWanted() && !TeamWorldNamesReady());
+    assert(WorldNamesMenuKey(0) && g_menuPage == kMenuPageWorldHud);
+}
+
 int main() {
     Spotlight();
+    WorldNames();
 }

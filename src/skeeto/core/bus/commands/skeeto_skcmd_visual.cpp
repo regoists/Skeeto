@@ -94,26 +94,56 @@ void SkCmd_Plugins(int* cmd) {
     }
     ConEcho("skeeto_plugins: open | status | on | off | refresh (on/off apply next process)");
 }
+
+static bool SkCmdParseRgb(const int* cmd, int& r, int& g, int& b) {
+	return SkCmdParseBoundedAt(cmd, 1, 0, 255, &r)
+		&& SkCmdParseBoundedAt(cmd, 2, 0, 255, &g)
+		&& SkCmdParseBoundedAt(cmd, 3, 0, 255, &b);
+}
+
 void SkCmd_WorldNamesColor(int* cmd) {
- const int argc=CmdArgC(cmd);
- if(argc==2&&!_stricmp(CmdArg(cmd,1),"default")) g_teamWorldNamesColor=RGB(210,235,255);
- else if(argc==4) {
-  int r=0,g=0,b=0;
-  if(!SkCmdParseBoundedAt(cmd,1,0,255,&r)||!SkCmdParseBoundedAt(cmd,2,0,255,&g)||!SkCmdParseBoundedAt(cmd,3,0,255,&b)) {ConEcho("[Skeeto] Usage: skeeto_world_names_color R G B (0..255) | default");return;}
-  g_teamWorldNamesColor=RGB(r,g,b);
- } else if(argc!=1) {ConEcho("[Skeeto] Usage: skeeto_world_names_color R G B | default");return;}
- if(argc!=1) SaveSettings();
- char out[128]{};snprintf(out,sizeof(out),"skeeto_world_names_color %d %d %d",GetRValue(g_teamWorldNamesColor),GetGValue(g_teamWorldNamesColor),GetBValue(g_teamWorldNamesColor));ConEcho(out);
+	const int argc = CmdArgC(cmd);
+	if (argc != 1) {
+		TeamWorldNameStyle style = g_teamWorldNames.style;
+		if (argc == 2 && !_stricmp(CmdArg(cmd, 1), "default")) {
+			style.color = TeamWorldNameStyle::kDefaultColor;
+		} else if (argc == 4) {
+			int r = 0, g = 0, b = 0;
+			if (!SkCmdParseRgb(cmd, r, g, b)) {
+				ConEcho("[Skeeto] Usage: skeeto_world_names_color R G B (0..255) | default");
+				return;
+			}
+			style.color = RGB(r, g, b);
+		} else {
+			ConEcho("[Skeeto] Usage: skeeto_world_names_color R G B | default");
+			return;
+		}
+		TeamWorldNamesApplyStyle(style);
+	}
+	const int color = g_teamWorldNames.style.color;
+	char out[128]{};
+	snprintf(out, sizeof(out), "skeeto_world_names_color %d %d %d", GetRValue(color), GetGValue(color), GetBValue(color));
+	ConEcho(out);
 }
+
 void SkCmd_WorldNamesSize(int* cmd) {
- if(CmdArgC(cmd)==2) {
-  int value=0;
-  if(!_stricmp(CmdArg(cmd,1),"default")) value=14;
-  else if(!SkCmdParseBoundedAt(cmd,1,12,22,&value)) {ConEcho("[Skeeto] Usage: skeeto_world_names_size 12..22 | default");return;}
-  g_teamWorldNamesSize=(value+1)&~1;SaveSettings();
- } else if(CmdArgC(cmd)!=1) {ConEcho("[Skeeto] Usage: skeeto_world_names_size 12..22 | default");return;}
- char out[96]{};snprintf(out,sizeof(out),"skeeto_world_names_size %d",g_teamWorldNamesSize);ConEcho(out);
+	const int argc = CmdArgC(cmd);
+	if (argc != 1) {
+		int size = TeamWorldNameStyle::kDefaultSize;
+		if (argc != 2 || (_stricmp(CmdArg(cmd, 1), "default")
+			&& !SkCmdParseBoundedAt(cmd, 1, TeamWorldNameStyle::kMinSize, TeamWorldNameStyle::kMaxSize, &size))) {
+			ConEcho("[Skeeto] Usage: skeeto_world_names_size 12..22 | default");
+			return;
+		}
+		TeamWorldNameStyle style = g_teamWorldNames.style;
+		style.size = size;
+		TeamWorldNamesApplyStyle(style);
+	}
+	char out[96]{};
+	snprintf(out, sizeof(out), "skeeto_world_names_size %d", g_teamWorldNames.style.size);
+	ConEcho(out);
 }
+
 void SkCmd_GlowNick(int* c)     { SkCmd_SurvivorGlow(c, 0, "skeeto_glow_nick"); }
 void SkCmd_GlowRochelle(int* c) { SkCmd_SurvivorGlow(c, 1, "skeeto_glow_rochelle"); }
 void SkCmd_GlowCoach(int* c)    { SkCmd_SurvivorGlow(c, 2, "skeeto_glow_coach"); }
@@ -157,10 +187,7 @@ void SkCmd_SpotlightRadius(int* cmd) {
 void SkCmd_SpotlightColor(int* cmd) {
 	if (CmdArgC(cmd) >= 2) {
 		SpotlightColor color{};
-		if (CmdArgC(cmd) != 4
-			|| !SkCmdParseBoundedAt(cmd, 1, 0, 255, &color.r)
-			|| !SkCmdParseBoundedAt(cmd, 2, 0, 255, &color.g)
-			|| !SkCmdParseBoundedAt(cmd, 3, 0, 255, &color.b)) {
+		if (CmdArgC(cmd) != 4 || !SkCmdParseRgb(cmd, color.r, color.g, color.b)) {
 			ConEcho("usage: skeeto_spotlight_color R G B  (0-255)");
 			return;
 		}

@@ -10,14 +10,13 @@
 #include "hud/shared/skeeto_hud_layout.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "settings/skeeto_settings_registry.h"
-
+#include "settings/skeeto_settings_save_schedule.h"
 #include "hud/team/skeeto_team_world_hud.h"
-bool g_optWorldHudPerspective = false;
-extern bool g_optNativeWorldNames;
 
 #include <cstdio>
 #include <cstring>
 
+bool g_optWorldHudPerspective = false;
 static bool g_teamWorldHadDirLayoutFont = false;
 
 void TeamWorldHudSettingsLoadBegin() {
@@ -32,8 +31,39 @@ void TeamWorldHudSettingsLoadEnd() {
 	ClampHudAbsCoord(true, &g_selfHudX, &g_selfHudY, 0, 7680);
 }
 
-static int NormalizeTeamWorldNamesSize(int v) { return (v >= 12 && v <= 22) ? ((v + 1) & ~1) : 14; }
-static int NormalizeTeamWorldNamesColor(int v) { return (v >= 0 && v <= 0xFFFFFF) ? v : RGB(210, 235, 255); }
+static TeamWorldNamesSettings s_teamWorldNames;
+const TeamWorldNamesSettings& g_teamWorldNames = s_teamWorldNames;
+
+void NativeWorldNamesToggle() {
+	s_teamWorldNames.native = !s_teamWorldNames.native;
+	SaveSettings();
+}
+
+void TeamWorldNamesToggle() {
+	s_teamWorldNames.enabled = !s_teamWorldNames.enabled;
+	SaveSettings();
+}
+
+static int EvenNameSize(int size) {
+	return (size + 1) & ~1;
+}
+
+void TeamWorldNamesApplyStyle(TeamWorldNameStyle style) {
+	style.size = EvenNameSize(style.size);
+	// Leave the previous font alone until Paint can acquire one at the new size.
+	s_teamWorldNames.style = style;
+	SaveSettings();
+}
+
+static int NormalizeTeamWorldNamesSize(int v) {
+	return v >= TeamWorldNameStyle::kMinSize && v <= TeamWorldNameStyle::kMaxSize
+		? EvenNameSize(v) : TeamWorldNameStyle::kDefaultSize;
+}
+
+static int NormalizeTeamWorldNamesColor(int v) {
+	return v >= 0 && v <= 0xFFFFFF ? v : TeamWorldNameStyle::kDefaultColor;
+}
+
 static void ClearHiddenRockSkeetNotice() {
 	if (!g_optWorldRockSkeet) WorldNoticeClearRockSkeet();
 }
@@ -62,9 +92,9 @@ static int TeamHudShowMode(int mode) {
 
 static const SkeetoSettingsField kTeamWorldHudFields[] = {
 	SkeetoField("teamhud", g_optTeamHud),
-	SkeetoField("team_world_names_size", g_teamWorldNamesSize).Normalize(&NormalizeTeamWorldNamesSize),
-	SkeetoField("team_world_names_color", g_teamWorldNamesColor).Normalize(&NormalizeTeamWorldNamesColor),
-	SkeetoField("team_world_names", g_optTeamWorldNames),
+	SkeetoField("team_world_names_size", s_teamWorldNames.style.size).Normalize(&NormalizeTeamWorldNamesSize),
+	SkeetoField("team_world_names_color", s_teamWorldNames.style.color).Normalize(&NormalizeTeamWorldNamesColor),
+	SkeetoField("team_world_names", s_teamWorldNames.enabled),
 	SkeetoField("team_world_hud", g_optTeamWorldHud),
 	SkeetoCustomLines(&WorldNoticeOriginalStylesSave),
 	SkeetoField("world_rock_skeet_notice", g_optWorldRockSkeet).OnSet(&ClearHiddenRockSkeetNotice),
@@ -94,7 +124,7 @@ static const SkeetoSettingsField kTeamWorldHudFields[] = {
 	SkeetoCustomLines(&TeamHudCardPositionSave),
 	SkeetoField("world_hud_hide_all", g_optHideAllWorldHud),
 	SkeetoField("world_hud_perspective", g_optWorldHudPerspective),
-	SkeetoField("native_world_names", g_optNativeWorldNames),
+	SkeetoField("native_world_names", s_teamWorldNames.native),
 	SkeetoField("selfhud_x", g_selfHudX),
 	SkeetoField("selfhud_y", g_selfHudY),
 	SkeetoField("dirhud_abs", g_dirHudAbs),

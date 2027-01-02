@@ -1,7 +1,25 @@
 #pragma once
-extern int g_teamWorldNamesColor, g_teamWorldNamesSize;
-extern bool g_optNativeWorldNames;
-extern bool g_optTeamWorldNames; // independent survivor nameplates, disabled in realism
+
+struct TeamWorldNameStyle {
+	static constexpr int kMinSize = 12;
+	static constexpr int kMaxSize = 22;
+	static constexpr int kDefaultColor = 0x00FFEBD2; // COLORREF, RGB(210, 235, 255)
+	static constexpr int kDefaultSize = 14;
+
+	int color = kDefaultColor;
+	int size = kDefaultSize;
+};
+
+struct TeamWorldNamesSettings {
+	bool native = false; // Stock labels and replacement names are independent.
+	bool enabled = false;
+	TeamWorldNameStyle style;
+};
+extern const TeamWorldNamesSettings& g_teamWorldNames;
+
+void NativeWorldNamesToggle();
+void TeamWorldNamesToggle();
+void TeamWorldNamesApplyStyle(TeamWorldNameStyle style);
 
 bool NativeWorldNamesWanted();
 bool TeamWorldNamesWanted();
