@@ -227,6 +227,7 @@
 #include "hud/ammo/skeeto_overlay_render.h"
 #include "hud/ammo/skeeto_overlay_frame.h"
 #include "platform/skeeto_plugins.h"
+#include "menu/pages/skeeto_plugins_menu_runtime.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "settings/skeeto_cap_hud_settings.h"
 #include "settings/skeeto_team_world_hud_settings.h"
@@ -383,7 +384,6 @@ static void EnsureClientLevelHooks();
 static bool InstallBackgroundEarlyPaintHook();
 void MainUiHubParameterized(int action,const char* parameter);
 void TankSpawnNoticeClear();
-void SurvivorGlowConfigChanged();
 
 void AdrenHudOnLocalUsed();
 
@@ -486,8 +486,6 @@ int g_survivorGlowRenderSel = 0;       // 0=brightness, 1=blur
 // g_optSktCvarRemember -> skeeto_escmenu_settings.*
 // g_optPluginPlatform -> skeeto_menu_shell_settings.*
 static int g_pluginPlatformCmdOverride = -1; // -skeeto_plugin_platform 0/1 for this launch; -1 absent, -2 invalid
-void PluginMenuPaintPump(int mode);
-bool PluginMenuRefresh();
 
 #include "settings/skeeto_nativeui_settings.h"
 #include "ui_main/skeeto_mainui_layout.h"

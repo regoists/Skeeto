@@ -34,7 +34,7 @@
 #include "menu/pages/skeeto_supply_radar_menu.h"
 #include "menu/shell/skeeto_radar_input.h"
 #include "menu/pages/skeeto_skeeto_script_menu.h"
-#include "menu/pages/skeeto_plugins_menu.h"
+#include "menu/pages/skeeto_plugins_menu_runtime.h"
 #include <cstring>
 
 bool g_menuVisible = false;
