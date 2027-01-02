@@ -46,8 +46,8 @@ struct FriendScan {
 	int cursor = 0;
 	int limit = 0;
 	int found = 0;
-	DWORD next = 0;
-	DWORD slice = 0;
+	DWORD sampledAt = 0;
+	DWORD delay = 0;
 	bool scanning = false;
 	bool active = false;
 };
@@ -100,13 +100,25 @@ void CollectFriend(void* friends, uint64_t sid) {
 	if (!text[0]) wcscpy_s(text, UiText(UiId::MainUiFriendUnknown, L"Steam 好友"));
 }
 
-void PublishFriends(DWORD now) {
+void HideFriends() {
+	visible.available = false;
+	visible.count = visible.total = 0;
+	++visible.revision;
+}
+
+void ScanFailed(DWORD delay) {
 	scan.scanning = false;
+	scan.delay = delay;
+	if (visible.available) HideFriends();
+}
+
+void PublishFriends() {
+	scan.scanning = false;
+	scan.delay = 5000u;
 	visible.total = scan.found;
 	visible.count = scan.found < kRows ? scan.found : kRows;
 	memcpy(visible.names, scan.names, sizeof(visible.names));
 	memcpy(visibleIds, scan.ids, sizeof(visibleIds));
-	scan.next = now + 5000u;
 	++visible.revision;
 }
 } // namespace
@@ -116,36 +128,33 @@ const MainUiFriendsView& g_mainUiFriends = visible;
 void MainUiFriendsStop() {
 	if (!scan.active) return;
 	scan.active = scan.scanning = false;
-	visible.count = visible.total = 0;
-	scan.next = scan.slice = 0;
-	++visible.revision;
+	HideFriends();
 }
 
 void MainUiFriendsSample() {
 	const DWORD now = GetTickCount();
+	// Tick zero and high-bit ticks are valid first samples, including after reopen.
+	if (scan.active && now - scan.sampledAt < scan.delay) return;
 	scan.active = true;
-	if ((LONG)(now - scan.next) < 0 && !scan.scanning) return;
-	if (scan.slice && now - scan.slice < 50u) return;
-	scan.slice = now;
+	scan.sampledAt = now;
+	scan.delay = 50u;
 	if (!MainUiFriendsBind()) {
-		visible.available = false;
-		scan.next = now + 30000u;
+		ScanFailed(30000u);
 		return;
 	}
 	__try {
 		void* friends = friendsApi.friends();
 		if (!friends) {
-			visible.available = scan.scanning = false;
-			scan.next = now + 5000u;
+			ScanFailed(5000u);
 			return;
 		}
 		if (!scan.scanning) {
 			const int count = friendsApi.count(friends, 4);
-			visible.available = count >= 0;
 			if (count < 0) {
-				scan.next = now + 5000u;
+				ScanFailed(5000u);
 				return;
 			}
+			visible.available = true;
 			scan.limit = count > kFriendLimit ? kFriendLimit : count;
 			scan.cursor = scan.found = 0;
 			scan.scanning = true;
@@ -154,11 +163,9 @@ void MainUiFriendsSample() {
 		}
 		for (int i = 0; i < kPerSlice && scan.cursor < scan.limit; ++i)
 			CollectFriend(friends, friendsApi.index(friends, scan.cursor++, 4));
-		if (scan.cursor == scan.limit) PublishFriends(now);
+		if (scan.cursor == scan.limit) PublishFriends();
 	} __except (EXCEPTION_EXECUTE_HANDLER) {
-		visible.available = scan.scanning = false;
-		visible.count = 0;
-		scan.next = now + 30000u;
+		ScanFailed(30000u);
 	}
 }
 
@@ -167,31 +174,33 @@ int MainUiFriendAvatar(int row) {
 		uint64_t sid = 0;
 		int texture = 0;
 		int epoch = 0;
-		DWORD next = 0;
+		DWORD attemptedAt = 0;
+		DWORD delay = 0;
 		bool ready = false;
 	};
 	static Portrait portraits[kRows]{};
 	static DWORD lastFetch = 0;
+	static bool fetched = false;
 	static unsigned char pixels[64 * 64 * 4]{};
 	if (row < 0 || row >= visible.count) return -1;
 	auto& p = portraits[row];
 	auto& f = friendsApi;
 	const uint64_t sid = visibleIds[row];
 	const DWORD now = GetTickCount();
-	if (p.sid != sid) {
+	// Record the identity before fetching. A failed first portrait must keep
+	// its cooldown so later rows get their turn in the 100 ms upload budget.
+	if (p.sid != sid || p.epoch != g_sktFontEpoch) {
 		p.sid = sid;
+		p.epoch = g_sktFontEpoch;
 		p.ready = false;
-		p.next = 0;
-	}
-	if (p.epoch != g_sktFontEpoch) {
-		p.ready = false;
-		p.next = 0;
+		p.delay = 0;
 	}
 	if (p.ready) return p.texture - 1;
-	if (g_mainUiUnderlay || (LONG)(now - p.next) < 0 || (lastFetch && now - lastFetch < 100u)
+	if (g_mainUiUnderlay || now - p.attemptedAt < p.delay || (fetched && now - lastFetch < 100u)
 		|| !f.utils || !f.avatar || !f.size || !f.rgba) return -1;
-	lastFetch = now;
-	p.next = now + 2000u;
+	fetched = true;
+	lastFetch = p.attemptedAt = now;
+	p.delay = 2000u;
 	__try {
 		void* friends = f.friends();
 		void* utils = f.utils();
@@ -209,11 +218,10 @@ int MainUiFriendAvatar(int row) {
 			p.texture = id + 1;
 		}
 		SurfSetTextureRGBA(p.texture - 1, pixels, (int)w, (int)h, 1);
-		p.epoch = g_sktFontEpoch;
 		p.ready = true;
 		return p.texture - 1;
 	} __except (EXCEPTION_EXECUTE_HANDLER) {
-		p.next = now + 30000u;
+		p.delay = 30000u;
 		return -1;
 	}
 }

@@ -19,6 +19,9 @@ static DWORD clockMs = 100;
 static int modules, contexts, counts, indices, games, names, images, uploads;
 static int roster = 20;
 static bool installed;
+enum class Failure { None, Context, Count, Index, MissingPortrait, PortraitException };
+static Failure failure;
+static int attempts[32];
 static HMODULE Module(const wchar_t* name) {
     assert(!wcscmp(name, L"steam_api.dll"));
     ++modules;
@@ -33,16 +36,20 @@ static FARPROC Lookup(HMODULE, const char*);
 #undef GetModuleHandleW
 #undef GetTickCount
 
-static void* Friends() { ++contexts; return &contexts; }
+static void* Friends() {
+    ++contexts;
+    return failure == Failure::Context ? nullptr : &contexts;
+}
 static void* Utils() { return &images; }
 static int Count(void* f, int flags) {
     assert(f == &contexts && flags == 4);
     ++counts;
-    return roster;
+    return failure == Failure::Count ? -1 : roster;
 }
 static uint64_t Index(void* f, int i, int flags) {
     assert(f == &contexts && flags == 4 && i >= 0 && i < 4096);
     ++indices;
+    if (failure == Failure::Index) RaiseException(0xe8000001, 0, 0, nullptr);
     return i == 1 ? 0 : i + 1;
 }
 static bool Game(void* f, uint64_t sid, MainUiFriendGame* game) {
@@ -61,6 +68,10 @@ static const char* Name(void* f, uint64_t sid) {
 static int Avatar(void* f, uint64_t sid) {
     assert(f == &contexts);
     ++images;
+    assert(sid < _countof(attempts));
+    ++attempts[sid];
+    if (sid == 1 && failure == Failure::MissingPortrait) return 0;
+    if (sid == 1 && failure == Failure::PortraitException) RaiseException(0xe8000002, 0, 0, nullptr);
     return int(sid);
 }
 static bool Size(void* utils, int image, uint32_t* w, uint32_t* h) {
@@ -213,6 +224,96 @@ static void ScanAndDisplay() {
     assert(list.available && !list.count && !list.total && list.revision == revision + 4);
 }
 
+static void PortraitRecovery(Failure fault, DWORD cooldown) {
+    MainUiFriendsStop();
+    ++g_sktFontEpoch;
+    roster = 7;  // Four visible friends: IDs 1, 5, 6, 7.
+    failure = fault;
+    memset(attempts, 0, sizeof(attempts));
+    const DWORD start = clockMs;
+    const int before = uploads;
+    for (int i = 0; i <= 10; ++i) {
+        clockMs = start + 100u * i;
+        Draw();
+    }
+    assert(g_mainUiFriends.count == 4);
+    assert(attempts[1] == 1 && attempts[5] == 1 && attempts[6] == 1 && attempts[7] == 1);
+    assert(uploads == before + 3);
+    failure = Failure::None;
+    clockMs = start + cooldown - 1;
+    Draw();
+    assert(attempts[1] == 1);
+    ++clockMs;
+    Draw();
+    assert(attempts[1] == 2 && uploads == before + 4);
+    clockMs += 100;
+}
+
+static void ServiceRecovery(Failure fault, DWORD retry) {
+    const auto& list = g_mainUiFriends;
+    const auto prior = list.revision;
+    clockMs += 5000;
+    if (fault == Failure::Index) {
+        roster = 40;
+        Draw();
+        assert(list.count == 4 && list.revision == prior); // Partial scan hidden.
+        clockMs += 50;
+    }
+    failure = fault;
+    const int before = images;
+    Draw();
+    assert(!list.count && !list.total && !list.available && list.revision == prior + 1);
+    assert(wcsstr(title, L": 0") && !wcscmp(status, L"Steam 好友状态暂不可用"));
+    Draw(true);
+    assert(g_mainUiButtonCount == 1 && !MainUiFriendHitAllowed(10000 + 94 * 32));
+    const int calls = contexts;
+    failure = Failure::None;
+    roster = 7;
+    clockMs += retry - 1;
+    Draw();
+    assert(contexts == calls && !list.count && images == before);
+    ++clockMs;
+    Draw();
+    assert(list.count == 4 && list.total == 4 && list.available && list.revision == prior + 2);
+}
+
+static void ClockBoundaries() {
+    MainUiFriendsStop();
+    const int before = contexts;
+    g_mainUiInputReady = false;
+    Draw();
+    assert(contexts == before && !g_mainUiFriends.available);
+    g_mainUiInputReady = true;
+    roster = 17;
+    clockMs = 0;
+    MainUiFriendsSample();
+    MainUiFriendsSample();
+    assert(contexts == before + 1 && !g_mainUiFriends.count);
+    clockMs = 50;
+    MainUiFriendsSample();
+    assert(g_mainUiFriends.count == 14);
+    MainUiFriendsStop();
+    ++g_sktFontEpoch;
+    const int portraits = images;
+    clockMs = 0;
+    roster = 7;
+    Draw();
+    assert(images == portraits + 1);
+    clockMs = 99;
+    Draw();
+    assert(images == portraits + 1);
+    clockMs = 100;
+    Draw();
+    assert(images == portraits + 2);
+}
+
 int main() {
     ScanAndDisplay();
+    clockMs = 0x80000100u;
+    PortraitRecovery(Failure::MissingPortrait, 2000u);
+    PortraitRecovery(Failure::PortraitException, 30000u);
+    ServiceRecovery(Failure::Context, 5000u);
+    ServiceRecovery(Failure::Count, 5000u);
+    ServiceRecovery(Failure::Index, 30000u);
+    ClockBoundaries();
 }
