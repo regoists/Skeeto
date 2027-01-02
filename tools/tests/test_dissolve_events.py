@@ -130,7 +130,7 @@ def main():
     witch = block(dispatch, r'else if \(!strcmp\(n, "witch_killed"\)\) \{')
     common = locate("skeeto_corpse_common.cpp")
     common_src = common.read_text(encoding="utf-8-sig")
-    runtime = locate("skeeto_client_runtime.cpp")
+    entity = locate("skeeto_entity.cpp")
     corpse = locate("skeeto_no_corpse.cpp")
     dissolve = locate("skeeto_corpse_dissolve.cpp")
     source = PRELUDE + "\n".join((
@@ -140,8 +140,8 @@ def main():
         common_src[common_src.index("static constexpr int kNoCorpsePlayerSlotMax"):common_src.index("bool ClientUxIsPlayerSlot(")],
         require_block(common, r"^bool ClientUxIsPlayerSlot\("),
         require_block(common, r"^bool ClientUxIsPlayerPawnClass\("),
-        require_block(runtime, r"^bool IsWitchClass\(const char\* name\) \{"),
-        require_block(runtime, r"^bool IsCommonInfectedClass\(const char\* name\) \{"),
+        require_block(entity, r"^bool IsWitchClass\(const char\* name\) \{"),
+        require_block(entity, r"^bool IsCommonInfectedClass\(const char\* name\) \{"),
         require_block(corpse, r"^static void ClearInfectedCorpse\("),
         require_block(corpse, r"^static bool CorpseSpecialName\("),
         require_block(corpse, r"^void ClientUxOnCorpsePlayerDeath\("),
