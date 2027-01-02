@@ -233,7 +233,7 @@ int main(){
 
 
 def notice_draw():
-    cpp = (ROOT / 'src/skeeto/core/bus/skeeto_client_runtime.cpp').read_text(encoding='utf-8-sig')
+    cpp = (ROOT / 'src/skeeto/core/bus/skeeto_scene_paint.cpp').read_text(encoding='utf-8-sig')
     music = (ROOT / 'src/skeeto/core/clientux/music/skeeto_last_music.cpp').read_text(encoding='utf-8-sig')
     quiet = block(cpp, r'^\tif \(!g_hudPostMissionQuiet && !gameUiVisible && HudAnyCustomPaintWanted\(\)\)')
     assert 'LastMusicNoticePaint()' not in quiet, 'mission_lost quiet must not suppress the Rainie notice'

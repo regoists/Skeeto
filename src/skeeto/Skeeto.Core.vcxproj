@@ -457,6 +457,7 @@
     <ClCompile Include="core\bus\skeeto_crash_report.cpp" />
     <ClCompile Include="core\bus\skeeto_game_window.cpp" />
     <ClCompile Include="core\bus\skeeto_paint_snapshot.cpp" />
+    <ClCompile Include="core\bus\skeeto_scene_paint.cpp" />
     <ClCompile Include="core\bus\skeeto_server_session.cpp" />
     <ClCompile Include="core\bus\skeeto_settings_session.cpp" />
     <ClCompile Include="core\bus\skeeto_ui_worker.cpp" />

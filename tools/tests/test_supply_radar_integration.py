@@ -19,6 +19,7 @@ def source(path: str) -> str:
 
 
 RUNTIME = CLIENT_RUNTIME.read_text(encoding="utf-8-sig")
+SCENE = locate("skeeto_scene_paint.cpp").read_text(encoding="utf-8-sig")
 NAV_SETTINGS = locate("skeeto_navigation_settings.cpp").read_text(encoding="utf-8-sig")
 ENGLISH = locate("skeeto_ui_en.inc").read_text(encoding="utf-8-sig")
 RADAR_MENU = source("menu/pages/skeeto_supply_radar_menu.cpp")
@@ -73,13 +74,13 @@ class SupplyRadarIntegration(unittest.TestCase):
         self.assertNotIn('"supply_radar_", 13', RUNTIME)
 
     def test_independent_wanted(self):
-        wanted = block(RUNTIME, r"^static bool HudAnyCustomPaintWanted\(")
+        wanted = block(SCENE, r"^static bool HudAnyCustomPaintWanted\(")
         paint = block(RUNTIME, r"^static void __fastcall Hooked_EnginePaint\(")
         self.assertIn("skeeto_nav::PresentationActive()", wanted)
         self.assertRegex(paint, r"if \(skeeto_nav::Active\(\)\) \{[^}]*skeeto_nav::Pump\(")
 
     def test_hud_visibility_gate(self):
-        paint = block(RUNTIME, r"^static void __fastcall Hooked_EnginePaint\(")
+        paint = block(SCENE, r"^void PaintGameScene\(")
         self.assertRegex(paint, r"skeeto_nav::Paint\([^;]+,\s*customHudVisible\);")
 
     def test_menu_paging_and_root(self):

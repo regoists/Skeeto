@@ -423,9 +423,9 @@ def run():
     """
     source += xhair_runtime[xhair_runtime.index("static bool s_spreadPrepared"):
                             xhair_runtime.index("static void XhairUpdate(XhairFrame frame);")]
-    host = locate("skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
-    first = host.index("const bool spreadDot = XhairPaintSpread();")
-    source += "static void PaintCenter() {\n" + host[first:host.index("SurfDrawThirdPersonAimMarker();", first)] + "}\n"
+    scene = locate("skeeto_scene_paint.cpp").read_text(encoding="utf-8-sig")
+    first = scene.index("const bool spreadDot = XhairPaintSpread();")
+    source += "static void PaintCenter() {\n" + scene[first:scene.index("SurfDrawThirdPersonAimMarker();", first)] + "}\n"
     source += """static void SyncCenter(bool suite, bool tpsCenter, bool thirdFix=false, XhairFrame frame=XhairFrame::World) {
         const bool feat=true,ingame=true,hideScene=false,transitionQuiet=false;
         const bool gameUiVisible=false,localAlive=true,actionSuppressed=false;

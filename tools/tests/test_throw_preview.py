@@ -18,7 +18,7 @@ import tempfile
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-from skeeto_core_paths import CLIENT_RUNTIME, CORE, locate
+from skeeto_core_paths import CORE, locate
 
 # Historical revisions with the whole preview implementation predate the bus/ layout.
 BASELINE_PROXY = "src/skeeto/core/skeeto_proxy.cpp"
@@ -481,7 +481,7 @@ def run() -> None:
     parser.add_argument("--source-ref", help="read an immutable Git revision for a regression red run")
     parser.add_argument("--case", default="all")
     args = parser.parse_args()
-    source = subprocess.check_output(["git", "show", f"{args.source_ref}:{BASELINE_PROXY}"], cwd=ROOT).decode("utf-8") if args.source_ref else CLIENT_RUNTIME.read_text(encoding="utf-8-sig")
+    source = subprocess.check_output(["git", "show", f"{args.source_ref}:{BASELINE_PROXY}"], cwd=ROOT).decode("utf-8") if args.source_ref else locate("skeeto_scene_paint.cpp").read_text(encoding="utf-8-sig")
     code = PRELUDE
     linked = []
     if args.source_ref:

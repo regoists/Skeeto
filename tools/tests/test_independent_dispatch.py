@@ -429,10 +429,9 @@ int main() {
 '''
 
 
-def dispatch_source(runtime):
-    start = runtime.index("\tconst bool gameUiVisible = g_paintGameUiVisible")
-    end = runtime.index("\t// Rainie can start on mission_lost", start)
-    dispatch = re.sub(r"//[^\n]*", "", runtime[start:end])
+def dispatch_source(scene):
+    body = block(scene, r"^void PaintGameScene\(")
+    dispatch = re.sub(r"//[^\n]*", "", body[body.index("{") + 1:body.rindex("}")])
     dispatch = dispatch.replace("skeeto_nav::", "").replace("std::memory_order_relaxed", "0")
     # The score preview page is the only menu page the order cases select.
     return dispatch.replace("HudMenuPage(kMenuPageChapStatsScoreHud)", "(previewPage != 0)")
@@ -464,7 +463,7 @@ def build(folder, name, source):
     check_fixture(exe)
 
 
-def host_source(runtime):
+def host_source(runtime, dispatch):
     menu = locate("skeeto_menu_route_dispatch.cpp").read_text(encoding="utf-8-sig")
     director = locate("skeeto_listen_director.cpp").read_text(encoding="utf-8-sig")
     local = locate("skeeto_listen_local.cpp").read_text(encoding="utf-8-sig")
@@ -487,7 +486,7 @@ def host_source(runtime):
         "static void PaintBug() { calls.push_back(\"PaintBug\"); BugPaint(); }",
     ]
     scan = re.search(r"skeeto_nav::SetBugScan\(.*?\);", runtime, re.S).group(0).replace("skeeto_nav::", "")
-    dispatch = dispatch_source(runtime).replace("g_run.load(0)", "g_run.load(std::memory_order_relaxed)")
+    dispatch = dispatch.replace("g_run.load(0)", "g_run.load(std::memory_order_relaxed)")
     names = ("HudMenuPage", "HudWantsDraw", "HudLayoutPeer", "HudLayoutSubPage", "ListenDirectorPanelPaint",
              "BugBoxesWanted", "PaintBug", "SkeetoFeaturesOn", "EngInGame", "EngDrawingLoading", "SurfColor",
              "g_menuVisible", "g_menuPage", "g_run", "g_engine")
@@ -500,7 +499,10 @@ def host_source(runtime):
 
 def main():
     runtime = CLIENT_RUNTIME.read_text(encoding="utf-8-sig")
-    dispatch = dispatch_source(runtime)
+    paint = block(runtime, r"^static void __fastcall Hooked_EnginePaint\(")
+    assert paint.count("PaintGameScene(") == 1
+    assert paint.index("RefreshLocalUserId();") < paint.index("PaintGameScene(") < paint.index("MenuPollPaintKeys();")
+    dispatch = dispatch_source(locate("skeeto_scene_paint.cpp").read_text(encoding="utf-8-sig"))
     stubs, reset = stubbed(dispatch)
     # Same contract as production: an enabled option draws (no menu preview here).
     stubs += "\nstatic bool HudWantsDraw(int option, int) { return option != 0; }"
@@ -510,7 +512,7 @@ def main():
     order = order.replace("STUBS", stubs).replace("RESET", reset).replace("DISPATCH", dispatch)
     with tempfile.TemporaryDirectory(prefix="skeeto-independent-dispatch-") as temp:
         build(Path(temp), "dispatch", order)
-        build(Path(temp), "host", host_source(runtime))
+        build(Path(temp), "host", host_source(runtime, dispatch))
     print("PASS isolated consumers, marker paint order and listen-host isolation on production code")
 
 
