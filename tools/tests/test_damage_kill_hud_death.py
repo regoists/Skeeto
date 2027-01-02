@@ -39,7 +39,7 @@ static unsigned generation=0;
 static void* EntGet(int id){return serial ? reinterpret_cast<void*>(id) : nullptr;}
 static int EntGetRefHandle(void* p){return p ? (serial<<12) | int(p) : 0;}
 static unsigned SiDamageGeneration(int id){assert(id>0 && id<=64);return generation;}
-static bool g_optClientDmgNum=true;
+bool g_optClientDmgNum=true;
 static int worldWitchDamage=0;
 static void ClientUxDmgPush(int id,int damage,const float*,float,bool,bool,unsigned gen){
     assert(id==700 && gen==0);worldWitchDamage+=damage;

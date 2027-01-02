@@ -1,4 +1,6 @@
 #include "settings/skeeto_client_visual_settings.h"
+#include "clientux/combat/skeeto_client_dmg_num.h"
+#include "clientux/combat/skeeto_si_health.h"
 
 #include "settings/skeeto_settings_registry.h"
 #include "clientux/system/skeeto_bot_names.h"
@@ -6,10 +8,6 @@
 #include <cstdio>
 #include <cstring>
 
-bool g_optClientInfectedHp = false;
-bool g_optClientInfectedHpCompact = false;
-
-bool g_optClientDmgNum = false;
 const int kDmgNumSizeVals[kDmgNumSizeN] = { 16, 20, 24, 28, 32, 36 };
 int g_optClientDmgNumSize = 24;
 DmgNumMotion g_dmgNumMotion = DmgNumMotion::Scatter;

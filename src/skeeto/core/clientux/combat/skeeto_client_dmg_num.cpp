@@ -2,7 +2,6 @@
 #include "clientux/combat/skeeto_client_dmg_num.h"
 #include "shared/skeeto_animation_clock.h"
 
-#include "clientux/combat/skeeto_client_dmg_num_externs.h"
 #include "settings/skeeto_client_visual_settings.h"
 #include "clientux/combat/skeeto_damage_events.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
@@ -25,6 +24,9 @@
 // =============================================================================
 // Client / world friendly-fire floating damage numbers. Settings in visual_settings.
 // =============================================================================
+
+bool g_optClientDmgNum = false;
+bool g_optWorldFriendlyFireDmgNum = false;
 
 static constexpr int kDmgMax = 24;
 static constexpr int kDmgSiMax = 20;
@@ -125,7 +127,12 @@ void ClientUxDmgReset() {
 	memset(g_dmg, 0, sizeof(g_dmg));
 }
 
-void ClientUxDmgClearKind(bool friendlyFire) {
+void ClientDmgNumToggle(DamageNumberKind kind) {
+	const bool friendlyFire = kind == DamageNumberKind::FriendlyFire;
+	bool& enabled = friendlyFire ? g_optWorldFriendlyFireDmgNum : g_optClientDmgNum;
+	enabled = !enabled;
+	if (enabled) return;
+
 	int w = 0;
 	for (int i = 0; i < g_dmgN; ++i)
 		if (g_dmg[i].friendlyFire != friendlyFire)
@@ -392,18 +399,7 @@ void ClientUxPaintDmgNums() {
 	}
 
 	int sw = 0, sh = 0;
-	using SzFn = void(__thiscall*)(void*, int*, int*);
-	static SzFn s_getSz = nullptr;
-	if (!s_getSz) {
-		s_getSz = (SzFn)VGet(g_surf, 35);
-		if (!s_getSz || !IsExec((void*)s_getSz)) {
-			s_getSz = nullptr;
-			return;
-		}
-	}
-	s_getSz(g_surf, &sw, &sh);
-	if (sw < 80 || sh < 80)
-		return;
+	if (!SurfGetScreenSize(&sw, &sh)) return;
 
 	const DWORD now = SkeetoAnimationMs();
 	int w = 0;

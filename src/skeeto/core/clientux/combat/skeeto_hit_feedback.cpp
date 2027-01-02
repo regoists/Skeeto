@@ -3,7 +3,6 @@
 #include "clientux/combat/skeeto_hit_feedback.h"
 #include "clientux/combat/skeeto_attack_attribution.h"
 #include "clientux/combat/skeeto_si_health.h"
-#include "clientux/combat/skeeto_client_dmg_num_externs.h"
 #include "shared/skeeto_animation_clock.h"
 #include "clientux/listen/skeeto_listen_local_externs.h"
 #include "clientux/combat/skeeto_damage_events_queue.h"

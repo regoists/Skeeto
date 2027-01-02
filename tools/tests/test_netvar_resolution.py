@@ -66,7 +66,7 @@ float EngClientCurTime() { return 0; }
 const wchar_t* const g_uiEnglishText[kUiTextCapacity]{};
 const SupplyScanKindDef kSupplyScanKinds[kSupplyScanKindCount]{{1,"CPistol"}};
 std::atomic<unsigned> g_campaignMapEpoch{1};
-bool g_optClientInfectedHp=false, g_optLocalCharChange=false;
+bool g_optLocalCharChange=false;
 bool ListenDetectHost() { return true; }
 void LocalPlayRestore(const char*) {}
 static int g_offSurvCharServer=55;

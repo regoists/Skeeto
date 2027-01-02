@@ -1,4 +1,5 @@
 #include "settings/skeeto_satellite_hud_settings.h"
+#include "clientux/combat/skeeto_client_dmg_num.h"
 #include "hud/shared/skeeto_interaction_skin.h"
 #include "hud/satellite/skeeto_shove_hud_skin.h"
 #include "hud/satellite/skeeto_satellite_hud_externs.h"

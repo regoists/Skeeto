@@ -17,6 +17,9 @@ void SiHealthSampleMeleeWindow();
 void SiHealthResetCombatCache();
 void SiHealthHitArmTick(bool playable);
 void SiHealthCheckpointDmgPaintPump();
+extern bool g_optClientInfectedHp;
+extern bool g_optClientInfectedHpCompact;
+void SiHealthToggleInfectedHp();
 void SiHealthInfectedHpPaint();
 void SiHealthOnHpLifeEvent(void* ev, bool spawn);
 

@@ -17,8 +17,7 @@ static bool ClientDmgNumMenuKeyImpl(int digit) {
 	if (!item) return false;
 	switch (item->action) {
 	case ClientDmgNumMenuAction::Toggle:
-		g_optClientDmgNum = !g_optClientDmgNum;
-		if (!g_optClientDmgNum) ClientUxDmgClearKind(false);
+		ClientDmgNumToggle(DamageNumberKind::Infected);
 		break;
 	case ClientDmgNumMenuAction::CycleSize:
 	case ClientDmgNumMenuAction::CycleMotion:
