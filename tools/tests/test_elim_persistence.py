@@ -12,20 +12,31 @@ FIXTURE = r"""
 #include <cstdio>
 #include <direct.h>
 #include <string>
+#include <thread>
+#include <Windows.h>
 
-static bool onWorker;
+static thread_local bool onWorker;
+static void (*duringIo)();
 static int paths;
 
 void SkeetoGameRoot(char* out, size_t n) {
     assert(onWorker);
     ++paths;
+    if (duringIo) {
+        // Pause a real worker read/write at path resolution. A separate
+        // thread changes the HUD before the worker can continue.
+        std::thread paint(duringIo);
+        paint.join();
+        duringIo = nullptr;
+    }
     snprintf(out, n, ".");
 }
 
-static void Pump(bool shutdown = false) {
+static void Pump(bool shutdown = false, bool paint = true) {
     onWorker = true;
     ElimPersistWorker(shutdown);
     onWorker = false;
+    if (!shutdown && paint) ElimPersistApplyLoaded();
 }
 
 static void Credit() {
@@ -33,11 +44,119 @@ static void Credit() {
     ElimPersistMarkChanged();
 }
 
+static void CloseAndDisconnect() {
+    ElimPersistOnHudToggle(false, 3);
+    assert(ElimPersistOnWorldBoundary(true));
+    assert(!g_elimSi && !g_elimTank);
+}
+
+static void DelayedLoad(const std::string& test) {
+    Credit(); // A HUD suite already counted this before persistence was active.
+    ElimPersistOnHudToggle(true, 3);
+    Credit();
+    if (test == "clear-before") {
+        ElimResetCounts();
+        Pump();
+        assert(!paths && !g_elimSi);
+    } else if (test == "clear-after") {
+        Pump(false, false);
+        ElimResetCounts();
+        ElimPersistApplyLoaded();
+        assert(!g_elimSi && !g_elimCi);
+    } else if (test == "close-before") {
+        CloseAndDisconnect();
+        Pump();
+        assert(paths == 3 && !g_elimSi);
+        ElimPersistOnHudToggle(true, 3);
+        Pump();
+        assert(g_elimSi == 26 && g_elimCi == 16 && g_elimTank == 8);
+    } else if (test == "no-paint") {
+        return; // Shutdown must still combine and write the delta.
+    } else if (test == "denied") {
+        HANDLE busy = CreateFileA("skeeto_elim_stats.dat", GENERIC_READ, 0, nullptr,
+                                  OPEN_EXISTING, 0, nullptr);
+        assert(busy != INVALID_HANDLE_VALUE);
+        assert(!ElimPersistOnWorldBoundary(true));
+        Pump();
+        assert(paths == 1 && g_elimSi == 2);
+        assert(CloseHandle(busy));
+        Pump();
+        assert(paths == 1); // No polling. The next boundary can retry.
+    } else if (test == "read-reset") {
+        duringIo = [] { ElimResetCounts(); Credit(); };
+        Pump();
+        assert(g_elimSi == 1 && !g_elimCi);
+    } else if (test == "closed-legacy") {
+        duringIo = CloseAndDisconnect;
+        Pump();
+        ElimPersistOnHudToggle(true, 3);
+        ElimPersistApplyLoaded();
+        assert(g_elimSi == 26 && g_elimHsPool == 7 && !g_elimWitch && !g_elimTank);
+    } else if (test == "read-close") {
+        duringIo = CloseAndDisconnect;
+        Pump();
+        assert(!g_elimSi);
+    } else if (test == "read-adopt") {
+        duringIo = [] {
+            ElimPersistOnModeChange(3, 0, true);
+            ElimResetCounts();
+            ElimPersistOnModeChange(0, 3, true);
+            Credit();
+        };
+        Pump();
+        assert(g_elimSi == 1 && !g_elimCi);
+    } else {
+        duringIo = Credit;
+        Pump(false, false);
+        Credit();
+        assert(g_elimSi == 4);
+        ElimPersistApplyLoaded();
+        ElimPersistApplyLoaded();
+        assert(g_elimSi == (test == "limit" ? INT_MAX : 28));
+        assert(g_elimTank == 8 && g_elimWitch == 9);
+    }
+}
+
+static void ClosingSave(const std::string& test) {
+    Credit();
+    if (test == "leave-mode") {
+        ElimPersistOnModeChange(3, 2, true);
+        ElimResetCounts();
+    } else if (test == "write-close") {
+        assert(!ElimPersistOnWorldBoundary(true));
+        duringIo = [] {
+            CloseAndDisconnect();
+            ElimPersistOnHudToggle(true, 3);
+            assert(g_elimSi == 26);
+            Credit();
+            CloseAndDisconnect();
+        };
+    } else {
+        CloseAndDisconnect();
+        if (test == "disabled-mode") {
+            ElimPersistOnModeChange(3, 0, false);
+            ElimPersistOnModeChange(0, 3, false);
+        }
+    }
+    if (test == "close-retry") assert(!_mkdir("skeeto_elim_stats.dat.tmp"));
+    Pump();
+    assert(!g_elimSi && !duringIo);
+    if (test == "close-retry") assert(!_rmdir("skeeto_elim_stats.dat.tmp"));
+    if (test == "reopen") {
+        Credit(); // Counts while disabled do not belong to the saved session.
+        ElimPersistOnHudToggle(true, 3);
+        assert(g_elimSi == 26 && g_elimTank == 8);
+        Credit();
+    }
+}
+
 int main(int argc, char** argv) {
     assert(argc == 2);
     const std::string test = argv[1];
     const bool manual = test == "adopt" || test == "adopt-disabled";
-    const bool enabled = test == "active" || test == "retry" || test == "adopt";
+    const bool closing = test == "leave-mode" || test == "write-close" || test == "disabled-mode"
+                         || test == "reopen" || test == "close-retry";
+    const bool enabled = closing || test == "active" || test == "retry" || test == "adopt";
     onWorker = true;
     ElimPersistStartup(enabled, manual ? 0 : 3);
     onWorker = false;
@@ -58,6 +177,8 @@ int main(int argc, char** argv) {
         assert(ElimPersistOnWorldBoundary(true) && !g_elimSi);
         Pump();
         assert(!paths);
+    } else if (closing) {
+        ClosingSave(test);
     } else if (enabled) {
         assert(paths == 1 && g_elimSi == 25 && g_elimTank == 8 && g_elimWitch == 9);
         assert(!ElimPersistOnWorldBoundary(true));
@@ -75,7 +196,7 @@ int main(int argc, char** argv) {
             Pump(); // Retry only at a later save boundary.
             assert(paths == 3);
         }
-    } else {
+    } else if (test == "shutdown" || test == "legacy" || test == "missing" || test == "invalid") {
         ElimPersistOnHudToggle(true, 3);
         assert(!paths && !g_elimSi);
         assert(!ElimPersistOnWorldBoundary(false));
@@ -85,10 +206,13 @@ int main(int argc, char** argv) {
             if (test == "legacy") assert(g_elimSi == 25 && g_elimHsPool == 7);
             else assert(!g_elimSi);
         }
+    } else {
+        DelayedLoad(test);
     }
     Pump(true);
+    assert(!duringIo);
     if (test == "cancel") assert(!paths);
-    if (test == "shutdown") assert(paths == 3 && g_elimSi == 25);
+    if (test == "shutdown") assert(paths == 3 && !g_elimSi);
 }
 """
 
@@ -121,6 +245,22 @@ def main():
             ("cancel", current, current),
             ("adopt", current, stats(1, empty=True)),
             ("adopt-disabled", current, stats(1, empty=True)),
+            ("clear-before", current, stats(0, empty=True)),
+            ("clear-after", current, stats(0, empty=True)),
+            ("close-before", current, stats(26)),
+            ("no-paint", current, stats(26)),
+            ("denied", current, stats(26)),
+            ("read-reset", current, stats(1, empty=True)),
+            ("read-close", current, stats(26)),
+            ("closed-legacy", legacy, migrated.replace("si=25", "si=26")),
+            ("read-adopt", current, stats(1, empty=True)),
+            ("delta", current, stats(28)),
+            ("limit", stats(2147483646), stats(2147483647)),
+            ("leave-mode", current, stats(26)),
+            ("disabled-mode", current, stats(26)),
+            ("close-retry", current, stats(26)),
+            ("write-close", current, stats(27)),
+            ("reopen", current, stats(27)),
         ):
             if before is not None:
                 path.write_text(before, encoding="ascii")

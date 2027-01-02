@@ -2,6 +2,8 @@
 #include "shared/skeeto_runtime.h"
 
 #include <Windows.h>
+#include <array>
+#include <cerrno>
 #include <cstdio>
 #include <cstring>
 
@@ -16,50 +18,58 @@ std::atomic<int> g_elimTank{0};
 std::atomic<int> g_elimWitch{0};
 
 namespace {
-std::atomic<bool> g_elimPersistActive{false};
-std::atomic<bool> g_elimPersistDirty{false};
-std::atomic<bool> g_elimPersistLoadPending{false};
-std::atomic<bool> g_elimPersistSavePending{false};
-std::atomic<bool> g_elimPersistLoaded{false};
+// The counter order is the v2 disk order. Only the first seven exist in v1.
+constexpr std::atomic<int>* counters[] = {
+	&g_elimSi, &g_elimCi, &g_elimSiMelee, &g_elimSkeet, &g_elimMeleeSkeet,
+	&g_elimHs, &g_elimHsPool, &g_elimTank, &g_elimWitch
+};
+using Counts = std::array<int, _countof(counters)>;
+std::atomic<bool> active{false}, dirty{false}, loadPending{false}, savePending{false};
 
-// =============================================================================
-// Elim persist — kill-stats file, independent of Career Archive.
-// Load once (acquire). Bad/missing file: mark dirty+loaded so next save rewrites.
-// Never fopen on Paint. Worker save only after MarkChanged.
-// =============================================================================
-static void ElimPersistFilePath(char* out, size_t outN, bool temp) {
-	if (!out || outN == 0) return;
-	out[0] = 0;
+// Capture the enable baseline once. A worker read publishes one immutable
+// result. Only the game thread applies it to live counters after startup.
+Counts atEnable{}, fromDisk{};
+bool validFile = false;
+std::atomic<bool> diskReady{false}, awaitingDisk{false};
+// The game thread decides what the next HUD enable means.
+enum class Resume { Load, Restore, Adopt };
+Resume nextEnable = Resume::Load;
+std::atomic<int> atClose[_countof(counters)]{};
+
+// Only the game thread replaces the counter set. An odd or changed revision
+// makes the worker defer a save instead of mixing two sets. Neither side waits.
+std::atomic<unsigned> revision{0};
+struct CounterTransition {
+	CounterTransition() { revision.fetch_add(1, std::memory_order_acq_rel); }
+	~CounterTransition() { revision.fetch_add(1, std::memory_order_release); }
+};
+
+bool ElimPersistFilePath(char (&out)[MAX_PATH], bool temp) {
 	char dir[MAX_PATH]{};
 	SkeetoGameRoot(dir, sizeof(dir));
-	if (!dir[0]) return;
-	snprintf(out, outN, "%s\\skeeto_elim_stats.dat%s", dir, temp ? ".tmp" : "");
-	out[outN - 1] = 0;
+	if (!dir[0]) return false;
+	const int length = snprintf(out, sizeof(out), "%s\\skeeto_elim_stats.dat%s", dir, temp ? ".tmp" : "");
+	return length > 0 && length < MAX_PATH;
 }
 
-static int ElimPersistClamp(long long v) {
+int ElimPersistClamp(long long v) {
 	if (v < 0) return 0;
 	if (v > 2147483647LL) return 2147483647;
 	return (int)v;
 }
 
-void ElimPersistLoad() {
-	if (!g_elimPersistActive.load(std::memory_order_acquire)
-		|| g_elimPersistLoaded.load(std::memory_order_acquire)) return;
+// Worker only. A temporarily inaccessible file must not be treated as empty.
+bool ReadInitialCounts() {
+	if (diskReady.load(std::memory_order_relaxed)) return true;
 	char path[MAX_PATH]{};
-	ElimPersistFilePath(path, sizeof(path), false);
-	if (!path[0]) return;
+	if (!ElimPersistFilePath(path, false)) return false;
 	FILE* f = fopen(path, "r");
-	if (!f) {
-		g_elimPersistDirty.store(true, std::memory_order_release);
-		g_elimPersistLoaded.store(true, std::memory_order_release);
-		return;
-	}
+	if (!f && errno != ENOENT) return false;
 	int version = 0;
 	unsigned int seen = 0;
 	long long v[9]{};
 	char line[96]{};
-	while (fgets(line, sizeof(line), f)) {
+	while (f && fgets(line, sizeof(line), f)) {
 		long long n = 0;
 		if (sscanf(line, "version=%d", &version) == 1) continue;
 		if (sscanf(line, "si=%lld", &n) == 1) { v[0] = n; seen |= 1u << 0; continue; }
@@ -72,114 +82,157 @@ void ElimPersistLoad() {
 		if (sscanf(line, "tank=%lld", &n) == 1) { v[7] = n; seen |= 1u << 7; continue; }
 		if (sscanf(line, "witch=%lld", &n) == 1) { v[8] = n; seen |= 1u << 8; continue; }
 	}
-	fclose(f);
-	// v1 files carry only the first seven counters: keep their values, leave tank/witch at
-	// zero and mark dirty so the next save rewrites the file as v2.
-	const bool v1Ok = version == 1 && seen == 0x7Fu;
-	const bool v2Ok = version == 2 && seen == 0x1FFu;
-	if (!v1Ok && !v2Ok) {
-		g_elimPersistDirty.store(true, std::memory_order_release);
-		g_elimPersistLoaded.store(true, std::memory_order_release);
-		return;
+	if (f) {
+		const bool readOk = !ferror(f);
+		if (fclose(f) != 0 || !readOk) return false;
 	}
-	if (v1Ok) g_elimPersistDirty.store(true, std::memory_order_release);
-	g_elimSi.store(ElimPersistClamp(v[0]), std::memory_order_relaxed);
-	g_elimCi.store(ElimPersistClamp(v[1]), std::memory_order_relaxed);
-	g_elimSiMelee.store(ElimPersistClamp(v[2]), std::memory_order_relaxed);
-	g_elimSkeet.store(ElimPersistClamp(v[3]), std::memory_order_relaxed);
-	g_elimMeleeSkeet.store(ElimPersistClamp(v[4]), std::memory_order_relaxed);
-	g_elimHs.store(ElimPersistClamp(v[5]), std::memory_order_relaxed);
-	g_elimHsPool.store(ElimPersistClamp(v[6]), std::memory_order_relaxed);
-	g_elimTank.store(ElimPersistClamp(v[7]), std::memory_order_relaxed);
-	g_elimWitch.store(ElimPersistClamp(v[8]), std::memory_order_relaxed);
-	g_elimPersistLoaded.store(true, std::memory_order_release);
+	const bool v1 = version == 1 && seen == 0x7Fu;
+	const bool v2 = version == 2 && seen == 0x1FFu;
+	validFile = v1 || v2;
+	if (validFile) {
+		for (size_t i = 0; i < fromDisk.size(); ++i)
+			fromDisk[i] = ElimPersistClamp(v[i]);
+	}
+	// Upgrade v1 or replace missing/malformed data at the next save boundary.
+	if (!v2 && awaitingDisk.load(std::memory_order_acquire) && active.load(std::memory_order_acquire))
+		dirty.store(true, std::memory_order_release);
+	diskReady.store(true, std::memory_order_release);
+	return true;
 }
 
-// Worker-only. Event/Paint paths only set one atomic dirty flag; disk I/O is
-// limited to existing map/session/process lifecycle boundaries.
-void ElimPersistSaveWorker() {
-	if (!g_elimPersistDirty.exchange(false, std::memory_order_acq_rel)) return;
+int WithInitialCount(size_t i, int current) {
+	if (!validFile) return current;
+	return ElimPersistClamp(static_cast<long long>(fromDisk[i]) + current - atEnable[i]);
+}
+
+bool SnapshotForSave(Counts& values) {
+	const unsigned before = revision.load(std::memory_order_acquire);
+	if (before & 1u) return false;
+	const bool live = active.load(std::memory_order_acquire);
+	const bool merge = awaitingDisk.load(std::memory_order_acquire);
+	if (merge && !diskReady.load(std::memory_order_acquire)) return false;
+	for (size_t i = 0; i < values.size(); ++i) {
+		const int v = (live ? *counters[i] : atClose[i]).load(std::memory_order_acquire);
+		values[i] = merge ? WithInitialCount(i, v) : v;
+	}
+	return before == revision.load(std::memory_order_acquire);
+}
+
+bool WriteCounts(const Counts& values) {
 	char path[MAX_PATH]{}, temp[MAX_PATH]{};
-	ElimPersistFilePath(path, sizeof(path), false);
-	ElimPersistFilePath(temp, sizeof(temp), true);
-	if (!path[0] || !temp[0]) {
-		g_elimPersistDirty.store(true, std::memory_order_release);
-		return;
-	}
+	if (!ElimPersistFilePath(path, false) || !ElimPersistFilePath(temp, true)) return false;
 	FILE* f = fopen(temp, "w");
-	if (!f) {
-		g_elimPersistDirty.store(true, std::memory_order_release);
-		return;
-	}
-	fprintf(f,
+	if (!f) return false;
+	const int written = fprintf(f,
 		"version=2\nsi=%d\nci=%d\nmelee=%d\nskeet=%d\nmelee_skeet=%d\nheadshots=%d\nheadshot_pool=%d\ntank=%d\nwitch=%d\n",
-		g_elimSi.load(std::memory_order_relaxed),
-		g_elimCi.load(std::memory_order_relaxed),
-		g_elimSiMelee.load(std::memory_order_relaxed),
-		g_elimSkeet.load(std::memory_order_relaxed),
-		g_elimMeleeSkeet.load(std::memory_order_relaxed),
-		g_elimHs.load(std::memory_order_relaxed),
-		g_elimHsPool.load(std::memory_order_relaxed),
-		g_elimTank.load(std::memory_order_relaxed),
-		g_elimWitch.load(std::memory_order_relaxed));
-	const bool streamOk = !ferror(f);
+		values[0], values[1], values[2], values[3], values[4],
+		values[5], values[6], values[7], values[8]);
+	const bool streamOk = written > 0 && !ferror(f);
 	const bool closeOk = fclose(f) == 0;
-	const bool writeOk = streamOk && closeOk;
-	if (!writeOk || !MoveFileExA(temp, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
+	if (!streamOk || !closeOk || !MoveFileExA(temp, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
 		DeleteFileA(temp);
-		g_elimPersistDirty.store(true, std::memory_order_release);
+		return false;
 	}
+	return true;
 }
 
-void ElimPersistDeactivate() {
-	g_elimPersistLoadPending.store(false, std::memory_order_release);
-	if (g_elimPersistActive.exchange(false, std::memory_order_acq_rel)
-		&& g_elimPersistDirty.load(std::memory_order_acquire))
-		g_elimPersistSavePending.store(true, std::memory_order_release);
+void Deactivate() {
+	if (!active.load(std::memory_order_relaxed)) return;
+	// Later disconnects and chapter resets can erase the live HUD before the
+	// worker pumps. The closing session keeps its own totals through that gap.
+	{
+		CounterTransition transition;
+		for (size_t i = 0; i < _countof(counters); ++i)
+			atClose[i].store(counters[i]->load(std::memory_order_relaxed), std::memory_order_release);
+		active.store(false, std::memory_order_release);
+	}
+	if (dirty.load(std::memory_order_acquire))
+		savePending.store(true, std::memory_order_release);
 }
 
 } // namespace
 
 void ElimPersistStartup(bool enabled, int mode) {
-	g_elimPersistActive.store(enabled && mode == 3, std::memory_order_release);
-	ElimPersistLoad();
+	if (!enabled || mode != 3) return;
+	nextEnable = Resume::Restore;
+	active.store(true, std::memory_order_release);
+	awaitingDisk.store(true, std::memory_order_release);
+	if (ReadInitialCounts()) ElimPersistApplyLoaded();
 }
 
 void ElimPersistWorker(bool shutdown) {
-	if (g_elimPersistLoadPending.exchange(false, std::memory_order_acq_rel))
-		ElimPersistLoad();
-	if (g_elimPersistSavePending.exchange(false, std::memory_order_acq_rel)
-		|| (shutdown && g_elimPersistActive.load(std::memory_order_acquire)))
-		ElimPersistSaveWorker();
+	const bool load = loadPending.exchange(false, std::memory_order_acq_rel);
+	const bool save = savePending.exchange(false, std::memory_order_acq_rel) || shutdown;
+	if (!load && !save) return;
+	if (awaitingDisk.load(std::memory_order_acquire)
+		&& (active.load(std::memory_order_acquire) || dirty.load(std::memory_order_acquire))
+		&& !ReadInitialCounts()) return;
+	if (!save || !dirty.exchange(false, std::memory_order_acq_rel)) return;
+	Counts values;
+	if (!SnapshotForSave(values)) {
+		dirty.store(true, std::memory_order_release);
+		savePending.store(true, std::memory_order_release);
+	} else if (!WriteCounts(values)) {
+		dirty.store(true, std::memory_order_release);
+	}
+}
+
+void ElimPersistApplyLoaded() {
+	if (!awaitingDisk.load(std::memory_order_relaxed) || !active.load(std::memory_order_relaxed)
+		|| !diskReady.load(std::memory_order_acquire)) return;
+	CounterTransition transition;
+	if (validFile) {
+		for (size_t i = 0; i < _countof(counters); ++i) {
+			const int current = counters[i]->load(std::memory_order_relaxed);
+			// A concurrent event credit between the sample and the add must survive.
+			const long long merged = WithInitialCount(i, current);
+			counters[i]->fetch_add(static_cast<int>(merged - current), std::memory_order_release);
+		}
+	}
+	awaitingDisk.store(false, std::memory_order_release);
 }
 
 void ElimPersistOnModeChange(int previous, int mode, bool enabled) {
 	if (mode == 3) {
-		// Explicitly selecting persistence adopts the current session counters.
-		g_elimPersistLoaded.store(true, std::memory_order_release);
-		g_elimPersistActive.store(enabled, std::memory_order_release);
-		g_elimPersistDirty.store(enabled, std::memory_order_release);
+		// Selecting the mode adopts live counters. A disabled HUD can leave a
+		// closing save in flight, so defer adoption until the HUD is enabled.
+		nextEnable = Resume::Adopt;
+		if (enabled) ElimPersistOnHudToggle(true, mode);
 	} else if (previous == 3) {
-		ElimPersistDeactivate();
+		Deactivate();
 	}
 }
 
 void ElimPersistOnHudToggle(bool enabled, int mode) {
 	if (mode != 3) return;
 	if (!enabled) {
-		ElimPersistDeactivate();
+		Deactivate();
 		return;
 	}
-	g_elimPersistActive.store(true, std::memory_order_release);
-	if (!g_elimPersistLoaded.load(std::memory_order_acquire))
-		g_elimPersistLoadPending.store(true, std::memory_order_release);
+	{
+		CounterTransition transition;
+		if (nextEnable == Resume::Adopt) {
+			awaitingDisk.store(false, std::memory_order_release);
+		} else if (nextEnable == Resume::Restore) {
+			for (size_t i = 0; i < _countof(counters); ++i)
+				counters[i]->store(atClose[i].load(std::memory_order_relaxed), std::memory_order_release);
+		} else {
+			for (size_t i = 0; i < _countof(counters); ++i)
+				atEnable[i] = counters[i]->load(std::memory_order_relaxed);
+			awaitingDisk.store(true, std::memory_order_release);
+		}
+		nextEnable = Resume::Restore;
+		active.store(true, std::memory_order_release);
+	}
+	if (awaitingDisk.load(std::memory_order_relaxed) && !diskReady.load(std::memory_order_acquire))
+		loadPending.store(true, std::memory_order_release);
 	else
-		g_elimPersistDirty.store(true, std::memory_order_release);
+		dirty.store(true, std::memory_order_release);
 }
 
 bool ElimPersistOnWorldBoundary(bool disconnected) {
-	if (g_elimPersistActive.load(std::memory_order_acquire)) {
-		g_elimPersistSavePending.store(true, std::memory_order_release);
+	if (active.load(std::memory_order_acquire)) {
+		savePending.store(true, std::memory_order_release);
 	} else if (disconnected) {
 		ElimResetCounts();
 		return true;
@@ -188,8 +241,8 @@ bool ElimPersistOnWorldBoundary(bool disconnected) {
 }
 
 void ElimPersistMarkChanged() {
-	if (g_elimPersistActive.load(std::memory_order_relaxed))
-		g_elimPersistDirty.store(true, std::memory_order_release);
+	if (active.load(std::memory_order_relaxed))
+		dirty.store(true, std::memory_order_release);
 }
 
 struct ElimTankDedupSlot {
@@ -243,15 +296,15 @@ bool ElimTankEventIsDup(int uid, ElimTankSource event) {
 }
 
 void ElimResetCounts() {
-	g_elimSi.store(0, std::memory_order_relaxed);
-	g_elimCi.store(0, std::memory_order_relaxed);
-	g_elimSiMelee.store(0, std::memory_order_relaxed);
-	g_elimSkeet.store(0, std::memory_order_relaxed);
-	g_elimMeleeSkeet.store(0, std::memory_order_relaxed);
-	g_elimHs.store(0, std::memory_order_relaxed);
-	g_elimHsPool.store(0, std::memory_order_relaxed);
-	g_elimTank.store(0, std::memory_order_relaxed);
-	g_elimWitch.store(0, std::memory_order_relaxed);
+	{
+		CounterTransition transition;
+		// A manual reset supersedes an in-flight first load. A disconnected,
+		// inactive HUD only resets the displayed counters, never the closed save.
+		if (active.load(std::memory_order_relaxed))
+			awaitingDisk.store(false, std::memory_order_release);
+		for (auto* counter : counters)
+			counter->store(0, std::memory_order_release);
+	}
 	ElimTankDedupClear();
 	ElimPersistMarkChanged();
 }
