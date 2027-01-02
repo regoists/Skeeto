@@ -38,6 +38,103 @@ bool SkeetoNavUploadRgba(int,const unsigned char*,int width,int height){
 bool SkeetoNavTraceLine(const float*,const float*,unsigned,void*,void*,unsigned){return false;}
 static void Check(bool value,const char* name){++checks;if(!value){++failures;std::printf("FAIL %s\n",name);}}
 using namespace supplyradar;
+
+// Independent contract from the pre-binding adapter. Reordering Settings must
+// not reorder the public keys, change ranges, or let writes leak into a neighbor.
+static void NavigationSettingsContract() {
+    using namespace skeeto_nav;
+    struct Expected { const char* key; int* field; int initial, lo, hi; };
+    const Expected expected[] = {
+        {"skeeto_nav_enable", &settings.enabled, 0, 0, 1},
+        {"skeeto_nav_size", &settings.size, 300, 180, 480},
+        {"skeeto_nav_range", &settings.range, 1200, 600, 4200},
+        {"skeeto_nav_rotate", &settings.rotate, 1, 0, 1},
+        {"skeeto_nav_teammates", &settings.teammates, 1, 0, 1},
+        {"skeeto_nav_x", &settings.posX, 0, 0, 10000},
+        {"skeeto_nav_y", &settings.posY, 0, 0, 10000},
+        {"skeeto_nav_opacity", &settings.opacity, 235, 80, 255},
+        {"skeeto_nav_navigation", &settings.navigation, 0, 0, 1},
+        {"skeeto_nav_goal", &settings.goal, 0, 0, 16},
+        {"skeeto_nav_items", &settings.items, 0, 0, 1},
+        {"skeeto_nav_item_range", &settings.itemRange, 1200, 300, 2400},
+        {"skeeto_nav_item_ammo", &settings.itemAmmo, 1, 0, 1},
+        {"skeeto_nav_item_bile", &settings.itemBile, 1, 0, 1},
+        {"skeeto_nav_item_molotov", &settings.itemMolotov, 1, 0, 1},
+        {"skeeto_nav_item_pills", &settings.itemPills, 1, 0, 1},
+        {"skeeto_nav_item_medkit", &settings.itemMedkit, 1, 0, 1},
+        {"skeeto_nav_item_pipebomb", &settings.itemPipeBomb, 1, 0, 1},
+        {"skeeto_nav_item_adrenaline", &settings.itemAdrenaline, 1, 0, 1},
+        {"skeeto_nav_item_defib", &settings.itemDefib, 1, 0, 1},
+        {"skeeto_nav_item_laser", &settings.itemLaser, 1, 0, 1},
+        {"skeeto_nav_item_weapons", &settings.itemWeapons, 1, 0, 1},
+        {"skeeto_nav_weapon_unknown", &settings.weapons[0], 1, 0, 1},
+        {"skeeto_nav_weapon_ak", &settings.weapons[1], 1, 0, 1},
+        {"skeeto_nav_weapon_m4", &settings.weapons[2], 1, 0, 1},
+        {"skeeto_nav_weapon_30", &settings.weapons[3], 1, 0, 1},
+        {"skeeto_nav_weapon_15", &settings.weapons[4], 1, 0, 1},
+        {"skeeto_nav_weapon_mac", &settings.weapons[5], 1, 0, 1},
+        {"skeeto_nav_weapon_uzi", &settings.weapons[6], 1, 0, 1},
+        {"skeeto_nav_weapon_awp", &settings.weapons[7], 1, 0, 1},
+        {"skeeto_nav_weapon_scout", &settings.weapons[8], 1, 0, 1},
+        {"skeeto_nav_weapon_scar", &settings.weapons[9], 1, 0, 1},
+        {"skeeto_nav_weapon_grenade", &settings.weapons[10], 1, 0, 1},
+        {"skeeto_nav_weapon_m60", &settings.weapons[11], 1, 0, 1},
+        {"skeeto_nav_weapon_pistol", &settings.weapons[12], 1, 0, 1},
+        {"skeeto_nav_weapon_magnum", &settings.weapons[13], 1, 0, 1},
+        {"skeeto_nav_weapon_pump", &settings.weapons[14], 1, 0, 1},
+        {"skeeto_nav_weapon_chrome", &settings.weapons[15], 1, 0, 1},
+        {"skeeto_nav_weapon_auto", &settings.weapons[16], 1, 0, 1},
+        {"skeeto_nav_weapon_spas", &settings.weapons[17], 1, 0, 1},
+        {"skeeto_nav_weapon_mp5", &settings.weapons[18], 1, 0, 1},
+        {"skeeto_nav_weapon_sg552", &settings.weapons[19], 1, 0, 1},
+        {"skeeto_nav_weapon_melee", &settings.weapons[20], 1, 0, 1},
+        {"skeeto_nav_weapon_chainsaw", &settings.weapons[21], 1, 0, 1},
+        {"skeeto_nav_world_navigation", &settings.worldNavigation, 1, 0, 1},
+        {"skeeto_nav_refresh_fps", &settings.refreshFps, 10, 10, 120},
+        {"skeeto_nav_style", &settings.style, 2, 0, 3},
+        {"skeeto_nav_world_arrow_color", &settings.worldArrowColor, 0, 0, 6},
+        {"skeeto_nav_world_hud_x", &settings.worldHudX, 5000, 0, 10000},
+        {"skeeto_nav_world_hud_y", &settings.worldHudY, 1400, 0, 10000},
+        {"skeeto_nav_shape", &settings.shape, 0, 0, 1},
+        {"skeeto_nav_world_hud", &settings.worldHud, 1, 0, 1},
+        {"skeeto_nav_item_style", &settings.itemStyle, 0, 0, 1},
+        {"skeeto_nav_item_gascan", &settings.extraSupplies[0], 1, 0, 1},
+        {"skeeto_nav_item_fireworks", &settings.extraSupplies[1], 1, 0, 1},
+        {"skeeto_nav_item_cola", &settings.extraSupplies[2], 1, 0, 1},
+        {"skeeto_nav_item_gnome", &settings.extraSupplies[3], 1, 0, 1},
+        {"skeeto_nav_item_explosive_ammo", &settings.extraSupplies[4], 1, 0, 1},
+        {"skeeto_nav_item_incendiary_ammo", &settings.extraSupplies[5], 1, 0, 1},
+        {"skeeto_nav_height_window", &settings.heightWindow, 96, 32, 320},
+        {"skeeto_nav_enemies", &settings.enemies, 1, 0, 1},
+    };
+    static_assert(_countof(expected)==kSettingCount);
+    ResetDefaults();
+    for (int i=0;i<kSettingCount;++i) {
+        const Expected& e=expected[i];
+        Check(Key(i) && !std::strcmp(Key(i),e.key) && Minimum(i)==e.lo && Maximum(i)==e.hi,e.key);
+        Check(*e.field==e.initial && Get(i)==e.initial,e.key);
+        for (int v : {e.lo-1,e.lo,e.hi,e.hi+1}) {
+            Set(i,v);
+            int normalized=v<e.lo ? e.lo : v>e.hi ? e.hi : v;
+            Check(Get(i)==normalized && *e.field==normalized,e.key);
+            for (int j=0;j<kSettingCount;++j) if (j!=i)
+                Check(*expected[j].field==expected[j].initial,expected[j].key);
+        }
+        Set(i,e.initial);
+    }
+    for (int v=0;v<=130;++v) {
+        Set(45,v);
+        const int snapped=v<10 ? 10 : v>120 ? 120 : ((v+2)/5)*5;
+        Check(Get(45)==snapped && settings.refreshFps==snapped,"refresh rate rounds to nearest five");
+    }
+    ResetDefaults();
+    for (int i : {-1,kSettingCount,kSettingCount+1}) {
+        Set(i,1);
+        Check(!Get(i) && !Key(i) && !Minimum(i) && !Maximum(i),"no persistence for transient actions");
+    }
+    for (const Expected& e:expected) Check(*e.field==e.initial,e.key);
+}
+
 static void NavigationConsumers() {
     for (int mask=0; mask<16; ++mask) {
         skeeto_nav::ResetDefaults();
@@ -793,4 +890,4 @@ static void DeferredNav(){
     Check(!mapmeta::identity[0]&&!mapmeta::Checkpoint()&&!navFile&&navCloses==1&&!inSession,"the last consumer releases both");
     reset();supplyScanReady=false;radarReady=false;laserModelCalls=0;filesystem=savedFilesystem;
 }
-int main(){NavigationConsumers();enemy_fixture::Markers();SharedMapMetadata();DeferredNav();NavigationCuesAndProgress();MapNoticeSelection();GroundArrowDetail();DefaultsAndIsolation();LaserPrecache();FilteredDiscovery();RequestedSupplyLabels();StockSupplyInspection();SavedLayoutSurvivesMapCleanup();LiveEditing();MenuDrivenEditStart();ScanBudgetAndRecovery();MapUploadRecovery();ArtworkAndFonts(true);ArtworkAndFonts(false);StatsLine();std::printf("%d runtime checks, %d failures\n",checks,failures);return failures?1:0;}
+int main(){NavigationSettingsContract();NavigationConsumers();enemy_fixture::Markers();SharedMapMetadata();DeferredNav();NavigationCuesAndProgress();MapNoticeSelection();GroundArrowDetail();DefaultsAndIsolation();LaserPrecache();FilteredDiscovery();RequestedSupplyLabels();StockSupplyInspection();SavedLayoutSurvivesMapCleanup();LiveEditing();MenuDrivenEditStart();ScanBudgetAndRecovery();MapUploadRecovery();ArtworkAndFonts(true);ArtworkAndFonts(false);StatsLine();std::printf("%d runtime checks, %d failures\n",checks,failures);return failures?1:0;}

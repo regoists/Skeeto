@@ -735,24 +735,74 @@ const wchar_t* RadarStatus(){
 }
 unsigned RadarStats(char* out,unsigned capacity){return supplyradar::Stats(out,capacity);}
 
-int Get(int index){return index>=0&&index<kSettingCount?((int*)&settings)[index]:0;}
+int Get(int index) {
+    return index >= 0 && index < kSettingCount ? controls::specs[index].field(settings) : 0;
+}
 const char* Key(int index){return index>=0&&index<kSettingCount?controls::specs[index].name:nullptr;}
 int Minimum(int index){return index>=0&&index<kSettingCount?controls::specs[index].minimum:0;}
 int Maximum(int index){return index>=0&&index<kSettingCount?controls::specs[index].maximum:0;}
 void ResetDefaults(){enemy_scan::Reset();settings=controls::Settings{};}
-void Set(int index,int value){if(index<0||index>=kSettingCount)return;value=Limit(value,Minimum(index),Maximum(index));if(index==controls::RefreshIndex)value=10+5*((value-10+2)/5);int& slot=((int*)&settings)[index];if(slot==value)return;slot=value;
-    // The map was loaded for the radar only; the minimap / world route now needs its NAV.
-    if(value)LoadDeferredNav();
-    if(index==controls::EnemiesIndex){enemy_scan::Reset();lastFrame=0;return;}
-    if(index==10&&!value)ReleaseArtworkIfUnused();
-    if(index==controls::ItemStyleIndex){labelRaster=~0u;ReleaseArtworkIfUnused();}
-    if((index==8||index==controls::WorldIndex||index==0)&&!value&&
-       (!settings.navigation||(!settings.enabled&&!settings.worldNavigation)))navigator.DisableProbes();
-    if(index==0&&!value){if(Active())ResetMinimapPresentation();else ResetSession();ReleaseArtworkIfUnused();return;}
-    if(index==8&&!value){if(!progressEnabled)navigator.Clear();worldOverlay.Clear();}
-    if((index==8||index==controls::WorldIndex)&&!Active()){ResetSession();return;}
-    if(index==9){if(navigator.prepared)navigator.Select(value);}
-    else if(index!=controls::WorldHudIndex&&index!=controls::ItemStyleIndex&&(index<controls::WorldArrowColorIndex||index>controls::WorldHudYIndex)){sceneValid=terrainValid=false;itemCursor=0;lastItemPoll=lastRoutePoll=lastFrame=0;}}
+void Set(int index, int value) {
+    using controls::Change;
+    if (index < 0 || index >= kSettingCount) return;
+    const auto& spec = controls::specs[index];
+    value = Limit(value, spec.minimum, spec.maximum);
+    if (spec.step > 1)
+        value = spec.minimum + ((value - spec.minimum + spec.step / 2) / spec.step) * spec.step;
+    int& slot = spec.field(settings);
+    if (slot == value) return;
+    slot = value;
+
+    // A radar-only map may now need its deferred NAV data.
+    if (value) LoadDeferredNav();
+    const Change change = spec.change;
+    if (!value && (change == Change::Minimap || change == Change::Route || change == Change::WorldRoute)
+        && (!settings.navigation || (!settings.enabled && !settings.worldNavigation)))
+        navigator.DisableProbes();
+    switch (change) {
+    case Change::Enemies:
+        enemy_scan::Reset();
+        lastFrame = 0;
+        return;
+    case Change::ItemStyle:
+        labelRaster = ~0u;
+        ReleaseArtworkIfUnused();
+        return;
+    case Change::Overlay:
+        return;
+    case Change::Goal:
+        if (navigator.prepared) navigator.Select(value);
+        return;
+    case Change::Items:
+        if (!value) ReleaseArtworkIfUnused();
+        break;
+    case Change::Minimap:
+        if (!value) {
+            if (Active()) ResetMinimapPresentation();
+            else ResetSession();
+            ReleaseArtworkIfUnused();
+            return;
+        }
+        break;
+    case Change::Route:
+        if (!value) {
+            if (!progressEnabled) navigator.Clear();
+            worldOverlay.Clear();
+        }
+        [[fallthrough]];
+    case Change::WorldRoute:
+        if (!Active()) {
+            ResetSession();
+            return;
+        }
+        break;
+    case Change::Scene:
+        break;
+    }
+    sceneValid = terrainValid = false;
+    itemCursor = 0;
+    lastItemPoll = lastRoutePoll = lastFrame = 0;
+}
 void Reload(){if(!Active())return;char name[240]{};CopyText(name,sizeof name,mapName);StartMap(name);}
 void InvalidateFonts(){fontSize=supplyFontSize=worldFontSize=0;mapRetry={};supplyradar::InvalidateFonts();}
 void Shutdown(){ResetSession();supplyradar::ReleaseArtwork();supplyradar::UnloadFonts();supplyradar::options::values[0]=0;settings.enabled=0;ready=false;}
