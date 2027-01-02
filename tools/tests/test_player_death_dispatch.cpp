@@ -1,5 +1,6 @@
 // The Python runner inserts the production subscribers. Only external effects are sinks.
-#include "clientux/system/skeeto_game_events_shared.h"
+#include <Windows.h>
+#include <cstdlib>
 #include <atomic>
 #include <cassert>
 #include <cstdio>
@@ -30,12 +31,11 @@ static int EngLocal() { return 1; }
 static int EngPlayerForUserID(int id) { return id > 100 && id <= 164 ? id - 100 : 0; }
 static int g_localUserId = 101;
 static void RefreshLocalUserId() {}
-static int g_deathLogLeft = 1, g_skipLogLeft = 1;
 static void Log(const char*, ...) {}
 static DWORD nowMs = 1000;
 #define GetTickCount() nowMs
 
-static bool g_optClientNoCorpseSi = true, g_optClientNoCorpseCi, g_optClientDmgNum = true;
+static bool g_optClientNoCorpseSi = true, g_optClientNoCorpseCi;
 static bool g_optElim = true, g_optKillFx = true, g_optWorldLevel = true;
 static bool g_optWorldMeleeSkeet = true, g_optWorldSkeet = true;
 static bool g_optParry = true, g_optParrySkeet = true, g_optParryMeleeSkeet = true, g_optParryLevel = true;
@@ -43,15 +43,12 @@ static bool checkpoint, suite, airborneHit, charge, tracking = true;
 static int g_elimTankMode;
 static std::atomic_int g_elimSi{}, g_elimTank{}, g_elimHsPool{}, g_elimHs{};
 static std::atomic_int g_elimSiMelee{}, g_elimMeleeSkeet{}, g_elimSkeet{};
-static ElimTankDedupSlot g_elimTankDedup[4]{};
-static DWORD g_elimTankUnmatchedAt[2][4]{};
 static bool CkptZombieKillsReady() { return checkpoint; }
 enum { HudPartKills };
 static bool HudSuitePartEnabled(int) { return suite; }
 static bool DissAnyWanted() { return false; }
 static bool AttackAirborneTrackingWanted() { return tracking; }
 static bool AttackChargerTrackingWanted() { return tracking; }
-static bool AttackWasCharging(int) { return charge; }
 static bool AttackChargeWindow(int) { return charge; }
 
 static std::string trace;
@@ -70,7 +67,7 @@ static void ChapStatsIdleDeath(int slot, int uid, const char*) {
 	assert(slot == 3 && uid == 103);
 	Note("idle");
 }
-static void EnqueueDamageEvent(void*, bool death) { assert(death); Note("queued"); }
+static void EnqueueSpecialDeath(int userid) { assert(userid == 102); Note("queued"); }
 static void KillStreakHudOnSpecialDeath(const char*) { Note("streak"); }
 static bool VictimWasAirborne(int, bool) { return airborneHit; }
 static bool ConsumeAirborneKill(int ent, bool jockey) {
@@ -84,6 +81,11 @@ static void ElimPersistMarkChanged() { Note("save"); }
 enum class DamageKillTier { Special, Boss };
 static bool DamageKillHudWanted() { return true; }
 static void DamageKillHudOnKill(DamageKillTier tier, int ent, const float* p, bool hs) {
+	if (!p) {
+		assert(ent == 2 && tier == DamageKillTier::Boss && !hs);
+		Note("boss-final");
+		return;
+	}
 	assert(ent == 2 && p[0] == 1 && p[1] == 2 && p[2] == 3);
 	Note(tier == DamageKillTier::Boss ? "boss" : hs ? "special-hs" : "special");
 }
@@ -105,11 +107,14 @@ static void FireFX(const char* name, float x, float y, float z) {
 	Note(name);
 }
 
+static void TankRockNoticeClearUser(int uid) { assert(uid == 102); Note("rock"); }
+static void BossDmgBoardOnTankKilled(int uid) { assert(uid == 102); Note("board"); }
+
 // PRODUCTION
 
 static void Check(Death death, const char* expected) {
 	trace.clear();
-	Dispatch(&death);
+	DispatchPlayerDeath(&death);
 	if (trace != expected) {
 		fprintf(stderr, "%s expected [%s], got [%s]\n", death.victim, expected, trace.c_str());
 		exit(1);
@@ -149,7 +154,14 @@ int main() {
 
 	g_elimTankMode = 1;
 	Check({"Tank",103,102,3}, "mark tank slayer stagger feed other pin idle save tab ");
-	assert(g_elimTank == 1 && ElimTankEventIsDup(102,1));
+	Death finalTank{"Tank"};
+	trace.clear();
+	DispatchTankKill(&finalTank);
+	assert(trace == "rock boss-final board " && g_elimTank == 1);
+	finalTank.attacker=103; finalTank.attackerEnt=3;
+	trace.clear();
+	DispatchTankKill(&finalTank);
+	assert(trace == "rock board " && g_elimTank == 1);
 	nowMs += 3000;
 	Check({"Tank"}, "mark tank slayer stagger feed own pin queued streak save boss feedback parry tab ");
 	assert(g_elimTank == 1);
@@ -159,7 +171,22 @@ int main() {
 	ElimTankDedupClear();
 	checkpoint = true;
 	Check({"Tank"}, "mark tank slayer stagger feed own pin queued streak save boss feedback parry tab ");
-	assert(g_elimTank == 2 && g_elimSi == 7 && ElimTankEventIsDup(102,1));
-	assert(!ElimTankEventIsDup(0,0) && !ElimTankEventIsDup(0,0));
-	assert(ElimTankEventIsDup(0,1) && ElimTankEventIsDup(0,1) && !ElimTankEventIsDup(0,1));
+	assert(g_elimTank == 2 && g_elimSi == 7 && ElimTankEventIsDup(102, ElimTankSource::TankKilled));
+	ElimTankDedupClear();
+	trace.clear();
+	DispatchTankKill(&finalTank);
+	assert(trace == "rock board save " && g_elimTank == 3);
+	Check({"Tank",103,102,3}, "mark tank slayer stagger feed other pin idle tab ");
+	assert(g_elimTank == 3);
+	// Two id-less Tanks can generate two player events before either final notification.
+	for (int i=0; i<2; ++i) assert(!ElimTankEventIsDup(0, ElimTankSource::PlayerDeath));
+	for (int i=0; i<2; ++i) assert(ElimTankEventIsDup(0, ElimTankSource::TankKilled));
+	assert(!ElimTankEventIsDup(0, ElimTankSource::TankKilled));
+
+	// Parry also consumes an otherwise hidden Charger charge window.
+	suite = tracking = false;
+	Check({"Charger",101,102,1,true}, "mark tank slayer stagger feed own pin queued streak special feedback parry-level tab ");
+	Check({"hunter"}, "mark tank slayer stagger feed own pin streak feedback parry tab ");
+	for (const char* si : {"Smoker", "Boomer", "Spitter"})
+		Check({si}, "mark tank slayer stagger feed own pin queued streak special feedback parry tab ");
 }

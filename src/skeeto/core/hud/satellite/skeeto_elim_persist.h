@@ -22,4 +22,5 @@ void ElimPersistSaveWorker();
 void ElimPersistMarkChanged();
 void ElimPersistDeactivate();
 void ElimResetCounts();
-void ElimTankDedupClear();
+enum class ElimTankSource { PlayerDeath, TankKilled };
+bool ElimTankEventIsDup(int uid, ElimTankSource event);

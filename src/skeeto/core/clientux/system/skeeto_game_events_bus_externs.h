@@ -25,11 +25,6 @@ void HudMapEnterStableArm(const char* why);
 void HudPostMissionQuietBegin(const char* why);
 void XhairHideNow();
 
-bool TabBoardEnabled();
-void TabBoardOnPlayerDeath(void* ev);
-void TabBoardCountKill(int uid, bool si);
-void TabBoardUncountCiKill(int uid);
-
 void HazHudClearZones();
 void SilentSiOnPlayerSpawn(void* ev);
 void SilentSiClear(bool suppressExisting);
@@ -37,10 +32,6 @@ void FinaleRescueHudStart(const char* eventName);
 void FinaleRescueHudClear();
 void FinaleRescueHudOnTankSpawn();
 void FinaleRescueHudOnVehicleReady();
-void TankRockNoticeOnAbilityUse(void* ev);
-void TankRockNoticeOnRockKilled();
-void TankRockNoticeClearUser(int userId);
-void TankRockNoticeClear();
 void AdrenHudOnLocalUsed();
 void TankSpawnNoticeClear();
 void ElimOnMissionLost();

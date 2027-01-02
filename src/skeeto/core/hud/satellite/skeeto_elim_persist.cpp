@@ -141,6 +141,56 @@ void ElimPersistDeactivate() {
 		g_elimPersistSavePending.store(true, std::memory_order_release);
 }
 
+struct ElimTankDedupSlot {
+	int uid = 0;
+	DWORD at = 0;
+};
+
+static ElimTankDedupSlot g_elimTankDedup[4]{}; // overlapping multi-Tank deaths need more than one uid
+static DWORD g_elimTankUnmatchedAt[2][4]{};    // id-less player_death / tank_killed pairing
+
+static void ElimTankDedupClear() {
+	memset(g_elimTankDedup, 0, sizeof(g_elimTankDedup));
+	memset(g_elimTankUnmatchedAt, 0, sizeof(g_elimTankUnmatchedAt));
+}
+
+bool ElimTankEventIsDup(int uid, ElimTankSource event) {
+	const DWORD now = GetTickCount();
+	if (uid > 0) {
+		int put = 0;
+		for (int i = 0; i < 4; ++i) {
+			if (g_elimTankDedup[i].at && now - g_elimTankDedup[i].at <= 3000u
+				&& g_elimTankDedup[i].uid == uid)
+				return true;
+			if (!g_elimTankDedup[i].at || now - g_elimTankDedup[i].at > 3000u
+				|| g_elimTankDedup[i].at < g_elimTankDedup[put].at)
+				put = i;
+		}
+		g_elimTankDedup[put] = {uid, now};
+		return false;
+	}
+	// Without an id, only pair opposite event sources. Repeated same-source events
+	// can be distinct Tanks on multi-Tank servers and must each remain countable.
+	const int source = event == ElimTankSource::TankKilled ? 1 : 0;
+	const int other = source ^ 1;
+	for (int i = 0; i < 4; ++i) {
+		if (g_elimTankUnmatchedAt[other][i]
+			&& now - g_elimTankUnmatchedAt[other][i] <= 3000u) {
+			g_elimTankUnmatchedAt[other][i] = 0;
+			return true;
+		}
+	}
+	int put = 0;
+	for (int i = 0; i < 4; ++i) {
+		if (!g_elimTankUnmatchedAt[source][i]
+			|| now - g_elimTankUnmatchedAt[source][i] > 3000u
+			|| g_elimTankUnmatchedAt[source][i] < g_elimTankUnmatchedAt[source][put])
+			put = i;
+	}
+	g_elimTankUnmatchedAt[source][put] = now;
+	return false;
+}
+
 void ElimResetCounts() {
 	g_elimSi.store(0, std::memory_order_relaxed);
 	g_elimCi.store(0, std::memory_order_relaxed);

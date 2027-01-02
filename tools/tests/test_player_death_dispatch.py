@@ -8,18 +8,22 @@ from test_support.harness import block, compile_run, locate, require_block
 
 
 def production():
-    events = locate("skeeto_game_events.cpp")
-    dispatch = require_block(events, r"^void GameEventsHandle\(")
-    death = block(dispatch, r'else if \(!strcmp\(n, "player_death"\)\) \{')
-    chapter = re.search(r"if \(g_chapStatsSettings.enabled\) ChapStatsOnEvent\(n, ev\);", dispatch)
-    assert chapter and chapter.start() < dispatch.index(death)
+    dispatch = require_block(locate("skeeto_game_events.cpp"), r"^void GameEventsHandle\(")
+    assert 'const bool playerDeath = n && !strcmp(n, "player_death");' in dispatch
+    death = block(dispatch, r"if \(playerDeath\) \{")
+    assert re.search(r"DispatchPlayerDeath\(ev\);\s*return;", death)
+    assert dispatch.index("MainUiBattleOnEventBeforeChapterStats(n);") < dispatch.index(death)
+    assert dispatch.index(death) < dispatch.index("ChapStatsOnEvent(n, ev);")
+    tank = block(dispatch, r'else if \(!strcmp\(n, "tank_killed"\)\) \{')
+    assert "DispatchTankKill(ev);" in tank
+    elim = locate("skeeto_elim_persist.cpp").read_text(encoding="utf-8-sig")
+    assert "ElimTankDedupClear();" in block(elim, r"^void ElimResetCounts\(")
+    player = locate("skeeto_player_death.cpp").read_text(encoding="utf-8-sig")
     return "\n".join((
         require_block(locate("skeeto_attack_attribution.cpp"), r"^bool IsLocalAttacker\("),
-        require_block(events, r"^void ElimTankDedupClear\("),
-        require_block(events, r"^static bool ElimTankEventIsDup\("),
-        require_block(events, r"^static void OnDeath\("),
-        'void Dispatch(void* ev) { const char* n = "player_death";',
-        chapter.group(), death.removeprefix("else "), "}",
+        require_block(locate("skeeto_elim_persist.h"), r"^enum class ElimTankSource ") + ";",
+        elim[elim.index("struct ElimTankDedupSlot"):elim.index("void ElimResetCounts(")],
+        player[player.index("static int g_deathLogLeft"):],
     ))
 
 

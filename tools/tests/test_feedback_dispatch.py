@@ -567,25 +567,25 @@ static bool ExtraCase(int test) {
         ok &= Check(bars==0 && damages==0 && traceCalls==0,"gun cone retains the original 0.93 cosine threshold");
     } else if(test==55) {
         TestEvent event{102};
-        for(int i=0; i<kDamageEventQueueMax; ++i) EnqueueDamageEvent(&event,true);
-        event.userid=103; EnqueueDamageEvent(&event,true);
+        for(int i=0; i<kDamageEventQueueMax; ++i) EnqueueSpecialDeath(event.userid);
+        event.userid=103; EnqueueSpecialDeath(event.userid);
         event.userid=0; // The listener's event has already expired by Paint.
         ok &= Check(g_damageEventsPending && g_damageEventCount==64, "death queue cap and pending");
         DrainDamageEventQueue();
         ok &= Check(!g_damageEventsPending && deathCalls==64 && deathSlot==2, "death queue owns only copied data; overflow drops newest");
     } else if(test==56) {
         TestEvent event{102};
-        EnqueueDamageEvent(&event,true); ++g_feedbackQueueEpoch; DrainDamageEventQueue();
-        EnqueueDamageEvent(&event,true); uidOffset=200; DrainDamageEventQueue();
-        uidOffset=100; EnqueueDamageEvent(&event,true); tickNow+=5001; DrainDamageEventQueue();
-        EnqueueDamageEvent(&event,true); g_engine=nullptr; DrainDamageEventQueue();
+        EnqueueSpecialDeath(event.userid); ++g_feedbackQueueEpoch; DrainDamageEventQueue();
+        EnqueueSpecialDeath(event.userid); uidOffset=200; DrainDamageEventQueue();
+        uidOffset=100; EnqueueSpecialDeath(event.userid); tickNow+=5001; DrainDamageEventQueue();
+        EnqueueSpecialDeath(event.userid); g_engine=nullptr; DrainDamageEventQueue();
         ok &= Check(!deathCalls && !g_damageEventsPending, "death confirmation rejects stale epoch, reused slot, timeout and disconnect");
     } else if(test==57) {
         TestEvent event{102};
-        g_optPauseSampling=true; EnqueueDamageEvent(&event,true); g_optPauseSampling=false;
-        g_optClientDmgNum=false; EnqueueDamageEvent(&event,true);
+        g_optPauseSampling=true; EnqueueSpecialDeath(event.userid); g_optPauseSampling=false;
+        g_optClientDmgNum=false; EnqueueSpecialDeath(event.userid);
         ok &= Check(!g_damageEventsPending, "paused and disabled death events are not queued");
-        g_optClientDmgNum=true; EnqueueDamageEvent(&event,true);
+        g_optClientDmgNum=true; EnqueueSpecialDeath(event.userid);
         g_optClientDmgNum=false; DrainDamageEventQueue();
         ok &= Check(!deathCalls && !g_damageEventsPending, "disable cancels pending death confirmation");
     } else if(test==58) {
@@ -687,6 +687,7 @@ class FeedbackDispatch(unittest.TestCase):
         for pattern in [r'^static void PushDamageEvent\(',
                         r'^bool ListenDamageSourceAvailable\(',
                         r'^void EnqueueDamageEvent\(',
+                        r'^void EnqueueSpecialDeath\(',
                         r'^static bool DamageEventReadTeam\(']:
             extracted += block(damage_queue, pattern) + '\n'
         extracted += damage_queue[damage_queue.index('struct ReverseFfProbe {'):

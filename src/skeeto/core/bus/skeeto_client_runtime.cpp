@@ -412,10 +412,6 @@ bool g_mainUiQuitting=false; // Paint-owned exit presentation.
 bool g_mainUiBackgroundEsc=false;
 std::atomic_bool g_mainUiUnderlay{false}; // Background lifecycle may read this owner.
 void TankSpawnNoticeClear();
-void TankRockNoticeClear();
-void TankRockNoticeClearUser(int userId);
-void TankRockNoticeOnAbilityUse(void* ev);
-
 void SurvivorGlowConfigChanged();
 
 
