@@ -229,7 +229,9 @@ static void SaveSettings() { ++saves; }
 void Log(const char*, ...) {}
 static SHORT TestKey(int vk) { return vk == down ? (SHORT)0x8000 : 0; }
 #define GetAsyncKeyState TestKey
-static bool g_menuVisible = false, g_optForceMenuBind = false, radar = false, map = false;
+#include "menu/shell/skeeto_menu_binding.h"
+MenuBracketBinding g_menuBinding;
+static bool g_menuVisible = false, radar = false, map = false;
 static std::atomic_bool g_paintGameUiVisible{ false }, g_paintInGame{ true };
 static bool HudCustomHidden() { return false; }
 namespace skeeto_nav {
@@ -259,6 +261,7 @@ static int Leave(bool& editor, int vk) {
 #include "settings/skeeto_settings_file_save.cpp"
 
 int main() {
+    g_menuBinding.force = false;
     // Radar edits persist as they are made; closing the editor saves nothing more.
     for (int vk : { VK_RETURN, VK_ESCAPE, (int)'Y', (int)'U', VK_OEM_3 }) assert(Leave(radar, vk) == 0);
     // The route point editor schedules one deferred save on any way out.

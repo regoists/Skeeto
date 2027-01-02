@@ -79,7 +79,9 @@ HARNESS = r'''
 std::atomic_bool g_run{true};
 extern "C" __declspec(dllexport) void __cdecl StopHost(){g_run=false;}
 std::atomic_bool g_ready{true},g_uiEnglish{false};
-static bool g_menuVisible=true,g_menuParked=false,g_optPluginPlatform=false,g_optForceMenuBind=true;
+#include "menu/shell/skeeto_menu_binding.h"
+MenuBracketBinding g_menuBinding{};
+static bool g_menuVisible=true,g_menuParked=false,g_optPluginPlatform=false;
 #include "menu/shell/skeeto_menu_page_ids.h"
 static int g_menuPage=kMenuPagePluginPlatform,g_menuSub=0;
 static int g_navMenuSel=0,g_vmSelected=0;

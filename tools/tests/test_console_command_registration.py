@@ -1,13 +1,13 @@
 """Offline regression for Skeeto-owned native ConCommand registration."""
 import _fixture_paths
 from pathlib import Path
+import re
 from tempfile import TemporaryDirectory
 
-from test_support.harness import CPP17, check_fixture, compile_cpp, write_cpp
+from test_support.harness import CORE, CPP17, block, check_fixture, compile_cpp, write_cpp
 
 
-ROOT = Path(__file__).resolve().parents[2]
-REGISTRATION = ROOT / "src/skeeto/core/bus/commands/skeeto_skcmd_register.cpp"
+REGISTRATION = CORE / "bus/commands/skeeto_skcmd_register.cpp"
 
 
 MOCK = r"""
@@ -22,9 +22,18 @@ MOCK = r"""
 
 static void* g_cvar = reinterpret_cast<void*>(1);
 static void* g_engine = reinterpret_cast<void*>(1);
-static bool g_optForceMenuBind = true;
-static bool g_needDefaultMenuBind = true;
-static bool g_menuDefaultBindDone = false;
+#include "menu/shell/skeeto_menu_binding.h"
+#include "settings/skeeto_settings_fields.h"
+MenuBracketBinding g_menuBinding{};
+static const SkeetoSettingsField fields[] = {
+BINDING_FIELDS
+};
+static std::string Snapshot() {
+    SkeetoSettingsSnapshot out;
+    SkeetoSettingsFieldsSave(out, fields, 2);
+    return {out.Data(), out.Size()};
+}
+static std::string lastSave;
 static unsigned g_warningLogCount = 0;
 static unsigned g_bindCount = 0;
 static unsigned g_saveCount = 0;
@@ -54,9 +63,10 @@ static void RuntimeEvent(const char* module, const char* message) {
 }
 static void EngClientCmd(const char* text) {
     assert(std::strcmp(text, "bind [ \"skeeto_menu\"") == 0);
+    assert(Snapshot() == "menu_default_bind=0\nmenu_force_bind=1\n");
     ++g_bindCount;
 }
-static void SaveSettings() { ++g_saveCount; }
+static void SaveSettings() { ++g_saveCount; lastSave = Snapshot(); }
 
 static void* __fastcall FindBase(void* instance, void*, const char* name) {
     assert(instance == g_cvar);
@@ -145,13 +155,39 @@ int main() {
         assert(!RegisterEngineCommand("foreign_cmd", cb, "test"));
     assert(g_warningLogCount == 12);
 
-    EnsureDefaultMenuBind();
-    assert(g_needDefaultMenuBind && !g_menuDefaultBindDone && !g_bindCount && !g_saveCount);
+    // A saved "not done" flag is not a request to overwrite an existing key.
     g_skeetoMenuCmdReady.store(true);
-    EnsureDefaultMenuBind();
-    assert(!g_needDefaultMenuBind && g_menuDefaultBindDone && g_bindCount == 1 && g_saveCount == 1);
-    EnsureDefaultMenuBind();
+    for (int force : {0, 1}) for (int done : {0, 1}) {
+        SkeetoSettingsFieldsLoad(fields, 2, "menu_force_bind", force ? "1" : "0", false);
+        SkeetoSettingsFieldsLoad(fields, 2, "menu_default_bind", done ? "1" : "0", false);
+        SkeetoSettingsFieldsReset(fields, 2);
+        assert(g_menuBinding.force == force && g_menuBinding.defaultDone == done);
+        g_menuBinding.PumpOnPaint();
+        assert(!g_bindCount && !g_saveCount);
+    }
+    g_menuBinding.QueueDefault();
+    g_engine = nullptr;
+    g_menuBinding.PumpOnPaint();
+    g_engine = reinterpret_cast<void*>(1);
+    g_skeetoMenuCmdReady.store(false);
+    g_menuBinding.PumpOnPaint();
+    assert(!g_menuBinding.defaultDone && !g_bindCount && !g_saveCount);
+    g_skeetoMenuCmdReady.store(true);
+    g_menuBinding.PumpOnPaint();
+    for (int i = 0; i < 1000; ++i) g_menuBinding.PumpOnPaint();
+    assert(lastSave == "menu_default_bind=1\nmenu_force_bind=1\n");
     assert(g_bindCount == 1 && g_saveCount == 1);
+
+    g_menuBinding.ToggleForce();
+    assert(lastSave == "menu_default_bind=1\nmenu_force_bind=0\n");
+    g_menuBinding.ToggleForce();
+    assert(lastSave == "menu_default_bind=0\nmenu_force_bind=1\n");
+    g_menuBinding.ToggleForce();
+    g_menuBinding.PumpOnPaint();
+    assert(g_bindCount == 1 && g_saveCount == 4);
+    g_menuBinding.ToggleForce();
+    g_menuBinding.PumpOnPaint();
+    assert(g_bindCount == 2 && g_saveCount == 6 && g_menuBinding.defaultDone);
 }
 """
 
@@ -159,11 +195,17 @@ if __name__ == "__main__":
     text = REGISTRATION.read_text(encoding="utf-8-sig")
     begin = text.index("struct OwnedEngineCommand")
     end = text.index("void RegisterSkeetoMenuCommand()", begin)
-    default_bind = text.index("void EnsureDefaultMenuBind()")
+    settings = (CORE / "settings/skeeto_menu_shell_settings.cpp").read_text(encoding="utf-8-sig")
+    fields = re.findall(r'^\s*SkeetoField\("menu_(?:default|force)_bind".*,$', settings, re.M)
+    assert len(fields) == 2
+    menu = (CORE / "menu/shell/skeeto_menu_input_runtime.cpp").read_text(encoding="utf-8-sig")
+    binding = block(text, r"^bool TryIssueDefaultMenuBind\(") + "\n"
+    for name in ("QueueDefault", "ToggleForce", "ApplyDefault"):
+        binding += block(menu, rf"^void MenuBracketBinding::{name}\(") + "\n"
     with TemporaryDirectory(prefix="skeeto-console-cmd-") as tmp:
         folder = Path(tmp)
-        fixture = write_cpp(folder / "fixture.cpp", MOCK + text[begin:end] + text[default_bind:] + CASES)
+        fixture = write_cpp(folder / "fixture.cpp", MOCK.replace("BINDING_FIELDS", "\n".join(fields)) + text[begin:end] + binding + CASES)
         exe = folder / "fixture.exe"
-        compile_cpp([fixture], exe, flags=CPP17)
+        compile_cpp([fixture, CORE / "settings/skeeto_settings_fields.cpp"], exe, flags=CPP17, includes=[CORE])
         check_fixture(exe)
     print("Native ConCommand registration tests passed.")

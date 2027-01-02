@@ -4,4 +4,5 @@
 // full Skeeto command table. Definitions live in skeeto_skcmd_register.cpp.
 void* RegisterEngineCommand(const char* name, void* cb, const char* help);
 void RegisterSkeetoMenuCommand();
-void EnsureDefaultMenuBind();
+// Paint only. Registration readiness gates the attempt, never a retry after dispatch.
+bool TryIssueDefaultMenuBind();

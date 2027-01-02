@@ -1,4 +1,5 @@
 #pragma once
+#include "menu/shell/skeeto_menu_binding.h"
 #include "menu/shell/skeeto_menu_navigate.h"
 #include "settings/skeeto_menu_shell_settings.h"
 #include "settings/skeeto_hud_visibility.h"
@@ -270,7 +271,7 @@ void MenuShellStylePaint(Line line, Rule rule, Footer footerNav, Pager pageNav,
 		case MenuStyleAction::CycleTextColor: swprintf_s(buf, 192, format, themed && !g_uiText?palette:kUiTextNames[g_uiText]); break;
 		case MenuStyleAction::CycleTitleColor: swprintf_s(buf, 192, format, themed && !g_uiTitle?palette:kUiTitleNames[g_uiTitle]); break;
 		case MenuStyleAction::CycleFont: swprintf_s(buf, 192, format, g_uiFont); break;
-		case MenuStyleAction::ToggleForceBind: toggle = g_optForceMenuBind; break;
+		case MenuStyleAction::ToggleForceBind: toggle = g_menuBinding.force; break;
 		case MenuStyleAction::ToggleOutline: toggle = g_uiOutline != 0; break;
 		case MenuStyleAction::ToggleKbListSection: toggle = g_optKbListSection; break;
 		case MenuStyleAction::CycleTheme: {

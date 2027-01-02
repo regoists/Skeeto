@@ -217,6 +217,7 @@
 #include "hud/satellite/skeeto_revive_hud.h"
 #include "bus/commands/skeeto_skcmd_register.h"
 #include "bus/skeeto_ui_reload.h"
+#include "menu/shell/skeeto_menu_binding.h"
 #include "menu/shell/skeeto_menu_input_runtime.h"
 #include "bus/skeeto_game_window.h"
 #include "menu/shell/skeeto_menu_discovery_runtime.h"
@@ -647,9 +648,6 @@ void ElimOnMissionLost() {
 }
 
 char g_gameL4d2Dir[MAX_PATH]{}; // .../Left 4 Dead 2/left4dead2
-// First-run: issue bind [ "skeeto_menu" once (existing ini never overwritten).
-bool g_needDefaultMenuBind = false;
-// g_menuDefaultBindDone -> skeeto_menu_shell_settings.*
 
 static void SettingsFilePath(char* out, size_t n) {
 	char dir[MAX_PATH]{};
@@ -738,9 +736,7 @@ static void LoadSettings() {
 	}
 	if (!settings.IsOpen()) {
 		Log("settings: no file, styles off -> %s", path);
-		g_needDefaultMenuBind = true;
-		g_menuDefaultBindDone = false;
-		g_optForceMenuBind = true;
+		g_menuBinding.QueueDefault();
 		SaveStartupSettings(path);
 		if (g_chapStatsSettings.enabled && g_chapStatsSettings.score)
 			ChapStatsScoreLoad();
@@ -1820,11 +1816,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	// remote connection. Keep the disabled path O(1); while enabled, verify at
 	// 1 Hz and write only when the client-side value actually changed.
 	ClientUxViewRollPump();
-	// Infected corpse dissolve creates client entities and must release them when
-	// the switch closes or the player leaves the map. It is not a HUD, so it
-	// cannot join HudAnyCustomPaintWanted. Closed path is a few bool checks.
-	if (g_needDefaultMenuBind)
-		EnsureDefaultMenuBind();
+	g_menuBinding.PumpOnPaint();
 	InputFocusTick();
 	FeedbackCatalogPump();
 	ReachAnimRefreshSuppress();

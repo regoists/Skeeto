@@ -8,6 +8,8 @@
 #include "settings/skeeto_hud_gate_settings.h"
 #include "macro/skeeto_macro.h"
 #include "menu/shell/skeeto_menu_input_runtime.h"
+#include "menu/shell/skeeto_menu_binding.h"
+#include "bus/commands/skeeto_skcmd_register.h"
 #include "menu/shell/skeeto_menu_route_dispatch.h"
 #include "settings/skeeto_settings_save_schedule.h"
 #include "menu/shell/skeeto_menu_input_bus_externs.h"
@@ -37,6 +39,33 @@
 
 bool g_menuVisible = false;
 bool g_menuParked = false;
+MenuBracketBinding g_menuBinding{};
+
+void MenuBracketBinding::QueueDefault() {
+	force = true;
+	defaultDone = false;
+	pending = true;
+}
+
+void MenuBracketBinding::ToggleForce() {
+	if (force) {
+		force = false;
+		defaultDone = true;
+		pending = false;
+	} else {
+		QueueDefault();
+	}
+	SaveSettings();
+}
+
+void MenuBracketBinding::ApplyDefault() {
+	if (!TryIssueDefaultMenuBind()) return;
+	defaultDone = true;
+	pending = false;
+	SaveSettings();
+	Log("menu: first-run bind [ \"skeeto_menu\"");
+}
+
 static DWORD g_menuIgnoreOpenUntil = 0;
 static DWORD g_menuCmdStamp = 0;
 
@@ -82,7 +111,7 @@ static bool MenuEatsButtonCode(int keynum) {
 	if (keynum == 49 || keynum == 50) return true;  // pad minus / plus
 	if (keynum == 62 || keynum == 63) return true;  // KEY_MINUS / KEY_EQUAL
 	if (keynum == 70) return true;                  // KEY_ESCAPE
-	if (keynum == 53 && g_optForceMenuBind) return true; // KEY_LBRACKET `[`
+	if (keynum == 53 && g_menuBinding.force) return true; // KEY_LBRACKET `[`
 	if (keynum >= 88 && keynum <= 91) return true;  // arrows (page / HUD nudge)
 	return false;
 }
@@ -122,7 +151,7 @@ bool MenuOwnsKeyEvent(int keynum, int eventcode) {
 }
 
 void MenuNoteBoundBracket(const char* binding) {
-	if (!g_optForceMenuBind && binding && _stricmp(binding, "skeeto_menu") == 0)
+	if (!g_menuBinding.force && binding && _stricmp(binding, "skeeto_menu") == 0)
 		g_menuBracketPendingAt.store(GetTickCount(), std::memory_order_release);
 }
 
@@ -134,7 +163,7 @@ static void MenuOnVk(DWORD vk) {
 		return;
 	}
 	if (vk == VK_OEM_4) {
-		if (!g_optForceMenuBind) return;
+		if (!g_menuBinding.force) return;
 		if (GetTickCount() < g_menuIgnoreOpenUntil) return;
 		MenuToggle();
 		return;
@@ -366,7 +395,7 @@ void MenuPollPaintKeys() {
 		const bool confirmEdge = MenuKeyEdge(VK_RETURN, &confirm);
 		const bool cancelEdge = MenuKeyEdge(VK_ESCAPE, &cancel) || MenuKeyEdge('Y', &chat)
 			|| MenuKeyEdge('U', &teamChat) || MenuKeyEdge(VK_OEM_3, &console)
-			|| (g_optForceMenuBind && MenuKeyEdge(VK_OEM_4, &bracket));
+			|| (g_menuBinding.force && MenuKeyEdge(VK_OEM_4, &bracket));
 		if (confirmEdge || cancelEdge) skeeto_nav::RadarEndEdit();
 		return;
 	}
@@ -411,11 +440,11 @@ void MenuPollPaintKeys() {
 	}
 
 	const bool bracketPressed = MenuKeyEdge(VK_OEM_4, &pOem4);
-	if (g_optForceMenuBind && bracketPressed && GetTickCount() >= g_menuIgnoreOpenUntil) {
+	if (g_menuBinding.force && bracketPressed && GetTickCount() >= g_menuIgnoreOpenUntil) {
 		if (GetTickCount() - g_menuCmdStamp >= 120)
 			MenuToggle();
 	}
-	if (!g_optForceMenuBind) {
+	if (!g_menuBinding.force) {
 		const DWORD pendingAt = g_menuBracketPendingAt.load(std::memory_order_acquire);
 		const DWORD now = GetTickCount();
 		DWORD expected = pendingAt;

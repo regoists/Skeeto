@@ -26,8 +26,6 @@ extern int g_uiBg;
 extern int g_uiText;
 extern int g_uiTitle;
 
-extern bool g_menuDefaultBindDone;
-extern bool g_optForceMenuBind;
 extern bool g_optKbListSection;
 
 void MenuShellClampStyle();

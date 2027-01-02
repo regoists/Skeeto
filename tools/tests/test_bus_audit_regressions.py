@@ -110,7 +110,7 @@ SETTINGS = r'''
 
 void Log(const char*, ...) {}
 static int defaultSaves=0, loaded=0;
-static bool g_needDefaultMenuBind, g_menuDefaultBindDone, g_optForceMenuBind;
+static struct { int requests = 0; void QueueDefault() { ++requests; } } g_menuBinding;
 static struct { bool enabled, score; } g_chapStatsSettings;
 static void ChapStatsScoreLoad() {}
 static void SkeetoGameRoot(char* out, size_t n) { strcpy_s(out, n, "."); }
@@ -162,17 +162,23 @@ int main() {
         SettingsFileRead reader;
         assert(reader.Open(path) && reader.Next() && !reader.Next() && !reader.ReadFailed());
     }
-    DeleteFileA(path);
-    // Missing is first run; neither file is treated as unreadable.
-    DeleteFileA(path);
     LoadHead();
-    assert(defaultSaves == 1 && !SettingsSavesBlocked() && !loaded);
+    assert(loaded == 1 && !defaultSaves && !g_menuBinding.requests);
+    DeleteFileA(path);
+    const char* legacy = "hstm_killfeed_settings.ini";
+    Write(legacy, "menu_default_bind=0\n");
+    LoadHead();
+    assert(loaded == 2 && !defaultSaves && !g_menuBinding.requests);
+    DeleteFileA(legacy);
+    // Only the absence of both files can queue the default binding.
+    LoadHead();
+    assert(defaultSaves == 1 && g_menuBinding.requests == 1 && !SettingsSavesBlocked() && loaded == 2);
     // An unreadable legacy file must not be replaced by defaults either.
     for (const char* locked : {"hstm_killfeed_settings.ini", "skeeto_setting.ini"}) {
         Write(locked, "key=1\n");
         HANDLE h = Lock(locked);
         LoadHead();
-        assert(defaultSaves == 1 && SettingsSavesBlocked() && !loaded);
+        assert(defaultSaves == 1 && g_menuBinding.requests == 1 && SettingsSavesBlocked() && loaded == 2);
         CloseHandle(h);
         // Readable again: the session latch still protects the user's file.
         SettingsFileSave later(path);
@@ -193,7 +199,7 @@ PARTIAL = r'''
 #include "settings/skeeto_settings_file_save.h"
 
 void Log(const char*, ...) {}
-static bool g_needDefaultMenuBind, g_menuDefaultBindDone, g_optForceMenuBind;
+static struct { int requests = 0; void QueueDefault() { ++requests; } } g_menuBinding;
 static struct { bool enabled, score; } g_chapStatsSettings;
 static void ChapStatsScoreLoad() {}
 static void SkeetoGameRoot(char* out, size_t n) { strcpy_s(out, n, "."); }
