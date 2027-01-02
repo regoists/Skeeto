@@ -154,17 +154,16 @@ static int SurfWrapDesign(int y, COLORREF, const wchar_t*, int) { return y + 20;
 static const wchar_t* SKEETO_VERSION_W = L"0";
 static int g_menuPage = kMenuPageSiHeadMark, g_menuSub;
 static void MenuNavigate(int page, int sub = 0, int = -1, int = -2) { g_menuPage = page; g_menuSub = sub; }
-enum { kSiHeadMarkSmoker, kSiHeadMarkBoomer, kSiHeadMarkHunter, kSiHeadMarkSpitter, kSiHeadMarkJockey, kSiHeadMarkCharger, kSiHeadMarkWitch, kSiHeadMarkTank };
-static bool master, kinds[8];
+static bool master, kinds[kSiHeadMarkKindCount];
 static int selected;
 int MenuChoiceDigit() { return selected; }
 bool MenuSelectChoice(int digit) { selected = digit; return true; }
-static COLORREF SiHeadMarkColorRgb() { return RGB(255,36,36); }
-static const wchar_t* SiHeadMarkColorName() { return L"Red"; }
-static bool SiHeadMarkEnabled() { return master; }
-static void SiHeadMarkSetEnabled(bool v) { master = v; }
-static bool SiHeadMarkKindEnabled(int k) { return kinds[k]; }
-static void SiHeadMarkSetKindEnabled(int k, bool v) { kinds[k] = v; }
+COLORREF SiHeadMarkColorRgb() { return RGB(255,36,36); }
+const wchar_t* SiHeadMarkColorName() { return L"Red"; }
+bool SiHeadMarkEnabled() { return master; }
+void SiHeadMarkSetEnabled(bool v) { master = v; }
+bool SiHeadMarkKindEnabled(int k) { return kinds[k]; }
+void SiHeadMarkSetKindEnabled(int k, bool v) { kinds[k] = v; }
 static int saves;
 static void SaveSettings() { ++saves; }
 static void EngClientCmd(const char*) {}
@@ -182,21 +181,24 @@ int main() {
             const int digit = (int)i + 1;
             assert(rows[i].compare(0, 3, L"[" + std::to_wstring(digit) + L"]") == 0);
             const auto* row = MenuRowAt(kSiHeadMarkMenuItems, g_menuSub, digit);
+            assert(row && rows[i].find(row->name) != std::wstring::npos);
             // The visible digit must run the action of the row drawn there, saving once.
-            bool before[9]{ master };
-            for (int k = 0; k < 8; ++k) before[k + 1] = kinds[k];
+            bool before[kSiHeadMarkKindCount + 1]{ master };
+            for (int k = 0; k < kSiHeadMarkKindCount; ++k) before[k + 1] = kinds[k];
             if (row->action == SiHeadMarkMenuAction::CycleColor) {
                 assert(chrome.styles[i].kind == MenuRowStyle::Preview && chrome.styles[i].ink == SiHeadMarkColorRgb());
                 assert(Key(digit) && selected == digit && saves == expectedSaves);
                 ++total;
                 continue;
             }
+            const int target = row->action == SiHeadMarkMenuAction::ToggleMaster ? 0 : row->kind + 1;
+            assert(target >= 0 && target <= kSiHeadMarkKindCount);
             assert(chrome.styles[i].kind == MenuRowStyle::Toggle);
-            assert(chrome.styles[i].active == before[(int)row->action]);
+            assert(chrome.styles[i].active == before[target]);
             assert(Key(digit) && saves == ++expectedSaves);
-            bool after[9]{ master };
-            for (int k = 0; k < 8; ++k) after[k + 1] = kinds[k];
-            for (int k = 0; k < 9; ++k) assert((before[k] != after[k]) == (k == (int)row->action));
+            bool after[kSiHeadMarkKindCount + 1]{ master };
+            for (int k = 0; k < kSiHeadMarkKindCount; ++k) after[k + 1] = kinds[k];
+            for (int k = 0; k <= kSiHeadMarkKindCount; ++k) assert((before[k] != after[k]) == (k == target));
             ++total;
         }
     }

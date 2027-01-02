@@ -62,6 +62,13 @@ static WorldNoticeBadge WorldNoticeMenuStyleBadge(int page, int digit) {
 	return WorldNoticeBadge::Count;
 }
 
+static_assert([] {
+	for (const auto& item : kSiHeadMarkMenuItems)
+		if ((item.action == SiHeadMarkMenuAction::ToggleKind) != (item.kind != kSiHeadMarkKindCount))
+			return false;
+	return true;
+}(), "only per-kind head mark rows must specify a kind");
+
 static constexpr bool WorldHudMenuItemsValid() {
 	for (int i = 0; i < _countof(kWorldHudMenu); ++i) {
 		const WorldHudMenuItem& item = kWorldHudMenu[i];
@@ -275,14 +282,9 @@ bool WorldHudPagesMenuKey(int digit) {
 		switch (item->action) {
 		case SiHeadMarkMenuAction::CycleColor: return MenuSelectChoice(digit);
 		case SiHeadMarkMenuAction::ToggleMaster: SiHeadMarkSetEnabled(!SiHeadMarkEnabled()); break;
-		case SiHeadMarkMenuAction::ToggleSmoker: SiHeadMarkSetKindEnabled(kSiHeadMarkSmoker, !SiHeadMarkKindEnabled(kSiHeadMarkSmoker)); break;
-		case SiHeadMarkMenuAction::ToggleBoomer: SiHeadMarkSetKindEnabled(kSiHeadMarkBoomer, !SiHeadMarkKindEnabled(kSiHeadMarkBoomer)); break;
-		case SiHeadMarkMenuAction::ToggleHunter: SiHeadMarkSetKindEnabled(kSiHeadMarkHunter, !SiHeadMarkKindEnabled(kSiHeadMarkHunter)); break;
-		case SiHeadMarkMenuAction::ToggleSpitter: SiHeadMarkSetKindEnabled(kSiHeadMarkSpitter, !SiHeadMarkKindEnabled(kSiHeadMarkSpitter)); break;
-		case SiHeadMarkMenuAction::ToggleJockey: SiHeadMarkSetKindEnabled(kSiHeadMarkJockey, !SiHeadMarkKindEnabled(kSiHeadMarkJockey)); break;
-		case SiHeadMarkMenuAction::ToggleCharger: SiHeadMarkSetKindEnabled(kSiHeadMarkCharger, !SiHeadMarkKindEnabled(kSiHeadMarkCharger)); break;
-		case SiHeadMarkMenuAction::ToggleWitch: SiHeadMarkSetKindEnabled(kSiHeadMarkWitch, !SiHeadMarkKindEnabled(kSiHeadMarkWitch)); break;
-		case SiHeadMarkMenuAction::ToggleTank: SiHeadMarkSetKindEnabled(kSiHeadMarkTank, !SiHeadMarkKindEnabled(kSiHeadMarkTank)); break;
+		case SiHeadMarkMenuAction::ToggleKind:
+			SiHeadMarkSetKindEnabled(item->kind, !SiHeadMarkKindEnabled(item->kind));
+			break;
 		default: return true;
 		}
 		SaveSettings();
@@ -582,14 +584,7 @@ void SiHeadMarkMenuPaint(MenuPagePaint& ui) {
 			y += lh + 4;
 			continue;
 		case SiHeadMarkMenuAction::ToggleMaster: on = SiHeadMarkEnabled(); break;
-		case SiHeadMarkMenuAction::ToggleSmoker: on = SiHeadMarkKindEnabled(kSiHeadMarkSmoker); break;
-		case SiHeadMarkMenuAction::ToggleBoomer: on = SiHeadMarkKindEnabled(kSiHeadMarkBoomer); break;
-		case SiHeadMarkMenuAction::ToggleHunter: on = SiHeadMarkKindEnabled(kSiHeadMarkHunter); break;
-		case SiHeadMarkMenuAction::ToggleSpitter: on = SiHeadMarkKindEnabled(kSiHeadMarkSpitter); break;
-		case SiHeadMarkMenuAction::ToggleJockey: on = SiHeadMarkKindEnabled(kSiHeadMarkJockey); break;
-		case SiHeadMarkMenuAction::ToggleCharger: on = SiHeadMarkKindEnabled(kSiHeadMarkCharger); break;
-		case SiHeadMarkMenuAction::ToggleWitch: on = SiHeadMarkKindEnabled(kSiHeadMarkWitch); break;
-		case SiHeadMarkMenuAction::ToggleTank: on = SiHeadMarkKindEnabled(kSiHeadMarkTank); break;
+		case SiHeadMarkMenuAction::ToggleKind: on = SiHeadMarkKindEnabled(item.kind); break;
 		default: continue;
 		}
 		swprintf_s(buf, 192, L"[%d] %s %s", digit, UiText(item.nameId, item.name), MenuOnOff(on));

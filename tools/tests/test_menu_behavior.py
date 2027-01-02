@@ -500,7 +500,7 @@ def extension_exercises(work: Path) -> None:
         # 1. One extra row, placed second: one row definition with its text.
         (feature, "#pragma once", '#pragma once\n#include "shared/ui_ids/exercise.generated.h"'),
         (feature, master, master + "\n\t{UiId::ExerciseRow, L\"练习行\", UiId::ExerciseRowHint, L\"练习\", "
-                                   "SiHeadMarkMenuAction::ToggleTank},"),
+                                   "SiHeadMarkMenuAction::ToggleKind, kSiHeadMarkTank},"),
         # 2. The new page has private rows and settings in a separate translation unit.
         (routes, '#include "menu/pages/skeeto_fastload_menu.h"',
          '#include "menu/pages/skeeto_exercise_hud_menu.h"\n#include "menu/pages/skeeto_fastload_menu.h"'),

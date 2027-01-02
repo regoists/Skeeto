@@ -1,5 +1,6 @@
 #pragma once
 #include "menu/shell/skeeto_menu_pages.h"
+#include "hud/world/skeeto_si_head_mark.h"
 #include "shared/ui_ids/client.generated.h"
 #include "shared/ui_ids/common.generated.h"
 
@@ -76,29 +77,28 @@ inline constexpr InfectedHpMenuItem kInfectedHpMenuItems[] = {
 	{InfectedHpMenuAction::Toggle}, {InfectedHpMenuAction::ToggleCompact},
 };
 
-enum class SiHeadMarkMenuAction : unsigned char {
-	ToggleMaster, ToggleSmoker, ToggleBoomer, ToggleHunter, ToggleSpitter,
-	ToggleJockey, ToggleCharger, ToggleWitch, ToggleTank, CycleColor
-};
+enum class SiHeadMarkMenuAction : unsigned char { ToggleMaster, CycleColor, ToggleKind };
 struct SiHeadMarkMenuItem {
 	UiToken nameId;
 	const wchar_t* name;
 	UiToken descId;
 	const wchar_t* desc;
 	SiHeadMarkMenuAction action;
+	SiHeadMarkKind kind = kSiHeadMarkKindCount;
 };
 inline constexpr SiHeadMarkMenuItem kSiHeadMarkMenuItems[] = {
 	{UiId::SiHeadMarkMaster, L"特感头部标记", UiId::SiHeadMarkMasterHint, L"    打开后，下面各项分别控制对应特感。默认关闭。", SiHeadMarkMenuAction::ToggleMaster},
 	{UiId::SiHeadMarkColor, L"标记颜色", UiToken{}, L"", SiHeadMarkMenuAction::CycleColor},
-	{UiId::SiHeadMarkSmoker, L"Smoker", UiId::SiHeadMarkKindHint, L"    标记该特感看得见的头部和颈部。", SiHeadMarkMenuAction::ToggleSmoker},
-	{UiId::SiHeadMarkBoomer, L"Boomer", UiId::SiHeadMarkKindHint, L"    标记该特感看得见的头部和颈部。", SiHeadMarkMenuAction::ToggleBoomer},
-	{UiId::SiHeadMarkHunter, L"Hunter", UiId::SiHeadMarkKindHint, L"    标记该特感看得见的头部和颈部。", SiHeadMarkMenuAction::ToggleHunter},
-	{UiId::SiHeadMarkSpitter, L"Spitter", UiId::SiHeadMarkKindHint, L"    标记该特感看得见的头部和颈部。", SiHeadMarkMenuAction::ToggleSpitter},
-	{UiId::SiHeadMarkJockey, L"Jockey", UiId::SiHeadMarkKindHint, L"    标记该特感看得见的头部。", SiHeadMarkMenuAction::ToggleJockey},
-	{UiId::SiHeadMarkCharger, L"Charger", UiId::SiHeadMarkKindHint, L"    标记该特感看得见的头部。", SiHeadMarkMenuAction::ToggleCharger},
-	{UiId::SiHeadMarkWitch, L"Witch", UiId::SiHeadMarkKindHint, L"    标记看得见的 Witch 头部和颈部。", SiHeadMarkMenuAction::ToggleWitch},
-	{UiId::SiHeadMarkTank, L"Tank", UiId::SiHeadMarkTankHint, L"    标记看得见的 Tank 头部和颈部。默认关闭。", SiHeadMarkMenuAction::ToggleTank},
+	{UiId::SiHeadMarkSmoker, L"Smoker", UiId::SiHeadMarkKindHint, L"    标记该特感看得见的头部和颈部。", SiHeadMarkMenuAction::ToggleKind, kSiHeadMarkSmoker},
+	{UiId::SiHeadMarkBoomer, L"Boomer", UiId::SiHeadMarkKindHint, L"    标记该特感看得见的头部和颈部。", SiHeadMarkMenuAction::ToggleKind, kSiHeadMarkBoomer},
+	{UiId::SiHeadMarkHunter, L"Hunter", UiId::SiHeadMarkKindHint, L"    标记该特感看得见的头部和颈部。", SiHeadMarkMenuAction::ToggleKind, kSiHeadMarkHunter},
+	{UiId::SiHeadMarkSpitter, L"Spitter", UiId::SiHeadMarkKindHint, L"    标记该特感看得见的头部和颈部。", SiHeadMarkMenuAction::ToggleKind, kSiHeadMarkSpitter},
+	{UiId::SiHeadMarkJockey, L"Jockey", UiId::SiHeadMarkKindHint, L"    标记该特感看得见的头部。", SiHeadMarkMenuAction::ToggleKind, kSiHeadMarkJockey},
+	{UiId::SiHeadMarkCharger, L"Charger", UiId::SiHeadMarkKindHint, L"    标记该特感看得见的头部。", SiHeadMarkMenuAction::ToggleKind, kSiHeadMarkCharger},
+	{UiId::SiHeadMarkWitch, L"Witch", UiId::SiHeadMarkKindHint, L"    标记看得见的 Witch 头部和颈部。", SiHeadMarkMenuAction::ToggleKind, kSiHeadMarkWitch},
+	{UiId::SiHeadMarkTank, L"Tank", UiId::SiHeadMarkTankHint, L"    标记看得见的 Tank 头部和颈部。默认关闭。", SiHeadMarkMenuAction::ToggleKind, kSiHeadMarkTank},
 };
+
 enum class StaggerHudMenuAction : unsigned char { Toggle, CycleStyle };
 struct StaggerHudMenuItem { StaggerHudMenuAction action; };
 inline constexpr StaggerHudMenuItem kStaggerHudMenuItems[] = {
