@@ -5,6 +5,8 @@
 #include "hud/satellite/skeeto_cache_offload_hud_bus_externs.h"
 #include "menu/shell/skeeto_menu_pages.h"
 #include "platform/skeeto_cache_offload.h"
+#include "clientux/system/skeeto_crash_guard_runtime.h"
+#include "settings/skeeto_perf_guard_settings.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "bus/skeeto_host.h"
 #include "menu/shell/skeeto_menu_hud_preview.h"

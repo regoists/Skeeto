@@ -2,16 +2,16 @@
 #include "platform/skeeto_cache_offload.h"
 #include "shared/ui_ids/system.generated.h"
 #include "bus/skeeto_host.h"
-#include "settings/skeeto_hud_gate_settings.h"
 #include "bus/skeeto_paint_boundary.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "shared/skeeto_fcvar_bits.h"
-#include "clientux/system/skeeto_local_play.h"
+#include "settings/skeeto_perf_guard_settings.h"
+#include "settings/skeeto_hud_gate_settings.h"
 #include "clientux/system/skeeto_crash_guard_bus_externs.h"
 #include "hud/satellite/skeeto_memory_hud.h"
 #include "hud/satellite/skeeto_cache_offload_hud.h"
 #include "bus/helpers/skeeto_memread.h"
-#include "view/skeeto_viewmodel_runtime.h"
+#include <atomic>
 #include <cstring>
 #include <cstdio>
 
@@ -109,8 +109,8 @@ enum CrashGuardState {
 	kCrashGuardNoChange, kCrashGuardPending, kCrashGuardArmed, kCrashGuardApplied,
 	kCrashGuardUnsupported, kCrashGuardConflict, kCrashGuardLate, kCrashGuardFailed
 };
-std::atomic<int> g_crashGuardCacheState{kCrashGuardNoChange}, g_crashGuardIndexState{kCrashGuardNoChange};
-std::atomic_bool g_crashGuardCacheProtectionWarning{false}, g_crashGuardIndexProtectionWarning{false};
+static std::atomic<int> g_crashGuardCacheState{kCrashGuardNoChange}, g_crashGuardIndexState{kCrashGuardNoChange};
+static std::atomic_bool g_crashGuardCacheProtectionWarning{false}, g_crashGuardIndexProtectionWarning{false};
 static int g_crashGuardLaunchCacheMb = 0, g_crashGuardLaunchIndexCount = 0;
 static DWORD g_crashGuardStartedAt = 0, g_crashGuardCacheTryAt = 0;
 static std::atomic_bool g_crashGuardStatusRequested{false};
@@ -332,15 +332,6 @@ static const wchar_t* CrashGuardStateName(int state) {
 	}
 }
 
-static void CrashGuardFormatState(int state, bool protectionWarning, wchar_t* output, size_t capacity);
-static const wchar_t* CacheOffloadStateName(skeeto_cache::Status status);
-void CrashGuardMenuFormatState(int state, bool protectionWarning, wchar_t* output, size_t capacity) {
-	CrashGuardFormatState(state, protectionWarning, output, capacity);
-}
-bool LocalListenMenuTeleportBug() { return LocalBugTeleport(); }
-void LocalListenMenuPickCharacter(int digit) { LocalPlayMenuPickCharacter(digit); }
-void LocalListenMenuSetCharChange(bool enabled) { LocalPlaySetCharChangeEnabled(enabled, "char-menu"); }
-const wchar_t* CacheOffloadMenuStateName(skeeto_cache::Status status) { return CacheOffloadStateName(status); }
 static void CrashGuardFormatState(int state, bool protectionWarning, wchar_t* output, size_t capacity) {
 	const wchar_t* name = CrashGuardStateName(state);
 	if (protectionWarning)
@@ -348,11 +339,26 @@ static void CrashGuardFormatState(int state, bool protectionWarning, wchar_t* ou
 			L"%s（恢复内存页原权限失败，请检查并重启游戏）"), name);
 	else wcscpy_s(output, capacity, name);
 }
+void CrashGuardDescribeState(CrashGuardStatusText& text) {
+	CrashGuardFormatState(g_crashGuardCacheState.load(std::memory_order_acquire),
+		g_crashGuardCacheProtectionWarning.load(std::memory_order_acquire), text.cache, _countof(text.cache));
+	CrashGuardFormatState(g_crashGuardIndexState.load(std::memory_order_acquire),
+		g_crashGuardIndexProtectionWarning.load(std::memory_order_acquire), text.index, _countof(text.index));
+}
+
 static void CrashGuardEcho(const wchar_t* text) {
 	char utf8[1536]{};
 	if (WideCharToMultiByte(CP_UTF8, 0, text, -1, utf8, sizeof(utf8), nullptr, nullptr)) ConEcho(utf8);
 }
-static const wchar_t* CacheOffloadStateName(skeeto_cache::Status status) {
+bool g_cacheOffloadLaunch = false;
+static std::atomic_bool g_cacheOffloadReportRequested{false};
+
+void CacheOffloadBootstrap(const wchar_t* gameRoot) {
+	g_cacheOffloadLaunch = g_optCacheOffload;
+	if (g_cacheOffloadLaunch) skeeto_cache::StartWorker(true, gameRoot);
+}
+
+const wchar_t* CacheOffloadStateName(skeeto_cache::Status status) {
 	switch(status) {
 	case skeeto_cache::Status::Off: return UiText(UiId::CacheOffloadOff,L"未启用");
 	case skeeto_cache::Status::Starting: return UiText(UiId::CacheOffloadStarting,L"等待缓存接口");
@@ -417,19 +423,23 @@ void CacheOffloadGamePump() {
 			&& !g_paintGameUiVisible.load(std::memory_order_relaxed));
 		skeeto_cache::Pump(playing,loading);
 	}
-	if(g_cacheOffloadReportRequested.exchange(false,std::memory_order_acq_rel))CacheOffloadReport();
+	if (g_cacheOffloadReportRequested.exchange(false, std::memory_order_acq_rel)) CacheOffloadReport();
 }
-void SkCmd_CacheStatus(int*) { g_cacheOffloadReportRequested.store(true,std::memory_order_release); }
+
+void CacheOffloadRequestReport() {
+	// Collapse repeated requests. Paint consumes before reporting so a new
+	// request during output stays pending for the next frame.
+	g_cacheOffloadReportRequested.store(true, std::memory_order_release);
+}
+
+void SkCmd_CacheStatus(int*) { CacheOffloadRequestReport(); }
 void SkCmd_CacheReclaim(int*) { if(g_cacheOffloadLaunch)skeeto_cache::RequestReclaim(); }
 static void CrashGuardReport() {
 	wchar_t line[384]{};
-	wchar_t cacheState[160]{}, indexState[160]{};
-	CrashGuardFormatState(g_crashGuardCacheState.load(std::memory_order_acquire),
-		g_crashGuardCacheProtectionWarning.load(std::memory_order_acquire), cacheState, _countof(cacheState));
-	CrashGuardFormatState(g_crashGuardIndexState.load(std::memory_order_acquire),
-		g_crashGuardIndexProtectionWarning.load(std::memory_order_acquire), indexState, _countof(indexState));
+	CrashGuardStatusText status;
+	CrashGuardDescribeState(status);
 	swprintf_s(line, UiText(UiId::CrashGuardReportCache, L"Datacache: 保存=%d MB, 本次启动=%d MB, 状态=%s (0=不改)"),
-		g_optCrashGuardCacheMb, g_crashGuardLaunchCacheMb, cacheState);
+		g_optCrashGuardCacheMb, g_crashGuardLaunchCacheMb, status.cache);
 	CrashGuardEcho(line);
 	unsigned used = 0, limit = 0;
 	if (MemoryHudReadDc(&used, &limit)) {
@@ -437,7 +447,7 @@ static void CrashGuardReport() {
 		CrashGuardEcho(line);
 	} else CrashGuardEcho(UiText(UiId::CrashGuardCacheUnavailable, L"Datacache: 当前接口不可用，无法核验实际上限。"));
 	swprintf_s(line, UiText(UiId::CrashGuardReportIndex, L"index_buffer_size: 保存=%d, 本次启动=%d, 状态=%s (0=不改)"),
-		g_optCrashGuardIndexCount, g_crashGuardLaunchIndexCount, indexState);
+		g_optCrashGuardIndexCount, g_crashGuardLaunchIndexCount, status.index);
 	CrashGuardEcho(line);
 	const char* name = CmdLineHasFlag("-vulkan") ? "shaderapivk.dll" : "shaderapidx9.dll";
 	const HMODULE module = GetModuleHandleA(name); // Diagnostic is read-only; never load a backend.
@@ -469,19 +479,21 @@ static void CrashGuardReport() {
 		CrashGuardEcho(UiText(UiId::CrashGuardIndexUnavailable, L"索引缓冲: 当前模块缺失或版本不匹配，无法核验。"));
 	}
 }
+
+static DWORD g_crashGuardClearDecalsLastAt = 0;
+
+void CrashGuardResetDecalSchedule() {
+	// Zero schedules the first eligible Paint, even if a loading screen or
+	// a disabled feature gate delays it. Keep the log budget independent.
+	g_crashGuardClearDecalsLastAt = 0;
+}
+
 static void CrashGuardClearDecalsPump() {
 	if (!g_optCrashGuardAutoClearDecals || !g_run.load(std::memory_order_relaxed)
-		|| !SkeetoFeaturesOn() || !g_engine || !EngInGame() || EngDrawingLoading()) {
-		if (!g_optCrashGuardAutoClearDecals) g_crashGuardClearDecalsImmediate = false;
-		return;
-	}
+		|| !SkeetoFeaturesOn() || !g_engine || !EngInGame() || EngDrawingLoading()) return;
 	const DWORD now = GetTickCount();
 	const DWORD intervalMs = (DWORD)g_optCrashGuardClearDecalsInterval * 1000u;
-	const bool due = g_crashGuardClearDecalsImmediate
-		|| !g_crashGuardClearDecalsLastAt
-		|| now - g_crashGuardClearDecalsLastAt >= intervalMs;
-	if (!due) return;
-	g_crashGuardClearDecalsImmediate = false;
+	if (g_crashGuardClearDecalsLastAt && now - g_crashGuardClearDecalsLastAt < intervalMs) return;
 	g_crashGuardClearDecalsLastAt = now;
 	UnlockConCommand("r_cleardecals", 0, kFCvarClientCmdCanExecute);
 	EngClientCmdUnrestricted("r_cleardecals");

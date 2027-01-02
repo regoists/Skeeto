@@ -9,7 +9,7 @@
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "clientux/system/skeeto_no_corpse.h"
 #include "clientux/system/skeeto_no_corpse_externs.h"
-#include "shared/skeeto_perf_guard_externs.h"
+#include "settings/skeeto_perf_guard_settings.h"
 #include "bus/skeeto_host.h"
 #include "menu/shell/skeeto_menu_navigate.h"
 #include "menu/shell/skeeto_menu_layout.h"

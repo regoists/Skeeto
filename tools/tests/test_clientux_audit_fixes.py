@@ -4,7 +4,7 @@ import tempfile
 from pathlib import Path
 
 from skeeto_core_paths import locate
-from test_support.harness import CPP17, check_fixture, compile_cpp, compile_run, write_cpp
+from test_support.harness import CPP17, block, check_fixture, compile_cpp, compile_run, write_cpp
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -264,33 +264,37 @@ int main() {
 
 
 def client_perf(folder):
-    source = read('skeeto_force_cvars.cpp')
-    production = between(source, 'struct ClientPerfEntry {', 'static bool ClientUxMeleeSwingWritable()')
-    run(folder, 'client_perf', PRELUDE + r'''
-enum { kClientPerfParticles, kClientPerfBones, kClientPerfRender, kClientPerfSound, kClientPerfListenNet, kClientPerfGroupCount };
-static std::atomic_bool g_run{ true };
-static void* g_cvar = &g_run;
-static bool g_clientPerfDirty, g_optClientPerf[kClientPerfGroupCount], g_optLocalAllow0Lerp;
-static int finds, writes, hostChecks, value = 9;
-static bool SkeetoFeaturesOn() { return true; }
-static bool ListenDetectHost() { ++hostChecks; return true; }
-static void* CvarFind(const char*) { ++finds; return &value; }
-static bool CvarReadPair(void*, int* n, float* f) { *n = 9; *f = 9.f; return true; }
-static void ClientUxForceWriteInt(const char*, int) { ++writes; }
-static void ClientUxForceWriteFloat(const char*, float) { ++writes; }
-''' + production + r'''
-int main() {
- g_clientPerfDirty = true; ClientPerfPump();
- require(!finds && !writes && hostChecks == 1, "all off: no lookups, host detection still runs");
- g_optClientPerf[kClientPerfSound] = true; g_clientPerfDirty = true; ClientPerfPump();
- require(finds == 4 && writes == 4, "only the enabled group is looked up");
- g_optClientPerf[kClientPerfSound] = false; finds = writes = 0; g_clientPerfDirty = true; ClientPerfPump();
- require(finds == 4 && writes == 4, "snapshotted values are restored");
- finds = writes = 0; g_clientPerfDirty = true; ClientPerfPump();
- require(!finds && !writes, "idle again after restore");
- puts("PASS client perf idle lookups and restore");
-}
-''')
+    force = read('skeeto_force_cvars.cpp')
+    guard = read('skeeto_crash_guard_runtime.cpp')
+    menu = read('skeeto_crash_guard_menu.cpp')
+    pages = read('skeeto_client_convenience_menu.h')
+    memory = read('skeeto_memory_hud.cpp')
+    bus = read('skeeto_client_runtime.cpp')
+    map_apply = between(function(bus, 'void ClientUxApplyMapStableCvars() {'), 'ClientUxApplyForceCvars(true);', 'ClientUxApplyDirectorHud(true);')
+    perf = block(read('skeeto_supply_scan_menu.cpp'), r'^\s*if \(g_menuPage == kMenuPageClientPerf\) \{')
+    production = '\n'.join((
+        between(guard, 'bool g_cacheOffloadLaunch = false;', 'const wchar_t* CacheOffloadStateName('),
+        between(guard, 'static DWORD g_crashGuardClearDecalsLastAt', 'static void CrashGuardClearDecalsPump()'),
+        between(pages, 'enum class CrashGuardMenuAction', 'enum class WModelScaleMenuAction'),
+        between(read('skeeto_interact_scan_menu.h'), 'enum class ClientPerfMenuAction', 'enum class FreeCamMenuAction'),
+        between(read('skeeto_crash_guard_menu.h'), 'enum class CacheOffloadMenuAction', 'template <class Line'),
+        between(force, 'struct ClientPerfEntry {', 'static bool ClientUxMeleeSwingWritable()'),
+        function(memory, 'void MemoryHudRequestManualClear()'),
+        function(memory, 'void MemoryHudToggleAutoClear()'),
+        function(guard, 'static void CrashGuardClearDecalsPump()'),
+        function(guard, 'void CacheOffloadGamePump()'),
+        function(guard, 'void CacheOffloadRequestReport()'),
+        function(guard, 'void SkCmd_CacheStatus('),
+        function(read('skeeto_perf_guard_settings.cpp'), 'static void PerfGuardSettingsResetDefaults()'),
+        function(menu, 'bool CrashGuardHubMenuKey('),
+        function(menu, 'bool CrashGuardHubMenuAdjust('),
+        'static bool PerfKey(int digit) {' + perf + ' return false; }',
+        'static void ApplyMap() {' + map_apply.split('ClientUxApplyForceCvars(true);')[1] + '}',
+    ))
+    write_cpp(folder / 'perf_guard.inc', production)
+    exe = folder / 'perf_guard.exe'
+    compile_cpp([Path(__file__).with_name("test_perf_guard.cpp")], exe, flags=('/O2', '/MT', *CPP17), includes=[folder, ROOT / 'src/skeeto/core'])
+    check_fixture(exe)
 
 
 def acid_visibility(folder):

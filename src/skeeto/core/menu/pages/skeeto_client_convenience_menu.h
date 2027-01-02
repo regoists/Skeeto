@@ -7,6 +7,7 @@
 #include "shared/ui_ids/common.generated.h"
 #include "skeeto_version.generated.h"
 #include "settings/skeeto_clientux_settings.h"
+#include "settings/skeeto_perf_guard_settings.h"
 #include "bus/skeeto_hub_menu_externs.h"
 #if !defined(SKEETO_CLIENT_RUNTIME_MENU_IDS)
 #include "menu/shell/skeeto_menu_pages.h"
