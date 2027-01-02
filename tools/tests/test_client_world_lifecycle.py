@@ -177,6 +177,8 @@ def production_source():
         r"^static void PumpClientWorldTransition\(",
         r"^void PumpGameThreadMapEnterReset\(",
     ))
+    catalog = locate("skeeto_catalog_precache.cpp").read_text(encoding="utf-8-sig")
+    hooks = block(catalog, r"^void FeedbackCatalogSuspendRecovery\(") + hooks
     preview = locate("skeeto_throw_land.cpp").read_text(encoding="utf-8-sig")
     hooks = block(preview, r"^void ThrowLandOnWorldEnter\(") + hooks
     engine = locate("skeeto_player_info.cpp").read_text(encoding="utf-8-sig")

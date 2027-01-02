@@ -1,4 +1,5 @@
 #include "clientux/system/skeeto_sound_volume_defs.h"
+#include "clientux/system/skeeto_catalog_precache.h"
 #include "clientux/combat/skeeto_damage_kill_hud.h"
 #include "clientux/combat/skeeto_hit_feedback.h"
 #include "clientux/combat/skeeto_attack_attribution.h"

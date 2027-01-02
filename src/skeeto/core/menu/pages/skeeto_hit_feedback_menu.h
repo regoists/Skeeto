@@ -1,6 +1,7 @@
 #pragma once
 #include "clientux/combat/skeeto_hit_feedback_externs.h"
 #include "clientux/combat/skeeto_throw_notice.h"
+#include "clientux/system/skeeto_catalog_precache.h"
 #include "settings/skeeto_hit_feedback_settings.h"
 #include "settings/skeeto_clientux_settings.h"
 #include "menu/shell/skeeto_menu_page.h"

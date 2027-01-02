@@ -1,10 +1,9 @@
 #pragma once
-#include <Windows.h>
+
+// Paint owns catalog recovery. A map boundary interrupts work but keeps the completed catalog.
+void FeedbackCatalogSuspendRecovery();
+bool FeedbackCatalogAwaitingWorkshop();
 void FeedbackCatalogPump();
 void PrecacheSelectedParticles(const char* reason);
 const char* NormSoundSample(const char* relativePath);
 int NativeAddonsLoadState();
-extern bool g_feedbackCatalogRecoveryDone;
-extern bool g_feedbackCatalogRecoveryRunning;
-extern DWORD g_feedbackCatalogReadAt;
-extern int g_feedbackCatalogMountState;

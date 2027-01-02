@@ -1360,10 +1360,7 @@ void PumpGameThreadMapEnterReset() {
 	if (g_mapEnterGameThreadResetPending.exchange(false, std::memory_order_acq_rel)) {
 		// This Paint consumes pending before FeedbackCatalogPump can see it.
 		// Cancel unfinished work even when no loading Paint preceded this map.
-		if (g_feedbackCatalogRecoveryRunning) DlcCatalogRecoveryCancel();
-		g_feedbackCatalogRecoveryRunning = false;
-		g_feedbackCatalogReadAt = 0;
-		g_feedbackCatalogMountState = -1;
+		FeedbackCatalogSuspendRecovery();
 		CfXhairBoundaryReset();
 		NetGraphHudClearSample();
 		HitFeedbackClearOnMapBoundary();
@@ -2470,7 +2467,6 @@ static DWORD WINAPI MainThread(LPVOID) {
 	return 0;
 }
 
-bool HitFeedbackMenuCatalogRecoveryDone() { return g_feedbackCatalogRecoveryDone; }
 void HitFeedbackMenuCycleStreakWindow(int dir) { HitFeedbackCycleStreakWindow(dir); }
 void HitFeedbackMenuPrecache(const char* reason) {
 	if (g_engine && EngInGame() && !EngDrawingLoading())

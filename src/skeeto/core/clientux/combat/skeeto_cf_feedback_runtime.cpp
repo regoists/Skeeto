@@ -23,7 +23,6 @@
 #include "bus/helpers/skeeto_engine_sound.h"
 #include "bus/skeeto_feature_gate.h"
 #include "clientux/system/skeeto_catalog_precache.h"
-#include "clientux/system/skeeto_catalog_precache_externs.h"
 #include "bus/engine/skeeto_netvars.h"
 #include "clientux/listen/skeeto_listen_local_externs.h"
 #include "clientux/system/skeeto_sound_volume_defs.h"
