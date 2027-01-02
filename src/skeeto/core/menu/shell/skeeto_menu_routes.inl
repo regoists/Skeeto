@@ -9,7 +9,7 @@ SKEETO_MENU_ROUTE(kMenuPageNavigation, (kNavCategoryItems), NavigationMenuKey, N
 SKEETO_MENU_ROUTE(kMenuPageBackItems, (kClientBackItemMenuItems), PlatformMenuKey, MenuIgnoreInput, MenuRowPages(kClientBackItemMenuItems), nullptr, false, false,
 	BackItemsMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, onoff, col))
 SKEETO_MENU_ROUTE(kMenuPageSupplyRadar, (kRadarMainMenuItems), SupplyRadarMenuKey, RadarMenuAdjust, RadarMainMenuPageCount(), nullptr, false, false,
-	SupplyRadarMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col))
+	SupplyRadarMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageSoundVolume, (kSoundVolumeControlMenuItems, kSoundVolumeMenuItems, kSoundVolumeAuxMenuItems), SoundVolumeMenuKey, SoundVolumeMenuAdjust, SoundVolumeMenuPageCount(), nullptr, false, false,
 	SoundVolumeMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col))
 SKEETO_MENU_ROUTE(kMenuPageHudSuites, (kHudSuites), CustomHudHubMenuKey, MenuIgnoreInput, MenuRowPages(kHudSuites), nullptr, false, false,
@@ -331,9 +331,9 @@ SKEETO_MENU_ROUTE(kMenuPageCacheOffload, (kCacheOffloadMenuItems), CrashGuardHub
 SKEETO_MENU_ROUTE(kMenuPageTpsAim, (kTpsAimMenuItems), TpsAimMenuKey, MenuIgnoreInput, MenuRowPages(kTpsAimMenuItems), nullptr, false, false,
 	TpsAimMenuPaint(line, rule, footerNav, cTitle, cHint))
 SKEETO_MENU_ROUTE(kMenuPageSupplyRadarItems, (), SupplyRadarMenuKey, RadarMenuAdjust, MenuPageCountForItems(RadarMenuItemCount(false)), nullptr, false, false,
-	SupplyRadarMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col))
+	SupplyRadarMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageSupplyRadarLayout, (), SupplyRadarMenuKey, RadarMenuAdjust, MenuPageCountForItems(RadarMenuItemCount(true)), nullptr, false, false,
-	SupplyRadarMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col))
+	SupplyRadarMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageChatUi, (), NativeUiPagesMenuKey, NativeUiRouteAdjust, MenuPageCountForItems(NativeUiMenuCount(NativeUiMenuTarget(page))), nullptr, false, false,
 	NativeUiPagesMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, col, cAdjust))
 SKEETO_MENU_ROUTE(kMenuPageConsoleUi, (), NativeUiPagesMenuKey, NativeUiRouteAdjust, MenuPageCountForItems(NativeUiMenuCount(NativeUiMenuTarget(page))), nullptr, false, false,

@@ -195,7 +195,7 @@ plugin_page = locate("skeeto_plugins_menu.h").read_text(encoding="utf-8-sig")
 plugin_rows = block(plugin_page.split("if (ready && !skplugins::Pending())")[1], r"^\s*for \(int row")
 world = locate("skeeto_client_convenience_menu.h").read_text(encoding="utf-8-sig")
 world_rows = block(world, r"^for \(int i = MenuRowBegin\(kWModelScaleMenuItems")
-radar = locate("skeeto_supply_radar_menu.h").read_text(encoding="utf-8-sig")
+radar = locate("skeeto_supply_radar_menu.cpp").read_text(encoding="utf-8-sig")
 radar_row = block(radar, r"^\s*if \(index >= 0\)")
 with tempfile.TemporaryDirectory(prefix="skeeto-menu-rows-") as temp:
     source = (r'''
@@ -290,6 +290,7 @@ int main() {
 ''' + world_rows + r'''
     };
     auto radarRow=[&](int index,int g_radarMenuSel) {
+        auto& ui = painter;
         wchar_t buf[192]{}; int y=50,row=index;
 ''' + radar_row + r'''
     };

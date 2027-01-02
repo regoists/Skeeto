@@ -258,7 +258,7 @@ void MenuNavigate(int page, int sub, int navSelection, int anchor) {
 	g_menuPage = page;
 	g_menuSub = sub;
 	g_navMenuSel = navSelection >= 0 ? navSelection : NavMenuPageFirstSetting(page, sub);
-	g_radarMenuSel = RadarMenuSettingIndex(page, sub, 0);
+	RadarMenuEnter();
 	if (page == kMenuPageSupplyScanFilter && previous != page)
 		SupplyScanFilterFreshEntry();
 	if (MenuPositionEditing()) MenuSetPositionEditing(false);

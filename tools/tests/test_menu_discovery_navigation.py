@@ -35,7 +35,8 @@ int actions=0,refresh=0,measurements=0,searchClicks=0;int g_menuDiscoveryAnchor=
 std::atomic_bool g_mainUiMenuContext{false},g_mainUiInputReady{true};
 
 int NavMenuPageFirstSetting(int,int sub){return sub*9;}
-int RadarMenuSettingIndex(int,int sub,int){return sub*9;}
+void RadarMenuEnter(){g_radarMenuSel=g_menuSub*9;}
+int RadarMenuSelectionForReturn(){return g_radarMenuSel;}
 int ViewModelMenuPageSelection(int sub){return sub;}
 void ViewModelMenuSyncSubPage(int){}
 void CareerArchiveRefresh(){++refresh;}
@@ -62,7 +63,7 @@ void SupplyScanFilterFreshEntry(){}
 void MenuSetPositionEditing(bool){}
 bool MenuPositionEditing(){return false;}
 void MenuCancelHudHold(){}
-bool RadarMenuSelectionValid(int,int,int selection){return selection<0||selection>=0;}
+void RadarMenuRestoreSelection(int selection){g_radarMenuSel=selection;}
 void MenuReturnApplyPending(){}
 '''
 

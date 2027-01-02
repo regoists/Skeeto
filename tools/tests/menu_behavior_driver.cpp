@@ -755,12 +755,12 @@ static void Remediate() {
 
 	MenuNavigate(kMenuPageSupplyRadar);
 	MenuProcessKey(3);
-	const int radarSel = g_radarMenuSel;
+	const int radarSel = RadarMenuSelectionForReturn();
 	MenuProcessKey(9);
 	const int radarChild = g_menuPage;
 	MenuProcessKey(0);
 	printf("{\"op\":\"radar\",\"sel\":%d,\"child\":%d,\"back\":%d,\"restored\":%d}\n",
-		radarSel, radarChild, g_menuPage, g_radarMenuSel);
+		radarSel, radarChild, g_menuPage, RadarMenuSelectionForReturn());
 
 	MenuForceClose();
 	g_menuVisible = true;

@@ -161,7 +161,7 @@ void MenuProcessKey(int digit) {
 	const int parentPage = g_menuPage;
 	const int parentSub = g_menuSub;
 	const int parentNavSelection = g_navMenuSel;
-	const int parentRadarSelection = g_radarMenuSel;
+	const int parentRadarSelection = RadarMenuSelectionForReturn();
 	const int parentAnchor = MenuDiscoveryAnchor();
 	if (digit == 0 && MenuReturnDepth() > 0 && !MenuPositionEditing()) {
 		const MenuReturnFrame* peek = MenuReturnStackSlot(MenuReturnDepth() - 1);

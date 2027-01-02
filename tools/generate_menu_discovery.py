@@ -480,10 +480,6 @@ def build(*, table_targets=None):
             if assigned:actions.setdefault(match[1],(assigned[1],wide(assigned[2])))
             elif re.search(r'L"\[[1-9]\] %s %s"',segment) and candidates:
                 actions.setdefault(match[1],(candidates[0][1],wide(candidates[0][2])))
-    # This action uses the painter's default label before its switch.
-    default_label=re.search(r'label\s*=\s*UiText\(UiId::(RadarFilterEntry),\s*('+LITERAL+r')\)',source)
-    if not default_label:raise ValueError('Radar filter default label moved; update its catalog adapter')
-    actions['RadarMenuAction::OpenItemFilter']=(default_label[1],wide(default_label[2]))
     root_titles = {}
     for table, page_names in TABLES.items():
         if table not in declarations:

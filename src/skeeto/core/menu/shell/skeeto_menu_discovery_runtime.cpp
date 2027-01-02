@@ -82,8 +82,7 @@ void MenuDiscoveryRestore(const MenuReturnFrame& frame) {
 	}
 	MenuNavigate(frame.parentPage, frame.parentSub, frame.parentNavSelection,
 		MenuDiscoveryPage(frame.parentPage) ? -1 : frame.discoveryAnchor);
-	if (RadarMenuSelectionValid(frame.parentPage, frame.parentSub, frame.parentRadarSelection))
-		g_radarMenuSel = frame.parentRadarSelection;
+	RadarMenuRestoreSelection(frame.parentRadarSelection);
 }
 void MenuDiscoveryCancelInput() {
 	skedit::End(g_menuSearchRequest.exchange(0));

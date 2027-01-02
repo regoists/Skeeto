@@ -74,7 +74,6 @@ sound_items = table_body(source("skeeto_sound_volume_menu.h"), "kSoundVolumeMenu
 script_items = table_body(source("skeeto_skeeto_script_menu.h"), "kSkeetoScriptMenuItems")
 style_items = table_body(source("skeeto_menu_shell_pages.h"), "kMenuStyleItems")
 local_debug_items = table_body(source("skeeto_local_listen_menu.h"), "kLocalDebugMenuItems")
-radar_main_items = table_body(source("skeeto_supply_radar_menu.h"), "kRadarMainMenuItems")
 sound_aux_items = table_body(source("skeeto_sound_volume_menu.h"), "kSoundVolumeAuxMenuItems")
 career_sections = table_body(source("skeeto_career_archive_menu.h"), "kCareerArchiveSections")
 convenience_items = table_body(source("skeeto_client_convenience_menu.h"), "kClientConvenienceMenuItems")
@@ -404,8 +403,8 @@ assert "SurvivorGlowMenuPageCount()" not in local_debug_paint
 # The remaining multi-page menus keep their page count and row routing tied to
 # the same ordered descriptors/ranges used by paint and input.
 radar_main_rows = [
-    (int(setting), action)
-    for setting, action in re.findall(r"\{\s*(-?\d+)\s*,\s*RadarMenuAction::(\w+)\s*\}", radar_main_items)
+    (int(row[0]), row[1].removeprefix("RadarMenuAction::"))
+    for row in array_rows(source("skeeto_supply_radar_menu.cpp"), "kRadarMainMenuItems")
 ]
 assert radar_main_rows == (
     [(0, "None"), (-1, "OpenLayout"), (1, "None"), (2, "None"), (6, "None"), (5, "None"), (7, "None"), (8, "None"), (-1, "OpenItemFilter")]
@@ -413,7 +412,7 @@ assert radar_main_rows == (
     + [(-1, "ResetLayout"), (-1, "ResetAll"), (-1, "PrintStatus")]
 ), f"radar main-page ordering or action targets changed: {radar_main_rows}"
 assert ROUTES["kMenuPageSupplyRadar"].pages == "RadarMainMenuPageCount()"
-assert "RadarMainMenuItemAt(g_menuSub, row)" in source("skeeto_supply_radar_menu.h")
+assert "RadarMainMenuItemAt(g_menuSub, row)" in source("skeeto_supply_radar_menu.cpp")
 assert "RadarMainMenuItemAt(g_menuSub, digit - 1)" in source("skeeto_supply_radar_menu.cpp")
 assert ROUTES["kMenuPageSupplyRadarItems"].pages == "MenuPageCountForItems(RadarMenuItemCount(false))"
 assert ROUTES["kMenuPageSupplyRadarLayout"].pages == "MenuPageCountForItems(RadarMenuItemCount(true))"

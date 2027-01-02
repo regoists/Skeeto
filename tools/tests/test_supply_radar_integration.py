@@ -85,7 +85,7 @@ class SupplyRadarIntegration(unittest.TestCase):
     def test_menu_paging_and_root(self):
         self.assertTrue(menu_routes.load()["kMenuPageSupplyRadar"].pages == "RadarMainMenuPageCount()")
         self.assertRegex(ROOT_MENU_HEADER, r"\{UiId::RadarRootEntry,[^\n]+MenuRootAction::OpenPage, kMenuPageSupplyRadar\}")
-        self.assertIn("UiText(UiId::RadarFilterEntry,", RADAR_MENU_HEADER)
+        self.assertIn("RadarMenuAction::OpenItemFilter, UiId::RadarFilterEntry,", RADAR_MENU)
 
     def test_filter_and_layout_paths(self):
         menu_key = block(RADAR_MENU, r"^bool SupplyRadarMenuKey\(")
@@ -116,7 +116,7 @@ class SupplyRadarIntegration(unittest.TestCase):
 
     def test_new_translation_format_arguments(self):
         catalog = dict(re.findall(r"SKEETO_UI\((Radar\w+),\s*(" + WIDE + r")\)", ENGLISH))
-        pattern = r"(?:UiText\(UiId::|\{UiId::)(Radar\w+),\s*(" + WIDE + r")"
+        pattern = r"UiId::(Radar\w+),\s*(" + WIDE + r")"
         calls = [call for owner in RADAR_TEXT_OWNERS for call in re.findall(pattern, owner)]
         self.assertGreater(len(calls), 30)
         for name, chinese in calls:
@@ -126,7 +126,11 @@ class SupplyRadarIntegration(unittest.TestCase):
     def test_real_menu_mapping_and_enabled_layouts(self):
         """Compile the actual pure menu helpers, with a fixed engine-free API stub."""
         names = ["RadarMenuItemCount", "RadarMenuItemLabel", "RadarMenuSettingIndex"]
-        functions = [block(RADAR_MENU_HEADER, rf"^inline int {name}\(") for name in names]
+        functions = [block(RADAR_MENU, rf"^(?:static )?int {name}\(") for name in names]
+        functions.append("static int g_radarMenuSel;")
+        for name in ("RadarMenuPage", "RadarMenuSelectionValid", "RadarMenuEnter",
+                     "RadarMenuSelectionForReturn", "RadarMenuRestoreSelection"):
+            functions.append(block(RADAR_MENU, rf"^(?:static )?(?:int|bool|void) {name}\("))
         for name in ("RadarCancelEditRequest", "RadarRequestEdit", "RadarUserChanged", "RadarPumpEditRequest"):
             functions.append(block(RADAR_INPUT, rf"^(?:void|bool) {name}\("))
         functions.append(block(RADAR_MENU, r"^static void RadarMenuBeginEdit\("))
@@ -151,7 +155,7 @@ class SupplyRadarIntegration(unittest.TestCase):
             span(ROOT_MENU_HEADER, "enum class MenuRootAction", "int targetPage;\n};"),
             span(ROOT_MENU_HEADER, "static constexpr MenuRootItem kMenuRootItems[] = {", "&kMenuRootItems[index] : nullptr;\n}"),
             "static_assert(MenuRootItemsValid(), \"root menu\");",
-            span(RADAR_MENU_HEADER, "enum class RadarMenuAction", "&kRadarMainMenuItems[index] : nullptr;\n}"),
+            span(RADAR_MENU, "enum class RadarMenuAction", "&kRadarMainMenuItems[index] : nullptr;\n}"),
         ])
         # Grow the fixture by one page. Dispatch should follow each target after it moves.
         declaration = "static constexpr MenuRootItem kMenuRootItems[] = {"
@@ -267,6 +271,14 @@ int main() {
     assert(RadarMenuSettingIndex(kMenuPageSupplyRadar,1,2)==15);
     assert(RadarMenuSettingIndex(kMenuPageSupplyRadar,2,0)==-1);
     assert(RadarMenuSettingIndex(kMenuPageSupplyRadarLayout,0,0)==-1);
+    g_menuPage=kMenuPageSupplyRadar; g_menuSub=1;
+    RadarMenuEnter(); assert(RadarMenuSelectionForReturn()==3);
+    RadarMenuRestoreSelection(15); assert(RadarMenuSelectionForReturn()==15);
+    RadarMenuRestoreSelection(0); assert(RadarMenuSelectionForReturn()==15);
+    g_menuPage=kMenuPageSupplyRadarLayout; g_menuSub=0;
+    RadarMenuEnter(); RadarMenuRestoreSelection(15); assert(RadarMenuSelectionForReturn()==-1);
+    g_menuPage=kMenuPageRoot; RadarMenuEnter();
+    RadarMenuRestoreSelection(3); assert(RadarMenuSelectionForReturn()==-1);
     // Category switches (12 medical, 13 throwables, 14 weapons) gate their labels only.
     settings[12]=0; assert(RadarMenuItemCount(true)==supported-4);
     settings[13]=0; assert(RadarMenuItemCount(true)==supported-7);
