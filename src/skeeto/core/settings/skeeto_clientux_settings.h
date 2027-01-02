@@ -19,7 +19,5 @@ extern bool g_optClientBackItemHidden[(int)ClientBackItemCategory::Count];
 
 extern int g_clientFlashlightBrightnessQ;
 
-extern bool g_optClientSoundVolume;
-extern int g_optClientSoundVolStep;
 extern int g_soundVolumeMenuSel;
 extern int g_soundVolumeAuxSel;

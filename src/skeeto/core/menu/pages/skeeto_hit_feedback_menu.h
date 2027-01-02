@@ -13,6 +13,7 @@
 #include "menu/shell/skeeto_menu_navigate.h"
 #include "menu/shell/skeeto_menu_layout.h"
 #include "menu/shell/skeeto_menu_shell_externs.h"
+#include "clientux/system/skeeto_sound_volume_defs.h"
 #include <Windows.h>
 
 enum class HitFeedbackMenuAction : unsigned char {

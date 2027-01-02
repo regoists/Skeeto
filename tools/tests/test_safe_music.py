@@ -10,8 +10,7 @@ from skeeto_core_paths import locate
 
 
 class SafeMusic(unittest.TestCase):
-    def test_real_predicate_latch_and_mixer_boundaries(self):
-        source = locate('skeeto_sound_volume_runtime.cpp').read_text(encoding='utf-8-sig')
+    def test_real_predicate_latch_and_volume(self):
         music = locate('skeeto_safe_music.cpp').read_text(encoding='utf-8-sig')
         extracted = '\n'.join(block(music, pattern) for pattern in [
             r'^static bool SafeMusicSampleMatches\(',
@@ -46,7 +45,6 @@ static bool SafeMusicLoadSetting(const char* line) {
     return false;
 }
 '''
-        extracted += '\n' + block(source, r'^int\* AudioMixerPercentPtr\(')
         harness = r'''
 #include <atomic>
 #include <cstring>
@@ -59,10 +57,7 @@ static std::atomic_uint g_safeMusicChapterEpoch{1};
 static bool ready = false;
 static int calls = 0;
 static bool SkeetoSafeMusicQueuePlay() { ++calls; return ready; }
-static constexpr int kAudioMixerConVarCount = 21, kSoundVolumeSliderCount = 17;
-static int g_optSfxVol = 51, g_safeMusicVolume = 100, g_safeMusicVolumeStep = 5, g_lastMusicVolume = 64, sliders[17]{};
-static int* LastMusicVolumePtr() { return &g_lastMusicVolume; }
-static int* SoundVolumePercentPtr(int i) { return i >= 0 && i < 17 ? &sliders[i] : nullptr; }
+static int g_safeMusicVolume = 100, g_safeMusicVolumeStep = 5;
 static bool g_optSafeMusic=false;
 static bool g_safeMusicRandom=false, g_safeMusicPreviewPending=false, g_safeMusicConfigDirty=true;
 static int configureCalls=0, modeReads=0, resets=0;
@@ -95,10 +90,7 @@ int main() {
  if (!SafeMusicRequestChapter() || calls != before) return 9;
  g_safeMusicHookWanted = false;
  if (SafeMusicRequestChapter()) return 10;
- if (AudioMixerPercentPtr(-1) || AudioMixerPercentPtr(0) || AudioMixerPercentPtr(21)) return 11;
- if (AudioMixerPercentPtr(1) != &sliders[0] || AudioMixerPercentPtr(17) != &sliders[16]) return 12;
- if (AudioMixerPercentPtr(18) != &g_optSfxVol || AudioMixerPercentPtr(19) != &g_safeMusicVolume) return 13;
- if (AudioMixerPercentPtr(20) != &g_lastMusicVolume) return 18;
+ if (SafeMusicVolumePtr() != &g_safeMusicVolume) return 11;
  SafeMusicPaintPump(false, g_gameL4d2Dir, g_paintConnected, g_soundStartHooked);
  configureCalls=modeReads=0;
  testNow+=1000; SafeMusicPaintPump(false, g_gameL4d2Dir, g_paintConnected, g_soundStartHooked);

@@ -2,10 +2,8 @@
 #include "clientux/combat/skeeto_attack_attribution.h"
 #include "menu/pages/skeeto_feedback_picker.h"
 #include "clientux/combat/skeeto_hit_feedback.h"
-#include "shared/skeeto_bounded_step.h"
 #include "menu/shell/skeeto_menu_navigate.h"
 #include "settings/skeeto_settings_save_schedule.h"
-#include "clientux/system/skeeto_sound_volume_runtime.h"
 #include "settings/skeeto_hit_feedback_settings.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "bus/helpers/skeeto_engine_client.h"
@@ -71,8 +69,7 @@ bool HitFeedbackMenuKey(int digit) {
 			SkeetoParticlePlatformCmdOverride());
 		break;
 	case HitFeedbackMenuAction::ToggleSound:
-		g_optSound = !g_optSound;
-		if (!g_optSound) CfThrowVoiceInvalidate();
+		AudioMixerToggleFeedback();
 		Log("menu: sound=%d", g_optSound ? 1 : 0);
 		break;
 	case HitFeedbackMenuAction::ToggleInterruptSound:
@@ -115,9 +112,7 @@ bool HitFeedbackMenuAdjust(int dir) {
 		Log("menu: siSound=%d", g_optSiSound ? 1 : 0);
 		break;
 	case HitFeedbackMenuAction::AdjustVolume:
-		g_optSfxVol = ClampAdd(g_optSfxVol, dir * 10, 0, 100);
-		if (!g_optSfxVol) CfThrowVoiceInvalidate();
-		AudioMixerPushConVars();
+		AudioMixerEdit(kAudioMixerHit, g_optSfxVol + dir * 10, AudioMixerInput::HitFeedback);
 		Log("menu: sfxVol=%d", g_optSfxVol);
 		break;
 	case HitFeedbackMenuAction::CycleJsonLimit:

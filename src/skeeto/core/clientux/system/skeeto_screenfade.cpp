@@ -1,3 +1,4 @@
+#include "clientux/system/skeeto_sound_volume_defs.h"
 #include "bus/helpers/skeeto_weapon_readout.h"
 #include "hud/ammo/skeeto_weapon_capacity.h"
 #include "clientux/system/skeeto_audio_modes.h"

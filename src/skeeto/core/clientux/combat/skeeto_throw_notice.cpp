@@ -30,7 +30,7 @@
 #include "shared/ui_ids/common.generated.h"
 #include "shared/ui_ids/world.generated.h"
 #include "menu/shell/skeeto_menu_pages.h"
-#include "menu/shell/skeeto_menu_shell_externs.h"
+#include "clientux/system/skeeto_sound_volume_defs.h"
 #include "clientux/combat/skeeto_style.h"
 #include "platform/skeeto_game_files.h"
 #include "clientux/system/skeeto_catalog_precache.h"

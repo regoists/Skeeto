@@ -1,4 +1,4 @@
-"""Compile the owned sound-volume painter and key handlers with shell stubs."""
+"""Exercise mixer registration, Paint sync, slider input and classified sound scaling."""
 from pathlib import Path
 import subprocess
 import tempfile
@@ -54,28 +54,65 @@ static void CheckModeChanges() {
     }
     g_optClientDspLock = g_optGunFeel = g_optGunReverb = false;
 }
-int g_optSfxVol=61,g_backgroundVolume=62;
+int g_backgroundVolume=62;
 bool g_menuLayoutDry=false;
 int g_menuContentBottom=200,g_menuFrameDesignH=300;
 static int choice;
 int MenuChoiceDigit(){return choice;}
 bool MenuSelectChoice(int digit){choice=digit;return true;}
-static int safe=63,last=64,saves=0,pushes=0;
+static int safe=63,last=64,saves=0;
 static int footers,rules,notes,tipDraws;
 static const char* cmd;
 
 PRODUCTION_VOLUMES
-void MenuShellClampSfxVol(){}
 void SafeMusicAdjustVolume(int delta){safe+=delta;}
 void LastMusicAdjustVolume(int delta){last+=delta;}
-void CycleSoundVolStep(int dir){g_optClientSoundVolStep+=dir*4;}
-void AudioMixerPushConVars(){++pushes;}
 void SaveSettings(){++saves;}
 
 void Log(const char*,...){}
 void EngClientCmd(const char* text){cmd=text;}
 void SkeetoBackgroundSetVolume(int){}
-void BackgroundPushVolumeConVar(int){}
+#include "menu/shell/skeeto_menu_binding.h"
+#include "shared/skeeto_runtime.h"
+
+MenuBracketBinding g_menuBinding{};
+std::atomic_bool g_run{true};
+static DWORD tick = 900;
+#define GetTickCount() tick
+#include "clientux/system/skeeto_sound_volume_convars.cpp"
+#undef GetTickCount
+
+static int vars[21], registered, writes, reads, deferred, invalidated, sharedChanges, localChanges;
+static std::uint32_t deadline;
+static int backgroundVar = 62, g_mainUiBackdrop = 45;
+void* g_backgroundVolumeVar = &backgroundVar;
+int* LastMusicVolumePtr(){return &last;}
+void CfThrowVoiceInvalidate(){++invalidated;}
+void RequestDeferredSettingsSave(std::uint32_t at){++deferred;deadline=at;}
+void BackgroundSyncVolumeFromConVar(){}
+void* RegisterSkeetoOwnedIntConVar(const char* name,const char*,int value,const char*,int lo,int hi){
+    int i=registered++;
+    assert(i < 21 && lo==0 && hi==(i?100:1));
+    if(i==17) assert(!strcmp(name,"skeeto_audio_script_cue_volume"));
+    if(i==18) assert(!strcmp(name,"skeeto_audio_hit_sfx_volume"));
+    vars[i]=value;
+    return &vars[i];
+}
+int ConVarReadIntBounded(void* var,int lo,int hi){
+    ++reads;
+    int value=*static_cast<int*>(var);
+    return value < lo || value > hi ? -1 : value;
+}
+bool SkeetoOwnedConVarSetInt(void* var,int value){
+    ++writes;
+    *static_cast<int*>(var)=value;
+    return true;
+}
+static void MainUiNativeVolumeSet(int,int){assert(false);}
+static int* MainUiNativeVolumeValue(int){assert(false);return nullptr;}
+static void MainUiSettingsChanged(){++localChanges;}
+static void MainUiSharedSettingsChanged(){++sharedChanges;}
+PRODUCTION_SLIDERS
 SafeMusicMenuState SafeMusicOptions(){return {true,false,safe,5};}
 int* SafeMusicVolumePtr(){return &safe;}
 LastMusicMenuState LastMusicMenuOptions(){LastMusicMenuState s{};s.volume=last;s.volumeStep=10;return s;}
@@ -114,6 +151,69 @@ static std::vector<Row> Draw(int sub,bool dry=false){
 }
 static bool Contains(const Row& row,const wchar_t* text){return row.text.find(text)!=std::wstring::npos;}
 
+static void CheckMixer() {
+    assert(!g_optSound && g_optSfxVol==100);
+    SkeetoSettingsLoadLine("sfx_volume=-1");
+    assert(g_optSfxVol==0);
+    SkeetoSettingsLoadLine("sfx_volume=101");
+    assert(g_optSfxVol==100);
+    SkeetoSettingsLoadLine("SFX_VOLUME=61");
+    SkeetoSettingsLoadLine("sfx_volume=bad");
+    SkeetoSettingsLoadLine("sound=1");
+    assert(g_optSound && g_optSfxVol==61 && !saves && !invalidated);
+    SkeetoSettingsSnapshot out;
+    assert(SkeetoSettingsSaveAll(out) && strstr(out.Data(),"sound=1\ndebug_log=0\nsfx_volume=61\nicon=0\n"));
+    RegisterSkeetoAudioMixerConVars();
+    assert(registered==21 && !vars[0] && vars[18]==61 && vars[19]==63 && vars[20]==64);
+    assert(!AudioMixerPercentPtr(-1) && !AudioMixerPercentPtr(0) && !AudioMixerPercentPtr(21));
+    assert(!AudioMixerEdit(21,0,AudioMixerInput::Menu));
+    for(int i=1;i<=17;++i) {
+        assert(AudioMixerPercentPtr(i)==&g_classifiedVolumes[i-1]);
+        if(i<17)assert(MainUiSliderValue(500+i)==AudioMixerPercentPtr(i));
+    }
+    assert(MainUiSliderValue(517)==&g_optSfxVol && MainUiSliderValue(518)==&safe);
+    assert(AudioMixerPercentPtr(20)==&last && !MainUiSliderValue(520));
+    MainUiSetSlider(517,61);
+    MainUiSetSlider(520,40);
+    assert(!sharedChanges && !g_audioMixerPushPending);
+    MainUiSetSlider(517,-5);
+    MainUiSetSlider(517,0);
+    MainUiSetSlider(516,30);
+    MainUiSetSlider(518,34);
+    MainUiSetSlider(500,70);
+    MainUiSetSlider(519,101);
+    assert(sharedChanges==4 && localChanges==1 && !saves && !invalidated);
+    assert(!g_optSfxVol && safe==34 && g_classifiedVolumes[15]==30 && g_classifiedVolumes[16]==100);
+    assert(g_backgroundVolume==70 && g_mainUiBackdrop==100 && !writes);
+    g_run=false;
+    AudioMixerSyncFromConVars();
+    assert(!reads && !writes && !deferred);
+    g_run=true;
+    AudioMixerSyncFromConVars();
+    assert(writes==22 && reads==21 && !deferred && backgroundVar==70);
+    assert(vars[16]==30 && vars[17]==100 && !vars[18] && vars[19]==34);
+    vars[0]=1;vars[1]=-1;vars[17]=7;vars[18]=25;vars[20]=35;
+    tick+=99;
+    AudioMixerSyncFromConVars();
+    assert(!deferred && reads==21);
+    ++tick;
+    AudioMixerSyncFromConVars();
+    assert(g_optClientSoundVolume && g_classifiedVolumes[0]==100 && g_classifiedVolumes[16]==7);
+    assert(g_optSfxVol==25 && last==35 && deferred==1 && deadline==tick+800 && !saves);
+    HitAdjustVolume(-1);
+    assert(g_optSfxVol==15 && !invalidated);
+    HitAdjustVolume(-1);HitAdjustVolume(-1);
+    assert(!g_optSfxVol && invalidated==1);
+    AudioMixerSyncFromConVars();
+    assert(!vars[18] && reads==42 && writes==43 && deferred==1);
+    HitToggleSound();
+    assert(!g_optSound && invalidated==2);
+    SkeetoSettingsResetAll();
+    assert(!g_optClientSoundVolume && !g_optSound && g_optSfxVol==100 && !saves);
+    SkeetoSettingsLoadLine("sfx_volume=61");
+    g_backgroundVolume=62;safe=63;last=64;
+}
+
 static void CheckCategories() {
     const char* keys[] = {"gunfire", "weapon_handling", "melee", "chainsaw", "footstep",
         "survivor_voice", "special_infected", "common_infected", "tank", "witch", "explosion",
@@ -126,17 +226,18 @@ static void CheckCategories() {
         "ambient/atmosphere/foo", "ui/menu_click01.wav", "vehicles/helicopter_start.wav",
         "player/items/pain_pills/pills_deploy_1.wav", "emsc/dryfire_rifle.mp3"};
     static_assert(_countof(keys) == 17 && _countof(samples) == 17);
-    assert(!SoundVolumesWanted() && !SoundVolumePercentPtr(-1) && !SoundVolumePercentPtr(17));
+    assert(!SoundVolumesWanted());
     SkeetoSettingsLoadLine("client_sound_volume=1");
     assert(!SoundVolumesWanted());
     std::string saved;
     for (int i = 0; i < 17; ++i) {
-        assert(*SoundVolumePercentPtr(i) == 100);
+        assert(g_classifiedVolumes[i] == 100);
         const auto key = "client_" + std::string(keys[i]) + "_volume";
-        for (const char* input : {"-99", "oops", "101"}) {
-            SkeetoSettingsLoadDispatch(key.c_str(), input);
-            assert(*SoundVolumePercentPtr(i) == (input[0] == '1' ? 100 : 0));
-        }
+        SkeetoSettingsLoadDispatch(key.c_str(), "-99");
+        assert(g_classifiedVolumes[i] == 0);
+        SkeetoSettingsLoadDispatch(key.c_str(), "101");
+        SkeetoSettingsLoadDispatch(key.c_str(), "oops");
+        assert(g_classifiedVolumes[i] == 100);
         auto line = key + "=" + std::to_string(20 + i);
         SkeetoSettingsLoadLine(line.c_str());
         saved += line + "\n";
@@ -150,11 +251,12 @@ static void CheckCategories() {
     SkeetoSettingsLoadLine("client_sound_volume=0");
     assert(ScaleClassifiedSoundVolume(samples[0], .75f) == .75f);
     SkeetoSettingsResetAll();
-    for (int i = 0; i < 17; ++i) assert(*SoundVolumePercentPtr(i) == 100);
+    for (int i = 0; i < 17; ++i) assert(g_classifiedVolumes[i] == 100);
 }
 
 int main(){
  CheckCategories();
+ CheckMixer();
  g_soundVolumeMenuSel=-1;
  auto& volumes=g_classifiedVolumes;
  CheckModeChanges();
@@ -168,15 +270,18 @@ int main(){
  assert(first.size()==10&&first[0].y==10&&first[0].style.ink==11&&Contains(first[0],L"(1/3)"));
  assert(first[1].style.kind==MenuRowStyle::Toggle&&!first[1].style.active&&Contains(first[1],L"TEST_OFF")&&Contains(first[2],L"1%"));
  assert(first[3].style.kind==MenuRowStyle::Adjust&&!first[3].style.active&&Contains(first[3],L"[3]")&&Contains(first[3],L"20%"));
- assert(SoundVolumeMenuKey(1)&&g_optClientSoundVolume&&saves==1&&pushes==1);
+ assert(SoundVolumeMenuKey(1)&&g_optClientSoundVolume&&saves==1&&g_audioMixerPushPending);
+ AudioMixerSyncFromConVars();
  assert(SoundVolumeMenuKey(2)&&choice==2&&g_optClientSoundVolStep==1&&saves==1);
  assert(SoundVolumeMenuAdjust(1)&&g_optClientSoundVolStep==5&&saves==2);
  choice=0; // Shell clears the selection before dispatching another digit.
  assert(SoundVolumeMenuKey(3)&&g_soundVolumeMenuSel==0&&saves==2);
- assert(SoundVolumeMenuAdjust(-1)&&volumes[0]==15&&saves==3&&pushes==2);
+ assert(SoundVolumeMenuAdjust(-1)&&volumes[0]==15&&saves==3&&g_audioMixerPushPending);
+ AudioMixerSyncFromConVars();
  first=Draw(0,true);
  assert(first[1].style.kind==MenuRowStyle::Toggle&&first[1].style.active&&Contains(first[1],L"TEST_ON")&&first[3].style.active&&Contains(first[3],L"  <"));
- assert(SoundVolumeMenuKey(3)&&volumes[0]==100&&saves==4&&pushes==3);
+ assert(SoundVolumeMenuKey(3)&&volumes[0]==100&&saves==4&&g_audioMixerPushPending);
+ AudioMixerSyncFromConVars();
  assert(SoundVolumeMenuAdjust(1)&&volumes[0]==100&&volumes[1]==21);
  volumes[0]=2;
  assert(SoundVolumeMenuAdjust(-1)&&volumes[0]==0&&volumes[1]==21);
@@ -194,6 +299,10 @@ int main(){
  assert(SoundVolumeMenuAdjust(1)&&last==74&&saves==9);
  assert(SoundVolumeMenuKey(6)&&last==100&&saves==10);
  assert(Contains(Draw(2)[6],L"100%"));
+ assert(SoundVolumeMenuKey(3)&&g_soundVolumeAuxSel==0);
+ SkeetoSettingsLoadLine("sfx_volume=3");
+ assert(SoundVolumeMenuAdjust(-1)&&!g_optSfxVol&&invalidated==2&&saves==11);
+ assert(SoundVolumeMenuKey(3)&&g_optSfxVol==100&&saves==12);
  assert(SoundVolumeMenuKey(2)&&g_menuPage==kMenuPageDspLock&&g_menuSub==0);
  g_menuPage=kMenuPageSoundVolume;
  Draw(2);
@@ -206,14 +315,23 @@ def main():
     with tempfile.TemporaryDirectory(prefix="skeeto-sound-menu-") as tmp:
         folder = Path(tmp)
         runtime = locate("skeeto_sound_volume_runtime.cpp").read_text(encoding="utf-8-sig")
-        volumes = runtime[runtime.index("static constexpr char SoundPathLower"):runtime.index("int* SoundVolumePercentPtr")]
-        for fn in ("int\\* SoundVolumePercentPtr", "static bool SoundVolumesWanted",
-                   "static int SoundVolumePercent", "static float ScaleClassifiedSoundVolume"):
+        volumes = runtime[runtime.index("static constexpr char SoundPathLower"):runtime.index("static bool SoundVolumesWanted")]
+        for fn in ("static bool SoundVolumesWanted", "static int SoundVolumePercent", "static float ScaleClassifiedSoundVolume"):
             volumes += block(runtime, rf"^{fn}\(") + "\n"
-        fixture = write_cpp(folder / "fixture.cpp", FIXTURE.replace("PRODUCTION_VOLUMES", volumes))
+        dispatch = locate("skeeto_mainui_dispatch.cpp").read_text(encoding="utf-8-sig")
+        sliders = "\n".join(block(dispatch, rf"^{fn}\(") for fn in (
+            "static int MainUiMixerChannel", r"const int\* MainUiSliderValue", "static void MainUiSetSlider"))
+        feedback = locate("skeeto_hit_feedback_menu.cpp").read_text(encoding="utf-8-sig")
+        for function, name, arguments in (("Key", "ToggleSound", ""), ("Adjust", "AdjustVolume", "int dir")):
+            handler = block(feedback, rf"^bool HitFeedbackMenu{function}\(")
+            marker = f"case HitFeedbackMenuAction::{name}:"
+            start = handler.index(marker) + len(marker)
+            sliders += f"\nstatic void Hit{name}({arguments}) {{" + handler[start:handler.index("break;", start)] + "}\n"
+        fixture = write_cpp(folder / "fixture.cpp", FIXTURE.replace("PRODUCTION_VOLUMES", volumes).replace("PRODUCTION_SLIDERS", sliders))
         exe = folder / "fixture.exe"
         compile_cpp([fixture, locate("skeeto_sound_volume_menu.cpp"), locate("skeeto_ui_text.cpp"),
                      locate("skeeto_audio_modes.cpp"), locate("skeeto_clientux_settings.cpp"),
+                     locate("skeeto_menu_shell_settings.cpp"),
                      locate("skeeto_settings_registry.cpp"), locate("skeeto_settings_fields.cpp")],
                     exe, flags=CPP17, includes=[CORE])
         subprocess.run([str(exe)], cwd=folder, check=True)

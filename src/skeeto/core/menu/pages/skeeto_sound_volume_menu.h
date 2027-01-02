@@ -14,8 +14,6 @@
 #include "clientux/music/skeeto_last_music.h"
 #include "clientux/system/skeeto_sound_volume_defs.h"
 
-int* SoundVolumePercentPtr(int menuSelection);
-void CycleSoundVolStep(int dir);
 struct SoundVolumeMenuItem {
 	int settingIndex;
 	UiToken labelId;

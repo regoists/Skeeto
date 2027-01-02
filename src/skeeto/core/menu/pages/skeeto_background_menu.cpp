@@ -1,7 +1,7 @@
 #include "menu/pages/skeeto_background_menu.h"
 #include "bus/helpers/skeeto_engine_commands.h"
 #include "shared/skeeto_runtime.h"
-#include "clientux/system/skeeto_sound_volume_runtime.h"
+#include "clientux/system/skeeto_sound_volume_defs.h"
 #include "platform/skeeto_background.h"
 #include "platform/skeeto_background_externs.h"
 #include "bus/skeeto_hub_menu_externs.h"

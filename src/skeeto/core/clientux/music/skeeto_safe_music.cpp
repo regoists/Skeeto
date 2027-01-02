@@ -3,7 +3,7 @@
 #include "bus/skeeto_feature_gate.h"
 #include "bus/skeeto_paint_snapshot.h"
 #include "shared/skeeto_bounded_step.h"
-#include "clientux/system/skeeto_sound_volume_runtime.h"
+#include "clientux/system/skeeto_sound_volume_defs.h"
 #include "settings/skeeto_settings_save_schedule.h"
 
 #include "platform/skeeto_music_playback.h"
