@@ -124,7 +124,8 @@ static void FriendlyFireHudOnEvent(const PlayerInfo& attacker,const PlayerInfo& 
     ++friendlyFireHudEvents; lastHudAttacker=attacker.userid; lastHudLocal=own;
     lastFriendlyHudVictim=victim.userid; lastFriendlyHudDamage=damage;
 }
-static bool EngPlayerInfo(int idx, PlayerInfo* p) { p->userid=idx+100; return true; }
+static int uidOffset=100;
+static bool EngPlayerInfo(int idx, PlayerInfo* p) { p->userid=idx+uidOffset; return true; }
 static int EngPlayerForUserID(int userid) { return userid > 100 && userid <= 164 ? userid - 100 : 0; }
 static int g_hpLocalSiEnt = 0;
 static void* g_hpLocalSiEntity = nullptr;
@@ -153,7 +154,8 @@ static void TeamHudResetRuntimeState() {}
 static int g_hitDetectLogLeft = 0, g_feedbackLogLeft = 0;
 static void LocalPlayNotifySiHp(void*,int,int,int) { ++bars; }
 static void ClientUxDmgOnSi(void*,int,int,int) { if(g_optClientDmgNum) ++damages; }
-static void ClientUxDmgConfirmDeath(int) {}
+static int deathCalls, deathSlot;
+static void ClientUxDmgConfirmDeath(int slot) { ++deathCalls; deathSlot=slot; }
 static DWORD g_meleeKillAt = 0;
 static int g_meleeKillUid = 0;
 static void RefreshLocalUserId() {}
@@ -562,6 +564,29 @@ static bool ExtraCase(int test) {
         siPawn.origin[0]=200; siPawn.origin[1]=80;
         g_lastLocalGunImpactAt=1000; Drop(2,90); DrainHpDropQueue();
         ok &= Check(bars==0 && damages==0 && traceCalls==0,"gun cone retains the original 0.93 cosine threshold");
+    } else if(test==55) {
+        TestEvent event{102};
+        for(int i=0; i<kDamageEventQueueMax; ++i) EnqueueDamageEvent(&event,true);
+        event.userid=103; EnqueueDamageEvent(&event,true);
+        event.userid=0; // The listener's event has already expired by Paint.
+        ok &= Check(g_damageEventsPending && g_damageEventCount==64, "death queue cap and pending");
+        DrainDamageEventQueue();
+        ok &= Check(!g_damageEventsPending && deathCalls==64 && deathSlot==2, "death queue owns only copied data; overflow drops newest");
+    } else if(test==56) {
+        TestEvent event{102};
+        EnqueueDamageEvent(&event,true); ++g_feedbackQueueEpoch; DrainDamageEventQueue();
+        EnqueueDamageEvent(&event,true); uidOffset=200; DrainDamageEventQueue();
+        uidOffset=100; EnqueueDamageEvent(&event,true); tickNow+=5001; DrainDamageEventQueue();
+        EnqueueDamageEvent(&event,true); g_engine=nullptr; DrainDamageEventQueue();
+        ok &= Check(!deathCalls && !g_damageEventsPending, "death confirmation rejects stale epoch, reused slot, timeout and disconnect");
+    } else if(test==57) {
+        TestEvent event{102};
+        g_optPauseSampling=true; EnqueueDamageEvent(&event,true); g_optPauseSampling=false;
+        g_optClientDmgNum=false; EnqueueDamageEvent(&event,true);
+        ok &= Check(!g_damageEventsPending, "paused and disabled death events are not queued");
+        g_optClientDmgNum=true; EnqueueDamageEvent(&event,true);
+        g_optClientDmgNum=false; DrainDamageEventQueue();
+        ok &= Check(!deathCalls && !g_damageEventsPending, "disable cancels pending death confirmation");
     } else return false;
     return ok;
 }
@@ -689,7 +714,7 @@ class FeedbackDispatch(unittest.TestCase):
     def test_dispatch_and_attribution_boundaries(self):
         branches = re.findall(r'^    (?:} else )?if\(([^)]*)\)', QUEUE_CASES, re.M)
         ids = sorted(map(int, re.findall(r'\btest\s*==\s*(\d+)', ' '.join(branches))))
-        self.assertEqual(ids, list(range(4, 55)), 'attribution fixture coverage changed')
+        self.assertEqual(ids, list(range(4, 58)), 'attribution fixture coverage changed')
         for n in ids:
             with self.subTest(case=n):
                 self.case(n)
