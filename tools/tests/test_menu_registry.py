@@ -156,7 +156,7 @@ assert "WorldHudMenuItemEnabled(item->action)" in _world_paint
 assert "ToggleNoticeStyle" not in world_items
 for feedback in ("MeleeSkeet", "Level", "Skeet", "TongueCut", "MeleeCrown", "Crown", "RockSkeet", "TankSlayer", "BlackWhite"):
     assert f"WorldHudMenuAction::Toggle{feedback}, kMenuPageWorldNotice{feedback}" in world_items
-    assert ROUTES[f"kMenuPageWorldNotice{feedback}"].paint.startswith("WorldNoticeSettingsPaint(")
+    assert ROUTES[f"kMenuPageWorldNotice{feedback}"].paint == "WorldNoticeSettingsPaint"
 assert "MenuNavigate(notice ? kMenuPageWorldHud : kMenuPageRoot);" in world_key_fn
 assert "WorldNoticeMenuStyleBadge(g_menuPage, digit)" in world_key_fn
 world_adjust_fn = function_body(source("skeeto_world_hud_menu.cpp"), "bool WorldHudPagesMenuAdjust(int dir) {")
@@ -611,7 +611,7 @@ assert all(f"index == {row}" in _nav_cpp for row in ("kNavRowEditMap", "kNavRowR
 # Read the declaration list directly; the header also checks numeric uniqueness in C++.
 _menu_page_ids = menu_page_ids()
 _next = max(_menu_page_ids.values()) + 1
-routes = {page: route.paint.split("(", 1)[0] for page, route in ROUTES.items() if route.paint != "(void)0"}
+routes = {page: route.paint for page, route in ROUTES.items() if route.paint != "MenuNoPaint"}
 retired_pages = {"kMenuPageLegacyRedirect", "kMenuPageAmmoSegHud"}
 assert ROUTES.keys() == _menu_page_ids.keys(), "every page id has exactly one route"
 assert routes.keys() == _menu_page_ids.keys() - retired_pages

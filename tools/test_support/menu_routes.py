@@ -1,6 +1,7 @@
 """Read the numbered-menu route list the way the C++ switches expand it."""
 from __future__ import annotations
 
+import re
 from typing import NamedTuple
 
 from skeeto_core_paths import locate
@@ -37,6 +38,8 @@ def parse(text: str) -> dict[str, Route]:
             i += 1
         args.append(text[last:i - 1].strip())
         page, rows, key, adjust, pages, move, preview, menu_paint, paint = args
+        if not re.fullmatch(r"[A-Za-z_][A-Za-z_0-9]*", paint):
+            raise ValueError(f"{page} needs one painter name, got {paint!r}")
         if page in routes:
             raise ValueError("duplicate menu route: " + page)
         tables = tuple(name.strip() for name in rows[1:-1].split(",") if name.strip())

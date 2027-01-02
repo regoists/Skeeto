@@ -1,7 +1,6 @@
 #include "menu/shell/skeeto_menu_paint_engine.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "bus/skeeto_crash_report.h"
-#include "hud/world/skeeto_director_phase_hud.h"
 #include "shared/skeeto_runtime.h"
 #include "menu/shell/skeeto_menu_navigate.h"
 #include "settings/skeeto_menu_shell_settings.h"
@@ -24,21 +23,8 @@
 #include "menu/pages/skeeto_feedback_picker.h"
 #include "shared/ui_ids/common.generated.h"
 #include "shared/ui_ids/menu.generated.h"
-#include "ui_main/skeeto_mainui_shell_state.h"
-#include "clientux/listen/skeeto_listen_local.h"
-#include "hud/satellite/skeeto_killstreak_hud.h"
-#include "hud/satellite/skeeto_killstreak_hud_externs.h"
-#include "hud/satellite/skeeto_voice_hud_externs.h"
-#include "hud/world/skeeto_tank_notice_hud.h"
-#include "view/skeeto_freecam.h"
-
 #include "menu/shell/skeeto_menu_route_dispatch.h"
-#include "platform/skeeto_music_playback.h"
-#include "settings/skeeto_perf_guard_settings.h"
-
-#define SKEETO_MENU_IMPORT_PAGES
-#include "menu/shell/skeeto_menu_routes.inl"
-#undef SKEETO_MENU_IMPORT_PAGES
+#include "menu/shell/skeeto_menu_shell_pages.h"
 
 static const COLORREF kUiBgRgb[kUiBgCount] = {
 	RGB(32, 32, 36), RGB(0, 0, 0), RGB(18, 38, 88),
@@ -176,13 +162,6 @@ static void MenuPaintNumberedLine(int x, int y, MenuRowStyle row,
 		cursor = end;
 		if (!*cursor) return;
 	}
-}
-
-// True for routes whose page count comes straight from a row table (MenuRowPages).
-static constexpr bool MenuRouteUsesRowPages(const char* pages) {
-	for (const char* prefix = "MenuRowPages("; *prefix; ++prefix, ++pages)
-		if (*pages != *prefix) return false;
-	return true;
 }
 
 void MenuPagePaint::Line(int y, MenuRowStyle row, const wchar_t* text, COLORREF inlineSwatch) const {
@@ -324,21 +303,6 @@ void MenuPaintEngine() {
 	chrome.adjust=cAdjust;
 	MenuPagePaint painter{chrome, themed, background, cText, cHint, cMuted, cTitle,
 		cAccent, cSection, cHudOff, cAdjust};
-	// Page templates still taking individual operations share the same renderer.
-	auto line = [&](int y, MenuRowStyle row, const wchar_t* text, COLORREF swatch = CLR_INVALID) {
-		painter.Line(y, row, text, swatch);
-	};
-	auto rule = [&]() { painter.Rule(); };
-	auto footerNav = [&]() { painter.Footer(); };
-	auto pageNav = [&](int pages) { painter.PageNav(pages); };
-	// Menu row colors:
-	// - binary on/off > col() green/red
-	// - enter-settings / multi-value cycle / one-shot action / non-interactive > cText
-	//   (cMuted when locked/unavailable)
-	// - rows that must preview a real color (outline, title swatch, etc.) > that color
-	auto onoff = MenuOnOff;
-	auto col = MenuToggleStyle;
-	wchar_t buf[192]{};
 
 	// Pass 0 = measure content (no draw). Pass 1 = fill panel, draw.
 	// Width: two measure passes so wrap height tracks the widened panel.
@@ -379,21 +343,7 @@ void MenuPaintEngine() {
 			SurfOutline(g_menuOx, g_menuOy, g_menuOx + g_menuW, g_menuOy + g_menuH);
 		}
 
-	// Each numbered page selects one painter before the shared layout tail.
-	auto paintPage = [&]() {
-		const int page = g_menuPage;
-		int rowPages = 1;
-		painter.pageNavDrawn = false;
-		switch (page) {
-#define SKEETO_MENU_ROUTE(id, rows, key, adjust, pages, move, preview, menuPaint, ...) \
-		case id: __VA_ARGS__; if constexpr (MenuRouteUsesRowPages(#pages)) rowPages = pages; break;
-#include "menu/shell/skeeto_menu_routes.inl"
-#undef SKEETO_MENU_ROUTE
-		}
-		// Row tables page by size; painters without their own tip still get one.
-		if (!painter.pageNavDrawn && !MenuPositionEditing()) pageNav(rowPages);
-	};
-	paintPage();
+		MenuRoutePaint(painter);
 		if (pass==1) {
 			if (painter.hasFooter) chrome.Footer(g_menuPage,g_menuSub,
 				MenuPositionEditing()?1:painter.footerPages);

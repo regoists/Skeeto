@@ -540,7 +540,7 @@ def extension_exercises(work: Path) -> None:
         (routes, "SKEETO_MENU_ROUTE(kMenuPageMainMenuUi,",
          "SKEETO_MENU_ROUTE(kMenuPageExerciseHud, (kExerciseHudMenuItems), ExerciseHudMenuKey, ExerciseHudMenuAdjust, "
          "ExerciseHudMenuPages(), &MenuMovePx<ExerciseHudNudge>, true, true,\n"
-         "\tExerciseHudMenuPaint(painter))\n"
+         "\tExerciseHudMenuPaint)\n"
          "SKEETO_MENU_ROUTE(kMenuPageMainMenuUi,"),
         (game_ui, '#include "menu/pages/skeeto_nativeui_menu.h"',
          '#include "menu/pages/skeeto_nativeui_menu.h"\n#include "shared/ui_ids/exercise.generated.h"'),

@@ -12,6 +12,8 @@ struct MenuActionSave {
 	MenuActionSave& operator=(const MenuActionSave&) = delete;
 };
 
+struct MenuPagePaint;
+void MenuRoutePaint(MenuPagePaint& painter);
 void MenuRouteKey(int digit);
 void MenuRouteAdjust(int dir);
 MenuMoveOp MenuRouteMove(int page);

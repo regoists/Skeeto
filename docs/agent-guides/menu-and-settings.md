@@ -69,8 +69,8 @@ Keep kill-counter display style on page one and Tank counting on page two. Indiv
 
 1. For a new page, allocate the next stable ID in `menu/shell/skeeto_menu_page_ids.inl`. Leave existing IDs and gaps alone. Link the parent through its feature table. For a new row on an existing page, start in that table.
 2. Put the ordered table, painter and input logic in a feature-owned `menu/pages/skeeto_*_menu.cpp`. Expose the entry points in a small matching header. Forward-declare `struct MenuPagePaint` there and include `menu/shell/skeeto_menu_page_paint.h` in the implementation. Take `MenuPagePaint&` in the painter so both renderers, measurement and fallback follow the same code.
-3. In `menu/shell/skeeto_menu_routes.inl` include the owner header once in the `SKEETO_MENU_IMPORT_PAGES` branch. Add one route for each page in the `SKEETO_MENU_ROUTE` branch. The paint and input translation units import the declarations at file scope. Adding a page leaves those files unchanged.
-4. The nine fields are page ID, search tables, digit handler, adjustment handler, page count, move operation, layout preview, menu-only HUD paint demand and painter. List shared tables on **every** route that paints them. The TAB and chapter style pages share `kPanelStyleMenuItems` and retain different destinations, paths and settings. Use `MenuIgnoreInput` for unused adjustment and `nullptr` for no movement. Keep the two paint flags independent.
+3. In `menu/shell/skeeto_menu_routes.inl` include the owner header once in the `SKEETO_MENU_IMPORT_PAGES` branch. Add one route for each page in the `SKEETO_MENU_ROUTE` branch. Only `skeeto_menu_route_dispatch.cpp` imports all page declarations. Adding a page leaves the dispatcher and panel renderer unchanged.
+4. The nine fields are page ID, search tables, digit handler, adjustment handler, page count, move operation, layout preview, menu-only HUD paint demand and a single painter name. Put page-specific drawing and footer calls in that painter. List shared tables on **every** route that paints them. The TAB and chapter style pages share `kPanelStyleMenuItems` and retain different destinations, paths and settings. Use `MenuIgnoreInput` for unused adjustment and `nullptr` for no movement. Keep the two paint flags independent.
 5. Run `python -X utf8 tools/generate_core_sources.py` for a new translation unit. Regenerate discovery and typed labels as described in the acceptance checks below. Route order is the search order.
 
 The [supply radar](../../src/skeeto/core/menu/pages/skeeto_supply_radar_menu.cpp) keeps its rows private. Only its header and route appear in the assembly file.
@@ -81,7 +81,7 @@ The [supply radar](../../src/skeeto/core/menu/pages/skeeto_supply_radar_menu.cpp
 
 // In the route branch
 SKEETO_MENU_ROUTE(kMenuPageSupplyRadar, (kRadarMainMenuItems), SupplyRadarMenuKey, RadarMenuAdjust,
-    RadarMainMenuPageCount(), nullptr, false, false, SupplyRadarMenuPaint(painter))
+    RadarMainMenuPageCount(), nullptr, false, false, SupplyRadarMenuPaint)
 ```
 
 `HudLayoutSubPage()` controls participation in layout preview. `HudMenuCustomPaintPage()` requests HUD paint while the menu is visible and unparked. A large TAB panel can need its own paint without joining peer layout. The owner still controls live activation, sampling, resource lifetime and cleanup. A preview must not enable the feature or start unrelated work.

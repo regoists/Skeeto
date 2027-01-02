@@ -74,7 +74,7 @@ bool SponsorMenuKey(int digit) {
 	return true;
 }
 
-void SponsorMenuPaint() {
+void SponsorMenuPaint(MenuPagePaint&) {
 	// The postcard and its controls are centred independently of the user's menu position.
 	const int cw = g_menuClientCw, ch = g_menuClientCh;
 	const auto [x, y, w, h] = sksupport::Layout(cw, ch);

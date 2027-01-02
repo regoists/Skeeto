@@ -13,8 +13,8 @@ static constexpr HelpDebugMenuItem kHelpDebugMenuItems[] = {
 bool HelpDebugMenuKey(int digit);
 bool DisclaimerMenuKey(int digit);
 bool SponsorMenuKey(int digit);
-void SponsorMenuPaint();
 
 struct MenuPagePaint;
+void SponsorMenuPaint(MenuPagePaint& ui);
 void DisclaimerMenuPaint(MenuPagePaint& ui);
 void HelpDebugMenuPaint(MenuPagePaint& ui);

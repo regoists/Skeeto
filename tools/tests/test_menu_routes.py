@@ -11,6 +11,13 @@ from test_support import menu_routes
 from test_support.harness import CORE, block, compile_run
 
 routes = menu_routes.load()
+try:
+    menu_routes.parse("\nSKEETO_MENU_ROUTE(Example, (), Key, Adjust, 1, nullptr, false, false, Paint(ui); Save())")
+except ValueError as error:
+    assert "painter name" in str(error)
+else:
+    raise AssertionError("routes must reject inline paint logic")
+
 pages = set(menu_page_ids())
 assert set(routes) == pages, ("every page id needs exactly one route", pages ^ set(routes))
 
@@ -22,7 +29,7 @@ def names(predicate) -> set[str]:
 movable = names(lambda r: r.move != "nullptr")
 previewed = names(lambda r: r.preview != "false")
 assert names(lambda r: r.key == "MenuIgnoreInput") == {"LegacyRedirect", "AmmoSegHud"}
-assert names(lambda r: r.paint == "(void)0") == {"LegacyRedirect", "AmmoSegHud"}
+assert names(lambda r: r.paint == "MenuNoPaint") == {"LegacyRedirect", "AmmoSegHud"}
 assert movable - previewed == {
     "MenuStyle",  # The visible panel itself moves. This must not enable unrelated HUD previews.
     "ThrowNoticeHud", "OverlayAmmo", "OverlayReload", "OverlayFireGate", "LastMusic", "ChatUiPosition",

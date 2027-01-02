@@ -1,4 +1,5 @@
 #include "menu/shell/skeeto_menu_route_dispatch.h"
+#include "menu/shell/skeeto_menu_page_paint.h"
 #include "clientux/combat/skeeto_throw_notice.h"
 #include "hud/team/skeeto_mate_alert.h"
 #include "killfeed/skeeto_killfeed_mod.h"
@@ -6,31 +7,21 @@
 #include "clientux/combat/skeeto_damage_kill_hud.h"
 #include "hud/world/skeeto_route_progress_hud.h"
 #include "clientux/system/skeeto_tongue_cut.h"
-#include "platform/skeeto_music_playback.h"
 #include "settings/skeeto_perf_guard_settings.h"
 #include "menu/shell/skeeto_menu_input_runtime.h"
 #include "menu/shell/skeeto_menu_layout.h"
 #include "settings/skeeto_settings_save_schedule.h"
 #include "menu/shell/skeeto_menu_input_bus_externs.h"
 #include "menu/shell/skeeto_menu_discovery_runtime.h"
-#include "menu/shell/skeeto_menu_shell_externs.h"
 #include "hud/shared/skeeto_hud_layout.h"
 #include "hud/world/skeeto_map_hud.h"
 #include "hud/satellite/skeeto_revive_hud.h"
 #include "hud/ammo/skeeto_ammo_hud.h"
-#include "shared/skeeto_runtime.h"
-#include "shared/skeeto_ui_text.h"
-#include "shared/skeeto_render_effects.h"
 #include "menu/shell/skeeto_menu_pages.h"
-#include "navigation/skeeto_navigation.h"
 #include "clientux/system/skeeto_spotlight.h"
-#include "clientux/system/skeeto_force_cvars.h"
 #include "clientux/system/skeeto_laser_round.h"
-#include "clientux/system/skeeto_corpse_dissolve.h"
 #include "settings/skeeto_overlay_hud_settings.h"
-#include "settings/skeeto_elim_hud_settings.h"
 #include "hud/satellite/skeeto_hud.h"
-#include "settings/skeeto_listen_local_settings.h"
 #include "menu/shell/skeeto_menu_hud_preview.h"
 #include "shared/skeeto_bounded_step.h"
 #include "menu/shell/skeeto_menu_navigate.h"
@@ -59,6 +50,14 @@
 // Page routing expanded from skeeto_menu_routes.inl. Feature behavior stays in the owner pages.
 namespace {
 void MenuIgnoreInput(int) {}
+void MenuNoPaint(MenuPagePaint&) {}
+
+// True for routes whose page count comes straight from a row table (MenuRowPages).
+static constexpr bool MenuRouteUsesRowPages(const char* pages) {
+	for (const char* prefix = "MenuRowPages("; *prefix; ++prefix, ++pages)
+		if (*pages != *prefix) return false;
+	return true;
+}
 
 // Movement operations take an arrow direction; each applies the pixel step exactly once.
 template <void (*Nudge)(int, int)>
@@ -119,11 +118,25 @@ void MenuNudgeScoreHud(int dx, int dy) {
 MenuActionSave::MenuActionSave() { BeginSettingsSaveHold(); }
 MenuActionSave::~MenuActionSave() { if (EndSettingsSaveHold()) SaveSettings(); }
 
+void MenuRoutePaint(MenuPagePaint& painter) {
+	const int page = g_menuPage;
+	int rowPages = 1;
+	painter.pageNavDrawn = false;
+	switch (page) {
+#define SKEETO_MENU_ROUTE(id, rows, key, adjust, pages, move, preview, menuPaint, paintFn) \
+	case id: paintFn(painter); if constexpr (MenuRouteUsesRowPages(#pages)) rowPages = pages; break;
+#include "menu/shell/skeeto_menu_routes.inl"
+#undef SKEETO_MENU_ROUTE
+	}
+	// Row tables page by size. Painters without their own tip still get one.
+	if (!painter.pageNavDrawn && !MenuPositionEditing()) painter.PageNav(rowPages);
+}
+
 // One route per event: an unhandled digit is ignored and never reaches another page.
 void MenuRouteKey(int digit) {
 	const MenuActionSave save;
 	switch (g_menuPage) {
-#define SKEETO_MENU_ROUTE(page, rows, key, adjust, pages, move, preview, menuPaint, ...) case page: key(digit); break;
+#define SKEETO_MENU_ROUTE(page, rows, key, adjust, pages, move, preview, menuPaint, paintFn) case page: key(digit); break;
 #include "menu/shell/skeeto_menu_routes.inl"
 #undef SKEETO_MENU_ROUTE
 	}
@@ -132,7 +145,7 @@ void MenuRouteKey(int digit) {
 void MenuRouteAdjust(int dir) {
 	const MenuActionSave save;
 	switch (g_menuPage) {
-#define SKEETO_MENU_ROUTE(page, rows, key, adjust, pages, move, preview, menuPaint, ...) case page: adjust(dir); break;
+#define SKEETO_MENU_ROUTE(page, rows, key, adjust, pages, move, preview, menuPaint, paintFn) case page: adjust(dir); break;
 #include "menu/shell/skeeto_menu_routes.inl"
 #undef SKEETO_MENU_ROUTE
 	}
@@ -151,7 +164,7 @@ void MenuSetPositionEditing(bool active) {
 MenuMoveOp MenuRouteMove(int routePage) {
 	MenuMoveOp op = nullptr;
 	switch (routePage) {
-#define SKEETO_MENU_ROUTE(page, rows, key, adjust, pages, move, preview, menuPaint, ...) case page: op = move; break;
+#define SKEETO_MENU_ROUTE(page, rows, key, adjust, pages, move, preview, menuPaint, paintFn) case page: op = move; break;
 #include "menu/shell/skeeto_menu_routes.inl"
 #undef SKEETO_MENU_ROUTE
 	}
@@ -163,7 +176,7 @@ MenuMoveOp MenuRouteMove(int routePage) {
 
 int MenuPageSubCount(int page) {
 	switch (page) {
-#define SKEETO_MENU_ROUTE(id, rows, key, adjust, pages, move, preview, menuPaint, ...) case id: return pages;
+#define SKEETO_MENU_ROUTE(id, rows, key, adjust, pages, move, preview, menuPaint, paintFn) case id: return pages;
 #include "menu/shell/skeeto_menu_routes.inl"
 #undef SKEETO_MENU_ROUTE
 	}
@@ -188,7 +201,7 @@ bool HudLayoutPeer(bool enabled, int page) {
 bool HudLayoutSubPage() {
 	if (!g_menuVisible || g_menuParked) return false;
 	switch (g_menuPage) {
-#define SKEETO_MENU_ROUTE(page, rows, key, adjust, pages, move, preview, menuPaint, ...) case page: return preview;
+#define SKEETO_MENU_ROUTE(page, rows, key, adjust, pages, move, preview, menuPaint, paintFn) case page: return preview;
 #include "menu/shell/skeeto_menu_routes.inl"
 #undef SKEETO_MENU_ROUTE
 	}
@@ -200,7 +213,7 @@ bool HudLayoutSubPage() {
 bool HudMenuCustomPaintPage() {
 	if (!g_menuVisible || g_menuParked) return false;
 	switch (g_menuPage) {
-#define SKEETO_MENU_ROUTE(page, rows, key, adjust, pages, move, preview, menuPaint, ...) case page: return menuPaint;
+#define SKEETO_MENU_ROUTE(page, rows, key, adjust, pages, move, preview, menuPaint, paintFn) case page: return menuPaint;
 #include "menu/shell/skeeto_menu_routes.inl"
 #undef SKEETO_MENU_ROUTE
 	}

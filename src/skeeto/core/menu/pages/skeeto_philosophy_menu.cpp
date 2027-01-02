@@ -1,4 +1,5 @@
 #include "menu/pages/skeeto_philosophy_menu.h"
+#include "menu/shell/skeeto_menu_page_paint.h"
 #include "menu/pages/skeeto_philosophy_art.h"
 #include "menu/shell/skeeto_menu_layout.h"
 #include "settings/skeeto_menu_shell_settings.h"
@@ -590,18 +591,19 @@ void Draw(const philosophy_art::Sheet& sheet, const Region& r, int x, int y, int
 }
 } // namespace
 
-void PhilosophyPaint(COLORREF text) {
+void PhilosophyPaint(MenuPagePaint& ui) {
 	const float scale = PageScale();
 	if (g_menuLayoutDry) {
 		const float toMenu = scale / g_menuScale;
 		g_menuContentRight = int(kPageW * toMenu + .5f) - (g_uiOutline ? 26 : 22);
 		MenuNoteBottom(int(kPageH * toMenu + .5f));
+		ui.Footer();
 		return;
 	}
 	Tint(kInk, .94f);
 	SurfFill(g_menuOx + 1, g_menuOy + 1, g_menuOx + g_menuW - 1, g_menuOy + g_menuH - 1);
 	const auto* art = philosophy_art::Acquire(scale);
-	const Poster& poster = CurrentPoster(text, scale, art);
+	const Poster& poster = CurrentPoster(ui.cText, scale, art);
 	const Age age = PosterAge(poster.Ready());
 	for (const Quad& quad : poster.quads) {
 		// The logo opens the page while the copy is still being drawn.
@@ -620,4 +622,5 @@ void PhilosophyPaint(COLORREF text) {
 		const int lift = quad.order > 0 ? int(16.f * scale * (1.f - shown) + .5f) : 0;
 		Draw(quad.source == Source::Type ? poster.type : art->sheet, quad.src, x, y + lift, quad.w, quad.h);
 	}
+	ui.Footer();
 }

@@ -1,5 +1,5 @@
 #pragma once
-#include <Windows.h>
 
-void PhilosophyPaint(COLORREF text);
+struct MenuPagePaint;
+void PhilosophyPaint(MenuPagePaint& ui);
 bool PhilosophyMenuKey(int digit);

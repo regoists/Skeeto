@@ -7,21 +7,20 @@ upload again, and optionally writes the frames: SKEETO_PHILOSOPHY_DUMP=<folder>.
 import _fixture_paths  # noqa: F401
 import os
 from pathlib import Path
-import re
 from tempfile import TemporaryDirectory
 
+from test_support import menu_routes
 from test_support.harness import CORE, CPP17, block, check_fixture, compile_cpp, embed_rc, write_cpp
 
 engine = (CORE / "menu/shell/skeeto_menu_paint_engine.cpp").read_text(encoding="utf-8-sig")
-routes = (CORE / "menu/shell/skeeto_menu_routes.inl").read_text(encoding="utf-8-sig")
-route = re.search(r"SKEETO_MENU_ROUTE\(kMenuPagePhilosophy,.*?PhilosophyPaint\(cText\); footerNav\(\)\)", routes, re.S)
-assert route, "the page needs the shared footer"
+assert menu_routes.load()["kMenuPagePhilosophy"].paint == "PhilosophyPaint"
 
 FIXTURE = r'''
 #include <atomic>
 #include <Windows.h>
 static DWORD fakeNow = 1000;
 #define GetTickCount() fakeNow
+#include "menu/shell/skeeto_menu_chrome.h"
 #include "menu/pages/skeeto_philosophy_art.cpp"
 #include "menu/pages/skeeto_philosophy_menu.cpp"
 #include "menu/shell/skeeto_menu_layout.cpp"
@@ -135,6 +134,16 @@ void SurfText(int x, int y, COLORREF rgb, const wchar_t* text) { SurfTextAt(g_su
 
 @@SHELL@@
 
+void MenuPagePaint::Footer() { hasFooter = true; }
+
+static void Page() {
+    MenuChrome chrome{};
+    const bool themed = false;
+    MenuPagePaint ui{chrome, themed, 0, RGB(255, 255, 255), 0, 0, 0, 0, 0, 0, 0};
+    PhilosophyPaint(ui);
+    assert(ui.hasFooter);
+}
+
 static void Frame(bool nav) {
     MenuUpdateScale();
     MenuShellEnsureFont(int(g_uiFont * g_menuScale + .5f));
@@ -144,7 +153,7 @@ static void Frame(bool nav) {
             g_menuContentBottom = g_menuContentRight = 0;
             if (!pass) g_menuFrameDesignW = kMenuDesignW;
         }
-        PhilosophyPaint(RGB(255, 255, 255));
+        Page();
         if (pass < 2) { MenuCommitWidthFromContent(); if (pass == 1) MenuCommitContentLayout(); }
     }
     if (!nav) return;
@@ -234,7 +243,7 @@ int main(int argc, char** argv) {
                 fakeNow += 300; Frame(false); fakeNow += 190; clear(); Frame(true);
                 Save(std::string(argv[2]) + "\\enter.bmp");
             }
-            for (int i = 0; i < 6; ++i) { fakeNow += 200; if (i < 5) PhilosophyPaint(RGB(255, 255, 255)); }
+            for (int i = 0; i < 6; ++i) { fakeNow += 200; if (i < 5) Page(); }
             const int u = uploads;
             clear(); Frame(true);
             Require(uploads == u, "a settled frame uploaded again", L"");
