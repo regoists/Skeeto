@@ -10,7 +10,7 @@ import sys
 
 from test_support.harness import ROOT, block
 
-from skeeto_core_paths import CLIENT_RUNTIME, locate
+from skeeto_core_paths import locate
 
 CORE = ROOT / "src/skeeto/core"
 HARNESS = r'''
@@ -459,7 +459,7 @@ int main() {
 
 
 def main():
-    bus = CLIENT_RUNTIME.read_text(encoding="utf-8-sig")
+    session = locate("skeeto_settings_session.cpp").read_text(encoding="utf-8-sig")
     stock = locate("skeeto_stock_hud.cpp").read_text(encoding="utf-8")
     stock_settings = "static bool g_hudHideLoadHadParts = false;\n"
     stock_functions = ["HudHideOptions", "HudHideSettingsLoadBegin"]
@@ -487,17 +487,17 @@ def main():
     script_parry_state = "\n".join(script_parry_defs)
     script_defs = "".join(f"static {line}\n" for line in re.findall(
         r"^(?:bool|int) g_(?:opt\w+|parryFlashDurationTenths) = [^\n]+", script, re.M))
-    save = block(bus, r"^void SaveSettings\(\) \{")
-    load = block(bus, r"^static void LoadSettings\(\) \{")
+    save = block(session, r"^void SaveSettings\(\) \{")
+    load = block(session, r"^void LoadSettings\(\) \{")
     assert "VoiceHudLoadSetting(" not in load and "HudHideLoadSetting(" not in load
     assert load.index("SkeetoSettingsLoadLine(line);") < load.index("settings.IsDuplicate();")
     assert "SkeetoSettingsResetAll();" in load
     assert not any("TankNoticeLoadLayoutSetting(" in line for line in load.splitlines())
     assert not any("TabBoardLoadSetting(" in line for line in load.splitlines())
     calls = ""
-    assert "HudHideSaveSettings(f);" not in bus
-    assert "ChapStatsSaveSettings(f);" not in bus
-    assert not re.search(r"^\s*CapHudSave\w+\(f\);", bus, re.M)
+    assert "HudHideSaveSettings(f);" not in session
+    assert "ChapStatsSaveSettings(f);" not in session
+    assert not re.search(r"^\s*CapHudSave\w+\(f\);", session, re.M)
     assert save.index("QueueSettingsSave(") < save.index("CancelDeferredSettingsSave(")
     assert "SettingsFile" not in save and "CommitSettingsSnapshot" not in save
     for key in ("elim_mode", "speed", "client_gunfire_volume", "client_silent_si"):

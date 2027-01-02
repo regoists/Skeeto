@@ -14,7 +14,7 @@ from tempfile import TemporaryDirectory
 from test_support.harness import CORE, CPP17, ROOT, block, check_fixture, compile_cpp, write_cpp
 
 KEYS = ROOT / "tools/tests/settings_written_keys.txt"
-HOST = "bus/skeeto_client_runtime.cpp"
+SESSION = "bus/skeeto_settings_session.cpp"
 ROW = re.compile(r'Skeeto(?:Accessor)?Field(?:<[^>\n]*>)?\("(\w+)"[^\n]*')
 REGISTRATION = re.compile(r'SkeetoSettingsRegister(?:Fields)?\(\s*\{?\s*"(\w+)"')
 STRING = re.compile(r'"((?:[^"\\\n]|\\.)*)"')
@@ -51,8 +51,8 @@ def inventory(sources: dict):
     writers, readers = {}, {}
     for path, source in sources.items():
         source = re.sub(r"(?m)^\s*//[^\n]*", "", source)
-        if path == HOST:
-            owner = "host"
+        if path == SESSION:
+            owner = "settings session"
             source = block(source, r"^void SaveSettings\(\)\s*\{")
         else:
             names = REGISTRATION.findall(source)
@@ -89,7 +89,7 @@ def production_sources():
     for path in sorted(CORE.rglob("*.cpp")):
         relative = path.relative_to(CORE).as_posix()
         text = path.read_text(encoding="utf-8-sig")
-        if relative == HOST or "SkeetoSettingsRegister" in text:
+        if relative == SESSION or "SkeetoSettingsRegister" in text:
             if not relative.startswith("settings/skeeto_settings_registry"):
                 sources[relative] = text
     return sources

@@ -23,16 +23,64 @@ from test_support.harness import ROOT, built_core_objects, compile_cpp, write_cp
 GOLDEN = ROOT / "tools/tests/settings_bytes_golden.txt"
 NAME = "skeeto_setting.ini"
 PROBE = r'''
-#include "bus/skeeto_client_runtime.cpp"
-// "again" repeats initialization in one process before saving.
+#include <Windows.h>
+#include <cassert>
+#include <cstring>
+#include <thread>
+#include "bus/skeeto_settings_session.h"
+#include "settings/skeeto_settings_file_save.h"
+#include "settings/skeeto_settings_registry.h"
+#include "settings/skeeto_settings_save_schedule.h"
+#include "settings/skeeto_settings_writer.h"
+
+static void CheckPublication(const char* path) {
+    RequestDeferredSettingsSave(GetTickCount() + 60000u);
+    PumpDeferredSettings();
+    assert(DeferredSettingsSavePending());
+    BeginSettingsSaveHold();
+    SaveSettings();
+    assert(EndSettingsSaveHold() && DeferredSettingsSavePending());
+
+    // Paint publishes a snapshot. Only the worker may replace the file.
+    SkeetoSettingsLoadLine("gun_feel_gain=41");
+    RequestDeferredSettingsSave(GetTickCount());
+    PumpDeferredSettings();
+    assert(!DeferredSettingsSavePending());
+    SkeetoSettingsLoadLine("gun_feel_gain=69");
+    assert(CopyFileA(path, "queued.ini", TRUE));
+    std::thread worker([&] { SettingsWriterPump(path); });
+    worker.join();
+    assert(CopyFileA(path, "committed.ini", TRUE));
+
+    SaveSettings();
+    SkeetoSettingsLoadLine("gun_feel_gain=77");
+    SettingsWriterPump(path, true);
+}
+
 int main(int argc, char** argv) {
+    const char* mode = argc > 1 ? argv[1] : "";
+    char path[MAX_PATH]{};
+    SettingsFilePath(path, sizeof(path));
+    HANDLE locked = INVALID_HANDLE_VALUE;
+    if (!strcmp(mode, "locked")) {
+        locked = CreateFileA(path, GENERIC_READ, 0, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+        assert(locked != INVALID_HANDLE_VALUE);
+    }
     LoadSettings();
-    if (argc > 1) {
-        if (!strcmp(argv[1], "replace") && !CopyFileA("second.ini", "skeeto_setting.ini", FALSE)) return 2;
+    if (!strcmp(mode, "startup")) return 0;
+    if (!strcmp(mode, "publication")) {
+        CheckPublication(path);
+        return 0;
+    }
+    if (locked != INVALID_HANDLE_VALUE) {
+        CloseHandle(locked);
+        assert(SettingsSavesBlocked());
+    } else if (argc > 1) {
+        if (!strcmp(mode, "replace") && !CopyFileA("second.ini", path, FALSE)) return 2;
         LoadSettings();
     }
     SaveSettings();
-    SettingsWriterPump("skeeto_setting.ini", true);
+    SettingsWriterPump(path, true);
     return 0;
 }
 '''
@@ -81,12 +129,14 @@ def build_probe(source_root: Path, work: Path) -> Path:
     vcxproj = (project / "Skeeto.Core.vcxproj").read_text(encoding="utf-8-sig")
     objects = built_core_objects(project)
 
-    probe = write_cpp(work / "probe.cpp", PROBE)
     # Object order is static initialization order, which is the order of the saved file.
-    units = []
-    for item in core_compile_paths(vcxproj):
-        stem = Path(item).stem
-        units.append(probe if stem == "skeeto_client_runtime" else objects / f"{stem}.obj")
+    units = [objects / (Path(item).stem + ".obj") for item in core_compile_paths(vcxproj)]
+    if source_root != ROOT and not (core / "bus/skeeto_settings_session.h").exists():
+        # Older --source-root baselines kept LoadSettings and SettingsFilePath private.
+        source = PROBE.replace('#include "bus/skeeto_settings_session.h"', '#include "bus/skeeto_client_runtime.cpp"')
+        units[units.index(objects / "skeeto_client_runtime.obj")] = write_cpp(work / "probe.cpp", source)
+    else:
+        units.append(write_cpp(work / "probe.cpp", PROBE))
     libs = re.search(r"<AdditionalDependencies>([^<%]+)", vcxproj)[1].strip(";").split(";")
     exe = work / "probe.exe"
     compile_cpp(units, exe, flags=("/O2", "/MT", "/EHsc", "/std:c++17", "/utf-8",
@@ -105,6 +155,31 @@ def run_probe(exe: Path, folder: Path, content: str | None, *args: str) -> bytes
     result = subprocess.run([str(exe), *args], cwd=folder, capture_output=True, timeout=60)
     assert result.returncode == 0, f"{folder.name}: probe exit {result.returncode}"
     return ini.read_bytes()
+
+
+def check_session(exe: Path, work: Path, default: bytes) -> None:
+    # Startup creates or migrates synchronously, before the runtime worker ticks.
+    assert run_probe(exe, work / "startup", None, "startup") == default
+    folder = work / "migration"
+    folder.mkdir()
+    legacy = folder / "hstm_killfeed_settings.ini"
+    legacy.write_bytes(b"gun_feel_gain=37\r\n")
+    migrated = run_probe(exe, folder, None, "startup")
+    assert b"gun_feel_gain=37" in migrated.splitlines()
+    assert legacy.read_bytes() == b"gun_feel_gain=37\r\n"
+
+    # Losing access at load blocks every later save, even after the lock is released.
+    original = "# keep me\r\ngun_feel_gain=24\r\n"
+    assert run_probe(exe, folder, original, "locked") == original.encode()
+    assert not (folder / (NAME + ".tmp")).exists()
+
+    folder = work / "publication"
+    initial = "# keep me\r\n" + default.decode("utf-8")
+    final = run_probe(exe, folder, initial, "publication")
+    assert (folder / "queued.ini").read_bytes() == initial.encode()
+    committed = (folder / "committed.ini").read_bytes().splitlines()
+    assert b"# keep me" in committed and b"gun_feel_gain=41" in committed
+    assert b"# keep me" in final.splitlines() and b"gun_feel_gain=69" in final.splitlines()
 
 
 def scenarios(default_lines: list[str]):
@@ -195,6 +270,7 @@ def main():
         work = Path(temp)
         exe = build_probe(args.source_root.resolve(), work)
         default = run_probe(exe, work / "default", None)
+        check_session(exe, work, default)
         check_team_layout(exe, work)
         check_audio_modes(exe, work)
         check_large_snapshot(exe, work, default)

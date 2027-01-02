@@ -344,9 +344,10 @@ def main():
     interfaces = locate("skeeto_interfaces.cpp").read_text(encoding="utf-8-sig")
     hooks = block(interfaces, r"^bool VtProtectWrite\([^;\n]+\) \{")
     hooks += "\n" + block(bus, r"^void EnsureServerGameHooks\(\) \{")
-    load = block(bus, r"^static void LoadSettings\(\) \{")
-    load_head = load[load.index("\tchar path[MAX_PATH]{};"):load.index("\tHitFeedbackSettingsLoadBegin();")]
-    partial = load[load.index("\tsettings.Close();"):load.index("\tif (OverlayHudSettingsLoadEnd())")]
+    session = locate("skeeto_settings_session.cpp").read_text(encoding="utf-8-sig")
+    load = block(session, r"^void LoadSettings\(\) \{")
+    load_head = load[load.index("\tchar path[MAX_PATH]{};"):load.index("\tBeginSettingsLoad();")]
+    partial = load[load.index("\tsettings.Close();"):load.index("\tif (FinishSettingsLoad())")]
     rewrite = load[load.index("\tif (!settings.ReadFailed()"):load.index("\tif (g_chapStatsSettings.enabled")]
     paint = bus[bus.index("\tFeedbackCatalogPump();\n\tReachAnimRefreshSuppress();"):]
     assert "\n\tXhairTickAfterReachSample((mode & kPaintInGamePanels) != 0);" in paint[:500] and "\n\tXhairTick();" not in paint[:500]

@@ -15,7 +15,6 @@
 #include "bus/skeeto_runtime_log.h"
 #include "settings/skeeto_background_settings.h"
 #include "ui_main/skeeto_mainui_background.h"
-#include "ui_esc/skeeto_escui_platform.h"
 #include "bus/skeeto_game_window.h"
 #include "ui_main/skeeto_mainui_editor_host.h"
 #include "ui_main/skeeto_mainui_paint_state.h"
