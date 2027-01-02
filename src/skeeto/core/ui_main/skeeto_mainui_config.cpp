@@ -186,22 +186,16 @@ bool MainUiConfigCapture(char* body) {
 	return MainUiConfigWriteProfile(body, v);
 }
 
-bool MainUiConfigApply(char* body, bool startup) {
+bool MainUiConfigApply(const char* body, bool startup) {
 	MainUiConfigValues v{};
 	if (!MainUiConfigReadProfile(body, v))
 		return false;
 	MainUiApplyPreferences(v);
 	MainUiApplyShortcutProfile(startup, v.fixedShortcuts != 0);
-	if (startup) {
+	if (startup)
 		g_optMainMenuUi = v.enabled != 0;
-	} else {
-		g_mainUiFlyout = -1;
-		g_mainUiPanel = 0;
-		g_mainUiPressed = -1;
-		g_mainUiFocus = 208;
-		g_mainUiInputSeed = true;
+	else
 		MainUiSettingsChanged();
-	}
 	++g_mainUiTextRevision;
 	return true;
 }

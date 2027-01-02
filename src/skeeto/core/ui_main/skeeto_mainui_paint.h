@@ -10,6 +10,7 @@ void MainUiShowHome();
 void MainUiShowBackground();
 void MainUiRequestEditor();
 void MainUiRequestQuit();
+void MainUiRestore();
 void MainUiPrepareLayer();
 void MainUiPaintUnderlay();
 void MainUiPaintStartup(int mode);

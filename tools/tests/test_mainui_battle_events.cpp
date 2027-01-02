@@ -123,7 +123,7 @@ bool MainUiLayoutParamValid(int action, const char* address) {
     return !strchr(address, '!');
 }
 static char* MainUiConfigBody() { return nullptr; }
-static bool MainUiConfigApply(char*) { return false; }
+static bool MainUiImportHomeProfile(const char*) { return false; }
 static int MainUiCollectServerQueries(char (*)[96]) { return 0; }
 void MainUiServicesSetWanted(bool show, bool query) { assert(!show && !query); }
 void MainUiServicesCancelProfiles() {}

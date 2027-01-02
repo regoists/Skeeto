@@ -57,6 +57,7 @@ static void EngClientCmd(const char* cmd) {
 
 static bool g_mainUiQuitting, g_mainUiOwned, g_mainUiDraw, g_hvPanelFaulted, g_mainUiInputSeed;
 static int g_mainUiHome, g_mainUiPressed, restores, parkLogs;
+static int g_mainUiPanel, g_mainUiFlyout, g_mainUiNotice;
 static int captureStops, reseeds;
 static void MainUiCancelKeyCapture(bool reseed) {
     ++captureStops;

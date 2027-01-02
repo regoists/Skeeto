@@ -19,8 +19,7 @@ class MainUiReleaseRegressionTests(unittest.TestCase):
     def setUpClass(cls):
         cls.dispatch = locate("skeeto_mainui_dispatch.cpp").read_text(encoding="utf-8-sig")
         cls.home_paint = locate("skeeto_mainui_home_paint.cpp").read_text(encoding="utf-8-sig")
-        cls.home_view = locate('skeeto_mainui_home_view.cpp').read_text(encoding='utf-8-sig')
-        cls.actions = function(cls.dispatch, "MainUiDispatch")
+        cls.actions = function(cls.dispatch, "MainUiDispatchFixed")
 
     def test_homepage_requests_and_input_lifetime(self):
         paint = locate("skeeto_mainui_paint_frame.cpp").read_text(encoding="utf-8-sig")
@@ -33,6 +32,9 @@ class MainUiReleaseRegressionTests(unittest.TestCase):
             function(shortcuts, "MainUiSeedCapturedKeys"),
             block(shortcuts, r"^bool MainUiStartKeyCapture\("),
             function(config, "MainUiRememberHomePreference"),
+            block(locate("skeeto_mainui_dispatch.h").read_text(encoding="utf-8-sig"),
+                  r"^enum class MainUiInputPause") + ";",
+            function(self.dispatch, "MainUiInterruptInput"),
             owner,
             function(commands, "SkCmd_MainMenuUi"),
             function(commands, "SkCmd_MainMenuBackground"),
@@ -63,7 +65,7 @@ class MainUiReleaseRegressionTests(unittest.TestCase):
             self.assertIn('MainUiClearExpertPending', action)
             self.assertNotIn('MainUiPushExpertDifficulty', action)
 
-        execute = function(self.home_view, 'MainUiGameExecute')
+        execute = function(self.dispatch, 'MainUiGameExecute')
         self.assertRegex(execute, r'if\s*\(\s*action\s*==\s*915\s*\)\s*MainUiClearExpertPending\(')
         expert = re.search(r'if\s*\(([^()]+)\)\s*MainUiPushExpertDifficulty\(', execute)
         self.assertIsNotNone(expert)
@@ -76,8 +78,8 @@ class MainUiReleaseRegressionTests(unittest.TestCase):
 
         self.assertIn('z_difficulty Impossible; map %s coop', self.dispatch)
         self.assertIn('coop - - Impossible friends listen', self.dispatch)
-        self.assertIn('Impossible friends listen', self.home_view)
-        self.assertIn('z_difficulty Impossible; map %s %s', self.home_view)
+        self.assertIn('Impossible friends listen', self.dispatch)
+        self.assertIn('z_difficulty Impossible; map %s %s', self.dispatch)
 
     def test_quick_test_menus_match_loadout_map_ids(self):
         expected = []

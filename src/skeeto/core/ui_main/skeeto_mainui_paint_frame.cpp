@@ -1,6 +1,7 @@
 #include "platform/skeeto_inline_edit.h"
 #include "macro/skeeto_macro.h"
 #include "ui_main/skeeto_mainui_paint.h"
+#include "ui_main/skeeto_mainui_dispatch.h"
 #include "ui_main/skeeto_mainui_preferences.h"
 #include "ui_main/skeeto_mainui_config.h"
 #include "ui_main/skeeto_mainui_widgets_pump.h"
@@ -32,6 +33,44 @@
 #include <cstring>
 #include <cstdio>
 #include "shared/skeeto_ui_text.h"
+
+// MainUi — opt-in disconnected homepage, on the existing game/Paint thread.
+// No new hook/window/worker. Discovery is capped and throttled; input is an
+// explicit user-edge path, like MenuPollPaintKeys, never a repeating action.
+unsigned int g_mainUiHome = 0;
+static unsigned int g_mainUiParent = 0;
+static uint32_t g_mainUiIdentity = 0;
+bool g_mainUiOwned = false;
+bool g_mainUiDraw = false;
+bool g_mainUiNative = false;
+bool g_mainUiFault = false;
+bool g_mainUiModal = false;
+static DWORD g_mainUiSearchAt = 0;
+DWORD g_mainUiPopupAt = 0;
+char g_mainUiModalName[64]{};
+char g_mainUiModalClass[64]{};
+bool g_mainUiModalKeyboard = false;
+bool g_mainUiModalMouse = false;
+int g_mainUiModalChildren = 0;
+int g_mainUiPopupTotal = 0;
+int g_mainUiPopupChecked = 0;
+const char* g_mainUiGate = "not-painted";
+const char* g_mainUiLastGate = "not-painted";
+unsigned g_mainUiPaintCount = 0;
+unsigned g_mainUiHideCount = 0;
+unsigned g_mainUiDrawCount = 0;
+int g_mainUiPaintMode = 0;
+int g_mainUiSearchVisited = 0;
+int g_mainUiSearchHits = 0;
+bool g_mainUiConnected = false;
+bool g_mainUiInGame = false;
+bool g_mainUiLoading = false;
+unsigned int g_mainUiSearchRoot = 0;
+unsigned long g_mainUiFonts[4]{};
+int g_mainUiFontPx[4]{};
+static int g_mainUiFontEpoch = 0;
+int g_mainUiSw = 0;
+int g_mainUiSh = 0;
 
 // Paint publishes these gates for input, background and menu readers.
 std::atomic_bool g_mainUiMenuContext{false};
@@ -133,9 +172,7 @@ static void ApplyHomeTransition(bool overlayChord) {
 		RuntimeEvent("MainUI", native && overlayChord ? "mode=native shift-tab-held" :
 			native ? "mode=native request" : "mode=custom request");
 	g_mainUiNative = native;
-	g_mainUiFlyout = -1;
-	g_mainUiPressed = -1;
-	g_mainUiInputSeed = true;
+	MainUiInterruptInput(MainUiInputPause::ModeChange);
 	if (native || request == HomeTransition::Background) {
 		if (MainUiEditorActive()) MainUiEditorAbort();
 		MenuForceClose();
@@ -192,9 +229,7 @@ void MainUiRestore() {
 		if (!g_menuParked && DebugLogWanted()) RuntimeEvent("MainUI","menu parked reason=home-restore");
 		MenuParkInput();
 	}
-	g_mainUiInputSeed = true;
-	g_mainUiPressed = -1;
-	MainUiEditorSuspendInput();
+	MainUiInterruptInput(inMenu ? MainUiInputPause::WithEditor : MainUiInputPause::LeaveMenu);
 }
 
 // Paint-owned, full logs only. No queries into VGUI or other overlays.
@@ -490,7 +525,6 @@ void MainUiBeforePaint(int mode, bool startup) {
 		MainUiRestore();
 		g_mainUiHome = 0; g_mainUiIdentity = 0; g_mainUiParent = 0;
 		g_mainUiSearchAt = 0; g_mainUiPopupAt = 0;
-		g_mainUiPanel=0; g_mainUiFlyout=-1; g_mainUiPressed=-1; g_mainUiNotice=0;
 		if (wasContext) { g_mainUiNative = false; g_mainUiFault = false; MenuForceClose(); }
 		MainUiGate(!g_optMainMenuUi ? "disabled" : !SkeetoFeaturesOn() ? "policy" : !g_engine ? "engine" : g_mainUiLoading ? "loading" : "connected-or-in-game");
 		return;
@@ -513,7 +547,7 @@ void MainUiBeforePaint(int mode, bool startup) {
 	}
 	const HWND game = ResolveGameWindow();
 	const bool foreground = game && GetForegroundWindow() == game;
-	if (!foreground) { g_mainUiInputSeed=true;g_mainUiPressed=-1;MainUiEditorSuspendInput(); }
+	if (!foreground) MainUiInterruptInput(MainUiInputPause::WithEditor);
 	const bool typing = skedit::Active();
 	if (foreground && !typing && MainUiRefreshBindings()) {
 		g_mainUiInputSeed = true;
@@ -614,7 +648,7 @@ void MainUiBeforePaint(int mode, bool startup) {
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh) || sw < 640 || sh < 360) { MainUiGate("screen-size"); MainUiRestore(); return; }
 	if (sw != g_mainUiSw || sh != g_mainUiSh) {
-		g_mainUiInputSeed = true; g_mainUiPressed = -1;
+		MainUiInterruptInput(MainUiInputPause::HomeOnly);
 		g_mainUiSw = sw; g_mainUiSh = sh;
 	}
 	if (!MainUiEnsureFonts()) { MainUiGate("fonts"); MainUiRestore(); return; }
@@ -631,7 +665,10 @@ void MainUiBeforePaint(int mode, bool startup) {
 	}
 	g_mainUiDraw = g_mainUiOwned;
 	g_mainUiUnderlay.store(g_mainUiDraw && (console || g_mainUiModal), std::memory_order_release);
-	if (blocked) { g_mainUiInputSeed=true; g_mainUiPressed=-1; MainUiEditorSuspendInput(); skmacro::SuspendEditorInput(); }
+	if (blocked) {
+		MainUiInterruptInput(MainUiInputPause::WithEditor);
+		skmacro::SuspendEditorInput();
+	}
 	const bool ready = g_mainUiDraw && !blocked && !startup && !BackgroundOnly();
 	g_mainUiInputReady.store(ready, std::memory_order_release);
 	MainUiGate(!foreground ? "focus-input-paused" : g_mainUiUnderlay ? (console ? "console-underlay" : "popup-underlay") : g_mainUiDraw ? "ready" : "home-not-owned");
@@ -686,7 +723,7 @@ void MainUiAfterPaint(int mode) {
 		return;
 	}
 	if(skmacro::EditorWanted()){
-		g_mainUiInputSeed=true;g_mainUiPressed=-1;
+		MainUiInterruptInput(MainUiInputPause::HomeOnly);
 		if(g_mainUiInputReady.load(std::memory_order_acquire)) { skmacro::DrawEditor(g_mainUiSw,g_mainUiSh); TraceDraw("macro"); }
 		else TraceDraw("macro-paused");
 		SurfFillFlush();SurfDrawColorInvalidate();return;
@@ -694,14 +731,13 @@ void MainUiAfterPaint(int mode) {
 	if(!g_mainUiInputReady.load(std::memory_order_acquire)){MenuCancelHudHold();if(g_menuVisible&&!g_menuParked){MenuPaintEngine();TraceDraw("menu-paused");}else {MainUiDrawHome(false);TraceDraw("home-paused");}++g_mainUiDrawCount;SurfFillFlush();SurfDrawColorInvalidate();return;}
 	MenuPollPaintKeys(); MenuTick();
 	if (g_menuVisible && !g_menuParked) {
-		g_mainUiInputSeed = true; g_mainUiPressed = -1;
+		MainUiInterruptInput(MainUiInputPause::HomeOnly);
 		MenuPaintEngine();
 		TraceDraw("menu");
 		++g_mainUiDrawCount;
 	} else if (g_mainUiDraw) {
 		MainUiDrawHome(true); // Hit regions only; no dry-pass drawing/measurement.
-		if(!MainUiEditorActive())g_mainUiFocus=MainUiFocusStep(0);
-		if(MainUiEditorActive())MainUiEditorPoll();else MainUiPollInputBridge();
+		MainUiPollHomeInput();
 		if (g_mainUiDraw && !g_menuVisible) { MainUiDrawHome(false); ++g_mainUiDrawCount; TraceDraw("home"); }
 		else if (g_menuVisible) { MenuPaintEngine(); ++g_mainUiDrawCount; TraceDraw("menu"); }
 	}

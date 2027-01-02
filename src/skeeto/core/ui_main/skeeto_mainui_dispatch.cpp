@@ -1,4 +1,5 @@
 #include "ui_main/skeeto_mainui_dispatch.h"
+#include "ui_main/skeeto_mainui_config.h"
 #include "ui_main/skeeto_mainui_skin.h"
 #include "settings/skeeto_settings_save_schedule.h"
 
@@ -25,6 +26,7 @@
 #include "settings/skeeto_chapstats_settings.h"
 #include "settings/skeeto_settings_registry.h"
 #include "shared/skeeto_runtime.h"
+#include "shared/skeeto_fcvar_bits.h"
 #include "shared/ui_ids/main.generated.h"
 #include "shared/skeeto_ui_keys.h"
 #include "skeeto_version.generated.h"
@@ -50,43 +52,6 @@
 #include <cstring>
 #include <cwchar>
 
-// MainUi — opt-in disconnected homepage, on the existing game/Paint thread.
-// No new hook/window/worker. Discovery is capped and throttled; input is an
-// explicit user-edge path, like MenuPollPaintKeys, never a repeating action.
-unsigned int g_mainUiHome = 0;
-unsigned int g_mainUiParent = 0;
-uint32_t g_mainUiIdentity = 0;
-bool g_mainUiOwned = false;
-bool g_mainUiDraw = false;
-bool g_mainUiNative = false;
-bool g_mainUiFault = false;
-bool g_mainUiModal = false;
-DWORD g_mainUiSearchAt = 0;
-DWORD g_mainUiPopupAt = 0;
-char g_mainUiModalName[64]{};
-char g_mainUiModalClass[64]{};
-bool g_mainUiModalKeyboard = false;
-bool g_mainUiModalMouse = false;
-int g_mainUiModalChildren = 0;
-int g_mainUiPopupTotal = 0;
-int g_mainUiPopupChecked = 0;
-const char* g_mainUiGate = "not-painted";
-const char* g_mainUiLastGate = "not-painted";
-unsigned g_mainUiPaintCount = 0;
-unsigned g_mainUiHideCount = 0;
-unsigned g_mainUiDrawCount = 0;
-int g_mainUiPaintMode = 0;
-int g_mainUiSearchVisited = 0;
-int g_mainUiSearchHits = 0;
-bool g_mainUiConnected = false;
-bool g_mainUiInGame = false;
-bool g_mainUiLoading = false;
-unsigned int g_mainUiSearchRoot = 0;
-unsigned long g_mainUiFonts[4]{};
-int g_mainUiFontPx[4]{};
-int g_mainUiFontEpoch = 0;
-int g_mainUiSw = 0;
-int g_mainUiSh = 0;
 int g_mainUiFocus = 0;
 int g_mainUiPressed = -1;
 bool g_mainUiInputSeed = true;
@@ -97,14 +62,9 @@ static int g_mainUiFlyAnchor=100;
 int g_mainUiVolumePage=0;
 int g_mainUiNotice=0;
 DWORD g_mainUiCareerReadAt=0;
-DWORD g_mainUiBgReadAt=0;
-wchar_t g_mainUiBgName[112]{};
-unsigned g_mainUiTextRevision = 0;
 char g_mainUiLastCommand[64]{};
-static bool g_mainUiResolving=false;
-static int g_mainUiCustomMenu = -1;
+int g_mainUiCustomMenu = -1;
 int g_mainUiCustomPage = 0;
-void MainUiDispatch(int action);
 bool g_mainUiMouseMode = true;
 static int g_mainUiMouseX = -1, g_mainUiMouseY = -1;
 int g_mainUiSettingsPage=0;
@@ -239,12 +199,12 @@ bool MainUiOpenNative(const char* command) {
 // Match UI keeps its own difficulty dropdown; z_difficulty before Open is often
 // overwritten when the player confirms. Reapply for a local listen-host start.
 static int g_mainUiExpertPending = 0;
-void MainUiPushExpertDifficulty() {
+static void MainUiPushExpertDifficulty() {
 	EngClientCmdUnrestricted("z_difficulty Impossible");
 	CvarWriteValue("z_difficulty", "Impossible");
 	g_mainUiExpertPending = 2;
 }
-void MainUiClearExpertPending() {
+static void MainUiClearExpertPending() {
 	g_mainUiExpertPending = 0;
 }
 void MainUiConsumeExpertPending() {
@@ -395,6 +355,29 @@ static void MainUiDragSlider(int action,int x,bool final=false) {
 		return;
 	}
 }
+
+void MainUiInterruptInput(MainUiInputPause reason) {
+	// A held click must not become a new press when the homepage regains control.
+	g_mainUiInputSeed = true;
+	g_mainUiPressed = -1;
+	if (reason == MainUiInputPause::WithEditor || reason == MainUiInputPause::LeaveMenu)
+		MainUiEditorSuspendInput();
+	if (reason == MainUiInputPause::ModeChange || reason == MainUiInputPause::LeaveMenu)
+		g_mainUiFlyout = -1;
+	if (reason == MainUiInputPause::LeaveMenu) {
+		g_mainUiPanel = 0;
+		g_mainUiNotice = 0;
+	}
+}
+
+bool MainUiImportHomeProfile(const char* body) {
+	if (!MainUiConfigApply(body, false)) return false;
+	MainUiInterruptInput(MainUiInputPause::ModeChange);
+	g_mainUiPanel = 0;
+	g_mainUiFocus = 208;
+	return true;
+}
+
 void MainUiSelectPanel(int panel) {
 	g_mainUiPanel=panel;MainUiCancelKeyCapture();g_mainUiFlyout=-1;
 	g_mainUiPressed=-1; g_mainUiFocus=panel ? 13 : 100;
@@ -427,41 +410,67 @@ static bool MainUiAppearanceAction(int action) {
 	return true;
 }
 
-static void MainUiFlyoutBack() {
-    if(g_mainUiFlyout==12){MainUiCustomBack();return;}
-    g_mainUiFlyout=g_mainUiFlyout==11 ? 10 : -1;
-    g_mainUiFocus=g_mainUiFlyout<0 ? g_mainUiFlyAnchor : 300;
+static void MainUiToggleFlyout(int anchor, int target) {
+	// Both quick-test pages share the same launch button.
+	bool close = g_mainUiFlyout == target || (target == 10 && g_mainUiFlyout == 11);
+	if (target == 12) {
+		close = close && g_mainUiCustomMenu == anchor;
+		g_mainUiCustomMenu = anchor;
+		g_mainUiCustomPage = 0;
+	}
+	g_mainUiFlyout = close ? -1 : target;
+	g_mainUiFlyAnchor = anchor;
+	g_mainUiPressed = -1;
+	g_mainUiFocus = close ? anchor : (target == 12 ? kMainUiCustomItemAction : 300);
 }
 
-void MainUiDispatch(int action) {
+static void MainUiFlyoutBack() {
+	if (g_mainUiFlyout == 12) {
+		const auto* menu = MainUiLayoutFind(g_mainUiCustomMenu);
+		if (menu && menu->parent >= 0) {
+			g_mainUiCustomMenu = menu->parent;
+			g_mainUiCustomPage = 0;
+			g_mainUiFocus = kMainUiCustomItemAction;
+		} else {
+			g_mainUiFlyout = -1;
+			g_mainUiFocus = g_mainUiCustomMenu;
+		}
+		g_mainUiPressed = -1;
+		return;
+	}
+	g_mainUiFlyout = g_mainUiFlyout == 11 ? 10 : -1;
+	g_mainUiFocus = g_mainUiFlyout < 0 ? g_mainUiFlyAnchor : 300;
+}
+
+static bool MainUiBeginAction(int action) {
 	s_dispatchAction = action;
 	s_dispatchFlyout = action >= 300 && action < 316 ? g_mainUiFlyout : -1;
 	if (!g_mainUiDraw || !g_mainUiInputReady.load(std::memory_order_relaxed)) {
 		MainUiTraceAction("dispatch-blocked",action);
-		return;
+		return false;
 	}
 	MainUiTraceAction("dispatch",action);
 	if (g_mainUiServerHandoff) RuntimeEvent("MainUI","server-browser next-action");
 	g_mainUiServerHandoff = false;
-	if(MainUiEditorActive()){MainUiEditorAction(action);return;}
+	if(MainUiEditorActive()){MainUiEditorAction(action);return false;}
 	if (MainUiIsFriendAction(action) && MainUiFriendHitAllowed(action)) {
 		const int offset = action - kFriendActionBase;
 		if (offset % kFriendActionsPerSlot == kFriendMore) {
 			MainUiFriendsNext(offset / kFriendActionsPerSlot);
 			g_mainUiPressed = -1;
 		} else MainUiOpenNative("FriendsMatch_");
-		return;
+		return false;
 	}
+	return true;
+}
 
-	if(g_mainUiFlyout==12&&!g_mainUiResolving&&MainUiCustomDispatch(s_dispatchAction))return;
-	if(!g_mainUiResolving && MainUiLayoutDispatch(action))return;
+static void MainUiDispatchFixed(int action) {
 	if(action==208){MainUiEditorBegin();return;}
 	if(MainUiHubDispatch(action))return;
 	if(g_mainUiPanel==4&&MainUiAppearanceAction(action))return;
 	if (action>=100 && action<108) {
-		const int fly=action-100;
-		g_mainUiFlyout=g_mainUiFlyout==fly ? -1 : fly;
-		g_mainUiFlyAnchor=action; g_mainUiPressed=-1; g_mainUiFocus=g_mainUiFlyout<0 ? action : 300; return;
+		MainUiToggleFlyout(action, action - 100);
+		return;
 	}
 	if (action>=300 && action<316) {
 		MainUiFlyItem items[16]{};
@@ -496,7 +505,7 @@ void MainUiDispatch(int action) {
 	}
 	if (MainUiToggleDisplayOption(action)) return;
 	switch (action) {
-	case 220:g_mainUiFlyout=g_mainUiFlyout==14?-1:14;g_mainUiFlyAnchor=action;g_mainUiPressed=-1;g_mainUiFocus=g_mainUiFlyout<0?action:300;break;
+	case 220: MainUiToggleFlyout(action, 14); break;
 	case 0: MainUiOpenLobbyPreset("coop - - Impossible friends listen");break;
 	case 1: MainUiOpenNative("OpenServerBrowser"); break;
 	case 2: g_mainUiFlyout=-1; MainUiOpenSettings(0); break;
@@ -508,7 +517,7 @@ void MainUiDispatch(int action) {
 	case 8: MainUiSelectPanel(4); break;
 	case 11: MainUiSelectPanel(2); break;
 	case 12: MainUiSelectPanel(3); break;
-	case 13: g_mainUiFlyout=-1;MainUiSelectPanel(0); break;
+	case 13: MainUiSelectPanel(0); break;
 	case 14: EngClientCmdUnrestricted("skeeto_background_toggle"); break;
 	case 15: EngClientCmdUnrestricted("skeeto_background_next"); break;
 	case 16: BackgroundCycleFit(1); MainUiSharedSettingsChanged(); break;
@@ -519,7 +528,10 @@ void MainUiDispatch(int action) {
 	case 21: g_mainUiPressed=-1; g_mainUiVolumePage=(g_mainUiVolumePage+1)%3; break;
     case 588: MainUiToggleFixedShortcuts(); break;
     case 586: MainUiToggleBackdropFollow(); break;
-	case 540:case 541:case 542:g_mainUiSettingsPage=action-540;MainUiCancelKeyCapture();break;
+	case 540: case 541: case 542:
+		g_mainUiSettingsPage = action - 540;
+		MainUiCancelKeyCapture();
+		break;
 	case 533: case 534: case 535:
 		if (MainUiStartKeyCapture(action - 533)) {
 			g_mainUiInputSeed = false;
@@ -537,19 +549,165 @@ void MainUiDispatch(int action) {
 	case 24: EngClientCmdUnrestricted("skeeto_background_reload"); break;
 	case 26: CycleSoundVolStep(1); MainUiSharedSettingsChanged(); break;
 	case 108: MainUiClearExpertPending(); MainUiOpenNative("SoloPlay"); break;
-	case 200: case 204:
-		g_mainUiFlyout=g_mainUiFlyout==(action==200 ? 8 : 9) ? -1 : action==200 ? 8 : 9;
-		g_mainUiFlyAnchor=action; g_mainUiPressed=-1; g_mainUiFocus=g_mainUiFlyout<0 ? action : 300; break;
+	case 200: case 204: MainUiToggleFlyout(action, action == 200 ? 8 : 9); break;
 	case 205: MainUiOpenNative("GroupServer_coop"); break;
-	case 206:
-		g_mainUiFlyout=g_mainUiFlyout==10 || g_mainUiFlyout==11 ? -1 : 10;
-		g_mainUiFlyAnchor=206; g_mainUiPressed=-1; g_mainUiFocus=g_mainUiFlyout<0 ? 206 : 300; break;
+	case 206: MainUiToggleFlyout(action, 10); break;
 	case 207: EngClientCmdUnrestricted("snd_rebuildaudiocache"); break;
 	case 201: MainUiOpenNative("Addons"); break;
 	case 202: MainUiOpenNative("StatsAndAchievements"); break;
 	case 203: MainUiOpenNative("Leaderboards_survival"); break;
 	}
 }
+
+static void MainUiGameExecute(int action, const char* parameter) {
+	MainUiGameSpec v{};
+	if (!MainUiGameSpecValid(action, parameter) || !MainUiGameTokens(parameter, &v)) {
+		g_mainUiNotice = 2;
+		return;
+	}
+	if ((action >= 911 && action <= 915) || action == 924) {
+		const char* prefixes[] = {"QuickMatch_", "CustomMatch_", "FriendsMatch_", "GroupServer_", "SoloPlay_"};
+		char command[128]{};
+		snprintf(command, sizeof(command), "%s%s", action == 924 ? "FriendsMatch_" : prefixes[action - 911],
+		         v.token[0]);
+		if (action == 915)
+			MainUiClearExpertPending();
+		else if (action == 911 || action == 912 || action == 913 || action == 924)
+			MainUiPushExpertDifficulty();
+		MainUiOpenNative(command);
+		return;
+	}
+	if (action == 916) {
+		if (v.count == 1)
+			MainUiOpenLobbyPreset("coop - - Impossible friends listen");
+		else
+			MainUiOpenLobbyPreset(parameter);
+		return;
+	}
+	if (action == 917 || action == 925) {
+		MainUiOpenNative(v.token[0]);
+		return;
+	}
+	if (action >= 919 && action <= 921) {
+		void* var = CvarFind(v.token[0]);
+		float current = 0;
+		if (!var || (CvarFlagsOf(var) & (kFCvarCheat | kFCvarDevOnly | kFCvarHidden)) ||
+		    !CvarReadPair(var, nullptr, &current) || !_finite(current)) {
+			g_mainUiNotice = 2;
+			return;
+		}
+		int next = 1;
+		if (action == 920) {
+			if (current == strtof(v.token[1], nullptr)) next = 2;
+		} else if (action == 921) {
+			for (int i = 1; i < v.count; ++i)
+				if (current == strtof(v.token[i], nullptr)) {
+					next = i + 1 < v.count ? i + 1 : 1;
+					break;
+				}
+		}
+		char command[192]{};
+		snprintf(command, sizeof(command), "%s %s", v.token[0], v.token[next]);
+		EngClientCmd(command);
+		return;
+	}
+	char command[384]{};
+	if (action == 918) {
+		if (v.count == 3)
+			snprintf(command, sizeof(command), "z_difficulty %s; map %s %s", v.token[2], v.token[0],
+			         v.token[1]);
+		else
+			snprintf(command, sizeof(command), "z_difficulty Impossible; map %s %s", v.token[0], v.token[1]);
+	} else if (action == 922)
+		snprintf(command, sizeof(command), "playdemo %s", v.token[0]);
+	else
+		return;
+	MainUiRestore();
+	g_mainUiFlyout = -1;
+	g_mainUiPressed = -1;
+	EngClientCmdUnrestricted(command);
+}
+
+static void MainUiDispatchSlot(const MainUiLayoutSlot& slot) {
+	if (!slot.visible || slot.action == 910) return;
+	const int id = slot.id;
+	const int action = slot.action;
+	if (action == 903) {
+		MainUiToggleFlyout(id, 12);
+		return;
+	}
+	if (action >= 911 && action <= 925) {
+		MainUiGameExecute(action, slot.parameter);
+		return;
+	}
+	if (action >= 900 && action <= 909) {
+		if (!MainUiLayoutParamValid(action, slot.parameter)) {
+			g_mainUiNotice = 2;
+			return;
+		}
+		if (action >= 904) {
+			MainUiHubParameterized(action, slot.parameter);
+			return;
+		}
+		char command[512]{};
+		if (action == 902) strcpy_s(command, slot.parameter);
+		else {
+			char parameter[384]{};
+			MainUiServerConnectParameter(slot.parameter, parameter, sizeof(parameter));
+			snprintf(command, sizeof(command), "%s %s", action == 900 ? "connect" : "map", parameter);
+		}
+		g_mainUiNotice = 0;
+		g_mainUiFlyout = -1;
+		if (action != 902) MainUiRestore();
+		g_mainUiPressed = -1;
+		g_mainUiInputSeed = true;
+		g_mainUiPopupAt = 0;
+		EngClientCmdUnrestricted(command);
+		return;
+	}
+	// A mapped action may share its number with another slot. Resolve only once.
+	if (MainUiBeginAction(action)) MainUiDispatchFixed(action);
+	if (g_mainUiFlyout >= 0) g_mainUiFlyAnchor = id;
+}
+
+static bool MainUiCustomDispatch(int action) {
+	if (action == 318) { MainUiFlyoutBack(); return true; }
+	if (action == 320) { MainUiToggleServerQuery(); ++g_mainUiTextRevision; return true; }
+	if (action == 321) { MainUiEditorAddServer(g_mainUiCustomMenu); return true; }
+	if (action != 319 && (action < kMainUiCustomItemAction || action >= kMainUiCustomItemAction + kMainUiCustomItemMax))
+		return false;
+	int indices[kMainUiLayoutMax]{};
+	const int count = MainUiCustomChildren(indices);
+	const int perPage = MainUiCustomPageSize();
+	if (action == 319) {
+		const int pages = (count + perPage - 1) / perPage;
+		g_mainUiCustomPage = pages ? (g_mainUiCustomPage + 1) % pages : 0;
+		g_mainUiFocus = kMainUiCustomItemAction;
+		return true;
+	}
+	const int at = g_mainUiCustomPage * perPage + action - kMainUiCustomItemAction;
+	if (at >= count) return true;
+	const auto& slot = g_mainUiAppliedLayout.slots[indices[at]];
+	if (slot.action == 910) return true;
+	g_mainUiFlyout = -1;
+	// Keep the resolved slot identity for native failure history across pages.
+	s_dispatchAction = slot.id;
+	MainUiDispatchSlot(slot);
+	return true;
+}
+
+static void MainUiDispatch(int action) {
+	if (!MainUiBeginAction(action)) return;
+	if (g_mainUiFlyout == 12 && MainUiCustomDispatch(action)) return;
+	if (g_mainUiPanel == 0) {
+		if (const auto* slot = MainUiLayoutFind(action)) {
+			MainUiDispatchSlot(*slot);
+			return;
+		}
+	}
+	MainUiDispatchFixed(action);
+}
+
 bool MainUiActionAllowed(int action,bool keyboard) {
 	if (MainUiIsFriendAction(action)) return !MainUiEditorActive() && MainUiFriendHitAllowed(action);
 	if (MainUiEditorActive()) return MainUiEditorHitAllowed(action);
@@ -593,7 +751,12 @@ bool MainUiMouse(int* mx, int* my) {
 	if (!GameWindowCursor(g_mainUiSw, g_mainUiSh, *mx, *my)) return false;
 	return *mx >= 0 && *my >= 0 && *mx < g_mainUiSw && *my < g_mainUiSh;
 }
-void MainUiPollInputBridge() {
+void MainUiPollHomeInput() {
+	if (MainUiEditorActive()) {
+		MainUiEditorPoll();
+		return;
+	}
+	g_mainUiFocus = MainUiFocusStep(0);
 	const auto capture = MainUiCaptureInput(g_mainUiInputSeed);
 	if (capture != MainUiCaptureResult::Inactive) {
 		g_mainUiInputSeed = capture != MainUiCaptureResult::Listening;
@@ -657,84 +820,6 @@ void MainUiPollInputBridge() {
 	static int lastHover=-1;if(hit>=0 && hit!=lastHover && g_mainUiMouseMode)MainUiSound(false);lastHover=hit;
 	if (action>=0){MainUiSound(true);MainUiDispatch(action);}
 }
-
-// Localized labels and versioned editor values, fitted once per content change.
-// Fixed cache, bounded binary search, no allocation or recurring measurement.
-void MainUiText(unsigned long font, int x, int y, COLORREF color, const wchar_t* text, int width, unsigned contentVersion, int* drawnWidth) {
-	if(drawnWidth)*drawnWidth=0;
-	if (!text || !text[0] || width <= 0) return;
-	const bool compact=(font==g_mainUiFonts[1]||font==g_mainUiFonts[3]) && skmain::Active() && !MainUiEditorActive();
-	struct Fit {
-		const wchar_t* source;
-		unsigned long font,face;
-		int width,drawnWidth,dy;
-		bool compact;
-		unsigned contentVersion;
-		wchar_t text[192];
-	};
-	static Fit cache[kMainUiLayoutMax*3]{};
-	static unsigned next = 0;
-	static int epoch = 0;
-	static unsigned revision=0;static bool english=false;const bool language=g_uiEnglish.load(std::memory_order_relaxed);
-	if (epoch != g_sktFontEpoch || revision != g_mainUiTextRevision || english!=language) {
-		memset(cache,0,sizeof(cache)); epoch=g_sktFontEpoch; revision=g_mainUiTextRevision;english=language;next=0;
-	}
-	Fit* changed=nullptr;
-	// Fixed open-addressed lookup; no allocations, the same cache capacity and
-	// invalidation rules. Warm draws no longer walk every preceding text label.
-	unsigned hash=(unsigned)(uintptr_t)text ^ (unsigned)font*0x9e3779b9u ^ (unsigned)width*0x85ebca6bu;
-	hash^=hash>>16;hash*=0x7feb352du;hash^=hash>>15;
-	const unsigned start=hash%(kMainUiLayoutMax*3);
-	for(unsigned probe=0;probe<kMainUiLayoutMax*3;++probe){
-		auto& item=cache[(start+probe)%(kMainUiLayoutMax*3)];
-		if(!item.source){changed=&item;break;}
-		if (item.source == text && item.font == font && item.width == width && item.compact==compact) {
-			if(item.contentVersion==contentVersion){if(drawnWidth)*drawnWidth=item.drawnWidth;SurfTextAt(item.face,x,y+item.dy,color,item.text); return;}
-			changed=&item;break;
-		}
-	}
-	auto& item = changed?*changed:cache[next++ % (kMainUiLayoutMax*3)];
-	item.source = text; item.font = font; item.width = width; item.contentVersion=contentVersion;
-	wcsncpy_s(item.text,text,_TRUNCATE);
-	item.compact=compact;
-	item.dy=0;
-	item.drawnWidth=SurfTextWFont(font,item.text);
-	if (compact && item.drawnWidth>width) {
-		// A long stock label can use the smaller existing widget faces.
-		// Reserve ellipsis for strings that still overflow at body size.
-		const int tall=g_mainUiFontPx[font==g_mainUiFonts[3]?3:1];
-		int px=(std::max)(g_mainUiFontPx[2],(tall*width/item.drawnWidth)&~1);
-		font=MainUiElementFont(px);
-		item.dy=(tall-px)/2;
-		item.drawnWidth=SurfTextWFont(font,item.text);
-	}
-	item.face=font;
-	if (item.drawnWidth > width) {
-		int lo = 0, hi = (int)wcslen(item.text);
-		wchar_t trial[192]{};
-		// Reserve one position for the ellipsis and one for the terminator.
-		if (hi > 190) hi = 190;
-		while (lo < hi) {
-			const int n = (lo + hi + 1) / 2;
-			wmemcpy(trial,item.text,n); trial[n] = 0x2026; trial[n+1] = 0;
-			if (SurfTextWFont(font,trial) <= width) lo = n; else hi = n - 1;
-		}
-		if(lo && IS_HIGH_SURROGATE(item.text[lo-1])) --lo;
-		item.text[lo] = 0x2026; item.text[lo+1] = 0;
-		item.drawnWidth=SurfTextWFont(font,item.text);
-		if (item.drawnWidth > width) {item.text[0] = 0;item.drawnWidth=0;}
-	}
-	if(drawnWidth)*drawnWidth=item.drawnWidth;
-	SurfTextAt(item.face,x,y+item.dy,color,item.text);
-}
-
-const MainUiHomeState g_mainUiHomeState{
-	g_mainUiFonts, g_mainUiFontPx, g_mainUiButtons, g_mainUiButtonCount,
-	g_mainUiSw, g_mainUiSh, g_mainUiUnderlay, g_mainUiMouseMode,
-	g_mainUiPanel, g_mainUiFocus, g_mainUiPressed, g_mainUiFlyout, g_mainUiFlyAnchor,
-	g_mainUiCustomMenu, g_mainUiCustomPage, g_mainUiInputSeed, g_mainUiNotice,
-	g_mainUiPopupAt, g_mainUiResolving, g_mainUiTextRevision,
-};
 
 bool MainUiEditorCopyLayout(MainUiLayoutSlot (&draft)[kMainUiLayoutMax], int& count, bool& decor) {
     if (!g_mainUiInputReady.load(std::memory_order_relaxed)) return false;

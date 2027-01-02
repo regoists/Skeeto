@@ -2,7 +2,7 @@
 
 void MainUiConfigResetDefaults();
 bool MainUiConfigCapture(char* body);
-bool MainUiConfigApply(char* body, bool startup = false);
+bool MainUiConfigApply(const char* body, bool startup);
 char* MainUiConfigBody();
 
 void MainUiConfigRequestImmediateSave();

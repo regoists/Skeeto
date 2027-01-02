@@ -146,6 +146,9 @@ int MainUiFlyoutItems(MainUiFlyItem* items) {
 	return n;
 }
 
+static DWORD g_mainUiBgReadAt=0;
+static wchar_t g_mainUiBgName[112]{};
+
 void MainUiDrawHome(bool registerButtons) {
 	if(MainUiEditorActive()){MainUiDrawEditor(registerButtons);return;}
 	const float a=(g_mainUiSw-48.f)/1040.f,b=(g_mainUiSh-48.f)/600.f;

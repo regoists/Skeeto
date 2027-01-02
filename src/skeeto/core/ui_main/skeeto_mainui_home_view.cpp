@@ -2,25 +2,94 @@
 #include "ui_main/skeeto_mainui_skin.h"
 
 #include "platform/skeeto_background.h"
-#include "shared/skeeto_fcvar_bits.h"
+#include "ui_main/skeeto_mainui_paint_state.h"
+#include "ui_main/skeeto_mainui_shell_state.h"
 #include "ui_main/skeeto_mainui_editor.h"
 #include "ui_main/skeeto_mainui_preferences.h"
-#include "ui_main/skeeto_mainui_hub.h"
 #include "ui_main/skeeto_mainui_editor_host.h"
 #include "ui_main/skeeto_mainui_layout.h"
 #include "ui_main/skeeto_mainui_slot_paint.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
-#include "bus/helpers/skeeto_cvar.h"
-#include "bus/helpers/skeeto_engine_commands.h"
 #include "shared/ui_ids/main.generated.h"
 
-#include <cmath>
+#include <algorithm>
+#include <cwchar>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <float.h>
 
-// Paint-owned homepage layout, live controls and action dispatch.
+unsigned g_mainUiTextRevision = 0;
+
+// Localized labels and versioned editor values, fitted once per content change.
+// Fixed cache, bounded binary search, no allocation or recurring measurement.
+void MainUiText(unsigned long font, int x, int y, COLORREF color, const wchar_t* text, int width, unsigned contentVersion, int* drawnWidth) {
+	if(drawnWidth)*drawnWidth=0;
+	if (!text || !text[0] || width <= 0) return;
+	const bool compact=(font==g_mainUiFonts[1]||font==g_mainUiFonts[3]) && skmain::Active() && !MainUiEditorActive();
+	struct Fit {
+		const wchar_t* source;
+		unsigned long font,face;
+		int width,drawnWidth,dy;
+		bool compact;
+		unsigned contentVersion;
+		wchar_t text[192];
+	};
+	static Fit cache[kMainUiLayoutMax*3]{};
+	static unsigned next = 0;
+	static int epoch = 0;
+	static unsigned revision=0;static bool english=false;const bool language=g_uiEnglish.load(std::memory_order_relaxed);
+	if (epoch != g_sktFontEpoch || revision != g_mainUiTextRevision || english!=language) {
+		memset(cache,0,sizeof(cache)); epoch=g_sktFontEpoch; revision=g_mainUiTextRevision;english=language;next=0;
+	}
+	Fit* changed=nullptr;
+	// Fixed open-addressed lookup; no allocations, the same cache capacity and
+	// invalidation rules. Warm draws no longer walk every preceding text label.
+	unsigned hash=(unsigned)(uintptr_t)text ^ (unsigned)font*0x9e3779b9u ^ (unsigned)width*0x85ebca6bu;
+	hash^=hash>>16;hash*=0x7feb352du;hash^=hash>>15;
+	const unsigned start=hash%(kMainUiLayoutMax*3);
+	for(unsigned probe=0;probe<kMainUiLayoutMax*3;++probe){
+		auto& item=cache[(start+probe)%(kMainUiLayoutMax*3)];
+		if(!item.source){changed=&item;break;}
+		if (item.source == text && item.font == font && item.width == width && item.compact==compact) {
+			if(item.contentVersion==contentVersion){if(drawnWidth)*drawnWidth=item.drawnWidth;SurfTextAt(item.face,x,y+item.dy,color,item.text); return;}
+			changed=&item;break;
+		}
+	}
+	auto& item = changed?*changed:cache[next++ % (kMainUiLayoutMax*3)];
+	item.source = text; item.font = font; item.width = width; item.contentVersion=contentVersion;
+	wcsncpy_s(item.text,text,_TRUNCATE);
+	item.compact=compact;
+	item.dy=0;
+	item.drawnWidth=SurfTextWFont(font,item.text);
+	if (compact && item.drawnWidth>width) {
+		// A long stock label can use the smaller existing widget faces.
+		// Reserve ellipsis for strings that still overflow at body size.
+		const int tall=g_mainUiFontPx[font==g_mainUiFonts[3]?3:1];
+		int px=(std::max)(g_mainUiFontPx[2],(tall*width/item.drawnWidth)&~1);
+		font=MainUiElementFont(px);
+		item.dy=(tall-px)/2;
+		item.drawnWidth=SurfTextWFont(font,item.text);
+	}
+	item.face=font;
+	if (item.drawnWidth > width) {
+		int lo = 0, hi = (int)wcslen(item.text);
+		wchar_t trial[192]{};
+		// Reserve one position for the ellipsis and one for the terminator.
+		if (hi > 190) hi = 190;
+		while (lo < hi) {
+			const int n = (lo + hi + 1) / 2;
+			wmemcpy(trial,item.text,n); trial[n] = 0x2026; trial[n+1] = 0;
+			if (SurfTextWFont(font,trial) <= width) lo = n; else hi = n - 1;
+		}
+		if(lo && IS_HIGH_SURROGATE(item.text[lo-1])) --lo;
+		item.text[lo] = 0x2026; item.text[lo+1] = 0;
+		item.drawnWidth=SurfTextWFont(font,item.text);
+		if (item.drawnWidth > width) {item.text[0] = 0;item.drawnWidth=0;}
+	}
+	if(drawnWidth)*drawnWidth=item.drawnWidth;
+	SurfTextAt(item.face,x,y+item.dy,color,item.text);
+}
+
 const wchar_t* MainUiSlotTitle(const MainUiLayoutSlot& b){
  if(b.id==0&&b.action==916&&!b.text[0])return UiText(UiId::MainUiCreateLobby,L"快速创建大厅");
  if(b.action>=930&&b.action<=937&&b.paramText[0])return b.paramText;
@@ -52,65 +121,26 @@ MainUiLayoutSlot* MainUiLayoutFind(int id) {
 	for(int i=0;i<g_mainUiAppliedLayout.count;++i)if(g_mainUiAppliedLayout.slots[i].id==id)return &g_mainUiAppliedLayout.slots[i];
 	return nullptr;
 }
-static void MainUiGameExecute(int action,const char* parameter){
- MainUiGameSpec v{};if(!MainUiGameSpecValid(action,parameter)||!MainUiGameTokens(parameter,&v)){g_mainUiHomeState.notice=2;return;}
- if(action>=911&&action<=915||action==924){const char* prefixes[]={"QuickMatch_","CustomMatch_","FriendsMatch_","GroupServer_","SoloPlay_"};char command[128]{};snprintf(command,sizeof(command),"%s%s",action==924?"FriendsMatch_":prefixes[action-911],v.token[0]);
-  if(action==915)MainUiClearExpertPending();
-  else if(action==911||action==912||action==913||action==924)MainUiPushExpertDifficulty();
-  MainUiOpenNative(command);return;}
- if(action==916){if(v.count==1)MainUiOpenLobbyPreset("coop - - Impossible friends listen");else MainUiOpenLobbyPreset(parameter);return;}
- if(action==917||action==925){MainUiOpenNative(v.token[0]);return;}
- if(action>=919&&action<=921){void* var=CvarFind(v.token[0]);float current=0;if(!var||(CvarFlagsOf(var)&(kFCvarCheat|kFCvarDevOnly|kFCvarHidden))||!CvarReadPair(var,nullptr,&current)||!_finite(current)){g_mainUiHomeState.notice=2;return;}
-  int next=1;if(action==920){if(current==strtof(v.token[1],nullptr))next=2;}else if(action==921){for(int i=1;i<v.count;++i)if(current==strtof(v.token[i],nullptr)){next=i+1<v.count?i+1:1;break;}}
-  char command[192]{};snprintf(command,sizeof(command),"%s %s",v.token[0],v.token[next]);EngClientCmd(command);return;
- }
- char command[384]{};if(action==918){if(v.count==3)snprintf(command,sizeof(command),"z_difficulty %s; map %s %s",v.token[2],v.token[0],v.token[1]);else snprintf(command,sizeof(command),"z_difficulty Impossible; map %s %s",v.token[0],v.token[1]);}
- else if(action==922)snprintf(command,sizeof(command),"playdemo %s",v.token[0]);else return;
- MainUiRestore();g_mainUiHomeState.flyout=-1;g_mainUiHomeState.pressed=-1;EngClientCmdUnrestricted(command);
-}
-bool MainUiLayoutDispatch(int id) {
-	if(g_mainUiHomeState.panel!=0)return false;
-	auto* b=MainUiLayoutFind(id);if(!b)return false;if(!b->visible)return true;
-	if(b->action==903){g_mainUiHomeState.flyout=g_mainUiHomeState.flyout==12&&g_mainUiHomeState.customMenu==id?-1:12;
-		g_mainUiHomeState.customMenu=id;g_mainUiHomeState.customPage=0;g_mainUiHomeState.flyAnchor=id;g_mainUiHomeState.focus=g_mainUiHomeState.flyout<0?id:kMainUiCustomItemAction;g_mainUiHomeState.pressed=-1;return true;}
-	if(b->action==910)return true;
- if(b->action>=911&&b->action<=925){if(!MainUiLayoutParamValid(b->action,b->parameter)){g_mainUiHomeState.notice=2;return true;}MainUiGameExecute(b->action,b->parameter);return true;}
-	if(b->action>=904&&b->action<=909){
-  if(!MainUiLayoutParamValid(b->action,b->parameter)){g_mainUiHomeState.notice=2;return true;}
-  MainUiHubParameterized(b->action,b->parameter);return true;
- }
- if(b->action==900||b->action==901||b->action==902) {
-		if(!MainUiLayoutParamValid(b->action,b->parameter)){g_mainUiHomeState.notice=2;return true;}
-		char command[512]{},parameter[384]{};if(b->action==902)strcpy_s(command,b->parameter);else {MainUiServerConnectParameter(b->parameter,parameter,sizeof(parameter));snprintf(command,sizeof(command),"%s %s",b->action==900?"connect":"map",parameter);}
-		g_mainUiHomeState.notice=0;g_mainUiHomeState.flyout=-1;if(b->action!=902)MainUiRestore();
-		g_mainUiHomeState.pressed=-1;g_mainUiHomeState.inputSeed=true;g_mainUiHomeState.popupAt=0;EngClientCmdUnrestricted(command);return true;
-	}
-	{
-		// Dispatch one resolved fixed action; never recurse through another slot.
-		g_mainUiHomeState.resolving=true;MainUiDispatch(b->action);g_mainUiHomeState.resolving=false;
-		if(g_mainUiHomeState.flyout>=0)g_mainUiHomeState.flyAnchor=id;return true;
-	}
-}
 static MainUiLayoutSlot* MainUiCustomSliderSlot(int action){
- if(MainUiEditorActive()||g_mainUiHomeState.panel!=0)return nullptr;
- if(g_mainUiHomeState.flyout==12 && action>=kMainUiCustomItemAction && action<kMainUiCustomItemAction+kMainUiCustomItemMax){int count=0,perPage=MainUiCustomPageSize(),wanted=g_mainUiHomeState.customPage*perPage+action-kMainUiCustomItemAction;
-  for(int i=0;i<g_mainUiAppliedLayout.count;++i){auto& b=g_mainUiAppliedLayout.slots[i];if(!b.visible||b.parent!=g_mainUiHomeState.customMenu)continue;if(count++==wanted)return b.action==910?&b:nullptr;}return nullptr;}
+ if(MainUiEditorActive()||g_mainUiPanel!=0)return nullptr;
+ if(g_mainUiFlyout==12 && action>=kMainUiCustomItemAction && action<kMainUiCustomItemAction+kMainUiCustomItemMax){int count=0,perPage=MainUiCustomPageSize(),wanted=g_mainUiCustomPage*perPage+action-kMainUiCustomItemAction;
+  for(int i=0;i<g_mainUiAppliedLayout.count;++i){auto& b=g_mainUiAppliedLayout.slots[i];if(!b.visible||b.parent!=g_mainUiCustomMenu)continue;if(count++==wanted)return b.action==910?&b:nullptr;}return nullptr;}
  auto* b=MainUiLayoutFind(action);return b&&b->visible&&b->parent<0&&b->action==910?b:nullptr;
 }
 bool MainUiCustomSlider(int action){return MainUiCustomSliderSlot(action)!=nullptr;}
 bool MainUiPlaybackSlider(int action){
  if(MainUiEditorActive())return false;
- if(g_mainUiHomeState.panel==1)return action==929;
- if(g_mainUiHomeState.panel!=0)return false;
- if(g_mainUiHomeState.flyout==12&&action>=kMainUiCustomItemAction&&action<kMainUiCustomItemAction+kMainUiCustomItemMax){int count=0,wanted=g_mainUiHomeState.customPage*MainUiCustomPageSize()+action-kMainUiCustomItemAction;for(int i=0;i<g_mainUiAppliedLayout.count;++i){const auto& b=g_mainUiAppliedLayout.slots[i];if(!b.visible||b.parent!=g_mainUiHomeState.customMenu)continue;if(count++==wanted)return b.action==929;}return false;}
+ if(g_mainUiPanel==1)return action==929;
+ if(g_mainUiPanel!=0)return false;
+ if(g_mainUiFlyout==12&&action>=kMainUiCustomItemAction&&action<kMainUiCustomItemAction+kMainUiCustomItemMax){int count=0,wanted=g_mainUiCustomPage*MainUiCustomPageSize()+action-kMainUiCustomItemAction;for(int i=0;i<g_mainUiAppliedLayout.count;++i){const auto& b=g_mainUiAppliedLayout.slots[i];if(!b.visible||b.parent!=g_mainUiCustomMenu)continue;if(count++==wanted)return b.action==929;}return false;}
  auto* b=MainUiLayoutFind(action);return b&&b->visible&&b->parent<0&&b->action==929;
 }
 void MainUiPlaybackStep(int action,int direction){if(!MainUiPlaybackSlider(action))return;const auto state=SkeetoBackgroundGetPlayback();if(state.seekable)SkeetoBackgroundSeek(state.position+direction*50000000LL);}
 void MainUiCustomSliderSet(int action,float fraction,int direction,bool throttled,bool final) {
  if (const auto* b = MainUiCustomSliderSlot(action))
-  MainUiSetCvarSlider(*b, g_mainUiHomeState.textRevision, fraction, direction, throttled, final);
+  MainUiSetCvarSlider(*b, g_mainUiTextRevision, fraction, direction, throttled, final);
 }
-void MainUiCustomSliderDrag(int action,int x,bool final){for(int i=0;i<g_mainUiHomeState.buttonCount;++i){const auto& b=g_mainUiHomeState.buttons[i];if(b.action!=action)continue;int padding=(b.x1-b.x0)/24;if(padding<4)padding=4;int span=b.x1-b.x0-2*padding;if(span<=0)return;float f=float(x-b.x0-padding)/span;if(f<0)f=0;if(f>1)f=1;MainUiCustomSliderSet(action,f,0,true,final);return;}}
+void MainUiCustomSliderDrag(int action,int x,bool final){for(int i=0;i<g_mainUiButtonCount;++i){const auto& b=g_mainUiButtons[i];if(b.action!=action)continue;int padding=(b.x1-b.x0)/24;if(padding<4)padding=4;int span=b.x1-b.x0-2*padding;if(span<=0)return;float f=float(x-b.x0-padding)/span;if(f<0)f=0;if(f>1)f=1;MainUiCustomSliderSet(action,f,0,true,final);return;}}
 int MainUiSlotHeight(int action, int height, int bodyFontPx, bool titleOverride) {
 	const int minimum = bodyFontPx + 16;
 	if ((action == 910 || action == 929) && !titleOverride && height < minimum)
@@ -120,19 +150,19 @@ int MainUiSlotHeight(int action, int height, int bodyFontPx, bool titleOverride)
 
 void MainUiDrawSlot(const MainUiLayoutSlot& b,int x,int y,int w,int h,bool registration,int hoverId,int inputId,int fontOverride,const wchar_t* titleOverride) {
 	const int id=inputId<0?b.id:inputId;
-	h = MainUiSlotHeight(b.action, h, g_mainUiHomeState.fontPx[2], titleOverride != nullptr);
-	if(registration){if(g_mainUiHomeState.buttonCount<kMainUiHitMax)g_mainUiHomeState.buttons[g_mainUiHomeState.buttonCount++]={x,y,x+w,y+h,id};return;}
-	const MainUiSlotPaintState paint{g_mainUiHomeState.fonts, g_mainUiHomeState.fontPx, g_mainUiHomeState.underlay, g_mainUiHomeState.mouseMode,
-		g_mainUiHomeState.focus, g_mainUiHomeState.pressed, g_mainUiBackdrop, g_mainUiHomeState.textRevision};
+	h = MainUiSlotHeight(b.action, h, g_mainUiFontPx[2], titleOverride != nullptr);
+	if(registration){if(g_mainUiButtonCount<kMainUiHitMax)g_mainUiButtons[g_mainUiButtonCount++]={x,y,x+w,y+h,id};return;}
+	const MainUiSlotPaintState paint{g_mainUiFonts, g_mainUiFontPx, g_mainUiUnderlay, g_mainUiMouseMode,
+		g_mainUiFocus, g_mainUiPressed, g_mainUiBackdrop, g_mainUiTextRevision};
 	MainUiPaintSlot(b, paint, id, x, y, w, h, hoverId, fontOverride, titleOverride);
 }
 void MainUiDrawLayout(bool registration) {
     // Any open flyout owns the screen. Home buttons stay out of both pixels and hits.
-    if(g_mainUiHomeState.flyout>=0)return;
-	float s=(g_mainUiHomeState.width-48.f)/1040.f;float v=(g_mainUiHomeState.height-48.f)/600.f;if(v<s)s=v;
-	auto U=[=](int n){return(int)(n*s+.5f);};int ox=(g_mainUiHomeState.width-U(1040))/2,oy=(g_mainUiHomeState.height-U(600))/2;
+    if(g_mainUiFlyout>=0)return;
+	float s=(g_mainUiSw-48.f)/1040.f;float v=(g_mainUiSh-48.f)/600.f;if(v<s)s=v;
+	auto U=[=](int n){return(int)(n*s+.5f);};int ox=(g_mainUiSw-U(1040))/2,oy=(g_mainUiSh-U(600))/2;
 	int mx=0,my=0,hover=-1;
-	if(!registration&&g_mainUiHomeState.mouseMode&&!g_mainUiHomeState.underlay.load(std::memory_order_relaxed)&&MainUiMouse(&mx,&my))hover=MainUiHit(mx,my);
+	if(!registration&&g_mainUiMouseMode&&!g_mainUiUnderlay.load(std::memory_order_relaxed)&&MainUiMouse(&mx,&my))hover=MainUiHit(mx,my);
 	MainUiWelcome welcome{};
 	if(!registration&&skmain::Active()&&MainUiElementVisible(930)){
 		welcome=MainUiWelcomeArea(g_mainUiAppliedLayout.slots,g_mainUiAppliedLayout.count);
@@ -156,49 +186,31 @@ void MainUiDrawLayout(bool registration) {
 	}
 }
 int MainUiCustomChildren(int* indices) {
- int count=0;for(int i=0;i<g_mainUiAppliedLayout.count;++i)if(g_mainUiAppliedLayout.slots[i].visible&&g_mainUiAppliedLayout.slots[i].parent==g_mainUiHomeState.customMenu)indices[count++]=i;return count;
+ int count=0;for(int i=0;i<g_mainUiAppliedLayout.count;++i)if(g_mainUiAppliedLayout.slots[i].visible&&g_mainUiAppliedLayout.slots[i].parent==g_mainUiCustomMenu)indices[count++]=i;return count;
 }
 static MainUiFlyoutGrid MainUiLiveGrid() {
-    return MainUiFlyoutFor(g_mainUiAppliedLayout.slots, g_mainUiAppliedLayout.count, g_mainUiHomeState.customMenu);
+    return MainUiFlyoutFor(g_mainUiAppliedLayout.slots, g_mainUiAppliedLayout.count, g_mainUiCustomMenu);
 }
 int MainUiCustomPageSize() { return MainUiLiveGrid().perPage; }
-void MainUiCustomBack() {
- auto* menu=MainUiLayoutFind(g_mainUiHomeState.customMenu);int parent=menu?menu->parent:-1;
- if(parent>=0){g_mainUiHomeState.customMenu=parent;g_mainUiHomeState.customPage=0;g_mainUiHomeState.focus=kMainUiCustomItemAction;}
- else {g_mainUiHomeState.flyout=-1;g_mainUiHomeState.focus=g_mainUiHomeState.customMenu;}g_mainUiHomeState.pressed=-1;
-}
-bool MainUiCustomDispatch(int& action) {
- if(action==318){MainUiCustomBack();return true;}
- if(action==320){MainUiToggleServerQuery();++g_mainUiHomeState.textRevision;return true;}
- if(action==321){MainUiEditorAddServer(g_mainUiHomeState.customMenu);return true;}
- int indices[kMainUiLayoutMax]{};int count=MainUiCustomChildren(indices),perPage=MainUiCustomPageSize();
- if(action==319){g_mainUiHomeState.customPage=(g_mainUiHomeState.customPage+1)%((count+perPage-1)/perPage? (count+perPage-1)/perPage:1);g_mainUiHomeState.focus=kMainUiCustomItemAction;return true;}
- if(action<kMainUiCustomItemAction||action>=kMainUiCustomItemAction+kMainUiCustomItemMax)return false;
- int at=g_mainUiHomeState.customPage*perPage+action-kMainUiCustomItemAction;if(at>=count)return true;
- int id=g_mainUiAppliedLayout.slots[indices[at]].id;if(g_mainUiAppliedLayout.slots[indices[at]].action==910)return true;g_mainUiHomeState.flyout=-1;
- // Keep the resolved slot identity for native failure history across pages.
- action=id;
- MainUiLayoutDispatch(id);return true;
-}
 void MainUiDrawCustomFlyout(bool registration) {
- auto* menu=MainUiLayoutFind(g_mainUiHomeState.customMenu);if(!menu||menu->action!=903)return;
+ auto* menu=MainUiLayoutFind(g_mainUiCustomMenu);if(!menu||menu->action!=903)return;
  const auto grid=MainUiLiveGrid();
  int indices[kMainUiLayoutMax]{};int count=MainUiCustomChildren(indices),perPage=grid.perPage,pages=(count+perPage-1)/perPage;
- if(g_mainUiHomeState.customPage<0||g_mainUiHomeState.customPage>=(pages?pages:1))g_mainUiHomeState.customPage=0;
- float s=(g_mainUiHomeState.width-48.f)/1040.f;float v=(g_mainUiHomeState.height-48.f)/600.f;if(v<s)s=v;
- auto U=[=](int n){return(int)(n*s+.5f);};int ox=(g_mainUiHomeState.width-U(1040))/2,oy=(g_mainUiHomeState.height-U(600))/2;
+ if(g_mainUiCustomPage<0||g_mainUiCustomPage>=(pages?pages:1))g_mainUiCustomPage=0;
+ float s=(g_mainUiSw-48.f)/1040.f;float v=(g_mainUiSh-48.f)/600.f;if(v<s)s=v;
+ auto U=[=](int n){return(int)(n*s+.5f);};int ox=(g_mainUiSw-U(1040))/2,oy=(g_mainUiSh-U(600))/2;
  const bool servers=grid.Servers();
  // Server lists reuse the raised wide 2-column chrome from skeeto_mainui_hub.h (16/1008, list 140, footer 510, 11x2=22).
  int x=ox+U(grid.Left()),y=oy+U(servers?24:grid.Top()),hover=-1,mx=0,my=0;COLORREF accent=MainUiAccentColor();
- if(!registration){if(!g_mainUiHomeState.underlay&&MainUiMouse(&mx,&my))hover=MainUiHit(mx,my);
+ if(!registration){if(!g_mainUiUnderlay&&MainUiMouse(&mx,&my))hover=MainUiHit(mx,my);
   COLORREF backdrop=MainUiBackdropColor(MainUiSlotColor(menu->color));SurfColor(GetRValue(backdrop),GetGValue(backdrop),GetBValue(backdrop),MulDiv(245,g_mainUiBackdrop,100));
   SurfFill(x,y,x+U(servers?1008:728),oy+U(servers?560:558));
   if(skmain::Active())skmain::Panel({x,y,U(servers?1008:728),oy+U(servers?560:558)-y});
   else {SurfColor(GetRValue(accent),GetGValue(accent),GetBValue(accent),255);SurfFill(x,y,x+U(3),oy+U(servers?560:558));}
-  MainUiText(g_mainUiHomeState.fonts[1],x+U(18),oy+U(servers?40:136),accent,MainUiSlotTitle(*menu),U(servers?984:692));
-  if(!count)MainUiText(g_mainUiHomeState.fonts[2],x+U(18),oy+U(servers?140:192),RGB(180,188,197),UiText(UiId::MainUiCustomEmpty,L"暂无子项；进入编辑模式后新增按钮。"),U(servers?984:692));
+  MainUiText(g_mainUiFonts[1],x+U(18),oy+U(servers?40:136),accent,MainUiSlotTitle(*menu),U(servers?984:692));
+  if(!count)MainUiText(g_mainUiFonts[2],x+U(18),oy+U(servers?140:192),RGB(180,188,197),UiText(UiId::MainUiCustomEmpty,L"暂无子项；进入编辑模式后新增按钮。"),U(servers?984:692));
  }
- const int first=g_mainUiHomeState.customPage*perPage;
+ const int first=g_mainUiCustomPage*perPage;
  const int rowTop=oy+U(grid.Top());
  for(int i=0;i<perPage&&first+i<count;++i){
   const auto& b=g_mainUiAppliedLayout.slots[indices[first+i]];
