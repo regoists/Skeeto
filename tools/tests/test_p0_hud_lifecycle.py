@@ -19,6 +19,7 @@ PRELUDE = r'''
 #include <algorithm>
 #include <atomic>
 #include <map>
+#include <optional>
 #include <string_view>
 #include <tuple>
 #include <cstdint>
@@ -31,12 +32,12 @@ static bool g_hvPanelFaulted = false;
 static unsigned g_hvChapterVisibleCalls = 0, g_hvChapterIdentityDrops = 0;
 static unsigned g_hvIdentityDropsTotal = 0;
 static bool g_hvRepairNeeded = false;
-static DWORD g_hvSearchAt = 0;
+static std::optional<DWORD> g_hvSearchAt;
 static int g_hvSearchTries = 3, g_hvFaultAttempts = 0;
 static bool g_hvFaultBlocked = false;
 static unsigned g_hvChapterFaults = 0;
 static constexpr int kHudVguiFaultMax = 3;
-static DWORD g_hvFaultRetryAt = 0;
+static std::optional<DWORD> g_hvFaultRetryAt;
 static void Log(const char*, ...) {}
 static int px = 35, py = 46, pw = 200, ph = 80;
 static bool visible = true, faultPos = false;
@@ -191,7 +192,7 @@ int main(int argc, char** argv) {
         HudVguiApplyBag(&b, true); identity = 456;
         HudVguiApplyBag(&b, false);
         ok &= Check(posWrites == 1 && visWrites == 1 && b.n == 0, "restore must not mutate a replacement panel");
-        ok &= Check(g_hvRepairNeeded && g_hvSearchAt == 0 && g_hvSearchTries == 3,
+        ok &= Check(g_hvRepairNeeded && !g_hvSearchAt && g_hvSearchTries == 3,
             "same apply observes identity loss without a fresh search budget");
     } else if (test == 5) {
         faultPos = true;
@@ -226,7 +227,7 @@ int main(int argc, char** argv) {
             if (HudVguiTakeFault()) HudVguiHandleFault();
             ok &= Check(!HudVguiTakeFault(), "one recovery attempt per pending fault");
         }
-        ok &= Check(g_hvFaultBlocked && g_hvFaultRetryAt == 0 && g_hvFaultAttempts == 3, "fault recovery ends at a fixed budget");
+        ok &= Check(g_hvFaultBlocked && !g_hvFaultRetryAt && g_hvFaultAttempts == 3, "fault recovery ends at a fixed budget");
         ok &= Check(g_hvSearchTries == 3, "fault recovery must not reopen the chapter search budget");
     } else if (test == 11) {
         HudVguiApplyBag(&b, true);
@@ -375,7 +376,7 @@ int main(int argc, char** argv) {
         g_hvSearchAt = 77;
         ok &= Check(!HudVguiBagCheckCached(&b, 0) && b.n == 0, "aliased slot is dropped");
         ok &= Check(g_hvIdentityDropsTotal == 1 && g_hvRepairNeeded
-            && g_hvSearchAt == 0 && g_hvSearchTries == 3, "alias requests bounded discovery");
+            && !g_hvSearchAt && g_hvSearchTries == 3, "alias requests bounded discovery");
         g_hvRepairNeeded = false;
         g_hvSearchAt = 77;
         HudVguiBagAdd(&b, 1);

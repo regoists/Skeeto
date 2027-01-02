@@ -982,7 +982,8 @@ void checkStockDamageRecord() {
 }
 
 
-void checkStockRecovery() {
+void checkStockRecovery(DWORD start) {
+    stockNow = start;
     HudSuitesReset();
     g_hudSuite = HudSuite::Off;
     HudHideInvalidate();
@@ -1029,6 +1030,24 @@ void checkStockRecovery() {
     HudHideInvalidate();
     assert(!g_hvPanelFaulted && !HudHideDiagnostics().faults && !HudHideDiagnostics().searches);
     HudHideTick(sample);
+}
+
+void checkStockSearchAtZero() {
+    stockNow = 0;
+    assert(HudHideSetScriptHidden(true));
+    SuiteInteraction sample;
+    HudHideTick(sample); // No matching script panel in this fixture.
+    assert(HudHideDiagnostics().searches == 1);
+    for (DWORD tick : {DWORD(1), kHudVguiSearchGapMs - 1}) {
+        stockNow = tick;
+        HudHideTick(sample);
+        assert(HudHideDiagnostics().searches == 1);
+    }
+    stockNow = kHudVguiSearchGapMs;
+    HudHideTick(sample);
+    assert(HudHideDiagnostics().searches == 2);
+    assert(HudHideSetScriptHidden(false));
+    HudHideInvalidate();
 }
 
 void checkStockProgress() {
@@ -1691,7 +1710,10 @@ int main() {
     checkTactical();
     checkLoadoutIcons();
     checkStockDamageRecord();
-    checkStockRecovery();
+    checkStockRecovery(30000);
+    checkStockRecovery(0u - 2500u);  // first deadline at wrap
+    checkStockRecovery(0u - 12500u); // second deadline at wrap
+    checkStockSearchAtZero();
     checkStockProgress();
     Gdiplus::GdiplusShutdown(token);
     puts("PASS HUD suite layout, AA, gear, survivor ownership, stock progress takeover, independent feed, portrait fallback, victim colors and UI reload");
