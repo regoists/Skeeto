@@ -1,4 +1,4 @@
-#include "bus/commands/skeeto_skcmd_decls.h"
+#include "bus/commands/skeeto_skcmd_cfg.h"
 #include "bus/helpers/skeeto_engine_commands.h"
 #include "settings/skeeto_settings_save_schedule.h"
 #include "clientux/system/skeeto_cfg_override_impl.h"

@@ -1,4 +1,4 @@
-#include "bus/commands/skeeto_skcmd_decls.h"
+#include "bus/commands/skeeto_skcmd_hold_viewmodel.h"
 #include "bus/helpers/skeeto_engine_commands.h"
 #include "menu/pages/skeeto_hold_to_fire_menu.h"
 #include "menu/shell/skeeto_menu_input_runtime.h"

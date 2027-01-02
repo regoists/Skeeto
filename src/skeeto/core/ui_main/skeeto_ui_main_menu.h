@@ -16,8 +16,6 @@
 #include "ui_main/skeeto_mainui_shortcuts.h"
 #include <atomic>
 
-extern std::atomic_bool g_mainUiMenuContext;
-extern bool g_mainUiHotkeySeed;
 enum class MainUiSetupAction : unsigned char {
 	ToggleEnabled,
 	Theme,

@@ -158,7 +158,7 @@ bool MainUiConfigApply(char* body, bool startup) {
 	g_mainUiShowAccentLine = v.accentLine != 0;
 	g_mainUiTextAutoScale = v.textAutoScale != 0;
 	g_mainUiShortcuts.capture = -1;
-	g_mainUiHotkeySeed = true;
+	g_mainUiShortcuts.seedHotkeys = true;
 	if (startup) {
 		g_optMainMenuUi = v.enabled != 0;
 		g_mainUiShortcuts.fixed = v.fixedShortcuts != 0;

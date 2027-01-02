@@ -33,7 +33,6 @@ extern bool g_mainUiTextAutoScale;
 extern int g_mainUiPressed;
 extern int g_mainUiFocus;
 extern bool g_mainUiInputSeed;
-extern bool g_mainUiHotkeySeed;
 
 extern DWORD g_mainUiCareerReadAt;
 

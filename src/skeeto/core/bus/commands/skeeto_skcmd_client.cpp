@@ -1,3 +1,4 @@
+#include "bus/commands/skeeto_skcmd_client.h"
 #include "bus/commands/skeeto_skcmd_helpers.h"
 #include "bus/helpers/skeeto_engine_client.h"
 #include "bus/helpers/skeeto_engine_commands.h"

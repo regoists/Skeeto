@@ -1,4 +1,6 @@
 #include "shared/skeeto_runtime.h"
+#include "ui_main/skeeto_mainui_shell_state.h"
+#include "ui_main/skeeto_mainui_shortcuts.h"
 #include "ui_main/skeeto_mainui_preferences.h"
 #include "ui_main/skeeto_ui_main_menu.h"
 #include "ui_main/skeeto_mainui_paint.h"
@@ -41,10 +43,7 @@ bool MainUiSetupMenuKey(int digit) {
 		}
 		break;
 	case MainUiSetupAction::ToggleFixedShortcuts:
-		g_mainUiShortcuts.fixed = !g_mainUiShortcuts.fixed;
-		MainUiInvalidateBindings();
-		g_mainUiHotkeySeed = true;
-		MainUiSettingsChanged();
+		MainUiToggleFixedShortcuts();
 		break;
 	}
 	return true;

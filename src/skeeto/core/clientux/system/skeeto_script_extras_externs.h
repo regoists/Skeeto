@@ -1,5 +1,5 @@
 #pragma once
-// Script-extras options / shared offsets owned by client_runtime.
+// Options owned by the script extras module.
 extern bool g_optParry;
 extern bool g_optParryWhiteFlash;
 extern bool g_optParryHunter;
@@ -14,5 +14,3 @@ extern bool g_optParryMeleeSkeet;
 extern bool g_optLadderStep;
 extern bool g_optJockeyLeap;
 extern int g_parryFlashDurationTenths;
-
-// Loose parry cues are scanned under the game directory (def in client_runtime).

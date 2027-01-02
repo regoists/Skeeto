@@ -1,3 +1,4 @@
+#include "bus/commands/skeeto_skcmd_diag.h"
 #include "clientux/system/skeeto_hold_to_fire.h"
 #include "bus/skeeto_world_state.h"
 #include "clientux/combat/skeeto_hit_feedback.h"

@@ -1,5 +1,6 @@
 #pragma once
 #include "shared/ui_ids/radar.generated.h"
+#include "navigation/skeeto_navigation/supply_radar/classic_hud_artwork.h"
 // SupplyRadar 1.3.6 / Build 132 adaptation (RagDoll, authorized). Skeeto owns the
 // host: this header runs on Skeeto's game/Paint thread only (Pump -> Tick at most
 // every 25 ms, Paint -> Draw once per frame). There is no NAV, Trace or route work:
@@ -30,7 +31,6 @@ static_assert(options::LabelCount==unsigned(skeeto_nav::kRadarLabelCount)&&optio
 #include "navigation/skeeto_navigation/supply_radar/rectangular_hud.h"
 #include "navigation/skeeto_navigation/supply_radar/b4b_hud_layout.h"
 #include "navigation/skeeto_navigation/supply_radar/classic_hud_style.h"
-#include "navigation/skeeto_navigation/supply_radar/classic_hud_artwork.h"
 #include "navigation/skeeto_navigation/supply_radar/scan_artwork.h"
 #include "navigation/skeeto_navigation/supply_radar/special_supply_artwork.h"
 #include "navigation/skeeto_navigation/supply_radar/direction_arrow_artwork.h"

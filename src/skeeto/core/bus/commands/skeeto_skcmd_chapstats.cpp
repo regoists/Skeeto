@@ -1,3 +1,4 @@
+#include "bus/commands/skeeto_skcmd_chapstats.h"
 #include "settings/skeeto_chapstats_settings.h"
 #include "bus/helpers/skeeto_engine_client.h"
 #include "bus/helpers/skeeto_engine_commands.h"

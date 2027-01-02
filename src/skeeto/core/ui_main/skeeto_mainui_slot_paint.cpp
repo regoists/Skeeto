@@ -6,6 +6,7 @@
 #include "ui_main/skeeto_mainui_editor_host.h"
 #include "ui_main/skeeto_mainui_sliders.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "ui_main/skeeto_mainui_hub.h"
 #include "shared/ui_ids/main.generated.h"
 
 #include <cstring>

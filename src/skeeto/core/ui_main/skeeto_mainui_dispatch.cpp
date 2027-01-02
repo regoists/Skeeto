@@ -114,7 +114,6 @@ static bool MainUiFriendHitAllowed(int);
 static void MainUiFriendsNext(int);
 bool g_mainUiMouseMode = true;
 static int g_mainUiMouseX = -1, g_mainUiMouseY = -1;
-bool g_mainUiHotkeySeed = true;
 bool g_mainUiF8 = false;
 bool g_mainUiF9 = false;
 COLORREF MainUiSlotColor(int);
@@ -130,7 +129,7 @@ int g_mainUiSettingsPage=0;
 int g_mainUiCareerPage=0;
 static void MainUiShortcutsPump(){
  if(!g_ready.load(std::memory_order_relaxed))return;
- if(MainUiRefreshBindings()){g_mainUiHotkeySeed=true;g_mainUiInputSeed=true;++g_mainUiTextRevision;}
+ if(MainUiRefreshBindings()){g_mainUiShortcuts.seedHotkeys=true;g_mainUiInputSeed=true;++g_mainUiTextRevision;}
 }
 void MainUiShortcutsPumpBridge() { MainUiShortcutsPump(); }
 void MainUiSound(bool select){static DWORD last=0;DWORD now=GetTickCount();if(!select && last && (DWORD)(now-last)<80u)return;last=now;EngClientCmd(select?"play UI/menu_accept.wav":"play UI/menu_focus.wav");}
@@ -539,7 +538,7 @@ void MainUiDispatch(int action) {
 	case 19: AudioMixerToggleCategories(); MainUiSharedSettingsChanged(); break;
 	case 20: g_mainUiPressed=-1; g_mainUiVolumePage=(g_mainUiVolumePage+2)%3; break;
 	case 21: g_mainUiPressed=-1; g_mainUiVolumePage=(g_mainUiVolumePage+1)%3; break;
-    case 588:g_mainUiShortcuts.fixed=!g_mainUiShortcuts.fixed;MainUiInvalidateBindings();g_mainUiHotkeySeed=true;MainUiSettingsChanged();break;
+    case 588: MainUiToggleFixedShortcuts(); break;
     case 586: MainUiToggleBackdropFollow(); break;
 	case 540:case 541:case 542:g_mainUiSettingsPage=action-540;g_mainUiShortcuts.capture=-1;break;
     case 530:g_mainUiShowHints=!g_mainUiShowHints;MainUiSettingsChanged();break;
@@ -617,7 +616,7 @@ bool MainUiMouse(int* mx, int* my) {
 	return *mx >= 0 && *my >= 0 && *mx < g_mainUiSw && *my < g_mainUiSh;
 }
 void MainUiPollInputBridge() {
-	if(MainUiCaptureInput(g_mainUiInputSeed, g_mainUiHotkeySeed, g_mainUiTextRevision, MainUiSettingsChanged))return;
+	if(MainUiCaptureInput(g_mainUiInputSeed, g_mainUiTextRevision))return;
 	auto keys=g_mainUiKeys;
 	keys.PollAsync(VK_ESCAPE);
 	if (g_mainUiInputSeed) {

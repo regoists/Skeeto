@@ -1,4 +1,4 @@
-#include "bus/commands/skeeto_skcmd_decls.h"
+#include "bus/commands/skeeto_skcmd_cfg.h"
 #include "bus/helpers/skeeto_cvar.h"
 #include "platform/skeeto_game_paths.h"
 #include "bus/helpers/skeeto_engine_commands.h"

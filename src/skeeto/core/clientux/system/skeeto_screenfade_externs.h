@@ -10,5 +10,3 @@ extern bool g_optClientLowAmmoSound;
 extern bool g_optClientClankReload;
 extern bool g_optClientEmptyMagSound;
 extern bool g_optClientShellImpact;
-extern bool g_optParry;
-extern bool g_optParryWhiteFlash;

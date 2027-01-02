@@ -1,4 +1,5 @@
 #include "ui_main/skeeto_mainui_shortcuts.h"
+#include "ui_main/skeeto_mainui_preferences.h"
 #include "bus/helpers/skeeto_engine_commands.h"
 
 #include "platform/skeeto_source_keys.h"
@@ -12,8 +13,11 @@ MainUiShortcutState g_mainUiShortcuts;
 static DWORD g_mainUiBindingsAt = 0;
 static bool g_mainUiCaptureKeys[256]{};
 
-void MainUiInvalidateBindings() {
+void MainUiToggleFixedShortcuts() {
+	g_mainUiShortcuts.fixed = !g_mainUiShortcuts.fixed;
 	g_mainUiBindingsAt = 0;
+	g_mainUiShortcuts.seedHotkeys = true;
+	MainUiSettingsChanged();
 }
 
 static const char* kMainUiShortcutCommands[] = {
@@ -37,7 +41,7 @@ bool MainUiRefreshBindings() {
 	return changed;
 }
 
-static bool MainUiBindShortcut(int which, int vk, void (*settingsChanged)()) {
+static bool MainUiBindShortcut(int which, int vk) {
 	const char* keyName = SourceBindingKeyName(vk);
 	if (vk && !keyName) return false;
 	const char* old = EngLookupBinding(kMainUiShortcutCommands[which]);
@@ -56,7 +60,7 @@ static bool MainUiBindShortcut(int which, int vk, void (*settingsChanged)()) {
 		EngClientCmdUnrestricted(command);
 	}
 	g_mainUiBindingsAt = 0;
-	settingsChanged();
+	MainUiSettingsChanged();
 	return true;
 }
 
@@ -89,7 +93,7 @@ void MainUiStartKeyCapture(int which, bool& inputSeed, int& pressed) {
 	pressed = -1;
 }
 
-bool MainUiCaptureInput(bool& inputSeed, bool& hotkeySeed, unsigned& textRevision, void (*settingsChanged)()) {
+bool MainUiCaptureInput(bool& inputSeed, unsigned& textRevision) {
 	if (g_mainUiShortcuts.capture < 0) return false;
 	if (inputSeed) {
 		MainUiSeedCapturedKeys();
@@ -104,11 +108,11 @@ bool MainUiCaptureInput(bool& inputSeed, bool& hotkeySeed, unsigned& textRevisio
 			continue;
 		if (key != VK_ESCAPE) {
 			const int chosen = key == VK_BACK || key == VK_DELETE ? 0 : key;
-			if (!MainUiBindShortcut(g_mainUiShortcuts.capture, chosen, settingsChanged)) continue;
+			if (!MainUiBindShortcut(g_mainUiShortcuts.capture, chosen)) continue;
 			++textRevision;
 		}
 		g_mainUiShortcuts.capture = -1;
-		inputSeed = hotkeySeed = true;
+		inputSeed = g_mainUiShortcuts.seedHotkeys = true;
 		return true;
 	}
 	return true;

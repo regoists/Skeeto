@@ -25,5 +25,3 @@ void MainUiPaintSlot(const MainUiLayoutSlot& slot, const MainUiSlotPaintState& p
 // Existing Paint-owned sources of slot presentation data.
 int MainUiAddonsRead();
 COLORREF MainUiBackdropColor(COLORREF accent);
-void MainUiServerPresentation(const MainUiLayoutSlot& slot, const wchar_t** name,
-	const wchar_t** details, unsigned* version);

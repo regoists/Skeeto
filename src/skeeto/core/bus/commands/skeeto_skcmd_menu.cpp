@@ -1,3 +1,4 @@
+#include "bus/commands/skeeto_skcmd_menu.h"
 #include "menu/shell/skeeto_menu_input_runtime.h"
 #include "menu/shell/skeeto_menu_page_ids.h"
 

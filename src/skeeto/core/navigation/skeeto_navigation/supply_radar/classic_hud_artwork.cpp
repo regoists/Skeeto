@@ -1,11 +1,6 @@
-// Data TU for classic HUD artwork. Symbols live in supplyradar::classic_hud_artwork
-// because runtime.h includes the header inside namespace supplyradar.
-namespace supplyradar {
-namespace classic_hud_artwork {
-struct Meta { unsigned short sourceWidth, sourceHeight; unsigned char red, green, blue; };
-constexpr unsigned PackedSize = 431436;
-extern const Meta meta[];
-extern const unsigned char packed[];
+#include "navigation/skeeto_navigation/supply_radar/classic_hud_artwork.h"
+
+namespace supplyradar::classic_hud_artwork {
 const Meta meta[] = {
 {256,64,239,241,242},
 {80,64,255,0,0},
@@ -3043,5 +3038,4 @@ const unsigned char packed[] = {
 1,0,22,30,45,67,129,52,0,0,0,0
 };
 static_assert(sizeof(packed) == PackedSize, "classic_hud_artwork packed size");
-}
 }

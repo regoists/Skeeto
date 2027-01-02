@@ -8,6 +8,7 @@
 #include "bus/engine/skeeto_netvars.h"
 #include "clientux/system/skeeto_screenfade_externs.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "clientux/system/skeeto_script_extras_externs.h"
 #include "bus/helpers/skeeto_engine_client.h"
 #include "bus/helpers/skeeto_player_info.h"
 #include "bus/helpers/skeeto_entity.h"

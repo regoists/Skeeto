@@ -1,3 +1,4 @@
+#include "bus/commands/skeeto_skcmd_visual.h"
 #include "bus/commands/skeeto_skcmd_helpers.h"
 #include "bus/helpers/skeeto_engine_commands.h"
 #include "shared/skeeto_runtime.h"

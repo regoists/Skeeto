@@ -1,3 +1,4 @@
+#include "bus/commands/skeeto_skcmd_nav.h"
 #include "bus/commands/skeeto_skcmd_helpers.h"
 #include "bus/skeeto_ui_reload.h"
 #include "bus/helpers/skeeto_engine_commands.h"
