@@ -1,7 +1,6 @@
 #include "clientux/system/skeeto_throw_land.h"
 #include "hud/team/skeeto_idle_swap_hud.h"
 #include "shared/skeeto_animation_clock.h"
-#include "clientux/system/skeeto_throw_land_externs.h"
 #include "clientux/system/skeeto_render_probe.h"
 #include "shared/skeeto_trace_types.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
@@ -21,7 +20,8 @@
 #include "bus/engine/skeeto_netvars.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "shared/skeeto_runtime.h"
-#include "shared/skeeto_ui_text.h"
+#include "menu/shell/skeeto_menu_page.h"
+#include "settings/skeeto_settings_registry.h"
 #include <Windows.h>
 #include <atomic>
 #include <cmath>
@@ -29,15 +29,19 @@
 #include <cstring>
 #include <cstdint>
 
-bool g_optClientThrowLand = false;    // throwable landing marker
-bool g_throwLandOnAttack = true;     // preview only while holding LMB by default
-int g_throwLandStyle = kThrowStyleBeam;
-int g_throwLandHz = 0; // 0 keeps the existing adaptive 20 Hz / 150 ms cadence
+static ThrowLandSettings s_throwLand{};
+const ThrowLandSettings& g_throwLand = s_throwLand;
 static constexpr int kThrowRefreshRates[] = { 0, 10, 20, 30, 60 };
-std::atomic_bool g_throwLandReset{false};
+static std::atomic_bool g_throwLandReset{false};
 // Paint is the only producer. Explicit render diagnostics may read on the game
 // thread; timing is collected only while the existing render probe is enabled.
-ThrowPredictDiag g_throwPredictDiag{};
+static ThrowPredictDiag g_throwPredictDiag{};
+const ThrowPredictDiag& g_throwLandDiagnostics = g_throwPredictDiag;
+
+void ThrowLandBeginProbe() {
+	// Counts span probe sessions. Only the timing peak belongs to this run.
+	g_throwPredictDiag.probeMaxUs.store(0, std::memory_order_relaxed);
+}
 
 // =============================================================================
 // Client UX — throwable landing preview (molotov / pipe / bile).
@@ -104,7 +108,7 @@ int ClientUxLocalThrowableKind(void** localPawn, int* weaponHandle) {
 // guarded float read. Native BeginThrow (client.dll 102313f0) sets this timer;
 // holster (10230fa0) clears it. Mouse release alone does not prove a throw.
 // x86 client.dll SHA256 c0a8e1e88f7312db11bcfd4b0ec574d224a34b2d9a615d6088b28335eeb4af1f.
-bool ClientUxThrowAccepted(int weaponHandle) {
+static bool ClientUxThrowAccepted(int weaponHandle) {
 	if (g_offThrowTime < 0) return false;
 	void* weapon = EntFromHandle(weaponHandle);
 	float throwTime = 0.f;
@@ -112,7 +116,7 @@ bool ClientUxThrowAccepted(int weaponHandle) {
 		&& EntRead(weapon, g_offThrowTime, &throwTime) && throwTime > 0.f;
 }
 
-float ClientUxSvGravity() {
+static float ClientUxSvGravity() {
 	void* cv = CvarFind("sv_gravity");
 	if (!cv) return 800.f;
 	int n = 0; float f = 0.f;
@@ -148,7 +152,7 @@ static constexpr unsigned kThrowCandidateBudget = 4096;
 
 // IHandleEntity::GetRefEHandle is already used by EntIndexOf / handle lookup.
 // No player-slot fallback scan: static props have no matching client-list entry.
-int ClientUxThrowEntityIndex(void* ent) {
+static int ClientUxThrowEntityIndex(void* ent) {
 	if (!ent) return 0;
 	using Fn = const unsigned long*(__thiscall*)(void*);
 	auto fn = (Fn)VGet(ent, 2);
@@ -250,7 +254,7 @@ struct ClientUxThrowTrace {
 	}
 };
 
-void ClientUxThrowClipVelocity(const float* input, const float* normal,
+static void ClientUxThrowClipVelocity(const float* input, const float* normal,
 	float elasticity, float* output) {
 	// CBaseEntity::PhysicsClipVelocity, overbounce=2, STOP_EPSILON=0.1.
 	const float backoff = 2.f * (input[0] * normal[0] + input[1] * normal[1] + input[2] * normal[2]);
@@ -261,7 +265,7 @@ void ClientUxThrowClipVelocity(const float* input, const float* normal,
 	if (output[2] > 150.f) output[2] = 150.f;
 }
 
-bool ClientUxPredictThrowLand(int kind, void* thrower, const float* eye,
+static bool ClientUxPredictThrowLand(int kind, void* thrower, const float* eye,
 	const float* ang, const float* playerVel, float* outLand,
 	float path[][3], int* pathN, float* outFlightSec) {
 	// Input belongs to this Paint snapshot; do not resample view/velocity here.
@@ -448,7 +452,7 @@ bool ClientUxPredictThrowLand(int kind, void* thrower, const float* eye,
 // traces, entity queries, allocations, textures or particles belong to a style.
 // Per frame: <=127 screen segments; beam <=635 lines, helix <=96 samples,
 // tunnel <=16 twelve-edge rings. Temporary screen geometry dies with this call.
-void ClientUxDrawStyledThrowPath(const float path[][3], int pathN,
+static void ClientUxDrawStyledThrowPath(const float path[][3], int pathN,
 	bool locked, int sw, int sh, DWORD now) {
 	struct Segment { float x, y, tx, ty, nx, ny, length, start; bool gap; };
 	Segment segments[kThrowPathMax - 1]{};
@@ -484,7 +488,7 @@ void ClientUxDrawStyledThrowPath(const float path[][3], int pathN,
 			screenLine(s.x, s.y, s.x + s.tx * s.length, s.y + s.ty * s.length);
 		}
 	};
-	if (g_throwLandStyle == kThrowStyleBeam) {
+	if (s_throwLand.style == kThrowStyleBeam) {
 		// Two narrow halo layers and a white core, rather than a flat thick stroke.
 		for (int layer = 2; layer >= 1; --layer) {
 			SurfColor(55, layer == 2 ? 120 : 205, 255, layer == 2 ? 55 : 140);
@@ -501,10 +505,10 @@ void ClientUxDrawStyledThrowPath(const float path[][3], int pathN,
 		centerline();
 		return;
 	}
-	SurfColor(g_throwLandStyle == kThrowStyleTunnel ? 70 : 90,
-		g_throwLandStyle == kThrowStyleTunnel ? 210 : 170, 200, 100);
+	SurfColor(s_throwLand.style == kThrowStyleTunnel ? 70 : 90,
+		s_throwLand.style == kThrowStyleTunnel ? 210 : 170, 200, 100);
 	centerline(); // the exact trajectory remains readable underneath the decoration
-	if (g_throwLandStyle == kThrowStyleHelix) {
+	if (s_throwLand.style == kThrowStyleHelix) {
 		const float spacing = total / 95.f > 8.f * scale ? total / 95.f : 8.f * scale;
 		const float phase = (float)(now % 1800u) * (6.2831853f / 1800.f);
 		float next = 0.f;
@@ -584,9 +588,9 @@ void ClientUxDrawStyledThrowPath(const float path[][3], int pathN,
 	}
 }
 
-void ClientUxDrawThrowOverlay(const float land[3], const float path[][3], int pathN,
+static void ClientUxDrawThrowOverlay(const float land[3], const float path[][3], int pathN,
 	bool locked, int sw, int sh, DWORD now, bool haveLand = true) {
-	if (pathN >= 2 && g_throwLandStyle != kThrowStyleClassic) {
+	if (pathN >= 2 && s_throwLand.style != kThrowStyleClassic) {
 		ClientUxDrawStyledThrowPath(path, pathN, locked, sw, sh, now);
 	} else if (pathN >= 2) {
 		float sx0 = 0.f, sy0 = 0.f;
@@ -623,9 +627,11 @@ void ThrowLandOnWorldEnter(DWORD now) {
 	g_spawnQuietUntil = now + 3000u;
 }
 
-void ClientUxPaintThrowLand() {
+void ClientUxPaintThrowLand(bool worldHudVisible) {
+	// Hidden previews can still feed the ground hazard timer. The host
+	// already checked the feature switch and the global sampling pause.
+	if (!worldHudVisible && !HazHudThrowNotifyWanted()) return;
 	if (IdleSwapHudQuietActive()) return;
-	if (!g_optClientThrowLand) return;
 	if (!g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()) return;
 	if (!g_paintInGame.load(std::memory_order_relaxed)) return;
 	if (g_menuVisible && !g_menuParked) return;
@@ -670,7 +676,7 @@ void ClientUxPaintThrowLand() {
 		s_lockPathN = 0;
 	}
 	auto drawLocked = [&]() {
-		if (g_throwLandOnAttack || g_optHideAllWorldHud || !MenuEnsureSurf()) return;
+		if (s_throwLand.onAttack || g_optHideAllWorldHud || !MenuEnsureSurf()) return;
 		int sw = 0, sh = 0;
 		if (SurfGetScreenSize(&sw, &sh))
 			ClientUxDrawThrowOverlay(s_lockLand, s_lockPath, s_lockPathN, true, sw, sh, SkeetoAnimationMs());
@@ -726,7 +732,7 @@ void ClientUxPaintThrowLand() {
 		return;
 	}
 	if (s_lockHave) { drawLocked(); return; }
-	if (g_throwLandOnAttack && !lmb) {
+	if (s_throwLand.onAttack && !lmb) {
 		s_have = s_haveLand = s_simInputValid = false;
 		s_pathN = 0;
 		return;
@@ -764,7 +770,7 @@ void ClientUxPaintThrowLand() {
 			|| fabsf(ang[0] - s_simAng[0]) >= 0.06f || eyeD2 >= 1.f || velD2 >= 1.f;
 		// Explicit rates refresh even stable aim; only the default retains the
 		// adaptive cadence. Round up so a selected rate is an upper bound.
-		const DWORD gap = g_throwLandHz ? (1000u + g_throwLandHz - 1u) / g_throwLandHz
+		const DWORD gap = s_throwLand.hz ? (1000u + s_throwLand.hz - 1u) / s_throwLand.hz
 			: (inputMoved ? 50u : 150u);
 		if (s_simInputValid && now - s_lastSimAt < gap) return;
 		// Use the owned fixed buffer directly; a failed prediction invalidates
@@ -787,33 +793,46 @@ void ClientUxPaintThrowLand() {
 		ClientUxDrawThrowOverlay(s_land, s_path, s_pathN, false, sw, sh, SkeetoAnimationMs(), s_haveLand);
 }
 
-#include "settings/skeeto_settings_registry.h"
-int ThrowLandCycleRefreshHz(int currentHz, int dir) {
-	int next = dir > 0 ? 0 : kThrowRefreshRates[_countof(kThrowRefreshRates) - 1];
-	for (const int rate : kThrowRefreshRates) {
-		if (dir > 0 && rate > currentHz) return rate;
-		if (dir < 0 && rate < currentHz) next = rate;
-	}
-	return next;
-}
-void ThrowLandSettingsResetDefaults() {
-	g_optClientThrowLand = false;
-	g_throwLandOnAttack = true;
-	g_throwLandStyle = kThrowStyleBeam;
-	g_throwLandHz = 0;
+static void ThrowLandInvalidatePreview() {
 	g_throwLandReset.store(true, std::memory_order_relaxed);
 }
 
+void ThrowLandToggleEnabled() {
+	s_throwLand.enabled = !s_throwLand.enabled;
+	if (!s_throwLand.enabled) ThrowLandInvalidatePreview();
+}
+
+void ThrowLandToggleShowMode() {
+	s_throwLand.onAttack = !s_throwLand.onAttack;
+	ThrowLandInvalidatePreview();
+}
+
+// Style and rate edits do not cancel a throw or release its locked path.
+void ThrowLandCycleStyle(int dir) {
+	s_throwLand.style = MenuCycleWrap(s_throwLand.style, 0, kThrowStyleCount - 1, dir);
+}
+
+void ThrowLandCycleRefreshHz(int dir) {
+	// A saved value can be any integer from 10 to 60, including values
+	// between the menu steps.
+	int next = dir > 0 ? 0 : kThrowRefreshRates[_countof(kThrowRefreshRates) - 1];
+	for (const int rate : kThrowRefreshRates) {
+		if (dir > 0 && rate > s_throwLand.hz) { next = rate; break; }
+		if (dir < 0 && rate < s_throwLand.hz) next = rate;
+	}
+	s_throwLand.hz = next;
+}
+
 static const SkeetoSettingsField kThrowLandFields[] = {
-	SkeetoField("client_throw_land", g_optClientThrowLand),
-	SkeetoField("client_throw_land_style", g_throwLandStyle).Normalize([](int v) -> int { return v >= 0 && v < kThrowStyleCount ? v : kThrowStyleBeam; }),
-	SkeetoField("client_throw_land_hz", g_throwLandHz).Normalize([](int v) -> int { return v >= 10 && v <= 60 ? v : 0; }),
-	SkeetoField("client_throw_land_on_attack", g_throwLandOnAttack),
+	SkeetoField("client_throw_land", s_throwLand.enabled),
+	SkeetoField("client_throw_land_style", s_throwLand.style).Normalize([](int v) -> int { return v >= 0 && v < kThrowStyleCount ? v : kThrowStyleBeam; }),
+	SkeetoField("client_throw_land_hz", s_throwLand.hz).Normalize([](int v) -> int { return v >= 10 && v <= 60 ? v : 0; }),
+	SkeetoField("client_throw_land_on_attack", s_throwLand.onAttack),
 };
 
 struct ThrowLandSettingsReg {
 	ThrowLandSettingsReg() {
-		SkeetoSettingsRegisterFields("throw_land", kThrowLandFields, nullptr, &ThrowLandSettingsResetDefaults);
+		SkeetoSettingsRegisterFields("throw_land", kThrowLandFields, nullptr, &ThrowLandInvalidatePreview);
 	}
 };
 static ThrowLandSettingsReg g_throwLandSettingsReg;

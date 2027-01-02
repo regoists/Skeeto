@@ -152,7 +152,7 @@ bool ClientFeatureHubMenuKey(int digit) {
 
 	if (g_menuPage == kMenuPageThrowLand) {
 		if (digit == 0) {
-			MenuNavigate(kMenuPageWorldHud, ThrowLandParentSubpageForMenu());
+			MenuNavigate(kMenuPageWorldHud, ThrowLandParentSubpage());
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
@@ -160,13 +160,10 @@ bool ClientFeatureHubMenuKey(int digit) {
 		if (!item) return true;
 		switch (item->action) {
 		case ThrowLandMenuAction::ToggleEnabled:
-			g_optClientThrowLand = !g_optClientThrowLand;
-			if (!g_optClientThrowLand) g_throwLandReset.store(true, std::memory_order_relaxed);
+			ThrowLandToggleEnabled();
 			break;
 		case ThrowLandMenuAction::CycleStyle:
-			return MenuSelectChoice(digit);
 		case ThrowLandMenuAction::CycleRefreshRate:
-			return MenuSelectChoice(digit);
 		case ThrowLandMenuAction::CycleShowMode:
 			return MenuSelectChoice(digit);
 		default:
@@ -414,14 +411,13 @@ bool ClientFeatureHubMenuAdjust(int dir) {
 		if (!item) return false;
 		switch (item->action) {
 		case ThrowLandMenuAction::CycleStyle:
-			g_throwLandStyle = MenuCycleWrap(g_throwLandStyle, 0, kThrowStyleCount - 1, dir);
+			ThrowLandCycleStyle(dir);
 			break;
 		case ThrowLandMenuAction::CycleRefreshRate:
-			g_throwLandHz = ThrowLandCycleRefreshHz(g_throwLandHz, dir);
+			ThrowLandCycleRefreshHz(dir);
 			break;
 		case ThrowLandMenuAction::CycleShowMode:
-			g_throwLandOnAttack = !g_throwLandOnAttack;
-			g_throwLandReset.store(true, std::memory_order_relaxed);
+			ThrowLandToggleShowMode();
 			break;
 		default: return false;
 		}

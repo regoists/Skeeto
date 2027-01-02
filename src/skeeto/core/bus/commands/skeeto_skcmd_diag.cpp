@@ -5,7 +5,7 @@
 #include "clientux/system/skeeto_render_probe.h"
 #include "hud/satellite/skeeto_stock_hud.h"
 #include "hud/ammo/skeeto_overlay_ui.h"
-#include "clientux/system/skeeto_throw_land_externs.h"
+#include "clientux/system/skeeto_throw_land.h"
 #include "bus/skeeto_paint_snapshot.h"
 #include "bus/helpers/skeeto_entity_handle.h"
 #include "bus/skeeto_paint_boundary.h"
@@ -32,7 +32,7 @@ void SkCmd_RenderProbe(int* cmd) {
 	}
 	const bool watch = CmdArgC(cmd) >= 2 && !_stricmp(CmdArg(cmd, 1), "watch");
 	render_probe::sample.Start(GetTickCount(),freq.QuadPart,watch);
-	g_throwPredictDiag.probeMaxUs.store(0, std::memory_order_relaxed);
+	ThrowLandBeginProbe();
 	ConEcho(watch ? "[Skeeto] Watching Paint for 30 minutes. Run skeeto_dump_render_state after the slowdown."
 		: "[Skeeto] Render probe: sampling 10 seconds; run skeeto_dump_render_state afterwards");
 }
@@ -90,13 +90,13 @@ void SkCmd_DumpRenderState(int*) {
 	}
 	snprintf(out, sizeof(out),
 		"[Skeeto] throw preview simulations=%u tracesLast=%u tracesMax=%u candidatesLast=%u limited=%u probeMax=%.3fms onAttack=%d throwTimeOffset=%d handleLookup=%d",
-		g_throwPredictDiag.simulations.load(std::memory_order_relaxed),
-		g_throwPredictDiag.lastTraces.load(std::memory_order_relaxed),
-		g_throwPredictDiag.maxTraces.load(std::memory_order_relaxed),
-		g_throwPredictDiag.lastCandidates.load(std::memory_order_relaxed),
-		g_throwPredictDiag.limited.load(std::memory_order_relaxed),
-		(double)g_throwPredictDiag.probeMaxUs.load(std::memory_order_relaxed) / 1000.0,
-		g_throwLandOnAttack ? 1 : 0, g_offThrowTime, g_handleLookupState);
+		g_throwLandDiagnostics.simulations.load(std::memory_order_relaxed),
+		g_throwLandDiagnostics.lastTraces.load(std::memory_order_relaxed),
+		g_throwLandDiagnostics.maxTraces.load(std::memory_order_relaxed),
+		g_throwLandDiagnostics.lastCandidates.load(std::memory_order_relaxed),
+		g_throwLandDiagnostics.limited.load(std::memory_order_relaxed),
+		(double)g_throwLandDiagnostics.probeMaxUs.load(std::memory_order_relaxed) / 1000.0,
+		g_throwLand.onAttack ? 1 : 0, g_offThrowTime, g_handleLookupState);
 	ConEcho(out);
 	snprintf(out, sizeof(out), "[Skeeto] client threads: waitFaults=%u overlayShutdownWait=%lu inputAlive=%d",
 		g_clientUiWaitFaults.load(), OverlayUiLastShutdownWait(), g_holdSemiThreadAlive.load() ? 1 : 0);

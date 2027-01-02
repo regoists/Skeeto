@@ -1,6 +1,6 @@
 #include "menu/pages/skeeto_satellite_menu.h"
 #include "bus/helpers/skeeto_engine_commands.h"
-#include "clientux/system/skeeto_throw_land.h"
+#include "hud/satellite/skeeto_haz_hud.h"
 #include "menu/shell/skeeto_menu_hud_scale.h"
 #include "shared/skeeto_bounded_step.h"
 #include "menu/shell/skeeto_menu_page.h"

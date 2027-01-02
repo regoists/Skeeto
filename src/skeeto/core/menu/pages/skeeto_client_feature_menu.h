@@ -6,11 +6,13 @@
 #include "menu/shell/skeeto_menu_page.h"
 #include "settings/skeeto_hud_visibility.h"
 #include "clientux/system/skeeto_bot_names.h"
+#include "clientux/system/skeeto_throw_land.h"
 #include "hud/world/skeeto_world_notice.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "menu/shell/skeeto_menu_navigate.h"
 #include "menu/shell/skeeto_menu_layout.h"
 #include "shared/ui_ids/client.generated.h"
+#include "shared/ui_ids/menu.generated.h"
 #include "shared/ui_ids/common.generated.h"
 #include "skeeto_version.generated.h"
 #if !defined(SKEETO_CLIENT_RUNTIME_MENU_IDS)
@@ -214,7 +216,6 @@ inline constexpr int ThrowLandParentSubpage() {
 	return -1;
 }
 static_assert(ThrowLandParentSubpage() >= 0, "throw preview needs a world HUD entry");
-inline int ThrowLandParentSubpageForMenu() { return ThrowLandParentSubpage(); }
 
 enum class SiHeadMarkMenuAction : unsigned char {
 	ToggleMaster, ToggleSmoker, ToggleBoomer, ToggleHunter, ToggleSpitter,
@@ -286,6 +287,18 @@ inline constexpr ThrowLandMenuItem kThrowLandMenuItems[] = {
 	{ThrowLandMenuAction::ToggleEnabled}, {ThrowLandMenuAction::CycleStyle},
 	{ThrowLandMenuAction::CycleRefreshRate}, {ThrowLandMenuAction::CycleShowMode},
 };
+struct ThrowLandStyleText { UiTextEntry name, hint; };
+inline constexpr ThrowLandStyleText kThrowLandStyles[] = {
+	{{UiId::ThrowLandStyleClassic, L"原版线条"},
+	 {UiId::ThrowLandClassicHint, L"    保留原来的细线与落点标记，画面最简洁。"}},
+	{{UiId::ThrowLandStyleBeam, L"光束"},
+	 {UiId::ThrowLandBeamHint, L"    冰蓝软边包住白色亮芯，形成连续光束。"}},
+	{{UiId::ThrowLandStyleHelix, L"螺旋轨道"},
+	 {UiId::ThrowLandHelixHint, L"    青紫双色绕预测中心线盘旋，形成动态螺旋轨道。"}},
+	{{UiId::ThrowLandStyleTunnel, L"全息通道"},
+	 {UiId::ThrowLandTunnelHint, L"    绿色截面环与边轨组成全息通道，中心线指示实际弹道。"}},
+};
+static_assert(_countof(kThrowLandStyles) == kThrowStyleCount);
 enum class ParryFlashMenuAction : unsigned char {
 	CycleSound,
 	ToggleMaster,
@@ -514,26 +527,27 @@ line(10, cTitle, buf); rule();
 int y = SurfWrapDesign(48, cHint, UiText(UiId::Text_62a83e9f,
 	L"    预览燃烧瓶/土制炸弹/胆汁的轨迹与落点；默认按住左键时显示"), MenuHintGap());
 y += MenuDesignLineH();
+const auto& style = kThrowLandStyles[g_throwLand.style];
 for (int i = MenuRowBegin(kThrowLandMenuItems, g_menuSub); i < MenuRowEnd(kThrowLandMenuItems, g_menuSub); ++i) {
 	MenuRowStyle rowColor = cText;
 	switch (kThrowLandMenuItems[i].action) {
 	case ThrowLandMenuAction::ToggleEnabled:
-		swprintf_s(buf, 192, UiText(UiId::Text_e1b9d99e, L"[1] 投掷物落点预览 %s"), onoff(g_optClientThrowLand));
-		rowColor = col(g_optClientThrowLand);
+		swprintf_s(buf, 192, UiText(UiId::Text_e1b9d99e, L"[1] 投掷物落点预览 %s"), onoff(g_throwLand.enabled));
+		rowColor = col(g_throwLand.enabled);
 		break;
 	case ThrowLandMenuAction::CycleStyle:
-		swprintf_s(buf, 192, UiText(UiId::ThrowLandStyleRow, L"[2] 轨迹样式 【%s】"), ThrowLandStyleName());
+		swprintf_s(buf, 192, UiText(UiId::ThrowLandStyleRow, L"[2] 轨迹样式 【%s】"), UiText(style.name.id, style.name.chinese));
 		break;
 	case ThrowLandMenuAction::CycleRefreshRate: {
 		wchar_t rate[64]{};
-		if (g_throwLandHz) swprintf_s(rate, _countof(rate), L"%d Hz", g_throwLandHz);
+		if (g_throwLand.hz) swprintf_s(rate, _countof(rate), L"%d Hz", g_throwLand.hz);
 		else wcsncpy_s(rate, _countof(rate), UiText(UiId::ThrowLandRefreshDefault, L"默认"), _TRUNCATE);
 		swprintf_s(buf, _countof(buf), UiText(UiId::ThrowLandRefreshRow, L"[3] 预测刷新频率 【%s】"), rate);
 		break;
 	}
 	case ThrowLandMenuAction::CycleShowMode:
 		swprintf_s(buf, _countof(buf), UiText(UiId::ThrowLandShowModeRow, L"[4] 显示模式 【%s】"),
-			g_throwLandOnAttack ? UiText(UiId::ThrowLandShowOnAttack, L"按住左键时显示")
+			g_throwLand.onAttack ? UiText(UiId::ThrowLandShowOnAttack, L"按住左键时显示")
 			: UiText(UiId::ThrowLandShowWhileHeld, L"手持投掷物时显示"));
 		break;
 	default:
@@ -544,7 +558,7 @@ for (int i = MenuRowBegin(kThrowLandMenuItems, g_menuSub); i < MenuRowEnd(kThrow
 	line(y, kThrowLandMenuItems[i].action == ThrowLandMenuAction::ToggleEnabled ? rowColor
 		: MenuChoiceLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust), buf); y += MenuDesignLineH();
 	if (kThrowLandMenuItems[i].action == ThrowLandMenuAction::CycleStyle)
-		y = SurfWrapDesign(y, cMuted, ThrowLandStyleHint(), MenuHintGap());
+		y = SurfWrapDesign(y, cMuted, UiText(style.hint.id, style.hint.chinese), MenuHintGap());
 	if (kThrowLandMenuItems[i].action == ThrowLandMenuAction::CycleRefreshRate)
 		y = SurfWrapDesign(y, cHint, UiText(UiId::ThrowLandRefreshHint,
 			L"    默认：动态 20 Hz，稳定瞄准约 7 Hz。指定频率对两者均生效，受游戏帧率限制；调高更流畅，也增加碰撞计算开销。"), MenuHintGap());

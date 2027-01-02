@@ -177,8 +177,8 @@ for action in throw_actions:
     assert f"case ThrowLandMenuAction::{action}:" in throw_paint
     assert f"case ThrowLandMenuAction::{action}:" in throw_keys
 assert "MenuRowAt(kThrowLandMenuItems, g_menuSub, digit)" in throw_keys
-assert "MenuNavigate(kMenuPageWorldHud, ThrowLandParentSubpageForMenu());" in throw_keys, "return preserves the world HUD entry page"
-assert "return ThrowLandParentSubpage();" in source("skeeto_client_feature_menu.h")
+assert "MenuNavigate(kMenuPageWorldHud, ThrowLandParentSubpage());" in throw_keys, "return preserves the world HUD entry page"
+assert "static_assert(ThrowLandParentSubpage() >= 0" in source("skeeto_client_feature_menu.h")
 root_targets = re.findall(r"MenuRootAction::\w+,\s*(kMenuPage\w+|-1)", root_items)
 assert root_targets[18:] == [
     "kMenuPageCrashGuard",
