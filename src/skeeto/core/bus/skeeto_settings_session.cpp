@@ -149,17 +149,14 @@ static bool FinishSettingsLoad() {
 	ClampLocalViewRollAngle();
 	ClampLocalViewRollSpeed();
 	g_clockScale = HudClampScale(g_clockScale);
-	g_memoryHudScale = HudClampScale(g_memoryHudScale);
 	g_siPresenceHudScale = HudClampScale(g_siPresenceHudScale);
 	ClampItemHud();
 	g_mapHudScale = HudClampScale(g_mapHudScale);
 	g_dirHudScale = HudClampScale(g_dirHudScale);
 	HudClampFont(&g_dirHudFont);
-	g_memoryHudLayoutFont = g_memoryHudFont;
 	g_siPresenceHudLayoutFont = g_siPresenceHudFont;
 	TankNoticeSettingsLoadEnd();
 	ClockSettingsLoadEnd();
-	HudClampFont(&g_memoryHudLayoutFont);
 	HudClampFont(&g_siPresenceHudLayoutFont);
 	HudClampFont(&g_dirHudLayoutFont);
 	g_killStreakHudScale = HudClampScale(g_killStreakHudScale);

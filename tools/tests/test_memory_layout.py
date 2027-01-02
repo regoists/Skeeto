@@ -5,7 +5,7 @@ from test_support.harness import CPP17, compile_cpp
 import subprocess
 import tempfile
 import unittest
-from test_support.harness import ROOT, block
+from test_support.harness import ROOT, CORE, block
 
 HARNESS = r'''
 #include <windows.h>
@@ -15,7 +15,8 @@ HARNESS = r'''
 #include <cstdio>
 #include <algorithm>
 struct MemoryHudRow { const wchar_t* label; wchar_t value[128]; COLORREF base,color; const wchar_t* secondLabel; wchar_t secondValue[64]; float load=-1.f; };
-static int g_memoryHudScale=100,g_memoryHudLayoutFont=14,g_memoryHudAbs=0,g_memoryHudOffX=0,g_memoryHudOffY=0,g_memoryHudAlign=0;
+#include "hud/satellite/skeeto_memory_hud.h"
+static MemoryHudSettings memoryHud{};
 struct SurfOwnedHudFont { int linePx=14; };
 static SurfOwnedHudFont memoryHudFontSlot,memoryHudDetailFontSlot;
 static int HudSmLayoutBase(int f){return f;}
@@ -30,7 +31,7 @@ static int panelWidth=0,panelHeight=0,plates=0,meters=0;
 static bool available=false;
 struct Draw { int x,y; std::wstring text; }; static std::vector<Draw> draws;
 static void SurfTextAt(unsigned long,int x,int y,COLORREF,const wchar_t* text) { draws.push_back({x,y,text}); }
-static void HudFinalizePos(int*,int*,int*,int,int,int,int w,int h,int* x,int* y) { panelWidth=w;panelHeight=h;*x=*y=0; }
+static void HudFinalizePos(bool*,int*,int*,int,int,int,int w,int h,int* x,int* y) { panelWidth=w;panelHeight=h;*x=*y=0; }
 namespace skfinish {
 static int DigitsWidth(int,const wchar_t* text) {return SurfTextWFont(1,text);}
 static bool Digits(int,int,int,COLORREF,const wchar_t*) {return false;}
@@ -54,6 +55,7 @@ static int MemoryHudBuildRows(MemoryHudRow (&rows)[7],bool) {
 '''
 FIXTURE = r'''
 int main(){
+ memoryHud.font=14;
  for(int info=0;info<2;++info)for(int style=0;style<2;++style)for(int data=0;data<2;++data){
   available=data!=0;detailed=info!=0;draws.clear();plates=meters=0;
   MemoryHudPaintLayout(1920,1080,false,style!=0);
@@ -83,8 +85,8 @@ class MemoryLayout(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='skeeto-layout-') as directory:
             out=Path(directory); cpp=out/'layout.cpp'; exe=out/'layout.exe'
             source = (ROOT / 'src/skeeto/core/hud/satellite/skeeto_memory_hud.cpp').read_text(encoding='utf-8-sig')
-            cpp.write_text(HARNESS+block(source,r'^void MemoryHudPaintLayout\(')+FIXTURE,encoding='utf-8')
-            compile_cpp([cpp], exe, flags=CPP17)
+            cpp.write_text(HARNESS+block(source,r'^static void MemoryHudPaintLayout\(')+FIXTURE,encoding='utf-8')
+            compile_cpp([cpp], exe, flags=CPP17, includes=[CORE])
 
             result=subprocess.run([str(exe)],capture_output=True,text=True)
             self.assertEqual(result.returncode,0,result.stdout+result.stderr)

@@ -6,7 +6,7 @@
 #include "menu/shell/skeeto_menu_hud_preview.h"
 #include "shared/skeeto_bounded_step.h"
 #include "hud/shared/skeeto_hud_layout.h"
-#include "settings/skeeto_memory_si_settings.h"
+#include "settings/skeeto_settings_registry.h"
 #include "settings/skeeto_perf_guard_settings.h"
 #include "hud/satellite/skeeto_instrument_skin.h"
 #include "menu/shell/skeeto_menu_pages.h"
@@ -20,8 +20,6 @@
 #include "bus/skeeto_feature_gate.h"
 #include "shared/ui_ids/system.generated.h"
 
-static SurfOwnedHudFont memoryHudFontSlot, memoryHudDetailFontSlot;
-
 #include <Windows.h>
 #include <Psapi.h>
 #include <atomic>
@@ -29,6 +27,75 @@ static SurfOwnedHudFont memoryHudFontSlot, memoryHudDetailFontSlot;
 #include <cstring>
 #include <cwchar>
 
+static MemoryHudSettings memoryHud{};
+const MemoryHudSettings& g_memoryHud = memoryHud;
+
+void ClampMemoryHud() {
+	memoryHud.align = std::clamp(memoryHud.align, 0, 3);
+	ClampHudAbsCoord(memoryHud.absolute, &memoryHud.x, &memoryHud.y, 0, 600);
+	HudClampFont(&memoryHud.font);
+	memoryHud.scale = HudClampScale(memoryHud.scale);
+	memoryHud.style = memoryHud.style ? 1 : 0;
+}
+
+static unsigned g_memoryHudLoadKeys = 0;
+
+static void MemoryHudSettingsReset() {
+	g_memoryHudLoadKeys = 0;
+}
+
+// One bit per current key, so a retired l4n_usage_hud_* line never overrides it.
+template <unsigned Bit>
+static void MemoryHudNoteCurrent() {
+	g_memoryHudLoadKeys |= 1u << Bit;
+}
+
+static const SkeetoSettingsField kMemoryHudFields[] = {
+	SkeetoField("memory_hud", memoryHud.enabled).OnSet(&MemoryHudNoteCurrent<0>),
+	SkeetoField("memory_hud_abs", memoryHud.absolute).OnSet(&MemoryHudNoteCurrent<1>),
+	SkeetoField("memory_hud_align", memoryHud.align).OnSet(&MemoryHudNoteCurrent<2>),
+	SkeetoField("memory_hud_offset_x", memoryHud.x).OnSet(&MemoryHudNoteCurrent<3>),
+	SkeetoField("memory_hud_offset_y", memoryHud.y).OnSet(&MemoryHudNoteCurrent<4>),
+	SkeetoField("memory_hud_font", memoryHud.font).OnSet(&MemoryHudNoteCurrent<5>),
+	SkeetoField("memory_hud_scale", memoryHud.scale).OnSet(&MemoryHudNoteCurrent<6>),
+	SkeetoField("memory_hud_style", memoryHud.style).Flag().OnSet(&MemoryHudNoteCurrent<7>),
+	SkeetoField("memory_hud_info", memoryHud.info).Flag(),
+	SkeetoField("memory_hud_texture", memoryHud.texture),
+};
+
+// The retired prefix covered every row except info and texture.
+static void MemoryHudLegacyLoad(const char* key, const char* value) {
+	if (strncmp(key, "l4n_usage_hud", 13)) return;
+	char current[64]{};
+	const int n = snprintf(current, sizeof(current), "memory_hud%s", key + 13);
+	if (n <= 0 || n >= (int)sizeof(current)) return;
+	const int count = static_cast<int>(sizeof(kMemoryHudFields) / sizeof(kMemoryHudFields[0])) - 2;
+	for (int i = 0; i < count; ++i) {
+		if (strcmp(current, kMemoryHudFields[i].key) || (g_memoryHudLoadKeys & (1u << i))) continue;
+		const unsigned seen = g_memoryHudLoadKeys;
+		SkeetoSettingsFieldsLoad(&kMemoryHudFields[i], 1, current, value, true);
+		g_memoryHudLoadKeys = seen; // retired lines stay last-wins among themselves
+		return;
+	}
+}
+
+static void MemoryHudClaims(void* ctx, SkeetoSettingsVisitFn visit) {
+	char key[48]{};
+	const int count = static_cast<int>(sizeof(kMemoryHudFields) / sizeof(kMemoryHudFields[0])) - 2;
+	for (int i = 0; i < count; ++i) {
+		snprintf(key, sizeof(key), "l4n_usage_hud%s", kMemoryHudFields[i].key + 10);
+		visit(ctx, key);
+	}
+}
+
+struct MemoryHudSettingsReg {
+	MemoryHudSettingsReg() {
+		SkeetoSettingsRegisterFields("memory_hud", kMemoryHudFields, &MemoryHudLegacyLoad, &MemoryHudSettingsReset, true, &MemoryHudClaims);
+	}
+};
+static MemoryHudSettingsReg g_memoryHudSettingsReg;
+
+static SurfOwnedHudFont memoryHudFontSlot, memoryHudDetailFontSlot;
 static DWORD g_memoryClearDcLastAt = 0;
 static bool g_memoryClearDcHaveLast = false;
 static std::atomic_bool g_memoryClearDcPending{false};
@@ -55,8 +122,8 @@ static void* g_memoryDataCache = nullptr;
 static bool g_memoryDcFaulted = false;
 
 void MemoryHudNudgeScreen(int dx, int dy) {
-	HudNudgeAbs(&g_memoryHudAbs, &g_memoryHudOffX, &g_memoryHudOffY,
-		g_memoryHudAlign, dx, dy);
+	HudNudgeAbs(&memoryHud.absolute, &memoryHud.x, &memoryHud.y,
+		memoryHud.align, dx, dy);
 }
 
 // These are the L4D2 VDataCache003 layouts, not Source SDK 2013 IAppSystem slots.
@@ -255,9 +322,9 @@ static void MemoryHudSample() {
 	mem.dwLength = sizeof(mem);
 	g_memoryHaveAv = GlobalMemoryStatusEx(&mem) != FALSE;
 	if (g_memoryHaveAv) g_memoryAvailBytes = mem.ullAvailVirtual;
-	g_memoryHaveEnts = g_optMemoryHud && MemoryHudReadEnts(&g_memoryEnts);
+	g_memoryHaveEnts = memoryHud.enabled && MemoryHudReadEnts(&g_memoryEnts);
 	g_memoryHaveProcess = false;
-	if (g_optMemoryHud && g_memoryHudInfo) {
+	if (memoryHud.enabled && memoryHud.info) {
 		PROCESS_MEMORY_COUNTERS_EX process{};
 		process.cb = sizeof(process);
 		g_memoryHaveProcess = GetProcessMemoryInfo(GetCurrentProcess(),
@@ -282,16 +349,16 @@ void MemoryHudCompact(wchar_t (&out)[96]) {
 }
 
 void MemoryHudTick() {
-	if (!g_optMemoryHud && !HudSuitePartEnabled(HudPartMemory) && !g_optClientAutoClearDatacache
+	if (!memoryHud.enabled && !HudSuitePartEnabled(HudPartMemory) && !g_optClientAutoClearDatacache
 		&& !g_memoryClearDcManual.load(std::memory_order_acquire)
 		&& !g_memoryHudHaveSample && !g_memoryHudSampleAt) {
 		MemoryHudSetScanWanted(false);
 		return;
 	}
 	const bool valid = SkeetoFeaturesOn() && g_engine && EngInGame() && !EngDrawingLoading();
-	const bool detailed = valid && g_optMemoryHud && g_memoryHudInfo;
+	const bool detailed = valid && memoryHud.enabled && memoryHud.info;
 	MemoryHudSetScanWanted(detailed);
-	if (!valid || (!g_optMemoryHud && !HudSuitePartEnabled(HudPartMemory) && !g_optClientAutoClearDatacache)) {
+	if (!valid || (!memoryHud.enabled && !HudSuitePartEnabled(HudPartMemory) && !g_optClientAutoClearDatacache)) {
 		g_memoryClearDcPending.store(false, std::memory_order_release);
 		if (!valid && g_memoryClearDcManual.exchange(false, std::memory_order_acq_rel))
 			ConEcho("datacache: unavailable while disconnected, loading or Skeeto is disabled");
@@ -388,7 +455,7 @@ struct MemoryHudRow {
 };
 
 static int MemoryHudBuildRows(MemoryHudRow (&rows)[7], bool preview) {
-	const bool fake = preview && !g_optMemoryHud;
+	const bool fake = preview && !memoryHud.enabled;
 	const bool haveDc = g_memoryHaveDc || fake, haveAv = g_memoryHaveAv || fake;
 	const bool haveEnts = g_memoryHaveEnts || fake;
 	const unsigned dc = g_memoryHaveDc ? g_memoryDcBytes : 124u * 1048576u;
@@ -415,7 +482,7 @@ static int MemoryHudBuildRows(MemoryHudRow (&rows)[7], bool preview) {
 		swprintf_s(rows[2].value, L"%d", ents);
 		rows[2].color = MemoryHudRatioColor(float(ents), 1500.f, 1850.f, true, rows[2].base);
 	} else wcscpy_s(rows[2].value, L"--");
-	if (!g_memoryHudInfo) return 3;
+	if (!memoryHud.info) return 3;
 	rows[5] = rows[2];
 	rows[2] = rows[1];
 	rows[1].label = UiText(UiId::MemoryCacheLocked, L"锁定");
@@ -462,9 +529,9 @@ static int MemoryHudBuildRows(MemoryHudRow (&rows)[7], bool preview) {
 }
 
 // Fixed, bounded line mapping; labels stay next to their values in both styles.
-void MemoryHudPaintLayout(int sw, int sh, bool preview, bool compact) {
-	const int sc = HudClampScale(g_memoryHudScale);
-	const int mainPx = HudScalePx(g_memoryHudLayoutFont, sc);
+static void MemoryHudPaintLayout(int sw, int sh, bool preview, bool compact) {
+	const int sc = memoryHud.scale;
+	const int mainPx = HudScalePx(memoryHud.font, sc);
 	const unsigned long font = HudAcquireLayoutFont(mainPx, memoryHudFontSlot, 700);
 	if (!font) return;
 	MemoryHudRow rows[7]{};
@@ -472,7 +539,7 @@ void MemoryHudPaintLayout(int sw, int sh, bool preview, bool compact) {
 	const bool detailed = count == 7;
 	// Keep the address-space and entity readouts together in both modes.
 	// Secondary diagnostics sit below this pair and never displace it.
-	const int detailPx = (std::min)(mainPx, HudScalePx(HudSmLayoutBase(g_memoryHudLayoutFont), sc));
+	const int detailPx = (std::min)(mainPx, HudScalePx(HudSmLayoutBase(memoryHud.font), sc));
 	const auto detail = HudAcquireLayoutFont(detailPx, memoryHudDetailFontSlot, 600);
 	if (!detail) return;
 	const int mainH = memoryHudFontSlot.linePx, smallH = memoryHudDetailFontSlot.linePx;
@@ -515,8 +582,8 @@ void MemoryHudPaintLayout(int sw, int sh, bool preview, bool compact) {
 	const int panelW = pad * 2 + inner;
 	const int panelH = pad * 2 + titleH + rowH + meterGap + readH + (detailed ? 3 * rowH : 0);
 	int x = 0, y = 0;
-	HudFinalizePos(&g_memoryHudAbs, &g_memoryHudOffX, &g_memoryHudOffY,
-		g_memoryHudAlign, sw, sh, panelW, panelH, &x, &y);
+	HudFinalizePos(&memoryHud.absolute, &memoryHud.x, &memoryHud.y,
+		memoryHud.align, sw, sh, panelW, panelH, &x, &y);
 	const COLORREF accent = rows[0].color;
 	const COLORREF labelColor = RGB(201, 217, 228), white = RGB(237, 244, 249);
 	const int tx = x + pad, end = tx + inner;
@@ -585,9 +652,9 @@ void MemoryHudPaintLayout(int sw, int sh, bool preview, bool compact) {
 
 static bool MemoryHudPaintTexture(int sw, int sh, bool preview) {
 	using namespace instrument;
-	const int sc = HudClampScale(g_memoryHudScale);
-	const int fontPx = HudScalePx(g_memoryHudLayoutFont, sc);
-	const int detailPx = HudScalePx(HudSmLayoutBase(g_memoryHudLayoutFont), sc);
+	const int sc = memoryHud.scale;
+	const int fontPx = HudScalePx(memoryHud.font, sc);
+	const int detailPx = HudScalePx(HudSmLayoutBase(memoryHud.font), sc);
 	const auto font = HudAcquireLayoutFont(fontPx, memoryHudFontSlot, 700);
 	const auto detail = HudAcquireLayoutFont(detailPx, memoryHudDetailFontSlot, 600);
 	if (!font || !detail) return false;
@@ -636,8 +703,8 @@ static bool MemoryHudPaintTexture(int sw, int sh, bool preview) {
 	const int material = ResolvePlate(Memory, size, sw, sh);
 	if (material < 0) return false;
 	int x = 0, y = 0;
-	HudFinalizePos(&g_memoryHudAbs, &g_memoryHudOffX, &g_memoryHudOffY,
-		g_memoryHudAlign, sw, sh, size.w, size.h, &x, &y);
+	HudFinalizePos(&memoryHud.absolute, &memoryHud.x, &memoryHud.y,
+		memoryHud.align, sw, sh, size.w, size.h, &x, &y);
 	// Keep only the copper manifold from the art; the diagnostics share one uninterrupted shelf.
 	if (!DrawPlatePart(Memory, material, x, y, size, {0,0,19,100}, {0,0,92,194})) return false;
 	FillPlateArea(x, y, size, {19,4,98,97}, 24, 20, 18, 108);
@@ -657,13 +724,13 @@ static bool MemoryHudPaintTexture(int sw, int sh, bool preview) {
 
 void MemoryHudPaint() {
 	const bool preview = HudMenuPage(kMenuPageMemoryHud);
-	if (!HudWantsDraw(g_optMemoryHud, kMenuPageMemoryHud)) return;
+	if (!HudWantsDraw(memoryHud.enabled, kMenuPageMemoryHud)) return;
 	if (!g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()) return;
 	if (!g_engine || !EngInGame() || !MenuEnsureSurf()) return;
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh)) return;
-	if (g_memoryHudTexture && MemoryHudPaintTexture(sw, sh, preview)) return;
-	MemoryHudPaintLayout(sw, sh, preview, g_memoryHudStyle != 0);
+	if (memoryHud.texture && MemoryHudPaintTexture(sw, sh, preview)) return;
+	MemoryHudPaintLayout(sw, sh, preview, memoryHud.style != 0);
 }
 
 void MemoryHudResetRuntime() {
@@ -689,35 +756,35 @@ void MemoryHudRequestManualClear() {
 void MemoryHudApplyEdit(MemoryHudEdit edit, int direction) {
 	switch (edit) {
 	case MemoryHudEdit::Toggle:
-		g_optMemoryHud = !g_optMemoryHud;
+		memoryHud.enabled = !memoryHud.enabled;
 		g_memoryHudSampleAt = 0;
-		if (!g_optMemoryHud && !HudSuitePartEnabled(HudPartMemory) && !g_optClientAutoClearDatacache) MemoryHudClearSample();
+		if (!memoryHud.enabled && !HudSuitePartEnabled(HudPartMemory) && !g_optClientAutoClearDatacache) MemoryHudClearSample();
 		ClampMemoryHud();
 		break;
-	case MemoryHudEdit::ResetPosition:
-		g_memoryHudAlign = 0;
-		g_memoryHudAbs = false;
-		g_memoryHudOffX = 24;
-		g_memoryHudOffY = 168;
-		ClampMemoryHud();
+	case MemoryHudEdit::ResetPosition: {
+		constexpr MemoryHudSettings defaults;
+		memoryHud.align = defaults.align;
+		memoryHud.absolute = defaults.absolute;
+		memoryHud.x = defaults.x;
+		memoryHud.y = defaults.y;
 		break;
+	}
 	case MemoryHudEdit::CycleInfo:
-		g_memoryHudInfo = g_memoryHudInfo ? 0 : 1;
+		memoryHud.info = memoryHud.info ? 0 : 1;
 		g_memoryHudSampleAt = 0;
-		if (!g_memoryHudInfo) MemoryHudSetScanWanted(false);
+		if (!memoryHud.info) MemoryHudSetScanWanted(false);
 		break;
 	case MemoryHudEdit::CycleStyle:
-		g_memoryHudStyle = g_memoryHudStyle ? 0 : 1;
+		memoryHud.style = memoryHud.style ? 0 : 1;
 		break;
 	case MemoryHudEdit::ToggleTexture:
-		g_memoryHudTexture = !g_memoryHudTexture;
+		memoryHud.texture = !memoryHud.texture;
 		break;
 	case MemoryHudEdit::AdjustFont:
-		g_memoryHudFont = ClampAdd(g_memoryHudFont, direction * kHudFontStep, kHudFontMin, kHudFontMax);
-		g_memoryHudLayoutFont = g_memoryHudFont;
+		memoryHud.font = ClampAdd(memoryHud.font, direction * kHudFontStep, kHudFontMin, kHudFontMax);
 		break;
 	case MemoryHudEdit::AdjustScale:
-		g_memoryHudScale = HudClampScale(ClampAdd(g_memoryHudScale, direction * kHudScaleStep, kHudScaleMin, kHudScaleMax));
+		memoryHud.scale = ClampAdd(memoryHud.scale, direction * kHudScaleStep, kHudScaleMin, kHudScaleMax);
 		break;
 	}
 }

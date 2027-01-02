@@ -128,8 +128,8 @@ static void CheckValues() {
     const auto& stock = HudHideOptions();
     assert(stock.master && !stock.team && stock.weapon && !stock.pickup);
     assert(!stock.progress && !stock.tips && stock.script);
-    assert(!g_optMemoryHud && g_memoryHudOffX == 19 && g_memoryHudFont == 72);
-    assert(g_memoryHudStyle == 1 && g_memoryHudInfo == 1 && g_memoryHudScale == 50);
+    assert(!g_memoryHud.enabled && g_memoryHud.x == 19 && g_memoryHud.font == 72);
+    assert(g_memoryHud.style == 1 && g_memoryHud.info == 1 && g_memoryHud.scale == 50);
     assert(g_hudSuite==HudSuite::Signal && HudSuiteMask(HudSuite::Signal) ==
         (65 | (1 << HudPartAnnouncement) | (1 << HudPartReticle) | (1 << HudPartVoice)
          | (1 << HudPartInteraction) | (1 << HudPartWorldInteraction)));
@@ -227,11 +227,11 @@ int main() {
     assert(HudSuitePartEnabled(HudPartReticle) && HudSuitePartEnabled(HudPartWorldInteraction));
     assert(HudSuiteMask(HudSuite::Bf6)==(kHudSuitePartsDefault & ~((1<<HudPartReticle)|(1<<HudPartWorldInteraction))));
     assert(!HudSuiteSiCountFlag(HudSuite::Bf6) && HudSuiteMissionFlag(HudSuite::Bf6));
-    assert(!g_memoryHudTexture && !g_elimTexture);
+    assert(!g_memoryHud.texture && !g_elimTexture);
     assert(!g_speedTexture && !g_timerTexture);
     Write(path, "memory_hud_texture=1\r\nelim_texture=1\r\nspeed_texture=1\r\ntimer_texture=1\r\n");
     Load(path);
-    assert(g_memoryHudTexture && g_elimTexture);
+    assert(g_memoryHud.texture && g_elimTexture);
     assert(g_speedTexture && g_timerTexture);
     {
         SettingsFileSave writer(path);
@@ -244,7 +244,7 @@ int main() {
     }
     Write(path, "");
     Load(path);
-    assert(!g_memoryHudTexture && !g_elimTexture);
+    assert(!g_memoryHud.texture && !g_elimTexture);
     assert(!g_speedTexture && !g_timerTexture);
     for (bool enabled : {true, false}) {
         const int parts = enabled ? (1 << HudPartAnnouncement) : (1 << HudPartFeed);
@@ -324,8 +324,14 @@ int main() {
     assert(!TankRockPathEnabled());
     assert(HudPositionStep(false) == 1);
     assert(!g_bossPresence.tank && !g_bossPresence.witch && g_bossPresence.y == 182);
-    assert(!g_optMemoryHud && !g_optSiPresenceTotal && !g_optSiPresenceSmoker && !g_optSiPresenceCommon && !g_optVoiceHud);
-    assert(g_memoryHudOffX == 24 && g_siPresenceHudOffY == 86 && g_voiceHudFont == 16);
+    assert(!g_memoryHud.enabled && !g_optSiPresenceTotal && !g_optSiPresenceSmoker && !g_optSiPresenceCommon && !g_optVoiceHud);
+    assert(g_memoryHud.x == 24 && g_siPresenceHudOffY == 86 && g_voiceHudFont == 16);
+    // No-file startup returns after reset without running any load finalizers.
+    SkeetoSettingsLoadLine("memory_hud_font=72");
+    ClampMemoryHud();
+    assert(g_memoryHud.font == 72);
+    SkeetoSettingsResetAll();
+    assert(g_memoryHud.font == 18 && g_memoryHud.scale == 100);
 
     assert(!g_capHudSettings.enabled && g_capHudSettings.offsetY == 72 && g_capHudSettings.layoutFont == 20);
     Write(path, "caphud=0\nCAPHUD=1\ncaphud_font=29\n");
@@ -505,6 +511,8 @@ def main():
     body = HARNESS
     host_loop = block(load, r"^\twhile \(char\* line = settings.Next\(\)\) \{")
     body = body.replace("HOST_DISPATCH_LOOP", host_loop).replace("HUD_DISPATCH", calls)
+    memory = locate("skeeto_memory_hud.cpp").read_text(encoding="utf-8-sig")
+    memory_settings = memory[memory.index("static MemoryHudSettings memoryHud"):memory.index("static SurfOwnedHudFont memoryHudFontSlot")]
     source = "\n".join((
         '#include <cassert>\n#include <cstring>\n#include <string>',
         '#include "hud/shared/skeeto_hud_layout.h"',
@@ -514,6 +522,7 @@ def main():
         '#include "settings/skeeto_settings_file_save.h"\n#include "settings/skeeto_cap_hud_settings.h"\n#include "settings/skeeto_settings_file_read.h"\n#include "settings/skeeto_elim_hud_settings.h"',
         '#include "settings/skeeto_hud_gate_settings.h"',
         '#include "settings/skeeto_hud_visibility.h"',
+        '#include "hud/satellite/skeeto_memory_hud.h"\n#include <algorithm>', memory_settings,
         'bool SurfGetScreenSize(int*, int*) { assert(false); return false; }',
         "static StockHudOptions g_stockHud{};", stock_settings,
         "\n".join(voice_defs), "static void VoiceHudClear() {}",

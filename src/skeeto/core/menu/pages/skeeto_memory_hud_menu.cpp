@@ -1,6 +1,5 @@
 #include "menu/pages/skeeto_memory_hud_menu.h"
 #include "hud/satellite/skeeto_memory_hud.h"
-#include "settings/skeeto_memory_si_settings.h"
 #include "bus/helpers/skeeto_engine_client.h"
 #include "bus/helpers/skeeto_engine_commands.h"
 #include "menu/shell/skeeto_menu_layout.h"
@@ -47,8 +46,8 @@ bool MemoryHudMenuKey(int digit) {
 	MemoryHudApplyEdit(item->action, 0);
 	SaveSettings();
 	Log("menu: memoryHud=%d style=%d ox=%d oy=%d font=%d scale=%d bridge=%d",
-		g_optMemoryHud ? 1 : 0, g_memoryHudStyle, g_memoryHudOffX, g_memoryHudOffY,
-		g_memoryHudFont, g_memoryHudScale, MemoryHudBridgeState());
+		g_memoryHud.enabled ? 1 : 0, g_memoryHud.style, g_memoryHud.x, g_memoryHud.y,
+		g_memoryHud.font, g_memoryHud.scale, MemoryHudBridgeState());
 	EngClientCmd("play buttons/button14");
 	return true;
 }
@@ -78,12 +77,12 @@ void MemoryHudMenuPaint(MenuPagePaint& ui) {
 		MenuRowStyle rowColor = ui.cText;
 		switch (kMemoryHudMenuItems[i].action) {
 		case MemoryHudEdit::Toggle:
-			swprintf_s(buf, 192, UiText(UiId::Text_25df8613, L"[1] 内存显示 HUD %s"), MenuOnOff(g_optMemoryHud));
-			rowColor = MenuToggleStyle(g_optMemoryHud);
+			swprintf_s(buf, 192, UiText(UiId::Text_25df8613, L"[1] 内存显示 HUD %s"), MenuOnOff(g_memoryHud.enabled));
+			rowColor = MenuToggleStyle(g_memoryHud.enabled);
 			break;
 		case MemoryHudEdit::AdjustScale:
 			swprintf_s(buf, 192, UiText(UiId::Text_21a3e2e2, L"[2] 整体 【%d%%】  `-`/`=`  字号 【%d】  Shift+`-`/`=`"),
-				g_memoryHudScale, g_memoryHudFont);
+				g_memoryHud.scale, g_memoryHud.font);
 			rowColor = MenuShortcutLabel(buf, _countof(buf), digit, ui.cAdjust);
 			break;
 		case MemoryHudEdit::ResetPosition:
@@ -91,18 +90,18 @@ void MemoryHudMenuPaint(MenuPagePaint& ui) {
 			break;
 		case MemoryHudEdit::ToggleTexture:
 			swprintf_s(buf, 192, UiText(UiId::MateAlertStyle, L"[2] 显示样式 【%s】"),
-				g_memoryHudTexture ? UiText(UiId::MateAlertStyleTexture, L"贴图")
+				g_memoryHud.texture ? UiText(UiId::MateAlertStyleTexture, L"贴图")
 					: UiText(UiId::MateAlertStyleDraw, L"游戏内绘制"));
 			rowColor = MenuChoiceLabel(buf, _countof(buf), digit, ui.cAdjust);
 			break;
 		case MemoryHudEdit::CycleStyle:
 			swprintf_s(buf, 192, UiText(UiId::Text_9cc21175, L"[4] 样式 【%s】"),
-				g_memoryHudStyle ? UiText(UiId::Text_f7b079c5, L"简洁") : UiText(UiId::Text_3e616b8c, L"完整"));
+				g_memoryHud.style ? UiText(UiId::Text_f7b079c5, L"简洁") : UiText(UiId::Text_3e616b8c, L"完整"));
 			rowColor = MenuChoiceLabel(buf, _countof(buf), digit, ui.cAdjust);
 			break;
 		case MemoryHudEdit::CycleInfo:
 			swprintf_s(buf, 192, UiText(UiId::MemoryInfoMode, L"[5] 信息 【%s】"),
-				g_memoryHudInfo ? UiText(UiId::Text_3e616b8c, L"完整") : UiText(UiId::Text_f7b079c5, L"简洁"));
+				g_memoryHud.info ? UiText(UiId::Text_3e616b8c, L"完整") : UiText(UiId::Text_f7b079c5, L"简洁"));
 			rowColor = MenuChoiceLabel(buf, _countof(buf), digit, ui.cAdjust);
 			break;
 		default:
