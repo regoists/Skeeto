@@ -17,7 +17,7 @@ extern bool g_optWorldTankSlayer;
 extern bool g_optWorldTongueCut;
 extern bool g_optWorldWitchKill;
 extern bool g_optWorldWitchStartle;
-extern bool g_optWorldBlackWhite;
+extern const bool& g_optWorldBlackWhite;
 extern bool g_optWorldRockSkeet;
 extern bool g_optWorldActionProgress;
 
@@ -33,6 +33,7 @@ void WorldNoticeDrawBlackWhite(int cx, int cy, int alpha, int scalePct, WorldNot
 void WorldNoticeInvalidateFont();
 void WorldNoticeSetRockSkeet(const float* world);
 void WorldNoticeClearRockSkeet();
+void WorldNoticeClearBlackWhite();
 bool WorldNoticeWanted(DWORD now);
 void WorldNoticeClear();
 void WorldNoticeSetFriendlyFire(int attackerEnt);
@@ -46,6 +47,7 @@ void WorldNoticeOnTongueCut(int slot, const float* position);
 void WorldNoticeOnCrown(bool melee, bool perfect, float x, float y, float z);
 void WorldNoticeOnWitchStartle(int survivor, DWORD now);
 
+void WorldNoticeToggleBlackWhite();
 void WorldNoticeToggleWitchKill();
 void WorldNoticeToggleTankKill();
 void WorldNoticeToggleMeleeSkeet();

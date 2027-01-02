@@ -70,6 +70,7 @@ Skeeto 公开交流群：1134573906
 - 修复系统或游戏计时器回绕时，连杀计数中断、提示不显示以及提示音漏播或提前播放的问题。 (@regoists)
 - 修复恢复显示 HUD 后补播已过期连杀提示音的问题，连杀计数仍按原时间窗口累计。 (@regoists)
 - 修复计时器回绕时 Tank 举石预警可能立刻消失或顶掉错误目标的问题。 (@regoists)
+- 修复队友更换、切图或重开提示后，上一名队友的黑白图标可能短暂留在健康队友头顶的问题。 (@regoists)
 	Skeeto Core:
 Fixed:
 - Wait for a missing Workshop package to appear instead of repeating update setup every 30 seconds. (@WALZX123)
@@ -120,6 +121,7 @@ Fixed:
 - Fixed kill streak counters, notifications and delayed sounds when the system or animation clock wraps. (@regoists)
 - Expired kill streak sounds no longer play when the HUD becomes visible again. The streak counter keeps its original time window. (@regoists)
 - Fixed Tank rock warnings disappearing immediately or replacing the wrong throw when the timer wrapped. (@regoists)
+- Fixed a fading last-life icon briefly appearing above a healthy teammate after roster changes, map transitions or toggling the indicator. (@regoists)
 
 ## 2.3.8（2027-01-02） ——> 本次更新由 @regoists (regoists)、@NullExir (NullExir)、@西红柿炒蕃茄吖 (whistle003)、@Miku哒呦_ (WALZX123) 和 @Rain_wen (wen285) 共同开发。Developed by @regoists (regoists), @NullExir (NullExir), @西红柿炒蕃茄吖 (whistle003), @Miku哒呦_ (WALZX123) and @Rain_wen (wen285).
 	Skeeto核心：

@@ -36,7 +36,6 @@
 
 // World notices and attack markers.
 bool g_optWorldFriendlyFire = false;
-bool g_optWorldBlackWhite = false;  // teammate black-and-white badge above their world bar
 bool g_optWorldWitchKill = false;
 bool g_optWorldTankKill = false;
 bool g_optWorldMeleeSkeet = false;
@@ -61,6 +60,45 @@ struct WorldBileNoticeState {
 	int ent = 0;
 	DWORD born = 0;
 };
+
+// Gather compacts the roster whenever players leave or change sides. Only the
+// same sampled teammate may inherit the previous frame's black-and-white fade.
+struct WorldBlackWhiteBadge {
+	int ent = 0;
+	int userId = 0;
+	const void* pawn = nullptr;
+	DWORD since = 0;
+	DWORD lastSeen = 0;
+
+	int Alpha(const TeamHudSlot& player, DWORD now) {
+		constexpr DWORD holdMs = 260;
+		const bool teammate = player.present && !player.isLocal;
+		const bool same = teammate && ent && ent == player.ent && userId == player.userid && pawn == player.sampledPawn;
+		if (teammate && !player.dead && !player.incap && player.third) {
+			if (!same) {
+				*this = {player.ent, player.userid, player.sampledPawn, now};
+				static int logs = 0;
+				if (logs < 8) {
+					++logs;
+					Log("world-bw: ent=%d hp=%d temp=%d incap=%d", player.ent, player.hp, player.tempHp, player.incap ? 1 : 0);
+				}
+			}
+			lastSeen = now;
+		} else if (!same || now - lastSeen > holdMs) {
+			if (ent) *this = {};
+			return 0;
+		}
+		const DWORD age = now - since, left = holdMs - (now - lastSeen);
+		if (age < 180u) return 40 + static_cast<int>(200u * age / 180u);
+		if (left < 220u) return 40 + static_cast<int>(200u * left / 220u);
+		return 240;
+	}
+};
+static WorldBlackWhiteBadge g_worldBlackWhiteBadges[kTeamHudMax]{};
+
+void WorldNoticeClearBlackWhite() {
+	for (auto& badge : g_worldBlackWhiteBadges) badge = {};
+}
 
 static WorldInfectedNoticeState g_worldRockSkeet{};
 static bool g_worldRockSkeetAnchored = false;
@@ -162,6 +200,7 @@ void WorldNoticeToggleWitchStartle() {
 }
 
 void WorldNoticeClear() {
+	WorldNoticeClearBlackWhite();
 	WorldNoticeClearRockSkeet();
 	g_worldFfNotice = {};
 	g_worldWitchNotice = {};
@@ -785,6 +824,23 @@ void WorldNoticeDrawBlackWhite(int cx, int cy, int alpha, int scalePct, WorldNot
 	stroke(pulse, 255, 66, 56);
 }
 
+static void WorldNoticePaintBlackWhite(DWORD now, int sw, int sh) {
+	for (int i = 0; i < kTeamHudMax; ++i) {
+		const TeamHudSlot& s = g_teamHudSlots[i];
+		const int alpha = g_worldBlackWhiteBadges[i].Alpha(s, now);
+		if (!alpha) continue;
+		WorldHudScale scale;
+		float sx = 0.f, sy = 0.f;
+		if (!WorldNoticeHeadScreen(s.ent, &sx, &sy, sw, sh, scale, s.sampledPawn)) continue;
+		const int cx = (int)(sx + 0.5f) - scale.Px(7);
+		const int cy = (int)(sy + 0.5f) - scale.Px(53);
+		const int halfW = scale.Badge().Px(WorldNoticeKillPx(10)), halfH = scale.Badge().Px(WorldNoticeKillPx(11));
+		if (cx + halfW + 4 < 0 || cx - halfW - 4 > sw
+			|| cy + halfH + 4 < 0 || cy - halfH - 4 > sh) continue;
+		WorldNoticeDrawBlackWhite(cx, cy, alpha, scale.Badge().Px(140), WorldNoticeBadge::BlackWhite);
+	}
+}
+
 bool WorldNoticeWanted(DWORD now) {
 	return (g_optWorldWitchKill && g_worldWitchNotice.until > now)
 		|| (g_optWorldTankKill && g_worldTankNotice.until > now)
@@ -963,48 +1019,7 @@ void WorldNoticePaint(bool suiteProgress) {
 			WorldNoticeDrawActionProgress(cx, cy, s.actionProgress, s.actionRemain, scale);
 		}
 	}
-	if (g_optWorldBlackWhite) {
-		// State-driven, so the badge lives as long as the state does. Black and white is the
-		// second-revive state, i.e. exactly m_bIsOnThirdStrike — the same netprop the team
-		// card already renders as its 「危」 label. It sits directly above the teammate's
-		// Keep the badge above the HP text and centred on the scaled bar.
-		static DWORD s_bwSince[kTeamHudMax]{};
-		static DWORD s_bwUntil[kTeamHudMax]{};
-		static int s_bwLogs = 0;
-		const DWORD holdMs = 260;
-		for (int i = 0; i < kTeamHudMax; ++i) {
-			const TeamHudSlot& s = g_teamHudSlots[i];
-			if (s.present && !s.dead && !s.incap && s.third) {
-				if (!s_bwSince[i]) {
-					s_bwSince[i] = now;
-					if (s_bwLogs < 8) {
-						++s_bwLogs;
-						Log("world-bw: ent=%d hp=%d temp=%d incap=%d", s.ent, s.hp, s.tempHp, s.incap ? 1 : 0);
-					}
-				}
-				s_bwUntil[i] = now + holdMs;
-			} else if (!s_bwUntil[i] || now > s_bwUntil[i]) {
-				s_bwSince[i] = 0;
-				s_bwUntil[i] = 0;
-				continue;
-			}
-			if (s.isLocal) continue;
-			WorldHudScale scale;
-			float sx = 0.f, sy = 0.f;
-			if (!WorldNoticeHeadScreen(s.ent, &sx, &sy, sw, sh, scale)) continue;
-			const DWORD age = now - s_bwSince[i];
-			const DWORD left = (s_bwUntil[i] > now) ? (s_bwUntil[i] - now) : 0u;
-			int alpha = 240;
-			if (age < 180u) alpha = 40 + (int)(200u * age / 180u);
-			else if (left < 220u) alpha = 40 + (int)(200u * left / 220u);
-			const int cx = (int)(sx + 0.5f) - scale.Px(7);
-			const int cy = (int)(sy + 0.5f) - scale.Px(53);
-			const int halfW = scale.Badge().Px(WorldNoticeKillPx(10)), halfH = scale.Badge().Px(WorldNoticeKillPx(11));
-			if (cx + halfW + 4 < 0 || cx - halfW - 4 > sw
-				|| cy + halfH + 4 < 0 || cy - halfH - 4 > sh) continue;
-			WorldNoticeDrawBlackWhite(cx, cy, alpha, scale.Badge().Px(140), WorldNoticeBadge::BlackWhite);
-		}
-	}
+	if (g_optWorldBlackWhite) WorldNoticePaintBlackWhite(now, sw, sh);
 	if (g_optWorldBileMark) {
 		bool anyBile = false;
 		for (int i = 0; i < kTeamHudMax; ++i) {
