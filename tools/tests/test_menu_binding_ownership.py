@@ -21,7 +21,6 @@ static std::atomic<DWORD> g_menuBracketPendingAt{0};
 static constexpr int kMenuPageRoot=0,kMenuPageCfFeedback=137,kMenuPageCfCrosshair=138;
 static DWORD g_menuIgnoreOpenUntil=0,g_menuCmdStamp=0;
 static int toggles=0, lastTarget=-1;
-std::atomic_bool g_cfBoostArmed{false},g_cfBoostRequest{false};
 namespace skmacro {
     static int capture=-1, calls=0;
     bool KeyEvent(int key,int){++calls;return capture>=0 && key==capture;}
@@ -112,9 +111,9 @@ static void CheckInstall(const char* mode) {
  if (!strcmp(mode,"invalid")) slots[19]=&logs;
  InstallClientKeyEventOnce();
  assert(!lookups && writes==!already && slots[19]==(void*)Hooked_InKeyEvent);
- g_cfBoostArmed=true;
+ g_cfBoost=CfBoostState::Armed;
  auto hook=(InKeyEventFn)slots[19];
- assert(hook(&client,&slots,1,16,nullptr)==1 && !forwarded && !g_cfBoostRequest);
+ assert(hook(&client,&slots,1,16,nullptr)==1 && !forwarded && g_cfBoost!=CfBoostState::Pending);
  g_menuVisible=true;
  assert(hook(&client,&slots,1,1,nullptr)==0);
  g_menuVisible=false;
@@ -231,15 +230,20 @@ int main(int argc,char** argv){
 
  // Challenge mode runs after the predecessor, preserving its exact result.
  Expect(16,1,false);
- assert(!g_cfBoostRequest);
- g_cfBoostArmed=true;
+ assert(g_cfBoost!=CfBoostState::Pending);
+ g_cfBoost=CfBoostState::Armed;
  skmacro::capture=16; Expect(16,1,true);
  skmacro::capture=-1; result=0; Expect(16,1,false);
  result=7; Expect(16,0,false);
  g_menuVisible=true; Expect(16,1,false);
- assert(!g_cfBoostRequest);
+ assert(g_cfBoost!=CfBoostState::Pending);
  Expect(16,1,false,"close");
- assert(g_cfBoostRequest);
+ assert(g_cfBoost==CfBoostState::Pending);
+ Expect(16,1,false); Expect(16,0,false); // Repeats coalesce, release still reaches the predecessor.
+ assert(g_cfBoost==CfBoostState::Pending);
+ g_cfBoost=CfBoostState::Armed;
+ Expect(16,0,false);
+ assert(g_cfBoost==CfBoostState::Armed);
 
  // Another hook may now own the slot. Paint must leave that chain alone.
  slots[19]=(void*)Original;
@@ -260,6 +264,8 @@ def main():
                  block(menu, r"^bool MenuOwnsKeyEvent\(", label=path)]
     functions.extend(block(menu, rf"^void {name}\(", label=path) for name in (
         "MenuNoteBoundBracket", "MenuToggle", "MenuToggleFromCommand", "MenuOpenPage"))
+    cf = locate("skeeto_cf_feedback_runtime.cpp").read_text(encoding="utf-8-sig")
+    functions.append(cf[cf.index("enum class CfBoostState"):cf.index("// --- 事件队列 ---")])
     commands = locate("skeeto_skcmd_menu.cpp").read_text(encoding="utf-8-sig")
     functions.extend(block(commands, rf"^void SkCmd_{name}\(") for name in (
         "SkeetoMenu", "FeedbackPicker", "CfHudPage", "CfXhairPage"))

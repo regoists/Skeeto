@@ -1,6 +1,9 @@
 // CF 生化/挑战击杀反馈 · 运行时实现（移植自旧 2.2.23-1 skeeto_cf_feedback_hud.h）。
 // 状态与绘制都在 Paint 线程；伤害事件生产者只追加一个有界小任务。
 #include "clientux/combat/skeeto_cf_feedback_runtime.h"
+#include "clientux/combat/skeeto_cf_feedback.h"
+#include <Windows.h>
+#include <atomic>
 #include "shared/skeeto_animation_clock.h"
 #include "settings/skeeto_settings_save_schedule.h"
 
@@ -46,8 +49,19 @@ int g_cfBadgeSize = 100, g_cfBadgeX = 50, g_cfBadgeY = 80;
 bool g_cfDefense = false;
 
 // 需求/状态信号（Paint 写、事件组件与命令读）。
-std::atomic_int g_cfFeedbackDemand{0}, g_cfFeedbackTargetDemand{0};
-std::atomic_bool g_cfBoostRequest{false}, g_cfBoostArmed{false}, g_cfHudReset{false};
+static std::atomic_int g_cfFeedbackDemand{0}, g_cfFeedbackTargetDemand{0};
+static std::atomic_bool g_cfHudReset{false};
+
+// Paint owns availability. A press can claim one armed interval without
+// carrying a second request across cancellation. No payload is published.
+enum class CfBoostState : unsigned char { Idle, Armed, Pending };
+static std::atomic<CfBoostState> g_cfBoost{CfBoostState::Idle};
+static_assert(std::atomic<CfBoostState>::is_always_lock_free);
+
+void CfFeedbackRequestBoost() {
+	auto armed = CfBoostState::Armed;
+	g_cfBoost.compare_exchange_strong(armed, CfBoostState::Pending, std::memory_order_relaxed);
+}
 
 // --- 事件队列 ---
 struct CfHudEvent { int kind, target, damage, special, burn, cat; unsigned epoch, generation; };
@@ -90,8 +104,7 @@ int CfFeedbackSiTarget(int ent) {
 }
 
 void SkCmd_CfBoost(int*) {
-	if (g_cfBoostArmed.load(std::memory_order_acquire))
-		g_cfBoostRequest.store(true, std::memory_order_release);
+	CfFeedbackRequestBoost();
 }
 
 // --- 素材表（25 个，全部保留 cf_skeeto 命名与 UV 裁剪）---
@@ -287,8 +300,7 @@ void CfFeedbackPaint() {
 		g_cfHud.reset(g_cfFeedbackMode, g_cfFeedbackScope);
 		g_cfHudGameEpoch = epoch;
 		g_cfHudSawExactHit = false;
-		g_cfBoostRequest.store(false, std::memory_order_relaxed);
-		g_cfBoostArmed.store(false, std::memory_order_release);
+		g_cfBoost.store(CfBoostState::Idle, std::memory_order_relaxed);
 	}
 	wasActive = active;
 	g_cfFeedbackTargetDemand.store(g_cfFeedbackScope, std::memory_order_relaxed);
@@ -304,8 +316,6 @@ void CfFeedbackPaint() {
 		ReleaseSRWLockExclusive(&g_cfHudLock);
 	}
 	if (!active && !demo) {
-		g_cfBoostArmed.store(false, std::memory_order_release);
-		g_cfBoostRequest.store(false, std::memory_order_relaxed);
 		g_cfHudChargeStatus.store(0, std::memory_order_relaxed);
 		return;
 	}
@@ -373,13 +383,21 @@ void CfFeedbackPaint() {
 			}
 		}
 	}
-	const bool request = g_cfBoostRequest.exchange(false, std::memory_order_acq_rel);
 	const bool ready = enabled && g_cfHud.mode == 2 && g_cfHud.charge >= 40
 		&& g_cfHud.shown >= 39.875f && !g_cfHud.boosting && !g_menuVisible
 		&& !g_paintGameUiVisible.load() && g_paintPawn.lifeState.load() == 0
 		&& g_paintPawn.team.load() == 2;
-	if (request && ready) g_cfHud.boost(now);
-	g_cfBoostArmed.store(ready && !g_cfHud.boosting, std::memory_order_release);
+	if (!ready) {
+		g_cfBoost.store(CfBoostState::Idle, std::memory_order_relaxed);
+	} else {
+		const auto boost = g_cfBoost.load(std::memory_order_relaxed);
+		if (boost == CfBoostState::Pending) {
+			g_cfBoost.store(CfBoostState::Idle, std::memory_order_relaxed);
+			g_cfHud.boost(now);
+		} else if (boost == CfBoostState::Idle) {
+			g_cfBoost.store(CfBoostState::Armed, std::memory_order_relaxed);
+		}
+	}
 
 	if (demo) {
 		g_cfHudDemo.advance(now);

@@ -24,7 +24,6 @@ void SaveSettings(){}
 void EngClientCmd(const char*){}
 bool MenuSelectChoice(int){return true;}
 void CfFeedbackPreview(){}
-void CfFeedbackResetLayout(){}
 #include "shared/ui_ids/feedback.generated.h"
 constexpr int kMenuItemsPerPage=9;
 template <typename Item, size_t N>
@@ -53,9 +52,9 @@ with TemporaryDirectory(prefix="skeeto-cf-switch-") as tmp:
     root = Path(tmp)
     parts = [stubs, '#include "settings/skeeto_settings_fields.cpp"',
              require_block(settings, r"^static void CfFeedbackLayoutSave\("),
-             require_block(settings, r"^static void CfFeedbackSettingsReset\("),
+             require_block(runtime, r"^void CfFeedbackResetLayout\("),
              require_block(settings, r"^static const SkeetoSettingsField kCfFeedbackFields\[\]") + ";",
-             "static void CfFeedbackSettingsResetDefaults() { SkeetoSettingsFieldsReset(kCfFeedbackFields, (int)_countof(kCfFeedbackFields)); CfFeedbackSettingsReset(); }"]
+             "static void CfFeedbackSettingsResetDefaults() { SkeetoSettingsFieldsReset(kCfFeedbackFields, (int)_countof(kCfFeedbackFields)); CfFeedbackResetLayout(); }"]
     for pattern in (r"^enum class CfFeedbackMenuAction", r"^struct CfFeedbackMenuItem",
                     r"^static constexpr CfFeedbackMenuItem kCfFeedbackMenuItems", r"^static constexpr bool CfFeedbackImmediateAction",
                     r"^static const CfFeedbackMenuItem\* CfFeedbackMenuItemAt"):

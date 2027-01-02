@@ -71,15 +71,6 @@ static void CfFeedbackLayoutLoad(const char* key, const char* value) {
 	CfFeedbackLoadSetting(line);
 }
 
-static void CfFeedbackSettingsReset() {
-	g_cfBioStarSize = 100; g_cfBioFlightSpeed = 100;
-	g_cfChallengeStarSize = 100; g_cfChallengeFlightSpeed = 100;
-	g_cfSideSize = 100; g_cfSideX = 97; g_cfSideY = 38;
-	g_cfEnergySize = 180; g_cfEnergyX = 29; g_cfEnergyY = 100;
-	g_cfBadgeSize = 100; g_cfBadgeX = 50; g_cfBadgeY = 80;
-	g_cfHudReset = true;
-}
-
 static const SkeetoSettingsField kCfFeedbackFields[] = {
 	SkeetoField("cf_feedback_mode", g_cfFeedbackMode).Clamp(0, 2),
 	SkeetoField("cf_feedback_scope", g_cfFeedbackScope).Clamp(0, 2),
@@ -91,7 +82,7 @@ static void CfFeedbackClaims(void* ctx, SkeetoSettingsVisitFn visit) { visit(ctx
 
 struct CfFeedbackSettingsReg {
 	CfFeedbackSettingsReg() {
-		SkeetoSettingsRegisterFields("cf_feedback", kCfFeedbackFields, &CfFeedbackLayoutLoad, &CfFeedbackSettingsReset, true, &CfFeedbackClaims);
+		SkeetoSettingsRegisterFields("cf_feedback", kCfFeedbackFields, &CfFeedbackLayoutLoad, &CfFeedbackResetLayout, true, &CfFeedbackClaims);
 	}
 };
 static CfFeedbackSettingsReg g_cfFeedbackSettingsReg;

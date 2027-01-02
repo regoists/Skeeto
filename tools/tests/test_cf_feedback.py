@@ -12,30 +12,20 @@ PRE = r'''
 #include <cassert>
 #include <cstring>
 #include "clientux/combat/skeeto_cf_feedback.h"
-static DWORD fixtureNow=1000, g_cfHudDemoUntil=0, g_overlayClearAt=0;
+static DWORD fixtureNow=1000, g_overlayClearAt=0;
 #define GetTickCount() fixtureNow
 #define SkeetoAnimationMs() fixtureNow
-static bool g_cfDefense=false,g_optIcon=true,g_optSound=true,g_hudPostMissionQuiet=false,
+static bool g_optIcon=true,g_optSound=true,g_hudPostMissionQuiet=false,
             g_optPauseSampling=false,g_menuVisible=false,g_features=true,haveCheckpoint=false;
 static int g_offCkptZombieKills=8, zombieKills=23;
-static int g_optSfxVol=100,g_menuPage=0,g_cfFeedbackMode=0,g_cfFeedbackScope=0,
-           g_cfBioFlightSpeed=100,g_cfChallengeFlightSpeed=100;
+static int g_optSfxVol=100,g_menuPage=0;
 static constexpr int kMenuPageCfFeedback=160;
-static std::atomic_bool g_run{true},g_paintInGame{true},g_paintLoading{false},g_paintGameUiVisible{false},
-    g_cfHudReset{false},g_cfBoostRequest{false},g_cfBoostArmed{false};
+static std::atomic_bool g_run{true},g_paintInGame{true},g_paintLoading{false},g_paintGameUiVisible{false};
 #include "bus/skeeto_paint_pawn.h"
 static PaintLocalPawn testPawn{{1}, {0}, {2}, {-1}};
 const PaintLocalPawn& g_paintPawn = testPawn;
-static std::atomic_int g_cfFeedbackDemand{0},g_cfFeedbackTargetDemand{0},
-    g_cfHudDropped{0},g_cfHudHostEvents{0},g_cfHudClientEvents{0},g_cfHudChargeStatus{0};
-static std::atomic_uint g_feedbackQueueEpoch{1},g_cfHudGeneration{0};
-static unsigned g_cfHudGameEpoch=~0u;
-static bool g_cfHudSawExactHit=false;
-static skcfhud::State g_cfHud{},g_cfHudDemo{};
-static int g_cfHudJobCount=0, gameFileChecks=0, playedSounds=0;
-static SRWLOCK g_cfHudLock=SRWLOCK_INIT;
-struct CfHudEvent { int kind,target,damage,special,burn,cat; unsigned epoch,generation; };
-static CfHudEvent g_cfHudJobs[64]{};
+static std::atomic_uint g_feedbackQueueEpoch{1};
+static int gameFileChecks=0, playedSounds=0;
 static bool SkeetoFeaturesOn(){return g_features;}
 static bool CkptZombieKillsReady(){return haveCheckpoint;}
 static void* EntGet(int ent){return ent > 0 ? &zombieKills : nullptr;}
@@ -105,19 +95,52 @@ int main() {
     g_paintLoading=true; CfFeedbackPaint(); assert(!CfFeedbackWanted());
     g_paintLoading=false; g_cfFeedbackMode=2; CfFeedbackPaint();
     g_cfHud.charge=40; g_cfHud.shown=40;
-    g_cfBoostRequest=true; g_menuVisible=true; CfFeedbackPaint();
-    assert(!g_cfHud.boosting && !g_cfBoostArmed);
-    g_menuVisible=false; g_cfBoostRequest=true; CfFeedbackPaint();
-    assert(g_cfHud.boosting && !g_cfBoostArmed);
+    SkCmd_CfBoost(nullptr); CfFeedbackPaint(); // Cannot queue before Paint arms the action.
+    assert(!g_cfHud.boosting && g_cfBoost==CfBoostState::Armed);
+
+    for (int gate=0;gate<4;++gate) {
+        CfFeedbackRequestBoost();
+        assert(g_cfBoost==CfBoostState::Pending);
+        g_menuVisible=gate==0; g_paintGameUiVisible=gate==1;
+        testPawn.team=gate==2?3:2; testPawn.lifeState=gate==3;
+        CfFeedbackPaint();
+        assert(!g_cfHud.boosting && g_cfBoost==CfBoostState::Idle);
+        g_menuVisible=false; g_paintGameUiVisible=false; testPawn.team=2; testPawn.lifeState=0;
+        CfFeedbackPaint();
+        assert(!g_cfHud.boosting && g_cfBoost==CfBoostState::Armed);
+    }
+    CfFeedbackRequestBoost(); SkCmd_CfBoost(nullptr); CfFeedbackPaint();
+    assert(g_cfHud.boosting && g_cfBoost==CfBoostState::Idle);
+    const auto start=g_cfHud.boostAt;
+    fixtureNow+=100; SkCmd_CfBoost(nullptr); CfFeedbackPaint();
+    assert(g_cfHud.boosting && g_cfHud.boostAt==start);
     g_optPauseSampling=true; CfFeedbackPaint();
-    assert(!CfFeedbackWanted() && !g_cfHud.boosting && !g_cfBoostArmed);
+    assert(!CfFeedbackWanted() && !g_cfHud.boosting && g_cfBoost==CfBoostState::Idle);
+
+    g_optPauseSampling=false; CfFeedbackPaint();
+    for (int gate=0;gate<5;++gate) {
+        g_cfHud.charge=40; g_cfHud.shown=40; CfFeedbackPaint();
+        SkCmd_CfBoost(nullptr); CfFeedbackEnqueue(3,9,600,1,0,3);
+        if (gate==0) ++g_feedbackQueueEpoch;
+        if (gate==1) CfFeedbackResetLayout();
+        if (gate==2) g_paintInGame=false;
+        if (gate==3) g_features=false;
+        if (gate==4) g_run=false;
+        CfFeedbackPaint();
+        assert(!Score(9) && !g_cfHud.boosting && !g_cfHud.charge && g_cfBoost==CfBoostState::Idle);
+        g_paintInGame=true; g_features=true; g_run=true;
+        CfFeedbackPaint();
+        CfFeedbackEnqueue(3,9,500,1,0,3); CfFeedbackPaint();
+        assert(Score(9)==500 && !g_cfHud.boosting);
+    }
 }
 '''
 
 def main():
     runtime = (CORE / "clientux/combat/skeeto_cf_feedback_runtime.cpp").read_text(encoding="utf-8-sig")
-    production = "\n".join(block(runtime, rf"^(?:static int|bool|void) {name}\(") for name in (
-        "CfFeedbackWanted", "CfFeedbackAccepts", "CfFeedbackEnqueue", "CfCommonKillDelta", "CfFeedbackPaint"))
+    production = runtime[runtime.index("int g_cfFeedbackMode ="):runtime.index("int CfFeedbackSiTarget(")]
+    production += "\n".join(block(runtime, rf"^(?:static int|void) {name}\(") for name in (
+        "SkCmd_CfBoost", "CfCommonKillDelta", "CfFeedbackPaint", "CfFeedbackResetLayout"))
     assert "CfFeedbackRegisterModeVar" not in runtime and "skeeto_cf_host_hit" not in runtime
     listen = (CORE / "clientux/combat/skeeto_damage_events_queue.cpp").read_text(encoding="utf-8-sig")
     assert "|| CfFeedbackWanted()" in listen and "CfFeedbackEnqueue(3," in listen
