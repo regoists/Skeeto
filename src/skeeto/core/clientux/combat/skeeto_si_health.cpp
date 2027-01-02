@@ -571,7 +571,7 @@ static void OnSiHealthDecreased(void* ent, int objectId, int oldHp, int newHp, b
 		&& g_hpLocalSiGeneration == g_hpEntityGeneration[objectId].load(std::memory_order_relaxed)
 		&& g_hpLocalSiUntil && (LONG)(g_hpLocalSiUntil - now) >= 0;
 	if (!locked) {
-		if (now - g_lastHitFeedbackAt < 70 && !(g_optClientDmgNum || DamageKillHudNeedsSpecialDamage() || CfFeedbackWanted())) return;
+		if (HitFeedbackThrottled(now) && !(g_optClientDmgNum || DamageKillHudNeedsSpecialDamage() || CfFeedbackWanted())) return;
 		if (!gun && !HpAimHitConfirm(ent, 110.f, 0.90f, aim)) return;
 		if (g_optClientInfectedHp)
 			LocalPlayMarkLocalSi(objectId, ent, g_hpEntityGeneration[objectId].load(std::memory_order_relaxed));

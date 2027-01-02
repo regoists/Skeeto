@@ -12,7 +12,7 @@ FIXTURE = r'''
 #include <atomic>
 #include <cassert>
 #include <cstdio>
-#include <memory>
+#include <optional>
 
 static DWORD now = 1000;
 static DWORD FakeTick() { return now; }
@@ -34,8 +34,8 @@ static void DiscardHpDropsLocked() {}
 static void DiscardDamageEventsLocked() {}
 static void HitFeedbackRequestOverlayClear() { assert(false); }
 static std::atomic<unsigned> g_feedbackQueueEpoch;
-static DWORD g_lastLocalGunImpactAt, g_pendingCommonHitAt, g_overlayClearAt;
-static bool g_pendingCommonHit;
+static DWORD g_lastLocalGunImpactAt, g_overlayClearAt;
+static std::optional<DWORD> g_pendingCommonHitAt;
 static CRITICAL_SECTION g_fxHpCs;
 static void HitFeedbackClearOverlay() {}
 static void ClearCiImpactsLocked() {} static void SiHealthResetLives() {} static void ResetHeadHitRuntime() {}

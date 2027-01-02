@@ -18,6 +18,7 @@ PRELUDE = r'''
 #include <windows.h>
 #include <atomic>
 #include <thread>
+#include <optional>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -47,6 +48,7 @@ static std::atomic<DWORD> g_meleeAttackUntil{0}, g_lastLocalGunImpactAt{0};
 static bool g_optFf = true, g_optClientInfectedHp = true, g_optClientDmgNum = true;
 static bool hitAllowed = true, airWanted = false;
 static bool HitModeSiAllowed() { return hitAllowed; }
+static bool HitModeCiAllowed() { return hitAllowed; }
 static bool NeedHealthProxyWork() { return hitAllowed || airWanted; }
 static bool NeedHealthProxyWorkLocal() { return NeedHealthProxyWork(); }
 static bool DamageKillHudNeedsSpecialDamage() { return false; }
@@ -65,7 +67,7 @@ static unsigned ListenDamageSourceBit(ListenDamageSource) { return 0; }
 static bool AttackAirborneTrackingWanted() { return airWanted; }
 static bool g_optSound = true, g_optIcon = true;
 static bool g_menuVisible = false, g_menuParked = false;
-static DWORD g_paintTid = 0, g_lastHitFeedbackAt = 0;
+static DWORD g_paintTid = 0;
 static void* g_engine = (void*)1;
 static bool EngInGame() { return true; }
 static bool EngDrawingLoading() { return false; }
@@ -207,7 +209,6 @@ static void ApplyDlcFx(const DlcFx*,bool,float,float,float,DWORD=kOverlayClearMs
 static void DrainHpDropQueue();
 static void DrainDamageEventQueue(bool allowChapterSettle=false);
 static void RunDeferredCiTrace() {}
-static void FlushPendingCommonHit() {}
 static DlcFx siStyle{}, ciStyle{};
 static unsigned ciResolves = 0;
 static bool resolvedMelee = false;
@@ -650,11 +651,11 @@ static bool ExtraCase(int test) {
         recv.join();
         ok &= Check(g_hpDropN==1 && g_hpDropsPending && DamageEventQueuePending() && g_fxJobsPending,
                     "recv, event and FX producers publish independently");
-        g_pendingCommonHit=true; g_pendingCommonHitAt=tickNow+45; g_suppressCommonHitUntil=tickNow+400;
+        g_pendingCommonHitAt=tickNow; g_hitSuppressionStartedAt=tickNow;
         g_optPauseSampling=true; HitFeedbackPauseSamplingEdgePump();
         ok &= Check(!g_hpDropN && !g_hpDropsPending && !g_damageEventCount && !DamageEventQueuePending()
-            && !g_fxJobsPending && !g_pendingCommonHit && !g_pendingCommonHitAt && g_feedbackQueueEpoch==1
-            && g_lastLocalGunImpactAt==tickNow && g_suppressCommonHitUntil==tickNow+400,
+            && !g_fxJobsPending && !g_pendingCommonHitAt && g_feedbackQueueEpoch==1
+            && g_lastLocalGunImpactAt==tickNow && g_hitSuppressionStartedAt==tickNow,
             "pause retires all work while preserving the shot and kill windows");
         g_optPauseSampling=false; HitFeedbackPauseSamplingEdgePump();
         ok &= Check(g_feedbackQueueEpoch==2 && !particles && !sounds && !bars,"resume cannot replay work");
@@ -679,15 +680,45 @@ static bool ExtraCase(int test) {
         EnterCriticalSection(&g_fxHpCs);
         QueueCiImpactLocked(point,tickNow,true);
         LeaveCriticalSection(&g_fxHpCs);
-        g_pendingCommonHit=true; g_pendingCommonHitAt=tickNow+45; g_suppressCommonHitUntil=tickNow+400;
+        g_pendingCommonHitAt=tickNow; g_hitSuppressionStartedAt=tickNow;
         SiHealthResetCombatCache();
-        ok &= Check(!g_pendingCiImpactScan && !g_ciImpactCount && !g_pendingCommonHit && !g_pendingCommonHitAt
-                    && !g_suppressCommonHitUntil && !g_hitDetectArmed && g_feedbackQueueEpoch==1,
+        ok &= Check(!g_pendingCiImpactScan && !g_ciImpactCount && !g_pendingCommonHitAt
+                    && !g_hitSuppressionStartedAt && !g_hitDetectArmed && g_feedbackQueueEpoch==1,
                     "re-arm drops late common impacts and suppression without retiring the new generation");
         tickNow+=3999; SiHealthHitArmTick(true);
         ok &= Check(!g_hitDetectArmed,"recv stays disarmed for four seconds");
         ++tickNow; SiHealthHitArmTick(true);
         ok &= Check(g_hitDetectArmed,"recv resumes on the first eligible Paint");
+    } else if(test==63) {
+        ciStyle.used=true; strcpy(ciStyle.overlay,"common_hit");
+        for(DWORD start:{0u-45u,0u-16u,0u}) {
+            tickNow=start; g_lastHitFeedbackAt.reset();
+            const unsigned before=overlays;
+            QueueHitFeedback(false,nullptr); PumpGameThreadFeedback();
+            tickNow+=44; PumpGameThreadFeedback();
+            ok &= Check(overlays==before && g_pendingCommonHitAt==start,"ordinary feedback waits the full 45 ms across rollover");
+            ++tickNow; PumpGameThreadFeedback();
+            ok &= Check(overlays==before+1 && !g_pendingCommonHitAt && g_lastHitFeedbackAt==tickNow,
+                        "first hit plays on time even when its timestamp is zero");
+            tickNow+=69; HitFeedbackCi("hit",true,false); PumpGameThreadFeedback();
+            ok &= Check(overlays==before+1,"actual playback at zero still throttles the next hit");
+            ++tickNow; HitFeedbackCi("hit",true,false); PumpGameThreadFeedback();
+            ok &= Check(overlays==before+2,"the next hit is eligible at 70 ms");
+        }
+    } else if(test==64) {
+        for(DWORD start:{0u-400u,0u-16u,0u}) {
+            tickNow=start; FeedbackSiKill((void*)1);
+            ++tickNow; QueueHitFeedback(false,nullptr);
+            ok &= Check(!g_pendingCommonHitAt,"a kill close to rollover still suppresses new hits");
+            tickNow+=398; QueueHitFeedback(false,nullptr);
+            ok &= Check(!g_pendingCommonHitAt,"the kill window stays active for 399 ms");
+            ++tickNow; QueueHitFeedback(false,nullptr);
+            ok &= Check(g_pendingCommonHitAt==tickNow,"the hit window reopens at 400 ms");
+            HitFeedbackResetCommonHits();
+        }
+        tickNow=0xfffff000u; FeedbackSiKill((void*)1);
+        tickNow=42; QueueHitFeedback(false,nullptr);
+        ok &= Check(g_pendingCommonHitAt==tickNow,"a pre-rollover kill cannot suppress later hits indefinitely");
     } else return false;
     return ok;
 }
@@ -754,12 +785,16 @@ class FeedbackDispatch(unittest.TestCase):
         style = locate('skeeto_style.cpp').read_text(encoding='utf-8-sig')
         extracted += block(style, r'^const char\* DlcPickSound\(') + '\n'
         extracted += source[source.index('CRITICAL_SECTION g_fxHpCs;'):source.index('DWORD g_overlayClearAt = 0;')]
-        extracted += source[source.index('static DWORD g_suppressCommonHitUntil'):source.index('void HitFeedbackSetHeadHitEnabled(')]
+        timing = locate('skeeto_hit_feedback_runtime_externs.h').read_text(encoding='utf-8-sig')
+        extracted += source[source.index('std::optional<DWORD> g_lastHitFeedbackAt;'):source.index('void HitFeedbackSetHeadHitEnabled(')]
+        extracted += block(timing, r'^__forceinline bool HitFeedbackThrottled\(') + '\n'
+        extracted += block(source, r'^static void QueueHitFeedback\(') + '\n'
+        extracted += block(source, r'^static void FlushPendingCommonHit\(') + '\n'
         extracted += block(attribution, r'^bool FeedbackLocalSurvivorActive\(\)') + '\n'
         extracted += si_health[si_health.index('struct HpAimCache {'):si_health.index('std::atomic_bool g_hitDetectArmed')]
         extracted += si_health[si_health.index('enum { kHpDropMax'):si_health.index('bool SiHealthHookRecvTable(')]
         extracted += damage_queue[damage_queue.index('struct DamageEventRecord {'):damage_queue.index('static void PushDamageEvent(')]
-        overlay_state = source[source.index('DWORD g_overlayClearAt = 0;'):source.index('DWORD g_lastHitFeedbackAt = 0;')]
+        overlay_state = source[source.index('DWORD g_overlayClearAt = 0;'):source.index('std::optional<DWORD> g_lastHitFeedbackAt;')]
         for pattern in [r'^static void HitFeedbackClearOverlay\(\) \{',
                         r'^void HitFeedbackRequestOverlayClear\(',
                         r'^void HitFeedbackPumpBoundaryOverlayClear\(',
@@ -800,6 +835,7 @@ class FeedbackDispatch(unittest.TestCase):
                         r'^static void FeedbackAdvanceMeleeStreak\([^;]+?\) \{',
                         r'^static bool FeedbackResolveKill\([^;]+?\) \{',
                         r'^static void FeedbackSiKill\([^;]+?\) \{',
+                        r'^void HitFeedbackCi\(',
                         r'^void HitFeedbackSiHit\(']:
             extracted += block(source, pattern) + '\n'
         extracted = extracted.replace(
@@ -838,7 +874,7 @@ class FeedbackDispatch(unittest.TestCase):
         self.assertEqual(order, sorted(order))
         branches = re.findall(r'^    (?:} else )?if\(([^)]*)\)', QUEUE_CASES, re.M)
         ids = sorted(map(int, re.findall(r'\btest\s*==\s*(\d+)', ' '.join(branches))))
-        self.assertEqual(ids, list(range(4, 63)), 'attribution fixture coverage changed')
+        self.assertEqual(ids, list(range(4, 65)), 'attribution fixture coverage changed')
         for n in ids:
             with self.subTest(case=n):
                 self.case(n)

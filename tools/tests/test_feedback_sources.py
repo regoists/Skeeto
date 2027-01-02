@@ -9,6 +9,7 @@ PREFIX = r'''
 #include <Windows.h>
 #include <cstdio>
 #include <atomic>
+#include <optional>
 #include <algorithm>
 #include <cstdlib>
 #include <cstring>
@@ -33,7 +34,7 @@ static std::vector<std::string> warmed;
 static bool IsExec(void* fn){return fn != nullptr;}
 static int FakePrecache(const char* name){warmed.emplace_back(name);return int(warmed.size());}
 static int (*g_precache)(const char*)=FakePrecache;
-static DWORD fixtureNow=1000,g_lastHitFeedbackAt=0,g_siStreakLastKillAt=0,g_ciStreakLastKillAt=0,g_suppressCommonHitUntil=0;
+static DWORD fixtureNow=1000,g_siStreakLastKillAt=0,g_ciStreakLastKillAt=0;
 #define GetTickCount() fixtureNow
 static int g_siStreak=0,g_ciStreak=0,g_feedbackStreakWindowSec=3,g_feedbackLogLeft=0;
 static int g_ciMeleeStreak=0,g_siMeleeStreak=0;static DWORD g_ciMeleeLastKillAt=0,g_siMeleeLastKillAt=0;
@@ -47,8 +48,7 @@ static bool HitModeCiAllowed(){return hitEnabled;}
 static void Log(const char*,...){}
 static int eventDamageType=0;
 static bool eventBlast=false,eventHeadshot=false,localAttacker=true;
-static bool g_pendingCommonHit=false,g_pendingCiImpactScan=false;
-static DWORD g_pendingCommonHitAt=0;
+static bool g_pendingCiImpactScan=false;
 static bool IsLocalAttacker(void*){return localAttacker;}
 static bool DamageKillHudNeedsCommonImpact(){return false;}
 static constexpr DWORD kHeadImpactMatchMs=80,kCiTraceMinIntervalMs=40;
@@ -624,7 +624,10 @@ def main(source_path=None):
         r'^void DlcSetSelected\(', r'^const char\* DlcGetSelected\(', r'^static void Consider\(', r'^static bool FxMediaPresent\(',
         r'^void DlcSetSoundSelected\(', r'^const char\* DlcGetSoundSelected\(', r'^bool DlcResolveForStyle\(', r'^bool DlcResolve\(', r'^const DlcFx\* DlcFindNamedFx\(', r'^bool DlcResolveNamed\(', r'^bool DlcResolveKillVoiceNamed\(', r'^const char\* DlcPickSound\(',
     ])
-    runtime = '\n'.join(block(proxy, r'^(?:static )?(?:void|bool|int) '+name+r'\([^;]*?\) \{') for name in [
+    timing = locate('skeeto_hit_feedback_runtime_externs.h').read_text(encoding='utf-8-sig')
+    runtime = proxy[proxy.index('std::optional<DWORD> g_lastHitFeedbackAt;'):proxy.index('// Stamp impact events')]
+    runtime += block(timing, r'^__forceinline bool HitFeedbackThrottled\(') + '\n'
+    runtime += '\n'.join(block(proxy, r'^(?:static )?(?:void|bool|int) '+name+r'\([^;]*?\) \{') for name in [
         'StartFeedbackOverlay', 'PumpFeedbackOverlaySequence', 'CiChannelOn', 'SiChannelOn', 'AssembleSiFx', 'HitFeedbackCi', 'HitFeedbackFf',
         'FeedbackStreakMax', 'FeedbackAdvanceStreak', 'FeedbackMeleeStreakMax', 'FeedbackAdvanceMeleeStreak', 'FeedbackResolveKill', 'PickFeedbackPreviewMedia', 'HitFeedbackPreviewFx', 'HeadHitMediaEnabled', 'MatchSiHeadImpact', 'HitFeedbackSiHit', 'FeedbackSiKill', 'HitFeedbackOnKill',
     ])

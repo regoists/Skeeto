@@ -37,7 +37,6 @@ void HitFeedbackSiHit(float wx, float wy, float wz, int gunVictim = 0, int serve
 void HitFeedbackCi(const char* kind, bool throttle, bool meleeKill, bool ignoreHitModeGate = false,
 	float wx = 0.f, float wy = 0.f, float wz = 0.f);
 void HitFeedbackFf(int dmg, float wx, float wy, float wz);
-extern DWORD g_lastHitFeedbackAt;
 
 // Only hit feedback updates the deadline. CF playback and diagnostics sample it.
 extern DWORD g_overlayClearAt;
