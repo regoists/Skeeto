@@ -71,11 +71,6 @@ void MenuNudgePanel(int dx, int dy, bool fast) {
 		RequestDeferredSettingsSave(GetTickCount() + 400u);
 }
 
-void MenuNudgeAmmoSeg(int dx, int dy) {
-	AmmoSegHudNudgeScreen(dx, dy);
-	ClampAmmoSegHud();
-}
-
 void MenuNudgeOverlayHud(int dx, int dy) {
 	const auto* page = OverlayHudRootMenuItemForPage(g_menuPage);
 	if (!page) return;

@@ -1,43 +1,55 @@
 #pragma once
 
+struct AmmoHudSettings {
+	bool enabled = false;
+	bool clipOnly = false;
+	bool secondary = false;
+	bool absolute = false;
+	int x = 0, y = 0;
+	int font = 36, layoutFont = 36, scale = 100;
+
+	bool Wanted() const { return enabled || secondary; }
+};
+
 struct UpgradeAmmoHudSettings {
 	bool enabled = false;
 	bool explosive = true;
 	bool incendiary = true;
 	bool laser = true;
+	bool absolute = false;
+	int align = 4, x = 0, y = 0, scale = 100;
 
 	bool Any() const { return explosive || incendiary || laser; }
 	bool Wanted() const { return enabled && Any(); }
 };
-extern UpgradeAmmoHudSettings g_upgradeAmmoHud;
 
 struct AmmoGaugeSettings {
 	int style = 0;    // 0 off, 1 segments, 3 bar. 2 was retired.
 	int position = 3; // Bar above, below, left or right of the crosshair.
 	int scale = 100;
+	// Segment positions survive switching to a crosshair bar and back.
+	bool absolute = false;
+	int x = 0, y = 0;
 };
-extern AmmoGaugeSettings g_ammoGauge;
 
-extern bool g_optAmmoHud;
-extern bool g_optAmmoHudClipOnly;
-extern bool g_optAmmoHudSecClip;
-extern bool g_ammoHudAbs;
-extern int g_ammoHudOffX, g_ammoHudOffY, g_ammoHudFont, g_ammoHudScale;
-extern bool g_ammoSegAbs;    // segment free XY (kept when style==1)
-extern int g_ammoSegOffX;    // screen-pixel top-left via HudPlaceAbs
-extern int g_ammoSegOffY;
-extern bool g_upgradeAmmoHudAbs;
-extern int g_upgradeAmmoHudAlign, g_upgradeAmmoHudOffX, g_upgradeAmmoHudOffY, g_upgradeAmmoHudScale;
-extern int g_ammoHudLayoutFont;
+extern const AmmoHudSettings& g_ammoHud;
+extern const UpgradeAmmoHudSettings& g_upgradeAmmoHud;
+extern const AmmoGaugeSettings& g_ammoGauge;
 
-void ClampAmmoHud();
-void ClampAmmoSegHud();
+enum class AmmoHudEdit : unsigned char {
+	Toggle, ToggleClipOnly, ToggleSecClip, AdjustScale, AdjustFont, ResetPosition,
+};
+void AmmoHudApplyEdit(AmmoHudEdit edit, int direction);
 void ApplyAmmoGauge(AmmoGaugeSettings gauge);
-void AmmoHudFinishLoad(AmmoGaugeSettings gauge, bool hasLayoutFont);
-void AmmoHudAdjustFont(int dir);
-void ClampUpgradeAmmoHud();
-void AmmoHudResetPos();
+void UpgradeAmmoHudToggle(bool UpgradeAmmoHudSettings::*option);
+void UpgradeAmmoHudAdjustScale(int direction);
 void UpgradeAmmoHudResetPos();
+
+void AmmoHudMeasureFonts(int& mainPx, int& smallPx);
+void AmmoHudPlace(int sw, int sh, int width, int height, int& x, int& y);
+void AmmoSegHudPlace(int sw, int sh, int width, int height, int& x, int& y);
+void UpgradeAmmoHudPlace(int sw, int sh, int width, int height, int& x, int& y);
+void AmmoSegHudNudgeScreen(int dx, int dy);
 void AmmoHudNudgeScreen(int dx, int dy);
 void UpgradeAmmoHudNudgeScreen(int dx, int dy);
 void AmmoHudPaintHud();
@@ -45,5 +57,3 @@ void UpgradeAmmoHudPaint();
 void AmmoGfxHudPaint(); // paints active style (Wanted/paint entry)
 void HudOverlayAmmoArcPaint();
 void HudOverlayReloadRingPaint();
-void AmmoSegHudResetPos();
-void AmmoSegHudNudgeScreen(int dx, int dy);

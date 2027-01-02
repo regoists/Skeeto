@@ -1,13 +1,20 @@
 #include "settings/skeeto_ammo_map_hud_settings.h"
-#include "hud/satellite/skeeto_hud.h"
 #include "hud/ammo/skeeto_ammo_hud.h"
 #include "hud/shared/skeeto_hud_layout.h"
 #include "hud/world/skeeto_map_hud.h"
 #include "settings/skeeto_settings_registry.h"
 #include "shared/skeeto_bounded_step.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
+
+static AmmoHudSettings ammoHud{};
+static AmmoGaugeSettings ammoGauge{};
+static UpgradeAmmoHudSettings upgradeAmmoHud{};
+const AmmoHudSettings& g_ammoHud = ammoHud;
+const AmmoGaugeSettings& g_ammoGauge = ammoGauge;
+const UpgradeAmmoHudSettings& g_upgradeAmmoHud = upgradeAmmoHud;
 
 // Map fields stay interleaved with ammo in the existing file order.
 static MapHudSettings mapHud{};
@@ -48,6 +55,112 @@ static bool ApplyAmmoGfxMigration(AmmoGaugeSettings& gauge, const AmmoGfxLoadSta
 	return migrated;
 }
 
+static void ClampAmmoHud() {
+	ClampHudAbsCoord(ammoHud.absolute, &ammoHud.x, &ammoHud.y, 0, 7680);
+}
+
+static void ClampUpgradeAmmoHud() {
+	upgradeAmmoHud.align = std::clamp(upgradeAmmoHud.align, 0, 5);
+	ClampHudAbsCoord(upgradeAmmoHud.absolute, &upgradeAmmoHud.x, &upgradeAmmoHud.y, -400, 600);
+	upgradeAmmoHud.scale = HudClampScale(upgradeAmmoHud.scale);
+}
+
+static int AdjustHudScale(int scale, int direction) {
+	return HudClampScale(ClampAdd(scale, direction * kHudScaleStep, kHudScaleMin, kHudScaleMax));
+}
+
+void AmmoHudApplyEdit(AmmoHudEdit edit, int direction) {
+	switch (edit) {
+	case AmmoHudEdit::Toggle: ammoHud.enabled = !ammoHud.enabled; break;
+	case AmmoHudEdit::ToggleClipOnly: ammoHud.clipOnly = !ammoHud.clipOnly; break;
+	case AmmoHudEdit::ToggleSecClip: ammoHud.secondary = !ammoHud.secondary; break;
+	case AmmoHudEdit::AdjustScale:
+		ammoHud.scale = AdjustHudScale(ammoHud.scale, direction);
+		return;
+	case AmmoHudEdit::AdjustFont:
+		ammoHud.font = ClampAdd(ammoHud.font, direction * kHudFontStep, kHudFontMin, kHudFontMax);
+		ammoHud.layoutFont = ammoHud.font;
+		break;
+	case AmmoHudEdit::ResetPosition:
+		ammoHud.absolute = false;
+		ammoHud.x = ammoHud.y = 0;
+		break;
+	}
+	ClampAmmoHud();
+}
+
+void UpgradeAmmoHudToggle(bool UpgradeAmmoHudSettings::*option) {
+	upgradeAmmoHud.*option = !(upgradeAmmoHud.*option);
+	ClampUpgradeAmmoHud();
+}
+
+void UpgradeAmmoHudAdjustScale(int direction) {
+	upgradeAmmoHud.scale = AdjustHudScale(upgradeAmmoHud.scale, direction);
+}
+
+void UpgradeAmmoHudResetPos() {
+	upgradeAmmoHud.absolute = false;
+	upgradeAmmoHud.align = 4;
+	upgradeAmmoHud.x = upgradeAmmoHud.y = 0;
+}
+
+void ApplyAmmoGauge(AmmoGaugeSettings gauge) {
+	if (gauge.style != 1 && gauge.style != 3) gauge.style = 0;
+	gauge.position = std::clamp(gauge.position, 0, 3);
+	gauge.scale = std::clamp(gauge.scale, 50, 200);
+	ClampHudAbsCoord(gauge.absolute, &gauge.x, &gauge.y, 0, 7680);
+	ammoGauge = gauge;
+}
+
+void AmmoHudNudgeScreen(int dx, int dy) {
+	HudNudgeAbs(&ammoHud.absolute, &ammoHud.x, &ammoHud.y, 0, dx, dy);
+}
+
+void UpgradeAmmoHudNudgeScreen(int dx, int dy) {
+	HudNudgeAbs(&upgradeAmmoHud.absolute, &upgradeAmmoHud.x, &upgradeAmmoHud.y, upgradeAmmoHud.align, dx, dy);
+}
+
+void AmmoSegHudNudgeScreen(int dx, int dy) {
+	HudNudgeAbs(&ammoGauge.absolute, &ammoGauge.x, &ammoGauge.y, 0, dx, dy);
+	ClampHudAbsCoord(ammoGauge.absolute, &ammoGauge.x, &ammoGauge.y, 0, 7680);
+}
+
+void AmmoHudMeasureFonts(int& mainPx, int& smallPx) {
+	// Keep the explicit INI value until Surface has a usable screen size.
+	if (ammoHud.layoutFont != ammoHud.font) ammoHud.layoutFont = ammoHud.font;
+	mainPx = HudScalePx(ammoHud.font, ammoHud.scale);
+	smallPx = HudScalePx(HudSmLayoutBase(ammoHud.font), ammoHud.scale);
+}
+
+// Resolve each default only once, when the widget can actually draw. A smaller
+// viewport clips the result without changing the stored anchor or scheduling I/O.
+void AmmoHudPlace(int sw, int sh, int width, int height, int& x, int& y) {
+	if (!ammoHud.absolute) {
+		ammoHud.x = sw / 2 + 48;
+		ammoHud.y = sh / 2 + 36;
+		ammoHud.absolute = true;
+	}
+	HudPlaceAbs(sw, sh, width, height, ammoHud.x, ammoHud.y, &x, &y);
+}
+
+void AmmoSegHudPlace(int sw, int sh, int width, int height, int& x, int& y) {
+	if (!ammoGauge.absolute) {
+		ammoGauge.x = sw / 2 + HudScalePx(34, ammoGauge.scale);
+		ammoGauge.y = (std::max)(0, sh / 2 - height / 2);
+		ammoGauge.absolute = true;
+	}
+	HudPlaceAbs(sw, sh, width, height, ammoGauge.x, ammoGauge.y, &x, &y);
+}
+
+void UpgradeAmmoHudPlace(int sw, int sh, int width, int height, int& x, int& y) {
+	if (!upgradeAmmoHud.absolute) {
+		upgradeAmmoHud.x = (std::max)(0, sw / 2 - width - HudScalePx(56, upgradeAmmoHud.scale));
+		upgradeAmmoHud.y = sh / 2 + HudScalePx(36, upgradeAmmoHud.scale);
+		upgradeAmmoHud.absolute = true;
+	}
+	HudPlaceAbs(sw, sh, width, height, upgradeAmmoHud.x, upgradeAmmoHud.y, &x, &y);
+}
+
 void ClampMapHud() {
 	ClampHud6(&mapHud.align, &mapHud.x, &mapHud.y, &mapHud.font, mapHud.absolute);
 }
@@ -66,7 +179,7 @@ void MapHudApplyEdit(MapHudEdit edit, int direction) {
 		mapHud.enabled = !mapHud.enabled;
 		break;
 	case MapHudEdit::AdjustScale:
-		mapHud.scale = HudClampScale(ClampAdd(mapHud.scale, direction * kHudScaleStep, kHudScaleMin, kHudScaleMax));
+		mapHud.scale = AdjustHudScale(mapHud.scale, direction);
 		return;
 	case MapHudEdit::AdjustFont:
 		mapHud.font = ClampAdd(mapHud.font, direction * kHudFontStep, kHudFontMin, kHudFontMax);
@@ -95,48 +208,53 @@ bool AmmoMapHudSettingsLoadEnd() {
 	mapHud.scale = HudClampScale(mapHud.scale);
 	if (!g_ammoMapHadMapLayoutFont) mapHud.layoutFont = mapHud.font;
 	HudClampFont(&mapHud.layoutFont);
-	auto gauge = g_ammoGauge;
-	const bool migrated = ApplyAmmoGfxMigration(gauge, g_ammoGfxLoad);
-	AmmoHudFinishLoad(gauge, g_ammoMapHadAmmoLayoutFont);
+	ClampAmmoHud();
+	HudClampFont(&ammoHud.font);
+	ammoHud.scale = HudClampScale(ammoHud.scale);
+	if (g_ammoMapHadAmmoLayoutFont) HudClampFont(&ammoHud.layoutFont);
+	else ammoHud.layoutFont = ammoHud.font;
+	const bool migrated = ApplyAmmoGfxMigration(ammoGauge, g_ammoGfxLoad);
+	ApplyAmmoGauge(ammoGauge);
+	ClampUpgradeAmmoHud();
 	return migrated;
 }
 
 static int NormalizeAmmoGfxStyle(int v) { return v == 2 ? 0 : v; }
 
 static const SkeetoSettingsField kAmmoMapHudFields[] = {
-	SkeetoField("ammohud", g_optAmmoHud),
-	SkeetoField("ammohud_clip_only", g_optAmmoHudClipOnly),
-	SkeetoField("ammohud_sec_clip", g_optAmmoHudSecClip),
-	SkeetoField("ammohud_abs", g_ammoHudAbs),
-	SkeetoField("ammo_gfx_style", g_ammoGauge.style).Normalize(&NormalizeAmmoGfxStyle)
+	SkeetoField("ammohud", ammoHud.enabled),
+	SkeetoField("ammohud_clip_only", ammoHud.clipOnly),
+	SkeetoField("ammohud_sec_clip", ammoHud.secondary),
+	SkeetoField("ammohud_abs", ammoHud.absolute),
+	SkeetoField("ammo_gfx_style", ammoGauge.style).Normalize(&NormalizeAmmoGfxStyle)
 		.OnSet([] { g_ammoGfxLoad.explicitStyle = true; }),
-	SkeetoField("ammo_gfx_pos", g_ammoGauge.position).OnSet([] { g_ammoGfxLoad.explicitPosition = true; }),
-	SkeetoField("ammo_gfx_scale", g_ammoGauge.scale).OnSet([] { g_ammoGfxLoad.explicitScale = true; }),
-	SkeetoField("ammo_seg_ox", g_ammoSegOffX).OnSet([] { g_ammoSegAbs = true; }),
-	SkeetoField("ammo_seg_oy", g_ammoSegOffY).OnSet([] { g_ammoSegAbs = true; }),
-	SkeetoField("ammo_seg_abs", g_ammoSegAbs),
-	SkeetoField("ammohud_offset_x", g_ammoHudOffX),
-	SkeetoField("ammohud_offset_y", g_ammoHudOffY),
-	SkeetoField("ammohud_font", g_ammoHudFont),
+	SkeetoField("ammo_gfx_pos", ammoGauge.position).OnSet([] { g_ammoGfxLoad.explicitPosition = true; }),
+	SkeetoField("ammo_gfx_scale", ammoGauge.scale).OnSet([] { g_ammoGfxLoad.explicitScale = true; }),
+	SkeetoField("ammo_seg_ox", ammoGauge.x).OnSet([] { ammoGauge.absolute = true; }),
+	SkeetoField("ammo_seg_oy", ammoGauge.y).OnSet([] { ammoGauge.absolute = true; }),
+	SkeetoField("ammo_seg_abs", ammoGauge.absolute),
+	SkeetoField("ammohud_offset_x", ammoHud.x),
+	SkeetoField("ammohud_offset_y", ammoHud.y),
+	SkeetoField("ammohud_font", ammoHud.font),
 	SkeetoField("maphud", mapHud.enabled),
 	SkeetoField("maphud_abs", mapHud.absolute),
 	SkeetoField("maphud_align", mapHud.align),
 	SkeetoField("maphud_offset_x", mapHud.x),
 	SkeetoField("maphud_offset_y", mapHud.y),
 	SkeetoField("maphud_font", mapHud.font),
-	SkeetoField("ammohud_scale", g_ammoHudScale),
+	SkeetoField("ammohud_scale", ammoHud.scale),
 	SkeetoField("maphud_scale", mapHud.scale),
 	SkeetoField("maphud_layout_font", mapHud.layoutFont).OnSet([] { g_ammoMapHadMapLayoutFont = true; }),
-	SkeetoField("ammohud_layout_font", g_ammoHudLayoutFont).OnSet([] { g_ammoMapHadAmmoLayoutFont = true; }),
-	SkeetoField("upgradeammo_hud", g_upgradeAmmoHud.enabled),
-	SkeetoField("upgradeammo_hud_explosive", g_upgradeAmmoHud.explosive),
-	SkeetoField("upgradeammo_hud_incendiary", g_upgradeAmmoHud.incendiary),
-	SkeetoField("upgradeammo_hud_laser", g_upgradeAmmoHud.laser),
-	SkeetoField("upgradeammo_hud_abs", g_upgradeAmmoHudAbs),
-	SkeetoField("upgradeammo_hud_align", g_upgradeAmmoHudAlign),
-	SkeetoField("upgradeammo_hud_offset_x", g_upgradeAmmoHudOffX),
-	SkeetoField("upgradeammo_hud_offset_y", g_upgradeAmmoHudOffY),
-	SkeetoField("upgradeammo_hud_scale", g_upgradeAmmoHudScale),
+	SkeetoField("ammohud_layout_font", ammoHud.layoutFont).OnSet([] { g_ammoMapHadAmmoLayoutFont = true; }),
+	SkeetoField("upgradeammo_hud", upgradeAmmoHud.enabled),
+	SkeetoField("upgradeammo_hud_explosive", upgradeAmmoHud.explosive),
+	SkeetoField("upgradeammo_hud_incendiary", upgradeAmmoHud.incendiary),
+	SkeetoField("upgradeammo_hud_laser", upgradeAmmoHud.laser),
+	SkeetoField("upgradeammo_hud_abs", upgradeAmmoHud.absolute),
+	SkeetoField("upgradeammo_hud_align", upgradeAmmoHud.align),
+	SkeetoField("upgradeammo_hud_offset_x", upgradeAmmoHud.x),
+	SkeetoField("upgradeammo_hud_offset_y", upgradeAmmoHud.y),
+	SkeetoField("upgradeammo_hud_scale", upgradeAmmoHud.scale),
 };
 
 // Inputs of the pre-unification gauge keys, applied once by LoadEnd.

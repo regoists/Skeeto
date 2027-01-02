@@ -577,7 +577,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	// Retire the old generation before any module samples the new world.
 	PumpGameThreadMapEnterReset();
 	WeaponCapacityPump(playableWorld && !loadingWorld && g_ready.load(std::memory_order_acquire) && SkeetoFeaturesOn()
-		&& ((!HudCustomHidden() && (g_teamCards.enabled || HudSuiteEnabled() || g_optAmmoHud || g_optAmmoHudSecClip || g_ammoGauge.style != 0))
+		&& ((!HudCustomHidden() && (g_teamCards.enabled || HudSuiteEnabled() || g_ammoHud.Wanted() || g_ammoGauge.style != 0))
 			|| g_overlayHudSettings.ammo.enabled || g_optClientLowAmmoSound
 			|| g_holdToFire.ReloadEnabled()));
 	SiHealthHitArmTick(playableWorld && !loadingWorld);

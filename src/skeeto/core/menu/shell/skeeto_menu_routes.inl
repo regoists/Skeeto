@@ -359,7 +359,7 @@ SKEETO_MENU_ROUTE(kMenuPageSilentSi, (kSilentSiMenuItems), ClientFeatureHubMenuK
 	ClientFeatureHubMenuPaint)
 SKEETO_MENU_ROUTE(kMenuPageStaggerHud, (kStaggerHudMenuItems), WorldHudPagesMenuKey, WorldHudPagesMenuAdjust, MenuRowPages(kStaggerHudMenuItems), nullptr, false, false,
 	StaggerHudMenuPaint)
-SKEETO_MENU_ROUTE(kMenuPageAmmoGfxHud, (kAmmoGfxHudMenuItems), AmmoHudMenuKey, AmmoHudMenuAdjust, MenuRowPages(kAmmoGfxHudMenuItems), g_ammoGauge.style == 1 ? &MenuMovePx<MenuNudgeAmmoSeg> : nullptr, true, true,
+SKEETO_MENU_ROUTE(kMenuPageAmmoGfxHud, (kAmmoGfxHudMenuItems), AmmoHudMenuKey, AmmoHudMenuAdjust, MenuRowPages(kAmmoGfxHudMenuItems), g_ammoGauge.style == 1 ? &MenuMovePx<AmmoSegHudNudgeScreen> : nullptr, true, true,
 	AmmoGfxHudMenuPaint)
 SKEETO_MENU_ROUTE(kMenuPageThrowNoticeHud, (kThrowNoticeHudMenuItems), ThrowNoticeHudMenuKey, MenuIgnoreInput, MenuRowPages(kThrowNoticeHudMenuItems), &MenuMovePx<ThrowNoticeHudNudgeScreen>, false, true,
 	ThrowNoticeHudMenuPaint)

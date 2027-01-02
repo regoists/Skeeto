@@ -113,7 +113,7 @@ static bool HudAnyCustomPaintWanted() {
 		|| g_optTankTargetHud || g_optDamageSourceHud || g_optFriendlyFireHud || g_optAdrenHud || g_optShoveHud
 		|| g_optSiAggroHud || g_optWitchRageHud || g_optWitchHpHud || g_optBossDmgBoardHud || g_optIgniteHud
 		|| (g_optFireGateHud && (g_fireGateHudReload || g_fireGateHudFire)) || g_optHazMolotov || g_optHazBileJar || g_optHazSpitter) return true;
-	if (g_optAmmoHud || g_optAmmoHudSecClip || g_itemHudSettings.enabled) return true;
+	if (g_ammoHud.Wanted() || g_itemHudSettings.enabled) return true;
 	if (g_ammoGauge.style != 0) return true;
 	if (g_upgradeAmmoHud.Wanted()) return true;
 	if (g_optBwSelfHud) return true;
@@ -296,7 +296,7 @@ void PaintGameScene(render_probe::Paint& renderProbe, const SuiteInteraction& in
 		if (customHudVisible && HudWantsDraw(g_optShoveHud, kMenuPageShoveHud)) ShoveHudPaint();
 		if (customHudVisible && HudWantsDraw(g_optFireGateHud, kMenuPageFireGateHud)) FireGateHudPaint();
 		if (customHudVisible && HudWantsDraw(g_optHazMolotov || g_optHazBileJar || g_optHazSpitter, kMenuPageHazardHud)) HazHudPaint();
-		if (customHudVisible && (g_optAmmoHud || g_optAmmoHudSecClip || HudMenuPage(kMenuPageExtraAmmoHud)))
+		if (customHudVisible && (g_ammoHud.Wanted() || HudMenuPage(kMenuPageExtraAmmoHud)))
 			AmmoHudPaintHud();
 		if (customHudVisible && (g_ammoGauge.style != 0 || HudMenuPage(kMenuPageAmmoGfxHud)))
 			AmmoGfxHudPaint();

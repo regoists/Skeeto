@@ -40,8 +40,9 @@ int g_localUserId, g_offUpgradeBitVec=-1, g_offUpgradedAmmo=-1;
 void* EntNetworkable(int) { assert(false); return nullptr; }
 bool PtrCommitted(const void*) { assert(false); return false; }
 void ReadSurvivorGear(void*, int, int, SurvivorGear&, DWORD) { assert(false); }
-bool skfinish::AmmoRound(Round, int, int, int) { assert(false); return false; }
-bool skfinish::LaserSight(int, int, int) { assert(false); return false; }
+int rounds, laserX, laserY;
+bool skfinish::AmmoRound(Round, int, int, int) { ++rounds; return true; }
+bool skfinish::LaserSight(int x, int y, int) { laserX=x; laserY=y; return true; }
 
 bool g_optHudResolutionScale;
 static int mapFontInvalidations;
@@ -173,7 +174,7 @@ static void gauge() {
     capacity=100; clip=15;
     frame(); assert(cellCount==50 && litCount==8);
     AmmoSegHudNudgeScreen(3,-2); assert(moves==1);
-    assert(AmmoHudMenuKey(3) && saves==2 && !g_ammoSegAbs);
+    assert(AmmoHudMenuKey(3) && saves==2 && !g_ammoGauge.absolute);
     assert(AmmoHudMenuKey(1) && AmmoHudMenuAdjust(1) && saves==3);
     assert(AmmoHudMenuKey(3));
     for (int i=0;i<4;++i) {
@@ -198,29 +199,64 @@ static void numbers() {
     g_menuPage=kMenuPageExtraAmmoHud;
     assert(!load({"ammohud_layout_font=12","ammohud_font=40","ammohud_scale=109"}));
     const auto inactive=snapshot();
-    frame(); assert(!scans && snapshot()==inactive && g_ammoHudLayoutFont==12);
+    frame(); assert(!scans && snapshot()==inactive && g_ammoHud.layoutFont==12);
     assert(AmmoHudMenuKey(1));
-    render=false; frame(); assert(!scans && g_ammoHudLayoutFont==12); render=true;
-    screen=false; frame(); assert(!scans && g_ammoHudLayoutFont==12); screen=true;
-    failWeight=800; frame(); assert(!scans && g_ammoHudLayoutFont==40);
+    render=false; frame(); assert(!scans && g_ammoHud.layoutFont==12); render=true;
+    screen=false; frame(); assert(!scans && g_ammoHud.layoutFont==12); screen=true;
+    failWeight=800; frame(); assert(!scans && g_ammoHud.layoutFont==40);
     failWeight=650; held=10; clip=30; capacity=50;
     frame(); assert(mainPx==44 && smallPx==33 && meters==1 && fallbacks==2);
     failWeight=0; frame(); assert(digits==L"30/ 180" && !fallbacks && meters==1);
     assert(AmmoHudMenuKey(4));
     shift=true; assert(AmmoHudMenuAdjust(1)); shift=false;
-    frame(); assert(mainPx==46 && g_ammoHudFont==42 && g_ammoHudLayoutFont==42);
-    assert(AmmoHudMenuAdjust(-1)); frame(); assert(mainPx==44 && g_ammoHudScale==105);
+    frame(); assert(mainPx==46 && g_ammoHud.font==42 && g_ammoHud.layoutFont==42);
+    assert(AmmoHudMenuAdjust(-1)); frame(); assert(mainPx==44 && g_ammoHud.scale==105);
     assert(AmmoHudMenuKey(2)); frame(); assert(digits==L"30");
     held=11; frame(); assert(!reads && digits.empty());
     assert(AmmoHudMenuKey(3) && AmmoHudMenuKey(1));
     frame(); assert(reads==1 && digits==L"30" && meters==1);
-    assert(AmmoHudMenuKey(5) && !g_ammoHudAbs);
+    assert(AmmoHudMenuKey(5) && !g_ammoHud.absolute);
     assert(!load({"ammohud_font=-1","ammohud_scale=500"}));
-    assert(g_ammoHudLayoutFont==10 && g_ammoHudFont==10 && g_ammoHudScale==200);
+    assert(g_ammoHud.layoutFont==10 && g_ammoHud.font==10 && g_ammoHud.scale==200);
     assert(!load({"ammohud_font=90","ammohud_layout_font=0"}));
-    assert(g_ammoHudFont==72 && g_ammoHudLayoutFont==10);
+    assert(g_ammoHud.font==72 && g_ammoHud.layoutFont==10);
     SkeetoSettingsResetAll();
-    assert(g_ammoHudLayoutFont==36 && g_ammoHudFont==36 && !g_optAmmoHud);
+    assert(g_ammoHud.layoutFont==36 && g_ammoHud.font==36 && !g_ammoHud.enabled);
+}
+
+static void upgrades() {
+    g_menuPage=kMenuPageUpgradeAmmoHud;
+    assert(!load({"upgradeammo_hud_scale=98","upgradeammo_hud_align=99"}));
+    assert(!g_upgradeAmmoHud.Wanted() && g_upgradeAmmoHud.align==5 && g_upgradeAmmoHud.scale==100);
+    UpgradeAmmoHudPaint();
+    assert(!rounds && !g_upgradeAmmoHud.absolute);
+    preview=true;
+    screen=false;
+    UpgradeAmmoHudPaint();
+    assert(!rounds && !g_upgradeAmmoHud.absolute);
+    screen=true;
+    const int initialMoves=moves;
+    UpgradeAmmoHudPaint();
+    assert(rounds==2 && laserX==758 && laserY==576);
+    assert(g_upgradeAmmoHud.absolute && g_upgradeAmmoHud.x==laserX && g_upgradeAmmoHud.y==laserY);
+    assert(moves==initialMoves);
+    const auto pinned=snapshot();
+    width=240; height=180;
+    UpgradeAmmoHudPaint();
+    assert(laserX==94 && laserY==152 && snapshot()==pinned);
+    width=1920; height=1080;
+    assert(AmmoHudMenuKey(1) && AmmoHudMenuKey(2) && AmmoHudMenuKey(3));
+    assert(g_upgradeAmmoHud.Wanted() && g_upgradeAmmoHud.laser);
+    UpgradeAmmoHudNudgeScreen(5,-6);
+    assert(moves==initialMoves+1);
+    rounds=0;
+    UpgradeAmmoHudPaint();
+    assert(!rounds && laserX==763 && laserY==570);
+    assert(AmmoHudMenuKey(4) && !g_upgradeAmmoHud.Wanted());
+    assert(AmmoHudMenuKey(5) && AmmoHudMenuAdjust(1) && g_upgradeAmmoHud.scale==105);
+    assert(AmmoHudMenuKey(6) && !g_upgradeAmmoHud.absolute && g_upgradeAmmoHud.align==4);
+    assert(!g_upgradeAmmoHud.x && !g_upgradeAmmoHud.y && !g_upgradeAmmoHud.Any());
+    preview=false;
 }
 
 int main() {
@@ -241,4 +277,5 @@ int main() {
     migration();
     gauge();
     numbers();
+    upgrades();
 }

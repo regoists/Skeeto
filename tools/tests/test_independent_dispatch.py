@@ -15,10 +15,10 @@ import tempfile
 from skeeto_core_paths import CLIENT_RUNTIME, locate
 from test_support.harness import CORE, CPP17, block, check_fixture, compile_cpp, write_cpp
 
-# Use the production upgrade settings gate and keep the draw calls in the recording sink.
+# Use the production ammo settings gates and keep the draw calls in the recording sink.
 ammo_header = locate("skeeto_ammo_hud.h").read_text(encoding="utf-8-sig")
 AMMO_GATE = "".join(block(ammo_header, rf"^struct {kind} ") + ";\n"
-                    for kind in ("UpgradeAmmoHudSettings", "AmmoGaugeSettings"))
+                    for kind in ("AmmoHudSettings", "UpgradeAmmoHudSettings", "AmmoGaugeSettings"))
 PRELUDE = AMMO_GATE + r'''
 #include <cassert>
 #include <cstdio>
@@ -29,6 +29,7 @@ PRELUDE = AMMO_GATE + r'''
 #include "clientux/system/skeeto_throw_land.h"
 #include "bus/helpers/skeeto_hud_mat_cache.h"
 #include "bus/helpers/skeeto_match_rules.h"
+AmmoHudSettings g_ammoHud;
 UpgradeAmmoHudSettings g_upgradeAmmoHud;
 AmmoGaugeSettings g_ammoGauge;
 static ThrowLandSettings preview;
@@ -84,6 +85,7 @@ static int At(const char* name) { for (int i = 0; i < (int)calls.size(); ++i) if
 static int Last(const char* name) { for (int i = (int)calls.size() - 1; i >= 0; --i) if (calls[i] == name) return i; return -1; }
 static void Reset() {
     on.clear(); RESET
+    g_ammoHud = {};
     g_upgradeAmmoHud = {};
     g_ammoGauge = {};
     preview = {};
@@ -147,6 +149,12 @@ int main() {
 
     // Exercise the actual group and component switches, even when another HUD is visible.
     on["HudAnyCustomPaintWanted"] = 1;
+    for (int mask=0; mask<8; ++mask) {
+        g_ammoHud = {bool(mask & 1), bool(mask & 2), bool(mask & 4)};
+        Dispatch();
+        assert(Count("AmmoHudPaintHud") == int(bool(mask & 5)));
+    }
+    g_ammoHud = {};
     for (int style : {1, 3, 0}) {
         g_ammoGauge.style = style;
         Dispatch();
@@ -448,7 +456,7 @@ def stubbed(dispatch, production=()):
                 "ClientUxPaintThrowLand", "WorldHudHidden"}
     functions = sorted(set(re.findall(r"\b([A-Za-z_]\w*)\s*\(", dispatch)) - keywords - set(production))
     variables = set(re.findall(r"(?<![\w.])(g_\w+|k[A-Z]\w+|HudPart\w+)\b(?!\s*\()", dispatch))
-    variables -= set(production) | {"g_upgradeAmmoHud", "g_ammoGauge", "g_throwLand", "g_hudVisibility", "g_worldDisplay"}
+    variables -= set(production) | {"g_ammoHud", "g_upgradeAmmoHud", "g_ammoGauge", "g_throwLand", "g_hudVisibility", "g_worldDisplay"}
     # Infer read-only settings views from the fields this pass consumes. Atomic
     # values use .load() on Any. Production settings above keep their real gates.
     views = set(re.findall(r"\b(g_\w+)\.(?!load\b)\w+", dispatch))
