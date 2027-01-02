@@ -11,7 +11,6 @@
 #include "clientux/system/skeeto_force_cvars.h"
 #include "settings/skeeto_listen_local_settings.h"
 #include "settings/skeeto_scan_outline_settings.h"
-#include "clientux/system/skeeto_corpse_common.h"
 #include "clientux/system/skeeto_corpse_dissolve.h"
 #include "shared/skeeto_render_effects.h"
 #include "clientux/scan/skeeto_acid_outline.h"
@@ -269,32 +268,15 @@ bool ClientUxScanMenuKey(int digit) {
 		if (!item) return true;
 		switch (item->action) {
 		case DissolveMenuAction::ToggleSi:
-			g_optClientCorpseDissolve = !g_optClientCorpseDissolve;
-			if (g_optClientCorpseDissolve && g_optClientNoCorpseSi) {
-				g_optClientNoCorpseSi = false;
-				ClientUxDropNoCorpseKind(true);
-				if (!g_optClientNoCorpseCi) ClientUxReleaseNoCorpseTracks();
-			}
-			if (g_optClientNoCorpseCi || ClientUxCorpseLimitOwned()) ClientUxApplyNoCorpseCvars(true);
-			Log("menu: clientCorpseDissolveSi=%d", g_optClientCorpseDissolve ? 1 : 0);
-			break;
 		case DissolveMenuAction::ToggleCi:
-			g_optClientCorpseDissolveCi = !g_optClientCorpseDissolveCi;
-			if (g_optClientCorpseDissolveCi && g_optClientNoCorpseCi) {
-				g_optClientNoCorpseCi = false;
-				ClientUxDropNoCorpseKind(false);
-				if (!g_optClientNoCorpseSi) ClientUxReleaseNoCorpseTracks();
-			}
-			if (g_optClientNoCorpseSi || ClientUxCorpseLimitOwned()) ClientUxApplyNoCorpseCvars(true);
-			Log("menu: clientCorpseDissolveCi=%d", g_optClientCorpseDissolveCi ? 1 : 0);
+			ClientUxToggleCorpseDissolve(item->action == DissolveMenuAction::ToggleSi
+				? CorpseGroup::Special : CorpseGroup::Common);
 			break;
 		case DissolveMenuAction::CycleType:
 		case DissolveMenuAction::AdjustMs:
 			return MenuSelectChoice(digit);
 		case DissolveMenuAction::ToggleRagClean:
-			g_optClientDissolveRagClean = !g_optClientDissolveRagClean;
-			if (!g_optClientDissolveRagClean) g_dissRagCleanNextAt = 0;
-			Log("menu: clientDissolveRagClean=%d", g_optClientDissolveRagClean ? 1 : 0);
+			ClientUxToggleDissolveRagClean();
 			break;
 		}
 		SaveSettings();

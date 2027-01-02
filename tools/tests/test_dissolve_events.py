@@ -10,10 +10,11 @@ PRELUDE = r"""
 #include <cassert>
 #include <cstdio>
 #include <cstring>
+#include "clientux/system/skeeto_corpse_common.h"
 #include "clientux/system/skeeto_corpse_dissolve.h"
 #include "bus/helpers/skeeto_memread.h"
 bool g_optClientCorpseDissolve=true, g_optClientCorpseDissolveCi=true;
-static bool g_optClientNoCorpseSi=false, g_optClientNoCorpseCi=false;
+bool g_optClientNoCorpseSi=false, g_optClientNoCorpseCi=false;
 static int queued, kind, index, uid, clears, classReads;
 void DissEnqueue(int k,int id,int user){
     ++queued; kind=k; index=id; uid=user;

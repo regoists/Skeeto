@@ -22,6 +22,10 @@
 #include <cstring>
 #include <cstdint>
 
+bool g_optClientNoCorpseSi = false;   // zero SI/Tank ragdoll cvars; never hide pawn slots
+bool g_optClientNoCorpseCi = false;   // zombie_death exact CI/Witch hide + maxcount cvars
+bool g_optClientCorpseDissolve = false;   // SI/Tank particle dissolve (remote OK)
+bool g_optClientCorpseDissolveCi = false; // Common + Witch particle dissolve (remote OK)
 bool g_optIncapRoll = false;
 bool g_optScorch = false;
 
@@ -158,7 +162,7 @@ static void ClientUxArmRagdollPulse() {
 	g_noCorpseRagLeft = 3;
 }
 
-void ClientUxReleaseNoCorpseTracks() {
+static void ClientUxReleaseNoCorpseTracks() {
 	if (!g_entlist || !g_engine || !EngInGame()) {
 		ClientUxClearNoCorpseTracks();
 		return;
@@ -168,7 +172,7 @@ void ClientUxReleaseNoCorpseTracks() {
 	ClientUxClearNoCorpseTracks();
 }
 
-void ClientUxDropNoCorpseKind(bool si) {
+static void ClientUxDropNoCorpseKind(bool si) {
 	if (!g_entlist || !g_engine || !EngInGame()) {
 		ClientUxClearNoCorpseTracks();
 		return;
@@ -336,15 +340,49 @@ void ClientUxPaintNoCorpse() {
 	g_noCorpseN = w;
 }
 
+static void ReleaseHiddenGroup(bool si) {
+	ClientUxDropNoCorpseKind(si);
+	if (!g_optClientNoCorpseSi && !g_optClientNoCorpseCi) ClientUxReleaseNoCorpseTracks();
+}
+
+void ClientUxToggleNoCorpse(CorpseGroup group) {
+	const bool si = group == CorpseGroup::Special;
+	bool& hidden = si ? g_optClientNoCorpseSi : g_optClientNoCorpseCi;
+	bool& dissolve = si ? g_optClientCorpseDissolve : g_optClientCorpseDissolveCi;
+	hidden = !hidden;
+	if (hidden) dissolve = false;
+	Log(si ? "menu: clientNoCorpseSi=%d" : "menu: clientNoCorpseCi=%d", hidden ? 1 : 0);
+	ClientUxApplyNoCorpseCvars(true);
+	if (!hidden) ReleaseHiddenGroup(si);
+}
+
+void ClientUxToggleCorpseDissolve(CorpseGroup group) {
+	const bool si = group == CorpseGroup::Special;
+	bool& hidden = si ? g_optClientNoCorpseSi : g_optClientNoCorpseCi;
+	bool& dissolve = si ? g_optClientCorpseDissolve : g_optClientCorpseDissolveCi;
+	dissolve = !dissolve;
+	if (dissolve && hidden) {
+		hidden = false;
+		ReleaseHiddenGroup(si);
+	}
+	const bool otherHidden = si ? g_optClientNoCorpseCi : g_optClientNoCorpseSi;
+	if (otherHidden || ClientUxCorpseLimitOwned()) ClientUxApplyNoCorpseCvars(true);
+	Log(si ? "menu: clientCorpseDissolveSi=%d" : "menu: clientCorpseDissolveCi=%d", dissolve ? 1 : 0);
+}
+
 #include "settings/skeeto_settings_registry.h"
 
 static bool g_loadHadDissolveCiKey = false;
 
-void NoCorpseSettingsLoadBegin() {
-	g_loadHadDissolveCiKey = false;
-}
-bool NoCorpseHadDissolveCiKey() {
-	return g_loadHadDissolveCiKey;
+void NoCorpseSettingsLoadEnd() {
+	// Old single toggle (dissolve=1, no ci key) → both SI and CI/Witch on.
+	if (!g_loadHadDissolveCiKey && g_optClientCorpseDissolve)
+		g_optClientCorpseDissolveCi = true;
+	// Pairwise mutex with no-corpse. Keep dissolve; leave file until user edits.
+	if (g_optClientCorpseDissolve && g_optClientNoCorpseSi)
+		g_optClientNoCorpseSi = false;
+	if (g_optClientCorpseDissolveCi && g_optClientNoCorpseCi)
+		g_optClientNoCorpseCi = false;
 }
 
 static const SkeetoSettingsField kNoCorpseFields[] = {
@@ -360,7 +398,8 @@ static const SkeetoSettingsField kNoCorpseFields[] = {
 };
 
 static void NoCorpseSettingsReset() {
-	g_dissRagCleanNextAt = 0;
+	g_loadHadDissolveCiKey = false;
+	ClientUxResetDissolveRagCleanTimer();
 }
 
 struct NoCorpseSettingsReg {

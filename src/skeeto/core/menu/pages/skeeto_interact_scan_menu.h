@@ -1,6 +1,7 @@
 #pragma once
 #include "menu/shell/skeeto_menu_navigate.h"
 #include "menu/shell/skeeto_menu_layout.h"
+#include "clientux/system/skeeto_corpse_common.h"
 #include "clientux/system/skeeto_corpse_dissolve.h"
 #include "menu/shell/skeeto_menu_page.h"
 #include "bus/helpers/skeeto_surf_helpers.h"

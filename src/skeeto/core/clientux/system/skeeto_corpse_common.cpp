@@ -4,9 +4,6 @@
 #include "shared/skeeto_fcvar_bits.h"
 #include <cstring>
 
-bool g_optClientNoCorpseSi = false;   // zero SI/Tank ragdoll cvars; never hide pawn slots
-bool g_optClientNoCorpseCi = false;   // zombie_death exact CI/Witch hide + maxcount cvars
-
 static constexpr int kNoCorpsePlayerSlotMax = 64;
 
 bool ClientUxIsPlayerSlot(int idx) {
