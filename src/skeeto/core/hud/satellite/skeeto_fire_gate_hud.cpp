@@ -1,4 +1,5 @@
 #include "hud/shared/skeeto_hud_finish.h"
+#include "hud/team/skeeto_idle_swap_hud.h"
 #include "hud/satellite/skeeto_fire_gate_hud.h"
 #include "settings/skeeto_settings_save_schedule.h"
 #include "hud/satellite/skeeto_fire_gate_hud_bus_externs.h"

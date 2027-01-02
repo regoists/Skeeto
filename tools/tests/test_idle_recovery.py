@@ -50,7 +50,7 @@ CvarTextResult CvarSetNativeClientText(void*,const char* v,char*,size_t){
 }
 '''
 for start,end in [
-    ('constexpr int kFCvarDevOnly','DWORD g_idleSwapHudQuietUntil'),
+    ('constexpr int kFCvarDevOnly','int g_idleFlashWantOn'),
     ('int g_idleFlashWantOn','float g_idleViewAngles'),
     ('static constexpr int kEfDimLight','static int IdleFlashlightReadOwn'),
     ('void IdleFlashlightOnSwap','void IdleViewRestoreReset'),

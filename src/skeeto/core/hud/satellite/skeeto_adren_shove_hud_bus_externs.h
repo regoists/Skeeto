@@ -15,7 +15,6 @@ bool HudLayoutPeer(bool opt, int page);
 bool MenuEnsureSurf();
 bool EngInGame();
 bool EngDrawingLoading();
-bool IdleSwapDeferEntityHud(bool preview);
 int EngLocal();
 void* EntGet(int index);
 bool EntReadable(void* ent);

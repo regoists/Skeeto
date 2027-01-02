@@ -1,4 +1,5 @@
 #include "hud/ammo/skeeto_weapon_capacity.h"
+#include "hud/team/skeeto_idle_swap_hud.h"
 #include "shared/skeeto_animation_clock.h"
 #include "view/skeeto_scene_view.h"
 #include "view/skeeto_explosion_flash.h"
@@ -359,7 +360,6 @@ std::atomic_bool g_mapEnterCvarReapplyPending{false};
 // Mirrors the post-mission transition state for readers outside Paint. No
 // elapsed-time HUD gate: LevelInit/round_start clears it immediately.
 std::atomic_bool g_hudTransitionQuiet{false};
-int g_localUserId = -1;
 bool g_reachAnimSuppress = false;
 DWORD g_reachAnimHoldUntil = 0;
 int g_reachLogLeft = 64;
@@ -504,7 +504,6 @@ bool HudLayoutPeer(bool opt, int page) {
 }
 
 bool SkeetoFeaturesOn();
-bool IdleSwapHudQuietActive();
 
 std::atomic<HWND> g_gameHwnd{nullptr};
 static bool g_dbgNecolaOrig = false;
@@ -526,7 +525,6 @@ static DWORD g_focusLeftAt = 0;
 std::atomic_bool g_xhairHideScene{ false }; // set on game thread only
 DWORD g_xhairHideUntil = 0;
 static bool g_sawGameWindow = false;
-static void IdleSwapHudClearQuiet();
 // Idle-flashlight module (client QoL). Defined far below; menu + Paint call in early.
 
 void SurfEnsureHudSubFont();
@@ -1485,7 +1483,6 @@ static void TickPurePolicy(bool connected, bool ingame) {
 				SktCvarResumeLive();
 				Log("server policy: disconnected — Skeeto features re-enabled");
 			}
-			IdleSwapHudClearQuiet();
 			FreeCamEndSession();
 			FpbEndSession();
 			// Drop menu black-hold so disconnect→homepage cannot open under a stuck cover.
@@ -1762,49 +1759,6 @@ void __fastcall Hooked_LevelInitPreEntity(void* ecx, void* edx, const char* mapN
 // and other numbered server menus). Team / weapon / pickup: VGUI named panels only.
 static constexpr int kHideHudMask =
 	(1 << 3);   // HEALTH (legacy; no longer pinned — kept for restore of old sessions)
-// Remote-server only: defer vgui walks + entity HUD while pawn/observer settle after idle-swap.
-void IdleSwapHudClearQuiet() {
-	g_idleSwapHudQuietUntil = 0;
-}
-
-bool IdleSwapHudQuietActive() {
-	if (ListenIsHost()) return false;
-	const DWORD until = g_idleSwapHudQuietUntil;
-	if (!until) return false;
-	const DWORD now = GetTickCount();
-	if ((LONG)(now - until) >= 0) {
-		IdleSwapHudClearQuiet();
-		return false;
-	}
-	// Do not end early on one observer/team sample: remote idle/takeover snapshots can
-	// flip several times while VGUI destroys and recreates survivor panels.
-	return true;
-}
-
-void IdleSwapHudBeginQuiet(const char* why, DWORD ms) {
-	if (!why || !ms || ListenIsHost()) return;
-	const DWORD now = GetTickCount();
-	const bool alreadyQuiet = g_idleSwapHudQuietUntil
-		&& (LONG)(now - g_idleSwapHudQuietUntil) < 0;
-	// Remote servers can emit a burst of alternating replace events for one
-	// transition. Coalesce the burst; synchronous logging here caused visible hitches.
-	if (alreadyQuiet) return;
-	g_idleSwapHudQuietUntil = now + ms;
-	Log("idle-swap hud quiet max=%lums [%s] listen=0", (unsigned long)ms, why);
-}
-
-void IdleSwapHudOnSwapEvent(const char* evName, int playerUid, int botUid) {
-	if (ListenIsHost()) return; // remote server idle/takeover only
-	if (!evName || (playerUid <= 0 && botUid <= 0)) return;
-	if (g_localUserId <= 0)
-		RefreshLocalUserId();
-	if (g_localUserId <= 0 || (playerUid != g_localUserId && botUid != g_localUserId))
-		return;
-	const bool takeover = (evName[0] == 'b'); // bot_player_replace
-	const DWORD ms = takeover ? 700u : 400u;
-	IdleSwapHudBeginQuiet(evName, ms);
-}
-
 void HudPostMissionQuietBegin(const char* why) {
 	SiPresenceHudRequestReset();
 	g_hudTransitionQuiet.store(true, std::memory_order_relaxed);
@@ -1841,12 +1795,6 @@ void HudMapEnterStableArm(const char* why) {
 		FpbEndSession();
 	}
 	HudPostMissionQuietClear(why);
-}
-
-bool IdleSwapDeferEntityHud(bool menuPreview) {
-	if (menuPreview) return false;
-	if (g_hudPostMissionQuiet) return true;
-	return IdleSwapHudQuietActive();
 }
 
 // In-game vgui apply (SetVisible hide/show). Must not use g_paintInGame — HudHideTick runs before PaintCacheLocalPawn updates it.
@@ -1892,8 +1840,13 @@ static void PumpClientWorldExit(bool connected, bool playable, bool loading) {
 	static bool hadPlayableWorld = false;
 	const bool disconnected = hadConnection && !connected && !loading && !playable;
 	const bool leavingWorld = hadPlayableWorld && !playable;
-	if (hadPlayableWorld != playable)
+	const bool enteringWorld = !hadPlayableWorld && playable;
+	if (leavingWorld || enteringWorld)
 		MenuForceClose();
+	if (enteringWorld || disconnected) {
+		InvalidateLocalUserId();
+		IdleSwapHudClearQuiet();
+	}
 	if (connected || playable) hadConnection = true;
 	hadPlayableWorld = playable;
 	if (disconnected) {
@@ -3517,11 +3470,7 @@ static DWORD WINAPI MainThread(LPVOID) {
 			if (ingame && !wasInGame) {
 				if (g_elimPersistActive.load(std::memory_order_acquire))
 					ElimPersistSaveWorker();
-				IdleSwapHudClearQuiet();
-				g_localUserId = -1;
 				HitFeedbackResetStyleStreaks();
-				if (!paintOwns)
-					RefreshLocalUserId();
 				if (paintOwns) {
 					// LevelInit normally queued the same reset already. Only provide a
 					// fallback when that hook was unavailable/missed; do not refresh the
@@ -3546,12 +3495,11 @@ static DWORD WINAPI MainThread(LPVOID) {
 				}
 				g_spawnQuietUntil.store(GetTickCount() + 3000, std::memory_order_relaxed);
 				g_offSurvCharServer = -1;
-				Log("map enter observed: reset=%s styles=%d ci=%s si=%s localUid=%d",
+				Log("map enter observed: reset=%s styles=%d ci=%s si=%s",
 					paintOwns ? "paint-pending/coalesced" : "startup-direct",
 					DlcGetCatalog()->count,
 					DlcGetSelected("ci")[0] ? DlcGetSelected("ci") : "off",
-					DlcGetSelected("si")[0] ? DlcGetSelected("si") : "off",
-					g_localUserId);
+					DlcGetSelected("si")[0] ? DlcGetSelected("si") : "off");
 			}
 			if (!ingame && wasInGame) {
 				HitFeedbackResetStyleStreaks();
@@ -3575,8 +3523,6 @@ static DWORD WINAPI MainThread(LPVOID) {
 				if (!paintOwns)
 					SiHealthSampleMeleeWindow();
 				++tick;
-				if (!paintOwns && (tick % 40) == 0)
-					RefreshLocalUserId();
 				if ((tick % 200) == 0 && DebugLogWanted()) {
 					HWND hFg = nullptr, hFocus = nullptr, hCap = nullptr;
 					InputFocusSample(&hFg, &hFocus, &hCap);

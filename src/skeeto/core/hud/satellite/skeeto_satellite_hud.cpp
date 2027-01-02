@@ -1,4 +1,5 @@
 #include "clientux/system/skeeto_bot_names.h"
+#include "hud/team/skeeto_idle_swap_hud.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "hud/shared/skeeto_boss_skin.h"
 #include "hud/shared/skeeto_hud_text_fit.h"

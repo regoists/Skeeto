@@ -1,4 +1,5 @@
 #include "hud/satellite/skeeto_stock_hud.h"
+#include "hud/team/skeeto_idle_swap_hud.h"
 #include "hud/satellite/skeeto_interact_hud.h"
 #include "hud/team/skeeto_team_world_hud.h"
 #include "hud/suites/skeeto_hud_suites.h"

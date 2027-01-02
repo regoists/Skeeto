@@ -1,6 +1,7 @@
 // Revive (rescue) progress HUD: owns its settings state, fonts, position helpers and Paint.
 // INI keys stay in settings/skeeto_satellite_hud_settings.cpp.
 #include "hud/team/skeeto_survivor_readout.h"
+#include "hud/team/skeeto_idle_swap_hud.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"

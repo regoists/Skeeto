@@ -1,4 +1,5 @@
 #include "view/skeeto_xhair_runtime.h"
+#include "hud/team/skeeto_idle_swap_hud.h"
 #include "view/skeeto_spread_sight.h"
 #include "shared/skeeto_animation_clock.h"
 #include "view/skeeto_xhair_runtime_state.h"

@@ -1,4 +1,5 @@
 #include "clientux/system/skeeto_throw_land.h"
+#include "hud/team/skeeto_idle_swap_hud.h"
 #include "shared/skeeto_animation_clock.h"
 #include "clientux/system/skeeto_throw_land_externs.h"
 #include "bus/skeeto_proxy_bridge.h"

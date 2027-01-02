@@ -1,4 +1,5 @@
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "hud/team/skeeto_idle_swap_hud.h"
 #include "hud/shared/skeeto_hud_finish.h"
 #include "hud/shared/skeeto_hud_text_fit.h"
 #include "bus/helpers/skeeto_engine_helpers.h"

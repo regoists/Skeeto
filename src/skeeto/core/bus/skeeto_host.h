@@ -36,8 +36,6 @@ int HudFontPx(int base);
 void HudPlaceAbs(int sw, int sh, int pw, int ph, int ox, int oy, int* x, int* y);
 void HudNudgeAbs(bool* abs, int* ox, int* oy, int align, int dx, int dy);
 bool MenuEnsureSurf();
-bool IdleSwapHudQuietActive();
-bool IdleSwapDeferEntityHud(bool menuPreview);
 bool ClientUxIsPlayerPawnClass(const char* name);
 
 bool SurfGetScreenSize(int* sw, int* sh);

@@ -48,6 +48,7 @@ bool SkeetoNavTraceLine(const float* from, const float* to, unsigned mask, void*
 bool SkeetoFeaturesOn();
 bool IfaceAlive(void* inst);
 bool ListenDetectHost();
+void InvalidateLocalUserId();
 void RefreshLocalUserId();
 bool EngGameUiVisible();
 float EngClientCurTime();

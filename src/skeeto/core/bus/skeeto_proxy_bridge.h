@@ -45,7 +45,6 @@ void AudioMixerPushConVars();
 float ClampScale(float value);
 bool HazHudThrowNotifyWanted();
 void HazHudOnThrow(int kind, const float* land, float flightSec);
-bool IdleSwapHudQuietActive();
 int MenuDesignLineH();
 int MenuDiscoveryPageCount(int page);
 int MenuFooterReserve();

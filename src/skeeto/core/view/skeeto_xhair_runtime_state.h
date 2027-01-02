@@ -36,6 +36,5 @@ HWND FindGameWindow();
 bool SkeetoFeaturesOn();
 bool HudCustomHidden();
 bool HudMenuPage(int page);
-bool IdleSwapDeferEntityHud(bool preview);
 bool ReloadProgressSample(bool* reloading, float* frac, float* remain);
 bool SurfGetScreenSize(int* w, int* h);

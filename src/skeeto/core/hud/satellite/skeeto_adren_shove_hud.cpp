@@ -1,4 +1,5 @@
 #include "hud/shared/skeeto_hud_finish.h"
+#include "hud/team/skeeto_idle_swap_hud.h"
 #include <algorithm>
 #include "hud/satellite/skeeto_adren_shove_hud.h"
 #include "shared/skeeto_animation_clock.h"

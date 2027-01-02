@@ -17,8 +17,5 @@ void PaintCacheLocalPawn();
 void PumpGameThreadMapEnterReset();
 void PumpBoundaryOverlayClear();
 void ClientUxApplyMapStableCvars();
-bool IdleSwapHudQuietActive();
-void IdleSwapHudOnSwapEvent(const char* evName, int playerUid, int botUid);
 void HudPostMissionQuietBegin(const char* why);
 void HudMapEnterStableArm(const char* why);
-bool IdleSwapDeferEntityHud(bool menuPreview);

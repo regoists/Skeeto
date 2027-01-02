@@ -13,7 +13,20 @@ using DWORD=unsigned;
 static std::atomic_bool g_mapEnterGameThreadResetPending{false}, g_mapEnterCvarReapplyPending{false};
 static std::atomic_bool g_paintLoading{false}, g_paintInGame{false};
 static std::atomic<DWORD> g_levelInitResetRequestedAt{0};
-static unsigned menuCloses=0;
+static unsigned menuCloses=0, identityQueries=0, tick=50;
+using LONG=int;
+static DWORD GetTickCount(){return tick;}
+static int g_localUserId=-1, user=42;
+static DWORD g_lastLocalUidRefreshAt=0, g_idleSwapHudQuietUntil=0;
+static std::atomic_bool g_listenHost{false};
+static bool g_hudPostMissionQuiet=false;
+struct PlayerInfo {int userid;char name[32];};
+static int EngLocal(){return 2;}
+static bool EngPlayerInfo(int, PlayerInfo* info){
+    ++identityQueries;
+    info->userid=user;
+    return user>0;
+}
 static void MenuForceClose(){++menuCloses;}
 static unsigned feedbackClears=0, teamClears=0, survivorClears=0, disconnects=0, healthClears=0;
 static unsigned bindingRepairs=0, quietClears=0, catalogCancels=0, crosshairClears=0;
@@ -66,6 +79,15 @@ int main(){
     Frame(false,false,false); // Idle Paints do not clear repeatedly.
     Frame(true,true,false);
     assert(feedbackClears==0 && disconnects==0 && menuCloses==1);
+    IdleSwapHudOnSwapEvent("player_bot_replace",42,27);
+    assert(IdleSwapHudQuietActive() && !IdleSwapDeferEntityHud(true));
+    assert(identityQueries==1 && g_localUserId==42);
+    tick+=150;
+    IdleSwapHudOnSwapEvent("bot_player_replace",27,42); // the burst must not extend it
+    tick+=250; assert(!IdleSwapHudQuietActive());
+    IdleSwapHudOnSwapEvent("bot_player_replace",27,42);
+    tick+=699; assert(IdleSwapHudQuietActive());
+    user=101;
     Arm();
     Frame(false,false,true); // Missing connection flag while loading is not disconnect.
     Frame(false,false,true);
@@ -77,7 +99,16 @@ int main(){
     assert(catalogCancels==1 && bindingRepairs==0);
     assert(!g_mapEnterGameThreadResetPending && g_mapEnterCvarReapplyPending);
     Frame(true,true,false);
-    assert(feedbackClears==2 && menuCloses==3);
+    assert(feedbackClears==2 && menuCloses==3 && !IdleSwapHudQuietActive());
+    assert(g_localUserId==-1);
+    RefreshLocalUserId(); RefreshLocalUserId();
+    assert(g_localUserId==101 && identityQueries==2);
+    IdleSwapHudOnSwapEvent("bot_player_replace",27,42);
+    assert(!IdleSwapHudQuietActive());
+    g_listenHost=true;
+    IdleSwapHudOnSwapEvent("bot_player_replace",27,101);
+    g_listenHost=false;
+    assert(!IdleSwapHudQuietActive());
     Arm();
     Frame(true,true,false); // No loading Paint; new-map generation still resets.
     assert(feedbackClears==3 && teamClears==3 && healthClears==2);
@@ -86,7 +117,7 @@ int main(){
     Frame(false,false,false);
     assert(disconnects==1 && feedbackClears==4 && teamClears==4 && survivorClears==4);
     assert(!g_mapEnterGameThreadResetPending && !g_mapEnterCvarReapplyPending && !g_levelInitResetRequestedAt);
-    assert(bindingRepairs==0);
+    assert(bindingRepairs==0 && g_localUserId==-1);
     Frame(true,true,false);
     assert(feedbackClears==4 && disconnects==1 && crosshairClears==4 && menuCloses==5);
     // A different manager invalidates the old binding. Optional-only success
@@ -113,6 +144,10 @@ if __name__ == "__main__":
         r"^static void PumpClientWorldExit\(",
         r"^void PumpGameThreadMapEnterReset\(",
     ))
+    engine = locate("skeeto_engine_helpers.cpp").read_text(encoding="utf-8-sig")
+    identity = block(engine, r"^void InvalidateLocalUserId\(") + block(engine, r"^void RefreshLocalUserId\(")
+    swap = locate("skeeto_idle_swap_hud.cpp").read_text(encoding="utf-8-sig")
+    hooks = identity + swap[swap.index("void IdleSwapHudClearQuiet("):] + hooks
     events = locate("skeeto_game_events.cpp").read_text(encoding="utf-8-sig")
     hooks = block(events, r"^bool GameEventsListening\(") + block(events, r"^void GameEventsEnsureListeners\(") + hooks
     paint = block(src, r"^static void __fastcall Hooked_EnginePaint\(")
@@ -121,6 +156,8 @@ if __name__ == "__main__":
     assert "g_hitDetectEnableAt" not in src, "the HP module owns hit arming and its deadline"
     assert paint.index("FastLoadGamePump();") < paint.index("ClientUxApplyMapStableCvars();")
     assert "if (playableWorld && !g_mapEnterGameThreadResetPending.load" in paint
+    worker = block(src, r"^static DWORD WINAPI MainThread\(")
+    assert not any(token in worker for token in ("g_localUserId", "RefreshLocalUserId(", "IdleSwapHudClearQuiet("))
     nav = locate("skeeto_navigation.cpp").read_text(encoding="utf-8-sig")
     nav_pump = block(nav, r"^void Pump\(bool inGame,")
     assert "if(!inSession||mapBoundary||now-lastMapCheck>=500)" in nav_pump

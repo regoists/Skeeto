@@ -11,6 +11,7 @@
 #include <cstring>
 
 extern void* g_engineVgui;
+int g_localUserId = -1;
 static DWORD g_lastLocalUidRefreshAt = 0;
 static constexpr int kEngWorldToScreenMatrix = 37;
 
@@ -681,6 +682,11 @@ bool EngPlayerInfo(int ent, PlayerInfo* out) {
 	auto fn = (Fn)VGet(g_engine, 8);
 	if (!fn || !IsExec((void*)fn)) return false;
 	return fn(g_engine, ent, out);
+}
+
+void InvalidateLocalUserId() {
+	g_localUserId = -1;
+	g_lastLocalUidRefreshAt = 0;
 }
 
 void RefreshLocalUserId() {

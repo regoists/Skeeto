@@ -1,4 +1,5 @@
 #include "view/skeeto_explosion_flash.h"
+#include "hud/team/skeeto_idle_swap_hud.h"
 #include "macro/skeeto_macro.h"
 #include "clientux/combat/skeeto_damage_kill_hud.h"
 #include "clientux/combat/skeeto_tongue_dodge.h"
@@ -51,7 +52,6 @@
 #include "clientux/system/skeeto_screenfade.h"
 #include "clientux/scan/skeeto_acid_outline.h"
 #include "ui_esc/skeeto_escui_editor.h"
-#include "chapstats/skeeto_chapstats_roster.h"
 #include "tab/skeeto_tab_input.h"
 #include "tab/skeeto_tab_board_state.h"
 #include "clientux/combat/skeeto_client_dmg_num.h"

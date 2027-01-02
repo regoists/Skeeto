@@ -63,6 +63,3 @@ bool HudVguiSearchContextOk();
 bool HudVguiApplyContextOk();
 
 int HudVguiFillKids(unsigned int root, unsigned int* out, int maxOut);
-
-bool IdleSwapHudQuietActive();
-bool IdleSwapDeferEntityHud(bool menuPreview);

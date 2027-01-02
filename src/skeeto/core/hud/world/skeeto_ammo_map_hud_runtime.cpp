@@ -1,4 +1,5 @@
 #include "hud/ammo/skeeto_weapon_capacity.h"
+#include "hud/team/skeeto_idle_swap_hud.h"
 #include "hud/shared/skeeto_hud_finish.h"
 #include "hud/world/skeeto_ammo_map_hud_runtime.h"
 

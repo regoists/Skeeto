@@ -25,7 +25,6 @@ constexpr int kFCvarHidden = (1 << 4);
 constexpr int kFCvarCheat = (1 << 14);
 constexpr int kFCvarClientCmdCanExecute = (1 << 30);
 
-DWORD g_idleSwapHudQuietUntil = 0; // remote listen=0: brief HUD/vgui defer after server idle-swap
 int g_idleFlashWantOn = -1;
 bool g_idleFlashArmed = false;
 DWORD g_idleFlashAt = 0;        // next check due (read only while armed)

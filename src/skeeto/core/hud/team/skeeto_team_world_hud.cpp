@@ -1,4 +1,5 @@
 #include "hud/team/skeeto_survivor_readout.h"
+#include "hud/team/skeeto_idle_swap_hud.h"
 #include "hud/shared/skeeto_world_hud_scale.h"
 #include "hud/team/skeeto_team_world_hud.h"
 #include "bus/helpers/skeeto_engine_helpers.h"

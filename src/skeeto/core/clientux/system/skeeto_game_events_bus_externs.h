@@ -44,7 +44,6 @@ void TankRockNoticeClear();
 void AdrenHudOnLocalUsed();
 void TankSpawnNoticeClear();
 void ElimOnMissionLost();
-void IdleSwapHudOnSwapEvent(const char* evName, int playerUid, int botUid);
 
 extern void* g_events;
 

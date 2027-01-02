@@ -1,4 +1,5 @@
 #include "hud/world/skeeto_finale_rescue_hud.h"
+#include "hud/team/skeeto_idle_swap_hud.h"
 #include "hud/world/skeeto_finale_rescue_hud_bus_externs.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "bus/skeeto_host.h"

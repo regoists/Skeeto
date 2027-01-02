@@ -13,4 +13,3 @@ bool HudLayoutPeer(bool opt, int page);
 bool MenuEnsureSurf();
 bool EngInGame();
 bool EngDrawingLoading();
-bool IdleSwapDeferEntityHud(bool preview);
