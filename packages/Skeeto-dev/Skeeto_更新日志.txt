@@ -67,6 +67,7 @@ Skeeto 公开交流群：1134573906
 - 修复主菜单刷新快捷键时恰好松开鼠标后，按钮按下状态或播放进度预览可能卡住的问题。 (@regoists)
 - 修复首次读取原版击杀提示参数失败时，关闭自定义击杀列表后原版提示可能仍被隐藏的问题。 (@regoists)
 - 修复在路线导航、物资和武器筛选页未选择调整项时，按 -/+ 会误切换首项并自动保存的问题。 (@regoists)
+- 修复系统或游戏计时器回绕时，连杀计数中断、提示不显示以及提示音漏播或提前播放的问题。 (@regoists)
 	Skeeto Core:
 Fixed:
 - Wait for a missing Workshop package to appear instead of repeating update setup every 30 seconds. (@WALZX123)
@@ -114,6 +115,7 @@ Fixed:
 - Fixed a stuck button press or playback preview when the mouse was released during a main menu shortcut refresh. (@regoists)
 - Fixed vanilla death notices staying hidden after disabling the custom kill feed if their original settings could not be read. (@regoists)
 - Fixed -/+ toggling and saving the first switch on route, supply and weapon filter pages before any option was selected. (@regoists)
+- Fixed kill streak counters, notifications and delayed sounds when the system or animation clock wraps. (@regoists)
 
 ## 2.3.8（2027-01-02） ——> 本次更新由 @regoists (regoists)、@NullExir (NullExir)、@西红柿炒蕃茄吖 (whistle003)、@Miku哒呦_ (WALZX123) 和 @Rain_wen (wen285) 共同开发。Developed by @regoists (regoists), @NullExir (NullExir), @西红柿炒蕃茄吖 (whistle003), @Miku哒呦_ (WALZX123) and @Rain_wen (wen285).
 	Skeeto核心：

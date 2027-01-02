@@ -43,7 +43,6 @@
 #include "hud/satellite/skeeto_interact_hud.h"
 #include "hud/satellite/skeeto_item_hud.h"
 #include "hud/satellite/skeeto_killstreak_hud.h"
-#include "hud/satellite/skeeto_killstreak_hud_externs.h"
 #include "hud/satellite/skeeto_memory_hud.h"
 #include "hud/satellite/skeeto_netgraph_hud.h"
 #include "hud/satellite/skeeto_netgraph_hud_externs.h"
@@ -143,7 +142,7 @@ static bool HudAnyCustomPaintWanted() {
 	if (g_chapStatsSettings.enabled || ChapStatsLiveWanted()) return true; // avatar prefetch + held/preview panel
 	if (g_optMateLastLife || g_optMateSave || g_optMateLowHp) return true;
 	const DWORD now = SkeetoAnimationMs();
-	if (g_optKillStreakHud && g_killStreakShowUntil > now) return true;
+	if (KillStreakHudActiveAt(now)) return true;
 	if (WorldNoticeWanted(now)) return true;
 	if (g_optFinaleRescueHud && FinaleRescueHudIsLive()) return true;
 	if (TankNoticeFlashActive(now)) return true;
@@ -272,7 +271,7 @@ void PaintGameScene(render_probe::Paint& renderProbe, const SuiteInteraction& in
 			SupplyScanHudPaint();
 		if (drawPhase) DirectorPhaseHudPaint(directorBounds.phase);
 		if (customHudVisible && HudWantsDraw(g_optRouteProgressHud, kMenuPageRouteProgressHud)) RouteProgressHudPaint();
-		if (customHudVisible && (g_optKillStreakHud || g_killStreakShowUntil || HudMenuPage(kMenuPageKillStreakHud)))
+		if (customHudVisible && KillStreakHudWanted())
 			KillStreakHudPaint();
 		if (customHudVisible && HudWantsDraw(g_mapHud.enabled, kMenuPageMapProgressHud)) MapHudPaintHud();
 		if (customHudVisible && HudWantsDraw(g_optTeamHud, kMenuPageTeamHealth)) TeamHudPaintHud();

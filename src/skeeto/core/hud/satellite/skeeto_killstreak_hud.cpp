@@ -3,7 +3,7 @@
 #include "hud/satellite/skeeto_killstreak_hud.h"
 #include "shared/skeeto_animation_clock.h"
 #include "hud/satellite/skeeto_killstreak_skin.h"
-#include "hud/satellite/skeeto_killstreak_hud_externs.h"
+#include "shared/skeeto_bounded_step.h"
 #include "settings/skeeto_settings_registry.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "platform/skeeto_game_paths.h"
@@ -20,88 +20,108 @@
 #include <atomic>
 #include <cstdio>
 #include <cstring>
+#include <optional>
 
-bool g_optKillStreakHud = false;
-static int g_killStreakHudStyle = killstreak_hud::kDefaultStyle;
-int g_killStreakWindowSec = 8;
-bool g_optKillStreakSound = false;
-char g_killStreakSound[128]{};
-int g_killStreakHudAlign = 4;
-bool g_killStreakHudAbs = false;
-int g_killStreakHudOffX = 0;
-int g_killStreakHudOffY = 210;
-int g_killStreakCount = 0;
-DWORD g_killStreakLastKillAt = 0;
-DWORD g_killStreakShowBorn = 0;
-DWORD g_killStreakShowUntil = 0;
-DWORD g_killStreakSoundPlayAt = 0;
-char g_killStreakPendingSound[128]{};
-static unsigned long g_killStreakTitleFont = 0;
-static unsigned long g_killStreakCountFont = 0;
-int g_killStreakHudScale = 100;
-int g_killStreakHudFontTitle = 16;
-int g_killStreakHudFontCount = 34;
-static int g_killStreakHudFontTitleTall = 0;
-static int g_killStreakHudFontCountTall = 0;
+static KillStreakHudSettings streakHud{};
+const KillStreakHudSettings& g_killStreakHud = streakHud;
 
-static const int kKillStreakWindows[] = { 3, 5, 8, 10, 20, 30, 60, 0 };
-static constexpr int kKillStreakWindowCount = sizeof(kKillStreakWindows) / sizeof(kKillStreakWindows[0]);
+static constexpr DWORD kNoticeDurationMs = 2000;
+static constexpr DWORD kSoundDelayMs = 1000;
 
-void ClampKillStreakWindow() {
-	for (int i = 0; i < kKillStreakWindowCount; ++i)
-		if (g_killStreakWindowSec == kKillStreakWindows[i]) return;
-	g_killStreakWindowSec = 8;
+struct KillStreakState {
+	int count = 0;
+	DWORD lastKillAt = 0;
+	// Both clocks wrap through zero. Keep their starts separate and use unsigned elapsed time.
+	std::optional<DWORD> born;
+	std::optional<DWORD> soundQueuedAt;
+	char pendingSound[128]{};
+};
+static KillStreakState streak;
+
+struct KillStreakFonts {
+	unsigned long title = 0, count = 0;
+	int titlePx = 0, countPx = 0;
+};
+static KillStreakFonts streakFonts;
+
+static constexpr int kKillStreakWindows[] = { 3, 5, 8, 10, 20, 30, 60, 0 };
+
+static int NormalizeWindow(int seconds) {
+	for (int value : kKillStreakWindows)
+		if (value == seconds) return seconds;
+	return KillStreakHudSettings{}.windowSec;
 }
 
-void CycleKillStreakWindow(int dir) {
-	ClampKillStreakWindow();
-	for (int i = 0; i < kKillStreakWindowCount; ++i) {
-		if (g_killStreakWindowSec != kKillStreakWindows[i]) continue;
-		g_killStreakWindowSec = kKillStreakWindows[(i + dir + kKillStreakWindowCount) % kKillStreakWindowCount];
-		return;
+void KillStreakHudAdjust(KillStreakAdjustment adjustment, int direction) {
+	switch (adjustment) {
+	case KillStreakAdjustment::Window: {
+		constexpr int count = _countof(kKillStreakWindows);
+		for (int i = 0; i < count; ++i) {
+			if (streakHud.windowSec != kKillStreakWindows[i]) continue;
+			streakHud.windowSec = kKillStreakWindows[(i + direction + count) % count];
+			break;
+		}
+		KillStreakHudClear();
+		break;
+	}
+	case KillStreakAdjustment::Style:
+		streakHud.style = killstreak_hud::NextStyle(streakHud.style, direction);
+		break;
+	case KillStreakAdjustment::Scale:
+		streakHud.scale = HudClampScale(ClampAdd(streakHud.scale, direction * kHudScaleStep, kHudScaleMin, kHudScaleMax));
+		break;
+	case KillStreakAdjustment::TitleFont:
+		streakHud.titleFont = ClampAdd(streakHud.titleFont, direction * kHudFontStep, kHudFontMin, kHudFontMax);
+		break;
+	case KillStreakAdjustment::CountFont:
+		streakHud.countFont = ClampAdd(streakHud.countFont, direction * kHudFontStep, kHudFontMin, kHudFontMax);
+		break;
 	}
 }
 
-int KillStreakHudStyle() { return g_killStreakHudStyle; }
-
-void CycleKillStreakHudStyle(int dir) {
-	g_killStreakHudStyle = killstreak_hud::NextStyle(g_killStreakHudStyle, dir);
-}
-
 void KillStreakHudResetPos() {
-	g_killStreakHudAlign = 4;
-	g_killStreakHudOffX = 0;
-	g_killStreakHudOffY = 210;
-	g_killStreakHudAbs = false;
+	constexpr KillStreakHudSettings defaults;
+	streakHud.align = defaults.align;
+	streakHud.x = defaults.x;
+	streakHud.y = defaults.y;
+	streakHud.absolute = defaults.absolute;
 }
 
 void KillStreakHudClear() {
-	g_killStreakCount = 0;
-	g_killStreakLastKillAt = 0;
-	g_killStreakShowBorn = 0;
-	g_killStreakShowUntil = 0;
-	g_killStreakSoundPlayAt = 0;
-	g_killStreakPendingSound[0] = 0;
+	streak = {};
+}
+
+void KillStreakHudToggle() {
+	streakHud.enabled = !streakHud.enabled;
+	if (!streakHud.enabled) KillStreakHudClear();
+}
+
+bool KillStreakHudActiveAt(std::uint32_t now) {
+	return streakHud.enabled && streak.born && now - *streak.born < kNoticeDurationMs;
+}
+
+bool KillStreakHudWanted() {
+	return streakHud.enabled || streak.born || HudMenuPage(kMenuPageKillStreakHud);
 }
 
 void KillStreakHudNudgeScreen(int dx, int dy) {
-	HudNudgeAbs(&g_killStreakHudAbs, &g_killStreakHudOffX, &g_killStreakHudOffY,
-		g_killStreakHudAlign, dx, dy);
+	HudNudgeAbs(&streakHud.absolute, &streakHud.x, &streakHud.y,
+		streakHud.align, dx, dy);
 }
 
 static void KillStreakHudEnsureFonts() {
 	const int flags = kFontFlagAntiAlias | kFontFlagDropShadow | kFontFlagOutline;
-	const int titleWant = HudFontPx(g_killStreakHudFontTitle);
-	const int countWant = HudFontPx(g_killStreakHudFontCount);
-	if (!g_killStreakTitleFont || g_killStreakHudFontTitleTall != titleWant) {
+	const int titleWant = HudFontPx(streakHud.titleFont);
+	const int countWant = HudFontPx(streakHud.countFont);
+	if (!streakFonts.title || streakFonts.titlePx != titleWant) {
 		static SurfOwnedHudFont titleFont;
-		g_killStreakTitleFont = SurfAcquireOwnedHudFont(titleFont, titleWant, 800, flags);
-		g_killStreakHudFontTitleTall = titleWant;
+		streakFonts.title = SurfAcquireOwnedHudFont(titleFont, titleWant, 800, flags);
+		streakFonts.titlePx = titleWant;
 	}
-	if (!g_killStreakCountFont || g_killStreakHudFontCountTall != countWant) {
+	if (!streakFonts.count || streakFonts.countPx != countWant) {
 		static SurfOwnedHudFont countFont;
-		g_killStreakCountFont = SurfAcquireOwnedHudFont(countFont, countWant, 900, flags);
-		g_killStreakHudFontCountTall = countWant;
+		streakFonts.count = SurfAcquireOwnedHudFont(countFont, countWant, 900, flags);
+		streakFonts.countPx = countWant;
 	}
 }
 
@@ -125,32 +145,31 @@ static void PaintStreakPlateText(int x, int y, int w, int h, killstreak_hud::Are
 
 void KillStreakHudPaint() {
 	bool preview = HudMenuPage(kMenuPageKillStreakHud);
-	const bool peer = HudLayoutPeer(g_optKillStreakHud, kMenuPageKillStreakHud);
-	if (!preview && !peer && (!g_optKillStreakHud || !g_killStreakShowUntil)) return;
+	const bool peer = HudLayoutPeer(streakHud.enabled, kMenuPageKillStreakHud);
+	if (!preview && !peer && (!streakHud.enabled || !streak.born)) return;
 	if (!g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()) return;
 	if (!g_engine || !EngInGame() || EngDrawingLoading()) return;
 
 	const DWORD now = SkeetoAnimationMs();
-	if (!preview && g_killStreakSoundPlayAt && GetTickCount() >= g_killStreakSoundPlayAt) {
-		g_killStreakSoundPlayAt = 0;
-		if (g_optKillStreakSound && g_killStreakPendingSound[0])
-			PlayHitSound(g_killStreakPendingSound);
-		g_killStreakPendingSound[0] = 0;
+	if (!preview && streak.soundQueuedAt && GetTickCount() - *streak.soundQueuedAt >= kSoundDelayMs) {
+		streak.soundQueuedAt.reset();
+		if (streakHud.sound)
+			PlayHitSound(streak.pendingSound);
+		streak.pendingSound[0] = 0;
 	}
 	if (!MenuEnsureSurf()) return;
-	if (!preview && now >= g_killStreakShowUntil) {
-		g_killStreakShowBorn = 0;
-		g_killStreakShowUntil = 0;
+	const DWORD elapsed = streak.born ? now - *streak.born : kNoticeDurationMs;
+	if (!preview && elapsed >= kNoticeDurationMs) {
+		streak.born.reset();
 		if (!peer) return;
 		preview = true;
 	}
 	KillStreakHudEnsureFonts();
-	if (!g_killStreakTitleFont || !g_killStreakCountFont) return;
+	if (!streakFonts.title || !streakFonts.count) return;
 
 	int alpha = 255;
 	if (!preview) {
-		const DWORD elapsed = now - g_killStreakShowBorn;
-		const DWORD remain = g_killStreakShowUntil - now;
+		const DWORD remain = kNoticeDurationMs - elapsed;
 		if (elapsed < 120) alpha = (int)(elapsed * 255 / 120);
 		else if (remain < 420) alpha = (int)(remain * 255 / 420);
 		if (alpha < 12) return;
@@ -159,35 +178,35 @@ void KillStreakHudPaint() {
 
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh)) return;
-	const int sc = g_killStreakHudScale;
+	const int sc = streakHud.scale;
 	const int panelW = HudScalePx(360, sc);
 	const int panelH = HudScalePx(76, sc);
 	wchar_t countText[24]{};
-	swprintf_s(countText, UiText(UiId::Text_3d63bccd, L"%d连杀"), preview ? 5 : g_killStreakCount);
+	swprintf_s(countText, UiText(UiId::Text_3d63bccd, L"%d连杀"), preview ? 5 : streak.count);
 	int x = 0, y = 0;
-	const auto skin = killstreak_hud::Resolve(g_killStreakHudStyle);
+	const auto skin = killstreak_hud::Resolve(streakHud.style);
 	if (skin) {
 		const int plateH = killstreak_hud::Height(skin, panelW);
-		HudFinalizePos(&g_killStreakHudAbs, &g_killStreakHudOffX, &g_killStreakHudOffY,
-			g_killStreakHudAlign, sw, sh, panelW, plateH, &x, &y);
+		HudFinalizePos(&streakHud.absolute, &streakHud.x, &streakHud.y,
+			streakHud.align, sw, sh, panelW, plateH, &x, &y);
 		if (killstreak_hud::Draw(skin, x, y, panelW, plateH, alpha)) {
-			const bool red = g_killStreakHudStyle == 1;
+			const bool red = streakHud.style == 1;
 			const auto& plate = *skin.plate;
 			static SurfOwnedHudFont titleFit, subtitleFit, countFit;
-			PaintStreakPlateText(x, y, panelW, plateH, plate.title, g_killStreakTitleFont,
-				g_killStreakHudFontTitleTall, 800, titleFit, red ? RGB(255, 238, 226) : RGB(224, 196, 255),
+			PaintStreakPlateText(x, y, panelW, plateH, plate.title, streakFonts.title,
+				streakFonts.titlePx, 800, titleFit, red ? RGB(255, 238, 226) : RGB(224, 196, 255),
 				red ? L"KILL STREAK" : L"SPECIAL INFECTED");
 			if (red) {
-				PaintStreakPlateText(x, y, panelW, plateH, plate.subtitle, g_killStreakTitleFont,
-					g_killStreakHudFontTitleTall, 800, subtitleFit, RGB(232, 165, 153), L"SPECIAL INFECTED");
+				PaintStreakPlateText(x, y, panelW, plateH, plate.subtitle, streakFonts.title,
+					streakFonts.titlePx, 800, subtitleFit, RGB(232, 165, 153), L"SPECIAL INFECTED");
 			}
-			PaintStreakPlateText(x, y, panelW, plateH, plate.count, g_killStreakCountFont,
-				g_killStreakHudFontCountTall, 900, countFit, red ? RGB(255, 189, 165) : RGB(241, 214, 255), countText);
+			PaintStreakPlateText(x, y, panelW, plateH, plate.count, streakFonts.count,
+				streakFonts.countPx, 900, countFit, red ? RGB(255, 189, 165) : RGB(241, 214, 255), countText);
 			return;
 		}
 	}
-	HudFinalizePos(&g_killStreakHudAbs, &g_killStreakHudOffX, &g_killStreakHudOffY,
-		g_killStreakHudAlign, sw, sh, panelW, panelH, &x, &y);
+	HudFinalizePos(&streakHud.absolute, &streakHud.x, &streakHud.y,
+		streakHud.align, sw, sh, panelW, panelH, &x, &y);
 
 	// The count owns a dedicated lane. Long translations and large custom
 	// fonts fit independently of the numerals and of the two material skins.
@@ -195,29 +214,29 @@ void KillStreakHudPaint() {
 	skfinish::Plate(x, y, panelW, panelH, ember, alpha * 145 / 255);
 	const int mark = panelH * 2 / 3;
 	skfinish::Icon(skfinish::Mark::Streak, x + panelW / 24, y + (panelH - mark) / 2, mark, ember, alpha);
-	const int count = preview ? 5 : g_killStreakCount;
+	const int count = preview ? 5 : streak.count;
 	wchar_t digits[16]{};
 	swprintf_s(digits, L"%d", count);
 	const wchar_t* title = countText;
 	while (*title >= L'0' && *title <= L'9') ++title;
 	while (*title == L' ') ++title;
 	static SurfOwnedHudFont titleFit, subtitleFit, countFit;
-	PaintStreakPlateText(x, y, panelW, panelH, {21, 9, 66, 49}, g_killStreakTitleFont,
-		g_killStreakHudFontTitleTall, 800, titleFit, RGB(255, 243, 223), title);
-	PaintStreakPlateText(x, y, panelW, panelH, {21, 53, 66, 82}, g_killStreakTitleFont,
-		g_killStreakHudFontTitleTall, 800, subtitleFit, RGB(236, 170, 153), L"SPECIAL INFECTED");
+	PaintStreakPlateText(x, y, panelW, panelH, {21, 9, 66, 49}, streakFonts.title,
+		streakFonts.titlePx, 800, titleFit, RGB(255, 243, 223), title);
+	PaintStreakPlateText(x, y, panelW, panelH, {21, 53, 66, 82}, streakFonts.title,
+		streakFonts.titlePx, 800, subtitleFit, RGB(236, 170, 153), L"SPECIAL INFECTED");
 	const int avail = panelW * 27 / 100;
-	const int wanted = std::min(g_killStreakHudFontCountTall, panelH * 2 / 3);
+	const int wanted = std::min(streakFonts.countPx, panelH * 2 / 3);
 	const int digitH = std::min(wanted, wanted * avail / std::max(1, skfinish::DigitsWidth(wanted, digits)));
 	const int center = x + panelW * 81 / 100;
 	if (!skfinish::Digits(center - skfinish::DigitsWidth(digitH, digits) / 2,
 		y + (panelH - digitH) / 2, digitH, gold, digits, alpha)) {
-		PaintStreakPlateText(x, y, panelW, panelH, {68, 10, 95, 84}, g_killStreakCountFont,
-			g_killStreakHudFontCountTall, 900, countFit, gold, digits);
+		PaintStreakPlateText(x, y, panelW, panelH, {68, 10, 95, 84}, streakFonts.count,
+			streakFonts.countPx, 900, countFit, gold, digits);
 	}
 }
 
-bool KillStreakIsSpecialName(const char* name) {
+static bool KillStreakIsSpecialName(const char* name) {
 	if (!name || !name[0]) return false;
 	static const char* const kNames[] = {
 		"Smoker", "Boomer", "Hunter", "Spitter", "Jockey", "Charger", "Tank", "Witch", nullptr
@@ -229,30 +248,28 @@ bool KillStreakIsSpecialName(const char* name) {
 }
 
 void KillStreakHudOnSpecialDeath(const char* victimName) {
-	if (!g_optKillStreakHud || !KillStreakIsSpecialName(victimName)) return;
+	if (!streakHud.enabled || !KillStreakIsSpecialName(victimName)) return;
 	const DWORD now = GetTickCount();
-	const DWORD gap = g_killStreakLastKillAt ? (now - g_killStreakLastKillAt) : 0xFFFFFFFFu;
-	const bool inWindow = g_killStreakWindowSec == 0
-		|| (g_killStreakLastKillAt && gap < (DWORD)g_killStreakWindowSec * 1000u);
-	if (g_killStreakLastKillAt && inWindow)
-		++g_killStreakCount;
+	const bool inWindow = streakHud.windowSec == 0
+		|| now - streak.lastKillAt < static_cast<DWORD>(streakHud.windowSec) * 1000u;
+	if (streak.count && inWindow)
+		++streak.count;
 	else
-		g_killStreakCount = 1;
-	g_killStreakLastKillAt = now;
-	if (g_killStreakCount >= 3) {
-		g_killStreakShowBorn = SkeetoAnimationMs();
-		g_killStreakShowUntil = g_killStreakShowBorn + 2000u;
-		if (g_optKillStreakSound && g_killStreakSound[0]) {
-			strncpy(g_killStreakPendingSound, g_killStreakSound, sizeof(g_killStreakPendingSound) - 1);
-			g_killStreakPendingSound[sizeof(g_killStreakPendingSound) - 1] = 0;
-			g_killStreakSoundPlayAt = now + 1000u;
+		streak.count = 1;
+	streak.lastKillAt = now;
+	if (streak.count >= 3) {
+		streak.born = SkeetoAnimationMs();
+		if (streakHud.sound && streakHud.soundFile[0]) {
+			strncpy(streak.pendingSound, streakHud.soundFile, sizeof(streak.pendingSound) - 1);
+			streak.pendingSound[sizeof(streak.pendingSound) - 1] = 0;
+			streak.soundQueuedAt = now;
 		}
 	}
 }
 
 void KillStreakHudInvalidateFont() {
-	g_killStreakTitleFont = 0;
-	g_killStreakCountFont = 0;
+	streakFonts.title = 0;
+	streakFonts.count = 0;
 }
 
 static constexpr int kKillStreakSoundMax = 64;
@@ -304,63 +321,66 @@ static int KillStreakSoundIndexOf(const char* path) {
 	return -1;
 }
 
-bool KillStreakSoundPick(bool advance) {
+static bool KillStreakSoundPick(bool advance) {
 	KillStreakSoundRefreshList();
 	if (g_killStreakSoundCount <= 0) {
-		g_killStreakSound[0] = 0;
+		streakHud.soundFile[0] = 0;
 		return false;
 	}
-	int idx = KillStreakSoundIndexOf(g_killStreakSound);
+	int idx = KillStreakSoundIndexOf(streakHud.soundFile);
 	if (idx < 0) idx = 0;
 	else if (advance) idx = (idx + 1) % g_killStreakSoundCount;
-	strncpy(g_killStreakSound, g_killStreakSoundList[idx], sizeof(g_killStreakSound) - 1);
-	g_killStreakSound[sizeof(g_killStreakSound) - 1] = 0;
+	strncpy(streakHud.soundFile, g_killStreakSoundList[idx], sizeof(streakHud.soundFile) - 1);
+	streakHud.soundFile[sizeof(streakHud.soundFile) - 1] = 0;
 	return true;
 }
 
-const char* KillStreakSoundDisplayName() {
-	const char* p = strrchr(g_killStreakSound, '/');
-	return (p && p[1]) ? p + 1 : g_killStreakSound;
+bool KillStreakToggleSound() {
+	if (!streakHud.sound && !KillStreakSoundPick(false)) return false;
+	streakHud.sound = !streakHud.sound;
+	return true;
 }
 
-void KillStreakSettingsResetDefaults() {
-	g_optKillStreakHud = false;
-	g_killStreakWindowSec = 8;
-	g_killStreakHudStyle = killstreak_hud::kDefaultStyle;
-	g_optKillStreakSound = false;
-	g_killStreakSound[0] = 0;
-	KillStreakHudResetPos();
+bool KillStreakCycleSound() {
+	if (!KillStreakSoundPick(true)) return false;
+	if (streakHud.sound) PlayHitSound(streakHud.soundFile);
+	return true;
+}
+
+static void KillStreakSettingsReset() {
+	// The field table has already restored all scalar defaults.
+	streakHud.soundFile[0] = 0;
 	KillStreakHudClear();
 }
 
 static void KillStreakSoundFileSave(SkeetoSettingsSnapshot& out) {
-	out.Print("killstreakhud_sound_file=%s\n", g_killStreakSound);
+	out.Print("killstreakhud_sound_file=%s\n", streakHud.soundFile);
 }
 
 static void KillStreakSoundFileLoad(const char* key, const char* value) {
-	if (!_stricmp(key, "killstreakhud_sound_file")) sscanf(value, "%127[^\r\n]", g_killStreakSound);
+	if (!_stricmp(key, "killstreakhud_sound_file")) sscanf(value, "%127[^\r\n]", streakHud.soundFile);
 }
 
 static const SkeetoSettingsField kKillStreakFields[] = {
-	SkeetoField("killstreakhud", g_optKillStreakHud),
-	SkeetoField("killstreakhud_window", g_killStreakWindowSec),
-	SkeetoField("killstreakhud_style", g_killStreakHudStyle).Normalize([](int v) -> int { return killstreak_hud::NormalizeStyle(v); }),
-	SkeetoField("killstreakhud_sound", g_optKillStreakSound),
+	SkeetoField("killstreakhud", streakHud.enabled),
+	SkeetoField("killstreakhud_window", streakHud.windowSec).Normalize(&NormalizeWindow),
+	SkeetoField("killstreakhud_style", streakHud.style).Normalize(&killstreak_hud::NormalizeStyle),
+	SkeetoField("killstreakhud_sound", streakHud.sound),
 	SkeetoCustomLines(&KillStreakSoundFileSave),
-	SkeetoField("killstreakhud_abs", g_killStreakHudAbs),
-	SkeetoField("killstreakhud_align", g_killStreakHudAlign),
-	SkeetoField("killstreakhud_offset_x", g_killStreakHudOffX),
-	SkeetoField("killstreakhud_offset_y", g_killStreakHudOffY),
-	SkeetoField("killstreakhud_scale", g_killStreakHudScale),
-	SkeetoField("killstreakhud_font_title", g_killStreakHudFontTitle),
-	SkeetoField("killstreakhud_font_count", g_killStreakHudFontCount),
+	SkeetoField("killstreakhud_abs", streakHud.absolute),
+	SkeetoField("killstreakhud_align", streakHud.align),
+	SkeetoField("killstreakhud_offset_x", streakHud.x),
+	SkeetoField("killstreakhud_offset_y", streakHud.y),
+	SkeetoField("killstreakhud_scale", streakHud.scale).Normalize(&HudClampScale),
+	SkeetoField("killstreakhud_font_title", streakHud.titleFont).Clamp(kHudFontMin, kHudFontMax),
+	SkeetoField("killstreakhud_font_count", streakHud.countFont).Clamp(kHudFontMin, kHudFontMax),
 };
 
 static void KillStreakClaims(void* ctx, SkeetoSettingsVisitFn visit) { visit(ctx, "killstreakhud_sound_file"); }
 
 struct KillStreakSettingsReg {
 	KillStreakSettingsReg() {
-		SkeetoSettingsRegisterFields("killstreak_hud", kKillStreakFields, &KillStreakSoundFileLoad, &KillStreakSettingsResetDefaults, false, &KillStreakClaims);
+		SkeetoSettingsRegisterFields("killstreak_hud", kKillStreakFields, &KillStreakSoundFileLoad, &KillStreakSettingsReset, false, &KillStreakClaims);
 	}
 };
 static KillStreakSettingsReg g_killStreakSettingsReg;

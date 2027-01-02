@@ -15,8 +15,6 @@
 #include "hud/satellite/skeeto_clock_hud.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "hud/satellite/skeeto_item_hud.h"
-#include "hud/satellite/skeeto_killstreak_hud.h"
-#include "hud/satellite/skeeto_killstreak_hud_externs.h"
 #include "hud/satellite/skeeto_memory_hud.h"
 #include "hud/satellite/skeeto_netgraph_hud.h"
 #include "hud/satellite/skeeto_notice_hud_externs.h"
@@ -110,7 +108,6 @@ static bool FinishSettingsLoad() {
 	XhairSettingsLoadEnd();
 	ClampXhair();
 	ClampListenOpts();
-	ClampKillStreakWindow();
 	HitFeedbackClampStreakWindow();
 	ClampLaserRoundHud();
 	ClampSupplyScanHud();
@@ -145,9 +142,6 @@ static bool FinishSettingsLoad() {
 	TankNoticeSettingsLoadEnd();
 	ClockSettingsLoadEnd();
 	HudClampFont(&g_dirHudLayoutFont);
-	g_killStreakHudScale = HudClampScale(g_killStreakHudScale);
-	HudClampFont(&g_killStreakHudFontTitle);
-	HudClampFont(&g_killStreakHudFontCount);
 	if (g_staggerHudStyle < 0 || g_staggerHudStyle > 1) g_staggerHudStyle = 0;
 	ClientVisualSettingsClampDmgCrit();
 	OverlayHudClampSettings();

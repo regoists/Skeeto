@@ -112,8 +112,8 @@ int main() {
     assert(creates == 3 && sizes[g_teamFont] == 22 && weights[g_teamFont] == 700);
     assert(sizes[g_teamFontLg] == 34 && weights[g_teamFontLg] == 800);
     KillStreakHudEnsureFonts();
-    const auto initialTitle = g_killStreakTitleFont;
-    const auto initialCount = g_killStreakCountFont;
+    const auto initialTitle = streakFonts.title;
+    const auto initialCount = streakFonts.count;
     assert(creates == 5 && sizes[initialTitle] == 16 && sizes[initialCount] == 34);
     assert(weights[initialTitle] == 800 && weights[initialCount] == 900);
     assert(effects[initialTitle] & kFontFlagOutline);
@@ -130,25 +130,25 @@ int main() {
     TeamHudEnsureFonts();
     KillStreakHudEnsureFonts();
     assert(!g_teamFont && !g_teamFontSm && !g_teamFontLg);
-    assert(!g_killStreakTitleFont && !g_killStreakCountFont);
+    assert(!streakFonts.title && !streakFonts.count);
     g_sktUiFontsHold = false;
     TeamHudEnsureFonts();
     KillStreakHudEnsureFonts();
     assert(creates == 5 && resizes == 5);
-    assert(g_killStreakTitleFont == initialTitle && g_killStreakCountFont == initialCount);
+    assert(streakFonts.title == initialTitle && streakFonts.count == initialCount);
 
-    g_killStreakHudFontTitle = 18;
+    streakHud.titleFont = 18;
     KillStreakHudEnsureFonts();
-    assert(sizes[g_killStreakTitleFont] == 18 && g_killStreakCountFont == initialCount);
-    const auto nextTitle = g_killStreakTitleFont;
-    g_killStreakHudFontCount = 36;
+    assert(sizes[streakFonts.title] == 18 && streakFonts.count == initialCount);
+    const auto nextTitle = streakFonts.title;
+    streakHud.countFont = 36;
     KillStreakHudEnsureFonts();
-    assert(sizes[g_killStreakCountFont] == 36 && g_killStreakTitleFont == nextTitle);
+    assert(sizes[streakFonts.count] == 36 && streakFonts.title == nextTitle);
     g_hudResolutionScalePct = 200;
     TeamHudEnsureFonts();
     KillStreakHudEnsureFonts();
     assert(sizes[g_teamFont] == 44 && sizes[g_teamFontSm] == 36 && sizes[g_teamFontLg] == 36);
-    assert(sizes[g_killStreakTitleFont] == 36 && sizes[g_killStreakCountFont] == 72);
+    assert(sizes[streakFonts.title] == 36 && sizes[streakFonts.count] == 72);
 }
 """
 
@@ -163,7 +163,10 @@ def hud_roles() -> str:
         'int g_hudResolutionScalePct = 100, g_teamHudFont = 22;',
         block(layout, r"^int HudFontPx\("),
         team[team.index("static unsigned long g_teamFont ="):team.index("static void TeamHudDrawSiMark(")],
-        streak[streak.index("static unsigned long g_killStreakTitleFont ="):streak.index("static const int kKillStreakWindows")],
+        '#include "hud/satellite/skeeto_killstreak_hud.h"',
+        "static KillStreakHudSettings streakHud{};",
+        block(streak, "struct KillStreakFonts") + ";",
+        "static KillStreakFonts streakFonts;",
         block(streak, r"^static void KillStreakHudEnsureFonts\("),
         block(streak, r"^void KillStreakHudInvalidateFont\("),
     ))
