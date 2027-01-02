@@ -9,6 +9,7 @@
 #include "clientux/combat/skeeto_hit_feedback_runtime_externs.h"
 #include "clientux/combat/skeeto_attack_attribution.h"
 #include "clientux/combat/skeeto_cf_feedback_runtime.h"
+#include "clientux/listen/skeeto_listen_local.h"
 #include "clientux/listen/skeeto_listen_local_externs.h"
 #include "settings/skeeto_hit_feedback_settings.h"
 #include "clientux/combat/skeeto_client_dmg_num.h"
@@ -40,8 +41,8 @@ static int g_healthProxyHooks = 0;
 static int g_ckptDmgTankLast = -1;
 static int g_ckptDmgWitchLast = -1;
 static bool g_ckptDmgHaveSample = false;
-int g_ckptWitchCachedId = 0;
-int g_ckptTankCachedId = 0;
+static int g_ckptWitchCachedId = 0;
+static int g_ckptTankCachedId = 0;
 
 static bool NeedHealthProxyWorkLocal() {
 	return HitModeSiAllowed() || AttackAirborneTrackingWanted() || CfFeedbackWanted();
@@ -239,10 +240,42 @@ static bool HpAimHitConfirm(void* ent, float maxDist, float minDot, HpAimCache& 
 	const float dot = (dx * cache.forward[0] + dy * cache.forward[1] + dz * cache.forward[2]) / len;
 	return std::isfinite(dot) && dot >= minDot;
 }
-void CheckpointDmgReset() {
+
+void CheckpointDmgResetSample() {
 	g_ckptDmgTankLast = -1;
 	g_ckptDmgWitchLast = -1;
 	g_ckptDmgHaveSample = false;
+}
+
+void CheckpointDmgResetMap() {
+	CheckpointDmgResetSample();
+	g_ckptWitchCachedId = 0;
+	g_ckptTankCachedId = 0;
+}
+
+void CheckpointOnTankSpawn(int userId) {
+	const int entity = userId > 0 ? EngPlayerForUserID(userId) : 0;
+	if (entity > 0) g_ckptTankCachedId = entity;
+}
+
+bool CheckpointObserveWitch(int entity) {
+	if (entity <= 0) return false;
+	g_ckptWitchCachedId = entity;
+	return true;
+}
+
+int CheckpointWitchKillTarget(void* event) {
+	// An explicit zero is not a missing event field.
+	return EvInt(event, "witchid", g_ckptWitchCachedId);
+}
+
+void CheckpointOnWitchKilled() {
+	g_ckptWitchCachedId = 0;
+}
+
+bool CheckpointReadHostWitchHealth(int* health, int* maximum) {
+	return ListenIsHost() && g_ckptWitchCachedId > 0
+		&& ListenReadWitchHealth(g_ckptWitchCachedId, health, maximum);
 }
 
 static bool CheckpointDmgWanted() {
@@ -359,7 +392,7 @@ static int CheckpointFindAliveTank(void** outEnt, float* outPos) {
 }
 
 // O(1)/O(8): cached Trace id, then g_witchId slots. Never scan EntHighestIndex here.
-static bool CheckpointWitchReadPos(int id, void** outEnt, float* outPos) {
+static bool CheckpointWitchReadPos(int id, float (&outPos)[3]) {
 	if (id <= 0 || id >= 2048) return false;
 	if (!IsWitchClass(EntNetClassName(id))) return false;
 	void* e = EntGet(id);
@@ -373,16 +406,14 @@ static bool CheckpointWitchReadPos(int id, void** outEnt, float* outPos) {
 	if (orgOff < 0 || orgOff > 0x4000) return false;
 	const float* o = (const float*)((const uint8_t*)e + orgOff);
 	if (!PtrCommitted(o)) return false;
-	if (outEnt) *outEnt = e;
-	if (outPos) { outPos[0] = o[0]; outPos[1] = o[1]; outPos[2] = o[2]; }
+	memcpy(outPos, o, sizeof(outPos));
 	return true;
 }
 
-static int CheckpointFindWitchTarget(void** outEnt, float* outPos) {
-	if (outEnt) *outEnt = nullptr;
+static int CheckpointFindWitchTarget(float (&outPos)[3]) {
 	if (!g_entlist) return 0;
 
-	if (CheckpointWitchReadPos(g_ckptWitchCachedId, outEnt, outPos))
+	if (CheckpointWitchReadPos(g_ckptWitchCachedId, outPos))
 		return g_ckptWitchCachedId;
 
 	float eye[3]{};
@@ -395,14 +426,11 @@ static int CheckpointFindWitchTarget(void** outEnt, float* outPos) {
 	}
 
 	int bestId = 0;
-	void* bestE = nullptr;
-	float bestPos[3]{};
 	float bestScore = -1e30f;
 	for (int i = 0; i < 8; ++i) {
 		const int id = g_witchId[i];
-		void* e = nullptr;
 		float pos[3]{};
-		if (!CheckpointWitchReadPos(id, &e, pos)) continue;
+		if (!CheckpointWitchReadPos(id, pos)) continue;
 		float score = 0.f;
 		if (haveAim) {
 			const float dx = pos[0] - eye[0], dy = pos[1] - eye[1], dz = pos[2] + 40.f - eye[2];
@@ -412,37 +440,26 @@ static int CheckpointFindWitchTarget(void** outEnt, float* outPos) {
 		}
 		if (!bestId || score > bestScore) {
 			bestId = id;
-			bestE = e;
-			bestPos[0] = pos[0]; bestPos[1] = pos[1]; bestPos[2] = pos[2];
+			memcpy(outPos, pos, sizeof(outPos));
 			bestScore = score;
 		}
 	}
-	if (!bestId) {
-		g_ckptWitchCachedId = 0;
-		return 0;
-	}
 	g_ckptWitchCachedId = bestId;
-	if (outEnt) *outEnt = bestE;
-	if (outPos) { outPos[0] = bestPos[0]; outPos[1] = bestPos[1]; outPos[2] = bestPos[2]; }
 	return bestId;
 }
 
 // Paint / game thread. O(1) when options off; two int reads on local survivor when on.
 // Positive local deltas drive Tank/Witch hit FX and damage numbers (own hits only).
 void SiHealthCheckpointDmgPaintPump() {
-	if (!CheckpointDmgWanted()) {
-		if (g_ckptDmgHaveSample) CheckpointDmgReset();
-		return;
-	}
-	if (!g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()
+	if (!CheckpointDmgWanted() || !g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()
 		|| !FeedbackLocalSurvivorActive() || !g_engine || !EngInGame()) {
-		if (g_ckptDmgHaveSample) CheckpointDmgReset();
+		if (g_ckptDmgHaveSample) CheckpointDmgResetSample();
 		return;
 	}
 	const int local = g_dbgLocalEnt.load(std::memory_order_relaxed);
-	if (local <= 0) { CheckpointDmgReset(); return; }
+	if (local <= 0) { CheckpointDmgResetSample(); return; }
 	void* me = EntGet(local);
-	if (!EntReadable(me)) { CheckpointDmgReset(); return; }
+	if (!EntReadable(me)) { CheckpointDmgResetSample(); return; }
 	WitchHpApplyPending();
 
 	int tankDmg = -1, witchDmg = -1;
@@ -492,9 +509,8 @@ void SiHealthCheckpointDmgPaintPump() {
 	if (witchDmg >= 0 && g_ckptDmgWitchLast >= 0 && witchDmg > g_ckptDmgWitchLast
 		&& !ListenDamageSourceAvailable(ListenDamageSource::Witch)) {
 		const int delta = witchDmg - g_ckptDmgWitchLast;
-		void* witchEnt = nullptr;
 		float pos[3]{};
-		const int witchId = CheckpointFindWitchTarget(&witchEnt, pos);
+		const int witchId = CheckpointFindWitchTarget(pos);
 		if (CfFeedbackWanted()) CfFeedbackEnqueue(1, CfFeedbackWitchTarget(witchId), delta, 1, 0, 2);
 		if (witchId > 0) {
 			ClientUxDmgOnWitchEnt(witchId, pos, delta);

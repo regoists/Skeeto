@@ -116,7 +116,8 @@ static bool g_pendingCommonHit=false, g_haveImpactPos=false, g_optHitHead=false;
 static std::atomic<DWORD> g_lastLocalGunImpactAt{0};
 static DWORD g_headTraceImpactAt=0;
 static float g_lastImpactPos[3]{};
-static int g_localUserId=7, eventUserId=7, g_headTraceEntity=0, g_ckptWitchCachedId=0;
+static int g_localUserId=7, eventUserId=7, g_headTraceEntity=0;
+static bool CheckpointObserveWitch(int){assert(false);return false;}
 static int g_offCheckpointDamageToWitch=-1, g_commonHitLogLeft=0;
 static constexpr int g_offTeam=1, g_offZombieClass=2;
 static int cfHits=0, oldFeedback=0;

@@ -28,9 +28,14 @@ unsigned SiDamageGeneration(int ent);
 unsigned SiDamageEpoch();
 
 void DrainHpDropQueue();
-void CheckpointDmgReset();
+// Checkpoint damage and the last observed boss have different lifetimes.
+void CheckpointDmgResetSample();
+void CheckpointDmgResetMap();
+void CheckpointOnTankSpawn(int userId);
+bool CheckpointObserveWitch(int entity);
+int CheckpointWitchKillTarget(void* event);
+void CheckpointOnWitchKilled();
+bool CheckpointReadHostWitchHealth(int* health, int* maximum);
 
 extern int g_hpTrackEnt;
 extern DWORD g_hpTrackUntil;
-extern int g_ckptWitchCachedId;
-extern int g_ckptTankCachedId;

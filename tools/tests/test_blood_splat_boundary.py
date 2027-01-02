@@ -31,7 +31,7 @@ static void EngEmitLocalSfxBus(const char*, float, SfxEmitBus) { ++emitted; }
 static void HitFeedbackResetStyleStreaks() {}
 struct FxJob { struct { std::shared_ptr<int> overlaySequence; } fx; };
 static FxJob g_fxJobs[2][4];
-static int g_fxJobN, g_fxWriteBuffer, g_hpDropN, g_damageEventCount, g_ckptWitchCachedId, g_ckptTankCachedId;
+static int g_fxJobN, g_fxWriteBuffer, g_hpDropN, g_damageEventCount;
 static std::atomic<bool> g_fxJobsPending, g_hpDropsPending, g_damageEventsPending, g_overlayBoundaryClearPending;
 static std::atomic<unsigned> g_feedbackQueueEpoch;
 static DWORD g_lastLocalGunImpactAt, g_pendingCommonHitAt, g_overlayClearAt;
@@ -40,7 +40,7 @@ static CRITICAL_SECTION g_fxHpCs;
 static void FxHpCsEnsure() { static bool ready = false; if (!ready) { InitializeCriticalSection(&g_fxHpCs); ready = true; } }
 static void HitFeedbackClearOverlay() {}
 static void ClearCiImpactsLocked() {} static void LocalPlayResetHpLives() {} static void ResetHeadHitRuntime() {}
-static void CheckpointDmgReset() {} static void ElimCkptResetSample() {} static void DamageSourceHudClear() {}
+static void CheckpointDmgResetMap() {} static void ElimCkptResetSample() {} static void DamageSourceHudClear() {}
 static void FriendlyFireHudClear() {} static void SiAggroHudClear() {} static void WitchRageHudClear() {}
 static void WitchHpHudClear() {} static void BossDmgBoardClear() {} static void IgniteHudClear() {}
 

@@ -143,9 +143,9 @@ static void LocalPlayResetHpLives() {
     g_hpLocalSiEnt=0; g_hpLocalSiEntity=nullptr; g_hpLocalSiGeneration=0; g_hpLocalSiUntil=0;
 }
 static int g_offCheckpointDamageToTank = -1;
-static int g_ckptWitchCachedId = 0, g_ckptTankCachedId = 0;
 static void ElimCkptResetSample() {}
-static void CheckpointDmgReset() {}
+static void CheckpointDmgResetMap() {}
+static void CheckpointDmgResetSample() {}
 static void SiAggroHudClear() {}
 static void WitchRageHudClear() {}
 static void WitchHpHudClear() {}
