@@ -18,6 +18,7 @@ FIXTURE = r'''
 #include "view/skeeto_xhair_style.h"
 #include "view/skeeto_xhair_texture.h"
 #include "platform/skeeto_game_files.h"
+#include "platform/skeeto_game_paths.h"
 #include "settings/skeeto_settings_registry.h"
 #include "test_support/settings_capture.h"
 #include "shared/skeeto_ui_text.h"
@@ -30,7 +31,7 @@ FIXTURE = r'''
 #include <vector>
 
 #include "test_support/game_window_fixture.h"
-char g_gameL4d2Dir[MAX_PATH]{};
+const char* const g_gameL4d2Dir = "";
 static int screenHeight=1080;
 static bool workshop=false;
 static std::vector<std::string> mounted;
