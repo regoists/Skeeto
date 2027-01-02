@@ -29,6 +29,7 @@ FIXTURE = r'''
 #include <string>
 #include <utility>
 #include <type_traits>
+#include <thread>
 #include <vector>
 
 #include "test_support/game_window_fixture.h"
@@ -385,6 +386,59 @@ static void CheckTextureCatalog() {
     }
 }
 
+static std::vector<unsigned> Pixels(const XhairDrawing& drawing) {
+    const int win=drawing.WindowSize();
+    std::vector<unsigned> pixels(win*win);
+    Gdiplus::Bitmap bmp(win,win,win*4,PixelFormat32bppPARGB,reinterpret_cast<BYTE*>(pixels.data()));
+    Gdiplus::Graphics gfx(&bmp);
+    drawing.Draw(gfx,win*.5f,win*.5f);
+    assert(gfx.GetLastStatus()==Gdiplus::Ok);
+    return pixels;
+}
+
+static void CheckPublication() {
+    LoadText("xhair=1\nxhair_style=0\n");
+    const XhairDrawing window{XhairReadStaticStyle(),1440};
+    const XhairDrawing surface{XhairReadStaticStyle(),720};
+    assert(window.style.enabled && window.WindowSize()==88 && surface.WindowSize()==66);
+    assert(window.WindowSize()==88);
+
+    // The UI has already chosen a canvas. A menu change before rasterization
+    // must not change the pixels or the cache key of that pending frame.
+    const auto before=Pixels(window);
+    assert(XhairCycle(&XhairSettings::style,1,kXhairStyleCount));
+    assert(XhairCycle(&XhairSettings::style,1,kXhairStyleCount));
+    const XhairDrawing next{XhairReadStaticStyle(),1440};
+    assert(next.style.index==2 && !(next==window));
+    assert(Pixels(window)==before && Pixels(next)!=before);
+    XhairToggle(&XhairSettings::enabled);
+    assert(!XhairReadStaticStyle().enabled && window.style.enabled);
+
+    LoadText("xhair=1\nxhair_style=0\nxhair_p0=9,200,24,16,8,12,4,100\nxhair_p1=0,50,2,0,1,0,0,10\n");
+    const XhairDrawing a{XhairReadStaticStyle(),1080};
+    const auto& t=a.style;
+    assert(t.enabled && !t.index && t.color==9 && t.size==200 && t.length==24 && t.gap==16);
+    assert(t.thick==8 && t.dot==12 && t.outline==4 && t.alpha==100);
+    assert(XhairCycle(&XhairSettings::style,1,kXhairStyleCount));
+    const XhairDrawing b{XhairReadStaticStyle(),1080};
+    assert(b.style.index==1 && b.style.color==0 && b.style.alpha==10);
+    std::atomic_bool ready{false};
+    std::thread reader([&] {
+        ready=true;
+        for(int i=0;i<50000;++i){
+            const XhairDrawing frame{XhairReadStaticStyle(),1080};
+            assert(frame==a || frame==b);
+        }
+    });
+    while(!ready)std::this_thread::yield();
+    for(int i=0;i<5000;++i)
+        assert(XhairCycle(&XhairSettings::style,(i&1)?1:-1,kXhairStyleCount));
+    reader.join();
+    assert(XhairAdjust(&XhairTune::size,10,50,200) && XhairReadStaticStyle().size==60);
+    XhairResetCurrentStyle();
+    assert(XhairReadStaticStyle().size==100 && XhairReadStaticStyle().dot==3);
+}
+
 int main() {
     LoadText("");
     assert(!g_xhairSettings.enabled && g_xhairSettings.style == 1 && XhairT().dot == 3);
@@ -464,19 +518,21 @@ int main() {
     Gdiplus::GdiplusStartupInput in;
     ULONG_PTR token = 0;
     assert(Gdiplus::GdiplusStartup(&token, &in, nullptr) == Gdiplus::Ok);
-    XhairSetDrawHeight(1080);
+    CheckPublication();
     for (int style = 0; style < kXhairStyleCount; ++style) {
         if (!style) LoadText("xhair_style=0\n");
         else assert(XhairCycle(&XhairSettings::style,1,kXhairStyleCount));
         assert(g_xhairSettings.style==style);
         XhairResetCurrentStyle();
-        const int size = XhairWantWin();
+        const XhairDrawing drawing{XhairReadStaticStyle(),1080};
+        assert(drawing.style.index==style);
+        const int size = drawing.WindowSize();
         assert(size >= 32 && size <= 512);
         Gdiplus::Bitmap bmp(size, size, PixelFormat32bppPARGB);
         {
             Gdiplus::Graphics gfx(&bmp);
             gfx.Clear(Gdiplus::Color(0, 0, 0, 0));
-            XhairDrawAll(gfx, size * .5f, size * .5f);
+            drawing.Draw(gfx, size * .5f, size * .5f);
             assert(gfx.GetLastStatus() == Gdiplus::Ok);
         }
         Gdiplus::Color pixel;

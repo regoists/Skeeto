@@ -76,18 +76,26 @@ static bool __fastcall upstream(void*,void*,float,void*) { ++upstreamCalls;retur
 '''
 
 DRAW_BOUNDARIES = r'''
-static int g_xhairDrawH=0,g_hudXhairSig=0,g_hudXhairDrawH=0,g_hudXhairWin=0,g_hudXhairId=99;
+static XhairDrawing g_hudXhairDrawing{};
+static int g_hudXhairWin=0,g_hudXhairId=99;
 static bool g_hudXhairOk=false,g_hudXhairAttempted=false,bakeResult=false;
 static float g_hudXhairUv=1;
-static int drawHeight=720,style=3,windowSize=64,bakes=0,fallbacks=0,textures=0;
+static int drawHeight=720,styleIndex=3,windowSize=64,bakes=0,fallbacks=0,textures=0;
 static bool suppressed=false,surfaceReady=true,screenReady=true;
 static bool SkeetoXhairSuppressed() { return suppressed; }
 static bool MenuEnsureSurf() { return surfaceReady; }
 static bool SurfGetScreenSize(int* w,int* h) { *w=1280;*h=drawHeight;return screenReady; }
-int XhairWantWin() { return windowSize; }
-void XhairSetDrawHeight(int h) { g_xhairDrawH=h; }
-int XhairStyleSig() { return style; }
-static bool XhairBakeHudTexture() { ++bakes;return bakeResult; }
+XhairStaticStyle XhairReadStaticStyle() {
+    XhairStaticStyle value{};
+    value.index=static_cast<unsigned char>(styleIndex);
+    value.enabled=fixtureXhair.enabled;
+    return value;
+}
+int XhairDrawing::WindowSize() const { return windowSize; }
+static bool XhairBakeHudTexture(const XhairDrawing& drawing,int win) {
+    assert(drawing.height==drawHeight && drawing.style.index==styleIndex && win==windowSize);
+    ++bakes;return bakeResult;
+}
 static void SurfColor(int,int,int,int) {}
 static int centerLines=0;
 static void SurfLine(int,int,int,int) { ++centerLines; }
@@ -96,7 +104,7 @@ static bool suiteActive=false;
 static bool XhairSuiteActive() { return suiteActive; }
 static bool HudSuitesReplacingWeapon() { return true; }
 static void SurfDrawTexturedUv(int,int,int,int,int,float,float,float,float) { ++textures; }
-static void XhairDrawHudFallback(int,int) { ++fallbacks; }
+static void XhairDrawHudFallback(const XhairDrawing&,int,int) { ++fallbacks; }
 static int g_hudXhairIds[5]={-1,-1,-1,-1,-1},allocatedIds=0;
 static bool g_hudXhairLoggedFail=false;
 static int createId(void*,bool) { return ++allocatedIds; }
@@ -356,13 +364,13 @@ int main() {
     SyncCenter(false,true);
     for (int i=0;i<120;++i) SurfDrawTpsAimCenter();
     assert(bakes==1 && fallbacks==120); // failed GDI bake is not retried every frame
-    ++style;XhairSurfacePaint();assert(bakes==2);
+    ++styleIndex;XhairSurfacePaint();assert(bakes==2);
     ++drawHeight;XhairSurfacePaint();assert(bakes==3);
     windowSize=128;bakeResult=true;XhairSurfacePaint();assert(bakes==4 && textures==1);
     for (int i=0;i<120;++i) XhairSurfacePaint();
     assert(bakes==4 && textures==121);
     XhairSurfaceInvalidate();XhairSurfacePaint();assert(bakes==5 && textures==122);
-    assert(g_xhairDrawH==drawHeight);
+    assert(g_hudXhairDrawing.height==drawHeight);
     for (int cycle=0;cycle<120;++cycle) for (int pot:{32,64,128,256,512}) {
         assert(SelectHudTexture(pot));
         assert(g_hudXhairId>=1 && g_hudXhairId<=5);

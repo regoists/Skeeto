@@ -35,11 +35,11 @@ static BOOL WINAPI RejectLayerUpdate(HWND, HDC, POINT*, SIZE*, HDC, POINT*, COLO
 
 #ifdef SKEETO_TEST_XHAIR_WINDOW
 #include "view/skeeto_xhair_window.h"
+#include "view/skeeto_xhair_style.h"
 #include <gdiplus.h>
 
 static int draws = 0;
-static int WindowSize() { return 64; }
-static void Draw(Gdiplus::Graphics& graphics, float x, float y) {
+void XhairDrawing::Draw(Gdiplus::Graphics& graphics, float x, float y) const {
     assert(x == 32.f && y == 32.f);
     graphics.Clear(Gdiplus::Color(0, 0, 0, 0));
     ++draws;
@@ -49,7 +49,9 @@ static void TestXhairWindow() {
     testGame = CreateWindowExW(0, L"STATIC", L"", WS_POPUP,
         0, 0, 64, 64, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
     assert(testGame);
-    XhairEnsureWindow(WindowSize);
+    // The UI resolves the active game before measuring its client area.
+    assert(ResolveGameWindow(GameWindowLookup::Refresh) == testGame);
+    XhairEnsureWindow(64);
     const HWND hwnd = XhairWindowHandle();
     assert(hwnd && !IsWindowVisible(hwnd) && !GetWindow(hwnd, GW_OWNER));
     const LONG required = WS_EX_NOACTIVATE | WS_EX_TRANSPARENT | WS_EX_LAYERED;
@@ -63,12 +65,19 @@ static void TestXhairWindow() {
     assert(PeekMessageW(&msg, testGame, WM_LBUTTONUP, WM_LBUTTONUP, PM_REMOVE));
     SendMessageW(hwnd, WM_CLOSE, 0, 0);
     assert(PeekMessageW(&msg, testGame, WM_CLOSE, WM_CLOSE, PM_REMOVE));
-    assert(XhairWindowPresent(64, {0, 0}, 7, true, Draw) && draws == 1);
+    XhairDrawing drawing{{},1080};
+    assert(XhairWindowPresent(64, {0, 0}, drawing, true) && draws == 1);
+    XhairWindowShow();
+    assert(XhairWindowPresent(64, {0, 0}, drawing, false) && draws == 1);
+    ++drawing.height;
+    assert(XhairWindowPresent(64, {0, 0}, drawing, false) && draws == 2);
+    ++drawing.style.color;
+    assert(XhairWindowPresent(64, {0, 0}, drawing, false) && draws == 3);
     XhairUiHide();
     assert(!IsWindowVisible(hwnd));
     XhairUiDestroyWindow("map boundary");
     assert(!IsWindow(hwnd) && !XhairWindowHandle());
-    XhairEnsureWindow(WindowSize);
+    XhairEnsureWindow(64);
     assert(XhairWindowHandle() && !IsWindowVisible(XhairWindowHandle()));
     XhairWindowFinish();
     assert(!XhairWindowHandle());

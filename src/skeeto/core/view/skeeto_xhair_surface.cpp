@@ -24,25 +24,24 @@ static int g_hudXhairId = -1;
 // its ID; no unproven texture-delete or resize ABI is needed.
 static int g_hudXhairIds[5] = {-1, -1, -1, -1, -1}; // 32 .. 512
 static int g_hudXhairWin = 0;
-static int g_hudXhairSig = 0;
-static int g_hudXhairDrawH = 0;
+static XhairDrawing g_hudXhairDrawing{};
 static float g_hudXhairUv = 1.f;
 static bool g_hudXhairOk = false;
 static bool g_hudXhairAttempted = false;
 static bool g_hudXhairLoggedFail = false;
 static constexpr int kHudXhairCanvas = 512;
 
-static void XhairDrawHudFallback(int cx, int cy) {
-	const XhairTune& t = XhairT();
+static void XhairDrawHudFallback(const XhairDrawing& drawing, int cx, int cy) {
+	const auto& t = drawing.style;
 	int a = (t.alpha * 255) / 100;
 	if (a < 16) a = 16;
 	if (a > 255) a = 255;
-	const COLORREF rgb = kXhairColorRgb[(t.color >= 0 && t.color < kXhairColorCount) ? t.color : 2];
-	int length = (int)(XhairScaleF(t.length, 1.f) + 0.5f);
-	int gap = (t.gap <= 0) ? 0 : (int)(XhairScaleF(t.gap, 0.f) + 0.5f);
-	int thick = (int)(XhairScaleF(t.thick, 1.f) + 0.5f);
-	int outline = (t.outline <= 0) ? 0 : (int)(XhairScaleF(t.outline, 1.f) + 0.5f);
-	int dot = (t.dot <= 0) ? 0 : (int)(XhairScaleF(t.dot, 1.f) + 0.5f);
+	const COLORREF rgb = kXhairColorRgb[(t.color < kXhairColorCount) ? t.color : 2];
+	int length = (int)(drawing.Scale(t.length, 1.f) + 0.5f);
+	int gap = (t.gap <= 0) ? 0 : (int)(drawing.Scale(t.gap, 0.f) + 0.5f);
+	int thick = (int)(drawing.Scale(t.thick, 1.f) + 0.5f);
+	int outline = (t.outline <= 0) ? 0 : (int)(drawing.Scale(t.outline, 1.f) + 0.5f);
+	int dot = (t.dot <= 0) ? 0 : (int)(drawing.Scale(t.dot, 1.f) + 0.5f);
 	if (length < 1) length = 1;
 	if (thick < 1) thick = 1;
 	const int ht = thick / 2;
@@ -73,8 +72,7 @@ static void XhairDrawHudFallback(int cx, int cy) {
 	}
 }
 
-static bool __declspec(noinline) XhairBakeHudTexture() {
-	const int win = XhairWantWin();
+static bool __declspec(noinline) XhairBakeHudTexture(const XhairDrawing& drawing, int win) {
 	if (win < 32)
 		return false;
 	XhairGdiplusInit();
@@ -119,7 +117,7 @@ static bool __declspec(noinline) XhairBakeHudTexture() {
 	gfx.Clear(Gdiplus::Color(0, 0, 0, 0));
 	if (ss != 1)
 		gfx.ScaleTransform((Gdiplus::REAL)ss, (Gdiplus::REAL)ss);
-	XhairDrawAll(gfx, (float)win * 0.5f, (float)win * 0.5f);
+	drawing.Draw(gfx, (float)win * 0.5f, (float)win * 0.5f);
 
 	Gdiplus::BitmapData bd{};
 	Gdiplus::Rect lockRc(0, 0, pot, pot);
@@ -174,13 +172,14 @@ static bool __declspec(noinline) XhairBakeHudTexture() {
 	if (!s_logged) {
 		s_logged = true;
 		Log("xhairHUD baked id=%d win=%d content=%d pot=%d ss=%d uv=%.3f maxA=%d sh=%d",
-			g_hudXhairId, win, content, pot, ss, g_hudXhairUv, maxA, XhairDrawHeight());
+			g_hudXhairId, win, content, pot, ss, g_hudXhairUv, maxA, drawing.height);
 	}
 	return true;
 }
 
 void XhairSurfacePaint() {
-	if (!g_xhairSettings.enabled) return;
+	const XhairStaticStyle style = XhairReadStaticStyle();
+	if (!style.enabled) return;
 	if (SkeetoXhairSuppressed()) return;
 	if (!g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()) return;
 	if (!g_engine || !EngInGame()) return;
@@ -190,17 +189,15 @@ void XhairSurfacePaint() {
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh) || sw < 80 || sh < 80) return;
 
-	XhairSetDrawHeight(sh);
-	const int win = XhairWantWin();
-	const int sig = XhairStyleSig();
+	const XhairDrawing drawing{style, sh};
+	const int win = drawing.WindowSize();
 
 	// A failed bake falls back to cheap geometry until the user changes the
 	// style/size or the resolution changes. Never retry GDI+ allocation per Paint.
-	if (!g_hudXhairAttempted || g_hudXhairSig != sig || g_hudXhairDrawH != sh || g_hudXhairWin != win) {
-		g_hudXhairOk = XhairBakeHudTexture();
+	if (!g_hudXhairAttempted || !(g_hudXhairDrawing == drawing) || g_hudXhairWin != win) {
+		g_hudXhairOk = XhairBakeHudTexture(drawing, win);
 		g_hudXhairAttempted = true;
-		g_hudXhairSig = sig;
-		g_hudXhairDrawH = sh;
+		g_hudXhairDrawing = drawing;
 		g_hudXhairWin = win;
 	}
 	if (g_hudXhairOk && g_hudXhairId >= 0 && g_hudXhairWin >= 32) {
@@ -212,7 +209,7 @@ void XhairSurfacePaint() {
 		SurfDrawTexturedUv(x0, y0, x0 + box, y0 + box, g_hudXhairId, 0.f, 0.f, uv, uv);
 		return;
 	}
-	XhairDrawHudFallback(sw / 2, sh / 2);
+	XhairDrawHudFallback(drawing, sw / 2, sh / 2);
 }
 
 void XhairSurfaceInvalidate() {

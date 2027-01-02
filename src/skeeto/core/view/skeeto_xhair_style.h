@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdio>
+#include <cstring>
 
 namespace Gdiplus { class Graphics; }
 
@@ -73,9 +74,23 @@ void TexXhairRememberCurrent();
 void TexXhairApplyCurrent();
 void TexXhairSelectMaterial(const char* material, int defaultSize);
 
-void XhairSetDrawHeight(int height);
-int XhairDrawHeight();
-float XhairScaleF(int logical, float minv);
-int XhairWantWin();
-int XhairStyleSig();
-void XhairDrawAll(Gdiplus::Graphics& graphics, float cx, float cy);
+// A single lock-free publication pairs one preset and its complete tune.
+// Sizes are in logical pixels. The renderer supplies its own viewport height.
+struct XhairStaticStyle {
+	unsigned char index, size, length, gap, dot, alpha;
+	unsigned char color : 7, enabled : 1;
+	unsigned char thick : 4, outline : 4;
+};
+XhairStaticStyle XhairReadStaticStyle();
+
+struct XhairDrawing {
+	XhairStaticStyle style;
+	int height;
+
+	bool operator==(const XhairDrawing& other) const {
+		return height == other.height && std::memcmp(&style, &other.style, sizeof(style)) == 0;
+	}
+	float Scale(int logical, float minimum) const;
+	int WindowSize() const;
+	void Draw(Gdiplus::Graphics& graphics, float cx, float cy) const;
+};
