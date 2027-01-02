@@ -9,6 +9,7 @@
 #include "bus/skeeto_proxy_bridge.h"
 #include "menu/shell/skeeto_menu_pages.h"
 #include "bus/skeeto_host.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "shared/skeeto_runtime.h"
 #include "shared/ui_ids/combat.generated.h"

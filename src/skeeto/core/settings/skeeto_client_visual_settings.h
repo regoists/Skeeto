@@ -1,6 +1,7 @@
 #pragma once
 
 #include "bus/skeeto_host.h"
+#include "clientux/system/skeeto_bot_names.h"
 #include "clientux/system/skeeto_spotlight.h"
 
 #include <cstdio>

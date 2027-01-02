@@ -11,6 +11,7 @@
 #include "view/skeeto_freecam_fpb.h"
 #include "bus/skeeto_proxy_bridge.h"
 #include "bus/skeeto_host.h"
+#include "bus/skeeto_paint_boundary.h"
 #include "bus/engine/skeeto_netvars.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "shared/skeeto_runtime.h"

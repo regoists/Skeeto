@@ -183,7 +183,7 @@
 #include "hud/satellite/skeeto_cache_offload_hud.h"
 #include "hud/satellite/skeeto_adren_shove_hud.h"
 #include "hud/world/skeeto_finale_rescue_hud.h"
-#include "hud/world/skeeto_ammo_map_hud_runtime.h"
+#include "hud/ammo/skeeto_ammo_hud.h"
 #include "bus/commands/skeeto_skcmd_helpers.h"
 #include "bus/commands/skeeto_skcmd_decls.h"
 #include "bus/commands/skeeto_kb_list_section.h"
@@ -198,6 +198,9 @@
 #include "platform/skeeto_workshop.h"
 #include "clientux/combat/skeeto_attack_attribution.h"
 #include "bus/skeeto_host.h"
+#include "bus/skeeto_paint_boundary.h"
+#include "hud/world/skeeto_map_hud.h"
+#include "hud/satellite/skeeto_revive_hud.h"
 #include "bus/commands/skeeto_skcmd_register.h"
 #include "bus/skeeto_ui_reload.h"
 #include "bus/skeeto_ui_reload_bus_externs.h"
@@ -470,7 +473,6 @@ void HudRefreshResolutionScale();
 int g_optSfxVol = 100;
 // g_optIcon / hit_mode / style channels -> skeeto_hit_feedback_settings.*
 // g_optBossHitActiveOnly → skeeto_clientux_settings.*
-bool g_optKillFx = false;
 // skeeto_particle_* -> skeeto_hit_feedback_settings.*
 bool HudMenuPage(int page) {
 	return g_menuVisible && !g_menuParked && g_menuPage == page;
@@ -557,7 +559,6 @@ bool g_optWorldFriendlyFireDmgNum = false;
 // Reload / next-fire radial near crosshair — twin arc gate.
 bool g_reloadOverlaySuppressXhair = false; // Paint thread, refreshed before every crosshair dispatch
 // Hazard tags — ground molotov / bile jar / Spitter acid duration.
-bool g_optWorldBlackWhite = false;  // teammate black-and-white badge above their world bar
 bool g_worldHudRealism = false;
 // Per-character survivor outline color. -1 means server/game default (no override).
 // Character order matches Team HUD: Nick, Rochelle, Coach, Ellis, Bill, Zoey, Francis, Louis.
@@ -2651,13 +2652,6 @@ static void InputFocusTick() {
 	const DWORD leftMs = g_focusLeftAt ? (GetTickCount() - g_focusLeftAt) : 0;
 	Log("input-focus restore foreground=%d focus=%d capture=%d ingame=%d left=%lums",
 		fgGame, focusGame, cap != nullptr, int(g_paintInGame.load(std::memory_order_relaxed)), leftMs);
-}
-
-void StatusHudNameId(wchar_t* out, int outN, const wchar_t* name, int uid, bool showUid) {
-	if (!out || outN <= 0) return;
-	const wchar_t* n = (name && name[0]) ? name : L"?";
-	if (showUid && uid > 0) swprintf_s(out, outN, L"%s（%d）", n, uid);
-	else swprintf_s(out, outN, L"%s", n);
 }
 
 const wchar_t* ThrowLandStyleName() {

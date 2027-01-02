@@ -14,7 +14,6 @@ extern int g_finaleHudFont;
 extern int g_finaleHudScale;
 extern int g_finaleHudLayoutFont;
 
-void ClampInteractHud();
 void HazHudResetPos();
 void ClampHazHud();
 void AdrenHudInvalidateFont();

@@ -5,6 +5,7 @@
 #include "clientux/scan/skeeto_outline_slots.h"
 #include "menu/pages/skeeto_interact_scan_menu.h"
 #include "bus/skeeto_host.h"
+#include "bus/skeeto_paint_boundary.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "settings/skeeto_scan_outline_settings.h"

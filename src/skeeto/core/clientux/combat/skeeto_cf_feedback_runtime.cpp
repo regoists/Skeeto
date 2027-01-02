@@ -6,6 +6,7 @@
 
 #include "bus/skeeto_proxy_bridge.h"
 #include "bus/skeeto_host.h"
+#include "bus/skeeto_paint_boundary.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "clientux/combat/skeeto_si_health.h"

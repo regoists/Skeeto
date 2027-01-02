@@ -3,6 +3,7 @@
 #include "menu/pages/skeeto_feedback_picker.h"
 #include "clientux/combat/skeeto_hit_feedback.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
+#include "settings/skeeto_hit_feedback_settings.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "clientux/combat/skeeto_style.h"
 #include "shared/skeeto_runtime.h"

@@ -5,6 +5,8 @@
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
+#include "hud/satellite/skeeto_satellite_hud_paint.h"
+#include "hud/satellite/skeeto_revive_hud.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "shared/skeeto_animation_clock.h"
 #include "shared/skeeto_runtime.h"
@@ -24,10 +26,10 @@ int g_revHudOffY = 168;
 int g_revHudFont = 20;
 int g_revHudScale = 100;
 int g_revHudLayoutFont = 20;
-unsigned long g_revHudFontId = 0;
-int g_revHudFontTall = 0;
-unsigned long g_revHudFontSmId = 0;
-int g_revHudFontSmTall = 0;
+static unsigned long g_revHudFontId = 0;
+static int g_revHudFontTall = 0;
+static unsigned long g_revHudFontSmId = 0;
+static int g_revHudFontSmTall = 0;
 
 void ClampReviveHud() { ClampHud6(&g_revHudAlign, &g_revHudOffX, &g_revHudOffY, &g_revHudFont, g_revHudAbs); }
 

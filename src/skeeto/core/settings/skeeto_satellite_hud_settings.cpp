@@ -4,6 +4,8 @@
 #include "hud/satellite/skeeto_satellite_hud_externs.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "bus/skeeto_host.h"
+#include "hud/satellite/skeeto_interact_hud.h"
+#include "hud/satellite/skeeto_revive_hud.h"
 #include "settings/skeeto_settings_registry.h"
 #include "hud/satellite/skeeto_haz_hud.h"
 

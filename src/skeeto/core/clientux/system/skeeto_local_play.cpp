@@ -11,6 +11,7 @@
 #include "clientux/system/skeeto_tank_predict.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
+#include "settings/skeeto_hit_feedback_settings.h"
 #include "bus/engine/skeeto_netvars.h"
 #include "shared/skeeto_runtime.h"
 #include "bus/helpers/skeeto_memread.h"

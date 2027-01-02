@@ -1,6 +1,7 @@
 #include "hud/team/skeeto_idle_swap_hud.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
+#include "bus/skeeto_paint_boundary.h"
 
 static DWORD g_idleSwapHudQuietUntil = 0;
 

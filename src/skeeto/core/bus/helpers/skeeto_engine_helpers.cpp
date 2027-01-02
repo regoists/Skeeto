@@ -3,6 +3,7 @@
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "shared/skeeto_fcvar_bits.h"
 #include "bus/skeeto_host.h"
+#include "bus/engine/skeeto_netvars.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "shared/skeeto_runtime.h"
 #include "shared/skeeto_trace_types.h"
@@ -575,6 +576,22 @@ bool CvarWriteValue(const char* name, const char* value) {
 	CvarWriteFlags(var, flagsBefore);
 	return true;
 }
+
+bool LocalEyePos(float* outEye, void** outViewer) {
+	if (!outEye || !g_entlist) return false;
+	const int local = EngLocal();
+	if (local <= 0) return false;
+	void* me = EntGet(local);
+	float origin[3], view[3]{0.f, 0.f, 62.f};
+	if (!EntReadBlock(me, g_offOrigin, origin, sizeof(origin))) return false;
+	if (g_offViewOffset >= 0 && g_offViewOffset <= 0x4000
+		&& !EntReadBlock(me, g_offViewOffset, view, sizeof(view))) return false;
+	// Publish only a complete sample. A failed field read already records its fault.
+	for (int i = 0; i < 3; ++i) outEye[i] = origin[i] + view[i];
+	if (outViewer) *outViewer = me;
+	return true;
+}
+
 void* EntGet(int i) {
 	using Fn = void*(__thiscall*)(void*, int);
 	return ((Fn)VGet(g_entlist, 3))(g_entlist, i);
@@ -706,7 +723,6 @@ void RefreshLocalUserId() {
 	}
 }
 // Source CONTENTS_* + TraceRay/TraceResult POD — see skeeto_trace_types.h
-#include "shared/skeeto_trace_types.h"
 
 struct TraceFilterSkip {
 	virtual bool ShouldHitEntity(void* ent, int) {

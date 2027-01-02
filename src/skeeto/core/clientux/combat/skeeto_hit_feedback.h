@@ -41,3 +41,6 @@ extern DWORD g_overlayClearAt;
 extern std::atomic_bool g_overlayBoundaryClearPending;
 extern std::atomic<unsigned> g_feedbackQueueEpoch;
 int HitFeedbackDiagSiStreak();
+
+void FireFX(const char* name, float x, float y, float z);
+void PlayHitSound(const char* relativePath);

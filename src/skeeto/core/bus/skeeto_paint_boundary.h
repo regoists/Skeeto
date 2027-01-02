@@ -19,3 +19,7 @@ void PumpBoundaryOverlayClear();
 void ClientUxApplyMapStableCvars();
 void HudPostMissionQuietBegin(const char* why);
 void HudMapEnterStableArm(const char* why);
+
+extern bool g_hudPostMissionQuiet;
+extern bool g_worldHudRealism;
+extern char g_elimLastMap[64];

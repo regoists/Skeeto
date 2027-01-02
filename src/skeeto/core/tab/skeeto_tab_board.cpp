@@ -11,6 +11,8 @@
 
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
+#include "bus/skeeto_paint_boundary.h"
+#include "hud/world/skeeto_map_hud.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "hud/team/skeeto_team_hud_icons.h"
 #include "platform/skeeto_player_resource.h"

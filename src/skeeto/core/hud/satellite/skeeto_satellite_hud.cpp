@@ -96,6 +96,13 @@ struct FriendlyFireHudRow {
 };
 static FriendlyFireHudRow g_friendlyFireHudRows[kFriendlyFireHudMaxRows]{};
 
+void StatusHudNameId(wchar_t* out, int outN, const wchar_t* name, int uid, bool showUid) {
+	if (!out || outN <= 0) return;
+	const wchar_t* n = (name && name[0]) ? name : L"?";
+	if (showUid && uid > 0) swprintf_s(out, outN, L"%s（%d）", n, uid);
+	else swprintf_s(out, outN, L"%s", n);
+}
+
 void TankTargetHudResetPos() {
 	g_tankTargetHudAlign = 4;
 	g_tankTargetHudOffX = 0;

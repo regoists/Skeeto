@@ -2,6 +2,7 @@
 #include "macro/session.h"
 #include "macro/skeeto_macro.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/skeeto_paint_boundary.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "bus/skeeto_game_window.h"
 #include "clientux/system/skeeto_semi_weapon.h"

@@ -5,3 +5,5 @@ inline constexpr int kSkeetoParticleManifestDefault = 32;
 
 extern bool g_optHitHead;
 extern bool g_optFeedbackInterruptSound;
+
+extern bool g_optKillFx;

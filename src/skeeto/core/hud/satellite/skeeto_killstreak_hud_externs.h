@@ -27,4 +27,3 @@ extern void* g_engine;
 extern std::atomic_bool g_run;
 
 bool SkeetoFeaturesOn();
-void PlayHitSound(const char* relativePath);

@@ -19,6 +19,8 @@
 #include "view/skeeto_tps_aim.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
+#include "clientux/system/skeeto_reload_progress.h"
+#include "bus/skeeto_paint_boundary.h"
 #include "bus/engine/skeeto_netvars.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "shared/skeeto_client_perf_types.h"

@@ -8,6 +8,7 @@
 #include "clientux/system/skeeto_game_events_shared.h"
 #include "bus/engine/skeeto_netvars.h"
 #include "bus/skeeto_host.h"
+#include "chapstats/skeeto_chapstats_events.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "settings/skeeto_chapstats_settings.h"
 #include "tab/skeeto_tab_avatar.h"

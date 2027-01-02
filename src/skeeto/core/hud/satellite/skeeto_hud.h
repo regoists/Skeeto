@@ -3,8 +3,8 @@
 #include "hud/team/skeeto_team_roster.h"
 #include "hud/world/skeeto_world_notice_players.h"
 
-// Public nest API + nest types. Internals stay as protos in skeeto_hud.cpp.
-// Menu / Save/Load / Wanted aggregation stay in proxy.
+// Transitional declarations for the remaining shared HUDs. Each independent
+// HUD keeps its paint, layout and settings declarations with its owner.
 
 constexpr int kTeamHudFontMin = kHudFontMin;
 constexpr int kTeamHudFontMax = kHudFontMax;
@@ -20,15 +20,7 @@ extern int g_teamHudY[kTeamHudCardMax];
 extern int g_selfHudX, g_selfHudY;
 COLORREF TeamHudHpCol(const TeamHudSlot& s);
 extern int g_teamHudPxOverride;
-extern int g_mapHudAlign, g_mapHudOffX, g_mapHudOffY, g_mapHudFont, g_mapHudScale;
-extern bool g_mapHudAbs;
-extern unsigned long g_mapHudFontId, g_mapHudFontSmId;
-extern int g_mapHudFontTall, g_mapHudFontSmTall;
-extern char g_mapHudLayoutStem[80];
-extern int g_mapHudLayoutScale, g_mapHudLayoutFontBase, g_mapHudLayoutFont;
 
-extern int g_revHudAlign, g_revHudOffX, g_revHudOffY, g_revHudFont, g_revHudScale;
-extern bool g_revHudAbs;
 extern int g_tankTargetHudAlign, g_tankTargetHudOffX, g_tankTargetHudOffY;
 extern int g_tankTargetHudFont, g_tankTargetHudScale;
 extern bool g_tankTargetHudAbs;
@@ -41,28 +33,18 @@ extern bool g_witchStartleHudAbs;
 extern unsigned long g_witchStartleFontId;
 extern int g_witchStartleFontTall;
 
-extern bool g_ammoHudAbs;
-extern int g_ammoHudOffX, g_ammoHudOffY, g_ammoHudFont, g_ammoHudScale;
 extern int g_itemHudAlign, g_itemHudOffX, g_itemHudOffY, g_itemHudScale;
 extern bool g_itemHudAbs;
 
-extern bool g_optTeamHud, g_optTeamWorldHud, g_optReviveHud, g_optTankTargetHud;
+extern bool g_optTeamHud, g_optTeamWorldHud, g_optTankTargetHud;
 extern bool g_optDamageSourceHud;
 extern bool g_optFriendlyFireHud, g_friendlyFireHudAll, g_optFriendlyFireReverseCompat;
 extern int g_damageSourceHudMode;
 extern bool g_optInteractHud;
-extern bool g_optCustomDirectorHud, g_optThrowNoticeHud, g_optWorldActionProgress;
-extern bool g_optWorldFriendlyFire, g_optAmmoHud, g_optItemHud, g_optMapHud;
-extern int g_ammoGfxStyle;   // 0 off / 1 segments / 3 straight bar; 2 is retired
-extern int g_ammoGfxPos;     // arc/bar: 0 up / 1 down / 2 left / 3 right (default 3)
-extern int g_ammoGfxScale;   // 50-200 shared size
-extern bool g_ammoSegAbs;    // segment free XY (kept when style==1)
-extern int g_ammoSegOffX;    // screen-pixel top-left via HudPlaceAbs
-extern int g_ammoSegOffY;
+extern bool g_optCustomDirectorHud, g_optThrowNoticeHud;
+extern bool g_optItemHud;
 extern bool g_optHideAllCustomHud;
 extern bool g_optMateLastLife, g_optMateSave, g_optMateLowHp;
-extern bool g_upgradeAmmoHudAbs;
-extern int g_upgradeAmmoHudAlign, g_upgradeAmmoHudOffX, g_upgradeAmmoHudOffY, g_upgradeAmmoHudScale;
 extern bool g_optBwSelfHud;
 extern bool g_bwSelfHudAbs;
 extern int g_bwSelfHudAlign, g_bwSelfHudOffX, g_bwSelfHudOffY, g_bwSelfHudScale;
@@ -74,8 +56,6 @@ bool NativeWorldNamesWanted();
 bool TeamHudEntityPaintWanted();
 bool TeamHudSteamAvatarsWanted();
 int TeamHudSteamAvatarAccounts(uint32_t* accounts, int capacity);
-void MapHudResetPos();
-void ReviveHudResetPos();
 void TankTargetHudResetPos();
 void TankTargetHudClamp();
 void InteractHudResetPos();
@@ -83,16 +63,12 @@ void WitchStartleHudResetPos();
 void TeamHudNormalizeLayout();
 const wchar_t* TeamHudStyleName(int s);
 void TeamHudResetPos();
-void AmmoHudResetPos();
-void UpgradeAmmoHudResetPos();
 void BwSelfHudResetPos();
 void ClampBwSelfHud();
 void DirHudResetPos();
 void ItemHudResetPos();
 void WitchStartleHudInvalidateFont();
-void MapHudNudgeScreen(int dx, int dy);
 void CapHudNudgeScreen(int dx, int dy);
-void ReviveHudNudgeScreen(int dx, int dy);
 void TankTargetHudNudgeScreen(int dx, int dy);
 extern bool g_damageSourceHudAbs;
 extern int g_damageSourceHudAlign, g_damageSourceHudOffX, g_damageSourceHudOffY;
@@ -113,8 +89,7 @@ void FriendlyFireHudClear();
 void FriendlyFireHudOnEvent(const PlayerInfo& attacker, const PlayerInfo& victim, bool localAttacker, int damage);
 void FriendlyFireHudPaint();
 
-// SiAggro / WitchRage / WitchHp / BossDmgBoard / Ignite HUDs. Layout globals live in
-// skeeto_hud.cpp; g_opt* and netvar offsets live in the proxy. Sampling stays on Paint.
+// SI aggro, Witch rage/HP, boss damage and ignition are sampled on Paint.
 extern bool g_optSiAggroHud, g_optWitchRageHud, g_optWitchHpHud, g_optBossDmgBoardHud, g_optIgniteHud;
 extern bool g_witchRageHudWander;
 extern bool g_siAggroHudAbs;
@@ -170,18 +145,8 @@ void IgniteHudPaint();
 void InteractHudNudgeScreen(int dx, int dy);
 void WitchStartleHudNudgeScreen(int dx, int dy);
 void TeamHudNudgeScreen(int dx, int dy);
-void AmmoHudNudgeScreen(int dx, int dy);
-void UpgradeAmmoHudNudgeScreen(int dx, int dy);
 void BwSelfHudNudgeScreen(int dx, int dy);
 void ItemHudNudgeScreen(int dx, int dy);
-void MapHudInvalidateFont();
-void MapHudPaintHud();
-void MapHudResolveText(const char* text, wchar_t (&out)[64]);
-bool MapHudChapterCounts(const char* stem, int* chapter, int* total);
-const wchar_t* MapHudMissionName(const char* stem, bool chapterName); // completed current-map cache only
-// Paint only. Official chapters resolve one localization token; custom names come from the mission cache.
-void MapHudCopyDisplayNames(const char* map, wchar_t* campaign, int campaignCap, wchar_t* chapter, int chapterCap);
-void MapHudMissionPump(const char* mode); // null cancels/clears on Paint
 const wchar_t* TeamHudPlayerSlotLabel(int slot);
 void TeamHudMatFlush();
 void TeamHudResetSurvivorSetCache();
@@ -211,22 +176,12 @@ void TeamHudPaintFaceAt(const TeamHudSlot& s, int layoutSlot, int fx, int fy, in
 float TeamHudReadProgressFrac(void* e, float* remainOut = nullptr);
 void TeamHudPaintHud();
 void CapHudInvalidateFont();
-void ReviveHudInvalidateFont();
 void CapHudPaint();
-void ReviveHudPaint();
 void TankTargetHudPaint(const RECT& notice);
 void InteractHudDropFont();
-void AmmoHudPaintHud();
-void UpgradeAmmoHudPaint();
 void BwSelfHudPaint();
 void HudOverlayAmmoArcPaint();
 void AmmoBarHudPaint();
-void AmmoSegHudPaint();
-void AmmoGfxHudPaint(); // paints active style (Wanted/paint entry)
-void ClampAmmoSegHud();
-void ClampAmmoGfxHud();
-void AmmoSegHudResetPos();
-void AmmoSegHudNudgeScreen(int dx, int dy);
 void HudOverlayReloadRingPaint();
 void ItemHudPaint();
 void DirectorHudPaint(RECT& bounds);
@@ -235,7 +190,6 @@ void WitchStartleHudPaint();
 void WitchStartleOnEvent(void* ev);
 
 // hud-nest extras
-extern int g_ammoHudLayoutFont;
 extern unsigned long g_dirFont;
 extern int g_dirFontPx;
 extern bool g_dirHudAbs;
@@ -249,17 +203,6 @@ extern int g_itemHudKit;
 extern int g_itemHudNade;
 extern int g_itemHudPills;
 extern DWORD g_itemHudSampleAt;
-extern int g_mapHudLayoutChapPct, g_mapHudLayoutGaugeSegs;
-extern int g_mapHudLayoutH1, g_mapHudLayoutH2;
-extern int g_mapHudLayoutW1, g_mapHudLayoutW2;
-extern int g_mapHudLayoutInner, g_mapHudLayoutPanelW, g_mapHudLayoutPanelH;
-extern wchar_t g_mapHudLayoutLine1[80];
-extern wchar_t g_mapHudLayoutLine2[80];
-extern unsigned long g_revHudFontId;
-extern unsigned long g_revHudFontSmId;
-extern int g_revHudFontSmTall;
-extern int g_revHudFontTall;
-extern int g_revHudLayoutFont;
 extern unsigned long g_teamFontSm;
 extern DWORD g_teamHudGatherPaintAt;
 extern bool g_teamHudNameVoted;
@@ -279,7 +222,6 @@ constexpr int kTeamCapJockey = 3;
 constexpr int kTeamCapNone = 0;
 constexpr int kTeamCapSmoker = 1;
 
-// Skeeto TAB board (proxy) reuses TeamHud / MapHud readers. No default arguments here.
 // Returns a canonical portrait index; only unresolved raw slots use cast fallback.
 // playerInfo must describe e at this sampling point (no engine queries or retained pointer).
 int TeamHudResolveAvatarProp(void* e, int rawProp, const PlayerInfo* playerInfo);
@@ -291,10 +233,6 @@ int TeamHudBindFace(int ch, bool incap);
 int TeamHudBindPlayerFace(uint32_t steamAccount, int ch, bool incap);
 COLORREF TeamHudCharColor(int ch);
 COLORREF TeamHudCapColor(int cap);
-void MapHudStem(const char* map, char* out, int outN);
-const wchar_t* MapHudCampaignName(int camp);
-int MapHudCampaignChapters(int camp);
-void MapHudParse(const char* stem, int* camp, int* chap);
 
 void DirHudNudgeScreen(int dx, int dy);
 

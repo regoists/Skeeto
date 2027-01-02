@@ -11,6 +11,7 @@
 #include "chapstats/skeeto_chapstats_model.h"
 #include "settings/skeeto_chapstats_settings.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
+#include "settings/skeeto_elim_hud_settings.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "tab/skeeto_tab_board.h"
 #include "platform/skeeto_player_resource.h"

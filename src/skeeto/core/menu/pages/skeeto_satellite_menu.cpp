@@ -2,6 +2,8 @@
 #include "clientux/system/skeeto_throw_land.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
+#include "hud/satellite/skeeto_interact_hud.h"
+#include "hud/satellite/skeeto_revive_hud.h"
 #include "shared/skeeto_runtime.h"
 #include "view/skeeto_xhair_palette.h"
 

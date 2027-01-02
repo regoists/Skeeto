@@ -5,6 +5,7 @@
 #include "hud/suites/common/skeeto_suite_canvas.h"
 #include "hud/suites/common/skeeto_suite_paint.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/skeeto_paint_boundary.h"
 #include "shared/skeeto_animation_clock.h"
 
 // Suite lifecycle: gating, per-frame setup, stock-HUD takeover and reset.

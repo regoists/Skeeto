@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def main():
-    source = locate("skeeto_hit_feedback.cpp").read_text(encoding="utf-8")
+    source = locate("skeeto_engine_helpers.cpp").read_text(encoding="utf-8")
     at = source.index("bool LocalEyePos(float* outEye, void** outViewer) {")
     end = source.index("\n}", at) + 2
     fixture = r'''

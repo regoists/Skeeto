@@ -5,6 +5,11 @@
 #endif
 #include <Windows.h>
 
+constexpr int kBotNameCount = 8;
+constexpr int kBotNameMaxUnits = 23;
+extern bool g_optClientBotNames;
+extern wchar_t g_clientBotNames[kBotNameCount][kBotNameMaxUnits + 1];
+
 struct PlayerInfo;
 // The caller of CopyForRole has already identified a survivor and resolved
 // its canonical portrait. The other two entry points sample the current pawn.

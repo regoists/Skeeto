@@ -2,6 +2,8 @@
 #include "hud/world/skeeto_world_notice.h"
 #include "bus/skeeto_ui_reload_bus_externs.h"
 #include "bus/skeeto_host.h"
+#include "hud/world/skeeto_map_hud.h"
+#include "hud/satellite/skeeto_revive_hud.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "bus/helpers/skeeto_hud_mat_cache.h"

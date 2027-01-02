@@ -13,3 +13,5 @@ enum ChapStatsScoreDetail {
 void ChapStatsOnEvent(const char* name, void* event);
 void ChapStatsBumpDamage(int uid, int damage);
 void ChapStatsBumpTakenDamage(int uid, int damage);
+
+bool ChapStatsSpecialTrackWanted();

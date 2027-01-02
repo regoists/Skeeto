@@ -14,11 +14,11 @@ HARNESS=r'''
 #include <cstdint>
 #include <initializer_list>
 #include "bus/helpers/skeeto_surf_helpers.h"
-static bool g_optAmmoHud=true,g_optAmmoHudSecClip=true,g_optAmmoHudClipOnly=false;
+bool g_optAmmoHud=true,g_optAmmoHudSecClip=true,g_optAmmoHudClipOnly=false;
 static bool preview=false,layout=false,quiet=false;
 static std::atomic_bool g_run{true};
 static void* g_engine=(void*)1;
-static int g_ammoHudScale=100,g_ammoHudFont=16,g_ammoHudLayoutFont=16;
+int g_ammoHudScale=100,g_ammoHudFont=16,g_ammoHudLayoutFont=16;
 enum { kFontFlagAntiAlias=0x10, kFontFlagDropShadow=0x80 };
 static int g_offActiveWeapon=0,held=100;
 static int mask=0,primaryReads=0,secondaryReads=0,shownClip=-1,shownReserve=-1,shownSide=-1;
@@ -63,11 +63,11 @@ enum{ kMenuPageTabBoard=10,kMenuPageTabBoardStyle=11,kMenuPageChapStats=12,kMenu
 static bool PanelMenuPage(int p){return page==p;}
 '''
 UPGRADE = r'''
-#include "hud/world/skeeto_ammo_map_hud_runtime.h"
+#include "hud/ammo/skeeto_ammo_hud.h"
 #include "hud/shared/skeeto_hud_finish.h"
 UpgradeAmmoHudSettings g_upgradeAmmoHud;
-static int g_upgradeAmmoHudScale = 100, g_upgradeAmmoHudOffX, g_upgradeAmmoHudOffY;
-static bool g_upgradeAmmoHudAbs = true;
+int g_upgradeAmmoHudScale = 100, g_upgradeAmmoHudOffX, g_upgradeAmmoHudOffY;
+bool g_upgradeAmmoHudAbs = true;
 enum { kMenuPageUpgradeAmmoHud = 60, kFontFlagOutline = 0x200 };
 static int g_offUpgradeBitVec = 0, g_offUpgradedAmmo = sizeof(int);
 static bool EntNetworkable(int){return true;}
@@ -140,7 +140,7 @@ int main(){
 
 class AmmoFollowActive(unittest.TestCase):
  def test_switching_options_preview_and_large_panel_exclusion(self):
-  hud=(ROOT/'src/skeeto/core/hud/world/skeeto_ammo_map_hud_runtime.cpp').read_text(encoding='utf-8-sig')
+  hud=(ROOT/'src/skeeto/core/hud/ammo/skeeto_ammo_hud.cpp').read_text(encoding='utf-8-sig')
   ammo=block(hud,r'^void AmmoHudPaintHud\(\) \{')
   upgrade=block(hud,r'^void UpgradeAmmoHudPaint\(\) \{')
   ammo=ammo[:ammo.index('\n\twchar_t clipBuf')].replace('void AmmoHudPaintHud()', 'static void SampleAmmo()')

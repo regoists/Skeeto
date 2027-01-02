@@ -7,6 +7,7 @@
 #include "bus/helpers/skeeto_memread.h"
 #include "bus/engine/skeeto_netvars.h"
 #include "bus/skeeto_host.h"
+#include "hud/world/skeeto_map_hud.h"
 #include "menu/shell/skeeto_menu_page_ids.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "hud/shared/skeeto_interaction_skin.h"

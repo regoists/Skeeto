@@ -13,7 +13,6 @@ void MenuReturnReset();
 bool PluginMenuRefresh();
 
 extern bool g_optPluginPlatform;
-extern bool g_optClientBotNames;
 extern int g_teamWorldNamesColor;
 extern int g_teamWorldNamesSize;
 extern bool g_menuVisible;

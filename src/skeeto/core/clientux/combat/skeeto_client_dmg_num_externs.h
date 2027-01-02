@@ -19,7 +19,6 @@ bool SkeetoFeaturesOn();
 bool EngInGame();
 bool MenuEnsureSurf();
 bool LocalPlayWorldToScreen(const float* world, float* sx, float* sy, int sw, int sh);
-float LocalPlayHeadLift(int zombieClass);
 void* EntGet(int ent);
 bool IsExec(void* p);
 void* VGet(void* iface, int slot);

@@ -4,6 +4,8 @@
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "ui_esc/skeeto_escui_editor.h"
 #include "bus/skeeto_host.h"
+#include "clientux/system/skeeto_bot_names.h"
+#include "hud/world/skeeto_map_hud.h"
 #include "clientux/system/skeeto_idle_flashlight.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "shared/skeeto_fcvar_bits.h"
@@ -157,7 +159,7 @@ const char* SktCvarReadCString(void* var) {
 void MenuShellLanguagePublish() {
 	const bool english = g_uiLang == 2 || (g_uiLang == 0 && g_uiAutoEnglish);
 	if (g_uiEnglish.exchange(english, std::memory_order_relaxed) != english) {
-		g_mapHudLayoutStem[0] = 0;
+		MapHudInvalidateText();
 		g_botNameMenuStatus[0] = 0;
 	}
 }

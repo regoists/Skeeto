@@ -1,7 +1,8 @@
 #include "settings/skeeto_ammo_map_hud_settings.h"
 #include "hud/satellite/skeeto_hud.h"
-#include "hud/world/skeeto_ammo_map_hud_runtime.h"
+#include "hud/ammo/skeeto_ammo_hud.h"
 #include "bus/skeeto_host.h"
+#include "hud/world/skeeto_map_hud.h"
 #include "settings/skeeto_settings_registry.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 

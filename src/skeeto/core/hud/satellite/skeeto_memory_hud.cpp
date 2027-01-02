@@ -5,6 +5,7 @@
 
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
+#include "bus/skeeto_paint_boundary.h"
 #include "menu/pages/skeeto_memory_hud_menu.h"
 #include "settings/skeeto_memory_si_settings.h"
 #include "hud/satellite/skeeto_instrument_skin.h"

@@ -2,6 +2,7 @@
 #include "hud/world/skeeto_world_notice.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
+#include "settings/skeeto_hit_feedback_settings.h"
 #include "chapstats/skeeto_chapstats_events.h"
 #include "chapstats/skeeto_chapstats_roster.h"
 #include "chapstats/skeeto_checkpoint_stats.h"

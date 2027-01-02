@@ -53,3 +53,5 @@ void ClampElimHud();
 void ClampSpeedHud();
 void ClampTimerHud();
 void ElimApplyPreset(bool compact);
+
+extern bool g_optElim;

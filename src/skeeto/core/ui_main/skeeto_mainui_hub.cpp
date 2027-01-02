@@ -3,6 +3,8 @@
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "bus/skeeto_host.h"
+#include "bus/skeeto_paint_boundary.h"
+#include "hud/world/skeeto_map_hud.h"
 #include "clientux/listen/skeeto_listen_local.h"
 #include "ui_main/skeeto_mainui_paint_state.h"
 #include "ui_main/skeeto_mainui_shell_state.h"

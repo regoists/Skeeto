@@ -1,11 +1,13 @@
 #include "bus/helpers/skeeto_engine_helpers.h"
+#include "clientux/system/skeeto_reload_progress.h"
+#include "view/skeeto_xhair_runtime.h"
 #include "hud/team/skeeto_survivor_gear.h"
 #include "bus/helpers/skeeto_weapon_readout.h"
 #include "bus/engine/skeeto_netvars.h"
 #include "hud/ammo/skeeto_weapon_capacity.h"
 #include "hud/team/skeeto_idle_swap_hud.h"
 #include "hud/shared/skeeto_hud_finish.h"
-#include "hud/world/skeeto_ammo_map_hud_runtime.h"
+#include "hud/ammo/skeeto_ammo_hud.h"
 
 #include "hud/satellite/skeeto_hud.h"
 #include "menu/shell/skeeto_menu_page_ids.h"
@@ -371,7 +373,7 @@ void AmmoBarHudPaint() {
 	}
 }
 
-void AmmoSegHudPaint() {
+static void AmmoSegHudPaint() {
 	const bool preview = HudMenuPage(kMenuPageAmmoGfxHud);
 	if (!preview && g_ammoGfxStyle != 1) return;
 	if (preview && g_ammoGfxStyle != 1) return;

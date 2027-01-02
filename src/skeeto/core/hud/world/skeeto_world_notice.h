@@ -5,6 +5,22 @@
 #endif
 #include <Windows.h>
 
+extern bool g_optWorldFriendlyFire;
+extern bool g_optWorldBileMark;
+extern bool g_optWorldCrown;
+extern bool g_optWorldLevel;
+extern bool g_optWorldMeleeCrown;
+extern bool g_optWorldMeleeSkeet;
+extern bool g_optWorldSkeet;
+extern bool g_optWorldTankKill;
+extern bool g_optWorldTankSlayer;
+extern bool g_optWorldTongueCut;
+extern bool g_optWorldWitchKill;
+extern bool g_optWorldWitchStartle;
+extern bool g_optWorldBlackWhite;
+extern bool g_optWorldRockSkeet;
+extern bool g_optWorldActionProgress;
+
 // The owner maintains marker lifetimes, anchors and menu-disable cleanup.
 void WorldNoticeInvalidateFont();
 void WorldNoticeSetRockSkeet(const float* world);

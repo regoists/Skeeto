@@ -1,4 +1,5 @@
 #include "bus/skeeto_host.h"
+#include "bus/skeeto_paint_boundary.h"
 #include "bus/skeeto_survivor_glow_bus.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/helpers/skeeto_memread.h"

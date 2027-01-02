@@ -6,6 +6,11 @@
 #include "hud/ammo/skeeto_overlay_frame.h"
 #include "hud/suites/skeeto_hud_suites.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "hud/world/skeeto_world_notice.h"
+#include "clientux/system/skeeto_corpse_common.h"
+#include "bus/skeeto_survivor_glow_bus.h"
+#include "bus/skeeto_paint_boundary.h"
+#include "hud/satellite/skeeto_revive_hud.h"
 #include "bus/helpers/skeeto_hud_mat_cache.h"
 #include "view/skeeto_xhair_palette.h"
 #include "shared/ui_ids/common.generated.h"
@@ -1772,7 +1777,6 @@ const wchar_t* TeamHudCapVerb(int cap, bool hanging) {
 
 // wave11 team bus leftovers
 #include "bus/helpers/skeeto_memread.h"
-#include "bus/helpers/skeeto_engine_helpers.h"
 #include "settings/skeeto_team_world_hud_settings.h"
 #include "bus/engine/skeeto_netvars.h"
 #include "clientux/system/skeeto_bot_names.h"

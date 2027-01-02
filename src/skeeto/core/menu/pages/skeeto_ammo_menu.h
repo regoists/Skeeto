@@ -1,6 +1,6 @@
 #pragma once
 #include "hud/satellite/skeeto_hud.h"
-#include "hud/world/skeeto_ammo_map_hud_runtime.h"
+#include "hud/ammo/skeeto_ammo_hud.h"
 #include "menu/shell/skeeto_menu_page.h"
 #if !defined(SKEETO_CLIENT_RUNTIME_MENU_IDS)
 #include "menu/shell/skeeto_menu_pages.h"

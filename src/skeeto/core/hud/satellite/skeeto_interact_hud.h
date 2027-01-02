@@ -13,3 +13,5 @@ struct SuiteInteraction {
 
 SuiteInteraction InteractHudSample(const TeamHudSlot& owner);
 void InteractHudPaint(const TeamHudSlot* suiteOwner, const SuiteInteraction& sample);
+
+void ClampInteractHud();

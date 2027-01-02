@@ -19,6 +19,8 @@
 #include "bus/helpers/skeeto_memread.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
+#include "clientux/combat/skeeto_si_health.h"
+#include "bus/skeeto_paint_boundary.h"
 #include "bus/engine/skeeto_netvars.h"
 #include "shared/skeeto_runtime.h"
 #include <atomic>
@@ -28,6 +30,7 @@
 
 // World notices and attack markers.
 bool g_optWorldFriendlyFire = false;
+bool g_optWorldBlackWhite = false;  // teammate black-and-white badge above their world bar
 bool g_optWorldWitchKill = false;
 bool g_optWorldTankKill = false;
 bool g_optWorldMeleeSkeet = false;

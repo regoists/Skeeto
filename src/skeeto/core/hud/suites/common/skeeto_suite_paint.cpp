@@ -11,6 +11,8 @@
 #include "hud/satellite/skeeto_si_presence_hud.h"
 #include "hud/world/skeeto_director_phase_hud.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/skeeto_paint_boundary.h"
+#include "hud/world/skeeto_map_hud.h"
 #include "killfeed/skeeto_killfeed_types.h"
 #include <cstdio>
 

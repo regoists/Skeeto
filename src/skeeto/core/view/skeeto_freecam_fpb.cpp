@@ -4,6 +4,7 @@
 #include "settings/skeeto_settings_save_schedule.h"
 #include "bus/skeeto_proxy_bridge.h"
 #include "bus/skeeto_host.h"
+#include "bus/skeeto_paint_boundary.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "shared/skeeto_runtime.h"
 #include "view/skeeto_freecam.h"

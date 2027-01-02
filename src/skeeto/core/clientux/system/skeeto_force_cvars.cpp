@@ -3,6 +3,8 @@
 #include "clientux/system/skeeto_no_corpse.h"
 #include "bus/skeeto_proxy_bridge.h"
 #include "bus/skeeto_host.h"
+#include "bus/skeeto_survivor_glow_bus.h"
+#include "bus/skeeto_paint_boundary.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "settings/skeeto_client_visual_settings.h"
 #include "settings/skeeto_clientux_settings.h"

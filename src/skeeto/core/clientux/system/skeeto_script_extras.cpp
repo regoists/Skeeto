@@ -7,6 +7,7 @@
 #include "clientux/system/skeeto_screenfade.h"
 #include "shared/skeeto_trace_types.h"
 #include "bus/skeeto_host.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/engine/skeeto_netvars.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "shared/skeeto_runtime.h"

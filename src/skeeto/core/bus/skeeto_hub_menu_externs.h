@@ -28,7 +28,6 @@ extern bool g_optClientIdleViewRestore;
 extern bool g_optClientIdlePersonRestore;
 extern bool g_optClientIdleWepRestore;
 extern bool g_optClientAutoClearDatacache;
-extern wchar_t g_botNameMenuStatus[128];
 extern int g_wmsMenuSel;
 
 bool OverlayHudEditPage(int page);

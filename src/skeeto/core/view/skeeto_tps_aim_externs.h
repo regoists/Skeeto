@@ -11,7 +11,6 @@ extern void* g_cvar;
 extern std::atomic<bool> g_run;
 extern std::atomic<bool> g_mapEnterGameThreadResetPending;
 extern std::atomic_bool g_hudTransitionQuiet;
-extern bool g_hudPostMissionQuiet;
 extern bool g_idleViewArmed;
 extern bool g_idleViewCapturePending;
 extern std::atomic_bool g_xhairHideScene;

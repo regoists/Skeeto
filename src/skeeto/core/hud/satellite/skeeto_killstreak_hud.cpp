@@ -10,6 +10,7 @@
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "platform/skeeto_game_files.h"
 #include "bus/skeeto_host.h"
+#include "clientux/combat/skeeto_hit_feedback.h"
 #include "shared/skeeto_runtime.h"
 #include "shared/ui_ids/hud_status.generated.h"
 #include "menu/shell/skeeto_menu_pages.h"

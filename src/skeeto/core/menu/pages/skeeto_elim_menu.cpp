@@ -4,6 +4,7 @@
 #include "menu/shell/skeeto_menu_input_runtime.h"
 #include "hud/satellite/skeeto_elim_persist.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
+#include "settings/skeeto_elim_hud_settings.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "clientux/combat/skeeto_client_dmg_num.h"
 #include "hud/satellite/skeeto_elim_hud_externs.h"

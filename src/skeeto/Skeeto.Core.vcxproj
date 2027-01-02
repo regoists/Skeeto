@@ -161,7 +161,7 @@
     <ClCompile Include="core\menu\pages\skeeto_hit_feedback_menu.cpp" />
     <ClCompile Include="core\settings\skeeto_team_world_hud_settings.cpp" />
     <ClCompile Include="core\settings\skeeto_ammo_map_hud_settings.cpp" />
-    <ClCompile Include="core\hud\world\skeeto_ammo_map_hud_runtime.cpp" />
+    <ClCompile Include="core\hud\ammo\skeeto_ammo_hud.cpp" />
     <ClCompile Include="core\settings\skeeto_clientux_settings.cpp" />
     <ClCompile Include="core\settings\skeeto_scan_outline_settings.cpp" />
     <ClCompile Include="core\settings\skeeto_listen_local_settings.cpp" />

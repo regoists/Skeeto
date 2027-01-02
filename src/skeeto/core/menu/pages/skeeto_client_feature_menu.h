@@ -5,6 +5,8 @@
 #include "menu/pages/skeeto_interaction_style_menu.h"
 #include "menu/shell/skeeto_menu_page.h"
 #include "bus/skeeto_proxy_bridge.h"
+#include "clientux/system/skeeto_bot_names.h"
+#include "hud/world/skeeto_world_notice.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "shared/ui_ids/client.generated.h"
 #include "shared/ui_ids/common.generated.h"

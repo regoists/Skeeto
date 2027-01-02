@@ -9,7 +9,6 @@ void ConEcho(const char* s);
 
 extern std::atomic_bool g_paintInGame;
 extern std::atomic_bool g_paintLoading;
-extern bool g_hudPostMissionQuiet;
 extern std::atomic_bool g_mapEnterGameThreadResetPending;
 extern std::atomic_bool g_mapEnterCvarReapplyPending;
 extern std::atomic<DWORD> g_paintLastDtMs;

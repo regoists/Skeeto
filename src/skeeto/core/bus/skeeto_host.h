@@ -25,7 +25,6 @@ extern void* g_entlist;
 extern bool g_menuVisible, g_menuParked;
 extern bool g_optPauseSampling;
 extern int g_hudResolutionScalePct;
-extern bool g_hudPostMissionQuiet;
 
 bool HudMenuPage(int page);
 bool HudWantsDraw(bool opt, int page);
@@ -35,7 +34,6 @@ int HudFontPx(int base);
 void HudPlaceAbs(int sw, int sh, int pw, int ph, int ox, int oy, int* x, int* y);
 void HudNudgeAbs(bool* abs, int* ox, int* oy, int align, int dx, int dy);
 bool MenuEnsureSurf();
-bool ClientUxIsPlayerPawnClass(const char* name);
 
 bool SurfGetScreenSize(int* sw, int* sh);
 void SurfColor(int r, int g, int b, int a);
@@ -73,7 +71,6 @@ void* CvarFind(const char* name);
 bool CvarReadPair(void* var, int* nOut, float* fOut);
 int CvarGetIntRange(const char* name, int lo, int hi, int fallback);
 void CvarSetInt(const char* name, int value);
-void FireFX(const char* name, float x, float y, float z);
 
 constexpr int kHudFontMin = 10;
 constexpr int kHudFontMax = 72;
@@ -85,23 +82,6 @@ constexpr int kFontFlagAntiAlias = 0x010;
 constexpr int kFontFlagDropShadow = 0x080;
 constexpr int kFontFlagOutline = 0x200;
 
-constexpr int kBotNameCount = 8;
-constexpr int kBotNameMaxUnits = 23;
-extern bool g_worldHudRealism;
-extern bool g_optWitchStartle;
-extern bool g_optWorldFriendlyFire;
-extern bool g_optClientBotNames;
-
-void ClampMapHud();
-bool SurvivorGlowWanted();
-
-// Extract scar: HUD compile exports. Not a public API. Do not grow this block.
-void ClampAmmoHud();
-bool ReloadProgressSample(bool* reloading, float* reloadFrac, float* fireRemainOut = nullptr);
-bool HudOverlayGetAmmoArcConfig(int* offX, int* offY, int* scalePct, int* side, bool* preview);
-bool HudOverlayGetReloadRingConfig(int* offX, int* offY, int* radius, bool* preview);
-void ClampReviveHud();
-void ClampInteractHud();
 int EngPlayerForUserID(int id);
 bool EvBool(void* ev, const char* k, bool def = false);
 float EvFloat(void* ev, const char* k, float def = 0.f);
@@ -118,38 +98,13 @@ int HudScalePx(int base, int scalePct);
 int HudSmLayoutBase(int layoutMain);
 bool IfaceAlive(void* inst);
 bool IsExec(void* p);
-bool LocalEyePos(float* outEye, void** outViewer = nullptr);
-float LocalPlayHeadLift(int zc);
 bool LocalPlayWorldToScreen(const float* world, float* outSx, float* outSy, int sw, int sh);
 bool PtrCommitted(const void* p);
 uintptr_t FindPat(const char* module, const char* pattern);
 bool SkeetoFeaturesOn();
-void PlayHitSound(const char* relativePath);
-void StatusHudNameId(wchar_t* out, int outN, const wchar_t* name, int uid, bool showUid = true);
-void SurfEnsureSpeedTimerFonts();
 void* VGet(void* inst, int idx);
-extern wchar_t g_clientBotNames[kBotNameCount][kBotNameMaxUnits + 1];
 extern std::atomic<int> g_dbgLifeState;
 extern std::atomic<int> g_dbgLocalTeam;
 extern std::atomic<int> g_dbgObsMode;
-extern char g_elimLastMap[64];
 extern unsigned long g_hudSubFont;
 extern int g_hudSubFontTall;
-extern bool g_optAmmoHudClipOnly;
-extern bool g_optAmmoHudSecClip;
-extern bool g_optElim;
-extern bool g_optKillFx;
-extern bool g_optWorldBileMark;
-extern bool g_optWorldCrown;
-extern bool g_optWorldLevel;
-extern bool g_optWorldMeleeCrown;
-extern bool g_optWorldMeleeSkeet;
-extern bool g_optWorldSkeet;
-extern bool g_optWorldTankKill;
-extern bool g_optWorldTankSlayer;
-extern bool g_optWorldTongueCut;
-extern bool g_optWorldWitchKill;
-extern bool g_optWorldWitchStartle;
-extern bool g_optWorldBlackWhite;
-// Chapter-stats special ops tracking (skeet / level) when that page is enabled.
-bool ChapStatsSpecialTrackWanted();

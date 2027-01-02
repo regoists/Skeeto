@@ -15,7 +15,7 @@ from test_support.harness import compile_run
 
 
 def run():
-    hud = locate("skeeto_ammo_map_hud_runtime.cpp").read_text(encoding="utf-8")
+    hud = locate("skeeto_ammo_hud.cpp").read_text(encoding="utf-8")
     source = r'''
 #include <atomic>
 #include <cassert>

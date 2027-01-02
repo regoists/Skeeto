@@ -12,6 +12,5 @@ extern int g_menuPage;
 extern std::atomic_bool g_run;
 extern std::atomic<bool> g_paintInGame;
 extern std::atomic<bool> g_paintLoading;
-extern bool g_hudPostMissionQuiet;
 
 bool SkeetoFeaturesOn();

@@ -1,7 +1,7 @@
 """Compile the production mission parser with real KeyValues-shaped fixtures."""
 import _fixture_paths
 from pathlib import Path
-from test_support.harness import CPP17, compile_cpp, write_cpp, check_fixture
+from test_support.harness import CPP17, block, compile_cpp, write_cpp, check_fixture
 import tempfile
 from skeeto_core_paths import locate
 
@@ -154,10 +154,11 @@ int main(){
 }'''
     fixture=fixture.replace('"shared/skeeto_mission.h"', '"'+locate('skeeto_mission.h').as_posix()+'"')
     source=locate('skeeto_map_hud.cpp').read_text(encoding='utf-8-sig')
+    invalidate = block(source, r"^void MapHudInvalidateText\(") + "\n"
     pump=source.split('// Paint-owned, one mission',1)[1].split('void MapHudPaintHud()',1)[0]
     pump='// Paint-owned, one mission'+pump
     pump = 'const wchar_t* MapHudCampaignName(int){return 0;}\n' + pump
-    fixture=fixture.replace('// PRODUCTION_PUMP',pump)
+    fixture=fixture.replace('// PRODUCTION_PUMP',invalidate + pump)
     with tempfile.TemporaryDirectory(prefix='skeeto-campaign-outline-') as tmp:
         folder = Path(tmp)
         cpp = write_cpp(folder / 'fixture.cpp', fixture)

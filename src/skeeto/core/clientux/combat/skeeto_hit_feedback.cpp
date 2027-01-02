@@ -191,20 +191,6 @@ void PlayHitSound(const char* relativePath) {
 	EngClientCmd(cmd);
 }
 
-bool LocalEyePos(float* outEye, void** outViewer) {
-	if (!outEye || !g_entlist) return false;
-	const int local = EngLocal();
-	if (local <= 0) return false;
-	void* me = EntGet(local);
-	float origin[3], view[3]{0.f, 0.f, 62.f};
-	if (!EntReadBlock(me, g_offOrigin, origin, sizeof(origin))) return false;
-	if (g_offViewOffset >= 0 && g_offViewOffset <= 0x4000
-		&& !EntReadBlock(me, g_offViewOffset, view, sizeof(view))) return false;
-	// Publish only a complete sample. A failed field read already records its fault.
-	for (int i = 0; i < 3; ++i) outEye[i] = origin[i] + view[i];
-	if (outViewer) *outViewer = me;
-	return true;
-}
 // Gun hit:
 //   SI > m_iHealth proxy (recv thread; still a residual datacache risk 鈥� see tracker).
 //   CI > own server bullet_impact samples > bounded Paint traces, then estimated FX.

@@ -2,6 +2,8 @@
 #include "hud/shared/skeeto_hud_text_fit.h"
 #include <algorithm>
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "bus/skeeto_paint_boundary.h"
+#include "hud/world/skeeto_map_hud.h"
 #include "hud/ammo/skeeto_overlay_frame.h"
 #include "shared/ui_ids/navigation.generated.h"
 #include "hud/satellite/skeeto_hud.h"
@@ -25,19 +27,19 @@ int g_mapHudOffY = 8;
 int g_mapHudFont = 22;
 int g_mapHudScale = 100;
 int g_mapHudLayoutFont = 22;
-unsigned long g_mapHudFontId = 0;
-int g_mapHudFontTall = 0;
-unsigned long g_mapHudFontSmId = 0;
-int g_mapHudFontSmTall = 0;
-char g_mapHudLayoutStem[80]{};
-wchar_t g_mapHudLayoutLine1[80]{};
-wchar_t g_mapHudLayoutLine2[80]{};
-int g_mapHudLayoutW1 = 0, g_mapHudLayoutW2 = 0;
-int g_mapHudLayoutH1 = 0, g_mapHudLayoutH2 = 0;
-int g_mapHudLayoutInner = 0, g_mapHudLayoutPanelW = 0, g_mapHudLayoutPanelH = 0;
-int g_mapHudLayoutChapPct = 0, g_mapHudLayoutGaugeSegs = 8;
-int g_mapHudLayoutScale = -1;
-int g_mapHudLayoutFontBase = -1;
+static unsigned long g_mapHudFontId = 0;
+static int g_mapHudFontTall = 0;
+static unsigned long g_mapHudFontSmId = 0;
+static int g_mapHudFontSmTall = 0;
+static char g_mapHudLayoutStem[80]{};
+static wchar_t g_mapHudLayoutLine1[80]{};
+static wchar_t g_mapHudLayoutLine2[80]{};
+static int g_mapHudLayoutW1 = 0, g_mapHudLayoutW2 = 0;
+static int g_mapHudLayoutH1 = 0, g_mapHudLayoutH2 = 0;
+static int g_mapHudLayoutInner = 0, g_mapHudLayoutPanelW = 0, g_mapHudLayoutPanelH = 0;
+static int g_mapHudLayoutChapPct = 0, g_mapHudLayoutGaugeSegs = 8;
+static int g_mapHudLayoutScale = -1;
+static int g_mapHudLayoutFontBase = -1;
 
 void ClampMapHud() { ClampHud6(&g_mapHudAlign, &g_mapHudOffX, &g_mapHudOffY, &g_mapHudFont, g_mapHudAbs); }
 void MapHudResetPos() {
@@ -49,12 +51,15 @@ void MapHudResetPos() {
 void MapHudNudgeScreen(int dx, int dy) {
 	HudNudgeAbs(&g_mapHudAbs, &g_mapHudOffX, &g_mapHudOffY, g_mapHudAlign, dx, dy);
 }
+void MapHudInvalidateText() {
+	g_mapHudLayoutStem[0] = 0;
+}
 void MapHudInvalidateFont() {
 	g_mapHudFontId = 0;
 	g_mapHudFontTall = 0;
 	g_mapHudFontSmId = 0;
 	g_mapHudFontSmTall = 0;
-	g_mapHudLayoutStem[0] = 0;
+	MapHudInvalidateText();
 	g_mapHudLayoutScale = -1;
 	g_mapHudLayoutFontBase = -1;
 }
@@ -111,7 +116,7 @@ const wchar_t* MapHudCampaignName(int camp) {
 	}
 }
 
-int MapHudCampaignChapters(int camp) {
+static int MapHudCampaignChapters(int camp) {
 	static const int k[] = {
 		0,
 		4, // c1 Dead Center
@@ -243,7 +248,7 @@ void MapHudMissionPump(const char* mode) {
 			g_mapMissionStem[0] = g_mapMissionMode[0] = 0;
 			g_mapMissionChapters = {};
 			g_mapMissionChap = 0;
-			g_mapHudLayoutStem[0] = 0;
+			MapHudInvalidateText();
 			g_mapMissionTitle[0] = g_mapMissionChapterName[0] = 0;
 		}
 		return;
@@ -264,7 +269,7 @@ void MapHudMissionPump(const char* mode) {
 				MapHudResolveText(token, g_mapMissionChapterName);
 			}
 		}
-		g_mapHudLayoutStem[0] = 0;
+		MapHudInvalidateText();
 	}
 	if (g_mapMissionDone) return;
 	const DWORD now = GetTickCount(); if (g_mapMissionNext && (LONG)(now - g_mapMissionNext) < 0) return;
@@ -280,7 +285,7 @@ void MapHudMissionPump(const char* mode) {
 			MapHudResolveText(g_mapMissionChapters.title, g_mapMissionTitle);
 			MapHudResolveText(g_mapMissionChapters.names[g_mapMissionChap - 1], g_mapMissionChapterName);
 		}
-		g_mapHudLayoutStem[0] = 0;
+		MapHudInvalidateText();
 	}
 }
 

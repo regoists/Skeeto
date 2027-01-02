@@ -1,6 +1,8 @@
 #include "chapstats/skeeto_chapstats_lifecycle.h"
 
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "bus/skeeto_paint_boundary.h"
+#include "hud/world/skeeto_map_hud.h"
 #include "chapstats/skeeto_chapstats_display.h"
 #include "chapstats/skeeto_chapstats_event_state.h"
 #include "chapstats/skeeto_chapstats_events_host.h"

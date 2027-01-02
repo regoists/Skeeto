@@ -15,14 +15,16 @@ import tempfile
 from skeeto_core_paths import CLIENT_RUNTIME, locate
 from test_support.harness import CORE, CPP17, block, check_fixture, compile_cpp, write_cpp
 
-PRELUDE = r'''
+# Use the production upgrade settings gate and keep the draw calls in the recording sink.
+AMMO_GATE = block(locate("skeeto_ammo_hud.h").read_text(encoding="utf-8-sig"),
+                  r"^struct UpgradeAmmoHudSettings ") + ";"
+PRELUDE = AMMO_GATE + r'''
 #include <cassert>
 #include <cstdio>
 #include <cstring>
 #include <map>
 #include <string>
 #include <vector>
-#include "hud/world/skeeto_ammo_map_hud_runtime.h"
 UpgradeAmmoHudSettings g_upgradeAmmoHud;
 static std::map<std::string, int> on;       // stub return values
 static std::vector<std::string> calls;

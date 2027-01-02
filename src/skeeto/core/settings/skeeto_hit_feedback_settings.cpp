@@ -10,6 +10,7 @@
 
 int g_optHitMode = 0;
 bool g_optHitHead = false;
+bool g_optKillFx = false;
 bool g_optFeedbackInterruptSound = false;
 bool g_optSiVisual = false;
 bool g_optSiSound = false;
