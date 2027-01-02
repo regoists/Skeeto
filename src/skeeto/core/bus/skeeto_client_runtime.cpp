@@ -237,7 +237,6 @@
 #include "settings/skeeto_menu_shell_settings.h"
 #include "settings/skeeto_background_settings.h"
 #include "settings/skeeto_hit_feedback_settings.h"
-#include "clientux/combat/skeeto_hit_feedback_runtime_externs.h"
 #include "clientux/combat/skeeto_hit_feedback.h"
 #include "clientux/combat/skeeto_particle_manifest.h"
 #include "clientux/combat/skeeto_si_health.h"
@@ -1476,15 +1475,6 @@ void TankSpawnNoticeClear() {
 	TankNoticeResetFlashes();
 }
 
-// Recv proxy / game events may enqueue; Paint drains. Keep enqueue/drain atomic.
-CRITICAL_SECTION g_fxHpCs;
-static bool g_fxHpCsInit = false;
-void FxHpCsEnsure() {
-	if (g_fxHpCsInit) return;
-	InitializeCriticalSection(&g_fxHpCs);
-	g_fxHpCsInit = true;
-}
-
 static DWORD WINAPI MainThread(LPVOID) {
 	if (!SktBootstrapPinOwner()) { g_run = false; SktBootstrapAbandon(); return 0; }
 	g_clientUiStopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
@@ -1645,7 +1635,7 @@ static DWORD WINAPI MainThread(LPVOID) {
 		LogWorkerPump();
 		hud_suite::registerLoadoutIconsCommand();
 		ListenLocalCsEnsure();
-		FxHpCsEnsure();
+		HitFeedbackInitQueues();
 		Log("menu: engine Paint (ISurface); [ key or: bind <key> skeeto_menu");
 
 		const char* dispPat =

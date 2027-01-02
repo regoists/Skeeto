@@ -13,7 +13,6 @@ BOUNDARIES = r"""
 #include <cstring>
 
 static CRITICAL_SECTION g_fxHpCs;
-static void FxHpCsEnsure() {}
 static std::atomic_bool g_run{true}, g_hitDetectArmed{true};
 static std::atomic<unsigned> g_feedbackQueueEpoch{0};
 static DWORD fakeNow=100, g_suppressCommonHitUntil=0;
@@ -176,7 +175,7 @@ if __name__ == "__main__":
                    source.index("static float g_pendingCiFeedbackPoint")]
     helpers = "\n".join(block(source, rx) for rx in (
         r"^static void ClearCiImpactsLocked\(",
-        r"^void HitFeedbackClearDeferredCiImpacts\(",
+        r"^static void HitFeedbackClearDeferredCiImpacts\(",
         r"^static void QueueCiImpactLocked\(",
     ))
     pump = block(source, r"^static void RunDeferredCiTrace\(")

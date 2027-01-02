@@ -10,19 +10,17 @@
 extern int g_hitDetectLogLeft;
 extern std::atomic_bool g_hitDetectArmed;
 
-extern DWORD g_suppressCommonHitUntil;
-extern bool g_pendingCommonHit;
-extern DWORD g_pendingCommonHitAt;
 extern float g_lastImpactPos[3];
 extern bool g_haveImpactPos;
 
-extern int g_hpDropN;
-extern std::atomic_bool g_hpDropsPending;
-extern int g_damageEventCount;
-extern std::atomic_bool g_damageEventsPending;
-
-void FxHpCsEnsure();
 bool HitModeSiAllowed();
 bool HitModeCiAllowed();
 
+// Prewarmed before recv, game events, and full Paint begin.
+// Paint samples HP readiness directly. Each queue retires its own records
+// under the same lock as the generation change.
 extern CRITICAL_SECTION g_fxHpCs;
+extern std::atomic_bool g_hpDropsPending;
+void DiscardHpDropsLocked();
+void DiscardDamageEventsLocked();
+void HitFeedbackResetCommonHits();

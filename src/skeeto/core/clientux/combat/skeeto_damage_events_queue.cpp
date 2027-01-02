@@ -52,15 +52,20 @@ struct ListenDamageEvent {
     bool burn = false;
 };
 static DamageEventRecord g_damageEvents[kDamageEventQueueMax]{};
-int g_damageEventCount = 0;
-std::atomic_bool g_damageEventsPending{false};
+static int g_damageEventCount = 0;
+static std::atomic_bool g_damageEventsPending{false};
+
+void DiscardDamageEventsLocked() {
+    g_damageEventCount = 0;
+    g_damageEventsPending.store(false, std::memory_order_release);
+}
+
 static bool FeedbackFriendlyDamageEventAllowed(int localEnt,int localTeam,int victimEnt,int victimTeam,int attackerEnt,int damage){
  return localTeam==2&&attackerEnt==localEnt&&skeeto_damage::IsFriendlyFireDamage(victimEnt,victimTeam,attackerEnt,localTeam,damage);
 }
 static bool DamageEventQueueWanted(){return g_optFf||g_optWorldFriendlyFire||g_optWorldFriendlyFireDmgNum||g_optDamageSourceHud||g_optFriendlyFireHud||g_optFriendlyFireReverseCompat||g_chapStatsSettings.enabled;}
 bool DamageEventQueuePending(){return g_damageEventsPending.load(std::memory_order_acquire);}
 static void PushDamageEvent(DamageEventRecord r) {
-    FxHpCsEnsure();
     EnterCriticalSection(&g_fxHpCs);
     if (g_damageEventCount < kDamageEventQueueMax) {
         r.epoch = g_feedbackQueueEpoch.load(std::memory_order_relaxed);
@@ -78,7 +83,6 @@ static std::atomic_bool g_listenPending{false};
 bool ListenDamageEventsPending() { return g_listenPending.load(std::memory_order_acquire); }
 
 static void PushListenDamage(ListenDamageEvent r) {
-    FxHpCsEnsure();
     EnterCriticalSection(&g_fxHpCs);
     r.epoch = g_feedbackQueueEpoch.load(std::memory_order_relaxed);
     if (g_listenEventCount < kDamageEventQueueMax) g_listenEvents[g_listenEventCount++] = r;
@@ -344,7 +348,6 @@ static void ApplyListenDamage(const ListenDamageEvent& event, int local, DWORD n
 
 void DrainListenDamageEvents() {
     ListenDamageEvent events[kDamageEventQueueMax];
-    FxHpCsEnsure();
     EnterCriticalSection(&g_fxHpCs);
     const int count = g_listenEventCount;
     const bool overflow = g_listenOverflow;
@@ -373,14 +376,12 @@ void DrainDamageEventQueue(bool allowChapterSettle) {
 	if (!allowChapterSettle && g_engine && SkeetoFeaturesOn()
 		&& (!EngInGame() || EngDrawingLoading())) return;
 	DamageEventRecord events[kDamageEventQueueMax]{};
-	FxHpCsEnsure();
 	EnterCriticalSection(&g_fxHpCs);
 	int count = g_damageEventCount;
 	if (count > kDamageEventQueueMax) count = kDamageEventQueueMax;
 	if (count > 0)
 		memcpy(events, g_damageEvents, sizeof(DamageEventRecord) * (size_t)count);
-	g_damageEventCount = 0;
-	g_damageEventsPending.store(false, std::memory_order_release);
+	DiscardDamageEventsLocked();
 	LeaveCriticalSection(&g_fxHpCs);
 	if (!g_engine || !SkeetoFeaturesOn()) {
 		if (!g_optFriendlyFireReverseCompat) ReverseFfClearProbe();

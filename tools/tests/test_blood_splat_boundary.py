@@ -29,16 +29,14 @@ static void EngEmitLocalSfxBus(const char*, float, SfxEmitBus) { ++emitted; }
 
 // Unrelated boundary work.
 static void HitFeedbackResetStyleStreaks() {}
-struct FxJob { struct { std::shared_ptr<int> overlaySequence; } fx; };
-static FxJob g_fxJobs[2][4];
-static int g_fxJobN, g_fxWriteBuffer, g_hpDropN, g_damageEventCount;
-static std::atomic<bool> g_fxJobsPending, g_hpDropsPending, g_damageEventsPending;
+static void DropQueuedFxJobsLocked() {}
+static void DiscardHpDropsLocked() {}
+static void DiscardDamageEventsLocked() {}
 static void HitFeedbackRequestOverlayClear() { assert(false); }
 static std::atomic<unsigned> g_feedbackQueueEpoch;
 static DWORD g_lastLocalGunImpactAt, g_pendingCommonHitAt, g_overlayClearAt;
 static bool g_pendingCommonHit;
 static CRITICAL_SECTION g_fxHpCs;
-static void FxHpCsEnsure() { static bool ready = false; if (!ready) { InitializeCriticalSection(&g_fxHpCs); ready = true; } }
 static void HitFeedbackClearOverlay() {}
 static void ClearCiImpactsLocked() {} static void SiHealthResetLives() {} static void ResetHeadHitRuntime() {}
 static void CheckpointDmgResetMap() {} static void ElimCkptResetSample() {} static void DamageSourceHudClear() {}
@@ -54,6 +52,7 @@ static void Reset() {
 static void Paint(DWORD at) { now = at; HitFeedbackBloodSplatPaint(); HitFeedbackBloodSplatPaint(); }
 
 int main() {
+    InitializeCriticalSection(&g_fxHpCs);
     // A normal hit: silent before its deadline, one sound at it, none after.
     Reset(); BloodSplatNoteHit();
     const DWORD due = 1000 + 200 + (1000 & 127);
@@ -71,7 +70,7 @@ int main() {
     Paint(5000); assert(emitted == 1);
 
     // Pause-sampling edge drops queued feedback.
-    Reset(); BloodSplatNoteHit(); DiscardFeedbackWork();
+    Reset(); BloodSplatNoteHit(); DiscardFeedbackWork(false);
     Paint(11000); assert(emitted == 0);
 
     // Disabling cancels; re-enabling does not revive the old hit.
@@ -87,6 +86,7 @@ int main() {
         Paint(11000); assert(emitted == 0);
     }
     Reset(); BloodSplatNoteHit(); loadingScreen = true; Paint(11000); assert(emitted == 0);
+    DeleteCriticalSection(&g_fxHpCs);
     puts("blood splat: one sound per valid hit, none across boundaries");
 }
 '''
@@ -96,7 +96,7 @@ def main():
     source = locate("skeeto_hit_feedback.cpp").read_text(encoding="utf-8-sig")
     state = "\n".join(re.findall(r"^static std::atomic<unsigned> g_bloodSplat\w+\{0\};", source, re.M))
     functions = [block(source, rf"^(?:static )?void {name}\([^;\n]*\) \{{") for name in (
-        "DropQueuedFxJobsLocked", "HitFeedbackClearOnMapBoundary", "DiscardFeedbackWork",
+        "DiscardFeedbackWork", "ClearFeedbackHuds", "HitFeedbackClearOnMapBoundary",
         "HitFeedbackToggleBloodSplat", "HitFeedbackBloodSplatReset",
         "BloodSplatNoteHit", "HitFeedbackBloodSplatPaint")]
     production = "\n".join(["void HitFeedbackBloodSplatReset();", state, *functions])
