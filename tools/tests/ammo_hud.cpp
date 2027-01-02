@@ -2,6 +2,7 @@
 #include <Windows.h>
 #include <atomic>
 #include <cassert>
+#include "test_support/guarded_entity.h"
 #include <initializer_list>
 #include <string>
 
@@ -25,7 +26,7 @@ static bool shift;
 #include "hud/team/skeeto_idle_swap_hud.h"
 
 #include "bus/engine/skeeto_netvars.h"
-#include "bus/helpers/skeeto_interfaces.h"
+#include "bus/helpers/skeeto_memread.h"
 #include "bus/helpers/skeeto_player_info.h"
 #include "clientux/system/skeeto_reload_progress.h"
 #include "view/skeeto_xhair_runtime.h"
@@ -37,16 +38,24 @@ bool HudOverlayGetReloadRingConfig(int*, int*, int*, bool*) { assert(false); ret
 void HudOverlaySetAmmoArc(int,int,int,int,int,int,float,float,float,int,int,int,int,int,bool) { assert(false); }
 void HudOverlaySetReloadRing(int,int,int,int,int,int,const ReloadProgress&,bool) { assert(false); }
 int g_localUserId, g_offUpgradeBitVec=-1, g_offUpgradedAmmo=-1;
-void* EntNetworkable(int) { assert(false); return nullptr; }
-bool PtrCommitted(const void*) { assert(false); return false; }
-void ReadSurvivorGear(void*, int, int, SurvivorGear&, DWORD) { assert(false); }
-bool skfinish::AmmoRound(Round, int, int, int) { assert(false); return false; }
-bool skfinish::LaserSight(int, int, int) { assert(false); return false; }
+static unsigned char* upgradeWeapon;
+static int inventoryReads;
+static bool connectedWeapon=true;
+void* EntNetworkable(int index) { assert(index==10); return connectedWeapon ? upgradeWeapon : nullptr; }
+void ReadSurvivorGear(void*, int, int, SurvivorGear& gear, DWORD) {
+    assert(upgradeWeapon);
+    ++inventoryReads;
+    gear={}; gear.wep=TW_Smg; gear.priWepIdx=10;
+}
+int rounds, laserX, laserY;
+bool skfinish::AmmoRound(Round, int, int, int) { ++rounds; return true; }
+bool skfinish::LaserSight(int x, int y, int) { laserX=x; laserY=y; return true; }
 
 bool g_optHudResolutionScale;
 static int mapFontInvalidations;
 void MapHudInvalidateFont() { ++mapFontInvalidations; }
-int g_menuPage, g_menuSub, choice, saves, moves;
+int g_menuPage, g_menuSub, choice, saves, moves, cancelledHolds;
+void MenuCancelHudHold() { ++cancelledHolds; }
 void MenuNavigate(int page, int, int) { g_menuPage=page; }
 int MenuChoiceDigit() { return choice; }
 bool MenuSelectChoice(int digit) { choice=digit; return true; }
@@ -68,8 +77,11 @@ bool SkeetoFeaturesOn() { return true; }
 bool EngInGame() { return true; }
 bool EngDrawingLoading() { return loading; }
 int EngLocal() { return 1; }
-void* EntGet(int slot) { assert(slot==1); return &held; }
-bool EntReadable(void* pawn) { return pawn==&held; }
+void* EntGet(int slot) {
+    if (slot==10) return upgradeWeapon;
+    assert(slot==1); return &held;
+}
+bool EntReadable(void* pawn) { return pawn && (pawn==&held || pawn==upgradeWeapon); }
 int ReadActiveLocalGear(void*, int, SurvivorGear& gear) {
     ++scans;
     gear={};
@@ -173,7 +185,7 @@ static void gauge() {
     capacity=100; clip=15;
     frame(); assert(cellCount==50 && litCount==8);
     AmmoSegHudNudgeScreen(3,-2); assert(moves==1);
-    assert(AmmoHudMenuKey(3) && saves==2 && !g_ammoSegAbs);
+    assert(AmmoHudMenuKey(3) && saves==2 && !g_ammoGauge.absolute);
     assert(AmmoHudMenuKey(1) && AmmoHudMenuAdjust(1) && saves==3);
     assert(AmmoHudMenuKey(3));
     for (int i=0;i<4;++i) {
@@ -198,29 +210,112 @@ static void numbers() {
     g_menuPage=kMenuPageExtraAmmoHud;
     assert(!load({"ammohud_layout_font=12","ammohud_font=40","ammohud_scale=109"}));
     const auto inactive=snapshot();
-    frame(); assert(!scans && snapshot()==inactive && g_ammoHudLayoutFont==12);
+    frame(); assert(!scans && snapshot()==inactive && g_ammoHud.layoutFont==12);
     assert(AmmoHudMenuKey(1));
-    render=false; frame(); assert(!scans && g_ammoHudLayoutFont==12); render=true;
-    screen=false; frame(); assert(!scans && g_ammoHudLayoutFont==12); screen=true;
-    failWeight=800; frame(); assert(!scans && g_ammoHudLayoutFont==40);
+    render=false; frame(); assert(!scans && g_ammoHud.layoutFont==12); render=true;
+    screen=false; frame(); assert(!scans && g_ammoHud.layoutFont==12); screen=true;
+    failWeight=800; frame(); assert(!scans && g_ammoHud.layoutFont==40);
     failWeight=650; held=10; clip=30; capacity=50;
     frame(); assert(mainPx==44 && smallPx==33 && meters==1 && fallbacks==2);
     failWeight=0; frame(); assert(digits==L"30/ 180" && !fallbacks && meters==1);
     assert(AmmoHudMenuKey(4));
     shift=true; assert(AmmoHudMenuAdjust(1)); shift=false;
-    frame(); assert(mainPx==46 && g_ammoHudFont==42 && g_ammoHudLayoutFont==42);
-    assert(AmmoHudMenuAdjust(-1)); frame(); assert(mainPx==44 && g_ammoHudScale==105);
+    frame(); assert(mainPx==46 && g_ammoHud.font==42 && g_ammoHud.layoutFont==42);
+    assert(AmmoHudMenuAdjust(-1)); frame(); assert(mainPx==44 && g_ammoHud.scale==105);
     assert(AmmoHudMenuKey(2)); frame(); assert(digits==L"30");
     held=11; frame(); assert(!reads && digits.empty());
     assert(AmmoHudMenuKey(3) && AmmoHudMenuKey(1));
     frame(); assert(reads==1 && digits==L"30" && meters==1);
-    assert(AmmoHudMenuKey(5) && !g_ammoHudAbs);
+    assert(AmmoHudMenuKey(5) && !g_ammoHud.absolute);
     assert(!load({"ammohud_font=-1","ammohud_scale=500"}));
-    assert(g_ammoHudLayoutFont==10 && g_ammoHudFont==10 && g_ammoHudScale==200);
+    assert(g_ammoHud.layoutFont==10 && g_ammoHud.font==10 && g_ammoHud.scale==200);
     assert(!load({"ammohud_font=90","ammohud_layout_font=0"}));
-    assert(g_ammoHudFont==72 && g_ammoHudLayoutFont==10);
+    assert(g_ammoHud.font==72 && g_ammoHud.layoutFont==10);
     SkeetoSettingsResetAll();
-    assert(g_ammoHudLayoutFont==36 && g_ammoHudFont==36 && !g_optAmmoHud);
+    assert(g_ammoHud.layoutFont==36 && g_ammoHud.font==36 && !g_ammoHud.enabled);
+}
+
+static void upgrades() {
+    g_menuPage=kMenuPageUpgradeAmmoHud;
+    assert(!load({"upgradeammo_hud_scale=98","upgradeammo_hud_align=99"}));
+    assert(!g_upgradeAmmoHud.Wanted() && g_upgradeAmmoHud.align==5 && g_upgradeAmmoHud.scale==100);
+    UpgradeAmmoHudPaint();
+    assert(!rounds && !g_upgradeAmmoHud.absolute);
+    preview=true;
+    screen=false;
+    UpgradeAmmoHudPaint();
+    assert(!rounds && !g_upgradeAmmoHud.absolute);
+    screen=true;
+    const int initialMoves=moves;
+    UpgradeAmmoHudPaint();
+    assert(rounds==2 && laserX==758 && laserY==576);
+    assert(g_upgradeAmmoHud.absolute && g_upgradeAmmoHud.x==laserX && g_upgradeAmmoHud.y==laserY);
+    assert(moves==initialMoves);
+    const auto pinned=snapshot();
+    width=240; height=180;
+    UpgradeAmmoHudPaint();
+    assert(laserX==94 && laserY==152 && snapshot()==pinned);
+    width=1920; height=1080;
+    assert(AmmoHudMenuKey(1) && AmmoHudMenuKey(2) && AmmoHudMenuKey(3));
+    assert(g_upgradeAmmoHud.Wanted() && g_upgradeAmmoHud.laser);
+    UpgradeAmmoHudNudgeScreen(5,-6);
+    assert(moves==initialMoves+1);
+    rounds=0;
+    UpgradeAmmoHudPaint();
+    assert(!rounds && laserX==763 && laserY==570);
+    assert(AmmoHudMenuKey(4) && !g_upgradeAmmoHud.Wanted());
+    assert(AmmoHudMenuKey(5) && AmmoHudMenuAdjust(1) && g_upgradeAmmoHud.scale==105);
+    assert(AmmoHudMenuKey(6) && !g_upgradeAmmoHud.absolute && g_upgradeAmmoHud.align==4);
+    assert(!g_upgradeAmmoHud.x && !g_upgradeAmmoHud.y && !g_upgradeAmmoHud.Any());
+    preview=false;
+}
+
+static void upgradeReadBoundaries() {
+    GuardedEntity memory;
+    const int end=memory.end;
+    upgradeWeapon=memory.data;
+    assert(!load({"upgradeammo_hud=1"}));
+    auto paint=[] {
+        rounds=inventoryReads=0; laserX=-1;
+        digits.clear();
+        skmem::ResetCounters();
+        UpgradeAmmoHudPaint();
+        assert(!skmem::g_queries.load());
+    };
+    g_offUpgradedAmmo=32;
+    upgradeWeapon[32]=255;
+    for (int bytes : {1,2,3,4}) {
+        g_offUpgradeBitVec=end-bytes;
+        upgradeWeapon[g_offUpgradeBitVec]=7;
+        paint();
+        assert(inventoryReads==1);
+        if (bytes<4) {
+            assert(skmem::g_faults.load()==1 && !rounds && laserX<0 && digits.empty());
+        } else {
+            assert(!skmem::g_faults.load() && rounds==2 && laserX>=0 && digits==L"255255");
+        }
+    }
+    g_offUpgradeBitVec=16;
+    upgradeWeapon[16]=1;
+    g_offUpgradedAmmo=end-1;
+    upgradeWeapon[end-1]=241;
+    paint();
+    assert(!skmem::g_faults.load() && rounds==1 && digits==L"241");
+    ++g_offUpgradedAmmo;
+    paint();
+    assert(skmem::g_faults.load()==1 && rounds==1 && digits.empty());
+    upgradeWeapon[16]=4;
+    paint();
+    assert(!skmem::g_faults.load() && !rounds && laserX>=0 && digits.empty());
+    connectedWeapon=false;
+    paint();
+    assert(!skmem::g_faults.load() && !rounds && laserX<0);
+    for (int invalid : {-1,0x4001}) {
+        g_offUpgradeBitVec=invalid;
+        paint();
+        assert(!inventoryReads && !rounds && laserX<0);
+    }
+    upgradeWeapon=nullptr;
 }
 
 int main() {
@@ -239,6 +334,12 @@ int main() {
     assert(!load({}));
     assert(g_mapHud.font==22 && g_mapHud.layoutFont==22 && g_mapHud.scale==100 && g_mapHud.align==4);
     migration();
+    // Each page resets its position once. Other edits keep the active hold.
     gauge();
+    assert(cancelledHolds==1);
     numbers();
+    assert(cancelledHolds==2);
+    upgrades();
+    assert(cancelledHolds==3);
+    upgradeReadBoundaries();
 }

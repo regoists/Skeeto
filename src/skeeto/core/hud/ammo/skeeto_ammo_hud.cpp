@@ -15,116 +15,30 @@
 #include "bus/helpers/skeeto_engine_client.h"
 #include "bus/helpers/skeeto_player_info.h"
 #include "bus/helpers/skeeto_entity.h"
-#include "bus/helpers/skeeto_interfaces.h"
+#include "bus/helpers/skeeto_memread.h"
 #include "bus/skeeto_feature_gate.h"
 #include "shared/skeeto_runtime.h"
 #include "hud/ammo/skeeto_overlay_frame.h"
 
-#include "shared/skeeto_bounded_step.h"
 #include <algorithm>
 #include <cstdio>
 
-// Ammo / ammo-gfx / upgrade-ammo HUD paint. Settings + clamp live here; bus calls paint entry points only.
-
-bool g_optAmmoHud = false;
-bool g_optAmmoHudClipOnly = false;
-bool g_optAmmoHudSecClip = false; // show secondary (pistol/magnum/saw) magazine
-AmmoGaugeSettings g_ammoGauge{};
-bool g_ammoSegAbs = false;  // segment free XY
-int g_ammoSegOffX = 0;
-int g_ammoSegOffY = 0;
-bool g_ammoHudAbs = false;
-int g_ammoHudOffX = 0;
-int g_ammoHudOffY = 0;
-int g_ammoHudFont = 36;
-int g_ammoHudScale = 100;
-int g_ammoHudLayoutFont = 36;
-UpgradeAmmoHudSettings g_upgradeAmmoHud;
-bool g_upgradeAmmoHudAbs = false;
-int g_upgradeAmmoHudAlign = 4;
-int g_upgradeAmmoHudOffX = 0;
-int g_upgradeAmmoHudOffY = 0;
-int g_upgradeAmmoHudScale = 100;
-
-void ClampAmmoHud() {
-	ClampHudAbsCoord(g_ammoHudAbs, &g_ammoHudOffX, &g_ammoHudOffY, 0, 7680);
-}
-
-void AmmoHudAdjustFont(int dir) {
-	g_ammoHudFont = ClampAdd(g_ammoHudFont, dir * kHudFontStep, kHudFontMin, kHudFontMax);
-	g_ammoHudLayoutFont = g_ammoHudFont;
-	ClampAmmoHud();
-}
-
-void ClampUpgradeAmmoHud() {
-	if (g_upgradeAmmoHudAlign < 0) g_upgradeAmmoHudAlign = 0;
-	if (g_upgradeAmmoHudAlign > 5) g_upgradeAmmoHudAlign = 5;
-	ClampHudAbsCoord(g_upgradeAmmoHudAbs, &g_upgradeAmmoHudOffX, &g_upgradeAmmoHudOffY, -400, 600);
-	g_upgradeAmmoHudScale = HudClampScale(g_upgradeAmmoHudScale);
-}
-
-void AmmoHudResetPos() {
-	g_ammoHudAbs = false;
-	g_ammoHudOffX = 0;
-	g_ammoHudOffY = 0;
-}
-
-void UpgradeAmmoHudResetPos() {
-	g_upgradeAmmoHudAbs = false;
-	g_upgradeAmmoHudAlign = 4;
-	g_upgradeAmmoHudOffX = 0;
-	g_upgradeAmmoHudOffY = 0;
-}
-void AmmoHudNudgeScreen(int dx, int dy) {
-	HudNudgeAbs(&g_ammoHudAbs, &g_ammoHudOffX, &g_ammoHudOffY, 0, dx, dy);
-}
-
-void UpgradeAmmoHudNudgeScreen(int dx, int dy) {
-	HudNudgeAbs(&g_upgradeAmmoHudAbs, &g_upgradeAmmoHudOffX, &g_upgradeAmmoHudOffY,
-		g_upgradeAmmoHudAlign, dx, dy);
-}
-
-void ClampAmmoSegHud() {
-	ClampHudAbsCoord(g_ammoSegAbs, &g_ammoSegOffX, &g_ammoSegOffY, 0, 7680);
-}
-
-void ApplyAmmoGauge(AmmoGaugeSettings gauge) {
-	if (gauge.style != 1 && gauge.style != 3) gauge.style = 0;
-	gauge.position = std::clamp(gauge.position, 0, 3);
-	gauge.scale = std::clamp(gauge.scale, 50, 200);
-	g_ammoGauge = gauge;
-	ClampAmmoSegHud();
-}
-
-void AmmoHudFinishLoad(AmmoGaugeSettings gauge, bool hasLayoutFont) {
-	ClampAmmoHud();
-	HudClampFont(&g_ammoHudFont);
-	g_ammoHudScale = HudClampScale(g_ammoHudScale);
-	if (!hasLayoutFont) g_ammoHudLayoutFont = g_ammoHudFont;
-	else HudClampFont(&g_ammoHudLayoutFont);
-	ApplyAmmoGauge(gauge);
-	ClampUpgradeAmmoHud();
-}
-
 void AmmoHudPaintHud() {
-	const bool preview = HudMenuPage(21);
+	const bool preview = HudMenuPage(kMenuPageExtraAmmoHud);
 	if (!preview && IdleSwapHudQuietActive()) return;
-	const bool wantPri = g_optAmmoHud || preview;
+	const bool wantPri = g_ammoHud.enabled || preview;
 	// Secondary magazine can show alone.
-	if (!wantPri && !g_optAmmoHudSecClip) return;
+	if (!wantPri && !g_ammoHud.secondary) return;
 	if (!g_run.load(std::memory_order_relaxed)) return;
 	if (!SkeetoFeaturesOn()) return;
 	if (!g_engine || !EngInGame() || EngDrawingLoading()) return;
 	if (!MenuEnsureSurf()) return;
-	ClampAmmoHud();
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh)) return;
 
-	const int sc = g_ammoHudScale;
-	// Retain an explicit INI layout font until the first drawable frame.
-	if (g_ammoHudLayoutFont != g_ammoHudFont) g_ammoHudLayoutFont = g_ammoHudFont;
-	const int mainPx = HudScalePx(g_ammoHudFont, sc);
-	const int smPx = HudScalePx(HudSmLayoutBase(g_ammoHudFont), sc);
+	const int sc = g_ammoHud.scale;
+	int mainPx = 0, smPx = 0;
+	AmmoHudMeasureFonts(mainPx, smPx);
 	static SurfOwnedHudFont ammoMainFont;
 	static SurfOwnedHudFont ammoSmallFont;
 	constexpr int fontFlags = kFontFlagAntiAlias | kFontFlagDropShadow;
@@ -149,7 +63,7 @@ void AmmoHudPaintHud() {
 				priWepIdx = tmp.priWepIdx;
 				clip = tmp.clip;
 				ammo = tmp.ammo;
-			} else if (g_optAmmoHudSecClip && activeIdx > 0 && activeIdx == tmp.sideWepIdx
+			} else if (g_ammoHud.secondary && activeIdx > 0 && activeIdx == tmp.sideWepIdx
 				&& WeaponUsesPrimaryOrSideSlot(tmp.side)) {
 				ReadWeaponAmmo(me, tmp.sideWepIdx, tmp.side, &tmp.sideClip, nullptr);
 				secClip = tmp.sideClip;
@@ -159,10 +73,10 @@ void AmmoHudPaintHud() {
 	}
 	if (preview || HudLayoutSubPage()) {
 		if (wantPri && clip < 0) { clip = 32; ammo = 180; priWepIdx = 1; }
-		if (g_optAmmoHudSecClip && secClip < 0) secClip = 15;
+		if (g_ammoHud.secondary && secClip < 0) secClip = 15;
 	}
 	const bool drawPri = wantPri && clip >= 0;
-	const bool drawSec = g_optAmmoHudSecClip && secClip >= 0;
+	const bool drawSec = g_ammoHud.secondary && secClip >= 0;
 	if (!drawPri && !drawSec) return;
 
 	wchar_t clipBuf[8]{};
@@ -170,7 +84,7 @@ void AmmoHudPaintHud() {
 	wchar_t secBuf[16]{};
 	if (drawPri) {
 		swprintf_s(clipBuf, 8, L"%d", clip);
-		if (ammo >= 0 && !g_optAmmoHudClipOnly)
+		if (ammo >= 0 && !g_ammoHud.clipOnly)
 			swprintf_s(ammoBuf, 12, L"/ %d", ammo);
 	}
 	if (drawSec)
@@ -200,13 +114,8 @@ void AmmoHudPaintHud() {
 	const int panelW = primaryW + (drawPri && drawSec ? 2 * gap : 0) + secW;
 	const int panelH = mainFontTall + HudScalePx(8, sc);
 
-	if (!g_ammoHudAbs) {
-		g_ammoHudOffX = sw / 2 + 48;
-		g_ammoHudOffY = sh / 2 + 36;
-		g_ammoHudAbs = true;
-	}
 	int x = 0, y = 0;
-	HudPlaceAbs(sw, sh, panelW > 0 ? panelW : 40, panelH, g_ammoHudOffX, g_ammoHudOffY, &x, &y);
+	AmmoHudPlace(sw, sh, panelW > 0 ? panelW : 40, panelH, x, y);
 
 	// Separate ammunition pools have separate rails. Align both small
 	// readouts to the magazine baseline without a panel over the target.
@@ -292,16 +201,6 @@ static bool AmmoGfxSampleClip(int* outClip, int* outMax) {
 	*outMax = WepClipCapResolve(wepIdx, kind);
 	if (*outMax < 1) *outMax = 1;
 	return clip >= 0;
-}
-
-void AmmoSegHudResetPos() {
-	g_ammoSegAbs = false;
-	g_ammoSegOffX = 0;
-	g_ammoSegOffY = 0;
-}
-
-void AmmoSegHudNudgeScreen(int dx, int dy) {
-	HudNudgeAbs(&g_ammoSegAbs, &g_ammoSegOffX, &g_ammoSegOffY, 0, dx, dy);
 }
 
 static void DrawAmmoBar(int sw, int sh, int clip, int maxClip, bool preview) {
@@ -392,17 +291,8 @@ static void DrawAmmoSegments(int sw, int sh, int clip, int maxClip, bool preview
 	const int rowsFull = 10;
 	const int gridH = rowsFull * cell + (rowsFull - 1) * gapC;
 
-	if (!g_ammoSegAbs) {
-		// Default: right of crosshair (same visual as former pos==3).
-		g_ammoSegOffX = sw / 2 + HudScalePx(34, sc);
-		g_ammoSegOffY = sh / 2 - gridH / 2;
-		if (g_ammoSegOffX < 0) g_ammoSegOffX = 0;
-		if (g_ammoSegOffY < 0) g_ammoSegOffY = 0;
-		g_ammoSegAbs = true;
-	}
 	int ox = 0, oy = 0;
-	HudPlaceAbs(sw, sh, gridW, gridH, g_ammoSegOffX, g_ammoSegOffY, &ox, &oy);
-
+	AmmoSegHudPlace(sw, sh, gridW, gridH, ox, oy);
 	skfinish::Magazine(ox, oy, cell, cell + gapC, colGap, cells, lit, RGB(fr, fg, fb));
 
 	if (preview) {
@@ -417,7 +307,6 @@ void AmmoGfxHudPaint() {
 	if (!preview && IdleSwapHudQuietActive()) return;
 	if (!g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()) return;
 	if (!g_engine || !EngInGame() || EngDrawingLoading() || !MenuEnsureSurf()) return;
-	ClampAmmoSegHud();
 
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh)) return;
@@ -497,7 +386,7 @@ void UpgradeAmmoHudPaint() {
 	bool laser = false;
 	int upgraded = -1;
 	const int local = preview ? 0 : EngLocal();
-	if (local > 0 && g_offUpgradeBitVec >= 0 && g_offUpgradeBitVec <= 0x4000) {
+	if (local > 0 && g_offUpgradeBitVec >= 0 && g_offUpgradeBitVec <= skmem::kEntFieldMaxOff) {
 		void* me = EntGet(local);
 		if (EntReadable(me)) {
 			SurvivorGear tmp;
@@ -505,19 +394,14 @@ void UpgradeAmmoHudPaint() {
 			const int wepIdx = tmp.priWepIdx;
 			if (wepIdx > 0 && wepIdx < 2048 && WeaponUsesPrimaryOrSideSlot(tmp.wep)) {
 				void* wep = EntGet(wepIdx);
-				if (EntReadable(wep) && EntNetworkable(wepIdx)) {
-					int* pb = (int*)((uint8_t*)wep + g_offUpgradeBitVec);
-					if (PtrCommitted(pb)) {
-						const int bits = *pb;
-						inc = parts.incendiary && (bits & 1) != 0;
-						exp = parts.explosive && (bits & 2) != 0;
-						laser = parts.laser && (bits & 4) != 0;
-					}
-					// Client RecvPropInt writes this unsigned char field as one byte.
-					if ((inc || exp) && g_offUpgradedAmmo >= 0 && g_offUpgradedAmmo <= 0x4000) {
-						unsigned char* pc = (unsigned char*)wep + g_offUpgradedAmmo;
-						if (PtrCommitted(pc)) upgraded = *pc;
-					}
+				int bits = 0;
+				if (EntReadable(wep) && EntNetworkable(wepIdx) && EntRead(wep, g_offUpgradeBitVec, &bits)) {
+					inc = parts.incendiary && (bits & 1) != 0;
+					exp = parts.explosive && (bits & 2) != 0;
+					laser = parts.laser && (bits & 4) != 0;
+					// The count is one byte. A missing count leaves valid icons visible.
+					unsigned char rounds = 0;
+					if ((inc || exp) && EntRead(wep, g_offUpgradedAmmo, &rounds)) upgraded = rounds;
 				}
 			}
 		}
@@ -533,7 +417,7 @@ void UpgradeAmmoHudPaint() {
 
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh) || sw < 160 || sh < 120) return;
-	const int sc = HudClampScale(g_upgradeAmmoHudScale);
+	const int sc = parts.scale;
 	// Keep the laser anchored when a temporary ammo upgrade runs out.
 	const int icon = (std::max)(16, HudScalePx(28, sc));
 	const int module = (std::max)(20, icon);
@@ -550,15 +434,8 @@ void UpgradeAmmoHudPaint() {
 	const int groups = inc + exp + laser;
 	const int panelW = (laser ? module : 0) + (inc + exp) * groupW + (groups - 1) * gap;
 	const int panelH = laser ? module : icon;
-	if (!g_upgradeAmmoHudAbs) {
-		g_upgradeAmmoHudOffX = sw / 2 - panelW - HudScalePx(56, sc);
-		g_upgradeAmmoHudOffY = sh / 2 + HudScalePx(36, sc);
-		if (g_upgradeAmmoHudOffX < 0) g_upgradeAmmoHudOffX = 0;
-		if (g_upgradeAmmoHudOffY < 0) g_upgradeAmmoHudOffY = 0;
-		g_upgradeAmmoHudAbs = true;
-	}
 	int x = 0, y = 0;
-	HudPlaceAbs(sw, sh, panelW, panelH, g_upgradeAmmoHudOffX, g_upgradeAmmoHudOffY, &x, &y);
+	UpgradeAmmoHudPlace(sw, sh, panelW, panelH, x, y);
 	int left = x;
 	auto fallback = [&](int tx, int w, COLORREF ink, const wchar_t* label) {
 		const auto font = SurfAcquireOwnedHudFont(upgradeCountFont, countPx, 700, kFontFlagAntiAlias | kFontFlagOutline);

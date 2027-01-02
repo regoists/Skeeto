@@ -4,15 +4,12 @@
 #include "skeeto_version.generated.h"
 #include "menu/shell/skeeto_menu_layout.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
-#include "hud/satellite/skeeto_hud.h"
 #include "bus/helpers/skeeto_engine_commands.h"
-#include "menu/shell/skeeto_menu_hud_scale.h"
 #include "shared/skeeto_bounded_step.h"
 #include "menu/shell/skeeto_menu_page.h"
 #include "menu/shell/skeeto_menu_navigate.h"
+#include "menu/shell/skeeto_menu_input_runtime.h"
 #include "settings/skeeto_settings_save_schedule.h"
-#include "hud/shared/skeeto_hud_layout.h"
-#include "hud/ammo/skeeto_ammo_hud.h"
 #include "shared/skeeto_runtime.h"
 
 static bool AmmoGfxHudMenuKeyImpl(int digit, int dir) {
@@ -36,7 +33,11 @@ static bool AmmoGfxHudMenuKeyImpl(int digit, int dir) {
 		break;
 	case AmmoGfxHudMenuAction::PosOrReset:
 		if (gauge.style == 1) {
-			AmmoSegHudResetPos();
+			// HUD paint precedes input. A held arrow must not place a reset
+			// widget at the generic panel origin before its next preview.
+			MenuCancelHudHold();
+			gauge.absolute = false;
+			gauge.x = gauge.y = 0;
 		} else if (gauge.style == 3) {
 			if (!dir) return MenuSelectChoice(digit);
 			gauge.position = MenuCycleWrap(gauge.position, 0, 3, dir);
@@ -48,7 +49,7 @@ static bool AmmoGfxHudMenuKeyImpl(int digit, int dir) {
 	ApplyAmmoGauge(gauge);
 	SaveSettings();
 	Log("menu: ammoGfx style=%d pos=%d scale=%d ox=%d oy=%d",
-		g_ammoGauge.style, g_ammoGauge.position, g_ammoGauge.scale, g_ammoSegOffX, g_ammoSegOffY);
+		g_ammoGauge.style, g_ammoGauge.position, g_ammoGauge.scale, g_ammoGauge.x, g_ammoGauge.y);
 	EngClientCmd("play buttons/button14");
 	return true;
 }
@@ -63,25 +64,22 @@ static bool UpgradeAmmoHudMenuKeyImpl(int digit) {
 	const UpgradeAmmoHudMenuItem* item = MenuRowAt(kUpgradeAmmoHudMenuItems, g_menuSub, digit);
 	if (!item) return false;
 	switch (item->action) {
-	case UpgradeAmmoHudMenuAction::Toggle: {
-		bool& enabled = g_upgradeAmmoHud.*item->option;
-		enabled = !enabled;
+	case UpgradeAmmoHudMenuAction::Toggle:
+		UpgradeAmmoHudToggle(item->option);
 		break;
-	}
 	case UpgradeAmmoHudMenuAction::AdjustScale:
 		return MenuSelectChoice(digit);
 	case UpgradeAmmoHudMenuAction::ResetPosition:
+		MenuCancelHudHold();
 		UpgradeAmmoHudResetPos();
 		break;
 	default:
 		return false;
-		break;
 	}
-	ClampUpgradeAmmoHud();
 	SaveSettings();
 	Log("menu: upgradeAmmoHud=%d explosive=%d incendiary=%d laser=%d ox=%d oy=%d scale=%d",
 		g_upgradeAmmoHud.enabled, g_upgradeAmmoHud.explosive, g_upgradeAmmoHud.incendiary,
-		g_upgradeAmmoHud.laser, g_upgradeAmmoHudOffX, g_upgradeAmmoHudOffY, g_upgradeAmmoHudScale);
+		g_upgradeAmmoHud.laser, g_upgradeAmmoHud.x, g_upgradeAmmoHud.y, g_upgradeAmmoHud.scale);
 	EngClientCmd("play buttons/button14");
 	return true;
 }
@@ -95,29 +93,13 @@ static bool ExtraAmmoHudMenuKeyImpl(int digit) {
 	}
 	const ExtraAmmoHudMenuItem* item = MenuRowAt(kExtraAmmoHudMenuItems, g_menuSub, digit);
 	if (!item) return false;
-	switch (item->action) {
-	case ExtraAmmoHudMenuAction::Toggle:
-		g_optAmmoHud = !g_optAmmoHud;
-		break;
-	case ExtraAmmoHudMenuAction::ToggleClipOnly:
-		g_optAmmoHudClipOnly = !g_optAmmoHudClipOnly;
-		break;
-	case ExtraAmmoHudMenuAction::ToggleSecClip:
-		g_optAmmoHudSecClip = !g_optAmmoHudSecClip;
-		break;
-	case ExtraAmmoHudMenuAction::AdjustScale:
-		return MenuSelectChoice(digit);
-	case ExtraAmmoHudMenuAction::ResetPosition:
-		AmmoHudResetPos();
-		break;
-	default:
-		return true;
-	}
-	ClampAmmoHud();
+	if (item->action == AmmoHudEdit::AdjustScale) return MenuSelectChoice(digit);
+	if (item->action == AmmoHudEdit::ResetPosition) MenuCancelHudHold();
+	AmmoHudApplyEdit(item->action, 0);
 	SaveSettings();
 	Log("menu: ammohud=%d clip_only=%d sec_clip=%d ox=%d oy=%d font=%d",
-		g_optAmmoHud ? 1 : 0, g_optAmmoHudClipOnly ? 1 : 0, g_optAmmoHudSecClip ? 1 : 0,
-		g_ammoHudOffX, g_ammoHudOffY, g_ammoHudFont);
+		g_ammoHud.enabled ? 1 : 0, g_ammoHud.clipOnly ? 1 : 0, g_ammoHud.secondary ? 1 : 0,
+		g_ammoHud.x, g_ammoHud.y, g_ammoHud.font);
 	EngClientCmd("play buttons/button14");
 	return true;
 }
@@ -128,27 +110,18 @@ bool AmmoHudMenuKey(int digit) {
 	return UpgradeAmmoHudMenuKeyImpl(digit);
 }
 
-static bool ExtraAmmoHudMenuAdjustImpl(int dir) {
-	if (g_menuPage != kMenuPageExtraAmmoHud) return false;
-
-	if (MenuFontAdjustHeld()) {
-		AmmoHudAdjustFont(dir);
-		SaveSettings();
-	} else {
-		MenuBumpHudScale(g_ammoHudScale, dir * kHudScaleStep);
-	}
-	return true;
-}
-
 bool AmmoHudMenuAdjust(int dir) {
-	if (ExtraAmmoHudMenuAdjustImpl(dir)) return true;
+	if (g_menuPage == kMenuPageExtraAmmoHud) {
+		AmmoHudApplyEdit(MenuFontAdjustHeld() ? AmmoHudEdit::AdjustFont : AmmoHudEdit::AdjustScale, dir);
+		SaveSettings();
+		return true;
+	}
 	if (g_menuPage == kMenuPageAmmoGfxHud) {
 		if (const int digit = MenuChoiceDigit()) AmmoGfxHudMenuKeyImpl(digit, dir);
 		return true;
 	}
 	if (g_menuPage == kMenuPageUpgradeAmmoHud) {
-		g_upgradeAmmoHudScale = ClampAdd(g_upgradeAmmoHudScale, dir * kHudScaleStep, kHudScaleMin, kHudScaleMax);
-		g_upgradeAmmoHudScale = HudClampScale(g_upgradeAmmoHudScale);
+		UpgradeAmmoHudAdjustScale(dir);
 		SaveSettings();
 		return true;
 	}
@@ -181,7 +154,7 @@ void UpgradeAmmoHudMenuPaint(MenuPagePaint& ui) {
 			break;
 		}
 		case UpgradeAmmoHudMenuAction::AdjustScale:
-			swprintf_s(buf, 192, label, g_upgradeAmmoHudScale);
+			swprintf_s(buf, 192, label, g_upgradeAmmoHud.scale);
 			rowColor = MenuShortcutLabel(buf, _countof(buf), digit, ui.cAdjust);
 			break;
 		case UpgradeAmmoHudMenuAction::ResetPosition:
@@ -219,27 +192,27 @@ void ExtraAmmoHudMenuPaint(MenuPagePaint& ui) {
 		const int digit = MenuRowDigit(i);
 		MenuRowStyle rowColor = ui.cText;
 		switch (kExtraAmmoHudMenuItems[i].action) {
-		case ExtraAmmoHudMenuAction::Toggle:
-			swprintf_s(buf, 192, UiText(UiId::Text_cbbaeb33, L"[1] 显示额外弹药 HUD %s"), MenuOnOff(g_optAmmoHud));
-			rowColor = MenuToggleStyle(g_optAmmoHud);
+		case AmmoHudEdit::Toggle:
+			swprintf_s(buf, 192, UiText(UiId::Text_cbbaeb33, L"[1] 显示额外弹药 HUD %s"), MenuOnOff(g_ammoHud.enabled));
+			rowColor = MenuToggleStyle(g_ammoHud.enabled);
 			break;
-		case ExtraAmmoHudMenuAction::ToggleClipOnly:
+		case AmmoHudEdit::ToggleClipOnly:
 			swprintf_s(buf, 192, UiText(UiId::Text_cf4ec8a1, L"[2] 只显示当前弹匣 %s"),
-			    MenuOnOff(g_optAmmoHudClipOnly));
-			rowColor = MenuToggleStyle(g_optAmmoHudClipOnly);
+			    MenuOnOff(g_ammoHud.clipOnly));
+			rowColor = MenuToggleStyle(g_ammoHud.clipOnly);
 			break;
-		case ExtraAmmoHudMenuAction::ToggleSecClip:
+		case AmmoHudEdit::ToggleSecClip:
 			swprintf_s(buf, 192, UiText(UiId::Text_860392cc, L"[3] 显示副武器弹匣 %s"),
-			    MenuOnOff(g_optAmmoHudSecClip));
-			rowColor = MenuToggleStyle(g_optAmmoHudSecClip);
+			    MenuOnOff(g_ammoHud.secondary));
+			rowColor = MenuToggleStyle(g_ammoHud.secondary);
 			break;
-		case ExtraAmmoHudMenuAction::AdjustScale:
+		case AmmoHudEdit::AdjustScale:
 			swprintf_s(buf, 192,
 			    UiText(UiId::Text_026b97c8, L"[4] 整体 【%d%%】  `-`/`=`  字号 【%d】  Shift/Ctrl+`-`/`=`"),
-			    g_ammoHudScale, g_ammoHudFont);
+			    g_ammoHud.scale, g_ammoHud.font);
 			rowColor = MenuShortcutLabel(buf, _countof(buf), MenuRowDigit(i), ui.cAdjust);
 			break;
-		case ExtraAmmoHudMenuAction::ResetPosition:
+		case AmmoHudEdit::ResetPosition:
 			wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_ea6053db, L"[5] 复位位置（准星右下方）"), _TRUNCATE);
 			break;
 		default:
@@ -251,7 +224,7 @@ void ExtraAmmoHudMenuPaint(MenuPagePaint& ui) {
 		ui.Line(y, rowColor, buf);
 		y += lh + 4;
 		switch (kExtraAmmoHudMenuItems[i].action) {
-		case ExtraAmmoHudMenuAction::Toggle:
+		case AmmoHudEdit::Toggle:
 			y = SurfWrapDesign(y - 4, ui.cHudOff,
 			    UiText(UiId::Text_200846ae, L"    关掉后须关闭菜单，该项才会从画面消失"), MenuHintGap());
 			y = SurfWrapDesign(y, ui.cMuted,
@@ -260,12 +233,12 @@ void ExtraAmmoHudMenuPaint(MenuPagePaint& ui) {
 			    UiText(UiId::Text_5e126387, L"    方向键全屏挪位置（按住连移，Shift 大步）"));
 			y += lh + 12;
 			break;
-		case ExtraAmmoHudMenuAction::ToggleClipOnly:
+		case AmmoHudEdit::ToggleClipOnly:
 			y = SurfWrapDesign(y - 4, ui.cMuted,
 			    UiText(UiId::Text_7dc4cd49, L"    开：准星旁只画弹匣；关：弹匣 + 后备弹药。原版弹药数字不受影响"),
 			    MenuHintGap());
 			break;
-		case ExtraAmmoHudMenuAction::ToggleSecClip:
+		case AmmoHudEdit::ToggleSecClip:
 			y = SurfWrapDesign(y - 4, ui.cMuted,
 			    UiText(UiId::Text_49fb3a6e, L"    仅手持副枪时显示，可独立于主枪弹药开关使用"), MenuHintGap());
 			break;

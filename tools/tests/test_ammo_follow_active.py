@@ -15,11 +15,14 @@ HARNESS=r'''
 #include <cstdint>
 #include <initializer_list>
 #include "bus/helpers/skeeto_surf_helpers.h"
-bool g_optAmmoHud=true,g_optAmmoHudSecClip=true,g_optAmmoHudClipOnly=false;
+#include "bus/helpers/skeeto_memread.h"
+#include "hud/ammo/skeeto_ammo_hud.h"
+#include "menu/shell/skeeto_menu_page_ids.h"
+static AmmoHudSettings ammoHud{true, false, true};
+const AmmoHudSettings& g_ammoHud = ammoHud;
 static bool preview=false,layout=false,quiet=false;
 static std::atomic_bool g_run{true};
 static void* g_engine=(void*)1;
-int g_ammoHudScale=100,g_ammoHudFont=16,g_ammoHudLayoutFont=16;
 static int g_offActiveWeapon=0,held=100;
 static int mask=0,primaryReads=0,secondaryReads=0,shownClip=-1,shownReserve=-1,shownSide=-1;
 struct SurvivorGear{int wep=1,side=2,priWepIdx=100,sideWepIdx=101,clip=-1,ammo=-1,sideClip=-1;};
@@ -31,9 +34,8 @@ static bool IdleSwapHudQuietActive(){return quiet;}
 static bool SkeetoFeaturesOn(){return true;}
 static bool EngInGame(){return true;}static bool EngDrawingLoading(){return false;}
 static bool MenuEnsureSurf(){return true;}
-static void ClampAmmoHud(){}
+void AmmoHudMeasureFonts(int& mainPx,int& smallPx){mainPx=16;smallPx=14;}
 static int HudScalePx(int size,int scale){return size*scale/100;}
-static int HudSmLayoutBase(int size){return size-2;}
 unsigned long SurfAcquireOwnedHudFont(SurfOwnedHudFont& slot,int size,int,int,const char*){
  slot.px=size;return 1;
 }
@@ -43,7 +45,12 @@ static int gearReads, countReads;
 static int EngLocal(){return 1;}
 static void* EntGet(int index){return index == 100 ? (void*)&weapon : (void*)&held;}
 static bool EntReadable(void*){return true;}
-static bool PtrCommitted(void* ptr){if(ptr == &weapon.rounds) ++countReads; return true;}
+template<class T> bool TrackWeaponRead(const void* ptr,int offset,T* result){
+ assert(ptr==&weapon);
+ if(offset==offsetof(decltype(weapon),rounds)) ++countReads;
+ return EntRead(ptr,offset,result);
+}
+#define EntRead TrackWeaponRead
 static int EntIndexFromHandle(int handle){return handle;}
 static void ReadSurvivorGear(void*,int,int,SurvivorGear&,DWORD){++gearReads;}
 static int ReadActiveLocalGear(void*,int,SurvivorGear&){return held;}
@@ -59,20 +66,16 @@ static bool g_optTabBoard=true,g_tabBoardShow=false,g_csHeld=false;
 static bool ChapStatsHeld(){return g_csHeld;}
 static bool TabBoardShowing(){return g_optTabBoard&&g_tabBoardShow;}
 static int page=99;
-enum{ kMenuPageTabBoard=10,kMenuPageTabBoardStyle=11,kMenuPageChapStats=12,kMenuPageChapStatsStyle=13,kMenuPageChapStatsSize=14,kMenuPageChapStatsDisplay=15};
 static bool PanelMenuPage(int p){return page==p;}
 '''
 UPGRADE = r'''
 #include "hud/ammo/skeeto_ammo_hud.h"
 #include "hud/shared/skeeto_hud_finish.h"
-UpgradeAmmoHudSettings g_upgradeAmmoHud;
-int g_upgradeAmmoHudScale = 100, g_upgradeAmmoHudOffX, g_upgradeAmmoHudOffY;
-bool g_upgradeAmmoHudAbs = true;
-enum { kMenuPageUpgradeAmmoHud = 60 };
+static UpgradeAmmoHudSettings upgradeAmmoHud;
+const UpgradeAmmoHudSettings& g_upgradeAmmoHud = upgradeAmmoHud;
 static int g_offUpgradeBitVec = 0, g_offUpgradedAmmo = sizeof(int);
 static bool EntNetworkable(int){return true;}
-int HudClampScale(int sc){return sc;}
-static void HudPlaceAbs(int,int,int,int,int,int,int* x,int* y){*x=*y=0;}
+void UpgradeAmmoHudPlace(int,int,int,int,int& x,int& y){x=y=0;}
 int SurfTextWFont(unsigned long,const wchar_t*){return 0;}
 void SurfTextAt(unsigned long,int,int,COLORREF,const wchar_t*){assert(false);}
 static int drawn, counts;
@@ -88,15 +91,15 @@ bool LaserSight(int,int,int){drawn |= 4; return true;}
 }
 void UpgradeAmmoHudPaint();
 static void CheckUpgrades() {
-    assert(!g_upgradeAmmoHud.Wanted() && g_upgradeAmmoHud.explosive
-        && g_upgradeAmmoHud.incendiary && g_upgradeAmmoHud.laser);
+    assert(!upgradeAmmoHud.Wanted() && upgradeAmmoHud.explosive
+        && upgradeAmmoHud.incendiary && upgradeAmmoHud.laser);
     for (int selected = 0; selected < 8; ++selected) {
-        g_upgradeAmmoHud.incendiary = (selected & 1) != 0;
-        g_upgradeAmmoHud.explosive = (selected & 2) != 0;
-        g_upgradeAmmoHud.laser = (selected & 4) != 0;
+        upgradeAmmoHud.incendiary = (selected & 1) != 0;
+        upgradeAmmoHud.explosive = (selected & 2) != 0;
+        upgradeAmmoHud.laser = (selected & 4) != 0;
         for (bool enabled : {false, true}) {
-            g_upgradeAmmoHud.enabled = enabled;
-            assert(g_upgradeAmmoHud.Wanted() == (enabled && selected != 0));
+            upgradeAmmoHud.enabled = enabled;
+            assert(upgradeAmmoHud.Wanted() == (enabled && selected != 0));
             for (int mode : {0, 1, 2}) {
                 preview = mode == 1;
                 layout = mode == 2;
@@ -123,17 +126,17 @@ int main(){
  sample(100);if(mask!=1||shownClip!=30||shownReserve!=180||primaryReads!=1||secondaryReads)return 1;
  sample(101);if(mask!=2||shownSide!=15||primaryReads||secondaryReads!=1)return 2;
  for(int active:{0,102,103}){sample(active);if(mask||primaryReads||secondaryReads)return 3;}
- g_optAmmoHud=false;sample(101);if(mask!=2)return 4;
+ ammoHud.enabled=false;sample(101);if(mask!=2)return 4;
  sample(100);if(mask||primaryReads)return 5;
- g_optAmmoHud=true;g_optAmmoHudSecClip=false;sample(101);if(mask||secondaryReads)return 6;
- g_optAmmoHudSecClip=true;layout=true;sample(102);if(mask!=3)return 7;
- layout=false;preview=true;g_optAmmoHud=false;sample(102);if(mask!=3)return 8;
+ ammoHud.enabled=true;ammoHud.secondary=false;sample(101);if(mask||secondaryReads)return 6;
+ ammoHud.secondary=true;layout=true;sample(102);if(mask!=3)return 7;
+ layout=false;preview=true;ammoHud.enabled=false;sample(102);if(mask!=3)return 8;
  preview=false;quiet=true;sample(101);if(mask)return 9;
  layout=true;page=99;if(ChapStatsLiveWanted()||BoardVisible())return 10;
  g_csHeld=g_tabBoardShow=true;if(!ChapStatsLiveWanted()||!BoardVisible())return 11;
  g_csHeld=g_tabBoardShow=false;g_optTabBoard=g_chapStatsSettings.enabled=false;
- for(int p:{12,13,14,15}){page=p;if(!ChapStatsLiveWanted())return 12;}
- for(int p:{10,11}){page=p;if(!BoardVisible())return 13;}
+ for(int p:{kMenuPageChapStats,kMenuPageChapStatsStyle,kMenuPageChapStatsSize,kMenuPageChapStatsDisplay}){page=p;if(!ChapStatsLiveWanted())return 12;}
+ for(int p:{kMenuPageTabBoard,kMenuPageTabBoardStyle}){page=p;if(!BoardVisible())return 13;}
  return 0;
 }
 '''

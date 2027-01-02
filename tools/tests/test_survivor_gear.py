@@ -32,7 +32,8 @@ void* EntGet(int index) { return index == 32 ? (void*)localPawn : (void*)&classe
 int WepClipCapResolve(int index, int) { return index == 1 ? 30 : 15; }
 bool HudLayoutSubPage() { return false; }
 bool HudLayoutPeer(bool, int) { return false; }
-bool g_optAmmoHud = true, g_optAmmoHudSecClip = true;
+#include "hud/ammo/skeeto_ammo_hud.h"
+const AmmoHudSettings& g_ammoHud = AmmoHudSettings{true, false, true};
 bool EntNetworkable(int index) { return index != 7; }
 const char* EntNetClassName(int index) { ++queries; return classes[index]; }
 int WeaponKindAtEntity(int, const char* cn) { return WeaponKindFromClass(cn); }

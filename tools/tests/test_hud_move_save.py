@@ -33,15 +33,14 @@ static bool g_menuVisible = true, g_menuParked = false;
 static int g_menuPage = 0;
 PAGE_IDS
 GAUGE_TYPE;
-static AmmoGaugeSettings g_ammoGauge{1};
+static AmmoGaugeSettings ammoGauge{1};
+static const auto& g_ammoGauge=ammoGauge;
 static CacheOffloadSettings s_cacheOffload;
 const CacheOffloadSettings& g_cacheOffload = s_cacheOffload;
 static bool g_routeProgressAbs=false, g_tongueCutAbs=true;
 static int g_routeProgressX=0, g_routeProgressY=0;
 static SiWarningHudSettings s_siWarning;
 static int g_tongueCutOffX=10, g_tongueCutOffY=10, g_tongueCutAlign=0;
-static int g_ammoSegOffX=10, g_ammoSegOffY=10;
-static bool g_ammoSegAbs=true;
 static int overlayX=10, overlayY=10;
 static const int kOverlayHudOffsetLimit = 400;
 static int held = 0;
@@ -53,10 +52,8 @@ using MenuMoveOp = void (*)(int, int, bool);
 static int ClampAdd(int v, int d, int lo, int hi) { v += d; if (v < lo) v = lo; if (v > hi) v = hi; return v; }
 bool g_optHudResolutionScale = false;
 bool SurfGetScreenSize(int* w, int* h) { *w = 1920; *h = 1080; return true; }
-static void ClampAmmoSegHud() {}
 OWNER_MOVES
 static void ClampTongueCutHud() {}
-static void AmmoSegHudNudgeScreen(int dx, int dy) { HudNudgeAbs(&g_ammoSegAbs, &g_ammoSegOffX, &g_ammoSegOffY, 0, dx, dy); }
 static void SpeedNudgeScreen(int dx, int dy) { HudNudgeAbs(nullptr, &overlayX, &overlayY, 0, dx, dy); }
 struct Placement { int& offsetX; int& offsetY; };
 struct Item { Placement placement; };
@@ -124,10 +121,10 @@ int main() {
     Settle();
     assert(saves == 1 && overlayX == 11);
 
-    Show(kMenuPageAmmoGfxHud); g_ammoSegOffX = 10; now = 1000; saves = 0;
+    Show(kMenuPageAmmoGfxHud); ammoGauge.absolute = true; ammoGauge.x = 10; now = 1000; saves = 0;
     held = 1; MenuTickHudMove(); held = 0; MenuTickHudMove();
     Settle();
-    assert(saves == 1 && g_ammoSegOffX == 11);
+    assert(saves == 1 && g_ammoGauge.x == 11);
 
     Show(kMenuPageSiWarningHud); s_siWarning.position.x = 10; now = 1000; saves = 0;
     held = 1; MenuTickHudMove(); held = 0; MenuTickHudMove();
@@ -145,7 +142,23 @@ int main() {
     assert(saves == 1 && overlayX == 11);
 
     HoldOneSecond(kMenuPageSpeed, &overlayX);
-    HoldOneSecond(kMenuPageAmmoGfxHud, &g_ammoSegOffX);
+    HoldOneSecond(kMenuPageAmmoGfxHud, &ammoGauge.x);
+
+    // A reset can arrive just as the next held-arrow repeat becomes due.
+    Tick(true);
+    now+=250;
+    MenuCancelHudHold();
+    ammoGauge.absolute=false;
+    ammoGauge.x=ammoGauge.y=0;
+    Tick(true);
+    assert(!ammoGauge.absolute && !ammoGauge.x && !ammoGauge.y);
+    ammoGauge.absolute=true;
+    ammoGauge.x=994;
+    Tick(true);
+    assert(ammoGauge.x==994);
+    Tick(false); Tick(true); Tick(false);
+    assert(ammoGauge.x==995);
+    Settle();
     Show(kMenuPageCacheOffload); saves = 0;
     Tick(true); Tick(false); Settle();
     assert(!saves && !g_cacheOffload.position.absolute);
@@ -302,8 +315,10 @@ def main():
     si_move = block(warning, r"^void ClampSiWarningHud\(") + "\n" + block(warning, r"^void SiWarningHudNudge\(")
     perf = locate("skeeto_perf_guard_settings.cpp").read_text(encoding="utf-8-sig")
     owner_moves = si_move + "\n" + block(perf, r"^void CacheOffloadHudNudge\(")
+    ammo_settings = locate("skeeto_ammo_map_hud_settings.cpp").read_text(encoding="utf-8-sig")
+    owner_moves += "\n" + block(ammo_settings, r"^void AmmoSegHudNudgeScreen\(")
     assert "SaveSettings" not in owner_moves
-    for name in ("MenuNudgeAmmoSeg", "MenuNudgeTongueCut", "MenuNudgeOverlayHud"):
+    for name in ("MenuNudgeTongueCut", "MenuNudgeOverlayHud"):
         body = block(wrappers, rf"^void {name}\(")
         assert "SaveSettings" not in body, body
     assert "RequestDeferredSettingsSave" in block(wrappers, r"^void MenuNudgeOverlayHud\(")

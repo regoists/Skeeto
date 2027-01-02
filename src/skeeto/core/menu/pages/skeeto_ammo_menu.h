@@ -31,15 +31,11 @@ void UpgradeAmmoHudMenuPaint(MenuPagePaint& ui);
 bool AmmoHudMenuKey(int digit);
 bool AmmoHudMenuAdjust(int dir);
 
-// WAVE4
-enum class ExtraAmmoHudMenuAction : unsigned char {
-	Toggle, ToggleClipOnly, ToggleSecClip, AdjustScale, ResetPosition,
-};
-struct ExtraAmmoHudMenuItem { ExtraAmmoHudMenuAction action; };
+struct ExtraAmmoHudMenuItem { AmmoHudEdit action; };
 inline constexpr ExtraAmmoHudMenuItem kExtraAmmoHudMenuItems[] = {
-	{ExtraAmmoHudMenuAction::Toggle}, {ExtraAmmoHudMenuAction::ToggleClipOnly},
-	{ExtraAmmoHudMenuAction::ToggleSecClip}, {ExtraAmmoHudMenuAction::AdjustScale},
-	{ExtraAmmoHudMenuAction::ResetPosition},
+	{AmmoHudEdit::Toggle}, {AmmoHudEdit::ToggleClipOnly},
+	{AmmoHudEdit::ToggleSecClip}, {AmmoHudEdit::AdjustScale},
+	{AmmoHudEdit::ResetPosition},
 };
 
 void ExtraAmmoHudMenuPaint(MenuPagePaint& ui);
