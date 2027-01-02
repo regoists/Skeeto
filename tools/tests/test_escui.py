@@ -105,7 +105,13 @@ int main() {
     harness = '#include <atomic>\n#include "' + locate("skeeto_ui_text.cpp").as_posix() + '"\n'
     harness += '#include "ui_esc/skeeto_escui_editor.h"\n#include "ui_esc/skeeto_escui_controls.h"\n#include "settings/skeeto_escmenu_settings.h"\n'
     settings = locate("skeeto_escmenu_settings.cpp").read_text(encoding="utf-8-sig")
-    harness += section(settings, "static int s_theme", "static const SkeetoSettingsField")
+    harness += """
+static int settingsSaves=0;
+static void RequestDeferredSettingsSave(unsigned deadline){assert(deadline==144u);++settingsSaves;}
+"""
+    # ESC edits replace the existing deadline with a 400 ms save, even across rollover.
+    harness += "\n#define GetTickCount() 0xffffff00u\n"
+    harness += section(settings, "static int s_theme", "static const SkeetoSettingsField") + "\n#undef GetTickCount\n"
     harness += section(editor, "static int g_escUiDraftTheme=", "static std::atomic_int g_escUiRequest")
     harness += function(editor, "enum class EscUiStatus") + ';\n'
     harness += r'''
@@ -129,8 +135,6 @@ static unsigned MainUiServicesText(const wchar_t*,const char*){return 1;}
 static int openedFolders=0;
 static bool MainUiServicesOpen(int,const char*){++openedFolders;return true;}
 
-static int settingsSaves=0;
-static void EscUiScheduleSettingsSave(){++settingsSaves;}
 static bool g_optEscMenuUi=true;
 static void EscUiSetEnabled(bool enabled){g_optEscMenuUi=enabled;}
 static void EscUiRequestEditor(){}
@@ -160,7 +164,6 @@ static void EscUiExtrasClose(){++extrasClosed;}
         harness += function(editor, marker)
     harness += function(editor, "static void EscUiTextStart(")
     harness += function(editor, "static void EscUiPickOpen(")
-    harness += function(editor, "static void EscUiSettingsChanged(")
     harness += function(editor, "void EscUiEditorAction(")
     harness += function(editor, "void EscUiApplySetup(")
     # Exercise the actual tab dispatch and Paint choice without a game window.

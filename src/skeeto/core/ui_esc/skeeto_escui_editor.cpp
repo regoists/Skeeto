@@ -5,7 +5,7 @@
 #include "ui_esc/skeeto_esc_skin.h"
 #include "ui_esc/skeeto_esc_type.h"
 #include "settings/skeeto_escmenu_settings.h"
-#include "ui_esc/skeeto_escui_platform.h"
+#include "ui_main/skeeto_mainui_background.h"
 #include "bus/skeeto_game_window.h"
 #include "ui_esc/skeeto_escui_io.h"
 #include "ui_esc/skeeto_escui_geometry.h"
@@ -177,12 +177,11 @@ static void EscUiLayoutChanged(){
     EscUiRefreshMapWanted();g_escUiTextDirty=true;
     if(g_escUiWritable)EscUiPostIo(1);else g_escUiStatus=EscUiStatus::ReadError;
 }
-static void EscUiSettingsChanged(){EscUiScheduleSettingsSave();}
 static void EscUiSetEnabled(bool enabled){
     g_optEscMenuUi=enabled;
     if(enabled){g_escUiRoute=EscUiRoute::Custom;g_escUiFault=false;g_escUiSearchAt=0;}
     else EscUiAbortEditor(true);
-    EscUiSettingsChanged();
+    EscUiScheduleSettingsSave();
 }
 static void EscUiShow(bool native){
     if(!g_engine||!EngConnected()||!EngInGame()||EngDrawingLoading())return;
@@ -544,7 +543,7 @@ static void EscUiEditorAction(EscUiEditAction action){
         if(!g_escUiWritable&&!g_escUiConfirmCurrent){g_escUiConfirmCurrent=true;g_escUiStatus=EscUiStatus::Confirm;return;}
         if(g_escUiDraftTheme>=0&&g_escUiDraftTheme!=EscUiTheme()){
             EscUiSetTheme(g_escUiDraftTheme);
-            EscUiSettingsChanged();
+            EscUiScheduleSettingsSave();
         }
         g_escUiWritable=true;g_escUiLayout=l;EscUiAbortEditor(true);EscUiLayoutChanged();return;
     case EscUiEditAction::Next:EscUiPickOpen(1);return;

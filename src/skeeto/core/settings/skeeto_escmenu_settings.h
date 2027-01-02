@@ -7,3 +7,4 @@ int EscUiTheme();
 bool EscUiMotionEnabled();
 void EscUiSetTheme(int theme);
 void EscUiToggleMotion();
+void EscUiScheduleSettingsSave();

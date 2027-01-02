@@ -1,7 +1,9 @@
 #include "settings/skeeto_escmenu_settings.h"
 #include "ui_esc/skeeto_escui_editor.h"
 #include "settings/skeeto_settings_registry.h"
+#include "settings/skeeto_settings_save_schedule.h"
 
+#include <Windows.h>
 #include <cstdio>
 #include <cstring>
 
@@ -13,6 +15,10 @@ int EscUiTheme() { return s_theme; }
 bool EscUiMotionEnabled() { return s_motion; }
 void EscUiSetTheme(int theme) { s_theme = theme; }
 void EscUiToggleMotion() { s_motion = !s_motion; }
+
+void EscUiScheduleSettingsSave() {
+	RequestDeferredSettingsSave(GetTickCount() + 400u);
+}
 
 static const SkeetoSettingsField kEscMenuFields[] = {
 	SkeetoAccessorField<&EscUiEnabled, &EscUiLoadEnabled>("escmenu_ui"),
