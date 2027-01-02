@@ -2,7 +2,7 @@
 #include "settings/skeeto_settings_save_schedule.h"
 #include "bus/commands/skeeto_skcmd_nav_bus_externs.h"
 #include "navigation/skeeto_navigation.h"
-#include "menu/pages/skeeto_supply_radar_menu.h"
+#include "menu/shell/skeeto_radar_input.h"
 #include <Windows.h>
 #include <cstdio>
 #include <cstring>
@@ -23,11 +23,11 @@ void SkCmd_Navigation(int* cmd) {
 void SkCmd_SupplyRadar(int* cmd) {
 	if (CmdArgC(cmd) == 2 && !_stricmp(CmdArg(cmd, 1), "status")) { RadarConsoleStatus(); return; }
 	bool enabled = false;
-	if (!SkCmdToggleOrSet(cmd, g_optSupplyRadar, &enabled)) {
+	if (!SkCmdToggleOrSet(cmd, skeeto_nav::RadarEnabled(), &enabled)) {
 		ConEcho("usage: skeeto_supply_radar [0|1|status]"); return;
 	}
 	skeeto_nav::RadarSet(0, enabled ? 1 : 0);
-	RadarMenuChanged(); RadarConsoleStatus();
+	RadarUserChanged(); RadarConsoleStatus();
 }
 void SkCmd_SupplyRadarEdit(int* cmd) {
 	if (CmdArgC(cmd) != 2) { ConEcho("usage: skeeto_supply_radar_edit <label 1..34>"); return; }
@@ -35,10 +35,9 @@ void SkCmd_SupplyRadarEdit(int* cmd) {
 	char* tail = nullptr;
 	const long label = strtol(argument, &tail, 10);
 	if (!argument[0] || !tail || *tail || label < 1 || label >= skeeto_nav::kRadarLabelCount
-		|| !g_optSupplyRadar || !RadarMenuItemEnabled((unsigned)label)) {
+		|| !RadarRequestEdit((unsigned)label)) {
 		ConEcho("Supply radar edit requires the radar, category and a supported item to be enabled"); return;
 	}
-	g_radarEditRequest.store((int)label, std::memory_order_release);
 	ConEcho("Close the console to edit the supply radar layout; changes apply and save instantly, Enter/Esc exits");
 }
 void SkCmd_NavigationReload(int*) {

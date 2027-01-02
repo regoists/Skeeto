@@ -24,7 +24,6 @@
 #include "platform/skeeto_career.h"
 #include "settings/skeeto_chapstats_settings.h"
 #include "settings/skeeto_clientux_settings.h"
-#include "settings/skeeto_navigation_settings.h"
 #include "settings/skeeto_settings_registry.h"
 #include "shared/skeeto_runtime.h"
 #include "shared/skeeto_ui_text.h"

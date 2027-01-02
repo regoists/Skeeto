@@ -22,6 +22,7 @@
 #include "menu/pages/skeeto_feedback_picker.h"
 #include "menu/pages/skeeto_navigation_menu.h"
 #include "menu/pages/skeeto_supply_radar_menu.h"
+#include "menu/shell/skeeto_radar_input.h"
 #include "menu/pages/skeeto_skeeto_script_menu.h"
 #include "menu/pages/skeeto_plugins_menu.h"
 
@@ -232,16 +233,16 @@ static bool MenuKeyEdge(int vk, bool* prev) {
 // Direction keys nudge HUD; do not touch WASD.
 void MenuPollPaintKeys() {
 	if (!g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()) {
-		g_radarEditRequest.store(-1, std::memory_order_release); return;
+		RadarCancelEditRequest(); return;
 	}
-	if (!g_paintInGame.load(std::memory_order_relaxed)) g_radarEditRequest.store(-1, std::memory_order_release);
+	if (!g_paintInGame.load(std::memory_order_relaxed)) RadarCancelEditRequest();
 	if (!g_paintInGame.load(std::memory_order_relaxed)
 		&& !g_mainUiInputReady.load(std::memory_order_acquire)) return;
 	if (!g_gameHwnd || !IsWindow(g_gameHwnd))
 		g_gameHwnd = FindGameWindow();
 	HWND fg = GetForegroundWindow();
 	if (!fg || !g_gameHwnd || fg != g_gameHwnd) {
-		g_radarEditRequest.store(-1, std::memory_order_release);
+		RadarCancelEditRequest();
 		MenuCancelHudHold();
 		if (skeeto_nav::RadarEditing()) skeeto_nav::RadarEndEdit();
 		if (skeeto_nav::Editing()) {
@@ -251,14 +252,7 @@ void MenuPollPaintKeys() {
 		return;
 	}
 
-	const int radarRequest = g_radarEditRequest.load(std::memory_order_acquire);
-	if (radarRequest >= 0 && (!g_optSupplyRadar || !g_paintInGame.load(std::memory_order_relaxed)
-		|| g_menuVisible || HudCustomHidden() || !RadarMenuItemEnabled((unsigned)radarRequest)))
-		g_radarEditRequest.store(-1, std::memory_order_release);
-	else if (radarRequest >= 0 && !g_paintGameUiVisible.load(std::memory_order_relaxed) && !BackgroundConsoleOpen()) {
-		g_radarEditRequest.store(-1, std::memory_order_release);
-		skeeto_nav::RadarBeginEdit((unsigned)radarRequest);
-	}
+	RadarPumpEditRequest();
 	static bool radarWasEditing = false;
 	static bool confirm = false, cancel = false, chat = false, teamChat = false, console = false, bracket = false;
 	if (skeeto_nav::RadarEditing()) {

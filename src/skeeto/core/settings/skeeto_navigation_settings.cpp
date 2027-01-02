@@ -4,8 +4,6 @@
 #include <cstdio>
 #include <cstring>
 
-extern bool g_optSupplyRadar;
-
 static void NavigationSettingsSave(FILE* f) {
 	if (!f) return;
 	for (int i = 0; i < skeeto_nav::kSettingCount; ++i)
@@ -22,7 +20,6 @@ static void NavigationSettingsLoad(const char* key, const char* value) {
 			if (_stricmp(key, skeeto_nav::RadarKey(i))) continue;
 			if (sscanf(value, "%d", &v) != 1) return;
 			skeeto_nav::RadarSet(i, v);
-			if (i == 0) g_optSupplyRadar = skeeto_nav::RadarEnabled();
 			return;
 		}
 		return;
@@ -37,14 +34,9 @@ static void NavigationSettingsLoad(const char* key, const char* value) {
 	}
 }
 
-void NavigationSettingsResetDefaults() {
-	g_optSupplyRadar = false;
+static void NavigationSettingsResetDefaults() {
 	skeeto_nav::ResetDefaults();
 	skeeto_nav::RadarResetDefaults();
-}
-
-void NavigationSettingsLoadEnd() {
-	g_optSupplyRadar = skeeto_nav::RadarEnabled();
 }
 
 static void NavigationClaims(void* ctx, SkeetoSettingsVisitFn visit) {

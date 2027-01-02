@@ -708,6 +708,7 @@ void RadarSet(int index,int value){
     else if(supplyradar::ScanSetting(index))supplyradar::ResetDisplay();
 }
 void RadarResetDefaults(){RadarSet(0,0);supplyradar::options::Reset();supplyradar::SyncLayoutFromSettings();supplyradar::ResetDisplay();}
+bool RadarItemEnabled(unsigned label) { return supplyradar::options::EnabledId(label); }
 bool RadarItemSupported(unsigned label){return supplyradar::options::Supported(label);}
 const wchar_t* RadarItemName(unsigned label){return supplyradar::ItemName(label);}
 void RadarBeginEdit(unsigned label){ // one user request per menu click; the refusal reason is logged so a silent no-op is visible

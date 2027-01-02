@@ -23,6 +23,7 @@ NAV_SETTINGS = locate("skeeto_navigation_settings.cpp").read_text(encoding="utf-
 ENGLISH = locate("skeeto_ui_en.inc").read_text(encoding="utf-8-sig")
 RADAR_MENU = source("menu/pages/skeeto_supply_radar_menu.cpp")
 RADAR_MENU_HEADER = source("menu/pages/skeeto_supply_radar_menu.h")
+RADAR_INPUT = source("menu/shell/skeeto_radar_input.cpp")
 MENU_INPUT = source("menu/shell/skeeto_menu_input_runtime.cpp")
 MENU_PAGES = source("menu/shell/skeeto_menu_pages.h")
 ROOT_MENU = source("menu/shell/skeeto_menu_shell_pages.cpp")
@@ -32,6 +33,7 @@ COMMAND_REGISTRATION = source("bus/commands/skeeto_skcmd_register.cpp")
 # radar item labels exposed by the supply scan page. No generated ID/catalog mirror.
 RADAR_TEXT_OWNERS = (
     RADAR_MENU,
+    RADAR_INPUT,
     RADAR_MENU_HEADER,
     ROOT_MENU_HEADER,
     source("navigation/skeeto_navigation.cpp"),
@@ -57,9 +59,10 @@ class SupplyRadarIntegration(unittest.TestCase):
         self.assertEqual([int(n) for n in re.findall(r"\d+", labels[1])], expected)
 
     def test_default_off(self):
-        self.assertIn("bool g_optSupplyRadar = false;", RUNTIME)
-        reset = block(NAV_SETTINGS, r"^void NavigationSettingsResetDefaults\(")
+        reset = block(NAV_SETTINGS, r"^static void NavigationSettingsResetDefaults\(")
         self.assertIn("skeeto_nav::RadarResetDefaults();", reset)
+        for owner in (RUNTIME, NAV_SETTINGS, RADAR_MENU, RADAR_MENU_HEADER, MENU_INPUT, RADAR_INPUT):
+            self.assertNotIn("g_optSupplyRadar", owner)
 
     def test_all_settings_save_and_load(self):
         save = block(NAV_SETTINGS, r"^(?:static )?void NavigationSettingsSave\(")
@@ -72,14 +75,12 @@ class SupplyRadarIntegration(unittest.TestCase):
     def test_independent_wanted(self):
         wanted = block(RUNTIME, r"^static bool HudAnyCustomPaintWanted\(")
         paint = block(RUNTIME, r"^static void __fastcall Hooked_EnginePaint\(")
-        self.assertIn("skeeto_nav::PresentationActive() || g_optSupplyRadar ||", wanted)
-        self.assertIn("if (skeeto_nav::Active() || g_optSupplyRadar)", paint)
-        self.assertRegex(paint, r"if \(skeeto_nav::Active\(\) \|\| g_optSupplyRadar\) \{[^}]*skeeto_nav::Pump\(")
+        self.assertIn("skeeto_nav::PresentationActive()", wanted)
+        self.assertRegex(paint, r"if \(skeeto_nav::Active\(\)\) \{[^}]*skeeto_nav::Pump\(")
 
     def test_hud_visibility_gate(self):
         paint = block(RUNTIME, r"^static void __fastcall Hooked_EnginePaint\(")
-        self.assertIn("customHudVisible && g_optSupplyRadar", paint)
-        self.assertRegex(paint, r"skeeto_nav::Paint\([^;]+,\s*customHudVisible && g_optSupplyRadar\);")
+        self.assertRegex(paint, r"skeeto_nav::Paint\([^;]+,\s*customHudVisible\);")
 
     def test_menu_paging_and_root(self):
         self.assertTrue(menu_routes.load()["kMenuPageSupplyRadar"].pages == "RadarMainMenuPageCount()")
@@ -88,13 +89,10 @@ class SupplyRadarIntegration(unittest.TestCase):
 
     def test_filter_and_layout_paths(self):
         menu_key = block(RADAR_MENU, r"^bool SupplyRadarMenuKey\(")
-        item_enabled = block(RADAR_MENU_HEADER, r"^inline bool RadarMenuItemEnabled\(")
-        begin = block(RADAR_MENU, r"^void RadarMenuBeginEdit\(")
         poll = block(MENU_INPUT, r"^void MenuPollPaintKeys\(")
         self.assertIn("RadarMenuItemLabel(g_menuSub, digit - 1, true)", menu_key)
-        self.assertIn("skeeto_nav::RadarItemSupported", item_enabled)
-        self.assertIn("RadarMenuItemEnabled(label)", begin)
-        self.assertIn("skeeto_nav::RadarBeginEdit", poll)
+        self.assertIn("RadarPumpEditRequest();", poll)
+        self.assertIn("RadarCancelEditRequest();", poll)
 
     def test_input_and_exit_paths(self):
         menu_key = block(RADAR_MENU, r"^bool SupplyRadarMenuKey\(")
@@ -106,15 +104,6 @@ class SupplyRadarIntegration(unittest.TestCase):
         self.assertIn("skeeto_nav::RadarEditKey", poll)
         self.assertIn("if (confirmEdge || cancelEdge) skeeto_nav::RadarEndEdit();", poll)
         self.assertNotRegex(poll, r"RadarEndEdit\((?:true|false)\)")
-
-    def test_menu_edit_is_deferred_until_next_paint(self):
-        begin = block(RADAR_MENU, r"^void RadarMenuBeginEdit\(")
-        poll = block(MENU_INPUT, r"^void MenuPollPaintKeys\(")
-        self.assertIn("g_radarEditRequest.store((int)label, std::memory_order_release);", begin)
-        self.assertNotIn("skeeto_nav::RadarBeginEdit(", begin)
-        self.assertRegex(poll, r"else if \(radarRequest >= 0[^\n]+!BackgroundConsoleOpen\(\)\) \{\s*"
-                               r"g_radarEditRequest.store\(-1, std::memory_order_release\);\s*"
-                               r"skeeto_nav::RadarBeginEdit\(\(unsigned\)radarRequest\);")
 
     def test_console_and_localization(self):
         commands = block(COMMAND_REGISTRATION, r"^void RegisterSkeetoMenuCommand\(")
@@ -136,11 +125,16 @@ class SupplyRadarIntegration(unittest.TestCase):
 
     def test_real_menu_mapping_and_enabled_layouts(self):
         """Compile the actual pure menu helpers, with a fixed engine-free API stub."""
-        names = ["RadarMenuItemEnabled", "RadarMenuItemCount", "RadarMenuItemLabel", "RadarMenuSettingIndex"]
-        functions = [block(RADAR_MENU_HEADER, rf"^inline (?:bool|int) {name}\(") for name in names]
-        functions.append(block(RADAR_MENU, r"^void RadarMenuBeginEdit\("))
-        functions.append(block(RADAR_MENU, r"^void RadarMenuChanged\("))
-        functions.append(block(locate("skeeto_skcmd_nav.cpp").read_text("utf-8-sig"), r"^void SkCmd_SupplyRadar\("))
+        names = ["RadarMenuItemCount", "RadarMenuItemLabel", "RadarMenuSettingIndex"]
+        functions = [block(RADAR_MENU_HEADER, rf"^inline int {name}\(") for name in names]
+        for name in ("RadarCancelEditRequest", "RadarRequestEdit", "RadarUserChanged", "RadarPumpEditRequest"):
+            functions.append(block(RADAR_INPUT, rf"^(?:void|bool) {name}\("))
+        functions.append(block(RADAR_MENU, r"^static void RadarMenuBeginEdit\("))
+        commands = locate("skeeto_skcmd_nav.cpp").read_text("utf-8-sig")
+        for name in ("SkCmd_SupplyRadar", "SkCmd_SupplyRadarEdit"):
+            functions.append(block(commands, rf"^void {name}\("))
+        options = (CORE / "navigation/skeeto_navigation/supply_radar/settings.h").read_text("utf-8-sig")
+        options = options[options.index("namespace supplyradar"):options.index("inline bool AnyEnabled")] + "} }\n"
         constants = re.search(r"^.*constexpr int kMenuItemsPerPage = [^;]+;", MENU_PAGES, re.M).group() + "\n"
         constants += re.search(r"^.*constexpr int kMenuRootItemsPerPage = [^;]+;", ROOT_MENU_HEADER, re.M).group() + "\n"
         constants += "\n".join(
@@ -198,26 +192,31 @@ void HomeInput(int digit) {
 #include <atomic>
 #include <cstdio>
 #include <cstring>
+#include <cstdlib>
 #include "navigation/skeeto_navigation.h"
 #ifndef _WIN32
 #include <strings.h>
 #define _strnicmp strncasecmp
 #endif
-bool g_optSupplyRadar=false;
+std::atomic_bool g_paintInGame{true},g_paintGameUiVisible{false};
+bool hidden=false,console=false;
+bool HudCustomHidden() {return hidden;}
+bool BackgroundConsoleOpen() {return console;}
 unsigned saves=0, deadline=0, status=0, errors=0;
 unsigned GetTickCount() {return 1000;}
 void RequestDeferredSettingsSave(unsigned at) {++saves;deadline=at;}
 void RadarConsoleStatus() {++status;}
 void ConEcho(const char*) {++errors;}
-int CmdArgC(int* cmd) {return *cmd==2 ? 2 : 1;}
-const char* CmdArg(int*,int) {return "status";}
+int CmdArgC(int* cmd) {return *cmd>=2 ? 2 : 1;}
+const char* CmdArg(int* cmd,int) {return *cmd==2 ? "status" : *cmd==3 ? "4" : "10";}
 bool SkCmdToggleOrSet(int* cmd,bool current,bool* result) {
     if (*cmd<0) return false;
     *result=!current; return true;
 }
 std::atomic_int g_radarEditRequest{-1};
 namespace skeeto_nav {
-int settings[kRadarSettingCount];
+auto& settings=supplyradar::options::values;
+bool RadarItemEnabled(unsigned label) {return supplyradar::options::EnabledId(label);}
 int radarBeginCalls=0;
 void RadarBeginEdit(unsigned) {++radarBeginCalls;}
 bool RadarItemSupported(unsigned label) { return label>=1&&label<kRadarLabelCount&&label!=10&&label!=30&&label!=31; }
@@ -237,9 +236,13 @@ int main() {
     constexpr int total=kRadarLabelCount-1, supported=total-3;
     assert(RadarMenuItemCount(false)==total);
     assert(RadarMenuItemCount(true)==supported);
-    g_optSupplyRadar=true;g_menuVisible=true;RadarMenuBeginEdit(1);
+    g_menuVisible=true;RadarMenuBeginEdit(1);
     assert(!g_menuVisible && g_radarEditRequest.load()==1 && radarBeginCalls==0);
-    g_radarEditRequest.store(-1);RadarMenuBeginEdit(10);assert(g_radarEditRequest.load()==-1);
+    console=true; RadarPumpEditRequest(); assert(g_radarEditRequest==1 && !radarBeginCalls);
+    console=false; g_paintGameUiVisible=true; RadarPumpEditRequest(); assert(g_radarEditRequest==1);
+    g_paintGameUiVisible=false; RadarPumpEditRequest(); RadarPumpEditRequest();
+    assert(g_radarEditRequest==-1 && radarBeginCalls==1);
+    RadarMenuBeginEdit(10);assert(g_radarEditRequest.load()==-1);
     g_radarEditRequest.store(-1);RadarMenuBeginEdit(total);assert(g_radarEditRequest.load()==total);
     g_radarEditRequest.store(-1);
     int last=0;
@@ -305,9 +308,12 @@ int main() {
     SaveRadar(saved); std::rewind(saved); std::memset(settings,0,sizeof(settings));
     LoadRadar(saved); std::fclose(saved);
     for(int i=0;i<kRadarSettingCount;++i) assert(settings[i]==i*17+1);
-    assert(g_optSupplyRadar);
+    assert(RadarEnabled());
     assert(saves==0 && status==0);
-    g_radarEditRequest.store(4);
+    int label=3,badLabel=4;
+    SkCmd_SupplyRadarEdit(&badLabel); assert(g_radarEditRequest==-1 && errors==1);
+    SkCmd_SupplyRadarEdit(&label); assert(g_radarEditRequest==4 && errors==2);
+    errors=0;
     int query=2, invalid=-1, toggle=0;
     SkCmd_SupplyRadar(&query); SkCmd_SupplyRadar(&invalid);
     assert(RadarEnabled() && saves==0 && status==1 && errors==1 && g_radarEditRequest.load()==4);
@@ -317,15 +323,26 @@ int main() {
     assert(RadarEnabled() && saves==2 && deadline==1400 && status==3);
     RadarMenuBeginEdit(1);
     assert(g_radarEditRequest.load()==1);
-    RadarSet(0,0); RadarMenuChanged();
+    RadarSet(0,0); RadarUserChanged();
     assert(!RadarEnabled() && saves==3 && deadline==1400 && g_radarEditRequest.load()==-1);
+    for (int mode=0; mode<5; ++mode) {
+        RadarSet(0,1); RadarMenuBeginEdit(1); assert(g_radarEditRequest==1);
+        if(mode==0) hidden=true;
+        if(mode==1) g_menuVisible=true;
+        if(mode==2) g_paintInGame=false;
+        if(mode==3) RadarSet(12,0);
+        if(mode==4) LoadRadarKey("supply_radar_test_0","0");
+        RadarPumpEditRequest();
+        assert(g_radarEditRequest==-1 && radarBeginCalls==1 && saves==3);
+        hidden=g_menuVisible=false; g_paintInGame=true; RadarSet(12,1);
+    }
     std::puts("PASS actual menu mappings, all supported labels, category gating and enabled-only layouts");
 }
 '''
         with tempfile.TemporaryDirectory(prefix="skeeto-radar-menu-") as directory:
             path = Path(directory)
             source, binary = path / "menu.cpp", path / "menu.exe"
-            source.write_text(stub + constants + root_stub + persistence + "\n" + "\n".join(functions) + main, encoding="utf-8")
+            source.write_text(options + stub + constants + root_stub + persistence + "\n" + "\n".join(functions) + main, encoding="utf-8")
             includes = CORE
             if os.name == "nt":
                 compile_cpp([source], binary, flags=(*CPP17, "/W4", "/WX", "/wd4702",

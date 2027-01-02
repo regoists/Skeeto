@@ -226,7 +226,6 @@
 #include "menu/shell/skeeto_menu_shell_externs.h"
 // hit_feedback_settings owns persisted style/settings; bus still owns live combat paint hooks via skeeto_hit_feedback_externs.
 #include "clientux/combat/skeeto_hit_feedback_externs.h"
-#include "settings/skeeto_navigation_settings.h"
 #include "settings/skeeto_hit_feedback_settings.h"
 #include "clientux/combat/skeeto_hit_feedback_runtime_externs.h"
 #include "clientux/combat/skeeto_hit_feedback.h"
@@ -551,7 +550,6 @@ bool g_optClientAutoClearDatacache = false;
 bool g_optWorkshopUpdate = true;
 // Steam published file id — only probe addons\workshop\<id>.vpk (no folder scan).
 char g_workshopId[24] = "3787239937";
-bool g_optSupplyRadar = false;
 bool g_optWorldFriendlyFireDmgNum = false;
 // Adrenaline duration HUD — ampule + ECG (not glass-stripe panels).
 // Shove fatigue / cooldown HUD — punch dial (not glass / not adren ampule).
@@ -659,7 +657,7 @@ static bool HudAnyCustomPaintWanted() {
 	if (HudMenuCustomPaintPage()) return true;
 	if (LastMusicNoticeWanted()) return true;
 	if (CacheOffloadHudWanted()) return true;
-	if (HudSuitesWanted() || skeeto_nav::PresentationActive() || g_optSupplyRadar || g_optElim || g_optClock || g_optSpeed || g_optTimer || g_optMapHud || g_optNetGraphHud || g_optMemoryHud
+	if (HudSuitesWanted() || skeeto_nav::PresentationActive() || g_optElim || g_optClock || g_optSpeed || g_optTimer || g_optMapHud || g_optNetGraphHud || g_optMemoryHud
 		|| g_optSiPresenceTotal || g_optSiPresenceSmoker || g_optSiPresenceCommon
 		|| g_bossPresence.tank || g_bossPresence.witch) return true;
 	if (g_overlayHudSettings.AnyEnabled()) return true;
@@ -1071,7 +1069,6 @@ static void LoadSettings() {
 		RequestDeferredSettingsSave(GetTickCount());
 	}
 	HitFeedbackSettingsLoadEnd();
-	NavigationSettingsLoadEnd();
 	if (HitFeedbackConsumeLegacyPtDispMigration())
 		migratedLegacySettings = true;
 	XhairSettingsLoadEnd();
@@ -2139,7 +2136,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	skeeto_nav::SetProgressEnabled(g_optRouteProgressHud && SkeetoFeaturesOn());
 	skeeto_nav::SetBugScan(g_optLocalBug && ListenDetectHost() && SkeetoFeaturesOn() && !g_optPauseSampling,
 		g_optLocalBugBox);
-	if (skeeto_nav::Active() || g_optSupplyRadar) {
+	if (skeeto_nav::Active()) {
 		skeeto_nav::SetPaused(g_optPauseSampling);
 		skeeto_nav::Pump(g_run.load(std::memory_order_relaxed) && SkeetoFeaturesOn()
 			&& g_paintInGame.load(std::memory_order_relaxed)
@@ -2304,8 +2301,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 			SurfFillFlush();
 			SurfDrawColorInvalidate();
 			renderProbe.Enter(render_probe::NavDraw);
-			skeeto_nav::Paint(customHudVisible || skeeto_nav::MinimapEditing(), worldHudVisible,
-				customHudVisible && g_optSupplyRadar);
+			skeeto_nav::Paint(customHudVisible || skeeto_nav::MinimapEditing(), worldHudVisible, customHudVisible);
 			SurfDrawColorInvalidate();
 		}
 		renderProbe.Enter(render_probe::Hud);

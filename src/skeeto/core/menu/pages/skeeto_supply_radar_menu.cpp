@@ -1,17 +1,10 @@
 #include "menu/pages/skeeto_supply_radar_menu.h"
-#include "settings/skeeto_settings_save_schedule.h"
+#include "menu/shell/skeeto_radar_input.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
 #include "hud/satellite/skeeto_hud.h"
 
 int g_radarMenuSel = 0;
-std::atomic_int g_radarEditRequest{-1};
-
-void RadarMenuChanged() {
-	g_optSupplyRadar = skeeto_nav::RadarEnabled();
-	if (!g_optSupplyRadar) g_radarEditRequest.store(-1, std::memory_order_release);
-	RequestDeferredSettingsSave(GetTickCount() + 400u);
-}
 
 bool RadarMenuAdjust(int direction) {
 	if (!RadarMenuPage(g_menuPage)) return false;
@@ -25,27 +18,12 @@ bool RadarMenuAdjust(int direction) {
 	skeeto_nav::RadarSet(index, maximum == 1 ? !value
 		: index == 9 ? (value + direction + maximum + 1) % (maximum + 1)
 		: ClampAdd(value, direction * step, skeeto_nav::RadarMinimum(index), maximum));
-	RadarMenuChanged();
+	RadarUserChanged();
 	return true;
 }
 
-void RadarConsoleStatus() {
-	wchar_t text[320]{};
-	swprintf_s(text, 320, UiText(UiId::RadarConsoleStatus, L"[Skeeto] 物资雷达: %s; 范围=%d米; 状态=%s"),
-		g_optSupplyRadar ? UiText(UiId::RadarConsoleOn, L"开启") : UiText(UiId::RadarConsoleOff, L"关闭"),
-		skeeto_nav::RadarGet(1), skeeto_nav::RadarStatus());
-	char utf8[1280]{};
-	if (WideCharToMultiByte(CP_UTF8, 0, text, -1, utf8, sizeof(utf8), nullptr, nullptr)) ConEcho(utf8);
-	if (g_optSupplyRadar) {
-		char stats[400]{};
-		if (skeeto_nav::RadarStats(stats, sizeof(stats))) ConEcho(stats);
-	}
-}
-
-void RadarMenuBeginEdit(unsigned label) {
-	if (!g_optSupplyRadar || !RadarMenuItemEnabled(label)) return;
-	MenuForceClose();
-	g_radarEditRequest.store((int)label, std::memory_order_release);
+static void RadarMenuBeginEdit(unsigned label) {
+	if (RadarRequestEdit(label)) MenuForceClose();
 }
 
 bool SupplyRadarMenuKey(int digit) {
@@ -74,18 +52,18 @@ bool SupplyRadarMenuKey(int digit) {
 				MenuNavigate(kMenuPageSupplyRadarItems);
 				break;
 			case RadarMenuAction::OpenLayout:
-				if (g_optSupplyRadar) {
+				if (skeeto_nav::RadarEnabled()) {
 					MenuNavigate(kMenuPageSupplyRadarLayout);
 				}
 				break;
 			case RadarMenuAction::ResetLayout:
 				for (int i = skeeto_nav::kRadarLayoutBase; i < skeeto_nav::kRadarSettingCount; ++i)
 					skeeto_nav::RadarSet(i, (i - skeeto_nav::kRadarLayoutBase) % 4 == 3 ? 100 : 0);
-				RadarMenuChanged();
+				RadarUserChanged();
 				break;
 			case RadarMenuAction::ResetAll:
 				skeeto_nav::RadarResetDefaults();
-				RadarMenuChanged();
+				RadarUserChanged();
 				break;
 			case RadarMenuAction::PrintStatus:
 				RadarConsoleStatus();

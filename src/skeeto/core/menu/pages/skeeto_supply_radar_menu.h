@@ -10,7 +10,6 @@
 #include <Windows.h>
 
 #include "navigation/skeeto_navigation.h"
-#include <atomic>
 static const UiTextEntry kRadarUiLabels[] = {
 	{UiId::RadarLabel0, L"物资雷达"}, {UiId::RadarLabel1, L"探测范围（米）"},
 	{UiId::RadarLabel2, L"显示数量"}, {UiId::RadarLabel3, L"整体大小（%）"},
@@ -23,30 +22,21 @@ static const UiTextEntry kRadarUiLabels[] = {
 };
 static_assert(sizeof(kRadarUiLabels) / sizeof(kRadarUiLabels[0]) == skeeto_nav::kRadarItemBase, "radar label table");
 extern int g_radarMenuSel;
-extern std::atomic_int g_radarEditRequest;
 inline bool RadarMenuPage(int page) {
 	return page == kMenuPageSupplyRadar || page == kMenuPageSupplyRadarItems
 		|| page == kMenuPageSupplyRadarLayout;
 }
-inline bool RadarMenuItemEnabled(unsigned label) {
-	if (label < 1 || label >= (unsigned)skeeto_nav::kRadarLabelCount
-		|| !skeeto_nav::RadarItemSupported(label) || !skeeto_nav::RadarGet(skeeto_nav::kRadarItemBase + (int)label)) return false;
-	// Medical / throwable / weapon labels also need their category switch; ammo, laser, gas can,
-	// fireworks and the end safehouse are switched individually.
-	const int category = label <= 4 ? 12 : label <= 7 ? 13 : label >= 11 && label <= 31 ? 14 : -1;
-	return category < 0 || skeeto_nav::RadarGet(category) != 0;
-}
 inline int RadarMenuItemCount(bool enabledOnly) {
 	if (!enabledOnly) return skeeto_nav::kRadarLabelCount - 1; // Labels 1..Count-1; unsupported entries remain visibly disabled.
 	int count = 0;
-	for (unsigned label = 1; label < (unsigned)skeeto_nav::kRadarLabelCount; ++label) if (RadarMenuItemEnabled(label)) ++count;
+	for (unsigned label = 1; label < (unsigned)skeeto_nav::kRadarLabelCount; ++label) if (skeeto_nav::RadarItemEnabled(label)) ++count;
 	return count;
 }
 inline int RadarMenuItemLabel(int sub, int row, bool enabledOnly) {
 	if (row < 0 || row >= kMenuItemsPerPage) return -1;
 	int slot = sub * kMenuItemsPerPage + row;
 	for (unsigned label = 1; label < (unsigned)skeeto_nav::kRadarLabelCount; ++label) {
-		if (enabledOnly && !RadarMenuItemEnabled(label)) continue;
+		if (enabledOnly && !skeeto_nav::RadarItemEnabled(label)) continue;
 		if (slot-- == 0) return (int)label;
 	}
 	return -1;
@@ -124,15 +114,8 @@ inline bool RadarMenuSelectionValid(int page, int sub, int selection) {
 		if (RadarMenuSettingIndex(page, sub, row) == selection) return true;
 	return false;
 }
-void RadarMenuChanged();
 bool RadarMenuAdjust(int direction);
-void RadarConsoleStatus();
-void RadarMenuBeginEdit(unsigned label);
-
-
 bool SupplyRadarMenuKey(int digit);
-
-extern bool g_optSupplyRadar;
 
 template <class Line, class Rule, class Footer, class PageNav, class OnOff, class Col>
 void SupplyRadarMenuPaint(Line line, Rule rule, Footer footerNav, PageNav pageNav,
@@ -173,7 +156,7 @@ if (g_menuPage == kMenuPageSupplyRadar && g_menuSub == 0)
 			swprintf_s(buf, 192, g_menuPage == kMenuPageSupplyRadarLayout
 				? UiText(UiId::RadarLayoutRow,L"[%d] %s 【进入设置】")
 				: UiText(UiId::RadarUnsupportedRow,L"[%d] %s [不支持]"), row + 1, skeeto_nav::RadarItemName((unsigned)label));
-			line(y, g_menuPage == kMenuPageSupplyRadarLayout && g_optSupplyRadar ? cText : cMuted, buf);
+			line(y, g_menuPage == kMenuPageSupplyRadarLayout && skeeto_nav::RadarEnabled() ? cText : cMuted, buf);
 		} else if (mainItem) {
 			const wchar_t* label = UiText(UiId::RadarFilterEntry, L"[9] 物品 【进入设置】");
 			COLORREF labelColor = cText;
@@ -182,7 +165,7 @@ if (g_menuPage == kMenuPageSupplyRadar && g_menuSub == 0)
 				break;
 			case RadarMenuAction::OpenLayout:
 				label = UiText(UiId::RadarLayoutEntry, L"[2] 调整图标位置 【进入设置】");
-				labelColor = g_optSupplyRadar ? cText : cMuted;
+				labelColor = skeeto_nav::RadarEnabled() ? cText : cMuted;
 				break;
 			case RadarMenuAction::ResetLayout:
 				label = UiText(UiId::RadarResetLayout, L"[1] 恢复默认布局");

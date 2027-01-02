@@ -10,7 +10,6 @@
 #include "chapstats/skeeto_chapstats_events_host.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "settings/skeeto_chapstats_settings.h"
-#include "settings/skeeto_navigation_settings.h"
 #include "shared/skeeto_runtime.h"
 #include "ui_main/skeeto_mainui_services.h"
 #include "skeeto_version.generated.h"

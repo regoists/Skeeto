@@ -21,6 +21,7 @@ int RadarMaximum(int index);
 void RadarSet(int index, int value);
 void RadarResetDefaults();
 bool RadarItemSupported(unsigned label);
+bool RadarItemEnabled(unsigned label);
 const wchar_t* RadarItemName(unsigned label);
 void RadarBeginEdit(unsigned label);
 bool RadarEditing();
