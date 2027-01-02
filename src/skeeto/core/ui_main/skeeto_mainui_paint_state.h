@@ -40,9 +40,6 @@ extern int g_mainUiSettingsPage;
 extern int g_mainUiCareerPage;
 extern wchar_t g_mainUiBgName[112];
 extern DWORD g_mainUiBgReadAt;
-extern bool g_mainUiF8;
-extern bool g_mainUiF9;
-extern bool g_mainUiEditorKeyDown;
 extern int g_mainUiFontEpoch;
 extern int g_mainUiButtonCount;
 extern MainUiButton g_mainUiButtons[kMainUiHitMax];
@@ -51,6 +48,5 @@ bool MainUiActionAllowed(int action, bool keyboard);
 const int* MainUiSliderValue(int action);
 
 void MainUiPollInputBridge();
-void MainUiShortcutsPumpBridge();
 
 void MainUiSelectPanel(int panel);

@@ -4,6 +4,7 @@
 #include <cassert>
 #include <cstring>
 #include <cstdio>
+#include <initializer_list>
 #include "ui_main/skeeto_mainui_shortcuts.h"
 #include "ui_main/skeeto_mainui_paint.h"
 
@@ -20,11 +21,12 @@ static unsigned s_browserPanel, g_mainUiPaintCount, g_mainUiHideCount;
 static int g_mainUiSw = 800, g_mainUiSh = 600, g_mainUiPaintMode, g_mainUiSearchVisited, g_mainUiSearchHits;
 static int g_mainUiPanel, g_mainUiFlyout, g_mainUiPressed, g_mainUiNotice;
 static bool g_optMainMenuUi = true, g_mainUiOwned, g_mainUiDraw, g_mainUiNative;
-static bool g_mainUiInputSeed, g_mainUiFault, g_mainUiModal, g_mainUiF8, g_mainUiF9, g_mainUiEditorKeyDown;
+static bool g_mainUiInputSeed, g_mainUiFault, g_mainUiModal, typing;
+static unsigned g_mainUiTextRevision;
 static bool g_mainUiConnected, g_mainUiInGame, g_mainUiLoading, g_mainUiServerHandoff;
 static bool g_hvPanelFaulted, g_menuVisible, g_menuParked;
 static std::atomic_bool g_run{true};
-MainUiShortcutState g_mainUiShortcuts{};
+static std::atomic_bool g_ready{true};
 static constexpr int kPaintUiPanels = 1;
 static const HWND g_game = reinterpret_cast<HWND>(1);
 #define GetTickCount() (::clockMs)
@@ -87,7 +89,9 @@ static void MainUiEditorBack() {
     ++backs;
 }
 static void MainUiEditorSuspendInput() {}
-static void MainUiShortcutsPumpBridge() {}
+// Fixed shortcuts must not query or update the player's key bindings.
+static const char* EngLookupBinding(const char*) { assert(false); return nullptr; }
+static int SourceBindingVirtualKey(const char*) { assert(false); return 0; }
 static void MainUiFriendsStop() {}
 static void MenuDiscoveryPump() {}
 static void MenuForceClose() { ++closes; }
@@ -122,7 +126,7 @@ void MainUiGate(const char*) {}
 bool MainUiHomeMatches() { return true; }
 bool MainUiEnsureFonts() { return true; }
 namespace skedit {
-bool Active() { return false; }
+bool Active() { return typing; }
 } // namespace skedit
 namespace skmacro {
 bool EditorWanted() { return false; }
@@ -263,9 +267,10 @@ int main() {
     textActive = true;
     MainUiShortcutRequest(2);
     textActive = false;
-    g_mainUiShortcuts.capture = 0;
+    MainUiApplyShortcutProfile(true, false);
+    assert(MainUiStartKeyCapture(0));
     MainUiShortcutRequest(2);
-    g_mainUiShortcuts.capture = -1;
+    MainUiApplyShortcutProfile(true, true);
     Frame();
     assert(!editing && begins == 3);
     MainUiShortcutRequest(2);
@@ -378,4 +383,51 @@ int main() {
     enabled = true;
     Frame();
     assert(!editing && begins == 7);
+
+    // Focus loss and typing seed the held keys. A blocked edge must not replay.
+    MainUiShowHome();
+    Frame();
+    assert(!g_mainUiNative && g_mainUiInputReady);
+    for (bool* block : {&consoleOpen, &typing}) {
+        *block = true;
+        keys[VK_F3] = true;
+        Frame();
+        *block = false;
+        Frame();
+        assert(!g_mainUiNative);
+        keys[VK_F3] = false;
+        Frame();
+    }
+    foregroundWindow = false;
+    keys[VK_F3] = true;
+    Frame();
+    foregroundWindow = true;
+    Frame();
+    assert(!g_mainUiNative);
+    keys[VK_F3] = false;
+    Frame();
+
+    // The 80 ms repeat gate gives a simultaneous press to the native shortcut.
+    keys[VK_F3] = keys[VK_F4] = true;
+    Frame();
+    assert(g_mainUiNative);
+    keys[VK_F3] = false;
+    Frame();
+    assert(g_mainUiNative);
+    keys[VK_F4] = false;
+    Frame();
+    keys[VK_F4] = true;
+    Frame();
+    assert(!g_mainUiNative && g_mainUiInputReady);
+    keys[VK_F4] = false;
+    keys[VK_F5] = true;
+    Frame();
+    assert(editing);
+    Frame();
+    assert(editing);
+    keys[VK_F5] = false;
+    Frame();
+    keys[VK_F5] = true;
+    Frame();
+    assert(!editing);
 }

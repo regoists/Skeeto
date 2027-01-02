@@ -44,6 +44,7 @@ static void RestoreHome() {
     g_menuHoldReset=false;
     MainUiRestore();
     assert(g_menuVisible && g_menuParked && g_menuHoldReset && parkLogs==1 && restores==4);
+    assert(captureStops==4 && reseeds==1);
 }
 
 static void PickerFocus() {

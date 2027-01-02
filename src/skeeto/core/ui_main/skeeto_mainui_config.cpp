@@ -191,11 +191,9 @@ bool MainUiConfigApply(char* body, bool startup) {
 	if (!MainUiConfigReadProfile(body, v))
 		return false;
 	MainUiApplyPreferences(v);
-	g_mainUiShortcuts.capture = -1;
-	g_mainUiShortcuts.seedHotkeys = true;
+	MainUiApplyShortcutProfile(startup, v.fixedShortcuts != 0);
 	if (startup) {
 		g_optMainMenuUi = v.enabled != 0;
-		g_mainUiShortcuts.fixed = v.fixedShortcuts != 0;
 	} else {
 		g_mainUiFlyout = -1;
 		g_mainUiPanel = 0;
