@@ -519,6 +519,8 @@
     <ClCompile Include="core\menu\pages\skeeto_boss_alert_menu.cpp" />
     <ClCompile Include="core\menu\pages\skeeto_damage_notice_menu.cpp" />
     <ClCompile Include="core\menu\pages\skeeto_infected_hud_menu.cpp" />
+    <ClCompile Include="core\menu\pages\skeeto_memory_hud_menu.cpp" />
+    <ClCompile Include="core\menu\pages\skeeto_netgraph_hud_menu.cpp" />
     <ClCompile Include="core\menu\pages\skeeto_presence_hud_menu.cpp" />
     <ClCompile Include="core\menu\pages\skeeto_world_hud_menu.cpp" />
     <!-- core/menu/shell/ -->

@@ -236,10 +236,10 @@ SKEETO_MENU_ROUTE(kMenuPageTeamHealth, (kTeamHealthMenuItems), TeamHudMenuKey, T
 	TeamHealthMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageKillFeed, (kKillFeedMenuItems), KillFeedHudMenuKey, KillFeedHudMenuAdjust, MenuRowPages(kKillFeedMenuItems), &MenuMovePx<KillFeedNudgeScreen>, true, true,
 	KillFeedMenuPaint(painter))
-SKEETO_MENU_ROUTE(kMenuPageNetGraphHud, (kNetGraphHudMenuItems), NetGraphHudMenuKey, NetGraphHudMenuAdjust, MenuRowPages(kNetGraphHudMenuItems), &MenuMovePx<NetGraphHudNudgeScreen>, true, true,
-	NetGraphHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust))
-SKEETO_MENU_ROUTE(kMenuPageMemoryHud, (kMemoryHudMenuItems), MemoryHudMenuKey, MemoryHudMenuAdjust, MenuRowPages(kMemoryHudMenuItems), &MenuMovePx<MemoryHudNudgeScreen>, true, true,
-	MemoryHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust))
+SKEETO_MENU_ROUTE(kMenuPageNetGraphHud, (kNetGraphHudMenuItems), NetGraphHudMenuKey, NetGraphHudMenuAdjust, NetGraphHudMenuPageCount(), &MenuMovePx<NetGraphHudNudgeScreen>, true, true,
+	NetGraphHudMenuPaint(painter))
+SKEETO_MENU_ROUTE(kMenuPageMemoryHud, (kMemoryHudMenuItems), MemoryHudMenuKey, MemoryHudMenuAdjust, MemoryHudMenuPageCount(), &MenuMovePx<MemoryHudNudgeScreen>, true, true,
+	MemoryHudMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageAdrenalineHud, (kAdrenalineHudMenuItems), AdrenalineHudMenuKey, SatelliteHudMenuAdjust, MenuRowPages(kAdrenalineHudMenuItems), &MenuMovePx<AdrenHudNudgeScreen>, true, true,
 	AdrenalineHudMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageTongueCutHud, (kTongueCutHudMenuItems), TongueCutHudMenuKey, TongueCutHudMenuAdjust, MenuRowPages(kTongueCutHudMenuItems), &MenuMovePx<MenuNudgeTongueCut>, true, true,

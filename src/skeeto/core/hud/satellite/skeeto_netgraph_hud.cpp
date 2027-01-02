@@ -7,19 +7,14 @@
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "bus/helpers/skeeto_engine_client.h"
 #include "bus/helpers/skeeto_cvar.h"
-#include "bus/helpers/skeeto_engine_commands.h"
 #include "hud/satellite/skeeto_netgraph_sample.h"
 #include "bus/skeeto_feature_gate.h"
 #include "menu/shell/skeeto_menu_hud_preview.h"
 #include "shared/skeeto_bounded_step.h"
-#include "menu/shell/skeeto_menu_navigate.h"
-#include "settings/skeeto_settings_save_schedule.h"
 #include "hud/shared/skeeto_hud_layout.h"
 #include "shared/skeeto_runtime.h"
 #include "shared/skeeto_ui_text.h"
 #include "menu/shell/skeeto_menu_pages.h"
-#include "menu/shell/skeeto_menu_page.h"
-#include "menu/pages/skeeto_netgraph_hud_menu.h"
 #include <Windows.h>
 #include <atomic>
 #include <cstdio>
@@ -32,18 +27,18 @@ static SurfOwnedHudFont netGraphHudFontSmSlot;
 bool g_optNetGraphHud = false;
 bool g_netGraphHudTexture = false;
 int g_netGraphHudDetail = 0; // 0 compact, 1 full (sv/var/in/out)
-int g_netGraphHudAlign = 0;
-bool g_netGraphHudAbs = false;
+static int g_netGraphHudAlign = 0;
+static bool g_netGraphHudAbs = false;
 int g_netGraphHudOffX = 24;
 int g_netGraphHudOffY = 72;
 int g_netGraphHudFont = 18;
 int g_netGraphHudScale = 100;
-int g_netGraphHudLayoutFont = 18;
+static int g_netGraphHudLayoutFont = 18;
 
 static NetGraphSample network;
 static float g_netGraphHudFps = 0.f;
 
-void ClampNetGraphHud() {
+static void ClampNetGraphHud() {
 	if (g_netGraphHudDetail < 0) g_netGraphHudDetail = 0;
 	if (g_netGraphHudDetail > 1) g_netGraphHudDetail = 1;
 	if (g_netGraphHudAlign < 0) g_netGraphHudAlign = 0;
@@ -380,66 +375,33 @@ struct NetgraphHudSettingsReg {
 };
 static NetgraphHudSettingsReg g_netgraphHudSettingsReg;
 
-bool NetGraphHudMenuKey(int digit) {
-	if (g_menuPage != kMenuPageNetGraphHud) return false;
-	if (digit == 0) {
-		MenuNavigate(kMenuPageCustomHudHub);
-		EngClientCmd("play buttons/button11");
-		return true;
-	}
-	const NetGraphHudMenuItem* item = MenuRowAt(kNetGraphHudMenuItems, g_menuSub, digit);
-	if (!item) return false;
-	switch (item->action) {
-	case NetGraphHudMenuAction::Toggle:
+void NetGraphHudApplyEdit(NetGraphHudEdit edit, int direction) {
+	switch (edit) {
+	case NetGraphHudEdit::Toggle:
 		g_optNetGraphHud = !g_optNetGraphHud;
 		NetGraphHudApplyVanilla(g_optNetGraphHud);
 		if (!g_optNetGraphHud) NetGraphHudClearSample();
+		ClampNetGraphHud();
 		break;
-	case NetGraphHudMenuAction::ToggleTexture:
-		return MenuSelectChoice(digit);
-	case NetGraphHudMenuAction::CycleDetail:
-		return MenuSelectChoice(digit);
-	case NetGraphHudMenuAction::AdjustScale:
-		return MenuSelectChoice(digit);
-	case NetGraphHudMenuAction::ResetPosition:
+	case NetGraphHudEdit::ResetPosition:
 		g_netGraphHudAlign = 0;
 		g_netGraphHudAbs = false;
 		g_netGraphHudOffX = 24;
 		g_netGraphHudOffY = 72;
+		ClampNetGraphHud();
 		break;
-	default:
-		return false;
-	}
-	ClampNetGraphHud();
-	SaveSettings();
-	Log("menu: netgraphhud=%d detail=%d ox=%d oy=%d font=%d scale=%d",
-		g_optNetGraphHud ? 1 : 0, g_netGraphHudDetail, g_netGraphHudOffX, g_netGraphHudOffY,
-		g_netGraphHudFont, g_netGraphHudScale);
-	EngClientCmd("play buttons/button14");
-	return true;
-}
-
-bool NetGraphHudMenuAdjust(int dir) {
-	if (g_menuPage != kMenuPageNetGraphHud) return false;
-	const auto* selected = MenuRowAt(kNetGraphHudMenuItems, g_menuSub, MenuChoiceDigit());
-	if (selected && selected->action == NetGraphHudMenuAction::CycleDetail) {
+	case NetGraphHudEdit::CycleDetail:
 		g_netGraphHudDetail = g_netGraphHudDetail ? 0 : 1;
-		SaveSettings();
-		return true;
-	}
-	if (selected && selected->action == NetGraphHudMenuAction::ToggleTexture) {
+		break;
+	case NetGraphHudEdit::ToggleTexture:
 		g_netGraphHudTexture = !g_netGraphHudTexture;
-		SaveSettings();
-		return true;
-	}
-	if (MenuFontAdjustHeld()) {
-		g_netGraphHudFont = ClampAdd(g_netGraphHudFont, dir * kHudFontStep, kHudFontMin, kHudFontMax);
+		break;
+	case NetGraphHudEdit::AdjustFont:
+		g_netGraphHudFont = ClampAdd(g_netGraphHudFont, direction * kHudFontStep, kHudFontMin, kHudFontMax);
 		g_netGraphHudLayoutFont = g_netGraphHudFont;
-		SaveSettings();
-	} else {
-		g_netGraphHudScale = ClampAdd(g_netGraphHudScale, dir * kHudScaleStep, kHudScaleMin, kHudScaleMax);
-		g_netGraphHudScale = HudClampScale(g_netGraphHudScale);
-		SaveSettings();
+		break;
+	case NetGraphHudEdit::AdjustScale:
+		g_netGraphHudScale = HudClampScale(ClampAdd(g_netGraphHudScale, direction * kHudScaleStep, kHudScaleMin, kHudScaleMax));
+		break;
 	}
-	return true;
 }
