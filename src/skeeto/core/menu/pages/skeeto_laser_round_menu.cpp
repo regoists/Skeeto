@@ -1,9 +1,15 @@
 #include "menu/pages/skeeto_laser_round_menu.h"
+#include "menu/shell/skeeto_menu_page_paint.h"
+#include "clientux/system/skeeto_laser_round.h"
+#include "menu/shell/skeeto_menu_page.h"
+#include "bus/skeeto_proxy_bridge.h"
+#include "bus/helpers/skeeto_surf_helpers.h"
+#include "skeeto_version.generated.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
 #include "shared/skeeto_runtime.h"
 
-static bool LaserRoundNoticeMenuKeyImpl(int digit) {
+bool LaserRoundNoticeMenuKey(int digit) {
 	if (g_menuPage != kMenuPageLaserRoundNotice) return false;
 	if (digit == 0) {
 		MenuNavigate(kMenuPageCustomHudHub);
@@ -33,7 +39,7 @@ static bool LaserRoundNoticeMenuKeyImpl(int digit) {
 	return true;
 }
 
-static bool LaserRoundNoticeMenuAdjustImpl(int dir) {
+bool LaserRoundNoticeMenuAdjust(int dir) {
 	if (g_menuPage != kMenuPageLaserRoundNotice) return false;
 	if (MenuFontAdjustHeld()) {
 		LaserRoundSetHudFont(ClampAdd(LaserRoundMenuState().font, dir * kHudFontStep, kHudFontMin, kHudFontMax));
@@ -47,10 +53,46 @@ static bool LaserRoundNoticeMenuAdjustImpl(int dir) {
 	return true;
 }
 
-bool LaserRoundNoticeMenuKey(int digit) {
-	return LaserRoundNoticeMenuKeyImpl(digit);
-}
-
-bool LaserRoundNoticeMenuAdjust(int dir) {
-	return LaserRoundNoticeMenuAdjustImpl(dir);
+void LaserRoundNoticeMenuPaint(MenuPagePaint& ui) {
+	if (g_menuPage != kMenuPageLaserRoundNotice) return;
+	wchar_t buf[192]{};
+	swprintf_s(buf, 192, UiText(UiId::LaserRoundNoticeTitle, L"红点局提示  v%s"), SKEETO_VERSION_W);
+	ui.Line(10, ui.cTitle, buf);
+	ui.Rule();
+	int y = 48;
+	const int lh = MenuDesignLineH();
+	y = SurfWrapDesign(y, ui.cHint, UiText(UiId::LaserRoundNoticePageHint,
+		L"本章节首次确认可拾取激光瞄准器时提示 10 秒；允许延后，仅看客户端已同步的实体。"), MenuHintGap());
+	for (int i = MenuRowBegin(kLaserRoundNoticeMenuItems, g_menuSub); i < MenuRowEnd(kLaserRoundNoticeMenuItems, g_menuSub); ++i) {
+		const int digit = MenuRowDigit(i);
+		MenuRowStyle rowColor = ui.cText;
+		const auto& item = kLaserRoundNoticeMenuItems[i];
+		switch (item.action) {
+		case LaserRoundNoticeMenuAction::Toggle:
+			swprintf_s(buf, 192, UiText(item.id, item.text), MenuOnOff(LaserRoundNoticeEnabled()));
+			rowColor = MenuToggleStyle(LaserRoundNoticeEnabled());
+			break;
+		case LaserRoundNoticeMenuAction::AdjustScale:
+			swprintf_s(buf, 192, UiText(item.id, item.text),
+				LaserRoundMenuState().scale, LaserRoundMenuState().font);
+			rowColor = MenuShortcutLabel(buf, _countof(buf), MenuRowDigit(i), ui.cAdjust);
+			break;
+		case LaserRoundNoticeMenuAction::ResetPosition:
+			wcsncpy_s(buf, _countof(buf), UiText(item.id, item.text), _TRUNCATE);
+			break;
+		default:
+			buf[0] = L'\0';
+			rowColor = ui.cMuted;
+			break;
+		}
+		MenuRenumberItem(buf, _countof(buf), digit);
+		ui.Line(y, rowColor, buf);
+		y += lh + 4;
+		if (item.action == LaserRoundNoticeMenuAction::ResetPosition) {
+			ui.Line(y, RGB(180, 220, 255), UiText(UiId::LaserRoundNoticePosHint,
+				L"方向键挪位置，Shift 大步移动。"));
+			y += lh + 4;
+		}
+	}
+	ui.Footer();
 }

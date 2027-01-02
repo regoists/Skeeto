@@ -98,6 +98,7 @@
 #include "menu/pages/skeeto_team_hud_menu.h"
 #include "menu/pages/skeeto_throw_notice_menu.h"
 #include "menu/pages/skeeto_laser_round_menu.h"
+#include "clientux/system/skeeto_laser_round.h"
 #include "menu/pages/skeeto_client_dmg_num_menu.h"
 #include "menu/pages/skeeto_damage_kill_hud_menu.h"
 #include "menu/pages/skeeto_tongue_cut_menu.h"

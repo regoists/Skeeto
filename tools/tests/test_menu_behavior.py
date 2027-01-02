@@ -278,6 +278,18 @@ def hud_choice_violations(run: Run) -> list[str]:
     return bad
 
 
+def listen_menu_violations(run: Run) -> list[str]:
+    page = "kMenuPageLocalListen"
+    rows = [run.rows(page, i) for i in range(run.subs[page])]
+    if [len(items) for items in rows] != [9, 9, 1]:
+        return [f"unexpected listen subpages {rows}"]
+    parents = [sub for sub, items in enumerate(rows) for text in items.values() if "智能按键宏" in text]
+    back = run.press["kMenuPageMacros", 0, 0]
+    if len(parents) != 1 or back["dest"] != [run.ids[page], parents[0]] or persisted(back):
+        return [f"macro return {back} does not reach its painted parent {parents}"]
+    return []
+
+
 def layout_violations(run: Run) -> list[str]:
     bad = []
     for (page, sub) in run.paint:
@@ -572,11 +584,12 @@ def main() -> None:
         # Exercise paging, toggles, numeric choices and dynamic HUD rows. Each
         # sampled key still starts in its own process with fresh settings.
         sample = {"kMenuPageRoot", "kMenuPageElimHud", "kMenuPageSpeed", "kMenuPageTankRockNotice",
-                  "kMenuPageUpgradeAmmoHud", "kMenuPageTabBoard"}
+                  "kMenuPageUpgradeAmmoHud", "kMenuPageTabBoard", "kMenuPageLocalListen", "kMenuPageMacros"}
         only = sample if args.smoke else None
         default = app.run(only=only)
         assert {page for page, _ in default.paint} == (only or set(default.ids)), "missing menu pages"
         require(save_violations(default) + layout_violations(default) + arrow_violations(default), "default settings")
+        require(listen_menu_violations(default), "local menu")
         require(hud_choice_violations(default), "HUD choices")
         bad, searched = search_violations(default, ROOT, only)
         require(bad, "search rows")
@@ -687,6 +700,7 @@ def main() -> None:
         bad, moved = reorder_violations(default, reordered)
         require(bad + save_violations(reordered) + layout_violations(reordered), "reversed row tables")
         require(menu_choice_violations(reordered, reverse.run(state=str(classic), only=panels)), "menu choices after reorder")
+        require(listen_menu_violations(reordered), "local menu after reorder")
         require(hud_choice_violations(reordered), "HUD choices after reorder")
         require(search_violations(reordered, root)[0], "search rows after reorder")
         assert moved > 300, ("the fixture must really move rows", moved)

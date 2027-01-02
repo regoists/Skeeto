@@ -113,7 +113,7 @@ SKEETO_MENU_ROUTE(kMenuPageSupplyScanFilter, (kSupplyScanFilterCatItems), Supply
 SKEETO_MENU_ROUTE(kMenuPageMenuStyle, (kMenuStyleItems), MenuShellStyleKey, MenuShellStyleAdjust, MenuShellStylePageCount(), MenuNudgePanel, false, false,
 	MenuShellStylePaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cSection, cAdjust, onoff, col, themed, background))
 SKEETO_MENU_ROUTE(kMenuPageLocalDebugCvars, (kLocalDebugMenuItems), LocalListenHubMenuKey, LocalListenHubMenuAdjust, LocalDebugMenuPageCount(), nullptr, false, false,
-	LocalListenHubMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col))
+	LocalDebugCvarsMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageSurvivorGlow, (kSurvivorGlowMenuItems), SurvivorGlowMenuKey, SurvivorGlowMenuAdjust, SurvivorGlowMenuPageCount(), nullptr, false, false,
 	SurvivorGlowMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col))
 SKEETO_MENU_ROUTE(kMenuPageClientConvenience, (kClientConvenienceMenuItems), ClientConvenienceMenuKey, MenuIgnoreInput, MenuRowPages(kClientConvenienceMenuItems), nullptr, false, false,
@@ -135,13 +135,13 @@ SKEETO_MENU_ROUTE(kMenuPageOverlayReload, (kOverlayReloadEditItems), OverlayHudH
 SKEETO_MENU_ROUTE(kMenuPageOverlayFireGate, (kOverlayFireEditItems), OverlayHudHubMenuKey, OverlayHudHubMenuAdjust, MenuPageCountForItems(OverlayHudEditMenuItemCountForPage(page)), &MenuMovePx<MenuNudgeOverlayHud>, false, true,
 	OverlayHudHubMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, onoff, col, cAdjust))
 SKEETO_MENU_ROUTE(kMenuPageLocalListen, (kLocalListenMenuItems), LocalListenHubMenuKey, MenuIgnoreInput, MenuRowPages(kLocalListenMenuItems), nullptr, false, false,
-	LocalListenHubMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col))
+	LocalListenMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageLocalBug, (kLocalBugMenuItems), LocalListenHubMenuKey, MenuIgnoreInput, MenuRowPages(kLocalBugMenuItems), nullptr, false, false,
-	LocalListenHubMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col))
+	LocalBugMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageLocalDirector, (kLocalDirectorMenuItems), LocalListenHubMenuKey, LocalListenHubMenuAdjust, MenuRowPages(kLocalDirectorMenuItems), &MenuMovePx<LocalDirectorNudgeScreen>, true, true,
-	LocalListenHubMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col))
+	LocalDirectorMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageLocalSlots, (kLocalSlotsMenuItems), LocalListenHubMenuKey, MenuIgnoreInput, MenuRowPages(kLocalSlotsMenuItems), nullptr, false, false,
-	LocalListenHubMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col))
+	LocalSlotsMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageLastMusic, (kLastMusicMenuItems), LastMusicMenuKey, LastMusicMenuAdjust, MenuRowPages(kLastMusicMenuItems), LastMusicMenuOptions().adjustSelection == 2 ? &MenuMovePx<LastMusicNudgeNotice> : nullptr, false, false,
 	LastMusicMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, onoff, col, cAdjust))
 SKEETO_MENU_ROUTE(kMenuPageSafeMusic, (kSafeMusicMenuItems), SafeMusicMenuKey, SafeMusicMenuAdjust, MenuRowPages(kSafeMusicMenuItems), nullptr, false, false,
@@ -185,7 +185,7 @@ SKEETO_MENU_ROUTE(kMenuPageMateLast, (kMateAlertMenuItems), MateAlertHudMenuKey,
 SKEETO_MENU_ROUTE(kMenuPageWitchStartleHud, (kWitchStartleHudMenuItems), WorldNoticeHudMenuKey, WorldNoticeHudMenuAdjust, MenuRowPages(kWitchStartleHudMenuItems), &MenuMovePx<WitchStartleHudNudgeScreen>, true, true,
 	WitchStartleHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust))
 SKEETO_MENU_ROUTE(kMenuPageLaserRoundNotice, (kLaserRoundNoticeMenuItems), LaserRoundNoticeMenuKey, LaserRoundNoticeMenuAdjust, MenuRowPages(kLaserRoundNoticeMenuItems), &MenuMovePx<LaserRoundHudNudgeScreen>, true, true,
-	LaserRoundNoticeMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust))
+	LaserRoundNoticeMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageTankSpawnNotice, (kTankSpawnNoticeMenuItems), WorldNoticeHudMenuKey, WorldNoticeHudMenuAdjust, MenuRowPages(kTankSpawnNoticeMenuItems), &MenuMovePx<TankNoticeHudNudgeScreen>, true, true,
 	TankSpawnNoticeMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust))
 SKEETO_MENU_ROUTE(kMenuPageTankRockNotice, (kTankRockNoticeMenuItems), WorldNoticeHudMenuKey, WorldNoticeHudMenuAdjust, MenuRowPages(kTankRockNoticeMenuItems), &MenuMovePx<TankRockNoticeHudNudgeScreen>, true, true,
@@ -253,13 +253,13 @@ SKEETO_MENU_ROUTE(kMenuPageCrosshairHub, (kCrosshairHubMenuItems), XhairMenuKey,
 SKEETO_MENU_ROUTE(kMenuPageHelpDebug, (kHelpDebugMenuItems), HelpDebugMenuKey, MenuIgnoreInput, MenuRowPages(kHelpDebugMenuItems), nullptr, false, false,
 	HelpDebugMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, onoff, col))
 SKEETO_MENU_ROUTE(kMenuPageLocalCharacterHub, (kLocalCharacterHubMenuItems), LocalListenHubMenuKey, MenuIgnoreInput, MenuRowPages(kLocalCharacterHubMenuItems), nullptr, false, false,
-	LocalListenHubMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col))
+	LocalCharacterHubMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageStaticCrosshair, (kStaticCrosshairMenuItems), XhairMenuKey, XhairMenuAdjust, MenuRowPages(kStaticCrosshairMenuItems), nullptr, false, false,
 	XhairStaticMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col))
 SKEETO_MENU_ROUTE(kMenuPageRingCrosshair, (kRingCrosshairMenuItems), XhairMenuKey, XhairMenuAdjust, MenuRowPages(kRingCrosshairMenuItems), nullptr, false, false,
 	XhairRingMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col))
 SKEETO_MENU_ROUTE(kMenuPageCfCrosshair, (kCfXhairMenuItems), CfXhairMenuKey, CfXhairMenuAdjust, MenuRowPages(kCfXhairMenuItems), nullptr, false, false,
-	CfXhairMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cMuted, cAdjust, onoff, col))
+	CfXhairMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageCfFeedback, (kCfFeedbackMenuItems), CfFeedbackMenuKey, CfFeedbackMenuAdjust, MenuRowPages(kCfFeedbackMenuItems), nullptr, false, false,
 	CfFeedbackMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cMuted, cAdjust, onoff, col))
 SKEETO_MENU_ROUTE(kMenuPageTextureCrosshair, (kTextureCrosshairMenuItems), XhairMenuKey, XhairMenuAdjust, MenuRowPages(kTextureCrosshairMenuItems), nullptr, false, false,
@@ -323,7 +323,7 @@ SKEETO_MENU_ROUTE(kMenuPageNavWeapons, (), NavigationMenuKey, NavMenuAdjust, Nav
 SKEETO_MENU_ROUTE(kMenuPageDisclaimer, (), DisclaimerMenuKey, MenuIgnoreInput, 1, nullptr, false, false,
 	DisclaimerMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted))
 SKEETO_MENU_ROUTE(kMenuPageLocalCharacterPick, (), LocalListenHubMenuKey, MenuIgnoreInput, 1, nullptr, false, false,
-	LocalListenHubMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col))
+	LocalCharacterPickMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageSafeMusicList, (), SafeMusicMenuKey, MenuIgnoreInput, MenuPageCountForItems(SafeMusicCatalog().count), nullptr, false, false,
 	SafeMusicMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, onoff, col, cAdjust))
 SKEETO_MENU_ROUTE(kMenuPageCacheOffload, (kCacheOffloadMenuItems), CrashGuardHubMenuKey, CacheHudMenuAdjust, MenuRowPages(kCacheOffloadMenuItems), g_optCacheOffload ? &MenuMovePx<MenuNudgeCacheHud> : nullptr, g_optCacheOffload, g_optCacheOffload,

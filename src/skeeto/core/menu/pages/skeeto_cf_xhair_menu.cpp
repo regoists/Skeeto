@@ -1,8 +1,22 @@
 #include "menu/pages/skeeto_cf_xhair_menu.h"
-
+#include "menu/shell/skeeto_menu_page_paint.h"
+#include "menu/shell/skeeto_menu_page.h"
+#include "view/skeeto_cf_xhair.h"
+#include "view/skeeto_xhair_palette.h"
+#include "skeeto_version.generated.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_proxy_bridge.h"
 #include "shared/skeeto_runtime.h"
+
+// Only switches and explicit actions run immediately.
+static constexpr bool CfXhairImmediateAction(CfXhairMenuAction action) {
+	return action == CfXhairMenuAction::Toggle
+		|| action == CfXhairMenuAction::HitArt
+		|| action == CfXhairMenuAction::Reset;
+}
+static const CfXhairMenuItem* CfXhairMenuItemAt(int subpage, int digit) {
+	return MenuRowAt(kCfXhairMenuItems, subpage, digit);
+}
 
 static CfXhairField CfXhairFieldForAction(CfXhairMenuAction action) {
 	switch (action) {
@@ -50,4 +64,70 @@ bool CfXhairMenuAdjust(int dir) {
 	SaveSettings();
 	EngClientCmd("play buttons/button14");
 	return true;
+}
+
+void CfXhairMenuPaint(MenuPagePaint& ui) {
+	if (g_menuPage != kMenuPageCfCrosshair) return;
+	wchar_t buf[192]{};
+	swprintf_s(buf, 192, UiText(UiId::CfXhairTitle, L"CF 动态准星  v%s"), SKEETO_VERSION_W);
+	ui.Line(10, ui.cTitle, buf);
+	ui.Rule();
+	int y = 48;
+	const int lh = MenuDesignLineH();
+	for (int i = MenuRowBegin(kCfXhairMenuItems, g_menuSub); i < MenuRowEnd(kCfXhairMenuItems, g_menuSub); ++i) {
+		const int digit = MenuRowDigit(i);
+		const CfXhairMenuItem& item = kCfXhairMenuItems[i];
+		const XhairTune& tune = CfXhairTuneRef();
+		MenuRowStyle rowColor = ui.cText;
+		buf[0] = L'\0';
+		switch (item.action) {
+		case CfXhairMenuAction::Toggle:
+			swprintf_s(buf, 192, UiText(item.id, item.text), MenuOnOff(CfXhairEnabled()));
+			rowColor = MenuToggleStyle(CfXhairEnabled());
+			break;
+		case CfXhairMenuAction::Style:
+			swprintf_s(buf, 192, UiText(item.id, item.text), CfXhairStyleName(CfXhairStyle()));
+			break;
+		case CfXhairMenuAction::Color:
+			swprintf_s(buf, 192, UiText(item.id, item.text), kXhairColorNames[tune.color]);
+			rowColor = kXhairColorRgb[tune.color];
+			break;
+		case CfXhairMenuAction::Size:
+			swprintf_s(buf, 192, UiText(item.id, item.text), tune.size);
+			break;
+		case CfXhairMenuAction::Gap:
+			swprintf_s(buf, 192, UiText(item.id, item.text), tune.gap);
+			break;
+		case CfXhairMenuAction::ShotgunGap:
+			swprintf_s(buf, 192, UiText(item.id, item.text), CfXhairShotgunGap());
+			break;
+		case CfXhairMenuAction::ShotgunRing:
+			swprintf_s(buf, 192, UiText(item.id, item.text), CfXhairShotgunRing());
+			break;
+		case CfXhairMenuAction::Length:
+			swprintf_s(buf, 192, UiText(item.id, item.text), tune.length);
+			break;
+		case CfXhairMenuAction::Thick:
+			swprintf_s(buf, 192, UiText(item.id, item.text), tune.thick);
+			break;
+		case CfXhairMenuAction::HitArt:
+			swprintf_s(buf, 192, UiText(item.id, item.text), MenuOnOff(CfXhairArt()));
+			rowColor = MenuToggleStyle(CfXhairArt());
+			break;
+		case CfXhairMenuAction::HitTime:
+			swprintf_s(buf, 192, UiText(item.id, item.text), CfXhairHold());
+			break;
+		case CfXhairMenuAction::Reset:
+		default:
+			wcsncpy_s(buf, 192, UiText(item.id, item.text), _TRUNCATE);
+			break;
+		}
+		if (!CfXhairImmediateAction(item.action))
+			rowColor = MenuChoiceLabel(buf, _countof(buf), digit, ui.cAdjust);
+		MenuRenumberItem(buf, _countof(buf), digit);
+		ui.Line(y, rowColor, buf);
+		y += lh + 2;
+	}
+	ui.PageNav(MenuPageCountForItems((int)_countof(kCfXhairMenuItems)));
+	ui.Footer();
 }

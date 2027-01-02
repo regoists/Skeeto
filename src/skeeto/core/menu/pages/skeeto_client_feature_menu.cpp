@@ -19,7 +19,6 @@
 #include "settings/skeeto_client_visual_settings.h"
 #include "clientux/combat/skeeto_client_dmg_num.h"
 #include "clientux/combat/skeeto_stagger_hud.h"
-#include "menu/pages/skeeto_local_listen_menu.h"
 #include "clientux/system/skeeto_tank_predict_externs.h"
 
 bool ClientFeatureHubMenuKey(int digit) {

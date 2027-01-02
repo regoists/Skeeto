@@ -1,12 +1,18 @@
 #pragma once
 #include "menu/shell/skeeto_menu_row.h"
-#include "menu/pages/skeeto_local_listen_menu.h"
+#include "menu/shell/skeeto_menu_page.h"
 #include "menu/pages/skeeto_client_feature_menu.h"
 #include "settings/skeeto_clientux_settings.h"
 #include "clientux/system/skeeto_no_corpse.h"
 #include "clientux/system/skeeto_spotlight.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
+
+enum class ColorCorrectionMenuAction : unsigned char { ToggleAll, ToggleEntities };
+struct ColorCorrectionMenuItem { ColorCorrectionMenuAction action; };
+inline constexpr ColorCorrectionMenuItem kColorCorrectionMenuItems[] = {
+	{ColorCorrectionMenuAction::ToggleAll}, {ColorCorrectionMenuAction::ToggleEntities},
+};
 
 bool VisualClientMenuKey(int digit);
 

@@ -384,7 +384,7 @@ assert_shared_menu_lookup('skeeto_menu_shell_pages', 'MenuStyleItemAt(g_menuSub,
 
 assert initializer_count(local_debug_items) == 12
 assert ROUTES["kMenuPageLocalDebugCvars"].pages == "LocalDebugMenuPageCount()"
-assert "LocalDebugMenuItemAt(g_menuSub, row)" in source("skeeto_local_listen_menu.h")
+assert "LocalDebugMenuItemAt(g_menuSub, row)" in source("skeeto_local_listen_menu.cpp")
 assert "LocalDebugMenuItemAt(g_menuSub, digit)" in source("skeeto_local_listen_menu.cpp")
 
 survivor_rows = array_rows(SURVIVOR_GLOW_MENU, "kSurvivorGlowMenuItems")
@@ -397,10 +397,7 @@ assert ROUTES["kMenuPageSurvivorGlow"].pages == "SurvivorGlowMenuPageCount()"
 assert "SurvivorGlowMenuItemAt(g_menuSub, digit)" in source("skeeto_survivor_glow_menu.cpp")
 assert "SurvivorGlowMenuCharacterPage(g_menuSub)" in SURVIVOR_GLOW_MENU, "paint, adjustment, and page hints must use the survivor page descriptor"
 assert "SurvivorGlowMenuPageCount()" in function_body(SURVIVOR_GLOW_MENU, "void SurvivorGlowMenuPaint(")
-listen_header = source("skeeto_local_listen_menu.h")
-local_debug_paint_start = listen_header.index("else if (g_menuPage == kMenuPageLocalDebugCvars)")
-local_debug_paint_end = listen_header.index("else if (g_menuPage == kMenuPageLocalCharacterHub)", local_debug_paint_start)
-local_debug_paint = listen_header[local_debug_paint_start:local_debug_paint_end]
+local_debug_paint = function_body(source("skeeto_local_listen_menu.cpp"), "void LocalDebugCvarsMenuPaint(MenuPagePaint& ui) {")
 assert "LocalDebugMenuPageCount()" in local_debug_paint
 assert "SurvivorGlowMenuPageCount()" not in local_debug_paint
 
@@ -538,7 +535,6 @@ assert re.findall(r"LocalListenMenuAction::(\w+)", local_listen_items) == [
     "ToggleTongueDodge",
 ]
 assert ROUTES["kMenuPageLocalListen"].pages == "MenuRowPages(kLocalListenMenuItems)"
-assert "MenuNavigate(kMenuPageLocalListen, 1)" in source("skeeto_macro_menu.h")
 listen_key_fn = function_body(source("skeeto_local_listen_menu.cpp"), "bool LocalListenHubMenuKey(int digit) {")
 listen_key_start = listen_key_fn.index("if (g_menuPage == kMenuPageLocalListen)")
 listen_key_end = listen_key_fn.index("if (g_menuPage == kMenuPage", listen_key_start + 1)
@@ -547,13 +543,11 @@ listen_lookup = "MenuRowAt(kLocalListenMenuItems, g_menuSub, digit)"
 assert listen_key.index("if (digit == 0)") < listen_key.index(listen_lookup) < listen_key.index("if (!ListenDetectHost())") < listen_key.index("switch (item->action)")
 for action in re.findall(r"LocalListenMenuAction::(\w+)", local_listen_items):
     assert f"case LocalListenMenuAction::{action}:" in listen_key
-listen_paint_start = listen_header.index("if (g_menuPage == kMenuPageLocalListen)")
-listen_paint_end = listen_header.index("else if (g_menuPage ==", listen_paint_start + 1)
-listen_paint = listen_header[listen_paint_start:listen_paint_end]
+listen_paint = function_body(source("skeeto_local_listen_menu.cpp"), "void LocalListenMenuPaint(MenuPagePaint& ui) {")
 # Item loop must finish before the multi-page footer; do not pin absolute indent.
 _item_guard = listen_paint.rfind(listen_lookup)
 assert _item_guard >= 0
-assert "pageNav(subN)" in listen_paint[_item_guard:], (
+assert "ui.PageNav(subN)" in listen_paint[_item_guard:], (
 	"local listen item guard must close before page footer handling"
 )
 

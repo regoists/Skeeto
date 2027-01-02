@@ -1,5 +1,6 @@
 #pragma once
 #include "macro/skeeto_macro.h"
+#include "menu/pages/skeeto_local_listen_menu.h"
 #include "menu/shell/skeeto_menu_page.h"
 #include "menu/shell/skeeto_menu_pages.h"
 #include "bus/skeeto_proxy_bridge.h"
@@ -16,7 +17,7 @@ inline constexpr MacroMenuItem kMacroMenuItems[] = {
 };
 
 inline void MacroMenuKey(int digit) {
-    if (!digit) { MenuNavigate(kMenuPageLocalListen, 1); return; }
+    if (!digit) { MenuNavigate(kMenuPageLocalListen, LocalListenSubForTarget(kMenuPageMacros)); return; }
     const auto* item = MenuRowAt(kMacroMenuItems, g_menuSub, digit);
     if (!item || !skmacro::Available()) return;
     switch (item->action) {

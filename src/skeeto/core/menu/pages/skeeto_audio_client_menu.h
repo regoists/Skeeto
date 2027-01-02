@@ -1,11 +1,23 @@
 #pragma once
-#include "menu/shell/skeeto_menu_row.h"
-#include "menu/pages/skeeto_local_listen_menu.h"
+#include "skeeto_version.generated.h"
+#include "menu/shell/skeeto_menu_page.h"
 #include "clientux/system/skeeto_dsp_lock.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
 #include "bus/skeeto_hub_menu_externs.h"
 #include "clientux/system/skeeto_screenfade_externs.h"
+
+enum class DspLockMenuAction : unsigned char { ToggleLock, ToggleOff };
+struct DspLockMenuItem { DspLockMenuAction action; };
+inline constexpr DspLockMenuItem kDspLockMenuItems[] = {
+	{DspLockMenuAction::ToggleLock}, {DspLockMenuAction::ToggleOff},
+};
+
+enum class GunFeelMenuAction : unsigned char { ToggleEnabled, CyclePreset, AdjustGain };
+struct GunFeelMenuItem { GunFeelMenuAction action; };
+inline constexpr GunFeelMenuItem kGunFeelMenuItems[] = {
+	{GunFeelMenuAction::ToggleEnabled}, {GunFeelMenuAction::CyclePreset}, {GunFeelMenuAction::AdjustGain},
+};
 
 bool AudioClientMenuKey(int digit);
 bool AudioClientMenuAdjust(int direction);

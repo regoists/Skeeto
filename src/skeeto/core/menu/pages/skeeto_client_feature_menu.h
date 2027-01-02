@@ -23,12 +23,18 @@
 #include "settings/skeeto_client_visual_settings.h"
 #include "clientux/combat/skeeto_client_dmg_num_externs.h"
 #include "clientux/combat/skeeto_stagger_hud_externs.h"
-#include "menu/pages/skeeto_local_listen_menu.h"
 #include "clientux/system/skeeto_tank_predict_externs.h"
 #include "hud/world/skeeto_tank_rock_path.h"
 #include "hud/world/skeeto_corpse_mark.h"
 #include "hud/world/skeeto_downed_mark.h"
 #include "hud/world/skeeto_si_head_mark.h"
+
+enum class InfectedHpMenuAction : unsigned char { Toggle, ToggleCompact };
+struct InfectedHpMenuItem { InfectedHpMenuAction action; };
+inline constexpr InfectedHpMenuItem kInfectedHpMenuItems[] = {
+	{InfectedHpMenuAction::Toggle}, {InfectedHpMenuAction::ToggleCompact},
+};
+
 enum class BotNameEditMenuAction : unsigned char { ApplyClipboard, ResetName };
 struct BotNameEditMenuItem { BotNameEditMenuAction action; };
 inline constexpr BotNameEditMenuItem kBotNameEditMenuItems[] = {
