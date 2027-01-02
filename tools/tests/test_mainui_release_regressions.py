@@ -25,6 +25,27 @@ class MainUiReleaseRegressionTests(unittest.TestCase):
     def test_homepage_requests_and_input_lifetime(self):
         test_server_browser_return.test_return()
 
+    def test_hub_notices_follow_operations_not_snapshot_updates(self):
+        hub = locate("skeeto_mainui_hub.cpp").read_text(encoding="utf-8-sig")
+        native = locate("skeeto_mainui_native.cpp").read_text(encoding="utf-8-sig")
+        driver = "\n".join((
+            native[native.index("// Paint-owned history"):native.index("const wchar_t* MainUiNoticeText()")],
+            block(native, r"^bool MainUiNativeFailure\("),
+            hub[hub.index("static MainUiHubSnapshot g_mainUiHub"):hub.index("void MainUiHubParameterized(")],
+            function(hub, "MainUiHubPump"),
+        ))
+        with TemporaryDirectory(prefix="skeeto-mainui-notices-") as tmp:
+            folder = Path(tmp)
+            (folder / "left4dead2").mkdir()
+            write_cpp(folder / "notices.inc", driver)
+            exe = folder / "notices.exe"
+            compile_cpp([Path(__file__).with_name("test_mainui_notices.cpp"),
+                         locate("skeeto_mainui_services.cpp"), locate("skeeto_text_input.cpp")], exe,
+                        flags=("/O2", "/MT", "/D_CRT_SECURE_NO_WARNINGS", *CPP17),
+                        includes=[folder, ROOT / "src/skeeto/core"],
+                        libs=["ws2_32.lib", "user32.lib", "shell32.lib", "ole32.lib", "comdlg32.lib"])
+            check_fixture(exe, folder)
+
     def test_hub_reuses_buffers_across_pages_and_snapshots(self):
         hub = locate("skeeto_mainui_hub.cpp").read_text(encoding="utf-8-sig")
         view = locate("skeeto_mainui_home_view.cpp").read_text(encoding="utf-8-sig")

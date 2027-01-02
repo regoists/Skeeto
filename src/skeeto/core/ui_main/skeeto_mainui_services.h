@@ -38,8 +38,13 @@ struct MainUiBattleRecord {
 struct MainUiBattleLabel {
  uint64_t time=0; char map[96]{},campaign[192]{},chapter[192]{},serverName[192]{};
 };
+enum class MainUiServiceResult { Ok, Invalid, IoError, Busy };
 struct MainUiHubSnapshot {
- unsigned revision=0;int recentCount=0,battleCount=0,queryCount=0,profileCount=0,status=0;
+ unsigned revision=0;
+ // A query or list refresh republishes data without completing another user operation.
+ unsigned resultRevision=0;
+ MainUiServiceResult result=MainUiServiceResult::Ok;
+ int recentCount=0,battleCount=0,queryCount=0,profileCount=0;
  MainUiServerRecord recent[10]{};MainUiBattleRecord battles[10]{};MainUiServerStatus queries[kMainUiQueryMax]{};
  char profiles[12][128]{};
 };

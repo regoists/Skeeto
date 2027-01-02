@@ -136,34 +136,67 @@ static int MainUiCollectServerQueries(char (&addresses)[kMainUiQueryMax][96]) {
  return count;
 }
 
-void MainUiHubPump(){
- MainUiConfigPersistPump();
- const bool on=g_optMainMenuUi&&SkeetoFeaturesOn();const bool show=on&&g_mainUiDraw&&g_mainUiInputReady.load(std::memory_order_relaxed)&&!g_mainUiNative&&!MainUiEditorActive()&&!g_mainUiUnderlay;
- const bool query = show && g_optMainUiServerQuery &&
-  (g_mainUiPanel == 5 || (g_mainUiPanel == 0 && (g_mainUiFlyout < 0 || g_mainUiFlyout == 12)));
- MainUiServicesSetWanted(show, query);
- if(show)MainUiPrefetchReportAvatar();
- static bool importsAllowed=false;bool allowImports=on&&!g_mainUiConnected&&!g_mainUiInGame&&!g_mainUiLoading;
- if(importsAllowed&&!allowImports)MainUiServicesCancelProfiles();importsAllowed=allowImports;
- const DWORD now = on ? GetTickCount() : 0;
- MainUiBattleTick(now);
- MainUiRememberServerTick(on, now);
- if(!show)return;
- static int readPanel=-1, readFlyout=-2;
- if(!g_mainUiHubReadAt||(LONG)(now-g_mainUiHubReadAt)>=200||readPanel!=g_mainUiPanel||readFlyout!=g_mainUiFlyout){
-  unsigned before=g_mainUiHub.revision;
-  if(MainUiServicesCopy(&g_mainUiHub)){
-   g_mainUiHubReadAt=now;readPanel=g_mainUiPanel;readFlyout=g_mainUiFlyout;
-   if(before!=g_mainUiHub.revision){if(g_mainUiHub.status==2)g_mainUiNotice=2;else if(g_mainUiHub.status==3)g_mainUiNotice=5;else if(g_mainUiHub.status==4)g_mainUiNotice=3;}
-  }
- }
- char* profile = MainUiConfigBody();
- if (MainUiServicesTakeProfile(profile, kMainUiProfileBytes))
-  g_mainUiNotice = MainUiImportHomeProfile(profile) ? 4 : 2;
- if(query){if(g_mainUiQueryCollectAt&&(LONG)(now-g_mainUiQueryCollectAt)<0)return;g_mainUiQueryCollectAt=now+200u;char addresses[kMainUiQueryMax][96]{};int n=MainUiCollectServerQueries(addresses);
-  if(n!=g_mainUiQueryAddressCount||memcmp(addresses,g_mainUiQueryAddresses,sizeof(addresses))){if(MainUiServicesQuery((const char*)addresses,n)){memcpy(g_mainUiQueryAddresses,addresses,sizeof(addresses));g_mainUiQueryAddressCount=n;}}
- }else if(!g_optMainUiServerQuery){g_mainUiQueryAddressCount=-1;g_mainUiQueryCollectAt=0;}
-
+void MainUiHubPump() {
+    MainUiConfigPersistPump();
+    const bool on = g_optMainMenuUi && SkeetoFeaturesOn();
+    const bool show = on && g_mainUiDraw && g_mainUiInputReady.load(std::memory_order_relaxed) &&
+                      !g_mainUiNative && !MainUiEditorActive() && !g_mainUiUnderlay;
+    const bool query =
+        show && g_optMainUiServerQuery &&
+        (g_mainUiPanel == 5 || (g_mainUiPanel == 0 && (g_mainUiFlyout < 0 || g_mainUiFlyout == 12)));
+    MainUiServicesSetWanted(show, query);
+    if (show) MainUiPrefetchReportAvatar();
+    static bool importsAllowed = false;
+    bool allowImports = on && !g_mainUiConnected && !g_mainUiInGame && !g_mainUiLoading;
+    if (importsAllowed && !allowImports) MainUiServicesCancelProfiles();
+    importsAllowed = allowImports;
+    const DWORD now = on ? GetTickCount() : 0;
+    MainUiBattleTick(now);
+    MainUiRememberServerTick(on, now);
+    if (!show) return;
+    static int readPanel = -1, readFlyout = -2;
+    if (!g_mainUiHubReadAt || (LONG)(now - g_mainUiHubReadAt) >= 200 || readPanel != g_mainUiPanel ||
+        readFlyout != g_mainUiFlyout) {
+        const unsigned before = g_mainUiHub.resultRevision;
+        if (MainUiServicesCopy(&g_mainUiHub)) {
+            g_mainUiHubReadAt = now;
+            readPanel = g_mainUiPanel;
+            readFlyout = g_mainUiFlyout;
+            if (before != g_mainUiHub.resultRevision) {
+                switch (g_mainUiHub.result) {
+                case MainUiServiceResult::Invalid:
+                    g_mainUiNotice = 2;
+                    break;
+                case MainUiServiceResult::IoError:
+                    g_mainUiNotice = 5;
+                    break;
+                case MainUiServiceResult::Busy:
+                    g_mainUiNotice = 3;
+                    break;
+                case MainUiServiceResult::Ok:
+                    break;
+                }
+            }
+        }
+    }
+    char* profile = MainUiConfigBody();
+    if (MainUiServicesTakeProfile(profile, kMainUiProfileBytes))
+        g_mainUiNotice = MainUiImportHomeProfile(profile) ? 4 : 2;
+    if (query) {
+        if (g_mainUiQueryCollectAt && (LONG)(now - g_mainUiQueryCollectAt) < 0) return;
+        g_mainUiQueryCollectAt = now + 200u;
+        char addresses[kMainUiQueryMax][96]{};
+        int n = MainUiCollectServerQueries(addresses);
+        if (n != g_mainUiQueryAddressCount || memcmp(addresses, g_mainUiQueryAddresses, sizeof(addresses))) {
+            if (MainUiServicesQuery((const char*)addresses, n)) {
+                memcpy(g_mainUiQueryAddresses, addresses, sizeof(addresses));
+                g_mainUiQueryAddressCount = n;
+            }
+        }
+    } else if (!g_optMainUiServerQuery) {
+        g_mainUiQueryAddressCount = -1;
+        g_mainUiQueryCollectAt = 0;
+    }
 }
 static const MainUiServerStatus* MainUiFindServerStatus(const char* address) {
  if (!g_optMainUiServerQuery) return nullptr;
