@@ -34,7 +34,6 @@
 #include "killfeed/skeeto_killfeed_mod.h"
 #include "menu/pages/skeeto_sound_volume_menu.h"
 #include "menu/shell/skeeto_menu_binding.h"
-#include "menu/shell/skeeto_menu_shell_externs.h"
 #include "platform/skeeto_game_paths.h"
 #include "settings/skeeto_ammo_map_hud_settings.h"
 #include "settings/skeeto_cap_hud_settings.h"
@@ -115,7 +114,6 @@ static bool FinishSettingsLoad() {
 	const bool rewriteLegacyFeedback = HitFeedbackConsumeLegacyPtDispMigration();
 	XhairSettingsLoadEnd();
 	ClampXhair();
-	MenuShellClampStyle();
 	ClampListenOpts();
 	ClampKillStreakWindow();
 	HitFeedbackClampStreakWindow();

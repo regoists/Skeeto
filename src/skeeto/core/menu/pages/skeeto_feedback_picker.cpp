@@ -2,7 +2,6 @@
 #include "menu/shell/skeeto_menu_pages.h"
 #include "platform/skeeto_text_input.h"
 #include "menu/shell/skeeto_menu_page_paint.h"
-#include "menu/shell/skeeto_menu_shell_externs.h"
 #include "clientux/combat/skeeto_style.h"
 #include "menu/shell/skeeto_menu_layout.h"
 #include "bus/helpers/skeeto_surf_helpers.h"

@@ -1,7 +1,7 @@
 #pragma once
 #include "menu/shell/skeeto_menu_layout.h"
 #include "menu/shell/skeeto_menu_pages.h"
-#include "menu/shell/skeeto_menu_shell_externs.h"
+#include "menu/shell/skeeto_menu_style.h"
 #include "shared/ui_ids/menu.generated.h"
 #include <algorithm>
 
@@ -67,22 +67,6 @@ static const MenuRootItem* MenuRootItemAt(int subpage, int digit) {
 }
 static_assert(MenuRootItemsValid(), "root menu item has an invalid target");
 
-enum class MenuStyleAction : unsigned char {
-	SetLanguage,
-	CycleSize,
-	CycleAlignX,
-	CycleAlignY,
-	CycleBackgroundAlpha,
-	CycleBackground,
-	CycleTextColor,
-	CycleTitleColor,
-	CycleFont,
-	ToggleForceBind,
-	ToggleOutline,
-	ToggleKbListSection,
-	CycleTheme,
-	TogglePositionEdit,
-};
 struct MenuStyleItem {
 	UiToken labelId;
 	const wchar_t* label;

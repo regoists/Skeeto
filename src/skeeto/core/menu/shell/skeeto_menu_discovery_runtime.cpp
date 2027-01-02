@@ -1,6 +1,6 @@
 #include "shared/ui_ids/menu.generated.h"
 #include "menu/shell/skeeto_menu_navigate.h"
-#include "settings/skeeto_menu_shell_settings.h"
+#include "menu/shell/skeeto_menu_style.h"
 #include "menu/shell/skeeto_menu_layout.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "menu/shell/skeeto_menu_discovery_runtime.h"
@@ -183,7 +183,7 @@ struct DiscoveryTextMetrics {
 };
 
 static DiscoveryTextMetrics DiscoveryMetrics() {
-	return {g_uiFont, g_sktFontEpoch, g_surfDefaultText.flags, MenuDiscoveryWidth(),
+	return {g_menuStyle.font, g_sktFontEpoch, g_surfDefaultText.flags, MenuDiscoveryWidth(),
 		g_menuScale, g_uiEnglish.load(std::memory_order_relaxed)};
 }
 

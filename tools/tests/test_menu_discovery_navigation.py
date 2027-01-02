@@ -22,6 +22,7 @@ PRELUDE = r'''
 #include "shared/skeeto_ui_text.cpp"
 #include <atomic>
 #include "platform/skeeto_inline_edit.h"
+#include "menu/shell/skeeto_menu_style.h"
 #include "menu/shell/skeeto_menu_chrome.h"
 #include "menu/shell/skeeto_menu_navigate.h"
 #include "menu/shell/skeeto_menu_page_paint.h"
@@ -41,7 +42,8 @@ bool EngInGame(){return true;}bool EngConnected(){return true;}bool SkeetoFeatur
 void Log(const char*,...){}
 #include "bus/helpers/skeeto_surf_helpers.h"
 SurfDefaultText g_surfDefaultText{};
-int g_sktFontEpoch=1;int g_menuClientCw=1920,g_menuClientCh=1080;int g_uiFont=18;float g_menuScale=1;
+int g_sktFontEpoch=1;int g_menuClientCw=1920,g_menuClientCh=1080;float g_menuScale=1;
+MenuStyle g_menuStyle{};
 int actions=0,refresh=0,measurements=0,searchClicks=0;int g_menuDiscoveryAnchor=-1;
 std::atomic_bool g_mainUiMenuContext{false},g_mainUiInputReady{true};
 
@@ -53,7 +55,7 @@ void ViewModelMenuSyncSubPage(int){}
 void CareerArchiveRefresh(){++refresh;}
 int xhairRefreshes=0;
 void TexXhairRefreshList(){++xhairRefreshes;}
-int MenuDesignLineH(){return g_uiFont+4;}
+int MenuDesignLineH(){return g_menuStyle.font+4;}
 int MenuFooterReserve(){return MenuDesignLineH()+24;}
 int MenuTextDesignW(const wchar_t* s){++measurements;return int(wcslen(s))*9;}
 unsigned active=0,nextTicket=0;skedit::Result nextResult=skedit::Result::Editing;wchar_t input[65]{};
@@ -112,6 +114,7 @@ static void Paint(){
  if(!active)assert(ui.footerPages==MenuDiscoveryPageCount());
 }
 int main(){
+ g_menuStyle.font=18;
  // New search cancel restores original root subpage, preserving the previous query.
  constexpr int searchKey=3;
  g_menuSub=0;active=++nextTicket;MenuProcessKey(searchKey);assert(g_menuPage==0&&g_menuReturnDepth==0&&searchClicks==0);active=0;
@@ -225,10 +228,10 @@ int main(){
  Paint();Paint(); // warm layout + text cache
  int measured=measurements;
  for(int i=0;i<100;++i)Paint();assert(measurements==measured); // cached, no list measurements every frame
- for(bool en:{false,true})for(int font:{14,18,30}){g_uiEnglish=en;g_uiFont=font;Paint();}
+ for(bool en:{false,true})for(int font:{14,18,30}){g_uiEnglish=en;g_menuStyle.font=font;Paint();}
  g_menuClientCh=720;g_menuScale=2;Paint();
  assert(paintedBottom+MenuFooterReserve()+MenuDesignLineH()+10<=(g_menuClientCh-2*kMenuMargin)/g_menuScale);
- g_menuClientCh=1080;g_menuScale=1;g_uiFont=18;Paint();
+ g_menuClientCh=1080;g_menuScale=1;g_menuStyle.font=18;Paint();
  MenuProcessKey(0);g_menuSub=0;MenuProcessKey(searchKey);assert(active);g_menuVisible=false;MenuDiscoveryPump();assert(!active&&!g_menuSearchRequest);
  // Back from a search result restores the query and the result page, even after the
  // target turned a subpage and the live query changed.

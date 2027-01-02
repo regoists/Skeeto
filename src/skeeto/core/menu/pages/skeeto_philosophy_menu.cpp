@@ -2,7 +2,7 @@
 #include "menu/shell/skeeto_menu_page_paint.h"
 #include "menu/pages/skeeto_philosophy_art.h"
 #include "menu/shell/skeeto_menu_layout.h"
-#include "settings/skeeto_menu_shell_settings.h"
+#include "menu/shell/skeeto_menu_style.h"
 #include "menu/shell/skeeto_menu_page.h"
 #include "menu/shell/skeeto_menu_pages.h"
 #include "menu/shell/skeeto_menu_navigate.h"
@@ -595,7 +595,7 @@ void PhilosophyPaint(MenuPagePaint& ui) {
 	const float scale = PageScale();
 	if (g_menuLayoutDry) {
 		const float toMenu = scale / g_menuScale;
-		g_menuContentRight = int(kPageW * toMenu + .5f) - (g_uiOutline ? 26 : 22);
+		g_menuContentRight = int(kPageW * toMenu + .5f) - (g_menuStyle.outline ? 26 : 22);
 		MenuNoteBottom(int(kPageH * toMenu + .5f));
 		ui.Footer();
 		return;

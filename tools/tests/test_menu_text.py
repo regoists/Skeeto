@@ -17,8 +17,7 @@ PRELUDE = r'''
 
 SurfDefaultText g_surfDefaultText{};
 void* g_surf = (void*)1;
-int g_uiFont = 20, g_uiOutline = 1, g_uiBgAlpha = 90, g_uiSizePct = 100;
-int g_uiAlignX = 0, g_uiAlignY = 1, g_uiMenuPosX = -1, g_uiMenuPosY = -1;
+MenuStyle g_menuStyle{};
 HWND ResolveGameWindow(GameWindowLookup) { return nullptr; }
 bool MenuEnsureSurf() { return true; }
 bool SurfGetScreenSize(int*, int*) { return false; }
@@ -62,8 +61,8 @@ unsigned long SurfMakeGameFontRaw(int, int, int, const char*) { ++attempts; retu
 CASES = r'''
 
 static void VerifyText(int px, bool outline, int tracking) {
-    g_uiFont = px;
-    g_uiOutline = outline;
+    g_menuStyle.font = px;
+    g_menuStyle.outline = outline;
     MenuShellInvalidateFont();
     assert(!g_surfDefaultText.font && g_surfDefaultText.flags == -1);
     MenuShellEnsureFont(px * 2);
@@ -151,7 +150,18 @@ def main():
         cpp = write_cpp(exe.with_suffix(".cpp"), source + CASES)
         compile_cpp([cpp], exe, flags=(*CPP17, "/O2", "/W3"), includes=[CORE], libs=["user32.lib"])
         check_fixture(exe)
-    print("PASS shared font tracking, wrap layout, font reset and failed acquisitions")
+        pages = (CORE / "menu/shell/skeeto_menu_shell_pages.cpp").read_text(encoding="utf-8-sig")
+        write_cpp(Path(temp) / "style_actions.inc",
+                  "\n".join(block(pages, rf"^bool {name}\(") for name in ("MenuShellStyleKey", "MenuShellStyleAdjust")))
+        style = Path(temp) / "style.exe"
+        compile_cpp([Path(__file__).with_name("test_menu_style.cpp"),
+                     CORE / "menu/shell/skeeto_menu_layout.cpp",
+                     CORE / "settings/skeeto_menu_shell_settings.cpp",
+                     CORE / "settings/skeeto_settings_fields.cpp",
+                     CORE / "settings/skeeto_settings_registry.cpp"],
+                    style, flags=(*CPP17, "/O2", "/MT"), includes=[CORE, temp], libs=["user32.lib"])
+        check_fixture(style)
+    print("PASS shared font tracking, wrap layout, style load and editing, panel placement")
 
 
 if __name__ == "__main__":

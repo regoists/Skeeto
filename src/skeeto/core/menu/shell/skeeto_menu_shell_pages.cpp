@@ -12,7 +12,7 @@
 #include "shared/skeeto_runtime.h"
 #include "shared/ui_ids/menu.generated.h"
 #include "platform/skeeto_career.h"
-#include "shared/skeeto_bounded_step.h"
+#include "menu/shell/skeeto_menu_style.h"
 #include "menu/shell/skeeto_menu_page.h"
 #include "menu/shell/skeeto_menu_navigate.h"
 #include "settings/skeeto_settings_save_schedule.h"
@@ -96,10 +96,9 @@ bool MenuShellStyleKey(int digit) {
 		EngClientCmd("play buttons/button14");
 		return true;
 	case MenuStyleAction::ToggleOutline:
-		g_uiOutline = g_uiOutline ? 0 : 1;
-		MenuShellInvalidateFont();
+		MenuToggleOutline();
 		SaveSettings();
-		Log("menu: uiOutline=%d", g_uiOutline);
+		Log("menu: uiOutline=%d", g_menuStyle.outline);
 		EngClientCmd("play buttons/button14");
 		return true;
 	case MenuStyleAction::ToggleKbListSection:
@@ -118,45 +117,12 @@ bool MenuShellStyleAdjust(int dir) {
 	if (g_menuPage != kMenuPageMenuStyle) return false;
 	const auto* item = MenuStyleItemAt(g_menuSub, MenuChoiceDigit());
 	if (!item) return true;
-	switch (item->action) {
-	case MenuStyleAction::CycleTheme:
-		g_uiMenuTheme = MenuCycleWrap(g_uiMenuTheme, 0, skmenuart::lastTheme, dir);
-		break;
-	case MenuStyleAction::SetLanguage:
+	if (item->action == MenuStyleAction::SetLanguage) {
 		g_uiLang = MenuCycleWrap(g_uiLang, 0, 2, dir);
 		MenuShellLanguagePublish();
-		break;
-	case MenuStyleAction::CycleSize:
-		g_uiSizePct = ClampAdd(g_uiSizePct, dir * 10, 50, 100);
-		break;
-	case MenuStyleAction::CycleAlignX:
-		g_uiMenuPosX = -1;
-		g_uiAlignX = MenuCycleWrap(g_uiAlignX, 0, 2, dir);
-		break;
-	case MenuStyleAction::CycleAlignY:
-		g_uiMenuPosY = -1;
-		g_uiAlignY = MenuCycleWrap(g_uiAlignY, 0, 2, dir);
-		break;
-	case MenuStyleAction::CycleBackgroundAlpha:
-		g_uiBgAlpha = ClampAdd(g_uiBgAlpha, dir * 10, 30, 100);
-		break;
-	case MenuStyleAction::CycleBackground:
-		g_uiBg = MenuCycleWrap(g_uiBg, 0, kUiBgCount - 1, dir);
-		break;
-	case MenuStyleAction::CycleTextColor:
-		g_uiText = MenuCycleWrap(g_uiText, 0, kUiTextCount - 1, dir);
-		break;
-	case MenuStyleAction::CycleTitleColor:
-		g_uiTitle = MenuCycleWrap(g_uiTitle, 0, kUiTitleCount - 1, dir);
-		break;
-	case MenuStyleAction::CycleFont:
-		g_uiFont = ClampAdd(g_uiFont, dir * 2, 14, 28);
-		MenuShellInvalidateFont();
-		break;
-	default:
+	} else if (!MenuAdjustStyle(item->action, dir)) {
 		return true;
 	}
-	MenuShellClampStyle();
 	SaveSettings();
 	EngClientCmd("play buttons/button14");
 	return true;
@@ -252,42 +218,42 @@ void MenuShellStylePaint(MenuPagePaint& ui) {
 			                                   : UiText(UiId::LanguageAuto, L"自动")));
 			break;
 		case MenuStyleAction::CycleSize:
-			swprintf_s(buf, 192, format, g_uiSizePct);
+			swprintf_s(buf, 192, format, g_menuStyle.sizePct);
 			break;
 		case MenuStyleAction::CycleAlignX:
 			swprintf_s(buf, 192, format,
-			    g_uiMenuPosX >= 0 ? UiText(UiId::MenuFreePosition, L"自定义") : kUiAlignXNames[g_uiAlignX]);
+			    g_menuStyle.posX >= 0 ? UiText(UiId::MenuFreePosition, L"自定义") : kUiAlignXNames[g_menuStyle.alignX]);
 			break;
 		case MenuStyleAction::CycleAlignY:
 			swprintf_s(buf, 192, format,
-			    g_uiMenuPosY >= 0 ? UiText(UiId::MenuFreePosition, L"自定义") : kUiAlignYNames[g_uiAlignY]);
+			    g_menuStyle.posY >= 0 ? UiText(UiId::MenuFreePosition, L"自定义") : kUiAlignYNames[g_menuStyle.alignY]);
 			break;
 		case MenuStyleAction::CycleBackgroundAlpha:
-			swprintf_s(buf, 192, format, g_uiBgAlpha);
+			swprintf_s(buf, 192, format, g_menuStyle.bgAlpha);
 			break;
 		case MenuStyleAction::CycleBackground:
-			swprintf_s(buf, 192, format, ui.themed && !g_uiBg ? palette : kUiBgNames[g_uiBg]);
+			swprintf_s(buf, 192, format, ui.themed && !g_menuStyle.background ? palette : kUiBgNames[g_menuStyle.background]);
 			break;
 		case MenuStyleAction::CycleTextColor:
-			swprintf_s(buf, 192, format, ui.themed && !g_uiText ? palette : kUiTextNames[g_uiText]);
+			swprintf_s(buf, 192, format, ui.themed && !g_menuStyle.text ? palette : kUiTextNames[g_menuStyle.text]);
 			break;
 		case MenuStyleAction::CycleTitleColor:
-			swprintf_s(buf, 192, format, ui.themed && !g_uiTitle ? palette : kUiTitleNames[g_uiTitle]);
+			swprintf_s(buf, 192, format, ui.themed && !g_menuStyle.title ? palette : kUiTitleNames[g_menuStyle.title]);
 			break;
 		case MenuStyleAction::CycleFont:
-			swprintf_s(buf, 192, format, g_uiFont);
+			swprintf_s(buf, 192, format, g_menuStyle.font);
 			break;
 		case MenuStyleAction::ToggleForceBind:
 			toggle = g_menuBinding.force;
 			break;
 		case MenuStyleAction::ToggleOutline:
-			toggle = g_uiOutline != 0;
+			toggle = g_menuStyle.outline != 0;
 			break;
 		case MenuStyleAction::ToggleKbListSection:
 			toggle = g_optKbListSection;
 			break;
 		case MenuStyleAction::CycleTheme: {
-			const auto& label = skmenuart::themes[g_uiMenuTheme].label;
+			const auto& label = skmenuart::themes[g_menuStyle.theme].label;
 			swprintf_s(buf, 192, format, UiText(label.id, label.chinese));
 			break;
 		}

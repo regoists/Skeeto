@@ -7,6 +7,7 @@ from test_support.harness import CORE, CPP17, block, check_fixture, compile_cpp,
 
 PROVIDERS = r'''
 #include "bus/skeeto_ui_reload.h"
+#include "menu/shell/skeeto_menu_style.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "shared/skeeto_ui_text.cpp"
 #include "shared/ui_ids/menu.generated.h"
@@ -21,7 +22,8 @@ static int width = 1280, mats, crosshairs, notices;
 static bool reenter;
 static std::vector<std::string> modes;
 void* g_surf = (void*)1;
-int g_sktFontEpoch = 1, g_uiFont = 20;
+int g_sktFontEpoch = 1;
+MenuStyle g_menuStyle{};
 bool g_sktUiFontsHold = false;
 SurfDefaultText g_surfDefaultText{};
 void ConEcho(const char*) {}

@@ -38,9 +38,7 @@ static DWORD fakeNow = 1000;
 
 SurfDefaultText g_surfDefaultText{};
 int g_sktFontEpoch = 1;
-int g_uiBgAlpha = 90;
-int g_uiFont = 18, g_uiOutline = 0, g_uiAlignX = 1, g_uiAlignY = 1, g_uiSizePct = 100;
-int g_uiMenuPosX = -1, g_uiMenuPosY = -1;
+MenuStyle g_menuStyle{};
 int g_menuPage = kMenuPagePhilosophy, g_menuSub = 0;
 #include "test_support/game_window_fixture.h"
 bool MenuEnsureSurf() { return true; }
@@ -146,7 +144,7 @@ static void Page() {
 
 static void Frame(bool nav) {
     MenuUpdateScale();
-    MenuShellEnsureFont(int(g_uiFont * g_menuScale + .5f));
+    MenuShellEnsureFont(int(g_menuStyle.font * g_menuScale + .5f));
     for (int pass = 0; pass < 3; ++pass) {
         g_menuLayoutDry = pass < 2;
         if (g_menuLayoutDry) {
@@ -201,6 +199,9 @@ static void CheckBreaks(const wchar_t* text) {
 }
 
 int main(int argc, char** argv) {
+    g_menuStyle.font = 18;
+    g_menuStyle.outline = 0;
+    g_menuStyle.alignX = 1;
     for (int en = 0; en < 2; ++en) {
         g_uiEnglish = en != 0;
         for (const auto& row : {std::cref(kPrinciples), std::cref(kValues)}) for (const Tenet& t : row.get())
@@ -210,7 +211,7 @@ int main(int argc, char** argv) {
     const int sizes[][4] = {{1920, 1080, 18, 100}, {1280, 720, 18, 100}, {1024, 768, 18, 100}, {1280, 1024, 30, 100},
         {2560, 1440, 18, 100}, {3840, 2160, 18, 100}, {1920, 1080, 14, 50}, {800, 600, 18, 100}};
     for (const auto& size : sizes) {
-        W = size[0]; H = size[1]; g_uiFont = size[2]; g_uiSizePct = size[3];
+        W = size[0]; H = size[1]; g_menuStyle.font = size[2]; g_menuStyle.sizePct = size[3];
         BITMAPINFO info{};
         info.bmiHeader = {40, W, -H, 1, 32};
         dc = CreateCompatibleDC(nullptr);
