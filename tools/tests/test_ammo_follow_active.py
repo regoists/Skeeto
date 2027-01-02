@@ -157,7 +157,9 @@ class AmmoFollowActive(unittest.TestCase):
     def test_reload_progress(self):
         ammo = (CORE / "hud/ammo/skeeto_ammo_hud.cpp").read_text(encoding="utf-8-sig")
         view = (CORE / "view/skeeto_xhair_runtime.cpp").read_text(encoding="utf-8-sig")
+        entity = (CORE / "bus/helpers/skeeto_entity.cpp").read_text(encoding="utf-8-sig")
         paint = "\n".join([
+            block(entity, r"^__declspec\(noinline\) bool EntReadable\("),
             block(ammo, r"^void HudOverlayReloadRingPaint\("),
             block(view, r"^bool HudOverlayGetReloadRingConfig\("),
             block(view, r"^void HudOverlayFireGatePaint\("),

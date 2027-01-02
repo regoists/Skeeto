@@ -1,7 +1,7 @@
 #include "clientux/system/skeeto_reload_progress.h"
 #include "bus/helpers/skeeto_engine_client.h"
 #include "bus/helpers/skeeto_entity.h"
-#include "bus/helpers/skeeto_interfaces.h"
+#include "bus/helpers/skeeto_memread.h"
 #include "bus/helpers/skeeto_entity_handle.h"
 #include "bus/engine/skeeto_netvars.h"
 #include <algorithm>
@@ -17,25 +17,27 @@ struct ReloadInterval {
 ReloadInterval interval;
 
 ReloadProgress ReadProgress() {
-	if (g_offNextPrimaryAttack < 0 || g_offNextPrimaryAttack > 0x4000) return {};
-	if (g_offActiveWeapon < 0 || g_offActiveWeapon > 0x4000) return {};
+	if (g_offNextPrimaryAttack < 0 || g_offNextPrimaryAttack > skmem::kEntFieldMaxOff) return {};
+	if (g_offActiveWeapon < 0 || g_offActiveWeapon > skmem::kEntFieldMaxOff) return {};
 	const int local = EngLocal();
 	if (local <= 0) return {};
+	// The base and field can occupy different pages. Guard the object and
+	// copy each complete field before using its value.
 	void* me = EntGet(local);
-	if (!EntReadable(me)) return {};
-	const int handle = *reinterpret_cast<int*>(static_cast<uint8_t*>(me) + g_offActiveWeapon);
-	if (handle == -1 || handle == 0) return {};
+	int handle = 0;
+	if (!EntReadable(me) || !EntRead(me, g_offActiveWeapon, &handle) || handle == -1 || handle == 0) return {};
 	const int idx = EntIndexFromHandle(handle);
 	if (idx <= 0) return {};
-	auto* weapon = static_cast<uint8_t*>(EntGet(idx));
-	if (!EntReadable(weapon) || !PtrCommitted(weapon + g_offNextPrimaryAttack)) return {};
+	void* weapon = EntGet(idx);
+	float next = 0.f;
+	if (!EntReadable(weapon) || !EntRead(weapon, g_offNextPrimaryAttack, &next)) return {};
 
 	ReloadProgress sample;
-	const float next = *reinterpret_cast<float*>(weapon + g_offNextPrimaryAttack);
 	sample.fireRemaining = std::clamp(next - EngClientCurTime(), 0.f, 5.f);
-	if (g_offInReload >= 0 && g_offInReload <= 0x4000 && PtrCommitted(weapon + g_offInReload)) {
+	uint8_t reloading = 0;
+	if (EntRead(weapon, g_offInReload, &reloading)) {
 		sample.weaponHandle = handle;
-		sample.reloading = weapon[g_offInReload] != 0;
+		sample.reloading = reloading != 0;
 	}
 	return sample;
 }
