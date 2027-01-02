@@ -65,7 +65,7 @@ static void EngEmitLocalSfxBus(const char*, float, SfxEmitBus) { ++emits; }
         (clock, ("ClockSettingsLoadBegin", "ClockSettingsLoadEnd", "ClampClockHud")),
         (netgraph, ("NetGraphSettingsLoadEnd", "ClampNetGraphHud")),
         (cache_hud, ("CacheOffloadHudInvalidateFont", "CacheOffloadHudResetSettings", "ClampCacheOffloadHud")),
-        (feedback, ("HitFeedbackMenuOnBloodSplatDisabled", "HitFeedbackBloodSplatReset",
+        (feedback, ("HitFeedbackToggleBloodSplat", "HitFeedbackBloodSplatReset",
                     "BloodSplatNoteHit", "HitFeedbackBloodSplatPaint")),
     ):
         parts.extend(require_block(locate(file), rf"^(?:static )?void {name}\(") for name in functions)
@@ -148,8 +148,10 @@ int main() {
     assert(due == 1000u + 200u + (1000u & 127u) && cooldown == 1250);
     HitFeedbackBloodSplatPaint();
     assert(emits == 0);
-    HitFeedbackMenuOnBloodSplatDisabled();
-    assert(!g_bloodSplatDue.load() && g_bloodSplatCooldown.load() == cooldown);
+    HitFeedbackToggleBloodSplat();
+    assert(!g_optBloodSplat && !g_bloodSplatDue.load() && g_bloodSplatCooldown.load() == cooldown);
+    HitFeedbackToggleBloodSplat();
+    assert(g_optBloodSplat && g_bloodSplatCooldown.load() == cooldown);
     BloodSplatNoteHit();
     assert(!g_bloodSplatDue.load());
     HitFeedbackBloodSplatReset();

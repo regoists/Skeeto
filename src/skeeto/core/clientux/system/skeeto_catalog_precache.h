@@ -5,5 +5,6 @@ void FeedbackCatalogSuspendRecovery();
 bool FeedbackCatalogAwaitingWorkshop();
 void FeedbackCatalogPump();
 void PrecacheSelectedParticles(const char* reason);
+void PrecacheFeedbackSelectionInGame(const char* reason);
 const char* NormSoundSample(const char* relativePath);
 int NativeAddonsLoadState();

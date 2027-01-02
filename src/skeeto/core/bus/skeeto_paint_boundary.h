@@ -15,7 +15,6 @@ struct PaintRenderProbeScope {
 
 void PaintCacheLocalPawn();
 void PumpGameThreadMapEnterReset();
-void PumpBoundaryOverlayClear();
 void ClientUxApplyMapStableCvars();
 void HudPostMissionQuietBegin(const char* why);
 void HudMapEnterStableArm(const char* why);

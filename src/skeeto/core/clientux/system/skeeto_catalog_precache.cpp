@@ -5,8 +5,6 @@
 #include "bus/helpers/skeeto_interfaces.h"
 #include "bus/skeeto_feature_gate.h"
 #include "shared/skeeto_runtime.h"
-#include "clientux/combat/skeeto_hit_feedback_externs.h"
-#include "menu/shell/skeeto_menu_shell_externs.h"
 #include "settings/skeeto_hit_feedback_settings.h"
 #include "clientux/combat/skeeto_style.h"
 #include "platform/skeeto_workshop.h"
@@ -115,6 +113,11 @@ void PrecacheSelectedParticles(const char* reason) {
 		g_precache(g_ptWarmName[i]);
 	Log("particle precache (selected): reason=%s precached=%d styles=%d",
 		reason ? reason : "?", g_ptWarmCount, DlcGetCatalog()->count);
+}
+
+void PrecacheFeedbackSelectionInGame(const char* reason) {
+	if (g_engine && EngInGame() && !EngDrawingLoading())
+		PrecacheSelectedParticles(reason);
 }
 
 // Shared with the main-menu Addons indicator. Game/Paint thread only; callers

@@ -1,5 +1,4 @@
 #pragma once
-#include "clientux/combat/skeeto_hit_feedback_externs.h"
 #include "clientux/combat/skeeto_throw_notice.h"
 #include "clientux/system/skeeto_catalog_precache.h"
 #include "settings/skeeto_hit_feedback_settings.h"
@@ -13,7 +12,7 @@
 #include "skeeto_version.generated.h"
 #include "menu/shell/skeeto_menu_navigate.h"
 #include "menu/shell/skeeto_menu_layout.h"
-#include "menu/shell/skeeto_menu_shell_externs.h"
+#include "clientux/combat/skeeto_style.h"
 #include "clientux/system/skeeto_sound_volume_defs.h"
 #include <Windows.h>
 

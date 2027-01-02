@@ -75,7 +75,8 @@ int main() {
 
     // Disabling cancels; re-enabling does not revive the old hit.
     Reset(); BloodSplatNoteHit();
-    g_optBloodSplat = false; HitFeedbackMenuOnBloodSplatDisabled(); g_optBloodSplat = true;
+    HitFeedbackToggleBloodSplat(); assert(!g_optBloodSplat);
+    HitFeedbackToggleBloodSplat(); assert(g_optBloodSplat);
     Paint(11000); assert(emitted == 0);
     now = 12000; BloodSplatNoteHit(); Paint(13000); assert(emitted == 1);
 
@@ -95,7 +96,7 @@ def main():
     state = "\n".join(re.findall(r"^static std::atomic<unsigned> g_bloodSplat\w+\{0\};", source, re.M))
     functions = [block(source, rf"^(?:static )?void {name}\([^;\n]*\) \{{") for name in (
         "DropQueuedFxJobsLocked", "HitFeedbackClearOnMapBoundary", "DiscardFeedbackWork",
-        "HitFeedbackMenuOnBloodSplatDisabled", "HitFeedbackBloodSplatReset",
+        "HitFeedbackToggleBloodSplat", "HitFeedbackBloodSplatReset",
         "BloodSplatNoteHit", "HitFeedbackBloodSplatPaint")]
     production = "\n".join(["void HitFeedbackBloodSplatReset();", state, *functions])
     with tempfile.TemporaryDirectory(prefix="skeeto-blood-splat-") as temp:

@@ -1,6 +1,5 @@
 #pragma once
 #include <Windows.h>
-#include <atomic>
 
 using LevelInitPreFn = void(__fastcall*)(void*, void*, const char*);
 using ServerLevelInitFn = bool(__fastcall*)(void*, void*, const char*, const char*, const char*, const char*, bool, bool);
@@ -12,7 +11,6 @@ extern ServerLevelShutdownFn g_origServerLevelShutdown;
 extern void* g_hookServerLevelInit;
 extern void* g_hookServerLevelShutdown;
 extern bool g_serverLevelHookLogged;
-extern std::atomic_bool g_overlayBoundaryClearPending;
 
 void MainUiConsumeExpertPending();
 void MainUiQuickTestLoadoutLevelInit(const char* mapName);

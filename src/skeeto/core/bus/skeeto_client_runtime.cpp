@@ -243,8 +243,6 @@
 #include "settings/skeeto_workshop_settings.h"
 #include "settings/skeeto_background_settings.h"
 #include "menu/shell/skeeto_menu_shell_externs.h"
-// hit_feedback_settings owns persisted style/settings; bus still owns live combat paint hooks via skeeto_hit_feedback_externs.
-#include "clientux/combat/skeeto_hit_feedback_externs.h"
 #include "settings/skeeto_hit_feedback_settings.h"
 #include "clientux/combat/skeeto_hit_feedback_runtime_externs.h"
 #include "clientux/combat/skeeto_hit_feedback.h"
@@ -361,7 +359,6 @@ static std::atomic_bool g_enginePaintFullReady{ false };
 static constexpr int kVmtEngineVGuiPaint = 14;
 static constexpr int kPaintInGamePanels = (1 << 1);
 
-static void PumpBoundaryOverlayClear();
 
 static void InputFocusTick();
 static void EnsureClientLevelHooks();
@@ -1378,7 +1375,7 @@ void PumpGameThreadMapEnterReset() {
 	}
 }
 
-void PumpBoundaryOverlayClear() {
+static void PumpBoundaryOverlayClear() {
 	if (!g_overlayBoundaryClearPending.load(std::memory_order_acquire))
 		return;
 	// LevelInit/round_start may request this while the renderer is rebuilding.
@@ -2466,22 +2463,6 @@ static DWORD WINAPI MainThread(LPVOID) {
 	LogClose();
 	return 0;
 }
-
-void HitFeedbackMenuCycleStreakWindow(int dir) { HitFeedbackCycleStreakWindow(dir); }
-void HitFeedbackMenuPrecache(const char* reason) {
-	if (g_engine && EngInGame() && !EngDrawingLoading())
-		PrecacheSelectedParticles(reason);
-}
-void HitFeedbackMenuOnKillFxEnabled() {
-	if (g_engine && EngInGame() && !EngDrawingLoading())
-		PrecacheSelectedParticles("menu-selection");
-}
-void HitFeedbackMenuOnIconDisabled() {
-	if (g_overlayClearAt)
-		g_overlayBoundaryClearPending.store(true, std::memory_order_release);
-}
-void HitFeedbackMenuResetStyleStreaks() { HitFeedbackResetStyleStreaks(); }
-void HitFeedbackMenuNoteBottom(int designY) { MenuNoteBottom(designY); }
 
 BOOL APIENTRY ClientRuntimeDllMain(HMODULE hModule, DWORD reason, LPVOID lpReserved) {
 	if (reason == DLL_PROCESS_ATTACH) {
