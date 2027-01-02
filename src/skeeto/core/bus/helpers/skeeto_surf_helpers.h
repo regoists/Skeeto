@@ -68,7 +68,6 @@ void SurfEnsureFriendlyFireDmgFont();
 unsigned long SurfMakeGameFontRaw(int tall, int weight, int flags, const char* face = nullptr);
 bool SurfTryTextureSize(int id, int* tw, int* th);
 bool SurfSetTextureBGRX(int id, const unsigned char* bgrx, int wide, int tall);
-void SurfTextureFaulted(int id, bool immediate = false);
 void SurfClearTexture();
 bool SurfApplyGlyphFace(void* surf,
 	bool(__thiscall* glyph)(void*, unsigned long, const char*, int, int, int, int, int, int, int),
@@ -99,6 +98,10 @@ private:
 };
 
 void SurfOutline(int x0, int y0, int x1, int y1);
+// For a caller-owned ID outside the HUD material cache. Skipping an
+// unavailable Surface is distinct from a fault during the engine draw.
+enum class SurfTextureDrawResult { Skipped, Drawn, Fault };
+SurfTextureDrawResult SurfDrawOwnedTexture(int x0, int y0, int x1, int y1, int id);
 void SurfDrawTextured(int x0, int y0, int x1, int y1, int id);
 bool SurfDrawTexturedUv(int x0, int y0, int x1, int y1, int id, float s0, float t0, float s1, float t1);
 void SurfDrawArc(int cx, int cy, int r, float a0, float a1, int segs, int rr, int gg, int bb, int aa);

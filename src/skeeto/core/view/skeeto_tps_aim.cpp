@@ -21,6 +21,7 @@
 #include "shared/skeeto_trace_types.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "view/skeeto_xhair_style.h"
+#include "view/skeeto_xhair_surface.h"
 #include "view/skeeto_xhair_engine.h"
 #include "view/skeeto_xhair_palette.h"
 #include "shared/ui_ids/camera.generated.h"
@@ -700,7 +701,7 @@ void SurfDrawTpsAimCenter() {
 	if (!g_tpsAimCenterVisible.load(std::memory_order_acquire) || SkeetoXhairSuppressed()
 		|| g_xhairSettings.thirdPersonEnabled || !MenuEnsureSurf()) return;
 	// Reuse the chosen static style, so the screenshot and game rendering agree.
-	if (g_xhairSettings.enabled) { SurfDrawHudXhair(); return; }
+	if (g_xhairSettings.enabled) { XhairSurfacePaint(); return; }
 	// Only supply the fallback cross when there is no selected center sight.
 	if (g_xhairSettings.textureEnabled || XhairSuiteActive()) return;
 	int sw=0,sh=0;

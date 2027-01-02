@@ -78,9 +78,10 @@ static int g_xhairDrawH=0,g_hudXhairSig=0,g_hudXhairDrawH=0,g_hudXhairWin=0,g_hu
 static bool g_hudXhairOk=false,g_hudXhairAttempted=false,bakeResult=false;
 static float g_hudXhairUv=1;
 static int drawHeight=720,style=3,windowSize=64,bakes=0,fallbacks=0,textures=0;
-static bool SkeetoXhairSuppressed() { return false; }
-static bool MenuEnsureSurf() { return true; }
-static bool SurfGetScreenSize(int* w,int* h) { *w=1280;*h=drawHeight;return true; }
+static bool suppressed=false,surfaceReady=true,screenReady=true;
+static bool SkeetoXhairSuppressed() { return suppressed; }
+static bool MenuEnsureSurf() { return surfaceReady; }
+static bool SurfGetScreenSize(int* w,int* h) { *w=1280;*h=drawHeight;return screenReady; }
 int XhairWantWin() { return windowSize; }
 void XhairSetDrawHeight(int h) { g_xhairDrawH=h; }
 int XhairStyleSig() { return style; }
@@ -336,14 +337,28 @@ int main() {
     g_xhairSettings.hideAll=true;assert(CrosshairAllOff(true));
     g_xhairSettings.hideAll=false;g_optClientTpsAim=true;
     g_xhairSettings.enabled=true;g_xhairHideScene.store(false);
-    for (int i=0;i<120;++i) SurfDrawHudXhair();
+    g_xhairSettings.enabled=false; XhairSurfacePaint(); g_xhairSettings.enabled=true;
+    void* engine=g_engine; g_engine=nullptr; XhairSurfacePaint(); g_engine=engine;
+    suppressed=true; XhairSurfacePaint(); suppressed=false;
+    scene=false; XhairSurfacePaint(); scene=true;
+    loading=true; XhairSurfacePaint(); loading=false;
+    g_run=false; XhairSurfacePaint(); g_run=true;
+    policy=false; XhairSurfacePaint(); policy=true;
+    g_xhairHideScene=true; XhairSurfacePaint(); g_xhairHideScene=false;
+    surfaceReady=false; XhairSurfacePaint(); surfaceReady=true;
+    screenReady=false; XhairSurfacePaint(); screenReady=true;
+    const int height=drawHeight;
+    drawHeight=79; XhairSurfacePaint(); drawHeight=height;
+    assert(!bakes && !textures && !fallbacks);
+    SyncCenter(false,true);
+    for (int i=0;i<120;++i) SurfDrawTpsAimCenter();
     assert(bakes==1 && fallbacks==120); // failed GDI bake is not retried every frame
-    ++style;SurfDrawHudXhair();assert(bakes==2);
-    ++drawHeight;SurfDrawHudXhair();assert(bakes==3);
-    windowSize=128;bakeResult=true;SurfDrawHudXhair();assert(bakes==4 && textures==1);
-    for (int i=0;i<120;++i) SurfDrawHudXhair();
+    ++style;XhairSurfacePaint();assert(bakes==2);
+    ++drawHeight;XhairSurfacePaint();assert(bakes==3);
+    windowSize=128;bakeResult=true;XhairSurfacePaint();assert(bakes==4 && textures==1);
+    for (int i=0;i<120;++i) XhairSurfacePaint();
     assert(bakes==4 && textures==121);
-    XhairSurfaceInvalidate();SurfDrawHudXhair();assert(bakes==5 && textures==122);
+    XhairSurfaceInvalidate();XhairSurfacePaint();assert(bakes==5 && textures==122);
     assert(g_xhairDrawH==drawHeight);
     for (int cycle=0;cycle<120;++cycle) for (int pot:{32,64,128,256,512}) {
         assert(SelectHudTexture(pot));
@@ -370,10 +385,7 @@ def run():
                          proxy.index("static bool ShoulderRequested() {")]
     scene_gate = proxy.split("static bool TpsAimSceneReady() {", 1)[1].split("static bool TpsAimCenterPoint", 1)[0]
     scene_gate = "static bool TpsAimSceneReady() {" + scene_gate
-    bus = locate("skeeto_surf_helpers.cpp").read_text(encoding="utf-8-sig")
     xhair_runtime = locate("skeeto_xhair_runtime.cpp").read_text(encoding="utf-8-sig")
-    draw = bus.split("void SurfDrawHudXhair() {", 1)[1]
-    draw = "static void SurfDrawHudXhair() {" + draw
     xhair_tick = xhair_runtime.split("void XhairTick() {", 1)[1]
     all_off = re.search(r'if \((g_xhairSettings\.hideAll \|\| \([^\n]+\))\) \{', xhair_tick).group(1)
     source = "#include <cmath>\n#include <cstring>\n#include <cassert>\n#include <cstdio>\n#include <cstdint>\n#include <cstddef>\n#include <limits>\n#include <initializer_list>\n#include <atomic>\n"
@@ -381,7 +393,7 @@ def run():
     view = locate("skeeto_fpb_viewcompat.h").read_text(encoding="utf-8-sig")
     source += "namespace skeeto_fpb::viewcompat {\n" + view[view.index("inline constexpr float kEyeTolerance"):view.index("inline bool CanDecorateCamera")] + "}\n"
     paint = surface[surface.index("void XhairSurfacePaint("):]
-    source += aac_header + geometry + HOOK_BOUNDARIES + primary_mode + scene_gate + aac_commit + hook + DRAW_BOUNDARIES + paint + draw
+    source += aac_header + geometry + HOOK_BOUNDARIES + primary_mode + scene_gate + aac_commit + hook + DRAW_BOUNDARIES + paint
     texture_selection = surface.split("\tint textureSlot = 0;",1)[1].split("\tSurfSetTextureRGBA(g_hudXhairId",1)[0]
     source += "static bool SelectHudTexture(int pot) { int textureSlot = 0;" + texture_selection + "return true; }\n"
     styles = xhair_tick[xhair_tick.index("const bool explicitStyle"):xhair_tick.index("static bool s_allOffPosted")]
@@ -417,7 +429,7 @@ def run():
     # Validate the new UI against real calls, without inheriting unrelated catalog defects.
     catalog = dict(re.findall(r'SKEETO_UI\((TpsAim\w+),\s*('+check_ui_text.WIDE+r')\)',
         locate("skeeto_ui_en.inc").read_text(encoding="utf-8-sig")))
-    ui_src = bus + '\n' + xhair_runtime + '\n' + proxy + '\n' + locate('skeeto_tps_aim_menu.h').read_text(encoding='utf-8-sig') + '\n' + locate('skeeto_skeeto_script_menu.h').read_text(encoding='utf-8-sig')
+    ui_src = surface + '\n' + xhair_runtime + '\n' + proxy + '\n' + locate('skeeto_tps_aim_menu.h').read_text(encoding='utf-8-sig') + '\n' + locate('skeeto_skeeto_script_menu.h').read_text(encoding='utf-8-sig')
     calls = '\n'.join(m.group() for m in re.finditer(
         r'UiId::TpsAim\w+,\s*'+check_ui_text.WIDE, ui_src))
     errors, used = check_ui_text.validate_source(calls,catalog,{})
@@ -433,3 +445,5 @@ if __name__ == "__main__":
     run()
     from test_tps_aim_trace import run as run_trace
     run_trace()
+    from test_surface_textures import run as run_textures
+    run_textures()

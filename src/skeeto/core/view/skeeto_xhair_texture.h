@@ -26,5 +26,4 @@ const char* TexXhairPickCurrent();
 void TexXhairForgetBinding();
 void TexXhairClearRetry();
 void TexXhairRebind();
-bool TexXhairNoteFault(int id, bool immediate);
 void SurfDrawTexXhair();

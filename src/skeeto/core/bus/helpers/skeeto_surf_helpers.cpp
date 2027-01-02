@@ -1,7 +1,6 @@
 // Surface drawing, textures and screen access.
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "bus/helpers/skeeto_hud_mat_cache.h"
-#include "view/skeeto_xhair_texture.h"
 #include "hud/shared/skeeto_hud_layout.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
@@ -436,38 +435,67 @@ bool SurfTryTextureSize(int id, int* tw, int* th) {
 	*th = h;
 	return true;
 }
-bool SurfDrawTexturedUv(int x0, int y0, int x1, int y1, int id, float s0, float t0, float s1, float t1) {
-	SurfFillFlush();
-	if (id < 0 || !g_surf || !SurfDrawingTouch()) return false;
+namespace {
+// Both texture lifetimes use the same Surface entry points. Keep discovery
+// outside the draw guard so only an actual engine draw fault retires an ID.
+struct TextureDrawCalls {
 	using SetTexFn = void(__thiscall*)(void*, int);
 	using SubFn = void(__thiscall*)(void*, int, int, int, int, float, float, float, float);
-	static SetTexFn s_setTex = nullptr;
-	static SubFn s_sub = nullptr;
-	static bool s_init = false;
-	if (!s_init) {
-		s_init = true;
-		if (!g_surf) {
-			s_init = false;
-			return false;
-		}
-		s_setTex = (SetTexFn)VGet(g_surf, kVmtSurfDrawSetTexture);
-		s_sub = (SubFn)VGet(g_surf, kVmtSurfDrawTexturedSubRect);
-		if (!s_setTex || !IsExec((void*)s_setTex)) s_setTex = nullptr;
-		if (!s_sub || !IsExec((void*)s_sub)) {
-			s_sub = nullptr;
+	SetTexFn setTex = nullptr;
+	SubFn sub = nullptr;
+	bool initialized = false;
+
+	void Resolve() {
+		if (!g_surf) return;
+		initialized = true;
+		setTex = (SetTexFn)VGet(g_surf, kVmtSurfDrawSetTexture);
+		sub = (SubFn)VGet(g_surf, kVmtSurfDrawTexturedSubRect);
+		if (!setTex || !IsExec((void*)setTex)) setTex = nullptr;
+		if (!sub || !IsExec((void*)sub)) {
+			sub = nullptr;
 			Log("surf: DrawTexturedSubRect missing — icons will not draw");
 		}
 	}
-	if (!s_setTex || !s_sub) return false;
+
+	__forceinline bool Ready(int id) {
+		SurfFillFlush();
+		if (id < 0 || !g_surf || !SurfDrawingTouch()) return false;
+		if (!initialized) Resolve();
+		return setTex && sub;
+	}
+
+	void Draw(int x0, int y0, int x1, int y1, int id, float s0, float t0, float s1, float t1) const {
+		setTex(g_surf, id);
+		sub(g_surf, x0, y0, x1, y1, s0, t0, s1, t1);
+	}
+};
+
+TextureDrawCalls textureDraw;
+} // namespace
+
+static void HudMatRetireAfterDrawFault(int id);
+
+bool SurfDrawTexturedUv(int x0, int y0, int x1, int y1, int id, float s0, float t0, float s1, float t1) {
+	if (!textureDraw.Ready(id)) return false;
 	__try {
-		s_setTex(g_surf, id);
-		s_sub(g_surf, x0, y0, x1, y1, s0, t0, s1, t1);
+		textureDraw.Draw(x0, y0, x1, y1, id, s0, t0, s1, t1);
 	} __except (EXCEPTION_EXECUTE_HANDLER) {
 		++g_surfTextureDrawFaults;
-		SurfTextureFaulted(id, true);
+		HudMatRetireAfterDrawFault(id);
 		return false;
 	}
 	return true;
+}
+
+SurfTextureDrawResult SurfDrawOwnedTexture(int x0, int y0, int x1, int y1, int id) {
+	if (!textureDraw.Ready(id)) return SurfTextureDrawResult::Skipped;
+	__try {
+		textureDraw.Draw(x0, y0, x1, y1, id, 0.f, 0.f, 1.f, 1.f);
+	} __except (EXCEPTION_EXECUTE_HANDLER) {
+		++g_surfTextureDrawFaults;
+		return SurfTextureDrawResult::Fault;
+	}
+	return SurfTextureDrawResult::Drawn;
 }
 
 void SurfDrawTextured(int x0, int y0, int x1, int y1, int id) {
@@ -906,17 +934,11 @@ static bool HudMatRebindAt(int at) {
 	return true;
 }
 
-void SurfTextureFaulted(int id, bool immediate) {
-	if (id < 0) return;
-	if (TexXhairNoteFault(id, immediate)) return;
+static void HudMatRetireAfterDrawFault(int id) {
+	// Draw faults must drop on first hit. Crashpad can terminate before a second miss.
 	for (int i = 0; i < g_hudMatN; ++i) {
 		if (g_hudMat[i].id != id) continue;
-		if (g_hudMat[i].probeMisses == 0xFFu)
-			g_hudMat[i].probeMisses = 0;
-		// Draw faults must drop on first hit: L4N Crashpad can terminate before a second miss.
-		if (immediate) g_hudMat[i].probeMisses = 1;
-		if (++g_hudMat[i].probeMisses >= 2)
-			HudMatInvalidateAt(i, true);
+		HudMatInvalidateAt(i, true);
 		return;
 	}
 }
@@ -1095,18 +1117,6 @@ void SurfDrawArc(int cx, int cy, int r, float a0, float a1, int segs, int rr, in
 	}
 }
 
-// Phase F wave 3 (Surf tex xhair, HudMat ops, menu wrap, color swatch).
-#include "menu/shell/skeeto_menu_layout.h"
-#include "view/skeeto_xhair_style.h"
-#include "view/skeeto_xhair_surface.h"
-#include "view/skeeto_xhair_runtime.h"
-#include "view/skeeto_tps_aim.h"
-#include <atomic>
-
-extern std::atomic_bool g_run;
-extern void* g_engine;
-extern bool g_hudPostMissionQuiet;
-
 void SurfColorSwatch(int x, int y, int w, int h, COLORREF fill) {
 	if (w < 4 || h < 4) return;
 	SurfColor(220, 220, 220, 255);
@@ -1245,16 +1255,4 @@ void SurfHudMatHealthTick() {
 		Log("hud texture soft-invalidated id=%d mat=%s", staleId, staleName);
 		return;
 	}
-}
-void SurfDrawHudXhair() {
-	if (!g_xhairSettings.enabled) return;
-	if (SkeetoXhairSuppressed()) return;
-	if (!g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()) return;
-	if (!g_engine || !EngInGame()) return;
-	if (g_xhairHideScene.load(std::memory_order_relaxed)) return;
-	if (EngDrawingLoading()) return;
-	if (!MenuEnsureSurf()) return;
-	int sw = 0, sh = 0;
-	if (!SurfGetScreenSize(&sw, &sh) || sw < 80 || sh < 80) return;
-	XhairSurfacePaint(sw, sh);
 }
