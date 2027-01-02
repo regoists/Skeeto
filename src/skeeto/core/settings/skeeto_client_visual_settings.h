@@ -1,17 +1,8 @@
 #pragma once
 
-#include "clientux/system/skeeto_bot_names.h"
 #include "clientux/system/skeeto_spotlight.h"
 
 #include <cstdio>
-
-struct BotNameDef {
-	const char* setting;
-	const wchar_t* role;
-	const char* localizeToken;
-};
-
-extern const BotNameDef kBotNameDefs[kBotNameCount];
 
 extern int g_optClientDmgNumSize;
 enum class DmgNumMotion { Scatter, Rise, Drift, Still, Count };
@@ -51,8 +42,4 @@ int ClientDmgCritTier(int damage);
 bool ClientDmgNumCycleSize(int dir);
 void ClientDmgNumOnSizeChanged();
 
-extern char g_clientBotNamesUtf8[kBotNameCount][96];
-
 void ClientVisualSettingsLoadBegin();
-void BotNameLoadUtf8Value(int role, const char* value);
-void BotNameToUtf8(int role, char* out, int outN);

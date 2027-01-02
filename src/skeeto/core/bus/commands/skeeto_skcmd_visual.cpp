@@ -9,7 +9,6 @@
 #include "menu/pages/skeeto_plugins_menu_runtime.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "clientux/system/skeeto_bot_names.h"
-#include "settings/skeeto_client_visual_settings.h"
 #include "platform/skeeto_plugins.h"
 #include "clientux/system/skeeto_spotlight.h"
 #include "tab/skeeto_tab_board_state.h"
@@ -212,14 +211,13 @@ void SkCmd_BotNamesToggle(int* cmd) {
 	if (CmdArgC(cmd) >= 2) {
 		const char* value = CmdArg(cmd, 1);
 		if (!strcmp(value, "1") || !_stricmp(value, "on"))
-			g_optClientBotNames = true;
+			BotNameSaveEnabled(true);
 		else if (!strcmp(value, "0") || !_stricmp(value, "off"))
-			g_optClientBotNames = false;
+			BotNameSaveEnabled(false);
 		else {
 			ConEcho("usage: skeeto_bot_names 1|0");
 			return;
 		}
-		SaveSettings();
 	}
 	ConEcho(g_optClientBotNames
 		? "[Skeeto] Custom BOT names: ON"

@@ -102,7 +102,7 @@ void swap(bool back, int uid = 7) {
 
 // Link the actual menu key handler. No unrelated menu action is expected.
 int g_menuPage = kMenuPageClientConvenience, g_menuSub = 0, g_wmsMenuSel, g_clientFlashlightBrightnessQ;
-wchar_t g_botNameMenuStatus[128];
+void BotNameDismissMenuStatus() { assert(false); }
 bool g_optClientAutoClearDatacache, g_optClientDirectorHud, g_optWModelScale;
 float g_optWModelScaleSi, g_optWModelScaleCommon;
 bool g_optClientForceFog, g_optClientForceFarZ, g_optClientForceMeleeSwing, g_optClientForceFlashlight;

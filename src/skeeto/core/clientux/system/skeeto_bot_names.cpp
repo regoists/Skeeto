@@ -8,7 +8,6 @@
 #include "hud/team/skeeto_survivor_identity.h"
 #include "clientux/system/skeeto_bot_names.h"
 #include "bus/skeeto_game_window.h"
-#include "settings/skeeto_client_visual_settings.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "settings/skeeto_settings_save_schedule.h"
 #include "shared/skeeto_runtime.h"
@@ -30,10 +29,10 @@ const BotNameDef kBotNameDefs[kBotNameCount] = {
 	{ "louis",    L"Louis",    "L4D360UI_Manager" },
 };
 bool g_optClientBotNames = false;
-wchar_t g_clientBotNames[kBotNameCount][kBotNameMaxUnits + 1]{};
-char g_clientBotNamesUtf8[kBotNameCount][96]{};
-int g_botNameMenuRole = 0;
-wchar_t g_botNameMenuStatus[128]{};
+static wchar_t g_clientBotNames[kBotNameCount][kBotNameMaxUnits + 1]{};
+static char g_clientBotNamesUtf8[kBotNameCount][96]{};
+static int g_botNameMenuRole = 0;
+static wchar_t g_botNameMenuStatus[128]{};
 
 static std::atomic_uint32_t g_botNameLocalizeHitMask{0};
 static uint32_t g_botNameReportedHitMask = 0;
@@ -276,20 +275,48 @@ void BotNameRuntimePump() {
 	}
 }
 
-void BotNameResetLocalizationCaches() {
+void BotNameResetSettings() {
+	memset(g_clientBotNames, 0, sizeof(g_clientBotNames));
+	memset(g_clientBotNamesUtf8, 0, sizeof(g_clientBotNamesUtf8));
 	g_botNameLocalizeHitMask.store(0, std::memory_order_relaxed);
 	g_botNameReportedHitMask = 0;
 }
 
-bool BotNameApplyClipboard(int role) {
-	if (role < 0 || role >= kBotNameCount) return false;
+void BotNameSaveEnabled(bool enabled) {
+	g_optClientBotNames = enabled;
+	SaveSettings();
+}
+
+BotNameEditView BotNameCurrentEdit() {
+	return {kBotNameDefs[g_botNameMenuRole], g_clientBotNames[g_botNameMenuRole], g_botNameMenuStatus};
+}
+
+void BotNameDismissMenuStatus() {
 	g_botNameMenuStatus[0] = 0;
+}
+
+void BotNameBeginEdit(int role) {
+	g_botNameMenuRole = role >= 0 && role < kBotNameCount ? role : 0;
+	BotNameDismissMenuStatus();
+}
+
+void BotNameResetEditedName() {
+	const int role = g_botNameMenuRole;
+	BotNameResetValue(role);
+	SaveSettings();
+	wcscpy_s(g_botNameMenuStatus, UiText(UiId::Text_8b985de7, L"已恢复：该角色现在跟随原版或其它 Mod 的名字。"));
+	Log("bot names: reset role=%s", kBotNameDefs[role].setting);
+}
+
+bool BotNameApplyClipboard() {
+	const int role = g_botNameMenuRole;
+	BotNameDismissMenuStatus();
 	if (!IsClipboardFormatAvailable(CF_UNICODETEXT)) {
-		wcscpy_s(g_botNameMenuStatus, 128, UiText(UiId::Text_65749871, L"应用失败：剪贴板里没有 Unicode 文本。"));
+		wcscpy_s(g_botNameMenuStatus, UiText(UiId::Text_65749871, L"应用失败：剪贴板里没有 Unicode 文本。"));
 		return false;
 	}
 	if (!OpenClipboard(ResolveGameWindow(GameWindowLookup::Verified))) {
-		wcscpy_s(g_botNameMenuStatus, 128, UiText(UiId::Text_b8a3b333, L"应用失败：剪贴板正被其它程序占用，请稍后重试。"));
+		wcscpy_s(g_botNameMenuStatus, UiText(UiId::Text_b8a3b333, L"应用失败：剪贴板正被其它程序占用，请稍后重试。"));
 		return false;
 	}
 	bool ok = false;
@@ -312,15 +339,15 @@ bool BotNameApplyClipboard(int role) {
 	}
 	CloseClipboard();
 	if (!ok) {
-		wcscpy_s(g_botNameMenuStatus, 128,
+		wcscpy_s(g_botNameMenuStatus,
 			UiText(UiId::Text_05083e40, L"应用失败：名字不能为空或换行，且不能超过 23 个字符。"));
 		return false;
 	}
 	SaveSettings();
 	if (g_optClientBotNames)
-		swprintf_s(g_botNameMenuStatus, 128, UiText(UiId::Text_e4cd9534, L"已保存并启用：%s"), g_clientBotNames[role]);
+		swprintf_s(g_botNameMenuStatus, UiText(UiId::Text_e4cd9534, L"已保存并启用：%s"), g_clientBotNames[role]);
 	else
-		swprintf_s(g_botNameMenuStatus, 128, UiText(UiId::Text_7756922c, L"已保存：%s。总开关关闭，当前不会替换。"), g_clientBotNames[role]);
+		swprintf_s(g_botNameMenuStatus, UiText(UiId::Text_7756922c, L"已保存：%s。总开关关闭，当前不会替换。"), g_clientBotNames[role]);
 	Log("bot names: clipboard applied role=%s enabled=%d", kBotNameDefs[role].setting,
 		g_optClientBotNames ? 1 : 0);
 	return true;

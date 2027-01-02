@@ -23,7 +23,7 @@ bool ClientConvenienceMenuKey(int digit) {
 	switch (item->action) {
 	case ClientConvenienceMenuAction::OpenBotNames:
 		MenuNavigate(kMenuPageBotNames);
-		g_botNameMenuStatus[0] = 0;
+		BotNameDismissMenuStatus();
 		EngClientCmd("play buttons/button14");
 		return true;
 	case ClientConvenienceMenuAction::ToggleIdleFlashlight:

@@ -8,18 +8,46 @@ from test_support.harness import CORE, block, compile_run
 
 PRELUDE = r"""
 #include "clientux/system/skeeto_bot_names.h"
+#include "bus/skeeto_game_window.h"
 #include "bus/helpers/skeeto_player_info.h"
-#include "settings/skeeto_client_visual_settings.h"
+#include "shared/ui_ids/client.generated.h"
+#include "shared/skeeto_ui_text.cpp"
 #include <atomic>
 #include <cassert>
 #include <cstring>
 #include <cwchar>
 #include <string>
 
-bool g_optClientBotNames = false;
 static bool g_botNameEdited = false;
-wchar_t g_clientBotNames[kBotNameCount][kBotNameMaxUnits + 1]{};
-char g_clientBotNamesUtf8[kBotNameCount][96]{};
+
+// Keep all clipboard calls in memory, including format/window failures.
+static int saves, windows, opens, closes, locks, unlocks;
+static bool unicodeText = true, busy, lockFails;
+static wchar_t clip[] = L"  教练  ";
+static SIZE_T clipBytes = sizeof(clip);
+void SaveSettings() { ++saves; }
+HWND ResolveGameWindow(GameWindowLookup lookup) {
+    assert(lookup == GameWindowLookup::Verified);
+    ++windows;
+    return nullptr;
+}
+static bool OpenTestClipboard(HWND owner) {
+    assert(!owner);
+    ++opens;
+    return !busy;
+}
+static const wchar_t* LockText(HANDLE data) {
+    assert(data == clip);
+    ++locks;
+    return lockFails ? nullptr : clip;
+}
+#define IsClipboardFormatAvailable(format) ((format) == CF_UNICODETEXT && unicodeText)
+#define OpenClipboard OpenTestClipboard
+#define GetClipboardData(format) ((format) == CF_UNICODETEXT ? (HANDLE)clip : nullptr)
+#define GlobalSize(data) clipBytes
+#define GlobalLock LockText
+#define GlobalUnlock(data) (++unlocks)
+#define CloseClipboard() (++closes)
 int g_offTeam = 4, g_offSurvivorCharacter = 8;
 static bool features = true;
 static PlayerInfo occupant{};
@@ -70,6 +98,52 @@ int TeamHudResolveAvatarProp(void* pawn, int raw, const PlayerInfo* info) {
 
 
 CASES = r"""
+static void CheckEdit() {
+    for (int role = 0; role < kBotNameCount; ++role) {
+        BotNameBeginEdit(role);
+        assert(&BotNameCurrentEdit().definition == &kBotNameDefs[role]);
+    }
+    BotNameBeginEdit(7);
+    assert(!BotNameCurrentEdit().status[0] && !BotNameCurrentEdit().name[0]);
+    assert(BotNameApplyClipboard() && saves == 1 && !BotNameHasCustomValue());
+    assert(!wcscmp(BotNameCurrentEdit().name, L"教练") && BotNameCurrentEdit().status[0]);
+    assert(windows == 1 && opens == 1 && closes == 1 && locks == 1 && unlocks == 1);
+    BotNameSaveEnabled(true);
+    BotNameDismissMenuStatus();
+    assert(BotNameHasCustomValue() && saves == 2 && !BotNameCurrentEdit().status[0]);
+    assert(!wcscmp(BotNameCurrentEdit().name, L"教练"));
+
+    unicodeText = false;
+    assert(!BotNameApplyClipboard() && windows == 1 && opens == 1);
+    assert(BotNameCurrentEdit().status[0]);
+    unicodeText = busy = true;
+    assert(!BotNameApplyClipboard() && windows == 2 && opens == 2 && closes == 1);
+    busy = false;
+    lockFails = true;
+    assert(!BotNameApplyClipboard() && closes == 2 && locks == 2 && unlocks == 1);
+    lockFails = false;
+    clipBytes -= sizeof(wchar_t); // Missing terminator within GlobalSize.
+    assert(!BotNameApplyClipboard() && closes == 3 && locks == 3 && unlocks == 2);
+    assert(saves == 2 && !wcscmp(BotNameCurrentEdit().name, L"教练"));
+    clipBytes = sizeof(clip);
+
+    BotNameBeginEdit(0);
+    assert(!BotNameCurrentEdit().status[0] && !BotNameCurrentEdit().name[0]);
+    BotNameResetEditedName();
+    assert(saves == 3 && BotNameCurrentEdit().status[0] && BotNameHasCustomValue());
+    BotNameBeginEdit(7);
+    assert(!wcscmp(BotNameCurrentEdit().name, L"教练"));
+    BotNameResetEditedName();
+    assert(saves == 4 && !BotNameCurrentEdit().name[0] && !BotNameHasCustomValue());
+    BotNameLoadUtf8Value(7, "test");
+    assert(BotNameHasCustomValue());
+    g_botNameLocalizeHitMask = g_botNameReportedHitMask = 0xff;
+    BotNameResetSettings();
+    assert(!BotNameHasCustomValue() && !BotNameCurrentEdit().name[0] && saves == 4);
+    assert(!g_botNameLocalizeHitMask && !g_botNameReportedHitMask);
+    assert(&BotNameCurrentEdit().definition == &kBotNameDefs[7] && BotNameCurrentEdit().status[0]);
+}
+
 int main() {
     occupant.userid = 51;
     occupant.pad1[72] = 1;
@@ -159,6 +233,8 @@ int main() {
     BotNameResetValue(6);
     BotNameRuntimePump();
     assert(reloads == 4 && !g_botNameRuntimeActive);
+    g_optClientBotNames = false;
+    CheckEdit();
 }
 """
 
@@ -169,11 +245,15 @@ def main():
     names = ("BotNameCopySanitized", "BotNameAssignWideValue", "BotNameAssignUtf8Value",
              "BotNameResetValue", "BotNameLoadUtf8Value", "BotNameCopyForRole",
              "BotNameCopyDisplay", "BotNameCopyDisplayForUser", "BotNameHasCustomValue", "BotNameRuntimePump")
-    functions = "\n".join(block(source, rf"^(?:static )?(?:void|bool) {name}\(", label=path)
+    names += ("BotNameResetSettings", "BotNameSaveEnabled", "BotNameCurrentEdit",
+              "BotNameDismissMenuStatus", "BotNameBeginEdit", "BotNameResetEditedName",
+              "BotNameApplyClipboard")
+    state = source[source.index("const BotNameDef kBotNameDefs"):source.index("static std::atomic_uint32_t")]
+    functions = "\n".join(block(source, rf"^(?:static )?(?:void|bool|BotNameEditView) {name}\(", label=path)
                           for name in names)
     with TemporaryDirectory(prefix="skeeto-bot-names-") as temp:
-        compile_run(PRELUDE + functions + CASES, Path(temp))
-    print("PASS bot names: feature gates, roles, teams, takeover, stale user IDs and UTF-16 bounds")
+        compile_run(PRELUDE + state + functions + CASES, Path(temp))
+    print("PASS bot names: feature gates, roles, teams, takeover, stale user IDs, UTF-16 bounds and edit/clipboard lifecycle")
 
 
 if __name__ == "__main__":

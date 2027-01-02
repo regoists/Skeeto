@@ -2,6 +2,7 @@
 #include "bus/helpers/skeeto_engine_commands.h"
 #include "shared/skeeto_runtime.h"
 #include "menu/shell/skeeto_menu_navigate.h"
+#include "settings/skeeto_client_visual_settings.h"
 #include "settings/skeeto_settings_save_schedule.h"
 #include "clientux/system/skeeto_force_cvars.h"
 

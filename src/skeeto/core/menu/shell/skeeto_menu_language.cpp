@@ -18,7 +18,7 @@ void MenuShellLanguagePublish() {
 	const bool english = g_uiLang == 2 || (g_uiLang == 0 && g_uiAutoEnglish);
 	if (g_uiEnglish.exchange(english, std::memory_order_relaxed) != english) {
 		MapHudInvalidateText();
-		g_botNameMenuStatus[0] = 0;
+		BotNameDismissMenuStatus();
 	}
 }
 

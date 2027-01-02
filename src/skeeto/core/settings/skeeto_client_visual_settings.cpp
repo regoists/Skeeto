@@ -198,9 +198,7 @@ static void ClientVisualSettingsLoad(const char* key, const char* value) {
 
 static void ClientVisualSettingsReset() {
 	g_sceneView = {};
-	memset(g_clientBotNames, 0, sizeof(g_clientBotNames));
-	memset(g_clientBotNamesUtf8, 0, sizeof(g_clientBotNamesUtf8));
-	BotNameResetLocalizationCaches();
+	BotNameResetSettings();
 	g_optClientDirectorHud = false;
 	g_spotlightColorR = 235;
 	g_spotlightColorG = 240;
