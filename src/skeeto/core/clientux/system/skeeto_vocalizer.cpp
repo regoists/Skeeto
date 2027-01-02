@@ -94,6 +94,12 @@ bool GameRead(const std::string& path, std::string& out) {
 	return ok;
 }
 
+// The game's files as they are without our redirect, so applied wheels never pass for the originals.
+bool GameReadOriginal(const std::string& path, std::string& out) {
+	voc::RedirectBypass bypass;
+	return GameRead(path, out);
+}
+
 bool DiskReadAt(const std::string& path, size_t offset, size_t length, std::string& out) {
 	FILE* file = nullptr;
 	if (fopen_s(&file, path.c_str(), "rb") || !file) return false;
@@ -187,7 +193,7 @@ int VocalizerLoadCount() { return g_loadCount; }
 
 void VocalizerReload() {
 	++g_loadCount;
-	voc::Load(g_profile, GameRead);
+	voc::Load(g_profile, GameReadOriginal);
 	std::string text;
 	const voc::DiskState state = voc::DiskRead(Folder() + "\\edits.txt", text);
 	g_edits = state == voc::DiskState::Ok ? voc::LoadEdits(text) : voc::Edits{};

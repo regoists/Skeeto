@@ -8,4 +8,7 @@ namespace voc {
 // and fall back to `name` if that fails. False if the slot could not be patched.
 bool StartRedirect(void* baseFileSystem, const char* name, const char* target);
 void StopRedirect(); // also restores the slot, unless another hook now sits on it
+
+// While one is alive, opens on its thread get the game's own file. Do not nest.
+struct RedirectBypass { RedirectBypass(); ~RedirectBypass(); };
 }

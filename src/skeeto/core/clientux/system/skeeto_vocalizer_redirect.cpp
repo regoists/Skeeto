@@ -11,11 +11,13 @@ using OpenFn = void* (__thiscall*)(void*, const char*, const char*, const char*)
 OpenFn g_native = nullptr;
 void** g_slot = nullptr; // set while our hook is in the slot
 std::atomic<bool> g_on{ false };
+std::atomic<DWORD> g_bypass{ 0 }; // thread that reads the game's own file
 char g_name[64]{}, g_target[MAX_PATH]{};
 
 // Runs on any thread that opens a file.
 void* __fastcall OpenHook(void* self, void*, const char* name, const char* options, const char* pathID) {
-	if (g_on.load(std::memory_order_acquire) && name && options && options[0] == 'r' && !_stricmp(name, g_name))
+	if (g_on.load(std::memory_order_acquire) && name && options && options[0] == 'r' && !_stricmp(name, g_name)
+		&& g_bypass.load(std::memory_order_relaxed) != GetCurrentThreadId())
 		if (void* file = g_native(self, g_target, options, pathID)) return file;
 	return g_native(self, name, options, pathID);
 }
@@ -28,6 +30,9 @@ bool Swap(void** slot, void* expected, void* replacement) {
 	return swapped;
 }
 }
+
+RedirectBypass::RedirectBypass() { g_bypass.store(GetCurrentThreadId(), std::memory_order_relaxed); }
+RedirectBypass::~RedirectBypass() { g_bypass.store(0, std::memory_order_relaxed); }
 
 bool StartRedirect(void* baseFileSystem, const char* name, const char* target) {
 	if (!g_slot) {

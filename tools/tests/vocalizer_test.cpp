@@ -124,6 +124,11 @@ static void Redirect() {
 	fake.missing = "C:\\mine.txt"; // our copy is gone: the game's file still opens
 	CHECK(open("scripts/radialmenu.txt", "rb") == "scripts/radialmenu.txt");
 	fake.missing.clear();
+	{
+		voc::RedirectBypass bypass; // Skeeto reading the game's own wheels
+		CHECK(open("scripts/radialmenu.txt", "rb") == "scripts/radialmenu.txt");
+	}
+	CHECK(open("scripts/radialmenu.txt", "rb") == "C:\\mine.txt");
 	voc::StopRedirect();
 	CHECK(open("scripts/radialmenu.txt", "rb") == "scripts/radialmenu.txt");
 	CHECK(voc::StartRedirect(&fake, "scripts/radialmenu.txt", "C:\\mine.txt"));
