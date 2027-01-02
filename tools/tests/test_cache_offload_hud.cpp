@@ -34,10 +34,11 @@ void RequestDeferredSettingsSave(std::uint32_t when) { ++deferred; deadline = wh
 void SaveSettings() { ++saves; }
 void EngClientCmd(const char* cmd) { assert(!strcmp(cmd, "play buttons/button14")); ++sounds; }
 void ClientPerfResetSchedule() {}
+void ClientPerfPump(bool) { assert(false); }
 void ClientUxApplyForceCvars(bool) { assert(false); }
 void CrashGuardResetDecalSchedule() {}
 void CrashGuardDescribeState(CrashGuardStatusText&) {}
-void MemoryHudToggleAutoClear() { assert(false); }
+void MemoryHudCancelAutoClear() { assert(false); }
 void MemoryHudRequestManualClear() { assert(false); }
 const wchar_t* CacheOffloadStateName(skeeto_cache::Status) { return L"state"; }
 void CacheOffloadRequestReport() { ++report; }

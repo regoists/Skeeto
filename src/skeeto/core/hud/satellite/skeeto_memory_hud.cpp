@@ -348,6 +348,11 @@ void MemoryHudCompact(wchar_t (&out)[96]) {
 	swprintf_s(out,L"DC  %s    AV  %s MB",dc,av);
 }
 
+void MemoryHudCancelAutoClear() {
+	// A pending manual request has independent eligibility and cooldown.
+	g_memoryClearDcPending.store(false, std::memory_order_release);
+}
+
 void MemoryHudTick() {
 	if (!memoryHud.enabled && !HudSuitePartEnabled(HudPartMemory) && !g_optClientAutoClearDatacache
 		&& !g_memoryClearDcManual.load(std::memory_order_acquire)
@@ -359,7 +364,7 @@ void MemoryHudTick() {
 	const bool detailed = valid && memoryHud.enabled && memoryHud.info;
 	MemoryHudSetScanWanted(detailed);
 	if (!valid || (!memoryHud.enabled && !HudSuitePartEnabled(HudPartMemory) && !g_optClientAutoClearDatacache)) {
-		g_memoryClearDcPending.store(false, std::memory_order_release);
+		MemoryHudCancelAutoClear();
 		if (!valid && g_memoryClearDcManual.exchange(false, std::memory_order_acq_rel))
 			ConEcho("datacache: unavailable while disconnected, loading or Skeeto is disabled");
 		if (g_memoryHudHaveSample || g_memoryHudSampleAt) MemoryHudClearSample();
@@ -414,7 +419,7 @@ void MemoryDatacachePump() {
 	unsigned released = 0;
 	const bool ok = MemoryHudFlushDc(&released);
 	g_memoryDcClearing = false;
-	g_memoryClearDcPending.store(false, std::memory_order_release);
+	MemoryHudCancelAutoClear();
 	if (!ok) {
 		if (manual) ConEcho("datacache: cleanup failed; no forced eviction attempted");
 		return;
@@ -734,19 +739,13 @@ void MemoryHudPaint() {
 }
 
 void MemoryHudResetRuntime() {
-	g_memoryClearDcPending.store(false, std::memory_order_release);
+	MemoryHudCancelAutoClear();
 	g_memoryClearDcManual.store(false, std::memory_order_release);
 	MemoryHudClearSample();
 }
 
 int MemoryHudBridgeState() {
 	return g_memoryBridgeState;
-}
-
-void MemoryHudToggleAutoClear() {
-	g_optClientAutoClearDatacache = !g_optClientAutoClearDatacache;
-	if (!g_optClientAutoClearDatacache)
-		g_memoryClearDcPending.store(false, std::memory_order_release);
 }
 
 void MemoryHudRequestManualClear() {

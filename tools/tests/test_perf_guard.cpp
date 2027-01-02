@@ -16,6 +16,7 @@
 #include "platform/skeeto_cache_offload.h"
 #include "clientux/system/skeeto_force_cvars.h"
 #include "settings/skeeto_perf_guard_settings.h"
+#include "hud/satellite/skeeto_memory_hud.h"
 #include "settings/skeeto_settings_registry.h"
 #include "settings/skeeto_settings_save_schedule.h"
 
@@ -209,6 +210,8 @@ static void Datacache() {
     g_memoryClearDcPending=true;
     assert(CrashGuardHubMenuKey(autoClear) && !g_optClientAutoClearDatacache);
     assert(!g_memoryClearDcPending && g_memoryClearDcManual && saved==2 && plays==3);
+    assert(CrashGuardHubMenuKey(autoClear));
+    assert(g_optClientAutoClearDatacache && !g_memoryClearDcPending && g_memoryClearDcManual);
 }
 
 static void Reports() {

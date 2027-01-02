@@ -277,7 +277,7 @@ def client_perf(folder):
         between(pages, 'enum class CrashGuardMenuAction', 'void CrashGuardHubMenuPaint('),
         between(force, 'struct ClientPerfEntry {', 'static bool ClientUxMeleeSwingWritable()'),
         function(memory, 'void MemoryHudRequestManualClear()'),
-        function(memory, 'void MemoryHudToggleAutoClear()'),
+        function(memory, 'void MemoryHudCancelAutoClear()'),
         function(guard, 'static void CrashGuardClearDecalsPump()'),
         function(guard, 'void CacheOffloadGamePump()'),
         function(guard, 'void CacheOffloadRequestReport()'),

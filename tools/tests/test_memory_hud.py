@@ -259,7 +259,7 @@ class MemoryHud(unittest.TestCase):
     def setUpClass(cls):
         source = locate('skeeto_memory_hud.cpp').read_text(encoding='utf-8-sig')
         policy = block(source, r'^static bool MemoryHudPressure\(')
-        pump = block(source, r'^void MemoryDatacachePump\(\) \{')
+        pump = block(source, r'^void MemoryHudCancelAutoClear\(') + block(source, r'^void MemoryDatacachePump\(\) \{')
         first = source.index("static unsigned g_memoryHudLoadKeys")
         settings = source[first:source.index("static void MemoryHudClaims")]
         settings += SHIM

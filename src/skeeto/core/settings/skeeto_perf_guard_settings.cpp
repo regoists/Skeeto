@@ -3,6 +3,7 @@
 #include "clientux/system/skeeto_force_cvars.h"
 #include "settings/skeeto_settings_registry.h"
 #include "hud/satellite/skeeto_cache_offload_hud.h"
+#include "hud/satellite/skeeto_memory_hud.h"
 #include "hud/shared/skeeto_hud_layout.h"
 #include "settings/skeeto_settings_save_schedule.h"
 
@@ -11,7 +12,8 @@
 
 static bool s_clientPerf[kClientPerfGroupCount]{};
 const bool (&g_optClientPerf)[kClientPerfGroupCount] = s_clientPerf;
-bool g_optClientAutoClearDatacache = false;
+static bool s_autoClearDatacache = false;
+const bool& g_optClientAutoClearDatacache = s_autoClearDatacache;
 static CrashGuardSettings s_crashGuard;
 const CrashGuardSettings& g_crashGuard = s_crashGuard;
 static CacheOffloadSettings s_cacheOffload;
@@ -21,6 +23,11 @@ void ClientPerfToggleGroup(ClientPerfGroup group) {
 	s_clientPerf[group] = !s_clientPerf[group];
 	ClientPerfPump(true);
 	SaveSettings();
+}
+
+void MemoryHudToggleAutoClear() {
+	s_autoClearDatacache = !s_autoClearDatacache;
+	if (!s_autoClearDatacache) MemoryHudCancelAutoClear();
 }
 
 void ClampCacheOffloadHud() {
@@ -98,8 +105,8 @@ void CrashGuardCycleDecalInterval(int direction) {
 	SaveSettings();
 }
 
-static void PerfGuardSettingsResetDefaults() {
-	g_optClientAutoClearDatacache = false;
+// Field defaults have already been restored by the settings registry.
+static void PerfGuardResetRuntime() {
 	CrashGuardResetDecalSchedule();
 	CacheOffloadHudInvalidateFont();
 	ClientPerfResetSchedule();
@@ -111,7 +118,7 @@ static const SkeetoSettingsField kPerfGuardFields[] = {
 	SkeetoField("client_perf_render", s_clientPerf[kClientPerfRender]),
 	SkeetoField("client_perf_sound", s_clientPerf[kClientPerfSound]),
 	SkeetoField("client_perf_listen_net", s_clientPerf[kClientPerfListenNet]),
-	SkeetoField("client_auto_clear_datacache", g_optClientAutoClearDatacache),
+	SkeetoField("client_auto_clear_datacache", s_autoClearDatacache),
 	SkeetoField("crashguard_datacache_mb", s_crashGuard.cacheMb).Normalize([](int v) { return GuardChoice(kCacheMb, v); }),
 	SkeetoField("crashguard_index_buffer_size", s_crashGuard.indexCount).Normalize([](int v) { return GuardChoice(kIndexCounts, v); }),
 	SkeetoField("crashguard_auto_clear_decals", s_crashGuard.autoClearDecals),
@@ -128,7 +135,7 @@ static const SkeetoSettingsField kPerfGuardFields[] = {
 
 struct PerfGuardSettingsReg {
 	PerfGuardSettingsReg() {
-		SkeetoSettingsRegisterFields("perf_guard", kPerfGuardFields, nullptr, &PerfGuardSettingsResetDefaults, true);
+		SkeetoSettingsRegisterFields("perf_guard", kPerfGuardFields, nullptr, &PerfGuardResetRuntime, true);
 	}
 };
 static PerfGuardSettingsReg g_perfGuardSettingsReg;

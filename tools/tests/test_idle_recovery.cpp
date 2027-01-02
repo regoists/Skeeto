@@ -105,7 +105,8 @@ void swap(bool back, int uid = 7) {
 // Link the actual menu key handler. No unrelated menu action is expected.
 int g_menuPage = kMenuPageClientConvenience, g_menuSub = 0;
 void BotNameDismissMenuStatus() { assert(false); }
-bool g_optClientAutoClearDatacache;
+#include "settings/skeeto_perf_guard_settings.h"
+const bool& g_optClientAutoClearDatacache = false;
 void MemoryHudToggleAutoClear() { assert(false); }
 void MemoryHudRequestManualClear() { assert(false); }
 void CfgOvLoadPreviewIfNeeded() { assert(false); }

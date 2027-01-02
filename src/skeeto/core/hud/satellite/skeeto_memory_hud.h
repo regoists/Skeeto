@@ -25,6 +25,7 @@ void MemoryHudResetRuntime();
 void MemoryHudCmdClearDatacache(int*);
 int MemoryHudBridgeState();
 void MemoryHudToggleAutoClear();
+void MemoryHudCancelAutoClear();
 void MemoryHudRequestManualClear();
 
 enum class MemoryHudEdit : unsigned char { Toggle, AdjustScale, AdjustFont, ResetPosition, CycleStyle, CycleInfo, ToggleTexture };
