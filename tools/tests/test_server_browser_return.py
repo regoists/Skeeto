@@ -9,8 +9,8 @@ def test_return():
     predicate = src[src.index("static bool MainUiPopupOwnsInput"):src.index("struct BrowserClick")]
     gesture = src[src.index("struct BrowserClick"):src.index("static unsigned s_browserPanel")]
     recovery = src[src.index("static BrowserClick click;"):src.index("const bool blocked = console")]
-    block = src[src.index("const bool blocked = console"):src.index("    if(g_mainUiEditorRequested")]
-    quit_gate = src[src.index("if(g_mainUiQuitting)"):src.index("const HWND game = ResolveGameWindow()")]
+    block = src[src.index("const bool blocked = console"):src.index("if (ready && homeTransition")]
+    quit_gate = src[src.index("if (g_mainUiQuitting)"):src.index("const HWND game = ResolveGameWindow()")]
     with tempfile.TemporaryDirectory() as tmp:
         code = Path(tmp)/"return.cpp"
         code.write_text("""
@@ -56,7 +56,8 @@ void sample(bool down,int x,bool foreground=true,bool console=false){
  ++g_mainUiPaintCount;heldNow=down;mxNow=x;
  """ + recovery + """
 }
-void frame(bool foreground,bool console){
+bool BackgroundOnly(){return false;}
+void frame(bool foreground,bool console,bool startup=false){
  g_mainUiDraw=false;g_mainUiUnderlay=false;g_mainUiInputReady=false;
 """ + quit_gate + block + """
 }

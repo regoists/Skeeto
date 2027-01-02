@@ -404,10 +404,6 @@ static void InputFocusTick();
 static void EnsureClientLevelHooks();
 static bool InstallBackgroundEarlyPaintHook();
 void MainUiHubParameterized(int action,const char* parameter);
-std::atomic_bool g_mainUiBackgroundOnly{false}; // Temporary display mode; never persisted.
-bool g_mainUiQuitting=false; // Paint-owned exit presentation.
-bool g_mainUiBackgroundEsc=false;
-std::atomic_bool g_mainUiUnderlay{false}; // Background lifecycle may read this owner.
 void TankSpawnNoticeClear();
 void SurvivorGlowConfigChanged();
 
@@ -544,8 +540,6 @@ bool PluginMenuRefresh();
 #include "ui_main/skeeto_mainui_home_paint.h"
 #include "bus/skeeto_mainui_paint_bus_externs.h"
 int g_mainUiButtonLimit = 256;
-std::atomic_bool g_mainUiMenuContext{false}; // Published by Paint; worker only reads.
-std::atomic_bool g_mainUiInputReady{false};
 // Config Override: loose cfg/skeeto_*.cfg + vanilla exec each chapter. Default off.
 
 // Fast gate: skip the whole custom HUD paint block when nothing is enabled (menu layout preview still runs).
@@ -2177,8 +2171,8 @@ static void __fastcall Hooked_BackgroundEarlyEnginePaint(void* ecx, void* edx, i
 	PumpSkeetoOwnedConVars();
 	AudioMixerSyncFromConVars();
 	NativeUiPaintPump(mode, g_levelInitResetRequestedAt);
-	const bool homepagePaint=g_optMainMenuUi||g_mainUiBackgroundOnly.load(std::memory_order_relaxed);
-	if(homepagePaint){MainUiBeforePaint(mode);g_mainUiInputReady.store(false,std::memory_order_release);}
+	const bool homepagePaint = MainUiPaintWanted();
+	if (homepagePaint) MainUiBeforePaint(mode, /*startup=*/true);
 	if (backgroundPaint||homepagePaint)
 		BackgroundPaintBeforeOriginal(mode);
 	if(homepagePaint)MainUiPrepareLayer();
@@ -2252,7 +2246,7 @@ static void EnsureClientLevelHooks() {
 }
 
 static bool InstallBackgroundEarlyPaintHook() {
-	if ((!g_optBackgroundEngine&&!g_optMainMenuUi&&!g_mainUiBackgroundOnly.load(std::memory_order_relaxed)) || g_enginePaintHookLogged) return false;
+	if ((!g_optBackgroundEngine&&!MainUiPaintWanted()) || g_enginePaintHookLogged) return false;
 	if (!g_engineVgui)
 		g_engineVgui = GetIface("engine.dll", "VEngineVGui001");
 	if (!g_engineVgui || !IfaceAlive(g_engineVgui)) return false;
@@ -2824,7 +2818,7 @@ static DWORD WINAPI MainThread(LPVOID) {
 		// Must be armed before client.dll builds its first particle manifest. The
 		// installer is a no-op unless the user enabled this option before launch.
 		InstallSkeetoParticleManifestHook(g_dbgNecolaOrig, g_necolaRuntime);
-		if ((g_optBackgroundEngine||g_optMainMenuUi||g_nativeUiWanted.load(std::memory_order_relaxed)||g_mainUiBackgroundOnly.load(std::memory_order_relaxed)) && !g_backgroundEarlyPaintHooked && GetModuleHandleA("engine.dll")
+		if ((g_optBackgroundEngine||MainUiPaintWanted()||g_nativeUiWanted.load(std::memory_order_relaxed)) && !g_backgroundEarlyPaintHooked && GetModuleHandleA("engine.dll")
 			&& GetModuleHandleA("gameui.dll") && GetModuleHandleA("vguimatsurface.dll")) {
 			if (!g_engine)
 				g_engine = GetIface("engine.dll", "VEngineClient013");
@@ -2848,7 +2842,7 @@ static DWORD WINAPI MainThread(LPVOID) {
 		LogWorkerPump();
 		Sleep(500);
 	}
-	if ((g_optBackgroundEngine||g_optMainMenuUi||g_nativeUiWanted.load(std::memory_order_relaxed)||g_mainUiBackgroundOnly.load(std::memory_order_relaxed)) && !g_backgroundEarlyPaintHooked && GetModuleHandleA("gameui.dll")) {
+	if ((g_optBackgroundEngine||MainUiPaintWanted()||g_nativeUiWanted.load(std::memory_order_relaxed)) && !g_backgroundEarlyPaintHooked && GetModuleHandleA("gameui.dll")) {
 		if (!g_engine)
 			g_engine = GetIface("engine.dll", "VEngineClient013");
 		InstallBackgroundEarlyPaintHook();

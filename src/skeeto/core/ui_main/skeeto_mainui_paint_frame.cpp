@@ -1,6 +1,10 @@
 #include "shared/skeeto_inline_edit.h"
 #include "macro/skeeto_macro.h"
 #include "ui_main/skeeto_mainui_paint.h"
+#include "ui_main/skeeto_mainui_config.h"
+#include "ui_main/skeeto_mainui_widgets_pump.h"
+#include "clientux/system/skeeto_catalog_precache.h"
+#include "ui_main/skeeto_mainui_slot_paint.h"
 
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "bus/helpers/skeeto_engine_client.h"
@@ -25,6 +29,170 @@
 #include <cstring>
 #include <cstdio>
 #include "shared/skeeto_ui_text.h"
+
+// Paint publishes these gates for input, background and menu readers.
+std::atomic_bool g_mainUiMenuContext{false};
+std::atomic_bool g_mainUiInputReady{false};
+std::atomic_bool g_mainUiUnderlay{false};
+
+// One slot orders command, shortcut and menu requests. Waiting for usable input
+// and showing the background are stable states, so a later request replaces
+// either one without leaving an independent flag behind.
+namespace {
+enum class HomeTransition : unsigned char {
+	Idle, Home, Native, Edit, EditorBack, Background, WaitingForInput, ShowingBackground
+};
+
+std::atomic<HomeTransition> homeTransition{HomeTransition::Idle};
+bool g_mainUiQuitting = false;
+DWORD g_mainUiQuitAt = 0;
+bool g_mainUiBackgroundEsc = false;
+DWORD g_mainUiShortcutStamp = 0;
+
+bool BackgroundMode(HomeTransition transition) {
+	return transition == HomeTransition::Background || transition == HomeTransition::ShowingBackground;
+}
+
+bool BackgroundOnly() {
+	return BackgroundMode(homeTransition.load(std::memory_order_acquire));
+}
+
+void SaveHomePreference(HomeTransition destination) {
+	g_optMainMenuUi = destination != HomeTransition::Native;
+	RuntimeEvent("MainUI", g_optMainMenuUi ? "setting=enabled" : "setting=disabled");
+	homeTransition.store(destination, std::memory_order_release);
+	MainUiSettingsChanged();
+}
+} // namespace
+
+bool MainUiPaintWanted() {
+	return g_optMainMenuUi || BackgroundOnly();
+}
+
+void MainUiSetEnabled(bool enabled) {
+	SaveHomePreference(enabled ? HomeTransition::Home : HomeTransition::Native);
+}
+
+void MainUiRequestEditor() {
+	SaveHomePreference(HomeTransition::Edit);
+}
+
+void MainUiShowHome() {
+	homeTransition.store(HomeTransition::Home, std::memory_order_release);
+}
+
+void MainUiUseNative() {
+	homeTransition.store(HomeTransition::Native, std::memory_order_release);
+}
+
+void MainUiShowBackground() {
+	homeTransition.store(HomeTransition::Background, std::memory_order_release);
+}
+
+void MainUiShortcutRequest(int which) {
+	if (!g_engine || !SkeetoFeaturesOn() || EngConnected() || EngInGame() || EngDrawingLoading()
+		|| g_mainUiShortcuts.capture >= 0 || MainUiEditorTextActive()) return;
+	const DWORD now = GetTickCount();
+	if (g_mainUiShortcutStamp && now - g_mainUiShortcutStamp < 80u) return;
+	g_mainUiShortcutStamp = now;
+	RuntimeEvent("MainUI", which == 0 ? "shortcut=native" : which == 1 ? "shortcut=home" : "shortcut=editor");
+	if (which == 0) {
+		MainUiUseNative();
+		return;
+	}
+	const auto destination = which != 2 ? HomeTransition::Home
+		: MainUiEditorActive() ? HomeTransition::EditorBack : HomeTransition::Edit;
+	if (!g_optMainMenuUi) SaveHomePreference(destination);
+	else homeTransition.store(destination, std::memory_order_release);
+}
+
+void MainUiRequestQuit() {
+	homeTransition.store(HomeTransition::Idle, std::memory_order_release);
+	g_mainUiQuitting = true;
+	g_mainUiQuitAt = GetTickCount();
+	g_mainUiInputReady.store(false, std::memory_order_release);
+	g_mainUiPressed = -1;
+	MainUiConfigRequestImmediateSave();
+	RuntimeEvent("MainUI", "quit requested");
+	EngClientCmdUnrestricted("quit");
+}
+
+static void ApplyHomeTransition(bool overlayChord) {
+	auto request = homeTransition.load(std::memory_order_acquire);
+	if (request == HomeTransition::Idle || request == HomeTransition::ShowingBackground
+		|| request == HomeTransition::WaitingForInput) return;
+
+	const auto next = request == HomeTransition::Edit ? HomeTransition::WaitingForInput
+		: request == HomeTransition::Background ? HomeTransition::ShowingBackground : HomeTransition::Idle;
+	// A newer request wins. Never spin or retry panel operations in this Paint.
+	if (!homeTransition.compare_exchange_strong(request, next, std::memory_order_acq_rel)) return;
+	const bool native = request == HomeTransition::Native;
+	if (g_mainUiNative != native)
+		RuntimeEvent("MainUI", native && overlayChord ? "mode=native shift-tab-held" :
+			native ? "mode=native request" : "mode=custom request");
+	g_mainUiNative = native;
+	g_mainUiFlyout = -1;
+	g_mainUiPressed = -1;
+	g_mainUiInputSeed = true;
+	if (native || request == HomeTransition::Background) {
+		if (MainUiEditorActive()) MainUiEditorAbort();
+		MenuForceClose();
+		if (!native) g_mainUiBackgroundEsc = (GetAsyncKeyState(VK_ESCAPE) & 0x8000) != 0;
+	} else if (request == HomeTransition::EditorBack) {
+		if (MainUiEditorActive()) MainUiEditorBack();
+	} else {
+		g_mainUiFault = false;
+		g_mainUiSearchAt = 0;
+		g_mainUiPopupAt = 0;
+	}
+}
+
+int g_mainUiAddonsState = -1;
+static DWORD g_mainUiAddonsReadAt = 0;
+static void MainUiAddonsStop() {
+	g_mainUiAddonsState = -1;
+	g_mainUiAddonsReadAt = 0;
+}
+
+// Retail gameui 6A440E8A / 263000: MainMenu::OnThink sets IconAddons
+// visible iff BasePanel+0x2D0 is false (call site RVA 67DE9). BasePanel's
+// BasePanel queues update_addon_paths/mission_reload before setting that byte.
+// Read the same native flag; hiding MainMenu must not freeze this indicator.
+// Never infer completion from a timer, the VPK directory, or Steam downloads.
+int MainUiAddonsRead() {
+	if (!g_optMainMenuUi || !g_mainUiDraw || !g_mainUiOwned || MainUiEditorActive()
+		|| g_mainUiConnected || g_mainUiInGame || g_mainUiLoading) {
+		MainUiAddonsStop();
+		return -1;
+	}
+	const DWORD now = GetTickCount();
+	if (g_mainUiAddonsReadAt && (LONG)(now - g_mainUiAddonsReadAt) < 0) return g_mainUiAddonsState;
+	g_mainUiAddonsReadAt = now + 100u;
+	g_mainUiAddonsState = -1;
+	g_mainUiAddonsState = NativeAddonsLoadState();
+	return g_mainUiAddonsState;
+}
+
+void MainUiRestore() {
+	MainUiFriendsStop();
+	MainUiAddonsStop();
+	if (!g_mainUiQuitting && g_mainUiOwned && MainUiHomeMatches()) {
+		if (!HudVguiIsVisible(g_mainUiHome) && !g_hvPanelFaulted)
+			HudVguiSetVisible(g_mainUiHome, true);
+	}
+	g_mainUiOwned = false;
+	g_mainUiDraw = false;
+	g_mainUiShortcuts.capture = -1;
+	g_mainUiUnderlay.store(false, std::memory_order_release);
+	g_mainUiInputReady.store(false, std::memory_order_release);
+	if (g_menuVisible && g_mainUiMenuContext.load(std::memory_order_relaxed)) {
+		if (!g_menuParked && DebugLogWanted()) RuntimeEvent("MainUI","menu parked reason=home-restore");
+		MenuParkInput();
+	}
+	g_mainUiInputSeed = true;
+	g_mainUiPressed = -1;
+	MainUiEditorSuspendInput();
+}
 
 // Paint-owned, full logs only. No queries into VGUI or other overlays.
 struct UiTraceBudget {
@@ -294,23 +462,27 @@ bool MainUiEnsureFonts() {
  g_mainUiFontEpoch=g_sktFontEpoch;if(changed)++g_mainUiTextRevision;
  return ok;
 }
-void MainUiBeforePaint(int mode) {
+void MainUiBeforePaint(int mode, bool startup) {
 	MainUiMenuDiscoveryPump();
 	g_mainUiDraw = false;
 	const bool wasContext = g_mainUiMenuContext.load(std::memory_order_relaxed);
-	if (!g_optMainMenuUi && !g_mainUiBackgroundOnly.load(std::memory_order_relaxed) && !wasContext && !g_mainUiOwned) return;
+	const bool wanted = MainUiPaintWanted();
+	if (!wanted && !wasContext && !g_mainUiOwned) return;
 	g_mainUiUnderlay.store(false, std::memory_order_release);
 	++g_mainUiPaintCount; g_mainUiPaintMode = mode;
 	g_mainUiConnected = g_engine && EngConnected();
 	g_mainUiInGame = g_engine && EngInGame();
 	g_mainUiLoading = g_engine && EngDrawingLoading();
-	const bool context = (g_optMainMenuUi || g_mainUiBackgroundOnly.load(std::memory_order_relaxed)) && g_run.load(std::memory_order_relaxed) && SkeetoFeaturesOn()
+	const bool context = wanted && g_run.load(std::memory_order_relaxed) && SkeetoFeaturesOn()
 		&& g_engine && !g_mainUiConnected && !g_mainUiInGame && !g_mainUiLoading;
 	g_mainUiMenuContext.store(context, std::memory_order_release);
 	if (!context) {
 		g_mainUiServerHandoff = false;
 		g_mainUiQuitting = false;
-        g_mainUiBackgroundOnly.store(false,std::memory_order_relaxed);
+		// Do not discard a startup request before the first real homepage.
+		auto pending = homeTransition.load(std::memory_order_acquire);
+		if (pending != HomeTransition::Idle && (wasContext || g_mainUiOwned || BackgroundMode(pending)))
+			homeTransition.compare_exchange_strong(pending, HomeTransition::Idle, std::memory_order_acq_rel);
 		if(MainUiEditorActive()) MainUiEditorAbort();
 		MainUiRestore();
 		g_mainUiHome = 0; g_mainUiIdentity = 0; g_mainUiParent = 0;
@@ -318,13 +490,19 @@ void MainUiBeforePaint(int mode) {
 		g_mainUiPanel=0; g_mainUiFlyout=-1; g_mainUiPressed=-1; g_mainUiNotice=0;
 		g_mainUiHotkeySeed = true;
 		if (wasContext) { g_mainUiNative = false; g_mainUiFault = false; MenuForceClose(); }
-		g_mainUiEditorRequested=false;g_mainUiShortcuts.capture=-1;
+		g_mainUiShortcuts.capture=-1;
 		MainUiGate(!g_optMainMenuUi ? "disabled" : !SkeetoFeaturesOn() ? "policy" : !g_engine ? "engine" : g_mainUiLoading ? "loading" : "connected-or-in-game");
 		return;
 	}
-	if (!(mode & kPaintUiPanels)) { MainUiGate("paint-mode"); return; }
+	if (!(mode & kPaintUiPanels)) {
+		// World-only frames normally preserve the last UI decision. A background
+		// request takes effect immediately, even before its first panel pass.
+		if (startup || BackgroundOnly()) g_mainUiInputReady.store(false, std::memory_order_release);
+		MainUiGate("paint-mode");
+		return;
+	}
 	g_mainUiInputReady.store(false, std::memory_order_release);
-    if(g_mainUiQuitting) {
+	if (g_mainUiQuitting) {
 		if (GetTickCount()-g_mainUiQuitAt < 3000u) { g_mainUiDraw=g_mainUiOwned; MainUiGate("quitting"); return; }
 		// A rejected command must not latch the input gate for the session.
 		g_mainUiQuitting=false;
@@ -342,11 +520,14 @@ void MainUiBeforePaint(int mode) {
 	const bool f9 = shortcuts && g_mainUiShortcuts.homeKey && (GetAsyncKeyState(g_mainUiShortcuts.homeKey) & 0x8000) != 0;
 	const bool editKey=shortcuts&&g_mainUiShortcuts.editorKey&&(GetAsyncKeyState(g_mainUiShortcuts.editorKey)&0x8000)!=0;
 	const bool console = BackgroundConsoleOpen();
-    if(g_mainUiBackgroundOnly.load(std::memory_order_relaxed)&&foreground&&!console){
-        const bool esc=(GetAsyncKeyState(VK_ESCAPE)&0x8000)!=0;
-        if(esc&&!g_mainUiBackgroundEsc){g_mainUiBackgroundOnly.store(false,std::memory_order_relaxed);g_mainUiRequest.store(1,std::memory_order_release);EngClientCmdUnrestricted("gameui_activate");}
-        g_mainUiBackgroundEsc=esc;
-    }
+	if (foreground && !console && homeTransition.load(std::memory_order_acquire) == HomeTransition::ShowingBackground) {
+		const bool esc = (GetAsyncKeyState(VK_ESCAPE) & 0x8000) != 0;
+		auto active = HomeTransition::ShowingBackground;
+		if (esc && !g_mainUiBackgroundEsc &&
+			homeTransition.compare_exchange_strong(active, HomeTransition::Home, std::memory_order_acq_rel))
+			EngClientCmdUnrestricted("gameui_activate");
+		g_mainUiBackgroundEsc = esc;
+	}
 
 	if (!g_mainUiHotkeySeed && !typing) {
 		if (f8 && !g_mainUiF8 && !console) MainUiShortcutRequest(0);
@@ -361,24 +542,9 @@ void MainUiBeforePaint(int mode) {
 		skmacro::SuspendEditorInput(true);
 		MainUiUseNative();
 	}
-	const int request = foreground ? g_mainUiRequest.exchange(0, std::memory_order_acq_rel) : 0;
-	if (request) {
-		if (request==2) g_mainUiEditorRequested=false;
-		if (g_mainUiNative != (request == 2)) {
-			const bool chord = request == 2 && overlayChord;
-			RuntimeEvent("MainUI", chord ? "mode=native shift-tab-held" :
-				request == 2 ? "mode=native request" : "mode=custom request");
-		}
-		g_mainUiNative = request == 2;
-        if(request==2)g_mainUiBackgroundOnly.store(false,std::memory_order_relaxed);
-        if(request==4){if(MainUiEditorActive())MainUiEditorAbort();MenuForceClose();g_mainUiBackgroundEsc=(GetAsyncKeyState(VK_ESCAPE)&0x8000)!=0;}
-		g_mainUiFlyout=-1; g_mainUiPressed=-1; g_mainUiInputSeed = true;
-		if (request == 2) { if(MainUiEditorActive())MainUiEditorAbort(); MenuForceClose(); }
-		if(request==3)g_mainUiEditorRequested=true;
-        if(request==5&&MainUiEditorActive())MainUiEditorBack();
-		if (request == 1 || request==3) { g_mainUiFault = false; g_mainUiSearchAt = 0; g_mainUiPopupAt = 0; }
-	}
-	if ((!g_mainUiBackgroundOnly.load(std::memory_order_relaxed)&&g_mainUiNative) || (!EngGameUiVisible()&&(foreground||!g_mainUiOwned))) {
+	if (foreground) ApplyHomeTransition(overlayChord);
+	if (!MainUiPaintWanted()) { MainUiRestore(); return; }
+	if ((!BackgroundOnly() && g_mainUiNative) || (!EngGameUiVisible() && (foreground || !g_mainUiOwned))) {
 		MainUiGate(g_mainUiNative ? "native" : "gameui-hidden"); MainUiRestore(); return;
 	}
 	if (g_mainUiFault || g_hvPanelFaulted) { MainUiGate("panel-fault"); MainUiRestore(); return; }
@@ -460,10 +626,15 @@ void MainUiBeforePaint(int mode) {
 	g_mainUiDraw = g_mainUiOwned;
 	g_mainUiUnderlay.store(g_mainUiDraw && (console || g_mainUiModal), std::memory_order_release);
 	if (blocked) { g_mainUiInputSeed=true; g_mainUiPressed=-1; MainUiEditorSuspendInput(); skmacro::SuspendEditorInput(); }
-	g_mainUiInputReady.store(g_mainUiDraw && !blocked, std::memory_order_release);
+	const bool ready = g_mainUiDraw && !blocked && !startup && !BackgroundOnly();
+	g_mainUiInputReady.store(ready, std::memory_order_release);
 	MainUiGate(!foreground ? "focus-input-paused" : g_mainUiUnderlay ? (console ? "console-underlay" : "popup-underlay") : g_mainUiDraw ? "ready" : "home-not-owned");
 
-    if(g_mainUiEditorRequested && g_mainUiDraw && !blocked){g_mainUiEditorRequested=false;MainUiEditorBegin();}
+	if (ready && homeTransition.load(std::memory_order_acquire) == HomeTransition::WaitingForInput) {
+		auto waiting = HomeTransition::WaitingForInput;
+		if (homeTransition.compare_exchange_strong(waiting, HomeTransition::Idle, std::memory_order_acq_rel))
+			MainUiEditorBegin();
+	}
 }
 void MainUiPrepareLayer() {
 	if (g_mainUiUnderlay) {
@@ -476,7 +647,7 @@ void MainUiPrepareLayer() {
 	}
 }
 void MainUiPaintUnderlay() {
-	if (g_mainUiBackgroundOnly.load(std::memory_order_relaxed) || !g_mainUiUnderlay || !g_mainUiDraw || !g_run.load(std::memory_order_relaxed)
+	if (BackgroundOnly() || !g_mainUiUnderlay || !g_mainUiDraw || !g_run.load(std::memory_order_relaxed)
 		|| !SkeetoFeaturesOn() || !g_optMainMenuUi) return;
 	// Native PaintBackground already owns the Surface context. Do not begin/end
 	// another one or poll input; foreground native controls retain their input.
@@ -486,13 +657,13 @@ void MainUiPaintUnderlay() {
 	SurfFillFlush(); SurfDrawColorInvalidate();
 }
 void MainUiPaintStartup(int mode){
- if(g_mainUiBackgroundOnly.load(std::memory_order_relaxed)||!g_mainUiDraw||g_mainUiUnderlay||!(mode&kPaintUiPanels))return;
+ if(BackgroundOnly()||!g_mainUiDraw||g_mainUiUnderlay||!(mode&kPaintUiPanels))return;
  SurfFillFlush();SurfDrawingLease drawing;if(!drawing.ready){TraceDraw("startup-no-surface");return;}SurfDrawColorInvalidate();MainUiDrawHome(false);++g_mainUiDrawCount;
  TraceDraw("startup");
  SurfFillFlush();SurfDrawColorInvalidate();
 }
 void MainUiAfterPaint(int mode) {
-    if(g_mainUiBackgroundOnly.load(std::memory_order_relaxed))return;
+    if(BackgroundOnly())return;
 	if (g_mainUiUnderlay) return; // Drawn beneath native panels, never over them.
 	if (!g_mainUiDraw || !(mode & kPaintUiPanels)) return;
 	if (g_mainUiFontEpoch != g_sktFontEpoch && !MainUiEnsureFonts()) { TraceDraw("font-failed"); MainUiRestore(); return; }

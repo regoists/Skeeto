@@ -20,10 +20,9 @@ def function(source, marker):
 
 def main():
     core = ROOT / "src/skeeto/core"
-    native = locate("skeeto_mainui_native.h").read_text(encoding="utf-8-sig")
+    paint = locate("skeeto_mainui_paint_frame.cpp").read_text(encoding="utf-8-sig")
     proxy = locate("skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
     preload = locate("skeeto_catalog_precache.cpp").read_text(encoding="utf-8-sig")
-    dispatch = locate("skeeto_mainui_dispatch.cpp").read_text(encoding="utf-8-sig")
     prefix = r'''
 #include <Windows.h>
 #include <cassert>
@@ -51,8 +50,8 @@ static void Log(const char*,...){}
 #define GetTickCount FixtureNow
 '''
     body = function(preload, "int NativeAddonsLoadState()")
-    body += function(dispatch, "static void MainUiAddonsStop()")
-    body += function(native, "int MainUiAddonsRead()")
+    body += function(paint, "static void MainUiAddonsStop()")
+    body += function(paint, "int MainUiAddonsRead()")
     suffix = r'''
 static void MakeModule(){
  fixtureModule=(unsigned char*)VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE);assert(fixtureModule);
