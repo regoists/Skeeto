@@ -325,7 +325,7 @@ static void ApplyListenDamage(const ListenDamageEvent& event, int local, DWORD n
         const float point[] = {origin[0], origin[1], origin[2] + 40.f};
         MarkListenDamageSource(witch ? ListenDamageSource::Witch : ListenDamageSource::Common, event.epoch);
         if (witch) {
-            g_ckptWitchCachedId = index;
+            CheckpointObserveWitch(index);
             ClientUxDmgOnWitchEnt(index, origin, event.damage, event.hitgroup);
         } else {
             DamageKillHudOnCommonDamage(index, point, event.damage, event.hitgroup == 1);

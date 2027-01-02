@@ -399,7 +399,7 @@ void GameEventsHandle(void* ev) {
 		GameEventsLocalPlayOnWitchSpawn(ev);
 		int wid = EvInt(ev, "witchid");
 		if (wid <= 0) wid = EvInt(ev, "entityid");
-		if (wid > 0) g_ckptWitchCachedId = wid;
+		CheckpointObserveWitch(wid);
 		WitchRageHudNoteSpawn(wid); // atomic hint only; returns at once when the HUD is off
 		WitchHpHudNoteSpawn(wid);
 		SiHeadMarkNoteWitch(wid);
@@ -410,20 +410,18 @@ void GameEventsHandle(void* ev) {
 	else if (!strcmp(n, "witch_harasser_set")) {
 		WitchStartleOnEvent(ev);
 		const int wid = EvInt(ev, "witchid");
-		if (wid > 0) {
-			g_ckptWitchCachedId = wid;
-			if (CfFeedbackWanted()) CfFeedbackEnqueue(0, CfFeedbackWitchTarget(wid), 0, 1, 0, 2);
-		}
+		if (CheckpointObserveWitch(wid) && CfFeedbackWanted())
+			CfFeedbackEnqueue(0, CfFeedbackWitchTarget(wid), 0, 1, 0, 2);
 	}
 	else if (!strcmp(n, "witch_killed")) {
 		if (g_optClientNoCorpseCi || DissCiWanted()) ClientUxOnCorpseWitchKilled(EvInt(ev, "witchid", 0));
 		ElimUndoCiForWitch(EvInt(ev, "userid", 0));
 		const bool localWitch = IsLocalWitchKiller(ev);
 		if (localWitch && CfFeedbackWanted())
-			CfFeedbackEnqueue(2, CfFeedbackWitchTarget(EvInt(ev, "witchid", g_ckptWitchCachedId)), 100, 1, 0, 2);
+			CfFeedbackEnqueue(2, CfFeedbackWitchTarget(CheckpointWitchKillTarget(ev)), 100, 1, 0, 2);
 		ElimCreditWitch(ev, localWitch);
 		if (localWitch && DamageKillHudWanted())
-			DamageKillHudOnKill(DamageKillTier::Boss, EvInt(ev, "witchid", g_ckptWitchCachedId), nullptr, EvBool(ev, "oneshot"), true);
+			DamageKillHudOnKill(DamageKillTier::Boss, CheckpointWitchKillTarget(ev), nullptr, EvBool(ev, "oneshot"), true);
 		ScriptExtrasOnWitch(localWitch);
 		OnWitchKillFx(ev);
 		WorldNoticeOnWitchKilled(ev);
@@ -431,7 +429,7 @@ void GameEventsHandle(void* ev) {
 		WitchHpHudNoteKilled();
 		KillFeedOnWitchKilled(ev);
 		BossDmgBoardOnWitchKilled(EvInt(ev, "witchid", 0));
-		g_ckptWitchCachedId = 0;
+		CheckpointOnWitchKilled();
 	}
 	else if (!strcmp(n, "round_start")) {
 		SilentSiClear(false);
@@ -562,9 +560,7 @@ void GameEventsHandle(void* ev) {
 	else if (!strcmp(n, "finale_radio_end") || !strcmp(n, "finale_failed"))
 		FinaleRescueHudClear();
 	else if (!strcmp(n, "tank_spawn")) {
-		const int tid = EvInt(ev, "userid", 0);
-		const int tent = tid > 0 ? EngPlayerForUserID(tid) : 0;
-		if (tent > 0) g_ckptTankCachedId = tent;
+		CheckpointOnTankSpawn(EvInt(ev, "userid", 0));
 		if (TankNoticeTankEnabled())
 			TankSpawnNoticeTrigger();
 		if (g_optFinaleRescueHud)

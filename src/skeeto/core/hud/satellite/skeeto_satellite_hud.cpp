@@ -1218,15 +1218,13 @@ static bool WitchHpRefreshEstimate(DWORD now) {
 		g_witchHpBaseValid = false; // next fight re-baselines on spawn or first sample
 		return true;
 	}
-	if (ListenIsHost() && g_ckptWitchCachedId > 0) {
-		int health = 0, maximum = 0;
-		if (ListenReadWitchHealth(g_ckptWitchCachedId, &health, &maximum)) {
-			const bool changed = health < maximum && (health != g_witchHpRemain || maximum != g_witchHpMax);
-			g_witchHpRemain = health;
-			g_witchHpMax = maximum;
-			if (g_optWitchHpHud && changed) g_witchHpLastActiveAt = now;
-			return true;
-		}
+	int health = 0, maximum = 0;
+	if (CheckpointReadHostWitchHealth(&health, &maximum)) {
+		const bool changed = health < maximum && (health != g_witchHpRemain || maximum != g_witchHpMax);
+		g_witchHpRemain = health;
+		g_witchHpMax = maximum;
+		if (g_optWitchHpHud && changed) g_witchHpLastActiveAt = now;
+		return true;
 	}
 	if (g_offCheckpointDamageToWitch < 0) return false;
 	if (!g_witchHpBaseValid) WitchHpCaptureBaseline();

@@ -302,7 +302,7 @@ static CiTraceOutcome TryCiHitTrace(const CiImpact& sample, bool& headHit, bool 
 		else if (tr.hitgroup == 1) DamageKillHudOnSpecialHeadImpact(idx);
 	}
 	if (isWitch)
-		g_ckptWitchCachedId = idx;
+		CheckpointObserveWitch(idx);
 	const bool fireHit = wantHit && !(isWitch && g_offCheckpointDamageToWitch >= 0);
 
 	if (fireHit && g_commonHitLogLeft > 0) {
@@ -402,9 +402,7 @@ void HitFeedbackClearOnMapBoundary() {
 	g_pendingCommonHit = false;
 	g_pendingCommonHitAt = 0;
 	ResetHeadHitRuntime();
-	CheckpointDmgReset();
-	g_ckptWitchCachedId = 0;
-	g_ckptTankCachedId = 0;
+	CheckpointDmgResetMap();
 	ElimCkptResetSample();
 	DamageSourceHudClear();
 	FriendlyFireHudClear();
@@ -443,7 +441,7 @@ void HitFeedbackPauseSamplingEdgePump() {
 	if (s_applied == g_optPauseSampling) return;
 	s_applied = g_optPauseSampling;
 	DiscardFeedbackWork();
-	CheckpointDmgReset();
+	CheckpointDmgResetSample();
 	DamageSourceHudClear();
 	FriendlyFireHudClear();
 	SiAggroHudClear();
