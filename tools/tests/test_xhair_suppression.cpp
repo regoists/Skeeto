@@ -18,11 +18,10 @@ static bool quietHud, features=true, ready=true, deferred, reloading, aim, third
 static int samples, reloadSamples, prepares, syncs, restores, posts, clears, shutdowns, saves;
 static DWORD wall=1000, animation=100;
 static DWORD g_paintTid=GetCurrentThreadId();
-static HWND g_gameHwnd=reinterpret_cast<HWND>(1);
-static HWND FindGameWindow() { assert(false); return nullptr; }
+#include "test_support/game_window_fixture.h"
 #define GetTickCount() wall
-#define GetForegroundWindow() g_gameHwnd
-#define IsWindow(w) ((w)==g_gameHwnd)
+#define GetForegroundWindow() testGameWindow
+#define IsWindow(w) ((w)==testGameWindow)
 #define GetWindowRect(w,r) 0
 
 static DWORD SkeetoAnimationMs() { return animation; }
@@ -243,6 +242,7 @@ static void Stop() {
 }
 
 int main() {
+    testGameWindow = reinterpret_cast<HWND>(1);
     Reach();
     Reload();
     SceneAndCamera();

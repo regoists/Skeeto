@@ -11,6 +11,7 @@
 #include "menu/shell/skeeto_menu_route_dispatch.h"
 #include "settings/skeeto_settings_save_schedule.h"
 #include "menu/shell/skeeto_menu_input_bus_externs.h"
+#include "bus/skeeto_game_window.h"
 #include "menu/shell/skeeto_menu_discovery_runtime.h"
 #include "menu/shell/skeeto_menu_shell_pages.h"
 #include "menu/shell/skeeto_menu_shell_externs.h"
@@ -328,10 +329,9 @@ void MenuPollPaintKeys() {
 	if (!g_paintInGame.load(std::memory_order_relaxed)) RadarCancelEditRequest();
 	if (!g_paintInGame.load(std::memory_order_relaxed)
 		&& !g_mainUiInputReady.load(std::memory_order_acquire)) return;
-	if (!g_gameHwnd || !IsWindow(g_gameHwnd))
-		g_gameHwnd = FindGameWindow();
+	const HWND game = ResolveGameWindow();
 	HWND fg = GetForegroundWindow();
-	if (!fg || !g_gameHwnd || fg != g_gameHwnd) {
+	if (!fg || fg != game) {
 		RadarCancelEditRequest();
 		MenuCancelHudHold();
 		if (skeeto_nav::RadarEditing()) skeeto_nav::RadarEndEdit();
@@ -555,10 +555,9 @@ void MenuTick() {
 		MenuSuspendInput();
 		return;
 	}
-	if (!g_gameHwnd || !IsWindow(g_gameHwnd))
-		g_gameHwnd = FindGameWindow();
+	const HWND game = ResolveGameWindow();
 	HWND fg = GetForegroundWindow();
-	const bool otherApp = !fg || !g_gameHwnd || fg != g_gameHwnd;
+	const bool otherApp = !fg || fg != game;
 	if (otherApp) {
 		const bool wasParked = g_menuParked;
 		MenuParkInput();

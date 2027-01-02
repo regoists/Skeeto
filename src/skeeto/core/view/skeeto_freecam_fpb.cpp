@@ -748,7 +748,7 @@ void FreeCamApplyCreateMove(void* command) {
 	}
 	// Flight keys come from the physical keyboard, never from usercmd buttons.
 	// Reading IN_DUCK/IN_JUMP would briefly leak crouch/jump to the server body.
-	const bool focused = GetForegroundWindow() == g_gameHwnd && !skedit::Active();
+	const bool focused = GetForegroundWindow() == ResolveGameWindow(GameWindowLookup::Published) && !skedit::Active();
 	if (!g_freeCamPaused && focused) {
 		g_freeCamMouse.Push(cmd->mousedx, cmd->mousedy);
 		const auto down = [](int vk) { return (GetAsyncKeyState(vk) & 0x8000) != 0; };

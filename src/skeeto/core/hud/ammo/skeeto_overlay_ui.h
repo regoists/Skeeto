@@ -16,8 +16,7 @@ void OverlayUiShutdown();
 void OverlayUiPostSync();
 void OverlayUiPostHudSync();
 void OverlayUiDestroyHud();
-void OverlayUiPresentHud(const HudLayerSnapshot& frame, HWND& gameWindow, HWND (*findGameWindow)(),
-	const std::atomic_bool& wantShown);
+void OverlayUiPresentHud(const HudLayerSnapshot& frame, const std::atomic_bool& wantShown);
 
 // Called by the owner thread to apply host visibility decisions and the latest snapshot.
 void OverlayUiApplyHostState();

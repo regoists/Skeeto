@@ -29,7 +29,7 @@ FIXTURE = r'''
 #include <utility>
 #include <vector>
 
-std::atomic<HWND> g_gameHwnd{nullptr};
+#include "test_support/game_window_fixture.h"
 char g_gameL4d2Dir[MAX_PATH]{};
 static int screenHeight=1080;
 static bool workshop=false;

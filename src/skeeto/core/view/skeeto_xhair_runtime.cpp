@@ -32,6 +32,7 @@
 #include "shared/skeeto_runtime.h"
 #include "clientux/system/skeeto_reload_progress.h"
 #include "bus/skeeto_paint_boundary.h"
+#include "bus/skeeto_game_window.h"
 #include "bus/engine/skeeto_netvars.h"
 #include "shared/skeeto_client_perf_types.h"
 #include <atomic>
@@ -133,8 +134,7 @@ static void XhairSyncEngineHud(bool wantRing, bool wantCustom, bool suite = fals
 
 static bool XhairPushLayer(bool force) {
 	if (!XhairWindowHandle() || !XhairGdiplusReady()) return false;
-	const HWND game = FindGameWindow();
-	g_gameHwnd.store(game, std::memory_order_relaxed);
+	const HWND game = ResolveGameWindow(GameWindowLookup::Refresh);
 	if (!game) return false;
 	RECT crc{};
 	if (!GetClientRect(game, &crc)) return false;
@@ -157,11 +157,7 @@ static void HudLayerUiApply() {
 		OverlayUiDestroyHud();
 		return;
 	}
-	HWND observed = g_gameHwnd.load(std::memory_order_relaxed);
-	HWND game = observed;
-	OverlayUiPresentHud(frame, game, FindGameWindow, g_hudLayerWantShown);
-	if (game != observed)
-		g_gameHwnd.compare_exchange_strong(observed, game, std::memory_order_relaxed);
+	OverlayUiPresentHud(frame, g_hudLayerWantShown);
 }
 
 static void XhairUiApplyCrosshair() {
@@ -178,7 +174,7 @@ static void XhairUiApplyCrosshair() {
 		if (now - s_lastSteal > 400) {
 			s_lastSteal = now;
 			Log("xhair stole focus hwnd=%p game=%p — hiding",
-				(void*)xhairWindow, (void*)g_gameHwnd);
+				(void*)xhairWindow, (void*)ResolveGameWindow(GameWindowLookup::Published));
 			XhairLogFocus("stole");
 		}
 		// NOACTIVATE normally makes this impossible.  If a driver/window-manager
@@ -196,7 +192,7 @@ static void XhairUiApplyCrosshair() {
 	}
 	const bool force = g_xhairRedraw.exchange(false, std::memory_order_acq_rel);
 
-	XhairEnsureWindow(XhairWantWin, FindGameWindow);
+	XhairEnsureWindow(XhairWantWin);
 	if (!XhairPushLayer(force))
 		return;
 	XhairWindowShow();
@@ -265,17 +261,15 @@ void HudLayerTick() {
 		&& !g_paintLoading.load(std::memory_order_relaxed)
 		&& !g_paintGameUiVisible.load(std::memory_order_relaxed)
 		&& !g_hudPostMissionQuiet && !HudCustomHidden();
-	if (want) {
-		if (!g_gameHwnd || !IsWindow(g_gameHwnd)) g_gameHwnd = FindGameWindow();
-		want = g_gameHwnd && GetForegroundWindow() == g_gameHwnd;
-	}
+	const HWND game = want ? ResolveGameWindow() : nullptr;
+	want = game && GetForegroundWindow() == game;
 	const bool changed = g_hudLayerWantShown.exchange(want, std::memory_order_acq_rel) != want;
 	static RECT s_lastWr{};
 	static bool s_haveWr = false;
 	bool moved = false;
 	if (candidate && want && uiThreadWasRunning && OverlayUiHasThread()) {
 		RECT wr{};
-		if (GetWindowRect(g_gameHwnd, &wr)) {
+		if (GetWindowRect(game, &wr)) {
 			moved = !s_haveWr || wr.left != s_lastWr.left || wr.top != s_lastWr.top
 				|| wr.right != s_lastWr.right || wr.bottom != s_lastWr.bottom;
 			s_lastWr = wr;
@@ -676,10 +670,9 @@ static void XhairUpdate(XhairFrame frame) {
 		return;
 	}
 	s_allOffPosted = false;
-	if (!g_gameHwnd || !IsWindow(g_gameHwnd))
-		g_gameHwnd = FindGameWindow();
+	const HWND game = ResolveGameWindow();
 	static bool s_noWndPosted = false;
-	if (!g_gameHwnd) {
+	if (!game) {
 		if (XhairSuiteActive()) XhairSyncEngineHud(false, false);
 		g_xhairWantShown.store(false, std::memory_order_relaxed);
 		if (OverlayUiHasThread() && !s_noWndPosted) {
@@ -733,7 +726,7 @@ static void XhairUpdate(XhairFrame frame) {
 	// Do not SetForegroundWindow(Valve001) from a worker.
 	if (xhairWindow && fg == xhairWindow)
 		g_xhairWantShown.store(false, std::memory_order_relaxed);
-	const bool gameFg = (fg && fg == g_gameHwnd);
+	const bool gameFg = (fg && fg == game);
 	static DWORD s_otherSince = 0;
 	if (!gameFg && fg != xhairWindow) {
 		if (!s_otherSince) s_otherSince = now;
@@ -768,7 +761,7 @@ static void XhairUpdate(XhairFrame frame) {
 		static RECT s_postedWr{};
 		static bool s_postedWrOk = false;
 		RECT wr{};
-		const bool wrOk = GetWindowRect(g_gameHwnd, &wr) != 0;
+		const bool wrOk = GetWindowRect(game, &wr) != 0;
 		const bool moved = wrOk && (!s_postedWrOk
 			|| wr.left != s_postedWr.left || wr.top != s_postedWr.top
 			|| wr.right != s_postedWr.right || wr.bottom != s_postedWr.bottom);

@@ -10,7 +10,7 @@ def test_return():
     gesture = src[src.index("struct BrowserClick"):src.index("static unsigned s_browserPanel")]
     recovery = src[src.index("static BrowserClick click;"):src.index("const bool blocked = console")]
     block = src[src.index("const bool blocked = console"):src.index("    if(g_mainUiEditorRequested")]
-    quit_gate = src[src.index("if(g_mainUiQuitting)"):src.index("if (!g_gameHwnd")]
+    quit_gate = src[src.index("if(g_mainUiQuitting)"):src.index("const HWND game = ResolveGameWindow()")]
     with tempfile.TemporaryDirectory() as tmp:
         code = Path(tmp)/"return.cpp"
         code.write_text("""

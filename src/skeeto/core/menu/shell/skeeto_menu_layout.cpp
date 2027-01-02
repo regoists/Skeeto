@@ -42,9 +42,9 @@ void MenuShellInvalidateFont() {
 // small/windowed clients.
 void MenuUpdateScale() {
 	int cw = 0, ch = 0;
-	g_gameHwnd = FindGameWindow();
+	const HWND game = ResolveGameWindow(GameWindowLookup::Refresh);
 	RECT crc{};
-	if (g_gameHwnd && GetClientRect(g_gameHwnd, &crc)) {
+	if (game && GetClientRect(game, &crc)) {
 		cw = crc.right - crc.left;
 		ch = crc.bottom - crc.top;
 	}

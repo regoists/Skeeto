@@ -1,4 +1,5 @@
 #include "hud/ammo/skeeto_overlay_window.h"
+#include "bus/skeeto_game_window.h"
 #include "hud/ammo/skeeto_overlay_render.h"
 #include "shared/skeeto_runtime.h"
 
@@ -168,11 +169,11 @@ static HudLayerSurface g_ammoArcLayer{};
 static HudLayerSurface g_reloadRingLayer{};
 static HudLayerSurface g_fireGateLayer{};
 static bool HudLayerPush(HudLayerSurface& layer, HudLayerKind kind, const HudLayerSnapshot& frame,
-	const HudLayerBounds& bounds, HWND& gameWindow, HWND (*findGameWindow)()) {
+	const HudLayerBounds& bounds, OverlayGameWindow& window) {
 	if (!HudLayerEnsureWindow(layer) || !HudLayerEnsureBitmap(layer, bounds.width, bounds.height)) return false;
 	Gdiplus::Graphics gfx(layer.bitmap);
 	if (!HudLayerRender(gfx, kind, frame, bounds)) return false;
-	if (!gameWindow || !IsWindow(gameWindow)) gameWindow = findGameWindow();
+	const HWND gameWindow = window.ForPresent();
 	if (!gameWindow) return false;
 	POINT origin{ 0, 0 };
 	if (!ClientToScreen(gameWindow, &origin)) return false;
@@ -202,8 +203,9 @@ void HudLayerDestroyPresentation() {
 	HudLayerDestroyWindow(g_fireGateLayer);
 }
 
-void HudLayerPresent(const HudLayerSnapshot& frame, HWND& gameWindow, HWND (*findGameWindow)(),
-	const std::atomic_bool& wantShown, std::atomic_bool& canDraw) {
+void HudLayerPresent(const HudLayerSnapshot& frame, const std::atomic_bool& wantShown, std::atomic_bool& canDraw) {
+	OverlayGameWindow window;
+	const HWND gameWindow = window.observed;
 	HWND fg = GetForegroundWindow();
 	const bool canShow = wantShown.load(std::memory_order_acquire)
 		&& gameWindow && fg == gameWindow && canDraw.load(std::memory_order_acquire);
@@ -220,7 +222,7 @@ void HudLayerPresent(const HudLayerSnapshot& frame, HWND& gameWindow, HWND (*fin
 			&& HudLayerRenderEqual(lastRendered[i], frame, kinds[i])) continue;
 		HudLayerBounds bounds{};
 		if (!HudLayerCalcBounds(frame, kinds[i], &bounds)) { HudLayerHide(*layers[i]); continue; }
-		if (!HudLayerPush(*layers[i], kinds[i], frame, bounds, gameWindow, findGameWindow)) {
+		if (!HudLayerPush(*layers[i], kinds[i], frame, bounds, window)) {
 			canDraw.store(false, std::memory_order_release);
 			for (auto* layer : layers) { HudLayerHide(*layer); HudLayerReleaseBitmap(*layer); }
 			// A transient layered-window/GDI failure must not disable these HUDs

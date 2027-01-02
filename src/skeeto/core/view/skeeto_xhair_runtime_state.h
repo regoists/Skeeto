@@ -9,4 +9,3 @@
 extern std::atomic_bool g_hudTransitionQuiet;
 
 void CrashMark(int bc);
-HWND FindGameWindow();

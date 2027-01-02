@@ -400,8 +400,6 @@ static constexpr int kPaintInGamePanels = (1 << 1);
 
 static void PumpBoundaryOverlayClear();
 
-static bool HwndIsGameOwned(HWND w);
-static bool InputFocusSample(HWND* fg, HWND* focus, HWND* cap);
 static void InputFocusTick();
 static void EnsureClientLevelHooks();
 static bool InstallBackgroundEarlyPaintHook();
@@ -449,7 +447,6 @@ int g_optSfxVol = 100;
 // g_optBossHitActiveOnly → skeeto_clientux_settings.*
 // skeeto_particle_* -> skeeto_hit_feedback_settings.*
 
-std::atomic<HWND> g_gameHwnd{nullptr};
 static bool g_dbgNecolaOrig = false;
 static HMODULE g_necolaRuntime = nullptr;
 // g_optNecolaAutoload → skeeto_listen_local_settings.*
@@ -466,7 +463,6 @@ std::atomic<bool> g_paintConnected{ false };
 std::atomic<bool> g_paintLoading{ false };
 std::atomic<bool> g_paintGameUiVisible{ false };
 static DWORD g_focusLeftAt = 0;
-static bool g_sawGameWindow = false;
 // Idle-flashlight module (client QoL). Defined far below; menu + Paint call in early.
 
 static void* EngNetChan();
@@ -2278,42 +2274,6 @@ static bool InstallBackgroundEarlyPaintHook() {
 	return true;
 }
 
-HWND FindGameWindow() {
-	HWND w = FindWindowA("Valve001", nullptr);
-	if (w && IsWindow(w))
-		return w;
-	return nullptr;
-}
-
-static bool HwndIsGameOwned(HWND w) {
-	if (!w || !g_gameHwnd || !IsWindow(g_gameHwnd))
-		return false;
-	if (w == g_gameHwnd)
-		return true;
-	return IsChild(g_gameHwnd, w) != FALSE;
-}
-
-static bool InputFocusSample(HWND* fg, HWND* focus, HWND* cap) {
-	if (fg) *fg = GetForegroundWindow();
-	if (focus) *focus = nullptr;
-	if (cap) *cap = nullptr;
-	HWND game = g_gameHwnd;
-	if (!game)
-		game = FindGameWindow();
-	if (!game)
-		return false;
-	DWORD tid = GetWindowThreadProcessId(game, nullptr);
-	if (!tid)
-		return false;
-	GUITHREADINFO gi{};
-	gi.cbSize = sizeof(gi);
-	if (!GetGUIThreadInfo(tid, &gi))
-		return false;
-	if (focus) *focus = gi.hwndFocus;
-	if (cap) *cap = gi.hwndCapture;
-	return true;
-}
-
 // Focus restore: do not ClientCmd +/-attack or +/-forward here to "unstick" keys.
 // That races the real key stream (historical match for alive-LMB-dead / spec-LMB-live).
 // Not a project-wide ban on ClientCmd(+/-attack): other features may use it with
@@ -2325,15 +2285,17 @@ static void InputFocusTick() {
 	if (s_last && now - s_last < 100)
 		return;
 	s_last = now;
-	if (!g_gameHwnd)
-		g_gameHwnd = FindGameWindow();
-	HWND fg = nullptr, focus = nullptr, cap = nullptr;
-	const bool gotGui = InputFocusSample(&fg, &focus, &cap);
-	const bool fgGame = HwndIsGameOwned(fg);
-	const bool focusGame = HwndIsGameOwned(focus);
+	const HWND game = ResolveGameWindow(GameWindowLookup::IfMissing);
+	const auto sample = InputFocusSample(game);
+	const bool valid = (sample.foreground || sample.focus) && game && IsWindow(game);
+	const auto belongs = [game, valid](HWND w) {
+		return valid && w && (w == game || IsChild(game, w));
+	};
+	const bool fgGame = belongs(sample.foreground);
+	const bool focusGame = belongs(sample.focus);
 	// Foreground == Valve001 is not enough: an invisible MessageBox can steal
 	// hwndFocus while GetForegroundWindow still returns the game.
-	const bool ours = fgGame && (!gotGui || !focus || focusGame);
+	const bool ours = fgGame && (!sample.available || !sample.focus || focusGame);
 
 	static bool s_init = false;
 	static bool s_ours = true;
@@ -2347,13 +2309,13 @@ static void InputFocusTick() {
 	if (!ours) {
 		g_focusLeftAt = GetTickCount();
 		s_ours = false;
-		Log("input-focus left foreground=%d focus=%d capture=%d", fgGame, focusGame, cap != nullptr);
+		Log("input-focus left foreground=%d focus=%d capture=%d", fgGame, focusGame, sample.capture != nullptr);
 		return;
 	}
 	s_ours = true;
 	const DWORD leftMs = g_focusLeftAt ? (GetTickCount() - g_focusLeftAt) : 0;
 	Log("input-focus restore foreground=%d focus=%d capture=%d ingame=%d left=%lums",
-		fgGame, focusGame, cap != nullptr, int(g_paintInGame.load(std::memory_order_relaxed)), leftMs);
+		fgGame, focusGame, sample.capture != nullptr, int(g_paintInGame.load(std::memory_order_relaxed)), leftMs);
 }
 
 const wchar_t* ThrowLandStyleName() {
@@ -2990,16 +2952,11 @@ static DWORD WINAPI MainThread(LPVOID) {
 			// reports a "crash" dialog on intentional exit).
 			if (!GetModuleHandleA("engine.dll") || !GetModuleHandleA("client.dll"))
 				break;
-			{
-				const HWND window = g_gameHwnd.load(std::memory_order_relaxed);
-				const HWND gw = (window && IsWindow(window)) ? window : FindGameWindow();
-				if (gw) {
-					if (gw != window) g_gameHwnd.store(gw, std::memory_order_relaxed);
-					MenuWatchFocus(gw);
-					g_sawGameWindow = true;
-				} else if (g_sawGameWindow)
-					break; // Valve001 gone = Host_Shutdown; GetModuleHandle still succeeds
-			}
+			HWND game;
+			if (!PollGameWindow(game))
+				break;
+			if (game)
+				MenuWatchFocus(game);
 			if (g_engine && !IfaceAlive(g_engine))
 				break;
 
@@ -3010,12 +2967,10 @@ static DWORD WINAPI MainThread(LPVOID) {
 				EnsureClientLevelHooks();
 			if (++tick % 200 == 0 && g_paintInGame.load(std::memory_order_relaxed)
 				&& SkeetoFeaturesOn() && DebugLogWanted()) {
-				HWND hFg = nullptr, hFocus = nullptr, hCap = nullptr;
-				InputFocusSample(&hFg, &hFocus, &hCap);
-				const HWND game = g_gameHwnd.load(std::memory_order_relaxed);
+				const auto sample = InputFocusSample(game);
 				Log("heartbeat calls=%ld foreground=%d focus=%d capture=%d",
-					(long)g_fireCalls, hFg == game && hFg, hFocus == game && hFocus,
-					hCap == game && hCap);
+					(long)g_fireCalls, game && sample.foreground == game, game && sample.focus == game,
+					game && sample.capture == game);
 			}
 			LogWorkerPump();
 			Sleep(50);

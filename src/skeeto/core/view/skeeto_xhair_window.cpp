@@ -30,22 +30,11 @@ void XhairWindowSetParked(bool parked) {
 }
 
 void XhairLogFocus(const char* why) {
-	HWND fg = GetForegroundWindow();
+	const auto sample = InputFocusSample(ResolveGameWindow(GameWindowLookup::Published));
+	const HWND fg = sample.foreground, focus = sample.focus, cap = sample.capture;
 	char fgClass[64]{}, focClass[64]{}, capClass[64]{};
 	if (fg)
 		GetClassNameA(fg, fgClass, (int)sizeof(fgClass));
-	GUITHREADINFO gi{};
-	gi.cbSize = sizeof(gi);
-	HWND focus = nullptr, cap = nullptr;
-	DWORD flags = 0;
-	if (g_gameHwnd) {
-		const DWORD tid = GetWindowThreadProcessId(g_gameHwnd, nullptr);
-		if (tid && GetGUIThreadInfo(tid, &gi)) {
-			focus = gi.hwndFocus;
-			cap = gi.hwndCapture;
-			flags = gi.flags;
-		}
-	}
 	if (focus)
 		GetClassNameA(focus, focClass, (int)sizeof(focClass));
 	if (cap)
@@ -55,12 +44,13 @@ void XhairLogFocus(const char* why) {
 		(void*)fg, fgClass[0] ? fgClass : "-",
 		(void*)focus, focClass[0] ? focClass : "-",
 		(void*)cap, capClass[0] ? capClass : "-",
-		(void*)XhairWindowHandle(), g_xhairParked ? 1 : 0, g_xhairOsShown ? 1 : 0, flags);
+		(void*)XhairWindowHandle(), g_xhairParked ? 1 : 0, g_xhairOsShown ? 1 : 0, sample.flags);
 }
 
 static void XhairForwardToGame(UINT msg, WPARAM wp, LPARAM lp) {
-	if (g_gameHwnd && IsWindow(g_gameHwnd))
-		PostMessageW(g_gameHwnd, msg, wp, lp);
+	const HWND game = ResolveGameWindow(GameWindowLookup::Published);
+	if (game && IsWindow(game))
+		PostMessageW(game, msg, wp, lp);
 }
 
 static LRESULT CALLBACK XhairWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
@@ -151,7 +141,7 @@ static LRESULT CALLBACK XhairWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) 
 	return DefWindowProcW(hwnd, msg, wp, lp);
 }
 
-void XhairEnsureWindow(int (*wantSize)(), HWND (*findGameWindow)()) {
+void XhairEnsureWindow(int (*wantSize)()) {
 	XhairGdiplusInit();
 	if (g_xhairHwnd && IsWindow(g_xhairHwnd)) return;
 	WNDCLASSEXW wc{};
@@ -162,8 +152,7 @@ void XhairEnsureWindow(int (*wantSize)(), HWND (*findGameWindow)()) {
 	wc.hCursor = nullptr;
 	RegisterClassExW(&wc);
 	const int win = wantSize();
-	if (!g_gameHwnd)
-		g_gameHwnd = findGameWindow();
+	ResolveGameWindow(GameWindowLookup::IfMissing);
 	// hwndParent MUST be null (owner on another thread attaches input queues).
 	g_xhairHwnd = CreateWindowExW(
 		WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT,

@@ -1,6 +1,5 @@
 #pragma once
 // Symbols still owned by the bus. Included only by the bus and the menu input TU.
-#include "bus/skeeto_game_window.h"
 #include <atomic>
 #include "hud/satellite/skeeto_adren_shove_hud.h"
 #include "hud/satellite/skeeto_fire_gate_hud.h"

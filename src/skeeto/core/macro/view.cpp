@@ -130,13 +130,10 @@ void View::Capture(Studio& s) {
 }
 
 void View::Input(Studio& s,Time now) {
-    POINT point{};
-    RECT client{};
-    if (!GetCursorPos(&point) || !ScreenToClient(g_gameHwnd,&point) || !GetClientRect(g_gameHwnd,&client)
-        || client.right<=0 || client.bottom<=0) return;
-    int screenW=2*x+w,screenH=2*y+h;
-    int px=MulDiv(MulDiv(point.x,screenW,client.right)-x,Width,w);
-    int py=MulDiv(MulDiv(point.y,screenH,client.bottom)-y,Height,h);
+    int mouseX, mouseY;
+    if (!GameWindowCursor(2*x+w, 2*y+h, mouseX, mouseY)) return;
+    const int px=MulDiv(mouseX-x,Width,w);
+    const int py=MulDiv(mouseY-y,Height,h);
     const bool left=(GetAsyncKeyState(VK_LBUTTON)&0x8000)!=0;
     if (seed) {
         if (s.drag.moved) s.repaint=true;

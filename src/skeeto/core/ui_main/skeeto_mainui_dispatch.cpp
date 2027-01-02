@@ -36,6 +36,7 @@
 #include "ui_main/skeeto_mainui_config.h"
 #include "ui_main/skeeto_mainui_editor.h"
 #include "ui_main/skeeto_mainui_editor_host.h"
+#include "bus/skeeto_game_window.h"
 #include "ui_main/skeeto_mainui_home_view.h"
 #include "ui_main/skeeto_mainui_hub.h"
 #include "ui_main/skeeto_mainui_layout.h"
@@ -659,11 +660,7 @@ int MainUiHit(int x,int y) {
 }
 
 bool MainUiMouse(int* mx, int* my) {
-	POINT p{}; RECT rect{};
-	if (!g_gameHwnd || !GetCursorPos(&p) || !ScreenToClient(g_gameHwnd, &p)
-		|| !GetClientRect(g_gameHwnd, &rect) || rect.right <= 0 || rect.bottom <= 0) return false;
-	*mx = MulDiv(p.x, g_mainUiSw, rect.right);
-	*my = MulDiv(p.y, g_mainUiSh, rect.bottom);
+	if (!GameWindowCursor(g_mainUiSw, g_mainUiSh, *mx, *my)) return false;
 	return *mx >= 0 && *my >= 0 && *mx < g_mainUiSw && *my < g_mainUiSh;
 }
 void MainUiPollInputBridge() {

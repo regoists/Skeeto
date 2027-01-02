@@ -10,6 +10,7 @@
 #include "bus/skeeto_hub_menu_externs.h"
 #include "platform/skeeto_background_externs.h"
 #include "ui_esc/skeeto_escui_platform.h"
+#include "bus/skeeto_game_window.h"
 #include "ui_main/skeeto_mainui_editor_host.h"
 #include "ui_main/skeeto_mainui_paint_state.h"
 #include "ui_main/skeeto_mainui_shell_state.h"
@@ -331,8 +332,8 @@ void MainUiBeforePaint(int mode) {
 		g_mainUiPopupAt=0;
 		RuntimeEvent("MainUI","quit still on homepage after 3s");
 	}
-	if (!g_gameHwnd || !IsWindow(g_gameHwnd)) g_gameHwnd = FindGameWindow();
-	const bool foreground = g_gameHwnd && GetForegroundWindow() == g_gameHwnd;
+	const HWND game = ResolveGameWindow();
+	const bool foreground = game && GetForegroundWindow() == game;
 	if (!foreground) { g_mainUiHotkeySeed=true;g_mainUiInputSeed=true;g_mainUiPressed=-1;MainUiEditorSuspendInput(); }
 	const bool typing = skedit::Active();
 	if (foreground && !typing) MainUiShortcutsPumpBridge();

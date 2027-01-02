@@ -41,8 +41,7 @@ int g_uiBgAlpha = 90;
 int g_uiFont = 18, g_uiOutline = 0, g_uiAlignX = 1, g_uiAlignY = 1, g_uiSizePct = 100;
 int g_uiMenuPosX = -1, g_uiMenuPosY = -1;
 int g_menuPage = kMenuPagePhilosophy, g_menuSub = 0;
-std::atomic<HWND> g_gameHwnd{nullptr};
-HWND FindGameWindow() { return nullptr; }
+#include "test_support/game_window_fixture.h"
 bool MenuEnsureSurf() { return true; }
 bool SurfGetScreenSize(int* w, int* h);
 void EngClientCmd(const char*) {}

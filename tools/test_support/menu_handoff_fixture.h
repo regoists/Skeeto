@@ -13,7 +13,7 @@ static std::atomic_bool g_run{true}, g_paintInGame{true}, g_mainUiMenuContext{fa
 static std::atomic_bool g_mainUiInputReady{false}, g_menuHoldReset{false};
 static std::atomic<DWORD> g_paintTid{0};
 static bool g_menuVisible=true, g_menuParked=false, enabled=true, g_engine=true;
-static HWND foreground=&game, g_gameHwnd=&game;
+static HWND foreground=&game;
 static int g_menuPage=2, moves=0, closes=0, cancels=0;
 static const int kMenuPageRoot=0;
 static DWORD g_menuIgnoreOpenUntil=0, now=500;
@@ -22,8 +22,7 @@ static thread_local DWORD tid=1;
 static DWORD GetCurrentThreadId() { return tid; }
 static DWORD GetTickCount() { return now; }
 static HWND GetForegroundWindow() { return foreground; }
-static bool IsWindow(HWND w) { return w==&game; }
-static HWND FindGameWindow() { return &game; }
+static HWND ResolveGameWindow() { return &game; }
 static int GetAsyncKeyState(int key) { return right && key==VK_RIGHT ? 0x8000 : 0; }
 static bool SkeetoFeaturesOn() { return enabled; }
 static void Log(const char*,...) {}

@@ -25,9 +25,9 @@ static bool EngGameUiVisible() { return false; }
 static void* table[31]{};
 static int foreign;
 static int g_freeCamSpeed=1000;
-static HWND g_gameHwnd=nullptr;
+#include "test_support/game_window_fixture.h"
 namespace skedit { bool Active(){return false;} }
-#define GetForegroundWindow() g_gameHwnd
+#define GetForegroundWindow() testGameWindow
 #define GetAsyncKeyState(x) 0
 static void EngSetViewAngles(float*) {}
 static bool FreeCamReadable(const void* p, size_t) { return p != nullptr; }

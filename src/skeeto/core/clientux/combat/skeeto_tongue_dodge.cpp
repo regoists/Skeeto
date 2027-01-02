@@ -227,7 +227,9 @@ void Observe(unsigned now, int local, void* me, bool allowStart) {
             continue;
         }
         launch.handled = true;
-        if (!allowStart || !g_gameHwnd || GetForegroundWindow() != g_gameHwnd
+        if (!allowStart) continue;
+        const HWND game = ResolveGameWindow(GameWindowLookup::Published);
+        if (!game || GetForegroundWindow() != game
             || BackgroundConsoleOpen() || tongue_watch::Controlled(me)) continue;
         if (!WeaponAllowsDodge(me)) {
             Log("[TongueDodge] skip weapon smoker=%d", smoker.slot);

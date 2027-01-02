@@ -19,8 +19,7 @@ struct XhairGdiBorrow {
 };
 
 // The overlay UI thread owns presentation and its retry timer.
-void HudLayerPresent(const HudLayerSnapshot& frame, HWND& gameWindow, HWND (*findGameWindow)(),
-	const std::atomic_bool& wantShown, std::atomic_bool& canDraw);
+void HudLayerPresent(const HudLayerSnapshot& frame, const std::atomic_bool& wantShown, std::atomic_bool& canDraw);
 void HudLayerDestroyPresentation();
 void HudLayerCancelRenderRetry();
 bool HudLayerConsumeRenderRetry(const MSG& msg);

@@ -288,7 +288,7 @@ bool BotNameApplyClipboard(int role) {
 		wcscpy_s(g_botNameMenuStatus, 128, UiText(UiId::Text_65749871, L"应用失败：剪贴板里没有 Unicode 文本。"));
 		return false;
 	}
-	const HWND game = g_gameHwnd.load(std::memory_order_relaxed);
+	const HWND game = ResolveGameWindow(GameWindowLookup::Published);
 	if (!OpenClipboard(game && IsWindow(game) ? game : nullptr)) {
 		wcscpy_s(g_botNameMenuStatus, 128, UiText(UiId::Text_b8a3b333, L"应用失败：剪贴板正被其它程序占用，请稍后重试。"));
 		return false;

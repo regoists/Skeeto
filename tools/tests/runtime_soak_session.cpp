@@ -49,7 +49,7 @@ void BeginSession(unsigned cycle) {
 void WorkerFocus() {
     tid = 2;
     const int before = cancels;
-    MenuWatchFocus(g_gameHwnd);
+    MenuWatchFocus(&game);
     assert(g_menuHoldReset && g_menuVisible && !g_menuParked && before == cancels);
     LocalPlayQueueCharacter(8);
 }

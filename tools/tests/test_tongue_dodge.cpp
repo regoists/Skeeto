@@ -45,7 +45,7 @@ bool EngTraceLineWorld(const float*, const float* eye, unsigned mask, TraceResul
 static unsigned clockMs = 0xffffff00u;
 static const char* weapon = "CRifle";
 static const char* melee = "";
-std::atomic<HWND> g_gameHwnd{(HWND)1};
+#include "test_support/game_window_fixture.h"
 bool BackgroundConsoleOpen() { return false; }
 bool SkeetoSettingsRegister(const SkeetoSettingsModule&) { return true; }
 int EngLocal() { return 1; }
@@ -65,7 +65,7 @@ void EngClientCmdUnrestricted(const char* cmd) {
     if (!strcmp(cmd, "go_away_from_keyboard")) ++idle;
     else { assert(!strcmp(cmd, "spec_next")); ++take; }
 }
-#define GetForegroundWindow() g_gameHwnd
+#define GetForegroundWindow() testGameWindow
 #define GetTickCount() clockMs
 #include "clientux/combat/skeeto_tongue_watch.cpp"
 std::atomic_bool g_listenHost{true};
@@ -80,6 +80,7 @@ static void fire(bool allow = true) {
     tip.state = 2; tick(10, allow);
 }
 int main() {
+    testGameWindow = reinterpret_cast<HWND>(1);
     player.team = 2;
     player.weapon = 4096 + 41;
     player.view[0] = 15.f; // Server ignores horizontal eye offsets.
