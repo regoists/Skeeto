@@ -46,7 +46,6 @@ void SkeetoBackgroundSignalStop();
 void SkeetoBackgroundShutdown();
 
 void SkeetoBackgroundSetEnabled(bool enabled);
-bool SkeetoBackgroundEnabled();
 void SkeetoBackgroundSetMenuActive(bool active);
 
 // Startup-only loose-file preload.  It avoids showing the stock BIK while a

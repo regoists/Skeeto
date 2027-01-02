@@ -1652,9 +1652,11 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 		BotNameRuntimeStop();
 	// Main-menu background pass is absent from the disabled hot path. The original
 	// BIK-only panel is only hooked while the feature is actually enabled.
+	// The worker releases pending only once teardown has finished. Check it
+	// before the core flag so a quick re-enable uses the latest Paint settings.
 	const bool backgroundPaint = g_optBackgroundEngine
-		&& g_backgroundCoreInitialized.load(std::memory_order_acquire)
-		&& !g_backgroundShutdownPending.load(std::memory_order_acquire);
+		&& !g_backgroundShutdownPending.load(std::memory_order_acquire)
+		&& (g_backgroundCoreInitialized.load(std::memory_order_acquire) || BackgroundReopenOnPaint());
 	if (backgroundPaint)
 		BackgroundPaintBeforeOriginal(mode);
 	MainUiPrepareLayer(); // After background preparation: both owners share its verified layer.

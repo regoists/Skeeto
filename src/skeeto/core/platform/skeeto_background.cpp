@@ -1382,11 +1382,10 @@ void SkeetoBackgroundSetEnabled(bool enabled) {
 	if (g_audioWake) SetEvent(g_audioWake);
 }
 
-bool SkeetoBackgroundEnabled() { return g_enabled; }
-
 SkeetoBackgroundPlayback SkeetoBackgroundGetPlayback() {
 	SkeetoBackgroundPlayback result;
-	if (!g_lockReady || !g_enabled || !g_menuActive.load(std::memory_order_acquire)
+	// Disabling clears menu activity before the worker can destroy the lock.
+	if (!g_menuActive.load(std::memory_order_acquire) || !g_lockReady || !g_enabled
 		|| SkeetoBackgroundCurrentType() != SKEETO_BG_VIDEO_MP4) return result;
 	EnterCriticalSection(&g_lock);
 	result.available = g_playbackDuration > 0 && !g_loadFailed.load(std::memory_order_acquire);
