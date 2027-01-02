@@ -35,6 +35,8 @@ static bool g_feedbackCatalogRecoveryRunning=false, g_mapRoundStartSeen=true;
 static int descriptor=0, g_feedbackCatalogReadAt=0, g_feedbackCatalogMountState=-1;
 static void* g_listenerManagerAtRegistration=&descriptor, *g_events=&descriptor;
 static void CfXhairBoundaryReset(){++crosshairClears;}
+static unsigned networkClears=0;
+static void NetGraphHudClearSample(){++networkClears;}
 static unsigned streak=0, hides=0, offsets=0, elimClears=0;
 static DWORD g_spawnQuietUntil=0;
 static bool persistentKills=false;
@@ -133,11 +135,11 @@ int main(){
     assert(!IdleSwapHudQuietActive());
     Arm();
     Frame(true,true,false); // No loading Paint; new-map generation still resets.
-    assert(feedbackClears==3 && teamClears==3 && healthClears==2);
+    assert(networkClears==3 && feedbackClears==3 && teamClears==3 && healthClears==2);
     Arm();
     Frame(false,false,false); // Definitive disconnect cancels a stale ready reset.
     Frame(false,false,false);
-    assert(disconnects==1 && feedbackClears==4 && teamClears==4 && survivorClears==4);
+    assert(networkClears==4 && disconnects==1 && feedbackClears==4 && teamClears==4 && survivorClears==4);
     assert(!g_mapEnterGameThreadResetPending && !g_mapEnterCvarReapplyPending && !g_levelInitResetRequestedAt);
     assert(bindingRepairs==0 && g_localUserId==-1 && elimClears==1 && hides==2);
     persistentKills=true; g_overlayBoundaryClearPending=false;

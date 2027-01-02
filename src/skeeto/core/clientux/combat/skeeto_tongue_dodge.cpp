@@ -99,16 +99,16 @@ constexpr float normalPeriod = 1.f / 30.f;
 void SampleLead(Flight& f) {
     f.lead = 0.150f;
     f.gap = normalPeriod;
-    void* channel = EngNetChanFromClient();
+    const auto channel = sknet::ClientChannel::Current();
     if (!channel) return;
-    const float rtt = NetGraphHudChanFloat(channel, 10, 0, 0.f, 1.f);
-    if (rtt > 0.f) f.lead += rtt;
-    const auto interval = [channel](int flow) {
-        const float pps = NetGraphHudChanFloat(channel, 14, flow, 10.f, 1000.f);
-        return pps > 0.f && pps < 30.f ? 1.f / pps : normalPeriod;
+    const float rtt = channel.AverageLatency();
+    if (rtt > 0.f && rtt <= 1.f) f.lead += rtt;
+    const auto pps = channel.PacketsPerSecond();
+    const auto interval = [](float rate) {
+        return rate >= 10.f && rate < 30.f ? 1.f / rate : normalPeriod;
     };
-    f.lead += interval(0) - normalPeriod;
-    f.gap = interval(1);
+    f.lead += interval(pps.outgoing) - normalPeriod;
+    f.gap = interval(pps.incoming);
 }
 
 float Distance(const float* a, const float* b) {

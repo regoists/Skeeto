@@ -49,7 +49,6 @@
 #include "clientux/system/skeeto_script_extras.h"
 #include "clientux/system/skeeto_tongue_cut.h"
 #include "clientux/combat/skeeto_tongue_dodge.h"
-#include "clientux/system/skeeto_tongue_cut_externs.h"
 #include "clientux/system/skeeto_sound_volume_defs.h"
 #include "clientux/system/skeeto_hold_to_fire.h"
 #include "clientux/system/skeeto_hold_to_fire_externs.h"
@@ -459,8 +458,6 @@ std::atomic<bool> g_paintLoading{ false };
 std::atomic<bool> g_paintGameUiVisible{ false };
 static DWORD g_focusLeftAt = 0;
 // Idle-flashlight module (client QoL). Defined far below; menu + Paint call in early.
-
-static void* EngNetChan();
 
 void EscUiScheduleSettingsSave() {
     RequestDeferredSettingsSave(GetTickCount() + 400u);
@@ -1512,6 +1509,7 @@ static void PumpClientWorldTransition(bool connected, bool playable, bool loadin
 	}
 	if (leavingWorld || disconnected) {
 		CfXhairBoundaryReset();
+		NetGraphHudClearSample();
 		HitFeedbackClearOnMapBoundary();
 		TeamHudResetSurvivorSetCache();
 		TeamHudResetRuntimeState();
@@ -1534,6 +1532,7 @@ void PumpGameThreadMapEnterReset() {
 		g_feedbackCatalogReadAt = 0;
 		g_feedbackCatalogMountState = -1;
 		CfXhairBoundaryReset();
+		NetGraphHudClearSample();
 		HitFeedbackClearOnMapBoundary();
 		SiHealthResetCombatCache();
 		TeamHudResetSurvivorSetCache();

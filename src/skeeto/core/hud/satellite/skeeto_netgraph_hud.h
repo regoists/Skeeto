@@ -12,7 +12,7 @@ void NetGraphHudCompact(wchar_t (&out)[96]);
 void NetGraphHudNudgeScreen(int dx, int dy);
 void NetGraphHudClearSample();
 void NetGraphHudApplyVanilla(bool enable);
-float NetGraphHudLerpMsFrom(void* interpVar, void* ratioVar, void* rateVar);
+bool NetGraphHudRecentTiming(DWORD now, float& lerpMs, float& pingMs);
 
 bool NetGraphHudMenuKey(int digit);
 bool NetGraphHudMenuAdjust(int dir);

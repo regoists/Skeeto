@@ -64,7 +64,6 @@ static std::atomic<int> g_listenSimPrevTick{-1};
 static std::atomic<DWORD> g_listenSimPrevAt{0};
 static bool g_listenMutated = false;
 static bool g_listenDirty = false;
-static constexpr int kEngineNetChanInfoSlot = 74;
 static float* g_hostTickInterval = nullptr;
 static float g_hostTickSaved = 0.f;
 static bool g_hostTickSavedOk = false;
@@ -155,56 +154,15 @@ static bool ListenAddrLooksRemote(const char* a) {
 	return dot && digit;
 }
 
-bool ListenPtrLooksObject(void* inst) {
-	if (!PtrCommitted(inst)) return false;
-	void** vt = *(void***)inst;
-	return PtrCommitted(vt);
+bool ListenAddrRecognized(const char* address) {
+	return ListenAddrIsLoopback(address) || ListenAddrLooksRemote(address) || strchr(address, ':');
 }
 
-const char* ListenChanAddr(void* nc) {
-	if (!nc || !ListenPtrLooksObject(nc)) return "";
-	using AddrFn = const char*(__thiscall*)(void*);
-	static const int kAddrSlot[] = { 1, 2, 0 };
-	for (int i = 0; i < 3; ++i) {
-		auto fn = (AddrFn)VGet(nc, kAddrSlot[i]);
-		if (!fn || !IsExec((void*)fn)) continue;
-		const char* a = fn(nc);
-		// Demo playback / teardown can return a non-null junk pointer (observed 0x1c).
-		// PtrCommitted before any dereference — !a[0] first AV'd on playdemo.
-		if (!a || !PtrCommitted(a) || !a[0]) continue;
-		if (ListenAddrIsLoopback(a) || ListenAddrLooksRemote(a) || strchr(a, ':'))
-			return a;
-	}
-	return "";
-}
-
-static bool ListenChanCallIsLoopback(void* nc) {
-	if (!nc || !ListenPtrLooksObject(nc)) return false;
-	using Fn = bool(__thiscall*)(void*);
-	auto fn = (Fn)VGet(nc, 6);
-	if (!fn || !IsExec((void*)fn)) return false;
-	return fn(nc);
-}
-
-static float ListenChanLatency(void* nc) {
-	if (!nc || !ListenPtrLooksObject(nc)) return -1.f;
-	using Fn = float(__thiscall*)(void*, int);
-	static const int kSlot[] = { 10, 9, 11 };
-	for (int i = 0; i < 3; ++i) {
-		auto fn = (Fn)VGet(nc, kSlot[i]);
-		if (!fn || !IsExec((void*)fn)) continue;
-		const float v = fn(nc, 0);
-		if (v >= 0.f && v < 2.f)
-			return v;
-	}
-	return -1.f;
-}
-
-static bool ListenChanIsLoopback(void* nc) {
-	if (!nc) return false;
-	if (ListenAddrIsStrictLoopback(ListenChanAddr(nc)))
-		return true;
-	return ListenChanCallIsLoopback(nc) && !ListenAddrLooksRemote(ListenChanAddr(nc));
+static float ListenChanLatency(const sknet::ClientChannel& channel) {
+	const float average = channel.AverageLatency();
+	if (average >= 0.f && average < 2.f) return average;
+	const float current = channel.CurrentLatency();
+	return current >= 0.f && current < 2.f ? current : -1.f;
 }
 
 static bool ListenServerDllLoaded() {
@@ -220,21 +178,6 @@ static bool ListenServerDllLoaded() {
 	return false;
 }
 
-void* EngNetChanFromClient() {
-	if (!g_engine || !IfaceAlive(g_engine) || !EngConnected()) return nullptr;
-	// Verified VEngineClient013 slot 74 returns the client's channel. Demos can
-	// legitimately have none; adjacent slots have unrelated, incompatible ABIs.
-	using Fn = void*(__thiscall*)(void*);
-	auto fn = (Fn)VGet(g_engine, kEngineNetChanInfoSlot);
-	if (!fn || !IsExec((void*)fn)) return nullptr;
-	void* nc = fn(g_engine);
-	return nc && ListenPtrLooksObject(nc) ? nc : nullptr;
-}
-
-static void* EngNetChan() {
-	return EngNetChanFromClient();
-}
-
 static void ListenNoteServerSim();
 
 bool ListenDetectHost() {
@@ -248,15 +191,10 @@ bool ListenDetectHost() {
 		|| g_listenServerSimLive.load(std::memory_order_relaxed))
 		return true;
 	// Solo `map` / loopback before gpGlobals has ticked.
-	void* nc = EngNetChan();
-	if (!nc)
-		return false;
-	const char* addr = ListenChanAddr(nc);
-	if (ListenAddrIsLoopback(addr))
-		return true;
-	if (ListenChanCallIsLoopback(nc) && !ListenAddrLooksRemote(addr))
-		return true;
-	return false;
+	const auto channel = sknet::ClientChannel::FromConnectedClient();
+	if (!channel) return false;
+	const auto address = channel.ReadAddress();
+	return ListenAddrIsLoopback(address.text) || (channel.IsLoopback() && !ListenAddrLooksRemote(address.text));
 }
 
 static void ListenLogDetect(const char* why) {
@@ -265,9 +203,11 @@ static void ListenLogDetect(const char* why) {
 	if (now - s_last < 2000 && why && why[0] != '!')
 		return;
 	s_last = now;
-	void* nc = EngNetChan();
-	const char* addr = ListenChanAddr(nc);
-	Log("listen: %s host=%d server=%d mapHost=%d sim=%d connected=%d ingame=%d nc=%p addr='%s' loop=%d lat=%.3f idx=%d",
+	const auto channel = sknet::ClientChannel::Current();
+	const auto address = channel.ReadAddress();
+	const bool loop = ListenAddrIsStrictLoopback(address.text) ||
+		(channel.IsLoopback() && !ListenAddrLooksRemote(address.text));
+	Log("listen: %s host=%d server=%d mapHost=%d sim=%d connected=%d ingame=%d nc=%d addr='%s' loop=%d lat=%.3f",
 		why ? why : "?",
 		ListenDetectHost() ? 1 : 0,
 		ListenServerDllLoaded() ? 1 : 0,
@@ -275,11 +215,10 @@ static void ListenLogDetect(const char* why) {
 		g_listenServerSimLive.load(std::memory_order_relaxed) ? 1 : 0,
 		EngConnected() ? 1 : 0,
 		EngInGame() ? 1 : 0,
-		nc,
-		addr && addr[0] ? addr : "-",
-		ListenChanIsLoopback(nc) ? 1 : 0,
-		ListenChanLatency(nc),
-		kEngineNetChanInfoSlot);
+		channel ? 1 : 0,
+		ListenAddrRecognized(address.text) ? address.text : "-",
+		loop ? 1 : 0,
+		ListenChanLatency(channel));
 }
 static ListenCvarSnap* ListenSnapFind(const char* name) {
 	for (int i = 0; i < kListenSnapCount; ++i) {

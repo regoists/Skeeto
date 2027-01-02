@@ -57,6 +57,17 @@ Use the Skeeto reverse-engineering Skill when release-binary evidence is needed.
 
 Do not move installed user config or other-platform resources during reverse work. For game-root/install contracts see [Release and updates](release-and-updates.md); for vendor policy see [workspace hygiene](module-performance-and-structure.md#logging-and-workspace-hygiene). Do not copy the exe/shader overwrite model from L4N or the one-feature-one-folder approach from Necola.
 
+## Client channel reads
+
+The x86 Steam `bin/engine.dll` with SHA-256 `d451800729322f25bfc65d58a408edb4f4243a8ea8c26fabccbba4bc7ecc1db3` has no PE file or product version resource. Static inspection of the engine client and channel tables agrees with `public/inetchannelinfo.h` and `engine/net_chan.cpp` in the source reference. The following are build-specific observations.
+
+- `VEngineClient013` slot 74 reads the current client channel. A demo can have none.
+- Channel slot 1 returns the endpoint string. Slot 0 returns a channel name and slot 2 returns floating-point time. Neither is an address fallback. Copy the endpoint during the query, before another engine operation can invalidate the buffer.
+- Slot 6 reports loopback. Slots 9 and 10 read current and average latency. Slots 11 through 14 read loss, choke, bytes per second and packets per second. Loss must never stand in for unavailable latency. Flow 0 is outgoing and flow 1 is incoming.
+- Slot 25 writes frame interval and standard deviation through two float pointers. The HUD only uses these values with a valid traffic sample.
+
+`bus/helpers/skeeto_network_channel.cpp` owns the interface calls. Keep server classification in the listen feature. The x86 fixture covers the call contract with simulated tables. Live demo playback and reconnect still need a game session.
+
 ## Disproven paths
 
 - **Do not probe network channels via adjacent interface slots:** On this machine's x86 `engine.dll` (SHA256 `8a6d468059394bf4cfce32f11dcba12ef45de88da1373084d5a2916d0bf7ba86`), the `VEngineClient013` factory `0x1005cb80` returns object `0x10425504`, vtable `0x10359dec`. Slot 74 is `0x1005dda0` which gets the current client channel; 72/73 are alloc/free entries; 75/76 are draw entries with four explicit parameters. A null channel during `playdemo` is a legal state—do not treat 72, 75, 76, or 71 as `void* (__thiscall*)(void*)` fallback queries, and do not switch to guessing server interfaces. In the 2026-10-16 dump, wrongly calling 75's `engine+60700` then dereferenced fake parameter `0x100` at `engine+5FF02`; the caller was Skeeto's network-channel probe. Old checks that only guarded the returned pointer after the call cannot fix an already-wrong ABI call. Fix and other background-draw fault evidence: `docs/troubleshooting/playdemo结束闪退与主菜单背景绘制_2026-10-16.md` (machine-local Git-ignored file, not present in this workspace).

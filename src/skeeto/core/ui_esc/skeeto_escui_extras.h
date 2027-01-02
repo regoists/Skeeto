@@ -43,10 +43,12 @@ static void EscUiServerSample(){
     DWORD now=GetTickCount();if(g_escUiServerAt&&(DWORD)(now-g_escUiServerAt)<1000u)return;g_escUiServerAt=now;
     MainUiServerRecord server{};
     if(!MainUiTryReadCurrentServer(server))return;
-    void* channel=EngNetChanFromClient();
-    const char* address=channel?ListenChanAddr(channel):"";
-    strncpy_s(g_escUiServerAddress,address&&address[0]?address:server.address,_TRUNCATE);
-    bool same=!server.address[0]||!address||!address[0]||!_stricmp(server.address,address)
+    const auto channel = sknet::ClientChannel::Current();
+    const auto peer = channel.ReadAddress();
+    const char* address = ListenAddrRecognized(peer.text) ? peer.text : "";
+    const float ping = channel.AverageLatency();
+    strncpy_s(g_escUiServerAddress,address[0]?address:server.address,_TRUNCATE);
+    bool same=!server.address[0]||!address[0]||!_stricmp(server.address,address)
         ||(ListenAddrIsLoopback(server.address)&&ListenAddrIsLoopback(address));
     const wchar_t* missing=UiText(UiId::EscInfoMissing,L"未获取");
     wchar_t name[192]{},map[96]{},endpoint[96]{};
@@ -55,7 +57,6 @@ static void EscUiServerSample(){
     if(g_escUiServerAddress[0])MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,g_escUiServerAddress,-1,endpoint,96);
     swprintf_s(g_escUiServerText[0],UiText(UiId::EscInfoServer,L"服务器：%.150s"),name[0]?name:missing);
     swprintf_s(g_escUiServerText[1],UiText(UiId::EscInfoMap,L"地图：%s"),map[0]?map:missing);
-    float ping=channel?NetGraphHudChanFloat(channel,10,0,0.f,10.f):-1.f;
     if(ping>=0)swprintf_s(g_escUiServerText[2],UiText(UiId::EscInfoPing,L"延迟：%.0f ms"),double(ping*1000.f));
     else swprintf_s(g_escUiServerText[2],UiText(UiId::EscInfoPingMissing,L"延迟：%s"),missing);
     using InfoFn=bool(__thiscall*)(void*,int,PlayerInfo*);auto info=(InfoFn)VGet(g_engine,8);

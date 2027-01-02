@@ -6,12 +6,10 @@
 #include "hud/satellite/skeeto_instrument_skin.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "bus/helpers/skeeto_engine_client.h"
-#include "bus/helpers/skeeto_interfaces.h"
 #include "bus/helpers/skeeto_cvar.h"
 #include "bus/helpers/skeeto_engine_commands.h"
-#include "bus/helpers/skeeto_network_channel.h"
+#include "hud/satellite/skeeto_netgraph_sample.h"
 #include "bus/skeeto_feature_gate.h"
-#include "clientux/listen/skeeto_listen_local.h"
 #include "menu/shell/skeeto_menu_hud_preview.h"
 #include "shared/skeeto_bounded_step.h"
 #include "menu/shell/skeeto_menu_navigate.h"
@@ -42,20 +40,8 @@ int g_netGraphHudFont = 18;
 int g_netGraphHudScale = 100;
 int g_netGraphHudLayoutFont = 18;
 
-DWORD g_netGraphHudSampleAt = 0;
+static NetGraphSample network;
 static float g_netGraphHudFps = 0.f;
-float g_netGraphHudPingMs = 0.f;
-float g_netGraphHudLerpMs = 0.f;
-static float g_netGraphHudInPps = 0.f;
-static float g_netGraphHudOutPps = 0.f;
-static float g_netGraphHudInKBps = 0.f;
-static float g_netGraphHudOutKBps = 0.f;
-static float g_netGraphHudSvFps = 0.f;
-static float g_netGraphHudVarMs = 0.f;
-static bool g_netGraphHudHaveRemote = false;
-static float g_netGraphHudLossPct = 0.f;
-static float g_netGraphHudChokePct = 0.f;
-bool g_netGraphHudHaveNet = false;
 
 void ClampNetGraphHud() {
 	if (g_netGraphHudDetail < 0) g_netGraphHudDetail = 0;
@@ -76,9 +62,7 @@ void NetGraphSettingsLoadEnd() {
 }
 
 void NetGraphHudClearSample() {
-	g_netGraphHudHaveNet = false;
-	g_netGraphHudHaveRemote = false;
-	g_netGraphHudSampleAt = 0;
+	network = {};
 }
 
 // Owns vanilla net_graph pin/restore. Callers only pass enable; no shared bus fields.
@@ -117,43 +101,8 @@ void NetGraphHudNudgeScreen(int dx, int dy) {
 		g_netGraphHudAlign, dx, dy);
 }
 
-bool NetGraphHudRemoteFramerate(void* nc, float* outSvFps, float* outVarMs) {
-	if (!nc || !outSvFps || !outVarMs || !ListenPtrLooksObject(nc)) return false;
-	using Fn = void(__thiscall*)(void*, float*, float*);
-	auto fn = (Fn)VGet(nc, 25);
-	if (!fn || !IsExec((void*)fn)) return false;
-	float frame = 0.f, stdev = 0.f;
-	__try { fn(nc, &frame, &stdev); }
-	__except (EXCEPTION_EXECUTE_HANDLER) { return false; }
-	if (!(frame == frame) || frame <= 0.f || frame > 1.f) return false;
-	if (!(stdev == stdev) || stdev < 0.f || stdev > 1.f) stdev = 0.f;
-	*outSvFps = 1.f / frame;
-	*outVarMs = stdev * 1000.f;
-	return true;
-}
-
-float NetGraphHudLerpMsFrom(void* interpVar, void* ratioVar, void* rateVar) {
-	int ni = 0, nr = 0, nu = 0;
-	float interp = 0.f, ratio = 0.f, ur = 0.f;
-	if (!CvarReadPair(interpVar, &ni, &interp)) interp = 0.f;
-	if (!CvarReadPair(ratioVar, &nr, &ratio)) ratio = 0.f;
-	if (!CvarReadPair(rateVar, &nu, &ur)) ur = 0.f;
-	if (!(interp == interp) || interp < 0.f) interp = 0.f;
-	if (!(ratio == ratio)) ratio = (nr > 0) ? (float)nr : 0.f;
-	if (ratio <= 0.f && nr > 0) ratio = (float)nr;
-	if (!(ur == ur) || ur < 1.f) ur = (nu >= 1) ? (float)nu : 20.f;
-	float lerp = interp;
-	if (ratio > 0.f && ur >= 1.f) {
-		const float minLerp = ratio / ur;
-		if (lerp < minLerp) lerp = minLerp;
-	}
-	if (lerp < 0.f) lerp = 0.f;
-	if (lerp > 2.f) lerp = 2.f;
-	return lerp * 1000.f;
-}
-
-float NetGraphHudClientLerpMs() {
-	return NetGraphHudLerpMsFrom(CvarFind("cl_interp"), CvarFind("cl_interp_ratio"), CvarFind("cl_updaterate"));
+bool NetGraphHudRecentTiming(DWORD now, float& lerpMs, float& pingMs) {
+	return network.RecentTiming(now, lerpMs, pingMs);
 }
 
 void NetGraphHudSample() {
@@ -170,47 +119,12 @@ void NetGraphHudSample() {
 		s_frames = 0;
 		s_fpsAt = now;
 	}
-	if (g_netGraphHudSampleAt && now - g_netGraphHudSampleAt < 250) return;
-	g_netGraphHudSampleAt = now;
-	void* nc = EngNetChanFromClient();
-	if (!nc) {
-		g_netGraphHudHaveNet = false;
-		return;
-	}
-	// Source INetChannelInfo slots: AvgLatency 10, loss 11, choke 12,
-	// AvgData 13, AvgPackets 14, GetRemoteFramerate 25. Flow 0=out, 1=in.
-	const float ping = NetGraphHudChanFloat(nc, 10, 0, 0.f, 10.f);
-	const float loss = NetGraphHudChanFloat(nc, 11, 1, 0.f, 1.f);
-	const float choke = NetGraphHudChanFloat(nc, 12, 1, 0.f, 1.f);
-	const float outData = NetGraphHudChanFloat(nc, 13, 0, 0.f, 10e6f);
-	const float inData = NetGraphHudChanFloat(nc, 13, 1, 0.f, 10e6f);
-	const float outPackets = NetGraphHudChanFloat(nc, 14, 0, 0.f, 100000.f);
-	const float inPackets = NetGraphHudChanFloat(nc, 14, 1, 0.f, 100000.f);
-	if (ping < 0.f || outPackets < 0.f || inPackets < 0.f) {
-		g_netGraphHudHaveNet = false;
-		g_netGraphHudHaveRemote = false;
-		return;
-	}
-	g_netGraphHudPingMs = ping * 1000.f;
-	g_netGraphHudLerpMs = NetGraphHudClientLerpMs();
-	g_netGraphHudOutPps = outPackets;
-	g_netGraphHudInPps = inPackets;
-	g_netGraphHudOutKBps = outData >= 0.f ? outData / 1024.f : 0.f;
-	g_netGraphHudInKBps = inData >= 0.f ? inData / 1024.f : 0.f;
-	g_netGraphHudLossPct = loss >= 0.f ? loss * 100.f : 0.f;
-	g_netGraphHudChokePct = choke >= 0.f ? choke * 100.f : 0.f;
-	float svFps = 0.f, varMs = 0.f;
-	g_netGraphHudHaveRemote = NetGraphHudRemoteFramerate(nc, &svFps, &varMs);
-	if (g_netGraphHudHaveRemote) {
-		g_netGraphHudSvFps = svFps;
-		g_netGraphHudVarMs = varMs;
-	}
-	g_netGraphHudHaveNet = true;
+	network.Poll(now);
 }
 
 void NetGraphHudCompact(wchar_t (&out)[96]) {
-	if (g_netGraphHudHaveNet)
-		swprintf_s(out,L"FPS  %.0f    PING  %.0f ms    LERP  %.1f",g_netGraphHudFps,g_netGraphHudPingMs,g_netGraphHudLerpMs);
+	if (network.available)
+		swprintf_s(out,L"FPS  %.0f    PING  %.0f ms    LERP  %.1f",g_netGraphHudFps,network.pingMs,network.lerpMs);
 	else swprintf_s(out,L"FPS  %.0f    PING  --    LERP  --",g_netGraphHudFps);
 }
 
@@ -229,18 +143,18 @@ void NetGraphHudPaint() {
 	if (!mainFont || !smFont) return;
 	const bool full = g_netGraphHudDetail != 0;
 	const float fps = g_netGraphHudFps > 0.f ? g_netGraphHudFps : 0.f;
-	const bool have = g_netGraphHudHaveNet || preview;
-	const bool haveRemote = g_netGraphHudHaveRemote || preview;
-	const float ping = g_netGraphHudHaveNet ? g_netGraphHudPingMs : (preview ? 28.f : 0.f);
-	const float lerp = g_netGraphHudHaveNet ? g_netGraphHudLerpMs : (preview ? 16.7f : 0.f);
-	const float inP = g_netGraphHudHaveNet ? g_netGraphHudInPps : (preview ? 91.1f : 0.f);
-	const float outP = g_netGraphHudHaveNet ? g_netGraphHudOutPps : (preview ? 100.8f : 0.f);
-	const float inK = g_netGraphHudHaveNet ? g_netGraphHudInKBps : (preview ? 12.4f : 0.f);
-	const float outK = g_netGraphHudHaveNet ? g_netGraphHudOutKBps : (preview ? 4.8f : 0.f);
-	const float svFps = haveRemote ? (g_netGraphHudHaveRemote ? g_netGraphHudSvFps : 194.2f) : 0.f;
-	const float varMs = haveRemote ? (g_netGraphHudHaveRemote ? g_netGraphHudVarMs : 0.25f) : 0.f;
-	const float loss = g_netGraphHudHaveNet ? g_netGraphHudLossPct : 0.f;
-	const float choke = g_netGraphHudHaveNet ? g_netGraphHudChokePct : 0.f;
+	const bool have = network.available || preview;
+	const bool haveRemote = network.haveRemote || preview;
+	const float ping = network.available ? network.pingMs : (preview ? 28.f : 0.f);
+	const float lerp = network.available ? network.lerpMs : (preview ? 16.7f : 0.f);
+	const float inP = network.available ? network.inPps : (preview ? 91.1f : 0.f);
+	const float outP = network.available ? network.outPps : (preview ? 100.8f : 0.f);
+	const float inK = network.available ? network.inKBps : (preview ? 12.4f : 0.f);
+	const float outK = network.available ? network.outKBps : (preview ? 4.8f : 0.f);
+	const float svFps = haveRemote ? (network.haveRemote ? network.serverFps : 194.2f) : 0.f;
+	const float varMs = haveRemote ? (network.haveRemote ? network.variationMs : 0.25f) : 0.f;
+	const float loss = network.available ? network.lossPct : 0.f;
+	const float choke = network.available ? network.chokePct : 0.f;
 	const int quality = !have ? 0 : ping < 40 ? 4 : ping < 60 ? 3 : ping <= 80 ? 2 : 1;
 	constexpr COLORREF signalColor[] = {RGB(210, 220, 224), RGB(255, 86, 72),
 		RGB(235, 142, 48), RGB(248, 222, 112), RGB(80, 230, 145)};

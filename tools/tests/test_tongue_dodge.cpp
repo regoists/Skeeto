@@ -30,11 +30,9 @@ static bool blocked;
 void Log(const char*, ...) {}
 static float stamp = 10.f, rtt, pps = 30.f;
 float EngLastTimeStamp() { return stamp; }
-void* EngNetChanFromClient() { return slots; }
-float NetGraphHudChanFloat(void*, int index, int, float, float) {
-    assert(index == 10 || index == 14);
-    return index == 10 ? rtt : pps;
-}
+sknet::ClientChannel sknet::ClientChannel::Current() { return {slots, nullptr}; }
+float sknet::ClientChannel::AverageLatency() const { return rtt; }
+sknet::Rates sknet::ClientChannel::PacketsPerSecond() const { return {pps, pps}; }
 bool EngTraceLineWorld(const float*, const float* eye, unsigned mask, TraceResultPod* hit) {
     assert(eye[0] == player.origin[0] && eye[2] == player.origin[2] + player.view[2]);
     assert((mask & kContentsSolid) && !(mask & 8)); // No grates.

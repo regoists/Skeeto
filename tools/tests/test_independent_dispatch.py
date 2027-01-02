@@ -203,10 +203,15 @@ static const char* channelAddress = "loopback";
 static bool IfaceAlive(void*) { return true; }
 static bool EngConnected() { return true; }
 static void ListenNoteServerSim() {}
-static void* EngNetChan() { return &netChannel; }
-static const char* ListenChanAddr(void*) { return channelAddress; }
+#include "bus/helpers/skeeto_network_channel.h"
+sknet::ClientChannel sknet::ClientChannel::FromConnectedClient() { return {&netChannel, nullptr}; }
+sknet::Address sknet::ClientChannel::ReadAddress() const {
+    sknet::Address address{};
+    strcpy_s(address.text, channelAddress);
+    return address;
+}
+bool sknet::ClientChannel::IsLoopback() const { return false; }
 static bool ListenAddrIsLoopback(const char* a) { return !std::strcmp(a, "loopback"); }
-static bool ListenChanCallIsLoopback(void*) { return false; }
 static bool ListenAddrLooksRemote(const char*) { return true; }
 static bool SkeetoFeaturesOn() { return true; }
 static bool g_menuVisible = false, g_menuParked = false, layoutPage = false;

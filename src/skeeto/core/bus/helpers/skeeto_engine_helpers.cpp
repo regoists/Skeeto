@@ -8,9 +8,7 @@
 #include "bus/helpers/skeeto_engine_commands.h"
 #include "bus/helpers/skeeto_engine_view.h"
 #include "bus/helpers/skeeto_engine_trace.h"
-#include "bus/helpers/skeeto_network_channel.h"
 #include "bus/skeeto_ui_worker.h"
-#include "clientux/listen/skeeto_listen_local.h"
 #include "shared/skeeto_fcvar_bits.h"
 #include "bus/engine/skeeto_netvars.h"
 #include "bus/helpers/skeeto_memread.h"
@@ -677,14 +675,6 @@ bool WorldHudProject(const float* world, float* x, float* y, int sw, int sh, Wor
 	return ProjectWorldPoint(world, x, y, sw, sh, &scale);
 }
 
-float NetGraphHudChanFloat(void* nc, int slot, int flow, float lo, float hi) {
-	if (!nc || !ListenPtrLooksObject(nc)) return -1.f;
-	using Fn = float(__thiscall*)(void*, int);
-	auto fn = (Fn)VGet(nc, slot);
-	if (!fn || !IsExec((void*)fn)) return -1.f;
-	const float v = fn(nc, flow);
-	return (v == v && v >= lo && v <= hi) ? v : -1.f;
-}
 bool EngPlayerInfo(int ent, PlayerInfo* out) {
 	if (!out || !g_engine || ent <= 0 || ent > 64) return false;
 	if (!IfaceAlive(g_engine)) return false;

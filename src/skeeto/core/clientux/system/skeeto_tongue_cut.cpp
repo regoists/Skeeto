@@ -15,7 +15,6 @@
 #include "hud/shared/skeeto_hud_finish.h"
 #include "clientux/system/skeeto_tongue_cut.h"
 #include "clientux/combat/skeeto_tongue_watch.h"
-#include "clientux/system/skeeto_tongue_cut_externs.h"
 #include "settings/skeeto_settings_registry.h"
 #include "menu/shell/skeeto_menu_pages.h"
 #include "menu/shell/skeeto_menu_hud_preview.h"
@@ -258,19 +257,17 @@ static void TongueCutSampleComp() {
 	const char* src = "off";
 	if (g_tongueCutNetComp) {
 		const DWORD now = GetTickCount();
-		if (g_netGraphHudHaveNet && g_netGraphHudSampleAt && (DWORD)(now - g_netGraphHudSampleAt) <= 250u) {
-			lerp = g_netGraphHudLerpMs;
-			ping = g_netGraphHudPingMs;
+		if (NetGraphHudRecentTiming(now, lerp, ping)) {
 			src = "netgraph";
 		} else {
-			void* nc = EngNetChanFromClient();
-			const float p = nc ? NetGraphHudChanFloat(nc, 10, 0, 0.f, 10.f) : -1.f;
+			const auto channel = sknet::ClientChannel::Current();
+			const float p = channel.AverageLatency();
 			ping = p > 0.f ? p * 1000.f : 0.f;
 			if (!g_tcCvarInterp) g_tcCvarInterp = CvarFind("cl_interp");
 			if (!g_tcCvarInterpRatio) g_tcCvarInterpRatio = CvarFind("cl_interp_ratio");
 			if (!g_tcCvarUpdateRate) g_tcCvarUpdateRate = CvarFind("cl_updaterate");
-			lerp = NetGraphHudLerpMsFrom(g_tcCvarInterp, g_tcCvarInterpRatio, g_tcCvarUpdateRate);
-			src = nc ? "self" : "no-netchan";
+			lerp = sknet::InterpolationMs(g_tcCvarInterp, g_tcCvarInterpRatio, g_tcCvarUpdateRate);
+			src = channel ? "self" : "no-netchan";
 		}
 		if (!(lerp == lerp) || lerp < 0.f || lerp > 1000.f) lerp = 0.f;
 		if (!(ping == ping) || ping < 0.f || ping > 1000.f) ping = 0.f;

@@ -1,6 +1,4 @@
 #pragma once
-#include <Windows.h>
-#include <atomic>
 
 extern bool g_optNetGraphHud;
 extern bool g_netGraphHudTexture;
@@ -12,7 +10,3 @@ extern int g_netGraphHudOffY;
 extern int g_netGraphHudFont;
 extern int g_netGraphHudScale;
 extern int g_netGraphHudLayoutFont;
-extern bool g_netGraphHudHaveNet;
-extern float g_netGraphHudLerpMs;
-extern float g_netGraphHudPingMs;
-extern DWORD g_netGraphHudSampleAt;
