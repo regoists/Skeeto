@@ -12,7 +12,7 @@
 #include "bus/engine/skeeto_netvars.h"
 #include "shared/ui_ids/common.generated.h"
 #include "shared/ui_ids/hud_status.generated.h"
-#include "bus/helpers/skeeto_hud_mat_cache.h"
+#include "bus/helpers/skeeto_surface_textures.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "bus/helpers/skeeto_engine_client.h"
 #include "bus/helpers/skeeto_entity.h"

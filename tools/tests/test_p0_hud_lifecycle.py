@@ -19,6 +19,7 @@ PRELUDE = r'''
 #include <algorithm>
 #include <atomic>
 #include <map>
+#include <optional>
 #include <string_view>
 #include <tuple>
 #include <cstdint>
@@ -31,12 +32,12 @@ static bool g_hvPanelFaulted = false;
 static unsigned g_hvChapterVisibleCalls = 0, g_hvChapterIdentityDrops = 0;
 static unsigned g_hvIdentityDropsTotal = 0;
 static bool g_hvRepairNeeded = false;
-static DWORD g_hvSearchAt = 0;
+static std::optional<DWORD> g_hvSearchAt;
 static int g_hvSearchTries = 3, g_hvFaultAttempts = 0;
 static bool g_hvFaultBlocked = false;
 static unsigned g_hvChapterFaults = 0;
 static constexpr int kHudVguiFaultMax = 3;
-static DWORD g_hvFaultRetryAt = 0;
+static std::optional<DWORD> g_hvFaultRetryAt;
 static void Log(const char*, ...) {}
 static int px = 35, py = 46, pw = 200, ph = 80;
 static bool visible = true, faultPos = false;
@@ -104,7 +105,19 @@ static thread_local unsigned int g_surfOwnedDrawingPanel = 0;
 static bool SurfEnsureDrawingPanelFns() { return panelApiOk; }
 static volatile unsigned char* g_surfInDrawing = &drawing;
 static int g_surfDrawingResolved = 1;
-static bool MenuEnsureSurf() { return true; }
+static int surfaceLookups, surfaceChecks;
+static void* surfaceResult;
+static bool surfaceAlive;
+static void* GetIface(const char* module, const char* name) {
+    if (strcmp(module, "vguimatsurface.dll") || strcmp(name, "VGUI_Surface031")) abort();
+    ++surfaceLookups;
+    return surfaceResult;
+}
+static bool IfaceAlive(void* p) {
+    if (!p || p != surfaceResult) abort();
+    ++surfaceChecks;
+    return surfaceAlive;
+}
 static bool SurfEnsureDrawingFns() { return true; }
 static bool queued = false, flushedWhileDrawing = false;
 static void SurfFillFlush() { if (queued) { flushedWhileDrawing = drawing != 0; queued = false; } }
@@ -179,7 +192,7 @@ int main(int argc, char** argv) {
         HudVguiApplyBag(&b, true); identity = 456;
         HudVguiApplyBag(&b, false);
         ok &= Check(posWrites == 1 && visWrites == 1 && b.n == 0, "restore must not mutate a replacement panel");
-        ok &= Check(g_hvRepairNeeded && g_hvSearchAt == 0 && g_hvSearchTries == 3,
+        ok &= Check(g_hvRepairNeeded && !g_hvSearchAt && g_hvSearchTries == 3,
             "same apply observes identity loss without a fresh search budget");
     } else if (test == 5) {
         faultPos = true;
@@ -209,8 +222,12 @@ int main(int argc, char** argv) {
         TestDrawingEnd(owned);
         ok &= Check(starts == 1 && finishes == 1 && drawing == 0, "owned context closes exactly once");
     } else if (test == 10) {
-        for (int i = 0; i < 3; ++i) { g_hvPanelFaulted = true; HudVguiHandleFault(); }
-        ok &= Check(g_hvFaultBlocked && g_hvFaultRetryAt == 0 && g_hvFaultAttempts == 3, "fault recovery ends at a fixed budget");
+        for (int i = 0; i < 3; ++i) {
+            g_hvPanelFaulted = true;
+            if (HudVguiTakeFault()) HudVguiHandleFault();
+            ok &= Check(!HudVguiTakeFault(), "one recovery attempt per pending fault");
+        }
+        ok &= Check(g_hvFaultBlocked && !g_hvFaultRetryAt && g_hvFaultAttempts == 3, "fault recovery ends at a fixed budget");
         ok &= Check(g_hvSearchTries == 3, "fault recovery must not reopen the chapter search budget");
     } else if (test == 11) {
         HudVguiApplyBag(&b, true);
@@ -359,7 +376,7 @@ int main(int argc, char** argv) {
         g_hvSearchAt = 77;
         ok &= Check(!HudVguiBagCheckCached(&b, 0) && b.n == 0, "aliased slot is dropped");
         ok &= Check(g_hvIdentityDropsTotal == 1 && g_hvRepairNeeded
-            && g_hvSearchAt == 0 && g_hvSearchTries == 3, "alias requests bounded discovery");
+            && !g_hvSearchAt && g_hvSearchTries == 3, "alias requests bounded discovery");
         g_hvRepairNeeded = false;
         g_hvSearchAt = 77;
         HudVguiBagAdd(&b, 1);
@@ -427,6 +444,23 @@ int main(int argc, char** argv) {
         EnsureSpeedTimerFonts();
         ok &= Check(g_hudFont && g_speedFontId && g_timerFontId && g_speedTimerLabelFont
             && fontAttempts == 9, "claims resume on the next epoch");
+    } else if (test == 40) {
+        g_surf = nullptr;
+        apiProbeMode = true;
+        apiSlots[0] = (void*)FakeRoot;
+        ok &= Check(!HudVguiEmbedded() && surfaceLookups == 1 && !surfaceChecks, "missing Surface");
+        surfaceResult = nativeImage;
+        ok &= Check(!HudVguiEmbedded() && surfaceLookups == 2 && surfaceChecks == 1 && !rootQueries,
+            "invalid acquired Surface is not dispatched");
+        surfaceAlive = true;
+        ok &= Check(HudVguiEmbedded() == rootPanel && surfaceChecks == 2 && rootQueries == 1,
+            "cached Surface is revalidated");
+        g_surf = nullptr;
+        ok &= Check(HudVguiEmbedded() == rootPanel && surfaceLookups == 3 && surfaceChecks == 3 && rootQueries == 2,
+            "fresh Surface is validated once");
+        apiSlots[0] = (void*)6;
+        ok &= Check(!HudVguiEmbedded() && !g_hvPanelFaulted && rootQueries == 2,
+            "rejected Surface call does not consume IPanel recovery");
     } else return 2;
     return ok ? 0 : 1;
 }
@@ -516,7 +550,9 @@ class P0HudLifecycle(unittest.TestCase):
         for pattern in (r'^static void HudVguiRequestRepair\(', r'^static bool HudVguiBagCheckCached\(',
                         r'^static void HudVguiApplyBag\(', r'^static void KillFeedRecordApply\('):
             extracted += block(stock_hud, pattern) + '\n'
+        extracted += block(panels, r'^bool HudVguiTakeFault\(') + '\n'
         extracted += block(stock_hud, r'^static void HudVguiHandleFault\(') + '\n'
+        extracted += block(surf_cpp, r'^bool MenuEnsureSurf\(') + '\n'
         for pattern in [r'^unsigned long SurfAcquireOwnedHudFont\([^\n]+\) \{',
                         r'^static (?:void|bool) SurfDrawingBegin\([^\n]*\) \{', r'^static void SurfDrawingEnd\([^\n]*\) \{',
                         r'^static uint8_t\* SurfDrawingSharedFlag\(',
@@ -526,6 +562,7 @@ class P0HudLifecycle(unittest.TestCase):
             extracted += block(surf_cpp if pattern.startswith(('^static (?:void|bool) Surf', '^static void Surf', '^static uint8_t', '^SurfPaint', '^bool SurfPaint', '^void SurfPaint')) else source, pattern) + '\n'
         extracted += status_font_sources(surf_h, surf_cpp, dmg, storage_line)
         extracted += block(panels, r'^void\* HudVguiMethod\(') + '\n'
+        extracted += block(panels, r'^unsigned int HudVguiEmbedded\(') + '\n'
         extracted += block(panels, r'^static uint32_t HudVguiIdentityHash\(') + '\n'
         extracted += block(panels, r'^uint32_t HudVguiPanelIdentity\(').replace(
             'HudVguiPanelIdentity(', 'ProductionPanelIdentity(') + '\n'
@@ -600,6 +637,7 @@ class P0HudLifecycle(unittest.TestCase):
     def test_cached_slot_drop_preserves_the_search_budget(self): self.case(37)
     def test_status_and_instrument_menu_font_scopes(self): self.case(38)
     def test_status_and_instrument_video_reset(self): self.case(39)
+    def test_embedded_panel_validates_acquired_and_cached_surface_once(self): self.case(40)
 
 
 if __name__ == '__main__': unittest.main()

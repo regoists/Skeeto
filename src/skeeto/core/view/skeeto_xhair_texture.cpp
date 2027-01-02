@@ -6,7 +6,7 @@
 #include "platform/skeeto_game_paths.h"
 #include "bus/helpers/skeeto_engine_client.h"
 #include "bus/helpers/skeeto_interfaces.h"
-#include "bus/helpers/skeeto_hud_mat_cache.h"
+#include "bus/helpers/skeeto_surface_textures.h"
 #include "platform/skeeto_game_files.h"
 #include "shared/skeeto_runtime.h"
 #include <algorithm>
@@ -348,13 +348,10 @@ static bool TexXhairEnsure() {
 	if (TexXhairMissingLatched(mat))
 		return false;
 
-	using CreateIdFn = int(__thiscall*)(void*, bool);
-	using SetFileFn = void(__thiscall*)(void*, int, const char*, int, bool);
+	const SurfFileTextureFactory factory;
 	using GetSizeFn = void(__thiscall*)(void*, int, int*, int*);
-	auto createId = (CreateIdFn)VGet(g_surf, kVmtSurfCreateNewTextureID);
-	auto setFile = (SetFileFn)VGet(g_surf, kVmtSurfDrawSetTextureFile);
 	auto getSize = (GetSizeFn)VGet(g_surf, kVmtSurfDrawGetTextureSize);
-	if (!createId || !setFile || !IsExec((void*)createId) || !IsExec((void*)setFile)) {
+	if (!factory.Ready()) {
 		Log("xhairTex missing CreateNewTextureID/DrawSetTextureFile");
 		return false;
 	}
@@ -381,15 +378,7 @@ static bool TexXhairEnsure() {
 		}
 	}
 
-	int id = -1;
-	__try {
-		id = createId(g_surf, false);
-		if (id >= 0)
-			setFile(g_surf, id, mat, 0, false);
-	} __except (EXCEPTION_EXECUTE_HANDLER) {
-		++g_surfTextureCreateFaults;
-		id = -1;
-	}
+	const int id = factory.CreateBound(mat, SurfFileTextureFactory::Budget::Caller);
 	if (id < 0) {
 		++g_texXhairCreateFailures;
 		if (g_texXhairCreateFailures >= kTexXhairCreateFailureMax) {

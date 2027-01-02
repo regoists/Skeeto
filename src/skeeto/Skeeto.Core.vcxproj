@@ -478,6 +478,7 @@
     <ClCompile Include="core\bus\helpers\skeeto_network_channel.cpp" />
     <ClCompile Include="core\bus\helpers\skeeto_player_info.cpp" />
     <ClCompile Include="core\bus\helpers\skeeto_recv_table.cpp" />
+    <ClCompile Include="core\bus\helpers\skeeto_surface_textures.cpp" />
     <!-- core/chapstats/ -->
     <ClCompile Include="core\chapstats\skeeto_checkpoint_stats.cpp" />
     <!-- core/clientux/combat/ -->

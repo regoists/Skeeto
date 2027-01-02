@@ -74,9 +74,9 @@ unsigned int HudVguiEnginePanel(int type) {
 }
 
 unsigned int HudVguiEmbedded() {
-	if (!g_surf)
-		g_surf = GetIface("vguimatsurface.dll", "VGUI_Surface031");
-	if (!g_surf || !IfaceAlive(g_surf)) return 0;
+	// MenuEnsureSurf validates only a newly acquired Surface. Recheck a cached one here.
+	const bool ready = g_surf ? IfaceAlive(g_surf) : MenuEnsureSurf();
+	if (!ready) return 0;
 	using Fn = unsigned int(__thiscall*)(void*);
 	auto fn = (Fn)VGet(g_surf, kSurfGetEmbeddedPanel);
 	if (!fn || !IsExec((void*)fn)) return 0;
@@ -283,6 +283,12 @@ uint32_t HudVguiPanelIdentity(unsigned int p) {
 static unsigned int g_hvChapterVisibleCalls = 0;
 static unsigned int g_hvChapterIdentityDrops = 0;
 static unsigned int g_hvIdentityDropsTotal = 0;
+
+bool HudVguiTakeFault() {
+	if (!g_hvPanelFaulted) return false;
+	g_hvPanelFaulted = false;
+	return true;
+}
 
 HudVguiBagDiagnostics HudVguiBagCounters() {
 	return {g_hvChapterVisibleCalls, g_hvChapterIdentityDrops, g_hvIdentityDropsTotal};

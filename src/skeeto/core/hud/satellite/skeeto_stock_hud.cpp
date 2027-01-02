@@ -20,6 +20,7 @@
 
 #include <cstdio>
 #include <cstring>
+#include <optional>
 
 static StockHudOptions g_stockHud{};
 // Paint-only override. Never serialize a temporary HUD replacement.
@@ -99,14 +100,15 @@ static HudVguiBag g_hvDmgRecord{};
 static int g_killFeedRecordTries = 0;
 static DWORD g_killFeedRecordSearchAt = 0;
 static bool g_killFeedRecordGaveUp = false;
-static DWORD g_hvSearchAt = 0;
+// Both a search time and a retry deadline can land on tick zero.
+static std::optional<DWORD> g_hvSearchAt;
 static int g_hvSearchTries = 0;
 static bool g_hvSearchGaveUpLog = false;
 static bool g_hvLoggedKids = false;
 static bool g_hvLoggedFound = false;
 static bool g_hvUnparkScanned = false;
 static bool g_hvRepairNeeded = false;
-static DWORD g_hvFaultRetryAt = 0;
+static std::optional<DWORD> g_hvFaultRetryAt;
 static constexpr int kHudVguiFaultMax = 3;
 static int g_hvFaultAttempts = 0;
 static bool g_hvFaultBlocked = false;
@@ -114,7 +116,7 @@ static unsigned int g_hvChapterSearches = 0;
 static unsigned int g_hvChapterFaults = 0;
 static void HudVguiRequestRepair() {
 	g_hvRepairNeeded = true;
-	g_hvSearchAt = 0; // Preserve the chapter search budget.
+	g_hvSearchAt.reset(); // Preserve the chapter search budget.
 }
 
 static bool HudVguiBagCheckCached(HudVguiBag* bag, int at) {
@@ -576,7 +578,7 @@ static void HudVguiInvalidate() {
 	owned |= HudVguiBagKeepOwned(&g_hvTargetId);
 	HudVguiBagKeepOwned(&g_hvDmgRecord); // Restored by its own KillFeedRecordTick owner.
 	StockDamageRecordResetSearch();
-	g_hvSearchAt = 0;
+	g_hvSearchAt.reset();
 	g_hvSearchTries = 0;
 	g_hvSearchGaveUpLog = false;
 	g_hvLoggedFound = false;
@@ -588,6 +590,15 @@ static void HudVguiInvalidate() {
 	g_hvRepairNeeded = owned || HideTeam() || HideWeapon()
 		|| g_stockHud.pickup || g_stockHud.script
 		|| TrackProgress() || g_stockHud.tips || TeamWorldNamesReady();
+}
+
+// A new chapter or explicit visibility change starts a fresh retry budget.
+// Discard an earlier panel fault before applying the new state.
+static void HudVguiResetRecovery() {
+	g_hvFaultAttempts = 0;
+	g_hvFaultBlocked = false;
+	g_hvFaultRetryAt.reset();
+	HudVguiTakeFault();
 }
 
 void HudHideInvalidate() {
@@ -604,10 +615,7 @@ void HudHideInvalidate() {
 	g_hvChapterSearches = 0;
 	g_hvChapterFaults = 0;
 	HudVguiResetChapterBagCounters();
-	g_hvFaultRetryAt = 0;
-	g_hvFaultAttempts = 0;
-	g_hvFaultBlocked = false;
-	g_hvPanelFaulted = false;
+	HudVguiResetRecovery();
 	HudVguiInvalidate();
 }
 
@@ -653,12 +661,13 @@ static void HudVguiUnparkOrphansOnce() {
 }
 
 static void HudVguiHandleFault() {
-	g_hvPanelFaulted = false;
 	++g_hvChapterFaults;
 	++g_hvFaultAttempts;
 	g_hvFaultBlocked = g_hvFaultAttempts >= kHudVguiFaultMax;
-	g_hvFaultRetryAt = g_hvFaultBlocked ? 0 : GetTickCount()
-		+ (g_hvFaultAttempts == 1 ? 2500u : 10000u);
+	if (g_hvFaultBlocked)
+		g_hvFaultRetryAt.reset();
+	else
+		g_hvFaultRetryAt.emplace(GetTickCount() + (g_hvFaultAttempts == 1 ? 2500u : 10000u));
 	// Faulting bag entries are evicted at the call site. Keep other restore
 	// snapshots and the search count; never reopen four scans on every exception.
 	if (g_hvFaultAttempts <= kHudVguiFaultMax)
@@ -678,7 +687,7 @@ void HudHideTick(SuiteInteraction& interaction) {
 	if (g_suitePanels != replacing || g_suiteSelf != self || (suiteProgress && !TrackProgress())) {
 		g_suitePanels = replacing;
 		g_suiteSelf = self;
-		g_hvSearchAt = 0;
+		g_hvSearchAt.reset();
 		g_hvSearchTries = 0;
 		g_hvUnparkScanned = false;
 	}
@@ -691,7 +700,10 @@ void HudHideTick(SuiteInteraction& interaction) {
 	const bool tips = live && g_stockHud.tips;
 	const bool target = TeamWorldNamesReady();
 	static bool wasTarget=false;
-	if(target&&!wasTarget) {g_hvSearchAt=0;g_hvSearchTries=0;}
+	if (target && !wasTarget) {
+		g_hvSearchAt.reset();
+		g_hvSearchTries = 0;
+	}
 	wasTarget=target;
 	const bool anyHide = team || wep || pickup || script || progress || tips || target;
 	if (anyHide)
@@ -704,7 +716,7 @@ void HudHideTick(SuiteInteraction& interaction) {
 		&& g_hvProgress.n <= 0 && g_hvTips.n <= 0 && g_hvTargetId.n <= 0)
 		return;
 	HudHideRestore();
-	if (g_hvPanelFaulted) {
+	if (HudVguiTakeFault()) {
 		HudVguiHandleFault();
 		return;
 	}
@@ -742,9 +754,9 @@ void HudHideTick(SuiteInteraction& interaction) {
 	}
 	if (g_hvFaultRetryAt) {
 		const DWORD now = GetTickCount();
-		if ((LONG)(now - g_hvFaultRetryAt) < 0)
+		if ((LONG)(now - *g_hvFaultRetryAt) < 0)
 			return;
-		g_hvFaultRetryAt = 0;
+		g_hvFaultRetryAt.reset();
 	}
 
 	if (live && (g_stockHud.team || g_stockHud.weapon || pickup))
@@ -761,8 +773,8 @@ void HudHideTick(SuiteInteraction& interaction) {
 		|| (target && g_hvTargetId.n <= 0);
 	if (needSearch && g_hvSearchTries < kHudVguiSearchMaxTries) {
 		const DWORD now = GetTickCount();
-		if (!g_hvSearchAt || (LONG)(now - g_hvSearchAt) >= (LONG)kHudVguiSearchGapMs) {
-			g_hvSearchAt = now;
+		if (!g_hvSearchAt || (LONG)(now - *g_hvSearchAt) >= (LONG)kHudVguiSearchGapMs) {
+			g_hvSearchAt.emplace(now);
 			++g_hvSearchTries;
 			HudVguiSearch();
 			if (g_hvPanelFaulted)
@@ -881,27 +893,21 @@ void HudHideToggle(HudHidePart part) {
 	HudHideSyncMaster();
 	g_hvRepairNeeded = true;
 	g_hvUnparkScanned = false;
-	g_hvSearchAt = 0;
+	g_hvSearchAt.reset();
 	g_hvSearchTries = 0;
 	g_hvSearchGaveUpLog = false;
-	g_hvFaultAttempts = 0;
-	g_hvFaultBlocked = false;
-	g_hvFaultRetryAt = 0;
-	g_hvPanelFaulted = false;
+	HudVguiResetRecovery();
 	HudVguiApplyNow();
 }
 
 bool HudHideSetScriptHidden(bool hidden) {
 	if (g_stockHud.script == hidden) return false;
 	g_stockHud.script = hidden;
-	g_hvFaultAttempts = 0;
-	g_hvFaultBlocked = false;
-	g_hvFaultRetryAt = 0;
-	g_hvPanelFaulted = false;
+	HudVguiResetRecovery();
 	g_hvRepairNeeded = true;
 	g_hvUnparkScanned = false;
 	if (g_stockHud.script) {
-		g_hvSearchAt = 0;
+		g_hvSearchAt.reset();
 		g_hvSearchTries = 0;
 		g_hvSearchGaveUpLog = false;
 	} else {

@@ -27,7 +27,7 @@ SurfDefaultText g_surfDefaultText{};
 void ConEcho(const char*) {}
 void Log(const char*, ...) {}
 void SktUiDropAllFonts() { ++g_sktFontEpoch; g_surfDefaultText = {}; }
-void SktUiRebindHudMats() { ++mats; }
+void HudMatOnUiReload() { ++mats; }
 void TexXhairRebind() { ++crosshairs; }
 int SktUiWindowedFlag() { return 2; }
 bool SurfGetScreenSize(int* w, int* h) { *w = width; *h = 720; return width > 0; }
@@ -110,7 +110,7 @@ def main():
     bus = CORE / "bus"
     reload = (bus / "skeeto_ui_reload.cpp").read_text(encoding="utf-8-sig")
     commands = (bus / "commands/skeeto_skcmd_nav.cpp").read_text(encoding="utf-8-sig")
-    source = PROVIDERS + reload[reload.index("static bool g_sktUiReloadRequest"):reload.index("static void SktUiRebindHudMats")]
+    source = PROVIDERS + reload[reload.index("static bool g_sktUiReloadRequest"):reload.index("static int SktUiWindowedFlag")]
     source += block(reload, r"^static void SktUiIssueVideoMode\(") + "\n"
     source += block(reload, r"^static bool SktUiSoftReload\(") + "\n"
     for name in ("SktUiPumpReload", "SktUiReloadNoticePaint", "SktUiWatchScreen"):

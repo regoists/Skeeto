@@ -9,7 +9,6 @@
 #include "hud/satellite/skeeto_revive_hud.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "platform/skeeto_game_paths.h"
-#include "bus/helpers/skeeto_interfaces.h"
 #include "bus/helpers/skeeto_engine_commands.h"
 #include "bus/helpers/skeeto_hud_mat_cache.h"
 #include "menu/shell/skeeto_menu_layout.h"
@@ -61,29 +60,6 @@ void SktUiRequestVideoReload() {
 
 bool SktUiReloadNoticeActive() {
 	return g_sktUiReloadNoticeUntil && (LONG)(GetTickCount() - g_sktUiReloadNoticeUntil) < 0;
-}
-
-static void SktUiRebindHudMats() {
-	if (!g_surf || g_hudMatN <= 0) return;
-	using SetFileFn = void(__thiscall*)(void*, int, const char*, int, bool);
-	auto setFile = (SetFileFn)VGet(g_surf, kVmtSurfDrawSetTextureFile);
-	if (!setFile || !IsExec((void*)setFile)) return;
-	for (int i = 0; i < g_hudMatN; ++i) {
-		HudMatCache& c = g_hudMat[i];
-		if (c.id < 0 || !c.name[0]) continue;
-		__try {
-			setFile(g_surf, c.id, c.name, 0, false);
-			c.rebind = false;
-		} __except (EXCEPTION_EXECUTE_HANDLER) {
-			c.probeMisses = 0;
-			c.retry = true;
-			c.rebind = false;
-			c.id = -1;
-			c.tw = 0;
-			c.th = 0;
-		}
-	}
-	HudMatRebuildHot();
 }
 
 // 0 fullscreen, 1 windowed, 2 borderless.
@@ -183,7 +159,7 @@ static bool SktUiSoftReload(bool force) {
 	g_sktUiReloadNoticeUntil = now + 2500u;
 	g_sktUiFontsHold = false;
 	SktUiDropAllFonts();
-	SktUiRebindHudMats();
+	HudMatOnUiReload();
 	TexXhairRebind();
 	ConEcho("[Skeeto] SKT UI fonts/textures rebuilt");
 	Log("ui soft reload epoch=%d", g_sktFontEpoch);

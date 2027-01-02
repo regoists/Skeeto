@@ -51,7 +51,8 @@ static void* VGet(void*, int index) {
     }
 }
 static bool IsExec(void*) { return true; }
-static bool SurfDrawingTouch() { return true; }
+thread_local SurfPaintDrawingScope* g_surfPaintDrawingScope = nullptr;
+bool SurfPaintDrawingScope::Touch() { return true; }
 void SurfFillFlush() {}
 static int SurfOwnedFontLinePx(unsigned long, int px) { return px; }
 static bool SurfReconfigureOwnedFont(unsigned long, int, int, int, const char*) { return fontOk; }
