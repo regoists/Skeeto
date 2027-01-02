@@ -237,7 +237,7 @@ int StackClearance() {
 	int nameH = 16;
 	if (names) {
 		int line = 14;
-		if (SurfAcquireWorldNamesFont(g_teamWorldNamesSize, &line))
+		if (SurfAcquireWorldNamesFont(g_teamWorldNames.style.size, &line))
 			nameH = line + 2;
 	}
 	if (health && names) stack = 38 + nameH + 6;

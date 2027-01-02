@@ -22,22 +22,17 @@
 #include <cstring>
 #include <cwchar>
 
-int g_teamWorldNamesColor = RGB(210, 235, 255);
-int g_teamWorldNamesSize = 14;
-bool g_optNativeWorldNames = false; // stock style, bounded team cache, realism disabled
-bool g_optTeamWorldNames = false; // independent survivor nameplates, disabled in realism
-
 static unsigned long g_teamWorldFont = 0;
 static unsigned long g_teamWorldNamesFont = 0;
 static int g_teamWorldNamesFontPx = 0;
 
 bool NativeWorldNamesWanted() {
-	return g_optNativeWorldNames && !g_worldHudRealism
+	return g_teamWorldNames.native && !g_worldHudRealism
 		&& g_run.load(std::memory_order_relaxed) && SkeetoFeaturesOn();
 }
 
 bool TeamWorldNamesWanted() {
-	return g_optTeamWorldNames && !g_optHideAllWorldHud && !g_worldHudRealism
+	return g_teamWorldNames.enabled && !g_optHideAllWorldHud && !g_worldHudRealism
 		&& g_run.load(std::memory_order_relaxed) && SkeetoFeaturesOn();
 }
 
@@ -48,8 +43,8 @@ void TeamWorldHudInvalidateFonts() {
 }
 
 bool TeamWorldNamesReady() {
-	return TeamWorldNamesWanted() && g_teamWorldNamesFont && g_teamWorldNamesFontPx == g_teamWorldNamesSize && g_surf && g_entlist
-		&& g_engine && EngInGame() && !EngDrawingLoading() && !EngGameUiVisible()
+	return TeamWorldNamesWanted() && g_teamWorldNamesFont && g_teamWorldNamesFontPx == g_teamWorldNames.style.size
+		&& g_surf && g_entlist && g_engine && EngInGame() && !EngDrawingLoading() && !EngGameUiVisible()
 		&& !g_hudPostMissionQuiet && !IdleSwapHudQuietActive()
 		&& g_offOrigin >= 0 && g_offOrigin <= 0x4000 && g_offTeam >= 0 && g_offTeam <= 0x4000
 		&& TeamHudRosterFresh();
@@ -165,9 +160,9 @@ void TeamWorldHudPaint() {
 	unsigned long nameFont=0;
 	int nameLinePx = 14;
 	if (names) {
-		nameFont = SurfAcquireWorldNamesFont(g_teamWorldNamesSize, &nameLinePx);
+		nameFont = SurfAcquireWorldNamesFont(g_teamWorldNames.style.size, &nameLinePx);
 		g_teamWorldNamesFont = nameFont;
-		g_teamWorldNamesFontPx = nameFont ? g_teamWorldNamesSize : 0;
+		g_teamWorldNamesFontPx = nameFont ? g_teamWorldNames.style.size : 0;
 	}
 	// An old sample must not reappear after disabling/re-enabling or a stalled gather.
 	const bool freshNames = names && nameFont && TeamHudRosterFresh();
@@ -213,7 +208,7 @@ void TeamWorldHudPaint() {
 			unsigned long textFont = nameFont;
 			if (scale.factor != 1.f) {
 				int line = 0;
-				if (auto scaled = SurfAcquireWorldNamesFont(scale.NamePx(g_teamWorldNamesSize), &line)) {
+				if (auto scaled = SurfAcquireWorldNamesFont(scale.NamePx(g_teamWorldNames.style.size), &line)) {
 					textFont = scaled;
 					textHeight = line;
 				}
@@ -263,7 +258,7 @@ void TeamWorldHudPaint() {
 				placed[placedCount++] = {x, y, x + c.width, y + nameHeight};
 				SurfTextAt(c.font, x - 1, y, RGB(12, 18, 24), c.text);
 				SurfTextAt(c.font, x + 1, y, RGB(12, 18, 24), c.text);
-				SurfTextAt(c.font, x, y, (COLORREF)g_teamWorldNamesColor, c.text);
+				SurfTextAt(c.font, x, y, (COLORREF)g_teamWorldNames.style.color, c.text);
 			}
 		}
 		if (!health) continue;

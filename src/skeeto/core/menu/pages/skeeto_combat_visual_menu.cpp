@@ -94,8 +94,7 @@ bool CombatVisualMenuKey(int digit) {
 		EngClientCmd("play buttons/button14");
 		return true;
 	case CombatVisualMenuAction::ToggleNativeWorldNames:
-		g_optNativeWorldNames = !g_optNativeWorldNames;
-		SaveSettings();
+		NativeWorldNamesToggle();
 		EngClientCmd("play buttons/button14");
 		return true;
 	case CombatVisualMenuAction::ToggleLaserOutline:
@@ -194,8 +193,8 @@ void CombatVisualMenuPaint(MenuPagePaint& ui) {
 			break;
 		case CombatVisualMenuAction::ToggleNativeWorldNames:
 			swprintf_s(text, _countof(text), UiText(item->labelId, item->labelFallback),
-			    MenuOnOff(g_optNativeWorldNames));
-			color = MenuToggleStyle(g_optNativeWorldNames);
+			    MenuOnOff(g_teamWorldNames.native));
+			color = MenuToggleStyle(g_teamWorldNames.native);
 			break;
 		case CombatVisualMenuAction::ToggleLaserOutline:
 			swprintf_s(text, _countof(text), UiText(item->labelId, item->labelFallback),
