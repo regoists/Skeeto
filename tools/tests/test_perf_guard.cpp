@@ -11,20 +11,22 @@
 #include "shared/skeeto_fcvar_bits.h"
 #include "platform/skeeto_cache_offload.h"
 #include "clientux/system/skeeto_force_cvars.h"
+#include "settings/skeeto_perf_guard_settings.h"
+#include "settings/skeeto_settings_registry.h"
+#include "settings/skeeto_settings_save_schedule.h"
 
 static DWORD now=1000;
-#define GetTickCount() (::now)
+DWORD TestTick() { return now; }
 static std::atomic_bool g_run{true}, g_ready{true}, g_paintGameUiVisible{};
 static std::atomic_bool g_memoryClearDcManual{}, g_memoryClearDcPending{};
-static bool g_optClientPerf[kClientPerfGroupCount], g_optLocalAllow0Lerp, g_optClientAutoClearDatacache;
-static int g_optCrashGuardCacheMb, g_optCrashGuardIndexCount, g_optCrashGuardClearDecalsInterval;
-static bool g_optCrashGuardAutoClearDecals, g_optCacheOffload, g_optCacheOffloadHud, g_optClientNoModelDecals;
-static bool g_cacheHudAbs, g_hudPostMissionQuiet;
-static int g_cacheHudOffX, g_cacheHudOffY, g_cacheHudAlign, g_menuPage, g_menuSub;
+static bool g_optLocalAllow0Lerp, g_optClientNoModelDecals, g_hudPostMissionQuiet;
+static int g_menuPage, g_menuSub;
+bool g_optHudResolutionScale = false;
+bool SurfGetScreenSize(int*, int*) { assert(false); return false; }
 static bool host=true, enabled=true, ingame=true, loading, g_engine=true, hidden;
 static void* g_cvar=&g_run;
 static int finds, writes, detects, vars, clears, unlocks, logs, reports, starts, pumps, queries;
-static int saved, deferred, plays, choice, resetHud, redraws;
+static int saved, deferred, plays, choice, redraws;
 static bool timed, nestedReport;
 static const auto paint=std::this_thread::get_id();
 static bool ListenDetectHost() { ++detects; return host; }
@@ -37,9 +39,7 @@ static bool CvarReadPair(void*,int* n,float* f) { *n=9; *f=9.f; return true; }
 static void ClientUxForceWriteInt(const char*, int n) { ++writes; vars=n; }
 static void ClientUxForceWriteFloat(const char*, float f) { ++writes; vars=int(f); }
 void ClientUxApplyForceCvars(bool) { assert(false); }
-static void CacheOffloadHudResetSettings() { ++resetHud; }
-static void ClampCacheOffloadHud() { assert(false); }
-static void CacheOffloadHudInvalidateFont() { ++redraws; }
+void CacheOffloadHudInvalidateFont() { ++redraws; }
 static bool UnlockConCommand(const char* cmd,int clear,int flags) {
     assert(!strcmp(cmd,"r_cleardecals") && clear==0 && flags==kFCvarClientCmdCanExecute);
     ++unlocks;
@@ -52,8 +52,8 @@ static void EngClientCmdUnrestricted(const char* cmd) {
 static void Log(const char* msg,...) {
     if (!strcmp(msg,"crashguard: r_cleardecals interval=%ds")) ++logs;
 }
-static void SaveSettings() { ++saved; }
-static void RequestDeferredSettingsSave(DWORD when) { assert(when==now+400u); ++deferred; }
+void SaveSettings() { ++saved; }
+void RequestDeferredSettingsSave(std::uint32_t when) { assert(when==now+400u); ++deferred; }
 static void EngClientCmd(const char* cmd) {
     assert(!strcmp(cmd,"play buttons/button14") || !strcmp(cmd,"play buttons/button10"));
     ++plays;
@@ -88,8 +88,8 @@ static int Digit(const Item (&rows)[N], Action action) {
 static void Presets() {
     const int sound=Digit(kClientPerfMenuItems, ClientPerfMenuAction::ToggleSound);
     const int listen=Digit(kClientPerfMenuItems, ClientPerfMenuAction::ToggleListenNet);
-    PerfGuardSettingsResetDefaults();
-    assert(resetHud==1 && !finds && !writes && !detects);
+    SkeetoSettingsResetAll();
+    assert(redraws==1 && !finds && !writes && !detects);
     ClientPerfPump();
     assert(!finds && !writes && detects==1);
     now+=499; ClientPerfPump(); assert(detects==1);
@@ -112,11 +112,34 @@ static void Presets() {
     g_run=true; ClientPerfPump(); assert(writes==14);
     enabled=false; ApplyMap(); assert(writes==17 && vars==9);
     enabled=true;
-    PerfGuardSettingsResetDefaults();
+    SkeetoSettingsResetAll();
     ClientPerfPump();
     assert(writes==17 && !g_optClientPerf[kClientPerfListenNet]);
-    assert(PerfKey(sound)); PerfGuardSettingsResetDefaults(); ClientPerfPump();
+    assert(PerfKey(sound)); SkeetoSettingsResetAll(); ClientPerfPump();
     assert(writes==25 && vars==9); // One restoration after a settings reset.
+}
+
+static void Limits() {
+    const int cache=Digit(kCrashGuardMenuItems, CrashGuardMenuAction::CycleCacheLimit);
+    const int index=Digit(kCrashGuardMenuItems, CrashGuardMenuAction::CycleIndexBuffer);
+    g_menuPage=kMenuPageCrashGuard;
+    saved=plays=deferred=0;
+    assert(CrashGuardHubMenuKey(cache));
+    for (int mb : {512,1024,2048,0})
+        assert(CrashGuardHubMenuAdjust(1) && g_crashGuard.cacheMb==mb);
+    assert(CrashGuardHubMenuKey(index));
+    for (int count : {131072,65535,32768,0})
+        assert(CrashGuardHubMenuAdjust(-1) && g_crashGuard.indexCount==count);
+    assert(!saved && plays==8 && deferred==8);
+    deferred=0;
+    SkeetoSettingsLoadLine("crashguard_datacache_mb=2048");
+    SkeetoSettingsLoadLine("crashguard_index_buffer_size=65535");
+    SkeetoSettingsLoadLine("crashguard_clear_decals_interval=120");
+    assert(g_crashGuard.cacheMb==2048 && g_crashGuard.indexCount==65535 && g_crashGuard.clearDecalsInterval==120);
+    SkeetoSettingsLoadLine("crashguard_datacache_mb=-1");
+    SkeetoSettingsLoadLine("crashguard_index_buffer_size=99999");
+    SkeetoSettingsLoadLine("crashguard_clear_decals_interval=15");
+    assert(!g_crashGuard.cacheMb && !g_crashGuard.indexCount && g_crashGuard.clearDecalsInterval==60);
 }
 
 static void Decals() {
@@ -137,15 +160,15 @@ static void Decals() {
     now+=59999; CrashGuardClearDecalsPump(); assert(clears==1);
     ++now; CrashGuardClearDecalsPump(); assert(clears==2 && logs==1);
     assert(CrashGuardHubMenuKey(interval) && choice==interval && saved==1);
-    assert(CrashGuardHubMenuAdjust(-1) && g_optCrashGuardClearDecalsInterval==30 && saved==2);
+    assert(CrashGuardHubMenuAdjust(-1) && g_crashGuard.clearDecalsInterval==30 && saved==2);
     now+=30000; CrashGuardClearDecalsPump(); assert(clears==3 && logs==2);
     assert(CrashGuardHubMenuKey(toggle) && CrashGuardHubMenuKey(toggle));
     CrashGuardClearDecalsPump(); assert(clears==4 && logs==2);
     assert(CrashGuardHubMenuKey(toggle) && CrashGuardHubMenuKey(toggle) && CrashGuardHubMenuKey(toggle));
     CrashGuardClearDecalsPump(); assert(clears==4);
-    PerfGuardSettingsResetDefaults();
-    assert(!g_optCrashGuardAutoClearDecals && g_optCrashGuardClearDecalsInterval==60);
-    g_optCrashGuardAutoClearDecals=true; // Simulate a restored INI field.
+    SkeetoSettingsResetAll();
+    assert(!g_crashGuard.autoClearDecals && g_crashGuard.clearDecalsInterval==60);
+    SkeetoSettingsLoadLine("crashguard_auto_clear_decals=1");
     now=0xffffff00u; CrashGuardClearDecalsPump(); assert(clears==5 && logs==3);
     now+=59999; CrashGuardClearDecalsPump(); assert(clears==5);
     ++now; CrashGuardClearDecalsPump(); assert(clears==6 && logs==3);
@@ -167,10 +190,10 @@ static void Reports() {
     const int report=Digit(kCacheOffloadMenuItems, CacheOffloadMenuAction::Report);
     const int toggle=Digit(kCacheOffloadMenuItems, CacheOffloadMenuAction::Toggle);
     g_menuPage=kMenuPageCacheOffload;
-    PerfGuardSettingsResetDefaults();
+    SkeetoSettingsResetAll();
     CacheOffloadBootstrap(L"test");
     assert(!starts);
-    saved=plays=queries=0;
+    saved=plays=queries=redraws=0;
     CacheOffloadGamePump(); assert(!queries && !reports && !pumps);
     g_ready=false;
     std::thread command([] { for (int i=0;i<8;++i) SkCmd_CacheStatus(nullptr); });
@@ -181,17 +204,20 @@ static void Reports() {
     g_run=true; nestedReport=true; CacheOffloadGamePump();
     assert(reports==1 && !queries && !pumps); // Explicit reports work without a launched worker.
     nestedReport=false; CacheOffloadGamePump(); CacheOffloadGamePump(); assert(reports==2);
-    assert(CrashGuardHubMenuKey(toggle) && g_optCacheOffload && deferred==1 && redraws==1 && !saved);
+    assert(CrashGuardHubMenuKey(toggle) && g_cacheOffload.enabled && deferred==1 && redraws==1 && !saved);
     CacheOffloadGamePump(); assert(!queries && !pumps);
-    CacheOffloadBootstrap(L"test"); g_optCacheOffloadHud=true; CacheOffloadGamePump();
+    CacheOffloadBootstrap(L"test");
+    assert(CrashGuardHubMenuKey(Digit(kCacheOffloadMenuItems, CacheOffloadMenuAction::ToggleHud)));
+    CacheOffloadGamePump();
     assert(starts==1 && pumps==1 && timed);
     g_paintGameUiVisible=true; CacheOffloadGamePump(); assert(!timed && pumps==2);
-    assert(CrashGuardHubMenuKey(toggle) && !g_optCacheOffload && deferred==2 && !saved);
+    assert(CrashGuardHubMenuKey(toggle) && !g_cacheOffload.enabled && deferred==3 && !saved);
     g_paintGameUiVisible=false; CacheOffloadGamePump(); assert(!timed && pumps==3);
 }
 
 int main() {
     Presets();
+    Limits();
     Decals();
     Datacache();
     Reports();

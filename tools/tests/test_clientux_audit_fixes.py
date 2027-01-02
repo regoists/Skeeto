@@ -287,7 +287,6 @@ def client_perf(folder):
         function(guard, 'void CacheOffloadGamePump()'),
         function(guard, 'void CacheOffloadRequestReport()'),
         function(guard, 'void SkCmd_CacheStatus('),
-        function(read('skeeto_perf_guard_settings.cpp'), 'static void PerfGuardSettingsResetDefaults()'),
         function(menu, 'bool CrashGuardHubMenuKey('),
         function(menu, 'bool CrashGuardHubMenuAdjust('),
         'static bool PerfKey(int digit) {' + perf + ' return false; }',
@@ -295,7 +294,13 @@ def client_perf(folder):
     ))
     write_cpp(folder / 'perf_guard.inc', production)
     exe = folder / 'perf_guard.exe'
-    compile_cpp([Path(__file__).with_name("test_perf_guard.cpp")], exe, flags=('/O2', '/MT', *CPP17), includes=[folder, ROOT / 'src/skeeto/core'])
+    compile_cpp([Path(__file__).with_name("test_perf_guard.cpp"),
+                 locate("skeeto_perf_guard_settings.cpp"),
+                 locate("skeeto_settings_registry.cpp"),
+                 locate("skeeto_settings_fields.cpp"),
+                 locate("skeeto_hud_layout.cpp")],
+                exe, flags=('/O2', '/MT', *CPP17, '/FItest_support/hud_layout_clock.h'),
+                includes=[folder, ROOT / 'src/skeeto/core'])
     check_fixture(exe)
 
 

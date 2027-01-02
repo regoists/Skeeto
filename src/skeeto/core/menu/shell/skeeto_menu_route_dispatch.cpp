@@ -89,10 +89,6 @@ void MenuNudgeRouteProgress(int dx, int dy) {
 	HudNudgeAbs(&g_routeProgressAbs, &g_routeProgressX, &g_routeProgressY, 4, dx, dy);
 }
 
-void MenuNudgeCacheHud(int dx, int dy) {
-	HudNudgeAbs(&g_cacheHudAbs, &g_cacheHudOffX, &g_cacheHudOffY, g_cacheHudAlign, dx, dy);
-}
-
 template <int Kind>
 void MenuNudgeMateAlert(int dx, int dy) {
 	MateAlertNudgeScreen(Kind, dx, dy);

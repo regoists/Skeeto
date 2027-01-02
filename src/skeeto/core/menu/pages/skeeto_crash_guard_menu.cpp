@@ -7,13 +7,10 @@
 #include "skeeto_version.generated.h"
 #include "clientux/system/skeeto_crash_guard_runtime.h"
 #include "settings/skeeto_perf_guard_settings.h"
-#include "hud/satellite/skeeto_cache_offload_hud.h"
 #include "bus/helpers/skeeto_engine_commands.h"
 #include "settings/skeeto_settings_save_schedule.h"
-#include "shared/skeeto_bounded_step.h"
 #include "menu/shell/skeeto_menu_page.h"
 #include "menu/shell/skeeto_menu_navigate.h"
-#include "hud/shared/skeeto_hud_layout.h"
 #include "platform/skeeto_cache_offload.h"
 #include "clientux/system/skeeto_force_cvars.h"
 #include "hud/satellite/skeeto_memory_hud.h"
@@ -68,17 +65,14 @@ bool CrashGuardHubMenuKey(int digit) {
 		if (!item) return true;
 		switch (item->action) {
 		case ClearDecalsMenuAction::ToggleEnabled:
-			g_optCrashGuardAutoClearDecals = !g_optCrashGuardAutoClearDecals;
-			if (g_optCrashGuardAutoClearDecals) CrashGuardResetDecalSchedule();
-			break;
+			CrashGuardToggleDecalCleanup();
+			EngClientCmd("play buttons/button14");
+			return true;
 		case ClearDecalsMenuAction::CycleInterval:
 			return MenuSelectChoice(digit);
 		default:
 			return true;
 		}
-		SaveSettings();
-		EngClientCmd("play buttons/button14");
-		return true;
 	}
 	if (g_menuPage == kMenuPageCacheOffload) {
 		if (digit == 0) {
@@ -87,11 +81,9 @@ bool CrashGuardHubMenuKey(int digit) {
 		}
 		const CacheOffloadMenuItem* item = MenuRowAt(kCacheOffloadMenuItems, 0, digit);
 		if (!item) return true;
-		bool changed = false;  // reclaim and report are actions, not settings
 		switch (item->action) {
 		case CacheOffloadMenuAction::Toggle:
-			g_optCacheOffload = !g_optCacheOffload;
-			changed = true;
+			CacheOffloadApplyEdit(CacheOffloadEdit::Toggle);
 			break;
 		case CacheOffloadMenuAction::Reclaim: {
 			const auto s = skeeto_cache::ReadSnapshot();
@@ -105,24 +97,12 @@ bool CrashGuardHubMenuKey(int digit) {
 		case CacheOffloadMenuAction::ToggleHud:
 		case CacheOffloadMenuAction::AdjustHudScale:
 		case CacheOffloadMenuAction::ResetHudPosition:
-			if (!g_optCacheOffload) return true;
-			if (item->action == CacheOffloadMenuAction::ToggleHud)
-				g_optCacheOffloadHud = !g_optCacheOffloadHud;
-			else if (item->action == CacheOffloadMenuAction::AdjustHudScale)
+			if (!g_cacheOffload.enabled) return true;
+			if (item->action == CacheOffloadMenuAction::AdjustHudScale)
 				return MenuSelectChoice(digit);
-			else {
-				g_cacheHudAlign = 1;
-				g_cacheHudAbs = false;
-				g_cacheHudOffX = 24;
-				g_cacheHudOffY = 168;
-			}
-			ClampCacheOffloadHud();
-			changed = true;
+			CacheOffloadApplyEdit(item->action == CacheOffloadMenuAction::ToggleHud
+				? CacheOffloadEdit::ToggleHud : CacheOffloadEdit::ResetPosition);
 			break;
-		}
-		if (changed) {
-			CacheOffloadHudInvalidateFont();
-			RequestDeferredSettingsSave(GetTickCount() + 400u);
 		}
 		EngClientCmd("play buttons/button14");
 		return true;
@@ -132,14 +112,8 @@ bool CrashGuardHubMenuKey(int digit) {
 
 bool CacheHudMenuAdjust(int dir) {
 	const auto* item = MenuRowAt(kCacheOffloadMenuItems, g_menuSub, MenuChoiceDigit());
-	if (!g_optCacheOffload || !item || item->action != CacheOffloadMenuAction::AdjustHudScale) return false;
-	if (MenuFontAdjustHeld())
-		g_cacheHudFont = ClampAdd(g_cacheHudFont, dir * kHudFontStep, kHudFontMin, kHudFontMax);
-	else
-		g_cacheHudScale = ClampAdd(g_cacheHudScale, dir * kHudScaleStep, kHudScaleMin, kHudScaleMax);
-	ClampCacheOffloadHud();
-	CacheOffloadHudInvalidateFont();
-	RequestDeferredSettingsSave(GetTickCount() + 400u);
+	if (!g_cacheOffload.enabled || !item || item->action != CacheOffloadMenuAction::AdjustHudScale) return false;
+	CacheOffloadApplyEdit(MenuFontAdjustHeld() ? CacheOffloadEdit::Font : CacheOffloadEdit::Scale, dir);
 	return true;
 }
 
@@ -150,24 +124,14 @@ bool CrashGuardHubMenuAdjust(int dir) {
 		const auto* item = CrashGuardMenuItemAt(g_menuSub, digit);
 		if (!item || (item->action != CrashGuardMenuAction::CycleCacheLimit
 			&& item->action != CrashGuardMenuAction::CycleIndexBuffer)) return false;
-		const int cacheChoices[] = {0, 512, 1024, 2048};
-		const int indexChoices[] = {0, 32768, 65535, 131072};
-		const bool cacheChoice = item->action == CrashGuardMenuAction::CycleCacheLimit;
-		int& selected = cacheChoice ? g_optCrashGuardCacheMb : g_optCrashGuardIndexCount;
-		const int* choices = cacheChoice ? cacheChoices : indexChoices;
-		int current = 0;
-		for (int i = 0; i < 4; ++i)
-			if (choices[i] == selected) current = i;
-		selected = choices[(current + dir + 4) % 4];
-		RequestDeferredSettingsSave(GetTickCount() + 400u);
+		CrashGuardCycleLimit(item->action == CrashGuardMenuAction::CycleCacheLimit
+			? CrashGuardLimit::Datacache : CrashGuardLimit::IndexBuffer, dir);
 		EngClientCmd("play buttons/button14");
 		return true;
 	}
 	const auto* item = ClearDecalsMenuItemAt(g_menuSub, digit);
 	if (g_menuPage != kMenuPageClearDecals || !item || item->action != ClearDecalsMenuAction::CycleInterval) return false;
-	static constexpr int intervals[] = {30, 60, 90, 120};
-	g_optCrashGuardClearDecalsInterval = MenuCycleValue(intervals, g_optCrashGuardClearDecalsInterval, dir);
-	SaveSettings();
+	CrashGuardCycleDecalInterval(dir);
 	return true;
 }
 
@@ -188,12 +152,12 @@ void CrashGuardHubMenuPaint(MenuPagePaint& ui) {
 		wchar_t cache[48]{}, indices[48]{};
 		CrashGuardStatusText status;
 		CrashGuardDescribeState(status);
-		if (g_optCrashGuardCacheMb)
-			swprintf_s(cache, L"%d MB", g_optCrashGuardCacheMb);
+		if (g_crashGuard.cacheMb)
+			swprintf_s(cache, L"%d MB", g_crashGuard.cacheMb);
 		else
 			wcscpy_s(cache, UiText(UiId::CrashGuardNoChange, L"不改"));
-		if (g_optCrashGuardIndexCount)
-			swprintf_s(indices, L"%d", g_optCrashGuardIndexCount);
+		if (g_crashGuard.indexCount)
+			swprintf_s(indices, L"%d", g_crashGuard.indexCount);
 		else
 			wcscpy_s(indices, UiText(UiId::CrashGuardNoChange, L"不改"));
 		const int crashGuardLh = MenuDesignLineH();
@@ -273,7 +237,7 @@ void CrashGuardHubMenuPaint(MenuPagePaint& ui) {
 				y += crashGuardLh + 6;
 				break;
 			case CrashGuardMenuAction::OpenClearDecals:
-				swprintf_s(buf, 192, UiText(item->labelId, item->label), MenuOnOff(g_optCrashGuardAutoClearDecals));
+				swprintf_s(buf, 192, UiText(item->labelId, item->label), MenuOnOff(g_crashGuard.autoClearDecals));
 				MenuRenumberItem(buf, _countof(buf), digit);
 				ui.Line(y, ui.cText, buf);
 				y += crashGuardLh + 6;
@@ -304,13 +268,13 @@ void CrashGuardHubMenuPaint(MenuPagePaint& ui) {
 			if (!item) break;
 			switch (item->action) {
 			case ClearDecalsMenuAction::ToggleEnabled:
-				swprintf_s(buf, 192, UiText(item->labelId, item->label), MenuOnOff(g_optCrashGuardAutoClearDecals));
+				swprintf_s(buf, 192, UiText(item->labelId, item->label), MenuOnOff(g_crashGuard.autoClearDecals));
 				MenuRenumberItem(buf, _countof(buf), digit);
-				ui.Line(y, MenuToggleStyle(g_optCrashGuardAutoClearDecals), buf);
+				ui.Line(y, MenuToggleStyle(g_crashGuard.autoClearDecals), buf);
 				y += lh + 6;
 				break;
 			case ClearDecalsMenuAction::CycleInterval:
-				swprintf_s(buf, 192, UiText(item->labelId, item->label), g_optCrashGuardClearDecalsInterval);
+				swprintf_s(buf, 192, UiText(item->labelId, item->label), g_crashGuard.clearDecalsInterval);
 				MenuRenumberItem(buf, _countof(buf), digit);
 				ui.Line(y, MenuChoiceLabel(buf, _countof(buf), digit, ui.cAdjust), buf);
 				y += lh + 6;
@@ -339,9 +303,9 @@ void CrashGuardHubMenuPaint(MenuPagePaint& ui) {
 			switch (kCacheOffloadMenuItems[i].action) {
 			case CacheOffloadMenuAction::Toggle: {
 				swprintf_s(buf, 192, UiText(UiId::CacheOffloadToggle, L"[1] 缓存搬运 %s"),
-				    MenuOnOff(g_optCacheOffload));
+				    MenuOnOff(g_cacheOffload.enabled));
 				MenuRenumberItem(buf, _countof(buf), digit);
-				ui.Line(y, MenuToggleStyle(g_optCacheOffload), buf);
+				ui.Line(y, MenuToggleStyle(g_cacheOffload.enabled), buf);
 				y += MenuDesignLineH() + 4;
 				y = SurfWrapDesign(y, RGB(255, 205, 55),
 				    UiText(UiId::CacheOffloadRestart, L"默认关闭，改开关后须完全退出并重启游戏。"), MenuHintGap());
@@ -387,9 +351,9 @@ void CrashGuardHubMenuPaint(MenuPagePaint& ui) {
 			}
 			case CacheOffloadMenuAction::ToggleHud: {
 				swprintf_s(buf, 192, UiText(UiId::CacheHudToggle, L"[4] 缓存搬运 HUD %s"),
-				    MenuOnOff(g_optCacheOffloadHud));
+				    MenuOnOff(g_cacheOffload.hud));
 				MenuRenumberItem(buf, _countof(buf), digit);
-				ui.Line(y, g_optCacheOffload ? MenuToggleStyle(g_optCacheOffloadHud) : ui.cMuted, buf);
+				ui.Line(y, g_cacheOffload.enabled ? MenuToggleStyle(g_cacheOffload.hud) : ui.cMuted, buf);
 				y += MenuDesignLineH() + 4;
 				y = SurfWrapDesign(y, ui.cHint,
 				    UiText(UiId::CacheHudToggleHint,
@@ -401,9 +365,9 @@ void CrashGuardHubMenuPaint(MenuPagePaint& ui) {
 			case CacheOffloadMenuAction::AdjustHudScale: {
 				swprintf_s(buf, 192,
 				    UiText(UiId::CacheHudSize, L"[5] 整体 【%d%%】  `-`/`=`  字号 【%d】  Shift+`-`/`=`"),
-				    g_cacheHudScale, g_cacheHudFont);
+				    g_cacheOffload.scale, g_cacheOffload.font);
 				MenuRenumberItem(buf, _countof(buf), digit);
-				ui.Line(y, g_optCacheOffload ? MenuShortcutLabel(buf, _countof(buf), digit, ui.cAdjust) : ui.cMuted,
+				ui.Line(y, g_cacheOffload.enabled ? MenuShortcutLabel(buf, _countof(buf), digit, ui.cAdjust) : ui.cMuted,
 				    buf);
 				y += MenuDesignLineH() + 4;
 				y = SurfWrapDesign(y, ui.cHint,
@@ -416,7 +380,7 @@ void CrashGuardHubMenuPaint(MenuPagePaint& ui) {
 			case CacheOffloadMenuAction::ResetHudPosition: {
 				wcsncpy_s(buf, _countof(buf), UiText(UiId::CacheHudReset, L"[6] 复位 HUD 位置（右上）"), _TRUNCATE);
 				MenuRenumberItem(buf, _countof(buf), digit);
-				ui.Line(y, g_optCacheOffload ? ui.cText : ui.cMuted, buf);
+				ui.Line(y, g_cacheOffload.enabled ? ui.cText : ui.cMuted, buf);
 				break;
 			}
 			default:

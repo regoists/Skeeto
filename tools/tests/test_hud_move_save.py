@@ -14,6 +14,7 @@ FIXTURE = r'''
 #include <cassert>
 #include "hud/shared/skeeto_hud_layout.h"
 #include "clientux/listen/skeeto_silent_si.h"
+#include "settings/skeeto_perf_guard_settings.h"
 #include <algorithm>
 #include "settings/skeeto_settings_save_schedule.h"
 
@@ -33,9 +34,10 @@ static int g_menuPage = 0;
 PAGE_IDS
 GAUGE_TYPE;
 static AmmoGaugeSettings g_ammoGauge{1};
-static bool g_optCacheOffload = false;
-static bool g_routeProgressAbs=false, g_cacheHudAbs=false, g_tongueCutAbs=true;
-static int g_routeProgressX=0, g_routeProgressY=0, g_cacheHudOffX=0, g_cacheHudOffY=0, g_cacheHudAlign=0;
+static CacheOffloadSettings s_cacheOffload;
+const CacheOffloadSettings& g_cacheOffload = s_cacheOffload;
+static bool g_routeProgressAbs=false, g_tongueCutAbs=true;
+static int g_routeProgressX=0, g_routeProgressY=0;
 static SiWarningHudSettings s_siWarning;
 static int g_tongueCutOffX=10, g_tongueCutOffY=10, g_tongueCutAlign=0;
 static int g_ammoSegOffX=10, g_ammoSegOffY=10;
@@ -52,7 +54,7 @@ static int ClampAdd(int v, int d, int lo, int hi) { v += d; if (v < lo) v = lo; 
 bool g_optHudResolutionScale = false;
 bool SurfGetScreenSize(int* w, int* h) { *w = 1920; *h = 1080; return true; }
 static void ClampAmmoSegHud() {}
-WARNING_NUDGE
+OWNER_MOVES
 static void ClampTongueCutHud() {}
 static void AmmoSegHudNudgeScreen(int dx, int dy) { HudNudgeAbs(&g_ammoSegAbs, &g_ammoSegOffX, &g_ammoSegOffY, 0, dx, dy); }
 static void SpeedNudgeScreen(int dx, int dy) { HudNudgeAbs(nullptr, &overlayX, &overlayY, 0, dx, dy); }
@@ -144,6 +146,12 @@ int main() {
 
     HoldOneSecond(kMenuPageSpeed, &overlayX);
     HoldOneSecond(kMenuPageAmmoGfxHud, &g_ammoSegOffX);
+    Show(kMenuPageCacheOffload); saves = 0;
+    Tick(true); Tick(false); Settle();
+    assert(!saves && !g_cacheOffload.position.absolute);
+    s_cacheOffload.enabled = true;
+    s_cacheOffload.position.absolute = true;
+    HoldOneSecond(kMenuPageCacheOffload, &s_cacheOffload.position.x);
     HoldOneSecond(kMenuPageSiWarningHud, &s_siWarning.position.x);
     HoldOneSecond(kMenuPageTongueCutHud, &g_tongueCutOffX);
     HoldOneSecond(kMenuPageOverlayAmmo, &overlayX);
@@ -292,7 +300,9 @@ def main():
     wrappers = dispatch[dispatch.index("// Movement operations"):dispatch.index("} // namespace")]
     warning = locate("skeeto_notice_hud_settings.cpp").read_text(encoding="utf-8-sig")
     si_move = block(warning, r"^void ClampSiWarningHud\(") + "\n" + block(warning, r"^void SiWarningHudNudge\(")
-    assert "SaveSettings" not in si_move
+    perf = locate("skeeto_perf_guard_settings.cpp").read_text(encoding="utf-8-sig")
+    owner_moves = si_move + "\n" + block(perf, r"^void CacheOffloadHudNudge\(")
+    assert "SaveSettings" not in owner_moves
     for name in ("MenuNudgeAmmoSeg", "MenuNudgeTongueCut", "MenuNudgeOverlayHud"):
         body = block(wrappers, rf"^void {name}\(")
         assert "SaveSettings" not in body, body
@@ -307,9 +317,9 @@ def main():
     # A new movable page needs no edit here: stub any owner operation the fixture does not model.
     owners = sorted(set(re.findall(r"MenuMovePx<(\w+)>", move_switch)))
     extra = "".join(f"STUB({name}) " for name in owners
-                    if not re.search(rf"\b{name}\b", FIXTURE + wrappers + si_move))
+                    if not re.search(rf"\b{name}\b", FIXTURE + wrappers + owner_moves))
     text = FIXTURE.replace("PAGE_IDS", ids).replace("PRODUCTION", extra + "\n" + production)
-    text = text.replace("WARNING_NUDGE", si_move)
+    text = text.replace("OWNER_MOVES", owner_moves)
     ammo = locate("skeeto_ammo_hud.h").read_text(encoding="utf-8-sig")
     text = text.replace("GAUGE_TYPE", block(ammo, r"^struct AmmoGaugeSettings "))
     # NativeUiMenuNudge is called with three arguments.

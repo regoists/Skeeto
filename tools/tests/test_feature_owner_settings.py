@@ -25,10 +25,33 @@ static void {prefix}FieldsReset() {{ SkeetoSettingsFieldsReset({table}, {count})
 """
 
 
+def cache_hud(folder):
+    inputs = locate("skeeto_menu_input_runtime.cpp").read_text(encoding="utf-8-sig")
+    choice = inputs[inputs.index("static int g_menuChoiceDigit"):inputs.index("static bool MenuEatsButtonCode")]
+    write_cpp(folder / "cache_menu_choice.inc", choice)
+    write_cpp(folder / "cache_test_clock.h", """#include "test_support/hud_layout_clock.h"
+SHORT TestKey(int);
+BOOL TestMemory(MEMORYSTATUSEX*);
+#define GetAsyncKeyState TestKey
+#define GlobalMemoryStatusEx TestMemory
+""")
+    write_cpp(folder / "skeeto_version.generated.h", '#define SKEETO_VERSION_W L"TEST"\n')
+    exe = folder / "cache_hud.exe"
+    compile_cpp([Path(__file__).with_name("test_cache_offload_hud.cpp"),
+                 CORE / "hud/satellite/skeeto_cache_offload_hud.cpp",
+                 CORE / "settings/skeeto_perf_guard_settings.cpp",
+                 CORE / "menu/pages/skeeto_crash_guard_menu.cpp",
+                 CORE / "settings/skeeto_settings_fields.cpp",
+                 CORE / "settings/skeeto_settings_registry.cpp",
+                 CORE / "hud/shared/skeeto_hud_layout.cpp",
+                 CORE / "shared/skeeto_ui_text.cpp"],
+                exe, flags=("/O2", "/MT", *CPP17, "/FIcache_test_clock.h"), includes=[folder, CORE])
+    check_fixture(exe)
+
+
 def main():
     clock = "skeeto_clock_hud.cpp"
     netgraph = "skeeto_netgraph_hud.cpp"
-    cache_hud = "skeeto_cache_offload_hud.cpp"
     feedback = "skeeto_hit_feedback.cpp"
     parts = [r"""
 #include <Windows.h>
@@ -56,7 +79,6 @@ static void EngEmitLocalSfxBus(const char*, float, SfxEmitBus) { ++emits; }
 """,
         definitions(clock, r"^(?:static )?(?:int|bool) g_(?:optClock|clock(?:Align|Abs|OffX|OffY|Font|Scale|LayoutFont|HudSawLayoutFont|Texture)) = [^;\n]+;", 10),
         definitions(netgraph, r"^(?:static )?(?:int|bool) g_(?:optNetGraphHud|netGraphHud(?:Detail|Align|Abs|OffX|OffY|Font|Scale|LayoutFont|Texture)) = [^;\n]+;", 10),
-        definitions(cache_hud, r"^(?:static )?(?:int|bool) g_(?:optCacheOffloadHud|cacheHud(?:Font|Abs|OffX|Dirty)) = [^;\n]+;", 5),
         definitions(feedback, r"^static std::atomic<unsigned> g_bloodSplat(?:Due|Cooldown)\{0\};", 2),
     ]
     # Some callers are above their implementations in production.
@@ -64,7 +86,6 @@ static void EngEmitLocalSfxBus(const char*, float, SfxEmitBus) { ++emits; }
     for file, functions in (
         (clock, ("ClockSettingsLoadBegin", "ClockSettingsLoadEnd", "ClampClockHud")),
         (netgraph, ("NetGraphSettingsLoadEnd", "ClampNetGraphHud")),
-        (cache_hud, ("CacheOffloadHudInvalidateFont", "CacheOffloadHudResetSettings", "ClampCacheOffloadHud")),
         (feedback, ("HitFeedbackToggleBloodSplat", "HitFeedbackBloodSplatReset",
                     "BloodSplatNoteHit", "HitFeedbackBloodSplatPaint")),
     ):
@@ -123,25 +144,6 @@ int main() {
     NetGraphSettingsLoadEnd();
     assert(g_netGraphHudFont == kHudFontMax && g_netGraphHudLayoutFont == kHudFontMax);
 
-    assert(!g_optCacheOffloadHud && g_cacheHudDirty && g_cacheHudFont == 16
-           && g_cacheHudScale == 100 && g_cacheHudAlign == 1 && !g_cacheHudAbs
-           && g_cacheHudOffX == 24 && g_cacheHudOffY == 168);
-    g_cacheHudDirty = false;
-    g_cacheHudAlign = -1; g_cacheHudFont = 1000; g_cacheHudScale = 103;
-    g_cacheHudOffX = -5; g_cacheHudOffY = 900;
-    ClampCacheOffloadHud();
-    assert(g_cacheHudAlign == 0 && g_cacheHudFont == kHudFontMax && g_cacheHudScale == 105
-           && g_cacheHudOffX == 0 && g_cacheHudOffY == 600 && !g_cacheHudDirty);
-    g_cacheHudAlign = 8; g_cacheHudAbs = true;
-    g_cacheHudOffX = 9000; g_cacheHudOffY = 6000;
-    ClampCacheOffloadHud();
-    assert(g_cacheHudAlign == 3 && g_cacheHudOffX == 7680 && g_cacheHudOffY == 4320);
-    g_optCacheOffloadHud = true;
-    CacheOffloadHudResetSettings();
-    assert(!g_optCacheOffloadHud && g_cacheHudDirty && g_cacheHudFont == 16
-           && g_cacheHudScale == 100 && g_cacheHudAlign == 1 && !g_cacheHudAbs
-           && g_cacheHudOffX == 24 && g_cacheHudOffY == 168);
-
     BloodSplatNoteHit();
     const auto due = g_bloodSplatDue.load();
     const auto cooldown = g_bloodSplatCooldown.load();
@@ -176,6 +178,7 @@ int main() {
         exe = folder / "case.exe"
         compile_cpp([cpp, CORE / "hud/shared/skeeto_hud_layout.cpp"], exe, flags=CPP17, includes=[CORE])
         check_fixture(exe)
+        cache_hud(folder)
     print("PASS feature-owned Clock, NetGraph, Cache Offload HUD and Blood Splat settings and lifecycle")
 
 
