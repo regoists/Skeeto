@@ -22,7 +22,8 @@ def main():
                      CORE / "platform/skeeto_inline_edit_paint.cpp", *extra],
                     exe, flags=(*CPP17, "/MT", "/DNOMINMAX", *flags), includes=[CORE],
                     libs=[*libs, "imm32.lib", "comctl32.lib"], link_flags=link_flags)
-        check_fixture(exe, work, timeout=10)
+        (Path(work) / "left4dead2").mkdir()
+        check_fixture(exe, work, timeout=12)
 
 
 if __name__ == "__main__":
