@@ -69,8 +69,8 @@ static DWORD g_silentSiScanAt = 0;
 static DWORD g_silentSiPrepareRetryAt = 0;
 static DWORD g_silentSiTestAt = 0;
 static bool g_silentSiSuppressExistingOnce = false;
-static bool g_silentSiSoundsPrepared = false;
-static int g_silentSiSoundsPreparedMode = -1; // which source the precache above belongs to
+// A failed source change must not inherit readiness from the previous bank.
+static int g_silentSiPreparedSource = -1;
 
 static const char* const kSilentSiClassSound[7] = {
 	nullptr,
@@ -121,8 +121,7 @@ static const char* SilentSiPickSound(int zombieClass, void* entity) {
 }
 
 static bool SilentSiPrepareSounds() {
-	if (g_silentSiSoundsPrepared && g_silentSiSoundsPreparedMode == g_silentSiSettings.source)
-		return true;
+	const int source = g_silentSiSettings.source;
 	if (!g_engineSound || !IfaceAlive(g_engineSound)) return false;
 	using IsPrecachedFn = bool(__thiscall*)(void*, const char*);
 	using PrecacheFn = bool(__thiscall*)(void*, const char*, bool, bool);
@@ -137,7 +136,7 @@ static bool SilentSiPrepareSounds() {
 		ok = false;
 		return false;
 	};
-	if (g_silentSiSettings.source == 1) {
+	if (source == 1) {
 		for (int i = 1; i <= 6; ++i) {
 			if (!want(kSilentSiMusicSound[i])) want(kSilentSiClassSound[i]);
 		}
@@ -146,13 +145,12 @@ static bool SilentSiPrepareSounds() {
 		want(kSilentSiFemaleBoomerSound);
 	}
 	if (!ok) return false;
-	g_silentSiSoundsPreparedMode = g_silentSiSettings.source;
-	g_silentSiSoundsPrepared = true;
+	g_silentSiPreparedSource = source;
 	return true;
 }
 
 static int SilentSiEmit(int index, const char* sample, const float origin[3]) {
-	if (!g_silentSiSoundsPrepared) return -1;
+	if (g_silentSiPreparedSource != g_silentSiSettings.source) return -1;
 	return EngEmitLocalSpatialVoice(index, sample, origin);
 }
 
@@ -166,7 +164,7 @@ void SilentSiClear(bool suppressExisting) {
 }
 
 void SilentSiOnLevelInit() {
-	g_silentSiSoundsPrepared = false;
+	g_silentSiPreparedSource = -1;
 	SilentSiClear();
 	if (g_silentSiSettings.enabled) SilentSiPrepareSounds();
 }
@@ -174,7 +172,7 @@ void SilentSiOnLevelInit() {
 void SilentSiToggle() {
 	g_silentSiSettings.enabled = !g_silentSiSettings.enabled;
 	SilentSiClear(g_silentSiSettings.enabled && EngInGame());
-	g_silentSiSoundsPreparedMode = -1;
+	g_silentSiPreparedSource = -1;
 	if (g_silentSiSettings.enabled && SilentSiPrepareSounds() && EngInGame())
 		g_silentSiTestAt = GetTickCount() + 450u;
 }
@@ -189,9 +187,10 @@ void SilentSiToggleProximity() {
 
 void SilentSiCycleSource() {
 	g_silentSiSettings.source = (g_silentSiSettings.source + 1) % 2;
-	g_silentSiSoundsPreparedMode = -1;
+	g_silentSiPreparedSource = -1;
+	if (!g_silentSiSettings.enabled) return;
 	SilentSiPrepareSounds();
-	if (g_silentSiSettings.enabled && EngInGame())
+	if (EngInGame())
 		g_silentSiTestAt = GetTickCount() + 450u;
 }
 
@@ -289,7 +288,7 @@ void SilentSiTick() {
 	// LevelInit can run before IEngineSound is ready. Retry preparation from the
 	// game-thread tick so an enabled source does not remain permanently
 	// silent after that one early failure.
-	if (!g_silentSiSoundsPrepared && (!g_silentSiPrepareRetryAt
+	if (g_silentSiPreparedSource != g_silentSiSettings.source && (!g_silentSiPrepareRetryAt
 		|| (LONG)(now - g_silentSiPrepareRetryAt) >= 0)) {
 		g_silentSiPrepareRetryAt = now + 1000u;
 		(void)SilentSiPrepareSounds();
