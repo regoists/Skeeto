@@ -36,7 +36,6 @@
 #include "hud/satellite/skeeto_cache_offload_hud.h"
 #include "hud/satellite/skeeto_chapstats_score_hud.h"
 #include "hud/satellite/skeeto_clock_hud.h"
-#include "hud/satellite/skeeto_clock_hud_externs.h"
 #include "hud/satellite/skeeto_elim_hud.h"
 #include "hud/satellite/skeeto_fire_gate_hud.h"
 #include "hud/satellite/skeeto_haz_hud.h"
@@ -106,7 +105,7 @@ static bool HudAnyCustomPaintWanted() {
 	if (HudMenuCustomPaintPage()) return true;
 	if (LastMusicNoticeWanted()) return true;
 	if (CacheOffloadHudWanted()) return true;
-	if (HudSuitesWanted() || skeeto_nav::PresentationActive() || g_elimHud.enabled || g_optClock || g_optSpeed || g_optTimer || g_optMapHud || g_optNetGraphHud || g_memoryHud.enabled
+	if (HudSuitesWanted() || skeeto_nav::PresentationActive() || g_elimHud.enabled || g_clockHud.enabled || g_optSpeed || g_optTimer || g_optMapHud || g_optNetGraphHud || g_memoryHud.enabled
 		|| PresenceHudEnabled()) return true;
 	if (g_overlayHudSettings.AnyEnabled()) return true;
 	if (NativeWorldNamesWanted() || TeamWorldNamesWanted() || g_optTeamHud || (!g_worldHudRealism && g_optTeamWorldHud)
@@ -220,7 +219,7 @@ void PaintGameScene(render_probe::Paint& renderProbe, const SuiteInteraction& in
 		}
 		renderProbe.Enter(render_probe::Hud);
 		const bool drawElim = customHudVisible && HudWantsDraw(g_elimHud.enabled, kMenuPageElimHud);
-		if (customHudVisible && HudWantsDraw(g_optClock, kMenuPageWorldClock)) ClockPaintHud();
+		if (customHudVisible && HudWantsDraw(g_clockHud.enabled, kMenuPageWorldClock)) ClockPaintHud();
 		const bool suiteFrame = customHudVisible && playableWorld && HudSuitesBegin();
 		const bool netGraph = customHudVisible && HudWantsDraw(g_optNetGraphHud, kMenuPageNetGraphHud);
 		if (netGraph || (suiteFrame && HudSuitePartEnabled(HudPartNetwork))) NetGraphHudSample();

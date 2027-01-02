@@ -50,7 +50,7 @@ BOOL TestMemory(MEMORYSTATUSEX*);
 
 
 def main():
-    clock = "skeeto_clock_hud.cpp"
+    clock = locate("skeeto_clock_hud.cpp").read_text(encoding="utf-8-sig")
     netgraph = "skeeto_netgraph_hud.cpp"
     feedback = "skeeto_hit_feedback.cpp"
     parts = [r"""
@@ -59,7 +59,11 @@ def main():
 #include <cassert>
 #include <cstdio>
 #include <cstring>
+#include <algorithm>
 #include "settings/skeeto_settings_fields.cpp"
+#include "settings/skeeto_settings_registry.cpp"
+#include "shared/skeeto_bounded_step.h"
+#include "hud/satellite/skeeto_clock_hud.h"
 #include "test_support/settings_capture.h"
 #include "hud/shared/skeeto_hud_layout.h"
 #include "settings/skeeto_settings_save_schedule.h"
@@ -77,63 +81,65 @@ static bool EngDrawingLoading() { return loading; }
 enum class SfxEmitBus { InterruptFeedback, ClientUx };
 static void EngEmitLocalSfxBus(const char*, float, SfxEmitBus) { ++emits; }
 """,
-        definitions(clock, r"^(?:static )?(?:int|bool) g_(?:optClock|clock(?:Align|Abs|OffX|OffY|Font|Scale|LayoutFont|HudSawLayoutFont|Texture)) = [^;\n]+;", 10),
+        clock[clock.index("static ClockHudSettings clockHud"):clock.index("void ClockNudgeScreen(")],
+        clock[clock.index("static const SkeetoSettingsField kClockHudFields"):],
         definitions(netgraph, r"^(?:static )?(?:int|bool) g_(?:optNetGraphHud|netGraphHud(?:Detail|Align|Abs|OffX|OffY|Font|Scale|LayoutFont|Texture)) = [^;\n]+;", 10),
         definitions(feedback, r"^static std::atomic<unsigned> g_bloodSplat(?:Due|Cooldown)\{0\};", 2),
     ]
     # Some callers are above their implementations in production.
-    parts.append("void ClampClockHud(); static void ClampNetGraphHud(); static void NetGraphHudClearSample() {}")
+    parts.append("static void ClampNetGraphHud(); static void NetGraphHudClearSample() {}")
     for file, functions in (
-        (clock, ("ClockSettingsLoadBegin", "ClockSettingsLoadEnd", "ClampClockHud")),
         (netgraph, ("NetGraphSettingsLoadEnd", "ClampNetGraphHud")),
         (feedback, ("HitFeedbackToggleBloodSplat", "HitFeedbackBloodSplatReset",
                     "BloodSplatNoteHit", "HitFeedbackBloodSplatPaint")),
     ):
         parts.extend(require_block(locate(file), rf"^(?:static )?void {name}\(") for name in functions)
-    parts.append(field_owner(clock, "Clock", "kClockHudFields"))
     parts.append(field_owner(netgraph, "NetGraph", "kNetgraphHudFields"))
     parts.append(require_block(locate(netgraph), r"^static void NetgraphHudSettingsReset\("))
     parts.append(r"""
 int main() {
-    assert(!g_optClock && g_clockFont == 26 && g_clockLayoutFont == 26 && !g_clockTexture);
-    ClockSettingsLoad("clock_texture", "1");
-    assert(g_clockTexture);
-    FILE* saved = tmpfile();
-    assert(saved);
-    ClockSettingsSave(saved);
-    rewind(saved);
-    char ini[512]{};
-    fread(ini, 1, sizeof(ini) - 1, saved);
-    fclose(saved);
-    assert(strstr(ini, "clock_texture=1"));
-    ClockFieldsReset();
-    assert(!g_clockTexture);
-    ClockSettingsLoadBegin();
-    ClockSettingsLoad("clock_font", "40");
-    ClampClockHud();
+    assert(!g_clockHud.enabled && g_clockHud.font == 26 && g_clockHud.layoutFont == 26 && !g_clockHud.texture);
+    SkeetoSettingsLoadLine("clock_texture=1");
+    assert(g_clockHud.texture);
+    static SkeetoSettingsSnapshot snapshot;
+    assert(SkeetoSettingsSaveAll(snapshot));
+    assert(strstr(snapshot.Data(), "clock_texture=1"));
+    SkeetoSettingsResetAll();
+    assert(!g_clockHud.texture);
+    SkeetoSettingsLoadLine("clock_font=40");
+    SkeetoSettingsLoadLine("clock_scale=103");
     ClockSettingsLoadEnd();
-    assert(g_clockLayoutFont == 40);
-    ClockSettingsLoadBegin();
-    ClockSettingsLoad("clock_font", "32");
-    ClockSettingsLoad("clock_layout_font", "999");
-    ClampClockHud();
+    assert(g_clockHud.layoutFont == 40 && g_clockHud.scale == 105);
+    SkeetoSettingsResetAll();
+    SkeetoSettingsLoadLine("clock_font=32");
+    SkeetoSettingsLoadLine("clock_layout_font=999");
     ClockSettingsLoadEnd();
-    assert(g_clockFont == 32 && g_clockLayoutFont == kHudFontMax);
-    ClockSettingsLoadBegin();
-    ClockSettingsLoad("clock_layout_font", "invalid");
-    ClampClockHud();
+    assert(g_clockHud.font == 32 && g_clockHud.layoutFont == kHudFontMax);
+    SkeetoSettingsResetAll();
+    SkeetoSettingsLoadLine("clock_font=32");
+    SkeetoSettingsLoadLine("clock_layout_font=invalid");
+    SkeetoSettingsLoadLine("clock_scale=-500");
+    SkeetoSettingsLoadLine("clock_abs=1");
+    SkeetoSettingsLoadLine("clock_offset_x=900");
     ClockSettingsLoadEnd();
-    assert(g_clockLayoutFont == 32); // a prior explicit key must not leak to the next load
+    assert(g_clockHud.layoutFont == 32 && g_clockHud.scale == kHudScaleMin);
+    clockFonts = {2, 3, 32, 24};
+    ClockHudApplyEdit(ClockHudEdit::ToggleTexture, 0);
+    ClockHudApplyEdit(ClockHudEdit::AdjustFont, 1);
+    assert(!clockFonts.time && !clockFonts.date && g_clockHud.font == 34 && g_clockHud.layoutFont == 32);
+    ClockHudApplyEdit(ClockHudEdit::ResetPosition, 0);
+    assert(!g_clockHud.absolute && g_clockHud.align == 1 && g_clockHud.x == 16 && g_clockHud.y == 16);
+    assert(g_clockHud.texture && g_clockHud.font == 34 && g_clockHud.scale == kHudScaleMin);
 
     assert(!g_optNetGraphHud && g_netGraphHudFont == 18 && g_netGraphHudLayoutFont == 18);
     assert(!g_netGraphHudTexture);
     NetGraphSettingsLoad("netgraphhud_texture", "1");
     assert(g_netGraphHudTexture);
-    saved = tmpfile();
+    FILE* saved = tmpfile();
     assert(saved);
     NetGraphSettingsSave(saved);
     rewind(saved);
-    memset(ini, 0, sizeof(ini));
+    char ini[512]{};
     fread(ini, 1, sizeof(ini) - 1, saved);
     fclose(saved);
     assert(strstr(ini, "netgraphhud_texture=1"));

@@ -231,7 +231,7 @@ int main() {
     // Each consumer alone, with and without an unrelated clock opening the HUD block.
     for (int clock = 0; clock < 2; ++clock) {
         auto alone = [&](Any& option, const char* call) {
-            Reset(); on["HudAnyCustomPaintWanted"] = clock; g_optClock = clock; option = 1; Dispatch();
+            Reset(); on["HudAnyCustomPaintWanted"] = clock; g_clockHud.enabled = clock; option = 1; Dispatch();
             assert(Count(call) == 1 && Count("ClockPaintHud") == clock);
             option = 0; Dispatch(); assert(Count(call) == 0 && Count("ClockPaintHud") == clock);
         };
@@ -447,10 +447,13 @@ def stubbed(dispatch, production=()):
                 "HudSuitesPaint", "HudSuitePartEnabled", "InteractHudPaint", "WorldNoticePaint",
                 "ClientUxPaintThrowLand"}
     functions = sorted(set(re.findall(r"\b([A-Za-z_]\w*)\s*\(", dispatch)) - keywords - set(production))
-    variables = sorted((set(re.findall(r"(?<![\w.])(g_\w+|k[A-Z]\w+|HudPart\w+)\b(?!\s*\()", dispatch))
-                        | {"g_optPauseSampling", "g_hudPostMissionQuiet", "g_optClock"}))
-    settings = [name for name in variables if name.endswith("Settings") or name in ("g_memoryHud", "g_voiceHud", "g_supplyScanHud", "g_elimHud")]
-    plain = [name for name in variables if name not in settings and name not in production and name not in {"g_upgradeAmmoHud", "g_ammoGauge", "g_throwLand"}]
+    variables = set(re.findall(r"(?<![\w.])(g_\w+|k[A-Z]\w+|HudPart\w+)\b(?!\s*\()", dispatch))
+    variables -= set(production) | {"g_upgradeAmmoHud", "g_ammoGauge", "g_throwLand"}
+    # Infer read-only settings views from the fields this pass consumes. Atomic
+    # values use .load() on Any. Production settings above keep their real gates.
+    views = set(re.findall(r"\b(g_\w+)\.(?!load\b)\w+", dispatch))
+    settings = sorted(variables & views)
+    plain = sorted(variables - views)
     stubs = [f"static Any {name};" for name in plain]
     stubs += [f"static Settings {name};" for name in settings]
     stubs.append("static int previewPage = 0;")
@@ -539,7 +542,7 @@ int main() {
     }
     for (int clock : {0, 1}) for (int pause : {0, 1}) {
         Ready();
-        g_optClock = clock;
+        g_clockHud.enabled = clock;
         WorldTankPredictEdit(TankPredictEdit::ToggleMaster);
         Dispatch();
         assert(Count("sample") == 1);
