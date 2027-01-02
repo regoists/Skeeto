@@ -468,8 +468,8 @@ SKEETO_MENU_ROUTE(kMenuPagePhilosophy, (), PhilosophyMenuKey, MenuIgnoreInput, 1
 	PhilosophyPaint(cText); footerNav())
 SKEETO_MENU_ROUTE(kMenuPageSponsor, (), SponsorMenuKey, MenuIgnoreInput, 1, nullptr, false, false,
 	SponsorMenuPaint())
-SKEETO_MENU_ROUTE(kMenuPageMacros, (kMacroMenuItems), MacroMenuKey, MenuIgnoreInput, MenuRowPages(kMacroMenuItems), nullptr, false, false,
-	MacroMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted))
+SKEETO_MENU_ROUTE(kMenuPageMacros, (kMacroMenuItems), MacroMenuKey, MenuIgnoreInput, MacroMenuPageCount(), nullptr, false, false,
+	MacroMenuPaint(painter))
 #else
 #error Define SKEETO_MENU_IMPORT_PAGES or SKEETO_MENU_ROUTE before including this file.
 #endif
