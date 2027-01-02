@@ -96,6 +96,57 @@ class EnglishSources(unittest.TestCase):
             self.assertIn("Toggle{1}", after[root / "ui_ids/hud.generated.h"])
             self.assertIn("NewToggle{2}", after[root / "ui_ids/hud.generated.h"])
 
+    def test_retiring_middle_and_last_slots_keeps_names_and_fallback_stable(self):
+        with tempfile.TemporaryDirectory() as folder:
+            work = Path(folder)
+            shared = work / "shared"
+            sources = shared / "ui_en"
+            sources.mkdir(parents=True)
+            (sources / "main.inc").write_text(
+                'SKEETO_UI(0, First, L"First")\nSKEETO_UI(2, Next, L"Next")\n'
+                'SKEETO_UI(Gamma, L"G")\nSKEETO_UI(Alpha, L"A")\n', encoding="utf-8")
+            old = sources / "old.inc"
+            old.write_text('SKEETO_UI(1, Middle, L"M")\nSKEETO_UI(3, Last, L"L")\n', encoding="utf-8")
+            before = dict(catalog_files(project_labels(shared), shared))
+            old.write_text("SKEETO_UI_RETIRED(1)\nSKEETO_UI_RETIRED(3)\n", encoding="utf-8")
+            after = dict(catalog_files(project_labels(shared), shared))
+            self.assertEqual({p.name for p in before if before[p] != after[p]},
+                             {"skeeto_ui_en.inc", "old.generated.h"})
+            self.assertNotIn("UiToken", after[shared / "ui_ids/old.generated.h"])
+            for path, content in after.items():
+                path.parent.mkdir(exist_ok=True)
+                path.write_text(content, encoding="utf-8")
+
+            cpp = write_cpp(work / "retired.cpp", r"""
+#include "shared/ui_ids/count.generated.h"
+#include "shared/ui_ids/main.generated.h"
+#include "shared/ui_ids/old.generated.h"
+#include <cassert>
+#include <cwchar>
+
+static_assert(UiId::First == UiToken{0} && UiId::Next == UiToken{2});
+static_assert(UiId::Alpha == UiToken{4} && UiId::Gamma == UiToken{5});
+static_assert(UiId::Count == UiToken{6} && kUiTextCapacity == 1024);
+
+int main() {
+    const wchar_t* fallback = L"中文";
+    assert(UiText(UiId::Next, fallback) == fallback);
+    assert(UiText(UiToken{1}, fallback) == fallback);
+    g_uiEnglish = true;
+    assert(std::wcscmp(UiText(UiId::First, fallback), L"First") == 0);
+    assert(std::wcscmp(UiText(UiId::Next, fallback), L"Next") == 0);
+    assert(std::wcscmp(UiText(UiId::Alpha, fallback), L"A") == 0);
+    assert(!g_uiEnglishText[1] && !g_uiEnglishText[3]);
+    assert(UiText(UiToken{1}, fallback) == fallback);
+    assert(UiText(UiToken{3}, fallback) == fallback);
+    assert(UiText(UiId::Count, fallback) == fallback);
+}
+""")
+            exe = work / "retired.exe"
+            compile_cpp([cpp, CORE / "shared/skeeto_ui_text.cpp"], exe,
+                        flags=(*CPP17, "/W4", "/WX"), includes=[work, CORE])
+            check_fixture(exe)
+
     def test_orphaned_header_cannot_alias_a_new_label(self):
         with tempfile.TemporaryDirectory() as work:
             root = Path(work)
@@ -164,6 +215,12 @@ class EnglishSources(unittest.TestCase):
                 ("// no labels", "Empty UI catalog"),
                 ('SKEETO_UI(Beta, L"duplicate")', "duplicate token"),
                 ('SKEETO_UI(0, Other, L"duplicate")', "duplicate order"),
+                ("SKEETO_UI_RETIRED(0)", "duplicate order"),
+                ('SKEETO_UI_RETIRED(1)\nSKEETO_UI(1, Other, L"duplicate")', "duplicate order"),
+                ("SKEETO_UI_RETIRED(1)\nSKEETO_UI_RETIRED(1)", "duplicate order"),
+                ('SKEETO_UI(2, Other, L"sparse")', "Missing UI slot 1"),
+                ("SKEETO_UI_RETIRED(4294967295)", "Missing UI slot 1"),
+                ("SKEETO_UI_RETIRED(-1)", "expected one"),
                 ('SKEETO_UI(Other, L"")', "empty translation"),
                 ('SKEETO_UI(Other, "missing wide prefix")', "expected one"),
                 ('SKEETO_UI(Count, L"reserved")', "invalid UI token"),
