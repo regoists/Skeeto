@@ -15,7 +15,7 @@ def main():
                       if line.startswith("unsigned g_worldNoticeTextureStyles = "))
     header = (base / "hud/satellite/skeeto_hud.h").read_text(encoding="utf-8-sig")
     enum = header[header.index("enum class WorldNoticeBadge"):header.index("extern unsigned g_worldNoticeTextureStyles")]
-    menu = (base / "menu/pages/skeeto_client_feature_menu.h").read_text(encoding="utf-8-sig")
+    menu = (base / "menu/pages/skeeto_world_hud_menu.cpp").read_text(encoding="utf-8-sig")
     pages = "\n".join("constexpr int " + name + " = " + value + ";"
                       for name, value in re.findall(
                           r"SKEETO_MENU_PAGE\((kMenuPageWorldNotice\w+), (\d+)\)",
@@ -161,8 +161,8 @@ int main() {
     with TemporaryDirectory(prefix="skeeto-world-notice-style-") as temp:
         scale = (base / "hud/shared/skeeto_world_hud_scale.h").read_text(encoding="utf-8").replace("#pragma once", "")
         compile_run(scale + prelude + enum + style_line + "\n" + load_styles + pages + "\n"
-                    + block(menu, "inline constexpr WorldNoticeBadge WorldNoticeMenuBadge") + "\n"
-                    + block(menu, "inline WorldNoticeBadge WorldNoticeMenuStyleBadge") + "\n"
+                    + block(menu, "static constexpr WorldNoticeBadge WorldNoticeMenuBadge") + "\n"
+                    + block(menu, "static WorldNoticeBadge WorldNoticeMenuStyleBadge") + "\n"
                     + "\n".join(block(source, name) for name in names)
                     + cases, Path(temp))
     print("PASS world feedback textures, independent self/teammate art, and absent/failed textures")

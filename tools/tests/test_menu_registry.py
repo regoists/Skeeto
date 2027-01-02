@@ -55,7 +55,7 @@ _engine_paint = function_body(HOST, "void __fastcall Hooked_EnginePaint(")
 ROUTES = menu_routes.load()
 _root_paint = function_body(SHELL_HEADER, "void MenuShellRootPaint(")
 _root_key = function_body(source("skeeto_menu_shell_pages.cpp"), "bool MenuShellRootKey(")
-_world_paint = function_body(source("skeeto_client_feature_menu.h"), "void WorldHudHubMenuPaint(")
+_world_paint = function_body(source("skeeto_world_hud_menu.cpp"), "void WorldHudHubMenuPaint(")
 _script_key = function_body(source("skeeto_skeeto_script_menu.cpp"), "bool SkeetoScriptHubMenuKey(")
 _feature_key = function_body(source("skeeto_client_feature_menu.cpp"), "bool ClientFeatureHubMenuKey(")
 _sound_key = function_body(source("skeeto_sound_volume_menu.cpp"), "bool SoundVolumeMenuKey(")
@@ -75,7 +75,7 @@ root_items = table_body(source("skeeto_menu_shell_pages.h"), "kMenuRootItems")
 setup_items = table_body(source("skeeto_ui_main_menu.h"), "kMainUiSetupItems")
 combat_items = table_body(source("skeeto_combat_visual_menu.h"), "kCombatVisualMenuItems")
 nav_items = table_body(source("skeeto_navigation_menu.h"), "kNavCategoryItems")
-world_items = table_body(source("skeeto_client_feature_menu.h"), "kWorldHudMenu")
+world_items = table_body(source("skeeto_world_hud_menu.h"), "kWorldHudMenu")
 sound_items = table_body(source("skeeto_sound_volume_menu.h"), "kSoundVolumeMenuItems")
 script_items = table_body(source("skeeto_skeeto_script_menu.h"), "kSkeetoScriptMenuItems")
 style_items = table_body(source("skeeto_menu_shell_pages.h"), "kMenuStyleItems")
@@ -148,18 +148,18 @@ assert "WorldHudMenuAction::ToggleTankRockPath, -1" in world_items
 assert "WorldHudMenuAction::ToggleCorpseMark, -1" in world_items
 assert "WorldHudMenuAction::ToggleDownedMark, -1" in world_items
 assert "WorldHudMenuAction::OpenPage, kMenuPageSiHeadMark" in world_items
-assert ROUTES["kMenuPageWorldHud"].pages == "WorldHudMenuPageCount()"
-assert "WorldHudMenuItemAt(g_menuSub, row + 1)" in _world_paint
-world_key_fn = function_body(source("skeeto_client_feature_menu.cpp"), "bool WorldHudPagesMenuKey(")
-assert "WorldHudMenuItemAt(g_menuSub, digit)" in world_key_fn, "world HUD paint and input must share row lookup"
+assert ROUTES["kMenuPageWorldHud"].pages == "MenuRowPages(kWorldHudMenu)"
+assert "MenuRowAt(kWorldHudMenu, g_menuSub, row + 1)" in _world_paint
+world_key_fn = function_body(source("skeeto_world_hud_menu.cpp"), "bool WorldHudPagesMenuKey(")
+assert "MenuRowAt(kWorldHudMenu, g_menuSub, digit)" in world_key_fn, "world HUD paint and input must share row lookup"
 assert "WorldHudMenuItemEnabled(item->action)" in _world_paint
 assert "ToggleNoticeStyle" not in world_items
 for feedback in ("MeleeSkeet", "Level", "Skeet", "TongueCut", "MeleeCrown", "Crown", "RockSkeet", "TankSlayer", "BlackWhite"):
     assert f"WorldHudMenuAction::Toggle{feedback}, kMenuPageWorldNotice{feedback}" in world_items
     assert ROUTES[f"kMenuPageWorldNotice{feedback}"].paint.startswith("WorldNoticeSettingsPaint(")
-assert "MenuNavigate(notice.item ? kMenuPageWorldHud : kMenuPageRoot);" in world_key_fn
+assert "MenuNavigate(notice ? kMenuPageWorldHud : kMenuPageRoot);" in world_key_fn
 assert "WorldNoticeMenuStyleBadge(g_menuPage, digit)" in world_key_fn
-world_adjust_fn = function_body(source("skeeto_client_feature_menu.cpp"), "bool WorldHudPagesMenuAdjust(int dir) {")
+world_adjust_fn = function_body(source("skeeto_world_hud_menu.cpp"), "bool WorldHudPagesMenuAdjust(int dir) {")
 assert "return MenuSelectChoice(digit);" in world_key_fn
 assert "WorldNoticeMenuStyleBadge(g_menuPage, digit)" in world_adjust_fn
 assert "g_worldNoticeTextureStyles ^= WorldNoticeBadgeBit(badge);" in world_adjust_fn
@@ -174,7 +174,7 @@ assert throw_actions == ["ToggleEnabled", "CycleStyle", "CycleRefreshRate", "Cyc
 assert "WorldHudMenuAction::OpenPage, kMenuPageThrowLand" in world_items
 assert "ThrowLand" not in combat_items, "throw preview belongs only to world HUD"
 # Throw-land and Necola rows paint/key in their page modules, not MenuPaintEngine.
-throw_paint = function_body(source("skeeto_client_feature_menu.h"), "void ClientFeatureHubMenuPaint(")
+throw_paint = function_body(source("skeeto_client_feature_menu.cpp"), "void ClientFeatureHubMenuPaint(")
 throw_keys = _feature_key
 necola_paint = function_body(source("skeeto_platform_menu.cpp"), "void NecolaStartupMenuPaint(")
 necola_key = function_body(source("skeeto_platform_menu.cpp"), "bool PlatformMenuKey(")
@@ -183,7 +183,7 @@ for action in throw_actions:
     assert f"case ThrowLandMenuAction::{action}:" in throw_keys
 assert "MenuRowAt(kThrowLandMenuItems, g_menuSub, digit)" in throw_keys
 assert "MenuNavigate(kMenuPageWorldHud, ThrowLandParentSubpage());" in throw_keys, "return preserves the world HUD entry page"
-assert "static_assert(ThrowLandParentSubpage() >= 0" in source("skeeto_client_feature_menu.h")
+assert "static_assert(ThrowLandParentSubpage() >= 0" in source("skeeto_client_feature_menu.cpp")
 root_targets = re.findall(r"MenuRootAction::\w+,\s*(kMenuPage\w+|-1)", root_items)
 assert root_targets[18:] == [
     "kMenuPageCrashGuard",
@@ -197,10 +197,10 @@ assert "case NecolaStartupMenuAction::ToggleAutoload:" in necola_key
 assert "MenuRowAt(kNecolaStartupMenuItems, g_menuSub, digit)" in necola_key
 assert re.search(r"(?m)^(?:static )?bool g_optNecolaAutoload = true;", source("skeeto_listen_local_settings.cpp"))
 assert 'SkeetoField("necola_autoload", g_optNecolaAutoload)' in source("skeeto_listen_local_settings.cpp")
-world_action_body = cpp_body(source("skeeto_client_feature_menu.h"), r"\benum\s+class\s+WorldHudMenuAction\b")
+world_action_body = cpp_body(source("skeeto_world_hud_menu.h"), r"\benum\s+class\s+WorldHudMenuAction\b")
 world_actions = re.findall(r"^\s*(\w+),?\s*$", world_action_body, re.MULTILINE)
-world_enabled = function_body(source("skeeto_client_feature_menu.h"), "inline bool WorldHudMenuItemEnabled(WorldHudMenuAction action) {")
-world_key_start = world_key_fn.index("if (g_menuPage == kMenuPageWorldHud || notice.item) {")
+world_enabled = function_body(source("skeeto_world_hud_menu.cpp"), "static bool WorldHudMenuItemEnabled(WorldHudMenuAction action) {")
+world_key_start = world_key_fn.index("if (g_menuPage == kMenuPageWorldHud || notice) {")
 world_key = world_key_fn[world_key_start:world_key_fn.index("if (g_menuPage == kMenuPageStaggerHud) {", world_key_start)]
 assert world_actions[-5:] == ["ToggleFriendlyFireDamage", "ToggleTankRockPath", "ToggleRockSkeet", "ToggleCorpseMark", "ToggleDownedMark"]
 for action in world_actions:
@@ -380,7 +380,7 @@ assert "SkeetoScriptMenuAction::OpenParry, kMenuPageParryFlash" in script_items
 assert "OpenGunFeel" not in script_items
 assert "SkeetoScriptMenuAction::ToggleIncapRoll" in script_items
 assert "item->action == SkeetoScriptMenuAction::OpenParry" in _script_key
-assert "ParryFlashMenuItemAt(g_menuSub, digit)" in _feature_key
+assert "MenuRowAt(kParryFlashMenuItems, g_menuSub, digit)" in _feature_key
 
 assert initializer_count(style_items) == 14
 assert "MenuStylePageCount()" in SHELL_HEADER

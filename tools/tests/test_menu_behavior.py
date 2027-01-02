@@ -490,7 +490,7 @@ def check_exercise_page(tree: Tree, run: Run, toggle: int, count: int) -> None:
 
 def extension_exercises(work: Path) -> None:
     """Three routine changes in a mirrored tree. Nothing here ships."""
-    feature = PAGES + "skeeto_client_feature_menu.h"
+    feature = PAGES + "skeeto_world_hud_menu.h"
     ids = CORE + "menu/shell/skeeto_menu_page_ids.inl"
     next_page = max(menu_page_ids().values()) + 1
     routes = CORE + "menu/shell/skeeto_menu_routes.inl"

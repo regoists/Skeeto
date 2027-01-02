@@ -123,35 +123,42 @@ with tempfile.TemporaryDirectory(prefix="skeeto-menu-routes-") as temp:
 print(f"PASS menu routes: {len(routes)} pages, {len(movable)} movable, row digits for 1/9/10/18/19 rows")
 
 # Drive one production page: painted digit, key handler and save count must agree.
-head = (CORE / "menu/pages/skeeto_client_feature_menu.h").read_text(encoding="utf-8-sig")
-impl = (CORE / "menu/pages/skeeto_client_feature_menu.cpp").read_text(encoding="utf-8-sig")
-page_h = (CORE / "menu/shell/skeeto_menu_page.h").read_text(encoding="utf-8-sig")
-renumber = block(page_h, r"^inline void MenuRenumberItem\(")
-table = head[head.index("enum class SiHeadMarkMenuAction"):head.index("enum class StaggerHudMenuAction")]
-at = head.index("void SiHeadMarkMenuPaint(")
-paint = "template <class Line, class Rule, class Footer, class OnOff, class Col, class PageNav>\n" + block(head[at:], r"^void SiHeadMarkMenuPaint\(")
+impl = (CORE / "menu/pages/skeeto_world_hud_menu.cpp").read_text(encoding="utf-8-sig")
+paint = block(impl, r"^void SiHeadMarkMenuPaint\(")
 branch = block(impl, r"^\s*if \(g_menuPage == kMenuPageSiHeadMark\) \{")
-ids = sorted(set(re.findall(r"UiId::(\w+)", table + paint)))
 digits = r'''
 #include <Windows.h>
 #include <cassert>
 #include <string>
 #include <vector>
-constexpr int kMenuItemsPerPage = 9;
-enum class UiId { ''' + ",".join(ids) + r''' }; using UiToken = UiId;
-static const wchar_t* UiText(UiId, const wchar_t* t) { return t; }
+#include "menu/shell/skeeto_menu_page.h"
+#include "menu/shell/skeeto_menu_page_paint.h"
+#include "menu/pages/skeeto_world_hud_menu.h"
+
+const wchar_t* const g_uiEnglishText[kUiTextCapacity]{};
+struct MenuChrome {
+    std::vector<std::wstring> rows;
+    std::vector<MenuRowStyle> styles;
+};
+void MenuPagePaint::Line(int, MenuRowStyle row, const wchar_t* text, COLORREF) const {
+    if (text[0] != L'[') return;
+    chrome.rows.emplace_back(text);
+    chrome.styles.push_back(row);
+}
+void MenuPagePaint::Rule() const {}
+void MenuPagePaint::Footer() { hasFooter = true; }
+void MenuPagePaint::PageNav(int pages) { footerPages = pages; }
 static int MenuDesignLineH() { return 20; }
 static int MenuHintGap() { return 2; }
 static int SurfWrapDesign(int y, COLORREF, const wchar_t*, int) { return y + 20; }
 static const wchar_t* SKEETO_VERSION_W = L"0";
-static int g_menuPage = 1, g_menuSub;
+static int g_menuPage = kMenuPageSiHeadMark, g_menuSub;
 static void MenuNavigate(int page, int sub = 0, int = -1, int = -2) { g_menuPage = page; g_menuSub = sub; }
-constexpr int kMenuPageSiHeadMark = 1, kMenuPageWorldHud = 2;
 enum { kSiHeadMarkSmoker, kSiHeadMarkBoomer, kSiHeadMarkHunter, kSiHeadMarkSpitter, kSiHeadMarkJockey, kSiHeadMarkCharger, kSiHeadMarkWitch, kSiHeadMarkTank };
 static bool master, kinds[8];
 static int selected;
-static bool MenuSelectChoice(int digit) { selected = digit; return true; }
-static COLORREF MenuPreviewLabel(wchar_t*, size_t, int, COLORREF color) { return color; }
+int MenuChoiceDigit() { return selected; }
+bool MenuSelectChoice(int digit) { selected = digit; return true; }
 static COLORREF SiHeadMarkColorRgb() { return RGB(255,36,36); }
 static const wchar_t* SiHeadMarkColorName() { return L"Red"; }
 static bool SiHeadMarkEnabled() { return master; }
@@ -161,13 +168,16 @@ static void SiHeadMarkSetKindEnabled(int k, bool v) { kinds[k] = v; }
 static int saves;
 static void SaveSettings() { ++saves; }
 static void EngClientCmd(const char*) {}
-''' + renumber + "\n" + helpers + table + paint + "\nstatic bool Key(int digit) {\n" + branch + "\n    return false;\n}\n" + r'''
+''' + paint + "\nstatic bool Key(int digit) {\n" + branch + "\n    return false;\n}\n" + r'''
 int main() {
     int total = 0, expectedSaves = 0;
     for (g_menuSub = 0; g_menuSub < MenuRowPages(kSiHeadMarkMenuItems); ++g_menuSub) {
-        std::vector<std::wstring> rows;
-        SiHeadMarkMenuPaint([&](int, COLORREF, const wchar_t* t) { if (t[0] == L'[') rows.push_back(t); },
-            [] {}, [] {}, 0, 0, 0, 0, 0, [](bool) { return L""; }, [](bool) { return COLORREF(0); }, [](int pages) { assert(pages == 2); });
+        MenuChrome chrome;
+        const bool themed = false;
+        MenuPagePaint ui{chrome, themed};
+        SiHeadMarkMenuPaint(ui);
+        assert(ui.hasFooter && ui.footerPages == MenuRowPages(kSiHeadMarkMenuItems));
+        const auto& rows = chrome.rows;
         for (size_t i = 0; i < rows.size(); ++i) {
             const int digit = (int)i + 1;
             assert(rows[i].compare(0, 3, L"[" + std::to_wstring(digit) + L"]") == 0);
@@ -176,10 +186,13 @@ int main() {
             bool before[9]{ master };
             for (int k = 0; k < 8; ++k) before[k + 1] = kinds[k];
             if (row->action == SiHeadMarkMenuAction::CycleColor) {
+                assert(chrome.styles[i].kind == MenuRowStyle::Preview && chrome.styles[i].ink == SiHeadMarkColorRgb());
                 assert(Key(digit) && selected == digit && saves == expectedSaves);
                 ++total;
                 continue;
             }
+            assert(chrome.styles[i].kind == MenuRowStyle::Toggle);
+            assert(chrome.styles[i].active == before[(int)row->action]);
             assert(Key(digit) && saves == ++expectedSaves);
             bool after[9]{ master };
             for (int k = 0; k < 8; ++k) after[k + 1] = kinds[k];
