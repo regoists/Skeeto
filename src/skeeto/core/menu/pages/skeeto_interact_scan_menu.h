@@ -2,7 +2,6 @@
 
 #include <cstdlib>
 #include "menu/shell/skeeto_menu_page.h"
-#include "shared/skeeto_client_perf_types.h"
 #include "shared/ui_ids/scan.generated.h"
 
 #include "settings/skeeto_scan_outline_settings.h"
@@ -113,34 +112,6 @@ static void MenuCycleAlarmCarGlowColor(int dir) {
 	g_optAlarmCarGlowColor = (AcidOutlineNormColor(g_optAlarmCarGlowColor) + dir + kAcidOutlineColorCount) % kAcidOutlineColorCount;
 }
 
-enum class ClientPerfMenuAction : unsigned char {
-	ToggleParticles, ToggleBones, ToggleRender, ToggleSound, ToggleListenNet
-};
-struct ClientPerfMenuItem { UiToken id; const wchar_t* text; ClientPerfMenuAction action; };
-static constexpr ClientPerfMenuItem kClientPerfMenuItems[] = {
-	{UiId::ClientPerfParticles, L"[1] 粒子 / 特效降负载 %s", ClientPerfMenuAction::ToggleParticles},
-	{UiId::ClientPerfBones, L"[2] 骨骼 / 物理 / 动画降负载 %s", ClientPerfMenuAction::ToggleBones},
-	{UiId::ClientPerfRender, L"[3] 渲染降负载 %s", ClientPerfMenuAction::ToggleRender},
-	{UiId::ClientPerfSound, L"[4] 声音优化 %s", ClientPerfMenuAction::ToggleSound},
-	{UiId::ClientPerfListenNet, L"[5] 本地服网络插值与服端优化 %s", ClientPerfMenuAction::ToggleListenNet},
-};
-static constexpr int ClientPerfMenuCount() { return (int)_countof(kClientPerfMenuItems); }
-static_assert(ClientPerfMenuCount() == kClientPerfGroupCount && ClientPerfMenuCount() <= kMenuItemsPerPage,
-	"client perf menu must match group count");
-static const ClientPerfMenuItem* ClientPerfMenuItemAt(int subpage, int digit) {
-	return MenuRowAt(kClientPerfMenuItems, subpage, digit);
-}
-static int ClientPerfGroupFromAction(ClientPerfMenuAction action) {
-	switch (action) {
-	case ClientPerfMenuAction::ToggleParticles: return 0;
-	case ClientPerfMenuAction::ToggleBones: return 1;
-	case ClientPerfMenuAction::ToggleRender: return 2;
-	case ClientPerfMenuAction::ToggleSound: return 3;
-	case ClientPerfMenuAction::ToggleListenNet: return 4;
-	}
-	return 0;
-}
-
 enum class FreeCamMenuAction : unsigned char {
 	Toggle, HideVm, Speed, Flip,
 };
@@ -154,13 +125,6 @@ static constexpr FreeCamMenuItem kFreeCamMenuItems[] = {
 static const FreeCamMenuItem* FreeCamMenuItemAt(int subpage, int digit) {
 	return MenuRowAt(kFreeCamMenuItems, subpage, digit);
 }
-
-enum class SupplyScanHudMenuAction : unsigned char { Toggle, AdjustScale, ResetPosition };
-struct SupplyScanHudMenuItem { SupplyScanHudMenuAction action; };
-static constexpr SupplyScanHudMenuItem kSupplyScanHudMenuItems[] = {
-	{SupplyScanHudMenuAction::Toggle}, {SupplyScanHudMenuAction::AdjustScale},
-	{SupplyScanHudMenuAction::ResetPosition},
-};
 
 enum class RouteProgressHudMenuAction : unsigned char { Toggle, ResetPosition, Diagnostic, CycleMode, ToggleSound };
 struct RouteProgressHudMenuItem { RouteProgressHudMenuAction action; };

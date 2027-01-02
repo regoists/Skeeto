@@ -274,28 +274,30 @@ def client_perf(folder):
     memory = read('skeeto_memory_hud.cpp')
     world = read('skeeto_world_lifecycle.cpp')
     map_apply = between(function(world, 'void ClientUxApplyMapStableCvars() {'), 'ClientUxApplyForceCvars(true);', 'ClientUxApplyDirectorHud(true);')
-    perf = block(read('skeeto_supply_scan_menu.cpp'), r'^\s*if \(g_menuPage == kMenuPageClientPerf\) \{')
     production = '\n'.join((
         between(guard, 'bool g_cacheOffloadLaunch = false;', 'const wchar_t* CacheOffloadStateName('),
         between(guard, 'static DWORD g_crashGuardClearDecalsLastAt', 'static void CrashGuardClearDecalsPump()'),
         between(pages, 'enum class CrashGuardMenuAction', 'void CrashGuardHubMenuPaint('),
-        between(read('skeeto_interact_scan_menu.h'), 'enum class ClientPerfMenuAction', 'enum class FreeCamMenuAction'),
         between(force, 'struct ClientPerfEntry {', 'static bool ClientUxMeleeSwingWritable()'),
         function(memory, 'void MemoryHudRequestManualClear()'),
-        function(memory, 'void MemoryHudToggleAutoClear()'),
+        function(memory, 'void MemoryHudCancelAutoClear()'),
         function(guard, 'static void CrashGuardClearDecalsPump()'),
         function(guard, 'void CacheOffloadGamePump()'),
         function(guard, 'void CacheOffloadRequestReport()'),
         function(guard, 'void SkCmd_CacheStatus('),
         function(menu, 'bool CrashGuardHubMenuKey('),
+        function(read('skeeto_client_convenience_menu.cpp'), 'bool ForceCvarMenuKey('),
         function(menu, 'bool CrashGuardHubMenuAdjust('),
-        'static bool PerfKey(int digit) {' + perf + ' return false; }',
         'static void ApplyMap() {' + map_apply.split('ClientUxApplyForceCvars(true);')[1] + '}',
     ))
     write_cpp(folder / 'perf_guard.inc', production)
+    write_cpp(folder / 'skeeto_version.generated.h', '#define SKEETO_VERSION_W L"TEST"\n')
     exe = folder / 'perf_guard.exe'
     compile_cpp([Path(__file__).with_name("test_perf_guard.cpp"),
+                 locate("skeeto_client_perf_menu.cpp"),
+                 locate("skeeto_ui_text.cpp"),
                  locate("skeeto_perf_guard_settings.cpp"),
+                 locate("skeeto_client_visual_settings.cpp"),
                  locate("skeeto_settings_registry.cpp"),
                  locate("skeeto_settings_fields.cpp"),
                  locate("skeeto_hud_layout.cpp")],

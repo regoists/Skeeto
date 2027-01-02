@@ -50,6 +50,13 @@ inline const SupplyScanFilterCatItem kSupplyScanFilterCatItems[] = {
 	{UiId::SupplyScanFilterAmmo, L"[5] 弹药与升级 【进入设置】", 4},
 };
 
+enum class SupplyScanHudMenuAction : unsigned char { Toggle, AdjustScale, ResetPosition };
+struct SupplyScanHudMenuItem { SupplyScanHudMenuAction action; };
+static constexpr SupplyScanHudMenuItem kSupplyScanHudMenuItems[] = {
+	{SupplyScanHudMenuAction::Toggle}, {SupplyScanHudMenuAction::AdjustScale},
+	{SupplyScanHudMenuAction::ResetPosition},
+};
+
 int SupplyScanCatKindCount(int cat);
 const SupplyScanKindDef* SupplyScanFilterKindAt(int cat, int itemIndex);
 int SupplyScanFilterPageCount();
@@ -63,6 +70,4 @@ bool SupplyScanMenuKey(int digit);
 bool SupplyScanMenuAdjust(int direction);
 
 struct MenuPagePaint;
-void ClientPerfMenuPaint(MenuPagePaint& ui);
-
 void SupplyScanMenuPaintBundle(MenuPagePaint& ui);

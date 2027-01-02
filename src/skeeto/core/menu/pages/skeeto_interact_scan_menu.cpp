@@ -1,7 +1,6 @@
 #include "menu/pages/skeeto_interact_scan_menu.h"
 #include "menu/shell/skeeto_menu_page_paint.h"
 #include "shared/ui_ids/common.generated.h"
-#include "shared/skeeto_client_perf_types.h"
 #include "skeeto_version.generated.h"
 #include "bus/helpers/skeeto_cvar.h"
 #include "bus/helpers/skeeto_surf_helpers.h"

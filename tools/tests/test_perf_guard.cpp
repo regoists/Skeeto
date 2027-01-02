@@ -4,7 +4,16 @@
 #include <cassert>
 #include <cstring>
 #include <thread>
+#include <string>
+#include "clientux/system/skeeto_bot_names.h"
+#include "clientux/system/skeeto_no_corpse.h"
+#include "menu/pages/skeeto_client_convenience_menu.h"
+#include "settings/skeeto_client_visual_settings.h"
+#include "menu/pages/skeeto_client_perf_menu.h"
+#include "menu/shell/skeeto_menu_layout.h"
+#include "menu/shell/skeeto_menu_navigate.h"
 #include "menu/shell/skeeto_menu_page.h"
+#include "menu/shell/skeeto_menu_page_paint.h"
 #include "shared/ui_ids/client.generated.h"
 #include "shared/ui_ids/scan.generated.h"
 #include "shared/skeeto_client_perf_types.h"
@@ -12,6 +21,7 @@
 #include "platform/skeeto_cache_offload.h"
 #include "clientux/system/skeeto_force_cvars.h"
 #include "settings/skeeto_perf_guard_settings.h"
+#include "hud/satellite/skeeto_memory_hud.h"
 #include "settings/skeeto_settings_registry.h"
 #include "settings/skeeto_settings_save_schedule.h"
 
@@ -19,8 +29,20 @@ static DWORD now=1000;
 DWORD TestTick() { return now; }
 static std::atomic_bool g_run{true}, g_ready{true}, g_paintGameUiVisible{};
 static std::atomic_bool g_memoryClearDcManual{}, g_memoryClearDcPending{};
-static bool g_optLocalAllow0Lerp, g_optClientNoModelDecals, g_hudPostMissionQuiet;
-static int g_menuPage, g_menuSub;
+static bool g_optLocalAllow0Lerp, g_hudPostMissionQuiet;
+static std::string actions;
+// Other fields and commands in the client visual settings module.
+int g_clientFlashlightBrightnessQ;
+bool g_optClientInfectedHp, g_optClientInfectedHpCompact, g_optClientDmgNum, g_optClientBotNames;
+const BotNameDef kBotNameDefs[] = {{"a"},{"b"},{"c"},{"d"},{"e"},{"f"},{"g"},{"h"}};
+void BotNameResetSettings() {}
+void BotNameLoadUtf8Value(int, const char*) {}
+void BotNameToUtf8(int, char* out, int) { *out = 0; }
+void ClientDmgNumOnSizeChanged() { assert(false); }
+void SpotlightVisionDestroy() { assert(false); }
+void ClientUxApplyNoCorpseCvars(bool) { assert(false); }
+void ClientUxApplyDirectorHud(bool) { assert(false); }
+int g_menuPage, g_menuSub;
 bool g_optHudResolutionScale = false;
 bool SurfGetScreenSize(int*, int*) { assert(false); return false; }
 static bool host=true, enabled=true, ingame=true, loading, g_engine=true, hidden;
@@ -29,7 +51,7 @@ static int finds, writes, detects, vars, clears, unlocks, logs, reports, starts,
 static int saved, deferred, plays, choice, redraws;
 static bool timed, nestedReport;
 static const auto paint=std::this_thread::get_id();
-static bool ListenDetectHost() { ++detects; return host; }
+bool ListenDetectHost() { ++detects; return host; }
 static bool SkeetoFeaturesOn() { return enabled; }
 static bool EngInGame() { ++queries; return ingame; }
 static bool EngDrawingLoading() { ++queries; return loading; }
@@ -38,7 +60,10 @@ static void* CvarFind(const char*) { ++finds; return &vars; }
 static bool CvarReadPair(void*,int* n,float* f) { *n=9; *f=9.f; return true; }
 static void ClientUxForceWriteInt(const char*, int n) { ++writes; vars=n; }
 static void ClientUxForceWriteFloat(const char*, float f) { ++writes; vars=int(f); }
-void ClientUxApplyForceCvars(bool) { assert(false); }
+void ClientUxApplyForceCvars(bool force) {
+    assert(force);
+    actions += g_optClientNoModelDecals ? "enable " : "disable ";
+}
 void CacheOffloadHudInvalidateFont() { ++redraws; }
 static bool UnlockConCommand(const char* cmd,int clear,int flags) {
     assert(!strcmp(cmd,"r_cleardecals") && clear==0 && flags==kFCvarClientCmdCanExecute);
@@ -49,18 +74,32 @@ static void EngClientCmdUnrestricted(const char* cmd) {
     assert(!strcmp(cmd,"r_cleardecals") && unlocks==clears+1);
     ++clears;
 }
-static void Log(const char* msg,...) {
+void Log(const char* msg,...) {
+    if (strstr(msg,"menu: forceCvar")) actions += "log ";
     if (!strcmp(msg,"crashguard: r_cleardecals interval=%ds")) ++logs;
 }
-void SaveSettings() { ++saved; }
+void SaveSettings() { ++saved; actions += "save "; }
 void RequestDeferredSettingsSave(std::uint32_t when) { assert(when==now+400u); ++deferred; }
-static void EngClientCmd(const char* cmd) {
-    assert(!strcmp(cmd,"play buttons/button14") || !strcmp(cmd,"play buttons/button10"));
+void EngClientCmd(const char* cmd) {
+    assert(!strcmp(cmd,"play buttons/button14") || !strcmp(cmd,"play buttons/button10") || !strcmp(cmd,"play buttons/button11"));
     ++plays;
+    if (!strcmp(cmd,"play buttons/button14")) actions += "accept ";
 }
 int MenuChoiceDigit() { return choice; }
 bool MenuSelectChoice(int digit) { choice=digit; return true; }
-static void MenuNavigate(int,int=0) { assert(false); }
+void MenuNavigate(int page, int sub, int, int) { g_menuPage=page; g_menuSub=sub; }
+struct MenuChrome {};
+static int normal, locked, hints;
+int MenuHintGap() { return 5; }
+int MenuDesignLineH() { return 20; }
+int SurfWrapDesign(int y, COLORREF, const wchar_t*, int gap) { ++hints; return y + gap + 20; }
+void MenuPagePaint::Line(int y, MenuRowStyle row, const wchar_t*, COLORREF) const {
+    if (y==10) return;
+    if (row.kind==MenuRowStyle::Toggle) ++normal;
+    else { assert(row.ink==cMuted); ++locked; }
+}
+void MenuPagePaint::Rule() const {}
+void MenuPagePaint::Footer() {}
 namespace skeeto_cache {
 void StartWorker(bool on,const wchar_t*) { assert(on); ++starts; }
 void SetTimingEnabled(bool on) { timed=on; }
@@ -86,8 +125,8 @@ static int Digit(const Item (&rows)[N], Action action) {
 }
 
 static void Presets() {
-    const int sound=Digit(kClientPerfMenuItems, ClientPerfMenuAction::ToggleSound);
-    const int listen=Digit(kClientPerfMenuItems, ClientPerfMenuAction::ToggleListenNet);
+    const int sound=Digit(kClientPerfMenuItems, kClientPerfSound);
+    const int listen=Digit(kClientPerfMenuItems, kClientPerfListenNet);
     SkeetoSettingsResetAll();
     assert(redraws==1 && !finds && !writes && !detects);
     ClientPerfPump();
@@ -95,17 +134,17 @@ static void Presets() {
     now+=499; ClientPerfPump(); assert(detects==1);
     g_menuPage=kMenuPageClientPerf;
     host=false;
-    assert(PerfKey(listen) && !g_optClientPerf[kClientPerfListenNet] && saved==0 && plays==1 && !writes);
+    assert(ClientPerfMenuKey(listen) && !g_optClientPerf[kClientPerfListenNet] && saved==0 && plays==1 && !writes);
     host=true;
-    assert(PerfKey(sound) && g_optClientPerf[kClientPerfSound] && saved==1 && plays==2);
+    assert(ClientPerfMenuKey(sound) && g_optClientPerf[kClientPerfSound] && saved==1 && plays==2);
     assert(finds==4 && writes==4 && detects==3);
     now+=499; ClientPerfPump(); assert(writes==4);
     ++now; ClientPerfPump(); assert(writes==8);
     g_cvar=nullptr; ApplyMap(); assert(writes==8);
     g_cvar=&g_run; ClientPerfPump(); assert(writes==12); // Invalidation survived a blocked pump.
-    assert(PerfKey(sound) && writes==16 && vars==9 && saved==2);
+    assert(ClientPerfMenuKey(sound) && writes==16 && vars==9 && saved==2);
     finds=writes=0; ApplyMap(); assert(!finds && !writes);
-    assert(PerfKey(listen) && writes==4);
+    assert(ClientPerfMenuKey(listen) && writes==4);
     host=false; ApplyMap(); assert(writes==8 && vars==9);
     host=true; g_optLocalAllow0Lerp=true; ApplyMap(); assert(writes==11);
     g_run=false; ApplyMap(); assert(writes==11);
@@ -115,8 +154,17 @@ static void Presets() {
     SkeetoSettingsResetAll();
     ClientPerfPump();
     assert(writes==17 && !g_optClientPerf[kClientPerfListenNet]);
-    assert(PerfKey(sound)); SkeetoSettingsResetAll(); ClientPerfPump();
+    assert(ClientPerfMenuKey(sound)); SkeetoSettingsResetAll(); ClientPerfPump();
     assert(writes==25 && vars==9); // One restoration after a settings reset.
+    MenuChrome chrome;
+    MenuPagePaint page{chrome,false,0,1,2,3};
+    host=false; ClientPerfMenuPaint(page);
+    assert(normal==4 && locked==1 && hints==6);
+    host=true; ClientPerfMenuPaint(page);
+    assert(normal==9 && locked==1 && hints==12);
+    const int before=saved;
+    assert(ClientPerfMenuKey(0) && g_menuPage==kMenuPageSkeetoScript && g_menuSub==2 && saved==before);
+    g_menuSub=0;
 }
 
 static void Limits() {
@@ -184,6 +232,26 @@ static void Datacache() {
     g_memoryClearDcPending=true;
     assert(CrashGuardHubMenuKey(autoClear) && !g_optClientAutoClearDatacache);
     assert(!g_memoryClearDcPending && g_memoryClearDcManual && saved==2 && plays==3);
+    assert(CrashGuardHubMenuKey(autoClear));
+    assert(g_optClientAutoClearDatacache && !g_memoryClearDcPending && g_memoryClearDcManual);
+}
+
+static void ModelDecals() {
+    const int guard=Digit(kCrashGuardMenuItems, CrashGuardMenuAction::ToggleNoModelDecals);
+    const int pin=Digit(kForceCvarMenuItems, ForceCvarMenuAction::ToggleNoModelDecals);
+    actions.clear();
+    SkeetoSettingsResetAll();
+    assert(!g_optClientNoModelDecals);
+    g_menuPage=kMenuPageCrashGuard;
+    assert(CrashGuardHubMenuKey(guard) && g_optClientNoModelDecals);
+    g_menuPage=kMenuPageForceCvar;
+    assert(ForceCvarMenuKey(pin) && !g_optClientNoModelDecals);
+    assert(actions=="enable save accept disable save log accept ");
+    actions.clear();
+    SkeetoSettingsLoadLine("client_no_model_decals=1");
+    assert(g_optClientNoModelDecals && actions.empty());
+    g_menuPage=kMenuPageCrashGuard;
+    assert(CrashGuardHubMenuKey(guard) && !g_optClientNoModelDecals && actions=="disable save accept ");
 }
 
 static void Reports() {
@@ -221,4 +289,5 @@ int main() {
     Decals();
     Datacache();
     Reports();
+    ModelDecals();
 }

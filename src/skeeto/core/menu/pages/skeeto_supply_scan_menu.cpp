@@ -2,26 +2,20 @@
 #include "menu/shell/skeeto_menu_page_paint.h"
 #include "skeeto_version.generated.h"
 #include "menu/shell/skeeto_menu_layout.h"
-#include "settings/skeeto_perf_guard_settings.h"
 #include "clientux/system/skeeto_no_corpse.h"
 #include "settings/skeeto_scan_outline_settings.h"
 #include "clientux/scan/skeeto_acid_outline.h"
-#include "menu/pages/skeeto_interact_scan_menu.h"
 #include "menu/shell/skeeto_menu_row.h"
-#include "shared/skeeto_client_perf_types.h"
 #include "hud/shared/skeeto_hud_layout.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "hud/satellite/skeeto_supply_scan_hud.h"
 #include "bus/helpers/skeeto_engine_commands.h"
-#include "clientux/listen/skeeto_listen_local.h"
-#include "settings/skeeto_listen_local_settings.h"
 #include "menu/shell/skeeto_menu_hud_scale.h"
 #include "shared/skeeto_bounded_step.h"
 #include "menu/shell/skeeto_menu_page.h"
 #include "menu/shell/skeeto_menu_input_runtime.h"
 #include "menu/shell/skeeto_menu_navigate.h"
 #include "settings/skeeto_settings_save_schedule.h"
-#include "clientux/system/skeeto_force_cvars.h"
 
 static int CycleWrapDir(int v, int lo, int hi, int dir) {
 	if (hi < lo) return v;
@@ -114,25 +108,6 @@ bool SupplyScanMenuAdjust(int direction) {
 }
 
 bool SupplyScanMenuKey(int digit) {
-	if (g_menuPage == kMenuPageClientPerf) {
-		if (digit == 0) {
-			MenuNavigate(kMenuPageSkeetoScript, 2);
-			EngClientCmd("play buttons/button11");
-			return true;
-		}
-		const ClientPerfMenuItem* item = ClientPerfMenuItemAt(g_menuSub, digit);
-		if (!item) return true;
-		const int group = ClientPerfGroupFromAction(item->action);
-		if (item->action == ClientPerfMenuAction::ToggleListenNet && !ListenDetectHost()) {
-			EngClientCmd("play buttons/button10");
-			return true;
-		}
-		g_optClientPerf[group] = !g_optClientPerf[group];
-		ClientPerfPump(true);
-		SaveSettings();
-		EngClientCmd("play buttons/button14");
-		return true;
-	}
 	if (g_menuPage == kMenuPageSupplyScan) {
 		if (digit == 0) {
 			MenuNavigate(kMenuPageSkeetoScript);
@@ -227,52 +202,6 @@ bool SupplyScanMenuKey(int digit) {
 		return true;
 	}
 	return false;
-}
-
-void ClientPerfMenuPaint(MenuPagePaint& ui) {
-	if (g_menuPage != kMenuPageClientPerf) return;
-	wchar_t buf[192]{};
-	swprintf_s(buf, 192, UiText(UiId::ClientPerfTitle, L"客户端性能预设  v%s"), SKEETO_VERSION_W);
-	ui.Line(10, ui.cTitle, buf);
-	ui.Rule();
-	int y = 48;
-	const int lh = MenuDesignLineH();
-	y = SurfWrapDesign(y, ui.cHint,
-	    UiText(UiId::ClientPerfHint,
-	        L"    按组写入 ConVar；关闭还原本组。不含加载提速已管的 mod_load_*。收益因机而异，默认关。"),
-	    MenuHintGap());
-	const bool host = ListenDetectHost();
-	for (int digit = 1; digit <= kMenuItemsPerPage; ++digit) {
-		const ClientPerfMenuItem* item = ClientPerfMenuItemAt(g_menuSub, digit);
-		if (!item) break;
-		const int group = ClientPerfGroupFromAction(item->action);
-		const bool locked = item->action == ClientPerfMenuAction::ToggleListenNet && !host;
-		const bool on = g_optClientPerf[group];
-		swprintf_s(buf, 192, UiText(item->id, item->text), MenuOnOff(on));
-		MenuRenumberItem(buf, _countof(buf), digit);
-		ui.Line(y, locked ? ui.cMuted : MenuToggleStyle(on), buf);
-		y += lh;
-		if (item->action == ClientPerfMenuAction::ToggleParticles)
-			y = SurfWrapDesign(y, ui.cHint,
-			    UiText(UiId::ClientPerfParticlesHint, L"    粒子回退倍率与 mat_reduceparticles。"), MenuHintGap());
-		else if (item->action == ClientPerfMenuAction::ToggleBones)
-			y = SurfWrapDesign(y, ui.cHint,
-			    UiText(UiId::ClientPerfBonesHint, L"    物理 tick、骨骼混合与 SIMD 相关项。"), MenuHintGap());
-		else if (item->action == ClientPerfMenuAction::ToggleRender)
-			y = SurfWrapDesign(y, ui.cHint,
-			    UiText(UiId::ClientPerfRenderHint, L"    阴影 / 雾 / 帧缓冲复制等渲染项。"), MenuHintGap());
-		else if (item->action == ClientPerfMenuAction::ToggleSound)
-			y = SurfWrapDesign(y, ui.cHint,
-			    UiText(UiId::ClientPerfSoundHint, L"    声音异步与 dsp_slow_cpu（可能损听感）。"), MenuHintGap());
-		else if (item->action == ClientPerfMenuAction::ToggleListenNet)
-			y = SurfWrapDesign(y, locked ? ui.cMuted : ui.cHint,
-			    locked
-			        ? UiText(UiId::ClientPerfListenNetLocked, L"    仅听服主机可用；当前非主机已锁定。")
-			        : UiText(UiId::ClientPerfListenNetHint,
-			              L"    听服 pure/consistency 与 cl_interp_npcs；不改 tick/nb/lerp 主路径。「允许 0 lerp」优先占用 min_interp_ratio。"),
-			    MenuHintGap());
-	}
-	ui.Footer();
 }
 
 void SupplyScanMenuPaintBundle(MenuPagePaint& ui) {

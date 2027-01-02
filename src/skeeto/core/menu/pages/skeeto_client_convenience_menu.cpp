@@ -128,8 +128,7 @@ bool ForceCvarMenuKey(int digit) {
 		ClientUxApplyForceCvars(true);
 		break;
 	case ForceCvarMenuAction::ToggleNoModelDecals:
-		g_optClientNoModelDecals = !g_optClientNoModelDecals;
-		ClientUxApplyForceCvars(true);
+		ClientToggleNoModelDecals();
 		break;
 	case ForceCvarMenuAction::OpenColorCorrection:
 		MenuNavigate(kMenuPageColorCorrection);

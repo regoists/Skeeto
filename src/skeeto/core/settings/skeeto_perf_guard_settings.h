@@ -1,8 +1,10 @@
 #pragma once
 #include "shared/skeeto_client_perf_types.h"
 
-extern bool g_optClientPerf[kClientPerfGroupCount];
-extern bool g_optClientAutoClearDatacache;
+extern const bool (&g_optClientPerf)[kClientPerfGroupCount];
+void ClientPerfToggleGroup(ClientPerfGroup group);
+
+extern const bool& g_optClientAutoClearDatacache;
 
 struct CrashGuardSettings {
 	int cacheMb = 0, indexCount = 0;

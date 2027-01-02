@@ -21,7 +21,8 @@ struct SceneViewSettings {
 };
 extern SceneViewSettings g_sceneView;
 extern bool g_optClientNoGroundCorpses;
-extern bool g_optClientNoModelDecals;
+extern const bool& g_optClientNoModelDecals;
+void ClientToggleNoModelDecals();
 extern bool g_optClientDisableColorCorrection;
 extern bool g_optClientDisableColorCorrectionEntities;
 extern bool g_optClientDisableFirstPersonTracers;

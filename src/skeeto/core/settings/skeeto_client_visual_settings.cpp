@@ -1,6 +1,7 @@
 #include "settings/skeeto_client_visual_settings.h"
 #include "settings/skeeto_settings_save_schedule.h"
 #include "clientux/system/skeeto_spotlight.h"
+#include "clientux/system/skeeto_force_cvars.h"
 #include "shared/skeeto_bounded_step.h"
 #include "shared/skeeto_runtime.h"
 #include "clientux/combat/skeeto_client_dmg_num.h"
@@ -28,7 +29,8 @@ bool g_optClientDisableWeather = false;
 bool g_optClientFullbright = false;
 SceneViewSettings g_sceneView;
 bool g_optClientNoGroundCorpses = false;
-bool g_optClientNoModelDecals = false;
+static bool s_noModelDecals = false;
+const bool& g_optClientNoModelDecals = s_noModelDecals;
 bool g_optClientDisableColorCorrection = false;
 bool g_optClientDisableColorCorrectionEntities = false;
 bool g_optClientDisableFirstPersonTracers = false;
@@ -99,6 +101,11 @@ bool ClientDmgNumCycleSize(int dir) {
 }
 
 static bool g_clientVisualDirectorHudLoaded = false;
+
+void ClientToggleNoModelDecals() {
+	s_noModelDecals = !s_noModelDecals;
+	ClientUxApplyForceCvars(true);
+}
 
 void ClientVisualSettingsLoadBegin() {
 	g_clientVisualDirectorHudLoaded = false;
@@ -201,7 +208,7 @@ static const SkeetoSettingsField kClientVisualFields[] = {
 	SkeetoField("client_force_farz", g_optClientForceFarZ),
 	SkeetoField("client_force_melee_swing", g_optClientForceMeleeSwing),
 	SkeetoField("client_force_flashlight", g_optClientForceFlashlight),
-	SkeetoField("client_no_model_decals", g_optClientNoModelDecals),
+	SkeetoField("client_no_model_decals", s_noModelDecals),
 	SkeetoField("client_disable_colorcorrection", g_optClientDisableColorCorrection),
 	SkeetoField("client_disable_colorcorrection_entities", g_optClientDisableColorCorrectionEntities),
 	SkeetoField("client_spotlight_vision", s_spotlight.enabled),
