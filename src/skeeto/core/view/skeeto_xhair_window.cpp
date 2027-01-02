@@ -1,6 +1,6 @@
 #include "view/skeeto_xhair_window.h"
 #include "bus/skeeto_game_window.h"
-#include "hud/ammo/skeeto_overlay_window.h"
+#include "view/skeeto_xhair_style.h"
 #include "shared/skeeto_runtime.h"
 
 #include <gdiplus.h>
@@ -15,7 +15,7 @@ static bool g_xhairParkedOffscreen = false;
 static int g_xhairLastWin = 0;
 static int g_xhairLastX = 0x7fffffff;
 static int g_xhairLastY = 0x7fffffff;
-static int g_xhairLastSig = 0;
+static XhairDrawing g_xhairLastDrawing{};
 
 HWND XhairWindowHandle() {
 	return g_xhairHwnd.load(std::memory_order_relaxed);
@@ -141,8 +141,7 @@ static LRESULT CALLBACK XhairWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) 
 	return DefWindowProcW(hwnd, msg, wp, lp);
 }
 
-void XhairEnsureWindow(int (*wantSize)()) {
-	XhairGdiplusInit();
+void XhairEnsureWindow(int win) {
 	if (g_xhairHwnd && IsWindow(g_xhairHwnd)) return;
 	WNDCLASSEXW wc{};
 	wc.cbSize = sizeof(wc);
@@ -151,8 +150,6 @@ void XhairEnsureWindow(int (*wantSize)()) {
 	wc.lpszClassName = kXhairClass;
 	wc.hCursor = nullptr;
 	RegisterClassExW(&wc);
-	const int win = wantSize();
-	ResolveGameWindow(GameWindowLookup::IfMissing);
 	// hwndParent MUST be null (owner on another thread attaches input queues).
 	g_xhairHwnd = CreateWindowExW(
 		WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT,
@@ -198,9 +195,9 @@ void XhairUiDestroyWindow(const char* why) {
 	}
 }
 
-bool XhairWindowPresent(int win, POINT pt, int sig, bool force, XhairWindowDraw draw) {
+bool XhairWindowPresent(int win, POINT pt, const XhairDrawing& drawing, bool force) {
 	if (!force && g_xhairOsShown && !g_xhairParkedOffscreen && g_xhairLastWin == win
-		&& g_xhairLastX == pt.x && g_xhairLastY == pt.y && g_xhairLastSig == sig)
+		&& g_xhairLastX == pt.x && g_xhairLastY == pt.y && g_xhairLastDrawing == drawing)
 		return true;
 
 	Gdiplus::Bitmap bmp(win, win, PixelFormat32bppPARGB);
@@ -209,7 +206,7 @@ bool XhairWindowPresent(int win, POINT pt, int sig, bool force, XhairWindowDraw 
 	gfx.SetCompositingQuality(Gdiplus::CompositingQualityHighQuality);
 	gfx.SetPixelOffsetMode(Gdiplus::PixelOffsetModeHalf);
 	gfx.Clear(Gdiplus::Color(0, 0, 0, 0));
-	draw(gfx, (float)win * 0.5f, (float)win * 0.5f);
+	drawing.Draw(gfx, (float)win * 0.5f, (float)win * 0.5f);
 
 	Gdiplus::BitmapData bd{};
 	Gdiplus::Rect lockRc(0, 0, win, win);
@@ -243,7 +240,7 @@ bool XhairWindowPresent(int win, POINT pt, int sig, bool force, XhairWindowDraw 
 	g_xhairLastWin = win;
 	g_xhairLastX = pt.x;
 	g_xhairLastY = pt.y;
-	g_xhairLastSig = sig;
+	g_xhairLastDrawing = drawing;
 	g_xhairParkedOffscreen = false;
 
 	SelectObject(mem, old);

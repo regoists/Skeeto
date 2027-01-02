@@ -92,11 +92,15 @@ static HWND converted, measured, posted;
 static int g_mainUiSw = 1280, g_mainUiSh = 720;
 static HWND XhairWindowHandle() { return dialog; }
 static bool XhairGdiplusReady() { return ready; }
-static int XhairWantWin() { return 64; }
-static int XhairStyleSig() { return 1; }
-static void XhairDrawAll() {}
-static bool XhairWindowPresent(int width, POINT pt, int sig, bool force, void(*)()) {
-    assert(width == 64 && pt.x == 288 && pt.y == 148 && sig && force);
+struct XhairStaticStyle {};
+struct XhairDrawing {
+    XhairStaticStyle style;
+    int height;
+    int WindowSize() const { return 64; }
+};
+static void XhairEnsureWindow(int win) { assert(win == 64); }
+static bool XhairWindowPresent(int width, POINT pt, const XhairDrawing& drawing, bool force) {
+    assert(width == 64 && pt.x == 288 && pt.y == 148 && drawing.height == 360 && force);
     return true;
 }
 static BOOL ClientRect(HWND w, RECT* rect) {
@@ -167,10 +171,10 @@ int main() {
     assert(!posted);
     assert(ResolveGameWindow(GameWindowLookup::Probe) == b && Cached() == a);
     Budget(1, 3);
-    assert(!XhairPushLayer(true)); // GDI unavailable, no discovery.
+    assert(!XhairPushLayer({},true)); // GDI unavailable, no discovery.
     Budget(0, 0);
     ready = true;
-    assert(XhairPushLayer(true) && converted == b && measured == b && Cached() == b);
+    assert(XhairPushLayer({},true) && converted == b && measured == b && Cached() == b);
     Budget(1, 1);
 
     invalid = nullptr;

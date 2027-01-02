@@ -1,12 +1,14 @@
 #include "view/skeeto_xhair_style.h"
 #include "shared/skeeto_bounded_step.h"
 #include "shared/ui_ids/crosshair.generated.h"
-#include "bus/skeeto_game_window.h"
 #include "view/skeeto_xhair_palette.h"
 #include "settings/skeeto_settings_registry.h"
 #include "shared/skeeto_tex_xhair.h"
 
+#include <Windows.h>
+#include <atomic>
 #include <cmath>
+#include <type_traits>
 #include <cstdio>
 #include <cstring>
 #include <gdiplus.h>
@@ -15,7 +17,6 @@ bool g_optGunDebugSpread = false; // z_gun_debug_spread targets local player ind
 
 static XhairSettings s_xhairSettings;
 const XhairSettings& g_xhairSettings = s_xhairSettings;
-static int g_xhairDrawH = 0;
 
 namespace {
 enum class XhairShape {
@@ -118,9 +119,35 @@ const XhairTune& XhairT() {
 	return g_xhairTune[s_xhairSettings.style];
 }
 
+static_assert(kXhairStyleCount <= 256 && kXhairColorCount <= 128);
+static_assert(sizeof(XhairStaticStyle) == 8 && std::has_unique_object_representations_v<XhairStaticStyle>);
+static_assert(std::atomic<XhairStaticStyle>::is_always_lock_free);
+static std::atomic<XhairStaticStyle> s_staticStyle{XhairStaticStyle{}};
+
+static void PublishStaticStyle() {
+	const auto& t = XhairT();
+	XhairStaticStyle style{};
+	style.index = static_cast<unsigned char>(s_xhairSettings.style);
+	style.enabled = s_xhairSettings.enabled;
+	style.color = static_cast<unsigned char>(t.color);
+	style.size = static_cast<unsigned char>(t.size);
+	style.length = static_cast<unsigned char>(t.length);
+	style.gap = static_cast<unsigned char>(t.gap);
+	style.thick = static_cast<unsigned char>(t.thick);
+	style.dot = static_cast<unsigned char>(t.dot);
+	style.outline = static_cast<unsigned char>(t.outline);
+	style.alpha = static_cast<unsigned char>(t.alpha);
+	s_staticStyle.store(style, std::memory_order_release);
+}
+
+XhairStaticStyle XhairReadStaticStyle() {
+	return s_staticStyle.load(std::memory_order_acquire);
+}
+
 void XhairToggle(bool XhairSettings::* option) {
 	bool& value = s_xhairSettings.*option;
 	value = !value;
+	if (option == &XhairSettings::enabled) PublishStaticStyle();
 }
 
 static bool CycleXhairValue(int& value, int direction, int count) {
@@ -139,19 +166,27 @@ static bool AdjustXhairValue(int& value, int amount, int low, int high) {
 }
 
 bool XhairCycle(int XhairSettings::* option, int direction, int count) {
-	return CycleXhairValue(s_xhairSettings.*option, direction, count);
+	if (!CycleXhairValue(s_xhairSettings.*option, direction, count)) return false;
+	if (option == &XhairSettings::style) PublishStaticStyle();
+	return true;
 }
 
 bool XhairCycle(int XhairTune::* option, int direction, int count) {
-	return CycleXhairValue(g_xhairTune[s_xhairSettings.style].*option, direction, count);
+	if (!CycleXhairValue(g_xhairTune[s_xhairSettings.style].*option, direction, count)) return false;
+	PublishStaticStyle();
+	return true;
 }
 
 bool XhairAdjust(int XhairSettings::* option, int amount, int low, int high) {
-	return AdjustXhairValue(s_xhairSettings.*option, amount, low, high);
+	if (!AdjustXhairValue(s_xhairSettings.*option, amount, low, high)) return false;
+	if (option == &XhairSettings::style) PublishStaticStyle();
+	return true;
 }
 
 bool XhairAdjust(int XhairTune::* option, int amount, int low, int high) {
-	return AdjustXhairValue(g_xhairTune[s_xhairSettings.style].*option, amount, low, high);
+	if (!AdjustXhairValue(g_xhairTune[s_xhairSettings.style].*option, amount, low, high)) return false;
+	PublishStaticStyle();
+	return true;
 }
 
 static void XhairLoadFactoryAll() {
@@ -162,6 +197,7 @@ static void XhairLoadFactoryAll() {
 void XhairResetCurrentStyle() {
 	if (s_xhairSettings.style < 0 || s_xhairSettings.style >= kXhairStyleCount) s_xhairSettings.style = 0;
 	g_xhairTune[s_xhairSettings.style] = kXhairStyles[s_xhairSettings.style].factory;
+	PublishStaticStyle();
 }
 
 static void ClampXhairTune(XhairTune& t) {
@@ -206,6 +242,7 @@ void ClampXhair() {
 	}
 	for (int i = 0; i < kXhairStyleCount; ++i)
 		ClampXhairTune(g_xhairTune[i]);
+	PublishStaticStyle();
 }
 
 static void LoadXhairPerTune(const char* line, XhairLoadContext& ctx) {
@@ -303,36 +340,19 @@ const wchar_t* XhairStyleName() {
 	return UiText(name.id, name.chinese);
 }
 
-void XhairSetDrawHeight(int height) { g_xhairDrawH = height; }
-int XhairDrawHeight() { return g_xhairDrawH; }
-
-static float XhairHudMul() {
-	int ch = g_xhairDrawH;
-	if (ch < 80) {
-		RECT crc{};
-		ch = 1080;
-		const HWND game = ResolveGameWindow(GameWindowLookup::Published);
-		if (game && GetClientRect(game, &crc)) {
-			const int h = crc.bottom - crc.top;
-			if (h >= 80) ch = h;
-		}
-	}
-	return ((float)ch / 1080.f) * ((float)XhairT().size / 100.f);
+float XhairDrawing::Scale(int logical, float minimum) const {
+	const float scale = (float(height) / 1080.f) * (float(style.size) / 100.f);
+	const float result = float(logical) * scale;
+	return result < minimum ? minimum : result;
 }
 
-float XhairScaleF(int logical, float minv) {
-	float x = (float)logical * XhairHudMul();
-	if (x < minv) x = minv;
-	return x;
-}
-
-int XhairWantWin() {
-	const XhairTune& t = XhairT();
-	const float length = XhairScaleF(t.length, 1.f);
-	const float gap = (t.gap <= 0) ? 0.f : XhairScaleF(t.gap, 0.f);
-	const float thick = XhairScaleF(t.thick, 1.f);
-	const float outline = (t.outline <= 0) ? 0.f : XhairScaleF(t.outline, 1.f);
-	const float dot = (t.dot <= 0) ? 0.f : XhairScaleF(t.dot, 1.f);
+int XhairDrawing::WindowSize() const {
+	const auto& t = style;
+	const float length = Scale(t.length, 1.f);
+	const float gap = (t.gap <= 0) ? 0.f : Scale(t.gap, 0.f);
+	const float thick = Scale(t.thick, 1.f);
+	const float outline = (t.outline <= 0) ? 0.f : Scale(t.outline, 1.f);
+	const float dot = (t.dot <= 0) ? 0.f : Scale(t.dot, 1.f);
 	// Circle/diamond radius is length+gap+thick; keep padding for AA + outline.
 	float reach = length + gap + thick * 2.f + outline * 2.f + dot + 16.f;
 	if (reach < 28.f) reach = 28.f;
@@ -412,19 +432,19 @@ static void XhairRectAA(Gdiplus::Graphics& g, float l, float t, float w, float h
 	g.DrawRectangle(&pen, l, t, w, h);
 }
 
-void XhairDrawAll(Gdiplus::Graphics& g, float cx, float cy) {
-	const XhairTune& t = XhairT();
+void XhairDrawing::Draw(Gdiplus::Graphics& g, float cx, float cy) const {
+	const auto& t = style;
 	int a = (t.alpha * 255) / 100;
 	if (a < 16) a = 16;
 	if (a > 255) a = 255;
-	const COLORREF cr = kXhairColorRgb[(t.color >= 0 && t.color < kXhairColorCount) ? t.color : 2];
+	const COLORREF cr = kXhairColorRgb[(t.color < kXhairColorCount) ? t.color : 2];
 	const Gdiplus::Color col = XhairArgb(cr, (BYTE)a);
 	const Gdiplus::Color oc = XhairArgb(RGB(0, 0, 0), (BYTE)a);
-	const float length = XhairScaleF(t.length, 1.f);
-	const float gap = (t.gap <= 0) ? 0.f : XhairScaleF(t.gap, 0.f);
-	const float thick = XhairScaleF(t.thick, 1.f);
-	const float outline = (t.outline <= 0) ? 0.f : XhairScaleF(t.outline, 1.f);
-	float dot = (t.dot <= 0) ? 0.f : XhairScaleF(t.dot, 1.f);
+	const float length = Scale(t.length, 1.f);
+	const float gap = (t.gap <= 0) ? 0.f : Scale(t.gap, 0.f);
+	const float thick = Scale(t.thick, 1.f);
+	const float outline = (t.outline <= 0) ? 0.f : Scale(t.outline, 1.f);
+	float dot = (t.dot <= 0) ? 0.f : Scale(t.dot, 1.f);
 
 	auto cross = [&]() {
 		XhairArmAA(g, cx, cy, 1.f, 0.f, length, thick, gap, col, outline, oc);
@@ -454,12 +474,12 @@ void XhairDrawAll(Gdiplus::Graphics& g, float cx, float cy) {
 		arm(1.f, 1.f);
 	};
 
-	switch (kXhairStyles[s_xhairSettings.style].shape) {
+	switch (kXhairStyles[style.index].shape) {
 	case XhairShape::Cross:
 		cross();
 		break;
 	case XhairShape::Dot:
-		if (dot <= 0.f) dot = XhairScaleF(4, 1.f);
+		if (dot <= 0.f) dot = Scale(4, 1.f);
 		break;
 	case XhairShape::Ring:
 		XhairCircleAA(g, cx, cy, length + gap, thick, col, outline, oc);
@@ -551,20 +571,6 @@ void XhairDrawAll(Gdiplus::Graphics& g, float cx, float cy) {
 	}
 	if (dot > 0.f)
 		XhairDotAA(g, cx, cy, dot, col, outline, oc);
-}
-
-int XhairStyleSig() {
-	const XhairTune& t = XhairT();
-	int s = s_xhairSettings.style + 1;
-	s = s * 131 + t.color;
-	s = s * 131 + t.size;
-	s = s * 131 + t.length;
-	s = s * 131 + t.gap;
-	s = s * 131 + t.thick;
-	s = s * 131 + t.dot;
-	s = s * 131 + t.outline;
-	s = s * 131 + t.alpha;
-	return s;
 }
 
 static XhairLoadContext g_xhairSettingsLoadCtx;
