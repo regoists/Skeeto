@@ -440,7 +440,7 @@ def run():
     # Validate the new UI against real calls, without inheriting unrelated catalog defects.
     catalog = dict(re.findall(r'SKEETO_UI\((TpsAim\w+),\s*('+check_ui_text.WIDE+r')\)',
         locate("skeeto_ui_en.inc").read_text(encoding="utf-8-sig")))
-    ui_src = surface + '\n' + xhair_runtime + '\n' + proxy + '\n' + locate('skeeto_tps_aim_menu.h').read_text(encoding='utf-8-sig') + '\n' + locate('skeeto_skeeto_script_menu.h').read_text(encoding='utf-8-sig')
+    ui_src = surface + '\n' + xhair_runtime + '\n' + proxy + '\n' + locate('skeeto_tps_aim_menu.cpp').read_text(encoding='utf-8-sig') + '\n' + locate('skeeto_skeeto_script_menu.h').read_text(encoding='utf-8-sig')
     calls = '\n'.join(m.group() for m in re.finditer(
         r'UiId::TpsAim\w+,\s*'+check_ui_text.WIDE, ui_src))
     errors, used = check_ui_text.validate_source(calls,catalog,{})

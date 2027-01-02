@@ -267,7 +267,7 @@ class MemoryHud(unittest.TestCase):
         settings = 'static unsigned g_memoryHudLoadKeys = 0;\n' + settings_source[first:settings_source.index('static const SkeetoSettingsField kSiPresenceFields[]')]
         settings += SHIM
         worker = block(source, r'^void MemoryHudWorkerPump\(\) \{')
-        lifecycle = block(source, r'^void MemoryHudSetScanWanted\(')
+        lifecycle = block(source, r'^static void MemoryHudSetScanWanted\(')
         lifecycle += block(source, r'^static bool MemoryHudHaveFreeSnapshot\(')
         import re
         row_struct = block(source, r'^struct MemoryHudRow \{') + ';'

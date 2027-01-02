@@ -5,22 +5,18 @@
 
 #include "menu/shell/skeeto_menu_hud_preview.h"
 #include "shared/skeeto_bounded_step.h"
-#include "menu/shell/skeeto_menu_navigate.h"
-#include "settings/skeeto_settings_save_schedule.h"
 #include "hud/shared/skeeto_hud_layout.h"
-#include "menu/pages/skeeto_memory_hud_menu.h"
 #include "settings/skeeto_memory_si_settings.h"
 #include "settings/skeeto_perf_guard_settings.h"
 #include "hud/satellite/skeeto_instrument_skin.h"
-#include "menu/shell/skeeto_menu_page.h"
 #include "menu/shell/skeeto_menu_pages.h"
 #include "shared/skeeto_runtime.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "bus/skeeto_world_state.h"
 #include "bus/helpers/skeeto_engine_client.h"
+#include "bus/helpers/skeeto_engine_commands.h"
 #include "bus/helpers/skeeto_entity.h"
 #include "bus/helpers/skeeto_interfaces.h"
-#include "bus/helpers/skeeto_engine_commands.h"
 #include "bus/skeeto_feature_gate.h"
 #include "shared/ui_ids/system.generated.h"
 
@@ -38,8 +34,6 @@ static bool g_memoryClearDcHaveLast = false;
 static std::atomic_bool g_memoryClearDcPending{false};
 static std::atomic_bool g_memoryClearDcManual{false};
 static bool g_memoryDcClearing = false;
-unsigned long g_memoryHudFontSmId = 0;
-int g_memoryHudFontSmTall = 0;
 static DWORD g_memoryHudSampleAt = 0;
 static unsigned int g_memoryDcBytes = 0;
 static unsigned int g_memoryDcLimitBytes = 0;
@@ -59,11 +53,6 @@ static int g_memoryBridgeState = 0; // 0=not resolved, 1=cache ready, 2=unavaila
 static HMODULE g_memoryDcModule = nullptr;
 static void* g_memoryDataCache = nullptr;
 static bool g_memoryDcFaulted = false;
-
-void MemoryHudInvalidateFont() {
-	g_memoryHudFontSmId = 0;
-	g_memoryHudFontSmTall = 0;
-}
 
 void MemoryHudNudgeScreen(int dx, int dy) {
 	HudNudgeAbs(&g_memoryHudAbs, &g_memoryHudOffX, &g_memoryHudOffY,
@@ -160,7 +149,7 @@ static bool MemoryHudReadEnts(int* count) {
 	} __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
 }
 
-void MemoryHudSetScanWanted(bool wanted) {
+static void MemoryHudSetScanWanted(bool wanted) {
 	// Only the game/Paint thread changes the requested lifecycle.
 	if (g_memoryFreeScanWanted.load(std::memory_order_relaxed) != wanted) {
 		g_memoryFreeScanGeneration.fetch_add(1, std::memory_order_acq_rel);
@@ -177,7 +166,7 @@ static bool MemoryHudHaveFreeSnapshot() {
 			== g_memoryFreeScanGeneration.load(std::memory_order_acquire);
 }
 
-void MemoryHudClearSample() {
+static void MemoryHudClearSample() {
 	MemoryHudSetScanWanted(false);
 	g_memoryHudHaveSample = false;
 	g_memoryHaveDc = g_memoryHaveAv = g_memoryHaveEnts = false;
@@ -697,80 +686,38 @@ void MemoryHudRequestManualClear() {
 	g_memoryClearDcManual.store(true, std::memory_order_release);
 }
 
-void MemoryHudBumpSample() {
-	g_memoryHudSampleAt = 0;
-}
-
-bool MemoryHudMenuKey(int digit) {
-	if (g_menuPage != kMenuPageMemoryHud) return false;
-	if (digit == 0) {
-		MenuNavigate(kMenuPageCustomHudHub);
-		EngClientCmd("play buttons/button11");
-		return true;
-	}
-	const MemoryHudMenuItem* item = MenuRowAt(kMemoryHudMenuItems, g_menuSub, digit);
-	if (!item) return false;
-	switch (item->action) {
-	case MemoryHudMenuAction::Toggle:
+void MemoryHudApplyEdit(MemoryHudEdit edit, int direction) {
+	switch (edit) {
+	case MemoryHudEdit::Toggle:
 		g_optMemoryHud = !g_optMemoryHud;
-		MemoryHudBumpSample();
+		g_memoryHudSampleAt = 0;
 		if (!g_optMemoryHud && !HudSuitePartEnabled(HudPartMemory) && !g_optClientAutoClearDatacache) MemoryHudClearSample();
+		ClampMemoryHud();
 		break;
-	case MemoryHudMenuAction::AdjustScale:
-		return MenuSelectChoice(digit);
-	case MemoryHudMenuAction::ResetPosition:
+	case MemoryHudEdit::ResetPosition:
 		g_memoryHudAlign = 0;
 		g_memoryHudAbs = false;
 		g_memoryHudOffX = 24;
 		g_memoryHudOffY = 168;
+		ClampMemoryHud();
 		break;
-	case MemoryHudMenuAction::ToggleTexture:
-		return MenuSelectChoice(digit);
-	case MemoryHudMenuAction::CycleStyle:
-		return MenuSelectChoice(digit);
-	case MemoryHudMenuAction::CycleInfo:
-		return MenuSelectChoice(digit);
-	default:
-		return false;
-	}
-	ClampMemoryHud();
-	SaveSettings();
-	Log("menu: memoryHud=%d style=%d ox=%d oy=%d font=%d scale=%d bridge=%d",
-		g_optMemoryHud ? 1 : 0, g_memoryHudStyle, g_memoryHudOffX, g_memoryHudOffY,
-		g_memoryHudFont, g_memoryHudScale, MemoryHudBridgeState());
-	EngClientCmd("play buttons/button14");
-	return true;
-}
-
-bool MemoryHudMenuAdjust(int dir) {
-	if (g_menuPage != kMenuPageMemoryHud) return false;
-	const auto* selected = MenuRowAt(kMemoryHudMenuItems, g_menuSub, MenuChoiceDigit());
-	if (selected && selected->action == MemoryHudMenuAction::CycleInfo) {
+	case MemoryHudEdit::CycleInfo:
 		g_memoryHudInfo = g_memoryHudInfo ? 0 : 1;
-		MemoryHudBumpSample();
+		g_memoryHudSampleAt = 0;
 		if (!g_memoryHudInfo) MemoryHudSetScanWanted(false);
-		SaveSettings();
-		return true;
-	}
-	if (selected && selected->action == MemoryHudMenuAction::CycleStyle) {
+		break;
+	case MemoryHudEdit::CycleStyle:
 		g_memoryHudStyle = g_memoryHudStyle ? 0 : 1;
-		SaveSettings();
-		return true;
-	}
-	if (selected && selected->action == MemoryHudMenuAction::ToggleTexture) {
+		break;
+	case MemoryHudEdit::ToggleTexture:
 		g_memoryHudTexture = !g_memoryHudTexture;
-		SaveSettings();
-		return true;
-	}
-	if (MenuFontAdjustHeld()) {
-		g_memoryHudFont = ClampAdd(g_memoryHudFont, dir * kHudFontStep, kHudFontMin, kHudFontMax);
+		break;
+	case MemoryHudEdit::AdjustFont:
+		g_memoryHudFont = ClampAdd(g_memoryHudFont, direction * kHudFontStep, kHudFontMin, kHudFontMax);
 		g_memoryHudLayoutFont = g_memoryHudFont;
-		MemoryHudInvalidateFont();
-		SaveSettings();
-	} else {
-		g_memoryHudScale = ClampAdd(g_memoryHudScale, dir * kHudScaleStep, kHudScaleMin, kHudScaleMax);
-		g_memoryHudScale = HudClampScale(g_memoryHudScale);
-		SaveSettings();
+		break;
+	case MemoryHudEdit::AdjustScale:
+		g_memoryHudScale = HudClampScale(ClampAdd(g_memoryHudScale, direction * kHudScaleStep, kHudScaleMin, kHudScaleMax));
+		break;
 	}
-	return true;
 }

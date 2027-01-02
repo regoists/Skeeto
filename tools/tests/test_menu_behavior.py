@@ -28,6 +28,7 @@ import tempfile
 
 from skeeto_core_paths import ROOT, menu_page_ids
 from test_support import menu_app, menu_reorder, menu_routes
+from test_support.harness import block
 from test_support.menu_run import MenuApp
 
 DRIVER = ROOT / "tools/tests/menu_behavior_driver.cpp"
@@ -464,13 +465,17 @@ def negative_controls(work: Path, app: Tree) -> None:
     bad = save_violations(Tree(work, "selection", root).run(only={"kMenuPageWModelScale"}))
     assert any("selection persisted" in line for line in bad), ("selection save not detected", bad)
 
-    root = mirrored(work, "missing", [(CORE + "view/skeeto_tps_aim.cpp",
+    root = mirrored(work, "missing", [(PAGES + "skeeto_tps_aim_menu.cpp",
                                        "\tSaveSettings();\n", "")])
     bad = save_violations(Tree(work, "missing", root).run(only={"kMenuPageTpsAim"}))
     assert any("changed without persisting" in line for line in bad), ("missing save not detected", bad)
 
     # A painter that keeps a hard-coded digit no longer follows its table.
-    root = mirrored(work, "pinned", [(PAGES + "skeeto_platform_menu.h", "MenuRenumberItem(", "(void)sizeof(")])
+    platform = PAGES + "skeeto_platform_menu.cpp"
+    painter = block((ROOT / platform).read_text(encoding="utf-8-sig"), r"^void BackItemsMenuPaint\(")
+    pinned = painter.replace("MenuRenumberItem(", "(void)sizeof(", 1)
+    assert pinned != painter, "back-item numbering fixture did not change any code"
+    root = mirrored(work, "pinned", [(platform, painter, pinned)])
     menu_reorder.reverse_tables(root, ["kClientBackItemMenuItems"])
     menu_reorder.regenerate_catalog(root)
     broken = Tree(work, "pinned", root).run(only={"kMenuPageBackItems"})

@@ -4,7 +4,6 @@
 #endif
 #include <Windows.h>
 
-void ClampNetGraphHud();
 void NetGraphSettingsLoadEnd();
 void NetGraphHudPaint();
 void NetGraphHudSample();
@@ -14,5 +13,5 @@ void NetGraphHudClearSample();
 void NetGraphHudApplyVanilla(bool enable);
 bool NetGraphHudRecentTiming(DWORD now, float& lerpMs, float& pingMs);
 
-bool NetGraphHudMenuKey(int digit);
-bool NetGraphHudMenuAdjust(int dir);
+enum class NetGraphHudEdit : unsigned char { Toggle, CycleDetail, AdjustScale, AdjustFont, ResetPosition, ToggleTexture };
+void NetGraphHudApplyEdit(NetGraphHudEdit edit, int direction);

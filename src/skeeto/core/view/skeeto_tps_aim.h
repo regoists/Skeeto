@@ -32,7 +32,6 @@ void TpsAimSetAac(bool on);
 bool TpsAimToggleEnabled();
 bool TpsAimToggleAac();
 
-bool TpsAimMenuKey(int digit);
 void TpsAimRequestReset();
 void TpsAimOnPlayerLifecycle(int userid);
 void SkCmd_TpsAim(int* cmd);

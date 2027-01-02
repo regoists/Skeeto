@@ -55,12 +55,12 @@ enum class SfxEmitBus { InterruptFeedback, ClientUx };
 static void EngEmitLocalSfxBus(const char*, float, SfxEmitBus) { ++emits; }
 """,
         definitions(clock, r"^(?:static )?(?:int|bool) g_(?:optClock|clock(?:Align|Abs|OffX|OffY|Font|Scale|LayoutFont|HudSawLayoutFont|Texture)) = [^;\n]+;", 10),
-        definitions(netgraph, r"^(?:int|bool) g_(?:optNetGraphHud|netGraphHud(?:Detail|Align|Abs|OffX|OffY|Font|Scale|LayoutFont|Texture)) = [^;\n]+;", 10),
+        definitions(netgraph, r"^(?:static )?(?:int|bool) g_(?:optNetGraphHud|netGraphHud(?:Detail|Align|Abs|OffX|OffY|Font|Scale|LayoutFont|Texture)) = [^;\n]+;", 10),
         definitions(cache_hud, r"^(?:static )?(?:int|bool) g_(?:optCacheOffloadHud|cacheHud(?:Font|Abs|OffX|Dirty)) = [^;\n]+;", 5),
         definitions(feedback, r"^static std::atomic<unsigned> g_bloodSplat(?:Due|Cooldown)\{0\};", 2),
     ]
     # Some callers are above their implementations in production.
-    parts.append("void ClampClockHud(); void ClampNetGraphHud(); static void NetGraphHudClearSample() {}")
+    parts.append("void ClampClockHud(); static void ClampNetGraphHud(); static void NetGraphHudClearSample() {}")
     for file, functions in (
         (clock, ("ClockSettingsLoadBegin", "ClockSettingsLoadEnd", "ClampClockHud")),
         (netgraph, ("NetGraphSettingsLoadEnd", "ClampNetGraphHud")),

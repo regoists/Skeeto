@@ -6,16 +6,12 @@ void MemoryHudCompact(wchar_t (&out)[96]);
 void MemoryHudWorkerPump();
 void MemoryDatacachePump();
 void MemoryHudPaint();
-void MemoryHudInvalidateFont();
 void MemoryHudNudgeScreen(int dx, int dy);
 void MemoryHudResetRuntime();
-void MemoryHudClearSample();
-void MemoryHudSetScanWanted(bool wanted);
 void MemoryHudCmdClearDatacache(int*);
 int MemoryHudBridgeState();
 void MemoryHudToggleAutoClear();
 void MemoryHudRequestManualClear();
-void MemoryHudBumpSample();
 
-bool MemoryHudMenuKey(int digit);
-bool MemoryHudMenuAdjust(int dir);
+enum class MemoryHudEdit : unsigned char { Toggle, AdjustScale, AdjustFont, ResetPosition, CycleStyle, CycleInfo, ToggleTexture };
+void MemoryHudApplyEdit(MemoryHudEdit edit, int direction);
