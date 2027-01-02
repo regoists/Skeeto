@@ -46,7 +46,6 @@ static bool NeedHealthProxyWorkLocal() {
 	return HitModeSiAllowed() || AttackAirborneTrackingWanted() || CfFeedbackWanted();
 }
 
-static void LocalPlayResolveClientProps();
 static void LocalPlayClearHpTrack();
 static void LocalPlayBuildGauge(int nowHp, int maxHp, const wchar_t* name);
 static void LocalPlayMarkLocalSi(int ent, void* entity, unsigned generation);
@@ -722,24 +721,6 @@ float LocalPlayHeadLift(int zc) {
 	}
 }
 
-static void LocalPlayResolveClientProps() {
-	if (g_offMaxHealth >= 0 && g_offSurvivorCharacter >= 0)
-		return;
-	void* bc = GetIface("client.dll", "VClient016");
-	if (!bc) return;
-	using Fn = ClientClass*(__thiscall*)(void*);
-	auto getCc = (Fn)VGet(bc, 7);
-	if (!getCc || !IsExec((void*)getCc)) return;
-	for (auto* cc = getCc(bc); cc; cc = cc->next) {
-		if (!cc->name || !cc->table) continue;
-		if (!strcmp(cc->name, "CTerrorPlayer")) {
-			if (g_offMaxHealth < 0) g_offMaxHealth = FindOffset(cc->table, "m_iMaxHealth");
-			if (g_offSurvivorCharacter < 0)
-				g_offSurvivorCharacter = FindOffset(cc->table, "m_survivorCharacter");
-		}
-	}
-}
-
 static void LocalPlayBuildGauge(int nowHp, int maxHp, const wchar_t* name) {
 	if (maxHp < 1) maxHp = 1;
 	if (nowHp < 0) nowHp = 0;
@@ -777,7 +758,7 @@ static void LocalPlayMarkSiDead(int uid, int ent) {
 static void LocalPlayNotifySiHp(void* ent, int objectId, int newHp, int userid) {
 	if (!g_optClientInfectedHp) return;
 	if (!ent || objectId < 1 || objectId > 64) return;
-	LocalPlayResolveClientProps();
+	RetryMissingPlayerNetvars();
 	if (newHp < 0) newHp = 0;
 	if (newHp > kSiHpLimit || userid <= 0) return;
 	const int oldUid = g_hpLifeUid[objectId].load(std::memory_order_relaxed);

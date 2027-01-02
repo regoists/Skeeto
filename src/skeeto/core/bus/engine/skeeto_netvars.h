@@ -87,7 +87,6 @@ extern int g_offTonguePotentialTarget;
 extern int g_offTongueStateNv;
 extern int g_offTongueTipPos;
 extern int g_offTpsMountedGun;
-extern int g_offTpsMoveType;
 extern int g_offTpsMountedWeapon;
 extern int g_offTpsWaterLevel;
 extern int g_offUpgradeBitVec;
@@ -100,4 +99,9 @@ extern int g_offWitchRage;
 extern int g_offWitchWanderRage;
 extern int g_offZombieClass;
 
+struct RecvTable;
+
 void SkeetoResolveNetvars();
+// True when a late CTerrorPlayer scan ran, even if the table is still missing.
+bool RetryMissingPlayerNetvars();
+void ResolveMissingModelIndex(RecvTable* table);

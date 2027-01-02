@@ -71,21 +71,7 @@ static bool LocalPlayOptsWanted() {
 static void LocalPlayHpShow(const wchar_t* text);
 
 static void LocalPlayResolveClientProps() {
-	if (g_offMaxHealth >= 0 && g_offSurvivorCharacter >= 0)
-		return;
-	void* bc = GetIface("client.dll", "VClient016");
-	if (!bc) return;
-	using Fn = ClientClass*(__thiscall*)(void*);
-	auto getCc = (Fn)VGet(bc, 7);
-	if (!getCc || !IsExec((void*)getCc)) return;
-	for (auto* cc = getCc(bc); cc; cc = cc->next) {
-		if (!cc->name || !cc->table) continue;
-		if (!strcmp(cc->name, "CTerrorPlayer")) {
-			if (g_offMaxHealth < 0) g_offMaxHealth = FindOffset(cc->table, "m_iMaxHealth");
-			if (g_offSurvivorCharacter < 0)
-				g_offSurvivorCharacter = FindOffset(cc->table, "m_survivorCharacter");
-		}
-	}
+	if (!RetryMissingPlayerNetvars()) return;
 	static bool s_logged = false;
 	if (!s_logged) {
 		s_logged = true;
@@ -93,10 +79,6 @@ static void LocalPlayResolveClientProps() {
 			g_offMaxHealth, g_offZombieClass, g_offHealth, g_offSurvivorCharacter);
 	}
 }
-
-
-
-
 
 static void* LocalPlayGetGlobals() {
 	void* pim = GetIface("server.dll", "PlayerInfoManager002");
