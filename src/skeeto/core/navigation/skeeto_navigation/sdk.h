@@ -21,12 +21,16 @@ inline bool MethodOK(void* p,int i){return Readable(p,4)&&Readable(*(void***)p,(
 inline void* GetInterface(const wchar_t* module,const char* name){auto h=GetModuleHandleW(module);using Factory=void*(__cdecl*)(const char*,int*);auto f=h?(Factory)GetProcAddress(h,"CreateInterface"):nullptr;return f?f(name,nullptr):nullptr;}
 struct Vec{float x=0,y=0,z=0;Vec operator+(Vec b)const{return{x+b.x,y+b.y,z+b.z};}Vec operator-(Vec b)const{return{x-b.x,y-b.y,z-b.z};}Vec operator*(float a)const{return{x*a,y*a,z*a};}float Dot(Vec b)const{return x*b.x+y*b.y+z*b.z;}};
 struct Matrix{float m[4][4];};
+// The minimap reads the complete receive table. Keep this layout distinct
+// from the engine helper's smaller prefix view of the same data.
+namespace nav {
 struct RecvTable;
 struct RecvProp{const char* name;int type,flags,stringSize;bool inside;const void* extra;RecvProp* array;void* arrayLength;void* proxy;void* tableProxy;RecvTable* table;int offset,stride,count;const char* parentName;};
 struct RecvTable{RecvProp* props;int count;void* decoder;const char* name;bool initialized,inList;};
 struct ClientClass{void* create;void* createEvent;const char* name;RecvTable* table;ClientClass* next;int id;};
+} // namespace nav
 struct alignas(16) Vec4{float x,y,z,w;};
 struct alignas(16) Ray{Vec4 start,delta,offset,extents;const void* worldAxisTransform;bool isRay,isSwept;};
 struct Trace{Vec start,end,normal;float planeDistance;unsigned char planeType,signBits,pad[2];float fraction;int contents;unsigned short flags;bool allSolid,startSolid;float leftSolid;const char* surfaceName;short surfaceProps;unsigned short surfaceFlags;int hitgroup;short physicsBone;unsigned short padding;void* entity;int hitbox;};
 class TraceFilter{public:void* skip=nullptr;virtual bool ShouldHitEntity(void* p,int){return p!=skip;}virtual int GetTraceType()const{return 0;}};
-static_assert(sizeof(void*)==4&&sizeof(RecvProp)==60&&sizeof(Trace)==84&&sizeof(Ray)==80,"L4D2 x86 ABI required");
+static_assert(sizeof(void*)==4&&sizeof(nav::RecvProp)==60&&sizeof(Trace)==84&&sizeof(Ray)==80,"L4D2 x86 ABI required");

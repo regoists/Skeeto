@@ -1,5 +1,14 @@
 // Compile the real adapter and exercise the radar lifecycle, live layout editing and artwork decode without a game.
+#include <Windows.h>
+
+// Drive the production edit path without inheriting keys held on the desktop.
+static bool controlHeld, shiftHeld;
+static SHORT FixtureKeyState(int key) {
+    return (key == VK_CONTROL && controlHeld) || (key == VK_SHIFT && shiftHeld) ? SHORT(0x8000) : 0;
+}
+#define GetAsyncKeyState FixtureKeyState
 #include "navigation/skeeto_navigation.cpp"
+#undef GetAsyncKeyState
 #include <cstdio>
 #include <initializer_list>
 static int calls=0,checks=0,failures=0;
@@ -13,10 +22,11 @@ int SurfTextWFont(unsigned long,const wchar_t*){return 0;}
 void* EntGet(int){++calls;return nullptr;}
 void* EntNetworkable(int){++calls;return nullptr;}
 void* EntFromHandle(int){++calls;return nullptr;}
-static int highestIndex=0;
+static int highestIndex=0,modeReads=0;
 static const char* gameMode="coop";
 void* CvarFind(const char* name){return Same(name,"mp_gamemode")?&gameMode:nullptr;}
 bool CvarReadNativeText(void* var,char* out,size_t cap){
+    ++modeReads;
     if(var!=&gameMode||!gameMode)return false;
     return strcpy_s(out,cap,gameMode)==0;
 }
@@ -188,10 +198,10 @@ static void LaserPrecache(){
     Check(laserModelCalls==3&&UpgradeLabel(123)==supplyradar::items::Label::None&&UpgradeLabel(321)==supplyradar::items::Label::Laser,"new map invalidates the model index and retry timer");
     ClearMap();skeeto_nav::RadarResetDefaults();
 }
-static ClientClass scanClass{};
+static nav::ClientClass scanClass{};
 static int liveLookups=0;
 static bool scanDormant=false;
-static ClientClass* __fastcall ScanClass(void*,void*){return &scanClass;}
+static nav::ClientClass* __fastcall ScanClass(void*,void*){return &scanClass;}
 static bool __fastcall ScanDormant(void*,void*){return scanDormant;}
 static void* netMethods[8]={nullptr,(void*)&ScanClass,nullptr,nullptr,nullptr,nullptr,nullptr,(void*)&ScanDormant};
 static void** fakeNetworkable=netMethods;
@@ -218,23 +228,38 @@ static void* __fastcall Network(void*,void*,int slot){
     scanObject=&slots[slot];
     return scanClass.name?&fakeNetworkable:nullptr;
 }
+static int clientQueries=0;
+static void __fastcall Resolution(void*,void*,int& w,int& h){w=1920;h=1080;}
+static int __fastcall Local(void*,void*){return 1;}
+static void __fastcall Angles(void*,void*,Vec& a){a={};}
+static int __fastcall Clients(void*,void*){++clientQueries;return 8;}
 static void Markers(){
     Check(skeeto_nav::Get(skeeto_nav::kEnemiesSetting) && !skeeto_nav::Enabled(),
           "enemy markers default on without enabling the minimap");
-    static RecvProp fields[7]{};
-    static RecvTable table{fields,7};
+    static nav::RecvProp fields[7]{};
+    static nav::RecvTable table{fields,7};
     const char* names[]={"m_vecOrigin","m_iTeamNum","m_zombieClass","m_lifeState","m_isGhost","m_bClientSideRagdoll","m_usSolidFlags"};
     const int offsets[]={offsetof(Pawn,pos),offsetof(Pawn,team),offsetof(Pawn,kind),offsetof(Pawn,life),
                          offsetof(Pawn,ghost),offsetof(Pawn,ragdoll),offsetof(Pawn,solid)};
     for(int i=0;i<7;++i){fields[i].name=names[i];fields[i].offset=offsets[i];}
     auto saved=entities;
-    scanClass.table=&table;::propertyCount=0;entities=&fakeEntityList;scanMethods[0]=(void*)&Network;
+    scanClass.table=&table;mapProperties.Reset();entities=&fakeEntityList;scanMethods[0]=(void*)&Network;
     minimap::Scene scene;
     scene.view.Prepare();
-    auto tick=[&](unsigned now){enemy_scan::Tick(now,scene.view,8);enemy_scan::Collect(scene);};
-    auto has=[](int slot){
-        for(int i=0;i<enemy_scan::count;++i)if(enemy_scan::tracked[i].slot==slot)return true;
+    auto tick=[&](unsigned now){
+        enemy_scan::Tick(now,scene.view,8,entities,mapProperties);
+        enemy_scan::Collect(scene);
+    };
+    // Distinguish slots through the public scene. Z is not part of horizontal priority.
+    for(int i=1;i<=512;++i)slots[i].pos.z=float(i)/1024;
+    auto has=[&](int slot){
+        for(int i=0;i<scene.enemyCount;++i)
+            if(scene.enemies[i].position.z==slots[slot].pos.z)return true;
         return false;
+    };
+    auto cleared=[&](){
+        enemy_scan::Collect(scene);
+        return scene.enemyCount==0 && !enemy_scan::DiscoveryDue(1000);
     };
     for(int i=1;i<=5;++i)slots[i].name="CTerrorPlayer";
     slots[1].team=2;slots[2].ghost=1;slots[3].life=1;slots[4].kind=8;
@@ -262,18 +287,71 @@ static void Markers(){
         gameMode=mode;tick(200);Check(scene.enemyCount==3,"supported PvE modes");
         for(const char* excluded:{"versus","scavenge","mutation12","custom",""}){
             gameMode=excluded;tick(201);
-            Check(!scene.enemyCount&&!enemy_scan::cursor,"non-PvE mode clears even inside the throttle");
+            Check(cleared(),"non-PvE mode clears even inside the throttle");
         }
     }
     gameMode=nullptr;tick(220);Check(!scene.enemyCount,"unknown live mode cannot fall back to coop");
-    gameMode="coop";skeeto_nav::Set(skeeto_nav::kEnemiesSetting,1);tick(300);
+    gameMode="coop";
+    highestIndex=512;
+    auto* savedEngine=engine;
+    void* methods[22]{};
+    methods[5]=(void*)&Resolution;
+    methods[12]=(void*)&Local;
+    methods[19]=(void*)&Angles;
+    methods[21]=(void*)&Clients;
+    void** tablePtr=methods;
+    engine=&tablePtr;
+    skeeto_nav::Set(0,1);
+    skeeto_nav::Set(4,0);
+    probes=modeReads=0;
+    UpdateFrame(300);
+    Check(liveFrame&&lastScene.enemyCount&&clientQueries==1&&modeReads==1&&probes==1+8+256,
+          "enemy-only frame shares max clients and keeps one slice");
     skeeto_nav::Set(skeeto_nav::kEnemiesSetting,0);
-    Check(!enemy_scan::count&&!enemy_scan::cursor,"disabling clears tracking");
-    tick(400);ResetSession();Check(!enemy_scan::count,"session reset clears tracking");
+    Check(cleared(),"disabling clears tracking");
+    probes=modeReads=clientQueries=0;
+    UpdateFrame(301);
+    Check(liveFrame&&!lastScene.enemyCount&&!modeReads&&!clientQueries&&probes==1,
+          "no marker work beyond the local player when both categories are off");
+    skeeto_nav::Set(4,1);
+    probes=0;
+    UpdateFrame(302);
+    Check(clientQueries==1&&probes==8&&!modeReads,"teammates alone skip enemy discovery");
+    skeeto_nav::Set(skeeto_nav::kEnemiesSetting,1);
+    probes=clientQueries=0;
+    UpdateFrame(303);
+    Check(clientQueries==1&&probes==8+8+256&&modeReads==1&&lastScene.enemyCount,
+          "re-enable within the throttle restarts discovery and shares the client query");
+    skeeto_nav::SetPaused(true);
+    skeeto_nav::ProgressRoundBoundary(true);
+    skeeto_nav::Pump(true,false,false);
+    Check(cleared(),"pending slices cannot cross a round even with presentation paused");
+    skeeto_nav::SetPaused(false);
+    tick(304);
+    Check(scene.enemyCount&&enemy_scan::DiscoveryDue(1000),"new round can resume immediately");
+    StartMap("c1m1_hotel");
+    Check(cleared(),"map start discards pending discovery");
+    tick(305);
+    StartMap("c1m1_hotel");
+    Check(cleared(),"same-name restart discards pending discovery");
+    tick(306);
+    inSession=true;
+    skeeto_nav::RadarSet(0,1);
+    skeeto_nav::Set(0,0);
+    Check(cleared()&&inSession&&skeeto_nav::RadarEnabled(),"hiding the map does not stop the radar");
+    skeeto_nav::RadarSet(0,0);
+    Check(!inSession,"last consumer releases the map");
+    skeeto_nav::Set(0,1);
+    tick(307);
+    ResetSession();
+    Check(cleared(),"session reset clears tracking");
+    skeeto_nav::Set(skeeto_nav::kEnemiesSetting,0);
+    ResetSession();
     Check(!skeeto_nav::Get(skeeto_nav::kEnemiesSetting),"session reset preserves disabled enemy markers");
     skeeto_nav::ResetDefaults();
     Check(skeeto_nav::Get(skeeto_nav::kEnemiesSetting),"reset restores enemy markers");
-    entities=saved;scanObject=nullptr;scanDormant=false;scanClass={};scanMethods[0]=(void*)&ScanNetworkable;highestIndex=0;::propertyCount=0;
+    engine=savedEngine;
+    entities=saved;scanObject=nullptr;scanDormant=false;scanClass={};scanMethods[0]=(void*)&ScanNetworkable;highestIndex=0;mapProperties.Reset();
 }
 }
 static void FilteredDiscovery(){
@@ -352,14 +430,14 @@ static void StockSupplyInspection(){
     static void* methods[12]{};
     methods[11]=(void*)&SupplyPosition;
     Supply data{methods,~0u,0,40,0,~0u,{100,200,300}};
-    RecvProp props[6]{};
+    nav::RecvProp props[6]{};
     props[0].name="m_hOwnerEntity";props[0].offset=offsetof(Supply,owner);
     props[1].name="m_fEffects";props[1].offset=offsetof(Supply,effects);
     props[2].name="m_nModelIndex";props[2].offset=offsetof(Supply,model);
     props[3].name="m_weaponID";props[3].offset=offsetof(Supply,id);
     props[4].name="moveparent";props[4].offset=offsetof(Supply,parent);
     props[5].name="m_vecOrigin";props[5].offset=offsetof(Supply,origin);
-    RecvTable table{props,6};
+    nav::RecvTable table{props,6};
     worldOriginGetter=(WorldOriginFn)&SupplyPosition;scanObject=&data;entities=&fakeEntityList;
     scanClass.table=&table;scanClass.name="CWeaponSpawn";
     const auto inspect=[](Label label){Candidate out{};return Inspect(40,out)&&out.label==label;};
@@ -462,12 +540,15 @@ static void LiveEditing(){
     Check(layout::items[1].custom==1&&layout::items[1].x>0&&draftX>0,"position survives a resize");
     // Ctrl (free move) bypasses snapping: one pixel only.
     SetBoxes(1,{100,100,100,40},{104,104,92,16});layout::items[1]={1,draftX,0,105};layout::ResetCursor();
-    layout::Key(VK_RIGHT,false,true);
+    controlHeld=true;
+    ApplyEditKey(VK_RIGHT);
     Check(layout::boxes[1].x==101,"free move ignores alignment");
     g_hudNudgeStep=5;
-    layout::Key(VK_RIGHT,false,true,g_hudNudgeStep);
+    ApplyEditKey(VK_RIGHT);
     Check(layout::boxes[1].x==106,"radar uses the global HUD movement step");
-    layout::Key(VK_LEFT,true,true,g_hudNudgeStep);
+    shiftHeld=true;
+    ApplyEditKey(VK_LEFT);
+    controlHeld=shiftHeld=false;
     Check(layout::boxes[1].x==96,"radar retains the Shift step");
     g_hudNudgeStep=1;
     // Esc exits but never rolls back a live edit.

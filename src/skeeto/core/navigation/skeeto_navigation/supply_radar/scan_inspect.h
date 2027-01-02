@@ -1,7 +1,7 @@
 #pragma once
 #include "navigation/skeeto_navigation/supply_radar/scan_profile.h"
 // Included after Candidate and the existing Class/model/map helpers.
-template<class Filter>static bool InspectFor(int index,Candidate& out,Filter enabled,bool mapMetadata,bool radarDetails,ClientClass* knownActiveClass=nullptr){
+template<class Filter>static bool InspectFor(int index,Candidate& out,Filter enabled,bool mapMetadata,bool radarDetails,nav::ClientClass* knownActiveClass=nullptr){
     bool dormant=false;auto cls=knownActiveClass?knownActiveClass:Class(index,dormant);
     if(!cls||dormant){return false;}
     auto profile=scan_profile::Find(cls);if(!profile)return false;

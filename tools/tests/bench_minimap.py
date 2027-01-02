@@ -27,6 +27,7 @@ def main():
         exe = Path(temp) / "bench_minimap.exe"
         compile_cpp(
             [HERE / "bench_minimap.cpp",
+             CORE / "navigation/skeeto_navigation/enemy_scan.cpp",
              CORE / "navigation/skeeto_navigation/supply_radar/classic_hud_artwork.cpp",
              CORE / "shared/skeeto_ui_text.cpp"],
             exe, flags=(*CPP17, "/O2", "/Oy", "/MT", "/Gy", "/W3"), includes=[CORE],

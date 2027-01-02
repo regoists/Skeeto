@@ -8,14 +8,14 @@ namespace scan_profile {
 enum Field : unsigned { Owner, WeaponOwner, Effects, Model, Parent, WeaponId, Count };
 enum Flag : unsigned { Spawn=1,Upgrade=2,Display=4,Physics=8 };
 struct Entry {
-    ClientClass* cls=nullptr;RecvTable* table=nullptr;const char* namePointer=nullptr;
+    nav::ClientClass* cls=nullptr;nav::RecvTable* table=nullptr;const char* namePointer=nullptr;
     items::Label label=items::Label::None;unsigned flags=0,ready=0;
     int offsets[Count]{};
 };
 static Entry entries[512];
 L4N_COUNTERS(static unsigned hits,misses;)
 inline void Reset(){memset(entries,0,sizeof entries);}
-inline Entry* Find(ClientClass* cls){
+inline Entry* Find(nav::ClientClass* cls){
     if(!cls)return nullptr;
     // Class() already checked this descriptor in the current Inspect call.
     auto table=cls->table;const char* name=cls->name;
