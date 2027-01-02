@@ -1,9 +1,11 @@
 #pragma once
-// SI stagger / shove-window world HUD — true TU API.
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif
-#include <Windows.h>
+struct StaggerHudSettings {
+	bool enabled = false;
+	int style = 0; // 0: side strip, 1: overhead hourglass
+};
+extern const StaggerHudSettings& g_staggerHud;
+void StaggerHudToggle();
+void StaggerHudCycleStyle();
 
 void StaggerHudClear();
 void StaggerHudPaint();

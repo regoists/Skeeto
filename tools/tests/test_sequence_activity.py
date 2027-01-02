@@ -32,6 +32,7 @@ def policies():
 
 FIXTURE = r"""
 #include "bus/engine/skeeto_sequence_activity.h"
+#include "bus/helpers/skeeto_memread.h"
 #include <Windows.h>
 #include <cassert>
 #include <cstddef>
@@ -40,7 +41,7 @@ FIXTURE = r"""
 #include <string>
 
 static int scans, execChecks, calls, resolutions, faults;
-static int hits = 1;
+static int hits = 1, lastSequence = -1;
 static bool executable = true, failCall, metadata;
 static uint8_t body[96]{};
 struct Entity {
@@ -52,6 +53,7 @@ struct Entity {
     int Query(int seq) {
         assert(seq >= 0 && seq <= 4096);
         ++calls;
+        lastSequence = seq;
         if (failCall) RaiseException(0xe0123456, 0, 0, nullptr);
         return activity;
     }
@@ -89,9 +91,9 @@ int main(int argc, char** argv) {
     int studio[96]{0x54534449, 48, 123};
     void* header[]{studio, nullptr, nullptr};
     Entity e{33, .5f, 621, header};
-    int seq = -1, act = -1;
+    int act = -1;
     float fraction = -1.f;
-    auto shove = [&] { return StaggerHudAnimSample(reinterpret_cast<uint8_t*>(&e), &seq, &fraction); };
+    auto shove = [&] { return StaggerHudAnimSample(&e, fraction); };
     ReachSeqInfo info{};
 
     // No eager scan when client property binding did not complete.
@@ -131,7 +133,7 @@ int main(int argc, char** argv) {
     assert(!Read(nullptr, 0).id && !Read(&e, -1).id && !Read(&e, 4097).id && !calls);
     if (mode == "normal") {
         assert(Read(&e, 0).id == 621 && Read(&e, 4096).id == 621);
-        assert(shove() && seq == 33 && fraction == .5f);
+        assert(shove() && lastSequence == 33 && fraction == .5f);
         e.activity = 643;
         e.cycle = 1.1f;
         assert(shove() && fraction == 0.f);
@@ -160,7 +162,7 @@ int main(int argc, char** argv) {
     }
 
     failCall = true;
-    if (mode == "shove") assert(!shove() && seq == -1 && fraction == -1.f);
+    if (mode == "shove") assert(!shove() && lastSequence == 33 && fraction == -1.f);
     else if (mode == "tank") assert(WorldTankPredictClassify(&e, 33, &act) == 1 && !act);
     else if (mode == "rock") assert(TankRockNoticeKindFromAnim(&e, 49) == 1);
     else if (mode == "reach") assert(ReachAnimSeqInfo(&e, 42, &info) && !info.phase);
@@ -188,7 +190,14 @@ def main():
         for mode in ("normal", "absent", "ambiguous", "denied", "header", "bad-header",
                      "shove", "tank", "rock", "reach"):
             check_fixture(exe, mode, timeout=10)
-    print("PASS sequence resolution, model metadata, four consumer policies and fault isolation")
+    with tempfile.TemporaryDirectory(prefix="skeeto-stagger-") as temp:
+        exe = Path(temp) / "stagger.exe"
+        compile_cpp([Path(__file__).with_name("stagger_hud.cpp"),
+                     CORE / "settings/skeeto_settings_registry.cpp",
+                     CORE / "settings/skeeto_settings_fields.cpp"],
+                    exe, flags=(*CPP17, "/O2", "/Oy-"), includes=[CORE])
+        check_fixture(exe)
+    print("PASS sequence resolution, four consumer policies, fault isolation and stagger lifetime")
 
 
 if __name__ == "__main__":

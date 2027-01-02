@@ -63,7 +63,8 @@ def main():
 #include <cstring>
 #include <cstdio>
 static int saves, choice, clears;
-static int g_menuPage, g_menuSub, g_staggerHudStyle, g_bwSelfHudScale = 100;
+static int g_menuPage, g_menuSub, g_bwSelfHudScale = 100;
+void StaggerHudCycleStyle() { assert(false); }
 bool g_optWorldRockSkeet;
 int g_worldInteractionStyle = 2;
 void WorldNoticeClearRockSkeet() { ++clears; }

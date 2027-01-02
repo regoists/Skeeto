@@ -2,7 +2,6 @@
 
 #include "bus/skeeto_crash_report.h"
 #include "chapstats/skeeto_chapstats_score_config.h"
-#include "clientux/combat/skeeto_stagger_hud_externs.h"
 #include "clientux/combat/skeeto_style.h"
 #include "clientux/listen/skeeto_silent_si.h"
 #include "clientux/system/skeeto_audio_modes.h"
@@ -142,7 +141,6 @@ static bool FinishSettingsLoad() {
 	TankNoticeSettingsLoadEnd();
 	ClockSettingsLoadEnd();
 	HudClampFont(&g_dirHudLayoutFont);
-	if (g_staggerHudStyle < 0 || g_staggerHudStyle > 1) g_staggerHudStyle = 0;
 	ClientVisualSettingsClampDmgCrit();
 	OverlayHudClampSettings();
 	ClampBwSelfHud();

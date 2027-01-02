@@ -12,7 +12,6 @@
 #include "clientux/combat/skeeto_hit_feedback.h"
 #include "clientux/combat/skeeto_si_health.h"
 #include "clientux/combat/skeeto_stagger_hud.h"
-#include "clientux/combat/skeeto_stagger_hud_externs.h"
 #include "clientux/combat/skeeto_throw_notice.h"
 #include "clientux/listen/skeeto_listen_director.h"
 #include "clientux/listen/skeeto_silent_si.h"
@@ -132,7 +131,7 @@ static bool HudAnyCustomPaintWanted() {
 	if (g_optClientAcidOutline) return true;
 	if (g_optClientTongueCutHud) return true;
 	if (g_optClientNoCorpseSi || g_optClientNoCorpseCi) return true;
-	if (g_optClientDmgNum || DamageKillHudWanted() || g_optClientInfectedHp || g_optStaggerHud) return true;
+	if (g_optClientDmgNum || DamageKillHudWanted() || g_optClientInfectedHp || g_staggerHud.enabled) return true;
 	if (WorldTankPredictNeedsFrame()) return true;
 	if (SurvivorGlowWanted()) return true;
 	if (g_optThrowNoticeHud) return true;
@@ -329,7 +328,7 @@ void PaintGameScene(render_probe::Paint& renderProbe, const SuiteInteraction& in
 		if (g_optClientNoCorpseSi || g_optClientNoCorpseCi)
 			ClientUxPaintNoCorpse();
 		if (worldHudVisible && g_optClientInfectedHp) SiHealthInfectedHpPaint();
-		if (worldHudVisible && (g_optStaggerHud || StaggerHudHasTarget())) StaggerHudPaint();
+		if (worldHudVisible && (g_staggerHud.enabled || StaggerHudHasTarget())) StaggerHudPaint();
 		if (worldHudVisible && TankRockPathEnabled()) TankRockPathPaint();
 		if (worldHudVisible && CorpseMarkEnabled()) CorpseMarkPaint();
 		if (worldHudVisible && DownedMarkEnabled()) DownedMarkPaint();
