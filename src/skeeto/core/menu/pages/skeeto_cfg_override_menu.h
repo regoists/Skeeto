@@ -44,13 +44,13 @@ for (int i = MenuRowBegin(kCfgOverrideMenuItems, g_menuSub); i < MenuRowEnd(kCfg
 	MenuRowStyle rowColor = cText;
 	switch (kCfgOverrideMenuItems[i].action) {
 	case CfgOverrideMenuAction::ToggleEnabled:
-		swprintf_s(buf, 192, UiText(UiId::Text_10b4b817, L"[1] 启用过关自动执行 %s"), onoff(g_optCfgOverride));
-		rowColor = col(g_optCfgOverride);
+		swprintf_s(buf, 192, UiText(UiId::Text_10b4b817, L"[1] 启用过关自动执行 %s"), onoff(g_cfgOverride.enabled));
+		rowColor = col(g_cfgOverride.enabled);
 		break;
 	case CfgOverrideMenuAction::CyclePreset: {
 		wchar_t presetW[80]{};
-		if (g_cfgOverridePreset[0]) {
-			MultiByteToWideChar(CP_UTF8, 0, g_cfgOverridePreset, -1, presetW, 80);
+		if (g_cfgOverride.preset[0]) {
+			MultiByteToWideChar(CP_UTF8, 0, g_cfgOverride.preset, -1, presetW, 80);
 			presetW[79] = 0;
 		} else {
 			wcsncpy_s(presetW, UiText(UiId::Text_b22bcb72, L"(未发现)"), _TRUNCATE);
@@ -60,14 +60,14 @@ for (int i = MenuRowBegin(kCfgOverrideMenuItems, g_menuSub); i < MenuRowEnd(kCfg
 		break;
 	}
 	case CfgOverrideMenuAction::RescanPresets:
-		swprintf_s(buf, 192, UiText(UiId::Text_74286f2a, L"[3] 重新扫描配置（发现 %d 套）"), g_cfgOvPresetCount);
+		swprintf_s(buf, 192, UiText(UiId::Text_74286f2a, L"[3] 重新扫描配置（发现 %d 套）"), g_cfgPresets.count);
 		break;
 	case CfgOverrideMenuAction::ApplyNow:
 		wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_7e83357a, L"[4] 立即执行当前预设"), _TRUNCATE);
 		break;
 	case CfgOverrideMenuAction::ToggleRestore:
-		swprintf_s(buf, 192, UiText(UiId::Text_e7f0cc90, L"[5] 过关前撤销旧预设写入 %s"), onoff(g_optCfgOverrideRestore));
-		rowColor = col(g_optCfgOverrideRestore);
+		swprintf_s(buf, 192, UiText(UiId::Text_e7f0cc90, L"[5] 过关前撤销旧预设写入 %s"), onoff(g_cfgOverride.restore));
+		rowColor = col(g_cfgOverride.restore);
 		break;
 	default:
 		buf[0] = L'\0';
@@ -88,27 +88,27 @@ y = SurfWrapDesign(y, cHint,
 y = SurfWrapDesign(y, cMuted,
 	UiText(UiId::Text_f302976d, L"[5] 默认关：能跨章节留下的 cvar 会继续留下。开启后，过关执行前会先把本功能写过的旧预设项恢复。"),
 	MenuHintGap());
-if (g_cfgOvPresetCount <= 0) {
+if (g_cfgPresets.count <= 0) {
 	y = SurfWrapDesign(y, RGB(255, 190, 80),
 		UiText(UiId::Text_80095b9a, L"未找到 cfg/skeeto_*.cfg。请放入例如 cfg/skeeto_preset1.cfg 后按 [3] 重扫。"), MenuHintGap());
 } else {
-	if (!g_optCfgOverride)
+	if (!g_cfgOverride.enabled)
 		y = SurfWrapDesign(y, cMuted,
 			UiText(UiId::Text_8ee82761, L"关闭时过关不会自动 exec；按 [2] 切换仍会立刻执行当前套。"), MenuHintGap());
 	swprintf_s(buf, 192, UiText(UiId::Text_04e2a1bf, L"当前文件预览（原样，最多 %d 行）："), kCfgOvMaxLines);
 	line(y, cSection, buf); y += lh;
-	if (g_cfgOvLineCount <= 0) {
+	if (g_cfgPresets.lineCount <= 0) {
 		y = SurfWrapDesign(y, cMuted, UiText(UiId::Text_022dd99e, L"文件为空或读取失败。"), MenuHintGap());
 	} else {
 		const int maxShow = 8;
-		for (int i = 0; i < g_cfgOvLineCount && i < maxShow; ++i) {
+		for (int i = 0; i < g_cfgPresets.lineCount && i < maxShow; ++i) {
 			wchar_t row[192]{};
-			MultiByteToWideChar(CP_UTF8, 0, g_cfgOvLines[i], -1, row, 192);
+			MultiByteToWideChar(CP_UTF8, 0, g_cfgPresets.lines[i], -1, row, 192);
 			row[191] = 0;
 			line(y, cHint, row); y += MenuDesignLineH() + 2;
 		}
-		if (g_cfgOvLineCount > maxShow) {
-			swprintf_s(buf, 192, UiText(UiId::Text_da83dde3, L"  ... 另有 %d 行未列出"), g_cfgOvLineCount - maxShow);
+		if (g_cfgPresets.lineCount > maxShow) {
+			swprintf_s(buf, 192, UiText(UiId::Text_da83dde3, L"  ... 另有 %d 行未列出"), g_cfgPresets.lineCount - maxShow);
 			line(y, cMuted, buf); y += lh;
 		}
 	}
