@@ -246,13 +246,12 @@ void FeedbackPickerPaint(MenuPagePaint& ui) {
 	auto shortcuts = [&](std::initializer_list<Shortcut> items) {
 		MenuNoteBottom(y + height);
 		int x = 14;
-		for (const auto& item : items) {
-			if (!g_menuLayoutDry) SurfText(MenuSx(x), MenuSy(y), ui.cAdjust, item.key);
-			x += MenuTextDesignW(item.key) + 6;
-			if (!g_menuLayoutDry) SurfText(MenuSx(x), MenuSy(y), ui.cText, item.description);
-			x += MenuTextDesignW(item.description);
-			g_menuContentRight = (std::max)(g_menuContentRight, x);
-			x += 16;
+		for (auto item = items.begin(); item != items.end(); ++item) {
+			if (!g_menuLayoutDry) SurfText(MenuSx(x), MenuSy(y), ui.cAdjust, item->key);
+			x += MenuTextDesignW(item->key) + 6;
+			if (!g_menuLayoutDry) SurfText(MenuSx(x), MenuSy(y), ui.cText, item->description);
+			if (item + 1 != items.end()) x += MenuTextDesignW(item->description) + 16;
+			else if (g_menuLayoutDry) MenuNoteTextDesign(x, item->description);
 		}
 		y += height;
 	};

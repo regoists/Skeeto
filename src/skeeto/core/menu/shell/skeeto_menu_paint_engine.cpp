@@ -56,34 +56,6 @@ static COLORREF UiTitleRgb() {
 static COLORREF UiHintRgb() { return ScaleRgb(UiTextRgb(), 62); }
 static COLORREF UiMutedRgb() { return ScaleRgb(UiTextRgb(), 52); }
 
-static void MenuCommitContentLayout() {
-	const int reserve = MenuFooterReserve();
-	int h = g_menuContentBottom + reserve;
-	// Measure failed / empty > keep full reference height (never shrink to a stub panel).
-	if (g_menuContentBottom < 48)
-		h = kMenuDesignH;
-	constexpr int kMinH = 220;
-	if (h < kMinH) h = kMinH;
-	int maxH = kMenuDesignH;
-	if (g_menuClientCh > 40 && g_menuScale > 0.01f) {
-		maxH = (int)((g_menuClientCh - 2 * kMenuMargin) / g_menuScale);
-		if (maxH < kMinH) maxH = kMinH;
-	}
-	// Prefer fitting content; only clamp to screen so we never draw taller than the client.
-	if (h > maxH) h = maxH;
-	g_menuFrameDesignH = h;
-	g_menuH = (int)(h * g_menuScale + 0.5f);
-	if (g_menuClientCh > 40 && g_menuH > g_menuClientCh - 2 * kMenuMargin)
-		g_menuH = g_menuClientCh - 2 * kMenuMargin;
-	if (g_menuH < 120) g_menuH = 120;
-	const int w = MenuFrameDesignW();
-	g_menuW = (int)(w * g_menuScale + 0.5f);
-	if (g_menuClientCw > 40 && g_menuW > g_menuClientCw - 2 * kMenuMargin)
-		g_menuW = g_menuClientCw - 2 * kMenuMargin;
-	if (g_menuW < 200) g_menuW = 200;
-	MenuPlacePanelXY();
-}
-
 // Numbered adjustments keep the option/value white and the full localized hint and active < orange.
 static void MenuPaintNumberedLine(int x, int y, MenuRowStyle row,
 	COLORREF bodyColor, COLORREF adjustColor, const wchar_t* text) {
@@ -265,18 +237,11 @@ void MenuPagePaint::PageNav(int pages) {
 }
 
 static void MenuMeasurePanel(MenuPagePaint& painter) {
-	g_menuLayoutDry = true;
-	g_menuFrameDesignW = kMenuDesignW;
-	auto measure = [&] {
-		g_menuContentBottom = 0;
-		g_menuContentRight = 0;
-		MenuRoutePaint(painter);
-		MenuCommitWidthFromContent();
-	};
-	measure(); // Find the width needed by this page.
-	measure(); // Wrapping at that width determines the final height.
+	MenuBeginMeasurement();
+	MenuRoutePaint(painter);
+	MenuReflowContent();
+	MenuRoutePaint(painter);
 	MenuCommitContentLayout();
-	g_menuLayoutDry = false;
 }
 
 static void MenuDrawClassicFrame(COLORREF ink) {
@@ -329,10 +294,8 @@ void MenuPaintEngine() {
 	MenuPagePaint painter{chrome, palette != nullptr, background, cText, cHint, cMuted, cTitle,
 		cAccent, cSection, cHudOff, cAdjust};
 
-	if (postcard) {
-		// The postcard owns its entire panel, including sizing and background.
-		g_menuLayoutDry = false;
-	} else {
+	// The postcard owns its entire panel, including sizing and background.
+	if (!postcard) {
 		MenuMeasurePanel(painter);
 		if (painter.themed && !chrome.Frame(background, UiBgA(), g_menuPage, g_menuSub)) {
 			// Frame may already have added a header. Reflow once with the
@@ -343,10 +306,7 @@ void MenuPaintEngine() {
 		if (!painter.themed) MenuDrawClassicFrame(cText);
 	}
 
-	// The themed origin includes the header only while painting page content.
-	if (painter.themed) g_menuOy += chrome.inset;
 	MenuRoutePaint(painter);
 	if (painter.hasFooter)
 		chrome.Footer(g_menuPage, g_menuSub, MenuPositionEditing() ? 1 : painter.footerPages);
-	if (painter.themed) g_menuOy -= chrome.inset;
 }

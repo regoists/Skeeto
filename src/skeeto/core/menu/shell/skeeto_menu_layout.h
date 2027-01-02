@@ -11,13 +11,11 @@ constexpr int kMenuMargin = 12;
 
 extern float g_menuScale;
 extern int g_menuOx;
-extern int g_menuOy;
-extern int g_menuFrameDesignW;
+extern int g_menuOy; // Outer panel. MenuSy(0) includes the optional header inset.
 extern int g_menuFrameDesignH;
 extern int g_menuClientCw;
 extern int g_menuClientCh;
 extern int g_menuContentBottom;
-extern int g_menuContentRight;
 extern int g_menuW;
 extern int g_menuH;
 extern bool g_menuLayoutDry;
@@ -37,6 +35,10 @@ int MenuFrameDesignW();
 void MenuNoteBottom(int designY);
 void MenuNoteTextDesign(int designX, const wchar_t* text);
 int MenuTextDesignW(const wchar_t* text);
-void MenuCommitWidthFromContent();
+void MenuNotePanelSize(int designW, int designH);
+void MenuBeginMeasurement();
+void MenuReflowContent();
+void MenuCommitContentLayout();
+int MenuReserveHeader(int maxPixels);
 void MenuPlacePanelXY();
 bool MenuMovePanelBy(int dx, int dy);

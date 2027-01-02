@@ -19,7 +19,8 @@ static unsigned generation = 1;
 static int saves, catalogReads;
 static std::string selected;
 static std::vector<std::wstring> lines;
-int g_menuPage = kMenuPageFeedbackPicker, g_menuSub = 0, g_menuContentRight = 0;
+int g_menuPage = kMenuPageFeedbackPicker, g_menuSub = 0;
+static int measuredRight, drawnRight, widths;
 bool g_menuVisible = true, g_menuParked = false, g_menuLayoutDry = false;
 bool g_optSiVisual = true, g_optSiSound = true;
 void* g_engine = nullptr;
@@ -47,10 +48,17 @@ MainUiTextResult MainUiServicesTakeText(MainUiTextRequest, wchar_t*, int) { std:
 
 void MenuNoteBottom(int) {}
 int MenuDesignLineH() { return 22; }
-int MenuTextDesignW(const wchar_t* text) { return int(wcslen(text)) * 8; }
+int MenuTextDesignW(const wchar_t* text) { ++widths; return int(wcslen(text)) * 8; }
+void MenuNoteTextDesign(int x, const wchar_t* text) {
+	assert(g_menuLayoutDry);
+	measuredRight = x + MenuTextDesignW(text);
+}
 int MenuSx(int x) { return x; }
 int MenuSy(int y) { return y; }
-void SurfText(int, int, COLORREF, const wchar_t*) {}
+void SurfText(int x, int, COLORREF, const wchar_t* text) {
+	assert(!g_menuLayoutDry && x >= drawnRight);
+	drawnRight = x + int(wcslen(text)) * 8;
+}
 void MenuPagePaint::Line(int, MenuRowStyle, const wchar_t* text, COLORREF) const { lines.emplace_back(text); }
 void MenuPagePaint::Rule() const {}
 void MenuPagePaint::Footer() { hasFooter = true; }
@@ -79,12 +87,15 @@ static void Frame() {
 	const int reads = catalogReads;
 	FeedbackPickerPreparePage();
 	assert(catalogReads == reads);
+	measuredRight = drawnRight = widths = 0;
 	g_menuLayoutDry = true;
 	Paint();
 	const auto measured = lines;
+	assert(measuredRight > 14 && widths == 8);
 	g_menuLayoutDry = false;
+	widths = 0;
 	Paint();
-	assert(lines == measured);
+	assert(lines == measured && drawnRight == measuredRight && widths == 7);
 }
 
 int main() {
