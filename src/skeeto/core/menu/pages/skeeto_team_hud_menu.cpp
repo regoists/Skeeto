@@ -152,7 +152,7 @@ void TeamHealthMenuPaint(MenuPagePaint& ui) {
 				y = SurfWrapDesign(y, ui.cMuted,
 				    UiText(UiId::Text_fe21a36d, L"    自己的血条位置固定，不随本局角色变化"), MenuHintGap());
 			} else if (g_teamCards.selected < kTeamHudSelSelf) {
-				const TeamHudSlot& sl = g_teamHudSlots[g_teamCards.selected];
+				const TeamHudSlot& sl = TeamCardPlayers{}.At(g_teamCards.selected);
 				if (sl.present && sl.name[0])
 					swprintf_s(buf, 192, UiText(UiId::Text_42d1e19a, L"    局内：%s"), sl.name);
 				else

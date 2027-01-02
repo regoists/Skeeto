@@ -153,7 +153,9 @@ int g_teamFont=1, g_hudResolutionScalePct=100;
 static TeamCardSettings cards;
 const TeamCardSettings& g_teamCards = cards;
 int selfEnt, selfHp, shown;
-void TeamHudPaintCard(const TeamHudSlot& s,int slot,int,int,const TeamCardLayout& card,bool,bool self){
+const TeamHudSlot* highlighted;
+void TeamHudPaintCard(const TeamHudSlot& s,int slot,int,int,const TeamCardLayout& card,bool selected,bool self){
+    if(selected) highlighted=&s;
     assert(card.factor==(self?12000:10000));
     assert(preview || s.present);
     if(self){
@@ -488,6 +490,34 @@ int main(){
     CheckCharacterEvidence();
     CheckProgress();
     CheckStatus();
+
+    // Card movement hints and highlights must identify the same survivor.
+    // Sweep idle-body positions before, within and after the visible anchors.
+    preview=true;
+    for (int team : {1, 2}) for (int body=-1; body<=kTeamHudCardMax+1; ++body) {
+        testPawn.team=team;
+        for (int i=0; i<kTeamHudMax; ++i) {
+            s_teamHudSlots[i]={};
+            s_teamHudSlots[i].ent=i+2;
+            s_teamHudSlots[i].present=i!=3;
+            s_teamHudSlots[i].idleOwnerUid=i==body ? g_localUserId : 0;
+        }
+        const TeamCardPlayers order;
+        const bool idle=team==1 && body>=0 && body!=3;
+        const auto* self=idle ? &g_teamHudSlots[body] : &g_teamHudLocal;
+        assert(&order.At(kTeamHudSelSelf)==self);
+        int anchor=0;
+        for (const auto& expected : g_teamHudSlots) {
+            if (&expected==self) continue;
+            cards.selected=anchor;
+            highlighted=nullptr;
+            selfEnt=shown=0;
+            TeamHudPaintHud();
+            assert(highlighted==&expected && highlighted==&order.At(anchor));
+            if (++anchor==kTeamHudCardMax) break;
+        }
+        assert(anchor==kTeamHudCardMax);
+    }
 }
 '''
 
@@ -506,7 +536,7 @@ def main():
     identity = locate("skeeto_survivor_identity.cpp").read_text(encoding="utf-8-sig")
     roster = locate("skeeto_team_roster.cpp").read_text(encoding="utf-8-sig")
     team = [identity[identity.index("namespace {"):], roster[roster.index("// Gather and reset"):],
-            function(hud, "TeamHudPaintHud")]
+            block(hud, r"^TeamCardPlayers::TeamCardPlayers\("), function(hud, "TeamHudPaintHud")]
     tab = ["TabRowBefore", "TabRowSort", "TabReadByte", "TabBoardGather"]
     definitions = board[board.index("static constexpr int kTabRowsMax"):board.index("static void TabBoardName(")]
     fixture = "\n".join([HOST, models, *team, definitions, BOARD_STUBS,

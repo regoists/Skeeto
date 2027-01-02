@@ -7,6 +7,21 @@ constexpr int kTeamHudSelSelf = kTeamHudCardMax;
 constexpr int kTeamHudShowAll = 0;
 constexpr int kTeamHudShowSelf = 1;
 
+// Read the current Paint sample in card order. Only our confirmed idle body
+// moves to the self anchor. Empty slots keep their positions in the editor.
+class TeamCardPlayers {
+	const TeamHudSlot* idle;
+public:
+	TeamCardPlayers();
+
+	const TeamHudSlot& At(int anchor) const {
+		if (anchor == kTeamHudSelSelf) return idle ? *idle : g_teamHudLocal;
+		static_assert(kTeamHudCardMax < kTeamHudMax);
+		const auto* slot = &g_teamHudSlots[anchor];
+		return idle && idle <= slot ? slot[1] : *slot;
+	}
+};
+
 // Unscaled geometry shared by the reset grid and the seven on-screen styles.
 struct TeamCardDesign {
 	int width, height, portrait, item, weaponWidth, weaponHeight, bar, padding;

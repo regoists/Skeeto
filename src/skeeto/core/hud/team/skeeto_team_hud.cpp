@@ -706,6 +706,9 @@ static void TeamHudPaintCard(const TeamHudSlot& s, int layoutSlot, int x, int y,
 		TeamHudPaintGear(s.gear, tx, wepY, wepW, wepH, item, rightEdge, card);
 }
 
+TeamCardPlayers::TeamCardPlayers()
+	: idle(g_paintPawn.team.load(std::memory_order_relaxed) == 1 ? TeamHudIdleBody(g_localUserId) : nullptr) {}
+
 void TeamHudPaintHud() {
 	const bool preview = HudMenuPage(kMenuPageTeamHealth);
 	if (IdleSwapDeferEntityHud(preview)) return;
@@ -722,9 +725,8 @@ void TeamHudPaintHud() {
 	// 菜单调位：自己 + 玩家2~9 共 9 个锚点全部显示；仅当前选中项高亮
 	const bool layoutEdit = preview;
 	const bool moveSelf = (g_teamCards.selected == kTeamHudSelSelf);
-	const TeamHudSlot* idle = g_paintPawn.team.load(std::memory_order_relaxed) == 1
-		? TeamHudIdleBody(g_localUserId) : nullptr;
-	const TeamHudSlot& self = idle ? *idle : g_teamHudLocal;
+	const TeamCardPlayers players;
+	const TeamHudSlot& self = players.At(kTeamHudSelSelf);
 	if (self.present || layoutEdit) {
 		const auto card = g_teamCards.Layout(true);
 		int x = 0, y = 0;
@@ -735,11 +737,9 @@ void TeamHudPaintHud() {
 	if (g_teamCards.show == kTeamHudShowSelf) return;
 	const auto card = g_teamCards.Layout();
 	const int cap = layoutEdit ? kTeamHudCardMax : g_teamCards.maxOthers;
-	int shownOthers = 0, anchor = 0;
-	for (const auto& slot : g_teamHudSlots) {
-		if (anchor == kTeamHudCardMax || shownOthers == cap) break;
-		if (&slot == idle) continue;
-		const int i = anchor++;
+	int shownOthers = 0;
+	for (int i = 0; i < kTeamHudCardMax && shownOthers < cap; ++i) {
+		const TeamHudSlot& slot = players.At(i);
 		if (!layoutEdit && !slot.present)
 			continue;
 		int x = 0, y = 0;
