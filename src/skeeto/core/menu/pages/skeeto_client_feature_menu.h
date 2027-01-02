@@ -20,11 +20,9 @@
 #endif
 #include <Windows.h>
 
-#include "settings/skeeto_client_visual_settings.h"
 #include "settings/skeeto_clientux_settings.h"
 #include "clientux/listen/skeeto_silent_si.h"
 #include "bus/skeeto_hub_menu_externs.h"
-#include "menu/pages/skeeto_client_feature_menu_externs.h"
 #include "clientux/system/skeeto_script_extras_externs.h"
 #include "clientux/system/skeeto_script_extras.h"
 #include "hud/satellite/skeeto_hud.h"
@@ -262,12 +260,16 @@ inline constexpr WorldTankPredictMenuItem kWorldTankPredictMenuItems[] = {
 enum class BotNamesMenuAction : unsigned char {
 	Toggle, OpenEditRole0, OpenEditRole1, OpenEditRole2, OpenEditRole3, OpenEditRole4, OpenEditRole5, OpenEditRole6, OpenEditRole7,
 };
+constexpr int BotNamesRoleIndex(BotNamesMenuAction action) {
+	return (int)action - (int)BotNamesMenuAction::OpenEditRole0;
+}
 struct BotNamesMenuItem { BotNamesMenuAction action; };
 inline constexpr BotNamesMenuItem kBotNamesMenuItems[] = {
 	{BotNamesMenuAction::Toggle}, {BotNamesMenuAction::OpenEditRole0}, {BotNamesMenuAction::OpenEditRole1},
 	{BotNamesMenuAction::OpenEditRole2}, {BotNamesMenuAction::OpenEditRole3}, {BotNamesMenuAction::OpenEditRole4},
 	{BotNamesMenuAction::OpenEditRole5}, {BotNamesMenuAction::OpenEditRole6}, {BotNamesMenuAction::OpenEditRole7},
 };
+static_assert(_countof(kBotNamesMenuItems) == kBotNameCount + 1);
 
 enum class SpotlightVisionMenuAction : unsigned char {
 	Toggle, SelectBrightness, SelectRadius, SelectColorR, SelectColorG, SelectColorB,
@@ -450,22 +452,11 @@ for (int i = MenuRowBegin(kBotNamesMenuItems, g_menuSub); i < MenuRowEnd(kBotNam
 		swprintf_s(buf, 192, UiText(UiId::Text_9c1650df, L"[1] 启用修改人机名字 %s"), onoff(g_optClientBotNames));
 		rowColor = col(g_optClientBotNames);
 		break;
-	case BotNamesMenuAction::OpenEditRole0:
-	case BotNamesMenuAction::OpenEditRole1:
-	case BotNamesMenuAction::OpenEditRole2:
-	case BotNamesMenuAction::OpenEditRole3:
-	case BotNamesMenuAction::OpenEditRole4:
-	case BotNamesMenuAction::OpenEditRole5:
-	case BotNamesMenuAction::OpenEditRole6:
-	case BotNamesMenuAction::OpenEditRole7: {
-		const int role = (int)kBotNamesMenuItems[i].action - (int)BotNamesMenuAction::OpenEditRole0;
+	default: {
+		const int role = BotNamesRoleIndex(kBotNamesMenuItems[i].action);
 		swprintf_s(buf, 192, UiText(UiId::Text_6930b354, L"[%d] %s 【进入设置】"), digit, kBotNameDefs[role].role);
 		break;
 	}
-	default:
-		buf[0] = L'\0';
-		rowColor = cMuted;
-		break;
 	}
 	MenuRenumberItem(buf, _countof(buf), digit);
 	line(y, rowColor, buf);
@@ -570,13 +561,13 @@ footerNav();
 
 	if (g_menuPage == kMenuPageBotNameEdit) {
 
-if (g_botNameMenuRole < 0 || g_botNameMenuRole >= kBotNameCount) g_botNameMenuRole = 0;
-swprintf_s(buf, 192, UiText(UiId::Text_f386ef15, L"修改 %s 的人机名字  v%s"), kBotNameDefs[g_botNameMenuRole].role, SKEETO_VERSION_W);
+const BotNameEditView edit = BotNameCurrentEdit();
+swprintf_s(buf, 192, UiText(UiId::Text_f386ef15, L"修改 %s 的人机名字  v%s"), edit.definition.role, SKEETO_VERSION_W);
 line(10, cTitle, buf);
 rule();
 int y = 48;
-const wchar_t* current = g_clientBotNames[g_botNameMenuRole][0]
-	? g_clientBotNames[g_botNameMenuRole] : UiText(UiId::Text_6f7a0baa, L"跟随原版或其它 Mod");
+const wchar_t* current = edit.name[0]
+	? edit.name : UiText(UiId::Text_6f7a0baa, L"跟随原版或其它 Mod");
 swprintf_s(buf, 192, UiText(UiId::Text_974fb9b3, L"当前设置：%s"), current);
 y = SurfWrapDesign(y, cText, buf, MenuHintGap());
 for (int i = 0; i < (int)_countof(kBotNameEditMenuItems); ++i) {
@@ -600,10 +591,10 @@ y = SurfWrapDesign(y, cHint,
 y = SurfWrapDesign(y + 4, RGB(180, 220, 255),
 	UiText(UiId::Text_3b8101ce, L"方法二：使用控制台指令"), MenuHintGap());
 swprintf_s(buf, 192, UiText(UiId::Text_9dde028a, L"    skeeto_bot_name_%hs \"新名字\""),
-	kBotNameDefs[g_botNameMenuRole].setting);
+	edit.definition.setting);
 y = SurfWrapDesign(y, cHint, buf, MenuHintGap());
 swprintf_s(buf, 192, UiText(UiId::Text_459035be, L"    恢复原版：skeeto_bot_name_%hs reset"),
-	kBotNameDefs[g_botNameMenuRole].setting);
+	edit.definition.setting);
 y = SurfWrapDesign(y, cHint, buf, MenuHintGap());
 y = SurfWrapDesign(y, cHint,
 	UiText(UiId::Text_d6446b86, L"支持中文、英文和空格，最多 23 个字符。控制台输入含空格时必须使用双引号。"), MenuHintGap());
@@ -611,8 +602,8 @@ y = SurfWrapDesign(y + 4, RGB(255, 220, 80),
 	UiText(UiId::Text_5f638137, L"原版队友血条会缓存名字：局内修改后需重新进入或加载一次地图才会更新；Skeeto HUD 会立即更新。"), MenuHintGap());
 y = SurfWrapDesign(y, cHint,
 	UiText(UiId::Text_e9d93fbe, L"名字会保存到设置；关闭总开关仅停止替换，不会删除已保存名字。"), MenuHintGap());
-if (g_botNameMenuStatus[0])
-	y = SurfWrapDesign(y + 6, RGB(255, 220, 80), g_botNameMenuStatus, MenuHintGap());
+if (edit.status[0])
+	y = SurfWrapDesign(y + 6, RGB(255, 220, 80), edit.status, MenuHintGap());
 footerNav();
 
 	}

@@ -2,7 +2,6 @@
 #include "hud/world/skeeto_world_notice.h"
 #include "clientux/combat/skeeto_attack_attribution.h"
 #include "shared/ui_ids/client.generated.h"
-#include "settings/skeeto_client_visual_settings.h"
 #include "settings/skeeto_clientux_settings.h"
 #include "clientux/system/skeeto_bot_names.h"
 #include "menu/shell/skeeto_menu_page.h"
@@ -13,7 +12,6 @@
 #include "clientux/system/skeeto_script_extras.h"
 #include "clientux/system/skeeto_screenfade.h"
 #include "clientux/system/skeeto_throw_land.h"
-#include "menu/pages/skeeto_client_feature_menu_externs.h"
 #include "clientux/combat/skeeto_client_dmg_num.h"
 #include "hud/satellite/skeeto_notice_hud_externs.h"
 #include "menu/pages/skeeto_world_notice_menu.h"
@@ -61,57 +59,39 @@ bool ClientFeatureHubMenuKey(int digit) {
 	if (g_menuPage == kMenuPageBotNames) {
 		if (digit == 0) {
 			MenuNavigate(kMenuPageClientConvenience);
-			g_botNameMenuStatus[0] = 0;
+			BotNameDismissMenuStatus();
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
 		const BotNamesMenuItem* item = MenuRowAt(kBotNamesMenuItems, g_menuSub, digit);
 		if (!item) return true;
-		switch (item->action) {
-		case BotNamesMenuAction::Toggle:
-			g_optClientBotNames = !g_optClientBotNames;
-			SaveSettings();
+		if (item->action == BotNamesMenuAction::Toggle) {
+			BotNameSaveEnabled(!g_optClientBotNames);
 			Log("menu: clientBotNames=%d", g_optClientBotNames ? 1 : 0);
-			EngClientCmd("play buttons/button14");
-			return true;
-		case BotNamesMenuAction::OpenEditRole0:
-		case BotNamesMenuAction::OpenEditRole1:
-		case BotNamesMenuAction::OpenEditRole2:
-		case BotNamesMenuAction::OpenEditRole3:
-		case BotNamesMenuAction::OpenEditRole4:
-		case BotNamesMenuAction::OpenEditRole5:
-		case BotNamesMenuAction::OpenEditRole6:
-		case BotNamesMenuAction::OpenEditRole7:
-			g_botNameMenuRole = (int)item->action - (int)BotNamesMenuAction::OpenEditRole0;
-			g_botNameMenuStatus[0] = 0;
+		} else {
+			BotNameBeginEdit(BotNamesRoleIndex(item->action));
 			MenuNavigate(kMenuPageBotNameEdit);
-			EngClientCmd("play buttons/button14");
-			return true;
-		default:
-			return true;
 		}
+		EngClientCmd("play buttons/button14");
+		return true;
 	}
 
 	if (g_menuPage == kMenuPageBotNameEdit) {
 		if (digit == 0) {
 			MenuNavigate(kMenuPageBotNames);
-			g_botNameMenuStatus[0] = 0;
+			BotNameDismissMenuStatus();
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
 		const BotNameEditMenuItem* item = MenuRowAt(kBotNameEditMenuItems, 0, digit);
 		if (!item) return true;
 		if (item->action == BotNameEditMenuAction::ApplyClipboard) {
-			EngClientCmd(BotNameApplyClipboard(g_botNameMenuRole)
+			EngClientCmd(BotNameApplyClipboard()
 				? "play buttons/button14" : "play buttons/button10");
 			return true;
 		}
 		if (item->action == BotNameEditMenuAction::ResetName) {
-			if (g_botNameMenuRole < 0 || g_botNameMenuRole >= kBotNameCount) return true;
-			BotNameResetValue(g_botNameMenuRole);
-			SaveSettings();
-			wcscpy_s(g_botNameMenuStatus, 128, UiText(UiId::Text_8b985de7, L"已恢复：该角色现在跟随原版或其它 Mod 的名字。"));
-			Log("bot names: reset role=%s", kBotNameDefs[g_botNameMenuRole].setting);
+			BotNameResetEditedName();
 			EngClientCmd("play buttons/button14");
 			return true;
 		}

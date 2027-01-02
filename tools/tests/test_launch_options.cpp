@@ -14,7 +14,8 @@ static DWORD now = 0u - 500u; // First retry is due at tick zero.
 HMODULE g_self = nullptr;
 int g_uiLang = 0;
 std::atomic_bool g_run{true};
-wchar_t g_botNameMenuStatus[128]{};
+static bool botMessageVisible;
+void BotNameDismissMenuStatus() { botMessageVisible = false; }
 static int invalidations = 0, reads = 0, cleared = 0;
 static const char* language = nullptr;
 static const char* mutation = nullptr;
@@ -58,13 +59,13 @@ static void CheckChallenge() {
 static void CheckMenu() {
 	const bool automatic = g_uiEnglish.load();
 	const int initial = invalidations;
-	wcscpy_s(g_botNameMenuStatus, L"message");
+	botMessageVisible = true;
 	g_uiLang = automatic ? 2 : 1;
 	MenuShellLanguagePublish();
-	assert(invalidations == initial && g_botNameMenuStatus[0]);
+	assert(invalidations == initial && botMessageVisible);
 	g_uiLang = automatic ? 1 : 2;
 	MenuShellLanguagePublish();
-	assert(g_uiEnglish.load() != automatic && invalidations == initial + 1 && !g_botNameMenuStatus[0]);
+	assert(g_uiEnglish.load() != automatic && invalidations == initial + 1 && !botMessageVisible);
 	g_uiLang = 0;
 	MenuShellLanguagePublish();
 	assert(g_uiEnglish.load() == automatic && invalidations == initial + 2);
