@@ -69,7 +69,16 @@ inline const TeamHudSlot* TeamHudIdleBody(int ownerUid) {
 // TAB takes its own player sample. Only the team roster substitutes a confirmed idle owner.
 enum class SurvivorName { Player, IdleOwner };
 void SampleSurvivorStatus(TeamHudSlot& slot, const SurvivorIdentity& who, bool isLocal, SurvivorName name);
-float TeamHudReadProgressFrac(void* e, float* remainOut = nullptr);
+
+// Both fields are negative on a failed read. After the action expires, a valid
+// revive remains at 100% while the timed interaction has no remaining value.
+struct SurvivorProgress {
+	float fraction = -1.f;
+	float remaining = -1.f;
+	float TimedFraction() const { return remaining < 0.f ? -1.f : fraction; }
+};
+SurvivorProgress ReadSurvivorProgress(void* pawn);
+
 bool TeamHudEntityPaintWanted();
 bool TeamHudRosterFresh();
 bool TeamHudSteamAvatarsWanted();

@@ -142,13 +142,13 @@ SuiteInteraction InteractHudSample(const TeamHudSlot& owner) {
 	// The previously painted roster may have changed before this Paint.
 	void* pawn = owner.ent > 0 ? EntGet(owner.ent) : nullptr;
 	if (pawn != owner.sampledPawn || !EntReadable(pawn)) return {};
-	float remain;
-	const float frac = TeamHudReadProgressFrac(pawn, &remain);
+	const auto progress = ReadSurvivorProgress(pawn);
+	const float frac = progress.TimedFraction();
 	if (frac < 0.f) return {};
 	const interaction_hud::MapPrompt* prompt = nullptr;
 	const auto* caption = InteractionCaption(pawn, &prompt);
 	if (!caption) return {};
-	return {pawn, caption, frac, remain, prompt};
+	return {pawn, caption, frac, progress.remaining, prompt};
 }
 
 void InteractHudPaint(const TeamHudSlot* suiteOwner, const SuiteInteraction& sample) {
@@ -166,7 +166,9 @@ void InteractHudPaint(const TeamHudSlot* suiteOwner, const SuiteInteraction& sam
 	if (!suiteOwner) {
 		const int local = EngLocal();
 		void* pawn = local >= 1 ? EntGet(local) : nullptr;
-		frac = EntReadable(pawn) ? TeamHudReadProgressFrac(pawn, &remain) : -1.f;
+		const auto progress = EntReadable(pawn) ? ReadSurvivorProgress(pawn) : SurvivorProgress{};
+		frac = progress.TimedFraction();
+		remain = progress.remaining;
 		if (frac < 0.f) {
 			if (!preview) return;
 			pawn = nullptr;
