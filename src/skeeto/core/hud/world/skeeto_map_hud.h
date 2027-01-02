@@ -1,13 +1,6 @@
 #pragma once
 
-extern bool g_optMapHud;
-extern int g_mapHudAlign, g_mapHudOffX, g_mapHudOffY, g_mapHudFont, g_mapHudScale;
-extern bool g_mapHudAbs;
-extern int g_mapHudLayoutFont;
-
-void ClampMapHud();
 void MapHudInvalidateText();
-void MapHudResetPos();
 void MapHudNudgeScreen(int dx, int dy);
 void MapHudInvalidateFont();
 void MapHudPaintHud();
