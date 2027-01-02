@@ -26,6 +26,7 @@ const StaggerHudSettings& g_staggerHud = staggerHud;
 // A local shove starts a short wait for the target's animation to replicate.
 struct StaggerTarget {
 	int entity = 0, userId = 0, zombieClass = 0;
+	const void* pawn = nullptr; // Identity only. Paint resolves a fresh pointer on every use.
 	DWORD probeStart = 0;
 	bool animationSeen = false;
 };
@@ -66,12 +67,18 @@ void StaggerHudOnPlayerShoved(void* ev) {
 	void* e = EntGet(ent);
 	if (!IsLiveInfected(e)) return;
 
-	if (ent != target.entity) target.animationSeen = false;
+	if (ent != target.entity || uid != target.userId || e != target.pawn) target.animationSeen = false;
 	target.entity = ent;
 	target.userId = uid;
+	target.pawn = e;
 	if (!EntRead(e, g_offZombieClass, &target.zombieClass)) target.zombieClass = 0;
 	// The timer may arrive one or two snapshots after the event. Probe only this entity briefly.
 	target.probeStart = GetTickCount();
+}
+
+void StaggerHudOnPlayerSpawn(int slot) {
+	// The same address and userid may represent the next life of this player.
+	if (slot > 0 && slot == target.entity) StaggerHudClear();
 }
 
 void StaggerHudOnPlayerDeath(void* ev) {
@@ -140,7 +147,7 @@ void StaggerHudPaint() {
 	if (!sequence_activity::Available() || g_offAnimSequence < 0 || g_offAnimCycle < 0) return;
 
 	void* e = EntGet(target.entity);
-	if (!IsLiveInfected(e)) {
+	if (e != target.pawn || !IsLiveInfected(e)) {
 		StaggerHudClear();
 		return;
 	}

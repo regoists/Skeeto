@@ -39,7 +39,7 @@ int EvInt(void* ev, const char* key, int) {
     assert(!strcmp(key, "userid"));
     return *static_cast<int*>(ev);
 }
-int EngPlayerForUserID(int id) { return id == 101 ? 7 : id == 202 ? 8 : 0; }
+int EngPlayerForUserID(int id) { return id == 101 || id == 707 ? 7 : id == 202 ? 8 : 0; }
 void* EntGet(int index) { return index == 7 && visible ? current : nullptr; }
 bool EntReadable(void* p) { return p == current; }
 bool LocalPlayEntIsDead(void*) { return dead; }
@@ -85,6 +85,37 @@ bool skfinish::Digits(int, int, int, COLORREF, const wchar_t* value, int) {
 void skfinish::Funnel(int, int, int w, int h, float fraction, COLORREF, int) {
     assert(w == 36 && h == 46 && fraction == .5f);
     ++hourglasses;
+}
+
+static void replacement() {
+    int first = 101, next = 707;
+    Actor second;
+    activity = 621;
+    StaggerHudOnPlayerShoved(&first);
+    StaggerHudPaint();
+    const int before = samples;
+    current = &second;
+    StaggerHudPaint();
+    assert(!StaggerHudHasTarget() && samples == before);
+
+    // A new shove can arrive before Paint sees the replacement. Neither an
+    // address reuse nor a new pawn may inherit the previous animation.
+    for (bool sameAddress : {false, true}) {
+        current = &actor;
+        activity = 621;
+        StaggerHudOnPlayerShoved(&first);
+        StaggerHudPaint();
+        if (!sameAddress) current = &second;
+        activity = 620;
+        StaggerHudOnPlayerShoved(&next);
+        StaggerHudPaint();
+        assert(StaggerHudHasTarget());
+        StaggerHudOnPlayerSpawn(8);
+        assert(StaggerHudHasTarget());
+        StaggerHudOnPlayerSpawn(7);
+        assert(!StaggerHudHasTarget());
+    }
+    current = &actor;
 }
 
 static void partialFields() {
@@ -206,6 +237,7 @@ int main() {
     StaggerHudPaint();
     assert(!StaggerHudHasTarget());
     dead = false;
+    replacement();
     StaggerHudOnPlayerShoved(&first);
     StaggerHudToggle();
     StaggerHudPaint();

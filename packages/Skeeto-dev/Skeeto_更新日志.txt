@@ -73,6 +73,7 @@ Skeeto 公开交流群：1134573906
 - 修复队友更换、切图或重开提示后，上一名队友的黑白图标可能短暂留在健康队友头顶的问题。 (@regoists)
 - 修复反复切换自由镜头飞行会推迟其他设置保存的问题，速度到达上下限后不再重复写入。 (@regoists)
 - 修复计时器回绕时硬直提示提前丢失目标的问题，遇到不完整的角色或动画数据时跳过失效读数。 (@regoists)
+- 修复玩家重生或角色替换后，硬直提示可能跟错目标或漏掉下一次推击的问题。 (@regoists)
 	Skeeto Core:
 Fixed:
 - Wait for a missing Workshop package to appear instead of repeating update setup every 30 seconds. (@WALZX123)
@@ -126,6 +127,7 @@ Fixed:
 - Fixed a fading last-life icon briefly appearing above a healthy teammate after roster changes, map transitions or toggling the indicator. (@regoists)
 - Repeated Free Camera flight toggles no longer delay other settings saves. Adjusting speed at its limits no longer rewrites the file. (@regoists)
 - Fixed stagger indicators losing their target early when the timer wraps. Incomplete character and animation fields are skipped safely. (@regoists)
+- Fixed stagger indicators following a replacement or missing the next shove after a respawn or player change. (@regoists)
 
 ## 2.3.8（2027-01-02） ——> 本次更新由 @regoists (regoists)、@NullExir (NullExir)、@西红柿炒蕃茄吖 (whistle003)、@Miku哒呦_ (WALZX123) 和 @Rain_wen (wen285) 共同开发。Developed by @regoists (regoists), @NullExir (NullExir), @西红柿炒蕃茄吖 (whistle003), @Miku哒呦_ (WALZX123) and @Rain_wen (wen285).
 	Skeeto核心：

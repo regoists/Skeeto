@@ -358,7 +358,9 @@ void GameEventsHandle(void* ev) {
 		GameEventsLocalPlayOnPlayerSay(ev);
 	}
 	else if (!strcmp(n, "player_spawn")) {
-		AttackClearJockeyHeight(EngPlayerForUserID(EvInt(ev, "userid", 0)));
+		const int slot = EngPlayerForUserID(EvInt(ev, "userid", 0));
+		AttackClearJockeyHeight(slot);
+		StaggerHudOnPlayerSpawn(slot);
 		SilentSiOnPlayerSpawn(ev);
 	}
 	else if (!strcmp(n, "charger_killed") || !strcmp(n, "hunter_headshot") || !strcmp(n, "jockey_headshot")) {
