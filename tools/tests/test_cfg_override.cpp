@@ -166,6 +166,20 @@ static void CheckExecutionBoundaries() {
     assert(speed == 31 && reads == 5 && restores == 4);
 }
 
+static void CheckPresetAliasConflict() {
+    SkeetoSettingsLoadLine("cfg_override_preset=skeeto_untouched");
+    static bool other;
+    static const SkeetoSettingsField fields[] = { SkeetoField("CVAR_OVERRIDE_PRESET", other) };
+    assert(!SkeetoSettingsRegisterFields("another_feature", fields));
+    const auto failure = SkeetoSettingsFirstRegistrationFailure();
+    assert(failure.owner && !strcmp(failure.owner, "cfg_override"));
+    assert(failure.key && !_stricmp(failure.key, "cvar_override_preset"));
+    SkeetoSettingsLoadLine("cvar_override_preset=1");
+    assert(!other && !strcmp(g_cfgOverride.preset, "skeeto_untouched"));
+    SkeetoSettingsSnapshot snapshot;
+    assert(!SkeetoSettingsSaveAll(snapshot));
+}
+
 int main() {
     static_assert(sizeof(g_cfgOverride.preset) == 48);
     assert(CreateDirectoryA("cfg", nullptr));
@@ -212,5 +226,6 @@ int main() {
                          Restart::Reload, Restart::NoApply, Restart::SettingsReset})
         CheckRestoreLifetime(restart);
     CheckExecutionBoundaries();
+    CheckPresetAliasConflict(); // registration failures stop later dispatch
     puts("CFG command, menu, preset loading and settings checks passed");
 }
