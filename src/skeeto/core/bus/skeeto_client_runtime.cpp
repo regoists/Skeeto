@@ -834,6 +834,8 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	// The director panel and bug boxes are their own consumers, not custom HUD.
 	// Decide once, draw once, always under the chapter panel, TAB and score.
 	const bool sceneVisible = !g_hudPostMissionQuiet && !gameUiVisible;
+	// Listen-server commands and takeover deadlines must work with every HUD switched off.
+	if (sceneVisible) LocalPlayCharacterTick();
 	const bool directorPanel = sceneVisible && !HudCustomHidden()
 		&& HudWantsDraw(g_optLocalDirector, kMenuPageLocalDirector);
 	const bool bugBoxes = sceneVisible && skeeto_nav::BugBoxesWanted() && !g_optPauseSampling;
@@ -995,11 +997,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 		if (worldHudVisible && AcidOutlineWanted()) ClientUxAcidOutlinePaint();
 		if (g_optClientNoCorpseSi || g_optClientNoCorpseCi)
 			ClientUxPaintNoCorpse();
-		if (g_optLocalCharChange) {
-			LocalPlayPumpCharacterCommand();
-			LocalPlayTickCharPersist();
-		}
-		if (worldHudVisible && (g_optClientInfectedHp || (g_hpTipUntil && g_hpTipLine[0]))) SiHealthInfectedHpPaint();
+		if (worldHudVisible && g_optClientInfectedHp) SiHealthInfectedHpPaint();
 		if (worldHudVisible && (g_optStaggerHud || StaggerHudHasTarget())) StaggerHudPaint();
 		if (worldHudVisible && TankRockPathEnabled()) TankRockPathPaint();
 		if (worldHudVisible && CorpseMarkEnabled()) CorpseMarkPaint();

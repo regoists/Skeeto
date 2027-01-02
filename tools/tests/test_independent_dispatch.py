@@ -123,6 +123,20 @@ void Check() {
 
 int main() {
     mission::Check();
+    // Character commands belong to the visible game scene, even when no HUD
+    // needs materials. Feature activation and host identity are checked by the owner.
+    for (int mask = 0; mask < 8; ++mask) {
+        Reset();
+        const bool otherHud = mask & 1;
+        const bool paused = mask & 2;
+        const bool quiet = mask & 4;
+        g_hudPostMissionQuiet = quiet;
+        g_paintGameUiVisible = paused;
+        on["HudAnyCustomPaintWanted"] = otherHud;
+        Dispatch();
+        assert(Count("LocalPlayCharacterTick") == (!paused && !quiet));
+        assert(Count("BeginMaterials") == (otherHud && !paused && !quiet));
+    }
     Reset(); Dispatch();
     assert(!Count("BeginMaterials") && !Count("EndMaterials"));
     assert(!Count("ListenDirectorPanelPaint") && !Count("PaintBug") && !Count("ClientUxLowAmmoPaintTick"));

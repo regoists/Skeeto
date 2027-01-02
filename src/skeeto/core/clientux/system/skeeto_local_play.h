@@ -10,8 +10,7 @@ void GameEventsLocalPlayOnRoundBoundary(bool start);
 void GameEventsLocalPlayOnWitchSpawn(void* ev);
 void GameEventsLocalPlayOnWitchKilled(void* ev);
 
-void LocalPlayPumpCharacterCommand();
-void LocalPlayTickCharPersist();
+void LocalPlayCharacterTick();
 void LocalPlayInvalidateCharacterOffset();
 void LocalPlayRestore(const char* why);
 void LocalPlaySync(const char* why);
@@ -22,8 +21,6 @@ void LocalPlayQueueCharacter(int character);
 int LocalPlayCharacterFromToken(const char* token);
 bool LocalBugTeleport();
 
-extern wchar_t g_hpTipLine[160];
-extern DWORD g_hpTipUntil;
 extern int g_witchId[8];
 extern float g_witchFxPos[8][3];
 extern bool g_witchFxPosValid[8];

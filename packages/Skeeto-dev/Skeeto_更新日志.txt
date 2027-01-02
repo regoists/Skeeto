@@ -61,6 +61,7 @@ Skeeto 公开交流群：1134573906
 - 修复聊天框或控制台在控件重建失败后仍显示旧绑定、关闭后状态未清除的问题。 (@regoists)
 - 修复从搜索重新打开混音页后，按 + 或 - 可能误调上次选中的辅助音量的问题。 (@regoists)
 - 修复切换菜单语言后，服务器状态和战报详情仍显示旧语言的问题。 (@regoists)
+- 修复本地服关闭所有自定义 HUD 后，聊天换人物命令和接管角色后的恢复可能失效的问题。换人物提示也不再依赖特感血条。 (@regoists)
 	Skeeto Core:
 Fixed:
 - Wait for a missing Workshop package to appear instead of repeating update setup every 30 seconds. (@WALZX123)
@@ -102,6 +103,7 @@ Fixed:
 - Fixed stale chat and console bindings after a control rebuild failed and cleared the status on disable. (@regoists)
 - Fixed + and - changing a previously selected auxiliary volume after reopening the mixer from search. (@regoists)
 - Fixed server status and battle details retaining the previous language after a menu language change. (@regoists)
+- Fixed listen-server character commands and takeover recovery failing when all custom HUDs were off. Character notices now work independently of infected health bars. (@regoists)
 
 ## 2.3.8（2027-01-02） ——> 本次更新由 @regoists (regoists)、@NullExir (NullExir)、@西红柿炒蕃茄吖 (whistle003)、@Miku哒呦_ (WALZX123) 和 @Rain_wen (wen285) 共同开发。Developed by @regoists (regoists), @NullExir (NullExir), @西红柿炒蕃茄吖 (whistle003), @Miku哒呦_ (WALZX123) and @Rain_wen (wen285).
 	Skeeto核心：

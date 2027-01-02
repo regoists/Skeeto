@@ -21,7 +21,7 @@ def fixture():
     return "\n".join([
         STUBS,
         *[line for line in settings.splitlines() if line.startswith(("bool g_optLocalCharChange ", "bool g_optLocalBug"))],
-        local[local.index("wchar_t g_hpTipLine"):local.index("static bool LocalPlayOptsWanted")],
+        local[local.index("static wchar_t s_characterNotice"):local.index("static bool LocalPlayOptsWanted")],
         health[health.index("bool g_optClientInfectedHp ="):health.index("enum { kHpDropMax")],
         block(health, r"^static void LocalPlayClearHpTrack\(\) \{"),
         block(health, r"^void SiHealthResetLives\("),
@@ -30,6 +30,7 @@ def fixture():
         *[block(local, rf"^(?:static )?(?:int|void|bool) {name}\(") for name in (
             "LocalPlaySetCharChangeEnabled", "LocalPlayRememberChar", "LocalPlayChangeSurvivor",
             "LocalPlayCharacterFromToken", "LocalPlayQueueCharacter", "LocalPlayPumpCharacterCommand",
+            "LocalPlayScheduleCharReapply", "ReapplyCharacterAfterTakeover", "LocalPlayCharacterTick",
             "LocalPlayMenuPickCharacter", "LocalPlayRestore", "GameEventsLocalPlayOnRoundBoundary",
             "LocalBugTeleport",
         )],
@@ -60,7 +61,18 @@ bool host, inGame = true, point, cheats;
 int changes, cache, restores, forgets, picks, queries, sends, saves, scheduled;
 int offsets, stagger, tank, g_menuSub, lastPick = -1;
 int EngLocal() { return 1; }
-bool EngInGame() { return inGame; }
+std::atomic_bool g_run{true}, g_listenHost{false};
+bool features = true;
+bool SkeetoFeaturesOn() { return features; }
+int gameReads, noticeChecks;
+bool EngInGame() { ++gameReads; return inGame; }
+int team = 2, g_offTeam = 12;
+void* EntGet(int local) { assert(local == 1); return &team; }
+bool EntReadable(void* p) { return p == &team; }
+int EntReadIntOr(const void*, int off, int fallback) { return off == 12 ? team : fallback; }
+void PaintCharacterNotice() { ++noticeChecks; }
+static ULONGLONG nowMs = 0xffffffffull - 79;
+#define GetTickCount64() nowMs
 bool ListenDetectHost() { return host; }
 void LocalPlayPrecacheAllSurvivors(const char*) { assert(host && inGame); ++cache; }
 void LocalPlayInvalidateCharacterOffset() { ++offsets; }
@@ -130,15 +142,41 @@ int main() {
     host = false; LocalPlayPumpCharacterCommand();
     host = true; LocalPlayPumpCharacterCommand();
     assert(!changes && g_charCommandPending == -1);
-    arg = "Z"; SkCmd_Character(nullptr); LocalPlayPumpCharacterCommand();
+    arg = "Z"; SkCmd_Character(nullptr);
+    features = false;
+    LocalPlayCharacterTick();
+    assert(!changes);
+    features = true;
+    g_run = false; LocalPlayCharacterTick(); assert(!changes);
+    g_run = true; LocalPlayCharacterTick();
     assert(changes == 1 && lastPick == 5);
     key(kMenuPageLocalCharacterPick, 8);
     assert(changes == 2 && lastPick == 7 && g_charWantProp == 7);
     SkCmd_Character(nullptr);
-    g_hpTipUntil = 25; g_hpTipLine[0] = L'A';
+    // A takeover just before the 32-bit clock wraps must not fire early
+    // or lose either reapply, even if a deadline lands exactly on zero.
+    g_listenHost = host;
+    LocalPlayScheduleCharReapply();
+    const int before = gameReads;
+    nowMs += 79; ReapplyCharacterAfterTakeover();
+    assert(changes == 2 && gameReads == before);
+    ++nowMs; ReapplyCharacterAfterTakeover(); assert(changes == 3 && lastPick == 7);
+    nowMs += 369; ReapplyCharacterAfterTakeover(); assert(changes == 3);
+    ++nowMs; ReapplyCharacterAfterTakeover(); assert(changes == 4);
+    const int settled = gameReads;
+    for (int i = 0; i < 1000; ++i) ReapplyCharacterAfterTakeover();
+    assert(gameReads == settled);
+    team = 1;
+    LocalPlayScheduleCharReapply();
+    nowMs += 450; ReapplyCharacterAfterTakeover(); assert(changes == 4);
+    team = 2;
+    LocalPlayScheduleCharReapply();
+    s_characterNoticeUntil = 25; s_characterNotice[0] = L'A';
     LocalPlayRestore("left-listen");
-    assert(g_charCommandPending == -1 && offsets == 1 && !g_hpTipUntil && !g_hpTipLine[0]);
+    assert(g_charCommandPending == -1 && offsets == 1 && !s_characterNoticeUntil && !s_characterNotice[0]);
     assert(g_charWantProp == 7);
+    nowMs += 500; LocalPlayCharacterTick();
+    assert(changes == 4 && !g_charReapplyAt && !g_charReapplyAt2);
     SkCmd_Character(nullptr);
     g_charReapplyAt = g_charReapplyAt2 = 10;
     key(kMenuPageLocalCharacterHub, 1);
@@ -146,6 +184,9 @@ int main() {
     assert(g_charCommandPending == -1 && g_charWantProp == -1 && !g_charWantModel[0] && !g_charWantName[0]);
     assert(!g_charReapplyAt && !g_charReapplyAt2);
 
+    const int disabled = noticeChecks;
+    LocalPlayCharacterTick();
+    assert(noticeChecks == disabled);
     key(kMenuPageLocalBug, 3); assert(!queries);
     key(kMenuPageLocalBug, 1); assert(g_optLocalBug && saves == 2);
     key(kMenuPageLocalBug, 3); assert(queries == 1 && !sends);

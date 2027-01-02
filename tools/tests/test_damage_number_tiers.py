@@ -13,6 +13,7 @@ def run():
     bus = (ROOT / "src/skeeto/core/settings/skeeto_client_visual_settings.cpp").read_text(encoding="utf-8")
     header = (ROOT / "src/skeeto/core/settings/skeeto_client_visual_settings.h").read_text(encoding="utf-8")
     health = (CORE / "clientux/combat/skeeto_si_health.cpp").read_text(encoding="utf-8")
+    local = (CORE / "clientux/system/skeeto_local_play.cpp").read_text(encoding="utf-8")
     surface = (CORE / "bus/helpers/skeeto_surf_helpers.cpp").read_text(encoding="utf-8")
     surface_h = (CORE / "bus/helpers/skeeto_surf_helpers.h").read_text(encoding="utf-8")
 
@@ -79,8 +80,10 @@ static unsigned long currentFont=0;
 static int currentR=0,currentG=0,currentB=0,currentX=0,currentY=0;
 static int screenWidth=1920,screenHeight=1080,sizeReads=0,tipX=-1;
 static bool sizeAvailable=false;
-static DWORD g_hpTipUntil=1000;
-static wchar_t g_hpTipLine[160]=L"A";
+static ULONGLONG s_characterNoticeUntil=1000;
+#define GetTickCount64() clockNow
+static bool g_optHideAllWorldHud=false,g_optPauseSampling=false;
+static wchar_t s_characterNotice[160]=L"A";
 static void SurfTextAt(unsigned long,int x,int,COLORREF,const wchar_t*){tipX=x;}
 static void __fastcall FakeSize(void*,void*,int* w,int* h){
  ++sizeReads; *w=screenWidth; *h=screenHeight;
@@ -105,7 +108,8 @@ static void* VGet(void*,int slot){
         block(surface, r"^SurfScreenPaintCacheScope::SurfScreenPaintCacheScope\("),
         block(surface, r"^SurfScreenPaintCacheScope::~SurfScreenPaintCacheScope\("),
         block(surface, r"^bool SurfGetScreenSize\("),
-        block(health, r"^void SiHealthInfectedHpPaint\(").split("if (!g_optClientInfectedHp) return;", 1)[0] + "}",
+        block(local, r"^static void PaintCharacterNotice\("),
+        block(health, r"^void SiHealthInfectedHpPaint\(").split("if (!g_hpTrackUntil", 1)[0] + "}",
     ]) + "\n"
     source += proxy[proxy.index("bool g_optClientDmgNum ="):proxy.index("static int g_dmgPalLast")]
     source += settings + "\n".join([
@@ -174,24 +178,39 @@ int main(){
  g_dmg[0]={1,21,0,0,0,40,0,clockNow-10,0};
  {
   SurfScreenPaintCacheScope paint;
-  SiHealthInfectedHpPaint(); ClientUxPaintDmgNums();
+  PaintCharacterNotice(); ClientUxPaintDmgNums();
   assert(tipX==-1 && draws.empty() && sizeReads==0);
   sizeAvailable=true; screenWidth=79;
-  SiHealthInfectedHpPaint(); ClientUxPaintDmgNums();
+  PaintCharacterNotice(); ClientUxPaintDmgNums();
   assert(tipX==-1 && draws.empty() && sizeReads==2);
-  screenWidth=1920; SiHealthInfectedHpPaint(); ClientUxPaintDmgNums();
+  screenWidth=1920; PaintCharacterNotice(); ClientUxPaintDmgNums();
   assert(tipX==956 && !draws.empty() && sizeReads==3);
   {
    SurfScreenPaintCacheScope nested;
-   screenWidth=1280; SiHealthInfectedHpPaint();
+   screenWidth=1280; PaintCharacterNotice();
    assert(tipX==636 && sizeReads==4);
   }
-  SiHealthInfectedHpPaint(); assert(tipX==956 && sizeReads==4);
+  PaintCharacterNotice(); assert(tipX==956 && sizeReads==4);
  }
  {
   SurfScreenPaintCacheScope nextPaint;
-  ClientUxPaintDmgNums(); SiHealthInfectedHpPaint();
+  ClientUxPaintDmgNums(); PaintCharacterNotice();
   assert(tipX==636 && sizeReads==5);
+ }
+ {
+  SurfScreenPaintCacheScope expired;
+  tipX = -1;
+  g_optHideAllWorldHud = true; PaintCharacterNotice(); g_optHideAllWorldHud = false;
+  g_optPauseSampling = true; PaintCharacterNotice(); g_optPauseSampling = false;
+  assert(s_characterNoticeUntil && tipX == -1 && sizeReads == 5);
+  ++clockNow;
+  for (int i = 0; i < 1000; ++i) { PaintCharacterNotice(); SiHealthInfectedHpPaint(); }
+  assert(!s_characterNoticeUntil && tipX == -1 && sizeReads == 5);
+  g_optClientInfectedHp = true;
+  SiHealthInfectedHpPaint(); ClientUxPaintDmgNums();
+  assert(tipX == -1 && sizeReads == 6);
+  g_optClientInfectedHp = false;
+  --clockNow;
  }
  screenWidth=1920;
  ClientVisualSettingsClampDmgCrit();assert(ClientDmgCritThreshValue()==100&&ClientDmgCritThresh2Value()==200);

@@ -879,7 +879,7 @@ void SiHealthToggleInfectedHp() {
 }
 
 void SiHealthInfectedHpPaint() {
-	if (!g_optClientInfectedHp && !(g_hpTipUntil && g_hpTipLine[0])) return;
+	if (!g_optClientInfectedHp) return;
 	if (!g_run.load(std::memory_order_relaxed)) return;
 	if (!g_engine || !EngInGame()) return;
 	if (!MenuEnsureSurf()) return;
@@ -889,13 +889,6 @@ void SiHealthInfectedHpPaint() {
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh)) return;
 
-	if (g_hpTipUntil && GetTickCount() <= g_hpTipUntil && g_hpTipLine[0]) {
-		const int tw = SurfTextWFont(g_hudFont, g_hpTipLine);
-		if (tw > 0 && tw < sw)
-			SurfTextAt(g_hudFont, (sw - tw) / 2, 56, RGB(180, 255, 180), g_hpTipLine);
-	}
-
-	if (!g_optClientInfectedHp) return;
 	if (!g_hpTrackUntil || GetTickCount() > g_hpTrackUntil) {
 		if (g_hpTrackUntil && GetTickCount() > g_hpTrackUntil)
 			LocalPlayClearHpTrack();

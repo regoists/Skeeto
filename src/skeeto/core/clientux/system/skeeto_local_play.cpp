@@ -18,6 +18,10 @@
 #include "bus/engine/skeeto_netvars.h"
 #include "shared/skeeto_runtime.h"
 #include "bus/helpers/skeeto_memread.h"
+#include "bus/helpers/skeeto_surf_helpers.h"
+#include "bus/skeeto_feature_gate.h"
+#include "settings/skeeto_hud_visibility.h"
+#include "hud/shared/skeeto_status_fonts.h"
 #include "shared/ui_ids/listen.generated.h"
 #include <Windows.h>
 #include <atomic>
@@ -36,8 +40,8 @@ static constexpr int kEngIsModelPrecached = 9;
 static constexpr int kEngServerCommand = 37;
 static constexpr int kEngServerExecute = 38;
 static constexpr int kEngWorldToScreenMatrix = 37;
-wchar_t g_hpTipLine[160]{};
-DWORD g_hpTipUntil = 0;
+static wchar_t s_characterNotice[160]{};
+static ULONGLONG s_characterNoticeUntil = 0;
 int g_witchId[8]{};
 float g_witchFxPos[8][3]{};
 bool g_witchFxPosValid[8]{};
@@ -45,8 +49,8 @@ static int g_witchCur = 0;
 static int g_charWantProp = -1;
 static char g_charWantModel[96]{};
 static wchar_t g_charWantName[24]{};
-static DWORD g_charReapplyAt = 0;
-static DWORD g_charReapplyAt2 = 0;
+static ULONGLONG g_charReapplyAt = 0;
+static ULONGLONG g_charReapplyAt2 = 0;
 static std::atomic_int g_charCommandPending{ -1 }; // -1=none, 0..7=character, 8=open picker
 struct LocalPlayCharPick {
 	int prop;
@@ -70,7 +74,7 @@ static bool LocalPlayOptsWanted() {
 	return g_optLocalCharChange;
 }
 
-static void LocalPlayHpShow(const wchar_t* text);
+static void ShowCharacterNotice(const wchar_t* text);
 
 static void LocalPlayResolveClientProps() {
 	if (!RetryMissingPlayerNetvars()) return;
@@ -306,7 +310,7 @@ static void LocalPlayRememberChar(int prop, const char* model, const wchar_t* na
 }
 
 static void LocalPlayScheduleCharReapply() {
-	const DWORD now = GetTickCount();
+	const ULONGLONG now = GetTickCount64();
 	g_charReapplyAt = now + 80;
 	g_charReapplyAt2 = now + 450;
 }
@@ -315,7 +319,7 @@ static void LocalPlayScheduleCharReapply() {
 static bool LocalPlayChangeSurvivorAt(int idx, int prop, const char* model, const wchar_t* name, bool tip) {
 	if (!ListenDetectHost()) return false;
 	if (!g_optLocalCharChange) {
-		if (tip) LocalPlayHpShow(UiText(UiId::Text_2823cc4e, L"换人物未开启（本地服页先打开开关）"));
+		if (tip) ShowCharacterNotice(UiText(UiId::Text_2823cc4e, L"换人物未开启（本地服页先打开开关）"));
 		return false;
 	}
 	LocalPlayResolveClientProps();
@@ -324,9 +328,9 @@ static bool LocalPlayChangeSurvivorAt(int idx, int prop, const char* model, cons
 		return false;
 	}
 	void* ce = EntGet(idx);
-	if (!EntReadable(ce) || g_offTeam < 0 || *(int*)((uint8_t*)ce + g_offTeam) != 2) {
+	if (!EntReadable(ce) || EntReadIntOr(ce, g_offTeam, 0) != 2) {
 		Log("localplay: change survivor needs survivor team idx=%d", idx);
-		if (tip) LocalPlayHpShow(UiText(UiId::Text_eacb30f9, L"换人物失败：需要生还者"));
+		if (tip) ShowCharacterNotice(UiText(UiId::Text_eacb30f9, L"换人物失败：需要生还者"));
 		return false;
 	}
 	// Windows: Zoey prop index crashes — use Rochelle prop with Zoey model (plugin default).
@@ -336,13 +340,13 @@ static bool LocalPlayChangeSurvivorAt(int idx, int prop, const char* model, cons
 	void* se = LocalPlayServerPlayer(idx);
 	if (!se) {
 		Log("localplay: change survivor no server ent idx=%d", idx);
-		if (tip) LocalPlayHpShow(UiText(UiId::Text_f934ffe3, L"换人物失败：找不到服务器实体"));
+		if (tip) ShowCharacterNotice(UiText(UiId::Text_f934ffe3, L"换人物失败：找不到服务器实体"));
 		return false;
 	}
 
 	if (model && model[0] && !LocalPlayPrecacheModel(model)) {
 		Log("localplay: model not precached '%s'", model);
-		if (tip) LocalPlayHpShow(UiText(UiId::Text_9a80a557, L"换人物失败：模型未预缓存（关功能重进图后再开）"));
+		if (tip) ShowCharacterNotice(UiText(UiId::Text_9a80a557, L"换人物失败：模型未预缓存（关功能重进图后再开）"));
 		return false;
 	}
 
@@ -361,7 +365,7 @@ static bool LocalPlayChangeSurvivorAt(int idx, int prop, const char* model, cons
 			sm(se, model);
 		else {
 			Log("localplay: SetModel missing vmt=%d", kSetModelVmt);
-			if (tip) LocalPlayHpShow(UiText(UiId::Text_93ccfd7d, L"换人物失败：SetModel不可用"));
+			if (tip) ShowCharacterNotice(UiText(UiId::Text_93ccfd7d, L"换人物失败：SetModel不可用"));
 			return false;
 		}
 	}
@@ -370,7 +374,7 @@ static bool LocalPlayChangeSurvivorAt(int idx, int prop, const char* model, cons
 	if (tip && name && name[0]) {
 		wchar_t tipBuf[96]{};
 		swprintf_s(tipBuf, 96, UiText(UiId::Text_3f0ac02e, L"已切换人物：%s"), name);
-		LocalPlayHpShow(tipBuf);
+		ShowCharacterNotice(tipBuf);
 	}
 	return true;
 }
@@ -415,7 +419,7 @@ void GameEventsLocalPlayOnPlayerSay(void* ev) {
 		LocalPlayQueueCharacter(LocalPlayCharacterFromToken(text + 1));
 }
 
-void LocalPlayPumpCharacterCommand() {
+static void LocalPlayPumpCharacterCommand() {
 	const int character = g_charCommandPending.exchange(-1, std::memory_order_acq_rel);
 	if (character < 0) return;
 	if (!g_optLocalCharChange || !ListenDetectHost() || !EngInGame()) return;
@@ -428,23 +432,50 @@ void LocalPlayPumpCharacterCommand() {
 	LocalPlayChangeSurvivor(pick.prop, pick.model, pick.name);
 }
 
-void LocalPlayTickCharPersist() {
-	if (!g_optLocalCharChange || g_charWantProp < 0 || !g_charWantModel[0]) return;
+static void ReapplyCharacterAfterTakeover() {
+	if (!g_charReapplyAt && !g_charReapplyAt2) return;
+	const ULONGLONG now = GetTickCount64();
+	if ((!g_charReapplyAt || now < g_charReapplyAt) && (!g_charReapplyAt2 || now < g_charReapplyAt2)) return;
 	if (!g_listenHost.load(std::memory_order_relaxed) || !EngInGame()) return;
-	const DWORD now = GetTickCount();
-	auto fire = [&](DWORD* slot) {
+	auto fire = [&](ULONGLONG* slot) {
 		if (!*slot || now < *slot) return;
 		*slot = 0;
 		const int local = EngLocal();
 		if (local < 1) return;
 		void* ce = EntGet(local);
 		// Don't touch while idle/spectating — avoids hitching go_afk / takeover.
-		if (!EntReadable(ce) || g_offTeam < 0 || *(int*)((uint8_t*)ce + g_offTeam) != 2)
+		if (!EntReadable(ce) || EntReadIntOr(ce, g_offTeam, 0) != 2)
 			return;
 		LocalPlayChangeSurvivorAt(local, g_charWantProp, g_charWantModel, nullptr, false);
 	};
 	fire(&g_charReapplyAt);
 	fire(&g_charReapplyAt2);
+}
+
+static void PaintCharacterNotice() {
+	if (!s_characterNoticeUntil) return;
+	if (GetTickCount64() > s_characterNoticeUntil) {
+		s_characterNoticeUntil = 0;
+		return;
+	}
+	if (g_optHideAllWorldHud || g_optPauseSampling || !g_engine || !EngInGame() || !MenuEnsureSurf()) return;
+	HudStatusEnsureFont();
+	if (!g_hudFont) return;
+	int sw = 0, sh = 0;
+	if (!SurfGetScreenSize(&sw, &sh)) return;
+	const int width = SurfTextWFont(g_hudFont, s_characterNotice);
+	if (width > 0 && width < sw)
+		SurfTextAt(g_hudFont, (sw - width) / 2, 56, RGB(180, 255, 180), s_characterNotice);
+}
+
+void LocalPlayCharacterTick() {
+	if (!g_optLocalCharChange && !s_characterNoticeUntil) return;
+	if (!g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()) return;
+	if (g_optLocalCharChange) {
+		if (g_charCommandPending.load(std::memory_order_relaxed) >= 0) LocalPlayPumpCharacterCommand();
+		ReapplyCharacterAfterTakeover();
+	}
+	PaintCharacterNotice();
 }
 
 void GameEventsLocalPlayOnCharBotSwap(void* ev, bool playerTookBot) {
@@ -473,11 +504,11 @@ void GameEventsLocalPlayOnRoundBoundary(bool start) {
 	WorldTankPredictClear();
 }
 
-static void LocalPlayHpShow(const wchar_t* text) {
+static void ShowCharacterNotice(const wchar_t* text) {
 	if (!text || !text[0]) return;
-	wcsncpy(g_hpTipLine, text, 159);
-	g_hpTipLine[159] = 0;
-	g_hpTipUntil = GetTickCount() + 2200;
+	wcsncpy(s_characterNotice, text, 159);
+	s_characterNotice[159] = 0;
+	s_characterNoticeUntil = GetTickCount64() + 2200;
 }
 
 static bool WitchFxCacheOrigin(int slot, int id) {
@@ -543,9 +574,10 @@ void LocalPlayInvalidateCharacterOffset() {
 void LocalPlayRestore(const char* why) {
 	LocalPlayInvalidateCharacterOffset();
 	g_charCommandPending.store(-1, std::memory_order_release);
-	// HP bar is client UX now — do not clear it when leaving listen-host localplay.
-	g_hpTipUntil = 0;
-	g_hpTipLine[0] = 0;
+	// A takeover belongs to this host session. Keep the preferred model for the next valid swap.
+	g_charReapplyAt = g_charReapplyAt2 = 0;
+	s_characterNoticeUntil = 0;
+	s_characterNotice[0] = 0;
 	if (why && why[0])
 		Log("localplay: restored (%s)", why);
 }
