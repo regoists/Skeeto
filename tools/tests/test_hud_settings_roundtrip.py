@@ -526,6 +526,7 @@ def main():
         '#include "settings/skeeto_settings_file_save.h"\n#include "settings/skeeto_cap_hud_settings.h"\n#include "settings/skeeto_settings_file_read.h"\n#include "settings/skeeto_elim_hud_settings.h"',
         '#include "settings/skeeto_hud_gate_settings.h"',
         'bool g_optHideAllCustomHud=false, g_optPauseSampling=false; int g_hudResolutionScalePct=100, g_hudResolutionScaleRawPct=100;',
+        'bool g_optVocalizerAuto=false;',
         "static StockHudOptions g_stockHud{};", stock_settings,
         clamp, "\n".join(voice_defs), "static void VoiceHudClear() {}",
         block(voice, r"^void ClampVoiceHud\("), voice_settings,
