@@ -97,7 +97,8 @@ static void EscUiComponentText(const skesc::Item& b,wchar_t (&out)[192],wchar_t*
 static void EscUiCopyCommand(const wchar_t* command){
     HGLOBAL memory=GlobalAlloc(GMEM_MOVEABLE,(wcslen(command)+1)*sizeof(wchar_t));bool ok=false;
     if(memory){void* target=GlobalLock(memory);if(target){memcpy(target,command,(wcslen(command)+1)*sizeof(wchar_t));GlobalUnlock(memory);
-        if(OpenClipboard(ResolveGameWindow(GameWindowLookup::Published))){ok=EmptyClipboard()&&SetClipboardData(CF_UNICODETEXT,memory)!=nullptr;CloseClipboard();}}
+        const HWND owner = ResolveGameWindow(GameWindowLookup::Verified);
+        if(owner && OpenClipboard(owner)){ok=EmptyClipboard()&&SetClipboardData(CF_UNICODETEXT,memory)!=nullptr;CloseClipboard();}}
         if(!ok)GlobalFree(memory);}
     EscUiExtraNotice(ok?UiText(UiId::EscCommandCopied,L"命令已复制"):UiText(UiId::EscInfoCopyError,L"剪贴板暂不可用，命令未复制"));
 }

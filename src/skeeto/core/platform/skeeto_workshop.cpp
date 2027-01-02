@@ -1,5 +1,6 @@
 #include "shared/ui_ids/system.generated.h"
 #include "platform/skeeto_workshop.h"
+#include "bus/skeeto_game_window.h"
 #include "shared/skeeto_runtime.h"
 #include "skeeto_version.generated.h"
 
@@ -176,8 +177,7 @@ bool SkeetoOpenRootDoc(const char* utf8Leaf, const wchar_t* missingTip) {
 		return false;
 	}
 	MultiByteToWideChar(CP_ACP, 0, root, -1, rootW, _countof(rootW));
-	HWND owner = FindWindowW(L"Valve001", nullptr);
-	if (!owner) owner = GetForegroundWindow();
+	const HWND owner = ResolveGameWindow(GameWindowLookup::Probe);
 	Log("open doc: %s owner=%p", pathUtf8, owner);
 	const HINSTANCE r = ShellExecuteW(owner, L"open", pathW, nullptr,
 		rootW[0] ? rootW : nullptr, SW_SHOW);

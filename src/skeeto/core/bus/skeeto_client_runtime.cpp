@@ -2419,9 +2419,8 @@ static void InputFocusTick() {
 	s_last = now;
 	const HWND game = ResolveGameWindow(GameWindowLookup::IfMissing);
 	const auto sample = InputFocusSample(game);
-	const bool valid = (sample.foreground || sample.focus) && game && IsWindow(game);
-	const auto belongs = [game, valid](HWND w) {
-		return valid && w && (w == game || IsChild(game, w));
+	const auto belongs = [game, &sample](HWND w) {
+		return sample.local && w && (w == game || IsChild(game, w));
 	};
 	const bool fgGame = belongs(sample.foreground);
 	const bool focusGame = belongs(sample.focus);

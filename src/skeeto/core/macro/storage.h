@@ -7,6 +7,6 @@ void Load(const wchar_t* root, Library& lib);
 bool Writable();
 bool Busy();
 bool Save(const Library& lib);
-bool Share(const Macro* copyOrPaste, void* owner);
+bool Share(const Macro* copyOrPaste);
 Result Poll(Macro& imported);
 }

@@ -30,6 +30,52 @@ static bool dodge=false;
 bool TongueDodgeAllowsMacroIdle(bool) { return !dodge; }
 bool g_menuVisible=false, g_mainUiOwned=false;
 #include "test_support/game_window_fixture.h"
+
+// Let production storage run the queued job, replacing only Win32 clipboard calls.
+static HWND opened;
+static HANDLE clip;
+#define OpenClipboard(w) (opened = (w))
+#define EmptyClipboard() TRUE
+#define SetClipboardData(format, data) (clip = (data))
+#define GetClipboardData(format) clip
+#define CloseClipboard() TRUE
+#include "macro/storage.cpp"
+#undef OpenClipboard
+#undef EmptyClipboard
+#undef SetClipboardData
+#undef GetClipboardData
+#undef CloseClipboard
+
+static void ClipboardOwner() {
+    Macro source = Preset(0, true), copy;
+    source.id = 1;
+    source.enabled = true;
+    const HWND original = HWND(1), replacement = HWND(2);
+    testGameWindow = original;
+    assert(storage::Share(&source));
+    testGameWindow = replacement;
+    Worker();
+    assert(storage::Poll(copy) == storage::Result::Copied && opened == replacement && clip);
+    opened = nullptr;
+    assert(storage::Share(nullptr));
+    testGameWindow = nullptr;
+    Worker();
+    assert(storage::Poll(copy) == storage::Result::Invalid && !opened);
+    testGameWindow = original;
+    assert(storage::Share(&source));
+    testGameWindow = nullptr;
+    Worker();
+    assert(storage::Poll(copy) == storage::Result::CopyFailed && !opened);
+    testGameWindow = original;
+    assert(storage::Share(nullptr));
+    Worker();
+    assert(storage::Poll(copy) == storage::Result::Imported && opened == original);
+    source.enabled = false;
+    assert(EncodeItem(copy) == EncodeItem(source));
+    GlobalFree(clip);
+    clip = nullptr;
+    testGameWindow = nullptr;
+}
 bool WeaponClassIsHuntRifle(const char* cn) { return !strcmp(cn,"HuntAlias"); }
 const char* WeaponEntModelNameDirect(int index) { return index==41 ? "w_pistol.mdl" : nullptr; }
 std::atomic_bool g_run{true};
@@ -518,6 +564,7 @@ static void Editor() {
 }
 int wmain(int argc,wchar_t** argv) {
     assert(argc==2);
+    ClipboardOwner();
     Startup(argv[1]);
     assert(!Enabled());
     RegisterCommands();

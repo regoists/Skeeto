@@ -16,6 +16,7 @@
 #include <cerrno>
 #include <objbase.h>
 #include "ui_main/skeeto_mainui_services.h"
+#include "bus/skeeto_game_window.h"
 #include "ui_main/skeeto_mainui_report.h"
 
 int g_mainUiQuickMode = 0;
@@ -191,12 +192,12 @@ int TextInputDialog(){
  auto item=[&](DWORD style,short x,short y,short w,short h,WORD id,WORD cls,const wchar_t* title){align();dword(style|WS_CHILD|WS_VISIBLE);dword(0);word(x);word(y);word(w);word(h);word(id);word(0xffff);word(cls);text(title);word(0);};
  item(WS_BORDER|WS_TABSTOP|ES_AUTOHSCROLL,10,12,300,22,100,0x81,L"");
  item(WS_TABSTOP|BS_DEFPUSHBUTTON,152,49,74,22,IDOK,0x80,L"OK");item(WS_TABSTOP|BS_PUSHBUTTON,236,49,74,22,IDCANCEL,0x80,L"Cancel");
- INT_PTR result=DialogBoxIndirectParamW(profileDialog.module,(DLGTEMPLATE*)storage,FindWindowW(L"Valve001",nullptr),TextInputProc,0);return result==1?1:result==-1?-1:0;
+ INT_PTR result=DialogBoxIndirectParamW(profileDialog.module,(DLGTEMPLATE*)storage,ResolveGameWindow(GameWindowLookup::Probe),TextInputProc,0);return result==1?1:result==-1?-1:0;
 }
 DWORD WINAPI ProfileDialogThread(void*){
  bool save=profileDialog.job.kind==0;
  wcscpy_s(profileDialog.path,L"my_mainmenu.hud");OPENFILENAMEW dialog{};dialog.lStructSize=sizeof(dialog);
- dialog.hwndOwner=FindWindowW(L"Valve001",nullptr);dialog.lpstrFilter=L"Skeeto Main Menu UI (*.hud)\0*.hud\0\0";dialog.lpstrFile=profileDialog.path;dialog.nMaxFile=MAX_PATH;dialog.lpstrDefExt=L"hud";dialog.lpstrInitialDir=directory;
+ dialog.hwndOwner=ResolveGameWindow(GameWindowLookup::Probe);dialog.lpstrFilter=L"Skeeto Main Menu UI (*.hud)\0*.hud\0\0";dialog.lpstrFile=profileDialog.path;dialog.nMaxFile=MAX_PATH;dialog.lpstrDefExt=L"hud";dialog.lpstrInitialDir=directory;
  dialog.lpfnHook=ProfileDialogHook;dialog.Flags=OFN_ENABLEHOOK|OFN_EXPLORER|OFN_NOCHANGEDIR|OFN_PATHMUSTEXIST|(save?OFN_OVERWRITEPROMPT:OFN_FILEMUSTEXIST);
 #ifdef SKEETO_MAINUI_SERVICE_TEST
  HANDLE testGate=dialogTestGate.load();

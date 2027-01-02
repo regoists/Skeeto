@@ -48,8 +48,8 @@ void XhairLogFocus(const char* why) {
 }
 
 static void XhairForwardToGame(UINT msg, WPARAM wp, LPARAM lp) {
-	const HWND game = ResolveGameWindow(GameWindowLookup::Published);
-	if (game && IsWindow(game))
+	const HWND game = ResolveGameWindow(GameWindowLookup::Verified);
+	if (game)
 		PostMessageW(game, msg, wp, lp);
 }
 

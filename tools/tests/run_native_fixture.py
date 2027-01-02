@@ -37,7 +37,7 @@ FIXTURES = {
     "ui_text": ([UI_TEXT], ["/W4", "/WX"], [], []),
     "macros": (
         [UI_TEXT, *(CORE / "macro" / (name + ".cpp") for name in
-                    ("model", "document", "storage", "timeline", "session", "commands", "editor", "controls", "labels"))],
+                    ("model", "document", "timeline", "session", "commands", "editor", "controls", "labels"))],
         ["/W3", "/MP4", CRT], ["user32.lib", "shell32.lib"], [],
     ),
 }

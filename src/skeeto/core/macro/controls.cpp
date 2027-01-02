@@ -1,7 +1,7 @@
 #include "macro/studio.h"
 #include "shared/ui_ids/macro.generated.h"
 #include "macro/skeeto_macro.h"
-#include "bus/skeeto_game_window.h"
+#include <Windows.h>
 
 namespace skmacro::editor {
 void Studio::Activate(Hit h) {
@@ -24,7 +24,7 @@ void Studio::Activate(Hit h) {
     case Act::Pick: Select(n); break;
     case Act::Copy: case Act::Paste:
         if (h.act==Act::Paste && book.list.size()==MaxMacros) { Toast(UiText(UiId::MacroFull,L"宏库已满")); break; }
-        if (!storage::Share(h.act==Act::Copy ? &m : nullptr, ResolveGameWindow(GameWindowLookup::Published)))
+        if (!storage::Share(h.act==Act::Copy ? &m : nullptr))
             Toast(UiText(UiId::MacroBusy,L"正在保存或处理剪贴板，请稍后再试"));
         else pasting=h.act==Act::Paste;
         break;

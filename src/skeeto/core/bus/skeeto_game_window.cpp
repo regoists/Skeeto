@@ -6,13 +6,53 @@ namespace {
 // This atomic only publishes the borrowed handle, never other thread state.
 std::atomic<HWND> published{nullptr};
 
-HWND FindGameWindow() {
-	HWND w = FindWindowA("Valve001", nullptr);
-	return w && IsWindow(w) ? w : nullptr;
+constexpr char kGameClass[] = "Valve001";
+
+// GetWindowThreadProcessId also fails for invalid handles. IsWindow alone
+// cannot distinguish a different Source process or a recycled HWND.
+DWORD LocalThread(HWND w) {
+	static const DWORD processId = GetCurrentProcessId();
+	DWORD pid = 0;
+	const DWORD tid = w ? GetWindowThreadProcessId(w, &pid) : 0;
+	return tid && pid == processId ? tid : 0;
 }
 
-HWND ValidateOrFind(HWND observed) {
-	return observed && IsWindow(observed) ? observed : FindGameWindow();
+BOOL CALLBACK MatchLocalGame(HWND w, LPARAM result) {
+	if (!LocalThread(w))
+		return TRUE;
+	char name[32]{};
+	if (!GetClassNameA(w, name, sizeof(name)) || lstrcmpiA(name, kGameClass))
+		return TRUE;
+	*reinterpret_cast<HWND*>(result) = w;
+	return FALSE;
+}
+
+HWND FindGameWindow(HWND fallback, bool cold) {
+	HWND first = FindWindowA(kGameClass, nullptr);
+	if (!first || LocalThread(first))
+		return first;
+	// Another game can sit above this one. Keep a live local window during
+	// GDI refreshes. Only the worker or a cold probe searches past that game.
+	if (fallback != first && LocalThread(fallback))
+		return fallback;
+	if (!cold)
+		return nullptr;
+	// Skip unrelated windows in the usual multi-game case. Bound traversal
+	// of the live Z order, which can change under us. On a longer list use
+	// one enumeration rather than mistake a search limit for shutdown.
+	HWND next = first;
+	for (int i = 0; i < 8; ++i) {
+		next = FindWindowExA(nullptr, next, kGameClass, nullptr);
+		if (!next || LocalThread(next))
+			return next;
+	}
+	HWND local = nullptr;
+	EnumWindows(MatchLocalGame, reinterpret_cast<LPARAM>(&local));
+	return local;
+}
+
+HWND ValidateOrFind(HWND observed, bool cold) {
+	return LocalThread(observed) ? observed : FindGameWindow(nullptr, cold);
 }
 
 // Keep the handle chosen for this operation. A slow search or delayed overlay
@@ -27,7 +67,11 @@ HWND ResolveGameWindow(GameWindowLookup lookup) {
 	const HWND observed = published.load(std::memory_order_relaxed);
 	if (lookup == GameWindowLookup::Published || (lookup == GameWindowLookup::IfMissing && observed))
 		return observed;
-	const HWND found = lookup == GameWindowLookup::Refresh ? FindGameWindow() : ValidateOrFind(observed);
+	if (lookup == GameWindowLookup::Verified)
+		return LocalThread(observed) ? observed : nullptr;
+	const HWND found = lookup == GameWindowLookup::Refresh
+		? FindGameWindow(observed, false)
+		: ValidateOrFind(observed, lookup == GameWindowLookup::Probe);
 	if (lookup != GameWindowLookup::Probe)
 		PublishIfUnchanged(observed, found);
 	return found;
@@ -36,7 +80,7 @@ HWND ResolveGameWindow(GameWindowLookup lookup) {
 bool PollGameWindow(HWND& game) {
 	static bool seen = false;
 	const HWND observed = published.load(std::memory_order_relaxed);
-	game = ValidateOrFind(observed);
+	game = ValidateOrFind(observed, true);
 	if (!game)
 		return !seen; // Do not change the published handle on the shutdown path.
 	PublishIfUnchanged(observed, game);
@@ -47,7 +91,8 @@ bool PollGameWindow(HWND& game) {
 GameInputFocus InputFocusSample(HWND game) {
 	GameInputFocus sample{};
 	sample.foreground = GetForegroundWindow();
-	const DWORD tid = game ? GetWindowThreadProcessId(game, nullptr) : 0;
+	const DWORD tid = LocalThread(game);
+	sample.local = tid != 0;
 	GUITHREADINFO gi{};
 	gi.cbSize = sizeof(gi);
 	if (tid && GetGUIThreadInfo(tid, &gi)) {
@@ -63,7 +108,7 @@ OverlayGameWindow::OverlayGameWindow()
 	: observed(ResolveGameWindow(GameWindowLookup::Published)), current_(observed) {}
 
 HWND OverlayGameWindow::ForPresent() {
-	current_ = ValidateOrFind(current_);
+	current_ = ValidateOrFind(current_, false);
 	return current_;
 }
 

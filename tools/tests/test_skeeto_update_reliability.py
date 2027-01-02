@@ -409,6 +409,7 @@ static unsigned missingReports=0;
 void Log(const char* fmt,...){if(strstr(fmt,"not found yet"))++missingReports;va_list args;va_start(args,fmt);vprintf(fmt,args);puts("");va_end(args);}
 void SkeetoGameRoot(char* out,size_t n){strcpy_s(out,n,testRoot);}
 #include "platform/skeeto_workshop.cpp"
+#include "test_support/game_window_fixture.h"
 // skeeto_workshop.cpp now resolves UiText() from skeeto_ui_text.h. The shared
 // English table lives in a separate TU that this harness intentionally omits.
 // g_uiEnglish stays false, so UiText() always uses the Chinese fallback and
