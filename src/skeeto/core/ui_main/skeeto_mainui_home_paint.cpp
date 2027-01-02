@@ -54,6 +54,13 @@ COLORREF MainUiAccentColor() {
 	return colors[g_mainUiAccent >= 0 && g_mainUiAccent < kMainUiAccentCount ? g_mainUiAccent : 0];
 }
 COLORREF MainUiBackdropColor(COLORREF accent){return g_mainUiBackdropFollow?RGB(GetRValue(accent)/4,GetGValue(accent)/4,GetBValue(accent)/4):(COLORREF)g_mainUiBackdropRgb;}
+
+static const wchar_t* MainUiBackdropCaption() {
+	static wchar_t label[96]{};
+	swprintf_s(label, UiText(UiId::MainUiBackdropColor, L"统一颜色：%d %d %d（切换）"),
+	           GetRValue(g_mainUiBackdropRgb), GetGValue(g_mainUiBackdropRgb), GetBValue(g_mainUiBackdropRgb));
+	return label;
+}
 struct MainUiMode { const char* id; UiTextEntry title; bool solo; const char* team; };
 static const MainUiMode kMainUiModes[] = {
 	{"coop",{UiId::MainUiModeCoop,L"战役"},true,nullptr},
@@ -370,8 +377,7 @@ void MainUiDrawHome(bool registerButtons) {
 			slider(oy+U(312),519,UiText(UiId::MainUiBackdrop,L"面板背景不透明度"));
 			text(2,rx+U(28),oy+U(351),muted,UiText(UiId::MainUiBackdropHint,L"仅调节背景遮罩，主题材质独立显示。步进 5%。"),rw-U(56));
             button(rx+U(28),oy+U(378),U(340),U(36),586,UiText(g_mainUiBackdropFollow?UiId::MainUiBackdropFollow:UiId::MainUiBackdropUniform,g_mainUiBackdropFollow?L"面板颜色：跟随按钮":L"面板颜色：统一颜色"));
-            static wchar_t backdropLabel[96]{};if(!registerButtons)swprintf_s(backdropLabel,UiText(UiId::MainUiBackdropColor,L"统一颜色：%d %d %d（切换）"),GetRValue(g_mainUiBackdropRgb),GetGValue(g_mainUiBackdropRgb),GetBValue(g_mainUiBackdropRgb));
-            button(rx+U(382),oy+U(378),U(318),U(36),587,backdropLabel);
+            button(rx+U(382),oy+U(378),U(318),U(36),587,registerButtons ? L"" : MainUiBackdropCaption());
 			button(rx+U(28),oy+U(429),rw-U(56),U(36),528,g_mainUiButtonLimit==256?UiText(UiId::MainUiLimit256,L"按钮上限：256（点击切换）"):UiText(UiId::MainUiLimit512,L"按钮上限：512（点击切换）"));
 			text(2,rx+U(28),oy+U(477),muted,UiText(UiId::MainUiLimitHint,L"包含子项和隐藏项；超过256项时不能降档，不会删按钮。"),rw-U(56));
             button(rx+U(28),oy+U(504),rw-U(56),U(36),580,UiText(g_mainUiTextAutoScale?UiId::MainUiTextScaleOn:UiId::MainUiTextScaleOff,g_mainUiTextAutoScale?L"文字分辨率自适应：开":L"文字分辨率自适应：关"));

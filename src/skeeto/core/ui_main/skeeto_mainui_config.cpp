@@ -50,6 +50,15 @@ void MainUiSelectAccent(int accent) {
 	MainUiSettingsChanged();
 }
 
+void MainUiSelectBackdropColor(int rgb) {
+	if (g_mainUiBackdropRgb != rgb) {
+		g_mainUiBackdropRgb = rgb;
+		// The fitted caption is cached by address and reuses its buffer.
+		++g_mainUiTextRevision;
+	}
+	MainUiSettingsChanged();
+}
+
 void MainUiToggleServerHistory() {
 	g_optMainUiRememberServers = !g_optMainUiRememberServers;
 	MainUiSettingsChanged();
