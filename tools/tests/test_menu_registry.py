@@ -53,7 +53,7 @@ HOLD_HEADER = source("skeeto_hold_to_fire_menu.h")
 
 _engine_paint = function_body(HOST, "void __fastcall Hooked_EnginePaint(")
 ROUTES = menu_routes.load()
-_root_paint = function_body(SHELL_HEADER, "void MenuShellRootPaint(")
+_root_paint = function_body(source("skeeto_menu_shell_pages.cpp"), "void MenuShellRootPaint(")
 _root_key = function_body(source("skeeto_menu_shell_pages.cpp"), "bool MenuShellRootKey(")
 _world_paint = function_body(source("skeeto_client_feature_menu.h"), "void WorldHudHubMenuPaint(")
 _script_key = function_body(source("skeeto_skeeto_script_menu.cpp"), "bool SkeetoScriptHubMenuKey(")
@@ -284,7 +284,7 @@ for filename, menu_paint in MENU_SOURCES.items():
         if "CampaignOutlineMenuAction::" in body:
             for action in ("Car", "Witch", "TankBody", "CarColor", "WitchColor", "TankBodyColor", "Range"):
                 assert f"case CampaignOutlineMenuAction::{action}:" in body
-            outline_paint = function_body(INTERACT_HEADER, "void CampaignOutlineMenuPaint(")
+            outline_paint = function_body(source("skeeto_interact_scan_menu.cpp"), "void CampaignOutlineMenuPaint(")
             assert 'const wchar_t* value = L""' in outline_paint, "fresh text state for each outline row"
         else:
             assert re.search(r"\bdefault\s*:", body), (filename, "renderer lacks a fallback", switch.group(1))

@@ -1,6 +1,7 @@
 #include "menu/pages/skeeto_navigation_menu.h"
 #include "menu/shell/skeeto_menu_page.h"
 #include "menu/shell/skeeto_menu_page_paint.h"
+#include "skeeto_version.generated.h"
 #include "shared/ui_ids/common.generated.h"
 #include "menu/shell/skeeto_menu_route_dispatch.h"
 #include "menu/shell/skeeto_menu_layout.h"

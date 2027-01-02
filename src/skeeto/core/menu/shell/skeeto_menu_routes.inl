@@ -70,7 +70,7 @@
 // Fields: page, (row tables for search), key, adjust, page count, movement, layout preview, menu paint, paint.
 // File order is the search catalog order, so keep related pages together.
 SKEETO_MENU_ROUTE(kMenuPageRoot, (kMenuRootItems), MenuShellRootKey, MenuShellRootAdjust, MenuShellRootPageCount(), nullptr, false, false,
-	MenuShellRootPaint(line, footerNav, pageNav, cTitle, cText, themed))
+	MenuShellRootPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageNavigation, (kNavCategoryItems), NavigationMenuKey, NavMenuAdjust, MenuPageCountForItems(NavCategoryItemCount()), nullptr, false, false,
 	NavigationMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageBackItems, (kClientBackItemMenuItems), PlatformMenuKey, MenuIgnoreInput, MenuRowPages(kClientBackItemMenuItems), nullptr, false, false,
@@ -120,29 +120,29 @@ SKEETO_MENU_ROUTE(kMenuPageFastLoadExperiments, (kFastLoadExperimentItems), Fast
 SKEETO_MENU_ROUTE(kMenuPageGameUi, (kGameUiMenuItems), GameUiHubMenuKey, MenuIgnoreInput, MenuRowPages(kGameUiMenuItems), nullptr, false, false,
 	GameUiHubMenuPaint(line, rule, footerNav, cTitle, cText))
 SKEETO_MENU_ROUTE(kMenuPageMainMenuUi, (kMainUiSetupItems), MainUiSetupMenuKey, MainUiSetupMenuAdjust, MenuRowPages(kMainUiSetupItems), nullptr, false, false,
-	MainUiSetupMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cAdjust, onoff, col))
+	MainUiSetupMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageEscMenuUi, (kEscUiSetupItems), EscUiSetupMenuKey, EscUiSetupMenuAdjust, MenuRowPages(kEscUiSetupItems), nullptr, false, false,
-	EscUiSetupMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col))
+	EscUiSetupMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageCombatVisual, (kCombatVisualMenuItems), CombatVisualMenuKey, MenuIgnoreInput, CombatVisualMenuPageCount(), nullptr, false, false,
 	CombatVisualMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageCampaignOutline, (kCampaignOutlineMenuItems), ClientUxScanMenuKey, ClientUxScanMenuAdjust, MenuRowPages(kCampaignOutlineMenuItems), nullptr, false, false,
-	CampaignOutlineMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col))
+	CampaignOutlineMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageInteractScan, (kInteractScanMenuItems), InteractScanMenuKey, InteractScanMenuAdjust, MenuRowPages(kInteractScanMenuItems), nullptr, false, false,
-	InteractScanMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col))
+	InteractScanMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageInteractScanFilter, (kInteractScanFilterMenuItems), InteractScanMenuKey, MenuIgnoreInput, MenuRowPages(kInteractScanFilterMenuItems), nullptr, false, false,
-	InteractScanMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col))
+	InteractScanMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageViewRollSetup, (kViewRollMenuItems), ClientUxScanMenuKey, ClientUxScanMenuAdjust, MenuRowPages(kViewRollMenuItems), nullptr, false, false,
-	ViewRollSetupMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col))
+	ViewRollSetupMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageShotgunReload, (kShotgunReloadMenuItems), ShotgunReloadMenuKey, MenuIgnoreInput, MenuRowPages(kShotgunReloadMenuItems), nullptr, false, false,
 	ShotgunReloadMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col))
 SKEETO_MENU_ROUTE(kMenuPageXhairThirdPerson, (kXhairTpMenuItems), XhairMenuKey, XhairMenuAdjust, MenuRowPages(kXhairTpMenuItems), nullptr, false, false,
-	XhairTpMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col))
+	XhairTpMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageHoldSemiSetup, (kHoldSemiMenuItems), HoldSemiMenuKey, HoldSemiMenuAdjust, MenuRowPages(kHoldSemiMenuItems), nullptr, false, false,
 	HoldSemiMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cAdjust))
 SKEETO_MENU_ROUTE(kMenuPageDissolveSetup, (kDissolveMenuItems), ClientUxScanMenuKey, ClientUxScanMenuAdjust, MenuRowPages(kDissolveMenuItems), nullptr, false, false,
-	DissolveSetupMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col))
+	DissolveSetupMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageAcidOutlineSetup, (kAcidOutlineMenuItems), ClientUxScanMenuKey, ClientUxScanMenuAdjust, MenuRowPages(kAcidOutlineMenuItems), nullptr, false, false,
-	AcidOutlineSetupMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col))
+	AcidOutlineSetupMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageWorldHud, (kWorldHudMenu), WorldHudPagesMenuKey, MenuIgnoreInput, WorldHudMenuPageCount(), nullptr, false, true,
 	WorldHudHubMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col))
 SKEETO_MENU_ROUTE(kMenuPageThrowLand, (kThrowLandMenuItems), ClientFeatureHubMenuKey, ClientFeatureHubMenuAdjust, MenuRowPages(kThrowLandMenuItems), nullptr, false, false,
@@ -158,7 +158,7 @@ SKEETO_MENU_ROUTE(kMenuPageHitFeedback, (kHitFeedbackMenuItems), HitFeedbackMenu
 SKEETO_MENU_ROUTE(kMenuPageSkeetoScript, (kSkeetoScriptMenuItems), SkeetoScriptHubMenuKey, MenuIgnoreInput, SkeetoScriptMenuPageCount(), nullptr, false, false,
 	SkeetoScriptHubMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageAlarmCarGlow, (kAlarmCarGlowMenuItems), ClientUxScanMenuKey, ClientUxScanMenuAdjust, MenuPageCountForItems(AlarmCarGlowMenuCount()), nullptr, false, false,
-	AlarmCarGlowMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col))
+	AlarmCarGlowMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageClientPerf, (kClientPerfMenuItems), SupplyScanMenuKey, MenuIgnoreInput, MenuPageCountForItems(ClientPerfMenuCount()), nullptr, false, false,
 	ClientPerfMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageFreeCam, (kFreeCamMenuItems), FreeCamMenuKey, FreeCamMenuAdjust, MenuRowPages(kFreeCamMenuItems), nullptr, false, false,
@@ -178,7 +178,7 @@ SKEETO_MENU_ROUTE(kMenuPageSupplyScanHud, (kSupplyScanHudMenuItems), SupplyScanM
 SKEETO_MENU_ROUTE(kMenuPageSupplyScanFilter, (kSupplyScanFilterCatItems), SupplyScanMenuKey, MenuIgnoreInput, SupplyScanFilterPageCount(), nullptr, false, false,
 	SupplyScanMenuPaintBundle(painter))
 SKEETO_MENU_ROUTE(kMenuPageMenuStyle, (kMenuStyleItems), MenuShellStyleKey, MenuShellStyleAdjust, MenuShellStylePageCount(), MenuNudgePanel, false, false,
-	MenuShellStylePaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cSection, cAdjust, onoff, col, themed, background))
+	MenuShellStylePaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageLocalDebugCvars, (kLocalDebugMenuItems), LocalListenHubMenuKey, LocalListenHubMenuAdjust, LocalDebugMenuPageCount(), nullptr, false, false,
 	LocalDebugCvarsMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageSurvivorGlow, (kSurvivorGlowMenuItems), SurvivorGlowMenuKey, SurvivorGlowMenuAdjust, SurvivorGlowMenuPageCount(), nullptr, false, false,
@@ -236,7 +236,7 @@ SKEETO_MENU_ROUTE(kMenuPageNetGraphHud, (kNetGraphHudMenuItems), NetGraphHudMenu
 SKEETO_MENU_ROUTE(kMenuPageMemoryHud, (kMemoryHudMenuItems), MemoryHudMenuKey, MemoryHudMenuAdjust, MenuRowPages(kMemoryHudMenuItems), &MenuMovePx<MemoryHudNudgeScreen>, true, true,
 	MemoryHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust))
 SKEETO_MENU_ROUTE(kMenuPageAdrenalineHud, (kAdrenalineHudMenuItems), AdrenalineHudMenuKey, SatelliteHudMenuAdjust, MenuRowPages(kAdrenalineHudMenuItems), &MenuMovePx<AdrenHudNudgeScreen>, true, true,
-	AdrenalineHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust))
+	AdrenalineHudMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageTongueCutHud, (kTongueCutHudMenuItems), TongueCutHudMenuKey, TongueCutHudMenuAdjust, MenuRowPages(kTongueCutHudMenuItems), &MenuMovePx<MenuNudgeTongueCut>, true, true,
 	TongueCutHudMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageTabBoard, (kTabBoardMenuItems), TabBoardHubMenuKey, TabBoardHubMenuAdjust, MenuRowPages(kTabBoardMenuItems), nullptr, false, true,
@@ -284,9 +284,9 @@ SKEETO_MENU_ROUTE(kMenuPageIgniteHud, (kIgniteHudMenuItems), WorldNoticeHudMenuK
 SKEETO_MENU_ROUTE(kMenuPageWitchHpHud, (kWitchHpHudMenuItems), WorldNoticeHudMenuKey, WorldNoticeHudMenuAdjust, MenuRowPages(kWitchHpHudMenuItems), &MenuMovePx<WitchHpHudNudgeScreen>, true, true,
 	WitchHpHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust))
 SKEETO_MENU_ROUTE(kMenuPageInteractHud, (kInteractHudMenuItems), InteractHudMenuKey, SatelliteHudMenuAdjust, MenuRowPages(kInteractHudMenuItems), &MenuMovePx<InteractHudNudgeScreen>, true, true,
-	InteractHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust))
+	InteractHudMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageShoveHud, (kShoveHudMenuItems), ShoveHudMenuKey, SatelliteHudMenuAdjust, MenuRowPages(kShoveHudMenuItems), &MenuMovePx<ShoveHudNudgeScreen>, true, true,
-	ShoveHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust))
+	ShoveHudMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageWorldClock, (kClockHudMenuItems), ClockHudMenuKey, ClockHudMenuAdjust, MenuRowPages(kClockHudMenuItems), &MenuMovePx<ClockNudgeScreen>, true, true,
 	ClockHudMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageSpeed, (kSpeedMenuItems), SpeedHudMenuKey, SpeedHudMenuAdjust, MenuRowPages(kSpeedMenuItems), &MenuMovePx<SpeedNudgeScreen>, true, true,
@@ -296,7 +296,7 @@ SKEETO_MENU_ROUTE(kMenuPageRoundTimer, (kRoundTimerMenuItems), RoundTimerHudMenu
 SKEETO_MENU_ROUTE(kMenuPageMapProgressHud, (kMapProgressHudMenuItems), MapProgressHudMenuKey, MapProgressHudMenuAdjust, MenuRowPages(kMapProgressHudMenuItems), &MenuMovePx<MapHudNudgeScreen>, true, true,
 	MapProgressHudMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageRescueProgressHud, (kRescueProgressHudMenuItems), RescueProgressHudMenuKey, SatelliteHudMenuAdjust, MenuRowPages(kRescueProgressHudMenuItems), &MenuMovePx<ReviveHudNudgeScreen>, true, true,
-	RescueProgressHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust))
+	RescueProgressHudMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageFinaleHud, (kFinaleHudMenuItems), FinaleHudMenuKey, FinaleHudMenuAdjust, MenuRowPages(kFinaleHudMenuItems), &MenuMovePx<FinaleHudNudgeScreen>, true, true,
 	FinaleHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust))
 SKEETO_MENU_ROUTE(kMenuPageItemHud, (kItemHudMenuItems), ItemHudMenuKey, ItemHudMenuAdjust, MenuRowPages(kItemHudMenuItems), &MenuMovePx<ItemHudNudgeScreen>, true, true,
@@ -308,29 +308,29 @@ SKEETO_MENU_ROUTE(kMenuPageHideVanillaHud, (kHideVanillaHudMenuItems), StockHudM
 SKEETO_MENU_ROUTE(kMenuPageExtraAmmoHud, (kExtraAmmoHudMenuItems), AmmoHudMenuKey, AmmoHudMenuAdjust, MenuRowPages(kExtraAmmoHudMenuItems), &MenuMovePx<AmmoHudNudgeScreen>, true, true,
 	ExtraAmmoHudMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageControlHud, (kControlHudMenuItems), ControlHudMenuKey, SatelliteHudMenuAdjust, MenuRowPages(kControlHudMenuItems), &MenuMovePx<CapHudNudgeScreen>, true, true,
-	ControlHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust))
+	ControlHudMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageFireGateHud, (kFireGateHudMenuItems), FireGateHudMenuKey, SatelliteHudMenuAdjust, MenuRowPages(kFireGateHudMenuItems), &MenuMovePx<FireGateHudNudgeScreen>, true, true,
-	FireGateHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust))
+	FireGateHudMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageHazardHud, (kHazardHudMenuItems), HazardHudMenuKey, SatelliteHudMenuAdjust, MenuRowPages(kHazardHudMenuItems), &MenuMovePx<HazHudNudgeScreen>, true, true,
-	HazardHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust))
+	HazardHudMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageEmsHud, (kEmsHudMenuItems), StockHudMenuKey, MenuIgnoreInput, MenuRowPages(kEmsHudMenuItems), nullptr, false, false,
 	EmsHudMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageCrosshairHub, (kCrosshairHubMenuItems), XhairMenuKey, MenuIgnoreInput, MenuRowPages(kCrosshairHubMenuItems), nullptr, false, false,
-	XhairHubMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, onoff, col))
+	XhairHubMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageHelpDebug, (kHelpDebugMenuItems), HelpDebugMenuKey, MenuIgnoreInput, MenuRowPages(kHelpDebugMenuItems), nullptr, false, false,
 	HelpDebugMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageLocalCharacterHub, (kLocalCharacterHubMenuItems), LocalListenHubMenuKey, MenuIgnoreInput, MenuRowPages(kLocalCharacterHubMenuItems), nullptr, false, false,
 	LocalCharacterHubMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageStaticCrosshair, (kStaticCrosshairMenuItems), XhairMenuKey, XhairMenuAdjust, MenuRowPages(kStaticCrosshairMenuItems), nullptr, false, false,
-	XhairStaticMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col))
+	XhairStaticMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageRingCrosshair, (kRingCrosshairMenuItems), XhairMenuKey, XhairMenuAdjust, MenuRowPages(kRingCrosshairMenuItems), nullptr, false, false,
-	XhairRingMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col))
+	XhairRingMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageCfCrosshair, (kCfXhairMenuItems), CfXhairMenuKey, CfXhairMenuAdjust, MenuRowPages(kCfXhairMenuItems), nullptr, false, false,
 	CfXhairMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageCfFeedback, (kCfFeedbackMenuItems), CfFeedbackMenuKey, CfFeedbackMenuAdjust, MenuRowPages(kCfFeedbackMenuItems), nullptr, false, false,
 	CfFeedbackMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageTextureCrosshair, (kTextureCrosshairMenuItems), XhairMenuKey, XhairMenuAdjust, MenuRowPages(kTextureCrosshairMenuItems), nullptr, false, false,
-	XhairTextureMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col))
+	XhairTextureMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageBackgroundEngine, (kBackgroundEngineMenuItems), BackgroundEngineMenuKey, BackgroundEngineMenuAdjust, MenuRowPages(kBackgroundEngineMenuItems), nullptr, false, false,
 	BackgroundEngineMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageCfgOverride, (kCfgOverrideMenuItems), CfgOverrideMenuKey, CfgOverrideMenuAdjust, MenuRowPages(kCfgOverrideMenuItems), nullptr, false, false,

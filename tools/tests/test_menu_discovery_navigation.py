@@ -251,6 +251,7 @@ class Navigation(unittest.TestCase):
         discovery = locate("skeeto_menu_discovery_runtime.cpp").read_text(encoding="utf-8-sig")
         discovery_body = discovery[discovery.index("static int g_menuSearchRows"):]
         fixture = PRELUDE
+        fixture += '#include "menu/shell/skeeto_menu_page.h"\n'
         fixture += '#include "menu/shell/skeeto_menu_shell_pages.h"\n'
         fixture += '#include "menu/shell/skeeto_menu_discovery_host.h"\n'
         fixture += 'MenuReturnFrame g_menuReturnStack[kMenuReturnStackCapacity]{};int g_menuReturnDepth=0;\n'

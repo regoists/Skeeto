@@ -313,6 +313,7 @@ def flatten_proxy_source():
         "skeeto_bus_link.h",
         "skeeto_shared_data.h",
         "menu/shell/skeeto_menu_shell_pages.h",
+        "menu/shell/skeeto_menu_shell_pages.cpp",
         "skeeto_menu_input_runtime.cpp",
         "skeeto_menu_paint_engine.cpp",
     ):

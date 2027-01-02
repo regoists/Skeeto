@@ -1,5 +1,6 @@
 #include "menu/pages/skeeto_stock_hud_menu.h"
 #include "menu/shell/skeeto_menu_page_paint.h"
+#include "skeeto_version.generated.h"
 #include "shared/ui_ids/hud.generated.h"
 #include "shared/ui_ids/common.generated.h"
 #include "menu/shell/skeeto_menu_layout.h"

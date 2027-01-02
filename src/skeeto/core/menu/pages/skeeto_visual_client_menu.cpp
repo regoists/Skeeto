@@ -1,6 +1,7 @@
 #include "menu/pages/skeeto_visual_client_menu.h"
 #include "menu/shell/skeeto_menu_page.h"
 #include "menu/shell/skeeto_menu_page_paint.h"
+#include "skeeto_version.generated.h"
 #include "shared/ui_ids/client.generated.h"
 #include "menu/shell/skeeto_menu_layout.h"
 #include "clientux/system/skeeto_spotlight.h"

@@ -1,5 +1,6 @@
 #include "menu/pages/skeeto_supply_scan_menu.h"
 #include "menu/shell/skeeto_menu_page_paint.h"
+#include "skeeto_version.generated.h"
 #include "menu/shell/skeeto_menu_layout.h"
 #include "settings/skeeto_perf_guard_settings.h"
 #include "clientux/system/skeeto_no_corpse.h"
