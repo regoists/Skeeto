@@ -120,10 +120,11 @@ static void XhairSyncEngineHud(bool wantRing, bool wantCustom, bool suite = fals
 
 static bool XhairPushLayer(bool force) {
 	if (!XhairWindowHandle() || !XhairGdiplusReady()) return false;
-	g_gameHwnd = FindGameWindow();
-	if (!g_gameHwnd) return false;
+	const HWND game = FindGameWindow();
+	g_gameHwnd.store(game, std::memory_order_relaxed);
+	if (!game) return false;
 	RECT crc{};
-	if (!GetClientRect(g_gameHwnd, &crc)) return false;
+	if (!GetClientRect(game, &crc)) return false;
 	const int cw = crc.right - crc.left;
 	const int ch = crc.bottom - crc.top;
 	if (cw < 80 || ch < 80) return false;
@@ -132,7 +133,7 @@ static bool XhairPushLayer(bool force) {
 	int x = (cw - win) / 2;
 	int y = (ch - win) / 2;
 	POINT pt{ x, y };
-	ClientToScreen(g_gameHwnd, &pt);
+	ClientToScreen(game, &pt);
 	return XhairWindowPresent(win, pt, XhairStyleSig(), force, XhairDrawAll);
 }
 
@@ -143,7 +144,11 @@ static void HudLayerUiApply() {
 		OverlayUiDestroyHud();
 		return;
 	}
-	OverlayUiPresentHud(frame, g_gameHwnd, FindGameWindow, g_hudLayerWantShown);
+	HWND observed = g_gameHwnd.load(std::memory_order_relaxed);
+	HWND game = observed;
+	OverlayUiPresentHud(frame, game, FindGameWindow, g_hudLayerWantShown);
+	if (game != observed)
+		g_gameHwnd.compare_exchange_strong(observed, game, std::memory_order_relaxed);
 }
 
 static void XhairUiApplyCrosshair() {

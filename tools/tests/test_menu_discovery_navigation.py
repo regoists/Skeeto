@@ -79,7 +79,7 @@ int main(){
  constexpr int searchKey=3;
  g_menuSub=0;active=++nextTicket;MenuProcessKey(searchKey);assert(g_menuPage==0&&g_menuReturnDepth==0&&searchClicks==0);active=0;
  MenuProcessKey(searchKey);assert(active&&g_menuPage==kMenuPageSearch&&g_menuReturnDepth==1);assert(searchClicks==1);
- nextResult=skedit::Result::Cancelled;WorkerGate();MenuDiscoveryPump();assert(g_menuPage==0&&g_menuReturnDepth==0);g_menuParked=false;
+ nextResult=skedit::Result::Cancelled;NativeDialog();MenuDiscoveryPump();assert(g_menuPage==0&&g_menuReturnDepth==0);g_menuParked=false;
  MenuProcessKey(1);assert(g_menuPage==kMenuPagePhilosophy&&g_menuSub==0&&!active);
  MenuProcessKey(0);assert(g_menuPage==kMenuPageRoot&&g_menuSub==0&&g_menuReturnDepth==0);
  MenuProcessKey(2);assert(g_menuPage==kMenuPageSponsor&&!active);
@@ -87,7 +87,7 @@ int main(){
  MenuProcessKey(searchKey);Search(L"viewmodel 镜像");assert(g_menuSearch.count>0);
  // A parked menu retains the draft and may consume an already confirmed result.
  MenuProcessKey(1);wcscpy_s(input,L"viewmodel 镜像");nextResult=skedit::Result::Accepted;
- WorkerGate();assert(g_menuSearchRequest);auto ready=nextResult;nextResult=skedit::Result::Editing;MenuDiscoveryPump();assert(g_menuSearchRequest);nextResult=ready;MenuDiscoveryPump();assert(!wcscmp(g_menuSearch.query,L"viewmodel 镜像"));g_menuParked=false;
+ NativeDialog();assert(g_menuSearchRequest);auto ready=nextResult;nextResult=skedit::Result::Editing;MenuDiscoveryPump();assert(g_menuSearchRequest);nextResult=ready;MenuDiscoveryPump();assert(!wcscmp(g_menuSearch.query,L"viewmodel 镜像"));g_menuParked=false;
  const int mirror=Find(L"全局镜像反转",kMenuPageViewModel);
  Select(mirror);assert(g_menuPage==kMenuPageViewModel&&g_menuSub==0);
  assert(actions==0&&wcsstr(MenuDiscoveryHeading(L"title"),L"[2]"));
@@ -245,7 +245,9 @@ class Navigation(unittest.TestCase):
         dispatch = locate("skeeto_menu_route_dispatch.cpp").read_text(encoding="utf-8-sig")
         fixture += 'void MenuNavigate(int page,int sub,int navSelection,int anchor){' + gen.body(dispatch, r"^void MenuNavigate\(int page, int sub, int navSelection, int anchor\)\s*\{") + '}\n'
         fixture += discovery_body
-        fixture += 'void WorkerGate(){' + gen.body(input_runtime, r'if \(!ingame && g_mainUiMenuContext\.load') + '}\n'
+        fixture += 'void MenuForceClose(){' + gen.body(input_runtime, r'^void MenuForceClose\(') + '}\n'
+        fixture += 'void MenuSuspendInput(){' + gen.body(input_runtime, r'^void MenuSuspendInput\(') + '}\n'
+        fixture += 'void NativeDialog(){g_mainUiMenuContext=true; MenuSuspendInput(); assert(g_menuParked); g_mainUiMenuContext=false;}\n'
         fixture += 'void MenuProcessKey(int digit){' + gen.body(input_runtime, r'^(?:static )?void MenuProcessKey\(int digit\)\s*\{') + '}\n' + TEST
         with tempfile.TemporaryDirectory(prefix="skeeto-find-navigation-") as tmp:
             folder = Path(tmp)

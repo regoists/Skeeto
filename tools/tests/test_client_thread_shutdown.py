@@ -32,7 +32,7 @@ static BOOL WINAPI RejectLayerUpdate(HWND, HDC, POINT*, SIZE*, HDC, POINT*, COLO
 #include "view/skeeto_xhair_window.h"
 #include <gdiplus.h>
 
-HWND g_gameHwnd = nullptr;
+std::atomic<HWND> g_gameHwnd{nullptr};
 static int draws = 0;
 static int WindowSize() { return 64; }
 static HWND FindTestWindow() { return g_gameHwnd; }

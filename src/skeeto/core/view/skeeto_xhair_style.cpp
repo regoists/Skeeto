@@ -1,4 +1,5 @@
 #include "view/skeeto_xhair_style.h"
+#include "bus/skeeto_game_window.h"
 #include "view/skeeto_xhair_palette.h"
 #include "bus/skeeto_host.h"
 #include "settings/skeeto_settings_registry.h"
@@ -9,7 +10,6 @@
 #include <cstring>
 #include <gdiplus.h>
 
-extern HWND g_gameHwnd;
 
 bool g_optGunDebugSpread = false; // z_gun_debug_spread targets local player index
 

@@ -13,6 +13,8 @@ using DWORD=unsigned;
 static std::atomic_bool g_mapEnterGameThreadResetPending{false}, g_mapEnterCvarReapplyPending{false};
 static std::atomic_bool g_paintLoading{false}, g_paintInGame{false};
 static std::atomic<DWORD> g_levelInitResetRequestedAt{0};
+static unsigned menuCloses=0;
+static void MenuForceClose(){++menuCloses;}
 static unsigned feedbackClears=0, teamClears=0, survivorClears=0, disconnects=0, healthClears=0;
 static unsigned bindingRepairs=0, quietClears=0, catalogCancels=0, crosshairClears=0;
 static bool g_feedbackCatalogRecoveryRunning=false, g_mapRoundStartSeen=true;
@@ -63,11 +65,11 @@ static void Arm(){
 int main(){
     Frame(false,false,false); // Idle Paints do not clear repeatedly.
     Frame(true,true,false);
-    assert(feedbackClears==0 && disconnects==0);
+    assert(feedbackClears==0 && disconnects==0 && menuCloses==1);
     Arm();
     Frame(false,false,true); // Missing connection flag while loading is not disconnect.
     Frame(false,false,true);
-    assert(feedbackClears==1 && teamClears==1 && disconnects==0);
+    assert(feedbackClears==1 && teamClears==1 && disconnects==0 && menuCloses==2);
     assert(g_mapEnterGameThreadResetPending && g_mapEnterCvarReapplyPending);
     g_feedbackCatalogRecoveryRunning=true;
     Frame(true,true,false);
@@ -75,7 +77,7 @@ int main(){
     assert(catalogCancels==1 && bindingRepairs==0);
     assert(!g_mapEnterGameThreadResetPending && g_mapEnterCvarReapplyPending);
     Frame(true,true,false);
-    assert(feedbackClears==2);
+    assert(feedbackClears==2 && menuCloses==3);
     Arm();
     Frame(true,true,false); // No loading Paint; new-map generation still resets.
     assert(feedbackClears==3 && teamClears==3 && healthClears==2);
@@ -86,7 +88,7 @@ int main(){
     assert(!g_mapEnterGameThreadResetPending && !g_mapEnterCvarReapplyPending && !g_levelInitResetRequestedAt);
     assert(bindingRepairs==0);
     Frame(true,true,false);
-    assert(feedbackClears==4 && disconnects==1 && crosshairClears==4);
+    assert(feedbackClears==4 && disconnects==1 && crosshairClears==4 && menuCloses==5);
     // A different manager invalidates the old binding. Optional-only success
     // still needs repair, and a regular success must not short-circuit the rest.
     int replacement=0;

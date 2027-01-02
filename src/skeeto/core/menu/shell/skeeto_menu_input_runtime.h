@@ -1,6 +1,10 @@
 #pragma once
 
-// Numbered-menu input and Paint/worker tick. Drawing stays on ISurface.
+#include <Windows.h>
+
+// Only the cancellation signal crosses threads. Menu state belongs to Paint.
+void MenuWatchFocus(HWND game);
+void MenuSuspendInput();
 void MenuPollPaintKeys();
 void MenuTick();
 void MenuCancelHudHold();

@@ -67,7 +67,8 @@ static void SktUiRebindHudMats() {
 
 // 0 fullscreen, 1 windowed, 2 borderless.
 static int SktUiWindowedFlag() {
-	HWND hwnd = (g_gameHwnd && IsWindow(g_gameHwnd)) ? g_gameHwnd : FindGameWindow();
+	HWND hwnd = g_gameHwnd.load(std::memory_order_relaxed);
+	if (!hwnd || !IsWindow(hwnd)) hwnd = FindGameWindow();
 	if (hwnd) {
 		const LONG style = GetWindowLong(hwnd, GWL_STYLE);
 		if (style & (WS_CAPTION | WS_THICKFRAME))

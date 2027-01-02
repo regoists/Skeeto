@@ -36,10 +36,17 @@ DWORD g_menuCmdStamp = 0;
 // command callback is skipped by another input hook.
 std::atomic<DWORD> g_menuBracketPendingAt{ 0 };
 
-static std::atomic_bool g_menuHoldReset{false};
+static std::atomic_bool g_menuHoldReset{true};
 
 void MenuCancelHudHold() {
 	g_menuHoldReset.store(true, std::memory_order_release);
+}
+
+// The window can lose and regain focus between Paint calls. Latch that
+// cancellation without accessing the menu, its return stack, or engine state.
+void MenuWatchFocus(HWND game) {
+	if (!g_menuHoldReset.load(std::memory_order_relaxed) && GetForegroundWindow() != game)
+		MenuCancelHudHold();
 }
 
 static int g_menuChoiceDigit = 0;
@@ -428,23 +435,20 @@ static void MenuTickHudMove() {
 	move(dx, dy, fast);
 }
 
+void MenuSuspendInput() {
+	if (!g_menuVisible && !g_menuParked) return;
+	if (!g_mainUiMenuContext.load(std::memory_order_acquire) || !SkeetoFeaturesOn()) {
+		MenuForceClose();
+		return;
+	}
+	if (!g_menuParked) Log("menu parked reason=main-input-paused");
+	g_menuParked = true;
+	MenuCancelHudHold();
+}
+
 void MenuTick() {
-	if (!g_run.load(std::memory_order_relaxed)) {
-		MenuCancelHudHold();
-		MenuForceClose();
-		return;
-	}
-	// Worker may park via Win32 focus only. When g_paintTid is set, never EngInGame().
-	const bool ingame = g_paintTid
-		? g_paintInGame.load(std::memory_order_relaxed)
-		: (g_engine && EngInGame());
-	if (!g_engine || (!ingame && !g_mainUiMenuContext.load(std::memory_order_acquire))) {
-		MenuCancelHudHold();
-		MenuForceClose();
-		return;
-	}
-	if (!SkeetoFeaturesOn()) {
-		MenuCancelHudHold();
+	if (GetCurrentThreadId() != g_paintTid) return;
+	if (!g_run.load(std::memory_order_relaxed) || !g_engine || !SkeetoFeaturesOn()) {
 		MenuForceClose();
 		return;
 	}
@@ -452,16 +456,12 @@ void MenuTick() {
 		MenuCancelHudHold();
 		return;
 	}
-	// While stock dialogs/console own the main menu, park our settings too.
-	// Worker reads only Paint-published flags and cannot unpark over a dialog.
-	if (!ingame && g_mainUiMenuContext.load(std::memory_order_acquire)
-		&& !g_mainUiInputReady.load(std::memory_order_acquire)) {
-		if (!g_menuParked) Log("menu parked reason=main-input-paused");
-		g_menuParked = true;
-		MenuCancelHudHold();
+	const bool ingame = g_paintInGame.load(std::memory_order_relaxed);
+	if (!ingame && (!g_mainUiMenuContext.load(std::memory_order_acquire)
+			|| !g_mainUiInputReady.load(std::memory_order_acquire))) {
+		MenuSuspendInput();
 		return;
 	}
-
 	if (!g_gameHwnd || !IsWindow(g_gameHwnd))
 		g_gameHwnd = FindGameWindow();
 	HWND fg = GetForegroundWindow();
@@ -476,7 +476,5 @@ void MenuTick() {
 		g_menuParked = false;
 		Log("menu unparked reason=foreground ingame=%d",int(ingame));
 	}
-	// Only the Paint/game thread writes hold state, positions and move saves.
-	if (GetCurrentThreadId() == g_paintTid)
-		MenuTickHudMove();
+	MenuTickHudMove();
 }

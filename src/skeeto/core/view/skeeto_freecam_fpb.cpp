@@ -1,4 +1,5 @@
 #include "shared/skeeto_inline_edit.h"
+#include "bus/skeeto_game_window.h"
 #include "view/skeeto_freecam_fpb.h"
 #include "settings/skeeto_settings_save_schedule.h"
 #include "bus/skeeto_proxy_bridge.h"
@@ -22,7 +23,6 @@
 
 using CreateInterfaceFn = void* (*)(const char*, int*);
 
-extern HWND g_gameHwnd;
 extern std::atomic<int> g_dbgLocalEnt;
 bool EngGameUiVisible();
 bool AfkWrite(uint8_t* p, const uint8_t* src, int n);

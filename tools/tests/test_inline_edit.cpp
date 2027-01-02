@@ -24,7 +24,7 @@ static void paint(unsigned ticket) {
     skedit::Paint(ticket, 10, 30, 100, 30, 1, 16, 0xffffff, 0xff00, L"搜索");
 }
 
-HWND g_gameHwnd;
+std::atomic<HWND> g_gameHwnd{nullptr};
 static std::atomic_uint reserved{0};
 unsigned MainUiServicesReserveText() {
     static unsigned next = 0;

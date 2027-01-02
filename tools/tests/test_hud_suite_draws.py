@@ -33,6 +33,7 @@ def suite_sources():
 
 PRELUDE = r"""
 #define NOMINMAX
+#include <atomic>
 #include <Windows.h>
 #include <cstdint>
 #include <cassert>
@@ -110,7 +111,7 @@ static int mapX, mapY, mapSize;
 static bool paired;
 
 std::atomic_bool g_ready{false}, g_run{true};
-DWORD g_paintTid=0;
+std::atomic<DWORD> g_paintTid{0};
 void* RegisterEngineCommand(const char*,void*,const char*) { return nullptr; }
 const char* CmdArg(const int*,int) { return ""; }
 void EngClientCmd(const char*) { assert(false); }

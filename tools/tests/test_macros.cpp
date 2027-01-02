@@ -29,7 +29,7 @@ editor::Studio* view = nullptr;
 static bool dodge=false;
 bool TongueDodgeAllowsMacroIdle(bool) { return !dodge; }
 bool g_menuVisible=false, g_mainUiOwned=false;
-HWND g_gameHwnd=nullptr;
+std::atomic<HWND> g_gameHwnd{nullptr};
 bool TeamHudIsHuntRifle(const char* cn) { return !strcmp(cn,"HuntAlias"); }
 const char* WeaponEntModelNameDirect(int index) { return index==41 ? "w_pistol.mdl" : nullptr; }
 std::atomic_bool g_run{true};

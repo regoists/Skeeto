@@ -1,4 +1,5 @@
 #include "clientux/system/skeeto_bot_names.h"
+#include "bus/skeeto_game_window.h"
 #include "settings/skeeto_client_visual_settings.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/helpers/skeeto_memread.h"
@@ -29,7 +30,6 @@ char g_clientBotNamesUtf8[kBotNameCount][96]{};
 int g_botNameMenuRole = 0;
 wchar_t g_botNameMenuStatus[128]{};
 
-extern HWND g_gameHwnd;
 
 static std::atomic_uint32_t g_botNameLocalizeHitMask{0};
 static uint32_t g_botNameReportedHitMask = 0;
@@ -284,7 +284,8 @@ bool BotNameApplyClipboard(int role) {
 		wcscpy_s(g_botNameMenuStatus, 128, UiText(UiId::Text_65749871, L"应用失败：剪贴板里没有 Unicode 文本。"));
 		return false;
 	}
-	if (!OpenClipboard(g_gameHwnd && IsWindow(g_gameHwnd) ? g_gameHwnd : nullptr)) {
+	const HWND game = g_gameHwnd.load(std::memory_order_relaxed);
+	if (!OpenClipboard(game && IsWindow(game) ? game : nullptr)) {
 		wcscpy_s(g_botNameMenuStatus, 128, UiText(UiId::Text_b8a3b333, L"应用失败：剪贴板正被其它程序占用，请稍后重试。"));
 		return false;
 	}

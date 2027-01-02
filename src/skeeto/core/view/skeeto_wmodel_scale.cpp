@@ -21,7 +21,6 @@ extern int g_offTeam;
 extern int g_offOrigin;
 extern int g_offOriginCommon;
 extern int g_offModelScale;
-extern DWORD g_paintTid;
 extern std::atomic_bool g_run;
 extern std::atomic_bool g_paintInGame;
 extern bool EntReadable(void* e);

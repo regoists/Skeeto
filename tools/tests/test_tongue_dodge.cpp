@@ -1,3 +1,4 @@
+#include <atomic>
 #include "bus/skeeto_host.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "settings/skeeto_settings_registry.h"
@@ -42,7 +43,7 @@ bool EngTraceLineWorld(const float*, const float* eye, unsigned mask, TraceResul
 static unsigned clockMs = 0xffffff00u;
 static const char* weapon = "CRifle";
 static const char* melee = "";
-HWND g_gameHwnd = (HWND)1;
+std::atomic<HWND> g_gameHwnd{(HWND)1};
 bool BackgroundConsoleOpen() { return false; }
 bool SkeetoSettingsRegister(const SkeetoSettingsModule&) { return true; }
 int EngLocal() { return 1; }

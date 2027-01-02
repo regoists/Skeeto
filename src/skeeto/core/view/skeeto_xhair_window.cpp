@@ -1,11 +1,11 @@
 #include "view/skeeto_xhair_window.h"
+#include "bus/skeeto_game_window.h"
 #include "hud/ammo/skeeto_overlay_window.h"
 #include "shared/skeeto_runtime.h"
 
 #include <gdiplus.h>
 #include <cstring>
 
-extern HWND g_gameHwnd;
 
 static std::atomic<HWND> g_xhairHwnd{nullptr};
 static const wchar_t* kXhairClass = L"SkeetoXhairWnd";

@@ -1,5 +1,6 @@
 #pragma once
 #include "clientux/system/skeeto_sound_volume_defs.h"
+#include "bus/skeeto_paint_thread.h"
 #include <Windows.h>
 #include <atomic>
 
@@ -25,7 +26,6 @@ extern std::atomic_bool g_soundStartHooked;
 extern std::atomic_bool g_engineSoundInternalHooked;
 // Conservative engine EmitSound VMT fallback (non-atomic, Paint thread only).
 extern bool g_engineSoundHooked;
-extern DWORD g_paintTid;
 extern std::atomic<DWORD> g_menuBracketPendingAt;
 
 bool VtProtectWrite(void** slot, void* neu, void** prevOut);

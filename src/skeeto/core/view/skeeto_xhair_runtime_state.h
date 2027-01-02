@@ -1,13 +1,12 @@
 #pragma once
 
 #include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/skeeto_game_window.h"
 #include "settings/skeeto_overlay_hud_settings.h"
 #include "view/skeeto_xhair_style.h"
 #include <Windows.h>
 #include <atomic>
 
-extern HWND g_gameHwnd;
-extern DWORD g_paintTid;
 extern std::atomic_bool g_run;
 extern std::atomic_bool g_paintInGame;
 extern std::atomic_bool g_paintLoading;

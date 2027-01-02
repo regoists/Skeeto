@@ -4,6 +4,7 @@
 #define NOMINMAX
 #endif
 #include <Windows.h>
+#include "bus/skeeto_game_window.h"
 #include "ui_main/skeeto_mainui_layout_types.h"
 
 struct MainUiEditorView {
@@ -13,7 +14,6 @@ struct MainUiEditorView {
     int fontPx[4];
 };
 
-extern HWND g_gameHwnd;
 HWND FindGameWindow();
 
 // Saved layout and live controls belong to the Paint host.

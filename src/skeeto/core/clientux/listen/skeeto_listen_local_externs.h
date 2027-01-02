@@ -2,13 +2,13 @@
 
 // Bus-owned deps for listen_local runtime TU.
 #include <Windows.h>
+#include "bus/skeeto_paint_thread.h"
 #include <atomic>
 #include "settings/skeeto_listen_local_settings.h"
 
 extern void* g_engine;
 extern void* g_cvar;
 extern char g_gameL4d2Dir[];
-extern DWORD g_paintTid;
 extern std::atomic_bool g_run;
 extern std::atomic<bool> g_paintInGame;
 extern std::atomic<bool> g_paintConnected;

@@ -18,6 +18,7 @@ route = re.search(r"SKEETO_MENU_ROUTE\(kMenuPagePhilosophy,.*?PhilosophyPaint\(c
 assert route, "the page needs the shared footer"
 
 FIXTURE = r'''
+#include <atomic>
 #include <Windows.h>
 static DWORD fakeNow = 1000;
 #define GetTickCount() fakeNow
@@ -40,7 +41,7 @@ int g_uiBgAlpha = 90;
 int g_uiFont = 18, g_uiOutline = 0, g_uiAlignX = 1, g_uiAlignY = 1, g_uiSizePct = 100;
 int g_uiMenuPosX = -1, g_uiMenuPosY = -1;
 int g_menuPage = kMenuPagePhilosophy, g_menuSub = 0;
-HWND g_gameHwnd = nullptr;
+std::atomic<HWND> g_gameHwnd{nullptr};
 HWND FindGameWindow() { return nullptr; }
 bool MenuEnsureSurf() { return true; }
 bool SurfGetScreenSize(int* w, int* h);

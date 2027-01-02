@@ -8,6 +8,7 @@ from test_support.harness import compile_run, block, CORE
 
 FIXTURE = r"""
 #define NOMINMAX
+#include <atomic>
 #include <Windows.h>
 __SUITE_SOURCES__
 #include <cassert>
@@ -72,7 +73,7 @@ int CvarGetIntRange(const char* key, int, int, int fallback) {
     return fallback;
 }
 std::atomic_bool g_ready{true};
-DWORD g_paintTid=GetCurrentThreadId();
+std::atomic<DWORD> g_paintTid{GetCurrentThreadId()};
 void (*runIconsCommand)(int*);
 int iconTicket, iconCommands, iconReads, modDraws;
 char iconArg[12];

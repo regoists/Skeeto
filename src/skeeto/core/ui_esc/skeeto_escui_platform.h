@@ -4,13 +4,13 @@
 #define NOMINMAX
 #endif
 #include <Windows.h>
+#include "bus/skeeto_game_window.h"
 #include <cstdint>
 #include "ui_main/skeeto_mainui_background.h"
 
 struct MainUiServerRecord;
 bool MainUiTryReadCurrentServer(MainUiServerRecord& out);
 
-extern HWND g_gameHwnd;
 extern bool g_optHideAllWorldHud;
 extern bool g_optPauseSampling;
 

@@ -5,6 +5,7 @@ import _fixture_paths
 from test_support.harness import compile_run
 
 FIXTURE = r"""
+#include <atomic>
 #include "view/skeeto_scene_view.cpp"
 #include <cassert>
 #include <map>
@@ -13,7 +14,7 @@ FIXTURE = r"""
 
 SceneViewSettings g_sceneView{};
 std::atomic_bool g_run{true};
-DWORD g_paintTid = GetCurrentThreadId();
+std::atomic<DWORD> g_paintTid{GetCurrentThreadId()};
 static float pawn[] = {0, 3, -2, 1};
 int EngLocal(){return 1;}
 void* EntGet(int i){return i==1 ? pawn : nullptr;}

@@ -315,7 +315,13 @@ std::atomic_bool g_run{true};
 HANDLE g_clientUiStopEvent = nullptr;
 std::atomic<unsigned> g_clientUiWaitFaults{0};
 // Paint thread id (set on first EngineVGui::Paint). Worker must not call engine APIs after this.
-DWORD g_paintTid = 0;
+std::atomic<DWORD> g_paintTid{0};
+
+static void PublishPaintThread() {
+	const DWORD tid = GetCurrentThreadId();
+	if (g_paintTid.load(std::memory_order_relaxed) != tid)
+		g_paintTid.store(tid, std::memory_order_release);
+}
 // One EngineVGui::Paint can ask ISurface for the same dimensions from many HUD
 // modules. Cache only inside that Paint call; calls outside Paint remain direct.
 // Last Skeeto subsystem before a crash (sticky). 0=idle.
@@ -500,7 +506,7 @@ bool HudLayoutPeer(bool opt, int page) {
 bool SkeetoFeaturesOn();
 bool IdleSwapHudQuietActive();
 
-HWND g_gameHwnd = nullptr;
+std::atomic<HWND> g_gameHwnd{nullptr};
 static bool g_dbgNecolaOrig = false;
 static HMODULE g_necolaRuntime = nullptr;
 // g_optNecolaAutoload → skeeto_listen_local_settings.*
@@ -520,7 +526,6 @@ static DWORD g_focusLeftAt = 0;
 std::atomic_bool g_xhairHideScene{ false }; // set on game thread only
 DWORD g_xhairHideUntil = 0;
 static bool g_sawGameWindow = false;
-void MenuForceClose();
 static void IdleSwapHudClearQuiet();
 // Idle-flashlight module (client QoL). Defined far below; menu + Paint call in early.
 
@@ -1887,6 +1892,8 @@ static void PumpClientWorldExit(bool connected, bool playable, bool loading) {
 	static bool hadPlayableWorld = false;
 	const bool disconnected = hadConnection && !connected && !loading && !playable;
 	const bool leavingWorld = hadPlayableWorld && !playable;
+	if (hadPlayableWorld != playable)
+		MenuForceClose();
 	if (connected || playable) hadConnection = true;
 	hadPlayableWorld = playable;
 	if (disconnected) {
@@ -2019,7 +2026,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	SktUiReloadNoticeScope sktUiReloadNotice;
 	SurfDrawColorInvalidate();
 	if (ecx) g_engineVgui = ecx;
-	g_paintTid = GetCurrentThreadId();
+	PublishPaintThread();
 	// Startup driver / explicit diagnostic: finishes even on the disconnected homepage.
 	// Stable state is O(1); no per-frame module scanning or cache interface calls.
 	CrashGuardGamePump();
@@ -2239,6 +2246,9 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	// a real resolution change still has to rebuild fonts before the next HUD paint.
 	SktUiPumpReload();
 	SktUiWatchScreen();
+	// A native dialog or UI-only loading frame can skip both input paths.
+	if (!playableWorld && !g_mainUiInputReady.load(std::memory_order_acquire))
+		MenuSuspendInput();
 	MainUiAfterPaint(mode); // Also handles UI-only Paint with its own Surface context.
 	EscUiAfterPaint(mode);
 	// Chapter stats snapshot: must also draw in UI-only paints of the level change.
@@ -2540,7 +2550,7 @@ static void __fastcall Hooked_BackgroundEarlyEnginePaint(void* ecx, void* edx, i
 		return;
 	}
 	if (ecx) g_engineVgui = ecx;
-	g_paintTid = GetCurrentThreadId();
+	PublishPaintThread();
 	const bool backgroundPaint = g_optBackgroundEngine
 		&& g_backgroundCoreInitialized.load(std::memory_order_acquire)
 		&& !g_backgroundShutdownPending.load(std::memory_order_acquire);
@@ -3476,9 +3486,11 @@ static DWORD WINAPI MainThread(LPVOID) {
 			if (!GetModuleHandleA("engine.dll") || !GetModuleHandleA("client.dll"))
 				break;
 			{
-				HWND gw = (g_gameHwnd && IsWindow(g_gameHwnd)) ? g_gameHwnd : FindGameWindow();
+				const HWND window = g_gameHwnd.load(std::memory_order_relaxed);
+				const HWND gw = (window && IsWindow(window)) ? window : FindGameWindow();
 				if (gw) {
-					g_gameHwnd = gw;
+					if (gw != window) g_gameHwnd.store(gw, std::memory_order_relaxed);
+					MenuWatchFocus(gw);
 					g_sawGameWindow = true;
 				} else if (g_sawGameWindow)
 					break; // Valve001 gone = Host_Shutdown; GetModuleHandle still succeeds
@@ -3507,7 +3519,6 @@ static DWORD WINAPI MainThread(LPVOID) {
 					ElimPersistSaveWorker();
 				IdleSwapHudClearQuiet();
 				g_localUserId = -1;
-				MenuForceClose();
 				HitFeedbackResetStyleStreaks();
 				if (!paintOwns)
 					RefreshLocalUserId();
@@ -3544,7 +3555,6 @@ static DWORD WINAPI MainThread(LPVOID) {
 			}
 			if (!ingame && wasInGame) {
 				HitFeedbackResetStyleStreaks();
-				MenuForceClose();
 				XhairHideNow();
 			}
 			if (!connected && wasConnected) {
@@ -3559,8 +3569,6 @@ static DWORD WINAPI MainThread(LPVOID) {
 			}
 			wasInGame = ingame;
 			wasConnected = connected;
-			// Win32 park / nudge only (atomics when paintOwns). Paint also MenuTick for draw path.
-			MenuTick();
 			if (!paintOwns)
 				XhairTick();
 			if (ingame && SkeetoFeaturesOn()) {
@@ -3604,6 +3612,7 @@ static DWORD WINAPI MainThread(LPVOID) {
 		|| g_elimPersistActive.load(std::memory_order_acquire))
 		ElimPersistSaveWorker();
 	DamageKillHudCounterWorker(true);
+	MenuDiscoveryCancelInput(); // release the atomic edit ticket even without another Paint
 	MainUiServicesShutdown();
 	SkeetoWorkshopUpdateShutdown();
 	// RecvProps, renderer slots and cvar vtables belong to game DLLs, which may
@@ -3613,7 +3622,6 @@ static DWORD WINAPI MainThread(LPVOID) {
 	g_ready = false;
 	if (g_backgroundCoreInitialized.load(std::memory_order_acquire))
 		SkeetoBackgroundSignalStop();
-	MenuForceClose();
 	SkeetoSafeMusicShutdown();
 	SkeetoLastMusicShutdown();
 	if (g_backgroundCoreInitialized.exchange(false, std::memory_order_acq_rel))

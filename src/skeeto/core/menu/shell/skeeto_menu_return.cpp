@@ -5,7 +5,6 @@ static MenuReturnFrame g_menuReturnStack[kMenuReturnStackCapacity]{};
 static int g_menuReturnDepth = 0;
 static std::atomic_bool g_menuReturnResetPending{ false };
 static int g_menuDiscoveryAnchor = -1;
-extern DWORD g_paintTid;
 
 void MenuReturnReset() {
 	if (g_paintTid && GetCurrentThreadId() != g_paintTid) {

@@ -1,6 +1,7 @@
 #pragma once
 // Bus-owned symbols consumed by skeeto_tps_aim.cpp.
 #include <Windows.h>
+#include "bus/skeeto_paint_thread.h"
 #include <atomic>
 
 extern void* g_engine;
@@ -8,7 +9,6 @@ extern void* g_entlist;
 extern void* g_trace;
 extern void* g_cvar;
 extern std::atomic<bool> g_run;
-extern DWORD g_paintTid;
 extern std::atomic<bool> g_mapEnterGameThreadResetPending;
 extern std::atomic_bool g_hudTransitionQuiet;
 extern bool g_hudPostMissionQuiet;

@@ -4,6 +4,7 @@
 #define NOMINMAX
 #endif
 #include <Windows.h>
+#include "bus/skeeto_paint_thread.h"
 #include <cstdint>
 #include <atomic>
 #include "bus/skeeto_host.h"
@@ -14,7 +15,6 @@ enum class SfxEmitBus : unsigned { KillFeedback = 0, ClientUx = 1, InterruptFeed
 
 extern std::atomic_bool g_run;
 extern std::atomic_bool g_ready;
-extern DWORD g_paintTid;
 extern std::atomic<bool> g_paintInGame;
 extern std::atomic<bool> g_paintLoading;
 extern std::atomic<bool> g_paintGameUiVisible;

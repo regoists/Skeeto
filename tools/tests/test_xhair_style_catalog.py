@@ -14,6 +14,7 @@ STYLE = locate("skeeto_xhair_style.cpp")
 SPREAD_SOURCES = [locate("skeeto_spread_art.cpp"), locate("skeeto_spread_effects.cpp")]
 
 FIXTURE = r'''
+#include <atomic>
 #include <Windows.h>
 #include <gdiplus.h>
 #include "view/skeeto_xhair_style.h"
@@ -28,7 +29,7 @@ FIXTURE = r'''
 #include <utility>
 #include <vector>
 
-HWND g_gameHwnd = nullptr;
+std::atomic<HWND> g_gameHwnd{nullptr};
 char g_gameL4d2Dir[MAX_PATH]{};
 static int screenHeight=1080;
 static bool workshop=false;
