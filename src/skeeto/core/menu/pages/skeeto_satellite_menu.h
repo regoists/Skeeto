@@ -3,7 +3,9 @@
 #include "menu/pages/skeeto_interaction_style_menu.h"
 #include "settings/skeeto_cap_hud_settings.h"
 #include "hud/satellite/skeeto_hud.h"
-#include "hud/satellite/skeeto_satellite_hud_externs.h"
+#include "hud/satellite/skeeto_adren_shove_hud.h"
+#include "hud/satellite/skeeto_fire_gate_hud.h"
+#include "hud/satellite/skeeto_haz_hud.h"
 #include "menu/shell/skeeto_menu_page.h"
 #if !defined(SKEETO_CLIENT_RUNTIME_MENU_IDS)
 #include "menu/shell/skeeto_menu_pages.h"

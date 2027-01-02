@@ -27,8 +27,7 @@ bool FinaleHudMenuKey(int digit) {
 	if (!item) return false;
 	switch (item->action) {
 	case PosScaleHudMenuAction::Toggle:
-		g_optFinaleRescueHud = !g_optFinaleRescueHud;
-		if (!g_optFinaleRescueHud) FinaleRescueHudClear();
+		FinaleRescueHudToggle();
 		break;
 	case PosScaleHudMenuAction::AdjustScale:
 		return MenuSelectChoice(digit);
@@ -49,16 +48,8 @@ bool FinaleHudMenuKey(int digit) {
 
 bool FinaleHudMenuAdjust(int dir) {
 	if (g_menuPage != kMenuPageFinaleHud) return false;
-	if (MenuFontAdjustHeld()) {
-		g_finaleHudFont = ClampAdd(g_finaleHudFont, dir * kHudFontStep, kHudFontMin, kHudFontMax);
-		FinaleHudInvalidateFont();
-		ClampFinaleHud();
-		SaveSettings();
-	} else {
-		g_finaleHudScale = ClampAdd(g_finaleHudScale, dir * kHudScaleStep, kHudScaleMin, kHudScaleMax);
-		g_finaleHudScale = HudClampScale(g_finaleHudScale);
-		SaveSettings();
-	}
+	FinaleHudAdjustSize(dir, MenuFontAdjustHeld());
+	SaveSettings();
 	return true;
 }
 

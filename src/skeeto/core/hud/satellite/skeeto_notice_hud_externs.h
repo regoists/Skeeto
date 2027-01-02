@@ -1,6 +1,5 @@
 #pragma once
 
-#include "hud/world/skeeto_finale_rescue_hud.h"
 #include "clientux/combat/skeeto_throw_notice.h"
 #include "hud/world/skeeto_tank_rock_notice.h"
 extern int g_tankRockNoticeMs;

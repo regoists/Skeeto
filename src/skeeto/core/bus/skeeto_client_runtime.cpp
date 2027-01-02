@@ -255,7 +255,6 @@
 #include "menu/shell/skeeto_menu_pages.h"
 #include "platform/skeeto_background_externs.h"
 #include "settings/skeeto_escmenu_settings.h"
-#include "hud/satellite/skeeto_satellite_hud_externs.h"
 #include "hud/satellite/skeeto_notice_hud_externs.h"
 #include "clientux/combat/skeeto_damage_events.h"
 #include "clientux/combat/skeeto_damage_events_queue.h"
@@ -402,12 +401,6 @@ static bool InstallBackgroundEarlyPaintHook();
 void MainUiHubParameterized(int action,const char* parameter);
 void TankSpawnNoticeClear();
 void SurvivorGlowConfigChanged();
-
-void AdrenHudOnLocalUsed();
-
-void HazHudOnThrow(int kind, const float* land, float flightSec);
-bool HazHudThrowNotifyWanted();
-void HazHudClearZones();
 
 void HudPostMissionQuietBegin(const char* why);
 static void HudPostMissionQuietClear(const char* why);
@@ -776,7 +769,6 @@ static void LoadSettings() {
 	ClampVoiceHud();
 	ClampMapHud();
 	CapHudSettingsLoadEnd();
-	ClampReviveHud();
 	TankTargetHudClamp();
 	DamageSourceHudClamp();
 	FriendlyFireHudClamp();
@@ -785,11 +777,6 @@ static void LoadSettings() {
 	WitchHpHudClamp();
 	BossDmgBoardClamp();
 	IgniteHudClamp();
-	ClampAdrenHud();
-	ClampShoveHud();
-	ClampFireGateHud();
-	ClampHazHud();
-	ClampFinaleHud();
 	ClampTankNoticeHud();
 	ClampTankRockNoticeHud();
 	ClampWitchStartleHud();
@@ -809,11 +796,6 @@ static void LoadSettings() {
 	if (g_itemHudAlign > 5) g_itemHudAlign = 5;
 	ClampHudAbsCoord(g_itemHudAbs, &g_itemHudOffX, &g_itemHudOffY, -400, 600);
 	g_mapHudScale = HudClampScale(g_mapHudScale);
-	g_revHudScale = HudClampScale(g_revHudScale);
-	g_adrenHudScale = HudClampScale(g_adrenHudScale);
-	g_shoveHudScale = HudClampScale(g_shoveHudScale);
-	g_hazHudScale = HudClampScale(g_hazHudScale);
-	g_finaleHudScale = HudClampScale(g_finaleHudScale);
 	g_dirHudScale = HudClampScale(g_dirHudScale);
 	HudClampFont(&g_dirHudFont);
 	g_memoryHudLayoutFont = g_memoryHudFont;
@@ -822,11 +804,6 @@ static void LoadSettings() {
 	ClockSettingsLoadEnd();
 	HudClampFont(&g_memoryHudLayoutFont);
 	HudClampFont(&g_siPresenceHudLayoutFont);
-	HudClampFont(&g_revHudLayoutFont);
-	HudClampFont(&g_adrenHudLayoutFont);
-	HudClampFont(&g_shoveHudLayoutFont);
-	HudClampFont(&g_hazHudLayoutFont);
-	HudClampFont(&g_finaleHudLayoutFont);
 	HudClampFont(&g_dirHudLayoutFont);
 	g_killStreakHudScale = HudClampScale(g_killStreakHudScale);
 	HudClampFont(&g_killStreakHudFontTitle);

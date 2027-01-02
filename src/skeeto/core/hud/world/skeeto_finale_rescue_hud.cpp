@@ -8,6 +8,7 @@
 #include "bus/helpers/skeeto_engine_client.h"
 #include "bus/skeeto_feature_gate.h"
 #include "shared/skeeto_runtime.h"
+#include "shared/skeeto_bounded_step.h"
 #include "hud/shared/skeeto_hud_finish.h"
 #include "menu/shell/skeeto_menu_pages.h"
 #include <algorithm>
@@ -46,6 +47,18 @@ void FinaleHudInvalidateFont() {
 	g_finaleHudFontSmId = 0;
 	g_finaleHudFontSmTall = 0;
 }
+
+void FinaleHudAdjustSize(int direction, bool font) {
+	if (font) {
+		g_finaleHudFont = ClampAdd(g_finaleHudFont, direction * kHudFontStep, kHudFontMin, kHudFontMax);
+		FinaleHudInvalidateFont();
+		ClampFinaleHud();
+	} else {
+		const int scale = ClampAdd(g_finaleHudScale, direction * kHudScaleStep, kHudScaleMin, kHudScaleMax);
+		g_finaleHudScale = HudClampScale(scale);
+	}
+}
+
 void FinaleHudNudgeScreen(int dx, int dy) {
 	HudNudgeAbs(&g_finaleHudAbs, &g_finaleHudOffX, &g_finaleHudOffY, g_finaleHudAlign, dx, dy);
 }
@@ -79,6 +92,18 @@ void FinaleRescueHudClear() {
 	g_finaleRescueVehicleAt = 0;
 	g_finaleTankNodeCount = 0;
 }
+
+void FinaleRescueHudReset() {
+	g_optFinaleRescueHud = false;
+	FinaleHudResetPos();
+	FinaleRescueHudClear();
+}
+
+void FinaleRescueHudToggle() {
+	g_optFinaleRescueHud = !g_optFinaleRescueHud;
+	if (!g_optFinaleRescueHud) FinaleRescueHudClear();
+}
+
 void FinaleRescueHudStart(const char* eventName) {
 	if (!g_optFinaleRescueHud || !SkeetoFeaturesOn()) return;
 	if (g_finaleRescueActive) return;

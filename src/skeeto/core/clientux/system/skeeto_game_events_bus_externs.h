@@ -21,12 +21,6 @@ void CrashMark(int bc);
 void HudMapEnterStableArm(const char* why);
 void HudPostMissionQuietBegin(const char* why);
 
-void HazHudClearZones();
-void FinaleRescueHudStart(const char* eventName);
-void FinaleRescueHudClear();
-void FinaleRescueHudOnTankSpawn();
-void FinaleRescueHudOnVehicleReady();
-void AdrenHudOnLocalUsed();
 void TankSpawnNoticeClear();
 void ElimOnMissionLost();
 
