@@ -77,6 +77,16 @@ void ParseRadial(const std::string& text, std::vector<Wheel>& wheels) {
 	}
 }
 
+// Every position can be assigned, so give unused ones an empty slot.
+void FillSlots(std::vector<Wheel>& wheels) {
+	for (auto& w : wheels)
+		for (const char* dir : { "Center", "North", "NorthEast", "East", "SouthEast", "South", "SouthWest", "West", "NorthWest" }) {
+			bool present = false;
+			for (auto& s : w.slots) present = present || Lower(s.dir) == Lower(dir);
+			if (!present) w.slots.push_back({ dir, "", "", {} });
+		}
+}
+
 void ParseTalker(Profile& p, const Reader& read, const std::string& path, std::set<std::string>& seen) {
 	const std::string key = Lower(path);
 	if (!seen.insert(key).second) return;
@@ -246,13 +256,7 @@ bool Load(Profile& p, const Reader& read) {
 	std::string radial;
 	if (read("scripts/radialmenu.txt", radial)) ParseRadial(radial, p.wheels);
 	else p.warnings.push_back("missing file: scripts/radialmenu.txt");
-	// Every position can be assigned, so give unused ones an empty slot.
-	for (auto& w : p.wheels)
-		for (const char* dir : { "Center", "North", "NorthEast", "East", "SouthEast", "South", "SouthWest", "West", "NorthWest" }) {
-			bool present = false;
-			for (auto& s : w.slots) present = present || Lower(s.dir) == Lower(dir);
-			if (!present) w.slots.push_back({ dir, "", "", {} });
-		}
+	FillSlots(p.wheels);
 	std::set<std::string> seen;
 	ParseTalker(p, read, "scripts/talker/terror_player.txt", seen);
 	std::set<std::string> names;
@@ -334,12 +338,31 @@ std::vector<std::string> Scenes(const Profile& p, const Rule& r) {
 	return out;
 }
 
+std::vector<Wheel> ParseWheels(const std::string& text) {
+	std::vector<Wheel> wheels;
+	ParseRadial(text, wheels);
+	FillSlots(wheels);
+	return wheels;
+}
+
+Slot Drafted(const Edits& e, const std::string& wheel, Slot slot) {
+	auto it = e.slots.find(wheel + "|" + slot.dir);
+	if (it != e.slots.end()) { slot.command = it->second.command; slot.text = it->second.text; }
+	return slot;
+}
+
+bool Pending(const std::vector<Wheel>& inUse, const std::string& wheel, const Slot& draft) {
+	for (auto& w : inUse) {
+		if (w.name != wheel) continue;
+		for (auto& s : w.slots)
+			if (Lower(s.dir) == Lower(draft.dir)) return s.command != draft.command || s.text != draft.text;
+	}
+	return !draft.command.empty() || !draft.text.empty();
+}
+
 void ApplySlotEdits(Profile& p, const Edits& e) {
 	for (auto& w : p.wheels)
-		for (auto& s : w.slots) {
-			auto it = e.slots.find(w.name + "|" + s.dir);
-			if (it != e.slots.end()) { s.command = it->second.command; s.text = it->second.text; }
-		}
+		for (auto& s : w.slots) s = Drafted(e, w.name, s);
 }
 
 std::string SaveEdits(const Edits& e) {

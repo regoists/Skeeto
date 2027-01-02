@@ -50,6 +50,12 @@ struct Reply { std::string who, scene; };
 // The conversation that "then" starts after a line, one entry per possible speaker and step.
 std::vector<Reply> Conversation(const Profile&, const std::string& scene, const std::string& speaker);
 std::vector<std::string> Followups(const std::string& scene); // {target, concept_, delay}
+// The wheels in a radialmenu.txt, every position filled in.
+std::vector<Wheel> ParseWheels(const std::string& text);
+// The slot as the draft has it: the game's slot with this user's edit on it.
+Slot Drafted(const Edits&, const std::string& wheel, Slot slot);
+// True if the in-game menu does not yet show the drafted slot.
+bool Pending(const std::vector<Wheel>& inUse, const std::string& wheel, const Slot& draft);
 void ApplySlotEdits(Profile&, const Edits&);
 std::string SaveEdits(const Edits&);
 Edits LoadEdits(const std::string& text);

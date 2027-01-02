@@ -27,6 +27,7 @@ constexpr COLORREF kText = RGB(232, 236, 240), kDim = RGB(140, 152, 165), kAccen
 
 struct State {
 	bool open = false, drawn = false, down = false, click = false;
+	bool confirm = false, confirmed = false; // Discard asks for a second click
 	DWORD openedAt = 0;
 	View view = View::Lines;
 	int who = 0, wheel = 0, slot = 0, ruleIndex = 0, wheelTop = 0, listTop = 0, replyTop = 0;
@@ -189,6 +190,14 @@ void Follow(const voc::Profile& profile, const std::string& menu) {
 	SelectWheel(profile, found);
 }
 
+// What a slot is called on screen.
+std::string Caption(const voc::Slot& slot) {
+	if (!slot.text.empty()) return Label(slot.text);
+	const std::string concept_ = ConceptOf(slot.command);
+	if (!concept_.empty()) return concept_;
+	return slot.command.empty() ? std::string("+ empty") : slot.command;
+}
+
 // Indices into the old profile mean nothing after a reload.
 void ResetNavigation() {
 	s.history.clear();
@@ -217,16 +226,13 @@ void WheelColumn(voc::Profile& profile) {
 }
 
 // The selected wheel, laid out like the in-game radial menu.
-// False if the profile was reloaded, which ends this draw pass.
-bool Wheel(voc::Profile& profile, voc::Edits& edits) {
+void Wheel(voc::Profile& profile, voc::Edits& edits) {
 	struct Place { const char* dir; int x, y; };
 	static constexpr Place kPlaces[] = { {"center",0,0}, {"north",0,-190}, {"northeast",145,-125}, {"east",180,0},
 		{"southeast",145,125}, {"south",0,190}, {"southwest",-145,125}, {"west",-180,0}, {"northwest",-145,-125} };
 	voc::Wheel& wheel = profile.wheels[s.wheel];
 	for (int i = 0; i < (int)wheel.slots.size(); ++i) {
-		voc::Slot shown = wheel.slots[i];
-		auto edit = edits.slots.find(wheel.name + "|" + shown.dir);
-		if (edit != edits.slots.end()) { shown.command = edit->second.command; shown.text = edit->second.text; }
+		const voc::Slot shown = voc::Drafted(edits, wheel.name, wheel.slots[i]);
 		const Place* place = nullptr;
 		for (auto& p : kPlaces)
 			if (voc::Lower(shown.dir) == p.dir) place = &p;
@@ -241,26 +247,30 @@ bool Wheel(voc::Profile& profile, voc::Edits& edits) {
 			const int status = VocalizerStatus(concept_);
 			color = status == 1 ? kGood : status == 2 ? kBad : kAccent;
 		}
-		const std::string label = !shown.text.empty() ? Label(shown.text)
-			: !concept_.empty() ? concept_ : !shown.command.empty() ? shown.command : std::string("+ empty");
-		if (Button(465 + place->x - 75, 340 + place->y - 13, 150, link ? label + "  >>" : label, i == s.slot, color)) {
+		std::string label = Caption(shown);
+		if (link) label += "  >>";
+		if (voc::Pending(VocalizerWheelsInUse(), wheel.name, shown)) label = "* " + label; // in front, so clipping keeps it
+		if (Button(465 + place->x - 75, 340 + place->y - 13, 150, label, i == s.slot, color)) {
 			s.slot = i;
 			s.ruleIndex = s.listTop = s.replyTop = 0;
 			s.view = View::Lines;
 		}
 	}
-	Text(220, 575, 490, "Orange untested, green answered, red no reply, grey not sayable", kDim);
+	Text(220, 575, 490, "* not applied. Orange untested, green answered, red no reply, grey not sayable", kDim);
 	if (!s.history.empty() && Button(220, 90, 90, "< Back")) {
 		const int back = voc::WheelNamed(profile, s.history.back());
 		s.history.pop_back();
 		if (back >= 0) SelectWheel(profile, back);
 	}
 	if (Button(220, 605, 150, "Apply wheels")) s.message = VocalizerApplyWheelsFile();
-	if (Button(380, 605, 150, "Undo apply") && VocalizerUndoWheelsFile(s.message)) {
-		ResetNavigation();
-		return false;
+	if (Button(380, 605, 150, "Use game wheels")) s.message = VocalizerUseGameWheels();
+	if (!edits.slots.empty() && Button(540, 605, 180, s.confirmed ? "Confirm discard" : "Discard changes", s.confirmed)) {
+		if (!s.confirmed) s.confirm = true;
+		else {
+			edits.slots.clear();
+			s.message = VocalizerSave() ? "Wheel changes discarded" : "Could not save edits";
+		}
 	}
-	return true;
 }
 
 void Assign(voc::Profile& profile, voc::Edits& edits) {
@@ -294,9 +304,8 @@ void Assign(voc::Profile& profile, voc::Edits& edits) {
 void Lines(voc::Profile& profile, voc::Edits& edits) {
 	const voc::Wheel& wheel = profile.wheels[s.wheel];
 	if (s.slot >= (int)wheel.slots.size()) return;
-	voc::Slot slot = wheel.slots[s.slot];
+	const voc::Slot slot = voc::Drafted(edits, wheel.name, wheel.slots[s.slot]);
 	auto slotEdit = edits.slots.find(wheel.name + "|" + slot.dir);
-	if (slotEdit != edits.slots.end()) slot.command = slotEdit->second.command;
 	const std::string concept_ = ConceptOf(slot.command);
 
 	if (!concept_.empty() && Button(730, 90, 90, "Test")) {
@@ -403,6 +412,7 @@ void VocEditorOpen() {
 		std::to_string(VocalizerProfile().warnings.size()) + " file warnings (Warnings button prints them)";
 	s.openedAt = GetTickCount();
 	s.down = false; // a click needs a press seen by the editor
+	s.confirm = false;
 	// Same order as the macro editor.
 	MenuForceClose();
 	if (BackgroundConsoleOpen()) EngClientCmdUnrestricted("hideconsole");
@@ -431,6 +441,9 @@ void VocEditorDraw(int width, int height) {
 	const bool down = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0 && GetForegroundWindow() == g_gameHwnd;
 	s.click = s.down && !down;
 	s.down = down;
+	// Any click disarms Discard; only a second click on it goes through.
+	s.confirmed = s.confirm;
+	if (s.click) s.confirm = false;
 
 	voc::Profile& profile = VocalizerProfile();
 	voc::Edits& edits = VocalizerEdits();
@@ -451,7 +464,24 @@ void VocEditorDraw(int width, int height) {
 	}
 	s.wheel = (std::min)(s.wheel, (int)profile.wheels.size() - 1);
 	WheelColumn(profile);
-	if (!Wheel(profile, edits)) return;
+	Wheel(profile, edits);
 	if (s.view == View::Assign) Assign(profile, edits);
 	else Lines(profile, edits);
+
+	const voc::Wheel& wheel = profile.wheels[s.wheel];
+	std::string status = VocalizerWheelsApplied() ? "The in-game menu shows your applied wheels."
+		: "The in-game menu shows the game's wheels.";
+	if (s.slot < (int)wheel.slots.size()) {
+		const voc::Slot draft = voc::Drafted(edits, wheel.name, wheel.slots[s.slot]);
+		const auto& inUse = VocalizerWheelsInUse();
+		if (voc::Pending(inUse, wheel.name, draft)) {
+			std::string shown = "nothing";
+			for (auto& w : inUse)
+				if (w.name == wheel.name)
+					for (auto& other : w.slots)
+						if (voc::Lower(other.dir) == voc::Lower(draft.dir) && !other.command.empty()) shown = Caption(other);
+			status = "Selected slot is not applied: the in-game menu shows " + shown + " there.";
+		}
+	}
+	Text(20, 670, 1220, status, kDim);
 }

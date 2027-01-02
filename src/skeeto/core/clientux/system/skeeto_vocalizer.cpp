@@ -40,6 +40,7 @@ std::map<std::string, int> g_status;
 // Applied wheels live in a file of our own, which the game is redirected to.
 int g_live = -1; // 1 applied wheels exist, 0 none, -1 not checked yet
 bool g_redirected = false;
+std::vector<voc::Wheel> g_liveWheels; // the applied file, parsed
 
 // The pending test. g_wanted is read by the sound thread under g_lock.
 std::mutex g_lock;
@@ -195,6 +196,8 @@ void VocalizerReload() {
 	++g_loadCount;
 	voc::Load(g_profile, GameReadOriginal);
 	std::string text;
+	g_liveWheels.clear();
+	if (voc::DiskRead(LiveFile(), text) == voc::DiskState::Ok) g_liveWheels = voc::ParseWheels(text);
 	const voc::DiskState state = voc::DiskRead(Folder() + "\\edits.txt", text);
 	g_edits = state == voc::DiskState::Ok ? voc::LoadEdits(text) : voc::Edits{};
 	g_editsUnreadable = state == voc::DiskState::Error;
@@ -214,6 +217,7 @@ std::string VocalizerApplyWheelsFile() {
 	const std::string text = voc::WheelsText(VocalizerProfile(), g_edits);
 	if (!voc::DiskWrite(LiveFile(), text)) return "Not applied: could not write to skeeto_vocalizer/live";
 	g_live = 1;
+	g_liveWheels = voc::ParseWheels(text);
 	if (!RedirectWheels(true)) return "Saved, but the game could not be redirected to it";
 	std::string seen;
 	if (!GameRead("scripts/radialmenu.txt", seen) || seen != text)
@@ -221,21 +225,21 @@ std::string VocalizerApplyWheelsFile() {
 	return "Wheels applied";
 }
 
-bool VocalizerUndoWheelsFile(std::string& message) {
+std::string VocalizerUseGameWheels() {
 	std::string unused;
-	if (voc::DiskRead(LiveFile(), unused) == voc::DiskState::Missing) {
-		message = "Nothing to undo";
-		return false;
-	}
-	if (!voc::DiskRemove(LiveFile())) {
-		message = "Not undone: could not remove the applied wheels";
-		return false;
-	}
+	if (voc::DiskRead(LiveFile(), unused) == voc::DiskState::Missing) return "Already using the game's wheels";
+	if (!voc::DiskRemove(LiveFile())) return "Not changed: could not remove the applied wheels";
 	g_live = 0;
+	g_liveWheels.clear();
 	RedirectWheels(false);
-	VocalizerReload();
-	message = "Wheels restored";
-	return true;
+	return "Using the game's wheels, your changes are kept";
+}
+
+bool VocalizerWheelsApplied() { return g_redirected; }
+
+const std::vector<voc::Wheel>& VocalizerWheelsInUse() {
+	const voc::Profile& profile = VocalizerProfile();
+	return g_redirected ? g_liveWheels : profile.wheels;
 }
 
 void VocalizerSay(const std::string& concept_) {

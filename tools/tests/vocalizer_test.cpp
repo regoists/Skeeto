@@ -81,6 +81,24 @@ static void OldEdits() {
 	CHECK(voc::SaveEdits(edits) == "slot\tW|North\tvocalize A\tA\n");
 }
 
+// A slot is pending until the wheels in use match the draft.
+static void Draft() {
+	voc::Profile game;
+	voc::Load(game, Files({ { "scripts/radialmenu.txt", kRadial } }));
+	const std::string name = game.wheels[0].name;
+	const voc::Slot original = game.wheels[0].slots[0];
+	voc::Edits edits;
+	CHECK(!voc::Pending(game.wheels, name, voc::Drafted(edits, name, original)));
+	edits.slots[name + "|North"] = { "", "vocalize PlayerYes", "Yes", {} };
+	const voc::Slot draft = voc::Drafted(edits, name, original);
+	CHECK(voc::Pending(game.wheels, name, draft));
+	const auto applied = voc::ParseWheels(voc::WheelsText(game, edits));
+	CHECK(!voc::Pending(applied, name, draft));
+	CHECK(voc::Pending(applied, name, original)); // discarded, but still applied
+	for (auto& slot : game.wheels[0].slots) // untouched and empty slots stay clean
+		CHECK(!voc::Pending(applied, name, voc::Drafted(edits, name, slot)));
+}
+
 // Stands in for the IBaseFileSystem vtable: Read, Write, Open.
 struct FakeFileSystem {
 	std::string opened, missing;
@@ -121,6 +139,7 @@ static void Redirect() {
 int main() {
 	Redirect();
 	OldEdits();
+	Draft();
 	HistoryAfterReload();
 	SlotFields();
 	WheelFile();

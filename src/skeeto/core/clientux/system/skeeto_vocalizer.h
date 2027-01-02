@@ -2,7 +2,9 @@
 // Vocalizer runtime and editor. All calls are on the game thread unless noted.
 #include <string>
 
-namespace voc { struct Profile; struct Edits; }
+#include <vector>
+
+namespace voc { struct Profile; struct Edits; struct Wheel; }
 
 extern bool g_optVocalizerAuto;
 void VocalizerTick();          // every Paint
@@ -22,7 +24,9 @@ bool VocalizerSave();
 bool VocalizerStock(const std::string& concept_);
 // Saves the edited wheels, redirects the game to them and reloads its radial menu.
 std::string VocalizerApplyWheelsFile();
-bool VocalizerUndoWheelsFile(std::string& message); // true if the files were reloaded
+std::string VocalizerUseGameWheels(); // removes the applied wheels, keeps the edits
+bool VocalizerWheelsApplied();        // the game is redirected to the applied wheels
+const std::vector<voc::Wheel>& VocalizerWheelsInUse(); // what the in-game menu shows
 
 // Sends "vocalize <concept>" with the timestamp the server requires and watches for the reply.
 void VocalizerSay(const std::string& concept_);
