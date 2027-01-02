@@ -12,4 +12,6 @@ enum class MainUiInputPause { HomeOnly, WithEditor, ModeChange, LeaveMenu };
 void MainUiInterruptInput(MainUiInputPause reason);
 bool MainUiImportHomeProfile(const char* body);
 void MainUiPollHomeInput();
+// Last registration is also reported by Paint diagnostics on suspended frames.
+extern const int& g_mainUiButtonCount;
 void MainUiSelectPanel(int panel);

@@ -8,6 +8,7 @@
 #include <cwchar>
 #include "shared/skeeto_ui_text.cpp"
 #include "ui_main/skeeto_mainui_layout.h"
+#include "ui_main/skeeto_mainui_hits.h"
 #include "ui_main/skeeto_mainui_paint_state.h"
 #include "ui_main/skeeto_mainui_shell_state.h"
 #include "ui_main/skeeto_mainui_services.h"
@@ -106,12 +107,12 @@ char g_mainUiAvatarUri[kMainUiAvatarUriChars]{};
 std::atomic_bool g_mainUiInputReady{true}, g_mainUiUnderlay{false};
 int g_mainUiPressed = -1, g_mainUiFocus = -1;
 int g_mainUiSw = 1360, g_mainUiSh = 768, g_mainUiPanel, g_mainUiFlyout = -1, g_mainUiNotice;
-int g_mainUiButtonCount, g_sktFontEpoch = 1, g_mainUiFontPx[4];
+int g_sktFontEpoch = 1, g_mainUiFontPx[4];
 unsigned g_mainUiTextRevision = 1;
 unsigned long g_mainUiFonts[4];
 bool g_mainUiShowHints, g_mainUiShowVersion, g_mainUiShowGameName, g_mainUiShowLogo;
 bool g_mainUiShowAccentLine, g_mainUiTextAutoScale;
-MainUiButton g_mainUiButtons[kMainUiHitMax]{};
+static MainUiHitList hits;
 MainUiAppliedLayout g_mainUiAppliedLayout{};
 static int textures;
 void* g_surf = &textures;
@@ -155,7 +156,8 @@ static const wchar_t* MainUiFailureHint() { return L""; }
 #include "ui_main/skeeto_mainui_widgets.h"
 
 static void Draw(bool registration = false) {
-    lines = g_mainUiButtonCount = 0;
+    lines = 0;
+    if (registration) hits.Clear();
     auto& slot = g_mainUiAppliedLayout.slots[0];
     slot.id = 94;
     slot.action = 937;
@@ -163,13 +165,13 @@ static void Draw(bool registration = false) {
     slot.font = 1018;
     slot.visible = 1;
     g_mainUiAppliedLayout.count = 1;
-    MainUiDrawFriends(slot, 40, 70, 280, 160, registration);
+    MainUiDrawFriends(slot, 40, 70, 280, 160, registration ? &hits : nullptr);
 }
 
 static void ScanAndDisplay() {
     const auto& list = g_mainUiFriends;
     Draw(true);
-    assert(g_mainUiButtonCount == 1 && !lines);
+    assert(hits.count == 1 && !lines);
     g_mainUiUnderlay = true;
     Draw();
     g_mainUiUnderlay = false;
@@ -201,12 +203,12 @@ static void ScanAndDisplay() {
     assert(wcsstr(title, L": 17") && lines == 7);
     const int before = contexts;
     Draw(true);
-    assert(g_mainUiButtonCount == 7 && !lines && contexts == before);
-    for (int i = 0; i < g_mainUiButtonCount; ++i) assert(MainUiFriendHitAllowed(g_mainUiButtons[i].action));
-    const int first = g_mainUiButtons[2].action;
+    assert(hits.count == 7 && !lines && contexts == before);
+    for (int i = 0; i < hits.count; ++i) assert(MainUiFriendHitAllowed(hits.rows[i].action));
+    const int first = hits.rows[2].action;
     MainUiFriendsNext(94);
     Draw(true);
-    assert(g_mainUiButtons[2].action == first + 5 && contexts == before);
+    assert(hits.rows[2].action == first + 5 && contexts == before);
 
     roster = 5000;
     clockMs += 5000;
@@ -269,7 +271,7 @@ static void ServiceRecovery(Failure fault, DWORD retry) {
     assert(!list.count && !list.total && !list.available && list.revision == prior + 1);
     assert(wcsstr(title, L": 0") && !wcscmp(status, L"Steam 好友状态暂不可用"));
     Draw(true);
-    assert(g_mainUiButtonCount == 1 && !MainUiFriendHitAllowed(10000 + 94 * 32));
+    assert(hits.count == 1 && !MainUiFriendHitAllowed(10000 + 94 * 32));
     const int calls = contexts;
     failure = Failure::None;
     roster = 7;

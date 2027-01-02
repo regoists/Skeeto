@@ -4,6 +4,7 @@
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "bus/helpers/skeeto_interfaces.h"
 
+#include "ui_main/skeeto_mainui_hits.h"
 #include "ui_main/skeeto_mainui_skin.h"
 #include "ui_main/skeeto_mainui_widgets_friends_state.h"
 #include <algorithm>
@@ -83,7 +84,7 @@ static bool MainUiFriendHitAllowed(int action) {
 	return false;
 }
 
-void MainUiDrawFriends(const MainUiLayoutSlot& b, int x, int y, int w, int h, bool registration) {
+void MainUiDrawFriends(const MainUiLayoutSlot& b, int x, int y, int w, int h, MainUiHitList* registration) {
 	if (w < 1 || h < 12) return;
 	if (!registration && !g_mainUiUnderlay && g_mainUiInputReady && !MainUiIsFriendAction(g_mainUiPressed))
 		MainUiFriendsSample();
@@ -100,13 +101,11 @@ void MainUiDrawFriends(const MainUiLayoutSlot& b, int x, int y, int w, int h, bo
 	const int actionBase = kFriendActionBase + b.id * kFriendActionsPerSlot;
 	const int arrowW = pages > 1 ? (std::min)(fontPx + 6, w) : 0;
 	if (registration) {
-		if (g_mainUiButtonCount < kMainUiHitMax && w > arrowW)
-			g_mainUiButtons[g_mainUiButtonCount++] = {x, y, x + w - arrowW, y + titleH, actionBase + kFriendHeader};
-		if (pages > 1 && g_mainUiButtonCount < kMainUiHitMax)
-			g_mainUiButtons[g_mainUiButtonCount++] = {x + w - arrowW, y, x + w, y + titleH, actionBase + kFriendMore};
-		for (int i = 0; i < rows && first + i < friends.count && g_mainUiButtonCount < kMainUiHitMax; ++i) {
+		if (w > arrowW && !registration->Add(x, y, x + w - arrowW, y + titleH, actionBase + kFriendHeader)) return;
+		if (pages > 1 && !registration->Add(x + w - arrowW, y, x + w, y + titleH, actionBase + kFriendMore)) return;
+		for (int i = 0; i < rows && first + i < friends.count; ++i) {
 			const int top = y + titleH + i * rowH;
-			g_mainUiButtons[g_mainUiButtonCount++] = {x, top, x + w, top + rowH, actionBase + first + i};
+			if (!registration->Add(x, top, x + w, top + rowH, actionBase + first + i)) break;
 		}
 		return;
 	}

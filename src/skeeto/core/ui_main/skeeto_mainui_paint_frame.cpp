@@ -695,13 +695,13 @@ void MainUiPaintUnderlay() {
 	// Native PaintBackground already owns the Surface context. Do not begin/end
 	// another one or poll input; foreground native controls retain their input.
 	SurfFillFlush(); SurfDrawColorInvalidate();
-	MainUiDrawHome(false); ++g_mainUiDrawCount;
+	MainUiDrawHome(); ++g_mainUiDrawCount;
 	TraceDraw("underlay");
 	SurfFillFlush(); SurfDrawColorInvalidate();
 }
 void MainUiPaintStartup(int mode){
  if(BackgroundOnly()||!g_mainUiDraw||g_mainUiUnderlay||!(mode&kPaintUiPanels))return;
- SurfFillFlush();SurfDrawingLease drawing;if(!drawing.ready){TraceDraw("startup-no-surface");return;}SurfDrawColorInvalidate();MainUiDrawHome(false);++g_mainUiDrawCount;
+ SurfFillFlush();SurfDrawingLease drawing;if(!drawing.ready){TraceDraw("startup-no-surface");return;}SurfDrawColorInvalidate();MainUiDrawHome();++g_mainUiDrawCount;
  TraceDraw("startup");
  SurfFillFlush();SurfDrawColorInvalidate();
 }
@@ -715,7 +715,7 @@ void MainUiAfterPaint(int mode) {
 	if (!drawing.ready) { TraceDraw("no-surface"); return; }
 	SurfDrawColorInvalidate();
 	if (g_mainUiQuitting) {
-		MainUiDrawHome(false);
+		MainUiDrawHome();
 		TraceDraw("quit");
 		++g_mainUiDrawCount;
 		SurfFillFlush();
@@ -728,7 +728,7 @@ void MainUiAfterPaint(int mode) {
 		else TraceDraw("macro-paused");
 		SurfFillFlush();SurfDrawColorInvalidate();return;
 	}
-	if(!g_mainUiInputReady.load(std::memory_order_acquire)){MenuCancelHudHold();if(g_menuVisible&&!g_menuParked){MenuPaintEngine();TraceDraw("menu-paused");}else {MainUiDrawHome(false);TraceDraw("home-paused");}++g_mainUiDrawCount;SurfFillFlush();SurfDrawColorInvalidate();return;}
+	if(!g_mainUiInputReady.load(std::memory_order_acquire)){MenuCancelHudHold();if(g_menuVisible&&!g_menuParked){MenuPaintEngine();TraceDraw("menu-paused");}else {MainUiDrawHome();TraceDraw("home-paused");}++g_mainUiDrawCount;SurfFillFlush();SurfDrawColorInvalidate();return;}
 	MenuPollPaintKeys(); MenuTick();
 	if (g_menuVisible && !g_menuParked) {
 		MainUiInterruptInput(MainUiInputPause::HomeOnly);
@@ -736,9 +736,8 @@ void MainUiAfterPaint(int mode) {
 		TraceDraw("menu");
 		++g_mainUiDrawCount;
 	} else if (g_mainUiDraw) {
-		MainUiDrawHome(true); // Hit regions only; no dry-pass drawing/measurement.
 		MainUiPollHomeInput();
-		if (g_mainUiDraw && !g_menuVisible) { MainUiDrawHome(false); ++g_mainUiDrawCount; TraceDraw("home"); }
+		if (g_mainUiDraw && !g_menuVisible) { MainUiDrawHome(); ++g_mainUiDrawCount; TraceDraw("home"); }
 		else if (g_menuVisible) { MenuPaintEngine(); ++g_mainUiDrawCount; TraceDraw("menu"); }
 	}
 	SurfFillFlush();

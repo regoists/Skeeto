@@ -1,4 +1,5 @@
 #include "ui_main/skeeto_mainui_sliders.h"
+#include "ui_main/skeeto_mainui_hits.h"
 #include "ui_main/skeeto_mainui_skin.h"
 
 #include "platform/skeeto_background.h"
@@ -106,34 +107,19 @@ void MainUiSetCvarSlider(const MainUiLayoutSlot& slot, unsigned revision, float 
 	swprintf_s(c->number, L"%.4g", double(value));
 }
 
-void MainUiPlaybackDrag(const MainUiButton* buttons, int count, int action, int x, bool final) {
+void MainUiPlaybackDrag(const MainUiHitList& hits, int action, int x, bool final) {
 	const auto state = SkeetoBackgroundGetPlayback();
 	if (!state.seekable) {
 		g_mainUiPlaybackDragId = -1;
 		return;
 	}
-	for (int i = 0; i < count; ++i) {
-		const auto& b = buttons[i];
-		if (b.action != action)
-			continue;
-		int pad = (b.x1 - b.x0) / 24;
-		if (pad < 4)
-			pad = 4;
-		int span = b.x1 - b.x0 - 2 * pad;
-		if (span <= 0)
-			return;
-		double fraction = double(x - b.x0 - pad) / span;
-		if (fraction < 0)
-			fraction = 0;
-		if (fraction > 1)
-			fraction = 1;
-		g_mainUiPlaybackFraction = fraction;
-		g_mainUiPlaybackDragId = action;
-		if (final) {
-			SkeetoBackgroundSeek((LONGLONG)(fraction * state.duration));
-			g_mainUiPlaybackDragId = -1;
-		}
-		return;
+	double fraction;
+	if (!hits.SliderFraction(action, x, fraction)) return;
+	g_mainUiPlaybackFraction = fraction;
+	g_mainUiPlaybackDragId = action;
+	if (final) {
+		SkeetoBackgroundSeek((LONGLONG)(fraction * state.duration));
+		g_mainUiPlaybackDragId = -1;
 	}
 }
 

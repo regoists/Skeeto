@@ -5,6 +5,8 @@
 
 #include <Windows.h>
 
+struct MainUiHitList;
+
 struct MainUiFlyItem {
 	UiTextEntry title;
 	const char* command;
@@ -24,7 +26,7 @@ inline constexpr int kMainUiFirstAccentAction = 594;
 inline constexpr int kMainUiAccentCount = 6;
 inline constexpr int kMainUiMotionAction = 589;
 const wchar_t* MainUiThemeLabel(int theme);
-void MainUiDrawHome(bool registerButtons);
+void MainUiDrawHome(MainUiHitList* registerButtons = nullptr);
 int MainUiFlyoutItems(MainUiFlyItem* items);
 
 COLORREF MainUiAccentColor();

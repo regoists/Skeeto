@@ -1,4 +1,5 @@
 #include "ui_main/skeeto_mainui_dispatch.h"
+#include "ui_main/skeeto_mainui_hits.h"
 #include "ui_main/skeeto_mainui_config.h"
 #include "ui_main/skeeto_mainui_skin.h"
 #include "settings/skeeto_settings_save_schedule.h"
@@ -71,8 +72,8 @@ int g_mainUiSettingsPage=0;
 int g_mainUiCareerPage=0;
 void MainUiSound(bool select){static DWORD last=0;DWORD now=GetTickCount();if(!select && last && (DWORD)(now-last)<80u)return;last=now;EngClientCmd(select?"play UI/menu_accept.wav":"play UI/menu_focus.wav");}
 
-MainUiButton g_mainUiButtons[kMainUiHitMax]{};
-int g_mainUiButtonCount = 0;
+static MainUiHitList s_homeHits{};
+const int& g_mainUiButtonCount = s_homeHits.count;
 
 static void MainUiSharedSettingsChanged(){RequestDeferredSettingsSave(GetTickCount()+400u);}
 static void MainUiOpenSettings(int page) {
@@ -344,9 +345,14 @@ static void MainUiSetSlider(int action, int percent) {
 		MainUiAdjustBackdropOpacity(percent);
 	}
 }
+static void MainUiCustomSliderDrag(int action, int x, bool final) {
+	float fraction;
+	if (s_homeHits.SliderFraction(action, x, fraction))
+		MainUiCustomSliderSet(action, fraction, 0, true, final);
+}
 static void MainUiDragSlider(int action,int x,bool final=false) {
-	for (int i=0;i<g_mainUiButtonCount;++i) {
-		const auto& b=g_mainUiButtons[i];
+	for (int i=0;i<s_homeHits.count;++i) {
+		const auto& b=s_homeHits.rows[i];
 		if (b.action!=action || b.x1<=b.x0) continue;
 		int percent=MulDiv(x-b.x0,100,b.x1-b.x0);
 		const int step=MainUiSliderStep(action);
@@ -725,8 +731,8 @@ bool MainUiActionAllowed(int action,bool keyboard) {
 }
 int MainUiFocusStep(int dir) {
 	int eligible[kMainUiHitMax],n=0,selected=-1;
-	for (int i=0;i<g_mainUiButtonCount && i<kMainUiHitMax;++i) {
-		const int action=g_mainUiButtons[i].action;
+	for (int i=0;i<s_homeHits.count;++i) {
+		const int action=s_homeHits.rows[i].action;
 		if (!MainUiActionAllowed(action,true)) continue;
 		if (action==g_mainUiFocus) {
 			if (!dir) return action;
@@ -739,8 +745,8 @@ int MainUiFocusStep(int dir) {
 	return eligible[(selected+(dir<0 ? n-1 : dir>0 ? 1 : 0))%n];
 }
 int MainUiHit(int x,int y) {
-	for (int i=g_mainUiButtonCount-1;i>=0;--i) {
-		const auto& b=g_mainUiButtons[i];
+	for (int i=s_homeHits.count-1;i>=0;--i) {
+		const auto& b=s_homeHits.rows[i];
 		if (x>=b.x0 && y>=b.y0 && x<b.x1 && y<b.y1
 			&& MainUiActionAllowed(b.action,false)) return b.action;
 	}
@@ -752,6 +758,7 @@ bool MainUiMouse(int* mx, int* my) {
 	return *mx >= 0 && *my >= 0 && *mx < g_mainUiSw && *my < g_mainUiSh;
 }
 void MainUiPollHomeInput() {
+	MainUiDrawHome(&s_homeHits); // Register first, including any modal editor controls.
 	if (MainUiEditorActive()) {
 		MainUiEditorPoll();
 		return;
@@ -781,9 +788,9 @@ void MainUiPollHomeInput() {
 	}
 	if (keys.click.held && mouse && MainUiActionAllowed(g_mainUiPressed,false) && (MainUiSliderValue(g_mainUiPressed)||MainUiCustomSlider(g_mainUiPressed))) {if(MainUiCustomSlider(g_mainUiPressed))MainUiCustomSliderDrag(g_mainUiPressed,mx,false);else MainUiDragSlider(g_mainUiPressed,mx);}
 	int action=-1;
-	if(keys.click.held&&mouse&&MainUiActionAllowed(g_mainUiPressed,false)&&MainUiPlaybackSlider(g_mainUiPressed))MainUiPlaybackDrag(g_mainUiButtons,g_mainUiButtonCount,g_mainUiPressed,mx,false);
+	if(keys.click.held&&mouse&&MainUiActionAllowed(g_mainUiPressed,false)&&MainUiPlaybackSlider(g_mainUiPressed))MainUiPlaybackDrag(s_homeHits,g_mainUiPressed,mx,false);
 	if (keys.click.released) {
-        if(mouse&&MainUiActionAllowed(g_mainUiPressed,false)&&MainUiPlaybackSlider(g_mainUiPressed))MainUiPlaybackDrag(g_mainUiButtons,g_mainUiButtonCount,g_mainUiPressed,mx,true);
+        if(mouse&&MainUiActionAllowed(g_mainUiPressed,false)&&MainUiPlaybackSlider(g_mainUiPressed))MainUiPlaybackDrag(s_homeHits,g_mainUiPressed,mx,true);
         MainUiPlaybackCancelDrag();
         if(mouse&&(g_mainUiPressed==584||g_mainUiPressed==585))MainUiDragSlider(g_mainUiPressed,mx,true);
         if(mouse&&MainUiActionAllowed(g_mainUiPressed,false)&&MainUiCustomSlider(g_mainUiPressed))MainUiCustomSliderDrag(g_mainUiPressed,mx,true);
@@ -855,16 +862,9 @@ MainUiEditorView MainUiEditorGetView() {
         {g_mainUiFontPx[0], g_mainUiFontPx[1], g_mainUiFontPx[2], g_mainUiFontPx[3]}};
 }
 
-void MainUiEditorClearHits() { g_mainUiButtonCount = 0; }
-
-void MainUiEditorAddHit(int x0, int y0, int x1, int y1, int action) {
-    if (g_mainUiButtonCount < kMainUiHitMax)
-        g_mainUiButtons[g_mainUiButtonCount++] = {x0, y0, x1, y1, action};
-}
-
 bool MainUiEditorResizeHit(int action, int x, int y) {
-    for (int i = 0; i < g_mainUiButtonCount; ++i) {
-        const auto& r = g_mainUiButtons[i];
+    for (int i = 0; i < s_homeHits.count; ++i) {
+        const auto& r = s_homeHits.rows[i];
         if (r.action == action && x >= r.x1 - 12 && y >= r.y1 - 12) return true;
     }
     return false;

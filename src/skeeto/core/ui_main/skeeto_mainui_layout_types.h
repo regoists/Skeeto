@@ -4,7 +4,7 @@
 #include <cstddef>
 
 inline constexpr int kMainUiLayoutMax = 512;
-inline constexpr int kMainUiHitMax=kMainUiLayoutMax+64, kMainUiEditorHitBase=2000;
+inline constexpr int kMainUiEditorHitBase=2000;
 struct MainUiLayoutSlot {
 	int id=0, action=0, x=0, y=0, w=0, h=0;
 	int visible=0, color=0, opacity=0, font=0, parent=0;

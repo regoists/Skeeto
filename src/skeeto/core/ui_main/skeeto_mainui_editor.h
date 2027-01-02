@@ -1,5 +1,7 @@
 #pragma once
 
+struct MainUiHitList;
+
 // Paint and input entry points for the homepage editor.
 bool MainUiEditorActive();
 bool MainUiEditorTextActive();
@@ -11,7 +13,7 @@ void MainUiEditorSuspendInput();
 void MainUiEditorAction(int action);
 void MainUiEditorAddServer(int parent);
 void MainUiEditorPoll();
-void MainUiDrawEditor(bool registration);
+void MainUiDrawEditor(MainUiHitList* registration);
 
 bool MainUiActionKnown(int action);
 const wchar_t* MainUiActionTitle(int action);

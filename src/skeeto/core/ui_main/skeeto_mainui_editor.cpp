@@ -1,4 +1,5 @@
 #include "ui_main/skeeto_mainui_editor.h"
+#include "ui_main/skeeto_mainui_hits.h"
 #include "ui_main/skeeto_mainui_editor_host.h"
 #include "ui_main/skeeto_mainui_preferences.h"
 #include "ui_main/skeeto_mainui_home_paint.h"
@@ -444,14 +445,14 @@ void MainUiEditorPoll() {
 	}
 	g_mainUiEditKeys=keys;
 }
-void MainUiDrawEditor(bool registration) {
+void MainUiDrawEditor(MainUiHitList* registration) {
 	const auto view=MainUiEditorGetView();
 	const int focus=MainUiEditorFocus();
 	const int backdrop=g_mainUiBackdrop;
 	float s=(view.width-48.f)/1040.f;float q=(view.height-48.f)/600.f;if(q<s)s=q;
 	auto U=[=](int n){return(int)(n*s+.5f);};int ox=(view.width-U(1040))/2,oy=(view.height-U(600))/2;
 	const COLORREF white=RGB(244,245,246),muted=RGB(180,188,197),accent=MainUiAccentColor();
-	if(registration)MainUiEditorClearHits();
+	if(registration)registration->Clear();
 	auto text=[&](int x,int y,const wchar_t* value,int w,COLORREF color){if(!registration)MainUiText(view.bodyFont,ox+U(x),oy+U(y),color,value,U(w));};
 	static wchar_t valueText[5][128]{};static unsigned valueVersion[5]{};
 	auto value=[&](int row,int x,int y,int w,const wchar_t* number,COLORREF color){
@@ -460,7 +461,7 @@ void MainUiDrawEditor(bool registration) {
 		MainUiText(view.bodyFont,ox+U(x),oy+U(y),color,valueText[row],U(w),valueVersion[row]);
 	};
 	auto button=[&](int x,int y,int w,int h,int id,const wchar_t* title){
-		if(registration){MainUiEditorAddHit(ox+U(x),oy+U(y),ox+U(x+w),oy+U(y+h),id);return;}
+		if(registration){registration->Add(ox+U(x),oy+U(y),ox+U(x+w),oy+U(y+h),id);return;}
 		SurfColor(18,25,32,230);SurfFill(ox+U(x),oy+U(y),ox+U(x+w),oy+U(y+h));
 		text(x+8,y+8,title,w-16,focus==id?accent:white);
 	};
@@ -482,7 +483,7 @@ void MainUiDrawEditor(bool registration) {
 	for(int i=0;i<kMainUiThemeCount;++i) {
 		const int id=kMainUiFirstThemeAction+i,x=edge(i),y=oy,w=edge(i+1)-x-U(5),h=U(34);
 		if(registration) {
-			MainUiEditorAddHit(x,y,x+w,y+h,id);
+			registration->Add(x,y,x+w,y+h,id);
 			continue;
 		}
 		const bool selected=i==theme;
@@ -552,7 +553,7 @@ void MainUiDrawEditor(bool registration) {
 		}
 		int x=cx+(int)(bx*z+.5f),y=cy+(int)(by*z+.5f),w=(int)(bw*z+.5f),h=(int)(bh*z+.5f);
 		int hitH=h;if(MainUiIsAccentLine(b.action)&&hitH<10)hitH=10;
-		if(registration){MainUiEditorAddHit(x,y,x+w,y+hitH,kMainUiEditorHitBase+i);continue;}
+		if(registration){registration->Add(x,y,x+w,y+hitH,kMainUiEditorHitBase+i);continue;}
 		COLORREF c=!b.visible?muted:b.color>=0?MainUiSlotColor(b.color):white;
 		int opacity=b.opacity<0?(g_mainUiDraftDefaultBackdrop?0:backdrop):b.opacity;
 		if(b.visible&&opacity>0)SurfColor(20,25,31,MulDiv(216,opacity,100));
@@ -636,7 +637,7 @@ void MainUiDrawEditor(bool registration) {
         const int hover = !registration && MainUiMouse(&mx,&my) ? MainUiHit(mx,my) : -1;
         auto control = [&](int id,int x,int y,int width,const wchar_t* caption) {
             if (registration) {
-                MainUiEditorAddHit(ox+U(x),oy+U(y),ox+U(x+width),oy+U(y+38),id);
+                registration->Add(ox+U(x),oy+U(y),ox+U(x+width),oy+U(y+38),id);
                 return;
             }
             bool active = id>=733 && field==id-730;
@@ -647,7 +648,7 @@ void MainUiDrawEditor(bool registration) {
             MainUiText(view.bodyFont,ox+U(x+14),oy+U(y+19)-view.fontPx[2]/2,
                        primary?RGB(10,17,23):active||hover==id?tint:white,caption,U(width-28));
         };
-        if (registration) MainUiEditorClearHits();
+        if (registration) registration->Clear();
         else {
             SurfColor(2,6,12,148);
             SurfFill(0,0,view.width,view.height);
@@ -693,7 +694,7 @@ void MainUiDrawEditor(bool registration) {
         control(731,724,line+134,212,UiText(UiId::MainUiEditorTextApply,L"应用文字"));
     }
     if(g_mainUiEditActionPage>=0){
-        if(registration)MainUiEditorClearHits();
+        if(registration)registration->Clear();
         if(!registration){SurfColor(12,18,24,255);SurfFill(ox+U(86),oy+U(65),ox+U(950),oy+U(552));SurfColor(42,52,64,255);SurfFill(ox+U(340),oy+U(110),ox+U(342),oy+U(484));}
         text(104,85,UiText(UiId::MainUiEditorChooseAction,L"选择按钮动作"),826,accent);
         for(int i=0;i<7;++i){button(104,125+i*52,218,42,892+i,UiText(kMainUiActionGroups[i].id,kMainUiActionGroups[i].chinese));if(!registration&&g_mainUiEditActionGroup==i){SurfColor(GetRValue(accent),GetGValue(accent),GetBValue(accent),255);SurfFill(ox+U(104),oy+U(125+i*52),ox+U(106),oy+U(167+i*52));}}
