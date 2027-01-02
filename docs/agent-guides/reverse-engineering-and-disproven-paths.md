@@ -57,6 +57,10 @@ Use the Skeeto reverse-engineering Skill when release-binary evidence is needed.
 
 Do not move installed user config or other-platform resources during reverse work. For game-root/install contracts see [Release and updates](release-and-updates.md); for vendor policy see [workspace hygiene](module-performance-and-structure.md#logging-and-workspace-hygiene). Do not copy the exe/shader overwrite model from L4N or the one-feature-one-folder approach from Necola.
 
+## Client command dispatch
+
+The Steam x86 engine identified in [Client channel reads](#client-channel-reads) uses `VEngineClient013`. The regular and unrestricted command methods take one string at slots 7 and 107 respectively. The existing client call in `engine/cdll_engine_int.cpp` and the public declarations in `public/cdll_int.h` distinguish this pair from immediate execution, lighting queries and the server command restriction toggle. Static inspection confirms that the slot 107 implementation consumes one pointer argument. The adjacent slot 108 takes a boolean. Executable code at 104, 105, 106 or 108 is not evidence of the command signature. Leave a rejected call unissued and recheck the intended method on the next request.
+
 ## Client channel reads
 
 The x86 Steam `bin/engine.dll` with SHA-256 `d451800729322f25bfc65d58a408edb4f4243a8ea8c26fabccbba4bc7ecc1db3` has no PE file or product version resource. Static inspection of the engine client and channel tables agrees with `public/inetchannelinfo.h` and `engine/net_chan.cpp` in the source reference. The following are build-specific observations.

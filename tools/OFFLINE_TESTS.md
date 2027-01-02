@@ -81,6 +81,8 @@ sites. Check the source for pointer escapes, registered setting fields, atomics,
 inlining, thread handoffs and teardown before assigning ownership. Two files can
 belong to one feature, and one file can run on several threads.
 
+Use `--check engine-dispatch` to link the actual command and event adapters against synthetic x86 interfaces. The negative control rejects command dispatch if the intended entry is unavailable.
+
 Use `--check engine-view` to link the x86 view adapter and check its matrix and angle queries, offscreen depth, HUD scaling and partial eye reads.
 
 The built profile uses MSVC dumpbin on the same object set for

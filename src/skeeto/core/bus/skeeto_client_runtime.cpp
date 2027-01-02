@@ -129,7 +129,6 @@
 #include "bus/helpers/skeeto_interfaces.h"
 #include "bus/helpers/skeeto_cvar.h"
 #include "bus/helpers/skeeto_engine_commands.h"
-#include "bus/helpers/skeeto_event_fields.h"
 #include "bus/helpers/skeeto_engine_sound.h"
 #include "bus/helpers/skeeto_engine_trace.h"
 #include "bus/skeeto_ui_worker.h"
@@ -304,13 +303,6 @@ void MenuShellLanguagePublish();
 using CreateInterfaceFn = void* (*)(const char*, int*);
 using DispatchParticleFn = void(__cdecl*)(const char*, float*, float*, int, int, int);
 using PrecacheParticleFn = int(__cdecl*)(const char*);
-using AddListenerFn = bool(__thiscall*)(void*, void*, const char*, bool);
-using RemoveListenerFn = void(__thiscall*)(void*, void*);
-using ClientCmdFn = void(__thiscall*)(void*, const char*);
-using FindCmdBaseFn = void*(__thiscall*)(void*, const char*);
-using RemoveFlagsFn = void(__thiscall*)(void*, int);
-using AddFlagsFn = void(__thiscall*)(void*, int);
-using GetFlagsFn = int(__thiscall*)(void*);
 
 #include "shared/skeeto_fcvar_bits.h"
 
@@ -881,29 +873,6 @@ __declspec(noinline) bool IsExec(void* p) {
 // (guard pages now fail), but cost no longer depends on the heap region size.
 __declspec(noinline) bool PtrCommitted(const void* p) {
 	return skmem::ProbeAt(p, (uintptr_t)_ReturnAddress());
-}
-
-static void* EvVt(void* ev, int idx) { return (*(void***)ev)[idx]; }
-
-const char* EvName(void* ev) {
-	using Fn = const char*(__thiscall*)(void*);
-	return ((Fn)EvVt(ev, 1))(ev);
-}
-int EvInt(void* ev, const char* k, int def) {
-	using Fn = int(__thiscall*)(void*, const char*, int);
-	return ((Fn)EvVt(ev, 6))(ev, k, def);
-}
-bool EvBool(void* ev, const char* k, bool def) {
-	using Fn = bool(__thiscall*)(void*, const char*, bool);
-	return ((Fn)EvVt(ev, 5))(ev, k, def);
-}
-float EvFloat(void* ev, const char* k, float def) {
-	using Fn = float(__thiscall*)(void*, const char*, float);
-	return ((Fn)EvVt(ev, 8))(ev, k, def);
-}
-const char* EvStr(void* ev, const char* k, const char* def) {
-	using Fn = const char*(__thiscall*)(void*, const char*, const char*);
-	return ((Fn)EvVt(ev, 9))(ev, k, def);
 }
 
 // Remote mod-ban: Left4DHooks l4d2_addons_eclipse is FCVAR_NOTIFY only — the client
@@ -2297,41 +2266,6 @@ void MainUiMenuPaintEngine() { MenuPaintEngine(); }
 void MenuPaintCrashMark() { CrashMark(kBcMenu); }
 void MainUiMenuPollPaintKeys() { MenuPollPaintKeys(); }
 void MainUiMenuTick() { MenuTick(); }
-
-int CmdArgC(const int* cmd) {
-	if (!cmd) return 0;
-	int n = cmd[0];
-	if (n < 0 || n > 64) return 0;
-	return n;
-}
-const char* CmdArg(const int* cmd, int i) {
-	if (!cmd || i < 0 || i >= CmdArgC(cmd)) return "";
-	const char** argv = (const char**)((const char*)cmd + 8 + 512 + 512);
-	return argv[i] ? argv[i] : "";
-}
-// Console print for ConCommand callbacks. Do not ClientCmd("echo ..."): echo lacks
-// FCVAR_CLIENTCMD_CAN_EXECUTE, so every skt_* reply becomes
-// "FCVAR_CLIENTCMD_CAN_EXECUTE prevented running command: echo".
-void ConEcho(const char* s) {
-	if (!s || !s[0]) return;
-	using MsgFn = void(__cdecl*)(const char*, ...);
-	static MsgFn s_msg = nullptr;
-	static bool s_tried = false;
-	if (!s_tried) {
-		s_tried = true;
-		HMODULE tier0 = GetModuleHandleA("tier0.dll");
-		if (tier0) {
-			s_msg = (MsgFn)GetProcAddress(tier0, "Msg");
-			if (!s_msg)
-				s_msg = (MsgFn)GetProcAddress(tier0, "?ConMsg@@YAXPBDZZ");
-		}
-	}
-	if (s_msg && IsExec((void*)s_msg)) {
-		s_msg("%s\n", s);
-		return;
-	}
-	Log("con: %s", s);
-}
 
 // autoexec.cfg can run before the normal Skeeto bootstrap reaches its final
 // interface setup. Register only the lightweight cvar commands as soon as the

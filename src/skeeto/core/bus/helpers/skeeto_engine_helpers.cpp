@@ -18,7 +18,6 @@ extern void* g_engineVgui;
 int g_localUserId = -1;
 static DWORD g_lastLocalUidRefreshAt = 0;
 
-using ClientCmdFn = void(__thiscall*)(void*, const char*);
 using FindCmdBaseFn = void*(__thiscall*)(void*, const char*);
 using RemoveFlagsFn = void(__thiscall*)(void*, int);
 using AddFlagsFn = void(__thiscall*)(void*, int);
@@ -126,42 +125,6 @@ int ConVarReadIntBounded(void* var, int lo, int hi) {
 	return lo - 1;
 }
 
-void EngClientCmd(const char* cmd) {
-	if (!g_run.load(std::memory_order_relaxed)) return;
-	if (!g_engine || !IfaceAlive(g_engine) || !cmd || !cmd[0]) return;
-	auto fn = (ClientCmdFn)VGet(g_engine, 7);
-	if (fn && IsExec((void*)fn))
-		fn(g_engine, cmd);
-}
-
-void EngClientCmdUnrestricted(const char* cmd) {
-	if (!g_run.load(std::memory_order_relaxed)) return;
-	if (!g_engine || !IfaceAlive(g_engine) || !cmd || !cmd[0]) return;
-	static int s_idx = 107;
-	auto fn = (ClientCmdFn)VGet(g_engine, s_idx);
-	if ((!fn || !IsExec((void*)fn)) && s_idx == 107) {
-		static const int kAlt[] = { 105, 106, 108, 104 };
-		for (int i = 0; i < 4; ++i) {
-			auto altFn = (ClientCmdFn)VGet(g_engine, kAlt[i]);
-			if (altFn && IsExec((void*)altFn)) {
-				s_idx = kAlt[i];
-				fn = altFn;
-				Log("engine: ClientCmd_Unrestricted idx=%d", s_idx);
-				break;
-			}
-		}
-	}
-	if (fn && IsExec((void*)fn))
-		fn(g_engine, cmd);
-}
-
-const char* EngLookupBinding(const char* binding) {
-	if (!g_run.load(std::memory_order_relaxed)) return nullptr;
-	if (!g_engine || !IfaceAlive(g_engine) || !binding || !binding[0]) return nullptr;
-	using Fn = const char*(__thiscall*)(void*, const char*);
-	auto fn = (Fn)VGet(g_engine, 22); // IVEngineClient::Key_LookupBinding
-	return (fn && IsExec((void*)fn)) ? fn(g_engine, binding) : nullptr;
-}
 bool UnlockConCommand(const char* name, int clearFlags, int setFlags) {
 	if (!g_cvar || !name || !name[0]) return false;
 	auto findFn = (FindCmdBaseFn)VGet(g_cvar, 10);
