@@ -459,7 +459,7 @@ void GameEventsHandle(void* ev) {
 		TongueCutHudClear();
 		TongueDodgeReset();
 		HudMapEnterStableArm(WorldEntry::RoundStart);
-		g_overlayBoundaryClearPending.store(true, std::memory_order_release);
+		HitFeedbackRequestOverlayClear();
 		ClientUxClearNoCorpseTracks();
 		WorldNoticeClear();
 		AttackClearMovement();
@@ -498,7 +498,7 @@ void GameEventsHandle(void* ev) {
 		SilentSiClear(false);
 		TongueCutHudClear();
 		TongueDodgeReset();
-		g_overlayBoundaryClearPending.store(true, std::memory_order_release);
+		HitFeedbackRequestOverlayClear();
 		WorldNoticeClear();
 		AttackClearMovement();
 		TankRockNoticeClear();
@@ -527,7 +527,7 @@ void GameEventsHandle(void* ev) {
 		SilentSiClear(false);
 		TongueCutHudClear();
 		TongueDodgeReset();
-		g_overlayBoundaryClearPending.store(true, std::memory_order_release);
+		HitFeedbackRequestOverlayClear();
 		WorldNoticeClear();
 		AttackClearMovement();
 		TankRockNoticeClear();
@@ -555,7 +555,7 @@ void GameEventsHandle(void* ev) {
 		SilentSiClear(false);
 		TongueCutHudClear();
 		TongueDodgeReset();
-		g_overlayBoundaryClearPending.store(true, std::memory_order_release);
+		HitFeedbackRequestOverlayClear();
 		WorldNoticeClear();
 		AttackClearMovement();
 		TankRockNoticeClear();

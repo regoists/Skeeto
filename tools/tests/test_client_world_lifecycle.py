@@ -46,7 +46,8 @@ static bool ElimPersistOnWorldBoundary(bool disconnected){
     ++elimClears;
     return true;
 }
-static std::atomic_bool g_overlayBoundaryClearPending{false};
+static bool overlayRequested;
+static void HitFeedbackRequestOverlayClear(){overlayRequested=true;}
 static void HitFeedbackResetStyleStreaks(){streak=0;}
 static void HitFeedbackClearOnMapBoundary(){++feedbackClears;HitFeedbackResetStyleStreaks();}
 static void XhairHideNow(){++hides;}
@@ -212,12 +213,12 @@ int main(){
     assert(!g_mapEnterGameThreadResetPending && !g_mapEnterCvarReapplyPending && !g_levelInitResetRequestedAt);
     assert(bindingRepairs==0 && g_localUserId==-1 && elimClears==1 && hides==2);
     assert(!g_lastChapterMap[0]);
-    persistentKills=true; g_overlayBoundaryClearPending=false;
+    persistentKills=true; overlayRequested=false;
     ClientWorldEnterChapter("persist");
     Frame(true,true,false);
     // Missing LevelInit: first playable Paint performs the former delayed fallback.
     assert(feedbackClears==5 && disconnects==1 && crosshairClears==5 && menuCloses==5);
-    assert(g_overlayBoundaryClearPending && g_mapEnterCvarReapplyPending && offsets==3);
+    assert(overlayRequested && g_mapEnterCvarReapplyPending && offsets==3);
     assert(killBoundaries==4);
     streak=3; tick+=12000; Frame(true,true,false);
     assert(streak==3 && feedbackClears==5 && killBoundaries==4);

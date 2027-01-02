@@ -125,7 +125,7 @@ void PumpClientWorldTransition(bool connected, bool playable, bool loading) {
 		if (!levelAt || now - levelAt > 10000u) {
 			g_mapEnterGameThreadResetPending.store(true, std::memory_order_release);
 			g_mapEnterCvarReapplyPending.store(true, std::memory_order_release);
-			g_overlayBoundaryClearPending.store(true, std::memory_order_release);
+			HitFeedbackRequestOverlayClear();
 		} else if (!g_mapEnterGameThreadResetPending.load(std::memory_order_acquire)) {
 			// A short loading interruption can follow an already consumed chapter reset.
 			HitFeedbackResetStyleStreaks();

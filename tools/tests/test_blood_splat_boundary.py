@@ -32,7 +32,8 @@ static void HitFeedbackResetStyleStreaks() {}
 struct FxJob { struct { std::shared_ptr<int> overlaySequence; } fx; };
 static FxJob g_fxJobs[2][4];
 static int g_fxJobN, g_fxWriteBuffer, g_hpDropN, g_damageEventCount;
-static std::atomic<bool> g_fxJobsPending, g_hpDropsPending, g_damageEventsPending, g_overlayBoundaryClearPending;
+static std::atomic<bool> g_fxJobsPending, g_hpDropsPending, g_damageEventsPending;
+static void HitFeedbackRequestOverlayClear() { assert(false); }
 static std::atomic<unsigned> g_feedbackQueueEpoch;
 static DWORD g_lastLocalGunImpactAt, g_pendingCommonHitAt, g_overlayClearAt;
 static bool g_pendingCommonHit;

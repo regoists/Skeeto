@@ -29,6 +29,7 @@
 #include "bus/helpers/skeeto_engine_view.h"
 #include "bus/helpers/skeeto_engine_trace.h"
 #include "bus/skeeto_feature_gate.h"
+#include "bus/skeeto_paint_snapshot.h"
 #include "hud/satellite/skeeto_elim_hud.h"
 #include "shared/skeeto_recv_proxy.h"
 #include "clientux/combat/skeeto_client_dmg_num.h"
@@ -58,7 +59,7 @@ static bool NeedGunHitAttribution() {
 
 std::atomic<unsigned> g_feedbackQueueEpoch{0};
 DWORD g_overlayClearAt = 0;
-std::atomic_bool g_overlayBoundaryClearPending{false};
+static std::atomic_bool g_overlayBoundaryClearPending{false};
 
 // r_screenoverlay has no native lifetime. An event's overlay_ms can override these defaults.
 static constexpr DWORD kOverlayClearMs = 240;
@@ -156,6 +157,7 @@ static void FeedbackSiKill(void* ev);
 static void ApplyDlcFx(const DlcFx* fx, bool throttle, float wx, float wy, float wz,
 	DWORD defaultOverlayMs = kOverlayClearMs, bool isKill = false, bool overlayAndSound = true);
 static void PumpFeedbackOverlaySequence(DWORD now);
+static void HitFeedbackClearOverlay();
 
 static int EntIndexOf(void* ent) {
 	if (!ent || !g_entlist) return -1;
@@ -422,7 +424,7 @@ void HitFeedbackClearOnMapBoundary() {
 	BossDmgBoardClear();
 	IgniteHudClear();
 	if (g_overlayClearAt)
-		g_overlayBoundaryClearPending.store(true, std::memory_order_release);
+		HitFeedbackRequestOverlayClear();
 }
 
 // Pause toggle edge (Paint thread). Both directions drop queued work so stale hit/damage
@@ -720,10 +722,26 @@ static void ApplyDlcFx(const DlcFx* fx, bool throttle, float wx, float wy, float
 void HitFeedbackToggleIcon() {
 	g_optIcon = !g_optIcon;
 	if (g_optIcon) PrecacheFeedbackSelectionInGame("menu-icon");
-	else if (g_overlayClearAt) g_overlayBoundaryClearPending.store(true, std::memory_order_release);
+	else if (g_overlayClearAt) HitFeedbackRequestOverlayClear();
 }
 
-void HitFeedbackClearOverlay() {
+void HitFeedbackRequestOverlayClear() {
+	g_overlayBoundaryClearPending.store(true, std::memory_order_release);
+}
+
+void HitFeedbackPumpBoundaryOverlayClear() {
+	if (!g_overlayBoundaryClearPending.load(std::memory_order_acquire)) return;
+	// Keep the request while the renderer or the new world is still being rebuilt.
+	if (g_paintLoading.load(std::memory_order_relaxed)
+		|| g_mapEnterGameThreadResetPending.load(std::memory_order_acquire))
+		return;
+	// Consume before issuing a command. A new request during the command must survive.
+	if (!g_overlayBoundaryClearPending.exchange(false, std::memory_order_acq_rel)) return;
+	// No owned deadline means a server or another mod could own the overlay.
+	if (g_overlayClearAt) HitFeedbackClearOverlay();
+}
+
+static void HitFeedbackClearOverlay() {
 	UnlockOverlayCommand();
 	EngClientCmd("r_screenoverlay \"\"");
 	g_overlayClearAt = 0;

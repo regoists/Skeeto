@@ -11,13 +11,13 @@ def fixture():
     hit = locate("skeeto_hit_feedback.cpp").read_text(encoding="utf-8-sig")
     picker = locate("skeeto_feedback_picker.cpp").read_text(encoding="utf-8-sig")
     catalog = locate("skeeto_catalog_precache.cpp").read_text(encoding="utf-8-sig")
-    runtime = locate("skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
     return "\n".join([
         STUBS,
         block(catalog, r"^void PrecacheFeedbackSelectionInGame\("),
         block(hit, r"^void HitFeedbackToggleIcon\("),
         block(hit, r"^void HitFeedbackToggleBloodSplat\("),
-        block(runtime, r"^static void PumpBoundaryOverlayClear\("),
+        block(hit, r"^void HitFeedbackRequestOverlayClear\("),
+        block(hit, r"^void HitFeedbackPumpBoundaryOverlayClear\("),
         block(picker, r"^const char\* FeedbackPickerChannel\("),
         block(picker, r"^bool FeedbackPickerVoice\("),
         block(picker, r"^void FeedbackPickerDigit\("),
@@ -54,7 +54,7 @@ void note(const char* event) {
 bool EngInGame() { ++enters; return inGame; }
 bool EngDrawingLoading() { ++loads; return loading; }
 void PrecacheSelectedParticles(const char* why) { note(why); }
-void HitFeedbackClearOverlay() { assert(g_overlayClearAt); g_overlayClearAt = 0; note("clear"); }
+static void HitFeedbackClearOverlay() { assert(g_overlayClearAt); g_overlayClearAt = 0; note("clear"); }
 void HitFeedbackResetStyleStreaks() { note("reset"); }
 void HitFeedbackResetChannelStreak(const char*, bool) { assert(!g_feedbackPickerPreview); note("channel"); }
 void HitFeedbackBloodSplatReset() { g_bloodSplatDue = 0; }
@@ -154,17 +154,17 @@ int main() {
     key(0, 2, "log");
     assert(!g_optIcon && g_overlayBoundaryClearPending);
     g_paintLoading = true;
-    PumpBoundaryOverlayClear();
+    HitFeedbackPumpBoundaryOverlayClear();
     g_paintLoading = false;
     g_mapEnterGameThreadResetPending = true;
-    PumpBoundaryOverlayClear();
+    HitFeedbackPumpBoundaryOverlayClear();
     assert(g_overlayClearAt == 123 && g_overlayBoundaryClearPending);
     g_mapEnterGameThreadResetPending = false;
     events.clear();
-    PumpBoundaryOverlayClear();
+    HitFeedbackPumpBoundaryOverlayClear();
     assert(!g_overlayClearAt && !g_overlayBoundaryClearPending && events == "clear");
-    g_overlayBoundaryClearPending = true;
-    PumpBoundaryOverlayClear();
+    HitFeedbackRequestOverlayClear();
+    HitFeedbackPumpBoundaryOverlayClear();
     assert(!g_overlayBoundaryClearPending && events == "clear");
 
     for (int expected : {3, 5, 8, 10, 20, 30, 60, 0}) {

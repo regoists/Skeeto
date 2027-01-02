@@ -19,7 +19,9 @@ void HitFeedbackOnBulletImpact(void* ev);
 void HitFeedbackOnKill(void* ev, bool specialInfected);
 void HitFeedbackBloodSplatPaint();
 void HitFeedbackBloodSplatReset();
-void HitFeedbackClearOverlay();
+// Level/round callbacks only post a request. Paint consumes it before new feedback.
+void HitFeedbackRequestOverlayClear();
+void HitFeedbackPumpBoundaryOverlayClear();
 void HitFeedbackToggleIcon();
 void HitFeedbackToggleBloodSplat();
 void HitFeedbackResetStyleStreaks();
@@ -37,9 +39,8 @@ void HitFeedbackCi(const char* kind, bool throttle, bool meleeKill, bool ignoreH
 void HitFeedbackFf(int dmg, float wx, float wy, float wz);
 extern DWORD g_lastHitFeedbackAt;
 
-// Paint owns the overlay deadline. Level and round boundaries request a deferred clear.
+// Only hit feedback updates the deadline. CF playback and diagnostics sample it.
 extern DWORD g_overlayClearAt;
-extern std::atomic_bool g_overlayBoundaryClearPending;
 extern std::atomic<unsigned> g_feedbackQueueEpoch;
 int HitFeedbackDiagSiStreak();
 
