@@ -260,16 +260,16 @@ y += lh;
 y = SurfWrapDesign(y, cHint,
 	UiText(UiId::Text_cdf4601a, L"    换弹时按武器类型延迟播放弹匣落地声（需 weapons/spent_mags/* 素材；对应工坊 Clank!）"), MenuHintGap());
 swprintf_s(buf, 192, SkeetoScriptMenuLabel(0, 7),
-	onoff(g_optClientHoldSemiFire));
+	onoff(g_holdToFire.enabled));
 MenuRenumberItem(buf, _countof(buf), 7);
 line(y, cText, buf);
 y += lh;
 swprintf_s(buf, 192, SkeetoScriptMenuLabel(0, 8),
-	onoff(g_optShotgunReloadPump || g_optShotgunReloadAuto));
+	onoff(g_holdToFire.ReloadEnabled()));
 MenuRenumberItem(buf, _countof(buf), 8);
 line(y, cText, buf);
 y += lh;
-if (g_optClientHoldSemiFire) {
+if (g_holdToFire.enabled) {
 	// Live stage for this row, read in game without a log.
 	swprintf_s(buf, 192, UiText(UiId::TextHoldSemiStatus, L"    当前状态：%s"), HoldSemiStatusText());
 	y = SurfWrapDesign(y, cHint, buf, MenuHintGap());

@@ -62,6 +62,7 @@ _force_lookup = function_body(source("skeeto_client_convenience_menu.h"), "const
 _interact_key = function_body(source("skeeto_interact_scan_menu.cpp"), "bool ClientUxScanMenuKey(")
 _xhair_key = function_body(source("skeeto_xhair_menu.cpp"), "bool XhairMenuKey(")
 _hold_key = function_body(source("skeeto_hold_to_fire.cpp"), "bool HoldSemiMenuKey(")
+_shotgun_key = function_body(source("skeeto_hold_to_fire.cpp"), "bool ShotgunReloadMenuKey(")
 _hold_paint = function_body(HOLD_HEADER, "void HoldSemiMenuPaint(")
 
 
@@ -630,7 +631,7 @@ for page, painter in {
 assert "kViewRollMenuItems[]" in INTERACT_HEADER
 assert "ViewRollMenuItemAt(g_menuSub, digit)" in _interact_key
 for _owner_header, _owner_key, _table, _at in (
-    (INTERACT_HEADER, _interact_key, "kShotgunReloadMenuItems[]", "ShotgunReloadMenuItemAt(g_menuSub, digit)"),
+    (HOLD_HEADER, _shotgun_key, "kShotgunReloadMenuItems[]", "ShotgunReloadMenuItemAt(g_menuSub, digit)"),
     (XHAIR_HEADER, _xhair_key, "kXhairTpMenuItems[]", "XhairTpMenuItemAt(g_menuSub, digit)"),
     (INTERACT_HEADER, _interact_key, "kDissolveMenuItems[]", "DissolveMenuItemAt(g_menuSub, digit)"),
     (INTERACT_HEADER, _interact_key, "kAcidOutlineMenuItems[]", "AcidOutlineMenuItemAt(g_menuSub, digit)"),
@@ -705,7 +706,7 @@ assert _literal_digit_rows == 0, f"new fixed rows must use tables ({_literal_dig
 _SETUP_ACTION_TABLES = (
     # Action stem, table owner, paint entry, and actual key handler.
     ("ViewRoll", "skeeto_interact_scan_menu", "ViewRollSetupMenuPaint", _interact_key),
-    ("ShotgunReload", "skeeto_interact_scan_menu", "ShotgunReloadMenuPaint", _interact_key),
+    ("ShotgunReload", "skeeto_hold_to_fire_menu", "ShotgunReloadMenuPaint", _shotgun_key),
     ("XhairTp", "skeeto_xhair_menu", "XhairTpMenuPaint", _xhair_key),
     ("HoldSemi", "skeeto_hold_to_fire_menu", "HoldSemiMenuPaint", _hold_key),
     ("Dissolve", "skeeto_interact_scan_menu", "DissolveSetupMenuPaint", _interact_key),

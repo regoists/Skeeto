@@ -6,6 +6,5 @@
 extern std::atomic_bool g_mapEnterCvarReapplyPending;
 extern unsigned g_texXhairInvalidations;
 extern DWORD g_overlayClearAt;
-extern std::atomic_bool g_holdSemiHookAlive;
 
 DWORD OverlayUiLastShutdownWait();

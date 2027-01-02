@@ -14,7 +14,7 @@
 #include "bus/helpers/skeeto_memread.h"
 #include "bus/skeeto_game_window.h"
 #include "clientux/system/skeeto_semi_weapon.h"
-#include "clientux/system/skeeto_hold_to_fire_externs.h"
+#include "clientux/system/skeeto_hold_to_fire.h"
 #include "bus/engine/skeeto_netvars.h"
 #include "platform/skeeto_player_resource.h"
 #include "platform/skeeto_inline_edit.h"
@@ -125,7 +125,7 @@ static void Equipped(Player& p, void* me, const PlayerReads& needs) {
     if (p.team != Team::Survivor || p.state != State::Standing) return;
     // Hold-to-fire emits physical input, which also reaches KeyEvent.
     // Let its bindings pass through instead of pulsing the same action twice.
-    if (needs.rapid && !g_optClientHoldSemiFire && HoldSemiWeaponAllowed(index, kind, cn)) {
+    if (needs.rapid && !g_holdToFire.enabled && HoldSemiWeaponAllowed(index, kind, cn)) {
         unsigned char loading = 0;
         int clip = 0;
         p.rapidReady = EntRead(weapon,g_offClip1,&clip) && clip > 0

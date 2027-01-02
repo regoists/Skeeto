@@ -11,7 +11,6 @@
 #include "clientux/system/skeeto_semi_weapon.h"
 #include "menu/pages/skeeto_hold_to_fire_menu.h"
 #include "platform/skeeto_source_keys.h"
-#include "clientux/system/skeeto_hold_to_fire_externs.h"
 #include "bus/engine/skeeto_netvars.h"
 #include "menu/shell/skeeto_menu_pages.h"
 #include "settings/skeeto_settings_registry.h"
@@ -28,11 +27,8 @@
 #include <cstring>
 #include <cstdint>
 
-bool g_optClientHoldSemiFire = false; // hold primary attack to keep a semi-auto firing
-bool g_optClientHoldSemiAac = false; // optional conservative synthetic cadence
-int g_holdSemiRate = kHoldSemiRateDefault;
-bool g_optShotgunReloadPump = false;  // auto reload while a pump shotgun is in hand
-bool g_optShotgunReloadAuto = false;  // auto reload while an auto shotgun is in hand
+static HoldToFireSettings s_holdToFire{};
+const HoldToFireSettings& g_holdToFire = s_holdToFire;
 
 static constexpr int kHoldSemiRateCount = 6;
 static constexpr DWORD kHoldSemiRateBase[kHoldSemiRateCount] = { 50, 90, 130, 160, 200, 250 };
@@ -86,11 +82,11 @@ static constexpr DWORD kHoldSemiMacroUpMs = 16;       // synthetic release windo
 static constexpr DWORD kHoldSemiAacDownMs = 150;
 static constexpr DWORD kHoldSemiAacUpMs = 48;
 DWORD HoldSemiCycleBaseMs() {
-	const DWORD base = kHoldSemiRateBase[g_holdSemiRate];
-	return g_optClientHoldSemiAac && base < kHoldSemiAacDownMs ? kHoldSemiAacDownMs : base;
+	const DWORD base = kHoldSemiRateBase[s_holdToFire.rate];
+	return s_holdToFire.aac && base < kHoldSemiAacDownMs ? kHoldSemiAacDownMs : base;
 }
 DWORD HoldSemiReleaseMs() {
-	return g_optClientHoldSemiAac ? kHoldSemiAacUpMs : kHoldSemiMacroUpMs;
+	return s_holdToFire.aac ? kHoldSemiAacUpMs : kHoldSemiMacroUpMs;
 }
 // The cadence table lives next to the option declaration; the press floor equals the current base, so an
 // abort/re-arm cycle can never push the edge count above one press per base.
@@ -99,17 +95,12 @@ static DWORD g_holdSemiLastPressAt = 0;
 static bool g_holdSemiAacSession = false; // sampled physical hold, reset through all stop gates
 static unsigned g_holdSemiJitter = 0x2545F491u;
 
-void ClampHoldSemiRate() {
-	if (g_holdSemiRate < 0) g_holdSemiRate = 0;
-	if (g_holdSemiRate >= kHoldSemiRateCount) g_holdSemiRate = kHoldSemiRateCount - 1;
-}
-
 // Cheap xorshift: no CRT rand on the engine's frame path, and never the same cadence twice.
 static DWORD HoldSemiNextCycleMs() {
 	g_holdSemiJitter ^= g_holdSemiJitter << 13;
 	g_holdSemiJitter ^= g_holdSemiJitter >> 17;
 	g_holdSemiJitter ^= g_holdSemiJitter << 5;
-	const int r = g_holdSemiRate;
+	const int r = s_holdToFire.rate;
 	const DWORD span = kHoldSemiRateSpan[r];
 	return HoldSemiCycleBaseMs() + (span ? (g_holdSemiJitter % (span + 1)) : 0);
 }
@@ -369,8 +360,8 @@ static void HoldSemiAutoReloadTick(bool reloadActive, DWORD now) {
 	HoldSemiWeaponState();
 	const int k = g_holdSemiKindSeen;
 	const bool pump = (k == TW_Pump || k == TW_Chrome);
-	const bool kindOk = (g_optShotgunReloadPump && pump)
-		|| (g_optShotgunReloadAuto && (k == TW_Auto || k == TW_Spas));
+	const bool kindOk = (s_holdToFire.reloadPump && pump)
+		|| (s_holdToFire.reloadAuto && (k == TW_Auto || k == TW_Spas));
 	void* wep = kindOk ? HoldSemiActiveWeaponEnt() : nullptr;
 	if (!kindOk || !HoldSemiReloadNeeded(wep, k) || (pump && !ShotgunReloadActionReady(wep))) {
 		g_holdSemiReloadNextAt = now + 200;
@@ -392,7 +383,8 @@ static void HoldSemiAutoReloadTick(bool reloadActive, DWORD now) {
 // it gets its own small thread created on first use. That thread touches no engine API and only ever
 // stores one bool; the feature itself stays entirely on the game/Paint thread.
 static std::atomic_bool g_holdSemiPhysDown{false};
-std::atomic_bool g_holdSemiHookAlive{false};
+static std::atomic_bool g_holdSemiHookAlive{false};
+const std::atomic_bool& g_holdSemiThreadAlive = g_holdSemiHookAlive;
 static std::atomic_bool g_holdSemiHookRun{false};
 static std::atomic_uint g_holdSemiHookEvents{0};
 static HANDLE g_holdSemiHookThread = nullptr;
@@ -481,7 +473,7 @@ void HoldSemiRequestStop() {
 
 // Closed state leaves nothing of this module running: the hook and its thread exist only while the
 // option is on, and the tracked physical state is dropped with them.
-void HoldSemiShutdownHookThread() {
+static void HoldSemiShutdownHookThread() {
 	if (!g_holdSemiHookThread) return;
 	HoldSemiRequestStop();
 	// Paint never waits for this thread. Reap only after its owner has unhooked.
@@ -527,7 +519,7 @@ static void HoldSemiYieldAttackToMount(bool holding) {
 }
 
 void ClientUxHoldSemiPump() {
-	const bool active = g_optClientHoldSemiFire && SkeetoFeaturesOn()
+	const bool active = s_holdToFire.enabled && SkeetoFeaturesOn()
 		&& g_run.load(std::memory_order_relaxed)
 		&& g_paintInGame.load(std::memory_order_relaxed);
 	const DWORD now = GetTickCount();
@@ -554,7 +546,7 @@ void ClientUxHoldSemiPump() {
 		|| g_paintGameUiVisible.load(std::memory_order_relaxed);
 	// Auto reload runs on its own branch and its own switches, so it keeps working with the hold-to-fire
 	// master switch off, and the identity refresh must serve it too.
-	const bool reloadActive = (g_optShotgunReloadPump || g_optShotgunReloadAuto)
+	const bool reloadActive = s_holdToFire.ReloadEnabled()
 		&& SkeetoFeaturesOn() && g_run.load(std::memory_order_relaxed)
 		&& g_paintInGame.load(std::memory_order_relaxed);
 	// Mounted guns consume attack while m_hActiveWeapon can still be a pistol.
@@ -570,7 +562,7 @@ void ClientUxHoldSemiPump() {
 	// Weapon identity gates both the pulse and the shotgun reload.
 	if (active || reloadActive) HoldSemiRefreshIdentity();
 	HoldSemiAutoReloadTick(reloadActive, now);
-	const bool aacSession = g_optClientHoldSemiAac && holding
+	const bool aacSession = s_holdToFire.aac && holding
 		&& !g_holdSemiUiGate && g_holdSemiWeaponState == 1;
 	if (aacSession && !g_holdSemiAacSession && !g_holdSemiMacroUp) {
 		// Do not truncate the first physical press, or a press after UI/weapon/session changes.
@@ -584,7 +576,7 @@ void ClientUxHoldSemiPump() {
 	// button down (checked below) counts as the player's.
 	const bool sessionOn = holding || g_holdSemiMacroUp;
 	if (!active || !sessionOn || g_holdSemiUiGate
-		|| (g_optClientHoldSemiAac && !holding)) {
+		|| (s_holdToFire.aac && !holding)) {
 		HoldSemiMacroAbort();
 		HoldSemiUpdateStatus(active, sessionOn, widx);
 		return;
@@ -603,9 +595,9 @@ void ClientUxHoldSemiPump() {
 	// earlier build clicked once and then went silent. So the button is left DOWN at every cycle end.
 	if (g_holdSemiMacroUp) {
 		if ((LONG)(now - g_holdSemiMacroUpAt) >= (LONG)HoldSemiReleaseMs()
-			&& (!g_optClientHoldSemiAac
+			&& (!s_holdToFire.aac
 				|| (LONG)(now - g_holdSemiLastPressAt) >= (LONG)(HoldSemiCycleBaseMs() + kHoldSemiAacUpMs))) {
-			if (g_optClientHoldSemiAac && !HoldSemiCanInject()) {
+			if (s_holdToFire.aac && !HoldSemiCanInject()) {
 				HoldSemiMacroAbort();
 				g_holdSemiAacSession = false;
 				return;
@@ -646,7 +638,7 @@ const wchar_t* HoldSemiStatusText() {
 }
 
 DWORD HoldSemiCycleSpanMs() {
-	const int r = g_holdSemiRate < 0 ? 0 : (g_holdSemiRate >= kHoldSemiRateCount ? kHoldSemiRateCount - 1 : g_holdSemiRate);
+	const int r = s_holdToFire.rate < 0 ? 0 : (s_holdToFire.rate >= kHoldSemiRateCount ? kHoldSemiRateCount - 1 : s_holdToFire.rate);
 	return kHoldSemiRateSpan[r];
 }
 
@@ -654,11 +646,11 @@ unsigned HoldSemiClickCount() { return g_holdSemiClicks; }
 unsigned HoldSemiClickFailCount() { return g_holdSemiClickFails; }
 
 static const SkeetoSettingsField kHoldToFireFields[] = {
-	SkeetoField("client_hold_semiauto_fire", g_optClientHoldSemiFire),
-	SkeetoField("client_hold_semiauto_aac", g_optClientHoldSemiAac),
-	SkeetoField("client_hold_semiauto_rate", g_holdSemiRate).Normalize([](int v) -> int { return (v < 0) ? 0 : ((v >= kHoldSemiRateCount) ? kHoldSemiRateCount - 1 : v); }),
-	SkeetoField("shotgun_autoreload_pump", g_optShotgunReloadPump),
-	SkeetoField("shotgun_autoreload_auto", g_optShotgunReloadAuto),
+	SkeetoField("client_hold_semiauto_fire", s_holdToFire.enabled),
+	SkeetoField("client_hold_semiauto_aac", s_holdToFire.aac),
+	SkeetoField("client_hold_semiauto_rate", s_holdToFire.rate).Normalize([](int v) -> int { return (v < 0) ? 0 : ((v >= kHoldSemiRateCount) ? kHoldSemiRateCount - 1 : v); }),
+	SkeetoField("shotgun_autoreload_pump", s_holdToFire.reloadPump),
+	SkeetoField("shotgun_autoreload_auto", s_holdToFire.reloadAuto),
 };
 
 struct HoldToFireSettingsReg {
@@ -667,6 +659,11 @@ struct HoldToFireSettingsReg {
 	}
 };
 static HoldToFireSettingsReg g_holdToFireSettingsReg;
+
+void HoldSemiEnableFromCommand(bool enabled) {
+	s_holdToFire.enabled = enabled;
+	RequestDeferredSettingsSave(GetTickCount() + 400u);
+}
 
 bool HoldSemiMenuKey(int digit) {
 	if (g_menuPage != kMenuPageHoldSemiSetup) return false;
@@ -679,19 +676,19 @@ bool HoldSemiMenuKey(int digit) {
 	const HoldSemiMenuItem& item = kHoldSemiMenuItems[digit - 1];
 	switch (item.action) {
 	case HoldSemiMenuAction::Toggle:
-		g_optClientHoldSemiFire = !g_optClientHoldSemiFire;
+		s_holdToFire.enabled = !s_holdToFire.enabled;
 		break;
 	case HoldSemiMenuAction::CycleRate:
 		return MenuSelectChoice(digit);
 	case HoldSemiMenuAction::ToggleAac:
-		g_optClientHoldSemiAac = !g_optClientHoldSemiAac;
+		s_holdToFire.aac = !s_holdToFire.aac;
 		break;
 	default:
 		return false;
 	}
 	SaveSettings();
 	Log("menu: holdSemi setup on=%d aac=%d rate=%d base=%u",
-		g_optClientHoldSemiFire ? 1 : 0, g_optClientHoldSemiAac ? 1 : 0, g_holdSemiRate,
+		s_holdToFire.enabled ? 1 : 0, s_holdToFire.aac ? 1 : 0, s_holdToFire.rate,
 		(unsigned)HoldSemiCycleBaseMs());
 	EngClientCmd("play buttons/button14");
 	return true;
@@ -700,7 +697,26 @@ bool HoldSemiMenuKey(int digit) {
 bool HoldSemiMenuAdjust(int dir) {
 	const auto* item = MenuRowAt(kHoldSemiMenuItems, g_menuSub, MenuChoiceDigit());
 	if (!item || item->action != HoldSemiMenuAction::CycleRate) return false;
-	g_holdSemiRate = MenuCycleWrap(g_holdSemiRate, 0, kHoldSemiRateCount - 1, dir);
+	s_holdToFire.rate = MenuCycleWrap(s_holdToFire.rate, 0, kHoldSemiRateCount - 1, dir);
 	SaveSettings();
+	return true;
+}
+
+bool ShotgunReloadMenuKey(int digit) {
+	if (g_menuPage != kMenuPageShotgunReload) return false;
+	if (digit == 0) {
+		MenuNavigate(kMenuPageSkeetoScript);
+		EngClientCmd("play buttons/button11");
+		return true;
+	}
+	const ShotgunReloadMenuItem* item = ShotgunReloadMenuItemAt(g_menuSub, digit);
+	if (!item) return true;
+	switch (item->action) {
+	case ShotgunReloadMenuAction::TogglePump: s_holdToFire.reloadPump = !s_holdToFire.reloadPump; break;
+	case ShotgunReloadMenuAction::ToggleAuto: s_holdToFire.reloadAuto = !s_holdToFire.reloadAuto; break;
+	}
+	SaveSettings();
+	Log("menu: shotgunReload pump=%d auto=%d", s_holdToFire.reloadPump ? 1 : 0, s_holdToFire.reloadAuto ? 1 : 0);
+	EngClientCmd("play buttons/button14");
 	return true;
 }

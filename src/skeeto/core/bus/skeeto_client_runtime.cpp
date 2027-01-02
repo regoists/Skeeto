@@ -51,7 +51,6 @@
 #include "clientux/system/skeeto_tongue_cut_externs.h"
 #include "clientux/system/skeeto_sound_volume_defs.h"
 #include "clientux/system/skeeto_hold_to_fire.h"
-#include "clientux/system/skeeto_hold_to_fire_externs.h"
 #include "view/skeeto_tps_aim.h"
 #include "view/skeeto_cf_xhair.h"
 #include "clientux/combat/skeeto_stagger_hud.h"
@@ -1716,7 +1715,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	WeaponCapacityPump(playableWorld && !loadingWorld && g_ready.load(std::memory_order_acquire) && SkeetoFeaturesOn()
 		&& ((!HudCustomHidden() && (g_optTeamHud || HudSuiteEnabled() || g_optAmmoHud || g_optAmmoHudSecClip || g_ammoGfxStyle != 0))
 			|| g_overlayHudSettings.ammo.enabled || g_optClientLowAmmoSound
-			|| g_optShotgunReloadPump || g_optShotgunReloadAuto));
+			|| g_holdToFire.ReloadEnabled()));
 	SiHealthHitArmTick(playableWorld && !loadingWorld);
 	PumpBoundaryOverlayClear();
 	CampaignOutlinePump(); // Native state owner: also release on UI-only/loading Paint.
