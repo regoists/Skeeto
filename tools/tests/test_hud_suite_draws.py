@@ -80,7 +80,7 @@ static unsigned HashW(const wchar_t* s) {
 }
 
 // ---- host state the suites read --------------------------------------------
-bool g_hudPostMissionQuiet, g_optHideAllCustomHud, g_optPauseSampling;
+bool g_hudPostMissionQuiet;
 int g_hudResolutionScalePct=100, g_hudResolutionScaleRawPct=100;
 bool SkeetoSettingsRegister(const SkeetoSettingsModule&) { return true; }
 static bool preview, quiet, observer, fail, sight=true;

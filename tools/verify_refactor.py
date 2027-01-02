@@ -153,7 +153,7 @@ CHECKS.update({
 })
 
 
-PREFLIGHT = ("core-sources", "menu-discovery", "dependencies", "project-skills")
+PREFLIGHT = ("core-sources", "menu-discovery", "dependencies", "project-skills", "structure")
 PROFILES = {
     "preflight": PREFLIGHT,
     "quick": ("core-sources", "structure", "dependencies", "menu", "ui-text", "settings-ownership"),
