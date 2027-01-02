@@ -1,4 +1,5 @@
 #pragma once
+#include "settings/skeeto_settings_snapshot.h"
 // One row per conventional bool/int setting. A module's table is the single
 // definition of the key, its storage, its range and its position in the file.
 // The default is the storage's static initializer, captured when the table is
@@ -16,7 +17,7 @@ struct SkeetoSettingsField {
 	void (*set)(void*, int) = nullptr;
 	int (*normalize)(int) = nullptr;
 	void (*onSet)() = nullptr;
-	void (*write)(FILE*) = nullptr;
+	void (*write)(SkeetoSettingsSnapshot&) = nullptr;
 	int fallback = 0;
 	int lo = 0;
 	int hi = 0;
@@ -108,13 +109,13 @@ SkeetoSettingsField SkeetoAccessorField(const char* key) {
 }
 
 // Emits the module's special lines at this position of the table.
-inline SkeetoSettingsField SkeetoCustomLines(void (*write)(FILE*)) {
+inline SkeetoSettingsField SkeetoCustomLines(void (*write)(SkeetoSettingsSnapshot&)) {
 	SkeetoSettingsField f;
 	f.write = write;
 	return f;
 }
 
 void SkeetoSettingsFieldsReset(const SkeetoSettingsField* fields, int count);
-void SkeetoSettingsFieldsSave(FILE* f, const SkeetoSettingsField* fields, int count);
+void SkeetoSettingsFieldsSave(SkeetoSettingsSnapshot& out, const SkeetoSettingsField* fields, int count);
 void SkeetoSettingsFieldsLoad(const SkeetoSettingsField* fields, int count,
 	const char* key, const char* value, bool exactKeys);

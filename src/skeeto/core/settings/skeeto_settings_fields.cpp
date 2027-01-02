@@ -16,18 +16,18 @@ void SkeetoSettingsFieldsReset(const SkeetoSettingsField* fields, int count) {
 	}
 }
 
-void SkeetoSettingsFieldsSave(FILE* f, const SkeetoSettingsField* fields, int count) {
+void SkeetoSettingsFieldsSave(SkeetoSettingsSnapshot& out, const SkeetoSettingsField* fields, int count) {
 	for (int i = 0; i < count; ++i) {
 		const SkeetoSettingsField& field = fields[i];
 		if (field.write) {
-			field.write(f);
+			field.write(out);
 			continue;
 		}
 		if (field.alias) continue;
 		int v = field.get(field.storage);
 		if (field.range == SkeetoSettingsField::Range::Flag) v = v ? 1 : 0;
 		if (field.normalizeOnSave) v = field.normalize(v);
-		fprintf(f, "%s=%d\n", field.key, v);
+		out.Print("%s=%d\n", field.key, v);
 	}
 }
 

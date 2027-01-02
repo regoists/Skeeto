@@ -105,6 +105,7 @@ SETTINGS = r'''
 #include <io.h>
 #include <string>
 #include "settings/skeeto_settings_file_read.h"
+#include "settings/skeeto_settings_snapshot.h"
 #include "settings/skeeto_settings_file_save.h"
 
 void Log(const char*, ...) {}
@@ -142,10 +143,9 @@ int main() {
     Write(path, "\xEF\xBB\xBF" + notes + "removed=1\r\n" + std::string(400, 'k') + "=1\r\n# last");
     notes += "# last\r\n";
     for (int round = 0; round < 2; ++round) {
-        SettingsFileSave save(path);
-        assert(save.Stream());
-        save.WritePreservedNotes();
-        assert(fputs("key=1\n", save.Stream()) >= 0 && save.Commit());
+        SkeetoSettingsSnapshot snapshot;
+        snapshot.Print("key=1\n");
+        assert(CommitSettingsSnapshot(path, snapshot) == SettingsCommitResult::Saved);
         assert(Read(path) == notes + "key=1\r\n");
     }
     // The loader never treats the tail of a long comment as a setting.

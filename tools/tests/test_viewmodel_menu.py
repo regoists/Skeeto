@@ -31,8 +31,9 @@ static bool g_vmReady=true,g_vmWritable=true,g_vmIoBusy=false,g_vmDirty=false,g_
 static DWORD g_vmSaveAt=0;
 static void RequestDeferredSettingsSave(DWORD) { g_settingsDirty=true; }
 #include "settings/skeeto_viewmodel_settings.cpp"
+#include "test_support/settings_capture.h"
 // Registry behaviour for one owner: field rows first, then its custom parser.
-static void ViewModelSaveSettings(FILE* f) { SkeetoSettingsFieldsSave(f, kViewModelFields, static_cast<int>(sizeof(kViewModelFields) / sizeof(kViewModelFields[0]))); }
+static void ViewModelSaveSettings(FILE* f) { WriteSettingFieldsForFixture(f, kViewModelFields, static_cast<int>(sizeof(kViewModelFields) / sizeof(kViewModelFields[0]))); }
 static void ViewModelResetForTest() { SkeetoSettingsFieldsReset(kViewModelFields, static_cast<int>(sizeof(kViewModelFields) / sizeof(kViewModelFields[0]))); ViewModelSettingsReset(); }
 static bool ViewModelLoadSetting(const char* line) {
     const char* eq = strchr(line, '=');

@@ -24,8 +24,8 @@ static void CfgOverrideCopyPresetValue(const char* value) {
 	g_cfgOvLoaded = false;
 }
 
-static void CfgOverridePresetSave(FILE* f) {
-	fprintf(f, "cfg_override_preset=%s\n", g_cfgOverridePreset[0] ? g_cfgOverridePreset : "");
+static void CfgOverridePresetSave(SkeetoSettingsSnapshot& out) {
+	out.Print("cfg_override_preset=%s\n", g_cfgOverridePreset[0] ? g_cfgOverridePreset : "");
 }
 
 static void CfgOverridePresetLoad(const char* key, const char* value) {

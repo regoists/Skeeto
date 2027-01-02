@@ -52,9 +52,10 @@ native.FIXTURE = r'''
 #include <initializer_list>
 #include "settings/skeeto_settings_registry.cpp"
 #include "settings/skeeto_settings_fields.cpp"
+#include "test_support/settings_capture.h"
 #include "settings/skeeto_fast_load_settings.cpp"
 // Registry behaviour for one owner: field rows first, then its custom parser.
-static void FastLoadSaveSettings(FILE* f) { SkeetoSettingsFieldsSave(f, kFastLoadFields, static_cast<int>(sizeof(kFastLoadFields) / sizeof(kFastLoadFields[0]))); }
+static void FastLoadSaveSettings(FILE* f) { WriteSettingFieldsForFixture(f, kFastLoadFields, static_cast<int>(sizeof(kFastLoadFields) / sizeof(kFastLoadFields[0]))); }
 static void FastLoadResetSettings() { SkeetoSettingsFieldsReset(kFastLoadFields, static_cast<int>(sizeof(kFastLoadFields) / sizeof(kFastLoadFields[0]))); FastLoadSettingsReset(); }
 static bool FastLoadLoadSetting(const char* line) {
     const char* eq = strchr(line, '=');

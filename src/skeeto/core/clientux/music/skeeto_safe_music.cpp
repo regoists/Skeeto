@@ -66,8 +66,8 @@ bool SafeMusicApplyMenuAction(SafeMusicMenuAction action, int direction) {
 	return persist;
 }
 
-static void SafeMusicSelectedSave(FILE* f) {
-	fprintf(f, "safe_music_selected=%s\n", g_safeMusicSelected);
+static void SafeMusicSelectedSave(SkeetoSettingsSnapshot& out) {
+	out.Print("safe_music_selected=%s\n", g_safeMusicSelected);
 }
 
 static void SafeMusicSelectedLoad(const char* key, const char* value) {

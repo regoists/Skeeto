@@ -26,11 +26,11 @@ class SafeMusic(unittest.TestCase):
             r'^static void SafeMusicSelectedLoad\(',
             r'^static void SafeMusicSettingsReset\(',
         ])
-        extracted += '\n#include "settings/skeeto_settings_fields.cpp"\n'
+        extracted = '#include "settings/skeeto_settings_fields.cpp"\n#include "test_support/settings_capture.h"\n' + extracted + '\n'
         extracted += block(music, r'^static const SkeetoSettingsField kSafeMusicFields\[\]') + ';\n'
         extracted += r'''
 static void SafeMusicResetSettings() { SkeetoSettingsFieldsReset(kSafeMusicFields, (int)_countof(kSafeMusicFields)); SafeMusicSettingsReset(); }
-static void SafeMusicSaveSettings(FILE* f) { SkeetoSettingsFieldsSave(f, kSafeMusicFields, (int)_countof(kSafeMusicFields)); }
+static void SafeMusicSaveSettings(FILE* f) { WriteSettingFieldsForFixture(f, kSafeMusicFields, (int)_countof(kSafeMusicFields)); }
 static bool SafeMusicLoadSetting(const char* line) {
     const char* eq = strchr(line, '=');
     if (!eq || eq <= line || (size_t)(eq - line) >= 64) return false;

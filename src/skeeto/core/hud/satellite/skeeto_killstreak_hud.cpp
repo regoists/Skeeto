@@ -332,8 +332,8 @@ void KillStreakSettingsResetDefaults() {
 	KillStreakHudClear();
 }
 
-static void KillStreakSoundFileSave(FILE* f) {
-	fprintf(f, "killstreakhud_sound_file=%s\n", g_killStreakSound);
+static void KillStreakSoundFileSave(SkeetoSettingsSnapshot& out) {
+	out.Print("killstreakhud_sound_file=%s\n", g_killStreakSound);
 }
 
 static void KillStreakSoundFileLoad(const char* key, const char* value) {

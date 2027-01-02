@@ -15,12 +15,12 @@ static bool g_tbCkptSubtractBase = false;
 TabBoardDisplaySettings& TabBoardDisplay() { return g_display; }
 const PanelStyle& TabBoardDefaultStyle() { return kDisplayDefaults.style; }
 
-static void TabBoardEnabledSave(FILE* f) {
-	fprintf(f, "tab_board=%d\n", TabBoardEnabled() ? 1 : 0);
+static void TabBoardEnabledSave(SkeetoSettingsSnapshot& out) {
+	out.Print("tab_board=%d\n", TabBoardEnabled() ? 1 : 0);
 }
 
-static void TabBoardDoubleTapSave(FILE* f) {
-	fprintf(f, "tab_board_double_ms=%d\n", TabBoardDoubleTapMs());
+static void TabBoardDoubleTapSave(SkeetoSettingsSnapshot& out) {
+	out.Print("tab_board_double_ms=%d\n", TabBoardDoubleTapMs());
 }
 
 // Input bindings and the shared panel style keep their own parsers.
@@ -51,7 +51,7 @@ static const SkeetoSettingsField kTabBoardFields[] = {
 	SkeetoField("tab_board_show_primary", g_display.showPrimary).Alias(),
 	SkeetoField("tab_board_show_secondary", g_display.showSecondary).Alias(),
 	SkeetoField("tab_board_max_rows", g_display.maxRows).Normalize([](int v) -> int { return v <= 8 ? 8 : (v <= 12 ? 12 : (v <= 16 ? 16 : (v <= 24 ? 24 : 32))); }),
-	SkeetoCustomLines([](FILE* f) { PanelStyleSave(f, "tab_board_style_", g_display.style); }),
+	SkeetoCustomLines([](SkeetoSettingsSnapshot& out) { PanelStyleSave(out, "tab_board_style_", g_display.style); }),
 };
 
 static void TabBoardClaims(void* ctx, SkeetoSettingsVisitFn visit) {

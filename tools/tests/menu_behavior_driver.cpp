@@ -131,14 +131,16 @@ static void Replace(const char* name, void* with) {
 // ---- state ------------------------------------------------------------------------
 using Lines = std::vector<std::string>;
 static Lines Snapshot() {
-	FILE* f = nullptr;
-	tmpfile_s(&f);
-	SkeetoSettingsSaveAll(f);
-	rewind(f);
+	SkeetoSettingsSnapshot snapshot;
+	if (!SkeetoSettingsSaveAll(snapshot)) std::abort();
+	std::string_view text(snapshot.Data(), snapshot.Size());
 	Lines out;
-	char line[8192];
-	while (fgets(line, sizeof(line), f)) out.push_back(line);
-	fclose(f);
+	while (!text.empty()) {
+		const auto end = text.find('\n');
+		const auto length = end == text.npos ? text.size() : end + 1;
+		out.emplace_back(text.substr(0, length));
+		text.remove_prefix(length);
+	}
 	return out;
 }
 static std::string KeyOf(const std::string& line) { return line.substr(0, line.find('=')); }
@@ -383,15 +385,12 @@ static void Scenario(const char* name, int page, int sub, int digit) {
 
 // Every emitted key is fed to every other module's production parser. Any change in any
 // module's saved output means a second parser claims the key.
-static std::string Output(const SkeetoSettingsModule& m, FILE* f) {
-	rewind(f);
-	if (m.fields) SkeetoSettingsFieldsSave(f, m.fields, m.fieldCount);
-	else if (m.save) m.save(f);
-	const long size = ftell(f);
-	std::string out((size_t)(size > 0 ? size : 0), '\0');
-	rewind(f);
-	if (size > 0) out.resize(fread(&out[0], 1, (size_t)size, f));
-	return out;
+static std::string Output(const SkeetoSettingsModule& m) {
+	SkeetoSettingsSnapshot out;
+	if (m.fields) SkeetoSettingsFieldsSave(out, m.fields, m.fieldCount);
+	else if (m.save) m.save(out);
+	if (!out.Valid()) std::abort();
+	return std::string(out.Data(), out.Size());
 }
 static void Feed(const SkeetoSettingsModule& m, const std::string& key, const char* value) {
 	SkeetoSettingsFieldsLoad(m.fields, m.fieldCount, key.c_str(), value, m.exactKeys);
@@ -400,8 +399,6 @@ static void Feed(const SkeetoSettingsModule& m, const std::string& key, const ch
 static void Claims() {
 	const int count = SkeetoSettingsModuleCount();
 	std::map<std::string, int> owners;  // key -> module that writes it
-	FILE* f = nullptr;
-	tmpfile_s(&f);
 	for (int i = 0; i < count; ++i) {
 		const auto& module = *SkeetoSettingsModuleAt(i);
 		std::set<std::string> declared;
@@ -410,7 +407,7 @@ static void Claims() {
 		if (module.claims) module.claims(&declared, [](void* ctx, const char* key) {
 			static_cast<std::set<std::string>*>(ctx)->insert(key);
 		});
-		const std::string text = Output(module, f);
+		const std::string text = Output(module);
 		for (size_t at = 0, end; at < text.size(); at = end + 1) {
 			end = text.find('\n', at);
 			if (end == std::string::npos) end = text.size();

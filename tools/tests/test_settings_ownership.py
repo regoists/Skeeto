@@ -40,7 +40,7 @@ def calls(source: str, name: str):
 
 
 def written_keys(source: str):
-    for arguments in calls(source, "fprintf"):
+    for arguments in calls(source, "(?:fprintf|Print)"):
         # Adjacent literals form one format string.
         text = "".join(STRING.findall(arguments))
         yield from WRITTEN.findall(text)
@@ -99,7 +99,7 @@ def static_checks():
     broken = {
         "a.cpp": 'SkeetoField("shared_key", g_a),\nSkeetoSettingsRegisterFields("alpha", kA);',
         "b.cpp": 'if (!_stricmp(key, "Shared_Key")) {}\n'
-                 'fprintf(f, "other=%d\\n" "shared_key=%d\\n", 1, 2);\n'
+                 'out.Print("other=%d\\n" "shared_key=%d\\n", 1, 2);\n'
                  'SkeetoSettingsRegister({ "beta", &Save, &Load });',
     }
     report = conflicts(broken)
@@ -126,6 +126,7 @@ PROGRAM = r'''
 #include <cstring>
 #include <string>
 #include "settings/skeeto_settings_registry.h"
+#include "test_support/settings_capture.h"
 #include "settings/skeeto_settings_file_save.h"
 
 void Log(const char*, ...) {}
@@ -136,7 +137,7 @@ static int g_atomic = 2;
 static const SkeetoSettingsField kFirst[] = {
     SkeetoField("toggle", g_toggle),
     SkeetoField("step", g_step).Clamp(1, 8).OnSet([] { ++g_sets; }),
-    SkeetoCustomLines([](FILE* f) { fputs("name=x\n", f); }),
+    SkeetoCustomLines([](SkeetoSettingsSnapshot& out) { out.Print("name=x\n"); }),
     SkeetoField("strict", g_strict).Reject(0, 9),
     SkeetoField("old_step", g_step).Alias(),
     SkeetoField("kept", g_kept).KeepOnReset(),
@@ -148,7 +149,7 @@ static void FirstClaims(void* ctx, SkeetoSettingsVisitFn visit) { visit(ctx, "na
 static std::string Saved() {
     FILE* f = nullptr;
     assert(!tmpfile_s(&f) && f);
-    assert(SkeetoSettingsSaveAll(f));
+    assert(WriteRegisteredSettingsForFixture(f));
     rewind(f);
     char text[512]{};
     fread(text, 1, sizeof(text) - 1, f);
@@ -176,14 +177,14 @@ static void WriteOriginal(const char* path, std::string& original) {
 static bool SaveBlocked(const char* path, const std::string& original) {
     {
         SettingsFileSave save(path);
-        if (!save.Stream() || SkeetoSettingsSaveAll(save.Stream())) return false;
+        if (!save.Stream() || WriteRegisteredSettingsForFixture(save.Stream())) return false;
     }
     return Read(path) == original;
 }
 
 static bool g_suite = false, g_suiteOther = true;
 static int g_alias = 3;
-static void SuiteSave(FILE* f) { fprintf(f, "hud_signal_crosshair=%d\n", g_suite ? 1 : 0); }
+static void SuiteSave(SkeetoSettingsSnapshot& out) { out.Print("hud_signal_crosshair=%d\n", g_suite ? 1 : 0); }
 static void SuiteLoad(const char* key, const char* value) {
     if (!_stricmp(key, "hud_signal_crosshair")) g_suite = atoi(value) != 0;
 }
@@ -192,17 +193,17 @@ static void SuiteClaims(void* ctx, SkeetoSettingsVisitFn visit) { char key[48] =
     strcpy_s(key, "hud_signal_mission");
     visit(ctx, key); }
 static void SuiteClaimsCase(void* ctx, SkeetoSettingsVisitFn visit) { visit(ctx, "HUD_SIGNAL_CROSSHAIR"); }
-static void OtherSuiteSave(FILE* f) { fprintf(f, "hud_signal_crosshair=%d\n", g_suiteOther ? 1 : 0); }
+static void OtherSuiteSave(SkeetoSettingsSnapshot& out) { out.Print("hud_signal_crosshair=%d\n", g_suiteOther ? 1 : 0); }
 static void OtherSuiteLoad(const char* key, const char* value) {
     if (!_stricmp(key, "hud_signal_crosshair")) g_suiteOther = atoi(value) != 0;
 }
-static void OptionalSave(FILE*) {}
+static void OptionalSave(SkeetoSettingsSnapshot&) {}
 static void OptionalLoad(const char*, const char*) {}
 static void OptionalClaims(void* ctx, SkeetoSettingsVisitFn visit) { visit(ctx, "optional_suite_key"); }
 static void PanelClaims(void* ctx, SkeetoSettingsVisitFn visit) { visit(ctx, "panel_bg"); }
-static void PanelSave(FILE* f) { fputs("panel_bg=1\n", f); }
+static void PanelSave(SkeetoSettingsSnapshot& out) { out.Print("panel_bg=1\n"); }
 static void PanelLoad(const char*, const char*) {}
-static void NoClaimsSave(FILE* f) { fputs("orphan=1\n", f); }
+static void NoClaimsSave(SkeetoSettingsSnapshot& out) { out.Print("orphan=1\n"); }
 static void NoClaimsLoad(const char*, const char*) {}
 
 static const SkeetoSettingsField kCross[] = { SkeetoField("hud_signal_crosshair", g_toggle) };
@@ -248,7 +249,7 @@ static int Collide(const char* mode) {
         assert(g_suite);
         FILE* f = nullptr;
         assert(!fopen_s(&f, path, "wb") && f);
-        assert(SkeetoSettingsSaveAll(f));
+        assert(WriteRegisteredSettingsForFixture(f));
         fclose(f);
         const std::string saved = Read(path);
         int hits = 0;
@@ -313,7 +314,7 @@ int main(int argc, char** argv) {
     assert(!_stricmp(failure.key, "step") && !strcmp(failure.owner, "first"));
     {
         SettingsFileSave save(path);
-        assert(save.Stream() && !SkeetoSettingsSaveAll(save.Stream()));
+        assert(save.Stream() && !WriteRegisteredSettingsForFixture(save.Stream()));
     }
     assert(Read(path) == original);
 }

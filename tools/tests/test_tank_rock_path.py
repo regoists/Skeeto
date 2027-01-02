@@ -15,6 +15,7 @@ DWORD TestTick() { return tick; }
 #undef GetTickCount
 #include "settings/skeeto_settings_registry.cpp"
 #include "settings/skeeto_settings_fields.cpp"
+#include "test_support/settings_capture.h"
 #include "settings/skeeto_tank_rock_path_settings.cpp"
 #include <cassert>
 #include <limits>
@@ -112,7 +113,7 @@ int main() {
 	assert(TankRockPathEnabled());
 	FILE* temp = nullptr;
 	assert(tmpfile_s(&temp) == 0 && temp);
-	assert(SkeetoSettingsSaveAll(temp));
+	assert(WriteRegisteredSettingsForFixture(temp));
 	rewind(temp);
 	char text[40]{};
 	assert(fgets(text, sizeof text, temp) && std::strcmp(text,"world_tank_rock_path=1\n") == 0);

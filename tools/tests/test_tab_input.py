@@ -16,8 +16,9 @@ SOURCE = r'''
 #include <string>
 #include <vector>
 #include "settings/skeeto_settings_registry.h"
+#include "test_support/settings_capture.h"
 static void TabBoardResetSettings() { SkeetoSettingsResetAll(); }
-static void TabBoardSaveSettings(FILE* f) { assert(SkeetoSettingsSaveAll(f)); }
+static void TabBoardSaveSettings(FILE* f) { assert(WriteRegisteredSettingsForFixture(f)); }
 static bool TabBoardLoadSetting(const char* line) {
     const char* eq = strchr(line, '=');
     if (!eq || eq <= line || (size_t)(eq - line) >= 64) return false;

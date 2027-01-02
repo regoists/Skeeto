@@ -148,6 +148,7 @@
 #include <cstdlib>
 #include <atomic>
 #include <new>
+#include <memory>
 #include "clientux/combat/skeeto_style.h"
 #include "platform/skeeto_game_files.h"
 #include "platform/skeeto_background.h"
@@ -898,17 +899,21 @@ void SaveSettings() {
 	ClampCacheOffloadHud();
 	char path[MAX_PATH]{};
 	SettingsFilePath(path, sizeof(path));
-	SettingsFileSave save(path);
-	FILE* f = save.Stream();
-	if (!f) { RuntimeEvent("Settings", "save-unavailable"); return; }
+	if (SettingsSavesBlocked()) return;
+	std::unique_ptr<SkeetoSettingsSnapshot> snapshot(new (std::nothrow) SkeetoSettingsSnapshot);
+	if (!snapshot) { RuntimeEvent("Settings", "save-unavailable"); return; }
 	TexXhairRememberCurrent();
 	const char* ci = DlcGetSelected("ci");
 	const char* si = DlcGetSelected("si");
 	const char* ff = DlcGetSelected("ff");
 	const char* fx = DlcGetSelected("fx");
-	save.WritePreservedNotes();
-	if (!SkeetoSettingsSaveAll(f)) { RuntimeEvent("Settings", "write-failed"); return; }
-	if (!save.Commit()) { RuntimeEvent("Settings", "commit-failed"); return; }
+	if (!SkeetoSettingsSaveAll(*snapshot)) { RuntimeEvent("Settings", "write-failed"); return; }
+	switch (CommitSettingsSnapshot(path, *snapshot)) {
+	case SettingsCommitResult::Unavailable: RuntimeEvent("Settings", "save-unavailable"); return;
+	case SettingsCommitResult::WriteFailed: RuntimeEvent("Settings", "write-failed"); return;
+	case SettingsCommitResult::CommitFailed: RuntimeEvent("Settings", "commit-failed"); return;
+	case SettingsCommitResult::Saved: break;
+	}
 	CancelDeferredSettingsSave();
 	Log("settings: saved ci=%s si=%s ff=%d/%s sound=%d sfxVol=%d icon=%d hitMode=%d siVis=%d siSnd=%d killFx=%d fx=%s xhair=%d ring=%d",
 		(ci && ci[0]) ? ci : "off", (si && si[0]) ? si : "off",

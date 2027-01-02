@@ -47,6 +47,7 @@ def main():
 #include "nativeui/skeeto_nativeui_config.h"
 #include <cassert>
 #include "settings/skeeto_nativeui_settings.h"
+#include "test_support/settings_capture.h"
 struct NativeUiMenuItem {sknativeui::Field field;};
 static int g_nativeUiMenuSelection[2]{},g_menuPage=0,g_menuSub=2;
 static void MenuNavigate(int page, int sub = 0, int = -1, int = -2) { g_menuPage = page; g_menuSub = sub; }
@@ -156,13 +157,14 @@ int main() {
     assert(chat.v[BgAlpha] == 100);
     assert(!ReadLine(chat, 0, "chat_ui_enabled=99999999999999999999999"));
     FILE* f = tmpfile(); assert(f);
-    Save(f, chat, 0); rewind(f);
+    SkeetoSettingsSnapshot snapshot;
+    Save(snapshot, chat, 0); assert(WriteSnapshotForFixture(f, snapshot)); rewind(f);
     Config restored = Defaults(0); char line[128];
     while (fgets(line, sizeof(line), f)) assert(ReadLine(restored, 0, line));
     fclose(f);
     for (int i=0;i<Count;++i) assert(chat.v[i] == restored.v[i]);
     NativeUiStore(0,chat);NativeUiStore(1,console);
-    f=tmpfile();assert(f);NativeUiSave(f);rewind(f);NativeUiLoadDefaults();
+    f=tmpfile();assert(f);snapshot.Reset();NativeUiSave(snapshot);assert(WriteSnapshotForFixture(f, snapshot));rewind(f);NativeUiLoadDefaults();
     while(fgets(line,sizeof(line),f))assert(NativeUiLoadLine(line));
     fclose(f);
     assert(NativeUiConfig(0).v[AlphaStep]==8 && NativeUiConfig(1).v[AlphaStep]==12);

@@ -94,6 +94,7 @@ int main(){
 #include <cstdio>
 #include <cstring>
 #include "settings/skeeto_settings_registry.h"
+#include "test_support/settings_capture.h"
 #include <initializer_list>
 static bool g_ammoSegAbs=false;
 static int g_ammoSegOffX=0,g_ammoSegOffY=0;
@@ -154,7 +155,7 @@ int main(){
  assert(g_overlayHudSettings.ammo.scale==200 && g_overlayHudSettings.reload.size==28);
  assert(g_overlayHudSettings.fire.offsetY==-4096);
  FILE* out = tmpfile();
- assert(out && SkeetoSettingsSaveAll(out));
+ assert(out && WriteRegisteredSettingsForFixture(out));
  rewind(out);
  g_overlayHudSettings = {};
  OverlayHudSettingsLoadBegin();

@@ -90,15 +90,16 @@ void SkeetoSettingsResetAll() {
 	}
 }
 
-bool SkeetoSettingsSaveAll(FILE* f) {
-	if (!f || g_firstFailure.reason) return false;
+bool SkeetoSettingsSaveAll(SkeetoSettingsSnapshot& out) {
+	if (g_firstFailure.reason) return false;
+	out.Reset();
 	for (int i = 0; i < g_modN; ++i) {
 		if (g_mods[i].fields)
-			SkeetoSettingsFieldsSave(f, g_mods[i].fields, g_mods[i].fieldCount);
+			SkeetoSettingsFieldsSave(out, g_mods[i].fields, g_mods[i].fieldCount);
 		else if (g_mods[i].save)
-			g_mods[i].save(f);
+			g_mods[i].save(out);
 	}
-	return true;
+	return out.Valid();
 }
 
 void SkeetoSettingsLoadDispatch(const char* key, const char* value) {

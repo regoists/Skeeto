@@ -1,4 +1,5 @@
 #pragma once
+#include "settings/skeeto_settings_snapshot.h"
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -63,8 +64,8 @@ inline bool ReadLine(Config& c, int target, const char* line) {
     }
     return false;
 }
-inline void Save(FILE* f, const Config& c, int target) {
-    for (int i=0;i<Count;++i) if(Applies((Field)i,target))fprintf(f,"%s%s=%d\n",Prefix(target),kFields[i].key,c.v[i]);
+inline void Save(SkeetoSettingsSnapshot& out, const Config& c, int target) {
+    for (int i=0;i<Count;++i) if(Applies((Field)i,target)) out.Print("%s%s=%d\n",Prefix(target),kFields[i].key,c.v[i]);
 }
 inline uint32_t Pack(int rgb, int alpha) {
     return ((uint32_t)(alpha*255/100)<<24) | ((rgb&255)<<16) | (rgb&0xff00) | ((rgb>>16)&255);

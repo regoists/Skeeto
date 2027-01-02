@@ -174,6 +174,16 @@ def check_audio_modes(exe: Path, work: Path) -> None:
         assert set(expected) <= set(saved.decode("utf-8").splitlines())
 
 
+def check_large_snapshot(exe: Path, work: Path, default: bytes):
+    # The largest dynamic table must fit. Preserved comments have no snapshot cap.
+    note = "# " + "x" * (140 * 1024) + "\r\n"
+    rows = [f"xhair_tex_t{i}={'m' * 76}{i:03d},123,1" for i in range(256)]
+    saved = run_probe(exe, work / "full-catalog", note + default.decode() + "\n".join(rows) + "\n")
+    assert saved.startswith(note.encode()) and b"clock=" in saved
+    assert [line for line in saved.decode().splitlines() if line.startswith("xhair_tex_t")] == rows
+    assert run_probe(exe, work / "full-catalog", None) == saved
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--write-golden", action="store_true")
@@ -185,6 +195,7 @@ def main():
         default = run_probe(exe, work / "default", None)
         check_team_layout(exe, work)
         check_audio_modes(exe, work)
+        check_large_snapshot(exe, work, default)
         golden = None
         if not args.write_golden:
             golden = sections(GOLDEN.read_text(encoding="utf-8").splitlines())

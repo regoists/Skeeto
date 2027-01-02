@@ -67,7 +67,7 @@ class SupplyRadarIntegration(unittest.TestCase):
     def test_all_settings_save_and_load(self):
         save = block(NAV_SETTINGS, r"^(?:static )?void NavigationSettingsSave\(")
         load = block(NAV_SETTINGS, r"^static void NavigationSettingsLoad\(")
-        self.assertRegex(save, r"for \(int i = 0; i < skeeto_nav::kRadarSettingCount; \+\+i\)\s*fprintf\(f,.*RadarKey\(i\).*RadarGet\(i\)")
+        self.assertRegex(save, r"for \(int i = 0; i < skeeto_nav::kRadarSettingCount; \+\+i\)\s*out\.Print\(.*RadarKey\(i\).*RadarGet\(i\)")
         self.assertIn('"supply_radar_", 13', load)
         self.assertIn("skeeto_nav::RadarSet(i, v);", load)
         self.assertNotIn('"supply_radar_", 13', RUNTIME)
@@ -180,11 +180,13 @@ void SkeetoOpenRootDoc(const char*,const wchar_t*) {++docsOpened;}
 void HomeInput(int digit) {
 ''' + root_input + "\n}\n"
         nav_save = block(NAV_SETTINGS, r"^(?:static )?void NavigationSettingsSave\(")
-        save = re.search(r"for \(int i = 0; i < skeeto_nav::kRadarSettingCount; \+\+i\)\s*fprintf\(f,[^;]+;", nav_save).group()
+        save = re.search(r"for \(int i = 0; i < skeeto_nav::kRadarSettingCount; \+\+i\)\s*out\.Print\([^;]+;", nav_save).group()
         nav_load = block(NAV_SETTINGS, r"^static void NavigationSettingsLoad\(")
         load_body = nav_load[nav_load.index("{") + 1:nav_load.rindex("}")]
         persistence = (
-            "\nvoid SaveRadar(FILE* f) {" + save + "}\n"
+            "\n#include \"settings/skeeto_settings_snapshot.h\"\n"
+            "void SaveRadar(FILE* f) {SkeetoSettingsSnapshot out;" + save +
+            "assert(out.Valid() && fwrite(out.Data(),1,out.Size(),f)==out.Size());}\n"
             "void LoadRadarKey(const char* key,const char* value) {" + load_body + "}\n"
             "void LoadRadar(FILE* f) {char line[256]; while(fgets(line,sizeof(line),f)) {"
             "char* eq=strchr(line,'='); if(!eq) continue; *eq=0; char* value=eq+1;"

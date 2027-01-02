@@ -541,8 +541,8 @@ void PaintCounter(DWORD now, int glyphs, int sw, int sh, bool preview) {
 }
 
 // The stored mode keeps the historical values: 3 meant "All, cumulative", 4 is DamageOnly.
-void SaveMode(FILE* f) {
-    fprintf(f, "script_damage_kills_mode=%d\n",
+void SaveMode(SkeetoSettingsSnapshot& out) {
+    out.Print("script_damage_kills_mode=%d\n",
         g_damageKillHud.mode == DamageKillPopupMode::DamageOnly ? 4 : static_cast<int>(g_damageKillHud.mode));
 }
 void LoadMode(const char* key, const char* value) {

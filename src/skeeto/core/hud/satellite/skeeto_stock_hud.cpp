@@ -812,8 +812,8 @@ void HudHideFinishSettings() {
 }
 
 // The master is derived from the parts on save and only migrated on load.
-static void HudHideMasterSave(FILE* f) {
-	fprintf(f, "hud_hide=%d\n", (g_stockHud.team || g_stockHud.weapon || g_stockHud.pickup
+static void HudHideMasterSave(SkeetoSettingsSnapshot& out) {
+	out.Print("hud_hide=%d\n", (g_stockHud.team || g_stockHud.weapon || g_stockHud.pickup
 		|| g_stockHud.progress || g_stockHud.tips) ? 1 : 0);
 }
 

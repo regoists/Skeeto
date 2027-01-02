@@ -460,8 +460,8 @@ void CfMeleeObserve(int source, const char* raw, int flags) {
 
 // ============================== 设置持久化 ==============================
 namespace {
-static void CfXhairTuneSave(FILE* f) {
-	fprintf(f, "cf_xhair_tune=%d,%d,%d,%d,%d\n",
+static void CfXhairTuneSave(SkeetoSettingsSnapshot& out) {
+	out.Print("cf_xhair_tune=%d,%d,%d,%d,%d\n",
 		g_cfXhairTune.color, g_cfXhairTune.size, g_cfXhairTune.length,
 		g_cfXhairTune.gap, g_cfXhairTune.thick);
 }
