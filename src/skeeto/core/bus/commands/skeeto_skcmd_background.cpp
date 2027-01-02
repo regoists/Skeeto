@@ -3,16 +3,12 @@
 #include "settings/skeeto_settings_save_schedule.h"
 #include "ui_main/skeeto_mainui_background.h"
 #include "platform/skeeto_background.h"
+#include "clientux/loading/skeeto_fastload_game_pump.h"
 #include "settings/skeeto_background_settings.h"
 #include "settings/skeeto_settings_file_save.h"
 #include <Windows.h>
 #include <atomic>
 #include <cstring>
-
-inline int SkCmdArgC(const int* cmd) { return CmdArgC(cmd); }
-inline const char* SkCmdArg(const int* cmd, int i) { return CmdArg(cmd, i); }
-
-#include "clientux/loading/skeeto_fastload_game_pump.h"
 
 void SkCmd_FastLoad(int* cmd) {
 	const int argc = CmdArgC(cmd);

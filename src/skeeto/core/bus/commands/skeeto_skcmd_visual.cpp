@@ -24,12 +24,7 @@
 #include <cstdio>
 #include <cstring>
 
-inline int SkCmdArgC(const int* cmd) { return CmdArgC(cmd); }
-inline const char* SkCmdArg(const int* cmd, int i) { return CmdArg(cmd, i); }
-
-bool WorldNamesParseInt(const char* text, int lo, int hi, int* out);
-
-bool SurvivorGlowParseHex(const char* s, int* out) {
+static bool SurvivorGlowParseHex(const char* s, int* out) {
 	if (!s || !out) return false;
 	if (*s == '#') ++s;
 	else if (s[0] == '0' && (s[1] == 'x' || s[1] == 'X')) s += 2;
@@ -40,7 +35,7 @@ bool SurvivorGlowParseHex(const char* s, int* out) {
 	return true;
 }
 
-void SkCmd_SurvivorGlow(int* cmd, int character, const char* commandName) {
+static void SkCmd_SurvivorGlow(int* cmd, int character, const char* commandName) {
 	if (character < 0 || character >= kTeamHudCharMax) return;
 	bool changed = false;
 	if (CmdArgC(cmd) >= 2) {
@@ -107,7 +102,7 @@ void SkCmd_WorldNamesColor(int* cmd) {
  if(argc==2&&!_stricmp(CmdArg(cmd,1),"default")) g_teamWorldNamesColor=RGB(210,235,255);
  else if(argc==4) {
   int r=0,g=0,b=0;
-  if(!WorldNamesParseInt(CmdArg(cmd,1),0,255,&r)||!WorldNamesParseInt(CmdArg(cmd,2),0,255,&g)||!WorldNamesParseInt(CmdArg(cmd,3),0,255,&b)) {ConEcho("[Skeeto] Usage: skeeto_world_names_color R G B (0..255) | default");return;}
+  if(!SkCmdParseBoundedAt(cmd,1,0,255,&r)||!SkCmdParseBoundedAt(cmd,2,0,255,&g)||!SkCmdParseBoundedAt(cmd,3,0,255,&b)) {ConEcho("[Skeeto] Usage: skeeto_world_names_color R G B (0..255) | default");return;}
   g_teamWorldNamesColor=RGB(r,g,b);
  } else if(argc!=1) {ConEcho("[Skeeto] Usage: skeeto_world_names_color R G B | default");return;}
  if(argc!=1) SaveSettings();
@@ -117,7 +112,7 @@ void SkCmd_WorldNamesSize(int* cmd) {
  if(CmdArgC(cmd)==2) {
   int value=0;
   if(!_stricmp(CmdArg(cmd,1),"default")) value=14;
-  else if(!WorldNamesParseInt(CmdArg(cmd,1),12,22,&value)) {ConEcho("[Skeeto] Usage: skeeto_world_names_size 12..22 | default");return;}
+  else if(!SkCmdParseBoundedAt(cmd,1,12,22,&value)) {ConEcho("[Skeeto] Usage: skeeto_world_names_size 12..22 | default");return;}
   g_teamWorldNamesSize=(value+1)&~1;SaveSettings();
  } else if(CmdArgC(cmd)!=1) {ConEcho("[Skeeto] Usage: skeeto_world_names_size 12..22 | default");return;}
  char out[96]{};snprintf(out,sizeof(out),"skeeto_world_names_size %d",g_teamWorldNamesSize);ConEcho(out);
@@ -184,7 +179,7 @@ void SkCmd_SpotlightColor(int* cmd) {
 		g_spotlightColorR, g_spotlightColorG, g_spotlightColorB);
 	ConEcho(out);
 }
-void SkCmdPanelBgRgb(int* cmd, PanelStyle* style, const char* command) {
+static void SkCmdPanelBgRgb(int* cmd, PanelStyle* style, const char* command) {
 	if (!style || !command) return;
 	if (CmdArgC(cmd) == 1) {
 		char out[128]{};

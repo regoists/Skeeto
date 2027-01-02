@@ -15,9 +15,6 @@
 #include <cstdio>
 #include <cstring>
 
-inline int SkCmdArgC(const int* cmd) { return CmdArgC(cmd); }
-inline const char* SkCmdArg(const int* cmd, int i) { return CmdArg(cmd, i); }
-
 bool LocalBugTeleport();
 
 static void SkCmd_SetClientOption(int* cmd, bool* option, const char* name) {
