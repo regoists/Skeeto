@@ -91,6 +91,7 @@
 #include "clientux/system/skeeto_tank_predict_externs.h"
 #include "clientux/system/skeeto_throw_land_externs.h"
 #include "bus/skeeto_hub_menu_externs.h"
+#include "bus/skeeto_runtime_log.h"
 #include "hud/world/skeeto_world_notice.h"
 #include "hud/world/skeeto_tank_rock_notice.h"
 #include "menu/shell/skeeto_menu_return.h"
@@ -407,8 +408,6 @@ static void ClientUxApplyMapStableCvars();
 // eats 0–9/Esc/... while menu open so binds (slot*) do not fire. No heal loop.
 // No SaveSettings/ClientCmd inside the detour. No slot1–10 ConCommand wrap.
 // =============================================================================
-// Debug log to game-root skeeto.log. Missing ini key = off (old and new users).
-// g_optDebugLog -> skeeto_menu_shell_settings.*
 
 // g_optIcon / hit_mode / style channels -> skeeto_hit_feedback_settings.*
 // g_optBossHitActiveOnly → skeeto_clientux_settings.*
@@ -471,8 +470,6 @@ int g_wmsMenuSel = 0; // 0 master, 1 si, 2 common
 // g_optLocalViewRoll → skeeto_listen_local_settings.*
 // supply_scan_* settings → skeeto_scan_outline_settings.*
 // local_view_roll_* → skeeto_listen_local_settings.*
-// Edit-keys list Skeeto section (菜单样式第 2 页 [3])。特例：默认开（INI 无此键即开）。
-// g_optKbListSection -> skeeto_menu_shell_settings.*
 // Main-menu-only Background Engine. Missing config key stays disabled.
 // g_optBackgroundEngine -> skeeto_background_settings.*
 // g_optSktCvarRemember -> skeeto_escmenu_settings.*

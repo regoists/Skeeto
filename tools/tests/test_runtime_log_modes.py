@@ -5,8 +5,7 @@ import subprocess
 
 def test_log():
     source = (Path(__file__).resolve().parents[2]/"src/skeeto/core/bus/skeeto_runtime_log.cpp").read_text(encoding="utf8")
-    header = (Path(__file__).resolve().parents[2]/"src/skeeto/core/bus/skeeto_hub_menu_externs.h").read_text(encoding="utf8")
-    writer = header[header.index("enum class LogState"):header.index("extern int g_debugLogLaunch")]
+    writer = '#include "bus/skeeto_runtime_log.h"\n'
     writer += source[source.index("static SRWLOCK s_logLock"):]
     paint=(Path(__file__).resolve().parents[2]/"src/skeeto/core/ui_main/skeeto_mainui_paint_frame.cpp").read_text(encoding="utf8")
     writer += """
@@ -78,8 +77,11 @@ int main(){
     FILE* info=fopen("left4dead2/steam.inf","w");
     fputs("PatchVersion=2.2.4.3\\n",info);
     fclose(info);
-    g_optDebugLog=2;
-    RequestLogMode(2);
+    assert(RuntimeLogSelectedMode()==0);
+    for(int expected:{2,1,0,2}){
+        assert(RuntimeLogCycleMode());
+        assert(RuntimeLogSelectedMode()==expected && g_optDebugLog==expected && s_requested.load()==expected);
+    }
     assert(!g_log && RuntimeLogState()==LogState::Pending);
     LogWorkerPump();
     assert(g_log && RuntimeLogState()==LogState::Active);
@@ -105,6 +107,8 @@ int main(){
     for(int i=0;i<10000;++i) RuntimeEvent("MainUI","panel-missing");
     assert(s_logBytes==before);
     g_debugLogLaunch=1;
+    assert(!RuntimeLogCycleMode() && RuntimeLogSelectedMode()==1 && g_optDebugLog==2);
+    assert(s_requested.load()==-1);
     LogOpenIfEnabled();
     const unsigned fullStart=s_logBytes;
     Log("detail=%d",42);
@@ -170,20 +174,20 @@ int main(){
     LogWorkerPump();
     assert(!g_log && RuntimeLogState()==LogState::Limit);
     s_processBytes=used;
-    RequestLogMode(2);
+    s_requested.store(2);
     LogWorkerPump();
     assert(LastLogEnd()==LogState::Limit);
     RuntimeEvent("Core","closing-limit");
     s_processBytes=kProcessBudget;
-    RequestLogMode(0);
+    s_requested.store(0);
     LogWorkerPump();
     assert(RuntimeLogState()==LogState::Off && LastLogEnd()==LogState::Limit);
     s_processBytes=used;
-    RequestLogMode(1);
+    s_requested.store(1);
     LogWorkerPump();
     assert(RuntimeLogState()==LogState::Active && LastLogEnd()==LogState::Limit);
     failClose=true;
-    RequestLogMode(2);
+    s_requested.store(2);
     LogWorkerPump();
     failClose=false;
     assert(RuntimeLogState()==LogState::Active && LastLogEnd()==LogState::Failed);
@@ -197,18 +201,18 @@ int main(){
     assert(RuntimeLogState()==LogState::Failed);
     Log("unwritable");
     s_processBytes=kProcessBudget;
-    RequestLogMode(2);
+    s_requested.store(2);
     LogWorkerPump();
     assert(RuntimeLogState()==LogState::Limit);
-    RequestLogMode(1);
-    RequestLogMode(0);
+    s_requested.store(1);
+    s_requested.store(0);
     LogWorkerPump();
     assert(RuntimeLogState()==LogState::Off);
     LogClose();
 }
 """,encoding="utf8")
         exe=cpp.with_suffix(".exe")
-        subprocess.run(["g++","-std=c++17",str(cpp),"-o",str(exe)],check=True)
+        subprocess.run(["g++","-std=c++17","-I",str(core),str(cpp),"-o",str(exe)],check=True)
         subprocess.run([str(exe)],cwd=tmp,check=True)
         logs=list((Path(tmp)/"saved").glob("????-??-??/Skeeto_*.log"))
         assert len(logs)==7, logs

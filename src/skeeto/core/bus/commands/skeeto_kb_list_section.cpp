@@ -1,7 +1,7 @@
 #include "bus/commands/skeeto_kb_list_section.h"
 #include "shared/skeeto_runtime.h"
 #include "bus/skeeto_paint_snapshot.h"
-#include "bus/commands/skeeto_kb_list_bus_externs.h"
+#include "settings/skeeto_menu_shell_settings.h"
 #include "bus/commands/skeeto_kb_section_files.h"
 #include "shared/ui_ids/interface.generated.h"
 #include <Windows.h>

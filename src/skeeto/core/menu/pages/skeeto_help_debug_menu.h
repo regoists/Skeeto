@@ -1,6 +1,6 @@
 #pragma once
 #include "menu/shell/skeeto_menu_page.h"
-#include "bus/skeeto_hub_menu_externs.h"
+#include "bus/skeeto_runtime_log.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "menu/shell/skeeto_menu_navigate.h"
 #include "menu/shell/skeeto_menu_layout.h"
@@ -64,7 +64,7 @@ for (int i = MenuRowBegin(kHelpDebugMenuItems, g_menuSub); i < MenuRowEnd(kHelpD
 	MenuRowStyle rowColor = cText;
 	switch (kHelpDebugMenuItems[i].action) {
 	case HelpDebugMenuAction::ToggleDebugLog: {
-		const int mode = g_debugLogLaunch ? g_debugLogLaunch : g_optDebugLog;
+		const int mode = RuntimeLogSelectedMode();
 		swprintf_s(buf, 192, UiText(UiId::Text_305b68ab, L"[1] 平台运行日志 %s"),
 			mode == 2 ? (UiText(UiId::DebugLogLight, L"轻量")) : mode == 1 ? (UiText(UiId::DebugLogFull, L"完整")) : onoff(false));
 		const auto state = RuntimeLogState();

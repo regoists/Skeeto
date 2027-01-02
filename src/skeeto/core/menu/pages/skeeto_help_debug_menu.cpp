@@ -4,7 +4,7 @@
 #include "shared/ui_ids/menu.generated.h"
 #include "menu/pages/skeeto_support.h"
 #include "menu/shell/skeeto_menu_layout.h"
-#include "bus/skeeto_hub_menu_externs.h"
+#include "bus/skeeto_runtime_log.h"
 #include "menu/shell/skeeto_menu_navigate.h"
 #include "settings/skeeto_settings_save_schedule.h"
 #include "ui_main/skeeto_mainui_layout_types.h"
@@ -23,12 +23,10 @@ bool HelpDebugMenuKey(int digit) {
 	if (!item) return true;
 	switch (item->action) {
 	case HelpDebugMenuAction::ToggleDebugLog:
-		if (g_debugLogLaunch) {
+		if (!RuntimeLogCycleMode()) {
 			EngClientCmd("play buttons/button10");
 			return true;
 		}
-		g_optDebugLog = g_optDebugLog == 0 ? 2 : g_optDebugLog == 2 ? 1 : 0;
-		RequestLogMode(g_optDebugLog);
 		SaveSettings();
 		EngClientCmd("play buttons/button14");
 		return true;
