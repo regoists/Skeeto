@@ -6,7 +6,6 @@ void MemoryHudCompact(wchar_t (&out)[96]);
 void MemoryHudWorkerPump();
 void MemoryDatacachePump();
 void MemoryHudPaint();
-void MemoryHudInvalidateFont();
 void MemoryHudNudgeScreen(int dx, int dy);
 void MemoryHudResetRuntime();
 void MemoryHudCmdClearDatacache(int*);

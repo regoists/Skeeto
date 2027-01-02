@@ -34,8 +34,6 @@ static bool g_memoryClearDcHaveLast = false;
 static std::atomic_bool g_memoryClearDcPending{false};
 static std::atomic_bool g_memoryClearDcManual{false};
 static bool g_memoryDcClearing = false;
-unsigned long g_memoryHudFontSmId = 0;
-int g_memoryHudFontSmTall = 0;
 static DWORD g_memoryHudSampleAt = 0;
 static unsigned int g_memoryDcBytes = 0;
 static unsigned int g_memoryDcLimitBytes = 0;
@@ -55,11 +53,6 @@ static int g_memoryBridgeState = 0; // 0=not resolved, 1=cache ready, 2=unavaila
 static HMODULE g_memoryDcModule = nullptr;
 static void* g_memoryDataCache = nullptr;
 static bool g_memoryDcFaulted = false;
-
-void MemoryHudInvalidateFont() {
-	g_memoryHudFontSmId = 0;
-	g_memoryHudFontSmTall = 0;
-}
 
 void MemoryHudNudgeScreen(int dx, int dy) {
 	HudNudgeAbs(&g_memoryHudAbs, &g_memoryHudOffX, &g_memoryHudOffY,
@@ -722,7 +715,6 @@ void MemoryHudApplyEdit(MemoryHudEdit edit, int direction) {
 	case MemoryHudEdit::AdjustFont:
 		g_memoryHudFont = ClampAdd(g_memoryHudFont, direction * kHudFontStep, kHudFontMin, kHudFontMax);
 		g_memoryHudLayoutFont = g_memoryHudFont;
-		MemoryHudInvalidateFont();
 		break;
 	case MemoryHudEdit::AdjustScale:
 		g_memoryHudScale = HudClampScale(ClampAdd(g_memoryHudScale, direction * kHudScaleStep, kHudScaleMin, kHudScaleMax));

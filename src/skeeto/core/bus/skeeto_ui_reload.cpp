@@ -19,8 +19,6 @@
 #include "clientux/combat/skeeto_client_dmg_num.h"
 #include "hud/satellite/skeeto_clock_hud.h"
 #include "hud/satellite/skeeto_elim_hud.h"
-#include "hud/satellite/skeeto_netgraph_hud.h"
-#include "hud/satellite/skeeto_memory_hud.h"
 #include "hud/satellite/skeeto_cache_offload_hud.h"
 #include "hud/satellite/skeeto_si_presence_hud.h"
 #include "hud/satellite/skeeto_voice_hud.h"
@@ -125,7 +123,6 @@ static void SktUiDropAllFonts() {
 	ClientDmgNumInvalidateFonts();
 	ClockInvalidateFont();
 	ElimHudInvalidateSpeedTimerFonts();
-	MemoryHudInvalidateFont();
 	CacheOffloadHudInvalidateFont();
 	VoiceHudInvalidateFont();
 	FinaleHudInvalidateFont();
