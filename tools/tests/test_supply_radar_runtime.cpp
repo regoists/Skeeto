@@ -24,7 +24,7 @@ int EntHighestIndex(){++calls;return highestIndex;}
 int EngLocal(){++calls;return 1;}
 bool EngInGame(){++calls;return false;}
 bool ListenCampaignFlowPercent(int*){return false;}
-const wchar_t* const g_uiEnglishText[static_cast<std::size_t>(UiId::Count)]{};
+const wchar_t* const g_uiEnglishText[kUiTextCapacity]{};
 void SurfColor(int,int,int,int){}
 void SurfFill(int,int,int,int){}
 void SurfTextAt(unsigned long,int,int,COLORREF,const wchar_t*){}

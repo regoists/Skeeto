@@ -24,7 +24,7 @@
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "platform/skeeto_background_externs.h"
 #include "settings/skeeto_settings_save_schedule.h"
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/main.generated.h"
 #include "ui_main/skeeto_mainui_paint.h"
 #include "ui_main/skeeto_mainui_shell_state.h"
 

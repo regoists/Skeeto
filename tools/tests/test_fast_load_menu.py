@@ -45,6 +45,7 @@ native.FIXTURE = r'''
 #define _CRT_SECURE_NO_WARNINGS
 #include "clientux/loading/skeeto_fast_load.h"
 #include "shared/skeeto_ui_text.cpp"
+#include "shared/ui_ids/system.generated.h"
 #include "menu/shell/skeeto_menu_pages.h"
 #include <cstdio>
 #include <cstdlib>
@@ -52,9 +53,10 @@ native.FIXTURE = r'''
 #include <initializer_list>
 #include "settings/skeeto_settings_registry.cpp"
 #include "settings/skeeto_settings_fields.cpp"
+#include "test_support/settings_capture.h"
 #include "settings/skeeto_fast_load_settings.cpp"
 // Registry behaviour for one owner: field rows first, then its custom parser.
-static void FastLoadSaveSettings(FILE* f) { SkeetoSettingsFieldsSave(f, kFastLoadFields, static_cast<int>(sizeof(kFastLoadFields) / sizeof(kFastLoadFields[0]))); }
+static void FastLoadSaveSettings(FILE* f) { WriteSettingFieldsForFixture(f, kFastLoadFields, static_cast<int>(sizeof(kFastLoadFields) / sizeof(kFastLoadFields[0]))); }
 static void FastLoadResetSettings() { SkeetoSettingsFieldsReset(kFastLoadFields, static_cast<int>(sizeof(kFastLoadFields) / sizeof(kFastLoadFields[0]))); FastLoadSettingsReset(); }
 static bool FastLoadLoadSetting(const char* line) {
     const char* eq = strchr(line, '=');

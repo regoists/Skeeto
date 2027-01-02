@@ -59,8 +59,8 @@ static void ValidateLogMode() {
 	if (g_optDebugLog < 0 || g_optDebugLog > 2) g_optDebugLog = 0;
 }
 
-static void MenuShellLanguageSave(FILE* f) {
-	fprintf(f, "ui_lang=%s\n", UiSettingName(g_uiLang));
+static void MenuShellLanguageSave(SkeetoSettingsSnapshot& out) {
+	out.Print("ui_lang=%s\n", UiSettingName(g_uiLang));
 }
 
 static void MenuShellLanguageLoad(const char* key, const char* value) {

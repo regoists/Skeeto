@@ -8,6 +8,7 @@ import unittest
 
 import generate_menu_discovery as generator
 from skeeto_core_paths import menu_page_ids
+from ui_catalog import catalog_files, load_labels
 from test_support.harness import CPP17, CORE, compile_cpp, write_cpp, check_fixture
 
 
@@ -54,6 +55,60 @@ class DiscoveryMatching(unittest.TestCase):
             exe = folder / "fixture.exe"
             compile_cpp([cpp], exe, flags=(*CPP17, '/W4', '/WX'), includes=[CORE])
             check_fixture(exe)
+
+
+class EnglishSources(unittest.TestCase):
+    def test_independent_edits_preserve_id_order_and_merge_in_either_order(self):
+        def exercise(first, second):
+            with tempfile.TemporaryDirectory() as work:
+                root = Path(work)
+                (root / "main.inc").write_text('SKEETO_UI(1, Beta, L"B")\n', encoding="utf-8")
+                (root / "hud.inc").write_text('SKEETO_UI(0, Zulu, L"Z")\n', encoding="utf-8")
+                baseline = dict(catalog_files(load_labels(root), root))
+                (root / "hud.inc").write_text('SKEETO_UI(0, Zulu, L"Changed")\n', encoding="utf-8")
+                edited = dict(catalog_files(load_labels(root), root))
+                changed = {p.name for p in edited if edited[p] != baseline[p]}
+                self.assertEqual(changed, {"skeeto_ui_en.inc"})
+                # Two developers add labels without assigning IDs in a shared file.
+                for feature, name in (first, second):
+                    with (root / (feature + ".inc")).open("a", encoding="utf-8") as stream:
+                        stream.write(f'SKEETO_UI({name}, L"New")\n')
+                labels = load_labels(root)
+                self.assertEqual([item.name for item in labels], ["Zulu", "Beta", "Alpha", "Gamma"])
+                return {p.name: content for p, content in catalog_files(labels, root)}
+
+        a, b = ("main", "Gamma"), ("hud", "Alpha")
+        self.assertEqual(exercise(a, b), exercise(b, a))
+
+    def test_private_id_growth_does_not_touch_shared_headers(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            (root / "common.inc").write_text('SKEETO_UI(0, Text, L"T")\n', encoding="utf-8")
+            hud = root / "hud.inc"
+            hud.write_text('SKEETO_UI(1, Toggle, L"H")\n', encoding="utf-8")
+            before = dict(catalog_files(load_labels(root), root))
+            with hud.open("a", encoding="utf-8") as stream:
+                stream.write('SKEETO_UI(NewToggle, L"More")\n')
+            after = dict(catalog_files(load_labels(root), root))
+            self.assertEqual({p.name for p in after if before[p] != after[p]},
+                             {"skeeto_ui_en.inc", "count.generated.h", "hud.generated.h"})
+            self.assertIn("Toggle{1}", after[root / "ui_ids/hud.generated.h"])
+            self.assertIn("NewToggle{2}", after[root / "ui_ids/hud.generated.h"])
+
+    def test_broken_shards_cannot_silently_replace_labels(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            (root / "main.inc").write_text('SKEETO_UI(0, Beta, L"B")\n', encoding="utf-8")
+            for row, error in (
+                ('SKEETO_UI(Beta, L"duplicate")', "duplicate token"),
+                ('SKEETO_UI(0, Other, L"duplicate")', "duplicate order"),
+                ('SKEETO_UI(Other, L"")', "empty translation"),
+                ('SKEETO_UI(Other, "missing wide prefix")', "expected one"),
+                ('SKEETO_UI(Count, L"reserved")', "invalid UI token"),
+            ):
+                with self.subTest(row=row), self.assertRaisesRegex(ValueError, error):
+                    (root / "script.inc").write_text(row + "\n", encoding="utf-8")
+                    load_labels(root)
 
 
 class DiscoveryLabels(unittest.TestCase):

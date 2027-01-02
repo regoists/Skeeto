@@ -85,9 +85,9 @@ bool HitFeedbackConsumeLegacyPtDispMigration() {
 	return migrated;
 }
 
-static void HitFeedbackSaveKillVoiceSelection(FILE* f) {
-	fprintf(f, "ci_kill_voice_id=%s\n", DlcGetSoundSelected("ci"));
-	fprintf(f, "si_kill_voice_id=%s\n", DlcGetSoundSelected("si"));
+static void HitFeedbackSaveKillVoiceSelection(SkeetoSettingsSnapshot& out) {
+	out.Print("ci_kill_voice_id=%s\n", DlcGetSoundSelected("ci"));
+	out.Print("si_kill_voice_id=%s\n", DlcGetSoundSelected("si"));
 }
 
 static void HitFeedbackLoadKillVoiceSelection(const char* key, const char* value) {
@@ -102,11 +102,11 @@ static const char* HitFeedbackSelected(const char* channel) {
 	return (id && id[0]) ? id : "off";
 }
 
-static void HitFeedbackSaveCiStyle(FILE* f) { fprintf(f, "ci_style_id=%s\n", HitFeedbackSelected("ci")); }
-static void HitFeedbackSaveSiStyle(FILE* f) { fprintf(f, "si_style_id=%s\n", HitFeedbackSelected("si")); }
-static void HitFeedbackSaveFfStyle(FILE* f) { fprintf(f, "ff_style_id=%s\n", HitFeedbackSelected("ff")); }
-static void HitFeedbackSaveFxStyle(FILE* f) { fprintf(f, "fx_style_id=%s\n", HitFeedbackSelected("fx")); }
-static void HitFeedbackSaveJsonLimit(FILE* f) { fprintf(f, "feedback_json_limit=%d\n", DlcStyleLimit()); }
+static void HitFeedbackSaveCiStyle(SkeetoSettingsSnapshot& out) { out.Print("ci_style_id=%s\n", HitFeedbackSelected("ci")); }
+static void HitFeedbackSaveSiStyle(SkeetoSettingsSnapshot& out) { out.Print("si_style_id=%s\n", HitFeedbackSelected("si")); }
+static void HitFeedbackSaveFfStyle(SkeetoSettingsSnapshot& out) { out.Print("ff_style_id=%s\n", HitFeedbackSelected("ff")); }
+static void HitFeedbackSaveFxStyle(SkeetoSettingsSnapshot& out) { out.Print("fx_style_id=%s\n", HitFeedbackSelected("fx")); }
+static void HitFeedbackSaveJsonLimit(SkeetoSettingsSnapshot& out) { out.Print("feedback_json_limit=%d\n", DlcStyleLimit()); }
 
 static const SkeetoSettingsField kHitFeedbackFields[] = {
 	SkeetoField("hit_mode", g_optHitMode).Clamp(0, 2).OnSet([] { s_hadHitMode = true; }),

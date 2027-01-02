@@ -1,4 +1,5 @@
 #include "clientux/music/skeeto_last_music.h"
+#include "shared/ui_ids/audio.generated.h"
 #include "shared/skeeto_animation_clock.h"
 #include "settings/skeeto_settings_save_schedule.h"
 #include "bus/helpers/skeeto_surf_helpers.h"

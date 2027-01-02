@@ -8,8 +8,12 @@
 void BlockSettingsSaves();
 bool SettingsSavesBlocked();
 
-// Owns the pending stream for one settings save. Call WritePreservedNotes and
-// Commit only after Stream succeeds. Until Commit, the original is untouched.
+class SkeetoSettingsSnapshot;
+enum class SettingsCommitResult { Saved, Unavailable, WriteFailed, CommitFailed };
+SettingsCommitResult CommitSettingsSnapshot(const char* path, const SkeetoSettingsSnapshot& snapshot);
+
+// A save owns its stream until the complete snapshot and notes can be
+// published atomically. Abandoned pending files are removed on destruction.
 class SettingsFileSave {
 public:
 	explicit SettingsFileSave(const char* path);
@@ -19,7 +23,7 @@ public:
 	SettingsFileSave& operator=(const SettingsFileSave&) = delete;
 
 	FILE* Stream() const { return stream_; }
-	void WritePreservedNotes() const;
+	bool Write(const SkeetoSettingsSnapshot& snapshot);
 	bool Commit();
 
 private:

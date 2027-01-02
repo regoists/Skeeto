@@ -1,4 +1,6 @@
 #include "hud/satellite/skeeto_si_presence_hud.h"
+#include "shared/ui_ids/common.generated.h"
+#include "shared/ui_ids/hud_status.generated.h"
 
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"

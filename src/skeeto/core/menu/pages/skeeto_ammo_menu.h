@@ -7,7 +7,8 @@
 #endif
 #include "bus/skeeto_proxy_bridge.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/common.generated.h"
+#include "shared/ui_ids/hud.generated.h"
 #include "skeeto_version.generated.h"
 #include <Windows.h>
 
@@ -20,7 +21,7 @@ inline constexpr AmmoGfxHudMenuItem kAmmoGfxHudMenuItems[] = {
 enum class UpgradeAmmoHudMenuAction : unsigned char { Toggle, AdjustScale, ResetPosition };
 struct UpgradeAmmoHudMenuItem {
 	UpgradeAmmoHudMenuAction action;
-	UiId label;
+	UiToken label;
 	const wchar_t* chinese;
 	bool UpgradeAmmoHudSettings::*option;
 };

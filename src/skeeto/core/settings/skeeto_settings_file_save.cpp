@@ -1,4 +1,5 @@
 #include "settings/skeeto_settings_file_save.h"
+#include "settings/skeeto_settings_snapshot.h"
 #include "settings/skeeto_settings_save_schedule.h"
 #include "settings/skeeto_settings_file_read.h"
 
@@ -104,9 +105,17 @@ SettingsFileSave::~SettingsFileSave() {
 	DeleteFileA(pending_);
 }
 
-void SettingsFileSave::WritePreservedNotes() const {
-	if (!notes_.empty())
-		fwrite(notes_.data(), 1, notes_.size(), stream_);
+bool SettingsFileSave::Write(const SkeetoSettingsSnapshot& snapshot) {
+	if (!snapshot.Valid() || !snapshot.Size()) return false;
+	if (!notes_.empty() && fwrite(notes_.data(), 1, notes_.size(), stream_) != notes_.size()) return false;
+	return fwrite(snapshot.Data(), 1, snapshot.Size(), stream_) == snapshot.Size();
+}
+
+SettingsCommitResult CommitSettingsSnapshot(const char* path, const SkeetoSettingsSnapshot& snapshot) {
+	SettingsFileSave save(path);
+	if (!save.Stream()) return SettingsCommitResult::Unavailable;
+	if (!save.Write(snapshot)) return SettingsCommitResult::WriteFailed;
+	return save.Commit() ? SettingsCommitResult::Saved : SettingsCommitResult::CommitFailed;
 }
 
 bool SettingsFileSave::Commit() {

@@ -29,12 +29,12 @@ inline void NativeUiStore(int target, const sknativeui::Config& c) {
 	g_nativeUiRevision[target].fetch_add(1, std::memory_order_release);
 	ReleaseSRWLockExclusive(&g_nativeUiConfigLock);
 }
-inline void NativeUiSave(FILE* f) {
+inline void NativeUiSave(SkeetoSettingsSnapshot& out) {
 	sknativeui::Config copies[2];
 	AcquireSRWLockShared(&g_nativeUiConfigLock);
 	for (int t = 0; t < 2; ++t) copies[t] = g_nativeUiConfig[t];
 	ReleaseSRWLockShared(&g_nativeUiConfigLock);
-	for (int t = 0; t < 2; ++t) sknativeui::Save(f, copies[t], t);
+	for (int t = 0; t < 2; ++t) sknativeui::Save(out, copies[t], t);
 }
 inline bool NativeUiLoadLine(const char* line) {
 	for (int t = 0; t < 2; ++t) {

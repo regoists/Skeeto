@@ -6,7 +6,8 @@
 #include "menu/shell/skeeto_menu_page.h"
 #include "bus/skeeto_proxy_bridge.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/client.generated.h"
+#include "shared/ui_ids/common.generated.h"
 #include "skeeto_version.generated.h"
 #if !defined(SKEETO_CLIENT_RUNTIME_MENU_IDS)
 #include "menu/shell/skeeto_menu_pages.h"
@@ -83,9 +84,9 @@ enum class WorldHudMenuAction : unsigned char {
 	ToggleDownedMark,
 };
 struct WorldHudMenuItem {
-	UiId nameId;
+	UiToken nameId;
 	const wchar_t* name;
-	UiId descId;
+	UiToken descId;
 	const wchar_t* desc;
 	WorldHudMenuAction action;
 	int targetPage;
@@ -216,15 +217,15 @@ enum class SiHeadMarkMenuAction : unsigned char {
 	ToggleJockey, ToggleCharger, ToggleWitch, ToggleTank, CycleColor
 };
 struct SiHeadMarkMenuItem {
-	UiId nameId;
+	UiToken nameId;
 	const wchar_t* name;
-	UiId descId;
+	UiToken descId;
 	const wchar_t* desc;
 	SiHeadMarkMenuAction action;
 };
 inline constexpr SiHeadMarkMenuItem kSiHeadMarkMenuItems[] = {
 	{UiId::SiHeadMarkMaster, L"特感头部标记", UiId::SiHeadMarkMasterHint, L"    打开后，下面各项分别控制对应特感。默认关闭。", SiHeadMarkMenuAction::ToggleMaster},
-	{UiId::SiHeadMarkColor, L"标记颜色", UiId{}, L"", SiHeadMarkMenuAction::CycleColor},
+	{UiId::SiHeadMarkColor, L"标记颜色", UiToken{}, L"", SiHeadMarkMenuAction::CycleColor},
 	{UiId::SiHeadMarkSmoker, L"Smoker", UiId::SiHeadMarkKindHint, L"    标记该特感看得见的头部和颈部。", SiHeadMarkMenuAction::ToggleSmoker},
 	{UiId::SiHeadMarkBoomer, L"Boomer", UiId::SiHeadMarkKindHint, L"    标记该特感看得见的头部和颈部。", SiHeadMarkMenuAction::ToggleBoomer},
 	{UiId::SiHeadMarkHunter, L"Hunter", UiId::SiHeadMarkKindHint, L"    标记该特感看得见的头部和颈部。", SiHeadMarkMenuAction::ToggleHunter},
@@ -300,7 +301,7 @@ enum class ParryFlashMenuAction : unsigned char {
 };
 struct ParryFlashMenuItem {
 	ParryFlashMenuAction action;
-	UiId labelId;
+	UiToken labelId;
 	const wchar_t* label;
 };
 inline constexpr ParryFlashMenuItem kParryFlashMenuItems[] = {

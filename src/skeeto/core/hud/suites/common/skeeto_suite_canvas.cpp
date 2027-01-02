@@ -1,4 +1,6 @@
 #include "hud/suites/common/skeeto_suite_canvas.h"
+#include "shared/ui_ids/common.generated.h"
+#include "shared/ui_ids/hud.generated.h"
 #include "hud/team/skeeto_team_hud_icons.h"
 #include "killfeed/skeeto_killfeed_types.h"
 #include <cstdio>

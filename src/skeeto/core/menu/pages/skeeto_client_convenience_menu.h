@@ -2,7 +2,8 @@
 #include "menu/shell/skeeto_menu_page.h"
 #include "bus/skeeto_proxy_bridge.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/client.generated.h"
+#include "shared/ui_ids/common.generated.h"
 #include "skeeto_version.generated.h"
 #include "settings/skeeto_clientux_settings.h"
 #include "bus/skeeto_hub_menu_externs.h"
@@ -26,7 +27,7 @@ enum class ClientConvenienceMenuAction : unsigned char {
 };
 struct ClientConvenienceMenuItem {
 	ClientConvenienceMenuAction action;
-	UiId labelId;
+	UiToken labelId;
 	const wchar_t* label;
 };
 static constexpr ClientConvenienceMenuItem kClientConvenienceMenuItems[] = {
@@ -59,9 +60,9 @@ enum class ForceCvarMenuAction : unsigned char {
 };
 struct ForceCvarMenuItem {
 	ForceCvarMenuAction action;
-	UiId labelId;
+	UiToken labelId;
 	const wchar_t* label;
-	UiId hintId;
+	UiToken hintId;
 	const wchar_t* hint;
 };
 static constexpr ForceCvarMenuItem kForceCvarMenuItems[] = {
@@ -91,7 +92,7 @@ enum class CrashGuardMenuAction : unsigned char {
 };
 struct CrashGuardMenuItem {
 	CrashGuardMenuAction action;
-	UiId labelId;
+	UiToken labelId;
 	const wchar_t* label;
 };
 static constexpr CrashGuardMenuItem kCrashGuardMenuItems[] = {
@@ -110,7 +111,7 @@ static const CrashGuardMenuItem* CrashGuardMenuItemAt(int subpage, int digit) {
 enum class ClearDecalsMenuAction : unsigned char { ToggleEnabled, CycleInterval };
 struct ClearDecalsMenuItem {
 	ClearDecalsMenuAction action;
-	UiId labelId;
+	UiToken labelId;
 	const wchar_t* label;
 };
 static constexpr ClearDecalsMenuItem kClearDecalsMenuItems[] = {
@@ -128,7 +129,7 @@ enum class WModelScaleMenuAction : unsigned char {
 };
 struct WModelScaleMenuItem {
 	WModelScaleMenuAction action;
-	UiId labelId;
+	UiToken labelId;
 	const wchar_t* label;
 };
 static constexpr WModelScaleMenuItem kWModelScaleMenuItems[] = {

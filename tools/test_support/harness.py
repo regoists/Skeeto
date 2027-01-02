@@ -104,7 +104,7 @@ def compile_cpp(sources, output: Path, *, flags=(), includes=(), libs=(),
         raise ValueError(f"Missing fixture source(s): {paths}")
     cl, env = _toolchain()
     with tempfile.TemporaryDirectory(prefix="msvc-obj-", dir=output.parent) as obj:
-        cmd = [cl, "/nologo", *flags, *(f"/I{Path(p).resolve()}" for p in includes),
+        cmd = [cl, "/nologo", *flags, *(f"/I{Path(p).resolve()}" for p in includes), f"/I{ROOT / 'tools'}",
                f"/Fo{obj}\\", f"/Fe{output}", *map(str, paths), *libs]
         if link_flags:
             cmd.extend(["/link", *link_flags])

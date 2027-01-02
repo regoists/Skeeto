@@ -20,7 +20,7 @@ def field_owner(file, prefix, table):
     count = f"static_cast<int>(sizeof({table}) / sizeof({table}[0]))"
     return rows + f"""
 static void {prefix}SettingsLoad(const char* k, const char* v) {{ SkeetoSettingsFieldsLoad({table}, {count}, k, v, false); }}
-static void {prefix}SettingsSave(FILE* f) {{ SkeetoSettingsFieldsSave(f, {table}, {count}); }}
+static void {prefix}SettingsSave(FILE* f) {{ WriteSettingFieldsForFixture(f, {table}, {count}); }}
 static void {prefix}FieldsReset() {{ SkeetoSettingsFieldsReset({table}, {count}); }}
 """
 
@@ -37,6 +37,7 @@ def main():
 #include <cstdio>
 #include <cstring>
 #include "settings/skeeto_settings_fields.cpp"
+#include "test_support/settings_capture.h"
 static DWORD fakeNow = 1000;
 static bool g_optBloodSplat = true, g_optSound = true, g_optFeedbackInterruptSound = false;
 static bool featuresOn = true, inGame = true, loading = false;

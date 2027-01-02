@@ -14,7 +14,8 @@
 #include "bus/skeeto_host.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "shared/skeeto_runtime.h"
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/common.generated.h"
+#include "shared/ui_ids/world.generated.h"
 #include "menu/shell/skeeto_menu_pages.h"
 #include "menu/shell/skeeto_menu_shell_externs.h"
 #include "clientux/combat/skeeto_style.h"
@@ -22,7 +23,7 @@
 #include "clientux/system/skeeto_catalog_precache.h"
 #include "clientux/system/skeeto_catalog_precache_externs.h"
 #include "clientux/system/skeeto_throw_land.h"
-#include "clientux/system/skeeto_sound_volume_bus_externs.h"
+#include "clientux/system/skeeto_sound_volume_runtime.h"
 
 #include <cstdio>
 #include <cstring>
@@ -277,8 +278,7 @@ void ThrowNoticeHudPump() {
 	ThrowNoticeConfigure(wanted);
 	const unsigned available = resources & g_throwNoticeLiveKinds;
 	g_cfThrowHookWanted.store(available != 0, std::memory_order_release);
-	const bool voiceReady = available && (g_engineSoundInternalHooked.load(std::memory_order_acquire)
-		|| g_engineSoundHooked || g_soundStartHooked.load(std::memory_order_acquire));
+	const bool voiceReady = available && SoundVolumeHooksLive();
 	const int local = voiceReady ? g_dbgLocalEnt.load(std::memory_order_relaxed) : 0;
 	if (local != g_cfThrowLocal) {
 		CfThrowVoiceInvalidate();

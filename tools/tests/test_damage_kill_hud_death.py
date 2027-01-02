@@ -277,13 +277,13 @@ if __name__ == "__main__":
             r"^void DamageKillHudReset\(", r"^void DamageKillHudOnKill\(",
         )
     )
-    fields = '#include "settings/skeeto_settings_fields.cpp"\n' + block(hud, r"^static const SkeetoSettingsField kDamageKillHudFields\[\]") + ";\n"
-    fields += "static void Save(FILE* f) { SkeetoSettingsFieldsSave(f, kDamageKillHudFields, (int)_countof(kDamageKillHudFields)); }\n"
+    fields = '#include "settings/skeeto_settings_fields.cpp"\n#include "test_support/settings_capture.h"\n' + block(hud, r"^static const SkeetoSettingsField kDamageKillHudFields\[\]") + ";\n"
+    fields += "static void Save(FILE* f) { WriteSettingFieldsForFixture(f, kDamageKillHudFields, (int)_countof(kDamageKillHudFields)); }\n"
     fields += "static void Load(const char* k, const char* v) { SkeetoSettingsFieldsLoad(kDamageKillHudFields, (int)_countof(kDamageKillHudFields), k, v, true); LoadMode(k, v); }\n"
     event = block(events, r"^static void OnZombieDeathHud\(")
     world = locate("skeeto_client_dmg_num.cpp").read_text(encoding="utf-8")
     implementation += "\n" + fields + "\n" + block(world, r"^void ClientUxDmgOnWitchEnt\(")
     with tempfile.TemporaryDirectory(prefix="skeeto-remote-kill-hud-") as temp:
-        compile_run("#include <atomic>\n#include <initializer_list>\n" + BOUNDARIES
+        compile_run('#include "settings/skeeto_settings_snapshot.h"\n' + "#include <atomic>\n#include <initializer_list>\n" + BOUNDARIES
                     + state + implementation + "\n" + event + "\n" + CASES, Path(temp))
     print("PASS 3D damage and kills: fixed and rolling windows, delayed confirmation, identity, expiry and reset")

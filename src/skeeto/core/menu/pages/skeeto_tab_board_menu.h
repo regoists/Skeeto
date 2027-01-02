@@ -2,7 +2,7 @@
 #include "menu/shell/skeeto_menu_page.h"
 #include "bus/skeeto_proxy_bridge.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/statistics.generated.h"
 #include "skeeto_version.generated.h"
 #if !defined(SKEETO_CLIENT_RUNTIME_MENU_IDS)
 #include "menu/shell/skeeto_menu_pages.h"
@@ -21,7 +21,7 @@ enum class TabBoardMenuAction : unsigned char {
 	Toggle, AdjustScale, OpenStyle, ToggleSiStatus, CycleMaxRows, ToggleResScale, RestoreTab, BindTabSkeeto,
 	BindTabVanilla, TogglePrimary, ToggleSecondary,
 };
-struct TabBoardMenuItem { TabBoardMenuAction action; UiId label; const wchar_t* chinese; int targetPage; const char* binding; };
+struct TabBoardMenuItem { TabBoardMenuAction action; UiToken label; const wchar_t* chinese; int targetPage; const char* binding; };
 inline constexpr TabBoardMenuItem kTabBoardMenuItems[] = {
 	{TabBoardMenuAction::Toggle, UiId::TabBoardToggle, L"[1] TAB 计分面板 HUD %s", -1, nullptr},
 	{TabBoardMenuAction::AdjustScale, UiId::TabBoardScaleRow, L"[2] 整体大小 【%d%%】", -1, nullptr},
@@ -60,7 +60,7 @@ inline constexpr PanelStyleMenuItem kPanelStyleMenuItems[] = {
 enum class ChapStatsMenuAction : unsigned char {
 	ToggleEnabled, ToggleScore, CycleLayout, OpenScoreHud, OpenStyle, OpenSize, OpenDisplay, CyclePageDuration,
 };
-struct ChapStatsMenuItem { ChapStatsMenuAction action; UiId label; const wchar_t* chinese; int targetPage; };
+struct ChapStatsMenuItem { ChapStatsMenuAction action; UiToken label; const wchar_t* chinese; int targetPage; };
 inline constexpr ChapStatsMenuItem kChapStatsMenuItems[] = {
 	{ChapStatsMenuAction::ToggleEnabled, UiId::ChapStatsToggle, L"[1] 章节结算面板 HUD %s", -1},
 	{ChapStatsMenuAction::ToggleScore, UiId::ChapStatsScoreRow, L"[2] 评分系统 %s", -1},
@@ -73,7 +73,7 @@ inline constexpr ChapStatsMenuItem kChapStatsMenuItems[] = {
 };
 
 enum class ChapStatsSizeMenuAction : unsigned char { AdjustScale, ToggleResolutionScale };
-struct ChapStatsSizeMenuItem { ChapStatsSizeMenuAction action; UiId label; const wchar_t* chinese; };
+struct ChapStatsSizeMenuItem { ChapStatsSizeMenuAction action; UiToken label; const wchar_t* chinese; };
 inline constexpr ChapStatsSizeMenuItem kChapStatsSizeMenuItems[] = {
 	{ChapStatsSizeMenuAction::AdjustScale, UiId::ChapStatsScaleRow, L"[1] 整体大小 【%d%%】  `-`/`=`"},
 	{ChapStatsSizeMenuAction::ToggleResolutionScale, UiId::ChapStatsResScaleRow, L"[2] 分辨率自适应 %s"},
@@ -83,7 +83,7 @@ enum class ChapStatsDisplayMenuAction : unsigned char {
 	CycleRows, CycleView, ToggleOverview, ToggleKills, ToggleDamage,
 	ToggleSpecialInfected, ToggleTeam, ToggleSpecial,
 };
-struct ChapStatsDisplayMenuItem { ChapStatsDisplayMenuAction action; UiId label; const wchar_t* chinese; };
+struct ChapStatsDisplayMenuItem { ChapStatsDisplayMenuAction action; UiToken label; const wchar_t* chinese; };
 inline constexpr ChapStatsDisplayMenuItem kChapStatsDisplayMenuItems[] = {
 	{ChapStatsDisplayMenuAction::CycleRows, UiId::ChapStatsRowsRow, L"[1] 显示人数 【%d】"},
 	{ChapStatsDisplayMenuAction::CycleView, UiId::ChapStatsViewRow, L"[2] 过图显示 【%s】"},
@@ -96,7 +96,7 @@ inline constexpr ChapStatsDisplayMenuItem kChapStatsDisplayMenuItems[] = {
 };
 
 enum class ChapStatsScoreHudMenuAction : unsigned char { ToggleEnabled, AdjustScale, ResetPosition };
-struct ChapStatsScoreHudMenuItem { ChapStatsScoreHudMenuAction action; UiId label; const wchar_t* chinese; };
+struct ChapStatsScoreHudMenuItem { ChapStatsScoreHudMenuAction action; UiToken label; const wchar_t* chinese; };
 inline constexpr ChapStatsScoreHudMenuItem kChapStatsScoreHudMenuItems[] = {
 	{ChapStatsScoreHudMenuAction::ToggleEnabled, UiId::ChapStatsScoreHudToggle, L"[1] 评分变化 HUD %s"},
 	{ChapStatsScoreHudMenuAction::AdjustScale, UiId::ChapStatsScoreHudScaleRow, L"[2] 整体大小 【%d%%】  `-`/`=`"},

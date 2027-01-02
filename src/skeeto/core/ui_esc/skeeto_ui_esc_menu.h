@@ -2,7 +2,7 @@
 #include "menu/shell/skeeto_menu_page.h"
 #include "bus/skeeto_proxy_bridge.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/escape.generated.h"
 #include "skeeto_version.generated.h"
 #if !defined(SKEETO_CLIENT_RUNTIME_MENU_IDS)
 #include "menu/shell/skeeto_menu_pages.h"
@@ -12,7 +12,7 @@
 #include "settings/skeeto_escmenu_settings.h"
 #include "ui_esc/skeeto_escui_editor.h"
 #include "ui_esc/skeeto_esc_type.h"
-struct EscUiSetupItem { UiId label;const wchar_t* chinese;EscUiSetupAction action; };
+struct EscUiSetupItem { UiToken label;const wchar_t* chinese;EscUiSetupAction action; };
 static constexpr EscUiSetupItem kEscUiSetupItems[]={
     {UiId::EscUiEnabled,L"[1] 自定义 ESC 菜单 %s",EscUiSetupAction::Enabled},
     {UiId::EscUiTheme,L"[2] 视觉主题：%s",EscUiSetupAction::Theme},

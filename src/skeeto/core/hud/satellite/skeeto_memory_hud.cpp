@@ -13,7 +13,7 @@
 #include "bus/skeeto_proxy_bridge.h"
 #include "shared/skeeto_runtime.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/system.generated.h"
 
 static SurfOwnedHudFont memoryHudFontSlot, memoryHudDetailFontSlot;
 

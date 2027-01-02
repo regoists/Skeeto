@@ -1,4 +1,4 @@
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/system.generated.h"
 #include "platform/skeeto_workshop.h"
 #include "shared/skeeto_runtime.h"
 #include "skeeto_version.generated.h"

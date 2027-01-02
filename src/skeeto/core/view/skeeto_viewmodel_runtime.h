@@ -11,7 +11,7 @@ enum class ViewModelMenuAction {
 };
 
 struct ViewModelMenuItem {
-    UiId label;
+    UiToken label;
     const wchar_t* fallback;
     ViewModelMenuAction action;
 };

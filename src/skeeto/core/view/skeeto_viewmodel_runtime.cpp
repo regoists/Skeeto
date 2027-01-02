@@ -7,7 +7,7 @@
 #include "bus/skeeto_host.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "view/skeeto_skviewmodel.h"
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/camera.generated.h"
 #include "view/skeeto_viewmodel_io.h"
 #include "settings/skeeto_viewmodel_settings.h"
 #include "view/skeeto_tps_aim_externs.h"
@@ -36,7 +36,7 @@ static bool g_vmIoBusy = false, g_vmReady = false, g_vmWritable = true;
 static bool g_vmDirty = false, g_vmSaveFailed = false;
 static DWORD g_vmSaveAt = 0;
 static int g_vmEditSlot = 0;
-static UiId g_vmStatus = UiId::VmStatusInitial;
+static UiToken g_vmStatus = UiId::VmStatusInitial;
 static ViewModelBinding g_vmBindings[2]{};
 static void* g_vmLocal = nullptr;
 using ViewModelCalcFn = void(__thiscall*)(void*, void*, const skviewmodel::Vec&, const skviewmodel::Vec&);

@@ -42,20 +42,20 @@ static void HudGateSettingsResetDefaults() {
 	for (auto& options : g_hudSuiteOptions) options = {};
 }
 
-static void HudGateSuiteSave(FILE* f) {
+static void HudGateSuiteSave(SkeetoSettingsSnapshot& out) {
 	for (const auto& k : kSuiteKeys) {
 		const int mask = HudSuiteMask(k.suite);
-		fprintf(f,"%s=%d\n%s_parts=%d\n",k.key,g_hudSuite == k.suite ? 1 : 0,
+		out.Print("%s=%d\n%s_parts=%d\n",k.key,g_hudSuite == k.suite ? 1 : 0,
 			k.key,mask & kHudSuitePartsAll & ~(k.separateAnnouncement ? kAnnouncement : 0));
-		if (k.separateAnnouncement) fprintf(f,"%s_announcement=%d\n",k.key,(mask & kAnnouncement) != 0);
+		if (k.separateAnnouncement) out.Print("%s_announcement=%d\n",k.key,(mask & kAnnouncement) != 0);
 		for (const auto& part : kPartKeys)
-			fprintf(f,"%s%s=%d\n",k.key,part.suffix,(mask & part.bit) != 0);
+			out.Print("%s%s=%d\n",k.key,part.suffix,(mask & part.bit) != 0);
 	}
 }
 
-static void HudGateSuiteFlagSave(FILE* f) {
+static void HudGateSuiteFlagSave(SkeetoSettingsSnapshot& out) {
 	for (const auto& k : kSuiteKeys)
-		fprintf(f,"%s_si_count=%d\n%s_mission=%d\n",k.key,HudSuiteSiCountFlag(k.suite) ? 1 : 0,
+		out.Print("%s_si_count=%d\n%s_mission=%d\n",k.key,HudSuiteSiCountFlag(k.suite) ? 1 : 0,
 			k.key,HudSuiteMissionFlag(k.suite) ? 1 : 0);
 }
 

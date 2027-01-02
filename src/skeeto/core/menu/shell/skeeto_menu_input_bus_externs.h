@@ -8,8 +8,5 @@
 #include "hud/satellite/skeeto_hud.h"
 
 extern std::atomic<bool> g_paintGameUiVisible;
-extern std::atomic<DWORD> g_menuBracketPendingAt;
-extern DWORD g_menuIgnoreOpenUntil;
-extern DWORD g_menuCmdStamp;
 
 int MenuPageSubCount(int page);

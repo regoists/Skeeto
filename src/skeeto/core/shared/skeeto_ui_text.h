@@ -30,22 +30,20 @@ inline int UiHudLanguage(int setting) {
     return g_uiEnglish.load(std::memory_order_relaxed) ? 0 : 1;
 }
 
-enum class UiId : std::size_t {
+enum class UiToken : std::size_t {};
 #include "shared/skeeto_ui_ids.generated.inc"
-    Count
-};
 
-extern const wchar_t* const g_uiEnglishText[];
+extern const wchar_t* const g_uiEnglishText[kUiTextCapacity];
 
-inline const wchar_t* UiText(UiId id, const wchar_t* chinese) {
+inline const wchar_t* UiText(UiToken id, const wchar_t* chinese) {
     if (!g_uiEnglish.load(std::memory_order_relaxed)) return chinese;
     const std::size_t index = static_cast<std::size_t>(id);
-    if (index >= static_cast<std::size_t>(UiId::Count)) return chinese;
+    if (index >= kUiTextCapacity) return chinese;
     const wchar_t* english = g_uiEnglishText[index];
     return english && english[0] ? english : chinese;
 }
 
-struct UiTextEntry { UiId id; const wchar_t* chinese; };
+struct UiTextEntry { UiToken id; const wchar_t* chinese; };
 template<std::size_t N> struct UiTextList {
     UiTextEntry entries[N];
     constexpr std::size_t size() const { return N; }

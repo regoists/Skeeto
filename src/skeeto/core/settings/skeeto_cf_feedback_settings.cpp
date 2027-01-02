@@ -54,8 +54,8 @@ static bool CfFeedbackLoadSetting(const char* line) {
 	return false;
 }
 
-static void CfFeedbackLayoutSave(FILE* f) {
-	fprintf(f, "cf_feedback_layout=%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d\n",
+static void CfFeedbackLayoutSave(SkeetoSettingsSnapshot& out) {
+	out.Print("cf_feedback_layout=%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d\n",
 		g_cfBioStarSize, g_cfBioFlightSpeed,
 		g_cfChallengeStarSize, g_cfChallengeFlightSpeed,
 		g_cfSideSize, g_cfSideX, g_cfSideY,

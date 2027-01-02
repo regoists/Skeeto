@@ -1,4 +1,5 @@
 #pragma once
+#include "shared/ui_ids/navigation.generated.h"
 // Listen-host bug-point scan over the NAV file this module already parses.
 // Pink quads are areas a start-area walk did not reach. They are connectivity
 // suspects, not confirmed god spots. No server.dll NavMesh ABI is called.

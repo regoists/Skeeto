@@ -26,7 +26,7 @@
 #include "settings/skeeto_clientux_settings.h"
 #include "settings/skeeto_settings_registry.h"
 #include "shared/skeeto_runtime.h"
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/main.generated.h"
 #include "shared/skeeto_ui_keys.h"
 #include "skeeto_version.generated.h"
 #include "ui_main/skeeto_mainui_config.h"

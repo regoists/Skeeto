@@ -9,7 +9,7 @@
 #include "ui_main/skeeto_mainui_layout.h"
 #include "ui_main/skeeto_mainui_slot_paint.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/main.generated.h"
 
 #include <cmath>
 #include <cstdio>

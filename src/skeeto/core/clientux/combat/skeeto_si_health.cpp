@@ -23,7 +23,8 @@
 #include "bus/helpers/skeeto_memread.h"
 #include "menu/shell/skeeto_menu_shell_externs.h"
 #include "settings/skeeto_clientux_settings.h"
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/common.generated.h"
+#include "shared/ui_ids/count.generated.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include <Windows.h>
 #include <atomic>

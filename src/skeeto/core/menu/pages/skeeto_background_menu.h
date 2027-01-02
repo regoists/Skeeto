@@ -2,7 +2,7 @@
 #include "menu/shell/skeeto_menu_page.h"
 #include "bus/skeeto_proxy_bridge.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/main.generated.h"
 #include "skeeto_version.generated.h"
 #include "ui_main/skeeto_mainui_background.h"
 #if !defined(SKEETO_CLIENT_RUNTIME_MENU_IDS)

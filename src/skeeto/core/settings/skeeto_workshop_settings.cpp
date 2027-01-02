@@ -8,8 +8,8 @@
 extern bool g_optWorkshopUpdate;
 extern char g_workshopId[24];
 
-static void WorkshopIdSave(FILE* f) {
-	fprintf(f, "workshop_id=%s\n", g_workshopId);
+static void WorkshopIdSave(SkeetoSettingsSnapshot& out) {
+	out.Print("workshop_id=%s\n", g_workshopId);
 }
 
 static void WorkshopIdLoad(const char* key, const char* value) {

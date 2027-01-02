@@ -2,6 +2,7 @@
 // Original gameplay algorithms live under skeeto_navigation/; this host uses
 // Skeeto's Paint/menu/settings lifecycle and has no L4N platform dependency.
 #include "navigation/skeeto_navigation.h"
+#include "shared/ui_ids/navigation.generated.h"
 #include "bus/skeeto_host.h"
 bool CvarReadNativeText(void* var, char* out, size_t cap); // engine_helpers.h and navigation/sdk.h define distinct SDK types
 #include "settings/skeeto_hud_gate_settings.h"

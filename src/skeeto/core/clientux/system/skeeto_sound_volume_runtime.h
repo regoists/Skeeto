@@ -8,7 +8,8 @@ void AudioMixerSyncFromConVars();
 void InstallSoundVolumeInternalHook();
 void InstallSoundStartVolumeHook();
 void InstallGunfireVolumeHook();
-void InstallMenuKeyEatOnce();
+// Paint only. Includes the non-atomic EmitSound VMT fallback.
+bool SoundVolumeHooksLive();
 int* AudioMixerPercentPtr(int index);
 bool GunFeelCopyNoted(char* out, int cap, DWORD* atOut);
 void GunFeelStop();

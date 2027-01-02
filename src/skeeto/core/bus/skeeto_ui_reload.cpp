@@ -7,7 +7,7 @@
 #include "bus/helpers/skeeto_hud_mat_cache.h"
 #include "bus/skeeto_proxy_bridge.h"
 #include "menu/shell/skeeto_menu_layout.h"
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/menu.generated.h"
 #include "shared/skeeto_runtime.h"
 #include "view/skeeto_xhair_texture.h"
 #include "navigation/skeeto_navigation.h"

@@ -4,7 +4,8 @@
 #include "clientux/system/skeeto_no_corpse.h"
 #include "bus/skeeto_proxy_bridge.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/common.generated.h"
+#include "shared/ui_ids/crosshair.generated.h"
 #include "skeeto_version.generated.h"
 #include "view/skeeto_xhair_palette.h"
 #include "view/skeeto_xhair_style.h"
@@ -78,7 +79,7 @@ static constexpr UiTextList<kXhairRingMotionCount> kXhairRingMotionNames = {{
 	{UiId::XhairRingEcho, L"扩散余波"}
 }};
 enum class TextureCrosshairMenuAction : unsigned char { Toggle, CycleGroup, CycleMaterial, CycleSize, ToggleFullScreen };
-struct TextureCrosshairMenuItem { UiId id; const wchar_t* text; TextureCrosshairMenuAction action; };
+struct TextureCrosshairMenuItem { UiToken id; const wchar_t* text; TextureCrosshairMenuAction action; };
 static constexpr TextureCrosshairMenuItem kTextureCrosshairMenuItems[] = {
 	{UiId::Text_ff458f9b, L"[1] 贴图准星 %s", TextureCrosshairMenuAction::Toggle},
 	{UiId::XhairTexGroup, L"[2] 分类 【%s】", TextureCrosshairMenuAction::CycleGroup},
@@ -87,7 +88,7 @@ static constexpr TextureCrosshairMenuItem kTextureCrosshairMenuItems[] = {
 	{UiId::Text_90ff8d18, L"[5] 铺满屏幕 %s", TextureCrosshairMenuAction::ToggleFullScreen},
 };
 enum class XhairTpMenuAction : unsigned char { Toggle, CycleStyle, CycleColor, CycleSize };
-struct XhairTpMenuItem { UiId id; const wchar_t* text; XhairTpMenuAction action; };
+struct XhairTpMenuItem { UiToken id; const wchar_t* text; XhairTpMenuAction action; };
 static constexpr XhairTpMenuItem kXhairTpMenuItems[] = {
 	{UiId::TextXhairTpToggle, L"[1] 第三人称准星 %s", XhairTpMenuAction::Toggle},
 	{UiId::TextXhairTpStyleSub, L"[2] 样式 【%s】", XhairTpMenuAction::CycleStyle},

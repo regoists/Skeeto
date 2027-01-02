@@ -15,6 +15,7 @@ PREFIX = r'''
 #include <cctype>
 #include <string>
 #include <new>
+#include "settings/skeeto_settings_snapshot.h"
 #include "clientux/combat/skeeto_style.h"
 static DlcCatalog g_cat{};
 static unsigned g_catalogGeneration=0;
@@ -390,7 +391,10 @@ int main(int argc,char** argv){
  }else if(test==38){
   DlcSetSoundSelected("ci","off");DlcSetSoundSelected("si","selected_si");
   FILE* config=tmpfile();if(!config)return 2;
-  HitFeedbackSaveKillVoiceSelection(config);rewind(config);
+  SkeetoSettingsSnapshot snapshot;
+  HitFeedbackSaveKillVoiceSelection(snapshot);
+  if(!snapshot.Valid() || fwrite(snapshot.Data(),1,snapshot.Size(),config)!=snapshot.Size())return 2;
+  rewind(config);
   DlcSetSoundSelected("ci","follow");DlcSetSoundSelected("si","follow");
   char key[48]{},value[48]{};
   while(fscanf(config," %47[^=]=%47s",key,value)==2) HitFeedbackLoadKillVoiceSelection(key,value);

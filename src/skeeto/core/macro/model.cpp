@@ -1,5 +1,5 @@
 #include "macro/model.h"
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/macro.generated.h"
 
 namespace skmacro {
 const wchar_t* KeyName(int key) {

@@ -3,7 +3,7 @@
 #include "hud/shared/skeeto_hud_text_fit.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "shared/skeeto_animation_clock.h"
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/hud_status.generated.h"
 
 namespace interaction_hud {
 namespace {

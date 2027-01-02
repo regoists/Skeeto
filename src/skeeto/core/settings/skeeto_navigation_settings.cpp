@@ -4,12 +4,11 @@
 #include <cstdio>
 #include <cstring>
 
-static void NavigationSettingsSave(FILE* f) {
-	if (!f) return;
+static void NavigationSettingsSave(SkeetoSettingsSnapshot& out) {
 	for (int i = 0; i < skeeto_nav::kSettingCount; ++i)
-		fprintf(f, "%s=%d\n", skeeto_nav::Key(i), skeeto_nav::Get(i));
+		out.Print("%s=%d\n", skeeto_nav::Key(i), skeeto_nav::Get(i));
 	for (int i = 0; i < skeeto_nav::kRadarSettingCount; ++i)
-		fprintf(f, "%s=%d\n", skeeto_nav::RadarKey(i), skeeto_nav::RadarGet(i));
+		out.Print("%s=%d\n", skeeto_nav::RadarKey(i), skeeto_nav::RadarGet(i));
 }
 
 static void NavigationSettingsLoad(const char* key, const char* value) {

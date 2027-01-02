@@ -18,7 +18,8 @@
 #include "ui_main/skeeto_mainui_services.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/common.generated.h"
+#include "shared/ui_ids/escape.generated.h"
 #include "shared/skeeto_ui_keys.h"
 #include "platform/skeeto_vgui_panel.h"
 #include "view/skeeto_xhair_style.h"
@@ -201,7 +202,7 @@ static bool EscUiContext(bool enabled,bool running,bool allowed,bool connected,b
 }
 // .hud files store the row index as the action ID. Append new actions only.
 // Only commands dispatched through InGameMainMenu belong in nativeCommand.
-struct EscUiAction { UiId label; const wchar_t* chinese; const char* nativeCommand=nullptr; };
+struct EscUiAction { UiToken label; const wchar_t* chinese; const char* nativeCommand=nullptr; };
 static constexpr EscUiAction kEscUiActions[] = {
     {UiId::EscEdDecoration, L"仅显示文字"},
     {UiId::EscUiResume, L"继续游戏", "ReturnToGame"},

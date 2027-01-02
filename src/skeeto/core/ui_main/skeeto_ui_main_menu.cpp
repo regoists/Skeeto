@@ -1,3 +1,4 @@
+#include "shared/skeeto_runtime.h"
 #include "ui_main/skeeto_ui_main_menu.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"

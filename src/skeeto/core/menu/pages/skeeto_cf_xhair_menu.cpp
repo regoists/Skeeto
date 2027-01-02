@@ -1,4 +1,5 @@
 #include "menu/pages/skeeto_cf_xhair_menu.h"
+#include "shared/ui_ids/crosshair.generated.h"
 #include "menu/shell/skeeto_menu_page_paint.h"
 #include "menu/shell/skeeto_menu_page.h"
 #include "view/skeeto_cf_xhair.h"

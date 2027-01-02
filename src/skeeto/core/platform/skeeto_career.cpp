@@ -1,4 +1,6 @@
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/common.generated.h"
+#include "shared/ui_ids/count.generated.h"
+#include "shared/ui_ids/statistics.generated.h"
 #include "platform/skeeto_career.h"
 #include "shared/skeeto_runtime.h"
 

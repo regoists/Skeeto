@@ -8,7 +8,7 @@ This is the directory map for `src/skeeto/core/`. For specific owners and entry 
 | --- | --- |
 | `bus/` | Host composition: engine hook wiring, lifecycle, event and Paint dispatch, and launch/shutdown order. Feature state and policy belong to their owners. |
 | `bus/commands/` | Engine command registration and command adapters. |
-| `bus/engine/` | Client RecvProp resolution, class dispatch and shared entity field contracts. |
+| `bus/engine/` | Client RecvProp resolution, class dispatch, shared entity field contracts and engine hook adapters. The key event adapter owns the client hook and routes input to the menu, macros, predecessor and challenge mode in order. |
 | `bus/helpers/` | Engine, memory-read, and Surface adapters. |
 | `chapstats/` | Chapter records, score, checkpoint reads, panel data, and settlement. |
 | `clientux/` | Client-side features; subdomains below own their behavior and runtime state. |
@@ -29,7 +29,7 @@ This is the directory map for `src/skeeto/core/`. For specific owners and entry 
 | `killfeed/` | Kill feed events, presentation, and configuration normalization. |
 | `menu/` | Settings menu shell and feature pages. |
 | `menu/pages/` | Feature pages and their action handlers. |
-| `menu/shell/` | Route dispatch owns page history, input runtime owns key state and layout owns menu geometry and font invalidation. Classic and themed renderers consume the same typed rows. |
+| `menu/shell/` | Route dispatch owns page history, input runtime owns paired binding releases, bracket fallback and physical key state, and layout owns menu geometry and font invalidation. Classic and themed renderers consume the same typed rows. |
 | `nativeui/` | Adaptation and management of the game's native UI. |
 | `navigation/` | Minimap, route and supply radar orchestration; `navigation/skeeto_navigation/` holds the algorithms, domain internals, and artwork data. |
 | `platform/` | Source/Windows adapters and shared infrastructure for GAME/VPK files, media playback, plugins, Steam services and cache IPC. Keep feature policy and feature-only state in the owning domain. |

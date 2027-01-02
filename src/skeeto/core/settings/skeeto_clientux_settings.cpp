@@ -70,9 +70,9 @@ static void ClampWModelScaleFloat(float* value) {
 	if (*value > 5.00f) *value = 5.00f;
 }
 
-static void ClientUxWModelScaleSave(FILE* f) {
-	fprintf(f, "wmodel_scale_si=%.3f\n", g_optWModelScaleSi);
-	fprintf(f, "wmodel_scale_common=%.3f\n", g_optWModelScaleCommon);
+static void ClientUxWModelScaleSave(SkeetoSettingsSnapshot& out) {
+	out.Print("wmodel_scale_si=%.3f\n", g_optWModelScaleSi);
+	out.Print("wmodel_scale_common=%.3f\n", g_optWModelScaleCommon);
 }
 
 static int ClientUxNormalizeSilentSiSource(int v) { return v == 1 ? 1 : 0; }

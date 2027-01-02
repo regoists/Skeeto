@@ -105,6 +105,7 @@ SETTINGS = r'''
 #include <io.h>
 #include <string>
 #include "settings/skeeto_settings_file_read.h"
+#include "settings/skeeto_settings_snapshot.h"
 #include "settings/skeeto_settings_file_save.h"
 
 void Log(const char*, ...) {}
@@ -114,7 +115,7 @@ static struct { bool enabled, score; } g_chapStatsSettings;
 static void ChapStatsScoreLoad() {}
 static void SkeetoGameRoot(char* out, size_t n) { strcpy_s(out, n, "."); }
 static void SettingsFilePath(char* out, size_t n) { strcpy_s(out, n, "skeeto_setting.ini"); }
-static void SaveSettings() { ++defaultSaves; }
+static void SaveStartupSettings(const char*) { ++defaultSaves; }
 static void LoadHead() {
 LOAD_HEAD
     ++loaded;
@@ -142,10 +143,9 @@ int main() {
     Write(path, "\xEF\xBB\xBF" + notes + "removed=1\r\n" + std::string(400, 'k') + "=1\r\n# last");
     notes += "# last\r\n";
     for (int round = 0; round < 2; ++round) {
-        SettingsFileSave save(path);
-        assert(save.Stream());
-        save.WritePreservedNotes();
-        assert(fputs("key=1\n", save.Stream()) >= 0 && save.Commit());
+        SkeetoSettingsSnapshot snapshot;
+        snapshot.Print("key=1\n");
+        assert(CommitSettingsSnapshot(path, snapshot) == SettingsCommitResult::Saved);
         assert(Read(path) == notes + "key=1\r\n");
     }
     // The loader never treats the tail of a long comment as a setting.
@@ -199,7 +199,7 @@ static void ChapStatsScoreLoad() {}
 static void SkeetoGameRoot(char* out, size_t n) { strcpy_s(out, n, "."); }
 static void SettingsFilePath(char* out, size_t n) { strcpy_s(out, n, "skeeto_setting.ini"); }
 static int saves = 0;
-static void SaveSettings() { ++saves; }
+static void SaveStartupSettings(const char*) { ++saves; }
 static bool ElimHudSettingsNeedsSaveRewrite() { return true; }
 static bool fault = false;
 static int FaultFgetc(FILE* f) {

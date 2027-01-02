@@ -16,8 +16,9 @@ SOURCE = r'''
 #include <string>
 #include <vector>
 #include "settings/skeeto_settings_registry.h"
+#include "test_support/settings_capture.h"
 static void TabBoardResetSettings() { SkeetoSettingsResetAll(); }
-static void TabBoardSaveSettings(FILE* f) { assert(SkeetoSettingsSaveAll(f)); }
+static void TabBoardSaveSettings(FILE* f) { assert(WriteRegisteredSettingsForFixture(f)); }
 static bool TabBoardLoadSetting(const char* line) {
     const char* eq = strchr(line, '=');
     if (!eq || eq <= line || (size_t)(eq - line) >= 64) return false;
@@ -68,7 +69,26 @@ static void CheckKills(int uid, int common, int special, int survivors) {
     assert(ci == common && si == special && sk == survivors);
 }
 
+static void CheckOpacity() {
+    auto& style = TabBoardDisplay().style;
+    for (int direction : {0, -1, -1, -1, 1, 1, 1, 1, 0, 1}) {
+        PanelStyleMenuApply(&style, TabBoardDefaultStyle(),
+            direction ? PanelStyleMenuAction::Alpha : PanelStyleMenuAction::Reset, direction);
+        const int expected = style.alpha;
+        SkeetoSettingsSnapshot snapshot;
+        assert(SkeetoSettingsSaveAll(snapshot));
+        const std::string text(snapshot.Data(), snapshot.Size());
+        const auto start = text.find("tab_board_alpha=");
+        assert(start != std::string::npos);
+        const auto field = text.substr(start, text.find('\n', start) - start);
+        style.alpha = -1;
+        SkeetoSettingsLoadLine(field.c_str());
+        assert(style.alpha == expected);
+    }
+}
+
 static void CheckSettings() {
+    CheckOpacity();
     TabBoardResetSettings();
     const auto& settings = TabBoardDisplay();
     assert(settings.scale == 100 && settings.resolutionScale && settings.showSpecialStatus);

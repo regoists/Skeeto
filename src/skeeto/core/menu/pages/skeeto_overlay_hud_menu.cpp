@@ -1,4 +1,5 @@
 #include "menu/pages/skeeto_overlay_hud_menu.h"
+#include "shared/ui_ids/hud.generated.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
 #include "bus/skeeto_hub_menu_externs.h"

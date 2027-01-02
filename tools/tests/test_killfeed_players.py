@@ -215,7 +215,7 @@ def main():
     # The registry drives the production table and the legacy loader under these names.
     table += r"""
 static constexpr int kKillFeedRows = static_cast<int>(sizeof(kKillFeedFields) / sizeof(kKillFeedFields[0]));
-static void KillFeedSettingsSave(FILE* f) { SkeetoSettingsFieldsSave(f, kKillFeedFields, kKillFeedRows); }
+static void KillFeedSettingsSave(FILE* f) { WriteSettingFieldsForFixture(f, kKillFeedFields, kKillFeedRows); }
 static void KillFeedSettingsLoad(const char* k, const char* v) {
     SkeetoSettingsFieldsLoad(kKillFeedFields, kKillFeedRows, k, v, false);
     KillFeedLegacyLoad(k, v);
@@ -227,7 +227,7 @@ static void KillFeedSettingsLoad(const char* k, const char* v) {
     death_state = block(source.split("// CS2 gold rows:", 1)[1], r"^\tif \(g_optKillFeed && KillFeedStyleCs2", label=path)
     production = weapon_constants + default_mode + "\n" + "\n".join(block(source, name) for name in names) + "\n" + table
     with TemporaryDirectory(prefix="skeeto-killfeed-players-") as temp:
-        compile_run('#include "settings/skeeto_settings_fields.cpp"\n' + PRELUDE + production + "\nvoid KillFeedGoldFromDeathState(KillFeedRow& row) {\n"
+        compile_run('#include "settings/skeeto_settings_fields.cpp"\n#include "test_support/settings_capture.h"\n' + PRELUDE + production + "\nvoid KillFeedGoldFromDeathState(KillFeedRow& row) {\n"
                     "const int vicKind = row.vicKind, vicUid = row.vicUid;\n" + death_state + "\n}\n" + CASES,
                     Path(temp))
     print("PASS CS2 streak isolation, death and slot reuse, knife-only gold events and fallback, and MOD icon persistence")

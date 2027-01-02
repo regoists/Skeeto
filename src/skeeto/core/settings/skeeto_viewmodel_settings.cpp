@@ -38,8 +38,8 @@ void ViewModelSettings::AdjustStep(bool angle, int direction, bool fine) {
 	value = choices[next];
 }
 
-static void ViewModelStepSave(FILE* f) {
-	fprintf(f, "viewmodel_move_step=%.6g\nviewmodel_angle_step=%.6g\n", g_viewModelSettings.moveStep, g_viewModelSettings.angleStep);
+static void ViewModelStepSave(SkeetoSettingsSnapshot& out) {
+	out.Print("viewmodel_move_step=%.6g\nviewmodel_angle_step=%.6g\n", g_viewModelSettings.moveStep, g_viewModelSettings.angleStep);
 }
 
 static void ViewModelStepLoad(const char* key, const char* value) {

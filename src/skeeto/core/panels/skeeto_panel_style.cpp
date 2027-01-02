@@ -1,5 +1,6 @@
+#include "settings/skeeto_settings_snapshot.h"
 #include "panels/skeeto_panel_draw.h"
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/interface.generated.h"
 
 #include <cstdio>
 #include <cstring>
@@ -83,8 +84,8 @@ void PanelStyleVisitKeys(const char* prefix, void* ctx, void (*visit)(void*, con
 	}
 }
 
-void PanelStyleSave(FILE* f, const char* pre, const PanelStyle& st) {
-	fprintf(f, "%sbg=%d\n%sbg_rgb=%d,%d,%d\n%saccent=%d\n%stext=%d\n%sborder=%d\n%szebra=%d\n%stheme=%d\n%smotion=%d\n",
+void PanelStyleSave(SkeetoSettingsSnapshot& out, const char* pre, const PanelStyle& st) {
+	out.Print("%sbg=%d\n%sbg_rgb=%d,%d,%d\n%saccent=%d\n%stext=%d\n%sborder=%d\n%szebra=%d\n%stheme=%d\n%smotion=%d\n",
 		pre, st.bg, pre, st.cr, st.cg, st.cb, pre, st.accent, pre, st.text, pre, st.border, pre, st.zebra ? 1 : 0,
 		pre, int(st.theme), pre, st.motion ? 1 : 0);
 }

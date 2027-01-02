@@ -28,6 +28,7 @@ def main():
 #include <cstring>
 #include <intrin.h>
 #include "settings/skeeto_settings_fields.cpp"
+#include "test_support/settings_capture.h"
 namespace skmem { static unsigned faults=0; static void NoteFault(uintptr_t) { ++faults; } }
 struct ClientClass {};
 '''+f'#include "{recv_header}"\n'+globals+function(source,"static void ThrowNoticeRecv(const void* data,")+"\n"+function(source,"static void ThrowNoticePatch(bool wanted)")+r'''
@@ -80,7 +81,7 @@ static int LaserRoundModelKey(){return 274;}
     fixture+="\n"+laser_source[table:laser_source.index("};",table)+2]+r'''
 static constexpr int kLaserRows=static_cast<int>(sizeof(kLaserRoundFields)/sizeof(kLaserRoundFields[0]));
 static void LaserRoundResetSettings() { SkeetoSettingsFieldsReset(kLaserRoundFields,kLaserRows); LaserRoundSettingsReset(); }
-static void LaserRoundSaveSettings(FILE* f) { SkeetoSettingsFieldsSave(f,kLaserRoundFields,kLaserRows); }
+static void LaserRoundSaveSettings(FILE* f) { WriteSettingFieldsForFixture(f,kLaserRoundFields,kLaserRows); }
 static void LaserRoundLoadSetting(const char* line) {
     char key[64]{};
     const char* eq=strchr(line,'=');

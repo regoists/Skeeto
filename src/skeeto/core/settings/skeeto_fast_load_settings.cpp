@@ -7,8 +7,8 @@
 FastLoadSettings g_fastLoadSettings;
 static bool g_fastLoadAsyncSplitSeen = false;
 
-static void FastLoadMasterSave(FILE* f) {
-	fprintf(f, "fast_load_master=%d\n", g_fastLoadSettings.enabled ? 1 : 0);
+static void FastLoadMasterSave(SkeetoSettingsSnapshot& out) {
+	out.Print("fast_load_master=%d\n", g_fastLoadSettings.enabled ? 1 : 0);
 }
 
 // The master switch matches case exactly; fast_load_async is the pre-split key and never

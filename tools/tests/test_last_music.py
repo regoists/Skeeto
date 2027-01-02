@@ -283,12 +283,12 @@ static void SurfTextAt(unsigned long,int x,int y,COLORREF,const wchar_t*){assert
 '''
     source += block(music, r'^bool LastMusicNoticeWanted\(') + '\n'
     source += block(music, r'^void LastMusicNoticePaint\(') + '\n'
-    source += '#include "settings/skeeto_settings_fields.cpp"\n'
+    source += '#include "settings/skeeto_settings_fields.cpp"\n#include "test_support/settings_capture.h"\n'
     source += block(music, r'^static const SkeetoSettingsField kLastMusicFields\[\]') + ';\n'
     source += block(music, r'^static void LastMusicSettingsReset\(')
     source += r'''
 static void LastMusicResetSettings() { SkeetoSettingsFieldsReset(kLastMusicFields, (int)_countof(kLastMusicFields)); LastMusicSettingsReset(); }
-static void LastMusicSaveSettings(FILE* f) { SkeetoSettingsFieldsSave(f, kLastMusicFields, (int)_countof(kLastMusicFields)); }
+static void LastMusicSaveSettings(FILE* f) { WriteSettingFieldsForFixture(f, kLastMusicFields, (int)_countof(kLastMusicFields)); }
 static bool LastMusicLoadSetting(const char* line) {
     const char* eq = strchr(line, '=');
     if (!eq || eq <= line || (size_t)(eq - line) >= 64) return false;

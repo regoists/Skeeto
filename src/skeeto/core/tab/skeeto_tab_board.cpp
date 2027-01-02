@@ -18,7 +18,8 @@
 #include "hud/skeeto_infected_portrait.h"
 #include "tab/skeeto_tab_board_state.h"
 #include "tab/skeeto_tab_input.h"
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/common.generated.h"
+#include "shared/ui_ids/statistics.generated.h"
 
 #include <algorithm>
 #include <cmath>

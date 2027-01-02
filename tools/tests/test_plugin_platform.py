@@ -185,7 +185,7 @@ def main():
         ge=menu.index('bool g_pluginMenuEnglish = false;', gs) + len('bool g_pluginMenuEnglish = false;')
         prefix=menu[gs:ge].replace('namespace {','')
         helpers=['PluginMenuSnapshotReady','PluginMenuPageCount','PluginMenuRefresh','PluginMenuPaintPump','PluginMenuEnter','PluginMenuStep','PluginHubMenuAdjust']
-        key_source = locate("skeeto_sound_volume_runtime.cpp").read_text(encoding="utf-8")
+        key_source = locate("skeeto_menu_input_runtime.cpp").read_text(encoding="utf-8")
         key_handler = definition(key_source, 'MenuEatsButtonCode')
         _runtime_for_sync=locate("skeeto_menu_route_dispatch.cpp").read_text(encoding="utf-8")
         sub_sync=definition_loose(_runtime_for_sync,'MenuNavigate')

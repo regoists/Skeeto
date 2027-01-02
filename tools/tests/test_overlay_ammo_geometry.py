@@ -94,6 +94,7 @@ int main(){
 #include <cstdio>
 #include <cstring>
 #include "settings/skeeto_settings_registry.h"
+#include "test_support/settings_capture.h"
 #include <initializer_list>
 static bool g_ammoSegAbs=false;
 static int g_ammoSegOffX=0,g_ammoSegOffY=0;
@@ -154,7 +155,7 @@ int main(){
  assert(g_overlayHudSettings.ammo.scale==200 && g_overlayHudSettings.reload.size==28);
  assert(g_overlayHudSettings.fire.offsetY==-4096);
  FILE* out = tmpfile();
- assert(out && SkeetoSettingsSaveAll(out));
+ assert(out && WriteRegisteredSettingsForFixture(out));
  rewind(out);
  g_overlayHudSettings = {};
  OverlayHudSettingsLoadBegin();
@@ -353,7 +354,7 @@ static bool startSucceeds;
 static bool OverlayUiStart() { ++startAttempts; return startSucceeds; }
 ''' + retry + r'''
 
-enum class UiId { OverlayHudAmmoEntry, OverlayHudReloadEntry, OverlayHudFireEntry };
+#include "shared/ui_ids/hud.generated.h"
 constexpr int kMenuItemsPerPage = 9;
 constexpr int kMenuPageOverlayAmmo = 99, kMenuPageOverlayReload = 100, kMenuPageOverlayFireGate = 101;
 ''' + row_lookup + pages + r'''

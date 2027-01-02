@@ -300,7 +300,7 @@ assert [row[4].split("::")[-1] for row in _hit_rows] == [
 for i, row in enumerate(_hit_rows):
     digit = i % 9 + 1
     for id_col, label_col in ((0, 1), (2, 3)):
-        if row[id_col] == "UiId{}":
+        if row[id_col] == "UiToken{}":
             continue
         ui_id = row[id_col].split("::")[-1]
         assert row[label_col].startswith(f'L"[{digit}] '), (ui_id, digit)

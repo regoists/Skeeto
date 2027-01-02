@@ -2,7 +2,7 @@
 #include "menu/shell/skeeto_menu_page.h"
 #include "bus/skeeto_proxy_bridge.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/audio.generated.h"
 #include "skeeto_version.generated.h"
 #if !defined(SKEETO_CLIENT_RUNTIME_MENU_IDS)
 #include "menu/shell/skeeto_menu_pages.h"
@@ -19,9 +19,9 @@ int* SoundVolumePercentPtr(int menuSelection);
 void CycleSoundVolStep(int dir);
 struct SoundVolumeMenuItem {
 	int settingIndex;
-	UiId labelId;
+	UiToken labelId;
 	const wchar_t* label;
-	UiId hintId;
+	UiToken hintId;
 	const wchar_t* hint;
 };
 enum class SoundVolumeAuxAction : unsigned char {
@@ -34,9 +34,9 @@ enum class SoundVolumeAuxAction : unsigned char {
 struct SoundVolumeAuxMenuItem {
 	SoundVolumeAuxAction action;
 	int selectionIndex;
-	UiId labelId;
+	UiToken labelId;
 	const wchar_t* label;
-	UiId hintId;
+	UiToken hintId;
 	const wchar_t* hint;
 };
 static constexpr SoundVolumeAuxMenuItem kSoundVolumeAuxMenuItems[] = {

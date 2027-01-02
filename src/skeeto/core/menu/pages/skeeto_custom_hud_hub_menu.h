@@ -6,7 +6,8 @@
 #include "bus/skeeto_proxy_bridge.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "tab/skeeto_tab_input.h"
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/common.generated.h"
+#include "shared/ui_ids/hud.generated.h"
 #include "skeeto_version.generated.h"
 #if !defined(SKEETO_CLIENT_RUNTIME_MENU_IDS)
 #include "menu/shell/skeeto_menu_pages.h"
@@ -25,9 +26,9 @@ enum class CustomHudMenuAction : unsigned char {
 	OpenChapterStats,
 };
 struct CustomHudMenuItem {
-	UiId nameId;
+	UiToken nameId;
 	const wchar_t* name;
-	UiId descId;
+	UiToken descId;
 	const wchar_t* desc;
 	CustomHudMenuAction action;
 	int targetPage;
@@ -110,7 +111,7 @@ static constexpr int CustomHudMenuPageCount() {
 static_assert(CustomHudMenuItemCount() > 4, "custom HUD hub keeps its control rows");
 
 struct HudSuiteMenuItem {
-	UiId id;
+	UiToken id;
 	const wchar_t* text;
 	int targetPage;
 	int part;
@@ -211,7 +212,7 @@ struct HudSuiteRows {
 	}
 };
 struct HudSuiteMenuSpec {
-	UiId id;
+	UiToken id;
 	const wchar_t* text;
 	int targetPage;
 	HudSuite suite;
@@ -317,7 +318,7 @@ void HudSuiteMenuPaint(Line line, Rule rule, Footer footerNav, COLORREF title, C
 }
 
 struct HudSteamAvatarMenuItem {
-	UiId id;
+	UiToken id;
 	const wchar_t* text;
 	bool* enabled;
 };

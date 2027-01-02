@@ -1,4 +1,5 @@
 #include "menu/pages/skeeto_laser_round_menu.h"
+#include "shared/ui_ids/combat.generated.h"
 #include "menu/shell/skeeto_menu_page_paint.h"
 #include "clientux/system/skeeto_laser_round.h"
 #include "menu/shell/skeeto_menu_page.h"

@@ -21,6 +21,7 @@ FIXTURE = r'''
 #include "view/skeeto_xhair_texture.h"
 #include "platform/skeeto_game_files.h"
 #include "settings/skeeto_settings_registry.h"
+#include "test_support/settings_capture.h"
 #include <cassert>
 #include <cstring>
 #include <algorithm>
@@ -208,7 +209,7 @@ static void ReloadSettings() {
     FILE* f=fopen("settings.ini","w+");
     assert(f);
     TexXhairRememberCurrent();
-    assert(SkeetoSettingsSaveAll(f));
+    assert(WriteRegisteredSettingsForFixture(f));
     rewind(f);
     Load(f);
     assert(fclose(f)==0);

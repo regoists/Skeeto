@@ -1,9 +1,10 @@
 #pragma once
 #include "menu/shell/skeeto_menu_page_ids.h"
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/common.generated.h"
+#include "shared/ui_ids/menu.generated.h"
 // Build-time catalog descriptions; names/order/targets remain in the menus.
 // Generated catalog references these immutable Chinese strings, with English
-// from the same UiId in skeeto_ui_en.inc.
+// from the same UiToken in shared/ui_en/.
 struct MenuDiscoverySummary { int page; UiTextEntry text; };
 static constexpr MenuDiscoverySummary kMenuDiscoverySummaries[] = {
     {kMenuPageHitFeedback,{UiId::FindAboutFeedback,L"为命中和击杀选择图像、声音等反馈，并分别配置不同目标。"}},

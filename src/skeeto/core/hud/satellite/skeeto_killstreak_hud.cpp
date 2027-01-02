@@ -11,7 +11,7 @@
 #include "platform/skeeto_game_files.h"
 #include "bus/skeeto_host.h"
 #include "shared/skeeto_runtime.h"
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/hud_status.generated.h"
 #include "menu/shell/skeeto_menu_pages.h"
 #include <Windows.h>
 #include <atomic>
@@ -332,8 +332,8 @@ void KillStreakSettingsResetDefaults() {
 	KillStreakHudClear();
 }
 
-static void KillStreakSoundFileSave(FILE* f) {
-	fprintf(f, "killstreakhud_sound_file=%s\n", g_killStreakSound);
+static void KillStreakSoundFileSave(SkeetoSettingsSnapshot& out) {
+	out.Print("killstreakhud_sound_file=%s\n", g_killStreakSound);
 }
 
 static void KillStreakSoundFileLoad(const char* key, const char* value) {

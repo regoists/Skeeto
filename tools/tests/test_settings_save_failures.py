@@ -65,8 +65,9 @@ static void NoLeftovers() {
 }
 
 static void Fill(SettingsFileSave& save) {
-    save.WritePreservedNotes();
-    assert(fputs("hud_nudge_step=7\n", save.Stream()) >= 0);
+    SkeetoSettingsSnapshot snapshot;
+    snapshot.Print("hud_nudge_step=7\n");
+    assert(save.Write(snapshot));
 }
 
 int main() {
@@ -74,6 +75,25 @@ int main() {
     _set_invalid_parameter_handler([](const wchar_t*, const wchar_t*, const wchar_t*, unsigned, uintptr_t) {});
 
     Write(kPath, kOriginal);
+    // Never publish a prefix. A reused buffer must forget past failures
+    // and must not write the tail of a longer, earlier save.
+    {
+        SkeetoSettingsSnapshot snapshot;
+        assert(CommitSettingsSnapshot(kPath, snapshot) == SettingsCommitResult::WriteFailed);
+        snapshot.Print("%0*d", int(snapshot.kCapacity - 1), 42);
+        assert(snapshot.Valid() && snapshot.Size() == snapshot.kCapacity - 1);
+        snapshot.Print("\n");
+        assert(!snapshot.Valid());
+        snapshot.Print("ignored=1\n");
+        assert(CommitSettingsSnapshot(kPath, snapshot) == SettingsCommitResult::WriteFailed);
+        Restart();
+        NoLeftovers();
+        snapshot.Reset();
+        snapshot.Print("hud_nudge_step=%d\n", 4);
+        assert(CommitSettingsSnapshot(kPath, snapshot) == SettingsCommitResult::Saved);
+        Restart();
+        NoLeftovers();
+    }
     // Open: the pending name cannot be created.
     assert(CreateDirectoryA(kPending, nullptr));
     {

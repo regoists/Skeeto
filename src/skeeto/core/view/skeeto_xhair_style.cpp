@@ -1,4 +1,5 @@
 #include "view/skeeto_xhair_style.h"
+#include "shared/ui_ids/crosshair.generated.h"
 #include "bus/skeeto_game_window.h"
 #include "view/skeeto_xhair_palette.h"
 #include "bus/skeeto_host.h"
@@ -277,20 +278,20 @@ static void XhairFinishLoading(const XhairLoadContext& ctx) {
 	}
 }
 
-static void XhairSaveTextureMaterial(FILE* f) {
-	fprintf(f, "xhair_tex_mat=%s\n", g_xhairSettings.textureMaterial);
+static void XhairSaveTextureMaterial(SkeetoSettingsSnapshot& out) {
+	out.Print("xhair_tex_mat=%s\n", g_xhairSettings.textureMaterial);
 }
 
-static void XhairSaveStyleSettings(FILE* f) {
+static void XhairSaveStyleSettings(SkeetoSettingsSnapshot& out) {
 	for (int i = 0; i < kXhairStyleCount; ++i) {
 		const XhairTune& t = g_xhairTune[i];
-		fprintf(f, "xhair_p%d=%d,%d,%d,%d,%d,%d,%d,%d\n",
+		out.Print("xhair_p%d=%d,%d,%d,%d,%d,%d,%d,%d\n",
 			i, t.color, t.size, t.length, t.gap, t.thick, t.dot, t.outline, t.alpha);
 	}
 	for (int i = 0; i < g_texXhairTuneCount; ++i) {
 		const TexXhairTune& t = g_texXhairTune[i];
 		if (!t.mat[0] || TexXhairIsVanillaTest(t.mat)) continue;
-		fprintf(f, "xhair_tex_t%d=%s,%d,%d\n", i, t.mat, t.size, t.full ? 1 : 0);
+		out.Print("xhair_tex_t%d=%s,%d,%d\n", i, t.mat, t.size, t.full ? 1 : 0);
 	}
 }
 

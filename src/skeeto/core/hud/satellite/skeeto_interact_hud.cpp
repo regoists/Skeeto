@@ -13,7 +13,7 @@
 #include "hud/interaction/skeeto_interaction_draw.h"
 #include "settings/skeeto_hud_gate_settings.h"
 #include "shared/skeeto_runtime.h"
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/hud_status.generated.h"
 #include <Windows.h>
 #include <algorithm>
 #include <atomic>

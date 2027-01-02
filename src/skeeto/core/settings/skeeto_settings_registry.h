@@ -1,12 +1,13 @@
 #pragma once
-// Modules register during process startup. Callback order across modules is unspecified.
+// Registration order is file order. Bind constant-initialized defaults only.
+// Never use another module's registration callback to initialize a field.
 #include "settings/skeeto_settings_fields.h"
 
 #include <cstddef>
 #include <cstdio>
 
 using SkeetoSettingsResetFn = void (*)();
-using SkeetoSettingsSaveFn = void (*)(FILE* f);
+using SkeetoSettingsSaveFn = void (*)(SkeetoSettingsSnapshot& out);
 using SkeetoSettingsLoadFn = void (*)(const char* key, const char* value);
 using SkeetoSettingsVisitFn = void (*)(void* ctx, const char* key);
 using SkeetoSettingsClaimsFn = void (*)(void* ctx, SkeetoSettingsVisitFn visit);
@@ -38,7 +39,7 @@ struct SkeetoSettingsRegistrationFailure {
 bool SkeetoSettingsRegister(const SkeetoSettingsModule& mod);
 SkeetoSettingsRegistrationFailure SkeetoSettingsFirstRegistrationFailure();
 void SkeetoSettingsResetAll();
-bool SkeetoSettingsSaveAll(FILE* f);
+bool SkeetoSettingsSaveAll(SkeetoSettingsSnapshot& out);
 void SkeetoSettingsLoadDispatch(const char* key, const char* value);
 void SkeetoSettingsLoadLine(const char* line); // Preserve the original value, including its line ending.
 int SkeetoSettingsModuleCount();

@@ -111,24 +111,24 @@ static int ClientVisualNormalizeDmgNumSize(int v) {
 	return best;
 }
 
-static void ClientVisualCritClampSave(FILE*) {
+static void ClientVisualCritClampSave(SkeetoSettingsSnapshot&) {
 	ClientVisualSettingsClampDmgCrit();
 }
 
 // First occurrence wins, unlike every other key.
-static void ClientVisualDirectorSave(FILE* f) {
-	fprintf(f, "client_director_hud=%d\n", g_optClientDirectorHud ? 1 : 0);
+static void ClientVisualDirectorSave(SkeetoSettingsSnapshot& out) {
+	out.Print("client_director_hud=%d\n", g_optClientDirectorHud ? 1 : 0);
 }
 
-static void ClientVisualSpotlightColorSave(FILE* f) {
-	fprintf(f, "client_spotlight_color=%d,%d,%d\n", g_spotlightColorR, g_spotlightColorG, g_spotlightColorB);
+static void ClientVisualSpotlightColorSave(SkeetoSettingsSnapshot& out) {
+	out.Print("client_spotlight_color=%d,%d,%d\n", g_spotlightColorR, g_spotlightColorG, g_spotlightColorB);
 }
 
-static void ClientVisualBotNamesSave(FILE* f) {
+static void ClientVisualBotNamesSave(SkeetoSettingsSnapshot& out) {
 	for (int i = 0; i < kBotNameCount; ++i) {
 		char utf8[96]{};
 		BotNameToUtf8(i, utf8, (int)sizeof(utf8));
-		fprintf(f, "client_bot_name_%s=%s\n", kBotNameDefs[i].setting, utf8);
+		out.Print("client_bot_name_%s=%s\n", kBotNameDefs[i].setting, utf8);
 	}
 }
 

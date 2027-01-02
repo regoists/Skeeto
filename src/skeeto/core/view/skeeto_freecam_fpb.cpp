@@ -8,7 +8,7 @@
 #include "shared/skeeto_runtime.h"
 #include "view/skeeto_freecam.h"
 #include "shared/skeeto_local_draw_gate.h"
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/camera.generated.h"
 #include "clientux/system/skeeto_script_extras.h"
 #include "bus/engine/skeeto_netvars.h"
 #include "settings/skeeto_settings_registry.h"
@@ -934,13 +934,13 @@ void SkCmd_FreeCam(int* cmd) {
 	ConEcho(line);
 }
 
-static void FpbOffsetSave(FILE* f) {
-	fprintf(f, "script_fpb_forward=%.3f\n", g_fpb.forward);
-	fprintf(f, "script_fpb_right=%.3f\n", g_fpb.right);
-	fprintf(f, "script_fpb_up=%.3f\n", g_fpb.up);
-	fprintf(f, "script_fpb_step=%.3f\n", g_fpb.step);
-	fprintf(f, "script_fpb_eye_fallback=%.3f\n", g_fpb.fallbackEyeHeight);
-	fprintf(f, "script_fpb_yaw_trim=%.3f\n", g_fpb.yawTrim);
+static void FpbOffsetSave(SkeetoSettingsSnapshot& out) {
+	out.Print("script_fpb_forward=%.3f\n", g_fpb.forward);
+	out.Print("script_fpb_right=%.3f\n", g_fpb.right);
+	out.Print("script_fpb_up=%.3f\n", g_fpb.up);
+	out.Print("script_fpb_step=%.3f\n", g_fpb.step);
+	out.Print("script_fpb_eye_fallback=%.3f\n", g_fpb.fallbackEyeHeight);
+	out.Print("script_fpb_yaw_trim=%.3f\n", g_fpb.yawTrim);
 }
 
 static void FpbOffsetLoad(const char* key, const char* value) {
@@ -963,7 +963,7 @@ static void FreecamFpbSettingsReset() {
 }
 
 static const SkeetoSettingsField kFreecamFpbFields[] = {
-	SkeetoCustomLines([](FILE*) { skeeto_fpb::Normalize(g_fpb); }),
+	SkeetoCustomLines([](SkeetoSettingsSnapshot&) { skeeto_fpb::Normalize(g_fpb); }),
 	SkeetoField("client_freecam", g_optFreeCam),
 	SkeetoField("client_freecam_hide_vm", g_optFreeCamHideVm),
 	SkeetoField("client_freecam_speed", g_freeCamSpeed).Normalize([](int v) -> int { return skeeto_freecam::ClampSpeed(v); }, true),

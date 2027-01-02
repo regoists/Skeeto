@@ -49,16 +49,16 @@ void ScanOutlineSettingsResetDefaults() {
 	AlarmCarGlowClear(false);
 }
 
-static void InteractScanCatSave(FILE* f) {
-	fprintf(f, "interact_scan_cat=%u\n", g_interactScanCat & kInteractScanCatAll);
+static void InteractScanCatSave(SkeetoSettingsSnapshot& out) {
+	out.Print("interact_scan_cat=%u\n", g_interactScanCat & kInteractScanCatAll);
 }
 
-static void SupplyScanMaskSave(FILE* f) {
-	fprintf(f, "supply_scan_kinds=%llx\nsupply_scan_cat=%u\n", g_supplyScanFilter, g_supplyScanCatGate & 0x1Fu);
+static void SupplyScanMaskSave(SkeetoSettingsSnapshot& out) {
+	out.Print("supply_scan_kinds=%llx\nsupply_scan_cat=%u\n", g_supplyScanFilter, g_supplyScanCatGate & 0x1Fu);
 }
 
-static void SupplyScanColorSave(FILE* f) {
-	fprintf(f, "supply_scan_color=%d,%d,%d,%d\n",
+static void SupplyScanColorSave(SkeetoSettingsSnapshot& out) {
+	out.Print("supply_scan_color=%d,%d,%d,%d\n",
 		g_supplyScanColor[0], g_supplyScanColor[1], g_supplyScanColor[2], g_supplyScanColor[3]);
 }
 

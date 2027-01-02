@@ -476,8 +476,8 @@ void ScriptExtrasOnLocalShot() {
 	EngEmitLocalSfxBus(kRooms[band], 0.85f, SfxEmitBus::ClientUx);
 }
 
-static void ParrySoundSave(FILE* f) {
-	fprintf(f, "script_parry_sound=%s\n", g_parrySoundSelected);
+static void ParrySoundSave(SkeetoSettingsSnapshot& out) {
+	out.Print("script_parry_sound=%s\n", g_parrySoundSelected);
 }
 
 static void ParrySoundLoad(const char* key, const char* value) {

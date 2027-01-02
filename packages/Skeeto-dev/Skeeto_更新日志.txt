@@ -20,8 +20,14 @@ Skeeto 当前维护团队成员（欢迎加入）：@regoists(regoists) @深巷�
 Skeeto 公开交流群：1134573906
 
 ## 未发布 / Unreleased
-- 工坊更新包尚未下载时，等待文件出现，避免每 30 秒重复检查更新流程。
-- Wait for a missing Workshop package to appear instead of repeating update setup every 30 seconds.
+	Skeeto核心：
+修复：
+- 工坊更新包尚未下载时，等待文件出现，避免每 30 秒重复检查更新流程。 (@WALZX123)
+- 修复 TAB 面板背景透明度重启后从 85% 变成 80% 的问题，菜单可选的其他透明度也能正确保留。 (@regoists)
+	Skeeto Core:
+Fixed:
+- Wait for a missing Workshop package to appear instead of repeating update setup every 30 seconds. (@WALZX123)
+- Fixed the TAB panel background opacity dropping from 85% to 80% on restart. All menu opacity choices now persist. (@regoists)
 
 ## 2.3.8（2027-01-02） ——> 本次更新由 @regoists (regoists)、@NullExir (NullExir)、@西红柿炒蕃茄吖 (whistle003)、@Miku哒呦_ (WALZX123) 和 @Rain_wen (wen285) 共同开发。Developed by @regoists (regoists), @NullExir (NullExir), @西红柿炒蕃茄吖 (whistle003), @Miku哒呦_ (WALZX123) and @Rain_wen (wen285).
 	Skeeto核心：

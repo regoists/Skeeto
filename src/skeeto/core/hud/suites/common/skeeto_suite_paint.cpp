@@ -1,6 +1,7 @@
 #include "bus/helpers/skeeto_weapon_readout.h"
 #include "bus/engine/skeeto_netvars.h"
 #include "hud/suites/common/skeeto_suite_canvas.h"
+#include "shared/ui_ids/hud.generated.h"
 #include "hud/suites/common/skeeto_suite_paint.h"
 #include "hud/ammo/skeeto_weapon_capacity.h"
 #include "view/skeeto_xhair_engine.h"

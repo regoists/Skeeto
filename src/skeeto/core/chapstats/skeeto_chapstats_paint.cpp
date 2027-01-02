@@ -1,4 +1,5 @@
 #include "chapstats/skeeto_chapstats_paint.h"
+#include "shared/ui_ids/statistics.generated.h"
 
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "chapstats/skeeto_chapstats_display.h"

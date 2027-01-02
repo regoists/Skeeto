@@ -17,8 +17,8 @@ HARNESS = r'''
 void Log(const char*, ...) {}
 void RuntimeEvent(const char*, const char*) {}
 static bool Save(SettingsFileSave& save) {
-    FILE* f = save.Stream();
-SAVE_TAIL
+    SkeetoSettingsSnapshot snapshot;
+    if (!SkeetoSettingsSaveAll(snapshot) || !save.Write(snapshot)) return false;
     return save.Commit();
 }
 
@@ -447,7 +447,7 @@ int main() {
     CheckPhysicalLines();
 
     assert(!SkeetoSettingsFirstRegistrationFailure().reason);
-    assert(!SkeetoSettingsRegister({"MEMORY_HUD", [](FILE*) {}, nullptr}));
+    assert(!SkeetoSettingsRegister({"MEMORY_HUD", [](SkeetoSettingsSnapshot&) {}, nullptr}));
     assert(!strcmp(SkeetoSettingsFirstRegistrationFailure().reason, "duplicate name"));
     {
         SettingsFileSave incomplete(path);
@@ -496,8 +496,7 @@ def main():
     }
     clamp = "\n".join(block(clamp_owner[name], rf"^(?:void|int) {name}\([^;\n]+\) \{{")
                       for name in ("ClampHudAbsCoord", "HudClampFont", "HudClampScale", "ClampHud6"))
-    save_begin = bus.index("\tsave.WritePreservedNotes();")
-    save_end = bus.index('\tif (!save.Commit())', save_begin)
+    save = block(bus, r"^void SaveSettings\(\) \{")
     load = block(bus, r"^static void LoadSettings\(\) \{")
     assert "VoiceHudLoadSetting(" not in load and "HudHideLoadSetting(" not in load
     assert load.index("SkeetoSettingsLoadLine(line);") < load.index("settings.IsDuplicate();")
@@ -505,17 +504,14 @@ def main():
     assert not any("TankNoticeLoadLayoutSetting(" in line for line in load.splitlines())
     assert not any("TabBoardLoadSetting(" in line for line in load.splitlines())
     calls = ""
-    stock_save = ""
     assert "HudHideSaveSettings(f);" not in bus
     assert "ChapStatsSaveSettings(f);" not in bus
     assert not re.search(r"^\s*CapHudSave\w+\(f\);", bus, re.M)
-    assert "SkeetoSettingsSaveAll(f)" in bus[save_begin:save_end]
-    assert '"elim_mode=%d\\n"' not in bus[save_begin:save_end]
-    assert '"speed=%d\\n"' not in bus[save_begin:save_end]
-    assert '"client_gunfire_volume=%d\\n"' not in bus[save_begin:save_end]
-    assert 'fprintf(f, "client_silent_si=%d\\n"' not in bus[save_begin:save_end]
-    save_body = bus[save_begin:save_end].replace("return;", "return false;")
-    body = HARNESS.replace("SAVE_TAIL", stock_save + "\n" + save_body)
+    assert save.index("QueueSettingsSave(") < save.index("CancelDeferredSettingsSave(")
+    assert "SettingsFile" not in save and "CommitSettingsSnapshot" not in save
+    for key in ("elim_mode", "speed", "client_gunfire_volume", "client_silent_si"):
+        assert f'"{key}=' not in save
+    body = HARNESS
     host_loop = block(load, r"^\twhile \(char\* line = settings.Next\(\)\) \{")
     body = body.replace("HOST_DISPATCH_LOOP", host_loop).replace("HUD_DISPATCH", calls)
     source = "\n".join((

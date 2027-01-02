@@ -40,7 +40,7 @@ static const SkeetoSettingsField kChapStatsFields[] = {
 	SkeetoField("chapter_stats_score_hud_offset_x", g_chapStatsSettings.scoreHudOffX),
 	SkeetoField("chapter_stats_score_hud_offset_y", g_chapStatsSettings.scoreHudOffY),
 	SkeetoField("chapter_stats_score_hud_scale", g_chapStatsSettings.scoreHudScale).Normalize([](int v) -> int { return HudClampScale(v); }),
-	SkeetoCustomLines([](FILE* f) { PanelStyleSave(f, "chapter_stats_style_", g_chapStatsSettings.style); }),
+	SkeetoCustomLines([](SkeetoSettingsSnapshot& out) { PanelStyleSave(out, "chapter_stats_style_", g_chapStatsSettings.style); }),
 };
 
 static void ChapStatsClaims(void* ctx, SkeetoSettingsVisitFn visit) {

@@ -12,8 +12,8 @@ char g_backgroundId[64]{};
 int g_backgroundFit = -1;
 int g_backgroundVolume = 100;
 
-static void BackgroundIdSave(FILE* f) {
-	fprintf(f, "background_id=%s\n", g_backgroundId[0] ? g_backgroundId : "@auto");
+static void BackgroundIdSave(SkeetoSettingsSnapshot& out) {
+	out.Print("background_id=%s\n", g_backgroundId[0] ? g_backgroundId : "@auto");
 }
 
 static void BackgroundIdLoad(const char* key, const char* value) {

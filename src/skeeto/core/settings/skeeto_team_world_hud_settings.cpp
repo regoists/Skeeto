@@ -38,17 +38,17 @@ static void ClearHiddenRockSkeetNotice() {
 }
 
 // One bitmask, three persisted keys.
-static void WorldNoticeOriginalStylesSave(FILE* f) {
-	fprintf(f, "world_notice_texture_styles=%u\n", g_worldNoticeTextureStyles & kWorldNoticeOriginalStyleMask);
+static void WorldNoticeOriginalStylesSave(SkeetoSettingsSnapshot& out) {
+	out.Print("world_notice_texture_styles=%u\n", g_worldNoticeTextureStyles & kWorldNoticeOriginalStyleMask);
 }
-static void WorldNoticeRockSkeetTextureSave(FILE* f) {
-	fprintf(f, "world_rock_skeet_texture=%d\n", (g_worldNoticeTextureStyles & kWorldNoticeRockSkeetTexture) ? 1 : 0);
-	fprintf(f, "world_extra_notice_texture_styles=%u\n",
+static void WorldNoticeRockSkeetTextureSave(SkeetoSettingsSnapshot& out) {
+	out.Print("world_rock_skeet_texture=%d\n", (g_worldNoticeTextureStyles & kWorldNoticeRockSkeetTexture) ? 1 : 0);
+	out.Print("world_extra_notice_texture_styles=%u\n",
 		(g_worldNoticeTextureStyles & kWorldNoticeNewStyleMask) >> kWorldNoticeNewStyleStart);
 }
 
-static void TeamHudCardPositionSave(FILE* f) {
-	fprintf(f, "teamhud_x=%d,%d,%d,%d,%d,%d,%d,%d\nteamhud_y=%d,%d,%d,%d,%d,%d,%d,%d\n",
+static void TeamHudCardPositionSave(SkeetoSettingsSnapshot& out) {
+	out.Print("teamhud_x=%d,%d,%d,%d,%d,%d,%d,%d\nteamhud_y=%d,%d,%d,%d,%d,%d,%d,%d\n",
 		g_teamHudX[0], g_teamHudX[1], g_teamHudX[2], g_teamHudX[3],
 		g_teamHudX[4], g_teamHudX[5], g_teamHudX[6], g_teamHudX[7],
 		g_teamHudY[0], g_teamHudY[1], g_teamHudY[2], g_teamHudY[3],
