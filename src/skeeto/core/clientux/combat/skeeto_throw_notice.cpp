@@ -18,6 +18,7 @@
 #include "bus/helpers/skeeto_engine_sound.h"
 #include "bus/skeeto_feature_gate.h"
 #include "bus/skeeto_paint_snapshot.h"
+#include "bus/skeeto_paint_pawn.h"
 #include "menu/shell/skeeto_menu_hud_preview.h"
 #include "menu/shell/skeeto_menu_input_runtime.h"
 #include "menu/shell/skeeto_menu_navigate.h"
@@ -147,7 +148,7 @@ bool CfThrowVoiceMuteVanilla(int emitter, int speaker, const char* sample, int f
 	const auto gate = g_cfThrowGate.load(std::memory_order_acquire);
 	return gate.matches(emitter, speaker, sample, flags)
 		&& gate.epoch == g_feedbackQueueEpoch.load(std::memory_order_relaxed)
-		&& emitter == g_dbgLocalEnt.load(std::memory_order_relaxed)
+		&& emitter == g_paintPawn.index.load(std::memory_order_relaxed)
 		&& g_run.load(std::memory_order_relaxed) && SkeetoFeaturesOn() && FeedbackLocalSurvivorActive();
 }
 
@@ -292,7 +293,7 @@ void ThrowNoticeHudPump() {
 	const unsigned available = resources & g_throwNoticeLiveKinds;
 	g_cfThrowHookWanted.store(available != 0, std::memory_order_release);
 	const bool voiceReady = available && SoundVolumeHooksLive();
-	const int local = voiceReady ? g_dbgLocalEnt.load(std::memory_order_relaxed) : 0;
+	const int local = voiceReady ? g_paintPawn.index.load(std::memory_order_relaxed) : 0;
 	if (local != g_cfThrowLocal) {
 		CfThrowVoiceInvalidate();
 		g_cfThrowLocal = local;

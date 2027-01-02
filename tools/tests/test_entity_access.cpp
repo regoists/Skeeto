@@ -1,5 +1,9 @@
 // Win32 x86. Exercise the real lookup and count readers without a game process.
 #include "bus/engine/skeeto_netvars.h"
+#include "bus/helpers/skeeto_engine_client.h"
+#include "bus/skeeto_paint_pawn.h"
+#include "bus/skeeto_paint_snapshot.h"
+#include "clientux/loading/skeeto_load_chat.h"
 #include "bus/helpers/skeeto_entity.h"
 #include "bus/helpers/skeeto_interfaces.h"
 #include "bus/helpers/skeeto_memread.h"
@@ -14,7 +18,27 @@ int g_offCkptZombieKills = 0;
 int g_offCkptHeadshots = 0, g_offCkptIncaps = 4, g_offCkptDeaths = 8, g_offCkptReviveOther = 12;
 int g_offCheckpointDamageToTank = 16, g_offCheckpointDamageToWitch = 20;
 
-static int list, pawn, network;
+static int list, network;
+struct LocalEntity { unsigned life; int team, observer; };
+static LocalEntity pawn{};
+static void* currentPawn = &pawn;
+static int localQueries, pawnQueries, chatPumps;
+int g_offLifeState = offsetof(LocalEntity, life);
+int g_offTeam = offsetof(LocalEntity, team);
+int g_offObserverMode = offsetof(LocalEntity, observer);
+static bool connected, inGame, loading;
+static int local;
+void* g_engine = &list;
+bool EngConnected() { assert(g_engine); return connected; }
+bool EngInGame() { assert(g_engine); return inGame; }
+bool EngDrawingLoading() { return loading; }
+int EngLocal() { ++localQueries; return local; }
+void LoadChatTimePump(bool load, bool play, bool session) {
+    ++chatPumps;
+    assert(load == loading && play == (g_engine && inGame) && session == (g_engine && connected));
+    assert(g_paintConnected == session && g_paintInGame == (play && !load) && g_paintLoading == load);
+}
+
 void* g_entlist = &list;
 static void* net = &network;
 static ClientClass type{};
@@ -29,7 +53,8 @@ static void* __fastcall Network(void* self, void*, int index) {
 }
 static void* __fastcall Pawn(void* self, void*, int index) {
     assert(self == &list && index == 17);
-    return &pawn;
+    ++pawnQueries;
+    return currentPawn;
 }
 static int __fastcall Highest(void* self, void*) {
     assert(self == &list);
@@ -92,6 +117,39 @@ static void Networkables() {
     net = &network;
 }
 
+static void PaintSamples() {
+    static_assert(std::is_const_v<std::remove_reference_t<decltype(g_paintPawn)>>);
+    assert(!g_paintPawn.index && !g_paintPawn.IsActiveSurvivor());
+    connected = inGame = true;
+    local = 17;
+    pawn = {0xff00, 2, 0}; // The life state occupies only the low byte.
+    localQueries = pawnQueries = chatPumps = 0;
+    PaintCacheLocalPawn();
+    assert(g_paintPawn.index == 17 && g_paintPawn.IsActiveSurvivor());
+    pawn.observer = 4; PaintCacheLocalPawn();
+    assert(!g_paintPawn.IsActiveSurvivor() && g_paintPawn.observerMode == 4);
+    pawn = {0, 1, 0}; PaintCacheLocalPawn();
+    assert(!g_paintPawn.IsActiveSurvivor() && g_paintPawn.team == 1);
+    pawn = {1, 2, 0}; PaintCacheLocalPawn();
+    assert(!g_paintPawn.IsActiveSurvivor() && g_paintPawn.lifeState == 1);
+    pawn.life = 0;
+    g_offTeam = -1; PaintCacheLocalPawn();
+    assert(g_paintPawn.lifeState == 0 && g_paintPawn.team == -1 && !g_paintPawn.IsActiveSurvivor());
+    g_offTeam = offsetof(LocalEntity, team);
+    currentPawn = nullptr; PaintCacheLocalPawn();
+    assert(g_paintPawn.index == 17 && g_paintPawn.lifeState == -1 && g_paintPawn.observerMode == -1);
+    currentPawn = &pawn;
+    local = 0; PaintCacheLocalPawn();
+    assert(!g_paintPawn.index && !g_paintPawn.IsActiveSurvivor());
+    local = 17; PaintCacheLocalPawn();
+    assert(g_paintPawn.IsActiveSurvivor());
+    loading = true; PaintCacheLocalPawn();
+    assert(!g_paintPawn.index && g_paintPawn.lifeState == -1 && g_paintPawn.team == -1);
+    loading = inGame = connected = false; PaintCacheLocalPawn();
+    g_engine = nullptr; PaintCacheLocalPawn();
+    assert(chatPumps == 11 && localQueries == 8 && pawnQueries == 7);
+}
+
 static void Fields() {
     int values[kCkptZkN] = {1, 2, 3, 4, 5, 6, 7, 8, 1000000};
     int counts[kCkptZkN]{};
@@ -137,7 +195,8 @@ static void Fields() {
 
 int main() {
     Networkables();
+    PaintSamples();
     Fields();
     assert(!skmem::g_queries.load());
-    std::puts("PASS entity list, class dispatch, dormancy, complete field reads and checkpoint samples");
+    std::puts("PASS entity list, class dispatch, dormancy, Paint observations, complete field reads and checkpoint samples");
 }

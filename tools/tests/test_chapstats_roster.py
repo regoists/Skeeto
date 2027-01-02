@@ -43,7 +43,9 @@ static DWORD tick = 1000;
 void* g_engine = slots;
 void* g_entlist = slots;
 std::atomic_bool g_run{true};
-std::atomic_int g_dbgLocalTeam{1}, g_dbgLocalEnt{4};
+#include "bus/skeeto_paint_pawn.h"
+static PaintLocalPawn testPawn{{4}, {-1}, {1}, {-1}};
+const PaintLocalPawn& g_paintPawn = testPawn;
 bool g_optElim = true;
 HudSuite g_hudSuite = HudSuite::Off;
 HudSuiteOptions g_hudSuiteOptions[int(HudSuite::Count)];
@@ -261,7 +263,7 @@ int main() {
     ownerConnected=true;tick+=500;ChapStatsCkptPaintPump();
     ChapStatsIdleDeath(-1,13,"Hunter");
     ChapStatsOnSwap(14,13,true);
-    slots[4].team=2;slots[3].readable=false;g_dbgLocalTeam=2;
+    slots[4].team=2;slots[3].readable=false;testPawn.team=2;
     ChapStatsCkptPaintPump();
     assert(idleSpecial==5 && extraSpecial==5);
     tick+=500;ChapStatsCkptPaintPump();
@@ -269,7 +271,7 @@ int main() {
     // Match TAB when a proxy's counters restart without a new bot userid.
     // No death events are needed for these replicated gains.
     tabEnabled=true;g_chapStatsSettings.enabled=true;
-    slots[4].team=1;slots[3].readable=true;g_dbgLocalTeam=1;
+    slots[4].team=1;slots[3].readable=true;testPawn.team=1;
     ChapStatsOnSwap(14,13,false);ChapStatsCkptPaintPump();
     slots[3].kills[6]=2;sampleOwner(true);
     assert(owner->st[kCsCharger]==2 && idleSpecial==7);

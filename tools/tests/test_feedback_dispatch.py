@@ -40,7 +40,9 @@ static void Log(const char*, ...) {}
 static bool SkeetoFeaturesOn() { return enabled; }
 static std::atomic<bool> g_ready{true}, g_hitDetectArmed{true};
 static std::atomic<bool> g_paintInGame{true}, g_paintLoading{false}, g_paintGameUiVisible{false};
-static std::atomic<int> g_dbgLocalEnt{1}, g_dbgLifeState{0}, g_dbgLocalTeam{2}, g_dbgObsMode{0};
+#include "bus/skeeto_paint_pawn.h"
+static PaintLocalPawn testPawn{{1}, {0}, {2}, {0}};
+const PaintLocalPawn& g_paintPawn = testPawn;
 static std::atomic<DWORD> g_meleeAttackUntil{0}, g_lastLocalGunImpactAt{0};
 static bool g_optFf = true, g_optClientInfectedHp = true, g_optClientDmgNum = true;
 static bool hitAllowed = true, airWanted = false;
@@ -115,7 +117,7 @@ static bool PtrCommitted(const void* p) { return p != nullptr; }
 static int EntIndexFromHandle(int h) { return h & 0xFFF; }
 static const char* EntNetClassName(int) { ++classQueries; return weaponClass; }
 static int WeaponKindFromClass(const char* s) { return !strcmp(s,"melee") ? TW_Melee : !strcmp(s,"saw") ? TW_Saw : TW_Gun; }
-static int EngLocal() { return g_dbgLocalEnt.load(); }
+static int EngLocal() { return testPawn.index.load(); }
 static unsigned eyeSamples=0, viewSamples=0;
 static bool eyeOk=true;
 static bool LocalEyePos(float* p) { ++eyeSamples; p[0]=p[1]=p[2]=0; return eyeOk; }
@@ -308,11 +310,11 @@ static bool ExtraCase(int test) {
         OnSiHealthDecreased(&siPawn,2,90,80,false,cache);
         ok &= Check(bars==1,"expired lock requires fresh aim confirmation");
     } else if(test==12) {
-        g_lastLocalGunImpactAt=1000; g_dbgLocalTeam=3; Drop(2,90);
+        g_lastLocalGunImpactAt=1000; testPawn.team=3; Drop(2,90);
         ok &= Check(g_hpDropN==0 && siPawn.health==90,"infected local skips feedback and preserves original recv update");
     } else if(test==13) {
-        g_lastLocalGunImpactAt=1000; g_dbgLifeState=1; Drop(2,90);
-        g_dbgLifeState=0; g_dbgObsMode=4; siPawn.health=100; Drop(2,90);
+        g_lastLocalGunImpactAt=1000; testPawn.lifeState=1; Drop(2,90);
+        testPawn.lifeState=0; testPawn.observerMode=4; siPawn.health=100; Drop(2,90);
         ok &= Check(g_hpDropN==0,"dead and observing local cannot attribute HP drops");
     } else if(test==14) {
         g_lastLocalGunImpactAt=1000; Drop(1,90);
@@ -325,7 +327,7 @@ static bool ExtraCase(int test) {
         g_lastLocalGunImpactAt=1000; Drop(2,90); Drop(2,100); DrainHpDropQueue();
         ok &= Check(siHits==0 && bars==0,"health reset at same address invalidates prior-life drop");
     } else if(test==17) {
-        g_lastLocalGunImpactAt=1000; Drop(2,90); g_dbgObsMode=4; DrainHpDropQueue();
+        g_lastLocalGunImpactAt=1000; Drop(2,90); testPawn.observerMode=4; DrainHpDropQueue();
         ok &= Check(siHits==0 && g_hpDropN==0,"local mode is rechecked after enqueue");
     } else if(test==18) {
         g_lastLocalGunImpactAt=1000; Drop(2,90); g_optClientInfectedHp=g_optClientDmgNum=hitAllowed=false;
@@ -342,7 +344,7 @@ static bool ExtraCase(int test) {
     } else if(test==21) {
         lmb=true; weaponClass="melee"; g_paintGameUiVisible=true; Sample();
         ok &= Check(g_meleeAttackUntil==0,"menu click cannot arm melee");
-        g_meleeAttackUntil=1400; g_dbgObsMode=4; Sample();
+        g_meleeAttackUntil=1400; testPawn.observerMode=4; Sample();
         ok &= Check(g_meleeAttackUntil==0,"entering observation clears melee state");
     } else if(test==22) {
         g_ciStreak=g_siStreak=g_ciMeleeStreak=g_siMeleeStreak=3;
@@ -437,7 +439,7 @@ static bool ExtraCase(int test) {
         PumpGameThreadFeedback();
         ok &= Check(overlays==1 && sounds==1 && lastOverlayPriority==10,"actual low-priority audio cannot borrow discarded visual-event priority to suppress the valid overlay");
     } else if(test==32) {
-        g_lastLocalGunImpactAt=1000; g_dbgLifeState=0; g_dbgObsMode=0;
+        g_lastLocalGunImpactAt=1000; testPawn.lifeState=0; testPawn.observerMode=0;
         // Incapacitated still means a living survivor for SI attribution.
         // FF now follows explicit player_hurt_concise events, not HP changes.
         pawn.incap=1; Drop(2,90); DrainHpDropQueue();

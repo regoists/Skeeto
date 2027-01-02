@@ -34,6 +34,7 @@
 #include "bus/skeeto_feature_gate.h"
 #include "bus/skeeto_paint_thread.h"
 #include "bus/skeeto_paint_snapshot.h"
+#include "bus/skeeto_paint_pawn.h"
 #include <Windows.h>
 #include <atomic>
 #include <cmath>
@@ -197,7 +198,7 @@ static void HookedHealthProxy(const void* pData, void* pStruct, void* pOut) {
 	HpDropJob job{};
 	job.objectId = objectId;
 	job.entity = pStruct;
-	job.localEnt = g_dbgLocalEnt.load(std::memory_order_relaxed);
+	job.localEnt = g_paintPawn.index.load(std::memory_order_relaxed);
 	job.epoch = epoch;
 	job.generation = g_hpEntityGeneration[objectId].load(std::memory_order_relaxed);
 	job.hpSpawn = g_hpLifeSpawn[objectId].load(std::memory_order_acquire);
@@ -459,7 +460,7 @@ void SiHealthCheckpointDmgPaintPump() {
 		if (g_ckptDmgHaveSample) CheckpointDmgResetSample();
 		return;
 	}
-	const int local = g_dbgLocalEnt.load(std::memory_order_relaxed);
+	const int local = g_paintPawn.index.load(std::memory_order_relaxed);
 	if (local <= 0) { CheckpointDmgResetSample(); return; }
 	void* me = EntGet(local);
 	if (!EntReadable(me)) { CheckpointDmgResetSample(); return; }
@@ -623,7 +624,7 @@ void DrainHpDropQueue() {
 		const HpDropJob& j = tmp[i];
 		if (j.epoch != g_feedbackQueueEpoch.load(std::memory_order_relaxed)) break;
 		if ((DWORD)(GetTickCount() - j.sampledAt) > 400u) continue;
-		if (j.localEnt != g_dbgLocalEnt.load(std::memory_order_relaxed)) continue;
+		if (j.localEnt != g_paintPawn.index.load(std::memory_order_relaxed)) continue;
 		if (j.generation != g_hpEntityGeneration[j.objectId].load(std::memory_order_relaxed)) continue;
 		if (j.hpSpawn != g_hpLifeSpawn[j.objectId].load(std::memory_order_acquire)) continue;
 		void* e = EntGet(j.objectId);
@@ -670,7 +671,7 @@ void SiHealthSampleMeleeWindow() {
 		g_feedbackMeleeSample.prevLmb = false;
 		return; // Idle input needs no entity or weapon query.
 	}
-	const int local = g_dbgLocalEnt.load(std::memory_order_relaxed);
+	const int local = g_paintPawn.index.load(std::memory_order_relaxed);
 	int handle = 0;
 	EntRead(EntGet(local), g_offActiveWeapon, &handle);
 	if (local != g_feedbackMeleeSample.localEnt || handle != g_feedbackMeleeSample.weaponHandle) {

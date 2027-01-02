@@ -86,7 +86,9 @@ bool SkeetoSettingsRegister(const SkeetoSettingsModule&) { return true; }
 static bool preview, quiet, observer, fail, sight=true;
 static int width=1920, height=1080, active=5, epoch, surfaceTag;
 int g_offActiveWeapon=8, g_localUserId=11;
-std::atomic<int> g_dbgLocalTeam{2}, g_dbgLifeState{0};
+#include "bus/skeeto_paint_pawn.h"
+static PaintLocalPawn testPawn{{0}, {0}, {2}, {-1}};
+const PaintLocalPawn& g_paintPawn = testPawn;
 // Stands in for the gather owner: the fixture writes its storage, consumers see the const views.
 static TeamHudSlot s_teamHudLocal{}, s_teamHudSlots[kTeamHudMax]{};
 const TeamHudSlot& g_teamHudLocal = s_teamHudLocal;
@@ -257,7 +259,7 @@ static void Reset() {
     g_hudSuite=HudSuite::Off;
     g_optHideAllCustomHud=g_optPauseSampling=g_hudPostMissionQuiet=preview=quiet=observer=fail=false;
     sight=true; g_uiEnglish=false;
-    g_dbgLocalTeam=2; g_dbgLifeState=0; g_offActiveWeapon=8; active=5;
+    testPawn.team=2; testPawn.lifeState=0; g_offActiveWeapon=8; active=5;
     clipValue=150; reserveValue=9999; capValue=0; faceId=-1; portraitId=97; speed=218;
     phase=1; phaseKnown=true; infected={12,4,0}; chapter=2; chapterTotal=5; roundMs=12345678;
     title=L"An unusually long custom campaign chapter title";
@@ -383,13 +385,13 @@ static void States(HudSuite suite) {
     }
     mapSize=0;
     // Death camera, idle and gates.
-    g_dbgLifeState=2; observer=true; me.present=me.gear.nadeValid=false; me.sampledPawn=nullptr; Step("death camera");
-    g_dbgLifeState=0; observer=false; Player(me,0);
+    testPawn.lifeState=2; observer=true; me.present=me.gear.nadeValid=false; me.sampledPawn=nullptr; Step("death camera");
+    testPawn.lifeState=0; observer=false; Player(me,0);
     me.dead=true; Step("dead local slot"); me.dead=false;
-    g_dbgLocalTeam=1; Step("idle without bot");
+    testPawn.team=1; Step("idle without bot");
     g_teamHudSlots[1].idleOwnerUid=g_localUserId; Step("idle bot");
     HudSuiteMask(suite)=all; Step("idle self only"); Defaults(suite);
-    g_dbgLocalTeam=3; Step("infected team"); g_dbgLocalTeam=2;
+    testPawn.team=3; Step("infected team"); testPawn.team=2;
     g_optHideAllCustomHud=true; Step("hidden"); g_optHideAllCustomHud=false;
     preview=true; Step("layout preview"); preview=false;
     quiet=true; Step("idle swap quiet"); quiet=false;

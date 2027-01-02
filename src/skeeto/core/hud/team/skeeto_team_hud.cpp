@@ -20,7 +20,7 @@
 #include "settings/skeeto_hud_gate_settings.h"
 #include "menu/shell/skeeto_menu_hud_preview.h"
 #include "menu/shell/skeeto_menu_input_runtime.h"
-#include "bus/skeeto_paint_snapshot.h"
+#include "bus/skeeto_paint_pawn.h"
 #include "hud/shared/skeeto_hud_layout.h"
 #include "tab/skeeto_tab_avatar.h"
 #include "hud/team/skeeto_survivor_gear.h"
@@ -886,7 +886,7 @@ void TeamHudPaintHud() {
 	const bool layoutEdit = preview;
 	const bool selfOnly = (g_teamHudShow == kTeamHudShowSelf);
 	const bool moveSelf = (g_teamHudSel == kTeamHudSelSelf);
-	const TeamHudSlot* idle = g_dbgLocalTeam.load(std::memory_order_relaxed) == 1
+	const TeamHudSlot* idle = g_paintPawn.team.load(std::memory_order_relaxed) == 1
 		? TeamHudIdleBody(g_localUserId) : nullptr;
 	const TeamHudSlot& self = idle ? *idle : g_teamHudLocal;
 	if (self.present || layoutEdit) {

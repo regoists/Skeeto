@@ -20,7 +20,9 @@ int g_offActiveWeapon = offsetof(Pawn, weapon), g_offObserverMode = offsetof(Paw
 int g_offEffects = offsetof(Pawn, effects), g_offIsIncapacitated = offsetof(Pawn, incapacitated);
 void* g_engine = &pawn;
 std::atomic_bool g_run{true}, g_paintInGame{true}, g_mapEnterGameThreadResetPending{false};
-std::atomic_int g_dbgLocalTeam{2}, g_dbgLifeState{0};
+#include "bus/skeeto_paint_pawn.h"
+static PaintLocalPawn testPawn{{0}, {0}, {2}, {-1}};
+const PaintLocalPawn& g_paintPawn = testPawn;
 int g_localUserId = 7, light = 0, toggles = 0, shoulders = 0, firsts = 0, resyncs = 0;
 bool playing = true, third = true, shoulder = true, normal = true;
 float brightness = 0.25f;

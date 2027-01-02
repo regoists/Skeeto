@@ -10,6 +10,7 @@
 #include "view/skeeto_freecam_fpb.h"
 #include "settings/skeeto_settings_registry.h"
 #include "bus/skeeto_paint_snapshot.h"
+#include "bus/skeeto_paint_pawn.h"
 #include "bus/helpers/skeeto_entity_handle.h"
 #include "bus/engine/skeeto_netvars.h"
 #include "bus/helpers/skeeto_memread.h"
@@ -150,8 +151,8 @@ static int IdleFlashlightReadOwn(bool requirePlaying) {
 	if (requirePlaying) {
 		int obs = -1;
 		if (!EntRead(e, g_offObserverMode, &obs) || obs != 0 ||
-			g_dbgLocalTeam.load(std::memory_order_relaxed) != 2 ||
-			g_dbgLifeState.load(std::memory_order_relaxed) != 0) return -1;
+			g_paintPawn.team.load(std::memory_order_relaxed) != 2 ||
+			g_paintPawn.lifeState.load(std::memory_order_relaxed) != 0) return -1;
 	}
 	// Ownership check before acting: a read-only offset probe above is harmless on
 	// a wrong entity, but toggling one would not be.
@@ -340,8 +341,8 @@ void IdlePersonRestorePump() {
 	if ((s.next && (LONG)(now - s.next) < 0) || EngDrawingLoading()
 		|| g_mapEnterGameThreadResetPending.load(std::memory_order_acquire)) return;
 	s.next = now + 50;
-	const bool playing = g_dbgLocalTeam.load(std::memory_order_relaxed) == 2
-		&& g_dbgLifeState.load(std::memory_order_relaxed) == 0 && IdleViewRestorePlaying();
+	const bool playing = g_paintPawn.team.load(std::memory_order_relaxed) == 2
+		&& g_paintPawn.lifeState.load(std::memory_order_relaxed) == 0 && IdleViewRestorePlaying();
 	if (!playing) {
 		s.observed = s.idle;
 		s.readyAt = s.verifyAt = 0;

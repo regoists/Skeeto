@@ -17,7 +17,7 @@
 #include "hud/team/skeeto_survivor_glow.h"
 #include "hud/satellite/skeeto_revive_hud.h"
 #include "menu/shell/skeeto_menu_hud_preview.h"
-#include "bus/skeeto_paint_snapshot.h"
+#include "bus/skeeto_paint_pawn.h"
 #include "bus/helpers/skeeto_model_lookup.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "platform/skeeto_player_resource.h"
@@ -394,7 +394,7 @@ void TeamHudGather(bool suiteProgress) {
 	// Snapshot display demand once per gather. Status-only widgets need no inventory.
 	const bool suites = HudSuitesWanted();
 	const bool cards = suites || HudWantsDraw(g_optTeamHud, 15);
-	const int idleUid = g_dbgLocalTeam.load(std::memory_order_relaxed) == 1 ? g_localUserId : 0;
+	const int idleUid = g_paintPawn.team.load(std::memory_order_relaxed) == 1 ? g_localUserId : 0;
 	auto gatherCard = [&](TeamHudSlot& slot, const SurvivorIdentity& who, bool self) {
 		SampleSurvivorStatus(slot, who, self, SurvivorName::IdleOwner);
 		if (!slot.present || slot.dead) {

@@ -10,7 +10,7 @@
 #include "hud/suites/common/skeeto_suite_canvas.h"
 #include "hud/suites/common/skeeto_suite_paint.h"
 #include "menu/shell/skeeto_menu_hud_preview.h"
-#include "bus/skeeto_paint_snapshot.h"
+#include "bus/skeeto_paint_pawn.h"
 #include "settings/skeeto_hud_gate_settings.h"
 #include "shared/skeeto_animation_clock.h"
 
@@ -23,9 +23,9 @@ bool presented = false;
 bool HudSuitesWanted() {
 	return HudSuiteEnabled() && !HudCustomHidden() && !g_hudPostMissionQuiet
 		&& !HudLayoutSubPage()
-		&& (g_dbgLocalTeam.load(std::memory_order_relaxed) == 1
-			|| (g_dbgLocalTeam.load(std::memory_order_relaxed) == 2
-				&& (g_dbgLifeState.load(std::memory_order_relaxed) > 0 || !LocalIsSpectating())));
+		&& (g_paintPawn.team.load(std::memory_order_relaxed) == 1
+			|| (g_paintPawn.team.load(std::memory_order_relaxed) == 2
+				&& (g_paintPawn.lifeState.load(std::memory_order_relaxed) > 0 || !LocalIsSpectating())));
 }
 
 bool HudSuitesNeedKillFeed() {
@@ -56,9 +56,9 @@ bool HudSuitesBegin() {
 	const Suite* suite = FindSuite(g_hudSuite);
 	if (!suite || !HudSuitesWanted() || IdleSwapHudQuietActive() || failedEpoch[int(suite->id)] == SurfUiFontEpoch()) return false;
 	ui.self = &g_teamHudLocal;
-	const int team = g_dbgLocalTeam.load(std::memory_order_relaxed);
+	const int team = g_paintPawn.team.load(std::memory_order_relaxed);
 	// Death camera can remove the local slot from the roster entirely.
-	if (team == 2 && g_dbgLifeState.load(std::memory_order_relaxed) > 0) {
+	if (team == 2 && g_paintPawn.lifeState.load(std::memory_order_relaxed) > 0) {
 		ui.self = nullptr;
 	} else if (team == 1) {
 		ui.self = TeamHudIdleBody(g_localUserId);

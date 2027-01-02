@@ -14,6 +14,7 @@
 #include "clientux/combat/skeeto_si_health.h"
 #include "menu/shell/skeeto_menu_input_runtime.h"
 #include "bus/skeeto_paint_snapshot.h"
+#include "bus/skeeto_paint_pawn.h"
 #include "bus/helpers/skeeto_entity_handle.h"
 #include "hud/satellite/skeeto_haz_hud.h"
 #include "settings/skeeto_hud_visibility.h"
@@ -65,7 +66,7 @@ int ClientUxLocalThrowableKind(void** localPawn, int* weaponHandle) {
 	*weaponHandle = 0;
 	// Reuse this Paint's pawn snapshot; a dead/spectating pawn can still retain
 	// an active-weapon handle for a short time after death.
-	if (g_dbgLifeState.load(std::memory_order_relaxed) != 0) return 0;
+	if (g_paintPawn.lifeState.load(std::memory_order_relaxed) != 0) return 0;
 	const unsigned epoch = SiDamageEpoch();
 	if (s_epoch != epoch) {
 		s_epoch = epoch;

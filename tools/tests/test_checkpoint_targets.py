@@ -27,7 +27,9 @@ static int g_offOrigin=offsetof(Pawn,origin), g_offOriginCommon=g_offOrigin, g_o
 static int g_offMaxHealth=-1, g_offIsIncapacitated=-1;
 static bool g_engine=true, g_entlist=true, host=true, active=true;
 static std::atomic_bool g_run{true};
-static std::atomic_int g_dbgLocalEnt{1};
+#include "bus/skeeto_paint_pawn.h"
+static PaintLocalPawn testPawn{{1}, {-1}, {-1}, {-1}};
+const PaintLocalPawn& g_paintPawn = testPawn;
 static int entityReads, classReads, eyeReads, userLookups, healthReads, hostWitch;
 static void* EntGet(int i) { ++entityReads; assert(i>0 && i<2048); return &world[i]; }
 static bool EntReadable(void* e) { return e!=nullptr; }

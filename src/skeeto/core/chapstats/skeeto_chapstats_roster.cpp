@@ -17,7 +17,7 @@
 #include "bus/engine/skeeto_netvars.h"
 #include "chapstats/skeeto_chapstats_model.h"
 #include "settings/skeeto_chapstats_settings.h"
-#include "bus/skeeto_paint_snapshot.h"
+#include "bus/skeeto_paint_pawn.h"
 #include "settings/skeeto_elim_hud_settings.h"
 #include "tab/skeeto_tab_board.h"
 #include "platform/skeeto_player_resource.h"
@@ -157,9 +157,9 @@ void ChapStatsCkptPaintPump() {
 	const bool ckpt = CkptZombieKillsReady();
 	const bool wantChap = ckpt && g_chapStatsSettings.enabled;
 	const bool wantTab = ckpt && TabBoardEnabled();
-	const int local = g_dbgLocalEnt.load(std::memory_order_relaxed);
+	const int local = g_paintPawn.index.load(std::memory_order_relaxed);
 	const bool returning = local > 0 && local <= 32 && humans[local].returning;
-	const bool wantLocal = (returning || g_dbgLocalTeam.load(std::memory_order_relaxed) == 1) && LocalKillsWanted();
+	const bool wantLocal = (returning || g_paintPawn.team.load(std::memory_order_relaxed) == 1) && LocalKillsWanted();
 	if (!wantChap && !wantTab && !wantLocal) {
 		if (tracking) ChapStatsResetIdleKills();
 		return;

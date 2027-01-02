@@ -13,6 +13,7 @@
 #include "settings/skeeto_settings_save_schedule.h"
 #include "menu/shell/skeeto_menu_input_runtime.h"
 #include "bus/skeeto_paint_snapshot.h"
+#include "bus/skeeto_paint_pawn.h"
 #include "bus/helpers/skeeto_entity_handle.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "shared/skeeto_runtime.h"
@@ -550,7 +551,7 @@ static bool FpbOffsetOk(int offset) {
 }
 static bool FpbHandleIsLocal(int handle) {
 	const int idx = EntIndexFromHandle(handle);
-	const int local = g_dbgLocalEnt.load(std::memory_order_relaxed);
+	const int local = g_paintPawn.index.load(std::memory_order_relaxed);
 	return idx > 0 && idx == local;
 }
 static bool FpbSurvivorHandle(int handle) {
@@ -655,10 +656,10 @@ void FpbPaintPump() {
 	}
 	if (g_fpbCamTransition.Update(g_freeCamFlying))
 		g_fpbViewLatch.Reset();
-	const int localIdx = g_dbgLocalEnt.load(std::memory_order_relaxed);
-	const int life = g_dbgLifeState.load(std::memory_order_relaxed);
-	const int team = g_dbgLocalTeam.load(std::memory_order_relaxed);
-	const int obs = g_dbgObsMode.load(std::memory_order_relaxed);
+	const int localIdx = g_paintPawn.index.load(std::memory_order_relaxed);
+	const int life = g_paintPawn.lifeState.load(std::memory_order_relaxed);
+	const int team = g_paintPawn.team.load(std::memory_order_relaxed);
+	const int obs = g_paintPawn.observerMode.load(std::memory_order_relaxed);
 	void* ent = (localIdx > 0) ? EntGet(localIdx) : nullptr;
 	const bool aliveSurvivor = ent && team == 2 && life == 0 && obs <= 0;
 	if (!aliveSurvivor) {

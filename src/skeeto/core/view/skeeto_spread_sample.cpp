@@ -1,7 +1,7 @@
 #include "view/skeeto_spread_sample.h"
 #include "bus/helpers/skeeto_entity.h"
 #include "bus/helpers/skeeto_interfaces.h"
-#include "bus/skeeto_paint_snapshot.h"
+#include "bus/skeeto_paint_pawn.h"
 #include "bus/helpers/skeeto_entity_handle.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "bus/engine/skeeto_netvars.h"
@@ -80,7 +80,7 @@ bool ReadNative(void* player, void* weapon, Sample& out) {
 bool ReadLocalGun(Sample& sample) {
     int active = 0, owner = 0;
     unsigned char mounted = 0;
-    const int index = g_dbgLocalEnt.load(std::memory_order_relaxed);
+    const int index = g_paintPawn.index.load(std::memory_order_relaxed);
     if (index <= 0) return false;
     void* player = EntGet(index);
     if (!EntRead(player,g_offActiveWeapon,&active)

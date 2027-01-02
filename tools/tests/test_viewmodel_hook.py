@@ -46,7 +46,9 @@ static bool EngInGame(){return true;}
 static bool EngDrawingLoading(){return false;}
 static DWORD g_paintTid;
 static std::atomic<bool> g_run{true},g_paintInGame{false};
-static std::atomic<int> g_dbgLocalEnt{1};
+#include "bus/skeeto_paint_pawn.h"
+static PaintLocalPawn testPawn{{1}, {-1}, {-1}, {-1}};
+const PaintLocalPawn& g_paintPawn = testPawn;
 static bool feature=true,g_menuVisible=false,g_menuParked=false;
 static DWORD fakeNow=1000;
 static DWORD VmTestTick(){return fakeNow;}

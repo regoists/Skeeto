@@ -13,7 +13,7 @@
 #include "bus/helpers/skeeto_interfaces.h"
 #include "bus/skeeto_feature_gate.h"
 #include "menu/shell/skeeto_menu_hud_preview.h"
-#include "bus/skeeto_paint_snapshot.h"
+#include "bus/skeeto_paint_pawn.h"
 #include "hud/shared/skeeto_status_fonts.h"
 #include "hud/shared/skeeto_hud_layout.h"
 #include "bus/engine/skeeto_netvars.h"
@@ -79,13 +79,13 @@ void ElimCkptPaintPump() {
 	// A kill and player_bot_replace may arrive together. Read the outgoing
 	// human's last delta once, then disarm until control returns.
 	const bool active = FeedbackLocalSurvivorActive();
-	const bool leaving = !active && g_elimCkptHaveSample && g_dbgLocalTeam.load(std::memory_order_relaxed) == 1;
+	const bool leaving = !active && g_elimCkptHaveSample && g_paintPawn.team.load(std::memory_order_relaxed) == 1;
 	if (!g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()
 		|| (!active && !leaving) || !g_engine || !EngInGame()) {
 		g_elimCkptHaveSample = false;
 		return;
 	}
-	const int local = g_dbgLocalEnt.load(std::memory_order_relaxed);
+	const int local = g_paintPawn.index.load(std::memory_order_relaxed);
 	if (local <= 0) { g_elimCkptHaveSample = false; return; }
 	void* me = EntGet(local);
 	if (!EntReadable(me)) { g_elimCkptHaveSample = false; return; }

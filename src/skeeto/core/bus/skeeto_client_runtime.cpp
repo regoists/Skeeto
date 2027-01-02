@@ -17,7 +17,6 @@
 #include "settings/skeeto_fast_load_settings.h"
 #include "settings/skeeto_chapstats_settings.h"
 #include "chapstats/skeeto_chapstats_score_config.h"
-#include "clientux/loading/skeeto_load_chat.h"
 #include "chapstats/skeeto_chapstats_model.h"
 #include "chapstats/skeeto_chapstats_native.h"
 #include "chapstats/skeeto_chapstats_panel.h"
@@ -372,14 +371,8 @@ static void RegisterSkeetoCvarCommands();
 static bool g_dbgNecolaOrig = false;
 static HMODULE g_necolaRuntime = nullptr;
 // g_optNecolaAutoload → skeeto_listen_local_settings.*
-std::atomic<int> g_dbgLocalEnt{ 0 };
-std::atomic<int> g_dbgLifeState{ -1 };
-std::atomic<int> g_dbgLocalTeam{ -1 };
-std::atomic<int> g_dbgObsMode{ -1 };
-static std::atomic<int> g_dbgIncap{ -1 };
-std::atomic<bool> g_paintInGame{ false };
-std::atomic<bool> g_paintConnected{ false };
-std::atomic<bool> g_paintLoading{ false };
+// Last EngineVGui::Paint interval (ms). Used to skip heavy Trace work after hitch.
+std::atomic<DWORD> g_paintLastDtMs{ 0 };
 std::atomic<bool> g_paintGameUiVisible{ false };
 static DWORD g_focusLeftAt = 0;
 // Idle-flashlight module (client QoL). Defined far below; menu + Paint call in early.
@@ -1140,48 +1133,6 @@ void __fastcall Hooked_LevelInitPreEntity(void* ecx, void* edx, const char* mapN
 	FinaleRescueHudClear();
 	DirectorPhaseHudReset();
 	XhairOnLevelInit();
-}
-
-// Hide stock HUD in pieces. Never set WEAPONSELECTION / NEEDSUIT / PLAYERDEAD /
-// INVEHICLE / HIDEHUD_ALL — those make slot1–5 stop working.
-// Never poke HIDEHUD_MISCSTATUS — that also hides CHudMenu (SourceMod Admin Menu
-// and other numbered server menus). Team / weapon / pickup: VGUI named panels only.
-static constexpr int kHideHudMask =
-	(1 << 3);   // HEALTH (legacy; no longer pinned — kept for restore of old sessions)
-// In-game vgui apply (SetVisible hide/show). Must not use g_paintInGame — HudHideTick runs before PaintCacheLocalPawn updates it.
-static void PaintCacheLocalPawn() {
-	const bool connected = g_engine && EngConnected();
-	const bool ingame = g_engine && EngInGame();
-	const bool loading = EngDrawingLoading();
-	g_paintConnected.store(connected, std::memory_order_relaxed);
-	g_paintLoading.store(loading, std::memory_order_relaxed);
-	g_paintInGame.store(ingame && !loading, std::memory_order_relaxed);
-	LoadChatTimePump(loading, ingame, connected);
-	if (!ingame || loading) {
-		g_dbgLocalEnt.store(0, std::memory_order_relaxed);
-		g_dbgLifeState.store(-1, std::memory_order_relaxed);
-		g_dbgLocalTeam.store(-1, std::memory_order_relaxed);
-		g_dbgObsMode.store(-1, std::memory_order_relaxed);
-		g_dbgIncap.store(-1, std::memory_order_relaxed);
-		return;
-	}
-	const int local = EngLocal();
-	g_dbgLocalEnt.store(local, std::memory_order_relaxed);
-	int life = -1, team = -1, obs = -1, incap = -1;
-	if (local > 0) {
-		void* e = EntGet(local);
-		uint8_t byte = 0;
-		int value = 0;
-		// Guarded copies: a pawn can disappear between a probe and a bare field read.
-		if (EntRead(e, g_offLifeState, &byte)) life = (int)byte;
-		if (EntRead(e, g_offTeam, &value)) team = value;
-		if (EntRead(e, g_offObserverMode, &value)) obs = value;
-		if (EntRead(e, g_offIsIncapacitated, &byte)) incap = (int)byte;
-	}
-	g_dbgLifeState.store(life, std::memory_order_relaxed);
-	g_dbgLocalTeam.store(team, std::memory_order_relaxed);
-	g_dbgObsMode.store(obs, std::memory_order_relaxed);
-	g_dbgIncap.store(incap, std::memory_order_relaxed);
 }
 
 static void PumpBoundaryOverlayClear() {

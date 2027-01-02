@@ -12,7 +12,9 @@
 XhairSettings g_xhairSettings{};
 OverlayHudSettings g_overlayHudSettings{};
 static std::atomic_bool g_run{true}, g_paintInGame{true}, g_paintLoading{}, g_paintGameUiVisible{}, g_hudPostMissionQuiet{};
-static std::atomic_int g_dbgLifeState{0}, g_dbgLocalTeam{2}, g_dbgObsMode{0};
+#include "bus/skeeto_paint_pawn.h"
+static PaintLocalPawn testPawn{{0}, {0}, {2}, {0}};
+const PaintLocalPawn& g_paintPawn = testPawn;
 static bool g_engine=true, g_optClientTpsAim;
 static bool quietHud, features=true, ready=true, deferred, reloading, aim, third, engineOverride;
 static int samples, reloadSamples, prepares, syncs, restores, posts, clears, shutdowns, saves;

@@ -6,6 +6,7 @@
 #include "bus/skeeto_feature_gate.h"
 #include "bus/skeeto_paint_thread.h"
 #include "bus/skeeto_paint_snapshot.h"
+#include "bus/skeeto_paint_pawn.h"
 #include "settings/skeeto_settings_save_schedule.h"
 #include "menu/shell/skeeto_menu_page.h"
 
@@ -743,7 +744,7 @@ void ViewModelGamePump() {
         ViewModelRemove();
         return;
     }
-    void* local = EntGet(g_dbgLocalEnt.load(std::memory_order_relaxed));
+    void* local = EntGet(g_paintPawn.index.load(std::memory_order_relaxed));
     int handles[2]{};
     if (!local || !EntReadBlock(local, g_offViewModel, handles, sizeof(handles))) {
         g_vmLocal = nullptr; for (auto& b : g_vmBindings) { b = {}; b.profile = -1; }

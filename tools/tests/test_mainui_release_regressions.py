@@ -96,9 +96,7 @@ class MainUiReleaseRegressionTests(unittest.TestCase):
 
         pump = function(self.dispatch, 'MainUiQuickTestLoadoutPump')
         self.assertIn('g_paintInGame.load', pump)
-        self.assertIn('g_dbgLifeState.load', pump)
-        self.assertIn('g_dbgLocalTeam.load', pump)
-        self.assertIn('g_dbgObsMode.load', pump)
+        self.assertIn('g_paintPawn.IsActiveSurvivor()', pump)
         self.assertIn('compare_exchange_strong', pump)
         self.assertNotIn('give knife', pump)
         for command in (

@@ -79,7 +79,9 @@ static bool g_optHideAllWorldHud = false, g_optPauseSampling = false;
 static bool g_menuVisible = false, g_menuParked = false;
 static std::atomic_bool g_run{true}, g_paintInGame{true};
 static std::atomic<DWORD> g_paintLastDtMs{8};
-static std::atomic<int> g_dbgLifeState{0};
+#include "bus/skeeto_paint_pawn.h"
+static PaintLocalPawn testPawn{{0}, {0}, {-1}, {-1}};
+const PaintLocalPawn& g_paintPawn = testPawn;
 static void* g_trace = (void*)1;
 static void* g_entlist = (void*)1;
 static DWORD tick = 10000;
@@ -309,7 +311,7 @@ static void reset() {
     s_throwLand.enabled=true;s_throwLand.hz=0;g_optHideAllWorldHud=false;g_optPauseSampling=false;
     s_throwLand.onAttack=false;weaponMissing=false;g_offThrowTime=offsetof(Weapon,throwTime);g_handleLookupState=1;
     for(auto& weapon:weapons)weapon={};
-    g_menuVisible=false;g_menuParked=false;g_run=true;g_paintInGame=true;g_dbgLifeState=0;
+    g_menuVisible=false;g_menuParked=false;g_run=true;g_paintInGame=true;testPawn.lifeState=0;
     g_spawnQuietUntil=0;g_paintLastDtMs=8;calls={};
 }
 static void frame(unsigned advance=10) { tick+=advance;FrameDriver(); }
@@ -422,7 +424,7 @@ int main(int argc,char** argv) {
         classReady=true;calls={};frame(50);require(calls.sims==1,"same handle retries an initially unavailable class");
     });
     run("dead",[] {
-        g_dbgLifeState=1;frame();require(!calls.sims&&!calls.views&&!calls.inputs,"dead pawn with retained weapon does not predict");
+        testPawn.lifeState=1;frame();require(!calls.sims&&!calls.views&&!calls.inputs,"dead pawn with retained weapon does not predict");
     });
     run("wrap",[] {
         tick=0xFFFFFF00u;pressed=true;frame(1);weapons[3].throwTime=10.2f;pressed=false;frame(1);pawn.weapon=6;calls={};frame(1);

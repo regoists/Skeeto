@@ -16,6 +16,7 @@
 #include "bus/helpers/skeeto_entity.h"
 #include "bus/skeeto_feature_gate.h"
 #include "bus/skeeto_paint_snapshot.h"
+#include "bus/skeeto_paint_pawn.h"
 #include "bus/helpers/skeeto_entity_handle.h"
 #include "settings/skeeto_hud_visibility.h"
 #include "bus/helpers/skeeto_memread.h"
@@ -283,9 +284,7 @@ void CfXhairStatePump() {
 		|| g_paintLoading.load(std::memory_order_relaxed) || g_paintGameUiVisible.load(std::memory_order_relaxed)
 		|| g_hudPostMissionQuiet || g_xhairSettings.hideAll || SkeetoXhairSuppressed()
 		|| g_xhairHideScene.load(std::memory_order_relaxed)
-		|| g_dbgLifeState.load(std::memory_order_relaxed) != 0
-		|| g_dbgLocalTeam.load(std::memory_order_relaxed) != 2
-		|| g_dbgObsMode.load(std::memory_order_relaxed) != 0) {
+		|| !g_paintPawn.IsActiveSurvivor()) {
 		if (g_cfXhairHideApplied) CfXhairBoundaryReset();
 	}
 }
@@ -299,7 +298,7 @@ void CfXhairPaint() {
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh) || sw < 80 || sh < 80) return;
 	g_cfDrawH = sh;
-	if (g_dbgLifeState.load() != 0 || g_dbgLocalTeam.load() != 2 || g_dbgObsMode.load() != 0) {
+	if (!g_paintPawn.IsActiveSurvivor()) {
 		g_cfXhairMotion = {};
 		g_cfXhairHitAt = 0;
 		g_cfXhairTimeline = {};
@@ -309,7 +308,7 @@ void CfXhairPaint() {
 		XhairEngineSetCfOverride(g_engine, true);
 		g_cfXhairHideApplied = true;
 	}
-	void* player = EntGet(g_dbgLocalEnt.load(std::memory_order_relaxed));
+	void* player = EntGet(g_paintPawn.index.load(std::memory_order_relaxed));
 	int handle = 0, ammo = -1;
 	float velocity[3]{};
 	EntRead(player, g_offActiveWeapon, &handle);
@@ -459,7 +458,7 @@ static const char* CfNormalizeSample(const char* sample) {
 }
 void CfMeleeObserve(int source, const char* raw, int flags) {
 	if (!g_cfMeleeReady.load(std::memory_order_acquire) || !g_run.load(std::memory_order_relaxed) || !raw) return;
-	if (!skcfmelee::owned(source, g_dbgLocalEnt.load(std::memory_order_relaxed),
+	if (!skcfmelee::owned(source, g_paintPawn.index.load(std::memory_order_relaxed),
 		g_cfMeleeWeapon.load(std::memory_order_relaxed), flags)) return;
 	if (skcfmelee::flesh(CfNormalizeSample(raw)))
 		g_cfXhairHitAt.store(SkeetoAnimationMs(), std::memory_order_relaxed);

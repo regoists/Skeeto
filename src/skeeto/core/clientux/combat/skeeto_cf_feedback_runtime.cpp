@@ -8,6 +8,7 @@
 #include "menu/shell/skeeto_menu_input_runtime.h"
 #include "menu/shell/skeeto_menu_navigate.h"
 #include "bus/skeeto_paint_snapshot.h"
+#include "bus/skeeto_paint_pawn.h"
 #include "settings/skeeto_hud_visibility.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "clientux/combat/skeeto_si_health.h"
@@ -252,9 +253,9 @@ static void CfHudDraw(skcfhud::State& st, DWORD now, int sw, int sh, bool previe
 static int CfCommonKillDelta(bool baseline) {
 	static int last = -1, owner = 0;
 	if (baseline) { last = -1; owner = 0; }
-	const int ent = g_dbgLocalEnt.load(std::memory_order_relaxed);
+	const int ent = g_paintPawn.index.load(std::memory_order_relaxed);
 	int kills = -1;
-	if (CkptZombieKillsReady() && ent > 0 && g_dbgLocalTeam.load(std::memory_order_relaxed) == 2
+	if (CkptZombieKillsReady() && ent > 0 && g_paintPawn.team.load(std::memory_order_relaxed) == 2
 		&& !EntRead(EntGet(ent), g_offCkptZombieKills, &kills))
 		kills = -1;
 	if (kills < 0 || kills > 1000000) return 0;
@@ -375,8 +376,8 @@ void CfFeedbackPaint() {
 	const bool request = g_cfBoostRequest.exchange(false, std::memory_order_acq_rel);
 	const bool ready = enabled && g_cfHud.mode == 2 && g_cfHud.charge >= 40
 		&& g_cfHud.shown >= 39.875f && !g_cfHud.boosting && !g_menuVisible
-		&& !g_paintGameUiVisible.load() && g_dbgLifeState.load() == 0
-		&& g_dbgLocalTeam.load() == 2;
+		&& !g_paintGameUiVisible.load() && g_paintPawn.lifeState.load() == 0
+		&& g_paintPawn.team.load() == 2;
 	if (request && ready) g_cfHud.boost(now);
 	g_cfBoostArmed.store(ready && !g_cfHud.boosting, std::memory_order_release);
 

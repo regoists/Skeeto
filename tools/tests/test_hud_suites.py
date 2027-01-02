@@ -50,7 +50,9 @@ int KillFeedBindVictimPortrait(int kind) {
     return missing || kind==kKfVicWitch ? -1 : 97;
 }
 int ElimCountAt(int i) { assert(i<5); ++elimLines; return 125; }
-std::atomic<int> g_dbgLocalTeam{2}, g_dbgLifeState{0};
+#include "bus/skeeto_paint_pawn.h"
+static PaintLocalPawn testPawn{{0}, {0}, {2}, {-1}};
+const PaintLocalPawn& g_paintPawn = testPawn;
 // Stands in for the gather owner: the fixture writes its storage, consumers see the const views.
 static TeamHudSlot s_teamHudLocal{}, s_teamHudSlots[kTeamHudMax]{};
 const TeamHudSlot& g_teamHudLocal = s_teamHudLocal;
@@ -772,7 +774,7 @@ void checkTactical() {
                 assert(HudSuitesBegin());
                 ui.now=now;
                 const auto* owner=HudSuitesPaint();
-                assert(owner==(g_dbgLifeState.load()>0 ? nullptr : &g_teamHudLocal));
+                assert(owner==(testPawn.lifeState.load()>0 ? nullptr : &g_teamHudLocal));
                 assert(HudSuitesReplacingStock() && !lookups && !elimLines);
                 return tacticalDraws;
             };
@@ -860,10 +862,10 @@ void checkTactical() {
             }
             active=8;
             assert(paint().items==5 && !magazineReads);
-            g_dbgLifeState=2;
+            testPawn.lifeState=2;
             const auto dead=paint();
             assert(!HudSuitesReplacingWeapon() && dead.roster && !dead.equipment && !dead.items && !dead.speed);
-            g_dbgLifeState=0;
+            testPawn.lifeState=0;
             active=6;
             assert(paint().items==5 && magazineReads==1 && tactical::weight(1)==1.f);
             assert(uploads==before);
@@ -947,7 +949,7 @@ __PANEL_BAGS__
 
 static bool supportedAction=true;
 SuiteInteraction InteractHudSample(const TeamHudSlot& owner) {
-    assert(&owner==(g_dbgLocalTeam==1 ? &g_teamHudSlots[1] : &g_teamHudLocal));
+    assert(&owner==(testPawn.team==1 ? &g_teamHudSlots[1] : &g_teamHudLocal));
     if (!supportedAction) return {};
     return {owner.sampledPawn,L"Healing",.5f,2.f};
 }
@@ -1024,16 +1026,16 @@ void checkStockProgress() {
     tick(false);
     g_paintGameUiVisible=false;
     tick(true);
-    g_dbgLifeState=2;
+    testPawn.lifeState=2;
     assert(HudSuitesBegin() && !HudSuitesPaint());
     tick(false);
     assert(!stock[2].visible && stock[3].visible);
-    g_dbgLifeState=0;
-    g_dbgLocalTeam=1;
+    testPawn.lifeState=0;
+    testPawn.team=1;
     g_teamHudSlots[1].idleOwnerUid=g_localUserId;
     assert(HudSuitesBegin() && HudSuitesPaint()==&g_teamHudSlots[1]);
     tick(true);
-    g_dbgLocalTeam=2;
+    testPawn.team=2;
     g_teamHudLocal.present=false;
     assert(!HudSuitesBegin());
     tick(false);
@@ -1173,12 +1175,12 @@ int main() {
     assert(HudSuitesBegin());
     HudSuitesPaint();
     assert(arcs==2);
-    g_dbgLocalTeam=1;
+    testPawn.team=1;
     assert(!HudSuitesBegin());
     g_teamHudSlots[1].idleOwnerUid=g_localUserId;
     assert(HudSuitesBegin() && ui.self==&g_teamHudSlots[1]);
     HudSuitesPaint();
-    g_dbgLocalTeam=2;
+    testPawn.team=2;
     assert(HudSuitesBegin() && ui.self==&m);
     HudSuitesPaint();
     hidden=true;
@@ -1301,7 +1303,7 @@ int main() {
         HudSuiteMask(HudSuite::Koi)=HudSuiteMask(HudSuite::Orbit)=kHudSuitePartsAll;
         HudSuiteMask(HudSuite::DeadPrint)=HudSuiteMask(HudSuite::Signal)=kHudSuitePartsAll;
         observer=true;
-        g_dbgLifeState=2;
+        testPawn.lifeState=2;
         m.present=m.gear.nadeValid=false;
         m.sampledPawn=nullptr;
         fishDraws=wakes=magazineReads=elimLines=0;
@@ -1309,7 +1311,7 @@ int main() {
         HudSuitesPaint();
         assert(HudSuitesReplacingStock() && !HudSuitesReplacingWeapon());
         assert(!magazineReads && !fishDraws && !wakes && elimLines==5 && HudSuitesNeedKillFeed());
-        g_dbgLifeState=0;
+        testPawn.lifeState=0;
         observer=false;
         m.present=m.gear.nadeValid=true;
         m.sampledPawn=EntGet(1);
@@ -1327,17 +1329,17 @@ int main() {
         if (isKoi()) assert(!mounts && fishDraws==1 && koi_suite::page.roster==0);
         if (isPrint()) assert(dead_print_suite::page.directorY==39);
         faceRequests=elimLines=0;
-        g_dbgLifeState=2;
+        testPawn.lifeState=2;
         assert(HudSuitesBegin() && !ui.self);
         HudSuitesPaint();
         assert(!faceRequests && !HudSuitesReplacingWeapon() && elimLines==5);
-        g_dbgLifeState=0;
-        g_dbgLocalTeam=1;
+        testPawn.lifeState=0;
+        testPawn.team=1;
         g_teamHudSlots[1].idleOwnerUid=g_localUserId;
         assert(HudSuitesBegin() && ui.self==&g_teamHudSlots[1]);
         HudSuitesPaint();
         assert(faceRequests==int(suite==HudSuite::Signal || suite==HudSuite::DeadPrint));
-        g_dbgLocalTeam=2;
+        testPawn.team=2;
         HudSuiteMask(suite)&=~(1<<HudPartSelfOnly);
         faceRequests=0;
         assert(HudSuitesBegin());
@@ -1610,11 +1612,11 @@ int main() {
         parts|=1<<HudPartSelfOnly;
         checkVoice(1);
         assert(!playerReads);
-        g_dbgLocalTeam=1;
+        testPawn.team=1;
         g_teamHudSlots[1].idleOwnerUid=g_localUserId;
         assert(HudSuitesBegin());
         checkVoice(1);
-        g_dbgLocalTeam=2;
+        testPawn.team=2;
         g_teamHudSlots[1].idleOwnerUid=103;
         assert(HudSuitesBegin());
         parts=0;

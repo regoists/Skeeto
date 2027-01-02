@@ -18,7 +18,9 @@ BOUNDARIES = r"""
 
 
 static DWORD g_paintTid=GetCurrentThreadId();
-static std::atomic<int> g_dbgLocalEnt{1}, g_dbgLifeState{0}, g_dbgLocalTeam{2}, g_dbgObsMode{0};
+#include "bus/skeeto_paint_pawn.h"
+static PaintLocalPawn testPawn{{1}, {0}, {2}, {0}};
+const PaintLocalPawn& g_paintPawn = testPawn;
 static skeeto_fpb::Settings g_fpb{};
 static skeeto_fpb::StudioInfo g_fpbStudio{};
 static skeeto_fpb::dynamic::Track g_fpbTrack{};

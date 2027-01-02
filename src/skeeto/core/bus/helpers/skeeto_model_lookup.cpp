@@ -3,7 +3,7 @@
 #include "bus/helpers/skeeto_interfaces.h"
 #include "shared/skeeto_runtime.h"
 #include "bus/helpers/skeeto_memread.h"
-#include "bus/skeeto_paint_snapshot.h"
+#include "bus/skeeto_paint_pawn.h"
 #include <cstring>
 
 struct ModelNameCacheEntry {
@@ -18,9 +18,9 @@ void ResetClientModelNames() {
 }
 
 bool LocalIsSpectating() {
-	return g_dbgObsMode.load(std::memory_order_relaxed) > 0
-		|| g_dbgLifeState.load(std::memory_order_relaxed) > 0
-		|| g_dbgLocalTeam.load(std::memory_order_relaxed) == 1;
+	return g_paintPawn.observerMode.load(std::memory_order_relaxed) > 0
+		|| g_paintPawn.lifeState.load(std::memory_order_relaxed) > 0
+		|| g_paintPawn.team.load(std::memory_order_relaxed) == 1;
 }
 
 const char* ClientModelName(int modelIndex, bool allowWhileSpectating) {

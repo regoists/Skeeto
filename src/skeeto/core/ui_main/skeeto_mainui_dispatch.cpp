@@ -10,6 +10,7 @@
 #include "bus/skeeto_feature_gate.h"
 #include "menu/shell/skeeto_menu_navigate.h"
 #include "bus/skeeto_paint_snapshot.h"
+#include "bus/skeeto_paint_pawn.h"
 #include "bus/skeeto_hub_menu_externs.h"
 #include "ui_main/skeeto_mainui_paint_state.h"
 #include "ui_main/skeeto_mainui_shell_state.h"
@@ -333,9 +334,7 @@ void MainUiQuickTestLoadoutPump() {
 		return;
 	}
 	if (!g_paintInGame.load(std::memory_order_relaxed)
-		|| g_dbgLifeState.load(std::memory_order_relaxed) != 0
-		|| g_dbgLocalTeam.load(std::memory_order_relaxed) != 2
-		|| g_dbgObsMode.load(std::memory_order_relaxed) != 0)
+		|| !g_paintPawn.IsActiveSurvivor())
 		return;
 	if (!g_mainUiQuickTestLoadoutState.compare_exchange_strong(state, 0, std::memory_order_acq_rel))
 		return;

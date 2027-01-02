@@ -30,6 +30,7 @@
 #include "menu/shell/skeeto_menu_input_runtime.h"
 #include "menu/shell/skeeto_menu_navigate.h"
 #include "bus/skeeto_paint_snapshot.h"
+#include "bus/skeeto_paint_pawn.h"
 #include "bus/helpers/skeeto_entity_handle.h"
 #include "shared/skeeto_runtime.h"
 #include "clientux/system/skeeto_reload_progress.h"
@@ -703,9 +704,7 @@ static void XhairUpdate(XhairFrame frame) {
 	const bool hideScene = g_xhairHideScene.load(std::memory_order_relaxed);
 	const bool transitionQuiet = g_hudPostMissionQuiet.load(std::memory_order_relaxed);
 	const bool gameUiVisible = g_paintGameUiVisible.load(std::memory_order_relaxed);
-	const bool localAlive = g_dbgLifeState.load(std::memory_order_relaxed) == 0
-		&& g_dbgLocalTeam.load(std::memory_order_relaxed) == 2
-		&& g_dbgObsMode.load(std::memory_order_relaxed) == 0;
+	const bool localAlive = g_paintPawn.IsActiveSurvivor();
 	const bool thirdFix = g_xhairSettings.thirdPersonEnabled && XhairThirdPersonActive();
 	const bool tpsCenter=TpsAimCenterOverlayActive();
 	const bool centerVisible = feat && ingame && !hideScene && !loading && !transitionQuiet

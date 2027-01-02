@@ -133,7 +133,9 @@ bool BotNameCopyDisplay(int,const PlayerInfo&,wchar_t*,int){return false;}
 bool g_optHudSteamAvatars=false;
 int TabAvatarPlayerAccount(const PlayerInfo&){return 0;}
 int g_localUserId;
-std::atomic_int g_dbgLocalTeam{2};
+#include "bus/skeeto_paint_pawn.h"
+static PaintLocalPawn testPawn{{0}, {-1}, {2}, {-1}};
+const PaintLocalPawn& g_paintPawn = testPawn;
 struct Display {int maxRows=32; bool showSpecialStatus=true;} display;
 const Display& TabBoardDisplay(){return display;}
 void TabBoardKillsFor(int,int*,int*,int*){}
@@ -399,7 +401,7 @@ int main(){
         assert(selfEnt==body && selfHp==hp && shown==others);
     };
     local=1; count=32; g_localUserId=101;
-    players[local].team=g_dbgLocalTeam=1;
+    players[local].team=testPawn.team=1;
     botSlot=2; players[botSlot].hp=61; idleOwner=101;
     classQueries=0;
     paint(2,61,8);
@@ -415,7 +417,7 @@ int main(){
     idleOwner=0; paint(0,0,0);
     assert(g_teamHudSlots[kTeamHudMax-1].ent==17);
     spectating=false;
-    players[local].team=g_dbgLocalTeam=2;
+    players[local].team=testPawn.team=2;
     players[local].hp=74;
     paint(1,74,0);
 
@@ -458,7 +460,7 @@ int main(){
     assert(!gearRequests);
     // A confirmed idle body is the only spectator gear exception for suites.
     suite=true; count=2; botSlot=2; idleOwner=101;
-    players[local].team=g_dbgLocalTeam=1;
+    players[local].team=testPawn.team=1;
     paint(2,61,0);
     assert(gearRequests==1 && lastSlot==2 && gearUid==102 && maxAge==200);
     assert(g_teamHudSlots[0].userid==102 && g_teamHudSlots[0].idleOwnerUid==101);
@@ -475,7 +477,7 @@ int main(){
     assert(shown==kTeamHudCardMax && !gearRequests && !infoReads && !handleReads && !modelReads);
     preview=suite=false;
     botSlot=0;count=local=1;replacementUid=0;g_localUserId=101;
-    players[local].team=g_dbgLocalTeam=2;
+    players[local].team=testPawn.team=2;
     spectating=false;
     paint(1,74,0);
     assert(TeamHudRosterFresh());

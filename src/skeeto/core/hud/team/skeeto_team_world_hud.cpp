@@ -3,7 +3,7 @@
 #include "hud/shared/skeeto_world_hud_scale.h"
 #include "hud/team/skeeto_team_world_hud.h"
 #include "menu/shell/skeeto_menu_hud_preview.h"
-#include "bus/skeeto_paint_snapshot.h"
+#include "bus/skeeto_paint_pawn.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "bus/skeeto_world_state.h"
@@ -115,7 +115,7 @@ void WorldNamesStockPaintTick() {
 		VtProtectWrite(g_worldNamesStockSlot,(void*)g_worldNamesStockPaint,nullptr);
 	const bool hookInstalled = *g_worldNamesStockSlot == (void*)&Hooked_WorldNamesStockPaint;
 	g_worldNamesStockSuppress = hookInstalled && wanted && TeamWorldNamesReady();
-	const int localTeam = g_dbgLocalTeam.load(std::memory_order_relaxed);
+	const int localTeam = g_paintPawn.team.load(std::memory_order_relaxed);
 	g_worldNamesStockForce = hookInstalled && !g_worldNamesStockSuppress && NativeWorldNamesWanted() && g_worldNamesStockDraw
 		&& (localTeam == 2 || localTeam == 1)
 		&& g_engine && g_entlist && EngInGame() && !EngDrawingLoading() && !EngGameUiVisible()

@@ -23,7 +23,10 @@ static int g_optSfxVol=100,g_menuPage=0,g_cfFeedbackMode=0,g_cfFeedbackScope=0,
 static constexpr int kMenuPageCfFeedback=160;
 static std::atomic_bool g_run{true},g_paintInGame{true},g_paintLoading{false},g_paintGameUiVisible{false},
     g_cfHudReset{false},g_cfBoostRequest{false},g_cfBoostArmed{false};
-static std::atomic_int g_dbgLifeState{0},g_dbgLocalTeam{2},g_dbgLocalEnt{1},g_cfFeedbackDemand{0},g_cfFeedbackTargetDemand{0},
+#include "bus/skeeto_paint_pawn.h"
+static PaintLocalPawn testPawn{{1}, {0}, {2}, {-1}};
+const PaintLocalPawn& g_paintPawn = testPawn;
+static std::atomic_int g_cfFeedbackDemand{0},g_cfFeedbackTargetDemand{0},
     g_cfHudDropped{0},g_cfHudHostEvents{0},g_cfHudClientEvents{0},g_cfHudChargeStatus{0};
 static std::atomic_uint g_feedbackQueueEpoch{1},g_cfHudGeneration{0};
 static unsigned g_cfHudGameEpoch=~0u;
@@ -90,7 +93,7 @@ int main() {
     zombieKills=27; CfFeedbackPaint(); assert(Score(0)==400);
     zombieKills=1; CfFeedbackPaint(); assert(Score(0)==400); // Checkpoint reset.
     ++zombieKills; CfFeedbackPaint(); assert(Score(0)==500);
-    g_dbgLocalEnt=2; zombieKills=90; CfFeedbackPaint(); assert(Score(0)==500);
+    testPawn.index=2; zombieKills=90; CfFeedbackPaint(); assert(Score(0)==500);
     // No checkpoint layout: the public local kill event remains a fallback.
     haveCheckpoint=false;
     CfFeedbackEnqueue(2,0,100,0,0,0); CfFeedbackPaint();

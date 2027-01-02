@@ -9,6 +9,7 @@
 #include "clientux/combat/skeeto_attack_attribution.h"
 #include "settings/skeeto_clientux_settings.h"
 #include "bus/skeeto_paint_snapshot.h"
+#include "bus/skeeto_paint_pawn.h"
 #include "bus/helpers/skeeto_entity_handle.h"
 #include "settings/skeeto_hit_feedback_settings.h"
 #include "settings/skeeto_elim_hud_settings.h"
@@ -37,10 +38,8 @@ static int g_meleeKillUid = 0;
 bool FeedbackLocalSurvivorActive() {
 	return g_paintInGame.load(std::memory_order_relaxed)
 		&& !g_paintLoading.load(std::memory_order_relaxed)
-		&& g_dbgLocalEnt.load(std::memory_order_relaxed) > 0
-		&& g_dbgLifeState.load(std::memory_order_relaxed) == 0
-		&& g_dbgLocalTeam.load(std::memory_order_relaxed) == 2
-		&& g_dbgObsMode.load(std::memory_order_relaxed) == 0;
+		&& g_paintPawn.index.load(std::memory_order_relaxed) > 0
+		&& g_paintPawn.IsActiveSurvivor();
 }
 
 bool IsLocalAttacker(void* ev) {

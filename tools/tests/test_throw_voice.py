@@ -21,7 +21,9 @@ static DWORD clockMs=1000;
 #define SkeetoAnimationMs() clockMs
 static std::atomic_bool g_run{true},g_paintInGame{true},g_paintLoading{false};
 static std::atomic_uint g_feedbackQueueEpoch{1};
-static std::atomic_int g_dbgLocalEnt{3};
+#include "bus/skeeto_paint_pawn.h"
+static PaintLocalPawn testPawn{{3}, {-1}, {-1}, {-1}};
+const PaintLocalPawn& g_paintPawn = testPawn;
 static std::atomic_bool g_engineSoundInternalHooked{true},g_soundStartHooked{true};
 static bool g_engineSoundHooked=false, g_optSound=true,g_optPauseSampling=false,g_hudPostMissionQuiet=false;
 static int g_optSfxVol=58, held=0, emits=0, picks=0, forwarded=0, faults=0;
@@ -30,7 +32,7 @@ static unsigned catalog=1, available=7;
 static const char* pack="ci_test";
 static char last[96]{};
 static bool SkeetoFeaturesOn(){return features;}
-static bool FeedbackLocalSurvivorActive(){return survivor&&g_paintInGame&&!g_paintLoading&&g_dbgLocalEnt>0;}
+static bool FeedbackLocalSurvivorActive(){return survivor&&g_paintInGame&&!g_paintLoading&&testPawn.index>0;}
 static const char* NormSoundSample(const char* p){return p;}
 struct DlcFx {char sound[96]{};int soundExtraCount=0;char soundExtra[2][96]{};};
 static const char* DlcGetSoundSelected(const char*){return pack;}
@@ -188,7 +190,7 @@ int main() {
     pack="follow";equip(1);assert(emits==4); // stale pack
     projectile+=4096;receive(1);++g_feedbackQueueEpoch;assert(start(molly)==.9f);
     equip(0);assert(emits==4 && start(molly)==.9f);
-    equip(1);g_dbgLocalEnt=5;assert(start(molly)==.9f);g_dbgLocalEnt=3;
+    equip(1);testPawn.index=5;assert(start(molly)==.9f);testPawn.index=3;
     survivor=false;assert(start(molly)==.9f);survivor=true;
     projectile+=4096;receive(1);clockMs+=1001;equip(0);assert(emits==4);
     // Failure after the readiness check must immediately release pending speech.
