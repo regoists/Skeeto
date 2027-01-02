@@ -1,5 +1,5 @@
 #pragma once
-#include "hud/satellite/skeeto_hud.h"
+#include "hud/satellite/skeeto_item_hud.h"
 #include "menu/shell/skeeto_menu_page.h"
 #if !defined(SKEETO_CLIENT_RUNTIME_MENU_IDS)
 #include "menu/shell/skeeto_menu_pages.h"
@@ -39,11 +39,11 @@ void ItemHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COLO
 		MenuRowStyle rowColor = cText;
 		switch (kItemHudMenuItems[i].action) {
 		case PosScaleHudMenuAction::Toggle:
-			swprintf_s(buf, 192, UiText(UiId::Text_e3f21fd6, L"[1] 显示道具 HUD %s"), MenuOnOff(g_optItemHud));
-			rowColor = MenuToggleStyle(g_optItemHud);
+			swprintf_s(buf, 192, UiText(UiId::Text_e3f21fd6, L"[1] 显示道具 HUD %s"), MenuOnOff(g_itemHudSettings.enabled));
+			rowColor = MenuToggleStyle(g_itemHudSettings.enabled);
 			break;
 		case PosScaleHudMenuAction::AdjustScale:
-			swprintf_s(buf, 192, UiText(UiId::Text_de54c72e, L"[2] 整体大小 【%d%%】  `-`/`=`"), g_itemHudScale);
+			swprintf_s(buf, 192, UiText(UiId::Text_de54c72e, L"[2] 整体大小 【%d%%】  `-`/`=`"), g_itemHudSettings.scale);
 			rowColor = MenuShortcutLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
 			break;
 		case PosScaleHudMenuAction::ResetPosition:

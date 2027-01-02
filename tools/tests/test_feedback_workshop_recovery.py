@@ -81,6 +81,7 @@ static void HitFeedbackClearOnMapBoundary(){}
 static void SiHealthResetCombatCache(){}
 static void TeamHudResetSurvivorSetCache(){}
 static void TeamHudResetRuntimeState(){}
+static void ItemHudClearSample(){}
 static int suiteResets=0;
 static void HudSuitesReset(){++suiteResets;}
 static void GameEventsEnsureListeners(){}

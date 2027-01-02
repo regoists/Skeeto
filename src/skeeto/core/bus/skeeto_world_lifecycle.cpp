@@ -20,6 +20,7 @@
 #include "clientux/system/skeeto_throw_land.h"
 #include "hud/satellite/skeeto_elim_hud.h"
 #include "hud/satellite/skeeto_elim_persist.h"
+#include "hud/satellite/skeeto_item_hud.h"
 #include "hud/satellite/skeeto_netgraph_hud.h"
 #include "hud/satellite/skeeto_netgraph_hud_externs.h"
 #include "hud/satellite/skeeto_si_presence_hud.h"
@@ -148,6 +149,7 @@ void PumpClientWorldTransition(bool connected, bool playable, bool loading) {
 		HitFeedbackClearOnMapBoundary();
 		TeamHudResetSurvivorSetCache();
 		TeamHudResetRuntimeState();
+		ItemHudClearSample();
 		HudSuitesReset();
 	}
 }
@@ -170,6 +172,7 @@ void PumpGameThreadMapEnterReset() {
 		SiHealthResetCombatCache();
 		TeamHudResetSurvivorSetCache();
 		TeamHudResetRuntimeState();
+		ItemHudClearSample();
 		HudSuitesReset();
 		// Receiving round_start proves that this listener pod survived the map
 		// boundary. Avoid removing and re-adding the whole event set on the same

@@ -1,5 +1,4 @@
 #include "hud/team/skeeto_survivor_identity.h"
-#include "hud/team/skeeto_survivor_gear.h"
 #include "bus/helpers/skeeto_model_lookup.h"
 #include "bus/engine/skeeto_netvars.h"
 #include "bus/helpers/skeeto_event_player.h"
@@ -20,7 +19,6 @@
 #include "clientux/system/skeeto_bot_names.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "menu/shell/skeeto_menu_page_ids.h"
-#include "hud/team/skeeto_team_hud_icons.h"
 #include "settings/skeeto_cap_hud_settings.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "hud/world/skeeto_director_phase_hud.h"
@@ -63,16 +61,6 @@ void ClampBwSelfHud() {
 	ClampHudAbsCoord(g_bwSelfHudAbs, &g_bwSelfHudOffX, &g_bwSelfHudOffY, -400, 600);
 	g_bwSelfHudScale = HudClampScale(g_bwSelfHudScale);
 }
-bool g_optItemHud = false;
-int g_itemHudAlign = 4;
-bool g_itemHudAbs = false;
-int g_itemHudOffX = 150;
-int g_itemHudOffY = 90;
-int g_itemHudScale = 100;
-int g_itemHudNade = 0;
-int g_itemHudKit = 0;
-int g_itemHudPills = 0;
-DWORD g_itemHudSampleAt = 0;
 bool g_optCustomDirectorHud = false;  // player intensity meters (no vanilla cvar)
 bool g_dirHudAbs = false;
 int g_dirHudX = 0;
@@ -90,7 +78,7 @@ void DirHudNudgeScreen(int dx, int dy) {
 	HudNudgeAbs(&g_dirHudAbs, &g_dirHudX, &g_dirHudY, 4, dx, dy);
 }
 
-// Nest screen HUD leftovers: BwSelf / Item / Director / WitchStartle. Settings: team_world + satellite + ammo_map.
+// Local black-and-white badge, director intensity and witch startle.
 
 void WitchStartleHudResetPos() {
 	g_witchStartleHudAlign = 4;
@@ -105,12 +93,6 @@ void BwSelfHudResetPos() {
 	g_bwSelfHudOffY = 0;
 }
 
-void ItemHudResetPos() {
-	g_itemHudAlign = 4;
-	g_itemHudAbs = false;
-	g_itemHudOffX = 150;
-	g_itemHudOffY = 90;
-}
 void WitchStartleHudInvalidateFont() { g_witchStartleFontId = 0; g_witchStartleFontTall = 0; }
 void WitchStartleHudNudgeScreen(int dx, int dy) {
 	HudNudgeAbs(&g_witchStartleHudAbs, &g_witchStartleHudOffX, &g_witchStartleHudOffY,
@@ -121,9 +103,6 @@ void BwSelfHudNudgeScreen(int dx, int dy) {
 		g_bwSelfHudAlign, dx, dy);
 }
 
-void ItemHudNudgeScreen(int dx, int dy) {
-	HudNudgeAbs(&g_itemHudAbs, &g_itemHudOffX, &g_itemHudOffY, g_itemHudAlign, dx, dy);
-}
 // Local black-and-white (third-strike) screen badge — same cracked-heart ECG as world HUD.
 void BwSelfHudPaint() {
 	const bool preview = HudMenuPage(kMenuPageBwSelfHud);
@@ -179,69 +158,6 @@ void BwSelfHudPaint() {
 	const int cy = y + panelH / 2;
 	const int pulse = 220 + (int)(((GetTickCount() / 110u) % 2u) * 28);
 	WorldNoticeDrawBlackWhite(cx, cy, pulse, drawSc, WorldNoticeBadge::SelfBlackWhite);
-}
-
-void ItemHudSample() {
-	const DWORD now = GetTickCount();
-	if (g_itemHudSampleAt && now - g_itemHudSampleAt < 100u) return;
-	g_itemHudSampleAt = now;
-	g_itemHudNade = g_itemHudKit = g_itemHudPills = TW_None;
-	const int local = EngLocal();
-	if (local <= 0) return;
-	void* me = EntGet(local);
-	if (!EntReadable(me) || LocalIsSpectating()) return;
-	SurvivorGear tmp;
-	ReadSurvivorGear(me, local, g_localUserId, tmp, 100u);
-	g_itemHudNade = tmp.nade;
-	g_itemHudKit = tmp.kit;
-	g_itemHudPills = tmp.pills;
-}
-
-void ItemHudPaint() {
-	const bool preview = HudMenuPage(kMenuPageItemHud);
-	if (!preview && IdleSwapHudQuietActive()) return;
-	if (!HudWantsDraw(g_optItemHud, kMenuPageItemHud)) return;
-	if (!g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()) return;
-	if (!g_engine || !EngInGame() || EngDrawingLoading() || !MenuEnsureSurf()) return;
-	ItemHudSample();
-	int items[3] = { g_itemHudNade, g_itemHudKit, g_itemHudPills };
-	if (preview) {
-		if (!items[0]) items[0] = TW_Molly;
-		if (!items[1]) items[1] = TW_Kit;
-		if (!items[2]) items[2] = TW_Pills;
-	}
-	int sw = 0, sh = 0;
-	if (!SurfGetScreenSize(&sw, &sh)) return;
-	const int sc = HudClampScale(g_itemHudScale);
-	const int pad = HudScalePx(6, sc);
-	const int cell = HudScalePx(42, sc);
-	const int gap = HudScalePx(4, sc);
-	const int icon = HudScalePx(30, sc);
-	const int panelW = pad * 2 + cell;
-	const int panelH = pad * 2 + cell * 3 + gap * 2;
-	int x = 0, y = 0;
-	HudFinalizePos(&g_itemHudAbs, &g_itemHudOffX, &g_itemHudOffY, g_itemHudAlign,
-		sw, sh, panelW, panelH, &x, &y);
-	const COLORREF accents[3] = { RGB(255, 185, 86), RGB(92, 231, 193), RGB(125, 196, 255) };
-	for (int i = 0; i < 3; ++i) {
-		const int cy = y + pad + i * (cell + gap);
-		const COLORREF c = items[i] ? accents[i] : RGB(122, 143, 160);
-		skfinish::Plate(x, cy, panelW, cell, c, items[i] ? 102 : 66);
-		const int mid = cy + cell / 2;
-		// Small edge marks distinguish the three inventory slots even when empty.
-		SurfColor(GetRValue(c), GetGValue(c), GetBValue(c), items[i] ? 215 : 125);
-		for (int k = 0; k <= i; ++k) {
-			const int tick = mid + (2 * k - i) * gap / 2;
-			SurfFill(x + panelW - pad, tick, x + panelW - pad / 2, tick + HudScalePx(2, sc));
-		}
-		if (items[i]) {
-			const int ix = x + (panelW - icon) / 2;
-			const int iy = cy + (cell - icon) / 2;
-			TeamHudDrawIconEx(ix, iy, icon, icon, items[i], nullptr, false, false);
-		} else {
-			SurfFill(x + panelW / 2 - pad, mid, x + panelW / 2 + pad, mid + 1);
-		}
-	}
 }
 
 static COLORREF DirectorIntensityColor(int iv) {
