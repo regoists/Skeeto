@@ -13,6 +13,7 @@ PROGRAM = r"""
 #include <cwchar>
 #include "hud/shared/skeeto_hud_finish.h"
 #include "hud/shared/skeeto_world_hud_scale.h"
+#include "hud/world/skeeto_world_notice_state.h"
 #include <cassert>
 #include <cstdio>
 #include <cmath>
@@ -122,7 +123,7 @@ int g_interactHudFontPx;
 #include "settings/skeeto_hud_gate_settings.h"
 static HudSuiteSettings testSuites{ HudSuite::Bloom };
 const HudSuiteSettings& g_hudSuites = testSuites;
-int screenCalls, overheadCalls;
+int screenCalls, overheadCalls, lastLift;
 HudSuite screen, overhead;
 const wchar_t* caption;
 bool attached, missing;
@@ -134,14 +135,15 @@ bool interaction_hud::DrawPersonal(HudSuite theme,bool suite,int,int,float frac,
     assert(preview ? frac==.62f : (frac==.5f && seconds==2.f));
     return !missing;
 }
-bool interaction_hud::OverheadBatch::draw(int,int,WorldHudScale,float,float,int) {
+bool interaction_hud::OverheadBatch::draw(int,int,WorldHudScale,float,float,int lift) {
+    lastLift=lift;
     ++overheadCalls; overhead=style; return !missing;
 }
 TeamHudSlot roster[kTeamHudMax]{};
 const TeamHudSlot (&g_teamHudSlots)[kTeamHudMax]=roster;
 int g_localUserId=9;
 bool g_optWorldBlackWhite, g_worldBileAnyActive, g_worldWitchStartleAny;
-struct Notice {int ent;} g_worldBileNotices[1],g_worldWitchStartleNotice[1];
+struct Notice {WorldNoticePlayer player;} g_worldBileNotices[1],g_worldWitchStartleNotice[1];
 bool WorldNoticeHeadScreen(int ent,float* x,float* y,int,int,WorldHudScale&,const void* sampled) {
     *x=400; *y=300; return EntGet(ent)==sampled;
 }
@@ -209,7 +211,18 @@ void CheckDispatch() {
     assert(overheadCalls==2 && screenCalls==2);
     bot.sampledPawn=&botPawn; bot.dead=true;
     WorldActions(true); assert(overheadCalls==2);
-    bot.dead=false; botPawn.duration=0;
+    bot.dead=false;
+    g_worldBileAnyActive=true;
+    g_worldBileNotices[0].player={bot.ent,&localPawn};
+    WorldActions(true); assert(lastLift==0);
+    g_worldBileNotices[0].player.sampledPawn=&botPawn;
+    WorldActions(true); assert(lastLift==110);
+    g_worldWitchStartleAny=true;
+    g_worldWitchStartleNotice[0].player={bot.ent,&localPawn};
+    WorldActions(true); assert(lastLift==110);
+    g_worldWitchStartleNotice[0].player.sampledPawn=&botPawn;
+    WorldActions(true); assert(lastLift==122);
+    botPawn.duration=0;
     paintBot();
     stamp=16; InteractHudPaint(nullptr,{});
     assert(screenCalls==2);

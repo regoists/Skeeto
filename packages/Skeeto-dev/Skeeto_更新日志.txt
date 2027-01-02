@@ -78,6 +78,7 @@ Skeeto 公开交流群：1134573906
 - 修复主菜单刷新列表或更新服务器状态时重复显示旧错误、盖住新提示的问题。 (@regoists)
 - 修复闲置时调整队友血条位置，菜单中的玩家姓名与高亮卡片不一致的问题。 (@regoists)
 - 修复角色数据暂时不可读时，首领伤害统计、特感人数和 Tank 投石提示可能崩溃的问题。 (@regoists)
+- 修复计时回绕、玩家更换或重生后，世界标记可能提前消失、指错角色，以及延迟救援提示漏报或认错救援者的问题。 (@regoists)
 	Skeeto Core:
 Fixed:
 - Wait for a missing Workshop package to appear instead of repeating update setup every 30 seconds. (@WALZX123)
@@ -136,6 +137,7 @@ Fixed:
 - Fixed stale main menu errors reappearing and replacing newer notices when refreshing lists or server status. (@regoists)
 - While idle, the teammate health bar editor now shows the name on the highlighted card. (@regoists)
 - Fixed possible crashes in boss damage tracking, infected counts and Tank rock alerts when player data is temporarily unreadable. (@regoists)
+- Fixed world markers expiring early or following the wrong player and delayed rescues being missed or misattributed across timer wrap, player changes or respawns. (@regoists)
 
 ## 2.3.8（2027-01-02） ——> 本次更新由 @regoists (regoists)、@NullExir (NullExir)、@西红柿炒蕃茄吖 (whistle003)、@Miku哒呦_ (WALZX123) 和 @Rain_wen (wen285) 共同开发。Developed by @regoists (regoists), @NullExir (NullExir), @西红柿炒蕃茄吖 (whistle003), @Miku哒呦_ (WALZX123) and @Rain_wen (wen285).
 	Skeeto核心：

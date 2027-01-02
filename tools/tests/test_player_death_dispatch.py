@@ -34,6 +34,10 @@ def production():
 
 if __name__ == "__main__":
     source = Path(__file__).with_suffix(".cpp").read_text(encoding="utf-8")
+    world = locate("skeeto_world_notice.cpp").read_text(encoding="utf-8-sig")
+    source = source.replace("// NOTICE TYPES", "\n".join(
+        block(world, rf"^struct {name} ") + ";" for name in ("WorldCrownNotice", "WorldInfectedNoticeState")
+    ))
     with tempfile.TemporaryDirectory(prefix="skeeto-player-death-") as temp:
         compile_run(source.replace("// PRODUCTION", production()), Path(temp))
     print("PASS player death subscriber order, airborne credit, remote/idle, corpse, Tank and feedback")

@@ -91,17 +91,17 @@ static void DamageKillHudOnKill(DamageKillTier tier, int ent, const float* p, bo
 	assert(ent == 2 && p[0] == 1 && p[1] == 2 && p[2] == 3);
 	Note(tier == DamageKillTier::Boss ? "boss" : hs ? "special-hs" : "special");
 }
-struct Notice { float world[3]; DWORD born, until; };
+#include "hud/world/skeeto_world_notice_state.h"
+// NOTICE TYPES
 static bool g_optWorldMeleeCrown=true, g_optWorldCrown=true, g_optWorldTongueCut=true;
-static Notice g_worldCrownNotice{}, g_worldTongueCutNotice{};
-static int g_worldCrownKind;
+static WorldCrownNotice g_worldCrownNotice{};
+static WorldInfectedNoticeState g_worldTongueCutNotice{};
 static DWORD SkeetoAnimationMs() { return nowMs; }
-static Notice g_worldMeleeSkeetNotice{}, g_worldSkeetNotice{}, g_worldLevelNotice{};
-static bool WorldNoticeSnapshotInfected(Notice* out, int ent, float x, float y, float z) {
+static WorldInfectedNoticeState g_worldMeleeSkeetNotice{}, g_worldSkeetNotice{}, g_worldLevelNotice{};
+static bool WorldNoticeSnapshotInfected(WorldInfectedNoticeState* out, int ent, float x, float y, float z) {
 	assert(ent == 2 && x == 1 && y == 2 && z == 3);
 	out->world[2] = z;
-	out->born = nowMs;
-	out->until = nowMs + 2000u;
+	out->time = {nowMs, 2000u};
 	Note(out == &g_worldMeleeSkeetNotice ? "blade" : out == &g_worldSkeetNotice ? "air" : "break");
 	return true;
 }
@@ -199,26 +199,26 @@ int main() {
 		Check({si}, "mark tank slayer stagger feed own pin queued streak special feedback parry tab ");
 
 	// Disabling one badge cancels its pending marker while leaving the others intact.
-	assert(g_worldMeleeSkeetNotice.until && g_worldSkeetNotice.until && g_worldLevelNotice.until);
+	assert(g_worldMeleeSkeetNotice.time.duration && g_worldSkeetNotice.time.duration && g_worldLevelNotice.time.duration);
 	WorldNoticeToggleSkeet();
-	assert(!g_worldSkeetNotice.until && g_worldMeleeSkeetNotice.until && g_worldLevelNotice.until);
+	assert(!g_worldSkeetNotice.time.duration && g_worldMeleeSkeetNotice.time.duration && g_worldLevelNotice.time.duration);
 	tracking = airborneHit = true;
 	Check({"Hunter"}, "mark tank slayer stagger feed-air own pin queued streak hunter special feedback parry-air tab ");
-	assert(!g_worldSkeetNotice.until);
+	assert(!g_worldSkeetNotice.time.duration);
 	WorldNoticeToggleMeleeSkeet(); WorldNoticeToggleLevel();
-	assert(!g_worldMeleeSkeetNotice.until && !g_worldLevelNotice.until);
+	assert(!g_worldMeleeSkeetNotice.time.duration && !g_worldLevelNotice.time.duration);
 	const float point[3]{1,2,3};
 	WorldNoticeOnLevel(2, point);
-	assert(!g_worldLevelNotice.until);
+	assert(!g_worldLevelNotice.time.duration);
 	WorldNoticeOnTongueCut(2, point);
 	assert(g_worldTongueCutNotice.world[2] == 31);
 	WorldNoticeOnCrown(false, true, 1, 2, 43);
-	assert(g_worldCrownKind == 3 && g_worldCrownNotice.until == nowMs + 2200u && g_worldCrownNotice.world[2] == 55);
+	assert(g_worldCrownNotice.kind == 3 && g_worldCrownNotice.time.born == nowMs && g_worldCrownNotice.time.duration == 2200u && g_worldCrownNotice.world[2] == 55);
 	WorldNoticeToggleMeleeCrown();
-	assert(g_worldCrownKind == 3);
+	assert(g_worldCrownNotice.kind == 3);
 	WorldNoticeToggleCrown();
-	assert(!g_worldCrownKind && !g_worldCrownNotice.until);
+	assert(!g_worldCrownNotice.kind && !g_worldCrownNotice.time.duration);
 	WorldNoticeToggleMeleeCrown(); WorldNoticeOnCrown(true, false, 1, 2, 43);
-	assert(g_worldCrownKind == 1);
-	WorldNoticeToggleMeleeCrown(); assert(!g_worldCrownKind);
+	assert(g_worldCrownNotice.kind == 1);
+	WorldNoticeToggleMeleeCrown(); assert(!g_worldCrownNotice.kind);
 }

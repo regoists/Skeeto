@@ -1,15 +1,16 @@
 #pragma once
 
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif
-#include <Windows.h>
+inline constexpr int kWorldNoticePlayerMax = 64;
+void* WorldNoticeSurvivorPawn(int ent);
 
-struct WorldNoticeState {
+// An entity index can be reassigned before the marker expires. The sampled
+// pointer is an identity token only. Project the newly resolved pawn.
+struct WorldNoticePlayer {
 	int ent = 0;
-	DWORD born = 0;
-	DWORD until = 0;
+	const void* sampledPawn = nullptr;
 };
 
-void* WorldNoticeSurvivorPawn(int ent);
-bool WorldNoticeSurvivorEnt(int ent);
+inline const void* WorldNoticeCurrentPawn(WorldNoticePlayer player) {
+	const void* current = WorldNoticeSurvivorPawn(player.ent);
+	return current == player.sampledPawn ? current : nullptr;
+}

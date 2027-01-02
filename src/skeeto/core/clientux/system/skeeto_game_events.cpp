@@ -362,6 +362,7 @@ void GameEventsHandle(void* ev) {
 		const int slot = EngPlayerForUserID(EvInt(ev, "userid", 0));
 		AttackClearJockeyHeight(slot);
 		StaggerHudOnPlayerSpawn(slot);
+		WorldNoticeOnPlayerSpawn(slot);
 		SilentSiOnPlayerSpawn(ev);
 	}
 	else if (!strcmp(n, "charger_killed") || !strcmp(n, "hunter_headshot") || !strcmp(n, "jockey_headshot")) {
