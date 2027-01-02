@@ -5,10 +5,11 @@ from pathlib import Path
 import re
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import generate_menu_discovery as generator
 from skeeto_core_paths import menu_page_ids
-from ui_catalog import catalog_files, load_labels
+from ui_catalog import Label, catalog_files, load_labels, project_labels
 from test_support.harness import CPP17, CORE, compile_cpp, write_cpp, check_fixture
 
 
@@ -95,11 +96,72 @@ class EnglishSources(unittest.TestCase):
             self.assertIn("Toggle{1}", after[root / "ui_ids/hud.generated.h"])
             self.assertIn("NewToggle{2}", after[root / "ui_ids/hud.generated.h"])
 
+    def test_orphaned_header_cannot_alias_a_new_label(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            sources, ids = root / "ui_en", root / "ui_ids"
+            sources.mkdir()
+            ids.mkdir()
+
+            def emit_catalog():
+                for path, content in catalog_files(project_labels(root), root):
+                    path.write_text(content, encoding="utf-8")
+
+            feature = sources / "hud.inc"
+            feature.write_text('SKEETO_UI(OldLabel, L"Old")\n', encoding="utf-8")
+            emit_catalog()
+            old = ids / "hud.generated.h"
+            original = old.read_bytes()
+            self.assertIn(b"OldLabel{0}", original)
+            feature.unlink()
+            with self.assertRaisesRegex(ValueError, r"hud\.generated\.h"):
+                project_labels(root)
+
+            (sources / "main.inc").write_text('SKEETO_UI(NewLabel, L"New")\n', encoding="utf-8")
+            menu = root / "menu.inc"
+            with patch.object(generator, "SHARED", root), patch.object(generator, "OUTPUT", menu):
+                for option in ([], ["--check"]):
+                    with patch("sys.argv", ["generator", *option]), self.assertRaisesRegex(
+                            SystemExit, r"hud\.generated\.h"):
+                        generator.main()
+            self.assertEqual(old.read_bytes(), original)
+            self.assertFalse(menu.exists())
+
+            old.rename(ids / "saved.h")
+            emit_catalog()
+            self.assertIn(b"NewLabel{0}", (ids / "main.generated.h").read_bytes())
+            # Even after all expected outputs have been refreshed, a restored old header is unsafe.
+            old.write_bytes(original)
+            with self.assertRaisesRegex(ValueError, r"hud\.generated\.h"):
+                project_labels(root)
+
+    def test_unmarked_header_is_preserved(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            (root / "ui_en").mkdir()
+            (root / "ui_ids").mkdir()
+            (root / "ui_en/main.inc").write_text('SKEETO_UI(Label, L"Title")\n', encoding="utf-8")
+            manual = root / "ui_ids/main.generated.h"
+            manual.write_bytes(b"// hand-written")
+            with self.assertRaisesRegex(ValueError, r"unmarked.*main\.generated\.h"):
+                project_labels(root)
+            self.assertEqual(manual.read_bytes(), b"// hand-written")
+
+    def test_capacity_changes_only_after_the_last_slot_on_a_page(self):
+        labels = [Label("owner", f"Item{i}", 'L"T"') for i in range(4097)]
+        for count, capacity in ((4095, 4096), (4096, 4096), (4097, 5120)):
+            with self.subTest(count=count):
+                files = {p.name: value for p, value in catalog_files(labels[:count], Path("."))}
+                self.assertIn(f"kUiTextCapacity = {capacity};", files["skeeto_ui_ids.generated.inc"])
+                self.assertIn(f"Count{{{count}}}", files["count.generated.h"])
+                self.assertIn(f"Item{count - 1}{{{count - 1}}}", files["owner.generated.h"])
+
     def test_broken_shards_cannot_silently_replace_labels(self):
         with tempfile.TemporaryDirectory() as work:
             root = Path(work)
             (root / "main.inc").write_text('SKEETO_UI(0, Beta, L"B")\n', encoding="utf-8")
             for row, error in (
+                ("// no labels", "Empty UI catalog"),
                 ('SKEETO_UI(Beta, L"duplicate")', "duplicate token"),
                 ('SKEETO_UI(0, Other, L"duplicate")', "duplicate order"),
                 ('SKEETO_UI(Other, L"")', "empty translation"),
