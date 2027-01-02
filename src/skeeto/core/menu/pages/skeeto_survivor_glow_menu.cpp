@@ -7,6 +7,7 @@
 #include "settings/skeeto_settings_save_schedule.h"
 #include "clientux/system/skeeto_force_cvars.h"
 #include "hud/team/skeeto_survivor_glow_palette.h"
+#include "hud/team/skeeto_survivor_glow.h"
 
 static int GlowStateMenuIndex(int kind) {
 	if (kind < 0 || kind >= kGlowStateCvarCount) return 0;
@@ -36,12 +37,13 @@ void GlowStateDescribeW(int kind, wchar_t* out, size_t cap) {
 }
 
 static void GlowStateCycleSelected(int delta) {
-	if (g_glowStateSel < 0 || g_glowStateSel >= kGlowStateCvarCount) g_glowStateSel = 0;
+	// Only SelectStateColor rows can set a render selection above blur.
+	const int kind = g_survivorGlowRenderSel - 2;
 	const int count = kSurvivorGlowPaletteCount + 1;
-	int idx = GlowStateMenuIndex(g_glowStateSel);
+	int idx = GlowStateMenuIndex(kind);
 	if (idx < 0) idx = 1;
 	idx = (idx + (delta < 0 ? -1 : 1) + count) % count;
-	g_glowStateColor[g_glowStateSel] = idx == 0 ? -1 : kSurvivorGlowPalette[idx - 1];
+	g_glowStateColor[kind] = idx == 0 ? -1 : kSurvivorGlowPalette[idx - 1];
 	ClientUxApplyForceCvars(true);
 	SaveSettings();
 	EngClientCmd("play buttons/button14");
@@ -83,11 +85,8 @@ static void SurvivorGlowCycleSelected(int delta) {
 	int idx = SurvivorGlowMenuIndex(g_survivorGlowSel);
 	if (idx < 0) idx = 1;
 	idx = (idx + (delta < 0 ? -1 : 1) + count) % count;
-	if (idx == 0) g_survivorGlowColor[g_survivorGlowSel] = -1;
-	else if (idx == 1) g_survivorGlowColor[g_survivorGlowSel] = kSurvivorGlowPreset[g_survivorGlowSel];
-	else g_survivorGlowColor[g_survivorGlowSel] = kSurvivorGlowPalette[idx - 2];
-	SurvivorGlowConfigChanged();
-	SaveSettings();
+	const int color = idx == 0 ? -1 : idx == 1 ? kSurvivorGlowPreset[g_survivorGlowSel] : kSurvivorGlowPalette[idx - 2];
+	SurvivorGlowApplyColor(g_survivorGlowSel, color);
 }
 
 static void SurvivorGlowAdjustRender(int delta) {
@@ -116,9 +115,7 @@ bool SurvivorGlowMenuKey(int digit) {
 		EngClientCmd("play buttons/button14");
 		break;
 	case SurvivorGlowMenuAction::ToggleAlways:
-		g_optSurvivorGlowAlways = !g_optSurvivorGlowAlways;
-		SurvivorGlowConfigChanged();
-		SaveSettings();
+		SurvivorGlowToggleAlways();
 		EngClientCmd("play buttons/button14");
 		break;
 	case SurvivorGlowMenuAction::SelectBrightness:
@@ -134,7 +131,6 @@ bool SurvivorGlowMenuKey(int digit) {
 		EngClientCmd("play buttons/button14");
 		break;
 	case SurvivorGlowMenuAction::SelectStateColor:
-		g_glowStateSel = item->valueIndex;
 		g_survivorGlowRenderSel = item->valueIndex + 2;
 		EngClientCmd("play buttons/button14");
 		break;
