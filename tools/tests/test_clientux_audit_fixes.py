@@ -299,7 +299,7 @@ def client_perf(folder):
 
 def acid_visibility(folder):
     source = read('skeeto_acid_outline.cpp')
-    engine = read('skeeto_engine_helpers.cpp')
+    engine = read('skeeto_engine_trace.cpp')
     run(folder, 'acid_visibility', PRELUDE + r'''
 #include <algorithm>
 #include <cmath>

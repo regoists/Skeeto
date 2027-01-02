@@ -258,7 +258,7 @@ int main() {
 """
 
 if __name__ == "__main__":
-    engine = load("bus/helpers/skeeto_engine_helpers.cpp")
+    engine = load("bus/helpers/skeeto_cvar.cpp")
     engine = engine[engine.index("// Retail x86 layout, corroborated"):engine.index("int CvarGetIntRange(")]
     cfg = load("clientux/system/skeeto_cfg_override_impl.cpp")
     cfg = (block(cfg, r"^static void CfgOvRestoreTouched\(\) \{")

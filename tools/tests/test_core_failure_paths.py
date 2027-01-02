@@ -134,7 +134,7 @@ int wmain(int argc,wchar_t** argv){
 
 
 def main():
-    helpers = locate("skeeto_engine_helpers.cpp").read_text(encoding="utf-8-sig")
+    helpers = locate("skeeto_cvar.cpp").read_text(encoding="utf-8-sig")
     production = "\n".join(block(helpers, rf"^(?:static )?[^\n]+ {name}\([^\n]*\) \{{")
                            for name in ("CvarPokePair", "ListenPokeFloat", "CvarPokeFloatValue"))
     with tempfile.TemporaryDirectory(prefix="skeeto-core-failures-") as temporary:

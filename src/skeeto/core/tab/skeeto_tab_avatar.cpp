@@ -8,8 +8,6 @@
 
 #include <cstring>
 
-extern void* g_surf;
-
 // Same steam_api.dll flat exports as the custom main-menu friends portraits
 // (proven live on this client). Engine GetSteamAPIContext thiscall kept locking
 // every row on s_panel faces: Request never cleared / Medium never committed.

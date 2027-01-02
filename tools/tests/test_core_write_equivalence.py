@@ -18,7 +18,6 @@ from skeeto_core_paths import locate
 ROOT = Path(__file__).resolve().parents[2]
 BASELINE = "69ccf3684789f0f39a4fa782b6b9fa459c7a73d3"
 BASELINE_SOURCE = "src/skeeto/core/skeeto_proxy.cpp"
-SOURCE = "skeeto_client_runtime.cpp"
 NAMES = ("CvarPokePair", "ListenPokeFloat", "CvarPokeFloatValue")
 
 FIXTURE = r'''
@@ -104,11 +103,11 @@ def function(source, name):
 
 
 def main():
-    runtime = locate(SOURCE).read_text(encoding="utf-8-sig")
-    helper = locate("skeeto_engine_helpers.cpp").read_text(encoding="utf-8-sig")
+    interfaces = locate("skeeto_interfaces.cpp").read_text(encoding="utf-8-sig")
+    helper = locate("skeeto_cvar.cpp").read_text(encoding="utf-8-sig")
     baseline = subprocess.check_output(["git", "show", f"{BASELINE}:{BASELINE_SOURCE}"], cwd=ROOT).decode("utf-8-sig")
     def current(n):
-        return function(runtime if n == "PtrCommitted" else helper, n)
+        return function(interfaces if n == "PtrCommitted" else helper, n)
     common = "\n".join(current(n) for n in ("PtrCommitted", "CvarParent", "CvarPickValueLayout"))
     # Differences here would need their own equivalence evidence.
     baseline_common = "\n".join(function(baseline, n) for n in ("PtrCommitted", "CvarParent", "CvarPickValueLayout"))

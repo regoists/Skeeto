@@ -20,7 +20,6 @@
 #include <cstdint>
 #include <cstring>
 
-extern void* g_engineVgui;
 // Producers publish from native lifecycle hooks, the event router and menus.
 static std::atomic_bool g_fastLoadLocalLevel{false};
 static std::atomic_bool g_fastLoadLocalLevelEdge{false};

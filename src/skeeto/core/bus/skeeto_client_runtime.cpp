@@ -298,7 +298,6 @@ bool CmdLineHasFlag(const char* flag);
 // g_uiLang -> skeeto_menu_shell_settings.*
 void MenuShellLanguagePublish();
 
-using CreateInterfaceFn = void* (*)(const char*, int*);
 using DispatchParticleFn = void(__cdecl*)(const char*, float*, float*, int, int, int);
 using PrecacheParticleFn = int(__cdecl*)(const char*);
 
@@ -307,10 +306,6 @@ using PrecacheParticleFn = int(__cdecl*)(const char*);
 std::atomic_bool g_ready{false};
 // Worker loop flag — cleared on process/DLL detach so we stop touching engine APIs during quit.
 std::atomic_bool g_run{true};
-// One process-lifetime stop event, created before installing any client hooks.
-// Only UI/input threads wait on it; no engine calls, polling or per-frame work.
-HANDLE g_clientUiStopEvent = nullptr;
-std::atomic<unsigned> g_clientUiWaitFaults{0};
 // Paint thread id (set on first EngineVGui::Paint). Worker must not call engine APIs after this.
 std::atomic<DWORD> g_paintTid{0};
 
@@ -359,7 +354,6 @@ using ServerLevelShutdownFn = void(__fastcall*)(void*, void*);
 using EnginePaintFn = void(__fastcall*)(void*, void*, int);
 std::atomic<void*> g_baseClient{nullptr};
 void* g_engineVgui = nullptr;
-void* HudVguiPaintInterface() { return g_engineVgui; }
 LevelInitPreFn g_origLevelInitPre = nullptr;
 static void* g_hookLevelInitPre = nullptr;
 static bool g_levelInitHookLogged = false;
@@ -851,27 +845,6 @@ static void LoadSettings() {
 		g_xhairSettings.enabled ? 1 : 0, g_xhairSettings.ringEnabled ? 1 : 0);
 }
 
-void* GetIface(const char* mod, const char* name) {
-	HMODULE h = GetModuleHandleA(mod);
-	if (!h) return nullptr;
-	auto fn = (CreateInterfaceFn)GetProcAddress(h, "CreateInterface");
-	return fn ? fn(name, nullptr) : nullptr;
-}
-
-void* VGet(void* inst, int idx) { return (*(void***)inst)[idx]; }
-
-// Execute rights cannot be proven by reading: page query with a short per-page cache
-// of positive answers (skmem::ExecutableAt), so repeated vtable-slot checks are free.
-__declspec(noinline) bool IsExec(void* p) {
-	return skmem::ExecutableAt(p, (uintptr_t)_ReturnAddress());
-}
-
-// Guarded one-byte read instead of VirtualQuery: same answer for the first byte
-// (guard pages now fail), but cost no longer depends on the heap region size.
-__declspec(noinline) bool PtrCommitted(const void* p) {
-	return skmem::ProbeAt(p, (uintptr_t)_ReturnAddress());
-}
-
 // Remote mod-ban: Left4DHooks l4d2_addons_eclipse is FCVAR_NOTIFY only — the client
 // never has that ConVar. Engine copies SVC_ServerInfo+0x5D into server_spawn.vanilla.
 // sv_pure whitelist is a second lock. Recheck on event / connect / LevelInit / map-enter.
@@ -1154,18 +1127,6 @@ static void TickPurePolicy(bool connected, bool ingame) {
 // Surface + W2S only. No AnimOverlay ABI. Punch gestures use proven m_NetGesture* Recv.
 // No Present/D3D, no rock-notice coupling.
 // Client/world damage numbers → skeeto_client_dmg_num.cpp
-
-bool VtProtectWrite(void** slot, void* neu, void** prevOut) {
-	if (!slot) return false;
-	DWORD old = 0;
-	if (!VirtualProtect(slot, sizeof(void*), PAGE_EXECUTE_READWRITE, &old))
-		return false;
-	if (prevOut) *prevOut = *slot;
-	*slot = neu;
-	DWORD tmp = 0;
-	VirtualProtect(slot, sizeof(void*), old, &tmp);
-	return true;
-}
 
 // wave11 revert: level init + paint boundary back on bus
 // Do NOT hook LevelShutdown (exit dialog). Catalog is loaded once on the game thread

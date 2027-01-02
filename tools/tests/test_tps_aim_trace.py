@@ -219,7 +219,7 @@ def run():
         r"^static bool TpsAimFinite3\(", r"^static bool TpsAimPointAheadOfEye\(",
         r"^static bool TpsAimTeammate\(", r"^static bool TpsAimAnglesToPoint\(",
         r"^static bool TpsAimCenterPoint\("))
-    trace_filter = require_block(locate("skeeto_engine_helpers.cpp"), r"^struct TraceFilterSkip2 ") + ";"
+    trace_filter = require_block(locate("skeeto_engine_trace.cpp"), r"^struct TraceFilterSkip2 ") + ";"
     boundary = BOUNDARIES.replace("// FILTER", trace_filter)
     with TemporaryDirectory(prefix="skeeto-tps-trace-") as temp:
         folder = Path(temp)

@@ -150,7 +150,7 @@ def main():
     local = locate("skeeto_local_play.cpp").read_text(encoding="utf-8-sig")
     health = locate("skeeto_si_health.cpp").read_text(encoding="utf-8-sig")
     scan = locate("skeeto_clientux_scan.cpp").read_text(encoding="utf-8-sig")
-    lookup = require_block(locate("skeeto_engine_helpers.cpp"), r"^int FindOffset\(")
+    lookup = require_block(locate("skeeto_recv_table.cpp"), r"^int FindOffset\(")
     consumers = "\n".join((
         block(local, r"^static bool LocalPlayOptsWanted\("),
         block(local, r"^static void LocalPlayResolveClientProps\("),

@@ -119,7 +119,6 @@
     <ClCompile Include="core\ui_esc\skeeto_escui_editor.cpp" />
     <ClCompile Include="core\ui_main\skeeto_mainui_editor.cpp" />
     <ClCompile Include="core\bus\skeeto_client_runtime.cpp" />
-    <ClCompile Include="core\bus\helpers\skeeto_engine_helpers.cpp" />
     <ClCompile Include="core\bus\helpers\skeeto_surf_helpers.cpp" />
     <ClCompile Include="core\menu\shell\skeeto_menu_layout.cpp" />
     <ClCompile Include="core\menu\shell\skeeto_menu_return.cpp" />
@@ -457,15 +456,22 @@
     <!-- skeeto-core-clcompile:extensions -->
     <!-- core/bus/ -->
     <ClCompile Include="core\bus\skeeto_game_window.cpp" />
+    <ClCompile Include="core\bus\skeeto_ui_worker.cpp" />
     <!-- core/bus/commands/ -->
     <!-- core/bus/engine/ -->
     <ClCompile Include="core\bus\engine\skeeto_sequence_activity.cpp" />
     <!-- core/bus/helpers/ -->
+    <ClCompile Include="core\bus\helpers\skeeto_cvar.cpp" />
+    <ClCompile Include="core\bus\helpers\skeeto_engine_client.cpp" />
     <ClCompile Include="core\bus\helpers\skeeto_engine_commands.cpp" />
+    <ClCompile Include="core\bus\helpers\skeeto_engine_trace.cpp" />
     <ClCompile Include="core\bus\helpers\skeeto_engine_view.cpp" />
     <ClCompile Include="core\bus\helpers\skeeto_entity.cpp" />
     <ClCompile Include="core\bus\helpers\skeeto_event_fields.cpp" />
+    <ClCompile Include="core\bus\helpers\skeeto_interfaces.cpp" />
     <ClCompile Include="core\bus\helpers\skeeto_network_channel.cpp" />
+    <ClCompile Include="core\bus\helpers\skeeto_player_info.cpp" />
+    <ClCompile Include="core\bus\helpers\skeeto_recv_table.cpp" />
     <!-- core/chapstats/ -->
     <ClCompile Include="core\chapstats\skeeto_checkpoint_stats.cpp" />
     <!-- core/clientux/combat/ -->

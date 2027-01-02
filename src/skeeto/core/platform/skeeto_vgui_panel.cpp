@@ -1,11 +1,10 @@
 #include "platform/skeeto_vgui_panel.h"
+#include "bus/helpers/skeeto_engine_client.h"
+#include "bus/helpers/skeeto_surf_helpers.h"
 #include "bus/helpers/skeeto_interfaces.h"
 #include "shared/skeeto_runtime.h"
 
 #include <cstring>
-
-extern void* g_surf;
-void* HudVguiPaintInterface();
 
 void* g_ipanel = nullptr;
 bool g_hvPanelFaulted = false;
@@ -62,7 +61,7 @@ void* HudVguiMethod(int slot) {
 }
 
 unsigned int HudVguiEnginePanel(int type) {
-	void* ev = HudVguiPaintInterface();
+	void* ev = g_engineVgui;
 	if (!ev || !IfaceAlive(ev)) return 0;
 	using Fn = unsigned int(__thiscall*)(void*, int);
 	auto fn = (Fn)VGet(ev, kVmtEngineGetPanel);

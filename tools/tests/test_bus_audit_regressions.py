@@ -375,8 +375,9 @@ def main():
         r"^void BackgroundApplyConfig\(\) \{", r"^void BackgroundLifecyclePump\(\) \{"))
     # The host worker still drains the music lifecycles ahead of the background handoff.
     assert ("SkeetoSafeMusicLifecyclePump();\n\t\t\tSkeetoLastMusicLifecyclePump();\n\t\t\tBackgroundLifecyclePump();") in bus
-    hooks = "\n".join(block(bus, pattern) for pattern in (
-        r"^bool VtProtectWrite\([^;\n]+\) \{", r"^void EnsureServerGameHooks\(\) \{"))
+    interfaces = locate("skeeto_interfaces.cpp").read_text(encoding="utf-8-sig")
+    hooks = block(interfaces, r"^bool VtProtectWrite\([^;\n]+\) \{")
+    hooks += "\n" + block(bus, r"^void EnsureServerGameHooks\(\) \{")
     load = block(bus, r"^static void LoadSettings\(\) \{")
     load_head = load[load.index("\tchar path[MAX_PATH]{};"):load.index("\tHitFeedbackSettingsLoadBegin();")]
     partial = load[load.index("\tsettings.Close();"):load.index("\tif (OverlayHudSettingsLoadEnd())")]

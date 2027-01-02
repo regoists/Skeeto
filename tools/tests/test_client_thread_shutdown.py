@@ -242,7 +242,7 @@ static BOOL FakeUnhook(HHOOK){++unhooks;return TRUE;}
 #define SetWindowsHookExW FakeHook
 #define UnhookWindowsHookEx FakeUnhook
 '''
-    helpers = locate("skeeto_engine_helpers.cpp").read_text(encoding="utf-8-sig")
+    helpers = locate("skeeto_ui_worker.cpp").read_text(encoding="utf-8-sig")
     for signature in ('bool ClientUiNextMessage(', 'void HoldSemiRequestStop('):
         owner = helpers if signature in helpers else source
         if signature in owner: fixture += function(owner, signature)+'\n'

@@ -2,9 +2,9 @@
 #include "clientux/system/skeeto_bot_names.h"
 #include "hud/shared/skeeto_hud_finish.h"
 #include "clientux/combat/skeeto_throw_notice.h"
+#include <atomic>
 #include "shared/skeeto_animation_clock.h"
 
-#include "clientux/combat/skeeto_throw_notice_externs.h"
 #include "clientux/combat/skeeto_throw_voice.h"
 #include "hud/satellite/skeeto_notice_hud_externs.h"
 #include "shared/skeeto_recv_proxy.h"

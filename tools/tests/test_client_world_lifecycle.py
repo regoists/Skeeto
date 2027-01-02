@@ -179,7 +179,7 @@ def production_source():
     ))
     preview = locate("skeeto_throw_land.cpp").read_text(encoding="utf-8-sig")
     hooks = block(preview, r"^void ThrowLandOnWorldEnter\(") + hooks
-    engine = locate("skeeto_engine_helpers.cpp").read_text(encoding="utf-8-sig")
+    engine = locate("skeeto_player_info.cpp").read_text(encoding="utf-8-sig")
     identity = block(engine, r"^void InvalidateLocalUserId\(") + block(engine, r"^void RefreshLocalUserId\(")
     swap = locate("skeeto_idle_swap_hud.cpp").read_text(encoding="utf-8-sig")
     hooks = identity + swap[swap.index("void IdleSwapHudClearQuiet("):] + hooks

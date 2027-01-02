@@ -1,6 +1,5 @@
 #pragma once
 #include "clientux/combat/skeeto_throw_notice.h"
-#include "clientux/combat/skeeto_throw_notice_externs.h"
 #include "menu/shell/skeeto_menu_page.h"
 #if !defined(SKEETO_CLIENT_RUNTIME_MENU_IDS)
 #include "menu/shell/skeeto_menu_pages.h"
