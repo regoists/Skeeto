@@ -160,7 +160,7 @@ static int MenuHintGap() { return 2; }
 static int SurfWrapDesign(int y, COLORREF, const wchar_t*, int) { return y + 20; }
 static const wchar_t* SKEETO_VERSION_W = L"0";
 static int g_menuPage = kMenuPageSiHeadMark, g_menuSub;
-static void MenuNavigate(int page, int sub = 0, int = -1, int = -2) { g_menuPage = page; g_menuSub = sub; }
+static void MenuNavigate(int page, int sub = 0, int = -2) { g_menuPage = page; g_menuSub = sub; }
 static bool master, kinds[kSiHeadMarkKindCount];
 static int selected;
 int MenuChoiceDigit() { return selected; }

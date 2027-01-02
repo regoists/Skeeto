@@ -180,6 +180,7 @@ CHECKS.update({
     "settings-save-failures": ("test_settings_save_failures.py",),
     "settings-writer": ("test_settings_writer.py",),
     "runtime-soak": ("test_runtime_soak.py",),
+    "minimap-roster": ("test_minimap_toggle_idle_roster.py",),
     "radar-runtime": ("run_native_fixture.py", "supply_radar_runtime"),
     "enemy-scan": ("run_native_fixture.py", "enemy_scan"),
 })
@@ -202,7 +203,7 @@ PROFILES = {
         "jockey-height", "bot-names", "corpse-limit", "dissolve-events", "dissolve-queue",
         "cfg-override", "settings-save-schedule", "team-hud-icons", "owned-hud-fonts", "scene-view", "explosion-flash", "weapon-capacity", "hud-suites", "hud-suite-progress", "director-hud-portrait", "tank-rock-path", "infected-portraits", "killfeed-players", "rescue-notice", "world-notice-style", "mate-alert-card", "hud-finish", "instrument-hud-skin", "interaction-hud-skin", "killstreak-hud-skin", "shove-hud-skin", "shove-hud-art", "status-hud-layout",
         "bus-regressions", "clientux-regressions", "scan-state", "local-play", "visual-controls", "damage-numbers", "finale-rescue", "hud-regressions", "fpb-profiles", "wmodel-scale", "menu-binding", "command-registration",
-        "independent-dispatch", "hud-move-save", "radar-runtime", "enemy-scan", "settings-save-failures", "settings-writer", "macros",
+        "independent-dispatch", "hud-move-save", "minimap-roster", "radar-runtime", "enemy-scan", "settings-save-failures", "settings-writer", "macros",
         "blood-splat-boundary", "team-roster-view", "survivor-gear", "item-hud", "ammo-hud",
     ),
 }

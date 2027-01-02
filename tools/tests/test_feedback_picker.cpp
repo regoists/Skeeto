@@ -40,7 +40,7 @@ void HitFeedbackPreviewFx(const char*, bool) { std::abort(); }
 bool SkeetoFeaturesOn() { return true; }
 bool EngDrawingLoading() { return false; }
 bool EngInGame() { return true; }
-void MenuNavigate(int page, int sub, int, int) { g_menuPage = page; g_menuSub = sub; }
+void MenuNavigate(int page, int sub, int) { g_menuPage = page; g_menuSub = sub; }
 bool sktext::Release(Ticket) { return false; }
 void MenuPollDialogFocus(unsigned) { std::abort(); }
 MainUiTextRequest MainUiServicesText(const wchar_t*, const char*, int) { std::abort(); }

@@ -69,10 +69,8 @@ static bool ViewModelLoadSetting(const char* line) {
     return known;
 }
 int g_menuSub=0,g_menuPage=kMenuPageViewModel;
-static int g_navMenuSel=0;
 static void MenuDiscoverySetAnchor(int){}
 static int MenuPageSubCount(int page){return page==kMenuPageViewModel?3:1;}
-static int NavMenuPageFirstSetting(int,int){return 0;}
 static void RadarMenuEnter(){}
 static void Log(const char*,...){}
 static skviewmodel::Store g_vmIoStore{};

@@ -26,7 +26,6 @@
 #include "menu/pages/skeeto_viewmodel_menu.h"
 #include "settings/skeeto_overlay_hud_settings.h"
 #include "menu/pages/skeeto_feedback_picker.h"
-#include "menu/pages/skeeto_navigation_menu.h"
 #include "menu/pages/skeeto_supply_radar_menu.h"
 #include "menu/shell/skeeto_radar_input.h"
 #include "menu/pages/skeeto_skeeto_script_menu.h"
@@ -267,7 +266,6 @@ void MenuProcessKey(int digit) {
 	}
 	const int parentPage = g_menuPage;
 	const int parentSub = g_menuSub;
-	const int parentNavSelection = g_navMenuSel;
 	const int parentRadarSelection = RadarMenuSelectionForReturn();
 	const int parentAnchor = MenuDiscoveryAnchor();
 	if (digit == 0 && MenuReturnDepth() > 0 && !MenuPositionEditing()) {
@@ -308,7 +306,7 @@ void MenuProcessKey(int digit) {
 	if (MenuReturnDepth() < kMenuReturnStackCapacity) {
 		MenuReturnFrame* frame = MenuReturnStackSlot(MenuReturnDepth());
 		if (frame) {
-			*frame = {parentPage, parentSub, parentNavSelection, parentRadarSelection, childPage, parentAnchor, {}};
+			*frame = {parentPage, parentSub, parentRadarSelection, childPage, parentAnchor, {}};
 			if (parentPage == kMenuPageSearch)
 				MenuDiscoveryCopyQuery(frame->discoveryQuery, _countof(frame->discoveryQuery));
 			MenuReturnSetDepth(MenuReturnDepth() + 1);

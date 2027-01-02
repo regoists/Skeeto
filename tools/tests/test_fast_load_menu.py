@@ -75,7 +75,7 @@ static int immediatePumps=0;
 static void FastLoadPumpIfOwner(){++immediatePumps;}
 static bool g_menuVisible=true;
 static int g_menuPage=kMenuPageFastLoad,g_menuSub=0;
-static void MenuNavigate(int page, int sub = 0, int = -1, int = -2) { g_menuPage = page; g_menuSub = sub; }
+static void MenuNavigate(int page, int sub = 0, int = -2) { g_menuPage = page; g_menuSub = sub; }
 static unsigned saves=0,sounds=0;
 static void SaveSettings(){++saves;}
 static void EngClientCmd(const char*){++sounds;}

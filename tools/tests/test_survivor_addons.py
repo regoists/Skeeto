@@ -150,7 +150,7 @@ static constexpr int kMenuPageSupplyScan=140;
 static constexpr int kMenuPageAlarmCarGlow=147,kMenuPageClientPerf=148,kMenuPageFpb=153;
 static constexpr int kMenuPageDamageKillHud=154;
 static int g_menuPage=31,g_menuSub=0,g_viewRollAdjSel=0;
-static void MenuNavigate(int page, int sub = 0, int = -1, int = -2) { g_menuPage = page; g_menuSub = sub; }
+static void MenuNavigate(int page, int sub = 0, int = -2) { g_menuPage = page; g_menuSub = sub; }
 static void LastMusicBeginMenu(){}
 static bool g_optClientLowHealthCue=false,g_optClientHealFade=false;
 static bool g_optClientEmptyMagSound=false,g_optClientLowAmmoSound=false;

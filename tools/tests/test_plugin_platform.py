@@ -84,8 +84,7 @@ MenuBracketBinding g_menuBinding{};
 static bool g_menuVisible=true,g_menuParked=false,g_optPluginPlatform=false;
 #include "menu/shell/skeeto_menu_page_ids.h"
 static int g_menuPage=kMenuPagePluginPlatform,g_menuSub=0;
-static int g_navMenuSel=0,g_vmSelected=0;
-static int NavMenuPageFirstSetting(int,int){return 0;}
+static int g_vmSelected=0;
 static void RadarMenuEnter(){}
 static int ViewModelMenuPageSelection(int){return 0;}
 static void ViewModelMenuSyncSubPage(int sub){g_vmSelected=ViewModelMenuPageSelection(sub);}

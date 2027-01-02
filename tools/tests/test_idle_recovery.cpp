@@ -110,7 +110,7 @@ const bool& g_optClientAutoClearDatacache = false;
 void MemoryHudToggleAutoClear() { assert(false); }
 void MemoryHudRequestManualClear() { assert(false); }
 void CfgOvLoadPreviewIfNeeded() { assert(false); }
-void MenuNavigate(int, int, int, int) { assert(false); }
+void MenuNavigate(int, int, int) { assert(false); }
 void SaveSettings() { ++saves; }
 void menu(int digit) {
     int was = saves;

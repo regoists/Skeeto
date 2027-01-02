@@ -45,7 +45,7 @@ void EngClientCmd(const char* cmd) {
 }
 void MenuShellLanguagePublish() { g_uiEnglish = g_uiLang == 2; }
 void MenuBracketBinding::ToggleForce() { assert(false); }
-void MenuNavigate(int,int,int,int) { assert(false); }
+void MenuNavigate(int,int,int) { assert(false); }
 int MenuChoiceDigit() { return choice; }
 bool MenuSelectChoice(int digit) { choice = digit; EngClientCmd("play buttons/button14"); return true; }
 bool MenuPositionEditing() { return editing; }

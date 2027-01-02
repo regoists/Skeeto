@@ -30,7 +30,7 @@ PRELUDE = r'''
 #include "menu/shell/skeeto_menu_discovery.h"
 #include "menu/shell/skeeto_menu_discovery_descriptions.h"
 #include "menu/shell/skeeto_menu_catalog.generated.inc"
-int g_menuPage=0,g_menuSub=0,g_navMenuSel=0,g_radarMenuSel=0,g_vmSelected=0,mixerEntries=0;
+int g_menuPage=0,g_menuSub=0,g_radarMenuSel=0,g_vmSelected=0,mixerEntries=0;
 void SoundVolumeMenuResetSelection(){++mixerEntries;}
 bool g_menuVisible=true,g_menuParked=false;
 int g_menuChoiceDigit=0;
@@ -47,7 +47,6 @@ MenuStyle g_menuStyle{};
 int actions=0,refresh=0,measurements=0,searchClicks=0;int g_menuDiscoveryAnchor=-1;
 std::atomic_bool g_mainUiMenuContext{false},g_mainUiInputReady{true};
 
-int NavMenuPageFirstSetting(int,int sub){return sub*9;}
 void RadarMenuEnter(){g_radarMenuSel=g_menuSub*9;}
 int RadarMenuSelectionForReturn(){return g_radarMenuSel;}
 int ViewModelMenuPageSelection(int sub){return sub;}
@@ -337,7 +336,7 @@ class Navigation(unittest.TestCase):
         fixture += 'bool SafeMusicMenuKey(int digit){' + gen.body(music, r'^bool SafeMusicMenuKey\(int digit\)\s*\{') + '}\n'
         fixture += 'void MenuProcessKeyImpl(int digit){if(g_menuPage==kMenuPageSearch){MenuDiscoveryKey(digit);return;}if(g_menuPage==kMenuPageCombatVisual&&digit==8){MenuNavigate(kMenuPageSafeMusic);return;}if(SafeMusicMenuKey(digit)||MenuShellRootKey(digit))return;else if(digit==0)MenuNavigate(0);else ++actions;}\n'
         dispatch = locate("skeeto_menu_route_dispatch.cpp").read_text(encoding="utf-8-sig")
-        fixture += 'void MenuNavigate(int page,int sub,int navSelection,int anchor){' + gen.body(dispatch, r"^void MenuNavigate\(int page, int sub, int navSelection, int anchor\)\s*\{") + '}\n'
+        fixture += block(dispatch, r'^void MenuNavigate\(') + '\n'
         fixture += block(input_runtime, r'^void MenuReturnFromSearch\(') + '\n'
         fixture += block(input_runtime, r'^void MenuParkInput\(') + '\n'
         fixture += discovery_body

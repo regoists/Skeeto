@@ -26,7 +26,7 @@ void EngClientCmd(const char* cmd) {
     if (!strcmp(cmd, "play buttons/button14")) ++accepts;
     else { assert(!strcmp(cmd, "play buttons/button11")); ++backs; }
 }
-void MenuNavigate(int page, int sub, int, int) {
+void MenuNavigate(int page, int sub, int) {
     g_menuPage = page;
     g_menuSub = sub;
     MenuClearChoice();

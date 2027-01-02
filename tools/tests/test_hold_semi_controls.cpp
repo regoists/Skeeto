@@ -26,7 +26,7 @@ int CmdArgC(const int*) { return argc; }
 const char* CmdArg(const int*, int i) { assert(i == 1); return arg; }
 int MenuChoiceDigit() { return choice; }
 bool MenuSelectChoice(int digit) { choice = digit; return true; }
-void MenuNavigate(int page, int, int, int) { g_menuPage = page; }
+void MenuNavigate(int page, int, int) { g_menuPage = page; }
 void Log(const char*, ...) {}
 void EngClientCmd(const char* cmd) {
     if (!strcmp(cmd, "play buttons/button14")) ++confirms;

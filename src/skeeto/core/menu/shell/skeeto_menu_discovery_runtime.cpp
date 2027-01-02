@@ -81,7 +81,7 @@ void MenuDiscoveryRestore(const MenuReturnFrame& frame) {
 		g_menuSearch.Search(frame.discoveryQuery);
 		++g_menuDiscoveryRevision;
 	}
-	MenuNavigate(frame.parentPage, frame.parentSub, frame.parentNavSelection,
+	MenuNavigate(frame.parentPage, frame.parentSub,
 		frame.parentPage == kMenuPageSearch ? -1 : frame.discoveryAnchor);
 	RadarMenuRestoreSelection(frame.parentRadarSelection);
 }
@@ -126,7 +126,7 @@ void MenuDiscoveryPump() {
 
 static void MenuDiscoveryJump(int index) {
 	const auto& target = kMenuDiscoveryEntries[index].target;
-	MenuNavigate(target.page, target.sub, -1, index);
+	MenuNavigate(target.page, target.sub, index);
 	if (target.page == kMenuPageSoundVolume) SoundVolumeMenuResetSelection();
 	if (target.page == kMenuPageCareerArchive) CareerArchiveRefresh();
 	if (target.page == kMenuPageTextureCrosshair) TexXhairRefreshList();

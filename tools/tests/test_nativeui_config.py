@@ -62,7 +62,7 @@ def main():
 
 std::atomic<NativeUiReport> g_nativeUiReport[2]{};
 int g_menuPage=0,g_menuSub=2;
-void MenuNavigate(int page, int sub, int, int) { g_menuPage=page;g_menuSub=sub; }
+void MenuNavigate(int page, int sub, int) { g_menuPage=page;g_menuSub=sub; }
 static int choice;
 int MenuChoiceDigit() { return choice; }
 bool MenuSelectChoice(int digit) { choice=digit;return true; }

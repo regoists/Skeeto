@@ -176,7 +176,7 @@ void EngClientCmd(const char*) {}
 void MenuToggle() {}
 bool MenuDiscoveryRequest(bool) {return true;}
 void CareerArchiveRefresh() {}
-void MenuNavigate(int page,int sub=0,int=-1,int=-2) {g_menuPage=page;g_menuSub=sub;}
+void MenuNavigate(int page,int sub=0,int=-2) {g_menuPage=page;g_menuSub=sub;}
 void SkeetoOpenRootDoc(const char*,const wchar_t*) {++docsOpened;}
 ''' + table_decls + "\n" + root_fn + r'''
 void HomeInput(int digit) {
