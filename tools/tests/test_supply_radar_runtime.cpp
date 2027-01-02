@@ -42,7 +42,7 @@ void SurfDrawTextured(int,int,int,int,int){}
 bool SurfDrawTexturedUv(int,int,int,int,int,float,float,float,float){return true;}
 static int uploadWidth, uploadHeight, uploadCount;
 static bool rejectUpload=false;
-bool SkeetoNavUploadRgba(int,const unsigned char*,int width,int height){
+bool SurfTryUploadRgba(int,const unsigned char*,int width,int height){
     uploadWidth=width;uploadHeight=height;++uploadCount;return !rejectUpload;
 }
 bool SkeetoNavTraceLine(const float*,const float*,unsigned,void*,void*,unsigned){return false;}

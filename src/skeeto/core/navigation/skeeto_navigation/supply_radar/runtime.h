@@ -249,7 +249,7 @@ static int CachedTexture(unsigned label,const unsigned char* source,int sw,int s
     if(t<=0){t=0;retry.Fail();return 0;}
     if(!raster_filter::Resize(source,sw,sh,resizedPixels,tw,th)){ReleaseTexture(t);retry.Fail();return 0;}
     if(panel)rounded_panel::Apply(resizedPixels,tw,th);
-    if(!SkeetoNavUploadRgba(t,resizedPixels,tw,th)){ReleaseTexture(t);retry.Fail();return 0;}
+    if(!SurfTryUploadRgba(t,resizedPixels,tw,th)){ReleaseTexture(t);retry.Fail();return 0;}
     L4N_OBSERVE(++textureUploads);textureWidths[label]=tw;textureHeights[label]=th;
     return t;
 }
@@ -848,7 +848,7 @@ static int CachedExternalTexture(unsigned label,int w,int h,bool forScanHud,unsi
     if(!useOriginal&&!raster_filter::Resize(source,m.sourceWidth,m.sourceHeight,resizedPixels,tw,th))return 0;
     t=VCall<int(__thiscall*)(void*,bool)>(surface,34)(surface,true);
     if(t<=0){t=0;retry.Fail();return 0;}
-    if(!SkeetoNavUploadRgba(t,useOriginal?source:resizedPixels,tw,th)){
+    if(!SurfTryUploadRgba(t,useOriginal?source:resizedPixels,tw,th)){
         ReleaseTexture(t);retry.Fail();return 0;
     }
     L4N_OBSERVE(++textureUploads);

@@ -12,6 +12,7 @@ def production():
     return "\n".join((
         surface[surface.index("HudMatCache g_hudMat["):surface.index("static void SurfHudMatQuerySize(")],
         surface[surface.index("bool SurfTryTextureSize("):surface.index("SurfRgbaTextureFactory SurfFind")],
+        block(surface, r"^bool SurfTryUploadRgba\("),
         block(surface, r"^static unsigned HudMatNameHash\("),
         block(surface, r"^static void HudMatIndexOne\("),
         block(surface, r"^void HudMatRebuildHot\("),
@@ -70,11 +71,19 @@ template<class Method> void* Slot(Method method) {
     memcpy(&fn, &method, sizeof(fn));
     return fn;
 }
+static int uploads;
+static bool failUpload;
+void __declspec(noinline) SurfSetTextureRGBA(int id, const unsigned char* data, int w, int h, int filter) {
+    assert(id == 7 && data[0] == 42 && w == 2 && h == 3 && filter == 1);
+    ++uploads;
+    if (failUpload) Fault();
+}
 void* g_surf = &surface;
 static void* VGet(void* owner, int slot) {
     assert(owner == g_surf);
     switch (slot) {
     case kVmtSurfCreateNewTextureID: return Slot(&Surface::Create);
+    case kVmtSurfDrawSetTextureRGBA: return available ? Slot(&SurfSetTextureRGBA) : nullptr;
     case kVmtSurfDrawSetTextureFile: return Slot(&Surface::Bind);
     case kVmtSurfDrawGetTextureSize: return Slot(&Surface::Size);
     case kVmtSurfDrawSetTexture: ++probes; return Slot(&Surface::Set);
@@ -117,7 +126,21 @@ int main(int argc, char** argv) {
     g_hudMatN = 1;
     g_hudMat[0].id = 7;
     g_hudMat[0].tw = g_hudMat[0].th = 32;
-    if (test == "normal") {
+    if (test == "upload") {
+        unsigned char rgba[2 * 3 * 4] = {42};
+        assert(!SurfTryUploadRgba(0, rgba, 2, 3));
+        assert(!SurfTryUploadRgba(7, nullptr, 2, 3));
+        assert(!SurfTryUploadRgba(7, rgba, 0, 3));
+        assert(!SurfTryUploadRgba(7, rgba, 2, -1));
+        g_surf = nullptr;
+        assert(!SurfTryUploadRgba(7, rgba, 2, 3));
+        g_surf = &surface; available = false;
+        assert(!SurfTryUploadRgba(7, rgba, 2, 3) && !uploads);
+        available = true; failUpload = true;
+        assert(!SurfTryUploadRgba(7, rgba, 2, 3) && uploads == 1);
+        failUpload = false;
+        assert(SurfTryUploadRgba(7, rgba, 2, 3) && uploads == 2);
+    } else if (test == "normal") {
         suppressed = true; Paint();
         suppressed = false; third = g_xhairSettings.thirdPersonEnabled = true; Paint();
         third = false; g_xhairHideScene = true; Paint();
@@ -166,7 +189,7 @@ int main(int argc, char** argv) {
         Paint();
         assert(creates == 6 && !draws && g_surfTextureCreateFaults == 6);
         assert(g_texXhairRecoveryBlockedMat[0] && !g_texXhairInvalidations);
-        failBind = false; TexXhairForgetBinding(); Paint();
+        failBind = false; TexXhairClearRetry(); Paint();
         assert(creates == 7 && draws == 1);
     } else {
         failSet = test == "set"; failDraw = test == "draw";
@@ -196,7 +219,7 @@ def run():
         source = write_cpp(root / "textures.cpp", FIXTURE.replace("PRODUCTION", production()))
         exe = root / "textures.exe"
         compile_cpp([source], exe, flags=(*CPP17, "/O2", "/Oy-"), includes=[CORE])
-        for case in ("normal", "missing", "bind", "query", "set", "draw"):
+        for case in ("upload", "normal", "missing", "bind", "query", "set", "draw"):
             check_fixture(exe, case, timeout=10)
     print("PASS texture geometry, shared Surface calls, fault ownership and retry budgets")
 

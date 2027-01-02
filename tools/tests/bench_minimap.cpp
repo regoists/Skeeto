@@ -67,7 +67,7 @@ void SurfDrawTextured(int,int,int,int,int){}
 bool SurfDrawTexturedUv(int a,int b,int c,int d,int id,float s0,float t0,float s1,float t1){
     ++g_drawCalls;Record(1000,a,b,c,d,id);const float uv[]={s0,t0,s1,t1};HashBytes(uv,sizeof uv);return true;
 }
-bool SkeetoNavUploadRgba(int id,const unsigned char* data,int width,int height){
+bool SurfTryUploadRgba(int id,const unsigned char* data,int width,int height){
     // Only the displayed square of the map texture is defined; the padding is never sampled.
     ++g_uploads;g_uploadBytes+=unsigned(width)*height*4u;Record(1001,id,width,height);
     const bool map=data==reinterpret_cast<const unsigned char*>(mapDisplay.rgba);

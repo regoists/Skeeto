@@ -15,8 +15,8 @@
 
 extern char g_gameL4d2Dir[];
 
-char g_texXhairList[kTexXhairMax][80]{};
-int g_texXhairCount = 0;
+static char g_texXhairList[kTexXhairMax][80]{};
+static int g_texXhairCount = 0;
 unsigned int g_texXhairInvalidations = 0;
 
 static bool g_texXhairListScanned = false;
@@ -101,7 +101,9 @@ static void TexXhairAdd(const char* mat) {
 		}
 		return;
 	}
-	if (TexXhairIndexOf(mat) >= 0) return;
+	for (int i = 0; i < g_texXhairCount; ++i) {
+		if (!_stricmp(g_texXhairList[i], mat)) return;
+	}
 	strncpy(g_texXhairList[g_texXhairCount], mat, 79);
 	g_texXhairList[g_texXhairCount][79] = 0;
 	++g_texXhairCount;
@@ -164,15 +166,6 @@ void TexXhairRefreshList() {
 	for (auto& group : g_texXhairGroups)
 		std::sort(group.materials, group.materials + group.count, TexXhairNameLess);
 	Log("xhairTex list n=%d", g_texXhairCount);
-}
-
-int TexXhairIndexOf(const char* mat) {
-	if (!mat || !mat[0]) return -1;
-	for (int i = 0; i < g_texXhairCount; ++i) {
-		if (_stricmp(g_texXhairList[i], mat) == 0)
-			return i;
-	}
-	return -1;
 }
 
 static int TexXhairLocalIndex(const TexXhairCategory& group, const char* mat) {
@@ -249,7 +242,8 @@ bool TexXhairCycle(bool byGroup, int step) {
 	const char* mat = g_texXhairGroups[target].materials[index];
 	strcpy_s(g_xhairSettings.textureMaterial, mat);
 	TexXhairApplyCurrentOrDefault(TexXhairDefaultSize(TexXhairGroup(target), mat));
-	TexXhairForgetBinding();
+	g_texXhairBound[0] = 0;
+	TexXhairClearRetry();
 	return true;
 }
 
@@ -268,11 +262,6 @@ void TexXhairClearRetry() {
 	g_texXhairRecoveryCount = 0;
 	g_texXhairCreateRetryAt = 0;
 	g_texXhairCreateFailures = 0;
-}
-
-void TexXhairForgetBinding() {
-	g_texXhairBound[0] = 0;
-	TexXhairClearRetry();
 }
 
 void TexXhairRebind() {

@@ -10,6 +10,7 @@ extern std::atomic<int> g_dbgLifeState;
 extern std::atomic<int> g_dbgLocalTeam;
 extern std::atomic<int> g_dbgObsMode;
 extern std::atomic_bool g_mapEnterGameThreadResetPending;
+extern std::atomic_bool g_mapEnterCvarReapplyPending;
 
 extern std::atomic<bool> g_paintInGame;
 extern std::atomic<bool> g_paintLoading;
