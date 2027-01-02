@@ -529,6 +529,7 @@ def main():
         "static StockHudOptions g_stockHud{};", stock_settings,
         clamp, "\n".join(voice_defs), "static void VoiceHudClear() {}",
         block(voice, r"^void ClampVoiceHud\("), voice_settings,
+        '#include "clientux/system/skeeto_audio_modes.h"', 'void GunFeelStop() { assert(false); }',
         script_defs, script_parry_state, "static DWORD g_tankNoticeFlashUntil, g_tankNoticeFlashT0, g_hordeNoticeFlashUntil, g_hordeNoticeFlashT0;",
         "\n".join(tank_defs), tank_settings, script_settings, body,
     ))
@@ -541,7 +542,7 @@ def main():
                    "skeeto_memory_si_settings.cpp", "skeeto_hud_gate_settings.cpp", "skeeto_elim_hud_settings.cpp",
                    "skeeto_settings_registry.cpp", "skeeto_settings_fields.cpp",
                    "skeeto_settings_file_save.cpp",
-                   "skeeto_tank_rock_path_settings.cpp")
+                   "skeeto_audio_modes.cpp", "skeeto_tank_rock_path_settings.cpp")
         compile_cpp([cpp, *map(locate, modules)], exe, flags=CPP17, includes=[CORE])
         check_fixture(exe)
     print("HUD settings defaults, baseline key semantics, round trip and atomic save failures passed")

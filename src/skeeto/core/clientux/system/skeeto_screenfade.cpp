@@ -1,4 +1,6 @@
 #include "hud/ammo/skeeto_weapon_capacity.h"
+#include "clientux/system/skeeto_audio_modes.h"
+#include "clientux/system/skeeto_sound_volume_runtime.h"
 #include "shared/skeeto_animation_clock.h"
 #include "clientux/system/skeeto_screenfade.h"
 #include "bus/engine/skeeto_netvars.h"

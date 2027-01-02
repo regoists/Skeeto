@@ -1,4 +1,5 @@
 #include "menu/pages/skeeto_sound_volume_menu.h"
+#include "clientux/system/skeeto_audio_modes.h"
 #include "menu/shell/skeeto_menu_shell_externs.h"
 #include "clientux/system/skeeto_sound_volume_runtime.h"
 #include "bus/skeeto_hub_menu_externs.h"

@@ -1,4 +1,5 @@
 #include "clientux/combat/skeeto_attack_attribution.h"
+#include "clientux/system/skeeto_audio_modes.h"
 #include "clientux/system/skeeto_script_extras.h"
 #include "clientux/system/skeeto_script_extras_externs.h"
 #include "settings/skeeto_settings_registry.h"
@@ -28,8 +29,6 @@ bool g_optParrySkeet = true;
 bool g_optParryMeleeSkeet = true;
 bool g_optLadderStep = false;
 bool g_optJockeyLeap = false;
-bool g_optGunReverb = false;
-bool g_optGunFeel = false;
 int g_gunFeelPreset = 0;
 int g_gunFeelGain = 55;
 static std::atomic<bool> g_parryPending{false};

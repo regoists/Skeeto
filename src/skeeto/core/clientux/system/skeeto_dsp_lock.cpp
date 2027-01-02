@@ -1,4 +1,5 @@
 #include "clientux/system/skeeto_dsp_lock.h"
+#include "clientux/system/skeeto_audio_modes.h"
 #include "bus/skeeto_proxy_bridge.h"
 #include "settings/skeeto_settings_registry.h"
 #include "bus/skeeto_host.h"
@@ -12,6 +13,8 @@
 #include <cstdio>
 #include <cstring>
 #include <cstdint>
+
+bool g_optClientDspOff = false;
 
 enum : int {
 	kFCvarDevOnly = (1 << 1),
@@ -231,7 +234,7 @@ static void DspLockRestore(const char* why, bool restoreValues) {
 // Sub-option edge. Called straight from the menu handler (Paint/game thread), so there is
 // no per-frame work at all: the value moves when [4] is toggled, and the install forces it
 // when the sub-option was already on at load time.
-void DspLockApplyOff(bool on) {
+static void DspLockApplyOff(bool on) {
 	DspLockTarget& t = g_dspLockTgt[kDspLockOff];
 	if (!t.var || !t.setFn) return;
 	if (on && !g_dspLockOffReady) {
@@ -372,6 +375,11 @@ void DspLockPump() {
 		(unsigned)g_dspLockTries);
 	if (g_optClientDspOff)
 		DspLockApplyOff(true);  // warns once by itself when dsp_off did not resolve
+}
+
+void DspLockToggleOff() {
+	g_optClientDspOff = !g_optClientDspOff;
+	if (g_optClientDspLock) DspLockApplyOff(g_optClientDspOff);
 }
 
 static const SkeetoSettingsField kDspLockFields[] = {

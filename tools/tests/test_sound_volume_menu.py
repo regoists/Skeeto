@@ -10,6 +10,7 @@ from test_support.harness import CPP17, compile_cpp, write_cpp
 
 FIXTURE = r"""
 #include "menu/pages/skeeto_sound_volume_menu.h"
+#include "clientux/system/skeeto_audio_modes.h"
 #include <cassert>
 #include <string>
 #include <vector>
@@ -17,7 +18,41 @@ FIXTURE = r"""
 
 int g_menuPage=kMenuPageSoundVolume,g_menuSub=0;
 void MenuNavigate(int page,int sub,int,int){g_menuPage=page;g_menuSub=sub;}
-bool g_optClientSoundVolume=false,g_optClientDspLock=false;
+bool g_optClientSoundVolume=false;
+static int stops;
+static bool stoppedBeforeClearing;
+void GunFeelStop() { ++stops; stoppedBeforeClearing = g_optGunFeel; }
+
+static void CheckModeChanges() {
+    for (int bits = 0; bits < 8; ++bits) {
+        const bool lock = bits & 1, feel = bits & 2, reverb = bits & 4;
+        auto reset = [&] {
+            stops = 0;
+            g_optClientDspLock = lock;
+            g_optGunFeel = feel;
+            g_optGunReverb = reverb;
+        };
+        reset();
+        AudioModesFinishLoad();
+        assert(g_optClientDspLock == lock && g_optGunFeel == (feel && !lock));
+        assert(g_optGunReverb == reverb && !stops);
+        reset();
+        AudioToggleDspLock();
+        assert(g_optClientDspLock != lock && g_optGunFeel == (lock && feel));
+        assert(g_optGunReverb == (lock && reverb) && stops == (!lock && feel));
+        if (stops) assert(stoppedBeforeClearing);
+        reset();
+        AudioToggleGunFeel();
+        assert(g_optGunFeel != feel && g_optClientDspLock == (lock && feel));
+        assert(g_optGunReverb == reverb && stops == feel);
+        if (stops) assert(!stoppedBeforeClearing);
+        reset();
+        AudioToggleGunReverb();
+        assert(g_optGunReverb != reverb && g_optClientDspLock == (lock && reverb));
+        assert(g_optGunFeel == feel && !stops);
+    }
+    g_optClientDspLock = g_optGunFeel = g_optGunReverb = false;
+}
 int g_optClientSoundVolStep=1,g_soundVolumeMenuSel=-1,g_soundVolumeAuxSel=-1;
 int g_optSfxVol=61,g_backgroundVolume=62;
 bool g_menuLayoutDry=false;
@@ -81,6 +116,7 @@ static std::vector<Row> Draw(int sub,bool dry=false){
 static bool Contains(const Row& row,const wchar_t* text){return row.text.find(text)!=std::wstring::npos;}
 
 int main(){
+ CheckModeChanges();
  g_uiEnglish=true;
  for(int i=0;i<17;++i)volumes[i]=20+i;
  g_menuPage=-1;
@@ -127,7 +163,8 @@ def main():
         folder = Path(tmp)
         fixture = write_cpp(folder / "fixture.cpp", FIXTURE)
         exe = folder / "fixture.exe"
-        compile_cpp([fixture, locate("skeeto_sound_volume_menu.cpp"), locate("skeeto_ui_text.cpp")],
+        compile_cpp([fixture, locate("skeeto_sound_volume_menu.cpp"), locate("skeeto_ui_text.cpp"),
+                     locate("skeeto_audio_modes.cpp")],
                     exe, flags=CPP17, includes=[CORE])
         subprocess.run([str(exe)], cwd=folder, check=True)
     print("PASS sound menu paint callbacks, visible rows, input, settings, and return")

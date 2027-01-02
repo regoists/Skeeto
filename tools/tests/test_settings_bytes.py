@@ -163,6 +163,17 @@ def check_team_layout(exe: Path, work: Path) -> None:
                  "teamhud_show=2\nteamhud_sel=-3\nteamhud_x=bad\nteamhud_max_others=12\n")
 
 
+def check_audio_modes(exe: Path, work: Path) -> None:
+    for bits in range(8):
+        lock, feel, reverb = bits & 1, bits >> 1 & 1, bits >> 2 & 1
+        lines = [f"client_dsp_lock={lock}", f"gun_feel={feel}", f"script_gun_reverb={reverb}"]
+        first = "\n".join(lines) + "\n"
+        expected = [lines[0], f"gun_feel={feel if not lock else 0}", lines[2]]
+        check_reload(exe, work, f"audio-{bits}", first, expected, "gun_feel=bad\n")
+        saved = run_probe(exe, work / f"reverse-{bits}", "\n".join(reversed(lines)) + "\n")
+        assert set(expected) <= set(saved.decode("utf-8").splitlines())
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--write-golden", action="store_true")
@@ -173,6 +184,7 @@ def main():
         exe = build_probe(args.source_root.resolve(), work)
         default = run_probe(exe, work / "default", None)
         check_team_layout(exe, work)
+        check_audio_modes(exe, work)
         golden = None
         if not args.write_golden:
             golden = sections(GOLDEN.read_text(encoding="utf-8").splitlines())

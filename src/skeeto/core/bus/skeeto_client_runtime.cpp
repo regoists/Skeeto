@@ -1,4 +1,5 @@
 #include "hud/ammo/skeeto_weapon_capacity.h"
+#include "clientux/system/skeeto_audio_modes.h"
 #include "hud/team/skeeto_idle_swap_hud.h"
 #include "shared/skeeto_animation_clock.h"
 #include "view/skeeto_scene_view.h"
@@ -583,8 +584,6 @@ bool g_crashGuardClearDecalsImmediate = false;
 // wmodel_scale* → skeeto_clientux_settings.*
 int g_wmsMenuSel = 0; // 0 master, 1 si, 2 common
 // 砍舌提示 HUD（SkeetoScript 第 2 页 [3]，设置页 kMenuPageTongueCutHud）。默认关。
-bool g_optClientDspLock = false; // 听声辨位: block dsp_volume writes so it stays 0
-bool g_optClientDspOff = false;  // sub-option of it: also force dsp_off 1
 // Idle-flashlight module state (all touched on the game/Paint thread only).
 // g_idleFlashWantOn is the baseline; g_idleFlashArmed is what lets the pump act.
 // They are separate on purpose: a captured baseline must NOT make the pump act
@@ -1146,8 +1145,7 @@ static void LoadSettings() {
 		g_optClientNoCorpseSi = false;
 	if (g_optClientCorpseDissolveCi && g_optClientNoCorpseCi)
 		g_optClientNoCorpseCi = false;
-	if (g_optClientDspLock && g_optGunFeel)
-		g_optGunFeel = false;
+	AudioModesFinishLoad();
 	if (!settings.ReadFailed()
 		&& (migratedLegacySettings || ElimHudSettingsNeedsSaveRewrite() || settings.SkippedDuplicates()))
 		SaveSettings();

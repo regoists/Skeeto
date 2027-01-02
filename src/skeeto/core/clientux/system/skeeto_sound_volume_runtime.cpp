@@ -1,4 +1,5 @@
 #include "clientux/system/skeeto_sound_volume_runtime.h"
+#include "clientux/system/skeeto_audio_modes.h"
 #include "macro/skeeto_macro.h"
 #include "ui_main/skeeto_mainui_background.h"
 #include "settings/skeeto_settings_save_schedule.h"

@@ -26,9 +26,7 @@ static bool AudioClientMenuKeyImpl(int digit, int dir) {
 		if (!item) return true;
 		switch (item->action) {
 		case GunFeelMenuAction::ToggleEnabled:
-			g_optGunFeel = !g_optGunFeel;
-			if (g_optGunFeel) g_optClientDspLock = false;
-			else GunFeelStop();
+			AudioToggleGunFeel();
 			break;
 		case GunFeelMenuAction::CyclePreset:
 			if (!dir) return MenuSelectChoice(digit);
@@ -55,18 +53,11 @@ static bool AudioClientMenuKeyImpl(int digit, int dir) {
 		if (!item) return true;
 		switch (item->action) {
 		case DspLockMenuAction::ToggleLock:
-			g_optClientDspLock = !g_optClientDspLock;
-			if (g_optClientDspLock) {
-				g_optGunReverb = false;
-				if (g_optGunFeel) GunFeelStop();
-				g_optGunFeel = false;
-			}
+			AudioToggleDspLock();
 			Log("menu: clientDspLock=%d", g_optClientDspLock ? 1 : 0);
 			break;
 		case DspLockMenuAction::ToggleOff:
-			g_optClientDspOff = !g_optClientDspOff;
-			if (g_optClientDspLock)
-				DspLockApplyOff(g_optClientDspOff);
+			DspLockToggleOff();
 			Log("menu: clientDspOff=%d", g_optClientDspOff ? 1 : 0);
 			break;
 		default:

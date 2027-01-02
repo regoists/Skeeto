@@ -50,6 +50,7 @@
     <!-- skeeto-core-clcompile:begin -->
     <ClCompile Include="core\bus\skeeto_proxy.cpp" />
     <ClCompile Include="core\clientux\system\skeeto_dsp_lock.cpp" />
+    <ClCompile Include="core\clientux\system\skeeto_audio_modes.cpp" />
     <ClCompile Include="core\clientux\system\skeeto_idle_flashlight.cpp" />
     <ClCompile Include="core\clientux\scan\skeeto_acid_outline.cpp" />
     <ClCompile Include="core\clientux\system\skeeto_throw_land.cpp" />

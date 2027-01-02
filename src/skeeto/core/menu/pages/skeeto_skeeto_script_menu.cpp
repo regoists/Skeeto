@@ -139,8 +139,7 @@ if (item->action == SkeetoScriptMenuAction::ToggleScorch) {
 	return true;
 }
 if (item->action == SkeetoScriptMenuAction::ToggleGunReverb) {
-	g_optGunReverb = !g_optGunReverb;
-	if (g_optGunReverb) g_optClientDspLock = false;
+	AudioToggleGunReverb();
 	SaveSettings();
 	EngClientCmd("play buttons/button14");
 	return true;

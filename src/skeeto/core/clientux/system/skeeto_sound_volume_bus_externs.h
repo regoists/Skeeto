@@ -11,7 +11,6 @@ extern DWORD g_audioMixerSyncAt;
 extern int g_optSfxVol;
 extern bool g_optClientSoundVolume;
 extern bool g_optClientIdleFlashlight;
-extern bool g_optGunFeel;
 extern bool g_optForceMenuBind;
 #include "menu/shell/skeeto_menu_navigate.h"
 extern int g_menuPage;
