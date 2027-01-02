@@ -21,26 +21,26 @@ struct AmmoGfxLoadState {
 
 static AmmoGfxLoadState g_ammoGfxLoad;
 
-static bool ApplyAmmoGfxMigration(const AmmoGfxLoadState& pending) {
+static bool ApplyAmmoGfxMigration(AmmoGaugeSettings& gauge, const AmmoGfxLoadState& pending) {
 	bool migrated = false;
 	if (!pending.explicitStyle) {
 		if (pending.legacyMode >= 0) {
-			g_ammoGfxStyle = pending.legacyMode == 2 ? 0 : pending.legacyMode;
+			gauge.style = pending.legacyMode == 2 ? 0 : pending.legacyMode;
 			migrated = true;
 		} else if (pending.segmentsOn == 1) {
-			g_ammoGfxStyle = 1;
+			gauge.style = 1;
 			migrated = true;
 		} else if (pending.arcOn == 1) {
-			g_ammoGfxStyle = 0;
+			gauge.style = 0;
 			migrated = true;
 		}
 	}
 	if (!pending.explicitPosition) {
-		if (pending.arcPosition >= 0) { g_ammoGfxPos = pending.arcPosition; migrated = true; }
+		if (pending.arcPosition >= 0) { gauge.position = pending.arcPosition; migrated = true; }
 	}
 	if (!pending.explicitScale) {
-		if (g_ammoGfxStyle == 1 && pending.segmentsScale >= 0) { g_ammoGfxScale = pending.segmentsScale; migrated = true; }
-		else if (pending.arcScale >= 0) { g_ammoGfxScale = pending.arcScale; migrated = true; }
+		if (gauge.style == 1 && pending.segmentsScale >= 0) { gauge.scale = pending.segmentsScale; migrated = true; }
+		else if (pending.arcScale >= 0) { gauge.scale = pending.arcScale; migrated = true; }
 	}
 	return migrated;
 }
@@ -53,10 +53,11 @@ void AmmoMapHudSettingsLoadBegin() {
 
 bool AmmoMapHudSettingsLoadEnd() {
 	if (!g_ammoMapHadMapLayoutFont) g_mapHudLayoutFont = g_mapHudFont;
-	if (!g_ammoMapHadAmmoLayoutFont) g_ammoHudLayoutFont = g_ammoHudFont;
 	HudClampFont(&g_mapHudLayoutFont);
-	HudClampFont(&g_ammoHudLayoutFont);
-	return ApplyAmmoGfxMigration(g_ammoGfxLoad);
+	auto gauge = g_ammoGauge;
+	const bool migrated = ApplyAmmoGfxMigration(gauge, g_ammoGfxLoad);
+	AmmoHudFinishLoad(gauge, g_ammoMapHadAmmoLayoutFont);
+	return migrated;
 }
 
 static int NormalizeAmmoGfxStyle(int v) { return v == 2 ? 0 : v; }
@@ -66,10 +67,10 @@ static const SkeetoSettingsField kAmmoMapHudFields[] = {
 	SkeetoField("ammohud_clip_only", g_optAmmoHudClipOnly),
 	SkeetoField("ammohud_sec_clip", g_optAmmoHudSecClip),
 	SkeetoField("ammohud_abs", g_ammoHudAbs),
-	SkeetoField("ammo_gfx_style", g_ammoGfxStyle).Normalize(&NormalizeAmmoGfxStyle)
+	SkeetoField("ammo_gfx_style", g_ammoGauge.style).Normalize(&NormalizeAmmoGfxStyle)
 		.OnSet([] { g_ammoGfxLoad.explicitStyle = true; }),
-	SkeetoField("ammo_gfx_pos", g_ammoGfxPos).OnSet([] { g_ammoGfxLoad.explicitPosition = true; }),
-	SkeetoField("ammo_gfx_scale", g_ammoGfxScale).OnSet([] { g_ammoGfxLoad.explicitScale = true; }),
+	SkeetoField("ammo_gfx_pos", g_ammoGauge.position).OnSet([] { g_ammoGfxLoad.explicitPosition = true; }),
+	SkeetoField("ammo_gfx_scale", g_ammoGauge.scale).OnSet([] { g_ammoGfxLoad.explicitScale = true; }),
 	SkeetoField("ammo_seg_ox", g_ammoSegOffX).OnSet([] { g_ammoSegAbs = true; }),
 	SkeetoField("ammo_seg_oy", g_ammoSegOffY).OnSet([] { g_ammoSegAbs = true; }),
 	SkeetoField("ammo_seg_abs", g_ammoSegAbs),

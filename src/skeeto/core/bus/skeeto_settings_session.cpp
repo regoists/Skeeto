@@ -13,7 +13,6 @@
 #include "clientux/system/skeeto_no_corpse.h"
 #include "clientux/system/skeeto_sound_volume_defs.h"
 #include "clientux/system/skeeto_tongue_cut.h"
-#include "hud/ammo/skeeto_ammo_hud.h"
 #include "hud/satellite/skeeto_cache_offload_hud.h"
 #include "hud/satellite/skeeto_clock_hud.h"
 #include "hud/satellite/skeeto_clock_hud_externs.h"
@@ -154,7 +153,6 @@ static bool FinishSettingsLoad() {
 	g_clockScale = HudClampScale(g_clockScale);
 	g_memoryHudScale = HudClampScale(g_memoryHudScale);
 	g_siPresenceHudScale = HudClampScale(g_siPresenceHudScale);
-	g_ammoHudScale = HudClampScale(g_ammoHudScale);
 	ClampItemHud();
 	g_mapHudScale = HudClampScale(g_mapHudScale);
 	g_dirHudScale = HudClampScale(g_dirHudScale);
@@ -171,10 +169,7 @@ static bool FinishSettingsLoad() {
 	HudClampFont(&g_killStreakHudFontCount);
 	if (g_staggerHudStyle < 0 || g_staggerHudStyle > 1) g_staggerHudStyle = 0;
 	ClientVisualSettingsClampDmgCrit();
-	ClampAmmoHud();
-	ClampAmmoGfxHud();
 	OverlayHudClampSettings();
-	ClampUpgradeAmmoHud();
 	ClampBwSelfHud();
 	ClampKillFeed();
 	ClampMateAlert();

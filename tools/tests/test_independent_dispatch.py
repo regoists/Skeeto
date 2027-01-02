@@ -16,8 +16,9 @@ from skeeto_core_paths import CLIENT_RUNTIME, locate
 from test_support.harness import CORE, CPP17, block, check_fixture, compile_cpp, write_cpp
 
 # Use the production upgrade settings gate and keep the draw calls in the recording sink.
-AMMO_GATE = block(locate("skeeto_ammo_hud.h").read_text(encoding="utf-8-sig"),
-                  r"^struct UpgradeAmmoHudSettings ") + ";"
+ammo_header = locate("skeeto_ammo_hud.h").read_text(encoding="utf-8-sig")
+AMMO_GATE = "".join(block(ammo_header, rf"^struct {kind} ") + ";\n"
+                    for kind in ("UpgradeAmmoHudSettings", "AmmoGaugeSettings"))
 PRELUDE = AMMO_GATE + r'''
 #include <cassert>
 #include <cstdio>
@@ -27,6 +28,7 @@ PRELUDE = AMMO_GATE + r'''
 #include <vector>
 #include "clientux/system/skeeto_throw_land.h"
 UpgradeAmmoHudSettings g_upgradeAmmoHud;
+AmmoGaugeSettings g_ammoGauge;
 static ThrowLandSettings preview;
 const ThrowLandSettings& g_throwLand = preview;
 static std::map<std::string, int> on;       // stub return values
@@ -76,6 +78,7 @@ static int Last(const char* name) { for (int i = (int)calls.size() - 1; i >= 0; 
 static void Reset() {
     on.clear(); RESET
     g_upgradeAmmoHud = {};
+    g_ammoGauge = {};
     preview = {};
     on["MenuEnsureSurf"] = 1;
 }
@@ -89,6 +92,11 @@ int main() {
 
     // Exercise the actual group and component switches, even when another HUD is visible.
     on["HudAnyCustomPaintWanted"] = 1;
+    for (int style : {1, 3, 0}) {
+        g_ammoGauge.style = style;
+        Dispatch();
+        assert(Count("AmmoGfxHudPaint") == int(style != 0));
+    }
     for (bool enabled : {false, true}) {
         for (int mask = 0; mask < 8; ++mask) {
             g_upgradeAmmoHud = {enabled, bool(mask & 1), bool(mask & 2), bool(mask & 4)};
@@ -385,7 +393,7 @@ def stubbed(dispatch, production=()):
     variables = sorted((set(re.findall(r"(?<![\w.])(g_\w+|k[A-Z]\w+|HudPart\w+)\b(?!\s*\()", dispatch))
                         | {"g_optPauseSampling", "g_hudPostMissionQuiet", "g_optClock"}))
     settings = [name for name in variables if name.endswith("Settings")]
-    plain = [name for name in variables if name not in settings and name not in production and name not in {"g_upgradeAmmoHud", "g_throwLand"}]
+    plain = [name for name in variables if name not in settings and name not in production and name not in {"g_upgradeAmmoHud", "g_ammoGauge", "g_throwLand"}]
     stubs = [f"static Any {name};" for name in plain]
     stubs += [f"static Settings {name};" for name in settings]
     stubs.append("static int previewPage = 0;")

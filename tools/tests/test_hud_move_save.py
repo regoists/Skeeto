@@ -29,7 +29,8 @@ static void Pump() { if (ConsumeDeferredSettingsSaveIfDue()) SaveSettings(); }
 static bool g_menuVisible = true, g_menuParked = false;
 static int g_menuPage = 0;
 PAGE_IDS
-static int g_ammoGfxStyle = 1;
+GAUGE_TYPE;
+static AmmoGaugeSettings g_ammoGauge{1};
 static bool g_optCacheOffload = false;
 static bool g_routeProgressAbs=false, g_cacheHudAbs=false, g_siWarnAbs=true, g_tongueCutAbs=true;
 static int g_routeProgressX=0, g_routeProgressY=0, g_cacheHudOffX=0, g_cacheHudOffY=0, g_cacheHudAlign=0;
@@ -302,6 +303,8 @@ def main():
     extra = "".join(f"STUB({name}) " for name in owners
                     if not re.search(rf"\b{name}\b", FIXTURE + wrappers))
     text = FIXTURE.replace("PAGE_IDS", ids).replace("PRODUCTION", extra + "\n" + production)
+    ammo = locate("skeeto_ammo_hud.h").read_text(encoding="utf-8-sig")
+    text = text.replace("GAUGE_TYPE", block(ammo, r"^struct AmmoGaugeSettings "))
     # NativeUiMenuNudge is called with three arguments.
     text = text.replace("STUB(NativeUiMenuNudge)", "static void NativeUiMenuNudge(int, int, bool) {}")
     with tempfile.TemporaryDirectory(prefix="skeeto-hud-move-") as temp:

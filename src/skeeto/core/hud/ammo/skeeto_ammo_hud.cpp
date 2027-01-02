@@ -21,7 +21,7 @@
 #include "shared/skeeto_runtime.h"
 #include "hud/ammo/skeeto_overlay_frame.h"
 
-#include "settings/skeeto_elim_hud_settings.h"
+#include "shared/skeeto_bounded_step.h"
 #include <algorithm>
 #include <cstdio>
 
@@ -30,9 +30,7 @@
 bool g_optAmmoHud = false;
 bool g_optAmmoHudClipOnly = false;
 bool g_optAmmoHudSecClip = false; // show secondary (pistol/magnum/saw) magazine
-int g_ammoGfxStyle = 0;     // 0 off / 1 segments / 3 straight bar; 2 is retired
-int g_ammoGfxPos = 3;       // bar: 0 up / 1 down / 2 left / 3 right; default right
-int g_ammoGfxScale = 100;   // 50-200 shared
+AmmoGaugeSettings g_ammoGauge{};
 bool g_ammoSegAbs = false;  // segment free XY
 int g_ammoSegOffX = 0;
 int g_ammoSegOffY = 0;
@@ -51,8 +49,12 @@ int g_upgradeAmmoHudScale = 100;
 
 void ClampAmmoHud() {
 	ClampHudAbsCoord(g_ammoHudAbs, &g_ammoHudOffX, &g_ammoHudOffY, 0, 7680);
-	if (g_ammoHudFont < kElimFontMin) g_ammoHudFont = kElimFontMin;
-	if (g_ammoHudFont > kElimFontMax) g_ammoHudFont = kElimFontMax;
+}
+
+void AmmoHudAdjustFont(int dir) {
+	g_ammoHudFont = ClampAdd(g_ammoHudFont, dir * kHudFontStep, kHudFontMin, kHudFontMax);
+	g_ammoHudLayoutFont = g_ammoHudFont;
+	ClampAmmoHud();
 }
 
 void ClampUpgradeAmmoHud() {
@@ -61,7 +63,7 @@ void ClampUpgradeAmmoHud() {
 	ClampHudAbsCoord(g_upgradeAmmoHudAbs, &g_upgradeAmmoHudOffX, &g_upgradeAmmoHudOffY, -400, 600);
 	g_upgradeAmmoHudScale = HudClampScale(g_upgradeAmmoHudScale);
 }
-// Position / font helpers (hud.cpp split).
+
 void AmmoHudResetPos() {
 	g_ammoHudAbs = false;
 	g_ammoHudOffX = 0;
@@ -87,21 +89,30 @@ void ClampAmmoSegHud() {
 	ClampHudAbsCoord(g_ammoSegAbs, &g_ammoSegOffX, &g_ammoSegOffY, 0, 7680);
 }
 
-void ClampAmmoGfxHud() {
-	if (g_ammoGfxStyle < 0 || g_ammoGfxStyle > 3 || g_ammoGfxStyle == 2) g_ammoGfxStyle = 0;
-	if (g_ammoGfxPos < 0) g_ammoGfxPos = 0;
-	if (g_ammoGfxPos > 3) g_ammoGfxPos = 3;
-	if (g_ammoGfxScale < 50) g_ammoGfxScale = 50;
-	if (g_ammoGfxScale > 200) g_ammoGfxScale = 200;
+void ApplyAmmoGauge(AmmoGaugeSettings gauge) {
+	if (gauge.style != 1 && gauge.style != 3) gauge.style = 0;
+	gauge.position = std::clamp(gauge.position, 0, 3);
+	gauge.scale = std::clamp(gauge.scale, 50, 200);
+	g_ammoGauge = gauge;
 	ClampAmmoSegHud();
+}
+
+void AmmoHudFinishLoad(AmmoGaugeSettings gauge, bool hasLayoutFont) {
+	ClampAmmoHud();
+	HudClampFont(&g_ammoHudFont);
+	g_ammoHudScale = HudClampScale(g_ammoHudScale);
+	if (!hasLayoutFont) g_ammoHudLayoutFont = g_ammoHudFont;
+	else HudClampFont(&g_ammoHudLayoutFont);
+	ApplyAmmoGauge(gauge);
+	ClampUpgradeAmmoHud();
 }
 
 void AmmoHudPaintHud() {
 	const bool preview = HudMenuPage(21);
 	if (!preview && IdleSwapHudQuietActive()) return;
-	const bool wantPri = g_optAmmoHud || preview || (HudLayoutSubPage() && g_optAmmoHud);
-	// Secondary magazine can show alone — not tied to primary ammo HUD.
-	if (!wantPri && !g_optAmmoHudSecClip && !(HudLayoutSubPage() && g_optAmmoHudSecClip)) return;
+	const bool wantPri = g_optAmmoHud || preview;
+	// Secondary magazine can show alone.
+	if (!wantPri && !g_optAmmoHudSecClip) return;
 	if (!g_run.load(std::memory_order_relaxed)) return;
 	if (!SkeetoFeaturesOn()) return;
 	if (!g_engine || !EngInGame() || EngDrawingLoading()) return;
@@ -111,9 +122,8 @@ void AmmoHudPaintHud() {
 	if (!SurfGetScreenSize(&sw, &sh)) return;
 
 	const int sc = g_ammoHudScale;
-	// Same base as the adjustable font: layout_font used to freeze panel size while
-	// draw ignored scale, so 整体% and Shift 字号 could leave text tiny or stuck.
-	g_ammoHudLayoutFont = g_ammoHudFont;
+	// Retain an explicit INI layout font until the first drawable frame.
+	if (g_ammoHudLayoutFont != g_ammoHudFont) g_ammoHudLayoutFont = g_ammoHudFont;
 	const int mainPx = HudScalePx(g_ammoHudFont, sc);
 	const int smPx = HudScalePx(HudSmLayoutBase(g_ammoHudFont), sc);
 	static SurfOwnedHudFont ammoMainFont;
@@ -148,7 +158,7 @@ void AmmoHudPaintHud() {
 			}
 		}
 	}
-	if (preview || HudLayoutPeer(g_optAmmoHud, 21) || (HudLayoutSubPage() && g_optAmmoHudSecClip)) {
+	if (preview || HudLayoutSubPage()) {
 		if (wantPri && clip < 0) { clip = 32; ammo = 180; priWepIdx = 1; }
 		if (g_optAmmoHudSecClip && secClip < 0) secClip = 15;
 	}
@@ -227,7 +237,7 @@ void AmmoHudPaintHud() {
 	}
 }
 
-// Independent ammo graphic HUDs (style: off/seg/arc/bar). Not tied to AmmoHud number panel.
+// The gauge follows the active weapon independently of the number panel.
 static void AmmoGfxHealthRgb(float frac, int* rr, int* gg, int* bb) {
 	if (frac < 0.f) frac = 0.f;
 	if (frac > 1.f) frac = 1.f;
@@ -295,31 +305,8 @@ void AmmoSegHudNudgeScreen(int dx, int dy) {
 	HudNudgeAbs(&g_ammoSegAbs, &g_ammoSegOffX, &g_ammoSegOffY, 0, dx, dy);
 }
 
-static bool AmmoGfxPaintGate(bool preview) {
-	if (!preview && IdleSwapHudQuietActive()) return false;
-	if (!g_run.load(std::memory_order_relaxed)) return false;
-	if (!SkeetoFeaturesOn()) return false;
-	if (!g_engine || !EngInGame() || EngDrawingLoading()) return false;
-	if (!MenuEnsureSurf()) return false;
-	return true;
-}
-
-void AmmoBarHudPaint() {
-	const bool preview = HudMenuPage(kMenuPageAmmoGfxHud);
-	if (!preview && g_ammoGfxStyle != 3) return;
-	if (preview && g_ammoGfxStyle != 3) return;
-	if (!AmmoGfxPaintGate(preview)) return;
-	ClampAmmoGfxHud();
-
-	int sw = 0, sh = 0;
-	if (!SurfGetScreenSize(&sw, &sh)) return;
-	const int sc = g_ammoGfxScale;
-
-	int clip = -1, maxClip = 0;
-	if (!AmmoGfxSampleClip(&clip, &maxClip)) {
-		if (preview) { clip = 18; maxClip = 30; }
-		else return;
-	}
+static void DrawAmmoBar(int sw, int sh, int clip, int maxClip, bool preview) {
+	const int sc = g_ammoGauge.scale;
 	float frac = maxClip > 0 ? (float)clip / (float)maxClip : 0.f;
 	if (frac < 0.f) frac = 0.f;
 	if (frac > 1.f) frac = 1.f;
@@ -330,7 +317,7 @@ void AmmoBarHudPaint() {
 	const int gap = HudScalePx(34, sc);
 	const int thick = HudScalePx(7, sc);
 	const int barLen = HudScalePx(52, sc);
-	const int pos = g_ammoGfxPos;
+	const int pos = g_ammoGauge.position;
 	const bool vert = (pos == 2 || pos == 3); // left/right = vertical bar
 
 	int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
@@ -379,22 +366,8 @@ void AmmoBarHudPaint() {
 	}
 }
 
-static void AmmoSegHudPaint() {
-	const bool preview = HudMenuPage(kMenuPageAmmoGfxHud);
-	if (!preview && g_ammoGfxStyle != 1) return;
-	if (preview && g_ammoGfxStyle != 1) return;
-	if (!AmmoGfxPaintGate(preview)) return;
-	ClampAmmoGfxHud();
-
-	int sw = 0, sh = 0;
-	if (!SurfGetScreenSize(&sw, &sh)) return;
-	const int sc = g_ammoGfxScale;
-
-	int clip = -1, maxClip = 0;
-	if (!AmmoGfxSampleClip(&clip, &maxClip)) {
-		if (preview) { clip = 18; maxClip = 30; }
-		else return;
-	}
+static void DrawAmmoSegments(int sw, int sh, int clip, int maxClip, bool preview) {
+	const int sc = g_ammoGauge.scale;
 	int fr = 255, fg = 255, fb = 255;
 	AmmoGfxSegRgb(clip, maxClip, &fr, &fg, &fb);
 
@@ -440,8 +413,23 @@ static void AmmoSegHudPaint() {
 }
 
 void AmmoGfxHudPaint() {
-	AmmoBarHudPaint();
-	AmmoSegHudPaint();
+	if (!g_ammoGauge.style) return;
+	const bool preview = HudMenuPage(kMenuPageAmmoGfxHud);
+	if (!preview && IdleSwapHudQuietActive()) return;
+	if (!g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()) return;
+	if (!g_engine || !EngInGame() || EngDrawingLoading() || !MenuEnsureSurf()) return;
+	ClampAmmoSegHud();
+
+	int sw = 0, sh = 0;
+	if (!SurfGetScreenSize(&sw, &sh)) return;
+	int clip = -1, maxClip = 0;
+	if (!AmmoGfxSampleClip(&clip, &maxClip)) {
+		if (!preview) return;
+		clip = 18;
+		maxClip = 30;
+	}
+	if (g_ammoGauge.style == 1) DrawAmmoSegments(sw, sh, clip, maxClip, preview);
+	else DrawAmmoBar(sw, sh, clip, maxClip, preview);
 }
 
 void HudOverlayAmmoArcPaint() {
