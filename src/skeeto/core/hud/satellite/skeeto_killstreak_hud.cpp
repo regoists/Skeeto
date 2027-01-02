@@ -20,15 +20,20 @@
 #include <atomic>
 #include <cstdio>
 #include <cstring>
+#include <optional>
 
 static KillStreakHudSettings streakHud{};
 const KillStreakHudSettings& g_killStreakHud = streakHud;
 
+static constexpr DWORD kNoticeDurationMs = 2000;
+static constexpr DWORD kSoundDelayMs = 1000;
+
 struct KillStreakState {
 	int count = 0;
 	DWORD lastKillAt = 0;
-	DWORD born = 0, until = 0;
-	DWORD soundPlayAt = 0;
+	// Both clocks wrap through zero. Keep their starts separate and use unsigned elapsed time.
+	std::optional<DWORD> born;
+	std::optional<DWORD> soundQueuedAt;
 	char pendingSound[128]{};
 };
 static KillStreakState streak;
@@ -92,11 +97,11 @@ void KillStreakHudToggle() {
 }
 
 bool KillStreakHudActiveAt(std::uint32_t now) {
-	return streakHud.enabled && streak.until > now;
+	return streakHud.enabled && streak.born && now - *streak.born < kNoticeDurationMs;
 }
 
 bool KillStreakHudWanted() {
-	return streakHud.enabled || streak.until || HudMenuPage(kMenuPageKillStreakHud);
+	return streakHud.enabled || streak.born || HudMenuPage(kMenuPageKillStreakHud);
 }
 
 void KillStreakHudNudgeScreen(int dx, int dy) {
@@ -141,21 +146,21 @@ static void PaintStreakPlateText(int x, int y, int w, int h, killstreak_hud::Are
 void KillStreakHudPaint() {
 	bool preview = HudMenuPage(kMenuPageKillStreakHud);
 	const bool peer = HudLayoutPeer(streakHud.enabled, kMenuPageKillStreakHud);
-	if (!preview && !peer && (!streakHud.enabled || !streak.until)) return;
+	if (!preview && !peer && (!streakHud.enabled || !streak.born)) return;
 	if (!g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()) return;
 	if (!g_engine || !EngInGame() || EngDrawingLoading()) return;
 
 	const DWORD now = SkeetoAnimationMs();
-	if (!preview && streak.soundPlayAt && GetTickCount() >= streak.soundPlayAt) {
-		streak.soundPlayAt = 0;
-		if (streakHud.sound && streak.pendingSound[0])
+	if (!preview && streak.soundQueuedAt && GetTickCount() - *streak.soundQueuedAt >= kSoundDelayMs) {
+		streak.soundQueuedAt.reset();
+		if (streakHud.sound)
 			PlayHitSound(streak.pendingSound);
 		streak.pendingSound[0] = 0;
 	}
 	if (!MenuEnsureSurf()) return;
-	if (!preview && now >= streak.until) {
-		streak.born = 0;
-		streak.until = 0;
+	const DWORD elapsed = streak.born ? now - *streak.born : kNoticeDurationMs;
+	if (!preview && elapsed >= kNoticeDurationMs) {
+		streak.born.reset();
 		if (!peer) return;
 		preview = true;
 	}
@@ -164,8 +169,7 @@ void KillStreakHudPaint() {
 
 	int alpha = 255;
 	if (!preview) {
-		const DWORD elapsed = now - streak.born;
-		const DWORD remain = streak.until - now;
+		const DWORD remain = kNoticeDurationMs - elapsed;
 		if (elapsed < 120) alpha = (int)(elapsed * 255 / 120);
 		else if (remain < 420) alpha = (int)(remain * 255 / 420);
 		if (alpha < 12) return;
@@ -246,21 +250,19 @@ static bool KillStreakIsSpecialName(const char* name) {
 void KillStreakHudOnSpecialDeath(const char* victimName) {
 	if (!streakHud.enabled || !KillStreakIsSpecialName(victimName)) return;
 	const DWORD now = GetTickCount();
-	const DWORD gap = streak.lastKillAt ? (now - streak.lastKillAt) : 0xFFFFFFFFu;
 	const bool inWindow = streakHud.windowSec == 0
-		|| (streak.lastKillAt && gap < (DWORD)streakHud.windowSec * 1000u);
-	if (streak.lastKillAt && inWindow)
+		|| now - streak.lastKillAt < static_cast<DWORD>(streakHud.windowSec) * 1000u;
+	if (streak.count && inWindow)
 		++streak.count;
 	else
 		streak.count = 1;
 	streak.lastKillAt = now;
 	if (streak.count >= 3) {
 		streak.born = SkeetoAnimationMs();
-		streak.until = streak.born + 2000u;
 		if (streakHud.sound && streakHud.soundFile[0]) {
 			strncpy(streak.pendingSound, streakHud.soundFile, sizeof(streak.pendingSound) - 1);
 			streak.pendingSound[sizeof(streak.pendingSound) - 1] = 0;
-			streak.soundPlayAt = now + 1000u;
+			streak.soundQueuedAt = now;
 		}
 	}
 }
