@@ -232,16 +232,36 @@ def menu_choice_violations(run: Run, classic: Run) -> list[str]:
     return bad
 
 
-def hud_choice_violations(run: Run) -> list[str]:
+def hud_choice_violations(run: Run, only: set[str] | None = None) -> list[str]:
     """Check actual painted rows before and after reversal, including the selected -/+ target."""
     checks = {
         "kMenuPageElimHud": {"统计模式": "elim_mode", "数字显示": "elim_num_style", "整体": "elim_scale"},
         "kMenuPageSpeed": {"整体": "speed_scale"},
-        "kMenuPageTankRockNotice": {"显示时长": "tank_rock_notice_ms", "字号": "tankrocknoticehud_font"},
+        "kMenuPageFinaleHud": {"整体": "finalehud_scale"},
+        "kMenuPageDirectorPhaseHud": {
+            "显示模式": "director_phase_hud_mode", "整体": "director_phase_hud_scale", "字号": "director_phase_hud_font",
+        },
+        "kMenuPageWitchStartleHud": {"整体": "witch_startle_hud_scale", "字号": "witch_startle_hud_font"},
+        "kMenuPageTankSpawnNotice": {"整体": "tanknoticehud_scale", "字号": "tanknoticehud_font"},
+        "kMenuPageTankRockNotice": {
+            "显示时长": "tank_rock_notice_ms", "整体": "tankrocknoticehud_scale", "字号": "tankrocknoticehud_font",
+        },
+        "kMenuPageSiPresenceHud": {"整体": "si_presence_hud_scale"},
+        "kMenuPageBossPresenceHud": {"整体": "si_presence_hud_boss_scale"},
+        "kMenuPageDamageSourceHud": {"来源范围": "damage_source_hud_mode", "整体": "damage_source_hud_scale"},
+        "kMenuPageFriendlyFireHud": {"显示范围": "friendly_fire_hud_all", "整体": "friendly_fire_hud_scale"},
+        "kMenuPageTankTargetHud": {"整体": "tank_target_hud_scale"},
+        "kMenuPageSiAggroHud": {"整体": "si_aggro_hud_scale"},
+        "kMenuPageWitchRageHud": {"整体": "witch_rage_hud_scale"},
+        "kMenuPageBossDmgBoardHud": {"整体": "boss_dmg_board_hud_scale"},
+        "kMenuPageIgniteHud": {"整体": "ignite_hud_scale"},
+        "kMenuPageWitchHpHud": {"整体": "witch_hp_hud_scale"},
     }
     actions = {(r["page"], r["sub"], r["digit"], r["op"]): r for r in run.actions}
     bad = []
     for page, labels in checks.items():
+        if only is not None and page not in only:
+            continue
         for label, field in labels.items():
             matches = [(page, sub, digit) for sub in range(run.subs[page])
                        for digit, text in run.rows(page, sub).items() if text.startswith(label)]
@@ -261,6 +281,12 @@ def hud_choice_violations(run: Run) -> list[str]:
             if clear["choice"] or clear["marked"][1] or clear["changed"] or persisted(clear):
                 bad.append(f"deselect {key}: {clear}")
     toggles = {
+        "kMenuPageDirectorHud": {"显示导演压力 HUD": "custom_director_hud"},
+        "kMenuPageWitchRageHud": {"游荡怒气细条": "witch_rage_hud_wander"},
+        "kMenuPageBossPresenceHud": {
+            "显示 Tank 数量": "si_presence_hud_boss_tank",
+            "显示 Witch 数量": "si_presence_hud_boss_witch",
+        },
         "kMenuPageUpgradeAmmoHud": {
             "显示高爆弹 / 燃烧弹 / 激光 HUD": "upgradeammo_hud",
             "显示高爆弹": "upgradeammo_hud_explosive",
@@ -273,6 +299,8 @@ def hud_choice_violations(run: Run) -> list[str]:
         },
     }
     for page, labels in toggles.items():
+        if only is not None and page not in only:
+            continue
         for label, field in labels.items():
             matches = [run.press[page, sub, digit] for sub in range(run.subs[page])
                        for digit, text in run.rows(page, sub).items() if text.split("【")[0].strip() == label]
@@ -594,7 +622,7 @@ def main() -> None:
         assert {page for page, _ in default.paint} == (only or set(default.ids)), "missing menu pages"
         require(save_violations(default) + layout_violations(default) + arrow_violations(default), "default settings")
         require(listen_menu_violations(default), "local menu")
-        require(hud_choice_violations(default), "HUD choices")
+        require(hud_choice_violations(default, only), "HUD choices")
         bad, searched = search_violations(default, ROOT, only)
         require(bad, "search rows")
         assert searched, "no search rows exercised"
