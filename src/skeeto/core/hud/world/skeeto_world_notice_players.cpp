@@ -12,5 +12,3 @@ void* WorldNoticeSurvivorPawn(int ent) {
 	const int* team = (const int*)((const uint8_t*)e + g_offTeam);
 	return PtrCommitted(team) && *team == 2 ? e : nullptr;
 }
-
-bool WorldNoticeSurvivorEnt(int ent) { return WorldNoticeSurvivorPawn(ent) != nullptr; }

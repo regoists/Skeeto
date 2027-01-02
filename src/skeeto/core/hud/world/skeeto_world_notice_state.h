@@ -4,6 +4,7 @@
 #define NOMINMAX
 #endif
 #include <Windows.h>
+#include "hud/world/skeeto_world_notice_players.h"
 
 // The marker's lifetime starts on the animation clock, independently of the
 // event processor's debounce or settlement deadlines. Zero duration means idle.
@@ -12,13 +13,6 @@ struct WorldNoticeTime {
 	DWORD duration = 0;
 
 	bool Live(DWORD now) const { return now - born < duration; }
-};
-
-// An entity index can be reassigned before the marker expires. The sampled
-// pointer is an identity token only. Project the newly resolved pawn.
-struct WorldNoticePlayer {
-	int ent = 0;
-	const void* sampledPawn = nullptr;
 };
 
 struct WorldNoticeState {

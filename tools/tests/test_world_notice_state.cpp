@@ -145,7 +145,7 @@ static void CheckLastLife() {
 void WorldNoticeRescuePump() {
     if (publish) {
         ++tick;
-        WorldNoticeTriggerRescue(2);
+        WorldNoticeTriggerRescue({2, WorldNoticeSurvivorPawn(2)});
         publish = false;
     }
 }
@@ -188,7 +188,7 @@ static void CheckTimers() {
         WorldNoticeBossDmgApplyTrophy(false, 0);
     });
     check(g_optWorldTankKill, 5000, [&] { WorldNoticeBossDmgApplyTrophy(true, ent); });
-    check(g_optWorldRescue, 2000, [&] { WorldNoticeTriggerRescue(ent); });
+    check(g_optWorldRescue, 2000, [&] { WorldNoticeTriggerRescue({ent, WorldNoticeSurvivorPawn(ent)}); });
     check(g_optWorldMeleeSkeet, 2000, [&] { WorldNoticeOnSkeet(ent, point, true); });
     check(g_optWorldSkeet, 2000, [&] { WorldNoticeOnSkeet(ent, point, false); });
     check(g_optWorldLevel, 2000, [&] { WorldNoticeOnLevel(ent, point); });
@@ -249,7 +249,7 @@ static void CheckPlayers() {
         WorldNoticeBossDmgApplyTrophy(false, 0);
     }, WorldNoticeToggleWitchKill);
     check(g_optWorldTankKill, [&] { WorldNoticeBossDmgApplyTrophy(true, ent); }, WorldNoticeToggleTankKill);
-    check(g_optWorldRescue, [&] { WorldNoticeTriggerRescue(ent); }, WorldRescueToggle);
+    check(g_optWorldRescue, [&] { WorldNoticeTriggerRescue({ent, WorldNoticeSurvivorPawn(ent)}); }, WorldRescueToggle);
     check(g_optWorldBileMark, [&] { WorldNoticeOnBile(&ent, true); }, WorldNoticeToggleBileMark);
     check(g_optWorldWitchStartle, [&] { WorldNoticeOnWitchStartle(ent, tick); }, WorldNoticeToggleWitchStartle);
 

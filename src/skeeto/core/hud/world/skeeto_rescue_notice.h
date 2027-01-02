@@ -7,7 +7,9 @@ extern bool g_optWorldRescue;
 void WorldRescueToggle();
 void WorldRescueOptionsChanged();
 void WorldRescueReset();
-void WorldRescueForgetPlayer(int slot);
+// Paint can discover a replacement after events for the new pawn have arrived.
+// A spawn with no replacement token always starts a fresh life for the slot.
+void WorldRescueForgetPlayer(int slot, const void* replacement = nullptr);
 void WorldNoticeRescuePump();
 WorldNoticeState WorldRescueSnapshot(DWORD now);
 

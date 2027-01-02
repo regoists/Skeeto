@@ -376,11 +376,6 @@ void WorldNoticeOnTankSlayer(void* ev) {
 	}
 }
 
-static const void* WorldNoticeCurrentPawn(WorldNoticePlayer player) {
-	const void* current = WorldNoticeSurvivorPawn(player.ent);
-	return current == player.sampledPawn ? current : nullptr;
-}
-
 static bool WorldNoticeProjectHead(const void* e, float* sx, float* sy, int sw, int sh, WorldHudScale& scale) {
 	if (g_offOrigin < 0 || g_offOrigin > 0x4000) return false;
 	const float* o = (const float*)((const uint8_t*)e + g_offOrigin);
@@ -966,7 +961,7 @@ void WorldNoticePaint(bool suiteProgress) {
 		const void* current = WorldNoticeSurvivorPawn(n.player.ent);
 		if (!current) continue;
 		if (current != n.player.sampledPawn) {
-			if (kind == 3) WorldRescueForgetPlayer(n.player.ent);
+			if (kind == 3) WorldRescueForgetPlayer(n.player.ent, current);
 			else n = {};
 			continue;
 		}
