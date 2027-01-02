@@ -1,3 +1,4 @@
+#include "clientux/system/skeeto_vocalizer.h"
 #include "clientux/combat/skeeto_attack_attribution.h"
 #include "clientux/system/skeeto_bot_names.h"
 #include "hud/shared/skeeto_hud_finish.h"
@@ -125,11 +126,13 @@ static unsigned CfThrowVoiceRefresh() {
 }
 
 bool CfThrowVoiceHooksWanted() {
-	return g_cfThrowHookWanted.load(std::memory_order_acquire)
+	// The vocalizer shares these hooks to hear which line the local survivor says.
+	return (g_cfThrowHookWanted.load(std::memory_order_acquire) || VocalizerListening())
 		&& g_run.load(std::memory_order_relaxed);
 }
 
 bool CfThrowVoiceMuteVanilla(int emitter, int speaker, const char* sample, int flags) {
+	VocalizerObserveSound(emitter, sample);
 	const auto gate = g_cfThrowGate.load(std::memory_order_acquire);
 	return gate.matches(emitter, speaker, sample, flags)
 		&& gate.epoch == g_feedbackQueueEpoch.load(std::memory_order_relaxed)

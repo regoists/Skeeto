@@ -19,6 +19,19 @@ Current Skeeto Maintainers (New Collaborators Welcome)
 Skeeto 当前维护团队成员（欢迎加入）：@regoists(regoists) @深巷里的布偶丶(ragdoll632-maker) @星空玩偶丶夜云(yeyunyyds) @千早ですわ(Ano7ia) @西红柿炒蕃茄吖(whistle003) @Rain_wen(wen285) @Miku哒呦_(WALZX123)
 Skeeto 公开交流群：1134573906
 
+## 未发布 / Unreleased
+	Skeeto核心：
+新增：
+- 语音轮盘可跟随当前扮演的生还者：开启「开麦提示 HUD」第 4 项（默认关闭）后，+ch1 至 +ch9 指向该角色的轮盘。按键需绑定到这些指令，例如 bind x +ch1；若语音模组未定义松开指令，再加 alias -ch1 "-mouse_menu"。关闭后这些别名会清空。 (@NullExir)
+- 新增语音轮盘编辑器（「开麦提示 HUD」第 5 项，或控制台指令 skeeto_voc_editor）：为轮盘槽位指定语音、试听台词和预览回应，应用到游戏内轮盘后可随时换回游戏原版。自定义语音需要服务器支持。编辑器界面目前仅有英文。 (@NullExir)
+- 新增控制台指令 skeeto_voc_say <concept>，直接发送指定语音。 (@NullExir)
+
+	Skeeto Core:
+Added:
+- Vocalizer wheels can follow the survivor you play: with item 4 of the Voice activity HUD page on (off by default), +ch1 to +ch9 point to that character's wheels. Bind your keys to these commands, for example bind x +ch1; if your vocalizer mod does not define the release command, also add alias -ch1 "-mouse_menu". Turning it off empties these aliases. (@NullExir)
+- Added a vocalizer wheel editor (item 5 of the Voice activity HUD page, or the console command skeeto_voc_editor): assign lines to wheel slots, play lines and preview replies, apply the result to the in-game menu and switch back to the game's wheels at any time. Custom lines need server support. The editor itself is in English only. (@NullExir)
+- Added the console command skeeto_voc_say <concept> to send a line directly. (@NullExir)
+
 ## 2.3.8（2027-01-02） ——> 本次更新由 @regoists (regoists)、@NullExir (NullExir)、@西红柿炒蕃茄吖 (whistle003)、@Miku哒呦_ (WALZX123) 和 @Rain_wen (wen285) 共同开发。Developed by @regoists (regoists), @NullExir (NullExir), @西红柿炒蕃茄吖 (whistle003), @Miku哒呦_ (WALZX123) and @Rain_wen (wen285).
 	Skeeto核心：
 新增：

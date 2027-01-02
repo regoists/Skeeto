@@ -30,6 +30,8 @@ static unsigned catalog=1, available=7;
 static const char* pack="ci_test";
 static char last[96]{};
 static bool SkeetoFeaturesOn(){return features;}
+static bool VocalizerListening(){return false;}
+static void VocalizerObserveSound(int,const char*){}
 static bool FeedbackLocalSurvivorActive(){return survivor&&g_paintInGame&&!g_paintLoading&&g_dbgLocalEnt>0;}
 static const char* NormSoundSample(const char* p){return p;}
 struct DlcFx {char sound[96]{};int soundExtraCount=0;char soundExtra[2][96]{};};

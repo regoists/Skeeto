@@ -79,6 +79,7 @@
 #include "hud/world/skeeto_tank_notice_hud.h"
 #include "hud/world/skeeto_route_progress_hud.h"
 #include "hud/world/skeeto_director_phase_hud.h"
+#include "clientux/system/skeeto_vocalizer.h"
 #include "hud/satellite/skeeto_killstreak_hud.h"
 #include "hud/satellite/skeeto_killstreak_hud_externs.h"
 #include "hud/satellite/skeeto_netgraph_hud.h"
@@ -1682,6 +1683,7 @@ void __fastcall Hooked_LevelInitPreEntity(void* ecx, void* edx, const char* mapN
 	// Loading Paint and round_start may both be absent across a chapter load.
 	// Retire the previous trigger edge on the next Paint even in that case.
 	LastMusicOnLevelInit();
+	VocalizerResetSession();
 
 	if (!g_run.load(std::memory_order_relaxed) || !g_ready.load(std::memory_order_relaxed))
 		return;
@@ -2227,6 +2229,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	MemoryHudTick();
 	TickPurePolicy(g_paintConnected.load(std::memory_order_relaxed),
 		g_paintInGame.load(std::memory_order_relaxed));
+	VocalizerTick(); // After the policy tick; also runs under the editor and a hidden HUD.
 	if ((mode & kPaintInGamePanels) || !sceneLive)
 		TongueDodgePump(sceneLive && SkeetoFeaturesOn() && !g_hudPostMissionQuiet && !g_mapEnterGameThreadResetPending.load(std::memory_order_relaxed),
 			!gameUiVisibleNow && !g_menuVisible && !g_freeCamFlying);
@@ -3656,6 +3659,7 @@ BOOL APIENTRY ClientRuntimeDllMain(HMODULE hModule, DWORD reason, LPVOID lpReser
 		if (!SktBootstrapOwnsRuntime()) return TRUE;
 		if (!lpReserved) {
 			WeaponCapacityStop(); LaserRoundRestoreProxy(); ThrowNoticeRestoreProxy(); CrashGuardRestoreIndexEntry();
+			VocalizerReleaseHooks();
 		}
 		// Stop worker before CRT/engine teardown. Do not Wait here (DllMain deadlock risk).
 		g_run = false;

@@ -2014,6 +2014,8 @@
     NavLabel49,
     NavLabel50,
     NavLabel51,
+    VocalizerAutoToggle,
+    VocalizerEditorOpen,
     NavHeightWindow,
     NavEnemies,
     NavLabel52,

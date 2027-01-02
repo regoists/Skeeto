@@ -1,3 +1,4 @@
+#include "clientux/system/skeeto_vocalizer.h"
 #include "bus/commands/skeeto_skcmd_register.h"
 #include "bus/commands/skeeto_skcmd_decls.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
@@ -121,6 +122,7 @@ void RegisterSkeetoMenuCommand() {
 	RegisterEngineCommand("skeeto_mainmenu_native",(void*)&SkCmd_MainMenuNative,"Show stock main menu; bind/unbind supported");
 	RegisterEngineCommand("skeeto_escmenu",(void*)&SkCmd_EscMenuUi,"Custom in-game ESC menu: 0|1|home|native|edit|status");
 	skmacro::RegisterCommands();
+	VocalizerRegisterCommands();
     RegisterEngineCommand("skeeto_escmenu_native",(void*)&SkCmd_EscMenuNative,"Open native ESC menu; bindable");
     RegisterEngineCommand("skeeto_escmenu_home",(void*)&SkCmd_EscMenuHome,"Open Skeeto ESC menu; bindable");
     RegisterEngineCommand("skeeto_escmenu_edit",(void*)&SkCmd_EscMenuEdit,"Open ESC layout editor; bindable");

@@ -3057,6 +3057,9 @@ SKEETO_UI(NavLabel48, L"Route HUD horizontal position")
 SKEETO_UI(NavLabel49, L"Route HUD vertical position")
 SKEETO_UI(NavLabel50, L"Minimap shape")
 SKEETO_UI(NavLabel51, L"Route guidance HUD")
+// L"[4] 语音轮盘自动匹配角色 %s"
+SKEETO_UI(VocalizerAutoToggle, L"[4] Vocalizer wheel follows character %s")
+SKEETO_UI(VocalizerEditorOpen, L"[5] Open vocalizer editor")
 SKEETO_UI(NavHeightWindow, L"Height window (above and below)")
 // L"敌人位置（仅 PvE）"
 SKEETO_UI(NavEnemies, L"Enemy positions (PvE only)")

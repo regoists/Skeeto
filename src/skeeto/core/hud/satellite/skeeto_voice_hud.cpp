@@ -1,3 +1,4 @@
+#include "clientux/system/skeeto_vocalizer.h"
 #include "hud/shared/skeeto_hud_text_fit.h"
 #include "hud/shared/skeeto_hud_finish.h"
 #include "hud/satellite/skeeto_voice_hud.h"
@@ -266,6 +267,7 @@ void VoiceHudResetForSettingsLoad() {
 
 static const SkeetoSettingsField kVoiceHudFields[] = {
 	SkeetoField("voice_hud", g_optVoiceHud),
+	SkeetoField("vocalizer_auto", g_optVocalizerAuto),
 	SkeetoField("voice_hud_abs", g_voiceHudAbs),
 	SkeetoField("voice_hud_align", g_voiceHudAlign),
 	SkeetoField("voice_hud_offset_x", g_voiceHudOffX),

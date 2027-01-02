@@ -44,6 +44,7 @@ CHECKS = {
     "throw-preview": ("test_throw_preview.py",),
     "throw-notice": ("test_throw_notice.py",),
     "radar-menu": ("test_supply_radar_integration.py",),
+    "vocalizer": ("test_vocalizer.py",),
 }
 
 # Keep the default comparison matrix usable on revisions predating the newer
