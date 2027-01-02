@@ -18,6 +18,7 @@
 #include "shared/skeeto_runtime.h"
 #include "view/skeeto_freecam.h"
 #include "shared/skeeto_local_draw_gate.h"
+#include "clientux/listen/skeeto_listen_local.h"
 #include "shared/ui_ids/camera.generated.h"
 #include "clientux/system/skeeto_script_extras.h"
 #include "bus/engine/skeeto_netvars.h"
@@ -32,8 +33,6 @@
 #include <intrin.h>
 
 using CreateInterfaceFn = void* (*)(const char*, int*);
-
-bool AfkWrite(uint8_t* p, const uint8_t* src, int n);
 
 static bool EnsureDirectory(const wchar_t* path) {
 	if (!path || !path[0]) return false;

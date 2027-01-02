@@ -13,6 +13,3 @@ extern std::atomic<bool> g_paintConnected;
 inline bool ListenIsHost() { return g_listenHost.load(std::memory_order_relaxed); }
 
 void EnsureServerGameHooks();
-void LocalPlaySync(const char* why);
-void LocalPlayRestore(const char* why);
-void LocalPlayPrecacheAllSurvivors(const char* why);

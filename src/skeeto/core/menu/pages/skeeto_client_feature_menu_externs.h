@@ -15,4 +15,3 @@ const wchar_t* ThrowLandStyleName();
 const wchar_t* ThrowLandStyleHint();
 
 int ThrowLandCycleRefreshHz(int currentHz, int dir);
-void LocalPlayResetHpLives();

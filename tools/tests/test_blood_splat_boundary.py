@@ -39,7 +39,7 @@ static bool g_pendingCommonHit;
 static CRITICAL_SECTION g_fxHpCs;
 static void FxHpCsEnsure() { static bool ready = false; if (!ready) { InitializeCriticalSection(&g_fxHpCs); ready = true; } }
 static void HitFeedbackClearOverlay() {}
-static void ClearCiImpactsLocked() {} static void LocalPlayResetHpLives() {} static void ResetHeadHitRuntime() {}
+static void ClearCiImpactsLocked() {} static void SiHealthResetLives() {} static void ResetHeadHitRuntime() {}
 static void CheckpointDmgResetMap() {} static void ElimCkptResetSample() {} static void DamageSourceHudClear() {}
 static void FriendlyFireHudClear() {} static void SiAggroHudClear() {} static void WitchRageHudClear() {}
 static void WitchHpHudClear() {} static void BossDmgBoardClear() {} static void IgniteHudClear() {}

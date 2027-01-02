@@ -4,7 +4,8 @@
 #include "clientux/listen/skeeto_listen_local.h"
 #include "settings/skeeto_hud_visibility.h"
 #include "settings/skeeto_settings_save_schedule.h"
-#include "bus/commands/skeeto_skcmd_client_bus_externs.h"
+#include "clientux/system/skeeto_local_play.h"
+#include "settings/skeeto_listen_local_settings.h"
 #include "clientux/scan/skeeto_acid_outline.h"
 #include "clientux/scan/skeeto_clientux_scan.h"
 #include "settings/skeeto_scan_outline_settings.h"
@@ -17,8 +18,6 @@
 
 inline int SkCmdArgC(const int* cmd) { return CmdArgC(cmd); }
 inline const char* SkCmdArg(const int* cmd, int i) { return CmdArg(cmd, i); }
-
-bool LocalBugTeleport();
 
 static void SkCmd_SetClientOption(int* cmd, bool* option, const char* name) {
 	bool value = false;

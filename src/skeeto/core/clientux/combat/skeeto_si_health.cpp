@@ -864,7 +864,7 @@ void SiHealthOnHpLifeEvent(void* ev, bool spawn) {
 	}
 }
 
-void LocalPlayResetHpLives() {
+void SiHealthResetLives() {
 	memset(g_hpMax, 0, sizeof(g_hpMax));
 	memset(g_hpEntity, 0, sizeof(g_hpEntity));
 	memset(g_hpSeenSpawn, 0, sizeof(g_hpSeenSpawn));
