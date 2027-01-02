@@ -3,7 +3,7 @@
 #include "ui_esc/skeeto_esc_skin.h"
 #include "settings/skeeto_escmenu_settings.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
-#include "hud/ammo/skeeto_overlay_window.h"
+#include "platform/skeeto_gdiplus_session.h"
 #include <algorithm>
 #include <array>
 #include <cassert>
@@ -17,9 +17,9 @@ static std::vector<Quad> quads;
 static bool checkingDigits;
 void* g_surf=&rgba;
 int SurfUiFontEpoch() { return epoch; }
-void XhairGdiplusInit() {}
-XhairGdiBorrow::XhairGdiBorrow():live(true) {}
-XhairGdiBorrow::~XhairGdiBorrow() {}
+void GdiPlusInit() {}
+GdiPlusBorrow::GdiPlusBorrow():live(true) {}
+GdiPlusBorrow::~GdiPlusBorrow() {}
 static int __fastcall Create(void*,void*,bool procedural) {
     assert(procedural);
     return ++ids;

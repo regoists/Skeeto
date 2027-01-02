@@ -9,7 +9,7 @@
 #include "view/skeeto_cf_xhair.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "settings/skeeto_hud_visibility.h"
-#include "hud/ammo/skeeto_overlay_window.h"
+#include "platform/skeeto_gdiplus_session.h"
 #include <cmath>
 #include <memory>
 
@@ -60,9 +60,9 @@ bool EnsureAtlas(int color, int style, bool accents) {
     atlas.failedAt = GetTickCount();
     std::unique_ptr<unsigned char[]> pixels(new(std::nothrow) unsigned char[Side*Side*4]);
     if (!pixels) return false;
-    XhairGdiplusInit();
+    GdiPlusInit();
     {
-        XhairGdiBorrow borrow;
+        GdiPlusBorrow borrow;
         if (!borrow.live || !Bake(pixels.get(),kXhairColorRgb[color],style,accents)) return false;
     }
     atlas.ready = Upload(pixels.get());

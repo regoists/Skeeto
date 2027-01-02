@@ -22,9 +22,9 @@ static int attempts;
 struct Image { int w,h; std::vector<BYTE> rgba; };
 static Image images[64];
 void* g_surf = &epoch;
-void XhairGdiplusInit() {}
-XhairGdiBorrow::XhairGdiBorrow(): live(true) {}
-XhairGdiBorrow::~XhairGdiBorrow() {}
+void GdiPlusInit() {}
+GdiPlusBorrow::GdiPlusBorrow(): live(true) {}
+GdiPlusBorrow::~GdiPlusBorrow() {}
 bool SurfUiFontsHeld() { return held; }
 int SurfUiFontEpoch() { return epoch; }
 static int __fastcall Create(void*, void*, bool) { return ++allocations; }

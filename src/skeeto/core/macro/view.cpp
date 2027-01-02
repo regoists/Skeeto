@@ -7,7 +7,7 @@
 #include "bus/skeeto_game_window.h"
 #include "shared/skeeto_atlas_pixels.h"
 #include "platform/skeeto_inline_edit.h"
-#include "hud/ammo/skeeto_overlay_window.h"
+#include "platform/skeeto_gdiplus_session.h"
 
 namespace skmacro::editor {
 namespace {
@@ -45,9 +45,9 @@ bool View::Bake(Studio& s) {
     const int nextEpoch=SurfUiFontEpoch();
     const bool reload=epoch!=nextEpoch;
     pixels.resize(w*h*4);
-    XhairGdiplusInit();
+    GdiPlusInit();
     {
-        XhairGdiBorrow borrow;
+        GdiPlusBorrow borrow;
         if (!borrow.live) return false;
         Paint(s,pixels.data(),w,h);
     }

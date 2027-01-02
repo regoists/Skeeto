@@ -6,19 +6,6 @@
 
 struct HudLayerSnapshot;
 
-void XhairGdiplusInit();
-bool XhairGdiplusReady();
-void XhairGdiplusShutdown();
-
-// The Surface texture bake borrows the overlay session until it finishes with GDI+.
-struct XhairGdiBorrow {
-	bool live;
-	XhairGdiBorrow();
-	~XhairGdiBorrow();
-	XhairGdiBorrow(const XhairGdiBorrow&) = delete;
-	XhairGdiBorrow& operator=(const XhairGdiBorrow&) = delete;
-};
-
 // Each presentation owns a separate timer on the shared overlay thread.
 // A refused timer stays suspended until hide/cleanup instead of spinning on sync.
 class OverlayRenderRetry {

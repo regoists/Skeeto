@@ -10,6 +10,7 @@ FIXTURE = r"""
 #define NOMINMAX
 #include <atomic>
 #include <Windows.h>
+#include "platform/skeeto_gdiplus_session.cpp"
 __SUITE_SOURCES__
 #include <cassert>
 #include <vector>
@@ -148,9 +149,6 @@ bool SurfUiFontsHeld() { return false; }
 int SurfUiFontEpoch() { return epoch; }
 void* g_surf=&epoch;
 int textureW, textureH, uploads, legendDraws, directorTextY=-1;
-void XhairGdiplusInit() {}
-XhairGdiBorrow::XhairGdiBorrow():live(true) {}
-XhairGdiBorrow::~XhairGdiBorrow() {}
 int __fastcall FakeCreate(void*,void*,bool procedural) {
     assert(procedural);
     return ++atlasCreates;
@@ -1154,9 +1152,8 @@ int main() {
             assert(Pack(packed,scale));
         }
     }
-    ULONG_PTR token;
-    Gdiplus::GdiplusStartupInput startup;
-    assert(Gdiplus::GdiplusStartup(&token,&startup,nullptr)==Gdiplus::Ok);
+    GdiPlusInit();
+    assert(GdiPlusReady());
     auto& m=g_teamHudLocal;
     m.ent=1; m.present=m.gear.nadeValid=true; m.sampledPawn=EntGet(1);
     m.maxHp=100; m.hp=91; m.tempHp=8; m.revive=-1;
@@ -1715,7 +1712,7 @@ int main() {
     checkStockRecovery(0u - 12500u); // second deadline at wrap
     checkStockSearchAtZero();
     checkStockProgress();
-    Gdiplus::GdiplusShutdown(token);
+    GdiPlusShutdown();
     puts("PASS HUD suite layout, AA, gear, survivor ownership, stock progress takeover, independent feed, portrait fallback, victim colors and UI reload");
 }
 """

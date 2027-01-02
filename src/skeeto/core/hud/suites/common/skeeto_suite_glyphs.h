@@ -1,8 +1,6 @@
 #pragma once
 // Bake-time GDI+ and pixel helpers shared by the suite art units.
 #include "hud/suites/common/skeeto_suite_atlas.h"
-#include "hud/ammo/skeeto_overlay_window.h"
-#include "bus/helpers/skeeto_surf_helpers.h"
 #include <gdiplus.h>
 #include <algorithm>
 #include <cmath>

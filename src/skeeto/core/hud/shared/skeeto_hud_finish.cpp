@@ -1,7 +1,7 @@
 #include "hud/shared/skeeto_hud_finish.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "bus/helpers/skeeto_surface_textures.h"
-#include "hud/ammo/skeeto_overlay_window.h"
+#include "platform/skeeto_gdiplus_session.h"
 #include <algorithm>
 #include <cmath>
 #include <memory>
@@ -621,8 +621,8 @@ void WatchArt(Graphics& g,int size) {
 }
 using Art=void(*)(Graphics&,int);
 bool Bake(BYTE* data,int w,int h,int size,Art draw) {
-    XhairGdiplusInit();
-    XhairGdiBorrow borrow;
+    GdiPlusInit();
+    GdiPlusBorrow borrow;
     if (!borrow.live) return false;
     Bitmap bmp(w,h,w*4,PixelFormat32bppARGB,data);
     Graphics g(&bmp);

@@ -1,6 +1,6 @@
 #include "hud/world/skeeto_survivor_mark_art.h"
 #include "hud/shared/skeeto_world_hud_scale.h"
-#include "hud/ammo/skeeto_overlay_window.h"
+#include "platform/skeeto_gdiplus_session.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "menu/shell/skeeto_menu_pages.h"
 #include "menu/shell/skeeto_menu_hud_preview.h"
@@ -203,8 +203,8 @@ const Atlas* Acquire(int markH) {
 	std::unique_ptr<BYTE[]> pixels;
 	int pot = 128;
 	{
-		XhairGdiplusInit();
-		XhairGdiBorrow borrow;
+		GdiPlusInit();
+		GdiPlusBorrow borrow;
 		if (!borrow.live) return nullptr;
 		std::unique_ptr<Bitmap> owned[Count];
 		Bitmap* sources[Count]{};

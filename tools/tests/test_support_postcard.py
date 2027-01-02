@@ -29,9 +29,9 @@ void* g_surf = &epoch;
 std::vector<BYTE> pixels, covered;
 
 int SurfUiFontEpoch() { return epoch; }
-void XhairGdiplusInit() {}
-XhairGdiBorrow::XhairGdiBorrow() : live(true) {}
-XhairGdiBorrow::~XhairGdiBorrow() {}
+void GdiPlusInit() {}
+GdiPlusBorrow::GdiPlusBorrow() : live(true) {}
+GdiPlusBorrow::~GdiPlusBorrow() {}
 static int __fastcall Create(void*, void*, bool) {
     textures.emplace_back();
     return int(textures.size()) - 1;

@@ -1,6 +1,11 @@
 #include "hud/suites/common/skeeto_tactical_sheet.h"
-#include "hud/suites/common/skeeto_suite_glyphs.h"
+#include "hud/suites/common/skeeto_suite_atlas.h"
+#include "bus/helpers/skeeto_surf_helpers.h"
+#include "platform/skeeto_gdiplus_session.h"
+#include <gdiplus.h>
 #include <shlwapi.h>
+#include <algorithm>
+#include <cmath>
 #include <memory>
 #pragma comment(lib, "shlwapi.lib")
 
@@ -113,8 +118,8 @@ bool bake() {
     const auto resource=FindResourceW(self,L"SKEETO_TACTICAL",MAKEINTRESOURCEW(10));
     const auto* bytes=resource ? static_cast<const BYTE*>(LockResource(LoadResource(self,resource))) : nullptr;
     if (!bytes) return false;
-    XhairGdiplusInit();
-    XhairGdiBorrow borrow;
+    GdiPlusInit();
+    GdiPlusBorrow borrow;
     if (!borrow.live) return false;
     IStream* stream=SHCreateMemStream(bytes,SizeofResource(self,resource));
     if (!stream) return false;

@@ -1,6 +1,6 @@
 #include "menu/pages/skeeto_support.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
-#include "hud/ammo/skeeto_overlay_window.h"
+#include "platform/skeeto_gdiplus_session.h"
 #include "shared/ui_ids/menu.generated.h"
 
 #include <gdiplus.h>
@@ -202,8 +202,8 @@ void Ticket(Graphics& g, bool english) {
 }
 
 bool Bake(BYTE* bytes, int stride, int w, int h, bool english) {
-	XhairGdiplusInit();
-	XhairGdiBorrow borrow;
+	GdiPlusInit();
+	GdiPlusBorrow borrow;
 	if (!borrow.live) return false;
 	Bitmap page(w, h, stride, PixelFormat32bppARGB, bytes);
 	Graphics g(&page);

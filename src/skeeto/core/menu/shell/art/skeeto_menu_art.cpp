@@ -1,7 +1,7 @@
 #include "menu/shell/art/skeeto_menu_art.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "shared/skeeto_atlas_pixels.h"
-#include "hud/ammo/skeeto_overlay_window.h"
+#include "platform/skeeto_gdiplus_session.h"
 #include <memory>
 
 namespace skmenuart {
@@ -142,8 +142,8 @@ void DuskTheme(Gdiplus::Graphics& g,Tile t) {
 
 namespace {
 bool Bake(BYTE* data,const Theme& theme) {
-    XhairGdiplusInit();
-    XhairGdiBorrow borrow;
+    GdiPlusInit();
+    GdiPlusBorrow borrow;
     if (!borrow.live) return false;
     Bitmap bmp(width,height,4*width,PixelFormat32bppARGB,data);
     if (bmp.GetLastStatus()!=Ok) return false;

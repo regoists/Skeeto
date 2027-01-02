@@ -8,7 +8,7 @@
 #include "hud/ammo/skeeto_overlay_ui.h"
 #include "hud/ammo/skeeto_overlay_frame.h"
 #include "view/skeeto_xhair_window.h"
-#include "hud/ammo/skeeto_overlay_window.h"
+#include "platform/skeeto_gdiplus_session.h"
 #include "view/skeeto_xhair_engine.h"
 #include "settings/skeeto_hud_gate_settings.h"
 #include "hud/suites/skeeto_hud_suites.h"
@@ -127,7 +127,7 @@ static void XhairSyncEngineHud(bool wantRing, bool wantCustom, bool suite = fals
 }
 
 static bool XhairPushLayer(const XhairStaticStyle& style, bool force) {
-	if (!XhairGdiplusReady()) return false;
+	if (!GdiPlusReady()) return false;
 	const HWND game = ResolveGameWindow(GameWindowLookup::Refresh);
 	if (!game) return false;
 	RECT crc{};
@@ -190,7 +190,7 @@ static void XhairUiApplyCrosshair() {
 	}
 	const bool force = g_xhairRedraw.exchange(false, std::memory_order_acq_rel);
 
-	XhairGdiplusInit();
+	GdiPlusInit();
 	XhairPushLayer(style, force);
 }
 

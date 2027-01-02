@@ -1,7 +1,7 @@
 #include "ui_esc/art/skeeto_esc_atlas.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "shared/skeeto_atlas_pixels.h"
-#include "hud/ammo/skeeto_overlay_window.h"
+#include "platform/skeeto_gdiplus_session.h"
 #include "settings/skeeto_escmenu_settings.h"
 #include <memory>
 
@@ -60,8 +60,8 @@ void Figure(Graphics& g, int i, const Theme& style) {
 }
 
 bool Bake(Atlas& a, BYTE* pixels, float scale) {
-    XhairGdiplusInit();
-    XhairGdiBorrow borrow;
+    GdiPlusInit();
+    GdiPlusBorrow borrow;
     if (!borrow.live) return false;
     Bitmap image(a.width,a.height,4*a.width,PixelFormat32bppARGB,pixels);
     if (image.GetLastStatus()!=Ok) return false;

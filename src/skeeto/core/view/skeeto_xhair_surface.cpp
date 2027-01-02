@@ -3,7 +3,7 @@
 #include "view/skeeto_xhair_runtime.h"
 #include "shared/skeeto_runtime.h"
 #include "view/skeeto_xhair_palette.h"
-#include "hud/ammo/skeeto_overlay_window.h"
+#include "platform/skeeto_gdiplus_session.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "bus/helpers/skeeto_engine_client.h"
 #include "bus/skeeto_feature_gate.h"
@@ -75,8 +75,8 @@ static void XhairDrawHudFallback(const XhairDrawing& drawing, int cx, int cy) {
 static bool __declspec(noinline) XhairBakeHudTexture(const XhairDrawing& drawing, int win) {
 	if (win < 32)
 		return false;
-	XhairGdiplusInit();
-	if (!XhairGdiplusReady() || !MenuEnsureSurf())
+	GdiPlusInit();
+	if (!GdiPlusReady() || !MenuEnsureSurf())
 		return false;
 
 	const auto factory = SurfFindRgbaTextureFactory();
@@ -102,7 +102,7 @@ static bool __declspec(noinline) XhairBakeHudTexture(const XhairDrawing& drawing
 	static unsigned char s_rgba[512 * 512 * 4];
 	int maxA = 0;
 	{
-	XhairGdiBorrow borrow;
+	GdiPlusBorrow borrow;
 	if (!borrow.live) return false;
 	Gdiplus::Bitmap bmp(pot, pot, PixelFormat32bppPARGB);
 	if (bmp.GetLastStatus() != Gdiplus::Ok)

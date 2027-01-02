@@ -62,13 +62,13 @@ void* g_surf = &W;
 static int epoch = 1;
 int SurfUiFontEpoch() { return epoch; }
 bool SurfGetScreenSize(int* w, int* h) { *w = W; *h = H; return true; }
-void XhairGdiplusInit() {
+void GdiPlusInit() {
     static ULONG_PTR token = 0;
     Gdiplus::GdiplusStartupInput in;
     if (!token) Gdiplus::GdiplusStartup(&token, &in, nullptr);
 }
-XhairGdiBorrow::XhairGdiBorrow() : live(true) {}
-XhairGdiBorrow::~XhairGdiBorrow() {}
+GdiPlusBorrow::GdiPlusBorrow() : live(true) {}
+GdiPlusBorrow::~GdiPlusBorrow() {}
 static int __fastcall Create(void*, void*, bool) { return ++creates; }
 SurfRgbaTextureFactory SurfFindRgbaTextureFactory() {
     return {reinterpret_cast<SurfRgbaTextureFactory::CreateId>(&Create), g_surf};

@@ -35,6 +35,7 @@ PRELUDE = r"""
 #define NOMINMAX
 #include <atomic>
 #include <Windows.h>
+#include "platform/skeeto_gdiplus_session.cpp"
 #include <cstdint>
 #include <cassert>
 #include "shared/skeeto_animation_clock.h"
@@ -143,9 +144,7 @@ bool MenuEnsureSurf() { return true; }
 bool SurfUiFontsHeld() { return false; }
 int SurfUiFontEpoch() { return epoch; }
 void* g_surf=&surfaceTag;
-void XhairGdiplusInit() {}
-XhairGdiBorrow::XhairGdiBorrow():live(true) {}
-XhairGdiBorrow::~XhairGdiBorrow() {}
+void Log(const char*, ...) {}
 static int creates, textureW, textureH;
 static int progressCalls=-1, progressX, progressY, progressBottom;
 static int __fastcall FakeCreate(void*,void*,bool procedural) { Rec("create %d",int(procedural)); return ++creates; }
@@ -484,9 +483,8 @@ int main(int argc,char** argv) {
         assert(int(kSuites[i])==i+1 && suite && suite->id==kSuites[i]);
     }
     if (argc>2) g_capture=argv[2];
-    Gdiplus::GdiplusStartupInput startup;
-    ULONG_PTR token;
-    if (Gdiplus::GdiplusStartup(&token,&startup,nullptr)!=Gdiplus::Ok) return 2;
+    GdiPlusInit();
+    if (!GdiPlusReady()) return 2;
     const int sizes[][2]={{640,480},{800,600},{1024,768},{1280,720},{1366,768},{1600,900},
         {1920,1080},{1920,1200},{2560,1080},{2560,1440},{3440,1440},{3840,2160}};
     auto cell=[&](const std::string& name,auto&& run) {
@@ -533,7 +531,7 @@ int main(int argc,char** argv) {
         series(10,_countof(kSuites),"switching_tactical");
     }
     ProgressDraws();
-    Gdiplus::GdiplusShutdown(token);
+    GdiPlusShutdown();
     if (!g_capture.empty()) {
         FILE* f=nullptr;
         fopen_s(&f,(g_capture+"/atlas.txt").c_str(),"wb");

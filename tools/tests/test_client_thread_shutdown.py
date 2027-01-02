@@ -168,8 +168,8 @@ void Log(const char*, ...) {}
 
 int main() {
     fixture::AttachPrivateDesktop();
-    XhairGdiplusInit();
-    assert(XhairGdiplusReady());
+    GdiPlusInit();
+    assert(GdiPlusReady());
     HudLayerSurface layer;
     assert(HudLayerEnsureWindow(layer));
     const HWND hwnd = layer.hwnd;
@@ -237,8 +237,8 @@ int main() {
     HudLayerDestroyPresentation();
     assert(!g_ammoArcLayer.hwnd && DestroyWindow(game));
     HudLayerReleaseFont();
-    XhairGdiplusShutdown();
-    assert(!XhairGdiplusReady());
+    GdiPlusShutdown();
+    assert(!GdiPlusReady());
 }
 '''
 
@@ -282,8 +282,6 @@ bool OverlayUiRunning();
 static HWND g_xhairHwnd=nullptr;
 static void XhairEngineInvalidate(){}
 static bool g_xhairParked=false,g_xhairOsShown=false,g_xhairParkedOffscreen=false;
-static std::atomic_bool g_gdiplusOk{false};static ULONG_PTR g_gdiplusToken=1;
-static SRWLOCK g_xhairGdiLock=SRWLOCK_INIT;
 static std::atomic<unsigned> shutdowns{0},wrongOwner{0},installs{0},unhooks{0},releases{0};
 static std::atomic<DWORD> owner{0};
 static bool HudLayerConsumeRenderRetry(const MSG& m){return m.message==WM_TIMER&&m.wParam==71;}
@@ -291,11 +289,26 @@ static bool XhairWindowConsumeRetry(const MSG& m){return m.message==WM_TIMER&&m.
 static void HudLayerCancelRenderRetry(){if(owner&&GetCurrentThreadId()!=owner)++wrongOwner;}
 static void require(bool yes,const char* why){if(!yes){std::fprintf(stderr,"FAIL %s\n",why);std::exit(1);}}
 void Log(const char*,...){}
+#include <objidl.h>
+#include <gdiplus.h>
+static std::atomic<unsigned> startups{0};
+static bool rejectStartup;
 namespace Gdiplus {
- static constexpr int Ok=0;struct GdiplusStartupInput {};
- static int GdiplusStartup(ULONG_PTR*,GdiplusStartupInput*,void*){owner=GetCurrentThreadId();return Ok;}
- static void GdiplusShutdown(ULONG_PTR){++shutdowns;if(GetCurrentThreadId()!=owner)++wrongOwner;}
+ static Status FixtureStartup(ULONG_PTR* token,GdiplusStartupInput*,void*){
+  ++startups;
+  if(rejectStartup)return GenericError;
+  owner=GetCurrentThreadId();*token=12345;return Ok;
+ }
+ static void FixtureShutdown(ULONG_PTR token){
+  require(token==12345,"release the successful session");
+  ++shutdowns;if(GetCurrentThreadId()!=owner)++wrongOwner;
+ }
 }
+#define GdiplusStartup FixtureStartup
+#define GdiplusShutdown FixtureShutdown
+#include "platform/skeeto_gdiplus_session.cpp"
+#undef GdiplusShutdown
+#undef GdiplusStartup
 static void OverlayUiApplyHostState(){
  if(!g_run||!OverlayUiRunning()){ SetEvent(ready);return; }
  shownAtApply=g_xhairWantShown.load();appliedRevision=desiredRevision.load();
@@ -380,17 +393,6 @@ static HANDLE WINAPI StartUiThread(LPSECURITY_ATTRIBUTES attrs,SIZE_T stack,LPTH
     fixture += function(source, 'void HoldSemiRequestStop(') + '\n'
     for signature in ('static bool HoldSemiMakeRelease(', 'static bool HoldSemiInjectMouse(', 'static bool HoldSemiInjectReloadKey(', 'void HoldSemiReleaseOwnedInput('):
         fixture += function(source,signature)+'\n'
-    if overlay.is_file():
-        overlay_source = overlay.read_text(encoding="utf-8-sig")
-        header = overlay.with_suffix(".h").read_text(encoding="utf-8-sig")
-        fixture += function(header, "struct XhairGdiBorrow {") + ";\n"
-        for signature in ("XhairGdiBorrow::XhairGdiBorrow()", "XhairGdiBorrow::~XhairGdiBorrow()",
-                          "bool XhairGdiplusReady()", "void XhairGdiplusInit()", "void XhairGdiplusShutdown()"):
-            fixture += function(overlay_source, signature) + "\n"
-    else:
-        fixture += function(source,'struct XhairGdiBorrow {')+';\n'
-        for signature in ('static void XhairGdiplusInit() {','static void XhairGdiplusShutdown() {'):
-            fixture += function(source,signature)+'\n'
     if xhair.is_file():
         xhair_source = xhair.read_text(encoding="utf-8-sig")
         fixture += function(xhair_source, "void XhairWindowResetAfterJoin()") + "\n"
@@ -423,6 +425,19 @@ int main(int argc,char** argv){
   require(!g_holdSemiHookThread&&!attempts&&!g_overlayUiThread,"no owner without wakeable stop or after exit");
   ClientUiSignalStop();
   require(g_clientUiWaitFaults==unsigned(failStopEvent),"count only actual event failure");
+ }else if(!std::strcmp(mode,"surface")){
+  rejectStartup=true;
+  GdiPlusInit();
+  { GdiPlusBorrow bake;require(!bake.live&&!GdiPlusReady(),"failed startup denies baking"); }
+  OverlayUiShutdown();
+  require(startups==1&&!shutdowns&&!attempts,"no window or session after failed Surface startup");
+  rejectStartup=false;
+  GdiPlusInit();GdiPlusInit();
+  { GdiPlusBorrow bake;require(bake.live&&GdiPlusReady()&&startups==2,"reuse the successful retry"); }
+  g_run=false;
+  { GdiPlusBorrow bake;require(!bake.live&&GdiPlusReady(),"stop denies new bakes before teardown"); }
+  XhairShutdown();OverlayUiShutdown();GdiPlusInit();
+  require(!attempts&&startups==2&&shutdowns==1&&!wrongOwner&&!GdiPlusReady(),"Surface-only shutdown once, no restart");
  }else if(!std::strcmp(mode,"timer-routing")){
   applied=CreateEventW(nullptr,FALSE,FALSE,nullptr);
   OverlayUiTryStart(100);
@@ -617,7 +632,7 @@ int main(int argc,char** argv){
   HANDLE borrower=nullptr;
   if(!std::strcmp(mode,"bake")){
    inputEntered=CreateEventW(nullptr,TRUE,FALSE,nullptr);inputGate=CreateEventW(nullptr,TRUE,FALSE,nullptr);
-   borrower=CreateThread(nullptr,0,[](void*)->DWORD{XhairGdiBorrow borrow;require(borrow.live,"live HUD bake borrows session");SetEvent(inputEntered);WaitForSingleObject(inputGate,INFINITE);return 0;},nullptr,0,nullptr);
+   borrower=CreateThread(nullptr,0,[](void*)->DWORD{GdiPlusBorrow borrow;require(borrow.live,"live HUD bake borrows session");SetEvent(inputEntered);WaitForSingleObject(inputGate,INFINITE);return 0;},nullptr,0,nullptr);
    require(WaitForSingleObject(inputEntered,1000)==WAIT_OBJECT_0,"HUD bake is in flight");
    g_run=false;ClientUiSignalStop();XhairShutdown();
    require(shutdowns==0&&g_overlayUiThread==thread,"GDI waits for outstanding bake without freeing its resources");
@@ -652,7 +667,7 @@ int main(int argc,char** argv){
         cpp = write_cpp(folder / "fixture.cpp", fixture)
         compile_cpp([cpp], folder / "fixture.exe", flags=("/O2", "/MT", *CPP17, "/W3"),
                     includes=[CORE, ROOT / "tools"], libs=["user32.lib"])
-        for case in sys.argv[1:] or ['no-stop','late-stop','joint-stop','release-fault','timer-routing',
+        for case in sys.argv[1:] or ['no-stop','late-stop','joint-stop','release-fault','surface','timer-routing',
                                    'queue-delay','queue-stop','queue-fault','start-busy',
                                    'retiring-retry','retiring-stop','retry-wrap','retry-zero','retry-idle',
                                    'owner','event','late','timeout','bake','sync','input-late','input-event','input-race','input-cycle','reload-only','physical-disable']:
@@ -661,7 +676,7 @@ int main(int argc,char** argv){
             cpp = write_cpp(folder / "overlay.cpp", OVERLAY_WINDOW)
             extra_flags = ("/DSKEETO_TEST_XHAIR_WINDOW",) if xhair.is_file() else ()
             models = [write_cpp(folder / "xhair.cpp", CROSSHAIR_WINDOW)] if xhair.is_file() else []
-            compile_cpp([cpp, render, *models], folder / "overlay.exe",
+            compile_cpp([cpp, render, locate("skeeto_gdiplus_session.cpp"), *models], folder / "overlay.exe",
                         flags=("/MT", *CPP17, *extra_flags), includes=[CORE, ROOT / "tools"],
                         libs=["user32.lib", "gdi32.lib", "gdiplus.lib"])
             subprocess.run([str(folder / "overlay.exe")], check=True, timeout=8)

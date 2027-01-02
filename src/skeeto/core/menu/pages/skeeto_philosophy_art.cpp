@@ -1,5 +1,5 @@
 #include "menu/pages/skeeto_philosophy_art.h"
-#include "hud/ammo/skeeto_overlay_window.h"
+#include "platform/skeeto_gdiplus_session.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 
 #include <gdiplus.h>
@@ -183,8 +183,8 @@ bool Icons(BYTE* data, int pitch, const Atlas& a) {
 }
 
 bool Bake(BYTE* data, int pitch, const Atlas& a) {
-	XhairGdiplusInit();
-	XhairGdiBorrow borrow;
+	GdiPlusInit();
+	GdiPlusBorrow borrow;
 	if (!borrow.live || !Logo(data, pitch, a.logo) || !Icons(data, pitch, a)) return false;
 	Ring(data, pitch, a.ring);
 	Glow(data, pitch, a.glow);

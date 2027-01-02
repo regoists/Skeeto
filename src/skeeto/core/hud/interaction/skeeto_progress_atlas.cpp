@@ -1,5 +1,8 @@
 #include "hud/interaction/skeeto_progress_atlas.h"
 #include "hud/suites/common/skeeto_suite_def.h"
+#include "hud/suites/common/skeeto_suite_glyphs.h"
+#include "bus/helpers/skeeto_surf_helpers.h"
+#include "platform/skeeto_gdiplus_session.h"
 #include <memory>
 
 namespace interaction_hud {
@@ -42,8 +45,8 @@ bool Pack(Sheet& sheet,bool overhead,float scale) {
 }
 
 bool Bake(Sheet& sheet,const hud_suite::SuiteArt& face,bool overhead,BYTE* pixels) {
-	XhairGdiplusInit();
-	XhairGdiBorrow borrow;
+	GdiPlusInit();
+	GdiPlusBorrow borrow;
 	if(!borrow.live) return false;
 	Bitmap bitmap(sheet.w,sheet.h,sheet.w*4,PixelFormat32bppARGB,pixels);
 	if(bitmap.GetLastStatus()!=Ok) return false;

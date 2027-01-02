@@ -814,9 +814,9 @@ int XhairRingAlphaEngine(){ return 179; }
 bool spread_sight::ReadLocalGun(Sample& s){
     ++reads; s={1.f, scatter, 90.f}; return valid;
 }
-void XhairGdiplusInit(){}
-XhairGdiBorrow::XhairGdiBorrow():live(true){}
-XhairGdiBorrow::~XhairGdiBorrow(){}
+void GdiPlusInit(){}
+GdiPlusBorrow::GdiPlusBorrow():live(true){}
+GdiPlusBorrow::~GdiPlusBorrow(){}
 bool MenuEnsureSurf(){ return true; }
 bool SurfGetScreenSize(int* w,int* h){ *w=1921; *h=1081; return true; }
 int SurfUiFontEpoch(){ return epoch; }
