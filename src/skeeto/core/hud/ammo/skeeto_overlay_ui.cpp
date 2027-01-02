@@ -8,6 +8,7 @@
 #include "view/skeeto_xhair_window.h"
 
 #include <mutex>
+#include <optional>
 
 static constexpr UINT WM_OVERLAY_SYNC = WM_APP + 21;
 // Start and join own the handle. Only the queue owner publishes a usable ID.
@@ -94,27 +95,33 @@ static void OverlayUiReleaseJoinedThread() {
 	InterlockedExchange(&g_hudLayerSyncPending, 0);
 }
 
-bool OverlayUiStart() {
-	if (!g_run.load(std::memory_order_acquire) || !g_clientUiStopEvent) return false;
-	if (g_overlayUiRun.load(std::memory_order_acquire)) return true;
+void OverlayUiTryStart(DWORD now) {
+	if (g_overlayUiRun.load(std::memory_order_acquire)) return;
 	// Paint must not wait for queue/GDI initialization or a worker's shutdown join.
 	const std::unique_lock<std::mutex> lock(g_overlayUiLifecycle, std::try_to_lock);
-	if (!lock || !g_run.load(std::memory_order_acquire)) return false;
+	if (!lock || g_overlayUiRun.load(std::memory_order_acquire)) return;
+
+	// A tick of zero is valid. Count elapsed time across wrap, even after a long pause.
+	static std::optional<DWORD> failedAt;
+	if (failedAt && now - *failedAt < 5000u) return;
+	const bool retrying = failedAt.has_value();
+	failedAt = now;
+	if (!ClientUiCanStart()) return;
 	if (g_overlayUiThread) {
-		if (g_overlayUiRun.load(std::memory_order_acquire)) return true;
-		// An unexpected loop exit uses the same bounded retry as a failed start.
-		if (WaitForSingleObject(g_overlayUiThread, 0) == WAIT_OBJECT_0)
-			OverlayUiReleaseJoinedThread();
-		return false;
+		// A failed loop may have withdrawn its queue just before the thread exits.
+		// Pay the cooldown once, even if we can only reap it on the retry.
+		if (WaitForSingleObject(g_overlayUiThread, 0) != WAIT_OBJECT_0) return;
+		OverlayUiReleaseJoinedThread();
+		if (!retrying) return;
 	}
 	g_overlayUiRun.store(true, std::memory_order_release);
 	g_overlayUiThread = CreateThread(nullptr, 0, OverlayUiThread, nullptr, 0, nullptr);
 	if (!g_overlayUiThread) {
 		g_overlayUiRun.store(false, std::memory_order_release);
 		Log("xhair ERROR: ui thread create failed err=%lu", GetLastError());
-		return false;
+		return;
 	}
-	return true;
+	failedAt.reset();
 }
 
 bool OverlayUiHasThread() {
