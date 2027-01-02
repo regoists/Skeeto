@@ -9,7 +9,6 @@
 #include "shared/skeeto_animation_clock.h"
 #include "clientux/system/skeeto_game_events.h"
 #include "ui_main/skeeto_mainui_battle_capture.h"
-#include "clientux/system/skeeto_game_events_bus_externs.h"
 #include "clientux/loading/skeeto_fastload_game_pump.h"
 #include "clientux/combat/skeeto_damage_events_queue.h"
 #include "clientux/system/skeeto_local_play.h"
@@ -94,6 +93,18 @@
 #include <cstring>
 
 static int g_evtLogLeft = 80;
+using AddListenerFn = bool(__thiscall*)(void*, void*, const char*, bool);
+using RemoveListenerFn = void(__thiscall*)(void*, void*);
+
+struct GameEventsCiKillUndo {
+	int uid = 0;
+	bool elimCi = false;
+	bool elimHsPool = false;
+	bool elimHs = false;
+	bool tabCi = false;
+	bool valid = false;
+};
+
 volatile LONG g_fireCalls = 0;
 // A witch kill can first arrive as infected_death. Undo that attacker's CI counters.
 static GameEventsCiKillUndo g_ciKillUndo{};
@@ -473,7 +484,7 @@ void GameEventsHandle(void* ev) {
 			ClientUxAcidOutlineClear();
 		RoundTimerOnStart();
 		FinaleRescueHudClear();
-		TankSpawnNoticeClear();
+		TankNoticeResetFlashes();
 		TankRockNoticeClear();
 		WitchStartleHudClear();
 		VoiceHudClear();

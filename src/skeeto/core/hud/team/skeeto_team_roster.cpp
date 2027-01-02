@@ -3,6 +3,7 @@
 #include "hud/ammo/skeeto_weapon_capacity.h"
 #include "hud/suites/skeeto_hud_suites.h"
 #include "hud/satellite/skeeto_hud.h"
+#include "hud/team/skeeto_team_world_hud.h"
 #include "bus/skeeto_world_state.h"
 #include "bus/helpers/skeeto_engine_client.h"
 #include "bus/helpers/skeeto_player_info.h"

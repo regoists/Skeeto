@@ -11,6 +11,7 @@
 int g_soundVolumeMenuSel = 0; // category index across the mixer pages
 int g_soundVolumeAuxSel = -1; // hit / background / safe / last, or none
 
+int g_clientFlashlightBrightnessQ = 1; // 0..12 quarter steps; applied only with force flashlight
 bool g_optBossHitActiveOnly = true;
 
 bool g_optWModelScale = false;

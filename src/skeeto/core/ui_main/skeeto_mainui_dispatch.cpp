@@ -19,7 +19,6 @@
 #include "platform/skeeto_vgui_panel.h"
 #include "ui_main/skeeto_mainui_widgets_pump.h"
 #include "ui_main/skeeto_mainui_background.h"
-#include "clientux/system/skeeto_game_events_shared.h"
 #include "menu/shell/skeeto_menu_input_runtime.h"
 #include "platform/skeeto_background.h"
 #include "settings/skeeto_background_settings.h"

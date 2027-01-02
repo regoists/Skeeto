@@ -6,6 +6,7 @@
 #include "bus/skeeto_paint_pawn.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "settings/skeeto_hud_visibility.h"
 #include "bus/skeeto_world_state.h"
 #include "bus/helpers/skeeto_engine_client.h"
 #include "bus/helpers/skeeto_entity.h"
@@ -29,6 +30,16 @@ bool g_optTeamWorldNames = false; // independent survivor nameplates, disabled i
 unsigned long g_teamWorldFont = 0;
 static unsigned long g_teamWorldNamesFont = 0;
 static int g_teamWorldNamesFontPx = 0;
+
+bool NativeWorldNamesWanted() {
+	return g_optNativeWorldNames && !g_worldHudRealism
+		&& g_run.load(std::memory_order_relaxed) && SkeetoFeaturesOn();
+}
+
+bool TeamWorldNamesWanted() {
+	return g_optTeamWorldNames && !g_optHideAllWorldHud && !g_worldHudRealism
+		&& g_run.load(std::memory_order_relaxed) && SkeetoFeaturesOn();
+}
 
 void TeamWorldHudInvalidateFonts() {
 	g_teamWorldFont = 0;

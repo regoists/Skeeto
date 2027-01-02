@@ -18,7 +18,6 @@ HARNESS = r"""
 
 bool g_optClientHideBackItems = false;
 bool g_optClientBackItemHidden[(int)ClientBackItemCategory::Count]{};
-int g_clientFlashlightBrightnessQ = 0;
 static DWORD fixtureNow = 1000;
 #define GetTickCount() fixtureNow
 

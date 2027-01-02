@@ -1,8 +1,11 @@
 #pragma once
-// Survivor name tags and overhead health; also owns the stock CPlayerLabel
-// Paint slot.
-
+extern int g_teamWorldNamesColor, g_teamWorldNamesSize;
+extern unsigned long g_teamWorldFont;
+extern bool g_optNativeWorldNames;
 extern bool g_optTeamWorldNames; // independent survivor nameplates, disabled in realism
+
+bool NativeWorldNamesWanted();
+bool TeamWorldNamesWanted();
 
 // Replacement names are drawable now, so the stock target ID may be parked.
 bool TeamWorldNamesReady();

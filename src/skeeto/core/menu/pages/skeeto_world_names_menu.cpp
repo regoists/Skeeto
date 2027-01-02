@@ -1,4 +1,5 @@
 #include "menu/pages/skeeto_world_names_menu.h"
+#include "hud/team/skeeto_team_world_hud.h"
 #include "bus/helpers/skeeto_engine_commands.h"
 #include "shared/skeeto_bounded_step.h"
 #include "menu/shell/skeeto_menu_page.h"

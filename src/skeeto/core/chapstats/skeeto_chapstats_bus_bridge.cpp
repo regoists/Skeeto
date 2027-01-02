@@ -6,7 +6,6 @@
 #include "chapstats/skeeto_chapstats_roster.h"
 #include "chapstats/skeeto_chapstats_score_config.h"
 #include "chapstats/skeeto_checkpoint_stats.h"
-#include "clientux/system/skeeto_game_events_shared.h"
 #include "bus/engine/skeeto_netvars.h"
 #include "settings/skeeto_hud_gate_settings.h"
 #include "hud/shared/skeeto_hud_layout.h"

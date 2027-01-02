@@ -26,6 +26,8 @@
 #include "ui_main/skeeto_mainui_home_view.h"
 #include "ui_main/skeeto_mainui_shortcuts.h"
 #include "menu/shell/skeeto_menu_input_runtime.h"
+#include "menu/shell/skeeto_menu_discovery_runtime.h"
+#include "menu/shell/skeeto_menu_paint_engine.h"
 
 #include <cstring>
 #include <cstdio>
@@ -463,7 +465,7 @@ bool MainUiEnsureFonts() {
  return ok;
 }
 void MainUiBeforePaint(int mode, bool startup) {
-	MainUiMenuDiscoveryPump();
+	MenuDiscoveryPump();
 	g_mainUiDraw = false;
 	const bool wasContext = g_mainUiMenuContext.load(std::memory_order_relaxed);
 	const bool wanted = MainUiPaintWanted();
@@ -685,11 +687,11 @@ void MainUiAfterPaint(int mode) {
 		else TraceDraw("macro-paused");
 		SurfFillFlush();SurfDrawColorInvalidate();return;
 	}
-	if(!g_mainUiInputReady.load(std::memory_order_acquire)){MenuCancelHudHold();if(g_menuVisible&&!g_menuParked){MainUiMenuPaintEngine();TraceDraw("menu-paused");}else {MainUiDrawHome(false);TraceDraw("home-paused");}++g_mainUiDrawCount;SurfFillFlush();SurfDrawColorInvalidate();return;}
-	MainUiMenuPollPaintKeys(); MainUiMenuTick();
+	if(!g_mainUiInputReady.load(std::memory_order_acquire)){MenuCancelHudHold();if(g_menuVisible&&!g_menuParked){MenuPaintEngine();TraceDraw("menu-paused");}else {MainUiDrawHome(false);TraceDraw("home-paused");}++g_mainUiDrawCount;SurfFillFlush();SurfDrawColorInvalidate();return;}
+	MenuPollPaintKeys(); MenuTick();
 	if (g_menuVisible && !g_menuParked) {
 		g_mainUiInputSeed = true; g_mainUiPressed = -1;
-		MainUiMenuPaintEngine();
+		MenuPaintEngine();
 		TraceDraw("menu");
 		++g_mainUiDrawCount;
 	} else if (g_mainUiDraw) {
@@ -697,7 +699,7 @@ void MainUiAfterPaint(int mode) {
 		if(!MainUiEditorActive())g_mainUiFocus=MainUiFocusStep(0);
 		if(MainUiEditorActive())MainUiEditorPoll();else MainUiPollInputBridge();
 		if (g_mainUiDraw && !g_menuVisible) { MainUiDrawHome(false); ++g_mainUiDrawCount; TraceDraw("home"); }
-		else if (g_menuVisible) { MainUiMenuPaintEngine(); ++g_mainUiDrawCount; TraceDraw("menu"); }
+		else if (g_menuVisible) { MenuPaintEngine(); ++g_mainUiDrawCount; TraceDraw("menu"); }
 	}
 	SurfFillFlush();
 	SurfDrawColorInvalidate();

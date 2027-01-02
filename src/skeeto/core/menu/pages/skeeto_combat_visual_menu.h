@@ -13,6 +13,7 @@
 #include "skeeto_version.generated.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "hud/team/skeeto_team_world_hud.h"
 #include "settings/skeeto_listen_local_settings.h"
 #include "menu/shell/skeeto_menu_navigate.h"
 #include "menu/shell/skeeto_menu_layout.h"

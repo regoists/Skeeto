@@ -10,6 +10,7 @@
 #include "hud/shared/skeeto_hud_finish.h"
 #include "hud/ammo/skeeto_overlay_frame.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "hud/team/skeeto_team_world_hud.h"
 #include "bus/skeeto_world_state.h"
 #include "bus/helpers/skeeto_engine_client.h"
 #include "bus/helpers/skeeto_player_info.h"

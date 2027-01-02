@@ -9,6 +9,7 @@
 #include "menu/shell/skeeto_menu_return.h"
 #include "menu/pages/skeeto_plugins_menu_runtime.h"
 #include "hud/satellite/skeeto_hud.h"
+#include "hud/team/skeeto_team_world_hud.h"
 #include "clientux/system/skeeto_bot_names.h"
 #include "platform/skeeto_plugins.h"
 #include "clientux/system/skeeto_spotlight.h"

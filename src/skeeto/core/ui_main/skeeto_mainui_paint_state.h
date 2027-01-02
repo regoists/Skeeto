@@ -57,11 +57,7 @@ extern MainUiButton g_mainUiButtons[kMainUiHitMax];
 bool MainUiActionAllowed(int action, bool keyboard);
 const int* MainUiSliderValue(int action);
 
-void MainUiMenuPaintEngine();
-void MainUiMenuPollPaintKeys();
-void MainUiMenuTick();
 void MainUiPollInputBridge();
-void MainUiMenuDiscoveryPump();
 void MainUiShortcutsPumpBridge();
 
 void MainUiSelectPanel(int panel);

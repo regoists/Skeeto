@@ -89,7 +89,7 @@ static void MainUiEditorBack() {
 static void MainUiEditorSuspendInput() {}
 static void MainUiShortcutsPumpBridge() {}
 static void MainUiFriendsStop() {}
-static void MainUiMenuDiscoveryPump() {}
+static void MenuDiscoveryPump() {}
 static void MenuForceClose() { ++closes; }
 static void MenuParkInput() { g_menuParked = true; }
 static bool MenuEnsureSurf() { return surface; }

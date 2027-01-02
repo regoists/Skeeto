@@ -5,6 +5,7 @@
 #include "menu/shell/skeeto_menu_pages.h"
 #include "menu/shell/skeeto_menu_hud_preview.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "hud/team/skeeto_team_world_hud.h"
 #include "bus/skeeto_world_state.h"
 
 #include <gdiplus.h>

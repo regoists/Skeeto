@@ -1,290 +1,228 @@
-#include "hud/ammo/skeeto_weapon_capacity.h"
-#include "hud/shared/skeeto_hud_layout.h"
-#include "clientux/system/skeeto_audio_modes.h"
-#include "hud/team/skeeto_idle_swap_hud.h"
-#include "shared/skeeto_animation_clock.h"
-#include "view/skeeto_scene_view.h"
-#include "view/skeeto_explosion_flash.h"
-#include "clientux/combat/skeeto_damage_kill_hud.h"
-#include "hud/suites/skeeto_hud_suites.h"
-#include "hud/suites/common/skeeto_loadout_icons.h"
-#include "bus/skeeto_client_runtime.h"
-#include "tab/skeeto_tab_input.h"
-#include "tab/skeeto_tab_board_state.h"
-#include "tab/skeeto_tab_board.h"
-#include "clientux/music/skeeto_last_music.h"
-#include "clientux/music/skeeto_safe_music.h"
-#include "settings/skeeto_fast_load_settings.h"
-#include "settings/skeeto_chapstats_settings.h"
-#include "chapstats/skeeto_chapstats_model.h"
-#include "chapstats/skeeto_chapstats_native.h"
-#include "chapstats/skeeto_chapstats_panel.h"
-#include "chapstats/skeeto_chapstats_panel_assets.h"
-#include "chapstats/skeeto_chapstats_paint.h"
-#include "chapstats/skeeto_chapstats_roster.h"
-#include "chapstats/skeeto_chapstats_lifecycle.h"
-#include "chapstats/skeeto_chapstats_lifecycle_host.h"
-#include "chapstats/skeeto_chapstats_display.h"
-#include "chapstats/skeeto_chapstats_event_state.h"
-#include "chapstats/skeeto_chapstats_events.h"
-#include "hud/satellite/skeeto_chapstats_score_hud.h"
-#include "chapstats/skeeto_chapstats_events_host.h"
-#include "clientux/system/skeeto_idle_flashlight.h"
-#include "clientux/scan/skeeto_acid_outline.h"
-#include "clientux/system/skeeto_throw_land.h"
-#include "clientux/system/skeeto_tank_predict.h"
-#include "hud/world/skeeto_tank_rock_path.h"
-#include "hud/world/skeeto_corpse_mark.h"
-#include "hud/world/skeeto_downed_mark.h"
-#include "hud/world/skeeto_si_head_mark.h"
-#include "clientux/system/skeeto_no_corpse.h"
-#include "clientux/system/skeeto_force_cvars.h"
-#include "clientux/system/skeeto_corpse_common.h"
-#include "clientux/system/skeeto_corpse_dissolve.h"
-#include "clientux/system/skeeto_screenfade.h"
-#include "clientux/system/skeeto_screenfade_externs.h"
-#include "clientux/system/skeeto_script_extras.h"
-#include "clientux/system/skeeto_tongue_cut.h"
-#include "clientux/combat/skeeto_tongue_dodge.h"
-#include "clientux/system/skeeto_sound_volume_defs.h"
-#include "clientux/system/skeeto_hold_to_fire.h"
-#include "view/skeeto_tps_aim.h"
-#include "view/skeeto_cf_xhair.h"
-#include "clientux/combat/skeeto_stagger_hud.h"
-#include "clientux/combat/skeeto_stagger_hud_externs.h"
-#include "clientux/combat/skeeto_throw_notice.h"
-#include "menu/pages/skeeto_feedback_picker.h"
-#include "clientux/combat/skeeto_cf_feedback_runtime.h"
-#include "clientux/combat/skeeto_client_dmg_num.h"
-#include "view/skeeto_freecam_fpb.h"
-#include "killfeed/skeeto_killfeed_mod.h"
-#include "hud/world/skeeto_rescue_notice.h"
-#include "hud/team/skeeto_mate_alert.h"
-#include "hud/team/skeeto_team_world_hud.h"
-#include "hud/team/skeeto_mate_alert_externs.h"
-#include "hud/satellite/skeeto_voice_hud.h"
-#include "hud/satellite/skeeto_voice_hud_externs.h"
-#include "settings/skeeto_memory_si_settings.h"
-#include "hud/satellite/skeeto_si_presence_hud.h"
-#include "hud/satellite/skeeto_memory_hud.h"
-#include "clientux/system/skeeto_laser_round.h"
-#include "shared/skeeto_recv_proxy.h"
-#include "platform/skeeto_player_resource.h"
-#include "tab/skeeto_tab_avatar.h"
-#include "platform/skeeto_vgui_panel.h"
-#include "hud/satellite/skeeto_stock_hud.h"
-#include "hud/satellite/skeeto_interact_hud.h"
-#include "hud/world/skeeto_tank_notice_hud.h"
-#include "hud/world/skeeto_route_progress_hud.h"
-#include "hud/world/skeeto_director_phase_hud.h"
-#include "hud/satellite/skeeto_killstreak_hud.h"
-#include "hud/satellite/skeeto_killstreak_hud_externs.h"
-#include "hud/satellite/skeeto_netgraph_hud.h"
-#include "hud/satellite/skeeto_netgraph_hud_externs.h"
-#include "hud/satellite/skeeto_clock_hud.h"
-#include "hud/satellite/skeeto_clock_hud_externs.h"
-#include "hud/satellite/skeeto_elim_hud.h"
-#include "killfeed/skeeto_killfeed_types.h"
-#include "killfeed/skeeto_killfeed_mod_externs.h"
-#include "clientux/system/skeeto_tank_predict_externs.h"
-#include "bus/skeeto_hub_menu_externs.h"
-#include "bus/skeeto_runtime_log.h"
-#include "hud/world/skeeto_world_notice.h"
-#include "hud/world/skeeto_tank_rock_notice.h"
-#include "menu/shell/skeeto_menu_return.h"
-// Former skeeto_proxy.cpp monolith (green packages baseline).
-// Thin skeeto_proxy.cpp only forwards DllMain here.
-
-// skeeto_proxy.cpp — Steam-loaded Skeeto core; legacy entry remains for released users
-// Loaded by bin/wininet.dll; reuses recognized native Necola; MSVC event ABI.
-// Does NOT MinHook or VMT-hook FireEventClientSide (that fights Necola and crashes on map load).
-#ifdef _MSC_VER
+// The Steam proxy forwards the core entry here. Keep event registration on the
+// engine listener path so it can coexist with native handlers on map changes.
 #ifndef _CRT_SECURE_NO_WARNINGS
 #define _CRT_SECURE_NO_WARNINGS
 #endif
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
-#endif
+#ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
-#include <Windows.h>
-#include <psapi.h>
-#include <objidl.h>
-#include <gdiplus.h>
-#include "hud/ammo/skeeto_overlay_window.h"
-#include "hud/ammo/skeeto_overlay_ui.h"
-#include "view/skeeto_xhair_window.h"
-#include "view/skeeto_xhair_style.h"
-#include "view/skeeto_xhair_engine.h"
-#include "view/skeeto_xhair_palette.h"
-#include "view/skeeto_xhair_surface.h"
-#include "bus/helpers/skeeto_surf_helpers.h"
-#include "bus/skeeto_server_session.h"
-#include "bus/skeeto_world_state.h"
-#include "bus/skeeto_world_lifecycle.h"
-#include "platform/skeeto_game_paths.h"
-#include "bus/helpers/skeeto_particle_api.h"
-#include "bus/helpers/skeeto_engine_client.h"
-#include "bus/helpers/skeeto_player_info.h"
-#include "bus/helpers/skeeto_entity.h"
-#include "bus/helpers/skeeto_interfaces.h"
+#endif
+
+#include "bus/skeeto_client_runtime.h"
+
+#include "bus/commands/skeeto_kb_list_section.h"
+#include "bus/commands/skeeto_skcmd_register.h"
+#include "bus/engine/skeeto_key_event.h"
+#include "bus/engine/skeeto_netvars.h"
 #include "bus/helpers/skeeto_cvar.h"
-#include "bus/helpers/skeeto_engine_commands.h"
+#include "bus/helpers/skeeto_engine_client.h"
 #include "bus/helpers/skeeto_engine_sound.h"
 #include "bus/helpers/skeeto_engine_trace.h"
-#include "bus/skeeto_ui_worker.h"
-#include "bus/skeeto_feature_gate.h"
-#include "bus/skeeto_paint_thread.h"
+#include "bus/helpers/skeeto_entity.h"
 #include "bus/helpers/skeeto_hud_mat_cache.h"
-#ifdef _MSC_VER
-#pragma comment(lib, "gdiplus.lib")
-#pragma comment(lib, "ole32.lib")
-#pragma comment(lib, "user32.lib")
-#pragma comment(lib, "gdi32.lib")
-#pragma comment(lib, "kernel32.lib")
-#pragma comment(lib, "psapi.lib")
-#pragma comment(lib, "shell32.lib")
-#endif
-#include <cstdint>
-#include <cstddef>
-#include <cctype>
-#include <cwchar>
-#include <cstring>
-#include <cstdio>
-#include <cstdarg>
-#include <cmath>
-#include <float.h>
-#include <cstdlib>
-#include <atomic>
-#include <new>
-#include "clientux/combat/skeeto_style.h"
-#include "platform/skeeto_game_files.h"
-#include "platform/skeeto_background.h"
-#include "platform/skeeto_music_playback.h"
-#include "shared/skeeto_runtime.h"
-#include "bus/skeeto_crash_report.h"
-#include "bus/skeeto_runtime_log.h"
+#include "bus/helpers/skeeto_interfaces.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "bus/helpers/skeeto_owned_cvar.h"
-#include "platform/skeeto_cache_offload.h"
-#include "hud/satellite/skeeto_elim_persist.h"
-#include "settings/skeeto_elim_hud_settings.h"
-#include "settings/skeeto_clientux_settings.h"
-#include "settings/skeeto_scan_outline_settings.h"
-#include "settings/skeeto_listen_local_settings.h"
-#include "clientux/listen/skeeto_listen_local.h"
-#include "clientux/listen/skeeto_listen_smoker_gate.h"
-#include "clientux/listen/skeeto_listen_slots.h"
-#include "clientux/listen/skeeto_listen_local_externs.h"
-// ListenIsHost() -> skeeto_listen_local_externs.h
-#include "clientux/listen/skeeto_listen_director.h"
-#include "clientux/listen/skeeto_silent_si.h"
-#include "hud/satellite/skeeto_supply_scan_hud.h"
-#include "hud/satellite/skeeto_fire_gate_hud.h"
-#include "clientux/system/skeeto_catalog_precache.h"
-#include "bus/engine/skeeto_key_event.h"
-#include "clientux/system/skeeto_sound_volume_runtime.h"
-#include "clientux/system/skeeto_crash_guard_runtime.h"
-#include "clientux/system/skeeto_reload_progress.h"
-#include "clientux/system/skeeto_memprobe_runtime.h"
-#include "clientux/system/skeeto_render_probe.h"
-#include "clientux/system/skeeto_back_items.h"
-#include "hud/satellite/skeeto_cache_offload_hud.h"
-#include "hud/satellite/skeeto_adren_shove_hud.h"
-#include "hud/world/skeeto_finale_rescue_hud.h"
-#include "hud/ammo/skeeto_ammo_hud.h"
-#include "bus/commands/skeeto_kb_list_section.h"
-#include "clientux/system/skeeto_skt_cvar.h"
-#include "platform/skeeto_launch_options.h"
-#include "menu/shell/skeeto_menu_language.h"
-#include "clientux/loading/skeeto_fastload_game_pump.h"
-#include "clientux/scan/skeeto_alarm_car_glow.h"
-#include "view/skeeto_wmodel_scale.h"
-#include "hud/team/skeeto_survivor_glow.h"
-#include "clientux/scan/skeeto_clientux_scan.h"
-#include "platform/skeeto_career.h"
-#include "platform/skeeto_workshop.h"
-#include "clientux/combat/skeeto_attack_attribution.h"
-#include "menu/shell/skeeto_menu_hud_preview.h"
-#include "menu/shell/skeeto_menu_navigate.h"
-#include "bus/skeeto_paint_snapshot.h"
-#include "menu/shell/skeeto_menu_layout.h"
-#include "settings/skeeto_hud_visibility.h"
-#include "hud/world/skeeto_map_hud.h"
-#include "hud/satellite/skeeto_revive_hud.h"
-#include "bus/commands/skeeto_skcmd_register.h"
-#include "bus/skeeto_ui_reload.h"
-#include "menu/shell/skeeto_menu_binding.h"
-#include "menu/shell/skeeto_menu_input_runtime.h"
+#include "bus/helpers/skeeto_particle_api.h"
+#include "bus/helpers/skeeto_player_info.h"
+#include "bus/helpers/skeeto_surf_helpers.h"
+#include "bus/skeeto_crash_report.h"
+#include "bus/skeeto_feature_gate.h"
+#include "bus/skeeto_hub_menu_externs.h"
 #include "bus/skeeto_game_window.h"
-#include "menu/shell/skeeto_menu_discovery_runtime.h"
-#include "menu/shell/skeeto_menu_paint_engine.h"
-#include "clientux/system/skeeto_dsp_lock.h"
-#include "settings/skeeto_settings_registry.h"
+#include "bus/skeeto_paint_snapshot.h"
+#include "bus/skeeto_paint_thread.h"
+#include "bus/skeeto_runtime_log.h"
+#include "bus/skeeto_server_session.h"
 #include "bus/skeeto_settings_session.h"
-#include "settings/skeeto_settings_file_save.h"
-#include "settings/skeeto_settings_writer.h"
-#include "settings/skeeto_settings_save_schedule.h"
-#include "settings/skeeto_overlay_hud_settings.h"
-#include "hud/ammo/skeeto_overlay_render.h"
-#include "hud/ammo/skeeto_overlay_frame.h"
-#include "platform/skeeto_plugins.h"
-#include "menu/pages/skeeto_plugins_menu_runtime.h"
-#include "hud/satellite/skeeto_hud.h"
-#include "settings/skeeto_cap_hud_settings.h"
-#include "settings/skeeto_notice_hud_settings.h"
-#include "settings/skeeto_hud_gate_settings.h"
-#include "settings/skeeto_menu_shell_settings.h"
-#include "settings/skeeto_background_settings.h"
-#include "settings/skeeto_hit_feedback_settings.h"
-#include "clientux/combat/skeeto_hit_feedback_runtime_externs.h"
+#include "bus/skeeto_ui_reload.h"
+#include "bus/skeeto_ui_worker.h"
+#include "bus/skeeto_world_lifecycle.h"
+#include "bus/skeeto_world_state.h"
+#include "chapstats/skeeto_chapstats_lifecycle.h"
+#include "chapstats/skeeto_chapstats_lifecycle_host.h"
+#include "chapstats/skeeto_chapstats_native.h"
+#include "chapstats/skeeto_chapstats_paint.h"
+#include "chapstats/skeeto_chapstats_roster.h"
+#include "clientux/combat/skeeto_attack_attribution.h"
+#include "clientux/combat/skeeto_cf_feedback_runtime.h"
+#include "clientux/combat/skeeto_client_dmg_num.h"
+#include "clientux/combat/skeeto_damage_kill_hud.h"
 #include "clientux/combat/skeeto_hit_feedback.h"
+#include "clientux/combat/skeeto_hit_feedback_runtime_externs.h"
 #include "clientux/combat/skeeto_particle_manifest.h"
 #include "clientux/combat/skeeto_si_health.h"
-
-#include "menu/shell/skeeto_menu_page.h"
-#include "menu/shell/skeeto_menu_pages.h"
-#include "settings/skeeto_escmenu_settings.h"
-#include "clientux/combat/skeeto_damage_events.h"
-#include "clientux/combat/skeeto_damage_events_queue.h"
-#include "clientux/system/skeeto_game_events.h"
-#include "clientux/system/skeeto_local_play.h"
+#include "clientux/combat/skeeto_stagger_hud.h"
+#include "clientux/combat/skeeto_stagger_hud_externs.h"
+#include "clientux/combat/skeeto_style.h"
+#include "clientux/combat/skeeto_throw_notice.h"
+#include "clientux/combat/skeeto_tongue_dodge.h"
+#include "clientux/listen/skeeto_listen_director.h"
+#include "clientux/listen/skeeto_listen_local.h"
+#include "clientux/listen/skeeto_listen_local_externs.h"
+#include "clientux/listen/skeeto_listen_slots.h"
+#include "clientux/listen/skeeto_listen_smoker_gate.h"
+#include "clientux/listen/skeeto_silent_si.h"
+#include "clientux/loading/skeeto_fastload_game_pump.h"
+#include "clientux/music/skeeto_last_music.h"
+#include "clientux/music/skeeto_safe_music.h"
+#include "clientux/scan/skeeto_acid_outline.h"
+#include "clientux/scan/skeeto_alarm_car_glow.h"
+#include "clientux/scan/skeeto_clientux_scan.h"
+#include "clientux/system/skeeto_audio_modes.h"
+#include "clientux/system/skeeto_back_items.h"
 #include "clientux/system/skeeto_bot_names.h"
-#include "bus/engine/skeeto_netvars.h"
-#include "hud/satellite/skeeto_haz_hud.h"
-#include "view/skeeto_xhair_runtime.h"
+#include "clientux/system/skeeto_catalog_precache.h"
+#include "clientux/system/skeeto_corpse_common.h"
+#include "clientux/system/skeeto_corpse_dissolve.h"
+#include "clientux/system/skeeto_crash_guard_runtime.h"
+#include "clientux/system/skeeto_dsp_lock.h"
+#include "clientux/system/skeeto_force_cvars.h"
+#include "clientux/system/skeeto_game_events.h"
+#include "clientux/system/skeeto_hold_to_fire.h"
+#include "clientux/system/skeeto_idle_flashlight.h"
+#include "clientux/system/skeeto_laser_round.h"
+#include "clientux/system/skeeto_local_play.h"
+#include "clientux/system/skeeto_memprobe_runtime.h"
+#include "clientux/system/skeeto_no_corpse.h"
+#include "clientux/system/skeeto_render_probe.h"
+#include "clientux/system/skeeto_screenfade.h"
+#include "clientux/system/skeeto_screenfade_externs.h"
+#include "clientux/system/skeeto_script_extras.h"
+#include "clientux/system/skeeto_skt_cvar.h"
+#include "clientux/system/skeeto_sound_volume_defs.h"
+#include "clientux/system/skeeto_sound_volume_runtime.h"
 #include "clientux/system/skeeto_spotlight.h"
+#include "clientux/system/skeeto_tank_predict.h"
+#include "clientux/system/skeeto_tank_predict_externs.h"
+#include "clientux/system/skeeto_throw_land.h"
+#include "clientux/system/skeeto_tongue_cut.h"
+#include "hud/ammo/skeeto_ammo_hud.h"
+#include "hud/ammo/skeeto_overlay_frame.h"
+#include "hud/ammo/skeeto_weapon_capacity.h"
+#include "hud/satellite/skeeto_adren_shove_hud.h"
+#include "hud/satellite/skeeto_cache_offload_hud.h"
+#include "hud/satellite/skeeto_chapstats_score_hud.h"
+#include "hud/satellite/skeeto_clock_hud.h"
+#include "hud/satellite/skeeto_clock_hud_externs.h"
+#include "hud/satellite/skeeto_elim_hud.h"
+#include "hud/satellite/skeeto_elim_persist.h"
+#include "hud/satellite/skeeto_fire_gate_hud.h"
+#include "hud/satellite/skeeto_haz_hud.h"
+#include "hud/satellite/skeeto_hud.h"
+#include "hud/satellite/skeeto_interact_hud.h"
+#include "hud/satellite/skeeto_killstreak_hud.h"
+#include "hud/satellite/skeeto_killstreak_hud_externs.h"
+#include "hud/satellite/skeeto_memory_hud.h"
+#include "hud/satellite/skeeto_netgraph_hud.h"
+#include "hud/satellite/skeeto_netgraph_hud_externs.h"
+#include "hud/satellite/skeeto_revive_hud.h"
+#include "hud/satellite/skeeto_si_presence_hud.h"
+#include "hud/satellite/skeeto_stock_hud.h"
+#include "hud/satellite/skeeto_supply_scan_hud.h"
+#include "hud/satellite/skeeto_voice_hud.h"
+#include "hud/satellite/skeeto_voice_hud_externs.h"
+#include "hud/shared/skeeto_hud_layout.h"
+#include "hud/suites/common/skeeto_loadout_icons.h"
+#include "hud/suites/skeeto_hud_suites.h"
+#include "hud/team/skeeto_idle_swap_hud.h"
+#include "hud/team/skeeto_mate_alert.h"
+#include "hud/team/skeeto_mate_alert_externs.h"
+#include "hud/team/skeeto_survivor_glow.h"
+#include "hud/team/skeeto_team_world_hud.h"
+#include "hud/world/skeeto_corpse_mark.h"
+#include "hud/world/skeeto_director_phase_hud.h"
+#include "hud/world/skeeto_downed_mark.h"
+#include "hud/world/skeeto_finale_rescue_hud.h"
+#include "hud/world/skeeto_map_hud.h"
+#include "hud/world/skeeto_rescue_notice.h"
+#include "hud/world/skeeto_route_progress_hud.h"
+#include "hud/world/skeeto_si_head_mark.h"
+#include "hud/world/skeeto_tank_notice_hud.h"
+#include "hud/world/skeeto_tank_rock_notice.h"
+#include "hud/world/skeeto_tank_rock_path.h"
+#include "hud/world/skeeto_world_notice.h"
+#include "killfeed/skeeto_killfeed_mod.h"
+#include "macro/skeeto_macro.h"
+#include "menu/pages/skeeto_feedback_picker.h"
+#include "menu/pages/skeeto_plugins_menu_runtime.h"
+#include "menu/shell/skeeto_menu_binding.h"
+#include "menu/shell/skeeto_menu_discovery_runtime.h"
+#include "menu/shell/skeeto_menu_hud_preview.h"
+#include "menu/shell/skeeto_menu_input_runtime.h"
+#include "menu/shell/skeeto_menu_language.h"
+#include "menu/shell/skeeto_menu_navigate.h"
+#include "menu/shell/skeeto_menu_paint_engine.h"
 #include "navigation/skeeto_navigation.h"
-#include "skeeto_version.generated.h"
-#include "shared/ui_ids/menu.generated.h"
-#include "view/skeeto_freecam.h"
-#include "shared/skeeto_local_draw_gate.h"
-#include "view/skeeto_fpb.h"
-#include "view/skeeto_fpb_dynamic.h"
-#include "view/skeeto_fpb_viewcompat.h"
+#include "platform/skeeto_background.h"
+#include "platform/skeeto_cache_offload.h"
+#include "platform/skeeto_game_paths.h"
+#include "platform/skeeto_inline_edit.h"
+#include "platform/skeeto_launch_options.h"
+#include "platform/skeeto_music_playback.h"
+#include "platform/skeeto_plugins.h"
+#include "platform/skeeto_workshop.h"
+#include "settings/skeeto_background_settings.h"
+#include "settings/skeeto_cap_hud_settings.h"
+#include "settings/skeeto_chapstats_settings.h"
+#include "settings/skeeto_clientux_settings.h"
+#include "settings/skeeto_elim_hud_settings.h"
+#include "settings/skeeto_hit_feedback_settings.h"
+#include "settings/skeeto_hud_gate_settings.h"
+#include "settings/skeeto_hud_visibility.h"
+#include "settings/skeeto_listen_local_settings.h"
+#include "settings/skeeto_memory_si_settings.h"
+#include "settings/skeeto_menu_shell_settings.h"
+#include "settings/skeeto_nativeui_settings.h"
+#include "settings/skeeto_overlay_hud_settings.h"
+#include "settings/skeeto_scan_outline_settings.h"
+#include "settings/skeeto_settings_file_save.h"
+#include "settings/skeeto_settings_registry.h"
+#include "settings/skeeto_settings_save_schedule.h"
+#include "settings/skeeto_settings_writer.h"
+#include "shared/skeeto_animation_clock.h"
+#include "shared/skeeto_bootstrap_common.h"
+#include "shared/skeeto_bootstrap_runtime.h"
+#include "shared/skeeto_runtime.h"
+#include "tab/skeeto_tab_board.h"
+#include "tab/skeeto_tab_board_state.h"
+#include "tab/skeeto_tab_input.h"
+#include "ui_esc/skeeto_escui_editor.h"
 #include "ui_main/skeeto_background_controls.h"
 #include "ui_main/skeeto_mainui_background.h"
-#include "platform/skeeto_inline_edit.h"
-#include "ui_main/skeeto_mainui_services.h"
-#include "ui_main/skeeto_mainui_dispatch.h"
 #include "ui_main/skeeto_mainui_battle_capture.h"
-#include "ui_main/skeeto_mainui_editor.h"
-#include "ui_main/skeeto_mainui_editor_host.h"
-#include "view/skeeto_xhair_texture.h"
-#include "ui_esc/skeeto_escui_editor.h"
-#include "macro/skeeto_macro.h"
-#include <ShlObj.h>
-#include "shared/skeeto_bootstrap_runtime.h"
-#include "shared/skeeto_bootstrap_common.h"
-#include "shared/skeeto_filesystem.h"
-// Pure viewmodel math/profile storage. Rebuild only on edit/load; Apply does fixed
-// matrix arithmetic, with no allocation, engine call, IO, or per-field probing.
-#include "view/skeeto_skviewmodel.h"
-#include "settings/skeeto_viewmodel_settings.h"
+#include "ui_main/skeeto_mainui_config.h"
+#include "ui_main/skeeto_mainui_dispatch.h"
+#include "ui_main/skeeto_mainui_hub.h"
+#include "ui_main/skeeto_mainui_layout.h"
+#include "ui_main/skeeto_mainui_paint.h"
+#include "ui_main/skeeto_mainui_paint_state.h"
+#include "ui_main/skeeto_mainui_services.h"
+#include "view/skeeto_cf_xhair.h"
+#include "view/skeeto_explosion_flash.h"
+#include "view/skeeto_freecam_fpb.h"
+#include "view/skeeto_scene_view.h"
+#include "view/skeeto_tps_aim.h"
 #include "view/skeeto_viewmodel_io.h"
 #include "view/skeeto_viewmodel_runtime.h"
+#include "view/skeeto_wmodel_scale.h"
+#include "view/skeeto_xhair_engine.h"
+#include "view/skeeto_xhair_runtime.h"
+#include "view/skeeto_xhair_style.h"
+#include "view/skeeto_xhair_texture.h"
 
-#include "shared/skeeto_fcvar_bits.h"
+#include <Windows.h>
+#include <atomic>
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+
+#ifdef _MSC_VER
+#pragma comment(lib, "psapi.lib")
+#endif
 
 std::atomic_bool g_ready{false};
 // Worker loop flag — cleared on process/DLL detach so we stop touching engine APIs during quit.
@@ -297,8 +235,6 @@ static void PublishPaintThread() {
 	if (g_paintTid.load(std::memory_order_relaxed) != tid)
 		g_paintTid.store(tid, std::memory_order_release);
 }
-// One EngineVGui::Paint can ask ISurface for the same dimensions from many HUD
-// modules. Cache only inside that Paint call; calls outside Paint remain direct.
 DispatchParticleFn g_dispatch = nullptr;
 PrecacheParticleFn g_precache = nullptr;
 void* g_engine = nullptr;
@@ -307,8 +243,6 @@ void* g_entlist = nullptr;
 void* g_trace = nullptr; // EngineTraceClient003 — CI gun hit TraceRay
 void* g_engineSound = nullptr; // IEngineSoundClient003
 void* g_cvar = nullptr;
-// g_surf → skeeto_surf_helpers.cpp
-#include "clientux/system/skeeto_game_events_bus_externs.h"
 
 HMODULE g_self = nullptr;
 using LevelInitPreFn = void(__fastcall*)(void*, void*, const char*);
@@ -342,8 +276,6 @@ static constexpr int kPaintInGamePanels = (1 << 1);
 static void InputFocusTick();
 static void EnsureClientLevelHooks();
 static bool InstallBackgroundEarlyPaintHook();
-void MainUiHubParameterized(int action,const char* parameter);
-void TankSpawnNoticeClear();
 
 static void PumpSkeetoOwnedConVars();
 
@@ -356,75 +288,16 @@ static void RegisterSkeetoCvarCommands();
 // No SaveSettings/ClientCmd inside the detour. No slot1–10 ConCommand wrap.
 // =============================================================================
 
-// g_optIcon / hit_mode / style channels -> skeeto_hit_feedback_settings.*
-// g_optBossHitActiveOnly → skeeto_clientux_settings.*
-// skeeto_particle_* -> skeeto_hit_feedback_settings.*
-
 static bool g_dbgNecolaOrig = false;
 static HMODULE g_necolaRuntime = nullptr;
-// g_optNecolaAutoload → skeeto_listen_local_settings.*
 // Last EngineVGui::Paint interval (ms). Used to skip heavy Trace work after hitch.
 std::atomic<DWORD> g_paintLastDtMs{ 0 };
 std::atomic<bool> g_paintGameUiVisible{ false };
 static DWORD g_focusLeftAt = 0;
-// Idle-flashlight module (client QoL). Defined far below; menu + Paint call in early.
 
-// Active SI counters. Only enabled metrics trigger a bounded 1..32 player-slot
-// sample once per second; no general entity-table traversal is used.
-
-// Extra HUD: speed / round timer settings → skeeto_elim_hud_settings.*.
-// Adrenaline duration HUD — ampule + ECG (not glass-stripe panels).
-// Shove fatigue / cooldown HUD — punch dial (not glass / not adren ampule).
-// Hazard tags — ground molotov / bile jar / Spitter acid duration.
-#include "shared/skeeto_client_perf_types.h"
-// local_* INI / necola_autoload → skeeto_listen_local_settings.*
-// Listen-host only: post-hook StartMeleeSwing so cooldown follows scripts/melee
-// stock primary cooldown limits. Default off; remote untouched.
-// Dedicated-like: keep normal playback rate; allow the next swing to interrupt mid-anim.
-// local_melee_script_timing / local_pausable → skeeto_listen_local_settings.*
-// local_director_* / local_debug_* → skeeto_listen_local_settings.*
-// Client UX (works on listen + remote; pure client draw).
-// campaign_*_outline* / interact_scan_* / client_alarm_car_glow_* → skeeto_scan_outline_settings.*
-#include "shared/skeeto_render_effects.h"
-// client_infected_hp / client_dmg_* / client_force_* / client_disable_* → skeeto_client_visual_settings.*
-int g_clientFlashlightBrightnessQ = 1; // 0..12 quarter steps; applied only with force flashlight
-// client_silent_si* → skeeto_clientux_settings.*
-// wmodel_scale* → skeeto_clientux_settings.*
 int g_wmsMenuSel = 0; // 0 master, 1 si, 2 common
-// 砍舌提示 HUD（SkeetoScript 第 2 页 [3]，设置页 kMenuPageTongueCutHud）。默认关。
-// client_*_volume matrix → skeeto_clientux_settings.*
-// g_optLocalViewRoll → skeeto_listen_local_settings.*
-// supply_scan_* settings → skeeto_scan_outline_settings.*
-// local_view_roll_* → skeeto_listen_local_settings.*
-// Main-menu-only Background Engine. Missing config key stays disabled.
-// g_optBackgroundEngine -> skeeto_background_settings.*
-// g_optSktCvarRemember -> skeeto_escmenu_settings.*
-// g_optPluginPlatform -> skeeto_menu_shell_settings.*
-#include "settings/skeeto_nativeui_settings.h"
-#include "ui_main/skeeto_mainui_layout.h"
-#include "ui_main/skeeto_mainui_sliders.h"
-#include "ui_main/skeeto_mainui_shortcuts.h"
-#include "ui_main/skeeto_mainui_slot_paint.h"
-#include "ui_main/skeeto_mainui_home_view.h"
-#include "ui_main/skeeto_mainui_config.h"
-#include "ui_main/skeeto_mainui_hub.h"
-#include "ui_main/skeeto_mainui_widgets_pump.h"
-#include "ui_main/skeeto_mainui_paint.h"
-#include "ui_main/skeeto_mainui_home_paint.h"
-#include "bus/skeeto_mainui_paint_bus_externs.h"
-// Config Override: loose cfg/skeeto_*.cfg + vanilla exec each chapter. Default off.
 
 // Fast gate: skip the whole custom HUD paint block when nothing is enabled (menu layout preview still runs).
-bool NativeWorldNamesWanted() {
-	return g_optNativeWorldNames && !g_worldHudRealism
-		&& g_run.load(std::memory_order_relaxed) && SkeetoFeaturesOn();
-}
-
-bool TeamWorldNamesWanted() {
-	return g_optTeamWorldNames && !g_optHideAllWorldHud && !g_worldHudRealism
-		&& g_run.load(std::memory_order_relaxed) && SkeetoFeaturesOn();
-}
-
 static bool HudAnyCustomPaintWanted() {
 	if (!g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()) return false;
 	if (HudMenuCustomPaintPage()) return true;
@@ -1439,12 +1312,6 @@ static void InputFocusTick() {
 		fgGame, focusGame, sample.capture != nullptr, int(g_paintInGame.load(std::memory_order_relaxed)), leftMs);
 }
 
-void MainUiMenuDiscoveryPump() { MenuDiscoveryPump(); }
-
-void MainUiMenuPaintEngine() { MenuPaintEngine(); }
-void MainUiMenuPollPaintKeys() { MenuPollPaintKeys(); }
-void MainUiMenuTick() { MenuTick(); }
-
 // autoexec.cfg can run before the normal Skeeto bootstrap reaches its final
 // interface setup. Register only the lightweight cvar commands as soon as the
 // client and ICvar are available; the full command set remains registered later.
@@ -1462,18 +1329,12 @@ static void RegisterSkeetoCvarCommands() {
 // Only a visible GameUI opening discovers panels (192 nodes / 6 levels).
 // Native ownership lives in skeeto_escui_native.h; no Paint file IO/entity work.
 
-#include "nativeui/skeeto_nativeui_commands.h"
-
 static void PumpSkeetoOwnedConVars() {
 	static bool registered = false;
 	if (registered || !g_run.load(std::memory_order_relaxed) || !SkeetoOwnedConVarsReady()) return;
 	registered = true;
 	RegisterSkeetoBackgroundVolumeConVar();
 	RegisterSkeetoAudioMixerConVars();
-}
-
-void TankSpawnNoticeClear() {
-	TankNoticeResetFlashes();
 }
 
 // Recv proxy / game events may enqueue; Paint drains. Keep enqueue/drain atomic.
