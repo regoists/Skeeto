@@ -33,6 +33,10 @@ static const HWND g_game = reinterpret_cast<HWND>(1);
 #define GetModuleHandleA(name) nullptr
 #define GetAsyncKeyState(key) (keys[key] ? 0x8000 : 0)
 #define g_engine (::engine)
+#include "shared/skeeto_ui_keys.h"
+static UiMenuKeys g_mainUiKeys;
+static int g_mainUiPlaybackDragId = -1;
+static bool MainUiBindShortcut(int, int) { assert(false); return false; }
 static HWND ResolveGameWindow() { return g_game; }
 static bool EngConnected() { return connected; }
 static bool EngInGame() { return inGame; }
@@ -87,7 +91,8 @@ static void MainUiEditorBack() {
     editing = false;
     ++backs;
 }
-static void MainUiEditorSuspendInput() {}
+static int suspends;
+static void MainUiEditorSuspendInput() { ++suspends; }
 // Fixed shortcuts must not query or update the player's key bindings.
 static const char* EngLookupBinding(const char*) { assert(false); return nullptr; }
 static int SourceBindingVirtualKey(const char*) { assert(false); return 0; }
@@ -148,7 +153,29 @@ static void Frame() {
 }
 
 int main() {
-    Frame();
+    g_mainUiPressed = g_mainUiPlaybackDragId = 929;
+    g_mainUiKeys.click.held = true;
+    g_mainUiInputSeed = false;
+    Frame(); // The mouse was released on the first binding refresh.
+    assert(g_mainUiInputSeed && g_mainUiPressed == 929);
+    UiMenuKeys sample;
+    assert(!MainUiPollActionKeys(sample));
+    assert(!g_mainUiInputSeed && g_mainUiPressed == -1 && g_mainUiPlaybackDragId == -1);
+    assert(MainUiPollActionKeys(sample) && !sample.click.released && !sample.click.pressed);
+
+    // Refreshing while still held preserves the drag and its eventual release.
+    keys[VK_LBUTTON] = true;
+    assert(MainUiPollActionKeys(sample) && sample.click.pressed);
+    g_mainUiKeys = sample;
+    g_mainUiPressed = g_mainUiPlaybackDragId = 929;
+    MainUiInterruptInput(MainUiInputPause::ReseedKeys);
+    assert(!MainUiPollActionKeys(sample));
+    assert(g_mainUiPressed == 929 && g_mainUiPlaybackDragId == 929);
+    keys[VK_LBUTTON] = false;
+    assert(MainUiPollActionKeys(sample) && sample.click.released);
+    g_mainUiKeys = sample;
+    MainUiPlaybackCancelDrag();
+    g_mainUiPressed = -1;
     assert(g_mainUiOwned && g_mainUiInputReady && !g_mainUiUnderlay);
     Home("status");
     assert(echoes == 6 && saves == 0);
@@ -172,10 +199,14 @@ int main() {
     MainUiShortcutRequest(2);
     Frame();
     assert(!editing && backs == 1);
-    // Losing focus temporarily is not a cancellation.
+    // Losing focus temporarily preserves the request but cancels a held click.
     foregroundWindow = false;
     Home("edit");
+    g_mainUiInputSeed = false;
+    g_mainUiPressed = 208;
+    const int beforeSuspend = suspends;
     Frame();
+    assert(suspends == beforeSuspend + 1 && g_mainUiInputSeed && g_mainUiPressed == -1);
     assert(!editing && !g_mainUiInputReady);
     foregroundWindow = true;
     Frame();
@@ -323,14 +354,17 @@ int main() {
     Home("edit");
     Frame();
     consoleOpen = false;
+    g_mainUiPressed = 5;
+    g_mainUiInputSeed = false;
     MainUiRequestQuit();
+    assert(!g_mainUiInputSeed && g_mainUiPressed == -1);
     assert(!g_mainUiInputReady && immediate == 1 && quits == 1);
     clockMs += 2899;
     Frame();
     assert(!g_mainUiInputReady && !editing);
     ++clockMs;
     MainUiBeforePaint(kPaintUiPanels);
-    assert(g_mainUiInputReady && !editing && begins == 5);
+    assert(g_mainUiInputSeed && g_mainUiInputReady && !editing && begins == 5);
     // A new command is valid even after the engine rejected an earlier quit.
     Home("edit");
     Frame();

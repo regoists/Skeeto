@@ -362,8 +362,8 @@ static void MainUiDragSlider(int action,int x,bool final=false) {
 
 void MainUiInterruptInput(MainUiInputPause reason) {
 	// A held click must not become a new press when the homepage regains control.
-	g_mainUiInputSeed = true;
-	g_mainUiPressed = -1;
+	if (reason != MainUiInputPause::QuitPending) g_mainUiInputSeed = true;
+	if (reason != MainUiInputPause::ReseedKeys) g_mainUiPressed = -1;
 	if (reason == MainUiInputPause::WithEditor || reason == MainUiInputPause::LeaveMenu)
 		MainUiEditorSuspendInput();
 	if (reason == MainUiInputPause::ModeChange || reason == MainUiInputPause::LeaveMenu)
@@ -657,8 +657,7 @@ static void MainUiDispatchSlot(const MainUiLayoutSlot& slot) {
 		g_mainUiNotice = 0;
 		g_mainUiFlyout = -1;
 		if (action != 902) MainUiRestore();
-		g_mainUiPressed = -1;
-		g_mainUiInputSeed = true;
+		MainUiInterruptInput(MainUiInputPause::HomeOnly);
 		g_mainUiPopupAt = 0;
 		EngClientCmdUnrestricted(command);
 		return;
@@ -749,6 +748,27 @@ bool MainUiMouse(int* mx, int* my) {
 	if (!GameWindowCursor(g_mainUiSw, g_mainUiSh, *mx, *my)) return false;
 	return *mx >= 0 && *my >= 0 && *mx < g_mainUiSw && *my < g_mainUiSh;
 }
+static bool MainUiPollActionKeys(UiMenuKeys& keys) {
+	const auto capture = MainUiCaptureInput(g_mainUiInputSeed);
+	if (capture != MainUiCaptureResult::Inactive) {
+		g_mainUiInputSeed = capture != MainUiCaptureResult::Listening;
+		return false;
+	}
+	keys = g_mainUiKeys;
+	keys.PollAsync(VK_ESCAPE);
+	if (!g_mainUiInputSeed) return true;
+
+	// A binding refresh can consume the release of an active drag. Discard
+	// the preview without dispatching a click or seeking on this seed frame.
+	if (g_mainUiPressed >= 0 && !keys.click.held) {
+		g_mainUiPressed = -1;
+		MainUiPlaybackCancelDrag();
+	}
+	g_mainUiKeys = keys;
+	g_mainUiInputSeed = false;
+	return false;
+}
+
 void MainUiPollHomeInput() {
 	MainUiDrawHome(&s_homeHits); // Register first, including any modal editor controls.
 	if (MainUiEditorActive()) {
@@ -756,16 +776,8 @@ void MainUiPollHomeInput() {
 		return;
 	}
 	g_mainUiFocus = MainUiFocusStep(0);
-	const auto capture = MainUiCaptureInput(g_mainUiInputSeed);
-	if (capture != MainUiCaptureResult::Inactive) {
-		g_mainUiInputSeed = capture != MainUiCaptureResult::Listening;
-		return;
-	}
-	auto keys=g_mainUiKeys;
-	keys.PollAsync(VK_ESCAPE);
-	if (g_mainUiInputSeed) {
-		g_mainUiKeys=keys; g_mainUiInputSeed=false; return;
-	}
+	UiMenuKeys keys;
+	if (!MainUiPollActionKeys(keys)) return;
 	int mx=0,my=0;
 	const bool mouse=MainUiMouse(&mx,&my);
 	const int hit=mouse ? MainUiHit(mx,my) : -1;
@@ -835,11 +847,9 @@ void MainUiEditorEnterHome() {
 }
 
 void MainUiEditorLeaveHome() {
-    g_mainUiInputSeed = true;
-    g_mainUiPressed = -1;
+    MainUiInterruptInput(MainUiInputPause::ModeChange);
     g_mainUiFocus = -1;
     g_mainUiPanel = 0;
-    g_mainUiFlyout = -1;
     MainUiInvalidateTextFits();
 }
 
