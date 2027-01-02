@@ -93,7 +93,9 @@ def foreign_stores(units, refs, headers, publications, env):
 
 def negative_control(env):
     with tempfile.TemporaryDirectory(prefix="skeeto-ownership-") as tmp:
-        folder = Path(tmp)
+        # Hosted Windows runners can expose TEMP through an 8.3 alias.
+        # /sourceDependencies emits the expanded path.
+        folder = Path(tmp).resolve()
         # These private headers declare the same names independently. A
         # comment, quoted declaration or actual call is no substitute.
         for name in ("local.h", "private.h"):
@@ -139,8 +141,8 @@ def negative_control(env):
                            cwd=folder, env=env, check=True, stdout=subprocess.PIPE)
             objects[unit] = (folder / source).with_suffix(".obj")
             report = json.loads((folder / "deps.json").read_text(encoding="utf-8-sig"))
-            inputs[unit] = {Path(h).relative_to(folder).as_posix() for h in report["Data"]["Includes"]
-                            if Path(h).is_relative_to(folder)}
+            includes = ((folder / h).resolve() for h in report["Data"]["Includes"])
+            inputs[unit] = {path.relative_to(folder).as_posix() for path in includes if path.is_relative_to(folder)}
         refs, _ = resolve(imports(objects, env))
         headers = declaration_headers(folder, inputs)
         missing = {(a, b, declaration_key(sym)[0]) for a, b, sym in declaration_gaps(inputs, refs, headers)}
