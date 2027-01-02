@@ -1,7 +1,7 @@
 #include "shared/skeeto_weapon_kind.h"
 #include "hud/team/skeeto_team_hud_icons.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
-#include "hud/satellite/skeeto_hud.h"
+#include "hud/team/skeeto_team_hud_fonts.h"
 #include "shared/ui_ids/common.generated.h"
 #include "shared/ui_ids/team.generated.h"
 #include <cstdio>
@@ -333,22 +333,22 @@ bool TeamHudTryDrawWepIconLetterbox(int x, int y, int w, int h, int kind, const 
 	return false;
 }
 
-void TeamHudDrawWepIconLetterbox(int x, int y, int w, int h, int kind, const char* meleeStem) {
-	if (TeamHudTryDrawWepIconLetterbox(x, y, w, h, kind, meleeStem) || kind == TW_Melee) return;
-
-	const wchar_t* lab = TeamHudWepLabel(kind);
-	if (!lab || !lab[0] || !g_teamFontSm) return;
-	SurfTextAt(g_teamFontSm, x + 2, y + (h > 16 ? 4 : 1), RGB(230, 230, 220), lab);
-}
-
-static void TeamHudDrawIconFallback(int x, int y, int w, int h, int kind) {
-	const wchar_t* lab = TeamHudWepLabel(kind);
-	if (!lab || !lab[0] || !g_teamFontSm) return;
-	if (WeaponIsKit(kind) || WeaponIsPills(kind) || kind == TW_Carry) {
+static void TeamHudDrawIconFallback(int x, int y, int w, int h, int kind, bool itemBackdrop) {
+	const wchar_t* label = TeamHudWepLabel(kind);
+	if (!label || !label[0]) return;
+	static SurfOwnedHudFont labelSlot;
+	const auto font = HudAcquireLayoutFont(TeamHudSmallFontPx(TeamHudFontPx()), labelSlot, 600);
+	if (!font) return;
+	if (itemBackdrop && (WeaponIsKit(kind) || WeaponIsPills(kind) || kind == TW_Carry)) {
 		SurfColor(20, 24, 32, 180);
 		SurfFill(x, y, x + w, y + h);
 	}
-	SurfTextAt(g_teamFontSm, x + 2, y + (h > 16 ? 4 : 1), RGB(230, 230, 220), lab);
+	SurfTextAt(font, x + 2, y + (h > 16 ? 4 : 1), RGB(230, 230, 220), label);
+}
+
+void TeamHudDrawWepIconLetterbox(int x, int y, int w, int h, int kind, const char* meleeStem) {
+	if (TeamHudTryDrawWepIconLetterbox(x, y, w, h, kind, meleeStem) || kind == TW_Melee) return;
+	TeamHudDrawIconFallback(x, y, w, h, kind, false);
 }
 
 void TeamHudDrawIconEx(int x, int y, int w, int h, int kind, const char* meleeStem, bool dualPistols, bool vanillaOnly) {
@@ -365,7 +365,7 @@ void TeamHudDrawIconEx(int x, int y, int w, int h, int kind, const char* meleeSt
 				TeamHudBlitIconContain(x, y, w, h, id, 0.f, 0.f, 1.f, 1.f, (float)tw / (float)th);
 			return;
 		}
-		TeamHudDrawIconFallback(x, y, w, h, kind);
+		TeamHudDrawIconFallback(x, y, w, h, kind, true);
 		return;
 	}
 
@@ -400,7 +400,7 @@ void TeamHudDrawIconEx(int x, int y, int w, int h, int kind, const char* meleeSt
 		return;
 	if (kind == TW_Melee) return;
 
-	TeamHudDrawIconFallback(x, y, w, h, kind);
+	TeamHudDrawIconFallback(x, y, w, h, kind, true);
 }
 
 void TeamHudDrawIcon(int x, int y, int w, int h, int kind, const char* meleeStem) {

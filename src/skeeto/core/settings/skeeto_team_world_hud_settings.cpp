@@ -4,6 +4,7 @@
 #include "settings/skeeto_team_world_hud_settings.h"
 #include "hud/shared/skeeto_interaction_skin.h"
 #include "hud/satellite/skeeto_hud.h"
+#include "hud/team/skeeto_team_hud_fonts.h"
 #include "hud/world/skeeto_tank_rock_path.h"
 #include "settings/skeeto_hud_visibility.h"
 #include "hud/shared/skeeto_hud_layout.h"
@@ -84,7 +85,7 @@ static const SkeetoSettingsField kTeamWorldHudFields[] = {
 	SkeetoField("world_tank_slayer_notice", g_optWorldTankSlayer),
 	SkeetoField("world_witch_startle", g_optWorldWitchStartle),
 	SkeetoField("world_black_white", g_optWorldBlackWhite),
-	SkeetoField("teamhud_font", g_teamHudFont).Clamp(kTeamHudFontMin, kTeamHudFontMax),
+	SkeetoField("teamhud_font", g_teamHudFont).Clamp(kHudFontMin, kHudFontMax),
 	SkeetoField("teamhud_sel", g_teamHudSel),
 	SkeetoField("teamhud_style", g_teamHudStyle),
 	SkeetoField("teamhud_scale", g_teamHudScale),

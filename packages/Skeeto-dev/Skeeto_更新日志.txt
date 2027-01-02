@@ -55,6 +55,7 @@ Skeeto 公开交流群：1134573906
 - 修复切换静态准星时偶尔混用新旧样式，以及第三人称渲染分辨率与游戏窗口不同时静态准星尺寸错误的问题。 (@regoists)
 - 修复静态准星窗口更新失败后残留旧图或不再显示的问题。 (@regoists)
 - 修复中断搜索预览后直接重开结果页时，旧预览遮住可选结果和编号的问题，并确保输入提示按时消失。 (@regoists)
+- 修复装备贴图缺失且队伍 HUD 未加载字体时，物品 HUD、计分板和击杀信息可能不显示回退文字的问题。 (@regoists)
 	Skeeto Core:
 Fixed:
 - Wait for a missing Workshop package to appear instead of repeating update setup every 30 seconds. (@WALZX123)
@@ -90,6 +91,7 @@ Fixed:
 - Fixed mixed static crosshair styles during changes and incorrect sizing when third-person rendering uses a different resolution from the game window. (@regoists)
 - Fixed the static crosshair remaining stale or invisible after a failed window update. (@regoists)
 - Fixed stale previews hiding selectable results and their numbers when reopening an interrupted search. Search input notices now expire on time. (@regoists)
+- Fixed missing fallback labels in the item HUD, scoreboard and kill feed when equipment textures were unavailable and the team HUD had not loaded its fonts. (@regoists)
 
 ## 2.3.8（2027-01-02） ——> 本次更新由 @regoists (regoists)、@NullExir (NullExir)、@西红柿炒蕃茄吖 (whistle003)、@Miku哒呦_ (WALZX123) 和 @Rain_wen (wen285) 共同开发。Developed by @regoists (regoists), @NullExir (NullExir), @西红柿炒蕃茄吖 (whistle003), @Miku哒呦_ (WALZX123) and @Rain_wen (wen285).
 	Skeeto核心：

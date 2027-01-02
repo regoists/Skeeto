@@ -101,13 +101,20 @@ int main(){
     assert(SurfAcquireOwnedHudFont(killFeed,53,650,1,"Microsoft YaHei")==largeText);
 }
 """
-if __name__ == "__main__":
+
+
+def font_surface() -> str:
+    """Run production font caching against the recording glyph backend."""
     surf = (ROOT / "src/skeeto/core/bus/helpers/skeeto_surf_helpers.cpp").read_text(encoding="utf-8")
     implementation = "\n".join((
         block(surf, r"^unsigned long SurfAcquireOwnedHudFont\("),
         block(surf, r"^unsigned long HudAcquireLayoutFont\("),
         block(surf, r"^unsigned long SurfAcquireWorldNamesFont\("),
     ))
+    return FIXTURE + implementation + "\n"
+
+
+if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="skeeto-owned-hud-font-") as temp:
-        compile_run(FIXTURE + implementation + CASES, Path(temp))
+        compile_run(font_surface() + CASES, Path(temp))
     print("PASS fresh glyph handles for distinct sizes, shared exact matches, video hold and reload")

@@ -7,14 +7,12 @@
 // Transitional declarations for the remaining shared HUDs. Each independent
 // HUD keeps its paint, layout and settings declarations with its owner.
 
-constexpr int kTeamHudFontMin = kHudFontMin;
-constexpr int kTeamHudFontMax = kHudFontMax;
 constexpr int kTeamHudStyleCount = 7;
 constexpr int kTeamHudScaleMin = kHudScaleMin;
 constexpr int kTeamHudScaleMax = kHudScaleMax;
 constexpr int kTeamHudScaleStep = kHudScaleStep;
 
-extern int g_teamHudFont, g_teamHudSel, g_teamHudStyle, g_teamHudScale, g_teamHudShow;
+extern int g_teamHudSel, g_teamHudStyle, g_teamHudScale, g_teamHudShow;
 extern int g_teamHudMaxOthers; // 1..kTeamHudCardMax teammate cards when not self-only
 extern int g_teamHudX[kTeamHudCardMax];
 extern int g_teamHudY[kTeamHudCardMax];
@@ -175,7 +173,6 @@ extern int g_dirHudScale;
 extern int g_dirHudX;
 extern int g_dirHudY;
 extern int g_dirHudLayoutFont;
-extern unsigned long g_teamFontSm;
 extern wchar_t g_witchStartleName[24];
 extern DWORD g_witchStartleT0;
 extern DWORD g_witchStartleUntil;
