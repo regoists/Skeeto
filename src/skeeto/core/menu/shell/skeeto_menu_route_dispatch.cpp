@@ -9,7 +9,6 @@
 #include "hud/world/skeeto_map_hud.h"
 #include "hud/satellite/skeeto_revive_hud.h"
 #include "hud/ammo/skeeto_ammo_hud.h"
-#include "bus/skeeto_hub_menu_externs.h"
 #include "shared/skeeto_runtime.h"
 #include "shared/skeeto_ui_text.h"
 #include "shared/skeeto_render_effects.h"

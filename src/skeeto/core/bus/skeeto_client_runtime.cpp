@@ -30,7 +30,6 @@
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "bus/skeeto_crash_report.h"
 #include "bus/skeeto_feature_gate.h"
-#include "bus/skeeto_hub_menu_externs.h"
 #include "bus/skeeto_game_window.h"
 #include "bus/skeeto_paint_snapshot.h"
 #include "bus/skeeto_paint_thread.h"
@@ -294,8 +293,6 @@ static HMODULE g_necolaRuntime = nullptr;
 std::atomic<DWORD> g_paintLastDtMs{ 0 };
 std::atomic<bool> g_paintGameUiVisible{ false };
 static DWORD g_focusLeftAt = 0;
-
-int g_wmsMenuSel = 0; // 0 master, 1 si, 2 common
 
 // Fast gate: skip the whole custom HUD paint block when nothing is enabled (menu layout preview still runs).
 static bool HudAnyCustomPaintWanted() {

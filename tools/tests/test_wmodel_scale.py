@@ -13,15 +13,16 @@ BOUNDARIES = r"""
 #include <cstdio>
 #include <cstring>
 #include <intrin.h>
+#include <limits>
+#include "settings/skeeto_clientux_settings.h"
 #include "shared/skeeto_recv_proxy.h"
 
-static float g_optWModelScaleSi = 1.f, g_optWModelScaleCommon = 1.f;
-static bool g_optWModelScale = true;
+float g_optWModelScaleSi = 1.f, g_optWModelScaleCommon = 1.f;
+bool g_optWModelScale = true;
 static std::atomic_bool g_run{true}, g_paintInGame{true};
 static DWORD g_paintTid = 0;
 static int g_offTeam = 0, g_offModelScale = 4;
 static bool SkeetoFeaturesOn() { return true; }
-static float WModelScaleClamp(float v) { return v; }
 static void Log(const char*, ...) {}
 
 struct Ent { void** vt; float scale; unsigned long handle; const char* cls;
@@ -91,6 +92,9 @@ static void AssertScale(float want) {
         assert(want == 1.f ? g_wmsDesiredScale[i] == 1.f : g_wmsManaged[i] == 2 && g_wmsDesiredScale[i] == want);
 }
 int main() {
+    assert(WModelScaleClamp(std::numeric_limits<float>::quiet_NaN()) == 1.f);
+    assert(WModelScaleClamp(-5.f) == 0.1f && WModelScaleClamp(8.f) == 5.f);
+    assert(WModelScaleClamp(1.875f) == 1.875f);
     g_paintTid = GetCurrentThreadId();
     table[2] = (void*)&EntRef;
     for (int i = 0; i < 2048; ++i) {

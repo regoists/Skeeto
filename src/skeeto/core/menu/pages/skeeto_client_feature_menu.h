@@ -22,7 +22,6 @@
 
 #include "settings/skeeto_clientux_settings.h"
 #include "clientux/listen/skeeto_silent_si.h"
-#include "bus/skeeto_hub_menu_externs.h"
 #include "clientux/system/skeeto_script_extras_externs.h"
 #include "clientux/system/skeeto_script_extras.h"
 #include "hud/satellite/skeeto_hud.h"

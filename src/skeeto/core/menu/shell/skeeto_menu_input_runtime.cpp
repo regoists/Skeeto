@@ -17,7 +17,6 @@
 #include "menu/shell/skeeto_menu_discovery_runtime.h"
 #include "menu/shell/skeeto_menu_shell_pages.h"
 #include "menu/shell/skeeto_menu_shell_externs.h"
-#include "bus/skeeto_hub_menu_externs.h"
 #include "shared/skeeto_runtime.h"
 #include "shared/skeeto_ui_text.h"
 #include "menu/shell/skeeto_menu_pages.h"

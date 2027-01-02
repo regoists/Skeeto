@@ -27,12 +27,6 @@ static constexpr ClassifiedVolumes DefaultClassifiedVolumes() {
 }
 ClassifiedVolumes g_classifiedVolumes = DefaultClassifiedVolumes();
 
-static void ClampWModelScaleFloat(float* value) {
-	if (!(*value == *value)) *value = 1.f;
-	if (*value < 0.10f) *value = 0.10f;
-	if (*value > 5.00f) *value = 5.00f;
-}
-
 static void ClientUxWModelScaleSave(SkeetoSettingsSnapshot& out) {
 	out.Print("wmodel_scale_si=%.3f\n", g_optWModelScaleSi);
 	out.Print("wmodel_scale_common=%.3f\n", g_optWModelScaleCommon);
@@ -82,8 +76,7 @@ static void ClientUxSettingsLoad(const char* key, const char* value) {
 		: !_stricmp(key, "wmodel_scale_common") ? &g_optWModelScaleCommon : nullptr;
 	float scale = 0.f;
 	if (!target || sscanf(value, "%f", &scale) != 1) return;
-	ClampWModelScaleFloat(&scale);
-	*target = scale;
+	*target = WModelScaleClamp(scale);
 }
 
 static void ClientUxSettingsReset() {

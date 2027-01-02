@@ -194,7 +194,8 @@ plugin = locate("skeeto_plugins_menu.cpp").read_text(encoding="utf-8-sig")
 plugin_page = locate("skeeto_plugins_menu.h").read_text(encoding="utf-8-sig")
 plugin_rows = block(plugin_page.split("if (ready && !skplugins::Pending())")[1], r"^\s*for \(int row")
 world = locate("skeeto_client_convenience_menu.h").read_text(encoding="utf-8-sig")
-world_rows = block(world, r"^for \(int i = MenuRowBegin\(kWModelScaleMenuItems")
+world_paint = locate("skeeto_client_convenience_menu.cpp").read_text(encoding="utf-8-sig")
+world_rows = block(world_paint, r"^\s*for \(int i = MenuRowBegin\(kWModelScaleMenuItems")
 radar = locate("skeeto_supply_radar_menu.cpp").read_text(encoding="utf-8-sig")
 radar_row = block(radar, r"^\s*if \(index >= 0\)")
 with tempfile.TemporaryDirectory(prefix="skeeto-menu-rows-") as temp:
@@ -288,7 +289,8 @@ int main() {
     };
     const auto onoff=MenuOnOff;
     const auto col=MenuToggleStyle;
-    auto worldRows=[&](int g_wmsMenuSel) {
+    auto worldRows=[&](WModelScaleMenuAction g_wmsSelection) {
+        auto& ui = painter;
         wchar_t buf[192]{}; int y=50,lh=20;
         bool g_optWModelScale=true;
         float g_optWModelScaleSi=1.f,g_optWModelScaleCommon=1.f;
@@ -349,7 +351,8 @@ int main() {
             // Independent selections must not follow MenuChoiceDigit() (fixed at 2 above).
             for (int selection : {0,1,2}) {
                 focused=switches=0; hint.clear();
-                worldRows(selection);
+                worldRows(selection == 1 ? WModelScaleMenuAction::Si : selection == 2 ?
+                          WModelScaleMenuAction::Common : WModelScaleMenuAction::ToggleEnabled);
                 assert(focused==int(skin && selection!=0) && switches==int(skin));
                 assert(std::count(hint.begin(),hint.end(),L'<')==int(selection!=0));
                 for (int index : {0,1,2}) {

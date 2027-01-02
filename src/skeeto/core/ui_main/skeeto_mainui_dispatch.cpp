@@ -11,7 +11,6 @@
 #include "menu/shell/skeeto_menu_navigate.h"
 #include "bus/skeeto_paint_snapshot.h"
 #include "bus/skeeto_paint_pawn.h"
-#include "bus/skeeto_hub_menu_externs.h"
 #include "ui_main/skeeto_mainui_paint_state.h"
 #include "ui_main/skeeto_mainui_shell_state.h"
 #include "chapstats/skeeto_chapstats_score_config.h"

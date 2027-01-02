@@ -8,7 +8,6 @@
 #include "menu/shell/skeeto_menu_navigate.h"
 #include "settings/skeeto_settings_save_schedule.h"
 #include "settings/skeeto_hud_visibility.h"
-#include "bus/skeeto_hub_menu_externs.h"
 #include "clientux/system/skeeto_script_extras.h"
 #include "clientux/system/skeeto_screenfade.h"
 #include "clientux/system/skeeto_throw_land.h"

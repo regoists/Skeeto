@@ -1,5 +1,4 @@
 #include "view/skeeto_wmodel_scale.h"
-#include "menu/pages/skeeto_client_convenience_menu.h"
 #include "clientux/system/skeeto_corpse_common.h"
 #include "bus/engine/skeeto_netvars.h"
 #include "bus/helpers/skeeto_memread.h"

@@ -267,7 +267,7 @@ def client_perf(folder):
     force = read('skeeto_force_cvars.cpp')
     guard = read('skeeto_crash_guard_runtime.cpp')
     menu = read('skeeto_crash_guard_menu.cpp')
-    pages = read('skeeto_client_convenience_menu.h')
+    pages = read('skeeto_crash_guard_menu.h')
     memory = read('skeeto_memory_hud.cpp')
     world = read('skeeto_world_lifecycle.cpp')
     map_apply = between(function(world, 'void ClientUxApplyMapStableCvars() {'), 'ClientUxApplyForceCvars(true);', 'ClientUxApplyDirectorHud(true);')
@@ -275,9 +275,8 @@ def client_perf(folder):
     production = '\n'.join((
         between(guard, 'bool g_cacheOffloadLaunch = false;', 'const wchar_t* CacheOffloadStateName('),
         between(guard, 'static DWORD g_crashGuardClearDecalsLastAt', 'static void CrashGuardClearDecalsPump()'),
-        between(pages, 'enum class CrashGuardMenuAction', 'enum class WModelScaleMenuAction'),
+        between(pages, 'enum class CrashGuardMenuAction', 'void CrashGuardHubMenuPaint('),
         between(read('skeeto_interact_scan_menu.h'), 'enum class ClientPerfMenuAction', 'enum class FreeCamMenuAction'),
-        between(read('skeeto_crash_guard_menu.h'), 'enum class CacheOffloadMenuAction', 'template <class Line'),
         between(force, 'struct ClientPerfEntry {', 'static bool ClientUxMeleeSwingWritable()'),
         function(memory, 'void MemoryHudRequestManualClear()'),
         function(memory, 'void MemoryHudToggleAutoClear()'),

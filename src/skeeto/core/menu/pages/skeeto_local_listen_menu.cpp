@@ -8,7 +8,6 @@
 #include "shared/ui_ids/listen.generated.h"
 #include "skeeto_version.generated.h"
 #include "settings/skeeto_listen_local_settings.h"
-#include "bus/skeeto_hub_menu_externs.h"
 #include "clientux/listen/skeeto_listen_local.h"
 #include "clientux/listen/skeeto_listen_slots_policy.h"
 #include "shared/skeeto_runtime.h"

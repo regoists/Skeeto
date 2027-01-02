@@ -9,7 +9,6 @@
 #include "settings/skeeto_listen_local_settings.h"
 #include "menu/shell/skeeto_menu_navigate.h"
 #include "menu/shell/skeeto_menu_layout.h"
-#include "bus/skeeto_hub_menu_externs.h"
 #include "clientux/system/skeeto_back_items.h"
 
 enum class NecolaStartupMenuAction : unsigned char { ToggleAutoload };

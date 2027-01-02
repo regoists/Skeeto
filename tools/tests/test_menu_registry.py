@@ -15,8 +15,13 @@ def source(name: str) -> str:
     return locate(name).read_text(encoding="utf-8-sig")
 
 def assert_shared_menu_lookup(owner: str, paint: str, key: str) -> None:
-    assert paint in source(owner + ".h"), (owner, "paint", paint)
-    assert key in source(owner + ".cpp"), (owner, "key", key)
+    impl = source(owner + ".cpp")
+    assert key in impl, (owner, "key", key)
+    for unit in (source(owner + ".h"), impl):
+        pattern = r"^(?:static )?void \w*Paint\w*\([^;{}]*\)\s*\{"
+        if any(paint in cpp_block(unit[match.start():], pattern) for match in re.finditer(pattern, unit, re.M)):
+            return
+    raise AssertionError((owner, "paint", paint))
 
 SURVIVOR_GLOW_MENU = source("skeeto_survivor_glow_menu.h")
 SI_WARNING_MENU = source("skeeto_si_warning_hud_menu.h")
@@ -79,7 +84,7 @@ sound_aux_items = table_body(source("skeeto_sound_volume_menu.h"), "kSoundVolume
 career_sections = table_body(source("skeeto_career_archive_menu.h"), "kCareerArchiveSections")
 convenience_items = table_body(source("skeeto_client_convenience_menu.h"), "kClientConvenienceMenuItems")
 force_cvar_items = table_body(source("skeeto_client_convenience_menu.h"), "kForceCvarMenuItems")
-crash_guard_items = table_body(source("skeeto_client_convenience_menu.h"), "kCrashGuardMenuItems")
+crash_guard_items = table_body(source("skeeto_crash_guard_menu.h"), "kCrashGuardMenuItems")
 overlay_root_items = table_body(source("skeeto_overlay_hud_menu.cpp"), "kOverlayHudRootMenuItems")
 local_listen_items = table_body(source("skeeto_local_listen_menu.h"), "kLocalListenMenuItems")
 last_music_items = table_body(source("skeeto_last_music_menu.h"), "kLastMusicMenuItems")
@@ -723,7 +728,9 @@ for _stem, _owner, _paint_fn, _key_body in _SETUP_ACTION_TABLES:
     _action_enum = _stem + "MenuAction"
     _table_name = "k" + _stem + "MenuItems"
     _header = source(_owner + ".h")
-    _paint_body = function_body(_header, f"void {_paint_fn}(")
+    _unit = locate(_owner + ".cpp")
+    _code = _header + "\n" + source(_unit.name) if _unit.is_file() else _header
+    _paint_body = function_body(_code, f"void {_paint_fn}(")
     _tbody = table_body(_header, _table_name)
     _actions = re.findall(rf"{_action_enum}::(\w+)", _tbody)
     assert _actions, f"no actions in {_table_name}"

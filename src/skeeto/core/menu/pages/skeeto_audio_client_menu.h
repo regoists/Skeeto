@@ -6,7 +6,6 @@
 #include "clientux/system/skeeto_dsp_lock.h"
 #include "menu/shell/skeeto_menu_navigate.h"
 #include "menu/shell/skeeto_menu_layout.h"
-#include "bus/skeeto_hub_menu_externs.h"
 #include "clientux/system/skeeto_gun_feel.h"
 
 enum class DspLockMenuAction : unsigned char { ToggleLock, ToggleOff };
