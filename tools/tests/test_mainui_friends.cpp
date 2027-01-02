@@ -11,6 +11,7 @@
 #include "ui_main/skeeto_mainui_hits.h"
 #include "ui_main/skeeto_mainui_paint_state.h"
 #include "ui_main/skeeto_mainui_shell_state.h"
+#include "ui_main/skeeto_mainui_dispatch.h"
 #include "ui_main/skeeto_mainui_services.h"
 #include "ui_main/skeeto_mainui_skin.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
@@ -106,7 +107,8 @@ static FARPROC Lookup(HMODULE api, const char* symbol) {
 char g_mainUiAvatarUri[kMainUiAvatarUriChars]{};
 std::atomic_bool g_mainUiInputReady{true}, g_mainUiUnderlay{false};
 int g_mainUiPressed = -1, g_mainUiFocus = -1;
-int g_mainUiSw = 1360, g_mainUiSh = 768, g_mainUiPanel, g_mainUiFlyout = -1, g_mainUiNotice;
+int g_mainUiSw = 1360, g_mainUiSh = 768, g_mainUiPanel, g_mainUiFlyout = -1;
+const MainUiNotice& g_mainUiNotice = MainUiNoNotice;
 int g_sktFontEpoch = 1, g_mainUiFontPx[4];
 unsigned long g_mainUiFonts[4];
 bool g_mainUiShowHints, g_mainUiShowVersion, g_mainUiShowGameName, g_mainUiShowLogo;

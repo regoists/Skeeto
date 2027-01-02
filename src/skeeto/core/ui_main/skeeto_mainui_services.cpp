@@ -61,6 +61,10 @@ constexpr char kServerRequest[]="\xff\xff\xff\xff\x54" "Source Engine Query";
 uint64_t Now(){return (uint64_t)time(nullptr);}
 bool Utf8(const char* s,wchar_t* d,int n){return s&&MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,s,-1,d,n)>0;}
 void Clean(char* s,int cap){s[cap-1]=0;for(int i=0;s[i];++i)if((unsigned char)s[i]<32||s[i]==127)s[i]=' ';}
+void Complete(MainUiServiceResult result) {
+    data.result = result;
+    ++data.resultRevision;
+}
 void Publish(){++data.revision;AcquireSRWLockExclusive(&lock);published=data;ReleaseSRWLockExclusive(&lock);}
 bool Post(const Job& job, const void* body = nullptr, size_t bytes = 0) {
     if (bytes > kMainUiProfileBytes || (!body && bytes) || !TryAcquireSRWLockExclusive(&lock)) return false;
@@ -118,14 +122,39 @@ struct DiskV3 {unsigned magic=0x534B4831,version=3;int recent=0,battles=0;MainUi
 struct Disk {unsigned magic=0x534B4831,version=4;int recent=0,battles=0;MainUiServerRecord servers[10]{};MainUiBattleRecord reports[10]{};MainUiBattleDays days{};unsigned checksum=0;};
 void ImportV3(MainUiBattleRecord& dst,const MainUiBattleRecordV3& src){dst={};dst.time=src.time;memcpy(dst.map,src.map,sizeof(dst.map));memcpy(dst.server,src.server,sizeof(dst.server));memcpy(dst.player,src.player,sizeof(dst.player));memcpy(dst.version,src.version,sizeof(dst.version));dst.result=src.result;dst.seconds=src.seconds;dst.score=src.score;dst.scoreEnabled=src.scoreEnabled;dst.pageMask=src.pageMask;dst.statCount=src.statCount;memcpy(dst.stats,src.stats,sizeof(dst.stats));memcpy(dst.headshots,src.headshots,sizeof(dst.headshots));memcpy(dst.weights,src.weights,sizeof(dst.weights));dst.mateCount=src.mateCount;memcpy(dst.mates,src.mates,sizeof(dst.mates));}
 unsigned Hash(const void* b,size_t n){unsigned h=2166136261u;auto* p=(const unsigned char*)b;for(size_t i=0;i<n;++i)h=(h^p[i])*16777619u;return h;}
-void Save(){if(!historyWritable){data.status=3;return;}Disk d{};d.days=battleDays;d.recent=data.recentCount;d.battles=data.battleCount;memcpy(d.servers,data.recent,sizeof(d.servers));memcpy(d.reports,data.battles,sizeof(d.reports));d.checksum=Hash(&d,offsetof(Disk,checksum));wchar_t path[MAX_PATH]{};if(!DataPath(L"history.bin",path)||!AtomicWrite(path,&d,sizeof(d)))data.status=3;}
+void Save() {
+    if (!historyWritable) {
+        Complete(MainUiServiceResult::IoError);
+        return;
+    }
+    Disk d{};
+    d.days = battleDays;
+    d.recent = data.recentCount;
+    d.battles = data.battleCount;
+    memcpy(d.servers, data.recent, sizeof(d.servers));
+    memcpy(d.reports, data.battles, sizeof(d.reports));
+    d.checksum = Hash(&d, offsetof(Disk, checksum));
+    wchar_t path[MAX_PATH]{};
+    if (!DataPath(L"history.bin", path) || !AtomicWrite(path, &d, sizeof(d)))
+        Complete(MainUiServiceResult::IoError);
+}
 // Clean text and range-check one stored chapter. Mates are fixed copies; no pointers are stored.
 bool BattleValid(MainUiBattleRecord& b){Clean(b.map,96);Clean(b.server,96);Clean(b.player,192);Clean(b.version,32);Clean(b.campaign,192);Clean(b.chapter,192);Clean(b.serverName,192);
  if(b.statCount<0||b.statCount>32||b.seconds<0||b.mateCount<0||b.mateCount>kMainUiBattleMates)return false;
  for(int m=0;m<kMainUiBattleMates;++m){Clean(b.mates[m].name,64);b.mates[m].mvp=b.mates[m].mvp!=0;b.mates[m].bot=b.mates[m].bot!=0;b.mates[m].local=b.mates[m].local!=0;}return true;}
 void Load(){
  loaded=true;wchar_t path[MAX_PATH]{};if(!DataPath(L"history.bin",path))return;
- FILE* f=_wfopen(path,L"rb");if(!f){if(errno!=ENOENT){historyWritable=false;data.status=3;}return;}fseek(f,0,SEEK_END);const long size=ftell(f);fseek(f,0,SEEK_SET);
+ FILE* f = _wfopen(path, L"rb");
+ if (!f) {
+     if (errno != ENOENT) {
+         historyWritable = false;
+         Complete(MainUiServiceResult::IoError);
+     }
+     return;
+ }
+ fseek(f, 0, SEEK_END);
+ const long size = ftell(f);
+ fseek(f, 0, SEEK_SET);
  Disk d{};bool ok=false,hasDays=false;
  if(size==(long)sizeof(Disk)){ok=fread(&d,1,sizeof(d),f)==sizeof(d)&&d.magic==0x534B4831&&d.version==4&&d.recent>=0&&d.recent<=10&&d.battles>=0&&d.battles<=10&&d.checksum==Hash(&d,offsetof(Disk,checksum))&&MainUiBattleDaysValid(d.days);hasDays=ok;}
  else if(size==(long)sizeof(DiskV3)){
@@ -141,9 +170,22 @@ void Load(){
   if(ok){d.recent=v.recent;memcpy(d.servers,v.servers,sizeof(d.servers));d.battles=0;
    for(int i=0;i<v.battles;++i)if(v.reports[i].result==0){auto& b=d.reports[d.battles++];memcpy(&b,&v.reports[i],offsetof(MainUiBattleRecord,mateCount));b.mateCount=0;}}}
  fclose(f);
- if(!ok){historyWritable=false;data.status=3;return;}
+ if (!ok) {
+     historyWritable = false;
+     Complete(MainUiServiceResult::IoError);
+     return;
+ }
  for(int i=0;i<d.recent;++i){Clean(d.servers[i].address,96);Clean(d.servers[i].name,192);Clean(d.servers[i].map,96);}
- int kept=0;for(int i=0;i<d.battles;++i){auto& b=d.reports[i];if(!BattleValid(b)){historyWritable=false;data.status=3;return;}if(b.result==0)d.reports[kept++]=b;} // Failures are never kept.
+ int kept = 0;
+ for (int i = 0; i < d.battles; ++i) {
+     auto& b = d.reports[i];
+     if (!BattleValid(b)) {
+         historyWritable = false;
+         Complete(MainUiServiceResult::IoError);
+         return;
+     }
+     if (b.result == 0) d.reports[kept++] = b;
+ } // Failures are never kept.
  for(int i=kept;i<10;++i)d.reports[i]=MainUiBattleRecord{};d.battles=kept;
  battleDays=d.days;
  if(!hasDays)for(int i=0;i<d.battles;++i)MainUiBattleDaysAdd(battleDays,d.reports[i],(time_t)Now());
@@ -259,23 +301,62 @@ bool StartProfileDialog(const Job& job) {
     }
     if (body) HeapFree(GetProcessHeap(), 0, body);
     sktext::DialogClosed();
-    data.status = 3;
+    Complete(MainUiServiceResult::IoError);
     return false;
 }
 void CancelProfileDialog(){profileDialog.cancel=true;HWND window=profileDialog.window.load();if(window)PostMessageW(window,WM_CLOSE,0,0);}
-void Profile(const Job& job,const wchar_t* selected=nullptr,const char* exportBody=nullptr){
- wchar_t path[MAX_PATH]{};bool save=job.kind==0||job.kind==3;
- if(!save&&job.generation!=profileGeneration.load())return;
- if(job.kind==0||job.kind==1){if(!selected){StartProfileDialog(job);return;}wcscpy_s(path,selected);
- }else if(!ProfilePath(job.parameter,path)){data.status=2;return;}
- if(save){const char* body=exportBody?exportBody:workerBody;size_t length=strnlen(body,kMainUiProfileBytes);if(length>=kMainUiProfileBytes||!AtomicWrite(path,body,length))data.status=3;else data.status=1;}
- else {
-  FILE* f=_wfopen(path,L"rb");if(!f){data.status=3;return;}
-  char* body=workerBody;size_t n=fread(body,1,kMainUiProfileBytes-1,f);bool ok=!ferror(f)&&fgetc(f)==EOF;fclose(f);body[n]=0;
-  if(!ok||memchr(body,0,n)||strncmp(body,"SKEETO_MAINMENU_UI=1\n",21)){data.status=2;return;}
-  AcquireSRWLockExclusive(&lock);if(job.generation!=profileGeneration.load()){ReleaseSRWLockExclusive(&lock);return;}if(preparedReady&&preparedGeneration!=job.generation)preparedReady=false;if(!preparedReady){memcpy(prepared,body,n+1);preparedReady=true;preparedGeneration=job.generation;data.status=1;}else data.status=4;ReleaseSRWLockExclusive(&lock);
- }
- ScanProfiles();
+void Profile(const Job& job, const wchar_t* selected = nullptr, const char* exportBody = nullptr) {
+    wchar_t path[MAX_PATH]{};
+    bool save = job.kind == 0 || job.kind == 3;
+    if (!save && job.generation != profileGeneration.load()) return;
+    if (job.kind == 0 || job.kind == 1) {
+        if (!selected) {
+            StartProfileDialog(job);
+            return;
+        }
+        wcscpy_s(path, selected);
+    } else if (!ProfilePath(job.parameter, path)) {
+        Complete(MainUiServiceResult::Invalid);
+        return;
+    }
+    if (save) {
+        const char* body = exportBody ? exportBody : workerBody;
+        size_t length = strnlen(body, kMainUiProfileBytes);
+        if (length >= kMainUiProfileBytes || !AtomicWrite(path, body, length))
+            Complete(MainUiServiceResult::IoError);
+        else
+            Complete(MainUiServiceResult::Ok);
+    } else {
+        FILE* f = _wfopen(path, L"rb");
+        if (!f) {
+            Complete(MainUiServiceResult::IoError);
+            return;
+        }
+        char* body = workerBody;
+        size_t n = fread(body, 1, kMainUiProfileBytes - 1, f);
+        bool ok = !ferror(f) && fgetc(f) == EOF;
+        fclose(f);
+        body[n] = 0;
+        if (!ok || memchr(body, 0, n) || strncmp(body, "SKEETO_MAINMENU_UI=1\n", 21)) {
+            Complete(MainUiServiceResult::Invalid);
+            return;
+        }
+        AcquireSRWLockExclusive(&lock);
+        if (job.generation != profileGeneration.load()) {
+            ReleaseSRWLockExclusive(&lock);
+            return;
+        }
+        if (preparedReady && preparedGeneration != job.generation) preparedReady = false;
+        if (!preparedReady) {
+            memcpy(prepared, body, n + 1);
+            preparedReady = true;
+            preparedGeneration = job.generation;
+            Complete(MainUiServiceResult::Ok);
+        } else
+            Complete(MainUiServiceResult::Busy);
+        ReleaseSRWLockExclusive(&lock);
+    }
+    ScanProfiles();
 }
 
 void PollProfileDialog(){
@@ -286,7 +367,7 @@ void PollProfileDialog(){
  if(profileDialog.job.type==8)PublishText(profileDialog.job,profileDialog.result<0?MainUiTextResult::Failed:
   !profileDialog.cancel.load()&&profileDialog.result==1?MainUiTextResult::Accepted:MainUiTextResult::Cancelled,profileDialog.text);
  else if(!profileDialog.cancel.load()&&profileDialog.result==1)Profile(profileDialog.job,profileDialog.path,profileDialog.body);
- else if(profileDialog.result<0)data.status=3;
+ else if(profileDialog.result<0)Complete(MainUiServiceResult::IoError);
  if(profileDialog.body)HeapFree(GetProcessHeap(),0,profileDialog.body);profileDialog.body=nullptr;Publish();
 }
 bool ApplyLabels(const Job& job){bool changed=false;if(job.labelCount<=0)return false;
@@ -302,23 +383,62 @@ bool Report(wchar_t* path,const MainUiCareerReport& career,const char* avatarUri
  const bool rendered=MainUiReportWrite(f,data.battles,data.battleCount,time(nullptr),battleDays,&career,avatarUri);
  bool ok=rendered;if(fclose(f))ok=false;if(ok)ok=MoveFileExW(temp,path,MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH)!=0;if(!ok)DeleteFileW(temp);return ok;
 }
-void Open(const Job& job){
- wchar_t path[MAX_PATH*2]{};if(job.kind==3){swprintf_s(path,L"%s\\Skeeto_更新日志.txt",root);}
- else if(job.kind==5){
-  if(!root[0] || swprintf_s(path,L"%s\\Skeeto_Logs",root)<0){data.status=3;return;}
-  if(!CreateDirectoryW(path,nullptr)&&GetLastError()!=ERROR_ALREADY_EXISTS){data.status=3;return;}
-  const DWORD attrs=GetFileAttributesW(path);
-  if(attrs==INVALID_FILE_ATTRIBUTES||!(attrs&FILE_ATTRIBUTE_DIRECTORY)||(attrs&FILE_ATTRIBUTE_REPARSE_POINT)){data.status=3;return;}
- }
- else if(job.kind==4){if(ApplyLabels(job))Save();wchar_t report[MAX_PATH]{};const char* avatarUri=job.bytes&&workerBody[0]=='d'?workerBody:nullptr;if(!Report(report,job.career,avatarUri)){data.status=3;return;}wcscpy_s(path,report);}
- else {
-  if(!MainUiExternalValid(job.kind,job.parameter)||!Utf8(job.parameter,path,(int)_countof(path))){data.status=2;return;}
-  if(job.kind==1&&!(path[0]&&path[1]==':')&&wcsncmp(path,L"\\\\",2)){wchar_t relative[MAX_PATH*2]{};wcscpy_s(relative,path);if(swprintf_s(path,L"%s\\%s",root,relative)<0){data.status=2;return;}}
- }
- if((job.kind==1||job.kind==3||job.kind==4)&&GetFileAttributesW(path)==INVALID_FILE_ATTRIBUTES){data.status=3;return;}
- HRESULT com=CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED|COINIT_DISABLE_OLE1DDE);
- SHELLEXECUTEINFOW info{};info.cbSize=sizeof(info);info.fMask=SEE_MASK_FLAG_NO_UI|SEE_MASK_ASYNCOK;info.lpVerb=L"open";info.lpFile=path;info.lpDirectory=root;info.nShow=SW_SHOWNORMAL;
- data.status=ShellExecuteExW(&info)?1:3;if(SUCCEEDED(com))CoUninitialize();
+void Open(const Job& job) {
+    wchar_t path[MAX_PATH * 2]{};
+    if (job.kind == 3) {
+        swprintf_s(path, L"%s\\Skeeto_更新日志.txt", root);
+    } else if (job.kind == 5) {
+        if (!root[0] || swprintf_s(path, L"%s\\Skeeto_Logs", root) < 0) {
+            Complete(MainUiServiceResult::IoError);
+            return;
+        }
+        if (!CreateDirectoryW(path, nullptr) && GetLastError() != ERROR_ALREADY_EXISTS) {
+            Complete(MainUiServiceResult::IoError);
+            return;
+        }
+        const DWORD attrs = GetFileAttributesW(path);
+        if (attrs == INVALID_FILE_ATTRIBUTES || !(attrs & FILE_ATTRIBUTE_DIRECTORY) ||
+            (attrs & FILE_ATTRIBUTE_REPARSE_POINT)) {
+            Complete(MainUiServiceResult::IoError);
+            return;
+        }
+    } else if (job.kind == 4) {
+        if (ApplyLabels(job)) Save();
+        wchar_t report[MAX_PATH]{};
+        const char* avatarUri = job.bytes && workerBody[0] == 'd' ? workerBody : nullptr;
+        if (!Report(report, job.career, avatarUri)) {
+            Complete(MainUiServiceResult::IoError);
+            return;
+        }
+        wcscpy_s(path, report);
+    } else {
+        if (!MainUiExternalValid(job.kind, job.parameter) || !Utf8(job.parameter, path, (int)_countof(path))) {
+            Complete(MainUiServiceResult::Invalid);
+            return;
+        }
+        if (job.kind == 1 && !(path[0] && path[1] == ':') && wcsncmp(path, L"\\\\", 2)) {
+            wchar_t relative[MAX_PATH * 2]{};
+            wcscpy_s(relative, path);
+            if (swprintf_s(path, L"%s\\%s", root, relative) < 0) {
+                Complete(MainUiServiceResult::Invalid);
+                return;
+            }
+        }
+    }
+    if ((job.kind == 1 || job.kind == 3 || job.kind == 4) && GetFileAttributesW(path) == INVALID_FILE_ATTRIBUTES) {
+        Complete(MainUiServiceResult::IoError);
+        return;
+    }
+    HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+    SHELLEXECUTEINFOW info{};
+    info.cbSize = sizeof(info);
+    info.fMask = SEE_MASK_FLAG_NO_UI | SEE_MASK_ASYNCOK;
+    info.lpVerb = L"open";
+    info.lpFile = path;
+    info.lpDirectory = root;
+    info.nShow = SW_SHOWNORMAL;
+    Complete(ShellExecuteExW(&info) ? MainUiServiceResult::Ok : MainUiServiceResult::IoError);
+    if (SUCCEEDED(com)) CoUninitialize();
 }
 bool Endpoint(const char* text,sockaddr_storage* addr,int* length){
  if(!text||!*text||strlen(text)>=96)return false;
@@ -436,18 +556,38 @@ int MainUiServicesReadCurrent(char* body,int cap){
 }
 bool MainUiServicesSaveCurrent(const char* body){if(!body)return false;size_t n=strnlen(body,kMainUiProfileBytes);if(n>=kMainUiProfileBytes)return false;Job j{};j.type=7;return Post(j,body,n+1);}
 void MainUiServicesMarkCurrentInvalid(){currentInvalid=true;}
-void SaveCurrent(const Job& job){
- wchar_t path[MAX_PATH]{};if(!DataPath(L"current.hud",path)){data.status=3;return;}
- if(currentInvalid.load()){
-  DWORD attributes=GetFileAttributesW(path);
-  if(attributes!=INVALID_FILE_ATTRIBUTES){bool copied=false;
-   for(int i=0;i<16&&!copied;++i){wchar_t backup[MAX_PATH]{};int n=i?swprintf_s(backup,L"%s.bad.%u.%d",path,GetTickCount(),i):swprintf_s(backup,L"%s.bad",path);
-    if(n<0)break;if(CopyFileW(path,backup,TRUE))copied=true;else if(GetLastError()!=ERROR_FILE_EXISTS&&GetLastError()!=ERROR_ALREADY_EXISTS)break;}
-   if(!copied){data.status=3;return;}
-  }else if(GetLastError()!=ERROR_FILE_NOT_FOUND&&GetLastError()!=ERROR_PATH_NOT_FOUND){data.status=3;return;}
-  currentInvalid=false;
- }
- data.status=AtomicWrite(path,workerBody,job.bytes?job.bytes-1:0)?1:3;
+void SaveCurrent(const Job& job) {
+    wchar_t path[MAX_PATH]{};
+    if (!DataPath(L"current.hud", path)) {
+        Complete(MainUiServiceResult::IoError);
+        return;
+    }
+    if (currentInvalid.load()) {
+        DWORD attributes = GetFileAttributesW(path);
+        if (attributes != INVALID_FILE_ATTRIBUTES) {
+            bool copied = false;
+            for (int i = 0; i < 16 && !copied; ++i) {
+                wchar_t backup[MAX_PATH]{};
+                int n = i ? swprintf_s(backup, L"%s.bad.%u.%d", path, GetTickCount(), i)
+                          : swprintf_s(backup, L"%s.bad", path);
+                if (n < 0) break;
+                if (CopyFileW(path, backup, TRUE))
+                    copied = true;
+                else if (GetLastError() != ERROR_FILE_EXISTS && GetLastError() != ERROR_ALREADY_EXISTS)
+                    break;
+            }
+            if (!copied) {
+                Complete(MainUiServiceResult::IoError);
+                return;
+            }
+        } else if (GetLastError() != ERROR_FILE_NOT_FOUND && GetLastError() != ERROR_PATH_NOT_FOUND) {
+            Complete(MainUiServiceResult::IoError);
+            return;
+        }
+        currentInvalid = false;
+    }
+    Complete(AtomicWrite(path, workerBody, job.bytes ? job.bytes - 1 : 0) ? MainUiServiceResult::Ok
+                                                                          : MainUiServiceResult::IoError);
 }
 void MainUiServicesSetWanted(bool home,bool query){visible.store(home);queryWanted.store(query);}
 bool MainUiServicesCopy(MainUiHubSnapshot* out){if(!out||!TryAcquireSRWLockShared(&lock))return false;*out=published;ReleaseSRWLockShared(&lock);return true;}

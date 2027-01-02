@@ -1,6 +1,7 @@
 """Exercise the Paint-side failure history without loading the game."""
 from pathlib import Path
 import _fixture_paths
+from test_support.mainui_notices import notice_state
 import tempfile
 
 from test_support.harness import CORE, CPP17, block, check_fixture, compile_cpp, locate
@@ -12,8 +13,7 @@ def test_failure_history():
     paint = locate("skeeto_mainui_paint_frame.cpp").read_text(encoding="utf-8-sig")
     history = native[native.index("// Paint-owned history"):native.index("const wchar_t* MainUiNoticeText()")]
     history += native[native.index("void MainUiFailureStatus("):native.index("bool MainUiOpenNative(")]
-    dispatch_header = locate("skeeto_mainui_dispatch.h").read_text(encoding="utf-8-sig")
-    pause = block(dispatch_header, r"^enum class MainUiInputPause") + ";\n" + block(source, r"^void MainUiInterruptInput\(")
+    pause = block(source, r"^void MainUiInterruptInput\(")
     routes = block(paint, r"^bool MainUiAcceptAction\(") + "\n"
     routes += "\n".join(block(source, rf"^static (?:bool|void) {name}\(") for name in (
         "MainUiToggleFlyout", "MainUiFlyoutBack", "MainUiBeginAction", "MainUiDispatchSlot",
@@ -35,9 +35,8 @@ bool g_mainUiServerHandoff;
 using DWORD = unsigned long;
 DWORD now = 100;
 DWORD GetTickCount(){return now;}
-int g_mainUiNotice = 0;
 void RuntimeEvent(const char*, const char*) {}
-""" + history + """
+""" + notice_state() + history + """
 constexpr int kMainUiLayoutMax=5, kMainUiCustomItemAction=330, kMainUiCustomItemMax=22;
 int g_mainUiCustomPage, g_mainUiCustomMenu, g_mainUiFocus, g_mainUiFlyout;
 int g_mainUiFlyAnchor, g_mainUiPressed, g_mainUiPopupAt, g_mainUiPanel;
@@ -128,7 +127,7 @@ int main(){
     s_dispatch.action=201;
     assert(!MainUiNativeFailure("panel-missing"));
     assert(!MainUiNativeFailure("panel-missing"));
-    g_mainUiNotice=0;
+    MainUiReportAction(MainUiOperation::Command, true);
     now+=800;
     s_dispatch.action=202;
     MainUiNativeSuccess(false);

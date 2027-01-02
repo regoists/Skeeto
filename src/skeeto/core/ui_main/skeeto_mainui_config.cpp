@@ -1,7 +1,7 @@
 #include "ui_main/skeeto_mainui_config.h"
 #include "ui_main/skeeto_mainui_preferences.h"
 
-#include "ui_main/skeeto_mainui_shell_state.h"
+#include "ui_main/skeeto_mainui_dispatch.h"
 #include "ui_main/skeeto_mainui_layout.h"
 #include "ui_main/skeeto_mainui_services.h"
 #include "ui_main/skeeto_mainui_shortcuts.h"
@@ -210,7 +210,7 @@ void MainUiConfigStartupLoad() {
 	char* body = g_mainUiConfigBody;
 	const int status = MainUiServicesReadCurrent(body, kMainUiProfileBytes);
 	if (status < 0 || (status > 0 && !MainUiConfigApply(body, true))) {
-		g_mainUiNotice = 5;
+		MainUiReportService(MainUiServiceResult::IoError);
 		MainUiServicesMarkCurrentInvalid();
 	}
 }

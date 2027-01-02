@@ -60,7 +60,6 @@ int g_mainUiPanel = 0;
 int g_mainUiFlyout = -1;
 static int g_mainUiFlyAnchor=100;
 int g_mainUiVolumePage=0;
-int g_mainUiNotice=0;
 static MainUiActionSource s_dispatch;
 const MainUiActionSource& g_mainUiActionSource = s_dispatch;
 int g_mainUiCustomMenu = -1;
@@ -70,6 +69,27 @@ static int g_mainUiMouseX = -1, g_mainUiMouseY = -1;
 int g_mainUiSettingsPage=0;
 int g_mainUiCareerPage=0;
 void MainUiSound(bool select){static DWORD last=0;DWORD now=GetTickCount();if(!select && last && (DWORD)(now-last)<80u)return;last=now;EngClientCmd(select?"play UI/menu_accept.wav":"play UI/menu_focus.wav");}
+
+static MainUiNotice s_notice = MainUiNoNotice;
+const MainUiNotice& g_mainUiNotice = s_notice;
+
+void MainUiReportAction(MainUiOperation operation, bool ok) {
+	switch (operation) {
+	case MainUiOperation::Command: s_notice = ok ? MainUiNoNotice : MainUiInvalidInput; break;
+	case MainUiOperation::Native: s_notice = ok ? MainUiNoNotice : MainUiNativeError; break;
+	case MainUiOperation::HubRequest: s_notice = ok ? MainUiNoNotice : MainUiQueueBusy; break;
+	case MainUiOperation::ProfileImport: s_notice = ok ? MainUiProfileApplied : MainUiInvalidInput; break;
+	}
+}
+
+void MainUiReportService(MainUiServiceResult result) {
+	switch (result) {
+	case MainUiServiceResult::Invalid: s_notice = MainUiInvalidInput; break;
+	case MainUiServiceResult::IoError: s_notice = MainUiIoError; break;
+	case MainUiServiceResult::Busy: s_notice = MainUiQueueBusy; break;
+	case MainUiServiceResult::Ok: break;
+	}
+}
 
 static MainUiHitList s_homeHits{};
 const int& g_mainUiButtonCount = s_homeHits.count;
@@ -257,7 +277,7 @@ void MainUiInterruptInput(MainUiInputPause reason) {
 		g_mainUiFlyout = -1;
 	if (reason == MainUiInputPause::LeaveMenu) {
 		g_mainUiPanel = 0;
-		g_mainUiNotice = 0;
+		s_notice = MainUiNoNotice;
 	}
 }
 
@@ -440,7 +460,7 @@ static void MainUiDispatchFixed(int action) {
 static void MainUiGameExecute(int action, const char* parameter) {
 	MainUiGameSpec v{};
 	if (!MainUiGameSpecValid(action, parameter) || !MainUiGameTokens(parameter, &v)) {
-		g_mainUiNotice = 2;
+		MainUiReportAction(MainUiOperation::Command, false);
 		return;
 	}
 	if ((action >= 911 && action <= 915) || action == 924) {
@@ -471,7 +491,7 @@ static void MainUiGameExecute(int action, const char* parameter) {
 		float current = 0;
 		if (!var || (CvarFlagsOf(var) & (kFCvarCheat | kFCvarDevOnly | kFCvarHidden)) ||
 		    !CvarReadPair(var, nullptr, &current) || !_finite(current)) {
-			g_mainUiNotice = 2;
+			MainUiReportAction(MainUiOperation::Command, false);
 			return;
 		}
 		int next = 1;
@@ -520,7 +540,7 @@ static void MainUiDispatchSlot(const MainUiLayoutSlot& slot) {
 	}
 	if (action >= 900 && action <= 909) {
 		if (!MainUiLayoutParamValid(action, slot.parameter)) {
-			g_mainUiNotice = 2;
+			MainUiReportAction(MainUiOperation::Command, false);
 			return;
 		}
 		if (action >= 904) {
@@ -534,7 +554,7 @@ static void MainUiDispatchSlot(const MainUiLayoutSlot& slot) {
 			MainUiServerConnectParameter(slot.parameter, parameter, sizeof(parameter));
 			snprintf(command, sizeof(command), "%s %s", action == 900 ? "connect" : "map", parameter);
 		}
-		g_mainUiNotice = 0;
+		MainUiReportAction(MainUiOperation::Command, true);
 		g_mainUiFlyout = -1;
 		if (action != 902) MainUiRestore();
 		MainUiExpectPopup(MainUiPopupSource::CustomCommand);

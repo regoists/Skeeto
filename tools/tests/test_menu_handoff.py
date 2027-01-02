@@ -1,5 +1,6 @@
 """Drive the production menu tick on two ordered threads without a game window."""
 import _fixture_paths
+from test_support.mainui_notices import notice_state
 from pathlib import Path
 import re
 import tempfile
@@ -24,8 +25,7 @@ def production_source():
         block(local, r"^struct LocalPlayCharPick ") + ";",
         block(local, r"^static const LocalPlayCharPick kLocalPlayChars") + ";",
         definitions(local, "LocalPlayQueueCharacter", "LocalPlayPumpCharacterCommand"),
-        block(locate("skeeto_mainui_dispatch.h").read_text(encoding="utf-8-sig"),
-              r"^enum class MainUiInputPause") + ";",
+        notice_state(),
         definitions(dispatch, "MainUiInterruptInput"),
         definitions(home, "MainUiRestore"),
         definitions(services, "MainUiServicesTextOwnsWindow"),

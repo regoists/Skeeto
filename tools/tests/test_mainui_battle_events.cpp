@@ -22,7 +22,7 @@ bool g_optMainMenuUi = true, g_optMainUiBattleArchive = true;
 bool g_mainUiConnected = true, g_mainUiInGame = true, g_mainUiLoading = false;
 bool g_optMainUiRememberServers = false, g_optMainUiServerQuery = false;
 bool g_mainUiDraw = false, g_mainUiNative = false;
-int g_mainUiPanel, g_mainUiFlyout, g_mainUiNotice;
+int g_mainUiPanel, g_mainUiFlyout;
 std::atomic_bool g_mainUiInputReady{}, g_mainUiUnderlay{};
 int g_localUserId = 7;
 char g_lastChapterMap[64] = "test1";
@@ -122,7 +122,7 @@ bool MainUiLayoutParamValid(int action, const char* address) {
     return !strchr(address, '!');
 }
 static char* MainUiConfigBody() { return nullptr; }
-static bool MainUiImportHomeProfile(const char*) { return false; }
+bool MainUiImportHomeProfile(const char*) { return false; }
 static int MainUiCollectServerQueries(char (*)[96]) { return 0; }
 void MainUiServicesSetWanted(bool show, bool query) { assert(!show && !query); }
 void MainUiServicesCancelProfiles() {}

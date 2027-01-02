@@ -1,5 +1,6 @@
 """Lock the MainUI battle archive's event phases and capture gates."""
 import _fixture_paths
+from test_support.mainui_notices import notice_state
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -29,6 +30,7 @@ def main():
     toggle = menu.split("case ChapStatsMenuAction::ToggleEnabled:", 1)[1].split("break;", 1)[0]
     driver = "\n".join((
         require_block(locate("skeeto_game_events.cpp"), r"^static void MainUiHubServerSpawn\("),
+        notice_state(services=True),
         require_block(locate("skeeto_mainui_hub.cpp"), r"^void MainUiHubPump\("),
         require_block(lifecycle, r"^static void ChapStatsClearAll\("),
         require_block(lifecycle, r"^void ChapStatsFreezeChapter\("),
