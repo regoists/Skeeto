@@ -507,7 +507,7 @@ assert re.findall(r"SafeMusicMenuAction::(\w+)", safe_music_items) == [
 ]
 assert_shared_menu_lookup("skeeto_safe_music_menu", "kSafeMusicMenuItems[i].action", "MenuRowAt(kSafeMusicMenuItems, g_menuSub, digit)")
 assert ROUTES["kMenuPageSafeMusic"].pages == "MenuRowPages(kSafeMusicMenuItems)"
-assert re.findall(r"SiWarningMenuAction::(\w+)", si_warning_items) == [
+assert re.findall(r"SiWarningHudEdit::(\w+)", si_warning_items) == [
     "ToggleSpawn", "ToggleProximity", "CycleStyle", "AdjustSize", "ResetPosition",
 ]
 assert "kSiWarningMenuItems[i].action" in source("skeeto_si_warning_hud_menu.cpp")

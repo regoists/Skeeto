@@ -971,10 +971,9 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 			HudOverlayFireGatePaint();
 		}
 		if (customHudVisible && HudWantsDraw(g_itemHudSettings.enabled, kMenuPageItemHud)) ItemHudPaint();
-	if (g_silentSiSettings.enabled) SilentSiTick();
-	if (customHudVisible && ((g_silentSiSettings.enabled && (g_optClientSiSpawnHud || g_optClientSiProximityHud))
-		|| HudMenuPage(kMenuPageSiWarningHud)))
-		SilentSiWarningHudPaint();
+		if (g_silentSiSettings.enabled) SilentSiTick();
+		if (customHudVisible && (SilentSiWarningHudWanted() || HudMenuPage(kMenuPageSiWarningHud)))
+			SilentSiWarningHudPaint();
 		if (customHudVisible && (g_optClientTongueCutHud || HudMenuPage(kMenuPageTongueCutHud)))
 			TongueCutHudPaint();
 		if (ClientUxDelayedSfxPending()) ClientUxPumpDelayedSfx();

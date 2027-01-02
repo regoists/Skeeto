@@ -23,15 +23,6 @@
 
 SilentSiSettings g_silentSiSettings{};
 
-bool g_optClientSiSpawnHud = false;
-bool g_optClientSiProximityHud = false;
-int g_siWarnStyle = 0; // 0=text, 1=transparent SI icon
-bool g_siWarnAbs = false;
-int g_siWarnAlign = 4; // 上中，与其它 HUD 的标准布局语义一致
-int g_siWarnOffX = 0;
-int g_siWarnOffY = 72;
-int g_siWarnScale = 100;
-
 static SurfOwnedHudFont hudLayoutFontSlot;
 static SurfOwnedHudFont siWarnIconFontSlot;
 
@@ -344,13 +335,13 @@ void SilentSiTick() {
 		if (!eligible) continue;
 
 		float distSq = -1.f;
-		if (g_silentSiSettings.proximity || g_optClientSiProximityHud) {
+		if (g_silentSiSettings.proximity || g_siWarningHud.proximity) {
 			const float dx = origin[0] - localOrigin[0];
 			const float dy = origin[1] - localOrigin[1];
 			const float dz = origin[2] - localOrigin[2];
 			 distSq = dx * dx + dy * dy + dz * dz;
 		}
-		if (g_optClientSiProximityHud && distSq >= 0.f) {
+		if (g_siWarningHud.proximity && distSq >= 0.f) {
 			if (distSq <= kSilentSiTriggerDistSq) {
 				slot.hudUntil = now + 220u;
 				slot.hudProximity = true;
@@ -391,8 +382,8 @@ void SilentSiTick() {
 		const char* sample = SilentSiPickSound(zc, e);
 		const int guid = SilentSiEmit(i, sample, origin);
 		const bool emitted = guid >= 0;
-		if ((strcmp(reason, "spawn") == 0 && g_optClientSiSpawnHud)
-			|| (strcmp(reason, "proximity") == 0 && g_optClientSiProximityHud)) {
+		if ((strcmp(reason, "spawn") == 0 && g_siWarningHud.spawn)
+			|| (strcmp(reason, "proximity") == 0 && g_siWarningHud.proximity)) {
 			slot.hudUntil = now + (strcmp(reason, "spawn") == 0 ? 2600u : 1800u);
 			slot.hudProximity = strcmp(reason, "proximity") == 0;
 		}
@@ -432,7 +423,7 @@ static void SilentSiDrawWarningBadge(int zc, bool proximity, int x, int y, int w
 	const COLORREF accent = proximity ? RGB(255, 94, 78) : ink;
 	const int pad = HudScalePx(6, sc);
 	skfinish::Plate(x, y, w, h, accent, alpha * (proximity ? 165 : 115) / 255);
-	if (g_siWarnStyle) {
+	if (g_siWarningHud.style) {
 		SilentSiDrawWarningIcon(zc, proximity, x + w/2, y + HudScalePx(24, sc), sc, alpha);
 		SurfTextAt(font, x + (w - nameW)/2, y + HudScalePx(47, sc), ink, kWarnNames[zc]);
 	} else {
@@ -447,20 +438,11 @@ static void SilentSiDrawWarningBadge(int zc, bool proximity, int x, int y, int w
 		SurfFill(r-tick*3, y+pad*2, r-tick*2, y+h-pad*2);
 	}
 }
-void ClampSiWarningHud() {
-	if (g_siWarnStyle < 0) g_siWarnStyle = 0;
-	if (g_siWarnStyle > 1) g_siWarnStyle = 1;
-	if (g_siWarnAlign < 0) g_siWarnAlign = 0;
-	if (g_siWarnAlign > 5) g_siWarnAlign = 5;
-	ClampHudAbsCoord(g_siWarnAbs, &g_siWarnOffX, &g_siWarnOffY,
-		(g_siWarnAlign == 4 || g_siWarnAlign == 5) ? -400 : 0,
-		(g_siWarnAlign == 4 || g_siWarnAlign == 5) ? 400 : 600);
-	g_siWarnScale = HudClampScale(g_siWarnScale);
-}
 
 void SilentSiWarningHudPaint() {
 	const bool preview = HudMenuPage(kMenuPageSiWarningHud);
-	if ((!g_silentSiSettings.enabled && !preview) || (!g_optClientSiSpawnHud && !g_optClientSiProximityHud && !preview)) return;
+	const bool wanted = SilentSiWarningHudWanted();
+	if (!wanted && !preview) return;
 	const DWORD now = GetTickCount();
 	int kind = 0;
 	bool nearSi = false;
@@ -468,7 +450,7 @@ void SilentSiWarningHudPaint() {
 		auto& slot = g_silentSiSlots[i];
 		if (!slot.hudUntil) continue;
 		if ((LONG)(now - slot.hudUntil) >= 0) { slot.hudUntil = 0; continue; }
-		if (slot.hudProximity ? !g_optClientSiProximityHud : !g_optClientSiSpawnHud) continue;
+		if (slot.hudProximity ? !g_siWarningHud.proximity : !g_siWarningHud.spawn) continue;
 		if (slot.zombieClass < 1 || slot.zombieClass > 6) continue;
 		kind = slot.zombieClass;
 		nearSi = slot.hudProximity;
@@ -476,18 +458,18 @@ void SilentSiWarningHudPaint() {
 	}
 	const bool sample = !kind;
 	if (sample) {
-		if (!preview && !HudLayoutPeer(g_silentSiSettings.enabled && (g_optClientSiSpawnHud || g_optClientSiProximityHud), kMenuPageSiWarningHud))
+		if (!preview && !HudLayoutPeer(wanted, kMenuPageSiWarningHud))
 			return;
 		kind = 1;
-		nearSi = g_optClientSiProximityHud && !g_optClientSiSpawnHud;
+		nearSi = g_siWarningHud.proximity && !g_siWarningHud.spawn;
 	}
 	if (!MenuEnsureSurf()) return;
 	HudStatusEnsureFont();
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh)) return;
-	const int sc = HudClampScale(g_siWarnScale);
+	const int sc = HudClampScale(g_siWarningHud.scale);
 	unsigned long font = 0;
-	if (!g_siWarnStyle) {
+	if (!g_siWarningHud.style) {
 		if (!g_hudFont) return;
 		font = HudAcquireLayoutFont(HudScalePx(22, sc), hudLayoutFontSlot, 800);
 		if (!font) font = g_hudFont;
@@ -512,13 +494,12 @@ void SilentSiWarningHudPaint() {
 	// the 12 px minimum and both proximity ticks beside the longest label.
 	const int mark = (std::max)(kSurfOwnedFontMinPx, HudScalePx(20, sc));
 	const int pad = HudScalePx(6, sc), ticks = 3 * HudScalePx(3, sc);
-	const int inset = g_siWarnStyle ? 2 * (pad + ticks + 1) : 3 * pad + mark + ticks + 1;
-	const int panelW = widest + (std::max)(HudScalePx(g_siWarnStyle ? 36 : 51, sc), inset);
-	const int line = g_siWarnStyle ? siWarnIconFontSlot.linePx : hudLayoutFontSlot.linePx;
-	const int minHeight = HudScalePx(g_siWarnStyle ? 50 : 8, sc) + line;
-	const int panelH = (std::max)(HudScalePx(g_siWarnStyle ? 66 : 30, sc), minHeight);
+	const int inset = g_siWarningHud.style ? 2 * (pad + ticks + 1) : 3 * pad + mark + ticks + 1;
+	const int panelW = widest + (std::max)(HudScalePx(g_siWarningHud.style ? 36 : 51, sc), inset);
+	const int line = g_siWarningHud.style ? siWarnIconFontSlot.linePx : hudLayoutFontSlot.linePx;
+	const int minHeight = HudScalePx(g_siWarningHud.style ? 50 : 8, sc) + line;
+	const int panelH = (std::max)(HudScalePx(g_siWarningHud.style ? 66 : 30, sc), minHeight);
 	int x = 0, y = 0;
-	ClampSiWarningHud();
-	HudFinalizePos(&g_siWarnAbs, &g_siWarnOffX, &g_siWarnOffY, g_siWarnAlign, sw, sh, panelW, panelH, &x, &y);
+	SiWarningHudPlace(sw, sh, panelW, panelH, &x, &y);
 	SilentSiDrawWarningBadge(kind, nearSi, x, y, panelW, panelH, sc, font, widths[kind], mark, sample ? 190 : 255);
 }

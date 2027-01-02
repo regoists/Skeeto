@@ -18,15 +18,26 @@ void SilentSiClear(bool suppressExisting = false);
 void SilentSiTick();
 bool SilentSiPlayerSpanReadable(void* entity);
 
-extern bool g_optClientSiSpawnHud;
-extern bool g_optClientSiProximityHud;
-extern int g_siWarnStyle;
-extern bool g_siWarnAbs;
-extern int g_siWarnAlign;
-extern int g_siWarnOffX;
-extern int g_siWarnOffY;
-extern int g_siWarnScale;
+struct SiWarningHudSettings {
+	bool spawn = false;
+	bool proximity = false;
+	int style = 0; // Text or transparent icon.
+	int scale = 100;
+	struct Position {
+		bool absolute = false;
+		int align = 4, x = 0, y = 72;
+	} position;
+};
+extern const SiWarningHudSettings& g_siWarningHud;
 
+inline bool SilentSiWarningHudWanted() {
+	return g_silentSiSettings.enabled && (g_siWarningHud.spawn || g_siWarningHud.proximity);
+}
+
+enum class SiWarningHudEdit : unsigned char { ToggleSpawn, ToggleProximity, CycleStyle, AdjustSize, ResetPosition };
+void SiWarningHudApplyEdit(SiWarningHudEdit edit, int direction);
+void SiWarningHudNudge(int dx, int dy);
+void SiWarningHudPlace(int sw, int sh, int w, int h, int* x, int* y);
 void SilentSiWarningHudPaint();
 void ClampSiWarningHud();
 

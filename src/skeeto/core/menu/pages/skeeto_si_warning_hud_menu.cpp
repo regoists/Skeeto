@@ -5,19 +5,8 @@
 #include "shared/ui_ids/common.generated.h"
 #include "skeeto_version.generated.h"
 #include "clientux/listen/skeeto_silent_si.h"
-#include "menu/shell/skeeto_menu_hud_scale.h"
 #include "menu/shell/skeeto_menu_navigate.h"
-#include "settings/skeeto_settings_save_schedule.h"
-#include "hud/shared/skeeto_hud_layout.h"
-#include "hud/satellite/skeeto_hud.h"
 #include "bus/helpers/skeeto_engine_commands.h"
-
-static void SiWarningHudResetPos() {
-	g_siWarnAbs = false;
-	g_siWarnAlign = 4;
-	g_siWarnOffX = 0;
-	g_siWarnOffY = 72;
-}
 
 bool SiWarningHudMenuKey(int digit) {
 	if (g_menuPage != kMenuPageSiWarningHud) return false;
@@ -28,24 +17,9 @@ bool SiWarningHudMenuKey(int digit) {
 	}
 	const SiWarningMenuItem* item = MenuRowAt(kSiWarningMenuItems, g_menuSub, digit);
 	if (!item) return true;
-	switch (item->action) {
-	case SiWarningMenuAction::ToggleSpawn:
-		g_optClientSiSpawnHud = !g_optClientSiSpawnHud;
-		break;
-	case SiWarningMenuAction::ToggleProximity:
-		g_optClientSiProximityHud = !g_optClientSiProximityHud;
-		break;
-	case SiWarningMenuAction::CycleStyle:
+	if (item->action == SiWarningHudEdit::CycleStyle || item->action == SiWarningHudEdit::AdjustSize)
 		return MenuSelectChoice(digit);
-	case SiWarningMenuAction::AdjustSize:
-		return MenuSelectChoice(digit);
-	case SiWarningMenuAction::ResetPosition:
-		SiWarningHudResetPos();
-		break;
-	default:
-		return true;
-	}
-	SaveSettings();
+	SiWarningHudApplyEdit(item->action, 0);
 	EngClientCmd("play buttons/button14");
 	return true;
 }
@@ -53,12 +27,8 @@ bool SiWarningHudMenuKey(int digit) {
 bool SiWarningHudMenuAdjust(int dir) {
 	if (g_menuPage != kMenuPageSiWarningHud) return false;
 	const auto* selected = MenuRowAt(kSiWarningMenuItems, g_menuSub, MenuChoiceDigit());
-	if (selected && selected->action == SiWarningMenuAction::CycleStyle) {
-		g_siWarnStyle = g_siWarnStyle ? 0 : 1;
-		SaveSettings();
-		return true;
-	}
-	MenuBumpHudScale(g_siWarnScale, dir * kHudScaleStep);
+	const bool style = selected && selected->action == SiWarningHudEdit::CycleStyle;
+	SiWarningHudApplyEdit(style ? SiWarningHudEdit::CycleStyle : SiWarningHudEdit::AdjustSize, dir);
 	return true;
 }
 
@@ -74,31 +44,31 @@ void SiWarningHudMenuPaint(MenuPagePaint& ui) {
 	for (int i = MenuRowBegin(kSiWarningMenuItems, g_menuSub); i < MenuRowEnd(kSiWarningMenuItems, g_menuSub);
 	    ++i) {
 		const int digit = MenuRowDigit(i);
-		const SiWarningMenuAction action = kSiWarningMenuItems[i].action;
-		const int y = action == SiWarningMenuAction::ResetPosition ? 242 : 82 + i * 32;
+		const SiWarningHudEdit action = kSiWarningMenuItems[i].action;
+		const int y = action == SiWarningHudEdit::ResetPosition ? 242 : 82 + i * 32;
 		MenuRowStyle rowColor = ui.cText;
 		switch (action) {
-		case SiWarningMenuAction::ToggleSpawn:
+		case SiWarningHudEdit::ToggleSpawn:
 			swprintf_s(buf, 192, UiText(UiId::Text_488f3fb2, L"[1] 特感出生提示 HUD %s"),
-			    MenuOnOff(g_optClientSiSpawnHud));
-			rowColor = MenuToggleStyle(g_optClientSiSpawnHud);
+			    MenuOnOff(g_siWarningHud.spawn));
+			rowColor = MenuToggleStyle(g_siWarningHud.spawn);
 			break;
-		case SiWarningMenuAction::ToggleProximity:
+		case SiWarningHudEdit::ToggleProximity:
 			swprintf_s(buf, 192, UiText(UiId::Text_70c4b307, L"[2] 特感近身提示 HUD %s"),
-			    MenuOnOff(g_optClientSiProximityHud));
-			rowColor = MenuToggleStyle(g_optClientSiProximityHud);
+			    MenuOnOff(g_siWarningHud.proximity));
+			rowColor = MenuToggleStyle(g_siWarningHud.proximity);
 			break;
-		case SiWarningMenuAction::CycleStyle:
+		case SiWarningHudEdit::CycleStyle:
 			swprintf_s(buf, 192, UiText(UiId::SiWarningStyleLabel, L"[3] 样式 【%s】"),
-			    g_siWarnStyle ? UiText(UiId::SiWarningStyleIcon, L"透明图标")
+			    g_siWarningHud.style ? UiText(UiId::SiWarningStyleIcon, L"透明图标")
 			                  : UiText(UiId::SiWarningStyleText, L"文字"));
 			rowColor = MenuChoiceLabel(buf, _countof(buf), digit, ui.cAdjust);
 			break;
-		case SiWarningMenuAction::AdjustSize:
-			swprintf_s(buf, 192, UiText(UiId::Text_4b2413bb, L"[4] 整体大小 【%d%%】  `-`/`=`"), g_siWarnScale);
+		case SiWarningHudEdit::AdjustSize:
+			swprintf_s(buf, 192, UiText(UiId::Text_4b2413bb, L"[4] 整体大小 【%d%%】  `-`/`=`"), g_siWarningHud.scale);
 			rowColor = MenuShortcutLabel(buf, _countof(buf), MenuRowDigit(i), ui.cAdjust);
 			break;
-		case SiWarningMenuAction::ResetPosition:
+		case SiWarningHudEdit::ResetPosition:
 			wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_96a4811a, L"[5] 复位位置（上中）"), _TRUNCATE);
 			break;
 		default:

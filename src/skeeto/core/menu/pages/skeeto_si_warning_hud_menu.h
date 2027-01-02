@@ -1,11 +1,12 @@
 #pragma once
 
-enum class SiWarningMenuAction : unsigned char { ToggleSpawn, ToggleProximity, CycleStyle, AdjustSize, ResetPosition };
-struct SiWarningMenuItem { SiWarningMenuAction action; };
+#include "clientux/listen/skeeto_silent_si.h"
+
+struct SiWarningMenuItem { SiWarningHudEdit action; };
 inline constexpr SiWarningMenuItem kSiWarningMenuItems[] = {
-	{SiWarningMenuAction::ToggleSpawn}, {SiWarningMenuAction::ToggleProximity},
-	{SiWarningMenuAction::CycleStyle}, {SiWarningMenuAction::AdjustSize},
-	{SiWarningMenuAction::ResetPosition},
+	{SiWarningHudEdit::ToggleSpawn}, {SiWarningHudEdit::ToggleProximity},
+	{SiWarningHudEdit::CycleStyle}, {SiWarningHudEdit::AdjustSize},
+	{SiWarningHudEdit::ResetPosition},
 };
 
 struct MenuPagePaint;

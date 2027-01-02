@@ -28,11 +28,11 @@ void SurfDrawTextured(int l, int t, int r, int b, int tex) {
 static int resolution = 100;
 int HudScalePx(int px, int scale) { return (px * resolution * scale + 5000) / 10000; }
 SilentSiSettings g_silentSiSettings{true};
-bool g_optClientSiSpawnHud = true, g_optClientSiProximityHud = false;
-int kMenuPageSiWarningHud, g_siWarnStyle, g_siWarnScale = 100;
+SiWarningHudSettings warnings{true};
+const SiWarningHudSettings& g_siWarningHud = warnings;
+int kMenuPageSiWarningHud;
 struct TestFont { int linePx; } hudLayoutFontSlot, siWarnIconFontSlot;
-bool g_siWarnAbs;
-int g_siWarnOffX, g_siWarnOffY, g_siWarnAlign, g_hudFont = 1;
+int g_hudFont = 1;
 bool preview, peer, proximity;
 int activeClass, measured, touched, epoch, badgeAlpha;
 bool HudMenuPage(int) { return preview; }
@@ -41,14 +41,13 @@ bool MenuEnsureSurf() { ++touched; return true; }
 void HudStatusEnsureFont() {}
 bool SurfGetScreenSize(int*,int*) { return true; }
 int HudClampScale(int sc) { return sc; }
-void ClampSiWarningHud() {}
-void HudFinalizePos(bool*,int*,int*,int,int,int,int,int,int*,int*) {}
+void SiWarningHudPlace(int,int,int,int,int*,int*) {}
 int HudAcquireLayoutFont(int size, TestFont& slot, int) { return slot.linePx = (std::max)(size, kSurfOwnedFontMinPx); }
 int SurfUiFontEpoch() { return epoch; }
 int SurfTextWFont(unsigned long, const wchar_t*) { ++measured; return 36; }
 void SilentSiDrawWarningBadge(int zc, bool close, int, int, int w, int h, int sc, unsigned long font, int nameW, int mark, int a) {
-    assert(h >= int(font) + HudScalePx(g_siWarnStyle ? 47 : 4,sc));
-    assert(mark >= 12 && w > nameW + (g_siWarnStyle ? 0 : mark));
+    assert(h >= int(font) + HudScalePx(warnings.style ? 47 : 4,sc));
+    assert(mark >= 12 && w > nameW + (warnings.style ? 0 : mark));
     activeClass = zc; proximity = close; badgeAlpha = a;
 }
 #define GetTickCount() 100u
@@ -90,19 +89,19 @@ int main() {
     SilentSiWarningHudPaint();
     SilentSiWarningHudPaint();
     assert(measured == 6 && activeClass == 6 && !proximity && badgeAlpha == 255);
-    g_optClientSiProximityHud = true; ++epoch;
+    warnings.proximity = true; ++epoch;
     SilentSiWarningHudPaint();
     assert(measured == 12 && activeClass == 4 && proximity);
-    g_siWarnStyle = 1;
+    warnings.style = 1;
     SilentSiWarningHudPaint();
     assert(measured == 18);
     first.hudUntil = second.hudUntil = 0;
     peer = true;
     SilentSiWarningHudPaint();
     assert(activeClass == 1 && badgeAlpha == 190 && !proximity);
-    resolution = 65; g_siWarnScale = 50;
+    resolution = 65; warnings.scale = 50;
     SilentSiWarningHudPaint();
-    g_siWarnStyle = 0;
+    warnings.style = 0;
     SilentSiWarningHudPaint();
 }
 """
