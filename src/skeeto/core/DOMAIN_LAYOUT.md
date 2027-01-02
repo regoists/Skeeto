@@ -24,7 +24,7 @@ This is the directory map for `src/skeeto/core/`. For specific owners and entry 
 | `hud/satellite/` | HUD host and small HUDs, including elimination counters and persistence, clock, NetGraph, and Cache Offload HUD. |
 | `hud/interaction/` | Shared screen and world progress rendering. Holds the two texture caches and the live crop, marker and countdown logic. |
 | `hud/suites/` | Selectable survivor HUD suites: the registry and narrow public interface at the root, the shared runtime in `common/`, and one directory per suite. See [HUD suites](#hud-suites). |
-| `hud/team/` | Teammate data and cards, mate alerts, and equipment icon selection and rendering. Icon rendering does not own the teammate roster or inventory cache. |
+| `hud/team/` | Teammate cards, mate alerts and equipment icons. The roster publishes survivor status, the identity module resolves characters and the gear module owns bounded inventory samples. Weapon classification lives in `shared/skeeto_weapon_kind.h`. Model and weapon entity reads live in `bus/helpers/`. |
 | `hud/world/` | Map, route, director, boss, and world notices. The world notice owner handles marker creation, expiry, disable cleanup and drawing in `skeeto_world_notice.cpp`. Preset materials are tracked in Skeeto-Assets under `assets/materials/skeeto/world_notice/`. |
 | `killfeed/` | Kill feed events, presentation, and configuration normalization. |
 | `menu/` | Settings menu shell and feature pages. |

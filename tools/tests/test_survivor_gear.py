@@ -4,7 +4,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from skeeto_core_paths import locate
-from test_support.harness import compile_run
+from test_support.harness import block, compile_run
 
 HOST = r'''
 #include "hud/team/skeeto_survivor_gear.h"
@@ -26,13 +26,20 @@ int g_offActiveWeapon=offsetof(Pawn,active), g_localUserId=301;
 bool EntReadable(void* p) { return p != nullptr; }
 bool PtrCommitted(const void* p) { return p != badAddress; }
 int EntIndexFromHandle(int handle) { ++probes; return handle; }
-void* EntGet(int index) { return &classes[index]; }
+Pawn* localPawn = nullptr;
+int EngLocal() { return 32; }
+void* EntGet(int index) { return index == 32 ? (void*)localPawn : (void*)&classes[index]; }
+int WepClipCapResolve(int index, int) { return index == 1 ? 30 : 15; }
+bool HudLayoutSubPage() { return false; }
+bool HudLayoutPeer(bool, int) { return false; }
+bool g_optAmmoHud = true, g_optAmmoHudSecClip = true;
 bool EntNetworkable(int index) { return index != 7; }
 const char* EntNetClassName(int index) { ++queries; return classes[index]; }
 int WeaponKindAtEntity(int, const char* cn) { return WeaponKindFromClass(cn); }
 void ReadMeleeStem(int, char* out, int size) { strcpy_s(out, size, hasStem ? "knife" : ""); }
+int primaryClip = 30;
 void ReadWeaponAmmo(void* pawn, int index, int, int* clip, int* ammo) {
-    *clip = index == 1 ? 30 : 15;
+    *clip = index == 1 ? primaryClip : 15;
     if (ammo && pawn == &other) *ammo = 0;
 }
 int ListenReadPlayerReserveAmmo(int ent, int index) {
@@ -43,6 +50,46 @@ int ListenReadPlayerReserveAmmo(int ent, int index) {
 '''
 
 CASES = r'''
+void CheckAmmoWidgets() {
+    ResetSurvivorGear();
+    Pawn me{{1, 2, 3}, 1};
+    localPawn = &me;
+    probes = queries = 0;
+    auto frame = [&](bool text, bool graphic, int expected, int walks) {
+        if (text) assert(TextClip() == expected);
+        if (graphic) {
+            int clip, capacity;
+            const bool shown = AmmoGfxSampleClip(&clip, &capacity);
+            // Only the graphic HUD falls back to the primary when no gun is held.
+            const int graphicClip = localPawn && !me.active ? primaryClip : expected;
+            assert(clip == graphicClip && shown == (graphicClip >= 0));
+        }
+        assert(queries == walks * 3);
+    };
+    frame(true, false, 30, 1);
+    primaryClip = 22;
+    frame(false, true, 22, 1);
+    frame(true, true, 22, 1);
+    me.active = 2;
+    frame(true, true, 15, 2);
+    me.active = 3;
+    frame(false, false, -1, 2);
+    frame(false, true, -1, 3);
+    frame(true, false, -1, 3);
+    me.active = 0;
+    frame(true, true, -1, 4);
+    localPawn = nullptr;
+    frame(true, true, -1, 4);
+    localPawn = &me;
+    ++g_localUserId;
+    frame(true, true, -1, 5);
+    me.active = 1;
+    frame(true, true, 22, 6);
+    ResetSurvivorGear();
+    frame(false, true, 22, 7);
+    frame(true, false, 22, 7);
+}
+
 int main() {
     assert(WeaponModelIsHuntRifle("models/w_sniper_mini14.mdl"));
     assert(!WeaponModelIsHuntRifle("models/w_sniper_military.mdl"));
@@ -117,19 +164,26 @@ int main() {
     ReadSurvivorGear(&player, 33, 303, out, 100);
     ReadSurvivorGear(&player, 33, 303, out, 100);
     assert(probes == 83 && serverReads == reads && out.ammo == -1);
+    CheckAmmoWidgets();
 }
 '''
 
 
 def main():
     gear = locate("skeeto_survivor_gear.cpp").read_text(encoding="utf-8-sig")
+    ammo = locate("skeeto_ammo_hud.cpp").read_text(encoding="utf-8-sig")
+    numbers = block(ammo, r"^void AmmoHudPaintHud\(\) \{")
+    selection = numbers[numbers.index("int clip = -1,"):numbers.index("if (!drawPri && !drawSec)")]
     fixture = "\n".join([
         '#include "shared/skeeto_weapon_kind.cpp"',
-        HOST, gear[gear.index("namespace {"):], CASES,
+        HOST, gear[gear.index("namespace {"):],
+        "int TextClip() { const bool preview = false, wantPri = true;",
+        selection, "return drawPri ? clip : (drawSec ? secClip : -1); }",
+        block(ammo, r"^static bool AmmoGfxSampleClip\("), CASES,
     ])
     with TemporaryDirectory(prefix="skeeto-survivor-gear-") as temp:
         compile_run(fixture, Path(temp))
-    print("PASS inventory scan cap, class selection, missing stems, freshness, pawn reuse and reserve fallback")
+    print("PASS bounded inventory, class selection, melee, reserve, shared ammo widgets and lifecycle")
 
 
 if __name__ == "__main__":

@@ -487,6 +487,8 @@
     <!-- core/hud/suites/soda/ -->
     <!-- core/hud/suites/vesper/ -->
     <!-- core/hud/team/ -->
+    <ClCompile Include="core\hud\team\skeeto_survivor_identity.cpp" />
+    <ClCompile Include="core\hud\team\skeeto_team_roster.cpp" />
     <!-- core/hud/world/ -->
     <!-- core/killfeed/ -->
     <!-- core/macro/ -->

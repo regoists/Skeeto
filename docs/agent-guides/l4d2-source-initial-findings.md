@@ -11,7 +11,7 @@ Reviewed on 2026-12-06. Reference: `c6e36f88f0ce10ee115451060d56d3efe0b46c82`. S
 ## 1. Reserve ammo: display width is not network width
 
 - **Snapshot:** In `src/game/server/player.cpp:8370`, `SendProxy_SendLocalDataTable` selects the player who owns that data. The `DT_LocalPlayerExclusive` table declares `m_iAmmo` as 10-bit unsigned elements at line 8402 and is attached through that proxy at line 8508. The corresponding receive table starts at `src/game/client/c_baseplayer.cpp:198`.
-- **Skeeto:** `TeamHudReadGunAmmo` in `src/skeeto/core/hud/team/skeeto_team_hud.cpp` reads reserve ammo only for the local player on this client-side path. A display that accepts 9999 does not make this snapshot's wire field represent values above 1023 or expose remote teammate reserves. Seeing 1023 alone does not tell us whether the value was capped, truncated, or exactly 1023.
+- **Skeeto:** `ReadWeaponAmmo` in `src/skeeto/core/bus/helpers/skeeto_weapon_readout.cpp` reads reserve ammo only for the local player on this client-side path. A display that accepts 9999 does not make this snapshot's wire field represent values above 1023 or expose remote teammate reserves. Seeing 1023 alone does not tell us whether the value was capped, truncated, or exactly 1023.
 - **Verify:** Compare the same weapon on a listen-server host and a remote client, logging clip and reserve separately for self, human teammates, and bots. Keep unavailable separate from zero and label any listen-server-only source.
 
 ## 2. Kills: event delivery, attribution, and world position are separate

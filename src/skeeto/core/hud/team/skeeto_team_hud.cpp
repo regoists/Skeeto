@@ -3,14 +3,7 @@
 #include "hud/ammo/skeeto_weapon_capacity.h"
 #include "hud/team/skeeto_idle_swap_hud.h"
 #include "shared/skeeto_animation_clock.h"
-#include "hud/ammo/skeeto_overlay_frame.h"
-#include "hud/suites/skeeto_hud_suites.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
-#include "hud/world/skeeto_world_notice.h"
-#include "clientux/system/skeeto_corpse_common.h"
-#include "bus/skeeto_survivor_glow_bus.h"
-#include "bus/skeeto_paint_boundary.h"
-#include "hud/satellite/skeeto_revive_hud.h"
 #include "bus/helpers/skeeto_hud_mat_cache.h"
 #include "view/skeeto_xhair_palette.h"
 #include "shared/ui_ids/common.generated.h"
@@ -18,18 +11,11 @@
 #include "hud/satellite/skeeto_hud.h"
 #include "hud/team/skeeto_team_roster.h"
 #include "hud/team/skeeto_survivor_readout.h"
-#include "menu/shell/skeeto_menu_page_ids.h"
 #include "hud/team/skeeto_team_hud_icons.h"
 #include "settings/skeeto_cap_hud_settings.h"
 #include "settings/skeeto_hud_gate_settings.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "tab/skeeto_tab_avatar.h"
-#include "platform/skeeto_player_resource.h"
-#include "bus/helpers/skeeto_memread.h"
-#include "hud/satellite/skeeto_elim_persist.h"
-#include "shared/skeeto_mission.h"
-#include "bus/engine/skeeto_netvars.h"
-#include "clientux/system/skeeto_bot_names.h"
 #include "hud/team/skeeto_survivor_gear.h"
 #include <cstring>
 #include <cstdio>
@@ -37,81 +23,10 @@
 #include <cwchar>
 #include <algorithm>
 
-// Gather and reset below are the only writers; other units see const views.
-static TeamHudSlot s_teamHudSlots[kTeamHudMax]{}, s_teamHudLocal{};
-const TeamHudSlot (&g_teamHudSlots)[kTeamHudMax] = s_teamHudSlots;
-const TeamHudSlot& g_teamHudLocal = s_teamHudLocal;
-
-// Teammate cards, gather, and world teammate HUD.
-
-// =============================================================================
-// TeamHudSlot nest. Teammate / world-notice / revive / cap / map / ammo / item /
-// WitchStartle / DirectorHudPaint. Paint + nest events only.
-// Menu stays on the bus. Nest paints: skeeto_hud_nest_paint.cpp; map: skeeto_map_hud.cpp.
-// No Listen / Spotlight / Xhair / HandleEvent.
-// Closed module: Wanted() then O(1) return. Gather on the game thread.
-// =============================================================================
-
 int g_selfHudX = 16;
 int g_selfHudY = 520;
-// Teammate layout slots 0..6 → 玩家2..玩家8 (自己单独 g_selfHudX/Y).
 
-/* nest-local only. Do not copy these into skeeto_hud.h. */
-int TeamHudPx(int v);
-int TeamHudFontPx();
-void TeamHudCardWHAtScale(int* w, int* h, int scalePct);
-void TeamHudCardWH(int* w, int* h);
-void TeamHudPlayerInfoCacheClear();
-const PlayerInfo* TeamHudPlayerInfoCached(int entIdx);
-void TeamHudNameCacheClear();
-static void TeamHudApplyName(TeamHudSlot& s, int entIdx, int role, bool showIdleOwner, const PlayerInfo* sampled);
-int TeamHudReadHandleIdx(void* e, int off);
-bool TeamHudHandleLive(void* e, int off);
-bool TeamHudReadBool(void* e, int off);
-float TeamHudReadProgressFrac(void* e, float* remainOut);
-void TeamHudFillTag(int ent, int* uid, wchar_t* name, int nameN);
-const char* TeamHudFaceMat(int ch, bool incap);
-COLORREF TeamHudCharColor(int ch);
-void TeamHudDrawPrimaryIcon(int x, int y, int w, int h, int kind);
-bool TeamHudStrHasI(const char* hay, const char* needle);
-int TeamHudOfficialSet(const char* map);
-int TeamHudQuerySurvivorSet();
-int TeamHudNameSetHint(const char* n);
-int TeamHudFaceFromProp(int prop, bool l4d1Slots);
-int TeamHudBindFace(int ch, bool incap);
-int TeamHudBindSi(int cap);
-COLORREF TeamHudCapColor(int cap);
-int CapHudColorSlot(int cap);
-const wchar_t* TeamHudCapLetter(int cap);
-void TeamHudDrawSiMark(int x, int y, int sz, int cap);
-void TeamHudDrawCornerTicks(int x, int y, int w, int h, COLORREF rgb, int a);
-void TeamHudEnsureFonts();
-const wchar_t* TeamHudMeleeLabel(const char* stem);
-int TeamHudPropFromName(const char* n);
-bool TeamHudEntGhostObs(void* e);
-int TeamHudEntPriority(void* e, int entIdx);
-int TeamHudDedupRecs(int nRec, int* idx, int* prop, void** ents, int* userids);
-void TeamHudFillSlot(TeamHudSlot& s, void* e, int entIdx, int faceCh, bool isLocal, bool showIdleOwner, const PlayerInfo* sampled);
-void TeamHudFillChamfer(int x, int y, int w, int h, int cut);
-void TeamHudPaintFaceAt(const TeamHudSlot& s, int layoutSlot, int fx, int fy, int face, bool empty);
-void TeamHudPaintPipsVert(int x, int y, int pw, int ph, int n, int hp, int tempHp, int capHp, COLORREF hc);
-void TeamHudPaintCard(const TeamHudSlot& s, int layoutSlot, int x, int y, int w, int h, bool preview, bool selfPanel);
-const wchar_t* TeamHudCapVerb(int cap, bool hanging);
-
-
-bool TeamHudEntityPaintWanted() {
-	if (IdleSwapHudQuietActive()) return false;
-	return NativeWorldNamesWanted() || TeamWorldNamesWanted() || HudSuitesWanted() || HudWantsDraw(g_optTeamHud, 15)
-		|| (!g_worldHudRealism && HudWantsDraw(g_optTeamWorldHud, kMenuPageWorldHud))
-		|| (!g_worldHudRealism && HudWantsDraw(g_optWorldBlackWhite, kMenuPageWorldHud))
-		|| (!g_worldHudRealism && SurvivorGlowWanted())
-		|| g_optMateLastLife || g_optMateLowHp
-		|| HudWantsDraw(g_optWorldActionProgress, kMenuPageWorldHud)
-		|| HudWantsDraw(g_capHudSettings.enabled, 23)
-		|| HudWantsDraw(g_optReviveHud, 24) || HudWantsDraw(g_optCustomDirectorHud, 17);
-}
-
-int TeamHudPx(int v) {
+static int TeamHudPx(int v) {
 	int s = g_teamHudPxOverride > 0 ? g_teamHudPxOverride : g_teamHudScale;
 	if (s < kTeamHudScaleMin) s = kTeamHudScaleMin;
 	if (s > kTeamHudScaleMax) s = kTeamHudScaleMax;
@@ -120,7 +35,7 @@ int TeamHudPx(int v) {
 	return n < 1 ? 1 : n;
 }
 
-int TeamHudFontPx() {
+static int TeamHudFontPx() {
 	int f = g_teamHudFont;
 	if (f < kTeamHudFontMin) f = kTeamHudFontMin;
 	if (f > kTeamHudFontMax) f = kTeamHudFontMax;
@@ -156,7 +71,7 @@ void TeamHudNormalizeLayout() {
 	if (g_teamHudScale < kTeamHudScaleMin) g_teamHudScale = kTeamHudScaleMin;
 }
 
-void TeamHudCardWHAtScale(int* w, int* h, int scalePct) {
+static void TeamHudCardWHAtScale(int* w, int* h, int scalePct) {
 	int bw = 360, bh = 108;
 	switch (g_teamHudStyle) {
 	case 1: bw = 400; bh = 56; break;
@@ -175,7 +90,7 @@ void TeamHudCardWHAtScale(int* w, int* h, int scalePct) {
 	if (h) *h = (bh * s * autoPct + 5000) / 10000;
 }
 
-void TeamHudCardWH(int* w, int* h) {
+static void TeamHudCardWH(int* w, int* h) {
 	TeamHudCardWHAtScale(w, h, g_teamHudScale);
 }
 
@@ -216,130 +131,7 @@ void TeamHudNudgeScreen(int dx, int dy) {
 	else
 		HudNudgeAbs(nullptr, &g_teamHudX[g_teamHudSel], &g_teamHudY[g_teamHudSel], 0, dx, dy);
 }
-void TeamHudPlayerInfoCacheClear() {
-	memset(g_teamHudPlayerInfoCache, 0, sizeof(g_teamHudPlayerInfoCache));
-	memset(g_teamHudPlayerInfoValid, 0, sizeof(g_teamHudPlayerInfoValid));
-}
-
-const PlayerInfo* TeamHudPlayerInfoCached(int entIdx) {
-	if (entIdx <= 0 || entIdx >= (int)(sizeof(g_teamHudPlayerInfoCache) / sizeof(g_teamHudPlayerInfoCache[0])))
-		return nullptr;
-	return g_teamHudPlayerInfoValid[entIdx] ? &g_teamHudPlayerInfoCache[entIdx] : nullptr;
-}
-
-// A player slot alone cannot identify its occupant after idle/takeover.
-struct TeamHudNameCacheEntry {
-	int userid;
-	wchar_t name[24];
-};
-static TeamHudNameCacheEntry g_teamHudNameCache[kTeamHudMax + 1]{};
-static int g_teamHudNameCacheN = 0;
-
-void TeamHudNameCacheClear() {
-	g_teamHudNameCacheN = 0;
-}
-
-static TeamHudNameCacheEntry* TeamHudNameCacheFind(int userid, bool create) {
-	if (userid <= 0) return nullptr;
-	for (int i = 0; i < g_teamHudNameCacheN; ++i)
-		if (g_teamHudNameCache[i].userid == userid) return &g_teamHudNameCache[i];
-	if (!create || g_teamHudNameCacheN >= _countof(g_teamHudNameCache)) return nullptr;
-	auto& entry = g_teamHudNameCache[g_teamHudNameCacheN++];
-	entry.userid = userid;
-	return &entry;
-}
-
-static bool TeamHudIdleOwnerName(int botEnt, int botUid, int& owner, wchar_t (&name)[24]) {
-	PlayerInfo human{};
-	owner = TabPrIdleOwner(botEnt, botUid, &human);
-	if (!owner) return false;
-	// Convert the full bounded player name before truncating the display label.
-	wchar_t fullName[sizeof(human.name)]{};
-	if (MultiByteToWideChar(CP_UTF8, 0, human.name, -1, fullName, _countof(fullName)) <= 0)
-		return false;
-	wcsncpy_s(name, _countof(name), fullName, _TRUNCATE);
-	return name[0] != 0;
-}
-
-static void TeamHudApplyName(TeamHudSlot& s, int entIdx, int role, bool showIdleOwner, const PlayerInfo* sampled) {
-	wchar_t playerName[24]{};
-	PlayerInfo fallback{};
-	if (!sampled && EngPlayerInfo(entIdx, &fallback)) sampled = &fallback;
-	if (sampled && sampled->userid > 0) s.userid = sampled->userid;
-	s.idleOwnerUid = 0;
-	if (sampled && showIdleOwner && PlayerInfoIsBot(*sampled)
-		&& TeamHudIdleOwnerName(entIdx, sampled->userid, s.idleOwnerUid, playerName)) {
-		swprintf_s(s.name, 24, UiText(UiId::Text_07846cc7, L"闲置：%.19s"), playerName);
-		return;
-	}
-	// Use the actual resolved role, never the fallback Nick portrait.
-	if (sampled && BotNameCopyForRole(role, *sampled, s.name, _countof(s.name))) return;
-	if (sampled && sampled->name[0]) {
-		wchar_t full[sizeof(sampled->name)]{};
-		if (MultiByteToWideChar(CP_UTF8, 0, sampled->name, -1, full, _countof(full)) > 0) {
-			wcsncpy_s(s.name, full, _TRUNCATE);
-			if (auto* entry = TeamHudNameCacheFind(s.userid, true))
-				wcscpy_s(entry->name, s.name);
-			return;
-		}
-	}
-	const auto* cached = TeamHudNameCacheFind(s.userid, false);
-	wcsncpy_s(s.name, cached ? cached->name : TeamHudCharName(s.character), _TRUNCATE);
-}
-
-int TeamHudReadHandleIdx(void* e, int off) {
-	if (!e || off < 0 || off > 0x4000) return 0;
-	int* p = (int*)((uint8_t*)e + off);
-	if (!PtrCommitted(p)) return 0;
-	return EntIndexFromHandle(*p);
-}
-
-bool TeamHudHandleLive(void* e, int off) {
-	const int idx = TeamHudReadHandleIdx(e, off);
-	if (idx <= 0) return false;
-	return EntReadable(EntGet(idx));
-}
-
-bool TeamHudReadBool(void* e, int off) {
-	if (!e || off < 0 || off > 0x4000) return false;
-	unsigned char* p = (unsigned char*)e + off;
-	if (!PtrCommitted(p)) return false;
-	return *p != 0;
-}
-
-float TeamHudReadProgressFrac(void* e, float* remainOut) {
-	if (remainOut) *remainOut = -1.f;
-	if (!e || g_offProgStart < 0 || g_offProgDur < 0) return -1.f;
-	if (g_offProgStart > 0x4000 || g_offProgDur > 0x4000) return -1.f;
-	float* ps = (float*)((uint8_t*)e + g_offProgStart);
-	float* pd = (float*)((uint8_t*)e + g_offProgDur);
-	if (!PtrCommitted(ps) || !PtrCommitted(pd)) return -1.f;
-	const float dur = *pd;
-	if (!(dur >= 0.2f && dur <= 30.f)) return -1.f;
-	const float elapsed = EngLastTimeStamp() - *ps;
-	// Revive state can still use the clamped fraction. A timed interaction
-	// must expire even if its duration was left set after completion.
-	if (!std::isfinite(elapsed) || (remainOut && elapsed > dur + .12f)) return -1.f;
-	const float t = std::clamp(elapsed / dur, 0.f, 1.f);
-	if (remainOut) *remainOut = dur * (1.f - t);
-	return t;
-}
-
-void TeamHudFillTag(int ent, int* uid, wchar_t* name, int nameN) {
-	if (uid) *uid = 0;
-	if (name && nameN > 0) name[0] = 0;
-	if (ent <= 0) return;
-	PlayerInfo pi{};
-	if (!EngPlayerInfo(ent, &pi)) return;
-	if (uid && pi.userid > 0) *uid = pi.userid;
-	if (BotNameCopyDisplay(ent, pi, name, nameN)) return;
-	if (name && nameN > 0 && pi.name[0]) {
-		MultiByteToWideChar(CP_UTF8, 0, pi.name, -1, name, nameN);
-		name[nameN - 1] = 0;
-	}
-}
-
-const char* TeamHudFaceMat(int ch, bool incap) {
+static const char* TeamHudFaceMat(int ch, bool incap) {
 	static const char* k[] = {
 		"vgui/s_panel_gambler", "vgui/s_panel_producer", "vgui/s_panel_coach", "vgui/s_panel_mechanic",
 		"vgui/s_panel_namvet", "vgui/s_panel_teenangst", "vgui/s_panel_biker", "vgui/s_panel_manager"
@@ -350,15 +142,6 @@ const char* TeamHudFaceMat(int ch, bool incap) {
 	};
 	if (ch < 0 || ch >= 8) ch = 0;
 	return incap ? ki[ch] : k[ch];
-}
-
-const wchar_t* TeamHudCharName(int ch) {
-	static const wchar_t* k[] = {
-		L"Nick", L"Rochelle", L"Coach", L"Ellis",
-		L"Bill", L"Zoey", L"Francis", L"Louis"
-	};
-	if (ch < 0 || ch >= 8) return L"?";
-	return k[ch];
 }
 
 const wchar_t* TeamHudPlayerSlotLabel(int slot) {
@@ -395,93 +178,9 @@ void TeamHudMatFlush() {
 	HudMatOnLevelInit();
 }
 
-void TeamHudDrawPrimaryIcon(int x, int y, int w, int h, int kind) {
+static void TeamHudDrawPrimaryIcon(int x, int y, int w, int h, int kind) {
 	TeamHudDrawWepIconLetterbox(x, y, w, h, kind, nullptr);
 }
-
-void TeamHudResetSurvivorSetCache() {
-	g_teamHudSetCached = 0;
-	g_teamHudSetMap[0] = 0;
-	g_teamHudSetLogged = false;
-	g_teamHudNameVoted = false;
-	ResetClientModelNames();
-	TeamHudNameCacheClear();
-}
-
-bool TeamHudStrHasI(const char* hay, const char* needle) {
-	if (!hay || !needle || !needle[0]) return false;
-	for (const char* p = hay; *p; ++p) {
-		const char* a = p;
-		const char* b = needle;
-		while (*a && *b) {
-			char ca = *a, cb = *b;
-			if (ca >= 'A' && ca <= 'Z') ca = (char)(ca - 'A' + 'a');
-			if (cb >= 'A' && cb <= 'Z') cb = (char)(cb - 'A' + 'a');
-			if (ca != cb) break;
-			++a;
-			++b;
-		}
-		if (!*b) return true;
-	}
-	return false;
-}
-
-int TeamHudOfficialSet(const char* map) {
-	if (!map || !map[0]) return 0;
-	const char* slash = strrchr(map, '/');
-	if (!slash) slash = strrchr(map, '\\');
-	const char* base = slash ? slash + 1 : map;
-	if (TeamHudStrHasI(base, "l4d1")) return 1;
-	if ((base[0] == 'c' || base[0] == 'C') && base[1] >= '1' && base[1] <= '9') {
-		int camp = 0;
-		int i = 1;
-		while (base[i] >= '0' && base[i] <= '9') {
-			camp = camp * 10 + (base[i] - '0');
-			++i;
-		}
-		if (base[i] == 'm' || base[i] == 'M') {
-			if (camp == 7 || camp == 8 || camp == 9 || camp == 10
-				|| camp == 11 || camp == 12 || camp == 14)
-				return 1;
-			if (camp >= 1 && camp <= 13)
-				return 2;
-		}
-	}
-	if (TeamHudStrHasI(base, "l4d2")) return 2;
-	return 0;
-}
-
-int TeamHudQuerySurvivorSet() {
-	if (!g_elimLastMap[0])
-		return g_teamHudSetCached;
-	if (g_teamHudSetMap[0] && _stricmp(g_teamHudSetMap, g_elimLastMap) == 0)
-		return g_teamHudSetCached;
-	strncpy(g_teamHudSetMap, g_elimLastMap, 63);
-	g_teamHudSetMap[63] = 0;
-	g_teamHudSetCached = TeamHudOfficialSet(g_elimLastMap);
-	return g_teamHudSetCached;
-}
-
-int TeamHudNameSetHint(const char* n) {
-	if (!n || !n[0]) return 0;
-	if (!_stricmp(n, "Bill") || !_stricmp(n, "Zoey")
-		|| !_stricmp(n, "Francis") || !_stricmp(n, "Louis"))
-		return 1;
-	if (!_stricmp(n, "Nick") || !_stricmp(n, "Rochelle")
-		|| !_stricmp(n, "Coach") || !_stricmp(n, "Ellis"))
-		return 2;
-	return 0;
-}
-
-int TeamHudFaceFromProp(int prop, bool l4d1Slots) {
-	if (prop >= 4 && prop <= 7) return prop;
-	if (prop < 0 || prop > 3) return -1;
-	if (!l4d1Slots) return prop;
-	// L4D1 set 0–3 is Bill/Zoey/Louis/Francis. L4D2 slots 4–7 are Bill/Zoey/Francis/Louis.
-	static const int kL4d1ToSlot[4] = { 4, 5, 7, 6 };
-	return kL4d1ToSlot[prop];
-}
-
 
 int TeamHudBindPlayerFace(uint32_t steamAccount, int ch, bool incap) {
 	if (g_optHudSteamAvatars && steamAccount) {
@@ -498,7 +197,7 @@ int TeamHudBindFace(int ch, bool incap) {
 	return -1;
 }
 
-int TeamHudBindSi(int cap) {
+static int TeamHudBindSi(int cap) {
 	const char* a = nullptr;
 	const char* b = nullptr;
 	const char* c = nullptr;
@@ -547,7 +246,7 @@ COLORREF TeamHudCapColor(int cap) {
 	}
 }
 
-int CapHudColorSlot(int cap) {
+static int CapHudColorSlot(int cap) {
 	switch (cap) {
 	case kTeamCapHunter: return 0;
 	case kTeamCapJockey: return 1;
@@ -573,7 +272,7 @@ const wchar_t* CapHudColorName(int slot) {
 	return kXhairColorNames[choice - 1];
 }
 
-const wchar_t* TeamHudCapLetter(int cap) {
+static const wchar_t* TeamHudCapLetter(int cap) {
 	switch (cap) {
 	case kTeamCapSmoker: return L"S";
 	case kTeamCapHunter: return L"H";
@@ -584,7 +283,7 @@ const wchar_t* TeamHudCapLetter(int cap) {
 	}
 }
 
-void TeamHudDrawSiMark(int x, int y, int sz, int cap) {
+static void TeamHudDrawSiMark(int x, int y, int sz, int cap) {
 	if (sz < 12 || cap <= 0) return;
 	// Keep the compact SI badge (box + H/J/S/C fallback letter) in sync with
 	// the corresponding captured-HUD color selected by the user.
@@ -603,7 +302,7 @@ void TeamHudDrawSiMark(int x, int y, int sz, int cap) {
 		SurfTextAt(g_teamFontSm, x + 5, y + sz / 2 - 8, c, TeamHudCapLetter(cap));
 }
 
-void TeamHudDrawCornerTicks(int x, int y, int w, int h, COLORREF rgb, int a) {
+static void TeamHudDrawCornerTicks(int x, int y, int w, int h, COLORREF rgb, int a) {
 	int len = TeamHudPx(10);
 	if (len < 6) len = 6;
 	int t = TeamHudPx(2);
@@ -688,538 +387,6 @@ const wchar_t* TeamHudMeleeLabel(const char* stem) {
 	return UiText(UiId::Text_2283d3cc, L"近战");
 }
 
-bool TeamHudFullReady(bool menuPreview) {
-	if (menuPreview) return true;
-	return g_engine && EngInGame() && !EngDrawingLoading();
-}
-
-void TeamHudResetRuntimeState() {
-	WeaponCapacityReset();
-	g_teamHudGatherPaintAt = 0;
-	TeamHudPlayerInfoCacheClear();
-	ResetSurvivorGear();
-	memset(s_teamHudSlots, 0, sizeof(s_teamHudSlots));
-	s_teamHudLocal = {};
-}
-
-int TeamHudPropFromName(const char* n) {
-	if (!n || !n[0]) return -1;
-	char buf[48]{};
-	strncpy(buf, n, 47);
-	for (char* p = buf; *p; ++p) {
-		if (*p >= 'A' && *p <= 'Z') *p = (char)(*p - 'A' + 'a');
-	}
-	for (char* p = buf; *p; ++p) {
-		if (*p == '(' || *p == '[') {
-			*p = 0;
-			break;
-		}
-	}
-	struct Tok { const char* s; int prop; };
-	static const Tok kMap[] = {
-		{ "nick", 0 }, { "gambler", 0 },
-		{ "rochelle", 1 }, { "producer", 1 },
-		{ "coach", 2 },
-		{ "ellis", 3 }, { "mechanic", 3 },
-		{ "bill", 4 }, { "namvet", 4 },
-		{ "zoey", 5 }, { "teengirl", 5 },
-		{ "francis", 6 }, { "biker", 6 },
-		{ "louis", 7 }, { "manager", 7 },
-	};
-	for (const Tok& t : kMap) {
-		if (strstr(buf, t.s)) return t.prop;
-	}
-	if (strstr(n, "佐伊")) return 5;
-	if (strstr(n, "路易斯")) return 7;
-	if (strstr(n, "弗朗西斯")) return 6;
-	if (strstr(n, "尼克")) return 0;
-	if (strstr(n, "教练")) return 2;
-	if (strstr(n, "埃利斯")) return 3;
-	if (strstr(n, "比尔")) return 4;
-	return -1;
-}
-
-static int TeamHudPropFromModel(void* e, bool forTab, bool stockOnly) {
-	// m_nModelIndex is a short. A wider read also picks up render FX and mode.
-	short index = 0;
-	if (!EntRead(e, g_offModelIndex, &index)) return -1;
-	const char* model = ClientModelName(index, forTab);
-	char buf[80];
-	// Preserve the bounded prefix match for long custom model paths.
-	skmem::CopyCStr(buf, sizeof(buf), model);
-	if (!buf[0]) return -1;
-	for (char* p = buf; *p; ++p) {
-		if (*p >= 'A' && *p <= 'Z') *p = (char)(*p - 'A' + 'a');
-		if (*p == '\\') *p = '/';
-	}
-	struct Tok { const char* s; int prop; };
-	static const Tok kMap[] = {
-		{ "survivor_gambler", 0 },
-		{ "survivor_producer", 1 },
-		{ "survivor_coach", 2 },
-		{ "survivor_mechanic", 3 },
-		{ "survivor_namvet", 4 },
-		{ "survivor_teenangst", 5 },
-		{ "survivor_biker", 6 },
-		{ "survivor_manager", 7 },
-	};
-	for (const Tok& t : kMap) {
-		const char* match = strstr(buf, t.s);
-		if (!match) continue;
-		if (!stockOnly) return t.prop;
-		constexpr char prefix[] = "models/survivors/";
-		if (match == buf + sizeof(prefix) - 1 && !strncmp(buf, prefix, sizeof(prefix) - 1)
-			&& !strcmp(match + strlen(t.s), ".mdl")) return t.prop;
-	}
-	return -1;
-}
-
-static int TeamHudResolveCharacter(void* e, int rawProp, const PlayerInfo* playerInfo, bool forTab) {
-	// CSM can change the displayed survivor without updating the L4D1 character ID.
-	// Only TAB prefers an exact stock model over that ID. Keep portrait and MOD identity.
-	const bool explicitId = rawProp >= 4 && rawProp <= 7;
-	if (explicitId && !forTab) return rawProp;
-	const int fromModel = TeamHudPropFromModel(e, forTab, explicitId);
-	if (fromModel >= 0) return fromModel;
-	if (explicitId) return rawProp;
-
-	// Only exact default BOT names are identity evidence. Human nicknames and
-	// customized BOT names must not select a portrait by substring matching.
-	if (playerInfo && PlayerInfoIsBot(*playerInfo)
-		&& TeamHudNameSetHint(playerInfo->name) != 0)
-		return TeamHudPropFromName(playerInfo->name);
-
-	// Only the unresolved raw 0..3 fallback is generation-dependent. Known
-	// L4D1 BOT portraits in the same team must not disable this local fallback.
-	return TeamHudFaceFromProp(rawProp, TeamHudQuerySurvivorSet() == 1);
-}
-
-int TeamHudResolveAvatarProp(void* e, int rawProp, const PlayerInfo* playerInfo) {
-	return TeamHudResolveCharacter(e, rawProp, playerInfo, false);
-}
-
-int TeamHudTabCharacter(void* e, const PlayerInfo& playerInfo) {
-	int rawProp = -1;
-	EntRead(e, g_offSurvivorCharacter, &rawProp);
-	return TeamHudResolveCharacter(e, rawProp, &playerInfo, true);
-}
-
-bool TeamHudEntGhostObs(void* e) {
-	if (!EntReadable(e)) return true;
-	if (g_offObserverMode < 0 || g_offObserverMode > 0x4000) return false;
-	int* po = (int*)((uint8_t*)e + g_offObserverMode);
-	if (!PtrCommitted(po) || *po == 0) return false;
-	if (g_offIsIncapacitated >= 0 && g_offIsIncapacitated <= 0x4000) {
-		unsigned char* pi = (unsigned char*)e + g_offIsIncapacitated;
-		if (PtrCommitted(pi) && *pi) return false;
-	}
-	if (g_offLifeState >= 0 && g_offLifeState <= 0x4000) {
-		unsigned char* pl = (unsigned char*)e + g_offLifeState;
-		if (PtrCommitted(pl) && *pl == 0) return false;
-	}
-	if (g_offHealth >= 0 && g_offHealth <= 0x4000) {
-		int* ph = (int*)((uint8_t*)e + g_offHealth);
-		if (PtrCommitted(ph) && *ph > 0) return false;
-	}
-	return true;
-}
-
-int TeamHudEntPriority(void* e, int entIdx) {
-	if (!EntReadable(e)) return -100000;
-	int score = 0;
-	if (g_offLifeState >= 0 && g_offLifeState <= 0x4000) {
-		unsigned char* pl = (unsigned char*)e + g_offLifeState;
-		if (PtrCommitted(pl) && *pl == 0) score += 200;
-	}
-	if (g_offHealth >= 0 && g_offHealth <= 0x4000) {
-		int* ph = (int*)((uint8_t*)e + g_offHealth);
-		if (PtrCommitted(ph) && *ph > 0) score += 100;
-	}
-	if (g_offIsIncapacitated >= 0 && g_offIsIncapacitated <= 0x4000) {
-		unsigned char* pi = (unsigned char*)e + g_offIsIncapacitated;
-		if (PtrCommitted(pi) && *pi) score += 80;
-	}
-	if (g_offObserverMode >= 0 && g_offObserverMode <= 0x4000) {
-		int* po = (int*)((uint8_t*)e + g_offObserverMode);
-		if (PtrCommitted(po) && *po != 0) score -= 120;
-	}
-	score -= entIdx;
-	return score;
-}
-
-int TeamHudDedupRecs(int nRec, int* idx, int* prop, void** ents, int* userids) {
-	// The human can still qualify as a survivor while an idle BOT holds the body.
-	// Use the same confirmed owner as the nameplate, not the name or character.
-	int idleOwners[kTeamHudMax + 1]{};
-	int idleOwnerCount = 0;
-	for (int i = 0; i < nRec; ++i) {
-		const PlayerInfo* pi = TeamHudPlayerInfoCached(idx[i]);
-		if (!pi || !PlayerInfoIsBot(*pi) || userids[i] <= 0) continue;
-		const int ownerUid = TabPrIdleOwner(idx[i], userids[i]);
-		if (ownerUid > 0)
-			idleOwners[idleOwnerCount++] = ownerUid;
-	}
-
-	int out = 0;
-	for (int i = 0; i < nRec; ++i) {
-		bool idleHuman = false;
-		for (int j = 0; j < idleOwnerCount; ++j) {
-			if (userids[i] == idleOwners[j]) { idleHuman = true; break; }
-		}
-		if (idleHuman) continue;
-		int found = -1;
-		for (int j = 0; j < out; ++j) {
-			if (userids[i] > 0 && userids[i] == userids[j]) {
-				found = j;
-				break;
-			}
-		}
-		if (found >= 0) {
-			if (TeamHudEntPriority(ents[i], idx[i]) > TeamHudEntPriority(ents[found], idx[found])) {
-				idx[found] = idx[i];
-				prop[found] = prop[i];
-				ents[found] = ents[i];
-				userids[found] = userids[i];
-			}
-			continue;
-		}
-		if (out != i) {
-			idx[out] = idx[i];
-			prop[out] = prop[i];
-			ents[out] = ents[i];
-			userids[out] = userids[i];
-		}
-		++out;
-	}
-	return out;
-}
-
-static bool TeamHudEntQualifies(int entIdx, void* e, int* outProp) {
-	// A player who switched teams may retain the previous infected class.
-	int team = 0;
-	if (!EntRead(e, g_offTeam, &team) || team != 2) return false;
-	if (TeamHudEntGhostObs(e)) return false;
-	PlayerInfo pi{};
-	const bool havePi = EngPlayerInfo(entIdx, &pi);
-	if ((!havePi || !pi.name[0]) && !ClientUxIsPlayerPawnClass(EntNetClassName(entIdx))) return false;
-	if (havePi) {
-		g_teamHudPlayerInfoCache[entIdx] = pi;
-		g_teamHudPlayerInfoValid[entIdx] = true;
-	}
-	int rawProp = -1;
-	EntRead(e, g_offSurvivorCharacter, &rawProp);
-	*outProp = TeamHudResolveAvatarProp(e, rawProp, havePi ? &pi : nullptr);
-	return true;
-}
-
-// A heal can leave a decaying buffer behind. Only the part that fits above
-// solid health belongs in the HUD snapshot shared by the suites, team and TAB.
-static void TeamHudSampleHealthBuffer(TeamHudSlot& s, void* e) {
-	s.maxHp = 0;
-	if (g_offMaxHealth >= 0 && g_offMaxHealth <= 0x4000) {
-		const int* pm = (const int*)((uint8_t*)e + g_offMaxHealth);
-		if (PtrCommitted(pm) && *pm > 0 && *pm <= 1000) s.maxHp = *pm;
-	}
-	s.tempHp = ClientReadTempHealth(e, s.hp);
-	if (s.maxHp > 0) {
-		if (s.hp >= s.maxHp) s.tempHp = 0;
-		else if (s.hp >= 0 && s.tempHp > s.maxHp - s.hp) s.tempHp = s.maxHp - s.hp;
-	} else {
-		// An unknown maximum is not evidence of a 100 HP server limit.
-		const int total = s.hp + s.tempHp;
-		s.maxHp = total > 100 && total <= 1000 ? total : 100;
-	}
-}
-
-void TeamHudFillSlot(TeamHudSlot& s, void* e, int entIdx, int faceCh, bool isLocal, bool showIdleOwner, const PlayerInfo* sampled) {
-	memset(&s, 0, sizeof(s));
-	if (!e || !EntReadable(e) || entIdx <= 0 || entIdx >= 2048) return;
-	s.present = true;
-	s.ent = entIdx;
-	s.sampledPawn = e;
-	s.isLocal = isLocal;
-	s.character = (faceCh >= 0 && faceCh < kTeamHudCharMax) ? faceCh : 0;
-	s.hp = 0;
-	s.dead = false;
-	s.incap = false;
-	s.hanging = false;
-	s.third = false;
-	s.cap = kTeamCapNone;
-	s.revive = -1.f;
-	s.actionProgress = -1.f;
-	s.actionRemain = 0.f;
-	s.userid = 0;
-	s.capAtk = 0;
-	s.capAtkUserId = 0;
-	s.capAtkName[0] = 0;
-	s.reviveBy = 0;
-	s.reviveByUserId = 0;
-	s.reviveByName[0] = 0;
-	s.intensity = 0;
-	// Health is required: without it (netvar not resolved yet, or the read failed) this is not a
-	// valid sample. The default 0 must never be interpreted below as "dead".
-	if (g_offHealth < 0 || g_offHealth > 0x4000 || !PtrCommitted((uint8_t*)e + g_offHealth)) {
-		memset(&s, 0, sizeof(s));
-		return;
-	}
-	s.hp = *(int*)((uint8_t*)e + g_offHealth);
-	TeamHudSampleHealthBuffer(s, e);
-	if (g_offIsIncapacitated >= 0 && g_offIsIncapacitated <= 0x4000) {
-		unsigned char* pi = (unsigned char*)e + g_offIsIncapacitated;
-		if (PtrCommitted(pi)) s.incap = (*pi != 0);
-	}
-	if (g_offHanging >= 0 && g_offHanging <= 0x4000) {
-		unsigned char* phg = (unsigned char*)e + g_offHanging;
-		if (PtrCommitted(phg)) s.hanging = (*phg != 0);
-	}
-	if (g_offThirdStrike >= 0 && g_offThirdStrike <= 0x4000) {
-		unsigned char* pt = (unsigned char*)e + g_offThirdStrike;
-		if (PtrCommitted(pt)) s.third = (*pt != 0);
-	}
-	{
-		auto atkLive = [](int idx) -> bool {
-			return idx > 0 && idx < 2048 && EntNetworkable(idx) && EntReadable(EntGet(idx));
-		};
-		int atk = TeamHudReadHandleIdx(e, g_offPummelAttacker);
-		if (atkLive(atk))
-			s.cap = kTeamCapChargerPummel;
-		else {
-			atk = TeamHudReadHandleIdx(e, g_offCarryAttacker);
-			if (atkLive(atk))
-				s.cap = kTeamCapCharger;
-			else {
-				atk = TeamHudReadHandleIdx(e, g_offPounceAttacker);
-				if (atkLive(atk))
-					s.cap = kTeamCapHunter;
-				else {
-					atk = TeamHudReadHandleIdx(e, g_offJockeyAttacker);
-					if (atkLive(atk))
-						s.cap = kTeamCapJockey;
-					else {
-						atk = TeamHudReadHandleIdx(e, g_offTongueOwner);
-						if (atkLive(atk) || TeamHudReadBool(e, g_offHangingTongue))
-							s.cap = kTeamCapSmoker;
-						else
-							atk = 0;
-					}
-				}
-			}
-		}
-		s.capAtk = atkLive(atk) ? atk : 0;
-	}
-	s.actionProgress = TeamHudReadProgressFrac(e, &s.actionRemain);
-	{
-		const int ownerIdx = TeamHudReadHandleIdx(e, g_offReviveOwner);
-		if (ownerIdx > 0 && ownerIdx < 2048 && EntNetworkable(ownerIdx)) {
-			s.reviveBy = ownerIdx;
-			float rv = TeamHudReadProgressFrac(e);
-			if (rv < 0.f) {
-				void* ow = EntGet(ownerIdx);
-				if (EntReadable(ow))
-					rv = TeamHudReadProgressFrac(ow);
-			}
-			s.revive = (rv >= 0.f) ? rv : 2.f;
-		}
-	}
-	if (g_offClientIntensity >= 0 && g_offClientIntensity <= 0x4000) {
-		int* pi = (int*)((uint8_t*)e + g_offClientIntensity);
-		if (PtrCommitted(pi)) {
-			int v = *pi;
-			if (v < 0) v = 0;
-			if (v > 100) v = 100;
-			s.intensity = v;
-		}
-	}
-	if (g_offLifeState >= 0 && g_offLifeState <= 0x4000) {
-		unsigned char* pl = (unsigned char*)e + g_offLifeState;
-		if (PtrCommitted(pl)) s.dead = (*pl != 0) && !s.incap;
-	}
-	if (s.hp <= 0 && !s.incap) s.dead = true;
-	if (s.dead) {
-		// m_healthBuffer can retain its last networked value after lifeState flips.
-		// A dead card must never carry that stale temporary health into bar paint.
-		s.hp = 0;
-		s.tempHp = 0;
-		s.cap = kTeamCapNone;
-		s.capAtk = 0;
-		s.capAtkUserId = 0;
-		s.capAtkName[0] = 0;
-		s.revive = -1.f;
-		s.actionProgress = -1.f;
-		s.actionRemain = 0.f;
-		s.reviveBy = 0;
-		s.reviveByUserId = 0;
-		s.reviveByName[0] = 0;
-		s.hanging = false;
-		s.intensity = 0;
-	}
-	// During death/observer transitions weapon handles and model indices are the
-	// least stable part of the pawn. Keep names/HP/status, but omit gear reads.
-	// Both full squad displays use the same inventory cache.
-	// Captured/revive/world HUDs share survivor snapshots but never display gear.
-	if (!s.dead && !LocalIsSpectating()
-		&& (HudWantsDraw(g_optTeamHud, 15) || HudSuitesWanted())
-		&& TeamHudFullReady(HudMenuPage(15)))
-		ReadSurvivorGear(e, entIdx, sampled ? sampled->userid : 0, s.gear, isLocal && HudSuitesWanted() ? 100u : 250u);
-	TeamHudApplyName(s, entIdx, faceCh, showIdleOwner, sampled);
-	if (!s.dead && s.idleOwnerUid > 0 && s.idleOwnerUid == g_localUserId
-		&& g_dbgLocalTeam.load(std::memory_order_relaxed) == 1 && HudSuitesWanted())
-		ReadSurvivorGear(e, entIdx, s.userid, s.gear, 200u);
-	if (g_optHudSteamAvatars && sampled)
-		s.steamAccount = TabAvatarPlayerAccount(*sampled);
-	if (s.cap && s.capAtk > 0)
-		TeamHudFillTag(s.capAtk, &s.capAtkUserId, s.capAtkName, 24);
-	if (s.revive >= 0.f && s.reviveBy > 0)
-		TeamHudFillTag(s.reviveBy, &s.reviveByUserId, s.reviveByName, 24);
-}
-
-bool TeamHudSteamAvatarsWanted() {
-	return g_optHudSteamAvatars && !HudCustomHidden() && !IdleSwapHudQuietActive()
-		&& (HudSuitesWanted() || HudWantsDraw(g_optTeamHud, 15) || HudWantsDraw(g_optCustomDirectorHud, 17)
-			|| HudWantsDraw(g_capHudSettings.enabled, 23));
-}
-
-int TeamHudSteamAvatarAccounts(uint32_t* accounts, int capacity) {
-	int count = 0;
-	const auto collect = [&](const TeamHudSlot& slot) {
-		if (slot.present && slot.steamAccount && count < capacity)
-			accounts[count++] = slot.steamAccount;
-	};
-	collect(g_teamHudLocal);
-	for (const auto& slot : g_teamHudSlots) collect(slot);
-	return count;
-}
-
-void TeamHudGather(bool suiteProgress) {
-	if (IdleSwapHudQuietActive())
-		return;
-	if (g_hudPostMissionQuiet)
-		return;
-	if (!g_engine || !EngInGame() || EngDrawingLoading())
-		return;
-	const DWORD nowTick = GetTickCount();
-	const bool entityHud = NativeWorldNamesWanted() || TeamWorldNamesWanted() || HudSuitesWanted() || HudWantsDraw(g_optTeamHud, 15)
-		|| (!g_worldHudRealism && HudWantsDraw(g_optTeamWorldHud, kMenuPageWorldHud))
-		|| (!g_worldHudRealism && HudWantsDraw(g_optWorldBlackWhite, kMenuPageWorldHud))
-		|| g_optMateLastLife || g_optMateLowHp
-		|| HudWantsDraw(g_optWorldActionProgress, kMenuPageWorldHud)
-		|| HudWantsDraw(g_capHudSettings.enabled, 23) || HudWantsDraw(g_optReviveHud, 24)
-		|| HudWantsDraw(g_optCustomDirectorHud, 17);
-	const bool fastHud = entityHud;
-	const bool preciseProgress = suiteProgress || HudWantsDraw(g_optWorldActionProgress, kMenuPageWorldHud)
-		|| HudWantsDraw(g_optReviveHud, 24);
-	// HP/status does not need 20 Hz entity/weapon traversal. 10 Hz remains visually
-	// responsive while halving the fixed player-slot and inventory read cost. Keep
-	// interaction/revive progress at the old 20 Hz so its timing remains precise.
-	const DWORD gatherGap = LocalIsSpectating() ? 200u
-		: (preciseProgress ? 50u : (fastHud ? 100u : 250u));
-	if (g_teamHudGatherPaintAt && (nowTick - g_teamHudGatherPaintAt) < gatherGap)
-		return;
-	g_teamHudGatherPaintAt = nowTick;
-	TeamHudPlayerInfoCacheClear();
-	for (int i = 0; i < kTeamHudMax; ++i)
-		s_teamHudSlots[i].present = false;
-	s_teamHudLocal = {};
-	if (!g_entlist) return;
-	const int local = EngLocal();
-
-	// Keep slot order and reserve the local card independently of the teammate limit.
-	int recIdx[kTeamHudMax + 1]{};
-	int recProp[kTeamHudMax + 1]{};
-	void* recEnt[kTeamHudMax + 1]{};
-	int recUid[kTeamHudMax + 1]{};
-	int nRec = 0, others = 0, lastOther = 0;
-	for (int i = 1; i <= 32; ++i) {
-		if (i != local && others == kTeamHudMax) continue;
-		void* e = EntGet(i);
-		int prop = -1;
-		if (!TeamHudEntQualifies(i, e, &prop)) continue;
-		if (i != local) {
-			lastOther = i;
-			++others;
-		}
-		recIdx[nRec] = i;
-		recProp[nRec] = prop;
-		recEnt[nRec] = e;
-		const PlayerInfo* pi = TeamHudPlayerInfoCached(i);
-		if (pi && pi->userid > 0)
-			recUid[nRec] = pi->userid;
-		++nRec;
-	}
-	nRec = TeamHudDedupRecs(nRec, recIdx, recProp, recEnt, recUid);
-
-	const int set = TeamHudQuerySurvivorSet();
-	// Retain the custom-map fallback using this gather's cached BOT information.
-	// It applies only to unresolved raw indices, never to confirmed portraits.
-	if (set == 0 && !g_teamHudNameVoted) {
-		int n1 = 0, n2 = 0;
-		for (int i = 0; i < nRec; ++i) {
-			const PlayerInfo* pi = TeamHudPlayerInfoCached(recIdx[i]);
-			if (!pi || !PlayerInfoIsBot(*pi)) continue;
-			const int h = TeamHudNameSetHint(pi->name);
-			if (h == 1) ++n1;
-			else if (h == 2) ++n2;
-		}
-		if (n1 >= 2 && n2 == 0) {
-			g_teamHudSetCached = 1;
-			g_teamHudNameVoted = true;
-		} else if (n2 >= 2 && n1 == 0) {
-			g_teamHudSetCached = 2;
-			g_teamHudNameVoted = true;
-		}
-	}
-	if (!g_teamHudSetLogged) {
-		g_teamHudSetLogged = true;
-		Log("teamhud set=%d portraits=canonical n=%d map=%s", g_teamHudSetCached, nRec,
-			g_teamHudSetMap[0] ? g_teamHudSetMap : "?");
-	}
-
-	int teammateSlot = 0;
-	for (int r = 0; r < nRec; ++r) {
-		const int i = recIdx[r];
-		void* e = recEnt[r];
-		int faceCh = recProp[r];
-		if (set == 0 && g_teamHudSetCached == 1) {
-			// Re-evaluate on the gather that learned an unknown map's cast, so
-			// the local portrait does not spend a refresh interval on the wrong set.
-			int rawProp = -1;
-			if (g_offSurvivorCharacter >= 0 && g_offSurvivorCharacter <= 0x4000) {
-				const int* pc = (const int*)((uint8_t*)e + g_offSurvivorCharacter);
-				if (PtrCommitted(pc)) rawProp = *pc;
-			}
-			faceCh = TeamHudResolveAvatarProp(e, rawProp, TeamHudPlayerInfoCached(i));
-		}
-		const bool isLocal = (i == local);
-		if (isLocal) {
-			TeamHudFillSlot(s_teamHudLocal, e, i, faceCh, true, true, TeamHudPlayerInfoCached(i));
-			continue;
-		}
-		if (teammateSlot >= kTeamHudMax)
-			continue;
-		TeamHudFillSlot(s_teamHudSlots[teammateSlot], e, i, faceCh, false, true, TeamHudPlayerInfoCached(i));
-		++teammateSlot;
-	}
-
-	// An idle player's bot may be past the normal 16-survivor sample. Only
-	// inspect the remaining bot slots when the regular gather missed our body.
-	if (others < kTeamHudMax || g_dbgLocalTeam.load(std::memory_order_relaxed) != 1
-		|| g_localUserId <= 0 || !(HudWantsDraw(g_optTeamHud, 15) || HudSuitesWanted())
-		|| TeamHudIdleBody(g_localUserId)) return;
-	for (int i = lastOther + 1; i <= 32; ++i) {
-		const char* cls = EntNetClassName(i);
-		if (!cls || strcmp(cls, "SurvivorBot")) continue;
-		void* e = EntGet(i);
-		int face = -1;
-		if (!TeamHudEntQualifies(i, e, &face)) continue;
-		TeamHudSlot bot{};
-		TeamHudFillSlot(bot, e, i, face, false, true, TeamHudPlayerInfoCached(i));
-		if (bot.idleOwnerUid == g_localUserId) {
-			s_teamHudSlots[(std::min)(teammateSlot, kTeamHudMax - 1)] = bot;
-			break;
-		}
-	}
-}
-
 void TeamHudFillChamfer(int x, int y, int w, int h, int cut) {
 	if (w < 12 || h < 12) {
 		SurfFill(x, y, x + w, y + h);
@@ -1299,7 +466,7 @@ void TeamHudPaintFaceAt(const TeamHudSlot& s, int layoutSlot, int fx, int fy, in
 	}
 }
 
-void TeamHudPaintPipsVert(int x, int y, int pw, int ph, int n, int hp, int tempHp, int capHp, COLORREF hc) {
+static void TeamHudPaintPipsVert(int x, int y, int pw, int ph, int n, int hp, int tempHp, int capHp, COLORREF hc) {
 	if (n > 10) n = 10;
 	if (n < 4) n = 4;
 	if (pw < 2 || ph < n * 2 - 1) return;
@@ -1423,7 +590,7 @@ static void TeamHudPaintGear(const SurvivorGear& s, int wx, int wy,
 		TeamHudDrawIcon(x, wy + (wepH - item) / 2, item, item, s.nade, nullptr);
 }
 
-void TeamHudPaintCard(const TeamHudSlot& s, int layoutSlot, int x, int y, int w, int h, bool preview, bool selfPanel) {
+static void TeamHudPaintCard(const TeamHudSlot& s, int layoutSlot, int x, int y, int w, int h, bool preview, bool selfPanel) {
 	const bool empty = !s.present;
 	int st = g_teamHudStyle;
 	if (st < 0 || st >= kTeamHudStyleCount) st = 0;
@@ -1719,7 +886,6 @@ void TeamHudPaintHud() {
 	if (!g_run.load(std::memory_order_relaxed)) return;
 	if (!SkeetoFeaturesOn()) return;
 	if (!g_engine || !EngInGame() || EngDrawingLoading()) return;
-	if (!TeamHudFullReady(preview)) return;
 	if (!MenuEnsureSurf()) return;
 	TeamHudEnsureFonts();
 	if (!g_teamFont) return;
@@ -1774,79 +940,3 @@ const wchar_t* TeamHudCapVerb(int cap, bool hanging) {
 	default: return UiText(UiId::Text_50a638e0, L"被特感控制");
 	}
 }
-
-// wave11 team bus leftovers
-#include "bus/helpers/skeeto_memread.h"
-#include "settings/skeeto_team_world_hud_settings.h"
-#include "bus/engine/skeeto_netvars.h"
-#include "clientux/system/skeeto_bot_names.h"
-#include "clientux/system/skeeto_no_corpse.h"
-#include "clientux/system/skeeto_force_cvars.h"
-
-// TeamHud — teammate cards / gather / name cache.
-// Game-thread gather. Paint reads slots. Closed: TeamHudEntityPaintWanted + total gate.
-// PlayerInfo cache is gather-local; never persist across map/entity lifetimes.
-// =============================================================================
-
-
-
-
-// TeamHudGather already queries PlayerInfo while qualifying each survivor.
-// Reuse that snapshot for UID/name fill in the same gather pass instead of
-// calling the engine interface again for the same entity.  This cache is
-// game-thread owned, valid only for the current gather, and never persists
-// across map/entity lifetimes.
-PlayerInfo g_teamHudPlayerInfoCache[33]{};
-bool g_teamHudPlayerInfoValid[33]{};
-
-// Prefer standalone vgui/hud/icon_* (weapon mods replace these).
-// If a material's $basetexture is the full iconsheet (512²), crop with mod_textures UV
-// — drawing UV 0–1 on a sheet is what caused the big+small "ghost" icons.
-
-
-
-
-
-
-// Contain-fit one icon into the cell. Never crop UV. Never use this on a full iconsheet.
-
-// Fit sprite tile into cell (contain). UV always vs vanilla 512 sheet grid — never trust GetTextureSize.
-
-
-
-
-
-
-
-
-
-// Crashguard: verified x86 startup patches, immutable launch choices, explicit diagnostics.
-// Binary constants stay valid without this DLL. The temporary index-init detour removes
-// itself on its first native call; never resize a live GPU buffer or patch from Event/recv.
-int g_teamHudSetCached = 0; // 0 unknown, 1 L4D1 vanilla, 2 L4D2
-char g_teamHudSetMap[64]{};
-bool g_teamHudSetLogged = false;
-bool g_teamHudNameVoted = false;
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-DWORD g_teamHudGatherPaintAt = 0;

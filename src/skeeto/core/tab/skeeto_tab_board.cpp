@@ -1,3 +1,6 @@
+#include "hud/suites/skeeto_hud_suites.h"
+#include "bus/helpers/skeeto_model_lookup.h"
+#include "hud/team/skeeto_team_roster.h"
 #include "hud/team/skeeto_survivor_gear.h"
 #include "shared/skeeto_weapon_kind.h"
 #include "bus/engine/skeeto_netvars.h"
@@ -185,7 +188,6 @@ static void TabBoardGather() {
 	if (!g_entlist) return;
 	void* pr = TabPrFindResource();
 	const int local = EngLocal();
-	const bool gearOk = TeamHudFullReady(false);
 	const bool en = g_uiEnglish.load(std::memory_order_relaxed);
 	if (local > 0) {
 		void* le = EntGet(local);
@@ -215,6 +217,7 @@ static void TabBoardGather() {
 		PlayerInfo pi{};
 		if (!EngPlayerInfo(i, &pi) || !pi.name[0]) continue;
 		const int team = HudReadEntityIntOr(e, g_offTeam, 0);
+		if (team != 2) ForgetSurvivorGear(i);
 		const bool bot = PlayerInfoIsBot(pi);
 		// Spectators are gathered after the survivor pass via PlayerResource.
 		// Entity team==1 alone undercounts when the pawn is not readable (common for free specs).
@@ -241,13 +244,19 @@ static void TabBoardGather() {
 			// The current team and PlayerInfo admit the row, including dead observers.
 			// A previous infected class can persist after a player becomes a survivor.
 			const int prop = TeamHudTabCharacter(e, pi);
-			TeamHudSlot s{};
+			TeamHudSlot s;
 			// TAB checks the idle owner against the current scoreboard roster.
-			TeamHudFillSlot(s, e, i, prop, r.local, false, &pi);
+			SampleSurvivorStatus(s, {e, i, prop, &pi}, r.local, SurvivorName::Player);
 			int v = 0;
 			const bool prDead = pr && TabPrRead(pr, TabPrField::Alive, i, &v) && v == 0;
 			const bool dead = s.dead || prDead;
-			if (gearOk && !dead) ReadSurvivorGear(e, i, pi.userid, s.gear, 250u);
+			if (dead) {
+				ForgetSurvivorGear(i);
+			} else {
+				// Preserve the shorter local-suite interval without sampling gear twice.
+				const bool localSuite = r.local && s.present && !LocalIsSpectating() && HudSuitesWanted();
+				ReadSurvivorGear(e, i, pi.userid, s.gear, localSuite ? 100u : 250u);
+			}
 			r.ch = (prop >= 0 && prop < kTeamHudCharMax) ? prop : -1;
 			r.hp = dead ? 0 : s.hp;
 			r.maxHp = s.maxHp > 0 ? s.maxHp : 100;
@@ -759,7 +768,7 @@ void TabBoardDraw(bool preview, bool quiet) {
 			TbFill(ax - 1, ay - 1, ax + avS + 1, ay + avS + 1, 255, 255, 255, 40);
 			TbFill(ax, ay, ax + avS, ay + avS, 30, 36, 46, 255);
 			int tex = r.acct ? TabAvatarTex(r.acct) : -1;
-			if (tex < 0 && icons && !inf && r.ch >= 0 && TeamHudFullReady(false))
+			if (tex < 0 && icons && !inf && r.ch >= 0)
 				tex = TeamHudBindFace(r.ch, r.incap);
 			if (tex < 0 && icons && inf) tex = HudBindInfectedPortrait(r.zc);
 			if (tex >= 0) {

@@ -649,7 +649,7 @@ bool TeamHudTryDrawWepIconLetterbox(int x,int y,int w,int h,int kind,const char*
     }
     return false;
 }
-int TeamHudReadHandleIdx(void*,int) { return active; }
+int EntReadHandleIndex(void*,int) { return active; }
 int WepClipCapResolve(int id, int kind) {
     if (id==5 && kind==TW_SmgS) return 50;
     return id==5 && kind==TW_M16 ? 80 : id==6 && kind==TW_Pistol ? 25 : 0;

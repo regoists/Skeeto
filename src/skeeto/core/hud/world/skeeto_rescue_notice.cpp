@@ -1,8 +1,8 @@
+#include "bus/engine/skeeto_netvars.h"
 #include "bus/helpers/skeeto_event_player.h"
 #include "hud/world/skeeto_rescue_notice.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
-#include "bus/engine/skeeto_netvars.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "hud/team/skeeto_mate_alert.h"
 #include "shared/skeeto_animation_clock.h"
@@ -93,7 +93,7 @@ static bool WorldNoticeReadLocalPin(int* entOut, int* kindOut) {
 	const int kinds[] = { kWorldPinTongue, kWorldPinPounce, kWorldPinJockey,
 		kWorldPinCharger, kWorldPinCharger };
 	for (int i = 0; i < 5; ++i) {
-		const int ent = TeamHudReadHandleIdx(me, offsets[i]);
+		const int ent = EntReadHandleIndex(me, offsets[i]);
 		if (ent > 0 && ent <= 64) {
 			if (entOut) *entOut = ent;
 			if (kindOut) *kindOut = kinds[i];

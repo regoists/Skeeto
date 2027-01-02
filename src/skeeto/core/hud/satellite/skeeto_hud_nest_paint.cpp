@@ -1,3 +1,4 @@
+#include "hud/team/skeeto_survivor_identity.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "hud/team/skeeto_survivor_gear.h"
 #include "bus/helpers/skeeto_model_lookup.h"

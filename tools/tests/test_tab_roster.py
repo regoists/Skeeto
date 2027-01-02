@@ -17,11 +17,13 @@ HOST = r'''
 #include <algorithm>
 #include <cassert>
 #include <cwchar>
+#include <cmath>
 
 struct Pawn {
     int team=2, zombieClass=9, hp=100, observer=0, character=0;
     short model=1;
-    unsigned char renderFx=0, renderMode=0, life=0, incap=0;
+    unsigned char renderFx=0, renderMode=0, life=0, incap=0, hangingTongue=0;
+    int pummel=0, carry=0, pounce=0, jockey=0, tongue=0, reviveBy=0, intensity=0;
 };
 Pawn players[33];
 int local=15, count=27, botSlot=0, idleOwner=0;
@@ -42,7 +44,7 @@ void* EntGet(int i){assert(i>0 && i<=32); return i<=count ? players+i : nullptr;
 void* EntNetworkable(int i){return EntGet(i);}
 bool EntReadable(void* p){return p!=nullptr;}
 bool PtrCommitted(const void* p){return p!=nullptr;}
-int infoReads, replacementUid;
+int infoReads, replacementUid, handleReads, modelReads;
 bool noName, preview, suite, showTeam = true;
 DWORD now = 500;
 #define GetTickCount() now
@@ -70,14 +72,10 @@ void* TabPrFindResource(){return nullptr;}
 bool TabPrRead(void*,TabPrField,int,int*){return false;}
 bool TabPrHasField(TabPrField){return false;}
 void Log(const char*,...) {}
-char g_elimLastMap[64]="c5m3_cemetery", g_teamHudSetMap[64]{};
-int g_teamHudSetCached;
-bool g_teamHudNameVoted, g_teamHudSetLogged, spectating;
-PlayerInfo g_teamHudPlayerInfoCache[33];
-bool g_teamHudPlayerInfoValid[33];
-TeamHudSlot s_teamHudLocal{}, s_teamHudSlots[kTeamHudMax]{};
-const TeamHudSlot& g_teamHudLocal=s_teamHudLocal;
-const TeamHudSlot (&g_teamHudSlots)[kTeamHudMax]=s_teamHudSlots;
+char g_elimLastMap[64]="c5m3_cemetery";
+bool spectating, glow;
+bool SurvivorGlowWanted(){return glow;}
+bool HudCustomHidden(){return false;}
 bool IdleSwapHudQuietActive(){return false;}
 bool g_hudPostMissionQuiet, g_worldHudRealism, g_optMateLastLife, g_optMateLowHp;
 bool NativeWorldNamesWanted(){return false;}
@@ -87,29 +85,34 @@ bool LocalIsSpectating(){return spectating;}
 #define HudWantsDraw(option, page) (showTeam && (page) == 15)
 enum { kMenuPageWorldHud = 22 };
 bool HudMenuPage(int){return preview;}
-DWORD g_teamHudGatherPaintAt=0;
-void TeamHudSampleHealthBuffer(TeamHudSlot& s,void*){s.maxHp=100;}
-int TeamHudReadHandleIdx(void*,int){return 0;}
-bool TeamHudReadBool(void*,int){return false;}
-float TeamHudReadProgressFrac(void*,float* =nullptr){return -1.f;}
-int gearRequests, lastSlot;
+int g_offProgStart=-1, g_offProgDur=-1;
+float EngLastTimeStamp(){return 0.f;}
+int ClientReadTempHealth(void*,int){return 0;}
+int EntReadHandleIndex(void* pawn,int off){
+    if(off<0) return 0;
+    ++handleReads;
+    int idx=0;
+    return EntRead(pawn,off,&idx) ? idx : 0;
+}
+int gearRequests, lastSlot, gearUid;
 DWORD maxAge;
-void ReadSurvivorGear(void*,int slot,int,SurvivorGear&,DWORD age){
+void ReadSurvivorGear(void*,int slot,int uid,SurvivorGear&,DWORD age){
+    gearUid=uid;
     ++gearRequests;
     lastSlot = slot;
     maxAge = age;
 }
+bool invalidated[33]{};
+void ForgetSurvivorGear(int ent){assert(ent>0 && ent<=32); invalidated[ent]=true;}
 void ResetSurvivorGear(){}
 void WeaponCapacityReset(){}
-const wchar_t* TeamHudCharName(int){return L"Character";}
 #define UiText(key, text) text
 bool BotNameCopyForRole(int,const PlayerInfo&,wchar_t*,int){return false;}
-void TeamHudFillTag(int,int*,wchar_t*,int){}
+bool BotNameCopyDisplay(int,const PlayerInfo&,wchar_t*,int){return false;}
 bool g_optHudSteamAvatars=false;
 int TabAvatarPlayerAccount(const PlayerInfo&){return 0;}
 int g_localUserId;
 std::atomic_int g_dbgLocalTeam{2};
-enum {kTeamCapNone,kTeamCapChargerPummel,kTeamCapCharger,kTeamCapHunter,kTeamCapJockey,kTeamCapSmoker};
 struct Display {int maxRows=32; bool showSpecialStatus=true;} display;
 const Display& TabBoardDisplay(){return display;}
 void TabBoardKillsFor(int,int*,int*,int*){}
@@ -158,6 +161,7 @@ const char* __fastcall GetName(void*,void*,const void* model){
     return *static_cast<const char* const*>(model);
 }
 void* VGet(void*,int index){
+    ++modelReads;
     assert(index==1 || index==3);
     return index==1 ? (void*)GetModel : (void*)GetName;
 }
@@ -179,7 +183,7 @@ void Sample(int survivors, int infected, bool selfCard, bool selfRow=true){
     if(count == 32 && local == 32) assert(infoReads == 17 && gearRequests == 17);
     infoReads=gearRequests=0;
     TabBoardGather();
-    if(count == 32 && local == 32) assert(infoReads == 32 && gearRequests <= 64);
+    if(count == 32 && local == 32) assert(infoReads == 32 && gearRequests == 32);
     assert(g_tbSurvN==survivors && g_tbInfN==infected);
     assert(s_teamHudLocal.present==selfCard);
     if(selfCard) assert(s_teamHudLocal.ent==local && s_teamHudLocal.userid==100+local);
@@ -187,22 +191,80 @@ void Sample(int survivors, int infected, bool selfCard, bool selfRow=true){
     if(selfRow) assert(g_tbRows[0].ent==local && g_tbRows[0].userid==100+local);
 }
 
+void CheckCharacterEvidence(){
+    TeamHudResetSurvivorSetCache();
+    strcpy_s(g_elimLastMap,"my_custom_map");
+    PlayerInfo human{}, bill{}, zoey{};
+    strcpy_s(human.name,"Bill");
+    strcpy_s(bill.name,"BiLL");
+    strcpy_s(zoey.name,"Zoey");
+    bill.pad1[72]=zoey.pad1[72]=1;
+    Pawn pawn;
+    pawn.model=6;
+    pawn.character=2;
+    SurvivorIdentity sample[]={{&pawn,1,2,&human},{&pawn,2,4,&bill},{&pawn,3,5,&zoey}};
+    assert(TeamHudResolveAvatarProp(&pawn,2,&human)==2);
+    ResolveSurvivorCast(sample,2);
+    assert(TeamHudResolveAvatarProp(&pawn,2,&human)==2);
+    ResolveSurvivorCast(sample,3);
+    assert(sample[0].character==7 && sample[1].character==4 && sample[2].character==5);
+    assert(TeamHudResolveAvatarProp(&pawn,3,&human)==6);
+    strcpy_s(bill.name,"Bill MOD");
+    assert(TeamHudResolveAvatarProp(&pawn,3,&bill)==6);
+    TeamHudResetSurvivorSetCache();
+    assert(TeamHudResolveAvatarProp(&pawn,3,&human)==3);
+}
+
+void CheckStatus(){
+    g_offPummelAttacker=offsetof(Pawn,pummel);g_offCarryAttacker=offsetof(Pawn,carry);
+    g_offPounceAttacker=offsetof(Pawn,pounce);g_offJockeyAttacker=offsetof(Pawn,jockey);
+    g_offTongueOwner=offsetof(Pawn,tongue);g_offHangingTongue=offsetof(Pawn,hangingTongue);
+    g_offReviveOwner=offsetof(Pawn,reviveBy);g_offClientIntensity=offsetof(Pawn,intensity);
+    count=3;
+    PlayerInfo pi{}; pi.userid=101;
+    Pawn& pawn=players[1];
+    pawn.pummel=pawn.carry=pawn.pounce=pawn.jockey=pawn.tongue=2;
+    pawn.reviveBy=3; pawn.intensity=200;
+    TeamHudSlot slot{};
+    auto check=[&](int cap,int attacker){
+        SampleSurvivorStatus(slot,{&pawn,1,0,&pi},true,SurvivorName::Player);
+        assert(slot.cap==cap && slot.capAtk==attacker);
+        assert(slot.capAtkUserId==(attacker?102:0));
+    };
+    check(kTeamCapChargerPummel,2);
+    assert(slot.reviveBy==3 && slot.reviveByUserId==103 && slot.revive==2.f && slot.intensity==100);
+    pawn.pummel=0; check(kTeamCapCharger,2);
+    pawn.carry=0; check(kTeamCapHunter,2);
+    pawn.pounce=0; check(kTeamCapJockey,2);
+    pawn.jockey=0; check(kTeamCapSmoker,2);
+    pawn.tongue=0; pawn.hangingTongue=1; check(kTeamCapSmoker,0);
+    pawn.hp=0; pawn.life=1; pawn.incap=1;
+    check(kTeamCapSmoker,0); assert(!slot.dead && slot.incap);
+    pawn.incap=0;
+    check(kTeamCapNone,0); assert(slot.dead && !slot.reviveBy && slot.revive<0 && !slot.intensity);
+    g_offHealth=-1;
+    check(kTeamCapNone,0); assert(!slot.present && !slot.dead && !slot.sampledPawn);
+}
+
 int main(){
     for(int i=16;i<=27;++i){players[i].team=3; players[i].zombieClass=2;}
     Pawn& me=players[local];
     Sample(15,12,true);
+    invalidated[local]=false;
     me.team=3;
     me.zombieClass=3;
     Sample(14,13,false,false);
+    assert(invalidated[local]);
     me.team=2;
     for(int z=1;z<=8;++z){
         me.zombieClass=z;
         Sample(15,12,true);
         assert(!g_tbRows[0].dead);
     }
+    invalidated[local]=false;
     me.life=1; me.hp=0; me.observer=4;
     Sample(15,12,false);
-    assert(g_tbRows[0].dead);
+    assert(g_tbRows[0].dead && invalidated[local]);
     me.team=1;
     Sample(14,12,false,false);
     me=Pawn{};
@@ -282,7 +344,7 @@ int main(){
     assert(!wcscmp(g_teamHudLocal.name,L"New player"));
     replacementUid=502;
     paint(1,74,0);
-    assert(!wcscmp(g_teamHudLocal.name,L"Character"));
+    assert(!wcscmp(g_teamHudLocal.name,TeamHudCharName(g_teamHudLocal.character)));
     noName=false;
 
     // Stable snapshots use the existing 50/100/200/250 ms Paint intervals.
@@ -312,7 +374,7 @@ int main(){
     suite=true; count=2; botSlot=2; idleOwner=101;
     players[local].team=g_dbgLocalTeam=1;
     paint(2,61,0);
-    assert(gearRequests==1 && lastSlot==2 && maxAge==200);
+    assert(gearRequests==1 && lastSlot==2 && gearUid==102 && maxAge==200);
     assert(g_teamHudSlots[0].userid==102 && g_teamHudSlots[0].idleOwnerUid==101);
 
     TeamHudResetRuntimeState();
@@ -322,9 +384,21 @@ int main(){
     for (const auto& slot : g_teamHudSlots) assert(!slot.present && !slot.sampledPawn);
     preview=true;
     g_teamHudShow=kTeamHudShowAll;
-    infoReads=gearRequests=selfEnt=shown=0;
+    infoReads=gearRequests=selfEnt=shown=handleReads=modelReads=0;
     TeamHudPaintHud();
-    assert(shown==kTeamHudCardMax && !gearRequests && !infoReads);
+    assert(shown==kTeamHudCardMax && !gearRequests && !infoReads && !handleReads && !modelReads);
+    preview=suite=false;
+    botSlot=0;count=local=1;replacementUid=0;g_localUserId=101;
+    players[local].team=g_dbgLocalTeam=2;
+    spectating=false;
+    paint(1,74,0);
+    assert(TeamHudRosterFresh());
+    now+=300;
+    assert(TeamHudRosterFresh());
+    ++now;
+    assert(!TeamHudRosterFresh());
+    CheckCharacterEvidence();
+    CheckStatus();
 }
 '''
 
@@ -340,17 +414,13 @@ def main():
     lookup = locate("skeeto_model_lookup.cpp").read_text(encoding="utf-8-sig")
     models = lookup[lookup.index("struct ModelNameCacheEntry {"):lookup.index("bool LocalIsSpectating() {")]
     models += function(lookup, "ClientModelName")
-    names = hud[hud.index("struct TeamHudNameCacheEntry {"):hud.index("int TeamHudReadHandleIdx(void* e, int off) {")]
-    team = ["TeamHudPlayerInfoCacheClear", "TeamHudPlayerInfoCached", "TeamHudResetRuntimeState",
-            "TeamHudResetSurvivorSetCache", "TeamHudStrHasI",
-            "TeamHudOfficialSet", "TeamHudQuerySurvivorSet", "TeamHudNameSetHint", "TeamHudFaceFromProp",
-            "TeamHudFullReady", "TeamHudPropFromName", "TeamHudPropFromModel",
-            "TeamHudResolveCharacter", "TeamHudResolveAvatarProp", "TeamHudTabCharacter",
-            "TeamHudEntGhostObs", "TeamHudEntPriority", "TeamHudEntQualifies", "TeamHudDedupRecs",
-            "TeamHudFillSlot", "TeamHudGather", "TeamHudPaintHud"]
+    identity = locate("skeeto_survivor_identity.cpp").read_text(encoding="utf-8-sig")
+    roster = locate("skeeto_team_roster.cpp").read_text(encoding="utf-8-sig")
+    team = [identity[identity.index("namespace {"):], roster[roster.index("// Gather and reset"):],
+            function(hud, "TeamHudPaintHud")]
     tab = ["TabRowBefore", "TabRowSort", "TabReadByte", "TabBoardGather"]
     definitions = board[board.index("static constexpr int kTabRowsMax"):board.index("static void TabBoardName(")]
-    fixture = "\n".join([HOST, names, models, *(function(hud, name) for name in team), definitions, BOARD_STUBS,
+    fixture = "\n".join([HOST, models, *team, definitions, BOARD_STUBS,
                          *(function(board, name) for name in tab), function(panel, "TabCharTag"), CASES])
     with TemporaryDirectory(prefix="skeeto-tab-roster-") as temp:
         compile_run(fixture, Path(temp))

@@ -23,7 +23,7 @@ int EngPlayerForUserID(int id) { return id; }
 bool EntReadable(void* e) { return e != nullptr; }
 void* EntGet(int id) { ++queries; return id > 0 && id <= 3 ? &team[id] : nullptr; }
 bool PtrCommitted(const void* p) { return p != nullptr; }
-int TeamHudReadHandleIdx(void*, int) { return 0; }
+int EntReadHandleIndex(void*, int) { return 0; }
 const char* EvStr(void*, const char*, const char*) { return "Hunter"; }
 int EvInt(void* ev, const char* key, int def) {
     auto& e = *static_cast<Event*>(ev);

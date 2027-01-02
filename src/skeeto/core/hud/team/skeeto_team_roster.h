@@ -1,20 +1,26 @@
 #pragma once
 #include "hud/team/skeeto_survivor_gear.h"
+#include "hud/team/skeeto_survivor_identity.h"
 #include <Windows.h>
 #include <cstdint>
 
-// Team roster owned by skeeto_team_hud.cpp. Gather and reset are the only writers.
+// Team roster owned by skeeto_team_roster.cpp. Gather and reset are the only writers.
 // Readers use the current sample until the next gather or reset on the Paint thread.
 
 // Tracked remote survivors (world names / world HP / bile / idle links).
 constexpr int kTeamHudMax = 16;
 // On-screen teammate blood-bar cards and their layout slots.
 constexpr int kTeamHudCardMax = 8;
-// L4D2 survivor character indices (portraits / glow): Nick..Ellis.
-constexpr int kTeamHudCharMax = 8;
 constexpr int kTeamHudSelSelf = kTeamHudCardMax;
 constexpr int kTeamHudShowAll = 0;
 constexpr int kTeamHudShowSelf = 1;
+
+constexpr int kTeamCapCharger = 4;
+constexpr int kTeamCapChargerPummel = 5;
+constexpr int kTeamCapHunter = 2;
+constexpr int kTeamCapJockey = 3;
+constexpr int kTeamCapNone = 0;
+constexpr int kTeamCapSmoker = 1;
 
 struct TeamHudSlot {
 	bool present;
@@ -47,7 +53,7 @@ struct TeamHudSlot {
 	wchar_t name[24];
 };
 
-// Read-only views of storage private to skeeto_team_hud.cpp; addresses are stable.
+// Read-only views of storage private to skeeto_team_roster.cpp; addresses are stable.
 extern const TeamHudSlot (&g_teamHudSlots)[kTeamHudMax];
 extern const TeamHudSlot& g_teamHudLocal;
 
@@ -59,3 +65,15 @@ inline const TeamHudSlot* TeamHudIdleBody(int ownerUid) {
 		if (slot.present && slot.idleOwnerUid == ownerUid) return &slot;
 	return nullptr;
 }
+
+// TAB takes its own player sample. Only the team roster substitutes a confirmed idle owner.
+enum class SurvivorName { Player, IdleOwner };
+void SampleSurvivorStatus(TeamHudSlot& slot, const SurvivorIdentity& who, bool isLocal, SurvivorName name);
+float TeamHudReadProgressFrac(void* e, float* remainOut = nullptr);
+bool TeamHudEntityPaintWanted();
+bool TeamHudRosterFresh();
+bool TeamHudSteamAvatarsWanted();
+int TeamHudSteamAvatarAccounts(uint32_t* accounts, int capacity);
+void TeamHudGather(bool suiteProgress);
+void TeamHudResetRuntimeState();
+void TeamHudResetSurvivorSetCache();

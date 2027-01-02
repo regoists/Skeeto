@@ -1,3 +1,4 @@
+#include "hud/team/skeeto_team_roster.h"
 #include "chapstats/skeeto_chapstats_events_host.h"
 #include "chapstats/skeeto_chapstats_lifecycle_host.h"
 #include "chapstats/skeeto_chapstats_model.h"

@@ -88,11 +88,15 @@ int samples;
 bool actionReadable=true, timingReadable=true;
 float EngLastTimeStamp() { ++samples; return stamp; }
 bool PtrCommitted(const void* p) { return p!=nullptr && timingReadable; }
+bool EntRead(void* p,int off,float* out) {
+    if(!p || !timingReadable || off<0 || off>0x4000) return false;
+    memcpy(out,(char*)p+off,sizeof(*out)); return true;
+}
 bool EntRead(void* p,int off,int* out) {
     if (off==g_offUseAction && !actionReadable) return false;
     memcpy(out,(char*)p+off,sizeof(*out)); return true;
 }
-int TeamHudReadHandleIdx(void* p,int off) { int v; EntRead(p,off,&v); return v; }
+int EntReadHandleIndex(void* p,int off) { int v; EntRead(p,off,&v); return v; }
 std::atomic_bool g_run{true};
 void* g_engine=&localPawn;
 bool EntReadable(void* e) { return !!e; }
@@ -301,7 +305,7 @@ PROGRAM = PROGRAM.replace("%WORLD%", "\n".join(
     block(world, rf"^(?:static )?void WorldNotice{fn}\(") for fn in
     ("Caption", "DrawTrophy", "DrawRescue", "DrawFriendlyFire", "DrawActionProgress", "DrawBile", "DrawWitchStartle")))
 
-team = (CORE / "hud/team/skeeto_team_hud.cpp").read_text(encoding="utf-8-sig")
+team = (CORE / "hud/team/skeeto_team_roster.cpp").read_text(encoding="utf-8-sig")
 personal = (CORE / "hud/satellite/skeeto_interact_hud.cpp").read_text(encoding="utf-8-sig")
 PROGRAM = PROGRAM.replace("%TIMING%", "\n".join([
     block(team, r"^float TeamHudReadProgressFrac\(void\* e, float\* remainOut\) \{"),

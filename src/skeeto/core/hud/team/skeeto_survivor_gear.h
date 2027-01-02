@@ -23,4 +23,5 @@ struct SurvivorGear {
 void ReadSurvivorGear(void* pawn, int ent, int userid, SurvivorGear& gear, DWORD maxAgeMs);
 // Ammo widgets additionally follow active-handle changes before the next inventory poll.
 int ReadActiveLocalGear(void* pawn, int local, SurvivorGear& gear);
+void ForgetSurvivorGear(int ent);
 void ResetSurvivorGear();

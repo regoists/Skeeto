@@ -36,7 +36,6 @@ const wchar_t* MapHudCampaignName(int) { return map; }
 const wchar_t* MapHudMissionName(const char*, bool) { return nullptr; }
 void TabAvatarUploadTick(int n) { uploads += n; }
 int TabAvatarTex(uint32_t acct) { return int(acct); }
-bool TeamHudFullReady(bool) { return true; }
 int TeamHudBindFace(int ch, bool) { ++materials; return 100 + ch; }
 int SurfHudMat(const char*) { ++materials; return 200; }
 void TeamHudSetIconAlpha(int a) { assert(a == 255); }
