@@ -74,13 +74,9 @@ bool KillStreakHudMenuAdjust(int dir) {
 		SaveSettings();
 	} else if ((GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0) {
 		g_killStreakHudFontCount = ClampAdd(g_killStreakHudFontCount, dir * kHudFontStep, kHudFontMin, kHudFontMax);
-		g_killStreakCountFont = 0;
-		HudClampFont(&g_killStreakHudFontCount);
 		SaveSettings();
 	} else if (MenuFontAdjustHeld()) {
 		g_killStreakHudFontTitle = ClampAdd(g_killStreakHudFontTitle, dir * kHudFontStep, kHudFontMin, kHudFontMax);
-		g_killStreakTitleFont = 0;
-		HudClampFont(&g_killStreakHudFontTitle);
 		SaveSettings();
 	} else {
 		MenuBumpHudScale(g_killStreakHudScale, dir * kHudScaleStep);

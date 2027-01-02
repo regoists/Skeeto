@@ -1,5 +1,6 @@
 #include "clientux/system/skeeto_bot_names.h"
 #include "hud/team/skeeto_idle_swap_hud.h"
+#include "hud/team/skeeto_team_hud_fonts.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "bus/helpers/skeeto_engine_client.h"
 #include "bus/helpers/skeeto_player_info.h"
@@ -487,7 +488,6 @@ void CapHudPaint() {
 	if (!MenuEnsureSurf()) return;
 	CapHudEnsureFonts();
 	if (!g_capHudFontId) return;
-	TeamHudEnsureFonts();
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh)) return;
 
@@ -506,6 +506,7 @@ void CapHudPaint() {
 	const bool fake = (preview || HudLayoutPeer(g_capHudSettings.enabled, 23)) && n == 0;
 	const int shown = fake ? 4 : n;
 	if (shown <= 0) return;
+	TeamHudEnsurePortraitFont();
 
 	const int padX = HudScalePx(12, sc);
 	const int padY = HudScalePx(8, sc);

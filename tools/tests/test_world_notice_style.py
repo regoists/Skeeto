@@ -41,7 +41,7 @@ def main():
 static int lookups, draws, classic, label, tintA, size = 128, id = 4, thickLines;
 static bool drawOk = true;
 static const char* path;
-static unsigned long g_worldKillFont = 1, g_teamWorldFont = 1;
+static unsigned long g_worldKillFont = 1, g_worldNoticeFont = 1;
 int WorldNoticeKillPx(int v) { return v; }
 int g_hudResolutionScalePct = 100;
 namespace skfinish {

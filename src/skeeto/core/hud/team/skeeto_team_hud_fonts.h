@@ -15,3 +15,6 @@ inline int TeamHudFontPx() {
 inline int TeamHudSmallFontPx(int teamPx) {
 	return (std::max)(14, teamPx * 5 / 6);
 }
+
+// Capture portraits also draw the name fallback and incapacitation badge.
+void TeamHudEnsurePortraitFont();

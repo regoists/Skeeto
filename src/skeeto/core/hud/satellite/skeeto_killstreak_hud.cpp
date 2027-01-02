@@ -36,13 +36,13 @@ DWORD g_killStreakShowBorn = 0;
 DWORD g_killStreakShowUntil = 0;
 DWORD g_killStreakSoundPlayAt = 0;
 char g_killStreakPendingSound[128]{};
-unsigned long g_killStreakTitleFont = 0;
-unsigned long g_killStreakCountFont = 0;
+static unsigned long g_killStreakTitleFont = 0;
+static unsigned long g_killStreakCountFont = 0;
 int g_killStreakHudScale = 100;
 int g_killStreakHudFontTitle = 16;
 int g_killStreakHudFontCount = 34;
-int g_killStreakHudFontTitleTall = 0;
-int g_killStreakHudFontCountTall = 0;
+static int g_killStreakHudFontTitleTall = 0;
+static int g_killStreakHudFontCountTall = 0;
 
 static const int kKillStreakWindows[] = { 3, 5, 8, 10, 20, 30, 60, 0 };
 static constexpr int kKillStreakWindowCount = sizeof(kKillStreakWindows) / sizeof(kKillStreakWindows[0]);
@@ -89,10 +89,8 @@ void KillStreakHudNudgeScreen(int dx, int dy) {
 		g_killStreakHudAlign, dx, dy);
 }
 
-void KillStreakHudEnsureFonts() {
+static void KillStreakHudEnsureFonts() {
 	const int flags = kFontFlagAntiAlias | kFontFlagDropShadow | kFontFlagOutline;
-	HudClampFont(&g_killStreakHudFontTitle);
-	HudClampFont(&g_killStreakHudFontCount);
 	const int titleWant = HudFontPx(g_killStreakHudFontTitle);
 	const int countWant = HudFontPx(g_killStreakHudFontCount);
 	if (!g_killStreakTitleFont || g_killStreakHudFontTitleTall != titleWant) {

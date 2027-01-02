@@ -10,7 +10,6 @@
 #include "hud/shared/skeeto_hud_finish.h"
 #include "hud/ammo/skeeto_overlay_frame.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
-#include "hud/team/skeeto_team_world_hud.h"
 #include "bus/skeeto_world_state.h"
 #include "bus/helpers/skeeto_engine_client.h"
 #include "bus/helpers/skeeto_player_info.h"
@@ -101,10 +100,12 @@ static WorldBileNoticeState g_worldBileNotices[kTeamHudMax]{};
 static bool g_worldBileAnyActive = false;
 static WorldNoticeState g_worldWitchStartleNotice[kTeamHudMax]{};
 static bool g_worldWitchStartleAny = false;
+static unsigned long g_worldNoticeFont = 0;
 static unsigned long g_worldKillFont = 0;
 static int g_worldKillFontTall = 0;
 
 void WorldNoticeInvalidateFont() {
+	g_worldNoticeFont = 0;
 	g_worldKillFont = 0;
 	g_worldKillFontTall = 0;
 }
@@ -330,8 +331,8 @@ static bool WorldNoticeHeadScreen(int ent, float* sx, float* sy, int sw, int sh,
 // Small captions sit under a silhouette. Measure the actual label in the
 // shared world-name font pool, including the 12 px floor at long range.
 static void WorldNoticeCaption(int cx, int top, const wchar_t* text, COLORREF ink, WorldHudScale scale) {
-	if (!g_teamWorldFont) return;
-	unsigned long font = g_teamWorldFont;
+	if (!g_worldNoticeFont) return;
+	unsigned long font = g_worldNoticeFont;
 	if (scale.factor != 1.f) {
 		int measured = 0;
 		if (auto f = SurfAcquireWorldNamesFont(scale.NamePx(14), &measured))
@@ -578,10 +579,10 @@ void WorldNoticeDrawSkeet(int cx, int cy, int alpha, WorldHudScale scale = {}) {
 		SurfColor(255, 218, 186, alpha);
 		SurfOutline(cx - scale.Px(7), cy - scale.Px(7), cx + scale.Px(8), cy + scale.Px(8));
 	}
-	if (g_teamWorldFont) {
+	if (g_worldNoticeFont) {
 		const wchar_t* text = L"SKEET";
-		const int tw = SurfTextWFont(g_teamWorldFont, text);
-		SurfTextAt(g_teamWorldFont, cx - tw / 2, cy + scale.Px(33), RGB(255, 106, 84), text);
+		const int tw = SurfTextWFont(g_worldNoticeFont, text);
+		SurfTextAt(g_worldNoticeFont, cx - tw / 2, cy + scale.Px(33), RGB(255, 106, 84), text);
 	}
 }
 
@@ -604,10 +605,10 @@ void WorldNoticeDrawTongueCut(int cx, int cy, int alpha, WorldHudScale scale = {
 		SurfFill(cx - scale.Px(21), cy + scale.Px(4), cx - scale.Px(17), cy + scale.Px(8));
 		SurfFill(cx + scale.Px(17), cy - scale.Px(9), cx + scale.Px(22), cy - scale.Px(5));
 	}
-	if (g_teamWorldFont) {
+	if (g_worldNoticeFont) {
 		const wchar_t* text = L"CUT";
-		const int tw = SurfTextWFont(g_teamWorldFont, text);
-		SurfTextAt(g_teamWorldFont, cx - tw / 2, cy + scale.Px(27), RGB(180, 245, 58), text);
+		const int tw = SurfTextWFont(g_worldNoticeFont, text);
+		SurfTextAt(g_worldNoticeFont, cx - tw / 2, cy + scale.Px(27), RGB(180, 245, 58), text);
 	}
 }
 
@@ -683,10 +684,10 @@ void WorldNoticeDrawActionProgress(int cx, int cy, float frac, float remain, Wor
 		SurfFill(x - edge, y - edge, x + w + edge, y + h + edge);
 		skfinish::Meter(x, y, w, h, frac, RGB(101, 229, 246));
 	}
-	if (g_teamWorldFont) {
+	if (g_worldNoticeFont) {
 		wchar_t text[24]{};
 		swprintf_s(text, 24, UiText(UiId::Text_e27703b2, L"行动受限中  %.1fs"), remain > 0.f ? remain : 0.f);
-		SurfTextAt(g_teamWorldFont, cx - SurfTextWFont(g_teamWorldFont, text) / 2, labelY, ink, text);
+		SurfTextAt(g_worldNoticeFont, cx - SurfTextWFont(g_worldNoticeFont, text) / 2, labelY, ink, text);
 	}
 }
 
@@ -736,10 +737,10 @@ void WorldNoticeDrawTankSlayer(int cx, int cy, int alpha, WorldHudScale scale = 
 		WorldNoticeThickLine(cx - scale.Px(27), cy + scale.Px(24), cx + scale.Px(26), cy - scale.Px(26), 3, 255, 96, 58, alpha);
 		WorldNoticeThickLine(cx - scale.Px(24), cy + scale.Px(21), cx + scale.Px(23), cy - scale.Px(23), 1, 255, 244, 210, alpha);
 	}
-	if (g_teamWorldFont) {
+	if (g_worldNoticeFont) {
 		const wchar_t* text = L"TANK SLAYER";
-		const int tw = SurfTextWFont(g_teamWorldFont, text);
-		SurfTextAt(g_teamWorldFont, cx - tw / 2, cy + scale.Px(39), RGB(255, 92, 58), text);
+		const int tw = SurfTextWFont(g_worldNoticeFont, text);
+		SurfTextAt(g_worldNoticeFont, cx - tw / 2, cy + scale.Px(39), RGB(255, 92, 58), text);
 	}
 }
 
@@ -845,8 +846,8 @@ void WorldNoticePaint(bool suiteProgress) {
 		&& !g_optWorldBlackWhite
 		&& !g_worldWitchStartleAny && !rockSkeet) return;
 	if (!MenuEnsureSurf()) return;
-	if (!g_teamWorldFont)
-		g_teamWorldFont = SurfAcquireFixedFont<14, 700, kFontFlagAntiAlias | kFontFlagDropShadow>();
+	if (!g_worldNoticeFont)
+		g_worldNoticeFont = SurfAcquireFixedFont<14, 700, kFontFlagAntiAlias | kFontFlagDropShadow>();
 	const bool closeKillActive = g_worldMeleeSkeetNotice.until || g_worldLevelNotice.until
 		|| g_worldCrownNotice.until || rockSkeet;
 	if (closeKillActive) {
@@ -859,7 +860,7 @@ void WorldNoticePaint(bool suiteProgress) {
 		}
 	}
 	int sw = 0, sh = 0;
-	if (!g_teamWorldFont || !SurfGetScreenSize(&sw, &sh)) return;
+	if (!g_worldNoticeFont || !SurfGetScreenSize(&sw, &sh)) return;
 	WorldNoticeState* notices[4] = { &g_worldFfNotice, &g_worldWitchNotice, &g_worldTankNotice, &rescue };
 	for (int kind = 0; kind < 4; ++kind) {
 		WorldNoticeState& n = *notices[kind];

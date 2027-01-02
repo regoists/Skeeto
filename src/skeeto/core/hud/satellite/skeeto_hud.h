@@ -150,7 +150,6 @@ void WorldNoticeThickLine(int x0, int y0, int x1, int y1, int thick,
 	int r, int g, int b, int alpha);
 void TeamHudFillChamfer(int x, int y, int w, int h, int cut);
 const wchar_t* TeamHudCapVerb(int cap, bool hanging);
-void TeamHudEnsureFonts();
 void TeamHudInvalidateFonts();
 void TeamHudPaintFaceAt(const TeamHudSlot& s, int layoutSlot, int fx, int fy, int face, bool empty);
 void TeamHudPaintHud();
@@ -165,8 +164,6 @@ void WitchStartleHudPaint();
 void WitchStartleOnEvent(void* ev);
 
 // hud-nest extras
-extern unsigned long g_dirFont;
-extern int g_dirFontPx;
 extern bool g_dirHudAbs;
 extern int g_dirHudFont;
 extern int g_dirHudScale;

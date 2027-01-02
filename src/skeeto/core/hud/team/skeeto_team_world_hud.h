@@ -1,6 +1,5 @@
 #pragma once
 extern int g_teamWorldNamesColor, g_teamWorldNamesSize;
-extern unsigned long g_teamWorldFont;
 extern bool g_optNativeWorldNames;
 extern bool g_optTeamWorldNames; // independent survivor nameplates, disabled in realism
 
