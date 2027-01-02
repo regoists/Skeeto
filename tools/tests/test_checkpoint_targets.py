@@ -153,7 +153,8 @@ static bool g_optPauseSampling,g_pendingCommonHit;
 static int g_hpDropN,g_damageEventCount;
 static DWORD g_pendingCommonHitAt,g_overlayClearAt;
 static std::atomic_int g_feedbackQueueEpoch;
-static std::atomic_bool g_hpDropsPending,g_damageEventsPending,g_overlayBoundaryClearPending;
+static std::atomic_bool g_hpDropsPending,g_damageEventsPending;
+static void HitFeedbackRequestOverlayClear() { assert(false); }
 static CRITICAL_SECTION g_fxHpCs;
 static void FxHpCsEnsure() {}
 static void HitFeedbackResetStyleStreaks() {}

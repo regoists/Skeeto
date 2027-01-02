@@ -53,7 +53,6 @@ static bool DamageKillHudNeedsSpecialDamage() { return false; }
 static bool ListenDamageEventsPending() { return false; }
 static void DrainListenDamageEvents() {}
 static void ResetHeadHitRuntime() {}
-static void HitFeedbackClearOverlay() {}
 static bool MatchSiHeadImpact(int, DWORD) { return false; }
 static bool g_optHitHead = false;
 static void AngleVectors(float, float, float* f) { f[0]=1.f; f[1]=f[2]=0.f; }
@@ -185,20 +184,27 @@ using Proxy = void(*)(const void*,void*,void*);
 static void OrigProxy(const void* p,void*,void* out) { if(out) *(int*)out=((const RecvProxyDataPod*)p)->valueInt; }
 static Proxy g_origHealthProxy = OrigProxy;
 static bool g_pendingCiImpactScan = false, g_pendingCommonHit = false;
-static DWORD g_pendingCommonHitAt = 0, g_overlayClearAt = 0;
-static std::atomic<bool> g_overlayBoundaryClearPending{false}, g_run{true};
+static DWORD g_pendingCommonHitAt = 0;
+static std::atomic_bool g_mapEnterGameThreadResetPending{false}, g_run{true};
+OVERLAY_STATE
 static unsigned overlays = 0, sounds = 0, particles = 0;
 static bool boundaryInParticle = false, enqueueInParticle = false, reenterInParticle = false;
-static int lastOverlayPriority = -1;
-static DWORD lastOverlayMs = 0;
+static bool requestDuringClear = false;
+static unsigned clears = 0, unlocks = 0;
+static char lastOverlay[160]{};
+static void UnlockOverlayCommand() { ++unlocks; }
+static void EngClientCmd(const char* cmd) {
+    strcpy_s(lastOverlay,cmd);
+    if(strcmp(cmd,"r_screenoverlay \"\"")) { ++overlays; return; }
+    ++clears;
+    if(requestDuringClear) { requestDuringClear=false; HitFeedbackRequestOverlayClear(); }
+}
 
 static void EnqueueFxJob(const struct FxJob&);
 static void PumpGameThreadFeedback();
-static bool StartFeedbackOverlay(const DlcFx* fx,DWORD,DWORD) { ++overlays; lastOverlayPriority=fx->priority; lastOverlayMs=fx->overlayMs; return true; }
 static void PlayHitSound(const char*) { ++sounds; }
 static void FireParticle(const char*,float,float,float,bool);
 static void FireFX(const char*,float,float,float) { ++particles; }
-static constexpr DWORD kOverlayClearMs = 500;
 static void ApplyDlcFx(const DlcFx*,bool,float,float,float,DWORD=kOverlayClearMs,bool=false,bool=true);
 static void DrainHpDropQueue();
 static void DrainDamageEventQueue(bool allowChapterSettle=false);
@@ -206,8 +212,6 @@ static void RunDeferredCiTrace() {}
 static void ClearCiImpactsLocked() { g_pendingCiImpactScan = false; }
 static void HitFeedbackClearDeferredCiImpacts() { g_pendingCiImpactScan = false; }
 static void FlushPendingCommonHit() {}
-static void PumpFeedbackOverlaySequence(DWORD) {}
-static void ClearHitOverlay() { g_overlayClearAt=0; }
 static DlcFx siStyle{}, ciStyle{};
 static unsigned ciResolves = 0;
 static bool resolvedMelee = false;
@@ -220,7 +224,6 @@ bool DlcResolve(const char* channel,const char*,bool,bool melee,int,int,DlcFx* o
     return out->used;
 }
 const char* DlcGetSelected(const char*) { return "fixture"; }
-static constexpr DWORD kOverlayClearMsHit = 200;
 static int g_ciStreak = 0, g_siStreak = 0, g_feedbackStreakWindowSec = 3;
 static int g_siMeleeStreak = 0, g_ciMeleeStreak = 0;
 static DWORD g_ciStreakLastKillAt = 0, g_siStreakLastKillAt = 0, g_suppressCommonHitUntil = 0;
@@ -257,6 +260,7 @@ QUEUE_CASES = r'''
 static FxJob Kill(int priority) {
     FxJob j{}; j.kind=1; j.isKill=true; j.epoch=g_feedbackQueueEpoch.load();
     j.fx.used=true; j.fx.priority=priority;
+    sprintf_s(j.fx.overlay,"priority_%d",priority);
     strcpy(j.fx.particle,"particle"); strcpy(j.fx.sound,"sound"); return j;
 }
 static void FireParticle(const char*,float,float,float,bool) {
@@ -276,11 +280,11 @@ static bool ExtraCase(int test) {
     g_optSiVisual=g_optSiSound=true;
     if(test==4) {
         EnqueueFxJob(Kill(1)); EnqueueFxJob(Kill(9)); EnqueueFxJob(Kill(2)); PumpGameThreadFeedback();
-        ok &= Check(overlays==1 && sounds==1 && particles==3 && lastOverlayPriority==9,"multi-kill selects one media winner and keeps all particles");
+        ok &= Check(overlays==1 && sounds==1 && particles==3 && !strcmp(lastOverlay,"r_screenoverlay priority_9"),"multi-kill selects one media winner and keeps all particles");
     } else if(test==5) {
         FxJob first=Kill(7), last=Kill(7); last.fx.overlayMs=123;
         EnqueueFxJob(first); EnqueueFxJob(last); PumpGameThreadFeedback();
-        ok &= Check(overlays==1 && sounds==1 && particles==2 && lastOverlayMs==123,"equal-priority kills select the last job");
+        ok &= Check(overlays==1 && sounds==1 && particles==2 && g_overlayClearAt==tickNow+123,"equal-priority kills select the last job");
     } else if(test==6) {
         FxJob ff=Kill(100); ff.isKill=false; ff.throttle=true;
         EnqueueFxJob(ff); EnqueueFxJob(Kill(1)); PumpGameThreadFeedback();
@@ -292,7 +296,7 @@ static bool ExtraCase(int test) {
         EnqueueFxJob(Kill(1)); enqueueInParticle=reenterInParticle=true; PumpGameThreadFeedback();
         ok &= Check(particles==1 && g_fxJobN==1 && !g_inFxPump,"reentrant Paint cannot recycle active buffer; producers retain next batch");
         tickNow+=100; PumpGameThreadFeedback();
-        ok &= Check(particles==2 && lastOverlayPriority==99,"next buffer drains on subsequent Paint");
+        ok &= Check(particles==2 && !strcmp(lastOverlay,"r_screenoverlay priority_99"),"next buffer drains on subsequent Paint");
     } else if(test==9) {
         for(int i=0;i<100;++i) EnqueueFxJob(Kill(i)); PumpGameThreadFeedback();
         ok &= Check(particles==24 && sounds==1 && !g_fxJobsPending,"burst dispatch remains bounded by fixed queue capacity");
@@ -426,7 +430,7 @@ static bool ExtraCase(int test) {
         FeedbackSiKill((void*)1);
         ok &= Check(g_siStreak==2 && g_fxJobN==1,"empty final SI combination must not enqueue a media contender, while both kills advance the streak");
         PumpGameThreadFeedback();
-        ok &= Check(overlays==1 && sounds==0 && lastOverlayPriority==10,"empty high-priority SI combination cannot suppress the valid same-batch overlay");
+        ok &= Check(overlays==1 && sounds==0 && !strcmp(lastOverlay,"r_screenoverlay si_overlay"),"empty high-priority SI combination cannot suppress the valid same-batch overlay");
     } else if(test==52) {
         g_optSiVisual=true; g_optSiSound=false;
         ciStyle.used=true; ciStyle.priority=9; strcpy(ciStyle.sound,"ci_played");
@@ -437,7 +441,7 @@ static bool ExtraCase(int test) {
         FeedbackSiKill((void*)1);
         ok &= Check(g_siStreak==2 && g_fxJobN==2,"both nonempty composed kills remain queued and counted");
         PumpGameThreadFeedback();
-        ok &= Check(overlays==1 && sounds==1 && lastOverlayPriority==10,"actual low-priority audio cannot borrow discarded visual-event priority to suppress the valid overlay");
+        ok &= Check(overlays==1 && sounds==1 && !strcmp(lastOverlay,"r_screenoverlay si_overlay"),"actual low-priority audio cannot borrow discarded visual-event priority to suppress the valid overlay");
     } else if(test==32) {
         g_lastLocalGunImpactAt=1000; testPawn.lifeState=0; testPawn.observerMode=0;
         // Incapacitated still means a living survivor for SI attribution.
@@ -605,6 +609,43 @@ static bool ExtraCase(int test) {
         ok &= Check(!VictimWasAirborne(2,false), "missing ability cannot grant an airborne kill");
         hunterLunging=true;
         ok &= Check(VictimWasAirborne(2,false), "Hunter pounce fallback remains available");
+    } else if(test==59) {
+        HitFeedbackRequestOverlayClear(); HitFeedbackPumpBoundaryOverlayClear();
+        ok &= Check(!unlocks && !clears,"a server-owned overlay remains untouched");
+
+        DlcFx old{};
+        auto frames=std::make_shared<DlcOverlaySequence>(2);
+        strcpy((*frames)[0].data(),"old_1"); strcpy((*frames)[1].data(),"old_2");
+        old.overlaySequence=frames; old.overlayMs=120;
+        StartFeedbackOverlay(&old,kOverlayClearMs,tickNow);
+        g_paintLoading=true;
+        std::thread event([]{ HitFeedbackRequestOverlayClear(); HitFeedbackRequestOverlayClear(); });
+        event.join(); HitFeedbackPumpBoundaryOverlayClear();
+        g_paintLoading=false; g_mapEnterGameThreadResetPending=true;
+        HitFeedbackPumpBoundaryOverlayClear();
+        ok &= Check(!clears && unlocks==1 && g_overlayClearAt==tickNow+120 && g_overlayBoundaryClearPending,
+                    "loading and map entry defer the clear without releasing the sequence");
+
+        g_mapEnterGameThreadResetPending=false;
+        ClearFeedbackQueuesOnMapBoundary(); HitFeedbackPumpBoundaryOverlayClear();
+        ok &= Check(clears==1 && !g_overlaySequence && !g_overlayClearAt,"boundary clears the owned sequence once");
+        FxJob fresh=Kill(3); fresh.fx.overlayMs=120;
+        EnqueueFxJob(fresh); PumpGameThreadFeedback();
+        tickNow+=119; HitFeedbackPumpBoundaryOverlayClear(); PumpGameThreadFeedback();
+        ok &= Check(clears==1 && overlays==2 && g_overlayClearAt==tickNow+1 && !strcmp(lastOverlay,"r_screenoverlay priority_3"),
+                    "new feedback in the same Paint keeps its full duration");
+        ++tickNow; PumpGameThreadFeedback();
+        ok &= Check(clears==2 && !g_overlayClearAt,"the new overlay expires at 120 ms");
+
+        StartFeedbackOverlay(&old,kOverlayClearMs,tickNow);
+        g_optPauseSampling=true; HitFeedbackPauseSamplingEdgePump(); PumpGameThreadFeedback();
+        g_optPauseSampling=false; HitFeedbackPauseSamplingEdgePump();
+        ok &= Check(clears==3 && !g_overlaySequence && !g_overlayClearAt,"pause drops the sequence without replay on resume");
+        StartFeedbackOverlay(&old,kOverlayClearMs,tickNow);
+        requestDuringClear=true; ClearFeedbackQueuesOnMapBoundary(); HitFeedbackPumpBoundaryOverlayClear();
+        ok &= Check(clears==4 && g_overlayBoundaryClearPending,"a request published during the clear survives");
+        HitFeedbackPumpBoundaryOverlayClear();
+        ok &= Check(clears==4 && !g_overlayBoundaryClearPending,"the new request cannot clear an unowned overlay");
     } else return false;
     return ok;
 }
@@ -658,6 +699,7 @@ class FeedbackDispatch(unittest.TestCase):
         si_health = locate('skeeto_si_health.cpp').read_text(encoding='utf-8-sig')
         damage_queue = locate('skeeto_damage_events_queue.cpp').read_text(encoding='utf-8-sig')
         runtime = locate('skeeto_client_runtime.cpp').read_text(encoding='utf-8-sig')
+        cls.paint = block(runtime, r'^static void __fastcall Hooked_EnginePaint\(')
         extracted = required_match(source, r'^static [^;\n]+\bg_inFxPump\s*=\s*false;', label=source_path) + '\n'
         extracted += block(source, r'^static void AssembleSiFx\(') + '\n'
         extracted += block(attribution, r'^static bool ReadHunterLeap\(') + '\n'
@@ -671,6 +713,13 @@ class FeedbackDispatch(unittest.TestCase):
         extracted += si_health[si_health.index('struct HpAimCache {'):si_health.index('static DWORD g_hitDetectEnableAt = 0;')]
         extracted += si_health[si_health.index('enum { kHpDropMax'):si_health.index('bool SiHealthHookRecvTable(')]
         extracted += damage_queue[damage_queue.index('struct DamageEventRecord {'):damage_queue.index('static void PushDamageEvent(')]
+        overlay_state = source[source.index('DWORD g_overlayClearAt = 0;'):source.index('DWORD g_lastHitFeedbackAt = 0;')]
+        for pattern in [r'^static void HitFeedbackClearOverlay\(\) \{',
+                        r'^void HitFeedbackRequestOverlayClear\(',
+                        r'^void HitFeedbackPumpBoundaryOverlayClear\(',
+                        r'^static bool StartFeedbackOverlay\(',
+                        r'^static void PumpFeedbackOverlaySequence\(DWORD now\) \{']:
+            extracted += block(source, pattern) + '\n'
         section = source[source.index('enum { kFxJobMax'):source.index('// Game-thread pump: CI TraceRay')]
         section = re.sub(r'^static thread_local bool g_inFxPump = false;\n?', '', section, flags=re.M)
         extracted += section
@@ -716,7 +765,8 @@ class FeedbackDispatch(unittest.TestCase):
                    '#define ClearFeedbackQueuesOnMapBoundary HitFeedbackClearOnMapBoundary\n'
                    '#include "clientux/combat/skeeto_hit_feedback.h"\n'
                    'static void FeedbackSiHit(float x,float y,float z){HitFeedbackSiHit(x,y,z,0,-1);}\n')
-        cpp = write_cpp(out / 'test.cpp', PRELUDE + aliases + PROVIDERS + extracted
+        providers = PROVIDERS.replace('OVERLAY_STATE', overlay_state)
+        cpp = write_cpp(out / 'test.cpp', PRELUDE + aliases + providers + extracted
                         + '#define TEST_QUEUES\nstatic bool Check(bool,const char*);\n'
                         + QUEUE_CASES + CASES)
         cls.exe = out / 'test.exe'
@@ -732,9 +782,14 @@ class FeedbackDispatch(unittest.TestCase):
     def test_execution_permission_is_thread_local(self): self.case(3)
 
     def test_dispatch_and_attribution_boundaries(self):
+        # Retire the old overlay after map reset and before preview or new feedback.
+        order = [self.paint.index(call) for call in (
+            'PumpGameThreadMapEnterReset();', 'HitFeedbackPumpBoundaryOverlayClear();',
+            'FeedbackPickerPreviewPump();', 'HitFeedbackPauseSamplingEdgePump();', 'HitFeedbackPaintPump();')]
+        self.assertEqual(order, sorted(order))
         branches = re.findall(r'^    (?:} else )?if\(([^)]*)\)', QUEUE_CASES, re.M)
         ids = sorted(map(int, re.findall(r'\btest\s*==\s*(\d+)', ' '.join(branches))))
-        self.assertEqual(ids, list(range(4, 59)), 'attribution fixture coverage changed')
+        self.assertEqual(ids, list(range(4, 60)), 'attribution fixture coverage changed')
         for n in ids:
             with self.subTest(case=n):
                 self.case(n)

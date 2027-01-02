@@ -892,7 +892,7 @@ void __fastcall Hooked_LevelInitPreEntity(void* ecx, void* edx, const char* mapN
 	// LevelInit is a game-thread hook, but the event manager can still rebuild
 	// later in the transition; the Paint pump is the stable common boundary.
 	HudMapEnterStableArm(WorldEntry::LevelInit);
-	g_overlayBoundaryClearPending.store(true, std::memory_order_release);
+	HitFeedbackRequestOverlayClear();
 	ClientWorldEnterChapter(mapName);
 
 	ServerSessionRecheckPolicy("level_init");
@@ -938,22 +938,6 @@ void __fastcall Hooked_LevelInitPreEntity(void* ecx, void* edx, const char* mapN
 	FinaleRescueHudClear();
 	DirectorPhaseHudReset();
 	XhairOnLevelInit();
-}
-
-static void PumpBoundaryOverlayClear() {
-	if (!g_overlayBoundaryClearPending.load(std::memory_order_acquire))
-		return;
-	// LevelInit/round_start may request this while the renderer is rebuilding.
-	// Keep the request pending until the first non-loading game Paint.
-	if (g_paintLoading.load(std::memory_order_relaxed)
-		|| g_mapEnterGameThreadResetPending.load(std::memory_order_acquire))
-		return;
-	if (!g_overlayBoundaryClearPending.exchange(false, std::memory_order_acq_rel))
-		return;
-	// Only clear an overlay owned by Skeeto. Never disturb a server/mod overlay
-	// when this module has no active clear deadline.
-	if (g_overlayClearAt)
-		HitFeedbackClearOverlay();
 }
 
 struct SurfFillBatchScope {
@@ -1099,7 +1083,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 			|| g_overlayHudSettings.ammo.enabled || g_optClientLowAmmoSound
 			|| g_holdToFire.ReloadEnabled()));
 	SiHealthHitArmTick(playableWorld && !loadingWorld);
-	PumpBoundaryOverlayClear();
+	HitFeedbackPumpBoundaryOverlayClear();
 	CampaignOutlinePump(); // Native state owner: also release on UI-only/loading Paint.
 	InteractScanPump();
 	SupplyScanPump(); // Same thread. Off and idle are O(1); outlines share the campaign owner.
