@@ -12,7 +12,7 @@
 #include "settings/skeeto_listen_local_settings.h"
 #include "shared/skeeto_client_perf_types.h"
 #include "shared/skeeto_fcvar_bits.h"
-#include "shared/skeeto_perf_guard_externs.h"
+#include "settings/skeeto_perf_guard_settings.h"
 #include "shared/skeeto_runtime.h"
 #include "view/skeeto_xhair_style.h"
 #include <Windows.h>
@@ -20,8 +20,6 @@
 #include <cmath>
 #include <cstring>
 
-bool g_optClientPerf[kClientPerfGroupCount] = {}; // SkeetoScript Client Perf Presets; all default off
-bool g_clientPerfDirty = false;
 bool g_localDebugHitboxesApplied = false;
 
 // Optional client-side renderer pins.  Values are captured once per cvar and
@@ -132,13 +130,19 @@ static constexpr int kClientPerfEntryCount = (int)_countof(kClientPerfEntries);
 struct ClientPerfSnap { bool have; int n; float f; };
 static ClientPerfSnap g_clientPerfSnaps[kClientPerfEntryCount]{};
 
-void ClientPerfPump() {
+static DWORD g_clientPerfNextAt = 0;
+
+void ClientPerfResetSchedule() {
+	g_clientPerfNextAt = 0;
+}
+
+void ClientPerfPump(bool force) {
+	// Invalidate first so an unavailable Cvar interface defers the forced pass.
+	if (force) ClientPerfResetSchedule();
 	if (!g_run.load(std::memory_order_relaxed) || !g_cvar) return;
-	static DWORD s_nextAt = 0;
 	const DWORD now = GetTickCount();
-	if (!g_clientPerfDirty && s_nextAt && (LONG)(now - s_nextAt) < 0) return;
-	s_nextAt = now + 500;
-	g_clientPerfDirty = false;
+	if (g_clientPerfNextAt && (LONG)(now - g_clientPerfNextAt) < 0) return;
+	g_clientPerfNextAt = now + 500;
 	const bool features = SkeetoFeaturesOn();
 	const bool host = ListenDetectHost();
 	for (int i = 0; i < kClientPerfEntryCount; ++i) {

@@ -6,6 +6,7 @@
 #include "bus/skeeto_hub_menu_externs.h"
 #include "clientux/system/skeeto_no_corpse.h"
 #include "clientux/system/skeeto_force_cvars.h"
+#include "hud/satellite/skeeto_memory_hud.h"
 
 bool ClientConvenienceMenuKey(int digit) {
 	if (g_menuPage != kMenuPageClientConvenience) return false;
@@ -44,9 +45,7 @@ bool ClientConvenienceMenuKey(int digit) {
 		Log("menu: clientIdleWepRestore=%d", g_optClientIdleWepRestore ? 1 : 0);
 		break;
 	case ClientConvenienceMenuAction::ToggleAutoClearDatacache:
-		g_optClientAutoClearDatacache = !g_optClientAutoClearDatacache;
-		if (!g_optClientAutoClearDatacache)
-			MemoryHudCancelAutoClearPending();
+		MemoryHudToggleAutoClear();
 		Log("menu: clientAutoClearDatacache=%d", g_optClientAutoClearDatacache ? 1 : 0);
 		break;
 	case ClientConvenienceMenuAction::ClearDatacacheNow:

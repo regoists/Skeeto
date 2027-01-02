@@ -18,6 +18,7 @@
 #include "settings/skeeto_clientux_settings.h"
 #include "menu/pages/skeeto_tab_board_menu_externs.h"
 #include "clientux/system/skeeto_force_cvars.h"
+#include "clientux/system/skeeto_local_play.h"
 #include "settings/skeeto_client_visual_settings.h"
 
 static void LocalListenMenuAdjustFootsteps(int delta) {
@@ -217,7 +218,7 @@ bool LocalListenHubMenuKey(int digit) {
 			g_optLocalBugBox = !g_optLocalBugBox;
 			break;
 		case LocalBugMenuAction::Teleport:
-			if (!LocalListenMenuTeleportBug()) {
+			if (!LocalBugTeleport()) {
 				EngClientCmd("play buttons/button10");
 				return true;
 			}
@@ -274,7 +275,7 @@ bool LocalListenHubMenuKey(int digit) {
 		switch (item->action) {
 		case LocalCharacterHubMenuAction::ToggleCharChange: {
 			const bool enabled = !g_optLocalCharChange;
-			LocalListenMenuSetCharChange(enabled);
+			LocalPlaySetCharChangeEnabled(enabled, "char-menu");
 			SaveSettings();
 			EngClientCmd("play buttons/button14");
 			return true;
@@ -302,7 +303,7 @@ bool LocalListenHubMenuKey(int digit) {
 			return true;
 		}
 		if (digit >= 1 && digit <= 8) {
-			LocalListenMenuPickCharacter(digit);
+			LocalPlayMenuPickCharacter(digit);
 			EngClientCmd("play buttons/button14");
 		}
 		return true;

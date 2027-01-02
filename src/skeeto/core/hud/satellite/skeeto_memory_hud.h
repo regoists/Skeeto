@@ -13,7 +13,7 @@ void MemoryHudClearSample();
 void MemoryHudSetScanWanted(bool wanted);
 void MemoryHudCmdClearDatacache(int*);
 int MemoryHudBridgeState();
-void MemoryHudCancelAutoClearPending();
+void MemoryHudToggleAutoClear();
 void MemoryHudRequestManualClear();
 void MemoryHudBumpSample();
 

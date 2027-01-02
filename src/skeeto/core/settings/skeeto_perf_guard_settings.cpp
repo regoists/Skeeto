@@ -1,10 +1,16 @@
 #include "settings/skeeto_perf_guard_settings.h"
-#include "shared/skeeto_perf_guard_externs.h"
+#include "clientux/system/skeeto_crash_guard_runtime.h"
+#include "clientux/system/skeeto_force_cvars.h"
 #include "settings/skeeto_settings_registry.h"
 #include "hud/satellite/skeeto_cache_offload_hud.h"
 
-#include <cstdio>
-#include <cstring>
+bool g_optClientPerf[kClientPerfGroupCount]{};
+bool g_optClientAutoClearDatacache = false;
+int g_optCrashGuardCacheMb = 0;
+int g_optCrashGuardIndexCount = 0;
+bool g_optCrashGuardAutoClearDecals = false;
+int g_optCrashGuardClearDecalsInterval = 60;
+bool g_optCacheOffload = false;
 
 static int PerfGuardNormalizeMb(int value) {
 	return value == 512 || value == 1024 || value == 2048 ? value : 0;
@@ -14,20 +20,18 @@ static int PerfGuardNormalizeIndex(int value) {
 	return value == 32768 || value == 65535 || value == 131072 ? value : 0;
 }
 
-void PerfGuardSettingsResetDefaults() {
+static void PerfGuardSettingsResetDefaults() {
 	g_optClientAutoClearDatacache = false;
 	g_optCrashGuardCacheMb = 0;
 	g_optCrashGuardIndexCount = 0;
 	g_optCrashGuardAutoClearDecals = false;
 	g_optCrashGuardClearDecalsInterval = 60;
-	g_crashGuardClearDecalsLastAt = 0;
-	g_crashGuardClearDecalsImmediate = false;
+	CrashGuardResetDecalSchedule();
 	g_optCacheOffload = false;
 	CacheOffloadHudResetSettings();
 	for (int i = 0; i < kClientPerfGroupCount; ++i) g_optClientPerf[i] = false;
-	g_clientPerfDirty = true;
+	ClientPerfResetSchedule();
 }
-
 
 static const SkeetoSettingsField kPerfGuardFields[] = {
 	SkeetoField("client_perf_particles", g_optClientPerf[0]),

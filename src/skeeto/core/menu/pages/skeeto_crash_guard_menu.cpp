@@ -4,10 +4,9 @@
 #include "bus/skeeto_host.h"
 #include "hud/shared/skeeto_hud_layout.h"
 #include "platform/skeeto_cache_offload.h"
-#include "settings/skeeto_clientux_settings.h"
 #include "clientux/system/skeeto_force_cvars.h"
+#include "hud/satellite/skeeto_memory_hud.h"
 #include "settings/skeeto_client_visual_settings.h"
-#include "menu/pages/skeeto_tab_board_menu_externs.h"
 
 bool CrashGuardHubMenuKey(int digit) {
 	if (g_menuPage == kMenuPageCrashGuard) {
@@ -29,9 +28,7 @@ bool CrashGuardHubMenuKey(int digit) {
 			EngClientCmd("play buttons/button14");
 			return true;
 		case CrashGuardMenuAction::ToggleAutoClearDatacache:
-			g_optClientAutoClearDatacache = !g_optClientAutoClearDatacache;
-			if (!g_optClientAutoClearDatacache)
-				MemoryHudCancelAutoClearPending();
+			MemoryHudToggleAutoClear();
 			SaveSettings();
 			EngClientCmd("play buttons/button14");
 			return true;
@@ -61,12 +58,7 @@ bool CrashGuardHubMenuKey(int digit) {
 		switch (item->action) {
 		case ClearDecalsMenuAction::ToggleEnabled:
 			g_optCrashGuardAutoClearDecals = !g_optCrashGuardAutoClearDecals;
-			if (g_optCrashGuardAutoClearDecals) {
-				g_crashGuardClearDecalsImmediate = true;
-				g_crashGuardClearDecalsLastAt = 0;
-			} else {
-				g_crashGuardClearDecalsImmediate = false;
-			}
+			if (g_optCrashGuardAutoClearDecals) CrashGuardResetDecalSchedule();
 			break;
 		case ClearDecalsMenuAction::CycleInterval:
 			return MenuSelectChoice(digit);
@@ -97,7 +89,7 @@ bool CrashGuardHubMenuKey(int digit) {
 			break;
 		}
 		case CacheOffloadMenuAction::Report:
-			g_cacheOffloadReportRequested.store(true, std::memory_order_release);
+			CacheOffloadRequestReport();
 			break;
 		case CacheOffloadMenuAction::ToggleHud:
 		case CacheOffloadMenuAction::AdjustHudScale:

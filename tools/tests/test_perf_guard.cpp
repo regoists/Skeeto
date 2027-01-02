@@ -1,0 +1,198 @@
+// Production Paint pumps, settings reset and menu actions, with no live engine.
+#include <Windows.h>
+#include <atomic>
+#include <cassert>
+#include <cstring>
+#include <thread>
+#include "menu/shell/skeeto_menu_page.h"
+#include "shared/ui_ids/client.generated.h"
+#include "shared/ui_ids/scan.generated.h"
+#include "shared/skeeto_client_perf_types.h"
+#include "shared/skeeto_fcvar_bits.h"
+#include "platform/skeeto_cache_offload.h"
+#include "clientux/system/skeeto_force_cvars.h"
+
+static DWORD now=1000;
+#define GetTickCount() (::now)
+static std::atomic_bool g_run{true}, g_ready{true}, g_paintGameUiVisible{};
+static std::atomic_bool g_memoryClearDcManual{}, g_memoryClearDcPending{};
+static bool g_optClientPerf[kClientPerfGroupCount], g_optLocalAllow0Lerp, g_optClientAutoClearDatacache;
+static int g_optCrashGuardCacheMb, g_optCrashGuardIndexCount, g_optCrashGuardClearDecalsInterval;
+static bool g_optCrashGuardAutoClearDecals, g_optCacheOffload, g_optCacheOffloadHud, g_optClientNoModelDecals;
+static bool g_cacheHudAbs, g_hudPostMissionQuiet;
+static int g_cacheHudOffX, g_cacheHudOffY, g_cacheHudAlign, g_menuPage, g_menuSub;
+static bool host=true, enabled=true, ingame=true, loading, g_engine=true, hidden;
+static void* g_cvar=&g_run;
+static int finds, writes, detects, vars, clears, unlocks, logs, reports, starts, pumps, queries;
+static int saved, deferred, plays, choice, resetHud, redraws;
+static bool timed, nestedReport;
+static const auto paint=std::this_thread::get_id();
+static bool ListenDetectHost() { ++detects; return host; }
+static bool SkeetoFeaturesOn() { return enabled; }
+static bool EngInGame() { ++queries; return ingame; }
+static bool EngDrawingLoading() { ++queries; return loading; }
+static bool HudCustomHidden() { return hidden; }
+static void* CvarFind(const char*) { ++finds; return &vars; }
+static bool CvarReadPair(void*,int* n,float* f) { *n=9; *f=9.f; return true; }
+static void ClientUxForceWriteInt(const char*, int n) { ++writes; vars=n; }
+static void ClientUxForceWriteFloat(const char*, float f) { ++writes; vars=int(f); }
+void ClientUxApplyForceCvars(bool) { assert(false); }
+static void CacheOffloadHudResetSettings() { ++resetHud; }
+static void ClampCacheOffloadHud() { assert(false); }
+static void CacheOffloadHudInvalidateFont() { ++redraws; }
+static bool UnlockConCommand(const char* cmd,int clear,int flags) {
+    assert(!strcmp(cmd,"r_cleardecals") && clear==0 && flags==kFCvarClientCmdCanExecute);
+    ++unlocks;
+    return true;
+}
+static void EngClientCmdUnrestricted(const char* cmd) {
+    assert(!strcmp(cmd,"r_cleardecals") && unlocks==clears+1);
+    ++clears;
+}
+static void Log(const char* msg,...) {
+    if (!strcmp(msg,"crashguard: r_cleardecals interval=%ds")) ++logs;
+}
+static void SaveSettings() { ++saved; }
+static void RequestDeferredSettingsSave(DWORD when) { assert(when==now+400u); ++deferred; }
+static void EngClientCmd(const char* cmd) {
+    assert(!strcmp(cmd,"play buttons/button14") || !strcmp(cmd,"play buttons/button10"));
+    ++plays;
+}
+int MenuChoiceDigit() { return choice; }
+bool MenuSelectChoice(int digit) { choice=digit; return true; }
+static void MenuNavigate(int,int=0) { assert(false); }
+namespace skeeto_cache {
+void StartWorker(bool on,const wchar_t*) { assert(on); ++starts; }
+void SetTimingEnabled(bool on) { timed=on; }
+void Pump(bool playing,bool busy) { assert(playing==ingame && busy==loading); ++pumps; }
+Snapshot ReadSnapshot() { return {}; }
+void RequestReclaim() { assert(false); }
+}
+void SkCmd_CacheStatus(int*);
+static void CacheOffloadReport() {
+    assert(std::this_thread::get_id()==paint);
+    ++reports;
+    if (nestedReport) SkCmd_CacheStatus(nullptr);
+}
+
+#include "perf_guard.inc"
+
+template<class Item, size_t N, class Action>
+static int Digit(const Item (&rows)[N], Action action) {
+    for (size_t i=0; i<N; ++i)
+        if (rows[i].action==action) return int(i+1);
+    assert(false);
+    return 0;
+}
+
+static void Presets() {
+    const int sound=Digit(kClientPerfMenuItems, ClientPerfMenuAction::ToggleSound);
+    const int listen=Digit(kClientPerfMenuItems, ClientPerfMenuAction::ToggleListenNet);
+    PerfGuardSettingsResetDefaults();
+    assert(resetHud==1 && !finds && !writes && !detects);
+    ClientPerfPump();
+    assert(!finds && !writes && detects==1);
+    now+=499; ClientPerfPump(); assert(detects==1);
+    g_menuPage=kMenuPageClientPerf;
+    host=false;
+    assert(PerfKey(listen) && !g_optClientPerf[kClientPerfListenNet] && saved==0 && plays==1 && !writes);
+    host=true;
+    assert(PerfKey(sound) && g_optClientPerf[kClientPerfSound] && saved==1 && plays==2);
+    assert(finds==4 && writes==4 && detects==3);
+    now+=499; ClientPerfPump(); assert(writes==4);
+    ++now; ClientPerfPump(); assert(writes==8);
+    g_cvar=nullptr; ApplyMap(); assert(writes==8);
+    g_cvar=&g_run; ClientPerfPump(); assert(writes==12); // Invalidation survived a blocked pump.
+    assert(PerfKey(sound) && writes==16 && vars==9 && saved==2);
+    finds=writes=0; ApplyMap(); assert(!finds && !writes);
+    assert(PerfKey(listen) && writes==4);
+    host=false; ApplyMap(); assert(writes==8 && vars==9);
+    host=true; g_optLocalAllow0Lerp=true; ApplyMap(); assert(writes==11);
+    g_run=false; ApplyMap(); assert(writes==11);
+    g_run=true; ClientPerfPump(); assert(writes==14);
+    enabled=false; ApplyMap(); assert(writes==17 && vars==9);
+    enabled=true;
+    PerfGuardSettingsResetDefaults();
+    ClientPerfPump();
+    assert(writes==17 && !g_optClientPerf[kClientPerfListenNet]);
+    assert(PerfKey(sound)); PerfGuardSettingsResetDefaults(); ClientPerfPump();
+    assert(writes==25 && vars==9); // One restoration after a settings reset.
+}
+
+static void Decals() {
+    const int toggle=Digit(kClearDecalsMenuItems, ClearDecalsMenuAction::ToggleEnabled);
+    const int interval=Digit(kClearDecalsMenuItems, ClearDecalsMenuAction::CycleInterval);
+    g_menuPage=kMenuPageClearDecals;
+    saved=plays=queries=0;
+    CrashGuardClearDecalsPump();
+    assert(!queries && !clears);
+    assert(CrashGuardHubMenuKey(toggle) && saved==1 && plays==1 && !clears);
+    for (int gate=0;gate<5;++gate) {
+        g_run=gate!=0; enabled=gate!=1; g_engine=gate!=2; ingame=gate!=3; loading=gate==4;
+        CrashGuardClearDecalsPump();
+        assert(!clears && !logs);
+    }
+    loading=false; CrashGuardClearDecalsPump();
+    assert(clears==1 && logs==1 && unlocks==1);
+    now+=59999; CrashGuardClearDecalsPump(); assert(clears==1);
+    ++now; CrashGuardClearDecalsPump(); assert(clears==2 && logs==1);
+    assert(CrashGuardHubMenuKey(interval) && choice==interval && saved==1);
+    assert(CrashGuardHubMenuAdjust(-1) && g_optCrashGuardClearDecalsInterval==30 && saved==2);
+    now+=30000; CrashGuardClearDecalsPump(); assert(clears==3 && logs==2);
+    assert(CrashGuardHubMenuKey(toggle) && CrashGuardHubMenuKey(toggle));
+    CrashGuardClearDecalsPump(); assert(clears==4 && logs==2);
+    assert(CrashGuardHubMenuKey(toggle) && CrashGuardHubMenuKey(toggle) && CrashGuardHubMenuKey(toggle));
+    CrashGuardClearDecalsPump(); assert(clears==4);
+    PerfGuardSettingsResetDefaults();
+    assert(!g_optCrashGuardAutoClearDecals && g_optCrashGuardClearDecalsInterval==60);
+    g_optCrashGuardAutoClearDecals=true; // Simulate a restored INI field.
+    now=0xffffff00u; CrashGuardClearDecalsPump(); assert(clears==5 && logs==3);
+    now+=59999; CrashGuardClearDecalsPump(); assert(clears==5);
+    ++now; CrashGuardClearDecalsPump(); assert(clears==6 && logs==3);
+}
+
+static void Datacache() {
+    const int autoClear=Digit(kCrashGuardMenuItems, CrashGuardMenuAction::ToggleAutoClearDatacache);
+    const int manual=Digit(kCrashGuardMenuItems, CrashGuardMenuAction::ClearDatacacheNow);
+    g_menuPage=kMenuPageCrashGuard;
+    saved=plays=0;
+    assert(CrashGuardHubMenuKey(autoClear) && g_optClientAutoClearDatacache);
+    assert(CrashGuardHubMenuKey(manual) && g_memoryClearDcManual && saved==1 && plays==2);
+    g_memoryClearDcPending=true;
+    assert(CrashGuardHubMenuKey(autoClear) && !g_optClientAutoClearDatacache);
+    assert(!g_memoryClearDcPending && g_memoryClearDcManual && saved==2 && plays==3);
+}
+
+static void Reports() {
+    const int report=Digit(kCacheOffloadMenuItems, CacheOffloadMenuAction::Report);
+    const int toggle=Digit(kCacheOffloadMenuItems, CacheOffloadMenuAction::Toggle);
+    g_menuPage=kMenuPageCacheOffload;
+    PerfGuardSettingsResetDefaults();
+    CacheOffloadBootstrap(L"test");
+    assert(!starts);
+    saved=plays=queries=0;
+    CacheOffloadGamePump(); assert(!queries && !reports && !pumps);
+    g_ready=false;
+    std::thread command([] { for (int i=0;i<8;++i) SkCmd_CacheStatus(nullptr); });
+    command.join();
+    assert(CrashGuardHubMenuKey(report) && !reports && !saved && !deferred && plays==1);
+    CacheOffloadGamePump(); assert(!reports && !queries);
+    g_ready=true; g_run=false; CacheOffloadGamePump(); assert(!reports && !queries);
+    g_run=true; nestedReport=true; CacheOffloadGamePump();
+    assert(reports==1 && !queries && !pumps); // Explicit reports work without a launched worker.
+    nestedReport=false; CacheOffloadGamePump(); CacheOffloadGamePump(); assert(reports==2);
+    assert(CrashGuardHubMenuKey(toggle) && g_optCacheOffload && deferred==1 && redraws==1 && !saved);
+    CacheOffloadGamePump(); assert(!queries && !pumps);
+    CacheOffloadBootstrap(L"test"); g_optCacheOffloadHud=true; CacheOffloadGamePump();
+    assert(starts==1 && pumps==1 && timed);
+    g_paintGameUiVisible=true; CacheOffloadGamePump(); assert(!timed && pumps==2);
+    assert(CrashGuardHubMenuKey(toggle) && !g_optCacheOffload && deferred==2 && !saved);
+    g_paintGameUiVisible=false; CacheOffloadGamePump(); assert(!timed && pumps==3);
+}
+
+int main() {
+    Presets();
+    Decals();
+    Datacache();
+    Reports();
+}

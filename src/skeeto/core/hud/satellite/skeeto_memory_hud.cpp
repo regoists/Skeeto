@@ -9,6 +9,7 @@
 #include "bus/skeeto_paint_boundary.h"
 #include "menu/pages/skeeto_memory_hud_menu.h"
 #include "settings/skeeto_memory_si_settings.h"
+#include "settings/skeeto_perf_guard_settings.h"
 #include "hud/satellite/skeeto_instrument_skin.h"
 #include "menu/shell/skeeto_menu_page.h"
 #include "menu/shell/skeeto_menu_pages.h"
@@ -26,7 +27,6 @@ static SurfOwnedHudFont memoryHudFontSlot, memoryHudDetailFontSlot;
 #include <cstring>
 #include <cwchar>
 
-extern bool g_optClientAutoClearDatacache;
 static DWORD g_memoryClearDcLastAt = 0;
 static bool g_memoryClearDcHaveLast = false;
 static std::atomic_bool g_memoryClearDcPending{false};
@@ -681,8 +681,10 @@ int MemoryHudBridgeState() {
 	return g_memoryBridgeState;
 }
 
-void MemoryHudCancelAutoClearPending() {
-	g_memoryClearDcPending.store(false, std::memory_order_release);
+void MemoryHudToggleAutoClear() {
+	g_optClientAutoClearDatacache = !g_optClientAutoClearDatacache;
+	if (!g_optClientAutoClearDatacache)
+		g_memoryClearDcPending.store(false, std::memory_order_release);
 }
 
 void MemoryHudRequestManualClear() {

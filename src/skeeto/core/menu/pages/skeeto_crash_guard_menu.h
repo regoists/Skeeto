@@ -11,13 +11,10 @@
 #include <Windows.h>
 
 #include "menu/pages/skeeto_client_convenience_menu.h"
-#include "menu/pages/skeeto_crash_guard_menu_externs.h"
+#include "clientux/system/skeeto_crash_guard_runtime.h"
+#include "settings/skeeto_perf_guard_settings.h"
 #include "hud/satellite/skeeto_cache_offload_hud.h"
 #include "platform/skeeto_cache_offload.h"
-#include "bus/skeeto_hub_menu_externs.h"
-#include <atomic>
-
-extern std::atomic_bool g_cacheOffloadReportRequested;
 
 bool CrashGuardHubMenuKey(int digit);
 bool CrashGuardHubMenuAdjust(int dir);
@@ -42,11 +39,9 @@ line(10, cTitle, UiText(UiId::CrashGuardTitle, L"防闪退功能集成")); rule(
 int y = 52;
 y = SurfWrapDesign(y, RGB(255, 205, 55),
 	UiText(UiId::CrashGuardPlatformHint, L"skeeto对l4d2常用的一些崩溃补丁做了集成，如果你已经使用了其他平台的对应功能，请不要再开启对应的选项。"), MenuHintGap());
-wchar_t cache[48]{}, indices[48]{}, cacheState[160]{}, indexState[160]{};
-CrashGuardMenuFormatState(g_crashGuardCacheState.load(std::memory_order_acquire),
-	g_crashGuardCacheProtectionWarning.load(std::memory_order_acquire), cacheState, _countof(cacheState));
-CrashGuardMenuFormatState(g_crashGuardIndexState.load(std::memory_order_acquire),
-	g_crashGuardIndexProtectionWarning.load(std::memory_order_acquire), indexState, _countof(indexState));
+wchar_t cache[48]{}, indices[48]{};
+CrashGuardStatusText status;
+CrashGuardDescribeState(status);
 if (g_optCrashGuardCacheMb) swprintf_s(cache, L"%d MB", g_optCrashGuardCacheMb);
 else wcscpy_s(cache, UiText(UiId::CrashGuardNoChange, L"不改"));
 if (g_optCrashGuardIndexCount) swprintf_s(indices, L"%d", g_optCrashGuardIndexCount);
@@ -64,7 +59,7 @@ for (int digit = 1; digit <= kMenuItemsPerPage; ++digit) {
 			L"即类似于Left4Neko平台的Datacache上限解禁。"), MenuHintGap());
 		y = SurfWrapDesign(y, cHint, UiText(UiId::CrashGuardCacheDetails,
 			L"默认不改，切换后须重启游戏。内存 HUD 可核验上限；不会预分配内存。"), MenuHintGap());
-		swprintf_s(buf, 192, UiText(UiId::CrashGuardCacheState, L"本次启动 Datacache: %s"), cacheState);
+		swprintf_s(buf, 192, UiText(UiId::CrashGuardCacheState, L"本次启动 Datacache: %s"), status.cache);
 		y = SurfWrapDesign(y, cMuted, buf, MenuHintGap());
 		y += 12;
 		break;
@@ -78,7 +73,7 @@ for (int digit = 1; digit <= kMenuItemsPerPage; ++digit) {
 			L"实际容量检测: skeeto_crashguard_status"), MenuHintGap());
 		y = SurfWrapDesign(y, cHint, UiText(UiId::CrashGuardIndexDetails,
 			L"默认不改，切换后须重启游戏。65535 对齐为 65536；画面异常请降档。"), MenuHintGap());
-		swprintf_s(buf, 192, UiText(UiId::CrashGuardIndexState, L"本次启动索引缓冲: %s"), indexState);
+		swprintf_s(buf, 192, UiText(UiId::CrashGuardIndexState, L"本次启动索引缓冲: %s"), status.index);
 		y = SurfWrapDesign(y, cMuted, buf, MenuHintGap());
 		y += 12;
 		break;
@@ -169,7 +164,7 @@ MenuRenumberItem(buf,_countof(buf),digit);
 line(y,col(g_optCacheOffload),buf);y+=MenuDesignLineH()+4;
 y=SurfWrapDesign(y,RGB(255,205,55),UiText(UiId::CacheOffloadRestart,L"默认关闭，改开关后须完全退出并重启游戏。"),MenuHintGap());
 y=SurfWrapDesign(y,cHint,UiText(UiId::CacheOffloadDescription,L"将部分闲置模型顶点、大动画块和完整声音缓存外置，访问时取回；小动画池、锁定项等仍留在游戏，不保证节省数百 MB。"),MenuHintGap());
-swprintf_s(buf,192,UiText(UiId::CacheOffloadStateRow,L"本次启动: %s"),CacheOffloadMenuStateName(s.status));
+swprintf_s(buf,192,UiText(UiId::CacheOffloadStateRow,L"本次启动: %s"),CacheOffloadStateName(s.status));
 y=SurfWrapDesign(y,cMuted,buf,MenuHintGap());
 swprintf_s(buf,192,UiText(UiId::CacheOffloadLiveRow,L"当前外置 %.2f MB / %u 项; 取回 %u 次"),(s.meshBytes+s.animationBytes+s.audioBytes)/1048576.0,s.coldItems,s.restores);
 y=SurfWrapDesign(y,cHint,buf,MenuHintGap());y+=8;

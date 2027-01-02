@@ -226,7 +226,6 @@
 #include "settings/skeeto_ammo_map_hud_settings.h"
 #include "settings/skeeto_satellite_hud_settings.h"
 #include "settings/skeeto_notice_hud_settings.h"
-#include "settings/skeeto_perf_guard_settings.h"
 #include "settings/skeeto_client_visual_settings.h"
 #include "settings/skeeto_glow_settings.h"
 #include "settings/skeeto_hud_gate_settings.h"
@@ -247,7 +246,6 @@
 #include "menu/shell/skeeto_menu_pages.h"
 #include "platform/skeeto_background_externs.h"
 #include "settings/skeeto_escmenu_settings.h"
-#include "shared/skeeto_perf_guard_externs.h"
 #include "hud/satellite/skeeto_satellite_hud_externs.h"
 #include "hud/satellite/skeeto_notice_hud_externs.h"
 #include "clientux/combat/skeeto_damage_events.h"
@@ -291,14 +289,6 @@
 bool g_uiAutoEnglish = false;
 bool g_uiLanguageReady = false;
 bool CmdLineHasFlag(const char* flag);
-int g_optCrashGuardCacheMb = 0;
-int g_optCrashGuardIndexCount = 0;
-bool g_optCacheOffload = false;
-bool g_cacheOffloadLaunch = false;
-
-std::atomic_bool g_cacheOffloadReportRequested{false};
-
-
 // g_uiLang -> skeeto_menu_shell_settings.*
 void MenuShellLanguagePublish();
 
@@ -519,8 +509,6 @@ void EscUiScheduleSettingsSave() {
 
 // Kill-count HUD runtime (settings → skeeto_elim_hud_settings.*; persist → skeeto_elim_persist.*).
 char g_elimLastMap[64] = {};
-// Client UX auto datacache clear; pump and HUD runtime in skeeto_memory_hud.cpp
-bool g_optClientAutoClearDatacache = false;
 // Active SI counters. Only enabled metrics trigger a bounded 1..32 player-slot
 // sample once per second; no general entity-table traversal is used.
 
@@ -552,10 +540,6 @@ int g_glowStateSel = 0;
 #include "shared/skeeto_render_effects.h"
 // client_infected_hp / client_dmg_* / client_force_* / client_disable_* → skeeto_client_visual_settings.*
 int g_clientFlashlightBrightnessQ = 1; // 0..12 quarter steps; applied only with force flashlight
-bool g_optCrashGuardAutoClearDecals = false; // periodic r_cleardecals; default off
-int g_optCrashGuardClearDecalsInterval = 60; // 30/60/90/120 seconds
-DWORD g_crashGuardClearDecalsLastAt = 0;
-bool g_crashGuardClearDecalsImmediate = false;
 // client_silent_si* → skeeto_clientux_settings.*
 // wmodel_scale* → skeeto_clientux_settings.*
 int g_wmsMenuSel = 0; // 0 master, 1 si, 2 common
@@ -1734,8 +1718,7 @@ void ClientUxApplyMapStableCvars() {
 		return;
 	SktCvarReapplyOnMapEnter();
 	ClientUxApplyForceCvars(true);
-	g_clientPerfDirty = true;
-	ClientPerfPump();
+	ClientPerfPump(true);
 	ClientUxApplyDirectorHud(true);
 	NetGraphHudApplyVanilla(g_optNetGraphHud && SkeetoFeaturesOn());
 	ClientUxApplyViewRoll(true);
@@ -3010,10 +2993,7 @@ static DWORD WINAPI MainThread(LPVOID) {
 	else if (g_pluginPlatformCmdOverride >= 0)
 		Log("plugin platform: command-line override=%d saved=%d", g_pluginPlatformCmdOverride, g_optPluginPlatform ? 1 : 0);
 	CrashGuardBootstrap();
-	g_cacheOffloadLaunch=g_optCacheOffload;
-	if(g_cacheOffloadLaunch){
-		skeeto_cache::StartWorker(true,bootRoot);
-	}
+	CacheOffloadBootstrap(bootRoot);
 	UiLanguageInit();
 	SktCvarEnsureLoaded(); // File only, before menu/console edits. Apply live pins on map entry.
 	MainUiLayoutReset(); // Generate defaults after ini/launch language initialization.

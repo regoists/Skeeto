@@ -113,8 +113,7 @@ bool SupplyScanMenuKey(int digit) {
 			return true;
 		}
 		g_optClientPerf[group] = !g_optClientPerf[group];
-		g_clientPerfDirty = true;
-		ClientPerfPump();
+		ClientPerfPump(true);
 		SaveSettings();
 		EngClientCmd("play buttons/button14");
 		return true;
