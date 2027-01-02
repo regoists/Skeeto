@@ -8,6 +8,7 @@
 #include "menu/pages/skeeto_ammo_menu.h"
 #include "menu/pages/skeeto_audio_client_menu.h"
 #include "menu/pages/skeeto_background_menu.h"
+#include "menu/pages/skeeto_boss_alert_menu.h"
 #include "menu/pages/skeeto_career_archive_menu.h"
 #include "menu/pages/skeeto_cf_feedback_menu.h"
 #include "menu/pages/skeeto_cf_xhair_menu.h"
@@ -20,6 +21,7 @@
 #include "menu/pages/skeeto_crash_guard_menu.h"
 #include "menu/pages/skeeto_custom_hud_hub_menu.h"
 #include "menu/pages/skeeto_damage_kill_hud_menu.h"
+#include "menu/pages/skeeto_damage_notice_menu.h"
 #include "menu/pages/skeeto_elim_menu.h"
 #include "menu/pages/skeeto_fastload_menu.h"
 #include "menu/pages/skeeto_feedback_picker.h"
@@ -28,6 +30,7 @@
 #include "menu/pages/skeeto_hit_feedback_menu.h"
 #include "menu/pages/skeeto_hold_to_fire_menu.h"
 #include "menu/pages/skeeto_hud_nest_menu.h"
+#include "menu/pages/skeeto_infected_hud_menu.h"
 #include "menu/pages/skeeto_interact_scan_menu.h"
 #include "menu/pages/skeeto_killfeed_menu.h"
 #include "menu/pages/skeeto_laser_round_menu.h"
@@ -43,6 +46,7 @@
 #include "menu/pages/skeeto_philosophy_menu.h"
 #include "menu/pages/skeeto_platform_menu.h"
 #include "menu/pages/skeeto_plugins_menu.h"
+#include "menu/pages/skeeto_presence_hud_menu.h"
 #include "menu/pages/skeeto_safe_music_menu.h"
 #include "menu/pages/skeeto_satellite_menu.h"
 #include "menu/pages/skeeto_si_warning_hud_menu.h"
@@ -250,40 +254,40 @@ SKEETO_MENU_ROUTE(kMenuPageBwSelfHud, (kBwSelfHudMenuItems), VoiceHudMenuKey, Vo
 	BwSelfHudMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageMateLast, (kMateAlertMenuItems), MateAlertHudMenuKey, MateAlertHudMenuAdjust, MenuRowPages(kMateAlertMenuItems), &MenuMovePx<MenuNudgeMateAlert<0>>, true, true,
 	MateAlertHudMenuPaint(painter))
-SKEETO_MENU_ROUTE(kMenuPageWitchStartleHud, (kWitchStartleHudMenuItems), WorldNoticeHudMenuKey, WorldNoticeHudMenuAdjust, MenuRowPages(kWitchStartleHudMenuItems), &MenuMovePx<WitchStartleHudNudgeScreen>, true, true,
-	WitchStartleHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust))
+SKEETO_MENU_ROUTE(kMenuPageWitchStartleHud, (kWitchStartleHudMenuItems), WitchStartleHudMenuKey, WitchStartleHudMenuAdjust, MenuRowPages(kWitchStartleHudMenuItems), &MenuMovePx<WitchStartleHudNudgeScreen>, true, true,
+	WitchStartleHudMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageLaserRoundNotice, (kLaserRoundNoticeMenuItems), LaserRoundNoticeMenuKey, LaserRoundNoticeMenuAdjust, MenuRowPages(kLaserRoundNoticeMenuItems), &MenuMovePx<LaserRoundHudNudgeScreen>, true, true,
 	LaserRoundNoticeMenuPaint(painter))
-SKEETO_MENU_ROUTE(kMenuPageTankSpawnNotice, (kTankSpawnNoticeMenuItems), WorldNoticeHudMenuKey, WorldNoticeHudMenuAdjust, MenuRowPages(kTankSpawnNoticeMenuItems), &MenuMovePx<TankNoticeHudNudgeScreen>, true, true,
-	TankSpawnNoticeMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust))
-SKEETO_MENU_ROUTE(kMenuPageTankRockNotice, (kTankRockNoticeMenuItems), WorldNoticeHudMenuKey, WorldNoticeHudMenuAdjust, MenuRowPages(kTankRockNoticeMenuItems), &MenuMovePx<TankRockNoticeHudNudgeScreen>, true, true,
-	TankRockNoticeMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust))
+SKEETO_MENU_ROUTE(kMenuPageTankSpawnNotice, (kTankSpawnNoticeMenuItems), TankSpawnNoticeMenuKey, TankSpawnNoticeMenuAdjust, MenuRowPages(kTankSpawnNoticeMenuItems), &MenuMovePx<TankNoticeHudNudgeScreen>, true, true,
+	TankSpawnNoticeMenuPaint(painter))
+SKEETO_MENU_ROUTE(kMenuPageTankRockNotice, (kTankRockNoticeMenuItems), TankRockNoticeMenuKey, TankRockNoticeMenuAdjust, MenuRowPages(kTankRockNoticeMenuItems), &MenuMovePx<TankRockNoticeHudNudgeScreen>, true, true,
+	TankRockNoticeMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageRouteProgressHud, (kRouteProgressHudMenuItems), RouteProgressHudMenuKey, RouteProgressHudMenuAdjust, MenuRowPages(kRouteProgressHudMenuItems), &MenuMovePx<MenuNudgeRouteProgress>, true, true,
 	RouteProgressHudMenuPaint(painter))
-SKEETO_MENU_ROUTE(kMenuPageDirectorPhaseHud, (kDirectorPhaseHudMenuItems), WorldNoticeHudMenuKey, WorldNoticeHudMenuAdjust, MenuRowPages(kDirectorPhaseHudMenuItems), &MenuMovePx<DirectorPhaseHudNudgeScreen>, true, true,
-	DirectorPhaseHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust))
+SKEETO_MENU_ROUTE(kMenuPageDirectorPhaseHud, (kDirectorPhaseHudMenuItems), DirectorPhaseHudMenuKey, DirectorPhaseHudMenuAdjust, MenuRowPages(kDirectorPhaseHudMenuItems), &MenuMovePx<DirectorPhaseHudNudgeScreen>, true, true,
+	DirectorPhaseHudMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageKillStreakHud, (kKillStreakHudMenuItems), KillStreakHudMenuKey, KillStreakHudMenuAdjust, MenuRowPages(kKillStreakHudMenuItems), &MenuMovePx<KillStreakHudNudgeScreen>, true, true,
 	KillStreakHudMenuPaint(painter))
-SKEETO_MENU_ROUTE(kMenuPageBossPresenceHud, (kBossPresenceMenuItems), WorldNoticeHudMenuKey, WorldNoticeHudMenuAdjust, MenuRowPages(kBossPresenceMenuItems), &MenuMovePx<BossPresenceHudNudgeScreen>, true, true,
-	BossPresenceHudMenuPaint(line, rule, footerNav, cTitle, cHint, cAdjust))
-SKEETO_MENU_ROUTE(kMenuPageSiPresenceHud, (kSiPresenceHudMenuItems), WorldNoticeHudMenuKey, WorldNoticeHudMenuAdjust, MenuRowPages(kSiPresenceHudMenuItems), &MenuMovePx<SiPresenceHudNudgeScreen>, true, true,
-	SiPresenceHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust))
-SKEETO_MENU_ROUTE(kMenuPageTankTargetHud, (kTankTargetHudMenuItems), WorldNoticeHudMenuKey, WorldNoticeHudMenuAdjust, MenuRowPages(kTankTargetHudMenuItems), &MenuMovePx<TankTargetHudNudgeScreen>, true, true,
-	TankTargetHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust))
-SKEETO_MENU_ROUTE(kMenuPageDamageSourceHud, (kDamageSourceHudMenuItems), WorldNoticeHudMenuKey, WorldNoticeHudMenuAdjust, MenuRowPages(kDamageSourceHudMenuItems), &MenuMovePx<DamageSourceHudNudgeScreen>, true, true,
-	DamageSourceHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust))
-SKEETO_MENU_ROUTE(kMenuPageFriendlyFireHud, (kFriendlyFireHudMenuItems), WorldNoticeHudMenuKey, WorldNoticeHudMenuAdjust, MenuRowPages(kFriendlyFireHudMenuItems), &MenuMovePx<FriendlyFireHudNudgeScreen>, true, true,
-	FriendlyFireHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust))
-SKEETO_MENU_ROUTE(kMenuPageSiAggroHud, (kSiAggroHudMenuItems), WorldNoticeHudMenuKey, WorldNoticeHudMenuAdjust, MenuRowPages(kSiAggroHudMenuItems), &MenuMovePx<SiAggroHudNudgeScreen>, true, true,
-	SiAggroHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust))
-SKEETO_MENU_ROUTE(kMenuPageWitchRageHud, (kWitchRageHudMenuItems), WorldNoticeHudMenuKey, WorldNoticeHudMenuAdjust, MenuRowPages(kWitchRageHudMenuItems), &MenuMovePx<WitchRageHudNudgeScreen>, true, true,
-	WitchRageHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust))
-SKEETO_MENU_ROUTE(kMenuPageBossDmgBoardHud, (kBossDmgBoardHudMenuItems), WorldNoticeHudMenuKey, WorldNoticeHudMenuAdjust, MenuRowPages(kBossDmgBoardHudMenuItems), &MenuMovePx<BossDmgBoardNudgeScreen>, true, true,
-	BossDmgBoardHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust))
-SKEETO_MENU_ROUTE(kMenuPageIgniteHud, (kIgniteHudMenuItems), WorldNoticeHudMenuKey, WorldNoticeHudMenuAdjust, MenuRowPages(kIgniteHudMenuItems), &MenuMovePx<IgniteHudNudgeScreen>, true, true,
-	IgniteHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust))
-SKEETO_MENU_ROUTE(kMenuPageWitchHpHud, (kWitchHpHudMenuItems), WorldNoticeHudMenuKey, WorldNoticeHudMenuAdjust, MenuRowPages(kWitchHpHudMenuItems), &MenuMovePx<WitchHpHudNudgeScreen>, true, true,
-	WitchHpHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust))
+SKEETO_MENU_ROUTE(kMenuPageBossPresenceHud, (kBossPresenceMenuItems), BossPresenceHudMenuKey, BossPresenceHudMenuAdjust, MenuRowPages(kBossPresenceMenuItems), &MenuMovePx<BossPresenceHudNudgeScreen>, true, true,
+	BossPresenceHudMenuPaint(painter))
+SKEETO_MENU_ROUTE(kMenuPageSiPresenceHud, (kSiPresenceHudMenuItems), SiPresenceHudMenuKey, SiPresenceHudMenuAdjust, MenuRowPages(kSiPresenceHudMenuItems), &MenuMovePx<SiPresenceHudNudgeScreen>, true, true,
+	SiPresenceHudMenuPaint(painter))
+SKEETO_MENU_ROUTE(kMenuPageTankTargetHud, (kTankTargetHudMenuItems), TankTargetHudMenuKey, TankTargetHudMenuAdjust, MenuRowPages(kTankTargetHudMenuItems), &MenuMovePx<TankTargetHudNudgeScreen>, true, true,
+	TankTargetHudMenuPaint(painter))
+SKEETO_MENU_ROUTE(kMenuPageDamageSourceHud, (kDamageSourceHudMenuItems), DamageSourceHudMenuKey, DamageSourceHudMenuAdjust, MenuRowPages(kDamageSourceHudMenuItems), &MenuMovePx<DamageSourceHudNudgeScreen>, true, true,
+	DamageSourceHudMenuPaint(painter))
+SKEETO_MENU_ROUTE(kMenuPageFriendlyFireHud, (kFriendlyFireHudMenuItems), FriendlyFireHudMenuKey, FriendlyFireHudMenuAdjust, MenuRowPages(kFriendlyFireHudMenuItems), &MenuMovePx<FriendlyFireHudNudgeScreen>, true, true,
+	FriendlyFireHudMenuPaint(painter))
+SKEETO_MENU_ROUTE(kMenuPageSiAggroHud, (kSiAggroHudMenuItems), SiAggroHudMenuKey, SiAggroHudMenuAdjust, MenuRowPages(kSiAggroHudMenuItems), &MenuMovePx<SiAggroHudNudgeScreen>, true, true,
+	SiAggroHudMenuPaint(painter))
+SKEETO_MENU_ROUTE(kMenuPageWitchRageHud, (kWitchRageHudMenuItems), WitchRageHudMenuKey, WitchRageHudMenuAdjust, MenuRowPages(kWitchRageHudMenuItems), &MenuMovePx<WitchRageHudNudgeScreen>, true, true,
+	WitchRageHudMenuPaint(painter))
+SKEETO_MENU_ROUTE(kMenuPageBossDmgBoardHud, (kBossDmgBoardHudMenuItems), BossDmgBoardHudMenuKey, BossDmgBoardHudMenuAdjust, MenuRowPages(kBossDmgBoardHudMenuItems), &MenuMovePx<BossDmgBoardNudgeScreen>, true, true,
+	BossDmgBoardHudMenuPaint(painter))
+SKEETO_MENU_ROUTE(kMenuPageIgniteHud, (kIgniteHudMenuItems), IgniteHudMenuKey, IgniteHudMenuAdjust, MenuRowPages(kIgniteHudMenuItems), &MenuMovePx<IgniteHudNudgeScreen>, true, true,
+	IgniteHudMenuPaint(painter))
+SKEETO_MENU_ROUTE(kMenuPageWitchHpHud, (kWitchHpHudMenuItems), WitchHpHudMenuKey, WitchHpHudMenuAdjust, MenuRowPages(kWitchHpHudMenuItems), &MenuMovePx<WitchHpHudNudgeScreen>, true, true,
+	WitchHpHudMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageInteractHud, (kInteractHudMenuItems), InteractHudMenuKey, SatelliteHudMenuAdjust, MenuRowPages(kInteractHudMenuItems), &MenuMovePx<InteractHudNudgeScreen>, true, true,
 	InteractHudMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageShoveHud, (kShoveHudMenuItems), ShoveHudMenuKey, SatelliteHudMenuAdjust, MenuRowPages(kShoveHudMenuItems), &MenuMovePx<ShoveHudNudgeScreen>, true, true,
@@ -299,11 +303,11 @@ SKEETO_MENU_ROUTE(kMenuPageMapProgressHud, (kMapProgressHudMenuItems), MapProgre
 SKEETO_MENU_ROUTE(kMenuPageRescueProgressHud, (kRescueProgressHudMenuItems), RescueProgressHudMenuKey, SatelliteHudMenuAdjust, MenuRowPages(kRescueProgressHudMenuItems), &MenuMovePx<ReviveHudNudgeScreen>, true, true,
 	RescueProgressHudMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageFinaleHud, (kFinaleHudMenuItems), FinaleHudMenuKey, FinaleHudMenuAdjust, MenuRowPages(kFinaleHudMenuItems), &MenuMovePx<FinaleHudNudgeScreen>, true, true,
-	FinaleHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust))
+	FinaleHudMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageItemHud, (kItemHudMenuItems), ItemHudMenuKey, ItemHudMenuAdjust, MenuRowPages(kItemHudMenuItems), &MenuMovePx<ItemHudNudgeScreen>, true, true,
 	ItemHudMenuPaint(painter))
-SKEETO_MENU_ROUTE(kMenuPageDirectorHud, (kDirectorHudMenuItems), WorldNoticeHudMenuKey, WorldNoticeHudMenuAdjust, MenuRowPages(kDirectorHudMenuItems), &MenuMovePx<DirHudNudgeScreen>, true, true,
-	DirectorHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust))
+SKEETO_MENU_ROUTE(kMenuPageDirectorHud, (kDirectorHudMenuItems), DirectorHudMenuKey, DirectorHudMenuAdjust, MenuRowPages(kDirectorHudMenuItems), &MenuMovePx<DirHudNudgeScreen>, true, true,
+	DirectorHudMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageHideVanillaHud, (kHideVanillaHudMenuItems), StockHudMenuKey, MenuIgnoreInput, MenuRowPages(kHideVanillaHudMenuItems), nullptr, false, false,
 	HideVanillaHudMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageExtraAmmoHud, (kExtraAmmoHudMenuItems), AmmoHudMenuKey, AmmoHudMenuAdjust, MenuRowPages(kExtraAmmoHudMenuItems), &MenuMovePx<AmmoHudNudgeScreen>, true, true,

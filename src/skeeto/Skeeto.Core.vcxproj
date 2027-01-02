@@ -516,6 +516,10 @@
     <!-- core/killfeed/ -->
     <!-- core/macro/ -->
     <!-- core/menu/pages/ -->
+    <ClCompile Include="core\menu\pages\skeeto_boss_alert_menu.cpp" />
+    <ClCompile Include="core\menu\pages\skeeto_damage_notice_menu.cpp" />
+    <ClCompile Include="core\menu\pages\skeeto_infected_hud_menu.cpp" />
+    <ClCompile Include="core\menu\pages\skeeto_presence_hud_menu.cpp" />
     <ClCompile Include="core\menu\pages\skeeto_world_hud_menu.cpp" />
     <!-- core/menu/shell/ -->
     <ClCompile Include="core\menu\shell\skeeto_menu_language.cpp" />
