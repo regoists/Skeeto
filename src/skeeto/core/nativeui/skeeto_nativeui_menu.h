@@ -1,7 +1,10 @@
 #pragma once
 #include "shared/ui_ids/common.generated.h"
 #include "shared/ui_ids/interface.generated.h"
-#include "menu/shell/skeeto_menu_page_ids.h"
+#include "bus/skeeto_proxy_bridge.h"
+#include "menu/shell/skeeto_menu_navigate.h"
+#include "menu/shell/skeeto_menu_page.h"
+#include "settings/skeeto_nativeui_settings.h"
 #include "settings/skeeto_settings_save_schedule.h"
 struct NativeUiMenuItem { UiToken label; const wchar_t* chinese; sknativeui::Field field; int targets; };
 static constexpr NativeUiMenuItem kNativeUiMenuItems[]={

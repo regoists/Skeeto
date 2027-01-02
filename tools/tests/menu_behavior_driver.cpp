@@ -42,6 +42,7 @@ bool HudMenuPage(int page);
 #include "menu/pages/skeeto_elim_menu.h"
 #include "menu/pages/skeeto_supply_radar_menu.h"
 #include "clientux/system/skeeto_tongue_cut.h"
+#include "clientux/system/skeeto_skt_cvar.h"
 #include "clientux/system/skeeto_skt_cvar_bus_externs.h"
 #include <atomic>
 extern std::atomic_bool g_paintInGame;
@@ -488,6 +489,29 @@ static bool OpenSearchTarget(const wchar_t* query, int page, int sub, int row) {
 	MenuNavigate(kMenuPageSearch, found / rows);
 	MenuProcessKey(2 + found % rows);
 	return g_menuPage == page;
+}
+
+// Follow each catalog link in a page's displayed language. The caller checks
+// the strings independently, so a missing translation cannot pass by fallback.
+static void CheckPageSearch(int page, bool english) {
+	for (const auto& entry : kMenuDiscoveryEntries) {
+		const auto& target = entry.target;
+		if (target.page != page || !target.row) continue;
+		Fresh(kMenuPageRoot, 0);
+		g_uiLang = english ? 2 : 1;
+		MenuShellLanguagePublish();
+		const auto before = Snapshot();
+		const auto* query = english ? entry.nameEn : entry.nameZh;
+		const bool opened = OpenSearchTarget(query, page, target.sub, target.row)
+			&& g_menuSub == target.sub && MenuDiscoveryAnchor() == &entry - kMenuDiscoveryEntries;
+		Paint();
+		const bool passive = !MenuChoiceDigit() && HudLayoutSubPage() && HudMenuCustomPaintPage();
+		MenuProcessKey(0);
+		const bool back = g_menuPage == kMenuPageSearch && !wcscmp(MenuDiscoveryResults().index.query, query);
+		const bool clean = !s_saves && !DeferredSettingsSavePending() && Snapshot() == before;
+		printf("{\"query\":%s,\"row\":%d,\"opened\":%d,\"passive\":%d,\"back\":%d,\"clean\":%d,\"rows\":%s}\n",
+			Json(Utf8(query)).c_str(), target.row, opened, passive, back, clean, PaintedRows().c_str());
+	}
 }
 
 // Use the real menu entry, hold gate and axis settings. Geometry is the
@@ -952,6 +976,8 @@ int main(int argc, char** argv) {
 		Remediate();
 	} else if (mode == "claims") {
 		Claims();
+	} else if (mode == "page-search") {
+		CheckPageSearch(atoi(argv[3]), !strcmp(argv[4], "en"));
 	} else if (mode == "fields") {
 		Fields();
 	} else if (mode == "move") {

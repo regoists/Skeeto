@@ -55,36 +55,41 @@ def compile_one(cl, env, root, source: Path, obj: Path):
 
 
 def build(out: Path, driver: Path, root: Path = ROOT, *, baseline: Path | None = None) -> Path:
-    """Reuse unaffected objects only from the pristine build of this invocation."""
+    """Reuse unaffected objects only from an earlier tree in this temporary test run."""
     cl, env = _toolchain()
     ensure_generated(root)
     out.mkdir(parents=True, exist_ok=True)
     current = inputs(root)
     previous = json.loads((baseline / "state.json").read_text()) if baseline else {}
     old = previous.get("inputs", {})
-    # The extension fixture adds a new header with explicit includes in the
-    # edited .cpp files. It never shadows an existing include.
+    # Fixture headers never shadow old includes. A new translation unit has
+    # no baseline object or dependency report and always needs compiling.
     changed = {name for name in old if current.get(name) != old[name]}
-    deps = {}
+    earlier = previous.get("units", {})
+    units = {}
     jobs, objects = [], []
     for source in [driver, *sources(root)]:
         relative = source.relative_to(root).as_posix() if source != driver else source.name
         key = hashlib.sha256(relative.encode()).hexdigest()[:8]
         obj = out / f"{source.stem}-{key}.obj"
-        if baseline and source != driver:
-            headers = previous["deps"][obj.name]
-            if current.get(relative) == old.get(relative) and not changed.intersection(headers):
-                objects.append(baseline / obj.name)
+        if source != driver and relative in earlier and relative not in changed:
+            path, headers = earlier[relative]
+            if not changed.intersection(headers):
+                units[relative] = earlier[relative]
+                objects.append(Path(path))
                 continue
         objects.append(obj)
         jobs.append((source, obj))
     print(f"menu {out.name}: compile {len(jobs)}/{len(objects)} units", flush=True)
     with ThreadPoolExecutor(os.cpu_count() or 4) as pool:
-        for (_, obj), includes in zip(jobs, pool.map(lambda job: compile_one(cl, env, root, *job), jobs)):
-            deps[obj.name] = includes
-    if not baseline:
-        (out / "state.json").write_text(json.dumps({"inputs": current, "deps": deps}))
-    return link_app(out, objects, cl, env)
+        for (source, obj), includes in zip(jobs, pool.map(lambda job: compile_one(cl, env, root, *job), jobs)):
+            if source != driver:
+                units[source.relative_to(root).as_posix()] = (str(obj), includes)
+    exe = link_app(out, objects, cl, env)
+    # The reordered extension changes only the private page and catalog. Its
+    # baseline can include both freshly built and inherited objects in this run.
+    (out / "state.json").write_text(json.dumps({"inputs": current, "units": units}))
+    return exe
 
 
 def link_built_core(out: Path, driver: Path) -> Path:

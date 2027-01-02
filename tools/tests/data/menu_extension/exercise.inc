@@ -1,0 +1,6 @@
+SKEETO_UI(ExerciseRow, L"Exercise row")
+SKEETO_UI(ExerciseRowHint, L"Exercise")
+SKEETO_UI(ExerciseHudEntry, L"[5] Exercise HUD [Settings]")
+SKEETO_UI(ExerciseHudToggle, L"[1] Exercise switch %s")
+SKEETO_UI(ExerciseHudCount, L"[2] Exercise count %d")
+SKEETO_UI(ExercisePosition, L"Position %d,%d")
