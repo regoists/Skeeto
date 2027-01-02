@@ -1,4 +1,4 @@
-// Link production style input, setting registration and viewport math.
+// Exercise production style input, settings, viewport math, frame and paint engine.
 // Only external services, Surface and menu navigation are deterministic here.
 #define NOMINMAX
 #include <cassert>
@@ -7,7 +7,15 @@
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "bus/skeeto_game_window.h"
 #include "clientux/system/skeeto_sound_volume_defs.h"
-#include "menu/shell/art/skeeto_menu_themes.h"
+#include "bus/skeeto_crash_report.h"
+#include "menu/pages/skeeto_feedback_picker.h"
+#include "menu/shell/art/skeeto_menu_art.h"
+#include "menu/shell/skeeto_menu_chrome.h"
+#include "menu/shell/skeeto_menu_discovery_runtime.h"
+#include "menu/shell/skeeto_menu_input_runtime.h"
+#include "menu/shell/skeeto_menu_page_paint.h"
+#include "menu/shell/skeeto_menu_paint_engine.h"
+#include "platform/skeeto_inline_edit.h"
 #include "menu/shell/skeeto_menu_binding.h"
 #include "menu/shell/skeeto_menu_language.h"
 #include "menu/shell/skeeto_menu_navigate.h"
@@ -48,8 +56,89 @@ bool SurfGetScreenSize(int* w, int* h) { *w=screenW; *h=screenH; return screenW>
 
 int SurfGlyphAdvance(unsigned long, wchar_t) { return 8; }
 int SurfTextW(const wchar_t* text) { return int(wcslen(text))*8; }
+enum class Fault { None, Atlas, CompactFont, Texture };
+static Fault fault;
+static std::string passes;
+static int acquisitions, frames, headers, footers, outlines, pagerTips, draws, origin, pumps, prepared;
+static COLORREF bodyInk;
+static int fieldX, edits;
+std::atomic_bool g_run{true};
+bool g_menuVisible=true, g_menuParked=false;
+void CrashMark(CrashSite site) { assert(site==CrashSite::Menu); }
+void MenuDiscoveryPump() { ++pumps; }
+void FeedbackPickerPreparePage() { assert(passes.empty()); ++prepared; }
+const wchar_t* MenuDiscoveryHeading(const wchar_t* title) { return title; }
+int MenuShellRootSubForTargetPage(int) { assert(false); return 0; }
+void skedit::Paint(unsigned ticket,int x,int,int,int,unsigned long,int,COLORREF,COLORREF,const wchar_t*) {
+    assert(ticket==1 && !g_menuLayoutDry);
+    ++edits;
+    fieldX=x;
+}
+
 void SurfText(int,int,COLORREF,const wchar_t*) {}
-unsigned long SurfAcquireOwnedHudFont(SurfOwnedHudFont&,int,int,int,const char*) { return 1; }
+int SurfTextWFont(unsigned long,const wchar_t* text) { return SurfTextW(text); }
+void SurfTextAt(unsigned long,int,int,COLORREF color,const wchar_t*) {
+    if(color==RGB(255,56,56)) ++pagerTips;
+}
+void SurfColor(int,int,int,int) { assert(!g_menuLayoutDry); }
+void SurfColorSwatch(int,int,int,int,COLORREF) { assert(false); }
+void SurfLine(int,int,int,int) { assert(!g_menuLayoutDry); }
+void SurfFill(int,int,int,int) { assert(!g_menuLayoutDry); }
+void SurfOutline(int,int,int,int) { assert(!g_menuLayoutDry); ++outlines; }
+unsigned long SurfAcquireOwnedHudFont(SurfOwnedHudFont&,int,int weight,int,const char*) {
+    if(weight==600) {
+        ++frames;
+        if(fault==Fault::CompactFont) return 0;
+    }
+    return 1;
+}
+
+namespace skmenuart {
+int SymbolIndex(int page) { assert(page==kMenuPageSearch); return SearchLens; }
+const Theme* Acquire(int selection,float,int& id,int) {
+    static const Theme illustrated{{},nullptr,1,2,3,4,5,true};
+    static const Theme tinted{{},nullptr,1,2,3,4,5,false};
+    ++acquisitions;
+    id=42;
+    return fault==Fault::Atlas ? nullptr : selection==1 ? &illustrated : &tinted;
+}
+bool StampPanel(int id,Tile tile,int,int,int,int,int) {
+    assert(!g_menuLayoutDry && id==42 && tile==skyline);
+    ++headers;
+    return fault!=Fault::Texture;
+}
+bool Stamp(int id,Tile tile,int,int,int,int,COLORREF,int,bool) {
+    assert(!g_menuLayoutDry && id==42);
+    if(tile==skyline) {
+        ++headers;
+        return fault!=Fault::Texture;
+    }
+    if(tile==deck) ++footers;
+    return true;
+}
+}
+
+// The synthetic page gets shorter after widening. A failed frame must repeat
+// both measurements and restore the classic page tip, including after an inset.
+void MenuRoutePaint(MenuPagePaint& ui) {
+    const bool dry=g_menuLayoutDry;
+    passes+=ui.themed ? (dry?'T':'t') : (dry?'C':'c');
+    if(dry) {
+        assert(!g_menuContentRight && !g_menuContentBottom);
+        assert(MenuFrameDesignW()==(passes.size()%2 ? kMenuDesignW : 754));
+    } else {
+        ++draws;
+        origin=g_menuOy;
+        bodyInk=ui.cText;
+    }
+    if(g_menuPage==kMenuPageSponsor) return;
+    ui.Line(10,ui.cTitle,L"Title");
+    if(g_menuPage==kMenuPageSearch) ui.chrome.SearchField(1,48,MenuDesignLineH(),2);
+    MenuNoteTextDesign(720,L"W");
+    MenuNoteBottom(MenuFrameDesignW()==kMenuDesignW ? 610 : 350);
+    ui.PageNav(2);
+    ui.Footer();
+}
 
 #include "style_actions.inc"
 
@@ -136,8 +225,62 @@ static void CheckPosition() {
     assert(g_menuStyle.posY==-1 && g_menuStyle.alignY==0);
 }
 
+static void CheckPaint() {
+    screenW=1920; screenH=1080;
+    for(const auto* key : {"menu_align_y=1","menu_outline=1","menu_font=20","menu_text=0",
+                           "menu_size=100","ui_menu_theme=0"}) SkeetoSettingsLoadLine(key);
+    auto paint=[](int page, Fault failure, const char* expect) {
+        g_menuPage=page;
+        fault=failure;
+        passes.clear();
+        acquisitions=frames=headers=footers=outlines=pagerTips=draws=prepared=0;
+        const int before=pumps;
+        MenuPaintEngine();
+        assert(pumps==before+1 && passes==expect && !g_menuLayoutDry);
+        assert(draws==(*expect ? 1 : 0));
+    };
+    const int page=kMenuPageMenuStyle;
+    g_menuParked=true;
+    paint(page,Fault::None,"");
+    g_menuParked=false;
+
+    paint(page,Fault::None,"CCc");
+    assert(!acquisitions && outlines==1 && pagerTips==1 && !footers && g_menuH==432);
+    const int classicY=g_menuOy;
+    const COLORREF classicInk=bodyInk;
+    SkeetoSettingsLoadLine("ui_menu_theme=1");
+    paint(page,Fault::Atlas,"CCc");
+    assert(acquisitions==1 && !frames && outlines==1 && bodyInk==classicInk);
+    paint(page,Fault::None,"TTt");
+    assert(acquisitions==1 && frames==1 && headers==1 && !outlines && !pagerTips && footers==1);
+    assert(g_menuH==454 && origin==g_menuOy+44 && bodyInk!=classicInk);
+    const COLORREF themedInk=bodyInk;
+    for(Fault failure : {Fault::CompactFont, Fault::Texture}) {
+        paint(page,failure,"TTCCc");
+        assert(acquisitions==1 && frames==1 && headers==(failure==Fault::Texture));
+        assert(outlines==1 && pagerTips==1 && !footers && g_menuH==432 && g_menuOy==classicY);
+        assert(origin==classicY && bodyInk==themedInk);
+    }
+    SkeetoSettingsLoadLine("ui_menu_theme=2");
+    paint(page,Fault::Texture,"TTCCc");
+    assert(headers==1 && pagerTips==1 && origin==classicY && g_menuH==432);
+    // Search keeps the acquired compact font and icon through a texture fault.
+    paint(kMenuPageSearch,Fault::Texture,"TTCCc");
+    assert(edits==1 && fieldX==MenuSx(14)+36);
+    paint(kMenuPageSearch,Fault::CompactFont,"TTCCc");
+    assert(edits==2 && fieldX==MenuSx(14));
+    paint(kMenuPageFeedbackPicker,Fault::None,"TTt");
+    assert(prepared==1 && footers==1);
+    paint(kMenuPagePhilosophy,Fault::None,"CCc");
+    assert(!acquisitions && outlines==1);
+    const int oldHeight=g_menuH;
+    paint(kMenuPageSponsor,Fault::None,"c");
+    assert(!acquisitions && !outlines && !footers && g_menuH==oldHeight);
+}
+
 int main() {
     CheckSettings();
     CheckInput();
     CheckPosition();
+    CheckPaint();
 }

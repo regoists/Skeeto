@@ -266,16 +266,14 @@ int main() {
     chrome.style = &theme;
     chrome.text = 1; chrome.adjust = 2; chrome.muted = 3;
     const COLORREF cText=1,cAdjust=2,cMuted=3,cTitle=4,background=5;
-    bool themed=false;
-    MenuPagePaint painter{chrome,themed,background,cText,0,cMuted,cTitle,cTitle,0,0,cAdjust};
-    auto& ui = painter;
-    themed=true; g_menuPage=kMenuPageRoot; g_menuLayoutDry=true;
+    MenuPagePaint ui{chrome,true,background,cText,0,cMuted,cTitle,cTitle,0,0,cAdjust};
+    g_menuPage=kMenuPageRoot; g_menuLayoutDry=true;
     ui.Line(58,cText,L"[1] Viewmodel adjustments");
     assert(measured==136 && measuredText==L"[1] Viewmodel adjustments");
     theme.illustrated=true; theme.labelStart=124;
     ui.Line(58,cText,L"[1] Viewmodel adjustments");
     assert(measured==244 && measuredText==L"Viewmodel adjustments");
-    theme.illustrated=false; themed=false; g_menuPage=kMenuPagePluginPage; g_menuLayoutDry=false;
+    theme.illustrated=false; ui.themed=false; g_menuPage=kMenuPagePluginPage; g_menuLayoutDry=false;
     skplugins::Page page{};
     page.count=1;
     page.items[0].type=SKT_MENU_NUMBER;
@@ -326,7 +324,7 @@ int main() {
         assert(caption==L"[2] setting" && hint==value);
         assert(!draw(row,label+4,600,true) && !swatches);
         for (bool skin : {false,true}) {
-            themed=skin;
+            ui.themed=skin;
             for (int digit : {2,3}) {
                 for (COLORREF color : {chrome.adjust,chrome.muted,MenuToggleStyle(true).ink}) {
                     wchar_t preview[128]{};

@@ -264,6 +264,35 @@ void MenuPagePaint::PageNav(int pages) {
 	SurfTextAt(useFont, x, y, RGB(255, 56, 56), tip);
 }
 
+static void MenuMeasurePanel(MenuPagePaint& painter) {
+	g_menuLayoutDry = true;
+	g_menuFrameDesignW = kMenuDesignW;
+	auto measure = [&] {
+		g_menuContentBottom = 0;
+		g_menuContentRight = 0;
+		MenuRoutePaint(painter);
+		MenuCommitWidthFromContent();
+	};
+	measure(); // Find the width needed by this page.
+	measure(); // Wrapping at that width determines the final height.
+	MenuCommitContentLayout();
+	g_menuLayoutDry = false;
+}
+
+static void MenuDrawClassicFrame(COLORREF ink) {
+	const COLORREF bg = UiBgRgb();
+	SurfColor(GetRValue(bg), GetGValue(bg), GetBValue(bg), UiBgA());
+	SurfFill(g_menuOx, g_menuOy, g_menuOx + g_menuW, g_menuOy + g_menuH);
+	static bool s_fillOk = false;
+	if (!s_fillOk) {
+		s_fillOk = true;
+		Log("menu: engine fill ok %dx%d at %d,%d scale=%.2f designH=%d",
+			g_menuW, g_menuH, g_menuOx, g_menuOy, g_menuScale, g_menuFrameDesignH);
+	}
+	SurfColor(GetRValue(ink), GetGValue(ink), GetBValue(ink), 150);
+	SurfOutline(g_menuOx, g_menuOy, g_menuOx + g_menuW, g_menuOy + g_menuH);
+}
+
 void MenuPaintEngine() {
 	MenuDiscoveryPump();
 	if (!g_menuVisible || g_menuParked) return;
@@ -277,80 +306,47 @@ void MenuPaintEngine() {
 
 	MenuChrome chrome{};
 	const bool postcard = g_menuPage == kMenuPageSponsor;
-	if (g_menuStyle.theme && g_menuPage!=kMenuPagePhilosophy && !postcard)
-		chrome.style=skmenuart::Acquire(g_menuStyle.theme,g_menuScale,chrome.id,g_surfDefaultText.tall);
-	bool themed=chrome.style!=nullptr;
-	const COLORREF background = themed && !g_menuStyle.background ? chrome.style->body : UiBgRgb();
+	if (g_menuStyle.theme && g_menuPage != kMenuPagePhilosophy && !postcard)
+		chrome.style = skmenuart::Acquire(g_menuStyle.theme, g_menuScale, chrome.id, g_surfDefaultText.tall);
+	const auto* palette = chrome.style;
+	const COLORREF background = palette && !g_menuStyle.background ? palette->body : UiBgRgb();
 	// Neutral numbered rows share one white, including the gray and warm-white themes.
-	const COLORREF cText = themed ? (g_menuStyle.text?UiTextRgb():chrome.style->ink)
+	const COLORREF cText = palette ? (g_menuStyle.text ? UiTextRgb() : palette->ink)
 		: g_menuStyle.text < 3 ? RGB(255, 255, 255) : UiTextRgb();
-	const COLORREF cHint = themed ? chrome.style->soft : UiHintRgb();
+	const COLORREF cHint = palette ? palette->soft : UiHintRgb();
 	const COLORREF cMuted = UiMutedRgb();
-	const COLORREF cTitle = themed && !g_menuStyle.title ? chrome.style->secondary :
-		themed && g_menuStyle.title==4 ? cText : UiTitleRgb();
+	const COLORREF cTitle = palette && !g_menuStyle.title ? palette->secondary :
+		palette && g_menuStyle.title == 4 ? cText : UiTitleRgb();
 	const COLORREF cAccent = cTitle;
-	const COLORREF cSection = ScaleRgb(cTitle, themed ? 94 : 82);
+	const COLORREF cSection = ScaleRgb(cTitle, palette ? 94 : 82);
 	const COLORREF cHudOff = RGB(255, 152, 48);
 	const COLORREF cAdjust = RGB(255, 190, 70);
 
-	chrome.text=cText;
-	chrome.title=cTitle;
-	chrome.muted=cMuted;
-	chrome.adjust=cAdjust;
-	MenuPagePaint painter{chrome, themed, background, cText, cHint, cMuted, cTitle,
+	chrome.text = cText;
+	chrome.title = cTitle;
+	chrome.muted = cMuted;
+	chrome.adjust = cAdjust;
+	MenuPagePaint painter{chrome, palette != nullptr, background, cText, cHint, cMuted, cTitle,
 		cAccent, cSection, cHudOff, cAdjust};
 
-	// Pass 0 = measure content (no draw). Pass 1 = fill panel, draw.
-	// Width: two measure passes so wrap height tracks the widened panel.
-	// CRITICAL: never Commit after wiping contentBottom — that shrunk every page to a stub.
-	for (int pass = postcard ? 1 : 0; pass < 2; ++pass) {
-		const int measureIters = (pass == 0) ? 2 : 1;
-		for (int mi = 0; mi < measureIters; ++mi) {
-		g_menuLayoutDry = (pass == 0);
-		if (pass == 0) {
-			g_menuContentBottom = 0;
-			g_menuContentRight = 0;
-			if (mi == 0)
-				g_menuFrameDesignW = kMenuDesignW;
+	if (postcard) {
+		// The postcard owns its entire panel, including sizing and background.
+		g_menuLayoutDry = false;
+	} else {
+		MenuMeasurePanel(painter);
+		if (painter.themed && !chrome.Frame(background, UiBgA(), g_menuPage, g_menuSub)) {
+			// Frame may already have added a header. Reflow once with the
+			// classic pager and the same text palette chosen for this frame.
+			painter.themed = false;
+			MenuMeasurePanel(painter);
 		}
-		if (pass == 1 && mi > 0)
-			break;
-		if (pass==1 && themed) {
-			if (!chrome.Frame(background,UiBgA(),g_menuPage,g_menuSub)) {
-				// A missing textured draw needs the classic page height and pager.
-				themed=false;
-				pass=-1;
-				break;
-			}
-			// Translate the page origin together with all absolute wrap metrics.
-			g_menuOy+=chrome.inset;
-		}
-		if (pass == 1 && !themed && !postcard) {
-			const COLORREF bg = UiBgRgb();
-			SurfColor(GetRValue(bg), GetGValue(bg), GetBValue(bg), UiBgA());
-			SurfFill(g_menuOx, g_menuOy, g_menuOx + g_menuW, g_menuOy + g_menuH);
-			static bool s_fillOk = false;
-			if (!s_fillOk) {
-				s_fillOk = true;
-				Log("menu: engine fill ok %dx%d at %d,%d scale=%.2f designH=%d",
-					g_menuW, g_menuH, g_menuOx, g_menuOy, g_menuScale, g_menuFrameDesignH);
-			}
-			SurfColor(GetRValue(cText), GetGValue(cText), GetBValue(cText), 150);
-			SurfOutline(g_menuOx, g_menuOy, g_menuOx + g_menuW, g_menuOy + g_menuH);
-		}
+		if (!painter.themed) MenuDrawClassicFrame(cText);
+	}
 
-		MenuRoutePaint(painter);
-		if (pass==1) {
-			if (painter.hasFooter) chrome.Footer(g_menuPage,g_menuSub,
-				MenuPositionEditing()?1:painter.footerPages);
-			if (themed) g_menuOy-=chrome.inset;
-		}
-
-		if (pass == 0) {
-			MenuCommitWidthFromContent();
-			if (mi + 1 >= measureIters)
-				MenuCommitContentLayout();
-		}
-		} // measureIters
-	} // two-pass: measure then draw
+	// The themed origin includes the header only while painting page content.
+	if (painter.themed) g_menuOy += chrome.inset;
+	MenuRoutePaint(painter);
+	if (painter.hasFooter)
+		chrome.Footer(g_menuPage, g_menuSub, MenuPositionEditing() ? 1 : painter.footerPages);
+	if (painter.themed) g_menuOy -= chrome.inset;
 }
