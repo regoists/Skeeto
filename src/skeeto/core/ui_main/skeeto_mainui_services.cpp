@@ -33,8 +33,6 @@ bool MainUiTryReadCurrentServer(MainUiServerRecord& out) {
     return true;
 }
 std::atomic_uint g_mainUiServerGeneration{0};
-DWORD g_mainUiBattleStart=0;bool g_mainUiBattleCaptured=false;
-bool g_mainUiBattlePending=false; // successful exit: capture after Paint refreshes presence
 int g_mainUiAddonsState=-1;
 DWORD g_mainUiAddonsReadAt=0;
 int g_mainUiAccent = 0;

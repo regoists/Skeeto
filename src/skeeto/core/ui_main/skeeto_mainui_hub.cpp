@@ -10,7 +10,7 @@
 #include "ui_main/skeeto_mainui_shell_state.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "platform/skeeto_career.h"
-#include "settings/skeeto_chapstats_settings.h"
+#include "ui_main/skeeto_mainui_battle_capture.h"
 #include "shared/ui_ids/main.generated.h"
 #include "ui_main/skeeto_mainui_config.h"
 #include "ui_main/skeeto_mainui_editor.h"
@@ -148,8 +148,9 @@ void MainUiHubPump(){
  if(importsAllowed&&!allowImports)MainUiServicesCancelProfiles();importsAllowed=allowImports;
  // Server history consumes copied connection events once, not a 1Hz poll.
  static unsigned consumedServer=~0u;static bool rememberWasOn=false;static DWORD retryServerAt=0;
+ const DWORD now = on ? GetTickCount() : 0;
+ MainUiBattleTick(now);
  if(!on){g_mainUiLastRecordedServer[0]=0;rememberWasOn=false;consumedServer=~0u;retryServerAt=0;return;}
- DWORD now=GetTickCount();
  if(!g_optMainUiRememberServers){rememberWasOn=false;consumedServer=~0u;}
  else {
   if(!rememberWasOn){consumedServer=~0u;retryServerAt=0;rememberWasOn=true;}
@@ -167,9 +168,6 @@ void MainUiHubPump(){
    }
   }
  }
- // Retire timing once on disable; re-enabling must not inherit an older map.
- if((!g_optMainMenuUi||!g_optMainUiBattleArchive||!g_chapStatsSettings.enabled)&&g_mainUiBattleStart){g_mainUiBattleStart=0;g_mainUiBattleCaptured=false;}
- else if(g_optMainMenuUi&&g_optMainUiBattleArchive&&g_chapStatsSettings.enabled&&g_mainUiInGame&&!g_mainUiLoading&&!g_mainUiBattleStart){g_mainUiBattleStart=now;g_mainUiBattleCaptured=false;}
  if(!show)return;
  static int readPanel=-1, readFlyout=-2;
  if(!g_mainUiHubReadAt||(LONG)(now-g_mainUiHubReadAt)>=200||readPanel!=g_mainUiPanel||readFlyout!=g_mainUiFlyout){

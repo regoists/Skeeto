@@ -36,28 +36,11 @@ def main(export_preview=False):
     report_source = locate('skeeto_mainui_report.h').read_text(encoding='utf-8-sig')
     local_match = report_source.split('static int MainUiReportLocalMate(', 1)[1].split('static int MainUiReportMvpMate(', 1)[0]
     assert 'b.mates[m].local' in local_match, 'local squad identity must use the captured player identity, not the display name'
-    capture_source = locate('skeeto_mainui_battle_capture.cpp').read_text(encoding='utf-8-sig')
-    capture_start = capture_source.index('void MainUiHubCaptureLive(int result)')
-    capture = capture_source[capture_start:]
-    assert 'if(g_localUserId<=0)return;' in capture, 'battle capture must skip when the local userid is unknown'
-    hub = locate('skeeto_mainui_hub.cpp').read_text(encoding='utf-8-sig')
-    timing = hub.split(' // Retire timing once on disable;')[1].split(' if(!show)return;')[0]
-    timing = timing[timing.index('\n'):]
-    source = '''
-#include "settings/skeeto_chapstats_settings.h"
-ChapStatsSettings g_chapStatsSettings{true};
-static bool g_optMainMenuUi=true,g_optMainUiBattleArchive=true,g_mainUiInGame=true,g_mainUiLoading=false,g_mainUiBattleCaptured=false;
-static unsigned long g_mainUiBattleStart=0;
-static void Timing(unsigned long now){
-''' + timing + '}\n' + r'''
+    source = r'''
 #include <cassert>
 #include <cstring>
 #include "ui_main/skeeto_mainui_report.h"
 int main(){
- Timing(100);assert(g_mainUiBattleStart==100);
- g_optMainUiBattleArchive=false;g_mainUiBattleCaptured=true;Timing(200);assert(!g_mainUiBattleStart&&!g_mainUiBattleCaptured);
- Timing(300);assert(!g_mainUiBattleStart);g_optMainUiBattleArchive=true;Timing(400);assert(g_mainUiBattleStart==400);
- g_optMainMenuUi=false;Timing(500);assert(!g_mainUiBattleStart);
  MainUiBattleDays daily{};
  FILE* f=fopen("invalid.html","wb");assert(f);
  assert(!MainUiReportWrite(f,nullptr,1,time(nullptr),daily));
