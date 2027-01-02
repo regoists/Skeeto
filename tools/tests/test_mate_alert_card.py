@@ -35,10 +35,7 @@ COLORREF TeamHudCharColor(int){return RGB(107,237,191);}
 const wchar_t* TeamHudPlayerSlotLabel(int){return L"Nick";}
 void TeamHudDrawCornerTicks(int,int,int,int,COLORREF,int){}
 void TeamHudPaintFaceAt(const TeamHudSlot&,int,int,int,int,bool){}
-bool TeamHudLocalIsSpectating(){return false;}
-bool TeamHudIsNade(int){return false;}
-bool TeamHudIsKit(int){return false;}
-bool TeamHudIsPills(int){return false;}
+bool LocalIsSpectating(){return false;}
 bool WeaponEntHasDualPistols(int){return false;}
 int WepClipCapResolve(int,int) {++capacityCalls;return 40;}
 COLORREF AmmoHudClipColor(int,int,COLORREF c){return c;}
@@ -159,7 +156,7 @@ team = (CORE / "hud/team/skeeto_team_hud.cpp").read_text(encoding="utf-8-sig")
 source = source.replace("%CARD%", "\n".join(
     block(team, rf"^(?:void|COLORREF|bool) {name}\([^;\)]+\) \{{") for name in
     ("TeamHudCardWHAtScale", "TeamHudHpCol", "TeamHudPaintPipsVert", "TeamHudFillChamfer",
-     "TeamHudIsGun", "TeamHudIsSide", "TeamHudIsPrimary", "TeamHudPaintGear", "TeamHudPaintCard")))
+     "TeamHudPaintGear", "TeamHudPaintCard")))
 with TemporaryDirectory(prefix="skeeto-mate-card-") as tmp:
     root = Path(tmp)
     exe = root / "mate_card.exe"

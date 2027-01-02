@@ -1,3 +1,5 @@
+#include "bus/helpers/skeeto_model_lookup.h"
+#include "bus/engine/skeeto_netvars.h"
 #include "hud/suites/skeeto_hud_suites.h"
 #include "hud/team/skeeto_idle_swap_hud.h"
 #include "hud/suites/common/skeeto_suite_canvas.h"
@@ -16,7 +18,7 @@ bool HudSuitesWanted() {
 		&& !HudLayoutSubPage()
 		&& (g_dbgLocalTeam.load(std::memory_order_relaxed) == 1
 			|| (g_dbgLocalTeam.load(std::memory_order_relaxed) == 2
-				&& (g_dbgLifeState.load(std::memory_order_relaxed) > 0 || !TeamHudLocalIsSpectating())));
+				&& (g_dbgLifeState.load(std::memory_order_relaxed) > 0 || !LocalIsSpectating())));
 }
 
 bool HudSuitesNeedKillFeed() {

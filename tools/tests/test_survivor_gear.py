@@ -29,9 +29,9 @@ int EntIndexFromHandle(int handle) { ++probes; return handle; }
 void* EntGet(int index) { return &classes[index]; }
 bool EntNetworkable(int index) { return index != 7; }
 const char* EntNetClassName(int index) { ++queries; return classes[index]; }
-int TeamHudWepKindCorrected(int, const char* cn) { return TeamHudWepKind(cn); }
-void TeamHudFillMeleeStem(int, char* out, int size) { strcpy_s(out, size, hasStem ? "knife" : ""); }
-void TeamHudReadGunAmmo(void* pawn, int index, int, int* clip, int* ammo) {
+int WeaponKindAtEntity(int, const char* cn) { return WeaponKindFromClass(cn); }
+void ReadMeleeStem(int, char* out, int size) { strcpy_s(out, size, hasStem ? "knife" : ""); }
+void ReadWeaponAmmo(void* pawn, int index, int, int* clip, int* ammo) {
     *clip = index == 1 ? 30 : 15;
     if (ammo && pawn == &other) *ammo = 0;
 }
@@ -44,11 +44,16 @@ int ListenReadPlayerReserveAmmo(int ent, int index) {
 
 CASES = r'''
 int main() {
-    assert(TeamHudWepKind("CHuntingRifle") == TW_Hunt);
-    assert(TeamHudWepKind("CWeaponRifle") == TW_M16);
-    assert(TeamHudWepKindFromDeathWeapon("RIFLE_AK47") == TW_Ak);
-    assert(TeamHudWepKindFromDeathWeapon("fireaxe") == TW_Melee);
-    assert(TeamHudWepKindFromDeathWeapon("weapon_hunting_rifle") == TW_Hunt);
+    assert(WeaponModelIsHuntRifle("models/w_sniper_mini14.mdl"));
+    assert(!WeaponModelIsHuntRifle("models/w_sniper_military.mdl"));
+    assert(WeaponKindFromClass("CHuntingRifle") == TW_Hunt);
+    assert(WeaponKindFromClass("C_SnIpEr_HuNtInG") == TW_Hunt);
+    assert(WeaponKindFromClass(nullptr) == TW_None);
+    assert(WeaponKindFromClass("") == TW_None);
+    assert(WeaponKindFromClass("CWeaponRifle") == TW_M16);
+    assert(WeaponKindFromEvent("RIFLE_AK47") == TW_Ak);
+    assert(WeaponKindFromEvent("fireaxe") == TW_Melee);
+    assert(WeaponKindFromEvent("weapon_hunting_rifle") == TW_Hunt);
     TeamHudSlot out{};
     auto sample = [&](DWORD time, DWORD age, int walks, Pawn& pawn) {
         tick = time;
@@ -90,16 +95,12 @@ int main() {
 
 def main():
     hud = locate("skeeto_team_hud.cpp").read_text(encoding="utf-8-sig")
-    icons = locate("skeeto_team_hud_icons.cpp").read_text(encoding="utf-8-sig")
 
     def functions(source, names):
         return "\n".join(block(source, rf"^(?:bool|int|void) {name}\([^;]*?\) \{{") for name in names)
 
     fixture = "\n".join([
-        '#include "hud/team/skeeto_team_roster.h"\n#include <cctype>',
-        functions(hud, ["TeamHudHas", "TeamHudCnIHas", "TeamHudIsHuntRifle", "TeamHudWepKind",
-                        "TeamHudWepKindFromDeathWeapon", "TeamHudIsGun", "TeamHudIsSide", "TeamHudIsPrimary"]),
-        functions(icons, ["TeamHudIsNade", "TeamHudIsKit", "TeamHudIsPills"]),
+        '#include "shared/skeeto_weapon_kind.cpp"',
         HOST, functions(hud, ["TeamHudReadWeps", "TeamHudCopyGear", "TeamHudReadWepsCached"]), CASES,
     ])
     with TemporaryDirectory(prefix="skeeto-survivor-gear-") as temp:

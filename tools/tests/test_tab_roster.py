@@ -83,7 +83,7 @@ bool g_hudPostMissionQuiet, g_worldHudRealism, g_optMateLastLife, g_optMateLowHp
 bool NativeWorldNamesWanted(){return false;}
 bool TeamWorldNamesWanted(){return false;}
 bool HudSuitesWanted(){return suite;}
-bool TeamHudLocalIsSpectating(){return spectating;}
+bool LocalIsSpectating(){return spectating;}
 #define HudWantsDraw(option, page) (showTeam && (page) == 15)
 enum { kMenuPageWorldHud = 22 };
 bool HudMenuPage(int){return preview;}
@@ -139,8 +139,6 @@ void TeamHudPaintCard(const TeamHudSlot& s,int slot,int,int,int,int,bool,bool se
     }
 }
 
-ModelNameCacheEntry g_modelNameCache[32]{};
-int g_modelNameCacheN=0;
 const char* models[]={
     nullptr, "models/survivors/survivor_gambler.mdl", "MODELS\\SURVIVORS\\SURVIVOR_PRODUCER.MDL",
     "models/mods/survivor_gambler.mdl", "models/survivors/survivor_gambler_alt.mdl",
@@ -339,17 +337,20 @@ def main():
     def function(source, name):
         return block(source, rf"^(?:static )?(?:int|bool|void|const (?:char|wchar_t|PlayerInfo)\*) {name}\([^;\n]*\) \{{")
 
+    lookup = locate("skeeto_model_lookup.cpp").read_text(encoding="utf-8-sig")
+    models = lookup[lookup.index("struct ModelNameCacheEntry {"):lookup.index("bool LocalIsSpectating() {")]
+    models += function(lookup, "ClientModelName")
     names = hud[hud.index("struct TeamHudNameCacheEntry {"):hud.index("int TeamHudReadHandleIdx(void* e, int off) {")]
     team = ["TeamHudPlayerInfoCacheClear", "TeamHudPlayerInfoCached", "TeamHudResetRuntimeState",
             "TeamHudResetSurvivorSetCache", "TeamHudStrHasI",
             "TeamHudOfficialSet", "TeamHudQuerySurvivorSet", "TeamHudNameSetHint", "TeamHudFaceFromProp",
-            "TeamHudFullReady", "TeamHudModelNameInner", "TeamHudPropFromName", "TeamHudPropFromModel",
+            "TeamHudFullReady", "TeamHudPropFromName", "TeamHudPropFromModel",
             "TeamHudResolveCharacter", "TeamHudResolveAvatarProp", "TeamHudTabCharacter",
             "TeamHudEntGhostObs", "TeamHudEntPriority", "TeamHudEntQualifies", "TeamHudDedupRecs",
             "TeamHudFillSlot", "TeamHudGather", "TeamHudPaintHud"]
     tab = ["TabRowBefore", "TabRowSort", "TabReadByte", "TabBoardGather"]
     definitions = board[board.index("static constexpr int kTabRowsMax"):board.index("static void TabBoardName(")]
-    fixture = "\n".join([HOST, names, *(function(hud, name) for name in team), definitions, BOARD_STUBS,
+    fixture = "\n".join([HOST, names, models, *(function(hud, name) for name in team), definitions, BOARD_STUBS,
                          *(function(board, name) for name in tab), function(panel, "TabCharTag"), CASES])
     with TemporaryDirectory(prefix="skeeto-tab-roster-") as temp:
         compile_run(fixture, Path(temp))

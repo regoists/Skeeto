@@ -1,3 +1,5 @@
+#include "bus/helpers/skeeto_weapon_readout.h"
+#include "bus/engine/skeeto_netvars.h"
 #include "view/skeeto_explosion_flash.h"
 #include "view/skeeto_explosion_flash_policy.h"
 #include "settings/skeeto_client_visual_settings.h"

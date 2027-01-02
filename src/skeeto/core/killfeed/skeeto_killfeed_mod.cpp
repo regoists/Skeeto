@@ -1,3 +1,5 @@
+#include "bus/helpers/skeeto_weapon_readout.h"
+#include "bus/engine/skeeto_netvars.h"
 #include "clientux/combat/skeeto_attack_attribution.h"
 #include "hud/team/skeeto_idle_swap_hud.h"
 #include "clientux/system/skeeto_bot_names.h"
@@ -18,7 +20,6 @@
 #include "bus/helpers/skeeto_memread.h"
 #include "shared/skeeto_runtime.h"
 #include "shared/skeeto_ui_text.h"
-#include "hud/satellite/skeeto_hud.h"
 #include "hud/team/skeeto_team_hud_icons.h"
 #include "hud/skeeto_infected_portrait.h"
 #include "hud/satellite/skeeto_stock_hud.h"
@@ -884,7 +885,7 @@ static void KillFeedResolveMeleeKey(char* key, int keyN, int atkUid) {
 		const char* cn = EntNetClassName(idx);
 		if (!cn || (!strstr(cn, "Melee") && !strstr(cn, "melee"))) return false;
 		char s[40]{};
-		TeamHudFillMeleeStem(idx, s, (int)sizeof(s), true);
+		ReadMeleeStem(idx, s, (int)sizeof(s), true);
 		if (!s[0]) return false;
 		strncpy(key, s, keyN - 1);
 		key[keyN - 1] = 0;
@@ -927,7 +928,7 @@ bool g_killFeedCs2ModIcons = false;
 static bool KillFeedDrawGameWeaponInBox(int x, int y, int w, int h, const KillFeedRow& r, int alpha,
 	bool allowTextFallback) {
 	const char* key = r.wepKey[0] ? r.wepKey : KillFeedPreviewWepKey(r.wep);
-	const int kind = TeamHudWepKindFromDeathWeapon(key);
+	const int kind = WeaponKindFromEvent(key);
 	if (kind == TW_None || kind == TW_Carry) return false;
 	// Same draw path as teammate primary (mats first → workshop icon_* overrides).
 	char stem[40]{};
@@ -970,7 +971,7 @@ static void KillFeedResolveWitchWeapon(KillFeedRow& row) {
 	if(!PtrCommitted(handle)) return;
 	const int weapon=EntIndexFromHandle(*handle);
 	if(weapon<=0 || weapon>=2048) return;
-	const int kind=TeamHudWepKind(EntNetClassName(weapon));
+	const int kind=WeaponKindFromClass(EntNetClassName(weapon));
 	const char* key="";
 	switch(kind) {
 	case TW_Pistol:key="pistol";break; case TW_Magnum:key="pistol_magnum";break;
@@ -988,7 +989,7 @@ static void KillFeedResolveWitchWeapon(KillFeedRow& row) {
 	row.wep=KillFeedWepFromName(key,0);
 	row.melee=kind==TW_Melee || kind==TW_Saw;
 	if(kind==TW_Melee) {
-		char stem[32]{};TeamHudFillMeleeStem(weapon,stem,(int)sizeof(stem), true);
+		char stem[32]{};ReadMeleeStem(weapon,stem,(int)sizeof(stem), true);
 		if(stem[0]) strcpy_s(row.wepKey,stem);
 	}
 }
@@ -1018,7 +1019,7 @@ bool KillFeedRecent(int index, DWORD now, KillFeedEntry& out) {
 	if (age > 5000u) return false;
 	KillFeedResolvePaintFields(row);
 	const char* key = row.wepKey[0] ? row.wepKey : KillFeedPreviewWepKey(row.wep);
-	out = {row.atk, KillFeedVicLabel(row.vicKind, row.vic), age, TeamHudWepKindFromDeathWeapon(key),
+	out = {row.atk, KillFeedVicLabel(row.vicKind, row.vic), age, WeaponKindFromEvent(key),
 		row.localAtk, row.hs, row.vicKind != kKfVicPlayer || row.vicTeam == 3, row.vicKind};
 	if (out.weapon == TW_Melee) KillFeedFillMeleeStem(key, out.melee, sizeof(out.melee));
 	return true;

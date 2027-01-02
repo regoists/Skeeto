@@ -1,3 +1,5 @@
+#include "shared/skeeto_weapon_kind.h"
+#include "bus/engine/skeeto_netvars.h"
 #include "tab/skeeto_tab_board.h"
 #include "tab/skeeto_tab_presentation.h"
 #include "panels/skeeto_panel_type.h"
@@ -880,7 +882,7 @@ void TabBoardDraw(bool preview, bool quiet) {
 					int iconW = U(d.primaryWidth - 6);
 					wchar_t ammoText[12]{};
 					int ammoX = 0;
-					if (tier < 2 && r.clip >= 0 && TeamHudIsGun(r.wep)) {
+					if (tier < 2 && r.clip >= 0 && WeaponUsesPrimaryOrSideSlot(r.wep)) {
 						if (r.ammo >= 0)
 							swprintf_s(ammoText, L"%d/%d", r.clip, r.ammo);
 						else

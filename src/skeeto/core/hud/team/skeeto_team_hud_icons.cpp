@@ -1,3 +1,4 @@
+#include "shared/skeeto_weapon_kind.h"
 #include "hud/team/skeeto_team_hud_icons.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "hud/satellite/skeeto_hud.h"
@@ -12,14 +13,8 @@ struct TeamHudSprite {
 };
 }
 
-bool TeamHudIsNade(int k) { return k == TW_Molly || k == TW_Pipe || k == TW_Bile; }
-
-bool TeamHudIsKit(int k) { return k == TW_Kit || k == TW_Defib || k == TW_Exp || k == TW_Inc; }
-
-bool TeamHudIsPills(int k) { return k == TW_Pills || k == TW_Adren; }
-
 static bool TeamHudIsItemKind(int kind) {
-	return TeamHudIsNade(kind) || TeamHudIsKit(kind) || TeamHudIsPills(kind);
+	return WeaponIsThrowable(kind) || WeaponIsKit(kind) || WeaponIsPills(kind);
 }
 
 const wchar_t* TeamHudWepLabel(int k) {
@@ -348,7 +343,7 @@ void TeamHudDrawWepIconLetterbox(int x, int y, int w, int h, int kind, const cha
 static void TeamHudDrawIconFallback(int x, int y, int w, int h, int kind) {
 	const wchar_t* lab = TeamHudWepLabel(kind);
 	if (!lab || !lab[0] || !g_teamFontSm) return;
-	if (TeamHudIsKit(kind) || TeamHudIsPills(kind) || kind == TW_Carry) {
+	if (WeaponIsKit(kind) || WeaponIsPills(kind) || kind == TW_Carry) {
 		SurfColor(20, 24, 32, 180);
 		SurfFill(x, y, x + w, y + h);
 	}

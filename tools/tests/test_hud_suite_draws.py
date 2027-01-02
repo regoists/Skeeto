@@ -131,7 +131,7 @@ bool SurfHudMatSize(int,int*,int*) { return false; }
 bool XhairSuiteActive() { return sight; }
 bool HudLayoutSubPage() { return preview; }
 bool IdleSwapHudQuietActive() { return quiet; }
-bool TeamHudLocalIsSpectating() { return observer; }
+bool LocalIsSpectating() { return observer; }
 int EngLocal() { return 1; }
 VoiceSpeakers VoiceHudSpeakers() { return {}; }
 int EngPlayerForUserID(int) { return 0; }
@@ -195,7 +195,7 @@ bool TeamHudTryDrawWepIconLetterbox(int x,int y,int w,int h,int kind,const char*
 }
 int TeamHudReadHandleIdx(void*,int offset) { Rec("handle %d",offset); return active; }
 int WepClipCapResolve(int id,int kind) { Rec("cap %d %d",id,kind); return capValue ? capValue : id==5 && kind==TW_M16 ? 80 : id==6 && kind==TW_Pistol ? 25 : 0; }
-void TeamHudReadGunAmmo(void*,int id,int kind,int* clip,int* reserve) {
+void ReadWeaponAmmo(void*,int id,int kind,int* clip,int* reserve) {
     Rec("ammo %d %d %d",id,kind,int(reserve!=nullptr));
     *clip=clipValue;
     if (reserve) *reserve=reserveValue;

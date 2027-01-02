@@ -1,3 +1,4 @@
+#include "bus/helpers/skeeto_weapon_readout.h"
 #include "hud/ammo/skeeto_weapon_capacity.h"
 #include "clientux/system/skeeto_audio_modes.h"
 #include "clientux/system/skeeto_sound_volume_runtime.h"
@@ -6,7 +7,6 @@
 #include "bus/engine/skeeto_netvars.h"
 #include "clientux/system/skeeto_screenfade_externs.h"
 #include "bus/skeeto_proxy_bridge.h"
-#include "hud/satellite/skeeto_hud.h"
 #include "bus/skeeto_host.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "shared/skeeto_runtime.h"
@@ -239,7 +239,7 @@ const char* ClientUxDryfireSoundForKind(int kind) {
 	case TW_Mp5:
 		return "emsc/dryfire_smg.mp3";
 	default:
-		if (TeamHudIsGun(kind)) return "emsc/dryfire_rifle.mp3";
+		if (WeaponUsesPrimaryOrSideSlot(kind)) return "emsc/dryfire_rifle.mp3";
 		return nullptr;
 	}
 }
@@ -343,7 +343,7 @@ void ClientUxQueueSisShell(int shellKind, float delaySec) {
 }
 
 bool ClientUxShellImpactParamsForKind(int kind, int* shellKindOut, float* delayOut) {
-	if (!TeamHudIsGun(kind)) return false;
+	if (!WeaponUsesPrimaryOrSideSlot(kind)) return false;
 	if (kind == TW_Saw || kind == TW_GL) return false;
 	int shellKind = 1;
 	float delay = 0.4f;
@@ -399,7 +399,7 @@ void ClientUxOnWeaponReloadClank(void* ev) {
 	if (wepIdx <= 0) return;
 	if (!EntNetworkable(wepIdx) || !EntReadable(EntGet(wepIdx))) return;
 	const char* cn = EntNetClassName(wepIdx);
-	const int kind = TeamHudWepKindCorrected(wepIdx, cn);
+	const int kind = WeaponKindAtEntity(wepIdx, cn);
 	switch (kind) {
 	case TW_Pistol:
 		ClientUxQueueClankMag("handguns", "generic_mag", 8, 0.5f);
@@ -585,10 +585,10 @@ void ClientUxLowAmmoPaintTick() {
 	if (!EntNetworkable(wepIdx) || !EntReadable(EntGet(wepIdx))) return;
 	const char* cn = EntNetClassName(wepIdx);
 	if (ClientUxWeaponLowAmmoExcluded(cn)) return;
-	const int kind = TeamHudWepKindCorrected(wepIdx, cn);
-	if (!TeamHudIsGun(kind)) return;
+	const int kind = WeaponKindAtEntity(wepIdx, cn);
+	if (!WeaponUsesPrimaryOrSideSlot(kind)) return;
 	int clip = -1;
-	TeamHudReadGunAmmo(me, wepIdx, kind, &clip, nullptr);
+	ReadWeaponAmmo(me, wepIdx, kind, &clip, nullptr);
 	if (clip < 0) return;
 
 	if (wepIdx != s_lastWep) {

@@ -1,3 +1,5 @@
+#include "bus/helpers/skeeto_weapon_readout.h"
+#include "bus/engine/skeeto_netvars.h"
 #include "view/skeeto_cf_xhair.h"
 #include "shared/skeeto_animation_clock.h"
 
@@ -11,7 +13,6 @@
 #include "bus/skeeto_proxy_bridge.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/helpers/skeeto_memread.h"
-#include "hud/satellite/skeeto_hud.h"
 #include "settings/skeeto_settings_registry.h"
 #include "shared/skeeto_runtime.h"
 
@@ -312,7 +313,7 @@ void CfXhairPaint() {
 	if (handle != g_cfXhairMotion.classifiedWeapon) {
 		int index = EntIndexFromHandle(handle);
 		if (weapon && index > 0) {
-			int kind = TeamHudWepKindCorrected(index, EntNetClassName(index));
+			int kind = WeaponKindAtEntity(index, EntNetClassName(index));
 			g_cfXhairMotion.shotgun = kind == TW_Pump || kind == TW_Chrome || kind == TW_Auto || kind == TW_Spas;
 			g_cfXhairMotion.melee = kind == TW_Melee || kind == TW_Saw;
 			g_cfXhairMotion.classifiedWeapon = handle;

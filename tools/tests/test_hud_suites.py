@@ -60,7 +60,7 @@ char g_elimLastMap[64]="streets";
 __CUSTOM_HIDDEN__
 bool HudLayoutSubPage() { return preview; }
 bool IdleSwapHudQuietActive() { return quiet; }
-bool TeamHudLocalIsSpectating() { return observer; }
+bool LocalIsSpectating() { return observer; }
 int EngLocal() { return 1; }
 bool inspectingVoice, inspectingStock;
 int voiceReads, voiceDraws, playerReads, vox;
@@ -654,7 +654,7 @@ int WepClipCapResolve(int id, int kind) {
     if (id==5 && kind==TW_SmgS) return 50;
     return id==5 && kind==TW_M16 ? 80 : id==6 && kind==TW_Pistol ? 25 : 0;
 }
-void TeamHudReadGunAmmo(void*,int id,int kind,int* clip,int* reserve) {
+void ReadWeaponAmmo(void*,int id,int kind,int* clip,int* reserve) {
     ++magazineReads;
     assert(id==active && (id==5 || id==6));
     *clip=kind==TW_SmgS ? 50 : 150;

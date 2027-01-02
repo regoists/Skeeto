@@ -1,10 +1,11 @@
+#include "bus/helpers/skeeto_model_lookup.h"
+#include "bus/engine/skeeto_netvars.h"
 #include "hud/shared/skeeto_hud_finish.h"
 #include "hud/skeeto_infected_portrait.h"
 #include "clientux/listen/skeeto_silent_si.h"
 #include "clientux/listen/skeeto_silent_si_bus_externs.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "bus/skeeto_host.h"
-#include "hud/satellite/skeeto_hud.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include <algorithm>
@@ -101,7 +102,7 @@ static const char* SilentSiPickSound(int zombieClass, void* entity) {
 		return kSilentSiMusicSound[zombieClass];
 	if (zombieClass == 2 && entity && g_offModelIndex >= 0 && g_offModelIndex <= 0x4000) {
 		const int modelIndex = *(const int*)((const uint8_t*)entity + g_offModelIndex);
-		const char* model = TeamHudModelNameInner(modelIndex, true);
+		const char* model = ClientModelName(modelIndex);
 		if (model && (strstr(model, "boomette") || strstr(model, "female_boomer")))
 			return kSilentSiFemaleBoomerSound;
 	}

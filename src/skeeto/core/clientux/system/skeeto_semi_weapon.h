@@ -1,6 +1,6 @@
 #pragma once
+#include "bus/helpers/skeeto_weapon_readout.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
-#include "hud/satellite/skeeto_hud.h"
 #include <cstring>
 
 // Hold-to-fire and the rapid-fire macro share the corrected HUD kind. Only
@@ -30,5 +30,5 @@ inline bool HoldSemiWeaponAllowed(int idx, int kind, const char* cn) {
 		return strstr(low, "magnum") || strstr(low, "hunting") || strstr(low, "hunt_rifle")
 			|| strstr(low, "military") || strstr(low, "pistol");
 	};
-	return matches(cn) || TeamHudIsHuntRifle(cn) || matches(WeaponEntModelNameDirect(idx));
+	return matches(cn) || WeaponClassIsHuntRifle(cn) || matches(WeaponEntModelNameDirect(idx));
 }

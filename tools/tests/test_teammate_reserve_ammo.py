@@ -37,7 +37,7 @@ template<class T> static void Put(uint8_t* buf,int off,T value){memcpy(buf+off,&
 static unsigned serverEntityCalls=0;
 static void* LocalPlayServerEntity(int idx){++serverEntityCalls; return idx==77 ? weapon : nullptr;}
 static void* LocalPlayServerPlayer(int idx){return idx==2 ? player : nullptr;}
-static bool TeamHudIsGun(int kind){return kind==1;}
+static bool WeaponUsesPrimaryOrSideSlot(int kind){return kind==1;}
 static bool EntNetworkable(int idx){return idx==77;}
 static bool EntReadable(void* e){return e!=nullptr;}
 static bool PtrCommitted(const void* p){return p!=nullptr;}
@@ -54,12 +54,12 @@ int main(){
     Put(gunClient,g_offClip1,50);
     Put(gunClient,g_offAmmoType,3);
     int clip=-1,reserve=-1;
-    TeamHudReadGunAmmo(mateClient,77,1,&clip,&reserve);
+    ReadWeaponAmmo(mateClient,77,1,&clip,&reserve);
     assert(clip==50 && reserve==-1); // No fake 50/0 from the unpopulated client array.
     for(int value : {0,1023,9999,10000}){
         Put(meClient,g_offAmmo+3*4,value);
         reserve=-1;
-        TeamHudReadGunAmmo(meClient,77,1,&clip,&reserve);
+        ReadWeaponAmmo(meClient,77,1,&clip,&reserve);
         assert(clip==50 && reserve==(value<=9999 ? value : -1));
     }
 
@@ -107,11 +107,11 @@ int main(){
 if __name__ == "__main__":
     core = ROOT / "src/skeeto/core"
     listen = (core / "clientux/listen/skeeto_listen_local.cpp").read_text(encoding="utf-8")
-    team = (core / "hud/team/skeeto_team_hud.cpp").read_text(encoding="utf-8")
+    weapon = (core / "bus/helpers/skeeto_weapon_readout.cpp").read_text(encoding="utf-8")
     with tempfile.TemporaryDirectory(prefix="skeeto-teammate-ammo-") as temp:
         compile_run(
             "#include <initializer_list>\n" + BOUNDARIES
             + block(listen, r"^int ListenReadPlayerReserveAmmo\(") + "\n"
-            + block(team, r"^void TeamHudReadGunAmmo\(") + "\n" + CASES, Path(temp)
+            + block(weapon, r"^void ReadWeaponAmmo\(") + "\n" + CASES, Path(temp)
         )
     print("PASS teammate reserve: owner-only client data, listen host, real zero, 9999, and unavailable data")

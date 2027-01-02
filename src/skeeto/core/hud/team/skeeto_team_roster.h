@@ -1,4 +1,5 @@
 #pragma once
+#include "shared/skeeto_weapon_kind.h"
 #include <Windows.h>
 #include <cstdint>
 
@@ -11,20 +12,6 @@ constexpr int kTeamHudMax = 16;
 constexpr int kTeamHudCardMax = 8;
 // L4D2 survivor character indices (portraits / glow): Nick..Ellis.
 constexpr int kTeamHudCharMax = 8;
-enum TeamWep : int {
-	TW_None = 0,
-	TW_Pistol, TW_Magnum, TW_Melee, TW_Saw,
-	TW_Smg, TW_SmgS, TW_Mp5,
-	TW_Pump, TW_Chrome, TW_Auto, TW_Spas,
-	TW_M16, TW_Ak, TW_Scar, TW_Sg, TW_M60,
-	TW_Hunt, TW_Mil, TW_Scout, TW_Awp, TW_GL,
-	TW_Molly, TW_Pipe, TW_Bile,
-	TW_Kit, TW_Defib, TW_Exp, TW_Inc,
-	TW_Pills, TW_Adren,
-	TW_Carry,
-	TW_Count
-};
-
 constexpr int kTeamHudSelSelf = kTeamHudCardMax;
 constexpr int kTeamHudShowAll = 0;
 constexpr int kTeamHudShowSelf = 1;
@@ -70,10 +57,6 @@ struct TeamHudSlot {
 	int intensity;
 	char melee[24];
 	wchar_t name[24];
-};
-struct ModelNameCacheEntry {
-	int idx;
-	char name[80];
 };
 struct TeamHudGearCache {
 	void* pawn;

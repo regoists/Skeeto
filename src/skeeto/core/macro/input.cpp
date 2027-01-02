@@ -1,3 +1,4 @@
+#include "bus/helpers/skeeto_weapon_readout.h"
 #include "macro/session.h"
 #include "macro/skeeto_macro.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
@@ -109,7 +110,7 @@ static void Equipped(Player& p, void* me, const PlayerReads& needs) {
     if (!weapon) return;
     const int index = EntIndexFromHandle(p.weaponHandle);
     const char* cn = EntNetClassName(index);
-    const int kind = TeamHudWepKindCorrected(index, cn);
+    const int kind = WeaponKindAtEntity(index, cn);
     p.weapon = Family(kind);
     if (p.team != Team::Survivor || p.state != State::Standing) return;
     // Hold-to-fire emits physical input, which also reaches KeyEvent.
@@ -123,7 +124,7 @@ static void Equipped(Player& p, void* me, const PlayerReads& needs) {
 }
 
 static const char* Slot(int kind) {
-    if (TeamHudIsPrimary(kind)) return "slot1";
+    if (WeaponIsPrimary(kind)) return "slot1";
     if (kind >= TW_Pistol && kind <= TW_Saw) return "slot2";
     if (kind >= TW_Molly && kind <= TW_Bile) return "slot3";
     if (kind >= TW_Kit && kind <= TW_Inc) return "slot4";
@@ -140,11 +141,11 @@ bool SelectGear(Quick kind, Gear& gear) {
         if (!EntRead(me, g_offMyWeapons + i*4, &h)) return false;
         if (!h || h == -1 || !EntFromHandleStrict(h)) continue;
         const int idx = EntIndexFromHandle(h);
-        const int item = TeamHudWepKindCorrected(idx, EntNetClassName(idx));
+        const int item = WeaponKindAtEntity(idx, EntNetClassName(idx));
         if (kind == Quick::Melee ? item == TW_Melee : item == TW_Pills || item == TW_Adren) {
             gear.target = h;
             gear.targetIndex = i;
-        } else if (kind == Quick::Melee ? TeamHudIsPrimary(item) : h == gear.original) {
+        } else if (kind == Quick::Melee ? WeaponIsPrimary(item) : h == gear.original) {
             gear.back = h;
             gear.backIndex = i;
             gear.backSlot = Slot(item);

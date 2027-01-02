@@ -184,24 +184,11 @@ const wchar_t* MapHudMissionName(const char* stem, bool chapterName); // complet
 // Paint only. Official chapters resolve one localization token; custom names come from the mission cache.
 void MapHudCopyDisplayNames(const char* map, wchar_t* campaign, int campaignCap, wchar_t* chapter, int chapterCap);
 void MapHudMissionPump(const char* mode); // null cancels/clears on Paint
-bool TeamHudCnIHas(const char* cn, const char* needle);
-bool TeamHudIsHuntRifle(const char* cn);
-int TeamHudWepKind(const char* cn);
-// player_death / witch_killed "weapon" string (usually lowercase). TW_None if not a gun/melee icon.
-int TeamHudWepKindFromDeathWeapon(const char* weapon);
-bool TeamHudIsGun(int k);
-bool TeamHudIsPrimary(int k);
 const wchar_t* TeamHudPlayerSlotLabel(int slot);
 void TeamHudMatFlush();
 void TeamHudResetSurvivorSetCache();
 COLORREF CapHudColor(int cap);
 const wchar_t* CapHudColorName(int slot);
-bool TeamHudLocalIsSpectating();
-const char* TeamHudModelNameInner(int modelIndex, bool skipLoadGate, bool allowWhileSpectating = false);
-int TeamHudWepKindCorrected(int wepIdx, const char* cn);
-// forDeathEvent: kill-feed may resolve while local is spectating; TeamHud paint stays gated off.
-void TeamHudFillMeleeStem(int wepIdx, char* out, int outN, bool forDeathEvent = false);
-void TeamHudReadGunAmmo(void* owner, int wepIdx, int kind, int* clip, int* ammo);
 void TeamHudResetRuntimeState();
 void TeamHudGather(bool suiteProgress);
 const wchar_t* TeamHudCharName(int ch);
@@ -270,8 +257,6 @@ extern int g_mapHudLayoutW1, g_mapHudLayoutW2;
 extern int g_mapHudLayoutInner, g_mapHudLayoutPanelW, g_mapHudLayoutPanelH;
 extern wchar_t g_mapHudLayoutLine1[80];
 extern wchar_t g_mapHudLayoutLine2[80];
-extern ModelNameCacheEntry g_modelNameCache[32];
-extern int g_modelNameCacheN;
 extern unsigned long g_revHudFontId;
 extern unsigned long g_revHudFontSmId;
 extern int g_revHudFontSmTall;

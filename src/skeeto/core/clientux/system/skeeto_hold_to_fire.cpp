@@ -1,3 +1,4 @@
+#include "bus/helpers/skeeto_weapon_readout.h"
 #include "hud/ammo/skeeto_weapon_capacity.h"
 #include "clientux/system/skeeto_hold_to_fire.h"
 #include "clientux/system/skeeto_semi_weapon.h"
@@ -12,7 +13,6 @@
 #include "bus/skeeto_host.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "shared/skeeto_runtime.h"
-#include "hud/satellite/skeeto_hud.h"
 #include <Windows.h>
 #include <atomic>
 #include <cstdio>
@@ -58,7 +58,7 @@ static int HoldSemiWeaponState() {
 	if (idx <= 0 || idx >= 2048) return 0;
 	const char* cn = EntNetClassName(idx);
 	if (!cn || !cn[0]) return 0;
-	const int kind = TeamHudWepKindCorrected(idx, cn);
+	const int kind = WeaponKindAtEntity(idx, cn);
 	g_holdSemiKindSeen = kind;
 	return HoldSemiWeaponAllowed(idx, kind, cn) ? 1 : 2;
 }
