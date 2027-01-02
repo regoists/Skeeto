@@ -1,6 +1,7 @@
 // Explicit main-menu clicks only. Retail call sites supply ABI and ownership.
 #pragma once
 #include "bus/helpers/skeeto_interfaces.h"
+#include "ui_main/skeeto_mainui_background.h"
 #include "ui_main/skeeto_mainui_paint.h"
 struct MainUiLobbyNativeApi {
  void*(__cdecl* base)()=nullptr;

@@ -3,9 +3,11 @@
 #include "ui_main/art/skeeto_mainui_themes.h"
 #include "ui_main/skeeto_mainui_preferences.h"
 
+#include "ui_main/skeeto_mainui_background.h"
 #include "ui_main/skeeto_mainui_shell_state.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "ui_main/skeeto_mainui_paint_state.h"
+#include "settings/skeeto_background_settings.h"
 #include "platform/skeeto_background.h"
 #include "platform/skeeto_career.h"
 #include "clientux/system/skeeto_sound_volume_defs.h"
@@ -172,7 +174,7 @@ void MainUiDrawHome(bool registerButtons) {
 		// Invalidate fitted text before any labels are drawn, not mid-frame.
 		const DWORD now=GetTickCount();
 		if (!g_mainUiBgReadAt || (LONG)(now-g_mainUiBgReadAt)>=500) {
-			wchar_t name[112]{}; MainUiBackgroundCurrentNameW(name,112);
+			wchar_t name[112]{}; BackgroundCurrentNameW(name,112);
 			if (wcscmp(name,g_mainUiBgName)) { wcscpy_s(g_mainUiBgName,name); ++g_mainUiTextRevision; }
 			g_mainUiBgReadAt=now;
 		}
@@ -254,7 +256,7 @@ void MainUiDrawHome(bool registerButtons) {
 			const int fitY = fitBaseline > fitNeeded ? fitBaseline : fitNeeded;
 			const int rowShift = fitY - U(374);
 			text(2,rx+U(28),oy+U(386)+rowShift,muted,UiText(UiId::MainUiFit,L"显示方式"),U(300));
-			button(rx+U(458),oy+fitY,U(242),U(36),16,MainUiBackgroundFitNameW(g_backgroundFit));
+			button(rx+U(458),oy+fitY,U(242),U(36),16,BackgroundFitNameW(g_backgroundFit));
 			text(2,rx+U(28),oy+U(428)+rowShift,muted,UiText(UiId::MainUiRandomBackground,L"每次启动随机选择"),U(400));
 			button(rx+U(458),oy+U(416)+rowShift,U(242),U(36),17,UiText(g_optBackgroundRandomStart ? UiId::MainUiOn : UiId::MainUiOff,g_optBackgroundRandomStart ? L"已开启" : L"已关闭"));
 			{

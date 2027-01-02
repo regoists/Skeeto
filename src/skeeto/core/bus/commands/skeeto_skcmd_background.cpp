@@ -1,9 +1,9 @@
 #include "bus/commands/skeeto_skcmd_helpers.h"
 #include "bus/helpers/skeeto_engine_commands.h"
 #include "settings/skeeto_settings_save_schedule.h"
-#include "bus/commands/skeeto_skcmd_background_bus_externs.h"
+#include "ui_main/skeeto_mainui_background.h"
 #include "platform/skeeto_background.h"
-#include "platform/skeeto_background_externs.h"
+#include "settings/skeeto_background_settings.h"
 #include "settings/skeeto_settings_file_save.h"
 #include <Windows.h>
 #include <atomic>

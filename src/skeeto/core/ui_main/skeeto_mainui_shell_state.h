@@ -3,8 +3,6 @@
 #include <Windows.h>
 #include <atomic>
 #include <cstdint>
-#include "ui_main/skeeto_mainui_background.h"
-
 
 extern std::atomic_bool g_mainUiMenuContext;
 extern unsigned int g_mainUiHome;
@@ -39,7 +37,6 @@ const wchar_t* MainUiFailureHint();
 void MainUiFailureStatus(char* line, size_t size);
 extern std::atomic_bool g_mainUiUnderlay;
 extern int g_mainUiAddonsState;
-extern bool g_optBackgroundEngine;
 extern unsigned int g_mainUiParent;
 extern uint32_t g_mainUiIdentity;
 extern DWORD g_mainUiSearchAt;

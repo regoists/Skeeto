@@ -15,7 +15,6 @@
 extern bool g_mainUiDraw;
 extern std::atomic_bool g_mainUiInputReady;
 
-
 extern int g_mainUiSw;
 extern int g_mainUiSh;
 extern unsigned long g_mainUiFonts[4];
@@ -55,24 +54,14 @@ extern bool g_mainUiEditorKeyDown;
 extern int g_mainUiFontEpoch;
 extern int g_mainUiButtonCount;
 extern MainUiButton g_mainUiButtons[kMainUiHitMax];
-extern bool g_optBackgroundRandomStart;
-extern int g_optBackgroundMp4Advance;
-extern int g_backgroundFit;
-extern int g_backgroundVolume;
 
 bool MainUiActionAllowed(int action, bool keyboard);
 const int* MainUiSliderValue(int action);
-
-bool MainUiBackgroundInstallGameUiHook();
-void MainUiBackgroundRemoveGameUiHook();
-bool MainUiBackgroundLocateGameUiPaint(HMODULE mod, void*** outSlot, uintptr_t* outPaint);
 
 void MainUiMenuPaintEngine();
 void MainUiMenuPollPaintKeys();
 void MainUiMenuTick();
 void MainUiPollInputBridge();
-void MainUiBackgroundCurrentNameW(wchar_t* out, int cap);
-const wchar_t* MainUiBackgroundFitNameW(int fit);
 void MainUiMenuDiscoveryPump();
 void MainUiShortcutsPumpBridge();
 

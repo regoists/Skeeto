@@ -4,7 +4,9 @@
 #include "ui_main/skeeto_mainui_paint.h"
 #include "ui_main/skeeto_mainui_shortcuts.h"
 #include "bus/commands/skeeto_skcmd_decls.h"
-#include "bus/commands/skeeto_skcmd_mainmenu_bus_externs.h"
+#include "ui_main/skeeto_mainui_shell_state.h"
+#include "ui_main/skeeto_mainui_background.h"
+#include "settings/skeeto_background_settings.h"
 #include <Windows.h>
 #include <cstdlib>
 #include <cstdio>

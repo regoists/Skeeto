@@ -1,5 +1,5 @@
 #include "settings/skeeto_background_settings.h"
-#include "platform/skeeto_background_externs.h"
+#include "platform/skeeto_background.h"
 #include "settings/skeeto_settings_registry.h"
 
 #include <cstdio>

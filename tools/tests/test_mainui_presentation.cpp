@@ -111,7 +111,7 @@ static void MainUiFindHome(int, int, int*, unsigned* found, int* hits) {
     *found = 1;
     *hits = 1;
 }
-static void MainUiBackgroundLocateGameUiPaint(void*, void***, uintptr_t*) {}
+static void BackgroundLocateGameUiPaint(void*, void***, uintptr_t*) {}
 static bool MainUiScanPopups() { return true; }
 static bool MainUiMouse(int*, int*) { return false; }
 static bool MainUiOpenNative(const char*) {

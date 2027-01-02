@@ -28,4 +28,6 @@ void BackgroundCurrentNameW(wchar_t* out, int cap);
 bool BackgroundConsoleOpen();
 bool BackgroundPtrInModule(const void* p, HMODULE mod);
 bool BackgroundIsGameUiPaintHook(const void* address);
+bool BackgroundInstallGameUiHook();
+void BackgroundRemoveGameUiHook();
 bool BackgroundLocateGameUiPaint(HMODULE mod, void*** outSlot, uintptr_t* outPaint);
