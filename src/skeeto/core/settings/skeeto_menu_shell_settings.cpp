@@ -1,8 +1,7 @@
 #include "settings/skeeto_menu_shell_settings.h"
 #include "settings/skeeto_hit_feedback_settings.h"
 #include "menu/shell/skeeto_menu_binding.h"
-#include "menu/shell/skeeto_menu_layout.h"
-#include "menu/shell/skeeto_menu_shell_externs.h"
+#include "menu/shell/skeeto_menu_style.h"
 #include "clientux/system/skeeto_sound_volume_defs.h"
 #include "menu/shell/art/skeeto_menu_themes.h"
 #include "settings/skeeto_settings_registry.h"
@@ -14,41 +13,10 @@
 int g_uiLang = 0;
 int g_optDebugLog = 0; // 1 preserves legacy full logs, 2 is light.
 
-int g_uiSizePct = 100;
-int g_uiAlignX = 0;
-int g_uiAlignY = 1;
-int g_uiMenuTheme = 5; // RUSH
-int g_uiMenuPosX = -1;
-int g_uiMenuPosY = -1;
-int g_uiBgAlpha = 90;
-int g_uiBg = 0;
-int g_uiText = 0;
-int g_uiTitle = 0;
-int g_uiFont = 20;
-int g_uiOutline = 1;
+MenuStyle g_menuStyle{};
 
 bool g_optKbListSection = true;
 bool g_optPluginPlatform = false;
-
-void MenuShellClampStyle() {
-	if (g_uiSizePct < 50) g_uiSizePct = 50;
-	if (g_uiSizePct > 100) g_uiSizePct = 100;
-	if (g_uiAlignX < 0) g_uiAlignX = 0;
-	if (g_uiAlignX > 2) g_uiAlignX = 2;
-	if (g_uiAlignY < 0) g_uiAlignY = 0;
-	if (g_uiAlignY > 2) g_uiAlignY = 2;
-	if (g_uiBgAlpha < 30) g_uiBgAlpha = 30;
-	if (g_uiBgAlpha > 100) g_uiBgAlpha = 100;
-	if (g_uiBg < 0) g_uiBg = 0;
-	if (g_uiBg >= kUiBgCount) g_uiBg = kUiBgCount - 1;
-	if (g_uiText < 0) g_uiText = 0;
-	if (g_uiText >= kUiTextCount) g_uiText = kUiTextCount - 1;
-	if (g_uiTitle < 0) g_uiTitle = 0;
-	if (g_uiTitle >= kUiTitleCount) g_uiTitle = kUiTitleCount - 1;
-	if (g_uiFont < 14) g_uiFont = 14;
-	if (g_uiFont > 28) g_uiFont = 28;
-	g_uiOutline = g_uiOutline ? 1 : 0;
-}
 
 static void MenuShellLanguageSave(SkeetoSettingsSnapshot& out) {
 	out.Print("ui_lang=%s\n", UiSettingName(g_uiLang));
@@ -71,18 +39,18 @@ static const SkeetoSettingsField kMenuShellFields[] = {
 	SkeetoField("icon", g_optIcon),
 	SkeetoField("menu_default_bind", g_menuBinding.defaultDone).KeepOnReset(),
 	SkeetoField("menu_force_bind", g_menuBinding.force).KeepOnReset(),
-	SkeetoField("menu_size", g_uiSizePct).KeepOnReset(),
-	SkeetoField("menu_align_x", g_uiAlignX).KeepOnReset(),
-	SkeetoField("menu_align_y", g_uiAlignY).KeepOnReset(),
-	SkeetoField("ui_menu_theme", g_uiMenuTheme).Clamp(0, skmenuart::lastTheme).KeepOnReset(),
-	SkeetoField("menu_pos_x", g_uiMenuPosX).Clamp(-1, kMenuPositionUnit).KeepOnReset(),
-	SkeetoField("menu_pos_y", g_uiMenuPosY).Clamp(-1, kMenuPositionUnit).KeepOnReset(),
-	SkeetoField("menu_bg_alpha", g_uiBgAlpha).KeepOnReset(),
-	SkeetoField("menu_bg", g_uiBg).KeepOnReset(),
-	SkeetoField("menu_text", g_uiText).KeepOnReset(),
-	SkeetoField("menu_title", g_uiTitle).KeepOnReset(),
-	SkeetoField("menu_font", g_uiFont).KeepOnReset(),
-	SkeetoField("menu_outline", g_uiOutline).Flag().KeepOnReset(),
+	SkeetoField("menu_size", g_menuStyle.sizePct).Clamp(kMenuMinSizePct, 100).KeepOnReset(),
+	SkeetoField("menu_align_x", g_menuStyle.alignX).Clamp(0, 2).KeepOnReset(),
+	SkeetoField("menu_align_y", g_menuStyle.alignY).Clamp(0, 2).KeepOnReset(),
+	SkeetoField("ui_menu_theme", g_menuStyle.theme).Clamp(0, skmenuart::lastTheme).KeepOnReset(),
+	SkeetoField("menu_pos_x", g_menuStyle.posX).Clamp(-1, kMenuPositionUnit).KeepOnReset(),
+	SkeetoField("menu_pos_y", g_menuStyle.posY).Clamp(-1, kMenuPositionUnit).KeepOnReset(),
+	SkeetoField("menu_bg_alpha", g_menuStyle.bgAlpha).Clamp(kMenuMinAlphaPct, 100).KeepOnReset(),
+	SkeetoField("menu_bg", g_menuStyle.background).Clamp(0, kUiBgCount - 1).KeepOnReset(),
+	SkeetoField("menu_text", g_menuStyle.text).Clamp(0, kUiTextCount - 1).KeepOnReset(),
+	SkeetoField("menu_title", g_menuStyle.title).Clamp(0, kUiTitleCount - 1).KeepOnReset(),
+	SkeetoField("menu_font", g_menuStyle.font).Clamp(kMenuMinFont, kMenuMaxFont).KeepOnReset(),
+	SkeetoField("menu_outline", g_menuStyle.outline).Flag().KeepOnReset(),
 	SkeetoField("kb_list_section", g_optKbListSection),
 	SkeetoField("plugin_platform", g_optPluginPlatform),
 };

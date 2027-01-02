@@ -1,9 +1,12 @@
 #include "menu/shell/skeeto_menu_layout.h"
-#include <algorithm>
-#include "menu/shell/skeeto_menu_shell_externs.h"
+#include "menu/shell/skeeto_menu_style.h"
+#include "menu/shell/skeeto_menu_page.h"
+#include "menu/shell/art/skeeto_menu_themes.h"
+#include "shared/skeeto_bounded_step.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
-#include "settings/skeeto_menu_shell_settings.h"
 #include "bus/skeeto_game_window.h"
+
+#include <algorithm>
 
 // Design size (logical). Scale fit uses this reference; painted panel height is content-driven.
 int g_menuW = kMenuDesignW;
@@ -21,19 +24,60 @@ int g_menuOx = 10;
 int g_menuOy = 10;
 
 int UiBgA() {
-	int a = g_uiBgAlpha * 255 / 100;
-	if (a < 40) a = 40;
-	if (a > 255) a = 255;
-	return a;
+	return g_menuStyle.bgAlpha * 255 / 100;
 }
 
 void MenuShellInvalidateFont() {
 	g_surfDefaultText = {};
 }
 
+void MenuToggleOutline() {
+	g_menuStyle.outline = !g_menuStyle.outline;
+	MenuShellInvalidateFont();
+}
+
+bool MenuAdjustStyle(MenuStyleAction action, int dir) {
+	auto& style = g_menuStyle;
+	switch (action) {
+	case MenuStyleAction::CycleTheme:
+		style.theme = MenuCycleWrap(style.theme, 0, skmenuart::lastTheme, dir);
+		break;
+	case MenuStyleAction::CycleSize:
+		style.sizePct = ClampAdd(style.sizePct, dir * 10, kMenuMinSizePct, 100);
+		break;
+	case MenuStyleAction::CycleAlignX:
+		style.posX = -1;
+		style.alignX = MenuCycleWrap(style.alignX, 0, 2, dir);
+		break;
+	case MenuStyleAction::CycleAlignY:
+		style.posY = -1;
+		style.alignY = MenuCycleWrap(style.alignY, 0, 2, dir);
+		break;
+	case MenuStyleAction::CycleBackgroundAlpha:
+		style.bgAlpha = ClampAdd(style.bgAlpha, dir * 10, kMenuMinAlphaPct, 100);
+		break;
+	case MenuStyleAction::CycleBackground:
+		style.background = MenuCycleWrap(style.background, 0, kUiBgCount - 1, dir);
+		break;
+	case MenuStyleAction::CycleTextColor:
+		style.text = MenuCycleWrap(style.text, 0, kUiTextCount - 1, dir);
+		break;
+	case MenuStyleAction::CycleTitleColor:
+		style.title = MenuCycleWrap(style.title, 0, kUiTitleCount - 1, dir);
+		break;
+	case MenuStyleAction::CycleFont:
+		style.font = ClampAdd(style.font, dir * 2, kMenuMinFont, kMenuMaxFont);
+		MenuShellInvalidateFont();
+		break;
+	default:
+		return false;
+	}
+	return true;
+}
+
 static int MenuTrackingPx() {
-	if (!g_uiOutline) return 0;
-	const int t = g_uiFont;
+	if (!g_menuStyle.outline) return 0;
+	const int t = g_menuStyle.font;
 	if (t >= 22) return 2;
 	if (t >= 20) return 1;
 	return 0;
@@ -44,7 +88,7 @@ void MenuShellEnsureFont(int tall) {
 	// Menu scale is based on a 1080p reference. 2K/4K must be allowed to grow
 	// the font together with the panel instead of stopping at the old 32px cap.
 	if (tall > 64) tall = 64;
-	const int flags = g_uiOutline ? kFontFlagOutline : kFontFlagAntiAlias;
+	const int flags = g_menuStyle.outline ? kFontFlagOutline : kFontFlagAntiAlias;
 	static SurfOwnedHudFont menuFont;
 	g_surfDefaultText.font = SurfAcquireOwnedHudFont(menuFont, tall, 700, flags);
 	if (!g_surfDefaultText.font) return;
@@ -96,7 +140,7 @@ void MenuUpdateScale() {
 	if (s > fit) s = fit;
 	if (s > 2.f) s = 2.f;
 	if (s < 0.50f) s = 0.50f;
-	s *= (float)g_uiSizePct / 100.f;
+	s *= (float)g_menuStyle.sizePct / 100.f;
 	if (s < 0.40f) s = 0.40f;
 	g_menuScale = s;
 	g_menuW = (int)(MenuFrameDesignW() * s + 0.5f);
@@ -113,7 +157,7 @@ int MenuSy(int y) { return g_menuOy + (int)(y * g_menuScale + 0.5f); }
 
 int MenuDesignLineH() {
 	const float s = g_menuScale > 0.01f ? g_menuScale : 1.f;
-	const int px = g_surfDefaultText.tall > 0 ? g_surfDefaultText.tall : g_uiFont;
+	const int px = g_surfDefaultText.tall > 0 ? g_surfDefaultText.tall : g_menuStyle.font;
 	int h = (int)(px / s + 0.5f) + 4;
 	if (h < 18) h = 18;
 	if (h > 42) h = 42;
@@ -121,7 +165,7 @@ int MenuDesignLineH() {
 }
 
 int MenuHintGap() {
-	return (g_uiFont >= 24) ? 4 : 8;
+	return (g_menuStyle.font >= 24) ? 4 : 8;
 }
 
 int MenuFooterReserve() {
@@ -152,9 +196,9 @@ void MenuNoteTextDesign(int designX, const wchar_t* text) {
 
 int SurfWrapDesign(int designY, COLORREF rgb, const wchar_t* text, int afterPad) {
 	if (!text || !text[0]) return designY;
-	if (g_uiFont >= 24 && afterPad > 4) afterPad = 4;
+	if (g_menuStyle.font >= 24 && afterPad > 4) afterPad = 4;
 	const int x0 = MenuSx(14);
-	const int rightPad = g_uiOutline ? 26 : 22;
+	const int rightPad = g_menuStyle.outline ? 26 : 22;
 	int maxW = MenuSx(MenuFrameDesignW() - rightPad) - x0;
 	if (maxW < 80) maxW = 80;
 	int indentN = 0;
@@ -211,7 +255,7 @@ int SurfWrapDesign(int designY, COLORREF rgb, const wchar_t* text, int afterPad)
 }
 
 void MenuCommitWidthFromContent() {
-	const int rightPad = g_uiOutline ? 26 : 22;
+	const int rightPad = g_menuStyle.outline ? 26 : 22;
 	int w = g_menuContentRight + rightPad;
 	if (g_menuContentRight < 80)
 		w = kMenuDesignW;
@@ -240,8 +284,8 @@ void MenuPlacePanelXY() {
 		if (position >= 0) return MulDiv((std::max)(0, span), position, kMenuPositionUnit);
 		return (std::max)(kMenuMargin, align == 0 ? kMenuMargin : align == 1 ? span / 2 : span - kMenuMargin);
 	};
-	g_menuOx = place(g_menuClientCw - g_menuW, g_uiAlignX, g_uiMenuPosX);
-	g_menuOy = place(g_menuClientCh - g_menuH, g_uiAlignY, g_uiMenuPosY);
+	g_menuOx = place(g_menuClientCw - g_menuW, g_menuStyle.alignX, g_menuStyle.posX);
+	g_menuOy = place(g_menuClientCh - g_menuH, g_menuStyle.alignY, g_menuStyle.posY);
 }
 
 bool MenuMovePanelBy(int dx, int dy) {
@@ -253,8 +297,8 @@ bool MenuMovePanelBy(int dx, int dy) {
 		position = MulDiv(target, kMenuPositionUnit, span);
 		return true;
 	};
-	const bool movedX = move(g_uiMenuPosX, g_menuOx, dx, g_menuClientCw - g_menuW);
-	const bool movedY = move(g_uiMenuPosY, g_menuOy, dy, g_menuClientCh - g_menuH);
+	const bool movedX = move(g_menuStyle.posX, g_menuOx, dx, g_menuClientCw - g_menuW);
+	const bool movedY = move(g_menuStyle.posY, g_menuOy, dy, g_menuClientCh - g_menuH);
 	if (movedX || movedY) MenuPlacePanelXY();
 	return movedX || movedY;
 }

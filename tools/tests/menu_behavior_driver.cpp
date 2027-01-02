@@ -45,7 +45,7 @@
 #include "hud/satellite/skeeto_notice_hud_externs.h"
 #include "ui_main/skeeto_mainui_paint_state.h"
 #include "ui_main/skeeto_mainui_shell_state.h"
-#include "menu/shell/skeeto_menu_shell_externs.h"
+#include "menu/shell/skeeto_menu_style.h"
 #include "settings/skeeto_menu_shell_settings.h"
 #include "menu/shell/skeeto_menu_language.h"
 #include "menu/shell/art/skeeto_menu_themes.h"
@@ -543,21 +543,23 @@ static void CheckPageSearch(int page, bool english) {
 // last completed frame; the headless driver has no game window to measure.
 static void CheckPanelMove() {
 	Fresh(kMenuPageMenuStyle, 0);
-	const int initial = g_uiMenuTheme;
+	const int initial = g_menuStyle.theme;
 	MenuProcessKey(1);
 	const bool selected = skmenuart::themes[initial].label.id == UiId::MenuRush &&
-		MenuChoiceDigit() == 1 && g_uiMenuTheme == initial && !s_saves;
+		MenuChoiceDigit() == 1 && g_menuStyle.theme == initial && !s_saves;
 	for (int i = 0; i < initial; ++i) MenuRouteAdjust(-1);
 	const Lines classic = Snapshot();
 	MenuRouteAdjust(-1);
-	const bool wrapped = g_uiMenuTheme == skmenuart::lastTheme;
+	const bool wrapped = g_menuStyle.theme == skmenuart::lastTheme;
 	Load(classic);
-	const bool theme = selected && wrapped && g_uiMenuTheme == 0;
+	const bool theme = selected && wrapped && g_menuStyle.theme == 0;
 	Fresh(kMenuPageMenuStyle, 0);
 	g_menuClientCw = 1920; g_menuClientCh = 1080;
 	g_menuW = 600; g_menuH = 440;
-	g_uiAlignX = 0; g_uiAlignY = 1;
-	g_uiMenuPosX = g_uiMenuPosY = -1;
+	SkeetoSettingsLoadLine("menu_align_x=0\n");
+	SkeetoSettingsLoadLine("menu_align_y=1\n");
+	SkeetoSettingsLoadLine("menu_pos_x=-1\n");
+	SkeetoSettingsLoadLine("menu_pos_y=-1\n");
 	MenuPlacePanelXY();
 	CancelDeferredSettingsSave();
 	s_saves = 0;
@@ -569,7 +571,7 @@ static void CheckPanelMove() {
 	MenuPollPaintKeys();
 	MenuTick();
 	const bool fine = browsing && MenuPositionEditing() && g_menuSub == 0 &&
-		g_menuOx == kMenuMargin + 1 && g_uiMenuPosY == -1 && !s_saves && DeferredSettingsSavePending();
+		g_menuOx == kMenuMargin + 1 && g_menuStyle.posY == -1 && !s_saves && DeferredSettingsSavePending();
 	s_down.clear();
 	MenuPollPaintKeys();
 	MenuTick();
@@ -600,7 +602,7 @@ static void CheckPanelMove() {
 	MenuNavigate(kMenuPageMenuStyle, 0);
 	MenuProcessKey(4);
 	MenuRouteAdjust(1);
-	const bool reset = g_uiMenuPosX == -1 && g_uiMenuPosY == 0;
+	const bool reset = g_menuStyle.posX == -1 && g_menuStyle.posY == 0;
 	printf("{\"op\":\"panel\",\"theme\":%d,\"fine\":%d,\"fast\":%d,\"full\":%d,\"restored\":%d,"
 		"\"edge\":%d,\"origin\":%d,\"cancel\":%d,\"stay\":%d,\"reset\":%d}\n",
 		theme, fine, fast, full, restored, edge, origin, cancelled, stayed, reset);

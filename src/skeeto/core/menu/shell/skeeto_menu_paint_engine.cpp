@@ -3,7 +3,6 @@
 #include "bus/skeeto_crash_report.h"
 #include "shared/skeeto_runtime.h"
 #include "menu/shell/skeeto_menu_navigate.h"
-#include "settings/skeeto_menu_shell_settings.h"
 
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -18,7 +17,7 @@
 #include "menu/shell/skeeto_menu_page_paint.h"
 #include "menu/shell/skeeto_menu_input_runtime.h"
 #include "menu/shell/skeeto_menu_layout.h"
-#include "menu/shell/skeeto_menu_shell_externs.h"
+#include "menu/shell/skeeto_menu_style.h"
 #include "menu/shell/skeeto_menu_discovery_runtime.h"
 #include "menu/pages/skeeto_feedback_picker.h"
 #include "shared/ui_ids/common.generated.h"
@@ -45,17 +44,14 @@ static COLORREF ScaleRgb(COLORREF c, int pct) {
 	return RGB(GetRValue(c) * pct / 100, GetGValue(c) * pct / 100, GetBValue(c) * pct / 100);
 }
 static COLORREF UiBgRgb() {
-	int i = (g_uiBg >= 0 && g_uiBg < kUiBgCount) ? g_uiBg : 0;
-	return kUiBgRgb[i];
+	return kUiBgRgb[g_menuStyle.background];
 }
 static COLORREF UiTextRgb() {
-	int i = (g_uiText >= 0 && g_uiText < kUiTextCount) ? g_uiText : 0;
-	return kUiTextRgb[i];
+	return kUiTextRgb[g_menuStyle.text];
 }
 static COLORREF UiTitleRgb() {
-	if (g_uiTitle == 4) return UiTextRgb();
-	int i = (g_uiTitle >= 0 && g_uiTitle < kUiTitleCount) ? g_uiTitle : 0;
-	return kUiTitleRgb[i];
+	if (g_menuStyle.title == 4) return UiTextRgb();
+	return kUiTitleRgb[g_menuStyle.title];
 }
 static COLORREF UiHintRgb() { return ScaleRgb(UiTextRgb(), 62); }
 static COLORREF UiMutedRgb() { return ScaleRgb(UiTextRgb(), 52); }
@@ -277,21 +273,21 @@ void MenuPaintEngine() {
 	if (g_menuPage == kMenuPageFeedbackPicker) FeedbackPickerPreparePage();
 
 	MenuUpdateScale();
-	MenuShellEnsureFont((int)(g_uiFont * g_menuScale + 0.5f));
+	MenuShellEnsureFont((int)(g_menuStyle.font * g_menuScale + 0.5f));
 
 	MenuChrome chrome{};
 	const bool postcard = g_menuPage == kMenuPageSponsor;
-	if (g_uiMenuTheme && g_menuPage!=kMenuPagePhilosophy && !postcard)
-		chrome.style=skmenuart::Acquire(g_uiMenuTheme,g_menuScale,chrome.id,g_surfDefaultText.tall);
+	if (g_menuStyle.theme && g_menuPage!=kMenuPagePhilosophy && !postcard)
+		chrome.style=skmenuart::Acquire(g_menuStyle.theme,g_menuScale,chrome.id,g_surfDefaultText.tall);
 	bool themed=chrome.style!=nullptr;
-	const COLORREF background = themed && !g_uiBg ? chrome.style->body : UiBgRgb();
+	const COLORREF background = themed && !g_menuStyle.background ? chrome.style->body : UiBgRgb();
 	// Neutral numbered rows share one white, including the gray and warm-white themes.
-	const COLORREF cText = themed ? (g_uiText?UiTextRgb():chrome.style->ink)
-		: g_uiText < 3 ? RGB(255, 255, 255) : UiTextRgb();
+	const COLORREF cText = themed ? (g_menuStyle.text?UiTextRgb():chrome.style->ink)
+		: g_menuStyle.text < 3 ? RGB(255, 255, 255) : UiTextRgb();
 	const COLORREF cHint = themed ? chrome.style->soft : UiHintRgb();
 	const COLORREF cMuted = UiMutedRgb();
-	const COLORREF cTitle = themed && !g_uiTitle ? chrome.style->secondary :
-		themed && g_uiTitle==4 ? cText : UiTitleRgb();
+	const COLORREF cTitle = themed && !g_menuStyle.title ? chrome.style->secondary :
+		themed && g_menuStyle.title==4 ? cText : UiTitleRgb();
 	const COLORREF cAccent = cTitle;
 	const COLORREF cSection = ScaleRgb(cTitle, themed ? 94 : 82);
 	const COLORREF cHudOff = RGB(255, 152, 48);

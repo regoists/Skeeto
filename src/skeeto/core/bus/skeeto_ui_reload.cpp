@@ -3,7 +3,7 @@
 #include "hud/world/skeeto_director_phase_hud.h"
 #include "platform/skeeto_launch_options.h"
 #include "hud/shared/skeeto_status_fonts.h"
-#include "settings/skeeto_menu_shell_settings.h"
+#include "menu/shell/skeeto_menu_style.h"
 #include "bus/skeeto_game_window.h"
 #include "hud/world/skeeto_map_hud.h"
 #include "hud/satellite/skeeto_revive_hud.h"
@@ -238,7 +238,7 @@ void SktUiReloadNoticePaint() {
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh) || sw < 80) return;
 	if (!g_surfDefaultText.font)
-		MenuShellEnsureFont(g_uiFont > 0 ? g_uiFont : 18);
+		MenuShellEnsureFont(g_menuStyle.font);
 	if (!g_surfDefaultText.font) return;
 	const wchar_t* text = UiText(UiId::SktUiReloadDone, L"SKT UI 已重载");
 	const int tw = SurfTextWFont(g_surfDefaultText.font, text);
