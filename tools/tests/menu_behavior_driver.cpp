@@ -34,7 +34,10 @@
 #include "platform/skeeto_game_paths.h"
 #include "menu/shell/art/skeeto_menu_themes.h"
 #include "menu/shell/skeeto_menu_input_bus_externs.h"
-#include "menu/shell/skeeto_menu_discovery_host.h"
+#include "menu/shell/skeeto_menu_discovery_runtime.h"
+#include "menu/shell/skeeto_menu_discovery.h"
+#include "menu/shell/skeeto_menu_discovery_descriptions.h"
+#include "menu/shell/skeeto_menu_catalog.generated.inc"
 #include "menu/pages/skeeto_supply_scan_menu.h"
 #include "clientux/listen/skeeto_silent_si.h"
 #include "settings/skeeto_scan_outline_settings.h"
@@ -486,21 +489,28 @@ static const struct { const char* name; int page; } kPages[] = {
 #undef SKEETO_MENU_ROUTE
 };
 
+static bool SearchKept(const wchar_t* expected) {
+	wchar_t query[skmenufind::kQueryLimit + 1]{};
+	MenuDiscoveryCopyQuery(query, _countof(query));
+	return !wcscmp(query, expected);
+}
+
 static bool OpenSearchTarget(const wchar_t* query, int page, int sub, int row) {
 	MenuReturnFrame search{};
 	search.parentPage = kMenuPageSearch;
 	search.parentNavSelection = search.parentRadarSelection = -1;
 	wcscpy_s(search.discoveryQuery, query);
 	MenuDiscoveryRestore(search);
-	const auto& index = MenuDiscoveryResults().index;
+	// Derive the expected row independently of the live menu's result cache.
+	skmenufind::Index<_countof(kMenuDiscoveryEntries)> index(kMenuDiscoveryEntries);
+	if (!index.Search(query) || !SearchKept(index.query)) return false;
 	int found = -1;
 	for (int i = 0; i < index.count; ++i) {
 		const auto& target = kMenuDiscoveryEntries[index.results[i].index].target;
 		if (target.page == page && target.sub == sub && target.row == row) { found = i; break; }
 	}
 	if (found < 0) return false;
-	const int rows = MenuDiscoveryRows(kMenuPageSearch);
-	if (rows <= 0) return false;
+	constexpr int rows = kMenuDiscoveryPerPage; // The driver uses the standard-height layout.
 	MenuNavigate(kMenuPageSearch, found / rows);
 	MenuProcessKey(2 + found % rows);
 	return g_menuPage == page;
@@ -522,7 +532,7 @@ static void CheckPageSearch(int page, bool english) {
 		Paint();
 		const bool passive = !MenuChoiceDigit() && HudLayoutSubPage() && HudMenuCustomPaintPage();
 		MenuProcessKey(0);
-		const bool back = g_menuPage == kMenuPageSearch && !wcscmp(MenuDiscoveryResults().index.query, query);
+		const bool back = g_menuPage == kMenuPageSearch && SearchKept(query);
 		const bool clean = !s_saves && !DeferredSettingsSavePending() && Snapshot() == before;
 		printf("{\"query\":%s,\"row\":%d,\"opened\":%d,\"passive\":%d,\"back\":%d,\"clean\":%d,\"rows\":%s}\n",
 			Json(Utf8(query)).c_str(), target.row, opened, passive, back, clean, PaintedRows().c_str());
@@ -654,7 +664,7 @@ static void CheckSupportPage() {
 	auto search = [](const wchar_t* query) {
 		if (!OpenSearchTarget(query, kMenuPageSponsor, 0, 0)) return false;
 		MenuProcessKey(0);
-		return g_menuPage == kMenuPageSearch && !wcscmp(MenuDiscoveryResults().index.query, query);
+		return g_menuPage == kMenuPageSearch && SearchKept(query);
 	};
 	const bool found = search(L"支持作者") && search(L"赞助 Skeeto") && search(L"Support Skeeto");
 	MenuNavigate(kMenuPageRoot);
@@ -686,7 +696,7 @@ static void Remediate() {
 	const int savesOpen = s_saves;
 	MenuProcessKey(0);
 	const int pageBack = g_menuPage;
-	const int queryKept = !wcscmp(MenuDiscoveryResults().index.query, L"Guns") ? 1 : 0;
+	const int queryKept = SearchKept(L"Guns") ? 1 : 0;
 	OpenSearchTarget(L"Guns", kMenuPageSupplyScanFilter, 0, 3);
 	const int catAgain = g_supplyScanFilterCat;
 	MenuProcessKey(3);

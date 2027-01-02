@@ -416,8 +416,8 @@ SKEETO_MENU_ROUTE(kMenuPagePluginPlatform, (), PluginHubMenuKey, MenuIgnoreInput
 	PluginHubMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPagePluginPage, (), PluginHubMenuKey, PluginHubMenuAdjust, PluginMenuPageCount(page), nullptr, false, false,
 	PluginHubMenuPaint(painter))
-SKEETO_MENU_ROUTE(kMenuPageSearch, (), MenuDiscoveryKey, MenuIgnoreInput, MenuDiscoveryPageCount(page), nullptr, false, false,
-	MenuDiscoveryPaint(line,rule,footerNav,pageNav,cTitle,cText,cHint,cAccent,chrome))
+SKEETO_MENU_ROUTE(kMenuPageSearch, (), MenuDiscoveryKey, MenuIgnoreInput, MenuDiscoveryPageCount(), nullptr, false, false,
+	MenuDiscoveryPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageFpbDiag, (), FpbMenuKey, MenuIgnoreInput, 1, nullptr, false, false,
 	FpbMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageFeedbackPicker, (), FeedbackPickerDigit, MenuIgnoreInput, FeedbackPickerPageCount(), nullptr, false, false,

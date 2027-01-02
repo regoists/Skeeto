@@ -35,8 +35,6 @@
 #include "platform/skeeto_music_playback.h"
 #include "settings/skeeto_perf_guard_settings.h"
 
-#include "menu/shell/skeeto_menu_discovery_host.h"
-
 #define SKEETO_MENU_IMPORT_PAGES
 #include "menu/shell/skeeto_menu_routes.inl"
 #undef SKEETO_MENU_IMPORT_PAGES
@@ -188,13 +186,7 @@ static constexpr bool MenuRouteUsesRowPages(const char* pages) {
 
 void MenuPagePaint::Line(int y, MenuRowStyle row, const wchar_t* text, COLORREF inlineSwatch) const {
 	const auto* original=text;
-	if (y == 10) {
-		text = MenuDiscoveryHeading(text);
-		if ((g_menuPage == kMenuPageRoot || MenuDiscoveryPage(g_menuPage)) && g_menuDiscoveryNoticeUntil
-			&& static_cast<int>(g_menuDiscoveryNoticeUntil - GetTickCount()) > 0)
-			text = g_menuDiscoveryFailed ? UiText(UiId::FindInputFailed,L"文字输入暂时不可用，请重试。")
-				: UiText(UiId::FindInputBusy,L"文字输入正忙，请稍后重试。");
-	}
+	if (y == 10) text = MenuDiscoveryHeading(text);
 	MenuNoteBottom(y + MenuDesignLineH());
 	if (!text || !*text) return;
 	if (row.kind == MenuRowStyle::Preview) inlineSwatch = row.ink;

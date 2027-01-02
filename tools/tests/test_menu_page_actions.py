@@ -232,8 +232,7 @@ void Key(const MenuChrome&,int,int,int,int,COLORREF ink,bool) { keyColor=ink; }
 void MenuChrome::Heading(const wchar_t*,bool,COLORREF) const { assert(false); }
 void MenuChrome::Home(int,int,int,const wchar_t*,COLORREF,int) const { assert(false); }
 static int g_menuPage=kMenuPagePluginPage, g_menuSub=0, measured;
-static bool g_menuLayoutDry=false, g_menuDiscoveryFailed=false;
-static DWORD g_menuDiscoveryNoticeUntil=0;
+static bool g_menuLayoutDry=false;
 static int MenuSy(int y){return y;}
 static int MenuDesignLineH(){return 20;}
 static int MenuHomeStep(){return 30;}
@@ -241,7 +240,6 @@ static void MenuNoteBottom(int){}
 static std::wstring measuredText;
 static void MenuNoteTextDesign(int x,const wchar_t* text){measured=x;measuredText=text;}
 static const wchar_t* MenuDiscoveryHeading(const wchar_t* s){return s;}
-static bool MenuDiscoveryPage(int){return false;}
 enum class MenuStyleAction{CycleBackground,CycleTextColor,CycleTitleColor};
 struct Item{int targetPage; MenuStyleAction action;};
 const Item* MenuRootItemAt(int,int){return nullptr;}

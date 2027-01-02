@@ -22,6 +22,13 @@ PRELUDE = r'''
 #include "shared/skeeto_ui_text.cpp"
 #include <atomic>
 #include "platform/skeeto_inline_edit.h"
+#include "menu/shell/skeeto_menu_chrome.h"
+#include "menu/shell/skeeto_menu_navigate.h"
+#include "menu/shell/skeeto_menu_page_paint.h"
+#include "menu/shell/skeeto_menu_discovery_runtime.h"
+#include "menu/shell/skeeto_menu_discovery.h"
+#include "menu/shell/skeeto_menu_discovery_descriptions.h"
+#include "menu/shell/skeeto_menu_catalog.generated.inc"
 int g_menuPage=0,g_menuSub=0,g_navMenuSel=0,g_radarMenuSel=0,g_vmSelected=0,g_soundVolumeMenuSel=0,g_soundVolumeAuxSel=-1;
 bool g_menuVisible=true,g_menuParked=false;
 int g_menuChoiceDigit=0;
@@ -55,6 +62,8 @@ unsigned skedit::Begin(const wchar_t* seed,int limit){
 void skedit::Suspend(unsigned ticket){assert(active==ticket);}
 static DWORD menuClock=1000;
 #define GetTickCount() menuClock
+static ULONGLONG noticeClock = 1000;
+#define GetTickCount64() noticeClock
 static void (*onEnd)();
 void skedit::End(unsigned ticket){
  if(!ticket||active!=ticket)return;
@@ -66,7 +75,7 @@ skedit::Result skedit::Read(unsigned request,wchar_t* out,int cap,bool focused){
  assert(request==active);wcscpy_s(out,cap,input);
  auto result=nextResult;nextResult=skedit::Result::Editing;return result;
 }
-struct Chrome {void SearchField(unsigned ticket,int,int,int n)const{assert(ticket==active&&n<=64);}};
+void MenuChrome::SearchField(unsigned ticket,int,int,int n)const{assert(ticket==active&&n<=64);}
 void MenuProcessKey(int);
 void MenuReturnReset();
 void SupplyScanFilterFreshEntry(){}
@@ -83,8 +92,24 @@ static int Find(const wchar_t* name,int page=-1){for(int i=0;i<_countof(kMenuDis
 static void Search(const wchar_t* text){wcscpy_s(input,text);nextResult=skedit::Result::Accepted;MenuDiscoveryPump();}
 static void Select(int entry){g_menuSearch.results[0]={entry,0};g_menuSearch.count=1;g_menuSub=0;MenuProcessKey(2);}
 static int paintedBottom=0;
-static void Paint(){paintedBottom=0;auto line=[](int y,COLORREF,const wchar_t*){paintedBottom=(std::max)(paintedBottom,y+MenuDesignLineH());};auto noop=[](){};auto pager=[](int){};
- MenuDiscoveryPaint(line,noop,noop,pager,0,0,0,0,Chrome{});}
+static std::vector<std::wstring> drawn;
+void MenuPagePaint::Line(int y, MenuRowStyle, const wchar_t* text, COLORREF) const {
+ paintedBottom = (std::max)(paintedBottom, y + MenuDesignLineH());
+ drawn.emplace_back(text);
+}
+void MenuPagePaint::Rule() const {}
+void MenuPagePaint::Footer() {hasFooter=true;}
+void MenuPagePaint::PageNav(int pages) {footerPages=pages;pageNavDrawn=true;}
+static void Paint(){
+ drawn.clear();
+ paintedBottom=0;
+ MenuChrome chrome{};
+ const bool themed=false;
+ MenuPagePaint ui{chrome,themed,0,0,0,0,0,0,0,0,0};
+ MenuDiscoveryPaint(ui);
+ assert(ui.hasFooter==!active && ui.pageNavDrawn==!active);
+ if(!active)assert(ui.footerPages==MenuDiscoveryPageCount());
+}
 int main(){
  // New search cancel restores original root subpage, preserving the previous query.
  constexpr int searchKey=3;
@@ -163,10 +188,10 @@ int main(){
  nextResult=skedit::Result::PasteRejected;MenuDiscoveryPump();assert(active==owned&&g_menuSub==3);
  wcscpy_s(input,L"  viewmodel  镜像 ");MenuDiscoveryPump();
  assert(g_menuSearch.count==savedCount&&g_menuSub==3&&!*g_menuSearch.query);
- assert(!wcscmp(MenuDiscoveryResults().index.query,L"viewmodel 镜像")&&MenuDiscoveryResults().index.count>0);
+ assert(!wcscmp(s_preview.query,L"viewmodel 镜像")&&s_preview.count>0);
  const unsigned revision=g_menuDiscoveryRevision;MenuDiscoveryPump();assert(g_menuDiscoveryRevision==revision);
  MenuProcessKey(2);assert(g_menuPage==kMenuPageSearch&&g_menuSub==3&&actions==0);
- wcscpy_s(input,L"不存在的结果");MenuDiscoveryPump();assert(!MenuDiscoveryResults().index.count);
+ wcscpy_s(input,L"不存在的结果");MenuDiscoveryPump();assert(!s_preview.count);
  nextResult=skedit::Result::Cancelled;MenuDiscoveryPump();assert(g_menuSub==3&&g_menuSearch.count==savedCount);
  active=++nextTicket;MenuProcessKey(1);assert(active&&!g_menuSearchRequest);active=0;
  // #31: repeated valid picks return automatically, never grow history.
@@ -231,6 +256,33 @@ int main(){
  MenuOpenPage(kMenuPageHitFeedback);
  assert(!onEnd&&!active&&g_menuCmdStamp==menuClock&&g_menuIgnoreOpenUntil==menuClock+200);
  assert(g_menuVisible&&!g_menuParked&&g_menuPage==kMenuPageHitFeedback&&MenuReturnDepth()==0);
+ // Interrupting an edit releases the ticket without replacing the saved search.
+ // Preview rows must not survive when direct navigation reopens the same subpage.
+ g_menuIgnoreOpenUntil=0;MenuOpenPage(kMenuPageSearch);MenuProcessKey(1);Search(L"HUD");
+ assert(g_menuPage==kMenuPageSearch && !g_menuSub && g_menuSearch.count>5);
+ const auto selectedHud=kMenuDiscoveryEntries[g_menuSearch.results[0].index].target;
+ Paint(); const auto committed=drawn;
+ assert(committed.size()>=6 && committed[3].find(L"[2]")==0);
+ MenuProcessKey(1);wcscpy_s(input,L"镜像");nextResult=skedit::Result::Editing;MenuDiscoveryPump();
+ Paint();assert(active&&drawn.size()>=6&&drawn[3].find(L"[2]")!=0);
+ g_menuIgnoreOpenUntil=0;MenuOpenPage(kMenuPageHitFeedback);assert(!active);
+ g_menuIgnoreOpenUntil=0;MenuOpenPage(kMenuPageSearch);
+ Paint();assert(drawn==committed);
+ int cachedMeasurements=measurements;
+ for(int i=0;i<100;++i)Paint();
+ assert(measurements==cachedMeasurements);
+ MenuProcessKey(2);assert(g_menuPage==selectedHud.page && g_menuSub==selectedHud.sub);
+ // Busy and failed notices last four seconds even across the old 32-bit zero deadline.
+ MenuNavigate(kMenuPageRoot);MenuReturnReset();
+ const wchar_t* original=L"Original";
+ noticeClock=0x100000000ULL-4000; active=++nextTicket;
+ assert(!MenuDiscoveryRequest(true)); active=0;
+ const auto* busy=MenuDiscoveryHeading(original);assert(busy!=original);
+ noticeClock+=3999;assert(!wcscmp(MenuDiscoveryHeading(original),busy));
+ ++noticeClock;assert(MenuDiscoveryHeading(original)==original);
+ assert(MenuDiscoveryRequest(true));nextResult=skedit::Result::Failed;MenuDiscoveryPump();
+ const auto* failed=MenuDiscoveryHeading(original);assert(failed!=original&&wcscmp(failed,busy));
+ noticeClock+=0x80004000ULL;assert(MenuDiscoveryHeading(original)==original);
  // A full return stack is dropped rather than reused: back falls to the page's own target.
  MenuReturnReset();MenuNavigate(kMenuPageRoot);g_menuReturnDepth=kMenuReturnStackCapacity;
  MenuProcessKey(1);assert(g_menuPage==kMenuPagePhilosophy&&g_menuReturnDepth==0);
@@ -249,11 +301,10 @@ class Navigation(unittest.TestCase):
         root_keys = locate("skeeto_menu_shell_pages.cpp").read_text(encoding="utf-8-sig")
         input_runtime = locate("skeeto_menu_input_runtime.cpp").read_text(encoding="utf-8-sig")
         discovery = locate("skeeto_menu_discovery_runtime.cpp").read_text(encoding="utf-8-sig")
-        discovery_body = discovery[discovery.index("static int g_menuSearchRows"):]
+        discovery_body = discovery[discovery.index("using MenuSearchIndex"):]
         fixture = PRELUDE
         fixture += '#include "menu/shell/skeeto_menu_page.h"\n'
         fixture += '#include "menu/shell/skeeto_menu_shell_pages.h"\n'
-        fixture += '#include "menu/shell/skeeto_menu_discovery_host.h"\n'
         fixture += 'MenuReturnFrame g_menuReturnStack[kMenuReturnStackCapacity]{};int g_menuReturnDepth=0;\n'
         fixture += 'void MenuReturnReset(){g_menuReturnDepth=0;g_menuDiscoveryAnchor=-1;}\n'
         fixture += 'int MenuDiscoveryAnchor(){return g_menuDiscoveryAnchor;}\n'
@@ -275,7 +326,7 @@ class Navigation(unittest.TestCase):
         fixture += 'bool SafeMusicApplyMenuAction(SafeMusicMenuAction,int){return false;}void SaveSettings(){++musicSaves;}\n'
         fixture += 'bool MenuSelectChoice(int){return true;}\n'
         fixture += 'bool SafeMusicMenuKey(int digit){' + gen.body(music, r'^bool SafeMusicMenuKey\(int digit\)\s*\{') + '}\n'
-        fixture += 'void MenuProcessKeyImpl(int digit){if(MenuDiscoveryPage(g_menuPage)){MenuDiscoveryKey(digit);return;}if(g_menuPage==kMenuPageCombatVisual&&digit==8){MenuNavigate(kMenuPageSafeMusic);return;}if(SafeMusicMenuKey(digit)||MenuShellRootKey(digit))return;else if(digit==0)MenuNavigate(0);else ++actions;}\n'
+        fixture += 'void MenuProcessKeyImpl(int digit){if(g_menuPage==kMenuPageSearch){MenuDiscoveryKey(digit);return;}if(g_menuPage==kMenuPageCombatVisual&&digit==8){MenuNavigate(kMenuPageSafeMusic);return;}if(SafeMusicMenuKey(digit)||MenuShellRootKey(digit))return;else if(digit==0)MenuNavigate(0);else ++actions;}\n'
         dispatch = locate("skeeto_menu_route_dispatch.cpp").read_text(encoding="utf-8-sig")
         fixture += 'void MenuNavigate(int page,int sub,int navSelection,int anchor){' + gen.body(dispatch, r"^void MenuNavigate\(int page, int sub, int navSelection, int anchor\)\s*\{") + '}\n'
         fixture += block(input_runtime, r'^void MenuReturnFromSearch\(') + '\n'
