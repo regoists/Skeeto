@@ -95,6 +95,7 @@
 #include "clientux/system/skeeto_tank_predict_externs.h"
 #include "clientux/system/skeeto_throw_land_externs.h"
 #include "bus/skeeto_hub_menu_externs.h"
+#include "hud/world/skeeto_world_notice.h"
 #include "hud/world/skeeto_tank_rock_notice.h"
 #include "menu/shell/skeeto_menu_return.h"
 #include "shared/skeeto_acid_externs.h"
@@ -194,6 +195,7 @@
 #include "clientux/scan/skeeto_clientux_scan.h"
 #include "platform/skeeto_career.h"
 #include "platform/skeeto_workshop.h"
+#include "clientux/combat/skeeto_attack_attribution.h"
 #include "bus/skeeto_host.h"
 #include "bus/commands/skeeto_skcmd_register.h"
 #include "bus/skeeto_ui_reload.h"
@@ -412,10 +414,6 @@ bool g_mainUiQuitting=false; // Paint-owned exit presentation.
 bool g_mainUiBackgroundEsc=false;
 std::atomic_bool g_mainUiUnderlay{false}; // Background lifecycle may read this owner.
 void TankSpawnNoticeClear();
-void TankRockNoticeClear();
-void TankRockNoticeClearUser(int userId);
-void TankRockNoticeOnAbilityUse(void* ev);
-
 void SurvivorGlowConfigChanged();
 
 
@@ -565,7 +563,6 @@ bool g_worldHudRealism = false;
 int g_survivorGlowSel = 0;
 #include "shared/skeeto_client_perf_types.h"
 int g_glowStateSel = 0;
-DWORD g_chargerChargeUntil[65]{}; // event-driven Level window; no entity polling
 // local_* INI / necola_autoload → skeeto_listen_local_settings.*
 // Listen-host only: post-hook StartMeleeSwing so cooldown follows scripts/melee
 // stock primary cooldown limits. Default off; remote untouched.
@@ -1681,6 +1678,7 @@ void __fastcall Hooked_LevelInitPreEntity(void* ecx, void* edx, const char* mapN
 	if (g_optClientSilentSi)
 		SilentSiPrepareSounds();
 	WorldNoticeClear();
+	AttackClearMovement();
 	TankRockNoticeClear();
 	WorldTankPredictClear();
 	HazHudClearZones();
@@ -2427,7 +2425,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 		// Paused: the pump itself drops queued work and lets a live overlay expire.
 		HitFeedbackPaintPump();
 		if (!g_optPauseSampling) {
-			WorldNoticeSampleJockeyHeight();
+			AttackSampleJockeyHeight();
 			// Own Tank/Witch damage from local checkpoint fields (Paint thread, O(1) closed).
 			SiHealthCheckpointDmgPaintPump();
 			ElimCkptPaintPump();

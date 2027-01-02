@@ -61,13 +61,13 @@ static void* EntGet(int i){return i==101?origin:nullptr;}
 CASES = r"""
 int main(){
     Event player{"Hunter",109,119,0};
-    OnDeath(&player);
+    ResolvePlayerDeath(&player);
     assert(queued==1 && kind==1 && index==18 && uid==119);
-    playerId=120; OnDeath(&player); // same slot now belongs to somebody else
-    playerId=119; pawn="Charger"; OnDeath(&player);
-    pawn="CTerrorPlayer"; player.name="Survivor"; OnDeath(&player);
-    player.name="Hunter"; player.attacker=3; OnDeath(&player); // not a user ID
-    player.attacker=119;player.attackerentid=3; OnDeath(&player);
+    playerId=120; ResolvePlayerDeath(&player); // same slot now belongs to somebody else
+    playerId=119; pawn="Charger"; ResolvePlayerDeath(&player);
+    pawn="CTerrorPlayer"; player.name="Survivor"; ResolvePlayerDeath(&player);
+    player.name="Hunter"; player.attacker=3; ResolvePlayerDeath(&player); // not a user ID
+    player.attacker=119;player.attackerentid=3; ResolvePlayerDeath(&player);
     assert(queued==1);
     Event zombie{"",3,0,18,0,3};
     ClientUxOnZombieDeath(&zombie);
@@ -80,16 +80,16 @@ int main(){
     assert(queued==3 && index==18 && uid==119);
     Event common{"Infected",109,0,101};
     common.z=116; // Death event reports WorldSpaceCenter, client origin is on the floor.
-    OnDeath(&common);
+    ResolvePlayerDeath(&common);
     assert(queued==4 && kind==2 && index==101 && !uid);
-    common.x=900; OnDeath(&common);
-    common.x=common.y=common.z=0; OnDeath(&common);
+    common.x=900; ResolvePlayerDeath(&common);
+    common.x=common.y=common.z=0; ResolvePlayerDeath(&common);
     common.x=100;common.y=120;common.z=80;
-    common.entityid=102; OnDeath(&common);
-    common.entityid=18; OnDeath(&common);
-    common.entityid=103; OnDeath(&common);
-    common.entityid=101;common.userid=119; OnDeath(&common);
-    common.userid=0;common.attacker=119; OnDeath(&common);
+    common.entityid=102; ResolvePlayerDeath(&common);
+    common.entityid=18; ResolvePlayerDeath(&common);
+    common.entityid=103; ResolvePlayerDeath(&common);
+    common.entityid=101;common.userid=119; ResolvePlayerDeath(&common);
+    common.userid=0;common.attacker=119; ResolvePlayerDeath(&common);
     assert(queued==4 && !clears);
     Event witch{"Witch",119,0,102}; WitchDeath(&witch);
     assert(queued==5 && kind==3 && index==102 && !uid);
@@ -98,24 +98,24 @@ int main(){
     assert(queued==5 && !clears);
     common.attacker=109;player.attacker=109;witch.entityid=102;
     g_optClientCorpseDissolveCi=false;
-    OnDeath(&common);WitchDeath(&witch);
+    ResolvePlayerDeath(&common);WitchDeath(&witch);
     g_optClientCorpseDissolve=false;g_optClientCorpseDissolveCi=true;
-    OnDeath(&player);ClientUxOnZombieDeath(&zombie);
+    ResolvePlayerDeath(&player);ClientUxOnZombieDeath(&zombie);
     g_optClientCorpseDissolveCi=false;
     const int reads=classReads;
-    OnDeath(&common);OnDeath(&player);WitchDeath(&witch);ClientUxOnZombieDeath(&zombie);
+    ResolvePlayerDeath(&common);ResolvePlayerDeath(&player);WitchDeath(&witch);ClientUxOnZombieDeath(&zombie);
     assert(classReads==reads && queued==5 && !clears);
     g_optClientNoCorpseCi=g_optClientCorpseDissolveCi=true;
-    OnDeath(&common);WitchDeath(&witch);
+    ResolvePlayerDeath(&common);WitchDeath(&witch);
     ClientUxOnZombieDeath(&common);
     assert(clears==3 && pulses==3 && queued==5);
     common.attacker=119; // team kills also clean up
-    OnDeath(&common);
-    common.x=800; OnDeath(&common); // unrelated entity
+    ResolvePlayerDeath(&common);
+    common.x=800; ResolvePlayerDeath(&common); // unrelated entity
     assert(clears==4 && pulses==4 && queued==5);
     g_optClientNoCorpseSi=true;
     player.name="Hunter"; player.attacker=119; pawn="CTerrorPlayer";
-    OnDeath(&player);
+    ResolvePlayerDeath(&player);
     zombie.infected_id=3; ClientUxOnZombieDeath(&zombie);
     assert(clears==4 && pulses==6 && queued==5); // no player was hidden
     puts("PASS: local kill attribution, exact CI anchor, Witch identity, SI user/slot checks and off gates");
@@ -125,7 +125,7 @@ int main(){
 
 def main():
     events = locate("skeeto_game_events.cpp")
-    player = require_block(events, r"^static void OnDeath\(")
+    player = require_block(locate("skeeto_player_death.cpp"), r"^static void ResolvePlayerDeath\(")
     dispatch = require_block(events, r"^void GameEventsHandle\(")
     witch = block(dispatch, r'else if \(!strcmp\(n, "witch_killed"\)\) \{')
     common = locate("skeeto_corpse_common.cpp")

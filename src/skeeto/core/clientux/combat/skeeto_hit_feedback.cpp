@@ -42,7 +42,7 @@ bool HitModeCiAllowed() { return g_optHitMode == 2; }
 bool HitModeSiAllowed() { return g_optHitMode != 0; }
 // Any feature that needs local gun/melee attribution via HP proxy or impact stamp.
 static bool NeedGunHitAttribution() {
-	return HitModeSiAllowed() || HitModeCiAllowed() || WorldNoticeAirborneTrackingWanted() || CfXhairWanted() || CfFeedbackWanted();
+	return HitModeSiAllowed() || HitModeCiAllowed() || AttackAirborneTrackingWanted() || CfXhairWanted() || CfFeedbackWanted();
 }
 
 std::atomic<unsigned> g_feedbackQueueEpoch{0};

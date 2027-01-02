@@ -62,7 +62,7 @@ static bool EntRead(void* ent, int off, void* out) {
 static bool ListenIsHost() { return false; }
 static unsigned g_listenSourceEpoch = 0, g_listenSources = 0;
 static unsigned ListenDamageSourceBit(ListenDamageSource) { return 0; }
-static bool WorldNoticeAirborneTrackingWanted() { return airWanted; }
+static bool AttackAirborneTrackingWanted() { return airWanted; }
 static bool g_optSound = true, g_optIcon = true;
 static bool g_menuVisible = false, g_menuParked = false;
 static DWORD g_paintTid = 0, g_lastHitFeedbackAt = 0;
@@ -92,7 +92,7 @@ static void DamageSourceHudOnEvent(int attacker, int damage) { ++damageSourceEve
 static void DamageSourceHudClear() {}
 static void FriendlyFireHudClear() {}
 enum { TW_None, TW_Melee, TW_Saw, TW_Gun };
-struct Entity { int health, team; unsigned char incap; float origin[3]; int weapon, flags, zombieClass; };
+struct Entity { int health, team; unsigned char incap; float origin[3]; int weapon, flags, zombieClass, ability; bool pounce; };
 static Entity pawn{100,2,0,{0,0,0},100}, siPawn{100,3,0,{200,0,0},0}, ffPawn{100,2,0,{200,0,0},0};
 static void* slots[65] = {nullptr, &pawn, &siPawn, &ffPawn};
 static int g_offHealth = offsetof(Entity,health), g_offTeam = offsetof(Entity,team);
@@ -101,9 +101,10 @@ static int g_offIsIncapacitated = offsetof(Entity,incap), g_offZombieClass = -1;
 static int g_offFlags = offsetof(Entity,flags);
 static DWORD g_localAirHitAt[65]{};
 static int g_offLifeState=-1;
-static bool WorldNoticeJockeyHighEnough(int) { return false; }
-static bool hunterLunging = false;
-static bool WorldNoticeReadAttackLeap(void*,int zc) { return zc==3 && hunterLunging; }
+static bool AttackJockeyHighEnough(int) { return false; }
+static bool& hunterLunging = siPawn.pounce;
+static int g_offCustomAbility=offsetof(Entity,ability), g_offIsLunging=offsetof(Entity,pounce);
+static int g_offIsAttemptingToPounce=offsetof(Entity,pounce);
 static const char* weaponClass = "gun";
 static unsigned classQueries = 0, siHits = 0, ffHits = 0, bars = 0, damages = 0, airSamples = 0;
 void HitFeedbackFf(int,float,float,float) { ++ffHits; }
@@ -124,7 +125,8 @@ static void FriendlyFireHudOnEvent(const PlayerInfo& attacker,const PlayerInfo& 
     ++friendlyFireHudEvents; lastHudAttacker=attacker.userid; lastHudLocal=own;
     lastFriendlyHudVictim=victim.userid; lastFriendlyHudDamage=damage;
 }
-static bool EngPlayerInfo(int idx, PlayerInfo* p) { p->userid=idx+100; return true; }
+static int uidOffset=100;
+static bool EngPlayerInfo(int idx, PlayerInfo* p) { p->userid=idx+uidOffset; return true; }
 static int EngPlayerForUserID(int userid) { return userid > 100 && userid <= 164 ? userid - 100 : 0; }
 static int g_hpLocalSiEnt = 0;
 static void* g_hpLocalSiEntity = nullptr;
@@ -153,7 +155,8 @@ static void TeamHudResetRuntimeState() {}
 static int g_hitDetectLogLeft = 0, g_feedbackLogLeft = 0;
 static void LocalPlayNotifySiHp(void*,int,int,int) { ++bars; }
 static void ClientUxDmgOnSi(void*,int,int,int) { if(g_optClientDmgNum) ++damages; }
-static void ClientUxDmgConfirmDeath(int) {}
+static int deathCalls, deathSlot;
+static void ClientUxDmgConfirmDeath(int slot) { ++deathCalls; deathSlot=slot; }
 static DWORD g_meleeKillAt = 0;
 static int g_meleeKillUid = 0;
 static void RefreshLocalUserId() {}
@@ -562,6 +565,46 @@ static bool ExtraCase(int test) {
         siPawn.origin[0]=200; siPawn.origin[1]=80;
         g_lastLocalGunImpactAt=1000; Drop(2,90); DrainHpDropQueue();
         ok &= Check(bars==0 && damages==0 && traceCalls==0,"gun cone retains the original 0.93 cosine threshold");
+    } else if(test==55) {
+        TestEvent event{102};
+        for(int i=0; i<kDamageEventQueueMax; ++i) EnqueueSpecialDeath(event.userid);
+        event.userid=103; EnqueueSpecialDeath(event.userid);
+        event.userid=0; // The listener's event has already expired by Paint.
+        ok &= Check(g_damageEventsPending && g_damageEventCount==64, "death queue cap and pending");
+        DrainDamageEventQueue();
+        ok &= Check(!g_damageEventsPending && deathCalls==64 && deathSlot==2, "death queue owns only copied data; overflow drops newest");
+    } else if(test==56) {
+        TestEvent event{102};
+        EnqueueSpecialDeath(event.userid); ++g_feedbackQueueEpoch; DrainDamageEventQueue();
+        EnqueueSpecialDeath(event.userid); uidOffset=200; DrainDamageEventQueue();
+        uidOffset=100; EnqueueSpecialDeath(event.userid); tickNow+=5001; DrainDamageEventQueue();
+        EnqueueSpecialDeath(event.userid); g_engine=nullptr; DrainDamageEventQueue();
+        ok &= Check(!deathCalls && !g_damageEventsPending, "death confirmation rejects stale epoch, reused slot, timeout and disconnect");
+    } else if(test==57) {
+        TestEvent event{102};
+        g_optPauseSampling=true; EnqueueSpecialDeath(event.userid); g_optPauseSampling=false;
+        g_optClientDmgNum=false; EnqueueSpecialDeath(event.userid);
+        ok &= Check(!g_damageEventsPending, "paused and disabled death events are not queued");
+        g_optClientDmgNum=true; EnqueueSpecialDeath(event.userid);
+        g_optClientDmgNum=false; DrainDamageEventQueue();
+        ok &= Check(!deathCalls && !g_damageEventsPending, "disable cancels pending death confirmation");
+    } else if(test==58) {
+        airWanted=true; g_offZombieClass=offsetof(Entity,zombieClass); siPawn.zombieClass=3;
+        siPawn.ability=4; Entity lunge{}; slots[4]=&lunge;
+        lunge.pounce=true; AttackTrackAirborneHit(&siPawn,2);
+        lunge.pounce=false; tickNow+=250;
+        ok &= Check(VictimWasAirborne(2,false) && !VictimWasAirborne(2,false,false), "local HP history must not leak into remote feed");
+        ++tickNow;
+        ok &= Check(!VictimWasAirborne(2,false), "lunge history expires after 250 ms");
+        g_offLifeState=offsetof(Entity,incap); lunge.pounce=true;
+        siPawn.flags=1;
+        ok &= Check(!VictimWasAirborne(2,false), "live landing cancels a lunge");
+        siPawn.incap=1;
+        ok &= Check(VictimWasAirborne(2,false), "death can clear flags before CLunge");
+        slots[4]=nullptr;
+        ok &= Check(!VictimWasAirborne(2,false), "missing ability cannot grant an airborne kill");
+        hunterLunging=true;
+        ok &= Check(VictimWasAirborne(2,false), "Hunter pounce fallback remains available");
     } else return false;
     return ok;
 }
@@ -617,6 +660,7 @@ class FeedbackDispatch(unittest.TestCase):
         runtime = locate('skeeto_client_runtime.cpp').read_text(encoding='utf-8-sig')
         extracted = required_match(source, r'^static [^;\n]+\bg_inFxPump\s*=\s*false;', label=source_path) + '\n'
         extracted += block(source, r'^static void AssembleSiFx\(') + '\n'
+        extracted += block(attribution, r'^static bool ReadHunterLeap\(') + '\n'
         extracted += block(attribution, r'^void AttackTrackAirborneHit\(') + '\n'
         style = locate('skeeto_style.cpp').read_text(encoding='utf-8-sig')
         extracted += block(style, r'^const char\* DlcPickSound\(') + '\n'
@@ -643,13 +687,14 @@ class FeedbackDispatch(unittest.TestCase):
         for pattern in [r'^static void PushDamageEvent\(',
                         r'^bool ListenDamageSourceAvailable\(',
                         r'^void EnqueueDamageEvent\(',
+                        r'^void EnqueueSpecialDeath\(',
                         r'^static bool DamageEventReadTeam\(']:
             extracted += block(damage_queue, pattern) + '\n'
         extracted += damage_queue[damage_queue.index('struct ReverseFfProbe {'):
                                   damage_queue.index('// A valid event establishes coverage')]
         extracted += block(damage_queue, r'^void DrainDamageEventQueue\(') + '\n'
         extracted += block(source, r'^static void ApplyDlcFx\([^;]+?\) \{') + '\n'
-        for pattern in [r'^void AttackClearAirborneHits\(', r'^void AttackAttributionReset\(',
+        for pattern in [r'^static void AttackClearAirborneHits\(', r'^void AttackAttributionReset\(',
                         r'^bool VictimWasAirborne\(int ve, bool jockey,', r'^bool VictimWasAirborne\(int ve, bool jockey\)',
                         r'^bool ConsumeAirborneKill\(', r'^void AttackOnMeleeKill\(', r'^static bool IsMeleeWeaponName\(', r'^bool EventWeaponIsMelee\(']:
             extracted += block(attribution, pattern) + '\n'
@@ -689,7 +734,7 @@ class FeedbackDispatch(unittest.TestCase):
     def test_dispatch_and_attribution_boundaries(self):
         branches = re.findall(r'^    (?:} else )?if\(([^)]*)\)', QUEUE_CASES, re.M)
         ids = sorted(map(int, re.findall(r'\btest\s*==\s*(\d+)', ' '.join(branches))))
-        self.assertEqual(ids, list(range(4, 55)), 'attribution fixture coverage changed')
+        self.assertEqual(ids, list(range(4, 59)), 'attribution fixture coverage changed')
         for n in ids:
             with self.subTest(case=n):
                 self.case(n)

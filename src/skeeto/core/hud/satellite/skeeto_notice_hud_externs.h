@@ -21,7 +21,6 @@ extern int g_siWarnScale;
 
 void NoticeHudOnTankRockDisabled();
 void NoticeHudClampTankRockNoticeMs();
-void TankRockNoticeClear();
 void ClampTankRockNoticeHud();
 void TankRockNoticeHudInvalidateFont();
 void TankRockNoticeHudResetPos();

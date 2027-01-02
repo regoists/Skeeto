@@ -1,4 +1,5 @@
 #include "bus/skeeto_ui_reload.h"
+#include "hud/world/skeeto_world_notice.h"
 #include "bus/skeeto_ui_reload_bus_externs.h"
 #include "bus/skeeto_host.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
@@ -151,7 +152,7 @@ static void SktUiDropAllFonts() {
 	StaggerHudInvalidateFont();
 	TeamHudInvalidateFonts();
 	TeamWorldHudInvalidateFonts();
-	g_worldKillFont = 0;
+	WorldNoticeInvalidateFont();
 	MateAlertInvalidateFont();
 }
 

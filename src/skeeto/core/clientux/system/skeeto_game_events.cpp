@@ -1,4 +1,5 @@
 #include "hud/world/skeeto_rescue_notice.h"
+#include "hud/world/skeeto_world_notice.h"
 #include "view/skeeto_explosion_flash.h"
 #include "hud/team/skeeto_idle_swap_hud.h"
 #include "macro/skeeto_macro.h"
@@ -13,6 +14,7 @@
 #include "clientux/system/skeeto_local_play.h"
 #include "clientux/combat/skeeto_hit_feedback.h"
 #include "clientux/combat/skeeto_attack_attribution.h"
+#include "clientux/combat/skeeto_player_death.h"
 #include "clientux/combat/skeeto_cf_feedback_runtime.h"
 #include "clientux/combat/skeeto_si_health.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
@@ -39,10 +41,9 @@
 #include "clientux/system/skeeto_tongue_cut.h"
 #include "clientux/system/skeeto_script_extras.h"
 #include "hud/world/skeeto_tank_rock_path.h"
-#include "hud/world/skeeto_corpse_mark.h"
+#include "hud/world/skeeto_tank_rock_notice.h"
 #include "hud/world/skeeto_si_head_mark.h"
 #include "clientux/system/skeeto_script_extras_externs.h"
-#include "settings/skeeto_elim_hud_settings.h"
 #include "clientux/combat/skeeto_client_dmg_num_externs.h"
 #include "clientux/system/skeeto_no_corpse_externs.h"
 #include "clientux/combat/skeeto_stagger_hud.h"
@@ -78,20 +79,10 @@
 #include <algorithm>
 #include <cstring>
 
-static int g_deathLogLeft = 80;
 static int g_evtLogLeft = 80;
-static int g_skipLogLeft = 40;
 volatile LONG g_fireCalls = 0;
 // A witch kill can first arrive as infected_death. Undo that attacker's CI counters.
 static GameEventsCiKillUndo g_ciKillUndo{};
-static ElimTankDedupSlot g_elimTankDedup[4]{}; // overlapping multi-Tank deaths need more than one uid
-static DWORD g_elimTankUnmatchedAt[2][4]{};    // id-less player_death / tank_killed pairing
-
-void ElimTankDedupClear() {
-	memset(g_elimTankDedup, 0, sizeof(g_elimTankDedup));
-	memset(g_elimTankUnmatchedAt, 0, sizeof(g_elimTankUnmatchedAt));
-}
-
 extern int g_witchId[8];
 extern float g_witchFxPos[8][3];
 extern bool g_witchFxPosValid[8];
@@ -124,43 +115,6 @@ static void ElimCreditWitch(void* ev, bool localKill) {
 	ElimPersistMarkChanged();
 }
 
-static bool ElimTankEventIsDup(int uid, int source) {
-	const DWORD now = GetTickCount();
-	if (uid > 0) {
-		int put = 0;
-		for (int i = 0; i < 4; ++i) {
-			if (g_elimTankDedup[i].at && now - g_elimTankDedup[i].at <= 3000u
-				&& g_elimTankDedup[i].uid == uid)
-				return true;
-			if (!g_elimTankDedup[i].at || now - g_elimTankDedup[i].at > 3000u
-				|| g_elimTankDedup[i].at < g_elimTankDedup[put].at)
-				put = i;
-		}
-		g_elimTankDedup[put] = {uid, now};
-		return false;
-	}
-	// Without an id, only pair opposite event sources. Repeated same-source events
-	// can be distinct Tanks on multi-Tank servers and must each remain countable.
-	source = source == 1 ? 1 : 0;
-	const int other = source ^ 1;
-	for (int i = 0; i < 4; ++i) {
-		if (g_elimTankUnmatchedAt[other][i]
-			&& now - g_elimTankUnmatchedAt[other][i] <= 3000u) {
-			g_elimTankUnmatchedAt[other][i] = 0;
-			return true;
-		}
-	}
-	int put = 0;
-	for (int i = 0; i < 4; ++i) {
-		if (!g_elimTankUnmatchedAt[source][i]
-			|| now - g_elimTankUnmatchedAt[source][i] > 3000u
-			|| g_elimTankUnmatchedAt[source][i] < g_elimTankUnmatchedAt[source][put])
-			put = i;
-	}
-	g_elimTankUnmatchedAt[source][put] = now;
-	return false;
-}
-
 static void OnWitchKillFx(void* ev) {
 	if ((!g_optKillFx && !g_optWorldMeleeCrown && !g_optWorldCrown) || !IsLocalWitchKiller(ev)) return;
 
@@ -190,169 +144,13 @@ static void OnWitchKillFx(void* ev) {
 	if (!havePos) return;
 
 	const bool perfect = !melee && EvBool(ev, "oneshot");
-	if ((melee && g_optWorldMeleeCrown) || (!melee && g_optWorldCrown)) {
-		g_worldCrownNotice.world[0] = x;
-		g_worldCrownNotice.world[1] = y;
-		// x/y/z already carries a +40 body lift. Keep the badge around upper torso
-		// rather than another 34 units above it, which disappeared at crown range.
-		g_worldCrownNotice.world[2] = z + 12.f;
-		const DWORD now = SkeetoAnimationMs();
-		g_worldCrownNotice.born = now;
-		g_worldCrownNotice.until = now + 2200u;
-		g_worldCrownKind = melee ? 1 : (perfect ? 3 : 2);
-	}
+	WorldNoticeOnCrown(melee, perfect, x, y, z);
 	if (g_optKillFx) {
 		if (melee)
 			FireFX("melee_crown", x, y, z);
 		else
 			FireFX(perfect ? "perfect_crown" : "crown", x, y, z);
 	}
-}
-
-static void OnDeath(void* ev) {
-	RefreshLocalUserId();
-	const char* vn = EvStr(ev, "victimname");
-	int atk = EvInt(ev, "attacker");
-	int atkEntId = EvInt(ev, "attackerentid");
-	int local = EngLocal();
-	int atkEnt = atk > 0 ? EngPlayerForUserID(atk) : -1;
-
-	if (g_deathLogLeft > 0) {
-		--g_deathLogLeft;
-		Log("player_death vn=%s atkUid=%d atkEnt=%d local=%d localUid=%d atkEntId=%d hs=%d wpn=%s",
-			vn ? vn : "?", atk, atkEnt, local, g_localUserId, atkEntId,
-			EvBool(ev, "headshot") ? 1 : 0,
-			EvStr(ev, "weapon"));
-	}
-
-	// player_death carries user IDs. Cleanup also covers teammates' kills.
-	const bool corpseLocalKill = local > 0 && (atk > 0 ? atkEnt == local : atkEntId == local);
-	if (g_optClientNoCorpseSi || g_optClientNoCorpseCi || (corpseLocalKill && DissAnyWanted()))
-		ClientUxOnCorpsePlayerDeath(ev, vn, corpseLocalKill);
-	if (!vn || !vn[0] || !strcmp(vn, "Infected")) return;
-	WorldNoticeOnPinKill(ev);
-
-	const bool localKill = IsLocalAttacker(ev);
-	if (!localKill && atk != EvInt(ev, "userid"))
-		ChapStatsIdleDeath(atkEnt, atk, vn);
-	// Count the Tank death before the local-killer gate when the user selected the
-	// all-deaths mode. Both event paths share the same userid/time de-dup state.
-	// Checkpoint ledger owns Tank kills when ready (local path); all-deaths mode
-	// still needs the event for non-local Tank credits.
-	if ((g_optElim || HudSuitePartEnabled(HudPartKills)) && !strcmp(vn, "Tank") && (g_elimTankMode == 1 || localKill)
-		&& !ElimTankEventIsDup(EvInt(ev, "userid"), 0)) {
-		if (!(CkptZombieKillsReady() && localKill)) {
-			g_elimTank.fetch_add(1, std::memory_order_relaxed);
-			if (!localKill) ElimPersistMarkChanged();
-		}
-	}
-
-	if (!localKill) {
-		if (g_skipLogLeft > 0 && vn[0]) {
-			--g_skipLogLeft;
-			Log("skip not-local vn=%s atkUid=%d localUid=%d atkEnt=%d local=%d atkEntId=%d",
-				vn, atk, g_localUserId, atkEnt, local, atkEntId);
-		}
-		return;
-	}
-
-    if (g_optClientDmgNum && (!strcmp(vn, "Hunter") || !strcmp(vn, "Jockey")
-        || !strcmp(vn, "Smoker") || !strcmp(vn, "Boomer") || !strcmp(vn, "Spitter")
-        || !strcmp(vn, "Charger") || !strcmp(vn, "Tank"))) EnqueueDamageEvent(ev, true);
-	const bool elimWanted = (g_optElim || HudSuitePartEnabled(HudPartKills));
-	const bool ckptElim = CkptZombieKillsReady();
-	if (elimWanted && !ckptElim)
-		g_elimSi.fetch_add(1, std::memory_order_relaxed);
-	KillStreakHudOnSpecialDeath(vn);
-
-	const bool melee = EventWeaponIsMelee(ev);
-	const bool hs = EvBool(ev, "headshot") || EvInt(ev, "hitgroup", 0) == 1;
-	// HS% denominator excludes melee kills (guns/explosives/etc. only).
-	if (elimWanted && !melee) {
-		g_elimHsPool.fetch_add(1, std::memory_order_relaxed);
-		if (hs)
-			g_elimHs.fetch_add(1, std::memory_order_relaxed);
-	}
-
-	if (elimWanted && melee)
-		g_elimSiMelee.fetch_add(1, std::memory_order_relaxed);
-
-	const bool hunterOrJockey = !strcmp(vn, "Hunter") || !strcmp(vn, "Jockey");
-	int ve = 0;
-	bool airborne = false;
-	if (hunterOrJockey && WorldNoticeAirborneTrackingWanted()) {
-		ve = EngPlayerForUserID(EvInt(ev, "userid"));
-		airborne = ConsumeAirborneKill(ve, !strcmp(vn, "Jockey"));
-	}
-	bool chargerLevel = false;
-	if (!strcmp(vn, "Charger") && melee && WorldNoticeChargerTrackingWanted()) {
-		if (ve <= 0) ve = EngPlayerForUserID(EvInt(ev, "userid"));
-		chargerLevel = WorldNoticeWasCharging(ve);
-	}
-	if (elimWanted && hunterOrJockey && airborne) {
-		if (melee)
-			g_elimMeleeSkeet.fetch_add(1, std::memory_order_relaxed);
-		else
-			g_elimSkeet.fetch_add(1, std::memory_order_relaxed);
-	}
-	if (elimWanted)
-		ElimPersistMarkChanged();
-	const float victimX = EvFloat(ev, "victim_x");
-	const float victimY = EvFloat(ev, "victim_y");
-	const float victimZ = EvFloat(ev, "victim_z");
-	if (DamageKillHudWanted() && (!strcmp(vn, "Hunter") || !strcmp(vn, "Jockey")
-		|| !strcmp(vn, "Smoker") || !strcmp(vn, "Boomer") || !strcmp(vn, "Spitter")
-		|| !strcmp(vn, "Charger") || !strcmp(vn, "Tank"))) {
-		const int victim = ve > 0 ? ve : EngPlayerForUserID(EvInt(ev, "userid"));
-		const float p[]{victimX, victimY, victimZ};
-		DamageKillHudOnKill(!strcmp(vn, "Tank") ? DamageKillTier::Boss : DamageKillTier::Special, victim, p, hs);
-	}
-	if (hunterOrJockey && airborne && melee && g_optWorldMeleeSkeet) {
-		if (WorldNoticeSnapshotInfected(&g_worldMeleeSkeetNotice, ve, victimX, victimY, victimZ))
-			g_worldMeleeSkeetNotice.world[2] -= 22.f;
-	}
-	if (hunterOrJockey && airborne && !melee && g_optWorldSkeet)
-		WorldNoticeSnapshotInfected(&g_worldSkeetNotice, ve, victimX, victimY, victimZ);
-	if (chargerLevel && g_optWorldLevel) {
-		if (WorldNoticeSnapshotInfected(&g_worldLevelNotice, ve, victimX, victimY, victimZ))
-			g_worldLevelNotice.world[2] -= 18.f;
-	}
-
-	HitFeedbackOnKill(ev, true); // special infected — HUD kill/headshot (ci/si)
-	if (g_optParry) {
-		bool parryAir = airborne;
-		bool parryLevel = chargerLevel;
-		if (!parryAir && hunterOrJockey && (g_optParrySkeet || g_optParryMeleeSkeet)) {
-			if (ve <= 0) ve = EngPlayerForUserID(EvInt(ev, "userid"));
-			parryAir = VictimWasAirborne(ve, !strcmp(vn, "Jockey"));
-		}
-		if (!parryLevel && !strcmp(vn, "Charger") && melee && g_optParryLevel) {
-			if (ve <= 0) ve = EngPlayerForUserID(EvInt(ev, "userid"));
-			parryLevel = WorldNoticeChargeWindow(ve);
-		}
-		ScriptExtrasOnLocalKill(vn, melee, parryAir, parryLevel, hunterOrJockey);
-	}
-	if (!g_optKillFx) return;
-
-	float x = EvFloat(ev, "victim_x"), y = EvFloat(ev, "victim_y"), z = EvFloat(ev, "victim_z");
-
-	if (!strcmp(vn, "Charger")) {
-		if (chargerLevel) FireFX("level", x, y, z);
-		else if (hs) FireFX("crit_text", x, y, z);
-		return;
-	}
-	if (hunterOrJockey) {
-		// Only skeet / melee_skeet when actually airborne — ground melee must NOT count.
-		if (airborne) {
-			if (melee) FireFX(hs ? "headshot_skeet" : "melee_skeet", x, y, z);
-			else if (hs) FireFX("headshot_skeet", x, y, z);
-			else FireFX("skeet", x, y, z);
-		} else if (hs) {
-			FireFX("crit_text", x, y, z);
-		}
-		return;
-	}
-	if (hs) FireFX("crit_text", x, y, z);
 }
 
 static void OnZombieDeathHud(void* ev) {
@@ -441,9 +239,7 @@ static void OnTongue(void* ev) {
 	if (!EntReadable(e) || g_offOrigin < 0 || g_offOrigin > 0x4000) return;
 	float* o = (float*)((uint8_t*)e + g_offOrigin);
 	if (!PtrCommitted(o)) return;
-	if (g_optWorldTongueCut
-		&& WorldNoticeSnapshotInfected(&g_worldTongueCutNotice, se, o[0], o[1], o[2]))
-		g_worldTongueCutNotice.world[2] += 28.f;
+	WorldNoticeOnTongueCut(se, o);
 	if (g_optKillFx)
 		FireFX("tongue_cut", o[0], o[1], o[2] + 64.f);
 }
@@ -467,11 +263,12 @@ static void MainUiHubServerSpawn(void* ev) {
 void GameEventsHandle(void* ev) {
 	if (!ev || !g_ready.load() || !g_run.load(std::memory_order_relaxed)) return;
 	const char* n = EvName(ev);
+	const bool playerDeath = n && !strcmp(n, "player_death");
 	if (n && !strcmp(n,"break_prop")) ExplosionFlashBreak(EvInt(ev, "entindex"));
 	if (n && (!strcmp(n,"round_start") || !strcmp(n,"round_end")
 		|| !strcmp(n,"game_newmap") || !strcmp(n,"map_transition") || !strcmp(n,"mission_lost")))
 		TpsAimRequestReset(); // No engine access on Event thread.
-	else if (n && (!strcmp(n,"player_spawn") || !strcmp(n,"player_death") || !strcmp(n,"player_team"))) {
+	else if (n && (!strcmp(n,"player_spawn") || playerDeath || !strcmp(n,"player_team"))) {
 		TpsAimOnPlayerLifecycle(EvInt(ev, "userid", 0));
 	}
 	if (n && !strcmp(n, "player_hurt_concise") && SkeetoFeaturesOn())
@@ -501,7 +298,7 @@ void GameEventsHandle(void* ev) {
 		ClientUxDissolveOnPlayerSpawn(ev);
 	// Preserve cached HP life boundaries through a global off/on transition too.
 	if (n && !strcmp(n, "player_spawn")) SiHealthOnHpLifeEvent(ev, true);
-	else if (n && !strcmp(n, "player_death")) SiHealthOnHpLifeEvent(ev, false);
+	else if (playerDeath) SiHealthOnHpLifeEvent(ev, false);
 	if (!SkeetoFeaturesOn()) return;
 	CrashMark(kGameEventsBcEvent);
 	if (!n) return;
@@ -515,6 +312,10 @@ void GameEventsHandle(void* ev) {
 	if (n && (!strcmp(n, "mission_lost")
 		|| !strcmp(n, "map_transition") || !strcmp(n, "round_end")))
 		LaserRoundRequestClear();
+	if (playerDeath) {
+		DispatchPlayerDeath(ev);
+		return;
+	}
 	if (g_chapStatsSettings.enabled) ChapStatsOnEvent(n, ev); // counters only; returns at once when off
 	// A pending old-chapter freeze must precede timing reset on round_start.
 	if (!strcmp(n, "round_start") || !strcmp(n, "game_newmap"))
@@ -528,18 +329,8 @@ void GameEventsHandle(void* ev) {
 		GameEventsLocalPlayOnPlayerSay(ev);
 	}
 	else if (!strcmp(n, "player_spawn")) {
-		WorldNoticeClearJockeyHeight(EngPlayerForUserID(EvInt(ev, "userid", 0)));
+		AttackClearJockeyHeight(EngPlayerForUserID(EvInt(ev, "userid", 0)));
 		SilentSiOnPlayerSpawn(ev);
-	}
-	else if (!strcmp(n, "player_death")) {
-		CorpseMarkNoteDeath();
-		WorldNoticeOnTankKilled(ev);
-		WorldNoticeOnTankSlayer(ev);
-		StaggerHudOnPlayerDeath(ev);
-		// KillFeed reads the airborne hit before OnDeath consumes it.
-		KillFeedOnPlayerDeath(ev);
-		OnDeath(ev);
-		TabBoardOnPlayerDeath(ev);
 	}
 	else if (!strcmp(n, "charger_killed") || !strcmp(n, "hunter_headshot") || !strcmp(n, "jockey_headshot")) {
 		KillFeedOnGoldEvent(ev, n);
@@ -578,7 +369,7 @@ void GameEventsHandle(void* ev) {
 		WorldNoticeOnControlStarted(ev, kWorldPinJockey);
 	else if (!strcmp(n, "charger_carry_start")) {
 		WorldNoticeOnControlStarted(ev, kWorldPinCharger);
-		WorldNoticeOnChargerCharge(ev, false);
+		AttackOnChargerCharge(ev, false);
 	}
 	else if (!strcmp(n, "charger_pummel_start"))
 		WorldNoticeOnControlStarted(ev, kWorldPinCharger);
@@ -598,9 +389,9 @@ void GameEventsHandle(void* ev) {
 	else if (!strcmp(n, "defibrillator_used")) WorldNoticeOnDefibSuccess(ev);
 	else if (!strcmp(n, "player_now_it")) WorldNoticeOnBile(ev, true);
 	else if (!strcmp(n, "player_no_longer_it")) WorldNoticeOnBile(ev, false);
-	else if (!strcmp(n, "charger_charge_start")) WorldNoticeOnChargerCharge(ev, true);
+	else if (!strcmp(n, "charger_charge_start")) AttackOnChargerCharge(ev, true);
 	else if (!strcmp(n, "charger_charge_end"))
-		WorldNoticeOnChargerCharge(ev, false);
+		AttackOnChargerCharge(ev, false);
 	else if (!strcmp(n, "witch_spawn")) {
 		GameEventsLocalPlayOnWitchSpawn(ev);
 		int wid = EvInt(ev, "witchid");
@@ -647,6 +438,7 @@ void GameEventsHandle(void* ev) {
 		g_overlayBoundaryClearPending.store(true, std::memory_order_release);
 		ClientUxClearNoCorpseTracks();
 		WorldNoticeClear();
+		AttackClearMovement();
 		KillStreakHudClear();
 		ClientUxClearScreenFade();
 		ClientUxClearDelayedSfx();
@@ -684,6 +476,7 @@ void GameEventsHandle(void* ev) {
 		TongueDodgeReset();
 		g_overlayBoundaryClearPending.store(true, std::memory_order_release);
 		WorldNoticeClear();
+		AttackClearMovement();
 		TankRockNoticeClear();
 		WitchStartleHudClear();
 		VoiceHudClear();
@@ -712,6 +505,7 @@ void GameEventsHandle(void* ev) {
 		TongueDodgeReset();
 		g_overlayBoundaryClearPending.store(true, std::memory_order_release);
 		WorldNoticeClear();
+		AttackClearMovement();
 		TankRockNoticeClear();
 		WorldTankPredictClear();
 		WitchStartleHudClear();
@@ -739,6 +533,7 @@ void GameEventsHandle(void* ev) {
 		TongueDodgeReset();
 		g_overlayBoundaryClearPending.store(true, std::memory_order_release);
 		WorldNoticeClear();
+		AttackClearMovement();
 		TankRockNoticeClear();
 		WorldTankPredictClear();
 		WitchStartleHudClear();
@@ -784,22 +579,7 @@ void GameEventsHandle(void* ev) {
 		}
 	}
 	else if (!strcmp(n, "tank_killed")) {
-		TankRockNoticeClearUser(EvInt(ev, "userid"));
-		if (DamageKillHudWanted() && IsLocalAttacker(ev)) {
-			const int victim = EngPlayerForUserID(EvInt(ev, "userid"));
-			if (victim > 0) DamageKillHudOnKill(DamageKillTier::Boss, victim, nullptr, false);
-		}
-		BossDmgBoardOnTankKilled(EvInt(ev, "userid", 0));
-		// AI Tank often fires both player_death(Tank) and tank_killed. Credit once
-		// per userid in a 3s window; do not wait 1s in Paint.
-		if ((g_optElim || HudSuitePartEnabled(HudPartKills)) && (g_elimTankMode == 1 || IsLocalAttacker(ev))
-			&& !ElimTankEventIsDup(EvInt(ev, "userid"), 1)) {
-			const bool localKill = IsLocalAttacker(ev);
-			if (!(CkptZombieKillsReady() && localKill)) {
-				g_elimTank.fetch_add(1, std::memory_order_relaxed);
-				ElimPersistMarkChanged();
-			}
-		}
+		DispatchTankKill(ev);
 	}
 	else if (!strcmp(n, "tank_frustrated")) {
 		TankRockNoticeClearUser(EvInt(ev, "userid"));

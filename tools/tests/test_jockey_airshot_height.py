@@ -39,7 +39,16 @@ static void* EntGet(int slot){return slot==2?&pawn:nullptr;}
 static bool EntNetDormant(int slot){assert(slot==2);return dormant;}
 static int EntIndexFromHandle(int h){return h;}
 static bool SkeetoFeaturesOn(){return true;}
-static bool WorldNoticeAirborneTrackingWanted(){return tracking;}
+static bool AttackAirborneTrackingWanted(){return tracking;}
+static DWORD g_localAirHitAt[65]{};
+static DWORD g_chargerChargeUntil[65]{};
+static bool AttackChargerTrackingWanted(){return tracking;}
+static int EngPlayerForUserID(int uid){return uid == userid ? 2 : 0;}
+struct Event { int user, attacker; };
+static int EvInt(void* ev,const char* key) {
+    const auto& e=*static_cast<Event*>(ev);
+    return !strcmp(key,"userid") ? e.user : e.attacker;
+}
 static bool EngTraceLine(const float* a,const float* b,unsigned mask,void* skip,TraceResultPod* out){
     assert(a[0]==b[0] && a[1]==b[1] && a[2]>b[2] && skip==&pawn && (mask & kContentsMoveable));
     ++calls;
@@ -52,47 +61,72 @@ static bool EngTraceLine(const float* a,const float* b,unsigned mask,void* skip,
 
 CASES = r"""
 int main() {
-    auto sample=[](float z){ pawn.feet[2]=z; clockMs+=25; WorldNoticeSampleJockeyHeight(); };
-    sample(3); assert(!WorldNoticeJockeyHighEnough(2,userid));
-    sample(14); assert(!WorldNoticeJockeyHighEnough(2,userid));
-    sample(15); assert(WorldNoticeJockeyHighEnough(2,userid));
-    sample(36); assert(WorldNoticeJockeyHighEnough(2,userid));
-    assert(!WorldNoticeJockeyHighEnough(2,userid+1));
-    pawn.feet[2]=14; pawn.life=1; assert(!WorldNoticeJockeyHighEnough(2,userid));
-    pawn.feet[2]=33; assert(WorldNoticeJockeyHighEnough(2,userid));
-    clockMs+=61; assert(!WorldNoticeJockeyHighEnough(2,userid));
-    pawn.life=0; sample(36); pawn.flags=1; assert(!WorldNoticeJockeyHighEnough(2,userid));
-    pawn.flags=0; edgeZ=22; sample(36); assert(!WorldNoticeJockeyHighEnough(2,userid));
-    edgeZ=0; embedded=true; sample(36); assert(!WorldNoticeJockeyHighEnough(2,userid));
-    embedded=false; canTrace=false; sample(36); assert(!WorldNoticeJockeyHighEnough(2,userid));
-    canTrace=true; sample(99); assert(WorldNoticeJockeyHighEnough(2,userid));
+    auto sample=[](float z){ pawn.feet[2]=z; clockMs+=25; AttackSampleJockeyHeight(); };
+    sample(3); assert(!AttackJockeyHighEnough(2,userid));
+    sample(14); assert(!AttackJockeyHighEnough(2,userid));
+    sample(15); assert(AttackJockeyHighEnough(2,userid));
+    sample(36); assert(AttackJockeyHighEnough(2,userid));
+    assert(!AttackJockeyHighEnough(2,userid+1));
+    pawn.feet[2]=14; pawn.life=1; assert(!AttackJockeyHighEnough(2,userid));
+    pawn.feet[2]=33; assert(AttackJockeyHighEnough(2,userid));
+    clockMs+=61; assert(!AttackJockeyHighEnough(2,userid));
+    pawn.life=0; sample(36); pawn.flags=1; assert(!AttackJockeyHighEnough(2,userid));
+    pawn.flags=0; edgeZ=22; sample(36); assert(!AttackJockeyHighEnough(2,userid));
+    edgeZ=0; embedded=true; sample(36); assert(!AttackJockeyHighEnough(2,userid));
+    embedded=false; canTrace=false; sample(36); assert(!AttackJockeyHighEnough(2,userid));
+    canTrace=true; sample(99); assert(AttackJockeyHighEnough(2,userid));
     // Ride latch: attached jockeys are airborne but never count as skeets, even after
     // m_jockeyVictim clears on death before the kill consumer reads the sample.
-    pawn.victim=3; sample(99); assert(!WorldNoticeJockeyHighEnough(2,userid));
-    pawn.victim=0; assert(!WorldNoticeJockeyHighEnough(2,userid));
-    clockMs+=201; assert(!WorldNoticeJockeyHighEnough(2,userid));
-    sample(99); assert(WorldNoticeJockeyHighEnough(2,userid));
-    pawn.victim=3; assert(!WorldNoticeJockeyHighEnough(2,userid));
+    pawn.victim=3; sample(99); assert(!AttackJockeyHighEnough(2,userid));
+    pawn.victim=0; assert(!AttackJockeyHighEnough(2,userid));
+    clockMs+=201; assert(!AttackJockeyHighEnough(2,userid));
+    sample(99); assert(AttackJockeyHighEnough(2,userid));
+    pawn.victim=3; assert(!AttackJockeyHighEnough(2,userid));
     pawn.victim=0;
-    WorldNoticeClearJockeyHeight(2); assert(!WorldNoticeJockeyHighEnough(2,userid));
-    pawn.zombieClass=3; calls=0; sample(70); assert(!calls && !WorldNoticeJockeyHighEnough(2,userid));
+    AttackClearJockeyHeight(2); assert(!AttackJockeyHighEnough(2,userid));
+    pawn.zombieClass=3; calls=0; sample(70); assert(!calls && !AttackJockeyHighEnough(2,userid));
     pawn.zombieClass=5; tracking=false; sample(70); assert(!calls);
-    g_optParry=true; sample(70); assert(calls==5 && WorldNoticeJockeyHighEnough(2,userid));
+    g_optParry=true; sample(70); assert(calls==5 && AttackJockeyHighEnough(2,userid));
+    Event event{userid,0};
+    AttackOnChargerCharge(&event,true);
+    assert(!AttackWasCharging(2) && AttackChargeWindow(2));
+    tracking=true;
+    clockMs+=8000; assert(AttackWasCharging(2));
+    ++clockMs; assert(!AttackWasCharging(2));
+    event={0,2}; // Raw slot fallback when a server omits the userid.
+    AttackOnChargerCharge(&event,false);
+    clockMs+=450; assert(AttackWasCharging(2));
+    ++clockMs; assert(!AttackWasCharging(2));
+    AttackOnChargerCharge(&event,true); g_localAirHitAt[2]=clockMs;
+    AttackClearUnusedTrackers(); assert(AttackChargeWindow(2) && g_localAirHitAt[2]);
+    tracking=false;
+    AttackClearUnusedTrackers(); assert(!AttackChargeWindow(2) && !g_localAirHitAt[2]);
+    tracking=true; sample(70);
+    AttackOnChargerCharge(&event,true); g_localAirHitAt[2]=clockMs;
+    AttackClearMovement();
+    assert(!AttackChargeWindow(2) && !g_localAirHitAt[2] && !AttackJockeyHighEnough(2,userid));
 }
 """
 
 if __name__ == "__main__":
-    source = locate("skeeto_world_notice.cpp").read_text(encoding="utf-8-sig")
-    state = source[source.index("struct JockeyHeightSample"):source.index("WorldNoticeState g_worldFfNotice")]
+    source = locate("skeeto_attack_attribution.cpp").read_text(encoding="utf-8-sig")
+    resolver = locate("skeeto_event_player.cpp").read_text(encoding="utf-8-sig")
+    state = block(resolver, r"^int EventPlayerSlot\(") + "\n" + source[source.index("struct JockeyHeightSample"):source.index("void AttackClearMovement()")]
     body = "\n".join(block(source, pattern) for pattern in (
+        r"^static void AttackClearAirborneHits\(",
+        r"^void AttackClearMovement\(",
+        r"^void AttackClearUnusedTrackers\(",
+        r"^void AttackOnChargerCharge\(",
+        r"^bool AttackChargeWindow\(",
+        r"^bool AttackWasCharging\(",
         r"^static bool JockeyIsRidingSurvivor\(",
         r"^static bool JockeyFootprintClearsGround\(",
-        r"^void WorldNoticeSampleJockeyHeight\(",
-        r"^bool WorldNoticeJockeyHighEnough\(",
+        r"^void AttackSampleJockeyHeight\(",
+        r"^bool AttackJockeyHighEnough\(",
     ))
     killfeed = locate("skeeto_killfeed_mod.cpp").read_text(encoding="utf-8-sig")
     gold = block(killfeed, r"^void KillFeedOnGoldEvent\(").split('"jockey_headshot"', 1)[1]
-    assert gold.index("WorldNoticeJockeyHighEnough(") < gold.index("KillFeedMarkJockeyHead(")
+    assert gold.index("AttackJockeyHighEnough(") < gold.index("KillFeedMarkJockeyHead(")
     with tempfile.TemporaryDirectory(prefix="skeeto-jockey-height-") as temp:
         compile_run(PRELUDE + state + body + CASES, Path(temp))
-    print("PASS Jockey airshot: 15u threshold, ride exclusion, ledges, landings, failed traces, expiry, and isolation")
+    print("PASS Jockey airshot: 15u threshold, ride exclusion, ledges, landings, failed traces, expiry, charge fallback and boundary reset")

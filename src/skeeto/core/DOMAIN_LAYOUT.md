@@ -12,7 +12,7 @@ This is the directory map for `src/skeeto/core/`. For specific owners and entry 
 | `bus/helpers/` | Engine, memory-read, and Surface adapters. |
 | `chapstats/` | Chapter records, score, checkpoint reads, panel data, and settlement. |
 | `clientux/` | Client-side features; subdomains below own their behavior and runtime state. |
-| `clientux/combat/` | Damage events and feedback (including its asset catalog and selection), damage numbers, special-infected health, and throw feedback. `skeeto_attack_attribution` owns attack classification and airborne hit history. Chapter stats and kill feed read it before the death handler consumes a hit. |
+| `clientux/combat/` | Damage events and feedback (including its asset catalog and selection), damage numbers, special-infected health, and throw feedback. `skeeto_attack_attribution` owns Hunter, Jockey and Charger movement evidence. `skeeto_player_death` orders chapter stats and kill feed reads before consuming a local hit and notifying TAB. Only copied victim IDs enter the damage confirmation queue. |
 | `clientux/listen/` | Listen-server runtime, director features, and the AI Smoker spawn gate. |
 | `clientux/loading/` | Fast Load controllers, experiments, game-thread pump and load timing. Menu and settings use their owner-facing interfaces. |
 | `clientux/music/` | Gameplay music policy, including saferoom and last-survivor triggers and presentation. |
@@ -25,7 +25,7 @@ This is the directory map for `src/skeeto/core/`. For specific owners and entry 
 | `hud/interaction/` | Shared screen and world progress rendering. Holds the two texture caches and the live crop, marker and countdown logic. |
 | `hud/suites/` | Selectable survivor HUD suites: the registry and narrow public interface at the root, the shared runtime in `common/`, and one directory per suite. See [HUD suites](#hud-suites). |
 | `hud/team/` | Teammate data and cards, mate alerts, and equipment icon selection and rendering. Icon rendering does not own the teammate roster or inventory cache. |
-| `hud/world/` | Map, route, director, boss, and world notices. World notice badge rendering lives in `skeeto_world_notice.cpp`; preset materials are tracked in Skeeto-Assets under `assets/materials/skeeto/world_notice/`. |
+| `hud/world/` | Map, route, director, boss, and world notices. The world notice owner handles marker creation, expiry, disable cleanup and drawing in `skeeto_world_notice.cpp`. Preset materials are tracked in Skeeto-Assets under `assets/materials/skeeto/world_notice/`. |
 | `killfeed/` | Kill feed events, presentation, and configuration normalization. |
 | `menu/` | Settings menu shell and feature pages. |
 | `menu/pages/` | Feature pages and their action handlers. |

@@ -1,4 +1,5 @@
 #include "menu/pages/skeeto_elim_menu.h"
+#include "clientux/combat/skeeto_attack_attribution.h"
 #include "menu/shell/skeeto_menu_input_runtime.h"
 #include "hud/satellite/skeeto_elim_persist.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
@@ -74,7 +75,7 @@ bool ElimHudMenuKey(int digit) {
 				ElimPersistDeactivate();
 			}
 		}
-		WorldNoticeClearUnusedTrackers();
+		AttackClearUnusedTrackers();
 		break;
 	case ElimHudMenuAction::CycleMode:
 		return MenuSelectChoice(digit);

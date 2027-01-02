@@ -11,9 +11,4 @@ struct GameEventsCiKillUndo {
 	bool valid = false;
 };
 
-struct ElimTankDedupSlot {
-	int uid = 0;
-	DWORD at = 0;
-};
-
 constexpr int kGameEventsBcEvent = 2; // matches kBcEvent in skeeto_client_runtime.cpp

@@ -1,3 +1,5 @@
+#include "bus/helpers/skeeto_event_player.h"
+#include "hud/world/skeeto_world_notice.h"
 #include "clientux/listen/skeeto_listen_director.h"
 #include "hud/team/skeeto_idle_swap_hud.h"
 #include "shared/skeeto_animation_clock.h"
@@ -502,7 +504,7 @@ void WitchStartleOnEvent(void* ev) {
 	if (!g_optWitchStartleHud && !g_optWorldWitchStartle) return;
 	if (!ev || !SkeetoFeaturesOn()) return;
 	if (!EvBool(ev, "first", true)) return;
-	const int ent = WorldNoticeEventPlayer(ev, "userid");
+	const int ent = EventPlayerSlot(ev, "userid");
 	if (ent <= 0) return;
 	void* e = EntGet(ent);
 	if (!EntReadable(e) || g_offTeam < 0 || g_offTeam > 0x4000) return;
@@ -510,7 +512,7 @@ void WitchStartleOnEvent(void* ev) {
 	if (!PtrCommitted(team) || *team != 2) return;
 
 	wchar_t name[24]{};
-	WitchStartleFillName(ent, e, name, 24);
+	if (g_optWitchStartleHud) WitchStartleFillName(ent, e, name, 24);
 	const DWORD now = SkeetoAnimationMs();
 	if (g_optWitchStartleHud) {
 		g_witchStartleT0 = now;
@@ -518,17 +520,6 @@ void WitchStartleOnEvent(void* ev) {
 		wcsncpy(g_witchStartleName, name[0] ? name : UiText(UiId::Text_d455cf05, L"幸存者"), 23);
 		g_witchStartleName[23] = 0;
 	}
-	if (g_optWorldWitchStartle && WorldNoticeSurvivorEnt(ent)) {
-		int slot = -1;
-		for (int i = 0; i < kTeamHudMax; ++i) {
-			if (g_worldWitchStartleNotice[i].ent == ent) { slot = i; break; }
-			if (slot < 0 && !g_worldWitchStartleNotice[i].until) slot = i;
-		}
-		if (slot < 0) slot = 0;
-		g_worldWitchStartleNotice[slot].ent = ent;
-		g_worldWitchStartleNotice[slot].born = now;
-		g_worldWitchStartleNotice[slot].until = now + 5000u;
-		g_worldWitchStartleAny = true;
-	}
+	if (g_optWorldWitchStartle && WorldNoticeSurvivorEnt(ent)) WorldNoticeOnWitchStartle(ent, now);
 	Log("witch_harasser_set first=1 ent=%d", ent);
 }

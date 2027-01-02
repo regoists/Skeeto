@@ -40,7 +40,7 @@ int g_ckptWitchCachedId = 0;
 int g_ckptTankCachedId = 0;
 
 static bool NeedHealthProxyWorkLocal() {
-	return HitModeSiAllowed() || WorldNoticeAirborneTrackingWanted() || CfFeedbackWanted();
+	return HitModeSiAllowed() || AttackAirborneTrackingWanted() || CfFeedbackWanted();
 }
 
 static void LocalPlayResolveClientProps();
@@ -199,7 +199,7 @@ static void HookedHealthProxy(const void* pData, void* pStruct, void* pOut) {
 	job.newHp = newHp;
 	job.team = team;
 	job.gun = recentGun ? 1 : 0;
-	if (team == 3 && (HitModeSiAllowed() || g_optClientInfectedHp || (g_optClientDmgNum || DamageKillHudNeedsSpecialDamage()) || WorldNoticeAirborneTrackingWanted())) {
+	if (team == 3 && (HitModeSiAllowed() || g_optClientInfectedHp || (g_optClientDmgNum || DamageKillHudNeedsSpecialDamage()) || AttackAirborneTrackingWanted())) {
 		EnqueueHpDrop(job);
 	}
 }
@@ -612,7 +612,7 @@ void DrainHpDropQueue() {
 			int* pt = (int*)((uint8_t*)e + g_offTeam);
 			if (!PtrCommitted(pt) || *pt != j.team) continue;
 		}
-		if (HitModeSiAllowed() || g_optClientInfectedHp || (g_optClientDmgNum || DamageKillHudNeedsSpecialDamage()) || WorldNoticeAirborneTrackingWanted())
+		if (HitModeSiAllowed() || g_optClientInfectedHp || (g_optClientDmgNum || DamageKillHudNeedsSpecialDamage()) || AttackAirborneTrackingWanted())
 			OnSiHealthDecreased(e, j.objectId, j.oldHp, j.newHp, j.gun != 0, aim);
 	}
 }

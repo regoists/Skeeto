@@ -504,7 +504,7 @@ static void TongueCutStepSmoker(TongueCutSmoker& s, int local, const float* eye,
 		s.ent = 0;
 		return;
 	}
-	// 与 WorldNoticeReadAttackLeap 相同：m_customAbility 句柄 → 技能实体（这里是 CTongue）。
+	// 与 ReadHunterLeap 相同：m_customAbility 句柄 → 技能实体（这里是 CTongue）。
 	const int* abHandle = (const int*)(b + g_offCustomAbility);
 	if (!PtrCommitted(abHandle)) return;
 	const int abIdx = EntIndexFromHandle(*abHandle);

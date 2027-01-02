@@ -1,4 +1,5 @@
 #include "clientux/combat/skeeto_attack_attribution.h"
+#include "hud/world/skeeto_world_notice.h"
 #include "clientux/combat/skeeto_damage_events_queue.h"
 #include "clientux/combat/skeeto_cf_feedback_runtime.h"
 #include "clientux/combat/skeeto_client_dmg_num_externs.h"
@@ -115,12 +116,25 @@ void EnqueueListenDamageEvent(void* ev, bool infected) {
     PushListenDamage(r);
 }
 
-void EnqueueDamageEvent(void* ev, bool siDeath){
- if(g_optPauseSampling||(siDeath ? !g_optClientDmgNum : !DamageEventQueueWanted())||!ev)return;DamageEventRecord r{};r.sampledAt=GetTickCount();
- r.victimUserId=EvInt(ev,"userid",0);r.attackerEntId=EvInt(ev,"attackerentid",0);r.damage=EvInt(ev,"dmg_health",0);
- r.siDeath=siDeath;
- if(r.victimUserId<=0||(!siDeath&&(r.attackerEntId<0||r.attackerEntId>=2048||r.damage<=0)))return;
- PushDamageEvent(r);
+void EnqueueDamageEvent(void* ev) {
+    if (g_optPauseSampling || !DamageEventQueueWanted() || !ev) return;
+    DamageEventRecord event{};
+    event.sampledAt = GetTickCount();
+    event.victimUserId = EvInt(ev, "userid", 0);
+    event.attackerEntId = EvInt(ev, "attackerentid", 0);
+    event.damage = EvInt(ev, "dmg_health", 0);
+    if (event.victimUserId <= 0 || event.attackerEntId < 0 || event.attackerEntId >= 2048 || event.damage <= 0)
+        return;
+    PushDamageEvent(event);
+}
+
+void EnqueueSpecialDeath(int victimUserId) {
+    if (g_optPauseSampling || !g_optClientDmgNum || victimUserId <= 0) return;
+    DamageEventRecord event{};
+    event.sampledAt = GetTickCount();
+    event.victimUserId = victimUserId;
+    event.siDeath = true;
+    PushDamageEvent(event);
 }
 
 

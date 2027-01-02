@@ -1,3 +1,5 @@
+#include "bus/helpers/skeeto_event_player.h"
+#include "hud/world/skeeto_world_notice.h"
 #include "hud/world/skeeto_rescue_notice.h"
 #include "clientux/combat/skeeto_attack_attribution.h"
 #include "hud/shared/skeeto_world_hud_scale.h"
@@ -18,9 +20,6 @@
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
 #include "shared/skeeto_runtime.h"
-#include "shared/skeeto_trace_types.h"
-#include "clientux/system/skeeto_script_extras_externs.h"
-#include "killfeed/skeeto_killfeed_mod.h"
 #include <atomic>
 #include <cmath>
 #include <cstring>
@@ -43,6 +42,17 @@ bool g_optWorldWitchStartle = false;
 unsigned g_worldNoticeTextureStyles = kWorldNoticeAllTextures;
 int g_worldInteractionStyle = interaction_hud::kDefaultStyle;
 bool g_optWorldRockSkeet = false;
+
+struct WorldInfectedNoticeState {
+	float world[3]{};
+	DWORD born = 0;
+	DWORD until = 0;
+};
+struct WorldBileNoticeState {
+	int ent = 0;
+	DWORD born = 0;
+};
+
 static WorldInfectedNoticeState g_worldRockSkeet{};
 static bool g_worldRockSkeetAnchored = false;
 
@@ -63,43 +73,82 @@ static bool WorldNoticeRockSkeetActive(DWORD now) {
 	return g_optWorldRockSkeet && g_worldRockSkeet.until && LONG(g_worldRockSkeet.until - now) > 0;
 }
 
-// One fresh, height-qualified Paint sample per slot, keyed to the player userid.
-// rideUntil covers the brief window where death clears m_jockeyVictim before the
-// kill/feedback consumer reads airborne state.
-struct JockeyHeightSample { DWORD at; int uid; float floorZ; DWORD rideUntil; };
-static JockeyHeightSample g_jockeyHeightSamples[65]{};
-static SRWLOCK g_jockeyHeightLock = SRWLOCK_INIT;
-static constexpr DWORD kJockeySampleIntervalMs = 25;
-static constexpr DWORD kJockeySampleMaxAgeMs = 60;
-static constexpr DWORD kJockeyRideLatchMs = 200;
-static constexpr float kJockeyMinHeight = 15.f;
-
-void WorldNoticeClearJockeyHeight(int slot) {
-	if (slot <= 0 || slot >= 65) return;
-	AcquireSRWLockExclusive(&g_jockeyHeightLock);
-	g_jockeyHeightSamples[slot] = {};
-	ReleaseSRWLockExclusive(&g_jockeyHeightLock);
-}
-
-WorldNoticeState g_worldFfNotice{};
-WorldNoticeState g_worldWitchNotice{};
-WorldNoticeState g_worldTankNotice{};
+static WorldNoticeState g_worldFfNotice{};
+static WorldNoticeState g_worldWitchNotice{};
+static WorldNoticeState g_worldTankNotice{};
 // Kill-credit fallback while BossDmg settle picks the top damage contributor.
 static int g_worldWitchTrophyFallback = 0;
 static int g_worldTankTrophyFallback = 0;
-WorldInfectedNoticeState g_worldMeleeSkeetNotice{};
-WorldInfectedNoticeState g_worldLevelNotice{};
-WorldInfectedNoticeState g_worldSkeetNotice{};
-WorldInfectedNoticeState g_worldTongueCutNotice{};
-WorldInfectedNoticeState g_worldCrownNotice{};
-WorldInfectedNoticeState g_worldTankSlayerNotice{};
-int g_worldCrownKind = 0; // 1 melee crown, 2 crown, 3 perfect crown
-WorldBileNoticeState g_worldBileNotices[kTeamHudMax]{};
-bool g_worldBileAnyActive = false;
-WorldNoticeState g_worldWitchStartleNotice[kTeamHudMax]{};
-bool g_worldWitchStartleAny = false;
-unsigned long g_worldKillFont = 0;
-int g_worldKillFontTall = 0;
+static WorldInfectedNoticeState g_worldMeleeSkeetNotice{};
+static WorldInfectedNoticeState g_worldLevelNotice{};
+static WorldInfectedNoticeState g_worldSkeetNotice{};
+static WorldInfectedNoticeState g_worldTongueCutNotice{};
+static WorldInfectedNoticeState g_worldCrownNotice{};
+static WorldInfectedNoticeState g_worldTankSlayerNotice{};
+static int g_worldCrownKind = 0; // 1 melee crown, 2 crown, 3 perfect crown
+static WorldBileNoticeState g_worldBileNotices[kTeamHudMax]{};
+static bool g_worldBileAnyActive = false;
+static WorldNoticeState g_worldWitchStartleNotice[kTeamHudMax]{};
+static bool g_worldWitchStartleAny = false;
+static unsigned long g_worldKillFont = 0;
+static int g_worldKillFontTall = 0;
+
+void WorldNoticeInvalidateFont() {
+	g_worldKillFont = 0;
+	g_worldKillFontTall = 0;
+}
+
+template<typename Notice>
+static void ToggleMarker(bool& enabled, Notice& marker) {
+	enabled = !enabled;
+	if (!enabled) marker = {};
+}
+
+void WorldNoticeToggleWitchKill() { ToggleMarker(g_optWorldWitchKill, g_worldWitchNotice); }
+void WorldNoticeToggleTankKill() { ToggleMarker(g_optWorldTankKill, g_worldTankNotice); }
+void WorldNoticeToggleMeleeSkeet() { ToggleMarker(g_optWorldMeleeSkeet, g_worldMeleeSkeetNotice); }
+void WorldNoticeToggleLevel() { ToggleMarker(g_optWorldLevel, g_worldLevelNotice); }
+void WorldNoticeToggleSkeet() { ToggleMarker(g_optWorldSkeet, g_worldSkeetNotice); }
+void WorldNoticeToggleTongueCut() { ToggleMarker(g_optWorldTongueCut, g_worldTongueCutNotice); }
+void WorldNoticeToggleTankSlayer() { ToggleMarker(g_optWorldTankSlayer, g_worldTankSlayerNotice); }
+void WorldNoticeToggleFriendlyFire() { ToggleMarker(g_optWorldFriendlyFire, g_worldFfNotice); }
+
+void WorldNoticeToggleMeleeCrown() {
+	g_optWorldMeleeCrown = !g_optWorldMeleeCrown;
+	if (!g_optWorldMeleeCrown && g_worldCrownKind == 1) {
+		g_worldCrownNotice = {};
+		g_worldCrownKind = 0;
+	}
+}
+
+void WorldNoticeToggleCrown() {
+	g_optWorldCrown = !g_optWorldCrown;
+	if (!g_optWorldCrown && g_worldCrownKind != 1) {
+		g_worldCrownNotice = {};
+		g_worldCrownKind = 0;
+	}
+}
+
+void WorldNoticeToggleBileMark() {
+	g_optWorldBileMark = !g_optWorldBileMark;
+	if (!g_optWorldBileMark) {
+		memset(g_worldBileNotices, 0, sizeof(g_worldBileNotices));
+		g_worldBileAnyActive = false;
+	}
+}
+
+void WorldNoticeToggleRockSkeet() {
+	g_optWorldRockSkeet = !g_optWorldRockSkeet;
+	if (!g_optWorldRockSkeet) WorldNoticeClearRockSkeet();
+}
+
+void WorldNoticeToggleWitchStartle() {
+	g_optWorldWitchStartle = !g_optWorldWitchStartle;
+	if (!g_optWorldWitchStartle) {
+		memset(g_worldWitchStartleNotice, 0, sizeof(g_worldWitchStartleNotice));
+		g_worldWitchStartleAny = false;
+	}
+}
 
 void WorldNoticeClear() {
 	WorldNoticeClearRockSkeet();
@@ -120,201 +169,13 @@ void WorldNoticeClear() {
 	memset(g_worldWitchStartleNotice, 0, sizeof(g_worldWitchStartleNotice));
 	g_worldWitchStartleAny = false;
 	WorldRescueReset();
-	for (int slot = 1; slot < 65; ++slot) WorldNoticeClearJockeyHeight(slot);
-	AttackClearAirborneHits();
-	memset(g_chargerChargeUntil, 0, sizeof(g_chargerChargeUntil));
-}
-
-bool WorldNoticeAirborneTrackingWanted() {
-	// CS2 kill-feed gold Airshot rows reuse the same verified airborne stamps.
-	return g_optWorldMeleeSkeet || g_optWorldSkeet || (g_optElim || HudSuitePartEnabled(HudPartKills)) || g_optKillFx
-		|| ChapStatsSpecialTrackWanted()
-		|| (g_optKillFeed && g_optKillFeedStyle == 1);
-}
-
-bool WorldNoticeChargerTrackingWanted() {
-	// CS2 kill-feed Charge Break rows reuse the charge-window tracker.
-	return g_optWorldLevel || g_optKillFx || ChapStatsSpecialTrackWanted()
-		|| (g_optKillFeed && g_optKillFeedStyle == 1);
-}
-
-void WorldNoticeClearUnusedTrackers() {
-	if (!WorldNoticeAirborneTrackingWanted())
-		AttackClearAirborneHits();
-	if (!WorldNoticeChargerTrackingWanted())
-		memset(g_chargerChargeUntil, 0, sizeof(g_chargerChargeUntil));
-}
-
-bool WorldNoticeReadAttackLeap(void* ent, int zombieClass) {
-	if (!EntReadable(ent) || zombieClass != 3) return false;
-	// Hunter's actual flight boolean lives on its replicated CLunge ability.
-	// Read the damaged/victim ability on attributed HP drops or death, not a scan.
-	if (g_offCustomAbility >= 0 && g_offCustomAbility <= 0x4000) {
-		const int* handle = (const int*)((const uint8_t*)ent + g_offCustomAbility);
-		if (PtrCommitted(handle)) {
-			const int abilityIndex = EntIndexFromHandle(*handle);
-			void* ability = abilityIndex > 0 ? EntGet(abilityIndex) : nullptr;
-			if (EntReadable(ability) && g_offIsLunging >= 0 && g_offIsLunging <= 0x4000) {
-				const unsigned char* active =
-					(const unsigned char*)((const uint8_t*)ability + g_offIsLunging);
-				if (PtrCommitted(active) && *active != 0) return true;
-			}
-		}
-	}
-	// Conservative Hunter-only fallback for client builds where CLunge is not
-	// exposed.
-	if (g_offIsAttemptingToPounce >= 0
-		&& g_offIsAttemptingToPounce <= 0x4000) {
-		const unsigned char* active =
-			(const unsigned char*)((const uint8_t*)ent + g_offIsAttemptingToPounce);
-		return PtrCommitted(active) && *active != 0;
-	}
-	return false;
-}
-
-// Riding a survivor keeps the Jockey off world geometry; that must not count as a skeet.
-static bool JockeyIsRidingSurvivor(void* jockey) {
-	if (!jockey || g_offJockeyVictim < 0 || g_offJockeyVictim > skmem::kEntFieldMaxOff) return false;
-	int handle = 0;
-	if (!skmem::Copy(&handle, static_cast<const uint8_t*>(jockey) + g_offJockeyVictim, sizeof(handle)))
-		return false;
-	return EntIndexFromHandle(handle) > 0;
-}
-
-static bool JockeyFootprintClearsGround(const float (&feet)[3], void* jockey, float& floorZ) {
-	constexpr float depth = 48.f;
-	floorZ = feet[2] - depth;
-	// Include nearby support at ledges, and solid props/platforms as well as world geometry.
-	constexpr float offsets[][2] = {{0, 0}, {10, 0}, {-10, 0}, {0, 10}, {0, -10}};
-	constexpr unsigned groundMask = kContentsSolid | kContentsMoveable | kContentsWindow
-		| kContentsMonster | 0x10000u; // CONTENTS_PLAYERCLIP
-	for (const auto& offset : offsets) {
-		const float start[] = {feet[0] + offset[0], feet[1] + offset[1], feet[2] + 2.f};
-		const float end[] = {start[0], start[1], feet[2] - depth};
-		TraceResultPod trace{};
-		if (!EngTraceLine(start, end, groundMask, jockey, &trace)
-			|| trace.startsolid || trace.allsolid
-			|| !(trace.fraction >= 0.f && trace.fraction <= 1.f))
-			return false;
-		const float surfaceZ = start[2] - trace.fraction * (depth + 2.f);
-		if (surfaceZ > floorZ) floorZ = surfaceZ;
-		if (feet[2] - floorZ < kJockeyMinHeight) return false;
-	}
-	return true;
-}
-
-void WorldNoticeSampleJockeyHeight() {
-	if (!g_paintInGame.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()
-		|| !(WorldNoticeAirborneTrackingWanted() || (g_optParry && (g_optParrySkeet || g_optParryMeleeSkeet))))
-		return;
-	static DWORD lastSample = 0;
-	const DWORD now = GetTickCount();
-	if (now - lastSample < kJockeySampleIntervalMs) return;
-	lastSample = now;
-	const auto validOffset = [](int off) { return off >= 0 && off <= skmem::kEntFieldMaxOff; };
-	if (!validOffset(g_offTeam) || !validOffset(g_offZombieClass) || !validOffset(g_offLifeState)
-		|| !validOffset(g_offFlags) || !validOffset(g_offOrigin))
-		return;
-	for (int slot = 1; slot < 65; ++slot) {
-		void* entity = EntGet(slot);
-		const auto* bytes = static_cast<const uint8_t*>(entity);
-		int team = 0, zombieClass = 0, flags = 0;
-		unsigned char life = 0;
-		if (!entity || !skmem::Copy(&team, bytes + g_offTeam, sizeof(team)) || team != 3
-			|| !skmem::Copy(&zombieClass, bytes + g_offZombieClass, sizeof(zombieClass)) || zombieClass != 5
-			|| EntNetDormant(slot) || !skmem::Copy(&life, bytes + g_offLifeState, sizeof(life)))
-			continue;
-		// Death may already have arrived in the entity update; keep the last live
-		// sample briefly for the corresponding death event, not for a respawn.
-		if (life != 0) continue;
-		float feet[3]{};
-		if (!skmem::Copy(&flags, bytes + g_offFlags, sizeof(flags)) || (flags & 1)
-			|| !skmem::Copy(feet, bytes + g_offOrigin, sizeof(feet))
-			|| !std::isfinite(feet[0]) || !std::isfinite(feet[1]) || !std::isfinite(feet[2])) {
-			WorldNoticeClearJockeyHeight(slot);
-			continue;
-		}
-		PlayerInfo player{};
-		if (!EngPlayerInfo(slot, &player) || player.userid <= 0) {
-			WorldNoticeClearJockeyHeight(slot);
-			continue;
-		}
-		// Drop any prior airborne sample while attached; ride kills are not skeets.
-		if (JockeyIsRidingSurvivor(entity)) {
-			AcquireSRWLockExclusive(&g_jockeyHeightLock);
-			g_jockeyHeightSamples[slot] = {0, player.userid, 0.f, now + kJockeyRideLatchMs};
-			ReleaseSRWLockExclusive(&g_jockeyHeightLock);
-			continue;
-		}
-		float floorZ = 0.f;
-		if (!JockeyFootprintClearsGround(feet, entity, floorZ)) {
-			WorldNoticeClearJockeyHeight(slot);
-			continue;
-		}
-		AcquireSRWLockExclusive(&g_jockeyHeightLock);
-		g_jockeyHeightSamples[slot] = {now, player.userid, floorZ, 0};
-		ReleaseSRWLockExclusive(&g_jockeyHeightLock);
-	}
-}
-
-bool WorldNoticeJockeyHighEnough(int slot, int uid) {
-	if (slot <= 0 || slot >= 65) return false;
-	const DWORD now = GetTickCount();
-	AcquireSRWLockShared(&g_jockeyHeightLock);
-	const JockeyHeightSample sample = g_jockeyHeightSamples[slot];
-	ReleaseSRWLockShared(&g_jockeyHeightLock);
-	void* entityPtr = EntGet(slot);
-	if (JockeyIsRidingSurvivor(entityPtr)) return false;
-	if (sample.uid <= 0) return false;
-	if (sample.rideUntil && (LONG)(sample.rideUntil - now) > 0) return false;
-	if (!sample.at || now - sample.at > kJockeySampleMaxAgeMs) return false;
-	// If the entity is still live and has already landed, do not use a sample
-	// from the preceding Paint. Post-death flags are not reliable ground evidence.
-	const auto* entity = static_cast<const uint8_t*>(entityPtr);
-	unsigned char life = 0;
-	int flags = 0;
-	if (entity && g_offLifeState >= 0 && g_offLifeState <= skmem::kEntFieldMaxOff
-		&& g_offFlags >= 0 && g_offFlags <= skmem::kEntFieldMaxOff
-		&& skmem::Copy(&life, entity + g_offLifeState, sizeof(life)) && life == 0
-		&& skmem::Copy(&flags, entity + g_offFlags, sizeof(flags)) && (flags & 1))
-		return false;
-	// A descending Jockey may have crossed the threshold since the last Paint.
-	float feet[3]{};
-	if (entity && g_offOrigin >= 0 && g_offOrigin <= skmem::kEntFieldMaxOff
-		&& skmem::Copy(feet, entity + g_offOrigin, sizeof(feet)) && std::isfinite(feet[2])
-		&& feet[2] - sample.floorZ < kJockeyMinHeight)
-		return false;
-	if (uid <= 0) {
-		PlayerInfo player{};
-		if (!EngPlayerInfo(slot, &player)) return false;
-		uid = player.userid;
-	}
-	return uid == sample.uid;
-}
-
-void WorldNoticeOnChargerCharge(void* ev, bool started) {
-	if (!SkeetoFeaturesOn() || !ev) return;
-	const int charger = WorldNoticeEventPlayer(ev, "userid", "attacker");
-	if (charger <= 0 || charger >= 65) return;
-	const DWORD now = GetTickCount();
-	// charge_end can precede player_death in the same attack; retain a tiny grace window.
-	g_chargerChargeUntil[charger] = started ? now + 8000u : now + 450u;
-}
-
-bool WorldNoticeChargeWindow(int ent) {
-	return ent > 0 && ent < 65 && g_chargerChargeUntil[ent]
-		&& GetTickCount() <= g_chargerChargeUntil[ent];
-}
-
-bool WorldNoticeWasCharging(int ent) {
-	return WorldNoticeChargerTrackingWanted() && WorldNoticeChargeWindow(ent);
 }
 
 // Event-only: player_now_it / player_no_longer_it. No idle remapping —
 // that path caused false triggers and stuck markers worse than idle hide.
 void WorldNoticeOnBile(void* ev, bool active) {
 	if (!g_optWorldBileMark || !ev) return;
-	const int ent = WorldNoticeEventPlayer(ev, "userid", "subject");
+	const int ent = EventPlayerSlot(ev, "userid", "subject");
 	if (!WorldNoticeSurvivorEnt(ent)) return;
 	if (!active) {
 		for (int i = 0; i < kTeamHudMax; ++i)
@@ -335,7 +196,7 @@ void WorldNoticeOnBile(void* ev, bool active) {
 	g_worldBileAnyActive = true;
 }
 
-bool WorldNoticeSnapshotInfected(WorldInfectedNoticeState* out, int ent, float eventX, float eventY, float eventZ) {
+static bool WorldNoticeSnapshotInfected(WorldInfectedNoticeState* out, int ent, float eventX, float eventY, float eventZ) {
 	if (!out) return false;
 	float x = eventX, y = eventY, z = eventZ;
 	void* e = ent > 0 ? EntGet(ent) : nullptr;
@@ -357,6 +218,50 @@ bool WorldNoticeSnapshotInfected(WorldInfectedNoticeState* out, int ent, float e
 	out->born = now;
 	out->until = now + 2000u;
 	return true;
+}
+
+void WorldNoticeOnSkeet(int slot, const float (&point)[3], bool melee) {
+	if (melee ? !g_optWorldMeleeSkeet : !g_optWorldSkeet) return;
+	auto& marker = melee ? g_worldMeleeSkeetNotice : g_worldSkeetNotice;
+	if (WorldNoticeSnapshotInfected(&marker, slot, point[0], point[1], point[2]) && melee)
+		marker.world[2] -= 22.f;
+}
+
+void WorldNoticeOnLevel(int slot, const float (&point)[3]) {
+	if (!g_optWorldLevel) return;
+	if (WorldNoticeSnapshotInfected(&g_worldLevelNotice, slot, point[0], point[1], point[2]))
+		g_worldLevelNotice.world[2] -= 18.f;
+}
+
+void WorldNoticeOnTongueCut(int slot, const float* position) {
+	if (!g_optWorldTongueCut) return;
+	if (WorldNoticeSnapshotInfected(&g_worldTongueCutNotice, slot, position[0], position[1], position[2]))
+		g_worldTongueCutNotice.world[2] += 28.f;
+}
+
+void WorldNoticeOnCrown(bool melee, bool perfect, float x, float y, float z) {
+	if (melee ? !g_optWorldMeleeCrown : !g_optWorldCrown) return;
+	g_worldCrownNotice.world[0] = x;
+	g_worldCrownNotice.world[1] = y;
+	// The caller has already lifted the Witch position by 40 units.
+	g_worldCrownNotice.world[2] = z + 12.f;
+	const DWORD now = SkeetoAnimationMs();
+	g_worldCrownNotice.born = now;
+	g_worldCrownNotice.until = now + 2200u;
+	g_worldCrownKind = melee ? 1 : (perfect ? 3 : 2);
+}
+
+void WorldNoticeOnWitchStartle(int ent, DWORD now) {
+	int slot = -1;
+	for (int i = 0; i < kTeamHudMax; ++i) {
+		if (g_worldWitchStartleNotice[i].ent == ent) { slot = i; break; }
+		if (slot < 0 && !g_worldWitchStartleNotice[i].until) slot = i;
+	}
+	if (slot < 0) slot = 0;
+	g_worldWitchStartleNotice[slot].ent = ent;
+	g_worldWitchStartleNotice[slot].born = now;
+	g_worldWitchStartleNotice[slot].until = now + 5000u;
+	g_worldWitchStartleAny = true;
 }
 
 void WorldNoticeOnWitchKilled(void* ev) {
@@ -384,7 +289,7 @@ void WorldNoticeOnTankSlayer(void* ev) {
 	if (!g_optWorldTankSlayer || !ev || !IsLocalAttacker(ev)) return;
 	const char* victim = EvStr(ev, "victimname");
 	if (!victim || _stricmp(victim, "Tank")) return;
-	const int ent = WorldNoticeEventPlayer(ev, "userid", "entityid");
+	const int ent = EventPlayerSlot(ev, "userid", "entityid");
 	if (WorldNoticeSnapshotInfected(&g_worldTankSlayerNotice, ent,
 		EvFloat(ev, "victim_x"), EvFloat(ev, "victim_y"), EvFloat(ev, "victim_z"))) {
 		// SnapshotInfected already applies Tank's head-height anchor. Lower this

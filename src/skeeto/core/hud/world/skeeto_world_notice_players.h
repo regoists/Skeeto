@@ -13,4 +13,3 @@ struct WorldNoticeState {
 
 void* WorldNoticeSurvivorPawn(int ent);
 bool WorldNoticeSurvivorEnt(int ent);
-int WorldNoticeEventPlayer(void* ev, const char* key, const char* fallbackKey = nullptr);

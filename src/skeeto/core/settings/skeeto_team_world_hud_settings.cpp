@@ -1,4 +1,5 @@
 #include "hud/world/skeeto_rescue_notice.h"
+#include "hud/world/skeeto_world_notice.h"
 #include "hud/shared/skeeto_world_hud_scale.h"
 #include "settings/skeeto_team_world_hud_settings.h"
 #include "hud/shared/skeeto_interaction_skin.h"
