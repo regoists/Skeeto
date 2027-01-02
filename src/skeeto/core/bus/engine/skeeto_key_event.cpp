@@ -23,9 +23,8 @@ static int __fastcall Hooked_InKeyEvent(void* self, void* edx, int eventcode, in
 	const int result = g_origInKeyEvent(self, edx, eventcode, keynum, binding);
 	// Only a forwarded F press may request a boost. The predecessor can open
 	// or close a menu. Sample the final state and preserve its exact result.
-	if (result && keynum == 16 && eventcode == 1 && !g_menuVisible
-		&& g_cfBoostArmed.load(std::memory_order_acquire))
-		g_cfBoostRequest.store(true, std::memory_order_release);
+	if (result && keynum == 16 && eventcode == 1 && !g_menuVisible)
+		CfFeedbackRequestBoost();
 	return result;
 }
 

@@ -5,79 +5,65 @@
 
 #include <cstdio>
 #include <cstring>
+#include <iterator>
 
-// 新格式 13 个字段的顺序（与保存一致）。位置字段(X/Y)范围 0-100，大小/速度 30-250。
-static int* const kLayoutFields[13] = {
-	&g_cfBioStarSize, &g_cfBioFlightSpeed,
-	&g_cfChallengeStarSize, &g_cfChallengeFlightSpeed,
-	&g_cfSideSize, &g_cfSideX, &g_cfSideY,
-	&g_cfEnergySize, &g_cfEnergyX, &g_cfEnergyY,
-	&g_cfBadgeSize, &g_cfBadgeX, &g_cfBadgeY,
-};
-static bool kLayoutPos[13] = {
-	false, false, false, false, false,
-	true, true,            // SideX, SideY
-	false, true, true,     // EnergySize, EnergyX, EnergyY
-	false, true, true,     // BadgeSize, BadgeX, BadgeY
+int g_cfFeedbackMode = 0, g_cfFeedbackScope = 0;
+bool g_cfDefense = false;
+static CfFeedbackLayout s_layout;
+const CfFeedbackLayout& g_cfLayout = s_layout;
+
+// INI order is independent of both page order and member offsets.
+static constexpr CfLayoutField kLayoutFields[] = {
+	&CfFeedbackLayout::bioStarSize, &CfFeedbackLayout::bioFlightSpeed,
+	&CfFeedbackLayout::challengeStarSize, &CfFeedbackLayout::challengeFlightSpeed,
+	&CfFeedbackLayout::sideSize, &CfFeedbackLayout::sideX, &CfFeedbackLayout::sideY,
+	&CfFeedbackLayout::energySize, &CfFeedbackLayout::energyX, &CfFeedbackLayout::energyY,
+	&CfFeedbackLayout::badgeSize, &CfFeedbackLayout::badgeX, &CfFeedbackLayout::badgeY,
 };
 
-static bool CfFeedbackLoadSetting(const char* line) {
-	// 新格式：13 字段 + 末尾 0。
-	int layout[14]{};
-	if (sscanf(line, "cf_feedback_layout=%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d",
-		&layout[0], &layout[1], &layout[2], &layout[3], &layout[4],
-		&layout[5], &layout[6], &layout[7], &layout[8], &layout[9],
-		&layout[10], &layout[11], &layout[12], &layout[13]) == 14) {
-		for (int i = 0; i < 13; ++i)
-			*kLayoutFields[i] = ClampAdd(layout[i], 0,
-				kLayoutPos[i] ? 0 : 30, kLayoutPos[i] ? 100 : 250);
-		return true;
-	}
-	// 旧格式：星点大小/速度两模式共用，加载后同时套用，保持旧观感。
-	int oldLayout[12]{};
-	if (sscanf(line, "cf_feedback_layout=%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d",
-		&oldLayout[0], &oldLayout[1], &oldLayout[2], &oldLayout[3],
-		&oldLayout[4], &oldLayout[5], &oldLayout[6], &oldLayout[7],
-		&oldLayout[8], &oldLayout[9], &oldLayout[10], &oldLayout[11]) == 12) {
-		int v[11];
-		for (int i = 0; i < 11; ++i) {
-			const bool pos = (i == 3 || i == 4 || i == 6 || i == 7 || i == 9 || i == 10);
-			v[i] = ClampAdd(oldLayout[i], 0, pos ? 0 : 30, pos ? 100 : 250);
-		}
-		g_cfBioStarSize = g_cfChallengeStarSize = v[0];
-		g_cfBioFlightSpeed = g_cfChallengeFlightSpeed = v[1];
-		g_cfSideSize = v[2]; g_cfSideX = v[3]; g_cfSideY = v[4];
-		g_cfEnergySize = v[5]; g_cfEnergyX = v[6]; g_cfEnergyY = v[7];
-		g_cfBadgeSize = v[8]; g_cfBadgeX = v[9]; g_cfBadgeY = v[10];
-		return true;
-	}
-	return false;
+static int LayoutValue(CfLayoutField field, int value, int steps) {
+	const bool position = field == &CfFeedbackLayout::sideX || field == &CfFeedbackLayout::sideY
+		|| field == &CfFeedbackLayout::energyX || field == &CfFeedbackLayout::energyY
+		|| field == &CfFeedbackLayout::badgeX || field == &CfFeedbackLayout::badgeY;
+	return position ? ClampAdd(value, steps, 0, 100) : ClampAdd(value, steps * 5, 30, 250);
+}
+
+void CfFeedbackAdjustLayout(CfLayoutField field, int steps) {
+	int& value = s_layout.*field;
+	value = LayoutValue(field, value, steps);
+}
+
+void CfFeedbackResetLayout() {
+	s_layout = {};
+	CfFeedbackRequestReset();
 }
 
 static void CfFeedbackLayoutSave(SkeetoSettingsSnapshot& out) {
-	out.Print("cf_feedback_layout=%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d\n",
-		g_cfBioStarSize, g_cfBioFlightSpeed,
-		g_cfChallengeStarSize, g_cfChallengeFlightSpeed,
-		g_cfSideSize, g_cfSideX, g_cfSideY,
-		g_cfEnergySize, g_cfEnergyX, g_cfEnergyY,
-		g_cfBadgeSize, g_cfBadgeX, g_cfBadgeY, 0);
+	int values[13];
+	static_assert(std::size(values) == std::size(kLayoutFields));
+	for (std::size_t i = 0; i < std::size(kLayoutFields); ++i) values[i] = s_layout.*kLayoutFields[i];
+	out.Print("cf_feedback_layout=%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,0\n",
+		values[0], values[1], values[2], values[3], values[4], values[5], values[6],
+		values[7], values[8], values[9], values[10], values[11], values[12]);
 }
 
 static void CfFeedbackLayoutLoad(const char* key, const char* value) {
 	if (strcmp(key, "cf_feedback_layout") != 0) return;
-	char line[160];
-	const int n = snprintf(line, sizeof(line), "%s=%s", key, value);
-	if (n <= 0 || n >= (int)sizeof(line)) return;
-	CfFeedbackLoadSetting(line);
-}
-
-static void CfFeedbackSettingsReset() {
-	g_cfBioStarSize = 100; g_cfBioFlightSpeed = 100;
-	g_cfChallengeStarSize = 100; g_cfChallengeFlightSpeed = 100;
-	g_cfSideSize = 100; g_cfSideX = 97; g_cfSideY = 38;
-	g_cfEnergySize = 180; g_cfEnergyX = 29; g_cfEnergyY = 100;
-	g_cfBadgeSize = 100; g_cfBadgeX = 50; g_cfBadgeY = 80;
-	g_cfHudReset = true;
+	// Retain the original 160-byte line bound including prefix and terminator.
+	constexpr auto capacity = 160 - (sizeof("cf_feedback_layout=") - 1);
+	if (strnlen(value, capacity) == capacity) return;
+	int values[14]{};
+	const int count = sscanf(value, "%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d",
+		&values[0], &values[1], &values[2], &values[3], &values[4], &values[5], &values[6],
+		&values[7], &values[8], &values[9], &values[10], &values[11], &values[12], &values[13]);
+	if (count < 12) return;
+	// A legacy 12-field prefix has a single star size/speed pair and a reserved tail.
+	// It is still accepted when the 14th conversion is missing or malformed.
+	for (std::size_t i = 0; i < std::size(kLayoutFields); ++i) {
+		const auto field = kLayoutFields[i];
+		const std::size_t source = count < 14 && i >= 2 ? i - 2 : i;
+		s_layout.*field = LayoutValue(field, values[source], 0);
+	}
 }
 
 static const SkeetoSettingsField kCfFeedbackFields[] = {
@@ -91,7 +77,7 @@ static void CfFeedbackClaims(void* ctx, SkeetoSettingsVisitFn visit) { visit(ctx
 
 struct CfFeedbackSettingsReg {
 	CfFeedbackSettingsReg() {
-		SkeetoSettingsRegisterFields("cf_feedback", kCfFeedbackFields, &CfFeedbackLayoutLoad, &CfFeedbackSettingsReset, true, &CfFeedbackClaims);
+		SkeetoSettingsRegisterFields("cf_feedback", kCfFeedbackFields, &CfFeedbackLayoutLoad, &CfFeedbackResetLayout, true, &CfFeedbackClaims);
 	}
 };
 static CfFeedbackSettingsReg g_cfFeedbackSettingsReg;

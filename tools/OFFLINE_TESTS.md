@@ -24,6 +24,8 @@ Use `python -X utf8 tools/verify_refactor.py --check macros` to exercise preset 
 
 `--check local-play` runs the listen-server menu and console branches against fake host, navigation and engine inputs. It checks character handoff, loss of host status, two takeover deadlines across a 32-bit tick wrap, local-only actions and SI health resets. The independent dispatch check exercises character updates with all other HUDs off.
 
+`--check cf-feedback-switch` replays CF feedback menu edits against the production configuration owner. It covers mode, target scope, preview, layout bounds and both input formats.
+
 `--check visual-controls` exercises the real visual commands, menu and configuration with a test light backend, including disabled ticks, beam updates, reset and destruction.
 
 `--check damage-numbers` captures Surface calls for damage tiers and motion. It verifies that disabling either category preserves the other, and exercises screen-size failure, resize and nested Paint with the local character notice and SI health display. Expired notices stop requesting screen size.
