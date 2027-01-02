@@ -130,14 +130,17 @@ void SurfTextAt(unsigned long font, int x, int y, COLORREF rgb, const wchar_t* t
 }
 void SurfText(int x, int y, COLORREF rgb, const wchar_t* text) { SurfTextAt(g_surfDefaultText.font, x, y, rgb, text); }
 
+static void MenuRoutePaint(MenuPagePaint& ui) { PhilosophyPaint(ui); }
+
 @@SHELL@@
 
 void MenuPagePaint::Footer() { hasFooter = true; }
 
-static void Page() {
+static void Page(bool measure = false) {
     MenuChrome chrome{};
     const bool themed = false;
     MenuPagePaint ui{chrome, themed, 0, RGB(255, 255, 255), 0, 0, 0, 0, 0, 0, 0};
+    if (measure) MenuMeasurePanel(ui);
     PhilosophyPaint(ui);
     assert(ui.hasFooter);
 }
@@ -145,15 +148,7 @@ static void Page() {
 static void Frame(bool nav) {
     MenuUpdateScale();
     MenuShellEnsureFont(int(g_menuStyle.font * g_menuScale + .5f));
-    for (int pass = 0; pass < 3; ++pass) {
-        g_menuLayoutDry = pass < 2;
-        if (g_menuLayoutDry) {
-            g_menuContentBottom = g_menuContentRight = 0;
-            if (!pass) g_menuFrameDesignW = kMenuDesignW;
-        }
-        Page();
-        if (pass < 2) { MenuCommitWidthFromContent(); if (pass == 1) MenuCommitContentLayout(); }
-    }
+    Page(true);
     if (!nav) return;
     const int fy = g_menuFrameDesignH - MenuFooterReserve();
     SurfText(MenuSx(14), MenuSy(fy + 6), RGB(255, 220, 100), UiText(UiId::Text_7ddb0a2b, L"[0] 返回    [/Esc 关闭"));
@@ -274,7 +269,7 @@ int main(int argc, char** argv) {
 '''
 
 
-shell = block(engine, r"^static void MenuCommitContentLayout\(\) \{")
+shell = block(engine, r"^static void MenuMeasurePanel\(")
 with TemporaryDirectory(prefix="skeeto-philosophy-") as tmp:
     folder = Path(tmp)
     exe = folder / "fixture.exe"

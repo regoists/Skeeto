@@ -10,7 +10,6 @@ namespace skmenuart { struct Theme; }
 struct MenuChrome {
     const skmenuart::Theme* style=nullptr;
     int id=-1;
-    int inset=0;
     unsigned elapsed=0;
     unsigned selectionElapsed=0;
     int panelAlpha=255;

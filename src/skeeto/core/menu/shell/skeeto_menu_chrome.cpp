@@ -42,12 +42,7 @@ bool MenuChrome::Frame(COLORREF bg,int alpha,int page,int sub) {
     smallPx=tall;
     panelAlpha=alpha;
 
-    // The page retains its measured content height. Only use free vertical
-    // space above it, so wrapped text and custom footer math do not change.
-    const int spare=g_menuClientCh-2*kMenuMargin-g_menuH;
-    inset=std::clamp(spare,0,Px(44));
-    g_menuH+=inset;
-    MenuPlacePanelXY();
+    const int inset=MenuReserveHeader(Px(44));
     const int x=g_menuOx,y=g_menuOy,w=g_menuW,h=g_menuH;
     const int header=inset+Px(36);
     const int shadow=std::min(kMenuMargin,Px(8));
@@ -104,7 +99,7 @@ bool MenuChrome::Frame(COLORREF bg,int alpha,int page,int sub) {
 }
 
 void MenuChrome::Heading(const wchar_t* label,bool brand,COLORREF ink) const {
-    const int h=inset+Px(36),top=g_menuOy-inset,cy=top+h/2;
+    const int top=g_menuOy,h=MenuSy(36)-top,cy=top+h/2;
     const int mark=std::min(Px(42),h-Px(8));
     const int x=MenuSx(18),left=x+mark+Px(9),end=g_menuOx+g_menuW-Px(14);
     if (brand) {
@@ -247,7 +242,7 @@ bool MenuChrome::Row(int& x,int y,int key,const wchar_t* label,MenuRowStyle row,
 }
 
 void MenuChrome::Footer(int page,int sub,int pages) const {
-    const int h=Px(MenuFooterReserve()),y=g_menuOy+Px(g_menuFrameDesignH)-h;
+    const int h=Px(MenuFooterReserve()),y=MenuSy(g_menuFrameDesignH)-h;
     const int cy=y+h/2;
     const int kh=std::max(14,Px(23));
     const bool close=page==kMenuPageRoot && !sub;
@@ -275,7 +270,7 @@ void MenuChrome::Footer(int page,int sub,int pages) const {
     if (pages<=1) {
         if (page==kMenuPageMenuStyle && MenuPositionEditing()) {
             wchar_t xy[40]{};
-            swprintf_s(xy,L"X  %d     Y  %d",g_menuOx,g_menuOy-inset);
+            swprintf_s(xy,L"X  %d     Y  %d",g_menuOx,g_menuOy);
             const int x=right-SurfTextWFont(smallFont,xy);
             if (x>closeEnd+Px(8)) SurfTextAt(smallFont,x,ty,style->accent,xy);
         }

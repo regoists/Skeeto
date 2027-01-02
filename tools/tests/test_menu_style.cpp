@@ -124,11 +124,11 @@ void MenuRoutePaint(MenuPagePaint& ui) {
     const bool dry=g_menuLayoutDry;
     passes+=ui.themed ? (dry?'T':'t') : (dry?'C':'c');
     if(dry) {
-        assert(!g_menuContentRight && !g_menuContentBottom);
+        assert(!g_menuContentBottom && MenuSy(0)==g_menuOy);
         assert(MenuFrameDesignW()==(passes.size()%2 ? kMenuDesignW : 754));
     } else {
         ++draws;
-        origin=g_menuOy;
+        origin=MenuSy(0);
         bodyInk=ui.cText;
     }
     if(g_menuPage==kMenuPageSponsor) return;
@@ -225,6 +225,36 @@ static void CheckPosition() {
     assert(g_menuStyle.posY==-1 && g_menuStyle.alignY==0);
 }
 
+static void CheckMeasurements() {
+    screenW=1920; screenH=1080;
+    g_menuStyle.sizePct=100;
+    for (bool outline : {false,true}) {
+        g_menuStyle.outline=outline;
+        MenuUpdateScale();
+        MenuBeginMeasurement();
+        MenuNotePanelSize(951,620);
+        MenuNoteTextDesign(14,L"Footer");
+        MenuReflowContent();
+        assert(g_menuLayoutDry && MenuFrameDesignW()==951 && !g_menuContentBottom);
+        // Neither the first-pass right edge nor its height can leak into reflow.
+        MenuNotePanelSize(833,300);
+        MenuCommitContentLayout();
+        assert(!g_menuLayoutDry && MenuFrameDesignW()==833 && g_menuW==833);
+        assert(g_menuH==300+MenuFooterReserve());
+        MenuBeginMeasurement();
+        MenuReflowContent();
+        MenuCommitContentLayout();
+        assert(g_menuW==kMenuDesignW && g_menuH==kMenuDesignH);
+        MenuBeginMeasurement();
+        MenuNotePanelSize(3000,3000);
+        MenuReflowContent();
+        MenuNotePanelSize(3000,3000);
+        MenuCommitContentLayout();
+        assert(g_menuW==screenW-2*kMenuMargin && g_menuH==screenH-2*kMenuMargin);
+        assert(!MenuReserveHeader(44));
+    }
+}
+
 static void CheckPaint() {
     screenW=1920; screenH=1080;
     for(const auto* key : {"menu_align_y=1","menu_outline=1","menu_font=20","menu_text=0",
@@ -254,6 +284,7 @@ static void CheckPaint() {
     paint(page,Fault::None,"TTt");
     assert(acquisitions==1 && frames==1 && headers==1 && !outlines && !pagerTips && footers==1);
     assert(g_menuH==454 && origin==g_menuOy+44 && bodyInk!=classicInk);
+    assert(MenuSy(0)==origin && g_menuOy==(screenH-g_menuH)/2);
     const COLORREF themedInk=bodyInk;
     for(Fault failure : {Fault::CompactFont, Fault::Texture}) {
         paint(page,failure,"TTCCc");
@@ -282,5 +313,6 @@ int main() {
     CheckSettings();
     CheckInput();
     CheckPosition();
+    CheckMeasurements();
     CheckPaint();
 }

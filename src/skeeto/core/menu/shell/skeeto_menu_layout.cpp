@@ -13,15 +13,16 @@ int g_menuW = kMenuDesignW;
 int g_menuH = kMenuDesignH;
 float g_menuScale = 1.f;
 int g_menuFrameDesignH = kMenuDesignH; // this frame's panel height in design units
-int g_menuFrameDesignW = kMenuDesignW; // this frame's panel width in design units
+static int g_menuFrameDesignW = kMenuDesignW; // this frame's panel width in design units
 int g_menuClientCw = 0;
 int g_menuClientCh = 0;
 bool g_menuLayoutDry = false;
 int g_menuContentBottom = 0;
-int g_menuContentRight = 0;
+static int g_menuContentRight = 0;
 
 int g_menuOx = 10;
 int g_menuOy = 10;
+static int s_menuBodyY = 10;
 
 int UiBgA() {
 	return g_menuStyle.bgAlpha * 255 / 100;
@@ -107,10 +108,21 @@ unsigned long MenuOutlineTipFont() {
 	return font ? font : g_surfDefaultText.font;
 }
 
+static void PlaceScaledPanel(int minHeight) {
+	g_menuW = int(MenuFrameDesignW() * g_menuScale + .5f);
+	if (g_menuClientCw > 40) g_menuW = (std::min)(g_menuW, g_menuClientCw - 2 * kMenuMargin);
+	g_menuW = (std::max)(g_menuW, 200);
+	g_menuH = int(g_menuFrameDesignH * g_menuScale + .5f);
+	if (g_menuClientCh > 40) g_menuH = (std::min)(g_menuH, g_menuClientCh - 2 * kMenuMargin);
+	g_menuH = (std::max)(g_menuH, minHeight);
+	MenuPlacePanelXY();
+}
+
 // Resolution-aware menu scale. 100% means the established 1080p size; higher
 // resolutions grow proportionally, while the design fit remains a hard cap for
 // small/windowed clients.
 void MenuUpdateScale() {
+	g_menuLayoutDry = false;
 	int cw = 0, ch = 0;
 	const HWND game = ResolveGameWindow(GameWindowLookup::Refresh);
 	RECT crc{};
@@ -129,8 +141,7 @@ void MenuUpdateScale() {
 		g_menuW = MenuFrameDesignW();
 		g_menuH = (int)(g_menuFrameDesignH * g_menuScale + 0.5f);
 		if (g_menuH < 160) g_menuH = 160;
-		g_menuOx = 10;
-		g_menuOy = 10;
+		MenuPlacePanelXY();
 		return;
 	}
 	const float sx = (float)(cw - 2 * kMenuMargin) / (float)kMenuDesignW;
@@ -143,17 +154,11 @@ void MenuUpdateScale() {
 	s *= (float)g_menuStyle.sizePct / 100.f;
 	if (s < 0.40f) s = 0.40f;
 	g_menuScale = s;
-	g_menuW = (int)(MenuFrameDesignW() * s + 0.5f);
-	if (g_menuW > cw - 2 * kMenuMargin) g_menuW = cw - 2 * kMenuMargin;
-	if (g_menuW < 200) g_menuW = 200;
-	g_menuH = (int)(g_menuFrameDesignH * s + 0.5f);
-	if (g_menuH > ch - 2 * kMenuMargin) g_menuH = ch - 2 * kMenuMargin;
-	if (g_menuH < 160) g_menuH = 160;
-	MenuPlacePanelXY();
+	PlaceScaledPanel(160);
 }
 
 int MenuSx(int x) { return g_menuOx + (int)(x * g_menuScale + 0.5f); }
-int MenuSy(int y) { return g_menuOy + (int)(y * g_menuScale + 0.5f); }
+int MenuSy(int y) { return s_menuBodyY + (int)(y * g_menuScale + 0.5f); }
 
 int MenuDesignLineH() {
 	const float s = g_menuScale > 0.01f ? g_menuScale : 1.f;
@@ -177,8 +182,19 @@ void MenuNoteBottom(int designY) {
 		g_menuContentBottom = designY;
 }
 
+static int ContentRightPad() {
+	return g_menuStyle.outline ? 26 : 22;
+}
+
+void MenuNotePanelSize(int designW, int designH) {
+	// Fixed artwork includes the panel's right padding. The footer still
+	// participates in the same measurement as it does for regular pages.
+	g_menuContentRight = (std::max)(g_menuContentRight, designW - ContentRightPad());
+	MenuNoteBottom(designH);
+}
+
 int MenuFrameDesignW() {
-	return g_menuFrameDesignW > 0 ? g_menuFrameDesignW : kMenuDesignW;
+	return g_menuFrameDesignW;
 }
 
 int MenuTextDesignW(const wchar_t* text) {
@@ -198,8 +214,7 @@ int SurfWrapDesign(int designY, COLORREF rgb, const wchar_t* text, int afterPad)
 	if (!text || !text[0]) return designY;
 	if (g_menuStyle.font >= 24 && afterPad > 4) afterPad = 4;
 	const int x0 = MenuSx(14);
-	const int rightPad = g_menuStyle.outline ? 26 : 22;
-	int maxW = MenuSx(MenuFrameDesignW() - rightPad) - x0;
+	int maxW = MenuSx(MenuFrameDesignW() - ContentRightPad()) - x0;
 	if (maxW < 80) maxW = 80;
 	int indentN = 0;
 	while (text[indentN] == L' ' && indentN < 8)
@@ -249,33 +264,66 @@ int SurfWrapDesign(int designY, COLORREF rgb, const wchar_t* text, int afterPad)
 	}
 	emit();
 	if (afterPad < 0) afterPad = 0;
-	const int outY = (int)((y - g_menuOy) / (g_menuScale > 0.01f ? g_menuScale : 1.f) + 0.5f) + afterPad;
+	const int outY = (int)((y - s_menuBodyY) / (g_menuScale > 0.01f ? g_menuScale : 1.f) + 0.5f) + afterPad;
 	MenuNoteBottom(outY);
 	return outY;
 }
 
-void MenuCommitWidthFromContent() {
-	const int rightPad = g_menuStyle.outline ? 26 : 22;
-	int w = g_menuContentRight + rightPad;
-	if (g_menuContentRight < 80)
-		w = kMenuDesignW;
-	if (w < kMenuDesignW)
-		w = kMenuDesignW;
-	int maxW = kMenuDesignW;
-	if (g_menuClientCw > 40 && g_menuScale > 0.01f) {
-		maxW = (int)((g_menuClientCw - 2 * kMenuMargin) / g_menuScale);
-		if (maxW < kMenuDesignW)
-			maxW = kMenuDesignW;
+// Both passes start with clean bounds. The first discovers a page width,
+// the second uses that width for wrapping and may tighten it again.
+static void BeginMeasureAtWidth(int width) {
+	g_menuLayoutDry = true;
+	g_menuFrameDesignW = width;
+	g_menuContentRight = 0;
+	g_menuContentBottom = 0;
+}
+
+static int MeasuredWidth() {
+	const int width = (std::max)(kMenuDesignW, g_menuContentRight + ContentRightPad());
+	if (g_menuClientCw <= 40 || g_menuScale <= .01f) return kMenuDesignW;
+	const int available = int((g_menuClientCw - 2 * kMenuMargin) / g_menuScale);
+	return (std::min)(width, (std::max)(kMenuDesignW, available));
+}
+
+void MenuBeginMeasurement() {
+	// A failed themed frame may have reserved space before falling back.
+	s_menuBodyY = g_menuOy;
+	BeginMeasureAtWidth(kMenuDesignW);
+}
+
+void MenuReflowContent() {
+	BeginMeasureAtWidth(MeasuredWidth());
+}
+
+void MenuCommitContentLayout() {
+	g_menuFrameDesignW = MeasuredWidth();
+	// Empty measurements keep the full reference height.
+	const int height = g_menuContentBottom < 48 ? kMenuDesignH : g_menuContentBottom + MenuFooterReserve();
+	const int available = g_menuClientCh > 40 && g_menuScale > .01f
+		? int((g_menuClientCh - 2 * kMenuMargin) / g_menuScale) : kMenuDesignH;
+	constexpr int minHeight = 220;
+	g_menuFrameDesignH = std::clamp(height, minHeight, (std::max)(minHeight, available));
+	PlaceScaledPanel(120);
+	g_menuLayoutDry = false;
+}
+
+int MenuReserveHeader(int maxPixels) {
+	// Grow only into spare vertical space. Never move the measured footer.
+	const int spare = g_menuClientCh - 2 * kMenuMargin - g_menuH;
+	const int inset = std::clamp(spare, 0, maxPixels);
+	if (inset) {
+		g_menuH += inset;
+		MenuPlacePanelXY();
+		s_menuBodyY = g_menuOy + inset;
 	}
-	if (w > maxW)
-		w = maxW;
-	g_menuFrameDesignW = w;
+	return inset;
 }
 
 void MenuPlacePanelXY() {
 	if (g_menuClientCw < 80 || g_menuClientCh < 80) {
 		g_menuOx = 10;
 		g_menuOy = 10;
+		s_menuBodyY = g_menuOy;
 		return;
 	}
 	// A manual position is a fraction of the available travel. Keep that
@@ -286,6 +334,7 @@ void MenuPlacePanelXY() {
 	};
 	g_menuOx = place(g_menuClientCw - g_menuW, g_menuStyle.alignX, g_menuStyle.posX);
 	g_menuOy = place(g_menuClientCh - g_menuH, g_menuStyle.alignY, g_menuStyle.posY);
+	s_menuBodyY = g_menuOy;
 }
 
 bool MenuMovePanelBy(int dx, int dy) {
