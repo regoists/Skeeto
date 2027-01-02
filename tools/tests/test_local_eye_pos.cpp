@@ -17,7 +17,7 @@ static const float* current = matrix;
 void* g_entlist = &engine;
 void* g_engine = &engine;
 int g_offOrigin = 0, g_offViewOffset = -1;
-bool g_optWorldHudPerspective = false;
+#include "test_support/hud_visibility.h"
 int EngLocal() { return local; }
 void* EntGet(int) { return entity; }
 
@@ -73,7 +73,7 @@ static void CheckView() {
     WorldHudScale fixed;
     assert(WorldHudProject(point, &x, &y, 1000, 600, fixed));
     assert(fixed.Px(20) == 20);
-    g_optWorldHudPerspective = true;
+    testWorldDisplay.perspective = true;
     WorldHudScale farScale;
     float x2, y2;
     assert(WorldHudProject(point, &x2, &y2, 1000, 600, farScale));
@@ -84,10 +84,10 @@ static void CheckView() {
     assert(nearScale.Px(20) == 25);
     point[2] = -1;
     assert(!WorldHudProject(point, &x, &y, 1000, 600, nearScale));
-    g_optWorldHudPerspective = false;
+    testWorldDisplay.perspective = false;
     assert(nearScale.factor == 1.25f);
     float offscreen[] = {5000.f, 0.f, 640.f};
-    g_optWorldHudPerspective = true;
+    testWorldDisplay.perspective = true;
     assert(!WorldHudProject(offscreen, &x, &y, 1000, 600, nearScale));
     assert(nearScale.factor == .5f && x > 1080.f);
     assert(matrixQueries == 6 && matrixLookups == 2);

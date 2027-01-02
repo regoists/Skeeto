@@ -317,7 +317,7 @@ void ExplosionFlashPump(bool live,unsigned mapEpoch) {
     // A launcher has its own root on every surface. It needs no entity sampling.
     bool shared=false;
     for (int i=1;i<6;++i) if (next.percent[i]<100) shared=true;
-    if (shared && !g_optPauseSampling) Sample(next,GetTickCount());
+    if (shared && !g_hudVisibility.pauseSampling) Sample(next,GetTickCount());
     else if (trackedCount || lastProbe) ClearSources();
     if (TryAcquireSRWLockExclusive(&access)) {
         memcpy(current.percent,next.percent,sizeof(next.percent));

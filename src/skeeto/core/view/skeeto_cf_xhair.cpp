@@ -432,7 +432,7 @@ void CfXhairAdjustField(CfXhairField field, int dir) {
 }
 
 bool CfXhairWanted() {
-	return g_optCfXhair && SkeetoFeaturesOn() && !g_optPauseSampling;
+	return g_optCfXhair && SkeetoFeaturesOn() && !g_hudVisibility.pauseSampling;
 }
 void CfXhairNoteHit() {
 	if (CfXhairWanted())

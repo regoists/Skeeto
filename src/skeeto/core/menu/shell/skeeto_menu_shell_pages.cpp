@@ -161,7 +161,7 @@ void MenuShellRootPaint(MenuPagePaint& ui) {
 		MenuRenumberItem(text, _countof(text), row + 1);
 		if (!ui.themed && item->targetPage == kMenuPageSponsor) wcscat_s(text, L"  [+]");
 		const int y = dividerY + 10 + row * rh;
-		if (item->targetPage == kMenuPageCustomHudHub && g_optPauseSampling) {
+		if (item->targetPage == kMenuPageCustomHudHub && g_hudVisibility.pauseSampling) {
 			swprintf_s(buf, 192, L"%s %s", text, UiText(UiId::HudPausedSuffix, L"（已暂停）"));
 			ui.Line(y, RGB(255, 205, 72), buf);
 		} else {

@@ -458,7 +458,7 @@ static void PaintCharacterNotice() {
 		s_characterNoticeUntil = 0;
 		return;
 	}
-	if (g_optHideAllWorldHud || g_optPauseSampling || !g_engine || !EngInGame() || !MenuEnsureSurf()) return;
+	if (WorldHudHidden() || !g_engine || !EngInGame() || !MenuEnsureSurf()) return;
 	HudStatusEnsureFont();
 	if (!g_hudFont) return;
 	int sw = 0, sh = 0;

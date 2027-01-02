@@ -677,7 +677,7 @@ void ClientUxPaintThrowLand(bool worldHudVisible) {
 		s_lockPathN = 0;
 	}
 	auto drawLocked = [&]() {
-		if (s_throwLand.onAttack || g_optHideAllWorldHud || !MenuEnsureSurf()) return;
+		if (s_throwLand.onAttack || g_worldDisplay.hidden || !MenuEnsureSurf()) return;
 		int sw = 0, sh = 0;
 		if (SurfGetScreenSize(&sw, &sh))
 			ClientUxDrawThrowOverlay(s_lockLand, s_lockPath, s_lockPathN, true, sw, sh, SkeetoAnimationMs());
@@ -787,7 +787,7 @@ void ClientUxPaintThrowLand(bool worldHudVisible) {
 		s_simInputValid = true; // partial/failed attempts are throttled too
 	};
 	refreshPreview();
-	if (!s_have || now - s_lastSimAt > 300u || g_optHideAllWorldHud) return;
+	if (!s_have || now - s_lastSimAt > 300u || g_worldDisplay.hidden) return;
 	if (!MenuEnsureSurf()) return;
 	int sw = 0, sh = 0;
 	if (SurfGetScreenSize(&sw, &sh))

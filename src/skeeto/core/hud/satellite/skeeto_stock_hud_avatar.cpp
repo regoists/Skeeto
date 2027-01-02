@@ -138,7 +138,7 @@ static void StopNativeAvatarPaint() {
 } // namespace
 
 bool StockHudSteamAvatarBeforePaint(bool gamePanels) {
-	if (!g_optStockHudSteamAvatars || g_optPauseSampling || HudHideOptions().team
+	if (!g_optStockHudSteamAvatars || g_hudVisibility.pauseSampling || HudHideOptions().team
 		|| g_hudPostMissionQuiet || !g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()) {
 		StopNativeAvatarPaint();
 		return false;

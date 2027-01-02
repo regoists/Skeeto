@@ -276,7 +276,7 @@ void CfFeedbackPaint() {
 	const DWORD now = SkeetoAnimationMs();
 	const bool running = g_run.load(std::memory_order_relaxed) && SkeetoFeaturesOn();
 	const bool inGame = running && g_paintInGame.load(std::memory_order_relaxed)
-		&& !g_paintLoading.load(std::memory_order_relaxed) && !g_hudPostMissionQuiet && !g_optPauseSampling;
+		&& !g_paintLoading.load(std::memory_order_relaxed) && !g_hudPostMissionQuiet && !g_hudVisibility.pauseSampling;
 	const bool enabled = g_cfFeedbackMode > 0 && (g_optIcon || g_optSound) && inGame;
 	const bool defenseOn = g_cfDefense && g_optIcon && inGame;
 	const bool demo = running && g_cfHudDemoUntil && int(g_cfHudDemoUntil - now) > 0

@@ -71,7 +71,7 @@ static int g_wtpDiagSampleLeft = 8;
 static bool WorldTankPredictActive() {
 	return s_tankPredict.enabled
 		&& (s_tankPredict.timer || s_tankPredict.facing || s_tankPredict.range || s_tankPredict.target)
-		&& !g_optHideAllWorldHud && !g_optPauseSampling;
+		&& !WorldHudHidden();
 }
 
 bool WorldTankPredictNeedsFrame() {

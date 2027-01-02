@@ -32,7 +32,7 @@ bool NativeWorldNamesWanted() {
 }
 
 bool TeamWorldNamesWanted() {
-	return g_teamWorldNames.enabled && !g_optHideAllWorldHud && !g_worldHudRealism
+	return g_teamWorldNames.enabled && !g_worldDisplay.hidden && !g_worldHudRealism
 		&& g_run.load(std::memory_order_relaxed) && SkeetoFeaturesOn();
 }
 

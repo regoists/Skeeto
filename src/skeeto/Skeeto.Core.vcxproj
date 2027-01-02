@@ -549,6 +549,7 @@
     <!-- core/shared/ -->
     <!-- core/tab/ -->
     <!-- core/ui_esc/ -->
+    <ClCompile Include="core\ui_esc\skeeto_escui_actions.cpp" />
     <!-- core/ui_esc/art/ -->
     <!-- core/ui_main/ -->
     <ClCompile Include="core\ui_main\skeeto_background_controls.cpp" />

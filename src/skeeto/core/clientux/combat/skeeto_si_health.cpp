@@ -142,7 +142,7 @@ static std::atomic<unsigned> g_hpEntityGeneration[65]{};
 unsigned SiDamageGeneration(int ent) { return g_hpEntityGeneration[ent].load(std::memory_order_relaxed); }
 unsigned SiDamageEpoch() { return g_feedbackQueueEpoch.load(std::memory_order_relaxed); }
 static void EnqueueHpDrop(const HpDropJob& job) {
-	if (g_optPauseSampling) return;
+	if (g_hudVisibility.pauseSampling) return;
 	EnterCriticalSection(&g_fxHpCs);
 	if (job.epoch == g_feedbackQueueEpoch.load(std::memory_order_relaxed) && g_hpDropN < kHpDropMax) {
 		g_hpDrops[g_hpDropN++] = job;

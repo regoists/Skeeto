@@ -452,8 +452,8 @@ void HitFeedbackClearOnMapBoundary() {
 
 void HitFeedbackPauseSamplingEdgePump() {
 	static bool s_applied = false;
-	if (s_applied == g_optPauseSampling) return;
-	s_applied = g_optPauseSampling;
+	if (s_applied == g_hudVisibility.pauseSampling) return;
+	s_applied = g_hudVisibility.pauseSampling;
 	DiscardFeedbackWork(/*mapBoundary=*/false);
 	CheckpointDmgResetSample();
 	ClearFeedbackHuds();
@@ -462,7 +462,7 @@ void HitFeedbackPauseSamplingEdgePump() {
 }
 
 static void EnqueueFxJob(const FxJob& job) {
-	if (g_optPauseSampling) return;
+	if (g_hudVisibility.pauseSampling) return;
 	EnterCriticalSection(&g_fxHpCs);
 	if (job.epoch != g_feedbackQueueEpoch.load(std::memory_order_relaxed) || g_fxJobN >= kFxJobMax) {
 		LeaveCriticalSection(&g_fxHpCs);
@@ -513,7 +513,7 @@ void HitFeedbackPaintPump() {
 	if (!g_run.load(std::memory_order_relaxed))
 		return;
 	const bool listenPending = ListenDamageEventsPending();
-	if (g_optPauseSampling) {
+	if (g_hudVisibility.pauseSampling) {
 		if (listenPending) DrainListenDamageEvents();
 		if (g_fxJobsPending.load(std::memory_order_acquire) || g_hpDropsPending.load(std::memory_order_acquire)
 			|| DamageEventQueuePending() || g_pendingCiImpactScan || g_pendingCommonHitAt || g_overlayClearAt)
@@ -1191,7 +1191,7 @@ void HitFeedbackOnBulletImpact(void* ev) {
 	g_haveImpactPos = true;
 	g_lastLocalGunImpactAt.store(now, std::memory_order_relaxed);
 	// Keep the 3D path even when hit feedback is off or suppressed.
-	if (!g_optPauseSampling && (DamageKillHudNeedsCommonImpact() || CfXhairWanted()
+	if (!g_hudVisibility.pauseSampling && (DamageKillHudNeedsCommonImpact() || CfXhairWanted()
 		|| (HitModeCiAllowed() && g_hitDetectArmed.load() && !CommonHitSuppressed(now)
 			&& !g_pendingCommonHitAt)))
 		QueueCiImpactLocked(point, now, !ListenIsHost());
@@ -1289,7 +1289,7 @@ static bool PickFeedbackPreviewMedia(const DlcStyle* style, bool soundOnly, DlcF
 }
 
 void HitFeedbackPreviewFx(const char* channel, bool soundOnly) {
-	if (g_optPauseSampling || (soundOnly ? !g_optSound : !g_optIcon)) return;
+	if (g_hudVisibility.pauseSampling || (soundOnly ? !g_optSound : !g_optIcon)) return;
 	if (!_stricmp(DlcGetSelected(channel), "off")) return;
 	if (!_stricmp(channel, "si") && !(soundOnly ? g_optSiSound : g_optSiVisual)) channel = "ci";
 	const DlcStyle* base = DlcFindStyle(DlcGetSelected(channel));

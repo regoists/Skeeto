@@ -256,7 +256,7 @@ static void Player(TeamHudSlot& s,int i) {
 
 static void Reset() {
     s_suites.active=HudSuite::Off;
-    g_optHideAllCustomHud=g_optPauseSampling=g_hudPostMissionQuiet=preview=quiet=observer=fail=false;
+    s_visibility.hideCustom=s_visibility.pauseSampling=g_hudPostMissionQuiet=preview=quiet=observer=fail=false;
     sight=true; g_uiEnglish=false;
     testPawn.team=2; testPawn.lifeState=0; g_offActiveWeapon=8; active=5;
     clipValue=150; reserveValue=9999; capValue=0; faceId=-1; portraitId=97; speed=218;
@@ -391,7 +391,7 @@ static void States(HudSuite suite) {
     g_teamHudSlots[1].idleOwnerUid=g_localUserId; Step("idle bot");
     s_suites.profiles[int(suite)].mask=all; Step("idle self only"); Defaults(suite);
     testPawn.team=3; Step("infected team"); testPawn.team=2;
-    g_optHideAllCustomHud=true; Step("hidden"); g_optHideAllCustomHud=false;
+    s_visibility.hideCustom=true; Step("hidden"); s_visibility.hideCustom=false;
     preview=true; Step("layout preview"); preview=false;
     quiet=true; Step("idle swap quiet"); quiet=false;
     g_hudPostMissionQuiet=true; Step("post mission"); g_hudPostMissionQuiet=false;

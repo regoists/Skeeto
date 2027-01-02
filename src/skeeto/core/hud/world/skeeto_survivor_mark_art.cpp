@@ -184,7 +184,7 @@ const Atlas* Acquire(int markH) {
 		return nullptr;
 	}
 	markH = std::clamp(markH, 24, 48);
-	const int spread = g_optWorldHudPerspective ? Native : 0;
+	const int spread = g_worldDisplay.perspective ? Native : 0;
 	const int current = SurfUiFontEpoch();
 	if (!stale && surface == g_surf && epoch == current && markH == lastH && spread == lastSpread)
 		return ready ? &a : nullptr;

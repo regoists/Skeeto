@@ -111,7 +111,8 @@ int main(){
 
 
 CF_BOUNDARIES = r"""
-static bool g_optPauseSampling=false, g_optClientInfectedHp=false, g_optClientDmgNum=false;
+#include "test_support/hud_visibility.h"
+static bool g_optClientInfectedHp=false, g_optClientDmgNum=false;
 static bool g_haveImpactPos=false, g_optHitHead=false;
 static std::atomic<DWORD> g_lastLocalGunImpactAt{0};
 static DWORD g_headTraceImpactAt=0;

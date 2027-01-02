@@ -86,7 +86,7 @@ static void GunFeelEmitLayer(const char* sample) {
 }
 
 void GunFeelPump() {
-	if (!g_optGunFeel || g_optClientDspLock || g_optPauseSampling || !SkeetoFeaturesOn()
+	if (!g_optGunFeel || g_optClientDspLock || g_hudVisibility.pauseSampling || !SkeetoFeaturesOn()
 		|| !EngInGame() || EngDrawingLoading()) {
 		GunFeelStop();
 		return;
@@ -118,7 +118,7 @@ void GunFeelPump() {
 }
 
 void GunFeelOnLocalShot() {
-	if (!g_optGunFeel || g_optClientDspLock || g_optPauseSampling || g_gunFeel.gain <= 0) return;
+	if (!g_optGunFeel || g_optClientDspLock || g_hudVisibility.pauseSampling || g_gunFeel.gain <= 0) return;
 	if (!SkeetoFeaturesOn() || !EngInGame() || EngDrawingLoading()) return;
 	GunFeelSample note;
 	const DWORD now = GetTickCount();

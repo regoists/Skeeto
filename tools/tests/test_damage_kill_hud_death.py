@@ -19,7 +19,7 @@ BOUNDARIES = r"""
 #include "clientux/combat/skeeto_damage_kill_hud.h"
 
 DamageKillHudSettings g_damageKillHud{};
-static bool g_optPauseSampling=false;
+#include "test_support/hud_visibility.h"
 static int local=3;
 static DWORD now=1000;
 #define GetTickCount() (::now)

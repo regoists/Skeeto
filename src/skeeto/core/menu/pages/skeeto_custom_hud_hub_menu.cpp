@@ -66,15 +66,15 @@ bool CustomHudHubMenuKey(int digit) {
 		EngClientCmd("play buttons/button14");
 		return true;
 	case CustomHudMenuAction::ToggleHideAllCustomHud:
-		g_optHideAllCustomHud = !g_optHideAllCustomHud;
+		HudGateSet(HudGate::HideCustom, !g_hudVisibility.hideCustom);
 		SaveSettings();
-		Log("menu: hideAllCustomHud=%d", g_optHideAllCustomHud ? 1 : 0);
+		Log("menu: hideAllCustomHud=%d", g_hudVisibility.hideCustom ? 1 : 0);
 		EngClientCmd("play buttons/button14");
 		return true;
 	case CustomHudMenuAction::TogglePauseSampling:
-		g_optPauseSampling = !g_optPauseSampling;
+		HudGateSet(HudGate::PauseSampling, !g_hudVisibility.pauseSampling);
 		SaveSettings();
-		Log("menu: pauseSampling=%d", g_optPauseSampling ? 1 : 0);
+		Log("menu: pauseSampling=%d", g_hudVisibility.pauseSampling ? 1 : 0);
 		EngClientCmd("play buttons/button14");
 		return true;
 	case CustomHudMenuAction::AdjustNudgeStep:
@@ -178,12 +178,12 @@ void CustomHudHubMenuPaint(MenuPagePaint& ui) {
 			ui.Line(y, ui.cText, buf);
 			break;
 		case CustomHudMenuAction::ToggleHideAllCustomHud:
-			swprintf_s(buf, 192, L"[%d] %s %s", i - start + 1, name, MenuOnOff(g_optHideAllCustomHud));
-			ui.Line(y, MenuToggleStyle(g_optHideAllCustomHud), buf);
+			swprintf_s(buf, 192, L"[%d] %s %s", i - start + 1, name, MenuOnOff(g_hudVisibility.hideCustom));
+			ui.Line(y, MenuToggleStyle(g_hudVisibility.hideCustom), buf);
 			break;
 		case CustomHudMenuAction::TogglePauseSampling:
-			swprintf_s(buf, 192, L"[%d] %s %s", i - start + 1, name, MenuOnOff(g_optPauseSampling));
-			ui.Line(y, MenuToggleStyle(g_optPauseSampling), buf);
+			swprintf_s(buf, 192, L"[%d] %s %s", i - start + 1, name, MenuOnOff(g_hudVisibility.pauseSampling));
+			ui.Line(y, MenuToggleStyle(g_hudVisibility.pauseSampling), buf);
 			break;
 		case CustomHudMenuAction::ToggleHudResolutionScale:
 			swprintf_s(buf, 192, L"[%d] %s %s 【%d%%】", i - start + 1, name, MenuOnOff(g_optHudResolutionScale),

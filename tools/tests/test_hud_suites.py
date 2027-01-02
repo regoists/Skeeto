@@ -24,8 +24,9 @@ static bool isPrint() { return isSuite(HudSuite::DeadPrint); }
 static bool isOrbit() { return isSuite(HudSuite::Orbit); }
 static bool isKoi() { return isSuite(HudSuite::Koi); }
 std::atomic_bool g_hudPostMissionQuiet{};
-bool g_optHideAllCustomHud, g_optPauseSampling, preview, quiet, observer, fail;
-bool& hidden=g_optHideAllCustomHud;
+#include "test_support/hud_visibility.h"
+bool preview, quiet, observer, fail;
+bool& hidden=testHudVisibility.hideCustom;
 bool suiteSight;
 int sights;
 bool XhairSuiteActive() { return suiteSight; }
@@ -725,9 +726,9 @@ void checkLoadoutIcons() {
     hidden=false;
     assert(!paint(HudSuite::Bf6) && iconCommands==2);
     run(stale);
-    g_optPauseSampling=true;
+    testHudVisibility.pauseSampling=true;
     run(iconTicket);
-    g_optPauseSampling=false;
+    testHudVisibility.pauseSampling=false;
     assert(!iconReads && !paint(HudSuite::Bf6) && iconCommands==3);
     testSuites.active=HudSuite::Off;
     run(iconTicket);
@@ -1087,7 +1088,7 @@ void checkStockProgress() {
         parts=1<<HudPartInteraction;
         tick(true);
     }
-    for (auto gate : {&hidden,&preview,&g_optPauseSampling}) {
+    for (auto gate : {&hidden,&preview,&testHudVisibility.pauseSampling}) {
         *gate=true;
         tick(false);
         *gate=false;

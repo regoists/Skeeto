@@ -10,7 +10,7 @@ TEST = r"""
 
 std::atomic_bool g_run{true};
 SceneViewSettings g_sceneView{};
-bool g_optPauseSampling=false;
+#include "test_support/hud_visibility.h"
 int g_offOrigin=4,g_offModelIndex=16;
 void* g_entlist=nullptr;
 struct Prop { int pad; explosion::Point origin; short model; };

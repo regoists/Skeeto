@@ -14,7 +14,7 @@
 #include "clientux/system/skeeto_skt_cvar.h"
 #include "shared/skeeto_fcvar_bits.h"
 #include "menu/shell/skeeto_menu_input_runtime.h"
-#include "settings/skeeto_hud_visibility.h"
+#include "ui_esc/skeeto_escui_actions.h"
 #include "ui_main/skeeto_mainui_hub.h"
 #include "ui_main/skeeto_mainui_services.h"
 #include "bus/helpers/skeeto_memread.h"
@@ -29,7 +29,6 @@
 #include "shared/ui_ids/escape.generated.h"
 #include "shared/skeeto_ui_keys.h"
 #include "platform/skeeto_vgui_panel.h"
-#include "view/skeeto_xhair_style.h"
 
 static bool g_optEscMenuUi = false;
 static skesc::Layout g_escUiLayout{},g_escUiDraft{},g_escUiIoLayout{};
@@ -206,51 +205,6 @@ static void EscUiRequestEditor(){
 static bool EscUiContext(bool enabled,bool running,bool allowed,bool connected,bool inGame,bool loading) {
     return enabled && running && allowed && connected && inGame && !loading;
 }
-// .hud files store the row index as the action ID. Append new actions only.
-// Only commands dispatched through InGameMainMenu belong in nativeCommand.
-struct EscUiAction { UiToken label; const wchar_t* chinese; const char* nativeCommand=nullptr; };
-static constexpr EscUiAction kEscUiActions[] = {
-    {UiId::EscEdDecoration, L"仅显示文字"},
-    {UiId::EscUiResume, L"继续游戏", "ReturnToGame"},
-    {UiId::EscUiAudio, L"音频设置", "Audio"},
-    {UiId::EscUiVideo, L"视频设置", "Video"},
-    {UiId::EscUiKeyboard, L"键盘 / 鼠标", "KeyboardMouse"},
-    {UiId::EscUiSkeeto, L"Skeeto 设置"},
-    {UiId::EscUiExit, L"断开连接"},
-    {UiId::EscUiNative, L"本次使用原生 ESC 菜单"},
-    {UiId::EscUiIdle, L"闲置", "GoIdle"},
-    {UiId::EscUiInvite, L"邀请好友", "InviteUI_Steam"},
-    {UiId::EscUiBoot, L"踢出玩家", "BootPlayer"},
-    {UiId::EscUiChapter, L"投票更换章节", "ChangeChapter"},
-    {UiId::EscUiStats, L"统计与成就", "StatsAndAchievements"},
-    {UiId::EscUiAddons, L"附加内容", "Addons"},
-    {UiId::EscEdCommand, L"控制台命令"},
-    {UiId::MainUiCvarSlider, L"ConVar 滑块"},
-    {UiId::EscEdFlyout, L"飞出子菜单"},
-    {UiId::EscEdPinnedSlider, L"ConVar 会话滑块 (skt_cvar)"},
-    {UiId::EscUiVote, L"发起投票"},
-    {UiId::EscUiQuit, L"快速退出"},
-    {UiId::EscUiDifficulty, L"更改难度", "ChangeDifficulty"},
-    {UiId::EscUiScenario, L"开始新战役", "ChangeScenario"},
-    {UiId::EscUiRestart, L"重新开始战役", "RestartScenario"},
-    {UiId::EscUiLobby, L"返回大厅", "ReturnToLobby"},
-    {UiId::EscUiAllTalk, L"更改全局语音", "ChangeAllTalk"},
-    {UiId::EscUiNativeVote, L"原生发起投票", "FlmVoteFlyout"},
-    {UiId::EscServerInfo, L"局内服务器信息条"},
-    {UiId::EscCvarPresets, L"ConVar 预设"},
-    {UiId::EscBattleReport, L"近期战报"},
-    {UiId::EscMapInfo, L"战役 / 关卡 / 建图代码"},
-    {UiId::EscClock, L"世界时间"},
-    {UiId::EscRoundTimer, L"本局计时"},
-    {UiId::EscNativeOptions, L"选项", "FlmOptionsFlyout"},
-};
-static_assert(_countof(kEscUiActions)==skesc::kActionCount);
-
-static const wchar_t* EscUiActionLabel(int action) {
-    const auto& item=kEscUiActions[action];
-    return UiText(item.label,item.chinese);
-}
-
 static bool EscUiHomeMatches() {
     return g_escUiHome && !g_hvPanelFaulted
         && EscUiResolve(g_escUiHomeHandle)==g_escUiHome
@@ -375,7 +329,7 @@ static void EscUiActivate(int action) {
     if(action==skesc::kDisconnect||action==skesc::kQuit){EscUiSuspendInput();EngClientCmdUnrestricted(action==skesc::kDisconnect?"disconnect":"quit");return;}
     if(action==skesc::kNative){EscUiRestore();g_escUiRoute=EscUiRoute::Native;return;}
     if(action==skesc::kSkeeto){EscUiSuspendInput();if(!g_menuVisible)MenuToggle();return;}
-    const char* nativeCommand=kEscUiActions[action].nativeCommand;
+    const char* nativeCommand=skesc::NativeCommand(action);
     if(!nativeCommand)return;
     // Retail x86 InGameMainMenu, distinct from MainMenu: primary slot 96,
     // ECX=this, one const char* argument, ret 4. Resolve only on an action edge.
@@ -433,30 +387,14 @@ static const wchar_t* EscUiBackgroundLabel(int color){
     if(color==1)return UiText(UiId::EscEdBgFollow,L"跟随文字颜色");
     return EscUiColorLabel(color-2);
 }
-static const wchar_t* EscUiLabel(const skesc::Item& b,wchar_t (&out)[128]){
-    const bool en=g_uiEnglish.load(std::memory_order_relaxed);
-    const char* text=en&&b.en[0]?b.en:b.zh;
-    if(text[0]){MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,text,-1,out,128);return out;}
-    // The editor distinguishes decoration and pinned sliders; on the HUD
-    // unnamed instances use the menu title and the ordinary slider label.
-    if(!b.action)return UiText(UiId::EscUiTitle,L"游戏菜单");
-    return EscUiActionLabel(b.action==skesc::kPinnedSlider?skesc::kSlider:b.action);
-}
-static int EscUiButtonState(const skesc::Item& b){
-    if(b.action!=skesc::kCommand)return -1;
-    if(!_stricmp(b.parameter,"skeeto_hud_toggle"))return g_optPauseSampling?(g_optHideAllCustomHud?5:4):g_optHideAllCustomHud?1:0;
-    if(!_stricmp(b.parameter,"skeeto_world_hud_toggle"))return g_optPauseSampling?(g_optHideAllWorldHud?5:4):g_optHideAllWorldHud?1:0;
-    if(!_stricmp(b.parameter,"skeeto_xhair_toggle"))return g_xhairSettings.hideAll?1:0;
-    if(!_stricmp(b.parameter,"skeeto_hud_pause"))return g_optPauseSampling?3:2;
-    return -1;
-}
 static void EscUiText(int index,const skesc::Item& b,int x,int y,int width,COLORREF color,bool dirty){
-    struct Cache{wchar_t text[128];int width,state;unsigned long font;};static Cache cache[skesc::kMaxItems]{};
-    auto& c=cache[index];const unsigned long font=g_escType.fonts[b.font];int state=g_escUiEditing?-1:EscUiButtonState(b);
+    struct Cache{wchar_t text[128];int width;skesc::CommandState state;unsigned long font;};static Cache cache[skesc::kMaxItems]{};
+    auto& c=cache[index];const unsigned long font=g_escType.fonts[b.font];
+    const auto state = g_escUiEditing ? skesc::CommandState::None : skesc::ItemCommandState(b);
     if(dirty||c.width!=width||c.font!=font||c.state!=state){
-        wchar_t converted[128]{},raw[128]{},suffix[32]{};wcsncpy_s(raw,EscUiLabel(b,converted),_TRUNCATE);
-        if(state>=0){const UiTextEntry states[]={{UiId::EscStateShown,L"显示"},{UiId::EscStateHidden,L"隐藏"},{UiId::EscStateRunning,L"未暂停"},{UiId::EscStatePaused,L"已暂停"},{UiId::EscStateShownPaused,L"显示 / 已暂停"},{UiId::EscStateHiddenPaused,L"隐藏 / 已暂停"}};
-            swprintf_s(suffix,L" [%s]",UiText(states[state].id,states[state].chinese));}
+        wchar_t converted[128]{},raw[128]{},suffix[32]{};wcsncpy_s(raw,skesc::ItemLabel(b,converted),_TRUNCATE);
+        if (state != skesc::CommandState::None)
+            swprintf_s(suffix, L" [%s]", skesc::StateLabel(state));
         int limit=std::min((int)wcslen(raw),124-(int)wcslen(suffix));swprintf_s(c.text,L"%.*s%s",limit,raw,suffix);
         if(SurfTextWFont(font,c.text)>width){
             int lo=0,hi=std::min(limit,120-(int)wcslen(suffix));
@@ -887,8 +825,8 @@ void EscUiFrame::DrawProperties() const{
             DrawButton(Inherit(row),UiText(UiId::EscEdOpacityInherit,L"继承"),79,b.opacity<0?RGB(137,224,175):RGB(194,225,236));continue;}
         switch(item.action){
         case EscUiEditAction::Next:swprintf_s(label,UiText(item.id,item.chinese),g_escUiSelected+1,l.count);break;
-        case EscUiEditAction::Action:swprintf_s(label,UiText(item.id,item.chinese),EscUiActionLabel(b.action));break;
-        case EscUiEditAction::Parent:{wchar_t name[128]{};swprintf_s(label,UiText(item.id,item.chinese),b.parent<0?UiText(UiId::EscEdHomepage,L"首页"):EscUiLabel(l.items[b.parent],name));break;}
+        case EscUiEditAction::Action:swprintf_s(label,UiText(item.id,item.chinese),skesc::ActionLabel(b.action));break;
+        case EscUiEditAction::Parent:{wchar_t name[128]{};swprintf_s(label,UiText(item.id,item.chinese),b.parent<0?UiText(UiId::EscEdHomepage,L"首页"):skesc::ItemLabel(l.items[b.parent],name));break;}
         case EscUiEditAction::Visible:swprintf_s(label,UiText(item.id,item.chinese),b.visible?UiText(UiId::EscEdYes,L"开启"):UiText(UiId::EscEdNo,L"隐藏"));break;
         case EscUiEditAction::Color:{wchar_t rgb[48]{};COLORREF color=EscUiItemColor(b);
             swprintf_s(rgb,L"RGB %d %d %d",GetRValue(color),GetGValue(color),GetBValue(color));swprintf_s(label,UiText(item.id,item.chinese),rgb);break;}
@@ -915,12 +853,12 @@ void EscUiFrame::DrawPicker() const{
         else if(c.id==2001)wcscpy_s(label,UiText(UiId::EscEdPrevious,L"上一页"));
         else if(c.id==2002)wcscpy_s(label,UiText(UiId::EscEdFollowing,L"下一页"));
         else{int n=c.id-1000+g_escUiPickPage*kEscPickerSize;
-            if(g_escUiPick==1){wchar_t converted[128]{};swprintf_s(label,L"%d. %s%s",n+1,EscUiLabel(l.items[n],converted),l.items[n].visible?L"":UiText(UiId::EscEdHiddenSuffix,L" (隐藏)"));}
-            else if(g_escUiPick==2)wcscpy_s(label,EscUiActionLabel(n));
+            if(g_escUiPick==1){wchar_t converted[128]{};swprintf_s(label,L"%d. %s%s",n+1,skesc::ItemLabel(l.items[n],converted),l.items[n].visible?L"":UiText(UiId::EscEdHiddenSuffix,L" (隐藏)"));}
+            else if(g_escUiPick==2)wcscpy_s(label,skesc::ActionLabel(n));
             else if(g_escUiPick==3)wcscpy_s(label,n==7?UiText(UiId::EscEdRgbInput,L"输入 RGB：R G B，每项 0 到 255"):EscUiColorLabel(n));
             else if(g_escUiPick==4)wcscpy_s(label,n?UiText(UiId::EscEdTitleSize,L"标题"):UiText(UiId::EscEdBodySize,L"按钮"));
             else if(g_escUiPick==5)swprintf_s(label,UiText(UiId::EscEdSlotChoice,L"方案槽位 %d"),n+1);
-            else if(g_escUiPick==7){int parent=EscUiParentChoice(n);wchar_t name[128]{};wcscpy_s(label,parent<0?UiText(UiId::EscEdHomepage,L"首页"):EscUiLabel(l.items[parent],name));}
+            else if(g_escUiPick==7){int parent=EscUiParentChoice(n);wchar_t name[128]{};wcscpy_s(label,parent<0?UiText(UiId::EscEdHomepage,L"首页"):skesc::ItemLabel(l.items[parent],name));}
             else if(g_escUiPick==8){
                 if(n==0)swprintf_s(label,UiText(UiId::EscEdBgItemValue,L"当前按钮背景：%s"),EscUiBackgroundLabel(b.background));
                 else if(n==1)swprintf_s(label,UiText(UiId::EscEdBgUniformValue,L"统一背景：%s"),EscUiBackgroundLabel(l.background));

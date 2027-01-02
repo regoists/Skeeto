@@ -71,7 +71,7 @@ bool EnsureAtlas(int color, int style, bool accents) {
 }
 
 bool SpreadSightPrepare() {
-    if (g_optPauseSampling || g_freeCamFlying || CfXhairWanted()) return false;
+    if (g_hudVisibility.pauseSampling || g_freeCamFlying || CfXhairWanted()) return false;
     spread_sight::Sample sample{};
     if (!spread_sight::ReadLocalGun(sample) || !MenuEnsureSurf()
         || !SurfGetScreenSize(&frame.width,&frame.height) || frame.width < 80 || frame.height < 80)

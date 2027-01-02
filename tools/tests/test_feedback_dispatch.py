@@ -34,7 +34,7 @@ static DWORD tickNow = 1000;
 #define GetTickCount() tickNow
 #define SkeetoAnimationMs() tickNow
 static bool enabled = true, lmb = false;
-static bool g_optPauseSampling = false;
+#include "test_support/hud_visibility.h"
 static short FakeKey(int) { return lmb ? (short)0x8000 : 0; }
 #define GetAsyncKeyState FakeKey
 static void Log(const char*, ...) {}
@@ -583,7 +583,7 @@ static bool ExtraCase(int test) {
         ok &= Check(!deathCalls && !g_damageEventsPending, "death confirmation rejects stale epoch, reused slot, timeout and disconnect");
     } else if(test==57) {
         TestEvent event{102};
-        g_optPauseSampling=true; EnqueueSpecialDeath(event.userid); g_optPauseSampling=false;
+        testHudVisibility.pauseSampling=true; EnqueueSpecialDeath(event.userid); testHudVisibility.pauseSampling=false;
         g_optClientDmgNum=false; EnqueueSpecialDeath(event.userid);
         ok &= Check(!g_damageEventsPending, "paused and disabled death events are not queued");
         g_optClientDmgNum=true; EnqueueSpecialDeath(event.userid);
@@ -635,8 +635,8 @@ static bool ExtraCase(int test) {
         ok &= Check(clears==2 && !g_overlayClearAt,"the new overlay expires at 120 ms");
 
         StartFeedbackOverlay(&old,kOverlayClearMs,tickNow);
-        g_optPauseSampling=true; HitFeedbackPauseSamplingEdgePump(); PumpGameThreadFeedback();
-        g_optPauseSampling=false; HitFeedbackPauseSamplingEdgePump();
+        testHudVisibility.pauseSampling=true; HitFeedbackPauseSamplingEdgePump(); PumpGameThreadFeedback();
+        testHudVisibility.pauseSampling=false; HitFeedbackPauseSamplingEdgePump();
         ok &= Check(clears==3 && !g_overlaySequence && !g_overlayClearAt,"pause drops the sequence without replay on resume");
         StartFeedbackOverlay(&old,kOverlayClearMs,tickNow);
         requestDuringClear=true; ClearFeedbackQueuesOnMapBoundary(); HitFeedbackPumpBoundaryOverlayClear();
@@ -652,12 +652,12 @@ static bool ExtraCase(int test) {
         ok &= Check(g_hpDropN==1 && g_hpDropsPending && DamageEventQueuePending() && g_fxJobsPending,
                     "recv, event and FX producers publish independently");
         g_pendingCommonHitAt=tickNow; g_hitSuppressionStartedAt=tickNow;
-        g_optPauseSampling=true; HitFeedbackPauseSamplingEdgePump();
+        testHudVisibility.pauseSampling=true; HitFeedbackPauseSamplingEdgePump();
         ok &= Check(!g_hpDropN && !g_hpDropsPending && !g_damageEventCount && !DamageEventQueuePending()
             && !g_fxJobsPending && !g_pendingCommonHitAt && g_feedbackQueueEpoch==1
             && g_lastLocalGunImpactAt==tickNow && g_hitSuppressionStartedAt==tickNow,
             "pause retires all work while preserving the shot and kill windows");
-        g_optPauseSampling=false; HitFeedbackPauseSamplingEdgePump();
+        testHudVisibility.pauseSampling=false; HitFeedbackPauseSamplingEdgePump();
         ok &= Check(g_feedbackQueueEpoch==2 && !particles && !sounds && !bars,"resume cannot replay work");
         Drop(2,80); EnqueueDamageEvent(&e); EnqueueFxJob(Kill(2));
         ok &= Check(g_hpDropsPending && DamageEventQueuePending() && g_fxJobsPending,"fresh producer generation accepted");

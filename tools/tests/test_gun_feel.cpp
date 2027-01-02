@@ -17,7 +17,7 @@
 
 static DWORD now = 1000;
 static bool playing = true, loading, features = true;
-bool g_optPauseSampling;
+#include "test_support/hud_visibility.h"
 bool SkeetoFeaturesOn() { return features; }
 bool EngInGame() { return playing; }
 bool EngDrawingLoading() { return loading; }
@@ -116,10 +116,10 @@ static void checkHandoff(const char* pistol, const char* rifle) {
             expect(rifle, .55f, 168);
         }
     }
-    g_optPauseSampling = true;
+    testHudVisibility.pauseSampling = true;
     GunFeelPump();
     assert(!GunFeelCaptureSession());
-    g_optPauseSampling = false;
+    testHudVisibility.pauseSampling = false;
     GunFeelPump();
     assert(GunFeelCaptureSession());
     CloseHandle(copied);

@@ -1,8 +1,7 @@
 #pragma once
 
 #include "bus/helpers/skeeto_engine_view.h"
-
-extern bool g_optWorldHudPerspective;
+#include "settings/skeeto_hud_visibility.h"
 
 // Screen-space HUD only. Use the same view-space depth as the perspective
 // divide, not radial distance from the local pawn (spectators, third person).
@@ -10,7 +9,7 @@ struct WorldHudScale {
 	float factor = 1.f;
 
 	void FromDepth(float w) {
-		if (!g_optWorldHudPerspective || !(w > 0.f)) return;
+		if (!g_worldDisplay.perspective || !(w > 0.f)) return;
 		// 320 Source units is the authored size. Protect the crosshair at
 		// point-blank range and keep small marks legible across long streets.
 		const float ratio = 320.f / w;

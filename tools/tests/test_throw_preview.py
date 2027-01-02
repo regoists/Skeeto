@@ -75,7 +75,7 @@ STUBS = r'''
 constexpr int kThrowPathMax = 128;
 constexpr DWORD kThrowLingerMs = 4000;
 constexpr int kHazMolotov = 1, kHazBileGround = 2;
-static bool g_optHideAllWorldHud = false, g_optPauseSampling = false;
+#include "test_support/hud_visibility.h"
 static bool g_menuVisible = false, g_menuParked = false;
 static std::atomic_bool g_run{true}, g_paintInGame{true};
 static std::atomic<DWORD> g_paintLastDtMs{8};
@@ -308,7 +308,7 @@ static void require(bool ok,const char* message) {
 static void reset() {
     ++epoch;g_throwLandReset=true;tick=10000;pressed=false;classReady=true;eyeReady=true;
     pawn.weapon=3;angle=0;failPrediction=false;hazardWanted=false;quiet=false;feature=true;
-    s_throwLand.enabled=true;s_throwLand.hz=0;g_optHideAllWorldHud=false;g_optPauseSampling=false;
+    s_throwLand.enabled=true;s_throwLand.hz=0;testWorldDisplay.hidden=false;testHudVisibility.pauseSampling=false;
     s_throwLand.onAttack=false;weaponMissing=false;g_offThrowTime=offsetof(Weapon,throwTime);g_handleLookupState=1;
     for(auto& weapon:weapons)weapon={};
     g_menuVisible=false;g_menuParked=false;g_run=true;g_paintInGame=true;testPawn.lifeState=0;
@@ -325,7 +325,7 @@ int main(int argc,char** argv) {
         std::printf("%s %s\n",failures==before?"PASS":"FAIL",name);
     };
     run("off",[] {
-        s_throwLand.enabled=false;g_optHideAllWorldHud=true;for(int i=0;i<100;++i)frame();
+        s_throwLand.enabled=false;testWorldDisplay.hidden=true;for(int i=0;i<100;++i)frame();
         require(!calls.classes&&!calls.views&&!calls.inputs&&!calls.sims&&!calls.projects&&!calls.hazardChecks,"off path does no module work");
     });
     run("nonthrow",[] {
@@ -432,11 +432,11 @@ int main(int argc,char** argv) {
         require(!calls.projects&&!calls.sims,"wrapped linger expires exactly once");
     });
     run("visibility",[] {
-        g_optHideAllWorldHud=true;frame();require(!calls.sims&&!calls.inputs&&calls.hazardChecks==1,"hidden world HUD without a consumer does no sampling");
+        testWorldDisplay.hidden=true;frame();require(!calls.sims&&!calls.inputs&&calls.hazardChecks==1,"hidden world HUD without a consumer does no sampling");
         hazardWanted=true;pressed=true;calls={};frame(100);
         require(calls.sims==1&&!calls.projects&&calls.hazardChecks==1,"hazard consumer keeps data but hidden HUD does not draw");
         releaseThrow();require(calls.hazards==1,"hidden HUD still notifies enabled hazard consumer");
-        g_optPauseSampling=true;calls={};frame(100);require(!calls.sims&&!calls.views&&!calls.inputs&&!calls.projects&&!calls.hazardChecks,"pause stops producer and drawing");
+        testHudVisibility.pauseSampling=true;calls={};frame(100);require(!calls.sims&&!calls.views&&!calls.inputs&&!calls.projects&&!calls.hazardChecks,"pause stops producer and drawing");
     });
     run("lifecycle",[] {
         pressed=true;frame();releaseThrow();++epoch;pressed=false;calls={};frame();
@@ -486,6 +486,9 @@ def run() -> None:
     linked = []
     if args.source_ref:
         style = re.search(r"^(?:static )?int g_throwLandStyle = ([^;]+);", source, re.M)
+        code += '#include "test_support/hud_visibility.h"\n'
+        code += "static bool& g_optPauseSampling = testHudVisibility.pauseSampling;\n"
+        code += "static bool& g_optHideAllWorldHud = testWorldDisplay.hidden;\n"
         code += LEGACY.replace("LEGACY_STYLE", style[1] if style else "kThrowStyleClassic")
     else:
         owner = locate("skeeto_throw_land.cpp").read_text(encoding="utf-8-sig")
@@ -502,7 +505,7 @@ def run() -> None:
             code += function(source, name)
     caller = re.search(r"if \((?:g_optClientThrowLand|g_throwLand\.enabled)[^\n]+\)\s*ClientUxPaintThrowLand\((?:worldHudVisible)?\);", source)
     assert caller, "production Paint must gate throwable work explicitly"
-    code += "static void FrameDriver() { const bool worldHudVisible=!g_optHideAllWorldHud&&!g_optPauseSampling; " + caller.group() + " }\n"
+    code += "static void FrameDriver() { const bool worldHudVisible=!WorldHudHidden(); " + caller.group() + " }\n"
     overlay = function(source, "ClientUxDrawThrowOverlay")
     has_now = "DWORD now" in overlay.split("{", 1)[0]
     code += "static void DrawFixture(const float path[][3],int n,bool landed) { float land[3]={100,100,1};ClientUxDrawThrowOverlay(land,path,n,false,1280,1080," + ("tick," if has_now else "") + "landed); }\n"

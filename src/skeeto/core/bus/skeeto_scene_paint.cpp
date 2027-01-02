@@ -172,7 +172,7 @@ void PaintGameScene(render_probe::Paint& renderProbe, const SuiteInteraction& in
 	if (sceneVisible) LocalPlayCharacterTick();
 	const bool directorPanel = sceneVisible && !HudCustomHidden()
 		&& HudWantsDraw(g_optLocalDirector, kMenuPageLocalDirector);
-	const bool bugBoxes = sceneVisible && skeeto_nav::BugBoxesWanted() && !g_optPauseSampling;
+	const bool bugBoxes = sceneVisible && skeeto_nav::BugBoxesWanted() && !g_hudVisibility.pauseSampling;
 	DirectorHudBounds directorBounds;
 	bool markersDrawn = false;
 	auto drawMarkers = [&] {
@@ -188,9 +188,9 @@ void PaintGameScene(render_probe::Paint& renderProbe, const SuiteInteraction& in
 	};
 	if (!g_hudPostMissionQuiet && !gameUiVisible && HudAnyCustomPaintWanted()) {
 		HudMatPaintScope hudMaterials;
-		const bool worldHudVisible = !g_optHideAllWorldHud && !g_optPauseSampling;
+		const bool worldHudVisible = !WorldHudHidden();
 		const bool suiteProgress = worldHudVisible && HudSuitePartEnabled(HudPartWorldInteraction) && HudSuitesWanted();
-		if (playableWorld && !g_optPauseSampling && TeamHudEntityPaintWanted())
+		if (playableWorld && !g_hudVisibility.pauseSampling && TeamHudEntityPaintWanted())
 			TeamHudGather(suiteProgress);
 		// Keep module isolation explicit in the shared Paint block. Each module
 		// still owns its defensive checks; these outer gates avoid invoking every
@@ -322,9 +322,9 @@ void PaintGameScene(render_probe::Paint& renderProbe, const SuiteInteraction& in
 			if (ClientUxScreenFadePending()) ClientUxPaintScreenFade();
 		}
 		// Throw-landing prediction (Trace) and the acid scan are paused with the HUDs.
-		if (g_throwLand.enabled && !g_optPauseSampling)
+		if (g_throwLand.enabled && !g_hudVisibility.pauseSampling)
 			ClientUxPaintThrowLand(worldHudVisible);
-		if (AcidOutlineWanted() && !g_optPauseSampling) ClientUxAcidOutlineScanTick();
+		if (AcidOutlineWanted() && !g_hudVisibility.pauseSampling) ClientUxAcidOutlineScanTick();
 		if (worldHudVisible && AcidOutlineWanted()) ClientUxAcidOutlinePaint();
 		if (g_optClientNoCorpseSi || g_optClientNoCorpseCi)
 			ClientUxPaintNoCorpse();

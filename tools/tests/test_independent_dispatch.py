@@ -166,8 +166,8 @@ int main() {
             for (bool hidden : {false, true}) {
                 Reset(); on["HudAnyCustomPaintWanted"] = 1;
                 preview.enabled = enabled;
-                g_optPauseSampling = paused;
-                g_optHideAllWorldHud = hidden;
+                testHudVisibility.pauseSampling = paused;
+                testWorldDisplay.hidden = hidden;
                 Dispatch();
                 assert(Count("ClientUxPaintThrowLand") == int(enabled && !paused));
                 if (enabled && !paused) assert(on["previewVisible"] == int(!hidden));
@@ -214,7 +214,7 @@ int main() {
     on["HudSuitesPaint"] = 0; Dispatch();
     assert(Count("InteractHudPaint") == 1 && !on["personalSuite"] && on["worldSuite"]);
     g_optInteractHud = 0; Dispatch(); assert(!Count("InteractHudPaint"));
-    g_optHideAllWorldHud = 1; Dispatch(); assert(!Count("WorldNoticePaint"));
+    testWorldDisplay.hidden = 1; Dispatch(); assert(!Count("WorldNoticePaint"));
 
     // Avoid only the matching panel from this frame, even after disabling it.
     Reset(); on["HudAnyCustomPaintWanted"] = 1;
@@ -262,7 +262,7 @@ int main() {
     // Restrictions that silence both visuals.
     auto both = [&] { Reset(); on["HudAnyCustomPaintWanted"] = 1; g_optLocalDirector = 1; on["BugBoxesWanted"] = 1; };
     both(); on["HudCustomHidden"] = 1; Dispatch(); assert(!Count("ListenDirectorPanelPaint") && Count("PaintBug") == 1);
-    both(); g_optPauseSampling = 1; Dispatch(); assert(Count("ListenDirectorPanelPaint") == 1 && !Count("PaintBug"));
+    both(); testHudVisibility.pauseSampling = 1; Dispatch(); assert(Count("ListenDirectorPanelPaint") == 1 && !Count("PaintBug"));
     both(); g_hudPostMissionQuiet = 1; on["TabBoardShowing"] = 1; Dispatch();
     assert(!Count("ListenDirectorPanelPaint") && !Count("PaintBug") && !Count("HitFeedbackBloodSplatPaint"));
     assert(Count("TabBoardPaint") == 1);    // quiet TAB fallback
@@ -426,7 +426,7 @@ int main() {
     setup(true, false); Frame(); channelAddress = "203.0.113.7:27015"; Frame();
     assert(!g_bug.enabled && pinkLines == 0);
     setup(true, false); g_optLocalBugBox = false; Frame(); assert(pinkLines == 0);
-    setup(true, false); g_optPauseSampling = 1; Frame(); assert(pinkLines == 0);
+    setup(true, false); testHudVisibility.pauseSampling = 1; Frame(); assert(pinkLines == 0);
     std::puts("host isolation: director panel and pink markers draw on the listen host only");
 }
 '''
@@ -445,22 +445,23 @@ def stubbed(dispatch, production=()):
     keywords = {"if", "for", "while", "switch", "sizeof", "return", "drawMarkers", "load", "Enter", "Wanted",
                 "TankSpawnNoticePaint", "TankTargetHudPaint", "WitchRageHudPaint", "WitchHpHudPaint",
                 "HudSuitesPaint", "HudSuitePartEnabled", "InteractHudPaint", "WorldNoticePaint",
-                "ClientUxPaintThrowLand"}
+                "ClientUxPaintThrowLand", "WorldHudHidden"}
     functions = sorted(set(re.findall(r"\b([A-Za-z_]\w*)\s*\(", dispatch)) - keywords - set(production))
     variables = set(re.findall(r"(?<![\w.])(g_\w+|k[A-Z]\w+|HudPart\w+)\b(?!\s*\()", dispatch))
-    variables -= set(production) | {"g_upgradeAmmoHud", "g_ammoGauge", "g_throwLand"}
+    variables -= set(production) | {"g_upgradeAmmoHud", "g_ammoGauge", "g_throwLand", "g_hudVisibility", "g_worldDisplay"}
     # Infer read-only settings views from the fields this pass consumes. Atomic
     # values use .load() on Any. Production settings above keep their real gates.
     views = set(re.findall(r"\b(g_\w+)\.(?!load\b)\w+", dispatch))
     settings = sorted(variables & views)
     plain = sorted(variables - views)
-    stubs = [f"static Any {name};" for name in plain]
+    stubs = ['#include "test_support/hud_visibility.h"']
+    stubs += [f"static Any {name};" for name in plain]
     stubs += [f"static Settings {name};" for name in settings]
     stubs.append("static int previewPage = 0;")
     stubs += [f'template<class... A> static int {name}(A&&...) {{ return Call("{name}"); }}'
               for name in functions if name != "HudWantsDraw"]
     reset = " ".join(f"{name} = 0;" for name in plain) + " " + " ".join(f"{name} = {{}};" for name in settings)
-    return "\n".join(stubs), reset
+    return "\n".join(stubs), "testHudVisibility = {}; testWorldDisplay = {}; " + reset
 
 
 def build(folder, name, source):
@@ -548,14 +549,14 @@ int main() {
         assert(Count("sample") == 1);
         g_wtpSlotCount = 1;
         g_wtpSlots[0].punchActive = g_wtpSlots[0].gestPrimed = true;
-        g_optPauseSampling = pause;
-        g_optHideAllWorldHud = !pause;
+        testHudVisibility.pauseSampling = pause;
+        testWorldDisplay.hidden = !pause;
         Dispatch();
         assert(!Count("sample") && !g_wtpSlotCount);
         assert(!g_wtpSlots[0].gestPrimed && !g_wtpSlots[0].punchActive);
         Dispatch();
         assert(!Count("sample") && Count("BeginMaterials") == clock);
-        g_optPauseSampling = g_optHideAllWorldHud = 0;
+        testHudVisibility.pauseSampling = testWorldDisplay.hidden = 0;
         Dispatch();
         assert(Count("sample") == 1);
         g_wtpSlotCount = 1;

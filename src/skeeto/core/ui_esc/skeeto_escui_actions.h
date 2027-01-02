@@ -12,4 +12,14 @@ enum ActionId : int {
     kClock=30, kRoundTimer=31, kNativeOptions=32,
     kActionCount
 };
+
+struct Item;
+const char* NativeCommand(int action);
+const wchar_t* ActionLabel(int action);
+const wchar_t* ItemLabel(const Item& item, wchar_t (&out)[128]);
+
+// A command's stored choice is independent of a temporary sampling pause.
+enum class CommandState { None, Shown, Hidden, Running, Paused, ShownPaused, HiddenPaused };
+CommandState ItemCommandState(const Item& item);
+const wchar_t* StateLabel(CommandState state);
 } // namespace skesc

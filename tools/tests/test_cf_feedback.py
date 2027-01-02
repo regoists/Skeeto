@@ -19,7 +19,8 @@ static DWORD fixtureNow=1000, g_overlayClearAt=0;
 #define GetTickCount() fixtureNow
 #define SkeetoAnimationMs() fixtureNow
 static bool g_optIcon=true,g_optSound=true,g_hudPostMissionQuiet=false,
-            g_optPauseSampling=false,g_menuVisible=false,g_features=true,haveCheckpoint=false;
+            g_menuVisible=false,g_features=true,haveCheckpoint=false;
+#include "test_support/hud_visibility.h"
 static int g_offCkptZombieKills=8, zombieKills=23;
 static int g_optSfxVol=100,g_menuPage=0;
 static constexpr int kMenuPageCfFeedback=160;
@@ -154,10 +155,10 @@ int main() {
     const auto start=g_cfHud.boostAt;
     fixtureNow+=100; SkCmd_CfBoost(nullptr); CfFeedbackPaint();
     assert(g_cfHud.boosting && g_cfHud.boostAt==start);
-    g_optPauseSampling=true; CfFeedbackPaint();
+    testHudVisibility.pauseSampling=true; CfFeedbackPaint();
     assert(!CfFeedbackWanted() && !g_cfHud.boosting && g_cfBoost==CfBoostState::Idle);
 
-    g_optPauseSampling=false; CfFeedbackPaint();
+    testHudVisibility.pauseSampling=false; CfFeedbackPaint();
     for (int gate=0;gate<5;++gate) {
         g_cfHud.charge=40; g_cfHud.shown=40; CfFeedbackPaint();
         SkCmd_CfBoost(nullptr); CfFeedbackEnqueue(3,9,600,1,0,3);

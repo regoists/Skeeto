@@ -141,7 +141,7 @@ static void EscUiRequestEditor(){}
 static void EscUiShow(bool){}
 static bool g_escUiMulti[skesc::kMaxItems]{};
 static bool g_escUiMapInfoWanted=false;
-static bool g_optPauseSampling=false,g_optHideAllCustomHud=false,g_optHideAllWorldHud=false;
+#include "test_support/hud_visibility.h"
 static XhairSettings fixtureXhair;
 const XhairSettings& g_xhairSettings = fixtureXhair;
 static int extrasClosed=0;
@@ -149,9 +149,6 @@ static void EscUiExtrasClose(){++extrasClosed;}
 
 '''
     harness += '#include "shared/ui_ids/common.generated.h"\n'
-    harness += section(editor, "struct EscUiAction {", "static bool EscUiHomeMatches(")
-    harness += function(editor, "static const wchar_t* EscUiLabel(") + "\n"
-    harness += function(editor, "static int EscUiButtonState(") + "\n"
     harness += function(editor, "static void EscUiSelectOne(") + "\n"
     harness += function(editor, "static void EscUiRefreshMapWanted(") + "\n"
     for marker in ["static bool EscUiPostIo(", "static void EscUiConfigPump(",
@@ -273,26 +270,47 @@ static void check_editor(){
     for(int lang=0;lang<2;++lang){
         g_uiEnglish=lang!=0;
         for(int i=0;i<skesc::kActionCount;++i){
-            const char* cmd=kEscUiActions[i].nativeCommand;
+            const char* cmd=skesc::NativeCommand(i);
             assert(expected[i] ? cmd&&!strcmp(cmd,expected[i]) : !cmd);
             skesc::Item row{};row.action=i;
             wchar_t out[128]{};
-            assert(*EscUiActionLabel(i));
+            assert(*skesc::ActionLabel(i));
             const auto* caption=i==0?UiText(UiId::EscUiTitle,L"游戏菜单")
-                :EscUiActionLabel(i==skesc::kPinnedSlider?skesc::kSlider:i);
-            assert(!wcscmp(EscUiLabel(row,out),caption));
+                :skesc::ActionLabel(i==skesc::kPinnedSlider?skesc::kSlider:i);
+            assert(!wcscmp(skesc::ItemLabel(row,out),caption));
             strcpy_s(row.zh,"custom");strcpy_s(row.en,"override");
-            assert(!wcscmp(EscUiLabel(row,out),lang?L"override":L"custom"));
+            assert(!wcscmp(skesc::ItemLabel(row,out),lang?L"override":L"custom"));
         }
     }
     g_uiEnglish=false;
-    skesc::Item toggle{};toggle.action=skesc::kCommand;strcpy_s(toggle.parameter,"skeeto_hud_toggle");
-    assert(EscUiButtonState(toggle)==0);g_optPauseSampling=true;assert(EscUiButtonState(toggle)==4);
-    g_optHideAllCustomHud=true;assert(EscUiButtonState(toggle)==5);g_optPauseSampling=false;assert(EscUiButtonState(toggle)==1);
-    g_optHideAllCustomHud=false;
+    using State = skesc::CommandState;
+    skesc::Item toggle{};
+    assert(skesc::ItemCommandState(toggle) == State::None);
+    toggle.action = skesc::kCommand;
+    assert(skesc::ItemCommandState(toggle) == State::None);
+    for (int state = 0; state < 8; ++state) {
+        const bool paused = (state & 4) != 0;
+        const bool world = (state & 2) != 0, custom = (state & 1) != 0;
+        testHudVisibility = {custom, paused};
+        testWorldDisplay.hidden = world;
+        auto expectLayer = [&](const char* command, bool hidden) {
+            strcpy_s(toggle.parameter, command);
+            auto expected = paused ? (hidden ? State::HiddenPaused : State::ShownPaused)
+                                   : (hidden ? State::Hidden : State::Shown);
+            assert(skesc::ItemCommandState(toggle) == expected);
+            assert(*skesc::StateLabel(expected));
+        };
+        expectLayer("skeeto_hud_toggle", custom);
+        expectLayer("skeeto_world_hud_toggle", world);
+        strcpy_s(toggle.parameter, "skeeto_hud_pause");
+        assert(skesc::ItemCommandState(toggle) == (paused ? State::Paused : State::Running));
+        assert(WorldHudHidden() == (paused || world));
+    }
+    testHudVisibility = {};
+    testWorldDisplay = {};
     strcpy_s(toggle.parameter,"skeeto_xhair_toggle");
-    assert(EscUiButtonState(toggle)==0);
-    fixtureXhair.hideAll=true;assert(EscUiButtonState(toggle)==1);
+    assert(skesc::ItemCommandState(toggle)==State::Shown);
+    fixtureXhair.hideAll=true;assert(skesc::ItemCommandState(toggle)==State::Hidden);
     fixtureXhair.hideAll=false;
     g_escUiLayout=skesc::Defaults();EscUiBeginEditor();g_escUiDraft.items[0].x=500;
     const int original=EscUiTheme();
@@ -418,7 +436,8 @@ void check_lifetime(){
         folder = Path(temp)
         cpp = write_cpp(folder / "fixture.cpp", source)
         exe = folder / "fixture.exe"
-        compile_cpp([cpp, layout.parent / "skeeto_escui_controls.cpp", CORE / "platform/skeeto_text_input.cpp"], exe, flags=('/O2', *CPP17, '/W4', '/WX', '/D_CRT_SECURE_NO_WARNINGS'), includes=[CORE], libs=['shell32.lib'])
+        compile_cpp([cpp, layout.parent / "skeeto_escui_actions.cpp",
+                     layout.parent / "skeeto_escui_controls.cpp", CORE / "platform/skeeto_text_input.cpp"], exe, flags=('/O2', *CPP17, '/W4', '/WX', '/D_CRT_SECURE_NO_WARNINGS'), includes=[CORE], libs=['shell32.lib'])
         check_fixture(exe)
         art = folder / "art.exe"
         compile_cpp([Path(__file__).with_name("test_esc_art.cpp"), layout.parent / "skeeto_esc_skin.cpp",

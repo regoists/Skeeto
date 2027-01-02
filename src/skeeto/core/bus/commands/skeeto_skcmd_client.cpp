@@ -34,11 +34,11 @@ static void SkCmd_SetClientOption(int* cmd, bool* option, const char* name) {
 
 void SkCmd_HudToggle(int* cmd) {
 	bool value = false;
-	if (!SkCmdToggleOrSet(cmd, g_optHideAllCustomHud, &value)) {
+	if (!SkCmdToggleOrSet(cmd, g_hudVisibility.hideCustom, &value)) {
 		ConEcho("usage: skeeto_hud_toggle [0|1]");
 		return;
 	}
-	g_optHideAllCustomHud = value;
+	HudGateSet(HudGate::HideCustom, value);
 	RequestDeferredSettingsSave(GetTickCount() + 400u);
 	ConEcho(value ? "[Skeeto] Custom HUD: HIDDEN" : "[Skeeto] Custom HUD: SHOWN");
 }
@@ -55,9 +55,15 @@ void SkCmd_EmsHudToggle(int* cmd) {
 }
 
 void SkCmd_HudPause(int* cmd) {
-    bool value=false;if(!SkCmdToggleOrSet(cmd,g_optPauseSampling,&value)){ConEcho("usage: skeeto_hud_pause [0|1]");return;}
-    g_optPauseSampling=value;RequestDeferredSettingsSave(GetTickCount()+400u);
+	bool value = false;
+	if (!SkCmdToggleOrSet(cmd, g_hudVisibility.pauseSampling, &value)) {
+		ConEcho("usage: skeeto_hud_pause [0|1]");
+		return;
+	}
+	HudGateSet(HudGate::PauseSampling, value);
+	RequestDeferredSettingsSave(GetTickCount() + 400u);
 }
+
 void SkCmd_BugToggle(int* cmd) {
 	if (!ListenDetectHost()) {
 		ConEcho("[Skeeto] skeeto_bug_toggle only works on your own listen server.");
@@ -103,11 +109,11 @@ void SkCmd_InteractScan(int*) {
 }
 void SkCmd_WorldHudToggle(int* cmd) {
 	bool value = false;
-	if (!SkCmdToggleOrSet(cmd, g_optHideAllWorldHud, &value)) {
+	if (!SkCmdToggleOrSet(cmd, g_worldDisplay.hidden, &value)) {
 		ConEcho("usage: skeeto_world_hud_toggle [0|1]");
 		return;
 	}
-	g_optHideAllWorldHud = value;
+	WorldHudSet(WorldHudOption::HideAll, value);
 	RequestDeferredSettingsSave(GetTickCount() + 400u);
 	ConEcho(value ? "[Skeeto] World HUD: HIDDEN" : "[Skeeto] World HUD: SHOWN");
 }

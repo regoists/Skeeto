@@ -627,10 +627,10 @@ void CampaignOutlinePump() {
 	void* local = EntGet(EngLocal()); int team = 0; uint8_t life = 1;
 	const bool loading = EngDrawingLoading();
 	const bool playing = SkeetoFeaturesOn() && !loading && !g_hudPostMissionQuiet
-		&& !g_optPauseSampling
+		&& !g_hudVisibility.pauseSampling
 		&& EntRead(local, g_offTeam, &team) && team == 2 && EntRead(local, g_offLifeState, &life) && life == 0;
 	// Hide-all world HUD releases campaign outlines only. Supply/interact scans keep their slots.
-	const bool survivor = playing && !g_optHideAllWorldHud;
+	const bool survivor = playing && !g_worldDisplay.hidden;
 	if (!playing) {
 		// Loading/teardown: drop ownership without SetGlowType writes. Restoring into
 		// entities the client is destroying races the glow manager (client.dll+0x109541).

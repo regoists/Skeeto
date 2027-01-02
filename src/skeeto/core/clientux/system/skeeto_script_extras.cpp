@@ -424,7 +424,7 @@ void ScriptExtrasPaint() {
 	}
 	ScriptExtrasPaintShove();
 	ScriptExtrasPaintParry();
-	if (g_optPauseSampling) return;
+	if (g_hudVisibility.pauseSampling) return;
 	ScriptExtrasPaintLadder();
 	ScriptExtrasPaintJockey();
 }
@@ -472,7 +472,7 @@ static int ScriptExtrasRoomBand(const float* eye, void* skip) {
 }
 
 void ScriptExtrasOnLocalShot() {
-	if (!g_optGunReverb || g_optClientDspLock || g_optPauseSampling) return;
+	if (!g_optGunReverb || g_optClientDspLock || g_hudVisibility.pauseSampling) return;
 	if (!SkeetoFeaturesOn() || !EngInGame() || EngDrawingLoading()) return;
 	float eye[3]{};
 	if (!LocalEyePos(eye)) return;

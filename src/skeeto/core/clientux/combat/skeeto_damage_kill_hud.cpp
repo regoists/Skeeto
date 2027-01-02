@@ -775,7 +775,7 @@ void DamageKillHudOnSpecialDamage(int entity, void* target, const float* point, 
 }
 
 void DamageKillHudOnKill(DamageKillTier tier, int entity, const float* point, bool headshot, bool witch) {
-    if (!DamageKillHudWanted() || g_optPauseSampling) return;
+    if (!DamageKillHudWanted() || g_hudVisibility.pauseSampling) return;
     if (tier == DamageKillTier::Common && entity <= 0) return;
     Kill k{{}, SkeetoAnimationMs(), entity, tier, headshot, witch};
     if (HasPoint(point)) memcpy(k.point, point, sizeof(k.point));
@@ -810,7 +810,7 @@ void DamageKillHudPaint(bool worldVisible, bool screenVisible) {
     const bool counterEnabled = DamageKillHudWanted() && g_damageKillHud.counter;
     const bool preview = screenVisible && (HudMenuPage(kMenuPageDamageKillHud)
         || HudLayoutPeer(counterEnabled, kMenuPageDamageKillHud));
-    const bool liveSession = DamageKillHudWanted() && !g_optPauseSampling && FeedbackLocalSurvivorActive();
+    const bool liveSession = DamageKillHudWanted() && !g_hudVisibility.pauseSampling && FeedbackLocalSurvivorActive();
     if (!liveSession && !preview) return;
     const DWORD now = SkeetoAnimationMs();
     if (liveSession) {

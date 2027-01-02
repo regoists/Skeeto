@@ -149,7 +149,7 @@ def main():
     elim = locate("skeeto_elim_hud.cpp").read_text(encoding="utf-8-sig")
     runtime = locate("skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
     feedback = locate("skeeto_hit_feedback.cpp").read_text(encoding="utf-8-sig")
-    gated = block(runtime, r"^\t\tif \(!g_optPauseSampling\) \{\s*AttackSampleJockeyHeight\(\);")
+    gated = block(runtime, r"^\t\tif \(!g_hudVisibility\.pauseSampling\) \{\s*AttackSampleJockeyHeight\(\);")
     assert gated.count("ElimCkptPaintPump();") == 1
     assert "ElimCkptResetSample();" in block(feedback, r"^void HitFeedbackClearOnMapBoundary\(")
     assert "ElimCkptResetSample" not in block(feedback, r"^static void DiscardFeedbackWork\(")

@@ -80,8 +80,8 @@ static_assert(WorldHudMenuItemsValid(), "world HUD menu order, targets, or pagin
 
 static bool WorldHudMenuItemEnabled(WorldHudMenuAction action) {
 	switch (action) {
-	case WorldHudMenuAction::TogglePerspective: return g_optWorldHudPerspective;
-	case WorldHudMenuAction::ToggleHideAll: return g_optHideAllWorldHud;
+	case WorldHudMenuAction::TogglePerspective: return g_worldDisplay.perspective;
+	case WorldHudMenuAction::ToggleHideAll: return g_worldDisplay.hidden;
 	case WorldHudMenuAction::ToggleTankRockPath: return TankRockPathEnabled();
 	case WorldHudMenuAction::ToggleCorpseMark: return CorpseMarkEnabled();
 	case WorldHudMenuAction::ToggleDownedMark: return DownedMarkEnabled();
@@ -130,9 +130,9 @@ bool WorldHudPagesMenuKey(int digit) {
 			return true;
 		}
 		if (item->action == WorldHudMenuAction::ToggleHideAll) {
-			g_optHideAllWorldHud = !g_optHideAllWorldHud;
+			WorldHudSet(WorldHudOption::HideAll, !g_worldDisplay.hidden);
 			SaveSettings();
-			Log("menu: hideAllWorldHud=%d", g_optHideAllWorldHud ? 1 : 0);
+			Log("menu: hideAllWorldHud=%d", g_worldDisplay.hidden ? 1 : 0);
 			EngClientCmd("play buttons/button14");
 			return true;
 		}
@@ -147,7 +147,7 @@ bool WorldHudPagesMenuKey(int digit) {
 			DownedMarkSetEnabled(!DownedMarkEnabled());
 			break;
 		case WorldHudMenuAction::TogglePerspective:
-			g_optWorldHudPerspective = !g_optWorldHudPerspective;
+			WorldHudSet(WorldHudOption::Perspective, !g_worldDisplay.perspective);
 			break;
 		case WorldHudMenuAction::ToggleTeamHud:
 			g_optTeamWorldHud = !g_optTeamWorldHud;

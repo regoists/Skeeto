@@ -180,7 +180,7 @@ static unsigned long SurfAcquireWorldNamesFont(int, int* px) { *px = 18; return 
 static int SurfUiFontEpoch() { return fontEpoch; }
 static int SurfTextWFont(unsigned long, const wchar_t* t) { ++widthReads; return (int)wcslen(t) * 10; }
 static void SurfTextAt(unsigned long, int, int, COLORREF, const wchar_t*) {}
-bool g_optWorldHudPerspective = false;
+#include "test_support/hud_visibility.h"
 #include "hud/shared/skeeto_world_hud_scale.h"
 bool EngWorldToScreen(const float*, float* x, float* y, int, int, float* depth) {
     *x = 900;

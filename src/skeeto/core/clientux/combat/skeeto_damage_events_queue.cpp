@@ -103,7 +103,7 @@ void EnqueueListenBossSpawn(void* ev, bool tank) {
 }
 
 bool ListenDamageWanted() {
-    return ListenIsHost() && SkeetoFeaturesOn() && !g_optPauseSampling
+    return ListenIsHost() && SkeetoFeaturesOn() && !g_hudVisibility.pauseSampling
         && (HitModeCiAllowed() || HitModeSiAllowed() || g_optClientDmgNum
             || DamageKillHudNeedsCommonImpact() || DamageKillHudNeedsSpecialDamage()
             || BossDmgBoardListenWanted() || CfFeedbackWanted() || CfXhairWanted());
@@ -125,7 +125,7 @@ void EnqueueListenDamageEvent(void* ev, bool infected) {
 }
 
 void EnqueueDamageEvent(void* ev) {
-    if (g_optPauseSampling || !DamageEventQueueWanted() || !ev) return;
+    if (g_hudVisibility.pauseSampling || !DamageEventQueueWanted() || !ev) return;
     DamageEventRecord event{};
     event.sampledAt = GetTickCount();
     event.victimUserId = EvInt(ev, "userid", 0);
@@ -137,7 +137,7 @@ void EnqueueDamageEvent(void* ev) {
 }
 
 void EnqueueSpecialDeath(int victimUserId) {
-    if (g_optPauseSampling || !g_optClientDmgNum || victimUserId <= 0) return;
+    if (g_hudVisibility.pauseSampling || !g_optClientDmgNum || victimUserId <= 0) return;
     DamageEventRecord event{};
     event.sampledAt = GetTickCount();
     event.victimUserId = victimUserId;

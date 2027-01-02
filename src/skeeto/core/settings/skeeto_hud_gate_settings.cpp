@@ -6,9 +6,15 @@
 #include <cstring>
 #include <iterator>
 
-bool g_optHideAllCustomHud = false;
-bool g_optHideAllWorldHud = false;
-bool g_optPauseSampling = false;
+static HudVisibility s_visibility;
+const HudVisibility& g_hudVisibility = s_visibility;
+
+void HudGateSet(HudGate gate, bool on) {
+	switch (gate) {
+	case HudGate::HideCustom: s_visibility.hideCustom = on; break;
+	case HudGate::PauseSampling: s_visibility.pauseSampling = on; break;
+	}
+}
 
 static HudSuiteSettings s_suites;
 const HudSuiteSettings& g_hudSuites = s_suites;
@@ -53,7 +59,7 @@ bool g_optHudSteamAvatars = false;
 bool g_optStockHudSteamAvatars = false;
 
 bool HudCustomHidden() {
-	return g_optHideAllCustomHud || g_optPauseSampling;
+	return g_hudVisibility.hideCustom || g_hudVisibility.pauseSampling;
 }
 
 static void HudGateSettingsResetDefaults() {
@@ -83,8 +89,8 @@ static const SkeetoSettingsField kHudGateFields[] = {
 	SkeetoField("hud_resolution_scale", g_optHudResolutionScale),
 	SkeetoField("hud_steam_avatars", g_optHudSteamAvatars),
 	SkeetoField("hud_stock_steam_avatars", g_optStockHudSteamAvatars),
-	SkeetoField("hud_hide_all_custom", g_optHideAllCustomHud),
-	SkeetoField("hud_pause_sampling", g_optPauseSampling),
+	SkeetoField("hud_hide_all_custom", s_visibility.hideCustom),
+	SkeetoField("hud_pause_sampling", s_visibility.pauseSampling),
 	SkeetoCustomLines(&HudGateSuiteFlagSave),
 };
 

@@ -171,7 +171,7 @@ void AlarmCarGlowPump() {
 	uint8_t life = 1;
 	const bool loading = EngDrawingLoading();
 	const bool playing = SkeetoFeaturesOn() && !loading && !g_hudPostMissionQuiet
-		&& !g_optPauseSampling
+		&& !g_hudVisibility.pauseSampling
 		&& EntRead(local, g_offTeam, &team) && team == 2
 		&& EntRead(local, g_offLifeState, &life) && life == 0;
 	if (!playing) {

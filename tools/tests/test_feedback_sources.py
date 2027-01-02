@@ -88,7 +88,7 @@ static void CfFeedbackEnqueue(int,int,int,int,int,int){}
 static int CfFeedbackSiTarget(int){return -1;}
 static const char* EvStr(void*,const char*){return "";}
 static int EngPlayerForUserID(int){return 0;}
-static bool g_optPauseSampling=false;
+#include "test_support/hud_visibility.h"
 static std::string previewSound;
 #include <utility>
 #include "menu/shell/skeeto_menu_pages.h"

@@ -158,7 +158,8 @@ static void Spotlight() {
 }
 
 std::atomic_bool g_run{true}, g_hudPostMissionQuiet{false};
-bool g_worldHudRealism, g_optHideAllWorldHud, g_optLaserSightOutline;
+#include "test_support/hud_visibility.h"
+bool g_worldHudRealism, g_optLaserSightOutline;
 void *g_surf = pawn, *g_engine = pawn, *g_entlist = pawn;
 int g_offOrigin = 12;
 bool EngInGame() { return g_paintInGame; }
@@ -221,9 +222,9 @@ static void WorldNames() {
     assert(WorldNamesMenuKey(4) && saves == edits + 1 && TeamWorldNamesReady() && NativeWorldNamesWanted());
     Check("team_world_names_size=14\nteam_world_names_color=16772050\nteam_world_names=1\n");
     Check("native_world_names=1\n");
-    g_optHideAllWorldHud = true;
+    testWorldDisplay.hidden = true;
     assert(!TeamWorldNamesWanted() && NativeWorldNamesWanted());
-    g_optHideAllWorldHud = false;
+    testWorldDisplay.hidden = false;
     g_worldHudRealism = true;
     assert(!TeamWorldNamesWanted() && !NativeWorldNamesWanted());
     g_worldHudRealism = false;

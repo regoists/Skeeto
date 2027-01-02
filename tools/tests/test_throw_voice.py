@@ -25,7 +25,8 @@ static std::atomic_uint g_feedbackQueueEpoch{1};
 static PaintLocalPawn testPawn{{3}, {-1}, {-1}, {-1}};
 const PaintLocalPawn& g_paintPawn = testPawn;
 static std::atomic_bool g_engineSoundInternalHooked{true},g_soundStartHooked{true};
-static bool g_engineSoundHooked=false, g_optSound=true,g_optPauseSampling=false,g_hudPostMissionQuiet=false;
+static bool g_engineSoundHooked=false, g_optSound=true,g_hudPostMissionQuiet=false;
+#include "test_support/hud_visibility.h"
 static int g_optSfxVol=58, held=0, emits=0, picks=0, forwarded=0, faults=0;
 static bool survivor=true,features=true,loseSlotOnPick=false;
 static unsigned catalog=1, available=7;
@@ -202,8 +203,8 @@ int main() {
     g_emitSoundOk=true; // fresh engine session for the remaining cases
     g_optSound=false;equip(1);assert(!g_cfThrowVoiceReady && start(molly)==.9f);
     g_optSound=true;g_optSfxVol=0;equip(1);assert(start(molly)==.9f);
-    g_optSfxVol=58;g_optPauseSampling=true;equip(1);assert(start(molly)==.9f);
-    g_optPauseSampling=false;g_paintLoading=true;equip(1);assert(start(molly)==.9f);
+    g_optSfxVol=58;testHudVisibility.pauseSampling=true;equip(1);assert(start(molly)==.9f);
+    testHudVisibility.pauseSampling=false;g_paintLoading=true;equip(1);assert(start(molly)==.9f);
     g_paintLoading=false;pack="off";equip(1);assert(start(molly)==.9f);
     pack="ci_test";available=7;++catalog;*jarSlot=Foreign;
     g_soundStartHooked=false;g_engineSoundHooked=true;

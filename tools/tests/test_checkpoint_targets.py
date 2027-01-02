@@ -149,7 +149,7 @@ struct CiImpact { float point[3]; DWORD at; };
 static int TraceLocalBulletImpact(const float*,TraceResultPod&,bool) { return 102; }
 // TRACE
 
-static bool g_optPauseSampling;
+#include "test_support/hud_visibility.h"
 static DWORD g_overlayClearAt;
 static void HitFeedbackRequestOverlayClear() { assert(false); }
 static void HitFeedbackResetStyleStreaks() {}
@@ -197,7 +197,7 @@ int main() {
     ApplyListenDamage(harm,1,now+251); checkHost(102);
     ApplyListenDamage(harm,1,now); checkHost(103);
     hit=false;
-    for(bool pause:{true,false}) { g_optPauseSampling=pause; HitFeedbackPauseSamplingEdgePump(); checkHost(103); }
+    for(bool pause:{true,false}) { testHudVisibility.pauseSampling=pause; HitFeedbackPauseSamplingEdgePump(); checkHost(103); }
     sample(5,5); assert(tankHit==-1 && witchHit==-1);
     sample(5,5); assert(tankHit==7 && witchHit==103);
     g_optClientDmgNum=false; sample(10,10); assert(!entityReads && !classReads && !eyeReads);

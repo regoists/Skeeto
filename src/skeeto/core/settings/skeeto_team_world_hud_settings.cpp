@@ -16,7 +16,16 @@
 #include <cstdio>
 #include <cstring>
 
-bool g_optWorldHudPerspective = false;
+static WorldHudDisplay s_worldDisplay;
+const WorldHudDisplay& g_worldDisplay = s_worldDisplay;
+
+void WorldHudSet(WorldHudOption option, bool on) {
+	switch (option) {
+	case WorldHudOption::HideAll: s_worldDisplay.hidden = on; break;
+	case WorldHudOption::Perspective: s_worldDisplay.perspective = on; break;
+	}
+}
+
 static bool g_teamWorldHadDirLayoutFont = false;
 
 void TeamWorldHudSettingsLoadBegin() {
@@ -140,8 +149,8 @@ static const SkeetoSettingsField kTeamWorldHudFields[] = {
 	SkeetoField("teamhud_show", g_teamHudShow).Normalize(TeamHudShowMode),
 	SkeetoField("teamhud_max_others", g_teamHudMaxOthers).Clamp(1, kTeamHudCardMax),
 	SkeetoCustomLines(&TeamHudCardPositionSave),
-	SkeetoField("world_hud_hide_all", g_optHideAllWorldHud),
-	SkeetoField("world_hud_perspective", g_optWorldHudPerspective),
+	SkeetoField("world_hud_hide_all", s_worldDisplay.hidden),
+	SkeetoField("world_hud_perspective", s_worldDisplay.perspective),
 	SkeetoField("native_world_names", s_teamWorldNames.native),
 	SkeetoField("selfhud_x", g_selfHudX),
 	SkeetoField("selfhud_y", g_selfHudY),

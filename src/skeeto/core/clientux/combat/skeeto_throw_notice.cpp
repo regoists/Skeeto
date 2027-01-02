@@ -107,7 +107,7 @@ static unsigned CfThrowVoiceRefresh() {
 	static char selected[48]{};
 	static unsigned available = 0;
 	const bool wanted = g_optCfThrowVoice && g_optSound && g_optSfxVol > 0
-		&& g_run.load(std::memory_order_relaxed) && SkeetoFeaturesOn() && !g_optPauseSampling
+		&& g_run.load(std::memory_order_relaxed) && SkeetoFeaturesOn() && !g_hudVisibility.pauseSampling
 		&& g_paintInGame.load(std::memory_order_relaxed) && !g_paintLoading.load(std::memory_order_relaxed)
 		&& !g_hudPostMissionQuiet && FeedbackLocalSurvivorActive();
 	if (!wanted) return 0;

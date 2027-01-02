@@ -190,7 +190,7 @@ void LaserRoundNoticePaint(int page) {
 	const bool live = g_optLaserRoundNotice && g_laserRoundShowUntil
 		&& (LONG)(now - g_laserRoundShowUntil) < 0;
 	if (!preview && !live) return;
-	if (!preview && g_optPauseSampling) return;
+	if (!preview && g_hudVisibility.pauseSampling) return;
 	if (!MenuEnsureSurf()) return;
 	ClampLaserRoundHud();
 	const int sc = g_laserRoundHudScale;
@@ -274,7 +274,7 @@ void LaserRoundNoticeTick() {
 		else
 			return;
 	}
-	if (g_optPauseSampling || g_laserRoundPhase == 0) return;
+	if (g_hudVisibility.pauseSampling || g_laserRoundPhase == 0) return;
 	if (!g_laserRoundArmAt) g_laserRoundArmAt = now;
 	if ((LONG)(now - g_laserRoundArmAt) < 300) return;
     // After one complete baseline sweep there is no repeated entity-table walk.

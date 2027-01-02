@@ -65,7 +65,8 @@ int main(){
 static DWORD fakeNow=10000;static unsigned checks=0;static int liveIndex=0;
 static void* g_engine=reinterpret_cast<void*>(1);static void* g_entlist=reinterpret_cast<void*>(1);
 static std::atomic<bool> g_run{true},g_paintInGame{false},g_paintLoading{false};
-static bool g_optPauseSampling=false;static int g_offModelIndex=320,g_offEffects=224,g_offOwnerEntity=312;
+#include "test_support/hud_visibility.h"
+static int g_offModelIndex=320,g_offEffects=224,g_offOwnerEntity=312;
 static bool SkeetoFeaturesOn(){return true;}
 static int EntHighestIndex(){return 256;}
 static bool LaserRoundLiveSight(int index){++checks;return index==liveIndex;}

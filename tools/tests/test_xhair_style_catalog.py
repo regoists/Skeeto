@@ -802,7 +802,8 @@ static unsigned clockMs=1000;
 
 static XhairSettings fixtureXhair;
 const XhairSettings& g_xhairSettings = fixtureXhair;
-bool g_optPauseSampling=false, g_freeCamFlying=false;
+#include "test_support/hud_visibility.h"
+bool g_freeCamFlying=false;
 static bool cf=false, valid=false, suite=false, drawOk=true;
 static int reads=0, uploads=0, draws=0, dots=0, epoch=1, rim=0;
 static int opacity=0, painted[21];
@@ -875,7 +876,7 @@ int main(){
     ULONG_PTR token=0;
     assert(Gdiplus::GdiplusStartup(&token,&input,nullptr)==Gdiplus::Ok);
     auto& s=fixtureXhair; s.ringStyle=1;
-    for (bool* flag : {&cf,&g_optPauseSampling,&g_freeCamFlying}) {
+    for (bool* flag : {&cf,&testHudVisibility.pauseSampling,&g_freeCamFlying}) {
         *flag=true; assert(!SpreadSightPrepare()); *flag=false;
     }
     assert(!reads && !SpreadSightPrepare() && reads==1 && !uploads);

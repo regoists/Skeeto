@@ -63,7 +63,7 @@ static void SurfEnsureFriendlyFireDmgFont(){++friendlyFireFontRequests;}
 static void ClientDmgNumOnSizeChanged(){}
 static void* EntGet(int){return nullptr;}
 static bool IsExec(void*){return true;}
-bool g_optWorldHudPerspective=false;
+#include "test_support/hud_visibility.h"
 #include "hud/shared/skeeto_world_hud_scale.h"
 struct SurfOwnedHudFont {};
 static constexpr int kFontFlagAntiAlias=1,kFontFlagDropShadow=2,kFontFlagOutline=4;
@@ -82,7 +82,6 @@ static int screenWidth=1920,screenHeight=1080,sizeReads=0,tipX=-1;
 static bool sizeAvailable=false;
 static ULONGLONG s_characterNoticeUntil=1000;
 #define GetTickCount64() clockNow
-static bool g_optHideAllWorldHud=false,g_optPauseSampling=false;
 static wchar_t s_characterNotice[160]=L"A";
 static void SurfTextAt(unsigned long,int x,int,COLORREF,const wchar_t*){tipX=x;}
 static void __fastcall FakeSize(void*,void*,int* w,int* h){
@@ -200,8 +199,8 @@ int main(){
  {
   SurfScreenPaintCacheScope expired;
   tipX = -1;
-  g_optHideAllWorldHud = true; PaintCharacterNotice(); g_optHideAllWorldHud = false;
-  g_optPauseSampling = true; PaintCharacterNotice(); g_optPauseSampling = false;
+  testWorldDisplay.hidden = true; PaintCharacterNotice(); testWorldDisplay.hidden = false;
+  testHudVisibility.pauseSampling = true; PaintCharacterNotice(); testHudVisibility.pauseSampling = false;
   assert(s_characterNoticeUntil && tipX == -1 && sizeReads == 5);
   ++clockNow;
   for (int i = 0; i < 1000; ++i) { PaintCharacterNotice(); SiHealthInfectedHpPaint(); }

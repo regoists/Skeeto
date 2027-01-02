@@ -604,12 +604,12 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	TankRockPathPump(playableWorld && !gameUiVisibleNow
 		&& !g_paintLoading.load(std::memory_order_relaxed)
 		&& !g_mapEnterGameThreadResetPending.load(std::memory_order_acquire)
-		&& !g_hudPostMissionQuiet && !g_optHideAllWorldHud && !g_optPauseSampling && SkeetoFeaturesOn(),
+		&& !g_hudPostMissionQuiet && !WorldHudHidden() && SkeetoFeaturesOn(),
 		g_campaignMapEpoch.load(std::memory_order_relaxed));
 	CorpseMarkPump(playableWorld && !gameUiVisibleNow
 		&& !g_paintLoading.load(std::memory_order_relaxed)
 		&& !g_mapEnterGameThreadResetPending.load(std::memory_order_acquire)
-		&& !g_hudPostMissionQuiet && !g_optHideAllWorldHud && !g_optPauseSampling && SkeetoFeaturesOn(),
+		&& !g_hudPostMissionQuiet && !WorldHudHidden() && SkeetoFeaturesOn(),
 		g_campaignMapEpoch.load(std::memory_order_relaxed));
 	// Leave cfg restoration after the load pump. Early view can show the
 	// first Paint before the game actually releases the team.
@@ -624,10 +624,10 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	renderProbe.Enter(render_probe::NavPump);
 	// Navigation owns no hook or timer; its closed path is one settings check.
 	skeeto_nav::SetProgressEnabled(g_optRouteProgressHud && SkeetoFeaturesOn());
-	skeeto_nav::SetBugScan(g_optLocalBug && ListenDetectHost() && SkeetoFeaturesOn() && !g_optPauseSampling,
+	skeeto_nav::SetBugScan(g_optLocalBug && ListenDetectHost() && SkeetoFeaturesOn() && !g_hudVisibility.pauseSampling,
 		g_optLocalBugBox);
 	if (skeeto_nav::Active()) {
-		skeeto_nav::SetPaused(g_optPauseSampling);
+		skeeto_nav::SetPaused(g_hudVisibility.pauseSampling);
 		skeeto_nav::Pump(g_run.load(std::memory_order_relaxed) && SkeetoFeaturesOn()
 			&& g_paintInGame.load(std::memory_order_relaxed)
 			&& !g_mapEnterGameThreadResetPending.load(std::memory_order_acquire),
@@ -722,7 +722,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 			HudMenuPage(kMenuPageOverlayReload), HudMenuPage(kMenuPageOverlayFireGate));
 	}
 	HudRefreshResolutionScale();
-	if (playableWorld && !g_optPauseSampling) SiHealthSampleMeleeWindow();
+	if (playableWorld && !g_hudVisibility.pauseSampling) SiHealthSampleMeleeWindow();
 	RefreshLocalUserId();
 	// Same game-thread Surface path as the menu. Do NOT hook PaintTraverseEx
 	// (that VMT slot crashed on MinGW before the first paint log flushed).
@@ -737,7 +737,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 		&& !g_hudPostMissionQuiet) {
 		// Paused: the pump itself drops queued work and lets a live overlay expire.
 		HitFeedbackPaintPump();
-		if (!g_optPauseSampling) {
+		if (!g_hudVisibility.pauseSampling) {
 			AttackSampleJockeyHeight();
 			// Own Tank/Witch damage from local checkpoint fields (Paint thread, O(1) closed).
 			SiHealthCheckpointDmgPaintPump();
