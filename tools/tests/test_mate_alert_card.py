@@ -10,11 +10,11 @@ source = r"""
 #include <cassert>
 #include <cwchar>
 #include <algorithm>
-#include "hud/team/skeeto_team_roster.h"
+#include "menu/shell/skeeto_menu_page_ids.h"
 
-constexpr int kTeamHudStyleCount=7, kTeamHudScaleMin=50, kTeamHudScaleMax=200;
+#include "hud/team/skeeto_team_card_layout.h"
 int g_hudResolutionScalePct=100;
-int g_teamHudStyle, scale;
+int style, scale;
 int g_teamFontPx=22, g_teamFontSmPx=18, g_teamFontLgPx=34;
 unsigned long g_teamFont=22, g_teamFontSm=18, g_teamFontLg=34;
 bool g_menuVisible=false, g_menuParked=false;
@@ -33,8 +33,7 @@ DWORD SkeetoAnimationMs(){return 10;}
 COLORREF TeamHudCapColor(int){return RGB(255,95,96);}
 COLORREF TeamHudCharColor(int){return RGB(107,237,191);}
 const wchar_t* TeamHudPlayerSlotLabel(int){return L"Nick";}
-void TeamHudDrawCornerTicks(int,int,int,int,COLORREF,int){}
-void TeamHudPaintFaceAt(const TeamHudSlot&,int,int,int,int,bool){}
+void TeamHudPaintFaceAt(const TeamHudSlot&,int,int,int,int,bool,const TeamCardLayout&){}
 bool LocalIsSpectating(){return false;}
 bool WeaponEntHasDualPistols(int){return false;}
 int WepClipCapResolve(int,int) {++capacityCalls;return 40;}
@@ -107,55 +106,57 @@ int main(){
  for(int font:{22,72})
  for(scale=50;scale<=200;scale+=25)
  for(int mode=0;mode<2;++mode)
- for(g_teamHudStyle=0;g_teamHudStyle<kTeamHudStyleCount;++g_teamHudStyle) {
+ for(style=0;style<kTeamHudStyleCount;++style) {
   g_hudResolutionScalePct=pct;
   g_teamFont=g_teamFontPx=(font*pct+50)/100;
   g_teamFontSm=g_teamFontSmPx=(std::max)(14,g_teamFontPx*5/6);
   g_teamFontLg=g_teamFontLgPx=(std::min)(36,g_teamFontPx+12);
-  int w=0,h=0; TeamHudCardWHAtScale(&w,&h,scale);
-  assert(w==TeamHudPx(bw[g_teamHudStyle]) && h==TeamHudPx(bh[g_teamHudStyle]));
+  const TeamCardLayout card(style, scale);
+  const int w=card.width,h=card.height;
+  assert(w==TeamHudPx(bw[style]) && h==TeamHudPx(bh[style]));
   atlas=mode!=0;
   titleEnd=statusStart=statusEnd=hpX=gearY=healthY=hpHeight=0;
   titleY=titleBottom=hpBottom=lines=capacityCalls=items=gearEnd=0;hasAmmo=false;
-  TeamHudPaintCard(s,0,0,0,w,h,false,false);
+  TeamHudPaintCard(s,0,0,0,card,false,false);
   assert(titleY>=0 && titleEnd>0 && titleEnd<statusStart && statusEnd<=w && hpX>0);
   assert(titleBottom<=h && hpBottom<=h);
   if (atlas) {
    assert(hpHeight>=kSurfOwnedFontMinPx);
-   if (pct==100 && font==22 && scale==100 && g_teamHudStyle==0) assert(hpHeight==20);
+   if (pct==100 && font==22 && scale==100 && style==0) assert(hpHeight==20);
   }
   assert(capacityCalls<=1);
-  assert(gearEnd<=w && lines==(g_teamHudStyle==6 ? 6 : 0));
+  assert(gearEnd<=w && lines==(style==6 ? 6 : 0));
   if (gearY) {assert(gearY>=titleBottom && gearY>=hpBottom && gearY<h && items==5);}
   else assert(h<22);
-  if (g_teamHudStyle!=4 && g_teamHudStyle!=3) assert(statusEnd<hpX);
-  if (g_teamHudStyle!=3) {
+  if (style!=4 && style!=3) assert(statusEnd<hpX);
+  if (style!=3) {
    assert(healthY>0 && healthStart>0 && healthStart<healthEnd && healthEnd<=w);
-   if (gearY && g_teamHudStyle!=1) assert(healthY<=gearY);
+   if (gearY && style!=1) assert(healthY<=gearY);
   }
  }
  // Exactly enough room for the weapons and all three consumables.
  // No visible ammunition means no weapon-capacity lookup.
  scale=g_hudResolutionScalePct=100;
+ const TeamCardLayout normal(0, scale);
  g_teamFontSm=g_teamFontSmPx=18;
  atlas=true;
  capacityCalls=items=gearY=0;hasAmmo=false;
- TeamHudPaintGear(s.gear,0,24,56,28,26,196);
+ TeamHudPaintGear(s.gear,0,24,56,28,26,196,normal);
  assert(items==5 && !hasAmmo && capacityCalls==0 && gearEnd==196);
  capacityCalls=items=gearY=0;hasAmmo=false;
- TeamHudPaintGear(s.gear,0,24,56,28,26,280);
+ TeamHudPaintGear(s.gear,0,24,56,28,26,280,normal);
  assert(items==5 && hasAmmo && capacityCalls==1 && gearEnd==280);
  assert(ammoHeight==16);
  // When space is tight, reduce only enough to retain the reserve.
  capacityCalls=items=gearY=ammoHeight=0;hasAmmo=false;
- TeamHudPaintGear(s.gear,0,24,56,28,26,264);
+ TeamHudPaintGear(s.gear,0,24,56,28,26,264,normal);
  assert(items==5 && hasAmmo && ammoHeight==13 && gearEnd<=264);
 }
 """
 team = (CORE / "hud/team/skeeto_team_hud.cpp").read_text(encoding="utf-8-sig")
 source = source.replace("%CARD%", "\n".join(
     block(team, rf"^(?:static )?(?:void|COLORREF|bool) {name}\([^;\)]+\) \{{") for name in
-    ("TeamHudCardWHAtScale", "TeamHudHpCol", "TeamHudPaintPipsVert", "TeamHudFillChamfer",
+    ("TeamHudHpCol", "TeamHudPaintPipsVert", "TeamHudFillChamfer",
      "TeamHudPaintGear", "TeamHudPaintCard")))
 with TemporaryDirectory(prefix="skeeto-mate-card-") as tmp:
     root = Path(tmp)

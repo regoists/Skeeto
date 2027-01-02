@@ -4,7 +4,8 @@
 #include "settings/skeeto_team_world_hud_settings.h"
 #include "hud/shared/skeeto_interaction_skin.h"
 #include "hud/satellite/skeeto_hud.h"
-#include "hud/team/skeeto_team_hud_fonts.h"
+#include "hud/team/skeeto_team_card_layout.h"
+#include "shared/skeeto_bounded_step.h"
 #include "hud/world/skeeto_tank_rock_path.h"
 #include "settings/skeeto_hud_visibility.h"
 #include "hud/shared/skeeto_hud_layout.h"
@@ -26,6 +27,68 @@ void WorldHudSet(WorldHudOption option, bool on) {
 	}
 }
 
+static TeamCardSettings teamCards{};
+const TeamCardSettings& g_teamCards = teamCards;
+
+// Keep the historical floor to a whole step. HudClampScale rounds to the nearest step.
+static int TeamCardScale(int value) {
+	return std::clamp(value, kHudScaleMin, kHudScaleMax) / kHudScaleStep * kHudScaleStep;
+}
+
+static void TeamHudResetPos() {
+	const auto card = teamCards.Layout();
+	const int stride = card.height + card.Px(12);
+	for (int i = 0; i < kTeamHudCardMax; ++i) {
+		teamCards.x[i] = i < 4 ? 16 : 16 + card.width + card.Px(8);
+		teamCards.y[i] = 16 + (i % 4) * stride;
+	}
+	teamCards.selfX = 16;
+	teamCards.selfY = 16 + 4 * stride + card.Px(20);
+}
+
+void TeamHudNudgeScreen(int dx, int dy) {
+	const int slot = teamCards.selected;
+	if (slot == kTeamHudSelSelf)
+		HudNudgeAbs(nullptr, &teamCards.selfX, &teamCards.selfY, 0, dx, dy);
+	else
+		HudNudgeAbs(nullptr, &teamCards.x[slot], &teamCards.y[slot], 0, dx, dy);
+}
+
+void TeamCardApplyEdit(TeamCardEdit edit, int direction) {
+	const auto cycle = [direction](int value, int last) {
+		const int next = value + direction;
+		return next > last ? 0 : next < 0 ? last : next;
+	};
+	switch (edit) {
+	case TeamCardEdit::Toggle:
+		teamCards.enabled = !teamCards.enabled;
+		break;
+	case TeamCardEdit::CycleShow:
+		teamCards.show = cycle(teamCards.show, kTeamHudShowSelf);
+		if (teamCards.show == kTeamHudShowSelf) teamCards.selected = kTeamHudSelSelf;
+		break;
+	case TeamCardEdit::CycleMoveTarget:
+		if (teamCards.show != kTeamHudShowSelf)
+			teamCards.selected = cycle(teamCards.selected, kTeamHudSelSelf);
+		break;
+	case TeamCardEdit::CycleStyle:
+		teamCards.style = cycle(teamCards.style, kTeamHudStyleCount - 1);
+		break;
+	case TeamCardEdit::AdjustScale:
+		teamCards.scale = ClampAdd(teamCards.scale, direction * kHudScaleStep, kHudScaleMin, kHudScaleMax);
+		break;
+	case TeamCardEdit::AdjustFont:
+		teamCards.font = ClampAdd(teamCards.font, direction * kHudFontStep, kHudFontMin, kHudFontMax);
+		break;
+	case TeamCardEdit::ResetAllPositions:
+		TeamHudResetPos();
+		break;
+	case TeamCardEdit::CycleMaxOthers:
+		teamCards.maxOthers = ClampAdd(teamCards.maxOthers, direction, 1, kTeamHudCardMax);
+		break;
+	}
+}
+
 static bool g_teamWorldHadDirLayoutFont = false;
 
 void TeamWorldHudSettingsLoadBegin() {
@@ -34,10 +97,10 @@ void TeamWorldHudSettingsLoadBegin() {
 
 void TeamWorldHudSettingsLoadEnd() {
 	if (!g_teamWorldHadDirLayoutFont) g_dirHudLayoutFont = g_dirHudFont;
-	TeamHudNormalizeLayout();
+	if (teamCards.show == kTeamHudShowSelf) teamCards.selected = kTeamHudSelSelf;
 	for (int i = 0; i < kTeamHudCardMax; ++i)
-		ClampHudAbsCoord(true, &g_teamHudX[i], &g_teamHudY[i], 0, 7680);
-	ClampHudAbsCoord(true, &g_selfHudX, &g_selfHudY, 0, 7680);
+		ClampHudAbsCoord(true, &teamCards.x[i], &teamCards.y[i], 0, 7680);
+	ClampHudAbsCoord(true, &teamCards.selfX, &teamCards.selfY, 0, 7680);
 }
 
 static TeamWorldNamesSettings s_teamWorldNames;
@@ -118,10 +181,10 @@ void WorldNoticeToggleBlackWhite() {
 
 static void TeamHudCardPositionSave(SkeetoSettingsSnapshot& out) {
 	out.Print("teamhud_x=%d,%d,%d,%d,%d,%d,%d,%d\nteamhud_y=%d,%d,%d,%d,%d,%d,%d,%d\n",
-		g_teamHudX[0], g_teamHudX[1], g_teamHudX[2], g_teamHudX[3],
-		g_teamHudX[4], g_teamHudX[5], g_teamHudX[6], g_teamHudX[7],
-		g_teamHudY[0], g_teamHudY[1], g_teamHudY[2], g_teamHudY[3],
-		g_teamHudY[4], g_teamHudY[5], g_teamHudY[6], g_teamHudY[7]);
+		teamCards.x[0], teamCards.x[1], teamCards.x[2], teamCards.x[3],
+		teamCards.x[4], teamCards.x[5], teamCards.x[6], teamCards.x[7],
+		teamCards.y[0], teamCards.y[1], teamCards.y[2], teamCards.y[3],
+		teamCards.y[4], teamCards.y[5], teamCards.y[6], teamCards.y[7]);
 }
 
 static int TeamHudShowMode(int mode) {
@@ -129,7 +192,7 @@ static int TeamHudShowMode(int mode) {
 }
 
 static const SkeetoSettingsField kTeamWorldHudFields[] = {
-	SkeetoField("teamhud", g_optTeamHud),
+	SkeetoField("teamhud", teamCards.enabled),
 	SkeetoField("team_world_names_size", s_teamWorldNames.style.size).Normalize(&NormalizeTeamWorldNamesSize),
 	SkeetoField("team_world_names_color", s_teamWorldNames.style.color).Normalize(&NormalizeTeamWorldNamesColor),
 	SkeetoField("team_world_names", s_teamWorldNames.enabled),
@@ -154,18 +217,18 @@ static const SkeetoSettingsField kTeamWorldHudFields[] = {
 	SkeetoField("world_tank_slayer_notice", g_optWorldTankSlayer),
 	SkeetoField("world_witch_startle", g_optWorldWitchStartle),
 	SkeetoField("world_black_white", s_worldBlackWhite).OnSet(&ClearHiddenBlackWhiteNotice),
-	SkeetoField("teamhud_font", g_teamHudFont).Clamp(kHudFontMin, kHudFontMax),
-	SkeetoField("teamhud_sel", g_teamHudSel),
-	SkeetoField("teamhud_style", g_teamHudStyle),
-	SkeetoField("teamhud_scale", g_teamHudScale),
-	SkeetoField("teamhud_show", g_teamHudShow).Normalize(TeamHudShowMode),
-	SkeetoField("teamhud_max_others", g_teamHudMaxOthers).Clamp(1, kTeamHudCardMax),
+	SkeetoField("teamhud_font", teamCards.font).Clamp(kHudFontMin, kHudFontMax),
+	SkeetoField("teamhud_sel", teamCards.selected).Clamp(0, kTeamHudSelSelf),
+	SkeetoField("teamhud_style", teamCards.style).Clamp(0, kTeamHudStyleCount - 1),
+	SkeetoField("teamhud_scale", teamCards.scale).Normalize(&TeamCardScale),
+	SkeetoField("teamhud_show", teamCards.show).Normalize(TeamHudShowMode),
+	SkeetoField("teamhud_max_others", teamCards.maxOthers).Clamp(1, kTeamHudCardMax),
 	SkeetoCustomLines(&TeamHudCardPositionSave),
 	SkeetoField("world_hud_hide_all", s_worldDisplay.hidden),
 	SkeetoField("world_hud_perspective", s_worldDisplay.perspective),
 	SkeetoField("native_world_names", s_teamWorldNames.native),
-	SkeetoField("selfhud_x", g_selfHudX),
-	SkeetoField("selfhud_y", g_selfHudY),
+	SkeetoField("selfhud_x", teamCards.selfX),
+	SkeetoField("selfhud_y", teamCards.selfY),
 	SkeetoField("dirhud_abs", g_dirHudAbs),
 	SkeetoField("dirhud_x", g_dirHudX),
 	SkeetoField("dirhud_y", g_dirHudY),
@@ -191,12 +254,12 @@ static void TeamWorldHudSettingsLoad(const char* key, const char* value) {
 	if (!key || !value) return;
 	if (!strcmp(key, "teamhud_x")) {
 		sscanf(value, "%d,%d,%d,%d,%d,%d,%d,%d",
-			&g_teamHudX[0], &g_teamHudX[1], &g_teamHudX[2], &g_teamHudX[3],
-			&g_teamHudX[4], &g_teamHudX[5], &g_teamHudX[6], &g_teamHudX[7]);
+			&teamCards.x[0], &teamCards.x[1], &teamCards.x[2], &teamCards.x[3],
+			&teamCards.x[4], &teamCards.x[5], &teamCards.x[6], &teamCards.x[7]);
 	} else if (!strcmp(key, "teamhud_y")) {
 		sscanf(value, "%d,%d,%d,%d,%d,%d,%d,%d",
-			&g_teamHudY[0], &g_teamHudY[1], &g_teamHudY[2], &g_teamHudY[3],
-			&g_teamHudY[4], &g_teamHudY[5], &g_teamHudY[6], &g_teamHudY[7]);
+			&teamCards.y[0], &teamCards.y[1], &teamCards.y[2], &teamCards.y[3],
+			&teamCards.y[4], &teamCards.y[5], &teamCards.y[6], &teamCards.y[7]);
 	}
 }
 

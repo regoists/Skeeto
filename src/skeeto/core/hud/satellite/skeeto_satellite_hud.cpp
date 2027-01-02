@@ -1,6 +1,7 @@
 #include "clientux/system/skeeto_bot_names.h"
 #include "hud/team/skeeto_idle_swap_hud.h"
 #include "hud/team/skeeto_team_hud_fonts.h"
+#include "hud/team/skeeto_team_card_layout.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "bus/helpers/skeeto_engine_client.h"
 #include "bus/helpers/skeeto_player_info.h"
@@ -560,7 +561,7 @@ void CapHudPaint() {
 		} else {
 			faceSl = *rows[r].s;
 		}
-		TeamHudPaintFaceAt(faceSl, 0, iconX, iconY, icon, false);
+		TeamHudPaintFaceAt(faceSl, 0, iconX, iconY, icon, false, g_teamCards.Layout());
 		const int textX = tx + iconSpan;
 		if (showAttacker) {
 			const int enemy = cap == kTeamCapHunter ? 3 : cap == kTeamCapJockey ? 5 : cap == kTeamCapSmoker ? 1 : 6;

@@ -11,9 +11,6 @@
 constexpr int kTeamHudMax = 16;
 // On-screen teammate blood-bar cards and their layout slots.
 constexpr int kTeamHudCardMax = 8;
-constexpr int kTeamHudSelSelf = kTeamHudCardMax;
-constexpr int kTeamHudShowAll = 0;
-constexpr int kTeamHudShowSelf = 1;
 
 constexpr int kTeamCapCharger = 4;
 constexpr int kTeamCapChargerPummel = 5;

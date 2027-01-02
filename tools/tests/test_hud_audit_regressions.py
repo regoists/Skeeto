@@ -11,7 +11,7 @@ from skeeto_core_paths import locate
 from test_support.harness import block, compile_run, required_match
 
 HUD_H = locate("skeeto_team_roster.h").read_text(encoding="utf-8-sig")
-TEAM = locate("skeeto_team_hud.cpp").read_text(encoding="utf-8-sig")
+TEAM = locate("skeeto_team_world_hud_settings.cpp").read_text(encoding="utf-8-sig")
 ALERT = locate("skeeto_mate_alert.cpp").read_text(encoding="utf-8-sig")
 
 
@@ -26,24 +26,23 @@ def production_unit(name: str) -> str:
 
 RESET = r"""
 #include <cassert>
-%CONSTANTS%
+#include "hud/team/skeeto_team_card_layout.h"
+int g_hudResolutionScalePct = 100;
 // Guard words directly after each array catch a loop that runs past the card count.
-struct Guarded { int x[kTeamHudCardMax]; int xGuard[16]; int y[kTeamHudCardMax]; int yGuard[16]; } g;
-static int (&g_teamHudX)[kTeamHudCardMax] = g.x;
-static int (&g_teamHudY)[kTeamHudCardMax] = g.y;
-int g_selfHudX, g_selfHudY, g_teamHudScale = 100;
-void TeamHudCardWH(int* w, int* h) { *w = 368; *h = 96; }
-void TeamHudCardWHAtScale(int* w, int* h, int) { *w = 440; *h = 115; }
-int TeamHudPx(int v) { return v; }
+struct Guarded {
+    int x[kTeamHudCardMax], xGuard[16], y[kTeamHudCardMax], yGuard[16], selfX, selfY;
+    TeamCardLayout Layout() const { return {0, 100}; }
+} teamCards;
 %BODY%
 int main() {
     TeamHudResetPos();
-    for (int v : g.xGuard) assert(v == 0);
-    for (int v : g.yGuard) assert(v == 0);
+    for (int v : teamCards.xGuard) assert(v == 0);
+    for (int v : teamCards.yGuard) assert(v == 0);
     for (int i = 0; i < kTeamHudCardMax; ++i) {
-        assert(g.x[i] == (i < 4 ? 16 : 392));
-        assert(g.y[i] == 16 + (i % 4) * 108);
+        assert(teamCards.x[i] == (i < 4 ? 16 : 384));
+        assert(teamCards.y[i] == 16 + (i % 4) * 120);
     }
+    assert(teamCards.selfX == 16 && teamCards.selfY == 516);
 }
 """
 
@@ -266,12 +265,10 @@ int main() {
 
 
 if __name__ == "__main__":
-    card = constant("kTeamHudCardMax")
     art = production_unit("skeeto_survivor_mark_art.h")
     STUBS = STUBS.replace("MARK_LAYOUT", block(art, "^struct Placed") + ";\n" + block(art, "^inline int StackTop"))
     cases = {
-        "reset": RESET.replace("%CONSTANTS%", card + "\nconstexpr int kTeamHudScaleMax = 200;")
-            .replace("%BODY%", block(TEAM, r"^void TeamHudResetPos\(")),
+        "reset": RESET.replace("%BODY%", block(TEAM, r"^static void TeamHudResetPos\(")),
         "alerts": ALERTS.replace("%CONSTANTS%", constant("kTeamHudMax"))
             .replace("%STATE%", block(ALERT, r"^struct MateTrack") + ";\n"
                      + required_match(ALERT, r"^static MateTrack g_mateTrack\[[^\n]*;", label="mate alert"))

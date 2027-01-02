@@ -14,12 +14,14 @@
 #include "shared/ui_ids/team.generated.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "hud/team/skeeto_team_hud_fonts.h"
+#include "hud/team/skeeto_team_card_layout.h"
 #include "hud/team/skeeto_team_roster.h"
 #include "hud/team/skeeto_survivor_readout.h"
 #include "hud/team/skeeto_team_hud_icons.h"
 #include "settings/skeeto_cap_hud_settings.h"
 #include "settings/skeeto_hud_gate_settings.h"
 #include "menu/shell/skeeto_menu_hud_preview.h"
+#include "menu/shell/skeeto_menu_page_ids.h"
 #include "menu/shell/skeeto_menu_input_runtime.h"
 #include "bus/skeeto_paint_pawn.h"
 #include "hud/shared/skeeto_hud_layout.h"
@@ -31,105 +33,8 @@
 #include <cwchar>
 #include <algorithm>
 
-int g_selfHudX = 16;
-int g_selfHudY = 520;
-
-static int TeamHudPx(int v) {
-	int s = g_teamHudPxOverride > 0 ? g_teamHudPxOverride : g_teamHudScale;
-	if (s < kTeamHudScaleMin) s = kTeamHudScaleMin;
-	if (s > kTeamHudScaleMax) s = kTeamHudScaleMax;
-	const int autoPct = g_hudResolutionScalePct;
-	int n = (v * s * autoPct + 5000) / 10000;
-	return n < 1 ? 1 : n;
-}
-
-bool g_optTeamHud = false;
 bool g_optTeamWorldHud = false; // compact always-on HP tag above remote survivors
-int g_teamHudFont = 22;
-int g_teamHudSel = kTeamHudSelSelf; // 默认先挪自己的固定血条
-int g_teamHudStyle = 0; // 0经典 1竞技条 2极简 3战术格 4大数字 5角色色 6切角框
-int g_teamHudScale = 100;
-int g_teamHudShow = kTeamHudShowAll; // 0全队 1仅自己
-int g_teamHudMaxOthers = kTeamHudCardMax; // 1..kTeamHudCardMax teammate cards when not self-only
-int g_teamHudPxOverride = 0; // paint-only scale (self card); avoids mutating g_teamHudScale mid-frame
-int g_teamHudX[kTeamHudCardMax] = { 16, 16, 16, 16, 392, 392, 392, 392 };
-int g_teamHudY[kTeamHudCardMax] = { 16, 124, 232, 340, 16, 124, 232, 340 };
 
-static void TeamHudClampSelection() {
-	g_teamHudSel = g_teamHudShow == kTeamHudShowSelf
-		? kTeamHudSelSelf : std::clamp(g_teamHudSel, 0, kTeamHudSelSelf);
-}
-
-void TeamHudNormalizeLayout() {
-	TeamHudClampSelection();
-	if (g_teamHudStyle < 0) g_teamHudStyle = 0;
-	if (g_teamHudStyle >= kTeamHudStyleCount) g_teamHudStyle = kTeamHudStyleCount - 1;
-	if (g_teamHudScale < kTeamHudScaleMin) g_teamHudScale = kTeamHudScaleMin;
-	if (g_teamHudScale > kTeamHudScaleMax) g_teamHudScale = kTeamHudScaleMax;
-	g_teamHudScale = (g_teamHudScale / kTeamHudScaleStep) * kTeamHudScaleStep;
-	if (g_teamHudScale < kTeamHudScaleMin) g_teamHudScale = kTeamHudScaleMin;
-}
-
-static void TeamHudCardWHAtScale(int* w, int* h, int scalePct) {
-	int bw = 360, bh = 108;
-	switch (g_teamHudStyle) {
-	case 1: bw = 400; bh = 56; break;
-	case 2: bw = 320; bh = 48; break;
-	case 3: bw = 340; bh = 104; break;
-	case 4: bw = 380; bh = 120; break;
-	case 5: bw = 360; bh = 104; break;
-	case 6: bw = 360; bh = 90; break;
-	default: bw = 360; bh = 108; break;
-	}
-	int s = scalePct;
-	if (s < kTeamHudScaleMin) s = kTeamHudScaleMin;
-	if (s > kTeamHudScaleMax) s = kTeamHudScaleMax;
-	const int autoPct = g_hudResolutionScalePct;
-	if (w) *w = (bw * s * autoPct + 5000) / 10000;
-	if (h) *h = (bh * s * autoPct + 5000) / 10000;
-}
-
-static void TeamHudCardWH(int* w, int* h) {
-	TeamHudCardWHAtScale(w, h, g_teamHudScale);
-}
-
-const wchar_t* TeamHudStyleName(int s) {
-	switch (s) {
-	case 1: return UiText(UiId::Text_13974bf8, L"竞技条");
-	case 2: return UiText(UiId::Text_d8cb2cee, L"极简");
-	case 3: return UiText(UiId::Text_c487d4ab, L"战术格");
-	case 4: return UiText(UiId::Text_be3acf81, L"大数字");
-	case 5: return UiText(UiId::Text_c4522936, L"角色色");
-	case 6: return UiText(UiId::Text_c9730865, L"切角框");
-	default: return UiText(UiId::Text_045dc8f8, L"经典卡片");
-	}
-}
-
-void TeamHudResetPos() {
-	int cw = 368, ch = 96;
-	TeamHudCardWH(&cw, &ch);
-	const int gap = TeamHudPx(12);
-	const int left = 16;
-	const int right = 16 + cw + TeamHudPx(8);
-	for (int i = 0; i < kTeamHudCardMax; ++i) {
-		g_teamHudX[i] = (i < 4) ? left : right;
-		g_teamHudY[i] = 16 + (i % 4) * (ch + gap);
-	}
-	// 自己的卡略大一档，默认摆在左栏下方，不跟角色栏位走
-	const int selfScale = g_teamHudScale + 20;
-	int sw = 368, sh = 96;
-	TeamHudCardWHAtScale(&sw, &sh, (selfScale > kTeamHudScaleMax) ? kTeamHudScaleMax : selfScale);
-	g_selfHudX = left;
-	g_selfHudY = 16 + 4 * (ch + gap) + TeamHudPx(20);
-}
-
-void TeamHudNudgeScreen(int dx, int dy) {
-	TeamHudClampSelection();
-	if (g_teamHudSel == kTeamHudSelSelf)
-		HudNudgeAbs(nullptr, &g_selfHudX, &g_selfHudY, 0, dx, dy);
-	else
-		HudNudgeAbs(nullptr, &g_teamHudX[g_teamHudSel], &g_teamHudY[g_teamHudSel], 0, dx, dy);
-}
 static const char* TeamHudFaceMat(int ch, bool incap) {
 	static const char* k[] = {
 		"vgui/s_panel_gambler", "vgui/s_panel_producer", "vgui/s_panel_coach", "vgui/s_panel_mechanic",
@@ -342,10 +247,10 @@ static void TeamHudDrawSiMark(int x, int y, int sz, int cap) {
 		SurfTextAt(g_teamFontSm, x + 5, y + sz / 2 - 8, c, TeamHudCapLetter(cap));
 }
 
-static void TeamHudDrawCornerTicks(int x, int y, int w, int h, COLORREF rgb, int a) {
-	int len = TeamHudPx(10);
+static void TeamHudDrawCornerTicks(int x, int y, int w, int h, COLORREF rgb, int a, const TeamCardLayout& card) {
+	int len = card.Px(10);
 	if (len < 6) len = 6;
-	int t = TeamHudPx(2);
+	int t = card.Px(2);
 	if (t < 1) t = 1;
 	SurfColor(GetRValue(rgb), GetGValue(rgb), GetBValue(rgb), a);
 	SurfFill(x, y, x + len, y + t);
@@ -390,7 +295,7 @@ COLORREF TeamHudHpCol(const TeamHudSlot& s) {
 	return RGB(94, 235, 183);
 }
 
-void TeamHudPaintFaceAt(const TeamHudSlot& s, int layoutSlot, int fx, int fy, int face, bool empty) {
+void TeamHudPaintFaceAt(const TeamHudSlot& s, int layoutSlot, int fx, int fy, int face, bool empty, const TeamCardLayout& card) {
 	(void)layoutSlot;
 	const int faceCh = empty ? 0 : ((s.character >= 0 && s.character < 8) ? s.character : 0);
 	const int idFace = TeamHudBindPlayerFace(empty ? 0 : s.steamAccount, faceCh, s.incap && !empty);
@@ -415,7 +320,7 @@ void TeamHudPaintFaceAt(const TeamHudSlot& s, int layoutSlot, int fx, int fy, in
 	if (!empty && s.third && !s.dead) {
 		SurfColor(12, 14, 18, 70);
 		SurfFill(fx, fy, fx + face, fy + face);
-		TeamHudDrawCornerTicks(fx, fy, face, face, RGB(236, 238, 246), 230);
+		TeamHudDrawCornerTicks(fx, fy, face, face, RGB(236, 238, 246), 230, card);
 		if (g_teamFontSm && face >= g_teamFontSmPx + 8) {
 			const wchar_t* alert = UiText(UiId::Text_52abf014, L"危");
 			const int bw = SurfTextWFont(g_teamFontSm, alert) + 6;
@@ -430,21 +335,21 @@ void TeamHudPaintFaceAt(const TeamHudSlot& s, int layoutSlot, int fx, int fy, in
 	if (!empty && s.cap && !s.dead) {
 		const COLORREF cc = TeamHudCapColor(s.cap);
 		SurfColor(GetRValue(cc), GetGValue(cc), GetBValue(cc), 42);
-		SurfFill(fx, fy, fx + face, fy + TeamHudPx(4));
-		SurfFill(fx, fy + face - TeamHudPx(4), fx + face, fy + face);
-		const int mark = (std::min)(face, TeamHudPx(26));
+		SurfFill(fx, fy, fx + face, fy + card.Px(4));
+		SurfFill(fx, fy + face - card.Px(4), fx + face, fy + face);
+		const int mark = (std::min)(face, card.Px(26));
 		TeamHudDrawSiMark(fx + face - mark + 2, fy + face - mark + 2, mark, s.cap);
 	}
 }
 
-static void TeamHudPaintPipsVert(int x, int y, int pw, int ph, int n, int hp, int tempHp, int capHp, COLORREF hc) {
+static void TeamHudPaintPipsVert(int x, int y, int pw, int ph, int n, int hp, int tempHp, int capHp, COLORREF hc, const TeamCardLayout& card) {
 	if (n > 10) n = 10;
 	if (n < 4) n = 4;
 	if (pw < 2 || ph < n * 2 - 1) return;
 	if (hp < 0) hp = 0;
 	if (tempHp < 0) tempHp = 0;
 	if (capHp < 1) capHp = 1;
-	const int gap = ph >= n * 3 ? TeamHudPx(2) : 1;
+	const int gap = ph >= n * 3 ? card.Px(2) : 1;
 	int solidN = (hp * n + capHp / 2) / capHp;
 	if (solidN > n) solidN = n;
 	int totalN = ((hp + tempHp) * n + capHp / 2) / capHp;
@@ -462,7 +367,7 @@ static void TeamHudPaintPipsVert(int x, int y, int pw, int ph, int n, int hp, in
 }
 
 static void TeamHudPaintGear(const SurvivorGear& s, int wx, int wy,
-	int wepW, int wepH, int item, int rightEdge) {
+	int wepW, int wepH, int item, int rightEdge, const TeamCardLayout& card) {
 	// Pack left→right (pri / ammo / sec / items). Wide weapon cells keep native icon AR.
 	int priKind = WeaponIsPrimary(s.wep) ? s.wep : TW_None;
 	int secKind = WeaponIsSidearm(s.side) ? s.side : TW_None;
@@ -475,7 +380,7 @@ static void TeamHudPaintGear(const SurvivorGear& s, int wx, int wy,
 	if (WeaponIsThrowable(secKind) || WeaponIsKit(secKind) || WeaponIsPills(secKind))
 		secKind = TW_None;
 
-	const int gap = TeamHudPx(5);
+	const int gap = card.Px(5);
 	const int carried = int(s.pills != 0) + int(s.kit != 0) + int(s.nade != 0);
 	const int occupied = carried * (item + gap) - (carried ? gap : 0);
 	int x = wx;
@@ -504,14 +409,14 @@ static void TeamHudPaintGear(const SurvivorGear& s, int wx, int wy,
 				- (secKind ? wepW * 3 / 4 + gap : 0);
 			// Use the row's pixels before shrinking any digits. Only tighten
 			// the full clip/reserve pair if it would displace an item.
-			int h = (std::min)({wepH, g_teamFontSmPx, (std::max)(kSurfOwnedFontMinPx, TeamHudPx(16))});
+			int h = (std::min)({wepH, g_teamFontSmPx, (std::max)(kSurfOwnedFontMinPx, card.Px(16))});
 			const bool canText = g_teamFontSm && g_teamFontSmPx <= wepH;
 			const int fullWidth = SurfTextWFont(g_teamFontSm ? g_teamFontSm : g_teamFont, ammoBuf);
 			int textWidth = canText ? fullWidth : 0;
 			int digitWidth = h >= 8 ? skfinish::DigitsWidth(h, ammoBuf) : 0;
 			auto fits = [room](int width) { return width > 0 && width <= room; };
 			if (s.ammo >= 0 && !fits(digitWidth) && !fits(textWidth) && h > kSurfOwnedFontMinPx) {
-				const int compact = (std::max)(kSurfOwnedFontMinPx, (std::min)(TeamHudPx(15), g_teamFontSmPx * 3 / 4));
+				const int compact = (std::max)(kSurfOwnedFontMinPx, (std::min)(card.Px(15), g_teamFontSmPx * 3 / 4));
 				const int narrow = skfinish::DigitsWidth(compact, ammoBuf);
 				if (fits(narrow)) { h = compact; digitWidth = narrow; }
 			}
@@ -561,10 +466,12 @@ static void TeamHudPaintGear(const SurvivorGear& s, int wx, int wy,
 		TeamHudDrawIcon(x, wy + (wepH - item) / 2, item, item, s.nade, nullptr);
 }
 
-static void TeamHudPaintCard(const TeamHudSlot& s, int layoutSlot, int x, int y, int w, int h, bool preview, bool selfPanel) {
+static void TeamHudPaintCard(const TeamHudSlot& s, int layoutSlot, int x, int y, const TeamCardLayout& card,
+	bool preview, bool selfPanel) {
 	const bool empty = !s.present;
-	int st = g_teamHudStyle;
-	if (st < 0 || st >= kTeamHudStyleCount) st = 0;
+	const int w = card.width, h = card.height;
+	const int st = card.style;
+	const auto& design = kTeamCardDesigns[st];
 
 	COLORREF accent = (selfPanel || s.isLocal) ? RGB(255, 196, 92) : RGB(80, 210, 230);
 	if (st == 5 && !selfPanel)
@@ -584,70 +491,20 @@ static void TeamHudPaintCard(const TeamHudSlot& s, int layoutSlot, int x, int y,
 	}
 
 	const int ar = GetRValue(accent), ag = GetGValue(accent), ab = GetBValue(accent);
-	int face = TeamHudPx(64);
-	int item = TeamHudPx(26); // near-square for med/throwable
-	int wepW = TeamHudPx(56), wepH = TeamHudPx(28); // wide like vanilla weapon icons
-	int barH = TeamHudPx(8);
-	int pad = TeamHudPx(8);
-	int colW = 0;
-	int cut = 0;
-	int pipN = 0, pipW = 0, pipX = 0;
-	int headerH = 0;
-	int stripY = y;
-	switch (st) {
-	case 1:
-		face = TeamHudPx(38);
-		item = TeamHudPx(20);
-		wepW = TeamHudPx(44); wepH = TeamHudPx(20);
-		barH = TeamHudPx(3);
-		pad = TeamHudPx(4);
-		stripY = y + TeamHudPx(3);
-		break;
-	case 2:
-		face = TeamHudPx(28);
-		item = TeamHudPx(18);
-		wepW = TeamHudPx(40); wepH = TeamHudPx(18);
-		barH = TeamHudPx(2);
-		pad = TeamHudPx(2);
-		break;
-	case 3:
-		face = TeamHudPx(56);
-		item = TeamHudPx(24);
-		wepW = TeamHudPx(52); wepH = TeamHudPx(26);
-		barH = 0;
-		pipN = 8;
-		pipW = TeamHudPx(10);
-		pad = TeamHudPx(8);
-		break;
-	case 4:
-		face = TeamHudPx(44);
-		item = TeamHudPx(24);
-		wepW = TeamHudPx(52); wepH = TeamHudPx(26);
-		barH = TeamHudPx(6);
-		pad = TeamHudPx(10);
-		break;
-	case 5:
-		face = TeamHudPx(56);
-		item = TeamHudPx(24);
-		wepW = TeamHudPx(52); wepH = TeamHudPx(26);
-		barH = TeamHudPx(7);
-		pad = TeamHudPx(8);
-		colW = face + TeamHudPx(16);
-		break;
-	case 6:
-		face = TeamHudPx(48);
-		item = TeamHudPx(22);
-		wepW = TeamHudPx(48); wepH = TeamHudPx(24);
-		barH = TeamHudPx(6);
-		pad = TeamHudPx(10);
-		cut = (std::clamp)(TeamHudPx(14), 6, 18);
-		break;
-	default:
-		headerH = TeamHudPx(34);
-		break;
-	}
-	if (face > h - TeamHudPx(6)) face = h - TeamHudPx(6);
-	if (face < 10) face = 10;
+	int face = card.Px(design.portrait);
+	int item = card.Px(design.item);
+	const int wepW = card.Px(design.weaponWidth);
+	int wepH = card.Px(design.weaponHeight);
+	const int barH = design.bar ? card.Px(design.bar) : 0;
+	const int pad = card.Px(design.padding);
+	const int colW = st == 5 ? face + card.Px(16) : 0;
+	const int cut = st == 6 ? std::clamp(card.Px(14), 6, 18) : 0;
+	const int pipN = st == 3 ? 8 : 0;
+	const int pipW = st == 3 ? card.Px(10) : 0;
+	int pipX = 0;
+	const int headerH = st == 0 ? card.Px(34) : 0;
+	const int stripY = st == 1 ? y + card.Px(3) : y;
+	face = (std::max)(10, (std::min)(face, h - card.Px(6)));
 
 	// Keep the minimalist card open. The other silhouettes share the same
 	// blue-black stock, with distinct color fields and framing per style.
@@ -667,46 +524,45 @@ static void TeamHudPaintCard(const TeamHudSlot& s, int layoutSlot, int x, int y,
 			SurfColor(ar, ag, ab, stripeA / 3);
 			SurfFill(x, y, x + colW, y + h);
 			SurfColor(ar, ag, ab, stripeA);
-			SurfFill(x, y + h - TeamHudPx(3), x + colW, y + h);
+			SurfFill(x, y + h - card.Px(3), x + colW, y + h);
 		} else if (st == 0) {
 			SurfColor(ar, ag, ab, stripeA / 9);
 			SurfFill(x + pad, y + 1, x + w - pad, y + headerH);
 		} else if (st == 4) {
 			SurfColor(ar, ag, ab, stripeA);
-			SurfFill(x + pad, y, x + pad + face, y + TeamHudPx(3));
+			SurfFill(x + pad, y, x + pad + face, y + card.Px(3));
 		}
 	}
-	if (st != 6 && (preview || (empty && g_menuVisible && !g_menuParked && HudMenuPage(15)))) {
+	if (st != 6 && (preview || (empty && g_menuVisible && !g_menuParked && HudMenuPage(kMenuPageTeamHealth)))) {
 		SurfColor(ar, ag, ab, preview ? 200 : 110);
 		SurfOutline(x, y, x + w, y + h);
 	}
 
 	int fx = x + pad;
 	if (st == 5) fx = x + (colW - face) / 2;
-	else if (st == 1) fx = x + TeamHudPx(8);
-	else if (st == 0) fx = x + pad + TeamHudPx(5);
-	else if (st == 3 || st == 4) fx = x + pad + TeamHudPx(5);
+	else if (st == 1) fx = x + card.Px(8);
+	else if (st == 0 || st == 3 || st == 4) fx = x + pad + card.Px(5);
 	int fy = y + (h - face) / 2;
-	if (st == 1) fy = y + TeamHudPx(5);
+	if (st == 1) fy = y + card.Px(5);
 	if (!empty && st != 2) {
 		SurfColor(2, 8, 16, 164);
 		SurfFill(fx - 1, fy - 1, fx + face + 1, fy + face + 1);
 		SurfColor(ar, ag, ab, stripeA);
-		SurfFill(fx, fy + face + 1, fx + (s.cap ? face : face / 2), fy + face + TeamHudPx(3));
+		SurfFill(fx, fy + face + 1, fx + (s.cap ? face : face / 2), fy + face + card.Px(3));
 	}
-	TeamHudPaintFaceAt(s, layoutSlot, fx, fy, face, empty);
+	TeamHudPaintFaceAt(s, layoutSlot, fx, fy, face, empty, card);
 
 	if (st == 3) {
-		pipX = fx + face + TeamHudPx(6);
+		pipX = fx + face + card.Px(6);
 	}
 
 	if (!g_teamFont) return;
-	int tx = fx + face + TeamHudPx(10);
-	if (st == 3) tx = pipX + pipW + TeamHudPx(8);
-	if (st == 5) tx = x + colW + TeamHudPx(10);
+	int tx = fx + face + card.Px(10);
+	if (st == 3) tx = pipX + pipW + card.Px(8);
+	if (st == 5) tx = x + colW + card.Px(10);
 
-	const int rightEdge = x + w - TeamHudPx(10) - cut / 2;
-	const int gap = TeamHudPx(6);
+	const int rightEdge = x + w - card.Px(10) - cut / 2;
+	const int gap = card.Px(6);
 	const bool split = (st == 3 || st == 4) && h >= 44;
 	const bool compact = st == 1 || st == 2;
 	// The stored rectangle is also used by the two-column position editor.
@@ -722,14 +578,14 @@ static void TeamHudPaintCard(const TeamHudSlot& s, int layoutSlot, int x, int y,
 		return handle;
 	};
 	int fontH = g_teamFontPx;
-	const auto font = fit(g_teamFont, fontH, TeamHudPx(compact ? 22 : split ? 24 : 28), fittedName, 700);
+	const auto font = fit(g_teamFont, fontH, card.Px(compact ? 22 : split ? 24 : 28), fittedName, 700);
 	if (!font) return;
 	int smallH = g_teamFontSmPx;
-	const auto smallFont = fit(g_teamFontSm, smallH, (std::min)(fontH, TeamHudPx(20)), fittedStatus, 600);
+	const auto smallFont = fit(g_teamFontSm, smallH, (std::min)(fontH, card.Px(20)), fittedStatus, 600);
 	const int nameY = st == 0 ? y + (std::max)(0, (headerH - fontH) / 2)
-		: compact ? y + (std::max)(0, (h - wepH - barH - fontH) / 3) : y + TeamHudPx(8);
+		: compact ? y + (std::max)(0, (h - wepH - barH - fontH) / 3) : y + card.Px(8);
 	const int hpY = split ? nameY + fontH + gap : nameY;
-	const int gearBottom = y + h - (st == 1 ? barH + 1 : st == 2 ? 1 : TeamHudPx(9));
+	const int gearBottom = y + h - (st == 1 ? barH + 1 : st == 2 ? 1 : card.Px(9));
 	if (compact) {
 		wepH = (std::min)(wepH, gearBottom - nameY - fontH - (st == 2 ? barH : 0));
 		item = (std::min)(item, wepH);
@@ -739,14 +595,14 @@ static void TeamHudPaintCard(const TeamHudSlot& s, int layoutSlot, int x, int y,
 	if (empty) {
 		const wchar_t* slotLab = selfPanel ? UiText(UiId::Text_659f4d33, L"自己") : TeamHudPlayerSlotLabel(layoutSlot);
 		SurfTextAt(font, tx, nameY, RGB(140, 148, 160), slotLab);
-		if (smallFont && h >= fontH + smallH + TeamHudPx(2)) {
+		if (smallFont && h >= fontH + smallH + card.Px(2)) {
 			int subY = hpY;
 			if (hpY <= nameY + 1)
-				subY = nameY + fontH + TeamHudPx(2);
+				subY = nameY + fontH + card.Px(2);
 			SurfTextAt(smallFont, tx, subY, RGB(110, 118, 128), UiText(UiId::Text_f6c72650, L"暂无数据"));
 		}
 		if (st == 3 && pipN > 0)
-			TeamHudPaintPipsVert(pipX, fy, pipW, face, pipN, 0, 0, 100, RGB(70, 70, 74));
+			TeamHudPaintPipsVert(pipX, fy, pipW, face, pipN, 0, 0, 100, RGB(70, 70, 74), card);
 		return;
 	}
 
@@ -816,7 +672,7 @@ static void TeamHudPaintCard(const TeamHudSlot& s, int layoutSlot, int x, int y,
 		SurfColor(4, 10, 18, 150);
 		SurfFill(labelX - gap, labelY, nameEnd, labelY + smallH);
 		SurfColor(GetRValue(stc), GetGValue(stc), GetBValue(stc), stripeA);
-		SurfFill(labelX - gap, labelY, labelX - gap + TeamHudPx(2), labelY + smallH);
+		SurfFill(labelX - gap, labelY, labelX - gap + card.Px(2), labelY + smallH);
 		SurfTextAt(smallFont, labelX, labelY, stc, status);
 		nameEnd = labelX - gap * 2;
 	}
@@ -825,11 +681,11 @@ static void TeamHudPaintCard(const TeamHudSlot& s, int layoutSlot, int x, int y,
 	hud_text::FitText(fitted, nameEnd - tx, [font](const wchar_t* t) { return SurfTextWFont(font, t); });
 	SurfTextAt(font, tx, nameY, nameCol, fitted);
 
-	const int barX = split ? tx + (std::max)(TeamHudPx(84), numW + gap * 2) : tx;
+	const int barX = split ? tx + (std::max)(card.Px(84), numW + gap * 2) : tx;
 	const int barW = rightEdge - barX;
 	const int trackY = split ? hpY + (hpFontH - barH) / 2 : barY;
 	if (st == 3)
-		TeamHudPaintPipsVert(pipX, fy, pipW, face, pipN, hp, s.incap ? 0 : s.tempHp, capHp, hc);
+		TeamHudPaintPipsVert(pipX, fy, pipW, face, pipN, hp, s.incap ? 0 : s.tempHp, capHp, hc, card);
 	else if (barW > 0) {
 		const int total = !s.incap && s.tempHp > 0 ? hp + s.tempHp : hp;
 		survivor::Health(barX, trackY, barW, barH, hp, total < capHp ? total : capHp, capHp, hc);
@@ -841,19 +697,19 @@ static void TeamHudPaintCard(const TeamHudSlot& s, int layoutSlot, int x, int y,
 	}
 	if (rescuing && barW > 0) {
 		const float progress = s.revive > 1.f ? (SkeetoAnimationMs() % 1100u) / 1100.f : s.revive;
-		const int height = TeamHudPx(st == 3 ? 5 : 3);
+		const int height = card.Px(st == 3 ? 5 : 3);
 		const int top = compact ? fy + face : trackY - height - 1;
 		const int start = compact ? fx : barX;
 		skfinish::Meter(start, top, compact ? face : barW, height, progress, RGB(255, 213, 107));
 	}
 	if (wepH >= 6 && !s.dead && !LocalIsSpectating())
-		TeamHudPaintGear(s.gear, tx, wepY, wepW, wepH, item, rightEdge);
+		TeamHudPaintGear(s.gear, tx, wepY, wepW, wepH, item, rightEdge, card);
 }
 
 void TeamHudPaintHud() {
-	const bool preview = HudMenuPage(15);
+	const bool preview = HudMenuPage(kMenuPageTeamHealth);
 	if (IdleSwapDeferEntityHud(preview)) return;
-	if (!HudWantsDraw(g_optTeamHud, 15)) return;
+	if (!HudWantsDraw(g_teamCards.enabled, kMenuPageTeamHealth)) return;
 	if (!g_run.load(std::memory_order_relaxed)) return;
 	if (!SkeetoFeaturesOn()) return;
 	if (!g_engine || !EngInGame() || EngDrawingLoading()) return;
@@ -862,31 +718,23 @@ void TeamHudPaintHud() {
 	if (!g_teamFont) return;
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh)) return;
-	int cardW = 368, cardH = 96;
-	TeamHudCardWH(&cardW, &cardH);
 
 	// 菜单调位：自己 + 玩家2~9 共 9 个锚点全部显示；仅当前选中项高亮
 	const bool layoutEdit = preview;
-	const bool selfOnly = (g_teamHudShow == kTeamHudShowSelf);
-	const bool moveSelf = (g_teamHudSel == kTeamHudSelSelf);
+	const bool moveSelf = (g_teamCards.selected == kTeamHudSelSelf);
 	const TeamHudSlot* idle = g_paintPawn.team.load(std::memory_order_relaxed) == 1
 		? TeamHudIdleBody(g_localUserId) : nullptr;
 	const TeamHudSlot& self = idle ? *idle : g_teamHudLocal;
 	if (self.present || layoutEdit) {
-		int selfScale = g_teamHudScale + 20;
-		if (selfScale > kTeamHudScaleMax) selfScale = kTeamHudScaleMax;
-		int selfW = 368, selfH = 96;
-		TeamHudCardWHAtScale(&selfW, &selfH, selfScale);
+		const auto card = g_teamCards.Layout(true);
 		int x = 0, y = 0;
-		HudPlaceAbs(sw, sh, selfW, selfH, g_selfHudX, g_selfHudY, &x, &y);
-		g_teamHudPxOverride = selfScale;
-		TeamHudPaintCard(self, kTeamHudSelSelf, x, y, selfW, selfH, layoutEdit && moveSelf, true);
-		g_teamHudPxOverride = 0;
+		HudPlaceAbs(sw, sh, card.width, card.height, g_teamCards.selfX, g_teamCards.selfY, &x, &y);
+		TeamHudPaintCard(self, kTeamHudSelSelf, x, y, card, layoutEdit && moveSelf, true);
 	}
 
-	if (selfOnly)
-		return;
-	const int cap = layoutEdit ? kTeamHudCardMax : std::clamp(g_teamHudMaxOthers, 1, kTeamHudCardMax);
+	if (g_teamCards.show == kTeamHudShowSelf) return;
+	const auto card = g_teamCards.Layout();
+	const int cap = layoutEdit ? kTeamHudCardMax : g_teamCards.maxOthers;
 	int shownOthers = 0, anchor = 0;
 	for (const auto& slot : g_teamHudSlots) {
 		if (anchor == kTeamHudCardMax || shownOthers == cap) break;
@@ -895,8 +743,8 @@ void TeamHudPaintHud() {
 		if (!layoutEdit && !slot.present)
 			continue;
 		int x = 0, y = 0;
-		HudPlaceAbs(sw, sh, cardW, cardH, g_teamHudX[i], g_teamHudY[i], &x, &y);
-		TeamHudPaintCard(slot, i, x, y, cardW, cardH, layoutEdit && g_teamHudSel == i, false);
+		HudPlaceAbs(sw, sh, card.width, card.height, g_teamCards.x[i], g_teamCards.y[i], &x, &y);
+		TeamHudPaintCard(slot, i, x, y, card, layoutEdit && g_teamCards.selected == i, false);
 		++shownOthers;
 	}
 }

@@ -1,4 +1,5 @@
 #include "hud/team/skeeto_team_roster.h"
+#include "hud/team/skeeto_team_card_layout.h"
 #include "hud/team/skeeto_idle_swap_hud.h"
 #include "hud/ammo/skeeto_weapon_capacity.h"
 #include "hud/suites/skeeto_hud_suites.h"
@@ -38,7 +39,7 @@ const TeamHudSlot& g_teamHudLocal = s_teamHudLocal;
 static DWORD g_teamHudGatherPaintAt = 0;
 
 static bool TeamHudNeedsEntities(bool includeGlow) {
-	return NativeWorldNamesWanted() || TeamWorldNamesWanted() || HudSuitesWanted() || HudWantsDraw(g_optTeamHud, 15)
+	return NativeWorldNamesWanted() || TeamWorldNamesWanted() || HudSuitesWanted() || HudWantsDraw(g_teamCards.enabled, kMenuPageTeamHealth)
 		|| (!g_worldHudRealism && HudWantsDraw(g_optTeamWorldHud, kMenuPageWorldHud))
 		|| (!g_worldHudRealism && HudWantsDraw(g_optWorldBlackWhite, kMenuPageWorldHud))
 		|| (includeGlow && !g_worldHudRealism && SurvivorGlowWanted())
@@ -332,7 +333,7 @@ void SampleSurvivorStatus(TeamHudSlot& s, const SurvivorIdentity& who, bool isLo
 
 bool TeamHudSteamAvatarsWanted() {
 	return g_optHudSteamAvatars && !HudCustomHidden() && !IdleSwapHudQuietActive()
-		&& (HudSuitesWanted() || HudWantsDraw(g_optTeamHud, 15) || HudWantsDraw(g_optCustomDirectorHud, 17)
+		&& (HudSuitesWanted() || HudWantsDraw(g_teamCards.enabled, kMenuPageTeamHealth) || HudWantsDraw(g_optCustomDirectorHud, 17)
 			|| HudWantsDraw(g_capHudSettings.enabled, 23));
 }
 
@@ -394,7 +395,7 @@ void TeamHudGather(bool suiteProgress) {
 
 	// Snapshot display demand once per gather. Status-only widgets need no inventory.
 	const bool suites = HudSuitesWanted();
-	const bool cards = suites || HudWantsDraw(g_optTeamHud, 15);
+	const bool cards = suites || HudWantsDraw(g_teamCards.enabled, kMenuPageTeamHealth);
 	const int idleUid = g_paintPawn.team.load(std::memory_order_relaxed) == 1 ? g_localUserId : 0;
 	auto gatherCard = [&](TeamHudSlot& slot, const SurvivorIdentity& who, bool self) {
 		SampleSurvivorStatus(slot, who, self, SurvivorName::IdleOwner);

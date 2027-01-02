@@ -160,7 +160,8 @@ def hud_roles() -> str:
     layout = (core / "hud/shared/skeeto_hud_layout.cpp").read_text(encoding="utf-8-sig")
     return "\n".join((
         '#include "hud/team/skeeto_team_hud_fonts.h"',
-        'int g_hudResolutionScalePct = 100, g_teamHudFont = 22;',
+        'int g_hudResolutionScalePct = 100;',
+        'static TeamCardSettings cards; const TeamCardSettings& g_teamCards = cards;',
         block(layout, r"^int HudFontPx\("),
         team[team.index("static unsigned long g_teamFont ="):team.index("static void TeamHudDrawSiMark(")],
         '#include "hud/satellite/skeeto_killstreak_hud.h"',
