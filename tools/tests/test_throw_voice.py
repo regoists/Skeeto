@@ -116,6 +116,13 @@ static float start(const char* sample,int source=3,int speaker=-1,int flags=0) {
     return vol;
 }
 int main() {
+    for (int hooks=0; hooks<8; ++hooks) {
+        g_engineSoundInternalHooked=(hooks&1)!=0;
+        g_engineSoundHooked=(hooks&2)!=0;
+        g_soundStartHooked=(hooks&4)!=0;
+        assert(SoundVolumeHooksLive()==(hooks!=0));
+    }
+    g_engineSoundHooked=false;
     const char* molly="*#sound\\player\\survivor\\voice\\coach\\Grenade09.wav";
     const char* pipe="player/survivor/voice/coach/grenade11.wav";
     const char* bile="PLAYER\\SURVIVOR\\VOICE\\producer\\BOOMERJAR07.WAV";
@@ -216,7 +223,8 @@ def main():
     engine = (CORE / "bus/helpers/skeeto_engine_sound.cpp").read_text(encoding="utf-8-sig")
     emit = engine[engine.index("using LocalEmitSoundFn"):engine.index("int EngEmitLocalSpatialVoice(")]
     emit = "bool EngEmitLocalSfxBus(const char*,float,SfxEmitBus,int=100);\n" + emit
-    production = throw[throw.index("bool g_optThrowNoticeHud ="):throw.index("void ThrowNoticeHudPaint()")]
+    production = block(sound, r"^bool SoundVolumeHooksLive\(") + "\n"
+    production += throw[throw.index("bool g_optThrowNoticeHud ="):throw.index("void ThrowNoticeHudPaint()")]
     menu = (CORE / "menu/pages/skeeto_hit_feedback_menu.cpp").read_text(encoding="utf-8-sig")
     toggle = menu.split("case HitFeedbackMenuAction::ToggleThrowVoice:",1)[1].split("break;",1)[0]
     production += "\nstatic void toggleVoice(){" + toggle + "}\n"

@@ -173,6 +173,7 @@
 #include "hud/satellite/skeeto_supply_scan_hud.h"
 #include "hud/satellite/skeeto_fire_gate_hud.h"
 #include "clientux/system/skeeto_catalog_precache.h"
+#include "bus/engine/skeeto_key_event.h"
 #include "clientux/system/skeeto_sound_volume_runtime.h"
 #include "clientux/system/skeeto_crash_guard_runtime.h"
 #include "clientux/system/skeeto_reload_progress.h"
@@ -369,7 +370,7 @@ using LevelInitPreFn = void(__fastcall*)(void*, void*, const char*);
 using ServerLevelInitFn = bool(__fastcall*)(void*, void*, const char*, const char*, const char*, const char*, bool, bool);
 using ServerLevelShutdownFn = void(__fastcall*)(void*, void*);
 using EnginePaintFn = void(__fastcall*)(void*, void*, int);
-void* g_baseClient = nullptr;
+std::atomic<void*> g_baseClient{nullptr};
 void* g_engineVgui = nullptr;
 void* HudVguiPaintInterface() { return g_engineVgui; }
 LevelInitPreFn g_origLevelInitPre = nullptr;
@@ -1957,7 +1958,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 		&& (g_menuPage == kMenuPageSafeMusic || g_menuPage == kMenuPageSafeMusicList);
 	SafeMusicPaintPump(safeMusicMenu, g_gameL4d2Dir, g_paintConnected, g_soundStartHooked);
 	SurfScreenPaintCacheScope screenSizeCacheScope;
-	InstallMenuKeyEatOnce();
+	InstallClientKeyEventOnce();
 	InstallSoundVolumeInternalHook();
 	InstallSoundStartVolumeHook();
 	InstallGunfireVolumeHook();
@@ -2499,7 +2500,7 @@ static void EnsureClientLevelHooks() {
 
 	void* bc = GetIface("client.dll", "VClient016");
 	if (!bc) return;
-	g_baseClient = bc;
+	g_baseClient.store(bc, std::memory_order_release);
 	void** vt = *(void***)bc;
 	if (!vt) return;
 

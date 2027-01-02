@@ -1,11 +1,11 @@
 #include "clientux/system/skeeto_sound_volume_runtime.h"
 #include "clientux/system/skeeto_sound_volume_bus_externs.h"
+#include "settings/skeeto_clientux_settings.h"
 #include "bus/helpers/skeeto_owned_cvar.h"
 #include "menu/pages/skeeto_sound_volume_menu.h"
 
 // Audio mixer ConVar registration and state; push/sync live in skeeto_sound_volume_runtime.cpp.
 void* g_audioMixerVars[kAudioMixerConVarCount]{};
-DWORD g_audioMixerSyncAt = 0;
 
 void CycleSoundVolStep(int dir) {
 	static const int kSteps[4] = { 1, 5, 10, 20 };

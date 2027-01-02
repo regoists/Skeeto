@@ -25,17 +25,18 @@
 #include "menu/shell/skeeto_radar_input.h"
 #include "menu/pages/skeeto_skeeto_script_menu.h"
 #include "menu/pages/skeeto_plugins_menu.h"
+#include <cstring>
 
 bool g_menuVisible = false;
 bool g_menuParked = false;
-DWORD g_menuIgnoreOpenUntil = 0;
-DWORD g_menuCmdStamp = 0;
+static DWORD g_menuIgnoreOpenUntil = 0;
+static DWORD g_menuCmdStamp = 0;
 
 // When force-bind is disabled, a user may still bind `[` to skeeto_menu. The
 // normal engine command path handles that binding; this timestamp is only a
 // deferred fallback for builds where IN_KeyEvent reports the binding but the
 // command callback is skipped by another input hook.
-std::atomic<DWORD> g_menuBracketPendingAt{ 0 };
+static std::atomic<DWORD> g_menuBracketPendingAt{ 0 };
 
 static std::atomic_bool g_menuHoldReset{true};
 
@@ -63,6 +64,58 @@ bool MenuSelectChoice(int digit) {
 	g_menuChoiceSub = g_menuSub;
 	EngClientCmd("play buttons/button14");
 	return true;
+}
+
+static bool MenuEatsButtonCode(int keynum) {
+	// Only menu-relevant keys. Never WASD.
+	if (g_menuPage == kMenuPagePluginPage && keynum == 28) return true; // R refresh owns this key only on the plugin page.
+	if (keynum >= 1 && keynum <= 10) return true;   // KEY_0 .. KEY_9
+	if (keynum >= 37 && keynum <= 46) return true;  // KEY_PAD_0 .. KEY_PAD_9
+	if (keynum == 49 || keynum == 50) return true;  // pad minus / plus
+	if (keynum == 62 || keynum == 63) return true;  // KEY_MINUS / KEY_EQUAL
+	if (keynum == 70) return true;                  // KEY_ESCAPE
+	if (keynum == 53 && g_optForceMenuBind) return true; // KEY_LBRACKET `[`
+	if (keynum >= 88 && keynum <= 91) return true;  // arrows (page / HUD nudge)
+	return false;
+}
+
+bool MenuOwnsKeyEvent(int keynum, int eventcode) {
+	// Source keys.cpp FilterKey routes releases to the owner. An engine
+	// binding that handled down keeps its release (slot1, +commands, ...).
+	// Classify each new down afresh and remember only menu-owned releases.
+	static bool ownedPresses[92]{}; // KEY_RIGHT is 91.
+	if ((unsigned)keynum >= _countof(ownedPresses)) return false;
+	bool& owned = ownedPresses[keynum];
+	if (eventcode == 0) {
+		const bool wasOwned = owned;
+		owned = false;
+		return wasOwned;
+	}
+	if (eventcode != 1) return false;
+
+	bool wants = false;
+	if (g_menuVisible && !g_menuParked) {
+		wants = MenuEatsButtonCode(keynum);
+		if (g_menuPage == kMenuPageFeedbackPicker) {
+			switch (keynum - 11 + 'A') { // KEY_A = 11
+			case 'C': case 'F': case 'V': wants = true; break;
+			}
+		}
+	}
+	if (!wants && skeeto_nav::Editing())
+		wants = (keynum >= 88 && keynum <= 91)
+			|| (!skeeto_nav::WorldHudEditing() && (keynum == 12 || keynum == 29));
+	if (!wants && skeeto_nav::RadarEditing())
+		wants = (keynum >= 88 && keynum <= 91)
+			|| keynum == 49 || keynum == 50 || keynum == 62 || keynum == 63
+			|| keynum == 64 || keynum == 70 || keynum == 67 || keynum == 28;
+	owned = wants;
+	return wants;
+}
+
+void MenuNoteBoundBracket(const char* binding) {
+	if (!g_optForceMenuBind && binding && _stricmp(binding, "skeeto_menu") == 0)
+		g_menuBracketPendingAt.store(GetTickCount(), std::memory_order_release);
 }
 
 static void MenuOnVk(DWORD vk) {
@@ -135,8 +188,20 @@ void MenuToggle() {
 	MenuRequestPage(kMenuPageRoot, true);
 }
 
+// A real binding consumes the fallback even if the menu is cooling down.
+// Stamp before cancelling a live edit can re-enter window handling. The
+// request timestamps again once the edit has actually been released.
+void MenuToggleFromCommand() {
+	g_menuBracketPendingAt.store(0, std::memory_order_release);
+	if (GetTickCount() < g_menuIgnoreOpenUntil) return;
+	g_menuCmdStamp = GetTickCount();
+	MenuToggle();
+}
+
 // Direct commands switch pages, or close the menu when already on the target.
 void MenuOpenPage(int target) {
+	g_menuBracketPendingAt.store(0, std::memory_order_release);
+	g_menuCmdStamp = GetTickCount();
 	MenuRequestPage(target, false);
 }
 

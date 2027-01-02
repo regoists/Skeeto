@@ -1,43 +1,45 @@
 #include "clientux/system/skeeto_sound_volume_runtime.h"
 #include "clientux/system/skeeto_audio_modes.h"
-#include "macro/skeeto_macro.h"
 #include "ui_main/skeeto_mainui_background.h"
 #include "settings/skeeto_settings_save_schedule.h"
 #include "clientux/system/skeeto_sound_volume_bus_externs.h"
+#include "clientux/system/skeeto_sound_volume_defs.h"
 #include "settings/skeeto_clientux_settings.h"
 #include "clientux/music/skeeto_safe_music.h"
+#include "clientux/music/skeeto_last_music.h"
 #include "clientux/system/skeeto_idle_flashlight.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/helpers/skeeto_owned_cvar.h"
 #include "bus/skeeto_host.h"
-#include "menu/shell/skeeto_menu_pages.h"
-#include "navigation/skeeto_navigation.h"
+#include "bus/skeeto_paint_thread.h"
+#include "shared/skeeto_idle_externs.h"
 #include "view/skeeto_cf_xhair.h"
 #include "clientux/combat/skeeto_throw_notice.h"
-#include "clientux/combat/skeeto_cf_feedback_runtime.h"
 #include <cstring>
 #include <cctype>
 
 using EngineSoundEmitFn = void(__thiscall*)(void*, void*, int, int, const char*,
 	float, float, int, int, const float*, const float*, void*, bool, float, int);
-EngineSoundEmitFn g_origEngineSoundEmitLevel = nullptr;
-EngineSoundEmitFn g_origEngineSoundEmitAtten = nullptr;
-bool g_engineSoundHooked = false;
-EngineSoundEmitFn g_origEngineSoundEmitInternal = nullptr;
-std::atomic_bool g_engineSoundInternalHooked{false};
-bool g_soundVolumeInternalFailed = false;
-DWORD g_soundVolumeInternalRetryAt = 0;
-uint8_t* g_soundVolumeInternalTarget = nullptr;
+static EngineSoundEmitFn g_origEngineSoundEmitLevel = nullptr;
+static EngineSoundEmitFn g_origEngineSoundEmitAtten = nullptr;
+static bool g_engineSoundHooked = false;
+static EngineSoundEmitFn g_origEngineSoundEmitInternal = nullptr;
+static std::atomic_bool g_engineSoundInternalHooked{false};
+static bool g_soundVolumeInternalFailed = false;
+static DWORD g_soundVolumeInternalRetryAt = 0;
+static uint8_t* g_soundVolumeInternalTarget = nullptr;
 std::atomic_bool g_soundStartHooked{false};
-bool g_soundStartFailed = false;
-DWORD g_soundStartRetryAt = 0;
-uint8_t* g_soundStartTarget = nullptr;
-uint8_t* g_soundStartTrampoline = nullptr;
+static bool g_soundStartFailed = false;
+static DWORD g_soundStartRetryAt = 0;
+static uint8_t* g_soundStartTarget = nullptr;
+static uint8_t* g_soundStartTrampoline = nullptr;
 static constexpr int kVmtEngineSoundEmitLevel = 5;
 static constexpr int kVmtEngineSoundEmitAtten = 6;
-extern void* g_audioMixerVars[];
-extern DWORD g_audioMixerSyncAt;
-#include "shared/skeeto_idle_externs.h"
+
+bool SoundVolumeHooksLive() {
+	return g_engineSoundInternalHooked.load(std::memory_order_acquire)
+		|| g_engineSoundHooked || g_soundStartHooked.load(std::memory_order_acquire);
+}
 
 static bool SoundSampleContains(const char* sample, const char* needle) {
 	if (!sample || !needle || !needle[0]) return false;
@@ -356,8 +358,9 @@ void AudioMixerSyncFromConVars() {
 	AudioMixerFlushConVars();
 	BackgroundFlushVolumeConVar();
 	const DWORD now = GetTickCount();
-	if (g_audioMixerSyncAt && (LONG)(now - g_audioMixerSyncAt) < 0) return;
-	g_audioMixerSyncAt = now + 100;
+	static DWORD nextSyncAt = 0;
+	if (nextSyncAt && (LONG)(now - nextSyncAt) < 0) return;
+	nextSyncAt = now + 100;
 	BackgroundSyncVolumeFromConVar();
 	bool changed = false;
 	if (g_audioMixerVars[0]) {
@@ -701,123 +704,6 @@ void InstallGunfireVolumeHook() {
 		kVmtEngineSoundEmitLevel, kVmtEngineSoundEmitAtten, SoundVolumesWanted() ? 1 : 0,
 		g_optClientIdleFlashlight ? 1 : 0);
 }
-
-// IN_KeyEvent owns binding suppression only. Hook VMT[19] once from Paint;
-// unhandled events chain to Original. No SaveSettings or ClientCmd here.
-// Menu UI still uses Paint GetAsyncKeyState for physical keys.
-using InKeyEventFn = int(__fastcall*)(void*, void*, int, int, const char*);
-static InKeyEventFn g_origInKeyEvent = nullptr;
-static void* g_hookInKeyEvent = nullptr;
-static bool g_inKeyEventHooked = false;
-static constexpr int kVmtInKeyEvent = 19;
-
-static bool MenuEatsButtonCode(int keynum) {
-	// Only menu-relevant keys. Never WASD.
-	if(g_menuPage==kMenuPagePluginPage && keynum==28)return true; // R refresh owns this key only on the plugin page.
-	if (keynum >= 1 && keynum <= 10) return true;   // KEY_0 .. KEY_9
-	if (keynum >= 37 && keynum <= 46) return true;  // KEY_PAD_0 .. KEY_PAD_9
-	if (keynum == 49 || keynum == 50) return true;  // pad minus / plus
-	if (keynum == 62 || keynum == 63) return true;  // KEY_MINUS / KEY_EQUAL
-	if (keynum == 70) return true;                  // KEY_ESCAPE
-	if (keynum == 53 && g_optForceMenuBind) return true; // KEY_LBRACKET `[`
-	if (keynum >= 88 && keynum <= 91) return true;  // arrows (page / HUD nudge)
-	return false;
-}
-
-static bool MenuOwnsKeyEvent(int keynum, int eventcode) {
-	// Source filters duplicate downs before IN_KeyEvent, and an engine
-	// binding that handled down keeps its release (slot1, +commands, ...).
-	// Classify each new down afresh and remember only menu-owned releases.
-	static bool ownedPresses[92]{}; // KEY_RIGHT is 91.
-	if ((unsigned)keynum >= _countof(ownedPresses)) return false;
-	bool& owned = ownedPresses[keynum];
-	if (eventcode == 0) {
-		const bool wasOwned = owned;
-		owned = false;
-		return wasOwned;
-	}
-	if (eventcode != 1) return false;
-
-	bool wants = false;
-	if (g_menuVisible && !g_menuParked) {
-		wants = MenuEatsButtonCode(keynum);
-		if (g_menuPage == kMenuPageFeedbackPicker) {
-			switch (keynum - 11 + 'A') { // KEY_A = 11
-			case 'C': case 'F': case 'V': wants = true; break;
-			}
-		}
-	}
-	if (!wants && skeeto_nav::Editing())
-		wants = (keynum >= 88 && keynum <= 91)
-			|| (!skeeto_nav::WorldHudEditing() && (keynum == 12 || keynum == 29));
-	if (!wants && skeeto_nav::RadarEditing())
-		wants = (keynum >= 88 && keynum <= 91)
-			|| keynum == 49 || keynum == 50 || keynum == 62 || keynum == 63
-			|| keynum == 64 || keynum == 70 || keynum == 67 || keynum == 28;
-	owned = wants;
-	return wants;
-}
-
-static int __fastcall Hooked_InKeyEvent(void* ecx, void* edx, int eventcode, int keynum,
-	const char* pszCurrentBinding) {
-	if (MenuOwnsKeyEvent(keynum, eventcode)) return 0;
-	if (skmacro::KeyEvent(keynum, eventcode)) return 0;
-	if (eventcode == 1 && !g_optForceMenuBind && keynum == 53 && pszCurrentBinding
-		&& _stricmp(pszCurrentBinding, "skeeto_menu") == 0)
-		g_menuBracketPendingAt.store(GetTickCount(), std::memory_order_release);
-	if (g_origInKeyEvent && (void*)g_origInKeyEvent != g_hookInKeyEvent) {
-		const int result = g_origInKeyEvent(ecx, edx, eventcode, keynum, pszCurrentBinding);
-		// 挑战模式 F 键（ButtonCode 16）按下、菜单未开、能量槽已满时请求能量爆发。
-		// 复刻旧版 Hooked_InKeyEvent；g_cfBoostArmed 已含 mode=2/能量满/存活/在队等全部条件。
-		if (result && keynum == 16 && eventcode == 1 && !g_menuVisible
-			&& g_cfBoostArmed.load(std::memory_order_acquire))
-			g_cfBoostRequest.store(true, std::memory_order_release);
-		return result;
-	}
-	// No valid orig: do not return 0 (that eats every key). Pass through.
-	return 1;
-}
-
-void InstallMenuKeyEatOnce() {
-	if (g_inKeyEventHooked) return;
-	if (!g_paintTid || GetCurrentThreadId() != g_paintTid) return;
-	// A rejected vtable write retries at 1 Hz. Interface-not-ready still returns
-	// immediately so the first available client object is hooked on that Paint.
-	static DWORD retryAt = 0;
-	if (retryAt && (LONG)(GetTickCount() - retryAt) < 0) return;
-	void* bc = g_baseClient ? g_baseClient : GetIface("client.dll", "VClient016");
-	if (!bc) return;
-	g_baseClient = bc;
-	void** vt = *(void***)bc;
-	if (!vt) return;
-	if (!g_hookInKeyEvent)
-		g_hookInKeyEvent = (void*)&Hooked_InKeyEvent;
-	if (vt[kVmtInKeyEvent] == g_hookInKeyEvent) {
-		g_inKeyEventHooked = true;
-		return;
-	}
-	void* prev = nullptr;
-	if (!VtProtectWrite(&vt[kVmtInKeyEvent], g_hookInKeyEvent, &prev)) {
-		if (!retryAt) Log("IN_KeyEvent hook deferred: vtable protection failed");
-		retryAt = GetTickCount() + 1000u;
-		return;
-	}
-	retryAt = 0;
-	if (!prev || prev == g_hookInKeyEvent || !IsExec(prev)) {
-		g_origInKeyEvent = nullptr;
-		g_inKeyEventHooked = true;
-		Log("IN_KeyEvent skip orig=%p — unhandled keys return 1", prev);
-		return;
-	}
-	g_origInKeyEvent = (InKeyEventFn)prev;
-	g_inKeyEventHooked = true;
-	Log("IN_KeyEvent chained once orig=%p", prev);
-}
-
-// Do NOT hook LevelShutdown (exit dialog). Catalog is loaded once on the game thread
-// (Paint / first Ensure). LevelInit only registers particle *names* via
-// PrecacheParticleSystem (same as Necola) — FindParticleSystem is not enough.
-// Overlay / VTF: no warmup; r_screenoverlay at combat time is enough.
 
 void UninstallSoundVolumeInternalHook() {
 	if (!g_engineSoundInternalHooked.load(std::memory_order_acquire)) return;
