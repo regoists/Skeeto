@@ -744,7 +744,8 @@ void Plate(int, int, int, int, COLORREF, int) { ++hudFills; }
 int DigitsWidth(int h, const wchar_t* text) { return int(wcslen(text)) * h * 2 / 3; }
 bool Digits(int, int, int, COLORREF, const wchar_t*, int) { return false; } // exercise font fallback
 }
-void HudPlaceAbs(int, int, int, int, int ox, int oy, int* x, int* y) { *x = ox; *y = oy; }
+bool g_optHudResolutionScale = false;
+void RequestDeferredSettingsSave(std::uint32_t) { std::abort(); }
 void SurfDrawTextured(int, int, int, int, int) {}
 int SurfTextWFont(unsigned long, const wchar_t* text) { return int(wcslen(text)) * 6; }
 
@@ -783,6 +784,7 @@ class ChapterPages(unittest.TestCase):
         chunks.append('#include "chapstats/skeeto_chapstats_panel_assets.h"')
         chunks.extend((
             '#include "shared/skeeto_runtime.h"', '#include "bus/skeeto_host.h"',
+            '#include "hud/shared/skeeto_hud_layout.h"', '#include "settings/skeeto_settings_save_schedule.h"',
             '#include "menu/shell/skeeto_menu_pages.h"', '#include "chapstats/skeeto_chapstats_paint.h"',
             '#include "chapstats/skeeto_chapstats_display.h"', '#include "bus/helpers/skeeto_surf_helpers.h"',
             '#include "chapstats/skeeto_chapstats_lifecycle.h"', '#include "chapstats/skeeto_chapstats_events_host.h"',
@@ -793,9 +795,7 @@ class ChapterPages(unittest.TestCase):
         chunks.append(block(paint, r"^static ChapStatsPageOptions ChapStatsPageSettings\(\) \{"))
         for name in ["ChapStatsScoreOf", "ChapStatsScoreTotal"]:
             chunks.append(block(source, rf"^(?:static )?[^;\n]*\b{name}\([^;]*?\)\s*\{{"))
-        surf = (ROOT / "src/skeeto/core/bus/helpers/skeeto_surf_helpers.cpp").read_text(encoding="utf-8-sig")
-        chunks.extend(("int g_hudResolutionScaleRawPct = 100;", block(surf, r"^int HudClampScale\("),
-                       block(surf, r"^int HudScalePxPanel\("), PANEL_BOUNDARIES))
+        chunks.append(PANEL_BOUNDARIES)
         panel = (ROOT / "src/skeeto/core/chapstats/skeeto_chapstats_panel.cpp").read_text(encoding="utf-8-sig")
         sort = block(panel, r"^\tfor \(int i = 1; i < total; \+\+i\) \{ // stable insertion sort")
         chunks.append("static void Sort(const ChapStatsSet& S, int* idx, int total, int page) {\n"
@@ -811,7 +811,7 @@ class ChapterPages(unittest.TestCase):
             "chapstats/skeeto_chapstats_event_state.cpp", "hud/satellite/skeeto_chapstats_score_hud.cpp",
             "chapstats/skeeto_chapstats_panel_assets.cpp", "chapstats/skeeto_chapstats_paint.cpp",
             "chapstats/skeeto_chapstats_themes.cpp", "panels/skeeto_panel_draw.cpp",
-            "chapstats/skeeto_chapstats_lifecycle.cpp",
+            "chapstats/skeeto_chapstats_lifecycle.cpp", "hud/shared/skeeto_hud_layout.cpp",
         ))]
         compile_cpp(sources, cls.exe, flags=(*CPP17, "/W3", "/D_CRT_SECURE_NO_WARNINGS"),
                     includes=[core])

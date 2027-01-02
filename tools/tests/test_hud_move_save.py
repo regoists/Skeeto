@@ -6,20 +6,20 @@ import re
 import tempfile
 
 from skeeto_core_paths import locate
-from test_support.harness import CORE, block, check_fixture, compile_cpp, write_cpp
+from test_support.harness import CORE, CPP17, block, check_fixture, compile_cpp, write_cpp
 
 FIXTURE = r'''
 #include <Windows.h>
 #include <atomic>
 #include <cassert>
+#include "hud/shared/skeeto_hud_layout.h"
 #include "settings/skeeto_settings_save_schedule.h"
 
 static std::atomic_bool g_menuHoldReset{false};
 void MenuCancelHudHold() { g_menuHoldReset.store(true, std::memory_order_release); }
 
 static DWORD now = 1000;
-static DWORD TestTick() { return now; }
-#define GetTickCount TestTick
+DWORD TestTick() { return now; }
 
 static int saves = 0;
 void Log(const char*, ...) {}
@@ -46,12 +46,8 @@ static SHORT TestKey(int vk) { return (held && vk == VK_RIGHT) || (shift && vk =
 static int HudPositionStep(bool fast) { return fast ? 32 : 1; }
 using MenuMoveOp = void (*)(int, int, bool);
 static int ClampAdd(int v, int d, int lo, int hi) { v += d; if (v < lo) v = lo; if (v > hi) v = hi; return v; }
-static void HudNudgeAbs(bool* abs, int* ox, int* oy, int, int dx, int dy) {
-    if (abs) *abs = true;
-    if (ox) *ox += dx;
-    if (oy) *oy += dy;
-    RequestDeferredSettingsSave(GetTickCount() + 400);
-}
+bool g_optHudResolutionScale = false;
+bool SurfGetScreenSize(int* w, int* h) { *w = 1920; *h = 1080; return true; }
 static void ClampAmmoSegHud() {}
 static void ClampSiWarningHud() {}
 static void ClampTongueCutHud() {}
@@ -279,7 +275,7 @@ def editor_exit_saves(source: str) -> None:
         folder = Path(temp)
         exe = folder / "editors.exe"
         compile_cpp([write_cpp(folder / "editors.cpp", text)], exe,
-                    flags=("/nologo", "/EHsc", "/std:c++17", "/utf-8"), includes=[CORE])
+                    flags=CPP17, includes=[CORE])
         check_fixture(exe)
 
 
@@ -308,8 +304,8 @@ def main():
     with tempfile.TemporaryDirectory(prefix="skeeto-hud-move-") as temp:
         folder = Path(temp)
         exe = folder / "move.exe"
-        compile_cpp([write_cpp(folder / "move.cpp", text)], exe,
-                    flags=("/nologo", "/EHsc", "/std:c++17", "/utf-8"), includes=[CORE])
+        compile_cpp([write_cpp(folder / "move.cpp", text), CORE / "hud/shared/skeeto_hud_layout.cpp"], exe,
+                    flags=(*CPP17, "/FItest_support/hud_layout_clock.h"), includes=[CORE])
         check_fixture(exe)
     editor_exit_saves(source)
     print("PASS HUD move saves once for tap and hold; editor exits save once or not at all")

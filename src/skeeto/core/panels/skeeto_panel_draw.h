@@ -42,7 +42,6 @@ void Slab(const PanelStyleColors& ps, int x0, int y0, int x1, int y1, COLORREF c
 void Fade(const PanelStyleColors& ps, int x0, int y0, int x1, int y1, COLORREF color, int alpha=255);
 }
 
-int HudScalePxPanel(int base, int scalePct, bool resScale);
 class SkeetoSettingsSnapshot;
 void PanelStyleSave(SkeetoSettingsSnapshot& out, const char* prefix, const PanelStyle& style);
 bool PanelStyleLoadLine(const char* line, const char* prefix, PanelStyle* style);

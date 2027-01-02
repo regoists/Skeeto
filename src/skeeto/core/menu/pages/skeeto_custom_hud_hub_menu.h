@@ -355,8 +355,6 @@ extern DWORD g_sktUiReloadNoticeUntil;
 extern bool g_sktUiReloadRequest;
 extern bool g_sktUiVideoRequest;
 extern bool g_optHideAllCustomHud;
-extern int g_hudResolutionScalePct;
-void HudRefreshResolutionScale();
 
 static constexpr UiTextList<7> kHudGroupTitles = {{
 	{UiId::HudGroupDisplay, L"全局与显示"},

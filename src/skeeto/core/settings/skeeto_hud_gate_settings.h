@@ -14,7 +14,6 @@ inline int HudPositionStep(bool fast, int largeStep = 32) {
 extern bool g_optHudResolutionScale;
 extern bool g_optHudSteamAvatars;
 extern bool g_optStockHudSteamAvatars;
-extern int g_hudResolutionScaleRawPct;
 
 bool HudCustomHidden();
 // Components every suite offers. Each suite keeps its own mask and switches.

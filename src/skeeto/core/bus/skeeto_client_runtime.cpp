@@ -1,4 +1,5 @@
 #include "hud/ammo/skeeto_weapon_capacity.h"
+#include "hud/shared/skeeto_hud_layout.h"
 #include "clientux/system/skeeto_audio_modes.h"
 #include "hud/team/skeeto_idle_swap_hud.h"
 #include "shared/skeeto_animation_clock.h"
@@ -449,7 +450,6 @@ static void RegisterSkeetoCvarCommands();
 std::atomic<unsigned> g_campaignMapEpoch{1};
 std::atomic_bool g_campaignRoundReset{false};
 static void ClientUxApplyMapStableCvars();
-void HudRefreshResolutionScale();
 
 
 
@@ -538,9 +538,6 @@ bool g_optHideAllWorldHud = false;  // master visibility gate; child switches re
 // Diagnostic pause: custom/world HUD drawing and their data sampling stop; menu, crosshair and
 // driver modules stay. Edge actions live in PauseSamplingEdgePump (Paint thread).
 bool g_optPauseSampling = false;
-int g_hudResolutionScalePct = 100;
-int g_hudResolutionScaleRawPct = 100; // always refreshed; panels may opt in without master
-static constexpr int kElimFontStep = kHudFontStep;
 // Client UX auto datacache clear; pump and HUD runtime in skeeto_memory_hud.cpp
 bool g_optClientAutoClearDatacache = false;
 // Active SI counters. Only enabled metrics trigger a bounded 1..32 player-slot
@@ -701,89 +698,10 @@ static bool HudAnyCustomPaintWanted() {
 unsigned long g_hudFont = 0;
 int g_hudFontTall = 0;
 int g_hudFontLang = -1;
-static int g_hudLayoutFontTall = 0;
 // clock fonts → skeeto_clock_hud.cpp
 // speed/timer fonts → skeeto_elim_hud.cpp
 unsigned long g_hudSubFont = 0;
 int g_hudSubFontTall = 0;
-// ClampElimHud / ClampSpeedHud / ClampTimerHud → skeeto_elim_hud_settings.cpp
-
-// void ClampClockHud → skeeto_clock_hud.cpp
-
-int HudClampScale(int s);
-void HudClampFont(int* font);
-// ClampNetGraphHud → skeeto_netgraph_hud.cpp
-
-// NetGraphHudInvalidateFont → skeeto_netgraph_hud.cpp
-
-// void ClockInvalidateFont → skeeto_clock_hud.cpp
-
-
-
-
-// KillStreakHudResetPos → skeeto_killstreak_hud.cpp
-// KillStreakHudClear → skeeto_killstreak_hud.cpp
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-void HudNudgeAbs(bool* abs, int* ox, int* oy, int align, int dx, int dy) {
-	if (!dx && !dy) return;
-	if (abs && ox && oy && !*abs) {
-		int sw = 0, sh = 0;
-		if (SurfGetScreenSize(&sw, &sh)) {
-			int x = 0, y = 0;
-			HudPlacePanel(sw, sh, 240, 72, align, *ox, *oy, &x, &y);
-			*ox = x;
-			*oy = y;
-			*abs = true;
-		}
-	}
-	if (ox) *ox += dx;
-	if (oy) *oy += dy;
-	if (ox && *ox < 0) *ox = 0;
-	if (oy && *oy < 0) *oy = 0;
-	if (ox && *ox > 7680) *ox = 7680;
-	if (oy && *oy > 4320) *oy = 4320;
-	RequestDeferredSettingsSave(GetTickCount() + 400);
-}
-
-void ClampHud6(int* align, int* ox, int* oy, int* font, bool abs) {
-	if (*align < 0) *align = 0;
-	if (*align > 5) *align = 5;
-	const bool mid = (*align == 4 || *align == 5);
-	ClampHudAbsCoord(abs, ox, oy, mid ? -400 : 0, mid ? 400 : 600);
-	if (*font < kElimFontMin) *font = kElimFontMin;
-	if (*font > kElimFontMax) *font = kElimFontMax;
-}
-
-
-
-
-int HudFontPx(int base) {
-	// Match SurfAcquireOwnedHudFont: layout and the number atlas must use the
-	// same pixel height as the adjacent Surface text, also at 720p.
-	const int n = (base * g_hudResolutionScalePct + 50) / 100;
-	return n < kSurfOwnedFontMinPx ? kSurfOwnedFontMinPx : (n > kSurfOwnedFontMaxPx ? kSurfOwnedFontMaxPx : n);
-}
-
-void HudClampFont(int* font) {
-	if (!font) return;
-	if (*font < kHudFontMin) *font = kHudFontMin;
-	if (*font > kHudFontMax) *font = kHudFontMax;
-}
-
-// int ClockDateLayoutTall → skeeto_clock_hud.cpp
 
 static bool MenuFontKeyHeld() {
 	return (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0
@@ -799,23 +717,6 @@ static bool MenuShiftHeld() {
 }
 static bool MenuCtrlHeld() {
 	return (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
-}
-// ClampDirectorPhaseHud → skeeto_director_phase_hud.cpp
-
-static void HudPlacePanel(int sw, int sh, int pw, int ph, int align, int ox, int oy, int* x, int* y) {
-	int px = ox, py = oy;
-	if (align == 4 || align == 5)
-		px = (sw - pw) / 2 + ox;
-	else if (align == 1 || align == 3)
-		px = sw - pw - ox;
-	if (align == 2 || align == 3 || align == 5)
-		py = sh - ph - oy;
-	if (px < 0) px = 0;
-	if (py < 0) py = 0;
-	if (px + pw > sw) px = sw - pw;
-	if (py + ph > sh) py = sh - ph;
-	*x = px;
-	*y = py;
 }
 
 void ElimInvalidateFont() {

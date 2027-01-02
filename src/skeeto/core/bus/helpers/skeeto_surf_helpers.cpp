@@ -1,8 +1,8 @@
-// Platform Surface / HUD layout helpers (Phase F wave 1 + 2). Decls in skeeto_surf_helpers.h.
+// Surface drawing, textures and screen access.
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "bus/helpers/skeeto_hud_mat_cache.h"
 #include "view/skeeto_xhair_texture.h"
-#include "settings/skeeto_settings_save_schedule.h"
+#include "hud/shared/skeeto_hud_layout.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
 #include "bus/skeeto_proxy_bridge.h"
@@ -21,14 +21,11 @@
 #include <string_view>
 #include <tuple>
 
-extern int g_hudResolutionScalePct;
 extern int g_elimFont, g_elimLang;
 extern int g_hudFontLang;
 extern unsigned long g_hudSubFont;
 extern int g_hudSubFontTall;
 extern int g_uiSizePct;
-extern int g_hudResolutionScaleRawPct;
-extern bool g_optHudResolutionScale;
 
 void* g_surf = nullptr;
 
@@ -62,78 +59,6 @@ static bool SurfDrawingTouch();
 void SurfEnsureFont(int tall);
 void SurfText(int x, int y, COLORREF rgb, const wchar_t* text);
 
-
-void ClampHudAbsCoord(bool abs, int* ox, int* oy, int oxLo, int oxHi) {
-	if (!ox || !oy) return;
-	if (abs) {
-		if (*ox < 0) *ox = 0;
-		if (*oy < 0) *oy = 0;
-		if (*ox > 7680) *ox = 7680;
-		if (*oy > 4320) *oy = 4320;
-		return;
-	}
-	if (*ox < oxLo) *ox = oxLo;
-	if (*ox > oxHi) *ox = oxHi;
-	if (*oy < 0) *oy = 0;
-	if (*oy > 600) *oy = 600;
-}
-void HudPlacePanel(int sw, int sh, int pw, int ph, int align, int ox, int oy, int* x, int* y) {
-	int px = ox, py = oy;
-	if (align == 4 || align == 5)
-		px = (sw - pw) / 2 + ox;
-	else if (align == 1 || align == 3)
-		px = sw - pw - ox;
-	if (align == 2 || align == 3 || align == 5)
-		py = sh - ph - oy;
-	if (px < 0) px = 0;
-	if (py < 0) py = 0;
-	if (px + pw > sw) px = sw - pw;
-	if (py + ph > sh) py = sh - ph;
-	*x = px;
-	*y = py;
-}
-
-void HudPlaceAbs(int sw, int sh, int pw, int ph, int ox, int oy, int* x, int* y) {
-	int px = ox, py = oy;
-	if (px < 0) px = 0;
-	if (py < 0) py = 0;
-	if (pw > 0 && px + pw > sw) px = sw - pw;
-	if (ph > 0 && py + ph > sh) py = sh - ph;
-	if (px < 0) px = 0;
-	if (py < 0) py = 0;
-	*x = px;
-	*y = py;
-}
-
-void HudFinalizePos(bool* abs, int* ox, int* oy, int align, int sw, int sh, int pw, int ph, int* x, int* y) {
-	if (!abs || !ox || !oy || !x || !y) return;
-	if (!*abs) {
-		HudPlacePanel(sw, sh, pw, ph, align, *ox, *oy, x, y);
-		*ox = *x;
-		*oy = *y;
-		*abs = true;
-		RequestDeferredSettingsSave(GetTickCount() + 800);
-		return;
-	}
-	HudPlaceAbs(sw, sh, pw, ph, *ox, *oy, x, y);
-}
-
-
-int HudClampScale(int s) {
-	if (s < kHudScaleMin) s = kHudScaleMin;
-	if (s > kHudScaleMax) s = kHudScaleMax;
-	s = ((s + kHudScaleStep / 2) / kHudScaleStep) * kHudScaleStep;
-	if (s < kHudScaleMin) s = kHudScaleMin;
-	return s;
-}
-
-int HudScalePx(int base, int scalePct) {
-	const int s = HudClampScale(scalePct);
-	const int autoPct = g_hudResolutionScalePct;
-	int n = (base * s * autoPct + 5000) / 10000;
-	return n < 1 ? 1 : n;
-}
-
 bool MenuEnsureSurf() {
 	if (g_surf) return true;
 	g_surf = GetIface("vguimatsurface.dll", "VGUI_Surface031");
@@ -156,11 +81,6 @@ SurfScreenPaintCacheScope::~SurfScreenPaintCacheScope() {
 	g_surfScreenPaintCacheKnown = prevKnown;
 	g_surfScreenPaintCacheW = prevW;
 	g_surfScreenPaintCacheH = prevH;
-}
-int HudSmLayoutBase(int layoutMain) {
-	int sm = layoutMain * 3 / 4;
-	if (sm < 16) sm = 16;
-	return sm;
 }
 
 // CMatSystemSurface::StartDrawing / FinishDrawing are non-virtual. During
@@ -403,32 +323,6 @@ bool SurfGetScreenSize(int* sw, int* sh) {
 		g_surfScreenPaintCacheKnown = true;
 	}
 	return valid;
-}
-
-// Raw height-based pct (always refreshed). Master switch copies it into
-// g_hudResolutionScalePct; TAB / chapter panels may use the raw value via their
-// own opt so they stay readable on 1440p/4K when the master switch is off.
-void HudRefreshResolutionScale() {
-	int raw = 100;
-	int sw = 0, sh = 0;
-	if (SurfGetScreenSize(&sw, &sh)) {
-		(void)sw;
-		raw = (sh * 100 + 540) / 1080;
-		raw = ((raw + 2) / 5) * 5;
-		if (raw < 65) raw = 65;
-		if (raw > 200) raw = 200;
-	}
-	g_hudResolutionScaleRawPct = raw;
-	g_hudResolutionScalePct = g_optHudResolutionScale ? raw : 100;
-}
-
-// Per-panel resolution factor: never stacks with the master switch (uses the same
-// raw pct once). panelOpt=false => 100% (manual size only).
-int HudScalePxPanel(int base, int scalePct, bool panelResScale) {
-	const int s = HudClampScale(scalePct);
-	const int autoPct = panelResScale ? g_hudResolutionScaleRawPct : 100;
-	int n = (base * s * autoPct + 5000) / 10000;
-	return n < 1 ? 1 : n;
 }
 
 // Bounded same-color queue preserves layering across text/icons and color changes.

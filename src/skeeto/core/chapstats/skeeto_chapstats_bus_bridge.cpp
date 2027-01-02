@@ -18,8 +18,6 @@
 #include "view/skeeto_xhair_runtime_state.h"
 #include "clientux/combat/skeeto_damage_events_queue.h"
 
-extern int g_hudResolutionScaleRawPct;
-
 bool ChapStatsSpecialTrackWanted() {
 	return g_chapStatsSettings.enabled && g_chapStatsSettings.special;
 }
