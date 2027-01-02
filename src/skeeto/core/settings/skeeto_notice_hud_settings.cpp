@@ -22,16 +22,14 @@ void NoticeHudSettingsResetDefaults() {
 	g_siWarnOffX = 0;
 	g_siWarnOffY = 72;
 	g_siWarnScale = 100;
-	g_optFinaleRescueHud = false;
+	FinaleRescueHudReset();
 	g_optTankRockNotice = false;
 	g_tankRockNoticeMs = 2200;
-	FinaleHudResetPos();
 	TankRockNoticeHudResetPos();
 	g_tankRockNoticeHudFont = 18;
 	g_tankRockNoticeHudScale = 100;
 	TankRockNoticeClear();
 	TankRockNoticeHudInvalidateFont();
-	FinaleRescueHudClear();
 	g_optCustomDirectorHud = false;
 }
 

@@ -8,6 +8,7 @@
 #include "bus/helpers/skeeto_engine_client.h"
 #include "bus/skeeto_feature_gate.h"
 #include "shared/skeeto_runtime.h"
+#include "shared/skeeto_bounded_step.h"
 #include "hud/shared/skeeto_hud_finish.h"
 #include "menu/shell/skeeto_menu_pages.h"
 #include <algorithm>
@@ -18,7 +19,6 @@ static constexpr int kFinaleTankNodeMax = 8;
 static bool g_finaleRescueActive = false;
 static DWORD g_finaleRescueT0 = 0;
 static bool g_finaleRescueVehicleReady = false;
-static DWORD g_finaleRescueVehicleAt = 0;
 static int g_finaleTankNodeCount = 0;
 bool g_optFinaleRescueHud = false;    // finale rescue countdown HUD
 int g_finaleHudAlign = 4;
@@ -46,6 +46,18 @@ void FinaleHudInvalidateFont() {
 	g_finaleHudFontSmId = 0;
 	g_finaleHudFontSmTall = 0;
 }
+
+void FinaleHudAdjustSize(int direction, bool font) {
+	if (font) {
+		g_finaleHudFont = ClampAdd(g_finaleHudFont, direction * kHudFontStep, kHudFontMin, kHudFontMax);
+		FinaleHudInvalidateFont();
+		ClampFinaleHud();
+	} else {
+		const int scale = ClampAdd(g_finaleHudScale, direction * kHudScaleStep, kHudScaleMin, kHudScaleMax);
+		g_finaleHudScale = HudClampScale(scale);
+	}
+}
+
 void FinaleHudNudgeScreen(int dx, int dy) {
 	HudNudgeAbs(&g_finaleHudAbs, &g_finaleHudOffX, &g_finaleHudOffY, g_finaleHudAlign, dx, dy);
 }
@@ -76,37 +88,48 @@ void FinaleRescueHudClear() {
 	g_finaleRescueActive = false;
 	g_finaleRescueT0 = 0;
 	g_finaleRescueVehicleReady = false;
-	g_finaleRescueVehicleAt = 0;
 	g_finaleTankNodeCount = 0;
 }
+
+void FinaleRescueHudReset() {
+	g_optFinaleRescueHud = false;
+	FinaleHudResetPos();
+	FinaleRescueHudClear();
+}
+
+void FinaleRescueHudToggle() {
+	g_optFinaleRescueHud = !g_optFinaleRescueHud;
+	if (!g_optFinaleRescueHud) FinaleRescueHudClear();
+}
+
 void FinaleRescueHudStart(const char* eventName) {
 	if (!g_optFinaleRescueHud || !SkeetoFeaturesOn()) return;
 	if (g_finaleRescueActive) return;
 	g_finaleRescueActive = true;
 	g_finaleRescueT0 = GetTickCount();
 	g_finaleRescueVehicleReady = false;
-	g_finaleRescueVehicleAt = 0;
 	g_finaleTankNodeCount = 0;
 	Log("finale rescue HUD start event=%s", eventName ? eventName : "?");
 }
 
+static DWORD FinaleRescueElapsedSeconds() {
+	return (GetTickCount() - g_finaleRescueT0) / 1000;
+}
+
 void FinaleRescueHudOnTankSpawn() {
 	if (!g_finaleRescueActive || g_finaleRescueVehicleReady) return;
-	const DWORD now = GetTickCount();
+	const DWORD seconds = FinaleRescueElapsedSeconds();
 	if (g_finaleTankNodeCount < kFinaleTankNodeMax)
 		++g_finaleTankNodeCount;
-	Log("finale rescue tank node=%d elapsed=%lus", g_finaleTankNodeCount,
-		(unsigned long)((now >= g_finaleRescueT0) ? (now - g_finaleRescueT0) / 1000 : 0));
+	Log("finale rescue tank node=%d elapsed=%lus", g_finaleTankNodeCount, seconds);
 }
 
 void FinaleRescueHudOnVehicleReady() {
 	if (!g_finaleRescueActive) return;
 	g_finaleRescueVehicleReady = true;
-	g_finaleRescueVehicleAt = GetTickCount();
-	Log("finale rescue vehicle_ready elapsed=%lus",
-		(unsigned long)((g_finaleRescueVehicleAt >= g_finaleRescueT0)
-			? (g_finaleRescueVehicleAt - g_finaleRescueT0) / 1000 : 0));
+	Log("finale rescue vehicle_ready elapsed=%lus", FinaleRescueElapsedSeconds());
 }
+
 void FinaleRescueHudPaint() {
 	const bool preview = HudMenuPage(32);
 	if (IdleSwapDeferEntityHud(preview)) return;
@@ -124,21 +147,9 @@ void FinaleRescueHudPaint() {
 
 	const int sc = g_finaleHudScale;
 
-	const DWORD now = GetTickCount();
-	DWORD elapsedMs = 0;
-	bool vehicleReady = false;
-	int tankNodeCount = 0;
-	if (fake) {
-		elapsedMs = 155000;
-		vehicleReady = false;
-		tankNodeCount = 2;
-	} else {
-		elapsedMs = now >= g_finaleRescueT0 ? now - g_finaleRescueT0 : 0;
-		vehicleReady = g_finaleRescueVehicleReady;
-		tankNodeCount = g_finaleTankNodeCount;
-	}
-
-	const int elapsedSec = (int)(elapsedMs / 1000);
+	const int elapsedSec = fake ? 155 : (int)FinaleRescueElapsedSeconds();
+	const bool vehicleReady = !fake && g_finaleRescueVehicleReady;
+	const int tankNodeCount = fake ? 2 : g_finaleTankNodeCount;
 	wchar_t num[16]{};
 	swprintf_s(num, 16, L"%02d:%02d", elapsedSec / 60, elapsedSec % 60);
 

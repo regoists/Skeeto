@@ -1,6 +1,6 @@
 #pragma once
 #include "hud/satellite/skeeto_notice_hud_externs.h"
-#include "hud/satellite/skeeto_satellite_hud_externs.h"
+#include "hud/world/skeeto_finale_rescue_hud.h"
 #include "menu/shell/skeeto_menu_page.h"
 #if !defined(SKEETO_CLIENT_RUNTIME_MENU_IDS)
 #include "menu/shell/skeeto_menu_pages.h"
@@ -22,12 +22,6 @@ struct PosScaleHudMenuItem { PosScaleHudMenuAction action; };
 inline constexpr PosScaleHudMenuItem kFinaleHudMenuItems[] = {
 	{PosScaleHudMenuAction::Toggle}, {PosScaleHudMenuAction::AdjustScale}, {PosScaleHudMenuAction::ResetPosition},
 };
-
-void FinaleHudResetPos();
-void ClampFinaleHud();
-void FinaleHudInvalidateFont();
-void FinaleRescueHudClear();
-
 
 template <class Line, class Rule, class Footer>
 void FinaleHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COLORREF cText,

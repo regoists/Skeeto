@@ -6,7 +6,6 @@
 #include "hud/satellite/skeeto_shove_hud_skin.h"
 #include "hud/satellite/skeeto_shove_hud_art.h"
 #include "hud/satellite/skeeto_adren_shove_hud_bus_externs.h"
-#include "hud/satellite/skeeto_satellite_hud_externs.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "menu/shell/skeeto_menu_hud_preview.h"
 #include "hud/shared/skeeto_hud_layout.h"
@@ -34,6 +33,7 @@ int g_adrenHudFont = 28;
 int g_adrenHudScale = 100;
 int g_adrenHudLayoutFont = 28;
 bool g_optShoveHud = false;
+bool g_shoveHudTexture = shove_hud::kDefaultTexture;
 int g_shoveHudAlign = 5;
 bool g_shoveHudAbs = false;
 int g_shoveHudOffX = 0;

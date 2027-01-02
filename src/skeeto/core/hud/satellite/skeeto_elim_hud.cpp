@@ -136,12 +136,7 @@ void RoundTimerOnEnd() {
 }
 
 DWORD RoundElapsedMs() {
-	if (g_roundTiming) {
-		DWORD now = GetTickCount();
-		if (now >= g_roundT0) return now - g_roundT0;
-		return 0;
-	}
-	return g_roundFrozenMs;
+	return g_roundTiming ? GetTickCount() - g_roundT0 : g_roundFrozenMs;
 }
 
 void ElimHudInvalidateSpeedTimerDigits() {

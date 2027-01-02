@@ -10,6 +10,9 @@ extern int g_finaleHudFont;
 extern int g_finaleHudScale;
 extern int g_finaleHudLayoutFont;
 
+void FinaleRescueHudReset();
+void FinaleRescueHudToggle();
+void FinaleHudAdjustSize(int direction, bool font);
 void ClampFinaleHud();
 void FinaleHudResetPos();
 void FinaleHudInvalidateFont();

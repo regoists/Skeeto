@@ -1,8 +1,10 @@
 #include "settings/skeeto_satellite_hud_settings.h"
 #include "clientux/combat/skeeto_client_dmg_num.h"
 #include "hud/shared/skeeto_interaction_skin.h"
-#include "hud/satellite/skeeto_shove_hud_skin.h"
-#include "hud/satellite/skeeto_satellite_hud_externs.h"
+#include "hud/shared/skeeto_hud_layout.h"
+#include "hud/satellite/skeeto_adren_shove_hud.h"
+#include "hud/satellite/skeeto_fire_gate_hud.h"
+#include "hud/world/skeeto_finale_rescue_hud.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "hud/satellite/skeeto_interact_hud.h"
 #include "hud/satellite/skeeto_revive_hud.h"
@@ -11,8 +13,6 @@
 
 #include <cstdio>
 #include <cstring>
-
-bool g_shoveHudTexture = shove_hud::kDefaultTexture;
 
 static bool g_satHadRevLayoutFont = false;
 static bool g_satHadAdrenLayoutFont = false;
@@ -28,12 +28,25 @@ void SatelliteHudSettingsLoadBegin() {
 	g_satHadFinaleLayoutFont = false;
 }
 
+// Older profiles inherit each HUD's main font when no layout font was saved.
+static void FinishHudLayout(bool hasLayoutFont, int mainFont, int& layoutFont, int& scale) {
+	if (!hasLayoutFont) layoutFont = mainFont;
+	HudClampFont(&layoutFont);
+	scale = HudClampScale(scale);
+}
+
 void SatelliteHudSettingsLoadEnd() {
-	if (!g_satHadRevLayoutFont) g_revHudLayoutFont = g_revHudFont;
-	if (!g_satHadAdrenLayoutFont) g_adrenHudLayoutFont = g_adrenHudFont;
-	if (!g_satHadShoveLayoutFont) g_shoveHudLayoutFont = g_shoveHudFont;
-	if (!g_satHadHazLayoutFont) g_hazHudLayoutFont = g_hazHudFont;
-	if (!g_satHadFinaleLayoutFont) g_finaleHudLayoutFont = g_finaleHudFont;
+	FinishHudLayout(g_satHadRevLayoutFont, g_revHudFont, g_revHudLayoutFont, g_revHudScale);
+	FinishHudLayout(g_satHadAdrenLayoutFont, g_adrenHudFont, g_adrenHudLayoutFont, g_adrenHudScale);
+	FinishHudLayout(g_satHadShoveLayoutFont, g_shoveHudFont, g_shoveHudLayoutFont, g_shoveHudScale);
+	FinishHudLayout(g_satHadHazLayoutFont, g_hazHudFont, g_hazHudLayoutFont, g_hazHudScale);
+	FinishHudLayout(g_satHadFinaleLayoutFont, g_finaleHudFont, g_finaleHudLayoutFont, g_finaleHudScale);
+	ClampReviveHud();
+	ClampAdrenHud();
+	ClampShoveHud();
+	ClampFireGateHud();
+	ClampHazHud();
+	ClampFinaleHud();
 }
 
 // Runtime samples and banners; the persisted switches reset from the table.
