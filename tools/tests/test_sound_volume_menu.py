@@ -82,17 +82,20 @@ std::atomic_bool g_run{true};
 static DWORD tick = 900;
 #define GetTickCount() tick
 #include "clientux/system/skeeto_sound_volume_convars.cpp"
+PRODUCTION_BACKGROUND_VOLUME
 #undef GetTickCount
 
 static int vars[21], registered, writes, reads, deferred, invalidated, sharedChanges, localChanges;
 static std::uint32_t deadline;
 static int backgroundVar = 62, g_mainUiBackdrop = 45;
-void* g_backgroundVolumeVar = &backgroundVar;
 int* LastMusicVolumePtr(){return &last;}
 void CfThrowVoiceInvalidate(){++invalidated;}
 void RequestDeferredSettingsSave(std::uint32_t at){++deferred;deadline=at;}
-void BackgroundSyncVolumeFromConVar(){}
 void* RegisterSkeetoOwnedIntConVar(const char* name,const char*,int value,const char*,int lo,int hi){
+    if (!strcmp(name, "skeeto_background_volume")) {
+        assert(value==backgroundVar && lo==0 && hi==100);
+        return &backgroundVar;
+    }
     int i=registered++;
     assert(i < 21 && lo==0 && hi==(i?100:1));
     if(i==17) assert(!strcmp(name,"skeeto_audio_script_cue_volume"));
@@ -165,6 +168,7 @@ static void CheckMixer() {
     assert(g_optSound && g_optSfxVol==61 && !saves && !invalidated);
     SkeetoSettingsSnapshot out;
     assert(SkeetoSettingsSaveAll(out) && strstr(out.Data(),"sound=1\ndebug_log=0\nsfx_volume=61\nicon=0\n"));
+    RegisterSkeetoBackgroundVolumeConVar();
     RegisterSkeetoAudioMixerConVars();
     assert(registered==21 && !vars[0] && vars[18]==61 && vars[19]==63 && vars[20]==64);
     assert(!AudioMixerPercentPtr(-1) && !AudioMixerPercentPtr(0) && !AudioMixerPercentPtr(21));
@@ -197,12 +201,12 @@ static void CheckMixer() {
     assert(!reads && !writes && !deferred);
     g_run=true;
     AudioMixerSyncFromConVars();
-    assert(writes==22 && reads==21 && !deferred && backgroundVar==70);
+    assert(writes==22 && reads==22 && !deferred && backgroundVar==70);
     assert(vars[16]==30 && vars[17]==100 && !vars[18] && vars[19]==34);
     vars[0]=1;vars[1]=-1;vars[17]=7;vars[18]=25;vars[20]=35;
     tick+=99;
     AudioMixerSyncFromConVars();
-    assert(!deferred && reads==21);
+    assert(!deferred && reads==22);
     ++tick;
     AudioMixerSyncFromConVars();
     assert(g_optClientSoundVolume && g_classifiedVolumes[0]==100 && g_classifiedVolumes[16]==7);
@@ -212,7 +216,7 @@ static void CheckMixer() {
     HitAdjustVolume(-1);HitAdjustVolume(-1);
     assert(!g_optSfxVol && invalidated==1);
     AudioMixerSyncFromConVars();
-    assert(!vars[18] && reads==42 && writes==43 && deferred==1);
+    assert(!vars[18] && reads==44 && writes==43 && deferred==1);
     HitToggleSound();
     assert(!g_optSound && invalidated==2);
     SkeetoSettingsResetAll();
@@ -336,7 +340,10 @@ def main():
             marker = f"case HitFeedbackMenuAction::{name}:"
             start = handler.index(marker) + len(marker)
             sliders += f"\nstatic void Hit{name}({arguments}) {{" + handler[start:handler.index("break;", start)] + "}\n"
-        fixture = write_cpp(folder / "fixture.cpp", FIXTURE.replace("PRODUCTION_VOLUMES", volumes).replace("PRODUCTION_SLIDERS", sliders))
+        controls = locate("skeeto_background_controls.cpp").read_text(encoding="utf-8-sig")
+        volume = controls[controls.index("static void* g_backgroundVolumeVar"):]
+        fixture = write_cpp(folder / "fixture.cpp", FIXTURE.replace("PRODUCTION_VOLUMES", volumes)
+                            .replace("PRODUCTION_SLIDERS", sliders).replace("PRODUCTION_BACKGROUND_VOLUME", volume))
         exe = folder / "fixture.exe"
         compile_cpp([fixture, locate("skeeto_sound_volume_menu.cpp"), locate("skeeto_ui_text.cpp"),
                      locate("skeeto_audio_modes.cpp"), locate("skeeto_clientux_settings.cpp"),

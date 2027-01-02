@@ -55,7 +55,6 @@ bool SkeetoBackgroundPreloadLoose();
 bool SkeetoBackgroundScan();
 bool SkeetoBackgroundReload();
 bool SkeetoBackgroundStep(int dir);
-bool SkeetoBackgroundNext();
 int SkeetoBackgroundCount();
 int SkeetoBackgroundCurrentType();
 const char* SkeetoBackgroundCurrentId();

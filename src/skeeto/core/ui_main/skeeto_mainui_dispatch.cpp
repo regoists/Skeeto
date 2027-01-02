@@ -24,7 +24,7 @@
 #include "menu/shell/skeeto_menu_input_runtime.h"
 #include "platform/skeeto_background.h"
 #include "settings/skeeto_background_settings.h"
-#include "ui_main/skeeto_mainui_background.h"
+#include "ui_main/skeeto_background_controls.h"
 #include "platform/skeeto_career.h"
 #include "settings/skeeto_chapstats_settings.h"
 #include "settings/skeeto_settings_registry.h"
@@ -44,7 +44,6 @@
 #include "ui_main/skeeto_mainui_shortcuts.h"
 #include "ui_main/skeeto_mainui_sliders.h"
 #include "ui_main/skeeto_mainui_home_paint.h"
-#include "menu/shell/skeeto_menu_page.h"
 #include "clientux/system/skeeto_sound_volume_defs.h"
 #include "clientux/music/skeeto_last_music.h"
 #include "clientux/music/skeeto_safe_music.h"
@@ -262,7 +261,6 @@ bool MainUiOpenNative(const char* command) {
 #include "ui_main/skeeto_mainui_native.h"
 #include "ui_main/skeeto_mainui_widgets.h"
 
-static int CycleWrap(int v, int lo, int hi) { return MenuCycleWrap(v, lo, hi); }
 // Match UI keeps its own difficulty dropdown; z_difficulty before Open is often
 // overwritten when the player confirms. Reapply for a local listen-host start.
 static int g_mainUiExpertPending = 0;
@@ -399,9 +397,7 @@ static void MainUiSetSlider(int action, int percent) {
 	}
 	percent = std::clamp(percent, 0, 100);
 	if (action == 500 && g_backgroundVolume != percent) {
-		g_backgroundVolume = percent;
-		SkeetoBackgroundSetVolume(percent);
-		BackgroundPushVolumeConVar(percent);
+		BackgroundAdjustVolume(percent);
 		MainUiSharedSettingsChanged();
 	} else if (action == 519) {
 		MainUiAdjustBackdropOpacity(percent);
@@ -532,16 +528,9 @@ void MainUiDispatch(int action) {
 	case 13: g_mainUiFlyout=-1;MainUiSelectPanel(0); break;
 	case 14: EngClientCmdUnrestricted("skeeto_background_toggle"); break;
 	case 15: EngClientCmdUnrestricted("skeeto_background_next"); break;
-	case 16: g_backgroundFit=CycleWrap(g_backgroundFit,-1,SKEETO_BG_STRETCH); SkeetoBackgroundSetFit(g_backgroundFit); MainUiSharedSettingsChanged(); break;
-	case 17:
-		g_optBackgroundRandomStart=!g_optBackgroundRandomStart;
-		if (g_backgroundCoreInitialized.load(std::memory_order_acquire)) SkeetoBackgroundSetRandomStart(g_optBackgroundRandomStart);
-		MainUiSharedSettingsChanged(); break;
-	case 18:
-		g_optBackgroundMp4Advance=CycleWrap(g_optBackgroundMp4Advance,SKEETO_BG_MP4_LOOP,SKEETO_BG_MP4_RANDOM);
-		if (g_backgroundCoreInitialized.load(std::memory_order_acquire))
-			SkeetoBackgroundSetMp4Advance(g_optBackgroundMp4Advance);
-		MainUiSharedSettingsChanged(); break;
+	case 16: BackgroundCycleFit(1); MainUiSharedSettingsChanged(); break;
+	case 17: BackgroundToggleRandomStart(); MainUiSharedSettingsChanged(); break;
+	case 18: BackgroundCycleMp4Advance(1); MainUiSharedSettingsChanged(); break;
 	case 19: AudioMixerToggleCategories(); MainUiSharedSettingsChanged(); break;
 	case 20: g_mainUiPressed=-1; g_mainUiVolumePage=(g_mainUiVolumePage+2)%3; break;
 	case 21: g_mainUiPressed=-1; g_mainUiVolumePage=(g_mainUiVolumePage+1)%3; break;
@@ -586,9 +575,7 @@ bool MainUiActionAllowed(int action,bool keyboard) {
 	if (action == 528 && !MainUiNextButtonLimit()) return false;
 	if(g_mainUiFlyout==12)return (action>=330&&action<352)||action==318||action==319||action==320||action==321||(!keyboard&&action==g_mainUiCustomMenu);
 	if(g_mainUiPanel==0 && g_mainUiFlyout>=0){auto* b=MainUiLayoutFind(action);if(b)action=b->action;}
-	if ((action==15 || action==24) && (!g_optBackgroundEngine
-		|| !g_backgroundCoreInitialized.load(std::memory_order_acquire)
-		|| g_backgroundShutdownPending.load(std::memory_order_acquire))) return false;
+	if ((action == 15 || action == 24) && !BackgroundCanSelect()) return false;
 	if(g_mainUiPanel==1&&(action==928||action==929)){const auto state=SkeetoBackgroundGetPlayback();if(!state.available||(action==929&&!state.seekable))return false;}
 	if (g_mainUiFlyout>=0) return (action>=300 && action<316)
 		|| (!keyboard && ((action>=100 && action<108) || action==200 || action==204 || action==206));

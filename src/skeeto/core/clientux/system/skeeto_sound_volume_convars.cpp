@@ -6,7 +6,7 @@
 #include "clientux/music/skeeto_last_music.h"
 #include "settings/skeeto_settings_save_schedule.h"
 #include "shared/skeeto_runtime.h"
-#include "ui_main/skeeto_mainui_background.h"
+#include "ui_main/skeeto_background_controls.h"
 
 #include <algorithm>
 
@@ -31,21 +31,11 @@ const int* AudioMixerPercentPtr(int index) {
 }
 
 static std::atomic_bool g_audioMixerPushPending{false};
-static std::atomic<int> g_backgroundVolumePending{-1};
 
 void AudioMixerPushConVars() {
 	// Menu/model callers can be outside Paint. Do not call ICvar or run its
 	// change callbacks there. The next Paint applies the current UI settings.
 	g_audioMixerPushPending.store(true, std::memory_order_release);
-}
-
-void BackgroundPushVolumeConVar(int value) {
-	g_backgroundVolumePending.store(value, std::memory_order_release);
-}
-
-static void BackgroundFlushVolumeConVar() {
-	const int value = g_backgroundVolumePending.exchange(-1, std::memory_order_acq_rel);
-	if (value >= 0) SkeetoOwnedConVarSetInt(g_backgroundVolumeVar, value);
 }
 
 static void AudioMixerFlushConVars() {

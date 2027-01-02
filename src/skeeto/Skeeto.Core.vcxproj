@@ -516,6 +516,7 @@
     <!-- core/ui_esc/ -->
     <!-- core/ui_esc/art/ -->
     <!-- core/ui_main/ -->
+    <ClCompile Include="core\ui_main\skeeto_background_controls.cpp" />
     <!-- core/ui_main/art/ -->
     <!-- core/view/ -->
     <!-- skeeto-core-clcompile:end -->

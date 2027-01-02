@@ -18,13 +18,12 @@
 #include <cstring>
 #include "ui_main/skeeto_mainui_background.h"
 #include "bus/helpers/skeeto_memread.h"
-#include "bus/helpers/skeeto_owned_cvar.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "bus/helpers/skeeto_engine_client.h"
 #include "bus/helpers/skeeto_interfaces.h"
-#include "bus/helpers/skeeto_cvar.h"
 #include "bus/skeeto_feature_gate.h"
 #include "shared/skeeto_runtime.h"
+#include "ui_main/skeeto_background_controls.h"
 #include "platform/skeeto_background.h"
 #include "settings/skeeto_background_settings.h"
 #include "settings/skeeto_settings_save_schedule.h"
@@ -34,8 +33,6 @@
 
 extern char g_gameL4d2Dir[];
 
-// background_* persisted keys -> skeeto_background_settings.*
-void* g_backgroundVolumeVar = nullptr;
 std::atomic_bool g_backgroundCoreInitialized{false};
 std::atomic_bool g_backgroundShutdownPending{false};
 std::atomic_int g_backgroundPauseRequest{-1}; // console -> Paint: 0 resume, 1 pause, 2 toggle
@@ -88,17 +85,6 @@ void BackgroundApplyConfig() {
 	}
 	if (!BackgroundEnsureInitialized()) return;
 	BackgroundUseAssets();
-}
-
-void BackgroundSyncVolumeFromConVar() {
-	if (!g_backgroundVolumeVar) return;
-	int volume = ConVarReadIntBounded(g_backgroundVolumeVar, 0, 100);
-	if (volume < 0 || volume > 100 || volume == g_backgroundVolume) return;
-	g_backgroundVolume = volume;
-	SkeetoBackgroundSetVolume(volume);
-	// Persist the native ConVar change into the existing Skeeto settings too,
-	// but coalesce disk I/O through the established deferred-save path.
-	RequestDeferredSettingsSave(GetTickCount() + 800);
 }
 
 // Decoder teardown may wait for Media Foundation. Keep that wait off EngineVGui::Paint.
@@ -726,8 +712,7 @@ void BackgroundPaintBeforeOriginal(int mode) {
 	if (SkeetoBackgroundPumpMp4Advance()) {
 		const char* id = SkeetoBackgroundCurrentId();
 		if (id && id[0]) {
-			strncpy(g_backgroundId, id, sizeof(g_backgroundId) - 1);
-			g_backgroundId[sizeof(g_backgroundId) - 1] = 0;
+			BackgroundRememberAsset(id);
 			RequestDeferredSettingsSave(GetTickCount() + 800);
 		}
 	}
@@ -735,10 +720,7 @@ void BackgroundPaintBeforeOriginal(int mode) {
 		g_backgroundScanAttempted = true;
 		SkeetoBackgroundScan();
 		const char* id = SkeetoBackgroundCurrentId();
-		if (id && id[0]) {
-			strncpy(g_backgroundId, id, sizeof(g_backgroundId) - 1);
-			g_backgroundId[sizeof(g_backgroundId) - 1] = 0;
-		}
+		if (id && id[0]) BackgroundRememberAsset(id);
 	}
 	if (SkeetoBackgroundCurrentType() == SKEETO_BG_VIDEO_BIK) {
 		SkeetoBackgroundNativeVideo native{};
@@ -813,12 +795,6 @@ void BackgroundPaintAfterOriginal() {
 		g_backgroundMissLogged = true;
 		Log("background: CL4DBasePanel background draw not observed in EngineVGui::Paint");
 	}
-}
-
-void RegisterSkeetoBackgroundVolumeConVar() {
-	if (g_backgroundVolumeVar) return;
-	g_backgroundVolumeVar = RegisterSkeetoOwnedIntConVar("skeeto_background_volume",
-		"Global Skeeto MP4 background volume (0-100)", g_backgroundVolume, "100", 0, 100);
 }
 
 const wchar_t* BackgroundFitNameW(int fit) {

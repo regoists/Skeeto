@@ -10,6 +10,22 @@ from test_support.harness import ROOT, block
 from skeeto_core_paths import locate
 
 
+def check_controls(folder, skcmd):
+    dispatch = locate('skeeto_mainui_dispatch.cpp').read_text(encoding='utf-8-sig')
+    commands = [block(skcmd, rf'^void SkCmd_Background{name}\(') for name in ('Toggle', 'Reload', 'Next')]
+    start = dispatch.index('case 14: EngClientCmdUnrestricted("skeeto_background_toggle")')
+    end = dispatch.index('case 19: AudioMixerToggleCategories()', start)
+    home = 'static void Home(int action) {switch(action) {\n' + dispatch[start:end] + '}}\n'
+    write_cpp(folder / "background_handlers.inc", "\n".join(commands + [home]))
+    exe = folder / "controls.exe"
+    compile_cpp([Path(__file__).with_name("test_background_controls.cpp"),
+                 locate("skeeto_background_menu.cpp"), locate("skeeto_background_controls.cpp"),
+                 locate("skeeto_background_settings.cpp"), locate("skeeto_settings_registry.cpp"),
+                 locate("skeeto_settings_fields.cpp")], exe, flags=(*CPP17, "/D_CRT_SECURE_NO_WARNINGS"),
+                includes=[CORE, folder])
+    check_fixture(exe)
+
+
 def run():
     cpp = (ROOT / 'src/skeeto/core/platform/skeeto_background.cpp').read_text(encoding='utf-8-sig')
     home_view = locate('skeeto_mainui_home_view.cpp').read_text(encoding='utf-8-sig')
@@ -167,6 +183,7 @@ int main(){
 '''
     with tempfile.TemporaryDirectory(prefix='skeeto-playback-') as temp:
         folder = Path(temp)
+        check_controls(folder, skcmd)
         cpp = write_cpp(folder / "fixture.cpp", source)
         exe = folder / "fixture.exe"
         compile_cpp([cpp], exe, flags=(*CPP17, "/W4", "/wd4505", "/wd4189", "/wd4101"), includes=[CORE])
