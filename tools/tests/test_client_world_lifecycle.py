@@ -36,13 +36,19 @@ static void* g_listenerManagerAtRegistration=&descriptor, *g_events=&descriptor;
 static void CfXhairBoundaryReset(){++crosshairClears;}
 static unsigned streak=0, hides=0, offsets=0, elimClears=0;
 static DWORD g_spawnQuietUntil=0;
-static std::atomic_bool g_elimPersistActive{false},g_elimPersistSavePending{false};
+static bool persistentKills=false;
+static unsigned killBoundaries=0;
+static bool ElimPersistOnWorldBoundary(bool disconnected){
+    ++killBoundaries;
+    if(!disconnected || persistentKills) return false;
+    ++elimClears;
+    return true;
+}
 static std::atomic_bool g_overlayBoundaryClearPending{false};
 static void HitFeedbackResetStyleStreaks(){streak=0;}
 static void HitFeedbackClearOnMapBoundary(){++feedbackClears;HitFeedbackResetStyleStreaks();}
 static void XhairHideNow(){++hides;}
 static void LocalPlayInvalidateCharacterOffset(){++offsets;}
-static void ElimResetCounts(){++elimClears;}
 static void ElimRememberMap(const char* name){assert(!name);}
 static void DamageKillHudOnDisconnect(){++disconnects;}
 static unsigned idleKillResets=0;
@@ -105,7 +111,7 @@ int main(){
     Frame(false,false,true);
     assert(feedbackClears==1 && teamClears==1 && disconnects==0 && menuCloses==2);
     assert(g_mapEnterGameThreadResetPending && g_mapEnterCvarReapplyPending);
-    assert(hides==1 && !elimClears && !g_elimPersistSavePending);
+    assert(hides==1 && !elimClears && killBoundaries==1);
     tick+=12000; // A slow load must still coalesce into a single reset.
     g_feedbackCatalogRecoveryRunning=true;
     Frame(true,true,false);
@@ -132,14 +138,14 @@ int main(){
     assert(disconnects==1 && feedbackClears==4 && teamClears==4 && survivorClears==4);
     assert(!g_mapEnterGameThreadResetPending && !g_mapEnterCvarReapplyPending && !g_levelInitResetRequestedAt);
     assert(bindingRepairs==0 && g_localUserId==-1 && elimClears==1 && hides==2);
-    g_elimPersistActive=true; g_overlayBoundaryClearPending=false;
+    persistentKills=true; g_overlayBoundaryClearPending=false;
     Frame(true,true,false);
     // Missing LevelInit: first playable Paint performs the former delayed fallback.
     assert(feedbackClears==5 && disconnects==1 && crosshairClears==5 && menuCloses==5);
     assert(g_overlayBoundaryClearPending && g_mapEnterCvarReapplyPending && offsets==3);
-    assert(g_elimPersistSavePending.exchange(false));
+    assert(killBoundaries==4);
     streak=3; tick+=12000; Frame(true,true,false);
-    assert(streak==3 && feedbackClears==5 && !g_elimPersistSavePending);
+    assert(streak==3 && feedbackClears==5 && killBoundaries==4);
     // A different manager invalidates the old binding. Optional-only success
     // still needs repair, and a regular success must not short-circuit the rest.
     int replacement=0;
@@ -156,7 +162,7 @@ int main(){
     Arm(); Frame(true,true,false);
     assert(bindingRepairs==3);
     Frame(false,false,false);
-    assert(elimClears==1 && g_elimPersistSavePending && !streak && hides==3);
+    assert(elimClears==1 && killBoundaries==5 && !streak && hides==3);
 }
 """
 
