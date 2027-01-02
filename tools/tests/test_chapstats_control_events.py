@@ -1,7 +1,7 @@
 """Execute production chapter control-event dispatch and score-toast updates."""
 import _fixture_paths
 from pathlib import Path
-from test_support.harness import CORE, CPP17, compile_cpp, write_cpp, run_fixture
+from test_support.harness import CORE, CPP17, compile_cpp, write_cpp, run_fixture, require_block
 import tempfile
 import unittest
 from test_support.harness import ROOT
@@ -11,6 +11,7 @@ HARNESS = r'''
 #include <cstdio>
 #include <cstring>
 #include "chapstats/skeeto_chapstats_events.h"
+#include "chapstats/skeeto_chapstats_lifecycle.h"
 #include "chapstats/skeeto_chapstats_events_host.h"
 #include "chapstats/skeeto_chapstats_event_state.h"
 #include "chapstats/skeeto_chapstats_model.h"
@@ -56,10 +57,17 @@ bool ChapStatsUidIsSurvivor(int uid) { return uid > 0 && uid < 33; }
 int TabBoardCreditUid(int uid) { return uid == 13 ? 14 : uid; }
 bool CkptZombieKillsReady() { return checkpointReady; }
 bool ChapStatsCheckpointHasStat(int stat) { return checkpointReady && checkpointDeath && stat == kCsDeath; }
-void ChapStatsFreezeFromEvent() {
+static int archivedRows, starts;
+void MainUiBattleOnStatsPhase(ChapStatsPhase phase) {
+    if (phase == ChapStatsPhase::BeforeFreeze && !ChapStatsSnapshotPending() && !frozenFromEvent)
+        archivedRows = ChapStatsLiveRecords().n;
+}
+void ChapStatsFreezeChapter() {
     frozenFromEvent = true;
-    ChapStatsSnapshotConsumeRequest();
     ChapStatsFreezeRecords();
+}
+void MainUiBattleOnChapterStart() {
+    if (!ChapStatsLiveRecords().n) ++starts;
 }
 int EngPlayerForUserID(int) { return 0; }
 int EngLocal() { return 1; }
@@ -116,10 +124,13 @@ int main(){
  auto* player=ChapStatsAllocateLiveRecord(10);
  CHECK(player);
  player->survivor=true;
- ChapStatsOnEvent("map_transition",&e);
+ DispatchChapterStats("map_transition",&e);
  CHECK(ChapStatsSnapshotPending()&&!frozenFromEvent);
- ChapStatsOnEvent("round_start",&e);
- CHECK(!ChapStatsSnapshotPending()&&frozenFromEvent);
+ DispatchChapterStats("round_start",&e);
+ CHECK(!ChapStatsSnapshotPending()&&frozenFromEvent&&archivedRows==1&&starts==1);
+ frozenFromEvent=false;
+ DispatchChapterStats("round_start",&e);
+ CHECK(!frozenFromEvent&&starts==2);
  CHECK(ChapStatsFrozenRecords().n==1&&ChapStatsLiveRecords().n==0&&ChapStatsScoreToastCount()==0);
  // One Hunter headshot is reported by both player_death and the bot checkpoint.
  auto* owner=ChapStatsAllocateLiveRecord(14);
@@ -148,7 +159,8 @@ int main(){
 class ChapterControlEvents(unittest.TestCase):
     def test_carry_pummel_release_and_score_toasts(self):
         core = ROOT / "src/skeeto/core"
-        code = HARNESS + FIXTURE
+        dispatch = require_block(locate("skeeto_game_events.cpp"), r"^static void DispatchChapterStats\(")
+        code = HARNESS + dispatch + FIXTURE
         with tempfile.TemporaryDirectory(prefix='skeeto-control-score-') as directory:
             folder = Path(directory)
             cpp = write_cpp(folder / 'test.cpp', code)

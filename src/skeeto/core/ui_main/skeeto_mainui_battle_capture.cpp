@@ -3,7 +3,7 @@
 #include "bus/skeeto_paint_boundary.h"
 #include "hud/world/skeeto_map_hud.h"
 #include "chapstats/skeeto_chapstats_model.h"
-#include "chapstats/skeeto_chapstats_lifecycle_host.h"
+#include "chapstats/skeeto_chapstats_lifecycle.h"
 #include "chapstats/skeeto_chapstats_roster.h"
 #include "chapstats/skeeto_chapstats_score_config.h"
 #include "ui_main/skeeto_mainui_paint_state.h"
@@ -178,13 +178,13 @@ void MainUiBattleOnEventBeforeChapterStats(const char* eventName) {
 	}
 }
 
-void ChapStatsCancelBattleCapture() {
-	chapter.pending = false;
-}
-
-void ChapStatsCapturePendingBattle(bool refreshPlayers) {
+void MainUiBattleOnStatsPhase(ChapStatsPhase phase) {
 	if (!chapter.pending) return;
-	if (refreshPlayers) ChapStatsRefreshPlayers();
-	CaptureLiveChapter();
+	if (phase != ChapStatsPhase::Reset) {
+		// A finale without a map transition gets a single Paint retry.
+		// BeforeFreeze already has the right roster, including on round_start.
+		if (phase == ChapStatsPhase::Live) ChapStatsRefreshPlayers();
+		CaptureLiveChapter();
+	}
 	chapter.pending = false;
 }

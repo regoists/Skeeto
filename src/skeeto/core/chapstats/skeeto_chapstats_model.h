@@ -87,7 +87,7 @@ const ChapStatsSnapshotInfo& ChapStatsSnapshot();
 void ChapStatsSnapshotReset();
 void ChapStatsSnapshotRequest();
 bool ChapStatsSnapshotPending();
-void ChapStatsSnapshotConsumeRequest();
+[[nodiscard]] bool ChapStatsSnapshotConsumeRequest();
 void ChapStatsSnapshotNextRound();
 void ChapStatsSnapshotDiscardAttempt();
 void ChapStatsSnapshotMarkFrozen(uint32_t now);

@@ -35,8 +35,10 @@ void ChapStatsSnapshotRequest() {
 
 bool ChapStatsSnapshotPending() { return g_csFreezePending; }
 
-void ChapStatsSnapshotConsumeRequest() {
+bool ChapStatsSnapshotConsumeRequest() {
+	if (!g_csFreezePending) return false;
 	g_csFreezePending = false;
+	return true;
 }
 
 void ChapStatsSnapshotNextRound() {

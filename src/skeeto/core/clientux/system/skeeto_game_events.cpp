@@ -30,7 +30,8 @@
 #include "settings/skeeto_chapstats_settings.h"
 #include "chapstats/skeeto_chapstats_events.h"
 #include "chapstats/skeeto_chapstats_roster.h"
-#include "chapstats/skeeto_chapstats_events_host.h"
+#include "chapstats/skeeto_chapstats_lifecycle.h"
+#include "chapstats/skeeto_chapstats_model.h"
 #include "view/skeeto_tps_aim.h"
 #include "hud/satellite/skeeto_killstreak_hud.h"
 #include "hud/satellite/skeeto_killstreak_hud_externs.h"
@@ -268,6 +269,22 @@ static void MainUiHubServerSpawn(void* ev) {
  }
  if(TryAcquireSRWLockExclusive(&g_mainUiServerLock)){g_mainUiCurrentServer=row;g_mainUiServerGeneration.fetch_add(1,std::memory_order_release);ReleaseSRWLockExclusive(&g_mainUiServerLock);}
 }
+
+static void DispatchChapterStats(const char* name, void* event) {
+	const bool roundStart = !strcmp(name, "round_start");
+	if (g_chapStatsSettings.enabled) {
+		// Paint may not have run since map_transition. Settle cached rows
+		// before round_start clears them. Never refresh entities here.
+		if (roundStart && ChapStatsSnapshotConsumeRequest()) {
+			MainUiBattleOnStatsPhase(ChapStatsPhase::BeforeFreeze);
+			ChapStatsFreezeChapter();
+		}
+		ChapStatsOnEvent(name, event);
+	}
+	if (roundStart || !strcmp(name, "game_newmap"))
+		MainUiBattleOnChapterStart();
+}
+
 void GameEventsHandle(void* ev) {
 	if (!ev || !g_ready.load() || !g_run.load(std::memory_order_relaxed)) return;
 	const char* n = EvName(ev);
@@ -324,10 +341,7 @@ void GameEventsHandle(void* ev) {
 		DispatchPlayerDeath(ev);
 		return;
 	}
-	if (g_chapStatsSettings.enabled) ChapStatsOnEvent(n, ev); // counters only; returns at once when off
-	// A pending old-chapter freeze must precede timing reset on round_start.
-	if (!strcmp(n, "round_start") || !strcmp(n, "game_newmap"))
-		MainUiBattleOnChapterStart();
+	DispatchChapterStats(n, ev);
 	// Pellet bursts use the attribution branch directly after shared bookkeeping.
 	if (!strcmp(n, "bullet_impact")) {
 		HitFeedbackOnBulletImpact(ev);

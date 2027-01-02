@@ -1,8 +1,9 @@
-// Replay the actual chapter event, homepage driver and stats settlement boundary.
-// Only the game, UI rendering and asynchronous record queue are replaced.
+// Run the production dispatch, chapter model, archive and hub against simulated
+// player refreshes, counter events, rendering and asynchronous queue responses.
 #include <Windows.h>
 #include <cassert>
 #include <cstring>
+#include "chapstats/skeeto_chapstats_lifecycle.h"
 #include "chapstats/skeeto_chapstats_lifecycle_host.h"
 
 static DWORD clockMs = 100;
@@ -10,9 +11,8 @@ static unsigned clockReads;
 #define GetTickCount() (++clockReads, clockMs)
 #include "ui_main/skeeto_mainui_battle_capture.cpp"
 
-static ChapStatsSet live{};
 static MainUiBattleRecord last{};
-static int submissions, accepted, refreshes;
+static int submissions, accepted, refreshes, drains, finalDamage, finalKills;
 static bool canSubmit = true, policy = true;
 ChapStatsSettings g_chapStatsSettings{true};
 bool g_optMainMenuUi = true, g_optMainUiBattleArchive = true;
@@ -28,16 +28,24 @@ MainUiServerRecord g_mainUiCurrentServer{};
 std::atomic_uint g_mainUiServerGeneration{};
 
 bool SkeetoFeaturesOn() { return policy; }
-ChapStatsSet& ChapStatsLiveRecords() { return live; }
-void ChapStatsRefreshPlayers() { ++refreshes; }
-int ChapStatsKills(const ChapStatsRec& r) { return r.st[0]; }
-int ChapStatsScoreTotal(const ChapStatsRec& r) { return r.st[0] * 100; }
+void ChapStatsRefreshPlayers() {
+    ++refreshes;
+    if (finalKills) {
+        assert(ChapStatsLiveRecords().n && !ChapStatsSnapshotPending());
+        ChapStatsLiveRecords().rec[0].st[kCsCi] += finalKills;
+        finalKills = 0;
+    }
+}
 const ChapStatsScoreW& ChapStatsScoreWeights() {
-    static ChapStatsScoreW weights{};
+    static const ChapStatsScoreW weights{1, 0, 0, 0, 0, 0, 0, 0, 0, 100};
     return weights;
+}
+int ChapStatsScoreTotal(const ChapStatsRec& r) {
+    return ChapStatsComputeScore(r, ChapStatsScoreWeights(), {true, true, true, true, true}).total;
 }
 void MapHudCopyDisplayNames(const char*, wchar_t*, int, wchar_t*, int) {}
 bool MainUiServicesBattle(const MainUiBattleRecord& row) {
+    assert(ChapStatsLiveRecords().n);
     ++submissions;
     if (!canSubmit) return false;
     ++accepted;
@@ -78,30 +86,34 @@ bool MainUiServicesTakeProfile(char*, int) {
     return false;
 }
 
-// Preserve ChapStatsTick and the freeze path. Unrelated HUD work is dormant.
-void* g_engine = &live;
-bool g_hudPostMissionQuiet = false;
+// The real chapter model owns the pending request and both rosters. Give it
+// the event counters used here and keep unrelated HUD work dormant.
+void* g_engine = &policy;
+bool g_hudPostMissionQuiet = true;
 bool EngConnected() { return g_mainUiConnected; }
 bool EngInGame() { return g_mainUiInGame; }
 bool EngDrawingLoading() { return g_mainUiLoading; }
-static bool freeze;
-bool ChapStatsSnapshotPending() { return freeze; }
 bool ChapStatsHeld() { return false; }
-void ChapStatsSnapshotConsumeRequest() { freeze = false; }
-void ChapStatsSnapshotSetLocation(const char*, const wchar_t*, const wchar_t*) {}
-const ChapStatsSnapshotInfo& ChapStatsSnapshot() {
-    static ChapStatsSnapshotInfo snapshot{};
-    return snapshot;
+void ChapStatsOnEvent(const char* name, void*) {
+    if (!strcmp(name, "map_transition")) ChapStatsSnapshotRequest();
+    if (!strcmp(name, "mission_lost")) {
+        ChapStatsSetClear(ChapStatsLiveRecords());
+        ChapStatsSnapshotDiscardAttempt();
+    }
+    if (!strcmp(name, "round_start")) {
+        assert(!ChapStatsSnapshotPending());
+        ChapStatsSetClear(ChapStatsLiveRecords());
+        ChapStatsSnapshotNextRound();
+    }
 }
-bool ChapStatsSnapshotExpire(uint32_t) { return false; }
-ChapStatsSet& ChapStatsFrozenRecords() {
-    assert(false);
-    return live;
+void ChapStatsDrainPendingDamage() {
+    ++drains;
+    if (finalDamage) {
+        assert(ChapStatsSnapshotPending() && ChapStatsLiveRecords().n && finalKills);
+        ChapStatsLiveRecords().rec[0].st[kCsTankDmg] += finalDamage;
+        finalDamage = 0;
+    }
 }
-void ChapStatsSetClear(ChapStatsSet& records) { records.n = 0; }
-void ChapStatsFreezeRecords() {}
-void ChapStatsDrainPendingDamage() {}
-void ChapStatsSnapshotMarkFrozen(uint32_t) {}
 void ChapStatsNativeDisarm() {}
 void ChapStatsNativeReleaseIfTracked() {}
 void ChapStatsNativeRestartSearch() {}
@@ -111,72 +123,173 @@ void ChapStatsResetTankDedup(bool) {}
 void ChapStatsWarmPanel() {}
 void ChapStatsResetPanelWarmup() {}
 void ChapStatsAvatarFlush() {}
-static void ChapStatsClearAll() { ChapStatsCancelBattleCapture(); }
+void ChapStatsNatRelease() {}
+void ChapStatsDisplayReset() {}
+bool ChapStatsScoreLoad() { return true; }
 
 #include "battle_driver.inc"
 
-static void Win() { MainUiBattleOnEventBeforeChapterStats("finale_win"); }
-static void Transition() { MainUiBattleOnEventBeforeChapterStats("map_transition"); }
+static void Event(const char* name) {
+    MainUiBattleOnEventBeforeChapterStats(name);
+    DispatchChapterStats(name, &policy);
+}
+static void Win() { Event("finale_win"); }
+static void Transition() { Event("map_transition"); }
 static void Pump() {
     MainUiHubPump();
-    ChapStatsTick();
+    TickChapterSettlement();
+}
+static ChapStatsRec& SeedPlayer() {
+    ChapStatsSetClear(ChapStatsLiveRecords());
+    auto& me = *ChapStatsAllocateLiveRecord(7);
+    me.survivor = true;
+    me.st[kCsCi] = 12;
+    wcscpy_s(me.name, L"Player");
+    return me;
+}
+static void Begin() {
+    Event("round_start");
+    SeedPlayer();
 }
 
-int main() {
-    live.n = 1;
-    auto& me = live.rec[0];
-    me.userid = 7;
-    me.survivor = me.present = true;
-    me.st[0] = 12;
-    wcscpy_s(me.name, L"Player");
-    MainUiBattleOnChapterStart();
-    MainUiBattleOnEventBeforeChapterStats("bullet_impact");
+static void CheckOutgoingRecord() {
+    // One complete queued record, before the worker adds a wall-clock timestamp.
+    MainUiBattleRecord expected{};
+    strcpy_s(expected.map, "test1");
+    strcpy_s(expected.player, "Player");
+    strcpy_s(expected.version, "test");
+    expected.seconds = 4;
+    expected.pageMask = 1 | 2 | 4 | 16;
+    expected.statCount = kCsStatN;
+    expected.scoreEnabled = expected.mateCount = 1;
+    expected.weights[kCsCi] = 1;
+    expected.weights[kCsHs] = 100;
+    expected.weights[kCsFfDamageTaken] = -1;
+    auto& player = expected.mates[0];
+    strcpy_s(player.name, "Player");
+    player.local = player.mvp = 1;
+    player.userid = 7;
+    player.score = expected.score = 1200;
+    player.stats[kCsCi] = expected.stats[kCsCi] = 12;
+    assert(!memcmp(&last, &expected, sizeof(last)));
+}
+
+static void SettlementOrder() {
+    Begin();
+    Event("bullet_impact");
+    Pump();
     Transition();
     assert(!submissions && !refreshes);
-    MainUiBattleOnEventBeforeChapterStats("mission_lost");
+    Event("mission_lost");
     Pump();
-    assert(!submissions && !refreshes);
+    assert(!submissions && !refreshes && !drains);
+
+    Begin();
     Transition();
     clockMs += 4200;
-    MainUiBattleOnEventBeforeChapterStats("round_start");
-    ChapStatsFreezeData(false); // no entity refresh from a round_start event
-    assert(!live.n);
-    live.n = 1;
-    Pump();
-    assert(accepted == 1 && !refreshes && last.seconds == 4 && last.score == 1200 && last.mateCount == 1);
+    Event("round_start"); // No entity refresh or damage drain in this fallback.
+    assert(!ChapStatsLiveRecords().n && ChapStatsFrozenRecords().n == 1);
+    assert(accepted == 1 && !refreshes && !drains);
+    CheckOutgoingRecord();
+    SeedPlayer();
     Win();
+    assert(accepted == 2 && last.seconds == 0); // New clock after the old submission.
+    Event("finale_vehicle_leaving");
     Pump();
-    assert(accepted == 1);
-    MainUiBattleOnChapterStart();
+    assert(accepted == 2);
+
+    Begin();
+    Transition();
+    Event("game_newmap"); // New archive identity alone does not consume a freeze.
+    assert(ChapStatsSnapshotPending() && ChapStatsLiveRecords().n == 1 && accepted == 2);
+    Pump();
+    assert(!ChapStatsSnapshotPending() && accepted == 2);
+
+    Begin();
+    const int reads = refreshes, drainsBefore = drains;
+    finalDamage = 200;
+    finalKills = 3;
+    Transition();
+    Transition();
+    g_mainUiLoading = true;
+    g_mainUiInGame = false;
+    Pump();
+    assert(accepted == 3 && refreshes == reads + 1 && drains == drainsBefore + 1);
+    assert(last.stats[kCsCi] == 15 && last.stats[kCsTankDmg] == 200);
+    assert(!ChapStatsLiveRecords().n && !ChapStatsSnapshotPending());
+    g_mainUiConnected = false;
+    Pump();
+    MainUiBattleOnDisconnect();
+    SeedPlayer();
+    g_mainUiConnected = g_mainUiInGame = true;
+    g_mainUiLoading = false;
+    Pump();
+    clockMs += 5100;
+    Win();
+    assert(accepted == 4 && last.seconds == 5);
+}
+
+static void FailedAttempts() {
+    Begin();
+    const int before = accepted;
+    int attempts = submissions;
     canSubmit = false;
     Win();
-    assert(submissions == 2 && accepted == 1);
+    assert(submissions == attempts + 1 && accepted == before);
     canSubmit = true;
     Pump();
     Pump();
-    assert(submissions == 3 && accepted == 2);
-    MainUiBattleOnEventBeforeChapterStats("finale_vehicle_leaving");
-    assert(accepted == 2);
-    MainUiBattleOnChapterStart();
+    assert(submissions == attempts + 2 && accepted == before + 1);
+
+    Begin();
+    attempts = submissions;
     g_localUserId = 0;
     Win();
     Pump();
     g_localUserId = 7;
     Pump();
-    assert(submissions == 3); // One retry, never keep sampling a stale chapter.
-    Transition();
-    ChapStatsCancelBattleCapture();
-    Pump();
-    assert(accepted == 2);
+    assert(submissions == attempts); // No stale retry when the identity appears later.
     policy = false;
     Win();
     Pump();
-    assert(accepted == 2);
+    assert(submissions == attempts);
     policy = true;
     Win();
-    assert(accepted == 3);
+    assert(accepted == before + 2);
 
-    // A disabled homepage skips all archive timing and may span a map change.
+    Begin();
+    canSubmit = false;
+    Transition();
+    Pump();
+    canSubmit = true;
+    SeedPlayer();
+    Pump();
+    assert(accepted == before + 2); // A failed freeze may not borrow the next roster.
+    Begin();
+    Transition();
+    g_mainUiConnected = false;
+    Pump();
+    MainUiBattleOnDisconnect();
+    g_mainUiConnected = true;
+    SeedPlayer();
+    Pump();
+    assert(accepted == before + 2);
+}
+
+static void ToggleBoundaries() {
+    Begin();
+    Transition();
+    const int attempts = submissions, reads = refreshes;
+    Toggle(); Toggle(); // No hub or Paint tick between the two menu actions.
+    SeedPlayer();
+    Pump();
+    assert(submissions == attempts && refreshes == reads && !ChapStatsSnapshotPending());
+    Win();
+    Toggle(); Toggle();
+    SeedPlayer();
+    Win();
+    assert(submissions == attempts + 1); // Successful submission survives the toggle.
+
     bool* gates[] = {&g_optMainMenuUi, &g_optMainUiBattleArchive, &g_chapStatsSettings.enabled};
     for (bool* gate : gates) {
         int before = accepted;
@@ -185,18 +298,20 @@ int main() {
         Pump();
         if (gate == &g_optMainMenuUi) assert(clockReads == 0);
         *gate = true;
+        SeedPlayer();
         Pump();
         Win();
         Pump();
-        assert(accepted == before); // same-chapter duplicate after off/on
+        assert(accepted == before);
         *gate = false;
         Pump();
         clockMs += 300000;
-        MainUiBattleOnChapterStart();
+        Event("round_start");
         Win();
         Pump();
         assert(accepted == before);
         *gate = true;
+        SeedPlayer();
         g_mainUiLoading = true;
         Pump();
         clockMs += 10000;
@@ -207,53 +322,48 @@ int main() {
         Pump();
         assert(accepted == before + 1 && last.seconds == 2);
     }
+}
 
-    MainUiBattleOnChapterStart();
-    int before = accepted;
-    Transition();
-    freeze = true;
-    g_mainUiLoading = true;
-    g_mainUiInGame = false;
-    Pump(); // freeze can still run while loading before disconnect
-    assert(accepted == before + 1 && !freeze && !live.n);
-    g_mainUiConnected = false;
-    Pump();
-    MainUiBattleOnDisconnect();
-    live.n = 1;
-    g_mainUiConnected = g_mainUiInGame = true;
-    g_mainUiLoading = false;
-    Pump();
-    clockMs += 5100;
-    Win();
-    assert(accepted == before + 2 && last.seconds == 5);
-
-    MainUiBattleOnChapterStart();
-    Transition();
-    g_mainUiConnected = false;
-    Pump();
-    MainUiBattleOnDisconnect();
-    g_mainUiConnected = true;
-    Pump();
-    assert(accepted == before + 2); // rejected by disconnect, never applies to another server
-
-    // The personal report merges the same account's previous userid. Squad
-    // standings show only present survivors and break tied scores in favor of local.
-    MainUiBattleOnChapterStart();
+static void LiveAndFrozenRows() {
+    Begin();
+    auto& live = ChapStatsLiveRecords();
+    auto& me = live.rec[0];
     live.n = 4;
     auto& previous = live.rec[1];
+    previous = {};
     previous.acct = me.acct = 100;
     previous.userid = 6;
-    previous.st[0] = 3;
+    previous.ch = me.ch = 0;
+    previous.survivor = true;
+    previous.st[kCsCi] = 3;
     previous.hsKill[0] = 2;
     auto& bot = live.rec[2];
     bot = me;
     bot.bot = true;
     bot.userid = 9;
+    bot.idleOwner = 7;
+    bot.idleAccount = 100;
+    bot.st[kCsRescue] = 99;
     live.rec[3] = me;
     me.userid = 8;
     me.acct = 101;
-    Win();
-    assert(last.stats[0] == 15 && last.headshots[0] == 2 && last.score == 1500);
+    me.ch = 1;
+    const int before = accepted;
+    Transition();
+    Pump();
+    assert(accepted == before + 1);
+    assert(last.stats[kCsCi] == 15 && last.headshots[0] == 2 && last.score == 1500);
     assert(last.mateCount == 3 && last.mates[0].userid == 7 && last.mates[0].local && last.mates[0].mvp);
     assert(last.mates[0].score == 1200 && last.mates[2].bot);
+    const auto& frozen = ChapStatsFrozenRecords();
+    assert(frozen.n == 3 && frozen.rec[2].userid == 7 && frozen.rec[2].st[kCsRescue] == 99);
+    assert(last.stats[kCsRescue] == 0 && last.mates[0].stats[kCsRescue] == 0);
+    assert(last.mates[0].stats[kCsCi] == 12 && last.mates[2].stats[kCsRescue] == 99);
+}
+
+int main() {
+    SettlementOrder();
+    FailedAttempts();
+    ToggleBoundaries();
+    LiveAndFrozenRows();
 }

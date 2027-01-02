@@ -278,9 +278,7 @@ void ChapStatsOnEvent(const char* n, void* ev) {
 				&& !ChapStatsCheckpointHasStat(kCsRevive))
 				ChapStatsBump(who, kCsRevive);
 		} else if (!strcmp(n, "round_start")) {
-			// Data-only freeze if Paint has not run yet — never WarmFonts / face
-			// bind on the event thread (Surface / material work stays on Paint).
-			if (ChapStatsSnapshotPending()) ChapStatsFreezeFromEvent();
+			// The dispatcher has already settled any outgoing chapter.
 			ChapStatsClearScoreToasts();
 			ChapStatsSetClear(ChapStatsLiveRecords());
 			ChapStatsSnapshotNextRound();

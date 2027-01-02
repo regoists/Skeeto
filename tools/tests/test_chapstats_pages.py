@@ -9,7 +9,7 @@ import subprocess
 import tempfile
 import unittest
 
-from test_support.harness import CPP17, compile_cpp, write_cpp, block, ROOT
+from test_support.harness import CPP17, compile_cpp, write_cpp, block, ROOT, locate, require_block
 
 
 DISPLAY_BOUNDARIES = r"""
@@ -169,7 +169,7 @@ int main(int argc, char** argv) {
         player->survivor = true;
         battleCapturePending = true;
         ChapStatsSnapshotRequest();
-        ChapStatsTick();
+        TickChapterSettlement();
         ok &= Check(lifecycleCalls == "damage refresh capture disarm search upload warm warm ", 1,
                     "Paint drains, refreshes and captures before freezing and warming");
         ok &= Check(ChapStatsSnapshot().valid && !ChapStatsSnapshotPending()
@@ -189,20 +189,21 @@ int main(int argc, char** argv) {
         ChapStatsSnapshotNextRound();
         ChapStatsSnapshotRequest();
         ok &= Check(ChapStatsSnapshotPending(), 1, "next round arms cached event freeze");
-        ChapStatsFreezeFromEvent();
+        ok &= Check(ChapStatsSnapshotConsumeRequest(), 1, "claim event settlement");
+        ChapStatsFreezeChapter();
         ok &= Check(lifecycleCalls == "disarm search ", 1, "event freeze uses cached records and skips Paint work");
         lifecycleCalls.clear();
         g_hudPostMissionQuiet = false;
         ChapStatsSnapshotMarkFrozen(GetTickCount() - 1600u);
-        ChapStatsTick();
+        TickChapterSettlement();
         ok &= Check(lifecycleCalls == "warm disarm release-tracked ", 1, "expired snapshot disarms and restores");
         ok &= Check(!ChapStatsSnapshot().valid && ChapStatsFrozenRecords().n == 0,
                     1, "expired snapshot clears frozen ledger");
         lifecycleCalls.clear();
         ChapStatsBeginHold();
         hudConnected = false;
-        ChapStatsTick();
-        ok &= Check(lifecycleCalls == "cancel cancel disarm release ", 1, "disconnect restores original panel");
+        TickChapterSettlement();
+        ok &= Check(lifecycleCalls == "cancel disarm release ", 1, "disconnect restores original panel");
         ok &= Check(ChapStatsHeld(), 0, "disconnect clears manual hold");
     } else if (test == 16) {
         g_chapStatsSettings.layout = 0;
@@ -363,7 +364,8 @@ int main(int argc, char** argv) {
         ok &= Check(ChapStatsSnapshotPending(), 0, "initial freeze idle");
         ChapStatsSnapshotRequest();
         ok &= Check(ChapStatsSnapshotPending(), 1, "map transition requests freeze");
-        ChapStatsSnapshotConsumeRequest();
+        ok &= Check(ChapStatsSnapshotConsumeRequest() && !ChapStatsSnapshotConsumeRequest(),
+                    1, "only the first settlement takes the freeze request");
         auto* player = ChapStatsAllocateLiveRecord(1);
         if (!player) return 2;
         player->survivor = true;
@@ -678,7 +680,6 @@ static bool hudInGame = true, hudConnected = true;
 static bool battleCapturePending, showGameUi;
 static std::string lifecycleCalls;
 bool g_hudPostMissionQuiet = true;
-void ChapStatsCancelBattleCapture() { lifecycleCalls += "cancel "; battleCapturePending = false; }
 void ChapStatsDrainPendingDamage() { lifecycleCalls += "damage "; }
 void ChapStatsWarmPanel() { lifecycleCalls += "warm "; ChapStatsWarmAfterFreeze(100); }
 bool ChapStatsGameUiVisible() { return showGameUi; }
@@ -710,10 +711,12 @@ bool EngConnected() { return hudConnected; }
 int EngLocal() { return 1; }
 bool EngPlayerInfo(int, PlayerInfo*) { return false; }
 void ChapStatsRefreshPlayers() { ++rosterRefreshes; lifecycleCalls += "refresh "; }
-void ChapStatsCapturePendingBattle(bool refreshPlayers) {
-    if (!battleCapturePending) return;
-    if (refreshPlayers) ChapStatsRefreshPlayers();
-    lifecycleCalls += "capture ";
+void MainUiBattleOnStatsPhase(ChapStatsPhase phase) {
+    if (phase == ChapStatsPhase::Reset) lifecycleCalls += "cancel ";
+    else if (battleCapturePending) {
+        if (phase == ChapStatsPhase::Live) ChapStatsRefreshPlayers();
+        lifecycleCalls += "capture ";
+    }
     battleCapturePending = false;
 }
 void TabAvatarUploadTick(int) {
@@ -796,6 +799,7 @@ class ChapterPages(unittest.TestCase):
         for name in ["ChapStatsScoreOf", "ChapStatsScoreTotal"]:
             chunks.append(block(source, rf"^(?:static )?[^;\n]*\b{name}\([^;]*?\)\s*\{{"))
         chunks.append(PANEL_BOUNDARIES)
+        chunks.append(require_block(locate("skeeto_client_runtime.cpp"), r"^static void TickChapterSettlement\("))
         panel = (ROOT / "src/skeeto/core/chapstats/skeeto_chapstats_panel.cpp").read_text(encoding="utf-8-sig")
         sort = block(panel, r"^\tfor \(int i = 1; i < total; \+\+i\) \{ // stable insertion sort")
         chunks.append("static void Sort(const ChapStatsSet& S, int* idx, int total, int page) {\n"
