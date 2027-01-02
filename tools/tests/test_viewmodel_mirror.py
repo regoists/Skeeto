@@ -7,8 +7,6 @@ from test_support.harness import block
 from skeeto_core_paths import locate
 ROOT=Path(__file__).resolve().parents[2]
 STUBS=r'''
-struct SkeetoSettingsModule;
-static bool SkeetoSettingsRegister(const SkeetoSettingsModule&){return true;}
 #define _CRT_SECURE_NO_WARNINGS
 #include <atomic>
 #include <cassert>
@@ -18,7 +16,9 @@ static bool SkeetoSettingsRegister(const SkeetoSettingsModule&){return true;}
 #include <cmath>
 #include <initializer_list>
 namespace skviewmodel { struct Vec {float x,y,z;}; struct Mat {float m[3][3];}; struct Pose {float scale=1.f;bool mirror;}; struct Record {Pose pose;}; struct Store {int count;Record records[4];}; static Mat AngleMatrix(Vec); static float ClampScale(float v){return v;} }
-#include "settings/skeeto_viewmodel_settings.cpp"
+#include "settings/skeeto_viewmodel_settings.h"
+static ViewModelSettings options;
+const ViewModelSettings& g_viewModelSettings = options;
 static bool g_vmMirrorActive=false,g_vmMirrorFailed=false,g_vmMirrorConflict=false;
 static uint32_t g_vmMirrorChanges=0,g_vmMirrorRestores=0;
 static std::atomic<int>g_vmMirrorCommand{-1};
@@ -59,7 +59,7 @@ static void* __cdecl Getter(int h){return h>=1&&h<=2?currentInfo[h-1]:fallback;}
 static bool ViewModelMirrorResolve(){assert(false);return false;}
 static bool Cull(unsigned char*p){return p[0x859]==0;}
 static void Reset(){
- g_viewModelSettings.enabled=true;g_viewModelSettings.mirrorEnabled=true;g_viewModelSettings.mirrorPerModel=false;g_vmMirrorActive=g_vmMirrorFailed=g_vmMirrorConflict=false;writeOk=true;g_vmStore={};g_vmReady=true;
+ options.enabled=true;options.mirrorEnabled=true;options.mirrorPerModel=false;g_vmMirrorActive=g_vmMirrorFailed=g_vmMirrorConflict=false;writeOk=true;g_vmStore={};g_vmReady=true;
  g_vmMirrorChanges=g_vmMirrorRestores=0;g_vmMirrorOwners[0]={};g_vmMirrorOwners[1]={};
  g_vmMirrorInfo=&Getter;g_vmMirrorDefaultInfo=fallback;currentInfo[0]=info[0];currentInfo[1]=info[1];
  info[0][0x859]=1;info[1][0x859]=0;info[2][0x859]=1;
@@ -88,7 +88,7 @@ static void TestBuild(){
  puts("PASS production build hook restores upstream handedness, reflects all bones once per rebuild and disables cleanly");
 }
 static void TestSharedOwnerConflict(){
- Reset();upstreamBuilds=0;g_vmMirrorBuilds=g_vmMirrorMatrices=0;g_viewModelSettings.mirrorPerModel=true;g_viewModelSettings.mirrorEnabled=false;g_vmStore.count=2;
+ Reset();upstreamBuilds=0;g_vmMirrorBuilds=g_vmMirrorMatrices=0;options.mirrorPerModel=true;options.mirrorEnabled=false;g_vmStore.count=2;
  g_vmStore.records[0].pose.mirror=true;g_vmStore.records[1].pose.mirror=false;
  int sharedWeapon=10;uint16_t sharedScript=1;
  memcpy(vm[0]+0xbc0,&sharedWeapon,4);memcpy(vm[1]+0xbc0,&sharedWeapon,4);
@@ -144,7 +144,7 @@ int main(){TestCompleteSkeleton();TestBuild();TestSharedOwnerConflict();
  puts("PASS native culling handedness ownership; original left/right restore");
  Reset();uint16_t one=1;memcpy(weapon[1]+0x9da,&one,2);ViewModelMirrorPump(true);assert(g_vmMirrorChanges==1);
  puts("PASS duplicate owners never double-flip");
- Reset();g_viewModelSettings.mirrorPerModel=true;g_viewModelSettings.mirrorEnabled=false;g_vmStore.count=2;g_vmStore.records[0].pose.mirror=true;
+ Reset();options.mirrorPerModel=true;options.mirrorEnabled=false;g_vmStore.count=2;g_vmStore.records[0].pose.mirror=true;
  ViewModelMirrorPump(true);assert(g_vmMirrorActive&&g_vmMirrorChanges==1&&info[0][0x859]==0&&info[1][0x859]==0);
  assert(ViewModelMirrorSlotEnabled(0)&&!ViewModelMirrorSlotEnabled(1));
  g_vmStore.records[0].pose.mirror=false;g_vmStore.records[1].pose.mirror=true;ViewModelMirrorPump(true);
@@ -172,7 +172,7 @@ def main():
     begin=s.index('using ViewModelInfoFn =');end=s.index('using ViewModelBuildFn =',begin)
     math=locate('skeeto_skviewmodel.h').read_text(encoding='utf-8-sig')
     chunks=[STUBS,'namespace skviewmodel { '+block(math,r'^static Mat AngleMatrix\(Vec a\)\s*\{')+' }',s[begin:end],s[end:s.index('// One camera plane',end)],'static bool ViewModelMirrorResolve(); static bool ViewModelMirrorInstallBuild(){return true;} static void ViewModelMirrorRemoveBuild(){}']
-    for name in ['ViewModelPublishMirrorCommand','ViewModelMirrorBones','ViewModelScaleBones','ViewModelScaleFieldPump','Hooked_ViewModelBuild','ViewModelMirrorRestore','ViewModelMirrorPump','ViewModelConsoleMirror']:
+    for name in ['ViewModelMirrorBones','ViewModelScaleBones','ViewModelScaleFieldPump','Hooked_ViewModelBuild','ViewModelMirrorRestore','ViewModelMirrorPump','ViewModelConsoleMirror']:
         chunks.append(block(s,rf'^(?:static )?[^;\n]*\b{name}\([^;]*?\)\s*\{{'))
     chunks.append(TEST)
     with tempfile.TemporaryDirectory(prefix='skeeto-native-mirror-') as temp:

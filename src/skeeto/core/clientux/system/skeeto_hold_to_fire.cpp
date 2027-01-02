@@ -9,14 +9,10 @@
 #include "hud/ammo/skeeto_weapon_capacity.h"
 #include "clientux/system/skeeto_hold_to_fire.h"
 #include "clientux/system/skeeto_semi_weapon.h"
-#include "menu/pages/skeeto_hold_to_fire_menu.h"
 #include "platform/skeeto_source_keys.h"
 #include "bus/engine/skeeto_netvars.h"
-#include "menu/shell/skeeto_menu_pages.h"
 #include "settings/skeeto_settings_registry.h"
-#include "menu/shell/skeeto_menu_page.h"
 #include "menu/shell/skeeto_menu_input_runtime.h"
-#include "menu/shell/skeeto_menu_navigate.h"
 #include "settings/skeeto_settings_save_schedule.h"
 #include "bus/helpers/skeeto_entity_handle.h"
 #include "bus/helpers/skeeto_memread.h"
@@ -665,58 +661,14 @@ void HoldSemiEnableFromCommand(bool enabled) {
 	RequestDeferredSettingsSave(GetTickCount() + 400u);
 }
 
-bool HoldSemiMenuKey(int digit) {
-	if (g_menuPage != kMenuPageHoldSemiSetup) return false;
-	if (digit == 0) {
-		MenuNavigate(kMenuPageSkeetoScript);
-		EngClientCmd("play buttons/button11");
-		return true;
-	}
-	if (digit < 1 || digit > HoldSemiMenuCount()) return false;
-	const HoldSemiMenuItem& item = kHoldSemiMenuItems[digit - 1];
-	switch (item.action) {
-	case HoldSemiMenuAction::Toggle:
-		s_holdToFire.enabled = !s_holdToFire.enabled;
-		break;
-	case HoldSemiMenuAction::CycleRate:
-		return MenuSelectChoice(digit);
-	case HoldSemiMenuAction::ToggleAac:
-		s_holdToFire.aac = !s_holdToFire.aac;
-		break;
-	default:
-		return false;
-	}
+void HoldToFireToggle(bool HoldToFireSettings::*option) {
+	auto& enabled = s_holdToFire.*option;
+	enabled = !enabled;
 	SaveSettings();
-	Log("menu: holdSemi setup on=%d aac=%d rate=%d base=%u",
-		s_holdToFire.enabled ? 1 : 0, s_holdToFire.aac ? 1 : 0, s_holdToFire.rate,
-		(unsigned)HoldSemiCycleBaseMs());
-	EngClientCmd("play buttons/button14");
-	return true;
 }
 
-bool HoldSemiMenuAdjust(int dir) {
-	const auto* item = MenuRowAt(kHoldSemiMenuItems, g_menuSub, MenuChoiceDigit());
-	if (!item || item->action != HoldSemiMenuAction::CycleRate) return false;
-	s_holdToFire.rate = MenuCycleWrap(s_holdToFire.rate, 0, kHoldSemiRateCount - 1, dir);
+void HoldSemiCycleRate(int direction) {
+	const int next = s_holdToFire.rate + direction;
+	s_holdToFire.rate = next >= kHoldSemiRateCount ? 0 : next < 0 ? kHoldSemiRateCount - 1 : next;
 	SaveSettings();
-	return true;
-}
-
-bool ShotgunReloadMenuKey(int digit) {
-	if (g_menuPage != kMenuPageShotgunReload) return false;
-	if (digit == 0) {
-		MenuNavigate(kMenuPageSkeetoScript);
-		EngClientCmd("play buttons/button11");
-		return true;
-	}
-	const ShotgunReloadMenuItem* item = ShotgunReloadMenuItemAt(g_menuSub, digit);
-	if (!item) return true;
-	switch (item->action) {
-	case ShotgunReloadMenuAction::TogglePump: s_holdToFire.reloadPump = !s_holdToFire.reloadPump; break;
-	case ShotgunReloadMenuAction::ToggleAuto: s_holdToFire.reloadAuto = !s_holdToFire.reloadAuto; break;
-	}
-	SaveSettings();
-	Log("menu: shotgunReload pump=%d auto=%d", s_holdToFire.reloadPump ? 1 : 0, s_holdToFire.reloadAuto ? 1 : 0);
-	EngClientCmd("play buttons/button14");
-	return true;
 }

@@ -49,7 +49,7 @@ HOST = source("skeeto_client_runtime.cpp")
 SHELL_HEADER = source("skeeto_menu_shell_pages.h")
 INTERACT_HEADER = source("skeeto_interact_scan_menu.h")
 XHAIR_HEADER = source("skeeto_xhair_menu.h")
-HOLD_HEADER = source("skeeto_hold_to_fire_menu.h")
+HOLD_MENU = source("skeeto_hold_to_fire_menu.cpp")
 
 _engine_paint = function_body(HOST, "void __fastcall Hooked_EnginePaint(")
 ROUTES = menu_routes.load()
@@ -66,9 +66,9 @@ _tab_key = function_body(source("skeeto_tab_board_menu.cpp"), "bool TabBoardHubM
 _force_lookup = function_body(source("skeeto_client_convenience_menu.h"), "const ForceCvarMenuItem* ForceCvarMenuItemAt(")
 _interact_key = function_body(source("skeeto_interact_scan_menu.cpp"), "bool ClientUxScanMenuKey(")
 _xhair_key = function_body(source("skeeto_xhair_menu.cpp"), "bool XhairMenuKey(")
-_hold_key = function_body(source("skeeto_hold_to_fire.cpp"), "bool HoldSemiMenuKey(")
-_shotgun_key = function_body(source("skeeto_hold_to_fire.cpp"), "bool ShotgunReloadMenuKey(")
-_hold_paint = function_body(HOLD_HEADER, "void HoldSemiMenuPaint(")
+_hold_key = function_body(HOLD_MENU, "bool HoldSemiMenuKey(")
+_shotgun_key = function_body(HOLD_MENU, "bool ShotgunReloadMenuKey(")
+_hold_paint = function_body(HOLD_MENU, "void HoldSemiMenuPaint(")
 
 
 root_items = table_body(source("skeeto_menu_shell_pages.h"), "kMenuRootItems")
@@ -268,27 +268,49 @@ for relative in (
     "nativeui/skeeto_nativeui_game_menu.h",
     "ui_esc/skeeto_escui_editor.cpp",
     "ui_esc/skeeto_ui_esc_menu.h",
+    "ui_esc/skeeto_ui_esc_menu.cpp",
     "ui_main/skeeto_ui_main_menu.h",
-    "view/skeeto_viewmodel_runtime.cpp",
+    "ui_main/skeeto_ui_main_menu.cpp",
 ):
     MENU_SOURCES[relative] = source(relative)
-_action_switch_count = 0
-for filename, menu_paint in MENU_SOURCES.items():
-    if not filename.endswith((".h", ".inl")):
-        continue
-    for switch in re.finditer(r"switch\s*\(([^)]*action)[^)]*\)\s*\{", menu_paint):
-        body = cpp_block(menu_paint[switch.start():], r"^switch", label=filename)
-        if "line(" not in body and "swprintf" not in body:
-            continue
-        _action_switch_count += 1
-        if "CampaignOutlineMenuAction::" in body:
-            for action in ("Car", "Witch", "TankBody", "CarColor", "WitchColor", "TankBodyColor", "Range"):
-                assert f"case CampaignOutlineMenuAction::{action}:" in body
-            outline_paint = function_body(source("skeeto_interact_scan_menu.cpp"), "void CampaignOutlineMenuPaint(")
-            assert 'const wchar_t* value = L""' in outline_paint, "fresh text state for each outline row"
-        else:
-            assert re.search(r"\bdefault\s*:", body), (filename, "renderer lacks a fallback", switch.group(1))
-assert _action_switch_count, "expected action-based menu renderers"
+
+
+def renderer_gaps(sources: dict[str, str]) -> list[str]:
+    """A switch that formats a row needs a fallback or exhaustive typed cases."""
+    enums = {}
+    for text in sources.values():
+        for name, contents in re.findall(r"\benum\s+class\s+(\w+)[^;{}]*\{([^{}]*)\}", text):
+            contents = re.sub(r"//[^\n]*|/\*.*?\*/", "", contents, flags=re.S)
+            enums[name] = set(re.findall(r"(?:^|,)\s*(\w+)", contents))
+
+    gaps = []
+    for filename, text in sources.items():
+        for switch in re.finditer(r"switch\s*\(([^)]*action)[^)]*\)\s*\{", text):
+            body = cpp_block(text[switch.start():], r"^switch", label=filename)
+            if not re.search(r"\b(?:Line|swprintf_s?|wcscpy_s?|wcsncpy_s?|MenuOnOff)\s*\(", body):
+                continue
+            if re.search(r"\bdefault\s*:", body):
+                continue
+            cases = re.findall(r"\bcase\s+(\w+)::(\w+)\s*:", body)
+            kinds = {kind for kind, _ in cases}
+            if len(kinds) != 1 or not kinds <= enums.keys():
+                gaps.append(f"{filename} {switch.group(1)} lacks a fallback")
+                continue
+            kind, = kinds
+            missing = enums[kind] - {value for _, value in cases}
+            if missing:
+                gaps.append(f"{filename} {kind} missing {sorted(missing)}")
+    return gaps
+
+
+_outline = function_body(source("skeeto_interact_scan_menu.cpp"), "void CampaignOutlineMenuPaint(")
+assert 'const wchar_t* value = L""' in _outline, "fresh text state for each outline row"
+_row_gaps = renderer_gaps(MENU_SOURCES)
+assert not _row_gaps, _row_gaps
+# Make the check fail on an actual painter if a new row has no formatting branch.
+_broken = {name: text.replace("case CampaignOutlineMenuAction::TankBodyColor:", "")
+           for name, text in MENU_SOURCES.items()}
+assert any("TankBodyColor" in failure for failure in renderer_gaps(_broken))
 
 # Hit feedback had been the renderer/input fallthrough for every otherwise
 # unhandled page. Keep its rows explicit and use the same table for both paths.
@@ -639,14 +661,14 @@ for page, painter in {
 assert "kViewRollMenuItems[]" in INTERACT_HEADER
 assert "ViewRollMenuItemAt(g_menuSub, digit)" in _interact_key
 for _owner_header, _owner_key, _table, _at in (
-    (HOLD_HEADER, _shotgun_key, "kShotgunReloadMenuItems[]", "ShotgunReloadMenuItemAt(g_menuSub, digit)"),
+    (HOLD_MENU, _shotgun_key, "kShotgunReloadMenuItems[]", "MenuRowAt(kShotgunReloadMenuItems, g_menuSub, digit)"),
     (XHAIR_HEADER, _xhair_key, "kXhairTpMenuItems[]", "XhairTpMenuItemAt(g_menuSub, digit)"),
     (INTERACT_HEADER, _interact_key, "kDissolveMenuItems[]", "DissolveMenuItemAt(g_menuSub, digit)"),
     (INTERACT_HEADER, _interact_key, "kAcidOutlineMenuItems[]", "AcidOutlineMenuItemAt(g_menuSub, digit)"),
 ):
     assert _table in _owner_header, f"missing {_table}"
     assert _at in _owner_key, f"missing {_at}"
-assert "kHoldSemiMenuItems[]" in HOLD_HEADER
+assert "kHoldSemiMenuItems[]" in HOLD_MENU
 assert "kHoldSemiMenuItems[i]" in _hold_paint and "kHoldSemiMenuItems[digit - 1]" in _hold_key, (
     "hold-to-fire paint and key must share the ordered table"
 )
@@ -734,7 +756,7 @@ for _stem, _owner, _paint_fn, _key_body in _SETUP_ACTION_TABLES:
     _unit = locate(_owner + ".cpp")
     _code = _header + "\n" + source(_unit.name) if _unit.is_file() else _header
     _paint_body = function_body(_code, f"void {_paint_fn}(")
-    _tbody = table_body(_header, _table_name)
+    _tbody = table_body(_code, _table_name)
     _actions = re.findall(rf"{_action_enum}::(\w+)", _tbody)
     assert _actions, f"no actions in {_table_name}"
     assert _table_name in _paint_body, f"paint must iterate {_table_name}"

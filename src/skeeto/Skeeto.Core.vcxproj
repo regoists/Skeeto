@@ -518,12 +518,14 @@
     <!-- core/menu/pages/ -->
     <ClCompile Include="core\menu\pages\skeeto_boss_alert_menu.cpp" />
     <ClCompile Include="core\menu\pages\skeeto_damage_notice_menu.cpp" />
+    <ClCompile Include="core\menu\pages\skeeto_hold_to_fire_menu.cpp" />
     <ClCompile Include="core\menu\pages\skeeto_infected_hud_menu.cpp" />
     <ClCompile Include="core\menu\pages\skeeto_macro_menu.cpp" />
     <ClCompile Include="core\menu\pages\skeeto_memory_hud_menu.cpp" />
     <ClCompile Include="core\menu\pages\skeeto_netgraph_hud_menu.cpp" />
     <ClCompile Include="core\menu\pages\skeeto_presence_hud_menu.cpp" />
     <ClCompile Include="core\menu\pages\skeeto_tps_aim_menu.cpp" />
+    <ClCompile Include="core\menu\pages\skeeto_viewmodel_menu.cpp" />
     <ClCompile Include="core\menu\pages\skeeto_world_hud_menu.cpp" />
     <!-- core/menu/shell/ -->
     <ClCompile Include="core\menu\shell\skeeto_menu_language.cpp" />
@@ -555,7 +557,7 @@
     <EnglishSource Include="core\shared\ui_en\*.inc" />
     <UiIdHeader Include="@(EnglishSource->'core\shared\ui_ids\%(Filename).generated.h');core\shared\ui_ids\count.generated.h" />
     <OrphanedUiIdHeader Include="core\shared\ui_ids\*.generated.h" Exclude="@(UiIdHeader)" />
-    <MenuSource Include="core\**\skeeto_*_menu.cpp;core\menu\shell\*.inl;core\menu\shell\skeeto_menu_shell_pages.cpp;core\menu\shell\skeeto_menu_input_runtime.cpp;core\menu\shell\skeeto_menu_paint_engine.cpp;core\view\skeeto_viewmodel_runtime.cpp;core\clientux\system\skeeto_bot_names.cpp;core\navigation\skeeto_navigation\supply_radar\runtime.h" />
+    <MenuSource Include="core\**\skeeto_*_menu.cpp;core\menu\shell\*.inl;core\menu\shell\skeeto_menu_shell_pages.cpp;core\menu\shell\skeeto_menu_input_runtime.cpp;core\menu\shell\skeeto_menu_paint_engine.cpp;core\clientux\system\skeeto_bot_names.cpp;core\navigation\skeeto_navigation\supply_radar\runtime.h" />
     <MenuSource Include="core\*.h;core\*.inc;core\menu\shell\*.h;core\menu\shell\*.inc;core\menu\pages\*.h;core\menu\pages\*.inl;core\hud\team\*.h;core\hud\world\*.h;core\hud\ammo\*.h;core\hud\satellite\*.h;core\clientux\combat\*.h;core\clientux\scan\*.h;core\clientux\listen\*.h;core\clientux\system\*.h;core\view\*.h;core\killfeed\*.h;core\killfeed\*.inl;core\tab\*.h;core\nativeui\*.h;core\ui_main\*.h;core\ui_esc\*.h;core\navigation\*.h;core\bus\*.h;core\bus\helpers\*.h;core\bus\commands\*.h;core\bus\skeeto_proxy.cpp;core\bus\skeeto_client_runtime.cpp"
                 Exclude="$(GeneratedVersion);$(GeneratedMenu);core\skeeto_version.generated.h;core\menu\shell\skeeto_menu_catalog.generated.inc" />
   </ItemGroup>

@@ -691,7 +691,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	FeedbackPickerPump();
 	FeedbackPickerPreviewPump();
 	MainUiQuickTestLoadoutPump();
-	ViewModelGamePump();
+	ViewModelGamePump(g_menuVisible && !g_menuParked && g_menuPage == kMenuPageViewModel);
 	WModelScaleGamePump();
 	LastMusicPaintPump(); // Driver-only: bounded roster sampling, no HUD or sound hook.
 	const bool gameUiVisibleNow = EngGameUiVisible();

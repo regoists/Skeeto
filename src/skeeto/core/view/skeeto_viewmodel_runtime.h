@@ -1,38 +1,32 @@
 #pragma once
 
 #include "view/skeeto_skviewmodel.h"
-#include "shared/skeeto_ui_text.h"
 
 #include <cstddef>
 
-enum class ViewModelMenuAction {
-    Enabled, PosX, PosY, PosZ, Pitch, Yaw, Roll, MoveStep, AngleStep,
-    PivotX, PivotY, PivotZ, Scale, Slot, ResetPosition, ResetRotation, ResetAll, Mirror, MirrorModel, Reload
+enum class ViewModelStatus {
+    Initial, Loading, Ready, Saving, Saved, Edited, LoadError, SaveError, HookError,
+    Capacity, Busy, MirrorError, MirrorConflict
+};
+enum class ViewModelAxis { PosX, PosY, PosZ, Pitch, Yaw, Roll, PivotX, PivotY, PivotZ, Scale };
+enum class ViewModelReset { Position, Rotation, All };
+
+// Paint only. The binding and profile stay owned by the runtime.
+struct ViewModelPreview {
+    const wchar_t* label;
+    const skviewmodel::Pose* pose;
+    ViewModelStatus status;
+    float Value(ViewModelAxis axis) const;
 };
 
-struct ViewModelMenuItem {
-    UiToken label;
-    const wchar_t* fallback;
-    ViewModelMenuAction action;
-};
+ViewModelPreview ViewModelInspect(bool secondary);
+void ViewModelAdjustPose(bool secondary, ViewModelAxis axis, int direction, bool fine);
+void ViewModelToggleModelMirror(bool secondary);
+void ViewModelResetPose(bool secondary, ViewModelReset part);
+void ViewModelRequestReload();
+void ViewModelRequestSave();
+void ViewModelGamePump(bool editing);
 
-void ViewModelGamePump();
-void ViewModelHeldEditPump();
-
-void ViewModelMenuKey(int digit);
-void ViewModelMenuAdjust(int direction);
-const skviewmodel::Pose* ViewModelMenuPose();
-const wchar_t* ViewModelMenuModelName();
-const wchar_t* ViewModelStatusText();
-skviewmodel::Pose* ViewModelEditablePose();
-
-int ViewModelMenuPageCount();
-const ViewModelMenuItem* ViewModelMenuItemAt(int sub, int digit);
-
-int ViewModelEditSlot();
-bool ViewModelGlobalMirrorActive();
-
-void ViewModelPublishMirrorCommand(int action);
 void ViewModelConsoleMirror(int* cmd);
 
 void ViewModelFormatProcessStats(char* line, size_t cap);
