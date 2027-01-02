@@ -2,13 +2,8 @@
 
 // CF 生化/挑战击杀反馈独立页面：沿用旧 2.2.23-1 的 18 项 2 页布局。
 #include "menu/shell/skeeto_menu_page.h"
-#include "menu/shell/skeeto_menu_navigate.h"
-#include "menu/shell/skeeto_menu_layout.h"
-#include "menu/shell/skeeto_menu_pages.h"
 #include "shared/ui_ids/feedback.generated.h"
 #include "clientux/combat/skeeto_cf_feedback_runtime.h"
-#include "skeeto_version.generated.h"
-#include <Windows.h>
 #include <algorithm>
 
 enum class CfFeedbackMenuAction : unsigned char {
@@ -84,66 +79,5 @@ static int* CfFeedbackValuePtr(CfFeedbackMenuAction action) {
 bool CfFeedbackMenuKey(int digit);
 bool CfFeedbackMenuAdjust(int dir);
 
-template <class Line, class Rule, class Footer, class PageNav, class OnOff, class Col>
-void CfFeedbackMenuPaint(Line line, Rule rule, Footer footerNav, PageNav pageNav,
-	COLORREF cTitle, COLORREF cText, COLORREF cMuted, COLORREF cAdjust,
-	OnOff onoff, Col col) {
-	if (g_menuPage != kMenuPageCfFeedback) return;
-	wchar_t buf[192]{};
-	swprintf_s(buf, 192, UiText(UiId::CfHudTitle, L"CF 生化/挑战击杀反馈  v%s"), SKEETO_VERSION_W);
-	line(10, cTitle, buf);
-	rule();
-	int y = 48;
-	const int lh = MenuDesignLineH();
-	const int begin = g_menuSub * kMenuItemsPerPage;
-	const int end = (std::min)(begin + kMenuItemsPerPage, (int)_countof(kCfFeedbackMenuItems));
-	for (int i = begin; i < end; ++i) {
-		const int digit = i - begin + 1;
-		const CfFeedbackMenuItem& item = kCfFeedbackMenuItems[i];
-		MenuRowStyle rowColor = cText;
-		buf[0] = L'\0';
-		switch (item.action) {
-		case CfFeedbackMenuAction::Enabled:
-			swprintf_s(buf, 192, UiText(item.id, item.text), onoff(g_cfFeedbackMode != 0));
-			rowColor = col(g_cfFeedbackMode != 0);
-			break;
-		case CfFeedbackMenuAction::Mode: {
-			if (!g_cfFeedbackMode) rowColor = cMuted;
-			const wchar_t* names[] = {
-				UiText(UiId::CfHudArena, L"关闭"),
-				UiText(UiId::CfHudBio, L"生化"),
-				UiText(UiId::CfHudChallenge, L"挑战")};
-			swprintf_s(buf, 192, UiText(item.id, item.text), names[g_cfFeedbackMode]);
-			break;
-		}
-		case CfFeedbackMenuAction::Scope: {
-			const wchar_t* names[] = {
-				UiText(UiId::CfHudAll, L"普通和特感"),
-				UiText(UiId::CfHudCommon, L"仅普通感染者"),
-				UiText(UiId::CfHudSpecial, L"仅特殊感染者")};
-			swprintf_s(buf, 192, UiText(item.id, item.text), names[g_cfFeedbackScope]);
-			break;
-		}
-		case CfFeedbackMenuAction::Defense:
-			swprintf_s(buf, 192, UiText(item.id, item.text), onoff(g_cfDefense));
-			rowColor = col(g_cfDefense);
-			break;
-		case CfFeedbackMenuAction::Preview:
-		case CfFeedbackMenuAction::Reset:
-			wcsncpy_s(buf, 192, UiText(item.id, item.text), _TRUNCATE);
-			break;
-		default: {
-			int* v = CfFeedbackValuePtr(item.action);
-			swprintf_s(buf, 192, UiText(item.id, item.text), v ? *v : 0);
-			break;
-		}
-		}
-		if (!CfFeedbackImmediateAction(item.action))
-			rowColor = MenuChoiceLabel(buf, _countof(buf), digit, cAdjust);
-		MenuRenumberItem(buf, _countof(buf), digit);
-		line(y, rowColor, buf);
-		y += lh + 2;
-	}
-	footerNav();
-	pageNav(MenuPageCountForItems((int)_countof(kCfFeedbackMenuItems)));
-}
+struct MenuPagePaint;
+void CfFeedbackMenuPaint(MenuPagePaint& ui);

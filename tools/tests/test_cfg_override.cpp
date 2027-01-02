@@ -2,8 +2,11 @@
 #include "bus/helpers/skeeto_cvar.h"
 #include "platform/skeeto_game_paths.h"
 #include "bus/helpers/skeeto_engine_commands.h"
+#include "clientux/system/skeeto_cfg_override_impl.h"
 #include "menu/pages/skeeto_cfg_override_menu.h"
 #include "settings/skeeto_settings_registry.h"
+#include "menu/shell/skeeto_menu_page_ids.h"
+#include <Windows.h>
 #include <cassert>
 #include <cstring>
 #include <string>

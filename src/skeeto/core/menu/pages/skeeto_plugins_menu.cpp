@@ -1,4 +1,7 @@
 #include "menu/pages/skeeto_plugins_menu.h"
+#include "menu/shell/skeeto_menu_page.h"
+#include "menu/shell/skeeto_menu_page_paint.h"
+#include "menu/shell/skeeto_menu_layout.h"
 #include "menu/pages/skeeto_plugins_menu_runtime.h"
 #include "shared/ui_ids/common.generated.h"
 #include "shared/ui_ids/script.generated.h"
@@ -8,7 +11,6 @@
 #include "menu/shell/skeeto_menu_input_runtime.h"
 #include "menu/shell/skeeto_menu_navigate.h"
 #include "settings/skeeto_menu_shell_settings.h"
-#include "menu/shell/skeeto_menu_pages.h"
 
 unsigned g_pluginMenuSlot = 0;
 static unsigned g_pluginMenuDepth = 0;
@@ -180,4 +182,93 @@ bool PluginHubMenuAdjust(int direction) {
 	const double value = fmin(row.max, fmax(row.min, row.value + direction * row.step));
 	if (value != row.value) skplugins::RequestAction(row.id, value);
 	return true;
+}
+
+void PluginHubMenuPaint(MenuPagePaint& ui) {
+	if (g_menuPage != kMenuPagePluginPlatform && g_menuPage != kMenuPagePluginPage) return;
+	wchar_t text[320]{};
+	if (g_menuPage == kMenuPagePluginPlatform) {
+		ui.Line(10, ui.cTitle, UiText(UiId::PluginPlatformTitle, L"Skeeto插件平台"));
+		ui.Rule();
+		const int count = 1 + (int)skplugins::Count();
+		for (int row = 0; row < kMenuItemsPerPage; ++row) {
+			const int index = g_menuSub * kMenuItemsPerPage + row;
+			if (index >= count) break;
+			if (index == 0) {
+				swprintf_s(text, UiText(UiId::PluginStartupOption, L"[%d] 启动时加载插件 %s"), row + 1,
+				    MenuOnOff(g_optPluginPlatform));
+				ui.Line(52 + row * 30, MenuToggleStyle(g_optPluginPlatform), text);
+			} else {
+				const auto& plugin = *skplugins::At((unsigned)index - 1);
+				swprintf_s(text, L"[%d] %s %s  [%s]", row + 1, PluginMenuName(plugin), plugin.version,
+				    PluginStateText(plugin.state));
+				ui.Line(52 + row * 30, ui.cText, text);
+			}
+		}
+		int hintY = SurfWrapDesign(338, ui.cHint,
+		    UiText(UiId::PluginRestartHint, L"装载开关下次启动生效；已载入插件需完全退出游戏才会移除。"),
+		    MenuHintGap());
+		hintY = SurfWrapDesign(hintY, ui.cHint,
+		    UiText(UiId::PluginLaunchHint, L"启动项 -skeeto_plugin_platform 0/1 只覆盖本次启动，不改保存的开关。"),
+		    MenuHintGap());
+		ui.Line(hintY, ui.cHint,
+		    skplugins::Loading() ? UiText(UiId::PluginLoading, L"正在装载插件")
+		    : skplugins::Started()
+		        ? UiText(UiId::PluginSessionOn, L"本进程已启动平台；入口 DLL 放在 bin\\skeeto\\plugins\\。")
+		        : UiText(UiId::PluginSessionOff, L"本进程未启动平台，不会扫描插件目录或执行插件。"));
+		hintY += MenuDesignLineH() + 6;
+		if (skplugins::ScanError()) {
+			swprintf_s(text, UiText(UiId::PluginScanError, L"插件目录读取失败，系统错误码：%u"),
+			    skplugins::ScanError());
+			ui.Line(hintY, ui.cAdjust, text);
+		} else if (skplugins::Limited())
+			ui.Line(hintY, ui.cAdjust,
+			    UiText(UiId::PluginLimitHint, L"入口数量超过上限；本次最多处理 32 个 DLL。"));
+		else if (!skplugins::Count() && skplugins::Started() && !skplugins::Loading())
+			ui.Line(hintY, ui.cMuted, UiText(UiId::PluginEmpty, L"未发现插件入口 DLL。"));
+		ui.PageNav(PluginMenuPageCount(g_menuPage));
+		ui.Footer();
+		return;
+	}
+	const auto* plugin = skplugins::At(g_pluginMenuSlot);
+	if (!plugin) {
+		ui.Line(10, ui.cTitle, UiText(UiId::PluginPlatformTitle, L"Skeeto插件平台"));
+		ui.Rule();
+		ui.Footer();
+		return;
+	}
+	const bool ready = PluginMenuSnapshotReady();
+	const auto& page = skplugins::CurrentPage();
+	ui.Line(10, ui.cTitle, ready ? page.title : PluginMenuName(*plugin));
+	ui.Rule();
+	if (ready && !skplugins::Pending())
+		for (int row = 0; row < kMenuItemsPerPage; ++row) {
+			const int index = g_menuSub * kMenuItemsPerPage + row;
+			if (index >= (int)page.count) break;
+			const auto& item = page.items[index];
+			wchar_t value[160]{};
+			PluginMenuValue(item, value);
+			swprintf_s(text, L"[%d] %s  %s", row + 1, item.label, value);
+			MenuRowStyle color = ui.cText;
+			if (item.flags & SKT_MENU_DISABLED || item.type == SKT_MENU_INFO)
+				color = ui.cMuted;
+			else if (item.type == SKT_MENU_NUMBER)
+				color = MenuAdjustLabel(text, _countof(text), index == g_pluginMenuSelection, ui.cAdjust);
+			else if (item.type == SKT_MENU_TOGGLE)
+				color = MenuToggleStyle(item.value != 0);
+			ui.Line(52 + row * 30, color, text);
+		}
+	else
+		ui.Line(52, ui.cMuted,
+		    skplugins::Pending() ? UiText(UiId::PluginWorking, L"正在更新插件菜单")
+		    : plugin->hasMenu    ? PluginStateText(plugin->state)
+		                         : UiText(UiId::PluginNoMenu, L"此插件未提供菜单页。"));
+	swprintf_s(text, UiText(UiId::PluginAttribution, L"作者：%s    版本：%s"), plugin->author, plugin->version);
+	ui.Line(338, ui.cHint, text);
+	swprintf_s(text, UiText(UiId::PluginResult, L"状态：%s    返回码：%u"), PluginStateText(plugin->state),
+	    plugin->error);
+	ui.Line(371, ui.cHint, text);
+	ui.Line(404, ui.cHint, UiText(UiId::PluginKeysHint, L"数字键操作；数值项先选中再 -/+；R 刷新；0 返回。"));
+	ui.PageNav(PluginMenuPageCount(g_menuPage));
+	ui.Footer();
 }

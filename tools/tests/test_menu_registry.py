@@ -61,7 +61,7 @@ _feature_key = function_body(source("skeeto_client_feature_menu.cpp"), "bool Cli
 _sound_key = function_body(source("skeeto_sound_volume_menu.cpp"), "bool SoundVolumeMenuKey(")
 _crash_key = function_body(source("skeeto_crash_guard_menu.cpp"), "bool CrashGuardHubMenuKey(")
 overlay_root_key = function_body(source("skeeto_overlay_hud_menu.cpp"), "bool OverlayHudHubMenuKey(")
-_tab_paint = function_body(source("skeeto_tab_board_menu.h"), "void TabBoardHubMenuPaint(")
+_tab_paint = function_body(source("skeeto_tab_board_menu.cpp"), "void TabBoardHubMenuPaint(")
 _tab_key = function_body(source("skeeto_tab_board_menu.cpp"), "bool TabBoardHubMenuKeyImpl(")
 _force_lookup = function_body(source("skeeto_client_convenience_menu.h"), "const ForceCvarMenuItem* ForceCvarMenuItemAt(")
 _interact_key = function_body(source("skeeto_interact_scan_menu.cpp"), "bool ClientUxScanMenuKey(")
@@ -176,7 +176,7 @@ assert "ThrowLand" not in combat_items, "throw preview belongs only to world HUD
 # Throw-land and Necola rows paint/key in their page modules, not MenuPaintEngine.
 throw_paint = function_body(source("skeeto_client_feature_menu.h"), "void ClientFeatureHubMenuPaint(")
 throw_keys = _feature_key
-necola_paint = function_body(source("skeeto_platform_menu.h"), "void NecolaStartupMenuPaint(")
+necola_paint = function_body(source("skeeto_platform_menu.cpp"), "void NecolaStartupMenuPaint(")
 necola_key = function_body(source("skeeto_platform_menu.cpp"), "bool PlatformMenuKey(")
 for action in throw_actions:
     assert f"case ThrowLandMenuAction::{action}:" in throw_paint
@@ -209,7 +209,7 @@ for action in world_actions:
 
 sound_indices = list(map(int, re.findall(r"\{\s*(\d+)\s*,\s*UiId::SoundVolume", sound_items)))
 assert sound_indices == list(range(17)), "sound volume rows must remain aligned with setting indices"
-sound_paint = function_body(source("skeeto_sound_volume_menu.cpp"), "void SoundVolumeMenuPaintPage(")
+sound_paint = function_body(source("skeeto_sound_volume_menu.cpp"), "void SoundVolumeMenuPaint(")
 assert "SoundVolumeMenuItemAt(g_menuSub, row)" in sound_paint
 assert "SoundVolumeMenuItemAt(g_menuSub, digit - 1)" in source("skeeto_sound_volume_menu.cpp"), "sound volume paint and input must share row lookup"
 assert_shared_menu_lookup('skeeto_safe_music_menu', 'SafeMusicTrackIndexAt(g_menuSub, row + 1)', 'SafeMusicTrackIndexAt(g_menuSub, digit)')
@@ -251,10 +251,9 @@ assert "SoundVolumeAuxItemForSelection(g_soundVolumeAuxSel)" in aux_adjust_body
 assert "g_soundVolumeAuxSel == 3" not in aux_adjust_body
 assert "g_soundVolumeAuxSel == 2" not in aux_adjust_body
 assert "SoundVolumeAuxSelectedStep(g_soundVolumeAuxSel)" in source("skeeto_sound_volume_menu.cpp")
-assert "MenuAdjustLabel(buf, _countof(buf), item->settingIndex == g_soundVolumeMenuSel, cAdjust)" in sound_paint
-assert re.search(r"aux->selectionIndex >= 0\s*\? MenuAdjustLabel\(buf, _countof\(buf\), aux->selectionIndex == g_soundVolumeAuxSel, cAdjust\)\s*:\s*cText", sound_paint)
+assert "MenuAdjustLabel(buf, _countof(buf), item->settingIndex == g_soundVolumeMenuSel, ui.cAdjust)" in sound_paint
+assert re.search(r"aux->selectionIndex >= 0\s*\? MenuAdjustLabel\(buf, _countof\(buf\), aux->selectionIndex == g_soundVolumeAuxSel, ui\.cAdjust\)\s*:\s*ui\.cText", sound_paint)
 
-# Row renderers moved out of MenuPaintEngine into menu page headers.
 # An unhandled action must not reuse the previous row's text.
 # Scan real menu owners per file, including the numbered tables owned by
 # UI/feature domains rather than menu/. The ESC editor table is an explicit
@@ -367,7 +366,7 @@ for ui_id, digit, mod_name in re.findall(r'\{\s*UiId::(\w+)\s*, L"(\[\d+\] )[^"]
 
 assert "kMenuPageDamageKillHud" not in script_items
 assert ROUTES["kMenuPageSkeetoScript"].pages == "SkeetoScriptMenuPageCount()"
-script_labels = re.findall(r"SkeetoScriptMenuLabel\(\s*(\d+)\s*,\s*(\d+)\s*\)", source("skeeto_skeeto_script_menu.h"))
+script_labels = re.findall(r"SkeetoScriptMenuLabel\(\s*(\d+)\s*,\s*(\d+)\s*\)", source("skeeto_skeeto_script_menu.cpp"))
 assert {("0", "1"), ("1", "6"), ("1", "7")} <= set(script_labels)
 assert "SkeetoScriptMenuItemAt(g_menuSub, digit)" in _script_key
 assert "SkeetoScriptMenuAction::OpenCampaignCompletion, kMenuPageRouteProgressHud" in script_items
@@ -400,8 +399,8 @@ assert [row[2:] for row in survivor_rows if row[2].endswith(("::SelectBrightness
 ]
 assert ROUTES["kMenuPageSurvivorGlow"].pages == "SurvivorGlowMenuPageCount()"
 assert "SurvivorGlowMenuItemAt(g_menuSub, digit)" in source("skeeto_survivor_glow_menu.cpp")
-assert "SurvivorGlowMenuCharacterPage(g_menuSub)" in SURVIVOR_GLOW_MENU, "paint, adjustment, and page hints must use the survivor page descriptor"
-assert "SurvivorGlowMenuPageCount()" in function_body(SURVIVOR_GLOW_MENU, "void SurvivorGlowMenuPaint(")
+assert "SurvivorGlowMenuCharacterPage(g_menuSub)" in source("skeeto_survivor_glow_menu.cpp"), "paint, adjustment, and page hints must use the survivor page descriptor"
+assert "SurvivorGlowMenuPageCount()" in function_body(source("skeeto_survivor_glow_menu.cpp"), "void SurvivorGlowMenuPaint(")
 local_debug_paint = function_body(source("skeeto_local_listen_menu.cpp"), "void LocalDebugCvarsMenuPaint(MenuPagePaint& ui) {")
 assert "LocalDebugMenuPageCount()" in local_debug_paint
 assert "SurvivorGlowMenuPageCount()" not in local_debug_paint
@@ -443,7 +442,7 @@ assert ROUTES["kMenuPageCareerArchive"].pages == "CareerArchiveSectionCount()"
 assert re.findall(r"CareerArchiveSection::(\w+)", career_sections) == [
     "Overview", "Team", "Weapons", "SurvivorsAndModes"
 ]
-assert "CareerArchiveSectionAt(g_menuSub)" in source("skeeto_career_archive_menu.h")
+assert "CareerArchiveSectionAt(g_menuSub)" in source("skeeto_career_archive_menu.cpp")
 for page in ("NavDisplay", "NavSupplies", "NavWeapons"):
     assert ROUTES["kMenuPage" + page].pages == "NavMenuPageCount(page)"
 assert "kNavSuppliesFirstSetting" in source("skeeto_navigation_menu.h") and "kNavSuppliesEndSetting" in source("skeeto_navigation_menu.h")
@@ -487,7 +486,7 @@ assert re.findall(r"OverlayHudEditAction::(\w+)", overlay_reload_items) == [
 assert re.findall(r"OverlayHudEditAction::(\w+)", overlay_fire_items) == [
     "ToggleEnabled", "ToggleFireReload", "ToggleFireRecovery", "CycleFireSide", "AdjustSize", "Reset"
 ]
-overlay_paint = function_body(source("skeeto_overlay_hud_menu.h"), "void OverlayHudHubMenuPaint(")
+overlay_paint = function_body(source("skeeto_overlay_hud_menu.cpp"), "void OverlayHudHubMenuPaint(")
 assert "OverlayHudEditMenuItemAt(*editPage, g_menuSub, digit)" in overlay_paint
 assert "OverlayHudEditMenuItemAt(*editPage, g_menuSub, digit)" in overlay_root_key
 for action in set(re.findall(r"OverlayHudEditAction::(\w+)", overlay_ammo_items + overlay_reload_items + overlay_fire_items)):
@@ -508,13 +507,13 @@ assert ROUTES["kMenuPageSafeMusic"].pages == "MenuRowPages(kSafeMusicMenuItems)"
 assert re.findall(r"SiWarningMenuAction::(\w+)", si_warning_items) == [
     "ToggleSpawn", "ToggleProximity", "CycleStyle", "AdjustSize", "ResetPosition",
 ]
-assert "kSiWarningMenuItems[i].action" in SI_WARNING_MENU
+assert "kSiWarningMenuItems[i].action" in source("skeeto_si_warning_hud_menu.cpp")
 assert ROUTES["kMenuPageSiWarningHud"].key == "SiWarningHudMenuKey"
 assert ROUTES["kMenuPageSiWarningHud"].pages == "MenuRowPages(kSiWarningMenuItems)"
 assert re.findall(r"WorldNamesMenuAction::(\w+)", world_names_items) == [
     "ToggleVisible", "CycleColor", "AdjustSize", "ResetStyle",
 ]
-assert "kWorldNamesMenuItems[i].action" in WORLD_NAMES_MENU
+assert "kWorldNamesMenuItems[i].action" in source("skeeto_world_names_menu.cpp")
 assert ROUTES["kMenuPageWorldNamesColor"].key == "WorldNamesMenuKey"
 assert ROUTES["kMenuPageWorldNamesColor"].pages == "MenuRowPages(kWorldNamesMenuItems)"
 assert re.findall(r"ChapStatsMenuAction::(\w+)", chap_stats_items) == [

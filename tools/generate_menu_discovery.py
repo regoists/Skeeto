@@ -360,27 +360,13 @@ def build(*, table_targets=None, labels=None):
         if re.fullmatch(r'-?\d+', value): return int(value)
         raise ValueError('Nonconstant menu page: ' + value)
     paint = body(source, r'^(?:static\s+)?void MenuPaintEngine\(\)\s*\{')
-    for aux in (
-        "skeeto_navigation_menu.h",
-        "skeeto_custom_hud_hub_menu.h",
-        "skeeto_fastload_menu.h",
-        "skeeto_nativeui_game_menu.h",
-        "skeeto_elim_menu.h",
-    ):
-        path = resolve_core_asset(aux)
-        if path.exists():
-            paint += "\n" + path.read_text(encoding="utf-8-sig")
     key = body(source, r'^(?:static\s+)?void MenuProcessKeyImpl\(int digit\)\s*\{')
-    for aux in (
-        "skeeto_navigation_menu.cpp",
-        "skeeto_custom_hud_hub_menu.cpp",
-        "skeeto_fastload_menu.cpp",
-        "skeeto_nativeui_game_menu.cpp",
-        "skeeto_elim_menu.cpp",
-    ):
-        path = resolve_core_asset(aux)
-        if path.exists():
-            key += "\n" + path.read_text(encoding="utf-8-sig")
+    # Branch-style pages contribute both titles and key destinations.
+    for owner in ("navigation", "custom_hud_hub", "fastload", "elim"):
+        implementation = resolve_core_asset(f"skeeto_{owner}_menu.cpp").read_text(encoding="utf-8-sig")
+        paint += "\n" + implementation
+        key += "\n" + implementation
+    paint += "\n" + resolve_core_asset("skeeto_nativeui_game_menu.h").read_text(encoding="utf-8-sig")
     branches = page_branches(paint, constants)
     key_branches = page_branches(key, constants)
     def numbered_target(page, sub, digit):

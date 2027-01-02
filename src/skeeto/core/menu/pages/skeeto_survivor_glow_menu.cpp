@@ -1,4 +1,12 @@
 #include "menu/pages/skeeto_survivor_glow_menu.h"
+#include "menu/shell/skeeto_menu_page.h"
+#include "menu/shell/skeeto_menu_page_paint.h"
+#include "shared/ui_ids/common.generated.h"
+#include "menu/shell/skeeto_menu_layout.h"
+#include "settings/skeeto_listen_local_settings.h"
+#include "bus/helpers/skeeto_surf_helpers.h"
+#include "settings/skeeto_glow_settings.h"
+#include "menu/pages/skeeto_custom_hud_hub_menu.h"
 #include "bus/helpers/skeeto_engine_commands.h"
 #include "shared/skeeto_runtime.h"
 #include "shared/ui_ids/team.generated.h"
@@ -152,4 +160,101 @@ bool SurvivorGlowMenuAdjust(int dir) {
 	else if (g_survivorGlowRenderSel <= 1) SurvivorGlowAdjustRender(dir);
 	else GlowStateCycleSelected(dir);
 	return true;
+}
+
+void SurvivorGlowMenuPaint(MenuPagePaint& ui) {
+	if (g_menuPage != kMenuPageSurvivorGlow) return;
+	wchar_t buf[192]{};
+	swprintf_s(buf, 192, UiText(UiId::Text_825c906a, L"描边设置 (%d/2)"), g_menuSub + 1);
+	ui.Line(10, ui.cTitle, buf);
+	ui.Rule();
+	int y = 82;
+	const bool characters = SurvivorGlowMenuCharacterPage(g_menuSub);
+	ui.Line(48, ui.cAdjust,
+	    characters ? UiText(UiId::Text_b2d70d11, L"按数字选择角色，再用 - / + 实时切换；服务器默认表示完全不覆盖。")
+	               : UiText(UiId::Text_a101ed16, L"按数字选择项目，再用 - / + 调节；原值表示完全不接管该项。"));
+	for (int i = MenuRowBegin(kSurvivorGlowMenuItems, g_menuSub); i < MenuRowEnd(kSurvivorGlowMenuItems, g_menuSub);
+	    ++i) {
+		const SurvivorGlowMenuItem& item = kSurvivorGlowMenuItems[i];
+		const int digit = MenuRowDigit(i);
+		const wchar_t* label = UiText(item.labelId, item.label);
+		MenuRowStyle row = ui.cText;
+		switch (item.action) {
+		case SurvivorGlowMenuAction::SelectSurvivor: {
+			wchar_t value[80]{};
+			SurvivorGlowDescribeW(item.valueIndex, value, 80);
+			swprintf_s(buf, 192, L"[%d] %s%s 【%s】", digit, item.valueIndex == g_survivorGlowSel ? L"> " : L"",
+			    label, value);
+			const int color = g_survivorGlowColor[item.valueIndex];
+			row = color >= 0 ? RGB(color & 0xFF, (color >> 8) & 0xFF, (color >> 16) & 0xFF) : ui.cMuted;
+			break;
+		}
+		case SurvivorGlowMenuAction::ToggleAlways:
+			y += 2;
+			swprintf_s(buf, 192, label, MenuOnOff(g_optSurvivorGlowAlways));
+			row = MenuToggleStyle(g_optSurvivorGlowAlways);
+			break;
+		case SurvivorGlowMenuAction::SelectBrightness:
+			swprintf_s(buf, 192, label, g_survivorGlowRenderSel == item.valueIndex ? L"> " : L"",
+			    g_survivorGlowBrightnessPct);
+			break;
+		case SurvivorGlowMenuAction::SelectBlur:
+			swprintf_s(buf, 192, label, g_survivorGlowRenderSel == item.valueIndex ? L"> " : L"",
+			    g_survivorGlowBlurPct);
+			break;
+		case SurvivorGlowMenuAction::SelectStateColor: {
+			wchar_t value[72]{};
+			GlowStateDescribeW(item.valueIndex, value, 72);
+			swprintf_s(buf, 192, L"[%d] %s%s 【%s】", digit,
+			    g_survivorGlowRenderSel == item.valueIndex + 2 ? L"> " : L"", label, value);
+			const int color = g_glowStateColor[item.valueIndex];
+			row = color >= 0 ? RGB(color & 0xFF, (color >> 8) & 0xFF, (color >> 16) & 0xFF) : ui.cMuted;
+			break;
+		}
+		case SurvivorGlowMenuAction::ResetRenderValues:
+		case SurvivorGlowMenuAction::ResetStateColors:
+			wcsncpy_s(buf, _countof(buf), label, _TRUNCATE);
+			break;
+		default:
+			buf[0] = L'\0';
+			break;
+		}
+		MenuRenumberItem(buf, _countof(buf), digit);
+		if (item.action == SurvivorGlowMenuAction::ResetStateColors) {
+			ui.Line(y + 2, row, buf);
+			y += MenuDesignLineH() + 8;
+			continue;
+		}
+		ui.Line(y, row, buf);
+		y += MenuDesignLineH() + MenuHintGap();
+	}
+	if (characters) {
+		y = SurfWrapDesign(y, ui.cMuted,
+		    UiText(UiId::Text_4fa0bd38, L"复用原版描边，只固定队友描边透明度；不创建模型轮廓、不写实体。"),
+		    MenuHintGap());
+		y = SurfWrapDesign(y, RGB(255, 205, 55),
+		    UiText(UiId::Text_0cc27bc1, L"考虑游戏平衡，写实模式下会限制此功能。"), MenuHintGap());
+		y = SurfWrapDesign(y, ui.cMuted,
+		    UiText(UiId::Text_74feaabf,
+		        L"控制台精确调色示例：skeeto_glow_bill 111 175 69；输入 default 恢复服务器默认。"),
+		    MenuHintGap());
+	} else {
+		y = SurfWrapDesign(y, ui.cMuted,
+		    UiText(UiId::Text_2c679ba6, L"直接使用原版颜色 CVar；不改描边距离、透视规则或实体状态。"),
+		    MenuHintGap());
+		y = SurfWrapDesign(y, ui.cMuted,
+		    UiText(UiId::Text_27c0c340, L"各项独立于常态角色描边；关闭接管后立即恢复启用前的数值。"),
+		    MenuHintGap());
+	}
+	MenuNoteBottom(g_menuContentBottom + MenuDesignLineH() + 10);
+	if (!g_menuLayoutDry) {
+		const int pageCount = SurvivorGlowMenuPageCount();
+		const wchar_t* tip = g_menuSub <= 0               ? UiText(UiId::Text_b825dd88, L"→ 下一页（→键）")
+		                     : g_menuSub >= pageCount - 1 ? UiText(UiId::Text_465c2dbc, L"← 上一页（←键）")
+		                                                  : UiText(UiId::Text_240b755c, L"←/→ 翻页（方向键）");
+		const unsigned long useFont = MenuOutlineTipFont();
+		const int tipY = MenuSy(g_menuFrameDesignH - MenuFooterReserve() - MenuDesignLineH());
+		SurfTextAt(useFont, MenuSx(14), tipY, RGB(255, 56, 56), tip);
+	}
+	ui.Footer();
 }

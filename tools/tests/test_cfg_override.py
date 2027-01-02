@@ -13,6 +13,7 @@ if __name__ == "__main__":
         sources = [Path(__file__).with_suffix(".cpp"),
                    CORE / "clientux/system/skeeto_cfg_override_impl.cpp",
                    CORE / "settings/skeeto_cfg_override_settings.cpp",
+                   Path(__file__).parents[1] / "test_support/menu_input_only.cpp",
                    CORE / "settings/skeeto_settings_registry.cpp",
                    CORE / "settings/skeeto_settings_fields.cpp",
                    CORE / "menu/pages/skeeto_cfg_override_menu.cpp",

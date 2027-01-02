@@ -13,14 +13,13 @@ def fixture():
     settings = read("skeeto_satellite_hud_settings.cpp")
     menu = read("skeeto_hud_nest_menu.cpp")
     rows = read("skeeto_hud_nest_menu.h")
-    start = rows.index("enum class PosScaleHudMenuAction")
     return "\n".join([
         PROVIDERS,
         block(read("skeeto_model_lookup.cpp"), r"^bool LocalIsSpectating\("),
         block(settings, r"^static void SatelliteHudSettingsReset\("),
         "static const SkeetoSettingsField fields[] = {",
         *[line for line in settings.splitlines() if 'SkeetoField("itemhud' in line], "};",
-        rows[start:rows.index("#endif", start)],
+        '#include "menu/pages/skeeto_hud_position_menu.h"',
         block(rows, r"^inline constexpr PosScaleHudMenuItem kItemHudMenuItems") + ";",
         block(menu, r"^bool ItemHudMenuKey\("),
         block(menu, r"^bool ItemHudMenuAdjust\("),

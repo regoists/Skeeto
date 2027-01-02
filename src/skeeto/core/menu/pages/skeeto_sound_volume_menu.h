@@ -1,13 +1,8 @@
 #pragma once
-#include "menu/shell/skeeto_menu_page.h"
-#include "bus/helpers/skeeto_surf_helpers.h"
-#include "shared/ui_ids/audio.generated.h"
-#include "skeeto_version.generated.h"
-#if !defined(SKEETO_CLIENT_RUNTIME_MENU_IDS)
-#include "menu/shell/skeeto_menu_pages.h"
-#endif
-#include <Windows.h>
 
+#include <cstdlib>
+#include "shared/ui_ids/audio.generated.h"
+#include "menu/shell/skeeto_menu_pages.h"
 
 #include "settings/skeeto_clientux_settings.h"
 #include "clientux/music/skeeto_safe_music.h"
@@ -163,37 +158,11 @@ static bool SoundVolumeAuxSelectionVisible(int subpage, int selectionIndex) {
 	return false;
 }
 
-
-
 extern int g_soundVolumeMenuSel;
 extern int g_soundVolumeAuxSel;
 
 bool SoundVolumeMenuKey(int digit);
 bool SoundVolumeMenuAdjust(int direction);
 
-// Non-owning adaptation of the shell's paint callbacks, valid for one draw.
-struct SoundVolumePaintCallbacks {
-	void* context;
-	void (*line)(void*, int, MenuRowStyle, const wchar_t*);
-	void (*rule)(void*);
-	void (*footer)(void*);
-	const wchar_t* (*onoff)(bool);
-	MenuRowStyle (*color)(bool);
-};
-void SoundVolumeMenuPaintPage(const SoundVolumePaintCallbacks& paint,
-	COLORREF cTitle, COLORREF cText, COLORREF cHint, COLORREF cAdjust);
-
-template <class Line, class Rule, class Footer, class PageNav, class OnOff, class Col>
-void SoundVolumeMenuPaint(Line line, Rule rule, Footer footer, PageNav,
-	COLORREF cTitle, COLORREF cText, COLORREF cHint, COLORREF, COLORREF cAdjust,
-	OnOff onoff, Col color) {
-	struct Scope { Line& line; Rule& rule; Footer& footer; } scope{line, rule, footer};
-	SoundVolumeMenuPaintPage({
-		&scope,
-		[](void* ctx, int y, MenuRowStyle row, const wchar_t* text) { static_cast<Scope*>(ctx)->line(y, row, text); },
-		[](void* ctx) { static_cast<Scope*>(ctx)->rule(); },
-		[](void* ctx) { static_cast<Scope*>(ctx)->footer(); },
-		onoff,
-		color,
-	}, cTitle, cText, cHint, cAdjust);
-}
+struct MenuPagePaint;
+void SoundVolumeMenuPaint(MenuPagePaint& ui);

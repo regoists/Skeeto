@@ -1,16 +1,10 @@
 #pragma once
-#include "settings/skeeto_fast_load_settings.h"
-#include "menu/shell/skeeto_menu_page.h"
-#include "bus/helpers/skeeto_surf_helpers.h"
-#include "menu/shell/skeeto_menu_navigate.h"
-#include "menu/shell/skeeto_menu_layout.h"
-#include "shared/ui_ids/system.generated.h"
-#if !defined(SKEETO_CLIENT_RUNTIME_MENU_IDS)
-#include "menu/shell/skeeto_menu_pages.h"
-#endif
-#include <atomic>
 
-#include "clientux/loading/skeeto_fastload_game_pump.h"
+#include <cstdlib>
+#include "settings/skeeto_fast_load_settings.h"
+#include "menu/shell/skeeto_menu_pages.h"
+#include "shared/ui_ids/system.generated.h"
+#include <atomic>
 
 enum class FastLoadMenuAction { Toggle, Report, Reset, OpenExperiments };
 struct FastLoadMenuItem {
@@ -89,52 +83,9 @@ static const FastLoadMenuItem* FastLoadMenuItemAt(int sub,int digit,int page=kMe
     return index<count ? &items[index] : nullptr;
 }
 
-
-
-
-
 bool FastLoadMenuKey(int digit);
 const wchar_t* FastLoadMenuStatusText();
 bool FastLoadMenuAttachFailed();
 
-
-template <class Line, class Rule, class Footer, class PageNav, class OnOff, class Col>
-void FastLoadMenuPaint(Line line, Rule rule, Footer footerNav, PageNav pageNav,
-	COLORREF cTitle, COLORREF cText, COLORREF cHint, COLORREF cMuted, OnOff onoff, Col col) {
-	if (g_menuPage != kMenuPageFastLoad && g_menuPage != kMenuPageFastLoadExperiments) return;
-	wchar_t buf[192]{};
-
-	swprintf_s(buf,192,L"%s (%d/%d)",(g_menuPage==kMenuPageFastLoadExperiments?UiText(UiId::FastLoadExperimentsTitle,L"加载实验性选项"):UiText(UiId::FastLoadTitle,L"引擎资源加载提速")),g_menuSub+1,MenuPageSubCount(g_menuPage));
-line(10,cTitle,buf);rule();
-int y=48;
-const bool attachFailed = FastLoadMenuAttachFailed();
-if (attachFailed) {
-	swprintf_s(buf,192,UiText(UiId::FastLoadAttachFailed, L"接入失败，已打开的加载优化没有生效：%s"), FastLoadMenuStatusText());
-	y = SurfWrapDesign(y, RGB(255, 56, 56), buf, MenuHintGap());
-}
-for(int digit=1;digit<=kMenuItemsPerPage;++digit) {
-	const auto* row=FastLoadMenuItemAt(g_menuSub,digit,g_menuPage);if(!row)break;
-	const auto& item=*row;
-	if(item.action==FastLoadMenuAction::Toggle) {
-		swprintf_s(buf,192,UiText(item.label,item.chinese),onoff(*item.value));
-		const bool transitionLive = item.label == UiId::FastLoadLocalTransition
-			&& FastLoadLocalTransitionActive();
-		const bool showFailed = attachFailed && *item.value && item.label != UiId::FastLoadChatTime && !transitionLive;
-		MenuRenumberItem(buf, _countof(buf), digit);
-		line(y, showFailed ? RGB(255, 56, 56) : col(*item.value), buf);
-	} else {
-		wcsncpy_s(buf, _countof(buf), UiText(item.label,item.chinese), _TRUNCATE);
-		MenuRenumberItem(buf, _countof(buf), digit);
-		line(y,cText,buf);
-	}
-	y+=MenuDesignLineH();
-	y=SurfWrapDesign(y,RGB(255,220,80),UiText(item.hint,item.chineseHint),MenuHintGap());
-	if(item.label==UiId::FastLoadLocalTransition)
-		y=SurfWrapDesign(y,RGB(255, 56, 56),UiText(UiId::FastLoadLocalTransitionBug,
-			L"此功能目前有bug，可能会造成出安全屋后异常触发加载。"),MenuHintGap());
-}
-swprintf_s(buf,192,UiText(UiId::FastLoadStatus,L"当前状态：%s"),FastLoadMenuStatusText());
-line(y,attachFailed ? RGB(255, 56, 56) : cMuted,buf);
-footerNav();pageNav(MenuPageSubCount(g_menuPage));
-
-}
+struct MenuPagePaint;
+void FastLoadMenuPaint(MenuPagePaint& ui);

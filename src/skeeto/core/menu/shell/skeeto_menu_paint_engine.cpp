@@ -32,6 +32,8 @@
 #include "view/skeeto_freecam.h"
 
 #include "menu/shell/skeeto_menu_route_dispatch.h"
+#include "platform/skeeto_music_playback.h"
+#include "settings/skeeto_perf_guard_settings.h"
 
 #include "menu/shell/skeeto_menu_discovery_host.h"
 

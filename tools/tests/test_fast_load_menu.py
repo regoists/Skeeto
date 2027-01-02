@@ -8,8 +8,9 @@ from skeeto_core_paths import locate
 from test_support.harness import block
 
 source = locate("skeeto_fastload_menu.h").read_text(encoding="utf-8-sig")
-draw = source[source.index("void FastLoadMenuPaint("):]
-assert 'pageNav(MenuPageSubCount(g_menuPage))' in draw,'multi-page loading settings must draw the shared red navigation hint'
+menu = locate("skeeto_fastload_menu.cpp").read_text(encoding="utf-8-sig")
+draw = block(menu, r"^void FastLoadMenuPaint\(")
+assert 'ui.PageNav(MenuPageSubCount(g_menuPage))' in draw,'multi-page loading settings must draw the shared red navigation hint'
 
 table = source[source.index("enum class FastLoadMenuAction"):source.index("bool FastLoadMenuKey(")]
 transition_row = table.split("{UiId::FastLoadLocalTransition,", 1)[1].split("{UiId::FastLoadMapPacks,", 1)[0]
@@ -23,9 +24,8 @@ assert "This feature currently has a bug and may trigger an unexpected load afte
 routes = menu_routes.load()
 assert all(routes[page].key == "FastLoadMenuKey" for page in ("kMenuPageFastLoad", "kMenuPageFastLoadExperiments"))
 keys = locate("skeeto_menu_input_runtime.cpp").read_text(encoding="utf-8-sig")
-menu = locate("skeeto_fastload_menu.cpp").read_text(encoding="utf-8-sig")
 # Production dispatcher body; the route switch is narrowed to the loading pages.
-key = menu[menu.index("bool FastLoadMenuKey("):] + '''
+key = block(menu, r"^bool FastLoadMenuKey\(") + '''
 static void MenuRouteKey(int digit) {
     if (g_menuPage == kMenuPageFastLoad || g_menuPage == kMenuPageFastLoadExperiments) FastLoadMenuKey(digit);
 }

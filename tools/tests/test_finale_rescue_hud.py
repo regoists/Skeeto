@@ -40,7 +40,7 @@ def fixture():
         "static std::wstring clockText(bool fake) {",
         finale[finale.index("const int elapsedSec ="):finale.index("wchar_t status[")],
         "return num; }",
-        rows[rows.index("enum class PosScaleHudMenuAction"):rows.index("#endif", rows.index("enum class PosScaleHudMenuAction"))],
+        '#include "menu/pages/skeeto_hud_position_menu.h"',
         block(rows, r"^inline constexpr PosScaleHudMenuItem kFinaleHudMenuItems") + ";",
         block(menu, r"^bool FinaleHudMenuKey\("),
         block(menu, r"^bool FinaleHudMenuAdjust\("),

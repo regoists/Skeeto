@@ -45,7 +45,3 @@ bool FpbLoadProfiles();
 bool FpbEnsureProfilesLoaded(); // Retries a failed load; false means do not modify.
 bool FpbSaveProfiles();
 void SkCmd_FreeCam(int* cmd);
-
-int FpbMenuPageCount(int page);
-bool FpbMenuKey(int digit);
-bool FpbMenuAdjust(int dir);

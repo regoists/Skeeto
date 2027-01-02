@@ -148,6 +148,7 @@ class AmmoFollowActive(unittest.TestCase):
                 Path(__file__).with_name("ammo_hud.cpp"),
                 CORE / "hud/ammo/skeeto_ammo_hud.cpp",
                 CORE / "settings/skeeto_ammo_map_hud_settings.cpp",
+                Path(__file__).parents[1] / "test_support/menu_input_only.cpp",
                 CORE / "settings/skeeto_settings_registry.cpp",
                 CORE / "settings/skeeto_settings_fields.cpp",
                 CORE / "hud/shared/skeeto_hud_layout.cpp",

@@ -1,22 +1,12 @@
 #pragma once
-#include "settings/skeeto_chapstats_settings.h"
+
+#include <cstddef>
+
+#include <cstdlib>
 #include "settings/skeeto_hud_gate_settings.h"
-#include "hud/satellite/skeeto_hud.h"
-#include "menu/shell/skeeto_menu_page.h"
-#include "settings/skeeto_hud_visibility.h"
-#include "hud/shared/skeeto_hud_layout.h"
-#include "bus/helpers/skeeto_surf_helpers.h"
-#include "bus/skeeto_ui_reload.h"
-#include "menu/shell/skeeto_menu_navigate.h"
-#include "menu/shell/skeeto_menu_layout.h"
-#include "tab/skeeto_tab_input.h"
+#include "menu/shell/skeeto_menu_pages.h"
 #include "shared/ui_ids/common.generated.h"
 #include "shared/ui_ids/hud.generated.h"
-#include "skeeto_version.generated.h"
-#if !defined(SKEETO_CLIENT_RUNTIME_MENU_IDS)
-#include "menu/shell/skeeto_menu_pages.h"
-#endif
-#include <Windows.h>
 
 enum class CustomHudMenuAction : unsigned char {
 	ReloadUi,
@@ -283,43 +273,8 @@ inline constexpr HudSuitePage HudSuiteLookup(int page) {
 	}
 	return {};
 }
-template <class Line, class Rule, class Footer, class OnOff, class Col>
-void HudSuiteMenuPaint(Line line, Rule rule, Footer footerNav, COLORREF title, COLORREF text,
-	COLORREF muted, OnOff onoff, Col col) {
-	const auto page = HudSuiteLookup(g_menuPage);
-	const int pages = MenuRowPagesFor(page.count);
-	const wchar_t* heading = UiText(page.title.id,page.title.chinese);
-	wchar_t titleBuf[96]{};
-	if (pages > 1) swprintf_s(titleBuf, L"%s (%d/%d)", heading, g_menuSub + 1, pages);
-	line(10,title,pages > 1 ? titleBuf : heading);
-	rule();
-	int y = 48;
-	const int start = g_menuSub * kMenuItemsPerPage;
-	const int end = (start + kMenuItemsPerPage < page.count) ? start + kMenuItemsPerPage : page.count;
-	for (int i=start; i<end; ++i) {
-		const auto item = page.row(i);
-		wchar_t buf[128]{};
-		const auto name = UiText(item.id,item.text);
-		const int digit = MenuRowDigit(i);
-		if (item.targetPage >= 0) {
-			swprintf_s(buf,UiText(UiId::MenuEnterSettingsFmt,L"[%d] %s 【进入设置】"),digit,name);
-			line(y,text,buf);
-		} else {
-			const bool active = item.part == kHudSuiteSiCount ? HudSuiteSiCountFlag(page.suite)
-				: item.part == kHudSuiteMission ? HudSuiteMissionFlag(page.suite)
-				: item.part < 0 ? page.suite == g_hudSuite
-				: (HudSuiteMask(page.suite) & (1 << item.part)) != 0;
-			swprintf_s(buf,L"[%d] %s %s",digit,name,onoff(active));
-			line(y,col(active),buf);
-		}
-		y += MenuDesignLineH();
-	}
-	if (page.description.chinese)
-		SurfWrapDesign(y,muted,UiText(page.description.id,page.description.chinese),MenuHintGap());
-	if (page.items == kHudSuiteParts && g_menuSub == 0)
-		SurfWrapDesign(y,muted,UiText(UiId::HudSuitePartsHint,L"    右上角击杀列表和底部个人击杀广播可分别开关。"),MenuHintGap());
-	footerNav();
-}
+struct MenuPagePaint;
+void HudSuiteMenuPaint(MenuPagePaint& ui);
 
 struct HudSteamAvatarMenuItem {
 	UiToken id;
@@ -334,24 +289,7 @@ static constexpr HudSteamAvatarMenuItem kHudSteamAvatarMenuItems[] = {
 bool CustomHudHubMenuKey(int digit);
 void CustomHudHubMenuAdjust(int dir);
 
-template <class Line, class Rule, class Footer, class OnOff, class Col>
-void HudSteamAvatarMenuPaint(Line line, Rule rule, Footer footerNav, COLORREF cTitle,
-	COLORREF cMuted, OnOff onoff, Col col) {
-	line(10, cTitle, UiText(UiId::HudSteamAvatarsName, L"HUD 优先显示 Steam 头像"));
-	rule();
-	int y = 48;
-	for (int i = MenuRowBegin(kHudSteamAvatarMenuItems, g_menuSub); i < MenuRowEnd(kHudSteamAvatarMenuItems, g_menuSub); ++i) {
-		const auto& item = kHudSteamAvatarMenuItems[i];
-		wchar_t buf[192]{};
-		swprintf_s(buf, _countof(buf), UiText(item.id, item.text), onoff(*item.enabled));
-		MenuRenumberItem(buf, _countof(buf), MenuRowDigit(i));
-		line(y, col(*item.enabled), buf);
-		y += MenuDesignLineH();
-	}
-	SurfWrapDesign(y, cMuted, UiText(UiId::HudSteamAvatarsFallback,
-		L"    机器人或 Steam 头像未加载时仍显示角色头像。"), MenuHintGap());
-	footerNav();
-}
+void HudSteamAvatarMenuPaint(MenuPagePaint& ui);
 
 static constexpr UiTextList<7> kHudGroupTitles = {{
 	{UiId::HudGroupDisplay, L"全局与显示"},
@@ -364,78 +302,4 @@ static constexpr UiTextList<7> kHudGroupTitles = {{
 }};
 static_assert(kHudGroupTitles.size() == CustomHudMenuPageCount(), "Name each HUD category");
 
-template <class Line, class Rule, class Footer, class Pager, class OnOff, class Col>
-void CustomHudHubMenuPaint(Line line, Rule rule, Footer footerNav, Pager pageNav, COLORREF cTitle, COLORREF cText,
-	COLORREF cHint, COLORREF cMuted, COLORREF cAdjust, OnOff onoff, Col col) {
-	if (g_menuPage != kMenuPageCustomHudHub) return;
-	wchar_t buf[192]{};
-
-	const int subN = MenuPageSubCount(kMenuPageCustomHudHub);
-	swprintf_s(buf, 192, UiText(UiId::Text_11a743ec, L"战斗信息可视化 · %s (%d/%d)"), kHudGroupTitles[g_menuSub], g_menuSub + 1, subN);
-	line(10, cTitle, buf);
-	rule();
-	int y = SurfWrapDesign(48, cHint, UiText(UiId::Text_5e73194c, L"设置时可预览 HUD，关闭菜单后以开关状态为准。"), 10);
-
-	const int kCount = CustomHudMenuItemCount();
-	const int perSub = kCustomHudMenuItemsPerPage;
-	const int start = g_menuSub * perSub;
-	const int end = (start + perSub < kCount) ? (start + perSub) : kCount;
-	for (int i = start; i < end; ++i) {
-		const CustomHudMenuItem& item = kCustomHudMenu[i];
-		const wchar_t* name = UiText(item.nameId, item.name);
-		const wchar_t* desc = UiText(item.descId, item.desc);
-		switch (item.action) {
-		case CustomHudMenuAction::ReloadUi: {
-			const bool reloaded = SktUiReloadNoticeActive();
-			if (reloaded)
-				swprintf_s(buf, 192, UiText(UiId::SktUiReloadRow, L"[%d] %s  【已重载】"), i - start + 1, name);
-			else
-				swprintf_s(buf, 192, L"[%d] %s", i - start + 1, name);
-			line(y, reloaded ? RGB(120, 220, 140) : cText, buf);
-			break;
-		}
-		case CustomHudMenuAction::ReloadVideoMode:
-			swprintf_s(buf, 192, L"[%d] %s", i - start + 1, name);
-			line(y, cText, buf);
-			break;
-		case CustomHudMenuAction::ToggleHideAllCustomHud:
-			swprintf_s(buf, 192, L"[%d] %s %s", i - start + 1, name, onoff(g_optHideAllCustomHud));
-			line(y, col(g_optHideAllCustomHud), buf);
-			break;
-		case CustomHudMenuAction::TogglePauseSampling:
-			swprintf_s(buf, 192, L"[%d] %s %s", i - start + 1, name, onoff(g_optPauseSampling));
-			line(y, col(g_optPauseSampling), buf);
-			break;
-		case CustomHudMenuAction::ToggleHudResolutionScale:
-			swprintf_s(buf, 192, L"[%d] %s %s 【%d%%】", i - start + 1, name,
-				onoff(g_optHudResolutionScale), g_optHudResolutionScale ? g_hudResolutionScalePct : 100);
-			line(y, col(g_optHudResolutionScale), buf);
-			break;
-		case CustomHudMenuAction::AdjustNudgeStep:
-			swprintf_s(buf, L"[%d] %s 【%d px】", i - start + 1, name, g_hudNudgeStep);
-			line(y, MenuChoiceLabel(buf, _countof(buf), i - start + 1, cAdjust), buf);
-			break;
-		case CustomHudMenuAction::OpenTabBoard:
-			swprintf_s(buf, 192, UiText(UiId::TabBoardEntryFmt, L"[%d] %s 【进入设置】 %s"), i - start + 1, name,
-				onoff(TabBoardEnabled()));
-			line(y, cText, buf);
-			break;
-		case CustomHudMenuAction::OpenChapterStats:
-			swprintf_s(buf, 192, UiText(UiId::TabBoardEntryFmt, L"[%d] %s 【进入设置】 %s"), i - start + 1, name,
-				onoff(g_chapStatsSettings.enabled));
-			line(y, cText, buf);
-			break;
-		case CustomHudMenuAction::OpenSettings:
-			swprintf_s(buf, 192, UiText(UiId::MenuEnterSettingsFmt, L"[%d] %s 【进入设置】"), i - start + 1, name);
-			line(y, cText, buf);
-			break;
-		default:
-			buf[0] = L'\0';
-			break;
-		}
-		y += MenuDesignLineH();
-		y = SurfWrapDesign(y, cMuted, desc, MenuHintGap());
-	}
-	pageNav(subN);
-	footerNav();
-}
+void CustomHudHubMenuPaint(MenuPagePaint& ui);

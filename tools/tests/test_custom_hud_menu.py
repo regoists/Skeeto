@@ -62,7 +62,7 @@ assert 'L"    重建 Skeeto 字体和界面贴图缓存，游戏内更改显示�
 assert 'L"    游戏会卡死一段时间然后恢复，可以触发资源重载。控制台：skeeto_ui_videomode_reload"' in table
 assert 'L"    临时隐藏SKT的所有自定义HUD，不改变各 HUD 的开关状态，不影响隐藏原版 HUD；控制台指令：skeeto_hud_toggle"' in table
 assert 'L"    自定义 HUD、世界 HUD、统计与命中反馈全部暂停，菜单与准星保留。"' in table
-assert "SurfWrapDesign(y, cMuted, desc, MenuHintGap())" in source, "custom HUD descriptions should remain gray"
+assert "SurfWrapDesign(y, ui.cMuted, desc, MenuHintGap())" in key, "custom HUD descriptions should remain gray"
 assert "打开 Skeeto 使用说明" not in source and "OpenSkeetoManual" not in source
 assert "开启物资雷达后游戏可能会有掉帧现象。" not in source
 assert actions.count("TogglePauseSampling") == 1
@@ -70,7 +70,7 @@ assert actions.count("ToggleHideAllCustomHud") == 1
 assert actions.count("ToggleHudResolutionScale") == 1
 assert actions[5] == "AdjustNudgeStep"
 assert "case CustomHudMenuAction::AdjustNudgeStep:\n\t\treturn MenuSelectChoice(digit);" in key
-assert "MenuChoiceLabel(buf, _countof(buf), i - start + 1, cAdjust)" in source
+assert "MenuChoiceLabel(buf, _countof(buf), i - start + 1, ui.cAdjust)" in key
 routes = menu_routes.load()
 assert routes["kMenuPageCustomHudHub"].adjust == "CustomHudHubMenuAdjust"
 adjust = block(locate("skeeto_custom_hud_hub_menu.cpp").read_text(encoding="utf-8-sig"), r"^void CustomHudHubMenuAdjust\(")
@@ -124,7 +124,16 @@ void EngClientCmd(const char*) {}
 int MenuDesignLineH() { return 20; }
 int MenuHintGap() { return 2; }
 int SurfWrapDesign(int y, COLORREF, const wchar_t*, int) { return y; }
-""" + suite_menu + key[key.index("bool CustomHudHubMenuKey("):key.index("if (g_menuPage == kMenuPageHudSteamAvatars)")] + r"""
+#include "menu/shell/skeeto_menu_chrome.h"
+#include "menu/shell/skeeto_menu_page_paint.h"
+static std::wstring title, first;
+void MenuPagePaint::Line(int y, MenuRowStyle, const wchar_t* text, COLORREF) const {
+    if (y == 10) title = text;
+    if (y == 48) first = text;
+}
+void MenuPagePaint::Rule() const {}
+void MenuPagePaint::Footer() {}
+""" + suite_menu + block(key, r"^void HudSuiteMenuPaint\(") + "\n" + key[key.index("bool CustomHudHubMenuKey("):key.index("if (g_menuPage == kMenuPageHudSteamAvatars)")] + r"""
     return false;
 }
 int main() {
@@ -135,9 +144,9 @@ int main() {
     g_menuSub = i / kMenuItemsPerPage;
     assert(CustomHudHubMenuKey(MenuRowDigit(i)) && g_menuPage == kMenuPageSignal);
     g_menuSub = 1;
-    std::wstring title, first;
-    auto line = [&](int y, MenuRowStyle, const wchar_t* s) { if (y == 10) title = s; if (y == 48) first = s; };
-    auto paint = [&] { HudSuiteMenuPaint(line, []{}, []{}, 0, 0, 0, MenuOnOff, MenuToggleStyle); };
+    MenuChrome chrome{};
+    MenuPagePaint ui{chrome, false};
+    auto paint = [&] { title.clear(); first.clear(); HudSuiteMenuPaint(ui); };
     paint();
     assert(title == L"SIGNAL HUD套件 (2/2)" && first.find(L"[1] SIGNAL 组件") == 0);
     assert(CustomHudHubMenuKey(1) && g_menuPage == kMenuPageSignalParts);
@@ -224,7 +233,7 @@ assert routes["kMenuPageCustomHudHub"].pages == "CustomHudMenuPageCount()", (
 assert "constexpr int kMenuItemsPerPage = 9;" in pages
 assert "static constexpr int kCustomHudMenuItemsPerPage = kMenuItemsPerPage;" in source
 assert "return (CustomHudMenuItemCount() + kMenuItemsPerPage - 1) / kMenuItemsPerPage;" in source
-assert "const CustomHudMenuItem& item = kCustomHudMenu[i]" in source, (
+assert "const CustomHudMenuItem& item = kCustomHudMenu[i]" in key, (
     "custom HUD drawing must read the ordered descriptors"
 )
 key_access = "const CustomHudMenuItem& item = kCustomHudMenu[displayIndex]"

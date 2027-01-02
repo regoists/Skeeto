@@ -29,9 +29,15 @@ static int g_menuPage, g_menuSub;
 static void MenuNavigate(int page, int sub = 0, int = -1, int = -2) { g_menuPage = page; g_menuSub = sub; }
 struct Painted { std::vector<std::wstring> rows; bool footer = false; };
 static Painted painted;
-static void Line(int, MenuRowStyle, const wchar_t* t) { if (t[0] == L'[') painted.rows.push_back(t); }
-static void Nothing() {}
-static void Footer() { painted.footer = true; }
+#include "menu/shell/skeeto_menu_chrome.h"
+#include "menu/shell/skeeto_menu_page_paint.h"
+static MenuChrome chrome{};
+static MenuPagePaint painter{chrome, false};
+void MenuPagePaint::Line(int, MenuRowStyle, const wchar_t* t, COLORREF) const {
+    if (t[0] == L'[') painted.rows.push_back(t);
+}
+void MenuPagePaint::Rule() const {}
+void MenuPagePaint::Footer() { painted.footer = true; }
 static void CheckDigits(size_t expected) {
     assert(painted.rows.size() == expected && painted.footer);
     for (size_t i = 0; i < painted.rows.size(); ++i)
@@ -52,9 +58,8 @@ def run(name: str, source: str) -> None:
 # Regular single-page table with toggles, a direct shortcut and choices: kill feed.
 feed_h = locate("skeeto_killfeed_menu.h").read_text(encoding="utf-8-sig")
 feed = locate("skeeto_killfeed_menu.cpp").read_text(encoding="utf-8-sig")
-feed_table = feed_h[feed_h.index("enum class KillFeedMenuAction"):feed_h.index("template <class Line")]
-feed_paint = feed_h[feed_h.index("template <class Line, class Rule, class Footer>\nvoid KillFeedMenuPaint"):]
-feed_paint = feed_paint[:feed_paint.index("\n}\n") + 3]
+feed_table = feed_h[feed_h.index("enum class KillFeedMenuAction"):feed_h.index("struct MenuPagePaint;")]
+feed_paint = block(feed, r"^void KillFeedMenuPaint\(") + "\n"
 run("killfeed", ids(feed_paint) + r'''
 static const wchar_t* UiText(UiId, const wchar_t* t) { return t; }
 constexpr int kMenuPageKillFeed = 1, kMenuPageCustomHudHub = 2;
@@ -80,7 +85,7 @@ static const wchar_t* Language() { return L"x"; }
     + block(feed, r"^bool KillFeedHudMenuAdjust\(int dir\) \{") + r'''
 int main() {
     g_menuPage = kMenuPageKillFeed;
-    KillFeedMenuPaint(Line, Nothing, Footer, 0, 0, 0, 0, 0);
+    KillFeedMenuPaint(painter);
     CheckDigits(_countof(kKillFeedMenuItems));
     // -/+ without a selected row changes nothing and saves nothing.
     assert(KillFeedHudMenuAdjust(1) && saves == 0 && g_killFeedScale == 100);
@@ -105,7 +110,7 @@ int main() {
     assert(!KillFeedHudMenuKey(8) && saves == 3);
     assert(KillFeedHudMenuKey(0) && g_menuPage == kMenuPageCustomHudHub && saves == 3);
     painted.rows.clear(); painted.footer = false;
-    KillFeedMenuPaint(Line, Nothing, Footer, 0, 0, 0, 0, 0);
+    KillFeedMenuPaint(painter);
     assert(painted.rows.empty());  // another page paints nothing here
 }
 ''')
@@ -114,8 +119,7 @@ int main() {
 elim_h = locate("skeeto_elim_menu.h").read_text(encoding="utf-8-sig")
 elim = locate("skeeto_elim_menu.cpp").read_text(encoding="utf-8-sig")
 elim_table = elim_h[elim_h.index("// Row-settings page"):elim_h.index("static_assert(_countof(kElimLinesMenuItems)")]
-at = elim_h.index("void ElimHudLinesMenuPaint(")
-elim_paint = "template <class Line, class Rule, class Footer>\n" + elim_h[at:elim_h.index("\n}\n", at) + 3]
+elim_paint = block(elim, r"^void ElimHudLinesMenuPaint\(") + "\n"
 run("elim-lines", ids(elim_paint) + r'''
 static const wchar_t* UiText(UiId, const wchar_t* t) { return t; }
 constexpr int kMenuPageElimLines = 1, kMenuPageElimHud = 2, kElimLineCount = 8;
@@ -127,7 +131,7 @@ static void ClampElimHud() {}
 ''' + elim_table + elim_paint + block(elim, r"^bool ElimHudLinesMenuKey\(int digit\) \{") + r'''
 int main() {
     g_menuPage = kMenuPageElimLines;
-    ElimHudLinesMenuPaint(Line, Nothing, Footer, 0, 0);
+    ElimHudLinesMenuPaint(painter);
     CheckDigits(kElimLineCount);
     for (int digit = 1; digit <= kElimLineCount; ++digit) {
         assert(ElimHudLinesMenuKey(digit) && !ElimLineOn(digit - 1) && saves == digit && g_elimTankMode == 0);
@@ -141,9 +145,8 @@ int main() {
 # Multi-page family with selection rows: survivor glow, both pages.
 glow_h = locate("skeeto_survivor_glow_menu.h").read_text(encoding="utf-8-sig")
 glow = locate("skeeto_survivor_glow_menu.cpp").read_text(encoding="utf-8-sig")
-glow_table = glow_h[glow_h.index("enum class SurvivorGlowMenuAction"):glow_h.index("template <class Line")]
-glow_paint = glow_h[glow_h.index("template <class Line, class Rule, class Footer, class OnOff, class Col>\nvoid SurvivorGlowMenuPaint"):]
-glow_paint = glow_paint[:glow_paint.index("\n}\n") + 3]
+glow_table = glow_h[glow_h.index("enum class SurvivorGlowMenuAction"):glow_h.index("struct MenuPagePaint;")]
+glow_paint = block(glow, r"^void SurvivorGlowMenuPaint\(") + "\n"
 run("glow", ids(glow_paint, glow_table) + r'''
 static const wchar_t* UiText(UiId, const wchar_t* t) { return t; }
 constexpr int kMenuPageSurvivorGlow = 1, kMenuPageCombatVisual = 2, kGlowStateCvarCount = 5;
@@ -165,7 +168,7 @@ int main() {
     g_menuPage = kMenuPageSurvivorGlow;
     for (g_menuSub = 0; g_menuSub < SurvivorGlowMenuPageCount(); ++g_menuSub) {
         painted.rows.clear(); painted.footer = false;
-        SurvivorGlowMenuPaint(Line, Nothing, Footer, 0, 0, 0, 0, 0, MenuOnOff, [](bool) { return COLORREF(0); });
+        SurvivorGlowMenuPaint(painter);
         CheckDigits(9);
         for (int digit = 1; digit <= 9; ++digit) {
             const auto* row = SurvivorGlowMenuItemAt(g_menuSub, digit);
@@ -191,8 +194,7 @@ int main() {
 engine = locate("skeeto_menu_paint_engine.cpp").read_text(encoding="utf-8-sig")
 chrome = locate("skeeto_menu_chrome.cpp").read_text(encoding="utf-8-sig")
 plugin = locate("skeeto_plugins_menu.cpp").read_text(encoding="utf-8-sig")
-plugin_page = locate("skeeto_plugins_menu.h").read_text(encoding="utf-8-sig")
-plugin_rows = block(plugin_page.split("if (ready && !skplugins::Pending())")[1], r"^\s*for \(int row")
+plugin_rows = block(plugin.split("if (ready && !skplugins::Pending())")[1], r"^\s*for \(int row")
 world = locate("skeeto_client_convenience_menu.h").read_text(encoding="utf-8-sig")
 world_paint = locate("skeeto_client_convenience_menu.cpp").read_text(encoding="utf-8-sig")
 world_rows = block(world_paint, r"^\s*for \(int i = MenuRowBegin\(kWModelScaleMenuItems")
@@ -268,14 +270,12 @@ int main() {
     const COLORREF cText=1,cAdjust=2,cMuted=3,cTitle=4,background=5;
     bool themed=false;
     MenuPagePaint painter{chrome,themed,background,cText,0,cMuted,cTitle,cTitle,0,0,cAdjust};
-    auto line = [&](int y, MenuRowStyle row, const wchar_t* text, COLORREF swatch = CLR_INVALID) {
-        painter.Line(y, row, text, swatch);
-    };
+    auto& ui = painter;
     themed=true; g_menuPage=kMenuPageRoot; g_menuLayoutDry=true;
-    line(58,cText,L"[1] Viewmodel adjustments");
+    ui.Line(58,cText,L"[1] Viewmodel adjustments");
     assert(measured==136 && measuredText==L"[1] Viewmodel adjustments");
     theme.illustrated=true; theme.labelStart=124;
-    line(58,cText,L"[1] Viewmodel adjustments");
+    ui.Line(58,cText,L"[1] Viewmodel adjustments");
     assert(measured==244 && measuredText==L"Viewmodel adjustments");
     theme.illustrated=false; themed=false; g_menuPage=kMenuPagePluginPage; g_menuLayoutDry=false;
     skplugins::Page page{};
@@ -290,14 +290,12 @@ int main() {
     const auto onoff=MenuOnOff;
     const auto col=MenuToggleStyle;
     auto worldRows=[&](WModelScaleMenuAction g_wmsSelection) {
-        auto& ui = painter;
         wchar_t buf[192]{}; int y=50,lh=20;
         bool g_optWModelScale=true;
         float g_optWModelScaleSi=1.f,g_optWModelScaleCommon=1.f;
 ''' + world_rows + r'''
     };
     auto radarRow=[&](int index,int g_radarMenuSel) {
-        auto& ui = painter;
         wchar_t buf[192]{}; int y=50,row=index;
 ''' + radar_row + r'''
     };
@@ -338,10 +336,10 @@ int main() {
                     const auto sample=MenuPreviewLabel(preview,_countof(preview),digit,color);
                     focused=switches=swatches=0; caption.clear(); hint.clear();
                     g_menuLayoutDry=true;
-                    line(52,sample,preview);
+                    ui.Line(52,sample,preview);
                     assert(!swatches && measured==(skin?24:14)+23);
                     g_menuLayoutDry=false;
-                    line(52,sample,preview);
+                    ui.Line(52,sample,preview);
                     assert(swatches==1 && lastColor==color && !switches);
                     assert(focused==int(skin && digit==2));
                     if (skin) assert(keyColor==(digit==2?chrome.adjust:theme.accent));

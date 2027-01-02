@@ -1,18 +1,11 @@
 #pragma once
-#include "menu/shell/skeeto_menu_page.h"
+
+#include <cstdlib>
 #include "navigation/skeeto_navigation.h"
-#include "bus/helpers/skeeto_surf_helpers.h"
+#include "menu/shell/skeeto_menu_pages.h"
 #include "menu/shell/skeeto_menu_navigate.h"
-#include "menu/shell/skeeto_menu_layout.h"
-#include "shared/ui_ids/common.generated.h"
 #include "shared/ui_ids/navigation.generated.h"
 #include "shared/ui_ids/radar.generated.h"
-#if !defined(SKEETO_CLIENT_RUNTIME_MENU_IDS)
-#include "menu/shell/skeeto_menu_pages.h"
-#endif
-#include <Windows.h>
-
-#include "hud/world/skeeto_route_progress_hud.h"
 
 static const UiTextEntry kNavUiLabels[] = {
 	{UiId::NavLabel0, L"小地图显示"},
@@ -214,165 +207,9 @@ void NavMenuAdjust(int direction);
 void NavMenuAdjust(int direction);
 bool NavigationMenuKey(int digit);
 
-template <class Line, class Rule, class Footer, class PageNav, class OnOff, class Col>
-void NavigationMenuPaint(Line line, Rule rule, Footer footerNav, PageNav pageNav,
-	COLORREF cTitle, COLORREF cText, COLORREF cHint, COLORREF cMuted, COLORREF cAdjust,
-	OnOff onoff, Col col) {
-	if (g_menuPage != kMenuPageNavigation && g_menuPage != kMenuPageNavDisplay
-		&& g_menuPage != kMenuPageNavRoute && g_menuPage != kMenuPageNavSupplies
-		&& g_menuPage != kMenuPageNavWeapons) return;
-	wchar_t buf[192]{};
-
-	const int rh = MenuDesignLineH() + 6;
-const bool categoryRoot = g_menuPage == kMenuPageNavigation;
-const int subN = MenuPageSubCount(g_menuPage);
-const int rows = categoryRoot ? 5 : NavMenuPageRows(g_menuPage, g_menuSub);
-const wchar_t* pageTitle = UiText(UiId::NavTitle, L"小地图导航与物资提示");
-if (g_menuPage == kMenuPageNavDisplay) pageTitle = UiText(UiId::NavDisplayTitle, L"小地图显示与布局");
-else if (g_menuPage == kMenuPageNavRoute) pageTitle = UiText(UiId::NavRouteTitle, L"路线导航与安全屋");
-else if (g_menuPage == kMenuPageNavSupplies) {
-	swprintf_s(buf, 192, UiText(UiId::NavSuppliesTitle, L"物资筛选（%d/%d）"), g_menuSub + 1, subN);
-	pageTitle = buf;
-} else if (g_menuPage == kMenuPageNavWeapons) {
-	swprintf_s(buf, 192, UiText(UiId::NavWeaponsTitle, L"具体枪械筛选（%d/%d）"), g_menuSub + 1, subN);
-	pageTitle = buf;
-}
-line(10, cTitle, pageTitle);
-rule();
-if (categoryRoot) {
-	line(52, RGB(255, 220, 80), UiText(UiId::NavSourceCredit,
-		L"源代码提供者：Ragdoll，已获得授权。Skeeto仅负责整合与一些优化。"));
-	for (int i = 0; i < NavCategoryItemCount(); ++i) {
-		const NavCategoryItem& item = kNavCategoryItems[i];
-		wchar_t text[192]{};
-		wcsncpy_s(text, _countof(text), UiText(item.labelId, item.fallback), _TRUNCATE);
-		MenuRenumberItem(text, _countof(text), i + 1);
-		line(52 + (i + 1) * rh, cText, text);
-	}
-} else {
-	for (int row = 0; row < rows; ++row) {
-		const int index = NavMenuSettingIndexForRow(g_menuPage, g_menuSub, row);
-		if (index >= 0) {
-			const int value = skeeto_nav::Get(index);
-			const wchar_t* name = UiText(kNavUiLabels[index].id, kNavUiLabels[index].chinese);
-			if (index == kNavArrowColorSetting)
-				swprintf_s(buf, 192, UiText(UiId::NavArrowColorRow,
-					L"[%d] %s [%s]"), row + 1, name, NavArrowColorName(value));
-			else if (index == kNavShapeSetting)
-				swprintf_s(buf, 192, L"[%d] %s [%s]", row + 1, name,
-					UiText(value ? UiId::NavMapShapeSquare : UiId::NavMapShapeDisc,
-						value ? L"方形" : L"圆盘"));
-			else if (index == kNavStyleSetting)
-				swprintf_s(buf, 192, L"[%d] %s [%s]", row + 1, name,
-					value == 3 ? UiText(UiId::NavMapStyleBloom, L"星霓") :
-					value == 2 ? UiText(UiId::NavMapStyleSurvey, L"测绘手稿") :
-					UiText(value ? UiId::NavMapStyleTactical : UiId::NavMapStyleClassic,
-						value ? L"战术夜视" : L"经典"));
-			else if (index == kNavItemStyleSetting)
-				swprintf_s(buf, 192, L"[%d] %s [%s]", row + 1, name,
-					UiText(value ? UiId::NavItemStyleText : UiId::NavItemStyleIcon,
-						value ? L"文字" : L"图标"));
-			else if (skeeto_nav::Maximum(index) == 1)
-				swprintf_s(buf, 192, L"[%d] %s %s", row + 1, name, onoff(value != 0));
-			else if (index == 9 && value == 0)
-				swprintf_s(buf, 192, UiText(UiId::NavAdjustAutoRow, L"[%d] %s [%s]"), row + 1, name, UiText(UiId::LanguageAuto, L"自动"));
-			else
-				swprintf_s(buf, 192, UiText(UiId::NavRefreshRow, L"[%d] %s [%d]"), row + 1, name, value);
-			const auto color = NavMenuAdjustable(index)
-				? MenuAdjustLabel(buf, _countof(buf), g_navMenuSel == index, cAdjust)
-				: col(value != 0);
-			line(52 + row * rh, color, buf);
-		} else if (index == kNavRowEditMap) {
-			wcsncpy_s(buf, _countof(buf), UiText(UiId::NavEdit, L"[4] 编辑小地图位置"), _TRUNCATE);
-			MenuRenumberItem(buf, _countof(buf), row + 1);
-			line(52 + row * rh, skeeto_nav::Enabled() ? cText : cMuted, buf);
-		} else if (index == kNavRowReload) {
-			wcsncpy_s(buf, _countof(buf), UiText(UiId::NavReload, L"[4] 重新读取 NAV"), _TRUNCATE);
-			MenuRenumberItem(buf, _countof(buf), row + 1);
-			line(52 + row * rh, skeeto_nav::Active() ? cText : cMuted, buf);
-		} else if (index == kNavRowWorldEdit) {
-			wcsncpy_s(buf, _countof(buf), UiText(UiId::NavWorldEdit, L"[7] 调整路线提示 HUD 位置"), _TRUNCATE);
-			MenuRenumberItem(buf, _countof(buf), row + 1);
-			line(52 + row * rh, skeeto_nav::Get(8) && skeeto_nav::Get(44) && skeeto_nav::Get(kNavWorldHudSetting) ? cText : cMuted, buf);
-		}
-	}
-}
-const int statusY = 52 + rows * rh + 10;
-swprintf_s(buf, 192, L"%s: %s", UiText(UiId::NavStatus, L"状态"), skeeto_nav::Status());
-line(statusY, cHint, buf);
-if (categoryRoot) {
-	SurfWrapDesign(statusY + rh, cMuted,
-		UiText(UiId::NavRootHint, L"小地图开关：skeeto_nav [0|1]。单独显示世界路线时，同时开启“路线导航”和“世界路线提示”即可；切换安全屋：skeeto_nav_goal（无参数循环，auto 恢复自动）"));
-} else if (NavMenuHasSettingSelection()) {
-	const wchar_t* selected = UiText(kNavUiLabels[g_navMenuSel].id, kNavUiLabels[g_navMenuSel].chinese);
-	if (subN > 1)
-		swprintf_s(buf, 192, UiText(UiId::NavAdjustPageHint, L"[-/+] 调整：%s    ←/→ 切换子页"), selected);
-	else if (g_menuPage == kMenuPageNavDisplay)
-		swprintf_s(buf, 192, UiText(UiId::NavDisplayHint, L"[-/+] 调整：%s    下一页编辑小地图位置"), selected);
-	else
-		swprintf_s(buf, 192, UiText(UiId::NavAdjustHint, L"[-/+] 调整：%s"), selected);
-	line(statusY + rh, cMuted, buf);
-} else {
-	line(statusY + rh, cMuted, UiText(UiId::NavPageHint, L"选择一项进入或执行操作"));
-}
-if (g_menuPage == kMenuPageNavDisplay)
-	line(statusY + 2 * rh, cHint, UiText(UiId::NavRefreshHint,
-		L"默认 10 FPS，最高 120；控制小地图与世界路线提示的刷新，数值越高处理开销越大。"));
-footerNav(); pageNav(subN);
-
-}
-
-template <class Line, class Rule, class Footer, class OnOff, class Col>
-void RouteProgressHudMenuPaint(Line line, Rule rule, Footer footerNav,
-	COLORREF cTitle, COLORREF cText, COLORREF cHint, COLORREF cMuted, COLORREF cAdjust, OnOff onoff, Col col) {
-	if (!(g_menuPage == kMenuPageRouteProgressHud)) return;
-	wchar_t buf[192]{};
-
-swprintf_s(buf, 192, UiText(UiId::ProgressMenuTitle, L"战役完成度显示  v%s"), SKEETO_VERSION_W);
-line(10, cTitle, buf); rule();
-int y = 48;
-const int lh = MenuDesignLineH();
-for (int i = MenuRowBegin(kRouteProgressHudMenuItems, g_menuSub); i < MenuRowEnd(kRouteProgressHudMenuItems, g_menuSub); ++i) {
-	const int digit = MenuRowDigit(i);
-	MenuRowStyle rowColor = cText;
-	switch (kRouteProgressHudMenuItems[i].action) {
-	case RouteProgressHudMenuAction::Toggle:
-		swprintf_s(buf, 192, UiText(UiId::ProgressMenuToggle, L"[1] 战役完成度显示 %s"), onoff(g_optRouteProgressHud));
-		rowColor = col(g_optRouteProgressHud);
-		break;
-	case RouteProgressHudMenuAction::ResetPosition:
-		wcsncpy_s(buf, _countof(buf), UiText(UiId::ProgressResetPosition, L"[2] 复位位置"), _TRUNCATE);
-		break;
-	case RouteProgressHudMenuAction::Diagnostic:
-		wcsncpy_s(buf, _countof(buf), UiText(UiId::ProgressDiagnostic, L"[3] 输出进度诊断到控制台"), _TRUNCATE);
-		break;
-	case RouteProgressHudMenuAction::ToggleSound:
-		swprintf_s(buf, 192, UiText(UiId::ProgressSound, L"[5] 阶段提示音 %s"), onoff(g_routeProgressSound));
-		rowColor = col(g_routeProgressSound);
-		break;
-	case RouteProgressHudMenuAction::CycleMode:
-		swprintf_s(buf, 192, UiText(UiId::ProgressDisplayMode, L"[4] 显示模式 [%s]"),
-			g_routeProgressMode == 1 ? UiText(UiId::ProgressModeLive, L"实时常驻") : UiText(UiId::ProgressModeThreshold, L"阶段提示"));
-		rowColor = MenuChoiceLabel(buf, _countof(buf), digit, cAdjust);
-		break;
-	default:
-		buf[0] = L'\0';
-		rowColor = cMuted;
-		break;
-	}
-	MenuRenumberItem(buf, _countof(buf), digit);
-	line(y, rowColor, buf);
-	y += lh;
-	if (kRouteProgressHudMenuItems[i].action == RouteProgressHudMenuAction::Toggle) {
-		y = SurfWrapDesign(y, cHint, UiText(UiId::ProgressMenuHint,
-			L"    25 / 50 / 75 / 90% 每轮各提示一次，阶段提示显示 5 秒。按参考路线估算个人路程，中途开启从当时的位置起算，终章抵达目标区即算完成路程。"), MenuHintGap());
-		line(y, cHint, UiText(UiId::ProgressMoveHint, L"    方向键调整位置，Shift 大步；当前显示 50% 演示提示。"));
-		y += lh;
-	}
-}
-line(y, cMuted, skeeto_nav::ProgressStatus());
-footerNav();
-}
+struct MenuPagePaint;
+void NavigationMenuPaint(MenuPagePaint& ui);
+void RouteProgressHudMenuPaint(MenuPagePaint& ui);
 
 bool RouteProgressHudMenuKey(int digit);
 bool RouteProgressHudMenuAdjust(int dir);

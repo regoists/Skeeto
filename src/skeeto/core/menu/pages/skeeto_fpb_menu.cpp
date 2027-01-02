@@ -1,10 +1,16 @@
 #include "menu/pages/skeeto_fpb_menu.h"
+#include "menu/shell/skeeto_menu_page_paint.h"
+#include "shared/ui_ids/common.generated.h"
+#include "skeeto_version.generated.h"
+#include "menu/shell/skeeto_menu_layout.h"
+#include "bus/helpers/skeeto_surf_helpers.h"
+#include "view/skeeto_fpb.h"
+#include "view/skeeto_freecam_fpb.h"
 #include "bus/helpers/skeeto_engine_commands.h"
 #include "shared/ui_ids/camera.generated.h"
 #include "menu/shell/skeeto_menu_page.h"
 #include "menu/shell/skeeto_menu_navigate.h"
 #include "settings/skeeto_settings_save_schedule.h"
-#include "menu/shell/skeeto_menu_pages.h"
 
 wchar_t g_fpbMenuNote[160]{};
 
@@ -161,4 +167,151 @@ bool FpbMenuAdjust(int dir) {
 		return true;
 	}
 	return false;
+}
+
+void FpbMenuPaint(MenuPagePaint& ui) {
+	if (g_menuPage != kMenuPageFpb && g_menuPage != kMenuPageFpbDynamic && g_menuPage != kMenuPageFpbPos &&
+	    g_menuPage != kMenuPageFpbDiag)
+		return;
+	wchar_t buf[192]{};
+	const wchar_t* title = UiText(UiId::FpbTitle, L"更好的第一人称身体  v%s");
+	if (g_menuPage == kMenuPageFpbDynamic)
+		title = UiText(UiId::FpbDynTitle, L"第一人称身体 / 动态锚点  v%s");
+	else if (g_menuPage == kMenuPageFpbPos)
+		title = UiText(UiId::FpbPosTitle, L"第一人称身体 / 模型位置  v%s");
+	else if (g_menuPage == kMenuPageFpbDiag)
+		title = UiText(UiId::FpbDiagTitle, L"第一人称身体 / 运行诊断  v%s");
+	swprintf_s(buf, 192, title, SKEETO_VERSION_W);
+	ui.Line(10, ui.cTitle, buf);
+	ui.Rule();
+	int y = 48;
+	const int lh = MenuDesignLineH();
+	y = SurfWrapDesign(y, RGB(255, 220, 80),
+	    UiText(UiId::FpbSourceCredit,
+	        L"    原功能与源码来自 L4D2-Visual-Effects Lux's Survivor Legs Advanced；Skeeto仅负责整合。"),
+	    MenuHintGap());
+	if (g_menuPage == kMenuPageFpb)
+		y = SurfWrapDesign(y, ui.cHint,
+		    UiText(UiId::FpbEntryHint, L"    本机第一人称身体：藏头/手臂，同帧相机动态锚点与 MOD 校准。默认关。"),
+		    MenuHintGap());
+	if (g_menuPage == kMenuPageFpbDynamic)
+		y = SurfWrapDesign(y, ui.cHint,
+		    UiText(UiId::FpbProfilePathHint,
+		        L"    按 MOD 的校准保存在 left4dead2/skeeto/fpb/profiles.ini，不写入 skeeto_setting.ini。"),
+		    MenuHintGap());
+	if (g_menuPage == kMenuPageFpbDiag) {
+		wchar_t wstatus[160]{};
+		MultiByteToWideChar(CP_UTF8, 0, g_fpbStatus, -1, wstatus, 160);
+		swprintf_s(buf, 192, L"    %s", wstatus[0] ? wstatus : L"-");
+		y = SurfWrapDesign(y, ui.cHint, buf, MenuHintGap());
+		swprintf_s(buf, 192, UiText(UiId::FpbDiagView, L"    视角：%hs  shoulder=%d  xy=%.0f  eyeZ=%.0f"),
+		    skeeto_fpb::viewcompat::Label(g_fpbViewMode), g_fpbShoulderCached, g_fpbViewHoriz, g_fpbViewEyeZ);
+		y = SurfWrapDesign(y, ui.cHint, buf, MenuHintGap());
+		swprintf_s(buf, 192, UiText(UiId::FpbDiagBody, L"    门控=%s  世界锚定=%s  动态=%s  跟随偏航=%s"),
+		    MenuOnOff(g_fpbGateOpen), MenuOnOff(g_fpbWorldBody), MenuOnOff(g_fpb.dynamicAnchor),
+		    MenuOnOff(g_fpb.followCameraYaw));
+		y = SurfWrapDesign(y, ui.cHint, buf, MenuHintGap());
+		wchar_t wmodel[96]{};
+		if (g_fpbStudio.modelName[0]) {
+			const size_t n = std::strlen(g_fpbStudio.modelName);
+			const char* src = g_fpbStudio.modelName;
+			if (n > 54) src += n - 54;
+			MultiByteToWideChar(CP_UTF8, 0, src, -1, wmodel, 96);
+		} else {
+			wcsncpy_s(wmodel, _countof(wmodel), UiText(UiId::FpbDiagNoModel, L"尚未识别本机MOD"), _TRUNCATE);
+		}
+		const bool hasProf = g_fpbStudio.modelName[0] &&
+		                     skeeto_fpb::FindProfile(g_fpbProfiles, g_fpbStudio.modelName, g_fpbStudio.checksum);
+		swprintf_s(buf, 192, UiText(UiId::FpbDiagModel, L"    本机 MOD：%s"), wmodel);
+		y = SurfWrapDesign(y, ui.cHint, buf, MenuHintGap());
+		y = SurfWrapDesign(y, ui.cHint,
+		    hasProf ? UiText(UiId::FpbDiagProfYes, L"    本 MOD 校准已保存")
+		            : UiText(UiId::FpbDiagProfNo, L"    本 MOD 没有单独校准"),
+		    MenuHintGap());
+		y = SurfWrapDesign(y, ui.cHint,
+		    UiText(UiId::FpbDiagCompat, L"    模型 MOD 与游戏版本的兼容性取决于实际环境"), MenuHintGap());
+		ui.Footer();
+		return;
+	}
+	for (int digit = 1; digit <= kMenuItemsPerPage; ++digit) {
+		const FpbMenuItem* item = FpbMenuItemAt(g_menuPage, g_menuSub, digit);
+		if (!item) break;
+		MenuRowStyle color = ui.cText;
+		buf[0] = 0;
+		switch (item->action) {
+		case FpbMenuAction::Toggle:
+			swprintf_s(buf, 192, UiText(item->id, item->text), MenuOnOff(g_fpb.enabled));
+			color = MenuToggleStyle(g_fpb.enabled);
+			break;
+		case FpbMenuAction::HideHead:
+			swprintf_s(buf, 192, UiText(item->id, item->text), MenuOnOff(g_fpb.hideHead));
+			color = MenuToggleStyle(g_fpb.hideHead);
+			break;
+		case FpbMenuAction::HideArms:
+			swprintf_s(buf, 192, UiText(item->id, item->text), MenuOnOff(g_fpb.hideArms));
+			color = MenuToggleStyle(g_fpb.hideArms);
+			break;
+		case FpbMenuAction::TpCompat:
+			swprintf_s(buf, 192, UiText(item->id, item->text), MenuOnOff(g_fpb.thirdPersonCompat));
+			color = MenuToggleStyle(g_fpb.thirdPersonCompat);
+			break;
+		case FpbMenuAction::HideLadder:
+			swprintf_s(buf, 192, UiText(item->id, item->text), MenuOnOff(g_fpb.hideOnLadder));
+			color = MenuToggleStyle(g_fpb.hideOnLadder);
+			break;
+		case FpbMenuAction::OpenDynamic:
+		case FpbMenuAction::OpenPos:
+		case FpbMenuAction::OpenDiag:
+			wcsncpy_s(buf, _countof(buf), UiText(item->id, item->text), _TRUNCATE);
+			break;
+		case FpbMenuAction::DynamicToggle:
+			swprintf_s(buf, 192, UiText(item->id, item->text), MenuOnOff(g_fpb.dynamicAnchor));
+			color = MenuToggleStyle(g_fpb.dynamicAnchor);
+			break;
+		case FpbMenuAction::FollowYaw:
+			swprintf_s(buf, 192, UiText(item->id, item->text), MenuOnOff(g_fpb.followCameraYaw));
+			color = MenuToggleStyle(g_fpb.followCameraYaw);
+			break;
+		case FpbMenuAction::FallbackEye:
+			swprintf_s(buf, 192, UiText(item->id, item->text), g_fpb.fallbackEyeHeight);
+			color = MenuChoiceLabel(buf, _countof(buf), digit, ui.cAdjust);
+			break;
+		case FpbMenuAction::YawTrim:
+			swprintf_s(buf, 192, UiText(item->id, item->text), g_fpb.yawTrim);
+			color = MenuChoiceLabel(buf, _countof(buf), digit, ui.cAdjust);
+			break;
+		case FpbMenuAction::BindModel:
+		case FpbMenuAction::EraseModel:
+			wcsncpy_s(buf, _countof(buf), UiText(item->id, item->text), _TRUNCATE);
+			break;
+		case FpbMenuAction::Forward:
+			swprintf_s(buf, 192, UiText(item->id, item->text), g_fpb.forward);
+			color = MenuChoiceLabel(buf, _countof(buf), digit, ui.cAdjust);
+			break;
+		case FpbMenuAction::Right:
+			swprintf_s(buf, 192, UiText(item->id, item->text), g_fpb.right);
+			color = MenuChoiceLabel(buf, _countof(buf), digit, ui.cAdjust);
+			break;
+		case FpbMenuAction::Up:
+			swprintf_s(buf, 192, UiText(item->id, item->text), g_fpb.up);
+			color = MenuChoiceLabel(buf, _countof(buf), digit, ui.cAdjust);
+			break;
+		case FpbMenuAction::Step:
+			swprintf_s(buf, 192, UiText(item->id, item->text), g_fpb.step);
+			color = MenuChoiceLabel(buf, _countof(buf), digit, ui.cAdjust);
+			break;
+		case FpbMenuAction::ResetPos:
+			wcsncpy_s(buf, _countof(buf), UiText(item->id, item->text), _TRUNCATE);
+			break;
+		default:
+			color = ui.cMuted;
+			break;
+		}
+		MenuRenumberItem(buf, _countof(buf), digit);
+		ui.Line(y, color, buf);
+		y += lh;
+	}
+	if (g_menuPage == kMenuPageFpbDynamic && g_fpbMenuNote[0])
+		y = SurfWrapDesign(y + 4, RGB(255, 220, 80), g_fpbMenuNote, MenuHintGap());
+	ui.Footer();
 }

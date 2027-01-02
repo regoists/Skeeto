@@ -4,6 +4,7 @@
 #include "clientux/system/skeeto_corpse_common.h"
 #include "clientux/system/skeeto_corpse_dissolve.h"
 #include "menu/shell/skeeto_menu_page.h"
+#include "settings/skeeto_listen_local_settings.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "bus/helpers/skeeto_cvar.h"
 #include "shared/ui_ids/common.generated.h"
