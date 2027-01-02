@@ -366,9 +366,6 @@ std::atomic_bool g_mapEnterCvarReapplyPending{false};
 // Mirrors the post-mission transition state for readers outside Paint. No
 // elapsed-time HUD gate: LevelInit/round_start clears it immediately.
 std::atomic_bool g_hudTransitionQuiet{false};
-bool g_reachAnimSuppress = false;
-DWORD g_reachAnimHoldUntil = 0;
-int g_reachLogLeft = 64;
 
 using LevelInitPreFn = void(__fastcall*)(void*, void*, const char*);
 using ServerLevelInitFn = bool(__fastcall*)(void*, void*, const char*, const char*, const char*, const char*, bool, bool);
@@ -400,8 +397,6 @@ static constexpr int kVmtEngineVGuiPaint = 14;
 static constexpr int kPaintInGamePanels = (1 << 1);
 
 static void PumpBoundaryOverlayClear();
-
-void XhairHideNow();
 
 static bool HwndIsGameOwned(HWND w);
 static bool InputFocusSample(HWND* fg, HWND* focus, HWND* cap);
@@ -505,8 +500,6 @@ std::atomic<bool> g_paintConnected{ false };
 std::atomic<bool> g_paintLoading{ false };
 std::atomic<bool> g_paintGameUiVisible{ false };
 static DWORD g_focusLeftAt = 0;
-std::atomic_bool g_xhairHideScene{ false }; // set on game thread only
-DWORD g_xhairHideUntil = 0;
 static bool g_sawGameWindow = false;
 // Idle-flashlight module (client QoL). Defined far below; menu + Paint call in early.
 
@@ -532,8 +525,6 @@ char g_workshopId[24] = "3787239937";
 bool g_optWorldFriendlyFireDmgNum = false;
 // Adrenaline duration HUD — ampule + ECG (not glass-stripe panels).
 // Shove fatigue / cooldown HUD — punch dial (not glass / not adren ampule).
-// Reload / next-fire radial near crosshair — twin arc gate.
-bool g_reloadOverlaySuppressXhair = false; // Paint thread, refreshed before every crosshair dispatch
 // Hazard tags — ground molotov / bile jar / Spitter acid duration.
 bool g_worldHudRealism = false;
 // Per-character survivor outline color. -1 means server/game default (no override).
@@ -1538,8 +1529,7 @@ void __fastcall Hooked_LevelInitPreEntity(void* ecx, void* edx, const char* mapN
 	RoundTimerOnStart();
 	FinaleRescueHudClear();
 	DirectorPhaseHudReset();
-	g_xhairHideUntil = GetTickCount() + 400;
-	g_xhairHideScene.store(true, std::memory_order_relaxed);
+	XhairOnLevelInit();
 }
 
 
@@ -2520,8 +2510,6 @@ void MainUiMenuPaintEngine() { MenuPaintEngine(); }
 void MenuPaintCrashMark() { CrashMark(kBcMenu); }
 void MainUiMenuPollPaintKeys() { MenuPollPaintKeys(); }
 void MainUiMenuTick() { MenuTick(); }
-
-void XhairNotifyChanged();
 
 static void MenuBumpHudScale(int* scale, int delta) {
 	if (!scale) return;

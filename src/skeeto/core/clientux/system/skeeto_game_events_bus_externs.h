@@ -23,7 +23,6 @@ void CrashMark(int bc);
 
 void HudMapEnterStableArm(const char* why);
 void HudPostMissionQuietBegin(const char* why);
-void XhairHideNow();
 
 void HazHudClearZones();
 void SilentSiOnPlayerSpawn(void* ev);

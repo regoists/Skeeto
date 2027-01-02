@@ -12,15 +12,9 @@ extern std::atomic_bool g_paintInGame;
 extern std::atomic_bool g_paintLoading;
 extern std::atomic_bool g_paintGameUiVisible;
 extern std::atomic_bool g_hudTransitionQuiet;
-extern std::atomic_bool g_xhairHideScene;
-extern DWORD g_xhairHideUntil;
 extern std::atomic_int g_dbgLifeState;
 extern std::atomic_int g_dbgLocalTeam;
 extern std::atomic_int g_dbgObsMode;
-extern bool g_reloadOverlaySuppressXhair;
-extern bool g_reachAnimSuppress;
-extern DWORD g_reachAnimHoldUntil;
-extern int g_reachLogLeft;
 extern void* g_engine;
 
 void Log(const char* fmt, ...);

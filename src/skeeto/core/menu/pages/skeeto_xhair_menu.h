@@ -99,7 +99,6 @@ static const XhairTpMenuItem* XhairTpMenuItemAt(int subpage, int digit) {
 	return MenuRowAt(kXhairTpMenuItems, subpage, digit);
 }
 
-void XhairToggleHideOnReachFromMenu();
 bool XhairMenuKey(int digit);
 bool XhairMenuAdjust(int dir);
 

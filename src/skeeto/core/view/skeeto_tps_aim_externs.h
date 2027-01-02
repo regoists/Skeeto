@@ -13,7 +13,6 @@ extern std::atomic<bool> g_mapEnterGameThreadResetPending;
 extern std::atomic_bool g_hudTransitionQuiet;
 extern bool g_idleViewArmed;
 extern bool g_idleViewCapturePending;
-extern std::atomic_bool g_xhairHideScene;
 
 bool SkeetoFeaturesOn();
 bool EngGameUiVisible();
@@ -26,4 +25,3 @@ int CmdArgC(const int* cmd);
 void* CvarFind(const char* name);
 int ConVarReadIntBounded(void* cvar, int lo, int hi);
 void SurfDrawHudXhair();
-bool SkeetoXhairSuppressed();

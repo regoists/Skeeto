@@ -1,24 +1,14 @@
 #include "menu/pages/skeeto_xhair_menu.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "view/skeeto_xhair_engine.h"
+#include "view/skeeto_xhair_runtime.h"
 #include "clientux/system/skeeto_force_cvars.h"
 
-extern void XhairNotifyChanged();
-extern void XhairTick();
-extern bool g_optGunDebugSpread;
-extern bool g_reachAnimSuppress;
-extern DWORD g_reachAnimHoldUntil;
-extern int g_reachLogLeft;
 static constexpr int kSfxVolStep = 10;
 
-void XhairToggleHideOnReachFromMenu() {
+static void XhairToggleHideOnReachFromMenu() {
 	g_xhairSettings.hideOnReach = !g_xhairSettings.hideOnReach;
-	if (!g_xhairSettings.hideOnReach) {
-		g_reachAnimSuppress = false;
-		g_reachAnimHoldUntil = 0;
-	} else {
-		g_reachLogLeft = 64;
-	}
+	XhairOnReachSettingChanged();
 	SaveSettings();
 	Log("menu: xhairHideOnReach=%d", g_xhairSettings.hideOnReach ? 1 : 0);
 }
