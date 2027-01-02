@@ -1342,8 +1342,7 @@ void FxHpCsEnsure() {
 
 static DWORD WINAPI MainThread(LPVOID) {
 	if (!SktBootstrapPinOwner()) { g_run = false; SktBootstrapAbandon(); return 0; }
-	g_clientUiStopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-	if (!g_clientUiStopEvent) ++g_clientUiWaitFaults; // No UI/input threads start without a wakeable stop.
+	ClientUiPrepareStopEvent();
 	SktBootstrapMark(SKT_BOOT_WORKER);
 	wchar_t bootRoot[SKT_PATH_CAP]{};
 	if (!SktModuleRoot(g_self, false, bootRoot)) { g_run = false; SktBootstrapMark(SKT_BOOT_FAILED); return 0; }
@@ -1595,7 +1594,7 @@ static DWORD WINAPI MainThread(LPVOID) {
 	// Stop owned desktop/input activity before any IO or foreign-module teardown.
 	g_run.store(false, std::memory_order_release);
 	g_ready.store(false, std::memory_order_release);
-	if (g_clientUiStopEvent) SetEvent(g_clientUiStopEvent);
+	ClientUiSignalStop();
 	HoldSemiRequestStop();
 	HoldSemiReleaseOwnedInput();
 	XhairShutdown();
@@ -1645,7 +1644,7 @@ BOOL APIENTRY ClientRuntimeDllMain(HMODULE hModule, DWORD reason, LPVOID lpReser
 		// Stop worker before CRT/engine teardown. Do not Wait here (DllMain deadlock risk).
 		g_run = false;
 		g_ready = false;
-		if (g_clientUiStopEvent) SetEvent(g_clientUiStopEvent);
+		ClientUiSignalStop();
 		if (g_backgroundCoreInitialized.load(std::memory_order_acquire))
 			SkeetoBackgroundSignalStop();
 		(void)lpReserved;

@@ -95,7 +95,7 @@ static void OverlayUiReleaseJoinedThread() {
 }
 
 bool OverlayUiStart() {
-	if (!g_run.load(std::memory_order_acquire) || !g_clientUiStopEvent) return false;
+	if (!ClientUiCanStart()) return false;
 	if (g_overlayUiRun.load(std::memory_order_acquire)) return true;
 	// Paint must not wait for queue/GDI initialization or a worker's shutdown join.
 	const std::unique_lock<std::mutex> lock(g_overlayUiLifecycle, std::try_to_lock);

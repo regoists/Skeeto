@@ -454,10 +454,10 @@ static DWORD WINAPI HoldSemiHookThreadProc(void*) {
 }
 
 static void HoldSemiEnsureHookThread() {
-	if (!g_run.load(std::memory_order_acquire) || !g_clientUiStopEvent) return;
+	if (g_holdSemiHookThread && g_holdSemiHookRun.load(std::memory_order_acquire)) return;
+	if (!ClientUiCanStart()) return;
 	if (g_holdSemiHookThread) {
-		if (g_holdSemiHookRun.load(std::memory_order_acquire)
-			|| WaitForSingleObject(g_holdSemiHookThread, 0) != WAIT_OBJECT_0) return;
+		if (WaitForSingleObject(g_holdSemiHookThread, 0) != WAIT_OBJECT_0) return;
 		CloseHandle(g_holdSemiHookThread); g_holdSemiHookThread = nullptr;
 	}
 	g_holdSemiHookRun.store(true, std::memory_order_release);

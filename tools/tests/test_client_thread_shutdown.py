@@ -187,9 +187,7 @@ def main():
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-static std::atomic_bool g_run{true};
-static HANDLE g_clientUiStopEvent=nullptr;
-static std::atomic<unsigned> g_clientUiWaitFaults{0};
+std::atomic_bool g_run{true};
 static std::atomic_bool g_xhairWantShown{true},g_hudLayerWantShown{true};
 static HANDLE gate=nullptr,applied=nullptr,ready=nullptr;
 static std::atomic<unsigned> desiredRevision{0},appliedRevision{0};
@@ -206,7 +204,7 @@ static std::atomic<DWORD> owner{0};
 static bool HudLayerConsumeRenderRetry(const MSG&){return false;}
 static void HudLayerCancelRenderRetry(){if(owner&&GetCurrentThreadId()!=owner)++wrongOwner;}
 static void require(bool yes,const char* why){if(!yes){std::fprintf(stderr,"FAIL %s\n",why);std::exit(1);}}
-static void Log(const char*,...){}
+void Log(const char*,...){}
 namespace Gdiplus {
  static constexpr int Ok=0;struct GdiplusStartupInput {};
  static int GdiplusStartup(ULONG_PTR*,GdiplusStartupInput*,void*){owner=GetCurrentThreadId();return Ok;}
@@ -236,9 +234,10 @@ static SRWLOCK g_holdSemiInputLock=SRWLOCK_INIT;
 static INPUT g_holdSemiReloadInput{};
 static HANDLE inputEntered=nullptr,inputGate=nullptr;
 static bool HoldSemiResolveReloadInput(INPUT* in){*in={};in->type=INPUT_KEYBOARD;in->ki.wVk='R';return true;}
+static bool rejectRelease = false;
 static UINT FakeInput(UINT,const INPUT* in,int){
  bool up=in->type==INPUT_KEYBOARD?(in->ki.dwFlags&KEYEVENTF_KEYUP)!=0:(in->mi.dwFlags&MOUSEEVENTF_LEFTUP)!=0;
- if(up)++releases;
+ if(up){++releases;if(rejectRelease)return 0;}
  else if(inputGate){SetEvent(inputEntered);WaitForSingleObject(inputGate,INFINITE);}
  return 1;
 }
@@ -251,8 +250,15 @@ static BOOL FakeUnhook(HHOOK){++unhooks;return TRUE;}
 // UI and input threads create their own queues. The process desktop is not inherited.
 static HANDLE entering = nullptr, startupGate = nullptr;
 static bool waitFault = false;
+static HANDLE waitersReady = nullptr;
+static std::atomic_uint waiters{0};
 static DWORD WINAPI ControlledWait(DWORD n,const HANDLE* h,BOOL all,DWORD ms,DWORD mask) {
     if (waitFault) return WAIT_FAILED;
+    static thread_local bool counted = false;
+    if(waitersReady&&!counted){
+        counted=true;
+        if(++waiters==2)SetEvent(waitersReady);
+    }
     return MsgWaitForMultipleObjects(n,h,all,ms,mask);
 }
 #define MsgWaitForMultipleObjects ControlledWait
@@ -265,11 +271,18 @@ static BOOL FixturePeek(MSG* msg, HWND window, UINT low, UINT high, UINT flags) 
     return PeekMessageW(msg, window, low, high, flags);
 }
 #define PeekMessageW FixturePeek
+static bool failStopEvent = false;
+static HANDLE WINAPI CreateStopEvent(LPSECURITY_ATTRIBUTES attrs,BOOL manual,BOOL initial,LPCWSTR name) {
+    require(manual&&!initial&&!name,"one private manual-reset stop for all idle owners");
+    if(failStopEvent)return nullptr;
+    if(entering){SetEvent(entering);WaitForSingleObject(startupGate,INFINITE);}
+    return CreateEventW(attrs,manual,initial,name);
+}
+#define CreateEventW CreateStopEvent
+#include "bus/skeeto_ui_worker.cpp"
+#undef CreateEventW
 '''
-    helpers = locate("skeeto_ui_worker.cpp").read_text(encoding="utf-8-sig")
-    for signature in ('bool ClientUiNextMessage(', 'void HoldSemiRequestStop('):
-        owner = helpers if signature in helpers else source
-        if signature in owner: fixture += function(owner, signature)+'\n'
+    fixture += function(source, 'void HoldSemiRequestStop(') + '\n'
     for signature in ('static bool HoldSemiMakeRelease(', 'static bool HoldSemiInjectMouse(', 'static bool HoldSemiInjectReloadKey(', 'void HoldSemiReleaseOwnedInput('):
         fixture += function(source,signature)+'\n'
     if overlay.is_file():
@@ -297,10 +310,41 @@ static BOOL FixturePeek(MSG* msg, HWND window, UINT low, UINT high, UINT flags) 
     fixture += r'''
 int main(int argc,char** argv){
  fixture::AttachPrivateDesktop();
- require(argc==2,"case argument");g_clientUiStopEvent=CreateEventW(nullptr,TRUE,FALSE,nullptr);
+ require(argc==2,"case argument");
  const char* mode=argv[1];
  ready=CreateEventW(nullptr,TRUE,FALSE,nullptr);
- if(!std::strcmp(mode,"queue-delay") || !std::strcmp(mode,"queue-stop")){
+ failStopEvent=!std::strcmp(mode,"no-stop");
+ const bool lateStopEvent=!std::strcmp(mode,"late-stop");
+ if(lateStopEvent){
+  entering=CreateEventW(nullptr,TRUE,FALSE,nullptr);
+  startupGate=CreateEventW(nullptr,TRUE,FALSE,nullptr);
+  HANDLE creator=CreateThread(nullptr,0,[](void*)->DWORD{ClientUiPrepareStopEvent();return 0;},nullptr,0,nullptr);
+  require(WaitForSingleObject(entering,1000)==WAIT_OBJECT_0,"stop event not published yet");
+  g_run=false;ClientUiSignalStop();SetEvent(startupGate);
+  require(WaitForSingleObject(creator,1000)==WAIT_OBJECT_0,"late event creation finishes");
+  CloseHandle(creator);
+ }else ClientUiPrepareStopEvent();
+ if(failStopEvent||lateStopEvent){
+  HoldSemiEnsureHookThread();
+  require(!g_holdSemiHookThread&&!OverlayUiStart()&&!g_overlayUiThread,"no owner without wakeable stop or after exit");
+  ClientUiSignalStop();
+  require(g_clientUiWaitFaults==unsigned(failStopEvent),"count only actual event failure");
+ }else if(!std::strcmp(mode,"joint-stop")){
+  waitersReady=CreateEventW(nullptr,TRUE,FALSE,nullptr);
+  HoldSemiEnsureHookThread();
+  require(OverlayUiStart()&&WaitForSingleObject(waitersReady,2000)==WAIT_OBJECT_0,"both owners idle");
+  g_run=false;ClientUiSignalStop();
+  const HANDLE owners[]={g_overlayUiThread,g_holdSemiHookThread};
+  require(WaitForMultipleObjects(2,owners,TRUE,1000)==WAIT_OBJECT_0,"single wake ends both loops without Paint or WM_QUIT");
+  XhairShutdown();HoldSemiShutdownHookThread();
+  require(!g_overlayUiThread&&!g_holdSemiHookThread&&shutdowns==1&&unhooks==1&&!wrongOwner&&!g_clientUiWaitFaults,"both owners released once");
+ }else if(!std::strcmp(mode,"release-fault")){
+  HoldSemiInjectMouse(true);HoldSemiInjectReloadKey(true);
+  rejectRelease=true;g_run=false;ClientUiSignalStop();HoldSemiReleaseOwnedInput();
+  require(g_holdSemiInjectedDown&&g_holdSemiReloadDown&&g_clientUiWaitFaults==2,"rejected releases remain owned and count separately");
+  rejectRelease=false;HoldSemiReleaseOwnedInput();HoldSemiReleaseOwnedInput();
+  require(!g_holdSemiInjectedDown&&!g_holdSemiReloadDown&&releases==4&&g_clientUiWaitFaults==2,"retry releases only outstanding input");
+ }else if(!std::strcmp(mode,"queue-delay") || !std::strcmp(mode,"queue-stop")){
   entering=CreateEventW(nullptr,TRUE,FALSE,nullptr);
   startupGate=CreateEventW(nullptr,TRUE,FALSE,nullptr);
   HANDLE caller=CreateThread(nullptr,0,[](void*)->DWORD{
@@ -322,7 +366,7 @@ int main(int argc,char** argv){
   }
   require(g_overlayUiThread==thread&&!g_hudLayerSyncPending&&!applies,"one starting owner without stranded messages");
   if(!std::strcmp(mode,"queue-stop")){
-   g_run=false;SetEvent(g_clientUiStopEvent);
+   g_run=false;ClientUiSignalStop();
    SetEvent(startupGate);XhairShutdown();
    require(!OverlayUiHasThread()&&!OverlayUiRunning()&&!g_overlayUiThread&&!applies,"stop before queue readiness");
   }else{
@@ -357,7 +401,7 @@ int main(int argc,char** argv){
   require(WaitForSingleObject(caller,1000)==WAIT_OBJECT_0&&!g_overlayUiThread,"Paint never waits for a lifecycle owner");
   CloseHandle(caller);
  }else if(!std::strcmp(mode,"reload-only")){
-  HoldSemiInjectReloadKey(true);g_run=false;SetEvent(g_clientUiStopEvent);
+  HoldSemiInjectReloadKey(true);g_run=false;ClientUiSignalStop();
   HoldSemiReleaseOwnedInput();HoldSemiReleaseOwnedInput();
   require(releases==1&&!g_holdSemiReloadDown,"reload-only stops without a mouse-hook thread and is idempotent");
  }else if(!std::strcmp(mode,"physical-disable")){
@@ -405,7 +449,7 @@ int main(int argc,char** argv){
     sender=CreateThread(nullptr,0,[](void*)->DWORD{HoldSemiInjectMouse(true);return 0;},nullptr,0,nullptr);
     require(WaitForSingleObject(inputEntered,1000)==WAIT_OBJECT_0,"synthetic press is in flight");
    }else{HoldSemiInjectMouse(true);HoldSemiInjectReloadKey(true);}
-   g_run=false;SetEvent(g_clientUiStopEvent);
+   g_run=false;ClientUiSignalStop();
    if(sender){SetEvent(inputGate);require(WaitForSingleObject(sender,1000)==WAIT_OBJECT_0,"sender completes");}
    require(WaitForSingleObject(thread,1000)==WAIT_OBJECT_0,"input exits without Paint/WM_QUIT");
    require(unhooks==1&&releases==unsigned(sender?1:2)&&!g_holdSemiInjectedDown&&!g_holdSemiReloadDown,"owner unhooks and releases outstanding synthetic input");
@@ -418,7 +462,7 @@ int main(int argc,char** argv){
    applied=CreateEventW(nullptr,FALSE,FALSE,nullptr);
   }
   if(!std::strcmp(mode,"late")){
-   g_run=false;SetEvent(g_clientUiStopEvent);
+   g_run=false;ClientUiSignalStop();
    require(!OverlayUiStart()&&!OverlayUiHasThread(),"stopped client rejects new UI owner");
    g_overlayUiRun=true;
    g_overlayUiThread=CreateThread(nullptr,0,OverlayUiThread,nullptr,0,nullptr);
@@ -432,11 +476,11 @@ int main(int argc,char** argv){
    inputEntered=CreateEventW(nullptr,TRUE,FALSE,nullptr);inputGate=CreateEventW(nullptr,TRUE,FALSE,nullptr);
    borrower=CreateThread(nullptr,0,[](void*)->DWORD{XhairGdiBorrow borrow;require(borrow.live,"live HUD bake borrows session");SetEvent(inputEntered);WaitForSingleObject(inputGate,INFINITE);return 0;},nullptr,0,nullptr);
    require(WaitForSingleObject(inputEntered,1000)==WAIT_OBJECT_0,"HUD bake is in flight");
-   g_run=false;SetEvent(g_clientUiStopEvent);XhairShutdown();
+   g_run=false;ClientUiSignalStop();XhairShutdown();
    require(shutdowns==0&&g_overlayUiThread==thread,"GDI waits for outstanding bake without freeing its resources");
    SetEvent(inputGate);WaitForSingleObject(borrower,1000);require(WaitForSingleObject(thread,1000)==WAIT_OBJECT_0,"owner completes after bake releases");
   }else if(!std::strcmp(mode,"event")||!std::strcmp(mode,"late")){
-   g_run=false;SetEvent(g_clientUiStopEvent);require(WaitForSingleObject(thread,1000)==WAIT_OBJECT_0,"UI stop wakes idle GetMessage without Paint");
+   g_run=false;ClientUiSignalStop();require(WaitForSingleObject(thread,1000)==WAIT_OBJECT_0,"UI stop wakes idle GetMessage without Paint");
   }else if(!std::strcmp(mode,"sync")){
    for(int i=0;i<10;++i)OverlayUiPostHudSync();
    require(g_hudLayerSyncPending==1,"one HUD message waits for the owner");
@@ -463,8 +507,9 @@ int main(int argc,char** argv){
         folder = Path(tmp)
         cpp = write_cpp(folder / "fixture.cpp", fixture)
         compile_cpp([cpp], folder / "fixture.exe", flags=("/O2", "/MT", *CPP17, "/W3"),
-                    includes=[ROOT / "tools"], libs=["user32.lib"])
-        for case in sys.argv[1:] or ['queue-delay','queue-stop','queue-fault','start-busy',
+                    includes=[CORE, ROOT / "tools"], libs=["user32.lib"])
+        for case in sys.argv[1:] or ['no-stop','late-stop','joint-stop','release-fault',
+                                   'queue-delay','queue-stop','queue-fault','start-busy',
                                    'owner','event','late','timeout','bake','sync','input-late','input-event','input-race','input-cycle','reload-only','physical-disable']:
             subprocess.run([str(folder/'fixture.exe'),case],check=True,timeout=8)
         if overlay.is_file() and not sys.argv[1:]:
