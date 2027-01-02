@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <new>
 
 static std::uint32_t tick;
 #define GetTickCount() tick
@@ -17,6 +18,7 @@ struct Actor {
     float cycle = .5f, origin[3] = {100, 200, 300};
 };
 static Actor actor;
+static Actor* current = &actor;
 int g_offTeam = offsetof(Actor, team);
 int g_offZombieClass = offsetof(Actor, zombieClass);
 int g_offAnimSequence = offsetof(Actor, sequence);
@@ -29,7 +31,7 @@ std::atomic_bool g_run{true};
 bool g_optWorldHudPerspective;
 
 static bool local = true, visible = true, dead;
-static int activity, samples, screenReads, strips, hourglasses, fonts;
+static int activity, samples, screenReads, projections, strips, hourglasses, fonts;
 bool EngInGame() { return true; }
 float EngClientCurTime() { return 1.f; }
 bool IsLocalAttacker(void*) { return local; }
@@ -38,16 +40,15 @@ int EvInt(void* ev, const char* key, int) {
     return *static_cast<int*>(ev);
 }
 int EngPlayerForUserID(int id) { return id == 101 ? 7 : id == 202 ? 8 : 0; }
-void* EntGet(int index) { return index == 7 && visible ? &actor : nullptr; }
-bool EntReadable(void* p) { return p == &actor; }
+void* EntGet(int index) { return index == 7 && visible ? current : nullptr; }
+bool EntReadable(void* p) { return p == current; }
 bool LocalPlayEntIsDead(void*) { return dead; }
 float LocalPlayHeadLift(int zc) { assert(zc == 6); return 70.f; }
-bool PtrCommitted(const void* p) { return p != nullptr; }
 void Log(const char*, ...) { assert(false); }
 
 bool sequence_activity::Available() { return true; }
 sequence_activity::Sample sequence_activity::Read(void* p, int seq) {
-    assert(p == &actor && seq == actor.sequence);
+    assert(p == current && seq == current->sequence);
     ++samples;
     return {activity, false};
 }
@@ -60,6 +61,7 @@ bool SurfGetScreenSize(int* w, int* h) {
     return true;
 }
 bool EngWorldToScreen(const float* pos, float* x, float* y, int w, int h, float* depth) {
+    ++projections;
     assert(w == 1920 && h == 1080 && pos[2] == 370.f);
     *x = 960.f;
     *y = 540.f;
@@ -83,6 +85,69 @@ bool skfinish::Digits(int, int, int, COLORREF, const wchar_t* value, int) {
 void skfinish::Funnel(int, int, int w, int h, float fraction, COLORREF, int) {
     assert(w == 36 && h == 46 && fraction == .5f);
     ++hourglasses;
+}
+
+static void partialFields() {
+    SYSTEM_INFO info{};
+    GetSystemInfo(&info);
+    const int edge = static_cast<int>(info.dwPageSize);
+    assert(edge < 0x3FF0);
+    auto* page = static_cast<unsigned char*>(VirtualAlloc(nullptr, edge * 2,
+        MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE));
+    DWORD previous = 0;
+    assert(page && VirtualProtect(page + edge, edge, PAGE_NOACCESS, &previous));
+    current = new (page) Actor{};
+    const auto calls = samples;
+    const auto queries = skmem::g_queries.load();
+    const auto faults = skmem::g_faults.load();
+    float fraction = -1.f;
+    for (int bytes : {1, 2, 3}) {
+        // The first byte is readable. A complete int or float crosses the boundary.
+        g_offAnimSequence = edge - bytes;
+        assert(!StaggerHudAnimSample(current, fraction));
+        g_offAnimSequence = offsetof(Actor, sequence);
+        g_offAnimCycle = edge - bytes;
+        assert(!StaggerHudAnimSample(current, fraction));
+        g_offAnimCycle = offsetof(Actor, cycle);
+        g_offStaggerTimer = edge - bytes - int(sizeof(float));
+        assert(StaggerHudRemainingSeconds(current, .25f) == .5f);
+    }
+    assert(samples == calls && fraction == -1.f && skmem::g_faults.load() > faults);
+    const auto after = skmem::g_faults.load();
+    g_offAnimSequence = 0x3FF1;
+    g_offStaggerTimer = 0x3FF9;
+    assert(!StaggerHudAnimSample(current, fraction));
+    assert(StaggerHudRemainingSeconds(current, .25f) == .5f);
+    assert(skmem::g_faults.load() == after);
+    g_offAnimSequence = offsetof(Actor, sequence);
+    g_offStaggerTimer = -1;
+
+    int uid = 101;
+    StaggerHudToggle();
+    g_offTeam = edge - 1;
+    StaggerHudOnPlayerShoved(&uid);
+    assert(!StaggerHudHasTarget());
+    g_offTeam = offsetof(Actor, team);
+    g_offZombieClass = edge - 2;
+    StaggerHudOnPlayerShoved(&uid);
+    assert(StaggerHudHasTarget() && target.zombieClass == 0);
+    g_offZombieClass = offsetof(Actor, zombieClass);
+    StaggerHudOnPlayerShoved(&uid);
+    activity = 621;
+    const int before = projections;
+    g_offOrigin = edge - 8;
+    StaggerHudPaint();
+    assert(projections == before);
+    g_offOrigin = offsetof(Actor, origin);
+    g_offViewOffset = edge - 8;
+    StaggerHudPaint();
+    assert(projections == before + 1);
+    g_offTeam = edge - 1;
+    StaggerHudPaint();
+    assert(!StaggerHudHasTarget() && projections == before + 1);
+    assert(skmem::g_queries.load() == queries);
+    current = &actor;
+    assert(VirtualFree(page, 0, MEM_RELEASE));
 }
 
 int main() {
@@ -148,4 +213,5 @@ int main() {
     static SkeetoSettingsSnapshot state;
     assert(SkeetoSettingsSaveAll(state));
     assert(!strcmp(state.Data(), "staggerhud=0\nstaggerhud_style=1\n"));
+    partialFields();
 }

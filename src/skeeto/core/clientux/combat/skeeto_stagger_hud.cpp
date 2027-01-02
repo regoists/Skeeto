@@ -6,7 +6,6 @@
 #include "bus/helpers/skeeto_engine_client.h"
 #include "bus/helpers/skeeto_player_info.h"
 #include "bus/helpers/skeeto_entity.h"
-#include "bus/helpers/skeeto_interfaces.h"
 #include "bus/helpers/skeeto_event_fields.h"
 #include "shared/skeeto_runtime.h"
 #include "settings/skeeto_settings_registry.h"
@@ -54,20 +53,23 @@ void StaggerHudCycleStyle() {
 	staggerHud.style = !staggerHud.style;
 }
 
+static bool IsLiveInfected(void* entity) {
+	int team;
+	return EntReadable(entity) && EntRead(entity, g_offTeam, &team) && team == 3 && !LocalPlayEntIsDead(entity);
+}
+
 void StaggerHudOnPlayerShoved(void* ev) {
 	if (!staggerHud.enabled || !ev || !IsLocalAttacker(ev)) return;
 	const int uid = EvInt(ev, "userid");
 	const int ent = EngPlayerForUserID(uid);
 	if (ent < 1 || ent > 64) return;
 	void* e = EntGet(ent);
-	if (!EntReadable(e) || g_offTeam < 0 || g_offTeam > 0x4000) return;
-	if (*(int*)((uint8_t*)e + g_offTeam) != 3 || LocalPlayEntIsDead(e)) return;
+	if (!IsLiveInfected(e)) return;
 
 	if (ent != target.entity) target.animationSeen = false;
 	target.entity = ent;
 	target.userId = uid;
-	target.zombieClass = (g_offZombieClass >= 0 && g_offZombieClass <= 0x4000)
-		? *(int*)((uint8_t*)e + g_offZombieClass) : 0;
+	if (!EntRead(e, g_offZombieClass, &target.zombieClass)) target.zombieClass = 0;
 	// The timer may arrive one or two snapshots after the event. Probe only this entity briefly.
 	target.probeStart = GetTickCount();
 }
@@ -80,15 +82,12 @@ void StaggerHudOnPlayerDeath(void* ev) {
 		StaggerHudClear();
 }
 
-static bool StaggerHudAnimSample(uint8_t* base, float& remainFrac) {
-	if (!base) return false;
+static bool StaggerHudAnimSample(void* base, float& remainFrac) {
 	if (g_offAnimSequence < 0 || g_offAnimSequence > 0x3FF0
 		|| g_offAnimCycle < 0 || g_offAnimCycle > 0x3FF0) return false;
-	const int* seqP = (const int*)(base + g_offAnimSequence);
-	const float* cycleP = (const float*)(base + g_offAnimCycle);
-	if (!PtrCommitted(seqP) || !PtrCommitted(cycleP)) return false;
-	const int seq = *seqP;
-	float cycle = *cycleP;
+	int seq;
+	float cycle;
+	if (!EntRead(base, g_offAnimSequence, &seq) || !EntRead(base, g_offAnimCycle, &cycle)) return false;
 	if (!(cycle == cycle) || cycle < -0.05f || cycle > 1.25f)
 		return false;
 	const auto activity = sequence_activity::Read(base, seq);
@@ -105,17 +104,16 @@ static bool StaggerHudAnimSample(uint8_t* base, float& remainFrac) {
 	return true;
 }
 
-static float StaggerHudRemainingSeconds(uint8_t* base, float remainFrac) {
+static float StaggerHudRemainingSeconds(const void* base, float remainFrac) {
 	// m_staggerTimer stores its end timestamp in the second float. Use it when
 	// the recvprop is available, otherwise retain a bounded visual fallback.
-	if (base && g_offStaggerTimer >= 0 && g_offStaggerTimer <= 0x3FF8) {
-		const float* endTime = (const float*)(base + g_offStaggerTimer + sizeof(float));
-		if (PtrCommitted(endTime)) {
-			const float now = EngClientCurTime();
-			const float remain = *endTime - now;
-			if (now > 0.f && remain == remain && remain > 0.f && remain <= 5.f)
-				return remain;
-		}
+	float endTime;
+	if (g_offStaggerTimer >= 0 && g_offStaggerTimer <= 0x3FF8
+		&& EntRead(base, g_offStaggerTimer + sizeof(float), &endTime)) {
+		const float now = EngClientCurTime();
+		const float remain = endTime - now;
+		if (now > 0.f && remain == remain && remain > 0.f && remain <= 5.f)
+			return remain;
 	}
 	return remainFrac * 2.f;
 }
@@ -142,13 +140,12 @@ void StaggerHudPaint() {
 	if (!sequence_activity::Available() || g_offAnimSequence < 0 || g_offAnimCycle < 0) return;
 
 	void* e = EntGet(target.entity);
-	if (!EntReadable(e) || g_offTeam < 0 || *(int*)((uint8_t*)e + g_offTeam) != 3
-		|| LocalPlayEntIsDead(e)) {
+	if (!IsLiveInfected(e)) {
 		StaggerHudClear();
 		return;
 	}
 	float frac = 0.f;
-	if (!StaggerHudAnimSample((uint8_t*)e, frac)) {
+	if (!StaggerHudAnimSample(e, frac)) {
 		// Once the shove activity changes, the SI has entered its next actionable animation.
 		if (target.animationSeen || GetTickCount() - target.probeStart > 900u)
 			StaggerHudClear();
@@ -158,17 +155,12 @@ void StaggerHudPaint() {
 
 	if (!MenuEnsureSurf()) return;
 	int sw = 0, sh = 0;
-	if (!SurfGetScreenSize(&sw, &sh) || g_offOrigin < 0 || g_offOrigin > 0x4000) return;
-
-	const float* o = (const float*)((const uint8_t*)e + g_offOrigin);
-	if (!PtrCommitted(o)) return;
-	float world[3] = { o[0], o[1], o[2] };
+	if (!SurfGetScreenSize(&sw, &sh)) return;
+	float world[3], view[3];
+	if (!EntReadBlock(e, g_offOrigin, world, sizeof(world))) return;
 	float lift = LocalPlayHeadLift(target.zombieClass);
-	if (g_offViewOffset >= 0 && g_offViewOffset <= 0x4000) {
-		const float* vo = (const float*)((const uint8_t*)e + g_offViewOffset);
-		if (PtrCommitted(vo) && vo[2] > 20.f && vo[2] < 120.f)
-			lift = vo[2] + 2.f;
-	}
+	if (EntReadBlock(e, g_offViewOffset, view, sizeof(view)) && view[2] > 20.f && view[2] < 120.f)
+		lift = view[2] + 2.f;
 	world[2] += lift;
 	float sx = 0.f, sy = 0.f;
 	WorldHudScale scale;
@@ -222,7 +214,7 @@ void StaggerHudPaint() {
 	if (!g_staggerHudFont)
 		g_staggerHudFont = SurfAcquireFixedFont<18, 800, 0x010 | 0x080 | 0x200>(); // antialias + drop shadow + outline
 	if (!g_staggerHudFont) return;
-	int seconds = (int)ceilf(StaggerHudRemainingSeconds((uint8_t*)e, frac));
+	int seconds = (int)ceilf(StaggerHudRemainingSeconds(e, frac));
 	if (seconds < 1) seconds = 1;
 	if (seconds > 5) seconds = 5;
 	StaggerHudDrawHourglass(x0 + widgetW / 2, y0, widgetW, widgetH, frac, seconds, 235);

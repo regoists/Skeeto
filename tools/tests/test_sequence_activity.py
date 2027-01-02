@@ -32,6 +32,7 @@ def policies():
 
 FIXTURE = r"""
 #include "bus/engine/skeeto_sequence_activity.h"
+#include "bus/helpers/skeeto_memread.h"
 #include <Windows.h>
 #include <cassert>
 #include <cstddef>
@@ -92,7 +93,7 @@ int main(int argc, char** argv) {
     Entity e{33, .5f, 621, header};
     int act = -1;
     float fraction = -1.f;
-    auto shove = [&] { return StaggerHudAnimSample(reinterpret_cast<uint8_t*>(&e), fraction); };
+    auto shove = [&] { return StaggerHudAnimSample(&e, fraction); };
     ReachSeqInfo info{};
 
     // No eager scan when client property binding did not complete.
