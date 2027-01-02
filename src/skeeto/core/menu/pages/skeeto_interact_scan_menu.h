@@ -74,16 +74,6 @@ static const ViewRollMenuItem* ViewRollMenuItemAt(int subpage, int digit) {
 	return MenuRowAt(kViewRollMenuItems, subpage, digit);
 }
 
-enum class ShotgunReloadMenuAction : unsigned char { TogglePump, ToggleAuto };
-struct ShotgunReloadMenuItem { UiToken id; const wchar_t* text; UiToken hintId; const wchar_t* hint; ShotgunReloadMenuAction action; };
-static constexpr ShotgunReloadMenuItem kShotgunReloadMenuItems[] = {
-	{UiId::TextShotgunReloadPump, L"[1] 单喷自动换弹 %s", UiId::TextShotgunReloadPumpHint, L"    pumpshotgun / shotgun_chrome", ShotgunReloadMenuAction::TogglePump},
-	{UiId::TextShotgunReloadAuto, L"[2] 连喷自动换弹 %s", UiId::TextShotgunReloadAutoHint, L"    autoshotgun / shotgun_spas", ShotgunReloadMenuAction::ToggleAuto},
-};
-static const ShotgunReloadMenuItem* ShotgunReloadMenuItemAt(int subpage, int digit) {
-	return MenuRowAt(kShotgunReloadMenuItems, subpage, digit);
-}
-
 enum class DissolveMenuAction : unsigned char { ToggleSi, ToggleCi, CycleType, AdjustMs, ToggleRagClean };
 struct DissolveMenuItem { UiToken id; const wchar_t* text; DissolveMenuAction action; };
 static constexpr DissolveMenuItem kDissolveMenuItems[] = {
@@ -602,29 +592,6 @@ y = SurfWrapDesign(y, RGB(255, 205, 55),
 y = SurfWrapDesign(y, cHint,
 	UiText(UiId::AcidOutlineBindHint,
 		L"    可绑定切换：bind <按键> skeeto_acid_outline_toggle。命令支持 0|1 参数；不带参数时切换开关。"), MenuHintGap());
-footerNav();
-}
-
-template <class Line, class Rule, class Footer, class OnOff, class Col>
-void ShotgunReloadMenuPaint(Line line, Rule rule, Footer footerNav,
-	COLORREF cTitle, COLORREF cText, COLORREF cHint, COLORREF cMuted, COLORREF cAdjust, OnOff onoff, Col col) {
-	if (!(g_menuPage == kMenuPageShotgunReload)) return;
-	wchar_t buf[192]{};
-
-swprintf_s(buf, 192, UiText(UiId::TextShotgunReloadPage, L"霰弹枪自动换弹  v%s"), SKEETO_VERSION_W);
-line(10, cTitle, buf);
-rule();
-int y = 48;
-y = SurfWrapDesign(y, cHint, UiText(UiId::TextShotgunReloadHint, L"    手持霰弹枪时按 200-300ms 随机间隔合成换弹键边沿；弹匣满时按键被忽略，无副作用"), MenuHintGap());
-for (int i = MenuRowBegin(kShotgunReloadMenuItems, g_menuSub); i < MenuRowEnd(kShotgunReloadMenuItems, g_menuSub); ++i) {
-	const ShotgunReloadMenuItem& item = kShotgunReloadMenuItems[i];
-	const bool on = item.action == ShotgunReloadMenuAction::TogglePump
-		? g_optShotgunReloadPump : g_optShotgunReloadAuto;
-	swprintf_s(buf, 192, UiText(item.id, item.text), onoff(on));
-	MenuRenumberItem(buf, _countof(buf), MenuRowDigit(i));
-	line(y, col(on), buf); y += MenuDesignLineH();
-	line(y, cHint, UiText(item.hintId, item.hint)); y += MenuDesignLineH();
-}
 footerNav();
 }
 

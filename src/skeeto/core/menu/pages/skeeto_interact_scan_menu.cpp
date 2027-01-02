@@ -17,7 +17,6 @@
 #include "shared/skeeto_render_effects.h"
 #include "shared/skeeto_acid_externs.h"
 #include "clientux/scan/skeeto_acid_outline.h"
-#include "clientux/system/skeeto_hold_to_fire_externs.h"
 
 bool InteractScanMenuAdjust(int direction) {
 	if (g_menuPage != kMenuPageInteractScan) return false;
@@ -301,23 +300,6 @@ bool ClientUxScanMenuKey(int digit) {
 			break;
 		}
 		SaveSettings();
-		EngClientCmd("play buttons/button14");
-		return true;
-	}
-	if (g_menuPage == kMenuPageShotgunReload) {
-		if (digit == 0) {
-			MenuNavigate(kMenuPageSkeetoScript);
-			EngClientCmd("play buttons/button11");
-			return true;
-		}
-		const ShotgunReloadMenuItem* item = ShotgunReloadMenuItemAt(g_menuSub, digit);
-		if (!item) return true;
-		switch (item->action) {
-		case ShotgunReloadMenuAction::TogglePump: g_optShotgunReloadPump = !g_optShotgunReloadPump; break;
-		case ShotgunReloadMenuAction::ToggleAuto: g_optShotgunReloadAuto = !g_optShotgunReloadAuto; break;
-		}
-		SaveSettings();
-		Log("menu: shotgunReload pump=%d auto=%d", g_optShotgunReloadPump ? 1 : 0, g_optShotgunReloadAuto ? 1 : 0);
 		EngClientCmd("play buttons/button14");
 		return true;
 	}

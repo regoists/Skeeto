@@ -4,7 +4,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from skeeto_core_paths import locate
-from test_support.harness import CPP17, block, check_fixture, compile_cpp, write_cpp
+from test_support.harness import CORE, CPP17, block, check_fixture, compile_cpp, write_cpp
 
 MOCK = r"""
 #include <Windows.h>
@@ -12,8 +12,8 @@ MOCK = r"""
 #include <cassert>
 #include <cstdint>
 
-static bool g_optClientHoldSemiFire=true, g_optClientHoldSemiAac=false;
-static bool g_optShotgunReloadPump=false, g_optShotgunReloadAuto=false, g_menuVisible=false;
+static HoldToFireSettings s_holdToFire{true};
+static bool g_menuVisible=false;
 static bool g_holdSemiUiGate=false, g_holdSemiMacroUp=false, g_holdSemiAacSession=false;
 static std::atomic_bool g_run{true}, g_paintInGame{true}, g_paintGameUiVisible{false};
 static std::atomic_bool g_holdSemiHookAlive{true}, g_holdSemiPhysDown{true};
@@ -58,10 +58,10 @@ int main(){
     ClientUxHoldSemiPump();
     assert(ups==0 && downs==0 && identityReads==0);
     pawn[0]=0; pawn[1]=1;
-    g_optShotgunReloadPump=true;
+    s_holdToFire.reloadPump=true;
     ClientUxHoldSemiPump();
     assert(ups==0 && downs==0 && !reloadWants);
-    g_optShotgunReloadPump=false;
+    s_holdToFire.reloadPump=false;
 
     // On foot the normal release starts. Mounting in this release window
     // restores the still-held button once, and never starts another pulse.
@@ -100,12 +100,12 @@ int main(){
     assert(!g_holdSemiMacroUp && downs==2);
 
     const int reads=localReads;
-    g_optClientHoldSemiFire=false;
+    s_holdToFire.enabled=false;
     ClientUxHoldSemiPump();
     assert(localReads==reads && ups==2 && downs==2);
 
     // Rejected release must neither arm a press nor retry on every Paint.
-    g_optClientHoldSemiFire=true;
+    s_holdToFire.enabled=true;
     rejectUp=true;
     clockMs+=50;
     const DWORD failedAt=clockMs;
@@ -131,16 +131,39 @@ int main(){
 """
 
 
+def check_controls(source, directory):
+    # Link the real command and registry to the settings and menu part of the
+    # owner. No hook, engine callbacks or synthesized input reach this fixture.
+    options = source[source.index("static HoldToFireSettings s_holdToFire"):
+                     source.index("static constexpr DWORD kHoldSemiRateBase")]
+    settings = source[source.index("static const SkeetoSettingsField kHoldToFireFields"):
+                      source.index("void HoldSemiEnableFromCommand")]
+    actions = [block(source, rf"^(?:bool|void) {name}\(") for name in (
+        "HoldSemiEnableFromCommand", "HoldSemiMenuKey", "HoldSemiMenuAdjust", "ShotgunReloadMenuKey")]
+    write_cpp(directory / "hold_controls.inc", "\n".join([options, settings, *actions]))
+    (directory / "skeeto_version.generated.h").write_text('#define SKEETO_VERSION_W L"0"\n')
+    exe = directory / "controls.exe"
+    compile_cpp([Path(__file__).with_name("test_hold_semi_controls.cpp"),
+                 CORE / "bus/commands/skeeto_skcmd_hold_viewmodel.cpp",
+                 CORE / "settings/skeeto_settings_registry.cpp",
+                 CORE / "settings/skeeto_settings_fields.cpp"],
+                exe, flags=CPP17, includes=[directory, CORE])
+    check_fixture(exe)
+
+
 if __name__ == "__main__":
     source = locate("skeeto_hold_to_fire.cpp").read_text(encoding="utf-8-sig")
+    header = locate("skeeto_hold_to_fire.h").read_text(encoding="utf-8-sig")
+    settings = block(header, r"^struct HoldToFireSettings ") + ";\n"
     funcs = source[source.index("enum class HoldSemiMountState"):source.index("static HoldSemiMountState HoldSemiReadMountState")]
     funcs += block(source, r"^static HoldSemiMountState HoldSemiReadMountState\(")
     funcs += block(source, r"^static void HoldSemiYieldAttackToMount\(")
     funcs += block(source, r"^void ClientUxHoldSemiPump\(")
     with TemporaryDirectory(prefix="skeeto-hold-semi-mount-") as tmp:
         directory = Path(tmp)
-        test = write_cpp(directory / "fixture.cpp", MOCK + "\n" + funcs + CASES)
+        test = write_cpp(directory / "fixture.cpp", settings + MOCK + "\n" + funcs + CASES)
         exe = directory / "fixture.exe"
         compile_cpp([test], exe, flags=CPP17)
         check_fixture(exe)
-    print("PASS hold-to-fire: both mounted flags, physical handoff, normal cadence, and unknown state")
+        check_controls(source, directory)
+    print("PASS hold-to-fire: mounted flags, physical handoff, unknown state, menu and command saves")

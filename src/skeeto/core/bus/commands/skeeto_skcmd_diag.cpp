@@ -1,3 +1,4 @@
+#include "clientux/system/skeeto_hold_to_fire.h"
 #include "bus/commands/skeeto_skcmd_diag_bus_externs.h"
 #include "bus/helpers/skeeto_engine_commands.h"
 #include "bus/skeeto_ui_worker.h"
@@ -98,6 +99,6 @@ void SkCmd_DumpRenderState(int*) {
 		g_throwLandOnAttack ? 1 : 0, g_offThrowTime, g_handleLookupState);
 	ConEcho(out);
 	snprintf(out, sizeof(out), "[Skeeto] client threads: waitFaults=%u overlayShutdownWait=%lu inputAlive=%d",
-		g_clientUiWaitFaults.load(), OverlayUiLastShutdownWait(), g_holdSemiHookAlive.load() ? 1 : 0);
+		g_clientUiWaitFaults.load(), OverlayUiLastShutdownWait(), g_holdSemiThreadAlive.load() ? 1 : 0);
 	ConEcho(out);
 }

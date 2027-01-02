@@ -1,6 +1,5 @@
 #pragma once
 #include "clientux/system/skeeto_hold_to_fire.h"
-#include "clientux/system/skeeto_hold_to_fire_externs.h"
 #include "menu/shell/skeeto_menu_page.h"
 #if !defined(SKEETO_CLIENT_RUNTIME_MENU_IDS)
 #include "menu/shell/skeeto_menu_pages.h"
@@ -9,8 +8,13 @@
 #include "menu/shell/skeeto_menu_navigate.h"
 #include "menu/shell/skeeto_menu_layout.h"
 #include "shared/ui_ids/combat.generated.h"
+#include "shared/ui_ids/scan.generated.h"
 #include "skeeto_version.generated.h"
 #include <Windows.h>
+
+bool HoldSemiMenuKey(int digit);
+bool HoldSemiMenuAdjust(int dir);
+bool ShotgunReloadMenuKey(int digit);
 
 enum class HoldSemiMenuAction : unsigned char { Toggle, CycleRate, ToggleAac };
 struct HoldSemiMenuItem { UiToken id; const wchar_t* text; HoldSemiMenuAction action; };
@@ -35,8 +39,8 @@ void HoldSemiMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COL
 		buf[0] = 0;
 		switch (item.action) {
 		case HoldSemiMenuAction::Toggle:
-			swprintf_s(buf, 192, UiText(item.id, item.text), MenuOnOff(g_optClientHoldSemiFire));
-			color = MenuToggleStyle(g_optClientHoldSemiFire);
+			swprintf_s(buf, 192, UiText(item.id, item.text), MenuOnOff(g_holdToFire.enabled));
+			color = MenuToggleStyle(g_holdToFire.enabled);
 			break;
 		case HoldSemiMenuAction::CycleRate:
 			swprintf_s(buf, 192, UiText(item.id, item.text),
@@ -45,8 +49,8 @@ void HoldSemiMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COL
 			color = MenuChoiceLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
 			break;
 		case HoldSemiMenuAction::ToggleAac:
-			swprintf_s(buf, 192, UiText(item.id, item.text), MenuOnOff(g_optClientHoldSemiAac));
-			color = MenuToggleStyle(g_optClientHoldSemiAac);
+			swprintf_s(buf, 192, UiText(item.id, item.text), MenuOnOff(g_holdToFire.aac));
+			color = MenuToggleStyle(g_holdToFire.aac);
 			break;
 		default:
 			break;
@@ -70,4 +74,37 @@ void HoldSemiMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COL
 		UiText(UiId::TextHoldSemiWarn3, L"    所有档位保留随机抖动。AAC仅降低合成点击的频率与短脉冲风险，不保证免检测或免封禁；开启AAC后仍须遵守服务器规则。"), MenuHintGap());
 	wy = SurfWrapDesign(wy, RGB(255, 220, 80), UiText(UiId::HoldSemiCommandHint, L"    控制台：skeeto_hold_semiauto 0 关闭 / 1 开启 / status 查看状态；不带参数查看状态。"), MenuHintGap());
 	footer();
+}
+
+enum class ShotgunReloadMenuAction : unsigned char { TogglePump, ToggleAuto };
+struct ShotgunReloadMenuItem { UiToken id; const wchar_t* text; UiToken hintId; const wchar_t* hint; ShotgunReloadMenuAction action; };
+static constexpr ShotgunReloadMenuItem kShotgunReloadMenuItems[] = {
+	{UiId::TextShotgunReloadPump, L"[1] 单喷自动换弹 %s", UiId::TextShotgunReloadPumpHint, L"    pumpshotgun / shotgun_chrome", ShotgunReloadMenuAction::TogglePump},
+	{UiId::TextShotgunReloadAuto, L"[2] 连喷自动换弹 %s", UiId::TextShotgunReloadAutoHint, L"    autoshotgun / shotgun_spas", ShotgunReloadMenuAction::ToggleAuto},
+};
+static const ShotgunReloadMenuItem* ShotgunReloadMenuItemAt(int subpage, int digit) {
+	return MenuRowAt(kShotgunReloadMenuItems, subpage, digit);
+}
+
+template <class Line, class Rule, class Footer, class OnOff, class Col>
+void ShotgunReloadMenuPaint(Line line, Rule rule, Footer footerNav,
+	COLORREF cTitle, COLORREF cText, COLORREF cHint, COLORREF cMuted, COLORREF cAdjust, OnOff onoff, Col col) {
+	if (g_menuPage != kMenuPageShotgunReload) return;
+	wchar_t buf[192]{};
+
+	swprintf_s(buf, 192, UiText(UiId::TextShotgunReloadPage, L"霰弹枪自动换弹  v%s"), SKEETO_VERSION_W);
+	line(10, cTitle, buf);
+	rule();
+	int y = 48;
+	y = SurfWrapDesign(y, cHint, UiText(UiId::TextShotgunReloadHint, L"    手持霰弹枪时按 200-300ms 随机间隔合成换弹键边沿；弹匣满时按键被忽略，无副作用"), MenuHintGap());
+	for (int i = MenuRowBegin(kShotgunReloadMenuItems, g_menuSub); i < MenuRowEnd(kShotgunReloadMenuItems, g_menuSub); ++i) {
+		const ShotgunReloadMenuItem& item = kShotgunReloadMenuItems[i];
+		const bool on = item.action == ShotgunReloadMenuAction::TogglePump
+			? g_holdToFire.reloadPump : g_holdToFire.reloadAuto;
+		swprintf_s(buf, 192, UiText(item.id, item.text), onoff(on));
+		MenuRenumberItem(buf, _countof(buf), MenuRowDigit(i));
+		line(y, col(on), buf); y += MenuDesignLineH();
+		line(y, cHint, UiText(item.hintId, item.hint)); y += MenuDesignLineH();
+	}
+	footerNav();
 }
