@@ -33,10 +33,14 @@ static void CharacterCommand() {
 static void RestoreHome() {
     g_menuParked=false; g_menuHoldReset=false; g_mainUiMenuContext=false;
     g_mainUiInputReady=true; g_mainUiOwned=true; depth=2;
+    g_mainUiPanel=7; g_mainUiFlyout=9; g_mainUiNotice=4;
     MainUiRestore();
+    assert(g_mainUiPanel==0 && g_mainUiFlyout==-1 && g_mainUiNotice==0);
     assert(!g_menuParked && !g_menuHoldReset && !parkLogs);
     g_mainUiMenuContext=true; g_menuVisible=false;
+    g_mainUiPanel=7; g_mainUiFlyout=9; g_mainUiNotice=4;
     MainUiRestore();
+    assert(g_mainUiPanel==7 && g_mainUiFlyout==9 && g_mainUiNotice==4);
     assert(!g_menuParked && !g_menuHoldReset && !parkLogs);
     g_menuVisible=true;
     MainUiRestore();

@@ -172,9 +172,7 @@ static void ApplyHomeTransition(bool overlayChord) {
 		RuntimeEvent("MainUI", native && overlayChord ? "mode=native shift-tab-held" :
 			native ? "mode=native request" : "mode=custom request");
 	g_mainUiNative = native;
-	g_mainUiFlyout = -1;
-	g_mainUiPressed = -1;
-	g_mainUiInputSeed = true;
+	MainUiInterruptInput(MainUiInputPause::ModeChange);
 	if (native || request == HomeTransition::Background) {
 		if (MainUiEditorActive()) MainUiEditorAbort();
 		MenuForceClose();
@@ -231,9 +229,7 @@ void MainUiRestore() {
 		if (!g_menuParked && DebugLogWanted()) RuntimeEvent("MainUI","menu parked reason=home-restore");
 		MenuParkInput();
 	}
-	g_mainUiInputSeed = true;
-	g_mainUiPressed = -1;
-	MainUiEditorSuspendInput();
+	MainUiInterruptInput(inMenu ? MainUiInputPause::WithEditor : MainUiInputPause::LeaveMenu);
 }
 
 // Paint-owned, full logs only. No queries into VGUI or other overlays.
@@ -529,7 +525,6 @@ void MainUiBeforePaint(int mode, bool startup) {
 		MainUiRestore();
 		g_mainUiHome = 0; g_mainUiIdentity = 0; g_mainUiParent = 0;
 		g_mainUiSearchAt = 0; g_mainUiPopupAt = 0;
-		g_mainUiPanel=0; g_mainUiFlyout=-1; g_mainUiPressed=-1; g_mainUiNotice=0;
 		if (wasContext) { g_mainUiNative = false; g_mainUiFault = false; MenuForceClose(); }
 		MainUiGate(!g_optMainMenuUi ? "disabled" : !SkeetoFeaturesOn() ? "policy" : !g_engine ? "engine" : g_mainUiLoading ? "loading" : "connected-or-in-game");
 		return;
@@ -552,7 +547,7 @@ void MainUiBeforePaint(int mode, bool startup) {
 	}
 	const HWND game = ResolveGameWindow();
 	const bool foreground = game && GetForegroundWindow() == game;
-	if (!foreground) { g_mainUiInputSeed=true;g_mainUiPressed=-1;MainUiEditorSuspendInput(); }
+	if (!foreground) MainUiInterruptInput(MainUiInputPause::WithEditor);
 	const bool typing = skedit::Active();
 	if (foreground && !typing && MainUiRefreshBindings()) {
 		g_mainUiInputSeed = true;
@@ -653,7 +648,7 @@ void MainUiBeforePaint(int mode, bool startup) {
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh) || sw < 640 || sh < 360) { MainUiGate("screen-size"); MainUiRestore(); return; }
 	if (sw != g_mainUiSw || sh != g_mainUiSh) {
-		g_mainUiInputSeed = true; g_mainUiPressed = -1;
+		MainUiInterruptInput(MainUiInputPause::HomeOnly);
 		g_mainUiSw = sw; g_mainUiSh = sh;
 	}
 	if (!MainUiEnsureFonts()) { MainUiGate("fonts"); MainUiRestore(); return; }
@@ -670,7 +665,10 @@ void MainUiBeforePaint(int mode, bool startup) {
 	}
 	g_mainUiDraw = g_mainUiOwned;
 	g_mainUiUnderlay.store(g_mainUiDraw && (console || g_mainUiModal), std::memory_order_release);
-	if (blocked) { g_mainUiInputSeed=true; g_mainUiPressed=-1; MainUiEditorSuspendInput(); skmacro::SuspendEditorInput(); }
+	if (blocked) {
+		MainUiInterruptInput(MainUiInputPause::WithEditor);
+		skmacro::SuspendEditorInput();
+	}
 	const bool ready = g_mainUiDraw && !blocked && !startup && !BackgroundOnly();
 	g_mainUiInputReady.store(ready, std::memory_order_release);
 	MainUiGate(!foreground ? "focus-input-paused" : g_mainUiUnderlay ? (console ? "console-underlay" : "popup-underlay") : g_mainUiDraw ? "ready" : "home-not-owned");
@@ -725,7 +723,7 @@ void MainUiAfterPaint(int mode) {
 		return;
 	}
 	if(skmacro::EditorWanted()){
-		g_mainUiInputSeed=true;g_mainUiPressed=-1;
+		MainUiInterruptInput(MainUiInputPause::HomeOnly);
 		if(g_mainUiInputReady.load(std::memory_order_acquire)) { skmacro::DrawEditor(g_mainUiSw,g_mainUiSh); TraceDraw("macro"); }
 		else TraceDraw("macro-paused");
 		SurfFillFlush();SurfDrawColorInvalidate();return;
@@ -733,7 +731,7 @@ void MainUiAfterPaint(int mode) {
 	if(!g_mainUiInputReady.load(std::memory_order_acquire)){MenuCancelHudHold();if(g_menuVisible&&!g_menuParked){MenuPaintEngine();TraceDraw("menu-paused");}else {MainUiDrawHome(false);TraceDraw("home-paused");}++g_mainUiDrawCount;SurfFillFlush();SurfDrawColorInvalidate();return;}
 	MenuPollPaintKeys(); MenuTick();
 	if (g_menuVisible && !g_menuParked) {
-		g_mainUiInputSeed = true; g_mainUiPressed = -1;
+		MainUiInterruptInput(MainUiInputPause::HomeOnly);
 		MenuPaintEngine();
 		TraceDraw("menu");
 		++g_mainUiDrawCount;

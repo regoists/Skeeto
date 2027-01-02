@@ -1,4 +1,5 @@
 #include "ui_main/skeeto_mainui_dispatch.h"
+#include "ui_main/skeeto_mainui_config.h"
 #include "ui_main/skeeto_mainui_skin.h"
 #include "settings/skeeto_settings_save_schedule.h"
 
@@ -354,6 +355,29 @@ static void MainUiDragSlider(int action,int x,bool final=false) {
 		return;
 	}
 }
+
+void MainUiInterruptInput(MainUiInputPause reason) {
+	// A held click must not become a new press when the homepage regains control.
+	g_mainUiInputSeed = true;
+	g_mainUiPressed = -1;
+	if (reason == MainUiInputPause::WithEditor || reason == MainUiInputPause::LeaveMenu)
+		MainUiEditorSuspendInput();
+	if (reason == MainUiInputPause::ModeChange || reason == MainUiInputPause::LeaveMenu)
+		g_mainUiFlyout = -1;
+	if (reason == MainUiInputPause::LeaveMenu) {
+		g_mainUiPanel = 0;
+		g_mainUiNotice = 0;
+	}
+}
+
+bool MainUiImportHomeProfile(const char* body) {
+	if (!MainUiConfigApply(body, false)) return false;
+	MainUiInterruptInput(MainUiInputPause::ModeChange);
+	g_mainUiPanel = 0;
+	g_mainUiFocus = 208;
+	return true;
+}
+
 void MainUiSelectPanel(int panel) {
 	g_mainUiPanel=panel;MainUiCancelKeyCapture();g_mainUiFlyout=-1;
 	g_mainUiPressed=-1; g_mainUiFocus=panel ? 13 : 100;

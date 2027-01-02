@@ -160,7 +160,9 @@ void MainUiHubPump(){
    if(before!=g_mainUiHub.revision){g_mainUiHubRowsRevision=~0u;if(g_mainUiHub.status==2)g_mainUiNotice=2;else if(g_mainUiHub.status==3)g_mainUiNotice=5;else if(g_mainUiHub.status==4)g_mainUiNotice=3;}
   }
  }
- char* profile=MainUiConfigBody();if(MainUiServicesTakeProfile(profile,kMainUiProfileBytes))g_mainUiNotice=MainUiConfigApply(profile)?4:2;
+ char* profile = MainUiConfigBody();
+ if (MainUiServicesTakeProfile(profile, kMainUiProfileBytes))
+  g_mainUiNotice = MainUiImportHomeProfile(profile) ? 4 : 2;
  if(query){if(g_mainUiQueryCollectAt&&(LONG)(now-g_mainUiQueryCollectAt)<0)return;g_mainUiQueryCollectAt=now+200u;char addresses[kMainUiQueryMax][96]{};int n=MainUiCollectServerQueries(addresses);
   if(n!=g_mainUiQueryAddressCount||memcmp(addresses,g_mainUiQueryAddresses,sizeof(addresses))){if(MainUiServicesQuery((const char*)addresses,n)){memcpy(g_mainUiQueryAddresses,addresses,sizeof(addresses));g_mainUiQueryAddressCount=n;}}
  }else if(!g_optMainUiServerQuery){g_mainUiQueryAddressCount=-1;g_mainUiQueryCollectAt=0;}

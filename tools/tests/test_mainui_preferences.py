@@ -59,11 +59,13 @@ static void* g_engine=(void*)1;
 static std::atomic_bool g_ready{true};
 #include "ui_main/skeeto_mainui_preferences.h"
 #include "ui_main/skeeto_mainui_config.h"
+#include "ui_main/skeeto_mainui_dispatch.h"
 #include "ui_main/skeeto_mainui_shortcuts.h"
 #include "platform/skeeto_source_keys.h"
 static bool g_mainUiInputSeed=false,g_mainUiEditing=false;
 static int g_mainUiEditTextField=0;
 static int g_mainUiFlyout=-1,g_mainUiPanel=0,g_mainUiPressed=-1,g_mainUiFocus=0,g_mainUiNotice=0;
+static void MainUiEditorSuspendInput(){assert(false);}
 static bool MainUiEditorActive(){return g_mainUiEditing;}
 static bool MainUiEditorTextActive(){return g_mainUiEditTextField != 0;}
 static unsigned g_mainUiTextRevision=0;
@@ -131,6 +133,8 @@ void MainUiServicesMarkCurrentInvalid(){}
     config_impl = locate("skeeto_mainui_config.cpp").read_text(encoding="utf-8-sig")
     config_body = config_impl[config_impl.index("static char g_mainUiConfigBody") :]
     source += config_body
+    source += function(dispatch, "void MainUiInterruptInput(")
+    source += function(dispatch, "bool MainUiImportHomeProfile(")
     source += '\n#include "ui_main/skeeto_mainui_home_paint.h"\n'
     source += function(home_paint, "COLORREF MainUiAccentColor()")
     source += function(home_view, "COLORREF MainUiSlotColor(int preset)")
@@ -291,9 +295,22 @@ static void ProfileDefaults() {
     assert(MainUiConfigApply(fresh, true));
     MainUiConfigValues custom{1,5,70,6,3,1,1,1,1,int(RGB(25,98,124)),512,0,0,0,0,0,0,0,2,0};
     assert(MainUiConfigWriteProfile(shared, custom));
+    g_mainUiPanel = 7; g_mainUiFlyout = 10; g_mainUiPressed = 536; g_mainUiFocus = 123;
+    g_mainUiInputSeed = false;
     assert(MainUiConfigApply(shared, true) && !g_mainUiConfigDirty);
     assert(MainUiConfigCapture(actual) && !strcmp(shared, actual));
-    assert(MainUiConfigApply(fresh) && g_optMainMenuUi && !g_mainUiShortcuts.fixed);
+    assert(MainUiStartKeyCapture(1));
+    const unsigned revision = g_mainUiTextRevision;
+    const DWORD deadline = g_mainUiConfigSaveAt;
+    std::string duplicate = std::string(fresh) + "show_logo=1\n";
+    assert(!MainUiImportHomeProfile(duplicate.c_str()));
+    assert(!g_mainUiConfigDirty && g_mainUiConfigSaveAt == deadline && g_mainUiTextRevision == revision);
+    assert(g_mainUiPanel == 7 && g_mainUiFlyout == 10 && g_mainUiPressed == 536);
+    assert(g_mainUiFocus == 123 && !g_mainUiInputSeed && g_mainUiShortcuts.capture == 1);
+    assert(MainUiImportHomeProfile(fresh) && g_optMainMenuUi && !g_mainUiShortcuts.fixed);
+    assert(g_mainUiPanel == 0 && g_mainUiFlyout == -1 && g_mainUiPressed == -1);
+    assert(g_mainUiFocus == 208 && g_mainUiInputSeed && g_mainUiShortcuts.capture == -1);
+    assert(g_mainUiTextRevision == revision + 1);
     assert(!g_optMainUiRememberServers && !g_optMainUiServerQuery && !g_optMainUiBattleArchive);
     assert(g_mainUiConfigDirty && g_mainUiConfigSaveAt == clockNow + 400);
     clockNow += 399;
@@ -402,7 +419,7 @@ static void DisplayPreferences() {
     clockNow += 399;
     assert(!MainUiToggleDisplayOption(533) && !MainUiToggleDisplayOption(583));
     std::string invalid = defaults + "show_logo=1\n";
-    assert(!MainUiConfigApply(invalid.data()) && MainUiConfigCapture(actual) && expected == actual);
+    assert(!MainUiImportHomeProfile(invalid.data()) && MainUiConfigCapture(actual) && expected == actual);
     MainUiConfigPersistPump();
     assert(saves == completed);
     busy = true;
@@ -423,7 +440,7 @@ static void DisplayPreferences() {
     for (const auto& option : options) assert(!enabled(option.element));
     const auto first = expected.find("show_hints=");
     expected.erase(first, expected.find("backdrop_follow=") - first);
-    assert(MainUiConfigApply(expected.data()) && g_mainUiConfigDirty);
+    assert(MainUiImportHomeProfile(expected.data()) && g_mainUiConfigDirty);
     for (const auto& option : options) assert(enabled(option.element));
     assert(MainUiConfigCapture(actual) && defaults == actual);
 }
@@ -538,21 +555,21 @@ int main(int argc,char**){
  std::string legacy=body;
  legacy.erase(legacy.find("theme="),strlen("theme=0\nmotion=0\n"));
  assert(MainUiConfigApply(legacy.data(),true) && MainUiTheme()==kMainUiDefaultTheme && MainUiMotionEnabled());
- assert(MainUiConfigApply(body) && MainUiTheme()==0 && !MainUiMotionEnabled());
+ assert(MainUiImportHomeProfile(body) && MainUiTheme()==0 && !MainUiMotionEnabled());
  for(int theme=1;theme<kMainUiThemeCount;++theme){
   auto variant=legacy+"theme="+std::to_string(theme)+"\nmotion=1\n";
-  assert(MainUiConfigApply(variant.data())&&MainUiTheme()==theme&&MainUiMotionEnabled());
+  assert(MainUiImportHomeProfile(variant.data())&&MainUiTheme()==theme&&MainUiMotionEnabled());
   static char persisted[kMainUiProfileBytes]{};
-  assert(MainUiConfigCapture(persisted)&&MainUiConfigApply(body)&&MainUiTheme()==0);
-  assert(MainUiConfigApply(persisted)&&MainUiTheme()==theme&&MainUiMotionEnabled());
+  assert(MainUiConfigCapture(persisted)&&MainUiImportHomeProfile(body)&&MainUiTheme()==0);
+  assert(MainUiImportHomeProfile(persisted)&&MainUiTheme()==theme&&MainUiMotionEnabled());
  }
- assert(MainUiConfigApply(body)&&MainUiTheme()==0&&!MainUiMotionEnabled());
+ assert(MainUiImportHomeProfile(body)&&MainUiTheme()==0&&!MainUiMotionEnabled());
  const auto beyond="theme="+std::to_string(kMainUiThemeCount)+"\nmotion=1\n";
  for(const char* bad:{beyond.c_str(),"theme=1\nmotion=2\n","theme=1\ntheme=2\n"}){
   auto corrupt=legacy+bad;
-  assert(!MainUiConfigApply(corrupt.data()) && MainUiTheme()==0 && !MainUiMotionEnabled());
+  assert(!MainUiImportHomeProfile(corrupt.data()) && MainUiTheme()==0 && !MainUiMotionEnabled());
  }
- g_mainUiBackdropRgb=0;g_mainUiBackdropFollow=false;assert(MainUiConfigApply(body));
+ g_mainUiBackdropRgb=0;g_mainUiBackdropFollow=false;assert(MainUiImportHomeProfile(body));
  assert(g_mainUiBackdropRgb==(int)RGB(30,60,90)&&g_mainUiBackdropFollow&&g_mainUiBackdrop==35);
  assert(MainUiBackdropColor(RGB(4,8,12))==RGB(1,2,3));g_mainUiBackdropFollow=false;assert(MainUiBackdropColor(RGB(1,2,3))==RGB(30,60,90));
  assert(MainUiConfigCapture(body));std::string invalid=body;auto pos=invalid.find("backdrop_rgb=");auto end=invalid.find('\n',pos);invalid.replace(pos,end-pos,"backdrop_rgb=16777216");
@@ -561,14 +578,14 @@ int main(int argc,char**){
  MainUiLayoutToggleDecor();
  assert(MainUiConfigCapture(decorProfile));
  MainUiLayoutToggleDecor();
- assert(MainUiConfigApply(decorProfile)&&g_mainUiAppliedLayout.hideDecor);
+ assert(MainUiImportHomeProfile(decorProfile)&&g_mainUiAppliedLayout.hideDecor);
  g_mainUiAppliedLayout.hideDecor=false;
  static char beforeFailure[kMainUiProfileBytes], afterFailure[kMainUiProfileBytes];
  assert(MainUiConfigCapture(beforeFailure));
- int count=g_mainUiAppliedLayout.count;assert(!MainUiConfigApply(invalid.data()));assert(g_mainUiAppliedLayout.count==count&&g_mainUiBackdropRgb==(int)RGB(30,60,90));
+ int count=g_mainUiAppliedLayout.count;assert(!MainUiImportHomeProfile(invalid.data()));assert(g_mainUiAppliedLayout.count==count&&g_mainUiBackdropRgb==(int)RGB(30,60,90));
  assert(MainUiConfigCapture(afterFailure)&&!strcmp(beforeFailure,afterFailure));
  // Importing someone's scheme must never import their keyboard bindings.
- int key=g_mainUiShortcuts.homeKey;auto before=bindings;MainUiApplyShortcutProfile(true, false);assert(MainUiConfigApply(body));assert(g_mainUiShortcuts.homeKey==key&&bindings==before&&!g_mainUiShortcuts.fixed);
+ int key=g_mainUiShortcuts.homeKey;auto before=bindings;MainUiApplyShortcutProfile(true, false);assert(MainUiImportHomeProfile(body));assert(g_mainUiShortcuts.homeKey==key&&bindings==before&&!g_mainUiShortcuts.fixed);
  // Local opt-out persists across startup; an older development file missing the key uses fixed defaults.
  MainUiApplyShortcutProfile(true, false);assert(MainUiConfigCapture(body));MainUiApplyShortcutProfile(true, true);assert(MainUiConfigApply(body,true));assert(!g_mainUiShortcuts.fixed);
  std::string missing=body;pos=missing.find("fixed_shortcuts=");end=missing.find('\n',pos);missing.erase(pos,end-pos+1);assert(MainUiConfigApply(missing.data(),true));assert(g_mainUiShortcuts.fixed);
