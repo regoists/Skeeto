@@ -185,7 +185,7 @@ void CombatVisualMenuPaint(MenuPagePaint& ui) {
 			break;
 		case CombatVisualMenuAction::OpenSpotlight:
 			swprintf_s(text, _countof(text), UiText(item->labelId, item->labelFallback),
-			    MenuOnOff(g_optSpotlightVision));
+			    MenuOnOff(g_spotlight.enabled));
 			break;
 		case CombatVisualMenuAction::ToggleFirstPersonTracers:
 			swprintf_s(text, _countof(text), UiText(item->labelId, item->labelFallback),

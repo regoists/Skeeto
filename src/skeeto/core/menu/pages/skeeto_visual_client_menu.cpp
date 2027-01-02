@@ -1,7 +1,6 @@
 #include "menu/pages/skeeto_visual_client_menu.h"
 #include "menu/shell/skeeto_menu_page.h"
 #include "menu/shell/skeeto_menu_page_paint.h"
-#include "skeeto_version.generated.h"
 #include "shared/ui_ids/client.generated.h"
 #include "skeeto_version.generated.h"
 #include "menu/shell/skeeto_menu_layout.h"
@@ -15,6 +14,10 @@
 #include "settings/skeeto_client_visual_settings.h"
 #include "settings/skeeto_settings_save_schedule.h"
 #include "clientux/system/skeeto_force_cvars.h"
+
+static COLORREF SpotlightSwatch(SpotlightColor color) {
+	return RGB(color.r, color.g, color.b);
+}
 
 bool VisualClientMenuKey(int digit) {
 	if (g_menuPage == kMenuPageColorCorrection) {
@@ -53,31 +56,31 @@ bool VisualClientMenuKey(int digit) {
 		if (!item) return true;
 		switch (item->action) {
 		case SpotlightVisionMenuAction::Toggle:
-			SpotlightVisionSetEnabled(!g_optSpotlightVision, true);
+			SpotlightVisionToggle();
 			break;
 		case SpotlightVisionMenuAction::SelectBrightness:
-			g_spotlightMenuSel = 0;
+			SpotlightVisionSelect(SpotlightControl::Brightness);
 			break;
 		case SpotlightVisionMenuAction::SelectRadius:
-			g_spotlightMenuSel = 1;
+			SpotlightVisionSelect(SpotlightControl::Radius);
 			break;
 		case SpotlightVisionMenuAction::SelectColorR:
-			g_spotlightMenuSel = 2;
+			SpotlightVisionSelect(SpotlightControl::Red);
 			break;
 		case SpotlightVisionMenuAction::SelectColorG:
-			g_spotlightMenuSel = 3;
+			SpotlightVisionSelect(SpotlightControl::Green);
 			break;
 		case SpotlightVisionMenuAction::SelectColorB:
-			g_spotlightMenuSel = 4;
+			SpotlightVisionSelect(SpotlightControl::Blue);
 			break;
 		case SpotlightVisionMenuAction::PresetNatural:
-			SpotlightVisionSetPreset(0);
+			SpotlightVisionApplyColor(kSpotlightNatural);
 			break;
 		case SpotlightVisionMenuAction::PresetWarm:
-			SpotlightVisionSetPreset(1);
+			SpotlightVisionApplyColor(kSpotlightWarm);
 			break;
 		case SpotlightVisionMenuAction::PresetCool:
-			SpotlightVisionSetPreset(2);
+			SpotlightVisionApplyColor(kSpotlightCool);
 			break;
 		default:
 			return true;
@@ -138,6 +141,7 @@ void ColorCorrectionMenuPaint(MenuPagePaint& ui) {
 
 void SpotlightVisionMenuPaint(MenuPagePaint& ui) {
 	if (g_menuPage != kMenuPageSpotlightVision) return;
+	const SpotlightBeam& beam = g_spotlight.beam;
 	wchar_t buf[192]{};
 	ui.Line(10, ui.cTitle, UiText(UiId::Text_cd705db6, L"聚光灯夜视"));
 	ui.Rule();
@@ -156,45 +160,45 @@ void SpotlightVisionMenuPaint(MenuPagePaint& ui) {
 		switch (kSpotlightVisionMenuItems[i].action) {
 		case SpotlightVisionMenuAction::Toggle:
 			swprintf_s(buf, 192, UiText(UiId::Text_9d962b16, L"[1] 聚光灯夜视 %s"),
-			    MenuOnOff(g_optSpotlightVision));
-			rowColor = MenuToggleStyle(g_optSpotlightVision);
+			    MenuOnOff(g_spotlight.enabled));
+			rowColor = MenuToggleStyle(g_spotlight.enabled);
 			break;
 		case SpotlightVisionMenuAction::SelectBrightness:
 			swprintf_s(buf, 192, UiText(UiId::Text_89e8fe9b, L"[2] %s亮度 【%d%%】"),
-			    g_spotlightMenuSel == 0 ? L"▶ " : L"", g_spotlightBrightnessPct);
+			    g_spotlight.selected == SpotlightControl::Brightness ? L"▶ " : L"", beam.brightnessPct);
 			rowColor = RGB(255, 230, 150);
 			break;
 		case SpotlightVisionMenuAction::SelectRadius:
 			swprintf_s(buf, 192, UiText(UiId::Text_7df2f610, L"[3] %s光圈范围 【%d units】"),
-			    g_spotlightMenuSel == 1 ? L"▶ " : L"", g_spotlightRadius);
+			    g_spotlight.selected == SpotlightControl::Radius ? L"▶ " : L"", beam.radius);
 			rowColor = RGB(180, 220, 255);
 			break;
 		case SpotlightVisionMenuAction::SelectColorR:
 			swprintf_s(buf, 192, UiText(UiId::Text_9ffd8f3d, L"[4] %s红色 R 【%d】"),
-			    g_spotlightMenuSel == 2 ? L"▶ " : L"", g_spotlightColorR);
+			    g_spotlight.selected == SpotlightControl::Red ? L"▶ " : L"", beam.color.r);
 			rowColor = RGB(255, 100, 100);
 			break;
 		case SpotlightVisionMenuAction::SelectColorG:
 			swprintf_s(buf, 192, UiText(UiId::Text_b3e4bae4, L"[5] %s绿色 G 【%d】"),
-			    g_spotlightMenuSel == 3 ? L"▶ " : L"", g_spotlightColorG);
+			    g_spotlight.selected == SpotlightControl::Green ? L"▶ " : L"", beam.color.g);
 			rowColor = RGB(100, 255, 140);
 			break;
 		case SpotlightVisionMenuAction::SelectColorB:
 			swprintf_s(buf, 192, UiText(UiId::Text_1a05a889, L"[6] %s蓝色 B 【%d】"),
-			    g_spotlightMenuSel == 4 ? L"▶ " : L"", g_spotlightColorB);
+			    g_spotlight.selected == SpotlightControl::Blue ? L"▶ " : L"", beam.color.b);
 			rowColor = RGB(110, 170, 255);
 			break;
 		case SpotlightVisionMenuAction::PresetNatural:
 			wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_6a7d6f80, L"[7] 自然白预设"), _TRUNCATE);
-			rowColor = RGB(235, 240, 230);
+			rowColor = SpotlightSwatch(kSpotlightNatural);
 			break;
 		case SpotlightVisionMenuAction::PresetWarm:
 			wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_4372f4b3, L"[8] 暖白预设"), _TRUNCATE);
-			rowColor = RGB(255, 218, 170);
+			rowColor = SpotlightSwatch(kSpotlightWarm);
 			break;
 		case SpotlightVisionMenuAction::PresetCool:
 			wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_1ed0f986, L"[9] 冷白预设"), _TRUNCATE);
-			rowColor = RGB(190, 225, 255);
+			rowColor = SpotlightSwatch(kSpotlightCool);
 			break;
 		default:
 			buf[0] = L'\0';
