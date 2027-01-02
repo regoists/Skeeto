@@ -181,8 +181,8 @@ def font_surface() -> str:
 
 
 if __name__ == "__main__":
-    with tempfile.TemporaryDirectory(prefix="skeeto-owned-hud-font-") as temp:
-        surface = font_surface()
-        compile_run(surface + CASES, Path(temp))
-        compile_run(surface + hud_roles() + ROLE_CASES, Path(temp))
+    surface = font_surface()
+    for cases in (CASES, hud_roles() + ROLE_CASES):
+        with tempfile.TemporaryDirectory(prefix="skeeto-owned-hud-font-") as temp:
+            compile_run(surface + cases, Path(temp))
     print("PASS exact font sharing, team portrait and streak roles, video hold and reload")

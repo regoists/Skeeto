@@ -186,6 +186,7 @@ if __name__ == "__main__":
     pump = block(source, r"^static void RunDeferredCiTrace\(")
     with tempfile.TemporaryDirectory(prefix="skeeto-ci-impact-batch-") as temp:
         compile_run(BOUNDARIES + state + helpers + TRACE + pump + CASES, Path(temp))
+    with tempfile.TemporaryDirectory(prefix="skeeto-ci-impact-feedback-") as temp:
         trace = "enum class CiTraceOutcome { Miss, Matched, Feedback };\n" + block(
             source, r"^static CiTraceOutcome TryCiHitTrace\(")
         impact = block(source, r"^void HitFeedbackOnBulletImpact\(")
