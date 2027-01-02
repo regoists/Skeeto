@@ -25,7 +25,7 @@ static bool shift;
 #include "hud/team/skeeto_idle_swap_hud.h"
 
 #include "bus/engine/skeeto_netvars.h"
-#include "bus/helpers/skeeto_interfaces.h"
+#include "bus/helpers/skeeto_memread.h"
 #include "bus/helpers/skeeto_player_info.h"
 #include "clientux/system/skeeto_reload_progress.h"
 #include "view/skeeto_xhair_runtime.h"
@@ -37,9 +37,15 @@ bool HudOverlayGetReloadRingConfig(int*, int*, int*, bool*) { assert(false); ret
 void HudOverlaySetAmmoArc(int,int,int,int,int,int,float,float,float,int,int,int,int,int,bool) { assert(false); }
 void HudOverlaySetReloadRing(int,int,int,int,int,int,const ReloadProgress&,bool) { assert(false); }
 int g_localUserId, g_offUpgradeBitVec=-1, g_offUpgradedAmmo=-1;
-void* EntNetworkable(int) { assert(false); return nullptr; }
-bool PtrCommitted(const void*) { assert(false); return false; }
-void ReadSurvivorGear(void*, int, int, SurvivorGear&, DWORD) { assert(false); }
+static unsigned char* upgradeWeapon;
+static int inventoryReads;
+static bool connectedWeapon=true;
+void* EntNetworkable(int index) { assert(index==10); return connectedWeapon ? upgradeWeapon : nullptr; }
+void ReadSurvivorGear(void*, int, int, SurvivorGear& gear, DWORD) {
+    assert(upgradeWeapon);
+    ++inventoryReads;
+    gear={}; gear.wep=TW_Smg; gear.priWepIdx=10;
+}
 int rounds, laserX, laserY;
 bool skfinish::AmmoRound(Round, int, int, int) { ++rounds; return true; }
 bool skfinish::LaserSight(int x, int y, int) { laserX=x; laserY=y; return true; }
@@ -70,8 +76,11 @@ bool SkeetoFeaturesOn() { return true; }
 bool EngInGame() { return true; }
 bool EngDrawingLoading() { return loading; }
 int EngLocal() { return 1; }
-void* EntGet(int slot) { assert(slot==1); return &held; }
-bool EntReadable(void* pawn) { return pawn==&held; }
+void* EntGet(int slot) {
+    if (slot==10) return upgradeWeapon;
+    assert(slot==1); return &held;
+}
+bool EntReadable(void* pawn) { return pawn && (pawn==&held || pawn==upgradeWeapon); }
 int ReadActiveLocalGear(void*, int, SurvivorGear& gear) {
     ++scans;
     gear={};
@@ -260,6 +269,58 @@ static void upgrades() {
     preview=false;
 }
 
+static void upgradeReadBoundaries() {
+    SYSTEM_INFO info{};
+    GetSystemInfo(&info);
+    const int end=static_cast<int>(info.dwPageSize);
+    upgradeWeapon=static_cast<unsigned char*>(VirtualAlloc(nullptr, 2*end, MEM_RESERVE|MEM_COMMIT, PAGE_READWRITE));
+    DWORD old=0;
+    assert(upgradeWeapon && VirtualProtect(upgradeWeapon+end, end, PAGE_NOACCESS, &old));
+    assert(!load({"upgradeammo_hud=1"}));
+    auto paint=[] {
+        rounds=inventoryReads=0; laserX=-1;
+        digits.clear();
+        skmem::ResetCounters();
+        UpgradeAmmoHudPaint();
+        assert(!skmem::g_queries.load());
+    };
+    g_offUpgradedAmmo=32;
+    upgradeWeapon[32]=255;
+    for (int bytes : {1,2,3,4}) {
+        g_offUpgradeBitVec=end-bytes;
+        upgradeWeapon[g_offUpgradeBitVec]=7;
+        paint();
+        assert(inventoryReads==1);
+        if (bytes<4) {
+            assert(skmem::g_faults.load()==1 && !rounds && laserX<0 && digits.empty());
+        } else {
+            assert(!skmem::g_faults.load() && rounds==2 && laserX>=0 && digits==L"255255");
+        }
+    }
+    g_offUpgradeBitVec=16;
+    upgradeWeapon[16]=1;
+    g_offUpgradedAmmo=end-1;
+    upgradeWeapon[end-1]=241;
+    paint();
+    assert(!skmem::g_faults.load() && rounds==1 && digits==L"241");
+    ++g_offUpgradedAmmo;
+    paint();
+    assert(skmem::g_faults.load()==1 && rounds==1 && digits.empty());
+    upgradeWeapon[16]=4;
+    paint();
+    assert(!skmem::g_faults.load() && !rounds && laserX>=0 && digits.empty());
+    connectedWeapon=false;
+    paint();
+    assert(!skmem::g_faults.load() && !rounds && laserX<0);
+    for (int invalid : {-1,0x4001}) {
+        g_offUpgradeBitVec=invalid;
+        paint();
+        assert(!inventoryReads && !rounds && laserX<0);
+    }
+    assert(VirtualFree(upgradeWeapon, 0, MEM_RELEASE));
+    upgradeWeapon=nullptr;
+}
+
 int main() {
     assert(!load({"maphud=1", "maphud_abs=1", "maphud_offset_y=1400", "maphud_font=30",
                   "ammohud_scale=87", "maphud_scale=103", "maphud_layout_font=26"}));
@@ -283,4 +344,5 @@ int main() {
     assert(cancelledHolds==2);
     upgrades();
     assert(cancelledHolds==3);
+    upgradeReadBoundaries();
 }

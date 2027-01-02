@@ -15,6 +15,7 @@ HARNESS=r'''
 #include <cstdint>
 #include <initializer_list>
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "bus/helpers/skeeto_memread.h"
 #include "hud/ammo/skeeto_ammo_hud.h"
 #include "menu/shell/skeeto_menu_page_ids.h"
 static AmmoHudSettings ammoHud{true, false, true};
@@ -44,7 +45,12 @@ static int gearReads, countReads;
 static int EngLocal(){return 1;}
 static void* EntGet(int index){return index == 100 ? (void*)&weapon : (void*)&held;}
 static bool EntReadable(void*){return true;}
-static bool PtrCommitted(void* ptr){if(ptr == &weapon.rounds) ++countReads; return true;}
+template<class T> bool TrackWeaponRead(const void* ptr,int offset,T* result){
+ assert(ptr==&weapon);
+ if(offset==offsetof(decltype(weapon),rounds)) ++countReads;
+ return EntRead(ptr,offset,result);
+}
+#define EntRead TrackWeaponRead
 static int EntIndexFromHandle(int handle){return handle;}
 static void ReadSurvivorGear(void*,int,int,SurvivorGear&,DWORD){++gearReads;}
 static int ReadActiveLocalGear(void*,int,SurvivorGear&){return held;}

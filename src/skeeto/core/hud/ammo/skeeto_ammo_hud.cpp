@@ -15,7 +15,7 @@
 #include "bus/helpers/skeeto_engine_client.h"
 #include "bus/helpers/skeeto_player_info.h"
 #include "bus/helpers/skeeto_entity.h"
-#include "bus/helpers/skeeto_interfaces.h"
+#include "bus/helpers/skeeto_memread.h"
 #include "bus/skeeto_feature_gate.h"
 #include "shared/skeeto_runtime.h"
 #include "hud/ammo/skeeto_overlay_frame.h"
@@ -386,7 +386,7 @@ void UpgradeAmmoHudPaint() {
 	bool laser = false;
 	int upgraded = -1;
 	const int local = preview ? 0 : EngLocal();
-	if (local > 0 && g_offUpgradeBitVec >= 0 && g_offUpgradeBitVec <= 0x4000) {
+	if (local > 0 && g_offUpgradeBitVec >= 0 && g_offUpgradeBitVec <= skmem::kEntFieldMaxOff) {
 		void* me = EntGet(local);
 		if (EntReadable(me)) {
 			SurvivorGear tmp;
@@ -394,19 +394,14 @@ void UpgradeAmmoHudPaint() {
 			const int wepIdx = tmp.priWepIdx;
 			if (wepIdx > 0 && wepIdx < 2048 && WeaponUsesPrimaryOrSideSlot(tmp.wep)) {
 				void* wep = EntGet(wepIdx);
-				if (EntReadable(wep) && EntNetworkable(wepIdx)) {
-					int* pb = (int*)((uint8_t*)wep + g_offUpgradeBitVec);
-					if (PtrCommitted(pb)) {
-						const int bits = *pb;
-						inc = parts.incendiary && (bits & 1) != 0;
-						exp = parts.explosive && (bits & 2) != 0;
-						laser = parts.laser && (bits & 4) != 0;
-					}
-					// Client RecvPropInt writes this unsigned char field as one byte.
-					if ((inc || exp) && g_offUpgradedAmmo >= 0 && g_offUpgradedAmmo <= 0x4000) {
-						unsigned char* pc = (unsigned char*)wep + g_offUpgradedAmmo;
-						if (PtrCommitted(pc)) upgraded = *pc;
-					}
+				int bits = 0;
+				if (EntReadable(wep) && EntNetworkable(wepIdx) && EntRead(wep, g_offUpgradeBitVec, &bits)) {
+					inc = parts.incendiary && (bits & 1) != 0;
+					exp = parts.explosive && (bits & 2) != 0;
+					laser = parts.laser && (bits & 4) != 0;
+					// The count is one byte. A missing count leaves valid icons visible.
+					unsigned char rounds = 0;
+					if ((inc || exp) && EntRead(wep, g_offUpgradedAmmo, &rounds)) upgraded = rounds;
 				}
 			}
 		}
