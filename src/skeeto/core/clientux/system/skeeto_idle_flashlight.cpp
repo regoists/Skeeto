@@ -7,7 +7,6 @@
 #include "bus/helpers/skeeto_engine_commands.h"
 #include "bus/helpers/skeeto_engine_view.h"
 #include "bus/skeeto_feature_gate.h"
-#include "shared/skeeto_idle_externs.h"
 #include "view/skeeto_freecam_fpb.h"
 #include "settings/skeeto_settings_registry.h"
 #include "bus/skeeto_paint_snapshot.h"
@@ -23,58 +22,58 @@
 #include <cstring>
 #include <cstdint>
 
-bool g_optClientIdleFlashlight = false; // remember own flashlight state, undo the idle bot's change
-bool g_optClientIdleViewRestore = false; // restore view after idle takeover
-bool g_optClientIdlePersonRestore = false; // restore native first/third-person camera
-bool g_optClientIdleWepRestore = false; // restore weapon slot after idle takeover
+static IdleRecoverySettings s_idleRecovery{};
+const IdleRecoverySettings& g_idleRecovery = s_idleRecovery;
 
 constexpr int kFCvarDevOnly = (1 << 1);
 constexpr int kFCvarHidden = (1 << 4);
 constexpr int kFCvarCheat = (1 << 14);
 constexpr int kFCvarClientCmdCanExecute = (1 << 30);
 
-int g_idleFlashWantOn = -1;
-bool g_idleFlashArmed = false;
-DWORD g_idleFlashAt = 0;        // next check due (read only while armed)
-DWORD g_idleFlashGiveUpAt = 0;  // stop waiting for a usable own pawn
-bool g_idleFlashSent = false;   // the one legit toggle was already issued
-bool g_idleFlashCmdReady = false;
-bool g_idleFlashSawIdle = false; // observer/not-ours at least once after baseline
-bool g_idleFlashBrightHeld = false;
+// A baseline can exist while the bot owns the pawn. Only arming allows
+// Paint to act, after takeover and the settling delay.
+static int g_idleFlashWantOn = -1;
+static bool g_idleFlashArmed = false;
+static DWORD g_idleFlashAt = 0;        // next check due (read only while armed)
+static DWORD g_idleFlashGiveUpAt = 0;  // stop waiting for a usable own pawn
+static bool g_idleFlashSent = false;   // the one legit toggle was already issued
+static bool g_idleFlashCmdReady = false;
+static bool g_idleFlashSawIdle = false; // observer/not-ours at least once after baseline
+static bool g_idleFlashBrightHeld = false;
 static std::atomic<unsigned> g_flashSwap{0};
 static std::atomic_bool g_flashReset{false};
 static DWORD g_idleFlashMatchedAt = 0;
-float g_idleFlashBrightSaved = 0.f;
-DWORD g_idleFlashBrightAt = 0;
-int g_idleFlashLive = -1;
-DWORD g_idleFlashLiveAt = 0;
+static float g_idleFlashBrightSaved = 0.f;
+static DWORD g_idleFlashBrightAt = 0;
+static int g_idleFlashLive = -1;
+static DWORD g_idleFlashLiveAt = 0;
 static std::atomic_bool g_idleFlashMuted{false};
 static DWORD g_idleFlashMuteUntil = 0;
-float g_idleViewAngles[3]{};
-bool g_idleViewHaveSnapshot = false;
-bool g_idleViewCapturePending = false;
-bool g_idleViewArmed = false;
-DWORD g_idleViewAt = 0;
-DWORD g_idleViewGiveUpAt = 0;
-DWORD g_idleViewUntil = 0;
-unsigned char g_idleViewWrites = 0;
-float g_idleViewLastDSnap = 0.f;
-bool g_idleViewHaveLastDSnap = false;
-float g_idleViewLive[3]{};      // last look while we were actually playing
-bool g_idleViewHaveLive = false;
-float g_idleViewBot[3]{};       // camera while observing the idle bot
-bool g_idleViewHaveBot = false;
-bool g_idleViewFrozen = false;     // idle started: do not overwrite the pre-idle look
-bool g_idleViewWasPlaying = false; // need two consecutive playing paints before sample
-int g_idleWepWant = 0;          // 1..5 = slot1..slot5; 0 = none
-int g_idleWepLive = 0;
-int g_idleWepLiveHandle = 0;
-bool g_idleWepArmed = false;
-bool g_idleWepSawIdle = false;
-bool g_idleWepCmdReady = false;
-DWORD g_idleWepAt = 0;
-DWORD g_idleWepGiveUpAt = 0;
-unsigned char g_idleWepSends = 0;
+static float g_idleViewAngles[3]{};
+static bool g_idleViewHaveSnapshot = false;
+static bool g_idleViewCapturePending = false;
+static bool g_idleViewArmed = false;
+static DWORD g_idleViewAt = 0;
+static DWORD g_idleViewGiveUpAt = 0;
+static DWORD g_idleViewUntil = 0;
+static unsigned char g_idleViewWrites = 0;
+static float g_idleViewLastDSnap = 0.f;
+static bool g_idleViewHaveLastDSnap = false;
+static float g_idleViewLive[3]{};      // last look while we were actually playing
+static bool g_idleViewHaveLive = false;
+static float g_idleViewBot[3]{};       // camera while observing the idle bot
+static bool g_idleViewHaveBot = false;
+static bool g_idleViewFrozen = false;     // idle started: do not overwrite the pre-idle look
+static bool g_idleViewWasPlaying = false; // need two consecutive playing paints before sample
+static int g_idleWepWant = 0;          // 1..5 = slot1..slot5; 0 = none
+static int g_idleWepLive = 0;
+static int g_idleWepLiveHandle = 0;
+static bool g_idleWepArmed = false;
+static bool g_idleWepSawIdle = false;
+static bool g_idleWepCmdReady = false;
+static DWORD g_idleWepAt = 0;
+static DWORD g_idleWepGiveUpAt = 0;
+static unsigned char g_idleWepSends = 0;
 
 // =============================================================================
 // Idle flashlight — the survivor bot that takes over while you idle (Take a Break
@@ -114,7 +113,7 @@ void IdleFlashlightRoundBoundary() {
 	g_flashReset.store(true, std::memory_order_release);
 }
 
-void IdleFlashlightResetState(const char* why) {
+static void IdleFlashlightResetState(const char* why) {
 	const bool had = IdleFlashlightStateLive();
 	g_idleFlashMuted.store(false, std::memory_order_release);
 	g_idleFlashMuteUntil = 0;
@@ -165,7 +164,7 @@ static int IdleFlashlightReadOwn(bool requirePlaying) {
 // Coalesce replacement bursts between Paint calls. Keep the idle edge when a
 // remote server hands the bot back before a single frame has been drawn.
 void IdleFlashlightOnSwap(const char* evName, int playerUid, int botUid) {
-	if (!g_optClientIdleFlashlight || !SkeetoFeaturesOn() || !evName || g_localUserId <= 0
+	if (!s_idleRecovery.flashlight || !SkeetoFeaturesOn() || !evName || g_localUserId <= 0
 		|| (playerUid != g_localUserId && botUid != g_localUserId)) return;
 	if (evName[0] == 'b') g_flashSwap.fetch_or(2, std::memory_order_release);
 	else g_flashSwap.store(1, std::memory_order_release);
@@ -204,8 +203,8 @@ void IdleViewRestoreReset(const char* /*why*/) {
 	g_idleViewWasPlaying = false;
 }
 
-static bool IdleViewRestoreWanted() {
-	return g_optClientIdleViewRestore;
+bool IdleViewRestoreBusy() {
+	return g_idleViewArmed || g_idleViewCapturePending;
 }
 
 static float IdleViewAbsDelta(const float* a, const float* b) {
@@ -248,7 +247,7 @@ static void IdleViewCommitLiveSnapshot() {
 }
 
 void IdleViewRestoreOnSwap(const char* evName, int playerUid, int botUid) {
-	if (!IdleViewRestoreWanted() || !SkeetoFeaturesOn() || !evName) return;
+	if (!s_idleRecovery.view || !SkeetoFeaturesOn() || !evName) return;
 	if (g_localUserId <= 0) RefreshLocalUserId();
 	if (g_localUserId <= 0 || (playerUid != g_localUserId && botUid != g_localUserId)) return;
 	if (evName[0] != 'b') {
@@ -290,7 +289,7 @@ static std::atomic_int g_idlePersonRequest{0}; // 1 idle, 2 takeover
 static std::atomic_bool g_idlePersonResetPending{false};
 void IdlePersonRestoreReset() { g_idlePersonResetPending.store(true, std::memory_order_release); }
 void IdlePersonRestoreOnSwap(const char* name, int player, int bot) {
-	if (!g_optClientIdlePersonRestore || !SkeetoFeaturesOn() || g_localUserId <= 0
+	if (!s_idleRecovery.person || !SkeetoFeaturesOn() || g_localUserId <= 0
 		|| (player != g_localUserId && bot != g_localUserId)) return;
 	g_idlePersonRequest.store(name[0] == 'b' ? 2 : 1, std::memory_order_release);
 }
@@ -307,7 +306,7 @@ void IdlePersonRestorePump() {
 	const int request = g_idlePersonRequest.exchange(0, std::memory_order_acq_rel);
 	// A new swap must not overwrite a round reset before Paint sees it.
 	if (g_idlePersonResetPending.exchange(false, std::memory_order_acq_rel)
-		|| !g_optClientIdlePersonRestore || !SkeetoFeaturesOn()
+		|| !s_idleRecovery.person || !SkeetoFeaturesOn()
 		|| !g_paintInGame.load(std::memory_order_relaxed)) {
 		s = {};
 		return;
@@ -403,7 +402,7 @@ static bool IdleViewLocalObserving() {
 }
 
 void IdleViewRestorePump() {
-	if (!IdleViewRestoreWanted() || !SkeetoFeaturesOn()) {
+	if (!s_idleRecovery.view || !SkeetoFeaturesOn()) {
 		if (g_idleViewHaveSnapshot || g_idleViewArmed) IdleViewRestoreReset("off");
 		return;
 	}
@@ -574,7 +573,7 @@ void IdleWepRestoreReset(const char* /*why*/) {
 }
 
 void IdleWepRestoreOnSwap(const char* evName, int playerUid, int botUid) {
-	if (!g_optClientIdleWepRestore || !SkeetoFeaturesOn() || !evName) return;
+	if (!s_idleRecovery.weapon || !SkeetoFeaturesOn() || !evName) return;
 	if (g_localUserId <= 0) RefreshLocalUserId();
 	if (g_localUserId <= 0 || (playerUid != g_localUserId && botUid != g_localUserId))
 		return;
@@ -608,7 +607,7 @@ static void IdleWepEnsureSlotCmd() {
 }
 
 void IdleWepRestorePump() {
-	if (!g_optClientIdleWepRestore || !SkeetoFeaturesOn()) {
+	if (!s_idleRecovery.weapon || !SkeetoFeaturesOn()) {
 		if (g_idleWepWant || g_idleWepArmed) IdleWepRestoreReset("off");
 		g_idleWepLive = 0;
 		g_idleWepLiveHandle = 0;
@@ -741,7 +740,7 @@ static void IdleFlashlightBrightHold(DWORD now) {
 void IdleFlashlightPump() {
 	if (g_flashReset.exchange(false, std::memory_order_acq_rel))
 		IdleFlashlightResetState("round boundary");
-	if (!g_optClientIdleFlashlight || !SkeetoFeaturesOn() || !g_paintInGame.load(std::memory_order_relaxed)) {
+	if (!s_idleRecovery.flashlight || !SkeetoFeaturesOn() || !g_paintInGame.load(std::memory_order_relaxed)) {
 		if (IdleFlashlightStateLive() || g_idleFlashLive >= 0 || g_flashSwap.load() || g_idleFlashMuteUntil) {
 			g_flashSwap.store(0);
 			IdleFlashlightResetState("inactive");
@@ -812,11 +811,31 @@ void IdleFlashlightPump() {
 	Log("idle-flashlight: one toggle want=%d have=%d", g_idleFlashWantOn, on);
 }
 
+void IdleFlashlightToggle() {
+	s_idleRecovery.flashlight = !s_idleRecovery.flashlight;
+	IdleFlashlightResetState("menu");
+}
+
+void IdleViewRestoreToggle() {
+	s_idleRecovery.view = !s_idleRecovery.view;
+	if (!s_idleRecovery.view) IdleViewRestoreReset("menu");
+}
+
+void IdlePersonRestoreToggle() {
+	s_idleRecovery.person = !s_idleRecovery.person;
+	IdlePersonRestoreReset();
+}
+
+void IdleWepRestoreToggle() {
+	s_idleRecovery.weapon = !s_idleRecovery.weapon;
+	if (!s_idleRecovery.weapon) IdleWepRestoreReset("menu");
+}
+
 static const SkeetoSettingsField kIdleFlashlightFields[] = {
-	SkeetoField("client_idle_flashlight", g_optClientIdleFlashlight),
-	SkeetoField("client_idle_view_restore", g_optClientIdleViewRestore),
-	SkeetoField("client_idle_person_restore", g_optClientIdlePersonRestore),
-	SkeetoField("client_idle_weapon_restore", g_optClientIdleWepRestore),
+	SkeetoField("client_idle_flashlight", s_idleRecovery.flashlight),
+	SkeetoField("client_idle_view_restore", s_idleRecovery.view),
+	SkeetoField("client_idle_person_restore", s_idleRecovery.person),
+	SkeetoField("client_idle_weapon_restore", s_idleRecovery.weapon),
 };
 
 struct IdleFlashlightSettingsReg {

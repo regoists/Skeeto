@@ -31,7 +31,6 @@
 #include "chapstats/skeeto_chapstats_events.h"
 #include "hud/satellite/skeeto_chapstats_score_hud.h"
 #include "chapstats/skeeto_chapstats_events_host.h"
-#include "shared/skeeto_idle_externs.h"
 #include "clientux/system/skeeto_idle_flashlight.h"
 #include "clientux/scan/skeeto_acid_outline.h"
 #include "clientux/system/skeeto_throw_land.h"
@@ -498,14 +497,6 @@ int g_clientFlashlightBrightnessQ = 1; // 0..12 quarter steps; applied only with
 // wmodel_scale* → skeeto_clientux_settings.*
 int g_wmsMenuSel = 0; // 0 master, 1 si, 2 common
 // 砍舌提示 HUD（SkeetoScript 第 2 页 [3]，设置页 kMenuPageTongueCutHud）。默认关。
-// Idle-flashlight module state (all touched on the game/Paint thread only).
-// g_idleFlashWantOn is the baseline; g_idleFlashArmed is what lets the pump act.
-// They are separate on purpose: a captured baseline must NOT make the pump act
-// while the bot still owns the pawn, and an unarmed 0 timestamp must never be
-// treated as "due now".
-// Last EF_DIMLIGHT while we were actually playing. Remote idle events often
-// arrive after the bot already changed the pawn light — prefer this over the
-// Mute flashlight click (EmitSound) for the idle/restore window, plus a short tail.
 // client_*_volume matrix → skeeto_clientux_settings.*
 // g_optLocalViewRoll → skeeto_listen_local_settings.*
 // supply_scan_* settings → skeeto_scan_outline_settings.*

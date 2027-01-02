@@ -27,24 +27,19 @@ bool ClientConvenienceMenuKey(int digit) {
 		EngClientCmd("play buttons/button14");
 		return true;
 	case ClientConvenienceMenuAction::ToggleIdleFlashlight:
-		g_optClientIdleFlashlight = !g_optClientIdleFlashlight;
-		IdleFlashlightResetState("menu");
-		Log("menu: clientIdleFlashlight=%d", g_optClientIdleFlashlight ? 1 : 0);
+		IdleFlashlightToggle();
+		Log("menu: clientIdleFlashlight=%d", g_idleRecovery.flashlight ? 1 : 0);
 		break;
 	case ClientConvenienceMenuAction::ToggleIdleViewRestore:
-		g_optClientIdleViewRestore = !g_optClientIdleViewRestore;
-		if (!g_optClientIdleViewRestore)
-			IdleViewRestoreReset("menu");
-		Log("menu: clientIdleViewRestore=%d", g_optClientIdleViewRestore ? 1 : 0);
+		IdleViewRestoreToggle();
+		Log("menu: clientIdleViewRestore=%d", g_idleRecovery.view ? 1 : 0);
 		break;
 	case ClientConvenienceMenuAction::ToggleIdlePersonRestore:
-		g_optClientIdlePersonRestore = !g_optClientIdlePersonRestore;
-		IdlePersonRestoreReset();
+		IdlePersonRestoreToggle();
 		break;
 	case ClientConvenienceMenuAction::ToggleIdleWeaponRestore:
-		g_optClientIdleWepRestore = !g_optClientIdleWepRestore;
-		if (!g_optClientIdleWepRestore) IdleWepRestoreReset("menu");
-		Log("menu: clientIdleWepRestore=%d", g_optClientIdleWepRestore ? 1 : 0);
+		IdleWepRestoreToggle();
+		Log("menu: clientIdleWepRestore=%d", g_idleRecovery.weapon ? 1 : 0);
 		break;
 	case ClientConvenienceMenuAction::ToggleAutoClearDatacache:
 		MemoryHudToggleAutoClear();

@@ -1,3 +1,4 @@
+#include "clientux/system/skeeto_idle_flashlight.h"
 #include "view/skeeto_tps_aim.h"
 #include "view/skeeto_client_mode_layout.h"
 #include "settings/skeeto_settings_save_schedule.h"
@@ -319,7 +320,7 @@ static bool TpsAimSceneReady() {
 	return g_engine && g_entlist && g_trace && EngInGame() && !EngDrawingLoading() && !EngGameUiVisible()
 		&& !g_hudTransitionQuiet.load(std::memory_order_relaxed) && !g_hudPostMissionQuiet
 		&& !g_mapEnterGameThreadResetPending.load(std::memory_order_acquire)
-		&& !g_idleViewArmed && !g_idleViewCapturePending;
+		&& !IdleViewRestoreBusy();
 }
 static bool TpsAimCenterPoint(void* me,const float* eye,float* point,bool* obstructed=nullptr) {
 	if (obstructed) *obstructed=false;

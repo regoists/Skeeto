@@ -43,7 +43,8 @@ static unsigned g_tpsAimAacLimited=0,g_tpsAimAacBlocked=0;
 static unsigned g_tpsAimCommands=0,g_tpsAimApplied=0;
 static std::atomic<unsigned> g_tpsAimInputThread{0},g_tpsAimForeignCalls{0};
 static bool scene=true,loading=false,gameUi=false,third=true,pawn=true,ray=true,obstruction=false,policy=true,upstreamResult=true;
-static bool g_hudPostMissionQuiet=false,g_idleViewArmed=false,g_idleViewCapturePending=false;
+static bool g_hudPostMissionQuiet=false,idleBusy=false;
+static bool IdleViewRestoreBusy(){return idleBusy;}
 static std::atomic<bool> g_hudTransitionQuiet{false},g_mapEnterGameThreadResetPending{false},g_xhairHideScene{false};
 XhairSettings g_xhairSettings;
 static unsigned thread=7,tick=12,upstreamCalls=0,traceCalls=0,viewCalls=0;
@@ -254,6 +255,7 @@ int main() {
     // The production scene gate must not depend on the old visual hide timer.
     scene=true;g_xhairHideScene.store(true);g_xhairSettings.hideAll=true;
     assert(TpsAimSceneReady());
+    idleBusy=true;assert(!TpsAimSceneReady());idleBusy=false;
     g_hudTransitionQuiet.store(true);assert(!TpsAimSceneReady());
     g_hudTransitionQuiet.store(false);g_mapEnterGameThreadResetPending.store(true);
     assert(!TpsAimSceneReady());g_mapEnterGameThreadResetPending.store(false);

@@ -30,7 +30,8 @@ def main():
 using EngineSoundEmitFn = void(*)();
 static DWORD g_paintTid = 0, now = 10000;
 static DWORD g_soundVolumeInternalRetryAt = 0, g_soundStartRetryAt = 0;
-static bool wanted = true, g_optClientIdleFlashlight = false, g_optGunFeel = false;
+static bool wanted = true, g_optGunFeel = false;
+static struct { bool flashlight; } g_idleRecovery{};
 static bool g_soundVolumeInternalFailed = false, g_soundStartFailed = false;
 static std::atomic<bool> g_engineSoundInternalHooked{false}, g_soundStartHooked{false}, g_safeMusicHookWanted{false};
 static EngineSoundEmitFn g_origEngineSoundEmitInternal = nullptr;
@@ -126,9 +127,9 @@ int main() {
     protectFail = false; now += 1000; pump(); require(!g_engineSoundInternalHooked && !g_soundStartHooked, "restore recovers without losing ownership");
     reset(); wanted = false; g_safeMusicHookWanted = true; pump();
     require(!g_engineSoundInternalHooked && g_soundStartHooked, "safe-room music independently retains its sound-start hook");
-    g_safeMusicHookWanted = false; g_optClientIdleFlashlight = true; pump();
+    g_safeMusicHookWanted = false; g_idleRecovery.flashlight = true; pump();
     require(g_engineSoundInternalHooked && !g_soundStartHooked, "idle flashlight independently retains its internal hook");
-    g_optClientIdleFlashlight = false; wanted = false; pump();
+    g_idleRecovery.flashlight = false; wanted = false; pump();
     reset(); wanted = false; throwVoiceWanted = true; pump();
     require(g_engineSoundInternalHooked && g_soundStartHooked, "throw voice retains the internal emit and sound-start hooks");
     throwVoiceWanted = false; pump();

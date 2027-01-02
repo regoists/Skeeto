@@ -65,7 +65,6 @@
 #include "hud/satellite/skeeto_voice_hud_externs.h"
 #include "hud/team/skeeto_mate_alert_externs.h"
 #include "hud/world/skeeto_director_phase_hud.h"
-#include "shared/skeeto_idle_externs.h"
 #include "clientux/system/skeeto_idle_flashlight.h"
 #include "clientux/system/skeeto_laser_round.h"
 #include "hud/satellite/skeeto_notice_hud_externs.h"

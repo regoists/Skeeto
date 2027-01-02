@@ -13,7 +13,6 @@
 #include "clientux/system/skeeto_idle_flashlight.h"
 #include "bus/helpers/skeeto_owned_cvar.h"
 #include "bus/skeeto_paint_thread.h"
-#include "shared/skeeto_idle_externs.h"
 #include "view/skeeto_cf_xhair.h"
 #include "clientux/combat/skeeto_throw_notice.h"
 #include <cstring>
@@ -625,7 +624,7 @@ static void __fastcall Hooked_EngineSoundEmitInternal(void* ecx, void* edx, void
 }
 
 void UninstallGunfireVolumeHook() {
-	if (!g_engineSoundHooked || SoundVolumesWanted() || CfThrowVoiceHooksWanted() || g_optClientIdleFlashlight)
+	if (!g_engineSoundHooked || SoundVolumesWanted() || CfThrowVoiceHooksWanted() || g_idleRecovery.flashlight)
 		return;
 	if (!g_engineSound || !g_paintTid || GetCurrentThreadId() != g_paintTid)
 		return;
@@ -646,7 +645,7 @@ void InstallGunfireVolumeHook() {
 	// validated EmitSoundInternal signature is unavailable.
 	if (g_engineSoundInternalHooked.load(std::memory_order_acquire)) return;
 	UninstallGunfireVolumeHook();
-	if (!g_engineSoundHooked && !SoundVolumesWanted() && !CfThrowVoiceHooksWanted() && !g_optClientIdleFlashlight)
+	if (!g_engineSoundHooked && !SoundVolumesWanted() && !CfThrowVoiceHooksWanted() && !g_idleRecovery.flashlight)
 		return;
 	if (g_engineSoundHooked)
 		return;
@@ -703,12 +702,12 @@ void InstallGunfireVolumeHook() {
 	s_retryAt = 0;
 	Log("engine sound fallback hook installed: EmitSound VMT[%d,%d] volumeMix=%d idleFlashMute=%d",
 		kVmtEngineSoundEmitLevel, kVmtEngineSoundEmitAtten, SoundVolumesWanted() ? 1 : 0,
-		g_optClientIdleFlashlight ? 1 : 0);
+		g_idleRecovery.flashlight ? 1 : 0);
 }
 
 void UninstallSoundVolumeInternalHook() {
 	if (!g_engineSoundInternalHooked.load(std::memory_order_acquire)) return;
-	if (SoundVolumesWanted() || CfThrowVoiceHooksWanted() || g_optClientIdleFlashlight) return;
+	if (SoundVolumesWanted() || CfThrowVoiceHooksWanted() || g_idleRecovery.flashlight) return;
 	if (!g_paintTid || GetCurrentThreadId() != g_paintTid) return;
 	if (g_soundVolumeInternalRetryAt && (LONG)(GetTickCount() - g_soundVolumeInternalRetryAt) < 0) return;
 	auto* target = g_soundVolumeInternalTarget;
@@ -744,7 +743,7 @@ void InstallSoundVolumeInternalHook() {
 		UninstallSoundVolumeInternalHook();
 		return;
 	}
-	if (!(SoundVolumesWanted() || CfThrowVoiceHooksWanted() || g_optClientIdleFlashlight)) return;
+	if (!(SoundVolumesWanted() || CfThrowVoiceHooksWanted() || g_idleRecovery.flashlight)) return;
 	if (g_soundVolumeInternalRetryAt && (LONG)(GetTickCount() - g_soundVolumeInternalRetryAt) < 0) return;
 	auto* target = g_soundVolumeInternalTarget;
 	if (!target) {
