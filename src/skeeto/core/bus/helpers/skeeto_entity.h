@@ -11,7 +11,7 @@ int EntHighestIndex();
 const char* EntNetClassName(int i);
 ClientClass* EntClientClass(int i);
 bool EntNetDormant(int index);
-int HudReadEntityIntOr(void* entity, int offset, int fallback);
+int EntReadIntOr(const void* entity, int offset, int fallback);
 
 bool IsCommonInfectedClass(const char* name);
 bool IsWitchClass(const char* name);

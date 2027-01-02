@@ -10,6 +10,3 @@ void ChapStatsIdleDeath(int attackerSlot, int attackerUid, const char* victim);
 void ChapStatsRefreshPlayers();
 ChapStatsRec* ChapStatsRecFor(int uid);
 bool ChapStatsUidIsSurvivor(int uid);
-
-// The runtime owns the resolved checkpoint field offsets.
-void ChapStatsApplyCheckpointFields(ChapStatsRec& record, void* entity);

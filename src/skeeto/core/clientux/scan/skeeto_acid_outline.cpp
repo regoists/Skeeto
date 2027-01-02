@@ -254,22 +254,6 @@ static void AcidOutlineEnsureResolved() {
 	}
 }
 
-ClientClass* EntClientClass(int i) {
-	if (i <= 0 || i >= 2048) return nullptr;
-	void* net = EntNetworkable(i);
-	if (!net || !IfaceAlive(net)) return nullptr;
-	using Fn = ClientClass*(__thiscall*)(void*);
-	auto fn = (Fn)VGet(net, 1);
-	if (!fn || !IsExec((void*)fn)) return nullptr;
-	__try {
-		ClientClass* cc = fn(net);
-		return (cc && PtrCommitted(cc)) ? cc : nullptr;
-	} __except (EXCEPTION_EXECUTE_HANDLER) {
-		skmem::NoteFault((uintptr_t)_ReturnAddress());
-		return nullptr;
-	}
-}
-
 // Cheap per-index gate for discovery: one vcall + pointer compare (no strstr).
 static bool AcidOutlineIsSwarmEnt(int entIdx) {
 	if (!g_acidOutlineSwarmCC) return false;

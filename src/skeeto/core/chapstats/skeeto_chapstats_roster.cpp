@@ -43,7 +43,7 @@ static void ChapStatsFillIdentity(ChapStatsRec& r, int ent, const PlayerInfo& pi
 	r.display[47] = 0;
 	r.fitPx = 0;
 	void* e = EntGet(ent);
-	if (e && EntReadable(e) && HudReadEntityIntOr(e, g_offTeam, 0) == 2)
+	if (e && EntReadable(e) && EntReadIntOr(e, g_offTeam, 0) == 2)
 		r.survivor = true;
 }
 
@@ -66,7 +66,7 @@ bool ChapStatsUidIsSurvivor(int uid) {
 	const int ent = EngPlayerForUserID(uid);
 	if (ent <= 0 || ent > 32) return false;
 	void* e = EntGet(ent);
-	return e && EntReadable(e) && HudReadEntityIntOr(e, g_offTeam, 0) == 2;
+	return e && EntReadable(e) && EntReadIntOr(e, g_offTeam, 0) == 2;
 }
 
 namespace {
@@ -257,7 +257,7 @@ void ChapStatsRefreshPlayers() {
 		if (!e || !EntReadable(e)) continue;
 		PlayerInfo pi{};
 		if (!EngPlayerInfo(i, &pi) || !pi.name[0] || pi.userid <= 0) continue;
-		const int team = HudReadEntityIntOr(e, g_offTeam, 0);
+		const int team = EntReadIntOr(e, g_offTeam, 0);
 		ChapStatsRec* r = nullptr;
 		for (int k = 0; k < s.n; ++k)
 			if (s.rec[k].userid == pi.userid) { r = &s.rec[k]; break; }
@@ -289,7 +289,7 @@ void ChapStatsRefreshPlayers() {
 			}
 			r->idleOwner = 0;
 			r->survivor = true;
-			const int raw = HudReadEntityIntOr(e, g_offSurvivorCharacter, -1);
+			const int raw = EntReadIntOr(e, g_offSurvivorCharacter, -1);
 			int prop = TeamHudResolveAvatarProp(e, raw, &pi);
 			// Only a currently resolved survivor can change the displayed name.
 			// The prior portrait may survive a missing sample, not a new identity.
@@ -299,23 +299,4 @@ void ChapStatsRefreshPlayers() {
 		}
 	}
 	ChapStatsUniqueNames(s);
-}
-
-static bool CkptReadIntField(void* e, int off, int* out) {
-	if (!e || !out || off < 0 || off > 0x4000) return false;
-	int* p = (int*)((uint8_t*)e + off);
-	if (!PtrCommitted(p)) return false;
-	*out = *p;
-	return *out >= 0 && *out <= 1000000;
-}
-
-void ChapStatsApplyCheckpointFields(ChapStatsRec& record, void* e) {
-	int v = 0;
-	if (CkptReadIntField(e, g_offCkptHeadshots, &v) && v > record.st[kCsHs])
-		record.st[kCsHs] = v;
-	if (CkptReadIntField(e, g_offCkptIncaps, &v)) record.st[kCsIncap] = v;
-	if (CkptReadIntField(e, g_offCkptDeaths, &v)) record.st[kCsDeath] = v;
-	if (CkptReadIntField(e, g_offCkptReviveOther, &v)) record.st[kCsRevive] = v;
-	if (CkptReadIntField(e, g_offCheckpointDamageToTank, &v)) record.st[kCsTankDmg] = v;
-	if (CkptReadIntField(e, g_offCheckpointDamageToWitch, &v)) record.st[kCsWitchDmg] = v;
 }

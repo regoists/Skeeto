@@ -463,7 +463,9 @@
     <!-- core/bus/engine/ -->
     <ClCompile Include="core\bus\engine\skeeto_sequence_activity.cpp" />
     <!-- core/bus/helpers/ -->
+    <ClCompile Include="core\bus\helpers\skeeto_entity.cpp" />
     <!-- core/chapstats/ -->
+    <ClCompile Include="core\chapstats\skeeto_checkpoint_stats.cpp" />
     <!-- core/clientux/combat/ -->
     <!-- core/clientux/listen/ -->
     <!-- core/clientux/loading/ -->

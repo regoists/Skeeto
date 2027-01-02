@@ -66,7 +66,7 @@ bool EngPlayerInfo(int i, PlayerInfo* out){
 int classQueries;
 const char* EntNetClassName(int i){++classQueries; return i==botSlot ? "SurvivorBot" : "CTerrorPlayer";}
 bool ClientUxIsPlayerPawnClass(const char*){return true;}
-int HudReadEntityIntOr(void* e,int offset,int fallback){
+int EntReadIntOr(const void* e,int offset,int fallback){
     int value;
     return EntRead(e,offset,&value) ? value : fallback;
 }

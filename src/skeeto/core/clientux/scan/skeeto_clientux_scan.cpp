@@ -811,20 +811,6 @@ static int SupplyScanWeaponOwnerOff(ClientClass* cc) {
 	return -1;
 }
 
-bool EntNetDormant(int index) {
-	// IClientNetworkable::IsDormant is slot 7 on the supported L4D2 client ABI.
-	void* net = EntNetworkable(index);
-	if (!net) return true;
-	using Fn = bool(__thiscall*)(void*);
-	auto fn = (Fn)VGet(net, 7);
-	if (!fn || !IsExec((void*)fn)) return false;
-	__try {
-		return fn(net);
-	} __except (EXCEPTION_EXECUTE_HANDLER) {
-		return true;
-	}
-}
-
 static bool SupplyScanWorldItem(void* entity, int index, int weaponOwnerOff) {
 	// Match navigation item availability: no owner, no NODRAW, real model.
 	// Depleted CWeaponSpawn often keeps its origin with model 0; outlining that

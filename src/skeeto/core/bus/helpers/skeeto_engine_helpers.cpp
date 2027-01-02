@@ -600,19 +600,6 @@ bool LocalEyePos(float* outEye, void** outViewer) {
 	return true;
 }
 
-void* EntGet(int i) {
-	using Fn = void*(__thiscall*)(void*, int);
-	return ((Fn)VGet(g_entlist, 3))(g_entlist, i);
-}
-void* EntNetworkable(int i) {
-	using Fn = void*(__thiscall*)(void*, int);
-	return ((Fn)VGet(g_entlist, 0))(g_entlist, i);
-}
-int EntHighestIndex() {
-	using Fn = int(__thiscall*)(void*);
-	return ((Fn)VGet(g_entlist, 6))(g_entlist);
-}
-
 bool ClientUiNextMessage(MSG* msg, const std::atomic_bool& running) {
 	while (g_run.load(std::memory_order_acquire) && running.load(std::memory_order_acquire)) {
 		if (PeekMessageW(msg, nullptr, 0, 0, PM_REMOVE)) return msg->message != WM_QUIT;

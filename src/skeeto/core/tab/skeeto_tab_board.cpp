@@ -198,7 +198,7 @@ static void TabBoardGather() {
 	const bool en = g_uiEnglish.load(std::memory_order_relaxed);
 	if (local > 0) {
 		void* le = EntGet(local);
-		if (le && EntReadable(le)) g_tbLocalTeam = HudReadEntityIntOr(le, g_offTeam, 0);
+		if (le && EntReadable(le)) g_tbLocalTeam = EntReadIntOr(le, g_offTeam, 0);
 	}
 	int specEnt[32];
 	int nSpec = 0;
@@ -223,7 +223,7 @@ static void TabBoardGather() {
 		if (!e || !EntReadable(e)) continue;
 		PlayerInfo pi{};
 		if (!EngPlayerInfo(i, &pi) || !pi.name[0]) continue;
-		const int team = HudReadEntityIntOr(e, g_offTeam, 0);
+		const int team = EntReadIntOr(e, g_offTeam, 0);
 		if (team != 2) ForgetSurvivorGear(i);
 		const bool bot = PlayerInfoIsBot(pi);
 		// Spectators are gathered after the survivor pass via PlayerResource.
@@ -274,7 +274,7 @@ static void TabBoardGather() {
 			r.third = !dead && s.third;
 			r.cap = dead ? kTeamCapNone : s.cap;
 			r.revive = dead ? -1.f : s.revive;
-			r.revives = HudReadEntityIntOr(e, g_offReviveCount, -1);
+			r.revives = EntReadIntOr(e, g_offReviveCount, -1);
 			if (r.revives < 0 || r.revives > 9) r.revives = -1;
 			if (!dead) {
 				r.wep = s.gear.wep;
@@ -297,15 +297,15 @@ static void TabBoardGather() {
 			else ++g_tbHumanN;
 		} else {
 			if (nInf >= kTabRowsMax) continue;
-			int zc = HudReadEntityIntOr(e, g_offZombieClass, 0);
+			int zc = EntReadIntOr(e, g_offZombieClass, 0);
 			int v = 0;
 			if (pr && TabPrRead(pr, TabPrField::ZombieClass, i, &v) && v >= 1 && v <= 8) zc = v;
 			if (zc < 1 || zc > 8) zc = 0;
 			r.zc = zc;
 			r.ghost = TabReadByte(e, g_offIsGhost, 0) != 0;
 			if (pr && TabPrRead(pr, TabPrField::Ghost, i, &v)) r.ghost = v != 0;
-			r.hp = HudReadEntityIntOr(e, g_offHealth, 0);
-			r.maxHp = HudReadEntityIntOr(e, g_offMaxHealth, 0);
+			r.hp = EntReadIntOr(e, g_offHealth, 0);
+			r.maxHp = EntReadIntOr(e, g_offMaxHealth, 0);
 			if (pr && TabPrRead(pr, TabPrField::Health, i, &v) && v >= 0 && v <= 100000) r.hp = v;
 			if (pr && TabPrRead(pr, TabPrField::MaxHealth, i, &v) && v > 0 && v <= 100000) r.maxHp = v;
 			if (r.maxHp <= 0) r.maxHp = r.hp > 0 ? r.hp : 1;
@@ -367,7 +367,7 @@ static void TabBoardGather() {
 		for (int i = 1; i <= 32; ++i) {
 			void* e = EntGet(i);
 			if (!e || !EntReadable(e)) continue;
-			if (HudReadEntityIntOr(e, g_offTeam, 0) != 1) continue;
+			if (EntReadIntOr(e, g_offTeam, 0) != 1) continue;
 			addSpecSlot(i);
 		}
 	}

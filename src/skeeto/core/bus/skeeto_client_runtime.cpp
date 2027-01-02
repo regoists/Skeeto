@@ -24,7 +24,6 @@
 #include "chapstats/skeeto_chapstats_panel_assets.h"
 #include "chapstats/skeeto_chapstats_paint.h"
 #include "chapstats/skeeto_chapstats_roster.h"
-#include "chapstats/skeeto_checkpoint_stats.h"
 #include "chapstats/skeeto_chapstats_lifecycle.h"
 #include "chapstats/skeeto_chapstats_lifecycle_host.h"
 #include "chapstats/skeeto_chapstats_display.h"
@@ -129,7 +128,6 @@
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "bus/helpers/skeeto_engine_client.h"
 #include "bus/helpers/skeeto_player_info.h"
-#include "bus/helpers/skeeto_recv_table.h"
 #include "bus/helpers/skeeto_entity.h"
 #include "bus/helpers/skeeto_interfaces.h"
 #include "bus/helpers/skeeto_cvar.h"
@@ -2431,32 +2429,6 @@ void TankSpawnNoticeClear() {
 	TankNoticeResetFlashes();
 }
 
-// VoiceHud runtime → skeeto_voice_hud.cpp
-
-// KillFeed runtime → skeeto_killfeed_mod.cpp
-
-// MateAlert state → skeeto_mate_alert.cpp
-
-int HudReadEntityIntOr(void* e, int off, int dflt) {
-	if (!e || off < 0 || off > 0x4000) return dflt;
-	const int* p = (const int*)((const uint8_t*)e + off);
-	return PtrCommitted(p) ? *p : dflt;
-}
-
-// MateAlert runtime → skeeto_mate_alert.cpp
-
-// TankSpawn/Horde notice → skeeto_tank_notice_hud.cpp
-
-// DirectorPhaseHudReset/Sample → skeeto_director_phase_hud.cpp
-
-// RouteProgressHudPaint → skeeto_route_progress_hud.cpp
-
-// DirectorPhaseHudPaint → skeeto_director_phase_hud.cpp
-
-// KillStreakHudEnsureFonts → skeeto_killstreak_hud.cpp
-
-// KillStreakHudPaint → skeeto_killstreak_hud.cpp
-
 // Recv proxy / game events may enqueue; Paint drains. Keep enqueue/drain atomic.
 CRITICAL_SECTION g_fxHpCs;
 static bool g_fxHpCsInit = false;
@@ -2465,72 +2437,6 @@ void FxHpCsEnsure() {
 	InitializeCriticalSection(&g_fxHpCs);
 	g_fxHpCsInit = true;
 }
-
-// Corpse filter for gun-hit. Never apply player m_lifeState to Infected (wrong offset > no CI hits).
-__declspec(noinline) bool EntReadable(void* e) {
-	return skmem::ProbeAt(e, (uintptr_t)_ReturnAddress());
-}
-
-const char* EntNetClassName(int i) {
-	if (i <= 0 || i >= 2048) return nullptr;
-	void* net = EntNetworkable(i);
-	if (!net || !IfaceAlive(net)) return nullptr;
-	using Fn = ClientClass*(__thiscall*)(void*);
-	auto fn = (Fn)VGet(net, 1);
-	if (!fn || !IsExec((void*)fn)) return nullptr;
-	__try {
-		ClientClass* cc = fn(net);
-		return (cc && PtrCommitted(cc) && cc->name && PtrCommitted(cc->name)) ? cc->name : nullptr;
-	} __except (EXCEPTION_EXECUTE_HANDLER) {
-		// The class method itself faulted: count it (skeeto_memprobe "guarded faults") so it is
-		// distinguishable from "not the class we want".
-		skmem::NoteFault((uintptr_t)_ReturnAddress());
-		return nullptr;
-	}
-}
-
-bool IsCommonInfectedClass(const char* name) {
-	if (!name || !name[0]) return false;
-	if (!_stricmp(name, "Infected") || !_stricmp(name, "Witch"))
-		return true;
-	if (!_stricmp(name, "C_Infected") || !_stricmp(name, "C_Witch"))
-		return true;
-	return false;
-}
-
-bool IsWitchClass(const char* name) {
-	if (!name || !name[0]) return false;
-	return !_stricmp(name, "Witch") || !_stricmp(name, "C_Witch");
-}
-
-// SpotlightVision nest lives in skeeto_spotlight.cpp
-
-bool CkptZombieKillsReady() {
-	return g_offCkptZombieKills >= 0 && g_offCkptZombieKills <= 0x4000;
-}
-
-static bool CkptReadIntField(void* e, int off, int* out) {
-	if (!e || !out || off < 0 || off > 0x4000) return false;
-	int* p = (int*)((uint8_t*)e + off);
-	if (!PtrCommitted(p)) return false;
-	*out = *p;
-	return *out >= 0 && *out <= 1000000;
-}
-
-bool CkptReadZombieKills(void* e, int out[kCkptZkN]) {
-	if (!CkptZombieKillsReady() || !e || !out) return false;
-	for (int i = 0; i < kCkptZkN; ++i) {
-		int* p = (int*)((uint8_t*)e + g_offCkptZombieKills + i * 4);
-		if (!PtrCommitted(p)) return false;
-		out[i] = *p;
-		if (out[i] < 0 || out[i] > 1000000) return false;
-	}
-	return true;
-}
-
-// KillStreakIsSpecialName → skeeto_killstreak_hud.cpp
-
-// KillStreakHudOnSpecialDeath → skeeto_killstreak_hud.cpp
 
 bool CmdLineHasFlag(const char* flag) {
 	if (!flag || !flag[0]) return false;

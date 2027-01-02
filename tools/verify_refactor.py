@@ -60,6 +60,7 @@ CHECKS.update({
     "settings-bytes": ("test_settings_bytes.py",),
     "memory-hud": ("test_memory_hud.py",),
     "netvar-resolution": ("test_netvar_resolution.py",),
+    "entity-access": ("test_entity_access.py",),
     "game-window": ("test_game_window.py",),
     "overlay-hud": ("test_overlay_ammo_geometry.py",),
     "crosshair": ("test_xhair_style_catalog.py",),

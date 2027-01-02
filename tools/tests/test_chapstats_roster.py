@@ -79,8 +79,8 @@ int EngPlayerForUserID(int uid) {
         if (slots[ent].readable && slots[ent].info.userid == uid) return ent;
     return 0;
 }
-int HudReadEntityIntOr(void* entity, int offset, int fallback) {
-    return offset == g_offTeam ? static_cast<Slot*>(entity)->team : fallback;
+int EntReadIntOr(const void* entity, int offset, int fallback) {
+    return offset == g_offTeam ? static_cast<const Slot*>(entity)->team : fallback;
 }
 int TeamHudResolveAvatarProp(void*, int, const PlayerInfo* player) {
     return player->userid == 13 ? 3 : 2;
@@ -281,16 +281,9 @@ int main() {
 
 
 if __name__ == "__main__":
-    # P3e moved ChapStatsApplyCheckpointFields into roster.cpp. The fixture keeps
-    # its counting stub (to assert one optional-field read per live record), so
-    # inline the real source minus that one definition to avoid C2084.
-    roster = locate("skeeto_chapstats_roster.cpp").read_text(encoding="utf-8-sig")
-    real_apply = block(roster, r"^void ChapStatsApplyCheckpointFields\(")
-    roster = roster.replace(real_apply, "", 1)
     resource=locate("skeeto_player_resource.cpp").read_text(encoding="utf-8-sig")
     shared_owner=block(resource,r"^int TabPrIdleOwner\(")
     fixture = SOURCE.replace('/* SHARED_IDLE_OWNER */',shared_owner)
-    fixture = fixture.replace('#include "chapstats/skeeto_chapstats_roster.cpp"', roster)
     with tempfile.TemporaryDirectory(prefix="skeeto-chapter-roster-") as temp:
         compile_run(fixture, Path(temp))
     print("PASS chapter identity, idle checkpoint credit, sampling interval and TAB-only path")
