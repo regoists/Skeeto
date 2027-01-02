@@ -4,12 +4,14 @@
 #include "bus/skeeto_paint_thread.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "bus/engine/skeeto_netvars.h"
-#include "settings/skeeto_clientux_settings.h"
 #include "shared/skeeto_runtime.h"
 
 #include <Windows.h>
 #include <atomic>
 #include <cstring>
+
+bool g_optClientHideBackItems = false;
+bool g_optClientBackItemHidden[(int)ClientBackItemCategory::Count]{};
 
 static constexpr int kClientAddonBitsOffset = 0x1880;
 static constexpr int kClientAddonWeaponsOffset = 0x1884;
@@ -157,6 +159,6 @@ void ClientUxBackItemsPump() {
 }
 
 BackItemsStatus ClientUxBackItemsStatus() {
-	return { g_clientAddonHooked, g_clientAddonFailed, g_clientAddonCalls, g_clientAddonFiltered,
+	return { g_clientAddonHooked, g_clientAddonFailed, g_optClientHideBackItems, g_clientAddonCalls, g_clientAddonFiltered,
 		g_clientAddonWrongThread.load(std::memory_order_relaxed) };
 }

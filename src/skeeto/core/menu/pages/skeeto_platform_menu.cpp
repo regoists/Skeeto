@@ -12,8 +12,7 @@ bool PlatformMenuKey(int digit) {
 		}
 		const ClientBackItemMenuItem* item = MenuRowAt(kClientBackItemMenuItems, g_menuSub, digit);
 		if (!item) return true;
-		bool& setting = ClientUxBackItemSetting(item->setting);
-		setting = !setting;
+		item->setting = !item->setting;
 		SaveSettings();
 		EngClientCmd("play buttons/button14");
 		return true;

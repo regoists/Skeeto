@@ -1,6 +1,7 @@
 #include "settings/skeeto_clientux_settings.h"
 
 #include "clientux/listen/skeeto_silent_si.h"
+#include "clientux/system/skeeto_back_items.h"
 #include "clientux/system/skeeto_sound_volume_defs.h"
 #include "settings/skeeto_settings_registry.h"
 
@@ -15,9 +16,6 @@ bool g_optBossHitActiveOnly = true;
 bool g_optWModelScale = false;
 float g_optWModelScaleSi = 1.f;
 float g_optWModelScaleCommon = 1.f;
-
-bool g_optClientHideBackItems = false;
-bool g_optClientBackItemHidden[(int)ClientBackItemCategory::Count]{};
 
 bool g_optClientSoundVolume = false;
 int g_optClientSoundVolStep = 1;
