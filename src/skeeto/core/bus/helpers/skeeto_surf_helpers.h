@@ -79,7 +79,6 @@ bool SurfApplyGlyphFace(void* surf,
 	bool(__thiscall* glyph)(void*, unsigned long, const char*, int, int, int, int, int, int, int),
 	unsigned long font, int tall, int weight, int flags, const char* face = nullptr);
 extern bool g_sktUiFontsHold;
-extern DWORD g_sktUiReloadNoticeUntil;
 
 struct SurfPaintDrawingScope {
 	SurfPaintDrawingScope* previous;

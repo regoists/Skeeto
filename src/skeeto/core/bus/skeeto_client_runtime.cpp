@@ -219,7 +219,6 @@
 #include "hud/satellite/skeeto_revive_hud.h"
 #include "bus/commands/skeeto_skcmd_register.h"
 #include "bus/skeeto_ui_reload.h"
-#include "bus/skeeto_ui_reload_bus_externs.h"
 #include "menu/shell/skeeto_menu_input_runtime.h"
 #include "bus/skeeto_game_window.h"
 #include "menu/shell/skeeto_menu_discovery_runtime.h"
@@ -1607,8 +1606,6 @@ struct SkeetoPaintActiveScope {
 struct SktUiReloadNoticeScope {
 	~SktUiReloadNoticeScope() { SktUiReloadNoticePaint(); }
 };
-bool g_sktUiReloadRequest = false;
-bool g_sktUiVideoRequest = false;
 
 // =============================================================================
 // Hooked_EnginePaint — engine HUD draw hot path.

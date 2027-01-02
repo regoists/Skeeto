@@ -57,11 +57,11 @@ bool CustomHudHubMenuKey(int digit) {
 	const CustomHudMenuItem& item = kCustomHudMenu[displayIndex];
 	switch (item.action) {
 	case CustomHudMenuAction::ReloadUi:
-		g_sktUiReloadRequest = true;
+		SktUiRequestReload();
 		EngClientCmd("play buttons/button14");
 		return true;
 	case CustomHudMenuAction::ReloadVideoMode:
-		g_sktUiVideoRequest = true;
+		SktUiRequestVideoReload();
 		EngClientCmd("play buttons/button14");
 		return true;
 	case CustomHudMenuAction::ToggleHideAllCustomHud:

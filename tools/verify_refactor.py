@@ -34,6 +34,7 @@ CHECKS = {
     "menu-behavior": ("test_menu_behavior.py",),
     "menu-page-actions": ("test_menu_page_actions.py",),
     "menu-text": ("test_menu_text.py",),
+    "ui-reload": ("test_ui_reload.py",),
     "menu-navigation-owner": ("test_menu_navigation_owner.py",),
     "startup": ("test_core_failure_paths.py",),
     "threads": ("test_client_thread_shutdown.py",),

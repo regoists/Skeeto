@@ -64,7 +64,6 @@ static int g_elimFont = 24, g_elimLang = 2, g_speedFont = 32, g_timerFont = 32;
 static std::atomic_bool g_uiEnglish{false};
 static int HudFontPx(int px) { return px; }
 static void ClampElimHud() {}
-static unsigned long g_dirPhaseFontId = 0;
 namespace skeeto_nav { void InvalidateFonts() {} }
 static unsigned fontAttempts = 0;
 static bool fontOk = false;
@@ -403,12 +402,15 @@ int main(int argc, char** argv) {
         HudStatusEnsureFont();
         EnsureSpeedTimerFonts();
         g_dmgFont = g_dmgCritFont = g_dmgFriendlyFireFont = 10;
+        g_dirPhaseFontId = 55;
+        g_dirPhaseFontTall = 32;
         g_sktUiFontsHold = true;
         SktUiDropAllFonts();
         HudStatusEnsureFont();
         EnsureSpeedTimerFonts();
         ok &= Check(g_sktFontEpoch == 2 && !g_hudFont && !g_hudFontTall && !g_speedFontId
             && !g_timerFontId && !g_speedTimerLabelFont && g_speedTimerLabelTall == 20
+            && !g_dirPhaseFontId && !g_dirPhaseFontTall
             && !g_dmgFont && !g_dmgCritFont && !g_dmgFriendlyFireFont && fontAttempts == 3,
             "video reset suspends claims, keeps last caption height");
         g_sktUiFontsHold = false;
@@ -446,6 +448,10 @@ def status_font_sources(surf_h, surf, dmg, storage_line):
         source += storage_line([elim], name)
     for name in ('g_dmgFriendlyFireFont', 'g_dmgFriendlyFireFontTall'):
         source += storage_line([dmg], name)
+    director = read('director_phase_hud.cpp')
+    for name in ('g_dirPhaseFontId', 'g_dirPhaseFontTall'):
+        source += storage_line([director], name)
+    source += block(director, r'^void DirectorPhaseHudInvalidateFont\(') + '\n'
     source += block(dmg, r'^void ClientDmgNumInvalidateFonts\(') + '\n'
     source += block(menu, r'^static void ElimHudMarkFontDirty\(') + '\n'
     source += block(elim, r'^void ElimHudInvalidateSpeedTimerDigits\(') + '\n'
