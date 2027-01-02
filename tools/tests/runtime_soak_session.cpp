@@ -68,14 +68,13 @@ void FinishSession(unsigned cycle) {
     g_menuPage = kMenuPageFeedbackPicker;
     g_feedbackPickerGeneration = DlcCatalogGeneration();
     g_feedbackPickerText = ticket;
-    sktext::DialogOpened(ticket + 1);
+    assert(!sktext::TryOpenDialog(ticket + 1));
     profileDialog.window = foreground = &dialog;
     MenuTick();
     result = MainUiTextResult::None;
     FeedbackPickerPump();
     assert(g_menuParked && g_feedbackPickerText == ticket);
-    sktext::DialogClosed();
-    sktext::DialogOpened(ticket);
+    assert(sktext::TryOpenDialog(ticket));
     FeedbackPickerPump();
     assert(!g_menuParked);
     if (cycle % 2 == 0) {

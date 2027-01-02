@@ -11,9 +11,9 @@ Ticket Reserve();
 bool Owns(Ticket ticket);
 bool Release(Ticket ticket);
 
-// The dialog worker owns this lifetime. A file picker has no text ticket,
-// but still excludes new input until its native thread actually finishes.
-void DialogOpened(Ticket ticket);
+// The worker claims a queued reservation before launching a native dialog.
+// Even after cancellation, the dialog excludes input until its thread exits.
+bool TryOpenDialog(Ticket ticket);
 void DialogClosed();
 bool OwnsDialog(Ticket ticket);
 }

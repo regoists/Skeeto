@@ -89,6 +89,7 @@ static bool Utf8(const char* s,wchar_t* out,int cap){return MultiByteToWideChar(
 '''
     source += function(services, "bool MainUiExternalValid(")
     source += f'#include "{locate("skeeto_mainui_services.h").as_posix()}"\n'
+    source += '#include "platform/skeeto_text_input.h"\n'
     source += function(services, "struct Job {").strip() + ';\n'
     source += """
 char g_mainUiAvatarUri[kMainUiAvatarUriChars]{};

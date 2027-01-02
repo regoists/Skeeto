@@ -53,11 +53,11 @@ static void PickerFocus() {
     const auto first = sktext::Reserve();
     assert(first);
     g_feedbackPickerText=first;
-    sktext::DialogOpened(first+1);
+    assert(!sktext::TryOpenDialog(first+1));
     profileDialog.window=foreground=&dialog;
     FeedbackPickerPump();
     assert(g_menuParked && reads==1); // Stale dialog.
-    sktext::DialogClosed(); sktext::DialogOpened(first); foreground=&other;
+    assert(sktext::TryOpenDialog(first)); foreground=&other;
     FeedbackPickerPump();
     assert(g_menuParked && reads==2); // Unrelated application.
     foreground=&dialog; assert(sktext::Release(first));
@@ -68,7 +68,7 @@ static void PickerFocus() {
     const auto second = sktext::Reserve();
     assert(second && second!=first);
     g_feedbackPickerText=second;
-    sktext::DialogOpened(second);
+    assert(sktext::TryOpenDialog(second));
     FeedbackPickerPump();
     assert(!g_menuParked && g_feedbackPickerText==second && reads==4);
     g_menuParked=true; result=MainUiTextResult::Accepted;
@@ -80,7 +80,7 @@ static void PickerFocus() {
     const auto third = sktext::Reserve();
     assert(third && third!=second);
     g_feedbackPickerText=third;
-    sktext::DialogOpened(third);
+    assert(sktext::TryOpenDialog(third));
     FeedbackPickerPump();
     assert(g_menuParked && !g_feedbackPickerText && !sktext::Owns(third) && reads==5);
     sktext::DialogClosed();

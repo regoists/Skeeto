@@ -4,6 +4,7 @@
 #include <cassert>
 #include <cstdio>
 #include <cwchar>
+#include <cstring>
 #include <thread>
 #include "platform/skeeto_inline_edit.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
@@ -29,7 +30,14 @@ static void paint(unsigned ticket) {
 #include "platform/skeeto_text_input.h"
 #include "ui_main/skeeto_mainui_services.h"
 
-void MainUiServicesTestAttachDesktop() { fixture::AttachPrivateDesktop(); }
+static HANDLE entered, resume, dialogThread;
+void MainUiServicesTestAttachDesktop() {
+    fixture::AttachPrivateDesktop();
+    if (!entered) return;
+    dialogThread = OpenThread(SYNCHRONIZE, FALSE, GetCurrentThreadId());
+    assert(dialogThread && SetEvent(entered));
+    assert(WaitForSingleObject(resume, 2000) == WAIT_OBJECT_0);
+}
 
 using namespace skedit;
 
@@ -165,6 +173,85 @@ static void exercise() {
     assert(!Active() && !sktext::Owns(d));
 }
 
+static void exerciseCancelledText() {
+    testGameWindow = nullptr;
+    entered = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    resume = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    assert(entered && resume);
+    auto request = MainUiServicesText(L"stale", "Skeeto expired edit");
+    assert(request);
+    MainUiServicesWorkerPump();
+    assert(WaitForSingleObject(entered, 2000) == WAIT_OBJECT_0);
+    assert(sktext::Release(request) && !sktext::Reserve());
+    assert(SetEvent(resume));
+    // No further poll to help close it. A cancelled modal must never wait for input.
+    assert(WaitForSingleObject(dialogThread, 2000) == WAIT_OBJECT_0);
+    assert(!FindWindowW(nullptr, L"Skeeto expired edit"));
+    MainUiServicesWorkerPump();
+    wchar_t text[64]{};
+    assert(MainUiServicesTakeText(request, text, 64) == MainUiTextResult::None);
+    CloseHandle(dialogThread);
+    CloseHandle(resume);
+    CloseHandle(entered);
+    entered = nullptr;
+}
+
+static void exerciseProfileDialogs() {
+    createParent();
+    SetFocus(testGameWindow);
+    constexpr char config[] = "SKEETO_MAINMENU_UI=1\nenabled=1\n";
+    HANDLE gate = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    assert(gate);
+    MainUiServicesTestDialogGate(gate); // Never open an actual file picker.
+
+    for (int kind : {0, 1}) {
+        const char* body = kind == 0 ? config : nullptr;
+        assert(MainUiServicesProfile(kind, nullptr, body));
+        assert(!Begin(L"queued", 64) && !MainUiServicesText(L"", "Skeeto busy"));
+        if (kind == 0) MainUiServicesCancelProfiles(); // Exports survive import cancellation.
+        MainUiServicesWorkerPump();
+        assert(MainUiServicesTestDialogActive() && !Begin(L"busy", 64));
+        if (kind == 0) SetEvent(gate);
+        else MainUiServicesCancelProfiles();
+        const DWORD start = GetTickCount();
+        while (MainUiServicesTestDialogActive() && GetTickCount() - start < 2000) {
+            MainUiServicesWorkerPump();
+            Sleep(1);
+        }
+        assert(!MainUiServicesTestDialogActive());
+        ResetEvent(gate);
+
+        auto ticket = Begin(L"first", 64);
+        assert(ticket && !MainUiServicesProfile(kind, nullptr, body));
+        MainUiServicesWorkerPump();
+        assert(!MainUiServicesTestDialogActive());
+        expect(ticket, Result::Editing, L"first");
+        End(ticket);
+    }
+
+    assert(MainUiServicesProfile(1, nullptr));
+    MainUiServicesCancelProfiles();
+    MainUiServicesWorkerPump();
+    assert(!MainUiServicesTestDialogActive());
+    for (int i = 0; i < 4; ++i) assert(MainUiServicesRefresh());
+    assert(!MainUiServicesProfile(0, nullptr, config)); // A full queue releases its reservation.
+    auto ticket = Begin(L"named", 64);
+    assert(ticket);
+    for (int i = 0; i < 4; ++i) MainUiServicesWorkerPump();
+    // Named saves and loads require no modal slot.
+    assert(MainUiServicesProfile(3, "named.hud", config));
+    assert(MainUiServicesProfile(2, "named.hud"));
+    MainUiServicesWorkerPump();
+    MainUiServicesWorkerPump();
+    static char result[kMainUiProfileBytes];
+    assert(MainUiServicesTakeProfile(result, sizeof(result)) && !strcmp(result, config));
+    expect(ticket, Result::Editing, L"named");
+    End(ticket);
+    MainUiServicesTestDialogGate(nullptr);
+    CloseHandle(gate);
+    assert(DestroyWindow(testGameWindow));
+}
+
 static void stopWorker() {
     std::thread worker([] {
         fixture::AttachPrivateDesktop();
@@ -224,6 +311,8 @@ int main(int argc, char** argv) {
     assert(argc == 2 && !sktext::Reserve());
     MainUiServicesInit(argv[1]);
     exercise();
+    exerciseCancelledText();
+    exerciseProfileDialogs();
     exerciseShutdown(argv[1]);
-    puts("PASS inline EDIT Unicode, IME, selection, focus, limits, ticket isolation, shutdown and HWND reuse");
+    puts("PASS inline EDIT Unicode, IME, focus, limits, queued dialogs, cancellation, file IO, shutdown and HWND reuse");
 }

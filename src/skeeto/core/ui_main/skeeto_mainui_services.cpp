@@ -42,7 +42,17 @@ int g_mainUiBackdrop = 0; // 0 = text-only; 100 = original panel opacity.
 char g_mainUiAvatarUri[kMainUiAvatarUriChars];
 
 namespace {
-struct Job {int type=0,kind=0,textLimit=383,labelCount=0;unsigned generation=0;char parameter[512]{};MainUiServerRecord server{};MainUiBattleRecord battle{};MainUiCareerReport career{};MainUiBattleLabel labels[10]{};size_t bytes=0;};
+struct Job {
+    int type = 0, kind = 0, textLimit = 383, labelCount = 0;
+    unsigned generation = 0;
+    sktext::Ticket ticket = 0;
+    char parameter[512]{};
+    MainUiServerRecord server{};
+    MainUiBattleRecord battle{};
+    MainUiCareerReport career{};
+    MainUiBattleLabel labels[10]{};
+    size_t bytes = 0;
+};
 SRWLOCK lock=SRWLOCK_INIT;
 Job queue[4]{};char queuedBodies[4][kMainUiProfileBytes]{},workerBody[kMainUiProfileBytes]{};int head=0,count=0;
 MainUiHubSnapshot published{},data{};
@@ -89,10 +99,18 @@ bool Post(const Job& job, const void* body = nullptr, size_t bytes = 0) {
     ReleaseSRWLockExclusive(&lock);
     return ok;
 }
+// File and text dialogs compete with inline edits from the moment of posting.
+sktext::Ticket PostDialog(Job& job, const void* body, size_t bytes) {
+    job.ticket = sktext::Reserve();
+    if (!job.ticket) return 0;
+    if (Post(job, body, bytes)) return job.ticket;
+    sktext::Release(job.ticket);
+    return 0;
+}
 bool Pop(Job& job){AcquireSRWLockExclusive(&lock);bool ok=count>0;if(ok){job=queue[head];if(job.bytes)memcpy(workerBody,queuedBodies[head],job.bytes);head=(head+1)%4;--count;}pending=count>0;ReleaseSRWLockExclusive(&lock);return ok;}
 void PublishText(const Job& job,MainUiTextResult result,const wchar_t* text=nullptr){
  AcquireSRWLockExclusive(&lock);
- if(sktext::Owns(job.generation)){textReadyTicket=job.generation;textResult=result;if(text)wcscpy_s(completedText,text);}
+ if(sktext::Owns(job.ticket)){textReadyTicket=job.ticket;textResult=result;if(text)wcscpy_s(completedText,text);}
  ReleaseSRWLockExclusive(&lock);
 }
 void CloseQuery(ServerQuery& query){
@@ -183,13 +201,27 @@ struct ProfileDialog {
 #ifdef SKEETO_MAINUI_SERVICE_TEST
 std::atomic<HANDLE> dialogTestGate{nullptr};
 #endif
+bool DialogCancelled() {
+    const auto& job = profileDialog.job;
+    if (profileDialog.cancel.load() || !accepting.load()) return true;
+    if (job.type == 8) return !sktext::Owns(job.ticket);
+    return job.kind == 1 && job.generation != profileGeneration.load();
+}
 UINT_PTR CALLBACK ProfileDialogHook(HWND child,UINT message,WPARAM,LPARAM){
  if(message==WM_INITDIALOG){HWND window=GetParent(child);profileDialog.window.store(window);
-  if(profileDialog.cancel.load()||!accepting.load())PostMessageW(window,WM_CLOSE,0,0);}
+  if(DialogCancelled())PostMessageW(window,WM_CLOSE,0,0);}
  return 0;
 }
 INT_PTR CALLBACK TextInputProc(HWND window,UINT message,WPARAM wp,LPARAM){
- if(message==WM_INITDIALOG){profileDialog.window=window;SetDlgItemTextW(window,100,(const wchar_t*)profileDialog.body);SendDlgItemMessageW(window,100,EM_SETLIMITTEXT,profileDialog.job.textLimit,0);SendDlgItemMessageW(window,100,EM_SETSEL,0,-1);SetFocus(GetDlgItem(window,100));if(profileDialog.cancel||!accepting)PostMessageW(window,WM_CLOSE,0,0);return FALSE;}
+ if (message == WM_INITDIALOG) {
+     profileDialog.window = window;
+     if (DialogCancelled()) { EndDialog(window, 0); return TRUE; }
+     SetDlgItemTextW(window, 100, reinterpret_cast<const wchar_t*>(profileDialog.body));
+     SendDlgItemMessageW(window, 100, EM_SETLIMITTEXT, profileDialog.job.textLimit, 0);
+     SendDlgItemMessageW(window, 100, EM_SETSEL, 0, -1);
+     SetFocus(GetDlgItem(window, 100));
+     return FALSE;
+ }
  if(message==WM_COMMAND){if(LOWORD(wp)==IDOK){if(GetWindowTextLengthW(GetDlgItem(window,100))>profileDialog.job.textLimit){MessageBeep(MB_ICONWARNING);return TRUE;}GetDlgItemTextW(window,100,profileDialog.text,384);EndDialog(window,1);return TRUE;}if(LOWORD(wp)==IDCANCEL){EndDialog(window,0);return TRUE;}}
  if(message==WM_CLOSE){EndDialog(window,0);return TRUE;}return FALSE;
 }
@@ -217,22 +249,37 @@ DWORD WINAPI ProfileDialogThread(void*){
  if(testGate){while(!profileDialog.cancel.load()&&WaitForSingleObject(testGate,10)==WAIT_TIMEOUT){}profileDialog.result=0;}
  else
 #endif
- profileDialog.result=profileDialog.job.type==8?(!profileDialog.cancel.load()?TextInputDialog():0):!profileDialog.cancel.load()&&(save?GetSaveFileNameW(&dialog):GetOpenFileNameW(&dialog))?1:CommDlgExtendedError()? -1:0;
+ if (DialogCancelled()) profileDialog.result = 0;
+ else if (profileDialog.job.type == 8) profileDialog.result = TextInputDialog();
+ else profileDialog.result = (save ? GetSaveFileNameW(&dialog) : GetOpenFileNameW(&dialog))
+     ? 1 : CommDlgExtendedError() ? -1 : 0;
  profileDialog.window.store(nullptr);profileDialog.done.store(true,std::memory_order_release);
  HMODULE module=profileDialog.module;
  if(module)FreeLibraryAndExitThread(module,0);
  return 0;
 }
-bool StartProfileDialog(const Job& job){
- if(profileDialog.thread){data.status=4;return false;}
- char* body=nullptr;if(job.bytes){body=(char*)HeapAlloc(GetProcessHeap(),0,job.bytes);if(!body){data.status=3;return false;}memcpy(body,workerBody,job.bytes);}
- HMODULE module=nullptr;
- if(!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,(LPCWSTR)&ProfileDialogThread,&module)){if(body)HeapFree(GetProcessHeap(),0,body);data.status=3;return false;}
- profileDialog.job=job;profileDialog.body=body;profileDialog.module=module;profileDialog.result=0;profileDialog.cancel=false;profileDialog.done=false;
- sktext::DialogOpened(job.type==8?job.generation:0);
- profileDialog.thread=CreateThread(nullptr,0,ProfileDialogThread,nullptr,0,nullptr);
- if(!profileDialog.thread){sktext::DialogClosed();FreeLibrary(module);if(body)HeapFree(GetProcessHeap(),0,body);profileDialog.body=nullptr;data.status=3;return false;}
- return true;
+bool StartProfileDialog(const Job& job) {
+    if (!sktext::TryOpenDialog(job.ticket)) return false;
+    auto* body = job.bytes ? static_cast<char*>(HeapAlloc(GetProcessHeap(), 0, job.bytes)) : nullptr;
+    HMODULE module = nullptr;
+    if ((!job.bytes || body) && GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
+                                                  reinterpret_cast<LPCWSTR>(&ProfileDialogThread), &module)) {
+        if (body) memcpy(body, workerBody, job.bytes);
+        profileDialog.job = job;
+        profileDialog.body = body;
+        profileDialog.module = module;
+        profileDialog.result = 0;
+        profileDialog.cancel = false;
+        profileDialog.done = false;
+        profileDialog.thread = CreateThread(nullptr, 0, ProfileDialogThread, nullptr, 0, nullptr);
+        if (profileDialog.thread) return true;
+        profileDialog.body = nullptr;
+        FreeLibrary(module);
+    }
+    if (body) HeapFree(GetProcessHeap(), 0, body);
+    sktext::DialogClosed();
+    data.status = 3;
+    return false;
 }
 void CancelProfileDialog(){profileDialog.cancel=true;HWND window=profileDialog.window.load();if(window)PostMessageW(window,WM_CLOSE,0,0);}
 void Profile(const Job& job,const wchar_t* selected=nullptr,const char* exportBody=nullptr){
@@ -252,7 +299,7 @@ void Profile(const Job& job,const wchar_t* selected=nullptr,const char* exportBo
 
 void PollProfileDialog(){
  if(!profileDialog.thread)return;
- if(!accepting.load()||(profileDialog.job.type==8?!sktext::Owns(profileDialog.job.generation):profileDialog.job.kind==1&&profileDialog.job.generation!=profileGeneration.load()))CancelProfileDialog();
+ if(DialogCancelled())CancelProfileDialog();
  if(!profileDialog.done.load(std::memory_order_acquire)||WaitForSingleObject(profileDialog.thread,0)!=WAIT_OBJECT_0)return;
  CloseHandle(profileDialog.thread);profileDialog.thread=nullptr;sktext::DialogClosed();
  if(profileDialog.job.type==8)PublishText(profileDialog.job,profileDialog.result<0?MainUiTextResult::Failed:
@@ -435,21 +482,51 @@ bool MainUiServicesOpenLogFolder() {
 }
 bool MainUiServicesOpen(int kind,const char* text){if(kind<0||kind>4||(kind<3&&!MainUiExternalValid(kind,text)))return false;Job j{};j.type=5;j.kind=kind;if(text)strncpy_s(j.parameter,text,_TRUNCATE);return Post(j);}
 bool MainUiServicesOpenReport(const MainUiCareerReport& career,const MainUiBattleLabel* labels,int labelCount){Job j{};j.type=5;j.kind=4;j.career=career;if(labels&&labelCount>0){if(labelCount>10)labelCount=10;j.labelCount=labelCount;memcpy(j.labels,labels,sizeof(MainUiBattleLabel)*labelCount);}const size_t n=strnlen(g_mainUiAvatarUri,kMainUiAvatarUriChars);if(n&&n<kMainUiAvatarUriChars&&g_mainUiAvatarUri[0]=='d')return Post(j,g_mainUiAvatarUri,n+1);return Post(j);}
-bool MainUiServicesProfile(int kind,const char* text,const char* body){if(kind<0||kind>3||((kind==0||kind==3)&&!body)||((kind==2||kind==3)&&!ProfileLeaf(text)))return false;Job j{};j.type=6;j.kind=kind;j.generation=profileGeneration.load();if(text)strncpy_s(j.parameter,text,_TRUNCATE);if(body){size_t n=strnlen(body,kMainUiProfileBytes);if(n>=kMainUiProfileBytes)return false;return Post(j,body,n+1);}return Post(j);}
+bool MainUiServicesProfile(int kind, const char* text, const char* body) {
+    if (kind < 0 || kind > 3 || ((kind == 0 || kind == 3) && !body) ||
+        ((kind == 2 || kind == 3) && !ProfileLeaf(text))) return false;
+    Job job{};
+    job.type = 6;
+    job.kind = kind;
+    job.generation = profileGeneration.load();
+    if (text) strncpy_s(job.parameter, text, _TRUNCATE);
+    const size_t length = body ? strnlen(body, kMainUiProfileBytes) : 0;
+    if (length >= kMainUiProfileBytes) return false;
+    const size_t bytes = body ? length + 1 : 0;
+    return kind < 2 ? PostDialog(job, body, bytes) != 0 : Post(job, body, bytes);
+}
 bool MainUiServicesTakeProfile(char* body,int cap){if(!body||cap<kMainUiProfileBytes||!TryAcquireSRWLockExclusive(&lock))return false;bool ok=preparedReady&&preparedGeneration==profileGeneration.load();if(ok)memcpy(body,prepared,strlen(prepared)+1);preparedReady=false;ReleaseSRWLockExclusive(&lock);return ok;}
 void MainUiServicesCancelProfiles(){profileGeneration.fetch_add(1);}
-void MainUiServicesWorkerPump(){
- if(!directory[0])return;PollProfileDialog();if(!visible.load()&&!pending.load()){StopQueries();return;}
- if(visible.load())EnsureData();
- Job job{};if(Pop(job)){
-  if(job.type!=8)EnsureData();
-  if(Record(job))Save();
-  else if(job.type==3)SetQueryTargets(reinterpret_cast<const char (*)[96]>(workerBody),job.kind);
-  else if(job.type==4)ScanProfiles();else if(job.type==5)Open(job);else if(job.type==6)Profile(job);
-  else if(job.type==8&&sktext::Owns(job.generation)){if(!StartProfileDialog(job))PublishText(job,MainUiTextResult::Failed);}
-  else if(job.type==7)SaveCurrent(job);Publish();
- }
- if(visible.load()&&queryWanted.load()){if(!network){WSADATA w{};network=WSAStartup(MAKEWORD(2,2),&w)==0;}if(network)QueryPump();}else StopQueries();
+void MainUiServicesWorkerPump() {
+    if (!directory[0]) return;
+    PollProfileDialog();
+    if (!visible.load() && !pending.load()) { StopQueries(); return; }
+    if (visible.load()) EnsureData();
+
+    Job job{};
+    if (Pop(job)) {
+        if (job.type != 8) EnsureData();
+        if (Record(job)) Save();
+        else if (job.type == 3) SetQueryTargets(reinterpret_cast<const char (*)[96]>(workerBody), job.kind);
+        else if (job.type == 4) ScanProfiles();
+        else if (job.type == 5) Open(job);
+        else if (job.type == 6) {
+            Profile(job);
+            // Release even on cancellation or launch failure. An open file
+            // picker keeps the dialog slot until its native thread exits.
+            sktext::Release(job.ticket);
+        }
+        else if (job.type == 7) SaveCurrent(job);
+        else if (job.type == 8 && !StartProfileDialog(job)) PublishText(job, MainUiTextResult::Failed);
+        Publish();
+    }
+
+    if (!visible.load() || !queryWanted.load()) { StopQueries(); return; }
+    if (!network) {
+        WSADATA w{};
+        network = WSAStartup(MAKEWORD(2, 2), &w) == 0;
+    }
+    if (network) QueryPump();
 }
 void MainUiServicesShutdown(){
  accepting=false;sktext::Stop();CancelProfileDialog();PollProfileDialog();visible=false;queryWanted=false;profileGeneration.fetch_add(1);StopQueries();
@@ -463,13 +540,15 @@ void MainUiServicesTestDialogGate(HANDLE gate){dialogTestGate=gate;}
 bool MainUiServicesTestDialogActive(){return profileDialog.thread!=nullptr;}
 #endif
 
-MainUiTextRequest MainUiServicesText(const wchar_t* seed,const char* caption,int limit){
- if(!seed||!caption||limit<1||limit>383||wcsnlen(seed,384)>(size_t)limit||strlen(caption)>=512)return 0;
- const auto ticket = sktext::Reserve();
- if(!ticket)return 0;
- Job job{};job.type=8;job.generation=ticket;job.textLimit=limit;strcpy_s(job.parameter,caption);
- if(Post(job,seed,(wcslen(seed)+1)*sizeof(wchar_t)))return ticket;
- sktext::Release(ticket);return 0;
+MainUiTextRequest MainUiServicesText(const wchar_t* seed, const char* caption, int limit) {
+    if (!seed || !caption || limit < 1 || limit > 383) return 0;
+    const size_t length = wcsnlen(seed, 384);
+    if (length > static_cast<size_t>(limit) || strnlen(caption, 512) >= 512) return 0;
+    Job job{};
+    job.type = 8;
+    job.textLimit = limit;
+    strcpy_s(job.parameter, caption);
+    return PostDialog(job, seed, (length + 1) * sizeof(wchar_t));
 }
 MainUiTextResult MainUiServicesTakeText(MainUiTextRequest request,wchar_t* text,int cap){
  if(!request||!text||cap<1||!TryAcquireSRWLockExclusive(&lock))return MainUiTextResult::None;

@@ -9,7 +9,6 @@ namespace {
 SRWLOCK lock = SRWLOCK_INIT;
 Ticket next = 0;
 bool accepting = false;
-bool dialogOpen = false;
 std::atomic<Ticket> active{};
 std::atomic<Ticket> dialog{};
 }
@@ -30,7 +29,7 @@ void Stop() {
 Ticket Reserve() {
     if (!TryAcquireSRWLockExclusive(&lock)) return 0;
     Ticket ticket = 0;
-    if (accepting && !dialogOpen && !active.load()) {
+    if (accepting && !dialog.load() && !active.load()) {
         if (++next == 0) ++next;
         ticket = next;
         active.store(ticket);
@@ -47,18 +46,16 @@ bool Release(Ticket ticket) {
     return ticket && active.compare_exchange_strong(ticket, 0);
 }
 
-void DialogOpened(Ticket ticket) {
+bool TryOpenDialog(Ticket ticket) {
     AcquireSRWLockExclusive(&lock);
-    dialogOpen = true;
-    dialog.store(ticket);
+    const bool ok = Owns(ticket) && !dialog.load();
+    if (ok) dialog.store(ticket);
     ReleaseSRWLockExclusive(&lock);
+    return ok;
 }
 
 void DialogClosed() {
-    AcquireSRWLockExclusive(&lock);
     dialog.store(0);
-    dialogOpen = false;
-    ReleaseSRWLockExclusive(&lock);
 }
 
 bool OwnsDialog(Ticket ticket) {
