@@ -128,11 +128,8 @@ static int MainUiCollectServerQueries(char (&addresses)[kMainUiQueryMax][96]) {
   for (int i = first; i < first+kMainUiHubPageSize && i < total; ++i)
    add(g_mainUiAppliedLayout.slots[indices[i]].parameter);
  } else if (g_mainUiPanel == 0 && g_mainUiFlyout == 12) {
-  int indices[kMainUiLayoutMax]{};
-  const int total = MainUiCustomChildren(indices), perPage = MainUiCustomPageSize();
-  const int first = g_mainUiCustomPage*perPage;
-  for (int i = first; i < first+perPage && i < total; ++i) {
-   const auto& slot = g_mainUiAppliedLayout.slots[indices[i]];
+  for (int i = 0; i < g_mainUiCustomPage.count; ++i) {
+   const auto& slot = g_mainUiAppliedLayout.slots[g_mainUiCustomPage.rows[i]];
    if (slot.action == 900) add(slot.parameter);
   }
  } else if (g_mainUiPanel == 0 && g_mainUiFlyout < 0) {

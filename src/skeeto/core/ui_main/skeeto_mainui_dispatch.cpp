@@ -62,8 +62,6 @@ static int g_mainUiFlyAnchor=100;
 int g_mainUiVolumePage=0;
 static MainUiActionSource s_dispatch;
 const MainUiActionSource& g_mainUiActionSource = s_dispatch;
-int g_mainUiCustomMenu = -1;
-int g_mainUiCustomPage = 0;
 bool g_mainUiMouseMode = true;
 static int g_mainUiMouseX = -1, g_mainUiMouseY = -1;
 int g_mainUiSettingsPage=0;
@@ -315,13 +313,37 @@ static bool MainUiAppearanceAction(int action) {
 	return true;
 }
 
+static MainUiCustomPage s_customPage;
+const MainUiCustomPage& g_mainUiCustomPage = s_customPage;
+
+// Applied slots change only at startup, in the editor or on a profile import.
+// Both live replacements leave the flyout. Reopening always starts at slot zero.
+static void MainUiSelectCustomPage(int menu, int first = 0) {
+	const auto& layout = g_mainUiAppliedLayout;
+	auto& page = s_customPage;
+	page.menu = menu;
+	if (!first) page.grid = MainUiFlyoutFor(layout.slots, layout.count, menu);
+	page.count = 0;
+	page.next = 0;
+	page.paged = first != 0;
+	for (int i = first; i < layout.count; ++i) {
+		const auto& slot = layout.slots[i];
+		if (slot.parent != menu || !slot.visible) continue;
+		if (page.count == page.grid.perPage) {
+			page.next = i;
+			page.paged = true;
+			break;
+		}
+		page.rows[page.count++] = i;
+	}
+}
+
 static void MainUiToggleFlyout(int anchor, int target) {
 	// Both quick-test pages share the same launch button.
 	bool close = g_mainUiFlyout == target || (target == 10 && g_mainUiFlyout == 11);
 	if (target == 12) {
-		close = close && g_mainUiCustomMenu == anchor;
-		g_mainUiCustomMenu = anchor;
-		g_mainUiCustomPage = 0;
+		close = close && s_customPage.menu == anchor;
+		if (!close) MainUiSelectCustomPage(anchor);
 	}
 	g_mainUiFlyout = close ? -1 : target;
 	g_mainUiFlyAnchor = anchor;
@@ -331,14 +353,13 @@ static void MainUiToggleFlyout(int anchor, int target) {
 
 static void MainUiFlyoutBack() {
 	if (g_mainUiFlyout == 12) {
-		const auto* menu = MainUiLayoutFind(g_mainUiCustomMenu);
+		const auto* menu = MainUiLayoutFind(s_customPage.menu);
 		if (menu && menu->parent >= 0) {
-			g_mainUiCustomMenu = menu->parent;
-			g_mainUiCustomPage = 0;
+			MainUiSelectCustomPage(menu->parent);
 			g_mainUiFocus = kMainUiCustomItemAction;
 		} else {
 			g_mainUiFlyout = -1;
-			g_mainUiFocus = g_mainUiCustomMenu;
+			g_mainUiFocus = s_customPage.menu;
 		}
 		g_mainUiPressed = -1;
 		return;
@@ -569,23 +590,19 @@ static void MainUiDispatchSlot(const MainUiLayoutSlot& slot) {
 static bool MainUiCustomDispatch(int action) {
 	if (action == 318) { MainUiFlyoutBack(); return true; }
 	if (action == 320) { MainUiToggleServerQuery(); return true; }
-	if (action == 321) { MainUiEditorAddServer(g_mainUiCustomMenu); return true; }
+	if (action == 321) { MainUiEditorAddServer(s_customPage.menu); return true; }
 	if (action != 319 && (action < kMainUiCustomItemAction || action >= kMainUiCustomItemAction + kMainUiCustomItemMax))
 		return false;
-	int indices[kMainUiLayoutMax]{};
-	const int count = MainUiCustomChildren(indices);
-	const int perPage = MainUiCustomPageSize();
 	if (action == 319) {
-		const int pages = (count + perPage - 1) / perPage;
-		g_mainUiCustomPage = pages ? (g_mainUiCustomPage + 1) % pages : 0;
+		MainUiSelectCustomPage(s_customPage.menu, s_customPage.next);
 		// Rows reuse hit IDs across pages.
 		MainUiInterruptInput(MainUiInputPause::CancelPress);
 		g_mainUiFocus = kMainUiCustomItemAction;
 		return true;
 	}
-	const int at = g_mainUiCustomPage * perPage + action - kMainUiCustomItemAction;
-	if (at >= count) return true;
-	const auto& slot = g_mainUiAppliedLayout.slots[indices[at]];
+	const int row = action - kMainUiCustomItemAction;
+	if (row >= s_customPage.count) return true;
+	const auto& slot = g_mainUiAppliedLayout.slots[s_customPage.rows[row]];
 	if (slot.action == 910) return true;
 	g_mainUiFlyout = -1;
 	// Keep the resolved slot identity for native failure history across pages.
@@ -611,7 +628,9 @@ bool MainUiActionAllowed(int action,bool keyboard) {
 	if (MainUiEditorActive()) return MainUiEditorHitAllowed(action);
 	if(action==208)return true;
 	if (action == 528 && !MainUiNextButtonLimit()) return false;
-	if(g_mainUiFlyout==12)return (action>=330&&action<352)||action==318||action==319||action==320||action==321||(!keyboard&&action==g_mainUiCustomMenu);
+	if (g_mainUiFlyout == 12)
+		return (action >= kMainUiCustomItemAction && action < kMainUiCustomItemAction + kMainUiCustomItemMax) ||
+		       (action >= 318 && action <= 321) || (!keyboard && action == s_customPage.menu);
 	if(g_mainUiPanel==0 && g_mainUiFlyout>=0){auto* b=MainUiLayoutFind(action);if(b)action=b->action;}
 	if ((action == 15 || action == 24) && !BackgroundCanSelect()) return false;
 	if(g_mainUiPanel==1&&(action==928||action==929)){const auto state=SkeetoBackgroundGetPlayback();if(!state.available||(action==929&&!state.seekable))return false;}

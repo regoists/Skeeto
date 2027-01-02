@@ -59,9 +59,10 @@ class MainUiReleaseRegressionTests(unittest.TestCase):
 
         driver = "\n".join((
             functions(model, "MainUiFlyoutFor", "MainUiFlyoutGrid::At", "MainUiServerConnectParameter"),
-            functions(view, "MainUiLayoutFind", "MainUiCustomSliderSlot", "MainUiCustomSlider", "MainUiPlaybackSlider",
-                      "MainUiCustomSliderSet", "MainUiSlotHeight", "MainUiDrawSlot", "MainUiCustomChildren",
-                      "MainUiLiveGrid", "MainUiCustomPageSize", "MainUiDrawCustomFlyout"),
+            functions(view, "MainUiLayoutFind", "MainUiSliderSlot", "MainUiCustomSlider", "MainUiPlaybackSlider",
+                      "MainUiCustomSliderSet", "MainUiSlotHeight", "MainUiDrawSlot", "MainUiDrawCustomFlyout"),
+            self.dispatch[self.dispatch.index("static MainUiCustomPage s_customPage"):
+                          self.dispatch.index("static void MainUiToggleFlyout(")],
             notice_state(),
             functions(self.dispatch, "MainUiInterruptInput", "MainUiToggleFlyout", "MainUiFlyoutBack", "MainUiBeginAction",
                       "MainUiCustomDispatch", "MainUiDispatch", "MainUiActionAllowed", "MainUiFocusStep", "MainUiHit",

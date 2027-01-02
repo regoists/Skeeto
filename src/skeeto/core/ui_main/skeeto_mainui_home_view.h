@@ -5,11 +5,20 @@
 struct MainUiHitList;
 
 constexpr int kMainUiCustomItemAction = 330;
-constexpr int kMainUiCustomItemMax = 22;
+constexpr int kMainUiCustomItemMax = kMainUiCustomServerPageSize;
+
+// Registration, drawing, sliders and server queries share the page selected by dispatch.
+struct MainUiCustomPage {
+	int menu = -1;
+	MainUiFlyoutGrid grid{};
+	int rows[kMainUiCustomItemMax]{};
+	int count = 0;
+	int next = 0;
+	bool paged = false;
+};
+extern const MainUiCustomPage& g_mainUiCustomPage;
 
 MainUiLayoutSlot* MainUiLayoutFind(int id);
-int MainUiCustomChildren(int* indices);
-int MainUiCustomPageSize();
 bool MainUiCustomSlider(int action);
 void MainUiCustomSliderSet(int action, float fraction, int direction, bool throttled, bool final);
 bool MainUiPlaybackSlider(int action);

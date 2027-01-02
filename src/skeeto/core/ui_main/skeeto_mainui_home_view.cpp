@@ -142,24 +142,32 @@ MainUiLayoutSlot* MainUiLayoutFind(int id) {
 	for(int i=0;i<g_mainUiAppliedLayout.count;++i)if(g_mainUiAppliedLayout.slots[i].id==id)return &g_mainUiAppliedLayout.slots[i];
 	return nullptr;
 }
-static MainUiLayoutSlot* MainUiCustomSliderSlot(int action){
- if(MainUiEditorActive()||g_mainUiPanel!=0)return nullptr;
- if(g_mainUiFlyout==12 && action>=kMainUiCustomItemAction && action<kMainUiCustomItemAction+kMainUiCustomItemMax){int count=0,perPage=MainUiCustomPageSize(),wanted=g_mainUiCustomPage*perPage+action-kMainUiCustomItemAction;
-  for(int i=0;i<g_mainUiAppliedLayout.count;++i){auto& b=g_mainUiAppliedLayout.slots[i];if(!b.visible||b.parent!=g_mainUiCustomMenu)continue;if(count++==wanted)return b.action==910?&b:nullptr;}return nullptr;}
- auto* b=MainUiLayoutFind(action);return b&&b->visible&&b->parent<0&&b->action==910?b:nullptr;
+static const MainUiLayoutSlot* MainUiSliderSlot(int action, int type) {
+	if (MainUiEditorActive() || g_mainUiPanel != 0) return nullptr;
+	if (g_mainUiFlyout == 12 && action >= kMainUiCustomItemAction &&
+	    action < kMainUiCustomItemAction + kMainUiCustomItemMax) {
+		const int row = action - kMainUiCustomItemAction;
+		if (row >= g_mainUiCustomPage.count) return nullptr;
+		const auto& slot = g_mainUiAppliedLayout.slots[g_mainUiCustomPage.rows[row]];
+		return slot.action == type ? &slot : nullptr;
+	}
+	const auto* slot = MainUiLayoutFind(action);
+	return slot && slot->visible && slot->parent < 0 && slot->action == type ? slot : nullptr;
 }
-bool MainUiCustomSlider(int action){return MainUiCustomSliderSlot(action)!=nullptr;}
-bool MainUiPlaybackSlider(int action){
- if(MainUiEditorActive())return false;
- if(g_mainUiPanel==1)return action==929;
- if(g_mainUiPanel!=0)return false;
- if(g_mainUiFlyout==12&&action>=kMainUiCustomItemAction&&action<kMainUiCustomItemAction+kMainUiCustomItemMax){int count=0,wanted=g_mainUiCustomPage*MainUiCustomPageSize()+action-kMainUiCustomItemAction;for(int i=0;i<g_mainUiAppliedLayout.count;++i){const auto& b=g_mainUiAppliedLayout.slots[i];if(!b.visible||b.parent!=g_mainUiCustomMenu)continue;if(count++==wanted)return b.action==929;}return false;}
- auto* b=MainUiLayoutFind(action);return b&&b->visible&&b->parent<0&&b->action==929;
+
+bool MainUiCustomSlider(int action) { return MainUiSliderSlot(action, 910) != nullptr; }
+bool MainUiPlaybackSlider(int action) {
+	if (g_mainUiPanel == 1) return action == 929 && !MainUiEditorActive();
+	return MainUiSliderSlot(action, 929) != nullptr;
 }
-void MainUiPlaybackStep(int action,int direction){if(!MainUiPlaybackSlider(action))return;const auto state=SkeetoBackgroundGetPlayback();if(state.seekable)SkeetoBackgroundSeek(state.position+direction*50000000LL);}
-void MainUiCustomSliderSet(int action,float fraction,int direction,bool throttled,bool final) {
- if (const auto* b = MainUiCustomSliderSlot(action))
-  MainUiSetCvarSlider(*b, fraction, direction, throttled, final);
+void MainUiPlaybackStep(int action, int direction) {
+	if (!MainUiPlaybackSlider(action)) return;
+	const auto state = SkeetoBackgroundGetPlayback();
+	if (state.seekable) SkeetoBackgroundSeek(state.position + direction * 50000000LL);
+}
+void MainUiCustomSliderSet(int action, float fraction, int direction, bool throttled, bool final) {
+	if (const auto* b = MainUiSliderSlot(action, 910))
+		MainUiSetCvarSlider(*b, fraction, direction, throttled, final);
 }
 int MainUiSlotHeight(int action, int height, int bodyFontPx, bool titleOverride) {
 	const int minimum = bodyFontPx + 16;
@@ -208,48 +216,80 @@ void MainUiDrawLayout(MainUiHitList* registration) {
 		MainUiDrawSlot(b,ox+U(b.x),oy+U(b.y),U(b.w),U(b.h),registration,hover);
 	}
 }
-int MainUiCustomChildren(int* indices) {
- int count=0;for(int i=0;i<g_mainUiAppliedLayout.count;++i)if(g_mainUiAppliedLayout.slots[i].visible&&g_mainUiAppliedLayout.slots[i].parent==g_mainUiCustomMenu)indices[count++]=i;return count;
-}
-static MainUiFlyoutGrid MainUiLiveGrid() {
-    return MainUiFlyoutFor(g_mainUiAppliedLayout.slots, g_mainUiAppliedLayout.count, g_mainUiCustomMenu);
-}
-int MainUiCustomPageSize() { return MainUiLiveGrid().perPage; }
+
 void MainUiDrawCustomFlyout(MainUiHitList* registration) {
- auto* menu=MainUiLayoutFind(g_mainUiCustomMenu);if(!menu||menu->action!=903)return;
- const auto grid=MainUiLiveGrid();
- int indices[kMainUiLayoutMax]{};int count=MainUiCustomChildren(indices),perPage=grid.perPage,pages=(count+perPage-1)/perPage;
- if(g_mainUiCustomPage<0||g_mainUiCustomPage>=(pages?pages:1))g_mainUiCustomPage=0;
- float s=(g_mainUiSw-48.f)/1040.f;float v=(g_mainUiSh-48.f)/600.f;if(v<s)s=v;
- auto U=[=](int n){return(int)(n*s+.5f);};int ox=(g_mainUiSw-U(1040))/2,oy=(g_mainUiSh-U(600))/2;
- const bool servers=grid.Servers();
- // Server lists reuse the raised wide 2-column chrome from skeeto_mainui_hub.h (16/1008, list 140, footer 510, 11x2=22).
- int x=ox+U(grid.Left()),y=oy+U(servers?24:grid.Top()),hover=-1,mx=0,my=0;COLORREF accent=MainUiAccentColor();
- if(!registration){if(!g_mainUiUnderlay&&MainUiMouse(&mx,&my))hover=MainUiHit(mx,my);
-  COLORREF backdrop=MainUiBackdropColor(MainUiSlotColor(menu->color));SurfColor(GetRValue(backdrop),GetGValue(backdrop),GetBValue(backdrop),MulDiv(245,g_mainUiBackdrop,100));
-  SurfFill(x,y,x+U(servers?1008:728),oy+U(servers?560:558));
-  if(skmain::Active())skmain::Panel({x,y,U(servers?1008:728),oy+U(servers?560:558)-y});
-  else {SurfColor(GetRValue(accent),GetGValue(accent),GetBValue(accent),255);SurfFill(x,y,x+U(3),oy+U(servers?560:558));}
-  MainUiText(g_mainUiFonts[1],x+U(18),oy+U(servers?40:136),accent,MainUiSlotTitle(*menu),U(servers?984:692));
-  if(!count)MainUiText(g_mainUiFonts[2],x+U(18),oy+U(servers?140:192),RGB(180,188,197),UiText(UiId::MainUiCustomEmpty,L"暂无子项；进入编辑模式后新增按钮。"),U(servers?984:692));
- }
- const int first=g_mainUiCustomPage*perPage;
- const int rowTop=oy+U(grid.Top());
- for(int i=0;i<perPage&&first+i<count;++i){
-  const auto& b=g_mainUiAppliedLayout.slots[indices[first+i]];
-  const auto cell=grid.At(i,b);
-  MainUiDrawSlot(b,x+U(cell.x),rowTop+U(cell.y),U(cell.w),U(cell.h),registration,hover,kMainUiCustomItemAction+i);
- }
- if(servers){
-  const int fy=oy+U(510),btnW=234,btnGap=16;int bx=x+U(12);
-  MainUiLayoutSlot chrome=MainUiLayoutBlank();chrome.font=0;chrome.id=320;
-  MainUiDrawSlot(chrome,bx,fy,U(btnW),U(32),registration,hover,-1,UiText(g_optMainUiServerQuery?UiId::MainUiQueryOn:UiId::MainUiQueryOff,g_optMainUiServerQuery?L"状态查询：开":L"状态查询：关"));
-  bx+=U(btnW+btnGap);chrome.id=321;MainUiDrawSlot(chrome,bx,fy,U(btnW),U(32),registration,hover,-1,UiText(UiId::MainUiAddServer,L"添加服务器"));
-  bx+=U(btnW+btnGap);chrome.id=318;MainUiDrawSlot(chrome,bx,fy,U(btnW),U(32),registration,hover,-1,UiText(UiId::MainUiCustomBack,L"返回上级"));
-  if(pages>1){bx+=U(btnW+btnGap);chrome.id=319;MainUiDrawSlot(chrome,bx,fy,U(btnW),U(32),registration,hover,-1,UiText(UiId::MainUiCustomNext,L"下一页"));}
- }else{
-  MainUiLayoutSlot back=MainUiLayoutBlank();back.id=318;back.font=0;
-  MainUiDrawSlot(back,x+U(18),oy+U(514),U(316),U(32),registration,hover,-1,UiText(UiId::MainUiCustomBack,L"返回上级"));
-  if(pages>1){back.id=319;MainUiDrawSlot(back,x+U(380),oy+U(514),U(330),U(32),registration,hover,-1,UiText(UiId::MainUiCustomNext,L"下一页"));}
- }
+	const auto& page = g_mainUiCustomPage;
+	const auto* menu = MainUiLayoutFind(page.menu);
+	if (!menu || menu->action != 903) return;
+	const auto& grid = page.grid;
+	float s = (g_mainUiSw - 48.f) / 1040.f;
+	float v = (g_mainUiSh - 48.f) / 600.f;
+	if (v < s) s = v;
+	auto U = [=](int n) { return (int)(n * s + .5f); };
+	int ox = (g_mainUiSw - U(1040)) / 2, oy = (g_mainUiSh - U(600)) / 2;
+	const bool servers = grid.Servers();
+	// Server lists reuse the raised wide 2-column chrome from skeeto_mainui_hub.h (16/1008, list 140, footer 510, 11x2=22).
+	int x = ox + U(grid.Left()), y = oy + U(servers ? 24 : grid.Top()), hover = -1, mx = 0, my = 0;
+	COLORREF accent = MainUiAccentColor();
+	if (!registration) {
+		if (!g_mainUiUnderlay && MainUiMouse(&mx, &my)) hover = MainUiHit(mx, my);
+		COLORREF backdrop = MainUiBackdropColor(MainUiSlotColor(menu->color));
+		SurfColor(GetRValue(backdrop), GetGValue(backdrop), GetBValue(backdrop),
+		          MulDiv(245, g_mainUiBackdrop, 100));
+		SurfFill(x, y, x + U(servers ? 1008 : 728), oy + U(servers ? 560 : 558));
+		if (skmain::Active())
+			skmain::Panel({x, y, U(servers ? 1008 : 728), oy + U(servers ? 560 : 558) - y});
+		else {
+			SurfColor(GetRValue(accent), GetGValue(accent), GetBValue(accent), 255);
+			SurfFill(x, y, x + U(3), oy + U(servers ? 560 : 558));
+		}
+		MainUiText(g_mainUiFonts[1], x + U(18), oy + U(servers ? 40 : 136), accent, MainUiSlotTitle(*menu),
+		           U(servers ? 984 : 692));
+		if (!page.count)
+			MainUiText(g_mainUiFonts[2], x + U(18), oy + U(servers ? 140 : 192), RGB(180, 188, 197),
+			           UiText(UiId::MainUiCustomEmpty, L"暂无子项；进入编辑模式后新增按钮。"),
+			           U(servers ? 984 : 692));
+	}
+	const int rowTop = oy + U(grid.Top());
+	for (int i = 0; i < page.count; ++i) {
+		const auto& b = g_mainUiAppliedLayout.slots[page.rows[i]];
+		const auto cell = grid.At(i, b);
+		MainUiDrawSlot(b, x + U(cell.x), rowTop + U(cell.y), U(cell.w), U(cell.h), registration, hover,
+		               kMainUiCustomItemAction + i);
+	}
+	if (servers) {
+		const int fy = oy + U(510), btnW = 234, btnGap = 16;
+		int bx = x + U(12);
+		MainUiLayoutSlot chrome = MainUiLayoutBlank();
+		chrome.font = 0;
+		chrome.id = 320;
+		MainUiDrawSlot(chrome, bx, fy, U(btnW), U(32), registration, hover, -1,
+		               UiText(g_optMainUiServerQuery ? UiId::MainUiQueryOn : UiId::MainUiQueryOff,
+		                      g_optMainUiServerQuery ? L"状态查询：开" : L"状态查询：关"));
+		bx += U(btnW + btnGap);
+		chrome.id = 321;
+		MainUiDrawSlot(chrome, bx, fy, U(btnW), U(32), registration, hover, -1,
+		               UiText(UiId::MainUiAddServer, L"添加服务器"));
+		bx += U(btnW + btnGap);
+		chrome.id = 318;
+		MainUiDrawSlot(chrome, bx, fy, U(btnW), U(32), registration, hover, -1,
+		               UiText(UiId::MainUiCustomBack, L"返回上级"));
+		if (page.paged) {
+			bx += U(btnW + btnGap);
+			chrome.id = 319;
+			MainUiDrawSlot(chrome, bx, fy, U(btnW), U(32), registration, hover, -1,
+			               UiText(UiId::MainUiCustomNext, L"下一页"));
+		}
+	} else {
+		MainUiLayoutSlot back = MainUiLayoutBlank();
+		back.id = 318;
+		back.font = 0;
+		MainUiDrawSlot(back, x + U(18), oy + U(514), U(316), U(32), registration, hover, -1,
+		               UiText(UiId::MainUiCustomBack, L"返回上级"));
+		if (page.paged) {
+			back.id = 319;
+			MainUiDrawSlot(back, x + U(380), oy + U(514), U(330), U(32), registration, hover, -1,
+			               UiText(UiId::MainUiCustomNext, L"下一页"));
+		}
+	}
 }

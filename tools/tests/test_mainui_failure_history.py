@@ -15,6 +15,11 @@ def test_failure_history():
     history += native[native.index("void MainUiFailureStatus("):native.index("bool MainUiOpenNative(")]
     pause = block(source, r"^void MainUiInterruptInput\(")
     routes = block(paint, r"^bool MainUiAcceptAction\(") + "\n"
+    model = locate("skeeto_mainui_layout_model.cpp").read_text(encoding="utf-8-sig")
+    view = locate("skeeto_mainui_home_view.cpp").read_text(encoding="utf-8-sig")
+    routes += block(model, r"^MainUiFlyoutGrid MainUiFlyoutFor\(")
+    routes += block(view, r"^MainUiLayoutSlot\* MainUiLayoutFind\(")
+    routes += source[source.index("static MainUiCustomPage s_customPage"):source.index("static void MainUiToggleFlyout(")]
     routes += "\n".join(block(source, rf"^static (?:bool|void) {name}\(") for name in (
         "MainUiToggleFlyout", "MainUiFlyoutBack", "MainUiBeginAction", "MainUiDispatchSlot",
         "MainUiCustomDispatch", "MainUiDispatch",
@@ -25,6 +30,8 @@ def test_failure_history():
         cpp = Path(tmp) / "history.cpp"
         cpp.write_text("""
 #include "ui_main/skeeto_mainui_native.h"
+#include "ui_main/skeeto_mainui_home_view.h"
+#include "ui_main/skeeto_mainui_layout.h"
 #include <atomic>
 static MainUiActionSource s_dispatch;
 const MainUiActionSource& g_mainUiActionSource = s_dispatch;
@@ -37,30 +44,23 @@ DWORD now = 100;
 DWORD GetTickCount(){return now;}
 void RuntimeEvent(const char*, const char*) {}
 """ + notice_state() + history + """
-constexpr int kMainUiLayoutMax=5, kMainUiCustomItemAction=330, kMainUiCustomItemMax=22;
-int g_mainUiCustomPage, g_mainUiCustomMenu, g_mainUiFocus, g_mainUiFlyout;
+int g_mainUiFocus, g_mainUiFlyout;
 int g_mainUiFlyAnchor, g_mainUiPressed, g_mainUiPopupAt, g_mainUiPanel;
 bool g_mainUiInputSeed, g_mainUiDraw = true;
 std::atomic_bool g_mainUiInputReady{true};
-struct MainUiLayoutSlot {
-    int id, action, parent=-1;
-    bool visible=true;
-    char parameter[64]{};
-};
-struct { MainUiLayoutSlot slots[5]; } g_mainUiAppliedLayout{{
-    {1001,911},{1002,911},{100,903},{102,903,100},{103,100}
-}};
-MainUiLayoutSlot* MainUiLayoutFind(int id) {
-    for(auto& slot:g_mainUiAppliedLayout.slots) if(slot.id==id) return &slot;
-    return nullptr;
+MainUiAppliedLayout g_mainUiAppliedLayout{};
+void Add(int id,int action,int parent=-1) {
+    auto& slot=g_mainUiAppliedLayout.slots[g_mainUiAppliedLayout.count++];
+    slot=MainUiLayoutBlank();
+    slot.id=id;
+    slot.action=action;
+    slot.parent=parent;
 }
 bool g_optMainUiServerQuery = false;
 int saves;
 void MainUiSettingsChanged(){++saves;}
 """ + toggle + """
 void MainUiEditorAddServer(int){}
-int MainUiCustomChildren(int* ids){ids[0]=0;ids[1]=1;return 2;}
-int MainUiCustomPageSize(){return 1;}
 bool failMatch;
 void MainUiGameExecute(int action, const char*) {
     assert(action == 911 && (s_dispatch.action == 1001 || s_dispatch.action == 1002));
@@ -90,12 +90,18 @@ void MainUiDispatchFixed(int action) {
 }
 """ + routes + """
 void match(int page, bool fail){
-    g_mainUiCustomPage=page;
-    g_mainUiFlyout=12;
+    MainUiDispatch(100);
+    if (page) MainUiDispatch(319);
     failMatch=fail;
     MainUiDispatch(330);
 }
 int main(){
+    Add(100,903);
+    Add(103,100);
+    Add(1001,911,100);
+    Add(102,903,100);
+    for(int i=0;i<7;++i) Add(700+i,902,100);
+    Add(1002,911,100);
     // Slot 103 resolves to action 100 even though a submenu shares that ID.
     g_mainUiPressed=103;
     g_mainUiFlyout=-1;
@@ -109,13 +115,13 @@ int main(){
     MainUiFlyoutBack();
     assert(g_mainUiFocus==103 && g_mainUiFlyout==-1);
     MainUiDispatch(100);
-    assert(g_mainUiCustomMenu==100 && g_mainUiFlyout==12 && g_mainUiFocus==330);
+    assert(g_mainUiCustomPage.menu==100 && g_mainUiFlyout==12 && g_mainUiFocus==330);
     MainUiDispatch(102);
-    assert(g_mainUiCustomMenu==102 && g_mainUiFlyout==12);
+    assert(g_mainUiCustomPage.menu==102 && g_mainUiFlyout==12);
     MainUiDispatch(318);
-    assert(g_mainUiCustomMenu==100 && !g_mainUiCustomPage && g_mainUiFocus==330);
+    assert(g_mainUiCustomPage.menu==100 && g_mainUiCustomPage.count==9 && g_mainUiFocus==330);
     MainUiDispatch(319);
-    assert(g_mainUiCustomPage==1 && g_mainUiFocus==330);
+    assert(g_mainUiCustomPage.count==1 && g_mainUiFocus==330);
     MainUiDispatch(318);
     assert(g_mainUiFlyout==-1 && g_mainUiFocus==100);
     int query = 320;

@@ -28,7 +28,6 @@ static std::atomic_bool g_mainUiUnderlay{};
 static MainUiHitList s_homeHits;
 static MainUiActionSource s_dispatch;
 MainUiAppliedLayout g_mainUiAppliedLayout{};
-static int g_mainUiCustomMenu = -1, g_mainUiCustomPage;
 static int cursorX, cursorY;
 bool MainUiMouse(int* x, int* y) {
     *x = cursorX;
@@ -207,8 +206,86 @@ static void ChangeServers(int action) {
                                             : "connect server-1"));
     g_mainUiPanel = 0;
 }
+
+static void ExpectRows(int first, int count, int controls) {
+    for (int width : {1088, 1366, 1920}) {
+        g_mainUiSw = width;
+        g_mainUiSh = width * 9 / 16;
+        MainUiDrawHome(&s_homeHits);
+        renders = 0;
+        MainUiDrawCustomFlyout(nullptr);
+        assert(s_homeHits.count == renders && renders == count + controls);
+        for (int row = 0; row < count; ++row) {
+            assert(rendered[row] == first + row);
+            assert(s_homeHits.rows[row].action == kMainUiCustomItemAction + row);
+        }
+    }
+}
+
+static void Pages(int kind, int capacity) {
+    const int controls = kind == 900 ? 4 : 2;
+    Fill(2 * capacity + 1, kind);
+    for (int page = 0; page < 3; ++page) {
+        const int first = 1 + page * capacity, count = page == 2 ? 1 : capacity;
+        ExpectRows(600 + first, count, controls);
+        assert(MainUiCustomSlider(330) == (kind == 910));
+        assert(MainUiPlaybackSlider(330) == (kind == 929));
+        if (kind == 900) {
+            char addresses[kMainUiQueryMax][96]{};
+            // The independent recent list remains warm ahead of the visible rows.
+            g_mainUiHub.recentCount = 1;
+            strcpy_s(g_mainUiHub.recent[0].address, "recent");
+            assert(MainUiCollectServerQueries(addresses) == count + 1);
+            assert(!strcmp(addresses[0], "recent"));
+            for (int row = 0; row < count; ++row)
+                assert(!strcmp(addresses[row + 1], g_mainUiAppliedLayout.slots[first + row].parameter));
+        }
+        if (page == 2) {
+            assert(!MainUiCustomSlider(331) && !MainUiPlaybackSlider(331));
+            assert(MainUiCustomDispatch(331) && g_mainUiFlyout == 12);
+        }
+        MainUiDispatch(319);
+    }
+    ExpectRows(601, capacity, controls);
+    MainUiDispatch(319);
+    MainUiFlyoutBack();
+    assert(g_mainUiFlyout == -1 && g_mainUiFocus == 600);
+    MainUiToggleFlyout(600, 12);
+    ExpectRows(601, capacity, controls);
+}
+
+static void ReplaceLayout() {
+    Fill(10);
+    MainUiDispatch(319);
+    ExpectRows(610, 1, 2);
+    MainUiInterruptInput(MainUiInputPause::ModeChange);
+    auto& layout = g_mainUiAppliedLayout;
+    ++layout.revision;
+    layout.count = 6;
+    layout.slots[1].action = 903;
+    layout.slots[2].parent = 601;
+    layout.slots[2].action = 910;
+    layout.slots[3].visible = layout.slots[4].visible = layout.slots[5].visible = 0;
+    MainUiToggleFlyout(600, 12);
+    ExpectRows(601, 1, 1);
+    MainUiToggleFlyout(601, 12);
+    ExpectRows(602, 1, 1);
+    assert(MainUiCustomSlider(330));
+    MainUiFlyoutBack();
+    ExpectRows(601, 1, 1);
+    assert(!MainUiCustomSlider(330));
+    MainUiFlyoutBack();
+    Fill(0);
+    ExpectRows(0, 0, 1);
+}
+
 int main() {
     // Keep a press on row zero, select Next with the keyboard, then release on the reused row.
     for (int target : {902, 910, 929}) ClickThrough(target);
     for (int action : {549, 542, 0}) ChangeServers(action);
+    Pages(902, 9);
+    Pages(910, 5);
+    Pages(929, 9);
+    Pages(900, 22);
+    ReplaceLayout();
 }
