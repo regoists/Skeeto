@@ -10,6 +10,7 @@
 #include "settings/skeeto_notice_hud_settings.h"
 #include <cassert>
 #include <cstdarg>
+#include <initializer_list>
 #include <string>
 
 static DWORD now = 1000, deferredAt;
@@ -62,7 +63,8 @@ int EngPlayerForUserID(int id) { ++samples; return id; }
 void* EntGet(int) { return entity; }
 bool EntReadable(void* p) { return p == entity; }
 bool PtrCommitted(const void* p) { return p == entity || p == entity + 1; }
-void sequence_activity::ResolveOnce() {}
+static int resolutions;
+void sequence_activity::ResolveOnce() { ++resolutions; }
 sequence_activity::Sample sequence_activity::Read(void*, int seq) { return {seq + 1, false}; }
 
 bool HudMenuPage(int) { return preview; }
@@ -86,6 +88,49 @@ static std::string Snapshot() {
 }
 static void Arm(int id) { TankRockNoticeOnAbilityUse(&id); }
 
+static void CheckWrap() {
+    SkeetoSettingsResetAll();
+    SkeetoSettingsLoadLine("tank_rock_notice=1");
+    // Both a zero deadline and a post-wrap deadline retain the full duration.
+    for (DWORD start : {0u, 0u - 2200u, 0xfffffff0u}) {
+        now = start;
+        Arm(90);
+        assert(TankRockNoticeAnyLive());
+        const int drawn = bars;
+        TankRockNoticePaint();
+        assert(bars == drawn + 1 && remaining == 1.f);
+        now += 1100;
+        TankRockNoticePaint();
+        assert(bars == drawn + 2 && remaining == .5f);
+        now += 1099;
+        assert(TankRockNoticeAnyLive());
+        ++now;
+        TankRockNoticePaint();
+        assert(bars == drawn + 2 && !TankRockNoticeAnyLive());
+    }
+
+    now = 0xffffffe0u;
+    for (int id = 1; id <= 4; ++id) {
+        Arm(id);
+        now += 16;
+    }
+    Arm(5);
+    assert(TankRockNoticeLiveCount() == 4);
+    const int before = resolutions;
+    TankRockNoticePaint();
+    TankRockNoticePaint();
+    assert(resolutions == before + 1);
+    TankRockNoticeClearUser(1);
+    assert(TankRockNoticeLiveCount() == 4);
+    TankRockNoticeClearUser(2);
+    Arm(4);
+    assert(TankRockNoticeLiveCount() == 3);
+    TankRockNoticeClearUser(3);
+    TankRockNoticeClearUser(5);
+    TankRockNoticeOnRockKilled();
+    assert(!TankRockNoticeAnyLive());
+}
+
 int main() {
     SkeetoSettingsResetAll();
     const auto& hud = g_tankRockNoticeHud;
@@ -98,7 +143,7 @@ int main() {
     assert(!queries && !surfaces && !samples && !deferrals && !TankRockNoticeAnyLive());
     preview = true;
     TankRockNoticePaint();
-    assert(!samples && bars == 3 && fonts == 1 && deferrals == 1 && deferredAt == now + 800);
+    assert(!resolutions && !samples && bars == 3 && fonts == 1 && deferrals == 1 && deferredAt == now + 800);
     assert(hud.position.absolute && hud.position.y == 56);
     preview = false;
     assert(TankRockNoticeMenuKey(1) && hud.enabled && saves == 1 && accepts == 1);
@@ -179,4 +224,5 @@ int main() {
     SkeetoSettingsResetAll();
     assert(!TankRockNoticeAnyLive() && Snapshot() == defaults);
     assert(TankRockNoticeMenuKey(0) && backs == 1 && !TankRockNoticeMenuAdjust(1));
+    CheckWrap();
 }
