@@ -162,10 +162,10 @@ assert "WorldNoticeMenuStyleBadge(g_menuPage, digit)" in world_key_fn
 world_adjust_fn = function_body(source("skeeto_world_hud_menu.cpp"), "bool WorldHudPagesMenuAdjust(int dir) {")
 assert "return MenuSelectChoice(digit);" in world_key_fn
 assert "WorldNoticeMenuStyleBadge(g_menuPage, digit)" in world_adjust_fn
-assert "g_worldNoticeTextureStyles ^= WorldNoticeBadgeBit(badge);" in world_adjust_fn
-assert "g_worldNoticeTextureStyles ^=" not in world_key_fn
+assert "WorldNoticeToggleTexture(badge);" in world_adjust_fn
+assert "WorldNoticeToggleTexture(" not in world_key_fn
 assert "BwSelfHudMenuAction::ToggleStyle" in source("skeeto_voice_menu.h")
-assert "WorldNoticeBadge::SelfBlackWhite" in source("skeeto_voice_menu.cpp")
+assert "WorldNoticeToggleTexture(WorldNoticeBadge::SelfBlackWhite);" in source("skeeto_voice_menu.cpp")
 assert "WorldNoticeBadge::SelfBlackWhite" in source("skeeto_hud_nest_paint.cpp")
 
 throw_items = table_body(source("skeeto_client_feature_menu.h"), "kThrowLandMenuItems")

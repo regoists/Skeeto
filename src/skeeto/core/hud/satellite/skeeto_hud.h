@@ -136,18 +136,6 @@ const wchar_t* TeamHudPlayerSlotLabel(int slot);
 void TeamHudMatFlush();
 COLORREF CapHudColor(int cap);
 const wchar_t* CapHudColorName(int slot);
-enum class WorldNoticeBadge : unsigned { MeleeSkeet, Level, Skeet, TongueCut, MeleeCrown, Crown, PerfectCrown, RockSkeet, TankSlayer, BlackWhite, SelfBlackWhite, Count };
-constexpr unsigned kWorldNoticeAllTextures = (1u << static_cast<unsigned>(WorldNoticeBadge::Count)) - 1;
-constexpr unsigned WorldNoticeBadgeBit(WorldNoticeBadge badge) { return 1u << static_cast<unsigned>(badge); }
-constexpr unsigned kWorldNoticeRockSkeetTexture = WorldNoticeBadgeBit(WorldNoticeBadge::RockSkeet);
-constexpr unsigned kWorldNoticeOriginalStyleMask = kWorldNoticeRockSkeetTexture - 1;
-constexpr unsigned kWorldNoticeNewStyleStart = static_cast<unsigned>(WorldNoticeBadge::TankSlayer);
-constexpr unsigned kWorldNoticeNewStyleMask = kWorldNoticeAllTextures & ~(kWorldNoticeOriginalStyleMask | kWorldNoticeRockSkeetTexture);
-extern unsigned g_worldNoticeTextureStyles;
-void WorldNoticePaint(bool suiteProgress);
-void WorldNoticeDrawBlackWhite(int cx, int cy, int alpha, int scalePct, WorldNoticeBadge badge);
-void WorldNoticeThickLine(int x0, int y0, int x1, int y1, int thick,
-	int r, int g, int b, int alpha);
 void TeamHudFillChamfer(int x, int y, int w, int h, int cut);
 const wchar_t* TeamHudCapVerb(int cap, bool hanging);
 void TeamHudInvalidateFonts();

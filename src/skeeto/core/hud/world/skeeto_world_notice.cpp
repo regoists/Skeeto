@@ -49,7 +49,6 @@ bool g_optWorldActionProgress = false;
 bool g_optWorldBileMark = false;
 bool g_optWorldTankSlayer = false;
 bool g_optWorldWitchStartle = false;
-unsigned g_worldNoticeTextureStyles = kWorldNoticeAllTextures;
 int g_worldInteractionStyle = interaction_hud::kDefaultStyle;
 bool g_optWorldRockSkeet = false;
 
@@ -395,7 +394,7 @@ static void WorldNoticeDrawFriendlyFire(int cx, int cy, int alpha, WorldHudScale
 		UiText(UiId::WorldFriendlyFireLabel, L"友伤"), coral, scale);
 }
 
-void WorldNoticeThickLine(int x0, int y0, int x1, int y1, int thick,
+static void WorldNoticeThickLine(int x0, int y0, int x1, int y1, int thick,
 	int r, int g, int b, int alpha) {
 	if (thick < 1) thick = 1;
 	SurfColor(r, g, b, alpha);

@@ -1,5 +1,6 @@
 #include "menu/pages/skeeto_world_hud_menu.h"
 #include "menu/pages/skeeto_interaction_style_menu.h"
+#include "menu/pages/skeeto_world_notice_style.h"
 #include "menu/shell/skeeto_menu_page.h"
 #include "menu/shell/skeeto_menu_page_paint.h"
 #include "menu/shell/skeeto_menu_layout.h"
@@ -335,7 +336,8 @@ bool WorldHudPagesMenuAdjust(int dir) {
 	} else {
 		const auto badge = WorldNoticeMenuStyleBadge(g_menuPage, digit);
 		if (badge == WorldNoticeBadge::Count) return false;
-		g_worldNoticeTextureStyles ^= WorldNoticeBadgeBit(badge);
+		WorldNoticeToggleTexture(badge);
+		return true;
 	}
 	SaveSettings();
 	return true;
@@ -423,9 +425,7 @@ void WorldNoticeSettingsPaint(MenuPagePaint& ui) {
 			: badge == WorldNoticeBadge::PerfectCrown
 				? UiText(UiId::WorldNoticeStylePerfect, L"一枪秒杀图标样式")
 				: UiText(UiId::WorldNoticeStyleCrown, L"普通枪杀图标样式");
-		const wchar_t* style = (g_worldNoticeTextureStyles & WorldNoticeBadgeBit(badge))
-			? UiText(UiId::WorldNoticeStyleTexture, L"贴图")
-			: UiText(UiId::WorldNoticeStyleClassic, L"原版绘制");
+		const wchar_t* style = WorldNoticeStyleName(badge);
 		swprintf_s(buf, 192, L"[%d] %s 【%s】", digit, name, style);
 		ui.Line(y, MenuChoiceLabel(buf, _countof(buf), digit, ui.cAdjust), buf);
 		y += step;
