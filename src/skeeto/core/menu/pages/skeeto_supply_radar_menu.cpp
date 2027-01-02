@@ -2,13 +2,17 @@
 #include "menu/shell/skeeto_menu_page_paint.h"
 #include "menu/shell/skeeto_menu_route_dispatch.h"
 #include "menu/shell/skeeto_menu_page.h"
-#include "bus/skeeto_proxy_bridge.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "shared/ui_ids/common.generated.h"
 #include "shared/ui_ids/radar.generated.h"
 #include "navigation/skeeto_navigation.h"
 #include "menu/shell/skeeto_radar_input.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
+#include "shared/skeeto_bounded_step.h"
+#include "menu/shell/skeeto_menu_input_runtime.h"
+#include "menu/shell/skeeto_menu_navigate.h"
+#include "menu/shell/skeeto_menu_layout.h"
+#include "menu/shell/skeeto_menu_pages.h"
 
 static const UiTextEntry kRadarUiLabels[] = {
 	{UiId::RadarLabel0, L"物资雷达"}, {UiId::RadarLabel1, L"探测范围（米）"},

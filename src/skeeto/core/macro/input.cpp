@@ -2,6 +2,8 @@
 #include "macro/session.h"
 #include "macro/skeeto_macro.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
+#include "menu/shell/skeeto_menu_input_runtime.h"
+#include "bus/helpers/skeeto_entity_handle.h"
 #include "bus/skeeto_paint_boundary.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "bus/skeeto_game_window.h"

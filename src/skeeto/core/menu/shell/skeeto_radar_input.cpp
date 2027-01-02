@@ -1,6 +1,7 @@
 #include "menu/shell/skeeto_radar_input.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
-#include "bus/skeeto_proxy_bridge.h"
+#include "menu/shell/skeeto_menu_input_runtime.h"
+#include "settings/skeeto_hud_gate_settings.h"
 #include "navigation/skeeto_navigation.h"
 #include "settings/skeeto_settings_save_schedule.h"
 #include "shared/ui_ids/radar.generated.h"

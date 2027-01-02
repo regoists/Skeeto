@@ -6,7 +6,7 @@
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "bus/skeeto_host.h"
-#include "bus/skeeto_proxy_bridge.h"
+#include "settings/skeeto_settings_save_schedule.h"
 #include "shared/skeeto_runtime.h"
 #include "shared/ui_ids/client.generated.h"
 #include <cwchar>
@@ -323,4 +323,3 @@ bool BotNameApplyClipboard(int role) {
 		g_optClientBotNames ? 1 : 0);
 	return true;
 }
-

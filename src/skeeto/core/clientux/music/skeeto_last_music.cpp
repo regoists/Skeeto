@@ -7,18 +7,21 @@
 
 #include "platform/skeeto_music_playback.h"
 #include "bus/skeeto_host.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "shared/skeeto_runtime.h"
+#include "menu/shell/skeeto_menu_hud_preview.h"
+#include "shared/skeeto_bounded_step.h"
+#include "clientux/system/skeeto_sound_volume_runtime.h"
+#include "menu/shell/skeeto_menu_pages.h"
 #include "hud/shared/skeeto_hud_layout.h"
 #include "bus/engine/skeeto_netvars.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "platform/skeeto_player_resource.h"
-#include "bus/skeeto_proxy_bridge.h"
 #include "settings/skeeto_settings_registry.h"
 
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
-
-bool LastMusicMenuActive();
 
 static bool g_optLastMusic = false;
 static bool g_lastMusicAutoStop = true;
@@ -193,7 +196,7 @@ void LastMusicAdjustSelected(int direction) {
 }
 bool LastMusicNoticeWanted() {
 	if (!g_optLastMusic || !g_lastMusicNotice || !SkeetoFeaturesOn()) return false;
-	const bool preview = LastMusicMenuActive() && g_lastMusicAdjustSel != 0;
+	const bool preview = HudMenuPage(kMenuPageLastMusic) && g_lastMusicAdjustSel != 0;
 	return preview || (g_lastMusicNoticeUntil && (LONG)(GetTickCount() - g_lastMusicNoticeUntil) < 0);
 }
 void LastMusicNoticePaint() {
@@ -201,7 +204,7 @@ void LastMusicNoticePaint() {
 	if (!g_run.load(std::memory_order_relaxed) || !g_engine || !g_paintInGame.load(std::memory_order_relaxed) ||
 	    g_paintLoading.load(std::memory_order_relaxed))
 		return;
-	const bool preview = LastMusicMenuActive() && g_lastMusicAdjustSel != 0;
+	const bool preview = HudMenuPage(kMenuPageLastMusic) && g_lastMusicAdjustSel != 0;
 	int alpha = 255;
 	if (!preview) {
 		alpha = SkeetoNoticeAlpha(SkeetoAnimationMs() - g_lastMusicNoticeBorn, 5000u);
@@ -327,7 +330,7 @@ static bool LastMusicRoster(int* total, int* alive, int* standing, bool* selfAli
 }
 void LastMusicPaintPump() {
 	const bool feature = g_optLastMusic && SkeetoFeaturesOn();
-	const bool menu = LastMusicMenuActive();
+	const bool menu = HudMenuPage(kMenuPageLastMusic);
 	static bool wantedBefore = false, conditionBefore = false;
 	static bool swapDeferred = false;
 	static DWORD sampleAt = 0, settleUntil = 0;

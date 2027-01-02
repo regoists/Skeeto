@@ -3,6 +3,7 @@
 #include "hud/world/skeeto_finale_rescue_hud_bus_externs.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "bus/skeeto_host.h"
+#include "menu/shell/skeeto_menu_hud_preview.h"
 #include "hud/shared/skeeto_hud_layout.h"
 #include "shared/ui_ids/world.generated.h"
 #include "bus/helpers/skeeto_engine_helpers.h"

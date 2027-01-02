@@ -19,5 +19,3 @@ bool MenuPositionEditing();
 void MenuSetPositionEditing(bool active);
 int MenuPageSubCount(int page);
 #include "menu/shell/skeeto_menu_navigate.h"
-bool HudLayoutSubPage();
-bool HudMenuCustomPaintPage();

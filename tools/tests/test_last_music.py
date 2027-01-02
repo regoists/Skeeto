@@ -135,7 +135,7 @@ static DWORD tick=10000;static int configures=0,pumps=0,rosters=0,starts=0,upCou
 static DWORD TestTick(){return tick;}
 #define GetTickCount TestTick
 #define SkeetoAnimationMs TestTick
-static bool LastMusicMenuActive(){return g_menuVisible && !g_menuParked && g_menuPage == kMenuPageLastMusic;}
+static bool HudMenuPage(int page){return g_menuVisible && !g_menuParked && g_menuPage == page;}
 static bool SkeetoFeaturesOn(){return features;}
 static void SkeetoLastMusicConfigure(bool e,int v){++configures;enabled=e;assert(v==100);}
 static void SkeetoLastMusicSetActive(bool a){active=a;if(a)++starts;else publishedStart=0;}
@@ -256,7 +256,7 @@ static int sw=1920,sh=1080,fontCalls=0,measureCalls=0,fillCalls=0,textCalls=0,bl
 static DWORD TestTick(){return tick;}
 #define GetTickCount TestTick
 #define SkeetoAnimationMs TestTick
-static bool LastMusicMenuActive(){return g_menuVisible && !g_menuParked && g_menuPage == kMenuPageLastMusic;}
+static bool HudMenuPage(int page){return g_menuVisible && !g_menuParked && g_menuPage == page;}
 static bool SkeetoFeaturesOn(){return features;}static bool MenuEnsureSurf(){return true;}
 static int HudClampScale(int s){return std::clamp(s,50,200);}
 static constexpr int kSurfOwnedFontMinPx=12;

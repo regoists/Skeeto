@@ -7,13 +7,15 @@
 #include "clientux/system/skeeto_no_corpse_externs.h"
 #include "clientux/system/skeeto_corpse_common.h"
 #include "clientux/system/skeeto_corpse_dissolve.h"
-#include "bus/skeeto_proxy_bridge.h"
 #include "settings/skeeto_scan_outline_settings.h"
 #include "clientux/system/skeeto_spotlight.h"
 #include "shared/ui_ids/combat.generated.h"
 #include "shared/ui_ids/common.generated.h"
 #include "skeeto_version.generated.h"
 #include "hud/satellite/skeeto_hud.h"
+#include "bus/helpers/skeeto_surf_helpers.h"
+#include "menu/shell/skeeto_menu_navigate.h"
+#include "menu/shell/skeeto_menu_layout.h"
 #if !defined(SKEETO_CLIENT_RUNTIME_MENU_IDS)
 #include "menu/shell/skeeto_menu_pages.h"
 #endif

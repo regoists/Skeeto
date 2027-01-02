@@ -1,6 +1,7 @@
 #include "bus/helpers/skeeto_weapon_readout.h"
 #include "bus/helpers/skeeto_model_lookup.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/helpers/skeeto_entity_handle.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "bus/engine/skeeto_netvars.h"
 #include <cstring>

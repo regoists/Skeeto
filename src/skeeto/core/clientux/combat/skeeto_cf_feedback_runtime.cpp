@@ -4,8 +4,11 @@
 #include "shared/skeeto_animation_clock.h"
 #include "settings/skeeto_settings_save_schedule.h"
 
-#include "bus/skeeto_proxy_bridge.h"
 #include "bus/skeeto_host.h"
+#include "shared/skeeto_runtime.h"
+#include "menu/shell/skeeto_menu_input_runtime.h"
+#include "menu/shell/skeeto_menu_navigate.h"
+#include "bus/skeeto_paint_snapshot.h"
 #include "settings/skeeto_hud_visibility.h"
 #include "bus/skeeto_paint_boundary.h"
 #include "bus/helpers/skeeto_engine_helpers.h"

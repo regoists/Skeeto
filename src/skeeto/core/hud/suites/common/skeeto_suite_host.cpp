@@ -5,6 +5,9 @@
 #include "hud/suites/common/skeeto_suite_canvas.h"
 #include "hud/suites/common/skeeto_suite_paint.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
+#include "menu/shell/skeeto_menu_hud_preview.h"
+#include "bus/skeeto_paint_snapshot.h"
+#include "settings/skeeto_hud_gate_settings.h"
 #include "bus/skeeto_paint_boundary.h"
 #include "shared/skeeto_animation_clock.h"
 

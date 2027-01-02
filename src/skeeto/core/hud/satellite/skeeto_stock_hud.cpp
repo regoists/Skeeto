@@ -6,6 +6,7 @@
 
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
+#include "menu/shell/skeeto_menu_input_runtime.h"
 #include "bus/skeeto_paint_boundary.h"
 #include "bus/engine/skeeto_netvars.h"
 #include "settings/skeeto_hud_gate_settings.h"

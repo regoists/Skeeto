@@ -2,6 +2,12 @@
 #include "shared/ui_ids/menu.generated.h"
 #include "platform/skeeto_career.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
+#include "shared/skeeto_bounded_step.h"
+#include "menu/shell/skeeto_menu_page.h"
+#include "menu/shell/skeeto_menu_navigate.h"
+#include "settings/skeeto_settings_save_schedule.h"
+#include "settings/skeeto_menu_shell_settings.h"
+#include "menu/shell/skeeto_menu_layout.h"
 #include "platform/skeeto_workshop.h"
 
 #include "menu/shell/skeeto_menu_input_runtime.h"

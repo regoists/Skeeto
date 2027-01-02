@@ -1,6 +1,10 @@
 #include "menu/pages/skeeto_custom_hud_hub_menu.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
+#include "shared/skeeto_bounded_step.h"
+#include "menu/shell/skeeto_menu_navigate.h"
+#include "settings/skeeto_settings_save_schedule.h"
+#include "menu/shell/skeeto_menu_pages.h"
 #include "settings/skeeto_hud_visibility.h"
 #include "hud/shared/skeeto_hud_layout.h"
 

@@ -8,6 +8,7 @@
 #include "platform/skeeto_background.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
+#include "bus/skeeto_paint_snapshot.h"
 #include "bus/helpers/skeeto_memread.h"
 #include <cstring>
 
@@ -280,4 +281,3 @@ void FeedbackCatalogPump() {
 		}
 	}
 }
-

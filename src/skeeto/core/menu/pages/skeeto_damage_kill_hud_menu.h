@@ -2,8 +2,9 @@
 #include "clientux/combat/skeeto_damage_kill_hud.h"
 #include "menu/shell/skeeto_menu_page.h"
 #include "menu/shell/skeeto_menu_pages.h"
-#include "bus/skeeto_proxy_bridge.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "menu/shell/skeeto_menu_navigate.h"
+#include "menu/shell/skeeto_menu_layout.h"
 #include "shared/ui_ids/common.generated.h"
 #include "shared/ui_ids/hud_status.generated.h"
 

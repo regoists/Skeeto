@@ -2,7 +2,6 @@
 #include "menu/shell/skeeto_menu_page_paint.h"
 #include "navigation/skeeto_navigation.h"
 #include "clientux/combat/skeeto_tongue_dodge.h"
-#include "bus/skeeto_proxy_bridge.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "shared/ui_ids/common.generated.h"
 #include "shared/ui_ids/listen.generated.h"
@@ -14,6 +13,14 @@
 #include "clientux/listen/skeeto_listen_slots_policy.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
+#include "shared/skeeto_runtime.h"
+#include "menu/shell/skeeto_menu_hud_scale.h"
+#include "shared/skeeto_bounded_step.h"
+#include "menu/shell/skeeto_menu_page.h"
+#include "menu/shell/skeeto_menu_navigate.h"
+#include "settings/skeeto_settings_save_schedule.h"
+#include "menu/shell/skeeto_menu_layout.h"
+#include "menu/shell/skeeto_menu_pages.h"
 #include "hud/shared/skeeto_hud_layout.h"
 #include "settings/skeeto_clientux_settings.h"
 #include "menu/pages/skeeto_tab_board_menu_externs.h"
@@ -33,12 +40,12 @@ static void LocalListenMenuAdjustFootsteps(int delta) {
 
 bool LocalListenHubMenuAdjust(int direction) {
 	if (g_menuPage == kMenuPageLocalDirector) {
-		if (MenuShiftHeldBridge()) {
+		if (MenuFontAdjustHeld()) {
 			g_localDirectorFont = ClampAdd(g_localDirectorFont, direction * kHudFontStep, kHudFontMin, kHudFontMax);
 			ClampLocalDirectorHud();
 			SaveSettings();
 		} else {
-			MenuBumpHudScaleBridge(&g_localDirectorScale, direction * kHudScaleStep);
+			MenuBumpHudScale(g_localDirectorScale, direction * kHudScaleStep);
 		}
 		return true;
 	}
@@ -100,7 +107,7 @@ bool LocalListenHubMenuKey(int digit) {
 			Log("menu: localTick=%d (map change)", g_optLocalTick);
 			break;
 		case LocalListenMenuAction::CycleNextbotRate:
-			g_optLocalNb = CycleWrapBridge(g_optLocalNb, 0, 3);
+			g_optLocalNb = MenuCycleWrap(g_optLocalNb, 0, 3);
 			Log("menu: localNb=%d", g_optLocalNb);
 			break;
 		case LocalListenMenuAction::ToggleAllowZeroLerp:

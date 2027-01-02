@@ -1,6 +1,6 @@
 // Compiled only in the extension exercise's isolated core mirror.
 #include "menu/pages/skeeto_exercise_hud_menu.h"
-#include "bus/skeeto_proxy_bridge.h"
+#include "shared/skeeto_bounded_step.h"
 #include "menu/shell/skeeto_menu_navigate.h"
 #include "menu/shell/skeeto_menu_page.h"
 #include "menu/shell/skeeto_menu_page_paint.h"

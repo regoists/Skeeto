@@ -1,4 +1,5 @@
 #pragma once
+#include "menu/shell/skeeto_menu_layout.h"
 
 #include <Windows.h>
 
@@ -24,13 +25,11 @@ extern int g_uiBgAlpha;
 extern int g_uiBg;
 extern int g_uiText;
 extern int g_uiTitle;
-extern int g_uiFont; // defined in menu_shell_settings.cpp
 extern int g_uiOutline;
 
 extern bool g_menuDefaultBindDone;
 extern bool g_optForceMenuBind;
 extern bool g_optKbListSection;
-extern bool g_optPluginPlatform;
 
 void MenuShellClampStyle();
 void MenuShellClampSfxVol();

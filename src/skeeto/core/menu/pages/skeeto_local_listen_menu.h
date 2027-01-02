@@ -1,5 +1,6 @@
 #pragma once
 #include "shared/ui_ids/listen.generated.h"
+#include "menu/shell/skeeto_menu_pages.h"
 #include "menu/shell/skeeto_menu_page.h"
 
 enum class LocalCharacterHubMenuAction : unsigned char { ToggleCharChange, OpenPick };

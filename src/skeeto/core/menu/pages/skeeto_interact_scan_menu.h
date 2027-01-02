@@ -1,8 +1,10 @@
 #pragma once
 #include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/skeeto_host.h"
+#include "menu/shell/skeeto_menu_navigate.h"
+#include "menu/shell/skeeto_menu_layout.h"
 #include "clientux/system/skeeto_corpse_dissolve.h"
 #include "menu/shell/skeeto_menu_page.h"
-#include "bus/skeeto_proxy_bridge.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "shared/ui_ids/common.generated.h"
 #include "shared/ui_ids/scan.generated.h"
@@ -642,4 +644,3 @@ footerNav();
 
 bool ClientUxScanMenuKey(int digit);
 bool ClientUxScanMenuAdjust(int direction);
-

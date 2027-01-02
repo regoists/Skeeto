@@ -3,6 +3,8 @@
 #include "hud/shared/skeeto_world_hud_scale.h"
 #include "hud/team/skeeto_team_world_hud.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
+#include "menu/shell/skeeto_menu_hud_preview.h"
+#include "bus/skeeto_paint_snapshot.h"
 #include "bus/skeeto_paint_boundary.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "bus/helpers/skeeto_surf_helpers.h"

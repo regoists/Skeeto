@@ -5,6 +5,10 @@
 
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
+#include "menu/shell/skeeto_menu_hud_preview.h"
+#include "shared/skeeto_bounded_step.h"
+#include "menu/shell/skeeto_menu_navigate.h"
+#include "settings/skeeto_settings_save_schedule.h"
 #include "hud/shared/skeeto_hud_layout.h"
 #include "bus/skeeto_paint_boundary.h"
 #include "menu/pages/skeeto_memory_hud_menu.h"
@@ -12,7 +16,6 @@
 #include "hud/satellite/skeeto_instrument_skin.h"
 #include "menu/shell/skeeto_menu_page.h"
 #include "menu/shell/skeeto_menu_pages.h"
-#include "bus/skeeto_proxy_bridge.h"
 #include "shared/skeeto_runtime.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "shared/ui_ids/system.generated.h"

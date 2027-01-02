@@ -4,6 +4,7 @@
 #include "view/skeeto_explosion_flash_policy.h"
 #include "settings/skeeto_client_visual_settings.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/helpers/skeeto_entity_handle.h"
 #include "settings/skeeto_hud_visibility.h"
 #include "bus/helpers/skeeto_memread.h"
 #include <algorithm>

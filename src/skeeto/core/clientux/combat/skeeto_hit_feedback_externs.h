@@ -1,4 +1,5 @@
 #pragma once
+#include "menu/shell/skeeto_menu_layout.h"
 
 extern int g_optHitMode;
 extern bool g_optSiVisual;

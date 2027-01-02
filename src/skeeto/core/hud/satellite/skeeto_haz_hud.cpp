@@ -8,6 +8,8 @@
 #include "hud/skeeto_infected_portrait.h"
 #include "hud/team/skeeto_team_hud_icons.h"
 #include "bus/skeeto_host.h"
+#include "menu/shell/skeeto_menu_hud_preview.h"
+#include "bus/helpers/skeeto_entity_handle.h"
 #include "hud/shared/skeeto_hud_layout.h"
 #include "bus/engine/skeeto_netvars.h"
 #include "shared/ui_ids/hud_status.generated.h"

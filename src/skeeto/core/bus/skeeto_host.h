@@ -22,10 +22,7 @@ inline bool PlayerInfoIsBot(const PlayerInfo& pi) {
 
 extern void* g_engine;
 extern void* g_entlist;
-extern bool g_menuVisible, g_menuParked;
 
-bool HudMenuPage(int page);
-bool HudWantsDraw(bool opt, int page);
 bool MenuEnsureSurf();
 
 bool SurfGetScreenSize(int* sw, int* sh);
@@ -45,11 +42,6 @@ void SurfDrawArc(int cx, int cy, int r, float a0, float a1, int segs, int rr, in
 void* EntGet(int i);
 bool EntReadable(void* e);
 void* EntNetworkable(int i);
-int EntIndexFromHandle(int h);
-void* EntFromHandle(int h);
-void* EntFromHandleStrict(int h); // game/Paint only; requires the exact current handle
-int EntGetRefHandle(void* entity); // game/Paint only; returns 0 when unavailable
-bool HandleLookupUsable();
 bool VtProtectWrite(void** slot, void* neu, void** prevOut);
 int EntHighestIndex();
 const char* EntNetClassName(int i);
@@ -75,9 +67,6 @@ float EvFloat(void* ev, const char* k, float def = 0.f);
 int EvInt(void* ev, const char* k, int def = 0);
 const char* EvStr(void* ev, const char* k, const char* def = "");
 void* GetIface(const char* mod, const char* name);
-bool HudLayoutPeer(bool opt, int page);
-bool HudLayoutSubPage();
-bool HudMenuCustomPaintPage();
 bool ListenPtrLooksObject(void* inst);
 bool IfaceAlive(void* inst);
 bool IsExec(void* p);
@@ -86,8 +75,3 @@ bool PtrCommitted(const void* p);
 uintptr_t FindPat(const char* module, const char* pattern);
 bool SkeetoFeaturesOn();
 void* VGet(void* inst, int idx);
-extern std::atomic<int> g_dbgLifeState;
-extern std::atomic<int> g_dbgLocalTeam;
-extern std::atomic<int> g_dbgObsMode;
-extern unsigned long g_hudSubFont;
-extern int g_hudSubFontTall;

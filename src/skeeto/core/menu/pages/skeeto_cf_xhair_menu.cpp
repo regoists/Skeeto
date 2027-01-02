@@ -6,7 +6,10 @@
 #include "view/skeeto_xhair_palette.h"
 #include "skeeto_version.generated.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
-#include "bus/skeeto_proxy_bridge.h"
+#include "menu/shell/skeeto_menu_navigate.h"
+#include "settings/skeeto_settings_save_schedule.h"
+#include "menu/shell/skeeto_menu_layout.h"
+#include "menu/shell/skeeto_menu_pages.h"
 #include "shared/skeeto_runtime.h"
 
 // Only switches and explicit actions run immediately.

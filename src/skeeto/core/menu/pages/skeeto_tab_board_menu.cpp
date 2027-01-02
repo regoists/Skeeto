@@ -5,6 +5,11 @@
 #include "chapstats/skeeto_chapstats_model.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
+#include "menu/shell/skeeto_menu_hud_scale.h"
+#include "shared/skeeto_bounded_step.h"
+#include "menu/shell/skeeto_menu_page.h"
+#include "menu/shell/skeeto_menu_navigate.h"
+#include "settings/skeeto_settings_save_schedule.h"
 #include "hud/shared/skeeto_hud_layout.h"
 #include "bus/skeeto_hub_menu_externs.h"
 #include "panels/skeeto_panel_draw.h"
@@ -23,11 +28,11 @@ bool TabBoardHubMenuAdjust(int direction) {
 		return true;
 	}
 	if (g_menuPage == kMenuPageChapStatsSize) {
-		MenuBumpHudScaleBridge(&g_chapStatsSettings.scale, direction * kHudScaleStep);
+		MenuBumpHudScale(g_chapStatsSettings.scale, direction * kHudScaleStep);
 		return true;
 	}
 	if (g_menuPage == kMenuPageChapStatsScoreHud) {
-		MenuBumpHudScaleBridge(&g_chapStatsSettings.scoreHudScale, direction * kHudScaleStep);
+		MenuBumpHudScale(g_chapStatsSettings.scoreHudScale, direction * kHudScaleStep);
 		return true;
 	}
 	return false;

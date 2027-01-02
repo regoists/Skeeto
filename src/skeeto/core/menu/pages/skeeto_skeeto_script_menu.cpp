@@ -10,6 +10,8 @@
 #include "clientux/system/skeeto_script_extras.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
+#include "menu/shell/skeeto_menu_navigate.h"
+#include "settings/skeeto_settings_save_schedule.h"
 
 bool SkeetoScriptHubMenuKey(int digit) {
 	if (g_menuPage != kMenuPageSkeetoScript) return false;

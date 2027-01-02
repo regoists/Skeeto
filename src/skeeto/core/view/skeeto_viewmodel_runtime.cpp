@@ -2,9 +2,12 @@
 #include "settings/skeeto_settings_save_schedule.h"
 #include "menu/shell/skeeto_menu_page.h"
 
-#include "bus/skeeto_proxy_bridge.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
+#include "shared/skeeto_runtime.h"
+#include "menu/shell/skeeto_menu_input_runtime.h"
+#include "menu/shell/skeeto_menu_navigate.h"
+#include "bus/helpers/skeeto_entity_handle.h"
 #include "bus/engine/skeeto_netvars.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "view/skeeto_skviewmodel.h"

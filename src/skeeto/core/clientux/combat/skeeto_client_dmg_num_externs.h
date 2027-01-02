@@ -4,11 +4,7 @@
 
 extern void* g_engine;
 extern void* g_surf;
-extern bool g_menuVisible;
-extern bool g_menuParked;
 extern std::atomic_bool g_run;
-extern unsigned long g_hudFont;
-extern int g_hudFontTall;
 extern bool g_optClientInfectedHp;
 extern int g_hpTrackEnt;
 extern DWORD g_hpTrackUntil;

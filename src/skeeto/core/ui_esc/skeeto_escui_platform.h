@@ -16,7 +16,5 @@ const char* CmdArg(const int* cmd, int index);
 bool VtProtectWrite(void** slot, void* replacement, void** previous);
 DWORD RoundElapsedMs();
 
-void MenuForceClose();
-void MenuToggle();
 void EscUiScheduleSettingsSave();
 bool MainUiOpenBattleReport();

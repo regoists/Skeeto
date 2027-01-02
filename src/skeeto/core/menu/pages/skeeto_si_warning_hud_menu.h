@@ -1,8 +1,8 @@
 #pragma once
 #include "menu/shell/skeeto_menu_page.h"
 #include "hud/satellite/skeeto_notice_hud_externs.h"
-#include "bus/skeeto_proxy_bridge.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "menu/shell/skeeto_menu_navigate.h"
 #include "shared/ui_ids/common.generated.h"
 #include "shared/ui_ids/world.generated.h"
 #include "skeeto_version.generated.h"

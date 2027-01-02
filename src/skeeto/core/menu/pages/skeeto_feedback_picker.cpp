@@ -7,6 +7,8 @@
 #include "clientux/combat/skeeto_hit_feedback.h"
 #include "clientux/combat/skeeto_hit_feedback_externs.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
+#include "menu/shell/skeeto_menu_navigate.h"
+#include "settings/skeeto_settings_save_schedule.h"
 
 #include <cstring>
 

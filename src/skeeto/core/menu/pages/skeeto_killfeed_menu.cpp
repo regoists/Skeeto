@@ -1,6 +1,10 @@
 #include "menu/pages/skeeto_killfeed_menu.h"
 #include "hud/satellite/skeeto_stock_hud.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
+#include "shared/skeeto_bounded_step.h"
+#include "menu/shell/skeeto_menu_page.h"
+#include "menu/shell/skeeto_menu_navigate.h"
+#include "settings/skeeto_settings_save_schedule.h"
 #include "hud/shared/skeeto_hud_layout.h"
 #include "shared/skeeto_runtime.h"
 

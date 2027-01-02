@@ -1,4 +1,9 @@
 #include "menu/shell/skeeto_menu_paint_engine.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/helpers/skeeto_surf_helpers.h"
+#include "shared/skeeto_runtime.h"
+#include "menu/shell/skeeto_menu_navigate.h"
+#include "settings/skeeto_menu_shell_settings.h"
 
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -15,7 +20,6 @@
 #include "menu/shell/skeeto_menu_layout.h"
 #include "menu/shell/skeeto_menu_shell_externs.h"
 #include "menu/shell/skeeto_menu_discovery_runtime.h"
-#include "bus/skeeto_proxy_bridge.h"
 #include "shared/ui_ids/common.generated.h"
 #include "shared/ui_ids/menu.generated.h"
 #include "platform/skeeto_background.h"

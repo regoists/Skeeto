@@ -8,6 +8,8 @@
 #include "clientux/system/skeeto_spotlight.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
+#include "menu/shell/skeeto_menu_navigate.h"
+#include "menu/shell/skeeto_menu_layout.h"
 
 enum class ColorCorrectionMenuAction : unsigned char { ToggleAll, ToggleEntities };
 struct ColorCorrectionMenuItem { ColorCorrectionMenuAction action; };

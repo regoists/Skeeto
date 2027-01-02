@@ -1,4 +1,5 @@
 #include "settings/skeeto_menu_shell_settings.h"
+#include "menu/shell/skeeto_menu_layout.h"
 #include "menu/shell/skeeto_menu_shell_externs.h"
 #include "menu/shell/art/skeeto_menu_themes.h"
 #include "settings/skeeto_settings_registry.h"

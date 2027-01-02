@@ -2,6 +2,7 @@
 #include "platform/skeeto_cache_offload.h"
 #include "shared/ui_ids/system.generated.h"
 #include "bus/skeeto_host.h"
+#include "settings/skeeto_hud_gate_settings.h"
 #include "bus/skeeto_paint_boundary.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "shared/skeeto_fcvar_bits.h"

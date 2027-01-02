@@ -1,4 +1,7 @@
 #include "bus/commands/skeeto_skcmd_helpers.h"
+#include "menu/shell/skeeto_menu_input_runtime.h"
+#include "menu/shell/skeeto_menu_navigate.h"
+#include "settings/skeeto_menu_shell_settings.h"
 #include "settings/skeeto_settings_save_schedule.h"
 #include "bus/commands/skeeto_skcmd_visual_bus_externs.h"
 #include "clientux/system/skeeto_bot_names.h"

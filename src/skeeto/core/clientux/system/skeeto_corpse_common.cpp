@@ -1,6 +1,6 @@
 #include "clientux/system/skeeto_corpse_common.h"
-#include "bus/skeeto_proxy_bridge.h"
 #include "bus/skeeto_host.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
 #include "shared/skeeto_fcvar_bits.h"
 #include <cstring>
 

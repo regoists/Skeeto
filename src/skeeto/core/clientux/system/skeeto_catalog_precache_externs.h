@@ -6,10 +6,7 @@
 
 extern void* g_engine;
 extern std::atomic_bool g_run;
-extern bool g_menuVisible;
-extern bool g_menuParked;
 #include "menu/shell/skeeto_menu_navigate.h"
-extern int g_menuPage;
 extern bool g_feedbackCatalogRecoveryDone;
 extern bool g_feedbackCatalogRecoveryRunning;
 extern DWORD g_feedbackCatalogReadAt;
@@ -17,7 +14,6 @@ extern int g_feedbackCatalogMountState;
 extern std::atomic_bool g_paintConnected;
 extern std::atomic_bool g_paintInGame;
 extern std::atomic_bool g_paintLoading;
-extern std::atomic_bool g_mapEnterGameThreadResetPending;
 extern char g_gameL4d2Dir[];
 extern bool g_optFeedbackWorkshopRecovery;
 using PrecacheParticleFn = int(__cdecl*)(const char*);

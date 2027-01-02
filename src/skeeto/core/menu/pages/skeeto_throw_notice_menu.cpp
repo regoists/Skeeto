@@ -1,6 +1,8 @@
 #include "menu/pages/skeeto_throw_notice_menu.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
+#include "menu/shell/skeeto_menu_navigate.h"
+#include "settings/skeeto_settings_save_schedule.h"
 #include "shared/skeeto_runtime.h"
 
 static bool ThrowNoticeHudMenuKeyImpl(int digit) {

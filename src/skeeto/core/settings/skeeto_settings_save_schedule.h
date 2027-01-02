@@ -1,5 +1,8 @@
 #pragma once
 
+// Publish the current settings on the game thread. An enclosing menu action coalesces requests.
+void SaveSettings();
+
 #include <cstdint>
 
 // Absolute GetTickCount deadline; the latest request replaces any earlier one.

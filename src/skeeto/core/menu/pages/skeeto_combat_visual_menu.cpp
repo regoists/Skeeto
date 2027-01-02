@@ -1,5 +1,8 @@
 #include "menu/pages/skeeto_combat_visual_menu.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
+#include "shared/skeeto_bounded_step.h"
+#include "menu/shell/skeeto_menu_navigate.h"
+#include "settings/skeeto_settings_save_schedule.h"
 #include "clientux/system/skeeto_no_corpse.h"
 #include "clientux/system/skeeto_force_cvars.h"
 #include "view/skeeto_freecam.h"

@@ -375,6 +375,7 @@ def build(folder, name, source):
 
 
 def host_source(runtime):
+    menu = locate("skeeto_menu_route_dispatch.cpp").read_text(encoding="utf-8-sig")
     director = locate("skeeto_listen_director.cpp").read_text(encoding="utf-8-sig")
     local = locate("skeeto_listen_local.cpp").read_text(encoding="utf-8-sig")
     navigation = locate("skeeto_navigation.cpp").read_text(encoding="utf-8-sig")
@@ -383,9 +384,9 @@ def host_source(runtime):
     info = block(director, r"^struct ListenDirectorInfo") + ";"
     production = [
         block(local, r"^bool ListenDetectHost\("),
-        block(runtime, r"^bool HudMenuPage\("),
-        block(runtime, r"^bool HudWantsDraw\("),
-        block(runtime, r"^bool HudLayoutPeer\("),
+        block(menu, r"^bool HudMenuPage\("),
+        block(menu, r"^bool HudWantsDraw\("),
+        block(menu, r"^bool HudLayoutPeer\("),
         block(director, r"^COLORREF DirectorTempoColor\("),
         info,
         "static bool ListenDirectorSample(ListenDirectorInfo* out) { ++directorSamples; out->tempo = 1; return true; }",

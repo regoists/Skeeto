@@ -1,5 +1,8 @@
 #include "menu/pages/skeeto_visual_client_menu.h"
-#include "bus/skeeto_proxy_bridge.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "shared/skeeto_runtime.h"
+#include "menu/shell/skeeto_menu_navigate.h"
+#include "settings/skeeto_settings_save_schedule.h"
 #include "clientux/system/skeeto_force_cvars.h"
 
 bool VisualClientMenuKey(int digit) {

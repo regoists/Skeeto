@@ -11,6 +11,10 @@
 #include "clientux/system/skeeto_screenfade_externs.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
+#include "menu/shell/skeeto_menu_navigate.h"
+#include "settings/skeeto_settings_save_schedule.h"
+#include "menu/shell/skeeto_menu_layout.h"
+#include "menu/shell/skeeto_menu_pages.h"
 
 unsigned long MenuOutlineTipFont(unsigned long* slot, int* epoch);
 

@@ -9,5 +9,3 @@ extern int g_supplyScanHudKinds;
 extern uint16_t g_supplyScanHudCount[];
 
 bool MenuEnsureSurf();
-bool HudMenuPage(int page);
-bool HudLayoutPeer(bool opt, int page);

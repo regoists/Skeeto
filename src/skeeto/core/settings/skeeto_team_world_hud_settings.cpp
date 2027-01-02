@@ -9,7 +9,6 @@
 #include "settings/skeeto_hud_visibility.h"
 #include "hud/shared/skeeto_hud_layout.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
-#include "bus/skeeto_proxy_bridge.h"
 #include "settings/skeeto_settings_registry.h"
 
 #include "hud/team/skeeto_team_world_hud.h"

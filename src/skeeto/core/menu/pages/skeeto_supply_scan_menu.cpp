@@ -1,10 +1,16 @@
 #include "menu/pages/skeeto_supply_scan_menu.h"
 #include "shared/skeeto_client_perf_types.h"
 #include "clientux/system/skeeto_no_corpse_externs.h"
-#include "bus/skeeto_proxy_bridge.h"
 #include "hud/shared/skeeto_hud_layout.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
+#include "menu/shell/skeeto_menu_hud_scale.h"
+#include "shared/skeeto_bounded_step.h"
+#include "menu/shell/skeeto_menu_page.h"
+#include "menu/shell/skeeto_menu_input_runtime.h"
+#include "menu/shell/skeeto_menu_navigate.h"
+#include "settings/skeeto_settings_save_schedule.h"
+#include "menu/shell/skeeto_menu_pages.h"
 #include "clientux/system/skeeto_force_cvars.h"
 
 static int CycleWrapDir(int v, int lo, int hi, int dir) {
@@ -47,13 +53,12 @@ int SupplyScanFilterPageCount() {
 
 bool SupplyScanMenuAdjust(int direction) {
 	if (g_menuPage == kMenuPageSupplyScanHud) {
-		if (MenuShiftHeldBridge()) {
+		if (MenuFontAdjustHeld()) {
 			g_supplyScanHudFont = ClampAdd(g_supplyScanHudFont, direction * kHudFontStep, kHudFontMin, kHudFontMax);
 			ClampSupplyScanHud();
 			SaveSettings();
 		} else {
-			extern void MenuBumpHudScaleBridge(int* scale, int delta);
-			MenuBumpHudScaleBridge(&g_supplyScanHudScale, direction * kHudScaleStep);
+			MenuBumpHudScale(g_supplyScanHudScale, direction * kHudScaleStep);
 		}
 		return true;
 	}

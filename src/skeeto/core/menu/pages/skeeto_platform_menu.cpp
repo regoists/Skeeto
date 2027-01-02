@@ -1,5 +1,7 @@
 #include "menu/pages/skeeto_platform_menu.h"
-#include "bus/skeeto_proxy_bridge.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "menu/shell/skeeto_menu_navigate.h"
+#include "settings/skeeto_settings_save_schedule.h"
 
 bool PlatformMenuKey(int digit) {
 	if (g_menuPage == kMenuPageBackItems) {

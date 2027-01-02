@@ -7,14 +7,9 @@
 extern void* g_engine;
 extern std::atomic_bool g_run;
 #include "menu/shell/skeeto_menu_navigate.h"
-extern int g_menuPage;
 
 bool SkeetoFeaturesOn();
 bool MenuEnsureSurf();
-bool HudMenuPage(int page);
-bool HudLayoutPeer(bool opt, int page);
-bool HudCustomHidden();
-bool HudWantsDraw(bool opt, int page);
 bool ListenDetectHost();
 const char* ReadMpGamemode();
 void* FindCvarVar(const char* name);

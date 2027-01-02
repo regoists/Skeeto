@@ -6,7 +6,5 @@
 bool CmdLineHasFlag(const char* flag);
 void ElimInvalidateFont();
 
-extern unsigned long g_hudFont;
-extern unsigned long g_hudSubFont;
 extern bool g_sktUiReloadRequest;
 extern bool g_sktUiVideoRequest;

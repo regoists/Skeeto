@@ -1,11 +1,12 @@
 #pragma once
 #include "bus/skeeto_host.h"
+#include "menu/shell/skeeto_menu_navigate.h"
+#include "settings/skeeto_menu_shell_settings.h"
 #include "settings/skeeto_hud_visibility.h"
 #include "menu/shell/skeeto_menu_page.h"
 #include "menu/shell/skeeto_menu_layout.h"
 #include "menu/shell/skeeto_menu_route_dispatch.h"
 #include "menu/shell/skeeto_menu_shell_externs.h"
-#include "bus/skeeto_proxy_bridge.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "shared/ui_ids/common.generated.h"
 #include "shared/ui_ids/menu.generated.h"

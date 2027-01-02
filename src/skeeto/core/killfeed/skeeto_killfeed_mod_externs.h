@@ -5,4 +5,3 @@
 extern bool g_killFeedCs2ModIcons;
 
 bool CvarWriteValue(const char* name, const char* value);
-bool HudCustomHidden();

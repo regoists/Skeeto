@@ -15,7 +15,6 @@ extern std::atomic<bool> g_paintConnected;
 
 extern std::atomic_bool g_listenHost;
 inline bool ListenIsHost() { return g_listenHost.load(std::memory_order_relaxed); }
-extern std::atomic<DWORD> g_paintLastDtMs;
 
 int ConVarReadIntBounded(void* var, int lo, int hi);
 void EnsureServerGameHooks();

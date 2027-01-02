@@ -1,5 +1,9 @@
 #include "menu/pages/skeeto_xhair_menu.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
+#include "shared/skeeto_bounded_step.h"
+#include "menu/shell/skeeto_menu_input_runtime.h"
+#include "menu/shell/skeeto_menu_navigate.h"
+#include "settings/skeeto_settings_save_schedule.h"
 #include "view/skeeto_xhair_engine.h"
 #include "view/skeeto_xhair_runtime.h"
 #include "clientux/system/skeeto_force_cvars.h"
@@ -380,4 +384,3 @@ bool XhairMenuKey(int digit) {
 	}
 	return false;
 }
-

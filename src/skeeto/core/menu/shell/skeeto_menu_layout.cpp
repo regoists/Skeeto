@@ -2,6 +2,7 @@
 #include <algorithm>
 #include "menu/shell/skeeto_menu_shell_externs.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "settings/skeeto_menu_shell_settings.h"
 #include "bus/skeeto_game_window.h"
 
 // Design size (logical). Scale fit uses this reference; painted panel height is content-driven.

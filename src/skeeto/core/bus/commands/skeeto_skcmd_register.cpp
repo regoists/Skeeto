@@ -2,7 +2,8 @@
 #include "bus/commands/skeeto_skcmd_register.h"
 #include "bus/commands/skeeto_skcmd_decls.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
-#include "bus/skeeto_proxy_bridge.h"
+#include "bus/skeeto_host.h"
+#include "settings/skeeto_settings_save_schedule.h"
 #include "shared/skeeto_fcvar_bits.h"
 #include "menu/shell/skeeto_menu_shell_externs.h"
 #include "view/skeeto_freecam_fpb.h"
@@ -284,4 +285,3 @@ void EnsureDefaultMenuBind() {
 	SaveSettings();
 	Log("menu: first-run bind [ \"skeeto_menu\"");
 }
-

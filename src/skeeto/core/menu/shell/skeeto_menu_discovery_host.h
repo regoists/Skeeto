@@ -1,5 +1,8 @@
 #pragma once
 #include "shared/ui_ids/menu.generated.h"
+#include "menu/shell/skeeto_menu_navigate.h"
+#include "settings/skeeto_menu_shell_settings.h"
+#include "bus/helpers/skeeto_surf_helpers.h"
 // Paint-thread search navigation. State lives in skeeto_menu_discovery_runtime.cpp.
 // MenuDiscoveryPaint stays here so the menu paint TU can instantiate it.
 #include "menu/shell/skeeto_menu_discovery_runtime.h"
@@ -7,7 +10,6 @@
 #include "menu/shell/skeeto_menu_discovery_descriptions.h"
 #include "menu/shell/skeeto_menu_catalog.generated.inc"
 #include "menu/shell/skeeto_menu_layout.h"
-#include "bus/skeeto_proxy_bridge.h"
 #include <atomic>
 
 using MenuSearchIndex = skmenufind::Index<_countof(kMenuDiscoveryEntries)>;

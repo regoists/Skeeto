@@ -4,8 +4,9 @@
 #if !defined(SKEETO_CLIENT_RUNTIME_MENU_IDS)
 #include "menu/shell/skeeto_menu_pages.h"
 #endif
-#include "bus/skeeto_proxy_bridge.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "menu/shell/skeeto_menu_navigate.h"
+#include "menu/shell/skeeto_menu_layout.h"
 #include "shared/ui_ids/common.generated.h"
 #include "shared/ui_ids/team.generated.h"
 #include "skeeto_version.generated.h"
@@ -141,4 +142,3 @@ void TeamHealthMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, C
 		footer();
 	
 }
-

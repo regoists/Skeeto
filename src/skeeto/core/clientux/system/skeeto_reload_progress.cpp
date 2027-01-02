@@ -1,5 +1,6 @@
 #include "clientux/system/skeeto_reload_progress.h"
 #include "bus/skeeto_host.h"
+#include "bus/helpers/skeeto_entity_handle.h"
 #include "bus/engine/skeeto_netvars.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include <cstring>

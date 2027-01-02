@@ -4,11 +4,11 @@
 #include "hud/world/skeeto_survivor_mark_art.h"
 #include "clientux/scan/skeeto_clientux_scan.h"
 #include "bus/skeeto_host.h"
+#include "bus/helpers/skeeto_entity_handle.h"
 #include "bus/engine/skeeto_netvars.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
-#include "bus/skeeto_proxy_bridge.h"
 #include "shared/ui_ids/world.generated.h"
 
 #include <Windows.h>

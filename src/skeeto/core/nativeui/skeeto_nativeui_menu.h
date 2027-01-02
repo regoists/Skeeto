@@ -1,7 +1,7 @@
 #pragma once
 #include "shared/ui_ids/common.generated.h"
+#include "menu/shell/skeeto_menu_pages.h"
 #include "shared/ui_ids/interface.generated.h"
-#include "bus/skeeto_proxy_bridge.h"
 #include "menu/shell/skeeto_menu_navigate.h"
 #include "menu/shell/skeeto_menu_page.h"
 #include "settings/skeeto_nativeui_settings.h"

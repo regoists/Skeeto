@@ -4,6 +4,8 @@
 
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
+#include "menu/shell/skeeto_menu_hud_preview.h"
+#include "bus/helpers/skeeto_entity_handle.h"
 #include "hud/shared/skeeto_hud_layout.h"
 #include "bus/skeeto_paint_boundary.h"
 #include "bus/engine/skeeto_netvars.h"

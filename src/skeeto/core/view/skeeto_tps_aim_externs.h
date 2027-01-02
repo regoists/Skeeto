@@ -9,7 +9,6 @@ extern void* g_entlist;
 extern void* g_trace;
 extern void* g_cvar;
 extern std::atomic<bool> g_run;
-extern std::atomic<bool> g_mapEnterGameThreadResetPending;
 extern std::atomic_bool g_hudTransitionQuiet;
 extern bool g_idleViewArmed;
 extern bool g_idleViewCapturePending;

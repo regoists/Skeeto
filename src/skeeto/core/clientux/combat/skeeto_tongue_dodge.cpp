@@ -6,6 +6,7 @@
 #include "bus/helpers/skeeto_memread.h"
 #include "bus/skeeto_game_window.h"
 #include "bus/skeeto_host.h"
+#include "bus/helpers/skeeto_entity_handle.h"
 #include "platform/skeeto_player_resource.h"
 #include "settings/skeeto_settings_registry.h"
 #include "ui_main/skeeto_mainui_background.h"

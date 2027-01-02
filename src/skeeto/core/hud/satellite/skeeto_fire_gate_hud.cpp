@@ -5,6 +5,7 @@
 #include "hud/satellite/skeeto_fire_gate_hud_bus_externs.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "bus/skeeto_host.h"
+#include "menu/shell/skeeto_menu_hud_preview.h"
 #include "hud/shared/skeeto_hud_layout.h"
 #include "clientux/system/skeeto_reload_progress.h"
 #include "bus/helpers/skeeto_surf_helpers.h"

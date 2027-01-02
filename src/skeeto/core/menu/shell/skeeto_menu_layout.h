@@ -24,7 +24,6 @@ extern bool g_menuLayoutDry;
 extern unsigned long g_menuFont;
 extern int g_menuFontTall;
 extern int g_menuFontFlags;
-extern int g_uiFont;
 extern int g_uiOutline;
 
 void MenuUpdateScale();

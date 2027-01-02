@@ -1,6 +1,7 @@
 #include "bus/helpers/skeeto_weapon_readout.h"
 #include "hud/ammo/skeeto_weapon_capacity.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/helpers/skeeto_entity_handle.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "bus/engine/skeeto_netvars.h"
 #include "shared/skeeto_recv_proxy.h"

@@ -1,4 +1,5 @@
 #include "bus/skeeto_host.h"
+#include "bus/helpers/skeeto_entity_handle.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/helpers/skeeto_memread.h"
 #include <cstdint>

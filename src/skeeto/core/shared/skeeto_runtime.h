@@ -3,6 +3,7 @@
 #include <atomic>
 #include <cstddef>
 
+bool DebugLogWanted();
 void Log(const char* fmt, ...);
 // Only stable, non-personal event codes. Never pass user data.
 void RuntimeEvent(const char* module, const char* event);

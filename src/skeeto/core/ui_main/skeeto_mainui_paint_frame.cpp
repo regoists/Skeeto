@@ -6,7 +6,6 @@
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "bus/skeeto_host.h"
 #include "bus/skeeto_hub_menu_externs.h"
-#include "bus/skeeto_proxy_bridge.h"
 #include "platform/skeeto_background_externs.h"
 #include "ui_esc/skeeto_escui_platform.h"
 #include "ui_main/skeeto_mainui_editor_host.h"

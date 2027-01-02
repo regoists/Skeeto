@@ -14,6 +14,7 @@
 #include "clientux/listen/skeeto_listen_local.h"
 #include "shared/skeeto_fcvar_bits.h"
 #include "bus/skeeto_host.h"
+#include "menu/shell/skeeto_menu_input_runtime.h"
 #include "settings/skeeto_hud_visibility.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "ui_main/skeeto_mainui_services.h"

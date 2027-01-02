@@ -9,14 +9,11 @@ extern void* g_engine;
 extern void* g_entlist;
 extern void* g_engineSound;
 extern std::atomic_bool g_run;
-extern unsigned long g_hudFont;
 
 bool SkeetoFeaturesOn();
 bool EngInGame();
 bool MenuEnsureSurf();
 void SurfEnsureHudFont();
-bool HudMenuPage(int page);
-bool HudLayoutPeer(bool opt, int page);
 bool PtrCommitted(const void* p);
 int EngLocal();
 int EngPlayerForUserID(int id);

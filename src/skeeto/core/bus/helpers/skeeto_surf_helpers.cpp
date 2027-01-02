@@ -5,8 +5,9 @@
 #include "hud/shared/skeeto_hud_layout.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
+#include "hud/shared/skeeto_status_fonts.h"
+#include "settings/skeeto_menu_shell_settings.h"
 #include "bus/skeeto_paint_boundary.h"
-#include "bus/skeeto_proxy_bridge.h"
 #include "shared/skeeto_runtime.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "platform/skeeto_vgui_panel.h"
@@ -24,8 +25,6 @@
 
 extern int g_elimFont, g_elimLang;
 extern int g_hudFontLang;
-extern unsigned long g_hudSubFont;
-extern int g_hudSubFontTall;
 extern int g_uiSizePct;
 
 void* g_surf = nullptr;

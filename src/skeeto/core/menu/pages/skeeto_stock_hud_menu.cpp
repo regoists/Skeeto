@@ -1,13 +1,17 @@
 #include "menu/pages/skeeto_stock_hud_menu.h"
-#include "bus/skeeto_proxy_bridge.h"
 #include "hud/satellite/skeeto_killstreak_hud.h"
 #include "hud/satellite/skeeto_killstreak_hud_externs.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
+#include "shared/skeeto_runtime.h"
+#include "menu/shell/skeeto_menu_hud_scale.h"
+#include "shared/skeeto_bounded_step.h"
+#include "menu/shell/skeeto_menu_page.h"
+#include "menu/shell/skeeto_menu_navigate.h"
+#include "settings/skeeto_settings_save_schedule.h"
 #include "hud/shared/skeeto_hud_layout.h"
 #include "clientux/combat/skeeto_hit_feedback.h"
 #include "hud/satellite/skeeto_hud.h"
-#include "menu/pages/skeeto_local_listen_menu_externs.h"
 
 bool StockHudMenuKey(int digit) {
 	if (g_menuPage == kMenuPageHideVanillaHud) {
@@ -62,18 +66,18 @@ bool KillStreakHudMenuAdjust(int dir) {
 	} else if (selected && selected->action == KillStreakHudMenuAction::CycleStyle) {
 		CycleKillStreakHudStyle(dir);
 		SaveSettings();
-	} else if (MenuCtrlHeldBridge()) {
+	} else if ((GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0) {
 		g_killStreakHudFontCount = ClampAdd(g_killStreakHudFontCount, dir * kHudFontStep, kHudFontMin, kHudFontMax);
 		g_killStreakCountFont = 0;
 		HudClampFont(&g_killStreakHudFontCount);
 		SaveSettings();
-	} else if (MenuShiftHeldBridge()) {
+	} else if (MenuFontAdjustHeld()) {
 		g_killStreakHudFontTitle = ClampAdd(g_killStreakHudFontTitle, dir * kHudFontStep, kHudFontMin, kHudFontMax);
 		g_killStreakTitleFont = 0;
 		HudClampFont(&g_killStreakHudFontTitle);
 		SaveSettings();
 	} else {
-		MenuBumpHudScaleBridge(&g_killStreakHudScale, dir * kHudScaleStep);
+		MenuBumpHudScale(g_killStreakHudScale, dir * kHudScaleStep);
 	}
 	return true;
 }

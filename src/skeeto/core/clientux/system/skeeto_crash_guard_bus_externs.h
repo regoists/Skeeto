@@ -1,7 +1,7 @@
 #pragma once
 #include "shared/skeeto_perf_guard_externs.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
 #include "platform/skeeto_cache_offload.h"
-#include "bus/skeeto_proxy_bridge.h"
 #include <Windows.h>
 #include <atomic>
 

@@ -9,8 +9,9 @@
 #include "menu/shell/skeeto_menu_page.h"
 #include "menu/shell/skeeto_menu_pages.h"
 #include "shared/ui_ids/feedback.generated.h"
-#include "bus/skeeto_proxy_bridge.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "menu/shell/skeeto_menu_navigate.h"
+#include "menu/shell/skeeto_menu_layout.h"
 #include "clientux/combat/skeeto_style.h"
 #include "menu/shell/skeeto_menu_shell_externs.h"
 

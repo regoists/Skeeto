@@ -4,6 +4,11 @@
 #include "hud/world/skeeto_director_phase_hud_externs.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
+#include "menu/shell/skeeto_menu_hud_scale.h"
+#include "shared/skeeto_bounded_step.h"
+#include "menu/shell/skeeto_menu_page.h"
+#include "menu/shell/skeeto_menu_navigate.h"
+#include "settings/skeeto_settings_save_schedule.h"
 #include "hud/shared/skeeto_hud_layout.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "settings/skeeto_memory_si_settings.h"
@@ -577,13 +582,6 @@ bool WorldNoticeHudMenuKey(int digit) {
 	return false;
 }
 
-static void MenuBumpHudScaleLocal(int* scale, int delta) {
-	if (!scale) return;
-	*scale = ClampAdd(*scale, delta, kHudScaleMin, kHudScaleMax);
-	*scale = HudClampScale(*scale);
-	SaveSettings();
-}
-
 static bool DirectorHudMenuAdjustImpl(int dir) {
 	if (g_menuPage != kMenuPageDirectorHud) return false;
 
@@ -592,7 +590,7 @@ static bool DirectorHudMenuAdjustImpl(int dir) {
 			g_dirFont = 0;
 			HudClampFont(&g_dirHudFont);
 			SaveSettings();
-		} else MenuBumpHudScaleLocal(&g_dirHudScale, dir * kHudScaleStep);
+		} else MenuBumpHudScale(g_dirHudScale, dir * kHudScaleStep);
 		return true;
 }
 
@@ -610,7 +608,7 @@ static bool DirectorPhaseHudMenuAdjustImpl(int dir) {
 			DirectorPhaseHudInvalidateFont();
 			ClampDirectorPhaseHud();
 			SaveSettings();
-		} else MenuBumpHudScaleLocal(&g_dirPhaseHudScale, dir * kHudScaleStep);
+		} else MenuBumpHudScale(g_dirPhaseHudScale, dir * kHudScaleStep);
 		return true;
 }
 
@@ -623,7 +621,7 @@ static bool WitchStartleHudMenuAdjustImpl(int dir) {
 			WitchStartleHudInvalidateFont();
 			ClampWitchStartleHud();
 			SaveSettings();
-		} else MenuBumpHudScaleLocal(&g_witchStartleHudScale, dir * kHudScaleStep);
+		} else MenuBumpHudScale(g_witchStartleHudScale, dir * kHudScaleStep);
 		return true;
 }
 
@@ -659,7 +657,7 @@ static bool TankRockNoticeMenuAdjustImpl(int dir) {
 			TankRockNoticeHudInvalidateFont();
 			ClampTankRockNoticeHud();
 			SaveSettings();
-		} else MenuBumpHudScaleLocal(&g_tankRockNoticeHudScale, dir * kHudScaleStep);
+		} else MenuBumpHudScale(g_tankRockNoticeHudScale, dir * kHudScaleStep);
 		return true;
 }
 
@@ -670,7 +668,7 @@ static bool SiPresenceHudMenuAdjustImpl(int dir) {
 			g_siPresenceHudFont = ClampAdd(g_siPresenceHudFont, dir * kHudFontStep, kHudFontMin, kHudFontMax);
 			g_siPresenceHudLayoutFont = g_siPresenceHudFont;
 			SaveSettings();
-		} else MenuBumpHudScaleLocal(&g_siPresenceHudScale, dir * kHudScaleStep);
+		} else MenuBumpHudScale(g_siPresenceHudScale, dir * kHudScaleStep);
 		return true;
 }
 
@@ -682,7 +680,7 @@ static bool TankTargetHudMenuAdjustImpl(int dir) {
 			TankTargetHudClamp();
 			SaveSettings();
 		} else {
-			MenuBumpHudScaleLocal(&g_tankTargetHudScale, dir * kHudScaleStep);
+			MenuBumpHudScale(g_tankTargetHudScale, dir * kHudScaleStep);
 			TankTargetHudClamp();
 		}
 		return true;
@@ -703,7 +701,7 @@ static bool DamageSourceHudMenuAdjustImpl(int dir) {
 			DamageSourceHudClamp();
 			SaveSettings();
 		} else {
-			MenuBumpHudScaleLocal(&g_damageSourceHudScale, dir * kHudScaleStep);
+			MenuBumpHudScale(g_damageSourceHudScale, dir * kHudScaleStep);
 			DamageSourceHudClamp();
 		}
 		return true;
@@ -719,7 +717,7 @@ static bool FriendlyFireHudMenuAdjustImpl(int dir) {
 		return true;
 	}
 
-		MenuBumpHudScaleLocal(&g_friendlyFireHudScale, dir * kHudScaleStep);
+		MenuBumpHudScale(g_friendlyFireHudScale, dir * kHudScaleStep);
 		FriendlyFireHudClamp();
 		return true;
 }
@@ -732,7 +730,7 @@ static bool SiAggroHudMenuAdjustImpl(int dir) {
 			SiAggroHudClamp();
 			SaveSettings();
 		} else {
-			MenuBumpHudScaleLocal(&g_siAggroHudScale, dir * kHudScaleStep);
+			MenuBumpHudScale(g_siAggroHudScale, dir * kHudScaleStep);
 			SiAggroHudClamp();
 		}
 		return true;
@@ -746,7 +744,7 @@ static bool WitchRageHudMenuAdjustImpl(int dir) {
 			WitchRageHudClamp();
 			SaveSettings();
 		} else {
-			MenuBumpHudScaleLocal(&g_witchRageHudScale, dir * kHudScaleStep);
+			MenuBumpHudScale(g_witchRageHudScale, dir * kHudScaleStep);
 			WitchRageHudClamp();
 		}
 		return true;
@@ -760,7 +758,7 @@ static bool BossDmgBoardHudMenuAdjustImpl(int dir) {
 			BossDmgBoardClamp();
 			SaveSettings();
 		} else {
-			MenuBumpHudScaleLocal(&g_bossDmgBoardHudScale, dir * kHudScaleStep);
+			MenuBumpHudScale(g_bossDmgBoardHudScale, dir * kHudScaleStep);
 			BossDmgBoardClamp();
 		}
 		return true;
@@ -774,7 +772,7 @@ static bool IgniteHudMenuAdjustImpl(int dir) {
 			IgniteHudClamp();
 			SaveSettings();
 		} else {
-			MenuBumpHudScaleLocal(&g_igniteHudScale, dir * kHudScaleStep);
+			MenuBumpHudScale(g_igniteHudScale, dir * kHudScaleStep);
 			IgniteHudClamp();
 		}
 		return true;
@@ -788,7 +786,7 @@ static bool WitchHpHudMenuAdjustImpl(int dir) {
 			WitchHpHudClamp();
 			SaveSettings();
 		} else {
-			MenuBumpHudScaleLocal(&g_witchHpHudScale, dir * kHudScaleStep);
+			MenuBumpHudScale(g_witchHpHudScale, dir * kHudScaleStep);
 			WitchHpHudClamp();
 		}
 		return true;
@@ -807,7 +805,7 @@ bool WorldNoticeHudMenuAdjust(int dir) {
 		if (MenuFontAdjustHeld()) {
 			boss.font = ClampAdd(boss.font, dir * kHudFontStep, kHudFontMin, kHudFontMax);
 			SaveSettings();
-		} else MenuBumpHudScaleLocal(&boss.scale, dir * kHudScaleStep);
+		} else MenuBumpHudScale(boss.scale, dir * kHudScaleStep);
 		return true;
 	}
 	if (SiPresenceHudMenuAdjustImpl(dir)) return true;
@@ -821,4 +819,3 @@ bool WorldNoticeHudMenuAdjust(int dir) {
 	if (WitchHpHudMenuAdjustImpl(dir)) return true;
 	return false;
 }
-

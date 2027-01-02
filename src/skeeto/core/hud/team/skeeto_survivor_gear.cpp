@@ -1,6 +1,7 @@
 #include "hud/team/skeeto_survivor_gear.h"
 #include "bus/engine/skeeto_netvars.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/helpers/skeeto_entity_handle.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "bus/helpers/skeeto_weapon_readout.h"
 #include "clientux/listen/skeeto_listen_local.h"

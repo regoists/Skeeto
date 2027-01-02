@@ -2,6 +2,7 @@
 #include "clientux/scan/skeeto_clientux_scan.h"
 #include "clientux/scan/skeeto_clientux_scan_externs.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/helpers/skeeto_entity_handle.h"
 #include "bus/helpers/skeeto_memread.h"
 
 namespace scan_glow {

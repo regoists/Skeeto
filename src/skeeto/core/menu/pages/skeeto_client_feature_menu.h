@@ -4,11 +4,12 @@
 #include "hud/shared/skeeto_interaction_skin.h"
 #include "menu/pages/skeeto_interaction_style_menu.h"
 #include "menu/shell/skeeto_menu_page.h"
-#include "bus/skeeto_proxy_bridge.h"
 #include "settings/skeeto_hud_visibility.h"
 #include "clientux/system/skeeto_bot_names.h"
 #include "hud/world/skeeto_world_notice.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "menu/shell/skeeto_menu_navigate.h"
+#include "menu/shell/skeeto_menu_layout.h"
 #include "shared/ui_ids/client.generated.h"
 #include "shared/ui_ids/common.generated.h"
 #include "skeeto_version.generated.h"
@@ -881,4 +882,3 @@ void SiHeadMarkMenuPaint(Line line, Rule rule, Footer footerNav,
 
 bool WorldHudPagesMenuKey(int digit);
 bool WorldHudPagesMenuAdjust(int dir);
-

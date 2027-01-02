@@ -2,6 +2,8 @@
 #include "clientux/combat/skeeto_attack_attribution.h"
 #include "settings/skeeto_clientux_settings.h"
 #include "bus/skeeto_host.h"
+#include "bus/skeeto_paint_snapshot.h"
+#include "bus/helpers/skeeto_entity_handle.h"
 #include "settings/skeeto_hit_feedback_settings.h"
 #include "settings/skeeto_elim_hud_settings.h"
 #include "chapstats/skeeto_chapstats_events.h"

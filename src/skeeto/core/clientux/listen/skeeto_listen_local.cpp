@@ -4,10 +4,10 @@
 #include "settings/skeeto_listen_local_settings.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
+#include "bus/skeeto_paint_snapshot.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "shared/skeeto_runtime.h"
 #include "shared/skeeto_fcvar_bits.h"
-#include "bus/skeeto_proxy_bridge.h"
 #include <Windows.h>
 #include <atomic>
 #include <cmath>

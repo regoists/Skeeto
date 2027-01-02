@@ -3,11 +3,11 @@
 #include "tab/skeeto_tab_board_state.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
+#include "settings/skeeto_hud_gate_settings.h"
 
 #include <cstdio>
 
 extern std::atomic_bool g_paintGameUiVisible;
-bool HudCustomHidden();
 
 static bool g_optTabBoard = false;
 static int g_tabBoardDoubleMs = 280; // double-tap window; INI only (tab_board_double_ms=150..600)

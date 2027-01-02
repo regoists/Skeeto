@@ -1,6 +1,10 @@
 #include "menu/pages/skeeto_voice_menu.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
+#include "menu/shell/skeeto_menu_hud_scale.h"
+#include "shared/skeeto_bounded_step.h"
+#include "menu/shell/skeeto_menu_navigate.h"
+#include "settings/skeeto_settings_save_schedule.h"
 #include "hud/shared/skeeto_hud_layout.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "menu/shell/skeeto_menu_page.h"
@@ -76,13 +80,6 @@ bool VoiceHudMenuKey(int digit) {
 	return false;
 }
 
-static void MenuBumpHudScaleLocal(int* scale, int delta) {
-	if (!scale) return;
-	*scale = ClampAdd(*scale, delta, kHudScaleMin, kHudScaleMax);
-	*scale = HudClampScale(*scale);
-	SaveSettings();
-}
-
 static bool VoiceHudMenuAdjustImpl(int dir) {
 	if (g_menuPage != kMenuPageVoiceHud) return false;
 
@@ -92,7 +89,7 @@ static bool VoiceHudMenuAdjustImpl(int dir) {
 			VoiceHudInvalidateFont();
 			ClampVoiceHud();
 			SaveSettings();
-		} else MenuBumpHudScaleLocal(&g_voiceHudScale, dir * kHudScaleStep);
+		} else MenuBumpHudScale(g_voiceHudScale, dir * kHudScaleStep);
 		return true;
 }
 
@@ -104,7 +101,7 @@ static bool BwSelfHudMenuAdjustImpl(int dir) {
 		SaveSettings();
 		return true;
 	}
-	MenuBumpHudScaleLocal(&g_bwSelfHudScale, dir * kHudScaleStep);
+	MenuBumpHudScale(g_bwSelfHudScale, dir * kHudScaleStep);
 	return true;
 }
 
@@ -113,4 +110,3 @@ bool VoiceHudMenuAdjust(int dir) {
 	if (BwSelfHudMenuAdjustImpl(dir)) return true;
 	return false;
 }
-

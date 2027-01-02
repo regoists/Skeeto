@@ -199,6 +199,11 @@
 #include "platform/skeeto_workshop.h"
 #include "clientux/combat/skeeto_attack_attribution.h"
 #include "bus/skeeto_host.h"
+#include "menu/shell/skeeto_menu_hud_preview.h"
+#include "menu/shell/skeeto_menu_navigate.h"
+#include "bus/skeeto_paint_snapshot.h"
+#include "hud/shared/skeeto_status_fonts.h"
+#include "menu/shell/skeeto_menu_layout.h"
 #include "settings/skeeto_hud_visibility.h"
 #include "bus/skeeto_paint_boundary.h"
 #include "hud/world/skeeto_map_hud.h"
@@ -453,34 +458,6 @@ int g_optSfxVol = 100;
 // g_optIcon / hit_mode / style channels -> skeeto_hit_feedback_settings.*
 // g_optBossHitActiveOnly → skeeto_clientux_settings.*
 // skeeto_particle_* -> skeeto_hit_feedback_settings.*
-bool HudMenuPage(int page) {
-	return g_menuVisible && !g_menuParked && g_menuPage == page;
-}
-
-bool LastMusicMenuActive() { return HudMenuPage(kMenuPageLastMusic); }
-
-// HUD position-preview rules (keep when adding new screen HUDs):
-// 1) Own settings page: always draw with demo rows (HudMenuPage), even if the
-//    option is currently off — so users can place it before enabling.
-// 2) Peer layout preview: while ANY HudLayoutSubPage is open, every ENABLED
-//    HUD in that list also draws (HudWantsDraw + opt). Those peers must fill
-//    demo/fake rows via HudLayoutPeer(...), otherwise an empty live buffer
-//    makes the panel invisible during position nudges.
-// 3) Large panels (TAB 80/82, chapter stats 81/83/94/95) stay OUT of
-//    HudLayoutSubPage so they do not auto-stack when adjusting other HUDs;
-//    they only preview on their own pages (or held-key live view).
-// 4) Chapter score toast HUD (93) is in the list; when that page is open the
-//    Paint path may draw the big chapter/TAB panel underneath first.
-bool HudWantsDraw(bool opt, int page) {
-	if (HudMenuPage(page)) return true;
-	if (HudLayoutSubPage() && opt) return true;
-	return opt;
-}
-
-bool HudLayoutPeer(bool opt, int page) {
-	return HudLayoutSubPage() && opt && !HudMenuPage(page);
-}
-
 bool SkeetoFeaturesOn();
 
 std::atomic<HWND> g_gameHwnd{nullptr};
@@ -674,22 +651,6 @@ int g_hudFontLang = -1;
 unsigned long g_hudSubFont = 0;
 int g_hudSubFontTall = 0;
 
-static bool MenuFontKeyHeld() {
-	return (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0
-		|| (GetAsyncKeyState(VK_LSHIFT) & 0x8000) != 0
-		|| (GetAsyncKeyState(VK_RSHIFT) & 0x8000) != 0
-		|| (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0
-		|| (GetAsyncKeyState(VK_LCONTROL) & 0x8000) != 0
-		|| (GetAsyncKeyState(VK_RCONTROL) & 0x8000) != 0;
-}
-
-static bool MenuShiftHeld() {
-	return MenuFontKeyHeld();
-}
-static bool MenuCtrlHeld() {
-	return (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
-}
-
 void ElimInvalidateFont() {
 	g_hudFont = 0;
 	g_hudFontTall = 0;
@@ -776,26 +737,6 @@ static void SaveStartupSettings(const char* path) {
 
 static void PumpDeferredSettings() {
 	if (ConsumeDeferredSettingsSaveIfDue()) SaveSettings();
-}
-
-static int CycleWrap(int v, int lo, int hi) {
-	int n = v + 1;
-	if (n > hi) n = lo;
-	return n;
-}
-
-static int CycleWrapDir(int v, int lo, int hi, int dir) {
-	if (hi < lo) return lo;
-	if (v < lo || v > hi) v = lo;
-	if (dir < 0) return v <= lo ? hi : v - 1;
-	return v >= hi ? lo : v + 1;
-}
-
-int ClampAdd(int v, int d, int lo, int hi) {
-	v += d;
-	if (v < lo) v = lo;
-	if (v > hi) v = hi;
-	return v;
 }
 
 // dx/dy are screen-space (right/down positive).
@@ -2511,21 +2452,6 @@ void MainUiMenuPaintEngine() { MenuPaintEngine(); }
 void MenuPaintCrashMark() { CrashMark(kBcMenu); }
 void MainUiMenuPollPaintKeys() { MenuPollPaintKeys(); }
 void MainUiMenuTick() { MenuTick(); }
-
-static void MenuBumpHudScale(int* scale, int delta) {
-	if (!scale) return;
-	*scale = ClampAdd(*scale, delta, kHudScaleMin, kHudScaleMax);
-	*scale = HudClampScale(*scale);
-	SaveSettings();
-}
-
-void MenuBumpHudScaleBridge(int* scale, int delta) {
-	MenuBumpHudScale(scale, delta);
-}
-
-bool MenuShiftHeldBridge() { return MenuShiftHeld(); }
-bool MenuCtrlHeldBridge() { return MenuCtrlHeld(); }
-int CycleWrapBridge(int v, int lo, int hi) { return CycleWrap(v, lo, hi); }
 
 int CmdArgC(const int* cmd) {
 	if (!cmd) return 0;

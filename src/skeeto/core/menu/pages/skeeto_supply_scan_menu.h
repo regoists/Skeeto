@@ -10,8 +10,10 @@
 #include "clientux/system/skeeto_no_corpse.h"
 #include "clientux/system/skeeto_no_corpse_externs.h"
 #include "shared/skeeto_perf_guard_externs.h"
-#include "menu/pages/skeeto_local_listen_menu_externs.h"
 #include "bus/skeeto_host.h"
+#include "menu/shell/skeeto_menu_navigate.h"
+#include "menu/shell/skeeto_menu_layout.h"
+#include "menu/shell/skeeto_menu_pages.h"
 
 enum class SupplyScanMenuAction : unsigned char {
 	Toggle, AdjustRadius, AdjustHold, ColorHealth, ColorAmmo, ColorThrow, ColorWeapon, ToggleSound, ToggleFx,

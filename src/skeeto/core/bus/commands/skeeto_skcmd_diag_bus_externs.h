@@ -9,13 +9,10 @@ void ConEcho(const char* s);
 
 extern std::atomic_bool g_paintInGame;
 extern std::atomic_bool g_paintLoading;
-extern std::atomic_bool g_mapEnterGameThreadResetPending;
 extern std::atomic_bool g_mapEnterCvarReapplyPending;
-extern std::atomic<DWORD> g_paintLastDtMs;
 extern unsigned g_texXhairInvalidations;
 extern DWORD g_overlayClearAt;
 extern std::atomic_uint32_t g_clientUiWaitFaults;
 extern std::atomic_bool g_holdSemiHookAlive;
-extern int g_handleLookupState;
 
 DWORD OverlayUiLastShutdownWait();

@@ -1,4 +1,5 @@
 #include "bus/skeeto_host.h"
+#include "settings/skeeto_settings_save_schedule.h"
 #include "bus/engine/skeeto_netvars.h"
 #include "clientux/system/skeeto_spotlight.h"
 #include "shared/skeeto_trace_types.h"
@@ -19,7 +20,6 @@ float SpotlightClampedOffset(const float* eye);
 // Do not SaveSettings/ClientCmd from Tick. Menu/SkCmd stay in proxy.
 
 void Log(const char* fmt, ...);
-void SaveSettings();
 extern std::atomic<bool> g_paintInGame;
 extern std::atomic<bool> g_paintLoading;
 

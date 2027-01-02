@@ -3,6 +3,12 @@
 #include "shared/ui_ids/script.generated.h"
 #include "settings/skeeto_settings_save_schedule.h"
 #include "bus/skeeto_host.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/helpers/skeeto_surf_helpers.h"
+#include "menu/shell/skeeto_menu_input_runtime.h"
+#include "menu/shell/skeeto_menu_navigate.h"
+#include "settings/skeeto_menu_shell_settings.h"
+#include "menu/shell/skeeto_menu_pages.h"
 
 unsigned g_pluginMenuSlot = 0;
 unsigned g_pluginMenuDepth = 0;

@@ -13,12 +13,12 @@
 #include <string>
 #include <vector>
 
-#include "bus/skeeto_proxy_bridge.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/helpers/skeeto_surf_helpers.h"
+#include "menu/shell/skeeto_menu_hud_preview.h"
 #include "menu/shell/skeeto_menu_pages.h"
 #include "menu/shell/skeeto_menu_page.h"
 #include "menu/shell/skeeto_menu_route_dispatch.h"
-bool HudLayoutSubPage();
-bool HudMenuPage(int page);
 #include "menu/shell/skeeto_menu_paint_engine.h"
 #include "menu/shell/skeeto_menu_input_runtime.h"
 #include "menu/shell/skeeto_menu_layout.h"
@@ -48,8 +48,6 @@ bool HudMenuPage(int page);
 extern std::atomic_bool g_paintInGame;
 
 extern std::atomic_bool g_run;
-extern bool g_menuVisible, g_menuParked;
-extern int g_menuPage, g_menuSub;
 
 // ---- recorded effects -------------------------------------------------------------
 static int s_saves;

@@ -5,10 +5,11 @@
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "bus/skeeto_host.h"
+#include "menu/shell/skeeto_menu_navigate.h"
+#include "bus/skeeto_paint_snapshot.h"
 #include "bus/skeeto_hub_menu_externs.h"
 #include "ui_main/skeeto_mainui_paint_state.h"
 #include "ui_main/skeeto_mainui_shell_state.h"
-#include "bus/skeeto_proxy_bridge.h"
 #include "chapstats/skeeto_chapstats_score_config.h"
 #include "clientux/listen/skeeto_listen_local_externs.h"
 #include "clientux/system/skeeto_catalog_precache_externs.h"
@@ -45,7 +46,6 @@
 #include "menu/shell/skeeto_menu_shell_externs.h"
 #include "clientux/system/skeeto_sound_volume_defs.h"
 #include "clientux/system/skeeto_sound_volume_runtime.h"
-#include "bus/skeeto_proxy_bridge.h"
 #include "clientux/music/skeeto_last_music.h"
 #include "clientux/music/skeeto_safe_music.h"
 
@@ -858,6 +858,3 @@ bool MainUiEditorResizeHit(int action, int x, int y) {
     }
     return false;
 }
-
-
-

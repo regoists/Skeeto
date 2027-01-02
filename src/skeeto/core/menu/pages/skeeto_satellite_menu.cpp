@@ -2,6 +2,11 @@
 #include "clientux/system/skeeto_throw_land.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
+#include "menu/shell/skeeto_menu_hud_scale.h"
+#include "shared/skeeto_bounded_step.h"
+#include "menu/shell/skeeto_menu_page.h"
+#include "menu/shell/skeeto_menu_navigate.h"
+#include "settings/skeeto_settings_save_schedule.h"
 #include "hud/shared/skeeto_hud_layout.h"
 #include "hud/satellite/skeeto_interact_hud.h"
 #include "hud/satellite/skeeto_revive_hud.h"
@@ -221,13 +226,6 @@ bool ShoveHudMenuKey(int digit) { return ShoveHudMenuKeyImpl(digit); }
 
 bool HazardHudMenuKey(int digit) { return HazardHudMenuKeyImpl(digit); }
 
-static void MenuBumpHudScaleLocal(int* scale, int delta) {
-	if (!scale) return;
-	*scale = ClampAdd(*scale, delta, kHudScaleMin, kHudScaleMax);
-	*scale = HudClampScale(*scale);
-	SaveSettings();
-}
-
 static bool AdrenalineHudMenuAdjustImpl(int dir) {
 	if (g_menuPage != kMenuPageAdrenalineHud) return false;
 
@@ -236,7 +234,7 @@ static bool AdrenalineHudMenuAdjustImpl(int dir) {
 			AdrenHudInvalidateFont();
 			ClampAdrenHud();
 			SaveSettings();
-		} else MenuBumpHudScaleLocal(&g_adrenHudScale, dir * kHudScaleStep);
+		} else MenuBumpHudScale(g_adrenHudScale, dir * kHudScaleStep);
 		return true;
 }
 
@@ -254,7 +252,7 @@ static bool ShoveHudMenuAdjustImpl(int dir) {
 			ShoveHudInvalidateFont();
 			ClampShoveHud();
 			SaveSettings();
-		} else MenuBumpHudScaleLocal(&g_shoveHudScale, dir * kHudScaleStep);
+		} else MenuBumpHudScale(g_shoveHudScale, dir * kHudScaleStep);
 		return true;
 }
 
@@ -266,7 +264,7 @@ static bool HazardHudMenuAdjustImpl(int dir) {
 			HazHudInvalidateFont();
 			ClampHazHud();
 			SaveSettings();
-		} else MenuBumpHudScaleLocal(&g_hazHudScale, dir * kHudScaleStep);
+		} else MenuBumpHudScale(g_hazHudScale, dir * kHudScaleStep);
 		return true;
 }
 

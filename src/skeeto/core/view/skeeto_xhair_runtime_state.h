@@ -12,15 +12,10 @@ extern std::atomic_bool g_paintInGame;
 extern std::atomic_bool g_paintLoading;
 extern std::atomic_bool g_paintGameUiVisible;
 extern std::atomic_bool g_hudTransitionQuiet;
-extern std::atomic_int g_dbgLifeState;
-extern std::atomic_int g_dbgLocalTeam;
-extern std::atomic_int g_dbgObsMode;
 extern void* g_engine;
 
 void Log(const char* fmt, ...);
 void CrashMark(int bc);
 HWND FindGameWindow();
 bool SkeetoFeaturesOn();
-bool HudCustomHidden();
-bool HudMenuPage(int page);
 bool SurfGetScreenSize(int* w, int* h);

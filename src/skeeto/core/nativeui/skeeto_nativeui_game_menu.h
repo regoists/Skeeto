@@ -1,8 +1,8 @@
 #pragma once
 #include "menu/shell/skeeto_menu_row.h"
 #include "nativeui/skeeto_nativeui_menu.h"
-#include "bus/skeeto_proxy_bridge.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "menu/shell/skeeto_menu_navigate.h"
 #include "shared/ui_ids/interface.generated.h"
 #if !defined(SKEETO_CLIENT_RUNTIME_MENU_IDS)
 #include "menu/shell/skeeto_menu_pages.h"

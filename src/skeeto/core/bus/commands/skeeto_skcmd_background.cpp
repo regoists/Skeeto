@@ -1,4 +1,5 @@
 #include "bus/commands/skeeto_skcmd_helpers.h"
+#include "settings/skeeto_settings_save_schedule.h"
 #include "bus/commands/skeeto_skcmd_background_bus_externs.h"
 #include "platform/skeeto_background.h"
 #include "platform/skeeto_background_externs.h"

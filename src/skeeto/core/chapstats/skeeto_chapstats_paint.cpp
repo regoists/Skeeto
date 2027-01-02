@@ -2,6 +2,8 @@
 #include "shared/ui_ids/statistics.generated.h"
 
 #include "bus/helpers/skeeto_engine_helpers.h"
+#include "menu/shell/skeeto_menu_hud_preview.h"
+#include "settings/skeeto_hud_gate_settings.h"
 #include "bus/skeeto_paint_boundary.h"
 #include "hud/world/skeeto_map_hud.h"
 #include "chapstats/skeeto_chapstats_display.h"

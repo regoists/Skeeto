@@ -3,6 +3,9 @@
 #include <Windows.h>
 
 // Only the cancellation signal crosses threads. Menu state belongs to Paint.
+extern bool g_menuVisible;
+extern bool g_menuParked;
+
 void MenuWatchFocus(HWND game);
 void MenuParkInput();
 void MenuSuspendInput();

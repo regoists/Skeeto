@@ -13,6 +13,8 @@
 #include "bus/skeeto_paint_boundary.h"
 #include "hud/satellite/skeeto_revive_hud.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
+#include "menu/shell/skeeto_menu_hud_preview.h"
+#include "bus/skeeto_paint_snapshot.h"
 #include "bus/helpers/skeeto_model_lookup.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "platform/skeeto_player_resource.h"

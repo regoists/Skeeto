@@ -5,7 +5,6 @@
 #include "menu/shell/skeeto_menu_input_bus_externs.h"
 #include "menu/shell/skeeto_menu_discovery_runtime.h"
 #include "menu/shell/skeeto_menu_shell_externs.h"
-#include "bus/skeeto_proxy_bridge.h"
 #include "hud/shared/skeeto_hud_layout.h"
 #include "hud/world/skeeto_map_hud.h"
 #include "hud/satellite/skeeto_revive_hud.h"
@@ -26,6 +25,9 @@
 #include "settings/skeeto_overlay_hud_settings.h"
 #include "settings/skeeto_elim_hud_settings.h"
 #include "hud/satellite/skeeto_hud.h"
+#include "menu/shell/skeeto_menu_hud_preview.h"
+#include "shared/skeeto_bounded_step.h"
+#include "menu/shell/skeeto_menu_navigate.h"
 #include "hud/satellite/skeeto_cache_offload_hud.h"
 #include "hud/satellite/skeeto_elim_hud.h"
 #include "hud/satellite/skeeto_clock_hud.h"
@@ -170,6 +172,20 @@ int MenuPageSubCount(int page) {
 }
 
 // Layout preview: see the HUD visibility contract in skeeto_client_runtime.cpp.
+bool HudMenuPage(int page) {
+	return g_menuVisible && !g_menuParked && g_menuPage == page;
+}
+
+bool HudWantsDraw(bool enabled, int page) {
+	return enabled || HudMenuPage(page);
+}
+
+bool HudLayoutPeer(bool enabled, int page) {
+	return enabled && HudLayoutSubPage() && !HudMenuPage(page);
+}
+
+// Large TAB and chapter panels only preview on their own pages. The route
+// table opts smaller HUDs into showing demo content while peers are moved.
 bool HudLayoutSubPage() {
 	if (!g_menuVisible || g_menuParked) return false;
 	switch (g_menuPage) {
