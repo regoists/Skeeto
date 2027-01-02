@@ -125,8 +125,6 @@ bool DirectorHudMenuAdjust(int dir) {
 	if (g_menuPage != kMenuPageDirectorHud) return false;
 	if (MenuFontAdjustHeld()) {
 		g_dirHudFont = ClampAdd(g_dirHudFont, dir * kHudFontStep, kHudFontMin, kHudFontMax);
-		g_dirFont = 0;
-		HudClampFont(&g_dirHudFont);
 		SaveSettings();
 	} else MenuBumpHudScale(g_dirHudScale, dir * kHudScaleStep);
 	return true;

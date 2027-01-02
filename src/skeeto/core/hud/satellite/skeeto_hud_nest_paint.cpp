@@ -173,7 +173,6 @@ void DirectorHudPaint(RECT& bounds) {
 	if (!g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()) return;
 	if (!g_engine || !EngInGame() || EngDrawingLoading()) return;
 	if (!MenuEnsureSurf()) return;
-	TeamHudEnsureFonts();
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh)) return;
 
@@ -219,12 +218,15 @@ void DirectorHudPaint(RECT& bounds) {
 	int tempo = 0;
 	const bool haveTempo = DirectorTempoRead(&tempo) || preview;
 	const wchar_t* mood = haveTempo ? DirectorTempoName(tempo) : nullptr;
-	const int moodW = g_dirFont && mood ? SurfTextWFont(g_dirFont, mood) : 0;
+	static SurfOwnedHudFont titleSlot;
+	const int titlePx = mood ? HudFontPx(g_dirHudFont) : 0;
+	const auto titleFont = mood ? HudAcquireLayoutFont(titlePx, titleSlot, 700) : 0;
+	const int moodW = titleFont ? SurfTextWFont(titleFont, mood) : 0;
 	const int titleInset = kDirectorWaveSamples * step + 3 * gap;
 	const int titleW = moodW ? titleInset + moodW : 0;
 	// Reserve SUSTAIN_PEAK on smaller teams, so changing phase cannot move the roster.
-	const int maxTitleW = moodW ? titleInset + SurfTextWFont(g_dirFont, DirectorTempoName(1)) : 0;
-	const int titleH = moodW ? g_dirFontPx + gap : 0;
+	const int maxTitleW = moodW ? titleInset + SurfTextWFont(titleFont, DirectorTempoName(1)) : 0;
+	const int titleH = moodW ? titlePx + gap : 0;
 	const int stripH = (std::max)(digitH, numberSlot.linePx) + 2 * inset;
 	const int panelW = (std::max)({deckW, maxTitleW, titleW});
 	const int deckY = titleH + (moodW ? inset * 2 : 0);
@@ -246,8 +248,8 @@ void DirectorHudPaint(RECT& bounds) {
 				SurfFill(x + panelW - b, mid, x + panelW - a, mid + inset);
 			}
 		}
-		DirectorTempoWave(left + gap, mid, step, g_dirFontPx, tempo, 255);
-		SurfTextAt(g_dirFont, left + titleW - gap - moodW, y + gap / 2, RGB(249, 246, 233), mood);
+		DirectorTempoWave(left + gap, mid, step, titlePx, tempo, 255);
+		SurfTextAt(titleFont, left + titleW - gap - moodW, y + gap / 2, RGB(249, 246, 233), mood);
 	}
 
 	// Each portrait and its VU meter share a baseline. Keep a full-height

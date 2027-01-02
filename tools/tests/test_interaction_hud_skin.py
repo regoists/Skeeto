@@ -39,7 +39,7 @@ bool SurfDrawTexturedUv(int x0, int, int x1, int, int id, float, float t0, float
 }
 
 static int labels, panels, fills, meters, width;
-static unsigned long g_teamWorldFont = 14;
+static unsigned long g_worldNoticeFont = 14;
 unsigned long SurfAcquireWorldNamesFont(int tall, int* line) { *line = tall; return tall; }
 int SurfTextWFont(unsigned long font, const wchar_t*) { return 4 * font; }
 void SurfTextAt(unsigned long font, int, int, COLORREF, const wchar_t*) {

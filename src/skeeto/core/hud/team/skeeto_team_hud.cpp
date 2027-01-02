@@ -31,8 +31,6 @@
 #include <cwchar>
 #include <algorithm>
 
-static unsigned long g_teamFontSm = 0;
-
 int g_selfHudX = 16;
 int g_selfHudY = 520;
 
@@ -284,6 +282,47 @@ static const wchar_t* TeamHudCapLetter(int cap) {
 	}
 }
 
+static unsigned long g_teamFont = 0;
+static int g_teamFontPx = 0;
+static unsigned long g_teamFontSm = 0;
+static int g_teamFontSmPx = 0;
+static unsigned long g_teamFontLg = 0;
+static int g_teamFontLgPx = 0;
+
+void TeamHudInvalidateFonts() {
+	g_teamFont = 0;
+	g_teamFontSm = 0;
+	g_teamFontLg = 0;
+}
+
+static void EnsureTeamHudSmallFont(int teamPx) {
+	const int want = TeamHudSmallFontPx(teamPx);
+	if (g_teamFontSm && g_teamFontSmPx == want) return;
+	static SurfOwnedHudFont smallFont;
+	g_teamFontSm = HudAcquireLayoutFont(want, smallFont, 600);
+	g_teamFontSmPx = want;
+}
+
+void TeamHudEnsurePortraitFont() {
+	EnsureTeamHudSmallFont(TeamHudFontPx());
+}
+
+static void TeamHudEnsureFonts() {
+	const int want = TeamHudFontPx();
+	if (!g_teamFont || g_teamFontPx != want) {
+		static SurfOwnedHudFont teamFont;
+		g_teamFont = HudAcquireLayoutFont(want, teamFont, 700);
+		g_teamFontPx = want;
+	}
+	EnsureTeamHudSmallFont(want);
+	const int large = std::clamp(want + 12, 28, 36);
+	if (!g_teamFontLg || g_teamFontLgPx != large) {
+		static SurfOwnedHudFont largeFont;
+		g_teamFontLg = HudAcquireLayoutFont(large, largeFont, 800);
+		g_teamFontLgPx = large;
+	}
+}
+
 static void TeamHudDrawSiMark(int x, int y, int sz, int cap) {
 	if (sz < 12 || cap <= 0) return;
 	// Keep the compact SI badge (box + H/J/S/C fallback letter) in sync with
@@ -317,54 +356,6 @@ static void TeamHudDrawCornerTicks(int x, int y, int w, int h, COLORREF rgb, int
 	SurfFill(x, y + h - len, x + t, y + h);
 	SurfFill(x + w - len, y + h - t, x + w, y + h);
 	SurfFill(x + w - t, y + h - len, x + w, y + h);
-}
-
-static unsigned long g_teamFont = 0;
-static int g_teamFontPx = 0;
-static int g_teamFontSmPx = 0;
-static unsigned long g_teamFontLg = 0;
-static int g_teamFontLgPx = 0;
-unsigned long g_dirFont = 0;
-int g_dirFontPx = 0;
-
-void TeamHudInvalidateFonts() {
-	g_teamFont = 0;
-	g_teamFontSm = 0;
-	g_teamFontLg = 0;
-	g_dirFont = 0;
-}
-
-void TeamHudEnsureFonts() {
-	if (g_teamHudFont < kHudFontMin) g_teamHudFont = kHudFontMin;
-	if (g_teamHudFont > kHudFontMax) g_teamHudFont = kHudFontMax;
-	const int want = TeamHudFontPx();
-	const int smWant = TeamHudSmallFontPx(want);
-	int lgWant = want + 12;
-	if (lgWant < 28) lgWant = 28;
-	if (lgWant > 36) lgWant = 36;
-	const int flags = kFontFlagAntiAlias | kFontFlagDropShadow;
-	if (!g_teamFont || g_teamFontPx != want) {
-		static SurfOwnedHudFont teamFont;
-		g_teamFont = SurfAcquireOwnedHudFont(teamFont, want, 700, flags);
-		g_teamFontPx = want;
-	}
-	if (!g_teamFontSm || g_teamFontSmPx != smWant) {
-		static SurfOwnedHudFont teamSmallFont;
-		g_teamFontSm = SurfAcquireOwnedHudFont(teamSmallFont, smWant, 600, flags);
-		g_teamFontSmPx = smWant;
-	}
-	if (!g_teamFontLg || g_teamFontLgPx != lgWant) {
-		static SurfOwnedHudFont teamLargeFont;
-		g_teamFontLg = SurfAcquireOwnedHudFont(teamLargeFont, lgWant, 800, flags);
-		g_teamFontLgPx = lgWant;
-	}
-	const int dirWant = HudFontPx(g_dirHudFont);
-	if (!g_dirFont || g_dirFontPx != dirWant) {
-		HudClampFont(&g_dirHudFont);
-		static SurfOwnedHudFont directorFont;
-		g_dirFont = SurfAcquireOwnedHudFont(directorFont, dirWant, 700, flags);
-		g_dirFontPx = dirWant;
-	}
 }
 
 void TeamHudFillChamfer(int x, int y, int w, int h, int cut) {

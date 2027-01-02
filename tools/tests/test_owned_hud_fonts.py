@@ -103,6 +103,72 @@ int main(){
 """
 
 
+ROLE_CASES = r"""
+int main() {
+    TeamHudEnsurePortraitFont();
+    assert(creates == 1 && !g_teamFont && !g_teamFontLg);
+    assert(sizes[g_teamFontSm] == 18 && weights[g_teamFontSm] == 600);
+    TeamHudEnsureFonts();
+    assert(creates == 3 && sizes[g_teamFont] == 22 && weights[g_teamFont] == 700);
+    assert(sizes[g_teamFontLg] == 34 && weights[g_teamFontLg] == 800);
+    KillStreakHudEnsureFonts();
+    const auto initialTitle = g_killStreakTitleFont;
+    const auto initialCount = g_killStreakCountFont;
+    assert(creates == 5 && sizes[initialTitle] == 16 && sizes[initialCount] == 34);
+    assert(weights[initialTitle] == 800 && weights[initialCount] == 900);
+    assert(effects[initialTitle] & kFontFlagOutline);
+    for (int i = 0; i < 60; ++i) {
+        TeamHudEnsureFonts();
+        KillStreakHudEnsureFonts();
+    }
+    assert(creates == 5 && !resizes);
+
+    g_sktUiFontsHold = true;
+    ++g_sktFontEpoch;
+    TeamHudInvalidateFonts();
+    KillStreakHudInvalidateFont();
+    TeamHudEnsureFonts();
+    KillStreakHudEnsureFonts();
+    assert(!g_teamFont && !g_teamFontSm && !g_teamFontLg);
+    assert(!g_killStreakTitleFont && !g_killStreakCountFont);
+    g_sktUiFontsHold = false;
+    TeamHudEnsureFonts();
+    KillStreakHudEnsureFonts();
+    assert(creates == 5 && resizes == 5);
+    assert(g_killStreakTitleFont == initialTitle && g_killStreakCountFont == initialCount);
+
+    g_killStreakHudFontTitle = 18;
+    KillStreakHudEnsureFonts();
+    assert(sizes[g_killStreakTitleFont] == 18 && g_killStreakCountFont == initialCount);
+    const auto nextTitle = g_killStreakTitleFont;
+    g_killStreakHudFontCount = 36;
+    KillStreakHudEnsureFonts();
+    assert(sizes[g_killStreakCountFont] == 36 && g_killStreakTitleFont == nextTitle);
+    g_hudResolutionScalePct = 200;
+    TeamHudEnsureFonts();
+    KillStreakHudEnsureFonts();
+    assert(sizes[g_teamFont] == 44 && sizes[g_teamFontSm] == 36 && sizes[g_teamFontLg] == 36);
+    assert(sizes[g_killStreakTitleFont] == 36 && sizes[g_killStreakCountFont] == 72);
+}
+"""
+
+
+def hud_roles() -> str:
+    core = ROOT / "src/skeeto/core"
+    team = (core / "hud/team/skeeto_team_hud.cpp").read_text(encoding="utf-8-sig")
+    streak = (core / "hud/satellite/skeeto_killstreak_hud.cpp").read_text(encoding="utf-8-sig")
+    layout = (core / "hud/shared/skeeto_hud_layout.cpp").read_text(encoding="utf-8-sig")
+    return "\n".join((
+        '#include "hud/team/skeeto_team_hud_fonts.h"',
+        'int g_hudResolutionScalePct = 100, g_teamHudFont = 22;',
+        block(layout, r"^int HudFontPx\("),
+        team[team.index("static unsigned long g_teamFont ="):team.index("static void TeamHudDrawSiMark(")],
+        streak[streak.index("static unsigned long g_killStreakTitleFont ="):streak.index("static const int kKillStreakWindows")],
+        block(streak, r"^static void KillStreakHudEnsureFonts\("),
+        block(streak, r"^void KillStreakHudInvalidateFont\("),
+    ))
+
+
 def font_surface() -> str:
     """Run production font caching against the recording glyph backend."""
     surf = (ROOT / "src/skeeto/core/bus/helpers/skeeto_surf_helpers.cpp").read_text(encoding="utf-8")
@@ -116,5 +182,7 @@ def font_surface() -> str:
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="skeeto-owned-hud-font-") as temp:
-        compile_run(font_surface() + CASES, Path(temp))
-    print("PASS fresh glyph handles for distinct sizes, shared exact matches, video hold and reload")
+        surface = font_surface()
+        compile_run(surface + CASES, Path(temp))
+        compile_run(surface + hud_roles() + ROLE_CASES, Path(temp))
+    print("PASS exact font sharing, team portrait and streak roles, video hold and reload")
