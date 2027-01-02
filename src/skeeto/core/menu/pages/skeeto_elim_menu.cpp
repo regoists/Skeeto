@@ -31,14 +31,7 @@ static void ElimHudMenuCycleMode(int dir) {
 	while (index < 3 && modes[index] != g_elimMode) ++index;
 	const int previous = g_elimMode;
 	g_elimMode = modes[MenuCycleWrap(index, 0, 3, dir)];
-	if (g_elimMode == 3) {
-		g_elimPersistLoaded.store(true, std::memory_order_release);
-		const bool active = g_optElim;
-		g_elimPersistActive.store(active, std::memory_order_release);
-		g_elimPersistDirty.store(active, std::memory_order_release);
-	} else if (previous == 3) {
-		ElimPersistDeactivate();
-	}
+	ElimPersistOnModeChange(previous, g_elimMode, g_optElim);
 }
 
 const wchar_t* ElimHudMenuModeLabel() {
@@ -66,17 +59,7 @@ bool ElimHudMenuKey(int digit) {
 	switch (item->action) {
 	case ElimHudMenuAction::Toggle:
 		g_optElim = !g_optElim;
-		if (g_elimMode == 3) {
-			if (g_optElim) {
-				g_elimPersistActive.store(true, std::memory_order_release);
-				if (!g_elimPersistLoaded.load(std::memory_order_acquire))
-					g_elimPersistLoadPending.store(true, std::memory_order_release);
-				else
-					g_elimPersistDirty.store(true, std::memory_order_release);
-			} else {
-				ElimPersistDeactivate();
-			}
-		}
+		ElimPersistOnHudToggle(g_optElim, g_elimMode);
 		AttackClearUnusedTrackers();
 		break;
 	case ElimHudMenuAction::CycleMode:

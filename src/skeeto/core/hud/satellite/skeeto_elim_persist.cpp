@@ -14,6 +14,8 @@ std::atomic<int> g_elimHs{0};
 std::atomic<int> g_elimHsPool{0};
 std::atomic<int> g_elimTank{0};
 std::atomic<int> g_elimWitch{0};
+
+namespace {
 std::atomic<bool> g_elimPersistActive{false};
 std::atomic<bool> g_elimPersistDirty{false};
 std::atomic<bool> g_elimPersistLoadPending{false};
@@ -129,16 +131,65 @@ void ElimPersistSaveWorker() {
 	}
 }
 
-void ElimPersistMarkChanged() {
-	if (g_elimPersistActive.load(std::memory_order_relaxed))
-		g_elimPersistDirty.store(true, std::memory_order_release);
-}
-
 void ElimPersistDeactivate() {
 	g_elimPersistLoadPending.store(false, std::memory_order_release);
 	if (g_elimPersistActive.exchange(false, std::memory_order_acq_rel)
 		&& g_elimPersistDirty.load(std::memory_order_acquire))
 		g_elimPersistSavePending.store(true, std::memory_order_release);
+}
+
+} // namespace
+
+void ElimPersistStartup(bool enabled, int mode) {
+	g_elimPersistActive.store(enabled && mode == 3, std::memory_order_release);
+	ElimPersistLoad();
+}
+
+void ElimPersistWorker(bool shutdown) {
+	if (g_elimPersistLoadPending.exchange(false, std::memory_order_acq_rel))
+		ElimPersistLoad();
+	if (g_elimPersistSavePending.exchange(false, std::memory_order_acq_rel)
+		|| (shutdown && g_elimPersistActive.load(std::memory_order_acquire)))
+		ElimPersistSaveWorker();
+}
+
+void ElimPersistOnModeChange(int previous, int mode, bool enabled) {
+	if (mode == 3) {
+		// Explicitly selecting persistence adopts the current session counters.
+		g_elimPersistLoaded.store(true, std::memory_order_release);
+		g_elimPersistActive.store(enabled, std::memory_order_release);
+		g_elimPersistDirty.store(enabled, std::memory_order_release);
+	} else if (previous == 3) {
+		ElimPersistDeactivate();
+	}
+}
+
+void ElimPersistOnHudToggle(bool enabled, int mode) {
+	if (mode != 3) return;
+	if (!enabled) {
+		ElimPersistDeactivate();
+		return;
+	}
+	g_elimPersistActive.store(true, std::memory_order_release);
+	if (!g_elimPersistLoaded.load(std::memory_order_acquire))
+		g_elimPersistLoadPending.store(true, std::memory_order_release);
+	else
+		g_elimPersistDirty.store(true, std::memory_order_release);
+}
+
+bool ElimPersistOnWorldBoundary(bool disconnected) {
+	if (g_elimPersistActive.load(std::memory_order_acquire)) {
+		g_elimPersistSavePending.store(true, std::memory_order_release);
+	} else if (disconnected) {
+		ElimResetCounts();
+		return true;
+	}
+	return false;
+}
+
+void ElimPersistMarkChanged() {
+	if (g_elimPersistActive.load(std::memory_order_relaxed))
+		g_elimPersistDirty.store(true, std::memory_order_release);
 }
 
 struct ElimTankDedupSlot {
@@ -202,7 +253,5 @@ void ElimResetCounts() {
 	g_elimTank.store(0, std::memory_order_relaxed);
 	g_elimWitch.store(0, std::memory_order_relaxed);
 	ElimTankDedupClear();
-	if (g_elimPersistActive.load(std::memory_order_relaxed))
-		g_elimPersistDirty.store(true, std::memory_order_release);
+	ElimPersistMarkChanged();
 }
-

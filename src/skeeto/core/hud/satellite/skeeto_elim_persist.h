@@ -1,7 +1,7 @@
 #pragma once
 #include <atomic>
 
-// Kill counters + persist flags. Paint/Event increment counters; this TU owns the file.
+// Paint and events credit kills. Only the persistence worker touches the file.
 extern std::atomic<int> g_elimSi;
 extern std::atomic<int> g_elimCi;
 extern std::atomic<int> g_elimSiMelee;
@@ -11,16 +11,17 @@ extern std::atomic<int> g_elimHs;
 extern std::atomic<int> g_elimHsPool;
 extern std::atomic<int> g_elimTank;
 extern std::atomic<int> g_elimWitch;
-extern std::atomic<bool> g_elimPersistActive;
-extern std::atomic<bool> g_elimPersistDirty;
-extern std::atomic<bool> g_elimPersistLoadPending;
-extern std::atomic<bool> g_elimPersistSavePending;
-extern std::atomic<bool> g_elimPersistLoaded;
 
-void ElimPersistLoad();
-void ElimPersistSaveWorker();
+// Worker startup precedes live callbacks. The final pump drains loads before saves.
+void ElimPersistStartup(bool enabled, int mode);
+void ElimPersistWorker(bool shutdown);
+
+// Menu and world lifecycle edges run on the game/Paint thread.
+void ElimPersistOnModeChange(int previous, int mode, bool enabled);
+void ElimPersistOnHudToggle(bool enabled, int mode);
+// True when disconnect cleared the counters and their map must be forgotten.
+bool ElimPersistOnWorldBoundary(bool disconnected);
 void ElimPersistMarkChanged();
-void ElimPersistDeactivate();
 void ElimResetCounts();
 enum class ElimTankSource { PlayerDeath, TankKilled };
 bool ElimTankEventIsDup(int uid, ElimTankSource event);

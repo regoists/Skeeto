@@ -53,6 +53,7 @@ REFERENCE_CHECKS = tuple(CHECKS)
 CHECKS.update({
     "menu-smoke": ("test_menu_behavior.py", "--smoke"),
     "hud-settings": ("test_hud_settings_roundtrip.py",),
+    "elim-persistence": ("test_elim_persistence.py",),
     "settings-ownership": ("test_settings_ownership.py",),
     "settings-bytes": ("test_settings_bytes.py",),
     "memory-hud": ("test_memory_hud.py",),

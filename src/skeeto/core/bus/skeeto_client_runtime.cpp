@@ -1787,12 +1787,8 @@ static void PumpClientWorldTransition(bool connected, bool playable, bool loadin
 	if (enteringWorld || disconnected) {
 		InvalidateLocalUserId();
 		IdleSwapHudClearQuiet();
-		if (g_elimPersistActive.load(std::memory_order_acquire))
-			g_elimPersistSavePending.store(true, std::memory_order_release);
-		else if (disconnected) {
-			ElimResetCounts();
+		if (ElimPersistOnWorldBoundary(disconnected))
 			ElimRememberMap(nullptr);
-		}
 	}
 	if (leavingWorld) XhairHideNow();
 	if (enteringWorld) {
@@ -3226,8 +3222,7 @@ static DWORD WINAPI MainThread(LPVOID) {
 	SktCvarEnsureLoaded(); // File only, before menu/console edits. Apply live pins on map entry.
 	MainUiLayoutReset(); // Generate defaults after ini/launch language initialization.
 	{char root[MAX_PATH]{};SkeetoGameRoot(root,sizeof(root));MainUiServicesInit(root);MainUiConfigStartupLoad();}
-	g_elimPersistActive.store(g_optElim && g_elimMode == 3, std::memory_order_release);
-	ElimPersistLoad();
+	ElimPersistStartup(g_optElim, g_elimMode);
 	DamageKillHudSyncCounterSettings();
 	const int particleOverride = CmdLineParticlePlatformOverride();
 	ParticleManifestSetLaunchOverride(particleOverride);
@@ -3390,10 +3385,7 @@ static DWORD WINAPI MainThread(LPVOID) {
 			MainUiServicesWorkerPump(); // bounded Win32/UDP jobs; never Source APIs
 			MemoryHudWorkerPump(); // bounded Windows-only address-space scan
 			DamageKillHudCounterWorker(false);
-			if (g_elimPersistLoadPending.exchange(false, std::memory_order_acq_rel))
-				ElimPersistLoad();
-			if (g_elimPersistSavePending.exchange(false, std::memory_order_acq_rel))
-				ElimPersistSaveWorker();
+			ElimPersistWorker(false);
 			// Quitting / module teardown: stop touching engine interfaces (L4N otherwise
 			// reports a "crash" dialog on intentional exit).
 			if (!GetModuleHandleA("engine.dll") || !GetModuleHandleA("client.dll"))
@@ -3442,11 +3434,7 @@ static DWORD WINAPI MainThread(LPVOID) {
 	ViewModelWorkerPump(); // Finish a posted profile snapshot; no game-owned state reads.
 	EscUiWorkerPump(); // Finish a posted ESC document; never restore game-owned panels here.
 	skmacro::Worker();
-	if (g_elimPersistLoadPending.exchange(false, std::memory_order_acq_rel))
-		ElimPersistLoad();
-	if (g_elimPersistSavePending.exchange(false, std::memory_order_acq_rel)
-		|| g_elimPersistActive.load(std::memory_order_acquire))
-		ElimPersistSaveWorker();
+	ElimPersistWorker(true);
 	DamageKillHudCounterWorker(true);
 	MenuDiscoveryCancelInput(); // release the atomic edit ticket even without another Paint
 	MainUiServicesShutdown();
