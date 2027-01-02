@@ -13,8 +13,7 @@ void XhairLogFocus(const char* why);
 // All native window operations run on the shared overlay UI thread.
 void XhairEnsureWindow(int win);
 bool XhairWindowPresent(int win, POINT screenPosition, const XhairDrawing& drawing, bool force);
-void XhairWindowShow();
+bool XhairWindowConsumeRetry(const MSG& msg);
 void XhairUiHide();
 void XhairUiDestroyWindow(const char* why);
-void XhairWindowFinish();
 void XhairWindowResetAfterJoin();

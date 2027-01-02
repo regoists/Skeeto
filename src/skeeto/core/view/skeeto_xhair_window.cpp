@@ -1,6 +1,7 @@
 #include "view/skeeto_xhair_window.h"
 #include "bus/skeeto_game_window.h"
 #include "view/skeeto_xhair_style.h"
+#include "hud/ammo/skeeto_overlay_window.h"
 #include "shared/skeeto_runtime.h"
 
 #include <gdiplus.h>
@@ -16,6 +17,7 @@ static int g_xhairLastWin = 0;
 static int g_xhairLastX = 0x7fffffff;
 static int g_xhairLastY = 0x7fffffff;
 static XhairDrawing g_xhairLastDrawing{};
+static OverlayRenderRetry s_xhairRetry;
 
 HWND XhairWindowHandle() {
 	return g_xhairHwnd.load(std::memory_order_relaxed);
@@ -169,6 +171,7 @@ void XhairEnsureWindow(int win) {
 }
 
 void XhairUiHide() {
+	s_xhairRetry.Cancel();
 	if (!g_xhairHwnd || !IsWindow(g_xhairHwnd))
 		return;
 	if (!g_xhairOsShown && g_xhairParkedOffscreen)
@@ -182,6 +185,7 @@ void XhairUiHide() {
 }
 
 void XhairUiDestroyWindow(const char* why) {
+	s_xhairRetry.Cancel();
 	HWND hwnd = g_xhairHwnd;
 	g_xhairHwnd = nullptr;
 	g_xhairOsShown = false;
@@ -195,11 +199,7 @@ void XhairUiDestroyWindow(const char* why) {
 	}
 }
 
-bool XhairWindowPresent(int win, POINT pt, const XhairDrawing& drawing, bool force) {
-	if (!force && g_xhairOsShown && !g_xhairParkedOffscreen && g_xhairLastWin == win
-		&& g_xhairLastX == pt.x && g_xhairLastY == pt.y && g_xhairLastDrawing == drawing)
-		return true;
-
+static bool XhairUpload(int win, POINT pt, const XhairDrawing& drawing) {
 	Gdiplus::Bitmap bmp(win, win, PixelFormat32bppPARGB);
 	Gdiplus::Graphics gfx(&bmp);
 	gfx.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
@@ -222,10 +222,12 @@ bool XhairWindowPresent(int win, POINT pt, const XhairDrawing& drawing, bool for
 	bmi.bmiHeader.biCompression = BI_RGB;
 	void* bits = nullptr;
 	HDC screen = GetDC(nullptr);
-	HDC mem = CreateCompatibleDC(screen);
-	HBITMAP dib = CreateDIBSection(mem, &bmi, DIB_RGB_COLORS, &bits, nullptr, 0);
-	HGDIOBJ old = SelectObject(mem, dib);
-	if (bits && bd.Scan0) {
+	HDC mem = screen ? CreateCompatibleDC(screen) : nullptr;
+	HBITMAP dib = mem ? CreateDIBSection(mem, &bmi, DIB_RGB_COLORS, &bits, nullptr, 0) : nullptr;
+	HGDIOBJ old = dib ? SelectObject(mem, dib) : nullptr;
+	const bool selected = old && old != HGDI_ERROR;
+	const bool ready = selected && bits && bd.Scan0;
+	if (ready) {
 		const int dstStride = win * 4;
 		for (int yy = 0; yy < win; ++yy)
 			memcpy((BYTE*)bits + yy * dstStride, (const BYTE*)bd.Scan0 + yy * bd.Stride, dstStride);
@@ -236,37 +238,41 @@ bool XhairWindowPresent(int win, POINT pt, const XhairDrawing& drawing, bool for
 	POINT srcPt{ 0, 0 };
 	BLENDFUNCTION bf{ AC_SRC_OVER, 0, 255, AC_SRC_ALPHA };
 	// ULW_ALPHA: DWM hit-tests non-zero alpha. HTTRANSPARENT is the backstop (docs §13).
-	UpdateLayeredWindow(g_xhairHwnd, screen, &pt, &sz, mem, &srcPt, 0, &bf, ULW_ALPHA);
+	const bool pushed = ready && UpdateLayeredWindow(g_xhairHwnd, screen, &pt, &sz, mem, &srcPt, 0, &bf, ULW_ALPHA);
+	if (selected) SelectObject(mem, old);
+	if (dib) DeleteObject(dib);
+	if (mem) DeleteDC(mem);
+	if (screen) ReleaseDC(nullptr, screen);
+	return pushed;
+}
+
+bool XhairWindowPresent(int win, POINT pt, const XhairDrawing& drawing, bool force) {
+	if (s_xhairRetry.Pending()) return false;
+	if (!force && g_xhairOsShown && !g_xhairParkedOffscreen && g_xhairLastWin == win
+		&& g_xhairLastX == pt.x && g_xhairLastY == pt.y && g_xhairLastDrawing == drawing)
+		return true;
+
+	if (!XhairUpload(win, pt, drawing) ||
+		(!g_xhairOsShown && !SetWindowPos(g_xhairHwnd, HWND_TOPMOST, 0, 0, 0, 0,
+			SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_SHOWWINDOW))) {
+		// A previous frame can still be visible after a failed upload.
+		XhairUiHide();
+		s_xhairRetry.Schedule();
+		return false;
+	}
+	g_xhairOsShown = true;
 	g_xhairLastWin = win;
 	g_xhairLastX = pt.x;
 	g_xhairLastY = pt.y;
 	g_xhairLastDrawing = drawing;
 	g_xhairParkedOffscreen = false;
-
-	SelectObject(mem, old);
-	DeleteObject(dib);
-	DeleteDC(mem);
-	ReleaseDC(nullptr, screen);
 	return true;
 }
 
-void XhairWindowShow() {
-	if (!g_xhairOsShown) {
-		SetWindowPos(g_xhairHwnd, HWND_TOPMOST, 0, 0, 0, 0,
-			SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_SHOWWINDOW);
-		g_xhairOsShown = true;
-	}
+bool XhairWindowConsumeRetry(const MSG& msg) {
+	return s_xhairRetry.Consume(msg);
 }
 
-void XhairWindowFinish() {
-	if (g_xhairHwnd && IsWindow(g_xhairHwnd))
-		XhairUiDestroyWindow("ui thread exit");
-	else {
-		g_xhairHwnd = nullptr;
-		g_xhairOsShown = false;
-		g_xhairParkedOffscreen = false;
-	}
-}
 
 void XhairWindowResetAfterJoin() {
 	g_xhairParked = false;

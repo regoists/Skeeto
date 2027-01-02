@@ -193,9 +193,7 @@ static void XhairUiApplyCrosshair() {
 	const bool force = g_xhairRedraw.exchange(false, std::memory_order_acq_rel);
 
 	XhairGdiplusInit();
-	if (!XhairPushLayer(style, force))
-		return;
-	XhairWindowShow();
+	XhairPushLayer(style, force);
 }
 
 void OverlayUiApplyHostState() {

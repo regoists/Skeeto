@@ -50,6 +50,11 @@ static DWORD WINAPI OverlayUiThread(void*) {
 	OverlayUiApplyHostState();
 	MSG msg{};
 	while (ClientUiNextMessage(&msg, g_overlayUiRun)) {
+		if (msg.message == WM_OVERLAY_SYNC) {
+			InterlockedExchange(&g_hudLayerSyncPending, 0);
+			OverlayUiApplyHostState();
+			continue;
+		}
 		if (HudLayerConsumeRenderRetry(msg)) {
 			if (XhairGdiplusReady()) {
 				g_hudLayerCanDraw.store(true, std::memory_order_release);
@@ -57,8 +62,7 @@ static DWORD WINAPI OverlayUiThread(void*) {
 			}
 			continue;
 		}
-		if (msg.message == WM_OVERLAY_SYNC) {
-			InterlockedExchange(&g_hudLayerSyncPending, 0);
+		if (XhairWindowConsumeRetry(msg)) {
 			OverlayUiApplyHostState();
 			continue;
 		}
@@ -66,7 +70,7 @@ static DWORD WINAPI OverlayUiThread(void*) {
 	}
 	g_overlayUiTid.store(0, std::memory_order_release);
 	HudLayerCancelRenderRetry();
-	XhairWindowFinish();
+	XhairUiDestroyWindow("ui thread exit");
 	OverlayUiDestroyHud();
 	HudLayerReleaseFont();
 	g_hudLayerCanDraw.store(false, std::memory_order_release);

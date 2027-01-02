@@ -164,7 +164,23 @@ static void HudLayerHide(HudLayerSurface& layer) {
 		layer.shown = false;
 }
 
-static UINT_PTR g_hudLayerRenderRetryTimerId = 0; // UI thread queue timer
+void OverlayRenderRetry::Schedule() {
+	if (!timer) timer = SetTimer(nullptr, 0, 5000, nullptr);
+}
+
+void OverlayRenderRetry::Cancel() {
+	if (timer && *timer) KillTimer(nullptr, *timer);
+	timer.reset();
+}
+
+bool OverlayRenderRetry::Consume(const MSG& msg) {
+	if (msg.message != WM_TIMER || msg.hwnd || !timer || !*timer || msg.wParam != *timer)
+		return false;
+	Cancel();
+	return true;
+}
+
+static OverlayRenderRetry s_hudRetry;
 static HudLayerSurface g_ammoArcLayer{};
 static HudLayerSurface g_reloadRingLayer{};
 static HudLayerSurface g_fireGateLayer{};
@@ -227,8 +243,7 @@ void HudLayerPresent(const HudLayerSnapshot& frame, const std::atomic_bool& want
 			for (auto* layer : layers) { HudLayerHide(*layer); HudLayerReleaseBitmap(*layer); }
 			// A transient layered-window/GDI failure must not disable these HUDs
 			// until the next DLL load. Retry on this owner thread at a bounded rate.
-			if (XhairGdiplusReady() && !g_hudLayerRenderRetryTimerId)
-				g_hudLayerRenderRetryTimerId = SetTimer(nullptr, 0, 5000, nullptr);
+			if (XhairGdiplusReady()) s_hudRetry.Schedule();
 			return;
 		}
 		lastRendered[i] = frame;
@@ -237,16 +252,9 @@ void HudLayerPresent(const HudLayerSnapshot& frame, const std::atomic_bool& want
 }
 
 void HudLayerCancelRenderRetry() {
-	if (g_hudLayerRenderRetryTimerId) {
-		KillTimer(nullptr, g_hudLayerRenderRetryTimerId);
-		g_hudLayerRenderRetryTimerId = 0;
-	}
+	s_hudRetry.Cancel();
 }
 
 bool HudLayerConsumeRenderRetry(const MSG& msg) {
-	if (msg.message != WM_TIMER || msg.hwnd || !g_hudLayerRenderRetryTimerId
-		|| msg.wParam != g_hudLayerRenderRetryTimerId)
-		return false;
-	HudLayerCancelRenderRetry();
-	return true;
+	return s_hudRetry.Consume(msg);
 }
