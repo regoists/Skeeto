@@ -15,6 +15,7 @@
 #include "menu/pages/skeeto_client_convenience_menu.h"
 #include "menu/pages/skeeto_client_dmg_num_menu.h"
 #include "menu/pages/skeeto_client_feature_menu.h"
+#include "menu/pages/skeeto_client_perf_menu.h"
 #include "menu/pages/skeeto_clock_hud_menu.h"
 #include "menu/pages/skeeto_combat_visual_menu.h"
 #include "menu/pages/skeeto_crash_guard_menu.h"
@@ -164,7 +165,7 @@ SKEETO_MENU_ROUTE(kMenuPageSkeetoScript, (kSkeetoScriptMenuItems), SkeetoScriptH
 	SkeetoScriptHubMenuPaint)
 SKEETO_MENU_ROUTE(kMenuPageAlarmCarGlow, (kAlarmCarGlowMenuItems), ClientUxScanMenuKey, ClientUxScanMenuAdjust, MenuPageCountForItems(AlarmCarGlowMenuCount()), nullptr, false, false,
 	AlarmCarGlowMenuPaint)
-SKEETO_MENU_ROUTE(kMenuPageClientPerf, (kClientPerfMenuItems), SupplyScanMenuKey, MenuIgnoreInput, MenuPageCountForItems(ClientPerfMenuCount()), nullptr, false, false,
+SKEETO_MENU_ROUTE(kMenuPageClientPerf, (kClientPerfMenuItems), ClientPerfMenuKey, MenuIgnoreInput, MenuRowPages(kClientPerfMenuItems), nullptr, false, false,
 	ClientPerfMenuPaint)
 SKEETO_MENU_ROUTE(kMenuPageFreeCam, (kFreeCamMenuItems), FreeCamMenuKey, FreeCamMenuAdjust, MenuRowPages(kFreeCamMenuItems), nullptr, false, false,
 	FreeCamMenuPaint)
