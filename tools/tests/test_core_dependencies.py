@@ -48,7 +48,12 @@ def compiled_dependencies():
         reject("missing")
         obj.touch()
         assert measure()[1] == {"one.cpp": {"one.cpp", "one.h"}}
-        for invalid in (f"^{obj}\n/DLL\n", f"{command}\"{obj}\"\n", f"^wrong.obj\n{obj}\n"):
+        stale = f'^{obj}|old.obj\n/DLL "{obj}" old.obj\n'
+        for valid in (stale + command, command + stale):
+            link.write_text(valid, encoding="utf-16")
+            assert measure()[1] == {"one.cpp": {"one.cpp", "one.h"}}
+        for invalid in (f"^{obj}\n/DLL\n", f"{command}\"{obj}\"\n", f"^wrong.obj\n{obj}\n",
+                        stale, command * 2, f"^{obj}|{obj}\n{obj}\n"):
             link.write_text(invalid, encoding="utf-16")
             reject("link inputs")
         link.write_text(command, encoding="utf-16")

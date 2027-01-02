@@ -29,15 +29,22 @@ def compile_records(core, objects, files):
     # On a same-basename source move, MSBuild may prune the old path from
     # link.read even though the new object was passed to LINK. Check both
     # the command tracking key and its actual arguments, including duplicates.
+    # Incremental builds keep command records for previous source sets.
+    # Match by the full input set, never by position in the tlog.
     record = (logs / "link.command.1.tlog").read_text("utf-16").splitlines()
-    if not record or not record[0].startswith("^") or any(line.startswith("^") for line in record[1:]):
-        raise ValueError("expected one Core link command")
-    key = [Path(x) for x in record[0][1:].split("|") if x.lower().endswith(".obj")]
-    args = re.findall(r'(?i)(?:^|\s)(?:"([^"\r\n]+\.obj)"|([^\s"]+\.obj))(?=\s|$)', "\n".join(record[1:]))
+    keys = [i for i, line in enumerate(record) if line.startswith("^")]
+    expected_objects = set(units.values())
+    matches = []
+    for start, end in zip(keys, keys[1:] + [len(record)]):
+        key = [Path(x) for x in record[start][1:].split("|") if x.lower().endswith(".obj")]
+        if set(key) == expected_objects and len(key) == len(units):
+            matches.append("\n".join(record[start + 1:end]))
+    if len(matches) != 1:
+        raise ValueError("expected one link command matching current Core link inputs")
+    args = re.findall(r'(?i)(?:^|\s)(?:"([^"\r\n]+\.obj)"|([^\s"]+\.obj))(?=\s|$)', matches[0])
     passed = [Path(a or b) for a, b in args]
-    for batch in (key, passed):
-        if set(units.values()) != set(batch) or len(batch) != len(units):
-            raise ValueError("link inputs do not match compiled objects")
+    if set(passed) != expected_objects or len(passed) != len(units):
+        raise ValueError("link inputs do not match compiled objects")
     paths = {str(core / name).upper(): name for name in files}
     times = {name: (core / name).stat().st_mtime_ns for name in files}
     inputs = {}
