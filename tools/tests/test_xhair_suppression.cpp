@@ -9,7 +9,9 @@
 #include <cstddef>
 #include <cstring>
 
-XhairSettings g_xhairSettings{};
+static XhairSettings fixtureXhair;
+const XhairSettings& g_xhairSettings = fixtureXhair;
+void XhairToggle(bool XhairSettings::* option) { fixtureXhair.*option = !(fixtureXhair.*option); }
 OverlayHudSettings g_overlayHudSettings{};
 static std::atomic_bool g_run{true}, g_paintInGame{true}, g_paintLoading{}, g_paintGameUiVisible{}, g_hudPostMissionQuiet{};
 #include "bus/skeeto_paint_pawn.h"
@@ -107,8 +109,8 @@ static void World() {
     XhairTickAfterReachSample(true);
 }
 static void Reach() {
-    g_xhairSettings.ringEnabled=true;
-    g_xhairSettings.ringStyle=2;
+    fixtureXhair.ringEnabled=true;
+    fixtureXhair.ringStyle=2;
     World();
     assert(!samples && !reloadSamples && XhairPaintSpread() && custom && !engineRing);
     XhairToggleHideOnReachFromMenu();
@@ -186,7 +188,7 @@ static void SceneAndCamera() {
     aim=true;
     World();
     assert(XhairPaintSpread() && custom && !engineRing);
-    third=g_xhairSettings.thirdPersonEnabled=true;
+    third=fixtureXhair.thirdPersonEnabled=true;
     World();
     assert(!XhairPaintSpread() && custom && !engineRing);
     third=false;
@@ -236,21 +238,21 @@ static void StaticOverlayStartup() {
     aim=false;
     g_xhairRedraw=false;
     assert(!startRequests);
-    g_xhairSettings.enabled=true;
+    fixtureXhair.enabled=true;
     XhairTick();
     assert(startRequests==1 && g_xhairWantShown);
-    g_xhairSettings.enabled=false;
+    fixtureXhair.enabled=false;
     XhairTick();
     assert(startRequests==1 && !g_xhairWantShown);
     // The new owner consumes the hidden state before any message can be posted.
     queueReady=true;
     const int before=posts;
-    g_xhairSettings.enabled=true;
+    fixtureXhair.enabled=true;
     XhairTick();
     assert(startRequests==1 && g_xhairWantShown && posts==before+1);
     XhairTick();
     assert(posts==before+1);
-    g_xhairSettings.enabled=false;
+    fixtureXhair.enabled=false;
     XhairTick();
     assert(!g_xhairWantShown && posts==before+2);
 }
@@ -258,7 +260,7 @@ static void StaticOverlayStartup() {
 static void Stop() {
     const int sampled=samples;
     features=false;
-    g_xhairSettings.hideAll=true;
+    fixtureXhair.hideAll=true;
     const int prior=syncs;
     XhairTick();
     XhairTick();

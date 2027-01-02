@@ -2,7 +2,6 @@
 #include "bus/helpers/skeeto_engine_client.h"
 #include "bus/helpers/skeeto_engine_commands.h"
 #include "shared/skeeto_runtime.h"
-#include "shared/skeeto_bounded_step.h"
 #include "menu/shell/skeeto_menu_input_runtime.h"
 #include "menu/shell/skeeto_menu_navigate.h"
 #include "settings/skeeto_settings_save_schedule.h"
@@ -10,20 +9,11 @@
 #include "view/skeeto_xhair_runtime.h"
 #include "clientux/system/skeeto_force_cvars.h"
 
-static constexpr int kSfxVolStep = 10;
-
 static void XhairToggleHideOnReachFromMenu() {
-	g_xhairSettings.hideOnReach = !g_xhairSettings.hideOnReach;
+	XhairToggle(&XhairSettings::hideOnReach);
 	XhairOnReachSettingChanged();
 	SaveSettings();
 	Log("menu: xhairHideOnReach=%d", g_xhairSettings.hideOnReach ? 1 : 0);
-}
-
-static int CycleWrapDir(int v, int lo, int hi, int dir) {
-	if (hi < lo) return lo;
-	if (v < lo || v > hi) v = lo;
-	if (dir < 0) return v <= lo ? hi : v - 1;
-	return v >= hi ? lo : v + 1;
 }
 
 static void MenuAdjustStaticCrosshair(int dir) {
@@ -31,66 +21,39 @@ static void MenuAdjustStaticCrosshair(int dir) {
 	const auto* item = StaticCrosshairMenuItemAt(g_menuSub, MenuChoiceDigit());
 	if (!item) return;
 	const int step = dir < 0 ? -1 : 1;
-	XhairTune& tune = XhairT();
+	bool changed = false;
 	switch (item->action) {
-	case StaticCrosshairMenuAction::CycleStyle: {
-		const int next = CycleWrapDir(g_xhairSettings.style, 0, kXhairStyleCount - 1, step);
-		if (next == g_xhairSettings.style) return;
-		g_xhairSettings.style = next;
+	case StaticCrosshairMenuAction::CycleStyle:
+		changed = XhairCycle(&XhairSettings::style, step, kXhairStyleCount);
 		break;
-	}
-	case StaticCrosshairMenuAction::CycleColor: {
-		const int next = CycleWrapDir(tune.color, 0, kXhairColorCount - 1, step);
-		if (next == tune.color) return;
-		tune.color = next;
+	case StaticCrosshairMenuAction::CycleColor:
+		changed = XhairCycle(&XhairTune::color, step, kXhairColorCount);
 		break;
-	}
-	case StaticCrosshairMenuAction::CycleSize: {
-		const int next = ClampAdd(tune.size, step * 10, 50, 200);
-		if (next == tune.size) return;
-		tune.size = next;
+	case StaticCrosshairMenuAction::CycleSize:
+		changed = XhairAdjust(&XhairTune::size, step * 10, 50, 200);
 		break;
-	}
-	case StaticCrosshairMenuAction::CycleLength: {
-		const int next = ClampAdd(tune.length, step, 2, 24);
-		if (next == tune.length) return;
-		tune.length = next;
+	case StaticCrosshairMenuAction::CycleLength:
+		changed = XhairAdjust(&XhairTune::length, step, 2, 24);
 		break;
-	}
-	case StaticCrosshairMenuAction::CycleGap: {
-		const int next = ClampAdd(tune.gap, step, 0, 16);
-		if (next == tune.gap) return;
-		tune.gap = next;
+	case StaticCrosshairMenuAction::CycleGap:
+		changed = XhairAdjust(&XhairTune::gap, step, 0, 16);
 		break;
-	}
-	case StaticCrosshairMenuAction::CycleThick: {
-		const int next = ClampAdd(tune.thick, step, 1, 8);
-		if (next == tune.thick) return;
-		tune.thick = next;
+	case StaticCrosshairMenuAction::CycleThick:
+		changed = XhairAdjust(&XhairTune::thick, step, 1, 8);
 		break;
-	}
-	case StaticCrosshairMenuAction::CycleDot: {
-		const int next = ClampAdd(tune.dot, step, 0, 12);
-		if (next == tune.dot) return;
-		tune.dot = next;
+	case StaticCrosshairMenuAction::CycleDot:
+		changed = XhairAdjust(&XhairTune::dot, step, 0, 12);
 		break;
-	}
-	case StaticCrosshairMenuAction::CycleOutline: {
-		const int next = ClampAdd(tune.outline, step, 0, 4);
-		if (next == tune.outline) return;
-		tune.outline = next;
+	case StaticCrosshairMenuAction::CycleOutline:
+		changed = XhairAdjust(&XhairTune::outline, step, 0, 4);
 		break;
-	}
-	case StaticCrosshairMenuAction::AdjustAlpha: {
-		const int next = ClampAdd(tune.alpha, step * kSfxVolStep, 10, 100);
-		if (next == tune.alpha) return;
-		tune.alpha = next;
+	case StaticCrosshairMenuAction::AdjustAlpha:
+		changed = XhairAdjust(&XhairTune::alpha, step * 10, 10, 100);
 		break;
-	}
 	default:
 		return;
 	}
-	ClampXhair();
+	if (!changed) return;
 	SaveSettings();
 	XhairNotifyChanged();
 	XhairTick();
@@ -102,37 +65,32 @@ static void MenuAdjustRingCrosshair(int dir) {
 	const auto* item = MenuRowAt(kRingCrosshairMenuItems, g_menuSub, MenuChoiceDigit());
 	if (!item) return;
 	const int step = dir < 0 ? -1 : 1;
+	bool changed = false;
 	switch (item->action) {
 	case RingCrosshairMenuAction::CycleColor:
-		g_xhairSettings.ringColor = CycleWrapDir(g_xhairSettings.ringColor, 0, kXhairColorCount - 1, step);
+		changed = XhairCycle(&XhairSettings::ringColor, step, kXhairColorCount);
 		break;
 	case RingCrosshairMenuAction::CycleMode:
-		g_xhairSettings.ringMode = (g_xhairSettings.ringMode == 0) ? 2 : 0;
+		changed = XhairAdjust(&XhairSettings::ringMode, g_xhairSettings.ringMode == 0 ? 2 : -2, 0, 2);
 		break;
-	case RingCrosshairMenuAction::CycleAlpha: {
-		const int next = ClampAdd(g_xhairSettings.ringAlpha, step * 10, 10, 100);
-		if (next == g_xhairSettings.ringAlpha) return;
-		g_xhairSettings.ringAlpha = next;
+	case RingCrosshairMenuAction::CycleAlpha:
+		changed = XhairAdjust(&XhairSettings::ringAlpha, step * 10, 10, 100);
 		break;
-	}
 	case RingCrosshairMenuAction::CycleStyle:
-		g_xhairSettings.ringStyle = CycleWrapDir(g_xhairSettings.ringStyle, 0, kXhairRingStyleCount - 1, step);
+		changed = XhairCycle(&XhairSettings::ringStyle, step, kXhairRingStyleCount);
 		break;
-	case RingCrosshairMenuAction::AdjustScale: {
-		const int next = ClampAdd(g_xhairSettings.ringScale, step * 10, kXhairRingScaleMin, kXhairRingScaleMax);
-		if (next == g_xhairSettings.ringScale) return;
-		g_xhairSettings.ringScale = next;
+	case RingCrosshairMenuAction::AdjustScale:
+		changed = XhairAdjust(&XhairSettings::ringScale, step * 10, kXhairRingScaleMin, kXhairRingScaleMax);
 		break;
-	}
 	case RingCrosshairMenuAction::CycleMotion:
-		g_xhairSettings.ringMotion = CycleWrapDir(g_xhairSettings.ringMotion, 0, kXhairRingMotionCount - 1, step);
+		changed = XhairCycle(&XhairSettings::ringMotion, step, kXhairRingMotionCount);
 		break;
 	default:
 		return;
 	}
+	if (!changed) return;
 	const bool artOnly = item->action == RingCrosshairMenuAction::AdjustScale || item->action == RingCrosshairMenuAction::CycleMotion;
 	if (!artOnly) XhairEngineInvalidate();
-	ClampXhair();
 	SaveSettings();
 	if (!artOnly) XhairTick();
 	EngClientCmd("play buttons/button14");
@@ -155,16 +113,13 @@ static void MenuAdjustTextureCrosshair(int dir) {
 		break;
 	case TextureCrosshairMenuAction::CycleSize: {
 		if (g_xhairSettings.textureFullscreen) return;
-		const int next = ClampAdd(g_xhairSettings.textureSize, step * kTexXhairSizeStep, kTexXhairSizeMin, kTexXhairSizeMax);
-		if (next == g_xhairSettings.textureSize) return;
-		g_xhairSettings.textureSize = next;
+		if (!XhairAdjust(&XhairSettings::textureSize, step * kTexXhairSizeStep, kTexXhairSizeMin, kTexXhairSizeMax)) return;
 		Log("menu: xhairTexSize=%d", g_xhairSettings.textureSize);
 		break;
 	}
 	default:
 		return;
 	}
-	ClampXhair();
 	SaveSettings();
 	EngClientCmd("play buttons/button14");
 }
@@ -174,29 +129,21 @@ static void MenuAdjustThirdPersonCrosshair(int dir) {
 	const auto* item = XhairTpMenuItemAt(g_menuSub, MenuChoiceDigit());
 	if (!item) return;
 	const int step = dir < 0 ? -1 : 1;
+	bool changed = false;
 	switch (item->action) {
-	case XhairTpMenuAction::CycleStyle: {
-		const int next = CycleWrapDir(g_xhairSettings.thirdPersonStyle, 0, kXhairTpStyleCount - 1, step);
-		if (next == g_xhairSettings.thirdPersonStyle) return;
-		g_xhairSettings.thirdPersonStyle = next;
+	case XhairTpMenuAction::CycleStyle:
+		changed = XhairCycle(&XhairSettings::thirdPersonStyle, step, kXhairTpStyleCount);
 		break;
-	}
-	case XhairTpMenuAction::CycleColor: {
-		const int next = CycleWrapDir(g_xhairSettings.thirdPersonColor, 0, kXhairColorCount - 1, step);
-		if (next == g_xhairSettings.thirdPersonColor) return;
-		g_xhairSettings.thirdPersonColor = next;
+	case XhairTpMenuAction::CycleColor:
+		changed = XhairCycle(&XhairSettings::thirdPersonColor, step, kXhairColorCount);
 		break;
-	}
-	case XhairTpMenuAction::CycleSize: {
-		const int next = ClampAdd(g_xhairSettings.thirdPersonSize, step * 10, 60, 320);
-		if (next == g_xhairSettings.thirdPersonSize) return;
-		g_xhairSettings.thirdPersonSize = next;
+	case XhairTpMenuAction::CycleSize:
+		changed = XhairAdjust(&XhairSettings::thirdPersonSize, step * 10, 60, 320);
 		break;
-	}
 	default:
 		return;
 	}
-	ClampXhair();
+	if (!changed) return;
 	SaveSettings();
 	EngClientCmd("play buttons/button14");
 }
@@ -220,7 +167,7 @@ bool XhairMenuKey(int digit) {
 	if (!item) return false;
 	switch (item->action) {
 	case CrosshairHubMenuAction::ToggleHideAll:
-		g_xhairSettings.hideAll = !g_xhairSettings.hideAll;
+		XhairToggle(&XhairSettings::hideAll);
 		SaveSettings();
 		XhairNotifyChanged();
 		XhairTick();
@@ -266,7 +213,7 @@ bool XhairMenuKey(int digit) {
 	}
 	switch (item->action) {
 	case StaticCrosshairMenuAction::Toggle:
-		g_xhairSettings.enabled = !g_xhairSettings.enabled;
+		XhairToggle(&XhairSettings::enabled);
 		XhairEngineInvalidate();
 		Log("menu: xhair=%d", g_xhairSettings.enabled ? 1 : 0);
 		break;
@@ -277,7 +224,6 @@ bool XhairMenuKey(int digit) {
 	default:
 		return true;
 	}
-	ClampXhair();
 	SaveSettings();
 	XhairNotifyChanged();
 	XhairTick();
@@ -298,7 +244,7 @@ bool XhairMenuKey(int digit) {
 	}
 	switch (item->action) {
 	case RingCrosshairMenuAction::Toggle:
-		g_xhairSettings.ringEnabled = !g_xhairSettings.ringEnabled;
+		XhairToggle(&XhairSettings::ringEnabled);
 		XhairEngineInvalidate();
 		Log("menu: xhairRing=%d", g_xhairSettings.ringEnabled ? 1 : 0);
 		break;
@@ -315,7 +261,6 @@ bool XhairMenuKey(int digit) {
 	default:
 		return true;
 	}
-	ClampXhair();
 	SaveSettings();
 	XhairTick();
 	EngClientCmd("play buttons/button14");
@@ -332,7 +277,7 @@ bool XhairMenuKey(int digit) {
 	if (!item) return false;
 	switch (item->action) {
 	case TextureCrosshairMenuAction::Toggle:
-		g_xhairSettings.textureEnabled = !g_xhairSettings.textureEnabled;
+		XhairToggle(&XhairSettings::textureEnabled);
 		if (g_xhairSettings.textureEnabled) {
 			TexXhairClearRetry();
 			TexXhairRefreshList();
@@ -347,7 +292,7 @@ bool XhairMenuKey(int digit) {
 	case TextureCrosshairMenuAction::CycleMaterial:
 		return MenuSelectChoice(digit);
 	case TextureCrosshairMenuAction::ToggleFullScreen:
-		g_xhairSettings.textureFullscreen = !g_xhairSettings.textureFullscreen;
+		XhairToggle(&XhairSettings::textureFullscreen);
 		SaveSettings();
 		Log("menu: xhairTexFull=%d", g_xhairSettings.textureFullscreen ? 1 : 0);
 		EngClientCmd("play buttons/button14");
@@ -369,7 +314,7 @@ bool XhairMenuKey(int digit) {
 	if (!item) return false;
 	switch (item->action) {
 	case XhairTpMenuAction::Toggle:
-		g_xhairSettings.thirdPersonEnabled = !g_xhairSettings.thirdPersonEnabled;
+		XhairToggle(&XhairSettings::thirdPersonEnabled);
 		XhairEngineInvalidate();
 		Log("menu: xhairThirdPersonFix=%d", g_xhairSettings.thirdPersonEnabled ? 1 : 0);
 		break;

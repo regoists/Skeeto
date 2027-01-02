@@ -1,4 +1,5 @@
 #include "view/skeeto_xhair_style.h"
+#include "shared/skeeto_bounded_step.h"
 #include "shared/ui_ids/crosshair.generated.h"
 #include "bus/skeeto_game_window.h"
 #include "view/skeeto_xhair_palette.h"
@@ -12,7 +13,8 @@
 
 bool g_optGunDebugSpread = false; // z_gun_debug_spread targets local player index
 
-XhairSettings g_xhairSettings;
+static XhairSettings s_xhairSettings;
+const XhairSettings& g_xhairSettings = s_xhairSettings;
 static int g_xhairDrawH = 0;
 
 namespace {
@@ -51,36 +53,38 @@ static int TexXhairTuneFind(const char* mat) {
 	return -1;
 }
 void TexXhairRememberCurrent() {
-	if (!g_xhairSettings.textureMaterial[0] || TexXhairIsVanillaTest(g_xhairSettings.textureMaterial)) return;
-	int i = TexXhairTuneFind(g_xhairSettings.textureMaterial);
+	if (!s_xhairSettings.textureMaterial[0] || TexXhairIsVanillaTest(s_xhairSettings.textureMaterial)) return;
+	int i = TexXhairTuneFind(s_xhairSettings.textureMaterial);
 	if (i < 0) {
 		if (g_texXhairTuneCount >= kTexXhairMax) return;
 		i = g_texXhairTuneCount++;
-		strncpy(g_texXhairTune[i].mat, g_xhairSettings.textureMaterial, 79);
+		strncpy(g_texXhairTune[i].mat, s_xhairSettings.textureMaterial, 79);
 		g_texXhairTune[i].mat[79] = 0;
 	}
-	g_texXhairTune[i].size = g_xhairSettings.textureSize;
-	g_texXhairTune[i].full = g_xhairSettings.textureFullscreen ? 1 : 0;
+	g_texXhairTune[i].size = s_xhairSettings.textureSize;
+	g_texXhairTune[i].full = s_xhairSettings.textureFullscreen ? 1 : 0;
 }
 void TexXhairApplyCurrent() {
-	const int i = TexXhairTuneFind(g_xhairSettings.textureMaterial);
+	const int i = TexXhairTuneFind(s_xhairSettings.textureMaterial);
 	if (i < 0) return;
-	g_xhairSettings.textureSize = g_texXhairTune[i].size;
-	g_xhairSettings.textureFullscreen = g_texXhairTune[i].full != 0;
+	s_xhairSettings.textureSize = g_texXhairTune[i].size;
+	s_xhairSettings.textureFullscreen = g_texXhairTune[i].full != 0;
 }
-void TexXhairApplyCurrentOrDefault(int defaultSize) {
-	g_xhairSettings.textureSize = defaultSize;
-	g_xhairSettings.textureFullscreen = false;
+void TexXhairSelectMaterial(const char* material, int defaultSize) {
+	TexXhairRememberCurrent();
+	strcpy_s(s_xhairSettings.textureMaterial, material);
+	s_xhairSettings.textureSize = defaultSize;
+	s_xhairSettings.textureFullscreen = false;
 	TexXhairApplyCurrent();
 }
 
 const wchar_t* XhairRingModeName() {
-	if (g_xhairSettings.ringMode == 0) return UiText(UiId::Text_76bd9035, L"瞄准误差 + 弹丸散布");
+	if (s_xhairSettings.ringMode == 0) return UiText(UiId::Text_76bd9035, L"瞄准误差 + 弹丸散布");
 	return UiText(UiId::Text_109694c3, L"紧凑（约 40%）");
 }
 
 int XhairRingAlphaEngine() {
-	int p = g_xhairSettings.ringAlpha;
+	int p = s_xhairSettings.ringAlpha;
 	if (p < 10) p = 10;
 	if (p > 100) p = 100;
 	return (p * 255 + 50) / 100;
@@ -103,17 +107,51 @@ static constexpr XhairTpTune kXhairTpFactory[kXhairTpStyleCount] = {
 	{ 5, 6, 2, 0 }, // 四角
 };
 const wchar_t* XhairTpStyleName() {
-	const int i = (g_xhairSettings.thirdPersonStyle >= 0 && g_xhairSettings.thirdPersonStyle < kXhairTpStyleCount) ? g_xhairSettings.thirdPersonStyle : 0;
+	const int i = (s_xhairSettings.thirdPersonStyle >= 0 && s_xhairSettings.thirdPersonStyle < kXhairTpStyleCount) ? s_xhairSettings.thirdPersonStyle : 0;
 	return kXhairTpStyleNames[i];
 }
 const XhairTpTune& XhairTpT() {
-	const int i = (g_xhairSettings.thirdPersonStyle >= 0 && g_xhairSettings.thirdPersonStyle < kXhairTpStyleCount) ? g_xhairSettings.thirdPersonStyle : 0;
+	const int i = (s_xhairSettings.thirdPersonStyle >= 0 && s_xhairSettings.thirdPersonStyle < kXhairTpStyleCount) ? s_xhairSettings.thirdPersonStyle : 0;
 	return kXhairTpFactory[i];
 }
-XhairTune& XhairT() {
-	if (g_xhairSettings.style < 0) g_xhairSettings.style = 0;
-	if (g_xhairSettings.style >= kXhairStyleCount) g_xhairSettings.style = kXhairStyleCount - 1;
-	return g_xhairTune[g_xhairSettings.style];
+const XhairTune& XhairT() {
+	return g_xhairTune[s_xhairSettings.style];
+}
+
+void XhairToggle(bool XhairSettings::* option) {
+	bool& value = s_xhairSettings.*option;
+	value = !value;
+}
+
+static bool CycleXhairValue(int& value, int direction, int count) {
+	const int next = direction < 0 ? (value > 0 ? value - 1 : count - 1)
+		: (value + 1 < count ? value + 1 : 0);
+	if (next == value) return false;
+	value = next;
+	return true;
+}
+
+static bool AdjustXhairValue(int& value, int amount, int low, int high) {
+	const int next = ClampAdd(value, amount, low, high);
+	if (next == value) return false;
+	value = next;
+	return true;
+}
+
+bool XhairCycle(int XhairSettings::* option, int direction, int count) {
+	return CycleXhairValue(s_xhairSettings.*option, direction, count);
+}
+
+bool XhairCycle(int XhairTune::* option, int direction, int count) {
+	return CycleXhairValue(g_xhairTune[s_xhairSettings.style].*option, direction, count);
+}
+
+bool XhairAdjust(int XhairSettings::* option, int amount, int low, int high) {
+	return AdjustXhairValue(s_xhairSettings.*option, amount, low, high);
+}
+
+bool XhairAdjust(int XhairTune::* option, int amount, int low, int high) {
+	return AdjustXhairValue(g_xhairTune[s_xhairSettings.style].*option, amount, low, high);
 }
 
 static void XhairLoadFactoryAll() {
@@ -122,8 +160,8 @@ static void XhairLoadFactoryAll() {
 }
 
 void XhairResetCurrentStyle() {
-	if (g_xhairSettings.style < 0 || g_xhairSettings.style >= kXhairStyleCount) g_xhairSettings.style = 0;
-	g_xhairTune[g_xhairSettings.style] = kXhairStyles[g_xhairSettings.style].factory;
+	if (s_xhairSettings.style < 0 || s_xhairSettings.style >= kXhairStyleCount) s_xhairSettings.style = 0;
+	g_xhairTune[s_xhairSettings.style] = kXhairStyles[s_xhairSettings.style].factory;
 }
 
 static void ClampXhairTune(XhairTune& t) {
@@ -146,22 +184,22 @@ static void ClampXhairTune(XhairTune& t) {
 }
 
 void ClampXhair() {
-	if (g_xhairSettings.style < 0) g_xhairSettings.style = 0;
-	if (g_xhairSettings.style >= kXhairStyleCount) g_xhairSettings.style = kXhairStyleCount - 1;
-	if (g_xhairSettings.ringColor < 0) g_xhairSettings.ringColor = 0;
-	if (g_xhairSettings.ringColor >= kXhairColorCount) g_xhairSettings.ringColor = kXhairColorCount - 1;
-	if (g_xhairSettings.ringMode != 0 && g_xhairSettings.ringMode != 2)
-		g_xhairSettings.ringMode = 2;
-	if (g_xhairSettings.ringAlpha < 10) g_xhairSettings.ringAlpha = 10;
-	if (g_xhairSettings.ringAlpha > 100) g_xhairSettings.ringAlpha = 100;
-	if (g_xhairSettings.textureSize < kTexXhairSizeMin) g_xhairSettings.textureSize = kTexXhairSizeMin;
-	if (g_xhairSettings.textureSize > kTexXhairSizeMax) g_xhairSettings.textureSize = kTexXhairSizeMax;
-	if (g_xhairSettings.thirdPersonStyle < 0) g_xhairSettings.thirdPersonStyle = 0;
-	if (g_xhairSettings.thirdPersonStyle >= kXhairTpStyleCount) g_xhairSettings.thirdPersonStyle = kXhairTpStyleCount - 1;
-	if (g_xhairSettings.thirdPersonColor < 0) g_xhairSettings.thirdPersonColor = 0;
-	if (g_xhairSettings.thirdPersonColor >= kXhairColorCount) g_xhairSettings.thirdPersonColor = kXhairColorCount - 1;
-	if (g_xhairSettings.thirdPersonSize < 60) g_xhairSettings.thirdPersonSize = 60;
-	if (g_xhairSettings.thirdPersonSize > 320) g_xhairSettings.thirdPersonSize = 320;
+	if (s_xhairSettings.style < 0) s_xhairSettings.style = 0;
+	if (s_xhairSettings.style >= kXhairStyleCount) s_xhairSettings.style = kXhairStyleCount - 1;
+	if (s_xhairSettings.ringColor < 0) s_xhairSettings.ringColor = 0;
+	if (s_xhairSettings.ringColor >= kXhairColorCount) s_xhairSettings.ringColor = kXhairColorCount - 1;
+	if (s_xhairSettings.ringMode != 0 && s_xhairSettings.ringMode != 2)
+		s_xhairSettings.ringMode = 2;
+	if (s_xhairSettings.ringAlpha < 10) s_xhairSettings.ringAlpha = 10;
+	if (s_xhairSettings.ringAlpha > 100) s_xhairSettings.ringAlpha = 100;
+	if (s_xhairSettings.textureSize < kTexXhairSizeMin) s_xhairSettings.textureSize = kTexXhairSizeMin;
+	if (s_xhairSettings.textureSize > kTexXhairSizeMax) s_xhairSettings.textureSize = kTexXhairSizeMax;
+	if (s_xhairSettings.thirdPersonStyle < 0) s_xhairSettings.thirdPersonStyle = 0;
+	if (s_xhairSettings.thirdPersonStyle >= kXhairTpStyleCount) s_xhairSettings.thirdPersonStyle = kXhairTpStyleCount - 1;
+	if (s_xhairSettings.thirdPersonColor < 0) s_xhairSettings.thirdPersonColor = 0;
+	if (s_xhairSettings.thirdPersonColor >= kXhairColorCount) s_xhairSettings.thirdPersonColor = kXhairColorCount - 1;
+	if (s_xhairSettings.thirdPersonSize < 60) s_xhairSettings.thirdPersonSize = 60;
+	if (s_xhairSettings.thirdPersonSize > 320) s_xhairSettings.thirdPersonSize = 320;
 	for (int i = 0; i < g_texXhairTuneCount; ++i) {
 		if (g_texXhairTune[i].size < kTexXhairSizeMin) g_texXhairTune[i].size = kTexXhairSizeMin;
 		if (g_texXhairTune[i].size > kTexXhairSizeMax) g_texXhairTune[i].size = kTexXhairSizeMax;
@@ -211,7 +249,7 @@ static void LoadSettingsTexTuneLine(const char* line) {
 
 // Strings, tune tuples and the retired shared-tune keys.
 static void XhairLoadCustomLine(const char* line, XhairLoadContext& ctx) {
-	if (sscanf(line, "xhair_tex_mat=%79s", g_xhairSettings.textureMaterial) == 1) return;
+	if (sscanf(line, "xhair_tex_mat=%79s", s_xhairSettings.textureMaterial) == 1) return;
 	if (strncmp(line, "xhair_tex_t", 11) == 0) { LoadSettingsTexTuneLine(line); return; }
 	if (strncmp(line, "xhair_p", 7) == 0) { LoadXhairPerTune(line, ctx); return; }
 	if (strncmp(line, "xhair_", 6) == 0) LoadSharedXhairTune(line, ctx);
@@ -221,7 +259,7 @@ XhairLoadContext::XhairLoadContext() : xhairOldShare(kXhairStyles[1].factory) {}
 
 // Strings and tune tables; the plain settings reset from the table.
 static void XhairSettingsReset() {
-	g_xhairSettings.textureMaterial[0] = 0;
+	s_xhairSettings.textureMaterial[0] = 0;
 	g_texXhairTuneCount = 0;
 	memset(g_texXhairTune, 0, sizeof(g_texXhairTune));
 	XhairLoadFactoryAll();
@@ -234,17 +272,17 @@ static void XhairFinishLoading(const XhairLoadContext& ctx) {
 			g_xhairTune[i].dot = kXhairStyles[i].factory.dot;
 		}
 	}
-	if (TexXhairIsVanillaTest(g_xhairSettings.textureMaterial)) {
-		g_xhairSettings.textureMaterial[0] = 0;
-		g_xhairSettings.textureSize = 80;
-		g_xhairSettings.textureFullscreen = false;
+	if (TexXhairIsVanillaTest(s_xhairSettings.textureMaterial)) {
+		s_xhairSettings.textureMaterial[0] = 0;
+		s_xhairSettings.textureSize = 80;
+		s_xhairSettings.textureFullscreen = false;
 	} else {
 		TexXhairApplyCurrent();
 	}
 }
 
 static void XhairSaveTextureMaterial(SkeetoSettingsSnapshot& out) {
-	out.Print("xhair_tex_mat=%s\n", g_xhairSettings.textureMaterial);
+	out.Print("xhair_tex_mat=%s\n", s_xhairSettings.textureMaterial);
 }
 
 static void XhairSaveStyleSettings(SkeetoSettingsSnapshot& out) {
@@ -261,7 +299,7 @@ static void XhairSaveStyleSettings(SkeetoSettingsSnapshot& out) {
 }
 
 const wchar_t* XhairStyleName() {
-	const auto& name = kXhairStyles[g_xhairSettings.style].name;
+	const auto& name = kXhairStyles[s_xhairSettings.style].name;
 	return UiText(name.id, name.chinese);
 }
 
@@ -416,7 +454,7 @@ void XhairDrawAll(Gdiplus::Graphics& g, float cx, float cy) {
 		arm(1.f, 1.f);
 	};
 
-	switch (kXhairStyles[g_xhairSettings.style].shape) {
+	switch (kXhairStyles[s_xhairSettings.style].shape) {
 	case XhairShape::Cross:
 		cross();
 		break;
@@ -517,7 +555,7 @@ void XhairDrawAll(Gdiplus::Graphics& g, float cx, float cy) {
 
 int XhairStyleSig() {
 	const XhairTune& t = XhairT();
-	int s = g_xhairSettings.style + 1;
+	int s = s_xhairSettings.style + 1;
 	s = s * 131 + t.color;
 	s = s * 131 + t.size;
 	s = s * 131 + t.length;
@@ -540,26 +578,26 @@ void XhairSettingsLoadEnd() {
 }
 
 static const SkeetoSettingsField kXhairFields[] = {
-	SkeetoField("xhair", g_xhairSettings.enabled),
-	SkeetoField("xhair_ring", g_xhairSettings.ringEnabled),
-	SkeetoField("xhair_ring_color", g_xhairSettings.ringColor),
-	SkeetoField("xhair_ring_mode", g_xhairSettings.ringMode),
-	SkeetoField("xhair_ring_alpha", g_xhairSettings.ringAlpha),
-	SkeetoField("xhair_ring_style", g_xhairSettings.ringStyle).Reject(0, kXhairRingStyleCount - 1),
-	SkeetoField("xhair_ring_scale", g_xhairSettings.ringScale).Clamp(kXhairRingScaleMin, kXhairRingScaleMax),
-	SkeetoField("xhair_ring_motion", g_xhairSettings.ringMotion).Reject(0, kXhairRingMotionCount - 1),
-	SkeetoField("xhair_thirdperson_fix", g_xhairSettings.thirdPersonEnabled),
-	SkeetoField("xhair_tp_style", g_xhairSettings.thirdPersonStyle),
-	SkeetoField("xhair_tp_color", g_xhairSettings.thirdPersonColor),
-	SkeetoField("xhair_tp_size", g_xhairSettings.thirdPersonSize),
-	SkeetoField("xhair_style", g_xhairSettings.style),
-	SkeetoField("xhair_tex", g_xhairSettings.textureEnabled),
-	SkeetoField("xhair_tex_full", g_xhairSettings.textureFullscreen),
-	SkeetoField("xhair_tex_size", g_xhairSettings.textureSize),
+	SkeetoField("xhair", s_xhairSettings.enabled),
+	SkeetoField("xhair_ring", s_xhairSettings.ringEnabled),
+	SkeetoField("xhair_ring_color", s_xhairSettings.ringColor),
+	SkeetoField("xhair_ring_mode", s_xhairSettings.ringMode),
+	SkeetoField("xhair_ring_alpha", s_xhairSettings.ringAlpha),
+	SkeetoField("xhair_ring_style", s_xhairSettings.ringStyle).Reject(0, kXhairRingStyleCount - 1),
+	SkeetoField("xhair_ring_scale", s_xhairSettings.ringScale).Clamp(kXhairRingScaleMin, kXhairRingScaleMax),
+	SkeetoField("xhair_ring_motion", s_xhairSettings.ringMotion).Reject(0, kXhairRingMotionCount - 1),
+	SkeetoField("xhair_thirdperson_fix", s_xhairSettings.thirdPersonEnabled),
+	SkeetoField("xhair_tp_style", s_xhairSettings.thirdPersonStyle),
+	SkeetoField("xhair_tp_color", s_xhairSettings.thirdPersonColor),
+	SkeetoField("xhair_tp_size", s_xhairSettings.thirdPersonSize),
+	SkeetoField("xhair_style", s_xhairSettings.style),
+	SkeetoField("xhair_tex", s_xhairSettings.textureEnabled),
+	SkeetoField("xhair_tex_full", s_xhairSettings.textureFullscreen),
+	SkeetoField("xhair_tex_size", s_xhairSettings.textureSize),
 	SkeetoCustomLines(&XhairSaveTextureMaterial),
 	SkeetoField("xhair_gun_debug_spread", g_optGunDebugSpread),
-	SkeetoField("xhair_hide_all", g_xhairSettings.hideAll),
-	SkeetoField("xhair_hide_on_reach", g_xhairSettings.hideOnReach),
+	SkeetoField("xhair_hide_all", s_xhairSettings.hideAll),
+	SkeetoField("xhair_hide_on_reach", s_xhairSettings.hideOnReach),
 	SkeetoCustomLines(&XhairSaveStyleSettings),
 };
 

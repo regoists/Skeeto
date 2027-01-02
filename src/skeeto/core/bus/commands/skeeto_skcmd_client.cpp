@@ -117,7 +117,7 @@ void SkCmd_XhairToggle(int* cmd) {
 		ConEcho("usage: skeeto_xhair_toggle [0|1]");
 		return;
 	}
-	g_xhairSettings.hideAll = value;
+	if (value != g_xhairSettings.hideAll) XhairToggle(&XhairSettings::hideAll);
 	RequestDeferredSettingsSave(GetTickCount() + 400u);
 	XhairNotifyChanged();
 	XhairTick();
