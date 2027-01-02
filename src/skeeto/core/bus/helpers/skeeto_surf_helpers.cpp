@@ -1,10 +1,8 @@
 // Surface drawing, textures and screen access.
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "bus/helpers/skeeto_hud_mat_cache.h"
-#include "hud/shared/skeeto_hud_layout.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
-#include "hud/shared/skeeto_status_fonts.h"
 #include "settings/skeeto_menu_shell_settings.h"
 #include "bus/skeeto_paint_boundary.h"
 #include "shared/skeeto_runtime.h"
@@ -12,7 +10,6 @@
 #include "platform/skeeto_vgui_panel.h"
 #include "platform/skeeto_game_files.h"
 #include "shared/skeeto_fcvar_bits.h"
-#include "settings/skeeto_elim_hud_settings.h"
 #include "menu/shell/skeeto_menu_layout.h"
 #include <algorithm>
 #include <cmath>
@@ -21,10 +18,6 @@
 #include <map>
 #include <string_view>
 #include <tuple>
-
-extern int g_elimFont, g_elimLang;
-extern int g_hudFontLang;
-extern int g_uiSizePct;
 
 void* g_surf = nullptr;
 
@@ -708,24 +701,6 @@ int SurfTextWFont(unsigned long font, const wchar_t* text) {
 int SurfTextW(const wchar_t* text) {
 	return SurfTextWFont(g_menuFont, text);
 }
-void SurfEnsureHudFont() {
-	ClampElimHud();
-	const int want = HudFontPx(g_elimFont);
-	if (g_hudFont && g_hudFontTall == want && g_hudFontLang == UiHudLanguage(g_elimLang)) return;
-	if (!g_surf) return;
-	const int flags = kFontFlagAntiAlias | kFontFlagDropShadow;
-	// Cached CreateFont — never raw-create on size/lang change (vgui2 CUtlRBTree overflow).
-	static SurfOwnedHudFont hudFont;
-	unsigned long f = SurfAcquireOwnedHudFont(hudFont, want, 700, flags);
-	if (!f) return;
-	g_hudFont = f;
-	g_hudFontTall = want;
-	g_hudFontLang = UiHudLanguage(g_elimLang);
-}
-
-// int ClockDateTall → skeeto_clock_hud.cpp
-
-// void SurfEnsureClockFonts → skeeto_clock_hud.cpp
 
 bool SurfApplyGlyphFace(void* surf,
 	bool(__thiscall* glyph)(void*, unsigned long, const char*, int, int, int, int, int, int, int),
@@ -854,15 +829,6 @@ unsigned long MenuOutlineTipFont(unsigned long* slot, int* epoch) {
 	return *slot ? *slot : g_menuFont;
 }
 
-void SurfEnsureHudSubFont() {
-	static constexpr int kHudSubFontPx = 20;
-	const int want = HudFontPx(kHudSubFontPx);
-	if (g_hudSubFont && g_hudSubFontTall == want) return;
-	const int subFlags = kFontFlagAntiAlias | kFontFlagDropShadow;
-	static SurfOwnedHudFont hudSubFont;
-	unsigned long f = SurfAcquireOwnedHudFont(hudSubFont, want, 650, subFlags);
-	if (f) { g_hudSubFont = f; g_hudSubFontTall = want; }
-}
 static void SurfHudMatQuerySize(int texId, int* tw, int* th);
 
 static unsigned HudMatNameHash(const char* s) {

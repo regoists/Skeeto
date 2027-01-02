@@ -13,7 +13,6 @@ extern std::atomic_bool g_run;
 bool SkeetoFeaturesOn();
 bool EngInGame();
 bool MenuEnsureSurf();
-void SurfEnsureHudFont();
 bool PtrCommitted(const void* p);
 int EngLocal();
 int EngPlayerForUserID(int id);

@@ -4,7 +4,6 @@
 #include "settings/skeeto_hud_gate_settings.h"
 #include "hud/satellite/skeeto_elim_hud.h"
 #include "hud/satellite/skeeto_instrument_skin.h"
-#include "hud/satellite/skeeto_elim_hud_externs.h"
 #include "settings/skeeto_elim_hud_settings.h"
 #include "hud/satellite/skeeto_elim_persist.h"
 #include "chapstats/skeeto_checkpoint_stats.h"
@@ -118,6 +117,8 @@ static unsigned long g_speedFontId = 0;
 static int g_speedFontTall = 0;
 static unsigned long g_timerFontId = 0;
 static int g_timerFontTall = 0;
+static unsigned long g_speedTimerLabelFont = 0;
+static int g_speedTimerLabelTall = 0;
 
 void RoundTimerOnStart() {
 	g_roundT0 = GetTickCount();
@@ -141,14 +142,20 @@ DWORD RoundElapsedMs() {
 	return g_roundFrozenMs;
 }
 
-void ElimHudInvalidateSpeedTimerFonts() {
+void ElimHudInvalidateSpeedTimerDigits() {
 	g_speedFontId = 0;
 	g_speedFontTall = 0;
 	g_timerFontId = 0;
 	g_timerFontTall = 0;
 }
 
-void SurfEnsureSpeedTimerFonts() {
+void ElimHudInvalidateSpeedTimerFonts() {
+	ElimHudInvalidateSpeedTimerDigits();
+	// Keep the last row height for layout while font creation is suspended.
+	g_speedTimerLabelFont = 0;
+}
+
+static void EnsureSpeedTimerFonts() {
 	const int flags = kFontFlagAntiAlias | kFontFlagDropShadow | kFontFlagOutline;
 	const int speedWant = HudFontPx(g_speedFont);
 	const int timerWant = HudFontPx(g_timerFont);
@@ -168,7 +175,16 @@ void SurfEnsureSpeedTimerFonts() {
 			g_timerFontTall = timerWant;
 		}
 	}
-	SurfEnsureHudSubFont();
+
+	const int labelWant = HudFontPx(20);
+	if (!g_speedTimerLabelFont || g_speedTimerLabelTall != labelWant) {
+		static SurfOwnedHudFont labelFont;
+		const unsigned long f = HudAcquireLayoutFont(labelWant, labelFont, 650);
+		if (f) {
+			g_speedTimerLabelFont = f;
+			g_speedTimerLabelTall = labelWant;
+		}
+	}
 }
 
 bool ElimLineOn(int i) {
@@ -421,7 +437,7 @@ void ElimPaintHud(const DirectorHudBounds& bounds) {
 	if (!SkeetoFeaturesOn()) return;
 	if (!g_engine || !EngInGame()) return;
 	if (!MenuEnsureSurf()) return;
-	SurfEnsureHudFont();
+	HudStatusEnsureFont();
 	if (!g_hudFont) return;
 
 	int sw = 0, sh = 0;
@@ -560,7 +576,7 @@ void SpeedPaintHud() {
 	if (!SkeetoFeaturesOn()) return;
 	if (!g_engine || !EngInGame()) return;
 	if (!MenuEnsureSurf()) return;
-	SurfEnsureSpeedTimerFonts();
+	EnsureSpeedTimerFonts();
 	if (!g_speedFontId) return;
 
 	int sw = 0, sh = 0;
@@ -574,10 +590,10 @@ void SpeedPaintHud() {
 	const wchar_t* lab = UiText(UiId::Text_ba77560c, L"速度");
 	const wchar_t* unit = L" u/s";
 	const int numW = SurfTextWFont(g_speedFontId, num);
-	const int unitW = g_hudSubFont ? SurfTextWFont(g_hudSubFont, unit) : 0;
-	const int labW = g_hudSubFont ? SurfTextWFont(g_hudSubFont, lab) : 32;
+	const int unitW = g_speedTimerLabelFont ? SurfTextWFont(g_speedTimerLabelFont, unit) : 0;
+	const int labW = g_speedTimerLabelFont ? SurfTextWFont(g_speedTimerLabelFont, lab) : 32;
 	const int numH = g_speedFontTall > 0 ? g_speedFontTall + 2 : 28;
-	const int labH = g_hudSubFontTall > 0 ? g_hudSubFontTall + 2 : HudScalePx(14, sc);
+	const int labH = g_speedTimerLabelTall > 0 ? g_speedTimerLabelTall + 2 : HudScalePx(14, sc);
 	COLORREF numCol = RGB(255, 236, 210);
 	if (spd >= 300) numCol = RGB(255, 96, 88);
 	else if (spd >= 240) numCol = RGB(255, 214, 96);
@@ -588,13 +604,13 @@ void SpeedPaintHud() {
 		const int reserved = SurfTextWFont(g_speedFontId, L"8888");
 		Size size = Fit({HudScalePx(272, sc), HudScalePx(50, sc)}, SpeedDigits,
 			numW > reserved ? numW : reserved, numH);
-		size = Fit(size, SpeedUnit, unitW, g_hudSubFontTall);
+		size = Fit(size, SpeedUnit, unitW, g_speedTimerLabelTall);
 		int x = 0, y = 0;
 		if (DrawPlate(Speed, &g_speedAbs, &g_speedOffX, &g_speedOffY, g_speedAlign, sw, sh, size, &x, &y)) {
 			SurfTextAt(g_speedFontId, x + Px(size.w, SpeedDigits.right) - numW,
 				CenterY(y, size, SpeedDigits, numH), numCol, num);
-			if (g_hudSubFont)
-				DrawCenter(x, y, size, SpeedUnit, g_hudSubFont, unitW, g_hudSubFontTall,
+			if (g_speedTimerLabelFont)
+				DrawCenter(x, y, size, SpeedUnit, g_speedTimerLabelFont, unitW, g_speedTimerLabelTall,
 					RGB(225, 205, 181), unit);
 			const int bx = x + Px(size.w, 7), by = y + Px(size.h, 77);
 			HudSegGauge(bx, by, Px(size.w, 82), Px(size.h, 10), spd * 100 / 400, numCol, 10);
@@ -621,9 +637,9 @@ void SpeedPaintHud() {
 	skfinish::Emblem(skfinish::Stamp::Speed, x0, cy-icon/2, icon, accent);
 	if (!skfinish::Digits(right-digitW, cy-digitH/2, digitH, numCol, num))
 		SurfTextAt(g_speedFontId, right-numW, cy-numH/2, numCol, num);
-	if (g_hudSubFont) {
-		SurfTextAt(g_hudSubFont, right+gap, cy-labH, RGB(217, 227, 238), lab);
-		SurfTextAt(g_hudSubFont, right+gap, cy, accent, unit+1);
+	if (g_speedTimerLabelFont) {
+		SurfTextAt(g_speedTimerLabelFont, right+gap, cy-labH, RGB(217, 227, 238), lab);
+		SurfTextAt(g_speedTimerLabelFont, right+gap, cy, accent, unit+1);
 	}
 	skfinish::Tachometer(x0, y+gap+faceH, width, rail, spd, accent);
 }
@@ -634,7 +650,7 @@ void TimerPaintHud() {
 	if (!SkeetoFeaturesOn()) return;
 	if (!g_engine || !EngInGame()) return;
 	if (!MenuEnsureSurf()) return;
-	SurfEnsureSpeedTimerFonts();
+	EnsureSpeedTimerFonts();
 	if (!g_timerFontId) return;
 
 	int sw = 0, sh = 0;
@@ -658,22 +674,22 @@ void TimerPaintHud() {
 
 	if (g_timerTexture) {
 		using namespace instrument;
-		const int labW = g_hudSubFont ? SurfTextWFont(g_hudSubFont, lab) : 48;
+		const int labW = g_speedTimerLabelFont ? SurfTextWFont(g_speedTimerLabelFont, lab) : 48;
 		const int reserved = SurfTextWFont(g_timerFontId, L"88:88:88");
 		Size size = Fit({HudScalePx(226, sc), HudScalePx(56, sc)}, TimerDigits,
 			numW > reserved ? numW : reserved, numH);
-		if (g_hudSubFont) size = Fit(size, TimerLabel, labW + 8, g_hudSubFontTall);
+		if (g_speedTimerLabelFont) size = Fit(size, TimerLabel, labW + 8, g_speedTimerLabelTall);
 		int x = 0, y = 0;
 		if (DrawPlate(Timer, &g_timerAbs, &g_timerOffX, &g_timerOffY, g_timerAlign, sw, sh, size, &x, &y)) {
 			const COLORREF green = RGB(120, 230, 150);
-			if (g_hudSubFont) {
-				const int labelY = CenterY(y, size, TimerLabel, g_hudSubFontTall);
+			if (g_speedTimerLabelFont) {
+				const int labelY = CenterY(y, size, TimerLabel, g_speedTimerLabelTall);
 				const int labelX = CenterX(x, size, TimerLabel, labW);
 				if (g_roundTiming) {
 					SurfColor(120, 230, 150, ((GetTickCount() / 500) & 1) ? 240 : 80);
 					SurfFill(labelX - 7, labelY + 4, labelX - 3, labelY + 8);
 				}
-				SurfTextAt(g_hudSubFont, labelX, labelY, RGB(176, 230, 190), lab);
+				SurfTextAt(g_speedTimerLabelFont, labelX, labelY, RGB(176, 230, 190), lab);
 			}
 			DrawCenter(x, y, size, TimerDigits, g_timerFontId, numW, numH, RGB(230, 255, 236), num);
 			HudSegGauge(x + Px(size.w, 10), y + Px(size.h, 85), Px(size.w, 79),
@@ -685,8 +701,8 @@ void TimerPaintHud() {
 	static SurfOwnedHudFont caption;
 	const auto font = SurfAcquireOwnedHudFont(caption, HudFontPx(20), 600,
 		kFontFlagAntiAlias | kFontFlagDropShadow, "Microsoft YaHei");
-	const auto label = font ? font : g_hudSubFont;
-	const int labH = (font ? caption.linePx : g_hudSubFontTall) + 2;
+	const auto label = font ? font : g_speedTimerLabelFont;
+	const int labH = (font ? caption.linePx : g_speedTimerLabelTall) + 2;
 	const int labW = label ? SurfTextWFont(label, lab) : 0;
 	const int gap = HudScalePx(5, sc);
 	const int digitH = g_timerFontTall;

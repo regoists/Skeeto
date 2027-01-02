@@ -812,7 +812,7 @@ static void TongueCutHudDraw(DWORD now, bool preview) {
 		}
 	}
 	if (!phase || !MenuEnsureSurf()) return;
-	SurfEnsureHudFont();
+	HudStatusEnsureFont();
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh)) return;
 	ClampTongueCutHud();

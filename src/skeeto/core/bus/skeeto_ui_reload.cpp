@@ -129,9 +129,8 @@ static void SktUiDropAllFonts() {
 	SurfFillFlush();
 	SurfDrawColorInvalidate();
 	MenuShellInvalidateFont();
-	g_hudFont = 0;
+	HudStatusInvalidateFont();
 	ClientDmgNumInvalidateFonts();
-	ElimInvalidateFont();
 	ClockInvalidateFont();
 	ElimHudInvalidateSpeedTimerFonts();
 	MemoryHudInvalidateFont();
@@ -151,7 +150,6 @@ static void SktUiDropAllFonts() {
 	InteractHudDropFont();
 	KillStreakHudInvalidateFont();
 	g_dirPhaseFontId = 0;
-	g_hudSubFont = 0;
 	StaggerHudInvalidateFont();
 	TeamHudInvalidateFonts();
 	TeamWorldHudInvalidateFonts();

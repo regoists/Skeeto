@@ -1,7 +1,8 @@
 #pragma once
 
-// Shared status text. Font handles are borrowed for the current Surface epoch.
+// Paint borrows the status font for the current Surface epoch. Other HUD
+// elements also align to the latest available line height without acquiring.
 extern unsigned long g_hudFont;
-extern unsigned long g_hudSubFont;
 extern int g_hudFontTall;
-extern int g_hudSubFontTall;
+void HudStatusEnsureFont();
+void HudStatusInvalidateFont();

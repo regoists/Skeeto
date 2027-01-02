@@ -885,7 +885,7 @@ void SiHealthInfectedHpPaint() {
 	if (!g_run.load(std::memory_order_relaxed)) return;
 	if (!g_engine || !EngInGame()) return;
 	if (!MenuEnsureSurf()) return;
-	SurfEnsureHudFont();
+	HudStatusEnsureFont();
 	if (!g_hudFont) return;
 
 	int sw = 0, sh = 0;

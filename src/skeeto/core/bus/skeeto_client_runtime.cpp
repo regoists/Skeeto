@@ -202,7 +202,6 @@
 #include "menu/shell/skeeto_menu_hud_preview.h"
 #include "menu/shell/skeeto_menu_navigate.h"
 #include "bus/skeeto_paint_snapshot.h"
-#include "hud/shared/skeeto_status_fonts.h"
 #include "menu/shell/skeeto_menu_layout.h"
 #include "settings/skeeto_hud_visibility.h"
 #include "bus/skeeto_paint_boundary.h"
@@ -480,7 +479,6 @@ static DWORD g_focusLeftAt = 0;
 static bool g_sawGameWindow = false;
 // Idle-flashlight module (client QoL). Defined far below; menu + Paint call in early.
 
-void SurfEnsureHudSubFont();
 static void* EngNetChan();
 
 void EscUiScheduleSettingsSave() {
@@ -639,27 +637,6 @@ static bool HudAnyCustomPaintWanted() {
 	if (g_optTankRockNotice && TankRockNoticeAnyLive()) return true;
 	if (CfXhairWanted()) return true;
 	return false;
-}
-
-
-// kEfNoDraw / kRenderNone — see skeeto_render_effects.h
-unsigned long g_hudFont = 0;
-int g_hudFontTall = 0;
-int g_hudFontLang = -1;
-// clock fonts → skeeto_clock_hud.cpp
-// speed/timer fonts → skeeto_elim_hud.cpp
-unsigned long g_hudSubFont = 0;
-int g_hudSubFontTall = 0;
-
-void ElimInvalidateFont() {
-	g_hudFont = 0;
-	g_hudFontTall = 0;
-	g_hudFontLang = -1;
-	ClientDmgNumInvalidateFonts();
-}
-
-void ElimHudMarkFontDirty() {
-	ElimInvalidateFont();
 }
 
 static void ElimRememberMap(const char* mapName) {

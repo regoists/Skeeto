@@ -4,7 +4,6 @@
 #include "hud/world/skeeto_director_phase_hud.h"
 
 bool CmdLineHasFlag(const char* flag);
-void ElimInvalidateFont();
 
 extern bool g_sktUiReloadRequest;
 extern bool g_sktUiVideoRequest;

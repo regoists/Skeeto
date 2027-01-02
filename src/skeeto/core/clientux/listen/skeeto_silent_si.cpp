@@ -452,7 +452,7 @@ void SilentSiWarningHudPaint() {
 		nearSi = g_optClientSiProximityHud && !g_optClientSiSpawnHud;
 	}
 	if (!MenuEnsureSurf()) return;
-	SurfEnsureHudFont();
+	HudStatusEnsureFont();
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh)) return;
 	const int sc = HudClampScale(g_siWarnScale);

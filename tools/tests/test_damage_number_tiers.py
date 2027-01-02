@@ -45,7 +45,7 @@ static bool SkeetoFeaturesOn(){return true;}
 static bool EngInGame(){return true;}
 static bool MenuEnsureSurf(){return true;}
 static void SurfEnsureDmgFont(){}
-static void SurfEnsureHudFont(){}
+static void HudStatusEnsureFont(){}
 static int SurfTextWFont(unsigned long,const wchar_t* text){return 8*int(wcslen(text));}
 static void SurfEnsureDmgCritFont(){++criticalFontRequests;}
 static void SurfEnsureFriendlyFireDmgFont(){++friendlyFireFontRequests;}

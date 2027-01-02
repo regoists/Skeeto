@@ -44,8 +44,6 @@ void SurfTextAtAlpha(unsigned long font, int x, int y, COLORREF rgb, const wchar
 int SurfTextW(const wchar_t* text);
 int SurfTextWFont(unsigned long font, const wchar_t* text);
 void SurfEnsureFont(int tall);
-void SurfEnsureHudFont();
-void SurfEnsureHudSubFont();
 void SurfDrawColorInvalidate();
 void SurfFillFlush();
 struct SurfRgbaTextureFactory {

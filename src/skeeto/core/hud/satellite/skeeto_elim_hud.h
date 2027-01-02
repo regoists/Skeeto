@@ -19,7 +19,7 @@ void RoundTimerOnStart();
 void RoundTimerOnEnd();
 DWORD RoundElapsedMs();
 
-void SurfEnsureSpeedTimerFonts();
+void ElimHudInvalidateSpeedTimerDigits();
 void ElimHudInvalidateSpeedTimerFonts();
 
 bool ElimLineOn(int i);
