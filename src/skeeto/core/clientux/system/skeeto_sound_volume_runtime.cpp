@@ -56,27 +56,6 @@ static bool SoundSampleContains(const char* sample, const char* needle) {
 	return false;
 }
 
-enum class SoundVolumeGroup : unsigned char {
-	None,
-	Gunfire,
-	WeaponHandling,
-	Melee,
-	Chainsaw,
-	Footsteps,
-	SurvivorVoice,
-	SpecialInfected,
-	CommonInfected,
-	Tank,
-	Witch,
-	Explosions,
-	Throwables,
-	Ambient,
-	Ui,
-	Vehicles,
-	Items,
-	ScriptCue,
-};
-
 static constexpr char SoundPathLower(char c) {
 	return c >= 'A' && c <= 'Z' ? (char)(c + ('a' - 'A')) : (c == '\\' ? '/' : c);
 }
@@ -296,26 +275,8 @@ static_assert(ClassifySoundVolumeSample("custom/server/alert.wav") == SoundVolum
 	"unknown custom sounds must remain unchanged");
 
 int* SoundVolumePercentPtr(int menuSelection) {
-	switch (menuSelection) {
-	case 0: return &g_optClientGunfireVol;
-	case 1: return &g_optClientWeaponHandlingVol;
-	case 2: return &g_optClientMeleeVol;
-	case 3: return &g_optClientChainsawVol;
-	case 4: return &g_optClientFootstepVol;
-	case 5: return &g_optClientSurvivorVoiceVol;
-	case 6: return &g_optClientSpecialInfectedVol;
-	case 7: return &g_optClientCommonInfectedVol;
-	case 8: return &g_optClientTankVol;
-	case 9: return &g_optClientWitchVol;
-	case 10: return &g_optClientExplosionVol;
-	case 11: return &g_optClientThrowableVol;
-	case 12: return &g_optClientAmbientVol;
-	case 13: return &g_optClientUiVol;
-	case 14: return &g_optClientVehicleVol;
-	case 15: return &g_optClientItemVol;
-	case 16: return &g_optClientScriptCueVol;
-	default: return nullptr;
-	}
+	if (menuSelection < 0 || menuSelection >= kSoundVolumeSliderCount) return nullptr;
+	return &g_classifiedVolumes[menuSelection];
 }
 
 int* AudioMixerPercentPtr(int index) {
@@ -388,34 +349,14 @@ void AudioMixerSyncFromConVars() {
 static bool SoundVolumesWanted() {
 	// Master off, or every slider at 100%, is the no-hook state.
 	if (!g_optClientSoundVolume) return false;
-	for (int i = 0; i < kSoundVolumeSliderCount; ++i) {
-		const int* value = SoundVolumePercentPtr(i);
-		if (value && *value != 100) return true;
-	}
+	for (int volume : g_classifiedVolumes)
+		if (volume != kSoundVolumeMax) return true;
 	return false;
 }
 
 static int SoundVolumePercent(SoundVolumeGroup group) {
-	switch (group) {
-	case SoundVolumeGroup::Gunfire: return g_optClientGunfireVol;
-	case SoundVolumeGroup::WeaponHandling: return g_optClientWeaponHandlingVol;
-	case SoundVolumeGroup::Melee: return g_optClientMeleeVol;
-	case SoundVolumeGroup::Chainsaw: return g_optClientChainsawVol;
-	case SoundVolumeGroup::Footsteps: return g_optClientFootstepVol;
-	case SoundVolumeGroup::SurvivorVoice: return g_optClientSurvivorVoiceVol;
-	case SoundVolumeGroup::SpecialInfected: return g_optClientSpecialInfectedVol;
-	case SoundVolumeGroup::CommonInfected: return g_optClientCommonInfectedVol;
-	case SoundVolumeGroup::Tank: return g_optClientTankVol;
-	case SoundVolumeGroup::Witch: return g_optClientWitchVol;
-	case SoundVolumeGroup::Explosions: return g_optClientExplosionVol;
-	case SoundVolumeGroup::Throwables: return g_optClientThrowableVol;
-	case SoundVolumeGroup::Ambient: return g_optClientAmbientVol;
-	case SoundVolumeGroup::Ui: return g_optClientUiVol;
-	case SoundVolumeGroup::Vehicles: return g_optClientVehicleVol;
-	case SoundVolumeGroup::Items: return g_optClientItemVol;
-	case SoundVolumeGroup::ScriptCue: return g_optClientScriptCueVol;
-	default: return 100;
-	}
+	const int index = SoundVolumeIndex(group);
+	return index >= 0 && index < kSoundVolumeSliderCount ? g_classifiedVolumes[index] : kSoundVolumeMax;
 }
 
 static float ScaleClassifiedSoundVolume(const char* sample, float volume) {
