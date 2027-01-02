@@ -147,6 +147,7 @@ CHECKS.update({
     "hud-move-save": ("test_hud_move_save.py",),
     "settings-save-failures": ("test_settings_save_failures.py",),
     "settings-writer": ("test_settings_writer.py",),
+    "runtime-soak": ("test_runtime_soak.py",),
     "radar-runtime": ("run_native_fixture.py", "supply_radar_runtime"),
     "enemy-scan": ("run_native_fixture.py", "enemy_scan"),
 })

@@ -10,21 +10,13 @@ def definitions(source, *names):
     return "\n".join(block(source, rf"^(?:static )?(?:void|bool) {name}\(") for name in names)
 
 
-def main():
+def production_source():
     menu = locate("skeeto_menu_input_runtime.cpp").read_text(encoding="utf-8-sig")
-    host = locate("skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
-    worker = block(host, r"^static DWORD WINAPI MainThread\(")
-    assert "MenuWatchFocus(gw);" in worker
-    for call in ("MenuTick();", "MenuForceClose();", "MenuNavigate("):
-        assert call not in worker, call
-    assert "MenuDiscoveryCancelInput();" in worker
-    for hook in ("Hooked_EnginePaint", "Hooked_BackgroundEarlyEnginePaint"):
-        assert "PublishPaintThread();" in block(host, rf"^static void __fastcall {hook}\(")
     local = locate("skeeto_local_play.cpp").read_text(encoding="utf-8-sig")
     home = locate("skeeto_mainui_dispatch.cpp").read_text(encoding="utf-8-sig")
     picker = locate("skeeto_feedback_picker.cpp").read_text(encoding="utf-8-sig")
     services = locate("skeeto_mainui_services.cpp").read_text(encoding="utf-8-sig")
-    functions = "\n".join((
+    return "\n".join((
         definitions(menu, "MenuCancelHudHold", "MenuWatchFocus", "MenuForceClose", "MenuParkInput",
                     "MenuSuspendInput", "MenuTickHudMove", "MenuTick", "MenuStartAtPage", "MenuOpenFromChat"),
         block(local, r"^struct LocalPlayCharPick ") + ";",
@@ -35,9 +27,20 @@ def main():
         definitions(menu, "MenuPollDialogFocus"),
         definitions(picker, "FeedbackPickerCancelInput", "FeedbackPickerPump"),
     ))
+
+
+def main():
+    host = locate("skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
+    worker = block(host, r"^static DWORD WINAPI MainThread\(")
+    assert "MenuWatchFocus(gw);" in worker
+    for call in ("MenuTick();", "MenuForceClose();", "MenuNavigate("):
+        assert call not in worker, call
+    assert "MenuDiscoveryCancelInput();" in worker
+    for hook in ("Hooked_EnginePaint", "Hooked_BackgroundEarlyEnginePaint"):
+        assert "PublishPaintThread();" in block(host, rf"^static void __fastcall {hook}\(")
     with tempfile.TemporaryDirectory(prefix="skeeto-menu-handoff-") as temp:
         folder = Path(temp)
-        write_cpp(folder / "menu_handoff_production.inc", functions)
+        write_cpp(folder / "menu_handoff_production.inc", production_source())
         exe = folder / "menu_handoff.exe"
         compile_cpp([Path(__file__).with_suffix(".cpp")], exe, flags=CPP17, includes=[folder])
         check_fixture(exe)

@@ -27,7 +27,8 @@ static bool EngPlayerInfo(int, PlayerInfo* info){
     info->userid=user;
     return user>0;
 }
-static void MenuForceClose(){++menuCloses;}
+static void (*closeMenu)();
+static void MenuForceClose(){++menuCloses; if(closeMenu) closeMenu();}
 static unsigned feedbackClears=0, teamClears=0, survivorClears=0, disconnects=0, healthClears=0;
 static unsigned bindingRepairs=0, quietClears=0, catalogCancels=0, crosshairClears=0;
 static bool g_feedbackCatalogRecoveryRunning=false, g_mapRoundStartSeen=true;
@@ -160,7 +161,8 @@ int main(){
 }
 """
 
-if __name__ == "__main__":
+
+def production_source():
     src = locate("skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
     hooks = "\n".join(block(src, rx) for rx in (
         r"^static void PumpClientWorldTransition\(",
@@ -174,6 +176,11 @@ if __name__ == "__main__":
     hooks = identity + swap[swap.index("void IdleSwapHudClearQuiet("):] + hooks
     events = locate("skeeto_game_events.cpp").read_text(encoding="utf-8-sig")
     hooks = block(events, r"^bool GameEventsListening\(") + block(events, r"^void GameEventsEnsureListeners\(") + hooks
+    return PREFIX + hooks
+
+
+if __name__ == "__main__":
+    src = locate("skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
     paint = block(src, r"^static void __fastcall Hooked_EnginePaint\(")
     assert paint.index("PumpClientWorldTransition(") < paint.index("PumpGameThreadMapEnterReset();") < paint.index("CampaignOutlinePump();")
     assert paint.index("PumpGameThreadMapEnterReset();") < paint.index("SiHealthHitArmTick(") < paint.index("CampaignOutlinePump();")
@@ -193,5 +200,5 @@ if __name__ == "__main__":
     assert "if(!inSession||mapBoundary||now-lastMapCheck>=500)" in nav_pump
     assert "if(!inSession||mapBoundary||!Same(current,mapName))" in nav_pump
     with tempfile.TemporaryDirectory(prefix="skeeto-world-lifecycle-") as temp:
-        compile_run(PREFIX + hooks + CASES, Path(temp))
+        compile_run(production_source() + CASES, Path(temp))
     print("PASS world lifecycle: loading, no-loading map entry, same-frame ordering, disconnect and idle")
