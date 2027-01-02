@@ -1,18 +1,17 @@
 #pragma once
 
-enum class TeamHealthMenuAction : unsigned char {
-	Toggle, CycleMoveTarget, CycleStyle, AdjustScale, AdjustFont, ResetAllPositions, CycleShow, CycleMaxOthers,
-};
-struct TeamHealthMenuItem { TeamHealthMenuAction action; };
+#include "hud/team/skeeto_team_card_layout.h"
+
+struct TeamHealthMenuItem { TeamCardEdit action; };
 inline constexpr TeamHealthMenuItem kTeamHealthMenuItems[] = {
-	{TeamHealthMenuAction::Toggle},
-	{TeamHealthMenuAction::CycleShow},
-	{TeamHealthMenuAction::CycleMaxOthers},
-	{TeamHealthMenuAction::CycleStyle},
-	{TeamHealthMenuAction::AdjustScale},
-	{TeamHealthMenuAction::AdjustFont},
-	{TeamHealthMenuAction::CycleMoveTarget},
-	{TeamHealthMenuAction::ResetAllPositions},
+	{TeamCardEdit::Toggle},
+	{TeamCardEdit::CycleShow},
+	{TeamCardEdit::CycleMaxOthers},
+	{TeamCardEdit::CycleStyle},
+	{TeamCardEdit::AdjustScale},
+	{TeamCardEdit::AdjustFont},
+	{TeamCardEdit::CycleMoveTarget},
+	{TeamCardEdit::ResetAllPositions},
 };
 
 bool TeamHudMenuKey(int digit);

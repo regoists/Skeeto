@@ -107,6 +107,7 @@
 #include "hud/suites/skeeto_hud_suites.h"
 #include "hud/team/skeeto_idle_swap_hud.h"
 #include "hud/team/skeeto_survivor_glow.h"
+#include "hud/team/skeeto_team_card_layout.h"
 #include "hud/team/skeeto_team_world_hud.h"
 #include "hud/world/skeeto_corpse_mark.h"
 #include "hud/world/skeeto_director_phase_hud.h"
@@ -540,7 +541,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	MainUiPrepareLayer(); // After background preparation: both owners share its verified layer.
 	int originalPaintMode = mode;
 	const bool suppressStockTeamDuringIdleSwap = g_run.load(std::memory_order_relaxed)
-		&& SkeetoFeaturesOn() && g_optTeamHud && HudHideOptions().team
+		&& SkeetoFeaturesOn() && g_teamCards.enabled && HudHideOptions().team
 		&& IdleSwapHudQuietActive()
 		&& g_engine && EngInGame() && !EngDrawingLoading() && !EngGameUiVisible();
 	if (suppressStockTeamDuringIdleSwap)
@@ -576,7 +577,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	// Retire the old generation before any module samples the new world.
 	PumpGameThreadMapEnterReset();
 	WeaponCapacityPump(playableWorld && !loadingWorld && g_ready.load(std::memory_order_acquire) && SkeetoFeaturesOn()
-		&& ((!HudCustomHidden() && (g_optTeamHud || HudSuiteEnabled() || g_optAmmoHud || g_optAmmoHudSecClip || g_ammoGauge.style != 0))
+		&& ((!HudCustomHidden() && (g_teamCards.enabled || HudSuiteEnabled() || g_optAmmoHud || g_optAmmoHudSecClip || g_ammoGauge.style != 0))
 			|| g_overlayHudSettings.ammo.enabled || g_optClientLowAmmoSound
 			|| g_holdToFire.ReloadEnabled()));
 	SiHealthHitArmTick(playableWorld && !loadingWorld);

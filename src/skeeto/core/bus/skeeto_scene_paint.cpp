@@ -55,6 +55,7 @@
 #include "hud/team/skeeto_mate_alert.h"
 #include "hud/team/skeeto_mate_alert_externs.h"
 #include "hud/team/skeeto_survivor_glow.h"
+#include "hud/team/skeeto_team_card_layout.h"
 #include "hud/team/skeeto_team_roster.h"
 #include "hud/team/skeeto_team_world_hud.h"
 #include "hud/world/skeeto_corpse_mark.h"
@@ -107,7 +108,7 @@ static bool HudAnyCustomPaintWanted() {
 	if (HudSuitesWanted() || skeeto_nav::PresentationActive() || g_elimHud.enabled || g_clockHud.enabled || g_optSpeed || g_optTimer || g_mapHud.enabled || g_optNetGraphHud || g_memoryHud.enabled
 		|| PresenceHudEnabled()) return true;
 	if (g_overlayHudSettings.AnyEnabled()) return true;
-	if (NativeWorldNamesWanted() || TeamWorldNamesWanted() || g_optTeamHud || (!g_worldHudRealism && g_optTeamWorldHud)
+	if (NativeWorldNamesWanted() || TeamWorldNamesWanted() || g_teamCards.enabled || (!g_worldHudRealism && g_optTeamWorldHud)
 		|| g_optWorldFriendlyFire || g_optWorldFriendlyFireDmgNum || g_capHudSettings.enabled || g_optReviveHud || g_optInteractHud
 		|| g_optTankTargetHud || g_optDamageSourceHud || g_optFriendlyFireHud || g_optAdrenHud || g_optShoveHud
 		|| g_optSiAggroHud || g_optWitchRageHud || g_optWitchHpHud || g_optBossDmgBoardHud || g_optIgniteHud
@@ -273,7 +274,7 @@ void PaintGameScene(render_probe::Paint& renderProbe, const SuiteInteraction& in
 		if (customHudVisible && KillStreakHudWanted())
 			KillStreakHudPaint();
 		if (customHudVisible && HudWantsDraw(g_mapHud.enabled, kMenuPageMapProgressHud)) MapHudPaintHud();
-		if (customHudVisible && HudWantsDraw(g_optTeamHud, kMenuPageTeamHealth)) TeamHudPaintHud();
+		if (customHudVisible && HudWantsDraw(g_teamCards.enabled, kMenuPageTeamHealth)) TeamHudPaintHud();
 		if (worldHudVisible && !g_worldHudRealism
 			&& (HudWantsDraw(g_optTeamWorldHud, kMenuPageWorldHud) || TeamWorldNamesWanted()))
 			TeamWorldHudPaint();

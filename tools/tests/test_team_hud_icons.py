@@ -12,7 +12,9 @@ FIXTURE = r"""
 #include <cwchar>
 #include "hud/team/skeeto_team_hud_icons.cpp"
 
-int g_teamHudFont = 22, g_hudResolutionScalePct = 100;
+static TeamCardSettings cards;
+const TeamCardSettings& g_teamCards = cards;
+int g_hudResolutionScalePct = 100;
 static int expectedPx = 18;
 const wchar_t* const g_uiEnglishText[kUiTextCapacity]{};
 
@@ -85,7 +87,7 @@ int main() {
     SurfOwnedHudFont card;
     assert(HudAcquireLayoutFont(18, card, 600) && creates == 1); // Same raster as the team card.
 
-    g_teamHudFont = 32;
+    cards.font = 32;
     g_hudResolutionScalePct = 150;
     expectedPx = 40;
     TeamHudDrawIcon(10, 20, 32, 32, TW_Kit, nullptr);
@@ -96,7 +98,7 @@ int main() {
     assert(creates == 2 && labels == 4 && fills == 2);
     g_sktUiFontsHold = false;
     g_hudResolutionScalePct = 65;
-    g_teamHudFont = 10;
+    cards.font = 10;
     expectedPx = 14;
     glyphOk = false;
     for (int i = 0; i < 60; ++i) TeamHudDrawIcon(10, 20, 32, 32, TW_Kit, nullptr);

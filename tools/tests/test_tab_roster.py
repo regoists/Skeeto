@@ -91,7 +91,7 @@ bool TeamWorldNamesWanted(){return false;}
 bool HudSuitesWanted(){return suite;}
 bool LocalIsSpectating(){return spectating;}
 #define HudWantsDraw(option, page) (showTeam && (page) == 15)
-enum { kMenuPageWorldHud = 22 };
+enum { kMenuPageWorldHud = 22, kMenuPageTeamHealth = 15 };
 bool HudMenuPage(int){return preview;}
 int g_offProgStart=-1, g_offProgDur=-1;
 struct TimingReads { int starts[33], durations[33], stamps; };
@@ -142,19 +142,21 @@ void TabBoardKillsFor(int,int*,int*,int*){}
 int TabBoardCreditUid(int uid){return uid;}
 
 std::atomic_bool g_run{true};
-constexpr int kTeamHudScaleMax=kHudScaleMax;
+#include "hud/team/skeeto_team_card_layout.h"
 bool IdleSwapDeferEntityHud(bool){return false;}
 bool SkeetoFeaturesOn(){return true;}
 bool MenuEnsureSurf(){return true;}
 bool SurfGetScreenSize(int* w,int* h){*w=1920; *h=1080; return true;}
 void TeamHudEnsureFonts(){}
-void TeamHudCardWH(int*,int*){}
-void TeamHudCardWHAtScale(int*,int*,int){}
 void HudPlaceAbs(int,int,int,int,int,int,int*,int*){}
-int g_teamFont=1, g_teamHudShow, g_teamHudSel, g_teamHudScale=100, g_teamHudPxOverride;
-int g_selfHudX,g_selfHudY,g_teamHudX[8],g_teamHudY[8],g_teamHudMaxOthers=8;
+int g_teamFont=1, g_hudResolutionScalePct=100;
+static TeamCardSettings cards;
+const TeamCardSettings& g_teamCards = cards;
 int selfEnt, selfHp, shown;
-void TeamHudPaintCard(const TeamHudSlot& s,int slot,int,int,int,int,bool,bool self){
+const TeamHudSlot* highlighted;
+void TeamHudPaintCard(const TeamHudSlot& s,int slot,int,int,const TeamCardLayout& card,bool selected,bool self){
+    if(selected) highlighted=&s;
+    assert(card.factor==(self?12000:10000));
     assert(preview || s.present);
     if(self){
         assert(!selfEnt && slot==kTeamHudSelSelf);
@@ -406,7 +408,7 @@ int main(){
     classQueries=0;
     paint(2,61,8);
     assert(!classQueries && !g_teamHudLocal.present && g_teamHudSlots[0].ent==2);
-    g_teamHudShow=kTeamHudShowSelf;
+    cards.show=kTeamHudShowSelf;
     paint(2,61,0);
     idleOwner=103; paint(0,0,0);
     idleOwner=0; paint(0,0,0);
@@ -471,7 +473,7 @@ int main(){
     assert(!g_modelNameCacheN && !g_teamHudNameCacheN);
     for (const auto& slot : g_teamHudSlots) assert(!slot.present && !slot.sampledPawn);
     preview=true;
-    g_teamHudShow=kTeamHudShowAll;
+    cards.show=kTeamHudShowAll;
     infoReads=gearRequests=selfEnt=shown=handleReads=modelReads=0;
     TeamHudPaintHud();
     assert(shown==kTeamHudCardMax && !gearRequests && !infoReads && !handleReads && !modelReads);
@@ -488,6 +490,34 @@ int main(){
     CheckCharacterEvidence();
     CheckProgress();
     CheckStatus();
+
+    // Card movement hints and highlights must identify the same survivor.
+    // Sweep idle-body positions before, within and after the visible anchors.
+    preview=true;
+    for (int team : {1, 2}) for (int body=-1; body<=kTeamHudCardMax+1; ++body) {
+        testPawn.team=team;
+        for (int i=0; i<kTeamHudMax; ++i) {
+            s_teamHudSlots[i]={};
+            s_teamHudSlots[i].ent=i+2;
+            s_teamHudSlots[i].present=i!=3;
+            s_teamHudSlots[i].idleOwnerUid=i==body ? g_localUserId : 0;
+        }
+        const TeamCardPlayers order;
+        const bool idle=team==1 && body>=0 && body!=3;
+        const auto* self=idle ? &g_teamHudSlots[body] : &g_teamHudLocal;
+        assert(&order.At(kTeamHudSelSelf)==self);
+        int anchor=0;
+        for (const auto& expected : g_teamHudSlots) {
+            if (&expected==self) continue;
+            cards.selected=anchor;
+            highlighted=nullptr;
+            selfEnt=shown=0;
+            TeamHudPaintHud();
+            assert(highlighted==&expected && highlighted==&order.At(anchor));
+            if (++anchor==kTeamHudCardMax) break;
+        }
+        assert(anchor==kTeamHudCardMax);
+    }
 }
 '''
 
@@ -506,7 +536,7 @@ def main():
     identity = locate("skeeto_survivor_identity.cpp").read_text(encoding="utf-8-sig")
     roster = locate("skeeto_team_roster.cpp").read_text(encoding="utf-8-sig")
     team = [identity[identity.index("namespace {"):], roster[roster.index("// Gather and reset"):],
-            function(hud, "TeamHudPaintHud")]
+            block(hud, r"^TeamCardPlayers::TeamCardPlayers\("), function(hud, "TeamHudPaintHud")]
     tab = ["TabRowBefore", "TabRowSort", "TabReadByte", "TabBoardGather"]
     definitions = board[board.index("static constexpr int kTabRowsMax"):board.index("static void TabBoardName(")]
     fixture = "\n".join([HOST, models, *team, definitions, BOARD_STUBS,

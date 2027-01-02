@@ -7,18 +7,7 @@
 // Transitional declarations for the remaining shared HUDs. Each independent
 // HUD keeps its paint, layout and settings declarations with its owner.
 
-constexpr int kTeamHudStyleCount = 7;
-constexpr int kTeamHudScaleMin = kHudScaleMin;
-constexpr int kTeamHudScaleMax = kHudScaleMax;
-constexpr int kTeamHudScaleStep = kHudScaleStep;
-
-extern int g_teamHudSel, g_teamHudStyle, g_teamHudScale, g_teamHudShow;
-extern int g_teamHudMaxOthers; // 1..kTeamHudCardMax teammate cards when not self-only
-extern int g_teamHudX[kTeamHudCardMax];
-extern int g_teamHudY[kTeamHudCardMax];
-extern int g_selfHudX, g_selfHudY;
 COLORREF TeamHudHpCol(const TeamHudSlot& s);
-extern int g_teamHudPxOverride;
 
 extern int g_tankTargetHudAlign, g_tankTargetHudOffX, g_tankTargetHudOffY;
 extern int g_tankTargetHudFont, g_tankTargetHudScale;
@@ -32,7 +21,7 @@ extern bool g_witchStartleHudAbs;
 extern unsigned long g_witchStartleFontId;
 extern int g_witchStartleFontTall;
 
-extern bool g_optTeamHud, g_optTeamWorldHud, g_optTankTargetHud;
+extern bool g_optTeamWorldHud, g_optTankTargetHud;
 extern bool g_optDamageSourceHud;
 extern bool g_optFriendlyFireHud, g_friendlyFireHudAll, g_optFriendlyFireReverseCompat;
 extern int g_damageSourceHudMode;
@@ -47,9 +36,6 @@ void TankTargetHudResetPos();
 void TankTargetHudClamp();
 void InteractHudResetPos();
 void WitchStartleHudResetPos();
-void TeamHudNormalizeLayout();
-const wchar_t* TeamHudStyleName(int s);
-void TeamHudResetPos();
 void BwSelfHudResetPos();
 void ClampBwSelfHud();
 void DirHudResetPos();
@@ -130,16 +116,13 @@ void IgniteHudOnEvent(void* ev);   // zombie_ignited; event thread, bounded queu
 void IgniteHudPaint();
 void InteractHudNudgeScreen(int dx, int dy);
 void WitchStartleHudNudgeScreen(int dx, int dy);
-void TeamHudNudgeScreen(int dx, int dy);
 void BwSelfHudNudgeScreen(int dx, int dy);
-const wchar_t* TeamHudPlayerSlotLabel(int slot);
 void TeamHudMatFlush();
 COLORREF CapHudColor(int cap);
 const wchar_t* CapHudColorName(int slot);
 void TeamHudFillChamfer(int x, int y, int w, int h, int cut);
 const wchar_t* TeamHudCapVerb(int cap, bool hanging);
 void TeamHudInvalidateFonts();
-void TeamHudPaintFaceAt(const TeamHudSlot& s, int layoutSlot, int fx, int fy, int face, bool empty);
 void TeamHudPaintHud();
 void CapHudInvalidateFont();
 void CapHudPaint();
