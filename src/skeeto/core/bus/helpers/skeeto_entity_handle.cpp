@@ -3,8 +3,7 @@
 #include "bus/helpers/skeeto_memread.h"
 #include <cstdint>
 
-// Entity handle to entity resolution. Owns the client entity-list slot proof;
-// declarations stay in skeeto_host.h.
+// Entity handle resolution owns the client entity-list slot proof.
 
 // L4D2: NUM_ENT_ENTRY_BITS=12 > mask 0xFFF, but only idx < MAX_EDICTS(2048) are networkable.
 // A handle is index | serial << 12. The index alone can name a different entity after
@@ -101,4 +100,9 @@ int EntIndexFromHandle(int h) {
 	if (idx <= 0 || idx >= 2048) return 0;
 	if (HandleLookupUsable() && !EntFromHandleSlot(h)) return 0;
 	return idx;
+}
+
+int EntReadHandleIndex(void* e, int off) {
+	int handle;
+	return EntRead(e, off, &handle) ? EntIndexFromHandle(handle) : 0;
 }

@@ -193,7 +193,7 @@ bool TeamHudTryDrawWepIconLetterbox(int x,int y,int w,int h,int kind,const char*
     Rec("icon %d %d %d %d %d %s",x,y,w,h,kind,melee ? melee : "-");
     return kind!=TW_Bile;
 }
-int TeamHudReadHandleIdx(void*,int offset) { Rec("handle %d",offset); return active; }
+int EntReadHandleIndex(void*,int offset) { Rec("handle %d",offset); return active; }
 int WepClipCapResolve(int id,int kind) { Rec("cap %d %d",id,kind); return capValue ? capValue : id==5 && kind==TW_M16 ? 80 : id==6 && kind==TW_Pistol ? 25 : 0; }
 void ReadWeaponAmmo(void*,int id,int kind,int* clip,int* reserve) {
     Rec("ammo %d %d %d",id,kind,int(reserve!=nullptr));

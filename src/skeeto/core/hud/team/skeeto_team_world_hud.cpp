@@ -33,7 +33,7 @@ bool TeamWorldNamesReady() {
 		&& g_engine && EngInGame() && !EngDrawingLoading() && !EngGameUiVisible()
 		&& !g_hudPostMissionQuiet && !IdleSwapHudQuietActive()
 		&& g_offOrigin >= 0 && g_offOrigin <= 0x4000 && g_offTeam >= 0 && g_offTeam <= 0x4000
-		&& g_teamHudGatherPaintAt && GetTickCount() - g_teamHudGatherPaintAt <= 300u;
+		&& TeamHudRosterFresh();
 }
 
 // CPlayerLabel draws stock overhead IDs independently of CTargetID. Never park
@@ -112,7 +112,7 @@ void WorldNamesStockPaintTick() {
 		&& (localTeam == 2 || localTeam == 1)
 		&& g_engine && g_entlist && EngInGame() && !EngDrawingLoading() && !EngGameUiVisible()
 		&& !g_hudPostMissionQuiet && !IdleSwapHudQuietActive()
-		&& g_teamHudGatherPaintAt && GetTickCount() - g_teamHudGatherPaintAt <= 300u;
+		&& TeamHudRosterFresh();
 }
 
 void TeamWorldHudPaint() {
@@ -151,8 +151,7 @@ void TeamWorldHudPaint() {
 		g_teamWorldNamesFontPx = nameFont ? g_teamWorldNamesSize : 0;
 	}
 	// An old sample must not reappear after disabling/re-enabling or a stalled gather.
-	const bool freshNames = names && nameFont && g_teamHudGatherPaintAt
-		&& GetTickCount() - g_teamHudGatherPaintAt <= 300u;
+	const bool freshNames = names && nameFont && TeamHudRosterFresh();
 
 	// Reuse TeamHudGather's bounded survivor cache (up to kTeamHudMax remote slots)
 	// and never searches the entity table.

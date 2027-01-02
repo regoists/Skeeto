@@ -7,8 +7,6 @@
 #include "clientux/system/skeeto_semi_weapon.h"
 #include "clientux/system/skeeto_hold_to_fire_externs.h"
 #include "bus/engine/skeeto_netvars.h"
-#include "hud/satellite/skeeto_hud.h"
-#include "hud/team/skeeto_team_roster.h"
 #include "platform/skeeto_player_resource.h"
 #include "shared/skeeto_inline_edit.h"
 #include "ui_main/skeeto_mainui_background.h"
@@ -100,7 +98,7 @@ static bool HandsFree(void* me) {
         || !EntRead(me, g_offUseAction, &action) || action) return false;
     for (int field : {g_offReviveTarget, g_offTongueOwner, g_offJockeyAttacker,
                       g_offPounceAttacker, g_offCarryAttacker, g_offPummelAttacker})
-        if (TeamHudReadHandleIdx(me, field) > 0) return false;
+        if (EntReadHandleIndex(me, field) > 0) return false;
     return true;
 }
 

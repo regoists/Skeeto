@@ -11,14 +11,14 @@ def main():
     netvars = locate("skeeto_netvars.cpp")
     for name, call in (
         ("skeeto_screenfade.cpp", "ClientReadTempHealth(e, hp)"),
-        ("skeeto_team_hud.cpp", "ClientReadTempHealth(e, s.hp)"),
+        ("skeeto_team_roster.cpp", "ClientReadTempHealth(e, s.hp)"),
     ):
         source = locate(name).read_text(encoding="utf-8-sig")
         assert call in source, f"{name} must use the shared client read"
     tab = locate("skeeto_tab_board.cpp").read_text(encoding="utf-8-sig")
     assert "r.tempHp = dead ? 0 : s.tempHp;" in tab
     impl = require_block(netvars, r"int ClientReadTempHealth\(")
-    team = locate("skeeto_team_hud.cpp")
+    team = locate("skeeto_team_roster.cpp")
     assert "TeamHudSampleHealthBuffer(s, e);" in team.read_text(encoding="utf-8-sig")
     sample = require_block(team, r"static void TeamHudSampleHealthBuffer\(")
     source = r"""
@@ -39,6 +39,11 @@ static void* CvarFind(const char* name) {
     return &decay;
 }
 static bool CvarReadPair(void* var, int*, float* out) { *out = *static_cast<float*>(var); return true; }
+static bool EntRead(void* e, int off, int* out) {
+    if(!e || off<0 || off>0x4000) return false;
+    std::memcpy(out, (char*)e+off, sizeof(*out));
+    return true;
+}
 static bool PtrCommitted(const void* ptr) { return ptr != nullptr; }
 static DWORD GetTickCount() { return 1000; }
 static float EngClientCurTime() { return now; }

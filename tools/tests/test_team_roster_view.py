@@ -29,7 +29,7 @@ def main():
                 assert any(code in str(error) for code in ("C3490", "C3892", "C2166", "C2678")), error
             else:
                 raise AssertionError("roster view accepted a write: " + statement)
-    owner = locate("skeeto_team_hud.cpp")
+    owner = locate("skeeto_team_roster.cpp")
     writable = re.compile(r"\bs_teamHud(Slots|Local)\b|const_cast<[^>]*TeamHudSlot")
     for path in CORE.rglob("*"):
         if path.suffix in (".cpp", ".h", ".inl") and path.resolve() != Path(owner).resolve():

@@ -455,6 +455,8 @@
     <ClCompile Include="core\bus\helpers\skeeto_weapon_readout.cpp" />
     <ClCompile Include="core\shared\skeeto_weapon_kind.cpp" />
     <ClCompile Include="core\hud\team\skeeto_survivor_gear.cpp" />
+    <ClCompile Include="core\hud\team\skeeto_survivor_identity.cpp" />
+    <ClCompile Include="core\hud\team\skeeto_team_roster.cpp" />
     <!-- skeeto-core-clcompile:end -->
     <Resource Include="$(IntDir)skeeto_resources.res" />
     <EnglishSource Include="core\shared\ui_en\*.inc" />

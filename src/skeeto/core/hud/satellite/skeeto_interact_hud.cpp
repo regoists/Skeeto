@@ -1,3 +1,4 @@
+#include "hud/team/skeeto_team_roster.h"
 // Screen interaction-progress HUD: owns its settings state, font, position helpers and Paint.
 // INI keys stay in settings/skeeto_satellite_hud_settings.cpp.
 #include "hud/satellite/skeeto_interact_hud.h"
@@ -113,9 +114,9 @@ static const interaction_hud::MapPrompt* MapUsePrompt(void* pawn, bool scripted)
 static const wchar_t* InteractionCaption(void* pawn, const interaction_hud::MapPrompt** prompt = nullptr) {
 	int action = 0;
 	if (pawn) {
-		if (TeamHudReadHandleIdx(pawn, g_offReviveTarget) > 0)
+		if (EntReadHandleIndex(pawn, g_offReviveTarget) > 0)
 			return UiText(UiId::InteractionRevive, L"救人中");
-		if (TeamHudReadHandleIdx(pawn, g_offReviveOwner) > 0)
+		if (EntReadHandleIndex(pawn, g_offReviveOwner) > 0)
 			return UiText(UiId::InteractionHelped, L"正被救起");
 		EntRead(pawn, g_offUseAction, &action);
 	}

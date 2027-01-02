@@ -82,6 +82,10 @@ void ResetSurvivorGear() {
 	activeSlot = lastActiveHandle = 0;
 }
 
+void ForgetSurvivorGear(int ent) {
+	if (ent > 0 && ent < _countof(inventory)) inventory[ent].nextReadAt = 0;
+}
+
 void ReadSurvivorGear(void* pawn, int ent, int userid, SurvivorGear& gear, DWORD maxAgeMs) {
 	if (ent <= 0 || ent >= _countof(inventory)) {
 		ScanInventory(pawn, gear);
@@ -113,7 +117,7 @@ int ReadActiveLocalGear(void* pawn, int local, SurvivorGear& gear) {
 		if (PtrCommitted(active)) handle = *active;
 	}
 	if (activeSlot != local || lastActiveHandle != handle) {
-		if (local > 0 && local < _countof(inventory)) inventory[local].nextReadAt = 0;
+		ForgetSurvivorGear(local);
 		activeSlot = local;
 		lastActiveHandle = handle;
 	}

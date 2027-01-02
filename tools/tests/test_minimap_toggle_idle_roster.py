@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 from test_support.harness import CPP17, locate, require_block, compile_cpp, check_fixture, write_cpp
 
 NAV = locate("skeeto_navigation_menu.cpp")
-HUD = locate("skeeto_team_hud.cpp")
+HUD = locate("skeeto_team_roster.cpp")
 RESOURCE = locate("skeeto_player_resource.cpp")
 
 NAV_STUBS = r"""
@@ -42,6 +42,7 @@ HUD_STUBS = r"""
 #include <cassert>
 #include <cstring>
 #include <cwchar>
+#include <algorithm>
 #include <Windows.h>
 constexpr int kTeamHudMax = 16;
 struct PlayerInfo { bool bot; int userid; char name[32]; unsigned char pad1[80]; };
@@ -50,7 +51,6 @@ int owners[33]{},teams[33]{};
 bool connected[33]{};
 bool resourceAvailable=true,resourceReadable=true,ownerReadable=true;
 int g_tbOffHumanSpecUid=4,forcedHumanSlot=0;
-const PlayerInfo* TeamHudPlayerInfoCached(int slot){return &info[slot];}
 bool PlayerInfoIsBot(const PlayerInfo& pi){return pi.bot;}
 int EngPlayerForUserID(int uid){
  if(forcedHumanSlot)return forcedHumanSlot;
@@ -112,15 +112,14 @@ int main(){
 
 
 def test_roster():
-    run(HUD_STUBS + require_block(RESOURCE, r"^int TabPrIdleOwner\("), HUD, [r"^static bool TeamHudIdleOwnerName\(",
-                         r"^int TeamHudDedupRecs\([^;\n]+\) \{"], r"""
+    identity = require_block(locate("skeeto_survivor_identity.h"), r"^struct SurvivorIdentity \{") + ";\n"
+    run(HUD_STUBS + identity + require_block(RESOURCE, r"^int TabPrIdleOwner\("), HUD, [r"^static bool TeamHudIdleOwnerName\(",
+                         r"^static int TeamHudDedupRecs\([^;\n]+\) \{"], r"""
 void check(int first, int second,int expected){
- int idx[]={ first, second, 5 }; int props[]={ 2, 2, 2 };
- int uids[]={ info[first].userid, info[second].userid, info[5].userid };
- void* ents[]={nullptr,nullptr,nullptr};
- const int count=TeamHudDedupRecs(3,idx,props,ents,uids);
+ SurvivorIdentity rows[]={{nullptr,first,2,&info[first]}, {nullptr,second,2,&info[second]}, {nullptr,5,2,&info[5]}};
+ const int count=TeamHudDedupRecs(rows,3);
  assert(count==expected);
- if(expected==2) assert(idx[0]==3 && uids[0]==103 && idx[1]==5 && uids[1]==105);
+ if(expected==2) assert(rows[0].ent==3 && rows[0].player->userid==103 && rows[1].ent==5 && rows[1].player->userid==105);
 }
 void noOwner(){
  int owner=0;

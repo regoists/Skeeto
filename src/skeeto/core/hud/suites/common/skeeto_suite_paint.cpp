@@ -50,7 +50,7 @@ void ammoGauge(int clip, int capacity) {
 
 void loadout() {
 	const auto& me = *ui.self;
-	const int active = TeamHudReadHandleIdx(me.sampledPawn,g_offActiveWeapon);
+	const int active = EntReadHandleIndex(me.sampledPawn,g_offActiveWeapon);
 	const auto& gear = me.gear;
 	const int kinds[] = {gear.wep,gear.side,gear.nade,gear.kit,gear.pills};
 	const int ids[] = {gear.priWepIdx,gear.sideWepIdx,gear.nadeIdx,gear.kitIdx,gear.pillsIdx};

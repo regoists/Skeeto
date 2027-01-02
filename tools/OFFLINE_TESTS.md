@@ -8,6 +8,8 @@ Use `python -X utf8 tools/verify_refactor.py --profile panels` for the shared TA
 
 The default menu check, `--check menu-smoke`, links the just-built core objects. It samples the home menu, kill stats, speed, Tank rock alerts, weapon upgrades and the TAB board with a fresh process per key. It checks saves, layout, search, all page previews, focus and navigation. Run `--check menu-behavior` for every routed page and key when changing shared input or settings contracts. The full run includes classic panel choices, numpad equivalence, pending saves, reordered tables and extension fixtures. Preflight checks both generated files and search destinations from one catalog build.
 
+Use `--check team-roster-view --check tab-roster --check survivor-gear` for survivor data changes. These cover read-only publication, portrait and TAB identity, idle takeover, sample cadence, slot reuse and shared text and graphic ammo reads. Add `--check chapter-pages --check team-hud-icons --check mate-alert-card` when changing consumers.
+
 Windows CI exercises HUD behavior with `--check hud-suites` and personal and world interaction indicators with `--check hud-suite-progress`. Use `--check hud-suite-draws` for a full visual regression comparison across suites and resolutions. It includes the interaction checks. Use `--capture DIR` on the draw script when you need the raw streams and atlas hashes.
 
 Use `python -X utf8 tools/verify_refactor.py --check macros` to exercise preset timing, input ownership, playback, recording, editor actions and JSON persistence. The fixture uses a temporary library, a controlled clock and simulated game bindings. It does not send real input, touch the clipboard or measure server behavior.

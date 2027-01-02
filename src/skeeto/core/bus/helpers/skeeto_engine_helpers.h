@@ -56,6 +56,7 @@ bool EngPlayerInfo(int ent, PlayerInfo* out);
 
 void* EntGet(int i);
 bool EntReadable(void* e);
+int EntReadHandleIndex(void* e, int off);
 int HudReadEntityIntOr(void* entity, int offset, int fallback);
 ClientClass* EntClientClass(int i);
 bool EntNetDormant(int index);

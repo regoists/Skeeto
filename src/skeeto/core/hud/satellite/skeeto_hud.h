@@ -71,9 +71,6 @@ extern int g_teamWorldNamesColor, g_teamWorldNamesSize, g_teamWorldNamesFontPx;
 extern unsigned long g_teamWorldNamesFont;
 bool TeamWorldNamesWanted();
 bool NativeWorldNamesWanted();
-bool TeamHudEntityPaintWanted();
-bool TeamHudSteamAvatarsWanted();
-int TeamHudSteamAvatarAccounts(uint32_t* accounts, int capacity);
 void MapHudResetPos();
 void ReviveHudResetPos();
 void TankTargetHudResetPos();
@@ -186,12 +183,8 @@ void MapHudCopyDisplayNames(const char* map, wchar_t* campaign, int campaignCap,
 void MapHudMissionPump(const char* mode); // null cancels/clears on Paint
 const wchar_t* TeamHudPlayerSlotLabel(int slot);
 void TeamHudMatFlush();
-void TeamHudResetSurvivorSetCache();
 COLORREF CapHudColor(int cap);
 const wchar_t* CapHudColorName(int slot);
-void TeamHudResetRuntimeState();
-void TeamHudGather(bool suiteProgress);
-const wchar_t* TeamHudCharName(int ch);
 enum class WorldNoticeBadge : unsigned { MeleeSkeet, Level, Skeet, TongueCut, MeleeCrown, Crown, PerfectCrown, RockSkeet, TankSlayer, BlackWhite, SelfBlackWhite, Count };
 constexpr unsigned kWorldNoticeAllTextures = (1u << static_cast<unsigned>(WorldNoticeBadge::Count)) - 1;
 constexpr unsigned WorldNoticeBadgeBit(WorldNoticeBadge badge) { return 1u << static_cast<unsigned>(badge); }
@@ -204,13 +197,11 @@ void WorldNoticePaint(bool suiteProgress);
 void WorldNoticeDrawBlackWhite(int cx, int cy, int alpha, int scalePct, WorldNoticeBadge badge);
 void WorldNoticeThickLine(int x0, int y0, int x1, int y1, int thick,
 	int r, int g, int b, int alpha);
-int TeamHudReadHandleIdx(void* e, int off);
 void TeamHudFillChamfer(int x, int y, int w, int h, int cut);
 const wchar_t* TeamHudCapVerb(int cap, bool hanging);
 void TeamHudEnsureFonts();
 void TeamHudInvalidateFonts();
 void TeamHudPaintFaceAt(const TeamHudSlot& s, int layoutSlot, int fx, int fy, int face, bool empty);
-float TeamHudReadProgressFrac(void* e, float* remainOut = nullptr);
 void TeamHudPaintHud();
 void CapHudInvalidateFont();
 void ReviveHudInvalidateFont();
@@ -263,31 +254,10 @@ extern int g_revHudFontSmTall;
 extern int g_revHudFontTall;
 extern int g_revHudLayoutFont;
 extern unsigned long g_teamFontSm;
-extern DWORD g_teamHudGatherPaintAt;
-extern bool g_teamHudNameVoted;
-extern PlayerInfo g_teamHudPlayerInfoCache[33];
-extern bool g_teamHudPlayerInfoValid[33];
-extern int g_teamHudSetCached;
-extern bool g_teamHudSetLogged;
-extern char g_teamHudSetMap[64];
 extern unsigned long g_teamWorldFont;
 extern wchar_t g_witchStartleName[24];
 extern DWORD g_witchStartleT0;
 extern DWORD g_witchStartleUntil;
-constexpr int kTeamCapCharger = 4;
-constexpr int kTeamCapChargerPummel = 5;
-constexpr int kTeamCapHunter = 2;
-constexpr int kTeamCapJockey = 3;
-constexpr int kTeamCapNone = 0;
-constexpr int kTeamCapSmoker = 1;
-
-// Skeeto TAB board (proxy) reuses TeamHud / MapHud readers. No default arguments here.
-// Returns a canonical portrait index; only unresolved raw slots use cast fallback.
-// playerInfo must describe e at this sampling point (no engine queries or retained pointer).
-int TeamHudResolveAvatarProp(void* e, int rawProp, const PlayerInfo* playerInfo);
-int TeamHudTabCharacter(void* e, const PlayerInfo& playerInfo);
-void TeamHudFillSlot(TeamHudSlot& s, void* e, int entIdx, int faceCh, bool isLocal, bool showIdleOwner, const PlayerInfo* sampled);
-bool TeamHudFullReady(bool menuPreview);
 int SktAnimatingStudioHdrOff();
 int TeamHudBindFace(int ch, bool incap);
 int TeamHudBindPlayerFace(uint32_t steamAccount, int ch, bool incap);
