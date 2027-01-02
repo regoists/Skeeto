@@ -45,6 +45,11 @@ def compiled_dependencies():
         header.touch()
         (logs / "Cl.items.tlog").write_text(f"{source};{obj}\n", encoding="utf-8")
         link = logs / "link.command.1.tlog"
+        dll = root / "skeeto.dll"
+        dll.touch()
+        writes = logs / "link.write.1.tlog"
+        produced = f"^{obj}\n{dll}\n"
+        writes.write_text(produced, encoding="utf-16")
         command = f'^{obj}\n/DLL "{obj}"\n'
         link.write_text(command, encoding="utf-16")
         (logs / "CL.read.1.tlog").write_text(f"^{source}\n{header}\n", encoding="utf-16")
@@ -62,6 +67,7 @@ def compiled_dependencies():
 
         reject("missing")
         obj.touch()
+        dll.touch()
         assert measure()[1] == {"one.cpp": {"one.cpp", "one.h"}}
         stale = f'^{obj}|old.obj\n/DLL "{obj}" old.obj\n'
         for valid in (stale + command, command + stale):
@@ -72,7 +78,28 @@ def compiled_dependencies():
             link.write_text(invalid, encoding="utf-16")
             reject("link inputs")
         link.write_text(command, encoding="utf-16")
+        # Deleting a unit can leave both its .obj and Cl.items record.
+        # They are historical only if this DLL's write key excludes them.
+        old_source, old_obj = root / "old.cpp", root / "old.obj"
+        old_obj.touch()
+        with (logs / "Cl.items.tlog").open("a", encoding="utf-8") as items:
+            items.write(f"{old_source};{old_obj}\n")
+        stale = f'^{obj}|{old_obj}\n/DLL "{obj}" "{old_obj}"\n'
+        old_write = f"^{obj}|{old_obj}\n{dll}\n"
+        link.write_text(command + stale, encoding="utf-16")
+        assert measure()[0] == {"one.cpp": obj}
+        writes.write_text(old_write, encoding="utf-16")
+        reject("build and source units differ")
+        writes.write_text(old_write + produced, encoding="utf-16")
+        reject("output record")
+        writes.write_text(produced, encoding="utf-16")
+        old_source.touch()
+        reject("build and source units differ")
+        old_source.unlink()
         import os
+        os.utime(obj, (dll.stat().st_mtime + 5,) * 2)
+        reject("relink")
+        os.utime(dll, (obj.stat().st_mtime + 1,) * 2)
         os.utime(header, (obj.stat().st_mtime + 5,) * 2)
         reject("rebuild")
 

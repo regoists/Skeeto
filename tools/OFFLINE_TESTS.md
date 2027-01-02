@@ -78,7 +78,10 @@ and exercise its query ceiling, tick rollover and cache invalidation. Use
 After the normal Win32 build, run `python tools/measure_core_dependencies.py` with
 LLVM's `llvm-nm` on PATH. Use `--nm PATH` for a specific executable and `--json PATH`
 for a per-unit report in a scratch directory. Compare the same toolchain, target,
-and source scope. A missing object or stale Core input invalidates the measurement.
+and source scope. The DLL output record selects the active link command and object
+set. A removed source can remain in the compiler log if its object was left out of
+that link. A missing object, stale Core input, changed link order or DLL older than
+a compiled object invalidates the measurement.
 The report pairs ordinary named MSVC C++ imports with a unique Core definition.
 It counts each referring translation unit once per symbol. B/D describe storage,
 not writes. Review unmatched names, indirect domain edges and hot header reach

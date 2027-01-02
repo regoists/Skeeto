@@ -89,6 +89,9 @@ class CoreRegistration(unittest.TestCase):
                 file.touch()
             (logs / "Cl.items.tlog").write_text(f"{a};{x}\n{b};{y}\n", encoding="utf-8")
             (logs / "CL.read.1.tlog").write_text(f"^{a}\n^{b}\n", encoding="utf-16")
+            dll = project / "skeeto.dll"
+            dll.touch()
+            (logs / "link.write.1.tlog").write_text(f"^{x}|{y}\n{dll}\n", encoding="utf-16")
             link = logs / "link.command.1.tlog"
             files = ["a.cpp", "b.cpp", "other.draft.cpp"]
             link.write_text(f'^{x}|{y}\n/DLL "{y}" "{x}"\n', encoding="utf-16")

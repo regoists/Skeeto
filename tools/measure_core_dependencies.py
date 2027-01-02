@@ -14,31 +14,44 @@ from check_core_dependencies import COMMENT_OR_LITERAL, collect, domain
 from skeeto_core_paths import CORE, core_compile_paths, is_core_draft
 
 
+def link_records(path):
+    """Read MSBuild's tracking keys and their lines without assuming record order."""
+    records = path.read_text("utf-16").splitlines()
+    keys = [i for i, line in enumerate(records) if line.startswith("^")]
+    for start, end in zip(keys, keys[1:] + [len(records)]):
+        yield tuple(Path(x) for x in records[start][1:].split("|")), records[start + 1:end]
+
+
 def compile_records(core, objects, files):
     logs = objects / "Skeeto.Core.tlog"
+    # Both Cl.items and link.command can retain removed units. Identify the
+    # link that produced this DLL before selecting any source or command.
+    dll = objects / "skeeto.dll"
+    writes = [key for key, outputs in link_records(logs / "link.write.1.tlog")
+              if dll in map(Path, outputs)]
+    if len(writes) != 1 or not dll.is_file():
+        raise ValueError("expected one output record for the built Core DLL")
+    linked = [path for path in writes[0] if path.suffix.lower() == ".obj"]
+    active = set(linked)
+    expected = {name for name in files if name.endswith(".cpp") and not is_core_draft(name)}
     units = {}
     for line in (logs / "Cl.items.tlog").read_text("utf-8-sig").splitlines():
-        source, obj = line.split(";")
-        unit = Path(source).relative_to(core).as_posix()
+        source, obj = map(Path, line.split(";"))
+        unit = source.relative_to(core).as_posix()
+        if unit not in expected and obj not in active and not source.exists():
+            continue
         if unit in units:
             raise ValueError(f"duplicate compile record for {unit}")
-        units[unit] = Path(obj)
-    expected = {name for name in files if name.endswith(".cpp") and not is_core_draft(name)}
+        units[unit] = obj
     if expected != units.keys():
         raise ValueError(f"build and source units differ: {sorted(expected ^ units.keys())}")
-    # On a same-basename source move, MSBuild may prune the old path from
-    # link.read even though the new object was passed to LINK. Check both
-    # the command tracking key and its actual arguments, including duplicates.
-    # Incremental builds keep command records for previous source sets.
-    # Match by the full input set, never by position in the tlog.
-    record = (logs / "link.command.1.tlog").read_text("utf-16").splitlines()
-    keys = [i for i, line in enumerate(record) if line.startswith("^")]
     expected_objects = set(units.values())
-    matches = []
-    for start, end in zip(keys, keys[1:] + [len(record)]):
-        key = [Path(x) for x in record[start][1:].split("|") if x.lower().endswith(".obj")]
-        if set(key) == expected_objects and len(key) == len(units):
-            matches.append("\n".join(record[start + 1:end]))
+    if active != expected_objects or len(linked) != len(units) or len(active) != len(units):
+        raise ValueError("Core DLL link inputs do not match compiled objects")
+    # link.read can omit a same-basename source move. Verify both the full
+    # tracking key and the actual command arguments, including duplicates.
+    matches = ["\n".join(lines) for key, lines in link_records(logs / "link.command.1.tlog")
+               if key == writes[0]]
     if len(matches) != 1:
         raise ValueError("expected one link command matching current Core link inputs")
     args = re.findall(r'(?i)(?:^|\s)(?:"([^"\r\n]+\.obj)"|([^\s"]+\.obj))(?=\s|$)', matches[0])
@@ -65,10 +78,13 @@ def compile_records(core, objects, files):
             if line.upper() not in paths:
                 raise ValueError(f"missing Core input for {unit}: {line}")
             inputs[unit].add(paths[line.upper()])
+    linked_at = dll.stat().st_mtime_ns
     for unit, obj in units.items():
         if unit not in inputs or not obj.is_file():
             raise ValueError(f"missing read log or object for {unit}")
         built = obj.stat().st_mtime_ns
+        if built > linked_at:
+            raise ValueError(f"relink Core after changes to {unit}")
         stale = sorted(name for name in inputs[unit] if times[name] > built)
         if stale:
             raise ValueError(f"rebuild {unit} after changes to {stale}")
