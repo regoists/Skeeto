@@ -152,7 +152,7 @@ void MainUiRequestQuit() {
 	g_mainUiQuitting = true;
 	g_mainUiQuitAt = GetTickCount();
 	g_mainUiInputReady.store(false, std::memory_order_release);
-	g_mainUiPressed = -1;
+	MainUiInterruptInput(MainUiInputPause::QuitPending);
 	MainUiConfigRequestImmediateSave();
 	RuntimeEvent("MainUI", "quit requested");
 	EngClientCmdUnrestricted("quit");
@@ -541,7 +541,7 @@ void MainUiBeforePaint(int mode, bool startup) {
 		if (GetTickCount()-g_mainUiQuitAt < 3000u) { g_mainUiDraw=g_mainUiOwned; MainUiGate("quitting"); return; }
 		// A rejected command must not latch the input gate for the session.
 		g_mainUiQuitting=false;
-		g_mainUiInputSeed=true;
+		MainUiInterruptInput(MainUiInputPause::ReseedKeys);
 		g_mainUiPopupAt=0;
 		RuntimeEvent("MainUI","quit still on homepage after 3s");
 	}
@@ -549,9 +549,8 @@ void MainUiBeforePaint(int mode, bool startup) {
 	const bool foreground = game && GetForegroundWindow() == game;
 	if (!foreground) MainUiInterruptInput(MainUiInputPause::WithEditor);
 	const bool typing = skedit::Active();
-	if (foreground && !typing && MainUiRefreshBindings()) {
-		g_mainUiInputSeed = true;
-	}
+	if (foreground && !typing && MainUiRefreshBindings())
+		MainUiInterruptInput(MainUiInputPause::ReseedKeys);
 	const bool listen = foreground && g_mainUiShortcuts.capture < 0 && !MainUiEditorTextActive() && !skmacro::EditorWanted();
 	const auto keyHeld = [listen](int key) { return listen && key && (GetAsyncKeyState(key) & 0x8000) != 0; };
 	const MainUiShortcutKeys down{
@@ -665,7 +664,8 @@ void MainUiBeforePaint(int mode, bool startup) {
 	g_mainUiDraw = g_mainUiOwned;
 	g_mainUiUnderlay.store(g_mainUiDraw && (console || g_mainUiModal), std::memory_order_release);
 	if (blocked) {
-		MainUiInterruptInput(MainUiInputPause::WithEditor);
+		// Focus loss suspended the editor before shortcut sampling and any early return.
+		if (foreground) MainUiInterruptInput(MainUiInputPause::WithEditor);
 		skmacro::SuspendEditorInput();
 	}
 	const bool ready = g_mainUiDraw && !blocked && !startup && !BackgroundOnly();

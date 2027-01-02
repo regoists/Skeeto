@@ -12,6 +12,8 @@ def test_failure_history():
                      source.index("const wchar_t* MainUiFailureHint()")]
     history += source[source.index("void MainUiFailureStatus("):
                       source.index("bool MainUiOpenNative(const char* command) {")]
+    dispatch_header = locate("skeeto_mainui_dispatch.h").read_text(encoding="utf-8-sig")
+    pause = block(dispatch_header, r"^enum class MainUiInputPause") + ";\n" + block(source, r"^void MainUiInterruptInput\(")
     routes = "\n".join(block(source, rf"^static (?:bool|void) {name}\(") for name in (
         "MainUiToggleFlyout", "MainUiFlyoutBack", "MainUiBeginAction", "MainUiDispatchSlot",
         "MainUiCustomDispatch", "MainUiDispatch",
@@ -69,6 +71,8 @@ bool MainUiIsFriendAction(int){return false;}
 bool MainUiFriendHitAllowed(int){return false;}
 void MainUiFriendsNext(int){assert(false);}
 void MainUiOpenNative(const char*){assert(false);}
+void MainUiEditorSuspendInput(){assert(false);}
+""" + pause + """
 void MainUiRestore(){assert(false);}
 void EngClientCmdUnrestricted(const char*){assert(false);}
 void MainUiHubParameterized(int,const char*){assert(false);}

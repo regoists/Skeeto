@@ -362,8 +362,8 @@ static void MainUiDragSlider(int action,int x,bool final=false) {
 
 void MainUiInterruptInput(MainUiInputPause reason) {
 	// A held click must not become a new press when the homepage regains control.
-	g_mainUiInputSeed = true;
-	g_mainUiPressed = -1;
+	if (reason != MainUiInputPause::QuitPending) g_mainUiInputSeed = true;
+	if (reason != MainUiInputPause::ReseedKeys) g_mainUiPressed = -1;
 	if (reason == MainUiInputPause::WithEditor || reason == MainUiInputPause::LeaveMenu)
 		MainUiEditorSuspendInput();
 	if (reason == MainUiInputPause::ModeChange || reason == MainUiInputPause::LeaveMenu)
@@ -657,8 +657,7 @@ static void MainUiDispatchSlot(const MainUiLayoutSlot& slot) {
 		g_mainUiNotice = 0;
 		g_mainUiFlyout = -1;
 		if (action != 902) MainUiRestore();
-		g_mainUiPressed = -1;
-		g_mainUiInputSeed = true;
+		MainUiInterruptInput(MainUiInputPause::HomeOnly);
 		g_mainUiPopupAt = 0;
 		EngClientCmdUnrestricted(command);
 		return;
@@ -835,11 +834,9 @@ void MainUiEditorEnterHome() {
 }
 
 void MainUiEditorLeaveHome() {
-    g_mainUiInputSeed = true;
-    g_mainUiPressed = -1;
+    MainUiInterruptInput(MainUiInputPause::ModeChange);
     g_mainUiFocus = -1;
     g_mainUiPanel = 0;
-    g_mainUiFlyout = -1;
     MainUiInvalidateTextFits();
 }
 

@@ -11,6 +11,7 @@ CORE = ROOT / "src/skeeto/core"
 HOST = r"""
 #include <atomic>
 #include "ui_main/skeeto_mainui_editor.h"
+#include "ui_main/skeeto_mainui_dispatch.h"
 #include "ui_main/skeeto_mainui_editor_host.h"
 #include "ui_main/skeeto_mainui_preferences.h"
 #include "ui_main/skeeto_mainui_skin.h"
@@ -26,7 +27,7 @@ HOST = r"""
 
 int g_mainUiButtonLimit = 256, g_mainUiBackdrop = 40;
 static int g_mainUiSw = 1024, g_mainUiSh = 768, g_mainUiFocus = 0;
-static int g_mainUiPanel = 0, g_mainUiFlyout = -1, g_mainUiPressed = -1;
+static int g_mainUiNotice = 0, g_mainUiPanel = 0, g_mainUiFlyout = -1, g_mainUiPressed = -1;
 static bool g_mainUiInputSeed = false;
 static unsigned fitInvalidations = 0;
 void MainUiInvalidateTextFits() { ++fitInvalidations; }
@@ -382,7 +383,7 @@ def main():
     start = runtime.index("bool MainUiEditorCopyLayout(")
     navigation = runtime[runtime.index("int MainUiFocusStep("):runtime.index("bool MainUiMouse(")]
     config = (CORE / "ui_main/skeeto_mainui_config.cpp").read_text(encoding="utf-8")
-    adapter = navigation + runtime[start:]
+    adapter = block(runtime, r"^void MainUiInterruptInput\(") + navigation + runtime[start:]
     adapter += block(config, r"^int MainUiTheme\(")
     adapter += block(config, r"^void MainUiApplyEditorAppearance\(")
     with tempfile.TemporaryDirectory(prefix="skeeto-mainui-editor-") as temp:
