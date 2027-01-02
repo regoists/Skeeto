@@ -38,6 +38,28 @@ bool SkeetoNavUploadRgba(int,const unsigned char*,int width,int height){
 bool SkeetoNavTraceLine(const float*,const float*,unsigned,void*,void*,unsigned){return false;}
 static void Check(bool value,const char* name){++checks;if(!value){++failures;std::printf("FAIL %s\n",name);}}
 using namespace supplyradar;
+static void NavigationConsumers() {
+    for (int mask=0; mask<16; ++mask) {
+        skeeto_nav::ResetDefaults();
+        skeeto_nav::Set(0, mask & 1);
+        skeeto_nav::Set(8, (mask & 2) != 0);
+        skeeto_nav::SetProgressEnabled((mask & 4) != 0);
+        skeeto_nav::RadarSet(0, (mask & 8) != 0);
+        Check(skeeto_nav::Active()==(mask!=0), "pump includes hidden progress");
+        Check(skeeto_nav::PresentationActive()==((mask&11)!=0), "paint excludes hidden progress");
+        inSession=true;
+        skeeto_nav::RadarSet(0,0);
+        if (mask & 8) Check(inSession==((mask&7)!=0), "release only after final consumer");
+        skeeto_nav::Set(0,0);
+        skeeto_nav::Set(8,0);
+        skeeto_nav::SetProgressEnabled(false);
+        const int before=calls;
+        skeeto_nav::Pump(true,false,false);
+        skeeto_nav::Paint(true,true,true);
+        Check(!inSession && calls==before, "no entity or engine queries when disabled");
+    }
+    skeeto_nav::ResetDefaults();
+}
 static void DefaultsAndIsolation(){
     skeeto_nav::RadarResetDefaults();calls=0;
     Tick(100);
@@ -771,4 +793,4 @@ static void DeferredNav(){
     Check(!mapmeta::identity[0]&&!mapmeta::Checkpoint()&&!navFile&&navCloses==1&&!inSession,"the last consumer releases both");
     reset();supplyScanReady=false;radarReady=false;laserModelCalls=0;filesystem=savedFilesystem;
 }
-int main(){enemy_fixture::Markers();SharedMapMetadata();DeferredNav();NavigationCuesAndProgress();MapNoticeSelection();GroundArrowDetail();DefaultsAndIsolation();LaserPrecache();FilteredDiscovery();RequestedSupplyLabels();StockSupplyInspection();SavedLayoutSurvivesMapCleanup();LiveEditing();MenuDrivenEditStart();ScanBudgetAndRecovery();MapUploadRecovery();ArtworkAndFonts(true);ArtworkAndFonts(false);StatsLine();std::printf("%d runtime checks, %d failures\n",checks,failures);return failures?1:0;}
+int main(){NavigationConsumers();enemy_fixture::Markers();SharedMapMetadata();DeferredNav();NavigationCuesAndProgress();MapNoticeSelection();GroundArrowDetail();DefaultsAndIsolation();LaserPrecache();FilteredDiscovery();RequestedSupplyLabels();StockSupplyInspection();SavedLayoutSurvivesMapCleanup();LiveEditing();MenuDrivenEditStart();ScanBudgetAndRecovery();MapUploadRecovery();ArtworkAndFonts(true);ArtworkAndFonts(false);StatsLine();std::printf("%d runtime checks, %d failures\n",checks,failures);return failures?1:0;}

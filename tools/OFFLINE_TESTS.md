@@ -46,6 +46,17 @@ path against stubbed engine and Surface calls. Compare `digest` lines between
 two trees to confirm identical drawn output; alternate `time` runs of kept
 executables to cancel machine drift.
 
+## Compiled dependency measurements
+
+After the normal Win32 build, run `python tools/measure_core_dependencies.py` with
+LLVM's `llvm-nm` on PATH. Use `--nm PATH` for a specific executable and `--json PATH`
+for a per-unit report in a scratch directory. Compare the same toolchain, target,
+and source scope. A missing object or stale Core input invalidates the measurement.
+The report pairs ordinary named MSVC C++ imports with a unique Core definition.
+It counts each referring translation unit once per symbol. B/D describe storage,
+not writes. Review unmatched names, indirect domain edges and hot header reach
+separately. This report does not infer runtime frequency or block CI.
+
 ## Where tools belong
 
 - `tools/tests/` holds runnable Python, PowerShell, and C++ regressions.

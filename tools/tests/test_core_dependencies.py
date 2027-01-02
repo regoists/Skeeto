@@ -8,10 +8,51 @@ from unittest.mock import patch
 import sys
 
 import check_core_dependencies as audit
+from measure_core_dependencies import compile_records, resolve
 from check_core_dependencies import collect, cycle_examples, ownership_violations
 
 
+def compiled_dependencies():
+    # A local forward declaration bypasses a literal include check.
+    name = "?RequestRepair@@YAXXZ"
+    caller, target = "platform/adapter.cpp", "hud/stock.cpp"
+    refs, unknown = resolve([(caller, "U", name), (caller, "U", name), (target, "T", name),
+                             (caller, "U", "?External@@YAXXZ")])
+    assert refs == [(caller, target, "T", name)]
+    assert unknown == [("?External@@YAXXZ", 0, [caller])]
+    assert ownership_violations({caller: {target}}) == [(caller, target)]
+    with TemporaryDirectory(prefix="skeeto-dependency-objects-") as temp:
+        root = Path(temp)
+        logs = root / "Skeeto.Core.tlog"
+        logs.mkdir()
+        source, header, obj = root / "one.cpp", root / "one.h", root / "one.obj"
+        source.touch()
+        header.touch()
+        (logs / "Cl.items.tlog").write_text(f"{source};{obj}\n", encoding="utf-8")
+        (logs / "link.read.1.tlog").write_text(f"^{obj}\n", encoding="utf-16")
+        (logs / "CL.read.1.tlog").write_text(f"^{source}\n{header}\n", encoding="utf-16")
+
+        def measure():
+            return compile_records(root, root, ["one.cpp", "one.h"])
+
+        def reject(reason):
+            try:
+                measure()
+            except ValueError as e:
+                assert reason in str(e), e
+            else:
+                raise AssertionError(f"accepted {reason} input")
+
+        reject("missing")
+        obj.touch()
+        assert measure()[1] == {"one.cpp": {"one.cpp", "one.h"}}
+        import os
+        os.utime(header, (obj.stat().st_mtime + 5,) * 2)
+        reject("rebuild")
+
+
 def main():
+    compiled_dependencies()
     bridge = "menu/demo_bus_externs.h"
     with TemporaryDirectory(prefix="skeeto-dependency-paths-") as temp:
         root = Path(temp)

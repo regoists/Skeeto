@@ -36,6 +36,7 @@ CHECKS = {
     "menu-navigation-owner": ("test_menu_navigation_owner.py",),
     "startup": ("test_core_failure_paths.py",),
     "threads": ("test_client_thread_shutdown.py",),
+    "menu-handoff": ("test_menu_handoff.py",),
     "hud": ("test_p0_hud_lifecycle.py",),
     "mainui": ("test_mainui_release_regressions.py",),
     "escui": ("test_escui.py",),

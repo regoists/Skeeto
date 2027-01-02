@@ -1,0 +1,123 @@
+"""Report actual MSVC Core inputs and identifiable cross-domain object references.
+
+Run after a Win32 build. This is advisory, not a link map or a read/write trace.
+"""
+import argparse
+from collections import Counter, defaultdict
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+
+from check_core_dependencies import collect, domain
+from skeeto_core_paths import CORE
+
+
+def compile_records(core, objects, files):
+    logs = objects / "Skeeto.Core.tlog"
+    units = {}
+    for line in (logs / "Cl.items.tlog").read_text("utf-8-sig").splitlines():
+        source, obj = line.split(";")
+        unit = Path(source).relative_to(core).as_posix()
+        if unit in units:
+            raise ValueError(f"duplicate compile record for {unit}")
+        units[unit] = Path(obj)
+    expected = {name for name in files if name.endswith(".cpp")}
+    if expected != units.keys():
+        raise ValueError(f"build and source units differ: {sorted(expected ^ units.keys())}")
+    linked = (logs / "link.read.1.tlog").read_text("utf-16").splitlines()[0]
+    linked_objects = {Path(item) for item in linked.removeprefix("^").split("|")
+                      if item.lower().endswith(".obj")}
+    if set(units.values()) != linked_objects or len(linked_objects) != len(units):
+        raise ValueError("link inputs do not match compiled objects")
+    paths = {str(core / name).upper(): name for name in files}
+    times = {name: (core / name).stat().st_mtime_ns for name in files}
+    inputs = {}
+    unit = None
+    prefix = str(core).upper() + os.sep
+    for line in (logs / "CL.read.1.tlog").read_text("utf-16").splitlines():
+        if line.startswith("^"):
+            unit = paths.get(line[1:].upper())
+            if unit in units:
+                inputs[unit] = {unit}
+        elif unit in units and line.upper().startswith(prefix):
+            if line.upper() not in paths:
+                raise ValueError(f"missing Core input for {unit}: {line}")
+            inputs[unit].add(paths[line.upper()])
+    for unit, obj in units.items():
+        if unit not in inputs or not obj.is_file():
+            raise ValueError(f"missing read log or object for {unit}")
+        built = obj.stat().st_mtime_ns
+        stale = sorted(name for name in inputs[unit] if times[name] > built)
+        if stale:
+            raise ValueError(f"rebuild {unit} after changes to {stale}")
+    return units, inputs
+
+
+def symbols(units, nm):
+    # Invoke once per batch. Short filenames keep the command independent of checkout depth.
+    objects = {path.name: unit for unit, path in units.items()}
+    names = sorted(objects)
+    for i in range(0, len(names), 100):
+        result = subprocess.run([nm, "-A", "--extern-only", *names[i:i+100]],
+                                cwd=units[objects[names[i]]].parent,
+                                check=True, capture_output=True, text=True, encoding="utf-8")
+        for line in result.stdout.splitlines():
+            obj, _, record = line.partition(":")
+            fields = record.split()
+            if len(fields) < 2 or obj not in objects:
+                raise ValueError(f"unexpected llvm-nm record: {line}")
+            kind, name = fields[-2:]
+            if kind in ("U", "B", "D", "T", "R") and re.match(r"^\?[a-zA-Z_]", name):
+                yield objects[obj], kind, name
+
+
+def resolve(records):
+    definitions, uses = defaultdict(set), defaultdict(set)
+    for unit, kind, name in records:
+        if kind == "U":
+            uses[name].add(unit)
+        else:
+            definitions[name].add((unit, kind))
+    refs, unresolved = [], []
+    for name, callers in sorted(uses.items()):
+        targets = definitions[name]
+        if len(targets) != 1:
+            unresolved.append((name, len(targets), sorted(callers)))
+            continue
+        target, kind = next(iter(targets))
+        for caller in sorted(callers):
+            if domain(caller) != domain(target):
+                refs.append((caller, target, kind, name))
+    return refs, unresolved
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--json", type=Path, help="write the per-unit report outside the source tree")
+    parser.add_argument("--nm", default="llvm-nm")
+    args = parser.parse_args()
+    edges, *_ = collect(CORE)
+    units, inputs = compile_records(CORE, CORE.parent / "obj/msbuild/core", edges)
+    refs, unresolved = resolve(symbols(units, args.nm))
+    included = {(domain(src), domain(dst)) for src, deps in edges.items() for dst in deps}
+    indirect = Counter((domain(src), domain(dst)) for src, dst, *_ in refs
+                       if (domain(src), domain(dst)) not in included)
+    counts = Counter(kind for _, _, kind, _ in refs)
+    data = {name for _, _, kind, name in refs if kind in ("B", "D")}
+    reach = Counter(name for unit in inputs.values() for name in unit if not name.endswith(".cpp"))
+    print(f"{len(units)} units, {len(refs)} cross-domain references, "
+          f"{counts['T']} code, {counts['R']} read-only, {counts['B']+counts['D']} data "
+          f"({len(data)} distinct), {len(unresolved)} unpaired or ambiguous names")
+    print("No direct domain include:", ", ".join(f"{s}->{d} ({n})" for (s, d), n in sorted(indirect.items())))
+    for name, count in sorted(reach.items(), key=lambda p: (-p[1], p[0]))[:15]:
+        print(f"{count:4}  {name}")
+    if args.json:
+        report = {"inputs": {k: sorted(v) for k, v in inputs.items()},
+                  "references": refs, "unresolved": unresolved}
+        args.json.write_text(json.dumps(report, sort_keys=True, indent=2) + "\n", encoding="utf-8")
+
+
+if __name__ == "__main__":
+    main()

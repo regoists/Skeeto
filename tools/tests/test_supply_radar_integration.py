@@ -139,6 +139,8 @@ class SupplyRadarIntegration(unittest.TestCase):
         names = ["RadarMenuItemEnabled", "RadarMenuItemCount", "RadarMenuItemLabel", "RadarMenuSettingIndex"]
         functions = [block(RADAR_MENU_HEADER, rf"^inline (?:bool|int) {name}\(") for name in names]
         functions.append(block(RADAR_MENU, r"^void RadarMenuBeginEdit\("))
+        functions.append(block(RADAR_MENU, r"^void RadarMenuChanged\("))
+        functions.append(block(locate("skeeto_skcmd_nav.cpp").read_text("utf-8-sig"), r"^void SkCmd_SupplyRadar\("))
         constants = re.search(r"^.*constexpr int kMenuItemsPerPage = [^;]+;", MENU_PAGES, re.M).group() + "\n"
         constants += re.search(r"^.*constexpr int kMenuRootItemsPerPage = [^;]+;", ROOT_MENU_HEADER, re.M).group() + "\n"
         constants += "\n".join(
@@ -202,6 +204,17 @@ void HomeInput(int digit) {
 #define _strnicmp strncasecmp
 #endif
 bool g_optSupplyRadar=false;
+unsigned saves=0, deadline=0, status=0, errors=0;
+unsigned GetTickCount() {return 1000;}
+void RequestDeferredSettingsSave(unsigned at) {++saves;deadline=at;}
+void RadarConsoleStatus() {++status;}
+void ConEcho(const char*) {++errors;}
+int CmdArgC(int* cmd) {return *cmd==2 ? 2 : 1;}
+const char* CmdArg(int*,int) {return "status";}
+bool SkCmdToggleOrSet(int* cmd,bool current,bool* result) {
+    if (*cmd<0) return false;
+    *result=!current; return true;
+}
 std::atomic_int g_radarEditRequest{-1};
 namespace skeeto_nav {
 int settings[kRadarSettingCount];
@@ -293,6 +306,19 @@ int main() {
     LoadRadar(saved); std::fclose(saved);
     for(int i=0;i<kRadarSettingCount;++i) assert(settings[i]==i*17+1);
     assert(g_optSupplyRadar);
+    assert(saves==0 && status==0);
+    g_radarEditRequest.store(4);
+    int query=2, invalid=-1, toggle=0;
+    SkCmd_SupplyRadar(&query); SkCmd_SupplyRadar(&invalid);
+    assert(RadarEnabled() && saves==0 && status==1 && errors==1 && g_radarEditRequest.load()==4);
+    SkCmd_SupplyRadar(&toggle);
+    assert(!RadarEnabled() && saves==1 && deadline==1400 && status==2 && g_radarEditRequest.load()==-1);
+    SkCmd_SupplyRadar(&toggle);
+    assert(RadarEnabled() && saves==2 && deadline==1400 && status==3);
+    RadarMenuBeginEdit(1);
+    assert(g_radarEditRequest.load()==1);
+    RadarSet(0,0); RadarMenuChanged();
+    assert(!RadarEnabled() && saves==3 && deadline==1400 && g_radarEditRequest.load()==-1);
     std::puts("PASS actual menu mappings, all supported labels, category gating and enabled-only layouts");
 }
 '''
