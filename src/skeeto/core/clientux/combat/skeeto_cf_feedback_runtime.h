@@ -2,16 +2,6 @@
 // CF 生化/挑战击杀反馈 · 运行时（移植自旧 2.2.23-1 skeeto_cf_feedback_hud.h）。
 // Paint 线程持有状态机与绘制；伤害事件生产者只追加一个有界小任务。
 
-// --- 可调设置（由菜单修改、settings 持久化）---
-extern int g_cfFeedbackMode;   // 0 竞技(关闭CF) / 1 生化 / 2 挑战
-extern int g_cfFeedbackScope;  // 0 全部 / 1 仅普感 / 2 仅特感
-extern int g_cfBioStarSize, g_cfBioFlightSpeed;
-extern int g_cfChallengeStarSize, g_cfChallengeFlightSpeed;
-extern int g_cfSideSize, g_cfSideX, g_cfSideY;
-extern int g_cfEnergySize, g_cfEnergyX, g_cfEnergyY;
-extern int g_cfBadgeSize, g_cfBadgeX, g_cfBadgeY;
-extern bool g_cfDefense;       // 防化服“满血首次掉血”提示独立开关
-
 // Forwarded F presses and the console command share one Paint-armed action.
 void CfFeedbackRequestBoost();
 bool CfFeedbackWanted();            // 依据 Demand：>0 表示当前需要 CF 反馈
@@ -27,8 +17,8 @@ void CfFeedbackSetMode(int mode);
 void CfFeedbackPreview();
 // 菜单状态行文本。
 const wchar_t* CfFeedbackDataLabel();
-// 菜单“重置 CF HUD 布局”。
-void CfFeedbackResetLayout();
+// Mode changes and layout resets retire the current round at the next Paint.
+void CfFeedbackRequestReset();
 
 // --- 控制台命令回调（在 skcmd_register 注册）---
 void SkCmd_CfFeedback(int* cmd);

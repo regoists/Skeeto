@@ -13,6 +13,8 @@ PRE = r'''
 #include <cstring>
 #include <cstdio>
 #include "clientux/combat/skeeto_cf_feedback.h"
+#include "clientux/combat/skeeto_cf_feedback_runtime.h"
+#include "settings/skeeto_cf_feedback_settings.h"
 static DWORD fixtureNow=1000, g_overlayClearAt=0;
 #define GetTickCount() fixtureNow
 #define SkeetoAnimationMs() fixtureNow
@@ -177,9 +179,9 @@ int main() {
 
 def main():
     runtime = (CORE / "clientux/combat/skeeto_cf_feedback_runtime.cpp").read_text(encoding="utf-8-sig")
-    production = runtime[runtime.index("int g_cfFeedbackMode ="):runtime.index("int CfFeedbackSiTarget(")]
+    production = runtime[runtime.index("static std::atomic_int g_cfFeedbackDemand"):runtime.index("int CfFeedbackSiTarget(")]
     production += "\n".join(block(runtime, rf"^(?:static int|void) {name}\(") for name in (
-        "SkCmd_CfBoost", "CfCommonKillDelta", "CfFeedbackPaint", "CfFeedbackResetLayout",
+        "SkCmd_CfBoost", "CfCommonKillDelta", "CfFeedbackPaint", "CfFeedbackRequestReset",
         "CfFeedbackSetMode", "SkCmd_CfFeedback"))
     assert "CfFeedbackRegisterModeVar" not in runtime and "skeeto_cf_host_hit" not in runtime
     listen = (CORE / "clientux/combat/skeeto_damage_events_queue.cpp").read_text(encoding="utf-8-sig")
@@ -188,7 +190,10 @@ def main():
         work = Path(directory)
         cpp = write_cpp(work / "fixture.cpp", PRE + production + "\n" + TEST)
         exe = work / "fixture.exe"
-        compile_cpp([cpp], exe, flags=("/MT", *CPP17, "/W3", "/WX"), includes=[CORE])
+        compile_cpp([cpp, CORE / "settings/skeeto_cf_feedback_settings.cpp",
+                     CORE / "settings/skeeto_settings_registry.cpp",
+                     CORE / "settings/skeeto_settings_fields.cpp"],
+                    exe, flags=("/MT", *CPP17, "/W3", "/WX", "/D_CRT_SECURE_NO_WARNINGS"), includes=[CORE])
         result = run_fixture(exe, timeout=10)
         if result.returncode:
             print(result.stdout, result.stderr)

@@ -2,6 +2,7 @@
 // 状态与绘制都在 Paint 线程；伤害事件生产者只追加一个有界小任务。
 #include "clientux/combat/skeeto_cf_feedback_runtime.h"
 #include "clientux/combat/skeeto_cf_feedback.h"
+#include "settings/skeeto_cf_feedback_settings.h"
 #include <Windows.h>
 #include <atomic>
 #include "shared/skeeto_animation_clock.h"
@@ -38,15 +39,6 @@
 #include <cstdlib>
 #include <cmath>
 #include <algorithm>
-
-// --- 可调设置（菜单修改、settings 持久化）---
-int g_cfFeedbackMode = 0, g_cfFeedbackScope = 0;
-int g_cfBioStarSize = 100, g_cfBioFlightSpeed = 100;
-int g_cfChallengeStarSize = 100, g_cfChallengeFlightSpeed = 100;
-int g_cfSideSize = 100, g_cfSideX = 97, g_cfSideY = 38;
-int g_cfEnergySize = 180, g_cfEnergyX = 29, g_cfEnergyY = 100;
-int g_cfBadgeSize = 100, g_cfBadgeX = 50, g_cfBadgeY = 80;
-bool g_cfDefense = false;
 
 // 需求/状态信号（Paint 写、事件组件与命令读）。
 static std::atomic_int g_cfFeedbackDemand{0}, g_cfFeedbackTargetDemand{0};
@@ -153,13 +145,13 @@ static bool CfLocalSurvivorHealth(int& ent, int& hp, int& maxhp, bool& alive) {
 }
 
 static void CfHudDraw(skcfhud::State& st, DWORD now, int sw, int sh, bool preview) {
-	const float unit = sh / 600.f, side = unit * g_cfSideSize / 100.f;
-	const float ix = (sw - 56 * side) * g_cfSideX / 100.f,
-		iy = (sh - 250 * side) * g_cfSideY / 100.f;
-	const float height = sh * .044f * g_cfEnergySize / 100.f, u = height / 46.f;
+	const float unit = sh / 600.f, side = unit * g_cfLayout.sideSize / 100.f;
+	const float ix = (sw - 56 * side) * g_cfLayout.sideX / 100.f,
+		iy = (sh - 250 * side) * g_cfLayout.sideY / 100.f;
+	const float height = sh * .044f * g_cfLayout.energySize / 100.f, u = height / 46.f;
 	const float footprint = 173 * u + height * 58 / 53 + height * .05f;
-	const float bx = (sw - footprint) * g_cfEnergyX / 100.f,
-		by = (sh - height) * g_cfEnergyY / 100.f;
+	const float bx = (sw - footprint) * g_cfLayout.energyX / 100.f,
+		by = (sh - height) * g_cfLayout.energyY / 100.f;
 	if (st.mode == 1) {
 		int units = st.displayed / 100 % 10, records = units / 5 + units % 5;
 		float pulse = skcfhud::smooth(float(DWORD(now - st.recordAt)) / 290.f);
@@ -178,10 +170,10 @@ static void CfHudDraw(skcfhud::State& st, DWORD now, int sw, int sh, bool previe
 			float t = float(DWORD(now - bt.at)) * .001f;
 			if (t >= 1.4f) continue;
 			float scale = .82f + .18f * skcfhud::smooth(t / .12f),
-				b = unit * g_cfBadgeSize / 100.f;
+				b = unit * g_cfLayout.badgeSize / 100.f;
 			float w = 122 * b, h = 100 * b,
-				x = sw * g_cfBadgeX / 100.f - w * .5f,
-				y = sh * g_cfBadgeY / 100.f - h * .5f;
+				x = sw * g_cfLayout.badgeX / 100.f - w * .5f,
+				y = sh * g_cfLayout.badgeY / 100.f - h * .5f;
 			CfHudImage(4 + (bt.showLevel - 1) % 10,
 				x + (w - w * scale) * .5f, y + (h - h * scale) * .5f,
 				w * scale, h * scale,
@@ -223,7 +215,7 @@ static void CfHudDraw(skcfhud::State& st, DWORD now, int sw, int sh, bool previe
 			float p = skcfhud::bioProgress(t), e = t * .29f;
 			x = sx + (ix + 28 * side - sx) * p;
 			y = sy + (iy + (dest + .5f) * 50 * side - sy) * p;
-			size = 54 * unit * g_cfBioStarSize / 100.f
+			size = 54 * unit * g_cfLayout.bioStarSize / 100.f
 				* (.4f + .9f * skcfhud::clamp(e / .12f)
 					- .9f * skcfhud::clamp((e - .19f) / .10f));
 			alpha = skcfhud::smooth(e / .12f)
@@ -236,7 +228,7 @@ static void CfHudDraw(skcfhud::State& st, DWORD now, int sw, int sh, bool previe
 				+ sh * .022f * std::sin(angle) * std::sin(3.14159265f * t);
 			y = sy + (by + height * .5f - sy) * p
 				- sh * (.07f + .025f * std::cos(angle)) * std::sin(3.14159265f * t);
-			size = sh * .0115f * .75f * g_cfChallengeStarSize / 100.f * 2.6f;
+			size = sh * .0115f * .75f * g_cfLayout.challengeStarSize / 100.f * 2.6f;
 			alpha = skcfhud::smooth((p - .12f) / .43f)
 				* skcfhud::smooth((1 - t) / .09f);
 			CfHudImage(14, x - size / 2, y - size / 2, size, size, alpha);
@@ -248,10 +240,10 @@ static void CfHudDraw(skcfhud::State& st, DWORD now, int sw, int sh, bool previe
 	if (st.defenseAt) {
 		float t = float(DWORD(now - st.defenseAt)) * .001f;
 		if (t < 1.4f) {
-			float b = unit * g_cfBadgeSize / 100.f;
+			float b = unit * g_cfLayout.badgeSize / 100.f;
 			float edge = 100.f * b * 256.f / 130.f;
-			float x = sw * g_cfBadgeX / 100.f - edge * .5f,
-				y = sh * g_cfBadgeY / 100.f - edge * .5f;
+			float x = sw * g_cfLayout.badgeX / 100.f - edge * .5f,
+				y = sh * g_cfLayout.badgeY / 100.f - edge * .5f;
 			float scale = .82f + .18f * skcfhud::smooth(t / .12f);
 			float alpha = skcfhud::smooth(t / .12f) * skcfhud::smooth((1.4f - t) / .5f);
 			CfHudImage(24, x + (edge - edge * scale) * .5f,
@@ -320,7 +312,7 @@ void CfFeedbackPaint() {
 		return;
 	}
 	const unsigned generation = g_cfHudGeneration.load(std::memory_order_relaxed);
-	const int speed = (std::max)(1, g_cfFeedbackMode == 1 ? g_cfBioFlightSpeed : g_cfChallengeFlightSpeed);
+	const int speed = (std::max)(1, g_cfFeedbackMode == 1 ? g_cfLayout.bioFlightSpeed : g_cfLayout.challengeFlightSpeed);
 	const int duration = int((g_cfFeedbackMode == 1 ? .29f : .56f / 1.5f) * 100000 / speed);
 	// Existing host damage is drained on Paint, while kills arrive through the
 	// game-event listener. Apply this batch's damage before marking deaths.
@@ -412,12 +404,16 @@ void CfFeedbackPaint() {
 	if (drawing.ready) CfHudDraw(demo ? g_cfHudDemo : g_cfHud, now, sw, sh, demo);
 }
 
+void CfFeedbackRequestReset() {
+	g_cfHudReset.store(true, std::memory_order_release);
+}
+
 void CfFeedbackSetMode(int mode) {
 	if (g_cfFeedbackMode == mode) return;
 	g_cfFeedbackMode = mode;
 	g_cfHudDemoUntil = 0;
 	// Switching away and back before Paint must still retire the old round.
-	g_cfHudReset.store(true, std::memory_order_release);
+	CfFeedbackRequestReset();
 }
 
 void CfFeedbackPreview() {
@@ -445,15 +441,6 @@ const wchar_t* CfFeedbackDataLabel() {
 			? UiText(UiId::CfHudHost, L"本地服：游戏伤害事件")
 			: UiText(UiId::CfHudHostWait, L"本地服：等待伤害事件，缺少时使用估算");
 	return UiText(UiId::CfHudClient, L"远端服：击杀／特感命中估算，Tank 和 Witch 使用同步伤害");
-}
-
-void CfFeedbackResetLayout() {
-	g_cfBioStarSize = 100; g_cfBioFlightSpeed = 100;
-	g_cfChallengeStarSize = 100; g_cfChallengeFlightSpeed = 100;
-	g_cfSideSize = 100; g_cfSideX = 97; g_cfSideY = 38;
-	g_cfEnergySize = 180; g_cfEnergyX = 29; g_cfEnergyY = 100;
-	g_cfBadgeSize = 100; g_cfBadgeX = 50; g_cfBadgeY = 80;
-	g_cfHudReset.store(true, std::memory_order_release);
 }
 
 void SkCmd_CfFeedback(int* cmd) {
