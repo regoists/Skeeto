@@ -10,6 +10,7 @@
 #include "menu/shell/skeeto_menu_pages.h"
 #include "menu/shell/art/skeeto_menu_art.h"
 #include "menu/shell/skeeto_menu_chrome.h"
+#include "menu/shell/skeeto_menu_page_paint.h"
 #include "menu/shell/skeeto_menu_input_runtime.h"
 #include "menu/shell/skeeto_menu_layout.h"
 #include "menu/shell/skeeto_menu_shell_externs.h"
@@ -241,6 +242,118 @@ static constexpr bool MenuRouteUsesRowPages(const char* pages) {
 	return true;
 }
 
+void MenuPagePaint::Line(int y, MenuRowStyle row, const wchar_t* text, COLORREF inlineSwatch) const {
+	const auto* original=text;
+	if (y == 10) {
+		text = MenuDiscoveryHeading(text);
+		if ((g_menuPage == kMenuPageRoot || MenuDiscoveryPage(g_menuPage)) && g_menuDiscoveryNoticeUntil
+			&& static_cast<int>(g_menuDiscoveryNoticeUntil - GetTickCount()) > 0)
+			text = g_menuDiscoveryFailed ? UiText(UiId::FindInputFailed,L"文字输入暂时不可用，请重试。")
+				: UiText(UiId::FindInputBusy,L"文字输入正忙，请稍后重试。");
+	}
+	MenuNoteBottom(y + MenuDesignLineH());
+	if (!text || !*text) return;
+	if (row.kind == MenuRowStyle::Preview) inlineSwatch = row.ink;
+	const bool home=g_menuPage==kMenuPageRoot;
+	const bool keyed=themed && text[0]==L'[' && text[1]>=L'1' && text[1]<=L'9' && text[2]==L']';
+	const wchar_t* caption=keyed?text+3+(text[3]==L' '):text;
+	if (g_menuLayoutDry) {
+		const int extra = inlineSwatch == CLR_INVALID ? 0 : MenuDesignLineH() - 5 + 8;
+		// Illustrated buttons reserve a fixed trailing ornament. Measure
+		// the same caption that will sit between it and the command icon.
+		if (keyed && home && chrome.style->illustrated)
+			MenuNoteTextDesign(chrome.style->labelStart+120+extra,caption);
+		else MenuNoteTextDesign((keyed?(home?136:24):14) + extra,text);
+		return;
+	}
+	if (themed && y==10) {
+		chrome.Heading(text,home && text==original,row.ink);
+		return;
+	}
+	int x=MenuSx(14);
+	if (keyed) {
+		const int key=text[1]-L'0';
+		text=caption;
+		if (home) {
+			if (const auto* item=MenuRootItemAt(g_menuSub,key)) {
+				chrome.Home(MenuSy(y),key,item->targetPage,text,row.ink,MenuSy(MenuHomeStep())-MenuSy(0));
+				return;
+			}
+		}
+		COLORREF swatch=CLR_INVALID;
+		if (g_menuPage==kMenuPageMenuStyle) {
+			if (const auto* setting=MenuStyleItemAt(g_menuSub,key)) {
+				switch (setting->action) {
+				case MenuStyleAction::CycleBackground: swatch=background; break;
+				case MenuStyleAction::CycleTextColor: swatch=cText; break;
+				case MenuStyleAction::CycleTitleColor: swatch=cTitle; break;
+				default: break;
+				}
+			}
+		}
+		if (chrome.Row(x,MenuSy(y),key,text,row,inlineSwatch!=CLR_INVALID,swatch)) return;
+	}
+	MenuPaintNumberedLine(x, MenuSy(y), row, cText, cAdjust, text);
+	if (inlineSwatch != CLR_INVALID) {
+		// Themed rows replace the text prefix with a keycap. Measure from
+		// the same origin and remaining label as the actual text draw.
+		const int size = MenuSy(y + MenuDesignLineH() - 5) - MenuSy(y);
+		SurfColorSwatch(x + SurfTextW(text) + MenuSx(8) - MenuSx(0), MenuSy(y) + 2, size, size, inlineSwatch);
+	}
+}
+
+void MenuPagePaint::Rule() const {
+	if (g_menuLayoutDry || themed) return;
+	SurfColor(GetRValue(cText), GetGValue(cText), GetBValue(cText), 180);
+	SurfLine(MenuSx(10), MenuSy(36), MenuSx(MenuFrameDesignW() - 10), MenuSy(36));
+}
+
+void MenuPagePaint::Footer() {
+	const wchar_t* nav = g_menuPage==kMenuPageRoot && g_menuSub==0 ?
+		UiText(UiId::Text_0485820e,L"[0] 关闭    [/Esc 关闭") : UiText(UiId::Text_7ddb0a2b, L"[0] 返回    [/Esc 关闭");
+	if (g_menuLayoutDry) {
+		MenuNoteTextDesign(14, nav);
+		return;
+	}
+	if (themed) { hasFooter=true; return; }
+	const int fy = g_menuFrameDesignH - MenuFooterReserve() + 6;
+	SurfText(MenuSx(14), MenuSy(fy), cAccent, nav);
+	if (g_menuPage == kMenuPageRoot && g_menuSub != MenuShellRootSubForTargetPage(kMenuPageSponsor)) {
+		wchar_t shortcut[64]{};
+		swprintf_s(shortcut, L"[+] %s", UiText(UiId::SupportAuthor, L"支持作者"));
+		const int sx = MenuSx(MenuFrameDesignW() - 14) - SurfTextW(shortcut);
+		if (sx >= MenuSx(26) + SurfTextW(nav))
+			SurfText(sx, MenuSy(fy), RGB(255, 180, 152), shortcut);
+	}
+}
+
+// 新增多页功能必须绘制独立的红色描边翻页提示，不能只写进灰色说明。
+// 同时参加测量预留高度；复用 epoch 字体，禁止在逐帧路径反复创建字体。
+void MenuPagePaint::PageNav(int pages) {
+	if (pages <= 1) return;
+	pageNavDrawn = true;
+	if (themed) {
+		footerPages=pages;
+		if (g_menuLayoutDry) MenuNoteBottom(g_menuContentBottom+12);
+		return;
+	}
+	MenuNoteBottom(g_menuContentBottom + MenuDesignLineH() + 10);
+	if (g_menuLayoutDry || MenuPositionEditing()) return;
+	const wchar_t* tip = g_menuSub <= 0 ? UiText(UiId::Text_b825dd88, L"→ 下一页（→键）")
+		: g_menuSub >= pages - 1 ? UiText(UiId::Text_465c2dbc, L"← 上一页（←键）")
+		: UiText(UiId::Text_bf89c110, L"← 上一页（←键）   → 下一页（→键）");
+	static unsigned long tipFont = 0;
+	static int tipFontEpoch = 0;
+	const unsigned long useFont = MenuOutlineTipFont(&tipFont, &tipFontEpoch);
+	const int left = MenuSx(14), right = MenuSx(MenuFrameDesignW() - 14);
+	const int width = SurfTextWFont(useFont, tip);
+	int x = left;
+	if (x + width > right) x = right - width;
+	if (x < left) x = left;
+	const int y = MenuSy(g_menuFrameDesignH - MenuFooterReserve() - MenuDesignLineH());
+	SurfTextAt(useFont, x, y, RGB(255, 56, 56), tip);
+}
+
 void MenuPaintEngine() {
 	MenuDiscoveryPump();
 	if (!g_menuVisible || g_menuParked) return;
@@ -273,118 +386,15 @@ void MenuPaintEngine() {
 	chrome.title=cTitle;
 	chrome.muted=cMuted;
 	chrome.adjust=cAdjust;
-	int footerPages=1;
-	bool hasFooter=false;
-
-	auto line = [&](int y, MenuRowStyle row, const wchar_t* text, COLORREF inlineSwatch = CLR_INVALID) {
-		const auto* original=text;
-		if (y == 10) {
-			text = MenuDiscoveryHeading(text);
-			if ((g_menuPage == kMenuPageRoot || MenuDiscoveryPage(g_menuPage)) && g_menuDiscoveryNoticeUntil
-				&& static_cast<int>(g_menuDiscoveryNoticeUntil - GetTickCount()) > 0)
-				text = g_menuDiscoveryFailed ? UiText(UiId::FindInputFailed,L"文字输入暂时不可用，请重试。")
-					: UiText(UiId::FindInputBusy,L"文字输入正忙，请稍后重试。");
-		}
-		MenuNoteBottom(y + MenuDesignLineH());
-		if (!text || !*text) return;
-		if (row.kind == MenuRowStyle::Preview) inlineSwatch = row.ink;
-		const bool home=g_menuPage==kMenuPageRoot;
-		const bool keyed=themed && text[0]==L'[' && text[1]>=L'1' && text[1]<=L'9' && text[2]==L']';
-		const wchar_t* caption=keyed?text+3+(text[3]==L' '):text;
-		if (g_menuLayoutDry) {
-			const int extra = inlineSwatch == CLR_INVALID ? 0 : MenuDesignLineH() - 5 + 8;
-			// Illustrated buttons reserve a fixed trailing ornament. Measure
-			// the same caption that will sit between it and the command icon.
-			if (keyed && home && chrome.style->illustrated)
-				MenuNoteTextDesign(chrome.style->labelStart+120+extra,caption);
-			else MenuNoteTextDesign((keyed?(home?136:24):14) + extra,text);
-			return;
-		}
-		if (themed && y==10) {
-			chrome.Heading(text,home && text==original,row.ink);
-			return;
-		}
-		int x=MenuSx(14);
-		if (keyed) {
-			const int key=text[1]-L'0';
-			text=caption;
-			if (home) {
-				if (const auto* item=MenuRootItemAt(g_menuSub,key)) {
-					chrome.Home(MenuSy(y),key,item->targetPage,text,row.ink,MenuSy(MenuHomeStep())-MenuSy(0));
-					return;
-				}
-			}
-			COLORREF swatch=CLR_INVALID;
-			if (g_menuPage==kMenuPageMenuStyle) {
-				if (const auto* setting=MenuStyleItemAt(g_menuSub,key)) {
-					switch (setting->action) {
-					case MenuStyleAction::CycleBackground: swatch=background; break;
-					case MenuStyleAction::CycleTextColor: swatch=cText; break;
-					case MenuStyleAction::CycleTitleColor: swatch=cTitle; break;
-					default: break;
-					}
-				}
-			}
-			if (chrome.Row(x,MenuSy(y),key,text,row,inlineSwatch!=CLR_INVALID,swatch)) return;
-		}
-		MenuPaintNumberedLine(x, MenuSy(y), row, cText, cAdjust, text);
-		if (inlineSwatch != CLR_INVALID) {
-			// Themed rows replace the text prefix with a keycap. Measure from
-			// the same origin and remaining label as the actual text draw.
-			const int size = MenuSy(y + MenuDesignLineH() - 5) - MenuSy(y);
-			SurfColorSwatch(x + SurfTextW(text) + MenuSx(8) - MenuSx(0), MenuSy(y) + 2, size, size, inlineSwatch);
-		}
+	MenuPagePaint painter{chrome, themed, background, cText, cHint, cMuted, cTitle,
+		cAccent, cSection, cHudOff, cAdjust};
+	// Page templates still taking individual operations share the same renderer.
+	auto line = [&](int y, MenuRowStyle row, const wchar_t* text, COLORREF swatch = CLR_INVALID) {
+		painter.Line(y, row, text, swatch);
 	};
-	auto rule = [&]() {
-		if (g_menuLayoutDry || themed) return;
-		SurfColor(GetRValue(cText), GetGValue(cText), GetBValue(cText), 180);
-		SurfLine(MenuSx(10), MenuSy(36), MenuSx(MenuFrameDesignW() - 10), MenuSy(36));
-	};
-	auto footerNav = [&]() {
-		const wchar_t* nav = g_menuPage==kMenuPageRoot && g_menuSub==0 ?
-			UiText(UiId::Text_0485820e,L"[0] 关闭    [/Esc 关闭") : UiText(UiId::Text_7ddb0a2b, L"[0] 返回    [/Esc 关闭");
-		if (g_menuLayoutDry) {
-			MenuNoteTextDesign(14, nav);
-			return;
-		}
-		if (themed) { hasFooter=true; return; }
-		const int fy = g_menuFrameDesignH - MenuFooterReserve() + 6;
-		SurfText(MenuSx(14), MenuSy(fy), cAccent, nav);
-		if (g_menuPage == kMenuPageRoot && g_menuSub != MenuShellRootSubForTargetPage(kMenuPageSponsor)) {
-			wchar_t shortcut[64]{};
-			swprintf_s(shortcut, L"[+] %s", UiText(UiId::SupportAuthor, L"支持作者"));
-			const int sx = MenuSx(MenuFrameDesignW() - 14) - SurfTextW(shortcut);
-			if (sx >= MenuSx(26) + SurfTextW(nav))
-				SurfText(sx, MenuSy(fy), RGB(255, 180, 152), shortcut);
-		}
-	};
-	// 新增多页功能必须绘制独立的红色描边翻页提示，不能只写进灰色说明。
-	// 同时参加测量预留高度；复用 epoch 字体，禁止在逐帧路径反复创建字体。
-	bool pageNavDrawn = false;
-	auto pageNav = [&](int pages) {
-		if (pages <= 1) return;
-		pageNavDrawn = true;
-		if (themed) {
-			footerPages=pages;
-			if (g_menuLayoutDry) MenuNoteBottom(g_menuContentBottom+12);
-			return;
-		}
-		MenuNoteBottom(g_menuContentBottom + MenuDesignLineH() + 10);
-		if (g_menuLayoutDry || MenuPositionEditing()) return;
-		const wchar_t* tip = g_menuSub <= 0 ? UiText(UiId::Text_b825dd88, L"→ 下一页（→键）")
-			: g_menuSub >= pages - 1 ? UiText(UiId::Text_465c2dbc, L"← 上一页（←键）")
-			: UiText(UiId::Text_bf89c110, L"← 上一页（←键）   → 下一页（→键）");
-		static unsigned long tipFont = 0;
-		static int tipFontEpoch = 0;
-		const unsigned long useFont = MenuOutlineTipFont(&tipFont, &tipFontEpoch);
-		const int left = MenuSx(14), right = MenuSx(MenuFrameDesignW() - 14);
-		const int width = SurfTextWFont(useFont, tip);
-		int x = left;
-		if (x + width > right) x = right - width;
-		if (x < left) x = left;
-		const int y = MenuSy(g_menuFrameDesignH - MenuFooterReserve() - MenuDesignLineH());
-		SurfTextAt(useFont, x, y, RGB(255, 56, 56), tip);
-	};
+	auto rule = [&]() { painter.Rule(); };
+	auto footerNav = [&]() { painter.Footer(); };
+	auto pageNav = [&](int pages) { painter.PageNav(pages); };
 	// Menu row colors:
 	// - binary on/off > col() green/red
 	// - enter-settings / multi-value cycle / one-shot action / non-interactive > cText
@@ -438,7 +448,7 @@ void MenuPaintEngine() {
 	auto paintPage = [&]() {
 		const int page = g_menuPage;
 		int rowPages = 1;
-		pageNavDrawn = false;
+		painter.pageNavDrawn = false;
 		switch (page) {
 #define SKEETO_MENU_ROUTE(id, rows, key, adjust, pages, move, preview, menuPaint, ...) \
 		case id: __VA_ARGS__; if constexpr (MenuRouteUsesRowPages(#pages)) rowPages = pages; break;
@@ -446,12 +456,12 @@ void MenuPaintEngine() {
 #undef SKEETO_MENU_ROUTE
 		}
 		// Row tables page by size; painters without their own tip still get one.
-		if (!pageNavDrawn && !MenuPositionEditing()) pageNav(rowPages);
+		if (!painter.pageNavDrawn && !MenuPositionEditing()) pageNav(rowPages);
 	};
 	paintPage();
 		if (pass==1) {
-			if (hasFooter) chrome.Footer(g_menuPage,g_menuSub,
-				MenuPositionEditing()?1:footerPages);
+			if (painter.hasFooter) chrome.Footer(g_menuPage,g_menuSub,
+				MenuPositionEditing()?1:painter.footerPages);
 			if (themed) g_menuOy-=chrome.inset;
 		}
 

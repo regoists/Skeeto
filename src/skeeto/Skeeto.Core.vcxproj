@@ -148,6 +148,7 @@
     <ClCompile Include="core\menu\pages\skeeto_map_hud_menu.cpp" />
     <ClCompile Include="core\menu\pages\skeeto_hud_nest_menu.cpp" />
     <ClCompile Include="core\menu\pages\skeeto_satellite_menu.cpp" />
+    <ClCompile Include="core\menu\pages\skeeto_clock_hud_menu.cpp" />
     <ClCompile Include="core\menu\pages\skeeto_world_notice_menu.cpp" />
     <ClCompile Include="core\menu\pages\skeeto_ammo_menu.cpp" />
     <ClCompile Include="core\menu\pages\skeeto_killfeed_menu.cpp" />

@@ -221,7 +221,7 @@ SKEETO_MENU_ROUTE(kMenuPageInteractHud, (kInteractHudMenuItems), InteractHudMenu
 SKEETO_MENU_ROUTE(kMenuPageShoveHud, (kShoveHudMenuItems), ShoveHudMenuKey, SatelliteHudMenuAdjust, MenuRowPages(kShoveHudMenuItems), &MenuMovePx<ShoveHudNudgeScreen>, true, true,
 	ShoveHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust))
 SKEETO_MENU_ROUTE(kMenuPageWorldClock, (kClockHudMenuItems), ClockHudMenuKey, ClockHudMenuAdjust, MenuRowPages(kClockHudMenuItems), &MenuMovePx<ClockNudgeScreen>, true, true,
-	ClockHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cHudOff, cAdjust))
+	ClockHudMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageSpeed, (kSpeedMenuItems), SpeedHudMenuKey, SpeedHudMenuAdjust, MenuRowPages(kSpeedMenuItems), &MenuMovePx<SpeedNudgeScreen>, true, true,
 	SpeedHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust))
 SKEETO_MENU_ROUTE(kMenuPageRoundTimer, (kRoundTimerMenuItems), RoundTimerHudMenuKey, RoundTimerHudMenuAdjust, MenuRowPages(kRoundTimerMenuItems), &MenuMovePx<TimerNudgeScreen>, true, true,

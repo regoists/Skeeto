@@ -11,8 +11,6 @@
 #include "shared/skeeto_runtime.h"
 #include "shared/skeeto_ui_text.h"
 #include "menu/shell/skeeto_menu_pages.h"
-#include "menu/shell/skeeto_menu_page.h"
-#include "menu/pages/skeeto_clock_hud_menu.h"
 #include <Windows.h>
 #include <atomic>
 #include <cstdio>
@@ -234,60 +232,3 @@ struct ClockHudSettingsReg {
 	}
 };
 static ClockHudSettingsReg g_clockHudSettingsReg;
-
-static void ClockHudMenuAdjustFont(int delta) {
-	g_clockFont += delta;
-	ClampClockHud();
-	ClockInvalidateFont();
-	SaveSettings();
-	Log("menu: clockFont=%d", g_clockFont);
-	EngClientCmd("play buttons/button14");
-}
-
-bool ClockHudMenuKey(int digit) {
-	if (g_menuPage != kMenuPageWorldClock) return false;
-	if (digit == 0) {
-		MenuNavigate(kMenuPageCustomHudHub);
-		EngClientCmd("play buttons/button11");
-		return true;
-	}
-	const ClockHudMenuItem* item = MenuRowAt(kClockHudMenuItems, g_menuSub, digit);
-	if (!item) return false;
-	switch (item->action) {
-	case ClockHudMenuAction::Toggle:
-		g_optClock = !g_optClock;
-		break;
-	case ClockHudMenuAction::AdjustScale:
-		return MenuSelectChoice(digit);
-	case ClockHudMenuAction::ToggleTexture:
-		return MenuSelectChoice(digit);
-	case ClockHudMenuAction::ResetPosition:
-		ClockResetPos();
-		break;
-	default:
-		return false;
-	}
-	ClampClockHud();
-	SaveSettings();
-	Log("menu: clock=%d align=%d ox=%d oy=%d font=%d",
-		g_optClock ? 1 : 0, g_clockAlign, g_clockOffX, g_clockOffY, g_clockFont);
-	EngClientCmd("play buttons/button14");
-	return true;
-}
-
-bool ClockHudMenuAdjust(int dir) {
-	if (g_menuPage != kMenuPageWorldClock) return false;
-	const auto* selected = MenuRowAt(kClockHudMenuItems, g_menuSub, MenuChoiceDigit());
-	if (selected && selected->action == ClockHudMenuAction::ToggleTexture) {
-		g_clockTexture = !g_clockTexture;
-		SaveSettings();
-		return true;
-	}
-	if (MenuFontAdjustHeld()) ClockHudMenuAdjustFont(dir * kHudFontStep);
-	else {
-		g_clockScale = ClampAdd(g_clockScale, dir * kHudScaleStep, kHudScaleMin, kHudScaleMax);
-		g_clockScale = HudClampScale(g_clockScale);
-		SaveSettings();
-	}
-	return true;
-}

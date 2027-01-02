@@ -201,6 +201,7 @@ with tempfile.TemporaryDirectory(prefix="skeeto-menu-rows-") as temp:
     source = (r'''
 #include "menu/shell/art/skeeto_menu_art.h"
 #include "menu/shell/skeeto_menu_chrome.h"
+#include "menu/shell/skeeto_menu_page_paint.h"
 #include "platform/skeeto_plugins.h"
 #include "menu/shell/skeeto_menu_page.h"
 #include "shared/skeeto_ui_text.cpp"
@@ -251,7 +252,8 @@ const wchar_t* RadarItemName(unsigned){return L"item";}
         + block(radar, r"^static const UiTextEntry kRadarUiLabels") + ";\n"
         + block(chrome, r"^bool MenuChrome::Row\(")
         + block(plugin, r"^void PluginMenuValue\(")
-        + block(engine, r"^static void MenuPaintNumberedLine\(") + r'''
+        + block(engine, r"^static void MenuPaintNumberedLine\(")
+        + block(engine, r"^void MenuPagePaint::Line\(") + r'''
 int main() {
     skmenuart::Theme theme{{},nullptr,0,5,0,0,0};
     MenuChrome chrome{};
@@ -259,7 +261,10 @@ int main() {
     chrome.text = 1; chrome.adjust = 2; chrome.muted = 3;
     const COLORREF cText=1,cAdjust=2,cMuted=3,cTitle=4,background=5;
     bool themed=false;
-''' + block(engine, r"^\s*auto line = \[&\]\(int y, MenuRowStyle ") + r''';
+    MenuPagePaint painter{chrome,themed,background,cText,0,cMuted,cTitle,cTitle,0,0,cAdjust};
+    auto line = [&](int y, MenuRowStyle row, const wchar_t* text, COLORREF swatch = CLR_INVALID) {
+        painter.Line(y, row, text, swatch);
+    };
     themed=true; g_menuPage=kMenuPageRoot; g_menuLayoutDry=true;
     line(58,cText,L"[1] Viewmodel adjustments");
     assert(measured==136 && measuredText==L"[1] Viewmodel adjustments");

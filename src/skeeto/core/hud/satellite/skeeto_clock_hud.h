@@ -11,6 +11,3 @@ void ClockInvalidateFont();
 void ClockResetPos();
 void ClockSettingsLoadBegin();
 void ClockSettingsLoadEnd();
-
-bool ClockHudMenuKey(int digit);
-bool ClockHudMenuAdjust(int dir);
