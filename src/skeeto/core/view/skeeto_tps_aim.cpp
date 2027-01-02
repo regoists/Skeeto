@@ -3,12 +3,8 @@
 #include "view/skeeto_client_mode_layout.h"
 #include "settings/skeeto_settings_save_schedule.h"
 #include "view/skeeto_xhair_runtime.h"
-#include "menu/shell/skeeto_menu_pages.h"
-#include "menu/shell/skeeto_menu_page.h"
-#include "menu/pages/skeeto_tps_aim_menu.h"
 #include "view/skeeto_tps_aim_aac.h"
 #include "view/skeeto_freecam_fpb.h"
-#include "menu/shell/skeeto_menu_navigate.h"
 #include "bus/skeeto_paint_snapshot.h"
 #include "bus/helpers/skeeto_entity_handle.h"
 #include "bus/engine/skeeto_netvars.h"
@@ -866,21 +862,4 @@ void SkCmd_TpsAim(int* cmd) {
         RequestDeferredSettingsSave(GetTickCount() + 400u);
     }
     TpsAimRequestReport();
-}
-
-bool TpsAimMenuKey(int digit) {
-	if (g_menuPage != kMenuPageTpsAim) return false;
-	if (digit == 0) {
-		MenuNavigate(kMenuPageSkeetoScript);
-		return true;
-	}
-	const TpsAimMenuItem* item = MenuRowAt(kTpsAimMenuItems, 0, digit);
-	if (!item) return false;
-	switch (item->action) {
-	case TpsAimMenuAction::Toggle: TpsAimToggleEnabled(); break;
-	case TpsAimMenuAction::ToggleAac: TpsAimToggleAac(); break;
-	}
-	SaveSettings();
-	EngClientCmd("play buttons/button14");
-	return true;
 }

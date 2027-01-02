@@ -464,7 +464,7 @@ def negative_controls(work: Path, app: Tree) -> None:
     bad = save_violations(Tree(work, "selection", root).run(only={"kMenuPageWModelScale"}))
     assert any("selection persisted" in line for line in bad), ("selection save not detected", bad)
 
-    root = mirrored(work, "missing", [(CORE + "view/skeeto_tps_aim.cpp",
+    root = mirrored(work, "missing", [(PAGES + "skeeto_tps_aim_menu.cpp",
                                        "\tSaveSettings();\n", "")])
     bad = save_violations(Tree(work, "missing", root).run(only={"kMenuPageTpsAim"}))
     assert any("changed without persisting" in line for line in bad), ("missing save not detected", bad)

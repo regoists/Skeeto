@@ -400,8 +400,8 @@ SKEETO_MENU_ROUTE(kMenuPageSafeMusicList, (), SafeMusicMenuKey, MenuIgnoreInput,
 	SafeMusicMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageCacheOffload, (kCacheOffloadMenuItems), CrashGuardHubMenuKey, CacheHudMenuAdjust, MenuRowPages(kCacheOffloadMenuItems), g_optCacheOffload ? &MenuMovePx<MenuNudgeCacheHud> : nullptr, g_optCacheOffload, g_optCacheOffload,
 	CrashGuardHubMenuPaint(painter))
-SKEETO_MENU_ROUTE(kMenuPageTpsAim, (kTpsAimMenuItems), TpsAimMenuKey, MenuIgnoreInput, MenuRowPages(kTpsAimMenuItems), nullptr, false, false,
-	TpsAimMenuPaint(line, rule, footerNav, cTitle, cHint))
+SKEETO_MENU_ROUTE(kMenuPageTpsAim, (kTpsAimMenuItems), TpsAimMenuKey, MenuIgnoreInput, TpsAimMenuPageCount(), nullptr, false, false,
+	TpsAimMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageSupplyRadarItems, (), SupplyRadarMenuKey, RadarMenuAdjust, MenuPageCountForItems(RadarMenuItemCount(false)), nullptr, false, false,
 	SupplyRadarMenuPaint(painter))
 SKEETO_MENU_ROUTE(kMenuPageSupplyRadarLayout, (), SupplyRadarMenuKey, RadarMenuAdjust, MenuPageCountForItems(RadarMenuItemCount(true)), nullptr, false, false,

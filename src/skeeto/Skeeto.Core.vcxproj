@@ -522,6 +522,7 @@
     <ClCompile Include="core\menu\pages\skeeto_memory_hud_menu.cpp" />
     <ClCompile Include="core\menu\pages\skeeto_netgraph_hud_menu.cpp" />
     <ClCompile Include="core\menu\pages\skeeto_presence_hud_menu.cpp" />
+    <ClCompile Include="core\menu\pages\skeeto_tps_aim_menu.cpp" />
     <ClCompile Include="core\menu\pages\skeeto_world_hud_menu.cpp" />
     <!-- core/menu/shell/ -->
     <ClCompile Include="core\menu\shell\skeeto_menu_language.cpp" />
