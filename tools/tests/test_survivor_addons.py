@@ -16,7 +16,7 @@ HARNESS = r'''
 #include "bus/helpers/skeeto_memread.h"
 #include "shared/skeeto_ui_text.cpp"
 #include "shared/ui_ids/interface.generated.h"
-static bool g_optClientHideBackItems=false, features=true;
+static bool features=true;
 static std::atomic_bool g_run{true};
 static DWORD g_paintTid=GetCurrentThreadId();
 static int g_offTeam=16;
@@ -88,6 +88,9 @@ int main(){
  // page. No game process or installed game bytes are touched by this test.
  g_run=true;g_optClientHideBackItems=false;
  ClientUxBackItemsPump();if(scans)return 12;
+ const BackItemsStatus off = ClientUxBackItemsStatus();
+ if(off.enabled||off.hooked||off.failed||off.calls!=g_clientAddonCalls
+     ||off.filtered!=g_clientAddonFiltered||off.wrongThread!=1)return 32;
  fixtureTarget=(uint8_t*)VirtualAlloc(nullptr,0x1000,MEM_COMMIT|MEM_RESERVE,PAGE_EXECUTE_READWRITE);
  const uint8_t head[]={0x55,0x8b,0xec,0x83,0xec,0x10};
  const uint8_t mask[]={0x8b,0x97,0x80,0x18,0,0},idsRead[]={0x8b,0x94,0x8f,0x84,0x18,0,0};
@@ -102,11 +105,15 @@ int main(){
  if(g_clientAddonHooked||memcmp(fixtureTarget,head,6))return 17;
  g_optClientHideBackItems=true;ClientUxBackItemsPump();
  if(!g_clientAddonHooked||scans!=1||(uint8_t*)g_origClientAddonUpdate!=trampoline)return 18;
+ const BackItemsStatus enabled = ClientUxBackItemsStatus();
+ if(!enabled.enabled||!enabled.hooked||enabled.failed)return 34;
  features=false;ClientUxBackItemsPump();
  if(g_clientAddonHooked||memcmp(fixtureTarget,head,6))return 19;
  features=true;ClientUxBackItemsPump();
  fixtureTarget[0]=0xcc;g_optClientHideBackItems=false;ClientUxBackItemsPump();
  if(!g_clientAddonFailed||fixtureTarget[0]!=0xcc)return 20;
+ const BackItemsStatus lost = ClientUxBackItemsStatus();
+ if(lost.enabled||!lost.hooked||!lost.failed)return 33;
  // An incompatible layout fails without patching or allocating another stub.
  g_clientAddonFailed=false;g_clientAddonHooked=false;g_clientAddonTarget=nullptr;
  memcpy(fixtureTarget,head,6);g_offClientAddonWeapons=-123;g_optClientHideBackItems=true;
@@ -148,7 +155,7 @@ static void LastMusicBeginMenu(){}
 static bool g_optClientLowHealthCue=false,g_optClientHealFade=false;
 static bool g_optClientEmptyMagSound=false,g_optClientLowAmmoSound=false;
 static bool g_optClientShellImpact=false,g_optClientClankReload=false;
-static bool g_optLocalViewRoll=false,g_optClientHideBackItems=false;
+static bool g_optLocalViewRoll=false;
 static bool g_optIncapRoll=false,g_optLadderStep=false,g_optJockeyLeap=false;
 static bool g_optScorch=false;
 void GunFeelStart() {}
@@ -215,6 +222,18 @@ int main(){
 CATEGORY_FIXTURE = r'''
 int main(){
  using C=ClientBackItemCategory;
+ SkeetoSettingsSnapshot defaults;
+ SkeetoSettingsFieldsSave(defaults,kRows,5);
+ if(strcmp(defaults.Data(),"client_hide_back_items=0\nclient_hide_back_medicine=0\n"
+    "client_hide_back_medical=0\nclient_hide_back_throwables=0\nclient_hide_back_tongue=0\n"))return 30;
+ ClientUxSettingsLoad("client_hide_back_items","1");
+ ClientUxSettingsLoad("client_hide_back_throwables","1");
+ ClientUxSettingsLoad("client_hide_back_tongue","1");
+ SkeetoSettingsSnapshot loaded;
+ SkeetoSettingsFieldsSave(loaded,kRows,5);
+ if(strcmp(loaded.Data(),"client_hide_back_items=1\nclient_hide_back_medicine=0\n"
+    "client_hide_back_medical=0\nclient_hide_back_throwables=1\nclient_hide_back_tongue=1\n"))return 31;
+ SkeetoSettingsFieldsReset(kRows,5);
  if(g_optClientHideBackItems)return 1;
  for(int i=0;i<(int)C::Count;++i)if(g_optClientBackItemHidden[i])return 2;
  const int ids[][20]={
@@ -264,16 +283,14 @@ int main(){
 
 
 class SurvivorAddons(unittest.TestCase):
-    def settings_code(self, source):
-        settings_h = locate('skeeto_clientux_settings.h').read_text(encoding='utf-8-sig')
+    def settings_code(self):
+        owner = locate('skeeto_back_items.cpp').read_text(encoding='utf-8-sig')
         menu_h = locate('skeeto_platform_menu.h').read_text(encoding='utf-8-sig')
-        code = ''
-        code += block(settings_h, r'^enum class ClientBackItemCategory') + ';\n'
+        code = '#include "clientux/system/skeeto_back_items.h"\n'
+        code += owner[owner.index("bool g_optClientHideBackItems"):owner.index("static constexpr int kClientAddonBitsOffset")]
         code += block(menu_h, r'^struct ClientBackItemMenuItem') + ';\n'
         code += block(menu_h, r'^inline constexpr ClientBackItemMenuItem kClientBackItemMenuItems') + ';\n'
-        code += 'static bool g_optClientBackItemHidden[(int)ClientBackItemCategory::Count];\n'
         code += block(menu_h, r'^inline constexpr int ClientBackItemMenuItemCount') + '\n'
-        code += block(menu_h, r'^inline bool& ClientUxBackItemSetting') + '\n'
         return code
 
     def test_independent_categories_and_settings(self):
@@ -282,7 +299,7 @@ class SurvivorAddons(unittest.TestCase):
 
     def run_category_fixture(self, settings_path=None):
         source = locate('skeeto_back_items.cpp').read_text(encoding='utf-8-sig')
-        code = MENU_HARNESS + self.settings_code(source)
+        code = MENU_HARNESS + self.settings_code()
         code += block(source, r'^static int ClientUxBackItemCategory') + '\n'
         code += block(source, r'^static unsigned ClientUxFilterAddonBits') + '\n'
         settings_cpp = (settings_path or locate('skeeto_clientux_settings.cpp')).read_text(encoding='utf-8-sig')
@@ -296,8 +313,7 @@ class SurvivorAddons(unittest.TestCase):
         return self.run_fixture(code + CATEGORY_FIXTURE, check=False)
 
     def test_both_script_pages_execute_their_actions(self):
-        source = locate('skeeto_client_runtime.cpp').read_text(encoding='utf-8-sig')
-        code = MENU_HARNESS + self.settings_code(source)
+        code = MENU_HARNESS + self.settings_code()
         script_h = locate('skeeto_skeeto_script_menu.h').read_text(encoding='utf-8-sig')
         for pattern in (r'^enum class SkeetoScriptMenuAction', r'^struct SkeetoScriptMenuItem',
                 r'^static constexpr SkeetoScriptMenuItem kSkeetoScriptMenuItems'):
@@ -320,11 +336,12 @@ class SurvivorAddons(unittest.TestCase):
 
     def test_filter_and_native_call_restoration(self):
         source = locate('skeeto_back_items.cpp').read_text(encoding='utf-8-sig')
-        functions = self.settings_code(source)
+        functions = self.settings_code()
         functions += block(source, r'^static int ClientUxBackItemCategory') + '\n'
         functions += block(source, r'^static unsigned ClientUxFilterAddonBits\(')
         functions += block(source, r'^static void __fastcall Hooked_ClientUxUpdateAddons\(')
         functions += block(source, r'^void ClientUxBackItemsPump\(\) \{')
+        functions += block(source, r'^BackItemsStatus ClientUxBackItemsStatus\(')
         self.run_fixture(HARNESS + functions + FIXTURE)
 
     def run_fixture(self, code, *, check=True):

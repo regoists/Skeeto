@@ -12,6 +12,7 @@ FIXTURE = r"""
 #include "menu/pages/skeeto_sound_volume_menu.h"
 #include "clientux/system/skeeto_audio_modes.h"
 #include "settings/skeeto_settings_registry.h"
+#include "clientux/system/skeeto_back_items.h"
 #include "clientux/listen/skeeto_silent_si.h"
 #include <cassert>
 #include <string>
@@ -20,6 +21,8 @@ FIXTURE = r"""
 
 int g_menuPage=kMenuPageSoundVolume,g_menuSub=0;
 void MenuNavigate(int page,int sub,int,int){g_menuPage=page;g_menuSub=sub;}
+bool g_optClientHideBackItems = false;
+bool g_optClientBackItemHidden[(int)ClientBackItemCategory::Count]{};
 int g_clientFlashlightBrightnessQ=0;
 SilentSiSettings g_silentSiSettings{};
 static int starts, stops;

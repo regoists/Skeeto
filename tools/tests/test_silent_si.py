@@ -7,6 +7,7 @@ from test_support.harness import CORE, CPP17, block, check_fixture, compile_cpp,
 
 
 HARNESS = r"""
+#include "clientux/system/skeeto_back_items.h"
 #include "clientux/listen/skeeto_silent_si.h"
 #include "bus/helpers/skeeto_engine_sound.h"
 #include "settings/skeeto_settings_registry.h"
@@ -15,6 +16,8 @@ HARNESS = r"""
 #include <cstring>
 #include <intrin.h>
 
+bool g_optClientHideBackItems = false;
+bool g_optClientBackItemHidden[(int)ClientBackItemCategory::Count]{};
 int g_clientFlashlightBrightnessQ = 0;
 static DWORD fixtureNow = 1000;
 #define GetTickCount() fixtureNow

@@ -6,7 +6,6 @@
 #if !defined(SKEETO_CLIENT_RUNTIME_MENU_IDS)
 #include "menu/shell/skeeto_menu_pages.h"
 #endif
-#include "settings/skeeto_clientux_settings.h"
 #include "settings/skeeto_listen_local_settings.h"
 #include "menu/shell/skeeto_menu_navigate.h"
 #include "menu/shell/skeeto_menu_layout.h"
@@ -20,27 +19,22 @@ inline constexpr NecolaStartupMenuItem kNecolaStartupMenuItems[] = {
 };
 
 struct ClientBackItemMenuItem {
-	const char* key;
-	int setting;  // ClientUxBackItemSetting index; independent of row order
+	bool& setting;
 	UiToken labelId;
 	const wchar_t* label;
 };
 inline constexpr ClientBackItemMenuItem kClientBackItemMenuItems[] = {
-	{"client_hide_back_items", 0, UiId::HideBackMaster, L"[1] 隐藏背部物品总开关 %s"},
-	{"client_hide_back_medicine", 1, UiId::HideBackMedicine, L"[2] 隐藏药品（药丸 / 针） %s"},
-	{"client_hide_back_medical", 2, UiId::HideBackMedical, L"[3] 隐藏医疗包 / 电击器 %s"},
-	{"client_hide_back_throwables", 3, UiId::HideBackThrowables, L"[4] 隐藏投掷物 %s"},
-	{"client_hide_back_tongue", 4, UiId::HideBackTongue, L"[5] 隐藏 Smoker 舌头挂件 %s"},
+	{g_optClientHideBackItems, UiId::HideBackMaster, L"[1] 隐藏背部物品总开关 %s"},
+	{g_optClientBackItemHidden[(int)ClientBackItemCategory::Medicine], UiId::HideBackMedicine, L"[2] 隐藏药品（药丸 / 针） %s"},
+	{g_optClientBackItemHidden[(int)ClientBackItemCategory::Medical], UiId::HideBackMedical, L"[3] 隐藏医疗包 / 电击器 %s"},
+	{g_optClientBackItemHidden[(int)ClientBackItemCategory::Throwables], UiId::HideBackThrowables, L"[4] 隐藏投掷物 %s"},
+	{g_optClientBackItemHidden[(int)ClientBackItemCategory::Tongue], UiId::HideBackTongue, L"[5] 隐藏 Smoker 舌头挂件 %s"},
 };
 inline constexpr int ClientBackItemMenuItemCount() {
 	return (int)(sizeof(kClientBackItemMenuItems) / sizeof(kClientBackItemMenuItems[0]));
 }
 static_assert(ClientBackItemMenuItemCount() == (int)ClientBackItemCategory::Count + 1
 	&& ClientBackItemMenuItemCount() <= kMenuItemsPerPage, "back-item settings must fit one page");
-
-inline bool& ClientUxBackItemSetting(int item) {
-	return item == 0 ? g_optClientHideBackItems : g_optClientBackItemHidden[item - 1];
-}
 
 bool PlatformMenuKey(int digit);
 
@@ -57,9 +51,10 @@ void BackItemsMenuPaint(Line line, Rule rule, Footer footerNav,
 	const int lh = MenuDesignLineH();
 	for (int i = MenuRowBegin(kClientBackItemMenuItems, g_menuSub); i < MenuRowEnd(kClientBackItemMenuItems, g_menuSub); ++i) {
 		const auto& item = kClientBackItemMenuItems[i];
-		swprintf_s(buf, 192, UiText(item.labelId, item.label), onoff(ClientUxBackItemSetting(item.setting)));
+		const bool enabled = item.setting;
+		swprintf_s(buf, 192, UiText(item.labelId, item.label), onoff(enabled));
 		MenuRenumberItem(buf, _countof(buf), MenuRowDigit(i));
-		line(y, col(ClientUxBackItemSetting(item.setting)), buf); y += lh;
+		line(y, col(enabled), buf); y += lh;
 	}
 	y = SurfWrapDesign(y, cHint, UiText(UiId::HideBackTongueHint,
 		L"Smoker拉人之后缠在生还身上的舌头模型"), MenuHintGap());
