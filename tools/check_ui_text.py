@@ -86,7 +86,7 @@ def validate_source(src, catalog, allowed):
 
 def check():
     core = CORE
-    catalog = {label.name: label.literal for label in load_labels()}
+    catalog = {label.name: label.literal for label in load_labels() if label.name}
     exclusions = json.loads((ROOT / 'tools/ui_text_exclusions.json').read_text(encoding='utf-8'))
     errors = []
     used = set()

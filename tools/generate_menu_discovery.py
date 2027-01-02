@@ -352,7 +352,7 @@ def build(*, table_targets=None, labels=None):
     source = flatten_proxy_source()
     if labels is None:
         labels = project_labels(SHARED)
-    english = {label.name: wide(label.literal) for label in labels}
+    english = {label.name: wide(label.literal) for label in labels if label.name}
     constants = menu_page_ids()
     def number(value):
         value = value.strip()
