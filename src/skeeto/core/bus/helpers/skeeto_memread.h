@@ -112,20 +112,36 @@ __declspec(noinline) inline bool Probe(const void* p) {
 	return ProbeAt(p, (uintptr_t)_ReturnAddress());
 }
 
-inline bool CopyAt(void* dst, const void* src, size_t bytes, uintptr_t site) {
+// Keep the width visible inside the SEH boundary so scalar reads do not
+// call a variable-length memcpy. Width zero is reserved for runtime spans.
+// A forwarding service can supply its caller. Direct reads only need to
+// capture the address on failure, in this non-inlined frame.
+template<size_t Width>
+__declspec(noinline) inline bool CopyAt(void* dst, const void* src, uintptr_t site, size_t spanBytes = 0) {
+	const size_t bytes = Width ? Width : spanBytes;
 	if (!dst || !PlausibleAddress(src) || !bytes) return false;
 	if ((uintptr_t)src + bytes < (uintptr_t)src) return false;
 	__try {
 		memcpy(dst, src, bytes);
 		return true;
 	} __except (FaultFilter(GetExceptionCode(), GetExceptionInformation())) {
-		NoteFault(site);
+		NoteFault(site ? site : (uintptr_t)_ReturnAddress());
 		return false;
 	}
 }
 
 __declspec(noinline) inline bool Copy(void* dst, const void* src, size_t bytes) {
-	return CopyAt(dst, src, bytes, (uintptr_t)_ReturnAddress());
+	return CopyAt<0>(dst, src, (uintptr_t)_ReturnAddress(), bytes);
+}
+
+template<class T>
+inline bool ReadField(const void* src, T* out) {
+	static_assert(std::is_trivially_copyable<T>::value && sizeof(T) <= 64, "plain field only");
+	if (!out) return false;
+	T value;
+	if (!CopyAt<sizeof(T)>(&value, src, 0)) return false;
+	*out = value;
+	return true;
 }
 
 __declspec(noinline) inline bool Write(void* dst, const void* src, size_t bytes) {
@@ -280,12 +296,8 @@ inline void ResetCounters() {
 // chain and off from RecvTable resolution. No page query; a fault reads as failure.
 template <class T>
 inline bool EntRead(const void* e, int off, T* out) {
-	static_assert(std::is_trivially_copyable<T>::value && sizeof(T) <= 64, "plain field only");
-	if (!e || !out || off < 0 || off > skmem::kEntFieldMaxOff) return false;
-	T tmp;
-	if (!skmem::Copy(&tmp, (const uint8_t*)e + off, sizeof(T))) return false;
-	*out = tmp;
-	return true;
+	if (!e || off < 0 || off > skmem::kEntFieldMaxOff) return false;
+	return skmem::ReadField((const uint8_t*)e + off, out);
 }
 
 inline bool EntReadBlock(const void* e, int off, void* dst, size_t bytes) {

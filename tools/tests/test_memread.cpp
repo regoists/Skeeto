@@ -1,4 +1,4 @@
-// Offline checks for src/skeeto/core/skeeto_memread.h (MSVC x86).
+// Offline checks for src/skeeto/core/bus/helpers/skeeto_memread.h (MSVC x86).
 // Also reproduces the P0 mechanism: VirtualQuery cost grows with region size.
 #include "bus/helpers/skeeto_memread.h"
 #include <cstdio>
@@ -46,6 +46,22 @@ static void TestRegionScaling() {
 	VirtualFree(region, 0, MEM_RELEASE);
 }
 
+// Exact end-of-page reads are valid, even for unaligned data. A fault must
+// not publish a partially copied struct or change the caller's previous value.
+template<size_t N>
+static void CheckFieldWidth(uint8_t* page) {
+	struct Field { uint8_t data[N]; };
+	Field original{}, value{};
+	for (size_t i = 0; i < N; ++i) original.data[i] = static_cast<uint8_t>(i + 17);
+	constexpr int offset = 0x1000 - static_cast<int>(N);
+	memcpy(page + offset, &original, N);
+	CHECK(EntRead(page, offset, &value) && !memcmp(&value, &original, N));
+	const auto before = skmem::g_faults.load();
+	CHECK(!EntRead(page, offset + 1, &value));
+	CHECK(!memcmp(&value, &original, N));
+	CHECK(skmem::g_faults.load() == before + 1);
+}
+
 static void TestReadsAndFaults() {
 	auto* page = static_cast<uint8_t*>(VirtualAlloc(nullptr, 0x3000, MEM_RESERVE, PAGE_NOACCESS));
 	CHECK(page != nullptr);
@@ -55,7 +71,28 @@ static void TestReadsAndFaults() {
 	memcpy(page + 0x10, &value, sizeof(value));
 	skmem::ResetCounters();
 
+	CheckFieldWidth<1>(page);
+	CheckFieldWidth<2>(page);
+	CheckFieldWidth<4>(page);
+	CheckFieldWidth<8>(page);
+	CheckFieldWidth<12>(page);
+	CheckFieldWidth<64>(page);
+	CHECK(!skmem::g_queries.load());
+	uint32_t attributed = 0;
+	for (const auto& slot : skmem::g_slots) {
+		if (slot.site.load()) attributed += slot.faults.load();
+	}
+	CHECK(attributed == 6);
+
+	// An interface check supplies its own caller, even on a partial read.
+	const uintptr_t site = reinterpret_cast<uintptr_t>(&TestReadsAndFaults);
+	int scratch;
+	CHECK(!skmem::CopyAt<sizeof(int)>(&scratch, page + 0xFFE, site));
+	auto* caller = skmem::SlotFor(site);
+	CHECK(caller && caller->faults.load() == 1);
+
 	int out = 0;
+	CHECK(!EntRead(page, 0x10, static_cast<int*>(nullptr)));
 	CHECK(EntRead(page, 0x10, &out) && out == 0x12345678);
 	CHECK(EntLive(page) && EntFieldOk(page + 0xFFF));
 	CHECK(!EntRead(page, -4, &out));
@@ -97,6 +134,8 @@ static void TestReadsAndFaults() {
 	CHECK(skmem::g_guardRearmed.load() == rearm0 + 1);
 	MEMORY_BASIC_INFORMATION m{};
 	CHECK(VirtualQuery(page, &m, sizeof(m)) && (m.Protect & PAGE_GUARD));
+	CHECK(!EntRead(page, 0x10, &out) && out == 7);
+	CHECK(skmem::g_guardRearmed.load() == rearm0 + 2);
 	CHECK(!EntFieldOk(page)); // still guarded
 	CHECK(VirtualProtect(page, 0x1000, PAGE_READWRITE, &old));
 

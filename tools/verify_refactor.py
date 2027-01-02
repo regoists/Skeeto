@@ -60,6 +60,7 @@ CHECKS.update({
     "settings-bytes": ("test_settings_bytes.py",),
     "memory-hud": ("test_memory_hud.py",),
     "netvar-resolution": ("test_netvar_resolution.py",),
+    "memread": ("run_native_fixture.py", "memread"),
     "entity-access": ("test_entity_access.py",),
     "game-window": ("test_game_window.py",),
     "inline-edit": ("test_inline_edit.py",),

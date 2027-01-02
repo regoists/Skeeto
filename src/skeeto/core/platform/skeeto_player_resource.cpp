@@ -92,10 +92,19 @@ bool TabPrRead(void* pr, TabPrField field, int slot, int* out) {
 	const auto& a = TabPrLayout(field);
 	if (!pr || a.base < 0 || a.stride <= 0 || slot < 0 || slot > 64) return false;
 	const uint8_t* p = (const uint8_t*)pr + a.base + slot * a.stride;
-	if (!PtrCommitted(p)) return false;
-	if (a.stride == 1) *out = *(const uint8_t*)p;
-	else if (a.stride == 2) *out = *(const int16_t*)p;
-	else *out = *(const int*)p;
+	// RecvTable arrays can extend past the entity-field offset limit.
+	// Decode exactly the byte, signed short or int validated by TabPrArray.
+	if (a.stride == 1) {
+		uint8_t value;
+		if (!skmem::ReadField(p, &value)) return false;
+		*out = value;
+	} else if (a.stride == 2) {
+		int16_t value;
+		if (!skmem::ReadField(p, &value)) return false;
+		*out = value;
+	} else {
+		return skmem::ReadField(p, out);
+	}
 	return true;
 }
 

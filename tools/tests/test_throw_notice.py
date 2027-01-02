@@ -28,9 +28,10 @@ def main():
 #include <cstdlib>
 #include <cstring>
 #include <intrin.h>
+#include <initializer_list>
 #include "settings/skeeto_settings_fields.cpp"
 #include "test_support/settings_capture.h"
-static bool PtrCommitted(const void* p) { return skmem::Probe(p); }
+#include "test_support/guarded_entity.h"
 struct ClientClass {};
 '''+f'#include "{recv_header}"\n'+globals+function(source,"static void ThrowNoticeRecv(const void* data,")+"\n"+function(source,"static void ThrowNoticePatch(bool wanted)")+r'''
 static unsigned nativeCalls=0;
@@ -217,6 +218,17 @@ static void PlayerResourceReadTests() {
     require(!ProductionTabPrRead(data,TabPrField::Health,-1,&value)
         &&!ProductionTabPrRead(data,TabPrField::Health,65,&value),"slot limits");
     require(!ProductionTabPrRead(nullptr,TabPrField::Health,1,&value),"missing resource");
+
+    GuardedEntity memory;
+    memory.data[memory.end-1]=255;
+    TabPrLayout(TabPrField::Alive) = {memory.end-1, 1};
+    require(ProductionTabPrRead(memory.data,TabPrField::Alive,0,&value) && value==255,
+        "byte field may end on the last readable byte");
+    for (int width : {2,4}) {
+        TabPrLayout(TabPrField::Health) = {memory.end-1, width};
+        require(!ProductionTabPrRead(memory.data,TabPrField::Health,0,&value) && value==255,
+            "incomplete player resource field must not replace a previous value");
+    }
 }
 static void PlayerResourceCacheTests() {
     auto queries=resourceQueries;

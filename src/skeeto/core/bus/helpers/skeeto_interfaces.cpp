@@ -30,9 +30,9 @@ __declspec(noinline) bool PtrCommitted(const void* p) {
 __declspec(noinline) bool IfaceAlive(void* inst) {
 	const uintptr_t site = (uintptr_t)_ReturnAddress();
 	void** vt = nullptr;
-	if (!skmem::CopyAt(&vt, inst, sizeof(vt), site)) return false;
+	if (!skmem::CopyAt<sizeof(vt)>(&vt, inst, site)) return false;
 	void* fn0 = nullptr;
-	if (!skmem::CopyAt(&fn0, vt, sizeof(fn0), site)) return false;
+	if (!skmem::CopyAt<sizeof(fn0)>(&fn0, vt, site)) return false;
 	return skmem::ExecutableAt(fn0, site);
 }
 
