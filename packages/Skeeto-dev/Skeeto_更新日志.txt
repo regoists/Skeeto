@@ -36,6 +36,7 @@ Skeeto 公开交流群：1134573906
 - 修复切换闲置恢复选项或进入新回合后，旧记录可能导致视角跳回、误切武器或改变手电筒亮度的问题。 (@regoists)
 - 修复无声特感提示更换音源失败后不再重试的问题。关闭功能时切换音源只保存选择。 (@regoists)
 - 修复主页默认退出按钮在应用或重新导入布局后变高的问题，已有自定义布局不受影响。 (@regoists)
+- 修复通过控制台设置或重置主页背景颜色后，设置页仍显示旧 RGB 数值的问题。 (@regoists)
 	Skeeto Core:
 Fixed:
 - Wait for a missing Workshop package to appear instead of repeating update setup every 30 seconds. (@WALZX123)
@@ -52,6 +53,7 @@ Fixed:
 - Fixed stale idle recovery data moving the view, switching weapons or changing flashlight brightness after a setting change or a new round. (@regoists)
 - Fixed silent special infected alerts failing to retry after a sound source change. Changing the source with alerts disabled now only saves the selection. (@regoists)
 - Fixed the default home screen Exit button changing height when applying or importing a layout. Custom layouts keep their saved dimensions. (@regoists)
+- Fixed the settings page showing stale RGB values after setting or resetting the main menu background color in the console. (@regoists)
 
 ## 2.3.8（2027-01-02） ——> 本次更新由 @regoists (regoists)、@NullExir (NullExir)、@西红柿炒蕃茄吖 (whistle003)、@Miku哒呦_ (WALZX123) 和 @Rain_wen (wen285) 共同开发。Developed by @regoists (regoists), @NullExir (NullExir), @西红柿炒蕃茄吖 (whistle003), @Miku哒呦_ (WALZX123) and @Rain_wen (wen285).
 	Skeeto核心：

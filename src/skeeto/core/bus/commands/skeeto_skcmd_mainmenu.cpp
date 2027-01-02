@@ -46,12 +46,26 @@ void SkCmd_MainMenuUi(int* cmd) {
 void SkCmd_MainMenuNative(int*){MainUiShortcutRequest(0);}
 void SkCmd_MainMenuHome(int*){MainUiShortcutRequest(1);}
 void SkCmd_MainMenuEdit(int*){MainUiShortcutRequest(2);}
-void SkCmd_MainMenuBgRgb(int* cmd){
- if(CmdArgC(cmd)==2&&!_stricmp(CmdArg(cmd,1),"reset")){g_mainUiBackdropRgb=0;MainUiSettingsChanged();return;}
- int rgb[3]{};bool ok=CmdArgC(cmd)==4;
- for(int i=0;i<3&&ok;++i){const char* arg=CmdArg(cmd,i+1);char* end=nullptr;long v=strtol(arg,&end,10);if(end==arg||*end||v<0||v>255)ok=false;else rgb[i]=(int)v;}
- if(!ok){ConEcho("Usage: skeeto_mainmenu_bg_rgb R G B (0-255) | reset");return;}
- g_mainUiBackdropRgb=(int)RGB(rgb[0],rgb[1],rgb[2]);MainUiSettingsChanged();
+void SkCmd_MainMenuBgRgb(int* cmd) {
+	const int count = CmdArgC(cmd);
+	if (count == 2 && !_stricmp(CmdArg(cmd, 1), "reset")) {
+		MainUiSelectBackdropColor(0);
+		return;
+	}
+	int rgb[3]{};
+	bool ok = count == 4;
+	for (int i = 0; i < 3 && ok; ++i) {
+		const char* arg = CmdArg(cmd, i + 1);
+		char* end = nullptr;
+		const long value = strtol(arg, &end, 10);
+		if (end == arg || *end || value < 0 || value > 255) ok = false;
+		else rgb[i] = static_cast<int>(value);
+	}
+	if (!ok) {
+		ConEcho("Usage: skeeto_mainmenu_bg_rgb R G B (0-255) | reset");
+		return;
+	}
+	MainUiSelectBackdropColor(static_cast<int>(RGB(rgb[0], rgb[1], rgb[2])));
 }
 void SkCmd_MainMenuBackground(int* cmd){
  const char* arg=CmdArg(cmd,1);if(CmdArgC(cmd)>1&&strcmp(arg,"0")&&strcmp(arg,"1")){ConEcho("Usage: skeeto_mainmenu_background [0|1]; Esc restores menus");return;}

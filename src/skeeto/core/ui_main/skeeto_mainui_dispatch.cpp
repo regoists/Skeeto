@@ -441,9 +441,8 @@ static bool MainUiAppearanceAction(int action) {
 		for (int i=0;i<12;++i) {
 			if (g_mainUiBackdropRgb==int(MainUiSlotColor(i))) { next=i+1; break; }
 		}
-		g_mainUiBackdropRgb=next==12 ? 0 : int(MainUiSlotColor(next));
-		// The RGB caption reuses the same buffer across clicks.
-		++g_mainUiTextRevision;
+		MainUiSelectBackdropColor(next == 12 ? 0 : int(MainUiSlotColor(next)));
+		return true;
 	} else if(action==23) {
 		MainUiSelectAccent((g_mainUiAccent + 1) % kMainUiAccentCount);
 		return true;

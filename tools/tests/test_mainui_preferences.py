@@ -29,7 +29,7 @@ def main():
     parser.add_argument("--preferences-only", action="store_true",
                         help="Omit the separate background hitbox layout check.")
     args = parser.parse_args()
-    proxy = locate("skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
+    commands = locate("skeeto_skcmd_mainmenu.cpp").read_text(encoding="utf-8-sig")
     editor = locate("skeeto_mainui_editor.cpp").read_text(encoding="utf-8-sig")
     home_view = locate("skeeto_mainui_home_view.cpp").read_text(encoding="utf-8")
     home_paint = locate("skeeto_mainui_home_paint.cpp").read_text(encoding="utf-8-sig")
@@ -166,6 +166,20 @@ void MainUiPaintSlot(const MainUiLayoutSlot&, const MainUiSlotPaintState&, int i
     source += function(home_view, "int MainUiSlotHeight(")
     source += function(home_view, "void MainUiDrawSlot(")
     source += function(home_view, "void MainUiDrawLayout(bool registration)")
+    source += r'''
+static int g_sktFontEpoch=1, measurements, usage;
+static wchar_t drawn[192];
+static unsigned long MainUiElementFont(int){return 1;}
+static void SurfTextAt(unsigned long,int,int,COLORREF,const wchar_t* text){wcscpy_s(drawn,text);}
+static int SurfTextWFont(unsigned long,const wchar_t* text){++measurements;return int(wcslen(text))*8;}
+static std::vector<const char*> cmdArgs;
+static int CmdArgC(int*){return int(cmdArgs.size()+1);}
+static const char* CmdArg(int*,int i){return cmdArgs[i-1];}
+static void ConEcho(const char*){++usage;}
+'''
+    source += function(home_paint, "static const wchar_t* MainUiBackdropCaption(")
+    source += function(dispatch, "void MainUiText(unsigned long font,")
+    source += function(commands, "void SkCmd_MainMenuBgRgb(")
     background = function(home_paint, '\t\telse if (g_mainUiPanel==1) {')
     background = background[background.index('{') + 1:background.rfind('}')]
     source += f'#include "{locate("skeeto_background.h").as_posix()}"\n'
@@ -191,6 +205,40 @@ static void BackgroundPage(bool registerButtons,int sw,int sh,bool autoScale){
 '''
     source += background + '\n}\n'
     source += r'''
+static void BackdropCommands() {
+    auto paint = [] {
+        const auto* caption = MainUiBackdropCaption();
+        MainUiText(g_mainUiFonts[1], 0, 0, 0, caption, 304, 0, nullptr);
+        assert(!wcscmp(drawn, caption));
+    };
+    for (bool english : {false,true}) for (int theme : {0,kMainUiDefaultTheme}) {
+        g_uiEnglish.store(english);
+        MainUiSetTheme(theme);
+        paint();
+        const int warm = measurements;
+        const int errors = usage;
+        cmdArgs = {"256","2","3"};
+        SkCmd_MainMenuBgRgb(nullptr);
+        paint();
+        assert(!g_mainUiBackdropRgb && usage == errors + 1 && measurements == warm);
+        cmdArgs = {"1","2","3"};
+        SkCmd_MainMenuBgRgb(nullptr);
+        paint();
+        assert(g_mainUiBackdropRgb == RGB(1,2,3) && wcsstr(drawn,L"1 2 3"));
+        assert(g_mainUiConfigDirty && g_mainUiConfigSaveAt == clockNow + 400);
+        SkCmd_MainMenuBgRgb(nullptr);
+        paint();
+        assert(measurements == warm + 1); // Same color retains the fitted text.
+        assert(MainUiAppearanceAction(587));
+        paint();
+        cmdArgs = {"reset"};
+        SkCmd_MainMenuBgRgb(nullptr);
+        paint();
+        assert(!g_mainUiBackdropRgb && wcsstr(drawn,L"0 0 0"));
+    }
+    g_uiEnglish.store(false);
+}
+
 static void DefaultQuitBounds() {
     const int screens[][2]={{640,360},{640,480},{1024,768},{1280,720},{1920,1080},{2560,1080}};
     for (const auto& screen : screens) {
@@ -268,6 +316,7 @@ static void ProfileDefaults() {
 
 int main(int argc,char**){
  ProfileDefaults();
+ BackdropCommands();
  MainUiCareerReport career{};career.stats.infectedKills={true,12345};strcpy_s(career.weaponNames[0],"AK-47");
  assert(MainUiServicesOpenReport(career)&&queuedOpen==4&&queuedCareer.stats.infectedKills.value==12345);
  career.stats.infectedKills.value=9;career.weaponNames[0][0]='x';assert(queuedCareer.stats.infectedKills.value==12345&&!strcmp(queuedCareer.weaponNames[0],"AK-47"));

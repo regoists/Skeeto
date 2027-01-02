@@ -14,6 +14,7 @@ extern int g_mainUiButtonLimit;
 
 void MainUiRememberHomePreference(bool enabled);
 void MainUiSelectAccent(int accent);
+void MainUiSelectBackdropColor(int rgb);
 void MainUiToggleServerHistory();
 void MainUiToggleServerQuery();
 void MainUiToggleBattleArchive();
