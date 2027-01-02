@@ -113,8 +113,8 @@ if (g_optBackgroundEngine) {
 	y = SurfWrapDesign(y, backendColor, backend, MenuHintGap());
 	const int fps10 = SkeetoBackgroundPresentedFps10();
 	const int speed = SkeetoBackgroundPlaybackRatePercent();
-	if (SkeetoBackgroundCurrentType() == SKEETO_BG_VIDEO_MP4
-		&& (fps10 > 0 || speed > 0)) {
+	if ((fps10 > 0 || speed > 0) && !g_backgroundShutdownPending.load(std::memory_order_acquire)
+		&& SkeetoBackgroundCurrentType() == SKEETO_BG_VIDEO_MP4) {
 		swprintf_s(buf, 192, g_backgroundWasMenuActive
 			? UiText(UiId::Text_be263f08, L"当前画面更新：%d.%d FPS  播放速度：%d%%  缓冲：%d/%d")
 			: UiText(UiId::Text_99a073a7, L"上次主菜单：%d.%d FPS  播放速度：%d%%  缓冲：%d/%d"),

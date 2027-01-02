@@ -37,7 +37,7 @@ void BackgroundApplyConfig() {
     events += "apply ";
     if (!g_backgroundShutdownPending) g_backgroundCoreInitialized = g_optBackgroundEngine;
 }
-int SkeetoBackgroundCount() { return count; }
+int SkeetoBackgroundCount() { assert(!g_backgroundShutdownPending); return count; }
 bool SkeetoBackgroundScan() { events += "scan "; return count != 0; }
 bool SkeetoBackgroundReload() { events += "reload "; return count != 0; }
 bool SkeetoBackgroundStep(int dir) { events += dir > 0 ? "next " : "prev "; return count != 0; }
@@ -165,6 +165,14 @@ int main() {
     assert(DWORD(deadline - start - 800) <= DWORD(GetTickCount() - start));
 
     g_backgroundShutdownPending = true;
+    assert(BackgroundEngineMenuKey(5));
+    Expect("save log accept ");
+    assert(g_optBackgroundRandomStart && !strcmp(g_backgroundId, "random"));
+    Home(17);
+    Expect("defer ");
+    Home(18);
+    Expect("defer ");
+    assert(mode == SKEETO_BG_MP4_RANDOM && g_optBackgroundMp4Advance == SKEETO_BG_MP4_LOOP);
     assert(BackgroundEngineMenuKey(7));
     Expect("deny ");
     SkCmd_BackgroundReload(nullptr);
@@ -176,6 +184,17 @@ int main() {
     g_backgroundCoreInitialized = false;
     Home(17); Home(18);
     Expect("defer defer ");
-    assert(g_optBackgroundRandomStart && g_optBackgroundMp4Advance == SKEETO_BG_MP4_LOOP);
+    assert(g_optBackgroundRandomStart && g_optBackgroundMp4Advance == SKEETO_BG_MP4_SEQUENTIAL);
+    // The worker released the old core but Paint has not resumed playback.
+    g_backgroundShutdownPending = false;
+    current = "";
+    assert(BackgroundEngineMenuKey(5));
+    Expect("save log accept ");
+    assert(!g_optBackgroundRandomStart && !strcmp(g_backgroundId, "random"));
+    assert(BackgroundEngineMenuKey(1) && !g_optBackgroundEngine);
+    Expect("apply save log accept ");
+    assert(BackgroundEngineMenuKey(5));
+    Expect("id save log accept ");
+    assert(g_optBackgroundRandomStart && !*g_backgroundId);
     puts("PASS background command, menu and homepage transitions, persistence and handoff");
 }

@@ -3,6 +3,7 @@
 #include "shared/skeeto_runtime.h"
 #include "platform/skeeto_background.h"
 #include "settings/skeeto_background_settings.h"
+#include "ui_main/skeeto_mainui_background.h"
 #include "ui_main/skeeto_background_controls.h"
 #include "shared/skeeto_bounded_step.h"
 #include "menu/shell/skeeto_menu_page.h"
@@ -43,9 +44,7 @@ static bool BackgroundEngineMenuKeyImpl(int digit, int dir) {
 		BackgroundAdjustVolume(ClampAdd(g_backgroundVolume, dir * 10, 0, 100));
 		break;
 	case BackgroundEngineMenuAction::ToggleRandomStart:
-		BackgroundToggleRandomStart();
-		// This menu remembers the new asset immediately. The homepage only changes the option.
-		BackgroundRememberAsset(SkeetoBackgroundCurrentId());
+		BackgroundToggleRandomStart(/*rememberSelection=*/true);
 		break;
 	case BackgroundEngineMenuAction::CycleMp4Advance:
 		if (!dir) return MenuSelectChoice(digit);
@@ -68,7 +67,7 @@ static bool BackgroundEngineMenuKeyImpl(int digit, int dir) {
 		g_optBackgroundMp4Advance,
 		g_backgroundId[0] ? g_backgroundId : "-",
 		g_backgroundFit, g_backgroundVolume,
-		SkeetoBackgroundCount());
+		g_backgroundShutdownPending.load(std::memory_order_acquire) ? 0 : SkeetoBackgroundCount());
 	EngClientCmd("play buttons/button14");
 	return true;
 }

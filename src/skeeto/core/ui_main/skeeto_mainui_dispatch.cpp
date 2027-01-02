@@ -536,7 +536,7 @@ void MainUiDispatch(int action) {
 	case 14: EngClientCmdUnrestricted("skeeto_background_toggle"); break;
 	case 15: EngClientCmdUnrestricted("skeeto_background_next"); break;
 	case 16: BackgroundCycleFit(1); MainUiSharedSettingsChanged(); break;
-	case 17: BackgroundToggleRandomStart(); MainUiSharedSettingsChanged(); break;
+	case 17: BackgroundToggleRandomStart(/*rememberSelection=*/false); MainUiSharedSettingsChanged(); break;
 	case 18: BackgroundCycleMp4Advance(1); MainUiSharedSettingsChanged(); break;
 	case 19: AudioMixerToggleCategories(); MainUiSharedSettingsChanged(); break;
 	case 20: g_mainUiPressed=-1; g_mainUiVolumePage=(g_mainUiVolumePage+2)%3; break;

@@ -15,6 +15,8 @@ extern int g_backgroundLastBackend; // 0 none, 1 Source Surface, 3 native BIK
 
 void BackgroundApplyConfig();
 void BackgroundLifecyclePump(); // Worker only: decoder teardown may wait.
+// Full Paint only, when still enabled and teardown has completed without a live core.
+bool BackgroundReopenOnPaint();
 void BackgroundPaintBeforeOriginal(int mode);
 void BackgroundPaintAfterOriginal();
 void BackgroundResetHoldBudget();

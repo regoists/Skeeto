@@ -7,7 +7,7 @@ void BackgroundToggleEngine();
 bool BackgroundReloadAssets();
 bool BackgroundStepAsset(int direction);
 void BackgroundCycleFit(int direction);
-void BackgroundToggleRandomStart();
+void BackgroundToggleRandomStart(bool rememberSelection);
 void BackgroundCycleMp4Advance(int direction);
 void BackgroundAdjustVolume(int percent);
 

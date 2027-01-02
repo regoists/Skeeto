@@ -11,8 +11,8 @@
 
 bool BackgroundCanSelect() {
 	return g_optBackgroundEngine
-		&& g_backgroundCoreInitialized.load(std::memory_order_acquire)
-		&& !g_backgroundShutdownPending.load(std::memory_order_acquire);
+		&& !g_backgroundShutdownPending.load(std::memory_order_acquire)
+		&& g_backgroundCoreInitialized.load(std::memory_order_acquire);
 }
 
 void BackgroundToggleEngine() {
@@ -40,16 +40,22 @@ void BackgroundCycleFit(int direction) {
 	SkeetoBackgroundSetFit(g_backgroundFit);
 }
 
-void BackgroundToggleRandomStart() {
+void BackgroundToggleRandomStart(bool rememberSelection) {
 	g_optBackgroundRandomStart = !g_optBackgroundRandomStart;
-	if (g_backgroundCoreInitialized.load(std::memory_order_acquire))
+	if (g_backgroundShutdownPending.load(std::memory_order_acquire)) return;
+	if (g_backgroundCoreInitialized.load(std::memory_order_acquire)) {
 		SkeetoBackgroundSetRandomStart(g_optBackgroundRandomStart);
+	} else if (g_optBackgroundEngine) {
+		// A reopen queued for Paint has no selection yet. Keep the saved ID.
+		return;
+	}
+	if (rememberSelection) BackgroundRememberAsset(SkeetoBackgroundCurrentId());
 }
 
 void BackgroundCycleMp4Advance(int direction) {
 	g_optBackgroundMp4Advance = MenuCycleWrap(g_optBackgroundMp4Advance,
 		SKEETO_BG_MP4_LOOP, SKEETO_BG_MP4_RANDOM, direction);
-	if (g_backgroundCoreInitialized.load(std::memory_order_acquire))
+	if (BackgroundCanSelect())
 		SkeetoBackgroundSetMp4Advance(g_optBackgroundMp4Advance);
 }
 

@@ -41,39 +41,25 @@ static bool g_backgroundScanAttempted = false;
 static void BackgroundRestoreOriginal();
 static void BackgroundClearHoldPlaceholder();
 
-static bool BackgroundCoreWanted() {
-	return g_optBackgroundEngine;
-}
-
-static bool BackgroundEnsureInitialized() {
-	// Pending means the lifecycle pump still owns teardown; do not touch the old engine.
-	if (g_backgroundShutdownPending.load(std::memory_order_acquire)) return false;
-	if (g_backgroundCoreInitialized.load(std::memory_order_acquire)) return true;
-	if (!BackgroundCoreWanted()) return false;
+// Bootstrap runs before the early Paint hook. All later opens belong to Paint
+// or the user action thread, after the shutdown worker has released the decoder.
+static void BackgroundOpen() {
 	SkeetoBackgroundInitialize(g_gameL4d2Dir, &Log);
+	SkeetoBackgroundSetRandomStart(g_optBackgroundRandomStart);
+	SkeetoBackgroundSetMp4Advance(g_optBackgroundMp4Advance);
+	SkeetoBackgroundSelect(g_backgroundId);
+	SkeetoBackgroundSetFit(g_backgroundFit);
+	SkeetoBackgroundSetVolume(g_backgroundVolume);
+	SkeetoBackgroundSetEnabled(true);
 	g_backgroundCoreInitialized.store(true, std::memory_order_release);
-	return true;
-}
-
-static void BackgroundUseAssets() {
-	if (!BackgroundEnsureInitialized()) return;
-	if (!SkeetoBackgroundEnabled()) {
-		SkeetoBackgroundSetRandomStart(g_optBackgroundRandomStart);
-		SkeetoBackgroundSetMp4Advance(g_optBackgroundMp4Advance);
-		SkeetoBackgroundSelect(g_backgroundId);
-		SkeetoBackgroundSetFit(g_backgroundFit);
-		SkeetoBackgroundSetVolume(g_backgroundVolume);
-		SkeetoBackgroundSetEnabled(true);
-	} else {
-		SkeetoBackgroundSetMp4Advance(g_optBackgroundMp4Advance);
-	}
 }
 
 void BackgroundApplyConfig() {
+	if (!g_run.load(std::memory_order_acquire)) return;
 	BackgroundSyncVolumeFromConVar();
-	if (!BackgroundCoreWanted()) {
-		if (g_backgroundCoreInitialized.load(std::memory_order_acquire)
-			&& !g_backgroundShutdownPending.load(std::memory_order_acquire)) {
+	const bool pending = g_backgroundShutdownPending.load(std::memory_order_acquire);
+	if (!g_optBackgroundEngine) {
+		if (!pending && g_backgroundCoreInitialized.load(std::memory_order_acquire)) {
 			SkeetoBackgroundSetMenuActive(false);
 			SkeetoBackgroundSetEnabled(false);
 			SkeetoBackgroundSignalStop();
@@ -81,27 +67,25 @@ void BackgroundApplyConfig() {
 		}
 		g_backgroundScanAttempted = false;
 		BackgroundRestoreOriginal();
-		return;
+	} else if (!pending && !g_backgroundCoreInitialized.load(std::memory_order_acquire)) {
+		BackgroundOpen();
 	}
-	if (!BackgroundEnsureInitialized()) return;
-	BackgroundUseAssets();
 }
 
-// Decoder teardown may wait for Media Foundation. Keep that wait off EngineVGui::Paint.
-// Re-enable during the short handoff window is honored after the old worker has exited.
+// Decoder teardown can wait for Media Foundation. Never apply settings, sample
+// game cvars or republish an active decoder from this worker.
 void BackgroundLifecyclePump() {
 	if (!g_backgroundShutdownPending.load(std::memory_order_acquire)) return;
-	if (g_backgroundCoreInitialized.exchange(false, std::memory_order_acq_rel)) {
+	if (g_backgroundCoreInitialized.exchange(false, std::memory_order_acq_rel))
 		SkeetoBackgroundShutdown();
-	}
-	g_backgroundScanAttempted = false;
-	// Release only after teardown; the Wanted() read below sees any newer off request.
 	g_backgroundShutdownPending.store(false, std::memory_order_release);
-	if (!BackgroundCoreWanted()) return;
-	BackgroundApplyConfig();
-	if (g_backgroundCoreInitialized.load(std::memory_order_acquire)) {
-		if (g_optBackgroundEngine) SkeetoBackgroundPreloadLoose();
-	}
+}
+
+bool BackgroundReopenOnPaint() {
+	if (!g_run.load(std::memory_order_acquire) || !SkeetoFeaturesOn()) return false;
+	// The normal first menu frame owns the scan. Loose preload is startup-only.
+	BackgroundOpen();
+	return true;
 }
 
 // -----------------------------------------------------------------------------
@@ -809,7 +793,8 @@ const wchar_t* BackgroundFitNameW(int fit) {
 void BackgroundCurrentNameW(wchar_t* out, int cap) {
 	if (!out || cap <= 0) return;
 	out[0] = 0;
-	const char* name = SkeetoBackgroundCurrentName();
+	const char* name = g_backgroundShutdownPending.load(std::memory_order_acquire)
+		? nullptr : SkeetoBackgroundCurrentName();
 	if (!name || !name[0] || SkeetoBackgroundCount() == 0) {
 		wcsncpy_s(out, cap, UiText(UiId::NoBackground, L"未发现背景"), _TRUNCATE);
 		return;

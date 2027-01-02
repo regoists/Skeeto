@@ -7,52 +7,21 @@ from skeeto_core_paths import CLIENT_RUNTIME, locate
 from test_support.harness import CPP17, CORE, block, check_fixture, compile_cpp, write_cpp
 
 
-BACKGROUND = r'''
-#include <Windows.h>
-#include <atomic>
-#include <cassert>
-static std::atomic_bool g_backgroundCoreInitialized{false}, g_backgroundShutdownPending{false};
-static bool g_backgroundScanAttempted=false, g_optBackgroundEngine=true, alive=false, enabled=false;
-static int inits=0, shutdowns=0, staleCalls=0;
-static bool tearingDown=false;
-static void (*duringShutdown)()=nullptr;
-static char g_gameL4d2Dir[8]{};
-static void Log(const char*, ...) {}
-static void SkeetoSafeMusicLifecyclePump() {}
-static void SkeetoLastMusicLifecyclePump() {}
-static void Touch() { if (tearingDown || !alive) ++staleCalls; }
-static void SkeetoBackgroundInitialize(const char*, void (*)(const char*, ...)) { if (!alive) { alive=true; ++inits; } }
-static void SkeetoBackgroundShutdown() {
-    tearingDown=true;
-    if (duringShutdown) { auto run=duringShutdown; duringShutdown=nullptr; run(); }
-    tearingDown=false; alive=false; enabled=false; ++shutdowns;
-}
-static void SkeetoBackgroundSetMenuActive(bool) { Touch(); }
-static void SkeetoBackgroundSetEnabled(bool on) { Touch(); enabled=on; }
-static void SkeetoBackgroundSignalStop() { Touch(); }
-static void SkeetoBackgroundPreloadLoose() { Touch(); }
-static void BackgroundUseAssets();
-static void BackgroundSyncVolumeFromConVar() {}
-static void BackgroundRestoreOriginal() {}
-PRODUCTION
-static void BackgroundUseAssets() { if (BackgroundEnsureInitialized()) SkeetoBackgroundSetEnabled(true); }
-static void Toggle(bool on) { g_optBackgroundEngine=on; BackgroundApplyConfig(); }
-static void Off() { Toggle(false); BackgroundLifecyclePump(); }
-int main() {
-    Toggle(true); assert(alive && enabled);
-    // Fast off -> on while the blocking shutdown is still running.
-    duringShutdown=[] { Toggle(true); };
-    Toggle(false); Toggle(true); BackgroundLifecyclePump();
-    assert(shutdowns==1 && inits==2 && alive && enabled && g_backgroundCoreInitialized && !g_backgroundShutdownPending);
-    Off(); assert(!alive && !g_backgroundCoreInitialized && !g_backgroundShutdownPending);
-    Toggle(true);
-    // on, then a newer off, both during shutdown: the off wins.
-    duringShutdown=[] { Toggle(true); Toggle(false); };
-    Off();
-    assert(!alive && !enabled && !g_backgroundCoreInitialized && !g_backgroundShutdownPending);
-    assert(!staleCalls);
-}
-'''
+def background_handoff(bus):
+    bridge = locate("skeeto_mainui_background.cpp").read_text(encoding="utf-8-sig")
+    controls = locate("skeeto_background_controls.cpp").read_text(encoding="utf-8-sig")
+    parts = [block(controls, r"^void BackgroundSyncVolumeFromConVar\(")]
+    parts.extend(block(bridge, rf"^(?:static )?(?:void|bool) {name}\(") for name in (
+        "BackgroundOpen", "BackgroundApplyConfig", "BackgroundLifecyclePump", "BackgroundReopenOnPaint"))
+    # Keep the production menu/activity and scan paths, stopping before renderer dispatch.
+    start = bridge.index("void BackgroundPaintBeforeOriginal(int mode)")
+    end = bridge.index("if (SkeetoBackgroundCurrentType() == SKEETO_BG_VIDEO_BIK)", start)
+    parts.append(bridge[start:end] + "}\n")
+    gate = bus.index("const bool backgroundPaint", bus.index("static void __fastcall Hooked_EnginePaint("))
+    source = Path(__file__).with_name("test_background_handoff.cpp").read_text(encoding="utf-8")
+    return (source.replace("// PRODUCTION_HANDOFF", "\n".join(parts))
+            .replace("// PRODUCTION_PAINT_GATE", bus[gate:bus.index(";", gate) + 1]))
+
 
 SERVER_HOOKS = r'''
 #include <Windows.h>
@@ -369,10 +338,7 @@ def check_crosshair(work, bus):
 
 def main():
     bus = CLIENT_RUNTIME.read_text(encoding="utf-8-sig")
-    bridge = locate("skeeto_mainui_background.cpp").read_text(encoding="utf-8-sig")
-    background = "\n".join(block(bridge, pattern) for pattern in (
-        r"^static bool BackgroundCoreWanted\(\) \{", r"^static bool BackgroundEnsureInitialized\(\) \{",
-        r"^void BackgroundApplyConfig\(\) \{", r"^void BackgroundLifecyclePump\(\) \{"))
+    background = background_handoff(bus)
     # The host worker still drains the music lifecycles ahead of the background handoff.
     assert ("SkeetoSafeMusicLifecyclePump();\n\t\t\tSkeetoLastMusicLifecyclePump();\n\t\t\tBackgroundLifecyclePump();") in bus
     interfaces = locate("skeeto_interfaces.cpp").read_text(encoding="utf-8-sig")
@@ -389,7 +355,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="skeeto-bus-audit-") as temp:
         work = Path(temp)
         run(work, "render_probe", RENDER_PROBE)
-        run(work, "background", BACKGROUND.replace("PRODUCTION", background))
+        run(work, "background", background)
         run(work, "hooks", SERVER_HOOKS.replace("PRODUCTION", hooks))
         run(work, "settings", SETTINGS.replace("LOAD_HEAD", load_head),
             [locate("skeeto_settings_file_read.cpp"), locate("skeeto_settings_file_save.cpp")])
