@@ -13,7 +13,8 @@
 #include "bus/helpers/skeeto_engine_commands.h"
 #include "bus/skeeto_feature_gate.h"
 #include "bus/skeeto_hub_menu_externs.h"
-#include "platform/skeeto_background_externs.h"
+#include "settings/skeeto_background_settings.h"
+#include "ui_main/skeeto_mainui_background.h"
 #include "ui_esc/skeeto_escui_platform.h"
 #include "bus/skeeto_game_window.h"
 #include "ui_main/skeeto_mainui_editor_host.h"
@@ -571,7 +572,7 @@ void MainUiBeforePaint(int mode, bool startup) {
 		g_mainUiParent = HudVguiParent(found);
 		if (!g_mainUiIdentity || g_hvPanelFaulted) { g_mainUiHome = 0; MainUiGate("home-identity"); return; }
 		void** layerSlot=nullptr;uintptr_t layerPaint=0;
-		MainUiBackgroundLocateGameUiPaint(GetModuleHandleA("gameui.dll"),&layerSlot,&layerPaint);
+		BackgroundLocateGameUiPaint(GetModuleHandleA("gameui.dll"),&layerSlot,&layerPaint);
 	}
 	static BrowserClick click;
 	const bool watch = g_mainUiServerHandoff && s_browserPanel && foreground && !console && !typing &&
@@ -638,12 +639,12 @@ void MainUiBeforePaint(int mode, bool startup) {
 }
 void MainUiPrepareLayer() {
 	if (g_mainUiUnderlay) {
-		if (!MainUiBackgroundInstallGameUiHook()) {
+		if (!BackgroundInstallGameUiHook()) {
 			MainUiRestore(); MainUiGate("underlay-unavailable");
 		}
 	} else if (!g_backgroundWasMenuActive || !g_optBackgroundEngine || !g_backgroundCoreInitialized.load(std::memory_order_acquire)
 		|| g_backgroundShutdownPending.load(std::memory_order_acquire)) {
-		MainUiBackgroundRemoveGameUiHook();
+		BackgroundRemoveGameUiHook();
 	}
 }
 void MainUiPaintUnderlay() {

@@ -25,7 +25,8 @@
 #include "bus/helpers/skeeto_cvar.h"
 #include "bus/skeeto_feature_gate.h"
 #include "shared/skeeto_runtime.h"
-#include "platform/skeeto_background_externs.h"
+#include "platform/skeeto_background.h"
+#include "settings/skeeto_background_settings.h"
 #include "settings/skeeto_settings_save_schedule.h"
 #include "shared/ui_ids/main.generated.h"
 #include "ui_main/skeeto_mainui_paint.h"
@@ -322,7 +323,6 @@ bool BackgroundConsoleOpen() {
 	return conVis && IsExec((void*)conVis) && conVis(g_engine);
 }
 
-static bool BackgroundInstallGameUiHook();
 static int BackgroundPow2Ceil(int n) {
 	if (n <= 1) return 1;
 	int p = 1;
@@ -504,7 +504,7 @@ bool BackgroundLocateGameUiPaint(HMODULE mod,void*** outSlot,uintptr_t* outPaint
     cachedSlot=found;cachedPaint=paint;*outSlot=found;*outPaint=paint;return true;
 }
 
-static bool BackgroundInstallGameUiHook() {
+bool BackgroundInstallGameUiHook() {
 	if (g_backgroundGameUiHooked) return true;
 	const DWORD now = GetTickCount();
 	if (g_backgroundGameUiRetryAt && (LONG)(now - g_backgroundGameUiRetryAt) < 0)
@@ -531,7 +531,7 @@ static bool BackgroundInstallGameUiHook() {
 	return true;
 }
 
-static void BackgroundRemoveGameUiHook() {
+void BackgroundRemoveGameUiHook() {
 	g_backgroundReplaceArmed = false;
 	if (!g_backgroundGameUiHooked) return;
 	if (g_backgroundGameUiModule && GetModuleHandleA("gameui.dll") == g_backgroundGameUiModule
@@ -841,12 +841,4 @@ void BackgroundCurrentNameW(wchar_t* out, int cap) {
 	int n = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, name, -1, out, cap);
 	if (n <= 0) MultiByteToWideChar(CP_ACP, 0, name, -1, out, cap);
 	out[cap - 1] = 0;
-}
-void MainUiBackgroundCurrentNameW(wchar_t* out, int cap) { BackgroundCurrentNameW(out, cap); }
-const wchar_t* MainUiBackgroundFitNameW(int fit) { return BackgroundFitNameW(fit); }
-
-bool MainUiBackgroundInstallGameUiHook() { return BackgroundInstallGameUiHook(); }
-void MainUiBackgroundRemoveGameUiHook() { BackgroundRemoveGameUiHook(); }
-bool MainUiBackgroundLocateGameUiPaint(HMODULE mod, void*** outSlot, uintptr_t* outPaint) {
-	return BackgroundLocateGameUiPaint(mod, outSlot, outPaint);
 }

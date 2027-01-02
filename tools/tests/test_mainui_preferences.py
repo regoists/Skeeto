@@ -189,7 +189,6 @@ static bool g_optBackgroundEngine=true,g_optBackgroundRandomStart=false;
 static int g_backgroundFit=0;
 static wchar_t g_mainUiBgName[]=L"test.mp4";
 static const wchar_t* BackgroundFitNameW(int){return L"Cover";}
-static const wchar_t* MainUiBackgroundFitNameW(int){return L"Cover";}
 static void BackgroundPage(bool registerButtons,int sw,int sh,bool autoScale){
  g_mainUiButtonCount=0;
  float scale=(sw-48.f)/1040.f;float v=(sh-48.f)/600.f;if(v<scale)scale=v;

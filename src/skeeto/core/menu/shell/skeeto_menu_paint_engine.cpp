@@ -22,8 +22,6 @@
 #include "menu/shell/skeeto_menu_discovery_runtime.h"
 #include "shared/ui_ids/common.generated.h"
 #include "shared/ui_ids/menu.generated.h"
-#include "platform/skeeto_background.h"
-#include "platform/skeeto_background_externs.h"
 #include "ui_main/skeeto_mainui_shell_state.h"
 #include "clientux/listen/skeeto_listen_local.h"
 #include "hud/satellite/skeeto_killstreak_hud.h"

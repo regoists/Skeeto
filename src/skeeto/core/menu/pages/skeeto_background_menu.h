@@ -5,6 +5,7 @@
 #include "menu/shell/skeeto_menu_layout.h"
 #include "shared/ui_ids/main.generated.h"
 #include "skeeto_version.generated.h"
+#include "platform/skeeto_background.h"
 #include "ui_main/skeeto_mainui_background.h"
 #if !defined(SKEETO_CLIENT_RUNTIME_MENU_IDS)
 #include "menu/shell/skeeto_menu_pages.h"

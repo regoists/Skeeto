@@ -7,7 +7,7 @@
 #include "clientux/system/skeeto_audio_modes.h"
 #include "bus/skeeto_hub_menu_externs.h"
 #include "platform/skeeto_background.h"
-#include "platform/skeeto_background_externs.h"
+#include "settings/skeeto_background_settings.h"
 #include "settings/skeeto_clientux_settings.h"
 #include "menu/shell/skeeto_menu_navigate.h"
 #include "settings/skeeto_settings_save_schedule.h"
