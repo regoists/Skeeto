@@ -1,4 +1,5 @@
 #include "menu/pages/skeeto_help_debug_menu.h"
+#include "shared/ui_ids/menu.generated.h"
 #include "menu/pages/skeeto_support.h"
 #include "menu/shell/skeeto_menu_layout.h"
 #include "bus/skeeto_hub_menu_externs.h"

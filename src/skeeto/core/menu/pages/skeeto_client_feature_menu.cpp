@@ -1,4 +1,5 @@
 #include "menu/pages/skeeto_client_feature_menu.h"
+#include "shared/ui_ids/client.generated.h"
 #include "settings/skeeto_client_visual_settings.h"
 #include "settings/skeeto_clientux_settings.h"
 #include "clientux/system/skeeto_bot_names.h"

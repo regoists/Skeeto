@@ -6,7 +6,8 @@
 #include "menu/shell/skeeto_menu_shell_externs.h"
 #include "bus/skeeto_proxy_bridge.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/common.generated.h"
+#include "shared/ui_ids/menu.generated.h"
 #include "menu/shell/art/skeeto_menu_themes.h"
 #include "skeeto_version.generated.h"
 #if !defined(SKEETO_CLIENT_RUNTIME_MENU_IDS)
@@ -23,7 +24,7 @@ enum class MenuRootAction : unsigned char {
 	OpenChangelog,
 };
 struct MenuRootItem {
-	UiId labelId;
+	UiToken labelId;
 	const wchar_t* fallback;
 	MenuRootAction action;
 	int targetPage;
@@ -94,7 +95,7 @@ enum class MenuStyleAction : unsigned char {
 	TogglePositionEdit,
 };
 struct MenuStyleItem {
-	UiId labelId;
+	UiToken labelId;
 	const wchar_t* label;
 	MenuStyleAction action;
 };

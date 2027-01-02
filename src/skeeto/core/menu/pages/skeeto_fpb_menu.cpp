@@ -1,4 +1,5 @@
 #include "menu/pages/skeeto_fpb_menu.h"
+#include "shared/ui_ids/camera.generated.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "menu/shell/skeeto_menu_pages.h"
 

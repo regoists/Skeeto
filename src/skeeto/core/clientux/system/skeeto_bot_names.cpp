@@ -7,7 +7,7 @@
 #include "bus/skeeto_host.h"
 #include "bus/skeeto_proxy_bridge.h"
 #include "shared/skeeto_runtime.h"
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/client.generated.h"
 #include <cwchar>
 #include <atomic>
 #include <cstring>

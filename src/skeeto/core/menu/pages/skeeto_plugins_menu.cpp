@@ -1,4 +1,6 @@
 #include "menu/pages/skeeto_plugins_menu.h"
+#include "shared/ui_ids/common.generated.h"
+#include "shared/ui_ids/script.generated.h"
 #include "settings/skeeto_settings_save_schedule.h"
 #include "bus/skeeto_host.h"
 

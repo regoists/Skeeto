@@ -4,7 +4,7 @@
 #include "hud/satellite/skeeto_hud.h"
 #include "bus/skeeto_host.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/scan.generated.h"
 #include "menu/shell/skeeto_menu_pages.h"
 #include "navigation/skeeto_navigation.h"
 #include <cstdio>

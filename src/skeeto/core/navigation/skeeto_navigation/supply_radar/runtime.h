@@ -1,4 +1,5 @@
 #pragma once
+#include "shared/ui_ids/radar.generated.h"
 // SupplyRadar 1.3.6 / Build 132 adaptation (RagDoll, authorized). Skeeto owns the
 // host: this header runs on Skeeto's game/Paint thread only (Pump -> Tick at most
 // every 25 ms, Paint -> Draw once per frame). There is no NAV, Trace or route work:

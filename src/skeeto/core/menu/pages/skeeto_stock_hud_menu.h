@@ -1,4 +1,6 @@
 #pragma once
+#include "shared/ui_ids/common.generated.h"
+#include "shared/ui_ids/hud.generated.h"
 #include "menu/shell/skeeto_menu_row.h"
 #include "menu/pages/skeeto_interact_scan_menu.h"
 #include "hud/satellite/skeeto_stock_hud.h"

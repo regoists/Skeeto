@@ -1,6 +1,6 @@
 #pragma once
 #include "navigation/skeeto_navigation/guidance.h"
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/navigation.generated.h"
 namespace worldnav {
 constexpr unsigned MaxMarks=12;
 constexpr float Reach=1600.f,Spacing=100.f;

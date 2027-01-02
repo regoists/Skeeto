@@ -4,11 +4,12 @@
 #include "menu/shell/skeeto_menu_pages.h"
 #include "bus/skeeto_proxy_bridge.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/common.generated.h"
+#include "shared/ui_ids/hud_status.generated.h"
 
 enum class DamageKillHudAction { Toggle, Mode, DamageStyle, SpecialOnly, Counter, CounterMode, Rings, ResetPosition };
 struct DamageKillHudMenuItem {
-    UiId id;
+    UiToken id;
     const wchar_t* text;
     DamageKillHudAction action;
 };

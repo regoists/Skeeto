@@ -1,6 +1,6 @@
 #pragma once
 #include "hud/team/skeeto_team_roster.h"
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/team.generated.h"
 #include <Windows.h>
 
 inline constexpr int kSurvivorGlowPreset[kTeamHudCharMax] = {

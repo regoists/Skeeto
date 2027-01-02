@@ -1,4 +1,5 @@
 #include "menu/pages/skeeto_elim_menu.h"
+#include "shared/ui_ids/hud_status.generated.h"
 #include "menu/shell/skeeto_menu_input_runtime.h"
 #include "hud/satellite/skeeto_elim_persist.h"
 #include "bus/helpers/skeeto_engine_helpers.h"

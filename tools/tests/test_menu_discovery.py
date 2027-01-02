@@ -80,6 +80,21 @@ class EnglishSources(unittest.TestCase):
         a, b = ("main", "Gamma"), ("hud", "Alpha")
         self.assertEqual(exercise(a, b), exercise(b, a))
 
+    def test_private_id_growth_does_not_touch_shared_headers(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            (root / "common.inc").write_text('SKEETO_UI(0, Text, L"T")\n', encoding="utf-8")
+            hud = root / "hud.inc"
+            hud.write_text('SKEETO_UI(1, Toggle, L"H")\n', encoding="utf-8")
+            before = dict(catalog_files(load_labels(root), root))
+            with hud.open("a", encoding="utf-8") as stream:
+                stream.write('SKEETO_UI(NewToggle, L"More")\n')
+            after = dict(catalog_files(load_labels(root), root))
+            self.assertEqual({p.name for p in after if before[p] != after[p]},
+                             {"skeeto_ui_en.inc", "count.generated.h", "hud.generated.h"})
+            self.assertIn("Toggle{1}", after[root / "ui_ids/hud.generated.h"])
+            self.assertIn("NewToggle{2}", after[root / "ui_ids/hud.generated.h"])
+
     def test_broken_shards_cannot_silently_replace_labels(self):
         with tempfile.TemporaryDirectory() as work:
             root = Path(work)

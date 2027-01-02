@@ -15,7 +15,7 @@
 #include "hud/satellite/skeeto_satellite_hud_shared.h"
 #include "hud/world/skeeto_world_notice_boss.h"
 #include "shared/skeeto_runtime.h"
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/hud_status.generated.h"
 #include <Windows.h>
 #include <algorithm>
 #include <atomic>

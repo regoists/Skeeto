@@ -1,4 +1,5 @@
 #pragma once
+#include "shared/ui_ids/escape.generated.h"
 // Included after the ESC text helpers. Paint owns these snapshots/actions;
 // the preset worker receives fixed value copies, never Source pointers.
 static int g_escUiExtraPanel=0,g_escUiPresetSlot=0,g_escUiRenameSlot=-1;

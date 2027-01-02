@@ -15,6 +15,7 @@ HARNESS = r'''
 #include <cstdio>
 #include "bus/helpers/skeeto_memread.h"
 #include "shared/skeeto_ui_text.cpp"
+#include "shared/ui_ids/interface.generated.h"
 static bool g_optClientHideBackItems=false, features=true;
 static std::atomic_bool g_run{true};
 static DWORD g_paintTid=GetCurrentThreadId();
@@ -121,6 +122,10 @@ MENU_HARNESS = r'''
 #include <cstring>
 #include <initializer_list>
 #include "shared/skeeto_ui_text.cpp"
+#include "shared/ui_ids/interface.generated.h"
+#include "shared/ui_ids/common.generated.h"
+#include "shared/ui_ids/script.generated.h"
+#include "clientux/system/skeeto_audio_modes.cpp"
 static constexpr int kMenuPageRoot=0,kMenuItemsPerPage=9,kMenuPageSkeetoScript=31;
 template <typename Item, size_t N>
 static const Item* MenuRowAt(const Item (&items)[N], int subpage, int digit) {
@@ -145,7 +150,8 @@ static bool g_optClientEmptyMagSound=false,g_optClientLowAmmoSound=false;
 static bool g_optClientShellImpact=false,g_optClientClankReload=false;
 static bool g_optLocalViewRoll=false,g_optClientHideBackItems=false;
 static bool g_optIncapRoll=false,g_optLadderStep=false,g_optJockeyLeap=false;
-static bool g_optScorch=false,g_optGunReverb=false,g_optClientDspLock=false;
+static bool g_optScorch=false;
+void GunFeelStop() {}
 static int g_optLocalViewRollAngle=0,saves=0,sounds=0;
 static void SaveSettings(){++saves;}static void EngClientCmd(const char*){++sounds;}
 static void Log(const char*,...){}
@@ -185,10 +191,11 @@ int main(){
    case SkeetoScriptMenuAction::ToggleLadderStep:setting=&g_optLadderStep;break;
    case SkeetoScriptMenuAction::ToggleJockeyLeap:setting=&g_optJockeyLeap;break;
    case SkeetoScriptMenuAction::ToggleScorch:setting=&g_optScorch;break;
-   case SkeetoScriptMenuAction::ToggleGunReverb:setting=&g_optGunReverb;break;
+   case SkeetoScriptMenuAction::ToggleGunReverb:g_optClientDspLock=true;setting=&g_optGunReverb;break;
   }
   if(setting)*setting=false;
   const int before=saves;TestScriptDigit(index%9+1);
+  if(setting==&g_optGunReverb && g_optClientDspLock)return 13;
   if(setting){if(!*setting||saves!=before+1)return 3;}
   else if(g_menuPage!=item.targetPage)return 4;
  }

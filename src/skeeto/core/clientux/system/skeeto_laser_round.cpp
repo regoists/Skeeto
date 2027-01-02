@@ -1,4 +1,5 @@
 #include "hud/shared/skeeto_hud_finish.h"
+#include "shared/ui_ids/combat.generated.h"
 #include "hud/shared/skeeto_hud_text_fit.h"
 #include <algorithm>
 #include "clientux/system/skeeto_laser_round.h"

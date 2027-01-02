@@ -126,7 +126,7 @@ digits = r'''
 #include <string>
 #include <vector>
 constexpr int kMenuItemsPerPage = 9;
-enum class UiId { ''' + ",".join(ids) + r''' };
+enum class UiId { ''' + ",".join(ids) + r''' }; using UiToken = UiId;
 static const wchar_t* UiText(UiId, const wchar_t* t) { return t; }
 static int MenuDesignLineH() { return 20; }
 static int MenuHintGap() { return 2; }

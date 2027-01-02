@@ -7,7 +7,7 @@
 #include "platform/skeeto_cache_offload.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "bus/skeeto_host.h"
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/system.generated.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include <Windows.h>
 #include <cstdio>

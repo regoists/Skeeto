@@ -3,7 +3,7 @@
 // CF 生化/挑战击杀反馈独立页面：沿用旧 2.2.23-1 的 18 项 2 页布局。
 #include "menu/shell/skeeto_menu_page.h"
 #include "menu/shell/skeeto_menu_pages.h"
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/feedback.generated.h"
 #include "bus/skeeto_proxy_bridge.h"
 #include "clientux/combat/skeeto_cf_feedback_runtime.h"
 #include "skeeto_version.generated.h"
@@ -17,7 +17,7 @@ enum class CfFeedbackMenuAction : unsigned char {
 	BadgeSize, BadgeX, BadgeY, Defense, Preview, Reset,
 };
 struct CfFeedbackMenuItem {
-	UiId id;
+	UiToken id;
 	const wchar_t* text;
 	CfFeedbackMenuAction action;
 };

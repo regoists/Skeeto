@@ -4,7 +4,7 @@
 #include "bus/skeeto_host.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "hud/shared/skeeto_hud_finish.h"
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/listen.generated.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "clientux/listen/skeeto_listen_local_externs.h"

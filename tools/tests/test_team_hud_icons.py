@@ -12,7 +12,7 @@ FIXTURE = r"""
 #include "hud/team/skeeto_team_hud_icons.cpp"
 
 unsigned long g_teamFontSm = 7;
-const wchar_t* const g_uiEnglishText[]{nullptr};
+const wchar_t* const g_uiEnglishText[kUiTextCapacity]{};
 
 enum class Texture { Standalone, Sheet, Missing };
 static Texture texture;

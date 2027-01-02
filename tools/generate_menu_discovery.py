@@ -695,6 +695,7 @@ def main():
             continue
         if args.check:
             raise SystemExit(f'{path.name} is stale; run tools/generate_menu_discovery.py')
+        path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(content, encoding='utf-8', newline='\n')
     print(f'Menu catalog: {len(rows)} entries, {len({r["page"] for r in rows})} destination pages')
     if args.report:

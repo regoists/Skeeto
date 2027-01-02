@@ -1,4 +1,5 @@
 #pragma once
+#include "shared/ui_ids/client.generated.h"
 #include "menu/shell/skeeto_menu_row.h"
 #include "menu/shell/skeeto_menu_page.h"
 #include "menu/pages/skeeto_client_feature_menu.h"

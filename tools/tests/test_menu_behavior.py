@@ -472,6 +472,7 @@ def extension_exercises(work: Path) -> None:
     master = "SiHeadMarkMenuAction::ToggleMaster},"
     root = mirrored(work, "extend", [
         # 1. A tenth row, placed second: one row definition with its text.
+        (feature, "#pragma once", '#pragma once\n#include "shared/ui_ids/exercise.generated.h"'),
         (feature, master, master + "\n\t{UiId::ExerciseRow, L\"练习行\", UiId::ExerciseRowHint, L\"练习\", "
                                    "SiHeadMarkMenuAction::ToggleTank},"),
         # 2. A movable HUD page: page ID, route, parent link and the feature page.
@@ -496,9 +497,9 @@ def extension_exercises(work: Path) -> None:
     (root / PAGES / "skeeto_exercise_hud_menu.h").write_text('''#pragma once
 #include "bus/skeeto_proxy_bridge.h"
 #include "menu/shell/skeeto_menu_page.h"
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/exercise.generated.h"
 #include "settings/skeeto_settings_save_schedule.h"
-struct ExerciseHudMenuItem { UiId labelId; const wchar_t* label; };
+struct ExerciseHudMenuItem { UiToken labelId; const wchar_t* label; };
 inline constexpr ExerciseHudMenuItem kExerciseHudMenuItems[] = { {UiId::ExerciseHudToggle, L"[1] 练习开关 %s"} };
 inline bool g_exerciseHud = false;
 inline int g_exerciseHudX = 0, g_exerciseHudY = 0;

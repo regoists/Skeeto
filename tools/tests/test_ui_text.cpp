@@ -1,7 +1,13 @@
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/common.generated.h"
+#include "shared/ui_ids/count.generated.h"
+#include "shared/ui_ids/navigation.generated.h"
+#include <type_traits>
 #include <cassert>
 #include <cwchar>
 #include <cstring>
+
+static_assert(std::is_enum_v<UiToken> && !std::is_convertible_v<int, UiToken>);
+static_assert(sizeof(UiToken) == sizeof(std::size_t));
 
 int main() {
     assert(UiParseSetting("auto") == 0);
@@ -30,6 +36,9 @@ int main() {
     assert(UiText(UiId::Count, fallback) == fallback);
     assert(UiHudLanguage(0) == 0);
     assert(UiHudLanguage(1) == 1);
+    assert(UiText(UiId::NavItem0, fallback) == fallback);
+    assert(UiText(UiToken{kUiTextCapacity}, fallback) == fallback);
+    assert(UiText(UiToken{static_cast<std::size_t>(-1)}, fallback) == fallback);
     assert(UiHudLanguage(2) == 0);
     assert(UiNormalizeHudLanguage(-1) == 1);
     assert(UiNormalizeHudLanguage(3) == 1);

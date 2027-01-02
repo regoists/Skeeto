@@ -21,7 +21,7 @@
 #include "menu/shell/skeeto_menu_shell_externs.h"
 #include "menu/shell/skeeto_menu_page_ids.h"
 #include "view/skeeto_xhair_runtime_state.h"
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/feedback.generated.h"
 #include <cstdio>
 #include <cstring>
 #include <cstdlib>

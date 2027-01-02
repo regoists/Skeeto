@@ -1,4 +1,5 @@
 #include "macro/studio.h"
+#include "shared/ui_ids/macro.generated.h"
 #include "macro/skeeto_macro.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/helpers/skeeto_surf_helpers.h"

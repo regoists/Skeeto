@@ -1,5 +1,6 @@
 """Read feature-owned English labels for menu discovery and the DLL."""
 
+from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
 import re
@@ -25,6 +26,8 @@ def load_labels(directory: Path = SOURCES) -> list[Label]:
     additions = {}
     seen = {}
     for path in sorted(directory.glob("*.inc")):
+        if path.stem == "count" or not re.fullmatch("[a-z][a-z0-9_]*", path.stem):
+            raise ValueError(f"Invalid UI catalog filename: {path.name}")
         for line_no, line in enumerate(path.read_text(encoding="utf-8-sig").splitlines(), 1):
             line = line.strip()
             if not line or line.startswith("//"):
@@ -56,7 +59,22 @@ def load_labels(directory: Path = SOURCES) -> list[Label]:
 
 
 def catalog_files(labels: list[Label], shared: Path):
+    """Emit strongly typed names independently of text and lookup storage."""
+    ids = defaultdict(list)
+    for ordinal, label in enumerate(labels):
+        ids[label.owner].append(f"inline constexpr UiToken {label.name}{{{ordinal}}};\n")
+
+    # The DLL targets Win32. Rounding the pointer table to one 4 KiB page keeps
+    # the inlined bounds check constant while labels are added inside that page.
+    # Unused entries are zero-initialized and take the normal Chinese fallback.
+    page_slots = 4096 // 4
+    capacity = ((len(labels) + page_slots - 1) // page_slots) * page_slots
     english = "".join(f"SKEETO_UI({label.name}, {label.literal})\n" for label in labels)
-    ids = "".join(f"    {label.name},\n" for label in labels)
-    return ((shared / "skeeto_ui_en.inc", GENERATED + english),
-            (shared / "skeeto_ui_ids.generated.inc", GENERATED + ids))
+    yield shared / "skeeto_ui_en.inc", GENERATED + english
+    yield shared / "skeeto_ui_ids.generated.inc", (
+        GENERATED + f"inline constexpr std::size_t kUiTextCapacity = {capacity};\n")
+    ids["count"] = [f"inline constexpr UiToken Count{{{len(labels)}}};\n"]
+    for owner, declarations in sorted(ids.items()):
+        yield shared / f"ui_ids/{owner}.generated.h", (
+            GENERATED + '#pragma once\n#include "shared/skeeto_ui_text.h"\n\n'
+            + "namespace UiId {\n" + "".join(declarations) + "}\n")

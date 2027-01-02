@@ -50,6 +50,8 @@ def snapshot(root):
         OBJECTS / "wininet/generated/wininet_exports.inc",
     )
     stamp = {path: (root / path).stat().st_mtime_ns for path in outputs}
+    for path in (root / SOURCE / "core/shared/ui_ids").glob("*.generated.h"):
+        stamp[path.relative_to(root)] = path.stat().st_mtime_ns
     for path in (root / OBJECTS).glob("*/*.obj"):
         stamp[path.relative_to(root)] = path.stat().st_mtime_ns
     return stamp

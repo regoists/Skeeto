@@ -6,7 +6,7 @@
 #include "bus/helpers/skeeto_memread.h"
 #include "shared/skeeto_runtime.h"
 #include "shared/skeeto_trace_types.h"
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/scan.generated.h"
 #include <Windows.h>
 #include <algorithm>
 #include <atomic>

@@ -353,7 +353,7 @@ static bool startSucceeds;
 static bool OverlayUiStart() { ++startAttempts; return startSucceeds; }
 ''' + retry + r'''
 
-enum class UiId { OverlayHudAmmoEntry, OverlayHudReloadEntry, OverlayHudFireEntry };
+#include "shared/ui_ids/hud.generated.h"
 constexpr int kMenuItemsPerPage = 9;
 constexpr int kMenuPageOverlayAmmo = 99, kMenuPageOverlayReload = 100, kMenuPageOverlayFireGate = 101;
 ''' + row_lookup + pages + r'''

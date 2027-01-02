@@ -1,7 +1,7 @@
 #include "bus/commands/skeeto_kb_list_section.h"
 #include "bus/commands/skeeto_kb_list_bus_externs.h"
 #include "bus/commands/skeeto_kb_section_files.h"
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/interface.generated.h"
 #include <Windows.h>
 #include <atomic>
 #include <cstdio>
@@ -62,7 +62,7 @@ void KbListSectionWorkerPump() {
 }
 
 static void KbListSectionBuild(char* out, int cap) {
-	struct Item { const char* cmd; UiId id; const wchar_t* zh; };
+	struct Item { const char* cmd; UiToken id; const wchar_t* zh; };
 	const Item items[] = {
 		{ "skeeto_menu", UiId::KbSecMenu, L"打开 / 关闭 Skeeto 菜单" },
 		{ "skeeto_nav", UiId::KbSecNav, L"小地图导航与物资显示 开 / 关" },

@@ -413,7 +413,7 @@ void SkeetoGameRoot(char* out,size_t n){strcpy_s(out,n,testRoot);}
 // English table lives in a separate TU that this harness intentionally omits.
 // g_uiEnglish stays false, so UiText() always uses the Chinese fallback and
 // this table is never read; define it only to satisfy the linker.
-const wchar_t* const g_uiEnglishText[static_cast<std::size_t>(UiId::Count)] = {};
+const wchar_t* const g_uiEnglishText[kUiTextCapacity] = {};
 static void Pump(){clockTick+=1000;SkeetoWorkshopUpdateWorkerPump();}
 int main(int argc,char**argv){
  if(argc!=3)return 90;strcpy_s(testRoot,argv[1]);const char* mode=argv[2];g_wsUpdateEnabled=true;

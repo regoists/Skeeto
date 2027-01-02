@@ -2,7 +2,7 @@
 #include "menu/shell/skeeto_menu_page.h"
 #include "bus/skeeto_proxy_bridge.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/interface.generated.h"
 #include "skeeto_version.generated.h"
 #if !defined(SKEETO_CLIENT_RUNTIME_MENU_IDS)
 #include "menu/shell/skeeto_menu_pages.h"
@@ -22,7 +22,7 @@ inline constexpr NecolaStartupMenuItem kNecolaStartupMenuItems[] = {
 struct ClientBackItemMenuItem {
 	const char* key;
 	int setting;  // ClientUxBackItemSetting index; independent of row order
-	UiId labelId;
+	UiToken labelId;
 	const wchar_t* label;
 };
 inline constexpr ClientBackItemMenuItem kClientBackItemMenuItems[] = {

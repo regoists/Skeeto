@@ -1,4 +1,5 @@
 #pragma once
+#include "shared/ui_ids/menu.generated.h"
 // Paint-thread search navigation. State lives in skeeto_menu_discovery_runtime.cpp.
 // MenuDiscoveryPaint stays here so the menu paint TU can instantiate it.
 #include "menu/shell/skeeto_menu_discovery_runtime.h"

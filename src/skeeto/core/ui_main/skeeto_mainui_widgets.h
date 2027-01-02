@@ -1,5 +1,6 @@
 // Main-menu-only text and Steam friends components. Paint owns all state.
 #pragma once
+#include "shared/ui_ids/main.generated.h"
 
 #include "ui_main/skeeto_mainui_widgets_friends_state.h"
 #include "ui_main/skeeto_mainui_skin.h"

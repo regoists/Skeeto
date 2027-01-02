@@ -1,5 +1,5 @@
 #pragma once
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/menu.generated.h"
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif

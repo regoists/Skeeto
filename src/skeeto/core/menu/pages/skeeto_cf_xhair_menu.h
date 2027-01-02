@@ -1,5 +1,5 @@
 #pragma once
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/crosshair.generated.h"
 
 enum class CfXhairMenuAction : unsigned char {
 	Toggle,
@@ -16,7 +16,7 @@ enum class CfXhairMenuAction : unsigned char {
 	Reset,
 };
 struct CfXhairMenuItem {
-	UiId id;
+	UiToken id;
 	const wchar_t* text;
 	CfXhairMenuAction action;
 };

@@ -11,7 +11,7 @@
 #include "platform/skeeto_game_files.h"
 #include "bus/skeeto_host.h"
 #include "shared/skeeto_runtime.h"
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/hud_status.generated.h"
 #include "menu/shell/skeeto_menu_pages.h"
 #include <Windows.h>
 #include <atomic>

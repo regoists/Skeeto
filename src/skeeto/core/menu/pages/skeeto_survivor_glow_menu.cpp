@@ -1,4 +1,5 @@
 #include "menu/pages/skeeto_survivor_glow_menu.h"
+#include "shared/ui_ids/team.generated.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
 #include "clientux/system/skeeto_force_cvars.h"

@@ -1,4 +1,5 @@
 #include "menu/pages/skeeto_feedback_picker.h"
+#include "shared/ui_ids/feedback.generated.h"
 
 #include "ui_main/skeeto_mainui_services.h"
 #include "clientux/system/skeeto_catalog_precache.h"

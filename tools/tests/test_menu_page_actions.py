@@ -41,7 +41,7 @@ static void CheckDigits(size_t expected) {
 
 
 def ids(*texts: str) -> str:
-    return "enum class UiId { " + ", ".join(sorted(set(re.findall(r"UiId::(\w+)", "".join(texts))))) + " };\n"
+    return "enum class UiId { " + ", ".join(sorted(set(re.findall(r"UiId::(\w+)", "".join(texts))))) + " }; using UiToken = UiId;\n"
 
 
 def run(name: str, source: str) -> None:
@@ -205,6 +205,9 @@ with tempfile.TemporaryDirectory(prefix="skeeto-menu-rows-") as temp:
 #include "platform/skeeto_plugins.h"
 #include "menu/shell/skeeto_menu_page.h"
 #include "shared/skeeto_ui_text.cpp"
+#include "shared/ui_ids/client.generated.h"
+#include "shared/ui_ids/radar.generated.h"
+#include "shared/ui_ids/script.generated.h"
 #include <cassert>
 #include <algorithm>
 #include <string>

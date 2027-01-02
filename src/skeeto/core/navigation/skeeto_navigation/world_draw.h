@@ -1,4 +1,5 @@
 #pragma once
+#include "shared/ui_ids/navigation.generated.h"
 // Included after the plugin's VGUI text/rectangle helpers.
 static unsigned worldFont;static int worldFontSize;
 static unsigned WorldArrowColor(int color){

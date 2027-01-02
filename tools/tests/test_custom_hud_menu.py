@@ -112,7 +112,8 @@ probe = r"""
 #include <string>
 #include "menu/shell/skeeto_menu_page.h"
 #include "settings/skeeto_hud_gate_settings.h"
-const wchar_t* const g_uiEnglishText[int(UiId::Count)]{};
+#include "shared/ui_ids/hud.generated.h"
+const wchar_t* const g_uiEnglishText[kUiTextCapacity]{};
 HudSuite g_hudSuite = HudSuite::Off;
 HudSuiteOptions g_hudSuiteOptions[int(HudSuite::Count)];
 int g_menuPage = kMenuPageHudSuites, g_menuSub, saves;

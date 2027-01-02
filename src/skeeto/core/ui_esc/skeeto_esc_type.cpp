@@ -1,6 +1,6 @@
 #include "ui_esc/skeeto_esc_type.h"
 #include "ui_esc/art/skeeto_esc_atlas.h"
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/escape.generated.h"
 #include "ui_esc/skeeto_escui_layout.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 

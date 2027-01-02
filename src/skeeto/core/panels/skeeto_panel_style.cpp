@@ -1,5 +1,5 @@
 #include "panels/skeeto_panel_draw.h"
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/interface.generated.h"
 
 #include <cstdio>
 #include <cstring>

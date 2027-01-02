@@ -107,6 +107,7 @@ static bool Post(const Job& j,const char* = nullptr,size_t = 0) {
     source += function(services, "bool MainUiServicesOpenReport(")
 
     source += f'#include "{locate("skeeto_ui_text.cpp").as_posix()}"\n'
+    source += '#include "shared/ui_ids/common.generated.h"\n#include "shared/ui_ids/main.generated.h"\n'
     source += f'#include "{locate("skeeto_mainui_services.h").as_posix()}"\n'
     source += f'#include "{locate("skeeto_mainui_layout.h").as_posix()}"\n'
     source += 'static int g_mainUiButtonLimit=256;\n'
