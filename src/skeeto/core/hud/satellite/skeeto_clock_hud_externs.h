@@ -11,5 +11,3 @@ extern int g_clockFont;
 extern bool g_clockTexture;
 extern int g_clockScale;
 extern int g_clockLayoutFont;
-
-void SurfEnsureHudSubFont();

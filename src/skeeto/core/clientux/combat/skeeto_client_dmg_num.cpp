@@ -386,7 +386,7 @@ void ClientUxPaintDmgNums() {
 		return;
 	SurfEnsureDmgFont();
 	if (!g_dmgFont) {
-		SurfEnsureHudFont();
+		HudStatusEnsureFont();
 		if (!g_hudFont)
 			return;
 	}

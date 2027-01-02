@@ -474,6 +474,7 @@
     <!-- core/hud/satellite/ -->
     <!-- core/hud/shared/ -->
     <ClCompile Include="core\hud\shared\skeeto_hud_layout.cpp" />
+    <ClCompile Include="core\hud\shared\skeeto_status_fonts.cpp" />
     <!-- core/hud/suites/ -->
     <!-- core/hud/suites/bf6/ -->
     <!-- core/hud/suites/bloom/ -->

@@ -12,7 +12,7 @@
 #include "hud/satellite/skeeto_hud.h"
 #include "bus/helpers/skeeto_engine_commands.h"
 #include "clientux/combat/skeeto_client_dmg_num.h"
-#include "hud/satellite/skeeto_elim_hud_externs.h"
+#include "hud/shared/skeeto_status_fonts.h"
 #include "shared/skeeto_runtime.h"
 #include <cstring>
 
@@ -185,6 +185,11 @@ bool RoundTimerHudMenuKey(int digit) {
 	return true;
 }
 
+static void ElimHudMarkFontDirty() {
+	HudStatusInvalidateFont();
+	ClientDmgNumInvalidateFonts();
+}
+
 bool ElimHudMenuAdjust(int dir) {
 	if (g_menuPage != kMenuPageElimHud || MenuPositionEditing()) return false;
 	const auto* selected = MenuRowAt(kElimHudMenuItems, g_menuSub, MenuChoiceDigit());
@@ -231,7 +236,7 @@ bool SpeedHudMenuAdjust(int dir) {
 	if (MenuFontAdjustHeld()) {
 		g_speedFont = ClampAdd(g_speedFont, dir * kHudFontStep, kHudFontMin, kHudFontMax);
 		ClampSpeedHud();
-		ElimHudInvalidateSpeedTimerFonts();
+		ElimHudInvalidateSpeedTimerDigits();
 		SaveSettings();
 		Log("menu: speedFont=%d", g_speedFont);
 		EngClientCmd("play buttons/button14");
@@ -254,7 +259,7 @@ bool RoundTimerHudMenuAdjust(int dir) {
 	if (MenuFontAdjustHeld()) {
 		g_timerFont = ClampAdd(g_timerFont, dir * kHudFontStep, kHudFontMin, kHudFontMax);
 		ClampTimerHud();
-		ElimHudInvalidateSpeedTimerFonts();
+		ElimHudInvalidateSpeedTimerDigits();
 		SaveSettings();
 		Log("menu: timerFont=%d", g_timerFont);
 		EngClientCmd("play buttons/button14");

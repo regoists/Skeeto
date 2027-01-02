@@ -17,6 +17,7 @@ from skeeto_core_paths import CLIENT_RUNTIME, locate
 PRELUDE = r'''
 #include <windows.h>
 #include <algorithm>
+#include <atomic>
 #include <map>
 #include <string_view>
 #include <tuple>
@@ -59,6 +60,12 @@ static bool g_sktUiFontsHold = false;
 static int g_sktFontEpoch = 1, g_dmgFontTall = 0, g_dmgCritFontTall = 0;
 static unsigned long g_dmgFont = 0, g_dmgCritFont = 0;
 static constexpr int kFontFlagAntiAlias = 1, kFontFlagDropShadow = 2, kFontFlagOutline = 4;
+static int g_elimFont = 24, g_elimLang = 2, g_speedFont = 32, g_timerFont = 32;
+static std::atomic_bool g_uiEnglish{false};
+static int HudFontPx(int px) { return px; }
+static void ClampElimHud() {}
+static unsigned long g_dirPhaseFontId = 0;
+namespace skeeto_nav { void InvalidateFonts() {} }
 static unsigned fontAttempts = 0;
 static bool fontOk = false;
 static bool SurfReconfigureOwnedFont(unsigned long,int,int,int,const char*) { return fontOk; }
@@ -361,10 +368,95 @@ int main(int argc, char** argv) {
         ok &= Check(!HudVguiBagCheckCached(&b, 0) && b.n == 0 && g_hvIdentityDropsTotal == 1,
             "fault drops the entry without reporting an identity mismatch");
         ok &= Check(!g_hvRepairNeeded && g_hvSearchAt == 77, "cached interface fault has separate recovery");
+    } else if (test == 38) {
+        fontOk = true;
+        for (int i = 0; i < 1000; ++i) {
+            HudStatusEnsureFont();
+            EnsureSpeedTimerFonts();
+        }
+        ok &= Check(g_hudFont && g_hudFontTall == 24 && g_hudFontLang == 1
+            && g_speedFontId && g_speedFontId == g_timerFontId && g_speedTimerLabelFont
+            && g_speedTimerLabelTall == 20 && fontAttempts == 3, "shared digits and warm claims");
+        SurfOwnedHudFont probe;
+        const int base = kFontFlagAntiAlias | kFontFlagDropShadow;
+        ok &= Check(SurfAcquireOwnedHudFont(probe, 24, 700, base) == g_hudFont
+            && SurfAcquireOwnedHudFont(probe, 32, 800, base | kFontFlagOutline) == g_timerFontId
+            && SurfAcquireOwnedHudFont(probe, 20, 650, base) == g_speedTimerLabelFont,
+            "unchanged raster specifications");
+        g_uiEnglish = true;
+        HudStatusEnsureFont();
+        ok &= Check(g_hudFontLang == 0 && fontAttempts == 3, "auto language reuses the raster");
+        g_dmgFont = g_dmgCritFont = g_dmgFriendlyFireFont = 10;
+        ElimHudMarkFontDirty();
+        ok &= Check(!g_hudFont && !g_hudFontTall && g_hudFontLang == -1
+            && !g_dmgFont && !g_dmgCritFont && !g_dmgFriendlyFireFont && g_speedFontId,
+            "status changes invalidate damage but preserve instruments");
+        ElimHudInvalidateSpeedTimerDigits();
+        ok &= Check(!g_speedFontId && !g_timerFontId && g_speedTimerLabelFont,
+            "digit edits retain the caption");
+        HudStatusEnsureFont();
+        EnsureSpeedTimerFonts();
+        ok &= Check(g_hudFont && g_speedFontId && g_timerFontId && fontAttempts == 3
+            && g_sktFontEpoch == 1, "menu edits do not reset the shared raster cache");
+    } else if (test == 39) {
+        fontOk = true;
+        HudStatusEnsureFont();
+        EnsureSpeedTimerFonts();
+        g_dmgFont = g_dmgCritFont = g_dmgFriendlyFireFont = 10;
+        g_sktUiFontsHold = true;
+        SktUiDropAllFonts();
+        HudStatusEnsureFont();
+        EnsureSpeedTimerFonts();
+        ok &= Check(g_sktFontEpoch == 2 && !g_hudFont && !g_hudFontTall && !g_speedFontId
+            && !g_timerFontId && !g_speedTimerLabelFont && g_speedTimerLabelTall == 20
+            && !g_dmgFont && !g_dmgCritFont && !g_dmgFriendlyFireFont && fontAttempts == 3,
+            "video reset suspends claims, keeps last caption height");
+        g_sktUiFontsHold = false;
+        fontOk = false;
+        for (int i = 0; i < 1000; ++i) {
+            HudStatusEnsureFont();
+            EnsureSpeedTimerFonts();
+        }
+        ok &= Check(fontAttempts == 6 && !g_hudFont && !g_speedTimerLabelFont,
+            "one failed retry per raster per epoch");
+        SktUiDropAllFonts();
+        fontOk = true;
+        HudStatusEnsureFont();
+        EnsureSpeedTimerFonts();
+        ok &= Check(g_hudFont && g_speedFontId && g_timerFontId && g_speedTimerLabelFont
+            && fontAttempts == 9, "claims resume on the next epoch");
     } else return 2;
     return ok ? 0 : 1;
 }
 '''
+
+
+def status_font_sources(surf_h, surf, dmg, storage_line):
+    def read(name):
+        return locate(f'skeeto_{name}').read_text(encoding='utf-8-sig')
+
+    status, elim = read('status_fonts.cpp'), read('elim_hud.cpp')
+    menu, reload = read('elim_menu.cpp'), read('ui_reload.cpp')
+    source = block(read('ui_text.h'), r'^inline int UiHudLanguage\(') + '\n'
+    source += re.search(r'^unsigned long SurfAcquireOwnedHudFont\(.+;', surf_h, re.M).group() + '\n'
+    source += block(surf, r'^unsigned long HudAcquireLayoutFont\(') + '\n'
+    source += status[status.index('unsigned long g_hudFont ='):]
+    for name in ('g_speedFontId', 'g_speedFontTall', 'g_timerFontId', 'g_timerFontTall',
+                 'g_speedTimerLabelFont', 'g_speedTimerLabelTall'):
+        source += storage_line([elim], name)
+    for name in ('g_dmgFriendlyFireFont', 'g_dmgFriendlyFireFontTall'):
+        source += storage_line([dmg], name)
+    source += block(dmg, r'^void ClientDmgNumInvalidateFonts\(') + '\n'
+    source += block(menu, r'^static void ElimHudMarkFontDirty\(') + '\n'
+    source += block(elim, r'^void ElimHudInvalidateSpeedTimerDigits\(') + '\n'
+    source += block(elim, r'^void ElimHudInvalidateSpeedTimerFonts\(') + '\n'
+    source += block(elim, r'^static void EnsureSpeedTimerFonts\(') + '\n'
+    drop = block(reload, r'^static void SktUiDropAllFonts\(')
+    # Keep real reset order, substituting only other features' callbacks.
+    for name in re.findall(r'^\s*(\w+)\(\);', drop, re.M):
+        if name not in ('SurfFillFlush', 'SurfDrawColorInvalidate') and f'void {name}(' not in source:
+            source += f'static void {name}() {{}}\n'
+    return source + drop + '\n'
 
 
 class P0HudLifecycle(unittest.TestCase):
@@ -426,6 +518,7 @@ class P0HudLifecycle(unittest.TestCase):
                         r'^void SurfPaintDrawingScope::Suspend\(', r'^SurfPaintDrawingScope::~SurfPaintDrawingScope\(',
                         ]:
             extracted += block(surf_cpp if pattern.startswith(('^static (?:void|bool) Surf', '^static void Surf', '^static uint8_t', '^SurfPaint', '^bool SurfPaint', '^void SurfPaint')) else source, pattern) + '\n'
+        extracted += status_font_sources(surf_h, surf_cpp, dmg, storage_line)
         extracted += block(panels, r'^void\* HudVguiMethod\(') + '\n'
         extracted += block(panels, r'^static uint32_t HudVguiIdentityHash\(') + '\n'
         extracted += block(panels, r'^uint32_t HudVguiPanelIdentity\(').replace(
@@ -499,6 +592,8 @@ class P0HudLifecycle(unittest.TestCase):
     def test_missing_panel_module_is_rejected(self): self.case(35)
     def test_panel_identity_is_case_insensitive_and_fault_aware(self): self.case(36)
     def test_cached_slot_drop_preserves_the_search_budget(self): self.case(37)
+    def test_status_and_instrument_menu_font_scopes(self): self.case(38)
+    def test_status_and_instrument_video_reset(self): self.case(39)
 
 
 if __name__ == '__main__': unittest.main()

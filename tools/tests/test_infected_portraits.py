@@ -35,7 +35,7 @@ int activeClass, measured, touched, epoch, badgeAlpha;
 bool HudMenuPage(int) { return preview; }
 bool HudLayoutPeer(bool on, int) { return on && peer; }
 bool MenuEnsureSurf() { ++touched; return true; }
-void SurfEnsureHudFont() {}
+void HudStatusEnsureFont() {}
 bool SurfGetScreenSize(int*,int*) { return true; }
 int HudClampScale(int sc) { return sc; }
 void ClampSiWarningHud() {}
