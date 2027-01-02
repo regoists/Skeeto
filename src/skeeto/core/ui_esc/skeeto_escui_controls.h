@@ -4,11 +4,11 @@
 #endif
 #include <Windows.h>
 #include "ui_esc/skeeto_escui_layout.h"
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/escape.generated.h"
 #include "settings/skeeto_escmenu_settings.h"
 
 enum class EscUiEditAction{Apply,Cancel,Next,TextZh,TextEn,Action,Parameter,Parent,Enter,Visible,Color,Background,Opacity,Accent,Font,Back,Front,Duplicate,Delete,AddButton,AddText,AddMenu,Defaults,Profile,SaveProfile,LoadProfile,OpenProfiles};
-struct EscUiEditItem{UiId id;const wchar_t* chinese;EscUiEditAction action;};
+struct EscUiEditItem{UiToken id;const wchar_t* chinese;EscUiEditAction action;};
 inline constexpr EscUiEditItem kEscUiEditItems[]={
     {UiId::EscEdApply,L"应用并保存",EscUiEditAction::Apply},
     {UiId::EscEdCancel,L"取消草稿",EscUiEditAction::Cancel},

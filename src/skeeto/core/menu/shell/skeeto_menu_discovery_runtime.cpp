@@ -1,4 +1,5 @@
 #include "menu/shell/skeeto_menu_route_dispatch.h"
+#include "shared/ui_ids/menu.generated.h"
 #include "bus/skeeto_host.h"
 #include "menu/shell/skeeto_menu_pages.h"
 #include "menu/shell/skeeto_menu_discovery_host.h"

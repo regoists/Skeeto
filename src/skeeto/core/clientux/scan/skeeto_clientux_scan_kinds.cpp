@@ -1,4 +1,6 @@
 #include "clientux/scan/skeeto_clientux_scan_kinds.h"
+#include "shared/ui_ids/common.generated.h"
+#include "shared/ui_ids/radar.generated.h"
 #include <Windows.h>
 
 const SupplyScanKindDef kSupplyScanKinds[kSupplyScanKindCount] = {

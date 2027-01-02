@@ -165,7 +165,7 @@ class SupplyRadarIntegration(unittest.TestCase):
         root_input = "MenuShellRootKey(digit);"
         root_fn = block(ROOT_MENU, r"^bool MenuShellRootKey\(")
         ui_ids = sorted(set(re.findall(r"UiId::(\w+)", root_fn + table_decls)))
-        root_stub = "\nenum class UiId {" + ",".join(ui_ids) + "};\n" + r'''
+        root_stub = "\nenum class UiId {" + ",".join(ui_ids) + "}; using UiToken = UiId;\n" + r'''
 int g_menuPage=0, g_menuSub=0, g_soundVolumeMenuSel=0, g_soundVolumeAuxSel=-1, docsOpened=0;
 bool g_menuVisible=false;
 void MenuForceClose() {g_menuVisible=false;}

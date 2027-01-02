@@ -143,6 +143,7 @@ static int extrasClosed=0;
 static void EscUiExtrasClose(){++extrasClosed;}
 
 '''
+    harness += '#include "shared/ui_ids/common.generated.h"\n'
     harness += section(editor, "struct EscUiAction {", "static bool EscUiHomeMatches(")
     harness += function(editor, "static const wchar_t* EscUiLabel(") + "\n"
     harness += function(editor, "static int EscUiButtonState(") + "\n"

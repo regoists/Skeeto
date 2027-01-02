@@ -1,4 +1,5 @@
 #include "macro/ink.h"
+#include "shared/ui_ids/macro.generated.h"
 
 namespace skmacro::editor {
 namespace {

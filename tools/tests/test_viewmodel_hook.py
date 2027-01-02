@@ -33,8 +33,7 @@ PRELUDE = r'''
 #include <cstring>
 #include <cwchar>
 #include <cassert>
-enum class UiId { VmStatusInitial,VmStatusLoading,VmStatusReady,VmStatusLoadError,
-    VmStatusSaveError,VmStatusSaved,VmStatusSaving,VmStatusHookError,VmStatusEdited };
+#include "shared/ui_ids/camera.generated.h"
 '''
 
 STUBS = r'''

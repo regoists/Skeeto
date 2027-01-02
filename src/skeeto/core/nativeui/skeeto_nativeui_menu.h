@@ -1,7 +1,9 @@
 #pragma once
+#include "shared/ui_ids/common.generated.h"
+#include "shared/ui_ids/interface.generated.h"
 #include "menu/shell/skeeto_menu_page_ids.h"
 #include "settings/skeeto_settings_save_schedule.h"
-struct NativeUiMenuItem { UiId label; const wchar_t* chinese; sknativeui::Field field; int targets; };
+struct NativeUiMenuItem { UiToken label; const wchar_t* chinese; sknativeui::Field field; int targets; };
 static constexpr NativeUiMenuItem kNativeUiMenuItems[]={
     {UiId::NativeUiEnabled,L"自定义样式",sknativeui::Enabled,3},
     {UiId::NativeUiSayTime,L"消息停留秒数",sknativeui::SayTime,1},

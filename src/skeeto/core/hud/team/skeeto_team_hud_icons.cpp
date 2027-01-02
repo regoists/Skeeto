@@ -1,7 +1,8 @@
 #include "hud/team/skeeto_team_hud_icons.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "hud/satellite/skeeto_hud.h"
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/common.generated.h"
+#include "shared/ui_ids/team.generated.h"
 #include <cstdio>
 #include <cstring>
 

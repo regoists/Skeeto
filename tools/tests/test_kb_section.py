@@ -177,6 +177,7 @@ class KeyboardSectionContents(unittest.TestCase):
 #include <cstdio>
 #include <cstring>
 #include "shared/skeeto_ui_text.cpp"
+#include "shared/ui_ids/interface.generated.h"
 '''
         fixture=r'''
 int main() {

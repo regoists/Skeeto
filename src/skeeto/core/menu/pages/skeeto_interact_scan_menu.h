@@ -4,7 +4,8 @@
 #include "menu/shell/skeeto_menu_page.h"
 #include "bus/skeeto_proxy_bridge.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/common.generated.h"
+#include "shared/ui_ids/scan.generated.h"
 #include "skeeto_version.generated.h"
 #if !defined(SKEETO_CLIENT_RUNTIME_MENU_IDS)
 #include "menu/shell/skeeto_menu_pages.h"
@@ -16,7 +17,7 @@
 #include "clientux/scan/skeeto_clientux_scan.h"
 #include "clientux/scan/skeeto_alarm_car_glow.h"
 enum class CampaignOutlineMenuAction { Car, Witch, TankBody, CarColor, WitchColor, TankBodyColor, Range };
-struct CampaignOutlineMenuItem { UiId id; const wchar_t* text; CampaignOutlineMenuAction action; };
+struct CampaignOutlineMenuItem { UiToken id; const wchar_t* text; CampaignOutlineMenuAction action; };
 inline constexpr CampaignOutlineMenuItem kCampaignOutlineMenuItems[] = {
 	{UiId::CampaignOutlineCar, L"[1] Tank 可交互铁描边 %s", CampaignOutlineMenuAction::Car},
 	{UiId::CampaignOutlineWitch, L"[2] Witch 常驻描边 %s", CampaignOutlineMenuAction::Witch},
@@ -30,7 +31,7 @@ inline constexpr CampaignOutlineMenuItem kCampaignOutlineMenuItems[] = {
 
 #include "shared/skeeto_client_perf_types.h"
 enum class InteractScanMenuAction : unsigned char { Toggle, AdjustRadius, AdjustHold, CycleColor, OpenFilter };
-struct InteractScanMenuItem { UiId id; const wchar_t* text; InteractScanMenuAction action; };
+struct InteractScanMenuItem { UiToken id; const wchar_t* text; InteractScanMenuAction action; };
 static constexpr InteractScanMenuItem kInteractScanMenuItems[] = {
 	{UiId::InteractScanToggle, L"[1] 可交互物品扫描 %s", InteractScanMenuAction::Toggle},
 	{UiId::InteractScanRadius, L"[2] 扫描半径 【%d】", InteractScanMenuAction::AdjustRadius},
@@ -45,7 +46,7 @@ static const InteractScanMenuItem* InteractScanMenuItemAt(int subpage, int digit
 	return MenuRowAt(kInteractScanMenuItems, subpage, digit);
 }
 enum class InteractScanFilterMenuAction : unsigned char { Toggle };
-struct InteractScanFilterMenuItem { UiId id; const wchar_t* text; InteractScanFilterMenuAction action; unsigned bit; };
+struct InteractScanFilterMenuItem { UiToken id; const wchar_t* text; InteractScanFilterMenuAction action; unsigned bit; };
 static constexpr InteractScanFilterMenuItem kInteractScanFilterMenuItems[] = {
 	{UiId::InteractScanFilterButton, L"[1] 按钮 %s", InteractScanFilterMenuAction::Toggle, kInteractScanCatButton},
 	{UiId::InteractScanFilterDoor, L"[2] 门 %s", InteractScanFilterMenuAction::Toggle, kInteractScanCatDoor},
@@ -65,7 +66,7 @@ static const InteractScanFilterMenuItem* InteractScanFilterMenuItemAt(int subpag
 
 
 enum class ViewRollMenuAction : unsigned char { Toggle, SelectAngle, SelectSpeed };
-struct ViewRollMenuItem { UiId id; const wchar_t* text; ViewRollMenuAction action; };
+struct ViewRollMenuItem { UiToken id; const wchar_t* text; ViewRollMenuAction action; };
 static constexpr ViewRollMenuItem kViewRollMenuItems[] = {
 	{UiId::ViewRollSetupToggle, L"[1] 视角倾斜 %s", ViewRollMenuAction::Toggle},
 	{UiId::ViewRollSetupAngle, L"[2] %s倾斜角度 【%d 度】", ViewRollMenuAction::SelectAngle},
@@ -76,7 +77,7 @@ static const ViewRollMenuItem* ViewRollMenuItemAt(int subpage, int digit) {
 }
 
 enum class ShotgunReloadMenuAction : unsigned char { TogglePump, ToggleAuto };
-struct ShotgunReloadMenuItem { UiId id; const wchar_t* text; UiId hintId; const wchar_t* hint; ShotgunReloadMenuAction action; };
+struct ShotgunReloadMenuItem { UiToken id; const wchar_t* text; UiToken hintId; const wchar_t* hint; ShotgunReloadMenuAction action; };
 static constexpr ShotgunReloadMenuItem kShotgunReloadMenuItems[] = {
 	{UiId::TextShotgunReloadPump, L"[1] 单喷自动换弹 %s", UiId::TextShotgunReloadPumpHint, L"    pumpshotgun / shotgun_chrome", ShotgunReloadMenuAction::TogglePump},
 	{UiId::TextShotgunReloadAuto, L"[2] 连喷自动换弹 %s", UiId::TextShotgunReloadAutoHint, L"    autoshotgun / shotgun_spas", ShotgunReloadMenuAction::ToggleAuto},
@@ -86,7 +87,7 @@ static const ShotgunReloadMenuItem* ShotgunReloadMenuItemAt(int subpage, int dig
 }
 
 enum class DissolveMenuAction : unsigned char { ToggleSi, ToggleCi, CycleType, AdjustMs, ToggleRagClean };
-struct DissolveMenuItem { UiId id; const wchar_t* text; DissolveMenuAction action; };
+struct DissolveMenuItem { UiToken id; const wchar_t* text; DissolveMenuAction action; };
 static constexpr DissolveMenuItem kDissolveMenuItems[] = {
 	{UiId::DissolveSetupToggleSi, L"[1] 特感 / Tank 粒子消散 %s", DissolveMenuAction::ToggleSi},
 	{UiId::DissolveSetupToggleCi, L"[2] 普感 / Witch 粒子消散 %s", DissolveMenuAction::ToggleCi},
@@ -99,7 +100,7 @@ static const DissolveMenuItem* DissolveMenuItemAt(int subpage, int digit) {
 }
 
 enum class AcidOutlineMenuAction : unsigned char { Toggle, CycleRadius, CycleWidth, CycleColor };
-struct AcidOutlineMenuItem { UiId id; const wchar_t* text; AcidOutlineMenuAction action; };
+struct AcidOutlineMenuItem { UiToken id; const wchar_t* text; AcidOutlineMenuAction action; };
 static constexpr AcidOutlineMenuItem kAcidOutlineMenuItems[] = {
 	{UiId::AcidOutlineSetupToggle, L"[1] 口水酸液范围估算轮廓 %s", AcidOutlineMenuAction::Toggle},
 	{UiId::AcidOutlineSetupRadius, L"[2] 轮廓半径 【%d】", AcidOutlineMenuAction::CycleRadius},
@@ -111,7 +112,7 @@ static const AcidOutlineMenuItem* AcidOutlineMenuItemAt(int subpage, int digit) 
 }
 
 enum class AlarmCarGlowMenuAction : unsigned char { Toggle, CycleRange, CycleColor };
-struct AlarmCarGlowMenuItem { UiId id; const wchar_t* text; AlarmCarGlowMenuAction action; };
+struct AlarmCarGlowMenuItem { UiToken id; const wchar_t* text; AlarmCarGlowMenuAction action; };
 static constexpr AlarmCarGlowMenuItem kAlarmCarGlowMenuItems[] = {
 	{UiId::AlarmCarGlowToggle, L"[1] 警报车武装描边 %s", AlarmCarGlowMenuAction::Toggle},
 	{UiId::AlarmCarGlowRange, L"[2] 描边距离 【%d 游戏单位】", AlarmCarGlowMenuAction::CycleRange},
@@ -147,7 +148,7 @@ static void MenuCycleAlarmCarGlowColor(int dir) {
 enum class ClientPerfMenuAction : unsigned char {
 	ToggleParticles, ToggleBones, ToggleRender, ToggleSound, ToggleListenNet
 };
-struct ClientPerfMenuItem { UiId id; const wchar_t* text; ClientPerfMenuAction action; };
+struct ClientPerfMenuItem { UiToken id; const wchar_t* text; ClientPerfMenuAction action; };
 static constexpr ClientPerfMenuItem kClientPerfMenuItems[] = {
 	{UiId::ClientPerfParticles, L"[1] 粒子 / 特效降负载 %s", ClientPerfMenuAction::ToggleParticles},
 	{UiId::ClientPerfBones, L"[2] 骨骼 / 物理 / 动画降负载 %s", ClientPerfMenuAction::ToggleBones},
@@ -175,7 +176,7 @@ static int ClientPerfGroupFromAction(ClientPerfMenuAction action) {
 enum class FreeCamMenuAction : unsigned char {
 	Toggle, HideVm, Speed, Flip,
 };
-struct FreeCamMenuItem { UiId id; const wchar_t* text; FreeCamMenuAction action; };
+struct FreeCamMenuItem { UiToken id; const wchar_t* text; FreeCamMenuAction action; };
 static constexpr FreeCamMenuItem kFreeCamMenuItems[] = {
 	{UiId::FreeCamToggle, L"[1] 自由镜头 %s", FreeCamMenuAction::Toggle},
 	{UiId::FreeCamHideVm, L"[2] 隐藏第一人称武器 %s", FreeCamMenuAction::HideVm},

@@ -5,11 +5,11 @@
 #include "menu/shell/skeeto_menu_pages.h"
 #include "bus/skeeto_proxy_bridge.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/macro.generated.h"
 #include "skeeto_version.generated.h"
 
 enum class MacroMenuAction { Toggle, Edit, Stop };
-struct MacroMenuItem { UiId id; const wchar_t* text; MacroMenuAction action; };
+struct MacroMenuItem { UiToken id; const wchar_t* text; MacroMenuAction action; };
 inline constexpr MacroMenuItem kMacroMenuItems[] = {
     {UiId::MacroMaster, L"[1] 启用智能按键宏 %s", MacroMenuAction::Toggle},
     {UiId::MacroEditor, L"[2] 打开宏编辑器", MacroMenuAction::Edit},

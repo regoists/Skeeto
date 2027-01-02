@@ -13,7 +13,7 @@
 #include "bus/skeeto_host.h"
 #include "shared/skeeto_runtime.h"
 #include "bus/helpers/skeeto_memread.h"
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/listen.generated.h"
 #include "menu/shell/skeeto_menu_shell_externs.h"
 #include <Windows.h>
 #include <atomic>

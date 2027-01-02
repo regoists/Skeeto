@@ -3,7 +3,7 @@
 #include "menu/shell/skeeto_menu_page.h"
 #include "bus/skeeto_proxy_bridge.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/system.generated.h"
 #if !defined(SKEETO_CLIENT_RUNTIME_MENU_IDS)
 #include "menu/shell/skeeto_menu_pages.h"
 #endif
@@ -13,8 +13,8 @@
 
 enum class FastLoadMenuAction { Toggle, Report, Reset, OpenExperiments };
 struct FastLoadMenuItem {
-    UiId label; const wchar_t* chinese;
-    UiId hint; const wchar_t* chineseHint;
+    UiToken label; const wchar_t* chinese;
+    UiToken hint; const wchar_t* chineseHint;
     bool* value; FastLoadMenuAction action;
 };
 static constexpr FastLoadMenuItem kFastLoadMenuItems[] = {

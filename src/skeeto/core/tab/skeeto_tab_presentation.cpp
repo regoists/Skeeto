@@ -1,6 +1,7 @@
 #include "tab/skeeto_tab_presentation.h"
 #include "panels/skeeto_panel_text_fit.h"
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/common.generated.h"
+#include "shared/ui_ids/statistics.generated.h"
 
 #include <algorithm>
 #include <cmath>

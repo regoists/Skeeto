@@ -1,4 +1,5 @@
 #include "menu/pages/skeeto_fastload_menu.h"
+#include "shared/ui_ids/system.generated.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
 

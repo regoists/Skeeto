@@ -6,7 +6,7 @@
 #include "hud/ammo/skeeto_overlay_frame.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "hud/shared/skeeto_hud_finish.h"
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/hud_status.generated.h"
 #include "clientux/system/skeeto_bot_names.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "menu/shell/skeeto_menu_page_ids.h"

@@ -1,4 +1,6 @@
 #include "chapstats/skeeto_chapstats_layout.h"
+#include "shared/ui_ids/common.generated.h"
+#include "shared/ui_ids/statistics.generated.h"
 #include "panels/skeeto_panel_text_fit.h"
 #include "bus/skeeto_host.h"
 #include "hud/satellite/skeeto_hud.h"
@@ -157,7 +159,7 @@ static int ChapStatsValue(const ChapStatsPanelView& panel, const ChapStatsRec& r
 	return (col >= 0 && col < kCsStatN) ? r.st[col] : 0;
 }
 
-struct ChapStatsCol { int id; bool higher; UiId label; const wchar_t* zh; };
+struct ChapStatsCol { int id; bool higher; UiToken label; const wchar_t* zh; };
 
 // ←/→ while the panel is on screen: step theme pages. After 8s idle, resume auto.
 static bool ChapStatsPaintCards(const ChapStatsPanelView& panel, const ChapStatsSet& S, const int* idx, int shown, int more,

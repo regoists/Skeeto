@@ -7,7 +7,8 @@
 #endif
 #include "bus/skeeto_proxy_bridge.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/camera.generated.h"
+#include "shared/ui_ids/common.generated.h"
 #include "skeeto_version.generated.h"
 #include <Windows.h>
 
@@ -16,7 +17,7 @@ enum class FpbMenuAction : unsigned char {
 	DynamicToggle, FollowYaw, FallbackEye, YawTrim, BindModel, EraseModel,
 	Forward, Right, Up, Step, ResetPos
 };
-struct FpbMenuItem { UiId id; const wchar_t* text; FpbMenuAction action; };
+struct FpbMenuItem { UiToken id; const wchar_t* text; FpbMenuAction action; };
 
 extern wchar_t g_fpbMenuNote[160];
 

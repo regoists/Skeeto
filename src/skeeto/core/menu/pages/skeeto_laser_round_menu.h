@@ -1,10 +1,10 @@
 #pragma once
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/combat.generated.h"
 
 enum class LaserRoundNoticeMenuAction : unsigned char { Toggle, AdjustScale, ResetPosition };
 struct LaserRoundNoticeMenuItem {
 	LaserRoundNoticeMenuAction action;
-	UiId id;
+	UiToken id;
 	const wchar_t* text;
 };
 inline constexpr LaserRoundNoticeMenuItem kLaserRoundNoticeMenuItems[] = {

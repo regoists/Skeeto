@@ -8,7 +8,7 @@
 #include "bus/skeeto_host.h"
 #include "menu/shell/skeeto_menu_pages.h"
 #include "bus/engine/skeeto_netvars.h"
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/world.generated.h"
 #include <algorithm>
 #include <Windows.h>
 #include <cstdio>

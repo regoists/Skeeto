@@ -3,7 +3,7 @@
 #include "bus/skeeto_proxy_bridge.h"
 #include "navigation/skeeto_navigation.h"
 #include "settings/skeeto_settings_save_schedule.h"
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/radar.generated.h"
 #include "ui_main/skeeto_mainui_background.h"
 
 #include <atomic>

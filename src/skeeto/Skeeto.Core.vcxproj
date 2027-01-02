@@ -26,6 +26,7 @@
   <PropertyGroup>
     <SKEETO_COMPILE_JOBS Condition="'$(SKEETO_COMPILE_JOBS)' == ''">4</SKEETO_COMPILE_JOBS>
     <GeneratedVersion>$(MSBuildProjectDirectory)\core\skeeto_version.generated.h</GeneratedVersion>
+    <GeneratedEnglish>$(MSBuildProjectDirectory)\core\shared\skeeto_ui_en.inc</GeneratedEnglish>
     <GeneratedUiIds>$(MSBuildProjectDirectory)\core\shared\skeeto_ui_ids.generated.inc</GeneratedUiIds>
     <GeneratedMenu>$(MSBuildProjectDirectory)\core\menu\shell\skeeto_menu_catalog.generated.inc</GeneratedMenu>
     <VersionSource>$(MSBuildProjectDirectory)\..\..\VERSION.txt</VersionSource>
@@ -452,14 +453,20 @@
     <ClCompile Include="core\bus\engine\skeeto_key_event.cpp" />
     <!-- skeeto-core-clcompile:end -->
     <Resource Include="$(IntDir)skeeto_resources.res" />
-    <MenuSource Include="core\shared\skeeto_ui_en.inc;core\*.h;core\*.inc;core\menu\shell\*.h;core\menu\shell\*.inc;core\menu\pages\*.h;core\menu\pages\*.inl;core\hud\team\*.h;core\hud\world\*.h;core\hud\ammo\*.h;core\hud\satellite\*.h;core\clientux\combat\*.h;core\clientux\scan\*.h;core\clientux\listen\*.h;core\clientux\system\*.h;core\view\*.h;core\killfeed\*.h;core\killfeed\*.inl;core\tab\*.h;core\nativeui\*.h;core\ui_main\*.h;core\ui_esc\*.h;core\navigation\*.h;core\bus\*.h;core\bus\helpers\*.h;core\bus\commands\*.h;core\bus\skeeto_proxy.cpp;core\bus\skeeto_client_runtime.cpp"
+    <EnglishSource Include="core\shared\ui_en\*.inc" />
+    <UiIdHeader Include="@(EnglishSource->'core\shared\ui_ids\%(Filename).generated.h');core\shared\ui_ids\count.generated.h" />
+    <MenuSource Include="core\**\skeeto_*_menu.cpp;core\menu\shell\*.inl;core\menu\shell\skeeto_menu_input_runtime.cpp;core\menu\shell\skeeto_menu_paint_engine.cpp;core\view\skeeto_viewmodel_runtime.cpp;core\clientux\system\skeeto_bot_names.cpp;core\navigation\skeeto_navigation\supply_radar\runtime.h" />
+    <MenuSource Include="core\*.h;core\*.inc;core\menu\shell\*.h;core\menu\shell\*.inc;core\menu\pages\*.h;core\menu\pages\*.inl;core\hud\team\*.h;core\hud\world\*.h;core\hud\ammo\*.h;core\hud\satellite\*.h;core\clientux\combat\*.h;core\clientux\scan\*.h;core\clientux\listen\*.h;core\clientux\system\*.h;core\view\*.h;core\killfeed\*.h;core\killfeed\*.inl;core\tab\*.h;core\nativeui\*.h;core\ui_main\*.h;core\ui_esc\*.h;core\navigation\*.h;core\bus\*.h;core\bus\helpers\*.h;core\bus\commands\*.h;core\bus\skeeto_proxy.cpp;core\bus\skeeto_client_runtime.cpp"
                 Exclude="$(GeneratedVersion);$(GeneratedMenu);core\skeeto_version.generated.h;core\menu\shell\skeeto_menu_catalog.generated.inc" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <Target Name="InvalidateGeneratedCoreFiles"
           BeforeTargets="GenerateCoreVersion;GenerateCoreMenu">
     <Delete Files="$(IntDir)version.stamp" Condition="!Exists('$(GeneratedVersion)')" />
-    <Delete Files="$(IntDir)menu.stamp" Condition="!Exists('$(GeneratedMenu)') Or !Exists('$(GeneratedUiIds)')" />
+    <!-- Keep removals and renames visible even when no remaining input is newer. -->
+    <WriteLinesToFile File="$(IntDir)menu.inputs" Lines="@(EnglishSource);@(MenuSource)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <Delete Files="$(IntDir)menu.stamp" Condition="!Exists('%(UiIdHeader.Identity)')" />
+    <Delete Files="$(IntDir)menu.stamp" Condition="!Exists('$(GeneratedMenu)') Or !Exists('$(GeneratedUiIds)') Or !Exists('$(GeneratedEnglish)')" />
   </Target>
   <Target Name="GenerateCoreVersion" BeforeTargets="ClCompile"
           Inputs="$(VersionSource);$(ToolsDir)\generate_skeeto_version.py"
@@ -469,7 +476,7 @@
   </Target>
   <Target Name="GenerateCoreMenu" BeforeTargets="ClCompile"
           Condition="'$(SKEETO_SOURCES_VERIFIED)' != '1'"
-          Inputs="@(MenuSource);$(ToolsDir)\generate_menu_discovery.py;$(MSBuildProjectFullPath)"
+          Inputs="$(IntDir)menu.inputs;@(EnglishSource);@(MenuSource);$(ToolsDir)\generate_menu_discovery.py;$(ToolsDir)\ui_catalog.py;$(ToolsDir)\skeeto_core_paths.py;$(MSBuildProjectFullPath)"
           Outputs="$(IntDir)menu.stamp">
     <Exec Command="python &quot;$(ToolsDir)\generate_menu_discovery.py&quot;" />
     <Touch Files="$(IntDir)menu.stamp" AlwaysCreate="true" />

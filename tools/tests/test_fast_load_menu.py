@@ -45,6 +45,7 @@ native.FIXTURE = r'''
 #define _CRT_SECURE_NO_WARNINGS
 #include "clientux/loading/skeeto_fast_load.h"
 #include "shared/skeeto_ui_text.cpp"
+#include "shared/ui_ids/system.generated.h"
 #include "menu/shell/skeeto_menu_pages.h"
 #include <cstdio>
 #include <cstdlib>

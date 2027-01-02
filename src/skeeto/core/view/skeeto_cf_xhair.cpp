@@ -1,4 +1,5 @@
 #include "view/skeeto_cf_xhair.h"
+#include "shared/ui_ids/crosshair.generated.h"
 #include "shared/skeeto_animation_clock.h"
 
 #include "view/skeeto_cf_crosshair.h"

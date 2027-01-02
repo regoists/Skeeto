@@ -3,12 +3,12 @@
 #include "nativeui/skeeto_nativeui_menu.h"
 #include "bus/skeeto_proxy_bridge.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/interface.generated.h"
 #if !defined(SKEETO_CLIENT_RUNTIME_MENU_IDS)
 #include "menu/shell/skeeto_menu_pages.h"
 #endif
 
-struct GameUiMenuItem { UiId label; const wchar_t* chinese; int page; };
+struct GameUiMenuItem { UiToken label; const wchar_t* chinese; int page; };
 static constexpr GameUiMenuItem kGameUiMenuItems[] = {
 	{UiId::GameUiMainEntry, L"[1] 自定义主菜单UI 【进入设置】", kMenuPageMainMenuUi},
 	{UiId::GameUiEscEntry, L"[2] 自定义ESC菜单UI 【进入设置】", kMenuPageEscMenuUi},

@@ -1,4 +1,5 @@
 #include "chapstats/skeeto_chapstats_layout.h"
+#include "shared/ui_ids/statistics.generated.h"
 #include "panels/skeeto_panel_text_fit.h"
 #include "bus/skeeto_host.h"
 #include "hud/satellite/skeeto_hud.h"

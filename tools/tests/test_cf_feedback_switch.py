@@ -25,11 +25,7 @@ void EngClientCmd(const char*){}
 bool MenuSelectChoice(int){return true;}
 void CfFeedbackPreview(){}
 void CfFeedbackResetLayout(){}
-enum class UiId {
- CfHudEnabled,CfHudMode,CfHudScope,CfHudStarSize,CfHudFlight,CfHudChallengeStarSize,CfHudChallengeFlight,
- CfHudSideSize,CfHudSideX,CfHudSideY,CfHudEnergySize,CfHudEnergyX,CfHudEnergyY,
- CfHudBadgeSize,CfHudBadgeX,CfHudBadgeY,CfHudDefense,CfHudPreview,CfHudReset
-};
+#include "shared/ui_ids/feedback.generated.h"
 constexpr int kMenuItemsPerPage=9;
 template <typename Item, size_t N>
 static const Item* MenuRowAt(const Item (&items)[N], int subpage, int digit) {

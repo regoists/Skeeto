@@ -2,7 +2,8 @@ import _fixture_paths
 from pathlib import Path
 import tempfile
 import unittest
-from check_ui_text import format_args, read_catalog, validate_source
+from check_ui_text import format_args, validate_source
+from ui_catalog import load_labels
 
 
 class CatalogChecks(unittest.TestCase):
@@ -26,10 +27,10 @@ class CatalogChecks(unittest.TestCase):
     def test_prose_percent_and_urls_stay_intact(self):
         self.assertEqual(format_args('L"90% notice, 0% to 100%, (% of screen)"'), [])
         self.assertEqual(format_args('L"version %s"'), ['s'])
-        with tempfile.NamedTemporaryFile('w', encoding='utf-8', suffix='.inc', delete=False) as catalog:
-            catalog.write('SKEETO_UI(Hint, L"see https://example.test/a")\n')
-            path = catalog.name
-        self.assertEqual(read_catalog(Path(path)), {'Hint': 'L"see https://example.test/a"'})
+        with tempfile.TemporaryDirectory() as work:
+            path = Path(work) / "verbs.inc"
+            path.write_text('SKEETO_UI(Hint, L"see https://example.test/a")\n', encoding="utf-8")
+            self.assertEqual(load_labels(path.parent)[0].literal, 'L"see https://example.test/a"')
 
     def test_missing_entry_is_rejected(self):
         errors, _ = validate_source('UiText(UiId::Absent, L"返回")', {}, {})

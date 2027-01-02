@@ -2,7 +2,8 @@
 #include "menu/shell/skeeto_menu_row.h"
 #include <cwchar>
 #include "menu/shell/skeeto_menu_pages.h"
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/common.generated.h"
+#include "shared/ui_ids/menu.generated.h"
 
 // Shared menu list/paint helpers for feature-owned settings pages.
 int MenuChoiceDigit();

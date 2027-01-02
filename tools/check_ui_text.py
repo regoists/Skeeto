@@ -6,11 +6,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
-from skeeto_core_paths import CORE, locate
-WIDE = r'L"(?:\\.|[^"\\])*"(?:\s*L"(?:\\.|[^"\\])*")*'
+from skeeto_core_paths import CORE
+from ui_catalog import WIDE, load_labels
+
 FORMAT = re.compile(r'%(?:%|[-+ #0]*?(?:\d+|\*)?(?:\.(?:\d+|\*))?(?:I64|I32|hh|ll|[hljztLw])?[diuoxXfFeEgGaAcCsSpn])')
-# Deliberately blank labels. NavItem0 is the navigation item with no text.
-BLANK_LABELS = frozenset({'NavItem0'})
 TOKEN = re.compile(WIDE + r'|(?:u8)?"(?:\\.|[^"\\])*"|//[^\n]*|/\*[\s\S]*?\*/')
 
 def format_args(text):
@@ -23,17 +22,6 @@ def format_args(text):
         args.extend(['width'] * spec.count('*'))
         args.append(re.sub(r'^%[-+ #0]*[\d*]*(?:\.[\d*]+)?', '', spec))
     return args
-
-def read_catalog(path):
-    src = path.read_text(encoding='utf-8-sig')
-    src = TOKEN.sub(lambda m: '' if m.group().startswith(('//', '/*')) else m.group(), src)
-    rows = re.findall(r'SKEETO_UI\((\w+),\s*('+WIDE+r')\)', src)
-    result = {}
-    for key, value in rows:
-        if key in result: raise ValueError('duplicate token: '+key)
-        if value == 'L""' and key not in BLANK_LABELS: raise ValueError('empty translation: '+key)
-        result[key] = value
-    return result
 
 def uitext_calls(src):
     calls, start = [], 0
@@ -98,7 +86,7 @@ def validate_source(src, catalog, allowed):
 
 def check():
     core = CORE
-    catalog = read_catalog(locate('skeeto_ui_en.inc'))
+    catalog = {label.name: label.literal for label in load_labels()}
     exclusions = json.loads((ROOT / 'tools/ui_text_exclusions.json').read_text(encoding='utf-8'))
     errors = []
     used = set()

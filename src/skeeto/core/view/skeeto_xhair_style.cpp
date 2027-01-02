@@ -1,4 +1,5 @@
 #include "view/skeeto_xhair_style.h"
+#include "shared/ui_ids/crosshair.generated.h"
 #include "bus/skeeto_game_window.h"
 #include "view/skeeto_xhair_palette.h"
 #include "bus/skeeto_host.h"

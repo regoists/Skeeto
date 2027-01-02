@@ -7,7 +7,8 @@
 #include "ui_main/skeeto_mainui_slot_paint.h"
 #include "shared/skeeto_inline_edit.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/common.generated.h"
+#include "shared/ui_ids/main.generated.h"
 #include "shared/skeeto_ui_keys.h"
 
 #include <algorithm>

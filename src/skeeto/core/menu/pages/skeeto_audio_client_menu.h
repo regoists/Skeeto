@@ -1,4 +1,5 @@
 #pragma once
+#include "shared/ui_ids/audio.generated.h"
 #include "skeeto_version.generated.h"
 #include "clientux/system/skeeto_audio_modes.h"
 #include "menu/shell/skeeto_menu_page.h"

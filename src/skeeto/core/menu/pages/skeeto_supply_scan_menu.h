@@ -1,4 +1,5 @@
 #pragma once
+#include "shared/ui_ids/scan.generated.h"
 #include "menu/shell/skeeto_menu_row.h"
 #include "menu/pages/skeeto_interact_scan_menu.h"
 #include "clientux/scan/skeeto_acid_outline.h"
@@ -16,7 +17,7 @@ enum class SupplyScanMenuAction : unsigned char {
 	Toggle, AdjustRadius, AdjustHold, ColorHealth, ColorAmmo, ColorThrow, ColorWeapon, ToggleSound, ToggleFx,
 	AdjustLimit, OpenFilter, OpenHud,
 };
-struct SupplyScanMenuItem { UiId id; const wchar_t* text; SupplyScanMenuAction action; };
+struct SupplyScanMenuItem { UiToken id; const wchar_t* text; SupplyScanMenuAction action; };
 inline constexpr SupplyScanMenuItem kSupplyScanMenuItems[] = {
 	{UiId::SupplyScanToggle, L"[1] 物资扫描 %s", SupplyScanMenuAction::Toggle},
 	{UiId::SupplyScanRadius, L"[2] 扫描半径 【%d】", SupplyScanMenuAction::AdjustRadius},
@@ -47,7 +48,7 @@ inline const SupplyScanMenuItem* SupplyScanMenuItemAt(int subpage, int digit) {
 	return MenuRowAt(kSupplyScanMenuItems, subpage, digit);
 }
 
-struct SupplyScanFilterCatItem { UiId id; const wchar_t* text; int cat; };
+struct SupplyScanFilterCatItem { UiToken id; const wchar_t* text; int cat; };
 inline const SupplyScanFilterCatItem kSupplyScanFilterCatItems[] = {
 	{UiId::SupplyScanFilterMedical, L"[1] 医疗道具 【进入设置】", 0},
 	{UiId::SupplyScanFilterThrow, L"[2] 投掷物 【进入设置】", 1},

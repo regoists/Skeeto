@@ -8,7 +8,8 @@
 #include "hud/satellite/skeeto_hud.h"
 #include "shared/skeeto_animation_clock.h"
 #include "shared/skeeto_runtime.h"
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/common.generated.h"
+#include "shared/ui_ids/hud_status.generated.h"
 #include <Windows.h>
 #include <algorithm>
 #include <atomic>

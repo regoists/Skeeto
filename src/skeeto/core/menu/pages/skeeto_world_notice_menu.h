@@ -7,7 +7,8 @@
 #endif
 #include "bus/skeeto_proxy_bridge.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/common.generated.h"
+#include "shared/ui_ids/world.generated.h"
 #include "skeeto_version.generated.h"
 #include <Windows.h>
 
@@ -441,7 +442,7 @@ void TankRockNoticeMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitl
 }
 
 enum class BossPresenceAction { Tank, Witch, Scale, Reset };
-struct BossPresenceMenuItem { UiId id; const wchar_t* text; BossPresenceAction action; };
+struct BossPresenceMenuItem { UiToken id; const wchar_t* text; BossPresenceAction action; };
 inline constexpr BossPresenceMenuItem kBossPresenceMenuItems[] = {
 	{UiId::BossPresenceTank, L"[1] 显示 Tank 数量 %s", BossPresenceAction::Tank},
 	{UiId::BossPresenceWitch, L"[2] 显示 Witch 数量 %s", BossPresenceAction::Witch},

@@ -256,7 +256,7 @@
 #include "clientux/system/skeeto_spotlight.h"
 #include "navigation/skeeto_navigation.h"
 #include "skeeto_version.generated.h"
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/menu.generated.h"
 #include "view/skeeto_freecam.h"
 #include "shared/skeeto_local_draw_gate.h"
 #include "view/skeeto_fpb.h"

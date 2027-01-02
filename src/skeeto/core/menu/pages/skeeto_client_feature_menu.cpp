@@ -1,6 +1,7 @@
 #include "menu/pages/skeeto_client_feature_menu.h"
 #include "hud/world/skeeto_world_notice.h"
 #include "clientux/combat/skeeto_attack_attribution.h"
+#include "shared/ui_ids/client.generated.h"
 #include "settings/skeeto_client_visual_settings.h"
 #include "settings/skeeto_clientux_settings.h"
 #include "clientux/system/skeeto_bot_names.h"

@@ -7,12 +7,12 @@
 #endif
 #include "bus/skeeto_proxy_bridge.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/combat.generated.h"
 #include "skeeto_version.generated.h"
 #include <Windows.h>
 
 enum class HoldSemiMenuAction : unsigned char { Toggle, CycleRate, ToggleAac };
-struct HoldSemiMenuItem { UiId id; const wchar_t* text; HoldSemiMenuAction action; };
+struct HoldSemiMenuItem { UiToken id; const wchar_t* text; HoldSemiMenuAction action; };
 inline constexpr HoldSemiMenuItem kHoldSemiMenuItems[] = {
 	{UiId::TextHoldSemiSetupToggle, L"[1] 半自动武器按住连发 %s", HoldSemiMenuAction::Toggle},
 	{UiId::TextHoldSemiRateSub, L"[2] 合成频率档位 【%d-%d ms】", HoldSemiMenuAction::CycleRate},

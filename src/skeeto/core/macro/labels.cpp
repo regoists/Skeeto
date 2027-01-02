@@ -1,4 +1,5 @@
 #include "macro/studio.h"
+#include "shared/ui_ids/macro.generated.h"
 #include <Windows.h>
 
 namespace skmacro::editor {

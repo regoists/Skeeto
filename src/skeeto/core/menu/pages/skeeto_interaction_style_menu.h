@@ -1,5 +1,6 @@
 #pragma once
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/common.generated.h"
+#include "shared/ui_ids/hud_status.generated.h"
 #include "hud/shared/skeeto_interaction_skin.h"
 
 inline const wchar_t* InteractionStyleName(int style) {

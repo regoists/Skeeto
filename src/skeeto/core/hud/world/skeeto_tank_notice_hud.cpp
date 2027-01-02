@@ -7,7 +7,7 @@
 #include "hud/shared/skeeto_boss_skin.h"
 #include "bus/skeeto_host.h"
 #include "shared/skeeto_runtime.h"
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/world.generated.h"
 #include "menu/shell/skeeto_menu_pages.h"
 #include <algorithm>
 #include <Windows.h>

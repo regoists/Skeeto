@@ -1,7 +1,7 @@
 #include "menu/pages/skeeto_support.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "hud/ammo/skeeto_overlay_window.h"
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/menu.generated.h"
 
 #include <gdiplus.h>
 #include <shlwapi.h>

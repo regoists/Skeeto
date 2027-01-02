@@ -20,7 +20,7 @@
 #include "view/skeeto_xhair_style.h"
 #include "view/skeeto_xhair_engine.h"
 #include "view/skeeto_xhair_palette.h"
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/camera.generated.h"
 #include "settings/skeeto_settings_registry.h"
 
 #include <Windows.h>

@@ -56,7 +56,7 @@ static int MenuPageSubCount(int page){return page==kMenuPageViewModel?3:1;}
 static int NavMenuPageFirstSetting(int,int){return 0;}
 static void RadarMenuEnter(){}
 static void Log(const char*,...){}
-static UiId g_vmStatus=UiId::VmStatusInitial;
+static UiToken g_vmStatus=UiId::VmStatusInitial;
 static skviewmodel::Store g_vmStore{},g_vmIoStore{};
 static std::atomic<int> g_vmJob{0};
 static void ViewModelIoQueueSave(const skviewmodel::Store& store){g_vmIoStore=store;g_vmJob=2;}
@@ -224,7 +224,7 @@ class ViewmodelMenu(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         source = locate("skeeto_viewmodel_runtime.cpp").read_text(encoding="utf-8-sig")
-        chunks = ['#include <cmath>\n#include <cstring>\n#include <cwchar>\n#include <cstdio>\n#include <cstdlib>\n#include <cstdint>\n#include <atomic>\n#include "shared/skeeto_ui_text.cpp"\n#include "menu/shell/skeeto_menu_pages.h"\n#include "menu/shell/skeeto_menu_navigate.h"\n#include "view/skeeto_viewmodel_runtime.h"\n#include "view/skeeto_skviewmodel.h"']
+        chunks = ['#include <cmath>\n#include <cstring>\n#include <cwchar>\n#include <cstdio>\n#include <cstdlib>\n#include <cstdint>\n#include <atomic>\n#include "shared/skeeto_ui_text.cpp"\n#include "shared/ui_ids/camera.generated.h"\n#include "menu/shell/skeeto_menu_pages.h"\n#include "menu/shell/skeeto_menu_navigate.h"\n#include "view/skeeto_viewmodel_runtime.h"\n#include "view/skeeto_skviewmodel.h"']
         chunks.append(STUBS)
         chunks.append('struct ViewModelBinding g_vmBindings[2]{};')
         chunks.append(block(source, r"^static constexpr ViewModelMenuItem kViewModelMenuItems\[\]\s*=\s*\{") + ';')

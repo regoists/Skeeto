@@ -1,6 +1,6 @@
 #pragma once
 
-#include "shared/skeeto_ui_text.h"
+#include "shared/ui_ids/crosshair.generated.h"
 #include <Windows.h>
 
 inline constexpr int kXhairColorCount = 10;
