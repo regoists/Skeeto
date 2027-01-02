@@ -273,6 +273,7 @@
 #include "ui_main/skeeto_mainui_background.h"
 #include "platform/skeeto_inline_edit.h"
 #include "ui_main/skeeto_mainui_services.h"
+#include "ui_main/skeeto_mainui_current_server.h"
 #include "ui_main/skeeto_mainui_dispatch.h"
 #include "ui_main/skeeto_mainui_battle_capture.h"
 #include "ui_main/skeeto_mainui_editor.h"
@@ -933,10 +934,7 @@ static void TickPurePolicy(bool connected, bool ingame) {
 			LaserRoundRequestClear();
 			WorldTankPredictClear();
 			EscUiSetServerMax(0);
-			if (TryAcquireSRWLockExclusive(&g_mainUiServerLock)) {
-				g_mainUiCurrentServer = MainUiServerRecord{};
-				ReleaseSRWLockExclusive(&g_mainUiServerLock);
-			}
+			MainUiServerDisconnected();
 		}
 		wasConnected = false;
 		wasInGame = false;

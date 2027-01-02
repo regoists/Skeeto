@@ -20,17 +20,6 @@
 #include "bus/skeeto_game_window.h"
 #include "ui_main/skeeto_mainui_report.h"
 
-SRWLOCK g_mainUiServerLock=SRWLOCK_INIT;
-MainUiServerRecord g_mainUiCurrentServer{};
-
-bool MainUiTryReadCurrentServer(MainUiServerRecord& out) {
-    if (!TryAcquireSRWLockShared(&g_mainUiServerLock)) return false;
-    out = g_mainUiCurrentServer;
-    ReleaseSRWLockShared(&g_mainUiServerLock);
-    return true;
-}
-std::atomic_uint g_mainUiServerGeneration{0};
-
 char g_mainUiAvatarUri[kMainUiAvatarUriChars];
 
 namespace {

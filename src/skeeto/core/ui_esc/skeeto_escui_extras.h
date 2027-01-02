@@ -1,4 +1,5 @@
 #pragma once
+#include "ui_main/skeeto_mainui_current_server.h"
 #include "platform/skeeto_text_input.h"
 #include "bus/skeeto_world_state.h"
 #include "shared/ui_ids/escape.generated.h"
