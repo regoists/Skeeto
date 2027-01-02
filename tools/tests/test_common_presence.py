@@ -3,10 +3,6 @@ import _fixture_paths
 from test_support.harness import CORE
 
 hud = (CORE / "hud/satellite/skeeto_si_presence_hud.cpp").read_text(encoding="utf-8-sig")
-settings = (CORE / "settings/skeeto_memory_si_settings.cpp").read_text(encoding="utf-8-sig")
-assert "bool g_optSiPresenceCommon = false;" in settings
-assert "const bool showCommon = g_optSiPresenceCommon;" in hud
-assert 'SkeetoField("si_presence_hud_common", g_optSiPresenceCommon)' in settings
 assert 'DT_Infected' in hud
 assert hud.index('if (showCommon) cell(') < hud.index('if (showSmoker) cell(')
 
@@ -52,7 +48,8 @@ Table infectedTable{"DT_Infected"}, witchTable{"DT_Witch"};
 ClientClass infected{&infectedTable}, witch{&witchTable};
 ClientClass* entities[2048]{};
 unsigned handles[2048]{};
-bool g_optSiPresenceCommon = true;
+#include "hud/satellite/skeeto_si_presence_hud.h"
+static SiPresenceHudSettings siPresenceHud{};
 bool dormant[2048]{};
 bool nativeAvailable = true, g_hudPostMissionQuiet = false, loading = false;
 int nativeCount = 30, nativeCalls = 0, reads = 0, highest = 350;
@@ -66,6 +63,7 @@ unsigned EntGetRefHandle(void* p) { return *static_cast<unsigned*>(p); }
 bool ListenLiveCommonCount(int& result) { ++nativeCalls; result = nativeCount; return nativeAvailable; }
 """ + sample + color + native + r"""
 int main() {
+    siPresenceHud.common = true;
     entities[10] = &infected; handles[10] = 4096 + 10;
     entities[32] = &infected; dormant[32] = true; handles[32] = 4096 + 32;
     entities[62] = &witch; handles[62] = 4096 + 62;

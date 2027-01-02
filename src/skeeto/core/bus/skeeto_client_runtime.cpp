@@ -174,7 +174,6 @@
 #include "settings/skeeto_hud_gate_settings.h"
 #include "settings/skeeto_hud_visibility.h"
 #include "settings/skeeto_listen_local_settings.h"
-#include "settings/skeeto_memory_si_settings.h"
 #include "settings/skeeto_menu_shell_settings.h"
 #include "nativeui/skeeto_nativeui_runtime.h"
 #include "settings/skeeto_overlay_hud_settings.h"
@@ -303,8 +302,7 @@ static bool HudAnyCustomPaintWanted() {
 	if (LastMusicNoticeWanted()) return true;
 	if (CacheOffloadHudWanted()) return true;
 	if (HudSuitesWanted() || skeeto_nav::PresentationActive() || g_optElim || g_optClock || g_optSpeed || g_optTimer || g_optMapHud || g_optNetGraphHud || g_memoryHud.enabled
-		|| g_optSiPresenceTotal || g_optSiPresenceSmoker || g_optSiPresenceCommon
-		|| g_bossPresence.tank || g_bossPresence.witch) return true;
+		|| PresenceHudEnabled()) return true;
 	if (g_overlayHudSettings.AnyEnabled()) return true;
 	if (NativeWorldNamesWanted() || TeamWorldNamesWanted() || g_optTeamHud || (!g_worldHudRealism && g_optTeamWorldHud)
 		|| g_optWorldFriendlyFire || g_optWorldFriendlyFireDmgNum || g_capHudSettings.enabled || g_optReviveHud || g_optInteractHud

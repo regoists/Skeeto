@@ -135,8 +135,8 @@ static void CheckValues() {
          | (1 << HudPartInteraction) | (1 << HudPartWorldInteraction)));
     assert(HudPositionStep(false) == 5 && HudPositionStep(true) == 32 && HudPositionStep(true, 8) == 8);
     assert(g_bossPresence.tank && !g_bossPresence.witch && g_bossPresence.y == 220);
-    assert(!g_optSiPresenceTotal && !g_optSiPresenceSmoker && !g_optSiPresenceCommon && g_siPresenceHudAlign == 5);
-    assert(g_siPresenceHudOffX == -400 && g_siPresenceHudOffY == 86);
+    assert(!g_siPresenceHud.total && !g_siPresenceHud.smoker && !g_siPresenceHud.common && g_siPresenceHud.align == 5);
+    assert(g_siPresenceHud.x == -400 && g_siPresenceHud.y == 86);
     assert(!g_optVoiceHud && g_voiceHudAbs && g_voiceHudOffX == 7680);
     assert(g_voiceHudOffY == 0 && g_voiceHudFont == 10 && g_voiceHudScale == 200);
     assert(!strcmp(g_parrySoundSelected, "skeeto/parry/wood hit.wav"));
@@ -253,7 +253,7 @@ int main() {
         HudSuiteMask(HudSuite::Orbit) = 42;
         HudSuiteMask(HudSuite::Koi) = 67;
         HudSuiteMask(HudSuite::DeadPrint) = kHudSuitePartsAll ^ parts;
-        g_optSiPresenceCommon = enabled;
+        SkeetoSettingsLoadLine(enabled ? "si_presence_hud_common=1" : "si_presence_hud_common=0");
         TankRockPathSetEnabled(enabled);
         SettingsFileSave writer(path);
         assert(writer.Stream() && Save(writer));
@@ -264,7 +264,7 @@ int main() {
         Load(path);
         assert(TankRockPathEnabled() == enabled);
         assert(g_hudSuite == (enabled ? HudSuite::DeadPrint : HudSuite::Orbit) && HudSuiteMask(HudSuite::Koi) == 67 && HudSuiteMask(HudSuite::Orbit) == 42 && HudSuiteMask(HudSuite::DeadPrint) == (kHudSuitePartsAll ^ parts));
-        assert(HudSuiteMask(HudSuite::Signal) == parts && g_optSiPresenceCommon == enabled);
+        assert(HudSuiteMask(HudSuite::Signal) == parts && g_siPresenceHud.common == enabled);
     }
     g_hudSuite = HudSuite::Koi;
     {
@@ -324,14 +324,33 @@ int main() {
     assert(!TankRockPathEnabled());
     assert(HudPositionStep(false) == 1);
     assert(!g_bossPresence.tank && !g_bossPresence.witch && g_bossPresence.y == 182);
-    assert(!g_memoryHud.enabled && !g_optSiPresenceTotal && !g_optSiPresenceSmoker && !g_optSiPresenceCommon && !g_optVoiceHud);
-    assert(g_memoryHud.x == 24 && g_siPresenceHudOffY == 86 && g_voiceHudFont == 16);
+    assert(!g_memoryHud.enabled && !g_siPresenceHud.total && !g_siPresenceHud.smoker && !g_siPresenceHud.common && !g_optVoiceHud);
+    assert(g_memoryHud.x == 24 && g_siPresenceHud.y == 86 && g_voiceHudFont == 16);
     // No-file startup returns after reset without running any load finalizers.
     SkeetoSettingsLoadLine("memory_hud_font=72");
     ClampMemoryHud();
     assert(g_memoryHud.font == 72);
     SkeetoSettingsResetAll();
     assert(g_memoryHud.font == 18 && g_memoryHud.scale == 100);
+    assert(!PresenceHudEnabled() && g_siPresenceHud.font == 18 && g_bossPresence.font == 18);
+    SkeetoSettingsLoadLine("si_presence_hud_boss_tank=1");
+    assert(PresenceHudEnabled() && !g_siPresenceHud.total);
+    SkeetoSettingsLoadLine("si_presence_hud_boss_tank=0");
+    SkeetoSettingsLoadLine("si_presence_hud_common=1");
+    assert(PresenceHudEnabled() && !g_bossPresence.tank);
+    BossPresenceHudApplyEdit(BossPresenceEdit::Scale, 1);
+    SiPresenceHudApplyEdit(SiPresenceHudEdit::AdjustFont, -1);
+    assert(g_bossPresence.scale == 105 && g_bossPresence.font == 18);
+    assert(g_siPresenceHud.scale == 100 && g_siPresenceHud.font == 16);
+    SkeetoSettingsLoadLine("si_presence_hud_boss_absolute=1");
+    SkeetoSettingsLoadLine("si_presence_hud_boss_x=940");
+    SiPresenceHudApplyEdit(SiPresenceHudEdit::ResetPosition, 0);
+    assert(g_bossPresence.absolute && g_bossPresence.x == 940);
+    BossPresenceHudApplyEdit(BossPresenceEdit::Reset, 0);
+    assert(!g_bossPresence.absolute && g_bossPresence.x == 0 && g_bossPresence.y == 182);
+    assert(g_bossPresence.scale == 105 && g_siPresenceHud.font == 16 && presenceResets == 0);
+    SiPresenceHudApplyEdit(SiPresenceHudEdit::ToggleCommon, 0);
+    assert(!PresenceHudEnabled() && presenceResets == 1);
 
     assert(!g_capHudSettings.enabled && g_capHudSettings.offsetY == 72 && g_capHudSettings.layoutFont == 20);
     Write(path, "caphud=0\nCAPHUD=1\ncaphud_font=29\n");
@@ -513,16 +532,22 @@ def main():
     body = body.replace("HOST_DISPATCH_LOOP", host_loop).replace("HUD_DISPATCH", calls)
     memory = locate("skeeto_memory_hud.cpp").read_text(encoding="utf-8-sig")
     memory_settings = memory[memory.index("static MemoryHudSettings memoryHud"):memory.index("static SurfOwnedHudFont memoryHudFontSlot")]
+    presence = locate("skeeto_si_presence_hud.cpp").read_text(encoding="utf-8-sig")
+    presence_settings = presence[presence.index("static SiPresenceHudSettings siPresenceHud"):presence.index("static SurfOwnedHudFont siPresenceHudFontSlot")]
     source = "\n".join((
         '#include <cassert>\n#include <cstring>\n#include <string>',
         '#include "hud/shared/skeeto_hud_layout.h"',
-        '#include "bus/helpers/skeeto_surf_helpers.h"\n#include "settings/skeeto_memory_si_settings.h"',
+        '#include "bus/helpers/skeeto_surf_helpers.h"\n#include "hud/satellite/skeeto_si_presence_hud.h"',
         '#include "settings/skeeto_settings_registry.h"\n#include "hud/satellite/skeeto_stock_hud.h"',
         '#include "settings/skeeto_chapstats_settings.h"\n#include "hud/world/skeeto_tank_rock_path.h"',
         '#include "settings/skeeto_settings_file_save.h"\n#include "settings/skeeto_cap_hud_settings.h"\n#include "settings/skeeto_settings_file_read.h"\n#include "settings/skeeto_elim_hud_settings.h"',
         '#include "settings/skeeto_hud_gate_settings.h"',
         '#include "settings/skeeto_hud_visibility.h"',
-        '#include "hud/satellite/skeeto_memory_hud.h"\n#include <algorithm>', memory_settings,
+        '#include "hud/satellite/skeeto_memory_hud.h"\n#include <algorithm>', memory_settings, presence_settings,
+        '#include "shared/skeeto_bounded_step.h"',
+        'static int presenceResets; void SiPresenceHudRequestReset() { ++presenceResets; }',
+        block(presence, r"^void SiPresenceHudApplyEdit\("),
+        block(presence, r"^void BossPresenceHudApplyEdit\("),
         'bool SurfGetScreenSize(int*, int*) { assert(false); return false; }',
         "static StockHudOptions g_stockHud{};", stock_settings,
         "\n".join(voice_defs), "static void VoiceHudClear() {}",
@@ -537,7 +562,7 @@ def main():
         exe = work / "fixture.exe"
         modules = ("skeeto_hud_layout.cpp", "skeeto_settings_file_read.cpp", "skeeto_cap_hud_settings.cpp",
                    "skeeto_chapstats_settings.cpp", "skeeto_panel_style.cpp", "skeeto_ui_text.cpp",
-                   "skeeto_memory_si_settings.cpp", "skeeto_hud_gate_settings.cpp", "skeeto_elim_hud_settings.cpp",
+                   "skeeto_hud_gate_settings.cpp", "skeeto_elim_hud_settings.cpp",
                    "skeeto_settings_registry.cpp", "skeeto_settings_fields.cpp",
                    "skeeto_settings_file_save.cpp",
                    "skeeto_audio_modes.cpp", "skeeto_tank_rock_path_settings.cpp")

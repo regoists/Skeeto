@@ -11,7 +11,9 @@
 #include "bus/helpers/skeeto_memread.h"
 #include <algorithm>
 #include <cstring>
-#include "settings/skeeto_memory_si_settings.h"
+#include "settings/skeeto_settings_registry.h"
+#include "shared/skeeto_bounded_step.h"
+#include <atomic>
 #include "platform/skeeto_player_resource.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "bus/skeeto_world_state.h"
@@ -23,18 +25,112 @@
 #include "shared/skeeto_runtime.h"
 #include "hud/shared/skeeto_hud_finish.h"
 
-static SurfOwnedHudFont siPresenceHudFontSlot;
-static SurfOwnedHudFont siPresenceHudBigFontSlot;
-
 #include <cstdio>
 #include <cwchar>
 
+static SiPresenceHudSettings siPresenceHud{};
+static BossPresenceSettings bossPresence{};
+const SiPresenceHudSettings& g_siPresenceHud = siPresenceHud;
+const BossPresenceSettings& g_bossPresence = bossPresence;
+
+bool PresenceHudEnabled() {
+	return siPresenceHud.total || siPresenceHud.smoker || siPresenceHud.common || bossPresence.tank || bossPresence.witch;
+}
+
+void ClampSiPresenceHud() {
+	auto& boss = bossPresence;
+	ClampHudAbsCoord(boss.absolute, &boss.x, &boss.y, -400, 600);
+	HudClampFont(&boss.font);
+	boss.scale = HudClampScale(boss.scale);
+	siPresenceHud.align = std::clamp(siPresenceHud.align, 0, 5);
+	ClampHudAbsCoord(siPresenceHud.absolute, &siPresenceHud.x, &siPresenceHud.y, -400, 600);
+	HudClampFont(&siPresenceHud.font);
+	siPresenceHud.scale = HudClampScale(siPresenceHud.scale);
+}
+
+static const SkeetoSettingsField kSiPresenceFields[] = {
+	SkeetoField("si_presence_hud_boss_tank", bossPresence.tank),
+	SkeetoField("si_presence_hud_boss_witch", bossPresence.witch),
+	SkeetoField("si_presence_hud_boss_absolute", bossPresence.absolute),
+	SkeetoField("si_presence_hud_boss_x", bossPresence.x),
+	SkeetoField("si_presence_hud_boss_y", bossPresence.y),
+	SkeetoField("si_presence_hud_boss_font", bossPresence.font),
+	SkeetoField("si_presence_hud_boss_scale", bossPresence.scale),
+	SkeetoField("si_presence_hud_total", siPresenceHud.total),
+	SkeetoField("si_presence_hud_smoker", siPresenceHud.smoker),
+	SkeetoField("si_presence_hud_common", siPresenceHud.common),
+	SkeetoField("si_presence_hud_abs", siPresenceHud.absolute),
+	SkeetoField("si_presence_hud_align", siPresenceHud.align),
+	SkeetoField("si_presence_hud_offset_x", siPresenceHud.x),
+	SkeetoField("si_presence_hud_offset_y", siPresenceHud.y),
+	SkeetoField("si_presence_hud_font", siPresenceHud.font),
+	SkeetoField("si_presence_hud_scale", siPresenceHud.scale),
+};
+
+struct SiPresenceSettingsReg {
+	SiPresenceSettingsReg() {
+		SkeetoSettingsRegisterFields("si_presence_hud", kSiPresenceFields, nullptr, nullptr, true);
+	}
+};
+static SiPresenceSettingsReg g_siPresenceSettingsReg;
+
+static SurfOwnedHudFont siPresenceHudFontSlot;
+static SurfOwnedHudFont siPresenceHudBigFontSlot;
+
+void SiPresenceHudApplyEdit(SiPresenceHudEdit edit, int direction) {
+	auto& hud = siPresenceHud;
+	switch (edit) {
+	case SiPresenceHudEdit::ToggleTotal: hud.total = !hud.total; break;
+	case SiPresenceHudEdit::ToggleSmoker: hud.smoker = !hud.smoker; break;
+	case SiPresenceHudEdit::ToggleCommon: hud.common = !hud.common; break;
+	case SiPresenceHudEdit::AdjustScale:
+		hud.scale = ClampAdd(hud.scale, direction * kHudScaleStep, kHudScaleMin, kHudScaleMax);
+		return;
+	case SiPresenceHudEdit::AdjustFont:
+		hud.font = ClampAdd(hud.font, direction * kHudFontStep, kHudFontMin, kHudFontMax);
+		return;
+	case SiPresenceHudEdit::ResetPosition: {
+		constexpr SiPresenceHudSettings defaults;
+		hud.align = defaults.align;
+		hud.absolute = defaults.absolute;
+		hud.x = defaults.x;
+		hud.y = defaults.y;
+		break;
+	}
+	}
+	if (!PresenceHudEnabled()) SiPresenceHudRequestReset();
+	ClampSiPresenceHud();
+}
+
+void BossPresenceHudApplyEdit(BossPresenceEdit edit, int direction) {
+	auto& boss = bossPresence;
+	switch (edit) {
+	case BossPresenceEdit::Tank: boss.tank = !boss.tank; break;
+	case BossPresenceEdit::Witch: boss.witch = !boss.witch; break;
+	case BossPresenceEdit::Scale:
+		boss.scale = ClampAdd(boss.scale, direction * kHudScaleStep, kHudScaleMin, kHudScaleMax);
+		return;
+	case BossPresenceEdit::Font:
+		boss.font = ClampAdd(boss.font, direction * kHudFontStep, kHudFontMin, kHudFontMax);
+		return;
+	case BossPresenceEdit::Reset: {
+		constexpr BossPresenceSettings defaults;
+		boss.absolute = defaults.absolute;
+		boss.x = defaults.x;
+		boss.y = defaults.y;
+		break;
+	}
+	}
+	if (!PresenceHudEnabled()) SiPresenceHudRequestReset();
+}
+
 // Paint owns the sample and font caches. Event/level paths publish only a reset.
-static DWORD g_siPresenceHudSampleAt = 0;
-static int g_siPresenceTanks = 0;
-static int g_siPresenceTotal = 0;
-static int g_siPresenceSmokers = 0;
-static bool g_siPresenceHaveSample = false;
+struct SpecialInfectedSample {
+	DWORD at = 0;
+	int total = 0, smokers = 0, tanks = 0;
+	bool valid = false;
+};
+static SpecialInfectedSample infectedSample;
 static std::atomic<bool> g_siPresenceResetPending{false};
 
 namespace {
@@ -66,7 +162,7 @@ static void SiPresenceCommonClearDeaths() {
 }
 
 void SiPresenceHudOnCommonDeath(int victim) {
-	if (!g_optSiPresenceCommon || !g_entlist || victim <= 0 || victim >= kCommonSlots || g_hudPostMissionQuiet)
+	if (!siPresenceHud.common || !g_entlist || victim <= 0 || victim >= kCommonSlots || g_hudPostMissionQuiet)
 		return;
 	if (!IsCommonNetClass(EntClientClass(victim))) return;
 	const unsigned handle = static_cast<unsigned>(EntGetRefHandle(EntGet(victim)));
@@ -172,10 +268,9 @@ static void SiPresenceCommonSample(bool enabled, bool host, DWORD now, bool witc
 
 void SiPresenceHudResetSample() {
 	SiPresenceCommonReset();
-    g_siPresenceHudSampleAt = 0;
-    g_siPresenceHaveSample = false;
-    g_siPresenceTanks = g_siPresenceTotal = g_siPresenceSmokers = 0;
+	infectedSample = {};
 }
+
 static void SiPresenceHudSampleImpl() {
 	// Boundary invalidation precedes the 500ms throttle and any resource reads.
 	// Round-end PlayerResource can still report last-round live infected.
@@ -184,9 +279,8 @@ static void SiPresenceHudSampleImpl() {
 		return;
 	}
 	const DWORD now = GetTickCount();
-	if (g_siPresenceHudSampleAt && now - g_siPresenceHudSampleAt < 500u) return;
-	g_siPresenceHudSampleAt = now;
-	g_siPresenceHaveSample = false;
+	if (infectedSample.at && now - infectedSample.at < 500u) return;
+	infectedSample = {now};
 	void* pr = TabPrFindInfectedResource();
 	int total = 0, smokers = 0, tanks = 0;
 	auto count = [&](int zc) {
@@ -201,34 +295,26 @@ static void SiPresenceHudSampleImpl() {
 			if (row.team != 3 || row.alive == 0 || row.ghost != 0) continue;
 			count(row.zombieClass);
 		}
-		g_siPresenceTanks = tanks;
-		g_siPresenceTotal = total;
-		g_siPresenceSmokers = smokers;
-		g_siPresenceHaveSample = true;
-		return;
+	} else {
+		// Fallback: entity slots (PVS-sensitive).
+		if (g_offTeam < 0 || g_offTeam > 0x4000
+			|| g_offZombieClass < 0 || g_offZombieClass > 0x4000
+			|| g_offLifeState < 0 || g_offLifeState > 0x4000
+			|| g_offIsGhost < 0 || g_offIsGhost > 0x4000) return;
+		for (int i = 1; i <= 32; ++i) {
+			void* e = EntGet(i);
+			if (!EntReadable(e) || !EntNetworkable(i)) continue;
+			const int* team = (const int*)((const uint8_t*)e + g_offTeam);
+			const int* zc = (const int*)((const uint8_t*)e + g_offZombieClass);
+			const uint8_t* life = (const uint8_t*)e + g_offLifeState;
+			const uint8_t* ghost = (const uint8_t*)e + g_offIsGhost;
+			if (!PtrCommitted(team) || !PtrCommitted(zc)
+				|| !PtrCommitted(life) || !PtrCommitted(ghost)) continue;
+			if (*team != 3 || *life != 0 || *ghost != 0) continue;
+			count(*zc);
+		}
 	}
-
-	// Fallback: entity slots (PVS-sensitive).
-	if (g_offTeam < 0 || g_offTeam > 0x4000
-		|| g_offZombieClass < 0 || g_offZombieClass > 0x4000
-		|| g_offLifeState < 0 || g_offLifeState > 0x4000
-		|| g_offIsGhost < 0 || g_offIsGhost > 0x4000) return;
-	for (int i = 1; i <= 32; ++i) {
-		void* e = EntGet(i);
-		if (!EntReadable(e) || !EntNetworkable(i)) continue;
-		const int* team = (const int*)((const uint8_t*)e + g_offTeam);
-		const int* zc = (const int*)((const uint8_t*)e + g_offZombieClass);
-		const uint8_t* life = (const uint8_t*)e + g_offLifeState;
-		const uint8_t* ghost = (const uint8_t*)e + g_offIsGhost;
-		if (!PtrCommitted(team) || !PtrCommitted(zc)
-			|| !PtrCommitted(life) || !PtrCommitted(ghost)) continue;
-		if (*team != 3 || *life != 0 || *ghost != 0) continue;
-		count(*zc);
-	}
-	g_siPresenceTanks = tanks;
-	g_siPresenceTotal = total;
-	g_siPresenceSmokers = smokers;
-	g_siPresenceHaveSample = true;
+	infectedSample = {now, total, smokers, tanks, true};
 }
 
 void SiPresenceHudRequestReset() {
@@ -243,8 +329,8 @@ void SiPresenceHudPumpReset() {
 }
 
 void SiPresenceHudNudgeScreen(int dx, int dy) {
-	HudNudgeAbs(&g_siPresenceHudAbs, &g_siPresenceHudOffX, &g_siPresenceHudOffY,
-		g_siPresenceHudAlign, dx, dy);
+	HudNudgeAbs(&siPresenceHud.absolute, &siPresenceHud.x, &siPresenceHud.y,
+		siPresenceHud.align, dx, dy);
 }
 
 static COLORREF SiPresenceCommonColor(int count) {
@@ -270,16 +356,16 @@ static COLORREF SiPresenceSmokerColor(int count) {
 }
 
 void BossPresenceHudNudgeScreen(int dx, int dy) {
-	auto& b = g_bossPresence;
+	auto& b = bossPresence;
 	HudNudgeAbs(&b.absolute, &b.x, &b.y, 4, dx, dy);
 }
 
 static void BossPresenceHudPaint(int sw, int sh, bool preview) {
 	static SurfOwnedHudFont labelSlot, valueSlot;
-	auto& b = g_bossPresence;
+	auto& b = bossPresence;
 	const bool demo = preview && !b.tank && !b.witch;
 	const bool tank = b.tank || demo, witch = b.witch || demo;
-	const int sc = HudClampScale(b.scale);
+	const int sc = b.scale;
 	const int smallPx = HudScalePx(b.font, sc), valuePx = HudScalePx(b.font + 10, sc);
 	const auto label = HudAcquireLayoutFont(smallPx, labelSlot, 700);
 	const auto number = HudAcquireLayoutFont(valuePx, valueSlot, 800);
@@ -310,41 +396,41 @@ static void BossPresenceHudPaint(int sw, int sh, bool preview) {
 		if (value > 1) SurfFill(right - rail, bottom - HudScalePx(2, sc), right, bottom);
 		x += width + gap;
 	};
-	if (tank) draw(L"TANK", demo ? 1 : g_siPresenceHaveSample ? g_siPresenceTanks : -1,
+	if (tank) draw(L"TANK", demo ? 1 : infectedSample.valid ? infectedSample.tanks : -1,
 		RGB(255, 188, 86), RGB(255, 86, 72));
 	if (witch) draw(L"WITCH", demo ? 2 : commonPresence.witchValue,
 		RGB(212, 170, 255), RGB(255, 94, 179));
 }
 
 HudInfectedCounts SiPresenceHudCounts() {
-	return {g_siPresenceHaveSample ? g_siPresenceTotal : -1,
-		g_siPresenceHaveSample ? g_siPresenceTanks : -1, commonPresence.witchValue};
+	return {infectedSample.valid ? infectedSample.total : -1,
+		infectedSample.valid ? infectedSample.tanks : -1, commonPresence.witchValue};
 }
 
 void SiPresenceHudPaint(int page, int bossPage, bool suiteCounts) {
 	const bool preview = HudMenuPage(page);
-	const bool si = HudWantsDraw(g_optSiPresenceTotal || g_optSiPresenceSmoker || g_optSiPresenceCommon, page);
-	const bool boss = HudWantsDraw(g_bossPresence.tank || g_bossPresence.witch, bossPage);
+	const bool si = HudWantsDraw(siPresenceHud.total || siPresenceHud.smoker || siPresenceHud.common, page);
+	const bool boss = HudWantsDraw(bossPresence.tank || bossPresence.witch, bossPage);
 	if (!suiteCounts && !si && !boss) return;
 	if (!g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()) return;
 	if (!g_engine || !EngInGame() || !MenuEnsureSurf()) return;
-	if (suiteCounts || (si && (g_optSiPresenceTotal || g_optSiPresenceSmoker)) || (boss && g_bossPresence.tank))
+	if (suiteCounts || (si && (siPresenceHud.total || siPresenceHud.smoker)) || (boss && bossPresence.tank))
 		SiPresenceHudSampleImpl();
-	const bool commons = si && g_optSiPresenceCommon;
-	SiPresenceCommonSample(commons, commons && ListenIsHost(), GetTickCount(), suiteCounts || (boss && g_bossPresence.witch));
+	const bool commons = si && siPresenceHud.common;
+	SiPresenceCommonSample(commons, commons && ListenIsHost(), GetTickCount(), suiteCounts || (boss && bossPresence.witch));
 	if (!si && !boss) return;
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh)) return;
 	if (boss) BossPresenceHudPaint(sw, sh, HudMenuPage(bossPage));
 	if (!si) return;
-	const bool showTotal = g_optSiPresenceTotal || preview;
-	const bool showSmoker = g_optSiPresenceSmoker || preview;
-	const bool showCommon = g_optSiPresenceCommon;
+	const bool showTotal = siPresenceHud.total || preview;
+	const bool showSmoker = siPresenceHud.smoker || preview;
+	const bool showCommon = siPresenceHud.common;
 	const int cells = int(showTotal) + int(showSmoker) + int(showCommon);
 	if (cells <= 0) return;
-	const int sc = HudClampScale(g_siPresenceHudScale);
-	const int titleSize = HudScalePx(g_siPresenceHudLayoutFont, sc);
-	const int numberSize = HudScalePx(g_siPresenceHudLayoutFont + 12, sc);
+	const int sc = siPresenceHud.scale;
+	const int titleSize = HudScalePx(siPresenceHud.font, sc);
+	const int numberSize = HudScalePx(siPresenceHud.font + 12, sc);
 	const unsigned long labelFont = HudAcquireLayoutFont(titleSize, siPresenceHudFontSlot, 700);
 	const unsigned long bigFont = HudAcquireLayoutFont(numberSize, siPresenceHudBigFontSlot, 800);
 	if (!labelFont || !bigFont) return;
@@ -360,12 +446,12 @@ void SiPresenceHudPaint(int page, int bossPage, bool suiteCounts) {
 		strip[n++] = {label, value, width, tint(value)};
 		panelW += width;
 	};
-	if (showTotal) cell(UiText(UiId::Text_b1024cf3, L"特感"), g_siPresenceHaveSample ? g_siPresenceTotal : -1, 4, SiPresenceTotalColor);
+	if (showTotal) cell(UiText(UiId::Text_b1024cf3, L"特感"), infectedSample.valid ? infectedSample.total : -1, 4, SiPresenceTotalColor);
 	if (showCommon) cell(UiText(UiId::SiPresenceCommon, L"普感"), commonPresence.value, 18, SiPresenceCommonColor);
-	if (showSmoker) cell(UiText(UiId::SiPresenceSmoker, L"舌头"), g_siPresenceHaveSample ? g_siPresenceSmokers : -1, 1, SiPresenceSmokerColor);
+	if (showSmoker) cell(UiText(UiId::SiPresenceSmoker, L"舌头"), infectedSample.valid ? infectedSample.smokers : -1, 1, SiPresenceSmokerColor);
 	int x = 0, y = 0;
-	HudFinalizePos(&g_siPresenceHudAbs, &g_siPresenceHudOffX, &g_siPresenceHudOffY,
-		g_siPresenceHudAlign, sw, sh, panelW, panelH, &x, &y);
+	HudFinalizePos(&siPresenceHud.absolute, &siPresenceHud.x, &siPresenceHud.y,
+		siPresenceHud.align, sw, sh, panelW, panelH, &x, &y);
 	for (int i = 0; i < n; ++i) {
 		const Cell& c = strip[i];
 		skfinish::Plate(x, y, c.width, panelH, c.color, 142);

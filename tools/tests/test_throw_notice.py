@@ -146,9 +146,12 @@ static void CandidateTests(){
 }
 '''
     fixture+=f'#include "{resource_path}"\n'
+    fixture+=function(si_source,"struct SpecialInfectedSample {")+";\n"
+    fixture+="static SpecialInfectedSample infectedSample{10000,4,2,0,true};\n"
     fixture+=r'''
-static int g_siPresenceTanks=0,g_siPresenceTotal=4,g_siPresenceSmokers=2;static bool g_siPresenceHaveSample=true;
-static DWORD g_siPresenceHudSampleAt=10000;static bool g_hudPostMissionQuiet=false;
+#include "hud/satellite/skeeto_si_presence_hud.h"
+static bool g_hudPostMissionQuiet=false;
+static struct { int witchValue = -1; } commonPresence;
 static std::atomic_bool g_siPresenceResetPending{false};
 static void SiPresenceCommonReset() {}
 static void SiPresenceCommonClearDeaths() {}
@@ -180,6 +183,7 @@ bool TabPrRead(void*,TabPrField field,int slot,int* out){*out=slots[slot][TabPrF
     fixture+=function(si_source,"void SiPresenceHudRequestReset() {")+"\n"
     fixture+=function(si_source,"void SiPresenceHudPumpReset() {")+"\n"
     fixture+=function(si_source,"static void SiPresenceHudSampleImpl() {")+"\n"
+    fixture+=function(si_source,"HudInfectedCounts SiPresenceHudCounts() {")+"\n"
     fields_begin=resource.index("struct TabPrArr")
     fields_end=resource.index("static int g_tbOffHumanSpecUid",fields_begin)
     fixture+=resource[fields_begin:fields_end].replace("static bool g_tbPrOffsDone = false;\n", "")
@@ -276,27 +280,39 @@ int main(){
     fakeNow+=5000u;LaserRoundNoticeTick();require(g_laserRoundShowUntil,"notice survives rollover before deadline");
     fakeNow+=5001u;LaserRoundNoticeTick();require(!g_laserRoundShowUntil,"notice expires correctly after rollover");
     g_optLaserRoundNotice=false;LaserRoundNoticeTick();
-    g_hudPostMissionQuiet=true;g_siPresenceHudSampleAt=fakeNow;
-    SiPresenceHudSampleImpl();require(!g_siPresenceTotal&&!g_siPresenceSmokers&&!g_siPresenceHaveSample&&!g_siPresenceHudSampleAt,"wipe clears both counts before the sampling throttle");
-    g_siPresenceTotal=7;SiPresenceHudSampleImpl();require(!g_siPresenceTotal,"quiet cannot refill stale resource data");
-    g_hudPostMissionQuiet=false;SiPresenceHudSampleImpl();require(g_siPresenceHudSampleAt==fakeNow,"next round resumes sampling");
+    g_hudPostMissionQuiet=true;infectedSample.at=fakeNow;
+    SiPresenceHudSampleImpl();require(!infectedSample.total&&!infectedSample.smokers&&!infectedSample.valid&&!infectedSample.at,"wipe clears both counts before the sampling throttle");
+    infectedSample.total=7;SiPresenceHudSampleImpl();require(!infectedSample.total,"quiet cannot refill stale resource data");
+    g_hudPostMissionQuiet=false;SiPresenceHudSampleImpl();require(infectedSample.at==fakeNow,"next round resumes sampling");
     for(int i=5;i<=7;++i){slots[i][0]=3;slots[i][1]=1;slots[i][2]=2;slots[i][4]=1;}
-    fakeNow+=500;SiPresenceHudSampleImpl();require(g_siPresenceTotal==3&&g_siPresenceHaveSample,"three connected live Boomers count");
+    fakeNow+=500;SiPresenceHudSampleImpl();require(infectedSample.total==3&&infectedSample.valid,"three connected live Boomers count");
     slots[7][2]=8;fakeNow+=500;SiPresenceHudSampleImpl();
-    require(g_siPresenceTotal==2&&g_siPresenceTanks==1,"Tank is separate from regular SI");
+    require(infectedSample.total==2&&infectedSample.tanks==1,"Tank is separate from regular SI");
     for(int i=5;i<=7;++i)slots[i][4]=0;
-    fakeNow+=500;SiPresenceHudSampleImpl();require(g_siPresenceTotal==0&&g_siPresenceHaveSample,"restart stale alive/class fields cannot count disconnected slots");
-    slots[6][4]=1;slots[6][2]=1;fakeNow+=500;SiPresenceHudSampleImpl();require(g_siPresenceTotal==1&&g_siPresenceSmokers==1,"reconnected slot resumes counting");
-    g_paintLoading=true;g_siPresenceTotal=5;SiPresenceHudSampleImpl();require(!g_siPresenceTotal,"loading clears count residue");
-    require(!g_siPresenceHaveSample,"loading invalidates the presentation sample");
+    fakeNow+=500;SiPresenceHudSampleImpl();require(infectedSample.total==0&&infectedSample.valid,"restart stale alive/class fields cannot count disconnected slots");
+    slots[6][4]=1;slots[6][2]=1;fakeNow+=500;SiPresenceHudSampleImpl();require(infectedSample.total==1&&infectedSample.smokers==1,"reconnected slot resumes counting");
+    g_paintLoading=true;infectedSample.total=5;SiPresenceHudSampleImpl();require(!infectedSample.total,"loading clears count residue");
+    require(!infectedSample.valid,"loading invalidates the presentation sample");
     g_paintLoading=false;fallbackActive=true;playerResourceAvailable=false;
     fallback[1]={3,1,0,0};fallback[2]={3,8,0,0};fallback[3]={3,1,0,1};fallback[4]={3,4,1,0};
     SiPresenceHudSampleImpl();
-    require(g_siPresenceTotal==1&&g_siPresenceTanks==1&&g_siPresenceSmokers==1&&g_siPresenceHaveSample,"entity fallback excludes ghosts and dead slots");
-    SiPresenceHudRequestReset();require(g_siPresenceHaveSample,"event publication does not touch the Paint snapshot");
-    SiPresenceHudPumpReset();require(!g_siPresenceHaveSample&&!g_siPresenceHudSampleAt,"Paint consumes a pending reset");
+    require(infectedSample.total==1&&infectedSample.tanks==1&&infectedSample.smokers==1&&infectedSample.valid,"entity fallback excludes ghosts and dead slots");
+    SiPresenceHudRequestReset();require(infectedSample.valid,"event publication does not touch the Paint snapshot");
+    SiPresenceHudPumpReset();require(!infectedSample.valid&&!infectedSample.at,"Paint consumes a pending reset");
     SiPresenceHudSampleImpl();SiPresenceHudPumpReset();
-    require(g_siPresenceHaveSample,"the same request is consumed only once");
+    require(infectedSample.valid,"the same request is consumed only once");
+    commonPresence.witchValue=2;
+    const int validTeam=g_offTeam;
+    g_offTeam=-1; fakeNow+=500; SiPresenceHudSampleImpl();
+    auto unavailable=SiPresenceHudCounts();
+    require(unavailable.special==-1 && unavailable.tanks==-1 && unavailable.witches==2,
+        "invalid player offsets cannot leak old counts or discard the independent Witch sample");
+    g_offTeam=validTeam; fakeNow+=499; SiPresenceHudSampleImpl();
+    require(!infectedSample.valid,"unavailable sample still observes the regular throttle");
+    ++fakeNow; SiPresenceHudSampleImpl();
+    auto resumed=SiPresenceHudCounts();
+    require(resumed.special==1 && resumed.tanks==1 && resumed.witches==2,
+        "shared counts recover on the next eligible frame");
     std::puts("PASS notice lifecycle: single baseline, passive late laser, bounded flood, close, stale disconnected SI and recount");
 }
 '''
