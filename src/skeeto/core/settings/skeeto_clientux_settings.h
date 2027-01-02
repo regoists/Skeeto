@@ -6,10 +6,6 @@ enum class ClientBackItemCategory : unsigned char {
 
 extern bool g_optBossHitActiveOnly;
 
-extern bool g_optClientSilentSi;
-extern bool g_optClientSilentSiProximity;
-extern int g_optClientSilentSiSource;
-
 extern bool g_optWModelScale;
 extern float g_optWModelScaleSi;
 extern float g_optWModelScaleCommon;

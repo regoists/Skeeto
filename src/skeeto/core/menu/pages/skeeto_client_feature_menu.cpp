@@ -21,7 +21,6 @@
 #include "clientux/combat/skeeto_stagger_hud.h"
 #include "clientux/system/skeeto_tank_predict.h"
 #include "hud/satellite/skeeto_hud.h"
-#include "bus/helpers/skeeto_engine_client.h"
 #include "bus/helpers/skeeto_engine_commands.h"
 #include "shared/skeeto_runtime.h"
 #include "settings/skeeto_client_visual_settings.h"
@@ -44,17 +43,12 @@ bool ClientFeatureHubMenuKey(int digit) {
 		if (!item) return true;
 		switch (item->action) {
 		case SilentSiMenuAction::Toggle:
-			g_optClientSilentSi = !g_optClientSilentSi;
-			SilentSiClear(g_optClientSilentSi && EngInGame());
-			SilentSiMenuInvalidatePrepared();
-			if (g_optClientSilentSi && SilentSiPrepareSounds() && EngInGame())
-				SilentSiMenuScheduleTestIfInGame();
-			Log("menu: clientSilentSi=%d", g_optClientSilentSi ? 1 : 0);
+			SilentSiToggle();
+			Log("menu: clientSilentSi=%d", g_silentSiSettings.enabled ? 1 : 0);
 			break;
 		case SilentSiMenuAction::ToggleProximity:
-			g_optClientSilentSiProximity = !g_optClientSilentSiProximity;
-			SilentSiMenuArmProximitySlots();
-			Log("menu: clientSilentSiProximity=%d", g_optClientSilentSiProximity ? 1 : 0);
+			SilentSiToggleProximity();
+			Log("menu: clientSilentSiProximity=%d", g_silentSiSettings.proximity ? 1 : 0);
 			break;
 		case SilentSiMenuAction::CycleSource:
 			return MenuSelectChoice(digit);
@@ -403,12 +397,8 @@ bool ClientFeatureHubMenuAdjust(int dir) {
 	if (g_menuPage == kMenuPageSilentSi) {
 		const auto* item = MenuRowAt(kSilentSiMenuItems, g_menuSub, digit);
 		if (!item || item->action != SilentSiMenuAction::CycleSource) return false;
-		g_optClientSilentSiSource = (g_optClientSilentSiSource + 1) % 2;
-		SilentSiMenuInvalidatePrepared();
-		SilentSiPrepareSounds();
-		if (g_optClientSilentSi && EngInGame())
-			SilentSiMenuScheduleTestIfInGame();
-		Log("menu: clientSilentSiSource=%d", g_optClientSilentSiSource);
+		SilentSiCycleSource();
+		Log("menu: clientSilentSiSource=%d", g_silentSiSettings.source);
 	} else if (g_menuPage == kMenuPageThrowLand) {
 		const auto* item = MenuRowAt(kThrowLandMenuItems, g_menuSub, digit);
 		if (!item) return false;

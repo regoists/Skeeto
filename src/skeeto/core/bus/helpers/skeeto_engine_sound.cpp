@@ -3,15 +3,12 @@
 #include "bus/helpers/skeeto_interfaces.h"
 #include "bus/helpers/skeeto_engine_sound.h"
 
-extern void* g_engineSound;
 static bool g_emitSoundOk = true;
 static constexpr int kEmitSoundIdx = 5; // First EmitSound overload (L4D2 hl2sdk).
 static constexpr int kVmtEngineSoundEmitAtten = 6;
 
 using LocalEmitSoundFn = void(__thiscall*)(void*, void*, int, int, const char*,
 	float, float, int, int, const float*, const float*, void*, bool, float, int);
-
-extern bool g_silentSiSoundsPrepared;
 
 // IRecipientFilter (MSVC vtable[0]=dtor) — local player only.
 struct SkRcptFilter {
@@ -27,7 +24,6 @@ struct SkRcptFilter {
 
 // EmitSound(CHAN_STATIC family, ATTN_NONE): same SFX bus as gunfire UI, full loudness at 1.0.
 // EmitAmbientSound was much quieter (ambient ducking in L4D2 combat).
-// SfxEmitBus → skeeto_engine_helpers.h
 
 static void* LocalSfxTarget() {
 	if (!g_engineSound || !g_emitSoundOk) return nullptr;
@@ -85,7 +81,7 @@ bool EngEmitLocalSfx(const char* sample, float vol) {
 }
 
 int EngEmitLocalSpatialVoice(int entIndex, const char* sample, const float origin[3]) {
-	if (!g_silentSiSoundsPrepared || !g_engineSound || !IfaceAlive(g_engineSound)
+	if (!g_engineSound || !IfaceAlive(g_engineSound)
 		|| !sample || !sample[0] || !origin) return -1;
 	auto fn = (LocalEmitSoundFn)VGet(g_engineSound, kVmtEngineSoundEmitAtten);
 	if (!fn || !IsExec((void*)fn)) return -1;

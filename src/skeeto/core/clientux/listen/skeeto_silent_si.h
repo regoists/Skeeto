@@ -1,17 +1,33 @@
 #pragma once
 #include <Windows.h>
 
-void SilentSiTick();
-void SilentSiWarningHudPaint();
+struct SilentSiSettings {
+	bool enabled = false;
+	bool proximity = true;
+	int source = 0;
+};
+
+extern SilentSiSettings g_silentSiSettings;
+
+void SilentSiToggle();
+void SilentSiToggleProximity();
+void SilentSiCycleSource();
+void SilentSiOnLevelInit();
 void SilentSiOnPlayerSpawn(void* ev);
 void SilentSiClear(bool suppressExisting = false);
-bool SilentSiPrepareSounds();
+void SilentSiTick();
 bool SilentSiPlayerSpanReadable(void* entity);
-extern bool g_silentSiSoundsPrepared;
 
-void SilentSiMenuInvalidatePrepared();
-void SilentSiMenuArmProximitySlots();
-void SilentSiMenuScheduleTestIfInGame();
+extern bool g_optClientSiSpawnHud;
+extern bool g_optClientSiProximityHud;
+extern int g_siWarnStyle;
+extern bool g_siWarnAbs;
+extern int g_siWarnAlign;
+extern int g_siWarnOffX;
+extern int g_siWarnOffY;
+extern int g_siWarnScale;
+
+void SilentSiWarningHudPaint();
 void ClampSiWarningHud();
 
 void SilentSiDrawWarningIcon(int zc, bool proximity, int cx, int cy, int scale, int alpha,

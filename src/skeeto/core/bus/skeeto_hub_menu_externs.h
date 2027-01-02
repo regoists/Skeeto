@@ -17,8 +17,6 @@ void IdleFlashlightResetState(const char* reason);
 void IdleViewRestoreReset(const char* reason);
 void IdlePersonRestoreReset();
 void IdleWepRestoreReset(const char* reason);
-void SilentSiClear(bool inGame);
-bool SilentSiPrepareSounds();
 
 extern bool g_optClientIdleFlashlight;
 extern bool g_optClientIdleViewRestore;

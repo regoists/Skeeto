@@ -1,5 +1,7 @@
 #pragma once
 
+extern void* g_engineSound; // IEngineSoundClient003
+
 enum class SfxEmitBus : unsigned { KillFeedback = 0, ClientUx = 1, InterruptFeedback };
 
 bool EngLocalSfxAvailable();

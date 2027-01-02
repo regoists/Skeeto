@@ -20,6 +20,7 @@
 
 #include "settings/skeeto_client_visual_settings.h"
 #include "settings/skeeto_clientux_settings.h"
+#include "clientux/listen/skeeto_silent_si.h"
 #include "bus/skeeto_hub_menu_externs.h"
 #include "menu/pages/skeeto_client_feature_menu_externs.h"
 #include "clientux/system/skeeto_script_extras_externs.h"
@@ -52,11 +53,11 @@ inline constexpr SilentSiMenuItem kSilentSiMenuItems[] = {
 };
 
 inline const wchar_t* SilentSiSourceName() {
-	return g_optClientSilentSiSource == 1 ? UiText(UiId::Text_eb05cb72, L"原版出场音乐")
+	return g_silentSiSettings.source == 1 ? UiText(UiId::Text_eb05cb72, L"原版出场音乐")
 		: UiText(UiId::Text_0e079f78, L"原版 alert");
 }
 inline const wchar_t* SilentSiSourceHint() {
-	return g_optClientSilentSiSource == 1
+	return g_silentSiSettings.source == 1
 		? UiText(UiId::Text_7968000d, L"    用原版每种特感的出场音乐（sound/music/bacteria）替代 alert。文件本身是单声道，方向感来自 [2] 的近距离补声；需要先开启游戏音乐音量。")
 		: UiText(UiId::Text_6f8bd946, L"    原版特感的 alert 提示音。先选中来源，再用 - / + 切换。");
 }
@@ -375,12 +376,12 @@ for (int i = MenuRowBegin(kSilentSiMenuItems, g_menuSub); i < MenuRowEnd(kSilent
 	MenuRowStyle rowColor = cText;
 	switch (kSilentSiMenuItems[i].action) {
 	case SilentSiMenuAction::Toggle:
-		swprintf_s(buf, 192, UiText(UiId::Text_b08abdc8, L"[1] 大幅降低无声特感发生的概率 %s"), onoff(g_optClientSilentSi));
-		rowColor = col(g_optClientSilentSi);
+		swprintf_s(buf, 192, UiText(UiId::Text_b08abdc8, L"[1] 大幅降低无声特感发生的概率 %s"), onoff(g_silentSiSettings.enabled));
+		rowColor = col(g_silentSiSettings.enabled);
 		break;
 	case SilentSiMenuAction::ToggleProximity:
-		swprintf_s(buf, 192, UiText(UiId::Text_6439f545, L"[2] 近距离再次补发提示音 %s"), onoff(g_optClientSilentSiProximity));
-		rowColor = col(g_optClientSilentSiProximity);
+		swprintf_s(buf, 192, UiText(UiId::Text_6439f545, L"[2] 近距离再次补发提示音 %s"), onoff(g_silentSiSettings.proximity));
+		rowColor = col(g_silentSiSettings.proximity);
 		break;
 	case SilentSiMenuAction::CycleSource:
 		swprintf_s(buf, 192, UiText(UiId::Text_6592ddcd, L"[3] 补发音效来源 【%s】"), SilentSiSourceName());

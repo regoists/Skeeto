@@ -1,5 +1,6 @@
 #include "settings/skeeto_notice_hud_settings.h"
 #include "hud/satellite/skeeto_notice_hud_externs.h"
+#include "clientux/listen/skeeto_silent_si.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "settings/skeeto_settings_registry.h"
 #include "clientux/combat/skeeto_throw_notice.h"

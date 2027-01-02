@@ -22,8 +22,6 @@ void HudMapEnterStableArm(const char* why);
 void HudPostMissionQuietBegin(const char* why);
 
 void HazHudClearZones();
-void SilentSiOnPlayerSpawn(void* ev);
-void SilentSiClear(bool suppressExisting);
 void FinaleRescueHudStart(const char* eventName);
 void FinaleRescueHudClear();
 void FinaleRescueHudOnTankSpawn();

@@ -565,9 +565,7 @@ static bool HudAnyCustomPaintWanted() {
 	if (LaserRoundNoticePending()) return true;
 	if (g_optSupplyScanHud && g_supplyScanHudLive) return true;
 	if (g_optClientLowAmmoSound || g_optClientEmptyMagSound) return true;
-	if (g_optClientSilentSi) return true;
-	if ((g_optClientSilentSi && (g_optClientSiSpawnHud || g_optClientSiProximityHud))
-		|| HudMenuPage(kMenuPageSiWarningHud)) return true;
+	if (g_silentSiSettings.enabled || HudMenuPage(kMenuPageSiWarningHud)) return true;
 	if (g_optClientShellImpact || (g_optClientClankReload && ClientUxDelayedSfxPending())) return true;
 	if (g_optClientLowHealthCue || ClientUxScreenFadePending()) return true;
 	if (ScriptExtrasActive()) return true;
@@ -1349,12 +1347,9 @@ void __fastcall Hooked_LevelInitPreEntity(void* ecx, void* edx, const char* mapN
 	ClientUxClearDelayedSfx();
 	ClientUxClearScreenFadeKind(1);
 	ClientUxClearScreenFadeKind(2);
-	g_silentSiSoundsPrepared = false;
-	SilentSiClear();
 	TongueCutHudClear();
 	TongueDodgeReset();
-	if (g_optClientSilentSi)
-		SilentSiPrepareSounds();
+	SilentSiOnLevelInit();
 	WorldNoticeClear();
 	AttackClearMovement();
 	TankRockNoticeClear();
@@ -2013,8 +2008,8 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 			HudOverlayFireGatePaint();
 		}
 		if (customHudVisible && HudWantsDraw(g_optItemHud, kMenuPageItemHud)) ItemHudPaint();
-	if (g_optClientSilentSi) SilentSiTick();
-	if (customHudVisible && ((g_optClientSilentSi && (g_optClientSiSpawnHud || g_optClientSiProximityHud))
+	if (g_silentSiSettings.enabled) SilentSiTick();
+	if (customHudVisible && ((g_silentSiSettings.enabled && (g_optClientSiSpawnHud || g_optClientSiProximityHud))
 		|| HudMenuPage(kMenuPageSiWarningHud)))
 		SilentSiWarningHudPaint();
 		if (customHudVisible && (g_optClientTongueCutHud || HudMenuPage(kMenuPageTongueCutHud)))

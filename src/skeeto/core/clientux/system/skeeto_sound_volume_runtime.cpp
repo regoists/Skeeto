@@ -2,7 +2,7 @@
 #include "bus/helpers/skeeto_interfaces.h"
 #include "shared/skeeto_runtime.h"
 #include "clientux/system/skeeto_audio_modes.h"
-#include "clientux/system/skeeto_sound_volume_bus_externs.h"
+#include "bus/helpers/skeeto_engine_sound.h"
 #include "clientux/system/skeeto_sound_volume_defs.h"
 #include "clientux/music/skeeto_safe_music.h"
 #include "clientux/system/skeeto_idle_flashlight.h"
