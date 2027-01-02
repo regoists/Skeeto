@@ -12,7 +12,7 @@
 #include "bus/helpers/skeeto_interfaces.h"
 #include "bus/helpers/skeeto_engine_commands.h"
 #include "bus/skeeto_feature_gate.h"
-#include "bus/skeeto_hub_menu_externs.h"
+#include "bus/skeeto_runtime_log.h"
 #include "settings/skeeto_background_settings.h"
 #include "ui_main/skeeto_mainui_background.h"
 #include "ui_esc/skeeto_escui_platform.h"

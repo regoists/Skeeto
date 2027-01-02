@@ -50,10 +50,6 @@ void MenuShellClampStyle() {
 	g_uiOutline = g_uiOutline ? 1 : 0;
 }
 
-static void ValidateLogMode() {
-	if (g_optDebugLog < 0 || g_optDebugLog > 2) g_optDebugLog = 0;
-}
-
 static void MenuShellLanguageSave(SkeetoSettingsSnapshot& out) {
 	out.Print("ui_lang=%s\n", UiSettingName(g_uiLang));
 }
@@ -70,7 +66,7 @@ static void MenuShellSettingsReset() {
 static const SkeetoSettingsField kMenuShellFields[] = {
 	SkeetoCustomLines(&MenuShellLanguageSave),
 	SkeetoField("sound", g_optSound),
-	SkeetoField("debug_log", g_optDebugLog).OnSet(&ValidateLogMode),
+	SkeetoField("debug_log", g_optDebugLog).Normalize([](int mode) { return mode >= 0 && mode <= 2 ? mode : 0; }),
 	SkeetoField("sfx_volume", g_optSfxVol).Clamp(0, kSoundVolumeMax),
 	SkeetoField("icon", g_optIcon),
 	SkeetoField("menu_default_bind", g_menuBinding.defaultDone).KeepOnReset(),

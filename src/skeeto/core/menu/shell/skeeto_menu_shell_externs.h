@@ -9,7 +9,6 @@ constexpr int kUiTextCount = 5;
 constexpr int kUiTitleCount = 5;
 constexpr int kMenuPositionUnit = 1000000;
 
-extern int g_optDebugLog;
 extern bool g_optIcon;
 
 extern int g_uiSizePct;
@@ -22,7 +21,5 @@ extern int g_uiBgAlpha;
 extern int g_uiBg;
 extern int g_uiText;
 extern int g_uiTitle;
-
-extern bool g_optKbListSection;
 
 void MenuShellClampStyle();

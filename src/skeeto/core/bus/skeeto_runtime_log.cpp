@@ -1,3 +1,5 @@
+#include "bus/skeeto_runtime_log.h"
+#include "settings/skeeto_menu_shell_settings.h"
 #include "shared/skeeto_runtime.h"
 #include "bus/skeeto_runtime_log.h"
 #include "platform/skeeto_game_paths.h"
@@ -8,7 +10,6 @@
 #include <io.h>
 #include <fcntl.h>
 #include <cstring>
-#include "bus/skeeto_hub_menu_externs.h"
 #include "skeeto_version.generated.h"
 
 static FILE* g_log = nullptr;
@@ -37,8 +38,16 @@ LogState RuntimeLogState() {
 	return s_requested.load() >= 0 ? LogState::Pending : s_state.load();
 }
 
-void RequestLogMode(int mode) {
-	s_requested.store(mode);
+int RuntimeLogSelectedMode() {
+	return g_debugLogLaunch ? g_debugLogLaunch : g_optDebugLog;
+}
+
+bool RuntimeLogCycleMode() {
+	if (g_debugLogLaunch) return false;
+	// Off, light, full. Only the worker consumes the pending request.
+	g_optDebugLog = g_optDebugLog == 0 ? 2 : g_optDebugLog == 2 ? 1 : 0;
+	s_requested.store(g_optDebugLog);
+	return true;
 }
 
 static bool BeginLine(bool full) {
@@ -305,7 +314,7 @@ static void StartSession(int mode) {
 }
 
 void LogOpenIfEnabled() {
-	const int mode=g_debugLogLaunch?g_debugLogLaunch:g_optDebugLog;
+	const int mode = RuntimeLogSelectedMode();
 	AcquireSRWLockExclusive(&s_logLock);
 	FinishSession();
 	if (mode==1 || mode==2) StartSession(mode);
