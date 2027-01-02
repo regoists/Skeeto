@@ -76,7 +76,7 @@
 #include "hud/satellite/skeeto_haz_hud.h"
 #include "hud/world/skeeto_finale_rescue_hud.h"
 #include "ui_main/skeeto_mainui_preferences.h"
-#include "ui_main/skeeto_mainui_services.h"
+#include "ui_main/skeeto_mainui_current_server.h"
 #include "hud/satellite/skeeto_elim_hud.h"
 #include "hud/satellite/skeeto_elim_persist.h"
 #include "chapstats/skeeto_checkpoint_stats.h"
@@ -263,16 +263,15 @@ static void OnTongue(void* ev) {
 // Record state or push a bounded queue. No Trace, particles, disk, or engine draw.
 // =============================================================================
 static void MainUiHubServerSpawn(void* ev) {
- EscUiSetServerMax(std::max(0,std::min(64,EvInt(ev,"maxplayers",0))));
- MainUiServerRecord row{};
- if((g_optMainMenuUi||EscUiEnabled()) && SkeetoFeaturesOn()){
- const char* address=EvStr(ev,"address","");const char* name=EvStr(ev,"hostname","");
- if(address&&address[0]){int port=EvInt(ev,"port",27015);if(port<1||port>65535)port=27015;
-  if(strchr(address,':'))strncpy_s(row.address,address,_TRUNCATE);else snprintf(row.address,sizeof(row.address),"%s:%d",address,port);
- }
- if(name)strncpy_s(row.name,name,_TRUNCATE);
- }
- if(TryAcquireSRWLockExclusive(&g_mainUiServerLock)){g_mainUiCurrentServer=row;g_mainUiServerGeneration.fetch_add(1,std::memory_order_release);ReleaseSRWLockExclusive(&g_mainUiServerLock);}
+	EscUiSetServerMax(std::max(0, std::min(64, EvInt(ev, "maxplayers", 0))));
+	if (!(g_optMainMenuUi || EscUiEnabled()) || !SkeetoFeaturesOn()) {
+		MainUiServerSpawn(nullptr, nullptr, 0);
+		return;
+	}
+	const char* address = EvStr(ev, "address", "");
+	const char* hostname = EvStr(ev, "hostname", "");
+	const int port = address && address[0] ? EvInt(ev, "port", 27015) : 27015;
+	MainUiServerSpawn(address, hostname, port);
 }
 
 static void DispatchChapterStats(const char* name, void* event) {

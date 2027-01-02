@@ -1,8 +1,11 @@
 // Run the production dispatch, chapter model, archive and hub against simulated
 // player refreshes, counter events, rendering and asynchronous queue responses.
+#define NOMINMAX
 #include <Windows.h>
+#include <algorithm>
 #include <cassert>
 #include <cstring>
+#include <thread>
 #include "chapstats/skeeto_chapstats_lifecycle.h"
 #include "chapstats/skeeto_chapstats_lifecycle_host.h"
 
@@ -23,9 +26,61 @@ int g_mainUiPanel, g_mainUiFlyout, g_mainUiNotice;
 std::atomic_bool g_mainUiInputReady{}, g_mainUiUnderlay{};
 int g_localUserId = 7;
 char g_lastChapterMap[64] = "test1";
-SRWLOCK g_mainUiServerLock = SRWLOCK_INIT;
-MainUiServerRecord g_mainUiCurrentServer{};
-std::atomic_uint g_mainUiServerGeneration{};
+static unsigned serverReads;
+static HANDLE lockHeld, resumeAccess;
+static bool pauseWriter;
+static void PauseAccess(bool writer) {
+    if (lockHeld && writer == pauseWriter) {
+        SetEvent(lockHeld);
+        assert(WaitForSingleObject(resumeAccess, 5000) == WAIT_OBJECT_0);
+    }
+}
+static bool ReadShared(SRWLOCK* lock) {
+    ++serverReads;
+    if (!TryAcquireSRWLockShared(lock)) return false;
+    PauseAccess(false);
+    return true;
+}
+static bool WriteExclusive(SRWLOCK* lock) {
+    if (!TryAcquireSRWLockExclusive(lock)) return false;
+    PauseAccess(true);
+    return true;
+}
+#define TryAcquireSRWLockShared ReadShared
+#define TryAcquireSRWLockExclusive WriteExclusive
+#include "ui_main/skeeto_mainui_current_server.cpp"
+#undef TryAcquireSRWLockExclusive
+#undef TryAcquireSRWLockShared
+
+struct Spawn {
+    const char* address;
+    const char* name;
+    int port, maxPlayers;
+    int field = 0;
+};
+static int reportedMax;
+static bool escEnabled;
+bool EscUiEnabled() { return escEnabled; }
+void EscUiSetServerMax(int value) { reportedMax = value; }
+int EvInt(void* data, const char* key, int fallback) {
+    auto& ev = *static_cast<Spawn*>(data);
+    if (!strcmp(key, "maxplayers")) {
+        assert(ev.field++ == 0 && fallback == 0);
+        return ev.maxPlayers;
+    }
+    assert(!strcmp(key, "port") && ev.field++ == 3 && fallback == 27015);
+    return ev.port;
+}
+const char* EvStr(void* data, const char* key, const char* fallback) {
+    auto& ev = *static_cast<Spawn*>(data);
+    assert(!fallback[0]);
+    if (!strcmp(key, "address")) {
+        assert(ev.field++ == 1);
+        return ev.address;
+    }
+    assert(!strcmp(key, "hostname") && ev.field++ == 2);
+    return ev.name;
+}
 
 bool SkeetoFeaturesOn() { return policy; }
 void ChapStatsRefreshPlayers() {
@@ -53,7 +108,7 @@ bool MainUiServicesBattle(const MainUiBattleRecord& row) {
     return true;
 }
 
-static char g_mainUiLastRecordedServer[96], g_mainUiQueryAddresses[kMainUiQueryMax][96];
+static char g_mainUiQueryAddresses[kMainUiQueryMax][96];
 static int g_mainUiQueryAddressCount;
 static DWORD g_mainUiQueryCollectAt, g_mainUiHubReadAt;
 static unsigned g_mainUiHubRowsRevision;
@@ -61,17 +116,27 @@ static MainUiHubSnapshot g_mainUiHub;
 static bool MainUiEditorActive() { return false; }
 static void MainUiConfigPersistPump() {}
 static void MainUiPrefetchReportAvatar() { assert(false); }
-static bool ListenAddrIsLoopback(const char*) { return false; }
-static bool ListenAddrIsStrictLoopback(const char*) { return false; }
-static bool MainUiLayoutParamValid(int, const char*) { return false; }
+bool ListenAddrIsLoopback(const char* address) { return !strncmp(address, "localhost", 9); }
+bool ListenAddrIsStrictLoopback(const char* address) { return !strncmp(address, "127.", 4); }
+bool MainUiLayoutParamValid(int action, const char* address) {
+    assert(action == 900);
+    return !strchr(address, '!');
+}
 static char* MainUiConfigBody() { return nullptr; }
 static bool MainUiConfigApply(char*) { return false; }
 static int MainUiCollectServerQueries(char (*)[96]) { return 0; }
 void MainUiServicesSetWanted(bool show, bool query) { assert(!show && !query); }
 void MainUiServicesCancelProfiles() {}
-bool MainUiServicesRecent(const MainUiServerRecord&) {
-    assert(false);
-    return false;
+static int posts;
+static bool queueFull;
+static MainUiServerRecord recent;
+bool MainUiServicesRecent(const MainUiServerRecord& row) {
+    ++posts;
+    assert(g_optMainMenuUi && policy && g_optMainUiRememberServers);
+    assert(g_mainUiConnected && g_mainUiInGame && !g_mainUiLoading);
+    if (queueFull) return false;
+    recent = row;
+    return true;
 }
 bool MainUiServicesCopy(MainUiHubSnapshot*) {
     assert(false);
@@ -361,9 +426,157 @@ static void LiveAndFrozenRows() {
     assert(last.mates[0].stats[kCsCi] == 12 && last.mates[2].stats[kCsRescue] == 99);
 }
 
+static void ServerIdentity() {
+    MainUiServerRecord server{};
+    g_optMainUiRememberServers = true;
+    g_optMainMenuUi = false;
+    Spawn hidden{"ignored", "off", 1, 80};
+    MainUiHubServerSpawn(&hidden);
+    assert(hidden.field == 1 && reportedMax == 64);
+    assert(MainUiTryReadCurrentServer(server) && !server.address[0] && !server.name[0]);
+
+    escEnabled = true;
+    char name[] = "first";
+    Spawn first{"192.0.2.1", name, 65536, -1};
+    MainUiHubServerSpawn(&first);
+    name[0] = 0;
+    assert(first.field == 4 && reportedMax == 0);
+    assert(MainUiTryReadCurrentServer(server));
+    assert(!strcmp(server.address, "192.0.2.1:27015") && !strcmp(server.name, "first"));
+    MainUiHubPump();
+    assert(!posts);
+    g_optMainMenuUi = true;
+    policy = false;
+    hidden.field = 0;
+    MainUiHubServerSpawn(&hidden);
+    assert(hidden.field == 1 && MainUiTryReadCurrentServer(server) && !server.address[0]);
+    policy = true;
+    Spawn noAddress{nullptr, "unnamed", 1, 4};
+    MainUiHubServerSpawn(&noAddress);
+    assert(noAddress.field == 3 && MainUiTryReadCurrentServer(server));
+    assert(!server.address[0] && !strcmp(server.name, "unnamed"));
+
+    for (const char* address : {"localhost", "127.0.0.1", "bad!"}) {
+        MainUiServerSpawn(address, nullptr, 1);
+        MainUiHubPump();
+    }
+    assert(!posts);
+    Spawn live{"192.0.2.2:27020", "active", 1, 8};
+    MainUiHubServerSpawn(&live);
+    assert(live.field == 4 && reportedMax == 8);
+    g_mainUiLoading = true;
+    MainUiHubPump();
+    g_mainUiLoading = false;
+    queueFull = true;
+    clockMs = 0xffffff38u; // The 200 ms deadline falls exactly on tick zero.
+    MainUiHubPump();
+    assert(posts == 1);
+    const unsigned before = serverReads;
+    MainUiServerSpawn("192.0.2.3", "latest", 27030);
+    queueFull = false;
+    clockMs += 199;
+    MainUiHubPump();
+    assert(posts == 1 && serverReads == before);
+    ++clockMs;
+    MainUiHubPump();
+    assert(posts == 2 && !strcmp(recent.address, "192.0.2.3:27030"));
+    assert(!strcmp(recent.name, "latest") && !strcmp(recent.map, g_lastChapterMap));
+    const unsigned handled = serverReads;
+    for (int i = 0; i < 100; ++i) MainUiHubPump();
+    assert(posts == 2 && serverReads == handled);
+
+    Begin();
+    Win();
+    assert(!strcmp(last.server, recent.address) && !strcmp(last.serverName, recent.name));
+    MainUiServerSpawn("192.0.2.3", "same", 27030);
+    MainUiHubPump();
+    assert(posts == 2);
+    MainUiServerDisconnected();
+    assert(MainUiTryReadCurrentServer(server) && !server.address[0] && !server.name[0]);
+}
+
+// Pin a reader or writer between acquiring its lock and copying. The other
+// action must complete without waiting for that lock.
+static void DuringServerAccess(bool writing, void (*change)()) {
+    lockHeld = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    resumeAccess = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    assert(lockHeld && resumeAccess);
+    pauseWriter = writing;
+    std::thread blocked([writing] {
+        if (writing) {
+            MainUiServerSpawn("192.0.2.4", "in-flight", 27015);
+            return;
+        }
+        MainUiServerRecord row{};
+        strcpy_s(row.address, "unchanged");
+        assert(!MainUiTryReadCurrentServer(row));
+        assert(!strcmp(row.address, "unchanged"));
+    });
+    assert(WaitForSingleObject(lockHeld, 5000) == WAIT_OBJECT_0);
+    change();
+    SetEvent(resumeAccess);
+    blocked.join();
+    CloseHandle(lockHeld);
+    CloseHandle(resumeAccess);
+    lockHeld = resumeAccess = nullptr;
+}
+
+static void ServerChanges() {
+    MainUiServerRecord server{};
+    MainUiServerSpawn("192.0.2.4", "old", 27015);
+    DuringServerAccess(false, [] { MainUiServerSpawn("192.0.2.5", "new", 27016); });
+    assert(MainUiTryReadCurrentServer(server) && !strcmp(server.address, "192.0.2.5:27016"));
+    Begin();
+    Win();
+    assert(!strcmp(last.server, server.address) && !strcmp(last.serverName, "new"));
+    DuringServerAccess(false, [] {
+        MainUiServerSpawn("192.0.2.6", "intermediate", 27017);
+        MainUiServerSpawn("192.0.2.7", "latest", 27018);
+    });
+    assert(MainUiTryReadCurrentServer(server) && !strcmp(server.name, "latest"));
+    DuringServerAccess(false, MainUiServerDisconnected);
+    assert(MainUiTryReadCurrentServer(server) && !server.address[0] && !server.name[0]);
+    // A new connection can end while its first server_spawn is still in flight.
+    DuringServerAccess(true, MainUiServerDisconnected);
+    assert(MainUiTryReadCurrentServer(server) && !server.address[0] && !server.name[0]);
+    Begin();
+    Win();
+    assert(!last.server[0] && !last.serverName[0]);
+
+    const int before = posts;
+    MainUiServerSpawn("192.0.2.8", "one", 27015);
+    MainUiHubPump();
+    assert(posts == before + 1);
+    g_optMainUiRememberServers = false;
+    g_mainUiConnected = g_mainUiInGame = false;
+    MainUiHubPump();
+    MainUiServerDisconnected();
+    g_mainUiConnected = g_mainUiInGame = true;
+    strcpy_s(g_lastChapterMap, "second");
+    MainUiServerSpawn("192.0.2.8", "two", 27015);
+    MainUiHubPump();
+    assert(posts == before + 1 && !strcmp(recent.name, "one"));
+    g_optMainUiRememberServers = true;
+    MainUiHubPump();
+    assert(posts == before + 2 && !strcmp(recent.name, "two") && !strcmp(recent.map, "second"));
+
+    queueFull = true;
+    MainUiServerSpawn("192.0.2.9", "pending", 27015);
+    MainUiHubPump();
+    assert(posts == before + 3);
+    MainUiServerDisconnected();
+    ++clockMs;
+    queueFull = false;
+    MainUiServerSpawn("192.0.2.10", "reconnected", 27015);
+    MainUiHubPump();
+    assert(posts == before + 4 && !strcmp(recent.name, "reconnected"));
+}
+
 int main() {
     SettlementOrder();
     FailedAttempts();
     ToggleBoundaries();
     LiveAndFrozenRows();
+    ServerIdentity();
+    ServerChanges();
 }

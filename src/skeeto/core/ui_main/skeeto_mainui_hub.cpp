@@ -1,7 +1,6 @@
 ﻿#include "ui_main/skeeto_mainui_hub.h"
 
 #include "bus/helpers/skeeto_surf_helpers.h"
-#include "bus/skeeto_world_state.h"
 #include "bus/helpers/skeeto_engine_commands.h"
 #include "bus/skeeto_feature_gate.h"
 #include "hud/world/skeeto_map_hud.h"
@@ -18,6 +17,7 @@
 #include "ui_main/skeeto_mainui_editor_host.h"
 #include "ui_main/skeeto_mainui_home_view.h"
 #include "ui_main/skeeto_mainui_layout.h"
+#include "ui_main/skeeto_mainui_current_server.h"
 #include "ui_main/skeeto_mainui_services.h"
 #include "ui_main/skeeto_mainui_widgets_pump.h"
 
@@ -29,7 +29,6 @@ static int g_mainUiServerTab=0,g_mainUiHubPage=0,g_mainUiSaveSlot=0;
 static unsigned g_mainUiHubRowsRevision=~0u;
 static wchar_t g_mainUiHubRows[kMainUiHubPageMax][192]{},g_mainUiHubDetails[kMainUiHubPageMax][192]{};
 static char g_mainUiQueryAddresses[kMainUiQueryMax][96]{};static int g_mainUiQueryAddressCount=-1;static DWORD g_mainUiQueryCollectAt=0;
-static char g_mainUiLastRecordedServer[96]{};
 static void MainUiHubJob(bool ok){g_mainUiNotice=ok?0:3;}
 void MainUiHubParameterized(int action,const char* parameter){
  if(action>=904&&action<=906){MainUiHubJob(MainUiServicesOpen(action-904,parameter));return;}
@@ -147,28 +146,9 @@ void MainUiHubPump(){
  if(show)MainUiPrefetchReportAvatar();
  static bool importsAllowed=false;bool allowImports=on&&!g_mainUiConnected&&!g_mainUiInGame&&!g_mainUiLoading;
  if(importsAllowed&&!allowImports)MainUiServicesCancelProfiles();importsAllowed=allowImports;
- // Server history consumes copied connection events once, not a 1Hz poll.
- static unsigned consumedServer=~0u;static bool rememberWasOn=false;static DWORD retryServerAt=0;
  const DWORD now = on ? GetTickCount() : 0;
  MainUiBattleTick(now);
- if(!on){g_mainUiLastRecordedServer[0]=0;rememberWasOn=false;consumedServer=~0u;retryServerAt=0;return;}
- if(!g_optMainUiRememberServers){rememberWasOn=false;consumedServer=~0u;}
- else {
-  if(!rememberWasOn){consumedServer=~0u;retryServerAt=0;rememberWasOn=true;}
-  if(!g_mainUiConnected)g_mainUiLastRecordedServer[0]=0;
-  else if(g_mainUiInGame&&!g_mainUiLoading){
-   unsigned generation=g_mainUiServerGeneration.load(std::memory_order_acquire);
-   if(generation!=consumedServer&&(!retryServerAt||(LONG)(now-retryServerAt)>=0)){
-    retryServerAt=now+200u;MainUiServerRecord row{};bool copied=false;
-    if(TryAcquireSRWLockShared(&g_mainUiServerLock)){row=g_mainUiCurrentServer;generation=g_mainUiServerGeneration.load(std::memory_order_acquire);ReleaseSRWLockShared(&g_mainUiServerLock);copied=true;}
-    if(copied){bool handled=true;
-     if(row.address[0]&&!ListenAddrIsLoopback(row.address)&&!ListenAddrIsStrictLoopback(row.address)&&MainUiLayoutParamValid(900,row.address)&&_stricmp(row.address,g_mainUiLastRecordedServer)){
-      strncpy_s(row.map,g_lastChapterMap,_TRUNCATE);handled=MainUiServicesRecent(row);if(handled)strcpy_s(g_mainUiLastRecordedServer,row.address);
-     }if(handled){consumedServer=generation;retryServerAt=0;}
-    }
-   }
-  }
- }
+ MainUiRememberServerTick(on, now);
  if(!show)return;
  static int readPanel=-1, readFlyout=-2;
  if(!g_mainUiHubReadAt||(LONG)(now-g_mainUiHubReadAt)>=200||readPanel!=g_mainUiPanel||readFlyout!=g_mainUiFlyout){

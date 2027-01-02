@@ -17,7 +17,7 @@
 #include "ui_esc/skeeto_escui_editor.h"
 #include "ui_main/skeeto_mainui_background.h"
 #include "ui_main/skeeto_mainui_battle_capture.h"
-#include "ui_main/skeeto_mainui_services.h"
+#include "ui_main/skeeto_mainui_current_server.h"
 #include "view/skeeto_freecam_fpb.h"
 #include "view/skeeto_tps_aim.h"
 
@@ -100,10 +100,7 @@ void ServerSessionPaint(bool connected, bool ingame) {
 			LaserRoundRequestClear();
 			WorldTankPredictClear();
 			EscUiSetServerMax(0);
-			if (TryAcquireSRWLockExclusive(&g_mainUiServerLock)) {
-				g_mainUiCurrentServer = MainUiServerRecord{};
-				ReleaseSRWLockExclusive(&g_mainUiServerLock);
-			}
+			MainUiServerDisconnected();
 		}
 		wasConnected = false;
 		wasInGame = false;

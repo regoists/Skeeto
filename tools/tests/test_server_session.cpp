@@ -5,7 +5,7 @@
 #include "bus/skeeto_paint_thread.h"
 #include "bus/skeeto_server_session.h"
 #include "bus/skeeto_world_state.h"
-#include "ui_main/skeeto_mainui_services.h"
+#include "ui_main/skeeto_mainui_current_server.h"
 
 #include <cassert>
 #include <cstdio>
@@ -15,8 +15,6 @@
 std::atomic<DWORD> g_paintTid{GetCurrentThreadId()};
 std::atomic_bool g_listenHost{false};
 bool g_optNetGraphHud = true;
-SRWLOCK g_mainUiServerLock = SRWLOCK_INIT;
-MainUiServerRecord g_mainUiCurrentServer{};
 static int policy, observations, modeReads;
 static const char* mode;
 static std::string calls;
@@ -37,6 +35,7 @@ void ClientWorldInvalidateMap() { calls += "map "; }
 void MainUiBattleOnDisconnect() { calls += "archive "; }
 void LaserRoundRequestClear() { calls += "laser "; }
 void WorldTankPredictClear() { calls += "tank "; }
+void MainUiServerDisconnected() { calls += "server "; }
 void EscUiSetServerMax(int count) { assert(!count); calls += "slots "; }
 
 static void Check(const std::string& expected) {
@@ -45,7 +44,7 @@ static void Check(const std::string& expected) {
 }
 
 int main() {
-    static const std::string leave = "camera body background aim music map archive laser tank slots ";
+    static const std::string leave = "camera body background aim music map archive laser tank slots server ";
     static const std::string lock = "close disable suspend ";
     assert(SkeetoFeaturesOn());
     ServerSessionPaint(false, false);

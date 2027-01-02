@@ -1,7 +1,6 @@
 // Homepage services: bounded snapshots/jobs; worker owns OS/network/file work.
 // Game/Paint supplies copied data only. No Source interface is used by worker.
 #pragma once
-#include <atomic>
 #include <cstdint>
 #include <Windows.h>
 #include "platform/skeeto_career.h"
@@ -45,10 +44,6 @@ struct MainUiHubSnapshot {
  char profiles[12][128]{};
 };
 extern char g_mainUiAvatarUri[kMainUiAvatarUriChars];
-extern SRWLOCK g_mainUiServerLock;
-extern MainUiServerRecord g_mainUiCurrentServer;
-extern std::atomic_uint g_mainUiServerGeneration;
-bool MainUiTryReadCurrentServer(MainUiServerRecord& out);
 // Init/Pump/Shutdown run on the existing Win32-only startup worker.
 void MainUiServicesInit(const char* gameRoot);
 int MainUiServicesReadCurrent(char* body,int cap); // Startup worker only: 0 absent, 1 read, -1 error.

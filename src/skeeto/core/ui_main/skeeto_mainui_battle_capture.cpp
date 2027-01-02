@@ -12,6 +12,7 @@
 #include "bus/helpers/skeeto_player_info.h"
 #include "bus/skeeto_feature_gate.h"
 #include "settings/skeeto_chapstats_settings.h"
+#include "ui_main/skeeto_mainui_current_server.h"
 #include "ui_main/skeeto_mainui_services.h"
 #include "skeeto_version.generated.h"
 
@@ -126,11 +127,7 @@ void CaptureLiveChapter() {
 	MapHudCopyDisplayNames(row.map, campaign, 64, chapterName, 64);
 	WideCharToMultiByte(CP_UTF8, 0, campaign, -1, row.campaign, sizeof(row.campaign), nullptr, nullptr);
 	WideCharToMultiByte(CP_UTF8, 0, chapterName, -1, row.chapter, sizeof(row.chapter), nullptr, nullptr);
-	if (TryAcquireSRWLockShared(&g_mainUiServerLock)) {
-		strcpy_s(row.server, g_mainUiCurrentServer.address);
-		strcpy_s(row.serverName, g_mainUiCurrentServer.name);
-		ReleaseSRWLockShared(&g_mainUiServerLock);
-	}
+	MainUiFillBattleServer(row);
 	if (MainUiServicesBattle(row)) chapter.captured = true;
 }
 } // namespace

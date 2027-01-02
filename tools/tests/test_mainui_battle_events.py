@@ -28,6 +28,7 @@ def main():
     menu = locate("skeeto_tab_board_menu.cpp").read_text(encoding="utf-8-sig")
     toggle = menu.split("case ChapStatsMenuAction::ToggleEnabled:", 1)[1].split("break;", 1)[0]
     driver = "\n".join((
+        require_block(locate("skeeto_game_events.cpp"), r"^static void MainUiHubServerSpawn\("),
         require_block(locate("skeeto_mainui_hub.cpp"), r"^void MainUiHubPump\("),
         require_block(lifecycle, r"^static void ChapStatsClearAll\("),
         require_block(lifecycle, r"^void ChapStatsFreezeChapter\("),
@@ -47,7 +48,7 @@ def main():
                     exe, flags=("/O2", "/MT", *CPP17),
                     includes=[folder, ROOT / "src/skeeto/core"])
         check_fixture(exe)
-    print("MainUI battle archive event order, capture, retry, disable and disconnect passed")
+    print("MainUI battle archive and current server: event order, capture, retry, disable and disconnect passed")
 
 
 if __name__ == "__main__":
