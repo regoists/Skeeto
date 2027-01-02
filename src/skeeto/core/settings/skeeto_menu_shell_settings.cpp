@@ -2,6 +2,7 @@
 #include "menu/shell/skeeto_menu_binding.h"
 #include "menu/shell/skeeto_menu_layout.h"
 #include "menu/shell/skeeto_menu_shell_externs.h"
+#include "clientux/system/skeeto_sound_volume_defs.h"
 #include "menu/shell/art/skeeto_menu_themes.h"
 #include "settings/skeeto_settings_registry.h"
 #include "shared/skeeto_ui_text.h"
@@ -10,7 +11,6 @@
 #include <cstring>
 
 int g_uiLang = 0;
-bool g_optSound = false;
 int g_optDebugLog = 0; // 1 preserves legacy full logs, 2 is light.
 bool g_optIcon = false;
 
@@ -50,11 +50,6 @@ void MenuShellClampStyle() {
 	g_uiOutline = g_uiOutline ? 1 : 0;
 }
 
-void MenuShellClampSfxVol() {
-	if (g_optSfxVol < 0) g_optSfxVol = 0;
-	if (g_optSfxVol > 100) g_optSfxVol = 100;
-}
-
 static void ValidateLogMode() {
 	if (g_optDebugLog < 0 || g_optDebugLog > 2) g_optDebugLog = 0;
 }
@@ -76,7 +71,7 @@ static const SkeetoSettingsField kMenuShellFields[] = {
 	SkeetoCustomLines(&MenuShellLanguageSave),
 	SkeetoField("sound", g_optSound),
 	SkeetoField("debug_log", g_optDebugLog).OnSet(&ValidateLogMode),
-	SkeetoField("sfx_volume", g_optSfxVol).OnSet(&MenuShellClampSfxVol),
+	SkeetoField("sfx_volume", g_optSfxVol).Clamp(0, kSoundVolumeMax),
 	SkeetoField("icon", g_optIcon),
 	SkeetoField("menu_default_bind", g_menuBinding.defaultDone).KeepOnReset(),
 	SkeetoField("menu_force_bind", g_menuBinding.force).KeepOnReset(),

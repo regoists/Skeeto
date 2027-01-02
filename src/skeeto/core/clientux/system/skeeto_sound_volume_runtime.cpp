@@ -1,17 +1,11 @@
 #include "clientux/system/skeeto_sound_volume_runtime.h"
 #include "bus/helpers/skeeto_interfaces.h"
-#include "bus/helpers/skeeto_cvar.h"
 #include "shared/skeeto_runtime.h"
 #include "clientux/system/skeeto_audio_modes.h"
-#include "ui_main/skeeto_mainui_background.h"
-#include "settings/skeeto_settings_save_schedule.h"
 #include "clientux/system/skeeto_sound_volume_bus_externs.h"
 #include "clientux/system/skeeto_sound_volume_defs.h"
-#include "settings/skeeto_clientux_settings.h"
 #include "clientux/music/skeeto_safe_music.h"
-#include "clientux/music/skeeto_last_music.h"
 #include "clientux/system/skeeto_idle_flashlight.h"
-#include "bus/helpers/skeeto_owned_cvar.h"
 #include "bus/skeeto_paint_thread.h"
 #include "shared/skeeto_idle_externs.h"
 #include "view/skeeto_cf_xhair.h"
@@ -273,78 +267,6 @@ static_assert(ClassifySoundVolumeSample("weapons/spent_mags/handguns/generic_mag
 	"magazine drops must use the ammo cue slider");
 static_assert(ClassifySoundVolumeSample("custom/server/alert.wav") == SoundVolumeGroup::None,
 	"unknown custom sounds must remain unchanged");
-
-int* SoundVolumePercentPtr(int menuSelection) {
-	if (menuSelection < 0 || menuSelection >= kSoundVolumeSliderCount) return nullptr;
-	return &g_classifiedVolumes[menuSelection];
-}
-
-int* AudioMixerPercentPtr(int index) {
-	if (index >= 1 && index <= kSoundVolumeSliderCount)
-		return SoundVolumePercentPtr(index - 1);
-	if (index == kSoundVolumeSliderCount + 1)
-		return &g_optSfxVol;
-	if (index == kSoundVolumeSliderCount + 2)
-		return SafeMusicVolumePtr();
-	if (index == kSoundVolumeSliderCount + 3) return LastMusicVolumePtr();
-	return nullptr;
-}
-
-static std::atomic_bool g_audioMixerPushPending{false};
-static std::atomic<int> g_backgroundVolumePending{-1};
-
-void AudioMixerPushConVars() {
-	// Menu/model callers can be outside Paint. Do not call ICvar or run its
-	// change callbacks there. The next Paint applies the current UI settings.
-	g_audioMixerPushPending.store(true, std::memory_order_release);
-}
-
-void BackgroundPushVolumeConVar(int value) {
-	g_backgroundVolumePending.store(value, std::memory_order_release);
-}
-
-static void BackgroundFlushVolumeConVar() {
-	const int value = g_backgroundVolumePending.exchange(-1, std::memory_order_acq_rel);
-	if (value >= 0) SkeetoOwnedConVarSetInt(g_backgroundVolumeVar, value);
-}
-
-static void AudioMixerFlushConVars() {
-	if (!g_audioMixerPushPending.exchange(false, std::memory_order_acq_rel)) return;
-	SkeetoOwnedConVarSetInt(g_audioMixerVars[0], g_optClientSoundVolume ? 1 : 0);
-	for (int i = 1; i < kAudioMixerConVarCount; ++i)
-		if (int* value = AudioMixerPercentPtr(i)) SkeetoOwnedConVarSetInt(g_audioMixerVars[i], *value);
-}
-
-void AudioMixerSyncFromConVars() {
-	if (!g_run.load(std::memory_order_relaxed)) return;
-	AudioMixerFlushConVars();
-	BackgroundFlushVolumeConVar();
-	const DWORD now = GetTickCount();
-	static DWORD nextSyncAt = 0;
-	if (nextSyncAt && (LONG)(now - nextSyncAt) < 0) return;
-	nextSyncAt = now + 100;
-	BackgroundSyncVolumeFromConVar();
-	bool changed = false;
-	if (g_audioMixerVars[0]) {
-		const int enabled = ConVarReadIntBounded(g_audioMixerVars[0], 0, 1);
-		if (enabled >= 0 && (enabled != 0) != g_optClientSoundVolume) {
-			g_optClientSoundVolume = enabled != 0;
-			changed = true;
-		}
-	}
-	for (int i = 1; i < kAudioMixerConVarCount; ++i) {
-		int* value = AudioMixerPercentPtr(i);
-		if (!value || !g_audioMixerVars[i]) continue;
-		const int volume = ConVarReadIntBounded(g_audioMixerVars[i], 0, 100);
-		if (volume >= 0 && volume != *value) {
-			*value = volume;
-			changed = true;
-		}
-	}
-	if (changed) {
-		RequestDeferredSettingsSave(now + 800);
-	}
-}
 
 static bool SoundVolumesWanted() {
 	// Master off, or every slider at 100%, is the no-hook state.

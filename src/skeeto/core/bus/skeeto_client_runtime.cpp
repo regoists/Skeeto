@@ -414,7 +414,6 @@ void HudPostMissionQuietBegin(const char* why);
 static void HudPostMissionQuietClear(const char* why);
 void HudMapEnterStableArm(const char* why);
 
-void AudioMixerPushConVars();
 static void PumpSkeetoOwnedConVars();
 
 static void RegisterSkeetoCvarCommands();
@@ -429,13 +428,9 @@ static void ClientUxApplyMapStableCvars();
 // eats 0–9/Esc/... while menu open so binds (slot*) do not fire. No heal loop.
 // No SaveSettings/ClientCmd inside the detour. No slot1–10 ConCommand wrap.
 // =============================================================================
-// g_optSound -> skeeto_menu_shell_settings.*
 // Debug log to game-root skeeto.log. Missing ini key = off (old and new users).
 // g_optDebugLog -> skeeto_menu_shell_settings.*
 
-// Independent feedback SFX volume (0–100). Multiplies EmitAmbientSound only —
-// does NOT touch engine volume / snd_musicvolume.
-int g_optSfxVol = 100;
 // g_optIcon / hit_mode / style channels -> skeeto_hit_feedback_settings.*
 // g_optBossHitActiveOnly → skeeto_clientux_settings.*
 // skeeto_particle_* -> skeeto_hit_feedback_settings.*
@@ -773,7 +768,6 @@ static void LoadSettings() {
 	if (HitFeedbackConsumeLegacyPtDispMigration())
 		migratedLegacySettings = true;
 	XhairSettingsLoadEnd();
-	MenuShellClampSfxVol();
 	ClampXhair();
 	MenuShellClampStyle();
 	ClampListenOpts();

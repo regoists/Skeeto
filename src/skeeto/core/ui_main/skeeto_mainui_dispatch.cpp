@@ -21,13 +21,11 @@
 #include "clientux/system/skeeto_catalog_precache.h"
 #include "clientux/system/skeeto_game_events_shared.h"
 #include "clientux/system/skeeto_skt_cvar.h"
-#include "menu/shell/skeeto_menu_shell_externs.h"
 #include "menu/shell/skeeto_menu_input_runtime.h"
 #include "platform/skeeto_background.h"
 #include "platform/skeeto_background_externs.h"
 #include "platform/skeeto_career.h"
 #include "settings/skeeto_chapstats_settings.h"
-#include "settings/skeeto_clientux_settings.h"
 #include "settings/skeeto_settings_registry.h"
 #include "shared/skeeto_runtime.h"
 #include "shared/ui_ids/main.generated.h"
@@ -45,11 +43,8 @@
 #include "ui_main/skeeto_mainui_shortcuts.h"
 #include "ui_main/skeeto_mainui_sliders.h"
 #include "ui_main/skeeto_mainui_home_paint.h"
-#include "menu/pages/skeeto_sound_volume_menu.h"
 #include "menu/shell/skeeto_menu_page.h"
-#include "menu/shell/skeeto_menu_shell_externs.h"
 #include "clientux/system/skeeto_sound_volume_defs.h"
-#include "clientux/system/skeeto_sound_volume_runtime.h"
 #include "clientux/music/skeeto_last_music.h"
 #include "clientux/music/skeeto_safe_music.h"
 
@@ -373,33 +368,46 @@ static void MainUiNativeVolumeSet(int action,int percent,bool force=false) {
  if(state.sent==percent||(!force&&state.sendAt&&(DWORD)(now-state.sendAt)<50u))return;
  char cmd[96]{};snprintf(cmd,sizeof(cmd),"%s %.2f",action==584?"volume":"snd_musicvolume",percent/100.0);EngClientCmd(cmd);state.sent=percent;state.sendAt=now;
 }
-int* MainUiSliderValue(int action) {
-	if(action==584||action==585)return MainUiNativeVolumeValue(action);
-	if (action==500) return &g_backgroundVolume;
-	if (action>=501 && action<=516) return SoundVolumePercentPtr(action-501);
-	if (action==517) return &g_optSfxVol;
-	if (action==518) return SafeMusicVolumePtr();
-	if (action==519) return &g_mainUiBackdrop;
-	return nullptr;
+static int MainUiMixerChannel(int action) {
+	// The home panel lists the first 16 categories. Its next two actions
+	// are hit feedback and safe music, skipping the ammo-cue channel.
+	if (action >= 501 && action <= 516) return action - 500;
+	if (action == 517) return kAudioMixerHit;
+	if (action == 518) return kAudioMixerSafeMusic;
+	return 0;
+}
+
+const int* MainUiSliderValue(int action) {
+	if (action == 584 || action == 585) return MainUiNativeVolumeValue(action);
+	if (action == 500) return &g_backgroundVolume;
+	if (action == 519) return &g_mainUiBackdrop;
+	const int channel = MainUiMixerChannel(action);
+	return channel ? AudioMixerPercentPtr(channel) : nullptr;
 }
 static int MainUiSliderStep(int action) {
 	if (action == 519) return 5; // panel backdrop opacity, not volume
 	if (MainUiSliderValue(action)) return g_optClientSoundVolStep; // Main UI volumes default 1%
 	return 5;
 }
-static void MainUiSetSlider(int action,int percent) {
- if(action==584||action==585){MainUiNativeVolumeSet(action,percent);return;}
-	int* value=MainUiSliderValue(action);
-	if (!value) return;
-	if (percent<0) percent=0;
-	if (percent>100) percent=100;
-	if (*value==percent) return;
-	*value=percent;
-	if (action==500) {
+static void MainUiSetSlider(int action, int percent) {
+	if (action == 584 || action == 585) {
+		MainUiNativeVolumeSet(action, percent);
+		return;
+	}
+	if (const int channel = MainUiMixerChannel(action)) {
+		if (AudioMixerEdit(channel, percent, AudioMixerInput::Slider)) MainUiSharedSettingsChanged();
+		return;
+	}
+	percent = std::clamp(percent, 0, 100);
+	if (action == 500 && g_backgroundVolume != percent) {
+		g_backgroundVolume = percent;
 		SkeetoBackgroundSetVolume(percent);
 		BackgroundPushVolumeConVar(percent);
-	} else if (action!=519) AudioMixerPushConVars();
-	if(action==519)MainUiSettingsChanged();else MainUiSharedSettingsChanged();
+		MainUiSharedSettingsChanged();
+	} else if (action == 519 && g_mainUiBackdrop != percent) {
+		g_mainUiBackdrop = percent;
+		MainUiSettingsChanged();
+	}
 }
 static void MainUiDragSlider(int action,int x,bool final=false) {
 	for (int i=0;i<g_mainUiButtonCount;++i) {
@@ -535,7 +543,7 @@ void MainUiDispatch(int action) {
 		if (g_backgroundCoreInitialized.load(std::memory_order_acquire))
 			SkeetoBackgroundSetMp4Advance(g_optBackgroundMp4Advance);
 		MainUiSharedSettingsChanged(); break;
-	case 19: g_optClientSoundVolume=!g_optClientSoundVolume; AudioMixerPushConVars(); MainUiSharedSettingsChanged(); break;
+	case 19: AudioMixerToggleCategories(); MainUiSharedSettingsChanged(); break;
 	case 20: g_mainUiPressed=-1; g_mainUiVolumePage=(g_mainUiVolumePage+2)%3; break;
 	case 21: g_mainUiPressed=-1; g_mainUiVolumePage=(g_mainUiVolumePage+1)%3; break;
     case 588:g_mainUiShortcuts.fixed=!g_mainUiShortcuts.fixed;MainUiInvalidateBindings();g_mainUiHotkeySeed=true;MainUiSettingsChanged();break;
@@ -655,7 +663,7 @@ void MainUiPollInputBridge() {
 	}
 	if (keys.left.pressed || keys.right.pressed) {
 		g_mainUiMouseMode=false;
-		int* value=MainUiSliderValue(g_mainUiFocus);
+		const int* value=MainUiSliderValue(g_mainUiFocus);
 		if(MainUiPlaybackSlider(g_mainUiFocus))MainUiPlaybackStep(g_mainUiFocus,keys.left.held?-1:1);
 		else if(MainUiCustomSlider(g_mainUiFocus))MainUiCustomSliderSet(g_mainUiFocus,0,keys.left.held?-1:1,false,false);
 		else if (value) {int next=*value+(keys.left.held ? -1 : 1)*MainUiSliderStep(g_mainUiFocus);if(g_mainUiFocus==584||g_mainUiFocus==585)MainUiNativeVolumeSet(g_mainUiFocus,next,true);else MainUiSetSlider(g_mainUiFocus,next);}

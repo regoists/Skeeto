@@ -64,14 +64,13 @@ extern bool g_mainUiEditorKeyDown;
 extern int g_mainUiFontEpoch;
 extern int g_mainUiButtonCount;
 extern MainUiButton g_mainUiButtons[kMainUiHitMax];
-extern bool g_optClientSoundVolume;
 extern bool g_optBackgroundRandomStart;
 extern int g_optBackgroundMp4Advance;
 extern int g_backgroundFit;
 extern int g_backgroundVolume;
 
 bool MainUiActionAllowed(int action, bool keyboard);
-int* MainUiSliderValue(int action);
+const int* MainUiSliderValue(int action);
 
 bool MainUiBackgroundInstallGameUiHook();
 void MainUiBackgroundRemoveGameUiHook();

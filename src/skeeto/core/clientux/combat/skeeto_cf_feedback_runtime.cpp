@@ -26,6 +26,7 @@
 #include "clientux/system/skeeto_catalog_precache_externs.h"
 #include "bus/engine/skeeto_netvars.h"
 #include "clientux/listen/skeeto_listen_local_externs.h"
+#include "clientux/system/skeeto_sound_volume_defs.h"
 #include "menu/shell/skeeto_menu_shell_externs.h"
 #include "menu/shell/skeeto_menu_page_ids.h"
 #include "view/skeeto_xhair_runtime_state.h"

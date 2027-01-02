@@ -13,7 +13,6 @@ extern bool g_optClientEmptyMagSound;
 extern bool g_optClientShellImpact;
 extern bool g_optParry;
 extern bool g_optParryWhiteFlash;
-extern int g_optSfxVol;
 extern int g_gunFeelGain;
 extern int g_gunFeelPreset;
 extern char g_gunFeelTail[160];

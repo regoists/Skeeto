@@ -1,11 +1,113 @@
-#include "clientux/system/skeeto_sound_volume_runtime.h"
-#include "clientux/system/skeeto_sound_volume_bus_externs.h"
-#include "settings/skeeto_clientux_settings.h"
+#include "clientux/system/skeeto_sound_volume_defs.h"
+#include "bus/helpers/skeeto_cvar.h"
 #include "bus/helpers/skeeto_owned_cvar.h"
-#include "menu/pages/skeeto_sound_volume_menu.h"
+#include "clientux/combat/skeeto_throw_notice.h"
+#include "clientux/music/skeeto_safe_music.h"
+#include "clientux/music/skeeto_last_music.h"
+#include "settings/skeeto_settings_save_schedule.h"
+#include "shared/skeeto_runtime.h"
+#include "ui_main/skeeto_mainui_background.h"
 
-// Audio mixer ConVar registration and state; push/sync live in skeeto_sound_volume_runtime.cpp.
-void* g_audioMixerVars[kAudioMixerConVarCount]{};
+#include <algorithm>
+
+bool g_optSound = false;
+int g_optSfxVol = kSoundVolumeMax;
+
+static constexpr int kAudioMixerLastMusic = kAudioMixerSafeMusic + 1;
+static constexpr int kAudioMixerConVarCount = kAudioMixerLastMusic + 1;
+static void* g_audioMixerVars[kAudioMixerConVarCount]{};
+
+static int* MixerSlot(int index) {
+	if (index >= 1 && index <= kSoundVolumeSliderCount)
+		return &g_classifiedVolumes[index - 1];
+	if (index == kAudioMixerHit) return &g_optSfxVol;
+	if (index == kAudioMixerSafeMusic) return SafeMusicVolumePtr();
+	if (index == kAudioMixerLastMusic) return LastMusicVolumePtr();
+	return nullptr;
+}
+
+const int* AudioMixerPercentPtr(int index) {
+	return MixerSlot(index);
+}
+
+static std::atomic_bool g_audioMixerPushPending{false};
+static std::atomic<int> g_backgroundVolumePending{-1};
+
+void AudioMixerPushConVars() {
+	// Menu/model callers can be outside Paint. Do not call ICvar or run its
+	// change callbacks there. The next Paint applies the current UI settings.
+	g_audioMixerPushPending.store(true, std::memory_order_release);
+}
+
+void BackgroundPushVolumeConVar(int value) {
+	g_backgroundVolumePending.store(value, std::memory_order_release);
+}
+
+static void BackgroundFlushVolumeConVar() {
+	const int value = g_backgroundVolumePending.exchange(-1, std::memory_order_acq_rel);
+	if (value >= 0) SkeetoOwnedConVarSetInt(g_backgroundVolumeVar, value);
+}
+
+static void AudioMixerFlushConVars() {
+	if (!g_audioMixerPushPending.exchange(false, std::memory_order_acq_rel)) return;
+	SkeetoOwnedConVarSetInt(g_audioMixerVars[0], g_optClientSoundVolume ? 1 : 0);
+	for (int i = 1; i < kAudioMixerConVarCount; ++i)
+		if (const int* value = MixerSlot(i)) SkeetoOwnedConVarSetInt(g_audioMixerVars[i], *value);
+}
+
+void AudioMixerSyncFromConVars() {
+	if (!g_run.load(std::memory_order_relaxed)) return;
+	AudioMixerFlushConVars();
+	BackgroundFlushVolumeConVar();
+	const DWORD now = GetTickCount();
+	static DWORD nextSyncAt = 0;
+	if (nextSyncAt && (LONG)(now - nextSyncAt) < 0) return;
+	nextSyncAt = now + 100;
+	BackgroundSyncVolumeFromConVar();
+	bool changed = false;
+	if (g_audioMixerVars[0]) {
+		const int enabled = ConVarReadIntBounded(g_audioMixerVars[0], 0, 1);
+		if (enabled >= 0 && (enabled != 0) != g_optClientSoundVolume) {
+			g_optClientSoundVolume = enabled != 0;
+			changed = true;
+		}
+	}
+	for (int i = 1; i < kAudioMixerConVarCount; ++i) {
+		int* value = MixerSlot(i);
+		if (!value || !g_audioMixerVars[i]) continue;
+		const int volume = ConVarReadIntBounded(g_audioMixerVars[i], 0, kSoundVolumeMax);
+		if (volume >= 0 && volume != *value) {
+			*value = volume;
+			changed = true;
+		}
+	}
+	if (changed) {
+		RequestDeferredSettingsSave(now + 800);
+	}
+}
+
+void AudioMixerToggleCategories() {
+	g_optClientSoundVolume = !g_optClientSoundVolume;
+	AudioMixerPushConVars();
+}
+
+void AudioMixerToggleFeedback() {
+	g_optSound = !g_optSound;
+	if (!g_optSound) CfThrowVoiceInvalidate();
+}
+
+bool AudioMixerEdit(int index, int percent, AudioMixerInput input) {
+	int* volume = MixerSlot(index);
+	if (!volume) return false;
+	percent = std::clamp(percent, 0, kSoundVolumeMax);
+	// A held main-menu slider skips unchanged values. An explicit key press
+	// still republishes at the limits, including a reset to the default.
+	if (input == AudioMixerInput::Slider && *volume == percent) return false;
+	*volume = percent;
+	if (input == AudioMixerInput::HitFeedback && !percent) CfThrowVoiceInvalidate();
+	AudioMixerPushConVars();
+	return true;
+}
 
 void CycleSoundVolStep(int dir) {
 	static const int kSteps[4] = { 1, 5, 10, 20 };
@@ -52,8 +154,8 @@ void RegisterSkeetoAudioMixerConVars() {
 	g_audioMixerVars[0] = RegisterSkeetoOwnedIntConVar(names[0], help[0],
 		g_optClientSoundVolume ? 1 : 0, "0", 0, 1);
 	for (int i = 1; i < kAudioMixerConVarCount; ++i) {
-		int* value = AudioMixerPercentPtr(i);
+		const int* value = MixerSlot(i);
 		g_audioMixerVars[i] = RegisterSkeetoOwnedIntConVar(names[i], help[i],
-			value ? *value : 100, "100", 0, 100);
+			value ? *value : kSoundVolumeMax, "100", 0, kSoundVolumeMax);
 	}
 }

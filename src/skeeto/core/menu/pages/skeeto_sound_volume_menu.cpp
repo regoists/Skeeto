@@ -2,29 +2,24 @@
 #include "bus/helpers/skeeto_engine_commands.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "shared/skeeto_runtime.h"
-#include "shared/skeeto_bounded_step.h"
 #include "shared/ui_ids/audio.generated.h"
 #include "shared/ui_ids/common.generated.h"
 #include "clientux/system/skeeto_audio_modes.h"
-#include "menu/shell/skeeto_menu_shell_externs.h"
-#include "clientux/system/skeeto_sound_volume_runtime.h"
 #include "bus/skeeto_hub_menu_externs.h"
 #include "platform/skeeto_background.h"
 #include "platform/skeeto_background_externs.h"
 #include "settings/skeeto_clientux_settings.h"
-#include "clientux/system/skeeto_screenfade_externs.h"
 #include "menu/shell/skeeto_menu_navigate.h"
 #include "settings/skeeto_settings_save_schedule.h"
 #include "menu/shell/skeeto_menu_layout.h"
 #include "menu/shell/skeeto_menu_pages.h"
 
 static void MenuAdjustSoundVolume(int delta) {
-	int* value = SoundVolumePercentPtr(g_soundVolumeMenuSel);
-	if (!value) return;
-	*value = ClampAdd(*value, delta, 0, kSoundVolumeMax);
-	AudioMixerPushConVars();
+	// Selection visibility has matched a validated category row.
+	const int selected = g_soundVolumeMenuSel;
+	AudioMixerEdit(selected + 1, g_classifiedVolumes[selected] + delta, AudioMixerInput::Menu);
 	SaveSettings();
-	Log("menu: classifiedSoundVolume selection=%d value=%d", g_soundVolumeMenuSel, *value);
+	Log("menu: classifiedSoundVolume selection=%d value=%d", selected, g_classifiedVolumes[selected]);
 	EngClientCmd("play buttons/button14");
 }
 
@@ -33,9 +28,7 @@ static void MenuAdjustAudioMixerAux(int delta) {
 	if (!item || item->action == SoundVolumeAuxAction::OpenDspLock) return;
 	const SoundVolumeAuxAction action = item->action;
 	if (action == SoundVolumeAuxAction::AdjustHitFeedback) {
-		g_optSfxVol += delta;
-		MenuShellClampSfxVol();
-		AudioMixerPushConVars();
+		AudioMixerEdit(kAudioMixerHit, g_optSfxVol + delta, AudioMixerInput::Menu);
 	} else if (action == SoundVolumeAuxAction::AdjustLastMusic) {
 		LastMusicAdjustVolume(delta);
 	} else if (action == SoundVolumeAuxAction::AdjustSafeMusic) {
@@ -76,8 +69,7 @@ if (digit == 0) {
 if (const SoundVolumeControlMenuItem* control = g_menuSub == 0 ? MenuRowAt(kSoundVolumeControlMenuItems, 0, digit) : nullptr) {
 	switch (control->action) {
 	case SoundVolumeControlAction::ToggleMaster:
-		g_optClientSoundVolume = !g_optClientSoundVolume;
-		AudioMixerPushConVars();
+		AudioMixerToggleCategories();
 		Log("menu: clientSoundVolume=%d", g_optClientSoundVolume ? 1 : 0);
 		SaveSettings();
 		break;
@@ -94,9 +86,7 @@ if (digit >= 1 && digit <= kMenuItemsPerPage) {
 	if (slider) {
 		const int selected = slider->settingIndex;
 		if (selected == g_soundVolumeMenuSel) {
-			int* value = SoundVolumePercentPtr(selected);
-			if (value) *value = kSoundVolumeMax;
-			AudioMixerPushConVars();
+			AudioMixerEdit(selected + 1, kSoundVolumeMax, AudioMixerInput::Menu);
 			SaveSettings();
 		} else {
 			g_soundVolumeMenuSel = selected;
@@ -115,8 +105,7 @@ case SoundVolumeAuxAction::OpenDspLock:
 	return true;
 case SoundVolumeAuxAction::AdjustHitFeedback:
 	if (g_soundVolumeAuxSel == item->selectionIndex) {
-		g_optSfxVol = 100;
-		AudioMixerPushConVars();
+		AudioMixerEdit(kAudioMixerHit, kSoundVolumeMax, AudioMixerInput::Menu);
 		SaveSettings();
 	} else { g_soundVolumeAuxSel = item->selectionIndex; g_soundVolumeMenuSel = -1; }
 	EngClientCmd("play buttons/button14");
@@ -194,8 +183,7 @@ for (int row = g_menuSub == 0 ? kSoundVolumeMainControlRows : 0; row < kMenuItem
 	if (!item && !aux) break;
 	if (item) {
 		sawSlider = true;
-		int* value = SoundVolumePercentPtr(item->settingIndex);
-		swprintf_s(buf, 192, UiText(item->labelId, item->label), value ? *value : 100);
+		swprintf_s(buf, 192, UiText(item->labelId, item->label), g_classifiedVolumes[item->settingIndex]);
 		MenuRenumberItem(buf, _countof(buf), row + 1);
 		line(y, MenuAdjustLabel(buf, _countof(buf), item->settingIndex == g_soundVolumeMenuSel, cAdjust), buf);
 	} else {

@@ -14,7 +14,7 @@
 #include "shared/skeeto_runtime.h"
 #include "menu/shell/skeeto_menu_hud_preview.h"
 #include "shared/skeeto_bounded_step.h"
-#include "clientux/system/skeeto_sound_volume_runtime.h"
+#include "clientux/system/skeeto_sound_volume_defs.h"
 #include "menu/shell/skeeto_menu_pages.h"
 #include "hud/shared/skeeto_hud_layout.h"
 #include "bus/engine/skeeto_netvars.h"

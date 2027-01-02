@@ -8,7 +8,7 @@
 #include "ui_main/skeeto_mainui_paint_state.h"
 #include "platform/skeeto_background.h"
 #include "platform/skeeto_career.h"
-#include "settings/skeeto_clientux_settings.h"
+#include "clientux/system/skeeto_sound_volume_defs.h"
 #include "shared/ui_ids/common.generated.h"
 #include "shared/ui_ids/main.generated.h"
 #include "ui_main/skeeto_mainui_editor.h"
@@ -204,7 +204,7 @@ void MainUiDrawHome(bool registerButtons) {
 		const int x=rx+U(250),width=U(358);
 		region(x,y-U(4),width,U(30),action);
 		if (registerButtons) return;
-		int* value=MainUiSliderValue(action);
+		const int* value=MainUiSliderValue(action);
 		const int percent=value ? *value : 0;
 		text(2,rx+U(28),y,white,title,U(208));
 		if(themed)skmain::Slider(x,y+U(11),width,MulDiv(width,percent,100),focus==action);
