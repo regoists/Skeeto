@@ -36,11 +36,13 @@ static DWORD nowMs = 1000;
 #define GetTickCount() nowMs
 
 static bool g_optClientNoCorpseSi = true, g_optClientNoCorpseCi;
-static bool g_optElim = true, g_optKillFx = true, g_optWorldLevel = true;
+#include "settings/skeeto_elim_hud_settings.h"
+static ElimHudSettings testElim{true};
+const ElimHudSettings& g_elimHud = testElim;
+static bool g_optKillFx = true, g_optWorldLevel = true;
 static bool g_optWorldMeleeSkeet = true, g_optWorldSkeet = true;
 static bool g_optParry = true, g_optParrySkeet = true, g_optParryMeleeSkeet = true, g_optParryLevel = true;
 static bool checkpoint, suite, airborneHit, charge, tracking = true;
-static int g_elimTankMode;
 static std::atomic_int g_elimSi{}, g_elimTank{}, g_elimHsPool{}, g_elimHs{};
 static std::atomic_int g_elimSiMelee{}, g_elimMeleeSkeet{}, g_elimSkeet{};
 static bool CkptZombieKillsReady() { return checkpoint; }
@@ -149,7 +151,7 @@ int main() {
 	Check({"Infected"}, "chapter-air mark tank slayer stagger feed-air own tab-air ");
 	assert(airborneHit && g_elimSi == 4);
 	// No userid but attackerentid names the local player. Parry has its own fallback gate.
-	tracking = g_optKillFx = g_optElim = g_chapStatsSettings.enabled = false;
+	tracking = g_optKillFx = testElim.enabled = g_chapStatsSettings.enabled = false;
 	Check({"Hunter",0}, "mark tank slayer stagger feed-air own pin queued streak special feedback parry-air tab-air ");
 	assert(airborneHit && g_elimSi == 4);
 	// A contradictory entity hint can qualify feedback, but corpse ownership prefers userid.
@@ -158,7 +160,7 @@ int main() {
 	Check({"Hunter",103}, "mark tank slayer stagger feed-air other pin queued streak hunter save special air feedback parry-air tab ");
 	assert(!airborneHit && g_elimSi == 5 && g_elimSkeet == 2);
 
-	g_elimTankMode = 1;
+	testElim.tankMode = 1;
 	Check({"Tank",103,102,3}, "mark tank slayer stagger feed other pin idle save tab ");
 	Death finalTank{"Tank"};
 	trace.clear();

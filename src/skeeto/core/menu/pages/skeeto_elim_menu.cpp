@@ -5,7 +5,6 @@
 #include "skeeto_version.generated.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "menu/shell/skeeto_menu_route_dispatch.h"
-#include "clientux/combat/skeeto_attack_attribution.h"
 #include "shared/ui_ids/hud_status.generated.h"
 #include "menu/shell/skeeto_menu_input_runtime.h"
 #include "hud/satellite/skeeto_elim_persist.h"
@@ -17,8 +16,6 @@
 #include "settings/skeeto_elim_hud_settings.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "bus/helpers/skeeto_engine_commands.h"
-#include "clientux/combat/skeeto_client_dmg_num.h"
-#include "hud/shared/skeeto_status_fonts.h"
 #include "shared/skeeto_runtime.h"
 #include <cstring>
 
@@ -36,19 +33,29 @@ static void RoundTimerHudResetPos() {
 	g_timerAbs = false;
 }
 
-static void ElimHudMenuCycleMode(int dir) {
-	constexpr int modes[] = {0, 2, 1, 3};
-	int index = 0;
-	while (index < 3 && modes[index] != g_elimMode) ++index;
-	const int previous = g_elimMode;
-	g_elimMode = modes[MenuCycleWrap(index, 0, 3, dir)];
-	ElimPersistOnModeChange(previous, g_elimMode, g_optElim);
+static const wchar_t* ElimPresetName() {
+	if (g_elimHud.show == kElimShowAll) return UiText(UiId::Text_3e616b8c, L"完整");
+	if (g_elimHud.show == kElimShowCompact) return UiText(UiId::Text_2da3cd40, L"精简");
+	return UiText(UiId::Text_c84b66c6, L"自定义");
 }
 
-const wchar_t* ElimHudMenuModeLabel() {
-	if (g_elimMode == 3) return UiText(UiId::Text_84853399, L"持久化存储");
-	if (g_elimMode == 1) return UiText(UiId::Text_1e490c45, L"章节不重置");
-	if (g_elimMode == 2) return UiText(UiId::Text_d9ac0ea8, L"章节重置、团灭清零");
+static const wchar_t* ElimNumStyleName() {
+	switch (g_elimHud.numberStyle) {
+	case 1: return UiText(UiId::Text_e4dadb6f, L"万/亿缩写");
+	case 2: return UiText(UiId::Text_e61f7bba, L"K/M 缩写");
+	default: return UiText(UiId::Text_25627ddc, L"完整数字");
+	}
+}
+
+static const wchar_t* ElimTankModeName() {
+	return g_elimHud.tankMode == 1 ? UiText(UiId::ElimTankModeAll, L"任意 Tank 死亡")
+		: UiText(UiId::ElimTankModeOwn, L"仅自己击杀");
+}
+
+static const wchar_t* ElimHudMenuModeLabel() {
+	if (g_elimHud.mode == 3) return UiText(UiId::Text_84853399, L"持久化存储");
+	if (g_elimHud.mode == 1) return UiText(UiId::Text_1e490c45, L"章节不重置");
+	if (g_elimHud.mode == 2) return UiText(UiId::Text_d9ac0ea8, L"章节重置、团灭清零");
 	return UiText(UiId::Text_18dd6f3d, L"章节重置、团灭不清零");
 }
 
@@ -69,17 +76,15 @@ bool ElimHudMenuKey(int digit) {
 	if (!item) return false;
 	switch (item->action) {
 	case ElimHudMenuAction::Toggle:
-		g_optElim = !g_optElim;
-		ElimPersistOnHudToggle(g_optElim, g_elimMode);
-		AttackClearUnusedTrackers();
+		ElimHudApplyEdit(ElimHudEdit::Toggle, 0);
 		break;
 	case ElimHudMenuAction::CycleMode:
-		return MenuSelectChoice(digit);
 	case ElimHudMenuAction::AdjustScale:
-		return MenuSelectChoice(digit);
 	case ElimHudMenuAction::CycleLang:
-		return MenuSelectChoice(digit);
 	case ElimHudMenuAction::CyclePreset:
+	case ElimHudMenuAction::CycleNumStyle:
+	case ElimHudMenuAction::ToggleTexture:
+	case ElimHudMenuAction::CycleTankMode:
 		return MenuSelectChoice(digit);
 	case ElimHudMenuAction::OpenLineSettings:
 		MenuNavigate(kMenuPageElimLines);
@@ -90,12 +95,6 @@ bool ElimHudMenuKey(int digit) {
 		Log("menu: elim reset");
 		EngClientCmd("play buttons/button14");
 		return true;
-	case ElimHudMenuAction::CycleNumStyle:
-		return MenuSelectChoice(digit);
-	case ElimHudMenuAction::ToggleTexture:
-		return MenuSelectChoice(digit);
-	case ElimHudMenuAction::CycleTankMode:
-		return MenuSelectChoice(digit);
 	case ElimHudMenuAction::TogglePositionEdit:
 		MenuSetPositionEditing(true);
 		EngClientCmd("play buttons/button14");
@@ -103,11 +102,10 @@ bool ElimHudMenuKey(int digit) {
 	default:
 		return false;
 	}
-	ClampElimHud();
 	SaveSettings();
 	Log("menu: elim=%d mode=%d align=%d ox=%d oy=%d font=%d lang=%d show=%d numStyle=%d tankMode=%d",
-		g_optElim ? 1 : 0, g_elimMode, g_elimAlign, g_elimOffX, g_elimOffY, g_elimFont,
-		g_elimLang, g_elimShow, g_elimNumStyle, g_elimTankMode);
+		g_elimHud.enabled ? 1 : 0, g_elimHud.mode, g_elimHud.align, g_elimHud.x, g_elimHud.y, g_elimHud.font,
+		g_elimHud.language, g_elimHud.show, g_elimHud.numberStyle, g_elimHud.tankMode);
 	EngClientCmd("play buttons/button14");
 	return true;
 }
@@ -121,10 +119,9 @@ bool ElimHudLinesMenuKey(int digit) {
 	}
 	const ElimLinesMenuItem* item = MenuRowAt(kElimLinesMenuItems, g_menuSub, digit);
 	if (!item) return false;
-	ElimSetLine(item->line, !ElimLineOn(item->line));
-	ClampElimHud();
+	ElimHudToggleLine(item->line);
 	SaveSettings();
-	Log("menu: elimShow=%d", g_elimShow);
+	Log("menu: elimShow=%d", g_elimHud.show);
 	EngClientCmd("play buttons/button14");
 	return true;
 }
@@ -191,42 +188,28 @@ bool RoundTimerHudMenuKey(int digit) {
 	return true;
 }
 
-static void ElimHudMarkFontDirty() {
-	HudStatusInvalidateFont();
-	ClientDmgNumInvalidateFonts();
-}
-
 bool ElimHudMenuAdjust(int dir) {
 	if (g_menuPage != kMenuPageElimHud || MenuPositionEditing()) return false;
 	const auto* selected = MenuRowAt(kElimHudMenuItems, g_menuSub, MenuChoiceDigit());
-	if (selected && selected->action != ElimHudMenuAction::AdjustScale) {
-		switch (selected->action) {
-		case ElimHudMenuAction::CycleMode: ElimHudMenuCycleMode(dir); break;
-		case ElimHudMenuAction::CycleLang:
-			g_elimLang = MenuCycleWrap(g_elimLang, 0, 2, dir);
-			ElimHudMarkFontDirty();
-			break;
-		case ElimHudMenuAction::CyclePreset: ElimApplyPreset(g_elimShow == kElimShowAll); break;
-		case ElimHudMenuAction::ToggleTexture: g_elimTexture = !g_elimTexture; break;
-		case ElimHudMenuAction::CycleTankMode: g_elimTankMode = g_elimTankMode == 0 ? 1 : 0; break;
-		case ElimHudMenuAction::CycleNumStyle: g_elimNumStyle = MenuCycleWrap(g_elimNumStyle, 0, 2, dir); break;
-		default: return false;
-		}
-		ClampElimHud();
-		SaveSettings();
-		return true;
+	const auto action = selected ? selected->action : ElimHudMenuAction::AdjustScale;
+	ElimHudEdit edit;
+	switch (action) {
+	case ElimHudMenuAction::CycleMode: edit = ElimHudEdit::Mode; break;
+	case ElimHudMenuAction::CycleLang: edit = ElimHudEdit::Language; break;
+	case ElimHudMenuAction::CyclePreset: edit = ElimHudEdit::Preset; break;
+	case ElimHudMenuAction::ToggleTexture: edit = ElimHudEdit::Texture; break;
+	case ElimHudMenuAction::CycleTankMode: edit = ElimHudEdit::TankMode; break;
+	case ElimHudMenuAction::CycleNumStyle: edit = ElimHudEdit::NumberStyle; break;
+	case ElimHudMenuAction::AdjustScale:
+		edit = MenuFontAdjustHeld() ? ElimHudEdit::Font : ElimHudEdit::Scale;
+		break;
+	default: return false;
 	}
-	if (MenuFontAdjustHeld()) {
-		g_elimFont = ClampAdd(g_elimFont, dir * kHudFontStep, kHudFontMin, kHudFontMax);
-		ClampElimHud();
-		ElimHudMarkFontDirty();
-		SaveSettings();
-		Log("menu: elimFont=%d", g_elimFont);
+	ElimHudApplyEdit(edit, dir);
+	SaveSettings();
+	if (edit == ElimHudEdit::Font) {
+		Log("menu: elimFont=%d", g_elimHud.font);
 		EngClientCmd("play buttons/button14");
-	} else {
-		g_elimScale = ClampAdd(g_elimScale, dir * kHudScaleStep, kHudScaleMin, kHudScaleMax);
-		g_elimScale = HudClampScale(g_elimScale);
-		SaveSettings();
 	}
 	return true;
 }
@@ -290,8 +273,8 @@ void ElimHudMenuPaint(MenuPagePaint& ui) {
 		MenuRowStyle rowColor = ui.cText;
 		switch (kElimHudMenuItems[i].action) {
 		case ElimHudMenuAction::Toggle:
-			swprintf_s(buf, 192, UiText(UiId::Text_9014f626, L"[1] 显示击杀 HUD %s"), MenuOnOff(g_optElim));
-			rowColor = MenuToggleStyle(g_optElim);
+			swprintf_s(buf, 192, UiText(UiId::Text_9014f626, L"[1] 显示击杀 HUD %s"), MenuOnOff(g_elimHud.enabled));
+			rowColor = MenuToggleStyle(g_elimHud.enabled);
 			break;
 		case ElimHudMenuAction::CycleMode:
 			swprintf_s(buf, 192, UiText(UiId::Text_32ae4c6e, L"[2] 统计模式 【%s】"), ElimHudMenuModeLabel());
@@ -300,13 +283,13 @@ void ElimHudMenuPaint(MenuPagePaint& ui) {
 		case ElimHudMenuAction::AdjustScale:
 			swprintf_s(buf, 192,
 			    UiText(UiId::Text_164c26c2, L"[3] 整体 【%d%%】  `-`/`=`  字号 【%d】  Shift/Ctrl+`-`/`=`"),
-			    g_elimScale, g_elimFont);
+			    g_elimHud.scale, g_elimHud.font);
 			rowColor = MenuShortcutLabel(buf, _countof(buf), MenuRowDigit(i), ui.cAdjust);
 			break;
 		case ElimHudMenuAction::CycleLang:
 			swprintf_s(buf, 192, UiText(UiId::Text_8787808f, L"[4] 语言 【%s】"),
-			    g_elimLang == 2 ? UiText(UiId::LanguageFollow, L"跟随界面")
-			                    : (g_elimLang == 1 ? UiText(UiId::LanguageChinese, L"中文")
+			    g_elimHud.language == 2 ? UiText(UiId::LanguageFollow, L"跟随界面")
+			                    : (g_elimHud.language == 1 ? UiText(UiId::LanguageChinese, L"中文")
 			                                       : UiText(UiId::LanguageEnglish, L"英文")));
 			rowColor = MenuChoiceLabel(buf, _countof(buf), MenuRowDigit(i), ui.cAdjust);
 			break;
@@ -326,7 +309,7 @@ void ElimHudMenuPaint(MenuPagePaint& ui) {
 			break;
 		case ElimHudMenuAction::ToggleTexture:
 			swprintf_s(buf, 192, UiText(UiId::MateAlertStyle, L"[2] 显示样式 【%s】"),
-			    g_elimTexture ? UiText(UiId::MateAlertStyleTexture, L"贴图")
+			    g_elimHud.texture ? UiText(UiId::MateAlertStyleTexture, L"贴图")
 			                  : UiText(UiId::MateAlertStyleDraw, L"游戏内绘制"));
 			rowColor = MenuChoiceLabel(buf, _countof(buf), digit, ui.cAdjust);
 			break;
@@ -491,7 +474,7 @@ void ElimHudLinesMenuPaint(MenuPagePaint& ui) {
 	for (int i = MenuRowBegin(kElimLinesMenuItems, g_menuSub); i < MenuRowEnd(kElimLinesMenuItems, g_menuSub);
 	    ++i) {
 		const int statLine = kElimLinesMenuItems[i].line;
-		const bool on = ElimLineOn(statLine);
+		const bool on = g_elimHud.LineOn(statLine);
 		wchar_t row[96]{};
 		ElimFormatLine(statLine, row, 96);
 		swprintf_s(buf, 192, L"[%d] %s  %s", MenuRowDigit(i), row, MenuOnOff(on));

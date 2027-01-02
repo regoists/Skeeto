@@ -22,7 +22,10 @@ static int current[kCkptZkN]{};
 enum HudSuitePart { HudPartKills };
 static bool suiteKills=false;
 bool HudSuitePartEnabled(HudSuitePart) { return suiteKills; }
-static bool g_optElim=true, readOK=true, ready=true, active=true, inGame=true;
+#include "settings/skeeto_elim_hud_settings.h"
+static ElimHudSettings testElim{true};
+const ElimHudSettings& g_elimHud = testElim;
+static bool readOK=true, ready=true, active=true, inGame=true;
 static std::atomic_bool g_run{true};
 #include "bus/skeeto_paint_pawn.h"
 static PaintLocalPawn testPawn{{1}, {-1}, {2}, {-1}};
@@ -115,7 +118,7 @@ int main() {
     ElimCkptResetSample(); current[0]=70;
     ElimCkptPaintPump();
     assert(g_elimCi==7 && persistenceCalls==5);
-    g_optElim=false; current[0]=80;
+    testElim.enabled=false; current[0]=80;
     const unsigned readsBeforeDisable=reads;
     ElimCkptPaintPump();
     assert(reads==readsBeforeDisable);
@@ -125,7 +128,7 @@ int main() {
     ++current[0];
     ElimCkptPaintPump();
     assert(g_elimCi==8 && persistenceCalls==6);
-    g_optElim=true;
+    testElim.enabled=true;
     ++current[0];
     ElimCkptPaintPump();
     assert(g_elimCi==9 && persistenceCalls==7);

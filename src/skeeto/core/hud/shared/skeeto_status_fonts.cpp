@@ -15,14 +15,14 @@ void HudStatusInvalidateFont() {
 }
 
 void HudStatusEnsureFont() {
-	ClampElimHud();
-	const int want = HudFontPx(g_elimFont);
-	if (g_hudFont && g_hudFontTall == want && g_hudFontLang == UiHudLanguage(g_elimLang)) return;
+	ClampElimHudPosition();
+	const int want = HudFontPx(g_elimHud.font);
+	if (g_hudFont && g_hudFontTall == want && g_hudFontLang == UiHudLanguage(g_elimHud.language)) return;
 	if (!g_surf) return;
 	static SurfOwnedHudFont hudFont;
 	const unsigned long f = HudAcquireLayoutFont(want, hudFont, 700);
 	if (!f) return;
 	g_hudFont = f;
 	g_hudFontTall = want;
-	g_hudFontLang = UiHudLanguage(g_elimLang);
+	g_hudFontLang = UiHudLanguage(g_elimHud.language);
 }

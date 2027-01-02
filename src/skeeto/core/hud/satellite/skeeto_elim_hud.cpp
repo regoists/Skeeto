@@ -31,9 +31,6 @@
 #include <cstring>
 #include <cwchar>
 
-void ElimNudgeScreen(int dx, int dy) {
-	HudNudgeAbs(&g_elimAbs, &g_elimOffX, &g_elimOffY, g_elimAlign, dx, dy);
-}
 void SpeedNudgeScreen(int dx, int dy) {
 	HudNudgeAbs(&g_speedAbs, &g_speedOffX, &g_speedOffY, g_speedAlign, dx, dy);
 }
@@ -51,18 +48,18 @@ void ElimCkptResetSample() {
 void ElimOnChapterLoad(bool sameMap) {
 	// Campaign wipes may reload the very same chapter. Only mode 2 counts
 	// these as resets. Modes 1 and 3 keep their totals across chapter changes.
-	if (g_elimMode == 1 || g_elimMode == 3) return;
-	if (g_elimMode == 2 || !sameMap) ElimResetCounts();
+	if (g_elimHud.mode == 1 || g_elimHud.mode == 3) return;
+	if (g_elimHud.mode == 2 || !sameMap) ElimResetCounts();
 }
 
 void ElimOnMissionLost() {
-	if (g_elimMode == 2) ElimResetCounts();
+	if (g_elimHud.mode == 2) ElimResetCounts();
 }
 
 void ElimCreditIdleKills(int common, int special, int witch, int tank) {
-	if (!g_optElim && !HudSuitePartEnabled(HudPartKills)) return;
+	if (!g_elimHud.enabled && !HudSuitePartEnabled(HudPartKills)) return;
 	// All-deaths mode already counts a non-local Tank via the normal event path.
-	if (g_elimTankMode == 1) tank = 0;
+	if (g_elimHud.tankMode == 1) tank = 0;
 	if (common) g_elimCi.fetch_add(common, std::memory_order_relaxed);
 	if (special || witch) g_elimSi.fetch_add(special + witch, std::memory_order_relaxed);
 	if (witch) g_elimWitch.fetch_add(witch, std::memory_order_relaxed);
@@ -72,7 +69,7 @@ void ElimCreditIdleKills(int common, int special, int witch, int tank) {
 
 // Paint: local m_checkpointZombieKills deltas drive elim CI/SI/Witch/Tank counts.
 void ElimCkptPaintPump() {
-	if ((!g_optElim && !HudSuitePartEnabled(HudPartKills)) || !CkptZombieKillsReady()) {
+	if ((!g_elimHud.enabled && !HudSuitePartEnabled(HudPartKills)) || !CkptZombieKillsReady()) {
 		g_elimCkptHaveSample = false;
 		return;
 	}
@@ -195,25 +192,6 @@ static void EnsureSpeedTimerFonts() {
 	}
 }
 
-bool ElimLineOn(int i) {
-	return i >= 0 && i < kElimLineCount && (g_elimShow & (1 << i)) != 0;
-}
-
-void ElimSetLine(int i, bool on) {
-	if (i < 0 || i >= kElimLineCount) return;
-	if (on)
-		g_elimShow |= (1 << i);
-	else
-		g_elimShow &= ~(1 << i);
-	g_elimShow &= kElimShowAll;
-}
-
-const wchar_t* ElimPresetName() {
-	if (g_elimShow == kElimShowAll) return UiText(UiId::Text_3e616b8c, L"完整");
-	if (g_elimShow == kElimShowCompact) return UiText(UiId::Text_2da3cd40, L"精简");
-	return UiText(UiId::Text_c84b66c6, L"自定义");
-}
-
 static const wchar_t* ElimLabel(int which) {
 	static const wchar_t* kEn[] = {
 		L"Special Infected Kills",
@@ -236,7 +214,7 @@ static const wchar_t* ElimLabel(int which) {
 		L"Witch 击杀"
 	};
 	if (which < 0 || which >= kElimLineCount) return L"";
-	return UiHudLanguage(g_elimLang) ? kZh[which] : kEn[which];
+	return UiHudLanguage(g_elimHud.language) ? kZh[which] : kEn[which];
 }
 
 int ElimCountAt(int which) {
@@ -255,7 +233,7 @@ int ElimCountAt(int which) {
 static void ElimFormatCount(int v, wchar_t* buf, int cap) {
 	if (!buf || cap < 4) return;
 	if (v < 0) v = 0;
-	if (g_elimNumStyle == 1) {
+	if (g_elimHud.numberStyle == 1) {
 		if (v < 10000) {
 			swprintf_s(buf, cap, L"%d", v);
 			return;
@@ -274,7 +252,7 @@ static void ElimFormatCount(int v, wchar_t* buf, int cap) {
 		swprintf_s(buf, cap, L"%.2f亿", (double)v / 100000000.0);
 		return;
 	}
-	if (g_elimNumStyle == 2) {
+	if (g_elimHud.numberStyle == 2) {
 		if (v < 1000) {
 			swprintf_s(buf, cap, L"%d", v);
 			return;
@@ -293,19 +271,6 @@ static void ElimFormatCount(int v, wchar_t* buf, int cap) {
 		return;
 	}
 	swprintf_s(buf, cap, L"%d", v);
-}
-
-const wchar_t* ElimNumStyleName() {
-	switch (g_elimNumStyle) {
-	case 1: return UiText(UiId::Text_e4dadb6f, L"万/亿缩写");
-	case 2: return UiText(UiId::Text_e61f7bba, L"K/M 缩写");
-	default: return UiText(UiId::Text_25627ddc, L"完整数字");
-	}
-}
-
-const wchar_t* ElimTankModeName() {
-	return g_elimTankMode == 1 ? UiText(UiId::ElimTankModeAll, L"任意 Tank 死亡")
-		: UiText(UiId::ElimTankModeOwn, L"仅自己击杀");
 }
 
 void ElimFormatLine(int which, wchar_t* buf, int cap) {
@@ -367,7 +332,7 @@ float LocalHorizSpeed() {
 // on every frame, including while the minimap is being moved or resized.
 static void ElimPosition(int sw, int sh, instrument::Size panel, int& x, int& y,
 	const DirectorHudBounds& bounds) {
-	HudFinalizePos(&g_elimAbs, &g_elimOffX, &g_elimOffY, g_elimAlign, sw, sh, panel.w, panel.h, &x, &y);
+	ElimHudPlace(sw, sh, panel.w, panel.h, x, y);
 	if (HudMenuPage(kMenuPageElimHud) && MenuPositionEditing()) return;
 	RECT map{};
 	int mx, my, size;
@@ -440,7 +405,7 @@ static void ElimPosition(int sw, int sh, instrument::Size panel, int& x, int& y,
 
 void ElimPaintHud(const DirectorHudBounds& bounds) {
 	const bool preview = HudMenuPage(5) || HudMenuPage(kMenuPageElimLines);
-	if (!preview && !HudWantsDraw(g_optElim, 5)) return;
+	if (!preview && !HudWantsDraw(g_elimHud.enabled, 5)) return;
 	if (!g_run.load(std::memory_order_relaxed)) return;
 	if (!SkeetoFeaturesOn()) return;
 	if (!g_engine || !EngInGame()) return;
@@ -451,8 +416,8 @@ void ElimPaintHud(const DirectorHudBounds& bounds) {
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh)) return;
 
-	const int sc = g_elimScale;
-	const int layoutPx = HudScalePx(g_elimLayoutFont, sc);
+	const int sc = g_elimHud.scale;
+	const int layoutPx = HudScalePx(g_elimHud.layoutFont, sc);
 	const unsigned long layoutFont = HudAcquireLayoutFont(layoutPx, hudLayoutFontSlot, 700);
 	if (!layoutFont) return;
 
@@ -462,7 +427,7 @@ void ElimPaintHud(const DirectorHudBounds& bounds) {
 	int labW = 0;
 	int valW = 0;
 	for (int i = 0; i < kElimLineCount; ++i) {
-		if (!ElimLineOn(i)) continue;
+		if (!g_elimHud.LineOn(i)) continue;
 		ids[nLines] = i;
 		ElimFormatValue(i, vals[nLines], 16);
 		const int lw = SurfTextWFont(layoutFont, ElimLabel(i));
@@ -471,11 +436,11 @@ void ElimPaintHud(const DirectorHudBounds& bounds) {
 		if (vw > valW) valW = vw;
 		++nLines;
 	}
-	if (nLines <= 0 && !preview && !HudLayoutPeer(g_optElim, 5)) return;
+	if (nLines <= 0 && !preview && !HudLayoutPeer(g_elimHud.enabled, 5)) return;
 
-	const wchar_t* title = UiHudLanguage(g_elimLang) ? L"击杀统计" : L"ELIMS";
+	const wchar_t* title = UiHudLanguage(g_elimHud.language) ? L"击杀统计" : L"ELIMS";
 	const int titleW = SurfTextWFont(layoutFont, title);
-	if (g_elimTexture) {
+	if (g_elimHud.texture) {
 		using namespace instrument;
 		const int rowH = layoutPx + HudScalePx(5, sc);
 		const int textH = nLines > 0 ? nLines * rowH : layoutPx;
@@ -519,7 +484,7 @@ void ElimPaintHud(const DirectorHudBounds& bounds) {
 	const int topH = row + HudScalePx(3, sc);
 	int scoreWidths[kElimLineCount]{}, fallbackWidths[kElimLineCount]{};
 	// A first headshot can change "--" to "100%" in one frame.
-	const wchar_t* reserve = ElimLineOn(5) ? L"100%" : L"000";
+	const wchar_t* reserve = g_elimHud.LineOn(5) ? L"100%" : L"000";
 	valW = (std::max)({valW, skfinish::DigitsWidth(digitH, reserve), SurfTextWFont(g_hudFont, reserve)});
 	int breaks = 0;
 	auto group = [](int id) { return id < 2 ? 0 : id < 6 ? 1 : 2; };

@@ -61,10 +61,11 @@ static bool g_sktUiFontsHold = false;
 static int g_sktFontEpoch = 1, g_dmgFontTall = 0, g_dmgCritFontTall = 0;
 static unsigned long g_dmgFont = 0, g_dmgCritFont = 0;
 static constexpr int kFontFlagAntiAlias = 1, kFontFlagDropShadow = 2, kFontFlagOutline = 4;
-static int g_elimFont = 24, g_elimLang = 2, g_speedFont = 32, g_timerFont = 32;
+static constexpr struct { int font, language; } g_elimHud{24, 2};
+static int g_speedFont = 32, g_timerFont = 32;
 static std::atomic_bool g_uiEnglish{false};
 static int HudFontPx(int px) { return px; }
-static void ClampElimHud() {}
+static void ClampElimHudPosition() {}
 namespace skeeto_nav { void InvalidateFonts() {} }
 static unsigned fontAttempts = 0;
 static bool fontOk = false;
@@ -472,7 +473,7 @@ def status_font_sources(surf_h, surf, dmg, storage_line):
         return locate(f'skeeto_{name}').read_text(encoding='utf-8-sig')
 
     status, elim = read('status_fonts.cpp'), read('elim_hud.cpp')
-    menu, reload = read('elim_menu.cpp'), read('ui_reload.cpp')
+    settings, reload = read('elim_hud_settings.cpp'), read('ui_reload.cpp')
     source = block(read('ui_text.h'), r'^inline int UiHudLanguage\(') + '\n'
     source += re.search(r'^unsigned long SurfAcquireOwnedHudFont\(.+;', surf_h, re.M).group() + '\n'
     source += block(surf, r'^unsigned long HudAcquireLayoutFont\(') + '\n'
@@ -487,7 +488,7 @@ def status_font_sources(surf_h, surf, dmg, storage_line):
         source += storage_line([director], name)
     source += block(director, r'^void DirectorPhaseHudInvalidateFont\(') + '\n'
     source += block(dmg, r'^void ClientDmgNumInvalidateFonts\(') + '\n'
-    source += block(menu, r'^static void ElimHudMarkFontDirty\(') + '\n'
+    source += block(settings, r'^static void ElimHudMarkFontDirty\(') + '\n'
     source += block(elim, r'^void ElimHudInvalidateSpeedTimerDigits\(') + '\n'
     source += block(elim, r'^void ElimHudInvalidateSpeedTimerFonts\(') + '\n'
     source += block(elim, r'^static void EnsureSpeedTimerFonts\(') + '\n'

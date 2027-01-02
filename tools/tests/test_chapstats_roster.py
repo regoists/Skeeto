@@ -46,7 +46,9 @@ std::atomic_bool g_run{true};
 #include "bus/skeeto_paint_pawn.h"
 static PaintLocalPawn testPawn{{4}, {-1}, {1}, {-1}};
 const PaintLocalPawn& g_paintPawn = testPawn;
-bool g_optElim = true;
+#include "settings/skeeto_elim_hud_settings.h"
+const ElimHudSettings rosterElim{true};
+const ElimHudSettings& g_elimHud = rosterElim;
 HudSuite g_hudSuite = HudSuite::Off;
 HudSuiteOptions g_hudSuiteOptions[int(HudSuite::Count)];
 bool HudCustomHidden() { return false; }

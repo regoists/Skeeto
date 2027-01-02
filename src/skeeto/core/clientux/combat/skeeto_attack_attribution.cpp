@@ -163,7 +163,7 @@ void AttackClearMovement() {
 
 bool AttackAirborneTrackingWanted() {
 	// CS2 kill-feed gold Airshot rows reuse the same verified airborne stamps.
-	return g_optWorldMeleeSkeet || g_optWorldSkeet || (g_optElim || HudSuitePartEnabled(HudPartKills)) || g_optKillFx
+	return g_optWorldMeleeSkeet || g_optWorldSkeet || (g_elimHud.enabled || HudSuitePartEnabled(HudPartKills)) || g_optKillFx
 		|| ChapStatsSpecialTrackWanted()
 		|| (g_killFeedSettings.enabled && g_killFeedSettings.style == 1);
 }

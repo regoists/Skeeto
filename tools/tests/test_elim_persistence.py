@@ -8,6 +8,8 @@ from test_support.harness import CORE, CPP17, check_fixture, compile_cpp, write_
 
 FIXTURE = r"""
 #include "hud/satellite/skeeto_elim_persist.h"
+#include "settings/skeeto_elim_hud_settings.h"
+#include "settings/skeeto_settings_registry.h"
 #include <cassert>
 #include <cstdio>
 #include <direct.h>
@@ -18,6 +20,19 @@ FIXTURE = r"""
 static thread_local bool onWorker;
 static void (*duringIo)();
 static int paths;
+
+bool g_optHudResolutionScale = false;
+bool SurfGetScreenSize(int*, int*) { assert(false); return false; }
+void RequestDeferredSettingsSave(std::uint32_t) { assert(false); }
+void HudStatusInvalidateFont() { assert(false); }
+void ClientDmgNumInvalidateFonts() { assert(false); }
+void AttackClearUnusedTrackers() { assert(!onWorker); }
+
+static void ToggleHud(bool enabled) {
+    assert(g_elimHud.mode == 3 && g_elimHud.enabled != enabled);
+    ElimHudApplyEdit(ElimHudEdit::Toggle, 0);
+    assert(g_elimHud.enabled == enabled);
+}
 
 void SkeetoGameRoot(char* out, size_t n) {
     assert(onWorker);
@@ -45,14 +60,14 @@ static void Credit() {
 }
 
 static void CloseAndDisconnect() {
-    ElimPersistOnHudToggle(false, 3);
+    ToggleHud(false);
     assert(ElimPersistOnWorldBoundary(true));
     assert(!g_elimSi && !g_elimTank);
 }
 
 static void DelayedLoad(const std::string& test) {
     Credit(); // A HUD suite already counted this before persistence was active.
-    ElimPersistOnHudToggle(true, 3);
+    ToggleHud(true);
     Credit();
     if (test == "clear-before") {
         ElimResetCounts();
@@ -67,7 +82,7 @@ static void DelayedLoad(const std::string& test) {
         CloseAndDisconnect();
         Pump();
         assert(paths == 3 && !g_elimSi);
-        ElimPersistOnHudToggle(true, 3);
+        ToggleHud(true);
         Pump();
         assert(g_elimSi == 26 && g_elimCi == 16 && g_elimTank == 8);
     } else if (test == "no-paint") {
@@ -89,7 +104,7 @@ static void DelayedLoad(const std::string& test) {
     } else if (test == "closed-legacy") {
         duringIo = CloseAndDisconnect;
         Pump();
-        ElimPersistOnHudToggle(true, 3);
+        ToggleHud(true);
         ElimPersistApplyLoaded();
         assert(g_elimSi == 26 && g_elimHsPool == 7 && !g_elimWitch && !g_elimTank);
     } else if (test == "read-close") {
@@ -98,9 +113,9 @@ static void DelayedLoad(const std::string& test) {
         assert(!g_elimSi);
     } else if (test == "read-adopt") {
         duringIo = [] {
-            ElimPersistOnModeChange(3, 0, true);
+            ElimHudApplyEdit(ElimHudEdit::Mode, 1);
             ElimResetCounts();
-            ElimPersistOnModeChange(0, 3, true);
+            ElimHudApplyEdit(ElimHudEdit::Mode, -1);
             Credit();
         };
         Pump();
@@ -126,7 +141,7 @@ static void ClosingSave(const std::string& test) {
         assert(!ElimPersistOnWorldBoundary(true));
         duringIo = [] {
             CloseAndDisconnect();
-            ElimPersistOnHudToggle(true, 3);
+            ToggleHud(true);
             assert(g_elimSi == 26);
             Credit();
             CloseAndDisconnect();
@@ -134,8 +149,8 @@ static void ClosingSave(const std::string& test) {
     } else {
         CloseAndDisconnect();
         if (test == "disabled-mode") {
-            ElimPersistOnModeChange(3, 0, false);
-            ElimPersistOnModeChange(0, 3, false);
+            ElimHudApplyEdit(ElimHudEdit::Mode, 1);
+            ElimHudApplyEdit(ElimHudEdit::Mode, -1);
         }
     }
     if (test == "close-retry") assert(!_mkdir("skeeto_elim_stats.dat.tmp"));
@@ -144,7 +159,7 @@ static void ClosingSave(const std::string& test) {
     if (test == "close-retry") assert(!_rmdir("skeeto_elim_stats.dat.tmp"));
     if (test == "reopen") {
         Credit(); // Counts while disabled do not belong to the saved session.
-        ElimPersistOnHudToggle(true, 3);
+        ToggleHud(true);
         assert(g_elimSi == 26 && g_elimTank == 8);
         Credit();
     }
@@ -157,21 +172,35 @@ int main(int argc, char** argv) {
     const bool closing = test == "leave-mode" || test == "write-close" || test == "disabled-mode"
                          || test == "reopen" || test == "close-retry";
     const bool enabled = closing || test == "active" || test == "retry" || test == "adopt";
+    SkeetoSettingsResetAll();
+    ElimHudSettingsLoadBegin();
+    SkeetoSettingsLoadLine(enabled ? "elim=1" : "elim=0");
+    SkeetoSettingsLoadLine(manual ? "elim_mode=0" : "elim_mode=3");
+    ElimHudSettingsLoadEnd();
+    assert(g_elimHud.enabled == enabled && g_elimHud.mode == (manual ? 0 : 3));
     onWorker = true;
-    ElimPersistStartup(enabled, manual ? 0 : 3);
+    ElimPersistStartup(g_elimHud.enabled, g_elimHud.mode);
     onWorker = false;
     if (manual) {
         Credit();
-        ElimPersistOnModeChange(0, 3, enabled);
-        if (!enabled) ElimPersistOnHudToggle(true, 3);
+        if (enabled) {
+            ElimHudApplyEdit(ElimHudEdit::Mode, -1);
+        } else {
+            for (int next : {2, 1, 3}) {
+                ElimHudApplyEdit(ElimHudEdit::Mode, 1);
+                assert(g_elimHud.mode == next && !paths);
+            }
+            ToggleHud(true);
+        }
+        assert(g_elimHud.mode == 3);
         Pump();
         assert(!paths && g_elimSi == 1);
-        ElimPersistOnModeChange(3, 0, true);
+        ElimHudApplyEdit(ElimHudEdit::Mode, 1);
         Pump();
         assert(paths == 2);
     } else if (test == "cancel") {
-        ElimPersistOnHudToggle(true, 3);
-        ElimPersistOnHudToggle(false, 3);
+        ToggleHud(true);
+        ToggleHud(false);
         Credit();
         assert(!ElimPersistOnWorldBoundary(false) && g_elimSi == 1);
         assert(ElimPersistOnWorldBoundary(true) && !g_elimSi);
@@ -197,7 +226,7 @@ int main(int argc, char** argv) {
             assert(paths == 3);
         }
     } else if (test == "shutdown" || test == "legacy" || test == "missing" || test == "invalid") {
-        ElimPersistOnHudToggle(true, 3);
+        ToggleHud(true);
         assert(!paths && !g_elimSi);
         assert(!ElimPersistOnWorldBoundary(false));
         if (test != "shutdown") {
@@ -232,7 +261,9 @@ def main():
         work = Path(temp)
         cpp = write_cpp(work / "fixture.cpp", FIXTURE)
         exe = work / "fixture.exe"
-        compile_cpp([cpp, CORE / "hud/satellite/skeeto_elim_persist.cpp"], exe,
+        compile_cpp([cpp, CORE / "hud/satellite/skeeto_elim_persist.cpp", CORE / "hud/shared/skeeto_hud_layout.cpp",
+                     CORE / "settings/skeeto_elim_hud_settings.cpp", CORE / "settings/skeeto_settings_registry.cpp",
+                     CORE / "settings/skeeto_settings_fields.cpp"], exe,
                     flags=(*CPP17, "/O2"), includes=[CORE])
         path = work / "skeeto_elim_stats.dat"
         for test, before, expected in (

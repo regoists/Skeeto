@@ -1,5 +1,6 @@
 #include "hud/satellite/skeeto_instrument_layout.h"
 #include "hud/shared/skeeto_director_bounds.h"
+#include "settings/skeeto_elim_hud_settings.h"
 #include "hud/shared/skeeto_hud_layout.h"
 #include "settings/skeeto_settings_save_schedule.h"
 #include <algorithm>
@@ -12,8 +13,9 @@ static void Check(Area a, int textW, int textH) {
     assert(Px(s.w, a.right) - Px(s.w, a.left) >= textW);
     assert(Px(s.h, a.bottom) - Px(s.h, a.top) >= textH);
 }
-static bool g_elimAbs = true, editing;
-static int g_elimOffX, g_elimOffY, g_elimAlign, saves;
+static ElimHudSettings elimHud{};
+static bool editing;
+static int saves;
 static int mapX, mapY, mapSize;
 constexpr int kMenuPageElimHud = 5;
 bool HudMenuPage(int) { return editing; }
@@ -45,9 +47,10 @@ bool MinimapBounds(int& x, int& y, int& size) {
 }
 #include "elim_position.inc"
 static void CheckElimPosition() {
+    elimHud.absolute = true;
     int x, y;
     DirectorHudBounds bounds;
-    g_elimOffX = g_elimOffY = mapX = mapY = 16;
+    elimHud.x = elimHud.y = mapX = mapY = 16;
     mapSize = 258;
     const Size panel{206, 266};
     ElimPosition(1600, 900, panel, x, y, bounds);
@@ -73,7 +76,7 @@ static void CheckElimPosition() {
         ElimPosition(1600, 900, panel, x, y, bounds);
         if (size) assert(x == 286 && y == 16);
         else assert(x == 16 && y == 114);
-        assert(g_elimOffX == 16 && g_elimOffY == 16 && !saves);
+        assert(elimHud.x == 16 && elimHud.y == 16 && !saves);
     }
     mapSize = 0;
     bounds = {};
@@ -113,12 +116,12 @@ static void CheckElimPosition() {
         for (mapY = 0; mapY <= screen.h - size; mapY += (screen.h-size)/4)
         for (int ox : {0, mapX, screen.w-p.w})
         for (int oy : {0, mapY, screen.h-p.h}) {
-            g_elimOffX = ox; g_elimOffY = oy;
+            elimHud.x = ox; elimHud.y = oy;
             const auto clear = [&](int a, int b) {
                 return a+p.w <= mapX || a >= mapX+size || b+p.h <= mapY || b >= mapY+size;
             };
             ElimPosition(screen.w, screen.h, p, x, y, bounds);
-            assert(g_elimOffX == ox && g_elimOffY == oy && saves == 0);
+            assert(elimHud.x == ox && elimHud.y == oy && saves == 0);
             assert(x >= 0 && y >= 0 && x+p.w <= screen.w && y+p.h <= screen.h);
             if (clear(0,0) || clear(screen.w-p.w,screen.h-p.h)) assert(clear(x,y));
             if (ox+p.w <= screen.w && oy+p.h <= screen.h && clear(ox,oy))
@@ -126,8 +129,8 @@ static void CheckElimPosition() {
         }
     }
     // The existing one-time anchor conversion must keep the *unshifted* origin.
-    g_elimAbs = false; g_elimAlign = 1;
-    g_elimOffX = g_elimOffY = mapY = 16;
+    elimHud.absolute = false; elimHud.align = 1;
+    elimHud.x = elimHud.y = mapY = 16;
     mapSize = 258; mapX = 1600-16-mapSize;
     ElimPosition(1600, 900, panel, x, y, bounds);
     assert(x+panel.w <= mapX && y == 16 && saves == 1);

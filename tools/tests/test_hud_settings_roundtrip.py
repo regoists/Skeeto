@@ -40,6 +40,7 @@ static std::string Read(const char* path) {
 
 static void Load(const char* path) {
     SkeetoSettingsResetAll();
+    ElimHudSettingsLoadBegin();
     TankNoticeResetSettings();
     HudHideSettingsLoadBegin();
     CapHudSettingsLoadBegin();
@@ -57,6 +58,7 @@ HUD_DISPATCH
     ClampMemoryHud();
     ClampSiPresenceHud();
     ClampVoiceHud();
+    ElimHudSettingsLoadEnd();
     ClampTankNoticeHud();
     TankNoticeSettingsLoadEnd();
     HudHideFinishSettings();
@@ -226,11 +228,11 @@ int main() {
     assert(HudSuitePartEnabled(HudPartReticle) && HudSuitePartEnabled(HudPartWorldInteraction));
     assert(HudSuiteMask(HudSuite::Bf6)==(kHudSuitePartsDefault & ~((1<<HudPartReticle)|(1<<HudPartWorldInteraction))));
     assert(!HudSuiteSiCountFlag(HudSuite::Bf6) && HudSuiteMissionFlag(HudSuite::Bf6));
-    assert(!g_memoryHud.texture && !g_elimTexture);
+    assert(!g_memoryHud.texture && !g_elimHud.texture);
     assert(!g_speedTexture && !g_timerTexture);
     Write(path, "memory_hud_texture=1\r\nelim_texture=1\r\nspeed_texture=1\r\ntimer_texture=1\r\n");
     Load(path);
-    assert(g_memoryHud.texture && g_elimTexture);
+    assert(g_memoryHud.texture && g_elimHud.texture);
     assert(g_speedTexture && g_timerTexture);
     {
         SettingsFileSave writer(path);
@@ -243,7 +245,7 @@ int main() {
     }
     Write(path, "");
     Load(path);
-    assert(!g_memoryHud.texture && !g_elimTexture);
+    assert(!g_memoryHud.texture && !g_elimHud.texture);
     assert(!g_speedTexture && !g_timerTexture);
     for (bool enabled : {true, false}) {
         const int parts = enabled ? (1 << HudPartAnnouncement) : (1 << HudPartFeed);
@@ -325,6 +327,14 @@ int main() {
     assert(!g_bossPresence.tank && !g_bossPresence.witch && g_bossPresence.y == 182);
     assert(!g_memoryHud.enabled && !g_siPresenceHud.total && !g_siPresenceHud.smoker && !g_siPresenceHud.common && !g_voiceHud.enabled);
     assert(g_memoryHud.x == 24 && g_siPresenceHud.y == 86 && g_voiceHud.font == 16);
+    Write(path, "elim=1\nelim_mode=9\nelim_compact=1\nelim_font=28\n");
+    Load(path);
+    assert(ElimHudSettingsNeedsSaveRewrite() && g_elimHud.enabled && g_elimHud.mode == 3);
+    assert(g_elimHud.font == 22 && g_elimHud.layoutFont == 22 && g_elimHud.show == kElimShowCompact);
+    Write(path, "elim_show=31\nelim_font=37\nelim_layout_font=12\nelim_scale=103\n");
+    Load(path);
+    assert(!ElimHudSettingsNeedsSaveRewrite() && !g_elimHud.enabled && g_elimHud.show == kElimShowAll);
+    assert(g_elimHud.font == 37 && g_elimHud.layoutFont == 12 && g_elimHud.scale == 105);
     // No-file startup returns after reset without running any load finalizers.
     SkeetoSettingsLoadLine("memory_hud_font=72");
     ClampMemoryHud();
@@ -348,6 +358,7 @@ int main() {
     SkeetoSettingsResetAll();
     assert(!g_voiceHud.enabled && g_voiceHud.font == 16 && g_voiceHud.scale == 100 && voiceClears == clears + 2);
     assert(g_memoryHud.font == 18 && g_memoryHud.scale == 100);
+    assert(g_elimHud.font == 22 && g_elimHud.layoutFont == 22 && g_elimHud.scale == 100);
     assert(!PresenceHudEnabled() && g_siPresenceHud.font == 18 && g_bossPresence.font == 18);
     SkeetoSettingsLoadLine("si_presence_hud_boss_tank=1");
     assert(PresenceHudEnabled() && !g_siPresenceHud.total);
@@ -560,6 +571,11 @@ def main():
         '#include "settings/skeeto_hud_visibility.h"',
         '#include "hud/satellite/skeeto_memory_hud.h"\n#include <algorithm>', memory_settings, presence_settings,
         '#include "shared/skeeto_bounded_step.h"',
+        'void ElimPersistOnHudToggle(bool, int) { assert(false); }',
+        'void ElimPersistOnModeChange(int, int, bool) { assert(false); }',
+        'void AttackClearUnusedTrackers() { assert(false); }',
+        'void HudStatusInvalidateFont() { assert(false); }',
+        'void ClientDmgNumInvalidateFonts() { assert(false); }',
         'static int presenceResets; void SiPresenceHudRequestReset() { ++presenceResets; }',
         block(presence, r"^void SiPresenceHudApplyEdit\("),
         block(presence, r"^void BossPresenceHudApplyEdit\("),

@@ -123,7 +123,7 @@ static bool IsLocalWitchKiller(void* ev) {
 }
 
 static void ElimCreditWitch(void* ev, bool localKill) {
-	if (!(g_optElim || HudSuitePartEnabled(HudPartKills)) || !ev || !localKill) return;
+	if (!(g_elimHud.enabled || HudSuitePartEnabled(HudPartKills)) || !ev || !localKill) return;
 	const bool ckptElim = CkptZombieKillsReady();
 	if (!ckptElim) {
 		g_elimWitch.fetch_add(1, std::memory_order_relaxed);
@@ -195,7 +195,7 @@ static void OnInfectedDeath(void* ev) {
 	// Witch also arrives as infected_death; CI elim prefers checkpoint ledger when ready.
 	g_ciKillUndo = {};
 	const bool ckptElim = CkptZombieKillsReady();
-	if ((g_optElim || HudSuitePartEnabled(HudPartKills)) && IsLocalAttacker(ev)) {
+	if ((g_elimHud.enabled || HudSuitePartEnabled(HudPartKills)) && IsLocalAttacker(ev)) {
 		g_ciKillUndo.uid = EvInt(ev, "attacker", 0);
 		g_ciKillUndo.valid = true;
 		if (!ckptElim) {

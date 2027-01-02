@@ -24,14 +24,8 @@ DWORD RoundElapsedMs();
 void ElimHudInvalidateSpeedTimerDigits();
 void ElimHudInvalidateSpeedTimerFonts();
 
-bool ElimLineOn(int i);
-void ElimSetLine(int i, bool on);
 int ElimCountAt(int which);
 void ElimFormatLine(int which, wchar_t* buf, int cap);
-const wchar_t* ElimPresetName();
-const wchar_t* ElimNumStyleName();
-const wchar_t* ElimTankModeName();
 
-void ElimNudgeScreen(int dx, int dy);
 void SpeedNudgeScreen(int dx, int dy);
 void TimerNudgeScreen(int dx, int dy);

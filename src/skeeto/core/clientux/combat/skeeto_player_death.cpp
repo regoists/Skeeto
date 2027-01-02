@@ -37,7 +37,7 @@ static int g_skipLogLeft = 40;
 // The checkpoint owns local Tank kills. In all-deaths mode the event still
 // owns remote credits. Local player_death marks dirty with its SI counters.
 static void CreditTankDeath(int uid, bool local, ElimTankSource source) {
-	if (g_elimTankMode != 1 && !local) return;
+	if (g_elimHud.tankMode != 1 && !local) return;
 	if (ElimTankEventIsDup(uid, source) || (local && CkptZombieKillsReady())) return;
 	g_elimTank.fetch_add(1, std::memory_order_relaxed);
 	if (!local || source == ElimTankSource::TankKilled) ElimPersistMarkChanged();
@@ -137,7 +137,7 @@ static void ResolvePlayerDeath(void* ev) {
 	const int victimId = EvInt(ev, "userid");
 	if (!localKill && atk != victimId)
 		ChapStatsIdleDeath(atkEnt, atk, vn);
-	const bool elimWanted = g_optElim || HudSuitePartEnabled(HudPartKills);
+	const bool elimWanted = g_elimHud.enabled || HudSuitePartEnabled(HudPartKills);
 	if (elimWanted && !strcmp(vn, "Tank"))
 		CreditTankDeath(victimId, localKill, ElimTankSource::PlayerDeath);
 
@@ -203,7 +203,7 @@ void DispatchTankKill(void* ev) {
 	const int uid = EvInt(ev, "userid");
 	TankRockNoticeClearUser(uid);
 	const bool showDamage = DamageKillHudWanted();
-	const bool elimWanted = g_optElim || HudSuitePartEnabled(HudPartKills);
+	const bool elimWanted = g_elimHud.enabled || HudSuitePartEnabled(HudPartKills);
 	const bool local = (showDamage || elimWanted) && IsLocalAttacker(ev);
 	if (showDamage && local) {
 		const int victim = EngPlayerForUserID(uid);
