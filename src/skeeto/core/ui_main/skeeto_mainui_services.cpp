@@ -190,6 +190,9 @@ int TextInputDialog(){
  INT_PTR result=DialogBoxIndirectParamW(profileDialog.module,(DLGTEMPLATE*)storage,FindWindowW(L"Valve001",nullptr),TextInputProc,0);return result==1?1:result==-1?-1:0;
 }
 DWORD WINAPI ProfileDialogThread(void*){
+#ifdef SKEETO_MAINUI_SERVICE_TEST
+ MainUiServicesTestAttachDesktop();
+#endif
  bool save=profileDialog.job.kind==0;
  wcscpy_s(profileDialog.path,L"my_mainmenu.hud");OPENFILENAMEW dialog{};dialog.lStructSize=sizeof(dialog);
  dialog.hwndOwner=FindWindowW(L"Valve001",nullptr);dialog.lpstrFilter=L"Skeeto Main Menu UI (*.hud)\0*.hud\0\0";dialog.lpstrFile=profileDialog.path;dialog.nMaxFile=MAX_PATH;dialog.lpstrDefExt=L"hud";dialog.lpstrInitialDir=directory;
