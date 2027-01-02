@@ -1,6 +1,7 @@
 #include "platform/skeeto_inline_edit.h"
 #include "macro/skeeto_macro.h"
 #include "ui_main/skeeto_mainui_paint.h"
+#include "ui_main/skeeto_mainui_dispatch.h"
 #include "ui_main/skeeto_mainui_preferences.h"
 #include "ui_main/skeeto_mainui_config.h"
 #include "ui_main/skeeto_mainui_widgets_pump.h"
@@ -32,6 +33,44 @@
 #include <cstring>
 #include <cstdio>
 #include "shared/skeeto_ui_text.h"
+
+// MainUi — opt-in disconnected homepage, on the existing game/Paint thread.
+// No new hook/window/worker. Discovery is capped and throttled; input is an
+// explicit user-edge path, like MenuPollPaintKeys, never a repeating action.
+unsigned int g_mainUiHome = 0;
+static unsigned int g_mainUiParent = 0;
+static uint32_t g_mainUiIdentity = 0;
+bool g_mainUiOwned = false;
+bool g_mainUiDraw = false;
+bool g_mainUiNative = false;
+bool g_mainUiFault = false;
+bool g_mainUiModal = false;
+static DWORD g_mainUiSearchAt = 0;
+DWORD g_mainUiPopupAt = 0;
+char g_mainUiModalName[64]{};
+char g_mainUiModalClass[64]{};
+bool g_mainUiModalKeyboard = false;
+bool g_mainUiModalMouse = false;
+int g_mainUiModalChildren = 0;
+int g_mainUiPopupTotal = 0;
+int g_mainUiPopupChecked = 0;
+const char* g_mainUiGate = "not-painted";
+const char* g_mainUiLastGate = "not-painted";
+unsigned g_mainUiPaintCount = 0;
+unsigned g_mainUiHideCount = 0;
+unsigned g_mainUiDrawCount = 0;
+int g_mainUiPaintMode = 0;
+int g_mainUiSearchVisited = 0;
+int g_mainUiSearchHits = 0;
+bool g_mainUiConnected = false;
+bool g_mainUiInGame = false;
+bool g_mainUiLoading = false;
+unsigned int g_mainUiSearchRoot = 0;
+unsigned long g_mainUiFonts[4]{};
+int g_mainUiFontPx[4]{};
+static int g_mainUiFontEpoch = 0;
+int g_mainUiSw = 0;
+int g_mainUiSh = 0;
 
 // Paint publishes these gates for input, background and menu readers.
 std::atomic_bool g_mainUiMenuContext{false};
@@ -700,8 +739,7 @@ void MainUiAfterPaint(int mode) {
 		++g_mainUiDrawCount;
 	} else if (g_mainUiDraw) {
 		MainUiDrawHome(true); // Hit regions only; no dry-pass drawing/measurement.
-		if(!MainUiEditorActive())g_mainUiFocus=MainUiFocusStep(0);
-		if(MainUiEditorActive())MainUiEditorPoll();else MainUiPollInputBridge();
+		MainUiPollHomeInput();
 		if (g_mainUiDraw && !g_menuVisible) { MainUiDrawHome(false); ++g_mainUiDrawCount; TraceDraw("home"); }
 		else if (g_menuVisible) { MenuPaintEngine(); ++g_mainUiDrawCount; TraceDraw("menu"); }
 	}

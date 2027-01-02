@@ -21,6 +21,7 @@ extern unsigned long g_mainUiFonts[4];
 extern int g_mainUiFontPx[4];
 extern unsigned g_mainUiTextRevision;
 
+extern int g_mainUiCustomMenu;
 extern int g_mainUiCustomPage;
 
 extern int g_mainUiPressed;
@@ -29,24 +30,13 @@ extern bool g_mainUiInputSeed;
 
 extern DWORD g_mainUiCareerReadAt;
 
-extern unsigned int g_mainUiParent;
-extern uint32_t g_mainUiIdentity;
-extern DWORD g_mainUiSearchAt;
-extern DWORD g_mainUiPopupAt;
 extern bool g_mainUiServerHandoff;
 extern bool g_mainUiMouseMode;
 extern int g_mainUiVolumePage;
 extern int g_mainUiSettingsPage;
 extern int g_mainUiCareerPage;
-extern wchar_t g_mainUiBgName[112];
-extern DWORD g_mainUiBgReadAt;
-extern int g_mainUiFontEpoch;
 extern int g_mainUiButtonCount;
 extern MainUiButton g_mainUiButtons[kMainUiHitMax];
 
 bool MainUiActionAllowed(int action, bool keyboard);
 const int* MainUiSliderValue(int action);
-
-void MainUiPollInputBridge();
-
-void MainUiSelectPanel(int panel);

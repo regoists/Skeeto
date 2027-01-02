@@ -8,6 +8,7 @@ from test_support.harness import CORE, CPP17, compile_cpp, write_cpp, check_fixt
 import tempfile
 from test_support.harness import ROOT, block
 from skeeto_core_paths import locate
+from generate_skeeto_version import generate
 
 
 def check_controls(folder, skcmd):
@@ -81,10 +82,7 @@ static bool SkCmdParseBoundedAt(const int* cmd,int,int lo,int hi,int* out){if(cm
     host = locate('skeeto_mainui_home_view.h').read_text(encoding='utf-8-sig')
     source += '\n'.join(line for line in host.splitlines() if line.startswith('constexpr int kMainUiCustomItem')) + '\n'
     for name in ['MainUiPlaybackSlider', 'MainUiPlaybackStep']:
-        route = block(home_view, r'^(?:bool|void) ' + name + r'\(')
-        for field in ('panel','flyout','customPage','customMenu'):
-            route = route.replace(f'g_mainUiHomeState.{field}', f'g_mainUi{field[0].upper()}{field[1:]}')
-        source += route
+        source += block(home_view, r'^(?:bool|void) ' + name + r'\(')
     source += block(sliders, r'^void MainUiPlaybackDrag\(')
     source += block(skcmd, r'^void SkCmd_BackgroundPause\(')
     source += r'''
@@ -183,6 +181,7 @@ int main(){
 '''
     with tempfile.TemporaryDirectory(prefix='skeeto-playback-') as temp:
         folder = Path(temp)
+        generate(ROOT / "VERSION.txt", folder / "skeeto_version.generated.h")
         check_controls(folder, skcmd)
         cpp = write_cpp(folder / "fixture.cpp", source)
         exe = folder / "fixture.exe"

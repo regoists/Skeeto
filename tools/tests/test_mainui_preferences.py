@@ -141,9 +141,6 @@ void MainUiServicesMarkCurrentInvalid(){}
 static int g_mainUiSw=1920,g_mainUiSh=1080,drawCalls=0,g_mainUiButtonCount=0;
 static MainUiButton g_mainUiButtons[kMainUiHitMax]{}, paintedQuit{};
 static unsigned long g_mainUiFonts[4]{1,2,3,4};
-static int g_mainUiFlyAnchor, g_mainUiCustomMenu, g_mainUiCustomPage;
-static DWORD g_mainUiPopupAt;
-static bool g_mainUiResolving;
 static bool g_mainUiMouseMode=false;
 static std::atomic_bool g_mainUiUnderlay{false};
 static bool MainUiMouse(int*,int*){return false;}
@@ -169,7 +166,6 @@ void MainUiPaintSlot(const MainUiLayoutSlot&, const MainUiSlotPaintState&, int i
     if (id == 5) paintedQuit = {x,y,x+w,y+h,id};
 }
 '''
-    source += function(dispatch, "const MainUiHomeState g_mainUiHomeState{") + ";\n"
     source += function(dispatch, "int MainUiHit(")
     source += function(home_view, "MainUiLayoutSlot* MainUiLayoutFind(int id)")
     source += function(home_view, "int MainUiSlotHeight(")
@@ -187,7 +183,7 @@ static const char* CmdArg(int*,int i){return cmdArgs[i-1];}
 static void ConEcho(const char*){++usage;}
 '''
     source += function(home_paint, "static const wchar_t* MainUiBackdropCaption(")
-    source += function(dispatch, "void MainUiText(unsigned long font,")
+    source += function(home_view, "void MainUiText(unsigned long font,")
     source += function(commands, "void SkCmd_MainMenuBgRgb(")
     background = function(home_paint, '\t\telse if (g_mainUiPanel==1) {')
     background = background[background.index('{') + 1:background.rfind('}')]

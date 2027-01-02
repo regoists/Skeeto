@@ -37,7 +37,4 @@ const wchar_t* MainUiFailureHint();
 void MainUiFailureStatus(char* line, size_t size);
 extern std::atomic_bool g_mainUiUnderlay;
 extern int g_mainUiAddonsState;
-extern unsigned int g_mainUiParent;
-extern uint32_t g_mainUiIdentity;
-extern DWORD g_mainUiSearchAt;
 extern DWORD g_mainUiPopupAt;

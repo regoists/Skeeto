@@ -1,25 +1,27 @@
 """Exercise the Paint-side failure history without loading the game."""
 from pathlib import Path
-import subprocess
+import _fixture_paths
 import tempfile
+
+from test_support.harness import CPP17, block, check_fixture, compile_cpp, locate
 
 
 def test_failure_history():
-    source = (Path(__file__).resolve().parents[2] /
-              "src/skeeto/core/ui_main/skeeto_mainui_dispatch.cpp").read_text(encoding="utf8")
+    source = locate("skeeto_mainui_dispatch.cpp").read_text(encoding="utf-8-sig")
     history = source[source.index("static struct {", source.index("// Paint-owned history")):
                      source.index("const wchar_t* MainUiFailureHint()")]
     history += source[source.index("void MainUiFailureStatus("):
                       source.index("bool MainUiOpenNative(const char* command) {")]
-    home = (Path(__file__).resolve().parents[2] /
-            "src/skeeto/core/ui_main/skeeto_mainui_home_view.cpp").read_text(encoding="utf8")
-    custom = home[home.index("bool MainUiCustomDispatch("):home.index("void MainUiDrawCustomFlyout(")]
-    config = (Path(__file__).resolve().parents[2] /
-              "src/skeeto/core/ui_main/skeeto_mainui_config.cpp").read_text(encoding="utf8")
-    toggle = config[config.index("void MainUiToggleServerQuery()"):].split("\n}", 1)[0] + "\n}\n"
+    routes = "\n".join(block(source, rf"^static (?:bool|void) {name}\(") for name in (
+        "MainUiToggleFlyout", "MainUiFlyoutBack", "MainUiBeginAction", "MainUiDispatchSlot",
+        "MainUiCustomDispatch", "MainUiDispatch",
+    ))
+    config = locate("skeeto_mainui_config.cpp").read_text(encoding="utf-8-sig")
+    toggle = block(config, r"^void MainUiToggleServerQuery\(")
     with tempfile.TemporaryDirectory() as tmp:
         cpp = Path(tmp) / "history.cpp"
         cpp.write_text("""
+#include <atomic>
 #include <cstdio>
 #include <cstring>
 #include <cassert>
@@ -29,11 +31,23 @@ DWORD GetTickCount(){return now;}
 int g_mainUiNotice = 0;
 void RuntimeEvent(const char*, const char*) {}
 """ + history + """
-constexpr int kMainUiLayoutMax=2, kMainUiCustomItemAction=330, kMainUiCustomItemMax=22;
-struct { int customPage, customMenu, focus, flyout, textRevision; } g_mainUiHomeState{};
-struct Layout { struct Slot { int id,action; } slots[2]; };
-Layout g_mainUiAppliedLayout{{{1001,911},{1002,911}}};
-void MainUiCustomBack(){}
+constexpr int kMainUiLayoutMax=5, kMainUiCustomItemAction=330, kMainUiCustomItemMax=22;
+int g_mainUiCustomPage, g_mainUiCustomMenu, g_mainUiFocus, g_mainUiFlyout, g_mainUiTextRevision;
+int g_mainUiFlyAnchor, g_mainUiPressed, g_mainUiPopupAt, g_mainUiPanel;
+bool g_mainUiInputSeed, g_mainUiDraw = true;
+std::atomic_bool g_mainUiInputReady{true};
+struct MainUiLayoutSlot {
+    int id, action, parent=-1;
+    bool visible=true;
+    char parameter[64]{};
+};
+struct { MainUiLayoutSlot slots[5]; } g_mainUiAppliedLayout{{
+    {1001,911},{1002,911},{100,903},{102,903,100},{103,100}
+}};
+MainUiLayoutSlot* MainUiLayoutFind(int id) {
+    for(auto& slot:g_mainUiAppliedLayout.slots) if(slot.id==id) return &slot;
+    return nullptr;
+}
 bool g_optMainUiServerQuery = false;
 int saves;
 void MainUiSettingsChanged(){++saves;}
@@ -42,24 +56,62 @@ void MainUiEditorAddServer(int){}
 int MainUiCustomChildren(int* ids){ids[0]=0;ids[1]=1;return 2;}
 int MainUiCustomPageSize(){return 1;}
 bool failMatch;
-void MainUiLayoutDispatch(int){
+void MainUiGameExecute(int action, const char*) {
+    assert(action == 911 && (s_dispatchAction == 1001 || s_dispatchAction == 1002));
     if(failMatch) MainUiNativeFailure("panel-missing");
     else MainUiNativeSuccess(false);
 }
-""" + custom + """
+void MainUiTraceAction(const char*, int){}
+bool MainUiEditorActive(){return false;}
+void MainUiEditorAction(int){assert(false);}
+constexpr int kFriendActionBase=10000, kFriendMore=31, kFriendActionsPerSlot=32;
+bool MainUiIsFriendAction(int){return false;}
+bool MainUiFriendHitAllowed(int){return false;}
+void MainUiFriendsNext(int){assert(false);}
+void MainUiOpenNative(const char*){assert(false);}
+void MainUiRestore(){assert(false);}
+void EngClientCmdUnrestricted(const char*){assert(false);}
+void MainUiHubParameterized(int,const char*){assert(false);}
+bool MainUiLayoutParamValid(int,const char*){return false;}
+void MainUiServerConnectParameter(const char*,char*,size_t){assert(false);}
+static void MainUiToggleFlyout(int, int);
+void MainUiDispatchFixed(int action) {
+    assert(action == 100);
+    MainUiToggleFlyout(action,0);
+}
+""" + routes + """
 void match(int page, bool fail){
-    g_mainUiHomeState.customPage=page;
-    g_mainUiHomeState.flyout=12;
+    g_mainUiCustomPage=page;
+    g_mainUiFlyout=12;
     failMatch=fail;
-    s_dispatchAction=330;
-    s_dispatchFlyout=-1;
-    assert(MainUiCustomDispatch(s_dispatchAction));
+    MainUiDispatch(330);
 }
 int main(){
+    // Slot 103 resolves to action 100 even though a submenu shares that ID.
+    g_mainUiPressed=103;
+    g_mainUiFlyout=-1;
+    g_mainUiInputReady=false;
+    MainUiDispatch(103);
+    assert(g_mainUiFlyout==-1 && g_mainUiPressed==103);
+    g_mainUiInputReady=true;
+    MainUiDispatch(103);
+    assert(g_mainUiFlyout==0 && g_mainUiFlyAnchor==103 && g_mainUiPressed==-1);
+    MainUiFlyoutBack();
+    assert(g_mainUiFocus==103 && g_mainUiFlyout==-1);
+    MainUiDispatch(100);
+    assert(g_mainUiCustomMenu==100 && g_mainUiFlyout==12 && g_mainUiFocus==330);
+    MainUiDispatch(102);
+    assert(g_mainUiCustomMenu==102 && g_mainUiFlyout==12);
+    MainUiDispatch(318);
+    assert(g_mainUiCustomMenu==100 && !g_mainUiCustomPage && g_mainUiFocus==330);
+    MainUiDispatch(319);
+    assert(g_mainUiCustomPage==1 && g_mainUiFocus==330);
+    MainUiDispatch(318);
+    assert(g_mainUiFlyout==-1 && g_mainUiFocus==100);
     int query = 320;
     assert(MainUiCustomDispatch(query) && g_optMainUiServerQuery && saves == 1);
     assert(MainUiCustomDispatch(query) && !g_optMainUiServerQuery && saves == 2);
-    assert(g_mainUiHomeState.textRevision == 2);
+    assert(g_mainUiTextRevision == 2);
     char status[256];
     MainUiFailureStatus(status, sizeof(status));
     assert(strstr(status,"last-stage=none"));
@@ -103,8 +155,8 @@ int main(){
 }
 """, encoding="utf8")
         exe = cpp.with_suffix(".exe")
-        subprocess.run(["g++", "-std=c++17", str(cpp), "-o", str(exe)], check=True)
-        subprocess.run([str(exe)], check=True)
+        compile_cpp([cpp], exe, flags=(*CPP17, "/MT", "/O2"))
+        check_fixture(exe)
 
 
 if __name__ == "__main__":

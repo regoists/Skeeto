@@ -1,4 +1,6 @@
 ﻿#include "ui_main/skeeto_mainui_hub.h"
+#include "ui_main/skeeto_mainui_paint.h"
+#include "ui_main/skeeto_mainui_dispatch.h"
 
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "bus/helpers/skeeto_engine_commands.h"
