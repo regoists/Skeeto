@@ -58,9 +58,11 @@ struct ReachSeqInfo { int phase{}; float dur{0.4f}; char act[1]{},label[1]{}; };
 static bool ReachAnimSeqInfo(void*,int seq,ReachSeqInfo* info) { info->phase=seq; return true; }
 
 static void HudLayerClearPublishedFrame() { ++clears; }
-static bool OverlayUiHasThread() { return false; }
+static bool queueReady;
+static int startRequests;
+static bool OverlayUiHasThread() { return queueReady; }
 static void OverlayUiPostSync();
-static void OverlayUiStartAndWait() { assert(false); }
+static void HudLayerTryStartUiThread(DWORD now) { assert(now == wall); ++startRequests; }
 static void OverlayUiShutdown() { ++shutdowns; }
 static HWND XhairWindowHandle() { return nullptr; }
 static bool XhairWindowParked() { return false; }
@@ -228,6 +230,30 @@ static void SceneAndCamera() {
     assert(!g_xhairHideScene && custom);
 }
 
+static void StaticOverlayStartup() {
+    g_xhairBoundaryReset=false;
+    aim=false;
+    g_xhairRedraw=false;
+    assert(!startRequests);
+    g_xhairSettings.enabled=true;
+    XhairTick();
+    assert(startRequests==1 && g_xhairWantShown);
+    g_xhairSettings.enabled=false;
+    XhairTick();
+    assert(startRequests==1 && !g_xhairWantShown);
+    // The new owner consumes the hidden state before any message can be posted.
+    queueReady=true;
+    const int before=posts;
+    g_xhairSettings.enabled=true;
+    XhairTick();
+    assert(startRequests==1 && g_xhairWantShown && posts==before+1);
+    XhairTick();
+    assert(posts==before+1);
+    g_xhairSettings.enabled=false;
+    XhairTick();
+    assert(!g_xhairWantShown && posts==before+2);
+}
+
 static void Stop() {
     const int sampled=samples;
     features=false;
@@ -248,5 +274,6 @@ int main() {
     Reach();
     Reload();
     SceneAndCamera();
+    StaticOverlayStartup();
     Stop();
 }

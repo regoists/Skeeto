@@ -191,7 +191,9 @@ static std::atomic_bool g_run{true};
 static HANDLE g_clientUiStopEvent=nullptr;
 static std::atomic<unsigned> g_clientUiWaitFaults{0};
 static std::atomic_bool g_xhairWantShown{true},g_hudLayerWantShown{true};
-static HANDLE gate=nullptr,applied=nullptr;
+static HANDLE gate=nullptr,applied=nullptr,ready=nullptr;
+static std::atomic<unsigned> desiredRevision{0},appliedRevision{0};
+static std::atomic_bool shownAtApply{false};
 static std::atomic<unsigned> applies{0};
 bool OverlayUiRunning();
 static HWND g_xhairHwnd=nullptr;
@@ -211,9 +213,11 @@ namespace Gdiplus {
  static void GdiplusShutdown(ULONG_PTR){++shutdowns;if(GetCurrentThreadId()!=owner)++wrongOwner;}
 }
 static void OverlayUiApplyHostState(){
- if(!g_run||!OverlayUiRunning())return;
+ if(!g_run||!OverlayUiRunning()){ SetEvent(ready);return; }
+ shownAtApply=g_xhairWantShown.load();appliedRevision=desiredRevision.load();
  if(!g_xhairHwnd)g_xhairHwnd=CreateWindowExW(0,L"STATIC",L"",WS_POPUP,0,0,8,8,nullptr,nullptr,GetModuleHandleW(nullptr),nullptr);
  if(++applies>1&&applied)SetEvent(applied);
+ SetEvent(ready);
  if(gate)WaitForSingleObject(gate,INFINITE);
 }
 static void XhairUiDestroyWindow(const char*){if(GetCurrentThreadId()!=owner)++wrongOwner;DestroyWindow(g_xhairHwnd);g_xhairHwnd=nullptr;}
@@ -245,9 +249,17 @@ static BOOL FakeUnhook(HHOOK){++unhooks;return TRUE;}
 #define SetWindowsHookExW FakeHook
 #define UnhookWindowsHookEx FakeUnhook
 // UI and input threads create their own queues. The process desktop is not inherited.
+static HANDLE entering = nullptr, startupGate = nullptr;
+static bool waitFault = false;
+static DWORD WINAPI ControlledWait(DWORD n,const HANDLE* h,BOOL all,DWORD ms,DWORD mask) {
+    if (waitFault) return WAIT_FAILED;
+    return MsgWaitForMultipleObjects(n,h,all,ms,mask);
+}
+#define MsgWaitForMultipleObjects ControlledWait
 static BOOL FixturePeek(MSG* msg, HWND window, UINT low, UINT high, UINT flags) {
     static thread_local const bool isolated = [] {
         fixture::AttachPrivateDesktop();
+        if (entering) { SetEvent(entering); WaitForSingleObject(startupGate, INFINITE); }
         return true;
     }();
     return PeekMessageW(msg, window, low, high, flags);
@@ -277,6 +289,7 @@ static BOOL FixturePeek(MSG* msg, HWND window, UINT low, UINT high, UINT flags) 
             fixture += function(xhair_source, signature) + "\n"
     ui_source = ui.read_text(encoding="utf-8-sig")
     fixture += ui_source[ui_source.index("static constexpr UINT WM_OVERLAY_SYNC"):] + "\n"
+    fixture += 'static DWORD g_hudLayerRetryAt;\n' + function(source,'static void HudLayerTryStartUiThread(') + '\n'
     for signature in ('void XhairShutdown() {',
                       'static DWORD WINAPI HoldSemiHookThreadProc(', 'static void HoldSemiEnsureHookThread() {',
                       'void HoldSemiShutdownHookThread() {'):
@@ -286,7 +299,64 @@ int main(int argc,char** argv){
  fixture::AttachPrivateDesktop();
  require(argc==2,"case argument");g_clientUiStopEvent=CreateEventW(nullptr,TRUE,FALSE,nullptr);
  const char* mode=argv[1];
- if(!std::strcmp(mode,"reload-only")){
+ ready=CreateEventW(nullptr,TRUE,FALSE,nullptr);
+ if(!std::strcmp(mode,"queue-delay") || !std::strcmp(mode,"queue-stop")){
+  entering=CreateEventW(nullptr,TRUE,FALSE,nullptr);
+  startupGate=CreateEventW(nullptr,TRUE,FALSE,nullptr);
+  HANDLE caller=CreateThread(nullptr,0,[](void*)->DWORD{
+   fixture::AttachPrivateDesktop();
+   HudLayerTryStartUiThread(100);
+   OverlayUiPostSync();
+   return 0;
+  },nullptr,0,nullptr);
+  require(WaitForSingleObject(entering,1000)==WAIT_OBJECT_0,"owner stalled before queue");
+  require(WaitForSingleObject(caller,1000)==WAIT_OBJECT_0,"Paint returns before queue creation");
+  CloseHandle(caller);
+  HANDLE thread=g_overlayUiThread;
+  require(thread&&!OverlayUiHasThread()&&!OverlayUiCanDraw(),"no premature queue or GDI publication");
+  for(unsigned revision=1;revision<=6;++revision){
+   g_xhairWantShown=(revision%2)!=0;
+   desiredRevision=revision;
+   HudLayerTryStartUiThread(100+revision);
+   OverlayUiPostSync();OverlayUiPostHudSync();
+  }
+  require(g_overlayUiThread==thread&&!g_hudLayerSyncPending&&!applies,"one starting owner without stranded messages");
+  if(!std::strcmp(mode,"queue-stop")){
+   g_run=false;SetEvent(g_clientUiStopEvent);
+   SetEvent(startupGate);XhairShutdown();
+   require(!OverlayUiHasThread()&&!OverlayUiRunning()&&!g_overlayUiThread&&!applies,"stop before queue readiness");
+  }else{
+   SetEvent(startupGate);
+   require(WaitForSingleObject(ready,1000)==WAIT_OBJECT_0&&applies==1,"first apply after queue creation");
+   require(!shownAtApply&&appliedRevision==6&&OverlayUiHasThread()&&OverlayUiCanDraw(),"newest state before the first frame");
+   applied=CreateEventW(nullptr,FALSE,FALSE,nullptr);
+   desiredRevision=7;g_xhairWantShown=true;OverlayUiPostSync();
+   require(WaitForSingleObject(applied,1000)==WAIT_OBJECT_0&&shownAtApply&&appliedRevision==7,"first live update");
+   XhairShutdown();
+   require(!wrongOwner&&shutdowns==1&&!g_xhairHwnd,"owner released once after delayed startup");
+  }
+ }else if(!std::strcmp(mode,"queue-fault")){
+  waitFault=true;HudLayerTryStartUiThread(100);
+  require(g_overlayUiThread&&WaitForSingleObject(g_overlayUiThread,1000)==WAIT_OBJECT_0,"failed wait exits");
+  require(!OverlayUiRunning()&&!OverlayUiHasThread()&&!OverlayUiCanDraw()&&g_clientUiWaitFaults==1,"withdraw stale owner");
+  waitFault=false;
+  HudLayerTryStartUiThread(101);
+  require(!g_overlayUiThread&&g_hudLayerRetryAt==5101,"reap failed owner and back off");
+  ResetEvent(ready);
+  HudLayerTryStartUiThread(5100);
+  require(!g_overlayUiThread,"no retry while cooling down");
+  HudLayerTryStartUiThread(5101);
+  require(WaitForSingleObject(ready,1000)==WAIT_OBJECT_0&&OverlayUiHasThread(),"replacement owns a live queue");
+  XhairShutdown();
+  require(!wrongOwner&&shutdowns==2,"failed and recovered sessions released once");
+ }else if(!std::strcmp(mode,"start-busy")){
+  const std::lock_guard<std::mutex> busy(g_overlayUiLifecycle);
+  HANDLE caller=CreateThread(nullptr,0,[](void*)->DWORD{
+   require(!OverlayUiStart(),"busy lifecycle defers a start");return 0;
+  },nullptr,0,nullptr);
+  require(WaitForSingleObject(caller,1000)==WAIT_OBJECT_0&&!g_overlayUiThread,"Paint never waits for a lifecycle owner");
+  CloseHandle(caller);
+ }else if(!std::strcmp(mode,"reload-only")){
   HoldSemiInjectReloadKey(true);g_run=false;SetEvent(g_clientUiStopEvent);
   HoldSemiReleaseOwnedInput();HoldSemiReleaseOwnedInput();
   require(releases==1&&!g_holdSemiReloadDown,"reload-only stops without a mouse-hook thread and is idempotent");
@@ -350,16 +420,13 @@ int main(int argc,char** argv){
   if(!std::strcmp(mode,"late")){
    g_run=false;SetEvent(g_clientUiStopEvent);
    require(!OverlayUiStart()&&!OverlayUiHasThread(),"stopped client rejects new UI owner");
-   g_overlayUiReady=CreateEventW(nullptr,TRUE,FALSE,nullptr);
    g_overlayUiRun=true;
-   DWORD tid=0;
-   g_overlayUiThread=CreateThread(nullptr,0,OverlayUiThread,g_overlayUiReady,0,&tid);
-   g_overlayUiTid.store(tid,std::memory_order_release);
+   g_overlayUiThread=CreateThread(nullptr,0,OverlayUiThread,nullptr,0,nullptr);
   }else{
-   require(OverlayUiStartAndWait()&&OverlayUiHasThread(),"production startup creates UI owner");
+   require(OverlayUiStart(),"production startup creates UI owner");
   }
   HANDLE thread=g_overlayUiThread;
-  require(thread&&WaitForSingleObject(g_overlayUiReady,1000)==WAIT_OBJECT_0,"UI ready");
+  require(thread&&WaitForSingleObject(ready,1000)==WAIT_OBJECT_0,"UI ready");
   HANDLE borrower=nullptr;
   if(!std::strcmp(mode,"bake")){
    inputEntered=CreateEventW(nullptr,TRUE,FALSE,nullptr);inputGate=CreateEventW(nullptr,TRUE,FALSE,nullptr);
@@ -397,7 +464,8 @@ int main(int argc,char** argv){
         cpp = write_cpp(folder / "fixture.cpp", fixture)
         compile_cpp([cpp], folder / "fixture.exe", flags=("/O2", "/MT", *CPP17, "/W3"),
                     includes=[ROOT / "tools"], libs=["user32.lib"])
-        for case in sys.argv[1:] or ['owner','event','late','timeout','bake','sync','input-late','input-event','input-race','input-cycle','reload-only','physical-disable']:
+        for case in sys.argv[1:] or ['queue-delay','queue-stop','queue-fault','start-busy',
+                                   'owner','event','late','timeout','bake','sync','input-late','input-event','input-race','input-cycle','reload-only','physical-disable']:
             subprocess.run([str(folder/'fixture.exe'),case],check=True,timeout=8)
         if overlay.is_file() and not sys.argv[1:]:
             cpp = write_cpp(folder / "overlay.cpp", OVERLAY_WINDOW)
