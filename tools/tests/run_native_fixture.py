@@ -26,7 +26,8 @@ FIXTURES = {
     "memread": ([], ["/O2", "/W4", "/WX"], [], []),
     "minimap_disc": ([UI_TEXT], ["/W3", "/WX"], [], []),
     "freecam": ([], ["/W4", "/WX"], [], []),
-    "rescue_notice": ([CORE / "hud/world/skeeto_world_notice_players.cpp"], ["/W3", CRT], [], []),
+    "rescue_notice": ([CORE / "hud/world/skeeto_world_notice_players.cpp",
+                      CORE / "bus/helpers/skeeto_event_player.cpp"], ["/W3", CRT], [], []),
     "nav_budget": ([], ["/W4", "/WX"], [], []),
     "ui_text": ([UI_TEXT], ["/W4", "/WX"], [], []),
     "macros": (

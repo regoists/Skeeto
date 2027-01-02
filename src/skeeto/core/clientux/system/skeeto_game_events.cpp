@@ -280,14 +280,14 @@ static void OnDeath(void* ev) {
 	const bool hunterOrJockey = !strcmp(vn, "Hunter") || !strcmp(vn, "Jockey");
 	int ve = 0;
 	bool airborne = false;
-	if (hunterOrJockey && WorldNoticeAirborneTrackingWanted()) {
+	if (hunterOrJockey && AttackAirborneTrackingWanted()) {
 		ve = EngPlayerForUserID(EvInt(ev, "userid"));
 		airborne = ConsumeAirborneKill(ve, !strcmp(vn, "Jockey"));
 	}
 	bool chargerLevel = false;
-	if (!strcmp(vn, "Charger") && melee && WorldNoticeChargerTrackingWanted()) {
+	if (!strcmp(vn, "Charger") && melee && AttackChargerTrackingWanted()) {
 		if (ve <= 0) ve = EngPlayerForUserID(EvInt(ev, "userid"));
-		chargerLevel = WorldNoticeWasCharging(ve);
+		chargerLevel = AttackWasCharging(ve);
 	}
 	if (elimWanted && hunterOrJockey && airborne) {
 		if (melee)
@@ -328,7 +328,7 @@ static void OnDeath(void* ev) {
 		}
 		if (!parryLevel && !strcmp(vn, "Charger") && melee && g_optParryLevel) {
 			if (ve <= 0) ve = EngPlayerForUserID(EvInt(ev, "userid"));
-			parryLevel = WorldNoticeChargeWindow(ve);
+			parryLevel = AttackChargeWindow(ve);
 		}
 		ScriptExtrasOnLocalKill(vn, melee, parryAir, parryLevel, hunterOrJockey);
 	}
@@ -528,7 +528,7 @@ void GameEventsHandle(void* ev) {
 		GameEventsLocalPlayOnPlayerSay(ev);
 	}
 	else if (!strcmp(n, "player_spawn")) {
-		WorldNoticeClearJockeyHeight(EngPlayerForUserID(EvInt(ev, "userid", 0)));
+		AttackClearJockeyHeight(EngPlayerForUserID(EvInt(ev, "userid", 0)));
 		SilentSiOnPlayerSpawn(ev);
 	}
 	else if (!strcmp(n, "player_death")) {
@@ -578,7 +578,7 @@ void GameEventsHandle(void* ev) {
 		WorldNoticeOnControlStarted(ev, kWorldPinJockey);
 	else if (!strcmp(n, "charger_carry_start")) {
 		WorldNoticeOnControlStarted(ev, kWorldPinCharger);
-		WorldNoticeOnChargerCharge(ev, false);
+		AttackOnChargerCharge(ev, false);
 	}
 	else if (!strcmp(n, "charger_pummel_start"))
 		WorldNoticeOnControlStarted(ev, kWorldPinCharger);
@@ -598,9 +598,9 @@ void GameEventsHandle(void* ev) {
 	else if (!strcmp(n, "defibrillator_used")) WorldNoticeOnDefibSuccess(ev);
 	else if (!strcmp(n, "player_now_it")) WorldNoticeOnBile(ev, true);
 	else if (!strcmp(n, "player_no_longer_it")) WorldNoticeOnBile(ev, false);
-	else if (!strcmp(n, "charger_charge_start")) WorldNoticeOnChargerCharge(ev, true);
+	else if (!strcmp(n, "charger_charge_start")) AttackOnChargerCharge(ev, true);
 	else if (!strcmp(n, "charger_charge_end"))
-		WorldNoticeOnChargerCharge(ev, false);
+		AttackOnChargerCharge(ev, false);
 	else if (!strcmp(n, "witch_spawn")) {
 		GameEventsLocalPlayOnWitchSpawn(ev);
 		int wid = EvInt(ev, "witchid");
@@ -647,6 +647,7 @@ void GameEventsHandle(void* ev) {
 		g_overlayBoundaryClearPending.store(true, std::memory_order_release);
 		ClientUxClearNoCorpseTracks();
 		WorldNoticeClear();
+		AttackClearMovement();
 		KillStreakHudClear();
 		ClientUxClearScreenFade();
 		ClientUxClearDelayedSfx();
@@ -684,6 +685,7 @@ void GameEventsHandle(void* ev) {
 		TongueDodgeReset();
 		g_overlayBoundaryClearPending.store(true, std::memory_order_release);
 		WorldNoticeClear();
+		AttackClearMovement();
 		TankRockNoticeClear();
 		WitchStartleHudClear();
 		VoiceHudClear();
@@ -712,6 +714,7 @@ void GameEventsHandle(void* ev) {
 		TongueDodgeReset();
 		g_overlayBoundaryClearPending.store(true, std::memory_order_release);
 		WorldNoticeClear();
+		AttackClearMovement();
 		TankRockNoticeClear();
 		WorldTankPredictClear();
 		WitchStartleHudClear();
@@ -739,6 +742,7 @@ void GameEventsHandle(void* ev) {
 		TongueDodgeReset();
 		g_overlayBoundaryClearPending.store(true, std::memory_order_release);
 		WorldNoticeClear();
+		AttackClearMovement();
 		TankRockNoticeClear();
 		WorldTankPredictClear();
 		WitchStartleHudClear();

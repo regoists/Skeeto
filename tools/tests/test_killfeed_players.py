@@ -65,9 +65,9 @@ bool EvBool(void* ptr, const char* key, bool fallback) {
 }
 int EngPlayerForUserID(int uid) { return uid + 10; }
 bool highEnough = true;
-bool WorldNoticeJockeyHighEnough(int ent, int uid) { return ent == uid + 10 && highEnough; }
+bool AttackJockeyHighEnough(int ent, int uid) { return ent == uid + 10 && highEnough; }
 bool VictimWasAirborne(int, bool jockey, bool) { return !jockey || highEnough; }
-bool WorldNoticeChargeWindow(int) { return true; }
+bool AttackChargeWindow(int) { return true; }
 """
 
 CASES = r"""

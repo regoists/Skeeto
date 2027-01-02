@@ -49,10 +49,10 @@ static bool CkptZombieKillsReady() { return checkpoint; }
 enum { HudPartKills };
 static bool HudSuitePartEnabled(int) { return suite; }
 static bool DissAnyWanted() { return false; }
-static bool WorldNoticeAirborneTrackingWanted() { return tracking; }
-static bool WorldNoticeChargerTrackingWanted() { return tracking; }
-static bool WorldNoticeWasCharging(int) { return charge; }
-static bool WorldNoticeChargeWindow(int) { return charge; }
+static bool AttackAirborneTrackingWanted() { return tracking; }
+static bool AttackChargerTrackingWanted() { return tracking; }
+static bool AttackWasCharging(int) { return charge; }
+static bool AttackChargeWindow(int) { return charge; }
 
 static std::string trace;
 static void Note(const char* msg) { trace += msg; trace += ' '; }

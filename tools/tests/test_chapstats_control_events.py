@@ -60,7 +60,7 @@ void ChapStatsFreezeFromEvent() {
 }
 int EngPlayerForUserID(int) { return 0; }
 int EngLocal() { return 1; }
-bool WorldNoticeWasCharging(int) { return false; }
+bool AttackWasCharging(int) { return false; }
 bool VictimWasAirborne(int, bool) { return false; }
 bool EventWeaponIsMelee(void*) { return false; }
 void Log(const char*, ...) {}

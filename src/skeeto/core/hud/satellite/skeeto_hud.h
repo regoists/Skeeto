@@ -239,16 +239,6 @@ void WorldNoticeClearRockSkeet();
 bool WorldNoticeWanted(DWORD now);
 void WorldNoticeClear();
 void WorldNoticeSetFriendlyFire(int attackerEnt);
-bool WorldNoticeAirborneTrackingWanted();
-bool WorldNoticeChargerTrackingWanted();
-void WorldNoticeClearUnusedTrackers();
-bool WorldNoticeReadAttackLeap(void* ent, int zombieClass);
-void WorldNoticeSampleJockeyHeight();
-void WorldNoticeClearJockeyHeight(int slot);
-bool WorldNoticeJockeyHighEnough(int slot, int uid = 0);
-void WorldNoticeOnChargerCharge(void* ev, bool started);
-bool WorldNoticeChargeWindow(int ent);
-bool WorldNoticeWasCharging(int ent);
 void WorldNoticeOnBile(void* ev, bool active);
 bool WorldNoticeSnapshotInfected(WorldInfectedNoticeState* out, int ent,
 	float eventX = 0.f, float eventY = 0.f, float eventZ = 0.f);
@@ -293,7 +283,6 @@ void WitchStartleOnEvent(void* ev);
 
 // hud-nest extras
 extern int g_ammoHudLayoutFont;
-extern DWORD g_chargerChargeUntil[65];
 extern unsigned long g_dirFont;
 extern int g_dirFontPx;
 extern bool g_dirHudAbs;

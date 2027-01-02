@@ -1,3 +1,4 @@
+#include "bus/helpers/skeeto_event_player.h"
 #include "clientux/listen/skeeto_listen_director.h"
 #include "hud/team/skeeto_idle_swap_hud.h"
 #include "shared/skeeto_animation_clock.h"
@@ -502,7 +503,7 @@ void WitchStartleOnEvent(void* ev) {
 	if (!g_optWitchStartleHud && !g_optWorldWitchStartle) return;
 	if (!ev || !SkeetoFeaturesOn()) return;
 	if (!EvBool(ev, "first", true)) return;
-	const int ent = WorldNoticeEventPlayer(ev, "userid");
+	const int ent = EventPlayerSlot(ev, "userid");
 	if (ent <= 0) return;
 	void* e = EntGet(ent);
 	if (!EntReadable(e) || g_offTeam < 0 || g_offTeam > 0x4000) return;

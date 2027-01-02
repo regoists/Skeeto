@@ -1,3 +1,4 @@
+#include "bus/helpers/skeeto_event_player.h"
 #include "hud/world/skeeto_rescue_notice.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
@@ -33,7 +34,7 @@ static constexpr DWORD kWorldPinShoveMs = 3000;
 
 static bool WorldNoticeEventIsLocal(void* ev, const char* key, const char* fallbackKey = nullptr) {
 	const int local = EngLocal();
-	return local > 0 && WorldNoticeEventPlayer(ev, key, fallbackKey) == local;
+	return local > 0 && EventPlayerSlot(ev, key, fallbackKey) == local;
 }
 
 // Screen "关键保护" shares the badge. The world marker still draws only when
@@ -166,7 +167,7 @@ void WorldNoticeOnControlStarted(void* ev, int kind) {
 	if (!RescueTrackWanted() || !ev) return;
 	if (kind == kWorldPinNone) return;
 	if (!WorldNoticeEventIsLocal(ev, "victim", "subject")) return;
-	const int controller = WorldNoticeEventPlayer(ev, "userid", "attacker");
+	const int controller = EventPlayerSlot(ev, "userid", "attacker");
 	WorldNoticeRememberPin(controller, kind);
 	g_worldRescueCandidate = 0;
 	g_worldRescueCandidateAt = 0;
@@ -263,8 +264,8 @@ void WorldNoticeRescuePump() {
 
 void WorldNoticeOnPinShove(void* ev) {
 	if (!RescueTrackWanted() || !ev) return;
-	int shoved = WorldNoticeEventPlayer(ev, "userid", "entityid");
-	int helper = WorldNoticeEventPlayer(ev, "attacker", "attackerentid");
+	int shoved = EventPlayerSlot(ev, "userid", "entityid");
+	int helper = EventPlayerSlot(ev, "attacker", "attackerentid");
 	if (!WorldNoticeSurvivorEnt(helper) && WorldNoticeSurvivorEnt(shoved)) {
 		const int swap = shoved;
 		shoved = helper;
@@ -291,8 +292,8 @@ void WorldNoticeOnPinKill(void* ev) {
 	const bool pinnedSi = name && (!strcmp(name, "Smoker") || !strcmp(name, "Hunter")
 		|| !strcmp(name, "Jockey") || !strcmp(name, "Charger"));
 	if (!pinnedSi) return;
-	const int victim = WorldNoticeEventPlayer(ev, "userid", "entityid");
-	const int helper = WorldNoticeEventPlayer(ev, "attacker", "attackerentid");
+	const int victim = EventPlayerSlot(ev, "userid", "entityid");
+	const int helper = EventPlayerSlot(ev, "attacker", "attackerentid");
 	if (victim <= 0 || !WorldNoticeSurvivorEnt(helper)) return;
 	const int controller = WorldNoticeKillController();
 	if (controller <= 0) {
@@ -316,7 +317,7 @@ void WorldNoticeOnPinEnd(void* ev, const char* whoKey) {
 	if (!RescueTrackWanted() || !ev) return;
 	const int victimId = EvInt(ev, "victim", 0);
 	const bool localVictim = WorldNoticeEventIsLocal(ev, "victim", "subject");
-	const int eventController = WorldNoticeEventPlayer(ev, "userid", "attacker");
+	const int eventController = EventPlayerSlot(ev, "userid", "attacker");
 	if (victimId > 0 && !localVictim) return;
 	if (!localVictim && (g_worldControlledBy <= 0 || eventController != g_worldControlledBy)
 		&& (g_worldRecentController <= 0 || eventController != g_worldRecentController))
@@ -331,7 +332,7 @@ void WorldNoticeOnPinEnd(void* ev, const char* whoKey) {
 			g_worldControlledBy = 0;
 			g_worldPinKind = 0;
 			g_worldControlledRecentUntil = 0;
-			WorldNoticeTriggerRescue(WorldNoticeEventPlayer(ev, whoKey));
+			WorldNoticeTriggerRescue(EventPlayerSlot(ev, whoKey));
 			return;
 		}
 	}
@@ -340,10 +341,10 @@ void WorldNoticeOnPinEnd(void* ev, const char* whoKey) {
 
 void WorldNoticeOnReviveSuccess(void* ev) {
 	if (!RescueTrackWanted() || !ev || !WorldNoticeEventIsLocal(ev, "subject")) return;
-	WorldNoticeTriggerRescue(WorldNoticeEventPlayer(ev, "userid"));
+	WorldNoticeTriggerRescue(EventPlayerSlot(ev, "userid"));
 }
 
 void WorldNoticeOnDefibSuccess(void* ev) {
 	if (!RescueTrackWanted() || !ev || !WorldNoticeEventIsLocal(ev, "subject")) return;
-	WorldNoticeTriggerRescue(WorldNoticeEventPlayer(ev, "userid"));
+	WorldNoticeTriggerRescue(EventPlayerSlot(ev, "userid"));
 }

@@ -153,7 +153,7 @@ void ChapStatsOnEvent(const char* n, void* ev) {
 						}
 					} else if (stat == kCsCharger && melee) {
 						const int ve = EngPlayerForUserID(vic);
-						if (WorldNoticeWasCharging(ve)) {
+						if (AttackWasCharging(ve)) {
 							++r->st[kCsChargerLevel];
 							killDetail = kCsDetailChargerLevel;
 						}

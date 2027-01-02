@@ -480,7 +480,7 @@ void KillFeedOnPlayerDeath(void* ev) {
 				else row.jockeyAirshot = true;
 				row.chargeBorn = SkeetoAnimationMs();
 			}
-		} else if (vicKind == kKfVicCharger && WorldNoticeChargeWindow(ve)) {
+		} else if (vicKind == kKfVicCharger && AttackChargeWindow(ve)) {
 			row.chargeBreak = true;
 			row.chargeBorn = SkeetoAnimationMs();
 		}
@@ -559,7 +559,7 @@ void KillFeedOnGoldEvent(void* ev, const char* name) {
 	}
 	if (!strcmp(name, "jockey_headshot")) {
 		const int uid = EvInt(ev, "jockeyuserid", 0);
-		if (EvBool(ev, "islunging", false) && uid > 0 && WorldNoticeJockeyHighEnough(EngPlayerForUserID(uid), uid))
+		if (EvBool(ev, "islunging", false) && uid > 0 && AttackJockeyHighEnough(EngPlayerForUserID(uid), uid))
 			KillFeedMarkJockeyHead(uid, EvInt(ev, "userid", 0));
 		return;
 	}

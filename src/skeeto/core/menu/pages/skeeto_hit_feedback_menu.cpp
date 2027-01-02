@@ -1,4 +1,5 @@
 #include "menu/pages/skeeto_hit_feedback_menu.h"
+#include "clientux/combat/skeeto_attack_attribution.h"
 #include "menu/pages/skeeto_feedback_picker.h"
 #include "clientux/combat/skeeto_hit_feedback.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
@@ -24,7 +25,7 @@ bool HitFeedbackMenuKey(int digit) {
 	switch (item->action) {
 	case HitFeedbackMenuAction::ToggleSpecialKill:
 		g_optKillFx = !g_optKillFx;
-		WorldNoticeClearUnusedTrackers();
+		AttackClearUnusedTrackers();
 		Log("menu: killFx=%d", g_optKillFx ? 1 : 0);
 		if (g_optKillFx) HitFeedbackMenuOnKillFxEnabled();
 		break;

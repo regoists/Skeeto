@@ -1,4 +1,5 @@
 #include "menu/pages/skeeto_client_feature_menu.h"
+#include "clientux/combat/skeeto_attack_attribution.h"
 #include "settings/skeeto_client_visual_settings.h"
 #include "settings/skeeto_clientux_settings.h"
 #include "clientux/system/skeeto_bot_names.h"
@@ -289,7 +290,7 @@ bool WorldHudPagesMenuKey(int digit) {
 		case WorldHudMenuAction::OpenPage:
 			return true;
 		}
-		WorldNoticeClearUnusedTrackers();
+		AttackClearUnusedTrackers();
 		SaveSettings();
 		Log("menu: worldHud hp=%d compact=%d dmg=%d ffDmg=%d team=%d stagger=%d witch=%d tank=%d rescue=%d meleeSkeet=%d level=%d skeet=%d tongue=%d meleeCrown=%d crown=%d action=%d bile=%d tankSlayer=%d startle=%d blackWhite=%d",
 			g_optClientInfectedHp ? 1 : 0, g_optClientInfectedHpCompact ? 1 : 0, g_optClientDmgNum ? 1 : 0,
