@@ -1,5 +1,6 @@
 """Replay Paint, menu requests and native handoffs on x86 with fake engine interfaces."""
 import _fixture_paths
+from test_support.mainui_notices import notice_state
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -23,8 +24,7 @@ def test_return():
         function(shortcuts, "MainUiSeedCapturedKeys"),
         block(shortcuts, r"^bool MainUiStartKeyCapture\("),
         function(config, "MainUiRememberHomePreference"),
-        block(locate("skeeto_mainui_dispatch.h").read_text(encoding="utf-8-sig"),
-              r"^enum class MainUiInputPause") + ";",
+        notice_state(),
         function(dispatch, "MainUiInterruptInput"),
         block(shortcuts, r"^MainUiCaptureResult MainUiCaptureInput\("),
         function(locate("skeeto_mainui_sliders.cpp").read_text(encoding="utf-8-sig"), "MainUiPlaybackCancelDrag"),

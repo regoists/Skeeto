@@ -1,5 +1,6 @@
 """Exercise the independently linked homepage editor with its live-layout adapter."""
 import _fixture_paths
+from test_support.mainui_notices import notice_state
 from pathlib import Path
 from test_support.harness import CORE, CPP17, block, compile_cpp, write_cpp, check_fixture
 import tempfile
@@ -27,7 +28,7 @@ HOST = r"""
 
 int g_mainUiButtonLimit = 256, g_mainUiBackdrop = 40;
 static int g_mainUiSw = 1024, g_mainUiSh = 768, g_mainUiFocus = 0;
-static int g_mainUiNotice = 0, g_mainUiPanel = 0, g_mainUiFlyout = -1, g_mainUiPressed = -1;
+static int g_mainUiPanel = 0, g_mainUiFlyout = -1, g_mainUiPressed = -1;
 static bool g_mainUiInputSeed = false;
 static unsigned fitInvalidations = 0;
 void MainUiInvalidateTextFits() { ++fitInvalidations; }
@@ -383,7 +384,7 @@ def main():
     start = runtime.index("bool MainUiEditorCopyLayout(")
     navigation = runtime[runtime.index("int MainUiFocusStep("):runtime.index("bool MainUiMouse(")]
     config = (CORE / "ui_main/skeeto_mainui_config.cpp").read_text(encoding="utf-8")
-    adapter = block(runtime, r"^void MainUiInterruptInput\(") + navigation + runtime[start:]
+    adapter = notice_state() + block(runtime, r"^void MainUiInterruptInput\(") + navigation + runtime[start:]
     adapter += block(config, r"^int MainUiTheme\(")
     adapter += block(config, r"^void MainUiApplyEditorAppearance\(")
     with tempfile.TemporaryDirectory(prefix="skeeto-mainui-editor-") as temp:

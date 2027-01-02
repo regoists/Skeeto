@@ -29,7 +29,7 @@ static MainUiHubSnapshot g_mainUiHub{};
 static DWORD g_mainUiHubReadAt=0;
 static int g_mainUiServerTab=0,g_mainUiHubPage=0,g_mainUiSaveSlot=0;
 static char g_mainUiQueryAddresses[kMainUiQueryMax][96]{};static int g_mainUiQueryAddressCount=-1;static DWORD g_mainUiQueryCollectAt=0;
-static void MainUiHubJob(bool ok){g_mainUiNotice=ok?0:3;}
+static void MainUiHubJob(bool ok) { MainUiReportAction(MainUiOperation::HubRequest, ok); }
 void MainUiHubParameterized(int action,const char* parameter){
  if(action>=904&&action<=906){MainUiHubJob(MainUiServicesOpen(action-904,parameter));return;}
  if(action==907){MainUiHubJob(MainUiServicesProfile(2,parameter));return;}
@@ -162,26 +162,12 @@ void MainUiHubPump() {
             g_mainUiHubReadAt = now;
             readPanel = g_mainUiPanel;
             readFlyout = g_mainUiFlyout;
-            if (before != g_mainUiHub.resultRevision) {
-                switch (g_mainUiHub.result) {
-                case MainUiServiceResult::Invalid:
-                    g_mainUiNotice = 2;
-                    break;
-                case MainUiServiceResult::IoError:
-                    g_mainUiNotice = 5;
-                    break;
-                case MainUiServiceResult::Busy:
-                    g_mainUiNotice = 3;
-                    break;
-                case MainUiServiceResult::Ok:
-                    break;
-                }
-            }
+            if (before != g_mainUiHub.resultRevision) MainUiReportService(g_mainUiHub.result);
         }
     }
     char* profile = MainUiConfigBody();
     if (MainUiServicesTakeProfile(profile, kMainUiProfileBytes))
-        g_mainUiNotice = MainUiImportHomeProfile(profile) ? 4 : 2;
+        MainUiReportAction(MainUiOperation::ProfileImport, MainUiImportHomeProfile(profile));
     if (query) {
         if (g_mainUiQueryCollectAt && (LONG)(now - g_mainUiQueryCollectAt) < 0) return;
         g_mainUiQueryCollectAt = now + 200u;

@@ -1,5 +1,6 @@
 """Run actual main-menu preference/key functions with a fake engine on MSVC x86."""
 import _fixture_paths
+from test_support.mainui_notices import notice_state
 import argparse
 from pathlib import Path
 from test_support.harness import CORE, CPP17, compile_cpp, write_cpp, check_fixture
@@ -64,7 +65,7 @@ static std::atomic_bool g_ready{true};
 #include "platform/skeeto_source_keys.h"
 static bool g_mainUiInputSeed=false,g_mainUiEditing=false;
 static int g_mainUiEditTextField=0;
-static int g_mainUiFlyout=-1,g_mainUiPanel=0,g_mainUiPressed=-1,g_mainUiFocus=0,g_mainUiNotice=0;
+static int g_mainUiFlyout=-1,g_mainUiPanel=0,g_mainUiPressed=-1,g_mainUiFocus=0;
 static void MainUiEditorSuspendInput(){assert(false);}
 static bool MainUiEditorActive(){return g_mainUiEditing;}
 static bool MainUiEditorTextActive(){return g_mainUiEditTextField != 0;}
@@ -125,13 +126,20 @@ static void MenuForceClose() { assert(false); }
     source += r"""
 static int saves;
 static bool busy;
-int MainUiServicesReadCurrent(char*,int){return 0;}
+static const char* startupFile;
+static int invalidFiles;
+int MainUiServicesReadCurrent(char* out, int capacity) {
+    if (!startupFile) return 0;
+    if (!*startupFile) return -1;
+    strcpy_s(out, capacity, startupFile);
+    return 1;
+}
 bool MainUiServicesSaveCurrent(const char*){++saves;return !busy;}
-void MainUiServicesMarkCurrentInvalid(){}
+void MainUiServicesMarkCurrentInvalid(){++invalidFiles;}
 """
     config_impl = locate("skeeto_mainui_config.cpp").read_text(encoding="utf-8-sig")
     config_body = config_impl[config_impl.index("static char g_mainUiConfigBody") :]
-    source += config_body
+    source += notice_state(services=True) + config_body
     source += function(dispatch, "void MainUiInterruptInput(")
     source += function(dispatch, "bool MainUiImportHomeProfile(")
     source += '\n#include "ui_main/skeeto_mainui_home_paint.h"\n'
@@ -312,6 +320,18 @@ static void ProfileDefaults() {
     MainUiConfigValues defaults{};
     defaults.difficulty = 1;
     assert(MainUiConfigWriteProfile(fresh, defaults));
+    MainUiConfigStartupLoad();
+    assert(!g_mainUiNotice && !invalidFiles && !g_mainUiConfigDirty);
+    for (const char* invalid : {"", "broken profile"}) {
+        startupFile = invalid;
+        MainUiConfigStartupLoad();
+        assert(g_mainUiNotice == 5 && !g_mainUiConfigDirty);
+        assert(MainUiConfigCapture(actual) && !strcmp(fresh, actual));
+        MainUiReportAction(MainUiOperation::Command, true);
+    }
+    startupFile = fresh;
+    MainUiConfigStartupLoad();
+    assert(!g_mainUiNotice && invalidFiles == 2 && !g_mainUiConfigDirty);
     assert(MainUiConfigCapture(actual) && !strcmp(fresh, actual));
     DefaultQuitBounds();
     assert(MainUiConfigApply(fresh, true));

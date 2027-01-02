@@ -3,6 +3,9 @@
 #include <cassert>
 #include <cstring>
 #include <cstdio>
+#include <cwchar>
+#include "shared/skeeto_ui_text.cpp"
+#include "shared/ui_ids/main.generated.h"
 #include "ui_main/skeeto_mainui_services.h"
 #include "ui_main/skeeto_mainui_native.h"
 #include "test_support/game_window_fixture.h"
@@ -30,8 +33,16 @@ int MainUiCollectServerQueries(char (*)[96]) {
 static char body[kMainUiProfileBytes];
 char* MainUiConfigBody() { return body; }
 bool MainUiImportHomeProfile(const char* data) { return strstr(data, "valid=1") != nullptr; }
-int g_mainUiNotice = 0;
 #include "notices.inc"
+
+static void ExpectNotice(int code, UiToken token) {
+    assert(g_mainUiNotice == code);
+    const auto* chinese = MainUiNoticeText();
+    assert(chinese && *chinese);
+    g_uiEnglish = true;
+    assert(!wcscmp(MainUiNoticeText(), UiText(token, L"")) && wcscmp(MainUiNoticeText(), chinese));
+    g_uiEnglish = false;
+}
 
 static int Paint() {
     clockMs += 200;
@@ -54,6 +65,7 @@ int main(int argc, char** argv) {
     };
     fail();
     assert(Paint() == 5);
+    ExpectNotice(5, UiId::MainUiHubIoError);
     MainUiHubJob(MainUiServicesRefresh());
     assert(!g_mainUiNotice);
     MainUiServicesWorkerPump();
@@ -61,6 +73,7 @@ int main(int argc, char** argv) {
     assert(!MainUiNativeFailure("panel-missing") && g_mainUiNotice == 1);
     refresh();
     assert(Paint() == 1); // Preserve the newer native failure.
+    ExpectNotice(1, UiId::MainUiPanelMissing);
     fail();
     refresh();
     assert(Paint() == 5); // A fresh failure survives a second publication before the next read.
@@ -70,6 +83,7 @@ int main(int argc, char** argv) {
     MainUiHubJob(MainUiServicesProfile(2, "invalid.hud"));
     MainUiServicesWorkerPump();
     assert(Paint() == 2);
+    ExpectNotice(2, UiId::MainUiEditorInvalid);
 
     assert(MainUiServicesProfile(3, "good.hud", "SKEETO_MAINMENU_UI=1\nvalid=1\n"));
     MainUiServicesWorkerPump();
@@ -77,6 +91,7 @@ int main(int argc, char** argv) {
     MainUiHubJob(MainUiServicesProfile(2, "good.hud"));
     MainUiServicesWorkerPump();
     assert(Paint() == 4);
+    ExpectNotice(4, UiId::MainUiProfileApplied);
     refresh();
     assert(Paint() == 4);
 
@@ -85,5 +100,6 @@ int main(int argc, char** argv) {
     assert(g_mainUiNotice == 3);
     MainUiServicesWorkerPump();
     assert(Paint() == 3);
+    ExpectNotice(3, UiId::MainUiHubBusy);
     MainUiServicesShutdown();
 }

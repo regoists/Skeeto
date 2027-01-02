@@ -1,5 +1,6 @@
 """Guard native difficulty selection and local quick-test loadouts."""
 import _fixture_paths
+from test_support.mainui_notices import notice_state
 import test_server_browser_return
 import re
 import unittest
@@ -29,7 +30,9 @@ class MainUiReleaseRegressionTests(unittest.TestCase):
         hub = locate("skeeto_mainui_hub.cpp").read_text(encoding="utf-8-sig")
         native = locate("skeeto_mainui_native.cpp").read_text(encoding="utf-8-sig")
         driver = "\n".join((
+            notice_state(services=True),
             native[native.index("// Paint-owned history"):native.index("const wchar_t* MainUiNoticeText()")],
+            block(native, r"^const wchar_t\* MainUiNoticeText\("),
             block(native, r"^bool MainUiNativeFailure\("),
             hub[hub.index("static MainUiHubSnapshot g_mainUiHub"):hub.index("void MainUiHubParameterized(")],
             function(hub, "MainUiHubPump"),

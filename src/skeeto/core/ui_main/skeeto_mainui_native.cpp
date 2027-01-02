@@ -5,6 +5,7 @@
 #include "shared/skeeto_runtime.h"
 #include "shared/ui_ids/main.generated.h"
 #include "ui_main/skeeto_mainui_background.h"
+#include "ui_main/skeeto_mainui_dispatch.h"
 #include "ui_main/skeeto_mainui_editor.h"
 #include "ui_main/skeeto_mainui_paint.h"
 #include "ui_main/skeeto_mainui_paint_state.h"
@@ -32,13 +33,13 @@ static bool SameFailedAction() {
 
 const wchar_t* MainUiNoticeText() {
 	switch (g_mainUiNotice) {
-	case 2:
+	case MainUiInvalidInput:
 		return UiText(UiId::MainUiEditorInvalid, L"内容无效或超长；请检查动作参数或主菜单方案格式。");
-	case 3:
+	case MainUiQueueBusy:
 		return UiText(UiId::MainUiHubBusy, L"任务队列忙；请稍后重试。");
-	case 4:
+	case MainUiProfileApplied:
 		return UiText(UiId::MainUiProfileApplied, L"主菜单方案已应用。");
-	case 5:
+	case MainUiIoError:
 		return UiText(UiId::MainUiHubIoError, L"文件读取、写入或打开失败；请检查路径、文件与权限。");
 	}
 
@@ -70,7 +71,7 @@ bool MainUiNativeFailure(const char* stage) {
 	f.flyout = g_mainUiActionSource.flyout;
 	f.at = GetTickCount();
 	f.recovered = false;
-	g_mainUiNotice = 1;
+	MainUiReportAction(MainUiOperation::Native, false);
 	char message[96];
 	snprintf(message, sizeof(message), "failed stage=%s action=%d", stage, f.action);
 	RuntimeEvent("MainUI", message);
@@ -126,7 +127,7 @@ bool MainUiOpenNative(const char* command) {
 		MainUiNativeSuccess(false);
 		MainUiExpectPopup(!_stricmp(command, "SteamController") ? MainUiPopupSource::Controller
 		                                                        : MainUiPopupSource::Dialog);
-		g_mainUiNotice = 0;
+		MainUiReportAction(MainUiOperation::Native, true);
 		return true;
 	} __except (EXCEPTION_EXECUTE_HANDLER) {
 		MainUiPanelFault("native-command-fault", "command-exception");
@@ -189,7 +190,7 @@ bool MainUiOpenLobbyPreset(const char* parameter) {
 		return false;
 	char settings[768]{};
 	if (!MainUiLobbySettingsText(parameter, settings, sizeof(settings))) {
-		g_mainUiNotice = 2;
+		MainUiReportAction(MainUiOperation::Command, false);
 		return false;
 	}
 	MainUiLobbyNativeApi api{};
@@ -211,7 +212,7 @@ bool MainUiOpenLobbyPreset(const char* parameter) {
 		MainUiNativeSuccess(true);
 		snprintf(g_mainUiLastCommand, sizeof(g_mainUiLastCommand), "CreateLobby preset: %.60s", parameter);
 		MainUiExpectPopup(MainUiPopupSource::Dialog);
-		g_mainUiNotice = 0;
+		MainUiReportAction(MainUiOperation::Native, true);
 		return true;
 	} __except (EXCEPTION_EXECUTE_HANDLER) {
 		MainUiPanelFault("lobby-preset-fault", "lobby-exception");
