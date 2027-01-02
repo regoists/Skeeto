@@ -18,7 +18,6 @@ extern int g_mainUiSw;
 extern int g_mainUiSh;
 extern unsigned long g_mainUiFonts[4];
 extern int g_mainUiFontPx[4];
-extern unsigned g_mainUiTextRevision;
 
 extern int g_mainUiCustomMenu;
 extern int g_mainUiCustomPage;
@@ -26,8 +25,6 @@ extern int g_mainUiCustomPage;
 extern int g_mainUiPressed;
 extern int g_mainUiFocus;
 extern bool g_mainUiInputSeed;
-
-extern DWORD g_mainUiCareerReadAt;
 
 extern bool g_mainUiServerHandoff;
 extern bool g_mainUiMouseMode;

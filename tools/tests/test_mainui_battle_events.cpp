@@ -111,7 +111,6 @@ bool MainUiServicesBattle(const MainUiBattleRecord& row) {
 static char g_mainUiQueryAddresses[kMainUiQueryMax][96];
 static int g_mainUiQueryAddressCount;
 static DWORD g_mainUiQueryCollectAt, g_mainUiHubReadAt;
-static unsigned g_mainUiHubRowsRevision;
 static MainUiHubSnapshot g_mainUiHub;
 static bool MainUiEditorActive() { return false; }
 static void MainUiConfigPersistPump() {}

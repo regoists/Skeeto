@@ -67,6 +67,7 @@ int SkeetoBackgroundFitMode(){return 0;}
 static struct {
  MainUiLayoutSlot slots[3]{};
  int count=3;
+ unsigned revision=0;
 } g_mainUiAppliedLayout;
 static int g_mainUiPanel=0,g_mainUiFlyout=-1,g_mainUiCustomPage=0,g_mainUiCustomMenu=800;
 static bool g_mainUiEditing=false;
@@ -111,21 +112,22 @@ static void acquire(){SkeetoBackgroundFrame frame{};assert(SkeetoBackgroundAcqui
 static void CheckCvarSlider(){
  auto& slot=g_mainUiAppliedLayout.slots[0];
  strcpy_s(slot.parameter,"volume 0 10 1");
- assert(MainUiCvarCache(slot,0)->value==2 && cvarReads==1);
- MainUiSetCvarSlider(slot,0,0.55f,0,true,false);
+ assert(MainUiCvarCache(slot)->value==2 && cvarReads==1);
+ MainUiSetCvarSlider(slot,0.55f,0,true,false);
  assert(cvarWrites==1 && !strcmp(lastCommand,"volume 6"));
  cvarTick+=30;
- MainUiSetCvarSlider(slot,0,0.8f,0,true,false);
+ MainUiSetCvarSlider(slot,0.8f,0,true,false);
  assert(cvarWrites==1 && cvarReads==1);
- MainUiSetCvarSlider(slot,0,0.8f,0,true,true);
- MainUiSetCvarSlider(slot,0,0.8f,0,true,true);
+ MainUiSetCvarSlider(slot,0.8f,0,true,true);
+ MainUiSetCvarSlider(slot,0.8f,0,true,true);
  assert(cvarWrites==2 && !strcmp(lastCommand,"volume 8"));
  cvarFlags=kFCvarCheat; cvarTick+=250;
- MainUiSetCvarSlider(slot,0,0.9f,0,true,true);
+ MainUiSetCvarSlider(slot,0.9f,0,true,true);
  assert(cvarWrites==2 && cvarReads==1);
  cvarFlags=0;
  strcpy_s(slot.parameter,"volume 0 10 2");
- MainUiSetCvarSlider(slot,1,0,1,false,false);
+ ++g_mainUiAppliedLayout.revision;
+ MainUiSetCvarSlider(slot,0,1,false,false);
  assert(cvarReads==2 && cvarWrites==3 && !strcmp(lastCommand,"volume 4"));
 }
 int main(){

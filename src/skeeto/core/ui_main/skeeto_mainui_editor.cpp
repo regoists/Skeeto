@@ -276,14 +276,14 @@ static void MainUiEditorTextStart(int field) {
     g_mainUiEditTextField = field;
     g_mainUiEditInputSeed = true;
     g_mainUiEditStatus = 0;
-    MainUiEditorInvalidateText();
+    MainUiInvalidateTextFits();
 }
 static void MainUiEditorTextApply() {
  if(g_mainUiEditTextField==1&&!(g_mainUiDraft[g_mainUiEditSelected].action>=930&&g_mainUiDraft[g_mainUiEditSelected].action<=937)&&wcslen(g_mainUiEditText)>=64){g_mainUiEditStatus=2;return;}
  for(const wchar_t* p=g_mainUiEditText;*p;++p)if(*p<32||*p==127){g_mainUiEditStatus=2;return;}
 	auto& b=g_mainUiDraft[g_mainUiEditSelected];char utf8[384]{};
- if(g_mainUiEditTextField==8){wchar_t* end=nullptr;long n=wcstol(g_mainUiEditText,&end,10);if(end==g_mainUiEditText||*end||n<8||n>96){g_mainUiEditStatus=2;return;}b.font=1000+(int)n;MainUiEditorTextEnd();MainUiEditorInvalidateText();return;}
- if(g_mainUiEditTextField==7){int rgb[3]{};const wchar_t* at=g_mainUiEditText;for(int i=0;i<3;++i){wchar_t* end=nullptr;long n=wcstol(at,&end,10);if(end==at||n<0||n>255||(i<2&&*end!=L' ')){g_mainUiEditStatus=2;return;}rgb[i]=(int)n;at=end;}while(*at==L' ')++at;if(*at){g_mainUiEditStatus=2;return;}b.color=0x1000000|(int)RGB(rgb[0],rgb[1],rgb[2]);MainUiEditorTextEnd();MainUiEditorInvalidateText();return;}
+ if(g_mainUiEditTextField==8){wchar_t* end=nullptr;long n=wcstol(g_mainUiEditText,&end,10);if(end==g_mainUiEditText||*end||n<8||n>96){g_mainUiEditStatus=2;return;}b.font=1000+(int)n;MainUiEditorTextEnd();MainUiInvalidateTextFits();return;}
+ if(g_mainUiEditTextField==7){int rgb[3]{};const wchar_t* at=g_mainUiEditText;for(int i=0;i<3;++i){wchar_t* end=nullptr;long n=wcstol(at,&end,10);if(end==at||n<0||n>255||(i<2&&*end!=L' ')){g_mainUiEditStatus=2;return;}rgb[i]=(int)n;at=end;}while(*at==L' ')++at;if(*at){g_mainUiEditStatus=2;return;}b.color=0x1000000|(int)RGB(rgb[0],rgb[1],rgb[2]);MainUiEditorTextEnd();MainUiInvalidateTextFits();return;}
 
 	int n=WideCharToMultiByte(CP_UTF8,WC_ERR_INVALID_CHARS,g_mainUiEditText,-1,utf8,sizeof(utf8),nullptr,nullptr);
 	if(!n||(g_mainUiEditTextField==1&&!(b.action>=930&&b.action<=937)&&strlen(utf8)>=192)
@@ -295,7 +295,7 @@ static void MainUiEditorTextApply() {
     }
 	if(g_mainUiEditTextField==1&&b.action>=930&&b.action<=937){strcpy_s(b.parameter,utf8);wcscpy_s(b.paramText,g_mainUiEditText);b.title[0]=0;b.text[0]=0;}
  else if(g_mainUiEditTextField==1){strcpy_s(b.title,utf8);wcscpy_s(b.text,g_mainUiEditText);}else {strcpy_s(b.parameter,utf8);wcscpy_s(b.paramText,g_mainUiEditText);}
-	MainUiEditorTextEnd();MainUiEditorInvalidateText();
+	MainUiEditorTextEnd();MainUiInvalidateTextFits();
 }
 // Enter and mouse actions consume the same committed text. Invalid input keeps
 // the session alive, so the player can correct it without reopening the field.
@@ -345,7 +345,7 @@ void MainUiEditorAction(int action) {
     if(action>=880&&action<889&&g_mainUiEditActionPage>=0){int at=action-880;
         if(g_mainUiEditActionGroup<0)return;
         int indices[sizeof(kMainUiActions)/sizeof(kMainUiActions[0])]{};int count=MainUiActionGroupIndices(g_mainUiEditActionGroup,indices);at+=g_mainUiEditActionPage*9;
-        if(at<count){int chosen=kMainUiActions[indices[at]].action;if(b.action==903&&chosen!=903)MainUiEditorReparentChildren(b.id,b.parent);if(b.action!=chosen){b.parameter[0]=0;b.paramText[0]=0;}b.action=chosen;if(MainUiIsElement(b.action))b.parent=-1;else if(b.font>=1008)b.font=1;if(b.action==900){if(b.h<56)b.h=56;}else if(b.action==910){b.w=180;b.h=36;}g_mainUiEditActionPage=-1;g_mainUiEditInputSeed=true;MainUiEditorInvalidateText();}return;}
+        if(at<count){int chosen=kMainUiActions[indices[at]].action;if(b.action==903&&chosen!=903)MainUiEditorReparentChildren(b.id,b.parent);if(b.action!=chosen){b.parameter[0]=0;b.paramText[0]=0;}b.action=chosen;if(MainUiIsElement(b.action))b.parent=-1;else if(b.font>=1008)b.font=1;if(b.action==900){if(b.h<56)b.h=56;}else if(b.action==910){b.w=180;b.h=36;}g_mainUiEditActionPage=-1;g_mainUiEditInputSeed=true;MainUiInvalidateTextFits();}return;}
     if(action==889||action==890){int indices[sizeof(kMainUiActions)/sizeof(kMainUiActions[0])]{};int count=g_mainUiEditActionGroup<0?7:MainUiActionGroupIndices(g_mainUiEditActionGroup,indices);int pages=(count+8)/9;g_mainUiEditActionPage=(g_mainUiEditActionPage+(action==889?pages-1:1))%pages;return;}
     if(action==891){g_mainUiEditActionPage=-1;g_mainUiEditInputSeed=true;return;}
 	switch(action) {
@@ -387,7 +387,7 @@ void MainUiEditorAction(int action) {
 	case 725:MainUiEditorAbort();return;
 	}
 	for(int i=0;i<g_mainUiDraftCount;++i)MainUiLayoutClamp(g_mainUiDraft[i]);
-	MainUiEditorInvalidateText();
+	MainUiInvalidateTextFits();
 }
 void MainUiEditorAddServer(int parent){
  MainUiEditorBegin();if(!g_mainUiEditing)return;
@@ -400,7 +400,7 @@ void MainUiEditorAddServer(int parent){
  g_mainUiDraft[at].action=903;parent=g_mainUiDraft[at].id;g_mainUiEditSelected=at;
  MainUiEditorAction(720);if(g_mainUiEditStatus==1)return;
  auto& b=g_mainUiDraft[g_mainUiEditSelected];b.action=900;b.parent=parent;b.h=64;
- wcscpy_s(b.text,UiText(UiId::MainUiNewServer,L"新服务器（点击修改标题）"));WideCharToMultiByte(CP_UTF8,0,b.text,-1,b.title,192,nullptr,nullptr);MainUiEditorInvalidateText();
+ wcscpy_s(b.text,UiText(UiId::MainUiNewServer,L"新服务器（点击修改标题）"));WideCharToMultiByte(CP_UTF8,0,b.text,-1,b.title,192,nullptr,nullptr);MainUiInvalidateTextFits();
 }
 void MainUiEditorPoll() {
     if (g_mainUiEditTextField && MainUiEditorTextRead()) return;

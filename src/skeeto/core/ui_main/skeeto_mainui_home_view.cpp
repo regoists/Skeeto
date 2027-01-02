@@ -20,7 +20,30 @@
 #include <cstdlib>
 #include <cstring>
 
-unsigned g_mainUiTextRevision = 0;
+namespace {
+struct TextFit {
+	const wchar_t* source;
+	unsigned long font, face;
+	int width, drawnWidth, dy;
+	bool compact;
+	unsigned short generation;
+	unsigned contentVersion;
+	wchar_t text[192];
+};
+TextFit s_fits[kMainUiLayoutMax * 3]{};
+unsigned s_nextFit;
+unsigned short s_fitGeneration = 1;
+}
+
+void MainUiInvalidateTextFits() {
+	// Old generations are empty probe slots. Clear storage only before reuse
+	// of the first generation. The tag fits in the existing Win32 padding.
+	s_nextFit = 0;
+	if (!++s_fitGeneration) {
+		memset(s_fits, 0, sizeof(s_fits));
+		s_fitGeneration = 1;
+	}
+}
 
 // Localized labels and versioned editor values, fitted once per content change.
 // Fixed cache, bounded binary search, no allocation or recurring measurement.
@@ -28,36 +51,32 @@ void MainUiText(unsigned long font, int x, int y, COLORREF color, const wchar_t*
 	if(drawnWidth)*drawnWidth=0;
 	if (!text || !text[0] || width <= 0) return;
 	const bool compact=(font==g_mainUiFonts[1]||font==g_mainUiFonts[3]) && skmain::Active() && !MainUiEditorActive();
-	struct Fit {
-		const wchar_t* source;
-		unsigned long font,face;
-		int width,drawnWidth,dy;
-		bool compact;
-		unsigned contentVersion;
-		wchar_t text[192];
-	};
-	static Fit cache[kMainUiLayoutMax*3]{};
-	static unsigned next = 0;
 	static int epoch = 0;
-	static unsigned revision=0;static bool english=false;const bool language=g_uiEnglish.load(std::memory_order_relaxed);
-	if (epoch != g_sktFontEpoch || revision != g_mainUiTextRevision || english!=language) {
-		memset(cache,0,sizeof(cache)); epoch=g_sktFontEpoch; revision=g_mainUiTextRevision;english=language;next=0;
+	static unsigned layout = 0;
+	static bool english = false;
+	const bool language = g_uiEnglish.load(std::memory_order_relaxed);
+	if (epoch != g_sktFontEpoch || layout != g_mainUiAppliedLayout.revision || english != language) {
+		MainUiInvalidateTextFits();
+		epoch = g_sktFontEpoch;
+		layout = g_mainUiAppliedLayout.revision;
+		english = language;
 	}
-	Fit* changed=nullptr;
+	TextFit* changed = nullptr;
 	// Fixed open-addressed lookup; no allocations, the same cache capacity and
 	// invalidation rules. Warm draws no longer walk every preceding text label.
 	unsigned hash=(unsigned)(uintptr_t)text ^ (unsigned)font*0x9e3779b9u ^ (unsigned)width*0x85ebca6bu;
 	hash^=hash>>16;hash*=0x7feb352du;hash^=hash>>15;
 	const unsigned start=hash%(kMainUiLayoutMax*3);
 	for(unsigned probe=0;probe<kMainUiLayoutMax*3;++probe){
-		auto& item=cache[(start+probe)%(kMainUiLayoutMax*3)];
-		if(!item.source){changed=&item;break;}
+		auto& item=s_fits[(start+probe)%(kMainUiLayoutMax*3)];
+		if(item.generation != s_fitGeneration){changed=&item;break;}
 		if (item.source == text && item.font == font && item.width == width && item.compact==compact) {
 			if(item.contentVersion==contentVersion){if(drawnWidth)*drawnWidth=item.drawnWidth;SurfTextAt(item.face,x,y+item.dy,color,item.text); return;}
 			changed=&item;break;
 		}
 	}
-	auto& item = changed?*changed:cache[next++ % (kMainUiLayoutMax*3)];
+	auto& item = changed?*changed:s_fits[s_nextFit++ % (kMainUiLayoutMax*3)];
+	item.generation = s_fitGeneration;
 	item.source = text; item.font = font; item.width = width; item.contentVersion=contentVersion;
 	wcsncpy_s(item.text,text,_TRUNCATE);
 	item.compact=compact;
@@ -140,7 +159,7 @@ bool MainUiPlaybackSlider(int action){
 void MainUiPlaybackStep(int action,int direction){if(!MainUiPlaybackSlider(action))return;const auto state=SkeetoBackgroundGetPlayback();if(state.seekable)SkeetoBackgroundSeek(state.position+direction*50000000LL);}
 void MainUiCustomSliderSet(int action,float fraction,int direction,bool throttled,bool final) {
  if (const auto* b = MainUiCustomSliderSlot(action))
-  MainUiSetCvarSlider(*b, g_mainUiTextRevision, fraction, direction, throttled, final);
+  MainUiSetCvarSlider(*b, fraction, direction, throttled, final);
 }
 int MainUiSlotHeight(int action, int height, int bodyFontPx, bool titleOverride) {
 	const int minimum = bodyFontPx + 16;
@@ -149,7 +168,7 @@ int MainUiSlotHeight(int action, int height, int bodyFontPx, bool titleOverride)
 	return height;
 }
 
-void MainUiDrawSlot(const MainUiLayoutSlot& b,int x,int y,int w,int h,MainUiHitList* registration,int hoverId,int inputId,int fontOverride,const wchar_t* titleOverride) {
+void MainUiDrawSlot(const MainUiLayoutSlot& b,int x,int y,int w,int h,MainUiHitList* registration,int hoverId,int inputId,const wchar_t* titleOverride,unsigned titleVersion) {
 	const int id=inputId<0?b.id:inputId;
 	h = MainUiSlotHeight(b.action, h, g_mainUiFontPx[2], titleOverride != nullptr);
 	if (registration) {
@@ -157,8 +176,8 @@ void MainUiDrawSlot(const MainUiLayoutSlot& b,int x,int y,int w,int h,MainUiHitL
 		return;
 	}
 	const MainUiSlotPaintState paint{g_mainUiFonts, g_mainUiFontPx, g_mainUiUnderlay, g_mainUiMouseMode,
-		g_mainUiFocus, g_mainUiPressed, g_mainUiBackdrop, g_mainUiTextRevision};
-	MainUiPaintSlot(b, paint, id, x, y, w, h, hoverId, fontOverride, titleOverride);
+		g_mainUiFocus, g_mainUiPressed, g_mainUiBackdrop};
+	MainUiPaintSlot(b, paint, id, x, y, w, h, hoverId, titleOverride, titleVersion);
 }
 void MainUiDrawLayout(MainUiHitList* registration) {
     // Any open flyout owns the screen. Home buttons stay out of both pixels and hits.
@@ -224,13 +243,13 @@ void MainUiDrawCustomFlyout(MainUiHitList* registration) {
  if(servers){
   const int fy=oy+U(510),btnW=234,btnGap=16;int bx=x+U(12);
   MainUiLayoutSlot chrome=MainUiLayoutBlank();chrome.font=0;chrome.id=320;
-  MainUiDrawSlot(chrome,bx,fy,U(btnW),U(32),registration,hover,-1,-1,UiText(g_optMainUiServerQuery?UiId::MainUiQueryOn:UiId::MainUiQueryOff,g_optMainUiServerQuery?L"状态查询：开":L"状态查询：关"));
-  bx+=U(btnW+btnGap);chrome.id=321;MainUiDrawSlot(chrome,bx,fy,U(btnW),U(32),registration,hover,-1,-1,UiText(UiId::MainUiAddServer,L"添加服务器"));
-  bx+=U(btnW+btnGap);chrome.id=318;MainUiDrawSlot(chrome,bx,fy,U(btnW),U(32),registration,hover,-1,-1,UiText(UiId::MainUiCustomBack,L"返回上级"));
-  if(pages>1){bx+=U(btnW+btnGap);chrome.id=319;MainUiDrawSlot(chrome,bx,fy,U(btnW),U(32),registration,hover,-1,-1,UiText(UiId::MainUiCustomNext,L"下一页"));}
+  MainUiDrawSlot(chrome,bx,fy,U(btnW),U(32),registration,hover,-1,UiText(g_optMainUiServerQuery?UiId::MainUiQueryOn:UiId::MainUiQueryOff,g_optMainUiServerQuery?L"状态查询：开":L"状态查询：关"));
+  bx+=U(btnW+btnGap);chrome.id=321;MainUiDrawSlot(chrome,bx,fy,U(btnW),U(32),registration,hover,-1,UiText(UiId::MainUiAddServer,L"添加服务器"));
+  bx+=U(btnW+btnGap);chrome.id=318;MainUiDrawSlot(chrome,bx,fy,U(btnW),U(32),registration,hover,-1,UiText(UiId::MainUiCustomBack,L"返回上级"));
+  if(pages>1){bx+=U(btnW+btnGap);chrome.id=319;MainUiDrawSlot(chrome,bx,fy,U(btnW),U(32),registration,hover,-1,UiText(UiId::MainUiCustomNext,L"下一页"));}
  }else{
   MainUiLayoutSlot back=MainUiLayoutBlank();back.id=318;back.font=0;
-  MainUiDrawSlot(back,x+U(18),oy+U(514),U(316),U(32),registration,hover,-1,-1,UiText(UiId::MainUiCustomBack,L"返回上级"));
-  if(pages>1){back.id=319;MainUiDrawSlot(back,x+U(380),oy+U(514),U(330),U(32),registration,hover,-1,-1,UiText(UiId::MainUiCustomNext,L"下一页"));}
+  MainUiDrawSlot(back,x+U(18),oy+U(514),U(316),U(32),registration,hover,-1,UiText(UiId::MainUiCustomBack,L"返回上级"));
+  if(pages>1){back.id=319;MainUiDrawSlot(back,x+U(380),oy+U(514),U(330),U(32),registration,hover,-1,UiText(UiId::MainUiCustomNext,L"下一页"));}
  }
 }

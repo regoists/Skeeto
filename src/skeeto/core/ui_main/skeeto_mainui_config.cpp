@@ -1,7 +1,6 @@
 #include "ui_main/skeeto_mainui_config.h"
 #include "ui_main/skeeto_mainui_preferences.h"
 
-#include "ui_main/skeeto_mainui_paint_state.h"
 #include "ui_main/skeeto_mainui_shell_state.h"
 #include "ui_main/skeeto_mainui_layout.h"
 #include "ui_main/skeeto_mainui_services.h"
@@ -98,11 +97,7 @@ void MainUiSelectAccent(int accent) {
 }
 
 void MainUiSelectBackdropColor(int rgb) {
-	if (g_mainUiBackdropRgb != rgb) {
-		g_mainUiBackdropRgb = rgb;
-		// The fitted caption is cached by address and reuses its buffer.
-		++g_mainUiTextRevision;
-	}
+	g_mainUiBackdropRgb = rgb;
 	MainUiSettingsChanged();
 }
 
@@ -196,7 +191,6 @@ bool MainUiConfigApply(const char* body, bool startup) {
 		g_optMainMenuUi = v.enabled != 0;
 	else
 		MainUiSettingsChanged();
-	++g_mainUiTextRevision;
 	return true;
 }
 

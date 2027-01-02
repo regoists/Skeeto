@@ -497,7 +497,7 @@ bool MainUiEnsureFonts() {
   if(epochChanged||g_mainUiFontPx[i]!=tall){g_mainUiFontValid[i]=MainUiResizeFont(i,tall);g_mainUiFontPx[i]=tall;changed=true;}
   ok=ok&&g_mainUiFontValid[i];
  }
- g_mainUiFontEpoch=g_sktFontEpoch;if(changed)++g_mainUiTextRevision;
+ g_mainUiFontEpoch=g_sktFontEpoch;if(changed)MainUiInvalidateTextFits();
  return ok;
 }
 void MainUiBeforePaint(int mode, bool startup) {
@@ -551,7 +551,6 @@ void MainUiBeforePaint(int mode, bool startup) {
 	const bool typing = skedit::Active();
 	if (foreground && !typing && MainUiRefreshBindings()) {
 		g_mainUiInputSeed = true;
-		++g_mainUiTextRevision;
 	}
 	const bool listen = foreground && g_mainUiShortcuts.capture < 0 && !MainUiEditorTextActive() && !skmacro::EditorWanted();
 	const auto keyHeld = [listen](int key) { return listen && key && (GetAsyncKeyState(key) & 0x8000) != 0; };

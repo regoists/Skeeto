@@ -64,12 +64,14 @@ static void ResetLayout(MainUiAppliedLayout& layout) {
 
 void MainUiLayoutReset() {
 	ResetLayout(g_mainUiAppliedLayout);
+	++g_mainUiAppliedLayout.revision;
 }
 
 void MainUiLayoutCommit(const MainUiLayoutSlot (&draft)[kMainUiLayoutMax], int count, bool decor) {
 	std::memcpy(g_mainUiAppliedLayout.slots, draft, sizeof(draft));
 	g_mainUiAppliedLayout.count = count;
 	g_mainUiAppliedLayout.hideDecor = !decor;
+	++g_mainUiAppliedLayout.revision;
 }
 
 void MainUiLayoutToggleDecor() {
@@ -219,6 +221,7 @@ bool MainUiConfigReadProfile(const char* body, MainUiConfigValues& out) {
  ok=ok&&MainUiLayoutFinalize(draft);
 
  if(!ok)return false;
+ draft.layout.revision = g_mainUiAppliedLayout.revision + 1;
  g_mainUiAppliedLayout = draft.layout;
  out = v;
  return true;

@@ -147,8 +147,15 @@ int MainUiFlyoutItems(MainUiFlyItem* items) {
 	return n;
 }
 
-static DWORD g_mainUiBgReadAt=0;
-static wchar_t g_mainUiBgName[112]{};
+// The archive timestamp can repeat on a manual refresh within one tick.
+static int s_formattedCareerPage = -1;
+void MainUiRefreshCareer(bool force) {
+	static DWORD readAt = 0;
+	if (!force && readAt && (LONG)(GetTickCount() - readAt) < 2000) return;
+	CareerArchiveRefresh();
+	readAt = GetTickCount();
+	s_formattedCareerPage = -1;
+}
 
 void MainUiDrawHome(MainUiHitList* registerButtons) {
 	if(MainUiEditorActive()){MainUiDrawEditor(registerButtons);return;}
@@ -163,8 +170,8 @@ void MainUiDrawHome(MainUiHitList* registerButtons) {
 		if (alpha<=0 || w<=0 || h<=0) return;
 		SurfColor(GetRValue(color),GetGValue(color),GetBValue(color),alpha); SurfFill(x,y,x+w,y+h);
 	};
-	auto text=[&](int font,int x,int y,COLORREF color,const wchar_t* value,int width) {
-		if (!registerButtons) MainUiText(g_mainUiFonts[font],x,y,color,value,width);
+	auto text=[&](int font,int x,int y,COLORREF color,const wchar_t* value,int width,unsigned version=0) {
+		if (!registerButtons) MainUiText(g_mainUiFonts[font],x,y,color,value,width,version);
 	};
 	auto label=[](const UiTextEntry& value){return UiText(value.id,value.chinese);};
 	int mx=0,my=0; const bool mouse=!registerButtons && MainUiMouse(&mx,&my);
@@ -173,20 +180,26 @@ void MainUiDrawHome(MainUiHitList* registerButtons) {
 	const int focus=g_mainUiMouseMode?hover:g_mainUiFocus;
 	const bool themed=!registerButtons&&skmain::Begin(MainUiTheme(),s,g_mainUiSw,g_mainUiSh,
 	    MainUiMotionEnabled()&&!g_mainUiUnderlay,focus,g_mainUiPanel,g_mainUiFlyout);
+	static DWORD backgroundReadAt = 0;
+	static wchar_t backgroundName[112]{};
+	static unsigned backgroundVersion = 0;
 	if (registerButtons) registerButtons->Clear();
-	else if (g_mainUiPanel==1) {
-		// Invalidate fitted text before any labels are drawn, not mid-frame.
-		const DWORD now=GetTickCount();
-		if (!g_mainUiBgReadAt || (LONG)(now-g_mainUiBgReadAt)>=500) {
-			wchar_t name[112]{}; BackgroundCurrentNameW(name,112);
-			if (wcscmp(name,g_mainUiBgName)) { wcscpy_s(g_mainUiBgName,name); ++g_mainUiTextRevision; }
-			g_mainUiBgReadAt=now;
+	else if (g_mainUiPanel == 1) {
+		const DWORD now = GetTickCount();
+		if (!backgroundReadAt || (LONG)(now - backgroundReadAt) >= 500) {
+			wchar_t name[112]{};
+			BackgroundCurrentNameW(name, _countof(name));
+			if (wcscmp(name, backgroundName)) {
+				wcscpy_s(backgroundName, name);
+				++backgroundVersion;
+			}
+			backgroundReadAt = now;
 		}
 	}
 	auto region=[&](int x,int y,int w,int h,int id) {
 		if (registerButtons) registerButtons->Add(x, y, x+w, y+h, id);
 	};
-	auto button=[&](int x,int y,int w,int h,int id,const wchar_t* title,bool arrow=false) {
+	auto button=[&](int x,int y,int w,int h,int id,const wchar_t* title,bool arrow=false,unsigned version=0) {
 		region(x,y,w,h,id);
 		if (registerButtons) return;
 		const bool available=MainUiActionAllowed(id,false);
@@ -202,11 +215,11 @@ void MainUiDrawHome(MainUiHitList* registerButtons) {
 			slot.action=slot.id=id;
 			const bool status=id==14||id==17||id==19;
 			auto t=skmain::Button(slot,{x,y,w,h},titleColor,hot,g_mainUiPressed==id,available,arrow,status);
-			text(1,t.x,y+(h-g_mainUiFontPx[1])/2,t.ink,title,t.width);
+			text(1,t.x,y+(h-g_mainUiFontPx[1])/2,t.ink,title,t.width,version);
 			return;
 		}
 		if(hot)fill(x,y,U(3),h,accent,255);
-		text(1,x+U(15),y+(h-g_mainUiFontPx[1])/2,titleColor,title,w-U(arrow ? 40 : 28));
+		text(1,x+U(15),y+(h-g_mainUiFontPx[1])/2,titleColor,title,w-U(arrow ? 40 : 28),version);
 		if (arrow) {
 			const int px=x+w-U(16),py=y+h/2;
 			SurfColor(GetRValue(accent),GetGValue(accent),GetBValue(accent),hot ? 255 : 130);
@@ -243,7 +256,7 @@ void MainUiDrawHome(MainUiHitList* registerButtons) {
 		else if (g_mainUiPanel==1) {
 			text(2,rx+U(28),oy+U(207),muted,UiText(UiId::MainUiBackgroundEngine,L"背景引擎"),U(300));
 			button(rx+U(458),oy+U(196),U(242),U(38),14,UiText(g_optBackgroundEngine ? UiId::MainUiOn : UiId::MainUiOff,g_optBackgroundEngine ? L"已开启" : L"已关闭"));
-			text(1,rx+U(28),oy+U(244),white,g_mainUiBgName,rw-U(56));
+			text(1,rx+U(28),oy+U(244),white,backgroundName,rw-U(56),backgroundVersion);
 			button(rx+U(28),oy+U(278),U(326),U(36),15,UiText(UiId::MainUiNextBackground,L"下一个背景"));
 			button(rx+U(374),oy+U(278),U(326),U(36),24,UiText(UiId::MainUiReloadBackground,L"重新扫描"));
 			// Playback is a permanent row of the background page, independent of
@@ -302,9 +315,10 @@ void MainUiDrawHome(MainUiHitList* registerButtons) {
             button(rx+U(28),oy+U(224),U(48),U(30),537,L"<");button(rx+rw-U(76),oy+U(224),U(48),U(30),538,L">");
             text(1,rx+U(96),oy+U(225),accent,label(tabs[g_mainUiCareerPage]),rw-U(192));
             if(!registerButtons){
-                static wchar_t values[7][96]{},names[7][96]{};static DWORD snapshot=0;static int page=-1;static unsigned revision=0,cacheVersion=0;static int count=0;static bool english=false;const bool language=g_uiEnglish.load(std::memory_order_relaxed);
-                if(english!=language||page!=g_mainUiCareerPage||snapshot!=g_careerArchive.refreshedAt||revision!=g_mainUiTextRevision){
-                    page=g_mainUiCareerPage;snapshot=g_careerArchive.refreshedAt;revision=g_mainUiTextRevision;english=language;++cacheVersion;count=0;
+                static wchar_t values[7][96]{},names[7][96]{};static DWORD snapshot=0;static unsigned cacheVersion=0;static int count=0;static bool english=false;const bool language=g_uiEnglish.load(std::memory_order_relaxed);
+                if(english!=language||s_formattedCareerPage!=g_mainUiCareerPage||snapshot!=g_careerArchive.refreshedAt){
+                    const int page=g_mainUiCareerPage;
+                    s_formattedCareerPage=page;snapshot=g_careerArchive.refreshedAt;english=language;++cacheVersion;count=0;
                     auto add=[&](const UiTextEntry& entry,const CareerStatValue& stat){wcscpy_s(names[count],UiText(entry.id,entry.chinese));CareerFormatNumber(stat,values[count],96);++count;};
                     if(page==0){
                         add({UiId::MainUiCareerTime,L"游玩时间"},g_careerArchive.playTimeSec);CareerFormatDuration(g_careerArchive.playTimeSec,values[0],96);
@@ -377,7 +391,7 @@ void MainUiDrawHome(MainUiHitList* registerButtons) {
                 const UiTextEntry labels[]={{UiId::MainUiBindNative,L"原版主菜单：%s"},{UiId::MainUiBindHome,L"Skeeto 主菜单：%s"},{UiId::MainUiBindEditor,L"编辑模式：%s"}};
                 const int keys[]={g_mainUiShortcuts.nativeKey,g_mainUiShortcuts.homeKey,g_mainUiShortcuts.editorKey};static wchar_t keyText[3][96]{};
                 button(rx+U(28),oy+U(228),rw-U(56),U(36),588,UiText(g_mainUiShortcuts.fixed?UiId::MainUiFixedOn:UiId::MainUiFixedOff,g_mainUiShortcuts.fixed?L"固定 F3/F4/F5 快捷键：开":L"固定 F3/F4/F5 快捷键：关"));
-                for(int i=0;i<3;++i){if(!registerButtons)swprintf_s(keyText[i],UiText(labels[i].id,labels[i].chinese),MainUiKeyLabel(keys[i]));button(rx+U(28),oy+U(278+i*52),rw-U(56),U(44),533+i,keyText[i]);}
+                for(int i=0;i<3;++i){if(!registerButtons)swprintf_s(keyText[i],UiText(labels[i].id,labels[i].chinese),MainUiKeyLabel(keys[i]));button(rx+U(28),oy+U(278+i*52),rw-U(56),U(44),533+i,keyText[i],false,keys[i]);}
                 text(2,rx+U(28),oy+U(462),accent,UiText(g_mainUiShortcuts.capture>=0?UiId::MainUiBindCapture:UiId::MainUiBindHint,g_mainUiShortcuts.capture>=0?L"按下要绑定的键；Backspace / Delete 解绑，Esc 取消。":L"固定键开启时不可改绑；关闭后可点击改绑或使用 bind / unbind。"),rw-U(56));
             }else{
 			text(2,rx+U(28),oy+U(229),muted,UiText(UiId::MainUiAccentLabel,L"强调色（点击色块或循环切换）"),rw-U(56));
@@ -393,7 +407,7 @@ void MainUiDrawHome(MainUiHitList* registerButtons) {
 			slider(oy+U(312),519,UiText(UiId::MainUiBackdrop,L"面板背景不透明度"));
 			text(2,rx+U(28),oy+U(351),muted,UiText(UiId::MainUiBackdropHint,L"仅调节背景遮罩，主题材质独立显示。步进 5%。"),rw-U(56));
             button(rx+U(28),oy+U(378),U(340),U(36),586,UiText(g_mainUiBackdropFollow?UiId::MainUiBackdropFollow:UiId::MainUiBackdropUniform,g_mainUiBackdropFollow?L"面板颜色：跟随按钮":L"面板颜色：统一颜色"));
-            button(rx+U(382),oy+U(378),U(318),U(36),587,registerButtons ? L"" : MainUiBackdropCaption());
+            button(rx+U(382),oy+U(378),U(318),U(36),587,registerButtons ? L"" : MainUiBackdropCaption(),false,g_mainUiBackdropRgb);
 			button(rx+U(28),oy+U(429),rw-U(56),U(36),528,g_mainUiButtonLimit==256?UiText(UiId::MainUiLimit256,L"按钮上限：256（点击切换）"):UiText(UiId::MainUiLimit512,L"按钮上限：512（点击切换）"));
 			text(2,rx+U(28),oy+U(477),muted,UiText(UiId::MainUiLimitHint,L"包含子项和隐藏项；超过256项时不能降档，不会删按钮。"),rw-U(56));
                 button(rx + U(28), oy + U(504), rw - U(56), U(36), kMainUiTextScaleAction, g_mainUiTextAutoScale

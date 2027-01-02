@@ -28,7 +28,8 @@ int g_mainUiButtonLimit = 256, g_mainUiBackdrop = 40;
 static int g_mainUiSw = 1024, g_mainUiSh = 768, g_mainUiFocus = 0;
 static int g_mainUiPanel = 0, g_mainUiFlyout = -1, g_mainUiPressed = -1;
 static bool g_mainUiInputSeed = false;
-static unsigned g_mainUiTextRevision = 0;
+static unsigned fitInvalidations = 0;
+void MainUiInvalidateTextFits() { ++fitInvalidations; }
 static unsigned long g_mainUiFonts[4]{};
 static int g_mainUiFontPx[4]{};
 static std::atomic_bool g_mainUiInputReady{false}, g_mainUiUnderlay{false};
@@ -112,7 +113,7 @@ int main() {
     assert(!MainUiEditorActive() && saves == 0);
     g_mainUiInputReady = true;
     MainUiEditorBegin();
-    assert(MainUiEditorActive() && g_mainUiFocus == kMainUiEditorHitBase);
+    assert(MainUiEditorActive() && g_mainUiFocus == kMainUiEditorHitBase && fitInvalidations == 1);
     MainUiDrawEditor(&s_homeHits);
     assert(s_homeHits.count > 0 && MainUiEditorHitAllowed(kMainUiEditorHitBase));
     assert(!MainUiEditorHitAllowed(kMainUiEditorHitBase + savedCount));

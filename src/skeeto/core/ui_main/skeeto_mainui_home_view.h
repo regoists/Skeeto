@@ -16,7 +16,7 @@ bool MainUiPlaybackSlider(int action);
 void MainUiPlaybackStep(int action, int direction);
 int MainUiSlotHeight(int action, int height, int bodyFontPx, bool titleOverride = false);
 void MainUiDrawSlot(const MainUiLayoutSlot& slot, int x, int y, int w, int h, MainUiHitList* registration,
-	int hoverId, int inputId = -1, int fontOverride = -1, const wchar_t* titleOverride = nullptr);
+	int hoverId, int inputId = -1, const wchar_t* titleOverride = nullptr, unsigned titleVersion = 0);
 void MainUiDrawLayout(MainUiHitList* registration);
 void MainUiDrawCustomFlyout(MainUiHitList* registration);
 
