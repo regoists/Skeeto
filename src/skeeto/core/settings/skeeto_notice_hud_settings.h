@@ -1,3 +1,3 @@
 #pragma once
 
-void NoticeHudSettingsResetDefaults();
+void ClampTankRockNoticeHud();

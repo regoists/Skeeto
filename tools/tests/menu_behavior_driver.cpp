@@ -42,7 +42,6 @@
 #include "clientux/listen/skeeto_silent_si.h"
 #include "settings/skeeto_scan_outline_settings.h"
 #include "settings/skeeto_elim_hud_settings.h"
-#include "hud/satellite/skeeto_notice_hud_externs.h"
 #include "ui_main/skeeto_mainui_paint_state.h"
 #include "ui_main/skeeto_mainui_shell_state.h"
 #include "menu/shell/skeeto_menu_style.h"

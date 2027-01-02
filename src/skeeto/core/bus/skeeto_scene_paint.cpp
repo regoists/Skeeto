@@ -149,7 +149,7 @@ static bool HudAnyCustomPaintWanted() {
 	if (ThrowNoticeHudFlashActive(now)) return true;
 	if (g_optWitchStartleHud && g_witchStartleUntil && now < g_witchStartleUntil) return true;
 	if (g_optDirectorPhaseHud && DirectorPhaseHudFlashActive()) return true;
-	if (g_optTankRockNotice && TankRockNoticeAnyLive()) return true;
+	if (g_tankRockNoticeHud.enabled && TankRockNoticeAnyLive()) return true;
 	if (CfXhairWanted()) return true;
 	return false;
 }
@@ -241,8 +241,8 @@ void PaintGameScene(render_probe::Paint& renderProbe, const SuiteInteraction& in
 		if (customHudVisible && HudWantsDraw(TankNoticeTankEnabled() || TankNoticeHordeEnabled(), kMenuPageTankSpawnNotice))
 			TankSpawnNoticePaint(tankNoticeBounds);
 		if (customHudVisible && (HudMenuPage(kMenuPageTankRockNotice)
-			|| HudLayoutPeer(g_optTankRockNotice, kMenuPageTankRockNotice)
-			|| (g_optTankRockNotice && TankRockNoticeAnyLive())))
+			|| HudLayoutPeer(g_tankRockNoticeHud.enabled, kMenuPageTankRockNotice)
+			|| (g_tankRockNoticeHud.enabled && TankRockNoticeAnyLive())))
 			TankRockNoticePaint();
 		if (customHudVisible && (g_optThrowNoticeHud || (g_menuVisible && g_menuPage == kMenuPageThrowNoticeHud)))
 			ThrowNoticeHudPaint();

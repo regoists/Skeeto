@@ -1,13 +1,28 @@
-"""Verify the world-feedback style uses the intended cached material or original art."""
+"""Replay world-feedback art, Tank rock tickets, their menu edits and persisted settings."""
 import _fixture_paths
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from test_support.harness import ROOT, block, compile_run
+from test_support.harness import CORE, CPP17, block, check_fixture, compile_cpp, compile_run, write_cpp
+
+
+def check_tank_rock(folder: Path):
+    menu = (CORE / "menu/pages/skeeto_boss_alert_menu.cpp").read_text(encoding="utf-8-sig")
+    write_cpp(folder / "tank_rock_menu.inc", block(menu, "bool TankRockNoticeMenuKey")
+              + "\n" + block(menu, "bool TankRockNoticeMenuAdjust"))
+    exe = folder / "tank_rock.exe"
+    compile_cpp([Path(__file__).with_name("test_tank_rock_notice.cpp"),
+                 CORE / "settings/skeeto_notice_hud_settings.cpp",
+                 CORE / "settings/skeeto_settings_registry.cpp",
+                 CORE / "settings/skeeto_settings_fields.cpp",
+                 CORE / "hud/shared/skeeto_hud_layout.cpp",
+                 CORE / "shared/skeeto_ui_text.cpp"],
+                exe, flags=(*CPP17, "/O2", "/FItest_support/hud_layout_clock.h"), includes=[folder, CORE])
+    check_fixture(exe, folder)
 
 
 def main():
-    base = ROOT / "src/skeeto/core"
+    base = CORE
     source = (base / "hud/world/skeeto_world_notice.cpp").read_text(encoding="utf-8-sig")
     settings = (base / "settings/skeeto_team_world_hud_settings.cpp").read_text(encoding="utf-8-sig")
     menu = (base / "menu/pages/skeeto_world_hud_menu.cpp").read_text(encoding="utf-8-sig")
@@ -203,7 +218,8 @@ int main() {
                     + block(voice, "static bool BwSelfHudMenuAdjustImpl") + "\n"
                     + "\n".join(block(source, name) for name in names)
                     + cases, Path(temp))
-    print("PASS world feedback textures, independent self/teammate art, and absent/failed textures")
+        check_tank_rock(Path(temp))
+    print("PASS world feedback textures, independent self/teammate art, fallback and Tank rock ticket lifecycle")
 
 
 if __name__ == "__main__":

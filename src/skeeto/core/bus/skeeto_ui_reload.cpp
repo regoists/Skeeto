@@ -25,7 +25,6 @@
 #include "hud/satellite/skeeto_hud.h"
 #include "hud/satellite/skeeto_adren_shove_hud.h"
 #include "hud/satellite/skeeto_haz_hud.h"
-#include "hud/satellite/skeeto_notice_hud_externs.h"
 #include "hud/world/skeeto_finale_rescue_hud.h"
 #include "hud/world/skeeto_tank_notice_hud.h"
 #include "hud/world/skeeto_tank_rock_notice.h"

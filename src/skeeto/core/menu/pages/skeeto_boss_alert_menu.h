@@ -1,4 +1,5 @@
 #pragma once
+#include "hud/world/skeeto_tank_rock_notice.h"
 
 struct MenuPagePaint;
 
@@ -25,14 +26,11 @@ bool TankSpawnNoticeMenuKey(int digit);
 bool TankSpawnNoticeMenuAdjust(int dir);
 void TankSpawnNoticeMenuPaint(MenuPagePaint& ui);
 
-enum class TankRockNoticeMenuAction : unsigned char {
-	Toggle, CycleDuration, AdjustScale, CycleFont, ResetPosition,
-};
-struct TankRockNoticeMenuItem { TankRockNoticeMenuAction action; };
+struct TankRockNoticeMenuItem { TankRockNoticeEdit action; };
 inline constexpr TankRockNoticeMenuItem kTankRockNoticeMenuItems[] = {
-	{TankRockNoticeMenuAction::Toggle}, {TankRockNoticeMenuAction::CycleDuration},
-	{TankRockNoticeMenuAction::AdjustScale}, {TankRockNoticeMenuAction::CycleFont},
-	{TankRockNoticeMenuAction::ResetPosition},
+	{TankRockNoticeEdit::Toggle}, {TankRockNoticeEdit::CycleDuration},
+	{TankRockNoticeEdit::AdjustScale}, {TankRockNoticeEdit::CycleFont},
+	{TankRockNoticeEdit::ResetPosition},
 };
 bool TankRockNoticeMenuKey(int digit);
 bool TankRockNoticeMenuAdjust(int dir);

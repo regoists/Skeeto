@@ -67,7 +67,6 @@
 #include "hud/world/skeeto_director_phase_hud.h"
 #include "clientux/system/skeeto_idle_flashlight.h"
 #include "clientux/system/skeeto_laser_round.h"
-#include "hud/satellite/skeeto_notice_hud_externs.h"
 #include "hud/satellite/skeeto_adren_shove_hud.h"
 #include "hud/satellite/skeeto_haz_hud.h"
 #include "hud/world/skeeto_finale_rescue_hud.h"

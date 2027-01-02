@@ -1,7 +1,6 @@
 #include "menu/pages/skeeto_boss_alert_menu.h"
 #include "bus/helpers/skeeto_engine_commands.h"
 #include "hud/satellite/skeeto_hud.h"
-#include "hud/satellite/skeeto_notice_hud_externs.h"
 #include "hud/world/skeeto_tank_notice_hud.h"
 #include "hud/world/skeeto_tank_rock_notice.h"
 #include "hud/shared/skeeto_hud_layout.h"
@@ -226,26 +225,20 @@ bool TankRockNoticeMenuKey(int digit) {
 	const auto* item = MenuRowAt(kTankRockNoticeMenuItems, g_menuSub, digit);
 	if (!item) return false;
 	switch (item->action) {
-	case TankRockNoticeMenuAction::Toggle:
-		g_optTankRockNotice = !g_optTankRockNotice;
-		if (!g_optTankRockNotice) TankRockNoticeClear();
-		break;
-	case TankRockNoticeMenuAction::CycleDuration:
-	case TankRockNoticeMenuAction::AdjustScale:
-	case TankRockNoticeMenuAction::CycleFont:
+	case TankRockNoticeEdit::CycleDuration:
+	case TankRockNoticeEdit::AdjustScale:
+	case TankRockNoticeEdit::CycleFont:
 		return MenuSelectChoice(digit);
-	case TankRockNoticeMenuAction::ResetPosition:
-		TankRockNoticeHudResetPos();
+	case TankRockNoticeEdit::ResetPosition:
 		Log("menu: tank rock notice pos reset");
 		break;
-	default:
-		return true;
+	case TankRockNoticeEdit::Toggle:
+		break;
 	}
-	ClampTankRockNoticeHud();
-	SaveSettings();
+	TankRockNoticeApplyEdit(item->action, 0);
 	Log("menu: tankRockNotice=%d ms=%d ox=%d oy=%d font=%d",
-		g_optTankRockNotice ? 1 : 0, g_tankRockNoticeMs,
-		g_tankRockNoticeHudOffX, g_tankRockNoticeHudOffY, g_tankRockNoticeHudFont);
+		g_tankRockNoticeHud.enabled ? 1 : 0, g_tankRockNoticeHud.durationMs,
+		g_tankRockNoticeHud.position.x, g_tankRockNoticeHud.position.y, g_tankRockNoticeHud.font);
 	EngClientCmd("play buttons/button14");
 	return true;
 }
@@ -253,19 +246,12 @@ bool TankRockNoticeMenuKey(int digit) {
 bool TankRockNoticeMenuAdjust(int dir) {
 	if (g_menuPage != kMenuPageTankRockNotice) return false;
 	const auto* selected = MenuRowAt(kTankRockNoticeMenuItems, g_menuSub, MenuChoiceDigit());
-	if (selected && selected->action == TankRockNoticeMenuAction::CycleDuration) {
-		constexpr int durations[] = {1200, 1800, 2200, 2800, 3500};
-		int index = 2;
-		for (int i = 0; i < (int)_countof(durations); ++i)
-			if (durations[i] == g_tankRockNoticeMs) index = i;
-		g_tankRockNoticeMs = durations[MenuCycleWrap(index, 0, (int)_countof(durations) - 1, dir)];
-		SaveSettings();
-	} else if ((selected && selected->action == TankRockNoticeMenuAction::CycleFont) || MenuFontAdjustHeld()) {
-		g_tankRockNoticeHudFont = ClampAdd(g_tankRockNoticeHudFont, dir * kHudFontStep, kHudFontMin, kHudFontMax);
-		TankRockNoticeHudInvalidateFont();
-		ClampTankRockNoticeHud();
-		SaveSettings();
-	} else MenuBumpHudScale(g_tankRockNoticeHudScale, dir * kHudScaleStep);
+	if (selected && selected->action == TankRockNoticeEdit::CycleDuration)
+		TankRockNoticeApplyEdit(TankRockNoticeEdit::CycleDuration, dir);
+	else if ((selected && selected->action == TankRockNoticeEdit::CycleFont) || MenuFontAdjustHeld())
+		TankRockNoticeApplyEdit(TankRockNoticeEdit::CycleFont, dir);
+	else
+		TankRockNoticeApplyEdit(TankRockNoticeEdit::AdjustScale, dir);
 	return true;
 }
 
@@ -285,24 +271,24 @@ void TankRockNoticeMenuPaint(MenuPagePaint& ui) {
 		const int digit = MenuRowDigit(i);
 		MenuRowStyle rowColor = ui.cText;
 		switch (kTankRockNoticeMenuItems[i].action) {
-		case TankRockNoticeMenuAction::Toggle:
-			swprintf_s(buf, 192, UiText(UiId::Text_de549a32, L"[1] 显示 Tank 举石预警 %s"), MenuOnOff(g_optTankRockNotice));
-			rowColor = MenuToggleStyle(g_optTankRockNotice);
+		case TankRockNoticeEdit::Toggle:
+			swprintf_s(buf, 192, UiText(UiId::Text_de549a32, L"[1] 显示 Tank 举石预警 %s"), MenuOnOff(g_tankRockNoticeHud.enabled));
+			rowColor = MenuToggleStyle(g_tankRockNoticeHud.enabled);
 			break;
-		case TankRockNoticeMenuAction::CycleDuration:
-			swprintf_s(buf, 192, UiText(UiId::Text_24c6e28a, L"[2] 显示时长 【%d ms】"), g_tankRockNoticeMs);
+		case TankRockNoticeEdit::CycleDuration:
+			swprintf_s(buf, 192, UiText(UiId::Text_24c6e28a, L"[2] 显示时长 【%d ms】"), g_tankRockNoticeHud.durationMs);
 			rowColor = MenuChoiceLabel(buf, _countof(buf), digit, ui.cAdjust);
 			break;
-		case TankRockNoticeMenuAction::AdjustScale:
+		case TankRockNoticeEdit::AdjustScale:
 			swprintf_s(buf, 192, UiText(UiId::Text_164c26c2, L"[3] 整体 【%d%%】  `-`/`=`  字号 【%d】  Shift/Ctrl+`-`/`=`"),
-				g_tankRockNoticeHudScale, g_tankRockNoticeHudFont);
+				g_tankRockNoticeHud.scale, g_tankRockNoticeHud.font);
 			rowColor = MenuShortcutLabel(buf, _countof(buf), digit, ui.cAdjust);
 			break;
-		case TankRockNoticeMenuAction::CycleFont:
-			swprintf_s(buf, _countof(buf), UiText(UiId::Text_10c14e0c, L"[4] 字号 【%d】"), g_tankRockNoticeHudFont);
+		case TankRockNoticeEdit::CycleFont:
+			swprintf_s(buf, _countof(buf), UiText(UiId::Text_10c14e0c, L"[4] 字号 【%d】"), g_tankRockNoticeHud.font);
 			rowColor = MenuChoiceLabel(buf, _countof(buf), digit, ui.cAdjust);
 			break;
-		case TankRockNoticeMenuAction::ResetPosition:
+		case TankRockNoticeEdit::ResetPosition:
 			wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_97117c07, L"[5] 复位位置（上中）"), _TRUNCATE);
 			break;
 		default:
@@ -313,7 +299,7 @@ void TankRockNoticeMenuPaint(MenuPagePaint& ui) {
 		MenuRenumberItem(buf, _countof(buf), digit);
 		ui.Line(y, rowColor, buf);
 		y += lh + 4;
-		if (kTankRockNoticeMenuItems[i].action == TankRockNoticeMenuAction::AdjustScale) {
+		if (kTankRockNoticeMenuItems[i].action == TankRockNoticeEdit::AdjustScale) {
 			ui.Line(y, RGB(180, 220, 255), UiText(UiId::Text_5e126387, L"    方向键全屏挪位置（按住连移，Shift 大步）"));
 			y += lh + 4;
 		}

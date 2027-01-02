@@ -1,6 +1,5 @@
 #include "hud/world/skeeto_tank_rock_notice.h"
 #include "shared/skeeto_animation_clock.h"
-#include "hud/satellite/skeeto_notice_hud_externs.h"
 #include "bus/engine/skeeto_sequence_activity.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "bus/helpers/skeeto_engine_client.h"
@@ -16,7 +15,6 @@
 #include "menu/shell/skeeto_menu_pages.h"
 #include "bus/engine/skeeto_netvars.h"
 #include "shared/ui_ids/world.generated.h"
-#include <algorithm>
 #include <Windows.h>
 #include <cstdio>
 #include <cstring>
@@ -25,8 +23,19 @@ static constexpr int kTankRockNoticeMax = 4;
 struct TankRockNoticeSlot {
 	int userId = 0;
 	DWORD t0 = 0;
-	DWORD until = 0;
+	DWORD duration = 0;
 	int kind = 0;
+
+	// A zero deadline is valid across a 32-bit clock wrap. Only duration zero is idle.
+	DWORD Remaining(DWORD now) const {
+		const DWORD elapsed = now - t0;
+		return elapsed < duration ? duration - elapsed : 0;
+	}
+	DWORD UpdateRemaining(DWORD now) {
+		const DWORD left = Remaining(now);
+		if (!left && duration) *this = {};
+		return left;
+	}
 };
 static TankRockNoticeSlot g_tankRockNotice[kTankRockNoticeMax]{};
 static unsigned long g_tankRockNoticeFontId = 0;
@@ -34,60 +43,26 @@ static int g_tankRockNoticeFontTall = 0;
 static int g_tankRockActByKind[4]{};
 static int g_tankRockKindLogLeft = 8;
 
-bool g_optTankRockNotice = false; // ability_use ability_throw ticket rail
-int g_tankRockNoticeMs = 2200;
-int g_tankRockNoticeHudAlign = 4;
-bool g_tankRockNoticeHudAbs = false;
-int g_tankRockNoticeHudOffX = 0;
-int g_tankRockNoticeHudOffY = 56;
-int g_tankRockNoticeHudFont = 18;
-int g_tankRockNoticeHudScale = 100;
-
 void TankRockNoticeClear() {
-	for (int i = 0; i < kTankRockNoticeMax; ++i)
-		g_tankRockNotice[i] = {};
-}
-
-void NoticeHudOnTankRockDisabled() {
-	if (!g_optTankRockNotice) TankRockNoticeClear();
-}
-
-void NoticeHudClampTankRockNoticeMs() {
-	ClampTankRockNoticeHud();
+	for (auto& slot : g_tankRockNotice) slot = {};
 }
 
 void TankRockNoticeClearUser(int userId) {
 	if (userId <= 0) return;
-	for (int i = 0; i < kTankRockNoticeMax; ++i) {
-		if (g_tankRockNotice[i].userId == userId)
-			g_tankRockNotice[i] = {};
-	}
-}
-
-bool TankRockNoticeAnyLive() {
-	const DWORD now = SkeetoAnimationMs();
-	bool any = false;
-	for (int i = 0; i < kTankRockNoticeMax; ++i) {
-		if (!g_tankRockNotice[i].until) continue;
-		if (now >= g_tankRockNotice[i].until) {
-			g_tankRockNotice[i] = {};
-			continue;
-		}
-		any = true;
-	}
-	return any;
+	for (auto& slot : g_tankRockNotice)
+		if (slot.userId == userId) slot = {};
 }
 
 static int TankRockNoticeLiveCount() {
 	const DWORD now = SkeetoAnimationMs();
-	int n = 0;
-	for (int i = 0; i < kTankRockNoticeMax; ++i) {
-		if (g_tankRockNotice[i].until && now < g_tankRockNotice[i].until)
-			++n;
-		else if (g_tankRockNotice[i].until)
-			g_tankRockNotice[i] = {};
-	}
-	return n;
+	int count = 0;
+	for (auto& slot : g_tankRockNotice)
+		if (slot.UpdateRemaining(now)) ++count;
+	return count;
+}
+
+bool TankRockNoticeAnyLive() {
+	return TankRockNoticeLiveCount() != 0;
 }
 
 // L4D2 SelectTankAttack throw sequences (left4dhooks / competitive plugins):
@@ -127,84 +102,59 @@ static int TankRockNoticeKindFromAnim(void* ent, int seq) {
 	return 0;
 }
 
-static void TankRockNoticeFill(TankRockNoticeSlot& s, int userId, DWORD now, DWORD until) {
-	s.userId = userId;
-	s.t0 = now;
-	s.until = until;
-	s.kind = 0;
-}
-
-static void TankRockNoticeSampleKinds() {
-	if (g_offAnimSequence < 0 || g_offAnimSequence > 0x3FF0) return;
-	sequence_activity::ResolveOnce();
-	const DWORD now = SkeetoAnimationMs();
-	for (int i = 0; i < kTankRockNoticeMax; ++i) {
-		TankRockNoticeSlot& s = g_tankRockNotice[i];
-		if (!s.until || now >= s.until || s.kind) continue;
-		const int ent = EngPlayerForUserID(s.userId);
-		void* e = ent > 0 ? EntGet(ent) : nullptr;
-		if (!EntReadable(e)) continue;
-		if (g_offZombieClass >= 0 && g_offZombieClass <= 0x4000) {
-			const int* zc = (const int*)((const uint8_t*)e + g_offZombieClass);
-			if (!PtrCommitted(zc) || *zc != 8) continue;
-		}
-		const int* seqP = (const int*)((const uint8_t*)e + g_offAnimSequence);
-		if (!PtrCommitted(seqP)) continue;
-		const int seq = *seqP;
-		const int kind = TankRockNoticeKindFromAnim(e, seq);
-		if (!kind) continue;
-		s.kind = kind;
-		if (g_tankRockKindLogLeft > 0) {
-			--g_tankRockKindLogLeft;
-			Log("tank-rock: userid=%d seq=%d kind=%d", s.userId, seq, kind);
-		}
+static void TankRockNoticeSampleKind(TankRockNoticeSlot& s) {
+	const int ent = EngPlayerForUserID(s.userId);
+	void* e = ent > 0 ? EntGet(ent) : nullptr;
+	if (!EntReadable(e)) return;
+	if (g_offZombieClass >= 0 && g_offZombieClass <= 0x4000) {
+		const int* zc = (const int*)((const uint8_t*)e + g_offZombieClass);
+		if (!PtrCommitted(zc) || *zc != 8) return;
+	}
+	const int* seqP = (const int*)((const uint8_t*)e + g_offAnimSequence);
+	if (!PtrCommitted(seqP)) return;
+	const int seq = *seqP;
+	const int kind = TankRockNoticeKindFromAnim(e, seq);
+	if (!kind) return;
+	s.kind = kind;
+	if (g_tankRockKindLogLeft > 0) {
+		--g_tankRockKindLogLeft;
+		Log("tank-rock: userid=%d seq=%d kind=%d", s.userId, seq, kind);
 	}
 }
 
 static void TankRockNoticeArmUser(int userId) {
-	if (!g_optTankRockNotice || !SkeetoFeaturesOn() || userId <= 0) return;
+	if (!g_tankRockNoticeHud.enabled || !SkeetoFeaturesOn() || userId <= 0) return;
 	const DWORD now = SkeetoAnimationMs();
-	int ms = g_tankRockNoticeMs;
-	if (ms < 400) ms = 400;
-	if (ms > 10000) ms = 10000;
-	const DWORD until = now + (DWORD)ms;
-	for (int i = 0; i < kTankRockNoticeMax; ++i) {
-		if (g_tankRockNotice[i].userId == userId && g_tankRockNotice[i].until) {
-			TankRockNoticeFill(g_tankRockNotice[i], userId, now, until);
-			return;
+	TankRockNoticeSlot* freeSlot = nullptr;
+	auto* oldest = &g_tankRockNotice[0];
+	for (auto& slot : g_tankRockNotice) {
+		if (slot.userId == userId) {
+			freeSlot = &slot;
+			break;
 		}
+		if (!freeSlot && !slot.Remaining(now)) freeSlot = &slot;
+		if (now - slot.t0 > now - oldest->t0) oldest = &slot;
 	}
-	for (int i = 0; i < kTankRockNoticeMax; ++i) {
-		if (!g_tankRockNotice[i].until || now >= g_tankRockNotice[i].until) {
-			TankRockNoticeFill(g_tankRockNotice[i], userId, now, until);
-			return;
-		}
-	}
-	int oldest = 0;
-	for (int i = 1; i < kTankRockNoticeMax; ++i) {
-		if (g_tankRockNotice[i].t0 < g_tankRockNotice[oldest].t0)
-			oldest = i;
-	}
-	TankRockNoticeFill(g_tankRockNotice[oldest], userId, now, until);
+	auto& target = freeSlot ? *freeSlot : *oldest;
+	target = {userId, now, static_cast<DWORD>(g_tankRockNoticeHud.durationMs)};
 }
 
 void TankRockNoticeOnAbilityUse(void* ev) {
-	if (!g_optTankRockNotice || !ev) return;
+	if (!g_tankRockNoticeHud.enabled || !ev) return;
 	const char* ability = EvStr(ev, "ability");
 	if (!ability || strcmp(ability, "ability_throw") != 0) return;
 	TankRockNoticeArmUser(EvInt(ev, "userid"));
 }
 
 void TankRockNoticeOnRockKilled() {
-	if (!g_optTankRockNotice) return;
+	if (!g_tankRockNoticeHud.enabled) return;
 	if (TankRockNoticeLiveCount() == 1)
 		TankRockNoticeClear();
 }
 
 static void TankRockNoticeHudEnsureFonts() {
-	ClampTankRockNoticeHud();
 	const int flags = kFontFlagAntiAlias | kFontFlagDropShadow | kFontFlagOutline;
-	const int want = HudFontPx(g_tankRockNoticeHudFont);
+	const int want = HudFontPx(g_tankRockNoticeHud.font);
 	if (!g_tankRockNoticeFontId || g_tankRockNoticeFontTall != want) {
 		static SurfOwnedHudFont noticeFont;
 		unsigned long f = SurfAcquireOwnedHudFont(noticeFont, want, 700, flags);
@@ -214,7 +164,7 @@ static void TankRockNoticeHudEnsureFonts() {
 
 void TankRockNoticePaint() {
 	const bool preview = HudMenuPage(kMenuPageTankRockNotice);
-	if (!preview && !g_optTankRockNotice) return;
+	if (!preview && !g_tankRockNoticeHud.enabled) return;
 	if (!g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()) return;
 	if (!g_engine || !EngInGame() || EngDrawingLoading()) return;
 
@@ -225,32 +175,25 @@ void TankRockNoticePaint() {
 	};
 	Row rows[kTankRockNoticeMax]{};
 	int rowN = 0;
-	const DWORD now = SkeetoAnimationMs();
-	if (preview) {
-		const float dur = (float)(g_tankRockNoticeMs < 400 ? 400 : g_tankRockNoticeMs) / 1000.f;
-		rows[0] = { 1.6f, dur, 2 };
-		rows[1] = { 1.1f, dur, 1 };
-		rows[2] = { 0.7f, dur, 3 };
-		rowN = 3;
-	} else {
-		TankRockNoticeSampleKinds();
-		for (int i = 0; i < kTankRockNoticeMax; ++i) {
-			if (!g_tankRockNotice[i].until) continue;
-			if (now >= g_tankRockNotice[i].until) {
-				g_tankRockNotice[i] = {};
-				continue;
+	if (!preview) {
+		const DWORD now = SkeetoAnimationMs();
+		const bool canSample = g_offAnimSequence >= 0 && g_offAnimSequence <= 0x3FF0;
+		bool prepared = false;
+		for (auto& slot : g_tankRockNotice) {
+			const DWORD left = slot.UpdateRemaining(now);
+			if (!left) continue;
+			if (!slot.kind && canSample) {
+				if (!prepared) {
+					sequence_activity::ResolveOnce();
+					prepared = true;
+				}
+				TankRockNoticeSampleKind(slot);
 			}
-			const DWORD durMs = g_tankRockNotice[i].until > g_tankRockNotice[i].t0
-				? (g_tankRockNotice[i].until - g_tankRockNotice[i].t0) : 1;
-			const DWORD remMs = g_tankRockNotice[i].until - now;
-			rows[rowN].dur = (float)durMs / 1000.f;
-			rows[rowN].rem = (float)remMs / 1000.f;
-			rows[rowN].kind = g_tankRockNotice[i].kind;
-			++rowN;
+			rows[rowN++] = {left / 1000.f, slot.duration / 1000.f, slot.kind};
 		}
 	}
-	if (!rowN && HudLayoutPeer(g_optTankRockNotice, kMenuPageTankRockNotice)) {
-		const float dur = (float)(g_tankRockNoticeMs < 400 ? 400 : g_tankRockNoticeMs) / 1000.f;
+	if (preview || (!rowN && HudLayoutPeer(g_tankRockNoticeHud.enabled, kMenuPageTankRockNotice))) {
+		const float dur = static_cast<float>(g_tankRockNoticeHud.durationMs) / 1000.f;
 		rows[0] = { 1.6f, dur, 2 };
 		rows[1] = { 1.1f, dur, 1 };
 		rows[2] = { 0.7f, dur, 3 };
@@ -263,7 +206,7 @@ void TankRockNoticePaint() {
 
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh)) return;
-	const int sc = g_tankRockNoticeHudScale;
+	const int sc = g_tankRockNoticeHud.scale;
 	const int pad = HudScalePx(10, sc), gap = HudScalePx(4, sc);
 	const int fontH = g_tankRockNoticeFontTall;
 	const int rowH = fontH + 3 * gap;
@@ -278,8 +221,7 @@ void TankRockNoticePaint() {
 	const int panelW = 4 * pad + labelW + barW + (digitW > fallbackW ? digitW : fallbackW);
 	const int panelH = rowN * rowH + (rowN - 1) * gap;
 	int x = 0, y = 0;
-	HudFinalizePos(&g_tankRockNoticeHudAbs, &g_tankRockNoticeHudOffX, &g_tankRockNoticeHudOffY,
-		g_tankRockNoticeHudAlign, sw, sh, panelW, panelH, &x, &y);
+	TankRockNoticeHudPlace(sw, sh, panelW, panelH, &x, &y);
 	for (int r = 0; r < rowN; ++r) {
 		const Row& row = rows[r];
 		const int ry = y + r * (rowH + gap);
@@ -295,26 +237,6 @@ void TankRockNoticePaint() {
 		if (!skfinish::Digits(right - skfinish::DigitsWidth(fontH, sec), textY, fontH, accent, sec))
 			SurfTextAt(g_tankRockNoticeFontId, right - SurfTextWFont(g_tankRockNoticeFontId, sec), textY, accent, sec);
 	}
-}
-
-void TankRockNoticeHudNudgeScreen(int dx, int dy) {
-	HudNudgeAbs(&g_tankRockNoticeHudAbs, &g_tankRockNoticeHudOffX, &g_tankRockNoticeHudOffY,
-		g_tankRockNoticeHudAlign, dx, dy);
-}
-
-void TankRockNoticeHudResetPos() {
-	g_tankRockNoticeHudAlign = 4;
-	g_tankRockNoticeHudOffX = 0;
-	g_tankRockNoticeHudOffY = 56;
-	g_tankRockNoticeHudAbs = false;
-}
-
-void ClampTankRockNoticeHud() {
-	ClampHud6(&g_tankRockNoticeHudAlign, &g_tankRockNoticeHudOffX, &g_tankRockNoticeHudOffY,
-		&g_tankRockNoticeHudFont, g_tankRockNoticeHudAbs);
-	g_tankRockNoticeHudScale = HudClampScale(g_tankRockNoticeHudScale);
-	if (g_tankRockNoticeMs < 400) g_tankRockNoticeMs = 400;
-	if (g_tankRockNoticeMs > 10000) g_tankRockNoticeMs = 10000;
 }
 
 void TankRockNoticeHudInvalidateFont() {
