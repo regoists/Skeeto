@@ -1,5 +1,7 @@
 #include "view/skeeto_xhair_surface.h"
 #include "view/skeeto_xhair_style.h"
+#include "view/skeeto_xhair_runtime.h"
+#include "shared/skeeto_runtime.h"
 #include "view/skeeto_xhair_palette.h"
 #include "hud/ammo/skeeto_overlay_window.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
@@ -176,7 +178,17 @@ static bool __declspec(noinline) XhairBakeHudTexture() {
 	return true;
 }
 
-void XhairSurfacePaint(int sw, int sh) {
+void XhairSurfacePaint() {
+	if (!g_xhairSettings.enabled) return;
+	if (SkeetoXhairSuppressed()) return;
+	if (!g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()) return;
+	if (!g_engine || !EngInGame()) return;
+	if (g_xhairHideScene.load(std::memory_order_relaxed)) return;
+	if (EngDrawingLoading()) return;
+	if (!MenuEnsureSurf()) return;
+	int sw = 0, sh = 0;
+	if (!SurfGetScreenSize(&sw, &sh) || sw < 80 || sh < 80) return;
+
 	XhairSetDrawHeight(sh);
 	const int win = XhairWantWin();
 	const int sig = XhairStyleSig();

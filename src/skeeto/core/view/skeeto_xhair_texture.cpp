@@ -292,23 +292,18 @@ void TexXhairRebind() {
 	g_texXhairProbeAt = 0;
 }
 
-bool TexXhairNoteFault(int id, bool immediate) {
-	if (id < 0 || id != g_texXhairId) return false;
-	if (immediate) g_texXhairProbeMisses = 1;
-	if (++g_texXhairProbeMisses >= 2) {
-		++g_texXhairRecoveryCount;
-		++g_texXhairInvalidations;
-		if (g_texXhairRecoveryCount > kTexXhairRecoveryMax) {
-			strncpy(g_texXhairRecoveryBlockedMat, g_texXhairBound,
-				sizeof(g_texXhairRecoveryBlockedMat) - 1);
-			g_texXhairRecoveryBlockedMat[sizeof(g_texXhairRecoveryBlockedMat) - 1] = 0;
-		}
-		g_texXhairId = -1;
-		g_texXhairW = g_texXhairH = 0;
-		g_texXhairProbeMisses = 0;
-		g_texXhairProbeAt = 0;
+static void TexXhairRetireBinding() {
+	++g_texXhairRecoveryCount;
+	++g_texXhairInvalidations;
+	if (g_texXhairRecoveryCount > kTexXhairRecoveryMax) {
+		strncpy(g_texXhairRecoveryBlockedMat, g_texXhairBound,
+			sizeof(g_texXhairRecoveryBlockedMat) - 1);
+		g_texXhairRecoveryBlockedMat[sizeof(g_texXhairRecoveryBlockedMat) - 1] = 0;
 	}
-	return true;
+	g_texXhairId = -1;
+	g_texXhairW = g_texXhairH = 0;
+	g_texXhairProbeMisses = 0;
+	g_texXhairProbeAt = 0;
 }
 
 static bool TexXhairEnsure() {
@@ -358,7 +353,7 @@ static bool TexXhairEnsure() {
 			g_texXhairProbeAt = 0;
 			return true;
 		}
-		SurfTextureFaulted(g_texXhairId);
+		TexXhairRetireBinding();
 	}
 	const DWORD createNow = GetTickCount();
 	if (g_texXhairCreateRetryAt && (LONG)(createNow - g_texXhairCreateRetryAt) < 0)
@@ -459,18 +454,20 @@ void SurfDrawTexXhair() {
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh)) return;
 
-	if (g_xhairSettings.textureFullscreen) {
-		SurfColor(255, 255, 255, 255);
-		SurfDrawTextured(0, 0, sw, sh, g_texXhairId);
-		return;
+	int x0 = 0, y0 = 0, x1 = sw, y1 = sh;
+	if (!g_xhairSettings.textureFullscreen) {
+		int box = g_xhairSettings.textureSize;
+		if (box < kTexXhairSizeMin) box = kTexXhairSizeMin;
+		if (box > kTexXhairSizeMax) box = kTexXhairSizeMax;
+		const int cap = (sw < sh) ? sw : sh;
+		if (box > cap) box = cap;
+		x0 = sw / 2 - box / 2;
+		y0 = sh / 2 - box / 2;
+		x1 = x0 + box;
+		y1 = y0 + box;
 	}
-	int box = g_xhairSettings.textureSize;
-	if (box < kTexXhairSizeMin) box = kTexXhairSizeMin;
-	if (box > kTexXhairSizeMax) box = kTexXhairSizeMax;
-	const int cap = (sw < sh) ? sw : sh;
-	if (box > cap) box = cap;
-	const int x0 = sw / 2 - box / 2;
-	const int y0 = sh / 2 - box / 2;
 	SurfColor(255, 255, 255, 255);
-	SurfDrawTextured(x0, y0, x0 + box, y0 + box, g_texXhairId);
+	const int id = g_texXhairId;
+	if (SurfDrawOwnedTexture(x0, y0, x1, y1, id) == SurfTextureDrawResult::Fault && id == g_texXhairId)
+		TexXhairRetireBinding();
 }
