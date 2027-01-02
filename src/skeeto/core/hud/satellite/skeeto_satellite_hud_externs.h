@@ -3,7 +3,6 @@
 #include "hud/satellite/skeeto_fire_gate_hud.h"
 #include "hud/satellite/skeeto_haz_hud.h"
 
-extern bool g_optWorldFriendlyFireDmgNum;
 extern bool g_shoveHudTexture;
 
 extern int g_finaleHudAlign;

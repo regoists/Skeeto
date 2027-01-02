@@ -439,7 +439,6 @@ char g_elimLastMap[64] = {};
 bool g_optWorkshopUpdate = true;
 // Steam published file id — only probe addons\workshop\<id>.vpk (no folder scan).
 char g_workshopId[24] = "3787239937";
-bool g_optWorldFriendlyFireDmgNum = false;
 // Adrenaline duration HUD — ampule + ECG (not glass-stripe panels).
 // Shove fatigue / cooldown HUD — punch dial (not glass / not adren ampule).
 // Hazard tags — ground molotov / bile jar / Spitter acid duration.

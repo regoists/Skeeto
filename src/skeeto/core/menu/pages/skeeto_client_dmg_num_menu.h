@@ -1,7 +1,6 @@
 #pragma once
 #include "clientux/combat/skeeto_client_dmg_num.h"
 #include "settings/skeeto_client_visual_settings.h"
-#include "clientux/combat/skeeto_client_dmg_num_externs.h"
 #include "menu/shell/skeeto_menu_navigate.h"
 #include "menu/shell/skeeto_menu_layout.h"
 #include "menu/shell/skeeto_menu_page.h"

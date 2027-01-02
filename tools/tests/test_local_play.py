@@ -22,9 +22,10 @@ def fixture():
         STUBS,
         *[line for line in settings.splitlines() if line.startswith(("bool g_optLocalCharChange ", "bool g_optLocalBug"))],
         local[local.index("wchar_t g_hpTipLine"):local.index("static bool LocalPlayOptsWanted")],
-        health[health.index("static int g_hpMax["):health.index("enum { kHpDropMax")],
+        health[health.index("bool g_optClientInfectedHp ="):health.index("enum { kHpDropMax")],
         block(health, r"^static void LocalPlayClearHpTrack\(\) \{"),
         block(health, r"^void SiHealthResetLives\("),
+        block(health, r"^void SiHealthToggleInfectedHp\("),
         "void ToggleInfectedHp() {" + toggle + "}",
         *[block(local, rf"^(?:static )?(?:int|void|bool) {name}\(") for name in (
             "LocalPlaySetCharChangeEnabled", "LocalPlayRememberChar", "LocalPlayChangeSurvivor",
@@ -55,7 +56,7 @@ STUBS = r'''
 #include "menu/pages/skeeto_local_listen_menu.h"
 #include "bus/commands/skeeto_skcmd_helpers.h"
 
-bool host, inGame = true, point, cheats, g_optClientInfectedHp;
+bool host, inGame = true, point, cheats;
 int changes, cache, restores, forgets, picks, queries, sends, saves, scheduled;
 int offsets, stagger, tank, g_menuSub, lastPick = -1;
 int EngLocal() { return 1; }

@@ -8,9 +8,13 @@
 // Both damage displays group individual hits from the first sample, without renewal.
 inline constexpr DWORD kDmgMergeMs = 50;
 
+enum class DamageNumberKind { Infected, FriendlyFire };
+extern bool g_optClientDmgNum;
+extern bool g_optWorldFriendlyFireDmgNum;
+void ClientDmgNumToggle(DamageNumberKind kind);
+
 void ClientUxPaintDmgNums();
 void ClientUxDmgReset();
-void ClientUxDmgClearKind(bool friendlyFire);
 void ClientUxDmgOnSi(void* ent, int objectId, int dmg, int remainingHp = -1, int serverHitgroup = -1);
 void ClientUxDmgOnFriendlyFire(int victimEnt, int dmg);
 void ClientUxDmgOnWitchEnt(int entIdx, const float* pos, int dmg, int serverHitgroup = -1);

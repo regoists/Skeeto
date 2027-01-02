@@ -54,7 +54,6 @@
 #include "hud/world/skeeto_tank_rock_notice.h"
 #include "hud/world/skeeto_si_head_mark.h"
 #include "clientux/system/skeeto_script_extras_externs.h"
-#include "clientux/combat/skeeto_client_dmg_num_externs.h"
 #include "clientux/combat/skeeto_stagger_hud.h"
 #include "clientux/system/skeeto_screenfade.h"
 #include "clientux/scan/skeeto_acid_outline.h"

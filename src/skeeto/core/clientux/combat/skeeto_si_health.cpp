@@ -12,8 +12,6 @@
 #include "clientux/listen/skeeto_listen_local.h"
 #include "clientux/listen/skeeto_listen_local_externs.h"
 #include "clientux/combat/skeeto_client_dmg_num.h"
-#include "clientux/combat/skeeto_client_dmg_num_externs.h"
-#include "settings/skeeto_client_visual_settings.h"
 #include "shared/skeeto_recv_proxy.h"
 #include "menu/shell/skeeto_menu_input_runtime.h"
 #include "bus/helpers/skeeto_entity_handle.h"
@@ -93,6 +91,8 @@ void SiHealthProxyResolveBegin() {
 int SiHealthProxyHookCount() { return g_healthProxyHooks; }
 
 static constexpr int kSiHpLimit = 1000000;
+bool g_optClientInfectedHp = false;
+bool g_optClientInfectedHpCompact = false;
 static int g_hpMax[65]{};
 static int g_hpZc[65]{};
 static void* g_hpEntity[65]{};
@@ -880,6 +880,12 @@ void SiHealthResetLives() {
 	g_hpLocalSiGeneration = 0;
 	g_hpLocalSiUntil = 0;
 }
+
+void SiHealthToggleInfectedHp() {
+	g_optClientInfectedHp = !g_optClientInfectedHp;
+	if (!g_optClientInfectedHp) SiHealthResetLives();
+}
+
 void SiHealthInfectedHpPaint() {
 	if (!g_optClientInfectedHp && !(g_hpTipUntil && g_hpTipLine[0])) return;
 	if (!g_run.load(std::memory_order_relaxed)) return;
@@ -889,17 +895,7 @@ void SiHealthInfectedHpPaint() {
 	if (!g_hudFont) return;
 
 	int sw = 0, sh = 0;
-	using SzFn = void(__thiscall*)(void*, int*, int*);
-	static SzFn s_getSz = nullptr;
-	if (!s_getSz) {
-		s_getSz = (SzFn)VGet(g_surf, 35);
-		if (!s_getSz || !IsExec((void*)s_getSz)) {
-			s_getSz = nullptr;
-			return;
-		}
-	}
-	s_getSz(g_surf, &sw, &sh);
-	if (sw < 80 || sh < 80) return;
+	if (!SurfGetScreenSize(&sw, &sh)) return;
 
 	if (g_hpTipUntil && GetTickCount() <= g_hpTipUntil && g_hpTipLine[0]) {
 		const int tw = SurfTextWFont(g_hudFont, g_hpTipLine);

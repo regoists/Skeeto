@@ -12,6 +12,14 @@ def run():
     proxy = (ROOT / "src/skeeto/core/clientux/combat/skeeto_client_dmg_num.cpp").read_text(encoding="utf-8")
     bus = (ROOT / "src/skeeto/core/settings/skeeto_client_visual_settings.cpp").read_text(encoding="utf-8")
     header = (ROOT / "src/skeeto/core/settings/skeeto_client_visual_settings.h").read_text(encoding="utf-8")
+    health = (CORE / "clientux/combat/skeeto_si_health.cpp").read_text(encoding="utf-8")
+    surface = (CORE / "bus/helpers/skeeto_surf_helpers.cpp").read_text(encoding="utf-8")
+    surface_h = (CORE / "bus/helpers/skeeto_surf_helpers.h").read_text(encoding="utf-8")
+
+    def menu_case(file, case):
+        src = (CORE / "menu/pages" / file).read_text(encoding="utf-8")
+        return src.split(f"case {case}:", 1)[1].split("break;", 1)[0]
+
     constants = header[header.index("constexpr int kDmgNumSizeN"):header.index("int ClientDmgNumFontPx()")]
     settings = header[header.index("enum class DmgNumMotion"):header.index("extern DmgNumMotion")] + constants + bus[bus.index("const int kDmgNumSizeVals"):bus.index("static bool g_clientVisualDirectorHudLoaded")]
     settings = settings.replace("SceneViewSettings g_sceneView;", "")
@@ -26,13 +34,14 @@ def run():
 #include <string>
 #include <vector>
 #include "clientux/combat/skeeto_damage_events.h"
+#include "clientux/combat/skeeto_client_dmg_num.h"
 static DWORD clockNow=1000;
 #define GetTickCount() clockNow
 #define SkeetoAnimationMs() clockNow
 static std::atomic_bool g_run{true};
 static void* g_engine=(void*)1;
 static void* g_surf=(void*)1;
-static bool g_optClientDmgNum=true,g_optWorldFriendlyFireDmgNum=false,g_menuVisible=false,g_menuParked=false;
+static bool g_menuVisible=false,g_menuParked=false;
 static bool g_optClientInfectedHp=false;
 static int g_offOrigin=-1,g_hpTrackEnt=0,g_hudFontTall=12;
 static DWORD g_hpTrackUntil=0;
@@ -61,17 +70,20 @@ bool EngWorldToScreen(const float* p,float* x,float* y,int,int,float* depth){
     if (depth) *depth = 640.f;
     *x=400;*y=300-p[2];return true;
 }
-struct DmgNumSlot {int ent,dmg;float x,y,z,lift,ang;DWORD born;unsigned char pal;bool friendlyFire;};
-static constexpr int kDmgLifeMs=1000,kDmgPalN=1;
+static constexpr int kDmgPalN=1;
 static const int kDmgPal[kDmgPalN][3]={{80,200,240}};
-static DmgNumSlot g_dmg[2]{};
-static int g_dmgN=0;
-static void ClientUxDmgReset(){g_dmgN=0;}
 struct Draw {std::wstring text;unsigned long font;int r,g,b,x,y;};
 static std::vector<Draw> draws;
 static unsigned long currentFont=0;
 static int currentR=0,currentG=0,currentB=0,currentX=0,currentY=0;
-static void __fastcall FakeSize(void*,void*,int* w,int* h){*w=1920;*h=1080;}
+static int screenWidth=1920,screenHeight=1080,sizeReads=0,tipX=-1;
+static bool sizeAvailable=false;
+static DWORD g_hpTipUntil=1000;
+static wchar_t g_hpTipLine[160]=L"A";
+static void SurfTextAt(unsigned long,int x,int,COLORREF,const wchar_t*){tipX=x;}
+static void __fastcall FakeSize(void*,void*,int* w,int* h){
+ ++sizeReads; *w=screenWidth; *h=screenHeight;
+}
 static void __fastcall FakeFont(void*,void*,unsigned long f){currentFont=f;}
 static void __fastcall FakeColor(void*,void*,int r,int g,int b,int){currentR=r;currentG=g;currentB=b;}
 static void __fastcall FakePos(void*,void*,int x,int y){currentX=x;currentY=y;}
@@ -79,12 +91,29 @@ static void __fastcall FakePrint(void*,void*,const wchar_t* text,int len,int){
  draws.push_back({std::wstring(text,len),currentFont,currentR,currentG,currentB,currentX,currentY});
 }
 static void* VGet(void*,int slot){
- switch(slot){case 35:return (void*)FakeSize;case 17:return (void*)FakeFont;
+ switch(slot){case 35:return sizeAvailable ? (void*)FakeSize : nullptr;case 17:return (void*)FakeFont;
  case 19:return (void*)FakeColor;case 20:return (void*)FakePos;case 22:return (void*)FakePrint;}
  return nullptr;
 }
 '''
-    source += settings + block(proxy, r"^void ClientUxPaintDmgNums\(\) \{")
+    source += "\n".join([
+        next(line for line in surface_h.splitlines() if line.startswith("constexpr int kVmtSurfGetScreenSize ")),
+        block(surface_h, r"^struct SurfScreenPaintCacheScope ") + ";",
+        surface[surface.index("static thread_local bool g_surfScreenPaintCacheActive"):
+                surface.index("SurfScreenPaintCacheScope::SurfScreenPaintCacheScope()")],
+        block(surface, r"^SurfScreenPaintCacheScope::SurfScreenPaintCacheScope\("),
+        block(surface, r"^SurfScreenPaintCacheScope::~SurfScreenPaintCacheScope\("),
+        block(surface, r"^bool SurfGetScreenSize\("),
+        block(health, r"^void SiHealthInfectedHpPaint\(").split("if (!g_optClientInfectedHp) return;", 1)[0] + "}",
+    ]) + "\n"
+    source += proxy[proxy.index("bool g_optClientDmgNum ="):proxy.index("static int g_dmgPalLast")]
+    source += settings + "\n".join([
+        block(proxy, r"^void ClientUxDmgReset\("),
+        block(proxy, r"^void ClientDmgNumToggle\("),
+        block(proxy, r"^void ClientUxPaintDmgNums\("),
+        "void ToggleInfected() {" + menu_case("skeeto_client_dmg_num_menu.cpp", "ClientDmgNumMenuAction::Toggle") + "}",
+        "void ToggleFriendly() {" + menu_case("skeeto_client_feature_menu.cpp", "WorldHudMenuAction::ToggleFriendlyFireDamage") + "}",
+    ])
     source += r'''
 static bool ParseThresholdLine(const char* line){
  int v=0;
@@ -113,6 +142,57 @@ static void Check(int damage,const wchar_t* text,int tier){
  if(tier==0)assert(core.r==80&&core.g==200&&core.b==240);
 }
 int main(){
+ assert(!g_optClientDmgNum && !g_optWorldFriendlyFireDmgNum);
+ ToggleInfected(); ToggleFriendly();
+ for (bool friendly : {false, true}) {
+  g_dmgN=kDmgMax;
+  for(int i=0; i<kDmgMax; ++i) {
+   g_dmg[i].ent=i+1;
+   g_dmg[i].friendlyFire=(i%6==0);
+   g_dmg[i].siGeneration=unsigned(100+i);
+  }
+  const auto toggle=friendly ? ToggleFriendly : ToggleInfected;
+  toggle();
+  assert(g_optClientDmgNum==friendly && g_optWorldFriendlyFireDmgNum!=friendly);
+  assert(g_dmgN==(friendly ? kDmgSiMax : kDmgFriendlyFireMax));
+  int n=0;
+  for(int i=0;i<kDmgMax;++i) {
+   if((i%6==0)==friendly) continue;
+   assert(g_dmg[n].ent==i+1 && g_dmg[n].siGeneration==unsigned(100+i));
+   ++n;
+  }
+  for(int i=n;i<kDmgMax;++i) assert(!g_dmg[i].ent && !g_dmg[i].siGeneration);
+  toggle();
+  assert(g_optClientDmgNum && g_optWorldFriendlyFireDmgNum && g_dmgN==n);
+ }
+ ClientUxDmgReset();
+ ToggleFriendly();
+ // Exercise both Paint consumers. Failed reads are not cached. Re-entrant
+ // Paint sees its own resolution and returns the outer scope to its prior size.
+ g_dmgN=1;
+ g_dmg[0]={1,21,0,0,0,40,0,clockNow-10,0};
+ {
+  SurfScreenPaintCacheScope paint;
+  SiHealthInfectedHpPaint(); ClientUxPaintDmgNums();
+  assert(tipX==-1 && draws.empty() && sizeReads==0);
+  sizeAvailable=true; screenWidth=79;
+  SiHealthInfectedHpPaint(); ClientUxPaintDmgNums();
+  assert(tipX==-1 && draws.empty() && sizeReads==2);
+  screenWidth=1920; SiHealthInfectedHpPaint(); ClientUxPaintDmgNums();
+  assert(tipX==956 && !draws.empty() && sizeReads==3);
+  {
+   SurfScreenPaintCacheScope nested;
+   screenWidth=1280; SiHealthInfectedHpPaint();
+   assert(tipX==636 && sizeReads==4);
+  }
+  SiHealthInfectedHpPaint(); assert(tipX==956 && sizeReads==4);
+ }
+ {
+  SurfScreenPaintCacheScope nextPaint;
+  ClientUxPaintDmgNums(); SiHealthInfectedHpPaint();
+  assert(tipX==636 && sizeReads==5);
+ }
+ screenWidth=1920;
  ClientVisualSettingsClampDmgCrit();assert(ClientDmgCritThreshValue()==100&&ClientDmgCritThresh2Value()==200);
  Check(99,L"99",0);Check(100,L"100!",1);Check(200,L"200!",1);
  Check(201,L"201!!!",2);Check(9999,L"9999!!!",2);

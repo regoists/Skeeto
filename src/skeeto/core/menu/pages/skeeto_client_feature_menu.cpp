@@ -24,9 +24,6 @@
 #include "hud/satellite/skeeto_hud.h"
 #include "bus/helpers/skeeto_engine_commands.h"
 #include "shared/skeeto_runtime.h"
-#include "settings/skeeto_client_visual_settings.h"
-#include "clientux/combat/skeeto_client_dmg_num.h"
-#include "clientux/combat/skeeto_stagger_hud.h"
 #include "clientux/system/skeeto_tank_predict_externs.h"
 
 bool ClientFeatureHubMenuKey(int digit) {
@@ -266,8 +263,7 @@ bool WorldHudPagesMenuKey(int digit) {
 			WorldNoticeToggleFriendlyFire();
 			break;
 		case WorldHudMenuAction::ToggleFriendlyFireDamage:
-			g_optWorldFriendlyFireDmgNum = !g_optWorldFriendlyFireDmgNum;
-			if (!g_optWorldFriendlyFireDmgNum) ClientUxDmgClearKind(true);
+			ClientDmgNumToggle(DamageNumberKind::FriendlyFire);
 			break;
 		case WorldHudMenuAction::ToggleHideAll:
 		case WorldHudMenuAction::OpenPage:
@@ -300,8 +296,7 @@ bool WorldHudPagesMenuKey(int digit) {
 		if (!item) return true;
 		switch (item->action) {
 		case InfectedHpMenuAction::Toggle:
-			g_optClientInfectedHp = !g_optClientInfectedHp;
-			if (!g_optClientInfectedHp) SiHealthResetLives();
+			SiHealthToggleInfectedHp();
 			break;
 		case InfectedHpMenuAction::ToggleCompact:
 			g_optClientInfectedHpCompact = !g_optClientInfectedHpCompact;
