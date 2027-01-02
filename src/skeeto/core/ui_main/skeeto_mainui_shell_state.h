@@ -5,9 +5,7 @@
 #include <cstdint>
 #include "ui_main/skeeto_mainui_background.h"
 
-void MainUiSettingsChanged();
 
-extern bool g_optMainMenuUi;
 extern std::atomic_bool g_mainUiMenuContext;
 extern unsigned int g_mainUiHome;
 extern bool g_mainUiOwned;
@@ -40,10 +38,8 @@ extern int g_mainUiNotice;
 const wchar_t* MainUiFailureHint();
 void MainUiFailureStatus(char* line, size_t size);
 extern std::atomic_bool g_mainUiUnderlay;
-extern int g_mainUiBackdrop;
 extern int g_mainUiAddonsState;
 extern bool g_optBackgroundEngine;
-extern int g_mainUiBackdropRgb;
 extern unsigned int g_mainUiParent;
 extern uint32_t g_mainUiIdentity;
 extern DWORD g_mainUiSearchAt;

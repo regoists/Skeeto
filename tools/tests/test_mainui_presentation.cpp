@@ -58,9 +58,15 @@ static bool g_mainUiModalKeyboard, g_mainUiModalMouse, g_optBackgroundEngine, g_
 static int echoes;
 static void MainUiFailureStatus(char*, size_t) {}
 static void ConEcho(const char*) { ++echoes; }
-static void RuntimeEvent(const char*, const char*) {}
+static int preferenceEvents;
+static void RuntimeEvent(const char* module, const char* event) {
+    if (!strcmp(module, "MainUI") && !strncmp(event, "setting=", 8)) {
+        assert(!strcmp(event, g_optMainMenuUi ? "setting=enabled" : "setting=disabled"));
+        ++preferenceEvents;
+    }
+}
 static bool DebugLogWanted() { return false; }
-static void MainUiSettingsChanged() { ++saves; }
+static void MainUiSettingsChanged() { ++saves; assert(saves == preferenceEvents); }
 static void MainUiConfigRequestImmediateSave() { ++immediate; }
 static bool MainUiEditorActive() { return editing; }
 static bool MainUiEditorTextActive() { return textActive; }

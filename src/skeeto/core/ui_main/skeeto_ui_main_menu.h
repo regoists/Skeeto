@@ -9,7 +9,7 @@
 #endif
 #include <Windows.h>
 
-#include "ui_main/skeeto_mainui_config.h"
+#include "ui_main/skeeto_mainui_preferences.h"
 #include "ui_main/skeeto_mainui_home_paint.h"
 #include "ui_main/skeeto_mainui_layout.h"
 #include "ui_main/skeeto_mainui_editor_host.h"
@@ -18,8 +18,6 @@
 
 extern std::atomic_bool g_mainUiMenuContext;
 extern bool g_mainUiHotkeySeed;
-extern int g_mainUiAccent;
-extern bool g_optMainMenuUi;
 enum class MainUiSetupAction : unsigned char {
 	ToggleEnabled,
 	Theme,

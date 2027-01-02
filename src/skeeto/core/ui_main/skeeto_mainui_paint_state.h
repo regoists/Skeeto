@@ -15,11 +15,6 @@
 extern bool g_mainUiDraw;
 extern std::atomic_bool g_mainUiInputReady;
 
-extern bool g_optMainUiRememberServers;
-extern bool g_optMainUiServerQuery;
-extern bool g_optMainUiBattleArchive;
-
-extern int g_mainUiAccent;
 
 extern int g_mainUiSw;
 extern int g_mainUiSh;
@@ -29,10 +24,6 @@ extern unsigned g_mainUiTextRevision;
 
 extern int g_mainUiCustomPage;
 
-extern int g_mainUiButtonLimit;
-extern int g_mainUiQuickMode;
-extern int g_mainUiQuickDifficulty;
-extern bool g_mainUiBackdropFollow;
 extern bool g_mainUiShowHints;
 extern bool g_mainUiShowVersion;
 extern bool g_mainUiShowGameName;

@@ -521,7 +521,6 @@ int g_wmsMenuSel = 0; // 0 master, 1 si, 2 common
 int g_survivorGlowRenderSel = 0;       // 0=brightness, 1=blur
 // Main-menu-only Background Engine. Missing config key stays disabled.
 // g_optBackgroundEngine -> skeeto_background_settings.*
-bool g_optMainMenuUi = false;
 // g_optSktCvarRemember -> skeeto_escmenu_settings.*
 // g_optPluginPlatform -> skeeto_menu_shell_settings.*
 static int g_pluginPlatformCmdOverride = -1; // -skeeto_plugin_platform 0/1 for this launch; -1 absent, -2 invalid
@@ -540,7 +539,6 @@ bool PluginMenuRefresh();
 #include "ui_main/skeeto_mainui_paint.h"
 #include "ui_main/skeeto_mainui_home_paint.h"
 #include "bus/skeeto_mainui_paint_bus_externs.h"
-int g_mainUiButtonLimit = 256;
 // Config Override: loose cfg/skeeto_*.cfg + vanilla exec each chapter. Default off.
 
 // Fast gate: skip the whole custom HUD paint block when nothing is enabled (menu layout preview still runs).
@@ -709,13 +707,7 @@ static void LoadSettings() {
 	MemoryHudResetRuntime();
 	SiPresenceHudResetSample();
 	HudSuitesReset();
-	g_optMainMenuUi = false;
-	g_optMainUiRememberServers = g_optMainUiServerQuery = g_optMainUiBattleArchive = false;
-	g_mainUiQuickMode = 0;
-	g_mainUiQuickDifficulty = 1;
-	g_mainUiAccent = 0;
-	g_mainUiBackdrop = 0;
-	MainUiLayoutReset();
+	MainUiConfigResetDefaults();
 
 	char path[MAX_PATH]{};
 	SettingsFilePath(path, sizeof(path));

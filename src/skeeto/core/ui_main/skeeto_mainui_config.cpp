@@ -1,19 +1,69 @@
 #include "ui_main/skeeto_mainui_config.h"
+#include "ui_main/skeeto_mainui_preferences.h"
 
 #include "ui_main/skeeto_mainui_paint_state.h"
 #include "ui_main/skeeto_mainui_shell_state.h"
-#include "ui_main/skeeto_mainui_editor_host.h"
 #include "ui_main/skeeto_mainui_layout.h"
 #include "ui_main/skeeto_mainui_services.h"
 #include "ui_main/skeeto_mainui_shortcuts.h"
+#include "shared/skeeto_runtime.h"
 
 #include <cstring>
 
 static char g_mainUiConfigBody[kMainUiProfileBytes]{};
 static bool g_mainUiConfigDirty = false;
 static DWORD g_mainUiConfigSaveAt = 0;
+
+bool g_optMainMenuUi = false;
+bool g_optMainUiRememberServers = false;
+bool g_optMainUiServerQuery = false;
+bool g_optMainUiBattleArchive = false;
+int g_mainUiAccent = 0;
+int g_mainUiBackdrop = 0; // 0 is text-only, 100 is the original panel opacity.
+int g_mainUiBackdropRgb = 0;
+bool g_mainUiBackdropFollow = false;
+int g_mainUiButtonLimit = 256;
+
+// Retained in shared profiles even when no quick-start action uses them.
+static int g_mainUiQuickMode = 0;
+static int g_mainUiQuickDifficulty = 1;
 static int s_mainUiTheme = kMainUiDefaultTheme;
 static bool s_mainUiMotion = true;
+
+void MainUiConfigResetDefaults() {
+	g_optMainMenuUi = false;
+	g_optMainUiRememberServers = g_optMainUiServerQuery = g_optMainUiBattleArchive = false;
+	g_mainUiQuickMode = 0;
+	g_mainUiQuickDifficulty = 1;
+	g_mainUiAccent = 0;
+	g_mainUiBackdrop = 0;
+	MainUiLayoutReset();
+}
+
+void MainUiRememberHomePreference(bool enabled) {
+	g_optMainMenuUi = enabled;
+	RuntimeEvent("MainUI", enabled ? "setting=enabled" : "setting=disabled");
+}
+
+void MainUiSelectAccent(int accent) {
+	g_mainUiAccent = accent;
+	MainUiSettingsChanged();
+}
+
+void MainUiToggleServerHistory() {
+	g_optMainUiRememberServers = !g_optMainUiRememberServers;
+	MainUiSettingsChanged();
+}
+
+void MainUiToggleBattleArchive() {
+	g_optMainUiBattleArchive = !g_optMainUiBattleArchive;
+	MainUiSettingsChanged();
+}
+
+void MainUiToggleServerQuery() {
+	g_optMainUiServerQuery = !g_optMainUiServerQuery;
+	MainUiSettingsChanged();
+}
 
 int MainUiTheme() { return s_mainUiTheme; }
 bool MainUiMotionEnabled() { return s_mainUiMotion; }
@@ -80,15 +130,15 @@ bool MainUiConfigApply(char* body, bool startup) {
 		g_mainUiPressed = -1;
 		g_mainUiFocus = 208;
 		g_mainUiInputSeed = true;
-		MainUiConfigMarkDirty(GetTickCount() + 400u);
+		MainUiSettingsChanged();
 	}
 	++g_mainUiTextRevision;
 	return true;
 }
 
-void MainUiConfigMarkDirty(DWORD saveAt) {
+void MainUiSettingsChanged() {
 	g_mainUiConfigDirty = true;
-	g_mainUiConfigSaveAt = saveAt;
+	g_mainUiConfigSaveAt = GetTickCount() + 400u;
 }
 
 void MainUiConfigRequestImmediateSave() {

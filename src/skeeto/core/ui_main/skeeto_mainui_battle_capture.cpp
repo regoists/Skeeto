@@ -6,7 +6,7 @@
 #include "chapstats/skeeto_chapstats_lifecycle_host.h"
 #include "chapstats/skeeto_chapstats_roster.h"
 #include "chapstats/skeeto_chapstats_score_config.h"
-#include "ui_main/skeeto_mainui_paint_state.h"
+#include "ui_main/skeeto_mainui_preferences.h"
 #include "ui_main/skeeto_mainui_shell_state.h"
 #include "chapstats/skeeto_chapstats_events_host.h"
 #include "bus/helpers/skeeto_player_info.h"

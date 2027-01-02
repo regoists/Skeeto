@@ -70,6 +70,7 @@
 #include "clientux/system/skeeto_laser_round.h"
 #include "hud/satellite/skeeto_notice_hud_externs.h"
 #include "hud/world/skeeto_finale_rescue_hud.h"
+#include "ui_main/skeeto_mainui_preferences.h"
 #include "ui_main/skeeto_mainui_services.h"
 #include "hud/satellite/skeeto_elim_hud.h"
 #include "hud/satellite/skeeto_elim_persist.h"

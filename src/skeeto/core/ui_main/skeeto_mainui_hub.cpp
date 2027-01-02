@@ -12,6 +12,7 @@
 #include "platform/skeeto_career.h"
 #include "ui_main/skeeto_mainui_battle_capture.h"
 #include "shared/ui_ids/main.generated.h"
+#include "ui_main/skeeto_mainui_preferences.h"
 #include "ui_main/skeeto_mainui_config.h"
 #include "ui_main/skeeto_mainui_editor.h"
 #include "ui_main/skeeto_mainui_editor_host.h"
@@ -54,7 +55,7 @@ bool MainUiOpenBattleReport(){
   MainUiFillReportIdentity(&career);
   MainUiBattleLabel labels[10]{};int labelCount=0;MainUiHubSnapshot snap{};
   if(MainUiServicesCopy(&snap)){labelCount=snap.battleCount<0?0:snap.battleCount>10?10:snap.battleCount;
-   MainUiServerRecord server{};if(TryAcquireSRWLockShared(&g_mainUiServerLock)){server=g_mainUiCurrentServer;ReleaseSRWLockShared(&g_mainUiServerLock);}
+   MainUiServerRecord server{};MainUiTryReadCurrentServer(server);
    for(int i=0;i<labelCount;++i){const auto& b=snap.battles[i];auto& label=labels[i];label.time=b.time;strncpy_s(label.map,b.map,_TRUNCATE);
     if(!b.campaign[0]||!b.chapter[0]){wchar_t campaign[64]{},chapter[64]{};MapHudCopyDisplayNames(b.map,campaign,64,chapter,64);
      if(!b.campaign[0])WideCharToMultiByte(CP_UTF8,0,campaign,-1,label.campaign,sizeof(label.campaign),nullptr,nullptr);
@@ -68,10 +69,10 @@ bool MainUiHubDispatch(int action){
  if(action==218||action==219){if(action==219)MainUiHubJob(MainUiServicesProfile(1,nullptr));else{char* body=MainUiConfigBody();MainUiHubJob(MainUiConfigCapture(body)&&MainUiServicesProfile(0,nullptr,body));}return true;}
  if(action>=209&&action<=216){switch(action){case 209:g_mainUiServerTab=0;MainUiHubSelect(5);break;case 210:MainUiHubSelect(6);break;case 211:MainUiHubSelect(7);break;case 212:MainUiHubJob(MainUiServicesOpen(3,nullptr));break;case 213:MainUiHubJob(MainUiServicesOpen(2,"steam://url/CommunityFilePage/3787239937"));break;case 214:MainUiHubJob(MainUiServicesOpen(1,"left4dead2\\skeeto"));break;case 216:MainUiHubSelect(8);break;}return true;}
  if(g_mainUiPanel<5)return false;
- if(action==540){g_optMainUiRememberServers=!g_optMainUiRememberServers;MainUiSettingsChanged();}
- else if(action==541){g_optMainUiServerQuery=!g_optMainUiServerQuery;MainUiSettingsChanged();}
+ if(action==540)MainUiToggleServerHistory();
+ else if(action==541)MainUiToggleServerQuery();
  else if(action==542){g_mainUiServerTab=!g_mainUiServerTab;g_mainUiHubPage=0;}
- else if(action==543){g_optMainUiBattleArchive=!g_optMainUiBattleArchive;MainUiSettingsChanged();}
+ else if(action==543)MainUiToggleBattleArchive();
  else if(action==544){
   MainUiHubJob(MainUiOpenBattleReport());
  }

@@ -1,4 +1,5 @@
 #include "shared/skeeto_runtime.h"
+#include "ui_main/skeeto_mainui_preferences.h"
 #include "ui_main/skeeto_ui_main_menu.h"
 #include "ui_main/skeeto_mainui_paint.h"
 #include "menu/shell/skeeto_menu_page.h"
@@ -57,8 +58,8 @@ bool MainUiSetupMenuAdjust(int dir) {
 		MainUiSetTheme(MenuCycleWrap(MainUiTheme(), 0, kMainUiThemeCount - 1, dir));
 		break;
 	case MainUiSetupAction::Accent:
-		g_mainUiAccent = MenuCycleWrap(g_mainUiAccent, 0, kMainUiAccentCount - 1, dir);
-		break;
+		MainUiSelectAccent(MenuCycleWrap(g_mainUiAccent, 0, kMainUiAccentCount - 1, dir));
+		return true;
 	default:
 		return false;
 	}
