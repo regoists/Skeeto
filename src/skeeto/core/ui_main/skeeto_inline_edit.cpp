@@ -1,5 +1,6 @@
 #include "ui_main/skeeto_inline_edit_state.h"
 #include "ui_main/skeeto_mainui_editor_host.h"
+#include "bus/skeeto_game_window.h"
 #include "ui_main/skeeto_mainui_services.h"
 #include <commctrl.h>
 #include <imm.h>
@@ -115,7 +116,7 @@ LRESULT CALLBACK Input(HWND box, UINT message, WPARAM key, LPARAM data,
 bool Active() { return current.load() != 0; }
 
 unsigned Begin(const wchar_t* seed, int limit) {
-    HWND parent = g_gameHwnd, focus = GetFocus();
+    const HWND parent = ResolveGameWindow(GameWindowLookup::Published), focus = GetFocus();
     if (!parent || !focus || (focus != parent && !IsChild(parent, focus)) ||
         GetWindowThreadProcessId(parent, nullptr) != GetCurrentThreadId() || child.load() ||
         !seed || limit < 1 || limit > 383 || wcsnlen(seed, 384) > static_cast<size_t>(limit)) return 0;
@@ -160,7 +161,7 @@ void End(unsigned ticket) {
 }
 
 Result Read(unsigned ticket, wchar_t* out, int cap, bool focused) {
-    if (!ticket || current.load() != ticket || !out || cap < 1 || edit.parent != g_gameHwnd)
+    if (!ticket || current.load() != ticket || !out || cap < 1 || edit.parent != ResolveGameWindow(GameWindowLookup::Published))
         return Result::Failed;
     HWND box = child.load();
     if (!focused) Suspend(ticket);

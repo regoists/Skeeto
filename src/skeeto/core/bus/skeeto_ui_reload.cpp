@@ -1,6 +1,7 @@
 #include "bus/skeeto_ui_reload.h"
 #include "hud/world/skeeto_world_notice.h"
 #include "bus/skeeto_ui_reload_bus_externs.h"
+#include "bus/skeeto_game_window.h"
 #include "bus/skeeto_host.h"
 #include "hud/world/skeeto_map_hud.h"
 #include "hud/satellite/skeeto_revive_hud.h"
@@ -70,8 +71,7 @@ static void SktUiRebindHudMats() {
 
 // 0 fullscreen, 1 windowed, 2 borderless.
 static int SktUiWindowedFlag() {
-	HWND hwnd = g_gameHwnd.load(std::memory_order_relaxed);
-	if (!hwnd || !IsWindow(hwnd)) hwnd = FindGameWindow();
+	const HWND hwnd = ResolveGameWindow(GameWindowLookup::Probe);
 	if (hwnd) {
 		const LONG style = GetWindowLong(hwnd, GWL_STYLE);
 		if (style & (WS_CAPTION | WS_THICKFRAME))

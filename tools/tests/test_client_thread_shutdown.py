@@ -13,7 +13,8 @@ from skeeto_core_paths import CLIENT_RUNTIME, locate
 
 OVERLAY_WINDOW = r'''
 #include <Windows.h>
-static HWND testForeground;
+static HWND testForeground, testGame;
+static HWND WINAPI TestFindGameWindow(LPCSTR, LPCSTR) { return testGame; }
 static int layerUpdates;
 static HWND WINAPI TestForegroundWindow() { return testForeground; }
 static BOOL WINAPI RejectLayerUpdate(HWND, HDC, POINT*, SIZE*, HDC, POINT*, COLORREF, BLENDFUNCTION*, DWORD) {
@@ -22,6 +23,9 @@ static BOOL WINAPI RejectLayerUpdate(HWND, HDC, POINT*, SIZE*, HDC, POINT*, COLO
 }
 #define GetForegroundWindow TestForegroundWindow
 #define UpdateLayeredWindow RejectLayerUpdate
+#define FindWindowA TestFindGameWindow
+#include "bus/skeeto_game_window.cpp"
+#undef FindWindowA
 #include "hud/ammo/skeeto_overlay_window.cpp"
 #undef GetForegroundWindow
 #undef UpdateLayeredWindow
@@ -32,10 +36,8 @@ static BOOL WINAPI RejectLayerUpdate(HWND, HDC, POINT*, SIZE*, HDC, POINT*, COLO
 #include "view/skeeto_xhair_window.h"
 #include <gdiplus.h>
 
-std::atomic<HWND> g_gameHwnd{nullptr};
 static int draws = 0;
 static int WindowSize() { return 64; }
-static HWND FindTestWindow() { return g_gameHwnd; }
 static void Draw(Gdiplus::Graphics& graphics, float x, float y) {
     assert(x == 32.f && y == 32.f);
     graphics.Clear(Gdiplus::Color(0, 0, 0, 0));
@@ -43,10 +45,10 @@ static void Draw(Gdiplus::Graphics& graphics, float x, float y) {
 }
 
 static void TestXhairWindow() {
-    g_gameHwnd = CreateWindowExW(0, L"STATIC", L"", WS_POPUP,
+    testGame = CreateWindowExW(0, L"STATIC", L"", WS_POPUP,
         0, 0, 64, 64, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
-    assert(g_gameHwnd);
-    XhairEnsureWindow(WindowSize, FindTestWindow);
+    assert(testGame);
+    XhairEnsureWindow(WindowSize);
     const HWND hwnd = XhairWindowHandle();
     assert(hwnd && !IsWindowVisible(hwnd) && !GetWindow(hwnd, GW_OWNER));
     const LONG required = WS_EX_NOACTIVATE | WS_EX_TRANSPARENT | WS_EX_LAYERED;
@@ -55,24 +57,24 @@ static void TestXhairWindow() {
     assert(SendMessageW(hwnd, WM_MOUSEACTIVATE, 0, 0) == MA_NOACTIVATE);
     SendMessageW(hwnd, WM_LBUTTONDOWN, 0, 0);
     MSG msg{};
-    assert(!PeekMessageW(&msg, g_gameHwnd, WM_LBUTTONDOWN, WM_LBUTTONDOWN, PM_REMOVE));
+    assert(!PeekMessageW(&msg, testGame, WM_LBUTTONDOWN, WM_LBUTTONDOWN, PM_REMOVE));
     SendMessageW(hwnd, WM_LBUTTONUP, 0, 0);
-    assert(PeekMessageW(&msg, g_gameHwnd, WM_LBUTTONUP, WM_LBUTTONUP, PM_REMOVE));
+    assert(PeekMessageW(&msg, testGame, WM_LBUTTONUP, WM_LBUTTONUP, PM_REMOVE));
     SendMessageW(hwnd, WM_CLOSE, 0, 0);
-    assert(PeekMessageW(&msg, g_gameHwnd, WM_CLOSE, WM_CLOSE, PM_REMOVE));
+    assert(PeekMessageW(&msg, testGame, WM_CLOSE, WM_CLOSE, PM_REMOVE));
     assert(XhairWindowPresent(64, {0, 0}, 7, true, Draw) && draws == 1);
     XhairUiHide();
     assert(!IsWindowVisible(hwnd));
     XhairUiDestroyWindow("map boundary");
     assert(!IsWindow(hwnd) && !XhairWindowHandle());
-    XhairEnsureWindow(WindowSize, FindTestWindow);
+    XhairEnsureWindow(WindowSize);
     assert(XhairWindowHandle() && !IsWindowVisible(XhairWindowHandle()));
     XhairWindowFinish();
     assert(!XhairWindowHandle());
     XhairWindowSetParked(true);
     XhairWindowResetAfterJoin();
     assert(!XhairWindowParked());
-    assert(DestroyWindow(g_gameHwnd));
+    assert(DestroyWindow(testGame));
 }
 #endif
 
@@ -119,15 +121,16 @@ int main() {
     frame.ammoA1 = 3.f;
     frame.ammoFrac = .5f;
     std::atomic_bool wantShown{true}, canDraw{true};
-    auto findGame = [] { return testForeground; };
-    HudLayerPresent(frame, game, findGame, wantShown, canDraw);
+    testGame = game;
+    assert(ResolveGameWindow(GameWindowLookup::Refresh) == game);
+    HudLayerPresent(frame, wantShown, canDraw);
     assert(canDraw && !layerUpdates && !g_ammoArcLayer.hwnd);
     testForeground = game;
-    HudLayerPresent(frame, game, findGame, wantShown, canDraw);
+    HudLayerPresent(frame, wantShown, canDraw);
     assert(!canDraw && layerUpdates == 1 && g_ammoArcLayer.hwnd && !g_ammoArcLayer.bitmap);
     const UINT_PTR firstRetry = g_hudLayerRenderRetryTimerId;
     assert(firstRetry);
-    HudLayerPresent(frame, game, findGame, wantShown, canDraw);
+    HudLayerPresent(frame, wantShown, canDraw);
     assert(layerUpdates == 1 && g_hudLayerRenderRetryTimerId == firstRetry);
 
     MSG retry{};
@@ -141,7 +144,7 @@ int main() {
     --retry.wParam;
     assert(HudLayerConsumeRenderRetry(retry) && !HudLayerConsumeRenderRetry(retry));
     canDraw = true;
-    HudLayerPresent(frame, game, findGame, wantShown, canDraw);
+    HudLayerPresent(frame, wantShown, canDraw);
     assert(!canDraw && layerUpdates == 2 && g_hudLayerRenderRetryTimerId);
     HudLayerCancelRenderRetry();
     assert(!g_hudLayerRenderRetryTimerId);
@@ -214,7 +217,7 @@ static void XhairUiDestroyWindow(const char*){if(GetCurrentThreadId()!=owner)++w
 static void HudLayerDestroyPresentation(){if(owner&&GetCurrentThreadId()!=owner)++wrongOwner;}
 static void HudLayerMarkUiInactive(){}
 struct HudLayerSnapshot;
-static void HudLayerPresent(const HudLayerSnapshot&, HWND&, HWND (*)(), const std::atomic_bool&, std::atomic_bool&){}
+static void HudLayerPresent(const HudLayerSnapshot&, const std::atomic_bool&, std::atomic_bool&){}
 static void HudLayerReleaseFont(){if(owner&&GetCurrentThreadId()!=owner)++wrongOwner;}
 static std::atomic_bool g_holdSemiHookRun{false},g_holdSemiHookAlive{false},g_holdSemiPhysDown{false};
 static std::atomic<unsigned> g_holdSemiHookEvents{0};

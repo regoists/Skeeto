@@ -274,7 +274,8 @@ static float XhairHudMul() {
 	if (ch < 80) {
 		RECT crc{};
 		ch = 1080;
-		if (g_gameHwnd && GetClientRect(g_gameHwnd, &crc)) {
+		const HWND game = ResolveGameWindow(GameWindowLookup::Published);
+		if (game && GetClientRect(game, &crc)) {
 			const int h = crc.bottom - crc.top;
 			if (h >= 80) ch = h;
 		}

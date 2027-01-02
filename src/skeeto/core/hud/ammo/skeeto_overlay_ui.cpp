@@ -138,9 +138,8 @@ DWORD OverlayUiLastShutdownWait() {
 	return g_overlayUiShutdownWait.load();
 }
 
-void OverlayUiPresentHud(const HudLayerSnapshot& frame, HWND& gameWindow, HWND (*findGameWindow)(),
-	const std::atomic_bool& wantShown) {
-	HudLayerPresent(frame, gameWindow, findGameWindow, wantShown, g_hudLayerCanDraw);
+void OverlayUiPresentHud(const HudLayerSnapshot& frame, const std::atomic_bool& wantShown) {
+	HudLayerPresent(frame, wantShown, g_hudLayerCanDraw);
 }
 
 void OverlayUiShutdown() {

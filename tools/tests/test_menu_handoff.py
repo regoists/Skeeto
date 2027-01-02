@@ -1,6 +1,7 @@
 """Drive the production menu tick on two ordered threads without a game window."""
 import _fixture_paths
 from pathlib import Path
+import re
 import tempfile
 
 from test_support.harness import CPP17, block, check_fixture, compile_cpp, locate, write_cpp
@@ -32,7 +33,7 @@ def production_source():
 def main():
     host = locate("skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
     worker = block(host, r"^static DWORD WINAPI MainThread\(")
-    assert "MenuWatchFocus(gw);" in worker
+    assert re.search(r"PollGameWindow\((\w+)\).*?MenuWatchFocus\(\1\);", worker, re.S)
     for call in ("MenuTick();", "MenuForceClose();", "MenuNavigate("):
         assert call not in worker, call
     assert "MenuDiscoveryCancelInput();" in worker

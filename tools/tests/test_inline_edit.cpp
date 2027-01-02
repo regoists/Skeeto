@@ -24,7 +24,7 @@ static void paint(unsigned ticket) {
     skedit::Paint(ticket, 10, 30, 100, 30, 1, 16, 0xffffff, 0xff00, L"搜索");
 }
 
-std::atomic<HWND> g_gameHwnd{nullptr};
+#include "test_support/game_window_fixture.h"
 static std::atomic_uint reserved{0};
 unsigned MainUiServicesReserveText() {
     static unsigned next = 0;
@@ -41,7 +41,7 @@ static HWND editor(unsigned ticket) {
     assert(ticket && Active() && reserved == ticket);
     HWND child = GetFocus();
     wchar_t name[32]{};
-    assert(child && IsChild(g_gameHwnd, child) && IsWindowUnicode(child));
+    assert(child && IsChild(testGameWindow, child) && IsWindowUnicode(child));
     assert(GetClassNameW(child, name, 32) && !_wcsicmp(name, L"Edit"));
     return child;
 }
@@ -59,13 +59,13 @@ static void pump() {
 }
 
 static void exercise() {
-    g_gameHwnd = CreateWindowExW(WS_EX_NOACTIVATE, L"STATIC", L"", WS_POPUP,
+    testGameWindow = CreateWindowExW(WS_EX_NOACTIVATE, L"STATIC", L"", WS_POPUP,
         0, 0, 800, 600, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
-    assert(g_gameHwnd && !IsWindowVisible(g_gameHwnd));
+    assert(testGameWindow && !IsWindowVisible(testGameWindow));
     SetFocus(nullptr);
     assert(!Begin(L"no focus", 64) && !reserved && !Active());
-    SetFocus(g_gameHwnd);
-    assert(GetFocus() == g_gameHwnd && !Active());
+    SetFocus(testGameWindow);
+    assert(GetFocus() == testGameWindow && !Active());
 
     const auto foreign = MainUiServicesReserveText();
     assert(!Begin(L"busy", 64) && reserved == foreign && !Active());
@@ -107,7 +107,7 @@ static void exercise() {
     expect(a, Result::Accepted, L"伤害HUD");
     expect(a, Result::Editing, L"伤害HUD");
     End(a);
-    assert(!Active() && !reserved && GetFocus() == g_gameHwnd);
+    assert(!Active() && !reserved && GetFocus() == testGameWindow);
 
     auto b = Begin(L"", 64);
     box = editor(b);
@@ -133,13 +133,13 @@ static void exercise() {
     assert(!wcscmp(painted, full + 57));
     Suspend(b);
     paint(b);
-    assert(GetFocus() == g_gameHwnd && reserved == b); // Underlay cannot take focus back.
+    assert(GetFocus() == testGameWindow && reserved == b); // Underlay cannot take focus back.
     SetFocus(box);
     SendMessageW(box, WM_KEYDOWN, VK_ESCAPE, 1);
     assert(Read(b, full, _countof(full)) == Result::Cancelled);
     assert(Read(b, full, _countof(full)) == Result::Editing);
     End(b);
-    assert(!Active() && !reserved && GetFocus() == g_gameHwnd);
+    assert(!Active() && !reserved && GetFocus() == testGameWindow);
 
     // Simulate MenuForceClose on map change. The game thread owns the window.
     auto c = Begin(L"上一局", 64);
@@ -149,13 +149,13 @@ static void exercise() {
     assert(!Active() && !reserved && IsWindow(box));
     assert(Read(c, stale, _countof(stale)) == Result::Failed);
     pump();
-    assert(!Active() && !reserved && !IsWindow(box) && GetFocus() == g_gameHwnd);
+    assert(!Active() && !reserved && !IsWindow(box) && GetFocus() == testGameWindow);
     auto d = Begin(L"新一局", 64);
     assert(c != d);
     box = editor(d);
     End(c);
     expect(d, Result::Editing, L"新一局");
-    assert(DestroyWindow(g_gameHwnd));
+    assert(DestroyWindow(testGameWindow));
     assert(!IsWindow(box) && !Active() && !reserved);
     End(d);
     assert(!Active() && !reserved);

@@ -82,7 +82,7 @@ int main() {
             while (turn.load()!=i) std::this_thread::yield();
             const bool parked=g_menuParked, visible=g_menuVisible;
             const int before=cancels;
-            MenuWatchFocus(g_gameHwnd);
+            MenuWatchFocus(&game);
             if (parked!=g_menuParked || visible!=g_menuVisible || before!=cancels) ++foreignWrites;
             turn.store(i+1);
         }
@@ -92,7 +92,7 @@ int main() {
         while (turn.load()!=step+1) std::this_thread::yield();
     };
     // A focus sample before the first Paint cannot acquire menu ownership.
-    foreground=nullptr; MenuWatchFocus(g_gameHwnd);
+    foreground=nullptr; MenuWatchFocus(&game);
     assert(!g_menuParked && !moves && !closes);
     foreground=&game; g_paintTid=tid;
     MenuTick();

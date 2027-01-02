@@ -67,7 +67,10 @@ const char* Binding(int key) {
     return fn && IsExec((void*)fn) ? fn(g_engine, key) : nullptr;
 }
 
-bool Foreground() { return g_gameHwnd && GetForegroundWindow() == g_gameHwnd; }
+bool Foreground() {
+    const HWND game = ResolveGameWindow(GameWindowLookup::Published);
+    return game && GetForegroundWindow() == game;
+}
 bool InPlay() {
     if (!Foreground() || g_menuVisible || skedit::Active()
         || g_hudPostMissionQuiet || BackgroundConsoleOpen()) return false;

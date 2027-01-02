@@ -24,7 +24,6 @@ HOST = r"""
 #include <initializer_list>
 
 static int g_mainUiButtonLimit=256;
-std::atomic<HWND> g_gameHwnd{nullptr};
 static int g_mainUiSw = 1024, g_mainUiSh = 768, g_mainUiFocus = 0;
 static int g_mainUiPanel = 0, g_mainUiFlyout = -1, g_mainUiPressed = -1, g_mainUiBackdrop = 40;
 static bool g_mainUiInputSeed = false;

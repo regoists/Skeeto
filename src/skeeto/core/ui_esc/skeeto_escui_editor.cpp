@@ -5,6 +5,7 @@
 #include "ui_esc/skeeto_esc_type.h"
 #include "settings/skeeto_escmenu_settings.h"
 #include "ui_esc/skeeto_escui_platform.h"
+#include "bus/skeeto_game_window.h"
 #include "ui_esc/skeeto_escui_io.h"
 #include "ui_esc/skeeto_escui_geometry.h"
 #include "ui_esc/skeeto_escui_presets.h"
@@ -347,7 +348,8 @@ void EscUiBeforePaint(int mode) {
     if(!EscUiNativeBaseReady()||g_escUiNativeFaults.load(std::memory_order_relaxed)){
         g_escUiFault=true;EscUiRestore();g_escUiGate="native-entry-fault";return;
     }
-    const bool foreground=g_gameHwnd&&GetForegroundWindow()==g_gameHwnd;
+    const HWND game = ResolveGameWindow(GameWindowLookup::Published);
+    const bool foreground = game && GetForegroundWindow() == game;
     const bool console=BackgroundConsoleOpen();
     const bool steamChord=foreground&&(GetAsyncKeyState(VK_SHIFT)&0x8000)&&(GetAsyncKeyState(VK_TAB)&0x8000);
     // Steam's overlay can retain focus after Shift+Tab is released. Preserve
@@ -666,7 +668,8 @@ void EscUiAfterPaint(int mode){
 
 void EscUiFrame::Interact(){
     POINT pos{};RECT client{};
-    if(GetCursorPos(&pos)&&ScreenToClient(g_gameHwnd,&pos)&&GetClientRect(g_gameHwnd,&client)&&client.right>0&&client.bottom>0){
+    const HWND game = ResolveGameWindow(GameWindowLookup::Published);
+    if(GetCursorPos(&pos)&&ScreenToClient(game,&pos)&&GetClientRect(game,&client)&&client.right>0&&client.bottom>0){
         const int px=MulDiv(pos.x,g_escUiWidth,client.right),py=MulDiv(pos.y,g_escUiHeight,client.bottom);
         Cursor(px,py);
     }

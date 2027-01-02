@@ -12,7 +12,7 @@ void XhairWindowSetParked(bool parked);
 void XhairLogFocus(const char* why);
 
 // All native window operations run on the shared overlay UI thread.
-void XhairEnsureWindow(int (*wantSize)(), HWND (*findGameWindow)());
+void XhairEnsureWindow(int (*wantSize)());
 bool XhairWindowPresent(int win, POINT screenPosition, int styleSignature, bool force, XhairWindowDraw draw);
 void XhairWindowShow();
 void XhairUiHide();

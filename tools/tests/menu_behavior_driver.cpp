@@ -21,6 +21,7 @@ bool HudLayoutSubPage();
 bool HudMenuPage(int page);
 #include "menu/shell/skeeto_menu_paint_engine.h"
 #include "menu/shell/skeeto_menu_input_runtime.h"
+#include "bus/skeeto_game_window.h"
 #include "menu/shell/skeeto_menu_layout.h"
 #include "menu/shell/skeeto_menu_return.h"
 #include "settings/skeeto_settings_registry.h"
@@ -109,6 +110,9 @@ static std::set<int> s_down;  // synthetic physical keys
 static SHORT WINAPI FakeAsyncKeyState(int vk) { return s_down.count(vk) ? (SHORT)0x8000 : 0; }
 static HWND const kGameWindow = (HWND)(INT_PTR)0x1234;
 static HWND WINAPI FakeForegroundWindow() { return kGameWindow; }
+static HWND WINAPI FakeFindWindowA(LPCSTR name, LPCSTR) {
+	return name && !strcmp(name, "Valve001") ? kGameWindow : nullptr;
+}
 static BOOL WINAPI FakeIsWindow(HWND w) { return w == kGameWindow; }
 
 static void Replace(const char* name, void* with) {
@@ -189,7 +193,6 @@ static void Fresh(int page, int sub) {
 	g_menuVisible = true;
 	g_menuParked = false;
 	g_paintInGame = true;
-	g_gameHwnd = kGameWindow;
 	Load(s_start);
 	MenuReturnReset();
 	MenuNavigate(0);
@@ -220,7 +223,6 @@ static bool Guard(F f) {
 
 // One physical key press through the production polling path: edge down, then released.
 static void Tap(int vk, bool shift) {
-	g_gameHwnd = kGameWindow;  // painting looks the real window up again
 	s_down.clear();
 	MenuPollPaintKeys();
 	s_down.insert(vk);
@@ -529,7 +531,6 @@ static void CheckPanelMove() {
 	Load(classic);
 	const bool theme = selected && wrapped && g_uiMenuTheme == 0;
 	Fresh(kMenuPageMenuStyle, 0);
-	g_gameHwnd = kGameWindow;
 	g_menuClientCw = 1920; g_menuClientCh = 1080;
 	g_menuW = 600; g_menuH = 440;
 	g_uiAlignX = 0; g_uiAlignY = 1;
@@ -655,7 +656,6 @@ static void CheckSupportPage() {
 static void Remediate() {
 	g_engine = reinterpret_cast<decltype(g_engine)>(1);
 	g_paintTid = GetCurrentThreadId();
-	g_gameHwnd = kGameWindow;
 	g_paintInGame = true;
 	g_menuVisible = true;
 	g_menuParked = false;
@@ -954,6 +954,8 @@ int main(int argc, char** argv) {
 	Replace("GetAsyncKeyState", FakeAsyncKeyState);
 	Replace("GetForegroundWindow", FakeForegroundWindow);
 	Replace("IsWindow", FakeIsWindow);
+	Replace("FindWindowA", FakeFindWindowA);
+	ResolveGameWindow(GameWindowLookup::Refresh);
 	setvbuf(stdout, nullptr, _IONBF, 0);
 	g_self = GetModuleHandleW(nullptr);  // the fixture directory is the game root
 	g_run = true;

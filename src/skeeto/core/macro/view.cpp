@@ -131,7 +131,8 @@ void View::Capture(Studio& s) {
 void View::Input(Studio& s,Time now) {
     POINT point{};
     RECT client{};
-    if (!GetCursorPos(&point) || !ScreenToClient(g_gameHwnd,&point) || !GetClientRect(g_gameHwnd,&client)
+    const HWND game = ResolveGameWindow(GameWindowLookup::Published);
+    if (!GetCursorPos(&point) || !ScreenToClient(game,&point) || !GetClientRect(game,&client)
         || client.right<=0 || client.bottom<=0) return;
     int screenW=2*x+w,screenH=2*y+h;
     int px=MulDiv(MulDiv(point.x,screenW,client.right)-x,Width,w);

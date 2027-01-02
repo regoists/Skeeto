@@ -1,7 +1,6 @@
 #pragma once
 
 #include "bus/helpers/skeeto_engine_helpers.h"
-#include "bus/skeeto_game_window.h"
 #include "settings/skeeto_overlay_hud_settings.h"
 #include "view/skeeto_xhair_style.h"
 #include <Windows.h>
@@ -19,7 +18,6 @@ extern void* g_engine;
 
 void Log(const char* fmt, ...);
 void CrashMark(int bc);
-HWND FindGameWindow();
 bool SkeetoFeaturesOn();
 bool HudCustomHidden();
 bool HudMenuPage(int page);
