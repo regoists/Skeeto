@@ -8,6 +8,7 @@
 #include "hud/world/skeeto_map_hud.h"
 #include "hud/satellite/skeeto_revive_hud.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "platform/skeeto_game_paths.h"
 #include "bus/helpers/skeeto_interfaces.h"
 #include "bus/helpers/skeeto_engine_commands.h"
 #include "bus/helpers/skeeto_hud_mat_cache.h"

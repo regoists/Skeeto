@@ -1,4 +1,5 @@
 #include "clientux/system/skeeto_cfg_override_impl.h"
+#include "platform/skeeto_game_paths.h"
 #include "bus/helpers/skeeto_cvar.h"
 #include "bus/helpers/skeeto_engine_commands.h"
 #include "bus/skeeto_feature_gate.h"
@@ -9,8 +10,6 @@
 #include <cstdlib>
 #include <cstdio>
 #include <cstring>
-
-extern char g_gameL4d2Dir[MAX_PATH];
 
 static constexpr int kCfgOvMaxFileBytes = 64 * 1024;
 static constexpr int kCfgOvMaxTracked = 96;

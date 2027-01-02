@@ -1,6 +1,7 @@
 """Launch overrides, bounded language discovery and challenge commands on x86."""
 import _fixture_paths
 from pathlib import Path
+from shutil import copyfile
 from tempfile import TemporaryDirectory
 
 from skeeto_core_paths import locate
@@ -15,8 +16,16 @@ def main():
         challenge = block(dispatch, r"^static void MainUiPlayCurrentMutation\(")
         source = write_cpp(folder / "test.cpp", test.replace("PRODUCTION_CHALLENGE", challenge))
         exe = folder / "test.exe"
-        compile_cpp([source, locate("skeeto_launch_options.cpp")], exe, includes=[CORE],
+        compile_cpp([source, locate("skeeto_launch_options.cpp"), locate("skeeto_game_paths.cpp")], exe, includes=[CORE],
                     flags=("/O2", "/MT", *CPP17), libs=["shell32.lib"])
+
+        # The fixture starts in the directory containing its executable.
+        check_fixture(exe, "root")
+        for relative, case in (("plugins", "root"), ("game root/bin/neko/plugins", "nested")):
+            copy = folder / relative / exe.name
+            copy.parent.mkdir(parents=True)
+            copyfile(exe, copy)
+            check_fixture(copy, case)
 
         # Exercise real Windows quoting and switch boundaries in fresh processes.
         check_fixture(exe, "late")

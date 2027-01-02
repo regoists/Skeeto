@@ -1,4 +1,5 @@
 #include "shared/skeeto_runtime.h"
+#include "platform/skeeto_game_paths.h"
 #include <Windows.h>
 #include <atomic>
 #include <cstdarg>

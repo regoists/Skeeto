@@ -1,5 +1,6 @@
 #include "bus/commands/skeeto_skcmd_decls.h"
 #include "bus/helpers/skeeto_cvar.h"
+#include "platform/skeeto_game_paths.h"
 #include "bus/helpers/skeeto_engine_commands.h"
 #include "menu/pages/skeeto_cfg_override_menu.h"
 #include "settings/skeeto_settings_registry.h"
@@ -8,7 +9,7 @@
 #include <string>
 #include <vector>
 
-char g_gameL4d2Dir[MAX_PATH] = ".";
+const char* const g_gameL4d2Dir = ".";
 int g_menuPage = kMenuPageCfgOverride, g_menuSub = 0;
 void* g_cvar = nullptr;
 static int saves, selection;

@@ -120,6 +120,8 @@
 #include "view/skeeto_xhair_palette.h"
 #include "view/skeeto_xhair_surface.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "platform/skeeto_game_paths.h"
+#include "bus/helpers/skeeto_particle_api.h"
 #include "bus/helpers/skeeto_engine_client.h"
 #include "bus/helpers/skeeto_player_info.h"
 #include "bus/helpers/skeeto_entity.h"
@@ -293,9 +295,6 @@
 #include "settings/skeeto_viewmodel_settings.h"
 #include "view/skeeto_viewmodel_io.h"
 #include "view/skeeto_viewmodel_runtime.h"
-
-using DispatchParticleFn = void(__cdecl*)(const char*, float*, float*, int, int, int);
-using PrecacheParticleFn = int(__cdecl*)(const char*);
 
 #include "shared/skeeto_fcvar_bits.h"
 
@@ -592,20 +591,10 @@ void ElimOnMissionLost() {
 		ElimResetCounts();
 }
 
-char g_gameL4d2Dir[MAX_PATH]{}; // .../Left 4 Dead 2/left4dead2
-
 static void SettingsFilePath(char* out, size_t n) {
 	char dir[MAX_PATH]{};
 	SkeetoGameRoot(dir, sizeof(dir));
 	snprintf(out, n, "%s\\skeeto_setting.ini", dir[0] ? dir : ".");
-}
-
-static void ResolveGameDir() {
-	g_gameL4d2Dir[0] = 0;
-	char mod[MAX_PATH]{};
-	SkeetoGameRoot(mod, sizeof(mod));
-	if (!mod[0]) return;
-	snprintf(g_gameL4d2Dir, sizeof(g_gameL4d2Dir), "%s\\left4dead2", mod);
 }
 
 // =============================================================================
@@ -2347,14 +2336,6 @@ static void CrashInstallFilter() {
 	Log("crash filter installed prev=%p", (void*)g_prevCrashFilter);
 }
 
-void SkeetoGameRoot(char* out, size_t n) {
-	out[0] = 0;
-	if (!g_self || n < 8) return;
-	wchar_t root[SKT_PATH_CAP]{};
-	if (SktModuleRoot(g_self, false, root))
-		WideCharToMultiByte(CP_ACP, 0, root, -1, out, (int)n, nullptr, nullptr);
-}
-
 static DWORD WINAPI MainThread(LPVOID) {
 	if (!SktBootstrapPinOwner()) { g_run = false; SktBootstrapAbandon(); return 0; }
 	g_clientUiStopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
@@ -2367,7 +2348,7 @@ static DWORD WINAPI MainThread(LPVOID) {
 	SktJoinPath(bootRoot, L"left4dead2\\skeeto\\fpb\\profiles.ini", g_fpbPath);
 	EscUiConfigStartupLoad(bootRoot); // Win32-only, before ready; missing document creates no directory.
 	skmacro::Startup(bootRoot);
-	ResolveGameDir();
+	InitGamePaths(bootRoot);
 	LoadSettings(); // Read the saved startup policy before native Necola can run.
 	char settingsPath[MAX_PATH]{};
 	SettingsFilePath(settingsPath, sizeof(settingsPath));

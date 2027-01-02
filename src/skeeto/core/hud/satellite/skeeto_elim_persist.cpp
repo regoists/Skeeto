@@ -1,4 +1,5 @@
 #include "hud/satellite/skeeto_elim_persist.h"
+#include "platform/skeeto_game_paths.h"
 #include "shared/skeeto_runtime.h"
 
 #include <Windows.h>

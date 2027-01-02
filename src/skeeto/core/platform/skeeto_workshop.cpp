@@ -1,4 +1,5 @@
 #include "shared/ui_ids/system.generated.h"
+#include "platform/skeeto_game_paths.h"
 #include "platform/skeeto_workshop.h"
 #include "bus/skeeto_game_window.h"
 #include "shared/skeeto_runtime.h"
@@ -1082,4 +1083,3 @@ void SkeetoWorkshopUpdateShutdown() {
 	g_wsUpdateStop.store(true, std::memory_order_relaxed);
 	if (g_wsUpdateThread) { CloseHandle(g_wsUpdateThread); g_wsUpdateThread = nullptr; }
 }
-

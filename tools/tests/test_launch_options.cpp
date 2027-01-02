@@ -4,12 +4,14 @@
 #include <initializer_list>
 #include <cstring>
 #include "platform/skeeto_launch_options.h"
+#include "platform/skeeto_game_paths.h"
 
 static DWORD now = 0u - 500u; // First retry is due at tick zero.
 #define GetTickCount() ::now
 #include "menu/shell/skeeto_menu_language.cpp"
 #undef GetTickCount
 
+HMODULE g_self = nullptr;
 int g_uiLang = 0;
 std::atomic_bool g_run{true};
 wchar_t g_botNameMenuStatus[128]{};
@@ -88,9 +90,29 @@ static void CheckDiscovery(bool missing) {
 	assert(reads == 20 && g_uiEnglish.load() != missing && invalidations == int(!missing));
 }
 
+static void CheckPaths(const wchar_t* relativeRoot) {
+	wchar_t root[MAX_PATH]{};
+	const DWORD size = GetFullPathNameW(relativeRoot, MAX_PATH, root, nullptr);
+	assert(size && size < MAX_PATH);
+	char expected[MAX_PATH]{}, actual[MAX_PATH]{};
+	assert(WideCharToMultiByte(CP_ACP, 0, root, -1, expected, MAX_PATH, nullptr, nullptr));
+	assert(!g_gameL4d2Dir[0]);
+	g_self = GetModuleHandleW(nullptr);
+	SkeetoGameRoot(actual, sizeof(actual));
+	assert(!std::strcmp(actual, expected));
+	InitGamePaths(root);
+	strcat_s(expected, "\\left4dead2");
+	assert(!std::strcmp(g_gameL4d2Dir, expected));
+}
+
 int main(int argc, char** argv) {
 	assert(argc > 1);
 	const auto is = [&](const char* name) { return !std::strcmp(argv[1], name); };
+	if (is("root") || is("nested")) {
+		CheckPaths(is("nested") ? L"..\\..\\.." : L".");
+		printf("PASS game directory %s\n", argv[1]);
+		return 0;
+	}
 	const auto launch = ReadLaunchOptions();
 	UiLanguageInit(launch.language);
 	assert(CmdLineHasFlag("-sw") == is("english") && CmdLineHasFlag("-vulkan") == is("other"));

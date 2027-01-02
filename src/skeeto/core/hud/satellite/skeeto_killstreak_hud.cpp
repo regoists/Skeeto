@@ -6,6 +6,7 @@
 #include "hud/satellite/skeeto_killstreak_hud_externs.h"
 #include "settings/skeeto_settings_registry.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "platform/skeeto_game_paths.h"
 #include "bus/helpers/skeeto_engine_client.h"
 #include "bus/skeeto_feature_gate.h"
 #include "platform/skeeto_game_files.h"

@@ -87,7 +87,7 @@ sites. Check the source for pointer escapes, registered setting fields, atomics,
 inlining, thread handoffs and teardown before assigning ownership. Two files can
 belong to one feature, and one file can run on several threads.
 
-Use `--check launch-options` for actual Windows argument parsing, override precedence, bounded language discovery across tick wrap, and challenge-mode command validation.
+Use `--check launch-options` for root and nested game paths, actual Windows argument parsing, override precedence, bounded language discovery across tick wrap, and challenge-mode command validation.
 
 Use `--check engine-dispatch` to link the actual command and event adapters against synthetic x86 interfaces. The negative control rejects command dispatch if the intended entry is unavailable.
 

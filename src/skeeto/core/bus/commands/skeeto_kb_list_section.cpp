@@ -1,4 +1,5 @@
 #include "bus/commands/skeeto_kb_list_section.h"
+#include "platform/skeeto_game_paths.h"
 #include "shared/skeeto_runtime.h"
 #include "bus/skeeto_paint_snapshot.h"
 #include "bus/commands/skeeto_kb_list_bus_externs.h"

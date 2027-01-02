@@ -26,6 +26,4 @@ bool HitModeSiAllowed();
 bool HitModeCiAllowed();
 
 extern CRITICAL_SECTION g_fxHpCs;
-using DispatchParticleFn = void(__cdecl*)(const char*, float*, float*, int, int, int);
-extern DispatchParticleFn g_dispatch;
 const char* NormSoundSample(const char* relativePath);

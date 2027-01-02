@@ -6,6 +6,7 @@
 
 #include "bus/helpers/skeeto_memread.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "platform/skeeto_game_paths.h"
 #include "bus/helpers/skeeto_engine_client.h"
 #include "bus/helpers/skeeto_entity.h"
 #include "bus/helpers/skeeto_engine_view.h"

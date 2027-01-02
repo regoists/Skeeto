@@ -1,4 +1,5 @@
 #include "bus/helpers/skeeto_weapon_readout.h"
+#include "platform/skeeto_game_paths.h"
 #include "bus/helpers/skeeto_engine_client.h"
 #include "bus/helpers/skeeto_entity.h"
 #include "bus/helpers/skeeto_interfaces.h"

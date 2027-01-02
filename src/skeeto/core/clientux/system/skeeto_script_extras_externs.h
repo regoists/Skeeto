@@ -16,4 +16,3 @@ extern bool g_optJockeyLeap;
 extern int g_parryFlashDurationTenths;
 
 // Loose parry cues are scanned under the game directory (def in client_runtime).
-extern char g_gameL4d2Dir[];

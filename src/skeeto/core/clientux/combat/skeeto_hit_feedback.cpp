@@ -17,6 +17,7 @@
 #include "settings/skeeto_hud_visibility.h"
 #include "bus/engine/skeeto_netvars.h"
 #include "hud/satellite/skeeto_hud.h"
+#include "bus/helpers/skeeto_particle_api.h"
 #include "bus/helpers/skeeto_engine_client.h"
 #include "bus/helpers/skeeto_player_info.h"
 #include "bus/helpers/skeeto_entity.h"

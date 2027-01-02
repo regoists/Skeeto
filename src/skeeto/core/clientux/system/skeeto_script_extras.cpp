@@ -1,4 +1,5 @@
 #include "clientux/combat/skeeto_attack_attribution.h"
+#include "platform/skeeto_game_paths.h"
 #include "bus/helpers/skeeto_engine_client.h"
 #include "bus/helpers/skeeto_player_info.h"
 #include "bus/helpers/skeeto_recv_table.h"

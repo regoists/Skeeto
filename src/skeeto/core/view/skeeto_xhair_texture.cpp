@@ -4,6 +4,7 @@
 #include "view/skeeto_xhair_runtime_state.h"
 #include "view/skeeto_tps_aim.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "platform/skeeto_game_paths.h"
 #include "bus/helpers/skeeto_engine_client.h"
 #include "bus/helpers/skeeto_interfaces.h"
 #include "bus/helpers/skeeto_hud_mat_cache.h"
@@ -12,8 +13,6 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
-
-extern char g_gameL4d2Dir[];
 
 char g_texXhairList[kTexXhairMax][80]{};
 int g_texXhairCount = 0;

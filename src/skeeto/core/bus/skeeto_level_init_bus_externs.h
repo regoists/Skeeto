@@ -13,7 +13,6 @@ extern void* g_hookServerLevelInit;
 extern void* g_hookServerLevelShutdown;
 extern bool g_serverLevelHookLogged;
 extern std::atomic_bool g_overlayBoundaryClearPending;
-extern char g_gameL4d2Dir[];
 
 void MainUiConsumeExpertPending();
 void MainUiQuickTestLoadoutLevelInit(const char* mapName);

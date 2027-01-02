@@ -517,6 +517,7 @@
     <!-- core/panels/ -->
     <!-- core/panels/art/ -->
     <!-- core/platform/ -->
+    <ClCompile Include="core\platform\skeeto_game_paths.cpp" />
     <ClCompile Include="core\platform\skeeto_inline_edit.cpp" />
     <ClCompile Include="core\platform\skeeto_inline_edit_paint.cpp" />
     <ClCompile Include="core\platform\skeeto_launch_options.cpp" />

@@ -1,4 +1,5 @@
 #include "chapstats/skeeto_chapstats_score_config.h"
+#include "platform/skeeto_game_paths.h"
 
 #include "chapstats/skeeto_chapstats_model.h"
 #include "shared/skeeto_runtime.h"

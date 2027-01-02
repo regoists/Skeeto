@@ -31,6 +31,7 @@
 #include "settings/skeeto_settings_save_schedule.h"
 #include "settings/skeeto_settings_writer.h"
 #include "shared/skeeto_runtime.h"
+#include "platform/skeeto_game_paths.h"
 #include "menu/shell/art/skeeto_menu_themes.h"
 #include "menu/shell/skeeto_menu_input_bus_externs.h"
 #include "menu/shell/skeeto_menu_discovery_host.h"

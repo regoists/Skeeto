@@ -19,6 +19,7 @@
 #include "ui_main/skeeto_mainui_background.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "platform/skeeto_game_paths.h"
 #include "bus/helpers/skeeto_engine_client.h"
 #include "bus/helpers/skeeto_interfaces.h"
 #include "bus/skeeto_feature_gate.h"
@@ -30,8 +31,6 @@
 #include "shared/ui_ids/main.generated.h"
 #include "ui_main/skeeto_mainui_paint.h"
 #include "ui_main/skeeto_mainui_shell_state.h"
-
-extern char g_gameL4d2Dir[];
 
 std::atomic_bool g_backgroundCoreInitialized{false};
 std::atomic_bool g_backgroundShutdownPending{false};

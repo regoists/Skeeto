@@ -1,4 +1,6 @@
 #include "clientux/system/skeeto_catalog_precache.h"
+#include "platform/skeeto_game_paths.h"
+#include "bus/helpers/skeeto_particle_api.h"
 #include "bus/helpers/skeeto_engine_client.h"
 #include "bus/helpers/skeeto_interfaces.h"
 #include "bus/skeeto_feature_gate.h"
