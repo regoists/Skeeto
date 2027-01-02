@@ -3,6 +3,9 @@
 Extract the actual functions; engine/input/draw boundaries are counted stubs.
 Analytic sweeps exercise the real predictor separately from the Paint lifecycle.
 This does not measure native TraceRay cost or in-game FPS.
+
+With full history, --source-ref 33ce5646 --case unaccepted-release reproduces
+the pre-fix release. The same case passes on the last monolith at 09fc8d18.
 """
 import _fixture_paths
 from pathlib import Path
@@ -15,9 +18,10 @@ import tempfile
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-from skeeto_core_paths import CLIENT_RUNTIME, locate
+from skeeto_core_paths import CLIENT_RUNTIME, CORE, locate
 
-BASELINE_PROXY = "src/skeeto/core/bus/skeeto_proxy.cpp"
+# Historical revisions with the whole preview implementation predate the bus/ layout.
+BASELINE_PROXY = "src/skeeto/core/skeeto_proxy.cpp"
 
 
 def function(source: str, name: str) -> str:
@@ -41,19 +45,39 @@ PRELUDE = r'''
 #include <cstring>
 #include <cstddef>
 #include <string>
+'''
+
+# The historical monolith used four individual globals. Exercise it through
+# the same input sequences as the current owner for --source-ref red runs.
+LEGACY = r'''
 using DWORD = uint32_t;
 using LONG = int32_t;
 constexpr int VK_LBUTTON = 1;
 enum { kThrowStyleClassic, kThrowStyleBeam, kThrowStyleHelix, kThrowStyleTunnel, kThrowStyleCount };
+static struct { bool enabled, onAttack; int style, hz; } s_throwLand{true, true, LEGACY_STYLE, 0};
+static bool& g_optClientThrowLand = s_throwLand.enabled;
+static bool& g_throwLandOnAttack = s_throwLand.onAttack;
+static int& g_throwLandStyle = s_throwLand.style;
+static int& g_throwLandHz = s_throwLand.hz;
+static std::atomic_bool g_throwLandReset{true};
+static std::atomic<DWORD> g_spawnQuietUntil{0};
+'''
+
+HEADERS = r'''
+#include "clientux/system/skeeto_throw_land.h"
+#include "menu/shell/skeeto_menu_page.h"
+#include "settings/skeeto_settings_registry.h"
+#define GetTickCount FixtureTick
+#define GetAsyncKeyState FixtureButton
+'''
+
+STUBS = r'''
 constexpr int kThrowPathMax = 128;
 constexpr DWORD kThrowLingerMs = 4000;
 constexpr int kHazMolotov = 1, kHazBileGround = 2;
-static bool g_optClientThrowLand = true, g_optHideAllWorldHud = false, g_optPauseSampling = false;
-static int g_throwLandHz = 0;
-static bool g_throwLandOnAttack = true;
+static bool g_optHideAllWorldHud = false, g_optPauseSampling = false;
 static bool g_menuVisible = false, g_menuParked = false;
-static std::atomic_bool g_run{true}, g_paintInGame{true}, g_throwLandReset{true};
-static DWORD g_spawnQuietUntil=0;
+static std::atomic_bool g_run{true}, g_paintInGame{true};
 static std::atomic<DWORD> g_paintLastDtMs{8};
 static std::atomic<int> g_dbgLifeState{0};
 static void* g_trace = (void*)1;
@@ -63,7 +87,7 @@ static unsigned epoch = 1;
 static bool pressed = false, classReady = true, failPrediction = false, eyeReady = true;
 static bool hazardWanted = false, quiet = false, feature = true;
 static float angle = 0.f, nativeGravity = 800.f;
-struct Counts { unsigned polls=0, views=0, inputs=0, classes=0, sims=0, projects=0, lines=0, fills=0, hazards=0; };
+struct Counts { unsigned polls=0, views=0, inputs=0, classes=0, sims=0, projects=0, lines=0, fills=0, hazards=0, hazardChecks=0; };
 static Counts calls;
 struct Pawn { int weapon; float origin[3], view[3], velocity[3]; };
 static Pawn pawn{3, {0.f,0.f,0.f}, {0.f,0.f,64.f}, {0.f,0.f,0.f}};
@@ -101,7 +125,7 @@ static const char* EntNetClassName(int index) {
 }
 static void EngGetViewAngles(float* a) { ++calls.views; a[0]=0;a[1]=angle;a[2]=0; }
 static bool LocalEyePos(float* eye) { ++calls.inputs;std::memcpy(eye,pawn.view,12);return eyeReady; }
-static bool HazHudThrowNotifyWanted() { return hazardWanted; }
+static bool HazHudThrowNotifyWanted() { ++calls.hazardChecks;return hazardWanted; }
 static void HazHudOnThrow(int,const float*,float) { ++calls.hazards; }
 static bool MenuEnsureSurf() { return true; }
 static bool SurfGetScreenSize(int* w,int* h) { *w=1280;*h=1080;return true; }
@@ -147,7 +171,6 @@ static std::atomic<DWORD> g_renderProbeUntil{0};
 static int g_renderProbeQpcFreq=0;
 struct LARGE_INTEGER { long long QuadPart; };
 static void QueryPerformanceCounter(LARGE_INTEGER*) {}
-static struct { std::atomic<unsigned> simulations{},lastTraces{},maxTraces{},lastCandidates{},limited{},probeMaxUs{}; } g_throwPredictDiag;
 struct TraceResultPod {
     float fraction=1.f,endpos[3]{},planeNormal[3]{};
     bool startsolid=false,allsolid=false;
@@ -187,6 +210,57 @@ struct ClientUxThrowTrace {
 '''
 
 PREDICT_CASES = r'''
+    run("settings",[] {
+        constexpr char defaults[] =
+            "client_throw_land=0\nclient_throw_land_style=1\n"
+            "client_throw_land_hz=0\nclient_throw_land_on_attack=1\n";
+        static SkeetoSettingsSnapshot out;
+        SkeetoSettingsResetAll();
+        require(SkeetoSettingsSaveAll(out) && out.Size()==sizeof(defaults)-1 &&
+                !memcmp(defaults,out.Data(),out.Size()),"registered defaults and save order are stable");
+        require(g_throwLandReset.exchange(false),"settings reset invalidates any pending throw");
+        ThrowLandToggleEnabled();
+        require(g_throwLand.enabled && !g_throwLandReset,"enable leaves a fresh preview alone");
+        for (int i=-1;i<=kThrowStyleCount;++i) {
+            char setting[64];std::snprintf(setting,sizeof(setting),"client_throw_land_style=%d",i);
+            SkeetoSettingsLoadLine(setting);
+            require(g_throwLand.style==(i>=0&&i<4?i:1),"preserve supported styles and fall back to beam");
+        }
+        for (int hz:{0,9,10,19,33,60,61}) {
+            char setting[64];std::snprintf(setting,sizeof(setting),"client_throw_land_hz=%d",hz);
+            SkeetoSettingsLoadLine(setting);
+            require(g_throwLand.hz==(hz>=10&&hz<=60?hz:0),"arbitrary supported rates survive ini load");
+        }
+        SkeetoSettingsLoadLine("client_throw_land_hz=19");
+        ThrowLandCycleRefreshHz(-1);require(g_throwLand.hz==10,"previous rate from custom value");
+        ThrowLandCycleRefreshHz(1);require(g_throwLand.hz==20,"next rate from menu step");
+        ThrowLandCycleStyle(-1);ThrowLandCycleStyle(-1);
+        require(g_throwLand.style==3&&!g_throwLandReset,"style and rate preserve live preview");
+        ThrowLandToggleShowMode();
+        require(!g_throwLand.onAttack&&g_throwLandReset.exchange(false),"show mode invalidates held input");
+        ThrowLandToggleEnabled();
+        require(!g_throwLand.enabled&&g_throwLandReset.exchange(false),"disable invalidates held input");
+        g_throwPredictDiag.probeMaxUs=70;g_throwPredictDiag.simulations=9;g_throwPredictDiag.maxTraces=5;
+        ThrowLandBeginProbe();
+        require(!g_throwLandDiagnostics.probeMaxUs && g_throwLandDiagnostics.simulations==9 &&
+                g_throwLandDiagnostics.maxTraces==5,"probe start resets only its timing peak");
+    });
+    run("pending-throw",[] {
+        hazardWanted=true;pressed=true;frame();
+        ThrowLandToggleEnabled();frame();ThrowLandToggleEnabled();releaseThrow();
+        require(!calls.hazards,"a disabled throw cannot be accepted after reopening");
+        weapons[pawn.weapon]={};pressed=true;frame();
+        ThrowLandToggleShowMode();releaseThrow();
+        require(!calls.hazards,"changing show mode discards the pending throw");
+        weapons[pawn.weapon]={};pressed=true;frame();
+        ThrowLandCycleStyle(1);ThrowLandCycleRefreshHz(1);releaseThrow();
+        require(calls.hazards==1,"style and refresh changes preserve the pending throw");
+    });
+    run("world-entry",[] {
+        ThrowLandOnWorldEnter(tick);frame(2999);
+        require(!calls.polls&&!calls.classes&&!calls.inputs&&!calls.sims,"world entry skips all queries for 3s");
+        frame(1);require(calls.sims==1,"world entry resumes at the original deadline");
+    });
     run("ballistics",[] {
         using namespace physics;
         float eye[]={0,0,64},ang[3]{},vel[3]{},land[3]{},points[kThrowPathMax][3]{},time=0;
@@ -232,8 +306,8 @@ static void require(bool ok,const char* message) {
 static void reset() {
     ++epoch;g_throwLandReset=true;tick=10000;pressed=false;classReady=true;eyeReady=true;
     pawn.weapon=3;angle=0;failPrediction=false;hazardWanted=false;quiet=false;feature=true;
-    g_optClientThrowLand=true;g_throwLandHz=0;g_optHideAllWorldHud=false;g_optPauseSampling=false;
-    g_throwLandOnAttack=false;weaponMissing=false;g_offThrowTime=offsetof(Weapon,throwTime);g_handleLookupState=1;
+    s_throwLand.enabled=true;s_throwLand.hz=0;g_optHideAllWorldHud=false;g_optPauseSampling=false;
+    s_throwLand.onAttack=false;weaponMissing=false;g_offThrowTime=offsetof(Weapon,throwTime);g_handleLookupState=1;
     for(auto& weapon:weapons)weapon={};
     g_menuVisible=false;g_menuParked=false;g_run=true;g_paintInGame=true;g_dbgLifeState=0;
     g_spawnQuietUntil=0;g_paintLastDtMs=8;calls={};
@@ -242,14 +316,15 @@ static void frame(unsigned advance=10) { tick+=advance;FrameDriver(); }
 static void releaseThrow() { pressed=false;weapons[pawn.weapon].throwTime=10.2f;frame(); }
 int main(int argc,char** argv) {
     const std::string selected=argc>1?argv[1]:"all";
+    bool ran=false;
     auto run=[&](const char* name,auto body) {
         if (selected!="all" && selected!=name) return;
-        reset();const unsigned before=failures;body();
+        ran=true;reset();const unsigned before=failures;body();
         std::printf("%s %s\n",failures==before?"PASS":"FAIL",name);
     };
     run("off",[] {
-        g_optClientThrowLand=false;for(int i=0;i<100;++i)frame();
-        require(!calls.classes&&!calls.views&&!calls.inputs&&!calls.sims&&!calls.projects,"off path does no module work");
+        s_throwLand.enabled=false;g_optHideAllWorldHud=true;for(int i=0;i<100;++i)frame();
+        require(!calls.classes&&!calls.views&&!calls.inputs&&!calls.sims&&!calls.projects&&!calls.hazardChecks,"off path does no module work");
     });
     run("nonthrow",[] {
         pawn.weapon=6;frame();calls={};for(int i=0;i<600;++i)frame();
@@ -290,7 +365,7 @@ int main(int argc,char** argv) {
         }
     });
     run("attack-display",[] {
-        g_throwLandOnAttack=true;hazardWanted=true;frame();
+        s_throwLand.onAttack=true;hazardWanted=true;frame();
         require(!calls.views&&!calls.inputs&&!calls.sims&&!calls.projects,"attack-only mode skips launch sampling and prediction while merely holding");
         pressed=true;calls={};frame();require(calls.sims==1&&calls.projects>0,"holding LMB shows the live preview");
         calls={};releaseThrow();require(calls.hazards==1&&!calls.projects&&!calls.sims,"release hides the trajectory immediately while accepted throw still notifies hazards");
@@ -307,7 +382,7 @@ int main(int argc,char** argv) {
     });
     run("rates",[] {
         for(int hz:{10,20,25,30,60}) for(bool moving:{false,true}) {
-            reset();g_throwLandHz=hz;frame(1);calls={};
+            reset();s_throwLand.hz=hz;frame(1);calls={};
             for(int i=0;i<1000;++i){if(moving)angle+=0.5f;frame(1);}
             const unsigned gap=(1000u+hz-1u)/hz;
             require(calls.sims==1000u/gap,"selected rate governs steady and moving aim, rounded up without overshooting");
@@ -317,11 +392,11 @@ int main(int argc,char** argv) {
         }
     });
     run("rate-change",[] {
-        frame();calls={};g_throwLandHz=60;frame(17);
+        frame();calls={};s_throwLand.hz=60;frame(17);
         require(calls.sims==1,"higher rate takes effect immediately without resetting the preview");
-        calls={};g_throwLandHz=10;frame(99);require(!calls.sims,"lower rate is respected immediately");
+        calls={};s_throwLand.hz=10;frame(99);require(!calls.sims,"lower rate is respected immediately");
         frame(1);require(calls.sims==1,"lower rate resumes at its interval");
-        g_throwLandHz=0;calls={};frame(149);require(!calls.sims,"returning to default restores stable-aim throttling");
+        s_throwLand.hz=0;calls={};frame(149);require(!calls.sims,"returning to default restores stable-aim throttling");
         frame(1);require(calls.sims==1,"default stable aim refreshes at 150 ms");
     });
     run("failure",[] {
@@ -355,17 +430,17 @@ int main(int argc,char** argv) {
         require(!calls.projects&&!calls.sims,"wrapped linger expires exactly once");
     });
     run("visibility",[] {
-        g_optHideAllWorldHud=true;frame();require(!calls.sims&&!calls.inputs,"hidden world HUD without a consumer does no sampling");
+        g_optHideAllWorldHud=true;frame();require(!calls.sims&&!calls.inputs&&calls.hazardChecks==1,"hidden world HUD without a consumer does no sampling");
         hazardWanted=true;pressed=true;calls={};frame(100);
-        require(calls.sims==1&&!calls.projects,"hazard consumer keeps data but hidden HUD does not draw");
+        require(calls.sims==1&&!calls.projects&&calls.hazardChecks==1,"hazard consumer keeps data but hidden HUD does not draw");
         releaseThrow();require(calls.hazards==1,"hidden HUD still notifies enabled hazard consumer");
-        g_optPauseSampling=true;calls={};frame(100);require(!calls.sims&&!calls.views&&!calls.inputs&&!calls.projects,"pause stops producer and drawing");
+        g_optPauseSampling=true;calls={};frame(100);require(!calls.sims&&!calls.views&&!calls.inputs&&!calls.projects&&!calls.hazardChecks,"pause stops producer and drawing");
     });
     run("lifecycle",[] {
         pressed=true;frame();releaseThrow();++epoch;pressed=false;calls={};frame();
         require(calls.sims==1&&!calls.hazards,"map boundary clears lock and held input");
-        pressed=true;frame();g_optClientThrowLand=false;g_throwLandReset=true;frame();
-        g_optClientThrowLand=true;pressed=false;calls={};frame();require(!calls.hazards,"off/on reset cannot commit a stale release");
+        pressed=true;frame();s_throwLand.enabled=false;g_throwLandReset=true;frame();
+        s_throwLand.enabled=true;pressed=false;calls={};frame();require(!calls.hazards,"off/on reset cannot commit a stale release");
     });
     run("inputs",[] {
         frame();eyeReady=false;calls={};frame(100);require(!calls.sims&&!calls.projects,"unavailable launch input invalidates the marker");
@@ -379,7 +454,7 @@ int main(int argc,char** argv) {
         for(int i=0;i<kThrowPathMax;++i){path[i][0]=i*4.f;path[i][1]=100.f;path[i][2]=1.f;}
         const unsigned bounds[]={127,635,329,349};
         for(int style=0;style<kThrowStyleCount;++style){
-            g_throwLandStyle=style;calls={};DrawFixture(path,kThrowPathMax,false);
+            s_throwLand.style=style;calls={};DrawFixture(path,kThrowPathMax,false);
             require(calls.projects==128&&calls.lines<=bounds[style]&&!calls.fills,"style has bounded projections/lines and partial path has no marker");
             std::printf("  style=%d projections=%u lines=%u bound=%u\n",style,calls.projects,calls.lines,bounds[style]);
             for(auto& p:path){p[2]=-1.f;}calls={};DrawFixture(path,kThrowPathMax,false);
@@ -392,6 +467,7 @@ int main(int argc,char** argv) {
             nativeGravity=gravity;require(ClientUxSvGravity()==gravity,"valid zero/small/reversed gravity is not replaced by 800");
         }
     });
+    if (!ran) { std::fprintf(stderr,"No throw preview case '%s' in this revision\n",selected.c_str());return 2; }
     std::printf("throw preview failures=%u\n",failures);
     return failures?1:0;
 }
@@ -405,35 +481,31 @@ def run() -> None:
     args = parser.parse_args()
     source = subprocess.check_output(["git", "show", f"{args.source_ref}:{BASELINE_PROXY}"], cwd=ROOT).decode("utf-8") if args.source_ref else CLIENT_RUNTIME.read_text(encoding="utf-8-sig")
     code = PRELUDE
-    if not args.source_ref:
+    linked = []
+    if args.source_ref:
+        style = re.search(r"^(?:static )?int g_throwLandStyle = ([^;]+);", source, re.M)
+        code += LEGACY.replace("LEGACY_STYLE", style[1] if style else "kThrowStyleClassic")
+    else:
         owner = locate("skeeto_throw_land.cpp").read_text(encoding="utf-8-sig")
         source += "\n" + owner
-    style = re.search(r"^(?:static )?int g_throwLandStyle = [^;]+;", source, re.M)
-    if not args.source_ref:
-        assert style and style.group().removeprefix("static ") == "int g_throwLandStyle = kThrowStyleBeam;", "initial style must be beam"
-        assert "v >= 0 && v < kThrowStyleCount ? v : kThrowStyleBeam;" in owner, "valid saved styles must be retained"
-        assert "bool g_optClientThrowLand = false;" in owner, "feature stays off by default"
-        assert "int g_throwLandHz = 0;" in owner, "refresh rate must default to the original adaptive cadence"
-        assert "bool g_throwLandOnAttack = true;" in owner, "attack-only display must be the initial default"
-        # The field table restores those initializers before the ini is read.
-        for row in ('SkeetoField("client_throw_land", g_optClientThrowLand)',
-                    'SkeetoField("client_throw_land_style", g_throwLandStyle)',
-                    'SkeetoField("client_throw_land_hz", g_throwLandHz)',
-                    'SkeetoField("client_throw_land_on_attack", g_throwLandOnAttack)'):
-            assert row in owner, f"missing persisted setting: {row}"
-        print("PASS defaults: beam, saved selection preserved, feature disabled", flush=True)
-    code += style.group() + "\n" if style else "static int g_throwLandStyle = kThrowStyleClassic;\n"
+        code += HEADERS
+        code += owner[owner.index("static DWORD g_spawnQuietUntil"):owner.index("void ClientUxPaintThrowLand(")]
+        code += owner[owner.index("static ThrowLandSettings s_throwLand"):owner.index("void ThrowLandBeginProbe(")]
+        code += function(owner, "ThrowLandBeginProbe")
+        code += owner[owner.index("static void ThrowLandInvalidatePreview("):]
+        linked = [locate("skeeto_settings_registry.cpp"), locate("skeeto_settings_fields.cpp")]
+    code += STUBS
     for name in ("ClientUxLocalThrowableKind", "ClientUxThrowAccepted", "ClientUxSvGravity", "HazHudThrowableKind", "ClientUxDrawStyledThrowPath", "ClientUxDrawThrowOverlay", "ClientUxPaintThrowLand"):
         if re.search(r"^(?:static )?[^\n]+\b" + name + r"\(", source, re.M):
             code += function(source, name)
-    caller = re.search(r"if \((g_optClientThrowLand[^\n]+)\)\s*ClientUxPaintThrowLand\(\);", source)
+    caller = re.search(r"if \((?:g_optClientThrowLand|g_throwLand\.enabled)[^\n]+\)\s*ClientUxPaintThrowLand\((?:worldHudVisible)?\);", source)
     assert caller, "production Paint must gate throwable work explicitly"
     code += "static void FrameDriver() { const bool worldHudVisible=!g_optHideAllWorldHud&&!g_optPauseSampling; " + caller.group() + " }\n"
     overlay = function(source, "ClientUxDrawThrowOverlay")
     has_now = "DWORD now" in overlay.split("{", 1)[0]
     code += "static void DrawFixture(const float path[][3],int n,bool landed) { float land[3]={100,100,1};ClientUxDrawThrowOverlay(land,path,n,false,1280,1080," + ("tick," if has_now else "") + "landed); }\n"
     if not args.source_ref:
-        constants = owner[owner.index("static constexpr float kThrowGravityScale"):owner.index("int ClientUxThrowEntityIndex(")]
+        constants = owner[owner.index("static constexpr float kThrowGravityScale"):owner.index("static int ClientUxThrowEntityIndex(")]
         filter_code = owner[owner.index("enum : unsigned {", owner.index("int ClientUxThrowEntityIndex(")):
                             owner.index("struct ClientUxThrowTrace {")]
         masks = "enum : unsigned { kMaskThrowSpawn=1, kMaskThrowLand=2 };\n"
@@ -448,7 +520,7 @@ def run() -> None:
         folder = Path(temp)
         cpp = write_cpp(folder / "fixture.cpp", code)
         exe = folder / "fixture.exe"
-        compile_cpp([cpp], exe, flags=('/O2', '/MT', *CPP17, '/W3', '/wd4505'))
+        compile_cpp([cpp, *linked], exe, includes=[CORE], flags=('/O2', '/MT', *CPP17, '/W3', '/wd4505'))
         check_fixture(exe, args.case)
 
 

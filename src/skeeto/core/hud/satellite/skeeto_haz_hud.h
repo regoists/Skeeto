@@ -2,6 +2,8 @@
 
 #include <Windows.h>
 
+enum : int { kHazMolotov = 1, kHazBileGround = 2, kHazSpitGround = 3 };
+
 void HazHudPaint();
 void HazHudResetPos();
 void HazHudClearZones();

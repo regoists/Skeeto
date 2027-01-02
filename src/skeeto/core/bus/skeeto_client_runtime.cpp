@@ -89,7 +89,6 @@
 #include "killfeed/skeeto_killfeed_types.h"
 #include "killfeed/skeeto_killfeed_mod_externs.h"
 #include "clientux/system/skeeto_tank_predict_externs.h"
-#include "clientux/system/skeeto_throw_land_externs.h"
 #include "bus/skeeto_hub_menu_externs.h"
 #include "hud/world/skeeto_world_notice.h"
 #include "hud/world/skeeto_tank_rock_notice.h"
@@ -387,10 +386,6 @@ void SurvivorGlowConfigChanged();
 
 void AdrenHudOnLocalUsed();
 
-void HazHudOnThrow(int kind, const float* land, float flightSec);
-bool HazHudThrowNotifyWanted();
-void HazHudClearZones();
-
 void HudPostMissionQuietBegin(const char* why);
 static void HudPostMissionQuietClear(const char* why);
 void HudMapEnterStableArm(const char* why);
@@ -542,7 +537,7 @@ static bool HudAnyCustomPaintWanted() {
 	if (g_optClientShellImpact || (g_optClientClankReload && ClientUxDelayedSfxPending())) return true;
 	if (g_optClientLowHealthCue || ClientUxScreenFadePending()) return true;
 	if (ScriptExtrasActive()) return true;
-	if (g_optClientThrowLand || TankRockPathEnabled() || CorpseMarkEnabled() || DownedMarkEnabled()
+	if (g_throwLand.enabled || TankRockPathEnabled() || CorpseMarkEnabled() || DownedMarkEnabled()
 		|| SiHeadMarkWanted()) return true;
 	if (g_optClientAcidOutline) return true;
 	if (g_optClientTongueCutHud) return true;
@@ -1942,8 +1937,8 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 			if (ClientUxScreenFadePending()) ClientUxPaintScreenFade();
 		}
 		// Throw-landing prediction (Trace) and the acid scan are paused with the HUDs.
-		if (g_optClientThrowLand && !g_optPauseSampling && (worldHudVisible || HazHudThrowNotifyWanted()))
-			ClientUxPaintThrowLand();
+		if (g_throwLand.enabled && !g_optPauseSampling)
+			ClientUxPaintThrowLand(worldHudVisible);
 		if (AcidOutlineWanted() && !g_optPauseSampling) ClientUxAcidOutlineScanTick();
 		if (worldHudVisible && AcidOutlineWanted()) ClientUxAcidOutlinePaint();
 		if (g_optClientNoCorpseSi || g_optClientNoCorpseCi)
@@ -2199,23 +2194,6 @@ static void InputFocusTick() {
 	const DWORD leftMs = g_focusLeftAt ? (GetTickCount() - g_focusLeftAt) : 0;
 	Log("input-focus restore foreground=%d focus=%d capture=%d ingame=%d left=%lums",
 		fgGame, focusGame, sample.capture != nullptr, int(g_paintInGame.load(std::memory_order_relaxed)), leftMs);
-}
-
-const wchar_t* ThrowLandStyleName() {
-	switch (g_throwLandStyle) {
-	case kThrowStyleBeam: return UiText(UiId::ThrowLandStyleBeam, L"光束");
-	case kThrowStyleHelix: return UiText(UiId::ThrowLandStyleHelix, L"螺旋轨道");
-	case kThrowStyleTunnel: return UiText(UiId::ThrowLandStyleTunnel, L"全息通道");
-	default: return UiText(UiId::ThrowLandStyleClassic, L"原版线条");
-	}
-}
-const wchar_t* ThrowLandStyleHint() {
-	switch (g_throwLandStyle) {
-	case kThrowStyleBeam: return UiText(UiId::ThrowLandBeamHint, L"    冰蓝软边包住白色亮芯，形成连续光束。");
-	case kThrowStyleHelix: return UiText(UiId::ThrowLandHelixHint, L"    青紫双色绕预测中心线盘旋，形成动态螺旋轨道。");
-	case kThrowStyleTunnel: return UiText(UiId::ThrowLandTunnelHint, L"    绿色截面环与边轨组成全息通道，中心线指示实际弹道。");
-	default: return UiText(UiId::ThrowLandClassicHint, L"    保留原来的细线与落点标记，画面最简洁。");
-	}
 }
 
 void MainUiMenuDiscoveryPump() { MenuDiscoveryPump(); }

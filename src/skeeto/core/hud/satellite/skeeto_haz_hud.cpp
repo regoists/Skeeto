@@ -1,5 +1,4 @@
 #include "hud/satellite/skeeto_haz_hud.h"
-#include "clientux/system/skeeto_throw_land.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "clientux/listen/skeeto_listen_local_externs.h"
 #include "hud/satellite/skeeto_hud.h"
@@ -38,7 +37,6 @@ int g_hazHudLayoutFont = 16;
 static unsigned long g_hazHudFontId = 0;
 static int g_hazHudFontTall = 0;
 static constexpr int kHazZoneMax = 8;
-// kHazMolotov / kHazBileGround / kHazSpitGround — see skeeto_throw_land.h
 struct HazZoneSlot {
 	int type = 0;
 	float end = 0.f;
