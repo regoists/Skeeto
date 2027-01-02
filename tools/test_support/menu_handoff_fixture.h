@@ -1,4 +1,5 @@
 #pragma once
+#include "platform/skeeto_text_input.h"
 #include <atomic>
 #include <cassert>
 #include <cstdint>
@@ -77,7 +78,7 @@ static void MainUiEditorSuspendInput() {
 
 using MainUiTextRequest = unsigned;
 enum class MainUiTextResult { None, Accepted, Cancelled, Failed };
-static std::atomic_uint g_feedbackPickerText, activeTextTicket, dialogTextTicket;
+static std::atomic_uint g_feedbackPickerText;
 static struct { std::atomic<HWND> window; } profileDialog;
 static unsigned g_feedbackPickerGeneration;
 static wchar_t g_feedbackPickerQuery[65];
@@ -88,7 +89,10 @@ static void FeedbackPickerCollect() { g_feedbackPickerGeneration=DlcCatalogGener
 static MainUiTextResult MainUiServicesTakeText(unsigned request, wchar_t* text, int capacity) {
     assert(request==g_feedbackPickerText);
     ++reads;
-    if (result==MainUiTextResult::Accepted) wcscpy_s(text,capacity,L"role");
+    if (result==MainUiTextResult::Accepted) {
+        assert(sktext::Release(request));
+        wcscpy_s(text,capacity,L"role");
+    }
     return result;
 }
 

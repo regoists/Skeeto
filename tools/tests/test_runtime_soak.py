@@ -24,6 +24,7 @@ def main():
         write_cpp(folder / "world_lifecycle_production.inc", world.production_source())
         write_cpp(folder / "menu_handoff_production.inc", menu.production_source())
         sources = [Path(__file__).with_name(name) for name in ("runtime_soak.cpp", "runtime_soak_session.cpp")]
+        sources.append(CORE / "platform/skeeto_text_input.cpp")
         sources.extend(CORE / "settings" / f"skeeto_settings_{part}.cpp"
                        for part in ("fields", "registry", "file_save", "file_read"))
         exe = folder / "soak.exe"

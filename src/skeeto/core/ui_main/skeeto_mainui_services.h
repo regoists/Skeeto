@@ -82,11 +82,8 @@ bool MainUiServicesTestDialogActive();
 // Each editor/search owns its ticket; consuming/cancelling another ticket is inert.
 using MainUiTextRequest = unsigned;
 enum class MainUiTextResult { None, Accepted, Cancelled, Failed };
-// Inline and modal text entry share one exclusive ticket.
-MainUiTextRequest MainUiServicesReserveText();
 MainUiTextRequest MainUiServicesText(const wchar_t* seed,const char* caption,int limit=383);
 MainUiTextResult MainUiServicesTakeText(MainUiTextRequest request,wchar_t* text,int cap);
-void MainUiServicesCancelText(MainUiTextRequest request);
 
 // True only for this live text request's native top-level dialog.
 bool MainUiServicesTextOwnsWindow(MainUiTextRequest request,std::uintptr_t window);

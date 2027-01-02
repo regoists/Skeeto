@@ -1,7 +1,7 @@
 #include "macro/studio.h"
 #include "shared/ui_ids/macro.generated.h"
 #include "macro/skeeto_macro.h"
-#include "shared/skeeto_inline_edit.h"
+#include "platform/skeeto_inline_edit.h"
 #include <climits>
 
 namespace skmacro::editor {

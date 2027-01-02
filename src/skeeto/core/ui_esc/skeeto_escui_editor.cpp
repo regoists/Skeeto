@@ -1,3 +1,4 @@
+#include "platform/skeeto_text_input.h"
 #include "ui_esc/skeeto_escui_editor.h"
 #include "macro/skeeto_macro.h"
 #include "ui_esc/skeeto_escui_controls.h"
@@ -142,7 +143,7 @@ static void EscUiConfigPump(){
         else if(g_escUiEditing)g_escUiStatus=result==2?EscUiStatus::ProfileMissing:EscUiStatus::BadProfile;
     }else g_escUiStatus=result==1?(g_escUiIoKind==1?EscUiStatus::Saved:EscUiStatus::ProfileSaved):EscUiStatus::SaveError;
 }
-static void EscUiCancelText(){MainUiServicesCancelText(g_escUiTextRequest);g_escUiTextRequest=0;g_escUiTextIndex=-1;}
+static void EscUiCancelText(){sktext::Release(g_escUiTextRequest);g_escUiTextRequest=0;g_escUiTextIndex=-1;}
 static void EscUiAbortEditor(bool discard=false){
     EscUiCancelText();g_escUiEditing=g_escUiEditRequested=false;g_escUiDrag=g_escUiSliderDrag=-1;g_escUiPick=0;g_escUiFlyout=-1;g_escUiFlyoutPage=0;
     g_escUiConfirmProfile=g_escUiConfirmCurrent=false;g_escUiSeed=true;g_escUiTextDirty=true;

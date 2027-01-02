@@ -49,27 +49,42 @@ static void RestoreHome() {
 static void PickerFocus() {
     g_menuPage=kMenuPageFeedbackPicker;
     g_feedbackPickerGeneration=1;
-    g_feedbackPickerText=activeTextTicket=11;
-    dialogTextTicket=10; profileDialog.window=foreground=&dialog;
+    sktext::Start();
+    const auto first = sktext::Reserve();
+    assert(first);
+    g_feedbackPickerText=first;
+    sktext::DialogOpened(first+1);
+    profileDialog.window=foreground=&dialog;
     FeedbackPickerPump();
     assert(g_menuParked && reads==1); // Stale dialog.
-    dialogTextTicket=11; foreground=&other;
+    sktext::DialogClosed(); sktext::DialogOpened(first); foreground=&other;
     FeedbackPickerPump();
     assert(g_menuParked && reads==2); // Unrelated application.
-    foreground=&dialog; activeTextTicket=0;
+    foreground=&dialog; assert(sktext::Release(first));
     FeedbackPickerPump();
     assert(g_menuParked && reads==3); // Window outlives its cancelled ticket.
-    activeTextTicket=11;
+    assert(!sktext::Reserve());
+    sktext::DialogClosed();
+    const auto second = sktext::Reserve();
+    assert(second && second!=first);
+    g_feedbackPickerText=second;
+    sktext::DialogOpened(second);
     FeedbackPickerPump();
-    assert(!g_menuParked && g_feedbackPickerText==11 && reads==4);
+    assert(!g_menuParked && g_feedbackPickerText==second && reads==4);
     g_menuParked=true; result=MainUiTextResult::Accepted;
     FeedbackPickerPump();
     assert(!g_menuParked && !g_feedbackPickerText && !wcscmp(g_feedbackPickerQuery,L"role"));
     assert(collects==1 && reads==5);
     g_menuParked=true; g_menuPage=kMenuPageRoot;
-    g_feedbackPickerText=activeTextTicket=dialogTextTicket=12;
+    sktext::DialogClosed();
+    const auto third = sktext::Reserve();
+    assert(third && third!=second);
+    g_feedbackPickerText=third;
+    sktext::DialogOpened(third);
     FeedbackPickerPump();
-    assert(g_menuParked && !g_feedbackPickerText && !activeTextTicket && reads==5);
+    assert(g_menuParked && !g_feedbackPickerText && !sktext::Owns(third) && reads==5);
+    sktext::DialogClosed();
+    sktext::Stop();
 }
 
 int main() {

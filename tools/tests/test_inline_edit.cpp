@@ -5,7 +5,7 @@
 #include <cstdio>
 #include <cwchar>
 #include <thread>
-#include "shared/skeeto_inline_edit.h"
+#include "platform/skeeto_inline_edit.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 
 // Check the painted viewport and focus separately from native edit state.
@@ -26,20 +26,12 @@ static void paint(unsigned ticket) {
 
 #include "test_support/game_window_fixture.h"
 #include "test_support/private_desktop.h"
-static std::atomic_uint reserved{0};
-unsigned MainUiServicesReserveText() {
-    static unsigned next = 0;
-    unsigned empty = 0;
-    return reserved.compare_exchange_strong(empty, ++next) ? next : 0;
-}
-void MainUiServicesCancelText(unsigned ticket) {
-    reserved.compare_exchange_strong(ticket, 0);
-}
+#include "platform/skeeto_text_input.h"
 
 using namespace skedit;
 
 static HWND editor(unsigned ticket) {
-    assert(ticket && Active() && reserved == ticket);
+    assert(ticket && Active() && sktext::Owns(ticket));
     HWND child = GetFocus();
     wchar_t name[32]{};
     assert(child && IsChild(testGameWindow, child) && IsWindowUnicode(child));
@@ -64,13 +56,13 @@ static void exercise() {
         0, 0, 800, 600, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
     assert(testGameWindow && !IsWindowVisible(testGameWindow));
     SetFocus(nullptr);
-    assert(!Begin(L"no focus", 64) && !reserved && !Active());
+    assert(!Begin(L"no focus", 64) && !Active());
     SetFocus(testGameWindow);
     assert(GetFocus() == testGameWindow && !Active());
 
-    const auto foreign = MainUiServicesReserveText();
-    assert(!Begin(L"busy", 64) && reserved == foreign && !Active());
-    MainUiServicesCancelText(foreign);
+    const auto foreign = sktext::Reserve();
+    assert(!Begin(L"busy", 64) && sktext::Owns(foreign) && !Active());
+    assert(sktext::Release(foreign));
 
     auto a = Begin(L"队友", 64);
     HWND box = editor(a);
@@ -108,7 +100,7 @@ static void exercise() {
     expect(a, Result::Accepted, L"伤害HUD");
     expect(a, Result::Editing, L"伤害HUD");
     End(a);
-    assert(!Active() && !reserved && GetFocus() == testGameWindow);
+    assert(!Active() && !sktext::Owns(a) && GetFocus() == testGameWindow);
 
     auto b = Begin(L"", 64);
     box = editor(b);
@@ -134,36 +126,40 @@ static void exercise() {
     assert(!wcscmp(painted, full + 57));
     Suspend(b);
     paint(b);
-    assert(GetFocus() == testGameWindow && reserved == b); // Underlay cannot take focus back.
+    assert(GetFocus() == testGameWindow && sktext::Owns(b)); // Underlay cannot take focus back.
     SetFocus(box);
     SendMessageW(box, WM_KEYDOWN, VK_ESCAPE, 1);
     assert(Read(b, full, _countof(full)) == Result::Cancelled);
     assert(Read(b, full, _countof(full)) == Result::Editing);
     End(b);
-    assert(!Active() && !reserved && GetFocus() == testGameWindow);
+    assert(!Active() && !sktext::Owns(b) && GetFocus() == testGameWindow);
 
     // Simulate MenuForceClose on map change. The game thread owns the window.
     auto c = Begin(L"上一局", 64);
     box = editor(c);
     std::thread worker([&] { End(c); });
     worker.join();
-    assert(!Active() && !reserved && IsWindow(box));
+    assert(!Active() && !sktext::Owns(c) && IsWindow(box));
     assert(Read(c, stale, _countof(stale)) == Result::Failed);
     pump();
-    assert(!Active() && !reserved && !IsWindow(box) && GetFocus() == testGameWindow);
+    assert(!Active() && !sktext::Owns(c) && !IsWindow(box) && GetFocus() == testGameWindow);
     auto d = Begin(L"新一局", 64);
     assert(c != d);
     box = editor(d);
     End(c);
     expect(d, Result::Editing, L"新一局");
     assert(DestroyWindow(testGameWindow));
-    assert(!IsWindow(box) && !Active() && !reserved);
+    assert(!IsWindow(box) && !Active() && !sktext::Owns(d));
     End(d);
-    assert(!Active() && !reserved);
+    assert(!Active() && !sktext::Owns(d));
 }
 
 int main() {
     fixture::AttachPrivateDesktop();
+    assert(!sktext::Reserve());
+    sktext::Start();
     exercise();
+    sktext::Stop();
+    assert(!sktext::Reserve());
     puts("PASS inline EDIT focus, Unicode, IME, selection, limit, commit, cancel, ticket isolation and teardown");
 }

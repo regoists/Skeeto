@@ -1,4 +1,4 @@
-#include "ui_main/skeeto_inline_edit_state.h"
+#include "platform/skeeto_inline_edit_state.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include <algorithm>
 #include <cwchar>

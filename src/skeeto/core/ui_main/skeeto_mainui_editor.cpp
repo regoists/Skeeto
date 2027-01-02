@@ -5,7 +5,7 @@
 #include "ui_main/skeeto_mainui_layout.h"
 #include "ui_main/skeeto_mainui_skin.h"
 #include "ui_main/skeeto_mainui_slot_paint.h"
-#include "shared/skeeto_inline_edit.h"
+#include "platform/skeeto_inline_edit.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "shared/ui_ids/common.generated.h"
 #include "shared/ui_ids/main.generated.h"

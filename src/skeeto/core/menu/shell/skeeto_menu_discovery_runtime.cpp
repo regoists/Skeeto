@@ -8,7 +8,7 @@
 #include "menu/shell/skeeto_menu_pages.h"
 #include "menu/shell/skeeto_menu_discovery_host.h"
 #include "menu/shell/skeeto_menu_input_runtime.h"
-#include "shared/skeeto_inline_edit.h"
+#include "platform/skeeto_inline_edit.h"
 #include "menu/pages/skeeto_navigation_menu.h"
 #include "menu/pages/skeeto_supply_radar_menu.h"
 #include "menu/pages/skeeto_sound_volume_menu.h"

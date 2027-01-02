@@ -62,6 +62,8 @@ CHECKS.update({
     "netvar-resolution": ("test_netvar_resolution.py",),
     "entity-access": ("test_entity_access.py",),
     "game-window": ("test_game_window.py",),
+    "inline-edit": ("test_inline_edit.py",),
+    "mainui-services": ("run_native_fixture.py", "mainui_services"),
     "overlay-hud": ("test_overlay_ammo_geometry.py",),
     "crosshair": ("test_xhair_style_catalog.py",),
     "viewmodel-io": ("test_viewmodel_io.py",),

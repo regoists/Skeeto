@@ -1,4 +1,4 @@
-#include "shared/skeeto_inline_edit.h"
+#include "platform/skeeto_inline_edit.h"
 #include "macro/skeeto_macro.h"
 #include "ui_main/skeeto_mainui_paint.h"
 #include "ui_main/skeeto_mainui_config.h"

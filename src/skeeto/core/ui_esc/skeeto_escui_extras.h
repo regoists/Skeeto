@@ -1,4 +1,5 @@
 #pragma once
+#include "platform/skeeto_text_input.h"
 #include "shared/ui_ids/escape.generated.h"
 #include "bus/helpers/skeeto_engine_client.h"
 #include "bus/helpers/skeeto_player_info.h"
@@ -22,7 +23,7 @@ static int g_escUiPresetSkipped=0;
 static void EscUiExtraNotice(const wchar_t* text){wcsncpy_s(g_escUiExtraNotice,text,_TRUNCATE);g_escUiExtraNoticeUntil=GetTickCount()+6000u;}
 static void EscUiExtrasClose(){
     g_escUiExtraPanel=0;g_escUiServerAt=0;g_escUiServerAddress[0]=0;
-    MainUiServicesCancelText(g_escUiRenameRequest);g_escUiRenameRequest=0;g_escUiRenameSlot=-1;
+    sktext::Release(g_escUiRenameRequest);g_escUiRenameRequest=0;g_escUiRenameSlot=-1;
 }
 static void EscUiExtrasPump(){
     if(skescpreset::busy){int result=skescpreset::result.exchange(0,std::memory_order_acq_rel);

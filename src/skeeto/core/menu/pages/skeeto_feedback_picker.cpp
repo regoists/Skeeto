@@ -1,3 +1,4 @@
+#include "platform/skeeto_text_input.h"
 #include "menu/pages/skeeto_feedback_picker.h"
 #include "bus/helpers/skeeto_engine_client.h"
 #include "bus/skeeto_feature_gate.h"
@@ -143,7 +144,7 @@ void FeedbackPickerChoiceLabel(int role, wchar_t* buffer, int capacity) {
 }
 
 void FeedbackPickerCancelInput() {
-	MainUiServicesCancelText(g_feedbackPickerText.exchange(0, std::memory_order_acq_rel));
+	sktext::Release(g_feedbackPickerText.exchange(0, std::memory_order_acq_rel));
 }
 
 void FeedbackPickerPump() {

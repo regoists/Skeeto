@@ -17,7 +17,7 @@
 #include "clientux/system/skeeto_hold_to_fire_externs.h"
 #include "bus/engine/skeeto_netvars.h"
 #include "platform/skeeto_player_resource.h"
-#include "shared/skeeto_inline_edit.h"
+#include "platform/skeeto_inline_edit.h"
 #include "ui_main/skeeto_mainui_background.h"
 #include <chrono>
 
