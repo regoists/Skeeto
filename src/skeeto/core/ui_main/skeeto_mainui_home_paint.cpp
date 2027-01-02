@@ -353,11 +353,21 @@ void MainUiDrawHome(bool registerButtons) {
 					UiText(UiId::MainUiMotionOn,L"主题动效：开"):UiText(UiId::MainUiMotionOff,L"主题动效：关"));
             button(rx+U(28),oy+U(191),U(218),U(30),540,UiText(UiId::MainUiSettingsAppearance,L"外观与布局"));button(rx+U(270),oy+U(191),U(206),U(30),541,UiText(UiId::MainUiSettingsDisplay,L"显示信息"));button(rx+U(500),oy+U(191),U(200),U(30),542,UiText(UiId::MainUiSettingsKeys,L"快捷键"));
             if(g_mainUiSettingsPage==1){
-                button(rx+U(28),oy+U(240),rw-U(56),U(36),530,UiText(g_mainUiShowHints?UiId::MainUiHintsOn:UiId::MainUiHintsOff,g_mainUiShowHints?L"底部操作提示：显示":L"底部操作提示：隐藏"));
-                button(rx+U(28),oy+U(284),rw-U(56),U(36),531,UiText(g_mainUiShowVersion?UiId::MainUiVersionOn:UiId::MainUiVersionOff,g_mainUiShowVersion?L"Skeeto 版本号：显示":L"Skeeto 版本号：隐藏"));
-                button(rx+U(28),oy+U(328),rw-U(56),U(36),532,UiText(g_mainUiShowGameName?UiId::MainUiGameNameOn:UiId::MainUiGameNameOff,g_mainUiShowGameName?L"署名标识：显示":L"署名标识：隐藏"));
-                            button(rx+U(28),oy+U(372),rw-U(56),U(36),581,UiText(g_mainUiShowLogo?UiId::MainUiLogoOn:UiId::MainUiLogoOff,g_mainUiShowLogo?L"左上角 Skeeto 标识：显示":L"左上角 Skeeto 标识：隐藏"));
-                button(rx+U(28),oy+U(416),rw-U(56),U(36),582,UiText(g_mainUiShowAccentLine?UiId::MainUiAccentLineOn:UiId::MainUiAccentLineOff,g_mainUiShowAccentLine?L"标识下方色条：显示":L"标识下方色条：隐藏"));
+                button(rx + U(28), oy + U(240), rw - U(56), U(36), kMainUiHintsAction, g_mainUiShowHints
+                    ? UiText(UiId::MainUiHintsOn, L"底部操作提示：显示")
+                    : UiText(UiId::MainUiHintsOff, L"底部操作提示：隐藏"));
+                button(rx + U(28), oy + U(284), rw - U(56), U(36), kMainUiVersionAction, g_mainUiShowVersion
+                    ? UiText(UiId::MainUiVersionOn, L"Skeeto 版本号：显示")
+                    : UiText(UiId::MainUiVersionOff, L"Skeeto 版本号：隐藏"));
+                button(rx + U(28), oy + U(328), rw - U(56), U(36), kMainUiGameNameAction, g_mainUiShowGameName
+                    ? UiText(UiId::MainUiGameNameOn, L"署名标识：显示")
+                    : UiText(UiId::MainUiGameNameOff, L"署名标识：隐藏"));
+                button(rx + U(28), oy + U(372), rw - U(56), U(36), kMainUiLogoAction, g_mainUiShowLogo
+                    ? UiText(UiId::MainUiLogoOn, L"左上角 Skeeto 标识：显示")
+                    : UiText(UiId::MainUiLogoOff, L"左上角 Skeeto 标识：隐藏"));
+                button(rx + U(28), oy + U(416), rw - U(56), U(36), kMainUiAccentLineAction, g_mainUiShowAccentLine
+                    ? UiText(UiId::MainUiAccentLineOn, L"标识下方色条：显示")
+                    : UiText(UiId::MainUiAccentLineOff, L"标识下方色条：隐藏"));
                 button(rx+U(28),oy+U(460),rw-U(56),U(36),583,UiText(!g_mainUiAppliedLayout.hideDecor?UiId::MainUiEditorDecorOn:UiId::MainUiEditorDecorOff,!g_mainUiAppliedLayout.hideDecor?L"主菜单欢迎文字：开":L"主菜单欢迎文字：关"));
             }else if(g_mainUiSettingsPage==2){
                 const UiTextEntry labels[]={{UiId::MainUiBindNative,L"原版主菜单：%s"},{UiId::MainUiBindHome,L"Skeeto 主菜单：%s"},{UiId::MainUiBindEditor,L"编辑模式：%s"}};
@@ -382,7 +392,9 @@ void MainUiDrawHome(bool registerButtons) {
             button(rx+U(382),oy+U(378),U(318),U(36),587,registerButtons ? L"" : MainUiBackdropCaption());
 			button(rx+U(28),oy+U(429),rw-U(56),U(36),528,g_mainUiButtonLimit==256?UiText(UiId::MainUiLimit256,L"按钮上限：256（点击切换）"):UiText(UiId::MainUiLimit512,L"按钮上限：512（点击切换）"));
 			text(2,rx+U(28),oy+U(477),muted,UiText(UiId::MainUiLimitHint,L"包含子项和隐藏项；超过256项时不能降档，不会删按钮。"),rw-U(56));
-            button(rx+U(28),oy+U(504),rw-U(56),U(36),580,UiText(g_mainUiTextAutoScale?UiId::MainUiTextScaleOn:UiId::MainUiTextScaleOff,g_mainUiTextAutoScale?L"文字分辨率自适应：开":L"文字分辨率自适应：关"));
+                button(rx + U(28), oy + U(504), rw - U(56), U(36), kMainUiTextScaleAction, g_mainUiTextAutoScale
+                    ? UiText(UiId::MainUiTextScaleOn, L"文字分辨率自适应：开")
+                    : UiText(UiId::MainUiTextScaleOff, L"文字分辨率自适应：关"));
             }
 		}
 	}

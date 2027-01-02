@@ -23,13 +23,6 @@ extern unsigned g_mainUiTextRevision;
 
 extern int g_mainUiCustomPage;
 
-extern bool g_mainUiShowHints;
-extern bool g_mainUiShowVersion;
-extern bool g_mainUiShowGameName;
-extern bool g_mainUiShowLogo;
-extern bool g_mainUiShowAccentLine;
-extern bool g_mainUiTextAutoScale;
-
 extern int g_mainUiPressed;
 extern int g_mainUiFocus;
 extern bool g_mainUiInputSeed;

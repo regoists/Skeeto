@@ -36,9 +36,7 @@ struct MainUiButton { int x0, y0, x1, y1, action; };
 static MainUiButton g_mainUiButtons[kMainUiHitMax]{};
 static int g_mainUiButtonCount = 0, saves = 0;
 
-static int savedTheme=3, previewTheme=-1, banners=0, plates=0;
-int MainUiTheme(){return savedTheme;}
-void MainUiSetTheme(int index){savedTheme=index;}
+static int s_mainUiTheme=3, previewTheme=-1, banners=0, plates=0;
 const wchar_t* MainUiThemeLabel(int index){assert(index>=0&&index<kMainUiThemeCount);return L"Theme";}
 namespace skmain {
 bool BeginPreview(int index,float scale){assert(scale>0);previewTheme=index;return index!=0;}
@@ -159,14 +157,14 @@ int main() {
     for(int i=0;i<kMainUiThemeCount;++i){
         frame(i,VK_LBUTTON);frame(i,-1);
         assert(g_mainUiFocus==kMainUiFirstThemeAction+i);
-        assert(previewTheme==i&&savedTheme==3&&saves==0);
+        assert(previewTheme==i&&MainUiTheme()==3&&saves==0);
         assert(i ? banners==1&&plates>4 : !banners&&!plates);
     }
     frame(1,VK_LBUTTON);frame(1,-1);
     frame(-1,VK_TAB);frame(-1,-1);
     assert(g_mainUiFocus==kMainUiFirstThemeAction+2&&previewTheme==1);
     frame(-1,VK_RETURN);frame(-1,-1);
-    assert(previewTheme==2&&savedTheme==3&&saves==0);
+    assert(previewTheme==2&&MainUiTheme()==3&&saves==0);
     MainUiEditorAction(703);
     assert(MainUiEditorActive() && MainUiEditorHitAllowed(892) && !MainUiEditorHitAllowed(700));
     assert(!MainUiEditorHitAllowed(kMainUiFirstThemeAction));
@@ -201,29 +199,29 @@ int main() {
     assert(!MainUiEditorActive() && saves == 0 && g_mainUiAppliedLayout.slots[0].w == savedWidth);
 
     MainUiEditorBegin();
-    MainUiDrawEditor(false);assert(previewTheme==3&&savedTheme==3);
+    MainUiDrawEditor(false);assert(previewTheme==3&&MainUiTheme()==3);
     MainUiEditorAction(kMainUiFirstThemeAction+1);
     MainUiEditorAction(710);
     MainUiEditorAction(724);
-    assert(!MainUiEditorActive() && saves == 1 && savedTheme == 1);
+    assert(!MainUiEditorActive() && saves == 1 && MainUiTheme() == 1);
     assert(g_mainUiAppliedLayout.count == savedCount && g_mainUiAppliedLayout.slots[0].w == savedWidth + 10);
     assert(g_mainUiInputSeed && g_mainUiFocus == -1 && g_mainUiPressed == -1);
 
     MainUiEditorBegin();
     MainUiEditorAction(kMainUiFirstThemeAction+2);
     MainUiEditorAction(725);
-    assert(savedTheme==1&&saves==1);
+    assert(MainUiTheme()==1&&saves==1);
     MainUiEditorBegin();
     MainUiEditorAction(723);
     MainUiEditorAction(725);
-    assert(savedTheme == 1 && saves == 1 && g_mainUiBackdrop == 40);
+    assert(MainUiTheme() == 1 && saves == 1 && g_mainUiBackdrop == 40);
     assert(g_mainUiAppliedLayout.slots[0].w == savedWidth + 10);
     MainUiEditorBegin();
     MainUiEditorAction(723);
-    MainUiDrawEditor(false);assert(previewTheme==kMainUiDefaultTheme&&savedTheme==1);
+    MainUiDrawEditor(false);assert(previewTheme==kMainUiDefaultTheme&&MainUiTheme()==1);
     assert(g_mainUiBackdrop == 40);
     MainUiEditorAction(724);
-    assert(!MainUiEditorActive() && saves == 2 && g_mainUiBackdrop == 0 && savedTheme == kMainUiDefaultTheme);
+    assert(!MainUiEditorActive() && saves == 2 && g_mainUiBackdrop == 0 && MainUiTheme() == kMainUiDefaultTheme);
     assert(g_mainUiAppliedLayout.slots[0].w == savedWidth);
     // A text/decor element must never be parented under a submenu.
     int element = -1, button = -1;
@@ -371,8 +369,8 @@ int main() {
     g_mainUiAppliedLayout.count=0;
     MainUiEditorBegin();
     MainUiEditorAction(kMainUiFirstThemeAction);MainUiDrawEditor(false);
-    assert(previewTheme==0&&savedTheme==kMainUiDefaultTheme);
-    MainUiEditorAction(724);assert(savedTheme==0);
+    assert(previewTheme==0&&MainUiTheme()==kMainUiDefaultTheme);
+    MainUiEditorAction(724);assert(MainUiTheme()==0);
     puts("PASS: editor theme tabs, draft preview, inline editing, validation, modal isolation, cancel, apply, reset and empty layout");
 }
 """
@@ -383,7 +381,9 @@ def main():
     start = runtime.index("bool MainUiEditorCopyLayout(")
     navigation = runtime[runtime.index("int MainUiFocusStep("):runtime.index("bool MainUiMouse(")]
     config = (CORE / "ui_main/skeeto_mainui_config.cpp").read_text(encoding="utf-8")
-    adapter = navigation + runtime[start:] + block(config, r"^void MainUiApplyEditorAppearance\(")
+    adapter = navigation + runtime[start:]
+    adapter += block(config, r"^int MainUiTheme\(")
+    adapter += block(config, r"^void MainUiApplyEditorAppearance\(")
     with tempfile.TemporaryDirectory(prefix="skeeto-mainui-editor-") as temp:
         folder = Path(temp)
         cpp = write_cpp(folder / "fixture.cpp", HOST + adapter + CASES)

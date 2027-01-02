@@ -12,6 +12,24 @@ extern int g_mainUiBackdropRgb;
 extern bool g_mainUiBackdropFollow;
 extern int g_mainUiButtonLimit;
 
+// Display flags are read by Paint and changed by profile loads or display actions.
+extern bool g_mainUiShowHints;
+extern bool g_mainUiShowVersion;
+extern bool g_mainUiShowGameName;
+extern bool g_mainUiShowLogo;
+extern bool g_mainUiShowAccentLine;
+extern bool g_mainUiTextAutoScale;
+
+enum MainUiDisplayAction : int {
+	kMainUiHintsAction = 530,
+	kMainUiVersionAction = 531,
+	kMainUiGameNameAction = 532,
+	kMainUiTextScaleAction = 580,
+	kMainUiLogoAction = 581,
+	kMainUiAccentLineAction = 582,
+};
+bool MainUiToggleDisplayOption(int action);
+
 void MainUiRememberHomePreference(bool enabled);
 void MainUiSelectAccent(int accent);
 void MainUiSelectBackdropColor(int rgb);
@@ -27,5 +45,5 @@ void MainUiSettingsChanged();
 
 int MainUiTheme();
 bool MainUiMotionEnabled();
-void MainUiSetTheme(int theme);
+void MainUiSelectTheme(int theme);
 void MainUiToggleMotion();

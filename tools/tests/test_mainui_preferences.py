@@ -64,7 +64,6 @@ static std::atomic_bool g_ready{true};
 #include "platform/skeeto_source_keys.h"
 MainUiShortcutState g_mainUiShortcuts;
 static bool g_mainUiInputSeed=false,g_mainUiEditing=false;
-static bool g_mainUiShowHints=true,g_mainUiShowVersion=true,g_mainUiShowGameName=true,g_mainUiShowLogo=true,g_mainUiShowAccentLine=true,g_mainUiTextAutoScale=true;
 static int g_mainUiEditTextField=0;
 static int g_mainUiFlyout=-1,g_mainUiPanel=0,g_mainUiPressed=-1,g_mainUiFocus=0,g_mainUiNotice=0;
 static bool MainUiEditorActive(){return g_mainUiEditing;}
@@ -144,7 +143,11 @@ static bool g_mainUiMouseMode=false;
 static std::atomic_bool g_mainUiUnderlay{false};
 static bool MainUiMouse(int*,int*){return false;}
 static bool MainUiActionAllowed(int, bool){return true;}
-bool MainUiElementVisible(int){return !g_mainUiAppliedLayout.hideDecor;}
+'''
+    widgets = locate("skeeto_mainui_widgets.h").read_text(encoding="utf-8-sig")
+    source += function(widgets, "bool MainUiElementVisible(")
+    source += function(widgets, "int MainUiElementPixels(")
+    source += r'''
 namespace skmain {
 struct Box{int x,y,w,h;};
 static int banners=0;
@@ -213,7 +216,7 @@ static void BackdropCommands() {
     };
     for (bool english : {false,true}) for (int theme : {0,kMainUiDefaultTheme}) {
         g_uiEnglish.store(english);
-        MainUiSetTheme(theme);
+        MainUiApplyEditorAppearance(theme, false);
         paint();
         const int warm = measurements;
         const int errors = usage;
@@ -340,6 +343,65 @@ static void ProfileDefaults() {
     assert(MainUiConfigCapture(actual) && !strcmp(fresh, actual));
 }
 
+static void DisplayPreferences() {
+    MainUiConfigResetDefaults();
+    MainUiConfigRequestImmediateSave();
+    static char actual[kMainUiProfileBytes];
+    assert(MainUiConfigCapture(actual));
+    const std::string defaults = actual;
+    std::string expected = defaults;
+    auto slot = MainUiLayoutBlank();
+    slot.font = 1028;
+    const struct { int action, element; const char* key; } options[] = {
+        {530,935,"show_hints"}, {531,933,"show_version"}, {532,934,"show_game_name"},
+        {580,0,"text_auto_scale"}, {581,932,"show_logo"}, {582,938,"show_accent_line"},
+    };
+    auto enabled = [&](int element) {
+        return element ? MainUiElementVisible(element) : MainUiElementPixels(slot, .5f) == 14;
+    };
+    clockNow = 0xffffff00u;
+    for (const auto& option : options) {
+        ++clockNow;
+        assert(enabled(option.element));
+        assert(MainUiToggleDisplayOption(option.action) && !enabled(option.element));
+        assert(g_mainUiConfigDirty && g_mainUiConfigSaveAt == clockNow + 400u);
+        const std::string key = std::string(option.key) + "=";
+        const auto offset = expected.find(key + "1\n");
+        assert(offset != std::string::npos);
+        expected[offset + key.size()] = '0';
+        assert(MainUiConfigCapture(actual) && expected == actual);
+    }
+    assert(MainUiElementPixels(slot, .5f) == 28);
+    const int completed = saves;
+    clockNow += 399;
+    assert(!MainUiToggleDisplayOption(533) && !MainUiToggleDisplayOption(583));
+    std::string invalid = defaults + "show_logo=1\n";
+    assert(!MainUiConfigApply(invalid.data()) && MainUiConfigCapture(actual) && expected == actual);
+    MainUiConfigPersistPump();
+    assert(saves == completed);
+    busy = true;
+    ++clockNow;
+    MainUiConfigPersistPump();
+    assert(saves == completed + 1 && g_mainUiConfigDirty);
+    busy = false;
+    clockNow += 199;
+    MainUiConfigPersistPump();
+    assert(saves == completed + 1);
+    ++clockNow;
+    MainUiConfigPersistPump();
+    assert(saves == completed + 2 && !g_mainUiConfigDirty);
+
+    MainUiConfigResetDefaults();
+    assert(MainUiConfigCapture(actual) && defaults == actual && !g_mainUiConfigDirty);
+    assert(MainUiConfigApply(expected.data(), true) && !g_mainUiConfigDirty);
+    for (const auto& option : options) assert(!enabled(option.element));
+    const auto first = expected.find("show_hints=");
+    expected.erase(first, expected.find("backdrop_follow=") - first);
+    assert(MainUiConfigApply(expected.data()) && g_mainUiConfigDirty);
+    for (const auto& option : options) assert(enabled(option.element));
+    assert(MainUiConfigCapture(actual) && defaults == actual);
+}
+
 int main(int argc,char**){
  ProfileDefaults();
  BackdropCommands();
@@ -427,7 +489,7 @@ int main(int argc,char**){
  }
  g_mainUiBackdropRgb=originalRgb;
  assert(!MainUiAppearanceAction(588)&&!MainUiAppearanceAction(600));
- MainUiSetTheme(0);MainUiToggleMotion();
+ MainUiApplyEditorAppearance(0, false);MainUiToggleMotion();
  static char body[kMainUiProfileBytes]{};assert(MainUiConfigCapture(body));
  assert(strstr(body,"\ntheme=0\nmotion=0\n"));
  std::string legacy=body;
@@ -468,7 +530,7 @@ int main(int argc,char**){
  g_mainUiShortcuts.fixed=false;assert(MainUiConfigCapture(body));g_mainUiShortcuts.fixed=true;assert(MainUiConfigApply(body,true));assert(!g_mainUiShortcuts.fixed);
  std::string missing=body;pos=missing.find("fixed_shortcuts=");end=missing.find('\n',pos);missing.erase(pos,end-pos+1);assert(MainUiConfigApply(missing.data(),true));assert(g_mainUiShortcuts.fixed);
  // Use the production draw/registration function: transparent flyouts suppress every root item.
- MainUiSetTheme(3);
+ MainUiApplyEditorAppearance(3, false);
  g_mainUiFlyout=-1;MainUiDrawLayout(false);MainUiDrawLayout(true);assert(drawCalls>0&&g_mainUiButtonCount>0);
  assert(skmain::banners==1);
  auto* tool=MainUiLayoutFind(208);assert(tool);const int toolY=tool->y;
@@ -487,7 +549,8 @@ int main(int argc,char**){
  drawCalls=g_mainUiButtonCount=0;g_mainUiFlyout=12;g_mainUiBackdrop=0;MainUiDrawLayout(false);MainUiDrawLayout(true);assert(!drawCalls&&!g_mainUiButtonCount);
  g_mainUiBackdrop=100;MainUiDrawLayout(false);MainUiDrawLayout(true);assert(!drawCalls&&!g_mainUiButtonCount);
  g_mainUiFlyout=-1;MainUiDrawLayout(false);MainUiDrawLayout(true);assert(drawCalls>0&&g_mainUiButtonCount>0);
- puts("PASS: fixed keys without bind mutation, opt-out/custom bind/unbind, action grouping, appearance roundtrip and invalid-color rollback, imported scheme key isolation, local opt-out persistence, transparent submenu draw/hit suppression and restore.");
+ DisplayPreferences();
+ puts("PASS: display controls and retry timing, fixed keys without bind mutation, opt-out/custom bind/unbind, action grouping, appearance roundtrip and invalid-color rollback, imported scheme key isolation, local opt-out persistence, transparent submenu draw/hit suppression and restore.");
  if(argc>1)return 0;
  // Actual background-page branch: one pause/progress row and disjoint hitboxes.
  const int screens[][2]={{640,480},{1024,768},{1920,1080},{2560,1080}};
