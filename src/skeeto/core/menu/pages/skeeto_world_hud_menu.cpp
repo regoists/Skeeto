@@ -197,8 +197,7 @@ bool WorldHudPagesMenuKey(int digit) {
 			WorldNoticeToggleWitchStartle();
 			break;
 		case WorldHudMenuAction::ToggleBlackWhite:
-			g_optWorldBlackWhite = !g_optWorldBlackWhite;
-			// The badge is state-driven from the per-teammate gather; nothing to clear.
+			WorldNoticeToggleBlackWhite();
 			break;
 		case WorldHudMenuAction::ToggleFriendlyFire:
 			WorldNoticeToggleFriendlyFire();

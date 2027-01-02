@@ -95,6 +95,18 @@ static SkeetoSettingsField SkeetoField(const char* key) {
 	return field.Reject(0, mask >> shift);
 }
 
+static bool s_worldBlackWhite = false;
+const bool& g_optWorldBlackWhite = s_worldBlackWhite;
+
+static void ClearHiddenBlackWhiteNotice() {
+	if (!s_worldBlackWhite) WorldNoticeClearBlackWhite();
+}
+
+void WorldNoticeToggleBlackWhite() {
+	s_worldBlackWhite = !s_worldBlackWhite;
+	ClearHiddenBlackWhiteNotice();
+}
+
 static void TeamHudCardPositionSave(SkeetoSettingsSnapshot& out) {
 	out.Print("teamhud_x=%d,%d,%d,%d,%d,%d,%d,%d\nteamhud_y=%d,%d,%d,%d,%d,%d,%d,%d\n",
 		g_teamHudX[0], g_teamHudX[1], g_teamHudX[2], g_teamHudX[3],
@@ -132,7 +144,7 @@ static const SkeetoSettingsField kTeamWorldHudFields[] = {
 	SkeetoField("world_bile_mark", g_optWorldBileMark),
 	SkeetoField("world_tank_slayer_notice", g_optWorldTankSlayer),
 	SkeetoField("world_witch_startle", g_optWorldWitchStartle),
-	SkeetoField("world_black_white", g_optWorldBlackWhite),
+	SkeetoField("world_black_white", s_worldBlackWhite).OnSet(&ClearHiddenBlackWhiteNotice),
 	SkeetoField("teamhud_font", g_teamHudFont).Clamp(kHudFontMin, kHudFontMax),
 	SkeetoField("teamhud_sel", g_teamHudSel),
 	SkeetoField("teamhud_style", g_teamHudStyle),
@@ -183,6 +195,7 @@ static void TeamWorldHudSettingsLoad(const char* key, const char* value) {
 static void TeamWorldHudSettingsReset() {
 	WorldRescueReset();
 	WorldNoticeClearRockSkeet();
+	WorldNoticeClearBlackWhite();
 	WitchStartleHudClear();
 	TeamHudResetPos();
 }

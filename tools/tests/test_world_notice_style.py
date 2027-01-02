@@ -6,6 +6,21 @@ from tempfile import TemporaryDirectory
 from test_support.harness import CORE, CPP17, block, check_fixture, compile_cpp, compile_run, write_cpp
 
 
+def check_world_state(folder: Path, source: str, settings: str):
+    storage = source[source.index("bool g_optWorldRockSkeet ="):source.index("void WorldNoticeInvalidateFont")]
+    controls = settings[settings.index("static bool s_worldBlackWhite"):settings.index("static void TeamHudCardPositionSave")]
+    option = next(line.strip() for line in settings.splitlines() if 'SkeetoField("world_black_white"' in line)
+    write_cpp(folder / "world_notice_state.inc", "\n".join((
+        storage, controls, "static const auto badgeField = " + option.removesuffix(",") + ";",
+        block(source, r"^void WorldNoticeClear\("),
+        block(source, r"^static void WorldNoticePaintBlackWhite\("),
+    )))
+    exe = folder / "world_state.exe"
+    compile_cpp([Path(__file__).with_name("test_world_notice_state.cpp")], exe,
+                flags=(*CPP17, "/O2"), includes=[folder, CORE])
+    check_fixture(exe, folder)
+
+
 def check_tank_rock(folder: Path):
     menu = (CORE / "menu/pages/skeeto_boss_alert_menu.cpp").read_text(encoding="utf-8-sig")
     write_cpp(folder / "tank_rock_menu.inc", block(menu, "bool TankRockNoticeMenuKey")
@@ -28,7 +43,7 @@ def main():
     menu = (base / "menu/pages/skeeto_world_hud_menu.cpp").read_text(encoding="utf-8-sig")
     voice = (base / "menu/pages/skeeto_voice_menu.cpp").read_text(encoding="utf-8-sig")
     styles = settings[settings.index("static void ClearHiddenRockSkeetNotice()"):
-                      settings.index("static void TeamHudCardPositionSave")]
+                      settings.index("static bool s_worldBlackWhite")]
     rows = settings[settings.index("SkeetoField<WorldNoticeBadge::"):settings.index('SkeetoField("world_ff_notice",')]
     fields = "static const SkeetoSettingsField fields[] = {\n" + rows + "};\n"
 
@@ -218,6 +233,7 @@ int main() {
                     + block(voice, "static bool BwSelfHudMenuAdjustImpl") + "\n"
                     + "\n".join(block(source, name) for name in names)
                     + cases, Path(temp))
+        check_world_state(Path(temp), source, settings)
         check_tank_rock(Path(temp))
     print("PASS world feedback textures, independent self/teammate art, fallback and Tank rock ticket lifecycle")
 
