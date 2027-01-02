@@ -33,6 +33,10 @@ static const HWND g_game = reinterpret_cast<HWND>(1);
 #define GetModuleHandleA(name) nullptr
 #define GetAsyncKeyState(key) (keys[key] ? 0x8000 : 0)
 #define g_engine (::engine)
+#include "shared/skeeto_ui_keys.h"
+static UiMenuKeys g_mainUiKeys;
+static int g_mainUiPlaybackDragId = -1;
+static bool MainUiBindShortcut(int, int) { assert(false); return false; }
 static HWND ResolveGameWindow() { return g_game; }
 static bool EngConnected() { return connected; }
 static bool EngInGame() { return inGame; }
@@ -149,10 +153,29 @@ static void Frame() {
 }
 
 int main() {
-    g_mainUiPressed = 208;
+    g_mainUiPressed = g_mainUiPlaybackDragId = 929;
+    g_mainUiKeys.click.held = true;
     g_mainUiInputSeed = false;
-    Frame(); // First binding refresh samples keys without cancelling the pointer.
-    assert(g_mainUiInputSeed && g_mainUiPressed == 208);
+    Frame(); // The mouse was released on the first binding refresh.
+    assert(g_mainUiInputSeed && g_mainUiPressed == 929);
+    UiMenuKeys sample;
+    assert(!MainUiPollActionKeys(sample));
+    assert(!g_mainUiInputSeed && g_mainUiPressed == -1 && g_mainUiPlaybackDragId == -1);
+    assert(MainUiPollActionKeys(sample) && !sample.click.released && !sample.click.pressed);
+
+    // Refreshing while still held preserves the drag and its eventual release.
+    keys[VK_LBUTTON] = true;
+    assert(MainUiPollActionKeys(sample) && sample.click.pressed);
+    g_mainUiKeys = sample;
+    g_mainUiPressed = g_mainUiPlaybackDragId = 929;
+    MainUiInterruptInput(MainUiInputPause::ReseedKeys);
+    assert(!MainUiPollActionKeys(sample));
+    assert(g_mainUiPressed == 929 && g_mainUiPlaybackDragId == 929);
+    keys[VK_LBUTTON] = false;
+    assert(MainUiPollActionKeys(sample) && sample.click.released);
+    g_mainUiKeys = sample;
+    MainUiPlaybackCancelDrag();
+    g_mainUiPressed = -1;
     assert(g_mainUiOwned && g_mainUiInputReady && !g_mainUiUnderlay);
     Home("status");
     assert(echoes == 6 && saves == 0);
