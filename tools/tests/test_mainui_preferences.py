@@ -312,6 +312,32 @@ static void ProfileDefaults() {
     MainUiConfigRequestImmediateSave();
     assert(saves == 3 && !g_mainUiConfigDirty);
     assert(MainUiConfigApply(fresh, true));
+
+    const int slotCount = g_mainUiAppliedLayout.count;
+    assert(MainUiNextButtonLimit() == 512);
+    MainUiToggleButtonLimit();
+    assert(g_mainUiButtonLimit == 512 && g_mainUiConfigDirty);
+    const DWORD due = g_mainUiConfigSaveAt;
+    ++clockNow;
+    g_mainUiAppliedLayout.count = 257;
+    assert(!MainUiNextButtonLimit());
+    MainUiToggleButtonLimit();
+    assert(g_mainUiButtonLimit == 512 && g_mainUiConfigSaveAt == due);
+    g_mainUiAppliedLayout.count = 256;
+    assert(MainUiNextButtonLimit() == 256);
+    MainUiToggleButtonLimit();
+    assert(g_mainUiButtonLimit == 256 && g_mainUiConfigSaveAt == clockNow + 400);
+    g_mainUiAppliedLayout.count = slotCount;
+    ++clockNow;
+    MainUiToggleBackdropFollow();
+    assert(g_mainUiBackdropFollow && g_mainUiConfigSaveAt == clockNow + 400);
+    MainUiToggleBackdropFollow();
+    MainUiAdjustBackdropOpacity(80);
+    ++clockNow;
+    MainUiAdjustBackdropOpacity(80);
+    assert(g_mainUiBackdrop == 80 && g_mainUiConfigSaveAt == clockNow + 399);
+    MainUiAdjustBackdropOpacity(0);
+    assert(MainUiConfigCapture(actual) && !strcmp(fresh, actual));
 }
 
 int main(int argc,char**){
@@ -424,9 +450,9 @@ int main(int argc,char**){
  assert(MainUiConfigCapture(body));std::string invalid=body;auto pos=invalid.find("backdrop_rgb=");auto end=invalid.find('\n',pos);invalid.replace(pos,end-pos,"backdrop_rgb=16777216");
  static char decorProfile[kMainUiProfileBytes];
  assert(!g_mainUiAppliedLayout.hideDecor);
- g_mainUiAppliedLayout.hideDecor=true;
+ MainUiLayoutToggleDecor();
  assert(MainUiConfigCapture(decorProfile));
- g_mainUiAppliedLayout.hideDecor=false;
+ MainUiLayoutToggleDecor();
  assert(MainUiConfigApply(decorProfile)&&g_mainUiAppliedLayout.hideDecor);
  g_mainUiAppliedLayout.hideDecor=false;
  static char beforeFailure[kMainUiProfileBytes], afterFailure[kMainUiProfileBytes];

@@ -35,5 +35,7 @@ MainUiWelcome MainUiWelcomeArea(const MainUiLayoutSlot* slots,int count);
 bool MainUiActionKnown(int action);
 bool MainUiLayoutHasNavigationHint();
 void MainUiLayoutReset();
+void MainUiLayoutCommit(const MainUiLayoutSlot (&draft)[kMainUiLayoutMax], int count, bool decor);
+void MainUiLayoutToggleDecor();
 bool MainUiConfigWriteProfile(char* body, const MainUiConfigValues& values);
 bool MainUiConfigReadProfile(const char* body, MainUiConfigValues& values);

@@ -402,9 +402,8 @@ static void MainUiSetSlider(int action, int percent) {
 		SkeetoBackgroundSetVolume(percent);
 		BackgroundPushVolumeConVar(percent);
 		MainUiSharedSettingsChanged();
-	} else if (action == 519 && g_mainUiBackdrop != percent) {
-		g_mainUiBackdrop = percent;
-		MainUiSettingsChanged();
+	} else if (action == 519) {
+		MainUiAdjustBackdropOpacity(percent);
 	}
 }
 static void MainUiDragSlider(int action,int x,bool final=false) {
@@ -546,7 +545,7 @@ void MainUiDispatch(int action) {
 	case 20: g_mainUiPressed=-1; g_mainUiVolumePage=(g_mainUiVolumePage+2)%3; break;
 	case 21: g_mainUiPressed=-1; g_mainUiVolumePage=(g_mainUiVolumePage+1)%3; break;
     case 588:g_mainUiShortcuts.fixed=!g_mainUiShortcuts.fixed;MainUiInvalidateBindings();g_mainUiHotkeySeed=true;MainUiSettingsChanged();break;
-    case 586:g_mainUiBackdropFollow=!g_mainUiBackdropFollow;MainUiSettingsChanged();break;
+    case 586: MainUiToggleBackdropFollow(); break;
 	case 540:case 541:case 542:g_mainUiSettingsPage=action-540;g_mainUiShortcuts.capture=-1;break;
     case 530:g_mainUiShowHints=!g_mainUiShowHints;MainUiSettingsChanged();break;
     case 531:g_mainUiShowVersion=!g_mainUiShowVersion;MainUiSettingsChanged();break;
@@ -555,11 +554,11 @@ void MainUiDispatch(int action) {
     case 580:g_mainUiTextAutoScale=!g_mainUiTextAutoScale;MainUiSettingsChanged();break;
     case 581:g_mainUiShowLogo=!g_mainUiShowLogo;MainUiSettingsChanged();break;
     case 582:g_mainUiShowAccentLine=!g_mainUiShowAccentLine;MainUiSettingsChanged();break;
-    case 583:g_mainUiAppliedLayout.hideDecor=!g_mainUiAppliedLayout.hideDecor;MainUiSettingsChanged();break;
+    case 583: MainUiLayoutToggleDecor(); MainUiSettingsChanged(); break;
     case 537:g_mainUiCareerPage=(g_mainUiCareerPage+4)%5;++g_mainUiTextRevision;break;
     case 538:g_mainUiCareerPage=(g_mainUiCareerPage+1)%5;++g_mainUiTextRevision;break;
     case 539:CareerArchiveRefresh();g_mainUiCareerReadAt=GetTickCount();++g_mainUiTextRevision;break;
-    case 528: {const int next=g_mainUiButtonLimit==256?512:256;if(g_mainUiAppliedLayout.count<=next){g_mainUiButtonLimit=next;MainUiSettingsChanged();}break;}
+    case 528: MainUiToggleButtonLimit(); break;
 	case 27: MainUiShowBackground(); break;
 	case 928: {const auto state=SkeetoBackgroundGetPlayback();if(state.available)SkeetoBackgroundSetPaused(!state.paused);break;}
 	case 929: break;
@@ -583,7 +582,7 @@ bool MainUiActionAllowed(int action,bool keyboard) {
  if(action>=10000&&action<50000)return !MainUiEditorActive()&&MainUiFriendHitAllowed(action);
 	if (MainUiEditorActive()) return MainUiEditorHitAllowed(action);
 	if(action==208)return true;
-	if(action==528&&g_mainUiButtonLimit==512&&g_mainUiAppliedLayout.count>256)return false;
+	if (action == 528 && !MainUiNextButtonLimit()) return false;
 	if(g_mainUiFlyout==12)return (action>=330&&action<352)||action==318||action==319||action==320||action==321||(!keyboard&&action==g_mainUiCustomMenu);
 	if(g_mainUiPanel==0 && g_mainUiFlyout>=0){auto* b=MainUiLayoutFind(action);if(b)action=b->action;}
 	if ((action==15 || action==24) && (!g_optBackgroundEngine
@@ -770,13 +769,6 @@ bool MainUiEditorCopyLayout(MainUiLayoutSlot (&draft)[kMainUiLayoutMax], int& co
     return true;
 }
 
-void MainUiEditorApplyLayout(const MainUiLayoutSlot (&draft)[kMainUiLayoutMax], int count, bool decor, bool resetBackdrop) {
-    memcpy(g_mainUiAppliedLayout.slots, draft, sizeof(g_mainUiAppliedLayout.slots));
-    g_mainUiAppliedLayout.count = count;
-    g_mainUiAppliedLayout.hideDecor = !decor;
-    if (resetBackdrop) g_mainUiBackdrop = 0;
-}
-
 void MainUiEditorEnterHome() {
     g_mainUiPanel = 0;
     g_mainUiFlyout = -1;
@@ -794,8 +786,6 @@ void MainUiEditorLeaveHome() {
 }
 
 void MainUiEditorInvalidateText() { ++g_mainUiTextRevision; }
-int MainUiEditorButtonLimit() { return g_mainUiButtonLimit; }
-int MainUiEditorBackdrop() { return g_mainUiBackdrop; }
 bool MainUiEditorUnderlay() { return g_mainUiUnderlay.load(std::memory_order_relaxed); }
 int MainUiEditorFocus() { return g_mainUiFocus; }
 void MainUiEditorSetFocus(int action) { g_mainUiFocus = action; }

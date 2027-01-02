@@ -59,6 +59,35 @@ void MainUiSelectBackdropColor(int rgb) {
 	MainUiSettingsChanged();
 }
 
+void MainUiAdjustBackdropOpacity(int percent) {
+	if (g_mainUiBackdrop == percent) return;
+	g_mainUiBackdrop = percent;
+	MainUiSettingsChanged();
+}
+
+void MainUiToggleBackdropFollow() {
+	g_mainUiBackdropFollow = !g_mainUiBackdropFollow;
+	MainUiSettingsChanged();
+}
+
+void MainUiApplyEditorAppearance(int theme, bool resetBackdrop) {
+	// The editor schedules one save after committing its layout and exiting.
+	if (theme >= 0) MainUiSetTheme(theme);
+	if (resetBackdrop) g_mainUiBackdrop = 0;
+}
+
+int MainUiNextButtonLimit() {
+	const int next = g_mainUiButtonLimit == 256 ? 512 : 256;
+	return g_mainUiAppliedLayout.count <= next ? next : 0;
+}
+
+void MainUiToggleButtonLimit() {
+	const int next = MainUiNextButtonLimit();
+	if (!next) return;
+	g_mainUiButtonLimit = next;
+	MainUiSettingsChanged();
+}
+
 void MainUiToggleServerHistory() {
 	g_optMainUiRememberServers = !g_optMainUiRememberServers;
 	MainUiSettingsChanged();

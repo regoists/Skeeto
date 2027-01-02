@@ -183,10 +183,15 @@ static void CheckMixer() {
     MainUiSetSlider(516,30);
     MainUiSetSlider(518,34);
     MainUiSetSlider(500,70);
+    assert(MainUiSliderValue(519)==&g_mainUiBackdrop);
     MainUiSetSlider(519,101);
+    MainUiSetSlider(519,100);
     assert(sharedChanges==4 && localChanges==1 && !saves && !invalidated);
     assert(!g_optSfxVol && safe==34 && g_classifiedVolumes[15]==30 && g_classifiedVolumes[16]==100);
     assert(g_backgroundVolume==70 && g_mainUiBackdrop==100 && !writes);
+    MainUiSetSlider(519,-1);
+    MainUiSetSlider(519,0);
+    assert(!g_mainUiBackdrop && localChanges==2 && sharedChanges==4 && !writes);
     g_run=false;
     AudioMixerSyncFromConVars();
     assert(!reads && !writes && !deferred);
@@ -321,7 +326,9 @@ def main():
         for fn in ("static bool SoundVolumesWanted", "static int SoundVolumePercent", "static float ScaleClassifiedSoundVolume"):
             volumes += block(runtime, rf"^{fn}\(") + "\n"
         dispatch = locate("skeeto_mainui_dispatch.cpp").read_text(encoding="utf-8-sig")
-        sliders = "\n".join(block(dispatch, rf"^{fn}\(") for fn in (
+        config = locate("skeeto_mainui_config.cpp").read_text(encoding="utf-8-sig")
+        sliders = block(config, r"^void MainUiAdjustBackdropOpacity\(") + "\n"
+        sliders += "\n".join(block(dispatch, rf"^{fn}\(") for fn in (
             "static int MainUiMixerChannel", r"const int\* MainUiSliderValue", "static void MainUiSetSlider"))
         feedback = locate("skeeto_hit_feedback_menu.cpp").read_text(encoding="utf-8-sig")
         for function, name, arguments in (("Key", "ToggleSound", ""), ("Adjust", "AdjustVolume", "int dir")):
