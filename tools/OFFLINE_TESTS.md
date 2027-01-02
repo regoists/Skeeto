@@ -62,6 +62,15 @@ It counts each referring translation unit once per symbol. B/D describe storage,
 not writes. Review unmatched names, indirect domain edges and hot header reach
 separately. The full LLVM report remains advisory.
 
+Use `python tools/measure_state_access.py --json PATH` to inspect direct data
+accesses from the same objects with MSVC and LLVM. The report groups accesses by
+storage definition, translation unit and compiled function. It counts direct stores
+and read-modify-write operands separately from reads, address uses and unresolved
+imports. It also includes writers within a domain. Counts describe instruction
+sites. Check the source for pointer escapes, registered setting fields, atomics,
+inlining, thread handoffs and teardown before assigning ownership. Two files can
+belong to one feature, and one file can run on several threads.
+
 The built profile uses MSVC dumpbin on the same object set for
 `--check compiled-ownership`. It checks the existing Shared and Platform rules
 against resolved symbol references, including a compiled negative control with

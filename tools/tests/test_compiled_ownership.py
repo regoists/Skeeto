@@ -10,6 +10,7 @@ import tempfile
 
 from check_core_dependencies import collect, ownership_violations
 from measure_core_dependencies import compile_records, resolve
+from measure_state_access import accesses, operand_access
 from skeeto_core_paths import CORE
 from test_support.msvc import build_env
 
@@ -61,14 +62,35 @@ def violations(refs):
 def negative_control(env):
     with tempfile.TemporaryDirectory(prefix="skeeto-ownership-") as tmp:
         folder = Path(tmp)
-        (folder / "adapter.cpp").write_text("void Repair(); void Tick() { Repair(); }", encoding="ascii")
-        (folder / "feature.cpp").write_text("void Repair() {}", encoding="ascii")
+        (folder / "adapter.cpp").write_text("""
+            extern volatile int status;
+            void Repair();
+            int Read() { return status; }
+            void Tick() { Repair(); status = 4; }
+            void Advance() { ++status; }
+            volatile int* Address() { return &status; }
+        """, encoding="ascii")
+        (folder / "feature.cpp").write_text("void Repair() {} volatile int status;", encoding="ascii")
         subprocess.run([shutil.which("cl.exe", path=env["PATH"]), "/nologo", "/c",
                         "adapter.cpp", "feature.cpp"], cwd=folder, env=env, check=True, stdout=subprocess.PIPE)
         src, dst = "platform/adapter.cpp", "hud/feature.cpp"
-        refs, _ = resolve(imports({src: folder / "adapter.obj", dst: folder / "feature.obj"}, env))
-        if violations(refs) != [(src, dst)]:
+        objects = {src: folder / "adapter.obj", dst: folder / "feature.obj"}
+        refs, _ = resolve(imports(objects, env))
+        calls = [ref for ref in refs if ref[3].startswith("?Repair@@")]
+        if violations(calls) != [(src, dst)]:
             raise ValueError("missed a compiled Platform -> HUD call through a local declaration")
+        names = {symbol for *_, symbol in refs if symbol.startswith("?status@@")}
+        used = defaultdict(set)
+        for symbol, unit, method, kind in accesses(objects, names, env):
+            if unit == src:
+                used[method.split("@")[0]].add(kind)
+        if not (used["?Read"] == {"read"} and "write" in used["?Tick"]
+                and used["?Address"] == {"address"}
+                and used["?Advance"] in ({"update"}, {"read", "write"})):
+            raise ValueError(f"misclassified compiled data accesses: {dict(used)}")
+        assert operand_access(b"cmpxchg", b"[state]", 0) == "update"
+        assert operand_access(b"cmp", b"[state]", 0) == "read"
+        assert operand_access(b"unrecognized", b"[state]", 0) == "unknown"
 
 
 def main():
