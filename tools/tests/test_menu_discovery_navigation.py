@@ -27,6 +27,7 @@ bool g_menuVisible=true,g_menuParked=false;
 int g_menuChoiceDigit=0;
 int MenuChoiceDigit(){return g_menuChoiceDigit;}
 void MenuClearChoice(){g_menuChoiceDigit=0;}
+static std::atomic<DWORD> g_menuBracketPendingAt{0};
 DWORD g_menuCmdStamp=0,g_menuIgnoreOpenUntil=0;void* g_engine=reinterpret_cast<void*>(1);
 bool EngInGame(){return true;}bool EngConnected(){return true;}bool SkeetoFeaturesOn(){return true;}
 void Log(const char*,...){}

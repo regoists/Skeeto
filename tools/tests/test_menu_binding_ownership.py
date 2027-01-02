@@ -3,7 +3,7 @@ import _fixture_paths
 from pathlib import Path
 import tempfile
 
-from skeeto_core_paths import locate
+from skeeto_core_paths import CORE, locate
 from test_support.harness import CPP17, block, check_fixture, compile_cpp, write_cpp
 
 
@@ -12,14 +12,14 @@ BOUNDARIES = r"""
 #include <atomic>
 #include <cassert>
 #include <cstring>
-static bool g_menuVisible=false,g_menuParked=false,g_optForceMenuBind=false;
+bool g_menuVisible=false,g_menuParked=false,g_optForceMenuBind=false;
 static int g_menuPage=0, forwarded=0,lastCode=-1,lastEvent=-1;
 static constexpr int kMenuPagePluginPage=135,kMenuPageFeedbackPicker=136;
 static std::atomic<DWORD> g_menuBracketPendingAt{0};
 static constexpr int kMenuPageRoot=0,kMenuPageCfFeedback=137,kMenuPageCfCrosshair=138;
 static DWORD g_menuIgnoreOpenUntil=0,g_menuCmdStamp=0;
 static int toggles=0, lastTarget=-1;
-static std::atomic_bool g_cfBoostArmed{false},g_cfBoostRequest{false};
+std::atomic_bool g_cfBoostArmed{false},g_cfBoostRequest{false};
 namespace skmacro {
     static int capture=-1, calls=0;
     bool KeyEvent(int key,int){++calls;return capture>=0 && key==capture;}
@@ -32,12 +32,12 @@ bool RadarEditing(){return radar;}
 }
 static int result=1, writes=0, lookups=0, logs=0, threadQueries=0;
 static DWORD now=0xfffffe00u, thread=1;
-static std::atomic<DWORD> g_paintTid{0};
-static void* g_baseClient=nullptr;
+std::atomic<DWORD> g_paintTid{0};
+std::atomic<void*> g_baseClient{nullptr};
 static void* slots[20]{};
 static void** client=nullptr;
 static bool available=false, deny=false;
-static void* GetIface(const char* module,const char* name) {
+void* GetIface(const char* module,const char* name) {
  assert(!strcmp(module,"client.dll") && !strcmp(name,"VClient016"));
  ++lookups;
  return available ? &client : nullptr;
@@ -48,9 +48,9 @@ static int __fastcall Original(void* self,void* reg,int eventcode,int keynum,con
  if (binding && !strcmp(binding,"close")) g_menuVisible=false;
  return result;
 }
-static bool IsExec(void* ptr) {return ptr==(void*)Original;}
-static void Log(const char*,...) {++logs;}
-static bool VtProtectWrite(void** slot,void* hook,void** before) {
+bool IsExec(void* ptr) {return ptr==(void*)Original;}
+void Log(const char*,...) {++logs;}
+bool VtProtectWrite(void** slot,void* hook,void** before) {
  assert(slot==&slots[19] && before && thread==g_paintTid);
  ++writes;
  if (deny) return false;
@@ -59,8 +59,9 @@ static bool VtProtectWrite(void** slot,void* hook,void** before) {
  return true;
 }
 static void MenuRequestPage(int target,bool toggle) {
- // The real page handler timestamps every request before checking visibility.
- g_menuCmdStamp=now;
+ // A real command must consume the fallback and timestamp the press before
+ // the page handler cancels a live edit, which can re-enter window handling.
+ assert(!g_menuBracketPendingAt && g_menuCmdStamp==now);
  toggles+=toggle;
  lastTarget=target;
 }
@@ -77,28 +78,28 @@ static void Expect(int key,int event,bool eaten,const char* binding=nullptr) {
  if(!eaten)assert(lastCode==key&&lastEvent==event);
 }
 static void CheckInstall(const char* mode) {
- InstallMenuKeyEatOnce();
+ InstallClientKeyEventOnce();
  g_paintTid=2;
- InstallMenuKeyEatOnce();
+ InstallClientKeyEventOnce();
  assert(!lookups && !writes);
  g_paintTid=thread;
  client=slots;
  if (!strcmp(mode,"chain")) {
   // Wait for the interface. Reject one protected write, including tick rollover.
-  InstallMenuKeyEatOnce();
+  InstallClientKeyEventOnce();
   assert(lookups==1 && !writes);
   available=true;
   slots[19]=(void*)Original; deny=true;
-  InstallMenuKeyEatOnce();
+  InstallClientKeyEventOnce();
   assert(lookups==2 && writes==1 && slots[19]==(void*)Original);
   deny=false; now+=999;
-  for(int i=0;i<2000;++i) InstallMenuKeyEatOnce();
+  for(int i=0;i<2000;++i) InstallClientKeyEventOnce();
   assert(writes==1 && lookups==2 && logs==1);
   ++now;
-  InstallMenuKeyEatOnce();
+  InstallClientKeyEventOnce();
   assert(writes==2 && lookups==2 && slots[19]==(void*)Hooked_InKeyEvent);
   const int before=threadQueries;
-  for(int i=0;i<2000;++i) InstallMenuKeyEatOnce();
+  for(int i=0;i<2000;++i) InstallClientKeyEventOnce();
   assert(threadQueries==before && writes==2 && lookups==2);
   return;
  }
@@ -107,7 +108,7 @@ static void CheckInstall(const char* mode) {
  bool already=!strcmp(mode,"already");
  if (already) slots[19]=(void*)Hooked_InKeyEvent;
  if (!strcmp(mode,"invalid")) slots[19]=&logs;
- InstallMenuKeyEatOnce();
+ InstallClientKeyEventOnce();
  assert(!lookups && writes==!already && slots[19]==(void*)Hooked_InKeyEvent);
  g_cfBoostArmed=true;
  auto hook=(InKeyEventFn)slots[19];
@@ -186,12 +187,15 @@ int main(int argc,char** argv){
  SkCmd_SkeetoMenu(nullptr);
  assert(!g_menuBracketPendingAt && toggles==1 && g_menuCmdStamp==now);
  g_menuIgnoreOpenUntil=now+100;
+ ++now;
  Expect(53,1,false,"skeeto_menu");
  SkCmd_FeedbackPicker(nullptr);
  assert(!g_menuBracketPendingAt && lastTarget==kMenuPageFeedbackPicker);
+ ++now;
  Expect(53,1,false,"skeeto_menu");
  SkCmd_CfHudPage(nullptr);
  assert(!g_menuBracketPendingAt && lastTarget==kMenuPageCfFeedback);
+ ++now;
  Expect(53,1,false,"skeeto_menu");
  SkCmd_CfXhairPage(nullptr);
  assert(!g_menuBracketPendingAt && lastTarget==kMenuPageCfCrosshair && toggles==1);
@@ -236,30 +240,33 @@ int main(int argc,char** argv){
 
  // Another hook may now own the slot. Paint must leave that chain alone.
  slots[19]=(void*)Original;
- InstallMenuKeyEatOnce();
+ InstallClientKeyEventOnce();
  assert(slots[19]==(void*)Original && writes==2);
 }
 """
 
 
 def main():
-    path = locate("skeeto_sound_volume_runtime.cpp")
-    source = path.read_text(encoding="utf-8-sig")
-    state = source[source.index("using InKeyEventFn"):source.index("static bool MenuEatsButtonCode")]
-    names = ("MenuEatsButtonCode", "MenuOwnsKeyEvent")
-    functions = [block(source, rf"^static bool {name}\(", label=path) for name in names]
-    functions.append(block(source, r"^static int __fastcall Hooked_InKeyEvent\(", label=path))
-    functions.append(block(source, r"^void InstallMenuKeyEatOnce\(", label=path))
-    menu = locate("skeeto_menu_input_runtime.cpp").read_text(encoding="utf-8-sig")
-    functions.extend(block(menu, rf"^void {name}\(") for name in ("MenuToggle","MenuOpenPage"))
+    host = locate("skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
+    paint = block(host, r"^static void __fastcall Hooked_EnginePaint\([^;\n]*\) \{")
+    assert paint.index("PublishPaintThread();") < paint.index("InstallClientKeyEventOnce();")
+    assert host.count("InstallClientKeyEventOnce();") == 1
+    path = locate("skeeto_menu_input_runtime.cpp")
+    menu = path.read_text(encoding="utf-8-sig")
+    functions = [block(menu, r"^static bool MenuEatsButtonCode\(", label=path),
+                 block(menu, r"^bool MenuOwnsKeyEvent\(", label=path)]
+    functions.extend(block(menu, rf"^void {name}\(", label=path) for name in (
+        "MenuNoteBoundBracket", "MenuToggle", "MenuToggleFromCommand", "MenuOpenPage"))
     commands = locate("skeeto_skcmd_menu.cpp").read_text(encoding="utf-8-sig")
     functions.extend(block(commands, rf"^void SkCmd_{name}\(") for name in (
-        "SkeetoMenu","FeedbackPicker","CfHudPage","CfXhairPage"))
+        "SkeetoMenu", "FeedbackPicker", "CfHudPage", "CfXhairPage"))
     with tempfile.TemporaryDirectory(prefix="skeeto-menu-binding-") as tmp:
         folder = Path(tmp)
-        fixture = write_cpp(folder / "test.cpp", "\n".join([BOUNDARIES, state, *functions, CASES]))
+        fixture = write_cpp(folder / "test.cpp", "\n".join([
+            BOUNDARIES, '#include "bus/engine/skeeto_key_event.cpp"', *functions, CASES,
+        ]))
         exe = folder / "test.exe"
-        compile_cpp([fixture], exe, flags=CPP17)
+        compile_cpp([fixture], exe, flags=CPP17, includes=[CORE])
         for mode in ("chain", "missing", "invalid", "already"):
             check_fixture(exe, mode)
     print("PASS menu binding ownership: paired release, menu/macro order, challenge, install retry and hook coexistence")
