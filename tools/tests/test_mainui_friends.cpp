@@ -1,0 +1,218 @@
+// Exercise real widget registration, scan, publication and drawing. No Steam
+// module, real friends or game surface participate in this fixture.
+#define NOMINMAX
+#include <Windows.h>
+#include <cassert>
+#include <cstdio>
+#include <cstring>
+#include <cwchar>
+#include "shared/skeeto_ui_text.cpp"
+#include "ui_main/skeeto_mainui_layout.h"
+#include "ui_main/skeeto_mainui_paint_state.h"
+#include "ui_main/skeeto_mainui_shell_state.h"
+#include "ui_main/skeeto_mainui_services.h"
+#include "ui_main/skeeto_mainui_skin.h"
+#include "bus/helpers/skeeto_surf_helpers.h"
+#include "bus/helpers/skeeto_interfaces.h"
+
+static DWORD clockMs = 100;
+static int modules, contexts, counts, indices, games, names, images, uploads;
+static int roster = 20;
+static bool installed;
+static HMODULE Module(const wchar_t* name) {
+    assert(!wcscmp(name, L"steam_api.dll"));
+    ++modules;
+    return installed ? (HMODULE)&modules : nullptr;
+}
+static FARPROC Lookup(HMODULE, const char*);
+#define GetTickCount() clockMs
+#define GetModuleHandleW Module
+#define GetProcAddress Lookup
+#include "ui_main/skeeto_mainui_widgets_pump.cpp"
+#undef GetProcAddress
+#undef GetModuleHandleW
+#undef GetTickCount
+
+static void* Friends() { ++contexts; return &contexts; }
+static void* Utils() { return &images; }
+static int Count(void* f, int flags) {
+    assert(f == &contexts && flags == 4);
+    ++counts;
+    return roster;
+}
+static uint64_t Index(void* f, int i, int flags) {
+    assert(f == &contexts && flags == 4 && i >= 0 && i < 4096);
+    ++indices;
+    return i == 1 ? 0 : i + 1;
+}
+static bool Game(void* f, uint64_t sid, MainUiFriendGame* game) {
+    assert(f == &contexts && sid);
+    ++games;
+    game->game = 0x1000000u | (sid == 3 ? 620u : 550u);
+    return sid != 4;
+}
+static const char* Name(void* f, uint64_t sid) {
+    assert(f == &contexts);
+    ++names;
+    static char name[32];
+    sprintf_s(name, "Friend\t%llu", sid);
+    return sid == 5 ? nullptr : name;
+}
+static int Avatar(void* f, uint64_t sid) {
+    assert(f == &contexts);
+    ++images;
+    return int(sid);
+}
+static bool Size(void* utils, int image, uint32_t* w, uint32_t* h) {
+    assert(utils == &images && image > 0);
+    *w = *h = 2;
+    return true;
+}
+static bool Rgba(void* utils, int image, unsigned char* pixels, int bytes) {
+    assert(utils == &images && image > 0 && bytes == 16);
+    memset(pixels, image, bytes);
+    return true;
+}
+static FARPROC Lookup(HMODULE api, const char* symbol) {
+    assert(api == (HMODULE)&modules);
+    if (!strcmp(symbol, "SteamAPI_SteamFriends_v017")) return (FARPROC)Friends;
+    if (!strcmp(symbol, "SteamAPI_SteamUtils_v010")) return (FARPROC)Utils;
+    if (!strcmp(symbol, "SteamAPI_ISteamFriends_GetFriendCount")) return (FARPROC)Count;
+    if (!strcmp(symbol, "SteamAPI_ISteamFriends_GetFriendByIndex")) return (FARPROC)Index;
+    if (!strcmp(symbol, "SteamAPI_ISteamFriends_GetFriendGamePlayed")) return (FARPROC)Game;
+    if (!strcmp(symbol, "SteamAPI_ISteamFriends_GetFriendPersonaName")) return (FARPROC)Name;
+    if (!strcmp(symbol, "SteamAPI_ISteamFriends_GetSmallFriendAvatar")) return (FARPROC)Avatar;
+    if (!strcmp(symbol, "SteamAPI_ISteamUtils_GetImageSize")) return (FARPROC)Size;
+    if (!strcmp(symbol, "SteamAPI_ISteamUtils_GetImageRGBA")) return (FARPROC)Rgba;
+    return nullptr;
+}
+
+char g_mainUiAvatarUri[kMainUiAvatarUriChars]{};
+std::atomic_bool g_mainUiInputReady{true}, g_mainUiUnderlay{false};
+int g_mainUiPressed = -1, g_mainUiFocus = -1;
+int g_mainUiSw = 1360, g_mainUiSh = 768, g_mainUiPanel, g_mainUiFlyout = -1, g_mainUiNotice;
+int g_mainUiButtonCount, g_sktFontEpoch = 1, g_mainUiFontPx[4];
+unsigned g_mainUiTextRevision = 1;
+unsigned long g_mainUiFonts[4];
+bool g_mainUiShowHints, g_mainUiShowVersion, g_mainUiShowGameName, g_mainUiShowLogo;
+bool g_mainUiShowAccentLine, g_mainUiTextAutoScale;
+MainUiButton g_mainUiButtons[kMainUiHitMax]{};
+MainUiAppliedLayout g_mainUiAppliedLayout{};
+static int textures;
+void* g_surf = &textures;
+static int __fastcall Create(void* s, void*, bool dynamic) {
+    assert(s == g_surf && dynamic);
+    return textures++;
+}
+void* VGet(void* s, int slot) {
+    assert(s == g_surf);
+    if (slot == kVmtSurfSetFontGlyphSet) return nullptr;
+    assert(slot == kVmtSurfCreateNewTextureID);
+    return (void*)Create;
+}
+bool IsExec(void* fn) { return fn != nullptr; }
+void SurfSetTextureRGBA(int id, const unsigned char* pixels, int w, int h, int filter) {
+    assert(id >= 0 && pixels && w == 2 && h == 2 && filter == 1);
+    ++uploads;
+}
+void SurfColor(int, int, int, int) {}
+void SurfFill(int, int, int, int) {}
+void SurfDrawTextured(int, int, int, int, int id) { assert(id >= 0 && id < textures); }
+unsigned long SurfMakeGameFontRaw(int tall, int, int, const char*) { return tall; }
+bool SurfApplyGlyphFace(void*, bool(__thiscall*)(void*, unsigned long, const char*, int, int, int, int, int, int, int),
+                        unsigned long, int, int, int, const char*) { return false; }
+namespace skmain {
+bool Active() { return false; }
+bool Masthead(Box, int) { return false; }
+void Panel(Box) {}
+COLORREF Accent() { return 0; }
+}
+static int lines;
+static wchar_t title[128], status[128];
+static void MainUiText(unsigned long, int, int, COLORREF, const wchar_t* text, int, unsigned = 0) {
+    if (!lines) wcscpy_s(title, text);
+    if (lines == 1) wcscpy_s(status, text);
+    ++lines;
+}
+static COLORREF MainUiSlotColor(int) { return 0; }
+static const wchar_t* MainUiFailureHint() { return L""; }
+#define SKEETO_VERSION_W L"test"
+#include "ui_main/skeeto_mainui_widgets.h"
+
+static void Draw(bool registration = false) {
+    lines = g_mainUiButtonCount = 0;
+    auto& slot = g_mainUiAppliedLayout.slots[0];
+    slot.id = 94;
+    slot.action = 937;
+    slot.parent = -1;
+    slot.font = 1018;
+    slot.visible = 1;
+    g_mainUiAppliedLayout.count = 1;
+    MainUiDrawFriends(slot, 40, 70, 280, 160, registration);
+}
+
+static void ScanAndDisplay() {
+    const auto& list = g_mainUiFriends;
+    Draw(true);
+    assert(g_mainUiButtonCount == 1 && !lines);
+    g_mainUiUnderlay = true;
+    Draw();
+    g_mainUiUnderlay = false;
+    g_mainUiInputReady = false;
+    Draw();
+    g_mainUiInputReady = true;
+    g_mainUiPressed = 10000;
+    Draw();
+    assert(!modules && !contexts);
+    g_mainUiPressed = -1;
+    Draw();
+    assert(modules == 1 && !contexts && !list.available);
+    installed = true;
+    clockMs += 29999;
+    Draw();
+    assert(modules == 1);
+    ++clockMs;
+    Draw();
+    assert(modules == 2 && counts == 1 && indices == 16 && !list.count);
+    const unsigned revision = list.revision;
+    clockMs += 49;
+    Draw();
+    assert(indices == 16 && list.revision == revision);
+    ++clockMs;
+    Draw();
+    assert(indices == 20 && games == 19 && names == 16 && images == 1 && uploads == 1);
+    assert(list.revision == revision + 1 && list.available && list.total == 17 && list.count == 16);
+    assert(!wcscmp(list.names[0], L"Friend 1") && !wcscmp(list.names[1], L"Steam 好友"));
+    assert(wcsstr(title, L": 17") && lines == 7);
+    const int before = contexts;
+    Draw(true);
+    assert(g_mainUiButtonCount == 7 && !lines && contexts == before);
+    for (int i = 0; i < g_mainUiButtonCount; ++i) assert(MainUiFriendHitAllowed(g_mainUiButtons[i].action));
+    const int first = g_mainUiButtons[2].action;
+    MainUiFriendsNext(94);
+    Draw(true);
+    assert(g_mainUiButtons[2].action == first + 5 && contexts == before);
+
+    roster = 5000;
+    clockMs += 5000;
+    for (int i = 1; i <= 256; ++i) {
+        MainUiFriendsSample();
+        assert(indices == 20 + 16 * i);
+        if (i < 256) assert(list.total == 17 && list.revision == revision + 1);
+        clockMs += 50;
+    }
+    assert(list.total == 4093 && list.count == 16 && names == 32 && list.revision == revision + 2);
+    clockMs += 5000;
+    MainUiFriendsSample();
+    MainUiFriendsStop();
+    MainUiFriendsStop();
+    assert(!list.count && !list.total && list.revision == revision + 3);
+    assert(!MainUiFriendHitAllowed(first) && MainUiFriendAvatar(0) == -1);
+    roster = 0;
+    Draw();
+    assert(list.available && !list.count && !list.total && list.revision == revision + 4);
+}
+
+int main() {
+    ScanAndDisplay();
+}

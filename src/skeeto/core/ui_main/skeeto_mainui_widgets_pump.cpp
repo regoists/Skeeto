@@ -1,33 +1,69 @@
 #include "ui_main/skeeto_mainui_widgets_pump.h"
-
-#include "ui_main/skeeto_mainui_services.h"
 #include "ui_main/skeeto_mainui_widgets_friends_state.h"
 
-#include <Windows.h>
-#include <cstring>
+#include "ui_main/skeeto_mainui_services.h"
+#include "ui_main/skeeto_mainui_shell_state.h"
+#include "bus/helpers/skeeto_interfaces.h"
+#include "bus/helpers/skeeto_surf_helpers.h"
+#include "shared/ui_ids/main.generated.h"
 
-MainUiFriendsApi g_mainUiFriendsApi{};
-MainUiFriendRow g_mainUiFriends[16]{};
-MainUiFriendRow g_mainUiFriendScan[16]{};
-int g_mainUiFriendCount = 0;
-int g_mainUiFriendTotal = 0;
-int g_mainUiFriendCursor = 0;
-int g_mainUiFriendLimit = 0;
-int g_mainUiFriendFound = 0;
-DWORD g_mainUiFriendNext = 0;
-DWORD g_mainUiFriendSlice = 0;
-bool g_mainUiFriendScanning = false;
-bool g_mainUiFriendsActive = false;
-bool g_mainUiFriendsAvailable = false;
-unsigned g_mainUiFriendsRevision = 1;
+#include <Windows.h>
+#include <cstdio>
+#include <cstring>
+#include <cwchar>
+
+namespace {
+struct MainUiFriendGame {
+	uint64_t game;
+	uint32_t ip;
+	uint16_t port;
+	uint16_t query;
+	uint64_t lobby;
+};
+static_assert(sizeof(MainUiFriendGame) == 24, "Steam x86 FriendGameInfo layout");
+
+struct MainUiFriendsApi {
+	void* (__cdecl* friends)() = nullptr;
+	void* (__cdecl* utils)() = nullptr;
+	int (__cdecl* count)(void*, int) = nullptr;
+	uint64_t (__cdecl* index)(void*, int, int) = nullptr;
+	const char* (__cdecl* name)(void*, uint64_t) = nullptr;
+	bool (__cdecl* game)(void*, uint64_t, MainUiFriendGame*) = nullptr;
+	int (__cdecl* avatar)(void*, uint64_t) = nullptr;
+	int (__cdecl* avatarMedium)(void*, uint64_t) = nullptr;
+	int (__cdecl* avatarLarge)(void*, uint64_t) = nullptr;
+	bool (__cdecl* size)(void*, int, uint32_t*, uint32_t*) = nullptr;
+	bool (__cdecl* rgba)(void*, int, unsigned char*, int) = nullptr;
+};
+
+constexpr int kRows = MainUiFriendsView::kRows;
+constexpr int kFriendLimit = 4096;
+constexpr int kPerSlice = 16;
+
+struct FriendScan {
+	uint64_t ids[kRows]{};
+	wchar_t names[kRows][64]{};
+	int cursor = 0;
+	int limit = 0;
+	int found = 0;
+	DWORD next = 0;
+	DWORD slice = 0;
+	bool scanning = false;
+	bool active = false;
+};
+
+MainUiFriendsApi friendsApi{};
+MainUiFriendsView visible{};
+uint64_t visibleIds[kRows]{};
+FriendScan scan{};
 
 bool MainUiFriendsBind() {
-	if (g_mainUiFriendsApi.friends)
+	if (friendsApi.friends)
 		return true;
 	HMODULE api = GetModuleHandleW(L"steam_api.dll");
 	if (!api)
 		return false;
-	auto& f = g_mainUiFriendsApi;
+	auto& f = friendsApi;
 #define MAINUI_STEAM_BIND(member, exportName) f.member = (decltype(f.member))GetProcAddress(api, exportName)
 	MAINUI_STEAM_BIND(friends, "SteamAPI_SteamFriends_v017");
 	MAINUI_STEAM_BIND(utils, "SteamAPI_SteamUtils_v010");
@@ -48,14 +84,138 @@ bool MainUiFriendsBind() {
 	return true;
 }
 
+void CollectFriend(void* friends, uint64_t sid) {
+	MainUiFriendGame game{};
+	if (!sid || !friendsApi.game(friends, sid, &game) || (game.game & 0xffffffu) != 550u) return;
+	const int row = scan.found++;
+	if (row >= kRows) return;
+
+	scan.ids[row] = sid;
+	auto& text = scan.names[row];
+	const char* name = friendsApi.name(friends, sid);
+	if (name) MultiByteToWideChar(CP_UTF8, 0, name, -1, text, _countof(text));
+	text[_countof(text) - 1] = 0;
+	for (wchar_t* p = text; *p; ++p)
+		if (*p < 32 || *p == 127) *p = L' ';
+	if (!text[0]) wcscpy_s(text, UiText(UiId::MainUiFriendUnknown, L"Steam 好友"));
+}
+
+void PublishFriends(DWORD now) {
+	scan.scanning = false;
+	visible.total = scan.found;
+	visible.count = scan.found < kRows ? scan.found : kRows;
+	memcpy(visible.names, scan.names, sizeof(visible.names));
+	memcpy(visibleIds, scan.ids, sizeof(visibleIds));
+	scan.next = now + 5000u;
+	++visible.revision;
+}
+} // namespace
+
+const MainUiFriendsView& g_mainUiFriends = visible;
+
 void MainUiFriendsStop() {
-	if (!g_mainUiFriendsActive)
+	if (!scan.active) return;
+	scan.active = scan.scanning = false;
+	visible.count = visible.total = 0;
+	scan.next = scan.slice = 0;
+	++visible.revision;
+}
+
+void MainUiFriendsSample() {
+	const DWORD now = GetTickCount();
+	scan.active = true;
+	if ((LONG)(now - scan.next) < 0 && !scan.scanning) return;
+	if (scan.slice && now - scan.slice < 50u) return;
+	scan.slice = now;
+	if (!MainUiFriendsBind()) {
+		visible.available = false;
+		scan.next = now + 30000u;
 		return;
-	g_mainUiFriendsActive = false;
-	g_mainUiFriendScanning = false;
-	g_mainUiFriendCount = g_mainUiFriendTotal = 0;
-	g_mainUiFriendNext = g_mainUiFriendSlice = 0;
-	++g_mainUiFriendsRevision;
+	}
+	__try {
+		void* friends = friendsApi.friends();
+		if (!friends) {
+			visible.available = scan.scanning = false;
+			scan.next = now + 5000u;
+			return;
+		}
+		if (!scan.scanning) {
+			const int count = friendsApi.count(friends, 4);
+			visible.available = count >= 0;
+			if (count < 0) {
+				scan.next = now + 5000u;
+				return;
+			}
+			scan.limit = count > kFriendLimit ? kFriendLimit : count;
+			scan.cursor = scan.found = 0;
+			scan.scanning = true;
+			memset(scan.names, 0, sizeof(scan.names));
+			memset(scan.ids, 0, sizeof(scan.ids));
+		}
+		for (int i = 0; i < kPerSlice && scan.cursor < scan.limit; ++i)
+			CollectFriend(friends, friendsApi.index(friends, scan.cursor++, 4));
+		if (scan.cursor == scan.limit) PublishFriends(now);
+	} __except (EXCEPTION_EXECUTE_HANDLER) {
+		visible.available = scan.scanning = false;
+		visible.count = 0;
+		scan.next = now + 30000u;
+	}
+}
+
+int MainUiFriendAvatar(int row) {
+	struct Portrait {
+		uint64_t sid = 0;
+		int texture = 0;
+		int epoch = 0;
+		DWORD next = 0;
+		bool ready = false;
+	};
+	static Portrait portraits[kRows]{};
+	static DWORD lastFetch = 0;
+	static unsigned char pixels[64 * 64 * 4]{};
+	if (row < 0 || row >= visible.count) return -1;
+	auto& p = portraits[row];
+	auto& f = friendsApi;
+	const uint64_t sid = visibleIds[row];
+	const DWORD now = GetTickCount();
+	if (p.sid != sid) {
+		p.sid = sid;
+		p.ready = false;
+		p.next = 0;
+	}
+	if (p.epoch != g_sktFontEpoch) {
+		p.ready = false;
+		p.next = 0;
+	}
+	if (p.ready) return p.texture - 1;
+	if (g_mainUiUnderlay || (LONG)(now - p.next) < 0 || (lastFetch && now - lastFetch < 100u)
+		|| !f.utils || !f.avatar || !f.size || !f.rgba) return -1;
+	lastFetch = now;
+	p.next = now + 2000u;
+	__try {
+		void* friends = f.friends();
+		void* utils = f.utils();
+		if (!friends || !utils) return -1;
+		const int image = f.avatar(friends, sid);
+		uint32_t w = 0, h = 0;
+		if (image <= 0 || !f.size(utils, image, &w, &h) || !w || !h || w > 64 || h > 64 ||
+			!f.rgba(utils, image, pixels, (int)(w * h * 4))) return -1;
+		if (!p.texture) {
+			using Create = int(__thiscall*)(void*, bool);
+			auto create = (Create)VGet(g_surf, kVmtSurfCreateNewTextureID);
+			if (!create || !IsExec((void*)create)) return -1;
+			const int id = create(g_surf, true);
+			if (id < 0) return -1;
+			p.texture = id + 1;
+		}
+		SurfSetTextureRGBA(p.texture - 1, pixels, (int)w, (int)h, 1);
+		p.epoch = g_sktFontEpoch;
+		p.ready = true;
+		return p.texture - 1;
+	} __except (EXCEPTION_EXECUTE_HANDLER) {
+		p.next = now + 30000u;
+		return -1;
+	}
 }
 
 void MainUiPrefetchReportAvatar() {
@@ -79,7 +239,7 @@ void MainUiPrefetchReportAvatar() {
 	if (!steamUser)
 		steamUser = (SteamUserFn)GetProcAddress(api, "SteamAPI_SteamUser_v019");
 	auto getSteamId = (uint64_t(__cdecl*)(void*))GetProcAddress(api, "SteamAPI_ISteamUser_GetSteamID");
-	auto& f = g_mainUiFriendsApi;
+	auto& f = friendsApi;
 	if (!steamUser || !getSteamId || !f.avatarLarge) {
 		ready = true;
 		return;
@@ -114,7 +274,7 @@ void MainUiFillReportIdentity(MainUiCareerReport* out) {
 	auto getSteamId = (uint64_t(__cdecl*)(void*))GetProcAddress(api, "SteamAPI_ISteamUser_GetSteamID");
 	if (!MainUiFriendsBind() || !steamUser || !getSteamId)
 		return;
-	auto& f = g_mainUiFriendsApi;
+	auto& f = friendsApi;
 	__try {
 		void* user = steamUser();
 		void* fr = f.friends();

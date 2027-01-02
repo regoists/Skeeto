@@ -17,7 +17,6 @@
 #include "chapstats/skeeto_chapstats_score_config.h"
 #include "clientux/listen/skeeto_listen_local_externs.h"
 #include "platform/skeeto_vgui_panel.h"
-#include "ui_main/skeeto_mainui_widgets_pump.h"
 #include "ui_main/skeeto_mainui_background.h"
 #include "clientux/system/skeeto_game_events_shared.h"
 #include "menu/shell/skeeto_menu_input_runtime.h"
@@ -52,8 +51,6 @@
 #include <float.h>
 #include <cstring>
 #include <cwchar>
-
-static int g_mainUiFriendVisibleRows = 0;
 
 // MainUi — opt-in disconnected homepage, on the existing game/Paint thread.
 // No new hook/window/worker. Discovery is capped and throttled; input is an
@@ -110,8 +107,6 @@ static bool g_mainUiResolving=false;
 static int g_mainUiCustomMenu = -1;
 int g_mainUiCustomPage = 0;
 void MainUiDispatch(int action);
-static bool MainUiFriendHitAllowed(int);
-static void MainUiFriendsNext(int);
 bool g_mainUiMouseMode = true;
 static int g_mainUiMouseX = -1, g_mainUiMouseY = -1;
 bool g_mainUiF8 = false;
@@ -473,7 +468,14 @@ void MainUiDispatch(int action) {
 	if (g_mainUiServerHandoff) RuntimeEvent("MainUI","server-browser next-action");
 	g_mainUiServerHandoff = false;
 	if(MainUiEditorActive()){MainUiEditorAction(action);return;}
- if(action>=10000&&action<50000&&MainUiFriendHitAllowed(action)){int row=(action-10000)%32;if(row==31){MainUiFriendsNext((action-10000)/32);g_mainUiPressed=-1;}else MainUiOpenNative("FriendsMatch_");return;}
+	if (MainUiIsFriendAction(action) && MainUiFriendHitAllowed(action)) {
+		const int offset = action - kFriendActionBase;
+		if (offset % kFriendActionsPerSlot == kFriendMore) {
+			MainUiFriendsNext(offset / kFriendActionsPerSlot);
+			g_mainUiPressed = -1;
+		} else MainUiOpenNative("FriendsMatch_");
+		return;
+	}
 
 	if(g_mainUiFlyout==12&&!g_mainUiResolving&&MainUiCustomDispatch(s_dispatchAction))return;
 	if(!g_mainUiResolving && MainUiLayoutDispatch(action))return;
@@ -573,7 +575,7 @@ void MainUiDispatch(int action) {
 	}
 }
 bool MainUiActionAllowed(int action,bool keyboard) {
- if(action>=10000&&action<50000)return !MainUiEditorActive()&&MainUiFriendHitAllowed(action);
+	if (MainUiIsFriendAction(action)) return !MainUiEditorActive() && MainUiFriendHitAllowed(action);
 	if (MainUiEditorActive()) return MainUiEditorHitAllowed(action);
 	if(action==208)return true;
 	if (action == 528 && !MainUiNextButtonLimit()) return false;
@@ -744,7 +746,7 @@ void MainUiText(unsigned long font, int x, int y, COLORREF color, const wchar_t*
 	if(drawnWidth)*drawnWidth=item.drawnWidth;
 	SurfTextAt(item.face,x,y+item.dy,color,item.text);
 }
-#include "ui_main/skeeto_mainui_widgets.h"
+
 const MainUiHomeState g_mainUiHomeState{
 	g_mainUiFonts, g_mainUiFontPx, g_mainUiButtons, g_mainUiButtonCount,
 	g_mainUiSw, g_mainUiSh, g_mainUiUnderlay, g_mainUiMouseMode,

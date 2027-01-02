@@ -43,6 +43,13 @@ class MainUiReleaseRegressionTests(unittest.TestCase):
                         flags=("/O2", "/MT", *CPP17), includes=[folder, ROOT / "src/skeeto/core"])
             check_fixture(exe)
 
+    def test_bounded_friend_scan_and_avatar_publication(self):
+        with TemporaryDirectory(prefix="skeeto-mainui-friends-") as tmp:
+            exe = Path(tmp) / "friends.exe"
+            compile_cpp([Path(__file__).with_name("test_mainui_friends.cpp")], exe,
+                        flags=("/O2", "/MT", *CPP17), includes=[ROOT / "src/skeeto/core"])
+            check_fixture(exe)
+
     def test_solo_play_does_not_force_expert_but_other_shortcuts_keep_it(self):
         solo = re.search(r'\bcase\s+108\s*:(.*?)\bbreak\s*;', self.actions, re.S)
         self.assertIsNotNone(solo)
