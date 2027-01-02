@@ -108,68 +108,66 @@ struct HudSuiteMenuItem {
 	UiToken id;
 	const wchar_t* text;
 	int targetPage;
-	int part;
+	HudSuitePart part = HudPartMaster;
 };
-static constexpr int kHudSuiteSiCount = -2;
-static constexpr int kHudSuiteMission = -3;
 static constexpr HudSuiteMenuItem kOrbitMenu[] = {
-	{UiId::OrbitMaster, L"启用 ORBIT", -1, -1},
-	{UiId::OrbitParts, L"ORBIT 组件", kMenuPageOrbitParts, -1},
+	{UiId::OrbitMaster, L"启用 ORBIT", -1},
+	{UiId::OrbitParts, L"ORBIT 组件", kMenuPageOrbitParts},
 	{UiId::HudSuiteSelfOnly, L"仅显示自己（隐藏队友栏）", -1, HudPartSelfOnly},
 };
 static constexpr HudSuiteMenuItem kKoiMenu[] = {
-	{UiId::KoiMaster, L"启用 KOI", -1, -1},
-	{UiId::KoiParts, L"KOI 组件", kMenuPageKoiParts, -1},
+	{UiId::KoiMaster, L"启用 KOI", -1},
+	{UiId::KoiParts, L"KOI 组件", kMenuPageKoiParts},
 	{UiId::HudSuiteSelfOnly, L"仅显示自己（隐藏队友栏）", -1, HudPartSelfOnly},
 };
 static constexpr HudSuiteMenuItem kVesperMenu[] = {
-	{UiId::VesperMaster, L"启用 VESPER", -1, -1},
-	{UiId::VesperParts, L"VESPER 组件", kMenuPageVesperParts, -1},
+	{UiId::VesperMaster, L"启用 VESPER", -1},
+	{UiId::VesperParts, L"VESPER 组件", kMenuPageVesperParts},
 	{UiId::HudSuiteSelfOnly, L"仅显示自己（隐藏队友栏）", -1, HudPartSelfOnly},
 };
 static constexpr HudSuiteMenuItem kSodaMenu[] = {
-	{UiId::SodaMaster, L"启用 SODA", -1, -1},
-	{UiId::SodaParts, L"SODA 组件", kMenuPageSodaParts, -1},
+	{UiId::SodaMaster, L"启用 SODA", -1},
+	{UiId::SodaParts, L"SODA 组件", kMenuPageSodaParts},
 	{UiId::HudSuiteSelfOnly, L"仅显示自己（隐藏队友栏）", -1, HudPartSelfOnly},
 };
 static constexpr HudSuiteMenuItem kRelayMenu[] = {
-	{UiId::RelayMaster, L"启用 RELAY", -1, -1},
-	{UiId::RelayParts, L"RELAY 组件", kMenuPageRelayParts, -1},
+	{UiId::RelayMaster, L"启用 RELAY", -1},
+	{UiId::RelayParts, L"RELAY 组件", kMenuPageRelayParts},
 	{UiId::HudSuiteSelfOnly, L"仅显示自己（隐藏队友栏）", -1, HudPartSelfOnly},
 };
 static constexpr HudSuiteMenuItem kRegaliaMenu[] = {
-	{UiId::RegaliaMaster, L"启用 REGALIA", -1, -1},
-	{UiId::RegaliaParts, L"REGALIA 组件", kMenuPageRegaliaParts, -1},
+	{UiId::RegaliaMaster, L"启用 REGALIA", -1},
+	{UiId::RegaliaParts, L"REGALIA 组件", kMenuPageRegaliaParts},
 	{UiId::HudSuiteSelfOnly, L"仅显示自己（隐藏队友栏）", -1, HudPartSelfOnly},
 };
 static constexpr HudSuiteMenuItem kRushMenu[] = {
-	{UiId::RushMaster, L"启用 RUSH", -1, -1},
-	{UiId::RushParts, L"RUSH 组件", kMenuPageRushParts, -1},
+	{UiId::RushMaster, L"启用 RUSH", -1},
+	{UiId::RushParts, L"RUSH 组件", kMenuPageRushParts},
 	{UiId::HudSuiteSelfOnly, L"仅显示自己（隐藏队友栏）", -1, HudPartSelfOnly},
 };
 static constexpr HudSuiteMenuItem kBloomMenu[] = {
-	{UiId::BloomMaster, L"启用 BLOOM", -1, -1},
-	{UiId::BloomParts, L"BLOOM 组件", kMenuPageBloomParts, -1},
+	{UiId::BloomMaster, L"启用 BLOOM", -1},
+	{UiId::BloomParts, L"BLOOM 组件", kMenuPageBloomParts},
 	{UiId::HudSuiteSelfOnly, L"仅显示自己（隐藏队友栏）", -1, HudPartSelfOnly},
 };
 static constexpr HudSuiteMenuItem kMw4Menu[] = {
-	{UiId::Mw4Master, L"启用 MW4", -1, -1},
-	{UiId::Mw4Parts, L"MW4 组件", kMenuPageMw4Parts, -1},
+	{UiId::Mw4Master, L"启用 MW4", -1},
+	{UiId::Mw4Parts, L"MW4 组件", kMenuPageMw4Parts},
 	{UiId::HudSuiteSelfOnly, L"仅显示自己（隐藏队友栏）", -1, HudPartSelfOnly},
 };
 static constexpr HudSuiteMenuItem kBf6Menu[] = {
-	{UiId::Bf6Master, L"启用 BF6", -1, -1},
-	{UiId::Bf6Parts, L"BF6 组件", kMenuPageBf6Parts, -1},
+	{UiId::Bf6Master, L"启用 BF6", -1},
+	{UiId::Bf6Parts, L"BF6 组件", kMenuPageBf6Parts},
 	{UiId::HudSuiteSelfOnly, L"仅显示自己（隐藏队友栏）", -1, HudPartSelfOnly},
 };
 static constexpr HudSuiteMenuItem kDeadPrintMenu[] = {
-	{UiId::DeadPrintMaster, L"启用 DEAD PRINT", -1, -1},
-	{UiId::DeadPrintParts, L"DEAD PRINT 组件", kMenuPageDeadPrintParts, -1},
+	{UiId::DeadPrintMaster, L"启用 DEAD PRINT", -1},
+	{UiId::DeadPrintParts, L"DEAD PRINT 组件", kMenuPageDeadPrintParts},
 	{UiId::HudSuiteSelfOnly, L"仅显示自己（隐藏队友栏）", -1, HudPartSelfOnly},
 };
 static constexpr HudSuiteMenuItem kSignalMenu[] = {
-	{UiId::SignalMaster, L"启用 SIGNAL", -1, -1},
-	{UiId::SignalParts, L"SIGNAL 组件", kMenuPageSignalParts, -1},
+	{UiId::SignalMaster, L"启用 SIGNAL", -1},
+	{UiId::SignalParts, L"SIGNAL 组件", kMenuPageSignalParts},
 	{UiId::HudSuiteSelfOnly, L"仅显示自己（隐藏队友栏）", -1, HudPartSelfOnly},
 };
 static constexpr HudSuiteMenuItem kHudSuiteParts[] = {
@@ -182,13 +180,13 @@ static constexpr HudSuiteMenuItem kHudSuiteParts[] = {
 	{UiId::HudSuitePart7, L"弹药弧", -1, HudPartAmmo},
 	{UiId::HudSuitePart8, L"击杀广播", -1, HudPartAnnouncement},
 	{UiId::HudSuitePart9, L"套件准星", -1, HudPartReticle},
-	{UiId::HudSuiteSiCount, L"在场特感数量", -1, kHudSuiteSiCount},
-	{UiId::HudSuiteMission, L"地图和计时器", -1, kHudSuiteMission},
+	{UiId::HudSuiteSiCount, L"在场特感数量", -1, HudPartSiCount},
+	{UiId::HudSuiteMission, L"地图和计时器", -1, HudPartMission},
 	{UiId::HudSuiteVoice, L"幸存者语音图标", -1, HudPartVoice},
 	{UiId::HudSuiteInteraction, L"自身互动进度 HUD", -1, HudPartInteraction},
 	{UiId::HudSuiteWorldInteraction, L"队友互动进度 · 世界 HUD", -1, HudPartWorldInteraction},
 };
-static_assert(_countof(kHudSuiteParts) == HudPartWorldInteraction + 2);
+static_assert(_countof(kHudSuiteParts) == HudPartMaster - 1);
 // Resolve the component link at compile time. Its position may change when
 // a suite's own rows are reordered; it is the only submenu on that page.
 struct HudSuiteRows {
@@ -258,7 +256,7 @@ struct HudSuitePage {
 	constexpr HudSuiteMenuItem row(int index) const {
 		if (items) return items[index];
 		const auto& entry = kHudSuites[index];
-		return {entry.id,entry.text,entry.targetPage,-1};
+		return {entry.id,entry.text,entry.targetPage};
 	}
 };
 inline constexpr HudSuitePage HudSuiteLookup(int page) {

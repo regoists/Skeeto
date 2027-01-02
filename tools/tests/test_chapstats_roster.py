@@ -47,8 +47,8 @@ std::atomic_bool g_run{true};
 static PaintLocalPawn testPawn{{4}, {-1}, {1}, {-1}};
 const PaintLocalPawn& g_paintPawn = testPawn;
 bool g_optElim = true;
-HudSuite g_hudSuite = HudSuite::Off;
-HudSuiteOptions g_hudSuiteOptions[int(HudSuite::Count)];
+static HudSuiteSettings testSuites;
+const HudSuiteSettings& g_hudSuites = testSuites;
 bool HudCustomHidden() { return false; }
 DamageKillHudSettings g_damageKillHud{};
 bool DamageKillHudWanted() { return g_damageKillHud.enabled; }

@@ -119,7 +119,9 @@ int g_interactHudScale=100,g_interactHudFont=14,g_optInteractHudAlign,g_interact
 bool g_optInteractHudAbs,g_optInteractHud;
 unsigned long g_interactHudFontId;
 int g_interactHudFontPx;
-HudSuite g_hudSuite=HudSuite::Bloom;
+#include "settings/skeeto_hud_gate_settings.h"
+static HudSuiteSettings testSuites{ HudSuite::Bloom };
+const HudSuiteSettings& g_hudSuites = testSuites;
 int screenCalls, overheadCalls;
 HudSuite screen, overhead;
 const wchar_t* caption;
@@ -230,7 +232,7 @@ void CheckDispatch() {
     assert(g_selfInteractionStyle==4 && g_worldInteractionStyle==7);
     g_optInteractHud=false;
     for (auto theme : {HudSuite::Mw4,HudSuite::Bf6}) {
-        g_hudSuite=theme;
+        testSuites.active=theme;
         botPawn={10,4,10,0,0,0x1041};
         const int initial=screenCalls;
         paintBot();

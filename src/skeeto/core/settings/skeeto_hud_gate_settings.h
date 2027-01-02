@@ -2,7 +2,6 @@
 #include "hud/suites/skeeto_hud_suite_ids.h"
 
 constexpr int kHudNudgeMax = 8;
-extern HudSuite g_hudSuite;
 extern int g_hudNudgeStep;
 inline int HudPositionStep(bool fast, int largeStep = 32) {
 	return fast ? largeStep : g_hudNudgeStep;
@@ -13,10 +12,13 @@ extern bool g_optHudSteamAvatars;
 extern bool g_optStockHudSteamAvatars;
 
 bool HudCustomHidden();
-// Components every suite offers. Each suite keeps its own mask and switches.
-enum HudSuitePart { HudPartKills, HudPartDirector, HudPartMemory, HudPartNetwork, HudPartTime,
+// The first thirteen entries are bit positions. The last three represent
+// the switches saved outside the component mask.
+enum HudSuitePart {
+	HudPartKills, HudPartDirector, HudPartMemory, HudPartNetwork, HudPartTime,
 	HudPartFeed, HudPartAmmo, HudPartAnnouncement, HudPartReticle, HudPartSelfOnly, HudPartVoice,
-	HudPartInteraction, HudPartWorldInteraction };
+	HudPartInteraction, HudPartWorldInteraction, HudPartSiCount, HudPartMission, HudPartMaster
+};
 // Preserve the eight-bit *_parts format. Newer flags have separate keys.
 constexpr int kHudSuitePartsAll = (1 << HudPartReticle) - 1;
 constexpr int kHudSuitePartsDefault = kHudSuitePartsAll | (1 << HudPartReticle) | (1 << HudPartVoice)
@@ -25,21 +27,30 @@ struct HudSuiteOptions {
 	int mask = kHudSuitePartsDefault;
 	bool siCount = true, mission = true;
 };
-// Indexed by HudSuite; Off shares SIGNAL's entry for menu reads.
-extern HudSuiteOptions g_hudSuiteOptions[int(HudSuite::Count)];
-inline HudSuiteOptions& HudSuiteOption(HudSuite suite) {
-	return g_hudSuiteOptions[int(suite == HudSuite::Off ? HudSuite::Signal : suite)];
-}
-inline bool& HudSuiteSiCountFlag(HudSuite suite) { return HudSuiteOption(suite).siCount; }
-inline bool& HudSuiteMissionFlag(HudSuite suite) { return HudSuiteOption(suite).mission; }
+struct HudSuiteSettings {
+	HudSuite active = HudSuite::Off;
+	HudSuiteOptions profiles[int(HudSuite::Count)]{};
+
+	bool Selected(HudSuite suite, HudSuitePart part) const {
+		const auto& options = profiles[int(suite)];
+		switch (part) {
+		case HudPartMaster: return active == suite;
+		case HudPartSiCount: return options.siCount;
+		case HudPartMission: return options.mission;
+		default: return (options.mask & (1 << part)) != 0;
+		}
+	}
+};
+extern const HudSuiteSettings& g_hudSuites;
+void HudSuiteToggle(HudSuite suite, HudSuitePart part);
+
+inline bool HudSuiteEnabled() { return g_hudSuites.active != HudSuite::Off; }
 inline bool HudSuiteSiCountOn() {
-	return g_hudSuite != HudSuite::Off && HudSuiteSiCountFlag(g_hudSuite);
+	return HudSuiteEnabled() && g_hudSuites.Selected(g_hudSuites.active, HudPartSiCount);
 }
 inline bool HudSuiteMissionOn() {
-	return g_hudSuite != HudSuite::Off && HudSuiteMissionFlag(g_hudSuite);
+	return HudSuiteEnabled() && g_hudSuites.Selected(g_hudSuites.active, HudPartMission);
 }
-inline int& HudSuiteMask(HudSuite suite) { return HudSuiteOption(suite).mask; }
-inline bool HudSuiteEnabled() { return g_hudSuite != HudSuite::Off; }
 inline bool HudSuitePartEnabled(HudSuitePart part) {
-	return HudSuiteEnabled() && (HudSuiteMask(g_hudSuite) & (1 << part)) && !HudCustomHidden();
+	return HudSuiteEnabled() && g_hudSuites.Selected(g_hudSuites.active, part) && !HudCustomHidden();
 }

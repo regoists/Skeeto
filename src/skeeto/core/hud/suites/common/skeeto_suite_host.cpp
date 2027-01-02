@@ -33,7 +33,7 @@ bool HudSuitesNeedKillFeed() {
 }
 
 bool HudSuitesReplacingStock(const TeamHudSlot** survivor) {
-	const Suite* suite = FindSuite(g_hudSuite);
+	const Suite* suite = FindSuite(g_hudSuites.active);
 	const bool active = presented && suite && ui.atlas && ui.atlas->art == &suite->art() && HudSuitesWanted();
 	if (survivor) *survivor = active ? ui.self : nullptr;
 	return active;
@@ -51,9 +51,9 @@ void HudSuitesReset() {
 }
 
 bool HudSuitesBegin() {
-	const bool continuing = presented && ui.suite && ui.suite->id == g_hudSuite;
+	const bool continuing = presented && ui.suite && ui.suite->id == g_hudSuites.active;
 	presented = false;
-	const Suite* suite = FindSuite(g_hudSuite);
+	const Suite* suite = FindSuite(g_hudSuites.active);
 	if (!suite || !HudSuitesWanted() || IdleSwapHudQuietActive() || failedEpoch[int(suite->id)] == SurfUiFontEpoch()) return false;
 	ui.self = &g_teamHudLocal;
 	const int team = g_paintPawn.team.load(std::memory_order_relaxed);

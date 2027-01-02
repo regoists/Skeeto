@@ -187,7 +187,7 @@ void InteractHudPaint(const TeamHudSlot* suiteOwner, const SuiteInteraction& sam
 		}
 	}
 	if (suiteOwner) {
-		if (interaction_hud::DrawPersonal(g_hudSuite, true, sw, sh, frac, remain, caption, sample.prompt)) return;
+		if (interaction_hud::DrawPersonal(g_hudSuites.active, true, sw, sh, frac, remain, caption, sample.prompt)) return;
 		// A failed suite upload must not initialize or save the standalone HUD's position.
 		if (!g_optInteractHud) {
 			const int w = HudScalePx(168, 100);

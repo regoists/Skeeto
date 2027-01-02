@@ -945,7 +945,7 @@ void WorldNoticePaint(bool suiteProgress) {
 		}
 	}
 	if (actions) {
-		const auto theme = suiteProgress ? g_hudSuite : interaction_hud::StyleSuite(g_worldInteractionStyle);
+		const auto theme = suiteProgress ? g_hudSuites.active : interaction_hud::StyleSuite(g_worldInteractionStyle);
 		interaction_hud::OverheadBatch batch(theme, sw, sh);
 		for (const TeamHudSlot& s : g_teamHudSlots) {
 			if (!s.present || s.dead || s.actionProgress < 0.f) continue;

@@ -57,7 +57,7 @@ static constexpr char command[] = "__skeeto_loadout_icons";
 static bool registered = false; // Published by the bootstrap worker before g_ready.
 
 bool wanted() {
-    return (g_hudSuite == HudSuite::Mw4 || g_hudSuite == HudSuite::Bf6)
+    return (g_hudSuites.active == HudSuite::Mw4 || g_hudSuites.active == HudSuite::Bf6)
         && SkeetoFeaturesOn() && !HudCustomHidden();
 }
 

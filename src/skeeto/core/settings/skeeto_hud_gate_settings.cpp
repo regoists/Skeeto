@@ -10,8 +10,21 @@ bool g_optHideAllCustomHud = false;
 bool g_optHideAllWorldHud = false;
 bool g_optPauseSampling = false;
 
-HudSuite g_hudSuite = HudSuite::Off;
-HudSuiteOptions g_hudSuiteOptions[int(HudSuite::Count)];
+static HudSuiteSettings s_suites;
+const HudSuiteSettings& g_hudSuites = s_suites;
+
+void HudSuiteToggle(HudSuite suite, HudSuitePart part) {
+	auto& options = s_suites.profiles[int(suite)];
+	switch (part) {
+	case HudPartMaster:
+		s_suites.active = s_suites.active == suite ? HudSuite::Off : suite;
+		break;
+	case HudPartSiCount: options.siCount = !options.siCount; break;
+	case HudPartMission: options.mission = !options.mission; break;
+	default: options.mask ^= 1 << part; break;
+	}
+}
+
 namespace {
 // Persisted key prefix per suite, in save order. The original seven-bit mask
 // had no broadcast preference, so SIGNAL keeps it in a separate key to keep the
@@ -44,14 +57,13 @@ bool HudCustomHidden() {
 }
 
 static void HudGateSettingsResetDefaults() {
-	g_hudSuite = HudSuite::Off;
-	for (auto& options : g_hudSuiteOptions) options = {};
+	s_suites = {};
 }
 
 static void HudGateSuiteSave(SkeetoSettingsSnapshot& out) {
 	for (const auto& k : kSuiteKeys) {
-		const int mask = HudSuiteMask(k.suite);
-		out.Print("%s=%d\n%s_parts=%d\n",k.key,g_hudSuite == k.suite ? 1 : 0,
+		const int mask = s_suites.profiles[int(k.suite)].mask;
+		out.Print("%s=%d\n%s_parts=%d\n",k.key,s_suites.active == k.suite ? 1 : 0,
 			k.key,mask & kHudSuitePartsAll & ~(k.separateAnnouncement ? kAnnouncement : 0));
 		if (k.separateAnnouncement) out.Print("%s_announcement=%d\n",k.key,(mask & kAnnouncement) != 0);
 		for (const auto& part : kPartKeys)
@@ -61,8 +73,8 @@ static void HudGateSuiteSave(SkeetoSettingsSnapshot& out) {
 
 static void HudGateSuiteFlagSave(SkeetoSettingsSnapshot& out) {
 	for (const auto& k : kSuiteKeys)
-		out.Print("%s_si_count=%d\n%s_mission=%d\n",k.key,HudSuiteSiCountFlag(k.suite) ? 1 : 0,
-			k.key,HudSuiteMissionFlag(k.suite) ? 1 : 0);
+		out.Print("%s_si_count=%d\n%s_mission=%d\n",k.key,s_suites.profiles[int(k.suite)].siCount ? 1 : 0,
+			k.key,s_suites.profiles[int(k.suite)].mission ? 1 : 0);
 }
 
 static const SkeetoSettingsField kHudGateFields[] = {
@@ -80,12 +92,12 @@ static const SkeetoSettingsField kHudGateFields[] = {
 static bool HudSuiteSettingsLoad(const SuiteKeys& k, const char* suffix, const char* value) {
 	int v = 0;
 	const auto parsed = [&] { return sscanf(value, "%d", &v) == 1; };
-	auto& options = HudSuiteOption(k.suite);
+	auto& options = s_suites.profiles[int(k.suite)];
 	const auto toggle = [&](int bit) { options.mask = (options.mask & ~bit) | (v ? bit : 0); };
 	if (!*suffix) {
 		if (parsed()) {
-			if (v) g_hudSuite = k.suite;
-			else if (g_hudSuite == k.suite) g_hudSuite = HudSuite::Off;
+			if (v) s_suites.active = k.suite;
+			else if (s_suites.active == k.suite) s_suites.active = HudSuite::Off;
 		}
 	} else if (!_stricmp(suffix, "_parts")) {
 		const int kept = k.separateAnnouncement ? kAnnouncement : 0;
@@ -116,9 +128,9 @@ static void HudGateSettingsLoad(const char* key, const char* value) {
 	int v = 0;
 	// Shared switches written before per-suite options existed.
 	if (!_stricmp(key, "hud_suite_si_count") && sscanf(value, "%d", &v) == 1)
-		for (auto& options : g_hudSuiteOptions) options.siCount = v != 0;
+		for (auto& options : s_suites.profiles) options.siCount = v != 0;
 	else if (!_stricmp(key, "hud_suite_mission") && sscanf(value, "%d", &v) == 1)
-		for (auto& options : g_hudSuiteOptions) options.mission = v != 0;
+		for (auto& options : s_suites.profiles) options.mission = v != 0;
 }
 
 static void HudGateClaims(void* ctx, SkeetoSettingsVisitFn visit) {

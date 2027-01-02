@@ -160,7 +160,7 @@ void SurfSetTextureRGBA(int id,const unsigned char* rgba,int w,int h,int filter)
     unsigned long long hash=1469598103934665603ull;
     for (size_t i=0;i<size_t(w)*h*4;++i) hash=(hash^rgba[i])*1099511628211ull;
     char line[160];
-    sprintf_s(line,"atlas suite=%d screen=%dx%d size=%dx%d rgba=%016llx",int(g_hudSuite),width,height,w,h,hash);
+    sprintf_s(line,"atlas suite=%d screen=%dx%d size=%dx%d rgba=%016llx",int(s_suites.active),width,height,w,h,hash);
     g_atlasLines.push_back(line);
 }
 bool SurfTryTextureSize(int,int* w,int* h) { *w=textureW; *h=textureH; return true; }
@@ -255,7 +255,7 @@ static void Player(TeamHudSlot& s,int i) {
 }
 
 static void Reset() {
-    g_hudSuite=HudSuite::Off;
+    s_suites.active=HudSuite::Off;
     g_optHideAllCustomHud=g_optPauseSampling=g_hudPostMissionQuiet=preview=quiet=observer=fail=false;
     sight=true; g_uiEnglish=false;
     testPawn.team=2; testPawn.lifeState=0; g_offActiveWeapon=8; active=5;
@@ -272,20 +272,20 @@ static void Reset() {
 }
 
 static void Defaults(HudSuite suite) {
-    HudSuiteMask(suite)=SKEETO_PARTS_DEFAULT;
-    HudSuiteSiCountFlag(suite)=true;
-    HudSuiteMissionFlag(suite)=true;
+    s_suites.profiles[int(suite)].mask=SKEETO_PARTS_DEFAULT;
+    s_suites.profiles[int(suite)].siCount=true;
+    s_suites.profiles[int(suite)].mission=true;
 }
 
 static void States(HudSuite suite) {
     TeamHudSlot& me=g_teamHudLocal;
-    Reset(); Defaults(suite); g_hudSuite=suite;
+    Reset(); Defaults(suite); s_suites.active=suite;
     Step("base");
     if (suite==HudSuite::Mw4 || suite==HudSuite::Bf6) {
         // The two 480-high designs keep their roster and loadout when
         // every optional instrument is off. Replay an interrupted switch.
-        HudSuiteMask(suite)=0;
-        HudSuiteSiCountFlag(suite)=HudSuiteMissionFlag(suite)=false;
+        s_suites.profiles[int(suite)].mask=0;
+        s_suites.profiles[int(suite)].siCount=s_suites.profiles[int(suite)].mission=false;
         me.gear.clip=clipValue=50; me.gear.sideClip=15; reserveValue=360;
         Step("roster and gear");
         active=6; clipValue=14; Step("sidearm");
@@ -338,15 +338,15 @@ static void States(HudSuite suite) {
     // Components.
     const int all=SKEETO_PARTS_DEFAULT | (1<<SKEETO_PART_SELF_ONLY);
     for (int part=0;part<=SKEETO_PART_SELF_ONLY;++part) {
-        HudSuiteMask(suite)=1<<part; Step("only part");
-        HudSuiteMask(suite)=all & ~(1<<part) & ~(1<<SKEETO_PART_SELF_ONLY); Step("all but part");
+        s_suites.profiles[int(suite)].mask=1<<part; Step("only part");
+        s_suites.profiles[int(suite)].mask=all & ~(1<<part) & ~(1<<SKEETO_PART_SELF_ONLY); Step("all but part");
     }
-    HudSuiteMask(suite)=0; Step("no parts");
-    HudSuiteMask(suite)=all; Step("self only");
+    s_suites.profiles[int(suite)].mask=0; Step("no parts");
+    s_suites.profiles[int(suite)].mask=all; Step("self only");
     Defaults(suite);
     for (int si=0;si<2;++si) for (int mission=0;mission<2;++mission) for (int killsOn=0;killsOn<2;++killsOn) {
-        HudSuiteSiCountFlag(suite)=si; HudSuiteMissionFlag(suite)=mission;
-        HudSuiteMask(suite)=killsOn ? SKEETO_PARTS_DEFAULT : SKEETO_PARTS_DEFAULT & ~1;
+        s_suites.profiles[int(suite)].siCount=si; s_suites.profiles[int(suite)].mission=mission;
+        s_suites.profiles[int(suite)].mask=killsOn ? SKEETO_PARTS_DEFAULT : SKEETO_PARTS_DEFAULT & ~1;
         Step("si mission kills");
     }
     Defaults(suite);
@@ -389,7 +389,7 @@ static void States(HudSuite suite) {
     me.dead=true; Step("dead local slot"); me.dead=false;
     testPawn.team=1; Step("idle without bot");
     g_teamHudSlots[1].idleOwnerUid=g_localUserId; Step("idle bot");
-    HudSuiteMask(suite)=all; Step("idle self only"); Defaults(suite);
+    s_suites.profiles[int(suite)].mask=all; Step("idle self only"); Defaults(suite);
     testPawn.team=3; Step("infected team"); testPawn.team=2;
     g_optHideAllCustomHud=true; Step("hidden"); g_optHideAllCustomHud=false;
     preview=true; Step("layout preview"); preview=false;
@@ -401,7 +401,7 @@ static void States(HudSuite suite) {
     SKEETO_SUITE_RESET(); Rec("after reset %d %d",int(SKEETO_SUITE_STOCK()),int(SKEETO_SUITE_WEAPON()));
     // Crosshair ownership and texture reuse.
     sight=false; Step("no suite sight"); sight=true;
-    HudSuiteMask(suite)=SKEETO_PARTS_DEFAULT & ~(1<<SKEETO_PART_RETICLE); Step("reticle off");
+    s_suites.profiles[int(suite)].mask=SKEETO_PARTS_DEFAULT & ~(1<<SKEETO_PART_RETICLE); Step("reticle off");
     Defaults(suite); Step("reticle on");
     // Upload failure holds off until the font epoch changes; surface changes rebuild ids.
     fail=true; Step("blit fails"); Step("held"); fail=false; Step("still held");
@@ -430,7 +430,7 @@ static void ProgressDraws() {
     const int ids=creates;
     assert(!DrawPersonal(HudSuite::Off,true,1500,1024,.5f,1,L"HEALING"));
     for (auto suite : kSuites) {
-        g_hudSuite=suite;
+        s_suites.active=suite;
         const auto before=g_uploads;
         assert(DrawPersonal(suite,true,1500,1024,0.f,30.f,L"HEALING"));
         const auto* personal=ProgressSheet(suite,false,1.f);
@@ -467,10 +467,10 @@ static void ProgressDraws() {
     assert(creates==ids+4); // three local sizes and one overhead atlas, reused by all suites
     const auto before=g_uploads;
     ++epoch;
-    assert(ProgressSheet(g_hudSuite,true,1.f) && g_uploads==before+1);
+    assert(ProgressSheet(s_suites.active,true,1.f) && g_uploads==before+1);
     assert(creates==ids+4);
     g_surf=&epoch;
-    assert(ProgressSheet(g_hudSuite,true,1.f) && creates==ids+5);
+    assert(ProgressSheet(s_suites.active,true,1.f) && creates==ids+5);
     fprintf(stderr,"interaction progress: %zu suites, local and world layers, scales and cache reuse OK\n",_countof(kSuites));
 }
 
@@ -506,7 +506,7 @@ int main(int argc,char** argv) {
             for (int step=14;step<=92;++step) {
                 const float scale=step*.025f;
                 width=int(1500*scale+.5f); height=int(1024*scale+.5f);
-                Reset(); Defaults(kSuites[i]); g_hudSuite=kSuites[i];
+                Reset(); Defaults(kSuites[i]); s_suites.active=kSuites[i];
                 ++epoch; Step("scale");
             }
         });
@@ -516,12 +516,12 @@ int main(int argc,char** argv) {
             Reset();
             for (int round=0;round<3;++round) for (int i=0;i<end;++i) {
                 const auto suite=kSuites[i];
-                Defaults(suite); g_hudSuite=suite;
+                Defaults(suite); s_suites.active=suite;
                 Rec("before begin %d %d",int(SKEETO_SUITE_STOCK()),int(SKEETO_SUITE_WEAPON()));
                 Step("switch");
                 feedAge+=70; Step("switch again");
             }
-            g_hudSuite=HudSuite::Off; Step("off");
+            s_suites.active=HudSuite::Off; Step("off");
         });
     };
     if (!SKEETO_PROGRESS_ONLY) {

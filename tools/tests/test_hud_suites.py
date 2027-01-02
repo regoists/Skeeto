@@ -17,8 +17,8 @@ __SUITE_SOURCES__
 using namespace hud_suite;
 
 #include "shared/skeeto_ui_text.cpp"
-HudSuite g_hudSuite=HudSuite::Off;
-HudSuiteOptions g_hudSuiteOptions[int(HudSuite::Count)];
+static HudSuiteSettings testSuites;
+const HudSuiteSettings& g_hudSuites = testSuites;
 static bool isSuite(HudSuite id) { return ui.atlas && ui.atlas->art==&FindSuite(id)->art(); }
 static bool isPrint() { return isSuite(HudSuite::DeadPrint); }
 static bool isOrbit() { return isSuite(HudSuite::Orbit); }
@@ -129,10 +129,10 @@ TacticalDraws tacticalDraws{};
 // Each panel is sampled as a single region. States are resting, selected
 // and (BF6 utilities only) empty.
 hud_suite::Region equipmentRegion(int slot,int state) {
-    if (g_hudSuite==HudSuite::Mw4) return mw4_suite::Kit().beds[slot][state].region;
+    if (testSuites.active==HudSuite::Mw4) return mw4_suite::Kit().beds[slot][state].region;
     return bf6_suite::panels[bf6_suite::panelIndex(slot)+state];
 }
-int panelStates(int slot) { return g_hudSuite==HudSuite::Bf6 && slot>=2 ? 3 : 2; }
+int panelStates(int slot) { return testSuites.active==HudSuite::Bf6 && slot>=2 ? 3 : 2; }
 float EngClientCurTime() { return curTime; }
 #include "bus/helpers/skeeto_memread.h"
 __VOICE_READ__
@@ -178,10 +178,10 @@ void SurfSetTextureRGBA(int id,const unsigned char* rgba,int w,int h,int) {
     ++uploads;
     textureW=w; textureH=h;
     Atlas check{};
-    check.art=&FindSuite(g_hudSuite)->art();
+    check.art=&FindSuite(testSuites.active)->art();
     check.width=w; check.height=h;
     assert(Pack(check,ui.scale));
-    if (g_hudSuite==HudSuite::Mw4 || g_hudSuite==HudSuite::Bf6) {
+    if (testSuites.active==HudSuite::Mw4 || testSuites.active==HudSuite::Bf6) {
         // Sample inside the bed, away from the key and border. Test the
         // uploaded alpha, so an empty or overwritten tile cannot pass.
         for (int slot=0;slot<5;++slot) {
@@ -195,7 +195,7 @@ void SurfSetTextureRGBA(int id,const unsigned char* rgba,int w,int h,int) {
             if (panelStates(slot)==3) assert(alpha[2]>0 && alpha[2]<alpha[0]);
         }
     }
-    if (g_hudSuite==HudSuite::Mw4) {
+    if (testSuites.active==HudSuite::Mw4) {
         // Validate the uploaded masks, including the compact 8+1 roster.
         // A snapped staircase can have the right slope but loses edge coverage.
         for (int i=0;i<_countof(mw4_suite::rowSizes);++i) {
@@ -261,7 +261,7 @@ void SurfSetTextureRGBA(int id,const unsigned char* rgba,int w,int h,int) {
         }
         assert(ink>r.w && ink<r.w*r.h);
     }
-    if (width==1920) headMasks[int(g_hudSuite)]=fingerprint;
+    if (width==1920) headMasks[int(testSuites.active)]=fingerprint;
     {
         const auto r=check.marks[Dead];
         unsigned fingerprint=2166136261u;
@@ -275,7 +275,7 @@ void SurfSetTextureRGBA(int id,const unsigned char* rgba,int w,int h,int) {
         assert(ink>0 && holes>0);
         if (width==1920) {
             assert(ink>r.w && holes>r.w && ink<r.w*r.h);
-            deadMasks[int(g_hudSuite)]=fingerprint;
+            deadMasks[int(testSuites.active)]=fingerprint;
         }
     }
     if (width==1920) {
@@ -290,7 +290,7 @@ void SurfSetTextureRGBA(int id,const unsigned char* rgba,int w,int h,int) {
             }
             assert(ink>r.w && ink<r.w*r.h);
         }
-        counterMasks[int(g_hudSuite)]=fingerprint;
+        counterMasks[int(testSuites.active)]=fingerprint;
     }
     if (HudSuitePartEnabled(HudPartReticle)) {
         const auto r=check.marks[Reticle];
@@ -328,7 +328,7 @@ void SurfSetTextureRGBA(int id,const unsigned char* rgba,int w,int h,int) {
         assert(visible>0);
     }
     for (auto r : {check.marks[Biohazard],check.marks[Tank],check.marks[Claws],check.marks[Feed],
-                   check.marks[g_hudSuite>=HudSuite::Vesper ? int(ArcBase) : g_hudSuite==HudSuite::Koi ? int(koi_suite::KoiSeal) : isOrbit() ? int(orbit_suite::OrbitDial)
+                   check.marks[testSuites.active>=HudSuite::Vesper ? int(ArcBase) : testSuites.active==HudSuite::Koi ? int(koi_suite::KoiSeal) : isOrbit() ? int(orbit_suite::OrbitDial)
                        : isPrint() ? int(dead_print_suite::Moth) : int(signal_suite::Edge)],check.marks[Speed],check.marks[TankText],
                    check.marks[ArcFill],check.marks[DirectorText],check.numbers[70][5],check.numbers[20][2]}) {
         int partial=0;
@@ -392,7 +392,7 @@ void SurfDrawTextured(int x,int y,int r,int b,int id) {
 }
 void recordRosterPrint(int x,int y,int r,int b,int tile) {
     auto& d=tacticalDraws;
-    if (g_hudSuite==HudSuite::Bf6) {
+    if (testSuites.active==HudSuite::Bf6) {
         if (tintRgb==RGB(231,255,217)) ++d.localHealth;
         return;
     }
@@ -425,7 +425,7 @@ bool SurfDrawTexturedUv(int x,int y,int r,int b,int id,float u,float v,float s,f
     if (id==modTexture) { ++modDraws; return true; }
     if (inspectingStock) return !fail;
     if (tacticalTexture(id)) {
-        assert(g_hudSuite==HudSuite::Bf6 || g_hudSuite==HudSuite::Mw4);
+        assert(testSuites.active==HudSuite::Bf6 || testSuites.active==HudSuite::Mw4);
         assert(r>x && b>y && u<s && v<t);
         if (x<width/2) ++tacticalDraws.roster;
         else ++tacticalDraws.equipment;
@@ -452,7 +452,7 @@ bool SurfDrawTexturedUv(int x,int y,int r,int b,int id,float u,float v,float s,f
                 assert(smooth);
                 if (x<width/2) recordRosterPrint(x,y,r,b,row*sheet.w+l);
                 else if (tintOpacity<255) ++tacticalDraws.shadowsAndHalos;
-                else if (g_hudSuite==HudSuite::Mw4 && y>=height*434/480) ++tacticalDraws.titles;
+                else if (testSuites.active==HudSuite::Mw4 && y>=height*434/480) ++tacticalDraws.titles;
                 else ++tacticalDraws.foreground;
             }
         }
@@ -461,14 +461,14 @@ bool SurfDrawTexturedUv(int x,int y,int r,int b,int id,float u,float v,float s,f
     // Reconstruct the sampled span after the Source half-texel inset.
     const int sx=int(.5f+u*(textureW-1)+.1f), sy=int(.5f+v*(textureH-1)+.1f);
     const auto& map=*ui.atlas;
-    if (!inspectingVoice && (g_hudSuite==HudSuite::Mw4 || g_hudSuite==HudSuite::Bf6)) {
+    if (!inspectingVoice && (testSuites.active==HudSuite::Mw4 || testSuites.active==HudSuite::Bf6)) {
         for (int h : heights) for (const auto& glyph : map.numbers[h])
             if (sx==glyph.x && sy==glyph.y) {
                 if (inspectReadouts) assert(r-x==glyph.w && b-y==glyph.h);
                 if (x<width/2) ++tacticalDraws.digits;
                 else if (y>height*3/4) ++tacticalDraws.ammoDigits;
             }
-        if (g_hudSuite==HudSuite::Mw4 && sx==mw4_suite::Kit().shade.x && sy==mw4_suite::Kit().shade.y) {
+        if (testSuites.active==HudSuite::Mw4 && sx==mw4_suite::Kit().shade.x && sy==mw4_suite::Kit().shade.y) {
             // The same soft shadow scales to all four row pitches.
             assert(x<width/2 && r>x && b>y && tintOpacity>0);
             ++tacticalDraws.shadows;
@@ -510,7 +510,7 @@ bool SurfDrawTexturedUv(int x,int y,int r,int b,int id,float u,float v,float s,f
         }
         if (mark(Reticle)) ++sights;
         if (mark(Feed)) ++feedIcons;
-        if (g_hudSuite==HudSuite::Bloom && mark(bloom_suite::Wreath) && x>width*3/4) {
+        if (testSuites.active==HudSuite::Bloom && mark(bloom_suite::Wreath) && x>width*3/4) {
             // Adjacent sockets, including the raised one, stay separate
             // below the map even on the two-column equipment layout.
             if (itemRings++) assert(abs(x-previousRingX)>=r-x || abs(y-previousRingY)>=b-y);
@@ -530,11 +530,11 @@ bool SurfDrawTexturedUv(int x,int y,int r,int b,int id,float u,float v,float s,f
         // Count broad dark underlays including old Glow / Shade layers. Exclude
         // the individual chips, glyphs and colored foreground artwork.
         if (tintRgb==Ink && r-x>=ui.px(180)) {
-            if (y<height/3 && (g_hudSuite==HudSuite::Vesper ? x==0 : r>width*2/5 && x<width*3/5)) {
+            if (y<height/3 && (testSuites.active==HudSuite::Vesper ? x==0 : r>width*2/5 && x<width*3/5)) {
                 ++headerPanels;
-                if (g_hudSuite!=HudSuite::Vesper) assert(abs(x+r-width)<=3);
+                if (testSuites.active!=HudSuite::Vesper) assert(abs(x+r-width)<=3);
             }
-            if (g_hudSuite==HudSuite::Relay && y>height*2/3) ++consolePanels;
+            if (testSuites.active==HudSuite::Relay && y>height*2/3) ++consolePanels;
         }
         return !fail;
     }
@@ -641,7 +641,7 @@ int TeamHudBindPlayerFace(uint32_t account,int,bool incap) {
 const wchar_t* TeamHudCharName(int) { return L"Nick"; }
 const wchar_t* TeamHudWepLabel(int) { return L"Equipment"; }
 bool TeamHudTryDrawWepIconLetterbox(int x,int y,int w,int h,int kind,const char*) {
-    if ((g_hudSuite==HudSuite::Bf6 || g_hudSuite==HudSuite::Mw4) && x>width/2 && y>height*3/4) {
+    if ((testSuites.active==HudSuite::Bf6 || testSuites.active==HudSuite::Mw4) && x>width/2 && y>height*3/4) {
         assert(w>0 && h>0 && x+w<=width && y+h<=height);
         ++tacticalDraws.items;
         if (kind==TW_M16 || kind==TW_SmgS) { tacticalDraws.primaryX=x; tacticalDraws.primaryY=y; }
@@ -706,7 +706,7 @@ void checkLoadoutIcons() {
         allowIconReads=false;
     };
     auto paint=[](HudSuite suite) {
-        g_hudSuite=suite;
+        testSuites.active=suite;
         tacticalDraws={};
         modDraws=0;
         assert(HudSuitesBegin() && HudSuitesPaint());
@@ -714,7 +714,7 @@ void checkLoadoutIcons() {
     };
     active=5;
     registerLoadoutIconsCommand();
-    g_hudSuite=HudSuite::Signal;
+    testSuites.active=HudSuite::Signal;
     loadoutIconsLevelInit();
     run(99); // A user-entered command without a pending request does nothing.
     assert(!paint(HudSuite::Mw4) && !paint(HudSuite::Mw4) && iconCommands==1);
@@ -729,7 +729,7 @@ void checkLoadoutIcons() {
     run(iconTicket);
     g_optPauseSampling=false;
     assert(!iconReads && !paint(HudSuite::Bf6) && iconCommands==3);
-    g_hudSuite=HudSuite::Off;
+    testSuites.active=HudSuite::Off;
     run(iconTicket);
     assert(!iconReads && !paint(HudSuite::Mw4) && iconCommands==4);
     run(iconTicket);
@@ -739,7 +739,7 @@ void checkLoadoutIcons() {
     loadoutIconsLevelInit();
     allowIconReads=false;
     assert(iconReads==2 && paint(HudSuite::Bf6)==2 && iconCommands==4);
-    g_hudSuite=HudSuite::Off;
+    testSuites.active=HudSuite::Off;
     loadoutIconsLevelInit();
 }
 
@@ -756,9 +756,9 @@ void checkTactical() {
     }
     int lastHeight=0;
     for (const auto suite : {HudSuite::Mw4,HudSuite::Bf6}) {
-        g_hudSuite=suite;
-        HudSuiteSiCountFlag(suite)=HudSuiteMissionFlag(suite)=false;
-        HudSuiteMask(suite)=0;
+        testSuites.active=suite;
+        testSuites.profiles[int(suite)].siCount=testSuites.profiles[int(suite)].mission=false;
+        testSuites.profiles[int(suite)].mask=0;
         const bool mw=suite==HudSuite::Mw4;
         for (auto size : {SIZE{1280,720},SIZE{1366,768},SIZE{1920,1080},SIZE{2560,1440},
                           SIZE{3440,1440},SIZE{3840,2160},SIZE{640,480}}) {
@@ -835,11 +835,11 @@ void checkTactical() {
                 assert(tactical::badge(g_teamHudSlots[0])==last);
                 std::swap(g_teamHudSlots[0],g_teamHudSlots[7]);
             }
-            HudSuiteMask(suite)=1<<HudPartSelfOnly;
+            testSuites.profiles[int(suite)].mask=1<<HudPartSelfOnly;
             const auto solo=paint();
             assert(solo.roster>0 && solo.roster<full.roster && solo.equipment==full.equipment);
             if (mw) assert(solo.shadows==1);
-            HudSuiteMask(suite)=0;
+            testSuites.profiles[int(suite)].mask=0;
             // Only the outgoing and incoming slots need live layers during
             // the switch. Once the animation settles all five are baked.
             active=6;
@@ -871,9 +871,9 @@ void checkTactical() {
             if (width==1920) {
                 const float scale=ui.scale;
                 const int textures=atlasCreates;
-                g_hudSuite=HudSuite::Off;
+                testSuites.active=HudSuite::Off;
                 assert(!HudSuitesBegin() && !HudSuitesReplacingStock());
-                g_hudSuite=suite;
+                testSuites.active=suite;
                 assert(paint().panels[1]==2 && uploads==before);
                 // Same scale, different pixel rounding for right-anchored slots.
                 width+=321;
@@ -983,7 +983,7 @@ void checkStockDamageRecord() {
 void checkStockRecovery(DWORD start) {
     stockNow = start;
     HudSuitesReset();
-    g_hudSuite = HudSuite::Off;
+    testSuites.active = HudSuite::Off;
     HudHideInvalidate();
     SuiteInteraction sample;
     HudHideTick(sample);
@@ -1061,8 +1061,8 @@ void checkStockProgress() {
     HudSuitesReset();
     width=1920; height=1080; active=5;
     for (int id=1;id<int(HudSuite::Count);++id) {
-        g_hudSuite=HudSuite(id);
-        auto& parts=HudSuiteMask(g_hudSuite);
+        testSuites.active=HudSuite(id);
+        auto& parts=testSuites.profiles[int(testSuites.active)].mask;
         parts=1<<HudPartInteraction;
         tick(false); // The previous suite's atlas must not cover this selection.
         parts=1<<HudPartWorldInteraction;
@@ -1117,13 +1117,13 @@ void checkStockProgress() {
     tick(true); // Manual hide must not disable a supported suite interaction.
     supportedAction=false;
     tick(true); // Explicit hide still wins when the suite leaves a script prompt alone.
-    g_hudSuite=HudSuite::Off;
+    testSuites.active=HudSuite::Off;
     tick(true);
     assert(HudHideOptions().progress && HudHideOptions().master);
     HudHideToggle(HudHidePart::Progress);
     tick(false);
     supportedAction=true;
-    g_hudSuite=HudSuite::Mw4;
+    testSuites.active=HudSuite::Mw4;
     assert(HudSuitesBegin() && HudSuitesPaint());
     tick(true);
     HudHideInvalidate();
@@ -1139,7 +1139,7 @@ void checkStockProgress() {
 }
 
 int main() {
-    for (auto& options : g_hudSuiteOptions) options.mask=kHudSuitePartsAll;
+    for (auto& options : testSuites.profiles) options.mask=kHudSuitePartsAll;
     for (int step=400; step<=2250; ++step) {
         Atlas packed{};
         const float scale=step/1000.f;
@@ -1165,7 +1165,7 @@ int main() {
     g_teamHudSlots[1].incap=true;
     g_teamHudSlots[2].revive=.5f;
     assert(!HudSuitesBegin() && !HudSuitesReplacingStock());
-    g_hudSuite=HudSuite::Signal;
+    testSuites.active=HudSuite::Signal;
     for (auto gate : {&hidden,&preview,&quiet,&observer,&m.dead}) {
         *gate=true;
         assert(!HudSuitesBegin());
@@ -1200,33 +1200,33 @@ int main() {
     HudSuitesPaint();
     const int signalDirectorY=directorTextY;
     assert(signalDirectorY>=0);
-    HudSuiteSiCountFlag(HudSuite::Signal)=false;
+    testSuites.profiles[int(HudSuite::Signal)].siCount=false;
     legendDraws=0;
     directorTextY=-1;
     assert(HudSuitesBegin());
     HudSuitesPaint();
     assert(!legendDraws);
     assert(directorTextY>=0 && directorTextY<signalDirectorY);
-    HudSuiteSiCountFlag(HudSuite::Signal)=true;
-    HudSuiteMissionFlag(HudSuite::Signal)=false;
+    testSuites.profiles[int(HudSuite::Signal)].siCount=true;
+    testSuites.profiles[int(HudSuite::Signal)].mission=false;
     backgrounds=0;
     HudSuitesPaint();
     assert(!backgrounds);
-    HudSuiteMissionFlag(HudSuite::Signal)=true;
+    testSuites.profiles[int(HudSuite::Signal)].mission=true;
     arcs=elimLines=portraits=feedIcons=killTitles=lookups=0;
-    HudSuiteMask(HudSuite::Signal)=0;
+    testSuites.profiles[int(HudSuite::Signal)].mask=0;
     active=5;
     assert(HudSuitesBegin());
     HudSuitesPaint();
     assert(!arcs && !elimLines && !killTitles);
     assert(!HudSuitesNeedKillFeed() && !lookups && !feedIcons && !portraits);
-    HudSuiteMask(HudSuite::Signal)=1<<HudPartAnnouncement;
+    testSuites.profiles[int(HudSuite::Signal)].mask=1<<HudPartAnnouncement;
     dispatches();
     assert(HudSuitesNeedKillFeed() && !feedIcons && portraits==1);
-    HudSuiteMask(HudSuite::Signal)=1<<HudPartFeed;
+    testSuites.profiles[int(HudSuite::Signal)].mask=1<<HudPartFeed;
     dispatches();
     assert(HudSuitesNeedKillFeed() && feedIcons==4 && portraits==1);
-    HudSuiteMask(HudSuite::Signal)=kHudSuitePartsAll;
+    testSuites.profiles[int(HudSuite::Signal)].mask=kHudSuitePartsAll;
     dispatches();
     assert(feedIcons==8 && portraits==2);
     victimKind=kKfVicWitch;
@@ -1241,7 +1241,7 @@ int main() {
     dispatches();
     assert(portraits==2);
     killAge=0;
-    HudSuiteMask(HudSuite::Signal)=kHudSuitePartsAll;
+    testSuites.profiles[int(HudSuite::Signal)].mask=kHudSuitePartsAll;
     assert(HudSuitesBegin());
     HudSuitesPaint();
     assert(arcs==2);
@@ -1266,13 +1266,13 @@ int main() {
     HudSuitesReset();
     assert(!HudSuitesReplacingStock());
     assert(uploads==7 && atlasCreates==2);
-    g_hudSuite=HudSuite::DeadPrint;
-    HudSuiteMask(HudSuite::Signal)=0;
+    testSuites.active=HudSuite::DeadPrint;
+    testSuites.profiles[int(HudSuite::Signal)].mask=0;
     assert(!HudSuitesReplacingStock());
     for (auto size : {SIZE{640,480}, SIZE{800,600}, SIZE{1024,768}, SIZE{1280,720}, SIZE{2560,1440}, SIZE{3440,1440}, SIZE{3840,2160}}) {
         width=size.cx; height=size.cy;
         for (active=5;active<=10;++active) {
-            HudSuiteMask(HudSuite::DeadPrint)=kHudSuitePartsAll;
+            testSuites.profiles[int(HudSuite::DeadPrint)].mask=kHudSuitePartsAll;
             wingsDrawn=cardFrames=calls=arcs=elimLines=feedIcons=portraits=magazineReads=0;
             assert(HudSuitesBegin() && isSuite(HudSuite::DeadPrint));
             const int before=uploads;
@@ -1284,7 +1284,7 @@ int main() {
             if (width==2560) assert(ui.px(dead_print_suite::page.rightDrop)>=439 && dead_print_suite::page.feedY>dead_print_suite::page.rightDrop+150);
             if (width==800) assert(ui.px(dead_print_suite::page.leftDrop)>=189 && dead_print_suite::page.directorY>220);
             checkGauge();
-            HudSuiteMask(HudSuite::DeadPrint)=0;
+            testSuites.profiles[int(HudSuite::DeadPrint)].mask=0;
             calls=arcs=elimLines=feedIcons=portraits=lookups=0;
             assert(HudSuitesBegin());
             HudSuitesPaint();
@@ -1292,11 +1292,11 @@ int main() {
             assert(before==uploads);
         }
     }
-    HudSuiteMask(HudSuite::DeadPrint)=1<<HudPartAnnouncement;
+    testSuites.profiles[int(HudSuite::DeadPrint)].mask=1<<HudPartAnnouncement;
     portraits=feedIcons=0;
     dispatches();
     assert(HudSuitesNeedKillFeed() && portraits==1 && !feedIcons);
-    HudSuiteMask(HudSuite::DeadPrint)=1<<HudPartFeed;
+    testSuites.profiles[int(HudSuite::DeadPrint)].mask=1<<HudPartFeed;
     dispatches();
     assert(HudSuitesNeedKillFeed() && portraits==1 && feedIcons==4);
     fail=true;
@@ -1304,18 +1304,18 @@ int main() {
     HudSuitesPaint();
     assert(!HudSuitesReplacingStock() && !HudSuitesBegin());
     fail=false;
-    g_hudSuite=HudSuite::Signal;
+    testSuites.active=HudSuite::Signal;
     assert(HudSuitesBegin() && isSuite(HudSuite::Signal) && atlasCreates==2);
     HudSuitesPaint();
     assert(HudSuitesReplacingStock() && !HudSuitesNeedKillFeed());
     ++epoch; // Recover from the failed print upload above.
     for (auto suite : {HudSuite::Koi,HudSuite::Orbit}) {
-        g_hudSuite=suite;
+        testSuites.active=suite;
         assert(!HudSuitesReplacingStock());
         for (auto size : {SIZE{640,480},SIZE{800,600},SIZE{1280,720},SIZE{2560,1440},SIZE{3440,1440},SIZE{3840,2160}}) {
             width=size.cx; height=size.cy;
             for (active=5;active<=10;++active) {
-                HudSuiteMask(suite)=kHudSuitePartsAll;
+                testSuites.profiles[int(suite)].mask=kHudSuitePartsAll;
                 fishDraws=wakes=seals=mounts=tabs=waves=0;
                 calls=arcs=elimLines=feedIcons=portraits=magazineReads=dials=wings=sockets=0;
                 assert(HudSuitesBegin() && isSuite(suite));
@@ -1333,7 +1333,7 @@ int main() {
                     if (width==800) assert(ui.px(orbit_suite::page.drop)>=189);
                 }
                 checkGauge();
-                HudSuiteMask(suite)=0;
+                testSuites.profiles[int(suite)].mask=0;
                 arcs=elimLines=lookups=portraits=0;
                 assert(HudSuitesBegin());
                 HudSuitesPaint();
@@ -1369,9 +1369,9 @@ int main() {
     ++sample.userid;
     assert(!healthSpan(sample,0,100).fade);
     for (auto suite : {HudSuite::Signal,HudSuite::DeadPrint,HudSuite::Orbit,HudSuite::Koi}) {
-        g_hudSuite=suite;
-        HudSuiteMask(HudSuite::Koi)=HudSuiteMask(HudSuite::Orbit)=kHudSuitePartsAll;
-        HudSuiteMask(HudSuite::DeadPrint)=HudSuiteMask(HudSuite::Signal)=kHudSuitePartsAll;
+        testSuites.active=suite;
+        testSuites.profiles[int(HudSuite::Koi)].mask=testSuites.profiles[int(HudSuite::Orbit)].mask=kHudSuitePartsAll;
+        testSuites.profiles[int(HudSuite::DeadPrint)].mask=testSuites.profiles[int(HudSuite::Signal)].mask=kHudSuitePartsAll;
         observer=true;
         testPawn.lifeState=2;
         m.present=m.gear.nadeValid=false;
@@ -1390,7 +1390,7 @@ int main() {
         assert(HudSuitesReplacingWeapon());
         m.steamAccount=42;
         for (int i=0;i<3;++i) g_teamHudSlots[i].steamAccount=100+i;
-        HudSuiteMask(suite)|=1<<HudPartSelfOnly;
+        testSuites.profiles[int(suite)].mask|=1<<HudPartSelfOnly;
         faceRequests=elimLines=mounts=fishDraws=0;
         assert(HudSuitesBegin() && ui.self==&m);
         HudSuitesPaint();
@@ -1410,7 +1410,7 @@ int main() {
         HudSuitesPaint();
         assert(faceRequests==int(suite==HudSuite::Signal || suite==HudSuite::DeadPrint));
         testPawn.team=2;
-        HudSuiteMask(suite)&=~(1<<HudPartSelfOnly);
+        testSuites.profiles[int(suite)].mask&=~(1<<HudPartSelfOnly);
         faceRequests=0;
         assert(HudSuitesBegin());
         HudSuitesPaint();
@@ -1418,41 +1418,41 @@ int main() {
     }
     width=1920; height=1080;
     for (auto suite : {HudSuite::Signal,HudSuite::DeadPrint,HudSuite::Orbit,HudSuite::Koi}) {
-        g_hudSuite=suite;
-        HudSuiteMask(suite)=kHudSuitePartsAll;
-        HudSuiteSiCountFlag(suite)=true;
+        testSuites.active=suite;
+        testSuites.profiles[int(suite)].mask=kHudSuitePartsAll;
+        testSuites.profiles[int(suite)].siCount=true;
         assert(HudSuitesBegin());
         directorTextY=-1;
         HudSuitesPaint();
         const int directorOn=directorTextY;
         assert(directorOn>=0);
-        HudSuiteSiCountFlag(suite)=false;
+        testSuites.profiles[int(suite)].siCount=false;
         assert(HudSuitesBegin());
         directorTextY=-1;
         HudSuitesPaint();
         if (suite==HudSuite::DeadPrint) assert(directorTextY==directorOn);
         else assert(directorTextY>=0 && directorTextY<directorOn);
-        HudSuiteSiCountFlag(suite)=true;
+        testSuites.profiles[int(suite)].siCount=true;
         if (suite==HudSuite::Orbit) {
-            HudSuiteMask(suite)=kHudSuitePartsAll & ~(1<<HudPartKills);
+            testSuites.profiles[int(suite)].mask=kHudSuitePartsAll & ~(1<<HudPartKills);
             assert(HudSuitesBegin());
             directorTextY=-1;
             HudSuitesPaint();
             const int killsOff=directorTextY;
-            HudSuiteSiCountFlag(suite)=false;
+            testSuites.profiles[int(suite)].siCount=false;
             assert(HudSuitesBegin());
             directorTextY=-1;
             HudSuitesPaint();
             assert(directorTextY>=0 && directorTextY<killsOff);
             assert(directorTextY==ui.px(orbit_suite::page.drop+143-6));
-            HudSuiteSiCountFlag(suite)=true;
-            HudSuiteMask(suite)=kHudSuitePartsAll;
+            testSuites.profiles[int(suite)].siCount=true;
+            testSuites.profiles[int(suite)].mask=kHudSuitePartsAll;
         }
     }
     for (int index=1;index<int(HudSuite::Count);++index) {
         const auto suite=HudSuite(index);
-        g_hudSuite=suite;
-        HudSuiteMask(suite)=1<<HudPartReticle;
+        testSuites.active=suite;
+        testSuites.profiles[int(suite)].mask=1<<HudPartReticle;
         for (auto size : {SIZE{640,480},SIZE{1280,720},SIZE{1919,1079},SIZE{1920,1080},SIZE{2560,1440},SIZE{3840,2160}}) {
             width=size.cx; height=size.cy;
             assert(HudSuitesBegin());
@@ -1464,19 +1464,19 @@ int main() {
             suiteSight=true;
             reticle();
             assert(sights==1);
-            HudSuiteMask(suite)=0;
+            testSuites.profiles[int(suite)].mask=0;
             assert(HudSuitesBegin());
             reticle();
             assert(sights==1);
-            HudSuiteMask(suite)=1<<HudPartReticle;
+            testSuites.profiles[int(suite)].mask=1<<HudPartReticle;
             assert(HudSuitesBegin());
             reticle();
             assert(sights==2 && uploads==before);
         }
     }
     for (auto suite : {HudSuite::Signal,HudSuite::DeadPrint,HudSuite::Orbit,HudSuite::Koi}) {
-        g_hudSuite=suite;
-        HudSuiteMask(suite)=1<<HudPartFeed;
+        testSuites.active=suite;
+        testSuites.profiles[int(suite)].mask=1<<HudPartFeed;
         for (auto size : {SIZE{640,480},SIZE{1920,1080},SIZE{2560,1440}}) {
             width=size.cx; height=size.cy;
             mixedFeed=true;
@@ -1505,8 +1505,8 @@ int main() {
     }
     // Replay a full announcement without the list, including the expiry frame.
     for (auto suite : {HudSuite::Signal,HudSuite::DeadPrint,HudSuite::Orbit,HudSuite::Koi}) {
-        g_hudSuite=suite;
-        HudSuiteMask(suite)=1<<HudPartAnnouncement;
+        testSuites.active=suite;
+        testSuites.profiles[int(suite)].mask=1<<HudPartAnnouncement;
         width=1280; height=720;
         assert(HudSuitesBegin());
         squad();
@@ -1527,13 +1527,13 @@ int main() {
     // Reproduce the bright-map seam with each group of components toggled.
     inspectingPanels=true;
     for (auto suite : {HudSuite::Relay,HudSuite::Vesper,HudSuite::Soda}) {
-        g_hudSuite=suite;
+        testSuites.active=suite;
         for (auto size : {SIZE{1024,768},SIZE{2560,1440},SIZE{3440,1440}}) {
             width=size.cx; height=size.cy;
             for (int mask=0;mask<8;++mask) {
-                HudSuiteMissionFlag(suite)=bool(mask&1);
-                HudSuiteSiCountFlag(suite)=bool(mask&2);
-                HudSuiteMask(suite)=(1<<HudPartSelfOnly) | ((mask&4) ?
+                testSuites.profiles[int(suite)].mission=bool(mask&1);
+                testSuites.profiles[int(suite)].siCount=bool(mask&2);
+                testSuites.profiles[int(suite)].mask=(1<<HudPartSelfOnly) | ((mask&4) ?
                     (1<<(suite==HudSuite::Soda ? HudPartKills : HudPartDirector)) : 0);
                 headerPanels=consolePanels=0;
                 assert(HudSuitesBegin());
@@ -1552,8 +1552,8 @@ int main() {
     // the VESPER chapter and director above the cards. Reclaim the left
     // corner once the map shrinks without leaving a gap above the feed.
     width=1920; height=1080;
-    g_hudSuite=HudSuite::Vesper;
-    HudSuiteMask(g_hudSuite)=(1<<HudPartDirector)|(1<<HudPartFeed)|(1<<HudPartKills);
+    testSuites.active=HudSuite::Vesper;
+    testSuites.profiles[int(testSuites.active)].mask=(1<<HudPartDirector)|(1<<HudPartFeed)|(1<<HudPartKills);
     for (auto& s : g_teamHudSlots) s=m;
     mixedFeed=true;
     for (int size : {480,240}) {
@@ -1579,9 +1579,9 @@ int main() {
     suiteSight=true;
     victimKind=kKfVicHunter;
     for (HudSuite suite : {HudSuite::Regalia,HudSuite::Rush,HudSuite::Bloom}) {
-        g_hudSuite=suite;
-        HudSuiteMissionFlag(suite)=HudSuiteSiCountFlag(suite)=true;
-        HudSuiteMask(suite)=kHudSuitePartsDefault;
+        testSuites.active=suite;
+        testSuites.profiles[int(suite)].mission=testSuites.profiles[int(suite)].siCount=true;
+        testSuites.profiles[int(suite)].mask=kHudSuitePartsDefault;
         for (auto size : {SIZE{640,480}, SIZE{1280,720}, SIZE{1919,1079}, SIZE{2560,1440}, SIZE{3440,1440}}) {
             width=size.cx; height=size.cy;
             assert(HudSuitesBegin());
@@ -1622,7 +1622,7 @@ int main() {
     killAge=1300;
     active=5;
     for (auto suite : {HudSuite::Rush,HudSuite::Regalia}) {
-        g_hudSuite=suite;
+        testSuites.active=suite;
         for (auto size : {SIZE{1920,1080},SIZE{640,360}}) {
             width=size.cx; height=size.cy;
             for (bool low : {true,false}) {
@@ -1664,8 +1664,8 @@ int main() {
     const float until=43.f;
     memcpy(voiceStatus+0x284c,&until,sizeof(until));
     for (int index=1;index<int(HudSuite::Count);++index) {
-        g_hudSuite=HudSuite(index);
-        int& parts=HudSuiteMask(g_hudSuite);
+        testSuites.active=HudSuite(index);
+        int& parts=testSuites.profiles[int(testSuites.active)].mask;
         parts=1<<HudPartVoice;
         assert(HudSuitesBegin());
         int before=uploads;

@@ -28,14 +28,7 @@ bool CustomHudHubMenuKey(int digit) {
 			const auto item = page.row(index);
 			if (item.targetPage >= 0) MenuNavigate(item.targetPage);
 			else {
-				if (item.part == kHudSuiteSiCount)
-					HudSuiteSiCountFlag(page.suite) = !HudSuiteSiCountFlag(page.suite);
-				else if (item.part == kHudSuiteMission)
-					HudSuiteMissionFlag(page.suite) = !HudSuiteMissionFlag(page.suite);
-				else if (item.part < 0)
-					g_hudSuite = g_hudSuite == page.suite ? HudSuite::Off : page.suite;
-				else
-					HudSuiteMask(page.suite) ^= 1 << item.part;
+				HudSuiteToggle(page.suite, item.part);
 				SaveSettings();
 			}
 			EngClientCmd("play buttons/button14");
@@ -136,10 +129,7 @@ void HudSuiteMenuPaint(MenuPagePaint& ui) {
 			swprintf_s(buf, UiText(UiId::MenuEnterSettingsFmt, L"[%d] %s 【进入设置】"), digit, name);
 			ui.Line(y, ui.cText, buf);
 		} else {
-			const bool active = item.part == kHudSuiteSiCount   ? HudSuiteSiCountFlag(page.suite)
-			                    : item.part == kHudSuiteMission ? HudSuiteMissionFlag(page.suite)
-			                    : item.part < 0 ? page.suite == g_hudSuite
-			                                    : (HudSuiteMask(page.suite) & (1 << item.part)) != 0;
+			const bool active = g_hudSuites.Selected(page.suite, item.part);
 			swprintf_s(buf, L"[%d] %s %s", digit, name, MenuOnOff(active));
 			ui.Line(y, MenuToggleStyle(active), buf);
 		}

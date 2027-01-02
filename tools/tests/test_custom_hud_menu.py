@@ -5,7 +5,7 @@ import re
 import tempfile
 
 import _fixture_paths
-from test_support.harness import block, compile_run
+from test_support.harness import CORE, block, compile_run
 from test_support import menu_routes
 from generate_menu_discovery import array_rows
 from skeeto_core_paths import CLIENT_RUNTIME, locate
@@ -79,8 +79,7 @@ assert "ClampAdd(g_hudNudgeStep, dir, 1, kHudNudgeMax)" in adjust
 assert actions[6] == "OpenSettings" and rows[6].group("target") == "kMenuPageHudSteamAvatars"
 assert "ToggleSignal" not in actions and "kHudSuiteParts" in source
 assert 'L"在场特感数量"' in source and 'L"地图和计时器"' in source
-assert "HudSuiteSiCountFlag(page.suite)" in key and "HudSuiteMissionFlag(page.suite)" in key
-assert "kHudSuiteSiCount" in source and "kHudSuites" in source
+assert "HudPartSiCount" in source and "HudPartMission" in source and "kHudSuites" in source
 parts = source[source.index("kHudSuiteParts[]"):source.index("static_assert(_countof(kHudSuiteParts)")]
 assert 'L"在场特感数量"' in parts and 'L"地图和计时器"' in parts
 suite_rows = array_rows(source, "kHudSuites")
@@ -95,7 +94,7 @@ for label, _, page, suite, menu, _ in suite_rows:
     assert links == [(f"UiId::{name}Parts", page + "Parts")]
     assert routes[page + "Parts"].rows == ("kHudSuiteParts",)
     assert all(row[0] != "UiId::HudSuiteSiCount" for row in entries)
-assert "g_hudSuite = g_hudSuite == page.suite ? HudSuite::Off : page.suite;" in key
+owner = (CORE / "settings/skeeto_hud_gate_settings.cpp").read_text(encoding="utf-8-sig")
 
 # Stress the real painter, lookup and key path with the components link moved
 # beyond the first nine controls. Keep the catalog in this checkout untouched.
@@ -114,8 +113,9 @@ probe = r"""
 #include "settings/skeeto_hud_gate_settings.h"
 #include "shared/ui_ids/hud.generated.h"
 const wchar_t* const g_uiEnglishText[kUiTextCapacity]{};
-HudSuite g_hudSuite = HudSuite::Off;
-HudSuiteOptions g_hudSuiteOptions[int(HudSuite::Count)];
+static HudSuiteSettings s_suites;
+const HudSuiteSettings& g_hudSuites = s_suites;
+""" + block(owner, r"^void HudSuiteToggle\(") + r"""
 int g_menuPage = kMenuPageHudSuites, g_menuSub, saves;
 void MenuNavigate(int page) { g_menuPage = page; g_menuSub = 0; }
 void SaveSettings() { ++saves; }
@@ -153,54 +153,76 @@ int main() {
     g_menuSub = 1;
     paint();
     assert(title == L"SIGNAL 组件 (2/2)" && first.find(L"[1] 在场特感数量") == 0);
-    assert(CustomHudHubMenuKey(1) && saves == 1 && !HudSuiteSiCountFlag(HudSuite::Signal));
-    assert(HudSuiteSiCountFlag(HudSuite::Relay));
-    const int before=HudSuiteMask(HudSuite::Signal);
+    assert(CustomHudHubMenuKey(1) && saves == 1 && !g_hudSuites.profiles[int(HudSuite::Signal)].siCount);
+    assert(g_hudSuites.profiles[int(HudSuite::Relay)].siCount);
+    const int before=g_hudSuites.profiles[int(HudSuite::Signal)].mask;
     assert(before & (1<<HudPartVoice));
     assert(CustomHudHubMenuKey(3) && saves==2);
-    assert(HudSuiteMask(HudSuite::Signal)==(before ^ (1<<HudPartVoice)));
-    assert(HudSuiteMask(HudSuite::Relay) & (1<<HudPartVoice));
+    assert(g_hudSuites.profiles[int(HudSuite::Signal)].mask==(before ^ (1<<HudPartVoice)));
+    assert(g_hudSuites.profiles[int(HudSuite::Relay)].mask & (1<<HudPartVoice));
     const int self=1<<HudPartInteraction, peers=1<<HudPartWorldInteraction;
     assert((before & (self|peers)) == (self|peers));
-    const int prior=HudSuiteMask(HudSuite::Signal);
+    const int prior=g_hudSuites.profiles[int(HudSuite::Signal)].mask;
     for(int digit : {4,5,4,5}) {
-        const int old=HudSuiteMask(HudSuite::Signal);
+        const int old=g_hudSuites.profiles[int(HudSuite::Signal)].mask;
         assert(CustomHudHubMenuKey(digit));
-        assert(HudSuiteMask(HudSuite::Signal)==(old ^ (digit==4 ? self:peers)));
-        assert((HudSuiteMask(HudSuite::Relay) & (self|peers)) == (self|peers));
+        assert(g_hudSuites.profiles[int(HudSuite::Signal)].mask==(old ^ (digit==4 ? self:peers)));
+        assert((g_hudSuites.profiles[int(HudSuite::Relay)].mask & (self|peers)) == (self|peers));
     }
-    assert(HudSuiteMask(HudSuite::Signal)==prior);
+    assert(g_hudSuites.profiles[int(HudSuite::Signal)].mask==prior);
     assert(CustomHudHubMenuKey(0) && g_menuPage == kMenuPageSignal);
     assert(CustomHudHubMenuKey(0) && g_menuPage == kMenuPageHudSuites);
     g_menuSub = 1;
     paint();
     assert(title == L"HUD套件 (2/2)" && first.find(L"[1] BLOOM HUD套件（花信）") == 0);
     assert(CustomHudHubMenuKey(1) && g_menuPage == kMenuPageBloom);
-    assert(CustomHudHubMenuKey(1) && g_hudSuite == HudSuite::Bloom && saves == 7);
+    assert(CustomHudHubMenuKey(1) && g_hudSuites.active == HudSuite::Bloom && saves == 7);
     assert(CustomHudHubMenuKey(2) && g_menuPage == kMenuPageBloomParts);
     g_menuSub = 1;
-    assert(CustomHudHubMenuKey(3) && !(HudSuiteMask(HudSuite::Bloom) & (1<<HudPartVoice)));
-    assert(HudSuiteMask(HudSuite::Rush) & (1<<HudPartVoice));
+    assert(CustomHudHubMenuKey(3) && !(g_hudSuites.profiles[int(HudSuite::Bloom)].mask & (1<<HudPartVoice)));
+    assert(g_hudSuites.profiles[int(HudSuite::Rush)].mask & (1<<HudPartVoice));
     assert(CustomHudHubMenuKey(0) && g_menuPage == kMenuPageBloom);
     assert(CustomHudHubMenuKey(0) && g_menuPage == kMenuPageHudSuites);
     // The two tactical suites follow BLOOM on page two. Toggling either
     // progress component must leave all other suites' choices untouched.
-    const int bloomMask = HudSuiteMask(HudSuite::Bloom);
+    const int bloomMask = g_hudSuites.profiles[int(HudSuite::Bloom)].mask;
     for (auto suite : {HudSuite::Mw4, HudSuite::Bf6}) {
         const bool mw = suite == HudSuite::Mw4;
         const auto other = mw ? HudSuite::Bf6 : HudSuite::Mw4;
-        const int otherMask = HudSuiteMask(other);
+        const int otherMask = g_hudSuites.profiles[int(other)].mask;
         g_menuSub = 1;
         assert(CustomHudHubMenuKey(mw ? 2 : 3));
         assert(g_menuPage == (mw ? kMenuPageMw4 : kMenuPageBf6));
-        assert(CustomHudHubMenuKey(1) && g_hudSuite == suite);
+        assert(CustomHudHubMenuKey(1) && g_hudSuites.active == suite);
         assert(CustomHudHubMenuKey(2) && g_menuPage == (mw ? kMenuPageMw4Parts : kMenuPageBf6Parts));
         g_menuSub = 1;
-        const int initial = HudSuiteMask(suite);
-        assert(CustomHudHubMenuKey(4) && HudSuiteMask(suite) == (initial ^ self));
-        assert(CustomHudHubMenuKey(5) && HudSuiteMask(suite) == (initial ^ self ^ peers));
-        assert(HudSuiteMask(other) == otherMask && HudSuiteMask(HudSuite::Bloom) == bloomMask);
+        const int initial = g_hudSuites.profiles[int(suite)].mask;
+        assert(CustomHudHubMenuKey(4) && g_hudSuites.profiles[int(suite)].mask == (initial ^ self));
+        assert(CustomHudHubMenuKey(5) && g_hudSuites.profiles[int(suite)].mask == (initial ^ self ^ peers));
+        assert(g_hudSuites.profiles[int(other)].mask == otherMask && g_hudSuites.profiles[int(HudSuite::Bloom)].mask == bloomMask);
         assert(CustomHudHubMenuKey(0) && CustomHudHubMenuKey(0) && g_menuPage == kMenuPageHudSuites);
+    }
+    // An inactive suite is editable. Each row must flip and restore exactly its
+    // own saved preference, including the two separately persisted switches.
+    for (const auto& page : kHudSuites) {
+        MenuNavigate(page.rows.parts->targetPage);
+        for (int row = 0; row < int(_countof(kHudSuiteParts)); ++row) {
+            g_menuSub = row / kMenuItemsPerPage;
+            const int digit = row % kMenuItemsPerPage + 1;
+            const auto before = g_hudSuites;
+            const int writes = saves;
+            for (int pass = 0; pass < 2; ++pass) {
+                assert(CustomHudHubMenuKey(digit) && saves == writes + pass + 1);
+                assert(before.active == g_hudSuites.active);
+                for (const auto& other : kHudSuites) {
+                    for (int index = HudPartKills; index < HudPartMaster; ++index) {
+                        const auto part = HudSuitePart(index);
+                        const bool flipped = pass == 0 && other.suite == page.suite && kHudSuiteParts[row].part == part;
+                        assert(g_hudSuites.Selected(other.suite, part) == (before.Selected(other.suite, part) != flipped));
+                    }
+                }
+            }
+        }
     }
 }
 """
