@@ -206,8 +206,6 @@ static void HitFeedbackClearDeferredCiImpacts() { g_pendingCiImpactScan = false;
 static void FlushPendingCommonHit() {}
 static void PumpFeedbackOverlaySequence(DWORD) {}
 static void ClearHitOverlay() { g_overlayClearAt=0; }
-static constexpr int kBcHit = 1;
-static void CrashMark(int) {}
 static DlcFx siStyle{}, ciStyle{};
 static unsigned ciResolves = 0;
 static bool resolvedMelee = false;

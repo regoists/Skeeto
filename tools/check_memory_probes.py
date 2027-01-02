@@ -30,7 +30,7 @@ SKIP_DIRS = {"obj", "build", "out"}
 EXTS = (".cpp", ".h", ".inc", ".hpp", ".c")
 
 try:
-    from skeeto_core_paths import CLIENT_RUNTIME, MEMREAD, locate, rel_core_path
+    from skeeto_core_paths import MEMREAD, locate, rel_core_path
 except ImportError:
     from pathlib import Path
 
@@ -39,7 +39,6 @@ except ImportError:
     def locate(name):
         return _ROOT / "src/skeeto/core" / name
 
-    CLIENT_RUNTIME = locate("skeeto_client_runtime.cpp")
     MEMREAD = locate("skeeto_memread.h")
 
     def rel_core_path(path):
@@ -54,8 +53,6 @@ FILE_ALLOWED = {
 ALLOWED = {
     (rel_core_path(locate("skeeto_memory_hud.cpp")), "MemoryHudWorkerPump"):
         (1, "内存 HUD 的地址空间空闲区扫描（显式遍历区域，不是探测），默认关闭，只在既有 worker 上运行"),
-    (rel_core_path(CLIENT_RUNTIME), "CrashLooksLikeOurs"):
-        (1, "崩溃过滤器，仅崩溃时执行一次"),
 }
 
 NAMES = ("VirtualQuery", "VirtualQueryEx", "NtQueryVirtualMemory", "ZwQueryVirtualMemory")

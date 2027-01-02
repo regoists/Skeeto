@@ -17,6 +17,7 @@
 #include "view/skeeto_xhair_style.h"
 #include "view/skeeto_tps_aim.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "bus/skeeto_crash_report.h"
 #include "bus/helpers/skeeto_engine_client.h"
 #include "bus/helpers/skeeto_recv_table.h"
 #include "bus/helpers/skeeto_entity.h"
@@ -128,7 +129,7 @@ static void XhairSyncEngineHud(bool wantRing, bool wantCustom, bool suite = fals
 		return;
 	if (g_paintTid && GetCurrentThreadId() != g_paintTid)
 		return;
-	CrashMark(5); // kBcXhair
+	CrashMark(CrashSite::Crosshair);
 	XhairEngineSync(g_engine, wantRing, wantCustom, suite);
 }
 

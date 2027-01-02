@@ -38,6 +38,7 @@
 #include "killfeed/skeeto_killfeed_mod.h"
 #include "tab/skeeto_tab_board.h"
 #include "hud/satellite/skeeto_hud.h"
+#include "bus/skeeto_crash_report.h"
 #include "bus/helpers/skeeto_engine_client.h"
 #include "bus/helpers/skeeto_player_info.h"
 #include "bus/helpers/skeeto_entity.h"
@@ -324,7 +325,7 @@ void GameEventsHandle(void* ev) {
 	if (n && !strcmp(n, "player_spawn")) SiHealthOnHpLifeEvent(ev, true);
 	else if (playerDeath) SiHealthOnHpLifeEvent(ev, false);
 	if (!SkeetoFeaturesOn()) return;
-	CrashMark(kGameEventsBcEvent);
+	CrashMark(CrashSite::Event);
 	if (!n) return;
 	if (!strcmp(n, "map_transition")) FastLoadOnMapTransition();
 	InterlockedIncrement(&g_fireCalls);

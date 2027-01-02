@@ -10,5 +10,3 @@ struct GameEventsCiKillUndo {
 	bool tabCi = false;
 	bool valid = false;
 };
-
-constexpr int kGameEventsBcEvent = 2; // matches kBcEvent in skeeto_client_runtime.cpp

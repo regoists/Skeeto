@@ -455,6 +455,7 @@
     <ClCompile Include="core\hud\team\skeeto_survivor_gear.cpp" />
     <!-- skeeto-core-clcompile:extensions -->
     <!-- core/bus/ -->
+    <ClCompile Include="core\bus\skeeto_crash_report.cpp" />
     <ClCompile Include="core\bus\skeeto_game_window.cpp" />
     <ClCompile Include="core\bus\skeeto_ui_worker.cpp" />
     <!-- core/bus/commands/ -->

@@ -96,7 +96,6 @@ void SurfOutline(int, int, int, int) {}
 bool MenuEnsureSurf() { return true; }
 void MenuShellEnsureFont(int) {}
 unsigned long MenuOutlineTipFont() { return 1; }
-void MenuPaintCrashMark() {}
 
 // ---- desktop side effects never leave the fixture ----------------------------------
 static int WINAPI NoMessageBoxW(HWND, LPCWSTR, LPCWSTR, UINT) { return IDNO; }

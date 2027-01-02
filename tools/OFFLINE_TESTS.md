@@ -89,6 +89,8 @@ belong to one feature, and one file can run on several threads.
 
 Use `--check launch-options` for root and nested game paths, actual Windows argument parsing, override precedence, bounded language discovery across tick wrap, and challenge-mode command validation.
 
+Use `--check crash-report` to exercise the production exception filter with synthetic x86 contexts, a fake predecessor and private memory pages. It verifies the frame limit, page protections, recursive entry, chain reuse, attribution and logging budget without installing a process handler.
+
 Use `--check engine-dispatch` to link the actual command and event adapters against synthetic x86 interfaces. The negative control rejects command dispatch if the intended entry is unavailable.
 
 Use `--check engine-view` to link the x86 view adapter and check its matrix and angle queries, offscreen depth, HUD scaling and partial eye reads.

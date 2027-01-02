@@ -87,6 +87,7 @@ CHECKS.update({
     "hold-semi": ("test_hold_semi_mount.py",),
     "idle-recovery": ("test_idle_recovery.py",),
     "engine-dispatch": ("test_engine_dispatch.py",),
+    "crash-report": ("run_native_fixture.py", "crash_report"),
     "launch-options": ("test_launch_options.py",),
     "engine-view": ("test_local_eye_pos.py",),
     "client-channel": ("test_listen_netchan.py",),
@@ -183,7 +184,7 @@ PROFILES = {
     "panels": ("panel-themes", "tab-board", "tab-input", "tab-roster", "tab-avatar", "chapter-pages"),
     "hud": ("menu", "custom-hud-menu", "hud-settings", "tab-avatar", "world-lifecycle", "team-hud-icons", "scene-view", "explosion-flash", "weapon-capacity", "hud-suites", "hud-suite-draws", "director-hud-portrait", "tank-rock-path", "infected-portraits", "killfeed-players", "rescue-notice", "world-notice-style", "mate-alert-card", "hud-finish", "instrument-hud-skin", "interaction-hud-skin", "killstreak-hud-skin", "shove-hud-skin", "shove-hud-art", "status-hud-layout"),
     "windows-ci": CURRENT_CHECKS + (
-        "project-skills", "structure", "dependencies", "compiled-ownership", "dependency-paths", "fast-load-menu", "local-transition-wait", "listen-slots", "client-channel", "engine-dispatch", "launch-options", "engine-view", "idle-recovery", "hold-semi", "local-melee-timing", "listen-smoker-gate", "tps-aim", "client-mode", "freecam-input",
+        "project-skills", "structure", "dependencies", "compiled-ownership", "dependency-paths", "fast-load-menu", "local-transition-wait", "listen-slots", "client-channel", "engine-dispatch", "crash-report", "launch-options", "engine-view", "idle-recovery", "hold-semi", "local-melee-timing", "listen-smoker-gate", "tps-aim", "client-mode", "freecam-input",
         "mainui-battle-events", "sound-volume-menu", "silent-si", "feedback-dispatch", "checkpoint-targets", "feedback-sources", "feedback-workshop", "cf-feedback",
         "throw-voice", "tab-avatar", "custom-hud-menu", "world-lifecycle",
         "feature-owner-settings", "elim-checkpoint", "damage-routing", "player-death-dispatch",

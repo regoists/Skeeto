@@ -15,8 +15,6 @@ extern std::atomic_bool g_campaignRoundReset;
 extern std::atomic<int> g_eclipseVanilla;
 extern std::atomic_bool g_policyDirty;
 
-void CrashMark(int bc);
-
 void HudMapEnterStableArm(const char* why);
 void HudPostMissionQuietBegin(const char* why);
 

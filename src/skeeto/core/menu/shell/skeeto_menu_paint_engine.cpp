@@ -1,5 +1,6 @@
 #include "menu/shell/skeeto_menu_paint_engine.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "bus/skeeto_crash_report.h"
 #include "hud/world/skeeto_director_phase_hud.h"
 #include "shared/skeeto_runtime.h"
 #include "menu/shell/skeeto_menu_navigate.h"
@@ -31,7 +32,6 @@
 #include "view/skeeto_freecam.h"
 
 #include "menu/shell/skeeto_menu_route_dispatch.h"
-void MenuPaintCrashMark();
 
 #include "menu/shell/skeeto_menu_discovery_host.h"
 
@@ -299,7 +299,7 @@ void MenuPaintEngine() {
 	if (!g_menuVisible || g_menuParked) return;
 	if (!g_run.load(std::memory_order_relaxed)) return;
 	if (!MenuEnsureSurf()) return;
-	MenuPaintCrashMark();
+	CrashMark(CrashSite::Menu);
 
 	MenuUpdateScale();
 	MenuShellEnsureFont((int)(g_uiFont * g_menuScale + 0.5f));

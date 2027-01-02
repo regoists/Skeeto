@@ -39,6 +39,7 @@ Skeeto 公开交流群：1134573906
 - 修复通过控制台设置或重置主页背景颜色后，设置页仍显示旧 RGB 数值的问题。 (@regoists)
 - 修复引擎命令接口暂不可用时可能误调用其他接口的问题，恢复后可正常使用。 (@regoists)
 - 修复快速关闭再开启主菜单背景时，后台线程和游戏线程可能同时恢复播放的问题。现在由游戏线程按最新设置恢复播放。 (@regoists)
+- 修复记录异常时可能因栈帧不可读而再次出错的问题。其他处理器恢复运行后，后续异常仍能正常转交。 (@regoists)
 	Skeeto Core:
 Fixed:
 - Wait for a missing Workshop package to appear instead of repeating update setup every 30 seconds. (@WALZX123)
@@ -58,6 +59,7 @@ Fixed:
 - Fixed the settings page showing stale RGB values after setting or resetting the main menu background color in the console. (@regoists)
 - Fixed a command dispatch problem that could call the wrong engine method when the intended one was unavailable. (@regoists)
 - Fixed a race when quickly switching menu backgrounds off and back on. Playback now resumes on the game thread with the latest settings. (@regoists)
+- Fixed a secondary fault when crash logging encountered an unreadable stack frame. Later exceptions still reach the previous handler after it resumes execution. (@regoists)
 
 ## 2.3.8（2027-01-02） ——> 本次更新由 @regoists (regoists)、@NullExir (NullExir)、@西红柿炒蕃茄吖 (whistle003)、@Miku哒呦_ (WALZX123) 和 @Rain_wen (wen285) 共同开发。Developed by @regoists (regoists), @NullExir (NullExir), @西红柿炒蕃茄吖 (whistle003), @Miku哒呦_ (WALZX123) and @Rain_wen (wen285).
 	Skeeto核心：

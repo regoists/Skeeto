@@ -160,6 +160,8 @@
 #include "platform/skeeto_background.h"
 #include "platform/skeeto_music_playback.h"
 #include "shared/skeeto_runtime.h"
+#include "bus/skeeto_crash_report.h"
+#include "bus/skeeto_runtime_log.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "bus/helpers/skeeto_owned_cvar.h"
 #include "platform/skeeto_cache_offload.h"
@@ -311,12 +313,6 @@ static void PublishPaintThread() {
 }
 // One EngineVGui::Paint can ask ISurface for the same dimensions from many HUD
 // modules. Cache only inside that Paint call; calls outside Paint remain direct.
-// Last Skeeto subsystem before a crash (sticky). 0=idle.
-enum : int {
-	kBcIdle = 0, kBcPaint, kBcEvent, kBcHit, kBcLevelInit, kBcXhair, kBcWorker, kBcSettings, kBcMenu
-};
-static std::atomic<int> g_crashBc{kBcIdle};
-void CrashMark(int bc) { g_crashBc.store(bc, std::memory_order_relaxed); }
 DispatchParticleFn g_dispatch = nullptr;
 PrecacheParticleFn g_precache = nullptr;
 void* g_engine = nullptr;
@@ -328,9 +324,6 @@ void* g_cvar = nullptr;
 // g_surf → skeeto_surf_helpers.cpp
 #include "clientux/system/skeeto_game_events_bus_externs.h"
 
-void LogFlushPending();
-void LogWorkerPump();
-void LogUiModules();
 HMODULE g_self = nullptr;
 static bool g_mapRoundStartSeen = false;
 // LevelInit, round events and the first playable Paint coalesce on one reset.
@@ -603,7 +596,7 @@ static void SettingsFilePath(char* out, size_t n) {
 // =============================================================================
 void SaveSettings() {
 	if (HoldSettingsSave() || SettingsSavesBlocked() || SkeetoSettingsFirstRegistrationFailure().reason) return;
-	CrashMark(kBcSettings);
+	CrashMark(CrashSite::Settings);
 	ClampCacheOffloadHud();
 	TexXhairRememberCurrent();
 	if (!QueueSettingsSave()) return;
@@ -1198,7 +1191,7 @@ void __fastcall Hooked_LevelInitPreEntity(void* ecx, void* edx, const char* mapN
 	if (!GetModuleHandleA("client.dll") || !GetModuleHandleA("engine.dll"))
 		return;
 
-	CrashMark(kBcLevelInit);
+	CrashMark(CrashSite::LevelInit);
 	// round_start is not guaranteed across chapter loads; retire TAB's per-round counters here too.
 	TabBoardResetCheckpointKills(false);
 	ChapStatsResetIdleKills();
@@ -1590,7 +1583,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 		ExplosionFlashPump(false, 0);
 		return;
 	}
-	CrashMark(kBcPaint);
+	CrashMark(CrashSite::Paint);
 	PaintCacheLocalPawn();
 	const bool playableWorld = g_paintInGame.load(std::memory_order_relaxed);
 	const bool loadingWorld = g_paintLoading.load(std::memory_order_relaxed);
@@ -2180,7 +2173,6 @@ static void InputFocusTick() {
 void MainUiMenuDiscoveryPump() { MenuDiscoveryPump(); }
 
 void MainUiMenuPaintEngine() { MenuPaintEngine(); }
-void MenuPaintCrashMark() { CrashMark(kBcMenu); }
 void MainUiMenuPollPaintKeys() { MenuPollPaintKeys(); }
 void MainUiMenuTick() { MenuTick(); }
 
@@ -2222,118 +2214,6 @@ void FxHpCsEnsure() {
 	if (g_fxHpCsInit) return;
 	InitializeCriticalSection(&g_fxHpCs);
 	g_fxHpCsInit = true;
-}
-
-static LPTOP_LEVEL_EXCEPTION_FILTER g_prevCrashFilter = nullptr;
-
-static bool PtrInModule(void* addr, HMODULE mod) {
-	if (!addr || !mod) return false;
-	const auto base = (uintptr_t)mod;
-	auto dos = (IMAGE_DOS_HEADER*)base;
-	if (dos->e_magic != IMAGE_DOS_SIGNATURE) return false;
-	auto nt = (IMAGE_NT_HEADERS*)(base + (DWORD)dos->e_lfanew);
-	if (nt->Signature != IMAGE_NT_SIGNATURE) return false;
-	const auto p = (uintptr_t)addr;
-	return p >= base && p < base + nt->OptionalHeader.SizeOfImage;
-}
-
-static bool CrashLooksLikeOurs(EXCEPTION_POINTERS* ep) {
-	if (!ep || !ep->ExceptionRecord || !g_self) return false;
-	if (PtrInModule(ep->ExceptionRecord->ExceptionAddress, g_self))
-		return true;
-	CONTEXT* ctx = ep->ContextRecord;
-	if (!ctx) return false;
-	if (PtrInModule((void*)(uintptr_t)ctx->Eip, g_self))
-		return true;
-	uintptr_t ebp = (uintptr_t)ctx->Ebp;
-	for (int i = 0; i < 32; ++i) {
-		if (ebp < 0x10000 || (ebp & 3)) break;
-		MEMORY_BASIC_INFORMATION mbi{};
-		if (!VirtualQuery((void*)ebp, &mbi, sizeof(mbi)) || mbi.State != MEM_COMMIT)
-			break;
-		uintptr_t ret = *(uintptr_t*)(ebp + 4);
-		if (PtrInModule((void*)ret, g_self))
-			return true;
-		uintptr_t next = *(uintptr_t*)ebp;
-		if (next <= ebp) break;
-		ebp = next;
-	}
-	return false;
-}
-
-static const char* CrashBcName(int bc) {
-	switch (bc) {
-	case kBcPaint: return "HUD paint";
-	case kBcEvent: return "game event";
-	case kBcHit: return "hit feedback";
-	case kBcLevelInit: return "map load";
-	case kBcXhair: return "crosshair";
-	case kBcWorker: return "worker tick";
-	case kBcSettings: return "settings";
-	case kBcMenu: return "menu";
-	default: return "idle";
-	}
-}
-
-static LONG WINAPI SkeetoCrashFilter(EXCEPTION_POINTERS* ep) {
-	static volatile LONG s_in = 0;
-	if (InterlockedCompareExchange(&s_in, 1, 0) != 0)
-		return EXCEPTION_CONTINUE_SEARCH;
-	const DWORD code = (ep && ep->ExceptionRecord) ? ep->ExceptionRecord->ExceptionCode : 0;
-	const bool skip = (code == EXCEPTION_BREAKPOINT || code == EXCEPTION_SINGLE_STEP
-		|| code == 0x40010006UL || code == 0x406D1388UL);
-	const bool ours = !skip && CrashLooksLikeOurs(ep);
-	// A crash outside Skeeto gets at most three extra lines (faulting module and offset), only
-	// while logging is on and never on a stack overflow. The EBP walk inside CrashLooksLikeOurs
-	// (at most 32 frames, one VirtualQuery each) still runs for every crash, stack overflow
-	// included: it is the same bounded walk the pre-P0 code used. Only the old unbounded
-	// stack-word scan was removed.
-	static volatile LONG s_foreignLogged = 0;
-	const bool foreign = !skip && !ours && DebugLogWanted() && code != 0xC00000FDu
-		&& InterlockedIncrement(&s_foreignLogged) <= 3;
-	if (ours || foreign) {
-		void* at = ep && ep->ExceptionRecord ? ep->ExceptionRecord->ExceptionAddress : nullptr;
-		const uintptr_t base = (uintptr_t)g_self;
-		const uintptr_t rva = (at && base && (uintptr_t)at >= base) ? ((uintptr_t)at - base) : 0;
-		const DWORD tid = GetCurrentThreadId();
-		char tail[96];
-		tail[0] = 0;
-		if (foreign && at) {
-			char mod[48] = "?";
-			uintptr_t modOff = 0;
-			HMODULE hm = nullptr;
-			if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-					(LPCSTR)at, &hm) && hm) {
-				char path[MAX_PATH];
-				path[0] = 0;
-				const DWORD n = GetModuleFileNameA(hm, path, MAX_PATH);
-				path[MAX_PATH - 1] = 0;
-				if (n) {
-					const char* leaf = strrchr(path, '\\');
-					strncpy_s(mod, leaf ? leaf + 1 : path, _TRUNCATE);
-				}
-				modOff = (uintptr_t)at - (uintptr_t)hm;
-			}
-			sprintf_s(tail, " foreign=%s+0x%X", mod, (unsigned)modOff);
-		}
-		Log("crash filter code=0x%08X tid=%lu paintTid=%lu gameThread=%d at=%p rva=+0x%X bc=%s%s",
-			code, (unsigned long)tid, (unsigned long)g_paintTid,
-			(g_paintTid && tid == g_paintTid) ? 1 : 0,
-			at, (unsigned)rva, CrashBcName(g_crashBc.load(std::memory_order_relaxed)),
-			tail);
-		LogFlushPending();
-	}
-	if (g_prevCrashFilter)
-		return g_prevCrashFilter(ep);
-	return EXCEPTION_CONTINUE_SEARCH;
-}
-
-static void CrashInstallFilter() {
-	static bool s_done = false;
-	if (s_done) return;
-	s_done = true;
-	g_prevCrashFilter = SetUnhandledExceptionFilter(&SkeetoCrashFilter);
-	Log("crash filter installed prev=%p", (void*)g_prevCrashFilter);
 }
 
 static DWORD WINAPI MainThread(LPVOID) {
@@ -2543,7 +2423,7 @@ static DWORD WINAPI MainThread(LPVOID) {
 
 		unsigned tick = 0;
 		while (g_run.load(std::memory_order_relaxed)) {
-			CrashMark(kBcWorker);
+			CrashMark(CrashSite::Worker);
 			SettingsWriterPump(settingsPath);
 			SkeetoSafeMusicLifecyclePump();
 			SkeetoLastMusicLifecyclePump();
