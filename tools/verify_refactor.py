@@ -172,6 +172,7 @@ CHECKS.update({
     "team-roster-view": ("test_team_roster_view.py",),
     "survivor-gear": ("test_survivor_gear.py",),
     "item-hud": ("test_item_hud.py",),
+    "ammo-hud": ("test_ammo_follow_active.py",),
     "hud-move-save": ("test_hud_move_save.py",),
     "settings-save-failures": ("test_settings_save_failures.py",),
     "settings-writer": ("test_settings_writer.py",),
@@ -189,7 +190,7 @@ PROFILES = {
                  "cf-feedback", "throw-voice", "crosshair", "damage-routing",
                  "player-death-dispatch", "jockey-height"),
     "panels": ("panel-themes", "tab-board", "tab-input", "tab-roster", "tab-avatar", "chapter-pages"),
-    "hud": ("menu", "custom-hud-menu", "hud-settings", "item-hud", "tab-avatar", "world-lifecycle", "team-hud-icons", "scene-view", "explosion-flash", "weapon-capacity", "hud-suites", "hud-suite-draws", "director-hud-portrait", "tank-rock-path", "infected-portraits", "killfeed-players", "rescue-notice", "world-notice-style", "mate-alert-card", "hud-finish", "instrument-hud-skin", "interaction-hud-skin", "killstreak-hud-skin", "shove-hud-skin", "shove-hud-art", "status-hud-layout"),
+    "hud": ("menu", "custom-hud-menu", "hud-settings", "item-hud", "ammo-hud", "tab-avatar", "world-lifecycle", "team-hud-icons", "scene-view", "explosion-flash", "weapon-capacity", "hud-suites", "hud-suite-draws", "director-hud-portrait", "tank-rock-path", "infected-portraits", "killfeed-players", "rescue-notice", "world-notice-style", "mate-alert-card", "hud-finish", "instrument-hud-skin", "interaction-hud-skin", "killstreak-hud-skin", "shove-hud-skin", "shove-hud-art", "status-hud-layout"),
     "windows-ci": CURRENT_CHECKS + (
         "project-skills", "structure", "dependencies", "compiled-ownership", "dependency-paths", "fast-load-menu", "local-transition-wait", "listen-slots", "client-channel", "match-rules", "engine-dispatch", "crash-report", "launch-options", "engine-view", "idle-recovery", "hold-semi", "local-melee-timing", "listen-smoker-gate", "tps-aim", "client-mode", "freecam-input",
         "mainui-battle-events", "sound-volume-menu", "silent-si", "feedback-dispatch", "checkpoint-targets", "feedback-sources", "feedback-menu", "feedback-workshop", "cf-feedback",
@@ -199,7 +200,7 @@ PROFILES = {
         "cfg-override", "settings-save-schedule", "team-hud-icons", "scene-view", "explosion-flash", "weapon-capacity", "hud-suites", "hud-suite-progress", "director-hud-portrait", "tank-rock-path", "infected-portraits", "killfeed-players", "rescue-notice", "world-notice-style", "mate-alert-card", "hud-finish", "instrument-hud-skin", "interaction-hud-skin", "killstreak-hud-skin", "shove-hud-skin", "shove-hud-art", "status-hud-layout",
         "bus-regressions", "clientux-regressions", "scan-state", "local-play", "damage-numbers", "finale-rescue", "hud-regressions", "fpb-profiles", "wmodel-scale", "menu-binding", "command-registration",
         "independent-dispatch", "hud-move-save", "radar-runtime", "enemy-scan", "settings-save-failures", "settings-writer", "macros",
-        "blood-splat-boundary", "team-roster-view", "survivor-gear", "item-hud",
+        "blood-splat-boundary", "team-roster-view", "survivor-gear", "item-hud", "ammo-hud",
     ),
 }
 

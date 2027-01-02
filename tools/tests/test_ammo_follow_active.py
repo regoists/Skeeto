@@ -1,10 +1,11 @@
 """Exercise the production ammo-selection path and large-HUD preview gates."""
 import _fixture_paths
-import os,re
 from pathlib import Path
-from test_support.harness import CORE, CPP17, compile_cpp
-import subprocess,tempfile,unittest
-from test_support.harness import ROOT,block
+import tempfile
+import unittest
+
+from generate_skeeto_version import generate
+from test_support.harness import CORE, CPP17, ROOT, block, check_fixture, compile_cpp, write_cpp
 
 HARNESS=r'''
 #include <windows.h>
@@ -138,23 +139,42 @@ int main(){
 '''
 
 class AmmoFollowActive(unittest.TestCase):
- def test_switching_options_preview_and_large_panel_exclusion(self):
-  hud=(ROOT/'src/skeeto/core/hud/ammo/skeeto_ammo_hud.cpp').read_text(encoding='utf-8-sig')
-  ammo=block(hud,r'^void AmmoHudPaintHud\(\) \{')
-  upgrade=block(hud,r'^void UpgradeAmmoHudPaint\(\) \{')
-  ammo=ammo[:ammo.index('\n\twchar_t clipBuf')].replace('void AmmoHudPaintHud()', 'static void SampleAmmo()')
-  ammo+='\n mask=(drawPri?1:0)|(drawSec?2:0);shownClip=clip;shownReserve=ammo;shownSide=secClip;\n}\n'
-  chap_paint=(ROOT/'src/skeeto/core/chapstats/skeeto_chapstats_paint.cpp').read_text(encoding='utf-8')
-  chap=block(chap_paint,r'^bool ChapStatsLiveWanted\(\) \{').replace('HudMenuPage(', 'PanelMenuPage(')
-  tab=(ROOT/'src/skeeto/core/tab/skeeto_tab_board.cpp').read_text(encoding='utf-8-sig')
-  tab_preview=block(tab,r'^static bool TabBoardPreviewActive\(\) \{').replace('HudMenuPage(', 'PanelMenuPage(')
-  board=block(tab,r'^void TabBoardDraw\(bool preview, bool quiet\) \{')
-  board=board[:board.index('\n\tif (!g_run')].replace('void TabBoardDraw(bool preview, bool quiet) {', 'static bool BoardVisible() {\n\tconst bool preview = TabBoardPreviewActive();').replace('return;', 'return false;')+'\nreturn true;\n}\n'
-  with tempfile.TemporaryDirectory(prefix='skeeto-ammo-') as directory:
-   out=Path(directory);cpp=out/'test.cpp';exe=out/'test.exe'
-   cpp.write_text(HARNESS+UPGRADE+upgrade+ammo+chap+tab_preview+board+FIXTURE,encoding='utf-8')
-   compile_cpp([cpp], exe, flags=CPP17, includes=[CORE])
+    def test_settings_menu_and_paint(self):
+        with tempfile.TemporaryDirectory(prefix="skeeto-ammo-hud-") as folder:
+            work = Path(folder)
+            generate(ROOT / "VERSION.txt", work / "skeeto_version.generated.h")
+            exe = work / "ammo.exe"
+            compile_cpp([
+                Path(__file__).with_name("ammo_hud.cpp"),
+                CORE / "hud/ammo/skeeto_ammo_hud.cpp",
+                CORE / "settings/skeeto_ammo_map_hud_settings.cpp",
+                CORE / "settings/skeeto_settings_registry.cpp",
+                CORE / "settings/skeeto_settings_fields.cpp",
+                CORE / "hud/shared/skeeto_hud_layout.cpp",
+            ], exe, flags=(*CPP17, "/O2", "/MT", "/D_CRT_SECURE_NO_WARNINGS"), includes=[work, CORE])
+            check_fixture(exe)
 
-   result=subprocess.run([str(exe)],capture_output=True,text=True);self.assertEqual(result.returncode,0,result.stdout+result.stderr)
+    def test_switching_options_preview_and_large_panel_exclusion(self):
+        hud = (CORE / "hud/ammo/skeeto_ammo_hud.cpp").read_text(encoding="utf-8-sig")
+        ammo = block(hud, r"^void AmmoHudPaintHud\(\) \{")
+        upgrade = block(hud, r"^void UpgradeAmmoHudPaint\(\) \{")
+        ammo = ammo[:ammo.index("\n\twchar_t clipBuf")].replace("void AmmoHudPaintHud()", "static void SampleAmmo()")
+        ammo += "\n mask=(drawPri?1:0)|(drawSec?2:0);shownClip=clip;shownReserve=ammo;shownSide=secClip;\n}\n"
+        chap_paint = (CORE / "chapstats/skeeto_chapstats_paint.cpp").read_text(encoding="utf-8")
+        chap = block(chap_paint, r"^bool ChapStatsLiveWanted\(\) \{").replace("HudMenuPage(", "PanelMenuPage(")
+        tab = (CORE / "tab/skeeto_tab_board.cpp").read_text(encoding="utf-8-sig")
+        tab_preview = block(tab, r"^static bool TabBoardPreviewActive\(\) \{").replace("HudMenuPage(", "PanelMenuPage(")
+        board = block(tab, r"^void TabBoardDraw\(bool preview, bool quiet\) \{")
+        board = board[:board.index("\n\tif (!g_run")].replace(
+            "void TabBoardDraw(bool preview, bool quiet) {", "static bool BoardVisible() {\n\tconst bool preview = TabBoardPreviewActive();"
+        ).replace("return;", "return false;") + "\nreturn true;\n}\n"
+        with tempfile.TemporaryDirectory(prefix="skeeto-ammo-") as folder:
+            work = Path(folder)
+            source = HARNESS + UPGRADE + upgrade + ammo + chap + tab_preview + board + FIXTURE
+            exe = work / "test.exe"
+            compile_cpp([write_cpp(work / "test.cpp", source)], exe, flags=CPP17, includes=[CORE])
+            check_fixture(exe)
 
-if __name__=='__main__':unittest.main()
+
+if __name__ == "__main__":
+    unittest.main()

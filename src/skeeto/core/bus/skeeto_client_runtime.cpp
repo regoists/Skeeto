@@ -310,7 +310,7 @@ static bool HudAnyCustomPaintWanted() {
 		|| g_optSiAggroHud || g_optWitchRageHud || g_optWitchHpHud || g_optBossDmgBoardHud || g_optIgniteHud
 		|| (g_optFireGateHud && (g_fireGateHudReload || g_fireGateHudFire)) || g_optHazMolotov || g_optHazBileJar || g_optHazSpitter) return true;
 	if (g_optAmmoHud || g_optAmmoHudSecClip || g_itemHudSettings.enabled) return true;
-	if (g_ammoGfxStyle != 0) return true;
+	if (g_ammoGauge.style != 0) return true;
 	if (g_upgradeAmmoHud.Wanted()) return true;
 	if (g_optBwSelfHud) return true;
 	if (g_optCustomDirectorHud || g_optDirectorPhaseHud) return true;
@@ -668,7 +668,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	// Retire the old generation before any module samples the new world.
 	PumpGameThreadMapEnterReset();
 	WeaponCapacityPump(playableWorld && !loadingWorld && g_ready.load(std::memory_order_acquire) && SkeetoFeaturesOn()
-		&& ((!HudCustomHidden() && (g_optTeamHud || HudSuiteEnabled() || g_optAmmoHud || g_optAmmoHudSecClip || g_ammoGfxStyle != 0))
+		&& ((!HudCustomHidden() && (g_optTeamHud || HudSuiteEnabled() || g_optAmmoHud || g_optAmmoHudSecClip || g_ammoGauge.style != 0))
 			|| g_overlayHudSettings.ammo.enabled || g_optClientLowAmmoSound
 			|| g_holdToFire.ReloadEnabled()));
 	SiHealthHitArmTick(playableWorld && !loadingWorld);
@@ -960,10 +960,9 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 		if (customHudVisible && HudWantsDraw(g_optShoveHud, 28)) ShoveHudPaint();
 		if (customHudVisible && HudWantsDraw(g_optFireGateHud, 29)) FireGateHudPaint();
 		if (customHudVisible && HudWantsDraw(g_optHazMolotov || g_optHazBileJar || g_optHazSpitter, 30)) HazHudPaint();
-		if (customHudVisible && (g_optAmmoHud || g_optAmmoHudSecClip || HudMenuPage(21)
-			|| (HudLayoutSubPage() && (g_optAmmoHud || g_optAmmoHudSecClip))))
+		if (customHudVisible && (g_optAmmoHud || g_optAmmoHudSecClip || HudMenuPage(kMenuPageExtraAmmoHud)))
 			AmmoHudPaintHud();
-		if (customHudVisible && (g_ammoGfxStyle != 0 || HudMenuPage(kMenuPageAmmoGfxHud)))
+		if (customHudVisible && (g_ammoGauge.style != 0 || HudMenuPage(kMenuPageAmmoGfxHud)))
 			AmmoGfxHudPaint();
 		if (customHudVisible && hudOverlayFrame) {
 			HudOverlayAmmoArcPaint();

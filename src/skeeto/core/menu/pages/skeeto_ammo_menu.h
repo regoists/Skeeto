@@ -53,24 +53,24 @@ void AmmoGfxHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, C
 		switch (kAmmoGfxHudMenuItems[i].action) {
 		case AmmoGfxHudMenuAction::CycleStyle: {
 			const wchar_t* styleName = UiText(UiId::AmmoGfxModeOff, L"关");
-			if (g_ammoGfxStyle == 1) styleName = UiText(UiId::AmmoGfxModeSeg, L"分段格");
-			else if (g_ammoGfxStyle == 3) styleName = UiText(UiId::AmmoGfxModeBar, L"直线条");
+			if (g_ammoGauge.style == 1) styleName = UiText(UiId::AmmoGfxModeSeg, L"分段格");
+			else if (g_ammoGauge.style == 3) styleName = UiText(UiId::AmmoGfxModeBar, L"直线条");
 			swprintf_s(buf, 192, UiText(UiId::AmmoGfxModeRow, L"[1] 样式 [%s]"), styleName);
-			rowColor = MenuToggleStyle(g_ammoGfxStyle != 0);
+			rowColor = MenuToggleStyle(g_ammoGauge.style != 0);
 			break;
 		}
 		case AmmoGfxHudMenuAction::AdjustScale:
-			swprintf_s(buf, 192, UiText(UiId::AmmoGfxScaleRow, L"[2] 大小 [%d%%]"), g_ammoGfxScale);
+			swprintf_s(buf, 192, UiText(UiId::AmmoGfxScaleRow, L"[2] 大小 [%d%%]"), g_ammoGauge.scale);
 			rowColor = cAdjust;
 			break;
 		case AmmoGfxHudMenuAction::PosOrReset:
-			if (g_ammoGfxStyle == 1) {
+			if (g_ammoGauge.style == 1) {
 				wcsncpy_s(buf, _countof(buf), UiText(UiId::AmmoGfxSegResetPos, L"[3] 复位位置"), _TRUNCATE);
-			} else if (g_ammoGfxStyle == 3) {
+			} else if (g_ammoGauge.style == 3) {
 				const wchar_t* posName = UiText(UiId::AmmoGfxPosRight, L"右");
-				if (g_ammoGfxPos == 0) posName = UiText(UiId::AmmoGfxPosUp, L"上");
-				else if (g_ammoGfxPos == 1) posName = UiText(UiId::AmmoGfxPosDown, L"下");
-				else if (g_ammoGfxPos == 2) posName = UiText(UiId::AmmoGfxPosLeft, L"左");
+				if (g_ammoGauge.position == 0) posName = UiText(UiId::AmmoGfxPosUp, L"上");
+				else if (g_ammoGauge.position == 1) posName = UiText(UiId::AmmoGfxPosDown, L"下");
+				else if (g_ammoGauge.position == 2) posName = UiText(UiId::AmmoGfxPosLeft, L"左");
 				swprintf_s(buf, 192, UiText(UiId::AmmoGfxPosRow, L"[3] 方位 [%s]"), posName);
 			} else {
 				wcsncpy_s(buf, _countof(buf), UiText(UiId::AmmoGfxNeedStyle, L"[3] 先选择分段格或直线条"), _TRUNCATE);
@@ -85,7 +85,7 @@ void AmmoGfxHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, C
 		MenuRenumberItem(buf, _countof(buf), digit);
 		const auto action = kAmmoGfxHudMenuItems[i].action;
 		if (action == AmmoGfxHudMenuAction::CycleStyle || action == AmmoGfxHudMenuAction::AdjustScale
-			|| (action == AmmoGfxHudMenuAction::PosOrReset && g_ammoGfxStyle == 3))
+			|| (action == AmmoGfxHudMenuAction::PosOrReset && g_ammoGauge.style == 3))
 			rowColor = MenuChoiceLabel(buf, _countof(buf), digit, cAdjust);
 		line(y, rowColor, buf);
 		y += lh + 4;
@@ -94,10 +94,10 @@ void AmmoGfxHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, C
 			y = SurfWrapDesign(y - 4, cMuted, UiText(UiId::AmmoGfxModeHint, L"    直线条：实心槽+填充+光标；分段格：白/黄/红阶跃"), MenuHintGap());
 			break;
 		case AmmoGfxHudMenuAction::PosOrReset:
-			if (g_ammoGfxStyle == 1) {
+			if (g_ammoGauge.style == 1) {
 				line(y, RGB(180, 220, 255), UiText(UiId::AmmoGfxSegMoveHint, L"    方向键自由挪位置（按住 Shift 大步）"));
 				y += lh + 12;
-			} else if (g_ammoGfxStyle == 3) {
+			} else if (g_ammoGauge.style == 3) {
 				y = SurfWrapDesign(y - 4, cMuted, UiText(UiId::AmmoGfxPosHint, L"    默认准星右侧；右侧从上到下减少"), MenuHintGap());
 			} else {
 				y = SurfWrapDesign(y - 4, cMuted, UiText(UiId::AmmoGfxNeedStyle, L"    先选择分段格或直线条；关闭时不绘制"), MenuHintGap());
