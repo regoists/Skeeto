@@ -31,11 +31,11 @@ static bool shift;
 #include "view/skeeto_xhair_runtime.h"
 #include "hud/ammo/skeeto_overlay_frame.h"
 
-bool ReloadProgressSample(bool*, float*, float*) { assert(false); return false; }
+ReloadProgress ReloadProgressSample() { assert(false); return {}; }
 bool HudOverlayGetAmmoArcConfig(int*, int*, int*, int*, bool*) { assert(false); return false; }
 bool HudOverlayGetReloadRingConfig(int*, int*, int*, bool*) { assert(false); return false; }
 void HudOverlaySetAmmoArc(int,int,int,int,int,int,float,float,float,int,int,int,int,int,bool) { assert(false); }
-void HudOverlaySetReloadRing(int,int,int,int,int,int,float,bool) { assert(false); }
+void HudOverlaySetReloadRing(int,int,int,int,int,int,const ReloadProgress&,bool) { assert(false); }
 int g_localUserId, g_offUpgradeBitVec=-1, g_offUpgradedAmmo=-1;
 void* EntNetworkable(int) { assert(false); return nullptr; }
 bool PtrCommitted(const void*) { assert(false); return false; }

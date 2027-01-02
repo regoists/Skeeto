@@ -60,6 +60,9 @@ static unsigned suiteClears=0;
 static void HudSuitesReset(){++suiteClears;}
 static void TeamHudResetRuntimeState(){++teamClears;}
 static void ItemHudClearSample(){++itemClears;}
+static unsigned reloadClears, ringClears;
+static void ReloadProgressReset(){++reloadClears;}
+static void HudLayerResetReload(){++ringClears;}
 static void SiHealthResetCombatCache(){++healthClears;}
 static std::atomic_bool g_ready{true};
 static int g_pod=0;
@@ -116,6 +119,7 @@ static void Frame(bool connected,bool playable,bool loading) {
     PumpClientWorldTransition(connected,playable,loading);
     PumpGameThreadMapEnterReset();
     assert(suiteClears==teamClears && itemClears==teamClears && shotResets==feedbackClears);
+    assert(reloadClears==itemClears && ringClears==itemClears);
     assert(idleKillResets==disconnects);
 }
 static void Arm(WorldEntry entry=WorldEntry::RoundStart){

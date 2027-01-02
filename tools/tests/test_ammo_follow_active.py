@@ -154,6 +154,22 @@ class AmmoFollowActive(unittest.TestCase):
             ], exe, flags=(*CPP17, "/O2", "/MT", "/D_CRT_SECURE_NO_WARNINGS"), includes=[work, CORE])
             check_fixture(exe)
 
+    def test_reload_progress(self):
+        ammo = (CORE / "hud/ammo/skeeto_ammo_hud.cpp").read_text(encoding="utf-8-sig")
+        view = (CORE / "view/skeeto_xhair_runtime.cpp").read_text(encoding="utf-8-sig")
+        paint = "\n".join([
+            block(ammo, r"^void HudOverlayReloadRingPaint\("),
+            block(view, r"^bool HudOverlayGetReloadRingConfig\("),
+            block(view, r"^void HudOverlayFireGatePaint\("),
+        ])
+        with tempfile.TemporaryDirectory(prefix="skeeto-reload-ring-") as folder:
+            work = Path(folder)
+            write_cpp(work / "ring_paint.inc", paint)
+            exe = work / "reload.exe"
+            compile_cpp([Path(__file__).with_name("reload_ring.cpp")], exe,
+                        flags=(*CPP17, "/O2", "/MT"), includes=[work, CORE])
+            check_fixture(exe)
+
     def test_switching_options_preview_and_large_panel_exclusion(self):
         hud = (CORE / "hud/ammo/skeeto_ammo_hud.cpp").read_text(encoding="utf-8-sig")
         ammo = block(hud, r"^void AmmoHudPaintHud\(\) \{")

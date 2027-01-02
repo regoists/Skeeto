@@ -15,9 +15,11 @@
 #include "clientux/system/skeeto_game_events.h"
 #include "clientux/system/skeeto_laser_round.h"
 #include "clientux/system/skeeto_local_play.h"
+#include "clientux/system/skeeto_reload_progress.h"
 #include "clientux/system/skeeto_screenfade.h"
 #include "clientux/system/skeeto_skt_cvar.h"
 #include "clientux/system/skeeto_throw_land.h"
+#include "hud/ammo/skeeto_overlay_frame.h"
 #include "hud/satellite/skeeto_elim_hud.h"
 #include "hud/satellite/skeeto_elim_persist.h"
 #include "hud/satellite/skeeto_item_hud.h"
@@ -150,6 +152,8 @@ void PumpClientWorldTransition(bool connected, bool playable, bool loading) {
 		TeamHudResetSurvivorSetCache();
 		TeamHudResetRuntimeState();
 		ItemHudClearSample();
+		ReloadProgressReset();
+		HudLayerResetReload();
 		HudSuitesReset();
 	}
 }
@@ -173,6 +177,8 @@ void PumpGameThreadMapEnterReset() {
 		TeamHudResetSurvivorSetCache();
 		TeamHudResetRuntimeState();
 		ItemHudClearSample();
+		ReloadProgressReset();
+		HudLayerResetReload();
 		HudSuitesReset();
 		// Receiving round_start proves that this listener pod survived the map
 		// boundary. Avoid removing and re-adding the whole event set on the same

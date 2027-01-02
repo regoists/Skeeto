@@ -86,6 +86,7 @@
 #include "clientux/system/skeeto_local_play.h"
 #include "clientux/system/skeeto_memprobe_runtime.h"
 #include "clientux/system/skeeto_no_corpse.h"
+#include "clientux/system/skeeto_reload_progress.h"
 #include "clientux/system/skeeto_render_probe.h"
 #include "clientux/system/skeeto_screenfade.h"
 #include "clientux/system/skeeto_screenfade_externs.h"
@@ -1147,6 +1148,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 			&& !g_paintGameUiVisible.load(std::memory_order_relaxed);
 		HudOverlayFrameCommit(allowOverlay);
 	}
+	ReloadProgressEndPaint();
 	renderProbe.Enter(render_probe::Cache);
 	MemoryDatacachePump();
 	renderProbe.Enter(render_probe::Other);

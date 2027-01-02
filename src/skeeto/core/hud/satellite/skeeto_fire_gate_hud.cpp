@@ -40,10 +40,6 @@ void FireGateHudNudgeScreen(int dx, int dy) {
 	RequestDeferredSettingsSave(GetTickCount() + 800);
 }
 
-static bool FireGateHudSample(bool* reloadOut, float* fireRemainOut, float* reloadFracOut) {
-	return ReloadProgressSample(reloadOut, reloadFracOut, fireRemainOut);
-}
-
 void FireGateHudPaint() {
 	if(!g_fireGateHudReload && !g_fireGateHudFire)return;
 	const bool preview = HudMenuPage(29);
@@ -54,11 +50,11 @@ void FireGateHudPaint() {
 	if (!g_engine || !EngInGame() || EngDrawingLoading()) return;
 	if (!MenuEnsureSurf()) return;
 
-	bool reloading = false;
-	float fireRem = 0.f, reloadFrac = 0.f;
-	bool on = FireGateHudSample(&reloading, &fireRem, &reloadFrac);
-	reloading = reloading && g_fireGateHudReload; if(!g_fireGateHudFire)fireRem=0.f;
-	on=on && (reloading || fireRem>.04f);
+	const auto progress = ReloadProgressSample();
+	bool reloading = progress.reloading && g_fireGateHudReload;
+	float fireRem = g_fireGateHudFire ? progress.fireRemaining : 0.f;
+	float reloadFrac = progress.fraction;
+	bool on = progress.ShowsProgress() && (reloading || fireRem > .04f);
 	if ((preview || HudLayoutPeer(g_optFireGateHud, 29)) && !on) {
 		on = true;
 		reloading = g_fireGateHudReload;

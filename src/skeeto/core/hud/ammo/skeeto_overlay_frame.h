@@ -4,6 +4,8 @@
 #include <cstdint>
 #include <optional>
 
+struct ReloadProgress;
+
 // Paint publishes this value snapshot. The UI thread renders its copy.
 struct HudLayerSnapshot {
 	bool HasRoutes() const { return ammoRoute || reloadRoute || fireRoute; }
@@ -36,7 +38,8 @@ void HudOverlaySetAmmoArc(int sw, int sh, int offX, int offY, int radius, int th
 	float a0, float a1, float frac, int clip, int maxClip,
 	int red, int green, int blue, bool preview);
 void HudOverlaySetReloadRing(int sw, int sh, int offX, int offY, int radius, int thick,
-	float frac, bool preview);
+	const ReloadProgress& progress, bool preview);
+void HudLayerResetReload();
 bool HudLayerFireRouted();
 void HudLayerSetFireGate(int sw, int sh, bool preview, bool reloading, float frac, float remain);
 std::optional<HudLayerSyncRequest> HudLayerPublishFrame(bool allowVisible, const std::atomic_bool& wantShown);

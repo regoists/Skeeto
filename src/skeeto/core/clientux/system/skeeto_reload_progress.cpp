@@ -4,61 +4,66 @@
 #include "bus/helpers/skeeto_interfaces.h"
 #include "bus/helpers/skeeto_entity_handle.h"
 #include "bus/engine/skeeto_netvars.h"
-#include <cstring>
+#include <algorithm>
+#include <cstdint>
 
-static void* LocalActiveWeaponEnt() {
-	if (g_offActiveWeapon < 0 || g_offActiveWeapon > 0x4000) return nullptr;
+namespace {
+struct ReloadInterval {
+	int weapon = 0;
+	float peak = 0.f;
+	bool observed = false;
+};
+
+ReloadInterval interval;
+
+ReloadProgress ReadProgress() {
+	if (g_offNextPrimaryAttack < 0 || g_offNextPrimaryAttack > 0x4000) return {};
+	if (g_offActiveWeapon < 0 || g_offActiveWeapon > 0x4000) return {};
 	const int local = EngLocal();
-	if (local <= 0) return nullptr;
+	if (local <= 0) return {};
 	void* me = EntGet(local);
-	if (!EntReadable(me)) return nullptr;
-	const int h = *(int*)((uint8_t*)me + g_offActiveWeapon);
-	if (h == -1 || h == 0) return nullptr;
-	const int idx = EntIndexFromHandle(h);
-	if (idx <= 0) return nullptr;
-	void* wep = EntGet(idx);
-	return EntReadable(wep) ? wep : nullptr;
-}
+	if (!EntReadable(me)) return {};
+	const int handle = *reinterpret_cast<int*>(static_cast<uint8_t*>(me) + g_offActiveWeapon);
+	if (handle == -1 || handle == 0) return {};
+	const int idx = EntIndexFromHandle(handle);
+	if (idx <= 0) return {};
+	auto* weapon = static_cast<uint8_t*>(EntGet(idx));
+	if (!EntReadable(weapon) || !PtrCommitted(weapon + g_offNextPrimaryAttack)) return {};
 
-bool ReloadProgressSample(bool* reloadOut, float* reloadFracOut, float* fireRemainOut) {
-	if (!reloadOut || !reloadFracOut) return false;
-	*reloadOut = false;
-	*reloadFracOut = 0.f;
-	if (fireRemainOut) *fireRemainOut = 0.f;
-	if (g_offNextPrimaryAttack < 0 || g_offNextPrimaryAttack > 0x4000) return false;
-	void* wep = LocalActiveWeaponEnt();
-	if (!wep) return false;
-	uint8_t* b = (uint8_t*)wep;
-	if (!PtrCommitted(b + g_offNextPrimaryAttack)) return false;
-	const float next = *(float*)(b + g_offNextPrimaryAttack);
-	const float now = EngClientCurTime();
-	float rem = next - now;
-	if (rem < 0.f) rem = 0.f;
-	if (rem > 5.f) rem = 5.f;
-	if (fireRemainOut) *fireRemainOut = rem;
-
-	bool reloading = false;
-	if (g_offInReload >= 0 && g_offInReload <= 0x4000 && PtrCommitted(b + g_offInReload))
-		reloading = (*(unsigned char*)(b + g_offInReload) != 0);
-	*reloadOut = reloading;
-
-	static bool s_wasReload = false;
-	static float s_reloadPeak = 0.f;
-	if (reloading) {
-		if (!s_wasReload || rem > s_reloadPeak)
-			s_reloadPeak = rem > 0.05f ? rem : 0.05f;
-		s_wasReload = true;
-		*reloadFracOut = 1.f - (rem / s_reloadPeak);
-		if (*reloadFracOut < 0.f) *reloadFracOut = 0.f;
-		if (*reloadFracOut > 1.f) *reloadFracOut = 1.f;
-	} else {
-		s_wasReload = false;
-		s_reloadPeak = 0.f;
+	ReloadProgress sample;
+	const float next = *reinterpret_cast<float*>(weapon + g_offNextPrimaryAttack);
+	sample.fireRemaining = std::clamp(next - EngClientCurTime(), 0.f, 5.f);
+	if (g_offInReload >= 0 && g_offInReload <= 0x4000 && PtrCommitted(weapon + g_offInReload)) {
+		sample.weaponHandle = handle;
+		sample.reloading = weapon[g_offInReload] != 0;
 	}
-	// Skip tiny auto-fire gaps so spray doesn't keep the ring lit every frame.
-	return reloading || rem > 0.18f;
+	return sample;
+}
+} // namespace
+
+void ReloadProgressReset() {
+	interval = {};
 }
 
-static bool FireGateHudSample(bool* reloadOut, float* fireRemainOut, float* reloadFracOut) {
-	return ReloadProgressSample(reloadOut, reloadFracOut, fireRemainOut);
+void ReloadProgressEndPaint() {
+	if (!interval.weapon) return;
+	if (!interval.observed) ReloadProgressReset();
+	else interval.observed = false;
+}
+
+ReloadProgress ReloadProgressSample() {
+	auto sample = ReadProgress();
+	if (!sample.reloading) {
+		if (interval.weapon) ReloadProgressReset();
+		return sample;
+	}
+
+	// A new handle can reuse the previous weapon's entity index.
+	if (interval.weapon != sample.weaponHandle || sample.fireRemaining > interval.peak) {
+		interval.weapon = sample.weaponHandle;
+		interval.peak = sample.fireRemaining > .05f ? sample.fireRemaining : .05f;
+	}
+	interval.observed = true;
+	sample.fraction = std::clamp(1.f - sample.fireRemaining / interval.peak, 0.f, 1.f);
+	return sample;
 }

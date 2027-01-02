@@ -82,6 +82,8 @@ static void SiHealthResetCombatCache(){}
 static void TeamHudResetSurvivorSetCache(){}
 static void TeamHudResetRuntimeState(){}
 static void ItemHudClearSample(){}
+static void ReloadProgressReset(){}
+static void HudLayerResetReload(){}
 static int suiteResets=0;
 static void HudSuitesReset(){++suiteResets;}
 static void GameEventsEnsureListeners(){}
