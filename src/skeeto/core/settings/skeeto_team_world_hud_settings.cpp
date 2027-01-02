@@ -5,6 +5,7 @@
 #include "hud/satellite/skeeto_hud.h"
 #include "hud/world/skeeto_tank_rock_path.h"
 #include "bus/skeeto_host.h"
+#include "bus/helpers/skeeto_surf_helpers.h"
 #include "bus/skeeto_proxy_bridge.h"
 #include "settings/skeeto_settings_registry.h"
 
@@ -23,6 +24,10 @@ void TeamWorldHudSettingsLoadBegin() {
 
 void TeamWorldHudSettingsLoadEnd() {
 	if (!g_teamWorldHadDirLayoutFont) g_dirHudLayoutFont = g_dirHudFont;
+	TeamHudNormalizeLayout();
+	for (int i = 0; i < kTeamHudCardMax; ++i)
+		ClampHudAbsCoord(true, &g_teamHudX[i], &g_teamHudY[i], 0, 7680);
+	ClampHudAbsCoord(true, &g_selfHudX, &g_selfHudY, 0, 7680);
 }
 
 static int NormalizeTeamWorldNamesSize(int v) { return (v >= 12 && v <= 22) ? ((v + 1) & ~1) : 14; }
@@ -47,6 +52,10 @@ static void TeamHudCardPositionSave(FILE* f) {
 		g_teamHudX[4], g_teamHudX[5], g_teamHudX[6], g_teamHudX[7],
 		g_teamHudY[0], g_teamHudY[1], g_teamHudY[2], g_teamHudY[3],
 		g_teamHudY[4], g_teamHudY[5], g_teamHudY[6], g_teamHudY[7]);
+}
+
+static int TeamHudShowMode(int mode) {
+	return mode == kTeamHudShowSelf ? kTeamHudShowSelf : kTeamHudShowAll;
 }
 
 static const SkeetoSettingsField kTeamWorldHudFields[] = {
@@ -74,12 +83,12 @@ static const SkeetoSettingsField kTeamWorldHudFields[] = {
 	SkeetoField("world_tank_slayer_notice", g_optWorldTankSlayer),
 	SkeetoField("world_witch_startle", g_optWorldWitchStartle),
 	SkeetoField("world_black_white", g_optWorldBlackWhite),
-	SkeetoField("teamhud_font", g_teamHudFont),
+	SkeetoField("teamhud_font", g_teamHudFont).Clamp(kTeamHudFontMin, kTeamHudFontMax),
 	SkeetoField("teamhud_sel", g_teamHudSel),
 	SkeetoField("teamhud_style", g_teamHudStyle),
 	SkeetoField("teamhud_scale", g_teamHudScale),
-	SkeetoField("teamhud_show", g_teamHudShow),
-	SkeetoField("teamhud_max_others", g_teamHudMaxOthers),
+	SkeetoField("teamhud_show", g_teamHudShow).Normalize(TeamHudShowMode),
+	SkeetoField("teamhud_max_others", g_teamHudMaxOthers).Clamp(1, kTeamHudCardMax),
 	SkeetoCustomLines(&TeamHudCardPositionSave),
 	SkeetoField("world_hud_hide_all", g_optHideAllWorldHud),
 	SkeetoField("world_hud_perspective", g_optWorldHudPerspective),

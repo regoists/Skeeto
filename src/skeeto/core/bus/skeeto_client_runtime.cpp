@@ -1122,20 +1122,8 @@ static void LoadSettings() {
 	g_killStreakHudScale = HudClampScale(g_killStreakHudScale);
 	HudClampFont(&g_killStreakHudFontTitle);
 	HudClampFont(&g_killStreakHudFontCount);
-	if (g_teamHudFont < kTeamHudFontMin) g_teamHudFont = kTeamHudFontMin;
-	if (g_teamHudFont > kTeamHudFontMax) g_teamHudFont = kTeamHudFontMax;
-	if (g_teamHudSel < 0) g_teamHudSel = 0;
-	if (g_teamHudSel > kTeamHudSelSelf) g_teamHudSel = kTeamHudSelSelf;
-	if (g_teamHudShow != kTeamHudShowSelf) g_teamHudShow = kTeamHudShowAll;
-	if (g_teamHudShow == kTeamHudShowSelf) g_teamHudSel = kTeamHudSelSelf;
-	if (g_teamHudMaxOthers < 1) g_teamHudMaxOthers = 1;
-	if (g_teamHudMaxOthers > kTeamHudCardMax) g_teamHudMaxOthers = kTeamHudCardMax;
 	if (g_staggerHudStyle < 0 || g_staggerHudStyle > 1) g_staggerHudStyle = 0;
 	ClientVisualSettingsClampDmgCrit();
-	TeamHudClampStyleScale();
-	for (int i = 0; i < kTeamHudCardMax; ++i)
-		ClampHudAbsCoord(true, &g_teamHudX[i], &g_teamHudY[i], 0, 7680);
-	ClampHudAbsCoord(true, &g_selfHudX, &g_selfHudY, 0, 7680);
 	ClampAmmoHud();
 	ClampAmmoGfxHud();
 	OverlayHudClampSettings();

@@ -102,7 +102,7 @@ void TankTargetHudResetPos();
 void TankTargetHudClamp();
 void InteractHudResetPos();
 void WitchStartleHudResetPos();
-void TeamHudClampStyleScale();
+void TeamHudNormalizeLayout();
 const wchar_t* TeamHudStyleName(int s);
 void TeamHudResetPos();
 void AmmoHudResetPos();

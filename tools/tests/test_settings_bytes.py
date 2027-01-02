@@ -24,7 +24,15 @@ NAME = "skeeto_setting.ini"
 PROBE = r'''
 #include "bus/skeeto_client_runtime.cpp"
 // "again" repeats initialization in one process before saving.
-int main(int argc, char**) { LoadSettings(); if (argc > 1) LoadSettings(); SaveSettings(); return 0; }
+int main(int argc, char** argv) {
+    LoadSettings();
+    if (argc > 1) {
+        if (!strcmp(argv[1], "replace") && !CopyFileA("second.ini", "skeeto_setting.ini", FALSE)) return 2;
+        LoadSettings();
+    }
+    SaveSettings();
+    return 0;
+}
 '''
 
 # Retired spellings and order-dependent migrations, each in isolation.
@@ -132,6 +140,29 @@ def sections(lines: list[str]) -> dict[str, list[str]]:
     return found
 
 
+def check_reload(exe: Path, work: Path, name: str, first: str, expected: list[str], second: str) -> None:
+    folder = work / name
+    saved = run_probe(exe, folder, first).decode("utf-8").splitlines()
+    assert set(expected) <= set(saved), (name, set(expected) - set(saved))
+    # A changed file in the same process must start with the same defaults
+    # as a fresh process, even after the first load applied duplicate keys.
+    (folder / "second.ini").write_bytes(second.encode("utf-8"))
+    again = run_probe(exe, folder, first, "replace")
+    fresh = run_probe(exe, work / ("fresh-" + name), second)
+    assert again == fresh, f"{name}: settings leaked across reload"
+
+
+def check_team_layout(exe: Path, work: Path) -> None:
+    check_reload(exe, work, "team-limits",
+                 "teamhud_show=1\nteamhud_sel=3\nteamhud_font=-1\nteamhud_font=9999\nteamhud_font=bad\n"
+                 "teamhud_max_others=-5\nteamhud_scale=117\nteamhud_style=-12\n"
+                 "teamhud_x=-1,8800,19\nteamhud_y=5500,-8\nselfhud_x=99999\nselfhud_y=-10\n",
+                 ["teamhud_show=1", "teamhud_sel=8", "teamhud_font=72", "teamhud_max_others=1",
+                  "teamhud_style=0", "teamhud_scale=115", "teamhud_x=0,7680,19,16,384,384,384,384",
+                  "teamhud_y=4320,0,256,376,16,136,256,376", "selfhud_x=7680", "selfhud_y=0"],
+                 "teamhud_show=2\nteamhud_sel=-3\nteamhud_x=bad\nteamhud_max_others=12\n")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--write-golden", action="store_true")
@@ -141,6 +172,7 @@ def main():
         work = Path(temp)
         exe = build_probe(args.source_root.resolve(), work)
         default = run_probe(exe, work / "default", None)
+        check_team_layout(exe, work)
         golden = None
         if not args.write_golden:
             golden = sections(GOLDEN.read_text(encoding="utf-8").splitlines())

@@ -142,8 +142,14 @@ int g_teamHudMaxOthers = kTeamHudCardMax; // 1..kTeamHudCardMax teammate cards w
 int g_teamHudPxOverride = 0; // paint-only scale (self card); avoids mutating g_teamHudScale mid-frame
 int g_teamHudX[kTeamHudCardMax] = { 16, 16, 16, 16, 392, 392, 392, 392 };
 int g_teamHudY[kTeamHudCardMax] = { 16, 124, 232, 340, 16, 124, 232, 340 };
-// 自己的血条：与角色栏位脱钩，位置固定，不随本局角色变化
-void TeamHudClampStyleScale() {
+
+static void TeamHudClampSelection() {
+	g_teamHudSel = g_teamHudShow == kTeamHudShowSelf
+		? kTeamHudSelSelf : std::clamp(g_teamHudSel, 0, kTeamHudSelSelf);
+}
+
+void TeamHudNormalizeLayout() {
+	TeamHudClampSelection();
 	if (g_teamHudStyle < 0) g_teamHudStyle = 0;
 	if (g_teamHudStyle >= kTeamHudStyleCount) g_teamHudStyle = kTeamHudStyleCount - 1;
 	if (g_teamHudScale < kTeamHudScaleMin) g_teamHudScale = kTeamHudScaleMin;
@@ -206,10 +212,7 @@ void TeamHudResetPos() {
 }
 
 void TeamHudNudgeScreen(int dx, int dy) {
-	if (g_teamHudShow == kTeamHudShowSelf)
-		g_teamHudSel = kTeamHudSelSelf;
-	if (g_teamHudSel < 0) g_teamHudSel = 0;
-	if (g_teamHudSel > kTeamHudSelSelf) g_teamHudSel = kTeamHudSelSelf;
+	TeamHudClampSelection();
 	if (g_teamHudSel == kTeamHudSelSelf)
 		HudNudgeAbs(nullptr, &g_selfHudX, &g_selfHudY, 0, dx, dy);
 	else
