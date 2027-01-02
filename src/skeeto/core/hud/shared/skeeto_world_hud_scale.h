@@ -1,5 +1,7 @@
 #pragma once
 
+#include "bus/helpers/skeeto_engine_view.h"
+
 extern bool g_optWorldHudPerspective;
 
 // Screen-space HUD only. Use the same view-space depth as the perspective
@@ -34,20 +36,11 @@ struct WorldHudScale {
 	}
 };
 
-// The matrix is borrowed only for this call. Optional scale lets line endpoints
-// and screen-space consumers reuse the identical projection without HUD work.
-inline bool ProjectWorldHudPoint(const float* m, const float* world, float* outSx, float* outSy,
-	int sw, int sh, WorldHudScale* scale) {
-	const float x = world[0], y = world[1], z = world[2];
-	const float w = m[12] * x + m[13] * y + m[14] * z + m[15];
-	if (w < 0.001f) return false;
-	if (scale) scale->FromDepth(w);
-	const float inv = 1.f / w;
-	const float nx = (m[0] * x + m[1] * y + m[2] * z + m[3]) * inv;
-	const float ny = (m[4] * x + m[5] * y + m[6] * z + m[7]) * inv;
-	*outSx = (sw * 0.5f) + (0.5f * nx * sw) + 0.5f;
-	*outSy = (sh * 0.5f) - (0.5f * ny * sh) + 0.5f;
-	return *outSx > -80.f && *outSx < sw + 80.f && *outSy > -80.f && *outSy < sh + 80.f;
+// Use depth even when clipping rejects the projected screen coordinates.
+// A missing matrix or a point behind the eye publishes no depth.
+inline bool WorldHudProject(const float* world, float* x, float* y, int sw, int sh, WorldHudScale& scale) {
+	float depth = 0.f;
+	const bool visible = EngWorldToScreen(world, x, y, sw, sh, &depth);
+	scale.FromDepth(depth);
+	return visible;
 }
-
-bool WorldHudProject(const float* world, float* x, float* y, int sw, int sh, WorldHudScale& scale);

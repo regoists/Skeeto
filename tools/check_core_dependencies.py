@@ -80,6 +80,10 @@ def ownership_violations(edges):
                 violations.append((src, dst))
             elif domain(src) == "platform" and domain(dst) not in {"platform", "shared", "bus", "(root)"}:
                 violations.append((src, dst))
+            elif src.startswith("bus/helpers/") and domain(dst) not in {"bus", "platform", "shared"}:
+                violations.append((src, dst))
+            elif domain(src) in {"chapstats", "view"} and domain(dst) == "ui_main":
+                violations.append((src, dst))
     return sorted(violations)
 
 

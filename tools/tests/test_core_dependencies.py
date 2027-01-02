@@ -21,6 +21,17 @@ def compiled_dependencies():
     assert refs == [(caller, target, "T", name)]
     assert unknown == [("?External@@YAXXZ", 0, [caller])]
     assert ownership_violations({caller: {target}}) == [(caller, target)]
+    # Rendering and storage consume engine output. Dependencies in the other
+    # direction would make these components own UI state again.
+    for lower, upper in (
+        ("bus/helpers/view.cpp", "hud/scale.h"),
+        ("bus/helpers/network.cpp", "clientux/listen.h"),
+        ("bus/helpers/sound.cpp", "settings/audio.h"),
+        ("view/input.cpp", "ui_main/editor.h"),
+        ("chapstats/report.cpp", "ui_main/battle.h"),
+    ):
+        assert ownership_violations({lower: {upper}}) == [(lower, upper)]
+        assert not ownership_violations({upper: {lower}})
     with TemporaryDirectory(prefix="skeeto-dependency-objects-") as temp:
         root = Path(temp) / "core"
         root.mkdir()

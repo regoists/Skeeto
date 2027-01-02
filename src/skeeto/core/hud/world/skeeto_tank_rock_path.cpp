@@ -211,8 +211,8 @@ struct ScreenStroke {
 bool ProjectStroke(Vec from, Vec to, int width, int height, ScreenStroke& out) {
 	const float a[]{from.x,from.y,from.z}, b[]{to.x,to.y,to.z};
 	float x0, y0, x1, y1;
-	if (!LocalPlayWorldToScreen(a, &x0, &y0, width, height)
-		|| !LocalPlayWorldToScreen(b, &x1, &y1, width, height)) return false;
+	if (!EngWorldToScreen(a, &x0, &y0, width, height)
+		|| !EngWorldToScreen(b, &x1, &y1, width, height)) return false;
 	out = {int(x0+.5f), int(y0+.5f), int(x1+.5f), int(y1+.5f)};
 	return true;
 }

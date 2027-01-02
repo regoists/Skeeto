@@ -686,7 +686,7 @@ void TpsAimPaintPump() {
 			g_tpsAimAac.remaining,TpsAimAacState::kMaxStep,(unsigned)TpsAimAacState::kRecoveryMs); ConEcho(line);
 		if (g_tpsAimLast.valid) {
 			int sw=0,sh=0; float sx=0,sy=0;
-			const bool projected=SurfGetScreenSize(&sw,&sh) && LocalPlayWorldToScreen(g_tpsAimLast.point,&sx,&sy,sw,sh);
+			const bool projected=SurfGetScreenSize(&sw,&sh) && EngWorldToScreen(g_tpsAimLast.point,&sx,&sy,sw,sh);
 			snprintf(line,sizeof(line),"[Skeeto TPS ray] cmd=%d raw=%.5f/%.5f corrected=%.5f/%.5f eye=%.3f/%.3f/%.3f target=%.3f/%.3f/%.3f target_center_error=%.4f/%.4f px projection=%d",
 				g_tpsAimLast.shaped.number,g_tpsAimLast.raw.angles[0],g_tpsAimLast.raw.angles[1],
 				g_tpsAimLast.shaped.angles[0],g_tpsAimLast.shaped.angles[1],
@@ -700,7 +700,7 @@ void TpsAimPaintPump() {
 			}
 			const float distance=sqrtf(distance2);
 			for (int i=0;i<3;++i) aim[i]=g_tpsAimLast.eye[i]+forward[i]*distance;
-			const bool aimProjected=LocalPlayWorldToScreen(aim,&sx,&sy,sw,sh);
+			const bool aimProjected=EngWorldToScreen(aim,&sx,&sy,sw,sh);
 			snprintf(line,sizeof(line),"[Skeeto TPS AAC ray] aim_center_error=%.4f/%.4f px projection=%d",
 				aimProjected?sx-sw*.5f:0.f,aimProjected?sy-sh*.5f:0.f,aimProjected?1:0); ConEcho(line);
 		}
@@ -768,7 +768,7 @@ void SurfDrawThirdPersonAimMarker() {
 	}
 
 	float sx = 0.f, sy = 0.f;
-	if (!LocalPlayWorldToScreen(aimWorld, &sx, &sy, sw, sh)) return;
+	if (!EngWorldToScreen(aimWorld, &sx, &sy, sw, sh)) return;
 	const int cx = (int)(sx + 0.5f);
 	const int cy = (int)(sy + 0.5f);
 	const int ci = (g_xhairSettings.thirdPersonColor >= 0 && g_xhairSettings.thirdPersonColor < kXhairColorCount)

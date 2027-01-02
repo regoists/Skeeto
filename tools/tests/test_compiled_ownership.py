@@ -79,6 +79,16 @@ def negative_control(env):
         calls = [ref for ref in refs if ref[3].startswith("?Repair@@")]
         if violations(calls) != [(src, dst)]:
             raise ValueError("missed a compiled Platform -> HUD call through a local declaration")
+        for lower, higher in (
+            ("bus/helpers/view.cpp", "settings/scale.cpp"),
+            ("chapstats/report.cpp", "ui_main/archive.cpp"),
+            ("view/edit.cpp", "ui_main/input.cpp"),
+        ):
+            remapped = [(lower, higher, kind, symbol) for _, _, kind, symbol in refs]
+            for name in ("Repair", "status"):
+                group = [r for r in remapped if r[3].startswith(f"?{name}@@")]
+                if violations(group) != [(lower, higher)]:
+                    raise ValueError(f"missed compiled dependency {lower} -> {higher} via {name}")
         names = {symbol for *_, symbol in refs if symbol.startswith("?status@@")}
         used = defaultdict(set)
         for symbol, unit, method, kind in accesses(objects, names, env):

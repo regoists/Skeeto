@@ -502,7 +502,7 @@ void ClientUxPaintDmgNums() {
 			case DmgNumMotion::Rise: {
 				const float point[] = { head[0], head[1], head[2] + 24.f * t };
 				float riseX = 0.f, riseY = 0.f;
-				if (LocalPlayWorldToScreen(point, &riseX, &riseY, sw, sh)) {
+				if (EngWorldToScreen(point, &riseX, &riseY, sw, sh)) {
 					sx = hsx;
 					sy = riseY - 16.f;
 				}

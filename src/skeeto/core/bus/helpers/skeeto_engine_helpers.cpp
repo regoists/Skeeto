@@ -1,16 +1,12 @@
-#include "hud/shared/skeeto_world_hud_scale.h"
 #include "bus/helpers/skeeto_engine_client.h"
 #include "bus/helpers/skeeto_player_info.h"
 #include "bus/helpers/skeeto_recv_table.h"
-#include "bus/helpers/skeeto_entity.h"
 #include "bus/helpers/skeeto_interfaces.h"
 #include "bus/helpers/skeeto_cvar.h"
 #include "bus/helpers/skeeto_engine_commands.h"
-#include "bus/helpers/skeeto_engine_view.h"
 #include "bus/helpers/skeeto_engine_trace.h"
 #include "bus/skeeto_ui_worker.h"
 #include "shared/skeeto_fcvar_bits.h"
-#include "bus/engine/skeeto_netvars.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "shared/skeeto_runtime.h"
 #include "shared/skeeto_trace_types.h"
@@ -21,7 +17,6 @@
 extern void* g_engineVgui;
 int g_localUserId = -1;
 static DWORD g_lastLocalUidRefreshAt = 0;
-static constexpr int kEngWorldToScreenMatrix = 37;
 
 using ClientCmdFn = void(__thiscall*)(void*, const char*);
 using FindCmdBaseFn = void*(__thiscall*)(void*, const char*);
@@ -131,29 +126,6 @@ int ConVarReadIntBounded(void* var, int lo, int hi) {
 	return lo - 1;
 }
 
-void EngGetViewAngles(float* pitchYawRoll) {
-	if (!g_engine || !pitchYawRoll) return;
-	using Fn = void(__thiscall*)(void*, float*);
-	static Fn s_fn = nullptr;
-	if (!s_fn) {
-		s_fn = (Fn)VGet(g_engine, 19);
-		if (!s_fn || !IsExec((void*)s_fn)) {
-			s_fn = nullptr;
-			return;
-		}
-	}
-	s_fn(g_engine, pitchYawRoll);
-}
-void EngSetViewAngles(const float* pitchYawRoll) {
-	if (!g_engine || !pitchYawRoll) return;
-	using Fn = void(__thiscall*)(void*, const float*);
-	static Fn s_fn = nullptr;
-	if (!s_fn) {
-		s_fn = (Fn)VGet(g_engine, 20);
-		if (!s_fn || !IsExec((void*)s_fn)) { s_fn = nullptr; return; }
-	}
-	s_fn(g_engine, pitchYawRoll);
-}
 void EngClientCmd(const char* cmd) {
 	if (!g_run.load(std::memory_order_relaxed)) return;
 	if (!g_engine || !IfaceAlive(g_engine) || !cmd || !cmd[0]) return;
@@ -583,21 +555,6 @@ bool CvarWriteValue(const char* name, const char* value) {
 	return true;
 }
 
-bool LocalEyePos(float* outEye, void** outViewer) {
-	if (!outEye || !g_entlist) return false;
-	const int local = EngLocal();
-	if (local <= 0) return false;
-	void* me = EntGet(local);
-	float origin[3], view[3]{0.f, 0.f, 62.f};
-	if (!EntReadBlock(me, g_offOrigin, origin, sizeof(origin))) return false;
-	if (g_offViewOffset >= 0 && g_offViewOffset <= 0x4000
-		&& !EntReadBlock(me, g_offViewOffset, view, sizeof(view))) return false;
-	// Publish only a complete sample. A failed field read already records its fault.
-	for (int i = 0; i < 3; ++i) outEye[i] = origin[i] + view[i];
-	if (outViewer) *outViewer = me;
-	return true;
-}
-
 bool ClientUiNextMessage(MSG* msg, const std::atomic_bool& running) {
 	while (g_run.load(std::memory_order_acquire) && running.load(std::memory_order_acquire)) {
 		if (PeekMessageW(msg, nullptr, 0, 0, PM_REMOVE)) return msg->message != WM_QUIT;
@@ -641,38 +598,6 @@ float EngClientCurTime() {
 			return t;
 	}
 	return EngLastTimeStamp();
-}
-
-void AngleVectors(float pitch, float yaw, float* forward) {
-	const float deg = 0.01745329251f;
-	float p = pitch * deg, y = yaw * deg;
-	float cp = cosf(p), sp = sinf(p), cy = cosf(y), sy = sinf(y);
-	forward[0] = cp * cy;
-	forward[1] = cp * sy;
-	forward[2] = -sp;
-}
-static bool ProjectWorldPoint(const float* world, float* outSx, float* outSy, int sw, int sh, WorldHudScale* scale) {
-	if (!g_engine || !world || !outSx || !outSy || sw < 8 || sh < 8) return false;
-	using MatFn = const float*(__thiscall*)(void*);
-	static MatFn s_getM = nullptr;
-	if (!s_getM) {
-		s_getM = (MatFn)VGet(g_engine, kEngWorldToScreenMatrix);
-		if (!s_getM || !IsExec((void*)s_getM)) {
-			s_getM = nullptr;
-			return false;
-		}
-	}
-	const float* m = s_getM(g_engine);
-	if (!m) return false;
-	return ProjectWorldHudPoint(m, world, outSx, outSy, sw, sh, scale);
-}
-
-bool LocalPlayWorldToScreen(const float* world, float* outSx, float* outSy, int sw, int sh) {
-	return ProjectWorldPoint(world, outSx, outSy, sw, sh, nullptr);
-}
-
-bool WorldHudProject(const float* world, float* x, float* y, int sw, int sh, WorldHudScale& scale) {
-	return ProjectWorldPoint(world, x, y, sw, sh, &scale);
 }
 
 bool EngPlayerInfo(int ent, PlayerInfo* out) {

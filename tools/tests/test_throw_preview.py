@@ -106,7 +106,7 @@ static void HazHudOnThrow(int,const float*,float) { ++calls.hazards; }
 static bool MenuEnsureSurf() { return true; }
 static bool SurfGetScreenSize(int* w,int* h) { *w=1280;*h=1080;return true; }
 static void Log(const char*,...) {}
-static bool LocalPlayWorldToScreen(const float* p,float* x,float* y,int,int) {
+static bool EngWorldToScreen(const float* p,float* x,float* y,int,int,float* = nullptr) {
     ++calls.projects;*x=p[0];*y=p[1];return p[2]>=0;
 }
 static void SurfColor(int,int,int,int) {}

@@ -436,9 +436,9 @@ void PaintPop(const Popup& p, DWORD age, DWORD life, int glyphs, int sw, int sh,
         point[2] -= dz * inset;
     }
     float x, y, px, py;
-    if (!LocalPlayWorldToScreen(point, &x, &y, sw, sh)) return;
+    if (!EngWorldToScreen(point, &x, &y, sw, sh)) return;
     point[2] += 16.06f * scale;
-    if (!LocalPlayWorldToScreen(point, &px, &py, sw, sh)) return;
+    if (!EngWorldToScreen(point, &px, &py, sw, sh)) return;
     const float size = std::clamp(hypotf(px - x, py - y), sh * .012f, sh * .11f);
     const float t = static_cast<float>(age) / life;
     const float rise = t * (2.f - t);

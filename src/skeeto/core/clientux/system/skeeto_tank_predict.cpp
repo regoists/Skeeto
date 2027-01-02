@@ -511,8 +511,8 @@ void WorldTankPredictDrawSector(int sw, int sh, const float* origin, float yawDe
 	};
 	auto thinSeg = [&](const float* a, const float* b) {
 		float sx0 = 0.f, sy0 = 0.f, sx1 = 0.f, sy1 = 0.f;
-		if (!LocalPlayWorldToScreen(a, &sx0, &sy0, sw, sh)) return;
-		if (!LocalPlayWorldToScreen(b, &sx1, &sy1, sw, sh)) return;
+		if (!EngWorldToScreen(a, &sx0, &sy0, sw, sh)) return;
+		if (!EngWorldToScreen(b, &sx1, &sy1, sw, sh)) return;
 		SurfLine((int)(sx0 + 0.5f), (int)(sy0 + 0.5f),
 			(int)(sx1 + 0.5f), (int)(sy1 + 0.5f));
 	};
@@ -540,8 +540,8 @@ void WorldTankPredictDrawArrow(int sw, int sh, const float* origin, float yawDeg
 	float tip[3] = { origin[0] + fx * len, origin[1] + fy * len, origin[2] + 8.f };
 	float base[3] = { origin[0], origin[1], origin[2] + 8.f };
 	float sx0 = 0.f, sy0 = 0.f, sx1 = 0.f, sy1 = 0.f;
-	if (!LocalPlayWorldToScreen(base, &sx0, &sy0, sw, sh)) return;
-	if (!LocalPlayWorldToScreen(tip, &sx1, &sy1, sw, sh)) return;
+	if (!EngWorldToScreen(base, &sx0, &sy0, sw, sh)) return;
+	if (!EngWorldToScreen(tip, &sx1, &sy1, sw, sh)) return;
 	const int a = lowConf ? 110 : 180;
 	SurfColor(70, 210, 255, a);
 	SurfLine((int)(sx0 + 0.5f), (int)(sy0 + 0.5f),
@@ -576,8 +576,8 @@ void WorldTankPredictDrawTargetLine(int sw, int sh, const float* fromAnchor, int
 		to[2] += 40.f;
 	}
 	float sx0 = 0.f, sy0 = 0.f, sx1 = 0.f, sy1 = 0.f;
-	if (!LocalPlayWorldToScreen(fromAnchor, &sx0, &sy0, sw, sh)) return;
-	if (!LocalPlayWorldToScreen(to, &sx1, &sy1, sw, sh)) return;
+	if (!EngWorldToScreen(fromAnchor, &sx0, &sy0, sw, sh)) return;
+	if (!EngWorldToScreen(to, &sx1, &sy1, sw, sh)) return;
 	SurfColor(90, 220, 255, 210);
 	WorldTankPredictThickLine((int)(sx0 + 0.5f), (int)(sy0 + 0.5f),
 		(int)(sx1 + 0.5f), (int)(sy1 + 0.5f), 2);
@@ -603,7 +603,7 @@ void WorldTankPredictPaint() {
 		if (!s.valid || s.ent < 1) continue;
 
 		float sx = 0.f, sy = 0.f;
-		const bool gotAnchor = LocalPlayWorldToScreen(s.anchor, &sx, &sy, sw, sh);
+		const bool gotAnchor = EngWorldToScreen(s.anchor, &sx, &sy, sw, sh);
 
 		if (g_optWorldTankPredictTimer && s.punchActive && gotAnchor && curTime > 0.f) {
 			float remain = s.punchEnd - curTime;

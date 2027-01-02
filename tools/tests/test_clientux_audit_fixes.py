@@ -317,10 +317,10 @@ void* g_entlist = pawn;
 int g_offOrigin = 0, g_offViewOffset = -1, viewer = 1;
 int EngLocal(){return eye ? viewer : 0;}
 void* EntGet(int id){return pawn[id-1];}
-''' + function(read('skeeto_engine_helpers.cpp'), 'bool LocalEyePos(') + r'''
+''' + function(read('skeeto_engine_view.cpp'), 'bool LocalEyePos(') + r'''
 bool SurfGetScreenSize(int* w,int* h){*w=*h=100;return true;}
 COLORREF AcidOutlineColorRgb(int){return 0;}
-bool LocalPlayWorldToScreen(const float* p,float* x,float* y,int,int){*x=p[0];*y=p[1];return true;}
+bool EngWorldToScreen(const float* p,float* x,float* y,int,int,float* = nullptr){*x=p[0];*y=p[1];return true;}
 void SurfColor(int,int,int,int){}
 int edges[64][2];
 void SurfThickLine(int x,int,int end,int,int){

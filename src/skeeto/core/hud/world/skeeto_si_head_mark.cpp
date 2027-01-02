@@ -367,7 +367,7 @@ bool DrawHeadReticle(const float* bone, const float* bbmin, const float* bbmax, 
 	float world[3]{};
 	Transform(bone, localCenter, world);
 	float cx = 0.f, cy = 0.f;
-	if (!LocalPlayWorldToScreen(world, &cx, &cy, sw, sh)) return false;
+	if (!EngWorldToScreen(world, &cx, &cy, sw, sh)) return false;
 	if (cx < -32.f || cy < -32.f || cx > sw + 32.f || cy > sh + 32.f) return false;
 
 	float minX = cx, minY = cy, maxX = cx, maxY = cy;
@@ -380,7 +380,7 @@ bool DrawHeadReticle(const float* bone, const float* bbmin, const float* bbmax, 
 		};
 		float corner[3]{}, sx = 0.f, sy = 0.f;
 		Transform(bone, local, corner);
-		if (!LocalPlayWorldToScreen(corner, &sx, &sy, sw, sh)) continue;
+		if (!EngWorldToScreen(corner, &sx, &sy, sw, sh)) continue;
 		if (projectedN == 0) {
 			minX = maxX = sx;
 			minY = maxY = sy;

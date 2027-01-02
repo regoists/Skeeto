@@ -81,10 +81,13 @@ sites. Check the source for pointer escapes, registered setting fields, atomics,
 inlining, thread handoffs and teardown before assigning ownership. Two files can
 belong to one feature, and one file can run on several threads.
 
+Use `--check engine-view` to link the x86 view adapter and check its matrix and angle queries, offscreen depth, HUD scaling and partial eye reads.
+
 The built profile uses MSVC dumpbin on the same object set for
-`--check compiled-ownership`. It checks the existing Shared and Platform rules
-against resolved symbol references, including a compiled negative control with
-a local function declaration. It does not require LLVM or discard the separate
+`--check compiled-ownership`. It checks Shared, Platform and engine helper boundaries
+against resolved symbol references. View and chapter accounting cannot import
+homepage code. A compiled negative control uses both a locally declared
+function and mutable storage to reach a forbidden owner. It does not require LLVM or discard the separate
 literal include checks. Unresolved and multiply defined symbols do not establish
 an ownership edge.
 

@@ -599,8 +599,8 @@ void ClientUxAcidOutlinePaint() {
 		float sx0 = 0.f, sy0 = 0.f, sx1 = 0.f, sy1 = 0.f;
 		const float a[3] = { seg.ax, seg.ay, seg.az };
 		const float b[3] = { seg.bx, seg.by, seg.bz };
-		if (!LocalPlayWorldToScreen(a, &sx0, &sy0, sw, sh)) continue;
-		if (!LocalPlayWorldToScreen(b, &sx1, &sy1, sw, sh)) continue;
+		if (!EngWorldToScreen(a, &sx0, &sy0, sw, sh)) continue;
+		if (!EngWorldToScreen(b, &sx1, &sy1, sw, sh)) continue;
 		if ((sx0 < 0 && sx1 < 0) || (sy0 < 0 && sy1 < 0)
 			|| (sx0 >= sw && sx1 >= sw) || (sy0 >= sh && sy1 >= sh)) continue;
 		if (!lastCenter || std::memcmp(lastCenter, seg.center, sizeof(seg.center)) != 0) {
@@ -632,7 +632,7 @@ void ClientUxAcidOutlinePaint() {
 					std::memcpy(edge, p, sizeof(edge));
 				} else hi = t;
 			}
-			if (lo == 0.f || !LocalPlayWorldToScreen(edge, visibleA ? &sx1 : &sx0, visibleA ? &sy1 : &sy0, sw, sh)) continue;
+			if (lo == 0.f || !EngWorldToScreen(edge, visibleA ? &sx1 : &sx0, visibleA ? &sy1 : &sy0, sw, sh)) continue;
 		}
 		const int x0 = (int)(sx0 + 0.5f), y0 = (int)(sy0 + 0.5f);
 		const int x1 = (int)(sx1 + 0.5f), y1 = (int)(sy1 + 0.5f);

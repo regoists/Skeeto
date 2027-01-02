@@ -97,7 +97,8 @@ void SurfColor(int,int,int,int) {}
 int contactX=-1;
 void SurfFill(int x,int,int end,int){contactX=(x+end)/2;}
 void SurfLine(int,int,int x1,int) { ++lines; lastLineX = x1; }
-bool LocalPlayWorldToScreen(const float* a, float* x, float* y, int, int) {
+bool EngWorldToScreen(const float* a, float* x, float* y, int, int, float* depth) {
+	assert(!depth);
 	*x = a[0]; *y = a[2]; return true;
 }
 void frame(bool visible = true, unsigned map = 1) {

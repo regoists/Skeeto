@@ -455,10 +455,10 @@ void ClientUxDrawStyledThrowPath(const float path[][3], int pathN,
 	int count = 0;
 	float total = 0.f, x0 = 0.f, y0 = 0.f;
 	bool gap = true;
-	bool have0 = LocalPlayWorldToScreen(path[0], &x0, &y0, sw, sh);
+	bool have0 = EngWorldToScreen(path[0], &x0, &y0, sw, sh);
 	for (int i = 1; i < pathN; ++i) {
 		float x1 = 0.f, y1 = 0.f;
-		const bool have1 = LocalPlayWorldToScreen(path[i], &x1, &y1, sw, sh);
+		const bool have1 = EngWorldToScreen(path[i], &x1, &y1, sw, sh);
 		if (have0 && have1) {
 			const float dx = x1 - x0, dy = y1 - y0;
 			const float length = sqrtf(dx * dx + dy * dy);
@@ -590,11 +590,11 @@ void ClientUxDrawThrowOverlay(const float land[3], const float path[][3], int pa
 		ClientUxDrawStyledThrowPath(path, pathN, locked, sw, sh, now);
 	} else if (pathN >= 2) {
 		float sx0 = 0.f, sy0 = 0.f;
-		bool have0 = LocalPlayWorldToScreen(path[0], &sx0, &sy0, sw, sh);
+		bool have0 = EngWorldToScreen(path[0], &sx0, &sy0, sw, sh);
 		SurfColor(locked ? 120 : 90, locked ? 210 : 190, 255, locked ? 190 : 210);
 		for (int i = 1; i < pathN; ++i) {
 			float sx1 = 0.f, sy1 = 0.f;
-			const bool have1 = LocalPlayWorldToScreen(path[i], &sx1, &sy1, sw, sh);
+			const bool have1 = EngWorldToScreen(path[i], &sx1, &sy1, sw, sh);
 			if (have0 && have1)
 				SurfLine((int)(sx0 + 0.5f), (int)(sy0 + 0.5f), (int)(sx1 + 0.5f), (int)(sy1 + 0.5f));
 			sx0 = sx1; sy0 = sy1; have0 = have1;
@@ -602,7 +602,7 @@ void ClientUxDrawThrowOverlay(const float land[3], const float path[][3], int pa
 	}
 	if (!haveLand) return;
 	float sx = 0.f, sy = 0.f;
-	if (!LocalPlayWorldToScreen(land, &sx, &sy, sw, sh)) return;
+	if (!EngWorldToScreen(land, &sx, &sy, sw, sh)) return;
 	const int cx = (int)(sx + 0.5f);
 	const int cy = (int)(sy + 0.5f);
 	if (cx < -20 || cy < -20 || cx > sw + 20 || cy > sh + 20) return;
