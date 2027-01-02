@@ -20,7 +20,7 @@ bool IdleFlashMuteActive();
 
 void IdleViewRestoreToggle();
 void IdleViewRestorePump();
-void IdleViewRestoreReset(const char* why);
+void IdleViewRestoreReset();
 void IdleViewRestoreOnSwap(const char* evName, int playerUid, int botUid);
 bool IdleViewRestoreBusy();
 
@@ -31,5 +31,5 @@ void IdlePersonRestoreOnSwap(const char* name, int player, int bot);
 
 void IdleWepRestoreToggle();
 void IdleWepRestorePump();
-void IdleWepRestoreReset(const char* why);
+void IdleWepRestoreReset();
 void IdleWepRestoreOnSwap(const char* evName, int playerUid, int botUid);

@@ -191,7 +191,7 @@ static void IdleFlashlightClearRestore(const char* why, int have) {
 	g_idleFlashMuteUntil = GetTickCount() + 400u;
 }
 
-void IdleViewRestoreReset(const char* /*why*/) {
+static void IdleViewFinishRestore() {
 	g_idleViewHaveSnapshot = false;
 	g_idleViewCapturePending = false;
 	g_idleViewArmed = false;
@@ -201,6 +201,13 @@ void IdleViewRestoreReset(const char* /*why*/) {
 	g_idleViewHaveLastDSnap = false;
 	g_idleViewFrozen = false;
 	g_idleViewWasPlaying = false;
+}
+
+// Completion keeps the last live sample for an immediate second takeover.
+// A new session must wait for fresh playing samples before it can restore.
+void IdleViewRestoreReset() {
+	IdleViewFinishRestore();
+	g_idleViewHaveLive = false;
 }
 
 bool IdleViewRestoreBusy() {
@@ -402,15 +409,9 @@ static bool IdleViewLocalObserving() {
 }
 
 void IdleViewRestorePump() {
-	if (!s_idleRecovery.view || !SkeetoFeaturesOn()) {
-		if (g_idleViewHaveSnapshot || g_idleViewArmed) IdleViewRestoreReset("off");
-		return;
-	}
-	if (!g_paintInGame.load(std::memory_order_relaxed)) {
-		if (g_idleViewHaveSnapshot || g_idleViewArmed) IdleViewRestoreReset("left-game");
-		g_idleViewHaveLive = false;
-		g_idleViewWasPlaying = false;
-		g_idleViewFrozen = false;
+	if (!s_idleRecovery.view || !SkeetoFeaturesOn() || !g_paintInGame.load(std::memory_order_relaxed)) {
+		if (g_idleViewHaveLive || g_idleViewWasPlaying || g_idleViewHaveSnapshot || IdleViewRestoreBusy())
+			IdleViewRestoreReset();
 		return;
 	}
 	if (!g_idleViewArmed) {
@@ -439,7 +440,7 @@ void IdleViewRestorePump() {
 		if (!g_idleViewHaveSnapshot) {
 			const DWORD now = GetTickCount();
 			if ((LONG)(now - g_idleViewGiveUpAt) >= 0)
-				IdleViewRestoreReset("no snapshot");
+				IdleViewFinishRestore();
 			return;
 		}
 	}
@@ -447,7 +448,7 @@ void IdleViewRestorePump() {
 	if (!IdleViewRestorePlaying()) {
 		if ((LONG)(now - g_idleViewAt) < 0) return;
 		g_idleViewAt = now + 100u;
-		if ((LONG)(now - g_idleViewGiveUpAt) >= 0) IdleViewRestoreReset("timeout");
+		if ((LONG)(now - g_idleViewGiveUpAt) >= 0) IdleViewFinishRestore();
 		return;
 	}
 	if (g_idleViewWrites == 0) {
@@ -458,7 +459,7 @@ void IdleViewRestorePump() {
 		return;
 	}
 	if ((LONG)(now - g_idleViewUntil) >= 0) {
-		IdleViewRestoreReset("restored");
+		IdleViewFinishRestore();
 		return;
 	}
 
@@ -469,7 +470,7 @@ void IdleViewRestorePump() {
 		const float inc = dSnap - g_idleViewLastDSnap;
 		// Gradual move away from the snapshot is mouse. Stop on same Paint.
 		if (inc > 0.4f && inc < 18.f) {
-			IdleViewRestoreReset("mouse");
+			IdleViewFinishRestore();
 			return;
 		}
 	}
@@ -488,7 +489,7 @@ void IdleViewRestorePump() {
 		return;
 	}
 	if (dBot > 8.f) {
-		IdleViewRestoreReset("view moved after restore");
+		IdleViewFinishRestore();
 		return;
 	}
 }
@@ -563,13 +564,19 @@ static int IdleWepReadOwnSlot(bool requirePlaying) {
 	return IdleWepActiveSlotFromPawn(e);
 }
 
-void IdleWepRestoreReset(const char* /*why*/) {
+static void IdleWepFinishRestore() {
 	g_idleWepWant = 0;
 	g_idleWepArmed = false;
 	g_idleWepSawIdle = false;
 	g_idleWepAt = 0;
 	g_idleWepGiveUpAt = 0;
 	g_idleWepSends = 0;
+}
+
+void IdleWepRestoreReset() {
+	IdleWepFinishRestore();
+	g_idleWepLive = 0;
+	g_idleWepLiveHandle = 0;
 }
 
 void IdleWepRestoreOnSwap(const char* evName, int playerUid, int botUid) {
@@ -607,16 +614,9 @@ static void IdleWepEnsureSlotCmd() {
 }
 
 void IdleWepRestorePump() {
-	if (!s_idleRecovery.weapon || !SkeetoFeaturesOn()) {
-		if (g_idleWepWant || g_idleWepArmed) IdleWepRestoreReset("off");
-		g_idleWepLive = 0;
-		g_idleWepLiveHandle = 0;
-		return;
-	}
-	if (!g_paintInGame.load(std::memory_order_relaxed)) {
-		if (g_idleWepWant || g_idleWepArmed) IdleWepRestoreReset("left-game");
-		g_idleWepLive = 0;
-		g_idleWepLiveHandle = 0;
+	if (!s_idleRecovery.weapon || !SkeetoFeaturesOn() || !g_paintInGame.load(std::memory_order_relaxed)) {
+		if (g_idleWepWant || g_idleWepArmed || g_idleWepLive || g_idleWepLiveHandle || g_idleWepSawIdle)
+			IdleWepRestoreReset();
 		return;
 	}
 	if (!g_idleWepArmed) {
@@ -647,31 +647,31 @@ void IdleWepRestorePump() {
 	const int local = EngLocal();
 	if (local < 1) {
 		g_idleWepAt = now + 100u;
-		if ((LONG)(now - g_idleWepGiveUpAt) >= 0) IdleWepRestoreReset("timeout");
+		if ((LONG)(now - g_idleWepGiveUpAt) >= 0) IdleWepFinishRestore();
 		return;
 	}
 	void* e = EntGet(local);
 	if (!EntReadable(e) || IdleWepLocalObserving(e)) {
 		g_idleWepAt = now + 100u;
-		if ((LONG)(now - g_idleWepGiveUpAt) >= 0) IdleWepRestoreReset("timeout");
+		if ((LONG)(now - g_idleWepGiveUpAt) >= 0) IdleWepFinishRestore();
 		return;
 	}
 	if (IdleWepLocalIncap(e) && g_idleWepWant != 2) {
 		g_idleWepAt = now + 100u;
-		if ((LONG)(now - g_idleWepGiveUpAt) >= 0) IdleWepRestoreReset("incap");
+		if ((LONG)(now - g_idleWepGiveUpAt) >= 0) IdleWepFinishRestore();
 		return;
 	}
 	const int have = IdleWepReadOwnSlot(true);
 	if (have == g_idleWepWant && g_idleWepWant > 0) {
-		IdleWepRestoreReset("restored");
+		IdleWepFinishRestore();
 		return;
 	}
 	if (g_idleWepSends >= 2) {
-		IdleWepRestoreReset("not converged");
+		IdleWepFinishRestore();
 		return;
 	}
 	if (g_idleWepWant < 1 || g_idleWepWant > 5) {
-		IdleWepRestoreReset("bad slot");
+		IdleWepFinishRestore();
 		return;
 	}
 	IdleWepEnsureSlotCmd();
@@ -813,12 +813,15 @@ void IdleFlashlightPump() {
 
 void IdleFlashlightToggle() {
 	s_idleRecovery.flashlight = !s_idleRecovery.flashlight;
+	// Drop an unconsumed swap immediately, including its sound-mute edge.
+	// A later round-reset Pump must still keep swaps from the new round.
+	g_flashSwap.store(0, std::memory_order_release);
 	IdleFlashlightResetState("menu");
 }
 
 void IdleViewRestoreToggle() {
 	s_idleRecovery.view = !s_idleRecovery.view;
-	if (!s_idleRecovery.view) IdleViewRestoreReset("menu");
+	if (!s_idleRecovery.view) IdleViewRestoreReset();
 }
 
 void IdlePersonRestoreToggle() {
@@ -828,7 +831,7 @@ void IdlePersonRestoreToggle() {
 
 void IdleWepRestoreToggle() {
 	s_idleRecovery.weapon = !s_idleRecovery.weapon;
-	if (!s_idleRecovery.weapon) IdleWepRestoreReset("menu");
+	if (!s_idleRecovery.weapon) IdleWepRestoreReset();
 }
 
 static const SkeetoSettingsField kIdleFlashlightFields[] = {

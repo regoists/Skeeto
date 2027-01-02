@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdlib>
 #include <cstring>
+#include <initializer_list>
 
 static DWORD tick = 1000;
 #define GetTickCount() tick
@@ -376,7 +377,118 @@ static void CheckLampAndCamera() {
     assert(!g_idleRecovery.person);
 }
 
+enum class Boundary { Round, Menu, Policy, Disconnect };
+
+static void CheckExpiredSamples(Boundary boundary) {
+    menu(3);
+    menu(4);
+    const int previousWrites = viewWrites;
+    const int previousSlots = slots;
+    yaw = 15;
+    pawn.weapon = 3;
+    IdleViewRestorePump();
+    IdleViewRestorePump();
+    IdleWepRestorePump();
+    IdleViewRestoreOnSwap("player_bot_replace", 7, 13);
+    IdleWepRestoreOnSwap("player_bot_replace", 7, 13);
+    IdleViewRestoreOnSwap("bot_player_replace", 7, 13);
+    IdleWepRestoreOnSwap("bot_player_replace", 7, 13);
+    assert(IdleViewRestoreBusy());
+
+    // A transition cancels both the pending restore and its source sample.
+    // Swapping again before a new playing frame must not resurrect either.
+    if (boundary == Boundary::Round) {
+        IdleViewRestoreReset();
+        IdleWepRestoreReset();
+    } else if (boundary == Boundary::Menu) {
+        menu(3);
+        menu(4);
+        menu(3);
+        menu(4);
+    } else {
+        gate = boundary != Boundary::Policy;
+        g_paintInGame = boundary != Boundary::Disconnect;
+        IdleViewRestorePump();
+        IdleWepRestorePump();
+        gate = true;
+        g_paintInGame = true;
+    }
+    assert(!IdleViewRestoreBusy());
+    yaw = 130;
+    pawn.weapon = 4;
+    IdleViewRestoreOnSwap("player_bot_replace", 7, 13);
+    IdleWepRestoreOnSwap("player_bot_replace", 7, 13);
+    IdleViewRestoreOnSwap("bot_player_replace", 7, 13);
+    IdleWepRestoreOnSwap("bot_player_replace", 7, 13);
+    tick += 120;
+    IdleViewRestorePump();
+    IdleWepRestorePump();
+    assert(viewWrites == previousWrites && yaw == 130);
+    assert(slots == previousSlots);
+    tick += 2000;
+    IdleViewRestorePump();
+    assert(!IdleViewRestoreBusy());
+
+    // The next valid sample works, including another quick swap after
+    // normal completion but before Paint has had time to sample again.
+    yaw = 76;
+    IdleViewRestorePump();
+    IdleViewRestorePump();
+    for (int i = 1; i <= 2; ++i) {
+        IdleViewRestoreOnSwap("player_bot_replace", 7, 13);
+        yaw = 90;
+        IdleViewRestoreOnSwap("bot_player_replace", 7, 13);
+        tick += 120;
+        IdleViewRestorePump();
+        assert(viewWrites == previousWrites + i && yaw == 76);
+        tick += 700;
+        IdleViewRestorePump();
+        assert(!IdleViewRestoreBusy());
+    }
+    menu(3);
+    menu(4);
+}
+
+static void CheckPendingEdges() {
+    // A pending capture without a snapshot must not keep TPS blocked after
+    // the player leaves the game or the feature policy changes.
+    menu(3);
+    IdleViewRestoreOnSwap("player_bot_replace", 7, 13);
+    assert(IdleViewRestoreBusy());
+    gate = false;
+    IdleViewRestorePump();
+    assert(!IdleViewRestoreBusy());
+    gate = true;
+    IdleViewRestoreOnSwap("player_bot_replace", 7, 13);
+    g_paintInGame = false;
+    IdleViewRestorePump();
+    g_paintInGame = true;
+    assert(!IdleViewRestoreBusy());
+    menu(3);
+
+    menu(2);
+    IdleFlashlightPump();
+    IdleFlashlightOnSwap("player_bot_replace", 7, 13);
+    assert(IdleFlashMuteActive());
+    menu(2);
+    assert(!IdleFlashMuteActive());
+    menu(2);
+    IdleFlashlightPump();
+    assert(brightness == 0.75f && !IdleFlashMuteActive());
+
+    // A new event after a round reset but before Paint must be retained.
+    IdleFlashlightRoundBoundary();
+    IdleFlashlightOnSwap("player_bot_replace", 7, 13);
+    IdleFlashlightPump();
+    assert(brightness == 0.f && IdleFlashMuteActive());
+    menu(2);
+    assert(brightness == 0.75f && !IdleFlashMuteActive());
+}
+
 int main() {
     CheckLampAndCamera();
     CheckViewAndWeapon();
+    CheckPendingEdges();
+    for (auto boundary : {Boundary::Round, Boundary::Menu, Boundary::Policy, Boundary::Disconnect})
+        CheckExpiredSamples(boundary);
 }
