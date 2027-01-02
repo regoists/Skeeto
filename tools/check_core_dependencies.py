@@ -39,7 +39,7 @@ def collect(core):
              if p.is_file() and p.suffix in SUFFIXES}
     edges = {name: set() for name in files}
     unconditional = {name: set() for name in files}
-    bridges, noncanonical, missing = set(), set(), set()
+    noncanonical, missing = set(), set()
     domains = {domain(name) for name in files} - {"(root)"}
     for name, file in sorted(files.items()):
         depth = 0
@@ -65,10 +65,12 @@ def collect(core):
             edges[name].add(target)
             if not depth:
                 unconditional[name].add(target)
-            if (target.endswith("_bus_externs.h") and domain(name) != "bus"
-                    and domain(name) != domain(target)):
-                bridges.add((name, target))
-    return edges, sorted(bridges), sorted(noncanonical), unconditional, sorted(missing)
+    return edges, bus_extern_violations(edges), sorted(noncanonical), unconditional, sorted(missing)
+
+
+def bus_extern_violations(edges):
+    return sorted((src, dst) for src, targets in edges.items() for dst in targets
+                  if dst.endswith("_bus_externs.h") and domain(src) not in {"bus", domain(dst)})
 
 
 def ownership_violations(edges):
