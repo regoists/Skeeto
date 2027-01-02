@@ -158,7 +158,7 @@ static void HitFeedbackResetStyleStreaks() {}
 static void DropQueuedFxJobsLocked() {}
 static void ClearCiImpactsLocked() {}
 static void HitFeedbackBloodSplatReset() {}
-static void LocalPlayResetHpLives() {}
+static void SiHealthResetLives() {}
 static void ResetHeadHitRuntime() {}
 static void DiscardFeedbackWork() {}
 static void ElimCkptResetSample() {}

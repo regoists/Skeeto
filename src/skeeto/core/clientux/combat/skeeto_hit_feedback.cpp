@@ -409,7 +409,7 @@ void HitFeedbackClearOnMapBoundary() {
 	LeaveCriticalSection(&g_fxHpCs);
 	// The delayed flesh sound belongs to a hit on the old map.
 	HitFeedbackBloodSplatReset();
-	LocalPlayResetHpLives();
+	SiHealthResetLives();
 	g_pendingCommonHit = false;
 	g_pendingCommonHitAt = 0;
 	ResetHeadHitRuntime();

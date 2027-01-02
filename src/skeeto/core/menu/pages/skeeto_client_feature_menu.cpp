@@ -18,6 +18,7 @@
 #include "hud/satellite/skeeto_notice_hud_externs.h"
 #include "menu/pages/skeeto_world_notice_menu.h"
 #include "clientux/listen/skeeto_listen_local.h"
+#include "clientux/combat/skeeto_si_health.h"
 #include "clientux/combat/skeeto_stagger_hud.h"
 #include "clientux/system/skeeto_tank_predict.h"
 #include "hud/satellite/skeeto_hud.h"
@@ -303,7 +304,7 @@ bool WorldHudPagesMenuKey(int digit) {
 		switch (item->action) {
 		case InfectedHpMenuAction::Toggle:
 			g_optClientInfectedHp = !g_optClientInfectedHp;
-			if (!g_optClientInfectedHp) LocalPlayResetHpLives();
+			if (!g_optClientInfectedHp) SiHealthResetLives();
 			break;
 		case InfectedHpMenuAction::ToggleCompact:
 			g_optClientInfectedHpCompact = !g_optClientInfectedHpCompact;

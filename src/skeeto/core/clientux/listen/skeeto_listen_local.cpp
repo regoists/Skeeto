@@ -7,6 +7,7 @@
 #include "bus/helpers/skeeto_network_channel.h"
 #include "bus/skeeto_paint_thread.h"
 #include "clientux/listen/skeeto_listen_local.h"
+#include "clientux/system/skeeto_local_play.h"
 #include "clientux/listen/skeeto_listen_local_externs.h"
 #include "settings/skeeto_listen_local_settings.h"
 #include "bus/skeeto_paint_snapshot.h"

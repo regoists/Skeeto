@@ -138,7 +138,7 @@ static std::atomic_uint g_hpLifeSpawn[65]{};
 static std::atomic_bool g_hpLifeDead[65]{};
 // The HP-panel provider owns these lives; mirror its boundary reset while the
 // queue and attribution implementations below remain production code.
-static void LocalPlayResetHpLives() {
+static void SiHealthResetLives() {
     for(int i=1;i<=64;++i) { g_hpLifeUid[i]=0; g_hpLifeSpawn[i]=0; g_hpLifeDead[i]=false; }
     g_hpLocalSiEnt=0; g_hpLocalSiEntity=nullptr; g_hpLocalSiGeneration=0; g_hpLocalSiUntil=0;
 }

@@ -20,7 +20,7 @@ void LocalPlaySetCharChangeEnabled(bool enabled, const char* why);
 void LocalPlayMenuPickCharacter(int digit);
 void LocalPlayQueueCharacter(int character);
 int LocalPlayCharacterFromToken(const char* token);
-void LocalPlayChangeSurvivor(int prop, const char* model, const wchar_t* name);
+bool LocalBugTeleport();
 
 extern wchar_t g_hpTipLine[160];
 extern DWORD g_hpTipUntil;

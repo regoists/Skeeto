@@ -20,7 +20,7 @@ void SiHealthCheckpointDmgPaintPump();
 void SiHealthInfectedHpPaint();
 void SiHealthOnHpLifeEvent(void* ev, bool spawn);
 
-void LocalPlayResetHpLives();
+void SiHealthResetLives();
 bool LocalPlayEntIsDead(void* ent);
 float LocalPlayHeadLift(int zc);
 

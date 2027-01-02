@@ -20,6 +20,8 @@ Use `python -X utf8 tools/verify_refactor.py --check macros` to exercise preset 
 
 `--check scan-state` replays interaction and supply scan commands, menu toggles, both Paint pumps, and supply HUD row selection against a bounded fake world. It covers cooldowns, scan budgets, map and round invalidation, and visibility without loading the game.
 
+`--check local-play` runs the listen-server menu and console branches against fake host, navigation and engine inputs. It checks character handoff, loss of host status, local-only actions, and SI health resets across menu and round changes.
+
 Use the optional `--check runtime-soak` for 1,024 reconnect cycles in one x86 process. For a paced ten-minute run, use `python -X utf8 tools/tests/test_runtime_soak.py --seconds 600`. Replay the same input count with `--cycles N` from the final report. Paint and a worker run the actual world transitions, menu handoff, picker and settings publication code. The fixture supplies engine, dialog and clock inputs and periodically checks a real atomic file replacement in a temporary directory. A stalled handoff times out after 15 seconds. After warmup, each 64-cycle sample must keep the same process handle count and stay within 1 MiB of initial private committed memory. Publication timing and commit attempts can vary. This opt-in run measures the fixture process and cannot establish live engine or renderer stability.
 
 Use `--check game-window --check inline-edit --check mainui-services` to cover borrowed window handles, text input and dialog shutdown. Real EDIT controls and dialogs run on an isolated desktop verified on each window thread. The service test uses loopback addresses and temporary files.

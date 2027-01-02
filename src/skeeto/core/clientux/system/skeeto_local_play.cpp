@@ -1,5 +1,8 @@
 #include "clientux/system/skeeto_local_play.h"
 #include "bus/helpers/skeeto_engine_client.h"
+#include "bus/helpers/skeeto_engine_commands.h"
+#include "bus/helpers/skeeto_cvar.h"
+#include "navigation/skeeto_navigation.h"
 #include "bus/helpers/skeeto_player_info.h"
 #include "bus/helpers/skeeto_entity.h"
 #include "bus/helpers/skeeto_interfaces.h"
@@ -7,7 +10,6 @@
 #include "menu/shell/skeeto_menu_input_runtime.h"
 #include "menu/shell/skeeto_menu_pages.h"
 #include "clientux/listen/skeeto_listen_local.h"
-#include "clientux/listen/skeeto_listen_local_externs.h"
 #include "settings/skeeto_listen_local_settings.h"
 #include "clientux/combat/skeeto_si_health.h"
 #include "clientux/combat/skeeto_hit_feedback_runtime_externs.h"
@@ -374,7 +376,7 @@ static bool LocalPlayChangeSurvivorAt(int idx, int prop, const char* model, cons
 	return true;
 }
 
-void LocalPlayChangeSurvivor(int prop, const char* model, const wchar_t* name) {
+static void LocalPlayChangeSurvivor(int prop, const char* model, const wchar_t* name) {
 	LocalPlayRememberChar(prop, model, name);
 	LocalPlayChangeSurvivorAt(EngLocal(), prop, model, name, true);
 }
@@ -463,7 +465,7 @@ void GameEventsLocalPlayOnCharBotSwap(void* ev, bool playerTookBot) {
 
 void GameEventsLocalPlayOnRoundBoundary(bool start) {
 	if (start) {
-		LocalPlayResetHpLives();
+		SiHealthResetLives();
 		memset(g_witchId, 0, sizeof(g_witchId));
 		memset(g_witchFxPosValid, 0, sizeof(g_witchFxPosValid));
 		g_witchCur = 0;
@@ -571,8 +573,7 @@ void LocalPlaySetCharChangeEnabled(bool enabled, const char* why) {
 		return;
 	}
 	static const char* kPrecache[] = { "precache_all_survivors", nullptr };
-	static const char* kPrecacheOff[] = { "precache_all_survivors", nullptr };
-	ListenLocalRestoreNamed(kPrecacheOff);
+	ListenLocalRestoreNamed(kPrecache);
 	ListenLocalSnapForget("precache_all_survivors");
 	g_charCommandPending.store(-1, std::memory_order_release);
 	g_charWantProp = -1;
@@ -586,4 +587,37 @@ void LocalPlayMenuPickCharacter(int digit) {
 	if (digit < 1 || digit > 8) return;
 	const LocalPlayCharPick& c = kLocalPlayChars[digit - 1];
 	LocalPlayChangeSurvivor(c.prop, c.model, c.name);
+}
+
+bool LocalBugTeleport() {
+	if (!ListenDetectHost() || !g_optLocalBug) return false;
+	float x = 0.f, y = 0.f, z = 0.f;
+	if (!skeeto_nav::BugNearestPoint(&x, &y, &z)) return false;
+	auto dot = [](char* out, int cap, float v) {
+		if (cap < 2) return;
+		const bool neg = v < 0.f;
+		if (neg) v = -v;
+		int whole = (int)v;
+		int frac = (int)((v - (float)whole) * 100.f + 0.5f);
+		if (frac >= 100) { frac -= 100; ++whole; }
+		snprintf(out, (size_t)cap, "%s%d.%02d", neg ? "-" : "", whole, frac);
+	};
+	char xs[24]{}, ys[24]{}, zs[24]{}, cmd[384]{};
+	dot(xs, (int)sizeof xs, x);
+	dot(ys, (int)sizeof ys, y);
+	dot(zs, (int)sizeof zs, z);
+	int cheatN = 0;
+	float cheatF = 0.f;
+	void* cheat = CvarFind("sv_cheats");
+	const bool cheatsOn = cheat && CvarReadPair(cheat, &cheatN, &cheatF) && cheatF >= 0.5f;
+	if (cheatsOn)
+		snprintf(cmd, sizeof cmd,
+			"setpos %s %s %s; script GetListenServerHost().SetVelocity(Vector(0,0,0))",
+			xs, ys, zs);
+	else
+		snprintf(cmd, sizeof cmd,
+			"sv_cheats 1; setpos %s %s %s; script GetListenServerHost().SetVelocity(Vector(0,0,0)); sv_cheats 0",
+			xs, ys, zs);
+	EngClientCmdUnrestricted(cmd);
+	return true;
 }
