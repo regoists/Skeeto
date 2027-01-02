@@ -9,7 +9,8 @@ extern bool g_freeCamFlying;
 
 extern wchar_t g_fpbPath[SKT_PATH_CAP];
 
-void FreeCamSetFlying(bool on);
+// Returns whether the preference changed. Every disable stops the current session.
+bool FreeCamChangeEnabled(bool enabled);
 void FreeCamEndSession();
 void FreeCamToggleFlying();
 const wchar_t* FreeCamStateText();

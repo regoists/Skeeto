@@ -24,7 +24,6 @@
 #include "clientux/system/skeeto_force_cvars.h"
 #include "view/skeeto_freecam.h"
 #include "view/skeeto_freecam_fpb.h"
-#include "menu/pages/skeeto_interact_scan_menu.h"
 
 bool ExplosionFlashKey(int digit) {
     if (g_menuPage != kMenuPageExplosionFlash) return false;
@@ -109,7 +108,9 @@ bool CombatVisualMenuKey(int digit) {
 
 bool FreeCamMenuAdjust(int direction) {
 	if (g_menuPage != kMenuPageFreeCam) return false;
-	g_freeCamSpeed = skeeto_freecam::ClampSpeed(g_freeCamSpeed + direction * 50);
+	const int speed = skeeto_freecam::ClampSpeed(g_freeCamSpeed + direction * 50);
+	if (speed == g_freeCamSpeed) return true;
+	g_freeCamSpeed = speed;
 	SaveSettings();
 	return true;
 }
@@ -121,13 +122,12 @@ bool FreeCamMenuKey(int digit) {
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
-	const FreeCamMenuItem* item = FreeCamMenuItemAt(g_menuSub, digit);
+	const FreeCamMenuItem* item = MenuRowAt(kFreeCamMenuItems, g_menuSub, digit);
 	if (!item) return true;
 	bool persist = true;  // the speed row and flight itself are not saved settings
 	switch (item->action) {
 	case FreeCamMenuAction::Toggle:
-		g_optFreeCam = !g_optFreeCam;
-		if (!g_optFreeCam) FreeCamSetFlying(false);
+		persist = FreeCamChangeEnabled(!g_optFreeCam);
 		break;
 	case FreeCamMenuAction::HideVm:
 		g_optFreeCamHideVm = !g_optFreeCamHideVm;
@@ -255,7 +255,7 @@ void FreeCamMenuPaint(MenuPagePaint& ui) {
 	    UiText(UiId::FreeCamBindHint, L"    在「选项 > 键盘/鼠标」的 Skeeto 分区绑定 skeeto_freecam 切换飞行。"),
 	    MenuHintGap());
 	for (int digit = 1; digit <= kMenuItemsPerPage; ++digit) {
-		const FreeCamMenuItem* item = FreeCamMenuItemAt(g_menuSub, digit);
+		const FreeCamMenuItem* item = MenuRowAt(kFreeCamMenuItems, g_menuSub, digit);
 		if (!item) break;
 		MenuRowStyle color = ui.cText;
 		buf[0] = 0;

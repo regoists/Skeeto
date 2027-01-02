@@ -61,6 +61,17 @@ static_assert(CombatVisualMenuItemCount() == 15
 
 bool CombatVisualMenuKey(int digit);
 
+enum class FreeCamMenuAction : unsigned char {
+	Toggle, HideVm, Speed, Flip,
+};
+struct FreeCamMenuItem { UiToken id; const wchar_t* text; FreeCamMenuAction action; };
+inline constexpr FreeCamMenuItem kFreeCamMenuItems[] = {
+	{UiId::FreeCamToggle, L"[1] 自由镜头 %s", FreeCamMenuAction::Toggle},
+	{UiId::FreeCamHideVm, L"[2] 隐藏第一人称武器 %s", FreeCamMenuAction::HideVm},
+	{UiId::FreeCamSpeed, L"[3] 飞行速度 【%d】  - / + 调节", FreeCamMenuAction::Speed},
+	{UiId::FreeCamFlip, L"[4] 立即切换自由镜头", FreeCamMenuAction::Flip},
+};
+
 struct ExplosionFlashMenuItem { UiToken id; const wchar_t* text; int source; };
 inline constexpr ExplosionFlashMenuItem kExplosionFlashMenuItems[] = {
     {UiId::ExplosionFlashLauncher, L"[1] 榴弹发射器 【%d%%】", 0},
