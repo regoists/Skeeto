@@ -10,6 +10,7 @@ from test_support.harness import block, compile_run
 
 HOST = r'''
 #include "bus/skeeto_host.h"
+#include "bus/engine/skeeto_netvars.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "hud/team/skeeto_team_roster.h"
 #include "platform/skeeto_player_resource.h"
@@ -41,11 +42,16 @@ void* EntGet(int i){assert(i>0 && i<=32); return i<=count ? players+i : nullptr;
 void* EntNetworkable(int i){return EntGet(i);}
 bool EntReadable(void* p){return p!=nullptr;}
 bool PtrCommitted(const void* p){return p!=nullptr;}
+int infoReads, replacementUid;
+bool noName, preview, suite, showTeam = true;
+DWORD now = 500;
+#define GetTickCount() now
 bool EngPlayerInfo(int i, PlayerInfo* out){
+    ++infoReads;
     if(i>count) return false;
-    out->userid=100+i;
+    out->userid=i == 1 && replacementUid ? replacementUid : 100+i;
     out->pad1[72]=i==botSlot;
-    strcpy_s(out->name, "Human");
+    strcpy_s(out->name, noName ? "" : (replacementUid && i == 1 ? "New player" : "Human"));
     return true;
 }
 int classQueries;
@@ -55,7 +61,11 @@ int HudReadEntityIntOr(void* e,int offset,int fallback){
     int value;
     return EntRead(e,offset,&value) ? value : fallback;
 }
-int TabPrIdleOwner(int i,int uid,PlayerInfo*,bool){return i==botSlot && uid==100+i ? idleOwner : 0;}
+int TabPrIdleOwner(int i,int uid,PlayerInfo* owner,bool){
+    if(i!=botSlot || uid!=100+i) return 0;
+    if(owner && idleOwner) strcpy_s(owner->name, "Owner");
+    return idleOwner;
+}
 void* TabPrFindResource(){return nullptr;}
 bool TabPrRead(void*,TabPrField,int,int*){return false;}
 bool TabPrHasField(TabPrField){return false;}
@@ -72,20 +82,28 @@ bool IdleSwapHudQuietActive(){return false;}
 bool g_hudPostMissionQuiet, g_worldHudRealism, g_optMateLastLife, g_optMateLowHp;
 bool NativeWorldNamesWanted(){return false;}
 bool TeamWorldNamesWanted(){return false;}
-bool HudSuitesWanted(){return false;}
+bool HudSuitesWanted(){return suite;}
 bool TeamHudLocalIsSpectating(){return spectating;}
-#define HudWantsDraw(...) true
-bool HudMenuPage(int){return false;}
+#define HudWantsDraw(option, page) (showTeam && (page) == 15)
+enum { kMenuPageWorldHud = 22 };
+bool HudMenuPage(int){return preview;}
 DWORD g_teamHudGatherPaintAt=0;
 void TeamHudSampleHealthBuffer(TeamHudSlot& s,void*){s.maxHp=100;}
 int TeamHudReadHandleIdx(void*,int){return 0;}
 bool TeamHudReadBool(void*,int){return false;}
 float TeamHudReadProgressFrac(void*,float* =nullptr){return -1.f;}
-void TeamHudReadWepsCached(void*,int,TeamHudSlot*,DWORD){}
-void TeamHudApplyName(TeamHudSlot& s,int ent,int,bool,const PlayerInfo* pi){
-    s.userid=pi->userid;
-    if(PlayerInfoIsBot(*pi)) s.idleOwnerUid=TabPrIdleOwner(ent,s.userid);
+int gearRequests, lastSlot;
+DWORD maxAge;
+void TeamHudReadWepsCached(void*,int slot,TeamHudSlot*,DWORD age){
+    ++gearRequests;
+    lastSlot = slot;
+    maxAge = age;
 }
+TeamHudGearCache g_teamHudGearCache[33]{};
+void WeaponCapacityReset(){}
+const wchar_t* TeamHudCharName(int){return L"Character";}
+#define UiText(key, text) text
+bool BotNameCopyForRole(int,const PlayerInfo&,wchar_t*,int){return false;}
 void TeamHudFillTag(int,int*,wchar_t*,int){}
 bool g_optHudSteamAvatars=false;
 int TabAvatarPlayerAccount(const PlayerInfo&){return 0;}
@@ -111,12 +129,12 @@ int g_teamFont=1, g_teamHudShow, g_teamHudSel, g_teamHudScale=100, g_teamHudPxOv
 int g_selfHudX,g_selfHudY,g_teamHudX[8],g_teamHudY[8],g_teamHudMaxOthers=8;
 int selfEnt, selfHp, shown;
 void TeamHudPaintCard(const TeamHudSlot& s,int slot,int,int,int,int,bool,bool self){
-    assert(s.present);
+    assert(preview || s.present);
     if(self){
         assert(!selfEnt && slot==kTeamHudSelSelf);
         selfEnt=s.ent; selfHp=s.hp;
     } else {
-        assert(s.ent!=selfEnt && slot==shown);
+        assert((!s.present || s.ent!=selfEnt) && slot==shown);
         ++shown;
     }
 }
@@ -157,8 +175,13 @@ CASES = r'''
 void Sample(int survivors, int infected, bool selfCard, bool selfRow=true){
     g_teamHudGatherPaintAt=0;
     TabBoardRequestGather();
+    infoReads=gearRequests=0;
     TeamHudGather(false);
+    assert(infoReads <= kTeamHudMax+1 && gearRequests <= kTeamHudMax+1);
+    if(count == 32 && local == 32) assert(infoReads == 17 && gearRequests == 17);
+    infoReads=gearRequests=0;
     TabBoardGather();
+    if(count == 32 && local == 32) assert(infoReads == 32 && gearRequests <= 64);
     assert(g_tbSurvN==survivors && g_tbInfN==infected);
     assert(s_teamHudLocal.present==selfCard);
     if(selfCard) assert(s_teamHudLocal.ent==local && s_teamHudLocal.userid==100+local);
@@ -249,6 +272,61 @@ int main(){
     players[local].team=g_dbgLocalTeam=2;
     players[local].hp=74;
     paint(1,74,0);
+
+    // Slot reuse at an identical address must not borrow an earlier UID's name.
+    TeamHudResetSurvivorSetCache();
+    count=1; botSlot=0;
+    replacementUid=501;
+    paint(1,74,0);
+    assert(g_teamHudLocal.userid==501 && !wcscmp(g_teamHudLocal.name,L"New player"));
+    noName=true;
+    paint(1,74,0);
+    assert(!wcscmp(g_teamHudLocal.name,L"New player"));
+    replacementUid=502;
+    paint(1,74,0);
+    assert(!wcscmp(g_teamHudLocal.name,L"Character"));
+    noName=false;
+
+    // Stable snapshots use the existing 50/100/200/250 ms Paint intervals.
+    auto interval=[](bool precise, DWORD gap) {
+        g_teamHudGatherPaintAt=0;
+        TeamHudGather(precise);
+        infoReads=0;
+        now+=gap-1;
+        TeamHudGather(precise);
+        assert(!infoReads);
+        ++now;
+        TeamHudGather(precise);
+        assert(infoReads==1);
+    };
+    interval(false,100);
+    assert(lastSlot==1 && maxAge==250);
+    suite=true;
+    interval(true,50);
+    assert(maxAge==100);
+    suite=showTeam=false;
+    gearRequests=0;
+    interval(false,250);
+    spectating=showTeam=true;
+    interval(true,200);
+    assert(!gearRequests);
+    // A confirmed idle body is the only spectator gear exception for suites.
+    suite=true; count=2; botSlot=2; idleOwner=101;
+    players[local].team=g_dbgLocalTeam=1;
+    paint(2,61,0);
+    assert(gearRequests==1 && lastSlot==2 && maxAge==200);
+    assert(g_teamHudSlots[0].userid==102 && g_teamHudSlots[0].idleOwnerUid==101);
+
+    TeamHudResetRuntimeState();
+    TeamHudResetSurvivorSetCache();
+    assert(!g_teamHudGatherPaintAt && !g_teamHudLocal.present && !TeamHudIdleBody(101));
+    assert(!g_modelNameCacheN && !g_teamHudNameCacheN);
+    for (const auto& slot : g_teamHudSlots) assert(!slot.present && !slot.sampledPawn);
+    preview=true;
+    g_teamHudShow=kTeamHudShowAll;
+    infoReads=gearRequests=selfEnt=shown=0;
+    TeamHudPaintHud();
+    assert(shown==kTeamHudCardMax && !gearRequests && !infoReads);
 }
 '''
 
@@ -261,7 +339,9 @@ def main():
     def function(source, name):
         return block(source, rf"^(?:static )?(?:int|bool|void|const (?:char|wchar_t|PlayerInfo)\*) {name}\([^;\n]*\) \{{")
 
-    team = ["TeamHudPlayerInfoCacheClear", "TeamHudPlayerInfoCached", "TeamHudStrHasI",
+    names = hud[hud.index("struct TeamHudNameCacheEntry {"):hud.index("int TeamHudReadHandleIdx(void* e, int off) {")]
+    team = ["TeamHudPlayerInfoCacheClear", "TeamHudPlayerInfoCached", "TeamHudResetRuntimeState",
+            "TeamHudResetSurvivorSetCache", "TeamHudStrHasI",
             "TeamHudOfficialSet", "TeamHudQuerySurvivorSet", "TeamHudNameSetHint", "TeamHudFaceFromProp",
             "TeamHudFullReady", "TeamHudModelNameInner", "TeamHudPropFromName", "TeamHudPropFromModel",
             "TeamHudResolveCharacter", "TeamHudResolveAvatarProp", "TeamHudTabCharacter",
@@ -269,7 +349,7 @@ def main():
             "TeamHudFillSlot", "TeamHudGather", "TeamHudPaintHud"]
     tab = ["TabRowBefore", "TabRowSort", "TabReadByte", "TabBoardGather"]
     definitions = board[board.index("static constexpr int kTabRowsMax"):board.index("static void TabBoardName(")]
-    fixture = "\n".join([HOST, *(function(hud, name) for name in team), definitions, BOARD_STUBS,
+    fixture = "\n".join([HOST, names, *(function(hud, name) for name in team), definitions, BOARD_STUBS,
                          *(function(board, name) for name in tab), function(panel, "TabCharTag"), CASES])
     with TemporaryDirectory(prefix="skeeto-tab-roster-") as temp:
         compile_run(fixture, Path(temp))
