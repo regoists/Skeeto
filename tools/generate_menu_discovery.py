@@ -329,8 +329,6 @@ def flatten_proxy_source():
         key=lambda p: p.name,
     )
     for menu_header in menu_headers:
-        if menu_header.name == "skeeto_nativeui_menu.h":
-            continue
         chunks.append(menu_header.read_text(encoding="utf-8-sig"))
     menu_cpps = sorted(
         {
@@ -363,11 +361,10 @@ def build(*, table_targets=None, labels=None):
     paint = body(source, r'^(?:static\s+)?void MenuPaintEngine\(\)\s*\{')
     key = body(source, r'^(?:static\s+)?void MenuProcessKeyImpl\(int digit\)\s*\{')
     # Branch-style pages contribute both titles and key destinations.
-    for owner in ("navigation", "custom_hud_hub", "fastload", "elim"):
+    for owner in ("navigation", "custom_hud_hub", "fastload", "elim", "nativeui"):
         implementation = resolve_core_asset(f"skeeto_{owner}_menu.cpp").read_text(encoding="utf-8-sig")
         paint += "\n" + implementation
         key += "\n" + implementation
-    paint += "\n" + resolve_core_asset("skeeto_nativeui_game_menu.h").read_text(encoding="utf-8-sig")
     branches = page_branches(paint, constants)
     key_branches = page_branches(key, constants)
     def numbered_target(page, sub, digit):
@@ -482,7 +479,14 @@ def build(*, table_targets=None, labels=None):
         rows = array_rows(source, table)
         for page_name in page_names:
             page = number(page_name)
-            for index, values in enumerate(rows):
+            # Chat and console share the same fields with target-specific rows.
+            # Assign subpages and digits only after applying the target mask.
+            page_rows = rows
+            if table == 'kNativeUiMenuItems':
+                mask = {'kMenuPageChatUi': 1, 'kMenuPageConsoleUi': 2}[page_name]
+                column = member_names.index('targets')
+                page_rows = [row for row in rows if int(row[column]) & mask]
+            for index, values in enumerate(page_rows):
                 item = dict(zip(member_names, values))
                 action = item.get('action','')
                 # Position/reset changes meaning with ammo style and may be disabled.
@@ -535,13 +539,6 @@ def build(*, table_targets=None, labels=None):
                     destination = (target, 0, 0) if target >= 0 else (page, sub, row)
                     table_targets.setdefault(table, []).append((ident, *destination))
                 add(page,sub,row,ident,zh,hint,action,target,True)
-    # Native chat and console share one target-filtered source table.
-    native = resolve_core_asset('skeeto_nativeui_menu.h').read_text(encoding='utf-8-sig')
-    for target,page_name in enumerate(('kMenuPageChatUi','kMenuPageConsoleUi')):
-        index=0
-        for item in array_rows(native,'kNativeUiMenuItems'):
-            if int(item[3]) & (1<<target):
-                sub,row=divmod(index,9);add(number(page_name),sub,row+1,item[0][6:],wide(item[1]),primary=True);index+=1
     # Navigation setting IDs are the same indices used by drawing and input.
     nav_labels=array_rows(source,'kNavUiLabels')
     constants_text={m[1]:int(m[2]) for m in re.finditer(r'constexpr int (kNav\w+)\s*=\s*(-?\d+)',source)}

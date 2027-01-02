@@ -59,10 +59,6 @@
 namespace {
 void MenuIgnoreInput(int) {}
 
-void NativeUiRouteAdjust(int dir) {
-	NativeUiMenuAdjust(NativeUiMenuTarget(g_menuPage), dir);
-}
-
 // Movement operations take an arrow direction; each applies the pixel step exactly once.
 template <void (*Nudge)(int, int)>
 void MenuMovePx(int dx, int dy, bool fast) {
@@ -74,10 +70,6 @@ void MenuNudgePanel(int dx, int dy, bool fast) {
 	const int step = fast ? 10 : 1;
 	if (MenuMovePanelBy(dx * step, dy * step))
 		RequestDeferredSettingsSave(GetTickCount() + 400u);
-}
-
-void MenuMoveChatPosition(int dx, int dy, bool fast) {
-	NativeUiMenuNudge(dx, dy, fast);
 }
 
 void MenuNudgeAmmoSeg(int dx, int dy) {

@@ -33,7 +33,7 @@ from test_support.menu_run import MenuApp
 DRIVER = ROOT / "tools/tests/menu_behavior_driver.cpp"
 CATALOG = menu_reorder.CATALOG
 # Row tables read through an adapter instead of a route's row list.
-ADAPTER_TABLES = ["kNativeUiMenuItems", "kNavDisplaySettings", "kNavRouteRows"]
+ADAPTER_TABLES = ["kNavDisplaySettings", "kNavRouteRows"]
 ROW = re.compile(r"(?:^|）|^> )\[([1-9])\] *")
 NOT_ACTIONS = ("page", "paint", "done", "claim")
 
@@ -522,7 +522,7 @@ def extension_exercises(work: Path) -> None:
     ids = CORE + "menu/shell/skeeto_menu_page_ids.inl"
     next_page = max(menu_page_ids().values()) + 1
     routes = CORE + "menu/shell/skeeto_menu_routes.inl"
-    game_ui = CORE + "nativeui/skeeto_nativeui_game_menu.h"
+    game_ui = PAGES + "skeeto_nativeui_menu.cpp"
     master = "SiHeadMarkMenuAction::ToggleMaster},"
     root = mirrored(work, "extend", [
         # 1. One extra row, placed second: one row definition with its text.
@@ -537,7 +537,8 @@ def extension_exercises(work: Path) -> None:
          "ExerciseHudMenuPages(), &MenuMovePx<ExerciseHudNudge>, true, true,\n"
          "\tExerciseHudMenuPaint(painter))\n"
          "SKEETO_MENU_ROUTE(kMenuPageMainMenuUi,"),
-        (game_ui, "#pragma once", '#pragma once\n#include "shared/ui_ids/exercise.generated.h"'),
+        (game_ui, '#include "menu/pages/skeeto_nativeui_menu.h"',
+         '#include "menu/pages/skeeto_nativeui_menu.h"\n#include "shared/ui_ids/exercise.generated.h"'),
         (game_ui, "kMenuPageConsoleUi},\n",
          "kMenuPageConsoleUi},\n\t{UiId::ExerciseHudEntry, L\"[5] 练习 HUD 【进入设置】\", kMenuPageExerciseHud},\n"),
     ])

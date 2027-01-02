@@ -264,8 +264,6 @@ MENU_SOURCES = {
     if path.suffix in {".cpp", ".h", ".inl"}
 }
 for relative in (
-    "nativeui/skeeto_nativeui_menu.h",
-    "nativeui/skeeto_nativeui_game_menu.h",
     "ui_esc/skeeto_escui_editor.cpp",
     "ui_esc/skeeto_ui_esc_menu.h",
     "ui_main/skeeto_ui_main_menu.h",
@@ -679,8 +677,8 @@ def _enumerate_menu_tables(source: str) -> set[str]:
 
 
 _menu_tables = set().union(*(_enumerate_menu_tables(text) for text in MENU_SOURCES.values()))
-# Native rows are ingested by the target filter. ESC editor chrome is not a numbered page.
-_NOT_DISCOVERY_TABLES = frozenset({"kNativeUiMenuItems", "kEscUiEditItems"})
+# ESC editor chrome is not a numbered page.
+_NOT_DISCOVERY_TABLES = frozenset({"kEscUiEditItems"})
 _missing_discovery = sorted(_menu_tables - set(TABLES) - _NOT_DISCOVERY_TABLES)
 assert not _missing_discovery, (
     "menu tables missing from generate_menu_discovery.py TABLES: "
