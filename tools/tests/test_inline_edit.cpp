@@ -1,6 +1,6 @@
 // No game, real keyboard, foreground desktop or system clipboard access.
 #include <windows.h>
-#include <atomic>
+#include <commctrl.h>
 #include <cassert>
 #include <cstdio>
 #include <cwchar>
@@ -27,6 +27,9 @@ static void paint(unsigned ticket) {
 #include "test_support/game_window_fixture.h"
 #include "test_support/private_desktop.h"
 #include "platform/skeeto_text_input.h"
+#include "ui_main/skeeto_mainui_services.h"
+
+void MainUiServicesTestAttachDesktop() { fixture::AttachPrivateDesktop(); }
 
 using namespace skedit;
 
@@ -51,10 +54,19 @@ static void pump() {
         DispatchMessageW(&msg);
 }
 
-static void exercise() {
+static void createParent() {
     testGameWindow = CreateWindowExW(WS_EX_NOACTIVATE, L"STATIC", L"", WS_POPUP,
         0, 0, 800, 600, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
     assert(testGameWindow && !IsWindowVisible(testGameWindow));
+}
+
+static void endFromWorker(unsigned ticket) {
+    std::thread worker([ticket] { fixture::AttachPrivateDesktop(); End(ticket); });
+    worker.join();
+}
+
+static void exercise() {
+    createParent();
     SetFocus(nullptr);
     assert(!Begin(L"no focus", 64) && !Active());
     SetFocus(testGameWindow);
@@ -137,8 +149,7 @@ static void exercise() {
     // Simulate MenuForceClose on map change. The game thread owns the window.
     auto c = Begin(L"上一局", 64);
     box = editor(c);
-    std::thread worker([&] { End(c); });
-    worker.join();
+    endFromWorker(c);
     assert(!Active() && !sktext::Owns(c) && IsWindow(box));
     assert(Read(c, stale, _countof(stale)) == Result::Failed);
     pump();
@@ -154,12 +165,65 @@ static void exercise() {
     assert(!Active() && !sktext::Owns(d));
 }
 
-int main() {
+static void stopWorker() {
+    std::thread worker([] {
+        fixture::AttachPrivateDesktop();
+        MainUiServicesShutdown();
+        Shutdown();
+    });
+    worker.join(); // The UI thread deliberately pumps no messages until the worker has exited.
+    assert(!sktext::Reserve());
+}
+
+static LRESULT CALLBACK stopDuringCreate(HWND window, UINT msg, WPARAM w, LPARAM l,
+                                         UINT_PTR, DWORD_PTR) {
+    if (msg == WM_PARENTNOTIFY && LOWORD(w) == WM_CREATE) stopWorker();
+    return DefSubclassProc(window, msg, w, l);
+}
+
+static void exerciseShutdown(const char* root) {
+    createParent();
+    SetFocus(testGameWindow);
+    auto first = Begin(L"pending", 64);
+    HWND box = editor(first);
+    stopWorker();
+    End(first); // A later UI cancellation cannot consume the worker's pending release.
+    assert(!Active() && !sktext::Owns(first) && IsWindow(box));
+    wchar_t text[65]{};
+    assert(Read(first, text, _countof(text)) == Result::Failed);
+    MSG release{};
+    assert(PeekMessageW(&release, box, WM_APP, 0xbfff, PM_REMOVE) && release.wParam == first);
+    DispatchMessageW(&release);
+    assert(!IsWindow(box) && GetFocus() == testGameWindow && !Begin(L"stopped", 64));
+
+    MainUiServicesInit(root);
+    auto next = Begin(L"next", 64);
+    box = editor(next);
+    release.hwnd = box; // Simulate the OS reusing a destroyed HWND.
+    DispatchMessageW(&release);
+    assert(editor(next) == box);
+    expect(next, Result::Editing, L"next");
+    endFromWorker(next); // Menu cancellation wins before Shutdown this time.
+    stopWorker();
+    assert(DestroyWindow(testGameWindow)); // WM_NCDESTROY beats the queued release.
+    pump();
+    assert(!IsWindow(box) && !Active() && !sktext::Owns(next));
+
+    MainUiServicesInit(root);
+    createParent();
+    SetFocus(testGameWindow);
+    assert(SetWindowSubclass(testGameWindow, stopDuringCreate, 1, 0));
+    assert(!Begin(L"interrupted", 64) && !Active() && !sktext::Reserve());
+    assert(!FindWindowExW(testGameWindow, nullptr, L"EDIT", nullptr));
+    assert(GetFocus() == testGameWindow);
+    assert(DestroyWindow(testGameWindow));
+}
+
+int main(int argc, char** argv) {
     fixture::AttachPrivateDesktop();
-    assert(!sktext::Reserve());
-    sktext::Start();
+    assert(argc == 2 && !sktext::Reserve());
+    MainUiServicesInit(argv[1]);
     exercise();
-    sktext::Stop();
-    assert(!sktext::Reserve());
-    puts("PASS inline EDIT focus, Unicode, IME, selection, limit, commit, cancel, ticket isolation and teardown");
+    exerciseShutdown(argv[1]);
+    puts("PASS inline EDIT Unicode, IME, selection, focus, limits, ticket isolation, shutdown and HWND reuse");
 }

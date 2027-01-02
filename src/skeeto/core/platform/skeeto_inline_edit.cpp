@@ -138,11 +138,14 @@ unsigned Begin(const wchar_t* seed, int limit) {
     if (edit.ime) edit.previousIme = ImmAssociateContext(box, edit.ime);
     child.store(box);
     current.store(ticket);
+    // Stop can revoke the reservation while CreateWindowExW runs. Publish
+    // first so Shutdown either sees us or has already closed admission.
+    if (!sktext::Owns(ticket)) { End(ticket); return 0; }
     SendMessageW(box, EM_SETLIMITTEXT, limit, 0);
     SetFocus(box);
     if (GetFocus() != box) { End(ticket); return 0; }
     SendMessageW(box, EM_SETSEL, 0, -1);
-    return ticket;
+    return current.load() == ticket ? ticket : 0;
 }
 
 void Suspend(unsigned ticket) {
@@ -155,8 +158,16 @@ void End(unsigned ticket) {
     unsigned expected = ticket;
     if (!current.compare_exchange_strong(expected, 0)) return;
     sktext::Release(ticket);
-    if (GetWindowThreadProcessId(box, nullptr) == GetCurrentThreadId()) Close(box);
+    // WM_NCDESTROY can retire the child while a worker revokes its ticket.
+    // Never post to a null HWND or close a replacement on a different thread.
+    const DWORD owner = box ? GetWindowThreadProcessId(box, nullptr) : 0;
+    if (!owner || child.load() != box) return;
+    if (owner == GetCurrentThreadId()) Close(box);
     else PostMessageW(box, kRelease, ticket, 0);
+}
+
+void Shutdown() {
+    End(current.load());
 }
 
 Result Read(unsigned ticket, wchar_t* out, int cap, bool focused) {

@@ -280,6 +280,7 @@
 #include "view/skeeto_fpb_dynamic.h"
 #include "view/skeeto_fpb_viewcompat.h"
 #include "ui_main/skeeto_mainui_background.h"
+#include "platform/skeeto_inline_edit.h"
 #include "ui_main/skeeto_mainui_services.h"
 #include "ui_main/skeeto_mainui_dispatch.h"
 #include "ui_main/skeeto_mainui_battle_capture.h"
@@ -2987,6 +2988,7 @@ static DWORD WINAPI MainThread(LPVOID) {
 	DamageKillHudCounterWorker(true);
 	MenuDiscoveryCancelInput(); // release the atomic edit ticket even without another Paint
 	MainUiServicesShutdown();
+	skedit::Shutdown();
 	SkeetoWorkshopUpdateShutdown();
 	// RecvProps, renderer slots and cvar vtables belong to game DLLs, which may
 	// already be gone here. Runtime option edges retain their live-thread cleanup.
