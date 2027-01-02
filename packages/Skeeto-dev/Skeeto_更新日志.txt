@@ -24,10 +24,12 @@ Skeeto 公开交流群：1134573906
 修复：
 - 工坊更新包尚未下载时，等待文件出现，避免每 30 秒重复检查更新流程。 (@WALZX123)
 - 修复 TAB 面板背景透明度重启后从 85% 变成 80% 的问题，菜单可选的其他透明度也能正确保留。 (@regoists)
+- 修复击杀统计开启持久模式后立即清空或获得击杀时，旧存档覆盖新计数的问题。关闭后随即断线或切换模式也会保留关闭时的统计。 (@regoists)
 	Skeeto Core:
 Fixed:
 - Wait for a missing Workshop package to appear instead of repeating update setup every 30 seconds. (@WALZX123)
 - Fixed the TAB panel background opacity dropping from 85% to 80% on restart. All menu opacity choices now persist. (@regoists)
+- Fixed saved kills overwriting a reset or new kills just after persistence was enabled. Disconnecting or switching modes immediately after disabling the HUD now preserves the closing totals. (@regoists)
 
 ## 2.3.8（2027-01-02） ——> 本次更新由 @regoists (regoists)、@NullExir (NullExir)、@西红柿炒蕃茄吖 (whistle003)、@Miku哒呦_ (WALZX123) 和 @Rain_wen (wen285) 共同开发。Developed by @regoists (regoists), @NullExir (NullExir), @西红柿炒蕃茄吖 (whistle003), @Miku哒呦_ (WALZX123) and @Rain_wen (wen285).
 	Skeeto核心：

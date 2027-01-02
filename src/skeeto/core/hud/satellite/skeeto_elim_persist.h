@@ -17,6 +17,7 @@ void ElimPersistStartup(bool enabled, int mode);
 void ElimPersistWorker(bool shutdown);
 
 // Menu and world lifecycle edges run on the game/Paint thread.
+void ElimPersistApplyLoaded();
 void ElimPersistOnModeChange(int previous, int mode, bool enabled);
 void ElimPersistOnHudToggle(bool enabled, int mode);
 // True when disconnect cleared the counters and their map must be forgotten.

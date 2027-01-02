@@ -1616,6 +1616,7 @@ void PaintCacheLocalPawn() {
 // Paint owns feature teardown. A loading frame can report disconnected; do
 // not consume the connection edge or cancel a pending map entry on that frame.
 static void PumpClientWorldTransition(bool connected, bool playable, bool loading) {
+	ElimPersistApplyLoaded();
 	static bool hadConnection = false;
 	static bool hadPlayableWorld = false;
 	const bool disconnected = hadConnection && !connected && !loading && !playable;

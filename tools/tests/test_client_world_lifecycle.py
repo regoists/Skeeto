@@ -38,6 +38,7 @@ static unsigned streak=0, hides=0, offsets=0, elimClears=0;
 static DWORD g_spawnQuietUntil=0;
 static bool persistentKills=false;
 static unsigned killBoundaries=0;
+static void ElimPersistApplyLoaded(){}
 static bool ElimPersistOnWorldBoundary(bool disconnected){
     ++killBoundaries;
     if(!disconnected || persistentKills) return false;
