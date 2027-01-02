@@ -1,4 +1,5 @@
 #include "clientux/combat/skeeto_attack_attribution.h"
+#include "hud/world/skeeto_world_notice.h"
 #include "clientux/combat/skeeto_damage_events_queue.h"
 #include "clientux/combat/skeeto_cf_feedback_runtime.h"
 #include "clientux/combat/skeeto_client_dmg_num_externs.h"

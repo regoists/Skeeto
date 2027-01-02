@@ -13,34 +13,12 @@ constexpr int kTeamHudScaleMin = kHudScaleMin;
 constexpr int kTeamHudScaleMax = kHudScaleMax;
 constexpr int kTeamHudScaleStep = kHudScaleStep;
 
-struct WorldInfectedNoticeState {
-	float world[3]{};
-	DWORD born = 0;
-	DWORD until = 0;
-};
-struct WorldBileNoticeState {
-	int ent = 0;
-	DWORD born = 0;
-};
-
 extern int g_teamHudFont, g_teamHudSel, g_teamHudStyle, g_teamHudScale, g_teamHudShow;
 extern int g_teamHudMaxOthers; // 1..kTeamHudCardMax teammate cards when not self-only
 extern int g_teamHudX[kTeamHudCardMax];
 extern int g_teamHudY[kTeamHudCardMax];
 extern int g_selfHudX, g_selfHudY;
 COLORREF TeamHudHpCol(const TeamHudSlot& s);
-extern WorldNoticeState g_worldFfNotice, g_worldWitchNotice, g_worldTankNotice;
-extern WorldInfectedNoticeState g_worldMeleeSkeetNotice, g_worldLevelNotice, g_worldSkeetNotice;
-extern WorldInfectedNoticeState g_worldTongueCutNotice, g_worldCrownNotice, g_worldTankSlayerNotice;
-extern int g_worldCrownKind;
-extern WorldBileNoticeState g_worldBileNotices[kTeamHudMax];
-
-extern bool g_worldBileAnyActive;
-extern WorldNoticeState g_worldWitchStartleNotice[kTeamHudMax];
-extern bool g_worldWitchStartleAny;
-extern unsigned long g_worldKillFont;
-extern int g_worldKillFontTall;
-
 extern int g_teamHudPxOverride;
 extern int g_mapHudAlign, g_mapHudOffX, g_mapHudOffY, g_mapHudFont, g_mapHudScale;
 extern bool g_mapHudAbs;
@@ -235,16 +213,6 @@ constexpr unsigned kWorldNoticeOriginalStyleMask = kWorldNoticeRockSkeetTexture 
 constexpr unsigned kWorldNoticeNewStyleStart = static_cast<unsigned>(WorldNoticeBadge::TankSlayer);
 constexpr unsigned kWorldNoticeNewStyleMask = kWorldNoticeAllTextures & ~(kWorldNoticeOriginalStyleMask | kWorldNoticeRockSkeetTexture);
 extern unsigned g_worldNoticeTextureStyles;
-void WorldNoticeClearRockSkeet();
-bool WorldNoticeWanted(DWORD now);
-void WorldNoticeClear();
-void WorldNoticeSetFriendlyFire(int attackerEnt);
-void WorldNoticeOnBile(void* ev, bool active);
-bool WorldNoticeSnapshotInfected(WorldInfectedNoticeState* out, int ent,
-	float eventX = 0.f, float eventY = 0.f, float eventZ = 0.f);
-void WorldNoticeOnWitchKilled(void* ev);
-void WorldNoticeOnTankKilled(void* ev);
-void WorldNoticeOnTankSlayer(void* ev);
 void WorldNoticePaint(bool suiteProgress);
 void WorldNoticeDrawBlackWhite(int cx, int cy, int alpha, int scalePct, WorldNoticeBadge badge);
 void WorldNoticeThickLine(int x0, int y0, int x1, int y1, int thick,

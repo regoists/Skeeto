@@ -1,4 +1,5 @@
 #include "menu/pages/skeeto_client_feature_menu.h"
+#include "hud/world/skeeto_world_notice.h"
 #include "clientux/combat/skeeto_attack_attribution.h"
 #include "settings/skeeto_client_visual_settings.h"
 #include "settings/skeeto_clientux_settings.h"
@@ -218,69 +219,53 @@ bool WorldHudPagesMenuKey(int digit) {
 			g_optTeamWorldHud = !g_optTeamWorldHud;
 			break;
 		case WorldHudMenuAction::ToggleWitchKill:
-			g_optWorldWitchKill = !g_optWorldWitchKill;
-			if (!g_optWorldWitchKill) g_worldWitchNotice = {};
+			WorldNoticeToggleWitchKill();
 			break;
 		case WorldHudMenuAction::ToggleTankKill:
-			g_optWorldTankKill = !g_optWorldTankKill;
-			if (!g_optWorldTankKill) g_worldTankNotice = {};
+			WorldNoticeToggleTankKill();
 			break;
 		case WorldHudMenuAction::ToggleRescue:
 			WorldRescueToggle();
 			break;
 		case WorldHudMenuAction::ToggleMeleeSkeet:
-			g_optWorldMeleeSkeet = !g_optWorldMeleeSkeet;
-			if (!g_optWorldMeleeSkeet) g_worldMeleeSkeetNotice = {};
+			WorldNoticeToggleMeleeSkeet();
 			break;
 		case WorldHudMenuAction::ToggleLevel:
-			g_optWorldLevel = !g_optWorldLevel;
-			if (!g_optWorldLevel) g_worldLevelNotice = {};
+			WorldNoticeToggleLevel();
 			break;
 		case WorldHudMenuAction::ToggleSkeet:
-			g_optWorldSkeet = !g_optWorldSkeet;
-			if (!g_optWorldSkeet) g_worldSkeetNotice = {};
+			WorldNoticeToggleSkeet();
 			break;
 		case WorldHudMenuAction::ToggleTongueCut:
-			g_optWorldTongueCut = !g_optWorldTongueCut;
-			if (!g_optWorldTongueCut) g_worldTongueCutNotice = {};
+			WorldNoticeToggleTongueCut();
 			break;
 		case WorldHudMenuAction::ToggleMeleeCrown:
-			g_optWorldMeleeCrown = !g_optWorldMeleeCrown;
-			if (!g_optWorldMeleeCrown && g_worldCrownKind == 1) { g_worldCrownNotice = {}; g_worldCrownKind = 0; }
+			WorldNoticeToggleMeleeCrown();
 			break;
 		case WorldHudMenuAction::ToggleCrown:
-			g_optWorldCrown = !g_optWorldCrown;
-			if (!g_optWorldCrown && g_worldCrownKind != 1) { g_worldCrownNotice = {}; g_worldCrownKind = 0; }
+			WorldNoticeToggleCrown();
 			break;
 		case WorldHudMenuAction::ToggleActionProgress:
 			g_optWorldActionProgress = !g_optWorldActionProgress;
 			break;
 		case WorldHudMenuAction::ToggleBileMark:
-			g_optWorldBileMark = !g_optWorldBileMark;
-			if (!g_optWorldBileMark) { memset(g_worldBileNotices, 0, sizeof(g_worldBileNotices)); g_worldBileAnyActive = false; }
+			WorldNoticeToggleBileMark();
 			break;
 		case WorldHudMenuAction::ToggleRockSkeet:
-			g_optWorldRockSkeet = !g_optWorldRockSkeet;
-			if (!g_optWorldRockSkeet) WorldNoticeClearRockSkeet();
+			WorldNoticeToggleRockSkeet();
 			break;
 		case WorldHudMenuAction::ToggleTankSlayer:
-			g_optWorldTankSlayer = !g_optWorldTankSlayer;
-			if (!g_optWorldTankSlayer) g_worldTankSlayerNotice = {};
+			WorldNoticeToggleTankSlayer();
 			break;
 		case WorldHudMenuAction::ToggleWitchStartle:
-			g_optWorldWitchStartle = !g_optWorldWitchStartle;
-			if (!g_optWorldWitchStartle) {
-				memset(g_worldWitchStartleNotice, 0, sizeof(g_worldWitchStartleNotice));
-				g_worldWitchStartleAny = false;
-			}
+			WorldNoticeToggleWitchStartle();
 			break;
 		case WorldHudMenuAction::ToggleBlackWhite:
 			g_optWorldBlackWhite = !g_optWorldBlackWhite;
 			// The badge is state-driven from the per-teammate gather; nothing to clear.
 			break;
 		case WorldHudMenuAction::ToggleFriendlyFire:
-			g_optWorldFriendlyFire = !g_optWorldFriendlyFire;
-			if (!g_optWorldFriendlyFire) g_worldFfNotice = {};
+			WorldNoticeToggleFriendlyFire();
 			break;
 		case WorldHudMenuAction::ToggleFriendlyFireDamage:
 			g_optWorldFriendlyFireDmgNum = !g_optWorldFriendlyFireDmgNum;

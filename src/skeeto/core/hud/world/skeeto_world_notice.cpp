@@ -1,4 +1,5 @@
 #include "bus/helpers/skeeto_event_player.h"
+#include "hud/world/skeeto_world_notice.h"
 #include "hud/world/skeeto_rescue_notice.h"
 #include "clientux/combat/skeeto_attack_attribution.h"
 #include "hud/shared/skeeto_world_hud_scale.h"
@@ -41,6 +42,17 @@ bool g_optWorldWitchStartle = false;
 unsigned g_worldNoticeTextureStyles = kWorldNoticeAllTextures;
 int g_worldInteractionStyle = interaction_hud::kDefaultStyle;
 bool g_optWorldRockSkeet = false;
+
+struct WorldInfectedNoticeState {
+	float world[3]{};
+	DWORD born = 0;
+	DWORD until = 0;
+};
+struct WorldBileNoticeState {
+	int ent = 0;
+	DWORD born = 0;
+};
+
 static WorldInfectedNoticeState g_worldRockSkeet{};
 static bool g_worldRockSkeetAnchored = false;
 
@@ -61,25 +73,82 @@ static bool WorldNoticeRockSkeetActive(DWORD now) {
 	return g_optWorldRockSkeet && g_worldRockSkeet.until && LONG(g_worldRockSkeet.until - now) > 0;
 }
 
-WorldNoticeState g_worldFfNotice{};
-WorldNoticeState g_worldWitchNotice{};
-WorldNoticeState g_worldTankNotice{};
+static WorldNoticeState g_worldFfNotice{};
+static WorldNoticeState g_worldWitchNotice{};
+static WorldNoticeState g_worldTankNotice{};
 // Kill-credit fallback while BossDmg settle picks the top damage contributor.
 static int g_worldWitchTrophyFallback = 0;
 static int g_worldTankTrophyFallback = 0;
-WorldInfectedNoticeState g_worldMeleeSkeetNotice{};
-WorldInfectedNoticeState g_worldLevelNotice{};
-WorldInfectedNoticeState g_worldSkeetNotice{};
-WorldInfectedNoticeState g_worldTongueCutNotice{};
-WorldInfectedNoticeState g_worldCrownNotice{};
-WorldInfectedNoticeState g_worldTankSlayerNotice{};
-int g_worldCrownKind = 0; // 1 melee crown, 2 crown, 3 perfect crown
-WorldBileNoticeState g_worldBileNotices[kTeamHudMax]{};
-bool g_worldBileAnyActive = false;
-WorldNoticeState g_worldWitchStartleNotice[kTeamHudMax]{};
-bool g_worldWitchStartleAny = false;
-unsigned long g_worldKillFont = 0;
-int g_worldKillFontTall = 0;
+static WorldInfectedNoticeState g_worldMeleeSkeetNotice{};
+static WorldInfectedNoticeState g_worldLevelNotice{};
+static WorldInfectedNoticeState g_worldSkeetNotice{};
+static WorldInfectedNoticeState g_worldTongueCutNotice{};
+static WorldInfectedNoticeState g_worldCrownNotice{};
+static WorldInfectedNoticeState g_worldTankSlayerNotice{};
+static int g_worldCrownKind = 0; // 1 melee crown, 2 crown, 3 perfect crown
+static WorldBileNoticeState g_worldBileNotices[kTeamHudMax]{};
+static bool g_worldBileAnyActive = false;
+static WorldNoticeState g_worldWitchStartleNotice[kTeamHudMax]{};
+static bool g_worldWitchStartleAny = false;
+static unsigned long g_worldKillFont = 0;
+static int g_worldKillFontTall = 0;
+
+void WorldNoticeInvalidateFont() {
+	g_worldKillFont = 0;
+	g_worldKillFontTall = 0;
+}
+
+template<typename Notice>
+static void ToggleMarker(bool& enabled, Notice& marker) {
+	enabled = !enabled;
+	if (!enabled) marker = {};
+}
+
+void WorldNoticeToggleWitchKill() { ToggleMarker(g_optWorldWitchKill, g_worldWitchNotice); }
+void WorldNoticeToggleTankKill() { ToggleMarker(g_optWorldTankKill, g_worldTankNotice); }
+void WorldNoticeToggleMeleeSkeet() { ToggleMarker(g_optWorldMeleeSkeet, g_worldMeleeSkeetNotice); }
+void WorldNoticeToggleLevel() { ToggleMarker(g_optWorldLevel, g_worldLevelNotice); }
+void WorldNoticeToggleSkeet() { ToggleMarker(g_optWorldSkeet, g_worldSkeetNotice); }
+void WorldNoticeToggleTongueCut() { ToggleMarker(g_optWorldTongueCut, g_worldTongueCutNotice); }
+void WorldNoticeToggleTankSlayer() { ToggleMarker(g_optWorldTankSlayer, g_worldTankSlayerNotice); }
+void WorldNoticeToggleFriendlyFire() { ToggleMarker(g_optWorldFriendlyFire, g_worldFfNotice); }
+
+void WorldNoticeToggleMeleeCrown() {
+	g_optWorldMeleeCrown = !g_optWorldMeleeCrown;
+	if (!g_optWorldMeleeCrown && g_worldCrownKind == 1) {
+		g_worldCrownNotice = {};
+		g_worldCrownKind = 0;
+	}
+}
+
+void WorldNoticeToggleCrown() {
+	g_optWorldCrown = !g_optWorldCrown;
+	if (!g_optWorldCrown && g_worldCrownKind != 1) {
+		g_worldCrownNotice = {};
+		g_worldCrownKind = 0;
+	}
+}
+
+void WorldNoticeToggleBileMark() {
+	g_optWorldBileMark = !g_optWorldBileMark;
+	if (!g_optWorldBileMark) {
+		memset(g_worldBileNotices, 0, sizeof(g_worldBileNotices));
+		g_worldBileAnyActive = false;
+	}
+}
+
+void WorldNoticeToggleRockSkeet() {
+	g_optWorldRockSkeet = !g_optWorldRockSkeet;
+	if (!g_optWorldRockSkeet) WorldNoticeClearRockSkeet();
+}
+
+void WorldNoticeToggleWitchStartle() {
+	g_optWorldWitchStartle = !g_optWorldWitchStartle;
+	if (!g_optWorldWitchStartle) {
+		memset(g_worldWitchStartleNotice, 0, sizeof(g_worldWitchStartleNotice));
+		g_worldWitchStartleAny = false;
+	}
+}
 
 void WorldNoticeClear() {
 	WorldNoticeClearRockSkeet();
@@ -100,7 +169,6 @@ void WorldNoticeClear() {
 	memset(g_worldWitchStartleNotice, 0, sizeof(g_worldWitchStartleNotice));
 	g_worldWitchStartleAny = false;
 	WorldRescueReset();
-
 }
 
 // Event-only: player_now_it / player_no_longer_it. No idle remapping —
@@ -128,7 +196,7 @@ void WorldNoticeOnBile(void* ev, bool active) {
 	g_worldBileAnyActive = true;
 }
 
-bool WorldNoticeSnapshotInfected(WorldInfectedNoticeState* out, int ent, float eventX, float eventY, float eventZ) {
+static bool WorldNoticeSnapshotInfected(WorldInfectedNoticeState* out, int ent, float eventX, float eventY, float eventZ) {
 	if (!out) return false;
 	float x = eventX, y = eventY, z = eventZ;
 	void* e = ent > 0 ? EntGet(ent) : nullptr;
@@ -150,6 +218,50 @@ bool WorldNoticeSnapshotInfected(WorldInfectedNoticeState* out, int ent, float e
 	out->born = now;
 	out->until = now + 2000u;
 	return true;
+}
+
+void WorldNoticeOnSkeet(int slot, const float (&point)[3], bool melee) {
+	if (melee ? !g_optWorldMeleeSkeet : !g_optWorldSkeet) return;
+	auto& marker = melee ? g_worldMeleeSkeetNotice : g_worldSkeetNotice;
+	if (WorldNoticeSnapshotInfected(&marker, slot, point[0], point[1], point[2]) && melee)
+		marker.world[2] -= 22.f;
+}
+
+void WorldNoticeOnLevel(int slot, const float (&point)[3]) {
+	if (!g_optWorldLevel) return;
+	if (WorldNoticeSnapshotInfected(&g_worldLevelNotice, slot, point[0], point[1], point[2]))
+		g_worldLevelNotice.world[2] -= 18.f;
+}
+
+void WorldNoticeOnTongueCut(int slot, const float* position) {
+	if (!g_optWorldTongueCut) return;
+	if (WorldNoticeSnapshotInfected(&g_worldTongueCutNotice, slot, position[0], position[1], position[2]))
+		g_worldTongueCutNotice.world[2] += 28.f;
+}
+
+void WorldNoticeOnCrown(bool melee, bool perfect, float x, float y, float z) {
+	if (melee ? !g_optWorldMeleeCrown : !g_optWorldCrown) return;
+	g_worldCrownNotice.world[0] = x;
+	g_worldCrownNotice.world[1] = y;
+	// The caller has already lifted the Witch position by 40 units.
+	g_worldCrownNotice.world[2] = z + 12.f;
+	const DWORD now = SkeetoAnimationMs();
+	g_worldCrownNotice.born = now;
+	g_worldCrownNotice.until = now + 2200u;
+	g_worldCrownKind = melee ? 1 : (perfect ? 3 : 2);
+}
+
+void WorldNoticeOnWitchStartle(int ent, DWORD now) {
+	int slot = -1;
+	for (int i = 0; i < kTeamHudMax; ++i) {
+		if (g_worldWitchStartleNotice[i].ent == ent) { slot = i; break; }
+		if (slot < 0 && !g_worldWitchStartleNotice[i].until) slot = i;
+	}
+	if (slot < 0) slot = 0;
+	g_worldWitchStartleNotice[slot].ent = ent;
+	g_worldWitchStartleNotice[slot].born = now;
+	g_worldWitchStartleNotice[slot].until = now + 5000u;
+	g_worldWitchStartleAny = true;
 }
 
 void WorldNoticeOnWitchKilled(void* ev) {

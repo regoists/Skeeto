@@ -1,4 +1,5 @@
 #include "hud/world/skeeto_tank_rock_path.h"
+#include "hud/world/skeeto_world_notice.h"
 #include "hud/world/skeeto_tank_rock_path_math.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/helpers/skeeto_memread.h"

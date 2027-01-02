@@ -95,6 +95,7 @@
 #include "clientux/system/skeeto_tank_predict_externs.h"
 #include "clientux/system/skeeto_throw_land_externs.h"
 #include "bus/skeeto_hub_menu_externs.h"
+#include "hud/world/skeeto_world_notice.h"
 #include "hud/world/skeeto_tank_rock_notice.h"
 #include "menu/shell/skeeto_menu_return.h"
 #include "shared/skeeto_acid_externs.h"

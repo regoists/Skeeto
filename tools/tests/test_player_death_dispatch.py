@@ -19,7 +19,12 @@ def production():
     elim = locate("skeeto_elim_persist.cpp").read_text(encoding="utf-8-sig")
     assert "ElimTankDedupClear();" in block(elim, r"^void ElimResetCounts\(")
     player = locate("skeeto_player_death.cpp").read_text(encoding="utf-8-sig")
+    world = locate("skeeto_world_notice.cpp").read_text(encoding="utf-8-sig")
+    markers = ("OnSkeet", "OnLevel", "OnTongueCut", "OnCrown", "ToggleMeleeSkeet",
+               "ToggleSkeet", "ToggleLevel", "ToggleMeleeCrown", "ToggleCrown")
     return "\n".join((
+        block(world, r"^template<typename Notice>\s+static void ToggleMarker\("),
+        *(block(world, rf"^void WorldNotice{method}\(") for method in markers),
         require_block(locate("skeeto_attack_attribution.cpp"), r"^bool IsLocalAttacker\("),
         require_block(locate("skeeto_elim_persist.h"), r"^enum class ElimTankSource ") + ";",
         elim[elim.index("struct ElimTankDedupSlot"):elim.index("void ElimResetCounts(")],

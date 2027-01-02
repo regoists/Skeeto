@@ -1,4 +1,5 @@
 #include "hud/world/skeeto_rescue_notice.h"
+#include "hud/world/skeeto_world_notice.h"
 #include "view/skeeto_explosion_flash.h"
 #include "hud/team/skeeto_idle_swap_hud.h"
 #include "macro/skeeto_macro.h"
@@ -143,17 +144,7 @@ static void OnWitchKillFx(void* ev) {
 	if (!havePos) return;
 
 	const bool perfect = !melee && EvBool(ev, "oneshot");
-	if ((melee && g_optWorldMeleeCrown) || (!melee && g_optWorldCrown)) {
-		g_worldCrownNotice.world[0] = x;
-		g_worldCrownNotice.world[1] = y;
-		// x/y/z already carries a +40 body lift. Keep the badge around upper torso
-		// rather than another 34 units above it, which disappeared at crown range.
-		g_worldCrownNotice.world[2] = z + 12.f;
-		const DWORD now = SkeetoAnimationMs();
-		g_worldCrownNotice.born = now;
-		g_worldCrownNotice.until = now + 2200u;
-		g_worldCrownKind = melee ? 1 : (perfect ? 3 : 2);
-	}
+	WorldNoticeOnCrown(melee, perfect, x, y, z);
 	if (g_optKillFx) {
 		if (melee)
 			FireFX("melee_crown", x, y, z);
@@ -248,9 +239,7 @@ static void OnTongue(void* ev) {
 	if (!EntReadable(e) || g_offOrigin < 0 || g_offOrigin > 0x4000) return;
 	float* o = (float*)((uint8_t*)e + g_offOrigin);
 	if (!PtrCommitted(o)) return;
-	if (g_optWorldTongueCut
-		&& WorldNoticeSnapshotInfected(&g_worldTongueCutNotice, se, o[0], o[1], o[2]))
-		g_worldTongueCutNotice.world[2] += 28.f;
+	WorldNoticeOnTongueCut(se, o);
 	if (g_optKillFx)
 		FireFX("tongue_cut", o[0], o[1], o[2] + 64.f);
 }

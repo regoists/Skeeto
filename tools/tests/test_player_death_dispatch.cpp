@@ -89,11 +89,17 @@ static void DamageKillHudOnKill(DamageKillTier tier, int ent, const float* p, bo
 	assert(ent == 2 && p[0] == 1 && p[1] == 2 && p[2] == 3);
 	Note(tier == DamageKillTier::Boss ? "boss" : hs ? "special-hs" : "special");
 }
-struct Notice { float world[3]; };
+struct Notice { float world[3]; DWORD born, until; };
+static bool g_optWorldMeleeCrown=true, g_optWorldCrown=true, g_optWorldTongueCut=true;
+static Notice g_worldCrownNotice{}, g_worldTongueCutNotice{};
+static int g_worldCrownKind;
+static DWORD SkeetoAnimationMs() { return nowMs; }
 static Notice g_worldMeleeSkeetNotice{}, g_worldSkeetNotice{}, g_worldLevelNotice{};
 static bool WorldNoticeSnapshotInfected(Notice* out, int ent, float x, float y, float z) {
 	assert(ent == 2 && x == 1 && y == 2 && z == 3);
 	out->world[2] = z;
+	out->born = nowMs;
+	out->until = nowMs + 2000u;
 	Note(out == &g_worldMeleeSkeetNotice ? "blade" : out == &g_worldSkeetNotice ? "air" : "break");
 	return true;
 }
@@ -189,4 +195,28 @@ int main() {
 	Check({"hunter"}, "mark tank slayer stagger feed own pin streak feedback parry tab ");
 	for (const char* si : {"Smoker", "Boomer", "Spitter"})
 		Check({si}, "mark tank slayer stagger feed own pin queued streak special feedback parry tab ");
+
+	// Disabling one badge cancels its pending marker while leaving the others intact.
+	assert(g_worldMeleeSkeetNotice.until && g_worldSkeetNotice.until && g_worldLevelNotice.until);
+	WorldNoticeToggleSkeet();
+	assert(!g_worldSkeetNotice.until && g_worldMeleeSkeetNotice.until && g_worldLevelNotice.until);
+	tracking = airborneHit = true;
+	Check({"Hunter"}, "mark tank slayer stagger feed-air own pin queued streak hunter special feedback parry-air tab ");
+	assert(!g_worldSkeetNotice.until);
+	WorldNoticeToggleMeleeSkeet(); WorldNoticeToggleLevel();
+	assert(!g_worldMeleeSkeetNotice.until && !g_worldLevelNotice.until);
+	const float point[3]{1,2,3};
+	WorldNoticeOnLevel(2, point);
+	assert(!g_worldLevelNotice.until);
+	WorldNoticeOnTongueCut(2, point);
+	assert(g_worldTongueCutNotice.world[2] == 31);
+	WorldNoticeOnCrown(false, true, 1, 2, 43);
+	assert(g_worldCrownKind == 3 && g_worldCrownNotice.until == nowMs + 2200u && g_worldCrownNotice.world[2] == 55);
+	WorldNoticeToggleMeleeCrown();
+	assert(g_worldCrownKind == 3);
+	WorldNoticeToggleCrown();
+	assert(!g_worldCrownKind && !g_worldCrownNotice.until);
+	WorldNoticeToggleMeleeCrown(); WorldNoticeOnCrown(true, false, 1, 2, 43);
+	assert(g_worldCrownKind == 1);
+	WorldNoticeToggleMeleeCrown(); assert(!g_worldCrownKind);
 }

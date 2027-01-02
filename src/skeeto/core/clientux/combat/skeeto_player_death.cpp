@@ -1,4 +1,5 @@
 #include "clientux/combat/skeeto_player_death.h"
+#include "hud/world/skeeto_world_notice.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
 #include "chapstats/skeeto_chapstats_events.h"
@@ -99,16 +100,8 @@ static void PresentLocalDeath(void* ev, const char* name, int victimId, const Lo
 		const auto tier = death.kind == DeathKind::Tank ? DamageKillTier::Boss : DamageKillTier::Special;
 		DamageKillHudOnKill(tier, victim, p, death.headshot);
 	}
-	if (death.airborne && death.melee && g_optWorldMeleeSkeet) {
-		if (WorldNoticeSnapshotInfected(&g_worldMeleeSkeetNotice, death.slot, p[0], p[1], p[2]))
-			g_worldMeleeSkeetNotice.world[2] -= 22.f;
-	}
-	if (death.airborne && !death.melee && g_optWorldSkeet)
-		WorldNoticeSnapshotInfected(&g_worldSkeetNotice, death.slot, p[0], p[1], p[2]);
-	if (death.level && g_optWorldLevel) {
-		if (WorldNoticeSnapshotInfected(&g_worldLevelNotice, death.slot, p[0], p[1], p[2]))
-			g_worldLevelNotice.world[2] -= 18.f;
-	}
+	if (death.airborne) WorldNoticeOnSkeet(death.slot, p, death.melee);
+	if (death.level) WorldNoticeOnLevel(death.slot, p);
 
 	HitFeedbackOnKill(ev, true);
 	if (g_optParry) ReportParry(name, victimId, death);
