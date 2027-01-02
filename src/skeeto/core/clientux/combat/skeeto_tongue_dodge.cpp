@@ -1,10 +1,11 @@
+#include "bus/helpers/skeeto_weapon_readout.h"
+#include "bus/engine/skeeto_netvars.h"
 #include "clientux/combat/skeeto_tongue_dodge.h"
 #include "clientux/combat/skeeto_tongue_watch.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "bus/skeeto_game_window.h"
 #include "bus/skeeto_host.h"
-#include "hud/satellite/skeeto_hud.h"
 #include "platform/skeeto_player_resource.h"
 #include "settings/skeeto_settings_registry.h"
 #include "ui_main/skeeto_mainui_background.h"
@@ -54,7 +55,7 @@ bool WeaponAllowsDodge(void* survivor) {
     // Only known blunt weapons opt in. Unknown/custom melee models may cut
     // the tongue, as can the pitchfork outside the trainer's timing table.
     char stem[32]{};
-    TeamHudFillMeleeStem(slot, stem, sizeof(stem));
+    ReadMeleeStem(slot, stem, sizeof(stem));
     constexpr const char* blunt[] = {"baseball_bat", "cricket_bat", "electric_guitar",
         "frying_pan", "golfclub", "shovel", "tonfa", "riotshield"};
     for (auto value : blunt) if (!strcmp(stem, value)) return true;

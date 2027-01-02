@@ -1,3 +1,5 @@
+#include "bus/helpers/skeeto_weapon_readout.h"
+#include "bus/engine/skeeto_netvars.h"
 #include "hud/suites/common/skeeto_suite_canvas.h"
 #include "shared/ui_ids/hud.generated.h"
 #include "hud/suites/common/skeeto_suite_paint.h"
@@ -62,7 +64,7 @@ void loadout() {
 	int clip = -1, reserve = -1;
 	const int capacity = kind != TW_None ? WepClipCapResolve(active, kind) : 0;
 	if (capacity > 0) {
-		TeamHudReadGunAmmo(me.sampledPawn,active,kind,&clip,slot == 0 ? &reserve : nullptr);
+		ReadWeaponAmmo(me.sampledPawn,active,kind,&clip,slot == 0 ? &reserve : nullptr);
 		if (slot == 0 && reserve < 0) reserve = me.ammo;
 	}
 	ammoGauge(clip,capacity);

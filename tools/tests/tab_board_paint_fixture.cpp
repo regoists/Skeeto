@@ -49,7 +49,6 @@ void TeamHudDrawWepIconLetterbox(int, int, int, int, int kind, const char* melee
 	}
 }
 void TeamHudDrawIcon(int, int, int, int, int, const char*) { ++materials; ++itemIcons; }
-bool TeamHudIsGun(int) { return true; }
 COLORREF TeamHudCharColor(int ch) {
 	const COLORREF colors[] = {RGB(53, 166, 177), RGB(210, 95, 135), RGB(122, 96, 197), RGB(204, 148, 61)};
 	return colors[ch % 4];

@@ -125,7 +125,6 @@ void* EngNetChanFromClient();
 float NetGraphHudChanFloat(void* nc, int slot, int flow, float lo, float hi);
 float NetGraphHudLerpMsFrom(void* interpVar, void* ratioVar, void* rateVar);
 const char* EngLookupBinding(const char* binding);
-const char* WeaponEntModelNameDirect(int wepIdx);
 
 // Shared UI-worker wake (defs in client_runtime).
 extern HANDLE g_clientUiStopEvent;

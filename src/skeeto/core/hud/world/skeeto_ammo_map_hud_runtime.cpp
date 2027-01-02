@@ -1,3 +1,5 @@
+#include "bus/helpers/skeeto_weapon_readout.h"
+#include "bus/engine/skeeto_netvars.h"
 #include "hud/ammo/skeeto_weapon_capacity.h"
 #include "hud/team/skeeto_idle_swap_hud.h"
 #include "hud/shared/skeeto_hud_finish.h"
@@ -144,14 +146,14 @@ void AmmoHudPaintHud() {
 			const int activeIdx = activeHandle ? EntIndexFromHandle(activeHandle) : 0;
 			// Identity stays cached; refresh only the held gun's numbers each Paint.
 			if (wantPri && activeIdx > 0 && activeIdx == tmp.priWepIdx
-				&& TeamHudIsPrimary(tmp.wep) && TeamHudIsGun(tmp.wep)) {
-				TeamHudReadGunAmmo(me, tmp.priWepIdx, tmp.wep, &tmp.clip, &tmp.ammo);
+				&& WeaponIsPrimary(tmp.wep) && WeaponUsesPrimaryOrSideSlot(tmp.wep)) {
+				ReadWeaponAmmo(me, tmp.priWepIdx, tmp.wep, &tmp.clip, &tmp.ammo);
 				priWepIdx = tmp.priWepIdx;
 				clip = tmp.clip;
 				ammo = tmp.ammo;
 			} else if (g_optAmmoHudSecClip && activeIdx > 0 && activeIdx == tmp.sideWepIdx
-				&& TeamHudIsGun(tmp.side)) {
-				TeamHudReadGunAmmo(me, tmp.sideWepIdx, tmp.side, &tmp.sideClip, nullptr);
+				&& WeaponUsesPrimaryOrSideSlot(tmp.side)) {
+				ReadWeaponAmmo(me, tmp.sideWepIdx, tmp.side, &tmp.sideClip, nullptr);
 				secClip = tmp.sideClip;
 				secWepIdx = tmp.sideWepIdx;
 			}
@@ -295,13 +297,13 @@ static bool AmmoGfxSampleClip(int* outClip, int* outMax) {
 	int wepIdx = 0;
 	int kind = TW_None;
 	// Follow active weapon: primary gun vs pistol/magnum. Melee / throwable → no bar.
-	if (activeIdx > 0 && activeIdx == tmp.sideWepIdx && TeamHudIsGun(tmp.side)) {
+	if (activeIdx > 0 && activeIdx == tmp.sideWepIdx && WeaponUsesPrimaryOrSideSlot(tmp.side)) {
 		wepIdx = tmp.sideWepIdx;
 		kind = tmp.side;
-	} else if (activeIdx > 0 && activeIdx == tmp.priWepIdx && TeamHudIsGun(tmp.wep)) {
+	} else if (activeIdx > 0 && activeIdx == tmp.priWepIdx && WeaponUsesPrimaryOrSideSlot(tmp.wep)) {
 		wepIdx = tmp.priWepIdx;
 		kind = tmp.wep;
-	} else if (activeIdx <= 0 && TeamHudIsGun(tmp.wep) && tmp.priWepIdx > 0) {
+	} else if (activeIdx <= 0 && WeaponUsesPrimaryOrSideSlot(tmp.wep) && tmp.priWepIdx > 0) {
 		wepIdx = tmp.priWepIdx;
 		kind = tmp.wep;
 	} else {
@@ -309,7 +311,7 @@ static bool AmmoGfxSampleClip(int* outClip, int* outMax) {
 	}
 
 	int clip = -1;
-	TeamHudReadGunAmmo(me, wepIdx, kind, &clip, nullptr);
+	ReadWeaponAmmo(me, wepIdx, kind, &clip, nullptr);
 	*outClip = clip;
 	*outMax = WepClipCapResolve(wepIdx, kind);
 	if (*outMax < 1) *outMax = 1;
@@ -576,7 +578,7 @@ void UpgradeAmmoHudPaint() {
 			else
 				TeamHudReadWeps(me, &tmp);
 			const int wepIdx = tmp.priWepIdx;
-			if (wepIdx > 0 && wepIdx < 2048 && TeamHudIsGun(tmp.wep)) {
+			if (wepIdx > 0 && wepIdx < 2048 && WeaponUsesPrimaryOrSideSlot(tmp.wep)) {
 				void* wep = EntGet(wepIdx);
 				if (EntReadable(wep) && EntNetworkable(wepIdx)) {
 					int* pb = (int*)((uint8_t*)wep + g_offUpgradeBitVec);

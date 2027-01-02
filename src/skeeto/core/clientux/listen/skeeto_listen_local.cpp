@@ -1,3 +1,4 @@
+#include "bus/helpers/skeeto_weapon_readout.h"
 #include "clientux/listen/skeeto_listen_local.h"
 #include "clientux/listen/skeeto_listen_local_externs.h"
 #include "settings/skeeto_listen_local_settings.h"
@@ -6,7 +7,6 @@
 #include "bus/helpers/skeeto_memread.h"
 #include "shared/skeeto_runtime.h"
 #include "shared/skeeto_fcvar_bits.h"
-#include "hud/satellite/skeeto_hud.h"
 #include "bus/skeeto_proxy_bridge.h"
 #include <Windows.h>
 #include <atomic>
@@ -1612,7 +1612,7 @@ static void LocalMeleeFixAfterSwing(void* serverWep, bool primary) {
 	const int wepIdx = LocalMeleeServerEntIndex(serverWep);
 	char stem[32]{};
 	if (wepIdx > 0)
-		TeamHudFillMeleeStem(wepIdx, stem, sizeof(stem));
+		ReadMeleeStem(wepIdx, stem, sizeof(stem));
 	const float limit = LocalMeleeStockPrimaryLimit(stem);
 	if (limit > 0.f && next > now + limit + 0.001f)
 		LocalMeleeServerWriteFloat(serverWep, kServerMeleeNextPrimary, now + limit);

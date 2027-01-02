@@ -114,7 +114,7 @@ static bool EntReadable(void* p) { return p != nullptr; }
 static bool PtrCommitted(const void* p) { return p != nullptr; }
 static int EntIndexFromHandle(int h) { return h & 0xFFF; }
 static const char* EntNetClassName(int) { ++classQueries; return weaponClass; }
-static int TeamHudWepKind(const char* s) { return !strcmp(s,"melee") ? TW_Melee : !strcmp(s,"saw") ? TW_Saw : TW_Gun; }
+static int WeaponKindFromClass(const char* s) { return !strcmp(s,"melee") ? TW_Melee : !strcmp(s,"saw") ? TW_Saw : TW_Gun; }
 static int EngLocal() { return g_dbgLocalEnt.load(); }
 static unsigned eyeSamples=0, viewSamples=0;
 static bool eyeOk=true;

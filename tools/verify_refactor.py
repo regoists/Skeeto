@@ -140,6 +140,7 @@ CHECKS.update({
     "independent-dispatch": ("test_independent_dispatch.py",),
     "blood-splat-boundary": ("test_blood_splat_boundary.py",),
     "team-roster-view": ("test_team_roster_view.py",),
+    "survivor-gear": ("test_survivor_gear.py",),
     "hud-move-save": ("test_hud_move_save.py",),
     "settings-save-failures": ("test_settings_save_failures.py",),
     "settings-writer": ("test_settings_writer.py",),
@@ -166,7 +167,7 @@ PROFILES = {
         "cfg-override", "settings-save-schedule", "team-hud-icons", "scene-view", "explosion-flash", "weapon-capacity", "hud-suites", "hud-suite-progress", "director-hud-portrait", "tank-rock-path", "infected-portraits", "killfeed-players", "rescue-notice", "world-notice-style", "mate-alert-card", "hud-finish", "instrument-hud-skin", "interaction-hud-skin", "killstreak-hud-skin", "shove-hud-skin", "shove-hud-art", "status-hud-layout",
         "bus-regressions", "clientux-regressions", "hud-regressions", "fpb-profiles", "wmodel-scale", "menu-binding",
         "independent-dispatch", "hud-move-save", "radar-runtime", "enemy-scan", "settings-save-failures", "settings-writer", "macros",
-        "blood-splat-boundary", "team-roster-view",
+        "blood-splat-boundary", "team-roster-view", "survivor-gear",
     ),
 }
 

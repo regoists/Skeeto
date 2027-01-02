@@ -47,9 +47,9 @@ static bool PtrCommitted(void* ptr){if(ptr == &weapon.rounds) ++countReads; retu
 static int EntIndexFromHandle(int handle){return handle;}
 static void TeamHudReadWepsCached(void*,int,TeamHudSlot*,unsigned){++gearReads;}
 static void TeamHudReadWeps(void*,TeamHudSlot*){}
-static bool TeamHudIsGun(int kind){return kind==1||kind==2;}
-static bool TeamHudIsPrimary(int kind){return kind==1;}
-static void TeamHudReadGunAmmo(void*,int index,int,int* clip,int* reserve){
+static bool WeaponUsesPrimaryOrSideSlot(int kind){return kind==1||kind==2;}
+static bool WeaponIsPrimary(int kind){return kind==1;}
+static void ReadWeaponAmmo(void*,int index,int,int* clip,int* reserve){
  if(index==100){++primaryReads;*clip=30;if(reserve)*reserve=180;}
  else {++secondaryReads;*clip=15;}
 }

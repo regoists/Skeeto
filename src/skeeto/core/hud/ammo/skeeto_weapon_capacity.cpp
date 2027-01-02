@@ -1,8 +1,8 @@
+#include "bus/helpers/skeeto_weapon_readout.h"
 #include "hud/ammo/skeeto_weapon_capacity.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "bus/engine/skeeto_netvars.h"
-#include "hud/satellite/skeeto_hud.h"
 #include "shared/skeeto_recv_proxy.h"
 #include <cstring>
 
@@ -143,7 +143,7 @@ void Apply(int index, const Delta& d, int local, DWORD now) {
     auto& s = samples[index];
     if (!handle || (handle & 0xfff) != index || g_offWeaponOwner < 0 ||
         !EntRead(w,g_offWeaponOwner,&owner) || !owner || owner == -1) { s = {}; return; }
-    const int kind = TeamHudWepKindCorrected(index,EntNetClassName(index));
+    const int kind = WeaponKindAtEntity(index,EntNetClassName(index));
     const bool dual = kind == TW_Pistol && Dual(w);
     if (s.handle != handle || s.owner != owner || s.dual != dual) {
         s = {};
@@ -323,6 +323,6 @@ int WepClipCapResolve(int index, int kind) {
 	if (index <= 0 || index >= 2048) return 0;
 	void* weapon = EntGet(index);
 	if (!EntReadable(weapon)) return 0;
-	if (!kind) kind = TeamHudWepKindCorrected(index,EntNetClassName(index));
+	if (!kind) kind = WeaponKindAtEntity(index,EntNetClassName(index));
 	return WeaponClipCapacity(weapon,kind,true);
 }

@@ -25,7 +25,7 @@ void* EntGet(int id){return id==1?(void*)&player:id==2?(void*)gun:nullptr;}
 bool EntReadable(void* e){return e!=nullptr;}
 int EntGetRefHandle(void* e){return e==gun?player.active:0x1001;}
 const char* EntNetClassName(int){return "test";}
-int TeamHudWepKindCorrected(int,const char*){return kind;}
+int WeaponKindAtEntity(int,const char*){return kind;}
 int CountPat(const char*,const char*,uintptr_t*,int){return 0;}
 bool IsExec(void*){return true;}
 uint8_t* FindRecvProp(RecvTable*,const char*){return nullptr;}

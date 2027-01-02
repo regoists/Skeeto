@@ -1,3 +1,5 @@
+#include "bus/helpers/skeeto_model_lookup.h"
+#include "bus/engine/skeeto_netvars.h"
 #include "bus/helpers/skeeto_event_player.h"
 #include "hud/world/skeeto_world_notice.h"
 #include "clientux/listen/skeeto_listen_director.h"
@@ -124,7 +126,7 @@ void BwSelfHudPaint() {
 
 	bool show = preview;
 	if (!preview) {
-		if (TeamHudLocalIsSpectating()) return;
+		if (LocalIsSpectating()) return;
 		const int local = EngLocal();
 		if (local <= 0) return;
 		void* me = EntGet(local);
@@ -178,7 +180,7 @@ void ItemHudSample() {
 	const int local = EngLocal();
 	if (local <= 0) return;
 	void* me = EntGet(local);
-	if (!EntReadable(me) || TeamHudLocalIsSpectating()) return;
+	if (!EntReadable(me) || LocalIsSpectating()) return;
 	TeamHudSlot tmp{};
 	// Same 100 ms cadence as before, but share the local inventory snapshot with
 	// Team/Ammo HUD consumers instead of doing a second 16-handle walk.

@@ -1,3 +1,5 @@
+#include "bus/helpers/skeeto_weapon_readout.h"
+#include "bus/helpers/skeeto_model_lookup.h"
 #include "hud/ammo/skeeto_weapon_capacity.h"
 #include "hud/team/skeeto_idle_swap_hud.h"
 #include "shared/skeeto_animation_clock.h"
@@ -63,9 +65,6 @@ bool TeamHudHandleLive(void* e, int off);
 bool TeamHudReadBool(void* e, int off);
 float TeamHudReadProgressFrac(void* e, float* remainOut);
 void TeamHudFillTag(int ent, int* uid, wchar_t* name, int nameN);
-bool TeamHudHas(const char* cn, const char* s);
-bool TeamHudIsSide(int k);
-bool TeamHudIsPrimary(int k);
 const char* TeamHudFaceMat(int ch, bool incap);
 COLORREF TeamHudCharColor(int ch);
 void TeamHudDrawPrimaryIcon(int x, int y, int w, int h, int kind);
@@ -83,8 +82,6 @@ void TeamHudDrawSiMark(int x, int y, int sz, int cap);
 void TeamHudDrawCornerTicks(int x, int y, int w, int h, COLORREF rgb, int a);
 void TeamHudEnsureFonts();
 const wchar_t* TeamHudMeleeLabel(const char* stem);
-bool TeamHudMeleeStemFromModel(const char* model, char* out, int outN);
-void TeamHudFillMeleeStem(int wepIdx, char* out, int outN, bool forDeathEvent);
 void TeamHudReadWeps(void* e, TeamHudSlot* s);
 bool TeamHudFullReady(bool menuPreview = false);
 void TeamHudCopyGear(TeamHudSlot* dst, const TeamHudSlot& src);
@@ -342,145 +339,6 @@ void TeamHudFillTag(int ent, int* uid, wchar_t* name, int nameN) {
 	}
 }
 
-bool TeamHudHas(const char* cn, const char* s) {
-	return cn && s && strstr(cn, s) != nullptr;
-}
-
-bool TeamHudCnIHas(const char* cn, const char* needle) {
-	if (!cn || !needle || !needle[0]) return false;
-	for (const char* p = cn; *p; ++p) {
-		const char* a = p;
-		const char* b = needle;
-		while (*a && *b) {
-			char ca = (char)tolower((unsigned char)*a);
-			char cb = (char)tolower((unsigned char)*b);
-			if (ca != cb) break;
-			++a;
-			++b;
-		}
-		if (!*b) return true;
-	}
-	return false;
-}
-
-bool TeamHudIsHuntRifle(const char* cn) {
-	if (!cn || !cn[0]) return false;
-	// EntNetClassName is often mixed case; "rifle" alone must not beat hunt.
-	if (TeamHudCnIHas(cn, "hunting")) return true;
-	return TeamHudCnIHas(cn, "sniper_hunting")
-		|| TeamHudCnIHas(cn, "hunting_rifle")
-		|| TeamHudCnIHas(cn, "huntingrifle")
-		|| TeamHudCnIHas(cn, "sniperhunting");
-}
-
-int TeamHudWepKind(const char* cn) {
-	if (!cn || !cn[0]) return TW_None;
-	if (TeamHudIsHuntRifle(cn)) return TW_Hunt;
-	if (TeamHudHas(cn, "Molotov") || TeamHudHas(cn, "molotov")) return TW_Molly;
-	if (TeamHudHas(cn, "PipeBomb") || TeamHudHas(cn, "Pipebomb") || TeamHudHas(cn, "pipe_bomb")
-		|| TeamHudHas(cn, "pipebomb") || TeamHudHas(cn, "Pipe_bomb"))
-		return TW_Pipe;
-	if (TeamHudHas(cn, "Vomit") || TeamHudHas(cn, "vomitjar") || TeamHudHas(cn, "VomitJar")
-		|| TeamHudHas(cn, "Bile") || TeamHudHas(cn, "bile_flask"))
-		return TW_Bile;
-	if (TeamHudHas(cn, "Defib") || TeamHudHas(cn, "defibrillator")) return TW_Defib;
-	if (TeamHudHas(cn, "FirstAid") || TeamHudHas(cn, "first_aid") || TeamHudHas(cn, "Medkit")
-		|| TeamHudHas(cn, "MedKit"))
-		return TW_Kit;
-	if (TeamHudHas(cn, "Incendiary") || TeamHudHas(cn, "upgradepack_incendiary")) return TW_Inc;
-	if (TeamHudHas(cn, "Explosive") || TeamHudHas(cn, "upgradepack_explosive")) return TW_Exp;
-	if (TeamHudHas(cn, "Adrenaline") || TeamHudHas(cn, "adrenaline")) return TW_Adren;
-	if (TeamHudHas(cn, "PainPills") || TeamHudHas(cn, "pain_pills") || TeamHudHas(cn, "Pain_pills")
-		|| TeamHudHas(cn, "Pills"))
-		return TW_Pills;
-	if (TeamHudHas(cn, "AK47") || TeamHudHas(cn, "Ak47")) return TW_Ak;
-	if (TeamHudHas(cn, "SG552") || TeamHudHas(cn, "Sg552")) return TW_Sg;
-	if (TeamHudHas(cn, "Desert") || TeamHudHas(cn, "SCAR") || TeamHudHas(cn, "Scar")) return TW_Scar;
-	if (TeamHudHas(cn, "M60") || TeamHudHas(cn, "m60")) return TW_M60;
-	if (TeamHudHas(cn, "GrenadeLauncher") || TeamHudHas(cn, "grenade_launcher")) return TW_GL;
-	if (TeamHudHas(cn, "Sniper_AWP") || TeamHudHas(cn, "AWP") || TeamHudHas(cn, "awp")) return TW_Awp;
-	if (TeamHudHas(cn, "Scout") || TeamHudHas(cn, "scout")) return TW_Scout;
-	if (TeamHudHas(cn, "Military") || TeamHudHas(cn, "sniper_military")) return TW_Mil;
-	if (TeamHudHas(cn, "MP5") || TeamHudHas(cn, "Mp5") || TeamHudHas(cn, "mp5")) return TW_Mp5;
-	if (TeamHudHas(cn, "Silenced") || TeamHudHas(cn, "smg_silenced")) return TW_SmgS;
-	if (TeamHudHas(cn, "Spas") || TeamHudHas(cn, "SPAS") || TeamHudHas(cn, "shotgun_spas")) return TW_Spas;
-	if (TeamHudHas(cn, "Chrome") || TeamHudHas(cn, "shotgun_chrome")) return TW_Chrome;
-	if (TeamHudHas(cn, "AutoShotgun") || TeamHudHas(cn, "autoshotgun") || TeamHudHas(cn, "Autoshotgun")) return TW_Auto;
-	if (TeamHudHas(cn, "Pump") || TeamHudHas(cn, "pumpshotgun")) return TW_Pump;
-	if (TeamHudHas(cn, "Magnum") || TeamHudHas(cn, "Pistol_Magnum") || TeamHudHas(cn, "pistol_magnum")) return TW_Magnum;
-	if (TeamHudHas(cn, "Chainsaw") || TeamHudHas(cn, "chainsaw")) return TW_Saw;
-	if (TeamHudHas(cn, "Melee") || TeamHudHas(cn, "melee")) return TW_Melee;
-	if (TeamHudHas(cn, "SubMachine") || TeamHudHas(cn, "SMG") || TeamHudHas(cn, "Smg") || TeamHudHas(cn, "smg")) return TW_Smg;
-	if ((TeamHudHas(cn, "Rifle") || TeamHudHas(cn, "rifle") || TeamHudHas(cn, "M16") || TeamHudHas(cn, "m16"))
-		&& !TeamHudIsHuntRifle(cn))
-		return TW_M16;
-	if (TeamHudHas(cn, "Pistol") || TeamHudHas(cn, "pistol")) return TW_Pistol;
-	if (TeamHudHas(cn, "GasCan") || TeamHudHas(cn, "Gnome") || TeamHudHas(cn, "Cola")
-		|| TeamHudHas(cn, "Firework") || TeamHudHas(cn, "Oxygen") || TeamHudHas(cn, "Propane"))
-		return TW_Carry;
-	return TW_None;
-}
-
-int TeamHudWepKindFromDeathWeapon(const char* weapon) {
-	if (!weapon || !weapon[0]) return TW_None;
-	char buf[64];
-	int n = 0;
-	for (; weapon[n] && n < (int)sizeof(buf) - 1; ++n)
-		buf[n] = (char)tolower((unsigned char)weapon[n]);
-	buf[n] = 0;
-	// Same priority as TeamHudWepKind; death strings are usually lowercase.
-	if (strstr(buf, "hunting_rifle") || strstr(buf, "sniper_hunting") || strstr(buf, "huntingrifle"))
-		return TW_Hunt;
-	if (strstr(buf, "molotov")) return TW_Molly;
-	if (strstr(buf, "pipe_bomb") || strstr(buf, "pipebomb")) return TW_Pipe;
-	if (strstr(buf, "vomitjar") || strstr(buf, "bile")) return TW_Bile;
-	if (strstr(buf, "defib")) return TW_Defib;
-	if (strstr(buf, "first_aid") || strstr(buf, "medkit")) return TW_Kit;
-	if (strstr(buf, "upgradepack_incendiary") || strstr(buf, "incendiary")) return TW_Inc;
-	if (strstr(buf, "upgradepack_explosive") || (strstr(buf, "explosive") && strstr(buf, "upgrade")))
-		return TW_Exp;
-	if (strstr(buf, "adrenaline")) return TW_Adren;
-	if (strstr(buf, "pain_pills") || strstr(buf, "painpills")) return TW_Pills;
-	if (strstr(buf, "ak47")) return TW_Ak;
-	if (strstr(buf, "sg552")) return TW_Sg;
-	if (strstr(buf, "rifle_desert") || strstr(buf, "desert_rifle") || strstr(buf, "scar")) return TW_Scar;
-	if (strstr(buf, "m60")) return TW_M60;
-	if (strstr(buf, "grenade_launcher")) return TW_GL;
-	if (strstr(buf, "awp")) return TW_Awp;
-	if (strstr(buf, "scout")) return TW_Scout;
-	if (strstr(buf, "sniper_military") || strstr(buf, "military")) return TW_Mil;
-	if (strstr(buf, "mp5")) return TW_Mp5;
-	if (strstr(buf, "smg_silenced") || strstr(buf, "silenced")) return TW_SmgS;
-	if (strstr(buf, "shotgun_spas") || strstr(buf, "spas")) return TW_Spas;
-	if (strstr(buf, "shotgun_chrome") || strstr(buf, "chrome")) return TW_Chrome;
-	if (strstr(buf, "autoshotgun")) return TW_Auto;
-	if (strstr(buf, "pumpshotgun") || strstr(buf, "pump")) return TW_Pump;
-	if (strstr(buf, "magnum")) return TW_Magnum;
-	if (strstr(buf, "chainsaw")) return TW_Saw;
-	if (strstr(buf, "melee") || strstr(buf, "fireaxe") || strstr(buf, "katana")
-		|| strstr(buf, "machete") || strstr(buf, "crowbar") || strstr(buf, "guitar")
-		|| strstr(buf, "baseball_bat") || strstr(buf, "cricket_bat") || strstr(buf, "tonfa")
-		|| strstr(buf, "frying_pan") || strstr(buf, "knife") || strstr(buf, "golfclub")
-		|| strstr(buf, "pitchfork") || strstr(buf, "shovel"))
-		return TW_Melee;
-	if (strstr(buf, "smg")) return TW_Smg;
-	if (strstr(buf, "rifle") || strstr(buf, "m16")) return TW_M16;
-	if (strstr(buf, "pistol") || strstr(buf, "dual_pistols")) return TW_Pistol;
-	return TW_None;
-}
-
-bool TeamHudIsGun(int k) {
-	return k >= TW_Pistol && k <= TW_GL;
-}
-
-bool TeamHudIsSide(int k) {
-	return k == TW_Pistol || k == TW_Magnum || k == TW_Melee || k == TW_Saw;
-}
-
-bool TeamHudIsPrimary(int k) {
-	return k >= TW_Smg && k <= TW_GL;
-}
-
 const char* TeamHudFaceMat(int ch, bool incap) {
 	static const char* k[] = {
 		"vgui/s_panel_gambler", "vgui/s_panel_producer", "vgui/s_panel_coach", "vgui/s_panel_mechanic",
@@ -546,7 +404,7 @@ void TeamHudResetSurvivorSetCache() {
 	g_teamHudSetMap[0] = 0;
 	g_teamHudSetLogged = false;
 	g_teamHudNameVoted = false;
-	g_modelNameCacheN = 0;
+	ResetClientModelNames();
 	TeamHudNameCacheClear();
 }
 
@@ -830,181 +688,6 @@ const wchar_t* TeamHudMeleeLabel(const char* stem) {
 	return UiText(UiId::Text_2283d3cc, L"近战");
 }
 
-bool TeamHudLocalIsSpectating() {
-	return g_dbgObsMode.load(std::memory_order_relaxed) > 0
-		|| g_dbgLifeState.load(std::memory_order_relaxed) > 0
-		|| g_dbgLocalTeam.load(std::memory_order_relaxed) == 1;
-}
-
-const char* TeamHudModelNameInner(int modelIndex, bool skipLoadGate, bool allowWhileSpectating) {
-	// Out-of-range model indices (stale weapon / wrong ent) can fault inside engine GetModel.
-	if (modelIndex <= 0 || modelIndex > 8192) return nullptr;
-	if (!g_engine || !EngInGame() || EngDrawingLoading()) return nullptr;
-	// Default path stays quiet while spectating; Tab/kill-feed inventory may opt in.
-	if (!allowWhileSpectating && TeamHudLocalIsSpectating()) return nullptr;
-	if (!skipLoadGate && !TeamHudFullReady(false)) return nullptr;
-	for (int i = 0; i < g_modelNameCacheN; ++i) {
-		if (g_modelNameCache[i].idx != modelIndex) continue;
-		if (g_modelNameCache[i].name[0]) return g_modelNameCache[i].name;
-		g_modelNameCache[i] = g_modelNameCache[--g_modelNameCacheN];
-		break;
-	}
-	static void* s_mi = nullptr;
-	static bool s_tried = false;
-	if (!s_tried) {
-		s_tried = true;
-		s_mi = GetIface("engine.dll", "VModelInfoClient004");
-		Log("teamhud modelinfo=%p", s_mi);
-	}
-	if (!s_mi || !IfaceAlive(s_mi)) return nullptr;
-	using GetModelFn = void*(__thiscall*)(void*, int);
-	using GetNameFn = const char*(__thiscall*)(void*, const void*);
-	// VModelInfoClient004 uses the same GetModel/GetModelName pair as the viewmodel.
-	auto getModel = (GetModelFn)VGet(s_mi, 1);
-	auto getName = (GetNameFn)VGet(s_mi, 3);
-	if (!getModel || !getName || !IsExec((void*)getModel) || !IsExec((void*)getName))
-		return nullptr;
-	const char* n = nullptr;
-	__try {
-		void* mdl = getModel(s_mi, modelIndex);
-		if (!mdl || !PtrCommitted(mdl)) return nullptr;
-		n = getName(s_mi, mdl);
-		if (!n || !PtrCommitted(n) || (!strstr(n, ".mdl") && !strstr(n, ".MDL"))) return nullptr;
-	} __except (EXCEPTION_EXECUTE_HANDLER) {
-		return nullptr;
-	}
-	if (g_modelNameCacheN < 32) {
-		g_modelNameCache[g_modelNameCacheN].idx = modelIndex;
-		strncpy(g_modelNameCache[g_modelNameCacheN].name, n, 79);
-		g_modelNameCache[g_modelNameCacheN].name[79] = 0;
-		++g_modelNameCacheN;
-	}
-	return n;
-}
-
-const char* WeaponEntModelNameDirect(int wepIdx) {
-	if (wepIdx <= 0 || wepIdx >= 2048 || g_offModelIndex < 0 || g_offModelIndex > 0x4000) return nullptr;
-	void* wep = EntGet(wepIdx);
-	if (!EntReadable(wep)) return nullptr;
-	int* pm = (int*)((uint8_t*)wep + g_offModelIndex);
-	if (!PtrCommitted(pm) || *pm <= 0) return nullptr;
-	return TeamHudModelNameInner(*pm, true);
-}
-
-static bool ModelPathIsHuntRifle(const char* model) {
-	if (!model || !model[0]) return false;
-	return TeamHudCnIHas(model, "huntingrifle")
-		|| TeamHudCnIHas(model, "hunting_rifle")
-		|| TeamHudCnIHas(model, "sniper_hunting")
-		|| TeamHudCnIHas(model, "mini14")
-		|| TeamHudCnIHas(model, "w_sniper_mini");
-}
-
-static bool LocalViewModelIsHuntRifle(void* me) {
-	if (!me || !EntReadable(me) || g_offViewModel < 0 || g_offViewModel > 0x4000) return false;
-	int* ph = (int*)((uint8_t*)me + g_offViewModel);
-	if (!PtrCommitted(ph)) return false;
-	const int idx = EntIndexFromHandle(*ph);
-	if (idx <= 0 || idx >= 2048) return false;
-	return ModelPathIsHuntRifle(WeaponEntModelNameDirect(idx));
-}
-
-static bool WeaponEntIsHuntRifle(int wepIdx) {
-	if (wepIdx <= 0 || wepIdx >= 2048) return false;
-	if (TeamHudLocalIsSpectating()) return false;
-	const char* cn = EntNetClassName(wepIdx);
-	if (TeamHudIsHuntRifle(cn)) return true;
-	if (ModelPathIsHuntRifle(WeaponEntModelNameDirect(wepIdx))) return true;
-	const int local = EngLocal();
-	if (local <= 0) return false;
-	void* me = EntGet(local);
-	if (!EntReadable(me) || g_offActiveWeapon < 0 || g_offActiveWeapon > 0x4000) return false;
-	int* ph = (int*)((uint8_t*)me + g_offActiveWeapon);
-	if (!PtrCommitted(ph)) return false;
-	const int h = *ph;
-	const int active = EntIndexFromHandle(h);
-	if (active != wepIdx) return false;
-	return LocalViewModelIsHuntRifle(me);
-}
-
-int TeamHudWepKindCorrected(int wepIdx, const char* cn) {
-	int k = TeamHudWepKind(cn);
-	if (k == TW_None && TeamHudIsHuntRifle(cn)) k = TW_Hunt;
-	if ((k == TW_M16 || k == TW_None) && WeaponEntIsHuntRifle(wepIdx)) k = TW_Hunt;
-	return k;
-}
-
-bool TeamHudMeleeStemFromModel(const char* model, char* out, int outN) {
-	if (!model || !out || outN < 4) return false;
-	const char* slash = strrchr(model, '/');
-	if (!slash) slash = strrchr(model, '\\');
-	const char* base = slash ? slash + 1 : model;
-	if ((base[0] == 'w' || base[0] == 'W' || base[0] == 'v' || base[0] == 'V') && base[1] == '_')
-		base += 2;
-	int n = 0;
-	for (; base[n] && n < outN - 1; ++n) {
-		if (base[n] == '.') break;
-		char c = base[n];
-		if (c >= 'A' && c <= 'Z') c = (char)(c - 'A' + 'a');
-		out[n] = c;
-	}
-	out[n] = 0;
-	if (n <= 0) return false;
-	if (!_stricmp(out, "knife_t")) strncpy(out, "knife", outN - 1);
-	else if (!_stricmp(out, "bat")) strncpy(out, "baseball_bat", outN - 1);
-	else if (!_stricmp(out, "golf_club")) strncpy(out, "golfclub", outN - 1);
-	else if (!_stricmp(out, "riot_shield")) strncpy(out, "riotshield", outN - 1);
-	out[outN - 1] = 0;
-	return true;
-}
-
-void TeamHudFillMeleeStem(int wepIdx, char* out, int outN, bool forDeathEvent) {
-	if (!out || outN <= 0) return;
-	out[0] = 0;
-	if (wepIdx <= 0 || wepIdx >= 2048 || g_offModelIndex < 0 || g_offModelIndex > 0x4000) return;
-	void* wep = EntGet(wepIdx);
-	if (!EntReadable(wep)) return;
-	// Spectators often lack full weapon networkability; death events still need the model stem.
-	if (!forDeathEvent && !EntNetworkable(wepIdx)) return;
-	int* pm = (int*)((uint8_t*)wep + g_offModelIndex);
-	if (!PtrCommitted(pm) || *pm <= 0 || *pm > 8192) return;
-	// Inventory consumers (Tab board while spectating) need the stem; paint gates stay elsewhere.
-	const char* model = forDeathEvent
-		? TeamHudModelNameInner(*pm, true, true)
-		: TeamHudModelNameInner(*pm, false, true);
-	if (!model) return;
-	TeamHudMeleeStemFromModel(model, out, outN);
-}
-
-void TeamHudReadGunAmmo(void* owner, int wepIdx, int kind, int* clip, int* ammo) {
-	if (!owner || wepIdx <= 0 || wepIdx >= 2048 || !TeamHudIsGun(kind) || !clip) return;
-	void* wep = EntGet(wepIdx);
-	if (!EntReadable(wep) || !EntNetworkable(wepIdx)) return;
-	if (g_offClip1 >= 0 && g_offClip1 <= 0x4000) {
-		int* pc = (int*)((uint8_t*)wep + g_offClip1);
-		if (PtrCommitted(pc) && *pc >= 0 && *pc <= 255)
-			*clip = *pc;
-	}
-	if (!ammo) return;
-	// DT_LocalPlayerExclusive only populates the recipient's own m_iAmmo.
-	const int localIndex = EngLocal();
-	if (localIndex <= 0 || EntGet(localIndex) != owner) return;
-	if (g_offAmmoType >= 0 && g_offAmmoType <= 0x4000 && g_offAmmo >= 0 && g_offAmmo <= 0x4000) {
-		int* pt = (int*)((uint8_t*)wep + g_offAmmoType);
-		if (PtrCommitted(pt)) {
-			const int t = *pt;
-			if (t >= 0 && t < 32) {
-				int* pa = (int*)((uint8_t*)owner + g_offAmmo + t * 4);
-				if (PtrCommitted(pa)) {
-					const int reserve = *pa;
-					if (reserve >= 0 && reserve <= 9999)
-						*ammo = reserve;
-				}
-			}
-		}
-	}
-}
-
 void TeamHudReadWeps(void* e, TeamHudSlot* s) {
 	s->wep = TW_None;
 	s->side = TW_None;
@@ -1045,28 +728,28 @@ void TeamHudReadWeps(void* e, TeamHudSlot* s) {
 				// remains usable. Do not suppress a confirmed throwable disappearance.
 				continue;
 			}
-			int k = TeamHudWepKindCorrected(idx, wcn);
+			int k = WeaponKindAtEntity(idx, wcn);
 			if (k == TW_None) continue;
-			if (TeamHudIsNade(k)) { s->nade = k; s->nadeIdx = idx; continue; }
-			if (TeamHudIsKit(k)) { s->kit = k; s->kitIdx = idx; continue; }
-			if (TeamHudIsPills(k)) { s->pills = k; s->pillsIdx = idx; continue; }
-			if (TeamHudIsSide(k)) {
+			if (WeaponIsThrowable(k)) { s->nade = k; s->nadeIdx = idx; continue; }
+			if (WeaponIsKit(k)) { s->kit = k; s->kitIdx = idx; continue; }
+			if (WeaponIsPills(k)) { s->pills = k; s->pillsIdx = idx; continue; }
+			if (WeaponIsSidearm(k)) {
 				side = k;
 				sideIdx = idx;
 				if (k == TW_Melee)
-					TeamHudFillMeleeStem(idx, s->melee, 24);
+					ReadMeleeStem(idx, s->melee, 24);
 				continue;
 			}
-			if (TeamHudIsPrimary(k)) { pri = k; priIdx = idx; }
+			if (WeaponIsPrimary(k)) { pri = k; priIdx = idx; }
 		}
 		s->nadeValid = inventoryValid;
 	}
 	if (pri != TW_None)
-		TeamHudReadGunAmmo(e, priIdx, pri, &s->clip, &s->ammo);
+		ReadWeaponAmmo(e, priIdx, pri, &s->clip, &s->ammo);
 	else if (side != TW_None)
-		TeamHudReadGunAmmo(e, sideIdx, side, &s->clip, &s->ammo);
-	if (side != TW_None && TeamHudIsGun(side))
-		TeamHudReadGunAmmo(e, sideIdx, side, &s->sideClip, nullptr);
+		ReadWeaponAmmo(e, sideIdx, side, &s->clip, &s->ammo);
+	if (side != TW_None && WeaponUsesPrimaryOrSideSlot(side))
+		ReadWeaponAmmo(e, sideIdx, side, &s->sideClip, nullptr);
 	s->priWepIdx = priIdx;
 	s->sideWepIdx = sideIdx;
 	s->wep = pri;
@@ -1170,7 +853,7 @@ static int TeamHudPropFromModel(void* e, bool forTab, bool stockOnly) {
 	// m_nModelIndex is a short. A wider read also picks up render FX and mode.
 	short index = 0;
 	if (!EntRead(e, g_offModelIndex, &index)) return -1;
-	const char* model = TeamHudModelNameInner(index, false, forTab);
+	const char* model = ClientModelName(index, forTab);
 	char buf[80];
 	// Preserve the bounded prefix match for long custom model paths.
 	skmem::CopyCStr(buf, sizeof(buf), model);
@@ -1484,7 +1167,7 @@ void TeamHudFillSlot(TeamHudSlot& s, void* e, int entIdx, int faceCh, bool isLoc
 	// least stable part of the pawn. Keep names/HP/status, but omit gear reads.
 	// Both full squad displays use the same inventory cache.
 	// Captured/revive/world HUDs share survivor snapshots but never display gear.
-	if (!s.dead && !TeamHudLocalIsSpectating()
+	if (!s.dead && !LocalIsSpectating()
 		&& (HudWantsDraw(g_optTeamHud, 15) || HudSuitesWanted())
 		&& TeamHudFullReady(HudMenuPage(15)))
 		TeamHudReadWepsCached(e, entIdx, &s, isLocal && HudSuitesWanted() ? 100u : 250u);
@@ -1538,7 +1221,7 @@ void TeamHudGather(bool suiteProgress) {
 	// HP/status does not need 20 Hz entity/weapon traversal. 10 Hz remains visually
 	// responsive while halving the fixed player-slot and inventory read cost. Keep
 	// interaction/revive progress at the old 20 Hz so its timing remains precise.
-	const DWORD gatherGap = TeamHudLocalIsSpectating() ? 200u
+	const DWORD gatherGap = LocalIsSpectating() ? 200u
 		: (preciseProgress ? 50u : (fastHud ? 100u : 250u));
 	if (g_teamHudGatherPaintAt && (nowTick - g_teamHudGatherPaintAt) < gatherGap)
 		return;
@@ -1750,25 +1433,19 @@ void TeamHudPaintPipsVert(int x, int y, int pw, int ph, int n, int hp, int tempH
 	}
 }
 
-static bool WeaponEntHasDualPistols(int index) {
-	if (index <= 0 || index >= 2048) return false;
-	uint8_t dual = 0;
-	return g_offHasDualWeapons >= 0 && EntRead(EntGet(index), g_offHasDualWeapons, &dual) && dual != 0;
-}
-
 void TeamHudPaintGear(const TeamHudSlot& s, int wx, int wy,
 	int wepW, int wepH, int item, int rightEdge) {
-	if (s.dead || TeamHudLocalIsSpectating()) return;
+	if (s.dead || LocalIsSpectating()) return;
 	// Pack left→right (pri / ammo / sec / items). Wide weapon cells keep native icon AR.
-	int priKind = TeamHudIsPrimary(s.wep) ? s.wep : TW_None;
-	int secKind = TeamHudIsSide(s.side) ? s.side : TW_None;
+	int priKind = WeaponIsPrimary(s.wep) ? s.wep : TW_None;
+	int secKind = WeaponIsSidearm(s.side) ? s.side : TW_None;
 	if (!priKind && secKind) {
 		priKind = secKind;
 		secKind = TW_None;
 	}
-	if (TeamHudIsNade(priKind) || TeamHudIsKit(priKind) || TeamHudIsPills(priKind))
+	if (WeaponIsThrowable(priKind) || WeaponIsKit(priKind) || WeaponIsPills(priKind))
 		priKind = TW_None;
-	if (TeamHudIsNade(secKind) || TeamHudIsKit(secKind) || TeamHudIsPills(secKind))
+	if (WeaponIsThrowable(secKind) || WeaponIsKit(secKind) || WeaponIsPills(secKind))
 		secKind = TW_None;
 
 	const int gap = TeamHudPx(5);
@@ -1779,7 +1456,7 @@ void TeamHudPaintGear(const TeamHudSlot& s, int wx, int wy,
 	if (priKind && x + wepW <= rightEdge) {
 		if (priKind == TW_Melee)
 			TeamHudDrawWepIconLetterbox(x, wy, wepW, wepH, priKind, s.melee);
-		else if (TeamHudIsPrimary(priKind))
+		else if (WeaponIsPrimary(priKind))
 			TeamHudDrawPrimaryIcon(x, wy, wepW, wepH, priKind);
 		else {
 			const bool dual = priKind == TW_Pistol && WeaponEntHasDualPistols(s.sideWepIdx);
@@ -1787,7 +1464,7 @@ void TeamHudPaintGear(const TeamHudSlot& s, int wx, int wy,
 		}
 		x += wepW + gap;
 		wchar_t ammoBuf[24]{};
-		if (TeamHudIsGun(priKind) && s.clip >= 0) {
+		if (WeaponUsesPrimaryOrSideSlot(priKind) && s.clip >= 0) {
 			if (s.ammo >= 0)
 				swprintf_s(ammoBuf, 24, L"%d/%d", s.clip, s.ammo);
 			else
@@ -1817,7 +1494,7 @@ void TeamHudPaintGear(const TeamHudSlot& s, int wx, int wy,
 				if (h >= 8) digitWidth = skfinish::DigitsWidth(h, ammoBuf);
 			}
 			if (fits(digitWidth) || fits(textWidth)) {
-				const int index = TeamHudIsSide(priKind) ? s.sideWepIdx : s.priWepIdx;
+				const int index = WeaponIsSidearm(priKind) ? s.sideWepIdx : s.priWepIdx;
 				const int capacity = x + fullWidth <= rightEdge ? WepClipCapResolve(index, priKind) : 0;
 				const auto color = AmmoHudClipColor(s.clip, capacity, RGB(216, 234, 242));
 				if (fits(digitWidth) && skfinish::Digits(x, wy + (wepH - h) / 2, h, color, ammoBuf))
@@ -2261,8 +1938,7 @@ int g_teamHudSetCached = 0; // 0 unknown, 1 L4D1 vanilla, 2 L4D2
 char g_teamHudSetMap[64]{};
 bool g_teamHudSetLogged = false;
 bool g_teamHudNameVoted = false;
-ModelNameCacheEntry g_modelNameCache[32]{};
-int g_modelNameCacheN = 0;
+
 
 
 

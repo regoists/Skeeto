@@ -1,3 +1,5 @@
+#include "shared/skeeto_weapon_kind.h"
+#include "bus/engine/skeeto_netvars.h"
 #include "hud/shared/skeeto_world_hud_scale.h"
 #include "clientux/combat/skeeto_damage_kill_hud.h"
 #include "clientux/combat/skeeto_si_health.h"
@@ -658,7 +660,7 @@ void SiHealthSampleMeleeWindow() {
 		g_feedbackMeleeSample.weaponHandle = handle;
 		const int weapon = EntIndexFromHandle(handle);
 		g_feedbackMeleeSample.weaponKind = weapon > 0
-			? TeamHudWepKind(EntNetClassName(weapon)) : TW_None;
+			? WeaponKindFromClass(EntNetClassName(weapon)) : TW_None;
 	}
 	const int kind = g_feedbackMeleeSample.weaponKind;
 	if (g_paintGameUiVisible.load(std::memory_order_relaxed) || (g_menuVisible && !g_menuParked)) {

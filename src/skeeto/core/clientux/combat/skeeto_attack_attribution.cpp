@@ -1,8 +1,8 @@
+#include "shared/skeeto_weapon_kind.h"
 #include "clientux/combat/skeeto_attack_attribution.h"
 #include "settings/skeeto_clientux_settings.h"
 #include "bus/skeeto_host.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
-#include "hud/satellite/skeeto_hud.h"
 #include "bus/engine/skeeto_netvars.h"
 #include "bus/helpers/skeeto_event_player.h"
 #include "bus/helpers/skeeto_memread.h"
@@ -107,7 +107,7 @@ bool EventWeaponIsMelee(void* ev) {
 	if (!PtrCommitted(ph)) return false;
 	const int idx = EntIndexFromHandle(*ph);
 	if (idx <= 0) return false;
-	const int k = TeamHudWepKind(EntNetClassName(idx));
+	const int k = WeaponKindFromClass(EntNetClassName(idx));
 	return k == TW_Melee || k == TW_Saw;
 }
 

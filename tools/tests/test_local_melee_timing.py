@@ -37,7 +37,7 @@ template<class T> static bool EntRead(void* ent, int offset, T* out) {
 }
 static float LocalMeleeServerCurTime() { return now; }
 static int LocalMeleeServerEntIndex(void*) { return weaponIndex; }
-static void TeamHudFillMeleeStem(int, char* out, int size) {
+static void ReadMeleeStem(int, char* out, int size) {
     sprintf_s(out, size, "%s", stem);
 }
 static void LocalMeleeServerWriteFloat(void* ent, int offset, float value) {

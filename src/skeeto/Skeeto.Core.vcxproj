@@ -452,6 +452,9 @@
     <ClCompile Include="core\clientux\combat\skeeto_player_death.cpp" />
     <ClCompile Include="core\bus\engine\skeeto_key_event.cpp" />
     <ClCompile Include="core\navigation\skeeto_navigation\enemy_scan.cpp" />
+    <ClCompile Include="core\bus\helpers\skeeto_model_lookup.cpp" />
+    <ClCompile Include="core\bus\helpers\skeeto_weapon_readout.cpp" />
+    <ClCompile Include="core\shared\skeeto_weapon_kind.cpp" />
     <!-- skeeto-core-clcompile:end -->
     <Resource Include="$(IntDir)skeeto_resources.res" />
     <EnglishSource Include="core\shared\ui_en\*.inc" />

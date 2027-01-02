@@ -1,3 +1,5 @@
+#include "bus/helpers/skeeto_weapon_readout.h"
+#include "bus/engine/skeeto_netvars.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "hud/shared/skeeto_hud_finish.h"
 #include "clientux/system/skeeto_tongue_cut.h"
@@ -10,7 +12,6 @@
 #include "bus/helpers/skeeto_memread.h"
 #include "shared/skeeto_runtime.h"
 #include "shared/ui_ids/combat.generated.h"
-#include "hud/satellite/skeeto_hud.h"
 #include <algorithm>
 #include <Windows.h>
 #include <cmath>
@@ -268,7 +269,7 @@ static void TongueCutSampleComp() {
 }
 
 // 手持近战 → 表内档位（-1 = 不支持）。按武器句柄 + 模型号缓存，换武器才重查；
-// 模型名复用队伍 HUD 的 TeamHudFillMeleeStem（knife_t 已归一为 knife）。
+// ReadMeleeStem normalizes knife_t to knife.
 static int TongueCutLocalProfile(void* me) {
 	if (g_offActiveWeapon < 0 || g_offActiveWeapon > 0x4000) return -1;
 	const int* ph = (const int*)((const uint8_t*)me + g_offActiveWeapon);
@@ -295,7 +296,7 @@ static int TongueCutLocalProfile(void* me) {
 	char stem[24] = {};
 	const char* cn = idx > 0 ? EntNetClassName(idx) : nullptr;
 	if (cn && strstr(cn, "Melee")) {
-		TeamHudFillMeleeStem(idx, stem, (int)sizeof(stem));
+		ReadMeleeStem(idx, stem, (int)sizeof(stem));
 		if (!stem[0]) g_tcWeaponFinal = false; // 模型名暂不可读（换图保护期），500ms 后重试
 		for (int i = 0; stem[0] && i < kTongueCutMeleeCount; ++i) {
 			if (!_stricmp(stem, kTongueCutProfiles[i].stem)) {

@@ -1,10 +1,7 @@
 #pragma once
 
-// Equipment slot categories shared with teammate inventory and icon fallback.
+// Text fallback for weapon icons.
 const wchar_t* TeamHudWepLabel(int kind);
-bool TeamHudIsNade(int kind);
-bool TeamHudIsKit(int kind);
-bool TeamHudIsPills(int kind);
 
 // Paint-only. Letterbox keeps full standalone weapon silhouettes; DrawIconEx
 // preserves the fill/crop path and optional native sprite route.

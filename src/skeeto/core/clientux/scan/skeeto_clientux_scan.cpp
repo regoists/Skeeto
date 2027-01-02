@@ -1,3 +1,5 @@
+#include "bus/helpers/skeeto_model_lookup.h"
+#include "bus/engine/skeeto_netvars.h"
 #include "clientux/scan/skeeto_clientux_scan.h"
 #include "shared/skeeto_animation_clock.h"
 #include "clientux/scan/skeeto_outline_slots.h"
@@ -10,7 +12,6 @@
 #include "clientux/system/skeeto_laser_round.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
-#include "hud/satellite/skeeto_hud.h"
 #include "bus/skeeto_proxy_bridge.h"
 #include "shared/skeeto_recv_proxy.h"
 #include "shared/skeeto_render_effects.h"
@@ -758,7 +759,7 @@ static int SupplyScanMeleeKind(void* ent) {
 	if (!ent || g_offModelIndex < 0 || g_offModelIndex > 0x4000) return -1;
 	int modelIndex = 0;
 	if (!EntRead(ent, g_offModelIndex, &modelIndex) || modelIndex <= 0) return -1;
-	const char* path = TeamHudModelNameInner(modelIndex, true);
+	const char* path = ClientModelName(modelIndex);
 	if (!path || !path[0]) return -1;
 	int best = -1;
 	size_t bestLen = 0;

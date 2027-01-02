@@ -51,7 +51,7 @@ void* EntGet(int i) { ++reads; return i > 0 && i < 50 ? &slots[i] : nullptr; }
 void* EntFromHandleStrict(int h) { return EntGet(h - 4096); }
 int EntIndexFromHandle(int h) { return EntFromHandleStrict(h) ? h & 4095 : 0; }
 const char* EntNetClassName(int i) { return i == 40 || i == 42 ? "CTongue" : weapon; }
-void TeamHudFillMeleeStem(int, char* out, int n, bool) { strcpy_s(out, n, melee); }
+void ReadMeleeStem(int, char* out, int n, bool) { strcpy_s(out, n, melee); }
 int EngPlayerForUserID(int id) { return id - 100; }
 bool EngPlayerInfo(int i, PlayerInfo* info) { info->userid = i + 100; return true; }
 void TabPrResolveOffsets() {}

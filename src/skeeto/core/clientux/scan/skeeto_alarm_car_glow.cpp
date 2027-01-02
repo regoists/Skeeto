@@ -1,3 +1,5 @@
+#include "bus/helpers/skeeto_model_lookup.h"
+#include "bus/engine/skeeto_netvars.h"
 #include "clientux/scan/skeeto_alarm_car_glow.h"
 #include "clientux/scan/skeeto_clientux_scan.h"
 #include "clientux/scan/skeeto_outline_slots.h"
@@ -8,7 +10,6 @@
 #include "settings/skeeto_scan_outline_settings.h"
 #include "shared/skeeto_runtime.h"
 #include "shared/skeeto_render_effects.h"
-#include "hud/satellite/skeeto_hud.h"
 
 #include <Windows.h>
 #include <atomic>
@@ -147,7 +148,7 @@ static bool AlarmCarGlowGlassStillArmed(int glassHandle, int carHandle) {
 		return false;
 	short model = 0;
 	if (g_offModelIndex < 0 || !EntRead(glass, g_offModelIndex, &model)) return false;
-	return AlarmCarGlowIsAlarmGlass(TeamHudModelNameInner(model & 0xffff, true));
+	return AlarmCarGlowIsAlarmGlass(ClientModelName(model & 0xffff));
 }
 
 void AlarmCarGlowPump() {
@@ -224,7 +225,7 @@ void AlarmCarGlowPump() {
 		if (!glass || !AlarmCarGlowGlassDrawable(glass)) continue;
 		short model = 0;
 		if (g_offModelIndex < 0 || !EntRead(glass, g_offModelIndex, &model)) continue;
-		const char* path = TeamHudModelNameInner(model & 0xffff, true);
+		const char* path = ClientModelName(model & 0xffff);
 		int parentHandle = 0;
 		if (!EntRead(glass, g_alarmCarMoveParentOff, &parentHandle) || !parentHandle) continue;
 		// Official instance enables ordinary glass the moment the alarm starts.

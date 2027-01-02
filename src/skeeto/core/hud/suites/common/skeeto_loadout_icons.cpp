@@ -17,7 +17,7 @@
 
 namespace hud_suite {
 namespace loadout_icons {
-// Indexed by TeamWep, followed by the separate dual-pistol and melee sprites.
+// Indexed by WeaponKind, followed by the separate dual-pistol and melee sprites.
 constexpr const char* ids[] = {
     "", "pistol", "pistol_magnum", "melee", "chainsaw",
     "smg", "smg_silenced", "smg_mp5",
