@@ -5,7 +5,7 @@
 #include "bus/helpers/skeeto_engine_client.h"
 #include "bus/helpers/skeeto_player_info.h"
 #include "bus/helpers/skeeto_entity.h"
-#include "bus/helpers/skeeto_interfaces.h"
+#include "bus/helpers/skeeto_memread.h"
 #include "bus/helpers/skeeto_event_fields.h"
 #include "bus/skeeto_feature_gate.h"
 #include "shared/skeeto_runtime.h"
@@ -106,13 +106,12 @@ static void TankRockNoticeSampleKind(TankRockNoticeSlot& s) {
 	const int ent = EngPlayerForUserID(s.userId);
 	void* e = ent > 0 ? EntGet(ent) : nullptr;
 	if (!EntReadable(e)) return;
-	if (g_offZombieClass >= 0 && g_offZombieClass <= 0x4000) {
-		const int* zc = (const int*)((const uint8_t*)e + g_offZombieClass);
-		if (!PtrCommitted(zc) || *zc != 8) return;
+	if (g_offZombieClass >= 0 && g_offZombieClass <= skmem::kEntFieldMaxOff) {
+		int zombieClass;
+		if (!EntRead(e, g_offZombieClass, &zombieClass) || zombieClass != 8) return;
 	}
-	const int* seqP = (const int*)((const uint8_t*)e + g_offAnimSequence);
-	if (!PtrCommitted(seqP)) return;
-	const int seq = *seqP;
+	int seq;
+	if (!EntRead(e, g_offAnimSequence, &seq)) return;
 	const int kind = TankRockNoticeKindFromAnim(e, seq);
 	if (!kind) return;
 	s.kind = kind;

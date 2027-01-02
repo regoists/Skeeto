@@ -9,6 +9,7 @@
 #include "settings/skeeto_settings_registry.h"
 #include "settings/skeeto_notice_hud_settings.h"
 #include <cassert>
+#include "test_support/guarded_entity.h"
 #include <cstdarg>
 #include <initializer_list>
 #include <string>
@@ -60,9 +61,9 @@ bool EngDrawingLoading() { return false; }
 int EvInt(void* ev, const char*, int) { return *static_cast<int*>(ev); }
 const char* EvStr(void*, const char*, const char*) { ++queries; return ability; }
 int EngPlayerForUserID(int id) { ++samples; return id; }
-void* EntGet(int) { return entity; }
-bool EntReadable(void* p) { return p == entity; }
-bool PtrCommitted(const void* p) { return p == entity || p == entity + 1; }
+static void* current = entity;
+void* EntGet(int) { return current; }
+bool EntReadable(void* p) { return p == current; }
 static int resolutions;
 void sequence_activity::ResolveOnce() { ++resolutions; }
 sequence_activity::Sample sequence_activity::Read(void*, int seq) { return {seq + 1, false}; }
@@ -225,4 +226,19 @@ int main() {
     assert(!TankRockNoticeAnyLive() && Snapshot() == defaults);
     assert(TankRockNoticeMenuKey(0) && backs == 1 && !TankRockNoticeMenuAdjust(1));
     CheckWrap();
+    GuardedEntity memory;
+    memcpy(memory.data, entity, sizeof(entity));
+    current = memory.data;
+    TankRockNoticeSlot slot{};
+    slot.userId = 22;
+    for (int* field : {&g_offZombieClass, &g_offAnimSequence}) {
+        const int saved = *field;
+        *field = memory.end - 1;
+        TankRockNoticeSampleKind(slot);
+        assert(!slot.kind);
+        *field = saved;
+    }
+    TankRockNoticeSampleKind(slot);
+    assert(slot.kind);
+    current = entity;
 }

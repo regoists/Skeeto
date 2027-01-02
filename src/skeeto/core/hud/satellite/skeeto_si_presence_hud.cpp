@@ -20,7 +20,7 @@
 #include "bus/helpers/skeeto_engine_client.h"
 #include "bus/helpers/skeeto_recv_table.h"
 #include "bus/helpers/skeeto_entity.h"
-#include "bus/helpers/skeeto_interfaces.h"
+#include "bus/helpers/skeeto_infected_players.h"
 #include "bus/skeeto_feature_gate.h"
 #include "shared/skeeto_runtime.h"
 #include "hud/shared/skeeto_hud_finish.h"
@@ -297,22 +297,13 @@ static void SiPresenceHudSampleImpl() {
 		}
 	} else {
 		// Fallback: entity slots (PVS-sensitive).
-		if (g_offTeam < 0 || g_offTeam > 0x4000
-			|| g_offZombieClass < 0 || g_offZombieClass > 0x4000
-			|| g_offLifeState < 0 || g_offLifeState > 0x4000
-			|| g_offIsGhost < 0 || g_offIsGhost > 0x4000) return;
-		for (int i = 1; i <= 32; ++i) {
-			void* e = EntGet(i);
-			if (!EntReadable(e) || !EntNetworkable(i)) continue;
-			const int* team = (const int*)((const uint8_t*)e + g_offTeam);
-			const int* zc = (const int*)((const uint8_t*)e + g_offZombieClass);
-			const uint8_t* life = (const uint8_t*)e + g_offLifeState;
-			const uint8_t* ghost = (const uint8_t*)e + g_offIsGhost;
-			if (!PtrCommitted(team) || !PtrCommitted(zc)
-				|| !PtrCommitted(life) || !PtrCommitted(ghost)) continue;
-			if (*team != 3 || *life != 0 || *ghost != 0) continue;
-			count(*zc);
-		}
+		if (g_offIsGhost < 0 || g_offIsGhost > skmem::kEntFieldMaxOff) return;
+		const bool sampled = VisitLivingInfected([&](int, void* player, int zombieClass) {
+			uint8_t ghost;
+			if (EntRead(player, g_offIsGhost, &ghost) && !ghost) count(zombieClass);
+			return true;
+		});
+		if (!sampled) return;
 	}
 	infectedSample = {now, total, smokers, tanks, true};
 }

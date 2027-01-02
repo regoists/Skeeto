@@ -5,7 +5,8 @@
 #include "bus/helpers/skeeto_engine_client.h"
 #include "bus/helpers/skeeto_engine_view.h"
 #include "bus/helpers/skeeto_event_fields.h"
-#include "bus/helpers/skeeto_interfaces.h"
+#include "bus/helpers/skeeto_infected_players.h"
+#include "bus/helpers/skeeto_memread.h"
 #include "bus/helpers/skeeto_player_info.h"
 #include "bus/skeeto_feature_gate.h"
 #include "bus/skeeto_paint_pawn.h"
@@ -77,25 +78,6 @@ static bool CheckpointDmgWanted() {
 		|| DamageKillHudNeedsSpecialDamage() || CfFeedbackWanted();
 }
 
-static bool CheckpointTankReadPos(int id, void** outEnt, float* outPos) {
-	if (id <= 0 || id > 32) return false;
-	if (!g_entlist || g_offTeam < 0 || g_offZombieClass < 0 || g_offLifeState < 0
-		|| g_offOrigin < 0 || g_offOrigin > 0x4000)
-		return false;
-	void* e = EntGet(id);
-	if (!EntReadable(e) || !EntNetworkable(id)) return false;
-	const int* team = (const int*)((const uint8_t*)e + g_offTeam);
-	const int* zc = (const int*)((const uint8_t*)e + g_offZombieClass);
-	const uint8_t* life = (const uint8_t*)e + g_offLifeState;
-	if (!PtrCommitted(team) || !PtrCommitted(zc) || !PtrCommitted(life)) return false;
-	if (*team != 3 || *zc != 8 || *life != 0) return false;
-	const float* o = (const float*)((const uint8_t*)e + g_offOrigin);
-	if (!PtrCommitted(o)) return false;
-	if (outEnt) *outEnt = e;
-	if (outPos) { outPos[0] = o[0]; outPos[1] = o[1]; outPos[2] = o[2]; }
-	return true;
-}
-
 // Checkpoint totals do not name which Tank was hit. With several alive: HP-bar
 // lock → recent nearby impact → aim cone (min score) → prior cache. Never the
 // lowest entity index just because it appears first.
@@ -105,9 +87,14 @@ static int CheckpointFindAliveTank(void** outEnt, float* outPos) {
 	void* ents[8]{};
 	float poss[8][3]{};
 	int n = 0;
-	for (int i = 1; i <= 32 && n < 8; ++i) {
-		if (!CheckpointTankReadPos(i, &ents[n], poss[n])) continue;
-		ids[n++] = i;
+	if (g_entlist && g_offOrigin >= 0 && g_offOrigin <= skmem::kEntFieldMaxOff) {
+		VisitLivingInfected([&](int slot, void* player, int zombieClass) {
+			if (zombieClass == 8 && EntReadBlock(player, g_offOrigin, poss[n], sizeof(poss[n]))) {
+				ids[n] = slot;
+				ents[n++] = player;
+			}
+			return n < 8;
+		});
 	}
 	if (n <= 0) {
 		g_ckptTankCachedId = 0;
@@ -185,16 +172,15 @@ static bool CheckpointWitchReadPos(int id, float (&outPos)[3]) {
 	if (!IsWitchClass(EntNetClassName(id))) return false;
 	void* e = EntGet(id);
 	if (!EntReadable(e)) return false;
-	if (g_offLifeStateCommon >= 0 && g_offLifeStateCommon <= 0x4000) {
-		const uint8_t* life = (const uint8_t*)e + g_offLifeStateCommon;
-		if (!PtrCommitted(life) || *life != 0) return false;
+	if (g_offLifeStateCommon >= 0 && g_offLifeStateCommon <= skmem::kEntFieldMaxOff) {
+		uint8_t life;
+		if (!EntRead(e, g_offLifeStateCommon, &life) || life != 0) return false;
 	}
-	const int orgOff = (g_offOriginCommon >= 0 && g_offOriginCommon <= 0x4000)
+	const int orgOff = (g_offOriginCommon >= 0 && g_offOriginCommon <= skmem::kEntFieldMaxOff)
 		? g_offOriginCommon : g_offOrigin;
-	if (orgOff < 0 || orgOff > 0x4000) return false;
-	const float* o = (const float*)((const uint8_t*)e + orgOff);
-	if (!PtrCommitted(o)) return false;
-	memcpy(outPos, o, sizeof(outPos));
+	float origin[3];
+	if (!EntReadBlock(e, orgOff, origin, sizeof(origin))) return false;
+	memcpy(outPos, origin, sizeof(origin));
 	return true;
 }
 
@@ -250,19 +236,18 @@ void CheckpointDamagePaintPump() {
 	if (!EntReadable(me)) { CheckpointDmgResetSample(); return; }
 	WitchHpApplyPending();
 
-	int tankDmg = -1, witchDmg = -1;
-	if (g_offCheckpointDamageToTank >= 0 && g_offCheckpointDamageToTank <= 0x4000) {
-		int* p = (int*)((uint8_t*)me + g_offCheckpointDamageToTank);
-		if (!PtrCommitted(p)) return;
-		tankDmg = *p;
-		if (tankDmg < 0 || tankDmg > 1000000) return;
-	}
-	if (g_offCheckpointDamageToWitch >= 0 && g_offCheckpointDamageToWitch <= 0x4000) {
-		int* p = (int*)((uint8_t*)me + g_offCheckpointDamageToWitch);
-		if (!PtrCommitted(p)) return;
-		witchDmg = *p;
-		if (witchDmg < 0 || witchDmg > 1000000) return;
-	}
+	// One counter can be absent. A failed read of a present counter must
+	// leave the previous pair intact so the next delta still includes it.
+	auto readTotal = [me](int offset, int& value) {
+		if (offset < 0 || offset > skmem::kEntFieldMaxOff) {
+			value = -1;
+			return true;
+		}
+		return EntRead(me, offset, &value) && value >= 0 && value <= 1000000;
+	};
+	int tankDmg, witchDmg;
+	if (!readTotal(g_offCheckpointDamageToTank, tankDmg) ||
+		!readTotal(g_offCheckpointDamageToWitch, witchDmg)) return;
 
 	if (!g_ckptDmgHaveSample) {
 		g_ckptDmgTankLast = tankDmg;

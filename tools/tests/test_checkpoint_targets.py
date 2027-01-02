@@ -9,6 +9,8 @@ from test_support.harness import block, compile_run
 
 SOURCE = r'''
 #include <Windows.h>
+#include "bus/helpers/skeeto_infected_players.h"
+#include "test_support/guarded_entity.h"
 #include <atomic>
 #include <cassert>
 #include <cmath>
@@ -21,24 +23,30 @@ static DWORD now=1000;
 #define GetTickCount() (::now)
 struct Pawn { int tankDamage,witchDamage,team,zc,life; float origin[3]; bool witch; };
 static Pawn world[2048];
-static int g_offCheckpointDamageToTank=offsetof(Pawn,tankDamage), g_offCheckpointDamageToWitch=offsetof(Pawn,witchDamage);
-static int g_offTeam=offsetof(Pawn,team), g_offZombieClass=offsetof(Pawn,zc), g_offLifeState=offsetof(Pawn,life);
-static int g_offOrigin=offsetof(Pawn,origin), g_offOriginCommon=g_offOrigin, g_offLifeStateCommon=g_offLifeState;
-static int g_offMaxHealth=-1, g_offIsIncapacitated=-1;
-static bool g_engine=true, g_entlist=true, host=true, active=true;
+int g_offCheckpointDamageToTank=offsetof(Pawn,tankDamage), g_offCheckpointDamageToWitch=offsetof(Pawn,witchDamage);
+int g_offTeam=offsetof(Pawn,team), g_offZombieClass=offsetof(Pawn,zc), g_offLifeState=offsetof(Pawn,life);
+int g_offOrigin=offsetof(Pawn,origin), g_offOriginCommon=g_offOrigin, g_offLifeStateCommon=g_offLifeState;
+int g_offMaxHealth=-1, g_offIsIncapacitated=-1;
+void* g_entlist=world;
+static bool g_engine=true, host=true, active=true;
 static std::atomic_bool g_run{true};
 #include "bus/skeeto_paint_pawn.h"
 static PaintLocalPawn testPawn{{1}, {-1}, {-1}, {-1}};
 const PaintLocalPawn& g_paintPawn = testPawn;
 static int entityReads, classReads, eyeReads, userLookups, healthReads, hostWitch;
-static void* EntGet(int i) { ++entityReads; assert(i>0 && i<2048); return &world[i]; }
-static bool EntReadable(void* e) { return e!=nullptr; }
-static bool EntNetworkable(int) { return true; }
-static bool PtrCommitted(const void* p) { return p!=nullptr; }
+static int boundarySlot;
+static void* boundaryEntity;
+void* EntGet(int i) {
+    ++entityReads;
+    assert(i>0 && i<2048);
+    return boundarySlot == i ? boundaryEntity : &world[i];
+}
+bool EntReadable(void* e) { return e!=nullptr; }
+void* EntNetworkable(int i) { return &world[i]; }
 static int EngPlayerForUserID(int id) { ++userLookups; return id-100; }
-static const char* EntNetClassName(int id) { ++classReads; return world[id].witch ? "Witch" : "Other"; }
-static bool IsWitchClass(const char* name) { return !strcmp(name,"Witch"); }
-static bool IsCommonInfectedClass(const char* name) { return IsWitchClass(name); }
+const char* EntNetClassName(int id) { ++classReads; return world[id].witch ? "Witch" : "Other"; }
+bool IsWitchClass(const char* name) { return !strcmp(name,"Witch"); }
+bool IsCommonInfectedClass(const char* name) { return IsWitchClass(name); }
 static bool aim;
 static bool LocalEyePos(float* out) { ++eyeReads; out[2]=40; return aim; }
 static void EngGetViewAngles(float*) { assert(aim); }
@@ -135,8 +143,6 @@ static void dispatch(const char* n, Event event={}) {
 
 struct PlayerInfo { int userid; };
 static bool EngPlayerInfo(int,PlayerInfo*) { return false; }
-template<class T> bool EntRead(void*,int,T*) { return false; }
-static bool EntReadBlock(void* e,int off,void* out,size_t len) { memcpy(out,(char*)e+off,len); return true; }
 static bool BossDmgBoardListenWanted() { return false; }
 static void BossDmgBoardListenSpawn(bool,int) {}
 static void BossDmgBoardListenDamage(bool,int,int,int,int) {}
@@ -177,6 +183,58 @@ static void sample(int tank, int witch) {
     entityReads=classReads=eyeReads=0; tankHit=witchHit=-1;
     CheckpointDamagePaintPump();
 }
+static void PartialFields() {
+    GuardedEntity memory;
+    Pawn pawn{};
+    pawn.team=3; pawn.zc=8; pawn.tankDamage=12; pawn.witchDamage=14;
+    memcpy(memory.data, &pawn, sizeof(pawn));
+    boundaryEntity=memory.data;
+    memset(world, 0, sizeof(world));
+    CheckpointDmgResetMap();
+    float position[]={1,2,3};
+    boundarySlot=2;
+    for (int* field : {&g_offTeam, &g_offZombieClass, &g_offOrigin}) {
+        const int saved=*field;
+        *field=memory.end-2;
+        assert(!CheckpointFindAliveTank(nullptr, position));
+        *field=saved;
+    }
+    assert(CheckpointFindAliveTank(nullptr, nullptr)==2);
+    boundarySlot=101;
+    world[101].witch=true;
+    g_offOriginCommon=memory.end-8;
+    assert(!CheckpointWitchReadPos(101, position));
+    assert(position[0]==1 && position[1]==2 && position[2]==3);
+    g_offOriginCommon=g_offOrigin;
+    assert(CheckpointWitchReadPos(101, position));
+
+    boundarySlot=1;
+    g_optClientDmgNum=active=true;
+    g_offCheckpointDamageToTank=offsetof(Pawn,tankDamage);
+    g_offCheckpointDamageToWitch=offsetof(Pawn,witchDamage);
+    sample(0,0);
+    assert(g_ckptDmgTankLast==12 && g_ckptDmgWitchLast==14);
+    pawn.tankDamage=23; pawn.witchDamage=28;
+    memcpy(memory.data, &pawn, sizeof(pawn));
+    for (int* field : {&g_offCheckpointDamageToTank, &g_offCheckpointDamageToWitch}) {
+        const int saved=*field;
+        *field=memory.end-1;
+        sample(0,0);
+        assert(g_ckptDmgTankLast==12 && g_ckptDmgWitchLast==14 && tankHit==-1 && witchHit==-1);
+        *field=saved;
+    }
+    sample(0,0);
+    assert(g_ckptDmgTankLast==23 && g_ckptDmgWitchLast==28);
+    g_offCheckpointDamageToWitch=-1;
+    sample(0,0);
+    assert(g_ckptDmgTankLast==23 && g_ckptDmgWitchLast==28);
+    CheckpointDmgResetSample();
+    sample(0,0);
+    assert(g_ckptDmgTankLast==23 && g_ckptDmgWitchLast==-1);
+    boundarySlot=0;
+    boundaryEntity=nullptr;
+}
+
 int main() {
     world[101].witch=world[102].witch=world[103].witch=true;
     for(int i:{2,7}) { world[i].team=3; world[i].zc=8; }
@@ -263,13 +321,14 @@ int main() {
     sample(0,10); assert(witchHit==102 && hitPos[0]==20 && !hitPos[1] && classReads==8 && eyeReads==1);
     world[102].origin[2]=8;
     sample(0,10); assert(witchHit==102 && hitPos[2]==8 && classReads==1 && !eyeReads);
-    g_entlist=false; sample(0,10); assert(!witchHit && !classReads && eyeReads==1);
-    g_entlist=true; checkHost(102);
+    g_entlist=nullptr; sample(0,10); assert(!witchHit && !classReads && eyeReads==1);
+    g_entlist=world; checkHost(102);
     for(int i=2;i<=10;++i) { world[i].team=3; world[i].zc=8; }
     dispatch("tank_spawn",{-1,0,110});
     sample(1,0); assert(tankHit==2 && entityReads==10); // local + 1..9, capped at eight Tanks
     g_offCheckpointDamageToTank=g_offCheckpointDamageToWitch=-1;
     sample(1,1); assert(!entityReads && !classReads && !eyeReads);
+    PartialFields();
 }
 '''
 

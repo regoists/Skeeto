@@ -20,6 +20,7 @@ def main():
     globals=source[source.index("struct ThrowNoticeProp {"):source.index("bool g_optCfThrowVoice = false;")]
     fixture=r'''#define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include "bus/helpers/skeeto_infected_players.h"
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
@@ -29,7 +30,7 @@ def main():
 #include <intrin.h>
 #include "settings/skeeto_settings_fields.cpp"
 #include "test_support/settings_capture.h"
-namespace skmem { static unsigned faults=0; static void NoteFault(uintptr_t) { ++faults; } }
+static bool PtrCommitted(const void* p) { return skmem::Probe(p); }
 struct ClientClass {};
 '''+f'#include "{recv_header}"\n'+globals+function(source,"static void ThrowNoticeRecv(const void* data,")+"\n"+function(source,"static void ThrowNoticePatch(bool wanted)")+r'''
 static unsigned nativeCalls=0;
@@ -54,7 +55,7 @@ int main(){
     ThrowNoticePatch(false);require(*slot==Native&&!g_throwNoticeWanted,"off restores native proxy and disables publication");
     auto count=g_throwNoticeQueued;ThrowNoticeRecv(&data,nullptr,&out);require(g_throwNoticeQueued==count,"no publication after off");
     ThrowNoticePatch(true);*slot=Foreign;ThrowNoticePatch(false);
-    require(*slot==Foreign&&skmem::faults==1,"foreign proxy is preserved and conflict is observable");
+    require(*slot==Foreign&&skmem::g_faults.load()==1,"foreign proxy is preserved and conflict is observable");
     std::puts("PASS throwable receive: native passthrough, bounds, invalid owner, nonblocking queue, disable, foreign ownership");
 }
 '''
@@ -63,12 +64,12 @@ int main(){
     laser_globals=laser_source[laser_start:laser_source.index("void LaserRoundSetUpgradeClass", laser_start)]
     fixture+=r'''
 static DWORD fakeNow=10000;static unsigned checks=0;static int liveIndex=0;
-static void* g_engine=reinterpret_cast<void*>(1);static void* g_entlist=reinterpret_cast<void*>(1);
+static void* g_engine=reinterpret_cast<void*>(1);void* g_entlist=reinterpret_cast<void*>(1);
 static std::atomic<bool> g_run{true},g_paintInGame{false},g_paintLoading{false};
 #include "test_support/hud_visibility.h"
-static int g_offModelIndex=320,g_offEffects=224,g_offOwnerEntity=312;
+int g_offModelIndex=320,g_offEffects=224,g_offOwnerEntity=312;
 static bool SkeetoFeaturesOn(){return true;}
-static int EntHighestIndex(){return 256;}
+int EntHighestIndex(){return 256;}
 static bool LaserRoundLiveSight(int index){++checks;return index==liveIndex;}
 #define GetTickCount() fakeNow
 static int LaserRoundModelKey(){return 274;}
@@ -119,19 +120,19 @@ static ClientClass upgradeClass{},otherClass{};static ClientClass* candidateClas
 static int candidateModel=274,candidateEffects=0;static unsigned candidateOwner=~0u;
 static bool candidateExists=true,candidateReadable=true;static unsigned candidateReads=0;
 static constexpr int kEfNoDraw=32;
-static ClientClass* EntClientClass(int){return candidateClass;}
+ClientClass* EntClientClass(int){return candidateClass;}
 struct FallbackPlayer {int team;int zombieClass;uint8_t life;uint8_t ghost;};
 static FallbackPlayer fallback[33]{};
 static bool fallbackActive=false;
-static void* EntGet(int slot){
+void* EntGet(int slot){
     if(fallbackActive)return slot>=1&&slot<=32&&fallback[slot].team?&fallback[slot]:nullptr;
     return candidateExists?&candidateModel:nullptr;
 }
-template<class T> static bool EntRead(void*,int offset,T* out){
+template<class T> static bool CandidateRead(void*,int offset,T* out){
     ++candidateReads;if(!candidateReadable)return false;
     *out=static_cast<T>(offset==g_offModelIndex?candidateModel:offset==g_offEffects?candidateEffects:candidateOwner);return true;
 }
-'''+function(laser_source,"static bool LaserRoundLiveSight(int index) {").replace("LaserRoundLiveSight(","ProductionLaserRoundLiveSight(")
+'''+function(laser_source,"static bool LaserRoundLiveSight(int index) {").replace("LaserRoundLiveSight(","ProductionLaserRoundLiveSight(").replace("EntRead(", "CandidateRead(")
     fixture+=r'''
 static void CandidateTests(){
     g_laserUpgradeClass=&upgradeClass;g_laserModelKey=274;
@@ -156,11 +157,10 @@ static struct { int witchValue = -1; } commonPresence;
 static std::atomic_bool g_siPresenceResetPending{false};
 static void SiPresenceCommonReset() {}
 static void SiPresenceCommonClearDeaths() {}
-static int g_offTeam=offsetof(FallbackPlayer,team),g_offZombieClass=offsetof(FallbackPlayer,zombieClass);
-static int g_offLifeState=offsetof(FallbackPlayer,life),g_offIsGhost=offsetof(FallbackPlayer,ghost);
-static bool EntReadable(void* entity){return entity!=nullptr;}
-static void* EntNetworkable(int slot){return EntGet(slot);}
-static bool PtrCommitted(const void* address){return address!=nullptr;}
+int g_offTeam=offsetof(FallbackPlayer,team),g_offZombieClass=offsetof(FallbackPlayer,zombieClass);
+int g_offLifeState=offsetof(FallbackPlayer,life),g_offIsGhost=offsetof(FallbackPlayer,ghost);
+bool EntReadable(void* entity){return entity!=nullptr;}
+void* EntNetworkable(int slot){return EntGet(slot);}
 static bool EngInGame(){return g_paintInGame.load();}static bool EngDrawingLoading(){return g_paintLoading.load();}
 static bool playerResourceAvailable=true;
 static int slots[33][5]{};
@@ -194,7 +194,7 @@ bool TabPrRead(void*,TabPrField field,int slot,int* out){*out=slots[slot][TabPrF
     fixture+=resource[cache_begin:cache_end]
     fixture+=r'''
 static int resourceIndex=0, resourceQueries=0;
-static const char* EntNetClassName(int slot){
+const char* EntNetClassName(int slot){
     ++resourceQueries;
     return slot==resourceIndex?"CTerrorPlayerResource":"CBaseEntity";
 }
@@ -272,9 +272,9 @@ int main(){
     require(!g_laserPendingAny,"bounded notification flood drains without losing its tail");
     g_optLaserRoundNotice=false;before=checks;LaserRoundNoticeTick();require(!g_laserRoundShowUntil&&checks==before,"off has no scan or visible residue");
     require(*slot==NativeModel&&!g_laserModelWanted,"off restores model receive proxy");
-    const unsigned faultsBeforeLaser=skmem::faults;
-    LaserRoundPatch(true);*slot=Foreign;LaserRoundPatch(false);require(*slot==Foreign&&skmem::faults==faultsBeforeLaser+1,"foreign model proxy is preserved");
-    LaserRoundPatch(false);require(skmem::faults==faultsBeforeLaser+1&&!g_laserModelWanted,"lost ownership cannot retry restoration every Paint");
+    const unsigned faultsBeforeLaser=skmem::g_faults.load();
+    LaserRoundPatch(true);*slot=Foreign;LaserRoundPatch(false);require(*slot==Foreign&&skmem::g_faults.load()==faultsBeforeLaser+1,"foreign model proxy is preserved");
+    LaserRoundPatch(false);require(skmem::g_faults.load()==faultsBeforeLaser+1&&!g_laserModelWanted,"lost ownership cannot retry restoration every Paint");
     *slot=NativeModel;g_optLaserRoundNotice=true;g_laserRoundInGame=true;fakeNow=0xfffffff0u;
     LaserRoundRequestArm();LaserRoundNoticeTick();g_laserRoundPhase=2;g_laserRoundArmAt=fakeNow-300u;liveIndex=100;data.objectId=100;
     LaserRoundModelRecv(&data,nullptr,&out);LaserRoundNoticeTick();require(g_laserRoundShowUntil,"notice arms across tick rollover");
