@@ -1,16 +1,10 @@
 #include "nativeui/skeeto_nativeui_commands.h"
 #include "bus/helpers/skeeto_engine_commands.h"
 #include "bus/commands/skeeto_skcmd_helpers.h"
-#include "settings/skeeto_settings_save_schedule.h"
 #include "settings/skeeto_nativeui_settings.h"
 #include <Windows.h>
 #include <cstdio>
 #include <cstring>
-
-static void NativeUiChanged(int target, const sknativeui::Config& c) {
-	NativeUiStore(target, c);
-	RequestDeferredSettingsSave(GetTickCount() + 400);
-}
 
 static void NativeUiCommand(int* cmd,int target) {
     using namespace sknativeui;
@@ -46,7 +40,7 @@ static void NativeUiCommand(int* cmd,int target) {
             }
         }
     }
-    if(changed){NativeUiChanged(target,c);ConEcho("[Skeeto] Native UI settings updated; native controls update on Paint.");return;}
+    if(changed){NativeUiApplyEdit(target,c);ConEcho("[Skeeto] Native UI settings updated; native controls update on Paint.");return;}
     char line[256]{};const char* name=target?"skeeto_console_ui":"skeeto_chat_ui";
     snprintf(line,sizeof(line),"%s: on | off | reset | set <key> <integer> | color <target> R G B",name);ConEcho(line);
     ConEcho("[Skeeto] Colors: text, input, background, input_background, survivor/infected (chat), developer/title_text/title_background (console).");

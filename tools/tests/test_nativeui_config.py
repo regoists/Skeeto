@@ -7,7 +7,6 @@ import shutil
 import subprocess
 import tempfile
 import sys
-from test_nativeui_chat_binding import definition
 
 ROOT = Path(__file__).resolve().parents[2]
 from skeeto_core_paths import CORE, locate
@@ -42,83 +41,114 @@ def main():
             coverage += "++seen[Y]; // Y is edited with X on the position subpage.\n"
         coverage += f"for(int f=0;f<Count;++f)assert(seen[f] == (Applies((Field)f,{target})?1:0));\n}}\n"
         coverage += f"assert({len(visible)} <= 27);\n"
-    step = definition(menu, "NativeUiMenuStep")
     source = r'''
-#include "nativeui/skeeto_nativeui_config.h"
-#include <cassert>
-#include "settings/skeeto_nativeui_settings.h"
+#include "nativeui/skeeto_nativeui_game_menu.h"
+#include "nativeui/skeeto_nativeui_commands.h"
+#include "settings/skeeto_settings_registry.h"
 #include "test_support/settings_capture.h"
-struct NativeUiMenuItem {sknativeui::Field field;};
-static int g_nativeUiMenuSelection[2]{},g_menuPage=0,g_menuSub=2;
-static void MenuNavigate(int page, int sub = 0, int = -1, int = -2) { g_menuPage = page; g_menuSub = sub; }
-static constexpr int kMenuPageChatUiPosition=133;
-static sknativeui::Field testField=sknativeui::X;
-static const NativeUiMenuItem* NativeUiMenuItemAt(int,int){static NativeUiMenuItem item;item.field=testField;return &item;}
-static constexpr int kMenuItemsPerPage = 9;
-static int choice;
-static bool MenuSelectChoice(int digit){choice=digit;return true;}
+#include <cassert>
+#include <initializer_list>
 
-static void NativeUiChanged(int target,const sknativeui::Config& c){NativeUiStore(target,c);}
-#ifndef _countof
-#define _countof(x) (sizeof(x)/sizeof((x)[0]))
-#endif
-MENU_STEP
+int g_menuPage=0,g_menuSub=2;
+void MenuNavigate(int page, int sub, int, int) { g_menuPage=page;g_menuSub=sub; }
+static int choice;
+int MenuChoiceDigit() { return choice; }
+bool MenuSelectChoice(int digit) { choice=digit;return true; }
+static unsigned saves;
+void RequestDeferredSettingsSave(std::uint32_t) { ++saves; }
+static std::initializer_list<const char*> words;
+int CmdArgC(const int*) { return (int)words.size(); }
+const char* CmdArg(const int*,int i) { return i >= 0 && i < (int)words.size() ? words.begin()[i] : ""; }
+void ConEcho(const char*) {}
+static void Command(int target,std::initializer_list<const char*> args) {
+    words=args;
+    if(target) SkCmd_ConsoleUi(nullptr);
+    else SkCmd_ChatUi(nullptr);
+}
+static int RowFor(int target,sknativeui::Field field) {
+    for(int i=0;i<NativeUiMenuCount(target);++i)
+        if(NativeUiMenuItemAt(target,i)->field==field)return i;
+    assert(false);
+    return -1;
+}
+static int Step(int target,sknativeui::Field field,int delta,bool clicked) {
+    const int index=RowFor(target,field);
+    NativeUiMenuStep(target,index,delta,clicked);
+    return index%kMenuItemsPerPage+1;
+}
 int main() {
     using namespace sknativeui;
     const Field alphaFields[]={BgAlpha,InputBgAlpha};
     for(int target=0;target<2;++target){
         for(Field alpha:alphaFields){
-            NativeUiStore(target,Defaults(target));testField=alpha;
+            NativeUiApplyEdit(target,Defaults(target));
             const int before=NativeUiConfig(target).v[alpha];
-            NativeUiMenuStep(target,0,1,false);
+            Step(target,alpha,1,false);
             assert(NativeUiConfig(target).v[alpha]==before+5);
-            NativeUiMenuStep(target,0,-1,false);
+            Step(target,alpha,-1,false);
             assert(NativeUiConfig(target).v[alpha]==before);
         }
     }
-    NativeUiLoadDefaults();testField=X;
+    SkeetoSettingsResetAll();
     assert(NativeUiConfig(0).v[AlphaStep]==5 && NativeUiConfig(1).v[AlphaStep]==5);
-    Config custom=NativeUiConfig(0);custom.v[AlphaStep]=10;NativeUiStore(0,custom);
+    Config custom=NativeUiConfig(0);custom.v[AlphaStep]=10;NativeUiApplyEdit(0,custom);
     assert(NativeUiConfig(1).v[AlphaStep]==5);
     for(int target=0;target<2;++target){
         const int step=target?5:10;
         for(Field alpha:alphaFields){
-            testField=alpha;const int before=NativeUiConfig(target).v[alpha];
-            NativeUiMenuStep(target,0,1,true);assert(NativeUiConfig(target).v[alpha]==before);
-            NativeUiMenuStep(target,0,1,false);assert(NativeUiConfig(target).v[alpha]==before+step);
-            NativeUiMenuStep(target,0,-1,false);assert(NativeUiConfig(target).v[alpha]==before);
-            auto bounded=NativeUiConfig(target);bounded.v[alpha]=99;NativeUiStore(target,bounded);
-            NativeUiMenuStep(target,0,1,false);assert(NativeUiConfig(target).v[alpha]==100);
-            bounded.v[alpha]=1;NativeUiStore(target,bounded);
-            NativeUiMenuStep(target,0,-1,false);assert(NativeUiConfig(target).v[alpha]==0);
+            const int before=NativeUiConfig(target).v[alpha];
+            Step(target,alpha,1,true);assert(NativeUiConfig(target).v[alpha]==before);
+            Step(target,alpha,1,false);assert(NativeUiConfig(target).v[alpha]==before+step);
+            Step(target,alpha,-1,false);assert(NativeUiConfig(target).v[alpha]==before);
+            auto bounded=NativeUiConfig(target);bounded.v[alpha]=99;NativeUiApplyEdit(target,bounded);
+            Step(target,alpha,1,false);assert(NativeUiConfig(target).v[alpha]==100);
+            bounded.v[alpha]=1;NativeUiApplyEdit(target,bounded);
+            Step(target,alpha,-1,false);assert(NativeUiConfig(target).v[alpha]==0);
         }
-        testField=FontSize;const int font=NativeUiConfig(target).v[FontSize];
-        NativeUiMenuStep(target,0,1,false);assert(NativeUiConfig(target).v[FontSize]==font+1);
-        testField=AlphaStep;NativeUiMenuStep(target,0,1,false);assert(NativeUiConfig(target).v[AlphaStep]==step+1);
-        testField=Count;NativeUiMenuStep(target,0,1,true);
+        const int font=NativeUiConfig(target).v[FontSize];
+        Step(target,FontSize,1,false);assert(NativeUiConfig(target).v[FontSize]==font+1);
+        Step(target,AlphaStep,1,false);assert(NativeUiConfig(target).v[AlphaStep]==step+1);
+        Step(target,Count,1,true);
         assert(NativeUiConfig(target).v[AlphaStep]==5 && NativeUiConfig(target).v[BgAlpha]==70);
     }
     const Field choices[] = {FontFace, Text};
     for (Field option : choices) {
-        testField=option;
         const int before=NativeUiConfig(0).v[option];
         choice=0;
-        NativeUiMenuStep(0,0,1,true);
-        assert(choice==1 && NativeUiConfig(0).v[option]==before);
-        NativeUiMenuStep(0,0,-1,false);
+        const auto prior=saves;
+        const int digit=Step(0,option,1,true);
+        assert(choice==digit && NativeUiConfig(0).v[option]==before && saves==prior);
+        Step(0,option,-1,false);
+        assert(saves==prior+1);
         assert(NativeUiConfig(0).v[option]!=before);
     }
-    NativeUiLoadDefaults();testField=X;
+    SkeetoSettingsResetAll();
     const auto beforeEdit=NativeUiConfig(0);
-    NativeUiMenuStep(0,17,1,true);
+    const auto beforeNavigation=saves;
+    const int row=RowFor(0,X);
+    MenuNavigate(kMenuPageChatUi,row/kMenuItemsPerPage);
+    assert(NativeUiPagesMenuKey(row%kMenuItemsPerPage+1));
     assert(g_menuPage==kMenuPageChatUiPosition && g_menuSub==0);
-    NativeUiMenuStep(0,17,1,false);
-    assert(NativeUiConfig(0).v[X]==beforeEdit.v[X]);
+    assert(NativeUiPagesMenuKey(0));
+    assert(g_menuPage==kMenuPageChatUi && g_menuSub==row/kMenuItemsPerPage);
+    Step(0,X,1,false);
+    assert(NativeUiConfig(0).v[X]==beforeEdit.v[X] && saves==beforeNavigation);
+    Command(0,{"chat","color","text","0","128","255"});
+    assert(NativeUiConfig(0).v[Text]==0x0080ff && saves==beforeNavigation+1);
+    Command(1,{"console","set","alpha_step","10"});
+    assert(NativeUiConfig(1).v[AlphaStep]==10 && saves==beforeNavigation+2);
+    const auto beforeInvalid=g_nativeUiRevision[1].load();
+    for(auto invalid:{"","0","-1","101","12x"," 3 ","987654321012345"})
+        Command(1,{"console","set","alpha_step",invalid});
+    Command(1,{"console","color","text","255","10","256"});
+    Command(1,{"console","color","text","0","10"});
+    assert(NativeUiConfig(1).v[AlphaStep]==10 && saves==beforeNavigation+2);
+    assert(g_nativeUiRevision[1].load()==beforeInvalid);
     auto revision0=g_nativeUiRevision[0].load(),revision1=g_nativeUiRevision[1].load();
-    Config onlyConsole=NativeUiConfig(1);onlyConsole.v[Enabled]=1;NativeUiStore(1,onlyConsole);
+    Config onlyConsole=NativeUiConfig(1);onlyConsole.v[Enabled]=1;NativeUiApplyEdit(1,onlyConsole);
     assert(g_nativeUiRevision[0].load()==revision0 && g_nativeUiRevision[1].load()==revision1+1);
     assert(g_nativeUiWanted.load()==2 && !NativeUiConfig(0).v[Enabled]);
-    NativeUiLoadDefaults();assert(g_nativeUiWanted.load()==0);
+    SkeetoSettingsResetAll();assert(g_nativeUiWanted.load()==0);
     Config chat = Defaults(0), console = Defaults(1);
     assert(ReadLine(chat,0,"chat_ui_alpha_step=8") && chat.v[AlphaStep]==8);
     assert(ReadLine(console,1,"console_ui_alpha_step=12") && console.v[AlphaStep]==12 && chat.v[AlphaStep]==8);
@@ -163,9 +193,14 @@ int main() {
     while (fgets(line, sizeof(line), f)) assert(ReadLine(restored, 0, line));
     fclose(f);
     for (int i=0;i<Count;++i) assert(chat.v[i] == restored.v[i]);
-    NativeUiStore(0,chat);NativeUiStore(1,console);
-    f=tmpfile();assert(f);snapshot.Reset();NativeUiSave(snapshot);assert(WriteSnapshotForFixture(f, snapshot));rewind(f);NativeUiLoadDefaults();
-    while(fgets(line,sizeof(line),f))assert(NativeUiLoadLine(line));
+    NativeUiApplyEdit(0,chat);NativeUiApplyEdit(1,console);
+    f=tmpfile();assert(f);snapshot.Reset();assert(SkeetoSettingsSaveAll(snapshot));assert(WriteSnapshotForFixture(f, snapshot));rewind(f);SkeetoSettingsResetAll();
+    const auto beforeLoad=saves;
+    while(fgets(line,sizeof(line),f))SkeetoSettingsLoadLine(line);
+    assert(beforeLoad==saves);
+    static SkeetoSettingsSnapshot roundTrip;
+    assert(SkeetoSettingsSaveAll(roundTrip));
+    assert(roundTrip.Size()==snapshot.Size() && !memcmp(roundTrip.Data(),snapshot.Data(),snapshot.Size()));
     fclose(f);
     assert(NativeUiConfig(0).v[AlphaStep]==8 && NativeUiConfig(1).v[AlphaStep]==12);
     chat.v[X]=99; chat.v[Y]=100; chat.v[Width]=100; chat.v[Height]=100;
@@ -177,7 +212,6 @@ int main() {
     assert(Pack(0x112233, 0) == 0x00332211u);
 }
 '''
-    source=source.replace("MENU_STEP",step)
     with tempfile.TemporaryDirectory(prefix="skeeto-nativeui-") as directory:
         cpp = Path(directory) / "config.cpp"
         exe = Path(directory) / "config.exe"
@@ -185,13 +219,15 @@ int main() {
         cpp.write_text(source, encoding="utf-8")
         registry = locate("skeeto_settings_registry.cpp")
         state = locate("skeeto_nativeui_state.cpp")
+        commands = locate("skeeto_nativeui_commands.cpp")
+        fields = locate("skeeto_settings_fields.cpp")
         if os.name == "nt":
-            compile_cpp([cpp, state, registry, locate("skeeto_settings_fields.cpp")], exe, flags=CPP17, includes=[CORE])
+            compile_cpp([cpp, state, commands, registry, fields], exe, flags=CPP17, includes=[CORE])
         else:
             compiler = shutil.which("g++") or shutil.which("clang++")
             assert compiler, "C++ compiler required"
             subprocess.run([compiler, "-std=c++17", "-I", str(CORE), str(cpp),
-                            str(state), str(registry), "-o", str(exe)], check=True)
+                            str(state), str(commands), str(registry), str(fields), "-o", str(exe)], check=True)
         subprocess.run([str(exe)], check=True)
     print("native UI config: defaults, isolation, validation, round trip, bounds and alpha passed")
 
