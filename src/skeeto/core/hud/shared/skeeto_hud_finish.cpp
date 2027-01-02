@@ -1,6 +1,6 @@
 #include "hud/shared/skeeto_hud_finish.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
-#include "bus/helpers/skeeto_hud_mat_cache.h"
+#include "bus/helpers/skeeto_surface_textures.h"
 #include "hud/ammo/skeeto_overlay_window.h"
 #include <algorithm>
 #include <cmath>

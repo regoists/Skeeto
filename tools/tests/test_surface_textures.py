@@ -7,17 +7,13 @@ from test_support.harness import CORE, CPP17, block, check_fixture, compile_cpp,
 
 
 def production():
-    surface = (CORE / "bus/helpers/skeeto_surf_helpers.cpp").read_text(encoding="utf-8-sig")
+    surface = (CORE / "bus/helpers/skeeto_surface_textures.cpp").read_text(encoding="utf-8-sig")
     texture = (CORE / "view/skeeto_xhair_texture.cpp").read_text(encoding="utf-8-sig")
+    # Keep the real SEH, allocation budgets, cache and draw calls. Stub the
+    # assembly upload and engine interfaces at their original boundaries.
     return "\n".join((
-        surface[surface.index("HudMatCache g_hudMat["):surface.index("static void SurfHudMatQuerySize(")],
-        surface[surface.index("bool SurfTryTextureSize("):surface.index("SurfRgbaTextureFactory SurfFind")],
-        block(surface, r"^bool SurfTryUploadRgba\("),
-        block(surface, r"^static unsigned HudMatNameHash\("),
-        block(surface, r"^static void HudMatIndexOne\("),
-        block(surface, r"^void HudMatRebuildHot\("),
-        block(surface, r"^static void HudMatInvalidateAt\("),
-        block(surface, r"^static void HudMatRetireAfterDrawFault\(int id\) \{"),
+        surface[surface.index("constexpr int kHudMatMax"):surface.index("void __declspec(noinline) SurfSetTextureRGBA(")],
+        surface[surface.index("bool SurfTryUploadRgba("):],
         texture[texture.index("unsigned int g_texXhairInvalidations"):texture.index("struct TexXhairCategory {")],
         block(texture, r"^static bool TexXhairMissingLatched\("),
         block(texture, r"^static void TexXhairRememberMissing\("),
@@ -27,6 +23,7 @@ def production():
 
 FIXTURE = r"""
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "bus/helpers/skeeto_surface_textures.h"
 #include "bus/helpers/skeeto_hud_mat_cache.h"
 #include "view/skeeto_xhair_style.h"
 #include "view/skeeto_xhair_texture.h"
@@ -39,12 +36,13 @@ static DWORD clockTick = 10;
 #define GetTickCount() clockTick
 static bool allowed = true, available = true, third, suppressed;
 static int flushes, probes, missingLogs, creates, draws, binds, queries, faultQueries;
-static bool failSet, failDraw, failBind;
+static bool failSet, failDraw, failBind, failCreate, fileMissing;
+static int fileChecks, missingSlot;
 static int left, top, right, bottom, lastId;
 
 static void Fault() { RaiseException(0xe0123456, 0, 0, nullptr); }
 struct Surface {
-    int Create(bool procedural) { assert(!procedural); return 100 + ++creates; }
+    int Create(bool procedural) { assert(!procedural); ++creates; if (failCreate) Fault(); return 100 + creates; }
     void Bind(int, const char*, int, bool) {
         ++binds;
         if (failBind) Fault();
@@ -81,6 +79,7 @@ void __declspec(noinline) SurfSetTextureRGBA(int id, const unsigned char* data, 
 void* g_surf = &surface;
 static void* VGet(void* owner, int slot) {
     assert(owner == g_surf);
+    if (slot == missingSlot) return nullptr;
     switch (slot) {
     case kVmtSurfCreateNewTextureID: return Slot(&Surface::Create);
     case kVmtSurfDrawSetTextureRGBA: return available ? Slot(&SurfSetTextureRGBA) : nullptr;
@@ -93,7 +92,11 @@ static void* VGet(void* owner, int slot) {
 }
 static bool IsExec(void* fn) { return fn != nullptr; }
 static void Log(const char* format, ...) { if (strstr(format, "SubRect missing")) ++missingLogs; }
-static bool SurfDrawingTouch() { return allowed; }
+SurfPaintDrawingScope::SurfPaintDrawingScope() : previous(nullptr) {}
+SurfPaintDrawingScope::~SurfPaintDrawingScope() = default;
+bool SurfPaintDrawingScope::Touch() { return allowed; }
+static SurfPaintDrawingScope drawing;
+thread_local SurfPaintDrawingScope* g_surfPaintDrawingScope = &drawing;
 void SurfFillFlush() { ++flushes; }
 void SurfColor(int r, int g, int b, int a) { assert(r == 255 && g == r && b == r && a == r); }
 bool SurfGetScreenSize(int* w, int* h) { *w = 801; *h = 601; return true; }
@@ -106,7 +109,7 @@ static bool EngInGame() { return true; }
 static bool EngDrawingLoading() { return false; }
 static bool SkeetoXhairSuppressed() { return suppressed; }
 static bool XhairThirdPersonActive() { return third; }
-static bool DlcGameFileExists(const char*) { return true; }
+static bool DlcGameFileExists(const char*) { ++fileChecks; return !fileMissing; }
 bool TexXhairIsVanillaTest(const char*) { return false; }
 const char* TexXhairPickCurrent() { assert(false); return nullptr; }
 
@@ -123,6 +126,137 @@ int main(int argc, char** argv) {
     strcpy_s(g_xhairSettings.textureMaterial, "skeeto/xhair/fixture");
     g_xhairSettings.textureEnabled = true;
     g_xhairSettings.textureSize = 81;
+
+    if (test == "unavailable") {
+        HudMatPaintScope paint;
+        g_surf = nullptr;
+        Paint();
+        assert(SurfHudMat("absent") == -1 && !fileChecks);
+        g_surf = &surface;
+        for (int slot : {kVmtSurfCreateNewTextureID, kVmtSurfDrawSetTextureFile}) {
+            missingSlot = slot;
+            const int before = fileChecks;
+            Paint();
+            assert(fileChecks == before && !creates && !binds && !g_texXhairCreateFailures);
+            assert(SurfHudMat(slot == kVmtSurfCreateNewTextureID ? "no-create" : "no-bind") == -1);
+            assert(fileChecks == before + 1 && !g_hudMatCreateTotal && !g_surfTextureCreateFaults);
+        }
+        missingSlot = 0;
+        HudMatOnLevelInit();
+        assert(SurfHudMat("no-create") == 101);
+        const int before = binds;
+        missingSlot = kVmtSurfDrawSetTextureFile;
+        HudMatOnUiReload();
+        assert(binds == before && SurfHudMat("no-create") == 101);
+        return 0;
+    }
+    if (test == "budget") {
+        {
+            HudMatPaintScope paint;
+            assert(SurfHudMat("") == -1 && SurfHudMat(nullptr) == -1);
+            assert(SurfHudMat("pack/a") == 101 && SurfHudMat("Pack/A") == 101);
+            assert(SurfHudMat("pack/b") == 102 && SurfHudMat("pack/c") == -1);
+            assert(fileChecks == 2 && creates == 2 && binds == 2 && queries == 2);
+            Paint(); // caller-owned texture is outside both HUD budgets
+            assert(g_texXhairId == 103 && g_hudMatCreateTotal == 2 && queries == 3);
+        }
+        assert(queries == 4);
+        {
+            HudMatPaintScope paint;
+            assert(SurfHudMat("pack/c") == 104 && g_hudMatCreateTotal == 3);
+        }
+        assert(queries == 5);
+        clockTick += 250;
+        { HudMatPaintScope untouched; }
+        assert(queries == 5);
+        {
+            HudMatPaintScope paint;
+            assert(SurfHudMat("pack/a") == 101);
+        }
+        assert(queries == 6);
+        return 0;
+    }
+    if (test == "charge") {
+        {
+            HudMatPaintScope paint;
+            failCreate = true;
+            assert(SurfHudMat("bad/create") == -1 && !g_hudMatCreateTotal);
+            failCreate = false;
+            failBind = true;
+            assert(SurfHudMat("bad/bind") == -1 && g_hudMatCreateTotal == 1);
+            failBind = false;
+            assert(SurfHudMat("good") == 103 && SurfHudMat("defer") == -1);
+            const auto counters = SurfTextureCounters();
+            assert(counters.created == 2 && counters.createFaults == 2 && fileChecks == 3);
+            assert(counters.cached == 3 && !counters.invalidations && !counters.queryFaults);
+        }
+        g_hudMatCreateTotal = kHudMatCreateLifeMax - 1;
+        {
+            HudMatPaintScope paint;
+            failBind = true;
+            assert(SurfHudMat("bad/last") == -1);
+            failBind = false;
+            assert(SurfHudMat("denied") == -1 && SurfHudMat("good") == 103);
+            assert(creates == 4 && fileChecks == 4 && g_hudMatCreateTotal == kHudMatCreateLifeMax);
+            Paint();
+            assert(g_texXhairId == 105 && g_hudMatCreateTotal == kHudMatCreateLifeMax);
+        }
+        return 0;
+    }
+    if (test == "reload") {
+        HudMatOnUiReload();
+        assert(!binds);
+        {
+            HudMatPaintScope paint;
+            assert(SurfHudMat("ok") == 101);
+            fileMissing = true;
+            assert(SurfHudMat("temporarily-missing") == -1);
+            fileMissing = false;
+            assert(SurfHudMat("temporarily-missing") == -1 && fileChecks == 2);
+        }
+        g_surf = nullptr;
+        HudMatOnUiReload();
+        assert(binds == 1);
+        g_surf = &surface;
+        HudMatOnLevelInit();
+        assert(g_hudMatN == 1 && g_hudMat[0].rebind && !g_hudMat[0].tw);
+        {
+            HudMatPaintScope paint;
+            assert(SurfHudMat("ok") == 101 && binds == 2 && g_hudMat[0].tw == 64);
+            assert(SurfHudMat("temporarily-missing") == 102);
+        }
+        const int before = queries;
+        HudMatOnUiReload();
+        assert(binds == 5 && queries == before && !g_hudMat[0].rebind);
+        failBind = true;
+        HudMatOnUiReload();
+        assert(binds == 7 && g_hudMat[0].id == -1 && g_hudMat[0].retry);
+        assert(!g_hudMatInvalidations && !g_surfTextureCreateFaults);
+        failBind = false;
+        {
+            HudMatPaintScope paint;
+            assert(SurfHudMat("ok") == 103);
+            HudMatOnLevelInit();
+            failBind = true;
+            assert(SurfHudMat("ok") == -1 && g_hudMatInvalidations == 1 && g_surfTextureCreateFaults == 1);
+            failBind = false;
+            assert(SurfHudMat("ok") == 104 && g_hudMatCreateTotal == 4);
+        }
+        return 0;
+    }
+    if (test == "health") {
+        { HudMatPaintScope paint; assert(SurfHudMat("ok") == 101); }
+        assert(queries == 2);
+        faultQueries = 2;
+        for (DWORD delay : {249u, 1u, 249u, 1u}) {
+            clockTick += delay;
+            HudMatPaintScope paint;
+            assert(SurfHudMat("ok") == 101);
+        }
+        assert(queries == 4 && g_hudMatInvalidations == 1 && g_hudMat[0].retry);
+        { HudMatPaintScope paint; assert(SurfHudMat("ok") == 102); }
+        return 0;
+    }
     g_hudMatN = 1;
     g_hudMat[0].id = 7;
     g_hudMat[0].tw = g_hudMat[0].th = 32;
@@ -219,9 +353,9 @@ def run():
         source = write_cpp(root / "textures.cpp", FIXTURE.replace("PRODUCTION", production()))
         exe = root / "textures.exe"
         compile_cpp([source], exe, flags=(*CPP17, "/O2", "/Oy-"), includes=[CORE])
-        for case in ("upload", "normal", "missing", "bind", "query", "set", "draw"):
+        for case in ("unavailable", "budget", "charge", "reload", "health", "upload", "normal", "missing", "bind", "query", "set", "draw"):
             check_fixture(exe, case, timeout=10)
-    print("PASS texture geometry, shared Surface calls, fault ownership and retry budgets")
+    print("PASS Surface texture geometry, Paint/lifetime budgets, reload, health and fault recovery")
 
 
 if __name__ == "__main__":

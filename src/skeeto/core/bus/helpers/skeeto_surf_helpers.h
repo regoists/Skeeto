@@ -1,5 +1,5 @@
 #pragma once
-// Narrow cross-TU Surface / screen helpers (defs in skeeto_surf_helpers.cpp).
+// Surface drawing context, screen, textures and text.
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
@@ -72,7 +72,6 @@ void __declspec(noinline) SurfSetTextureRGBA(int id, const unsigned char* rgba, 
 bool SurfTryUploadRgba(int id, const unsigned char* data, int width, int height);
 int SurfGlyphAdvance(unsigned long font, wchar_t ch);
 void SurfColorSwatch(int x, int y, int w, int h, COLORREF fill);
-void SurfHudMatHealthTick();
 unsigned long SurfMakeGameFontRaw(int tall, int weight, int flags, const char* face = nullptr);
 bool SurfTryTextureSize(int id, int* tw, int* th);
 bool SurfSetTextureBGRX(int id, const unsigned char* bgrx, int wide, int tall);
@@ -93,6 +92,9 @@ struct SurfPaintDrawingScope {
 	void Suspend();
 };
 extern thread_local SurfPaintDrawingScope* g_surfPaintDrawingScope;
+inline bool SurfDrawingTouch() {
+	return !g_surfPaintDrawingScope || g_surfPaintDrawingScope->Touch();
+}
 
 struct SurfScreenPaintCacheScope {
 	SurfScreenPaintCacheScope();
@@ -124,7 +126,6 @@ struct SurfDrawingLease {
     ~SurfDrawingLease();
 };
 bool SurfEnsureDrawingFns();
-void HudMatRebuildHot();
 bool SurfUiFontsHeld();
 extern int g_sktFontEpoch;
 int SurfUiFontEpoch();

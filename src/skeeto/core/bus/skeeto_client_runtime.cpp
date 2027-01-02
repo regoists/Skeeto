@@ -912,8 +912,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	// Static xhair is Win32 layered overlay (UI thread), not HUD bake. During a
 	// chapter transition the overlay is also suppressed by XhairTick below.
 	if (!g_hudPostMissionQuiet && !gameUiVisible && HudAnyCustomPaintWanted()) {
-		g_hudMatCreatesThisPaint = 0;
-		g_hudMatTouchedThisPaint = false;
+		HudMatPaintScope hudMaterials;
 		const bool worldHudVisible = !g_optHideAllWorldHud && !g_optPauseSampling;
 		const bool suiteProgress = worldHudVisible && HudSuitePartEnabled(HudPartWorldInteraction) && HudSuitesWanted();
 		if (playableWorld && !g_optPauseSampling && TeamHudEntityPaintWanted())
@@ -1085,8 +1084,6 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 		// Keep the score HUD above its peers on the layout page so its moving
 		// preview remains visible even when another HUD uses the same screen area.
 		if (scoreHudLayoutPreview || g_chapStatsSettings.scoreHud) ChapStatsScoreHudPaint();
-		if (g_hudMatTouchedThisPaint)
-			SurfHudMatHealthTick();
 	} else if (g_hudPostMissionQuiet && !gameUiVisible && !HudCustomHidden()
 		&& TabBoardShowing()) {
 		// Round end / finale / map-enter settle: the moment players want the board.

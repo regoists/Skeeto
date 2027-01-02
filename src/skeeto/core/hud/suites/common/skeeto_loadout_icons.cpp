@@ -40,7 +40,7 @@ constexpr int count = int(_countof(ids));
 static_assert(count == firstMelee + 13);
 
 struct Sprite {
-    char material[sizeof(HudMatCache::name)]{};
+    char material[kHudMatNameSize]{};
     int x = 0, y = 0, width = 0, height = 0;
 };
 struct Models {

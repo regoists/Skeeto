@@ -12,7 +12,7 @@
 #include "bus/skeeto_paint_snapshot.h"
 #include "bus/helpers/skeeto_entity_handle.h"
 #include "bus/engine/skeeto_netvars.h"
-#include "bus/helpers/skeeto_hud_mat_cache.h"
+#include "bus/helpers/skeeto_surface_textures.h"
 #include <Windows.h>
 #include <atomic>
 #include <cstdio>
@@ -51,11 +51,12 @@ void SkCmd_DumpRenderState(int*) {
 		g_mapEnterCvarReapplyPending.load(std::memory_order_relaxed) ? 1 : 0,
 		(unsigned long)g_paintLastDtMs.load(std::memory_order_relaxed));
 	ConEcho(out);
+	const auto textures = SurfTextureCounters();
 	snprintf(out, sizeof(out),
 		"[Skeeto] textures cache=%d creates=%d drawFaults=%u queryFaults=%u createFaults=%u invalid=%u xhairInvalid=%u",
-		g_hudMatN, g_hudMatCreateTotal, g_surfTextureDrawFaults,
-		g_surfTextureQueryFaults, g_surfTextureCreateFaults,
-		g_hudMatInvalidations, g_texXhairInvalidations);
+		textures.cached, textures.created, textures.drawFaults,
+		textures.queryFaults, textures.createFaults,
+		textures.invalidations, g_texXhairInvalidations);
 	ConEcho(out);
 	const auto hudHide = HudHideDiagnostics();
 	snprintf(out, sizeof(out),
