@@ -1,9 +1,11 @@
 """One route per page, one row order, and a pinned list of routing exceptions."""
 import _fixture_paths  # noqa: F401
+from collections import Counter
 from pathlib import Path
 import re
 import tempfile
 
+from generate_menu_discovery import array_rows, flatten_proxy_source
 from skeeto_core_paths import menu_page_ids
 from test_support import menu_routes
 from test_support.harness import CORE, block, compile_run
@@ -39,18 +41,28 @@ for page, route in routes.items():
         assert route.rows == (counted[1],) or (not route.rows and counted[1] in declared), (
             page, "page count and discovery must name the same table")
 
-# Left/Right page a multi-page menu. A movable multi-page HUD must declare position
-# edit; single-page movable pages keep the existing arrow shortcuts.
-from generate_menu_discovery import array_rows
-headers = [f.read_text(encoding="utf-8-sig", errors="replace") for f in CORE.rglob("*.h")]
-def rows_of(table: str) -> int:
-    for text in headers:
-        if re.search(r"\b" + table + r"\[\]\s*=\s*\{", text):
-            return len(array_rows(text, table))
-    raise AssertionError("missing table " + table)
-elim = next(text for text in headers if "kElimHudMenuItems[]" in text)
-elim_hud = elim.split("kElimHudMenuItems[]")[1].split("};")[0]
-elim_lines = elim.split("kElimLinesMenuItems[]")[1].split("};")[0]
+# A file-local table can be declared in a .cpp. Check the same inputs as
+# discovery and reject two private tables sharing a routed name.
+source = flatten_proxy_source()
+definitions = Counter(re.findall(r"\b(k\w+)\[\]\s*=\s*\{", source))
+for table in declared:
+    assert definitions[table] == 1, ("expected one routed table definition", table, definitions[table])
+
+
+def counted_table(route: menu_routes.Route) -> bool:
+    if route.pages.startswith("MenuRowPages("):
+        return True
+    if len(route.rows) != 1:
+        return False
+    # A private table exposes its count through the page's own function.
+    count = re.escape(route.pages)
+    table = route.rows[0]
+    return bool(re.search(rf"\b{count}\s*\{{\s*return\s+MenuRowPages\(\s*{table}\s*\)\s*;\s*\}}", source))
+
+
+# A movable multi-page HUD needs a position editor to leave arrows for paging.
+elim_hud = source.split("kElimHudMenuItems[]")[1].split("};")[0]
+elim_lines = source.split("kElimLinesMenuItems[]")[1].split("};")[0]
 assert "CycleTankMode" in elim_hud and "ToggleTexture" in elim_hud
 assert elim_hud.index("ToggleTexture") < elim_hud.index("CycleTankMode")
 assert "CycleTankMode" not in elim_lines
@@ -59,11 +71,11 @@ overlap = []
 for page, route in routes.items():
     if route.move == "nullptr" or not route.rows:
         continue
-    multi = any(rows_of(table) > 9 for table in route.rows)
-    if route.pages != "1" and not route.pages.startswith("MenuRowPages(") and not page.startswith("kMenuPageOverlay"):
+    tables = [array_rows(source, table) for table in route.rows]
+    multi = any(len(rows) > 9 for rows in tables)
+    if not counted_table(route) and not page.startswith("kMenuPageOverlay"):
         multi = True
-    if multi and not any("TogglePositionEdit" in str(array_rows(text, table))
-                         for table in route.rows for text in headers if table + "[]" in text):
+    if multi and not any("TogglePositionEdit" in str(rows) for rows in tables):
         overlap.append((page, route.rows))
 assert not overlap, ("a movable multi-page HUD needs an explicit position-edit mode", overlap)
 

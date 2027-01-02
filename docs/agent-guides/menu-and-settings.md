@@ -62,15 +62,20 @@ Keep kill-counter display style on page one and Tank counting on page two. Indiv
 ### One route and one source of row order
 
 1. For a new page, allocate the next stable ID in `menu/shell/skeeto_menu_page_ids.inl`. Leave existing IDs and gaps alone. Link the parent through its feature table. For a new row on an existing page, start in that table.
-2. Declare the route once in `menu/shell/skeeto_menu_routes.inl`. Its fields, in order, are page ID, search tables, digit handler, adjustment handler, page count, move operation, layout preview, menu-only HUD paint demand and painter. Include new feature declarations in the paint and dispatch translation units when needed. Do not add parallel page switches in the host, input loop or search code.
-3. List shared tables on **every** route that paints them. The TAB and chapter style pages share `kPanelStyleMenuItems` and retain different destinations, paths and settings. Use `MenuIgnoreInput` for unused adjustment and `nullptr` for no movement. Keep the route's two paint flags independent.
+2. Put the ordered table, painter and input logic in a feature-owned `menu/pages/skeeto_*_menu.cpp`. Expose the entry points in a small matching header. Forward-declare `struct MenuPagePaint` there and include `menu/shell/skeeto_menu_page_paint.h` in the implementation. Take `MenuPagePaint&` in the painter so both renderers, measurement and fallback follow the same code.
+3. In `menu/shell/skeeto_menu_routes.inl` include the owner header once in the `SKEETO_MENU_IMPORT_PAGES` branch. Add one route for each page in the `SKEETO_MENU_ROUTE` branch. The paint and input translation units import the declarations at file scope. Adding a page leaves those files unchanged.
+4. The nine fields are page ID, search tables, digit handler, adjustment handler, page count, move operation, layout preview, menu-only HUD paint demand and painter. List shared tables on **every** route that paints them. The TAB and chapter style pages share `kPanelStyleMenuItems` and retain different destinations, paths and settings. Use `MenuIgnoreInput` for unused adjustment and `nullptr` for no movement. Keep the two paint flags independent.
+5. Run `python -X utf8 tools/generate_core_sources.py` for a new translation unit. Regenerate discovery and typed labels as described in the acceptance checks below. Route order is the search order.
 
-The [kill feed](../../src/skeeto/core/menu/pages/skeeto_killfeed_menu.cpp) combines movement and editable values in one route.
+The [supply radar](../../src/skeeto/core/menu/pages/skeeto_supply_radar_menu.cpp) keeps its rows private. Only its header and route appear in the assembly file.
 
 ```cpp
-SKEETO_MENU_ROUTE(kMenuPageKillFeed, (kKillFeedMenuItems), KillFeedHudMenuKey, KillFeedHudMenuAdjust,
-    MenuRowPages(kKillFeedMenuItems), &MenuMovePx<KillFeedNudgeScreen>, true, true,
-    KillFeedMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust))
+// In the declaration branch
+#include "menu/pages/skeeto_supply_radar_menu.h"
+
+// In the route branch
+SKEETO_MENU_ROUTE(kMenuPageSupplyRadar, (kRadarMainMenuItems), SupplyRadarMenuKey, RadarMenuAdjust,
+    RadarMainMenuPageCount(), nullptr, false, false, SupplyRadarMenuPaint(painter))
 ```
 
 `HudLayoutSubPage()` controls participation in layout preview. `HudMenuCustomPaintPage()` requests HUD paint while the menu is visible and unparked. A large TAB panel can need its own paint without joining peer layout. The owner still controls live activation, sampling, resource lifetime and cleanup. A preview must not enable the feature or start unrelated work.
@@ -82,7 +87,7 @@ SKEETO_MENU_ROUTE(kMenuPageKillFeed, (kKillFeedMenuItems), KillFeedHudMenuKey, K
 | Runtime list or filtered descriptors | Music files, radar item and layout lists, chat and console fields, plugins, picker, search results | Resolve the same visible item for paint and input. Revalidate identity after a refresh. Ignore stale targets. Preserve the search edit row at `[1] 修改关键词`. |
 | Contextual controls or read-only pages | World notice variants, character picker, disclaimer, philosophy, FPB diagnostics | Respect the opening context. World notices enable the originating entry on 1 and expose the applicable styles. Character slots use 1–8. Read-only bodies take no setting actions. |
 
-For ordinary rows, derive count with `MenuRowPages`. Paint the half-open range from `MenuRowBegin` to `MenuRowEnd`, using `MenuRowDigit(i)` and `MenuRenumberItem` for numbered fallback strings. Resolve input with `MenuRowAt(table, g_menuSub, digit)`. Switch on the resolved action. Never store the digit as a setting ID or duplicate row order in a second switch.
+For ordinary rows, derive count with `MenuRowPages`. For a private table, call it in the page count function and use that function in the route and `ui.PageNav`. The [extension fixture](../../tools/tests/data/menu_extension/skeeto_exercise_hud_menu.cpp) tests a movable page with persistent controls and checks that search and input follow its rows after reordering. Paint the half-open range from `MenuRowBegin` to `MenuRowEnd`, using `MenuRowDigit(i)` and `MenuRenumberItem` for numbered fallback strings. Resolve input with `MenuRowAt(table, g_menuSub, digit)`. Switch on the resolved action. Never store the digit as a setting ID or duplicate row order in a second switch.
 
 ### Handle an edit once
 

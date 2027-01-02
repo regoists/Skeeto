@@ -1,3 +1,70 @@
+// Import each owner once at file scope in the two dispatchers. Route-only
+// expansions (including the offline page enumerator) need no page headers.
+#if defined(SKEETO_MENU_IMPORT_PAGES)
+#include "menu/shell/skeeto_menu_shell_pages.h"
+#include "nativeui/skeeto_nativeui_game_menu.h"
+#include "ui_main/skeeto_ui_main_menu.h"
+#include "ui_esc/skeeto_ui_esc_menu.h"
+#include "menu/pages/skeeto_ammo_menu.h"
+#include "menu/pages/skeeto_audio_client_menu.h"
+#include "menu/pages/skeeto_background_menu.h"
+#include "menu/pages/skeeto_career_archive_menu.h"
+#include "menu/pages/skeeto_cf_feedback_menu.h"
+#include "menu/pages/skeeto_cf_xhair_menu.h"
+#include "menu/pages/skeeto_cfg_override_menu.h"
+#include "menu/pages/skeeto_client_convenience_menu.h"
+#include "menu/pages/skeeto_client_dmg_num_menu.h"
+#include "menu/pages/skeeto_client_feature_menu.h"
+#include "menu/pages/skeeto_clock_hud_menu.h"
+#include "menu/pages/skeeto_combat_visual_menu.h"
+#include "menu/pages/skeeto_crash_guard_menu.h"
+#include "menu/pages/skeeto_custom_hud_hub_menu.h"
+#include "menu/pages/skeeto_damage_kill_hud_menu.h"
+#include "menu/pages/skeeto_elim_menu.h"
+#include "menu/pages/skeeto_fastload_menu.h"
+#include "menu/pages/skeeto_feedback_picker.h"
+#include "menu/pages/skeeto_fpb_menu.h"
+#include "menu/pages/skeeto_help_debug_menu.h"
+#include "menu/pages/skeeto_hit_feedback_menu.h"
+#include "menu/pages/skeeto_hold_to_fire_menu.h"
+#include "menu/pages/skeeto_hud_nest_menu.h"
+#include "menu/pages/skeeto_interact_scan_menu.h"
+#include "menu/pages/skeeto_killfeed_menu.h"
+#include "menu/pages/skeeto_laser_round_menu.h"
+#include "menu/pages/skeeto_last_music_menu.h"
+#include "menu/pages/skeeto_local_listen_menu.h"
+#include "menu/pages/skeeto_macro_menu.h"
+#include "menu/pages/skeeto_map_hud_menu.h"
+#include "menu/pages/skeeto_mate_menu.h"
+#include "menu/pages/skeeto_memory_hud_menu.h"
+#include "menu/pages/skeeto_navigation_menu.h"
+#include "menu/pages/skeeto_netgraph_hud_menu.h"
+#include "menu/pages/skeeto_overlay_hud_menu.h"
+#include "menu/pages/skeeto_philosophy_menu.h"
+#include "menu/pages/skeeto_platform_menu.h"
+#include "menu/pages/skeeto_plugins_menu.h"
+#include "menu/pages/skeeto_safe_music_menu.h"
+#include "menu/pages/skeeto_satellite_menu.h"
+#include "menu/pages/skeeto_si_warning_hud_menu.h"
+#include "menu/pages/skeeto_skeeto_script_menu.h"
+#include "menu/pages/skeeto_sound_volume_menu.h"
+#include "menu/pages/skeeto_stock_hud_menu.h"
+#include "menu/pages/skeeto_supply_radar_menu.h"
+#include "menu/pages/skeeto_supply_scan_menu.h"
+#include "menu/pages/skeeto_survivor_glow_menu.h"
+#include "menu/pages/skeeto_tab_board_menu.h"
+#include "menu/pages/skeeto_team_hud_menu.h"
+#include "menu/pages/skeeto_throw_notice_menu.h"
+#include "menu/pages/skeeto_tongue_cut_menu.h"
+#include "menu/pages/skeeto_tps_aim_menu.h"
+#include "menu/pages/skeeto_viewmodel_menu.h"
+#include "menu/pages/skeeto_visual_client_menu.h"
+#include "menu/pages/skeeto_voice_menu.h"
+#include "menu/pages/skeeto_world_names_menu.h"
+#include "menu/pages/skeeto_world_notice_menu.h"
+#include "menu/pages/skeeto_xhair_menu.h"
+
+#elif defined(SKEETO_MENU_ROUTE)
 // One route per numbered-menu page. Expanded by the flat paint, key, adjust, page-count,
 // movement, preview and menu-paint switches, and read by tools/generate_menu_discovery.py.
 // Fields: page, (row tables for search), key, adjust, page count, movement, layout preview, menu paint, paint.
@@ -398,3 +465,6 @@ SKEETO_MENU_ROUTE(kMenuPageSponsor, (), SponsorMenuKey, MenuIgnoreInput, 1, null
 	SponsorMenuPaint())
 SKEETO_MENU_ROUTE(kMenuPageMacros, (kMacroMenuItems), MacroMenuKey, MenuIgnoreInput, MenuRowPages(kMacroMenuItems), nullptr, false, false,
 	MacroMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted))
+#else
+#error Define SKEETO_MENU_IMPORT_PAGES or SKEETO_MENU_ROUTE before including this file.
+#endif

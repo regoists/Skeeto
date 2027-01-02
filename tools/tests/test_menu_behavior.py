@@ -21,6 +21,9 @@ from collections import Counter, defaultdict
 import json
 from pathlib import Path
 import re
+import shutil
+import subprocess
+import sys
 import tempfile
 
 from skeeto_core_paths import ROOT, menu_page_ids
@@ -396,9 +399,9 @@ def require(violations: list[str], what: str) -> None:
 class Tree:
     """A source tree (the checkout or a mutated mirror) linked with the driver."""
 
-    def __init__(self, work: Path, name: str, root: Path = ROOT, *, built_core=False):
+    def __init__(self, work: Path, name: str, root: Path = ROOT, *, built_core=False, reuse="app"):
         self.root = root
-        baseline = work / "app" if name != "app" else None
+        baseline = work / reuse if name != "app" else None
         exe = (menu_app.link_built_core(work / name, DRIVER) if built_core else
                menu_app.build(work / name, DRIVER, root, baseline=baseline))
         self.app = MenuApp(exe, work / f"{name}-run")
@@ -461,6 +464,30 @@ def claim_violations(records: list[dict]) -> list[str]:
             for r in records if r["others"]]
 
 
+def check_exercise_page(tree: Tree, run: Run, toggle: int, count: int) -> None:
+    page = "kMenuPageExerciseHud"
+    assert run.subs[page] == 1 and set(run.rows(page, 0)) == {1, 2}
+    assert run.press[(page, 0, 0)]["dest"][0] == run.ids["kMenuPageGameUi"]
+    switch = run.press[(page, 0, toggle)]
+    assert switch["changed"] == ["exercise_toggle"] and switch["saves"] == switch["file"] == 1, switch
+    assert switch["repainted"], switch
+    selection = run.press[(page, 0, count)]
+    assert selection["choice"] == count and selection["marked"] == ["", str(count)], selection
+    assert not selection["changed"] and not persisted(selection)
+    edits = [r for r in run.actions if r["page"] == page and r["digit"] == count and r["op"] in ("adjust+", "adjust-")]
+    assert len(edits) == 2
+    for edit in edits:
+        assert edit["changed"] == ["exercise_count"] and edit["saves"] == edit["file"] == 1, edit
+        assert edit["repainted"], edit
+    for language, labels in (("zh", {toggle: "练习开关", count: "练习数量"}),
+                             ("en", {toggle: "Exercise switch", count: "Exercise count"})):
+        hits = tree.app.records("page-search", "-", run.ids[page], language)
+        assert len(hits) == 2 and {r["row"]: r["query"] for r in hits} == labels, hits
+        for hit in hits:
+            assert hit["opened"] and hit["back"] and hit["clean"] and hit["passive"], hit
+            assert any(text.startswith(f"[{hit['row']}] {hit['query']} ") for text in hit["rows"]), hit
+
+
 def extension_exercises(work: Path) -> None:
     """Three routine changes in a mirrored tree. Nothing here ships."""
     feature = PAGES + "skeeto_client_feature_menu.h"
@@ -468,74 +495,44 @@ def extension_exercises(work: Path) -> None:
     next_page = max(menu_page_ids().values()) + 1
     routes = CORE + "menu/shell/skeeto_menu_routes.inl"
     game_ui = CORE + "nativeui/skeeto_nativeui_game_menu.h"
-    gate = CORE + "settings/skeeto_hud_gate_settings.cpp"
     master = "SiHeadMarkMenuAction::ToggleMaster},"
     root = mirrored(work, "extend", [
-        # 1. A tenth row, placed second: one row definition with its text.
+        # 1. One extra row, placed second: one row definition with its text.
         (feature, "#pragma once", '#pragma once\n#include "shared/ui_ids/exercise.generated.h"'),
         (feature, master, master + "\n\t{UiId::ExerciseRow, L\"练习行\", UiId::ExerciseRowHint, L\"练习\", "
                                    "SiHeadMarkMenuAction::ToggleTank},"),
-        # 2. A movable HUD page: page ID, route, parent link and the feature page.
+        # 2. The new page has private rows and settings in a separate translation unit.
+        (routes, '#include "menu/pages/skeeto_fastload_menu.h"',
+         '#include "menu/pages/skeeto_exercise_hud_menu.h"\n#include "menu/pages/skeeto_fastload_menu.h"'),
         (routes, "SKEETO_MENU_ROUTE(kMenuPageMainMenuUi,",
-         "SKEETO_MENU_ROUTE(kMenuPageExerciseHud, (kExerciseHudMenuItems), ExerciseHudMenuKey, MenuIgnoreInput, "
-         "MenuRowPages(kExerciseHudMenuItems), &MenuMovePx<ExerciseHudNudge>, true, true,\n"
-         "\tExerciseHudMenuPaint(line, footerNav, cText, onoff))\n"
+         "SKEETO_MENU_ROUTE(kMenuPageExerciseHud, (kExerciseHudMenuItems), ExerciseHudMenuKey, ExerciseHudMenuAdjust, "
+         "ExerciseHudMenuPages(), &MenuMovePx<ExerciseHudNudge>, true, true,\n"
+         "\tExerciseHudMenuPaint(painter))\n"
          "SKEETO_MENU_ROUTE(kMenuPageMainMenuUi,"),
+        (game_ui, "#pragma once", '#pragma once\n#include "shared/ui_ids/exercise.generated.h"'),
         (game_ui, "kMenuPageConsoleUi},\n",
          "kMenuPageConsoleUi},\n\t{UiId::ExerciseHudEntry, L\"[5] 练习 HUD 【进入设置】\", kMenuPageExerciseHud},\n"),
-        (game_ui, "static constexpr GameUiMenuItem", "#include \"menu/pages/skeeto_exercise_hud_menu.h\"\n"
-                                                     "static constexpr GameUiMenuItem"),
-        # 3. A persisted toggle and a bounded integer: owner storage and field rows.
-        (gate, "static const SkeetoSettingsField kHudGateFields[] = {",
-         "bool g_exerciseToggle = false;\nint g_exerciseCount = 3;\n"
-         "static const SkeetoSettingsField kHudGateFields[] = {\n"
-         "\tSkeetoField(\"exercise_toggle\", g_exerciseToggle),\n"
-         "\tSkeetoField(\"exercise_count\", g_exerciseCount).Clamp(1, 9),"),
     ])
     with (root / ids).open("a", encoding="utf-8") as pages:
         pages.write(f"\nSKEETO_MENU_PAGE(kMenuPageExerciseHud, {next_page})\n")
-    (root / PAGES / "skeeto_exercise_hud_menu.h").write_text('''#pragma once
-#include "bus/skeeto_proxy_bridge.h"
-#include "menu/shell/skeeto_menu_page.h"
-#include "shared/ui_ids/exercise.generated.h"
-#include "settings/skeeto_settings_save_schedule.h"
-struct ExerciseHudMenuItem { UiToken labelId; const wchar_t* label; };
-inline constexpr ExerciseHudMenuItem kExerciseHudMenuItems[] = { {UiId::ExerciseHudToggle, L"[1] 练习开关 %s"} };
-inline bool g_exerciseHud = false;
-inline int g_exerciseHudX = 0, g_exerciseHudY = 0;
-inline void ExerciseHudNudge(int dx, int dy) {
-	g_exerciseHudX += dx;
-	g_exerciseHudY += dy;
-	RequestDeferredSettingsSave(GetTickCount() + 400u);
-}
-inline bool ExerciseHudMenuKey(int digit) {
-	if (g_menuPage != kMenuPageExerciseHud) return false;
-	if (!digit) { MenuNavigate(kMenuPageGameUi); return true; }
-	if (!MenuRowAt(kExerciseHudMenuItems, g_menuSub, digit)) return false;
-	g_exerciseHud = !g_exerciseHud;
-	return true;
-}
-template <class Line, class Footer, class OnOff>
-void ExerciseHudMenuPaint(Line line, Footer footer, COLORREF color, OnOff onoff) {
-	wchar_t text[64]{};
-	swprintf_s(text, kExerciseHudMenuItems[0].label, onoff(g_exerciseHud));
-	line(52, color, text);
-	swprintf_s(text, L"    位置 %d,%d", g_exerciseHudX, g_exerciseHudY);
-	line(82, color, text);
-	footer();
-}
-''', encoding="utf-8-sig")
-    english = root / CORE / "shared/ui_en/exercise.inc"
-    english.write_text("".join(
-        f'\nSKEETO_UI({name}, L"{text}")' for name, text in (
-            ("ExerciseRow", "Exercise row"), ("ExerciseRowHint", "Exercise"),
-            ("ExerciseHudEntry", "[5] Exercise HUD [Settings]"), ("ExerciseHudToggle", "[1] Exercise switch %s")))
-        + "\n", encoding="utf-8-sig")
-    for name in ("skeeto_menu_route_dispatch.cpp", "skeeto_menu_paint_engine.cpp"):
-        path = root / CORE / "menu/shell" / name
-        path.write_text('#include "menu/pages/skeeto_exercise_hud_menu.h"\n'
-                        + path.read_text(encoding="utf-8-sig"), encoding="utf-8-sig")
+    fixture = Path(__file__).parent / "data/menu_extension"
+    for name in ("skeeto_exercise_hud_menu.h", "skeeto_exercise_hud_menu.cpp"):
+        shutil.copyfile(fixture / name, root / PAGES / name)
+    shutil.copyfile(fixture / "exercise.inc", root / CORE / "shared/ui_en/exercise.inc")
+    subprocess.run([sys.executable, "-X", "utf8", str(root / "tools/generate_core_sources.py")], check=True)
+    assert root / PAGES / "skeeto_exercise_hud_menu.cpp" in menu_app.sources(root)
+    # The generator must also catch private tables omitted from discovery.
+    declared = (root / routes).read_bytes()
+    (root / routes).write_bytes(declared.replace(b"(kExerciseHudMenuItems)", b"()"))
+    missing = subprocess.run([sys.executable, "-X", "utf8", str(root / "tools/generate_menu_discovery.py")],
+                             capture_output=True, text=True, encoding="utf-8")
+    assert missing.returncode and "Register new numbered-menu tables: kExerciseHudMenuItems" in missing.stderr, missing
+    (root / routes).write_bytes(declared)
     menu_reorder.regenerate_catalog(root)
+    subprocess.run([sys.executable, "-X", "utf8", str(root / "tools/tests/test_menu_routes.py")], check=True)
+    for name in ("skeeto_menu_route_dispatch.cpp", "skeeto_menu_paint_engine.cpp"):
+        relative = CORE + "menu/shell/" + name
+        assert (root / relative).read_bytes() == (ROOT / relative).read_bytes(), f"extension edited {name}"
     tree = Tree(work, "extend", root)
     run = tree.run(only={"kMenuPageSiHeadMark", "kMenuPageGameUi", "kMenuPageExerciseHud"})
     require(save_violations(run) + layout_violations(run), "extended layout")
@@ -552,9 +549,7 @@ void ExerciseHudMenuPaint(Line line, Footer footer, COLORREF color, OnOff onoff)
 
     page = "kMenuPageExerciseHud"
     assert run.press[("kMenuPageGameUi", 0, 5)]["dest"] == [run.ids[page], 0], "parent link opens the page"
-    assert run.press[(page, 0, 0)]["dest"][0] == run.ids["kMenuPageGameUi"]
-    assert run.press[(page, 0, 1)]["repainted"] == 1
-    assert any(e[1] == run.ids[page] for e in catalog_entries(root)), "the new page is searchable"
+    check_exercise_page(tree, run, toggle=1, count=2)
     for vk, shift, expected in (("right", "0", "1,0"), ("down", "1", None)):
         out = tree.app.records("move", "-", page, vk, shift)[0]
         assert out["saves"] == 0 and out["deferred"] == 1, ("movement defers one save", out)
@@ -563,10 +558,18 @@ void ExerciseHudMenuPaint(Line line, Footer footer, COLORREF color, OnOff onoff)
         else:
             assert any(re.search(r" 0,(?:[2-9]|\d\d)\b", text) for text in out["rows"]), ("Shift moves further", out)
 
+    # 3. The same values edited through the menu have one owner and round-trip.
     fields = tree.app.records("fields")[0]
-    assert fields["defaults"] == ["exercise_toggle=0", "exercise_count=3"], fields
-    assert fields["clamped"] == ["exercise_toggle=1", "exercise_count=9"], fields
+    assert fields["defaults"] == ["exercise_toggle=0", "exercise_count=3", "exercise_x=0", "exercise_y=0"], fields
+    assert fields["clamped"] == ["exercise_toggle=1", "exercise_count=9", "exercise_x=0", "exercise_y=0"], fields
     assert fields["reloaded"] == fields["clamped"] and fields["missing"] == fields["defaults"], fields
+
+    menu_reorder.reverse_tables(root, ["kExerciseHudMenuItems"])
+    menu_reorder.regenerate_catalog(root)
+    reversed_tree = Tree(work, "extend-reversed", root, reuse="extend")
+    reversed_run = reversed_tree.run(only={page})
+    require(save_violations(reversed_run) + layout_violations(reversed_run), "reordered private page")
+    check_exercise_page(reversed_tree, reversed_run, toggle=2, count=1)
 
 
 def measured(run: Run) -> str:
