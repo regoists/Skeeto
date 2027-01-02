@@ -29,7 +29,6 @@
 #include "clientux/system/skeeto_screenfade_externs.h"
 #include "clientux/system/skeeto_script_extras.h"
 #include "clientux/system/skeeto_tank_predict.h"
-#include "clientux/system/skeeto_tank_predict_externs.h"
 #include "clientux/system/skeeto_throw_land.h"
 #include "clientux/system/skeeto_tongue_cut.h"
 #include "hud/ammo/skeeto_ammo_hud.h"
@@ -134,10 +133,7 @@ static bool HudAnyCustomPaintWanted() {
 	if (g_optClientTongueCutHud) return true;
 	if (g_optClientNoCorpseSi || g_optClientNoCorpseCi) return true;
 	if (g_optClientDmgNum || DamageKillHudWanted() || g_optClientInfectedHp || g_optStaggerHud) return true;
-	if (g_optWorldTankPredict
-		&& (g_optWorldTankPredictTimer || g_optWorldTankPredictFacing
-			|| g_optWorldTankPredictRange || g_optWorldTankPredictTarget)
-		&& !g_optHideAllWorldHud && !g_optPauseSampling) return true;
+	if (WorldTankPredictNeedsFrame()) return true;
 	if (SurvivorGlowWanted()) return true;
 	if (g_optThrowNoticeHud) return true;
 	if (g_voiceHud.enabled) return true;
@@ -338,8 +334,7 @@ void PaintGameScene(render_probe::Paint& renderProbe, const SuiteInteraction& in
 		if (worldHudVisible && CorpseMarkEnabled()) CorpseMarkPaint();
 		if (worldHudVisible && DownedMarkEnabled()) DownedMarkPaint();
 		if (worldHudVisible && SiHeadMarkWanted()) SiHeadMarkPaint();
-		if (worldHudVisible && g_optWorldTankPredict) WorldTankPredictPaint();
-		else if (g_wtpSlotCount > 0) WorldTankPredictClear();
+		if (WorldTankPredictNeedsFrame()) WorldTankPredictPaint();
 		if (worldHudVisible && (g_optClientDmgNum || g_optWorldFriendlyFireDmgNum || ClientDmgNumHasActiveSlots()))
 			ClientUxPaintDmgNums();
 		if (DamageKillHudWanted() || (customHudVisible && HudMenuPage(kMenuPageDamageKillHud)))

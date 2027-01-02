@@ -67,7 +67,10 @@ struct Any {
     int operator[](int) const { return v; }
     int load(int = 0) const { return v; }
 };
-struct Settings { int enabled = 0, hideAll = 0, scoreHud = 0; };
+struct Settings {
+    int enabled = 0, hideAll = 0, scoreHud = 0, live = 0;
+    bool AnyEnabled() const { return enabled; }
+};
 namespace std_order { enum { memory_order_relaxed }; }
 STUBS
 static void Dispatch() {
@@ -446,7 +449,7 @@ def stubbed(dispatch, production=()):
     functions = sorted(set(re.findall(r"\b([A-Za-z_]\w*)\s*\(", dispatch)) - keywords - set(production))
     variables = sorted((set(re.findall(r"(?<![\w.])(g_\w+|k[A-Z]\w+|HudPart\w+)\b(?!\s*\()", dispatch))
                         | {"g_optPauseSampling", "g_hudPostMissionQuiet", "g_optClock"}))
-    settings = [name for name in variables if name.endswith("Settings") or name in ("g_memoryHud", "g_voiceHud")]
+    settings = [name for name in variables if name.endswith("Settings") or name in ("g_memoryHud", "g_voiceHud", "g_supplyScanHud")]
     plain = [name for name in variables if name not in settings and name not in production and name not in {"g_upgradeAmmoHud", "g_ammoGauge", "g_throwLand"}]
     stubs = [f"static Any {name};" for name in plain]
     stubs += [f"static Settings {name};" for name in settings]
@@ -497,12 +500,78 @@ def host_source(runtime, dispatch):
     return prelude.replace("RESET", reset).replace("DISPATCH", dispatch) + HOST_CASES.replace("SCAN", scan)
 
 
+def demand_source(scene, dispatch):
+    """Run the real whole-pass gate as well as the draw-side gates.
+
+    No engine, real clock or Surface. Retain the predictor's actual slot lifetime
+    through the sampling boundary to catch cleanup masked by an unrelated HUD.
+    """
+    gate = block(scene, r"^static bool HudAnyCustomPaintWanted\(")
+    gate = re.sub(r"//[^\n]*", "", gate).replace("skeeto_nav::", "").replace("std::memory_order_relaxed", "0")
+    tank = locate("skeeto_tank_predict.cpp").read_text(encoding="utf-8-sig")
+    owner = tank[tank.index("static TankPredictSettings"):tank.index("static void WorldTankPredictClearPunch(")]
+    entry = block(tank, r"^void WorldTankPredictPaint\(")
+    entry = entry[:entry.index("WorldTankPredictSample(")] + 'Call("sample");\n}\n'
+    taken = ("WorldTankPredictNeedsFrame", "WorldTankPredictPaint", "HudAnyCustomPaintWanted")
+    stubs, reset = stubbed(dispatch + gate, taken)
+    stubs += '\nstatic bool HudWantsDraw(int option, int) { return option != 0; }\n'
+    stubs += '#include "clientux/system/skeeto_tank_predict.h"\n'
+    stubs += (owner + entry).replace("std::memory_order_relaxed", "0")
+    base = PRELUDE[:PRELUDE.index("static void Under(")]
+    return base.replace("STUBS", stubs + gate).replace("RESET", reset).replace("DISPATCH", dispatch) + r'''
+static void Ready() {
+    Reset();
+    g_engine = g_run = 1;
+    on["SkeetoFeaturesOn"] = on["EngInGame"] = 1;
+    WorldTankPredictClear();
+    s_tankPredict = {};
+}
+int main() {
+    Ready();
+    Dispatch();
+    assert(!Count("BeginMaterials") && !Count("sample"));
+    for (int flags = 0; flags < 32; ++flags) {
+        Ready();
+        s_tankPredict = {bool(flags & 1), bool(flags & 2), bool(flags & 4), bool(flags & 8), bool(flags & 16)};
+        Dispatch();
+        const int wanted = (flags & 1) && (flags & 30);
+        assert(Count("sample") == wanted && Count("BeginMaterials") == wanted);
+    }
+    for (int clock : {0, 1}) for (int pause : {0, 1}) {
+        Ready();
+        g_optClock = clock;
+        WorldTankPredictEdit(TankPredictEdit::ToggleMaster);
+        Dispatch();
+        assert(Count("sample") == 1);
+        g_wtpSlotCount = 1;
+        g_wtpSlots[0].punchActive = g_wtpSlots[0].gestPrimed = true;
+        g_optPauseSampling = pause;
+        g_optHideAllWorldHud = !pause;
+        Dispatch();
+        assert(!Count("sample") && !g_wtpSlotCount);
+        assert(!g_wtpSlots[0].gestPrimed && !g_wtpSlots[0].punchActive);
+        Dispatch();
+        assert(!Count("sample") && Count("BeginMaterials") == clock);
+        g_optPauseSampling = g_optHideAllWorldHud = 0;
+        Dispatch();
+        assert(Count("sample") == 1);
+        g_wtpSlotCount = 1;
+        for (auto option : {TankPredictEdit::ToggleTimer, TankPredictEdit::ToggleFacing,
+                            TankPredictEdit::ToggleRange, TankPredictEdit::ToggleTarget})
+            WorldTankPredictEdit(option);
+        assert(!g_wtpSlotCount && g_tankPredict.enabled && !WorldTankPredictNeedsFrame());
+    }
+}
+'''
+
+
 def main():
     runtime = CLIENT_RUNTIME.read_text(encoding="utf-8-sig")
     paint = block(runtime, r"^static void __fastcall Hooked_EnginePaint\(")
     assert paint.count("PaintGameScene(") == 1
     assert paint.index("RefreshLocalUserId();") < paint.index("PaintGameScene(") < paint.index("MenuPollPaintKeys();")
-    dispatch = dispatch_source(locate("skeeto_scene_paint.cpp").read_text(encoding="utf-8-sig"))
+    scene = locate("skeeto_scene_paint.cpp").read_text(encoding="utf-8-sig")
+    dispatch = dispatch_source(scene)
     stubs, reset = stubbed(dispatch)
     # Same contract as production: an enabled option draws (no menu preview here).
     stubs += "\nstatic bool HudWantsDraw(int option, int) { return option != 0; }"
@@ -512,6 +581,7 @@ def main():
     order = order.replace("STUBS", stubs).replace("RESET", reset).replace("DISPATCH", dispatch)
     with tempfile.TemporaryDirectory(prefix="skeeto-independent-dispatch-") as temp:
         build(Path(temp), "dispatch", order)
+        build(Path(temp), "demand", demand_source(scene, dispatch))
         build(Path(temp), "host", host_source(runtime, dispatch))
     print("PASS isolated consumers, marker paint order and listen-host isolation on production code")
 

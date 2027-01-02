@@ -17,8 +17,6 @@
 #include "clientux/combat/skeeto_si_health.h"
 #include "clientux/combat/skeeto_stagger_hud.h"
 #include "clientux/combat/skeeto_stagger_hud_externs.h"
-#include "clientux/system/skeeto_tank_predict.h"
-#include "clientux/system/skeeto_tank_predict_externs.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "hud/shared/skeeto_interaction_skin.h"
 #include "hud/shared/skeeto_world_hud_scale.h"
@@ -299,20 +297,12 @@ bool WorldHudPagesMenuKey(int digit) {
 		}
 		const WorldTankPredictMenuItem* item = MenuRowAt(kWorldTankPredictMenuItems, g_menuSub, digit);
 		if (!item) return true;
-		switch (item->action) {
-		case WorldTankPredictMenuAction::ToggleMaster: g_optWorldTankPredict = !g_optWorldTankPredict; break;
-		case WorldTankPredictMenuAction::ToggleTimer: g_optWorldTankPredictTimer = !g_optWorldTankPredictTimer; break;
-		case WorldTankPredictMenuAction::ToggleFacing: g_optWorldTankPredictFacing = !g_optWorldTankPredictFacing; break;
-		case WorldTankPredictMenuAction::ToggleRange: g_optWorldTankPredictRange = !g_optWorldTankPredictRange; break;
-		case WorldTankPredictMenuAction::ToggleTarget: g_optWorldTankPredictTarget = !g_optWorldTankPredictTarget; break;
-		default: return true;
-		}
-		if (!WorldTankPredictWanted()) WorldTankPredictClear();
+		WorldTankPredictEdit(item->action);
 		SaveSettings();
 		Log("menu: worldTankPredict=%d timer=%d facing=%d range=%d target=%d",
-			g_optWorldTankPredict ? 1 : 0, g_optWorldTankPredictTimer ? 1 : 0,
-			g_optWorldTankPredictFacing ? 1 : 0, g_optWorldTankPredictRange ? 1 : 0,
-			g_optWorldTankPredictTarget ? 1 : 0);
+			g_tankPredict.enabled ? 1 : 0, g_tankPredict.timer ? 1 : 0,
+			g_tankPredict.facing ? 1 : 0, g_tankPredict.range ? 1 : 0,
+			g_tankPredict.target ? 1 : 0);
 		EngClientCmd("play buttons/button14");
 		return true;
 	}
@@ -527,25 +517,25 @@ void WorldTankPredictMenuPaint(MenuPagePaint& ui) {
 		const int digit = MenuRowDigit(i);
 		MenuRowStyle rowColor = ui.cText;
 		switch (kWorldTankPredictMenuItems[i].action) {
-		case WorldTankPredictMenuAction::ToggleMaster:
-			swprintf_s(buf, 192, UiText(UiId::TankPredictMaster, L"[1] Tank 行为预测 %s"), MenuOnOff(g_optWorldTankPredict));
-			rowColor = MenuToggleStyle(g_optWorldTankPredict);
+		case TankPredictEdit::ToggleMaster:
+			swprintf_s(buf, 192, UiText(UiId::TankPredictMaster, L"[1] Tank 行为预测 %s"), MenuOnOff(g_tankPredict.enabled));
+			rowColor = MenuToggleStyle(g_tankPredict.enabled);
 			break;
-		case WorldTankPredictMenuAction::ToggleTimer:
-			swprintf_s(buf, 192, UiText(UiId::TankPredictTimer, L"[2] 出拳计时 %s"), MenuOnOff(g_optWorldTankPredictTimer));
-			rowColor = MenuToggleStyle(g_optWorldTankPredictTimer);
+		case TankPredictEdit::ToggleTimer:
+			swprintf_s(buf, 192, UiText(UiId::TankPredictTimer, L"[2] 出拳计时 %s"), MenuOnOff(g_tankPredict.timer));
+			rowColor = MenuToggleStyle(g_tankPredict.timer);
 			break;
-		case WorldTankPredictMenuAction::ToggleFacing:
-			swprintf_s(buf, 192, UiText(UiId::TankPredictFacing, L"[3] 朝向箭头 %s"), MenuOnOff(g_optWorldTankPredictFacing));
-			rowColor = MenuToggleStyle(g_optWorldTankPredictFacing);
+		case TankPredictEdit::ToggleFacing:
+			swprintf_s(buf, 192, UiText(UiId::TankPredictFacing, L"[3] 朝向箭头 %s"), MenuOnOff(g_tankPredict.facing));
+			rowColor = MenuToggleStyle(g_tankPredict.facing);
 			break;
-		case WorldTankPredictMenuAction::ToggleRange:
-			swprintf_s(buf, 192, UiText(UiId::TankPredictRange, L"[4] 攻击范围 %s"), MenuOnOff(g_optWorldTankPredictRange));
-			rowColor = MenuToggleStyle(g_optWorldTankPredictRange);
+		case TankPredictEdit::ToggleRange:
+			swprintf_s(buf, 192, UiText(UiId::TankPredictRange, L"[4] 攻击范围 %s"), MenuOnOff(g_tankPredict.range));
+			rowColor = MenuToggleStyle(g_tankPredict.range);
 			break;
-		case WorldTankPredictMenuAction::ToggleTarget:
-			swprintf_s(buf, 192, UiText(UiId::TankPredictTarget, L"[5] 目标连线 %s"), MenuOnOff(g_optWorldTankPredictTarget));
-			rowColor = MenuToggleStyle(g_optWorldTankPredictTarget);
+		case TankPredictEdit::ToggleTarget:
+			swprintf_s(buf, 192, UiText(UiId::TankPredictTarget, L"[5] 目标连线 %s"), MenuOnOff(g_tankPredict.target));
+			rowColor = MenuToggleStyle(g_tankPredict.target);
 			break;
 		default:
 			buf[0] = L'\0';
@@ -555,7 +545,7 @@ void WorldTankPredictMenuPaint(MenuPagePaint& ui) {
 		MenuRenumberItem(buf, _countof(buf), digit);
 		ui.Line(y, rowColor, buf);
 		y += lh + 4;
-		if (kWorldTankPredictMenuItems[i].action == WorldTankPredictMenuAction::ToggleMaster) {
+		if (kWorldTankPredictMenuItems[i].action == TankPredictEdit::ToggleMaster) {
 			y = SurfWrapDesign(y - 4, ui.cMuted, UiText(UiId::TankPredictMasterHint,
 				L"    打开后由下面四项控制显示。出拳计时按预备时间与出拳间隔之和估算，不是命中或安全窗口；Mod 可能误判；投石时停出拳计时，举石预警屏幕条仍独立；朝向箭头是出拳朝向，不是假仇恨；目标连线使用现有看向目标，与屏幕仇恨面板互补。"), MenuHintGap());
 		}

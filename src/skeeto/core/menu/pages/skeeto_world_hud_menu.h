@@ -1,5 +1,6 @@
 #pragma once
 #include "menu/shell/skeeto_menu_pages.h"
+#include "clientux/system/skeeto_tank_predict.h"
 #include "hud/world/skeeto_si_head_mark.h"
 #include "shared/ui_ids/client.generated.h"
 #include "shared/ui_ids/common.generated.h"
@@ -105,16 +106,13 @@ inline constexpr StaggerHudMenuItem kStaggerHudMenuItems[] = {
 	{StaggerHudMenuAction::Toggle}, {StaggerHudMenuAction::CycleStyle},
 };
 
-enum class WorldTankPredictMenuAction : unsigned char {
-	ToggleMaster, ToggleTimer, ToggleFacing, ToggleRange, ToggleTarget
-};
-struct WorldTankPredictMenuItem { WorldTankPredictMenuAction action; };
+struct WorldTankPredictMenuItem { TankPredictEdit action; };
 inline constexpr WorldTankPredictMenuItem kWorldTankPredictMenuItems[] = {
-	{WorldTankPredictMenuAction::ToggleMaster},
-	{WorldTankPredictMenuAction::ToggleTimer},
-	{WorldTankPredictMenuAction::ToggleFacing},
-	{WorldTankPredictMenuAction::ToggleRange},
-	{WorldTankPredictMenuAction::ToggleTarget},
+	{TankPredictEdit::ToggleMaster},
+	{TankPredictEdit::ToggleTimer},
+	{TankPredictEdit::ToggleFacing},
+	{TankPredictEdit::ToggleRange},
+	{TankPredictEdit::ToggleTarget},
 };
 
 bool WorldHudPagesMenuKey(int digit);

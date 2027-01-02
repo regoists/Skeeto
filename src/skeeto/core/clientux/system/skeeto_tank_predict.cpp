@@ -1,5 +1,4 @@
 #include "clientux/system/skeeto_tank_predict.h"
-#include "clientux/system/skeeto_tank_predict_externs.h"
 #include "shared/skeeto_trace_types.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "bus/helpers/skeeto_engine_client.h"
@@ -23,19 +22,13 @@
 #include <cstring>
 #include <cstdint>
 
-bool g_optWorldTankPredict = false;   // world HUD: Tank punch timer / facing / range / look-at
-bool g_optWorldTankPredictTimer = true;
-bool g_optWorldTankPredictFacing = true;
-bool g_optWorldTankPredictRange = true;
-bool g_optWorldTankPredictTarget = true;
+static TankPredictSettings s_tankPredict;
+const TankPredictSettings& g_tankPredict = s_tankPredict;
 
-// =============================================================================
 static constexpr int kWorldTankPredictMax = 4;
 static constexpr int kWorldTankPredictPunchActCap = 8;
 static constexpr int kWorldTankPredictThrowActCap = 8;
 static constexpr int kWorldTankPredictGestSlots = 7;
-
-// g_offTankEyeAngles / g_offTankAngRotation — defined in skeeto_globals.cpp; bridge externs.
 
 struct WorldTankPredictSlot {
 	int ent = 0;
@@ -58,7 +51,7 @@ struct WorldTankPredictSlot {
 };
 
 static WorldTankPredictSlot g_wtpSlots[kWorldTankPredictMax]{};
-int g_wtpSlotCount = 0;
+static int g_wtpSlotCount = 0;
 static int g_wtpPunchActs[kWorldTankPredictPunchActCap]{};
 static int g_wtpPunchActN = 0;
 static int g_wtpThrowActs[kWorldTankPredictThrowActCap]{};
@@ -75,12 +68,16 @@ static DWORD g_wtpCvarNextAt = 0;
 static bool g_wtpDiagCvarsLogged = false;
 static int g_wtpDiagSampleLeft = 8;
 
-bool WorldTankPredictWanted() {
-	return g_optWorldTankPredict
-		&& (g_optWorldTankPredictTimer || g_optWorldTankPredictFacing
-			|| g_optWorldTankPredictRange || g_optWorldTankPredictTarget)
-		&& !g_optHideAllWorldHud && !g_optPauseSampling
-		&& g_run.load(std::memory_order_relaxed) && SkeetoFeaturesOn();
+static bool WorldTankPredictActive() {
+	return s_tankPredict.enabled
+		&& (s_tankPredict.timer || s_tankPredict.facing || s_tankPredict.range || s_tankPredict.target)
+		&& !g_optHideAllWorldHud && !g_optPauseSampling;
+}
+
+bool WorldTankPredictNeedsFrame() {
+	// Slot data includes the previous punch and gesture history. Do not let
+	// its retirement depend on another module opening the shared HUD pass.
+	return g_wtpSlotCount > 0 || WorldTankPredictActive();
 }
 
 void WorldTankPredictClear() {
@@ -92,7 +89,20 @@ void WorldTankPredictClear() {
 	g_wtpThrowActN = 0;
 }
 
-void WorldTankPredictClearPunch(WorldTankPredictSlot& s) {
+void WorldTankPredictEdit(TankPredictEdit edit) {
+	auto& state = s_tankPredict;
+	switch (edit) {
+	case TankPredictEdit::ToggleMaster: state.enabled = !state.enabled; break;
+	case TankPredictEdit::ToggleTimer:  state.timer = !state.timer; break;
+	case TankPredictEdit::ToggleFacing: state.facing = !state.facing; break;
+	case TankPredictEdit::ToggleRange:  state.range = !state.range; break;
+	case TankPredictEdit::ToggleTarget: state.target = !state.target; break;
+	}
+	if (!WorldTankPredictActive() || !g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn())
+		WorldTankPredictClear();
+}
+
+static void WorldTankPredictClearPunch(WorldTankPredictSlot& s) {
 	s.punchActive = false;
 	s.punchSeq = -1;
 	s.punchLastCycle = 0.f;
@@ -113,7 +123,7 @@ static float WorldTankPredictReadCvarFloat(const char* name, float lo, float hi,
 	return f;
 }
 
-void WorldTankPredictRefreshCvars(DWORD now) {
+static void WorldTankPredictRefreshCvars(DWORD now) {
 	if (g_wtpCvarNextAt && (LONG)(now - g_wtpCvarNextAt) < 0) return;
 	g_wtpCvarNextAt = now + 500u;
 	bool okW = false, okI = false, okR = false, okA = false;
@@ -143,7 +153,7 @@ static float WorldTankPredictPunchDuration() {
 	return d;
 }
 
-void WorldTankPredictLearnAct(int* cache, int* count, int cap, int act) {
+static void WorldTankPredictLearnAct(int* cache, int* count, int cap, int act) {
 	if (act <= 0 || !cache || !count || *count < 0) return;
 	for (int i = 0; i < *count; ++i) {
 		if (cache[i] == act) return;
@@ -152,7 +162,7 @@ void WorldTankPredictLearnAct(int* cache, int* count, int cap, int act) {
 	cache[(*count)++] = act;
 }
 
-bool WorldTankPredictActKnown(const int* cache, int count, int act) {
+static bool WorldTankPredictActKnown(const int* cache, int count, int act) {
 	if (act <= 0) return false;
 	for (int i = 0; i < count; ++i) {
 		if (cache[i] == act) return true;
@@ -160,11 +170,11 @@ bool WorldTankPredictActKnown(const int* cache, int count, int act) {
 	return false;
 }
 
-bool WorldTankPredictIsPunchSeq(int seq) {
+static bool WorldTankPredictIsPunchSeq(int seq) {
 	return seq >= 33 && seq <= 47;
 }
 
-bool WorldTankPredictIsThrowSeq(int seq) {
+static bool WorldTankPredictIsThrowSeq(int seq) {
 	return seq >= 48 && seq <= 51;
 }
 
@@ -194,7 +204,7 @@ static int WorldTankPredictClassify(void* ent, int seq, int* actOut) {
 	return 0;
 }
 
-bool WorldTankPredictReadYaw(void* ent, float* yawOut, bool* lowConfOut) {
+static bool WorldTankPredictReadYaw(void* ent, float* yawOut, bool* lowConfOut) {
 	if (!yawOut || !lowConfOut || !ent) return false;
 	*lowConfOut = false;
 	float ang[3]{};
@@ -216,7 +226,7 @@ bool WorldTankPredictReadYaw(void* ent, float* yawOut, bool* lowConfOut) {
 	return false;
 }
 
-bool WorldTankPredictReadAliveTeam(void* ent, int wantTeam) {
+static bool WorldTankPredictReadAliveTeam(void* ent, int wantTeam) {
 	int team = 0;
 	uint8_t life = 1;
 	if (!EntRead(ent, g_offTeam, &team) || team != wantTeam) return false;
@@ -228,7 +238,7 @@ bool WorldTankPredictReadAliveTeam(void* ent, int wantTeam) {
 	return true;
 }
 
-void WorldTankPredictStartPunch(WorldTankPredictSlot& s, int ent, int seq, int act,
+static void WorldTankPredictStartPunch(WorldTankPredictSlot& s, int ent, int seq, int act,
 	float punchDur, float curTime, const char* src) {
 	s.punchActive = true;
 	s.punchSeq = seq;
@@ -284,7 +294,7 @@ static int WorldTankPredictScanGestures(void* e, WorldTankPredictSlot& s, int en
 			&& (curTime - gst) >= -0.25f && (curTime - gst) < punchDur + 0.35f;
 		if (!freshStart) continue;
 		if (kind != 2) kind = 1;
-		if (g_optWorldTankPredictTimer) {
+		if (s_tankPredict.timer) {
 			const bool newOnset = !s.punchActive || s.punchSeq != gseq || gst != oldSt
 				|| WorldTankPredictIsThrowSeq(oldSeq) || !WorldTankPredictIsPunchSeq(oldSeq);
 			if (newOnset)
@@ -295,8 +305,8 @@ static int WorldTankPredictScanGestures(void* e, WorldTankPredictSlot& s, int en
 	return kind;
 }
 
-void WorldTankPredictSample(DWORD now) {
-	if (!WorldTankPredictWanted() || !g_engine || !EngInGame() || EngDrawingLoading()) {
+static void WorldTankPredictSample(DWORD now) {
+	if (EngDrawingLoading()) {
 		WorldTankPredictClear();
 		g_wtpDiagCvarsLogged = false;
 		g_wtpDiagSampleLeft = 8;
@@ -356,7 +366,7 @@ void WorldTankPredictSample(DWORD now) {
 
 		s.haveFacing = WorldTankPredictReadYaw(e, &s.yawDeg, &s.facingLowConf);
 
-		if (g_optWorldTankPredictTarget && g_offTankLookAtPlayer >= 0 && g_offTankLookAtPlayer <= 0x4000) {
+		if (s_tankPredict.target && g_offTankLookAtPlayer >= 0 && g_offTankLookAtPlayer <= 0x4000) {
 			int rawHandle = 0;
 			if (EntRead(e, g_offTankLookAtPlayer, &rawHandle)) {
 				const int targetEnt = EntIndexFromHandle(rawHandle);
@@ -415,7 +425,7 @@ void WorldTankPredictSample(DWORD now) {
 					Log("world-tank-predict: ent=%d clear-punch throw seq=%d act=%d", ent, seq, act);
 				}
 				WorldTankPredictClearPunch(s);
-			} else if (kind == 1 && g_optWorldTankPredictTimer) {
+			} else if (kind == 1 && s_tankPredict.timer) {
 				const bool newOnset = !s.punchActive || s.punchSeq != seq
 					|| cycle + 0.20f < s.punchLastCycle;
 				if (newOnset)
@@ -449,7 +459,7 @@ void WorldTankPredictSample(DWORD now) {
 		g_wtpSlots[i] = {};
 }
 
-void WorldTankPredictThickLine(int x0, int y0, int x1, int y1, int thickness) {
+static void WorldTankPredictThickLine(int x0, int y0, int x1, int y1, int thickness) {
 	if (thickness < 1) thickness = 1;
 	const int dx = x1 - x0, dy = y1 - y0;
 	const int adx = dx < 0 ? -dx : dx, ady = dy < 0 ? -dy : dy;
@@ -462,7 +472,7 @@ void WorldTankPredictThickLine(int x0, int y0, int x1, int y1, int thickness) {
 	}
 }
 
-void WorldTankPredictDrawBar(float sx, float syBot, float remainFrac) {
+static void WorldTankPredictDrawBar(float sx, float syBot, float remainFrac) {
 	// Screen-space minimum size so the bar stays readable like Visual's stopwatch,
 	// instead of vanishing into a 1px world stub at mid distance.
 	float h = 78.f;
@@ -493,7 +503,7 @@ void WorldTankPredictDrawBar(float sx, float syBot, float remainFrac) {
 
 // Thin ground sector (first-draw style): 12-seg outer arc + two side rays,
 // 1px SurfLine, z+4, modest alpha. Only when live range+arc and facing exist.
-void WorldTankPredictDrawSector(int sw, int sh, const float* origin, float yawDeg,
+static void WorldTankPredictDrawSector(int sw, int sh, const float* origin, float yawDeg,
 	float range, float arcDeg) {
 	if (!origin || sw < 80 || sh < 80) return;
 	if (!(range >= 1.f) || range > 512.f) return;
@@ -533,7 +543,7 @@ void WorldTankPredictDrawSector(int sw, int sh, const float* origin, float yawDe
 	thinSeg(center, p0);
 }
 
-void WorldTankPredictDrawArrow(int sw, int sh, const float* origin, float yawDeg, bool lowConf) {
+static void WorldTankPredictDrawArrow(int sw, int sh, const float* origin, float yawDeg, bool lowConf) {
 	const float rad = yawDeg * 0.01745329251994329577f;
 	const float fx = cosf(rad), fy = sinf(rad);
 	const float len = 48.f;
@@ -560,7 +570,7 @@ void WorldTankPredictDrawArrow(int sw, int sh, const float* origin, float yawDeg
 	SurfLine((int)(sx1 + 0.5f), (int)(sy1 + 0.5f), (int)(bx + 0.5f), (int)(by + 0.5f));
 }
 
-void WorldTankPredictDrawTargetLine(int sw, int sh, const float* fromAnchor, int lookAtEnt) {
+static void WorldTankPredictDrawTargetLine(int sw, int sh, const float* fromAnchor, int lookAtEnt) {
 	if (lookAtEnt < 1 || lookAtEnt > 64 || g_offOrigin < 0) return;
 	void* target = EntGet(lookAtEnt);
 	if (!WorldTankPredictReadAliveTeam(target, 2)) return;
@@ -584,11 +594,11 @@ void WorldTankPredictDrawTargetLine(int sw, int sh, const float* fromAnchor, int
 }
 
 void WorldTankPredictPaint() {
-	if (!WorldTankPredictWanted()) {
+	if (!WorldTankPredictActive() || !g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()) {
 		WorldTankPredictClear();
 		return;
 	}
-	if (!g_run.load(std::memory_order_relaxed) || !g_engine || !EngInGame()) return;
+	if (!g_engine || !EngInGame()) return;
 
 	const DWORD now = GetTickCount();
 	WorldTankPredictSample(now);
@@ -605,31 +615,31 @@ void WorldTankPredictPaint() {
 		float sx = 0.f, sy = 0.f;
 		const bool gotAnchor = EngWorldToScreen(s.anchor, &sx, &sy, sw, sh);
 
-		if (g_optWorldTankPredictTimer && s.punchActive && gotAnchor && curTime > 0.f) {
+		if (s_tankPredict.timer && s.punchActive && gotAnchor && curTime > 0.f) {
 			float remain = s.punchEnd - curTime;
 			if (remain < 0.f) remain = 0.f;
 			float frac = s.punchDur > 0.05f ? (remain / s.punchDur) : 0.f;
 			WorldTankPredictDrawBar(sx, sy, frac);
 		}
 
-		if (g_optWorldTankPredictFacing && s.haveFacing)
+		if (s_tankPredict.facing && s.haveFacing)
 			WorldTankPredictDrawArrow(sw, sh, s.origin, s.yawDeg, s.facingLowConf);
 
-		if (g_optWorldTankPredictRange && s.haveFacing && g_wtpHaveRange && g_wtpHaveArc)
+		if (s_tankPredict.range && s.haveFacing && g_wtpHaveRange && g_wtpHaveArc)
 			WorldTankPredictDrawSector(sw, sh, s.origin, s.yawDeg, g_wtpSwingRange, g_wtpSwingArc);
 
-		if (g_optWorldTankPredictTarget && s.lookAtEnt > 0 && gotAnchor)
+		if (s_tankPredict.target && s.lookAtEnt > 0 && gotAnchor)
 			WorldTankPredictDrawTargetLine(sw, sh, s.anchor, s.lookAtEnt);
 	}
 }
 
 #include "settings/skeeto_settings_registry.h"
 static const SkeetoSettingsField kTankPredictFields[] = {
-	SkeetoField("world_tank_predict", g_optWorldTankPredict),
-	SkeetoField("world_tank_predict_timer", g_optWorldTankPredictTimer),
-	SkeetoField("world_tank_predict_facing", g_optWorldTankPredictFacing),
-	SkeetoField("world_tank_predict_range", g_optWorldTankPredictRange),
-	SkeetoField("world_tank_predict_target", g_optWorldTankPredictTarget),
+	SkeetoField("world_tank_predict", s_tankPredict.enabled),
+	SkeetoField("world_tank_predict_timer", s_tankPredict.timer),
+	SkeetoField("world_tank_predict_facing", s_tankPredict.facing),
+	SkeetoField("world_tank_predict_range", s_tankPredict.range),
+	SkeetoField("world_tank_predict_target", s_tankPredict.target),
 };
 
 struct TankPredictSettingsReg {

@@ -16,10 +16,10 @@ def policies():
     reach = source("view/skeeto_xhair_runtime.cpp")
     return "\n".join((
         block(stagger, r"^static bool StaggerHudAnimSample\("),
-        block(tank, r"^void WorldTankPredictLearnAct\("),
-        block(tank, r"^bool WorldTankPredictActKnown\("),
-        block(tank, r"^bool WorldTankPredictIsPunchSeq\("),
-        block(tank, r"^bool WorldTankPredictIsThrowSeq\("),
+        block(tank, r"^static void WorldTankPredictLearnAct\("),
+        block(tank, r"^static bool WorldTankPredictActKnown\("),
+        block(tank, r"^static bool WorldTankPredictIsPunchSeq\("),
+        block(tank, r"^static bool WorldTankPredictIsThrowSeq\("),
         block(tank, r"^static int WorldTankPredictClassify\("),
         block(rock, r"^static int TankRockKindFromSeq\("),
         block(rock, r"^static int TankRockNoticeKindFromAnim\("),

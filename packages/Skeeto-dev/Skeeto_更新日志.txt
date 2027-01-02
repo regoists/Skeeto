@@ -63,6 +63,7 @@ Skeeto 公开交流群：1134573906
 - 修复切换菜单语言后，服务器状态和战报详情仍显示旧语言的问题。 (@regoists)
 - 修复本地服关闭所有自定义 HUD 后，聊天换人物命令和接管角色后的恢复可能失效的问题。换人物提示也不再依赖特感血条。 (@regoists)
 - 修复在同一帧内关闭再开启或切回 CF 挑战模式时，上一轮的能量、加速请求和伤害记录可能被保留的问题。 (@regoists)
+- 修复隐藏世界 HUD 或暂停采样后，Tank 行为预测可能保留上一次出拳计时和动作记录的问题。 (@regoists)
 	Skeeto Core:
 Fixed:
 - Wait for a missing Workshop package to appear instead of repeating update setup every 30 seconds. (@WALZX123)
@@ -106,6 +107,7 @@ Fixed:
 - Fixed server status and battle details retaining the previous language after a menu language change. (@regoists)
 - Fixed listen-server character commands and takeover recovery failing when all custom HUDs were off. Character notices now work independently of infected health bars. (@regoists)
 - Fixed CF Challenge mode carrying over charge, a pending boost or queued damage when toggled off and back on or switched away and back within a frame. (@regoists)
+- Fixed stale Tank punch timers and gesture history after hiding the world HUD or pausing sampling. (@regoists)
 
 ## 2.3.8（2027-01-02） ——> 本次更新由 @regoists (regoists)、@NullExir (NullExir)、@西红柿炒蕃茄吖 (whistle003)、@Miku哒呦_ (WALZX123) 和 @Rain_wen (wen285) 共同开发。Developed by @regoists (regoists), @NullExir (NullExir), @西红柿炒蕃茄吖 (whistle003), @Miku哒呦_ (WALZX123) and @Rain_wen (wen285).
 	Skeeto核心：

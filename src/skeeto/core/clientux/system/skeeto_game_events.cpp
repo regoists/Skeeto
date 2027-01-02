@@ -49,7 +49,6 @@
 #include "bus/skeeto_feature_gate.h"
 #include "settings/skeeto_listen_local_settings.h"
 #include "hud/satellite/skeeto_si_presence_hud.h"
-#include "clientux/system/skeeto_tank_predict_externs.h"
 #include "clientux/combat/skeeto_stagger_hud_externs.h"
 #include "clientux/system/skeeto_tongue_cut.h"
 #include "clientux/system/skeeto_script_extras.h"
