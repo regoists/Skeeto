@@ -1,4 +1,5 @@
 #include "hud/ammo/skeeto_overlay_frame.h"
+#include "clientux/system/skeeto_reload_progress.h"
 #include "settings/skeeto_overlay_hud_settings.h"
 
 #include <Windows.h>
@@ -7,7 +8,7 @@ static SRWLOCK g_hudLayerStateLock = SRWLOCK_INIT;
 static HudLayerSnapshot g_hudLayerBuilding{}; // Paint thread only
 static HudLayerSnapshot g_hudLayerPublished{};
 static std::atomic_bool g_hudLayerUiActive{ false };
-static DWORD g_hudLayerLastAnimPostAt = 0; // Paint thread only; cap animated layer updates below 60 Hz
+static std::optional<DWORD> g_hudLayerLastAnimPostAt; // Paint thread only; cap animated layer updates below 60 Hz
 
 static bool HudLayerSnapshotEqual(const HudLayerSnapshot& a, const HudLayerSnapshot& b) {
 	return a.screenW == b.screenW && a.screenH == b.screenH
@@ -35,6 +36,16 @@ static bool HudLayerOnlyReloadProgressChanged(const HudLayerSnapshot& a, const H
 	x.reloadFrac = y.reloadFrac = 0.f;
 	x.fireReloadFrac = y.fireReloadFrac = x.fireRemainFrac = y.fireRemainFrac = 0.f;
 	return HudLayerSnapshotEqual(x, y);
+}
+
+// Paint owns the tail of the visible reload, separate from the shared weapon
+// sample. A hidden overlay must never carry a completion into its next frame.
+static int reloadRingWeapon = 0;
+static std::optional<DWORD> reloadEndedAt;
+
+void HudLayerResetReload() {
+	reloadRingWeapon = 0;
+	reloadEndedAt.reset();
 }
 
 void HudLayerBeginFrame(bool previewAmmo, bool previewReload, bool previewFire) {
@@ -74,8 +85,22 @@ void HudOverlaySetAmmoArc(int sw, int sh, int offX, int offY, int radius, int th
 }
 
 void HudOverlaySetReloadRing(int sw, int sh, int offX, int offY, int radius, int thick,
-	float frac, bool preview) {
+	const ReloadProgress& progress, bool preview) {
 	if (!g_hudLayerBuilding.reloadRoute || sw < 1 || sh < 1 || radius < 4) return;
+	float frac = progress.fraction;
+	if (progress.reloading) {
+		reloadRingWeapon = progress.weaponHandle;
+		reloadEndedAt.reset();
+	} else {
+		if (reloadRingWeapon && reloadRingWeapon != progress.weaponHandle) HudLayerResetReload();
+		if (reloadRingWeapon) {
+			const DWORD now = GetTickCount();
+			if (!reloadEndedAt) reloadEndedAt = now;
+			if (now - *reloadEndedAt >= 120u) HudLayerResetReload();
+		}
+		if (!reloadRingWeapon && !preview) return;
+		frac = reloadRingWeapon ? 1.f : .58f;
+	}
 	if (radius > 512) radius = 512;
 	if (thick < 1) thick = 1;
 	if (thick > 64) thick = 64;
@@ -118,6 +143,7 @@ std::optional<HudLayerSyncRequest> HudLayerPublishFrame(bool allowVisible, const
 	}
 	if (!next.ammoRoute) next.ammoShow = false;
 	if (!next.reloadRoute) next.reloadShow = false;
+	if (!next.reloadShow && reloadRingWeapon) HudLayerResetReload();
 	if (!next.fireRoute) next.fireShow = false;
 	HudLayerSnapshot prev{};
 	AcquireSRWLockExclusive(&g_hudLayerStateLock);
@@ -129,7 +155,7 @@ std::optional<HudLayerSyncRequest> HudLayerPublishFrame(bool allowVisible, const
 	if (!changed) return std::nullopt;
 	const DWORD now = GetTickCount();
 	if (HudLayerOnlyReloadProgressChanged(prev, next)
-		&& g_hudLayerLastAnimPostAt && (DWORD)(now - g_hudLayerLastAnimPostAt) < 17u)
+		&& g_hudLayerLastAnimPostAt && now - *g_hudLayerLastAnimPostAt < 17u)
 		return std::nullopt;
 	g_hudLayerLastAnimPostAt = now;
 	return HudLayerSyncRequest{static_cast<std::uint32_t>(now), next.ammoShow || next.reloadShow || next.fireShow};

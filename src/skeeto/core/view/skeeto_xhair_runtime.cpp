@@ -78,9 +78,7 @@ void ReloadOverlayRefreshXhairSuppress() {
         || g_paintLoading.load(std::memory_order_relaxed) || g_paintGameUiVisible.load(std::memory_order_relaxed)
         || g_hudPostMissionQuiet || !OverlayUiCanDraw()
         || IdleSwapDeferEntityHud(false)) return;
-    bool reloading = false; float frac = 0.f;
-    ReloadProgressSample(&reloading, &frac, nullptr);
-    g_reloadOverlaySuppressXhair = reloading;
+    g_reloadOverlaySuppressXhair = ReloadProgressSample().reloading;
 }
 
 static bool HudLayerCandidate() {
@@ -96,13 +94,13 @@ void HudOverlayFireGatePaint() {
     if (!g_overlayHudSettings.fire.HasChannels()) return;
     if (!HudLayerFireRouted() || !g_hudLayerWantShown.load(std::memory_order_acquire)
         || !OverlayUiCanDraw()) return;
-    bool reloading = false;
-    float frac = 0.f, remain = 0.f;
     const bool preview = HudMenuPage(kMenuPageOverlayFireGate);
     if (IdleSwapDeferEntityHud(preview)) return;
-    bool show = ReloadProgressSample(&reloading, &frac, &remain);
-    reloading=reloading && g_overlayHudSettings.fire.showReload;if(!g_overlayHudSettings.fire.showFire)remain=0.f;
-    show=show && (reloading || remain>.04f);
+    const auto progress = ReloadProgressSample();
+    bool reloading = progress.reloading && g_overlayHudSettings.fire.showReload;
+    float remain = g_overlayHudSettings.fire.showFire ? progress.fireRemaining : 0.f;
+    float frac = progress.fraction;
+    bool show = progress.ShowsProgress() && (reloading || remain > .04f);
     if (preview && !show) { show = true; reloading = g_overlayHudSettings.fire.showReload; frac = .62f; remain = g_overlayHudSettings.fire.showFire ? .35f : 0.f; }
     if (!show || (!preview && !reloading && remain <= .04f)) return;
     int sw = 0, sh = 0;

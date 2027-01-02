@@ -51,6 +51,7 @@ Skeeto 公开交流群：1134573906
 - 修复系统计时器回绕时，原生 HUD 面板可能过早重试并耗尽搜索次数的问题。 (@regoists)
 - 修复首次启用静态准星时等待叠加窗口启动导致的画面卡顿，并让叠加层在消息线程异常退出后按 5 秒间隔重试。 (@regoists)
 - 使用数字菜单切换固定快捷键时，未完成的主页改绑会取消，已有按键绑定保持不变。 (@regoists)
+- 修复切换武器、重新打开 HUD 或换图后换弹进度沿用旧武器、短暂显示满环的问题，并避免武器数据暂时不可读时换弹 HUD 可能崩溃。 (@regoists)
 	Skeeto Core:
 Fixed:
 - Wait for a missing Workshop package to appear instead of repeating update setup every 30 seconds. (@WALZX123)
@@ -82,6 +83,7 @@ Fixed:
 - Fixed stock HUD panels retrying too early and using up search attempts when the system timer wraps. (@regoists)
 - Fixed a frame stall when enabling the static crosshair and restored the five-second retry interval after an overlay message thread failure. (@regoists)
 - Switching the fixed shortcut setting in the numbered menu now cancels pending homepage key capture and preserves existing bindings. (@regoists)
+- Fixed stale reload progress and brief full rings after switching weapons, re-enabling the HUD or changing maps. Prevented a possible crash when weapon data becomes unreadable during a reload. (@regoists)
 
 ## 2.3.8（2027-01-02） ——> 本次更新由 @regoists (regoists)、@NullExir (NullExir)、@西红柿炒蕃茄吖 (whistle003)、@Miku哒呦_ (WALZX123) 和 @Rain_wen (wen285) 共同开发。Developed by @regoists (regoists), @NullExir (NullExir), @西红柿炒蕃茄吖 (whistle003), @Miku哒呦_ (WALZX123) and @Rain_wen (wen285).
 	Skeeto核心：

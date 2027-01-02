@@ -43,5 +43,7 @@ void UpgradeAmmoHudNudgeScreen(int dx, int dy);
 void AmmoHudPaintHud();
 void UpgradeAmmoHudPaint();
 void AmmoGfxHudPaint(); // paints active style (Wanted/paint entry)
+void HudOverlayAmmoArcPaint();
+void HudOverlayReloadRingPaint();
 void AmmoSegHudResetPos();
 void AmmoSegHudNudgeScreen(int dx, int dy);

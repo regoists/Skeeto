@@ -161,8 +161,6 @@ void CapHudPaint();
 void TankTargetHudPaint(const RECT& notice);
 void InteractHudDropFont();
 void BwSelfHudPaint();
-void HudOverlayAmmoArcPaint();
-void HudOverlayReloadRingPaint();
 void DirectorHudPaint(RECT& bounds);
 void WitchStartleHudClear();
 void WitchStartleHudPaint();

@@ -36,7 +36,8 @@ static void SaveSettings() { ++saves; }
 static bool HudCustomHidden() { return quietHud; }
 static bool OverlayUiCanDraw() { return ready; }
 static bool IdleSwapDeferEntityHud(bool) { return deferred; }
-static void ReloadProgressSample(bool* active,float*,float*) { ++reloadSamples; *active=reloading; }
+#include "clientux/system/skeeto_reload_progress.h"
+ReloadProgress ReloadProgressSample() { ++reloadSamples; return {2, reloading}; }
 
 struct Player { int team=2, life=0, observer=0, handle=2; };
 struct Model { int sequence=0, layer=-1; float cycle=0.f, start=0.f; };

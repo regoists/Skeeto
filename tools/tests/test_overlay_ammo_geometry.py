@@ -307,7 +307,7 @@ int main() {
     auto fill = [](float progress) {
         HudLayerBeginFrame(true, true, true);
         HudOverlaySetAmmoArc(640, 480, 0, 0, 48, 6, 0.f, 3.f, .5f, 12, 30, 255, 255, 255, true);
-        HudOverlaySetReloadRing(640, 480, 0, 0, 44, 6, progress, true);
+        HudOverlaySetReloadRing(640, 480, 0, 0, 44, 6, ReloadProgress{2, true, progress}, true);
         assert(HudLayerFireRouted());
         HudLayerSetFireGate(640, 480, true, true, progress, .1f);
     };

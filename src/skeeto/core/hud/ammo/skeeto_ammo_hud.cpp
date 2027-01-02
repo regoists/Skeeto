@@ -10,7 +10,6 @@
 #include "hud/shared/skeeto_hud_finish.h"
 #include "hud/ammo/skeeto_ammo_hud.h"
 
-#include "hud/satellite/skeeto_hud.h"
 #include "menu/shell/skeeto_menu_page_ids.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "bus/helpers/skeeto_engine_client.h"
@@ -480,33 +479,8 @@ void HudOverlayReloadRingPaint() {
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh)) return;
 
-	static bool s_wasReloading = false;
-	static DWORD s_holdUntil = 0;
-	bool reloading = false;
-	float frac = 0.f;
-	const bool sampled = ReloadProgressSample(&reloading, &frac, nullptr);
-	const DWORD now = GetTickCount();
-	if (sampled && reloading) {
-		s_wasReloading = true;
-		s_holdUntil = 0;
-	} else if (s_wasReloading) {
-		s_wasReloading = false;
-		s_holdUntil = now + 120;
-		frac = 1.f;
-	}
-	const bool hold = s_holdUntil != 0 && (LONG)(s_holdUntil - now) > 0;
-	if (hold) frac = 1.f;
-	else if (!reloading) s_holdUntil = 0;
-	bool show = (sampled && reloading) || hold;
-	if (preview && !show) {
-		show = true;
-		frac = 0.58f;
-	}
-	if (!show) return;
-	if (frac < 0.f) frac = 0.f;
-	if (frac > 1.f) frac = 1.f;
 	const int thick = (radius <= 36) ? 3 : (radius <= 48) ? 4 : (radius <= 64) ? 5 : (radius <= 96) ? 6 : 7;
-	HudOverlaySetReloadRing(sw, sh, offX, offY, radius, thick, frac, preview);
+	HudOverlaySetReloadRing(sw, sh, offX, offY, radius, thick, ReloadProgressSample(), preview);
 }
 
 void UpgradeAmmoHudPaint() {
