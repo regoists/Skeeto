@@ -3,10 +3,6 @@
 #include "shared/skeeto_ui_text.h"
 
 namespace UiId {
-inline constexpr UiToken FreeCamToggle{44};
-inline constexpr UiToken FreeCamHideVm{45};
-inline constexpr UiToken FreeCamSpeed{46};
-inline constexpr UiToken FreeCamFlip{47};
 inline constexpr UiToken ViewRollSetupTitle{1228};
 inline constexpr UiToken ViewRollSetupToggle{1229};
 inline constexpr UiToken ViewRollSetupAngle{1230};

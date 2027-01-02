@@ -112,20 +112,6 @@ static void MenuCycleAlarmCarGlowColor(int dir) {
 	g_optAlarmCarGlowColor = (AcidOutlineNormColor(g_optAlarmCarGlowColor) + dir + kAcidOutlineColorCount) % kAcidOutlineColorCount;
 }
 
-enum class FreeCamMenuAction : unsigned char {
-	Toggle, HideVm, Speed, Flip,
-};
-struct FreeCamMenuItem { UiToken id; const wchar_t* text; FreeCamMenuAction action; };
-static constexpr FreeCamMenuItem kFreeCamMenuItems[] = {
-	{UiId::FreeCamToggle, L"[1] 自由镜头 %s", FreeCamMenuAction::Toggle},
-	{UiId::FreeCamHideVm, L"[2] 隐藏第一人称武器 %s", FreeCamMenuAction::HideVm},
-	{UiId::FreeCamSpeed, L"[3] 飞行速度 【%d】  - / + 调节", FreeCamMenuAction::Speed},
-	{UiId::FreeCamFlip, L"[4] 立即切换自由镜头", FreeCamMenuAction::Flip},
-};
-static const FreeCamMenuItem* FreeCamMenuItemAt(int subpage, int digit) {
-	return MenuRowAt(kFreeCamMenuItems, subpage, digit);
-}
-
 enum class RouteProgressHudMenuAction : unsigned char { Toggle, ResetPosition, Diagnostic, CycleMode, ToggleSound };
 struct RouteProgressHudMenuItem { RouteProgressHudMenuAction action; };
 static constexpr RouteProgressHudMenuItem kRouteProgressHudMenuItems[] = {

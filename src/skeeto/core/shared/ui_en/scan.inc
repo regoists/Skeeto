@@ -1,7 +1,3 @@
-SKEETO_UI(44, FreeCamToggle, L"[1] Free Camera %s")
-SKEETO_UI(45, FreeCamHideVm, L"[2] Hide first-person weapon %s")
-SKEETO_UI(46, FreeCamSpeed, L"[3] Fly speed [%d]  - / +")
-SKEETO_UI(47, FreeCamFlip, L"[4] Toggle free camera now")
 SKEETO_UI(1228, ViewRollSetupTitle, L"View tilt settings  v%s")
 SKEETO_UI(1229, ViewRollSetupToggle, L"[1] View tilt %s")
 SKEETO_UI(1230, ViewRollSetupAngle, L"[2] %sTilt angle [%d degrees]")

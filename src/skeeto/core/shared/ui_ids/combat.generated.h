@@ -5,6 +5,10 @@
 namespace UiId {
 inline constexpr UiToken FreeCamEntry{42};
 inline constexpr UiToken FreeCamTitle{43};
+inline constexpr UiToken FreeCamToggle{44};
+inline constexpr UiToken FreeCamHideVm{45};
+inline constexpr UiToken FreeCamSpeed{46};
+inline constexpr UiToken FreeCamFlip{47};
 inline constexpr UiToken FreeCamStatus{48};
 inline constexpr UiToken FreeCamHint{49};
 inline constexpr UiToken FreeCamBindHint{50};
