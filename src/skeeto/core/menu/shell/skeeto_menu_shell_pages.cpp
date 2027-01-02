@@ -16,7 +16,6 @@
 #include "settings/skeeto_clientux_settings.h"
 
 extern void MenuShellLanguagePublish();
-extern bool g_needDefaultMenuBind;
 
 void MenuShellRootAdjust(int dir) {
 	// Reuse the normal navigation stack, including any search result under Home.
@@ -86,11 +85,8 @@ bool MenuShellStyleKey(int digit) {
 		EngClientCmd("play buttons/button14");
 		return true;
 	case MenuStyleAction::ToggleForceBind:
-		g_optForceMenuBind = !g_optForceMenuBind;
-		g_needDefaultMenuBind = g_optForceMenuBind;
-		g_menuDefaultBindDone = !g_optForceMenuBind;
-		SaveSettings();
-		Log("menu: forceMenuBind=%d", g_optForceMenuBind ? 1 : 0);
+		g_menuBinding.ToggleForce();
+		Log("menu: forceMenuBind=%d", g_menuBinding.force ? 1 : 0);
 		EngClientCmd("play buttons/button14");
 		return true;
 	case MenuStyleAction::ToggleOutline:

@@ -1,4 +1,5 @@
 #include "settings/skeeto_menu_shell_settings.h"
+#include "menu/shell/skeeto_menu_binding.h"
 #include "menu/shell/skeeto_menu_layout.h"
 #include "menu/shell/skeeto_menu_shell_externs.h"
 #include "menu/shell/art/skeeto_menu_themes.h"
@@ -26,8 +27,6 @@ int g_uiTitle = 0;
 int g_uiFont = 20;
 int g_uiOutline = 1;
 
-bool g_menuDefaultBindDone = false;
-bool g_optForceMenuBind = true;
 bool g_optKbListSection = true;
 bool g_optPluginPlatform = false;
 
@@ -79,8 +78,8 @@ static const SkeetoSettingsField kMenuShellFields[] = {
 	SkeetoField("debug_log", g_optDebugLog).OnSet(&ValidateLogMode),
 	SkeetoField("sfx_volume", g_optSfxVol).OnSet(&MenuShellClampSfxVol),
 	SkeetoField("icon", g_optIcon),
-	SkeetoField("menu_default_bind", g_menuDefaultBindDone).KeepOnReset(),
-	SkeetoField("menu_force_bind", g_optForceMenuBind).KeepOnReset(),
+	SkeetoField("menu_default_bind", g_menuBinding.defaultDone).KeepOnReset(),
+	SkeetoField("menu_force_bind", g_menuBinding.force).KeepOnReset(),
 	SkeetoField("menu_size", g_uiSizePct).KeepOnReset(),
 	SkeetoField("menu_align_x", g_uiAlignX).KeepOnReset(),
 	SkeetoField("menu_align_y", g_uiAlignY).KeepOnReset(),

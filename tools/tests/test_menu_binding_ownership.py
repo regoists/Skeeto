@@ -12,7 +12,9 @@ BOUNDARIES = r"""
 #include <atomic>
 #include <cassert>
 #include <cstring>
-bool g_menuVisible=false,g_menuParked=false,g_optForceMenuBind=false;
+#include "menu/shell/skeeto_menu_binding.h"
+MenuBracketBinding g_menuBinding;
+bool g_menuVisible=false,g_menuParked=false;
 static int g_menuPage=0, forwarded=0,lastCode=-1,lastEvent=-1;
 static constexpr int kMenuPagePluginPage=135,kMenuPageFeedbackPicker=136;
 static std::atomic<DWORD> g_menuBracketPendingAt{0};
@@ -119,6 +121,7 @@ static void CheckInstall(const char* mode) {
  assert(hook(&client,&slots,0,1,nullptr)==0 && !forwarded);
 }
 int main(int argc,char** argv){
+ g_menuBinding.force=false;
  assert(argc==2);
  CheckInstall(argv[1]);
  if (strcmp(argv[1],"chain")) return 0;
@@ -199,11 +202,11 @@ int main(int argc,char** argv){
  Expect(53,1,false,"skeeto_menu");
  SkCmd_CfXhairPage(nullptr);
  assert(!g_menuBracketPendingAt && lastTarget==kMenuPageCfCrosshair && toggles==1);
- g_optForceMenuBind=true;g_menuVisible=true;
+ g_menuBinding.force=true;g_menuVisible=true;
  Expect(53,0,false,"skeeto_menu");
  assert(g_menuBracketPendingAt==0);
  Expect(53,1,true);
- g_optForceMenuBind=false;g_menuVisible=false;
+ g_menuBinding.force=false;g_menuVisible=false;
  Expect(53,0,true);
  Expect(-1,0,false);
  Expect(92,1,false);

@@ -41,6 +41,8 @@ Use `UiToken` for stored IDs and `UiId::Name` for a translated label. Include `s
 
 The numbered menu shell owns its appearance. The numbered menu defaults to RUSH. The custom main menu uses REGALIA and the ESC menu uses BLOOM when their respective theme settings are absent. Keep the theme picker first, followed by layout and palette settings. The second page groups language, typography and key bindings. Preserve explicit selections, including Classic. Keep content and actions in the same page painters for Classic and themed rendering. Add artwork under `menu/shell/art/` and compose it in `MenuChrome`. The numbered menu shares an atlas across pages and replaces it when the theme, UI scale, text height or resource epoch changes. Rasterize button icons at their display size because the procedural Surface texture uses point sampling. Keep real text, shortcuts and wrap measurements live. The standalone philosophy poster keeps its own artwork.
 
+Only a missing settings file or an explicit re-enable of the forced bracket key can queue a default binding. Loading `menu_default_bind=0` from an existing file preserves the player’s key. `MenuBracketBinding` keeps the request in memory until Paint sees the registered menu command. Turning force off cancels a pending request without issuing an unbind.
+
 Theme and layout ownership under `src/skeeto/core/`:
 
 - Register numbered-menu styles in `menu/shell/art/skeeto_menu_themes.h`. The selector and saved range follow the table. Visible menus paint each frame through ISurface, so controls only need to invalidate the data they cache.

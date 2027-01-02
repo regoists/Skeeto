@@ -5,9 +5,7 @@
 #include "bus/helpers/skeeto_engine_commands.h"
 #include "bus/commands/skeeto_skcmd_register.h"
 #include "bus/commands/skeeto_skcmd_decls.h"
-#include "settings/skeeto_settings_save_schedule.h"
 #include "shared/skeeto_fcvar_bits.h"
-#include "menu/shell/skeeto_menu_shell_externs.h"
 #include "view/skeeto_freecam_fpb.h"
 #include "view/skeeto_tps_aim.h"
 #include "ui_esc/skeeto_escui_editor.h"
@@ -23,8 +21,6 @@
 #include <cstdlib>
 #include <cstdio>
 #include <cstring>
-
-extern bool g_needDefaultMenuBind;
 
 // Called only by the bootstrap worker. The native constructor may enqueue
 // the object before ICvar has linked it; storage therefore survives a missing
@@ -276,13 +272,8 @@ void RegisterSkeetoMenuCommand() {
 	Log("commands constructed=%u warnings=%u",g_ownedEngineCommandCount,g_engineCommandWarnings);
 }
 
-void EnsureDefaultMenuBind() {
-	if (!g_optForceMenuBind) return;
-	if (!g_needDefaultMenuBind || g_menuDefaultBindDone) return;
-	if (!g_engine || !g_skeetoMenuCmdReady.load(std::memory_order_acquire)) return;
+bool TryIssueDefaultMenuBind() {
+	if (!g_engine || !g_skeetoMenuCmdReady.load(std::memory_order_acquire)) return false;
 	EngClientCmd("bind [ \"skeeto_menu\"");
-	g_menuDefaultBindDone = true;
-	g_needDefaultMenuBind = false;
-	SaveSettings();
-	Log("menu: first-run bind [ \"skeeto_menu\"");
+	return true;
 }
