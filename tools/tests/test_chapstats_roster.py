@@ -9,7 +9,11 @@ from skeeto_core_paths import locate
 
 
 SOURCE = r'''
-#include "bus/skeeto_host.h"
+#include "bus/helpers/skeeto_engine_client.h"
+#include "bus/helpers/skeeto_player_info.h"
+#include "bus/helpers/skeeto_entity.h"
+#include "shared/skeeto_runtime.h"
+#include "bus/skeeto_feature_gate.h"
 #include "chapstats/skeeto_checkpoint_stats.h"
 #include "chapstats/skeeto_chapstats_model.h"
 #include "chapstats/skeeto_chapstats_roster.h"

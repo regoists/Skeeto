@@ -1,4 +1,6 @@
 #include "bus/commands/skeeto_skcmd_helpers.h"
+#include "bus/helpers/skeeto_engine_commands.h"
+#include "shared/skeeto_runtime.h"
 #include "menu/shell/skeeto_menu_input_runtime.h"
 #include "menu/shell/skeeto_menu_navigate.h"
 #include "settings/skeeto_menu_shell_settings.h"

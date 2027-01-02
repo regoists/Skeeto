@@ -1,5 +1,8 @@
 #include "clientux/system/skeeto_cfg_override_impl.h"
-#include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/helpers/skeeto_cvar.h"
+#include "bus/helpers/skeeto_engine_commands.h"
+#include "bus/skeeto_feature_gate.h"
+#include "shared/skeeto_runtime.h"
 #include "shared/skeeto_fcvar_bits.h"
 #include <Windows.h>
 #include <cstdlib>

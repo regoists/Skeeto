@@ -10,7 +10,8 @@ ROOT = Path(__file__).resolve().parents[2]
 CORE = ROOT / "src/skeeto/core"
 SOURCE = r'''
 #include "chapstats/skeeto_chapstats_native.h"
-#include "bus/skeeto_host.h"
+#include "bus/helpers/skeeto_engine_client.h"
+#include "shared/skeeto_runtime.h"
 #include "platform/skeeto_vgui_panel.h"
 
 #include <cassert>

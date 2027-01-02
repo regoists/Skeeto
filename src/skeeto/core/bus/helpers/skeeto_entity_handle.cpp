@@ -1,6 +1,9 @@
-#include "bus/skeeto_host.h"
 #include "bus/helpers/skeeto_entity_handle.h"
-#include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/helpers/skeeto_engine_client.h"
+#include "bus/helpers/skeeto_entity.h"
+#include "bus/helpers/skeeto_interfaces.h"
+#include "shared/skeeto_runtime.h"
+#include "bus/skeeto_paint_thread.h"
 #include "bus/helpers/skeeto_memread.h"
 #include <cstdint>
 

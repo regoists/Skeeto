@@ -1,7 +1,9 @@
 #include "clientux/loading/skeeto_load_chat.h"
+#include "bus/helpers/skeeto_interfaces.h"
+#include "bus/skeeto_feature_gate.h"
+#include "shared/skeeto_runtime.h"
 
 #include "settings/skeeto_fast_load_settings.h"
-#include "bus/skeeto_host.h"
 #include "platform/skeeto_native_chat.h"
 #include "shared/ui_ids/system.generated.h"
 

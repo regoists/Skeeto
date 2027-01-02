@@ -1,6 +1,6 @@
 #include "menu/shell/skeeto_menu_paint_engine.h"
-#include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "hud/world/skeeto_director_phase_hud.h"
 #include "shared/skeeto_runtime.h"
 #include "menu/shell/skeeto_menu_navigate.h"
 #include "settings/skeeto_menu_shell_settings.h"
@@ -31,7 +31,6 @@
 #include "hud/satellite/skeeto_killstreak_hud_externs.h"
 #include "hud/satellite/skeeto_voice_hud_externs.h"
 #include "hud/world/skeeto_tank_notice_hud.h"
-#include "hud/world/skeeto_director_phase_hud_externs.h"
 #include "view/skeeto_freecam.h"
 
 #include "menu/shell/skeeto_menu_route_dispatch.h"
@@ -388,7 +387,6 @@ void MenuPaintEngine() {
 			SurfColor(GetRValue(cText), GetGValue(cText), GetBValue(cText), 150);
 			SurfOutline(g_menuOx, g_menuOy, g_menuOx + g_menuW, g_menuOy + g_menuH);
 		}
-
 
 	// Each numbered page selects one painter before the shared layout tail.
 	auto paintPage = [&]() {

@@ -1,5 +1,5 @@
 #include "menu/shell/skeeto_menu_return.h"
-#include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/skeeto_paint_thread.h"
 
 static MenuReturnFrame g_menuReturnStack[kMenuReturnStackCapacity]{};
 static int g_menuReturnDepth = 0;

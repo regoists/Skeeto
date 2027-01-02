@@ -1,4 +1,5 @@
 #pragma once
+#include "bus/helpers/skeeto_interfaces.h"
 // Native ESC homepage stays logically visible and retains its entire child tree.
 // Only its class's PaintTraverse/IsWithinTraverse are replaced. No reparenting,
 // visibility interception, or manual ownership of the game's flyout lifecycle.

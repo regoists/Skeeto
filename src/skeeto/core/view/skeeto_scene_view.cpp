@@ -1,6 +1,11 @@
 #include "view/skeeto_scene_view.h"
+#include "bus/helpers/skeeto_engine_client.h"
+#include "bus/helpers/skeeto_entity.h"
+#include "bus/helpers/skeeto_interfaces.h"
+#include "bus/helpers/skeeto_cvar.h"
+#include "shared/skeeto_runtime.h"
+#include "bus/skeeto_paint_thread.h"
 #include "settings/skeeto_client_visual_settings.h"
-#include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/helpers/skeeto_memread.h"
 #include <cmath>
 #include <intrin.h>

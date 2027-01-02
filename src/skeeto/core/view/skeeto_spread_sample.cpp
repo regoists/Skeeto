@@ -1,5 +1,7 @@
 #include "view/skeeto_spread_sample.h"
-#include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/helpers/skeeto_entity.h"
+#include "bus/helpers/skeeto_interfaces.h"
+#include "bus/skeeto_paint_snapshot.h"
 #include "bus/helpers/skeeto_entity_handle.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "bus/engine/skeeto_netvars.h"

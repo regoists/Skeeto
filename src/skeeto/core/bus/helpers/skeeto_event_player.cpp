@@ -1,6 +1,6 @@
 #include "bus/helpers/skeeto_event_player.h"
-#include "bus/helpers/skeeto_engine_helpers.h"
-#include "bus/skeeto_host.h"
+#include "bus/helpers/skeeto_player_info.h"
+#include "bus/helpers/skeeto_event_fields.h"
 
 int EventPlayerSlot(void* ev, const char* key, const char* fallbackKey) {
 	if (!ev || !key) return 0;

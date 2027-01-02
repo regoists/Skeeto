@@ -12,8 +12,6 @@
 #include "chapstats/skeeto_checkpoint_stats.h"
 #include "menu/shell/skeeto_menu_pages.h"
 
-#include "bus/helpers/skeeto_engine_helpers.h"
-#include "bus/skeeto_host.h"
 #include "menu/shell/skeeto_menu_hud_preview.h"
 #include "hud/shared/skeeto_hud_layout.h"
 #include "bus/skeeto_paint_boundary.h"
@@ -22,6 +20,14 @@
 #include "hud/team/skeeto_team_hud_icons.h"
 #include "platform/skeeto_player_resource.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "bus/helpers/skeeto_engine_client.h"
+#include "bus/helpers/skeeto_player_info.h"
+#include "bus/helpers/skeeto_entity.h"
+#include "bus/helpers/skeeto_interfaces.h"
+#include "bus/helpers/skeeto_cvar.h"
+#include "bus/helpers/skeeto_event_fields.h"
+#include "bus/skeeto_feature_gate.h"
+#include "shared/skeeto_runtime.h"
 #include "tab/skeeto_tab_avatar.h"
 #include "hud/skeeto_infected_portrait.h"
 #include "tab/skeeto_tab_board_state.h"
@@ -175,7 +181,6 @@ static int TabReadByte(void* e, int off, int dflt) {
 	const uint8_t* p = (const uint8_t*)e + off;
 	return PtrCommitted(p) ? *p : dflt;
 }
-
 
 static void TabBoardGather() {
 	const DWORD now = GetTickCount();

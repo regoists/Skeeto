@@ -9,3 +9,5 @@ bool HandleLookupUsable();
 
 // Zero until proven, 1 for supported lookup, -1 when rejected.
 extern int g_handleLookupState;
+
+int EntReadHandleIndex(void* e, int off);

@@ -1,7 +1,6 @@
 #include "menu/pages/skeeto_satellite_menu.h"
+#include "bus/helpers/skeeto_engine_commands.h"
 #include "clientux/system/skeeto_throw_land.h"
-#include "bus/helpers/skeeto_engine_helpers.h"
-#include "bus/skeeto_host.h"
 #include "menu/shell/skeeto_menu_hud_scale.h"
 #include "shared/skeeto_bounded_step.h"
 #include "menu/shell/skeeto_menu_page.h"
@@ -110,7 +109,6 @@ bool InteractHudMenuKey(int digit) {
 	EngClientCmd("play buttons/button14");
 	return true;
 }
-
 
 // WAVE4_CPP
 static bool AdrenalineHudMenuKeyImpl(int digit) {
@@ -267,9 +265,6 @@ static bool HazardHudMenuAdjustImpl(int dir) {
 		} else MenuBumpHudScale(g_hazHudScale, dir * kHudScaleStep);
 		return true;
 }
-
-
-
 
 // WAVE5_CPP
 static bool FireGateHudMenuKeyImpl(int digit) {

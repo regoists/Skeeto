@@ -1,7 +1,9 @@
 #include "hud/suites/common/skeeto_tactical_sheet.h"
+#include "bus/helpers/skeeto_cvar.h"
+#include "bus/helpers/skeeto_surf_helpers.h"
+#include "shared/skeeto_ui_text.h"
 #include "hud/suites/common/skeeto_loadout_icons.h"
 #include "hud/suites/common/skeeto_suite_canvas.h"
-#include "bus/helpers/skeeto_engine_helpers.h"
 #include <cmath>
 
 namespace hud_suite::tactical {

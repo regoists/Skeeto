@@ -12,11 +12,7 @@ extern int g_netGraphHudOffY;
 extern int g_netGraphHudFont;
 extern int g_netGraphHudScale;
 extern int g_netGraphHudLayoutFont;
-extern void* g_engine;
-extern std::atomic_bool g_run;
 extern bool g_netGraphHudHaveNet;
 extern float g_netGraphHudLerpMs;
 extern float g_netGraphHudPingMs;
 extern DWORD g_netGraphHudSampleAt;
-
-bool SkeetoFeaturesOn();

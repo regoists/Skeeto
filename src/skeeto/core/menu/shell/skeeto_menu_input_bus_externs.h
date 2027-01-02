@@ -7,6 +7,4 @@
 #include "hud/satellite/skeeto_elim_hud.h"
 #include "hud/satellite/skeeto_hud.h"
 
-extern std::atomic<bool> g_paintGameUiVisible;
-
 int MenuPageSubCount(int page);

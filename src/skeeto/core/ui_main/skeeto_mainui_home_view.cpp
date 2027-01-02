@@ -2,13 +2,14 @@
 #include "ui_main/skeeto_mainui_skin.h"
 
 #include "platform/skeeto_background.h"
-#include "bus/helpers/skeeto_engine_helpers.h"
 #include "shared/skeeto_fcvar_bits.h"
 #include "ui_main/skeeto_mainui_editor.h"
 #include "ui_main/skeeto_mainui_editor_host.h"
 #include "ui_main/skeeto_mainui_layout.h"
 #include "ui_main/skeeto_mainui_slot_paint.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "bus/helpers/skeeto_cvar.h"
+#include "bus/helpers/skeeto_engine_commands.h"
 #include "shared/ui_ids/main.generated.h"
 
 #include <cmath>

@@ -1,8 +1,6 @@
 #include "menu/pages/skeeto_stock_hud_menu.h"
 #include "hud/satellite/skeeto_killstreak_hud.h"
 #include "hud/satellite/skeeto_killstreak_hud_externs.h"
-#include "bus/helpers/skeeto_engine_helpers.h"
-#include "bus/skeeto_host.h"
 #include "shared/skeeto_runtime.h"
 #include "menu/shell/skeeto_menu_hud_scale.h"
 #include "shared/skeeto_bounded_step.h"
@@ -12,6 +10,7 @@
 #include "hud/shared/skeeto_hud_layout.h"
 #include "clientux/combat/skeeto_hit_feedback.h"
 #include "hud/satellite/skeeto_hud.h"
+#include "bus/helpers/skeeto_engine_commands.h"
 
 bool StockHudMenuKey(int digit) {
 	if (g_menuPage == kMenuPageHideVanillaHud) {

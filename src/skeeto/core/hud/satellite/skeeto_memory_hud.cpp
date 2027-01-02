@@ -3,8 +3,6 @@
 #include "settings/skeeto_hud_gate_settings.h"
 #include "hud/satellite/skeeto_memory_hud.h"
 
-#include "bus/helpers/skeeto_engine_helpers.h"
-#include "bus/skeeto_host.h"
 #include "menu/shell/skeeto_menu_hud_preview.h"
 #include "shared/skeeto_bounded_step.h"
 #include "menu/shell/skeeto_menu_navigate.h"
@@ -19,6 +17,11 @@
 #include "menu/shell/skeeto_menu_pages.h"
 #include "shared/skeeto_runtime.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "bus/helpers/skeeto_engine_client.h"
+#include "bus/helpers/skeeto_entity.h"
+#include "bus/helpers/skeeto_interfaces.h"
+#include "bus/helpers/skeeto_engine_commands.h"
+#include "bus/skeeto_feature_gate.h"
 #include "shared/ui_ids/system.generated.h"
 
 static SurfOwnedHudFont memoryHudFontSlot, memoryHudDetailFontSlot;

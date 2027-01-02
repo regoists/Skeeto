@@ -12,7 +12,6 @@
 #endif
 #include <Windows.h>
 
-#include "hud/world/skeeto_route_progress_hud_externs.h"
 #include "hud/world/skeeto_route_progress_hud.h"
 
 static const UiTextEntry kNavUiLabels[] = {
@@ -211,7 +210,6 @@ static int NavMenuStep(int index) {
 	}
 }
 void NavMenuAdjust(int direction);
-
 
 void NavMenuAdjust(int direction);
 bool NavigationMenuKey(int digit);

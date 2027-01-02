@@ -1,4 +1,6 @@
 #include "menu/pages/skeeto_feedback_picker.h"
+#include "bus/helpers/skeeto_engine_client.h"
+#include "bus/skeeto_feature_gate.h"
 #include "menu/shell/skeeto_menu_input_runtime.h"
 #include "shared/ui_ids/feedback.generated.h"
 
@@ -6,7 +8,6 @@
 #include "clientux/system/skeeto_catalog_precache.h"
 #include "clientux/combat/skeeto_hit_feedback.h"
 #include "clientux/combat/skeeto_hit_feedback_externs.h"
-#include "bus/helpers/skeeto_engine_helpers.h"
 #include "menu/shell/skeeto_menu_navigate.h"
 #include "settings/skeeto_settings_save_schedule.h"
 

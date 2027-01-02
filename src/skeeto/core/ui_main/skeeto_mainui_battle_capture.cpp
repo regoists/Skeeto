@@ -1,7 +1,5 @@
 #include "ui_main/skeeto_mainui_battle_capture.h"
 
-#include "bus/helpers/skeeto_engine_helpers.h"
-#include "bus/skeeto_host.h"
 #include "bus/skeeto_paint_boundary.h"
 #include "hud/world/skeeto_map_hud.h"
 #include "chapstats/skeeto_chapstats_model.h"
@@ -11,6 +9,8 @@
 #include "ui_main/skeeto_mainui_shell_state.h"
 #include "chapstats/skeeto_chapstats_events_host.h"
 #include "hud/satellite/skeeto_hud.h"
+#include "bus/helpers/skeeto_player_info.h"
+#include "bus/skeeto_feature_gate.h"
 #include "settings/skeeto_chapstats_settings.h"
 #include "shared/skeeto_runtime.h"
 #include "ui_main/skeeto_mainui_services.h"

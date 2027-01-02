@@ -13,7 +13,10 @@
 #include <string>
 #include <vector>
 
-#include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/helpers/skeeto_engine_commands.h"
+#include "bus/helpers/skeeto_engine_client.h"
+#include "bus/skeeto_paint_snapshot.h"
+#include "bus/skeeto_paint_thread.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "menu/shell/skeeto_menu_hud_preview.h"
 #include "menu/shell/skeeto_menu_pages.h"

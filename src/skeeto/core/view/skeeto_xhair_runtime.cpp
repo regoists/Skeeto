@@ -16,9 +16,13 @@
 #include "view/skeeto_xhair_surface.h"
 #include "view/skeeto_xhair_style.h"
 #include "view/skeeto_tps_aim.h"
-#include "bus/helpers/skeeto_engine_helpers.h"
-#include "bus/skeeto_host.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "bus/helpers/skeeto_engine_client.h"
+#include "bus/helpers/skeeto_recv_table.h"
+#include "bus/helpers/skeeto_entity.h"
+#include "bus/helpers/skeeto_interfaces.h"
+#include "bus/skeeto_feature_gate.h"
+#include "bus/skeeto_paint_thread.h"
 #include "menu/shell/skeeto_menu_hud_preview.h"
 #include "shared/skeeto_bounded_step.h"
 #include "menu/shell/skeeto_menu_input_runtime.h"
@@ -41,9 +45,6 @@ static bool g_reloadOverlaySuppressXhair = false;
 
 static std::atomic_bool g_hudLayerWantShown{ false };
 static DWORD g_hudLayerRetryAt = 0; // Paint thread only; failed thread start backoff
-
-
-
 
 static void HudLayerTryStartUiThread(DWORD now) {
 	if (g_hudLayerRetryAt && static_cast<LONG>(now - g_hudLayerRetryAt) < 0) return;
@@ -120,7 +121,6 @@ void HudOverlayFrameCommit(bool allowVisible) {
 		HudLayerTryStartUiThread(now);
 	OverlayUiPostHudSync();
 }
-
 
 static void XhairSyncEngineHud(bool wantRing, bool wantCustom, bool suite = false) {
 	if (!g_run.load(std::memory_order_relaxed) || !g_engine)
@@ -289,7 +289,6 @@ void HudLayerTick() {
 	if (((changed && (!want || previouslyRouted)) || moved) && OverlayUiHasThread())
 		OverlayUiPostHudSync();
 }
-
 
 // Reach / helping-hand viewmodel anim -> optional Skeeto crosshair suppress (name based).
 // Evidence (skeeto.log 2026-09-25): VM m_nSequence only ever read 0/1/2 (= look_poses /

@@ -4,8 +4,6 @@
 #include "clientux/system/skeeto_audio_modes.h"
 #include "menu/shell/skeeto_menu_page.h"
 #include "clientux/system/skeeto_dsp_lock.h"
-#include "bus/helpers/skeeto_engine_helpers.h"
-#include "bus/skeeto_host.h"
 #include "menu/shell/skeeto_menu_navigate.h"
 #include "menu/shell/skeeto_menu_layout.h"
 #include "bus/skeeto_hub_menu_externs.h"

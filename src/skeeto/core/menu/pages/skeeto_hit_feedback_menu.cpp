@@ -2,16 +2,16 @@
 #include "clientux/combat/skeeto_attack_attribution.h"
 #include "menu/pages/skeeto_feedback_picker.h"
 #include "clientux/combat/skeeto_hit_feedback.h"
-#include "bus/helpers/skeeto_engine_helpers.h"
 #include "shared/skeeto_bounded_step.h"
 #include "menu/shell/skeeto_menu_navigate.h"
 #include "settings/skeeto_settings_save_schedule.h"
 #include "clientux/system/skeeto_sound_volume_runtime.h"
 #include "settings/skeeto_hit_feedback_settings.h"
 #include "hud/satellite/skeeto_hud.h"
+#include "bus/helpers/skeeto_engine_client.h"
+#include "bus/helpers/skeeto_engine_commands.h"
 #include "clientux/combat/skeeto_style.h"
 #include "shared/skeeto_runtime.h"
-
 
 bool HitFeedbackMenuKey(int digit) {
 	if (g_menuPage != kMenuPageHitFeedback) return false;

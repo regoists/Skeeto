@@ -1,9 +1,6 @@
 #include "menu/pages/skeeto_world_notice_menu.h"
 #include "clientux/combat/skeeto_damage_events.h"
 #include "hud/world/skeeto_director_phase_hud.h"
-#include "hud/world/skeeto_director_phase_hud_externs.h"
-#include "bus/helpers/skeeto_engine_helpers.h"
-#include "bus/skeeto_host.h"
 #include "menu/shell/skeeto_menu_hud_scale.h"
 #include "shared/skeeto_bounded_step.h"
 #include "menu/shell/skeeto_menu_page.h"
@@ -11,6 +8,7 @@
 #include "settings/skeeto_settings_save_schedule.h"
 #include "hud/shared/skeeto_hud_layout.h"
 #include "hud/satellite/skeeto_hud.h"
+#include "bus/helpers/skeeto_engine_commands.h"
 #include "settings/skeeto_memory_si_settings.h"
 #include "menu/shell/skeeto_menu_pages.h"
 #include "hud/satellite/skeeto_notice_hud_externs.h"
@@ -791,8 +789,6 @@ static bool WitchHpHudMenuAdjustImpl(int dir) {
 		}
 		return true;
 }
-
-
 
 bool WorldNoticeHudMenuAdjust(int dir) {
 	if (DirectorHudMenuAdjustImpl(dir)) return true;

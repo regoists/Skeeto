@@ -1,4 +1,5 @@
 #include "tab/skeeto_tab_presentation.h"
+#include "bus/helpers/skeeto_surf_helpers.h"
 #include "panels/skeeto_panel_text_fit.h"
 #include "shared/ui_ids/common.generated.h"
 #include "shared/ui_ids/statistics.generated.h"

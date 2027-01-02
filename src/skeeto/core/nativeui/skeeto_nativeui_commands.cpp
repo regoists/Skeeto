@@ -1,14 +1,10 @@
 #include "nativeui/skeeto_nativeui_commands.h"
+#include "bus/helpers/skeeto_engine_commands.h"
 #include "settings/skeeto_settings_save_schedule.h"
 #include "settings/skeeto_nativeui_settings.h"
-#include "bus/helpers/skeeto_engine_helpers.h"
 #include <Windows.h>
 #include <cstdio>
 #include <cstring>
-
-int CmdArgC(const int* cmd);
-const char* CmdArg(const int* cmd, int i);
-void ConEcho(const char* s);
 
 static void NativeUiChanged(int target, const sknativeui::Config& c) {
 	NativeUiStore(target, c);

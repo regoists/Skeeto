@@ -5,6 +5,10 @@
 #endif
 #include <Windows.h>
 
+constexpr int kFontFlagAntiAlias = 0x010;
+constexpr int kFontFlagDropShadow = 0x080;
+constexpr int kFontFlagOutline = 0x200;
+
 constexpr int kPaintUiPanels = (1 << 0);
 constexpr int kVmtSurfCreateFont = 63;
 constexpr int kVmtSurfSetFontGlyphSet = 64;
@@ -56,7 +60,6 @@ struct SurfRgbaTextureFactory {
 // The caller has already acquired a live Surface on the Paint thread.
 SurfRgbaTextureFactory SurfFindRgbaTextureFactory();
 void __declspec(noinline) SurfSetTextureRGBA(int id, const unsigned char* rgba, int wide, int tall, int hwFilter);
-bool LocalPlayWorldToScreen(const float* world, float* sx, float* sy, int sw, int sh);
 int SurfMenuTrackPx();
 int SurfGlyphAdvance(unsigned long font, wchar_t ch);
 int SurfWrapDesign(int designY, COLORREF rgb, const wchar_t* text, int afterPad = 6);

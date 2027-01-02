@@ -5,7 +5,7 @@
 #include "hud/satellite/skeeto_clock_hud_externs.h"
 #include "hud/shared/skeeto_hud_layout.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
-#include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/helpers/skeeto_engine_commands.h"
 #include "shared/skeeto_runtime.h"
 #include "shared/skeeto_bounded_step.h"
 #include "menu/shell/skeeto_menu_navigate.h"

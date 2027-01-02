@@ -23,7 +23,3 @@ extern int g_killStreakHudFontTitle;
 extern int g_killStreakHudFontCount;
 extern int g_killStreakHudFontTitleTall;
 extern int g_killStreakHudFontCountTall;
-extern void* g_engine;
-extern std::atomic_bool g_run;
-
-bool SkeetoFeaturesOn();

@@ -1,9 +1,13 @@
 #include "clientux/system/skeeto_skt_cvar.h"
+#include "shared/skeeto_ui_text.h"
+#include "bus/helpers/skeeto_interfaces.h"
+#include "bus/helpers/skeeto_cvar.h"
+#include "bus/helpers/skeeto_engine_commands.h"
+#include "bus/skeeto_feature_gate.h"
+#include "shared/skeeto_runtime.h"
 #include "clientux/system/skeeto_skt_cvar_bus_externs.h"
 #include "shared/skeeto_bootstrap_common.h"
-#include "bus/helpers/skeeto_engine_helpers.h"
 #include "ui_esc/skeeto_escui_editor.h"
-#include "bus/skeeto_host.h"
 #include "clientux/system/skeeto_bot_names.h"
 #include "hud/world/skeeto_map_hud.h"
 #include "clientux/system/skeeto_idle_flashlight.h"
@@ -23,17 +27,9 @@ static bool SktCvarRestore(void* var, const char* name, const CvarValueSnapshot&
 static bool SktCvarNameOk(const char* name);
 static bool SktCvarPinValueOk(const char* value);
 
-int CmdArgC(const int* cmd);
-const char* CmdArg(const int* cmd, int i);
-void ConEcho(const char* s);
-void Log(const char* fmt, ...);
-bool SkeetoFeaturesOn();
 bool UiResolveEnglish(int mode, const char* language);
-extern void* g_cvar;
 extern bool g_optSktCvarRemember;
 extern int g_uiLang;
-extern std::atomic_bool g_uiEnglish;
-extern std::atomic_bool g_run;
 
 struct SktCvarSlot {
 	char name[80];

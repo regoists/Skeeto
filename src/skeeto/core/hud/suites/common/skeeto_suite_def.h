@@ -1,6 +1,5 @@
 #pragma once
 #include "hud/suites/common/skeeto_suite_atlas.h"
-#include "bus/skeeto_host.h"
 #include "hud/team/skeeto_team_roster.h"
 #include "killfeed/skeeto_killfeed_mod.h"
 

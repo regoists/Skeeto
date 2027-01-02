@@ -1,7 +1,6 @@
 #include "clientux/combat/skeeto_tongue_watch.h"
-#include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/helpers/skeeto_entity.h"
 #include "bus/helpers/skeeto_memread.h"
-#include "bus/skeeto_host.h"
 #include "bus/helpers/skeeto_entity_handle.h"
 #include "bus/engine/skeeto_netvars.h"
 

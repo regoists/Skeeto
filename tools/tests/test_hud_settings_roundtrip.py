@@ -508,7 +508,7 @@ def main():
     source = "\n".join((
         '#include <cassert>\n#include <cstring>\n#include <string>',
         '#include "hud/shared/skeeto_hud_layout.h"',
-        '#include "bus/skeeto_host.h"\n#include "settings/skeeto_memory_si_settings.h"',
+        '#include "bus/helpers/skeeto_surf_helpers.h"\n#include "settings/skeeto_memory_si_settings.h"',
         '#include "settings/skeeto_settings_registry.h"\n#include "hud/satellite/skeeto_stock_hud.h"',
         '#include "settings/skeeto_chapstats_settings.h"\n#include "hud/world/skeeto_tank_rock_path.h"',
         '#include "settings/skeeto_settings_file_save.h"\n#include "settings/skeeto_cap_hud_settings.h"\n#include "settings/skeeto_settings_file_read.h"\n#include "settings/skeeto_elim_hud_settings.h"',

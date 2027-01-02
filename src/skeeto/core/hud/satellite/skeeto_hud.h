@@ -1,6 +1,6 @@
 #pragma once
-#include "bus/skeeto_host.h"
 #include "hud/shared/skeeto_hud_layout.h"
+#include "bus/helpers/skeeto_player_info.h"
 #include "hud/team/skeeto_team_roster.h"
 #include "hud/world/skeeto_world_notice_players.h"
 

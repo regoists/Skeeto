@@ -92,7 +92,6 @@
 #include "hud/satellite/skeeto_elim_hud.h"
 #include "killfeed/skeeto_killfeed_types.h"
 #include "killfeed/skeeto_killfeed_mod_externs.h"
-#include "clientux/system/skeeto_no_corpse_externs.h"
 #include "clientux/system/skeeto_tank_predict_externs.h"
 #include "clientux/system/skeeto_throw_land_externs.h"
 #include "bus/skeeto_hub_menu_externs.h"
@@ -128,6 +127,19 @@
 #include "view/skeeto_xhair_palette.h"
 #include "view/skeeto_xhair_surface.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "bus/helpers/skeeto_engine_client.h"
+#include "bus/helpers/skeeto_player_info.h"
+#include "bus/helpers/skeeto_recv_table.h"
+#include "bus/helpers/skeeto_entity.h"
+#include "bus/helpers/skeeto_interfaces.h"
+#include "bus/helpers/skeeto_cvar.h"
+#include "bus/helpers/skeeto_engine_commands.h"
+#include "bus/helpers/skeeto_event_fields.h"
+#include "bus/helpers/skeeto_engine_sound.h"
+#include "bus/helpers/skeeto_engine_trace.h"
+#include "bus/skeeto_ui_worker.h"
+#include "bus/skeeto_feature_gate.h"
+#include "bus/skeeto_paint_thread.h"
 #include "bus/helpers/skeeto_hud_mat_cache.h"
 #ifdef _MSC_VER
 #pragma comment(lib, "gdiplus.lib")
@@ -156,7 +168,6 @@
 #include "platform/skeeto_music_playback.h"
 #include "shared/skeeto_runtime.h"
 #include "bus/helpers/skeeto_memread.h"
-#include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/helpers/skeeto_owned_cvar.h"
 #include "platform/skeeto_cache_offload.h"
 #include "hud/satellite/skeeto_elim_persist.h"
@@ -198,7 +209,6 @@
 #include "platform/skeeto_career.h"
 #include "platform/skeeto_workshop.h"
 #include "clientux/combat/skeeto_attack_attribution.h"
-#include "bus/skeeto_host.h"
 #include "menu/shell/skeeto_menu_hud_preview.h"
 #include "menu/shell/skeeto_menu_navigate.h"
 #include "bus/skeeto_paint_snapshot.h"
@@ -310,8 +320,6 @@ using GetFlagsFn = int(__thiscall*)(void*);
 
 #include "shared/skeeto_fcvar_bits.h"
 
-int CountPat(const char* module, const char* pattern, uintptr_t* out, int maxOut);
-
 std::atomic_bool g_ready{false};
 // Worker loop flag — cleared on process/DLL detach so we stop touching engine APIs during quit.
 std::atomic_bool g_run{true};
@@ -418,19 +426,12 @@ void HudMapEnterStableArm(const char* why);
 
 void AudioMixerPushConVars();
 static void PumpSkeetoOwnedConVars();
-int ConVarReadIntBounded(void* var, int lo, int hi);
-bool CvarPokeFloatValue(void* var, float v);
 
-void ConEcho(const char* s);
 static void RegisterSkeetoCvarCommands();
 
 std::atomic<unsigned> g_campaignMapEpoch{1};
 std::atomic_bool g_campaignRoundReset{false};
 static void ClientUxApplyMapStableCvars();
-
-
-
-
 
 // =============================================================================
 // Menu: IEngineVGui::Paint + ISurface (engine HUD draw). No Win32 menu HWND.
@@ -448,7 +449,6 @@ int g_optSfxVol = 100;
 // g_optIcon / hit_mode / style channels -> skeeto_hit_feedback_settings.*
 // g_optBossHitActiveOnly → skeeto_clientux_settings.*
 // skeeto_particle_* -> skeeto_hit_feedback_settings.*
-bool SkeetoFeaturesOn();
 
 std::atomic<HWND> g_gameHwnd{nullptr};
 static bool g_dbgNecolaOrig = false;
@@ -625,7 +625,6 @@ static bool HudAnyCustomPaintWanted() {
 	return false;
 }
 
-
 // kEfNoDraw / kRenderNone — see skeeto_render_effects.h
 unsigned long g_hudFont = 0;
 int g_hudFontTall = 0;
@@ -729,13 +728,8 @@ static void PumpDeferredSettings() {
 
 // NetGraphHudNudgeScreen → skeeto_netgraph_hud.cpp
 
-
-
-
-
 // CycleKillStreakWindow → skeeto_killstreak_hud.cpp
 // KillStreakHudNudgeScreen → skeeto_killstreak_hud.cpp
-
 
 // DirectorPhaseHudNudgeScreen → skeeto_director_phase_hud.cpp
 
@@ -979,12 +973,6 @@ const char* EvStr(void* ev, const char* k, const char* def) {
 	using Fn = const char*(__thiscall*)(void*, const char*, const char*);
 	return ((Fn)EvVt(ev, 9))(ev, k, def);
 }
-
-
-
-
-
-
 
 // Remote mod-ban: Left4DHooks l4d2_addons_eclipse is FCVAR_NOTIFY only — the client
 // never has that ConVar. Engine copies SVC_ServerInfo+0x5D into server_spawn.vanilla.
@@ -1242,38 +1230,17 @@ static void TickPurePolicy(bool connected, bool ingame) {
 	}
 }
 
-
 // Use ClientCmd (idx 7) only for general cmds. ClientCmd_Unrestricted bypasses
 // FCVAR_CLIENTCMD_CAN_EXECUTE. L4D2 VEngineClient013 index is 107 (not 105).
-
-
-
 
 // Same trick as the working SourceMod hit-feedback plugin:
 // clear FCVAR_CHEAT on r_screenoverlay, and allow ClientCmd to run it.
 
-bool CvarWriteValue(const char* name, const char* value);
-
-
-
-
-
 // =============================================================================
-
-
-
-
-
-
-
-
-
 
 // L4D2 ConVar (Necola CvarsB.h): m_fValue +0x2C, m_nValue +0x30.
 // Do not scan nearby slots: 0.1f's bits look like a pointer, so a heuristic skip
 // leaves GetFloat() stuck at the default (commons T-pose at high tick).
-
-
 
 // Shared write path for skt_cvar / most force-cvar pins.
 // Cheat numeric ConVars: poke memory only. EngClientCmd races with flag restore —
@@ -1456,7 +1423,6 @@ void __fastcall Hooked_LevelInitPreEntity(void* ecx, void* edx, const char* mapN
 	DirectorPhaseHudReset();
 	XhairOnLevelInit();
 }
-
 
 // Hide stock HUD in pieces. Never set WEAPONSELECTION / NEEDSUIT / PLAYERDEAD /
 // INVEHICLE / HIDEHUD_ALL — those make slot1–5 stop working.
@@ -2471,8 +2437,6 @@ void ConEcho(const char* s) {
 	Log("con: %s", s);
 }
 
-
-
 // autoexec.cfg can run before the normal Skeeto bootstrap reaches its final
 // interface setup. Register only the lightweight cvar commands as soon as the
 // client and ICvar are available; the full command set remains registered later.
@@ -2485,13 +2449,6 @@ static void RegisterSkeetoCvarCommands() {
 	RegisterEngineCommand("skeeto_cvar", (void*)&SkCmd_Cvar, "Alias of skt_cvar");
 	g_skeetoCvarCommandsReady = true;
 }
-
-
-
-
-
-
-
 
 // ESC UI: all panel access, visibility writes and native commands stay on Paint.
 // Only a visible GameUI opening discovers panels (192 nodes / 6 levels).
@@ -2544,9 +2501,6 @@ void TankSpawnNoticeClear() {
 	TankNoticeResetFlashes();
 }
 
-
-
-
 // VoiceHud runtime → skeeto_voice_hud.cpp
 
 // KillFeed runtime → skeeto_killfeed_mod.cpp
@@ -2559,17 +2513,11 @@ int HudReadEntityIntOr(void* e, int off, int dflt) {
 	return PtrCommitted(p) ? *p : dflt;
 }
 
-
-
 // MateAlert runtime → skeeto_mate_alert.cpp
 
 // TankSpawn/Horde notice → skeeto_tank_notice_hud.cpp
 
-
-
-
 // DirectorPhaseHudReset/Sample → skeeto_director_phase_hud.cpp
-
 
 // RouteProgressHudPaint → skeeto_route_progress_hud.cpp
 
@@ -2579,9 +2527,6 @@ int HudReadEntityIntOr(void* e, int off, int dflt) {
 
 // KillStreakHudPaint → skeeto_killstreak_hud.cpp
 
-
-
-
 // Recv proxy / game events may enqueue; Paint drains. Keep enqueue/drain atomic.
 CRITICAL_SECTION g_fxHpCs;
 static bool g_fxHpCsInit = false;
@@ -2590,10 +2535,6 @@ void FxHpCsEnsure() {
 	InitializeCriticalSection(&g_fxHpCs);
 	g_fxHpCsInit = true;
 }
-
-
-
-
 
 // Corpse filter for gun-hit. Never apply player m_lifeState to Infected (wrong offset > no CI hits).
 __declspec(noinline) bool EntReadable(void* e) {
@@ -2632,8 +2573,6 @@ bool IsWitchClass(const char* name) {
 	return !_stricmp(name, "Witch") || !_stricmp(name, "C_Witch");
 }
 
-
-
 // SpotlightVision nest lives in skeeto_spotlight.cpp
 
 bool CkptZombieKillsReady() {
@@ -2659,17 +2598,9 @@ bool CkptReadZombieKills(void* e, int out[kCkptZkN]) {
 	return true;
 }
 
-
-
-
-
 // KillStreakIsSpecialName → skeeto_killstreak_hud.cpp
 
 // KillStreakHudOnSpecialDeath → skeeto_killstreak_hud.cpp
-
-void SkeetoOnLocalShotReverb() {
-	ScriptExtrasOnLocalShot();
-}
 
 bool CmdLineHasFlag(const char* flag) {
 	if (!flag || !flag[0]) return false;

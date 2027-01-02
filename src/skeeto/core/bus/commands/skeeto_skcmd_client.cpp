@@ -1,4 +1,7 @@
 #include "bus/commands/skeeto_skcmd_helpers.h"
+#include "bus/helpers/skeeto_engine_client.h"
+#include "bus/helpers/skeeto_engine_commands.h"
+#include "clientux/listen/skeeto_listen_local.h"
 #include "settings/skeeto_hud_visibility.h"
 #include "settings/skeeto_settings_save_schedule.h"
 #include "bus/commands/skeeto_skcmd_client_bus_externs.h"

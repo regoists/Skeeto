@@ -113,7 +113,7 @@ int HudScalePx(int n,int) { return n; }
 static int placed;
 void HudFinalizePos(bool*,int*,int*,int,int,int,int,int,int* x,int* y) { *x=*y=0; ++placed; }
 static bool preview;
-constexpr int kMenuPageInteractHud=4, kFontFlagAntiAlias=0x010, kFontFlagDropShadow=0x080;
+constexpr int kMenuPageInteractHud=4;
 bool HudMenuPage(int) { return preview; }
 int g_interactHudScale=100,g_interactHudFont=14,g_optInteractHudAlign,g_interactHudOffX,g_interactHudOffY;
 bool g_optInteractHudAbs,g_optInteractHud;

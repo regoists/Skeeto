@@ -7,5 +7,3 @@ extern bool g_optSupplyScanHud;
 extern bool g_supplyScanHudLive;
 extern int g_supplyScanHudKinds;
 extern uint16_t g_supplyScanHudCount[];
-
-bool MenuEnsureSurf();

@@ -3,10 +3,6 @@
 #include <cstdint>
 #include "clientux/system/skeeto_spotlight.h"
 
-int CmdArgC(const int* cmd);
-const char* CmdArg(const int* cmd, int i);
-void ConEcho(const char* s);
-void Log(const char* fmt, ...);
 void MenuReturnReset();
 bool PluginMenuRefresh();
 

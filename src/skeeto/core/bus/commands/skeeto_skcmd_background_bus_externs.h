@@ -3,11 +3,6 @@
 #include <atomic>
 #include "ui_main/skeeto_mainui_background.h"
 
-int CmdArgC(const int* cmd);
-const char* CmdArg(const int* cmd, int i);
-void ConEcho(const char* s);
-bool SkeetoFeaturesOn();
-
 bool SkeetoBackgroundReload();
 bool SkeetoBackgroundNext();
 int SkeetoBackgroundCount();

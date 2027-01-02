@@ -13,3 +13,6 @@ void SilentSiMenuInvalidatePrepared();
 void SilentSiMenuArmProximitySlots();
 void SilentSiMenuScheduleTestIfInGame();
 void ClampSiWarningHud();
+
+void SilentSiDrawWarningIcon(int zc, bool proximity, int cx, int cy, int scale, int alpha,
+	COLORREF colorOverride = CLR_INVALID);

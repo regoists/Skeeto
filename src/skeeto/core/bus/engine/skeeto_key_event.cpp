@@ -1,6 +1,6 @@
 #include "bus/engine/skeeto_key_event.h"
-#include "bus/helpers/skeeto_engine_helpers.h"
-#include "bus/skeeto_host.h"
+#include "bus/helpers/skeeto_interfaces.h"
+#include "shared/skeeto_runtime.h"
 #include "bus/skeeto_paint_thread.h"
 #include "clientux/combat/skeeto_cf_feedback_runtime.h"
 #include "macro/skeeto_macro.h"

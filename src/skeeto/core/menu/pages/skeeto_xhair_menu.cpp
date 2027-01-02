@@ -1,5 +1,7 @@
 #include "menu/pages/skeeto_xhair_menu.h"
-#include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/helpers/skeeto_engine_client.h"
+#include "bus/helpers/skeeto_engine_commands.h"
+#include "shared/skeeto_runtime.h"
 #include "shared/skeeto_bounded_step.h"
 #include "menu/shell/skeeto_menu_input_runtime.h"
 #include "menu/shell/skeeto_menu_navigate.h"
@@ -198,7 +200,6 @@ static void MenuAdjustThirdPersonCrosshair(int dir) {
 	SaveSettings();
 	EngClientCmd("play buttons/button14");
 }
-
 
 bool XhairMenuAdjust(int dir) {
 	if (g_menuPage == kMenuPageStaticCrosshair) { MenuAdjustStaticCrosshair(dir); return true; }

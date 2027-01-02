@@ -6,9 +6,17 @@
 #include "clientux/system/skeeto_screenfade.h"
 #include "bus/engine/skeeto_netvars.h"
 #include "clientux/system/skeeto_screenfade_externs.h"
-#include "bus/skeeto_host.h"
-#include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "bus/helpers/skeeto_engine_client.h"
+#include "bus/helpers/skeeto_player_info.h"
+#include "bus/helpers/skeeto_entity.h"
+#include "bus/helpers/skeeto_interfaces.h"
+#include "bus/helpers/skeeto_cvar.h"
+#include "bus/helpers/skeeto_engine_commands.h"
+#include "bus/helpers/skeeto_event_fields.h"
+#include "bus/helpers/skeeto_engine_sound.h"
+#include "bus/skeeto_feature_gate.h"
+#include "clientux/system/skeeto_script_extras.h"
 #include "bus/helpers/skeeto_entity_handle.h"
 #include "settings/skeeto_hud_visibility.h"
 #include "bus/helpers/skeeto_memread.h"
@@ -624,7 +632,7 @@ void ClientUxLowAmmoPaintTick() {
 				if (ClientUxShellImpactParamsForKind(kind, &shellKind, &shellDelay))
 					ClientUxQueueSisShell(shellKind, shellDelay);
 			}
-			if (g_optGunReverb) SkeetoOnLocalShotReverb();
+			if (g_optGunReverb) ScriptExtrasOnLocalShot();
 			if (g_optGunFeel) GunFeelOnLocalShot();
 		} else if (drop > 1 || reloading) {
 			s_reloadSuppress = true;

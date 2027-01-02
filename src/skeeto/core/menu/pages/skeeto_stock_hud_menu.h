@@ -5,8 +5,6 @@
 #include "menu/pages/skeeto_interact_scan_menu.h"
 #include "hud/satellite/skeeto_stock_hud.h"
 #include "hud/satellite/skeeto_killstreak_hud.h"
-#include "bus/helpers/skeeto_engine_helpers.h"
-#include "bus/skeeto_host.h"
 #include "menu/shell/skeeto_menu_navigate.h"
 #include "menu/shell/skeeto_menu_layout.h"
 

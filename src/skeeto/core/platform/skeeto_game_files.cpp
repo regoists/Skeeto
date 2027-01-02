@@ -14,6 +14,7 @@
 #include <cstdlib>
 #include <new>
 #include "platform/skeeto_game_files.h"
+#include "bus/helpers/skeeto_interfaces.h"
 #include "platform/skeeto_game_files_internal.h"
 #include "shared/skeeto_filesystem.h"
 

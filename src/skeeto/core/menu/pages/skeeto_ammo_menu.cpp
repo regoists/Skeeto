@@ -1,6 +1,5 @@
 #include "menu/pages/skeeto_ammo_menu.h"
-#include "bus/helpers/skeeto_engine_helpers.h"
-#include "bus/skeeto_host.h"
+#include "bus/helpers/skeeto_engine_commands.h"
 #include "menu/shell/skeeto_menu_hud_scale.h"
 #include "shared/skeeto_bounded_step.h"
 #include "menu/shell/skeeto_menu_page.h"
@@ -80,7 +79,6 @@ static bool UpgradeAmmoHudMenuKeyImpl(int digit) {
 	EngClientCmd("play buttons/button14");
 	return true;
 }
-
 
 // WAVE4_CPP
 static bool ExtraAmmoHudMenuKeyImpl(int digit) {

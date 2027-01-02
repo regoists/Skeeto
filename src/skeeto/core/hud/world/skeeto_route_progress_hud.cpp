@@ -1,10 +1,8 @@
 #include "hud/shared/skeeto_hud_finish.h"
 #include <algorithm>
 #include "hud/world/skeeto_route_progress_hud.h"
-#include "hud/world/skeeto_route_progress_hud_externs.h"
 #include "settings/skeeto_settings_registry.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
-#include "bus/skeeto_host.h"
 #include "menu/shell/skeeto_menu_hud_preview.h"
 #include "hud/shared/skeeto_hud_layout.h"
 #include "shared/ui_ids/navigation.generated.h"

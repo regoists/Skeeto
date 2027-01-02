@@ -1,4 +1,8 @@
 #include "clientux/system/skeeto_catalog_precache.h"
+#include "bus/helpers/skeeto_engine_client.h"
+#include "bus/helpers/skeeto_interfaces.h"
+#include "bus/skeeto_feature_gate.h"
+#include "shared/skeeto_runtime.h"
 #include "clientux/system/skeeto_catalog_precache_externs.h"
 #include "clientux/combat/skeeto_hit_feedback_externs.h"
 #include "menu/shell/skeeto_menu_shell_externs.h"
@@ -6,8 +10,6 @@
 #include "clientux/combat/skeeto_style.h"
 #include "platform/skeeto_workshop.h"
 #include "platform/skeeto_background.h"
-#include "bus/helpers/skeeto_engine_helpers.h"
-#include "bus/skeeto_host.h"
 #include "bus/skeeto_paint_snapshot.h"
 #include "bus/helpers/skeeto_memread.h"
 #include <cstring>
@@ -22,7 +24,6 @@ const char* NormSoundSample(const char* relativePath) {
 		return relativePath + 6;
 	return relativePath;
 }
-
 
 static void PtWarmEnqueue(const char* name) {
 	if (!name || !name[0] || g_ptWarmCount >= kPtWarmCap) return;

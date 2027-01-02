@@ -1,5 +1,6 @@
 #include "hud/team/skeeto_survivor_identity.h"
-#include "bus/skeeto_host.h"
+#include "bus/helpers/skeeto_player_info.h"
+#include "shared/skeeto_runtime.h"
 #include "bus/engine/skeeto_netvars.h"
 #include "bus/skeeto_paint_boundary.h"
 #include "bus/helpers/skeeto_model_lookup.h"

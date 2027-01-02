@@ -1,18 +1,19 @@
 #include "hud/shared/skeeto_hud_finish.h"
 #include <algorithm>
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "bus/helpers/skeeto_engine_client.h"
+#include "bus/skeeto_feature_gate.h"
+#include "shared/skeeto_runtime.h"
+#include "menu/shell/skeeto_menu_navigate.h"
 #include "hud/satellite/skeeto_cache_offload_hud.h"
-#include "hud/satellite/skeeto_cache_offload_hud_bus_externs.h"
 #include "menu/shell/skeeto_menu_pages.h"
 #include "platform/skeeto_cache_offload.h"
 #include "clientux/system/skeeto_crash_guard_runtime.h"
 #include "settings/skeeto_perf_guard_settings.h"
 #include "hud/satellite/skeeto_hud.h"
-#include "bus/skeeto_host.h"
 #include "menu/shell/skeeto_menu_hud_preview.h"
 #include "hud/shared/skeeto_hud_layout.h"
 #include "shared/ui_ids/system.generated.h"
-#include "bus/helpers/skeeto_engine_helpers.h"
 #include <Windows.h>
 #include <cstdio>
 
@@ -44,7 +45,6 @@ void ClampCacheOffloadHud() {
 }
 
 static constexpr int kCacheHudFitAttempts = 3;
-
 
 bool CacheOffloadHudWanted() {
 	return g_optCacheOffload && HudWantsDraw(g_optCacheOffloadHud, kMenuPageCacheOffload);

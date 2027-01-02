@@ -2,8 +2,6 @@
 #include "shared/ui_ids/common.generated.h"
 #include "shared/ui_ids/hud_status.generated.h"
 
-#include "bus/helpers/skeeto_engine_helpers.h"
-#include "bus/skeeto_host.h"
 #include "menu/shell/skeeto_menu_hud_preview.h"
 #include "bus/helpers/skeeto_entity_handle.h"
 #include "hud/shared/skeeto_hud_layout.h"
@@ -17,6 +15,12 @@
 #include "settings/skeeto_memory_si_settings.h"
 #include "platform/skeeto_player_resource.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "bus/helpers/skeeto_engine_client.h"
+#include "bus/helpers/skeeto_recv_table.h"
+#include "bus/helpers/skeeto_entity.h"
+#include "bus/helpers/skeeto_interfaces.h"
+#include "bus/skeeto_feature_gate.h"
+#include "shared/skeeto_runtime.h"
 #include "hud/shared/skeeto_hud_finish.h"
 
 static SurfOwnedHudFont siPresenceHudFontSlot;

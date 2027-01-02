@@ -1,13 +1,13 @@
 #include "tab/skeeto_tab_input.h"
+#include "bus/helpers/skeeto_engine_client.h"
+#include "bus/helpers/skeeto_engine_commands.h"
+#include "bus/skeeto_feature_gate.h"
+#include "bus/skeeto_paint_snapshot.h"
 #include "tab/skeeto_tab_board.h"
 #include "tab/skeeto_tab_board_state.h"
-#include "bus/helpers/skeeto_engine_helpers.h"
-#include "bus/skeeto_host.h"
 #include "settings/skeeto_hud_gate_settings.h"
 
 #include <cstdio>
-
-extern std::atomic_bool g_paintGameUiVisible;
 
 static bool g_optTabBoard = false;
 static int g_tabBoardDoubleMs = 280; // double-tap window; INI only (tab_board_double_ms=150..600)
@@ -21,7 +21,6 @@ static unsigned int g_tbHeldMask = 0;
 static unsigned int g_tbVanillaMask = 0;
 static unsigned int g_tbSkeetoMask = 0;
 static bool g_tbVanillaOn = false;
-
 
 bool TabBoardEnabled() { return g_optTabBoard; }
 bool TabBoardShowing() { return g_optTabBoard && g_tabBoardShow; }

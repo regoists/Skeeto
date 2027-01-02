@@ -1,12 +1,17 @@
 #include "clientux/system/skeeto_bot_names.h"
 #include "hud/team/skeeto_idle_swap_hud.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "bus/helpers/skeeto_engine_client.h"
+#include "bus/helpers/skeeto_player_info.h"
+#include "bus/helpers/skeeto_entity.h"
+#include "bus/helpers/skeeto_interfaces.h"
+#include "bus/helpers/skeeto_cvar.h"
+#include "bus/helpers/skeeto_event_fields.h"
+#include "bus/skeeto_feature_gate.h"
 #include "hud/shared/skeeto_boss_skin.h"
 #include "hud/shared/skeeto_hud_text_fit.h"
-#include "shared/skeeto_animation_clock.h"
 #include "hud/skeeto_infected_portrait.h"
 #include "clientux/combat/skeeto_damage_kill_hud.h"
-#include "hud/ammo/skeeto_overlay_frame.h"
 #include "shared/ui_ids/common.generated.h"
 #include "shared/ui_ids/hud_status.generated.h"
 #include "hud/satellite/skeeto_hud.h"
@@ -20,14 +25,11 @@
 #include "hud/satellite/skeeto_satellite_hud_entity.h"
 #include "hud/satellite/skeeto_satellite_hud_paint.h"
 #include "hud/satellite/skeeto_satellite_hud_shared.h"
-#include "settings/skeeto_settings_registry.h"
 #include "bus/helpers/skeeto_memread.h"
-#include "bus/helpers/skeeto_engine_helpers.h"
-#include "bus/skeeto_host.h"
 #include "menu/shell/skeeto_menu_hud_preview.h"
+#include "menu/shell/skeeto_menu_page_ids.h"
 #include "hud/shared/skeeto_hud_layout.h"
 #include "bus/engine/skeeto_netvars.h"
-#include "menu/shell/skeeto_menu_page_ids.h"
 #include "shared/skeeto_runtime.h"
 #include <Windows.h>
 #include <atomic>
@@ -449,7 +451,6 @@ void CapHudInvalidateFont() {
 	g_capHudFontSmTall = 0;
 }
 
-
 void CapHudEnsureFonts() {
 	ClampCapHud();
 	const int flags = kFontFlagAntiAlias | kFontFlagDropShadow | kFontFlagOutline;
@@ -467,7 +468,6 @@ void CapHudEnsureFonts() {
 		if (f) { g_capHudFontSmId = f; g_capHudFontSmTall = smWant; }
 	}
 }
-
 
 static void AggressorPortrait(int x, int y, int size, int zombieClass) {
 	const int id = HudBindInfectedPortrait(zombieClass);
@@ -581,8 +581,6 @@ void TankTargetHudNudgeScreen(int dx, int dy) {
 	HudNudgeAbs(&g_tankTargetHudAbs, &g_tankTargetHudOffX, &g_tankTargetHudOffY,
 		g_tankTargetHudAlign, dx, dy);
 }
-
-
 
 void TankTargetHudClamp() {
 	if (g_tankTargetHudAlign < 0 || g_tankTargetHudAlign > 5) g_tankTargetHudAlign = 4;

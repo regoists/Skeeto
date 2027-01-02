@@ -1,6 +1,5 @@
 #pragma once
 
-#include "bus/skeeto_host.h"
 #include "hud/shared/skeeto_hud_layout.h"
 
 constexpr int kElimLineCount = 8;

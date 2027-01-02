@@ -1,9 +1,7 @@
 #include "view/skeeto_wmodel_scale.h"
 #include "menu/pages/skeeto_client_convenience_menu.h"
-#include "bus/skeeto_host.h"
 #include "clientux/system/skeeto_corpse_common.h"
 #include "bus/engine/skeeto_netvars.h"
-#include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "clientux/system/skeeto_script_extras.h"
 #include "settings/skeeto_clientux_settings.h"
@@ -12,19 +10,19 @@
 #include "shared/skeeto_recv_proxy.h"
 #include "shared/skeeto_render_effects.h"
 #include "hud/satellite/skeeto_hud.h"
+#include "bus/helpers/skeeto_recv_table.h"
+#include "bus/helpers/skeeto_entity.h"
+#include "bus/helpers/skeeto_interfaces.h"
+#include "bus/skeeto_feature_gate.h"
+#include "shared/skeeto_runtime.h"
+#include "bus/skeeto_paint_thread.h"
+#include "bus/skeeto_paint_snapshot.h"
 
 #include <Windows.h>
 #include <atomic>
 #include <cmath>
 #include <cstring>
 #include <intrin.h>
-
-extern std::atomic_bool g_run;
-extern std::atomic_bool g_paintInGame;
-extern bool EntReadable(void* e);
-extern const char* EntNetClassName(int i);
-extern bool IsCommonInfectedClass(const char* name);
-extern bool IsWitchClass(const char* name);
 
 enum class WModelScaleKind : unsigned char { None, Si, Common };
 

@@ -2,9 +2,11 @@
 #include "macro/skeeto_macro.h"
 #include "ui_main/skeeto_mainui_paint.h"
 
-#include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
-#include "bus/skeeto_host.h"
+#include "bus/helpers/skeeto_engine_client.h"
+#include "bus/helpers/skeeto_interfaces.h"
+#include "bus/helpers/skeeto_engine_commands.h"
+#include "bus/skeeto_feature_gate.h"
 #include "bus/skeeto_hub_menu_externs.h"
 #include "platform/skeeto_background_externs.h"
 #include "ui_esc/skeeto_escui_platform.h"

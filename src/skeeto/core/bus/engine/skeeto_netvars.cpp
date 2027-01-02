@@ -1,10 +1,13 @@
 #include "hud/ammo/skeeto_weapon_capacity.h"
+#include "bus/helpers/skeeto_engine_client.h"
+#include "bus/helpers/skeeto_recv_table.h"
+#include "bus/helpers/skeeto_interfaces.h"
+#include "bus/helpers/skeeto_cvar.h"
+#include "shared/skeeto_runtime.h"
 #include "macro/skeeto_macro.h"
 #include "bus/engine/skeeto_netvars.h"
 #include "clientux/combat/skeeto_tongue_dodge.h"
 #include "view/skeeto_scene_view.h"
-#include "bus/helpers/skeeto_engine_helpers.h"
-#include "bus/skeeto_host.h"
 #include "clientux/combat/skeeto_si_health.h"
 #include "clientux/system/skeeto_laser_round.h"
 #include "clientux/combat/skeeto_throw_notice.h"
@@ -479,6 +482,3 @@ void SkeetoResolveNetvars() {
 	Log("staggerhud netvars timer=%d start=%d dist=%d sequence=%d cycle=%d",
 		g_offStaggerTimer, g_offStaggerStart, g_offStaggerDist, g_offAnimSequence, g_offAnimCycle);
 }
-
-
-

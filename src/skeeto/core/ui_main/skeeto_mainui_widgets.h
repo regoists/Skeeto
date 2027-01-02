@@ -2,6 +2,7 @@
 #pragma once
 #include "shared/ui_ids/main.generated.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "bus/helpers/skeeto_interfaces.h"
 
 #include "ui_main/skeeto_mainui_widgets_friends_state.h"
 #include "ui_main/skeeto_mainui_skin.h"

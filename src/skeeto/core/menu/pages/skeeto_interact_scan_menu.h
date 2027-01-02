@@ -1,11 +1,10 @@
 #pragma once
-#include "bus/helpers/skeeto_engine_helpers.h"
-#include "bus/skeeto_host.h"
 #include "menu/shell/skeeto_menu_navigate.h"
 #include "menu/shell/skeeto_menu_layout.h"
 #include "clientux/system/skeeto_corpse_dissolve.h"
 #include "menu/shell/skeeto_menu_page.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "bus/helpers/skeeto_cvar.h"
 #include "shared/ui_ids/common.generated.h"
 #include "shared/ui_ids/scan.generated.h"
 #include "skeeto_version.generated.h"
@@ -29,7 +28,6 @@ inline constexpr CampaignOutlineMenuItem kCampaignOutlineMenuItems[] = {
 	{UiId::CampaignOutlineTankBodyColor, L"[6] Tank 本体颜色 【%s】", CampaignOutlineMenuAction::TankBodyColor},
 	{UiId::CampaignOutlineRange, L"[7] 显示距离 【%d 游戏单位】", CampaignOutlineMenuAction::Range},
 };
-
 
 #include "shared/skeeto_client_perf_types.h"
 enum class InteractScanMenuAction : unsigned char { Toggle, AdjustRadius, AdjustHold, CycleColor, OpenFilter };
@@ -64,8 +62,6 @@ static_assert(InteractScanFilterMenuCount() == kInteractScanCatCount, "interact 
 static const InteractScanFilterMenuItem* InteractScanFilterMenuItemAt(int subpage, int digit) {
 	return MenuRowAt(kInteractScanFilterMenuItems, subpage, digit);
 }
-
-
 
 enum class ViewRollMenuAction : unsigned char { Toggle, SelectAngle, SelectSpeed };
 struct ViewRollMenuItem { UiToken id; const wchar_t* text; ViewRollMenuAction action; };
@@ -189,14 +185,12 @@ static const FreeCamMenuItem* FreeCamMenuItemAt(int subpage, int digit) {
 	return MenuRowAt(kFreeCamMenuItems, subpage, digit);
 }
 
-
 enum class SupplyScanHudMenuAction : unsigned char { Toggle, AdjustScale, ResetPosition };
 struct SupplyScanHudMenuItem { SupplyScanHudMenuAction action; };
 static constexpr SupplyScanHudMenuItem kSupplyScanHudMenuItems[] = {
 	{SupplyScanHudMenuAction::Toggle}, {SupplyScanHudMenuAction::AdjustScale},
 	{SupplyScanHudMenuAction::ResetPosition},
 };
-
 
 enum class RouteProgressHudMenuAction : unsigned char { Toggle, ResetPosition, Diagnostic, CycleMode, ToggleSound };
 struct RouteProgressHudMenuItem { RouteProgressHudMenuAction action; };
@@ -207,7 +201,6 @@ static constexpr RouteProgressHudMenuItem kRouteProgressHudMenuItems[] = {
 	{RouteProgressHudMenuAction::ResetPosition},
 	{RouteProgressHudMenuAction::Diagnostic},
 };
-
 
 enum class KillStreakHudMenuAction : unsigned char {
 	Toggle, CycleWindow, ToggleSound, CycleSoundFile, AdjustScale, ResetPosition, CycleStyle
@@ -223,8 +216,6 @@ static constexpr KillStreakHudMenuItem kKillStreakHudMenuItems[] = {
 	{KillStreakHudMenuAction::ResetPosition},
 };
 
-
-
 enum class HideVanillaHudMenuAction : unsigned char {
 	ToggleTeam, ToggleWep, TogglePickup, ToggleProgress, ToggleTips, ToggleAllCore,
 };
@@ -235,13 +226,9 @@ static constexpr HideVanillaHudMenuItem kHideVanillaHudMenuItems[] = {
 	{HideVanillaHudMenuAction::ToggleTips}, {HideVanillaHudMenuAction::ToggleAllCore},
 };
 
-
-
 enum class EmsHudMenuAction : unsigned char { ToggleHideScript };
 struct EmsHudMenuItem { EmsHudMenuAction action; };
 static constexpr EmsHudMenuItem kEmsHudMenuItems[] = { {EmsHudMenuAction::ToggleHideScript} };
-
-
 
 bool InteractScanMenuKey(int digit);
 bool InteractScanMenuAdjust(int direction);
@@ -640,7 +627,6 @@ for (int i = MenuRowBegin(kShotgunReloadMenuItems, g_menuSub); i < MenuRowEnd(kS
 }
 footerNav();
 }
-
 
 bool ClientUxScanMenuKey(int digit);
 bool ClientUxScanMenuAdjust(int direction);

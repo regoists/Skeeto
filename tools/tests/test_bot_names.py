@@ -8,6 +8,7 @@ from test_support.harness import CORE, block, compile_run
 
 PRELUDE = r"""
 #include "clientux/system/skeeto_bot_names.h"
+#include "bus/helpers/skeeto_player_info.h"
 #include "settings/skeeto_client_visual_settings.h"
 #include <atomic>
 #include <cassert>

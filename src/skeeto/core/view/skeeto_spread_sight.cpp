@@ -8,7 +8,6 @@
 #include "view/skeeto_freecam_fpb.h"
 #include "view/skeeto_cf_xhair.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
-#include "bus/skeeto_host.h"
 #include "settings/skeeto_hud_visibility.h"
 #include "hud/ammo/skeeto_overlay_window.h"
 #include <cmath>

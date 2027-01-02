@@ -14,10 +14,14 @@
 #include "clientux/combat/skeeto_si_health.h"
 #include "bus/engine/skeeto_netvars.h"
 #include "hud/satellite/skeeto_hud.h"
+#include "bus/helpers/skeeto_engine_client.h"
+#include "bus/helpers/skeeto_player_info.h"
+#include "bus/helpers/skeeto_entity.h"
+#include "bus/helpers/skeeto_interfaces.h"
+#include "bus/helpers/skeeto_event_fields.h"
+#include "bus/skeeto_feature_gate.h"
 #include "settings/skeeto_chapstats_settings.h"
 #include "chapstats/skeeto_chapstats_events.h"
-#include "bus/helpers/skeeto_engine_helpers.h"
-#include "bus/skeeto_host.h"
 #include "settings/skeeto_hud_visibility.h"
 #include "shared/skeeto_runtime.h"
 #include "bus/helpers/skeeto_memread.h"
@@ -457,4 +461,3 @@ void DrainDamageEventQueue(bool allowChapterSettle) {
 			DamageSourceHudOnEvent(attackerEnt, event.damage);
 	}
 }
-

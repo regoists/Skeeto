@@ -9,7 +9,12 @@ from test_support.harness import block, compile_run
 
 
 HOST = r'''
-#include "bus/skeeto_host.h"
+#include "bus/helpers/skeeto_engine_client.h"
+#include "shared/skeeto_ui_text.h"
+#include "bus/helpers/skeeto_player_info.h"
+#include "bus/helpers/skeeto_entity.h"
+#include "shared/skeeto_runtime.h"
+#include "bus/helpers/skeeto_surf_helpers.h"
 #include "bus/engine/skeeto_netvars.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "hud/shared/skeeto_hud_layout.h"

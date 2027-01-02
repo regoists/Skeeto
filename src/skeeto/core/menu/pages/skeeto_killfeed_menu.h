@@ -1,5 +1,4 @@
 #pragma once
-#include "bus/skeeto_host.h"
 #include "menu/shell/skeeto_menu_navigate.h"
 #include "menu/shell/skeeto_menu_layout.h"
 #include "killfeed/skeeto_killfeed_mod.h"
@@ -27,7 +26,6 @@ inline constexpr KillFeedMenuItem kKillFeedMenuItems[] = {
 	{KillFeedMenuAction::AdjustScale},
 	{KillFeedMenuAction::ResetPosition},
 };
-
 
 template <class Line, class Rule, class Footer>
 void KillFeedMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COLORREF cText,

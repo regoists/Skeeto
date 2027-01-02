@@ -88,7 +88,6 @@ copy /y "%~dp0core\clientux\combat\skeeto_damage_events.h" "%ROOT%packages\Skeet
 copy /y "%~dp0core\ui_main\skeeto_mainui_hub.h" "%ROOT%packages\Skeeto\source\skeeto_mainui_hub.h" >nul
 copy /y "%~dp0core\ui_main\skeeto_mainui_config.h" "%ROOT%packages\Skeeto\source\skeeto_mainui_config.h" >nul
 copy /y "%~dp0core\platform\skeeto_workshop.h" "%ROOT%packages\Skeeto\source\skeeto_workshop.h" >nul
-copy /y "%~dp0core\bus\skeeto_host.h" "%ROOT%packages\Skeeto\source\skeeto_host.h" >nul
 copy /y "%~dp0core\hud\satellite\skeeto_hud.cpp" "%ROOT%packages\Skeeto\source\skeeto_hud.cpp" >nul
 copy /y "%~dp0core\hud\satellite\skeeto_hud.h" "%ROOT%packages\Skeeto\source\skeeto_hud.h" >nul
 copy /y "%~dp0core\clientux\system\skeeto_spotlight.cpp" "%ROOT%packages\Skeeto\source\skeeto_spotlight.cpp" >nul

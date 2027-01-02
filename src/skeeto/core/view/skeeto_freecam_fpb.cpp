@@ -1,9 +1,15 @@
 #include "shared/skeeto_inline_edit.h"
+#include "bus/helpers/skeeto_engine_client.h"
+#include "bus/helpers/skeeto_entity.h"
+#include "bus/helpers/skeeto_interfaces.h"
+#include "bus/helpers/skeeto_cvar.h"
+#include "bus/helpers/skeeto_engine_commands.h"
+#include "bus/helpers/skeeto_engine_view.h"
+#include "bus/skeeto_feature_gate.h"
+#include "bus/skeeto_paint_thread.h"
 #include "bus/skeeto_game_window.h"
 #include "view/skeeto_freecam_fpb.h"
 #include "settings/skeeto_settings_save_schedule.h"
-#include "bus/skeeto_host.h"
-#include "bus/helpers/skeeto_engine_helpers.h"
 #include "menu/shell/skeeto_menu_input_runtime.h"
 #include "bus/skeeto_paint_snapshot.h"
 #include "bus/helpers/skeeto_entity_handle.h"
@@ -27,11 +33,7 @@
 
 using CreateInterfaceFn = void* (*)(const char*, int*);
 
-extern std::atomic<int> g_dbgLocalEnt;
-bool EngGameUiVisible();
 bool AfkWrite(uint8_t* p, const uint8_t* src, int n);
-const char* CmdArg(const int* cmd, int i);
-int CmdArgC(const int* cmd);
 
 static bool EnsureDirectory(const wchar_t* path) {
 	if (!path || !path[0]) return false;

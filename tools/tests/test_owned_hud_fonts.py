@@ -22,7 +22,6 @@ static int g_sktFontEpoch=1;
 static int creates=0, resizes=0;
 static int sizes[128]{}, weights[128]{}, effects[128]{};
 static const char* faces[128]{};
-static constexpr int kFontFlagAntiAlias=1,kFontFlagDropShadow=2;
 static int lineReads=0;
 static bool glyphOk=true;
 unsigned long SurfMakeGameFontRaw(int tall,int weight,int flags,const char* face) {

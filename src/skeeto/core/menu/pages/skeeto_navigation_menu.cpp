@@ -1,12 +1,12 @@
 #include "menu/pages/skeeto_navigation_menu.h"
+#include "bus/helpers/skeeto_engine_commands.h"
+#include "bus/skeeto_feature_gate.h"
+#include "hud/world/skeeto_route_progress_hud.h"
 #include "settings/skeeto_settings_save_schedule.h"
-#include "bus/helpers/skeeto_engine_helpers.h"
-#include "bus/skeeto_host.h"
 #include "shared/skeeto_bounded_step.h"
 #include "menu/shell/skeeto_menu_input_runtime.h"
 #include "menu/shell/skeeto_menu_navigate.h"
 #include "menu/pages/skeeto_interact_scan_menu.h"
-#include "hud/world/skeeto_route_progress_hud_externs.h"
 
 int g_navMenuSel = -1;
 

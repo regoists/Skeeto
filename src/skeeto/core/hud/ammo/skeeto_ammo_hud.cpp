@@ -1,4 +1,3 @@
-#include "bus/helpers/skeeto_engine_helpers.h"
 #include "menu/shell/skeeto_menu_hud_preview.h"
 #include "hud/shared/skeeto_hud_layout.h"
 #include "clientux/system/skeeto_reload_progress.h"
@@ -14,6 +13,12 @@
 #include "hud/satellite/skeeto_hud.h"
 #include "menu/shell/skeeto_menu_page_ids.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "bus/helpers/skeeto_engine_client.h"
+#include "bus/helpers/skeeto_player_info.h"
+#include "bus/helpers/skeeto_entity.h"
+#include "bus/helpers/skeeto_interfaces.h"
+#include "bus/skeeto_feature_gate.h"
+#include "shared/skeeto_runtime.h"
 #include "hud/ammo/skeeto_overlay_frame.h"
 
 #include "settings/skeeto_elim_hud_settings.h"
@@ -21,7 +26,6 @@
 #include <cstdio>
 
 // Ammo / ammo-gfx / upgrade-ammo HUD paint. Settings + clamp live here; bus calls paint entry points only.
-
 
 bool g_optAmmoHud = false;
 bool g_optAmmoHudClipOnly = false;
@@ -173,12 +177,12 @@ void AmmoHudPaintHud() {
 	// not move the slash, the secondary magazine or the end of either rail.
 	auto poolWidth = [](int h, const wchar_t* text, int capacity) {
 		const int places = capacity >= 100 ? 3 : capacity >= 10 ? 2 : 1;
-		return std::max(skfinish::DigitsWidth(h, text), places * skfinish::DigitsWidth(h, L"0"));
+		return (std::max)(skfinish::DigitsWidth(h, text), places * skfinish::DigitsWidth(h, L"0"));
 	};
 	const int clipW = drawPri ? poolWidth(mainFontTall, clipBuf, maxClip) : 0;
 	const int smallH = smFont ? smFontTall : mainFontTall;
 	const unsigned long reserveFont = smFont ? smFont : mainFont;
-	const int ammoW = ammoBuf[0] ? std::max(skfinish::DigitsWidth(smallH, ammoBuf),
+	const int ammoW = ammoBuf[0] ? (std::max)(skfinish::DigitsWidth(smallH, ammoBuf),
 		skfinish::DigitsWidth(smallH, L"/ 000")) : 0;
 	const int secH = drawPri ? smallH : mainFontTall;
 	const int secW = drawSec ? poolWidth(secH, secBuf, secMaxClip) : 0;
@@ -516,7 +520,6 @@ void HudOverlayReloadRingPaint() {
 	const int thick = (radius <= 36) ? 3 : (radius <= 48) ? 4 : (radius <= 64) ? 5 : (radius <= 96) ? 6 : 7;
 	HudOverlaySetReloadRing(sw, sh, offX, offY, radius, thick, frac, preview);
 }
-
 
 void UpgradeAmmoHudPaint() {
 	const bool preview = HudMenuPage(kMenuPageUpgradeAmmoHud);

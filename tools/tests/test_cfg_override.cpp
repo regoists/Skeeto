@@ -1,5 +1,6 @@
 #include "bus/commands/skeeto_skcmd_decls.h"
-#include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/helpers/skeeto_cvar.h"
+#include "bus/helpers/skeeto_engine_commands.h"
 #include "menu/pages/skeeto_cfg_override_menu.h"
 #include "settings/skeeto_settings_registry.h"
 #include <cassert>

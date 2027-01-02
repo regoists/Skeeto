@@ -1,9 +1,9 @@
 // Surface drawing, textures and screen access.
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "shared/skeeto_ui_text.h"
+#include "bus/helpers/skeeto_interfaces.h"
 #include "bus/helpers/skeeto_hud_mat_cache.h"
 #include "hud/shared/skeeto_hud_layout.h"
-#include "bus/helpers/skeeto_engine_helpers.h"
-#include "bus/skeeto_host.h"
 #include "hud/shared/skeeto_status_fonts.h"
 #include "settings/skeeto_menu_shell_settings.h"
 #include "bus/skeeto_paint_boundary.h"
@@ -1208,8 +1208,6 @@ void HudMatOnLevelInit() {
 	g_hudMatN = w;
 	HudMatRebuildHot();
 }
-
-
 
 void SurfHudMatHealthTick() {
 	if (!g_surf || g_hudMatN <= 0) return;

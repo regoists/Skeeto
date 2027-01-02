@@ -1,7 +1,8 @@
 #include "bus/helpers/skeeto_model_lookup.h"
-#include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/helpers/skeeto_engine_client.h"
+#include "bus/helpers/skeeto_interfaces.h"
+#include "shared/skeeto_runtime.h"
 #include "bus/helpers/skeeto_memread.h"
-#include "bus/skeeto_host.h"
 #include "bus/skeeto_paint_snapshot.h"
 #include <cstring>
 

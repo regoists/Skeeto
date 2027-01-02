@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include <atomic>
 
 // Listen-host local option apply (cvars / AFK patches / melee·nofall hooks).
 // Settings: skeeto_listen_local_settings.*
@@ -33,3 +34,6 @@ bool ListenAddrIsLoopback(const char* a);
 const char* ListenChanAddr(void* channel);
 bool ListenPtrLooksObject(void* inst);
 int ListenLocalEngineTickGuess();
+
+extern std::atomic_bool g_listenHost;
+bool ListenDetectHost();

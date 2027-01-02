@@ -5,12 +5,18 @@
 #include "clientux/listen/skeeto_silent_si.h"
 #include "clientux/listen/skeeto_silent_si_bus_externs.h"
 #include "bus/helpers/skeeto_memread.h"
-#include "bus/skeeto_host.h"
 #include "menu/shell/skeeto_menu_hud_preview.h"
 #include "hud/shared/skeeto_status_fonts.h"
 #include "hud/shared/skeeto_hud_layout.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
-#include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/helpers/skeeto_engine_client.h"
+#include "bus/helpers/skeeto_player_info.h"
+#include "bus/helpers/skeeto_entity.h"
+#include "bus/helpers/skeeto_interfaces.h"
+#include "bus/helpers/skeeto_event_fields.h"
+#include "bus/helpers/skeeto_engine_sound.h"
+#include "bus/skeeto_feature_gate.h"
+#include "shared/skeeto_runtime.h"
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
@@ -153,7 +159,6 @@ struct SkRcptFilter {
 		return local > 0 ? local : 1;
 	}
 };
-
 
 void SilentSiClear(bool suppressExisting) {
 	memset(g_silentSiSlots, 0, sizeof(g_silentSiSlots));

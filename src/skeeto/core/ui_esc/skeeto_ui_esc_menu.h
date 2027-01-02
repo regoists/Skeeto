@@ -1,7 +1,7 @@
 #pragma once
 #include "menu/shell/skeeto_menu_page.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
-#include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/skeeto_paint_snapshot.h"
 #include "menu/shell/skeeto_menu_navigate.h"
 #include "menu/shell/skeeto_menu_layout.h"
 #include "shared/ui_ids/escape.generated.h"
@@ -29,9 +29,6 @@ static constexpr EscUiSetupItem kEscUiSetupItems[]={
     {UiId::EscUiCvarRemember,L"[2] 会话钉跨启动记忆 %s",EscUiSetupAction::Remember},
     {UiId::EscUiCvarClear,L"[3] 清除已记忆的会话钉",EscUiSetupAction::Clear},
 };
-
-
-
 
 bool EscUiSetupMenuKey(int digit);
 bool EscUiSetupMenuAdjust(int dir);

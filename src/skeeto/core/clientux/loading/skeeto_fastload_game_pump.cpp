@@ -1,9 +1,14 @@
 #include "clientux/loading/skeeto_fastload_game_pump.h"
+#include "bus/helpers/skeeto_engine_client.h"
+#include "bus/helpers/skeeto_interfaces.h"
+#include "bus/helpers/skeeto_cvar.h"
+#include "bus/helpers/skeeto_engine_commands.h"
+#include "bus/skeeto_feature_gate.h"
+#include "shared/skeeto_runtime.h"
+#include "bus/skeeto_paint_snapshot.h"
 #include "clientux/loading/skeeto_fast_load.h"
 #include "clientux/loading/skeeto_chapter_read.h"
 #include "settings/skeeto_fast_load_settings.h"
-#include "bus/helpers/skeeto_engine_helpers.h"
-#include "bus/skeeto_host.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "clientux/loading/skeeto_vpk_experiments.h"
 #include "clientux/loading/skeeto_texture_warmup.h"
@@ -15,14 +20,7 @@
 #include <cstdint>
 #include <cstring>
 
-bool SkeetoFeaturesOn();
-void ConEcho(const char* s);
-bool EngDrawingLoading();
-extern void* g_engine;
 extern void* g_engineVgui;
-extern std::atomic_bool g_run;
-extern std::atomic_bool g_paintLoading;
-extern std::atomic_bool g_paintInGame;
 // Producers publish from native lifecycle hooks, the event router and menus.
 static std::atomic_bool g_fastLoadLocalLevel{false};
 static std::atomic_bool g_fastLoadLocalLevelEdge{false};

@@ -1,4 +1,6 @@
 #include "clientux/system/skeeto_memprobe_runtime.h"
+#include "bus/helpers/skeeto_engine_commands.h"
+#include "shared/skeeto_runtime.h"
 #include "clientux/system/skeeto_memprobe_bus_externs.h"
 #include "clientux/system/skeeto_back_items.h"
 #include "bus/helpers/skeeto_memread.h"

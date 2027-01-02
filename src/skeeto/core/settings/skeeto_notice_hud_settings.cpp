@@ -1,7 +1,6 @@
 #include "settings/skeeto_notice_hud_settings.h"
 #include "hud/satellite/skeeto_notice_hud_externs.h"
 #include "hud/satellite/skeeto_hud.h"
-#include "bus/skeeto_host.h"
 #include "settings/skeeto_settings_registry.h"
 #include "clientux/combat/skeeto_throw_notice.h"
 #include "hud/world/skeeto_finale_rescue_hud.h"

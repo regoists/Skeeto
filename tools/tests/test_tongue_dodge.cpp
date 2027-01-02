@@ -1,5 +1,7 @@
 #include <atomic>
-#include "bus/skeeto_host.h"
+#include "bus/helpers/skeeto_player_info.h"
+#include "bus/helpers/skeeto_engine_client.h"
+#include "bus/helpers/skeeto_network_channel.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "settings/skeeto_settings_registry.h"
 #include "platform/skeeto_player_resource.h"

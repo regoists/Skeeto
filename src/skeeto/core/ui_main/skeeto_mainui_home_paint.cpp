@@ -4,9 +4,7 @@
 #include "ui_main/skeeto_mainui_config.h"
 
 #include "ui_main/skeeto_mainui_shell_state.h"
-#include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
-#include "bus/skeeto_host.h"
 #include "ui_main/skeeto_mainui_paint_state.h"
 #include "platform/skeeto_background.h"
 #include "platform/skeeto_career.h"

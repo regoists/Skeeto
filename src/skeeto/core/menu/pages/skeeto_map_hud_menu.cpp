@@ -1,6 +1,5 @@
 #include "menu/pages/skeeto_map_hud_menu.h"
-#include "bus/helpers/skeeto_engine_helpers.h"
-#include "bus/skeeto_host.h"
+#include "bus/helpers/skeeto_engine_commands.h"
 #include "shared/skeeto_bounded_step.h"
 #include "menu/shell/skeeto_menu_page.h"
 #include "menu/shell/skeeto_menu_navigate.h"

@@ -8,17 +8,23 @@
 
 #include "clientux/scan/skeeto_acid_outline.h"
 #include "clientux/scan/skeeto_clientux_scan_kinds.h"
-#include "bus/skeeto_host.h"
 #include "bus/helpers/skeeto_entity_handle.h"
 #include "settings/skeeto_hud_visibility.h"
 #include "bus/skeeto_paint_boundary.h"
 #include "clientux/system/skeeto_laser_round.h"
 #include "bus/helpers/skeeto_memread.h"
-#include "bus/helpers/skeeto_engine_helpers.h"
 #include "shared/skeeto_recv_proxy.h"
 #include "shared/skeeto_render_effects.h"
 #include "shared/skeeto_runtime.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "bus/helpers/skeeto_engine_client.h"
+#include "bus/helpers/skeeto_recv_table.h"
+#include "bus/helpers/skeeto_entity.h"
+#include "bus/helpers/skeeto_interfaces.h"
+#include "bus/helpers/skeeto_cvar.h"
+#include "bus/helpers/skeeto_engine_sound.h"
+#include "bus/helpers/skeeto_engine_view.h"
+#include "bus/skeeto_feature_gate.h"
 #include "settings/skeeto_scan_outline_settings.h"
 
 #include <Windows.h>
@@ -28,11 +34,9 @@
 
 static constexpr int kEngWorldToScreenMatrix = 37;
 
-extern void* g_engine;
 extern bool g_hudPostMissionQuiet;
 extern std::atomic<unsigned> g_campaignMapEpoch;
 extern std::atomic_bool g_campaignRoundReset;
-
 
 // Campaign outline ownership begin
 // Game/Paint only. No retained entity pointer: restore resolves the complete

@@ -1,7 +1,10 @@
 #include "clientux/scan/skeeto_scan_glow.h"
+#include "bus/helpers/skeeto_entity.h"
+#include "bus/helpers/skeeto_interfaces.h"
+#include "shared/skeeto_runtime.h"
+#include "bus/skeeto_paint_thread.h"
 #include "clientux/scan/skeeto_clientux_scan.h"
 #include "clientux/scan/skeeto_clientux_scan_externs.h"
-#include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/helpers/skeeto_entity_handle.h"
 #include "bus/helpers/skeeto_memread.h"
 

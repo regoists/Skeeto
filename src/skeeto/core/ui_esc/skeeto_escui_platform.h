@@ -11,9 +11,6 @@
 struct MainUiServerRecord;
 bool MainUiTryReadCurrentServer(MainUiServerRecord& out);
 
-bool EngGameUiVisible();
-const char* CmdArg(const int* cmd, int index);
-bool VtProtectWrite(void** slot, void* replacement, void** previous);
 DWORD RoundElapsedMs();
 
 void EscUiScheduleSettingsSave();

@@ -1,4 +1,5 @@
 #include "macro/ink.h"
+#include "shared/skeeto_ui_text.h"
 
 namespace skmacro::editor {
 using namespace Gdiplus;

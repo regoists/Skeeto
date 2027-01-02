@@ -1,6 +1,5 @@
 #pragma once
 #include "bus/helpers/skeeto_weapon_readout.h"
-#include "bus/helpers/skeeto_engine_helpers.h"
 #include <cstring>
 
 // Hold-to-fire and the rapid-fire macro share the corrected HUD kind. Only

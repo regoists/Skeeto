@@ -1,8 +1,17 @@
-// Platform engine / cvar helpers (Phase F wave 1 + 2). Decls in skeeto_engine_helpers.h.
 #include "hud/shared/skeeto_world_hud_scale.h"
-#include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/helpers/skeeto_engine_client.h"
+#include "bus/helpers/skeeto_player_info.h"
+#include "bus/helpers/skeeto_recv_table.h"
+#include "bus/helpers/skeeto_entity.h"
+#include "bus/helpers/skeeto_interfaces.h"
+#include "bus/helpers/skeeto_cvar.h"
+#include "bus/helpers/skeeto_engine_commands.h"
+#include "bus/helpers/skeeto_engine_view.h"
+#include "bus/helpers/skeeto_engine_trace.h"
+#include "bus/helpers/skeeto_network_channel.h"
+#include "bus/skeeto_ui_worker.h"
+#include "clientux/listen/skeeto_listen_local.h"
 #include "shared/skeeto_fcvar_bits.h"
-#include "bus/skeeto_host.h"
 #include "bus/engine/skeeto_netvars.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "shared/skeeto_runtime.h"
@@ -229,7 +238,6 @@ void UnlockOverlayCommand() {
 	UnlockConCommand("playvol", kFCvarCheat, kFCvarClientCmdCanExecute);
 	g_overlayCmdUnlocked = a || b;
 }
-
 
 void CvarSetInt(const char* name, int value) {
 	if (!name || !name[0]) return;
@@ -605,7 +613,6 @@ int EntHighestIndex() {
 	return ((Fn)VGet(g_entlist, 6))(g_entlist);
 }
 
-
 bool ClientUiNextMessage(MSG* msg, const std::atomic_bool& running) {
 	while (g_run.load(std::memory_order_acquire) && running.load(std::memory_order_acquire)) {
 		if (PeekMessageW(msg, nullptr, 0, 0, PM_REMOVE)) return msg->message != WM_QUIT;
@@ -629,7 +636,6 @@ bool EngGameUiVisible() {
 	}
 	return s_fn(g_engineVgui);
 }
-
 
 // Client gpGlobals->curtime — needed for temp-HP decay (m_healthBufferTime).
 float EngClientCurTime() {

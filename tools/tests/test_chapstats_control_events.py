@@ -17,7 +17,10 @@ HARNESS = r'''
 #include "settings/skeeto_chapstats_settings.h"
 #include "chapstats/skeeto_chapstats_roster.h"
 #include "chapstats/skeeto_checkpoint_stats.h"
-#include "bus/skeeto_host.h"
+#include "bus/helpers/skeeto_engine_client.h"
+#include "bus/helpers/skeeto_event_fields.h"
+#include "bus/helpers/skeeto_player_info.h"
+#include "shared/skeeto_runtime.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "killfeed/skeeto_killfeed_mod_externs.h"
 

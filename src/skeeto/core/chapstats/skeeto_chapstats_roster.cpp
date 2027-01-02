@@ -1,4 +1,10 @@
 #include "hud/team/skeeto_survivor_identity.h"
+#include "bus/helpers/skeeto_engine_client.h"
+#include "bus/helpers/skeeto_player_info.h"
+#include "bus/helpers/skeeto_entity.h"
+#include "bus/helpers/skeeto_interfaces.h"
+#include "bus/skeeto_feature_gate.h"
+#include "shared/skeeto_runtime.h"
 #include "clientux/system/skeeto_bot_names.h"
 #include "chapstats/skeeto_chapstats_roster.h"
 
@@ -11,7 +17,6 @@
 #include "bus/engine/skeeto_netvars.h"
 #include "chapstats/skeeto_chapstats_model.h"
 #include "settings/skeeto_chapstats_settings.h"
-#include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_paint_snapshot.h"
 #include "settings/skeeto_elim_hud_settings.h"
 #include "tab/skeeto_tab_board.h"

@@ -1,4 +1,9 @@
 #include "clientux/system/skeeto_local_play.h"
+#include "bus/helpers/skeeto_engine_client.h"
+#include "bus/helpers/skeeto_player_info.h"
+#include "bus/helpers/skeeto_entity.h"
+#include "bus/helpers/skeeto_interfaces.h"
+#include "bus/helpers/skeeto_event_fields.h"
 #include "menu/shell/skeeto_menu_input_runtime.h"
 #include "menu/shell/skeeto_menu_pages.h"
 #include "clientux/listen/skeeto_listen_local.h"
@@ -8,8 +13,6 @@
 #include "clientux/combat/skeeto_hit_feedback_runtime_externs.h"
 #include "clientux/combat/skeeto_stagger_hud.h"
 #include "clientux/system/skeeto_tank_predict.h"
-#include "bus/helpers/skeeto_engine_helpers.h"
-#include "bus/skeeto_host.h"
 #include "settings/skeeto_hit_feedback_settings.h"
 #include "bus/engine/skeeto_netvars.h"
 #include "shared/skeeto_runtime.h"
@@ -234,7 +237,6 @@ static void* LocalPlayEngineServer() {
 	if (!es) es = GetIface("engine.dll", "VEngineServer021");
 	return (es && IfaceAlive(es)) ? es : nullptr;
 }
-
 
 static bool LocalPlayIsModelPrecached(const char* model) {
 	if (!model || !model[0]) return false;
@@ -477,11 +479,6 @@ static void LocalPlayHpShow(const wchar_t* text) {
 	g_hpTipUntil = GetTickCount() + 2200;
 }
 
-
-
-
-
-
 static bool WitchFxCacheOrigin(int slot, int id) {
 	if (slot < 0 || slot >= 8 || id <= 0 || g_offOriginCommon < 0 || g_offOriginCommon > 0x4000)
 		return false;
@@ -527,7 +524,6 @@ void GameEventsLocalPlayOnWitchSpawn(void* ev) {
 	LocalPlayEnsureWitchSlot(id);
 }
 
-
 void GameEventsLocalPlayOnWitchKilled(void* ev) {
 	if (!ev) return;
 	const int id = EvInt(ev, "witchid");
@@ -538,9 +534,6 @@ void GameEventsLocalPlayOnWitchKilled(void* ev) {
 		}
 	}
 }
-
-
-
 
 void LocalPlayInvalidateCharacterOffset() {
 	g_offSurvCharServer = -1;
@@ -570,7 +563,6 @@ void LocalPlaySync(const char* why) {
 		why ? why : "?", g_optLocalCharChange ? 1 : 0);
 }
 
-
 void LocalPlaySetCharChangeEnabled(bool enabled, const char* why) {
 	g_optLocalCharChange = enabled;
 	if (enabled) {
@@ -589,7 +581,6 @@ void LocalPlaySetCharChangeEnabled(bool enabled, const char* why) {
 	g_charReapplyAt = 0;
 	g_charReapplyAt2 = 0;
 }
-
 
 void LocalPlayMenuPickCharacter(int digit) {
 	if (digit < 1 || digit > 8) return;

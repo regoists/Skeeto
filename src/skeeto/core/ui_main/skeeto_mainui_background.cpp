@@ -17,11 +17,14 @@
 #include <cstdlib>
 #include <cstring>
 #include "ui_main/skeeto_mainui_background.h"
-#include "bus/skeeto_host.h"
-#include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "bus/helpers/skeeto_owned_cvar.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "bus/helpers/skeeto_engine_client.h"
+#include "bus/helpers/skeeto_interfaces.h"
+#include "bus/helpers/skeeto_cvar.h"
+#include "bus/skeeto_feature_gate.h"
+#include "shared/skeeto_runtime.h"
 #include "platform/skeeto_background_externs.h"
 #include "settings/skeeto_settings_save_schedule.h"
 #include "shared/ui_ids/main.generated.h"

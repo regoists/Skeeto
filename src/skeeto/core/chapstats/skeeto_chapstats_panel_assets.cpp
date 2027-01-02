@@ -1,6 +1,8 @@
 #include "chapstats/skeeto_chapstats_panel_assets.h"
 
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "bus/helpers/skeeto_engine_client.h"
+#include "shared/skeeto_runtime.h"
 #include "hud/shared/skeeto_hud_layout.h"
 #include "chapstats/skeeto_chapstats_layout.h"
 #include "panels/skeeto_panel_type.h"

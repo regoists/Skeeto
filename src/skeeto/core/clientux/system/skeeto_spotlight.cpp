@@ -1,9 +1,15 @@
-#include "bus/skeeto_host.h"
 #include "settings/skeeto_settings_save_schedule.h"
+#include "bus/helpers/skeeto_engine_client.h"
+#include "bus/helpers/skeeto_entity.h"
+#include "bus/helpers/skeeto_interfaces.h"
+#include "bus/helpers/skeeto_engine_view.h"
+#include "bus/helpers/skeeto_engine_trace.h"
+#include "bus/skeeto_feature_gate.h"
+#include "shared/skeeto_runtime.h"
+#include "bus/skeeto_paint_snapshot.h"
 #include "bus/engine/skeeto_netvars.h"
 #include "clientux/system/skeeto_spotlight.h"
 #include "shared/skeeto_trace_types.h"
-#include "bus/helpers/skeeto_engine_helpers.h"
 #include <atomic>
 
 bool g_optSpotlightVision = false;    // client-only keyed omni dlight
@@ -18,10 +24,6 @@ float SpotlightClampedOffset(const float* eye);
 
 // SpotlightVision nest. Paint-thread Tick; dlight pointer dies on map change (Reset).
 // Do not SaveSettings/ClientCmd from Tick. Menu/SkCmd stay in proxy.
-
-void Log(const char* fmt, ...);
-extern std::atomic<bool> g_paintInGame;
-extern std::atomic<bool> g_paintLoading;
 
 struct SpotlightColorRGBExp32 { uint8_t r, g, b; int8_t exponent; };
 struct SpotlightDlight {
@@ -175,7 +177,6 @@ static void SpotlightVisionPauseLog(const char* reason) {
 	s_last = reason;
 	if (reason) Log("Spotlight paused: %s", reason);
 }
-
 
 bool SpotlightVisionNeedsTick() {
 	return g_optSpotlightVision || g_spotlightLightLive;

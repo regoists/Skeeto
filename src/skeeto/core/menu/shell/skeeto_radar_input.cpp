@@ -1,5 +1,6 @@
 #include "menu/shell/skeeto_radar_input.h"
-#include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/helpers/skeeto_engine_commands.h"
+#include "bus/skeeto_paint_snapshot.h"
 #include "menu/shell/skeeto_menu_input_runtime.h"
 #include "settings/skeeto_hud_gate_settings.h"
 #include "navigation/skeeto_navigation.h"

@@ -11,14 +11,10 @@
 #include "clientux/combat/skeeto_cf_feedback_runtime.h"
 #include "clientux/listen/skeeto_listen_local.h"
 #include "clientux/listen/skeeto_listen_local_externs.h"
-#include "settings/skeeto_hit_feedback_settings.h"
 #include "clientux/combat/skeeto_client_dmg_num.h"
 #include "clientux/combat/skeeto_client_dmg_num_externs.h"
 #include "settings/skeeto_client_visual_settings.h"
-#include "clientux/system/skeeto_no_corpse_externs.h"
 #include "shared/skeeto_recv_proxy.h"
-#include "bus/helpers/skeeto_engine_helpers.h"
-#include "bus/skeeto_host.h"
 #include "menu/shell/skeeto_menu_input_runtime.h"
 #include "bus/helpers/skeeto_entity_handle.h"
 #include "hud/shared/skeeto_status_fonts.h"
@@ -26,11 +22,20 @@
 #include "hud/satellite/skeeto_hud.h"
 #include "shared/skeeto_runtime.h"
 #include "bus/helpers/skeeto_memread.h"
-#include "menu/shell/skeeto_menu_shell_externs.h"
 #include "settings/skeeto_clientux_settings.h"
 #include "shared/ui_ids/common.generated.h"
 #include "shared/ui_ids/count.generated.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "bus/helpers/skeeto_engine_client.h"
+#include "bus/helpers/skeeto_player_info.h"
+#include "bus/helpers/skeeto_recv_table.h"
+#include "bus/helpers/skeeto_entity.h"
+#include "bus/helpers/skeeto_interfaces.h"
+#include "bus/helpers/skeeto_event_fields.h"
+#include "bus/helpers/skeeto_engine_view.h"
+#include "bus/skeeto_feature_gate.h"
+#include "bus/skeeto_paint_thread.h"
+#include "bus/skeeto_paint_snapshot.h"
 #include <Windows.h>
 #include <atomic>
 #include <cmath>
@@ -51,10 +56,7 @@ static bool NeedHealthProxyWorkLocal() {
 	return HitModeSiAllowed() || AttackAirborneTrackingWanted() || CfFeedbackWanted();
 }
 
-static void LocalPlayClearHpTrack();
-static void LocalPlayBuildGauge(int nowHp, int maxHp, const wchar_t* name);
 static void LocalPlayMarkLocalSi(int ent, void* entity, unsigned generation);
-static void LocalPlayMarkSiDead(int uid, int ent);
 static void LocalPlayNotifySiHp(void* ent, int objectId, int newHp, int userid);
 
 struct HpAimCache {
@@ -63,7 +65,6 @@ struct HpAimCache {
 	float eye[3]{};
 	float forward[3]{};
 };
-static void OnSiHealthDecreased(void* ent, int objectId, int oldHp, int newHp, bool gun, HpAimCache& aim);
 
 static DWORD g_hitDetectEnableAt = 0;
 std::atomic_bool g_hitDetectArmed{false};
@@ -192,7 +193,6 @@ static void HookedHealthProxy(const void* pData, void* pStruct, void* pOut) {
 
 	const int team = (g_offTeam >= 0 && g_offTeam <= 0x4000)
 		? *(int*)((uint8_t*)pStruct + g_offTeam) : -1;
-
 
 	HpDropJob job{};
 	job.objectId = objectId;

@@ -1,8 +1,10 @@
 #include "shared/skeeto_runtime.h"
+#include "bus/helpers/skeeto_engine_client.h"
+#include "bus/helpers/skeeto_interfaces.h"
+#include "bus/helpers/skeeto_cvar.h"
+#include "bus/helpers/skeeto_engine_commands.h"
 #include "bus/commands/skeeto_skcmd_register.h"
 #include "bus/commands/skeeto_skcmd_decls.h"
-#include "bus/helpers/skeeto_engine_helpers.h"
-#include "bus/skeeto_host.h"
 #include "settings/skeeto_settings_save_schedule.h"
 #include "shared/skeeto_fcvar_bits.h"
 #include "menu/shell/skeeto_menu_shell_externs.h"
@@ -23,7 +25,6 @@
 #include <cstring>
 
 extern bool g_needDefaultMenuBind;
-extern void* g_engine;
 
 // Called only by the bootstrap worker. The native constructor may enqueue
 // the object before ICvar has linked it; storage therefore survives a missing

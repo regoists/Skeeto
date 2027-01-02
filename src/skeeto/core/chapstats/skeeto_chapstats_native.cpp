@@ -1,5 +1,6 @@
 #include "chapstats/skeeto_chapstats_native.h"
-#include "bus/skeeto_host.h"
+#include "bus/helpers/skeeto_engine_client.h"
+#include "shared/skeeto_runtime.h"
 #include "platform/skeeto_vgui_panel.h"
 
 #include <cstdio>
@@ -250,7 +251,6 @@ void ChapStatsNativeTick(bool snapWant) {
 			inGame ? 1 : 0, rootVis ? 1 : 0);
 	}
 }
-
 
 void ChapStatsNativeDisarm() {
 	g_csSettleArmed = false;

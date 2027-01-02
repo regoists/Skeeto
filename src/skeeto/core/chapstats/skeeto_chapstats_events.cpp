@@ -9,8 +9,11 @@
 #include "chapstats/skeeto_checkpoint_stats.h"
 #include "tab/skeeto_tab_board.h"
 #include "settings/skeeto_chapstats_settings.h"
-#include "bus/skeeto_host.h"
 #include "hud/satellite/skeeto_hud.h"
+#include "bus/helpers/skeeto_engine_client.h"
+#include "bus/helpers/skeeto_player_info.h"
+#include "bus/helpers/skeeto_event_fields.h"
+#include "shared/skeeto_runtime.h"
 #include "killfeed/skeeto_killfeed_mod_externs.h"
 #include "killfeed/skeeto_killfeed_types.h"
 

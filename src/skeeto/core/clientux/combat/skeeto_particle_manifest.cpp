@@ -1,6 +1,5 @@
 #include "clientux/combat/skeeto_particle_manifest.h"
-#include "bus/helpers/skeeto_engine_helpers.h"
-#include "bus/skeeto_host.h"
+#include "bus/helpers/skeeto_interfaces.h"
 #include "clientux/combat/skeeto_hit_feedback_externs.h"
 #include "platform/skeeto_game_files.h"
 #include "shared/skeeto_runtime.h"

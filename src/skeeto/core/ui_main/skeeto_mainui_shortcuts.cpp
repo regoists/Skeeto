@@ -1,6 +1,6 @@
 #include "ui_main/skeeto_mainui_shortcuts.h"
+#include "bus/helpers/skeeto_engine_commands.h"
 
-#include "bus/helpers/skeeto_engine_helpers.h"
 #include "platform/skeeto_source_keys.h"
 #include "shared/ui_ids/main.generated.h"
 

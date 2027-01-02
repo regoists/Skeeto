@@ -1,7 +1,5 @@
 #include "ui_esc/skeeto_ui_esc_menu.h"
 #include "clientux/system/skeeto_skt_cvar.h"
-#include "bus/helpers/skeeto_engine_helpers.h"
-#include "bus/skeeto_host.h"
 #include "shared/skeeto_bounded_step.h"
 #include "menu/shell/skeeto_menu_page.h"
 #include "menu/shell/skeeto_menu_navigate.h"

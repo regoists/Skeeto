@@ -8,4 +8,3 @@ extern bool g_optClientIdleWepRestore;
 extern bool g_idleViewArmed;
 extern bool g_idleViewCapturePending;
 extern bool g_idleViewHaveSnapshot;
-extern int g_localUserId;

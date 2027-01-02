@@ -9,7 +9,7 @@ This is the directory map for `src/skeeto/core/`. For specific owners and entry 
 | `bus/` | Host composition: engine hook wiring, lifecycle, event and Paint dispatch, and launch/shutdown order. Feature state and policy belong to their owners. |
 | `bus/commands/` | Engine command registration and command adapters. |
 | `bus/engine/` | Client RecvProp resolution, class dispatch, shared entity field contracts and engine hook adapters. The key event adapter owns the client hook and routes input to the menu, macros, predecessor and challenge mode in order. |
-| `bus/helpers/` | Engine, memory-read, and Surface adapters. |
+| `bus/helpers/` | Engine, memory-read and Surface adapters. Include the service you use directly. Entity access, generation-checked handles, player info, receive tables, events, view projection, traces, commands, network channels and cvars have distinct contracts. |
 | `chapstats/` | Chapter records, score, checkpoint reads, panel data, and settlement. |
 | `clientux/` | Client-side features; subdomains below own their behavior and runtime state. |
 | `clientux/combat/` | Damage events and feedback (including its asset catalog and selection), damage numbers, special-infected health, and throw feedback. `skeeto_attack_attribution` owns Hunter, Jockey and Charger movement evidence. `skeeto_player_death` orders chapter stats and kill feed reads before consuming a local hit and notifying TAB. Only copied victim IDs enter the damage confirmation queue. |

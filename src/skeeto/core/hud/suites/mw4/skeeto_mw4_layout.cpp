@@ -1,4 +1,5 @@
 #include "hud/suites/mw4/skeeto_mw4_suite.h"
+#include "bus/helpers/skeeto_surf_helpers.h"
 #include "hud/suites/common/skeeto_suite_widgets.h"
 #include "hud/suites/common/skeeto_tactical.h"
 #include <charconv>

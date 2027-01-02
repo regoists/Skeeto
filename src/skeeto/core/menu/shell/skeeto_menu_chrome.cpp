@@ -8,7 +8,6 @@
 #include "menu/shell/skeeto_menu_page.h"
 #include "menu/shell/skeeto_menu_route_dispatch.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
-#include "bus/skeeto_host.h"
 #include "skeeto_version.generated.h"
 
 namespace {

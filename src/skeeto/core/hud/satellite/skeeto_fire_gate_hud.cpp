@@ -2,13 +2,14 @@
 #include "hud/team/skeeto_idle_swap_hud.h"
 #include "hud/satellite/skeeto_fire_gate_hud.h"
 #include "settings/skeeto_settings_save_schedule.h"
-#include "hud/satellite/skeeto_fire_gate_hud_bus_externs.h"
 #include "hud/satellite/skeeto_hud.h"
-#include "bus/skeeto_host.h"
 #include "menu/shell/skeeto_menu_hud_preview.h"
 #include "hud/shared/skeeto_hud_layout.h"
 #include "clientux/system/skeeto_reload_progress.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "bus/helpers/skeeto_engine_client.h"
+#include "bus/skeeto_feature_gate.h"
+#include "shared/skeeto_runtime.h"
 
 bool g_optFireGateHud = false;
 bool g_fireGateHudReload=true,g_fireGateHudFire=true;

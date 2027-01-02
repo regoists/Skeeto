@@ -4,7 +4,6 @@
 #include "view/skeeto_scene_view.h"
 #include "view/skeeto_explosion_flash.h"
 #include "menu/shell/skeeto_menu_page.h"
-#include "clientux/system/skeeto_no_corpse_externs.h"
 #include "clientux/system/skeeto_corpse_common.h"
 #include "clientux/system/skeeto_corpse_dissolve.h"
 #include "settings/skeeto_scan_outline_settings.h"
@@ -14,6 +13,7 @@
 #include "skeeto_version.generated.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "settings/skeeto_listen_local_settings.h"
 #include "menu/shell/skeeto_menu_navigate.h"
 #include "menu/shell/skeeto_menu_layout.h"
 #if !defined(SKEETO_CLIENT_RUNTIME_MENU_IDS)

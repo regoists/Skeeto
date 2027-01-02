@@ -1,4 +1,5 @@
 #include "hud/suites/koi/skeeto_koi_suite.h"
+#include "bus/helpers/skeeto_surf_helpers.h"
 #include "hud/suites/common/skeeto_suite_canvas.h"
 #include "hud/satellite/skeeto_elim_hud.h"
 #include "navigation/skeeto_navigation.h"

@@ -19,7 +19,6 @@ static bool preview=false,layout=false,quiet=false;
 static std::atomic_bool g_run{true};
 static void* g_engine=(void*)1;
 int g_ammoHudScale=100,g_ammoHudFont=16,g_ammoHudLayoutFont=16;
-enum { kFontFlagAntiAlias=0x10, kFontFlagDropShadow=0x80 };
 static int g_offActiveWeapon=0,held=100;
 static int mask=0,primaryReads=0,secondaryReads=0,shownClip=-1,shownReserve=-1,shownSide=-1;
 struct SurvivorGear{int wep=1,side=2,priWepIdx=100,sideWepIdx=101,clip=-1,ammo=-1,sideClip=-1;};
@@ -68,7 +67,7 @@ UPGRADE = r'''
 UpgradeAmmoHudSettings g_upgradeAmmoHud;
 int g_upgradeAmmoHudScale = 100, g_upgradeAmmoHudOffX, g_upgradeAmmoHudOffY;
 bool g_upgradeAmmoHudAbs = true;
-enum { kMenuPageUpgradeAmmoHud = 60, kFontFlagOutline = 0x200 };
+enum { kMenuPageUpgradeAmmoHud = 60 };
 static int g_offUpgradeBitVec = 0, g_offUpgradedAmmo = sizeof(int);
 static bool EntNetworkable(int){return true;}
 int HudClampScale(int sc){return sc;}

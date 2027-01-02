@@ -2,9 +2,9 @@
 #include "shared/ui_ids/common.generated.h"
 #include "shared/ui_ids/statistics.generated.h"
 #include "panels/skeeto_panel_text_fit.h"
-#include "bus/skeeto_host.h"
 #include "hud/shared/skeeto_hud_layout.h"
 #include "hud/satellite/skeeto_hud.h"
+#include "bus/helpers/skeeto_surf_helpers.h"
 
 #include <cstdio>
 #include <cwchar>

@@ -1,7 +1,8 @@
 #include "bus/commands/skeeto_skcmd_chap_bus_externs.h"
+#include "bus/helpers/skeeto_engine_client.h"
+#include "bus/helpers/skeeto_engine_commands.h"
 #include "chapstats/skeeto_chapstats_panel.h"
 #include "chapstats/skeeto_chapstats_score_config.h"
-#include "bus/helpers/skeeto_engine_helpers.h"
 #include <cstdio>
 
 void SkCmd_ChapStatsDown(int*) {

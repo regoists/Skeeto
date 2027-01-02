@@ -10,7 +10,6 @@
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "shared/ui_ids/feedback.generated.h"
 #include "skeeto_version.generated.h"
-#include "bus/skeeto_host.h"
 #include "menu/shell/skeeto_menu_navigate.h"
 #include "menu/shell/skeeto_menu_layout.h"
 #include "menu/shell/skeeto_menu_shell_externs.h"

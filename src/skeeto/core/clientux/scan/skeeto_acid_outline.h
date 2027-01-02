@@ -19,5 +19,3 @@ const wchar_t* AcidOutlineColorName(int color);
 void MenuCycleAcidOutlineRadius(int dir);
 void MenuCycleAcidOutlineWidth(int dir);
 void MenuCycleAcidOutlineColor(int dir);
-struct ClientClass;
-ClientClass* EntClientClass(int i);

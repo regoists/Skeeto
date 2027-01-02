@@ -1,5 +1,7 @@
-#include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/helpers/skeeto_memread.h"
+#include "bus/helpers/skeeto_engine_client.h"
+#include "bus/helpers/skeeto_interfaces.h"
+#include "bus/helpers/skeeto_engine_sound.h"
 
 extern void* g_engineSound;
 static bool g_emitSoundOk = true;

@@ -5,18 +5,4 @@
 #include <Windows.h>
 #include <atomic>
 
-extern void* g_engine;
-extern void* g_entlist;
 extern void* g_engineSound;
-extern std::atomic_bool g_run;
-
-bool SkeetoFeaturesOn();
-bool EngInGame();
-bool MenuEnsureSurf();
-void SurfEnsureHudFont();
-bool PtrCommitted(const void* p);
-int EngLocal();
-int EngPlayerForUserID(int id);
-void* EntGet(int i);
-bool IfaceAlive(void* iface);
-bool EngEmitLocalSfxBus(const char* sample, float vol, int bus);

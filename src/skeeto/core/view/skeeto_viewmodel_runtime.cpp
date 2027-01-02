@@ -1,9 +1,14 @@
 #include "view/skeeto_viewmodel_runtime.h"
+#include "bus/helpers/skeeto_engine_client.h"
+#include "bus/helpers/skeeto_entity.h"
+#include "bus/helpers/skeeto_interfaces.h"
+#include "bus/helpers/skeeto_engine_commands.h"
+#include "bus/skeeto_feature_gate.h"
+#include "bus/skeeto_paint_thread.h"
+#include "bus/skeeto_paint_snapshot.h"
 #include "settings/skeeto_settings_save_schedule.h"
 #include "menu/shell/skeeto_menu_page.h"
 
-#include "bus/helpers/skeeto_engine_helpers.h"
-#include "bus/skeeto_host.h"
 #include "shared/skeeto_runtime.h"
 #include "menu/shell/skeeto_menu_input_runtime.h"
 #include "menu/shell/skeeto_menu_navigate.h"
@@ -22,9 +27,6 @@
 #include <cstdio>
 #include <cstring>
 #include <intrin.h>
-
-extern std::atomic<int> g_dbgLocalEnt;
-extern void* g_engine;
 
 static bool g_vmMirrorActive = false, g_vmMirrorFailed = false, g_vmMirrorConflict = false;
 static uint32_t g_vmMirrorChanges = 0, g_vmMirrorRestores = 0, g_vmMirrorBuilds = 0, g_vmMirrorMatrices = 0;
@@ -57,7 +59,6 @@ void ViewModelRequestSave() {
     ViewModelIoQueueSave(g_vmStore);
 }
 
-
 static constexpr ViewModelMenuItem kViewModelMenuItems[] = {
     {UiId::ViewModelEnabled, L"持枪视角调整", ViewModelMenuAction::Enabled},
     {UiId::ViewModelMirror, L"全局镜像反转", ViewModelMenuAction::Mirror},
@@ -87,7 +88,6 @@ const ViewModelMenuItem* ViewModelMenuItemAt(int sub, int digit) {
     const int index = sub * 9 + digit - 1;
     return index < int(sizeof(kViewModelMenuItems) / sizeof(kViewModelMenuItems[0])) ? &kViewModelMenuItems[index] : nullptr;
 }
-
 
 const skviewmodel::Pose* ViewModelMenuPose() {
     const auto& b = g_vmBindings[g_vmEditSlot];
@@ -763,7 +763,6 @@ void ViewModelGamePump() {
     ViewModelScaleFieldPump(wanted);
     ViewModelMirrorPump(wanted);
 }
-
 
 void ViewModelPublishMirrorCommand(int action) {
     g_vmMirrorCommand.store(action, std::memory_order_release);

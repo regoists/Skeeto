@@ -1,4 +1,5 @@
 #include "hud/suites/regalia/skeeto_regalia_suite.h"
+#include "bus/helpers/skeeto_surf_helpers.h"
 #include "hud/suites/common/skeeto_suite_widgets.h"
 
 namespace hud_suite::regalia_suite {

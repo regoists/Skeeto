@@ -1,11 +1,10 @@
 #include "menu/pages/skeeto_damage_kill_hud_menu.h"
 
-#include "bus/helpers/skeeto_engine_helpers.h"
-#include "bus/skeeto_host.h"
 #include "menu/shell/skeeto_menu_page.h"
 #include "menu/shell/skeeto_menu_navigate.h"
 #include "settings/skeeto_settings_save_schedule.h"
 #include "hud/satellite/skeeto_hud.h"
+#include "bus/helpers/skeeto_engine_commands.h"
 
 bool DamageKillHudMenuKey(int digit) {
     if (g_menuPage != kMenuPageDamageKillHud) return false;

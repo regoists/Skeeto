@@ -17,7 +17,6 @@ extern std::atomic_bool g_policyDirty;
 extern bool g_optMainMenuUi;
 extern bool g_optMainUiBattleArchive;
 
-void Log(const char* fmt, ...);
 const char* EvName(void* ev);
 void CrashMark(int bc);
 

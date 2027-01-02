@@ -4,9 +4,9 @@
 #include "view/skeeto_xhair_runtime_state.h"
 #include "view/skeeto_tps_aim.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "bus/helpers/skeeto_engine_client.h"
+#include "bus/helpers/skeeto_interfaces.h"
 #include "bus/helpers/skeeto_hud_mat_cache.h"
-#include "bus/helpers/skeeto_engine_helpers.h"
-#include "bus/skeeto_host.h"
 #include "platform/skeeto_game_files.h"
 #include "shared/skeeto_runtime.h"
 #include <algorithm>

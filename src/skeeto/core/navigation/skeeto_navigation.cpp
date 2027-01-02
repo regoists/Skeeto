@@ -2,8 +2,11 @@
 // Original gameplay algorithms live under skeeto_navigation/; this host uses
 // Skeeto's Paint/menu/settings lifecycle and has no L4N platform dependency.
 #include "navigation/skeeto_navigation.h"
+#include "shared/skeeto_runtime.h"
+#include "bus/helpers/skeeto_engine_client.h"
+#include "bus/helpers/skeeto_entity.h"
+#include "bus/helpers/skeeto_surf_helpers.h"
 #include "shared/ui_ids/navigation.generated.h"
-#include "bus/skeeto_host.h"
 #include "settings/skeeto_hud_gate_settings.h"
 #include "clientux/listen/skeeto_listen_director.h"
 #include "clientux/system/skeeto_laser_round.h"
@@ -326,7 +329,6 @@ static bool InspectSupplementalSupply(int index,nav::ClientClass* cls,unsigned m
     label=items::Label(c.label);position=c.position;
     return true;
 }
-
 
 static bool MapPath(const char* name){unsigned n=0;for(;n<sizeof(mapName)-1;++n){if(!Readable(name+n,1))return false;char c=name[n];if(!c)break;if(c=='\\')c='/';mapName[n]=c;}if(n>=sizeof(mapName)-1)return false;mapName[n]=0;if(n<1)return false;
     if(n>=4&&Same(mapName+n-4,".bsp")){n-=4;mapName[n]=0;}
@@ -934,4 +936,3 @@ bool SupplyIconSize(unsigned label,int screenW,int screenH,float hudScalePercent
     *outW=w;*outH=h;return true;
 }
 }
-

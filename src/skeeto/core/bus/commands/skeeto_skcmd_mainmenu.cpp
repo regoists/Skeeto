@@ -1,15 +1,11 @@
 #include "shared/skeeto_runtime.h"
-#include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/helpers/skeeto_engine_commands.h"
 #include "bus/commands/skeeto_skcmd_decls.h"
 #include "bus/commands/skeeto_skcmd_mainmenu_bus_externs.h"
 #include <Windows.h>
 #include <cstdlib>
 #include <cstdio>
 #include <cstring>
-
-int CmdArgC(const int* cmd);
-const char* CmdArg(const int* cmd, int i);
-void ConEcho(const char* s);
 
 void SkCmd_MainMenuUi(int* cmd) {
 	const char* arg = CmdArg(cmd,1);

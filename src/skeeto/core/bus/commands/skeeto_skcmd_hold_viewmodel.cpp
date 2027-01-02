@@ -1,14 +1,11 @@
 #include "bus/commands/skeeto_skcmd_decls.h"
+#include "bus/helpers/skeeto_engine_commands.h"
 #include "settings/skeeto_settings_save_schedule.h"
-#include "bus/helpers/skeeto_engine_helpers.h"
 #include "clientux/system/skeeto_hold_to_fire.h"
 #include "view/skeeto_viewmodel_runtime.h"
 #include <cstdio>
 #include <cstring>
 
-int CmdArgC(const int* cmd);
-const char* CmdArg(const int* cmd, int i);
-void ConEcho(const char* s);
 void ViewModelConsoleMirror(int* cmd);
 extern bool g_optClientHoldSemiFire;
 extern bool g_optClientHoldSemiAac;

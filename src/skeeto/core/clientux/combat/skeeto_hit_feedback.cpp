@@ -14,11 +14,20 @@
 #include "clientux/combat/skeeto_hit_feedback_externs.h"
 #include "settings/skeeto_hit_feedback_settings.h"
 #include "clientux/combat/skeeto_style.h"
-#include "bus/skeeto_host.h"
 #include "settings/skeeto_hud_visibility.h"
 #include "bus/engine/skeeto_netvars.h"
-#include "bus/helpers/skeeto_engine_helpers.h"
 #include "hud/satellite/skeeto_hud.h"
+#include "bus/helpers/skeeto_engine_client.h"
+#include "bus/helpers/skeeto_player_info.h"
+#include "bus/helpers/skeeto_entity.h"
+#include "bus/helpers/skeeto_interfaces.h"
+#include "bus/helpers/skeeto_cvar.h"
+#include "bus/helpers/skeeto_engine_commands.h"
+#include "bus/helpers/skeeto_event_fields.h"
+#include "bus/helpers/skeeto_engine_sound.h"
+#include "bus/helpers/skeeto_engine_view.h"
+#include "bus/helpers/skeeto_engine_trace.h"
+#include "bus/skeeto_feature_gate.h"
 #include "hud/satellite/skeeto_elim_hud.h"
 #include "shared/skeeto_recv_proxy.h"
 #include "clientux/combat/skeeto_client_dmg_num.h"
@@ -1299,4 +1308,3 @@ void HitFeedbackPreviewFx(const char* channel, bool soundOnly) {
 }
 
 int HitFeedbackDiagSiStreak() { return g_siStreak; }
-

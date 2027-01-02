@@ -1,9 +1,9 @@
 #pragma once
 // Private to hud/satellite: layout and name helpers shared by the satellite HUD units.
 #include "clientux/system/skeeto_bot_names.h"
-#include "bus/helpers/skeeto_engine_helpers.h"
 #include "hud/shared/skeeto_hud_layout.h"
 #include "hud/satellite/skeeto_hud.h"
+#include "bus/helpers/skeeto_player_info.h"
 #include "hud/satellite/skeeto_satellite_hud_entity.h"
 #include <Windows.h>
 

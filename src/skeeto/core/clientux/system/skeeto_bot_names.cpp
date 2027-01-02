@@ -1,11 +1,15 @@
 #include "bus/engine/skeeto_netvars.h"
+#include "bus/helpers/skeeto_engine_client.h"
+#include "bus/helpers/skeeto_player_info.h"
+#include "bus/helpers/skeeto_entity.h"
+#include "bus/helpers/skeeto_interfaces.h"
+#include "bus/helpers/skeeto_engine_commands.h"
+#include "bus/skeeto_feature_gate.h"
 #include "hud/team/skeeto_survivor_identity.h"
 #include "clientux/system/skeeto_bot_names.h"
 #include "bus/skeeto_game_window.h"
 #include "settings/skeeto_client_visual_settings.h"
-#include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/helpers/skeeto_memread.h"
-#include "bus/skeeto_host.h"
 #include "settings/skeeto_settings_save_schedule.h"
 #include "shared/skeeto_runtime.h"
 #include "shared/ui_ids/client.generated.h"
@@ -30,7 +34,6 @@ wchar_t g_clientBotNames[kBotNameCount][kBotNameMaxUnits + 1]{};
 char g_clientBotNamesUtf8[kBotNameCount][96]{};
 int g_botNameMenuRole = 0;
 wchar_t g_botNameMenuStatus[128]{};
-
 
 static std::atomic_uint32_t g_botNameLocalizeHitMask{0};
 static uint32_t g_botNameReportedHitMask = 0;

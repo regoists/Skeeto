@@ -1,7 +1,7 @@
 #include "bus/engine/skeeto_sequence_activity.h"
-#include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/helpers/skeeto_interfaces.h"
+#include "shared/skeeto_runtime.h"
 #include "bus/helpers/skeeto_memread.h"
-#include "bus/skeeto_host.h"
 
 #include <cstring>
 

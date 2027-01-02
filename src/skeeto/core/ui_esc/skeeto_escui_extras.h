@@ -1,5 +1,12 @@
 #pragma once
 #include "shared/ui_ids/escape.generated.h"
+#include "bus/helpers/skeeto_engine_client.h"
+#include "bus/helpers/skeeto_player_info.h"
+#include "bus/helpers/skeeto_interfaces.h"
+#include "bus/helpers/skeeto_cvar.h"
+#include "bus/helpers/skeeto_engine_commands.h"
+#include "bus/helpers/skeeto_network_channel.h"
+#include "clientux/listen/skeeto_listen_local.h"
 #include "bus/skeeto_paint_boundary.h"
 #include "hud/world/skeeto_map_hud.h"
 // Included after the ESC text helpers. Paint owns these snapshots/actions;

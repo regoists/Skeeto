@@ -87,7 +87,7 @@ struct Macro {
     Step steps[MaxSteps]{};
     int Length() const {
         int end = 0;
-        for (int i = 0; i < count; ++i) end = std::max(end, steps[i].at + steps[i].duration);
+        for (int i = 0; i < count; ++i) end = (std::max)(end, steps[i].at + steps[i].duration);
         return end;
     }
     bool Repeat() const { return HeldMode(mode) || mode == Mode::Toggle; }

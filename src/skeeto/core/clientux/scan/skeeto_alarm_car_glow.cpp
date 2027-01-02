@@ -1,14 +1,17 @@
 #include "bus/helpers/skeeto_model_lookup.h"
+#include "bus/helpers/skeeto_engine_client.h"
+#include "bus/helpers/skeeto_recv_table.h"
+#include "bus/helpers/skeeto_entity.h"
+#include "bus/helpers/skeeto_interfaces.h"
+#include "bus/skeeto_feature_gate.h"
 #include "bus/engine/skeeto_netvars.h"
 #include "clientux/scan/skeeto_alarm_car_glow.h"
 #include "clientux/scan/skeeto_clientux_scan.h"
 #include "clientux/scan/skeeto_outline_slots.h"
 #include "menu/pages/skeeto_interact_scan_menu.h"
-#include "bus/skeeto_host.h"
 #include "bus/helpers/skeeto_entity_handle.h"
 #include "settings/skeeto_hud_visibility.h"
 #include "bus/skeeto_paint_boundary.h"
-#include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "settings/skeeto_scan_outline_settings.h"
 #include "shared/skeeto_runtime.h"
@@ -18,7 +21,6 @@
 #include <atomic>
 #include <cstring>
 
-extern void* g_engine;
 extern bool g_hudPostMissionQuiet;
 extern std::atomic<unsigned> g_campaignMapEpoch;
 

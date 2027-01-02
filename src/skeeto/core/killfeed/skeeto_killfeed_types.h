@@ -1,6 +1,5 @@
 #pragma once
 // Shared KillFeed victim-kind helpers used by KillFeed and chapter stats.
-#include "bus/skeeto_host.h"
 #include "shared/skeeto_ui_text.h"
 
 #include <cstring>
@@ -8,7 +7,6 @@
 
 constexpr int kKfVicPlayer = 0, kKfVicHunter = 1, kKfVicSmoker = 2, kKfVicBoomer = 3,
 	kKfVicSpitter = 4, kKfVicJockey = 5, kKfVicCharger = 6, kKfVicTank = 7, kKfVicWitch = 8;
-
 
 inline int KillFeedVicKind(const char* vn) {
 	if (!vn || !vn[0]) return kKfVicPlayer;

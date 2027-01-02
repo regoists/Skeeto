@@ -2,12 +2,6 @@
 #include <Windows.h>
 #include <cstdint>
 
-int CmdArgC(const int* cmd);
-const char* CmdArg(const int* cmd, int i);
-void ConEcho(const char* s);
-bool ListenDetectHost();
-bool EngInGame();
-
 extern bool g_optLocalBug;
 extern bool g_optClientAcidOutline;
 extern bool g_optCampaignTankPropOutline;

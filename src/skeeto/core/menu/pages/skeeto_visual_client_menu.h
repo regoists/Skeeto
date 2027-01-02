@@ -6,8 +6,6 @@
 #include "settings/skeeto_clientux_settings.h"
 #include "clientux/system/skeeto_no_corpse.h"
 #include "clientux/system/skeeto_spotlight.h"
-#include "bus/helpers/skeeto_engine_helpers.h"
-#include "bus/skeeto_host.h"
 #include "menu/shell/skeeto_menu_navigate.h"
 #include "menu/shell/skeeto_menu_layout.h"
 

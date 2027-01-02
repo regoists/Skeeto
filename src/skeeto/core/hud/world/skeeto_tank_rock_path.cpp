@@ -1,11 +1,16 @@
 #include "hud/world/skeeto_tank_rock_path.h"
 #include "hud/world/skeeto_world_notice.h"
 #include "hud/world/skeeto_tank_rock_path_math.h"
-#include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/helpers/skeeto_entity_handle.h"
 #include "bus/engine/skeeto_netvars.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "bus/helpers/skeeto_recv_table.h"
+#include "bus/helpers/skeeto_entity.h"
+#include "bus/helpers/skeeto_interfaces.h"
+#include "bus/helpers/skeeto_cvar.h"
+#include "bus/helpers/skeeto_engine_view.h"
+#include "bus/helpers/skeeto_engine_trace.h"
 #include "shared/skeeto_trace_types.h"
 #include <algorithm>
 #include <atomic>

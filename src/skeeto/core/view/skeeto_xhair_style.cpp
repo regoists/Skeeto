@@ -2,7 +2,6 @@
 #include "shared/ui_ids/crosshair.generated.h"
 #include "bus/skeeto_game_window.h"
 #include "view/skeeto_xhair_palette.h"
-#include "bus/skeeto_host.h"
 #include "settings/skeeto_settings_registry.h"
 #include "shared/skeeto_tex_xhair.h"
 

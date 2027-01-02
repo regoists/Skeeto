@@ -11,8 +11,5 @@ extern int g_clockFont;
 extern bool g_clockTexture;
 extern int g_clockScale;
 extern int g_clockLayoutFont;
-extern void* g_engine;
-extern std::atomic_bool g_run;
 
-bool SkeetoFeaturesOn();
 void SurfEnsureHudSubFont();

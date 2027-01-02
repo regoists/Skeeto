@@ -1,5 +1,6 @@
 #include "navigation/skeeto_navigation/enemy_scan.h"
-#include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/helpers/skeeto_cvar.h"
+#include "bus/helpers/skeeto_entity.h"
 #include "navigation/skeeto_navigation/entity_properties.h"
 #include "navigation/skeeto_navigation/minimap_scene.h"
 #include <algorithm>

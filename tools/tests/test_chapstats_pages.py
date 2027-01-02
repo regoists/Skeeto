@@ -783,7 +783,7 @@ class ChapterPages(unittest.TestCase):
         chunks.append('#include "hud/satellite/skeeto_chapstats_score_hud.h"')
         chunks.append('#include "chapstats/skeeto_chapstats_panel_assets.h"')
         chunks.extend((
-            '#include "shared/skeeto_runtime.h"', '#include "bus/skeeto_host.h"',
+            '#include "shared/skeeto_runtime.h"', '#include "bus/helpers/skeeto_engine_client.h"', '#include "bus/helpers/skeeto_player_info.h"',
             '#include "hud/shared/skeeto_hud_layout.h"', '#include "settings/skeeto_settings_save_schedule.h"',
             '#include "menu/shell/skeeto_menu_pages.h"', '#include "chapstats/skeeto_chapstats_paint.h"',
             '#include "chapstats/skeeto_chapstats_display.h"', '#include "bus/helpers/skeeto_surf_helpers.h"',
