@@ -83,6 +83,44 @@ static void Press(FpbMenuAction action, const char* model) {
 }
 static bool Has(const char* model) { return skeeto_fpb::FindProfile(g_fpbProfiles, model, 1) != nullptr; }
 
+
+static void CheckFailedModels() {
+    // Incomplete metadata and a complete but unsupported skeleton must not
+    // become the active calibration target. Both use the saved profile's key.
+    alignas(4) unsigned char sample[512]{};
+    auto* header = reinterpret_cast<unsigned*>(sample);
+    header[0] = 0x54534449u;
+    header[1] = 48;
+    header[2] = 1;
+    header[19] = sizeof(sample);
+    header[39] = 1;
+    header[40] = 200;
+    strcpy_s(reinterpret_cast<char*>(sample) + 12, 64, "models/survivors/a.mdl");
+    auto* bone = reinterpret_cast<int*>(sample + 200);
+    bone[0] = skeeto_fpb::kBoneStride;
+    strcpy_s(reinterpret_cast<char*>(sample) + 200 + bone[0], 96, "root");
+    char before[4096], after[4096];
+    Get(before, sizeof(before));
+    g_fpb.forward = 7.f;
+    for (int parent : {0, -1}) {
+        bone[1] = parent;
+        assert(!skeeto_fpb::LoadStudio(sample, 1, g_fpbStudio));
+        assert(!g_fpbStudio.modelName[0] && !g_fpbStudio.raw && !g_fpbStudio.count);
+        item.action = FpbMenuAction::BindModel;
+        assert(FpbMenuKey(5) && shown == UiId::FpbBindFail && g_fpb.forward == 7.f);
+        item.action = FpbMenuAction::EraseModel;
+        assert(FpbMenuKey(6) && shown == UiId::FpbEraseFail && Has("survivors/a.mdl"));
+        Get(after, sizeof(after));
+        assert(!strcmp(before, after));
+    }
+    // Valid bind pose supplied at the same address on the next observation.
+    auto* pose = reinterpret_cast<float*>(sample + 200 + 96);
+    pose[0] = pose[5] = pose[10] = 1.f;
+    assert(skeeto_fpb::LoadStudio(sample, 1, g_fpbStudio));
+    assert(g_fpbStudio.raw == sample && g_fpbStudio.count == 1 && g_fpbStudio.checksum == 1);
+    assert(!strcmp(g_fpbStudio.modelName, "survivors/a.mdl"));
+}
+
 int wmain(int, wchar_t** argv) {
     swprintf_s(g_fpbPath, L"%s\\skeeto\\fpb\\profiles.ini", argv[1]);
     char text[4096];
@@ -92,6 +130,8 @@ int wmain(int, wchar_t** argv) {
     g_fpb.forward = 2.f;
     Press(FpbMenuAction::BindModel, "survivors/a.mdl");
     assert(shown == UiId::FpbBindOk && g_fpb.forward == 0.f && Get(text, sizeof(text)));
+
+    CheckFailedModels();
 
     // UTF-8 BOM.
     Put("\xEF\xBB\xBF# Skeeto first-person body profiles v1\n[survivors/a.mdl|00000001]\nforward=2\nright=0\nup=0\nyaw=0\n");

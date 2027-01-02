@@ -419,11 +419,6 @@ inline bool LoadStudio(const void* rawHdr, int count, StudioInfo& out) {
 		|| boneOff < sizeof(words)
 		|| uint64_t(boneOff) + uint64_t(boneCount) * kBoneStride > length)
 		return false;
-	out.checksum = words[2];
-	char rawName[64]{};
-	std::memcpy(rawName, reinterpret_cast<const char*>(words) + 12, 63);
-	rawName[63] = 0;
-	CanonicalModel(rawName, out.modelName, sizeof(out.modelName));
 	float eye[3]{};
 	std::memcpy(eye, reinterpret_cast<const char*>(words) + 80, 12); // words[20..22]
 	out.eyeLocal[0] = eye[0];
@@ -475,9 +470,17 @@ inline bool LoadStudio(const void* rawHdr, int count, StudioInfo& out) {
 		if (plan.leftArm >= 0 && Descendant(out.parents, count, i, plan.leftArm)) plan.leftMask[i] = 1;
 		if (plan.rightArm >= 0 && Descendant(out.parents, count, i, plan.rightArm)) plan.rightMask[i] = 1;
 	}
+	if (plan.head < 0 && plan.leftArm < 0 && plan.rightArm < 0 && !out.bindValid[0]) return false;
+	// The same identity is used for both draw-cache hits and calibration edits.
+	// Never expose a model key or cache a header that failed validation.
+	out.checksum = words[2];
+	char rawName[64]{};
+	std::memcpy(rawName, reinterpret_cast<const char*>(words) + 12, 63);
+	rawName[63] = 0;
+	CanonicalModel(rawName, out.modelName, sizeof(out.modelName));
 	out.raw = (void*)rawHdr;
 	out.count = count;
-	return plan.head >= 0 || plan.leftArm >= 0 || plan.rightArm >= 0 || out.bindValid[0];
+	return true;
 }
 
 inline bool Discover(const void* rawHdr, int count, Plan& plan) {

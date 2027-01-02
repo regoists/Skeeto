@@ -57,6 +57,7 @@ Skeeto 公开交流群：1134573906
 - 修复中断搜索预览后直接重开结果页时，旧预览遮住可选结果和编号的问题，并确保输入提示按时消失。 (@regoists)
 - 修复装备贴图缺失且队伍 HUD 未加载字体时，物品 HUD、计分板和击杀信息可能不显示回退文字的问题。 (@regoists)
 - 修复击杀反馈素材列表刷新后可能显示错误类别或读取已移除条目的问题。刷新时按下旧编号不会误选新素材。 (@regoists)
+- 修复第一人称身体在模型识别失败后仍可绑定或清除该模型的校准、误将偏移归零的问题。 (@regoists)
 	Skeeto Core:
 Fixed:
 - Wait for a missing Workshop package to appear instead of repeating update setup every 30 seconds. (@WALZX123)
@@ -94,6 +95,7 @@ Fixed:
 - Fixed stale previews hiding selectable results and their numbers when reopening an interrupted search. Search input notices now expire on time. (@regoists)
 - Fixed missing fallback labels in the item HUD, scoreboard and kill feed when equipment textures were unavailable and the team HUD had not loaded its fonts. (@regoists)
 - Fixed incorrect or removed entries appearing after the kill feedback catalog refreshed. Pressing an old row number during a refresh no longer selects a different pack. (@regoists)
+- Fixed first-person body calibration changes and unintended offset resets after model recognition failed. (@regoists)
 
 ## 2.3.8（2027-01-02） ——> 本次更新由 @regoists (regoists)、@NullExir (NullExir)、@西红柿炒蕃茄吖 (whistle003)、@Miku哒呦_ (WALZX123) 和 @Rain_wen (wen285) 共同开发。Developed by @regoists (regoists), @NullExir (NullExir), @西红柿炒蕃茄吖 (whistle003), @Miku哒呦_ (WALZX123) and @Rain_wen (wen285).
 	Skeeto核心：
