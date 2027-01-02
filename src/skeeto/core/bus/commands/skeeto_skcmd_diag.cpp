@@ -15,9 +15,6 @@
 #include <atomic>
 #include <cstdio>
 
-inline int SkCmdArgC(const int* cmd) { return CmdArgC(cmd); }
-inline const char* SkCmdArg(const int* cmd, int i) { return CmdArg(cmd, i); }
-
 void SkCmd_RenderProbe(int* cmd) {
 	if (CmdArgC(cmd) >= 2 && !_stricmp(CmdArg(cmd, 1), "off")) {
 		g_renderProbeUntil.store(0, std::memory_order_relaxed);

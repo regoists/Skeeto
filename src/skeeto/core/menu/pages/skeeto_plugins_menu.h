@@ -12,13 +12,8 @@
 #include <cmath>
 
 extern unsigned g_pluginMenuSlot;
-extern unsigned g_pluginMenuDepth;
 extern int g_pluginMenuSelection;
-extern int g_pluginMenuRestoreSub;
 
-void PluginMenuPaintPump(int mode);
-bool PluginMenuRefresh();
-void PluginMenuStep(int digit);
 bool PluginHubMenuAdjust(int direction);
 bool PluginHubMenuKey(int digit);
 

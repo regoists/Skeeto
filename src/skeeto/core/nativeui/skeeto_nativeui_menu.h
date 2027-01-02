@@ -5,7 +5,6 @@
 #include "menu/shell/skeeto_menu_navigate.h"
 #include "menu/shell/skeeto_menu_page.h"
 #include "settings/skeeto_nativeui_settings.h"
-#include "settings/skeeto_settings_save_schedule.h"
 struct NativeUiMenuItem { UiToken label; const wchar_t* chinese; sknativeui::Field field; int targets; };
 static constexpr NativeUiMenuItem kNativeUiMenuItems[]={
     {UiId::NativeUiEnabled,L"自定义样式",sknativeui::Enabled,3},
@@ -39,7 +38,6 @@ static constexpr NativeUiMenuItem kNativeUiMenuItems[]={
     {UiId::NativeUiTitleBackground,L"标题栏背景颜色",sknativeui::TitleBackground,2},
     {UiId::NativeUiReset,L"恢复本页默认样式",sknativeui::Count,3},
 };
-extern int g_nativeUiMenuSelection[2];
 static int NativeUiMenuTarget(int page) {return page==kMenuPageChatUi?0:page==kMenuPageConsoleUi?1:-1;}
 static int NativeUiMenuCount(int target) {
     int n=0;for(const auto& item:kNativeUiMenuItems)if(item.targets&(1<<target))++n;return n;
@@ -47,22 +45,16 @@ static int NativeUiMenuCount(int target) {
 static const NativeUiMenuItem* NativeUiMenuItemAt(int target,int index) {
     for(const auto& item:kNativeUiMenuItems)if(item.targets&(1<<target)){if(index--==0)return &item;}return nullptr;
 }
-static void NativeUiChanged(int target,const sknativeui::Config& c) {
-    NativeUiStore(target,c);RequestDeferredSettingsSave(GetTickCount()+400);
-}
 static void NativeUiMenuStep(int target,int index,int delta,bool clicked) {
     using namespace sknativeui;
     const auto* item=NativeUiMenuItemAt(target,index);if(!item)return;
     const Field f=item->field;
     Config c=NativeUiConfig(target);
     if (f == X) {
-        if (clicked) {
-            g_nativeUiMenuSelection[target] = index;
-            MenuNavigate(kMenuPageChatUiPosition);
-        }
+        if (clicked) MenuNavigate(kMenuPageChatUiPosition);
         return;
     }
-    if(f==Count){if(clicked){const int on=c.v[Enabled];c=Defaults(target);c.v[Enabled]=on;NativeUiChanged(target,c);}return;}
+    if(f==Count){if(clicked){const int on=c.v[Enabled];c=Defaults(target);c.v[Enabled]=on;NativeUiApplyEdit(target,c);}return;}
     if (clicked && !Toggle(f)) {
         MenuSelectChoice(index % kMenuItemsPerPage + 1);
         return;
@@ -75,7 +67,7 @@ static void NativeUiMenuStep(int target,int index,int delta,bool clicked) {
     }else if(f==FontFace)c.v[f]=(c.v[f]+delta+4)%4;
     else if(f==BgAlpha || f==InputBgAlpha)c.v[f]=Clamp(f,c.v[f]+delta*c.v[AlphaStep]);
     else c.v[f]=Clamp(f,c.v[f]+delta);
-    NativeUiChanged(target,c);
+    NativeUiApplyEdit(target,c);
 }
 static void NativeUiMenuAdjust(int target,int delta) {
     const int digit = MenuChoiceDigit();
@@ -84,12 +76,12 @@ static void NativeUiMenuAdjust(int target,int delta) {
     NativeUiMenuStep(target,selected,delta,false);
 }
 static void NativeUiMenuNudge(int dx,int dy,bool fast) {
-    auto c=NativeUiConfig(0);if(sknativeui::Nudge(c,dx,dy,fast))NativeUiChanged(0,c);
+    auto c=NativeUiConfig(0);if(sknativeui::Nudge(c,dx,dy,fast))NativeUiApplyEdit(0,c);
 }
 static void NativeUiMenuResetPosition() {
     auto c=NativeUiConfig(0);const auto defaults=sknativeui::Defaults(0);
     c.v[sknativeui::X]=defaults.v[sknativeui::X];c.v[sknativeui::Y]=defaults.v[sknativeui::Y];
-    c.v[sknativeui::Geometry]=1;NativeUiChanged(0,c);
+    c.v[sknativeui::Geometry]=1;NativeUiApplyEdit(0,c);
 }
 static void NativeUiMenuValue(const sknativeui::Config& c,sknativeui::Field f,wchar_t (&out)[96]) {
     using namespace sknativeui;

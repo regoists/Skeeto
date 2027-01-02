@@ -1,4 +1,5 @@
 #include "menu/pages/skeeto_plugins_menu.h"
+#include "menu/pages/skeeto_plugins_menu_runtime.h"
 #include "shared/ui_ids/common.generated.h"
 #include "shared/ui_ids/script.generated.h"
 #include "settings/skeeto_settings_save_schedule.h"
@@ -10,9 +11,9 @@
 #include "menu/shell/skeeto_menu_pages.h"
 
 unsigned g_pluginMenuSlot = 0;
-unsigned g_pluginMenuDepth = 0;
+static unsigned g_pluginMenuDepth = 0;
 int g_pluginMenuSelection = -1;
-int g_pluginMenuRestoreSub = -1;
+static int g_pluginMenuRestoreSub = -1;
 
 namespace {
 
@@ -109,7 +110,7 @@ void PluginMenuPaintPump(int mode) {
 	}
 }
 
-void PluginMenuStep(int digit) {
+static void PluginMenuStep(int digit) {
 	if (g_menuPage == kMenuPagePluginPlatform) {
 		if (digit == 0) { MenuNavigate(kMenuPageRoot, 2); return; }
 		const int index = g_menuSub * kMenuItemsPerPage + digit - 1;

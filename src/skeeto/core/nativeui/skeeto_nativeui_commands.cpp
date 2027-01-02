@@ -1,24 +1,12 @@
 #include "nativeui/skeeto_nativeui_commands.h"
 #include "bus/helpers/skeeto_engine_commands.h"
-#include "settings/skeeto_settings_save_schedule.h"
+#include "bus/commands/skeeto_skcmd_helpers.h"
 #include "settings/skeeto_nativeui_settings.h"
 #include <Windows.h>
 #include <cstdio>
 #include <cstring>
 
-static void NativeUiChanged(int target, const sknativeui::Config& c) {
-	NativeUiStore(target, c);
-	RequestDeferredSettingsSave(GetTickCount() + 400);
-}
-
-bool WorldNamesParseInt(const char* text,int lo,int hi,int* out) {
- if(!text||!*text||!out) return false;
- char* end=nullptr;const long value=strtol(text,&end,10);
- if(!end||*end||value<lo||value>hi) return false;
- *out=(int)value;return true;
-}
-
-void NativeUiCommand(int* cmd,int target) {
+static void NativeUiCommand(int* cmd,int target) {
     using namespace sknativeui;
     const int argc=CmdArgC(cmd);const char* action=CmdArg(cmd,1);
     Config c=NativeUiConfig(target);bool changed=false;
@@ -33,7 +21,7 @@ void NativeUiCommand(int* cmd,int target) {
     else if(argc==4 && !_stricmp(action,"set")){
         for(int i=0;i<Count;++i)if(!strcmp(CmdArg(cmd,2),kFields[i].key)){
             if(!Applies((Field)i,target))break;
-            int value=0;if(!WorldNamesParseInt(CmdArg(cmd,3),kFields[i].lo,kFields[i].hi,&value))break;
+            int value=0;if(!SkCmdParseBoundedAt(cmd,3,kFields[i].lo,kFields[i].hi,&value))break;
             c.v[i]=value;changed=true;break;
         }
     }else if(argc==6 && !_stricmp(action,"color")){
@@ -43,8 +31,8 @@ void NativeUiCommand(int* cmd,int target) {
             {"title_text",TitleText},{"title_background",TitleBackground},
         };
         int r=0,g=0,b=0;
-        if(WorldNamesParseInt(CmdArg(cmd,3),0,255,&r) && WorldNamesParseInt(CmdArg(cmd,4),0,255,&g)
-            && WorldNamesParseInt(CmdArg(cmd,5),0,255,&b)){
+        if(SkCmdParseBoundedAt(cmd,3,0,255,&r) && SkCmdParseBoundedAt(cmd,4,0,255,&g)
+            && SkCmdParseBoundedAt(cmd,5,0,255,&b)){
             for(const auto& item:colors)if(!strcmp(CmdArg(cmd,2),item.name)){
                 if((target && (item.field==Survivor || item.field==Infected))
                     || (!target && item.field>=Developer))break;
@@ -52,7 +40,7 @@ void NativeUiCommand(int* cmd,int target) {
             }
         }
     }
-    if(changed){NativeUiChanged(target,c);ConEcho("[Skeeto] Native UI settings updated; native controls update on Paint.");return;}
+    if(changed){NativeUiApplyEdit(target,c);ConEcho("[Skeeto] Native UI settings updated; native controls update on Paint.");return;}
     char line[256]{};const char* name=target?"skeeto_console_ui":"skeeto_chat_ui";
     snprintf(line,sizeof(line),"%s: on | off | reset | set <key> <integer> | color <target> R G B",name);ConEcho(line);
     ConEcho("[Skeeto] Colors: text, input, background, input_background, survivor/infected (chat), developer/title_text/title_background (console).");

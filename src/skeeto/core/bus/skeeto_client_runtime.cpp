@@ -187,7 +187,6 @@
 #include "hud/satellite/skeeto_adren_shove_hud.h"
 #include "hud/world/skeeto_finale_rescue_hud.h"
 #include "hud/ammo/skeeto_ammo_hud.h"
-#include "bus/commands/skeeto_skcmd_helpers.h"
 #include "bus/commands/skeeto_skcmd_decls.h"
 #include "bus/commands/skeeto_kb_list_section.h"
 #include "clientux/system/skeeto_cfg_override_impl.h"
@@ -227,6 +226,7 @@
 #include "hud/ammo/skeeto_overlay_render.h"
 #include "hud/ammo/skeeto_overlay_frame.h"
 #include "platform/skeeto_plugins.h"
+#include "menu/pages/skeeto_plugins_menu_runtime.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "settings/skeeto_cap_hud_settings.h"
 #include "settings/skeeto_team_world_hud_settings.h"
@@ -379,7 +379,6 @@ static void EnsureClientLevelHooks();
 static bool InstallBackgroundEarlyPaintHook();
 void MainUiHubParameterized(int action,const char* parameter);
 void TankSpawnNoticeClear();
-void SurvivorGlowConfigChanged();
 
 void AdrenHudOnLocalUsed();
 
@@ -475,9 +474,6 @@ int g_survivorGlowRenderSel = 0;       // 0=brightness, 1=blur
 // g_optBackgroundEngine -> skeeto_background_settings.*
 // g_optSktCvarRemember -> skeeto_escmenu_settings.*
 // g_optPluginPlatform -> skeeto_menu_shell_settings.*
-void PluginMenuPaintPump(int mode);
-bool PluginMenuRefresh();
-
 #include "settings/skeeto_nativeui_settings.h"
 #include "ui_main/skeeto_mainui_layout.h"
 #include "ui_main/skeeto_mainui_sliders.h"

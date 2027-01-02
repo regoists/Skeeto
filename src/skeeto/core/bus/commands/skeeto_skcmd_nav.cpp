@@ -9,9 +9,6 @@
 #include <cstdio>
 #include <cstring>
 
-inline int SkCmdArgC(const int* cmd) { return CmdArgC(cmd); }
-inline const char* SkCmdArg(const int* cmd, int i) { return CmdArg(cmd, i); }
-
 void SkCmd_Navigation(int* cmd) {
 	bool enabled = false;
 	if (!SkCmdToggleOrSet(cmd, skeeto_nav::Enabled(), &enabled)) {

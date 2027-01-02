@@ -46,12 +46,10 @@ static bool FastLoadLoadSetting(const char* line) {
 #include <string>
 
 static std::string output;
-static void ConEcho(const char* line){output+=line;output+='\n';}
+void ConEcho(const char* line){output+=line;output+='\n';}
 static std::initializer_list<const char*> args;
-inline int SkCmdArgC(const int*){return static_cast<int>(args.size());}
-inline const char* SkCmdArg(const int*,int i){return args.begin()[i];}
-static int CmdArgC(const int* cmd){return SkCmdArgC(cmd);}
-static const char* CmdArg(const int* cmd,int i){return SkCmdArg(cmd,i);}
+int CmdArgC(const int*) { return static_cast<int>(args.size()); }
+const char* CmdArg(const int* cmd, int i) { return i>=0 && i<CmdArgC(cmd) ? args.begin()[i] : ""; }
 namespace skload {
 static unsigned g_requestedMode=0;
 static DWORD g_ownerThread=GetCurrentThreadId();
@@ -110,6 +108,10 @@ int main(){
     Check(output.compare(0,6,"Usage:")==0 && Saved()==before,"invalid value leaves settings intact");
     Run({"skeeto_fast_load","unknown","on"});
     Check(output.compare(0,6,"Usage:")==0 && Saved()==before,"unknown name leaves settings intact");
+    for(const auto* invalid:{"","-1","1048576","123junk","42 ","99999999999999999999"}){
+        Run({"skeeto_fast_load",invalid});
+        Check(output.compare(0,6,"Usage:")==0 && Saved()==before,"reject malformed and out-of-range masks");
+    }
     Run({"skeeto_fast_load","1048575"});
     for(const auto& option:kFastLoadOptions)
         if(option.legacyBit)Check(g_fastLoadSettings.*option.field,"legacy max mask enables all legacy settings");

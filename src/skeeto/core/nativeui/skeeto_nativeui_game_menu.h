@@ -33,10 +33,23 @@ enum class ChatUiPositionMenuAction : unsigned char { ResetPosition };
 struct ChatUiPositionMenuItem { ChatUiPositionMenuAction action; };
 static constexpr ChatUiPositionMenuItem kChatUiPositionMenuItems[] = { {ChatUiPositionMenuAction::ResetPosition} };
 
+// X is the sole entry to the chat position editor. Its parent follows the
+// filtered chat rows even when a direct menu link has no navigation history.
+inline constexpr int ChatPositionParentSubpage() {
+	int index = 0;
+	for (const auto& row : kNativeUiMenuItems) {
+		if (!(row.targets & 1)) continue;
+		if (row.field == sknativeui::X) return index / kMenuItemsPerPage;
+		++index;
+	}
+	return -1;
+}
+static_assert(ChatPositionParentSubpage() >= 0);
+
 inline bool NativeUiPagesMenuKey(int digit) {
 	if (g_menuPage == kMenuPageChatUiPosition) {
 		if (digit == 0) {
-			MenuNavigate(kMenuPageChatUi, g_nativeUiMenuSelection[0] / kMenuItemsPerPage);
+			MenuNavigate(kMenuPageChatUi, ChatPositionParentSubpage());
 			return true;
 		}
 		const auto* item = MenuRowAt(kChatUiPositionMenuItems, 0, digit);
