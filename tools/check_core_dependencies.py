@@ -39,7 +39,8 @@ def collect(core):
              if p.is_file() and p.suffix in SUFFIXES}
     edges = {name: set() for name in files}
     unconditional = {name: set() for name in files}
-    bridges, noncanonical = set(), set()
+    bridges, noncanonical, missing = set(), set(), set()
+    domains = {domain(name) for name in files} - {"(root)"}
     for name, file in sorted(files.items()):
         depth = 0
         for match in DIRECTIVE.finditer(uncomment(file.read_bytes())):
@@ -54,6 +55,10 @@ def collect(core):
             if target not in files:
                 target = posixpath.normpath(include)
                 if target not in files:
+                    # SDK headers and other external includes are outside this graph.
+                    # A deleted Core header must not look like a removed dependency.
+                    if domain(target) in domains:
+                        missing.add((name, spelling))
                     continue
             if spelling != target:
                 noncanonical.add((name, spelling, target))
@@ -63,12 +68,7 @@ def collect(core):
             if (target.endswith("_bus_externs.h") and domain(name) != "bus"
                     and domain(name) != domain(target)):
                 bridges.add((name, target))
-    return edges, sorted(bridges), sorted(noncanonical), unconditional
-
-
-# This is intentionally narrower than a full domain allowlist. Keep this
-# legacy exact edge isolated rather than allowing all Shared -> HUD imports.
-LEGACY_SHARED = ("shared/skeeto_survivor_glow_palette.h", "hud/satellite/skeeto_hud.h")
+    return edges, sorted(bridges), sorted(noncanonical), unconditional, sorted(missing)
 
 
 def ownership_violations(edges):
@@ -76,7 +76,7 @@ def ownership_violations(edges):
     for src, targets in edges.items():
         for dst in targets:
             if (domain(src) == "shared" and domain(dst) != "shared"
-                    and not dst.startswith("bus/helpers/") and (src, dst) != LEGACY_SHARED):
+                    and not dst.startswith("bus/helpers/")):
                 violations.append((src, dst))
             elif domain(src) == "platform" and domain(dst) not in {"platform", "shared", "bus", "(root)"}:
                 violations.append((src, dst))
@@ -111,11 +111,13 @@ def cycle_examples(edges):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true",
-                        help="Fail on noncanonical paths, forbidden ownership edges or unconditional literal cycles.")
+                        help="Fail on missing or noncanonical paths, forbidden ownership edges or unconditional literal cycles.")
     args = parser.parse_args()
-    edges, bridges, noncanonical, unconditional = collect(CORE)
+    edges, bridges, noncanonical, unconditional, missing = collect(CORE)
     violations = ownership_violations(edges)
     hard_cycles = cycle_examples(unconditional)
+    for src, spelling in missing:
+        print(f"Missing Core include: {src} -> {spelling}")
     for src, dst in violations:
         print(f"Forbidden Core ownership edge: {src} -> {dst}")
     for cycle in hard_cycles:
@@ -136,7 +138,7 @@ def main():
     print(f"{len(edges)} files; {sum(map(len, edges.values()))} local include edges; "
           f"{len(bridges)} cross-domain bus extern edges; "
           f"{len(noncanonical)} non-canonical includes")
-    return int(args.check and bool(bridges or noncanonical or violations or hard_cycles))
+    return int(args.check and bool(missing or bridges or noncanonical or violations or hard_cycles))
 
 
 if __name__ == "__main__":

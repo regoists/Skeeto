@@ -2,7 +2,7 @@
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
 #include "clientux/system/skeeto_force_cvars.h"
-#include "shared/skeeto_survivor_glow_palette.h"
+#include "hud/team/skeeto_survivor_glow_palette.h"
 
 static int GlowStateMenuIndex(int kind) {
 	if (kind < 0 || kind >= kGlowStateCvarCount) return 0;

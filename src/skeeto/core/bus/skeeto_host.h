@@ -95,8 +95,6 @@ extern bool g_optClientBotNames;
 
 void ClampMapHud();
 bool SurvivorGlowWanted();
-bool ModelPathIsHuntRifle(const char* path);
-bool WeaponEntIsHuntRifle(int wepIdx);
 
 // Extract scar: HUD compile exports. Not a public API. Do not grow this block.
 void ClampAmmoHud();

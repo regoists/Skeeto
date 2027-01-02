@@ -73,7 +73,8 @@ def main():
         for name, include in cases.items():
             (source / name).write_text(f'#include "{include}"\n', encoding="utf-8")
 
-        edges, bridges, noncanonical, unrestricted = collect(root)
+        edges, bridges, noncanonical, unrestricted, missing = collect(root)
+        assert not missing
         assert unrestricted == edges
         bridge_cases = ("canonical.cpp", "relative.cpp", "rooted_dotdot.cpp", "windows.cpp")
         assert set(bridges) == {(f"view/{name}", bridge) for name in bridge_cases}
@@ -89,6 +90,7 @@ def main():
         root = Path(temp)
         cases = {
             "shared/quiet.h": "#pragma once\n",
+            "menu/stale.cpp": '#include "shared/deleted.h"\n',
             "shared/bad.h": '#include "menu/page.h"\n',
             "shared/skeeto_survivor_glow_palette.h": '#include "hud/satellite/skeeto_hud.h"\n',
             "hud/satellite/skeeto_hud.h": "#pragma once\n",
@@ -109,10 +111,12 @@ def main():
             path = root / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(source, encoding="utf-8")
-        edges, _, _, unconditional = collect(root)
+        edges, _, _, unconditional, missing = collect(root)
+        assert missing == [("menu/stale.cpp", "shared/deleted.h")]
         assert not edges["menu/comments.cpp"]
         assert ownership_violations(edges) == [
             ("platform/bad.cpp", "menu/page.h"), ("shared/bad.h", "menu/page.h"),
+            ("shared/skeeto_survivor_glow_palette.h", "hud/satellite/skeeto_hud.h"),
         ]
         assert cycle_examples(unconditional) == [
             ["menu/loop_a.h", "menu/loop_b.h", "menu/loop_a.h"],
@@ -121,9 +125,11 @@ def main():
         with patch.object(audit, "CORE", root), patch.object(sys, "argv", ["audit", "--check"]):
             with redirect_stdout(StringIO()) as blocked:
                 assert audit.main() == 1
+            assert "Missing Core include" in blocked.getvalue()
             assert "Forbidden Core ownership edge" in blocked.getvalue()
             assert "Unconditional literal include cycle" in blocked.getvalue()
-            for name in ("platform/bad.cpp", "shared/bad.h", "menu/loop_a.h", "menu/loop_b.h"):
+            for name in ("menu/stale.cpp", "platform/bad.cpp", "shared/bad.h", "shared/skeeto_survivor_glow_palette.h",
+                         "menu/loop_a.h", "menu/loop_b.h"):
                 (root / name).unlink()
             with redirect_stdout(StringIO()):
                 assert audit.main() == 0  # the conditional candidate is still present

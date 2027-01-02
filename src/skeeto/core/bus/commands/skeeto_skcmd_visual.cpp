@@ -7,7 +7,7 @@
 #include "tab/skeeto_tab_board_state.h"
 #include "settings/skeeto_chapstats_settings.h"
 #include "settings/skeeto_glow_settings.h"
-#include "shared/skeeto_survivor_glow_palette.h"
+#include "hud/team/skeeto_survivor_glow_palette.h"
 #include "bus/skeeto_survivor_glow_bus.h"
 #include "settings/skeeto_settings_file_save.h"
 #include "menu/pages/skeeto_client_feature_menu_externs.h"

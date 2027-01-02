@@ -1,5 +1,5 @@
 #pragma once
-#include "hud/satellite/skeeto_hud.h"
+#include "hud/team/skeeto_team_roster.h"
 #include "shared/skeeto_ui_text.h"
 #include <Windows.h>
 

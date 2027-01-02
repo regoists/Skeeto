@@ -4,7 +4,7 @@
 #include "menu/shell/skeeto_menu_page.h"
 #include "bus/skeeto_proxy_bridge.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
-#include "shared/skeeto_survivor_glow_palette.h"
+#include "hud/team/skeeto_survivor_glow_palette.h"
 #include "shared/skeeto_ui_text.h"
 #if !defined(SKEETO_CLIENT_RUNTIME_MENU_IDS)
 #include "menu/shell/skeeto_menu_pages.h"

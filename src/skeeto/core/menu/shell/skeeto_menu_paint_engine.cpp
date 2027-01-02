@@ -68,7 +68,6 @@ void MenuPaintCrashMark();
 #include "menu/pages/skeeto_si_warning_hud_menu.h"
 #include "menu/pages/skeeto_world_names_menu.h"
 #include "menu/pages/skeeto_survivor_glow_menu.h"
-#include "shared/skeeto_survivor_glow_palette.h"
 #include "menu/pages/skeeto_tab_board_menu.h"
 #include "menu/pages/skeeto_overlay_hud_menu.h"
 #include "menu/pages/skeeto_plugins_menu.h"
