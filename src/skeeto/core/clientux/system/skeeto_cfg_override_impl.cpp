@@ -224,6 +224,13 @@ static void CfgOvUnlockCommandsInFile(const char* path) {
 	free(text);
 }
 
+void CfgOvToggleRestore() {
+	g_optCfgOverrideRestore = !g_optCfgOverrideRestore;
+	// Ending tracking leaves live values alone. A later application must
+	// capture fresh baselines, including edits made while tracking was off.
+	if (!g_optCfgOverrideRestore) g_cfgOvTouchedCount = 0;
+}
+
 void CfgOvRestoreTouched() {
 	int restored = 0;
 	int unavailable = 0;
