@@ -26,7 +26,6 @@ bool MainUiSetupMenuKey(int digit) {
 		return MenuSelectChoice(digit);
 	case MainUiSetupAction::ToggleMotion:
 		MainUiToggleMotion();
-		MainUiSettingsChanged();
 		break;
 	case MainUiSetupAction::ShowHome:
 		if (g_mainUiMenuContext.load(std::memory_order_acquire)) {
@@ -54,14 +53,12 @@ bool MainUiSetupMenuAdjust(int dir) {
 	if (!item) return false;
 	switch (item->action) {
 	case MainUiSetupAction::Theme:
-		MainUiSetTheme(MenuCycleWrap(MainUiTheme(), 0, kMainUiThemeCount - 1, dir));
-		break;
+		MainUiSelectTheme(MenuCycleWrap(MainUiTheme(), 0, kMainUiThemeCount - 1, dir));
+		return true;
 	case MainUiSetupAction::Accent:
 		MainUiSelectAccent(MenuCycleWrap(g_mainUiAccent, 0, kMainUiAccentCount - 1, dir));
 		return true;
 	default:
 		return false;
 	}
-	MainUiSettingsChanged();
-	return true;
 }

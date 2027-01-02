@@ -109,14 +109,6 @@ bool g_mainUiMouseMode = true;
 static int g_mainUiMouseX = -1, g_mainUiMouseY = -1;
 bool g_mainUiF8 = false;
 bool g_mainUiF9 = false;
-COLORREF MainUiSlotColor(int);
-// Fixed F3/F4/F5 defaults never mutate engine binds; optional custom binds remain available.
-bool g_mainUiShowHints = true;
-bool g_mainUiShowVersion = true;
-bool g_mainUiShowGameName = true;
-bool g_mainUiShowLogo = true;
-bool g_mainUiShowAccentLine = true;
-bool g_mainUiTextAutoScale = true;
 bool g_mainUiEditorKeyDown=false;
 int g_mainUiSettingsPage=0;
 int g_mainUiCareerPage=0;
@@ -425,8 +417,7 @@ void MainUiSelectPanel(int panel) {
 static bool MainUiAppearanceAction(int action) {
 	if(MainUiThemeTab(action)) {
 		const int theme=action-kMainUiFirstThemeAction;
-		if(theme==MainUiTheme())return true;
-		MainUiSetTheme(theme);
+		if (theme != MainUiTheme()) MainUiSelectTheme(theme);
 	} else if(action==kMainUiMotionAction) {
 		MainUiToggleMotion();
 	} else if(action==587) {
@@ -435,17 +426,12 @@ static bool MainUiAppearanceAction(int action) {
 			if (g_mainUiBackdropRgb==int(MainUiSlotColor(i))) { next=i+1; break; }
 		}
 		MainUiSelectBackdropColor(next == 12 ? 0 : int(MainUiSlotColor(next)));
-		return true;
 	} else if(action==23) {
 		MainUiSelectAccent((g_mainUiAccent + 1) % kMainUiAccentCount);
-		return true;
 	} else if(action>=kMainUiFirstAccentAction&&action<kMainUiFirstAccentAction+kMainUiAccentCount) {
 		const int accent=action-kMainUiFirstAccentAction;
-		if(g_mainUiAccent==accent)return true;
-		MainUiSelectAccent(accent);
-		return true;
+		if (g_mainUiAccent != accent) MainUiSelectAccent(accent);
 	} else return false;
-	MainUiSettingsChanged();
 	return true;
 }
 
@@ -516,6 +502,7 @@ void MainUiDispatch(int action) {
 			MainUiPushExpertDifficulty();
 		MainUiOpenNative(command); return;
 	}
+	if (MainUiToggleDisplayOption(action)) return;
 	switch (action) {
 	case 220:g_mainUiFlyout=g_mainUiFlyout==14?-1:14;g_mainUiFlyAnchor=action;g_mainUiPressed=-1;g_mainUiFocus=g_mainUiFlyout<0?action:300;break;
 	case 0: MainUiOpenLobbyPreset("coop - - Impossible friends listen");break;
@@ -541,13 +528,7 @@ void MainUiDispatch(int action) {
     case 588: MainUiToggleFixedShortcuts(); break;
     case 586: MainUiToggleBackdropFollow(); break;
 	case 540:case 541:case 542:g_mainUiSettingsPage=action-540;g_mainUiShortcuts.capture=-1;break;
-    case 530:g_mainUiShowHints=!g_mainUiShowHints;MainUiSettingsChanged();break;
-    case 531:g_mainUiShowVersion=!g_mainUiShowVersion;MainUiSettingsChanged();break;
-    case 532:g_mainUiShowGameName=!g_mainUiShowGameName;MainUiSettingsChanged();break;
     case 533:case 534:case 535:if(!g_mainUiShortcuts.fixed)MainUiStartKeyCapture(action-533, g_mainUiInputSeed, g_mainUiPressed);break;
-    case 580:g_mainUiTextAutoScale=!g_mainUiTextAutoScale;MainUiSettingsChanged();break;
-    case 581:g_mainUiShowLogo=!g_mainUiShowLogo;MainUiSettingsChanged();break;
-    case 582:g_mainUiShowAccentLine=!g_mainUiShowAccentLine;MainUiSettingsChanged();break;
     case 583: MainUiLayoutToggleDecor(); MainUiSettingsChanged(); break;
     case 537:g_mainUiCareerPage=(g_mainUiCareerPage+4)%5;++g_mainUiTextRevision;break;
     case 538:g_mainUiCareerPage=(g_mainUiCareerPage+1)%5;++g_mainUiTextRevision;break;
