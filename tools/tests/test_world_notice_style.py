@@ -1,6 +1,5 @@
 """Verify the world-feedback style uses the intended cached material or original art."""
 import _fixture_paths
-import re
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -11,33 +10,37 @@ def main():
     base = ROOT / "src/skeeto/core"
     source = (base / "hud/world/skeeto_world_notice.cpp").read_text(encoding="utf-8-sig")
     settings = (base / "settings/skeeto_team_world_hud_settings.cpp").read_text(encoding="utf-8-sig")
-    style_line = next(line for line in source.splitlines()
-                      if line.startswith("unsigned g_worldNoticeTextureStyles = "))
-    header = (base / "hud/satellite/skeeto_hud.h").read_text(encoding="utf-8-sig")
-    enum = header[header.index("enum class WorldNoticeBadge"):header.index("extern unsigned g_worldNoticeTextureStyles")]
     menu = (base / "menu/pages/skeeto_world_hud_menu.cpp").read_text(encoding="utf-8-sig")
-    pages = "\n".join("constexpr int " + name + " = " + value + ";"
-                      for name, value in re.findall(
-                          r"SKEETO_MENU_PAGE\((kMenuPageWorldNotice\w+), (\d+)\)",
-                          (base / "menu/shell/skeeto_menu_page_ids.inl").read_text()))
-    assert '"world_notice_texture_styles=%u\\n"' in block(settings, "static void WorldNoticeOriginalStylesSave")
-    assert "g_worldNoticeTextureStyles = kWorldNoticeAllTextures;" in block(settings, "static void TeamWorldHudSettingsReset")
-
-    # The production mask loader, behind the line splitting the registry performs.
-    load_styles = ("static int g_teamHudX[8], g_teamHudY[8];\n"
-                   + block(settings, "static void TeamWorldHudSettingsLoad") + "\n"
-                   + "bool loadStyles(const char* line) { const char* eq = strchr(line, '=');\n"
-                   + " char key[64]{}; memcpy(key, line, eq - line); TeamWorldHudSettingsLoad(key, eq + 1); return true; }\n")
+    voice = (base / "menu/pages/skeeto_voice_menu.cpp").read_text(encoding="utf-8-sig")
+    styles = settings[settings.index("static void ClearHiddenRockSkeetNotice()"):
+                      settings.index("static void TeamHudCardPositionSave")]
+    rows = settings[settings.index("SkeetoField<WorldNoticeBadge::"):settings.index('SkeetoField("world_ff_notice",')]
+    fields = "static const SkeetoSettingsField fields[] = {\n" + rows + "};\n"
 
     names = ("static bool WorldNoticeTryDrawBadge", "void WorldNoticeDrawMeleeSkeet",
              "void WorldNoticeDrawLevel", "void WorldNoticeDrawSkeet", "void WorldNoticeDrawTongueCut",
              "void WorldNoticeDrawCrown", "void WorldNoticeDrawRockSkeet",
              "void WorldNoticeDrawTankSlayer", "void WorldNoticeDrawBlackWhite")
     prelude = r"""
-#include <windows.h>
+#include "hud/world/skeeto_world_notice.h"
+#include "hud/shared/skeeto_hud_layout.h"
+#include "hud/shared/skeeto_interaction_skin.h"
+#include "settings/skeeto_settings_fields.cpp"
+#include "menu/pages/skeeto_world_hud_menu.h"
+#include "menu/pages/skeeto_voice_menu.h"
+#include "menu/shell/skeeto_menu_page.h"
 #include <cassert>
 #include <cstring>
 #include <cstdio>
+static int saves, choice, clears;
+static int g_menuPage, g_menuSub, g_staggerHudStyle, g_bwSelfHudScale = 100;
+bool g_optWorldRockSkeet;
+int g_worldInteractionStyle = 2;
+void WorldNoticeClearRockSkeet() { ++clears; }
+void SaveSettings() { ++saves; }
+void SiHeadMarkAdjustColor(int) { assert(false); }
+void MenuBumpHudScale(int&, int) { assert(false); }
+int MenuChoiceDigit() { return choice; }
 static int lookups, draws, classic, label, tintA, size = 128, id = 4, thickLines;
 static bool drawOk = true;
 static const char* path;
@@ -96,17 +99,17 @@ int main() {
     assert(WorldNoticeMenuStyleBadge(kMenuPageWorldNoticeLevel, 3) == WorldNoticeBadge::Count);
     assert(WorldNoticeMenuStyleBadge(kMenuPageWorldNoticeCrown, 2) == WorldNoticeBadge::Crown);
     assert(WorldNoticeMenuStyleBadge(kMenuPageWorldNoticeCrown, 3) == WorldNoticeBadge::PerfectCrown);
-    g_worldNoticeTextureStyles ^= WorldNoticeBadgeBit(WorldNoticeBadge::Level);
+    WorldNoticeToggleTexture(WorldNoticeBadge::Level);
     draw(1);
     assert(lookups == 7 && draws == 7 && classic == 1 && label == 8);
     draw(0);
     assert(lookups == 8 && draws == 8 && classic == 1);
-    g_worldNoticeTextureStyles ^= WorldNoticeBadgeBit(WorldNoticeBadge::Crown);
+    WorldNoticeToggleTexture(WorldNoticeBadge::Crown);
     draw(5);
     assert(lookups == 8 && draws == 8 && classic == 2);
     draw(6);
     assert(lookups == 9 && draws == 9 && classic == 2);
-    g_worldNoticeTextureStyles ^= WorldNoticeBadgeBit(WorldNoticeBadge::Level);
+    WorldNoticeToggleTexture(WorldNoticeBadge::Level);
     id = -1;
     draw(1);
     assert(lookups == 10 && draws == 9 && classic == 3);
@@ -123,18 +126,18 @@ int main() {
     const int before = thickLines;
     WorldNoticeDrawRockSkeet(100, 200, 183);
     assert(!strcmp(path, "skeeto/world_notice/rock_skeet") && draws == 11 && thickLines == before);
-    g_worldNoticeTextureStyles ^= WorldNoticeBadgeBit(WorldNoticeBadge::RockSkeet);
+    WorldNoticeToggleTexture(WorldNoticeBadge::RockSkeet);
     WorldNoticeDrawRockSkeet(100, 200, 183);
     assert(lookups == 13 && draws == 11 && thickLines > before && label == 16);
     assert(g_worldNoticeTextureStyles & WorldNoticeBadgeBit(WorldNoticeBadge::PerfectCrown));
     WorldNoticeDrawTankSlayer(100, 200, 183);
     assert(draws == 12 && !strcmp(path, "skeeto/world_notice/tank_slayer"));
-    g_worldNoticeTextureStyles ^= WorldNoticeBadgeBit(WorldNoticeBadge::TankSlayer);
+    WorldNoticeToggleTexture(WorldNoticeBadge::TankSlayer);
     WorldNoticeDrawTankSlayer(100, 200, 183);
     assert(draws == 12 && classic == 6);
     WorldNoticeDrawBlackWhite(100, 200, 183, 140, WorldNoticeBadge::BlackWhite);
     assert(draws == 13 && !strcmp(path, "skeeto/world_notice/black_white"));
-    g_worldNoticeTextureStyles ^= WorldNoticeBadgeBit(WorldNoticeBadge::BlackWhite);
+    WorldNoticeToggleTexture(WorldNoticeBadge::BlackWhite);
     assert(skfinish::hearts == 0);
     const int classicLines = thickLines;
     skfinish::ready = true;
@@ -149,20 +152,55 @@ int main() {
     const int beforeMissing = thickLines;
     WorldNoticeDrawBlackWhite(100, 200, 183, 200, WorldNoticeBadge::SelfBlackWhite);
     assert(draws == 14 && thickLines > beforeMissing);
-    g_worldNoticeTextureStyles = kWorldNoticeAllTextures;
-    assert(loadStyles("world_notice_texture_styles=0"));
-    assert(g_worldNoticeTextureStyles == (kWorldNoticeNewStyleMask | kWorldNoticeRockSkeetTexture));
-    assert(loadStyles("world_extra_notice_texture_styles=2"));
-    assert(loadStyles("world_rock_skeet_texture=0"));
-    assert(loadStyles("world_notice_texture_styles=1"));
+    SkeetoSettingsFieldsReset(fields, _countof(fields));
+    assert(g_worldNoticeTextureStyles == 2047 && !clears);
+    saves = 0;
+    g_menuPage = kMenuPageBwSelfHud;
+    choice = 2;
+    assert(BwSelfHudMenuAdjustImpl(-1) && saves == 1);
+    assert(g_worldNoticeTextureStyles == 1023);
+    g_menuPage = kMenuPageWorldNoticeBlackWhite;
+    assert(WorldHudPagesMenuAdjust(1) && saves == 2);
+    assert(g_worldNoticeTextureStyles == 511);
+    choice = 3;
+    assert(!WorldHudPagesMenuAdjust(-1) && saves == 2);
+
+    auto load = [](const char* key, const char* value) {
+        SkeetoSettingsFieldsLoad(fields, _countof(fields), key, value, true);
+    };
+    load("world_notice_texture_styles", "0");
+    assert(g_worldNoticeTextureStyles == 384);
+    load("world_extra_notice_texture_styles", "2");
+    load("world_rock_skeet_texture", "0");
+    load("world_notice_texture_styles", "1");
+    load("world_extra_notice_texture_styles", "8");
+    load("world_notice_texture_styles", "128");
+    load("world_notice_texture_styles", "-1");
+    load("world_rock_skeet_texture", "bad");
+    load("WORLD_ROCK_SKEET_TEXTURE", "1");
     assert(g_worldNoticeTextureStyles == (1u | WorldNoticeBadgeBit(WorldNoticeBadge::BlackWhite)));
+    load("world_rock_skeet_texture", "-1");
+    assert(g_worldNoticeTextureStyles == 641);
+    load("world_rock_skeet_notice", "1");
+    assert(!clears);
+    load("world_rock_skeet_notice", "0");
+    assert(clears == 1 && saves == 2);
+    static SkeetoSettingsSnapshot out;
+    SkeetoSettingsFieldsSave(out, fields, _countof(fields));
+    assert(out.Valid() && !strcmp(out.Data(),
+        "world_notice_texture_styles=1\nworld_rock_skeet_notice=0\n"
+        "world_rock_skeet_texture=1\nworld_extra_notice_texture_styles=2\n"));
+    SkeetoSettingsFieldsReset(fields, _countof(fields));
+    assert(g_worldNoticeTextureStyles == 2047 && clears == 1 && saves == 2);
 }
 """
     with TemporaryDirectory(prefix="skeeto-world-notice-style-") as temp:
         scale = (base / "hud/shared/skeeto_world_hud_scale.h").read_text(encoding="utf-8").replace("#pragma once", "")
-        compile_run(scale + prelude + enum + style_line + "\n" + load_styles + pages + "\n"
+        compile_run(scale + prelude + styles + fields
                     + block(menu, "static constexpr WorldNoticeBadge WorldNoticeMenuBadge") + "\n"
                     + block(menu, "static WorldNoticeBadge WorldNoticeMenuStyleBadge") + "\n"
+                    + block(menu, "bool WorldHudPagesMenuAdjust") + "\n"
+                    + block(voice, "static bool BwSelfHudMenuAdjustImpl") + "\n"
                     + "\n".join(block(source, name) for name in names)
                     + cases, Path(temp))
     print("PASS world feedback textures, independent self/teammate art, and absent/failed textures")

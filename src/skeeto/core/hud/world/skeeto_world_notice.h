@@ -21,6 +21,14 @@ extern bool g_optWorldBlackWhite;
 extern bool g_optWorldRockSkeet;
 extern bool g_optWorldActionProgress;
 
+// The bit order is persisted across the original, rock and additional icon groups.
+enum class WorldNoticeBadge : unsigned { MeleeSkeet, Level, Skeet, TongueCut, MeleeCrown, Crown, PerfectCrown, RockSkeet, TankSlayer, BlackWhite, SelfBlackWhite, Count };
+constexpr unsigned WorldNoticeBadgeBit(WorldNoticeBadge badge) { return 1u << static_cast<unsigned>(badge); }
+extern const unsigned& g_worldNoticeTextureStyles;
+void WorldNoticeToggleTexture(WorldNoticeBadge badge);
+void WorldNoticePaint(bool suiteProgress);
+void WorldNoticeDrawBlackWhite(int cx, int cy, int alpha, int scalePct, WorldNoticeBadge badge);
+
 // The owner maintains marker lifetimes, anchors and menu-disable cleanup.
 void WorldNoticeInvalidateFont();
 void WorldNoticeSetRockSkeet(const float* world);

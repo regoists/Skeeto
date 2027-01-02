@@ -68,14 +68,31 @@ static void ClearHiddenRockSkeetNotice() {
 	if (!g_optWorldRockSkeet) WorldNoticeClearRockSkeet();
 }
 
-// One bitmask, three persisted keys.
-static void WorldNoticeOriginalStylesSave(SkeetoSettingsSnapshot& out) {
-	out.Print("world_notice_texture_styles=%u\n", g_worldNoticeTextureStyles & kWorldNoticeOriginalStyleMask);
+static constexpr unsigned kWorldNoticeAllTextures = WorldNoticeBadgeBit(WorldNoticeBadge::Count) - 1;
+static unsigned s_worldNoticeTextureStyles = kWorldNoticeAllTextures;
+const unsigned& g_worldNoticeTextureStyles = s_worldNoticeTextureStyles;
+
+void WorldNoticeToggleTexture(WorldNoticeBadge badge) {
+	s_worldNoticeTextureStyles ^= WorldNoticeBadgeBit(badge);
+	SaveSettings();
 }
-static void WorldNoticeRockSkeetTextureSave(SkeetoSettingsSnapshot& out) {
-	out.Print("world_rock_skeet_texture=%d\n", (g_worldNoticeTextureStyles & kWorldNoticeRockSkeetTexture) ? 1 : 0);
-	out.Print("world_extra_notice_texture_styles=%u\n",
-		(g_worldNoticeTextureStyles & kWorldNoticeNewStyleMask) >> kWorldNoticeNewStyleStart);
+
+// Each INI field owns the bits in [First, End). Only the rock icon is a boolean.
+template<WorldNoticeBadge First, WorldNoticeBadge End>
+static SkeetoSettingsField SkeetoField(const char* key) {
+	static constexpr unsigned shift = static_cast<unsigned>(First);
+	static constexpr unsigned mask = WorldNoticeBadgeBit(End) - WorldNoticeBadgeBit(First);
+	SkeetoSettingsField field;
+	field.key = key;
+	field.storage = &s_worldNoticeTextureStyles;
+	field.get = [](const void* p) { return static_cast<int>((*static_cast<const unsigned*>(p) & mask) >> shift); };
+	field.set = [](void* p, int value) {
+		auto& styles = *static_cast<unsigned*>(p);
+		styles = (styles & ~mask) | (static_cast<unsigned>(value) << shift);
+	};
+	field.fallback = field.get(field.storage);
+	if constexpr (First == WorldNoticeBadge::RockSkeet) return field.Flag();
+	return field.Reject(0, mask >> shift);
 }
 
 static void TeamHudCardPositionSave(SkeetoSettingsSnapshot& out) {
@@ -96,9 +113,10 @@ static const SkeetoSettingsField kTeamWorldHudFields[] = {
 	SkeetoField("team_world_names_color", s_teamWorldNames.style.color).Normalize(&NormalizeTeamWorldNamesColor),
 	SkeetoField("team_world_names", s_teamWorldNames.enabled),
 	SkeetoField("team_world_hud", g_optTeamWorldHud),
-	SkeetoCustomLines(&WorldNoticeOriginalStylesSave),
+	SkeetoField<WorldNoticeBadge::MeleeSkeet, WorldNoticeBadge::RockSkeet>("world_notice_texture_styles"),
 	SkeetoField("world_rock_skeet_notice", g_optWorldRockSkeet).OnSet(&ClearHiddenRockSkeetNotice),
-	SkeetoCustomLines(&WorldNoticeRockSkeetTextureSave),
+	SkeetoField<WorldNoticeBadge::RockSkeet, WorldNoticeBadge::TankSlayer>("world_rock_skeet_texture"),
+	SkeetoField<WorldNoticeBadge::TankSlayer, WorldNoticeBadge::Count>("world_extra_notice_texture_styles"),
 	SkeetoField("world_ff_notice", g_optWorldFriendlyFire),
 	SkeetoField("world_witch_notice", g_optWorldWitchKill),
 	SkeetoField("world_tank_notice", g_optWorldTankKill),
@@ -150,20 +168,7 @@ static const SkeetoSettingsField kTeamWorldHudFields[] = {
 
 static void TeamWorldHudSettingsLoad(const char* key, const char* value) {
 	if (!key || !value) return;
-	int v = 0;
-	if (!strcmp(key, "world_notice_texture_styles")) {
-		if (sscanf(value, "%d", &v) == 1 && v >= 0 && static_cast<unsigned>(v) <= kWorldNoticeOriginalStyleMask)
-			g_worldNoticeTextureStyles = (g_worldNoticeTextureStyles & ~kWorldNoticeOriginalStyleMask) | static_cast<unsigned>(v);
-	} else if (!strcmp(key, "world_rock_skeet_texture")) {
-		if (sscanf(value, "%d", &v) == 1)
-			g_worldNoticeTextureStyles = (g_worldNoticeTextureStyles & ~kWorldNoticeRockSkeetTexture)
-				| (v ? kWorldNoticeRockSkeetTexture : 0u);
-	} else if (!strcmp(key, "world_extra_notice_texture_styles")) {
-		if (sscanf(value, "%d", &v) == 1 && v >= 0
-			&& static_cast<unsigned>(v) <= (kWorldNoticeNewStyleMask >> kWorldNoticeNewStyleStart))
-			g_worldNoticeTextureStyles = (g_worldNoticeTextureStyles & ~kWorldNoticeNewStyleMask)
-				| (static_cast<unsigned>(v) << kWorldNoticeNewStyleStart);
-	} else if (!strcmp(key, "teamhud_x")) {
+	if (!strcmp(key, "teamhud_x")) {
 		sscanf(value, "%d,%d,%d,%d,%d,%d,%d,%d",
 			&g_teamHudX[0], &g_teamHudX[1], &g_teamHudX[2], &g_teamHudX[3],
 			&g_teamHudX[4], &g_teamHudX[5], &g_teamHudX[6], &g_teamHudX[7]);
@@ -177,18 +182,14 @@ static void TeamWorldHudSettingsLoad(const char* key, const char* value) {
 // Card positions depend on the card size, so they reset after the table.
 static void TeamWorldHudSettingsReset() {
 	WorldRescueReset();
-	g_worldNoticeTextureStyles = kWorldNoticeAllTextures;
 	WorldNoticeClearRockSkeet();
 	WitchStartleHudClear();
 	TeamHudResetPos();
 }
 
 static void TeamWorldHudClaims(void* ctx, SkeetoSettingsVisitFn visit) {
-	static const char* const keys[] = {
-		"world_notice_texture_styles", "world_rock_skeet_texture", "world_extra_notice_texture_styles",
-		"teamhud_x", "teamhud_y"
-	};
-	SkeetoSettingsVisitLiteral(ctx, visit, keys, 5);
+	static const char* const keys[] = {"teamhud_x", "teamhud_y"};
+	SkeetoSettingsVisitLiteral(ctx, visit, keys, _countof(keys));
 }
 
 struct TeamWorldHudSettingsReg {

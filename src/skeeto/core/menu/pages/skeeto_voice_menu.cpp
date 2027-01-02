@@ -1,4 +1,5 @@
 #include "menu/pages/skeeto_voice_menu.h"
+#include "menu/pages/skeeto_world_notice_style.h"
 #include "menu/shell/skeeto_menu_page_paint.h"
 #include "shared/ui_ids/interface.generated.h"
 #include "shared/ui_ids/common.generated.h"
@@ -79,8 +80,7 @@ static bool BwSelfHudMenuAdjustImpl(int dir) {
 	if (g_menuPage != kMenuPageBwSelfHud) return false;
 	const auto* selected = MenuRowAt(kBwSelfHudMenuItems, g_menuSub, MenuChoiceDigit());
 	if (selected && selected->action == BwSelfHudMenuAction::ToggleStyle) {
-		g_worldNoticeTextureStyles ^= WorldNoticeBadgeBit(WorldNoticeBadge::SelfBlackWhite);
-		SaveSettings();
+		WorldNoticeToggleTexture(WorldNoticeBadge::SelfBlackWhite);
 		return true;
 	}
 	MenuBumpHudScale(g_bwSelfHudScale, dir * kHudScaleStep);
@@ -164,10 +164,7 @@ void BwSelfHudMenuPaint(MenuPagePaint& ui) {
 			rowColor = MenuShortcutLabel(buf, _countof(buf), MenuRowDigit(i), ui.cAdjust);
 			break;
 		case BwSelfHudMenuAction::ToggleStyle: {
-			const bool texture =
-			    (g_worldNoticeTextureStyles & WorldNoticeBadgeBit(WorldNoticeBadge::SelfBlackWhite)) != 0;
-			const wchar_t* style = texture ? UiText(UiId::WorldNoticeStyleTexture, L"贴图")
-			                               : UiText(UiId::WorldNoticeStyleClassic, L"原版绘制");
+			const wchar_t* style = WorldNoticeStyleName(WorldNoticeBadge::SelfBlackWhite);
 			swprintf_s(buf, 192, UiText(UiId::BwSelfHudIconStyle, L"[4] 图标样式 【%s】"), style);
 			rowColor = MenuChoiceLabel(buf, _countof(buf), digit, ui.cAdjust);
 			break;
