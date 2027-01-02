@@ -1610,6 +1610,12 @@ struct SktUiReloadNoticeScope {
 bool g_sktUiReloadRequest = false;
 bool g_sktUiVideoRequest = false;
 
+static void TickChapterSettlement() {
+	const auto phase = ChapStatsPreparePaint();
+	MainUiBattleOnStatsPhase(phase);
+	ChapStatsFinishPaint(phase);
+}
+
 // =============================================================================
 // Hooked_EnginePaint — engine HUD draw hot path.
 // O(1) Wanted() gates only. No Steam, disk, MessageBox, ClientCmd, SaveSettings.
@@ -1840,7 +1846,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	KbListSectionTick();
 	TabBoardTick();
 	// O(1) when off; keeps the snapshot across the not-in-game level change.
-	ChapStatsTick();
+	TickChapterSettlement();
 	// Driver: auto monitoring must also work with the memory HUD hidden.
 	MemoryHudTick();
 	TickPurePolicy(g_paintConnected.load(std::memory_order_relaxed),

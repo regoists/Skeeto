@@ -6,7 +6,6 @@
 #include "hud/world/skeeto_map_hud.h"
 #include "chapstats/skeeto_chapstats_display.h"
 #include "chapstats/skeeto_chapstats_event_state.h"
-#include "chapstats/skeeto_chapstats_events_host.h"
 #include "chapstats/skeeto_chapstats_lifecycle_host.h"
 #include "chapstats/skeeto_chapstats_model.h"
 #include "chapstats/skeeto_chapstats_native.h"
@@ -24,7 +23,6 @@ static void ChapStatsAvatarFlush() {
 }
 
 static void ChapStatsClearAll() {
-	ChapStatsCancelBattleCapture();
 	ChapStatsClearScoreToasts();
 	ChapStatsSetClear(ChapStatsLiveRecords());
 	ChapStatsSnapshotReset();
@@ -35,12 +33,7 @@ static void ChapStatsClearAll() {
 	ChapStatsNatRelease();
 }
 
-static void ChapStatsFreezeData(bool refreshPlayers) {
-	ChapStatsSnapshotConsumeRequest();
-	// Paint owns engine/entity reads. The round_start fallback can only freeze
-	// the already cached player records before clearing the next round's state.
-	if (refreshPlayers) ChapStatsRefreshPlayers();
-	ChapStatsCapturePendingBattle(false);
+void ChapStatsFreezeChapter() {
 	ChapStatsFreezeRecords();
 	ChapStatsSnapshotMarkFrozen(GetTickCount());
 	ChapStatsResetPanelWarmup();
@@ -57,38 +50,30 @@ static void ChapStatsFreezeData(bool refreshPlayers) {
 	ChapStatsResetPage();
 }
 
-static void ChapStatsFreeze() {
-	ChapStatsFreezeData(true);
-	ChapStatsAvatarFlush();
-	ChapStatsWarmPanel();
+ChapStatsPhase ChapStatsPreparePaint() {
+	if (!g_chapStatsSettings.enabled || !g_engine || !EngConnected())
+		return ChapStatsPhase::Reset;
+	if (!ChapStatsSnapshotPending()) return ChapStatsPhase::Live;
+	// Resolve the last copied damage before refreshing the outgoing roster,
+	// even during loading. A cancelled settlement must not freeze new rows.
+	ChapStatsDrainPendingDamage();
+	if (!ChapStatsSnapshotConsumeRequest()) return ChapStatsPhase::Live;
+	ChapStatsRefreshPlayers();
+	return ChapStatsPhase::BeforeFreeze;
 }
 
-// Every Paint (before the in-game return). O(1) when off and idle.
-void ChapStatsTick() {
-	const ChapStatsSet& liveRecords = ChapStatsLiveRecords();
-	if (!g_chapStatsSettings.enabled) {
-		ChapStatsCancelBattleCapture();
-		if (liveRecords.n || ChapStatsSnapshot().valid || ChapStatsHeld() || ChapStatsSnapshotPending())
+void ChapStatsFinishPaint(ChapStatsPhase phase) {
+	if (phase == ChapStatsPhase::Reset) {
+		if (ChapStatsLiveRecords().n || ChapStatsSnapshot().valid || ChapStatsHeld() || ChapStatsSnapshotPending())
 			ChapStatsClearAll();
 		return;
 	}
-	if (!g_engine || !EngConnected()) {
-		ChapStatsCancelBattleCapture();
-		if (liveRecords.n || ChapStatsSnapshot().valid || ChapStatsHeld() || ChapStatsSnapshotPending())
-			ChapStatsClearAll();
-		return;
+	if (phase == ChapStatsPhase::BeforeFreeze) {
+		ChapStatsFreezeChapter();
+		ChapStatsAvatarFlush();
+		ChapStatsWarmPanel();
 	}
-	// Drain copied PHC damage before the chapter snapshot freezes; no entity reads
-	// happen on the event callback. A pending settle may resolve its final queue
-	// while the old chapter is leaving the in-game state.
-	if (ChapStatsSnapshotPending()) ChapStatsDrainPendingDamage();
-	// Freeze ASAP (even mid-load / !inGame): map_transition may be followed by
-	// loading before another in-game Paint, and round_start would wipe live data.
-	if (ChapStatsSnapshotPending()) ChapStatsFreeze();
-	// Finale / rescue escapes have no map_transition freeze. Event may already
-	// have captured; Paint retries once if the roster was not ready yet.
-	ChapStatsCapturePendingBattle(true);
-	// Event-thread FreezeData leaves fonts/faces cold — warm while still in-game.
+	// Event freezes leave fonts and faces cold until the next in-game Paint.
 	if (ChapStatsSnapshot().valid && EngInGame() && !EngDrawingLoading())
 		ChapStatsWarmPanel();
 	if (!EngInGame() || EngDrawingLoading()) return;
@@ -120,10 +105,6 @@ void ChapStatsTransitionPaint(bool uiPanels, bool inGamePanels) {
 			if (drew) SurfFillFlush();
 		}
 	}
-}
-
-void ChapStatsFreezeFromEvent() {
-	ChapStatsFreezeData(false);
 }
 
 void ChapStatsOnToggle() {

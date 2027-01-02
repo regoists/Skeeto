@@ -13,7 +13,7 @@ def production():
     death = block(dispatch, r"if \(playerDeath\) \{")
     assert re.search(r"DispatchPlayerDeath\(ev\);\s*return;", death)
     assert dispatch.index("MainUiBattleOnEventBeforeChapterStats(n);") < dispatch.index(death)
-    assert dispatch.index(death) < dispatch.index("ChapStatsOnEvent(n, ev);")
+    assert dispatch.index(death) < dispatch.index("DispatchChapterStats(n, ev);")
     tank = block(dispatch, r'else if \(!strcmp\(n, "tank_killed"\)\) \{')
     assert "DispatchTankKill(ev);" in tank
     elim = locate("skeeto_elim_persist.cpp").read_text(encoding="utf-8-sig")

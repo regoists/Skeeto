@@ -2,6 +2,7 @@
 #include "bus/helpers/skeeto_engine_commands.h"
 #include "shared/skeeto_runtime.h"
 #include "chapstats/skeeto_chapstats_lifecycle.h"
+#include "ui_main/skeeto_mainui_battle_capture.h"
 #include "chapstats/skeeto_chapstats_score_config.h"
 #include "chapstats/skeeto_chapstats_display.h"
 #include "chapstats/skeeto_chapstats_model.h"
@@ -123,6 +124,7 @@ static bool TabBoardHubMenuKeyImpl(int digit, int dir) {
 		switch (item->action) {
 		case ChapStatsMenuAction::ToggleEnabled:
 			g_chapStatsSettings.enabled = !g_chapStatsSettings.enabled;
+			MainUiBattleOnStatsPhase(ChapStatsPhase::Reset);
 			ChapStatsOnToggle();
 			break;
 		case ChapStatsMenuAction::ToggleScore:
