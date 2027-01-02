@@ -20,7 +20,7 @@
 #include "bus/helpers/skeeto_memread.h"
 #include "hud/satellite/skeeto_elim_persist.h"
 #include "shared/skeeto_mission.h"
-#include "clientux/system/skeeto_netvars.h"
+#include "bus/engine/skeeto_netvars.h"
 #include "clientux/system/skeeto_bot_names.h"
 #include "clientux/listen/skeeto_listen_local.h"
 #include <cstring>
@@ -2208,7 +2208,7 @@ const wchar_t* TeamHudCapVerb(int cap, bool hanging) {
 #include "bus/helpers/skeeto_memread.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "settings/skeeto_team_world_hud_settings.h"
-#include "clientux/system/skeeto_netvars.h"
+#include "bus/engine/skeeto_netvars.h"
 #include "clientux/system/skeeto_bot_names.h"
 #include "clientux/system/skeeto_no_corpse.h"
 #include "clientux/system/skeeto_force_cvars.h"

@@ -192,7 +192,7 @@ This table is the single maintained place for **responsibilities and search-entr
 | SI health and infected HP bar | `core/clientux/combat/skeeto_si_health.cpp/.h` | `SiHealth*` / `DrainHpDropQueue` |
 | CF kill feedback runtime | `core/clientux/combat/skeeto_cf_feedback_runtime.cpp/.h`, `core/settings/skeeto_cf_feedback_settings.cpp` | `CfFeedback*` |
 | Local play and character change | `core/clientux/system/skeeto_local_play.cpp/.h` | `LocalPlay*` |
-| Client netvars and reload sampling | `core/clientux/system/skeeto_netvars.cpp/.h`, `skeeto_reload_progress.cpp/.h` | `SkeetoResolveNetvars` / `ReloadProgressSample` |
+| Client netvars and reload sampling | `core/bus/engine/skeeto_netvars.cpp/.h`, `core/clientux/system/skeeto_reload_progress.cpp/.h` | `SkeetoResolveNetvars` / `ReloadProgressSample` |
 | ConVar pins and cfg override | `core/clientux/system/skeeto_skt_cvar.cpp/.h`, `skeeto_cfg_override_impl.cpp/.h` (shared interface for commands, menu and settings) | `SktCvar*` / `CfgOv*` |
 | Audio mixer and sound hooks | `core/clientux/system/skeeto_sound_volume_runtime.cpp/.h` + `skeeto_sound_volume_convars.cpp` (mixer ConVar registration and state) | `AudioMixer*` / `Install*VolumeHook` |
 | Bot names, catalog precache, memory probe | `core/clientux/system/skeeto_bot_names.cpp`, `skeeto_catalog_precache.cpp`, `skeeto_memprobe_runtime.cpp`; `skeeto_bot_names.cpp` owns the bot name definitions and settings state | `BotNameRuntimePump` / `FeedbackCatalogPump` / `MemProbeGamePump` |

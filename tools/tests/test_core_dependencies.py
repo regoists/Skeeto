@@ -29,7 +29,9 @@ def compiled_dependencies():
         source.touch()
         header.touch()
         (logs / "Cl.items.tlog").write_text(f"{source};{obj}\n", encoding="utf-8")
-        (logs / "link.read.1.tlog").write_text(f"^{obj}\n", encoding="utf-16")
+        link = logs / "link.command.1.tlog"
+        command = f'^{obj}\n/DLL "{obj}"\n'
+        link.write_text(command, encoding="utf-16")
         (logs / "CL.read.1.tlog").write_text(f"^{source}\n{header}\n", encoding="utf-16")
 
         def measure():
@@ -46,6 +48,10 @@ def compiled_dependencies():
         reject("missing")
         obj.touch()
         assert measure()[1] == {"one.cpp": {"one.cpp", "one.h"}}
+        for invalid in (f"^{obj}\n/DLL\n", f"{command}\"{obj}\"\n", f"^wrong.obj\n{obj}\n"):
+            link.write_text(invalid, encoding="utf-16")
+            reject("link inputs")
+        link.write_text(command, encoding="utf-16")
         import os
         os.utime(header, (obj.stat().st_mtime + 5,) * 2)
         reject("rebuild")

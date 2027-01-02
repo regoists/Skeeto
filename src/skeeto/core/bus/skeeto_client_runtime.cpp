@@ -245,7 +245,7 @@
 #include "clientux/system/skeeto_game_events.h"
 #include "clientux/system/skeeto_local_play.h"
 #include "clientux/system/skeeto_bot_names.h"
-#include "clientux/system/skeeto_netvars.h"
+#include "bus/engine/skeeto_netvars.h"
 #include "hud/satellite/skeeto_haz_hud.h"
 #include "view/skeeto_xhair_runtime.h"
 #include "clientux/system/skeeto_spotlight.h"
@@ -340,7 +340,6 @@ void* g_trace = nullptr; // EngineTraceClient003 — CI gun hit TraceRay
 void* g_engineSound = nullptr; // IEngineSoundClient003
 void* g_cvar = nullptr;
 // g_surf → skeeto_surf_helpers.cpp
-#include "clientux/system/skeeto_netvars_bus_externs.h"
 #include "bus/commands/skeeto_skcmd_mainmenu_bus_externs.h"
 #include "clientux/system/skeeto_game_events_bus_externs.h"
 

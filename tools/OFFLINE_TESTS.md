@@ -55,7 +55,14 @@ and source scope. A missing object or stale Core input invalidates the measureme
 The report pairs ordinary named MSVC C++ imports with a unique Core definition.
 It counts each referring translation unit once per symbol. B/D describe storage,
 not writes. Review unmatched names, indirect domain edges and hot header reach
-separately. This report does not infer runtime frequency or block CI.
+separately. The full LLVM report remains advisory.
+
+The built profile uses MSVC dumpbin on the same object set for
+`--check compiled-ownership`. It checks the existing Shared and Platform rules
+against resolved symbol references, including a compiled negative control with
+a local function declaration. It does not require LLVM or discard the separate
+literal include checks. Unresolved and multiply defined symbols do not establish
+an ownership edge.
 
 ## Where tools belong
 

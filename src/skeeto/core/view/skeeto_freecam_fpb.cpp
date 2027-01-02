@@ -10,7 +10,7 @@
 #include "shared/skeeto_local_draw_gate.h"
 #include "shared/skeeto_ui_text.h"
 #include "clientux/system/skeeto_script_extras.h"
-#include "clientux/system/skeeto_netvars.h"
+#include "bus/engine/skeeto_netvars.h"
 #include "settings/skeeto_settings_registry.h"
 #include "view/skeeto_tps_aim.h"
 

@@ -8,6 +8,7 @@ This is the directory map for `src/skeeto/core/`. For specific owners and entry 
 | --- | --- |
 | `bus/` | Host composition: engine hook wiring, lifecycle, event and Paint dispatch, and launch/shutdown order. Feature state and policy belong to their owners. |
 | `bus/commands/` | Engine command registration and command adapters. |
+| `bus/engine/` | Client RecvProp resolution, class dispatch and shared entity field contracts. |
 | `bus/helpers/` | Engine, memory-read, and Surface adapters. |
 | `chapstats/` | Chapter records, score, checkpoint reads, panel data, and settlement. |
 | `clientux/` | Client-side features; subdomains below own their behavior and runtime state. |

@@ -11,7 +11,7 @@
 #include "bus/skeeto_proxy_bridge.h"
 #include "menu/shell/skeeto_menu_pages.h"
 #include "chapstats/skeeto_checkpoint_stats.h"
-#include "clientux/system/skeeto_netvars.h"
+#include "bus/engine/skeeto_netvars.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "clientux/combat/skeeto_hit_feedback_runtime_externs.h"
 #include "settings/skeeto_settings_registry.h"

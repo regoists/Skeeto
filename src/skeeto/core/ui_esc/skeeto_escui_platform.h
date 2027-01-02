@@ -17,14 +17,9 @@ extern bool g_optPauseSampling;
 bool EngGameUiVisible();
 const char* CmdArg(const int* cmd, int index);
 bool VtProtectWrite(void** slot, void* replacement, void** previous);
-bool ListenAddrIsLoopback(const char* address);
-const char* ListenChanAddr(void* channel);
 DWORD RoundElapsedMs();
 
 void MenuForceClose();
 void MenuToggle();
 void EscUiScheduleSettingsSave();
 bool MainUiOpenBattleReport();
-
-int SktCvarMenuWrite(const char* name, float value);
-void SktCvarWritePinJob();

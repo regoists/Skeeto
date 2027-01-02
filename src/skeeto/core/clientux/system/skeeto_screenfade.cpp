@@ -1,7 +1,7 @@
 #include "hud/ammo/skeeto_weapon_capacity.h"
 #include "shared/skeeto_animation_clock.h"
 #include "clientux/system/skeeto_screenfade.h"
-#include "clientux/system/skeeto_netvars.h"
+#include "bus/engine/skeeto_netvars.h"
 #include "clientux/system/skeeto_screenfade_externs.h"
 #include "bus/skeeto_proxy_bridge.h"
 #include "hud/satellite/skeeto_hud.h"

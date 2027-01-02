@@ -1,8 +1,17 @@
 #include "hud/ammo/skeeto_weapon_capacity.h"
 #include "macro/skeeto_macro.h"
-#include "clientux/system/skeeto_netvars.h"
+#include "bus/engine/skeeto_netvars.h"
 #include "clientux/combat/skeeto_tongue_dodge.h"
 #include "view/skeeto_scene_view.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/skeeto_host.h"
+#include "clientux/combat/skeeto_si_health.h"
+#include "clientux/system/skeeto_laser_round.h"
+#include "clientux/combat/skeeto_throw_notice.h"
+#include "clientux/combat/skeeto_stagger_hud.h"
+#include <cmath>
+#include <cstring>
+
 // Single writer storage for client RecvProp offsets (resolved in SkeetoResolveNetvars).
 int g_offFlags = -1;
 int g_offIsAttemptingToPounce = -1; // CTerrorPlayer::m_isAttemptingToPounce
@@ -100,16 +109,6 @@ int g_offRenderMode = -1;            // m_nRenderMode
 int g_offClrRender = -1;             // m_clrRender (color32)
 int g_offMaxHealth = -1;
 int g_offSurvivorCharacter = -1;
-
-#include "clientux/system/skeeto_netvars_bus_externs.h"
-#include "bus/helpers/skeeto_engine_helpers.h"
-#include "bus/skeeto_host.h"
-#include "clientux/combat/skeeto_si_health.h"
-#include "clientux/system/skeeto_laser_round.h"
-#include "clientux/combat/skeeto_throw_notice.h"
-#include "clientux/combat/skeeto_stagger_hud.h"
-#include <cmath>
-#include <cstring>
 
 int ClientReadTempHealth(const void* player, int solidHealth) {
 	if (!player || solidHealth < 0 || g_offHealthBuffer < 0 || g_offHealthBuffer > 0x4000)

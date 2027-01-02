@@ -8,6 +8,7 @@
 #include "chapstats/skeeto_chapstats_events.h"
 #include "chapstats/skeeto_chapstats_events_host.h"
 #include "chapstats/skeeto_chapstats_panel.h"
+#include "panels/skeeto_panel_draw.h"
 #include "settings/skeeto_chapstats_settings.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"

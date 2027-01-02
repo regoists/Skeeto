@@ -26,11 +26,18 @@ def compile_records(core, objects, files):
     expected = {name for name in files if name.endswith(".cpp")}
     if expected != units.keys():
         raise ValueError(f"build and source units differ: {sorted(expected ^ units.keys())}")
-    linked = (logs / "link.read.1.tlog").read_text("utf-16").splitlines()[0]
-    linked_objects = {Path(item) for item in linked.removeprefix("^").split("|")
-                      if item.lower().endswith(".obj")}
-    if set(units.values()) != linked_objects or len(linked_objects) != len(units):
-        raise ValueError("link inputs do not match compiled objects")
+    # On a same-basename source move, MSBuild may prune the old path from
+    # link.read even though the new object was passed to LINK. Check both
+    # the command tracking key and its actual arguments, including duplicates.
+    record = (logs / "link.command.1.tlog").read_text("utf-16").splitlines()
+    if not record or not record[0].startswith("^") or any(line.startswith("^") for line in record[1:]):
+        raise ValueError("expected one Core link command")
+    key = [Path(x) for x in record[0][1:].split("|") if x.lower().endswith(".obj")]
+    args = re.findall(r'(?i)(?:^|\s)(?:"([^"\r\n]+\.obj)"|([^\s"]+\.obj))(?=\s|$)', "\n".join(record[1:]))
+    passed = [Path(a or b) for a, b in args]
+    for batch in (key, passed):
+        if set(units.values()) != set(batch) or len(batch) != len(units):
+            raise ValueError("link inputs do not match compiled objects")
     paths = {str(core / name).upper(): name for name in files}
     times = {name: (core / name).stat().st_mtime_ns for name in files}
     inputs = {}

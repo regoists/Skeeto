@@ -12,7 +12,7 @@
 #include "shared/skeeto_ui_text.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "clientux/combat/skeeto_damage_kill_hud.h"
-#include "clientux/system/skeeto_netvars.h"
+#include "bus/engine/skeeto_netvars.h"
 
 #include <cmath>
 #include <cstring>

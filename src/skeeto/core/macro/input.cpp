@@ -5,7 +5,7 @@
 #include "bus/skeeto_game_window.h"
 #include "clientux/system/skeeto_semi_weapon.h"
 #include "clientux/system/skeeto_hold_to_fire_externs.h"
-#include "clientux/system/skeeto_netvars.h"
+#include "bus/engine/skeeto_netvars.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "hud/team/skeeto_team_roster.h"
 #include "platform/skeeto_player_resource.h"

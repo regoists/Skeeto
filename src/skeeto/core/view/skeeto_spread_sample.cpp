@@ -1,7 +1,7 @@
 #include "view/skeeto_spread_sample.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/helpers/skeeto_memread.h"
-#include "clientux/system/skeeto_netvars.h"
+#include "bus/engine/skeeto_netvars.h"
 #include <cstring>
 
 namespace spread_sight {

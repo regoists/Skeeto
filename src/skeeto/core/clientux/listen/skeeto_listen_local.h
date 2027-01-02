@@ -30,5 +30,6 @@ bool AfkWrite(uint8_t* p, const uint8_t* src, int n);
 
 bool ListenAddrIsStrictLoopback(const char* a);
 bool ListenAddrIsLoopback(const char* a);
+const char* ListenChanAddr(void* channel);
 bool ListenPtrLooksObject(void* inst);
 int ListenLocalEngineTickGuess();

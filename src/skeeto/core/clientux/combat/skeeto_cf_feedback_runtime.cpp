@@ -16,7 +16,7 @@
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "clientux/system/skeeto_catalog_precache.h"
 #include "clientux/system/skeeto_catalog_precache_externs.h"
-#include "clientux/system/skeeto_netvars.h"
+#include "bus/engine/skeeto_netvars.h"
 #include "clientux/listen/skeeto_listen_local_externs.h"
 #include "menu/shell/skeeto_menu_shell_externs.h"
 #include "menu/shell/skeeto_menu_page_ids.h"

@@ -11,7 +11,7 @@
 #include "clientux/combat/skeeto_damage_kill_hud.h"
 #include "clientux/listen/skeeto_listen_local_externs.h"
 #include "clientux/combat/skeeto_si_health.h"
-#include "clientux/system/skeeto_netvars.h"
+#include "bus/engine/skeeto_netvars.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "settings/skeeto_chapstats_settings.h"
 #include "chapstats/skeeto_chapstats_events.h"

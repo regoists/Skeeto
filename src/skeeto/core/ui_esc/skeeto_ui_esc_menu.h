@@ -30,8 +30,6 @@ static constexpr EscUiSetupItem kEscUiSetupItems[]={
 
 
 
-void SktCvarToggleRemember();
-void SktCvarClearPins();
 
 bool EscUiSetupMenuKey(int digit);
 bool EscUiSetupMenuAdjust(int dir);

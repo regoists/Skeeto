@@ -3,7 +3,7 @@
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "clientux/system/skeeto_force_cvars.h"
-#include "clientux/system/skeeto_netvars.h"
+#include "bus/engine/skeeto_netvars.h"
 #include "clientux/system/skeeto_no_corpse.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "settings/skeeto_glow_settings.h"

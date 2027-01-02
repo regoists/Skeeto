@@ -10,6 +10,8 @@
 #include "ui_esc/skeeto_escui_presets.h"
 #include "shared/skeeto_bootstrap_common.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
+#include "clientux/system/skeeto_skt_cvar.h"
+#include "clientux/listen/skeeto_listen_local.h"
 #include "shared/skeeto_fcvar_bits.h"
 #include "bus/skeeto_host.h"
 #include "hud/satellite/skeeto_hud.h"

@@ -7,7 +7,7 @@
 #include "hud/satellite/skeeto_elim_hud.h"
 #include "settings/skeeto_hud_gate_settings.h"
 #include "killfeed/skeeto_killfeed_types.h"
-#include "clientux/system/skeeto_netvars.h"
+#include "bus/engine/skeeto_netvars.h"
 #include "chapstats/skeeto_chapstats_model.h"
 #include "settings/skeeto_chapstats_settings.h"
 #include "bus/helpers/skeeto_engine_helpers.h"

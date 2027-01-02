@@ -4,7 +4,7 @@
 #include "menu/pages/skeeto_hold_to_fire_menu.h"
 #include "platform/skeeto_source_keys.h"
 #include "clientux/system/skeeto_hold_to_fire_externs.h"
-#include "clientux/system/skeeto_netvars.h"
+#include "bus/engine/skeeto_netvars.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "menu/shell/skeeto_menu_pages.h"
 #include "settings/skeeto_settings_registry.h"

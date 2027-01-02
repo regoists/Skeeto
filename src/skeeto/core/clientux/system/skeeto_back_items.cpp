@@ -1,7 +1,7 @@
 #include "clientux/system/skeeto_back_items.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/helpers/skeeto_memread.h"
-#include "clientux/system/skeeto_netvars.h"
+#include "bus/engine/skeeto_netvars.h"
 #include "settings/skeeto_clientux_settings.h"
 #include "shared/skeeto_runtime.h"
 

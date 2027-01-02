@@ -1,7 +1,7 @@
 #include "hud/world/skeeto_si_head_mark.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "clientux/system/skeeto_local_play.h"
-#include "clientux/system/skeeto_netvars.h"
+#include "bus/engine/skeeto_netvars.h"
 #include "bus/skeeto_host.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/helpers/skeeto_memread.h"
