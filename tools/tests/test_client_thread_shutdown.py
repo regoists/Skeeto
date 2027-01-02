@@ -11,10 +11,28 @@ import os, subprocess, tempfile, sys
 ROOT = Path(__file__).resolve().parents[2]
 from skeeto_core_paths import CLIENT_RUNTIME, locate
 
+CROSSHAIR_WINDOW = r'''
+#include <Windows.h>
+BOOL WINAPI TestCrosshairUpdate(HWND,HDC,POINT*,SIZE*,HDC,POINT*,COLORREF,BLENDFUNCTION*,DWORD);
+BOOL WINAPI TestCrosshairPosition(HWND,HWND,int,int,int,int,UINT);
+HBITMAP WINAPI TestCrosshairDib(HDC,const BITMAPINFO*,UINT,VOID**,HANDLE,DWORD);
+#define CreateDIBSection TestCrosshairDib
+#define UpdateLayeredWindow TestCrosshairUpdate
+#define SetWindowPos TestCrosshairPosition
+#include "view/skeeto_xhair_window.cpp"
+'''
+
 OVERLAY_WINDOW = r'''
 #include <Windows.h>
 #include "test_support/private_desktop.h"
+#include <cassert>
 static HWND testForeground, testGame;
+static UINT_PTR lastTimer;
+static bool refuseTimer;
+static UINT_PTR WINAPI TestTimer(HWND window,UINT_PTR id,UINT interval,TIMERPROC proc) {
+    assert(!window && !id && interval==5000 && !proc);
+    return lastTimer=refuseTimer?0:SetTimer(window,id,interval,proc);
+}
 static HWND WINAPI TestFindGameWindow(LPCSTR, LPCSTR) { return testGame; }
 static int layerUpdates;
 static HWND WINAPI TestForegroundWindow() { return testForeground; }
@@ -27,28 +45,39 @@ static BOOL WINAPI RejectLayerUpdate(HWND, HDC, POINT*, SIZE*, HDC, POINT*, COLO
 #define FindWindowA TestFindGameWindow
 #include "bus/skeeto_game_window.cpp"
 #undef FindWindowA
+#define SetTimer TestTimer
 #include "hud/ammo/skeeto_overlay_window.cpp"
+#undef SetTimer
 #undef GetForegroundWindow
 #undef UpdateLayeredWindow
 #include "shared/skeeto_runtime.h"
-#include <cassert>
 
 #ifdef SKEETO_TEST_XHAIR_WINDOW
 #include "view/skeeto_xhair_window.h"
 #include "view/skeeto_xhair_style.h"
 #include <gdiplus.h>
 
-static int draws = 0;
+static int draws, pushes;
+static bool failUpload, failShow, failBitmap;
+HBITMAP WINAPI TestCrosshairDib(HDC dc,const BITMAPINFO* info,UINT mode,VOID** bits,HANDLE section,DWORD off) {
+    return failBitmap ? nullptr : CreateDIBSection(dc,info,mode,bits,section,off);
+}
+BOOL WINAPI TestCrosshairUpdate(HWND h,HDC dst,POINT* p,SIZE* size,HDC src,POINT* from,
+                                COLORREF key,BLENDFUNCTION* blend,DWORD flags) {
+    ++pushes;
+    return !failUpload && UpdateLayeredWindow(h,dst,p,size,src,from,key,blend,flags);
+}
+BOOL WINAPI TestCrosshairPosition(HWND h,HWND after,int x,int y,int w,int height,UINT flags) {
+    if (failShow && (flags & SWP_SHOWWINDOW)) return FALSE;
+    return SetWindowPos(h,after,x,y,w,height,flags);
+}
 void XhairDrawing::Draw(Gdiplus::Graphics& graphics, float x, float y) const {
     assert(x == 32.f && y == 32.f);
     graphics.Clear(Gdiplus::Color(0, 0, 0, 0));
     ++draws;
 }
 
-static void TestXhairWindow() {
-    testGame = CreateWindowExW(0, L"STATIC", L"", WS_POPUP,
-        0, 0, 64, 64, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
-    assert(testGame);
+static void TestXhairWindow(UINT_PTR hudTimer) {
     // The UI resolves the active game before measuring its client area.
     assert(ResolveGameWindow(GameWindowLookup::Refresh) == testGame);
     XhairEnsureWindow(64);
@@ -66,25 +95,71 @@ static void TestXhairWindow() {
     SendMessageW(hwnd, WM_CLOSE, 0, 0);
     assert(PeekMessageW(&msg, testGame, WM_CLOSE, WM_CLOSE, PM_REMOVE));
     XhairDrawing drawing{{},1080};
-    assert(XhairWindowPresent(64, {0, 0}, drawing, true) && draws == 1);
-    XhairWindowShow();
-    assert(XhairWindowPresent(64, {0, 0}, drawing, false) && draws == 1);
+    auto present=[&](bool force=false){return XhairWindowPresent(64,{0,0},drawing,force);};
+    failUpload=true;
+    assert(!present(true) && !IsWindowVisible(hwnd) && pushes==1);
+    MSG retry{};
+    retry.message=WM_TIMER;
+    retry.wParam=hudTimer;
+    assert(!XhairWindowConsumeRetry(retry));
+    retry.wParam=lastTimer;
+    assert(lastTimer && lastTimer!=hudTimer && !HudLayerConsumeRenderRetry(retry));
+    retry.hwnd=hwnd;
+    assert(!XhairWindowConsumeRetry(retry));
+    retry.hwnd=nullptr;
+    failUpload=false;
+    assert(!present() && !present(true) && draws==1 && pushes==1);
+    assert(XhairWindowConsumeRetry(retry) && !XhairWindowConsumeRetry(retry));
+    assert(present() && IsWindowVisible(hwnd) && draws==2);
+    assert(present() && draws==2);
     ++drawing.height;
-    assert(XhairWindowPresent(64, {0, 0}, drawing, false) && draws == 2);
+    assert(present() && draws==3);
     ++drawing.style.color;
-    assert(XhairWindowPresent(64, {0, 0}, drawing, false) && draws == 3);
+    assert(present() && draws==4);
+
+    failUpload=true;
+    assert(!present(true) && !IsWindowVisible(hwnd)); // Never leave the previous frame on screen.
+    retry.wParam=lastTimer;
     XhairUiHide();
-    assert(!IsWindowVisible(hwnd));
+    assert(!XhairWindowConsumeRetry(retry));
+    failUpload=false;
+    failShow=true;
+    assert(!present() && !IsWindowVisible(hwnd));
+    retry.wParam=lastTimer;
+    failShow=false;
+    assert(XhairWindowConsumeRetry(retry) && present() && IsWindowVisible(hwnd));
+
+    const int uploaded=pushes;
+    failBitmap=true;
+    assert(!present(true) && pushes==uploaded && !IsWindowVisible(hwnd));
+    retry.wParam=lastTimer;
+    failBitmap=false;
+    assert(XhairWindowConsumeRetry(retry) && present() && IsWindowVisible(hwnd));
+
+    failUpload=refuseTimer=true;
+    assert(!present(true) && !lastTimer && !IsWindowVisible(hwnd));
+    const int failed=draws;
+    failUpload=refuseTimer=false;
+    assert(!present(true) && draws==failed);
+    XhairUiHide();
+    assert(present() && IsWindowVisible(hwnd));
+
+    failUpload=true;
+    assert(!present(true));
+    retry.wParam=lastTimer;
     XhairUiDestroyWindow("map boundary");
-    assert(!IsWindow(hwnd) && !XhairWindowHandle());
+    assert(!IsWindow(hwnd) && !XhairWindowHandle() && !XhairWindowConsumeRetry(retry));
     XhairEnsureWindow(64);
-    assert(XhairWindowHandle() && !IsWindowVisible(XhairWindowHandle()));
-    XhairWindowFinish();
-    assert(!XhairWindowHandle());
+    failUpload=false;
+    assert(XhairWindowHandle() && !IsWindowVisible(XhairWindowHandle()) && present());
+    failUpload=true;
+    assert(!present(true));
+    retry.wParam=lastTimer;
+    XhairUiDestroyWindow("ui thread exit");
+    assert(!XhairWindowHandle() && !XhairWindowConsumeRetry(retry));
     XhairWindowSetParked(true);
     XhairWindowResetAfterJoin();
     assert(!XhairWindowParked());
-    assert(DestroyWindow(testGame));
 }
 #endif
 
@@ -117,9 +192,6 @@ int main() {
     HudLayerDestroyWindow(layer);
     HudLayerDestroyWindow(layer);
     assert(!layer.hwnd && !layer.dc && !layer.dib && !layer.bitmap && !layer.bits);
-#ifdef SKEETO_TEST_XHAIR_WINDOW
-    TestXhairWindow();
-#endif
     HWND game = CreateWindowExW(0, L"STATIC", L"", WS_POPUP,
         0, 0, 640, 480, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
     assert(game);
@@ -139,10 +211,13 @@ int main() {
     testForeground = game;
     HudLayerPresent(frame, wantShown, canDraw);
     assert(!canDraw && layerUpdates == 1 && g_ammoArcLayer.hwnd && !g_ammoArcLayer.bitmap);
-    const UINT_PTR firstRetry = g_hudLayerRenderRetryTimerId;
+    const UINT_PTR firstRetry = lastTimer;
     assert(firstRetry);
     HudLayerPresent(frame, wantShown, canDraw);
-    assert(layerUpdates == 1 && g_hudLayerRenderRetryTimerId == firstRetry);
+    assert(layerUpdates == 1 && lastTimer == firstRetry);
+#ifdef SKEETO_TEST_XHAIR_WINDOW
+    TestXhairWindow(firstRetry);
+#endif
 
     MSG retry{};
     retry.message = WM_TIMER;
@@ -156,9 +231,9 @@ int main() {
     assert(HudLayerConsumeRenderRetry(retry) && !HudLayerConsumeRenderRetry(retry));
     canDraw = true;
     HudLayerPresent(frame, wantShown, canDraw);
-    assert(!canDraw && layerUpdates == 2 && g_hudLayerRenderRetryTimerId);
+    assert(!canDraw && layerUpdates == 2 && s_hudRetry.Pending());
     HudLayerCancelRenderRetry();
-    assert(!g_hudLayerRenderRetryTimerId);
+    assert(!s_hudRetry.Pending());
     HudLayerDestroyPresentation();
     assert(!g_ammoArcLayer.hwnd && DestroyWindow(game));
     HudLayerReleaseFont();
@@ -211,7 +286,8 @@ static std::atomic_bool g_gdiplusOk{false};static ULONG_PTR g_gdiplusToken=1;
 static SRWLOCK g_xhairGdiLock=SRWLOCK_INIT;
 static std::atomic<unsigned> shutdowns{0},wrongOwner{0},installs{0},unhooks{0},releases{0};
 static std::atomic<DWORD> owner{0};
-static bool HudLayerConsumeRenderRetry(const MSG&){return false;}
+static bool HudLayerConsumeRenderRetry(const MSG& m){return m.message==WM_TIMER&&m.wParam==71;}
+static bool XhairWindowConsumeRetry(const MSG& m){return m.message==WM_TIMER&&m.wParam==72;}
 static void HudLayerCancelRenderRetry(){if(owner&&GetCurrentThreadId()!=owner)++wrongOwner;}
 static void require(bool yes,const char* why){if(!yes){std::fprintf(stderr,"FAIL %s\n",why);std::exit(1);}}
 void Log(const char*,...){}
@@ -228,7 +304,7 @@ static void OverlayUiApplyHostState(){
  SetEvent(ready);
  if(gate)WaitForSingleObject(gate,INFINITE);
 }
-static void XhairUiDestroyWindow(const char*){if(GetCurrentThreadId()!=owner)++wrongOwner;DestroyWindow(g_xhairHwnd);g_xhairHwnd=nullptr;}
+static void XhairUiDestroyWindow(const char*){if(!g_xhairHwnd)return;if(GetCurrentThreadId()!=owner)++wrongOwner;DestroyWindow(g_xhairHwnd);g_xhairHwnd=nullptr;}
 static void HudLayerDestroyPresentation(){if(owner&&GetCurrentThreadId()!=owner)++wrongOwner;}
 static void HudLayerMarkUiInactive(){}
 struct HudLayerSnapshot;
@@ -317,8 +393,7 @@ static HANDLE WINAPI StartUiThread(LPSECURITY_ATTRIBUTES attrs,SIZE_T stack,LPTH
             fixture += function(source,signature)+'\n'
     if xhair.is_file():
         xhair_source = xhair.read_text(encoding="utf-8-sig")
-        for signature in ("void XhairWindowFinish()", "void XhairWindowResetAfterJoin()"):
-            fixture += function(xhair_source, signature) + "\n"
+        fixture += function(xhair_source, "void XhairWindowResetAfterJoin()") + "\n"
     ui_source = ui.read_text(encoding="utf-8-sig")
     fixture += ui_source[ui_source.index("static constexpr UINT WM_OVERLAY_SYNC"):] + "\n#undef CreateThread\n"
     for signature in ('void XhairShutdown() {',
@@ -348,6 +423,16 @@ int main(int argc,char** argv){
   require(!g_holdSemiHookThread&&!attempts&&!g_overlayUiThread,"no owner without wakeable stop or after exit");
   ClientUiSignalStop();
   require(g_clientUiWaitFaults==unsigned(failStopEvent),"count only actual event failure");
+ }else if(!std::strcmp(mode,"timer-routing")){
+  applied=CreateEventW(nullptr,FALSE,FALSE,nullptr);
+  OverlayUiTryStart(100);
+  require(WaitForSingleObject(ready,1000)==WAIT_OBJECT_0,"owner ready for render retries");
+  g_hudLayerCanDraw=false;
+  require(PostThreadMessageW(g_overlayUiTid,WM_TIMER,72,0)&&WaitForSingleObject(applied,1000)==WAIT_OBJECT_0,"crosshair retry dispatch");
+  require(!OverlayUiCanDraw()&&applies==2,"crosshair retry cannot resume a suspended HUD");
+  require(PostThreadMessageW(g_overlayUiTid,WM_TIMER,71,0)&&WaitForSingleObject(applied,1000)==WAIT_OBJECT_0,"HUD retry dispatch");
+  require(OverlayUiCanDraw()&&applies==3,"only the HUD timer reopens its draw gate");
+  XhairShutdown();
  }else if(!std::strcmp(mode,"joint-stop")){
   waitersReady=CreateEventW(nullptr,TRUE,FALSE,nullptr);
   HoldSemiEnsureHookThread();
@@ -567,7 +652,7 @@ int main(int argc,char** argv){
         cpp = write_cpp(folder / "fixture.cpp", fixture)
         compile_cpp([cpp], folder / "fixture.exe", flags=("/O2", "/MT", *CPP17, "/W3"),
                     includes=[CORE, ROOT / "tools"], libs=["user32.lib"])
-        for case in sys.argv[1:] or ['no-stop','late-stop','joint-stop','release-fault',
+        for case in sys.argv[1:] or ['no-stop','late-stop','joint-stop','release-fault','timer-routing',
                                    'queue-delay','queue-stop','queue-fault','start-busy',
                                    'retiring-retry','retiring-stop','retry-wrap','retry-zero','retry-idle',
                                    'owner','event','late','timeout','bake','sync','input-late','input-event','input-race','input-cycle','reload-only','physical-disable']:
@@ -575,7 +660,7 @@ int main(int argc,char** argv){
         if overlay.is_file() and not sys.argv[1:]:
             cpp = write_cpp(folder / "overlay.cpp", OVERLAY_WINDOW)
             extra_flags = ("/DSKEETO_TEST_XHAIR_WINDOW",) if xhair.is_file() else ()
-            models = [xhair] if xhair.is_file() else []
+            models = [write_cpp(folder / "xhair.cpp", CROSSHAIR_WINDOW)] if xhair.is_file() else []
             compile_cpp([cpp, render, *models], folder / "overlay.exe",
                         flags=("/MT", *CPP17, *extra_flags), includes=[CORE, ROOT / "tools"],
                         libs=["user32.lib", "gdi32.lib", "gdiplus.lib"])

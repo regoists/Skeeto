@@ -2,6 +2,7 @@
 
 #include <Windows.h>
 #include <atomic>
+#include <optional>
 
 struct HudLayerSnapshot;
 
@@ -16,6 +17,18 @@ struct XhairGdiBorrow {
 	~XhairGdiBorrow();
 	XhairGdiBorrow(const XhairGdiBorrow&) = delete;
 	XhairGdiBorrow& operator=(const XhairGdiBorrow&) = delete;
+};
+
+// Each presentation owns a separate timer on the shared overlay thread.
+// A refused timer stays suspended until hide/cleanup instead of spinning on sync.
+class OverlayRenderRetry {
+public:
+	bool Pending() const { return timer.has_value(); }
+	void Schedule();
+	void Cancel();
+	bool Consume(const MSG& msg);
+private:
+	std::optional<UINT_PTR> timer;
 };
 
 // The overlay UI thread owns presentation and its retry timer.
