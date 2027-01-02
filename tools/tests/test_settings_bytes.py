@@ -17,6 +17,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from skeeto_core_paths import core_compile_paths
 from test_support.harness import ROOT, built_core_objects, compile_cpp, write_cpp
 
 GOLDEN = ROOT / "tools/tests/settings_bytes_golden.txt"
@@ -83,8 +84,8 @@ def build_probe(source_root: Path, work: Path) -> Path:
     probe = write_cpp(work / "probe.cpp", PROBE)
     # Object order is static initialization order, which is the order of the saved file.
     units = []
-    for item in re.findall(r'<ClCompile Include="([^"]+\.cpp)"', vcxproj):
-        stem = Path(item.replace("\\", "/")).stem
+    for item in core_compile_paths(vcxproj):
+        stem = Path(item).stem
         units.append(probe if stem == "skeeto_client_runtime" else objects / f"{stem}.obj")
     libs = re.search(r"<AdditionalDependencies>([^<%]+)", vcxproj)[1].strip(";").split(";")
     exe = work / "probe.exe"

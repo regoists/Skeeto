@@ -61,6 +61,7 @@ CHECKS.update({
     "viewmodel-io": ("test_viewmodel_io.py",),
     "viewmodel-profile": ("test_viewmodel_pose.py",),
     "core-sources": ("generate_core_sources.py", "--check"),
+    "source-registration": ("test_core_registration.py",),
 })
 
 

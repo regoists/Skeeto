@@ -22,7 +22,11 @@ def compiled_dependencies():
     assert unknown == [("?External@@YAXXZ", 0, [caller])]
     assert ownership_violations({caller: {target}}) == [(caller, target)]
     with TemporaryDirectory(prefix="skeeto-dependency-objects-") as temp:
-        root = Path(temp)
+        root = Path(temp) / "core"
+        root.mkdir()
+        (root.parent / "Skeeto.Core.vcxproj").write_text(
+            '<Project><ItemGroup><ClCompile Include="core/one.cpp" /></ItemGroup></Project>',
+            encoding="utf-8")
         logs = root / "Skeeto.Core.tlog"
         logs.mkdir()
         source, header, obj = root / "one.cpp", root / "one.h", root / "one.obj"

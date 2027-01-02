@@ -10,11 +10,10 @@ import hashlib
 import json
 import os
 from pathlib import Path
-import re
 import subprocess
 import sys
 
-from skeeto_core_paths import ROOT
+from skeeto_core_paths import ROOT, core_compile_paths
 from .harness import _toolchain, built_core_objects
 
 FLAGS = ["/nologo", "/c", "/utf-8", "/std:c++17", "/EHsc", "/MT", "/Od",
@@ -25,8 +24,7 @@ LIBS = ("ws2_32 comdlg32 user32 kernel32 gdi32 gdiplus ole32 shell32 windowscode
 
 def sources(root: Path) -> list[Path]:
     project = (root / "src/skeeto/Skeeto.Core.vcxproj").read_text(encoding="utf-8-sig")
-    block = project[project.index("skeeto-core-clcompile:begin"):project.index("skeeto-core-clcompile:end")]
-    return [root / "src/skeeto" / name for name in re.findall(r'ClCompile Include="([^"]+)"', block)]
+    return [root / "src/skeeto" / name for name in core_compile_paths(project)]
 
 
 def ensure_generated(root: Path) -> None:

@@ -28,6 +28,7 @@ def load_labels(directory: Path = SOURCES) -> list[Label]:
     for path in sorted(directory.glob("*.inc")):
         if path.stem == "count" or not re.fullmatch("[a-z][a-z0-9_]*", path.stem):
             raise ValueError(f"Invalid UI catalog filename: {path.name}")
+        initial_count = len(seen)
         for line_no, line in enumerate(path.read_text(encoding="utf-8-sig").splitlines(), 1):
             line = line.strip()
             if not line or line.startswith("//"):
@@ -53,9 +54,24 @@ def load_labels(directory: Path = SOURCES) -> list[Label]:
                     other = seen[ordered[rank].name]
                     raise ValueError(f"{location}: duplicate order {rank}, first at {other}")
                 ordered[rank] = label
+        if len(seen) == initial_count:
+            raise ValueError(f"Empty UI catalog: {path.name}")
     if not seen:
         raise ValueError(f"No English UI labels in {directory}")
     return [ordered[k] for k in sorted(ordered)] + [additions[k] for k in sorted(additions)]
+
+
+def project_labels(shared: Path) -> list[Label]:
+    """Reject stale declarations before their ordinals can point at another label."""
+    sources = shared / "ui_en"
+    owners = {source.stem for source in sources.glob("*.inc")} | {"count"}
+    for header in sorted((shared / "ui_ids").glob("*.generated.h")):
+        if header.name.removesuffix(".generated.h") not in owners:
+            raise ValueError(f"Orphaned UI header {header}. Review and move or remove it before regenerating.")
+        with header.open("rb") as stream:
+            if stream.readline().rstrip(b"\r\n") != GENERATED.rstrip().encode("ascii"):
+                raise ValueError(f"Refusing to overwrite unmarked UI header {header}")
+    return load_labels(sources)
 
 
 def catalog_files(labels: list[Label], shared: Path):

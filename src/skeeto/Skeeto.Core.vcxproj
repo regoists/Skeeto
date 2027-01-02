@@ -456,10 +456,63 @@
     <ClCompile Include="core\bus\helpers\skeeto_weapon_readout.cpp" />
     <ClCompile Include="core\shared\skeeto_weapon_kind.cpp" />
     <ClCompile Include="core\hud\team\skeeto_survivor_gear.cpp" />
+    <!-- skeeto-core-clcompile:extensions -->
+    <!-- core/bus/ -->
+    <!-- core/bus/commands/ -->
+    <!-- core/bus/engine/ -->
+    <!-- core/bus/helpers/ -->
+    <!-- core/chapstats/ -->
+    <!-- core/clientux/combat/ -->
+    <!-- core/clientux/listen/ -->
+    <!-- core/clientux/loading/ -->
+    <!-- core/clientux/music/ -->
+    <!-- core/clientux/scan/ -->
+    <!-- core/clientux/system/ -->
+    <!-- core/hud/ammo/ -->
+    <!-- core/hud/interaction/ -->
+    <!-- core/hud/satellite/ -->
+    <!-- core/hud/shared/ -->
+    <!-- core/hud/suites/ -->
+    <!-- core/hud/suites/bf6/ -->
+    <!-- core/hud/suites/bloom/ -->
+    <!-- core/hud/suites/common/ -->
+    <!-- core/hud/suites/dead_print/ -->
+    <!-- core/hud/suites/koi/ -->
+    <!-- core/hud/suites/mw4/ -->
+    <!-- core/hud/suites/orbit/ -->
+    <!-- core/hud/suites/regalia/ -->
+    <!-- core/hud/suites/relay/ -->
+    <!-- core/hud/suites/rush/ -->
+    <!-- core/hud/suites/signal/ -->
+    <!-- core/hud/suites/soda/ -->
+    <!-- core/hud/suites/vesper/ -->
+    <!-- core/hud/team/ -->
+    <!-- core/hud/world/ -->
+    <!-- core/killfeed/ -->
+    <!-- core/macro/ -->
+    <!-- core/menu/pages/ -->
+    <!-- core/menu/shell/ -->
+    <!-- core/menu/shell/art/ -->
+    <!-- core/nativeui/ -->
+    <!-- core/navigation/ -->
+    <!-- core/navigation/skeeto_navigation/ -->
+    <!-- core/navigation/skeeto_navigation/supply_radar/ -->
+    <!-- core/panels/ -->
+    <!-- core/panels/art/ -->
+    <!-- core/platform/ -->
+    <!-- core/settings/ -->
+    <!-- core/shared/ -->
+    <!-- core/tab/ -->
+    <!-- core/ui_esc/ -->
+    <!-- core/ui_esc/art/ -->
+    <!-- core/ui_main/ -->
+    <!-- core/ui_main/art/ -->
+    <!-- core/view/ -->
     <!-- skeeto-core-clcompile:end -->
     <Resource Include="$(IntDir)skeeto_resources.res" />
     <EnglishSource Include="core\shared\ui_en\*.inc" />
     <UiIdHeader Include="@(EnglishSource->'core\shared\ui_ids\%(Filename).generated.h');core\shared\ui_ids\count.generated.h" />
+    <OrphanedUiIdHeader Include="core\shared\ui_ids\*.generated.h" Exclude="@(UiIdHeader)" />
     <MenuSource Include="core\**\skeeto_*_menu.cpp;core\menu\shell\*.inl;core\menu\shell\skeeto_menu_input_runtime.cpp;core\menu\shell\skeeto_menu_paint_engine.cpp;core\view\skeeto_viewmodel_runtime.cpp;core\clientux\system\skeeto_bot_names.cpp;core\navigation\skeeto_navigation\supply_radar\runtime.h" />
     <MenuSource Include="core\*.h;core\*.inc;core\menu\shell\*.h;core\menu\shell\*.inc;core\menu\pages\*.h;core\menu\pages\*.inl;core\hud\team\*.h;core\hud\world\*.h;core\hud\ammo\*.h;core\hud\satellite\*.h;core\clientux\combat\*.h;core\clientux\scan\*.h;core\clientux\listen\*.h;core\clientux\system\*.h;core\view\*.h;core\killfeed\*.h;core\killfeed\*.inl;core\tab\*.h;core\nativeui\*.h;core\ui_main\*.h;core\ui_esc\*.h;core\navigation\*.h;core\bus\*.h;core\bus\helpers\*.h;core\bus\commands\*.h;core\bus\skeeto_proxy.cpp;core\bus\skeeto_client_runtime.cpp"
                 Exclude="$(GeneratedVersion);$(GeneratedMenu);core\skeeto_version.generated.h;core\menu\shell\skeeto_menu_catalog.generated.inc" />
@@ -467,6 +520,7 @@
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <Target Name="InvalidateGeneratedCoreFiles"
           BeforeTargets="GenerateCoreVersion;GenerateCoreMenu">
+    <Error Condition="'@(OrphanedUiIdHeader)' != ''" Text="Orphaned UI header(s) @(OrphanedUiIdHeader). Review and move or remove before regenerating." />
     <Delete Files="$(IntDir)version.stamp" Condition="!Exists('$(GeneratedVersion)')" />
     <!-- Keep removals and renames visible even when no remaining input is newer. -->
     <WriteLinesToFile File="$(IntDir)menu.inputs" Lines="@(EnglishSource);@(MenuSource)" Overwrite="true" WriteOnlyWhenDifferent="true" />

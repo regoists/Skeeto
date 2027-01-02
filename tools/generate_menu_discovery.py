@@ -15,7 +15,7 @@ import sys
 
 sys.path.insert(0, str(ROOT / "tools"))
 from skeeto_core_paths import CORE, locate as resolve_core_asset, menu_page_ids
-from ui_catalog import WIDE, catalog_files, load_labels
+from ui_catalog import WIDE, catalog_files, project_labels
 
 MENU = CORE / "menu"
 MENU_SHELL = MENU / "shell"
@@ -351,7 +351,7 @@ def is_diagnostic_label(ui_id):
 def build(*, table_targets=None, labels=None):
     source = flatten_proxy_source()
     if labels is None:
-        labels = load_labels()
+        labels = project_labels(SHARED)
     english = {label.name: wide(label.literal) for label in labels}
     constants = menu_page_ids()
     def number(value):
@@ -682,13 +682,16 @@ def render(rows):
 
 def generated_files(rows, labels=None):
     if labels is None:
-        labels = load_labels()
+        labels = project_labels(SHARED)
     return ((OUTPUT, render(rows)), *catalog_files(labels, SHARED))
 
 
 def main():
     parser=argparse.ArgumentParser();parser.add_argument('--check',action='store_true');parser.add_argument('--report',action='store_true');args=parser.parse_args()
-    labels = load_labels()
+    try:
+        labels = project_labels(SHARED)
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
     rows = build(labels=labels)
     for path, content in generated_files(rows, labels):
         if path.exists() and path.read_text(encoding='utf-8') == content:
