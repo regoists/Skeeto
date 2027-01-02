@@ -204,16 +204,6 @@ void VocalizerReload() {
 
 bool VocalizerSave() { return !g_editsUnreadable && voc::DiskWrite(Folder() + "\\edits.txt", voc::SaveEdits(g_edits)); }
 
-void VocalizerExport(std::string& report) {
-	std::vector<std::string> warnings;
-	int failed = 0;
-	for (auto& file : voc::Export(VocalizerProfile(), g_edits, warnings))
-		if (!voc::DiskWrite(Folder() + "\\export\\" + file.first, file.second)) ++failed;
-	for (auto& w : warnings) ConEcho(("Skeeto vocalizer: " + w).c_str());
-	report = failed ? "Export failed, check the folder is writable"
-		: "Exported to left4dead2/skeeto_vocalizer/export" + std::string(warnings.empty() ? "" : " (see console warnings)");
-}
-
 bool VocalizerStock(const std::string& concept_) {
 	const std::string key = voc::Lower(concept_);
 	return key == "smartlook" || StockConcepts().count(key) != 0; // smartlook is handled in code
@@ -221,8 +211,7 @@ bool VocalizerStock(const std::string& concept_) {
 
 std::string VocalizerApplyWheelsFile() {
 	if (VocalizerProfile().wheels.empty()) return "Not applied: no wheels are loaded";
-	std::vector<std::string> warnings;
-	const std::string text = voc::Export(VocalizerProfile(), g_edits, warnings)["scripts/radialmenu.txt"];
+	const std::string text = voc::WheelsText(VocalizerProfile(), g_edits);
 	if (!voc::DiskWrite(LiveFile(), text)) return "Not applied: could not write to skeeto_vocalizer/live";
 	g_live = 1;
 	if (!RedirectWheels(true)) return "Saved, but the game could not be redirected to it";

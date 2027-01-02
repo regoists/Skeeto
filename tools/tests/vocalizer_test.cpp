@@ -32,27 +32,12 @@ static void SlotFields() {
 	voc::Load(profile, Files({ { "scripts/radialmenu.txt", kRadial } }));
 	voc::Edits edits;
 	edits.slots["Orders,Survivor,Alive|North"] = { "", "vocalize PlayerYes", "Yes", {} };
-	std::vector<std::string> warnings;
-	const std::string out = voc::Export(profile, edits, warnings)["scripts/radialmenu.txt"];
+	const std::string out = voc::WheelsText(profile, edits);
 	for (const char* kept : { "\"owner\" \"me\"", "\"owner\" \"nick\"", "\"label\" \"My label\"", "\"command\" \"vocalize PlayerYes\"" })
 		CHECK(out.find(kept) != std::string::npos);
 	voc::Profile again;
 	voc::Load(again, Files({ { "scripts/radialmenu.txt", out } }));
 	CHECK(again.wheels.size() == 1 && again.wheels[0].extra.size() == 1 && again.wheels[0].slots[0].extra.size() == 2);
-}
-
-static void ExportStaysInside() {
-	CHECK(voc::SafeRelative("scripts/talker/a.txt") && voc::SafeRelative("addoninfo.txt"));
-	for (const char* bad : { "", "/a", "\\a", "C:\\a", "a/../../b", "a\\..\\b", "a/.. /b", "a//b" })
-		CHECK(!voc::SafeRelative(bad));
-	voc::Profile profile;
-	voc::Load(profile, Files({
-		{ "scripts/talker/terror_player.txt", "#include \"talker/requires_dlc1.txt\"\n" },
-		{ "scripts/talker/requires_dlc1.txt", "#include \"../../../evil.txt\"\n" },
-		{ "scripts/../../../evil.txt", "\n" } }));
-	std::vector<std::string> warnings;
-	for (auto& file : voc::Export(profile, {}, warnings)) CHECK(voc::SafeRelative(file.first));
-	CHECK(!warnings.empty());
 }
 
 static void WheelFile() {
@@ -89,14 +74,11 @@ static void HistoryAfterReload() {
 	CHECK(empty.wheels.empty() && voc::WheelNamed(empty, "A") == -1);
 }
 
-static void LineList() {
-	voc::Profile profile;
-	voc::Load(profile, Files({ { "scripts/talker/terror_player.txt",
-		"criterion \"IsCoach\" \"who\" \"Coach\"\n"
-		"Response R\n{\n scene \"scenes/b.vcd\"\n scene \"scenes/a.vcd\"\n scene \"scenes/B.vcd\"\n}\n"
-		"Rule One\n{\n criteria IsCoach\n response R\n}\nRule Two\n{\n criteria IsCoach\n response R\n}\n" } }));
-	CHECK(voc::SurvivorLines(profile, "Coach").size() == 2);
-	CHECK(voc::SurvivorLines(profile, "Gambler").empty());
+// edits.txt from a build with line editing still loads its slots.
+static void OldEdits() {
+	const voc::Edits edits = voc::LoadEdits("rule\tR\t5\nscene\t\"a.vcd\"\nslot\tW|North\tvocalize A\tA\n");
+	CHECK(edits.slots.size() == 1 && edits.slots.at("W|North").command == "vocalize A");
+	CHECK(voc::SaveEdits(edits) == "slot\tW|North\tvocalize A\tA\n");
 }
 
 // Stands in for the IBaseFileSystem vtable: Read, Write, Open.
@@ -138,10 +120,9 @@ static void Redirect() {
 
 int main() {
 	Redirect();
-	LineList();
+	OldEdits();
 	HistoryAfterReload();
 	SlotFields();
-	ExportStaysInside();
 	WheelFile();
 	std::printf("%s vocalizer\n", failures ? "FAIL" : "PASS");
 	return failures != 0;

@@ -1,4 +1,4 @@
-// Mouse editor drawn over the game UI. Immediate mode: every frame draws and handles clicks.
+// Mouse wheel editor and line preview drawn over the game UI. Immediate mode: every frame draws and handles clicks.
 #include "clientux/system/skeeto_vocalizer.h"
 #include "clientux/system/skeeto_vocalizer_externs.h"
 #include "clientux/system/skeeto_vocalizer_data.h"
@@ -19,7 +19,7 @@
 #include <set>
 
 namespace {
-enum class View { Lines, AddLine, Assign };
+enum class View { Lines, Assign };
 const char* const kWho[] = { "Gambler", "Producer", "Coach", "Mechanic", "NamVet", "TeenGirl", "Biker", "Manager" };
 const char* const kName[] = { "Nick", "Rochelle", "Coach", "Ellis", "Bill", "Zoey", "Francis", "Louis" };
 constexpr COLORREF kText = RGB(232, 236, 240), kDim = RGB(140, 152, 165), kAccent = RGB(255, 167, 98),
@@ -333,59 +333,22 @@ void Lines(voc::Profile& profile, voc::Edits& edits) {
 	Text(730, 126, 510, concept_ + (why.empty() ? (VocalizerStock(concept_) ? "  (stock)  " : "  (custom)  ") + rule.name
 		: "  " + why + "  " + rule.name), why.empty() ? kAccent : kBad);
 
-	auto found = edits.rules.find(rule.name);
-	const bool edited = found != edits.rules.end();
-	voc::Edit current = edited ? found->second : voc::Edit{ voc::Scenes(profile, rule), 0 };
-
-	if (s.view == View::AddLine) {
-		// Rebuilt only when the survivor or the loaded files change.
-		static std::vector<std::string> all;
-		static int built = -1;
-		const int key = VocalizerLoadCount() * 8 + s.who;
-		if (built != key) all = voc::SurvivorLines(profile, kWho[s.who]), built = key;
-		for (int i = 0; i < 16 && s.listTop + i < (int)all.size(); ++i) {
-			const std::string& line = all[s.listTop + i];
-			if (Button(730, 154 + i * 30, 40, " >")) Play(line);
-			if (Button(776, 154 + i * 30, 464, voc::SceneText(line))) {
-				current.scenes.push_back(line);
-				edits.rules[rule.name] = current;
-				Changed();
-				s.view = View::Lines;
-				s.listTop = 0;
-			}
-		}
-		Scroll(730, 640, s.listTop, (int)all.size(), 16);
-		if (Button(840, 640, 100, "Back")) { s.view = View::Lines; s.listTop = 0; }
-		return;
-	}
-
-	const int count = (int)current.scenes.size(), page = 9;
+	const auto scenes = voc::Scenes(profile, rule);
+	const int count = (int)scenes.size(), page = 9;
 	s.listTop = (std::min)(s.listTop, (std::max)(0, count - 1));
-	int remove = -1;
 	std::string follow;
 	for (int i = 0; i < page && s.listTop + i < count; ++i) {
-		const std::string& scene = current.scenes[s.listTop + i];
-		if (Button(730, 154 + i * 30, 450, ">  " + voc::SceneText(scene))) Play(scene);
-		if (Button(1188, 154 + i * 30, 52, "  x")) remove = s.listTop + i;
+		const std::string& scene = scenes[s.listTop + i];
+		if (Button(730, 154 + i * 30, 510, ">  " + voc::SceneText(scene))) Play(scene);
 		const auto then = voc::Followups(scene);
 		if (follow.empty() && !then.empty()) follow = then[1];
 	}
 	Scroll(730, 430, s.listTop, count, page);
-	if (Button(826, 430, 100, "Add line")) { s.view = View::AddLine; s.listTop = 0; }
-	if (Button(934, 430, 34, " -") && current.delay > 0) { current.delay -= 5; edits.rules[rule.name] = current; Changed(); }
-	Text(974, 434, 90, "Delay " + std::to_string(current.delay) + " s", kText);
-	if (Button(1066, 430, 34, " +") && current.delay < 60) { current.delay += 5; edits.rules[rule.name] = current; Changed(); }
-	if (edited && Button(1108, 430, 132, "Restore")) { edits.rules.erase(rule.name); Changed(); return; }
-	if (remove >= 0) {
-		current.scenes.erase(current.scenes.begin() + remove);
-		edits.rules[rule.name] = current;
-		Changed();
-	}
 
 	// Interaction preview: the whole exchange that follows this line.
 	if (!follow.empty()) {
 		std::string first;
-		for (auto& scene : current.scenes)
+		for (auto& scene : scenes)
 			if (first.empty() && !voc::Followups(scene).empty()) first = scene;
 		const auto talk = voc::Conversation(profile, first, kWho[s.who]);
 		const int count = (int)talk.size(), page = 5;
@@ -479,7 +442,6 @@ void VocEditorDraw(int width, int height) {
 		for (auto& w : profile.warnings) ConEcho(("Skeeto vocalizer: " + w).c_str());
 		s.message = std::to_string(profile.warnings.size()) + " warnings printed to console";
 	}
-	if (Button(680, 14, 110, "Export")) VocalizerExport(s.message);
 	if (Button(1140, 14, 100, "Close")) { Close(); return; }
 	Text(20, 52, 1220, s.message, kDim);
 
@@ -492,5 +454,4 @@ void VocEditorDraw(int width, int height) {
 	if (!Wheel(profile, edits)) return;
 	if (s.view == View::Assign) Assign(profile, edits);
 	else Lines(profile, edits);
-	Text(20, 670, 1220, "Line edits reach the server only after Export and installing the files there.", kDim);
 }

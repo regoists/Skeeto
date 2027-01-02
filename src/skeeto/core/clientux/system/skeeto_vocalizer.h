@@ -17,7 +17,6 @@ voc::Edits& VocalizerEdits();
 void VocalizerReload();
 int VocalizerLoadCount(); // changes on every reload, for cached lists
 bool VocalizerSave();
-void VocalizerExport(std::string& report);
 
 // True for concepts the unmodified game defines, so every server has them.
 bool VocalizerStock(const std::string& concept_);

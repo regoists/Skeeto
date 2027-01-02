@@ -1,4 +1,4 @@
-"""Vocalizer radialmenu parsing, export confinement, wheel file replacement and the file redirect."""
+"""Vocalizer radialmenu parsing, slot edits, wheel file replacement and the file redirect."""
 import _fixture_paths
 from pathlib import Path
 from tempfile import TemporaryDirectory
