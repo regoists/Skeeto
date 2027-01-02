@@ -32,7 +32,7 @@ static bool g_feedbackCatalogRecoveryRunning=false;
 static int descriptor=0, g_feedbackCatalogReadAt=0, g_feedbackCatalogMountState=-1;
 static void* g_listenerManagerAtRegistration=&descriptor, *g_events=&descriptor;
 static void CfXhairBoundaryReset(){++crosshairClears;}
-static unsigned networkClears=0, shotResets=0;
+static unsigned networkClears=0, shotResets=0, itemClears=0;
 static void ClientUxResetShotCues(){++shotResets;}
 static void NetGraphHudClearSample(){++networkClears;}
 static unsigned streak=0, hides=0, offsets=0, elimClears=0;
@@ -59,6 +59,7 @@ static void TeamHudResetSurvivorSetCache(){++survivorClears;}
 static unsigned suiteClears=0;
 static void HudSuitesReset(){++suiteClears;}
 static void TeamHudResetRuntimeState(){++teamClears;}
+static void ItemHudClearSample(){++itemClears;}
 static void SiHealthResetCombatCache(){++healthClears;}
 static std::atomic_bool g_ready{true};
 static int g_pod=0;
@@ -114,7 +115,7 @@ static void Frame(bool connected,bool playable,bool loading) {
     g_paintLoading=loading;
     PumpClientWorldTransition(connected,playable,loading);
     PumpGameThreadMapEnterReset();
-    assert(suiteClears==teamClears && shotResets==feedbackClears);
+    assert(suiteClears==teamClears && itemClears==teamClears && shotResets==feedbackClears);
     assert(idleKillResets==disconnects);
 }
 static void Arm(WorldEntry entry=WorldEntry::RoundStart){

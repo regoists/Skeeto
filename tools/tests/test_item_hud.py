@@ -161,6 +161,33 @@ int main() {
     assert(probes==32);
     tick+=100; current=&replacement; frame(TW_Bile,TW_Defib,TW_Pills);
     assert(probes==48);
+
+    // Losing the sampled identity cannot extend the poll budget or revive its icons.
+    ++tick; observed.observerMode=4; frame(0,0,0);
+    ++tick; observed.observerMode=0; frame(0,0,0);
+    tick+=98; frame(TW_Bile,TW_Defib,TW_Pills);
+    ++tick; ++g_localUserId; current=&pawn; frame(0,0,0);
+    tick+=99; frame(TW_Pipe,0,TW_Adren);
+    ++tick; observed.index=3; current=&replacement; frame(0,0,0);
+    tick+=99; frame(TW_Bile,TW_Defib,TW_Pills);
+    ++tick; observed.team=3; frame(0,0,0);
+    ++tick; observed.team=2; frame(0,0,0);
+    assert(polls==9 && lookups==9 && probes==96);
+
+    // The new world may reuse the same slot, user and entity address.
+    tick+=98; frame(TW_Bile,TW_Defib,TW_Pills);
+    ++tick; ResetSurvivorGear(); ItemHudClearSample();
+    replacement.handles[1]=0; frame(TW_Bile,0,TW_Pills);
+    assert(polls==11 && lookups==11 && probes==128);
+
+    tick=0u-100u; frame(TW_Bile,0,TW_Pills);
+    tick+=99; frame(TW_Bile,0,TW_Pills);
+    ++tick; frame(TW_Bile,0,TW_Pills);
+    frame(TW_Bile,0,TW_Pills);
+    tick+=99; frame(TW_Bile,0,TW_Pills);
+    assert(polls==13 && lookups==13 && probes==160);
+    ++tick; frame(TW_Bile,0,TW_Pills);
+    assert(polls==14 && lookups==14 && probes==176);
     assert(ItemHudMenuKey(0) && g_menuPage==kMenuPageCustomHudHub && saved==5);
 }
 '''

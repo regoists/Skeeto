@@ -10,16 +10,21 @@
 #include "bus/helpers/skeeto_player_info.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "bus/skeeto_feature_gate.h"
+#include "bus/skeeto_paint_pawn.h"
 #include "menu/shell/skeeto_menu_hud_preview.h"
 #include "menu/shell/skeeto_menu_page_ids.h"
 #include "shared/skeeto_runtime.h"
 #include <algorithm>
+#include <optional>
 
 ItemHudSettings g_itemHudSettings{};
 
 namespace {
 struct ItemSample {
-	DWORD at = 0;
+	std::optional<DWORD> at;
+	int local = 0;
+	int userid = -1;
+	int team = -1;
 	int nade = TW_None;
 	int kit = TW_None;
 	int pills = TW_None;
@@ -60,15 +65,25 @@ void ItemHudNudgeScreen(int dx, int dy) {
 static void ItemHudSample() {
 	constexpr DWORD interval = 100u;
 	const DWORD now = GetTickCount();
-	if (s_sample.at && now - s_sample.at < interval) return;
-	s_sample = {};
-	s_sample.at = now;
+	if (s_sample.at && now - *s_sample.at < interval) {
+		// Retire stale icons immediately without polling the inventory early.
+		if (s_sample.local && (s_sample.local != g_paintPawn.index.load(std::memory_order_relaxed)
+			|| s_sample.userid != g_localUserId
+			|| s_sample.team != g_paintPawn.team.load(std::memory_order_relaxed)
+			|| LocalIsSpectating()))
+			s_sample = {s_sample.at};
+		return;
+	}
+	s_sample = {now};
 	const int local = EngLocal();
 	if (local <= 0) return;
 	void* me = EntGet(local);
 	if (!EntReadable(me) || LocalIsSpectating()) return;
 	SurvivorGear gear;
-	ReadSurvivorGear(me, local, g_localUserId, gear, interval);
+	s_sample.local = local;
+	s_sample.userid = g_localUserId;
+	s_sample.team = g_paintPawn.team.load(std::memory_order_relaxed);
+	ReadSurvivorGear(me, local, s_sample.userid, gear, interval);
 	s_sample.nade = gear.nade;
 	s_sample.kit = gear.kit;
 	s_sample.pills = gear.pills;
