@@ -49,6 +49,7 @@ class MainUiReleaseRegressionTests(unittest.TestCase):
             compile_cpp([Path(__file__).with_name("test_mainui_friends.cpp")], exe,
                         flags=("/O2", "/MT", *CPP17), includes=[ROOT / "src/skeeto/core"])
             check_fixture(exe)
+            check_fixture(exe, "without-utils")
 
     def test_solo_play_does_not_force_expert_but_other_shortcuts_keep_it(self):
         solo = re.search(r'\bcase\s+108\s*:(.*?)\bbreak\s*;', self.actions, re.S)

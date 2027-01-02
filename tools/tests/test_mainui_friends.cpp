@@ -18,7 +18,7 @@
 static DWORD clockMs = 100;
 static int modules, contexts, counts, indices, games, names, images, uploads;
 static int roster = 20;
-static bool installed;
+static bool installed, withoutUtils;
 enum class Failure { None, Context, Count, Index, MissingPortrait, PortraitException };
 static Failure failure;
 static int attempts[32];
@@ -40,6 +40,8 @@ static void* Friends() {
     ++contexts;
     return failure == Failure::Context ? nullptr : &contexts;
 }
+static void* User() { return &installed; }
+static uint64_t SteamId(void* user) { assert(user == &installed); return 7; }
 static void* Utils() { return &images; }
 static int Count(void* f, int flags) {
     assert(f == &contexts && flags == 4);
@@ -87,7 +89,9 @@ static bool Rgba(void* utils, int image, unsigned char* pixels, int bytes) {
 static FARPROC Lookup(HMODULE api, const char* symbol) {
     assert(api == (HMODULE)&modules);
     if (!strcmp(symbol, "SteamAPI_SteamFriends_v017")) return (FARPROC)Friends;
-    if (!strcmp(symbol, "SteamAPI_SteamUtils_v010")) return (FARPROC)Utils;
+    if (!strcmp(symbol, "SteamAPI_SteamUtils_v010")) return withoutUtils ? nullptr : (FARPROC)Utils;
+    if (!strcmp(symbol, "SteamAPI_SteamUser_v021")) return (FARPROC)User;
+    if (!strcmp(symbol, "SteamAPI_ISteamUser_GetSteamID")) return (FARPROC)SteamId;
     if (!strcmp(symbol, "SteamAPI_ISteamFriends_GetFriendCount")) return (FARPROC)Count;
     if (!strcmp(symbol, "SteamAPI_ISteamFriends_GetFriendByIndex")) return (FARPROC)Index;
     if (!strcmp(symbol, "SteamAPI_ISteamFriends_GetFriendGamePlayed")) return (FARPROC)Game;
@@ -307,7 +311,26 @@ static void ClockBoundaries() {
     assert(images == portraits + 2);
 }
 
-int main() {
+static void ReportIdentity() {
+    const int before = images;
+    MainUiCareerReport report{};
+    strcpy_s(g_mainUiAvatarUri, "stale");
+    MainUiFillReportIdentity(&report);
+    assert(!strcmp(report.steamId, "7") && !strcmp(report.personaName, "Friend 7"));
+    if (withoutUtils) {
+        assert(images == before && !g_mainUiAvatarUri[0]);
+    } else {
+        assert(images == before + 1 && strstr(g_mainUiAvatarUri, "data:image/bmp;base64,") == g_mainUiAvatarUri);
+    }
+}
+
+int main(int argc, char** argv) {
+    if (argc > 1) {
+        assert(!strcmp(argv[1], "without-utils"));
+        installed = withoutUtils = true;
+        ReportIdentity();
+        return 0;
+    }
     ScanAndDisplay();
     clockMs = 0x80000100u;
     PortraitRecovery(Failure::MissingPortrait, 2000u);
@@ -316,4 +339,5 @@ int main() {
     ServiceRecovery(Failure::Count, 5000u);
     ServiceRecovery(Failure::Index, 30000u);
     ClockBoundaries();
+    ReportIdentity();
 }

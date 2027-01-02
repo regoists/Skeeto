@@ -286,7 +286,7 @@ void MainUiFillReportIdentity(MainUiCareerReport* out) {
 	__try {
 		void* user = steamUser();
 		void* fr = f.friends();
-		void* ut = f.utils();
+		void* ut = f.utils ? f.utils() : nullptr;
 		if (!user || !fr)
 			return;
 		const uint64_t sid = getSteamId(user);
