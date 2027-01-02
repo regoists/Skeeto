@@ -33,6 +33,7 @@ std::atomic_bool g_run{true};
 void* g_engine = slots;
 void* g_entlist = slots;
 bool g_optClientNoCorpseSi = false, g_optClientNoCorpseCi = false;
+bool g_optClientCorpseDissolve = false, g_optClientCorpseDissolveCi = false;
 int g_offHealthCommon = -1, g_offHealth = -1, g_offLifeStateCommon = -1, g_offLifeState = -1;
 int g_offOrigin = offsetof(Target, origin), g_offOriginCommon = offsetof(Target, origin);
 bool SkeetoFeaturesOn() { return true; }

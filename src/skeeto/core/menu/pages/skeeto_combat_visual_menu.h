@@ -5,7 +5,6 @@
 #include "view/skeeto_explosion_flash.h"
 #include "menu/shell/skeeto_menu_page.h"
 #include "clientux/system/skeeto_corpse_common.h"
-#include "clientux/system/skeeto_corpse_dissolve.h"
 #include "settings/skeeto_scan_outline_settings.h"
 #include "clientux/system/skeeto_spotlight.h"
 #include "shared/ui_ids/combat.generated.h"

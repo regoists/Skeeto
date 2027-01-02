@@ -7,8 +7,6 @@
 #include "clientux/listen/skeeto_silent_si.h"
 #include "clientux/system/skeeto_audio_modes.h"
 #include "clientux/system/skeeto_bot_names.h"
-#include "clientux/system/skeeto_corpse_common.h"
-#include "clientux/system/skeeto_corpse_dissolve.h"
 #include "clientux/system/skeeto_laser_round.h"
 #include "clientux/system/skeeto_no_corpse.h"
 #include "clientux/system/skeeto_sound_volume_defs.h"
@@ -89,7 +87,6 @@ void PumpDeferredSettings() {
 
 static void BeginSettingsLoad() {
 	HitFeedbackSettingsLoadBegin();
-	NoCorpseSettingsLoadBegin();
 	g_killFeedIconModeLoaded = false;
 	HudHideSettingsLoadBegin();
 	ElimHudSettingsLoadBegin();
@@ -183,14 +180,7 @@ static bool FinishSettingsLoad() {
 	HudHideFinishSettings();
 	for (int i = 0; i < kBotNameCount; ++i)
 		BotNameRefreshUtf8(i);
-	// Old single toggle (dissolve=1, no ci key) → both SI and CI/Witch on.
-	if (!NoCorpseHadDissolveCiKey() && g_optClientCorpseDissolve)
-		g_optClientCorpseDissolveCi = true;
-	// Pairwise mutex with no-corpse. Keep dissolve; leave file until user edits.
-	if (g_optClientCorpseDissolve && g_optClientNoCorpseSi)
-		g_optClientNoCorpseSi = false;
-	if (g_optClientCorpseDissolveCi && g_optClientNoCorpseCi)
-		g_optClientNoCorpseCi = false;
+	NoCorpseSettingsLoadEnd();
 	AudioModesFinishLoad();
 	return rewriteLegacyFeedback;
 }

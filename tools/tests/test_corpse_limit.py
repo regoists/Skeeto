@@ -3,7 +3,7 @@ import _fixture_paths
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from test_support.harness import compile_run, locate
+from test_support.harness import block, compile_run, locate
 
 
 PRELUDE = r"""
@@ -103,12 +103,48 @@ int main(){
 """
 
 
+def menu_actions():
+    combat = locate("skeeto_combat_visual_menu.cpp").read_text(encoding="utf-8-sig")
+    scan = locate("skeeto_interact_scan_menu.cpp").read_text(encoding="utf-8-sig")
+    actions = ""
+    for name, owner in (("CombatVisual", "combat_visual"), ("Dissolve", "interact_scan")):
+        header = locate(f"skeeto_{owner}_menu.h").read_text(encoding="utf-8-sig")
+        actions += block(header, rf"^enum class {name}MenuAction") + ";\n"
+    actions += ("static bool CombatKey(CombatVisualMenuAction action) {\n"
+                "struct Row { CombatVisualMenuAction action; } row{action}; const auto* item=&row;\n"
+                "switch(action) {\n")
+    actions += combat[combat.index("case CombatVisualMenuAction::ToggleNoCorpseSi:"):
+                      combat.index("case CombatVisualMenuAction::ToggleSteady:")] + "default: return false; } }\n"
+    dissolve = scan[scan.index("const DissolveMenuItem* item = DissolveMenuItemAt", scan.index("bool ClientUxScanMenuKey(")):]
+    actions += ("static bool DissolveKey(DissolveMenuAction action) {\n"
+                "struct Row { DissolveMenuAction action; } row{action}; const auto* item=&row; const int digit=1;\n")
+    return actions + dissolve[dissolve.index("switch (item->action)"):dissolve.index("\n\treturn false;")]
+
+
+def check_modes(folder):
+    clear = locate("skeeto_no_corpse.cpp").read_text(encoding="utf-8-sig")
+    dissolve = locate("skeeto_corpse_dissolve.cpp").read_text(encoding="utf-8-sig")
+    effects = locate("skeeto_corpse_dissolve_effects.cpp").read_text(encoding="utf-8-sig")
+    production = "\n".join((
+        clear[clear.index("bool g_optClientNoCorpseSi ="):clear.index("// Enemy corpse clear")],
+        dissolve[dissolve.index("bool g_optClientDissolveRagClean ="):dissolve.index("bool DissSiWanted()")],
+        *(line for line in effects.splitlines() if line.startswith("int g_optClientDissolve")),
+        next(line for line in dissolve.splitlines() if line.startswith("static constexpr DWORD kDissWitchDeferMs")),
+        clear[clear.index("static void ReleaseHiddenGroup("):],
+        block(dissolve, r"^void ClientUxDissolveRagCleanPump\("),
+        menu_actions(),
+    ))
+    fixture = Path(__file__).with_name("test_corpse_modes.cpp").read_text(encoding="utf-8-sig")
+    compile_run(fixture.replace("// @production", production), folder)
+
+
 def main():
     source = locate("skeeto_no_corpse.cpp").read_text(encoding="utf-8-sig")
     code = source[source.index("struct CorpseTrack {"):source.index("static bool CorpseSpecialName(")]
-    code += source[source.index("static void ScanClientRagdolls("):source.index('#include "settings/skeeto_settings_registry.h"')]
+    code += source[source.index("static void ScanClientRagdolls("):source.index("static void ReleaseHiddenGroup(")]
     with TemporaryDirectory(prefix="skeeto-corpse-limit-") as folder:
         compile_run(PRELUDE + code + CASES, Path(folder))
+        check_modes(Path(folder))
 
 
 if __name__ == "__main__":

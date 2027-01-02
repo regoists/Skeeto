@@ -47,22 +47,9 @@ bool CombatVisualMenuKey(int digit) {
 	if (!item) return false;
 	switch (item->action) {
 	case CombatVisualMenuAction::ToggleNoCorpseSi:
-		g_optClientNoCorpseSi = !g_optClientNoCorpseSi;
-		if (g_optClientNoCorpseSi) g_optClientCorpseDissolve = false;
-		Log("menu: clientNoCorpseSi=%d", g_optClientNoCorpseSi ? 1 : 0);
-		ClientUxApplyNoCorpseCvars(true);
-		if (!g_optClientNoCorpseSi) ClientUxDropNoCorpseKind(true);
-		if (!g_optClientNoCorpseSi && !g_optClientNoCorpseCi) ClientUxReleaseNoCorpseTracks();
-		SaveSettings();
-		EngClientCmd("play buttons/button14");
-		return true;
 	case CombatVisualMenuAction::ToggleNoCorpseCi:
-		g_optClientNoCorpseCi = !g_optClientNoCorpseCi;
-		if (g_optClientNoCorpseCi) g_optClientCorpseDissolveCi = false;
-		Log("menu: clientNoCorpseCi=%d", g_optClientNoCorpseCi ? 1 : 0);
-		ClientUxApplyNoCorpseCvars(true);
-		if (!g_optClientNoCorpseCi) ClientUxDropNoCorpseKind(false);
-		if (!g_optClientNoCorpseSi && !g_optClientNoCorpseCi) ClientUxReleaseNoCorpseTracks();
+		ClientUxToggleNoCorpse(item->action == CombatVisualMenuAction::ToggleNoCorpseSi
+			? CorpseGroup::Special : CorpseGroup::Common);
 		SaveSettings();
 		EngClientCmd("play buttons/button14");
 		return true;
