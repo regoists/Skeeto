@@ -267,26 +267,6 @@ int main() {
 }
 '''
 
-XHAIR = r'''
-#include <Windows.h>
-#include <atomic>
-#include <cassert>
-static std::atomic_bool g_run{true}, g_xhairBoundaryReset{false};
-static DWORD g_paintTid=0; static int samples=0;
-static void OverlayUiPostSync() {}
-static void ReachAnimRefreshSuppress() { ++samples; }
-static bool SkeetoXhairSuppressed() { return false; }
-void XhairTick();
-PRODUCTION
-int main() {
-    g_paintTid=GetCurrentThreadId();
-    ReachAnimRefreshSuppress(); XhairTickAfterReachSample(true); assert(samples==1);
-    XhairTickAfterReachSample(false); assert(samples==1);
-    XhairTick(); assert(samples==2); // menu / command callers still refresh
-}
-'''
-
-
 RENDER_PROBE = r'''
 #include <Windows.h>
 #include <cassert>
@@ -352,10 +332,38 @@ def run(work, name, source, extra=()):
     check_fixture(exe)
 
 
+def check_crosshair(work, bus):
+    xhair = locate("skeeto_xhair_runtime.cpp").read_text(encoding="utf-8-sig")
+    sight = locate("skeeto_xhair_menu.cpp").read_text(encoding="utf-8-sig")
+    overlay = locate("skeeto_overlay_hud_menu.cpp").read_text(encoding="utf-8-sig")
+
+    def runtime(name):
+        return block(xhair, rf"^(?:static )?(?:bool|void) {name}\(")
+
+    level = block(bus, r"^void __fastcall Hooked_LevelInitPreEntity\(")
+    assert "XhairOnLevelInit();" in level
+    action = block(overlay, r"^bool OverlayHudHubMenuKey\(")
+    action = action.split("case OverlayHudEditAction::ToggleReloadHideXhair:", 1)[1].split("break;", 1)[0]
+    production = "\n".join((
+        xhair[xhair.index("static std::atomic_bool g_xhairWantShown"):xhair.index("static DWORD g_hudLayerRetryAt")],
+        xhair[xhair.index("static constexpr int kReachLogLimit"):xhair.index("struct ReachSeqInfo")],
+        runtime("XhairOnLevelInit"), runtime("XhairExtendSceneHide"), runtime("XhairOnReachSettingChanged"),
+        runtime("XhairResetWindowOnBoundary"), runtime("XhairHideNow"), runtime("XhairKeepHiddenWhileLoading"),
+        runtime("SkeetoXhairSuppressed"), runtime("ReachAnimRefreshSuppress"), runtime("ReloadOverlayRefreshXhairSuppress"),
+        xhair[xhair.index("static bool s_spreadPrepared"):xhair.index("void XhairShutdown()")],
+        runtime("XhairShutdown"),
+        block(sight, r"^static void XhairToggleHideOnReachFromMenu\("),
+        "static void ToggleReloadHide() {" + action + "}",
+    ))
+    write_cpp(work / "xhair_runtime.inc", production)
+    exe = work / "xhair.exe"
+    compile_cpp([Path(__file__).with_name("test_xhair_suppression.cpp")], exe, flags=CPP17, includes=[work, CORE])
+    check_fixture(exe)
+
+
 def main():
     bus = CLIENT_RUNTIME.read_text(encoding="utf-8-sig")
     bridge = locate("skeeto_mainui_background.cpp").read_text(encoding="utf-8-sig")
-    xhair = locate("skeeto_xhair_runtime.cpp").read_text(encoding="utf-8-sig")
     background = "\n".join(block(bridge, pattern) for pattern in (
         r"^static bool BackgroundCoreWanted\(\) \{", r"^static bool BackgroundEnsureInitialized\(\) \{",
         r"^void BackgroundApplyConfig\(\) \{", r"^void BackgroundLifecyclePump\(\) \{"))
@@ -367,8 +375,6 @@ def main():
     load_head = load[load.index("\tchar path[MAX_PATH]{};"):load.index("\tHitFeedbackSettingsLoadBegin();")]
     partial = load[load.index("\tsettings.Close();"):load.index("\tif (OverlayHudSettingsLoadEnd())")]
     rewrite = load[load.index("\tif (!settings.ReadFailed()"):load.index("\tif (g_chapStatsSettings.enabled")]
-    tick = xhair[xhair.index("enum class XhairFrame"):]
-    tick = tick[:tick.index("\tconst bool reachHidesXhair")] + "}\n"
     paint = bus[bus.index("\tFeedbackCatalogPump();\n\tReachAnimRefreshSuppress();"):]
     assert "\n\tXhairTickAfterReachSample((mode & kPaintInGamePanels) != 0);" in paint[:500] and "\n\tXhairTick();" not in paint[:500]
     heartbeat = block(bus, r"^\s*if \(\+\+tick % 200 == 0 && g_paintInGame.load\([^\{]+?\{")
@@ -383,9 +389,8 @@ def main():
         run(work, "partial", PARTIAL.replace("LOAD_HEAD", load_head).replace(
             "LOAD_PARTIAL", partial + rewrite),
             [locate("skeeto_settings_file_save.cpp")])
-        run(work, "xhair", XHAIR.replace(
-            "PRODUCTION", tick))
-    print("PASS background handoff, server hook ownership, settings preservation, single reach sample")
+        check_crosshair(work, bus)
+    print("PASS background handoff, server hook ownership, settings preservation, crosshair sampling and lifecycle")
 
 
 if __name__ == "__main__":

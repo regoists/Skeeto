@@ -1,6 +1,7 @@
 #include "hud/world/skeeto_rescue_notice.h"
 #include "hud/world/skeeto_world_notice.h"
 #include "view/skeeto_explosion_flash.h"
+#include "view/skeeto_xhair_runtime.h"
 #include "hud/team/skeeto_idle_swap_hud.h"
 #include "macro/skeeto_macro.h"
 #include "clientux/combat/skeeto_damage_kill_hud.h"

@@ -2,7 +2,7 @@
 #include "shared/ui_ids/hud.generated.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
-#include "bus/skeeto_hub_menu_externs.h"
+#include "view/skeeto_xhair_runtime.h"
 
 static const OverlayHudRootMenuItem kOverlayHudRootMenuItems[] = {
 	{ OverlayHudRootAction::OpenAmmoArc, kMenuPageOverlayAmmo, UiId::OverlayHudAmmoEntry, L"[1] 弹药弧 【进入设置】",
@@ -111,7 +111,7 @@ bool OverlayHudHubMenuKey(int digit) {
 			return MenuSelectChoice(digit);
 		case OverlayHudEditAction::ToggleReloadHideXhair:
 			g_overlayHudSettings.reload.hideCrosshair = !g_overlayHudSettings.reload.hideCrosshair;
-			if (!g_overlayHudSettings.reload.hideCrosshair) g_reloadOverlaySuppressXhair = false;
+			if (!g_overlayHudSettings.reload.hideCrosshair) ReloadOverlayRefreshXhairSuppress();
 			break;
 		case OverlayHudEditAction::ToggleAmmoText:
 			g_overlayHudSettings.ammo.showText = !g_overlayHudSettings.ammo.showText;

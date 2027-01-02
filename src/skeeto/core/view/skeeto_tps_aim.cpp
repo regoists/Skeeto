@@ -2,6 +2,7 @@
 #include "view/skeeto_client_mode_layout.h"
 #include "settings/skeeto_settings_save_schedule.h"
 #include "view/skeeto_tps_aim_externs.h"
+#include "view/skeeto_xhair_runtime.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "menu/shell/skeeto_menu_pages.h"
 #include "menu/shell/skeeto_menu_page.h"

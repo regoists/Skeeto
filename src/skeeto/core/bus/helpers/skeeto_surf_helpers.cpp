@@ -1205,16 +1205,13 @@ void SurfDrawArc(int cx, int cy, int r, float a0, float a1, int segs, int rr, in
 #include "menu/shell/skeeto_menu_layout.h"
 #include "view/skeeto_xhair_style.h"
 #include "view/skeeto_xhair_surface.h"
+#include "view/skeeto_xhair_runtime.h"
 #include "view/skeeto_tps_aim.h"
 #include <atomic>
 
 extern std::atomic_bool g_run;
 extern void* g_engine;
 extern bool g_hudPostMissionQuiet;
-extern std::atomic_bool g_xhairHideScene;
-extern XhairSettings g_xhairSettings;
-
-bool SkeetoXhairSuppressed();
 
 void SurfColorSwatch(int x, int y, int w, int h, COLORREF fill) {
 	if (w < 4 || h < 4) return;

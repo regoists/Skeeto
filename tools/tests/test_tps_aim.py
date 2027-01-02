@@ -405,7 +405,7 @@ def run():
     source += "static void PaintCenter() {\n" + host[first:host.index("SurfDrawThirdPersonAimMarker();", first)] + "}\n"
     source += """static void SyncCenter(bool suite, bool tpsCenter, bool thirdFix=false, XhairFrame frame=XhairFrame::World) {
         const bool feat=true,ingame=true,hideScene=false,transitionQuiet=false;
-        const bool gameUiVisible=false,localAlive=true,reachHidesXhair=false;
+        const bool gameUiVisible=false,localAlive=true,actionSuppressed=false;
         g_tpsAimCenterVisible.store(tpsCenter);
     """
     source += xhair_tick[xhair_tick.index("if (frame == XhairFrame::World) s_spreadPrepared"):].splitlines()[0] + "\n"

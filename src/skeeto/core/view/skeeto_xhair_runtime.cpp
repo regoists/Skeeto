@@ -29,6 +29,9 @@
 static std::atomic_bool g_xhairWantShown{ false };
 static std::atomic_bool g_xhairRedraw{ false };
 static std::atomic_bool g_xhairBoundaryReset{ false };
+std::atomic_bool g_xhairHideScene{ false };
+static DWORD g_xhairHideUntil = 0;
+static bool g_reloadOverlaySuppressXhair = false;
 
 static std::atomic_bool g_hudLayerWantShown{ false };
 static DWORD g_hudLayerRetryAt = 0; // Paint thread only; failed thread start backoff
@@ -223,19 +226,28 @@ void XhairNotifyChanged() {
 	OverlayUiPostSync();
 }
 
-void XhairHideNow() {
+// Each new map starts a fresh hold. Loading and disconnect signals can
+// only extend the current deadline.
+void XhairOnLevelInit() {
+	g_xhairHideUntil = GetTickCount() + 400;
 	g_xhairHideScene.store(true, std::memory_order_relaxed);
-	XhairResetWindowOnBoundary();
-	const DWORD until = GetTickCount() + 2800;
+}
+
+static void XhairExtendSceneHide(DWORD delay) {
+	const DWORD until = GetTickCount() + delay;
 	if (until > g_xhairHideUntil)
 		g_xhairHideUntil = until;
 }
 
+void XhairHideNow() {
+	g_xhairHideScene.store(true, std::memory_order_relaxed);
+	XhairResetWindowOnBoundary();
+	XhairExtendSceneHide(2800);
+}
+
 static void XhairKeepHiddenWhileLoading() {
 	g_xhairHideScene.store(true, std::memory_order_relaxed);
-	const DWORD until = GetTickCount() + 500;
-	if (until > g_xhairHideUntil)
-		g_xhairHideUntil = until;
+	XhairExtendSceneHide(500);
 }
 
 void HudLayerTick() {
@@ -287,6 +299,10 @@ static int g_reachHdrOff = -1;
 static const uint8_t* (__thiscall* g_reachSeqdescFn)(void*, int) = nullptr;
 static int g_offVmLayerSeq = -1;
 static int g_offVmLayerStart = -1;
+static constexpr int kReachLogLimit = 64;
+static int g_reachLogLeft = kReachLogLimit;
+static bool g_reachAnimSuppress = false;
+static DWORD g_reachAnimHoldUntil = 0;
 static int g_reachLastMainSeq = -2;
 static int g_reachLastLayerSeq = -2;
 static int g_reachLastHit = -1;
@@ -524,6 +540,17 @@ bool SkeetoXhairSuppressed() {
 	return g_reachAnimSuppress || g_reloadOverlaySuppressXhair;
 }
 
+// Disabling takes effect before the next Paint. Sequence history is reset
+// by the disabled sample, so a quick off/on does not replay the last edge.
+void XhairOnReachSettingChanged() {
+	if (g_xhairSettings.hideOnReach) {
+		g_reachLogLeft = kReachLogLimit;
+	} else {
+		g_reachAnimSuppress = false;
+		g_reachAnimHoldUntil = 0;
+	}
+}
+
 void ReachAnimRefreshSuppress() {
 	g_reachAnimSuppress = false;
 	if (!g_xhairSettings.hideOnReach) {
@@ -663,7 +690,7 @@ static void XhairUpdate(XhairFrame frame) {
 	if (g_xhairBoundaryReset.load(std::memory_order_acquire))
 		OverlayUiPostSync();
 	if (frame == XhairFrame::Input) ReachAnimRefreshSuppress();
-	const bool reachHidesXhair = SkeetoXhairSuppressed();
+	const bool actionSuppressed = SkeetoXhairSuppressed();
 	if (frame == XhairFrame::World) s_spreadPrepared = false;
 	// Suite reticle stays on from its own switch. Other Skeeto crosshairs keep
 	// their own Wanted paths and must not demote or be demoted by the suite.
@@ -724,18 +751,18 @@ static void XhairUpdate(XhairFrame frame) {
 	const bool thirdFix = g_xhairSettings.thirdPersonEnabled && XhairThirdPersonActive();
 	const bool tpsCenter=TpsAimCenterOverlayActive();
 	const bool centerVisible = feat && ingame && !hideScene && !loading && !transitionQuiet
-		&& !gameUiVisible && localAlive && !thirdFix && !reachHidesXhair;
+		&& !gameUiVisible && localAlive && !thirdFix && !actionSuppressed;
 	const bool wantSuite = suite && centerVisible && HudSuitesReplacingWeapon();
 	// TPS draws the static sight itself. Suite sights already use the same screen center in both views.
 	const bool wantOverlay = g_xhairSettings.enabled && centerVisible && !tpsCenter;
 	const bool wantRing = feat && g_xhairSettings.ringEnabled && ingame && !hideScene && !loading
 		&& !transitionQuiet && !gameUiVisible && !thirdFix
-		&& !reachHidesXhair;
+		&& !actionSuppressed;
 	// The dynamic ring owns the stock crosshair continuously. The third-person marker owns it only
 	// while third person is active; first person restores the user's normal crosshair state.
 	const bool wantCustom = feat && ingame && !hideScene && !loading
 		&& !transitionQuiet && !gameUiVisible && (g_xhairSettings.ringEnabled || thirdFix || tpsCenter)
-		&& !reachHidesXhair;
+		&& !actionSuppressed;
 
 	HWND fg = GetForegroundWindow();
 	const HWND xhairWindow = XhairWindowHandle();
@@ -815,9 +842,3 @@ void XhairShutdown() {
 	g_hudLayerWantShown.store(false, std::memory_order_release);
 	OverlayUiShutdown();
 }
-
-
-
-
-
-// Forward decls — defined later
