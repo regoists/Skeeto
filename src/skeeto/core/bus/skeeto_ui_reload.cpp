@@ -1,5 +1,6 @@
 #include "bus/skeeto_ui_reload.h"
 #include "hud/world/skeeto_world_notice.h"
+#include "hud/world/skeeto_director_phase_hud.h"
 #include "bus/skeeto_ui_reload_bus_externs.h"
 #include "hud/shared/skeeto_status_fonts.h"
 #include "settings/skeeto_menu_shell_settings.h"
@@ -36,6 +37,9 @@
 #include "hud/team/skeeto_team_world_hud.h"
 #include "clientux/combat/skeeto_stagger_hud.h"
 
+static bool g_sktUiReloadRequest = false;
+static bool g_sktUiVideoRequest = false;
+static DWORD g_sktUiReloadNoticeUntil = 0;
 static DWORD g_sktUiReloadAt = 0;
 static DWORD g_sktUiWatchQuietUntil = 0;
 static int g_sktUiVideoPhase = 0;
@@ -45,6 +49,18 @@ static int g_sktUiVideoWindowed = 1;
 static DWORD g_sktUiVideoAt = 0;
 static int g_sktUiVideoSoftLeft = 0;
 static DWORD g_sktUiVideoSoftAt = 0;
+
+void SktUiRequestReload() {
+	g_sktUiReloadRequest = true;
+}
+
+void SktUiRequestVideoReload() {
+	g_sktUiVideoRequest = true;
+}
+
+bool SktUiReloadNoticeActive() {
+	return g_sktUiReloadNoticeUntil && (LONG)(GetTickCount() - g_sktUiReloadNoticeUntil) < 0;
+}
 
 static void SktUiRebindHudMats() {
 	if (!g_surf || g_hudMatN <= 0) return;
@@ -148,7 +164,7 @@ static void SktUiDropAllFonts() {
 	WitchStartleHudInvalidateFont();
 	InteractHudDropFont();
 	KillStreakHudInvalidateFont();
-	g_dirPhaseFontId = 0;
+	DirectorPhaseHudInvalidateFont();
 	StaggerHudInvalidateFont();
 	TeamHudInvalidateFonts();
 	TeamWorldHudInvalidateFonts();

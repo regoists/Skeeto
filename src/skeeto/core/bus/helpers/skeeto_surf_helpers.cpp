@@ -788,8 +788,6 @@ unsigned long SurfAcquireWorldNamesFont(int tall, int* linePx) {
 	return font;
 }
 
-DWORD g_sktUiReloadNoticeUntil = 0;
-
 static void SurfHudMatQuerySize(int texId, int* tw, int* th);
 
 static unsigned HudMatNameHash(const char* s) {

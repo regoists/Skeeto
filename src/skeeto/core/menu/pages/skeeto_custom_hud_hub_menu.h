@@ -6,6 +6,7 @@
 #include "settings/skeeto_hud_visibility.h"
 #include "hud/shared/skeeto_hud_layout.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "bus/skeeto_ui_reload.h"
 #include "menu/shell/skeeto_menu_navigate.h"
 #include "menu/shell/skeeto_menu_layout.h"
 #include "tab/skeeto_tab_input.h"
@@ -352,10 +353,6 @@ void HudSteamAvatarMenuPaint(Line line, Rule rule, Footer footerNav, COLORREF cT
 	footerNav();
 }
 
-extern DWORD g_sktUiReloadNoticeUntil;
-extern bool g_sktUiReloadRequest;
-extern bool g_sktUiVideoRequest;
-
 static constexpr UiTextList<7> kHudGroupTitles = {{
 	{UiId::HudGroupDisplay, L"全局与显示"},
 	{UiId::HudGroupSurvivors, L"生还者与救援"},
@@ -389,8 +386,7 @@ void CustomHudHubMenuPaint(Line line, Rule rule, Footer footerNav, Pager pageNav
 		const wchar_t* desc = UiText(item.descId, item.desc);
 		switch (item.action) {
 		case CustomHudMenuAction::ReloadUi: {
-			const bool reloaded = g_sktUiReloadNoticeUntil
-				&& (LONG)(GetTickCount() - g_sktUiReloadNoticeUntil) < 0;
+			const bool reloaded = SktUiReloadNoticeActive();
 			if (reloaded)
 				swprintf_s(buf, 192, UiText(UiId::SktUiReloadRow, L"[%d] %s  【已重载】"), i - start + 1, name);
 			else

@@ -1,4 +1,5 @@
 #include "bus/commands/skeeto_skcmd_helpers.h"
+#include "bus/skeeto_ui_reload.h"
 #include "bus/helpers/skeeto_engine_commands.h"
 #include "settings/skeeto_settings_save_schedule.h"
 #include "bus/commands/skeeto_skcmd_nav_bus_externs.h"
@@ -95,10 +96,10 @@ void SkCmd_NavigationGoal(int* cmd) {
 	}
 }
 void SkCmd_UiReload(int*) {
-	g_sktUiReloadRequest = true;
+	SktUiRequestReload();
 }
 void SkCmd_UiVideomodeReload(int*) {
-	g_sktUiVideoRequest = true;
+	SktUiRequestVideoReload();
 }
 void SkCmd_SupplyScan(int*) {
 	if (!g_optSupplyScan) return;
