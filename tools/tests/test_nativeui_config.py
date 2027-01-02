@@ -10,7 +10,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 from skeeto_core_paths import CORE, locate
-from test_support.harness import CPP17, compile_cpp
+from test_support.harness import CPP17, block, compile_cpp, write_cpp
 
 HEADER = locate("skeeto_nativeui_config.h")
 
@@ -76,6 +76,9 @@ static int Step(int target,sknativeui::Field field,int delta,bool clicked) {
     NativeUiMenuStep(target,index,delta,clicked);
     return index%kMenuItemsPerPage+1;
 }
+#ifdef _MSC_VER
+void TestNativeUiPaint();
+#endif
 int main() {
     using namespace sknativeui;
     const Field alphaFields[]={BgAlpha,InputBgAlpha};
@@ -210,6 +213,9 @@ int main() {
     assert(r.x==0 && r.y==0 && r.w==1280 && r.h==720);
     assert(Pack(0x112233, 100) == 0xff332211u);
     assert(Pack(0x112233, 0) == 0x00332211u);
+#ifdef _MSC_VER
+    TestNativeUiPaint();
+#endif
 }
 '''
     with tempfile.TemporaryDirectory(prefix="skeeto-nativeui-") as directory:
@@ -222,7 +228,14 @@ int main() {
         commands = locate("skeeto_nativeui_commands.cpp")
         fields = locate("skeeto_settings_fields.cpp")
         if os.name == "nt":
-            compile_cpp([cpp, state, commands, registry, fields], exe, flags=CPP17, includes=[CORE])
+            runtime = locate("skeeto_nativeui_runtime.cpp").read_text(encoding="utf-8-sig")
+            types = runtime[runtime.index("enum Role {"):runtime.index("static const char* kFaces")]
+            write_cpp(cpp.parent / "nativeui_targets.inc", types)
+            write_cpp(cpp.parent / "nativeui_tick.inc", block(runtime, r"^static void TickTarget\("))
+            write_cpp(cpp.parent / "nativeui_pump.inc", block(runtime, r"^void NativeUiPaintPump\("))
+            paint = Path(__file__).with_name("test_nativeui_paint.cpp")
+            compile_cpp([cpp, state, commands, registry, fields, paint], exe,
+                        flags=CPP17, includes=[CORE, cpp.parent])
         else:
             compiler = shutil.which("g++") or shutil.which("clang++")
             assert compiler, "C++ compiler required"

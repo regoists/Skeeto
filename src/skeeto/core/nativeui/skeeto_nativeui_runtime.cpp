@@ -335,11 +335,13 @@ static void ChatCvars(Target& s,const Config& c,bool enabled,bool changed) {
     }
 }
 static void TickTarget(int target,unsigned wanted,unsigned revision,int sw,int sh,DWORD now,const std::atomic<DWORD>& mapEntryAt) {
-    Target& s=g_targets[target];const Config c=NativeUiConfig(target);
+    Target& s=g_targets[target];
     const bool enabled=(wanted&(1u<<target))!=0;
+    // Keep the final restore, but don't take the shared config lock for an idle target.
+    if(!enabled && !s.wasEnabled)return;
+    const Config c=NativeUiConfig(target);
     const DWORD epoch=mapEntryAt.load(std::memory_order_relaxed);
     const bool changed=revision!=s.revision || sw!=s.sw || sh!=s.sh || enabled!=s.wasEnabled || (!target && epoch!=s.mapEpoch);
-    if(!enabled && !s.wasEnabled)return;
     const HMODULE module=GetModuleHandleA(target?"gameui.dll":"client.dll");
     if(s.module && s.module!=module){
         s.count=0;s.resolved=false;s.abiUnsupported=s.cvarUnsupported=false;s.richFont=s.entryFont=s.setString=s.frameScheme=s.setAlpha=nullptr;s.searchAt=0;
