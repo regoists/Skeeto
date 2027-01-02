@@ -21,8 +21,10 @@ void AudioToggleDspLock() {
 
 void AudioToggleGunFeel() {
 	g_optGunFeel = !g_optGunFeel;
-	if (g_optGunFeel) g_optClientDspLock = false;
-	else GunFeelStop();
+	if (g_optGunFeel) {
+		g_optClientDspLock = false;
+		GunFeelStart();
+	} else GunFeelStop();
 }
 
 void AudioToggleGunReverb() {

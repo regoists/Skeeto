@@ -488,6 +488,22 @@ bool ClientUxIsShotgunKind(int kind) {
 	return kind == TW_Pump || kind == TW_Chrome || kind == TW_Auto || kind == TW_Spas;
 }
 
+struct LocalShotSampler {
+	DWORD sampledAt = 0;
+	int weapon = 0;
+	int clip = -1;
+	bool reloadSuppressed = false;
+};
+
+static LocalShotSampler g_shotSampler{};
+
+// World boundaries retire the shared baseline. Toggling an individual
+// sound effect must not hide a real shot from the remaining consumers.
+void ClientUxResetShotCues() {
+	g_shotSampler = {};
+	GunFeelStop();
+}
+
 void ClientUxLowAmmoPaintTick() {
 	if ((!g_optClientLowAmmoSound && !g_optClientEmptyMagSound && !g_optClientShellImpact && !g_optGunReverb && !g_optGunFeel)
 		|| !SkeetoFeaturesOn()) return;
@@ -498,22 +514,14 @@ void ClientUxLowAmmoPaintTick() {
 	// tick/weapon fire rate while avoiding repeated entity/class/ammo reads on
 	// adjacent Paints. A long pause (loading, hitch, disable/re-enable) establishes
 	// a fresh baseline so accumulated changes cannot produce a false click/shell.
-	static DWORD s_lastSampleAt = 0;
-	static int s_lastWep = 0;
-	static int s_lastClip = -1;
-	static bool s_reloadSuppress = false;
 	const DWORD now = GetTickCount();
-	if (s_lastSampleAt) {
-		const DWORD elapsed = now - s_lastSampleAt;
+	if (g_shotSampler.sampledAt) {
+		const DWORD elapsed = now - g_shotSampler.sampledAt;
 		if (elapsed < 8u)
 			return;
-		if (elapsed > 250u) {
-			s_lastWep = 0;
-			s_lastClip = -1;
-			s_reloadSuppress = false;
-		}
+		if (elapsed > 250u) g_shotSampler = {};
 	}
-	s_lastSampleAt = now;
+	g_shotSampler.sampledAt = now;
 	const int local = EngLocal();
 	if (local <= 0) return;
 	void* me = EntGet(local);
@@ -532,23 +540,23 @@ void ClientUxLowAmmoPaintTick() {
 	ReadWeaponAmmo(me, wepIdx, kind, &clip, nullptr);
 	if (clip < 0) return;
 
-	if (wepIdx != s_lastWep) {
-		s_lastWep = wepIdx;
-		s_lastClip = clip;
-		s_reloadSuppress = false;
+	if (wepIdx != g_shotSampler.weapon) {
+		g_shotSampler.weapon = wepIdx;
+		g_shotSampler.clip = clip;
+		g_shotSampler.reloadSuppressed = false;
 		return;
 	}
 
 	const bool reloading = ClientUxWeaponInReload(wepIdx);
 	const bool shotgun = ClientUxIsShotgunKind(kind);
 	if (reloading && !shotgun)
-		s_reloadSuppress = true;
+		g_shotSampler.reloadSuppressed = true;
 
-	if (s_lastClip >= 0 && clip < s_lastClip) {
-		const int drop = s_lastClip - clip;
+	if (g_shotSampler.clip >= 0 && clip < g_shotSampler.clip) {
+		const int drop = g_shotSampler.clip - clip;
 		// Magazine reload can zero the clip first. Shotguns only add shells, and
 		// their reload bit can remain set on the shot which interrupts reloading.
-		const bool reloadLike = drop > 1 || (!shotgun && (reloading || s_reloadSuppress));
+		const bool reloadLike = drop > 1 || (!shotgun && (reloading || g_shotSampler.reloadSuppressed));
 		if (!reloadLike && drop == 1) {
 			if (g_optClientEmptyMagSound && clip == 0) {
 				const char* snd = ClientUxDryfireSoundForKind(kind);
@@ -565,16 +573,16 @@ void ClientUxLowAmmoPaintTick() {
 			if (g_optGunReverb) ScriptExtrasOnLocalShot();
 			if (g_optGunFeel) GunFeelOnLocalShot();
 		} else if (drop > 1 || reloading) {
-			s_reloadSuppress = true;
+			g_shotSampler.reloadSuppressed = true;
 		}
 	}
 
-	if (s_reloadSuppress && clip > s_lastClip)
-		s_reloadSuppress = false;
-	if (s_reloadSuppress && !reloading && clip > 0 && s_lastClip <= 0)
-		s_reloadSuppress = false;
+	if (g_shotSampler.reloadSuppressed && clip > g_shotSampler.clip)
+		g_shotSampler.reloadSuppressed = false;
+	if (g_shotSampler.reloadSuppressed && !reloading && clip > 0 && g_shotSampler.clip <= 0)
+		g_shotSampler.reloadSuppressed = false;
 
-	s_lastClip = clip;
+	g_shotSampler.clip = clip;
 }
 
 #include "settings/skeeto_settings_registry.h"

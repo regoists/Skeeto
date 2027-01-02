@@ -89,8 +89,8 @@ static void Foreign(const void*,void*,void*){}
 static bool SoundVolumesWanted(){return false;}
 static bool IdleFlashMuteActive(){return false;}
 static bool SafeMusicHookWanted(){return false;}
-static bool g_optGunFeel=false;
-static void GunFeelNoteGunfire(const char*){}
+static unsigned GunFeelCaptureSession(){return 0;}
+static void GunFeelNoteGunfire(unsigned, const char*){assert(false);}
 static bool SafeMusicReplaceStockSample(const char*){return false;}
 static bool IsFlashlightSample(const char*){return false;}
 static float ScaleClassifiedSoundVolume(const char*,float v){return v;}

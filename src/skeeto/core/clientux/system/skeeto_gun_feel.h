@@ -10,10 +10,12 @@ struct GunFeelSettings {
 
 extern GunFeelSettings g_gunFeel;
 
-// The audio hook supplies a normalized, classified gunfire path.
-void GunFeelPublishSample(const char* sample);
+// Snapshot before resolving the sound name. Zero means no sampling.
+unsigned GunFeelCaptureSession();
+void GunFeelPublishSample(unsigned session, const char* sample);
 
 // Paint owns shot detection, delayed playback and cancellation.
+void GunFeelStart();
 void GunFeelPump();
 void GunFeelOnLocalShot();
 void GunFeelStop();

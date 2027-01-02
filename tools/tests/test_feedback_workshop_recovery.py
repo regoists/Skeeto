@@ -74,6 +74,8 @@ static int g_engineGlobEmptyTries = 0;
 static unsigned g_gamePathHash = 0, g_engineGlobAtPath = 0;
 static bool StyleIdTokenOk(const char* id){if(!id||!id[0])return false;for(int n=0;id[n];++n){if(n>=40)return false;unsigned char c=(unsigned char)id[n];if(!isalnum(c)&&c!='_'&&c!='-')return false;}return true;}
 static void CfXhairBoundaryReset(){}
+static void ClientUxResetShotCues(){}
+static void NetGraphHudClearSample(){}
 static void HitFeedbackClearOnMapBoundary(){}
 static void SiHealthResetCombatCache(){}
 static void TeamHudResetSurvivorSetCache(){}

@@ -13,6 +13,7 @@
 #include <cstring>
 #include <string>
 #include <vector>
+#include <thread>
 
 static DWORD now = 1000;
 static bool playing = true, loading, features = true;
@@ -33,7 +34,42 @@ bool EngEmitLocalSfxBus(const char* sample, float volume, SfxEmitBus bus, int pi
     return true;
 }
 
-#define GetTickCount() (::now)
+// Exercise the production clip detector with a stable weapon and a mutable clip.
+void* g_engine = &playing;
+static bool g_optClientLowAmmoSound, g_optClientEmptyMagSound, g_optClientShellImpact;
+static int clipCount = 7, activeWeapon = 3, lowClicks, emptyClicks;
+static int g_offActiveWeapon = 0;
+int EngLocal() { return 1; }
+static void* EntGet(int) { return &activeWeapon; }
+static bool EntReadable(void*) { return true; }
+static int EntIndexFromHandle(int handle) { return handle; }
+static bool EntNetworkable(int) { return true; }
+static const char* EntNetClassName(int) { return "rifle"; }
+static bool ClientUxWeaponLowAmmoExcluded(const char*) { return false; }
+static int WeaponKindAtEntity(int, const char*) { return 1; }
+static bool WeaponUsesPrimaryOrSideSlot(int) { return true; }
+static void ReadWeaponAmmo(void*, int, int, int* value, void*) { *value = clipCount; }
+static bool ClientUxWeaponInReload(int) { return false; }
+static bool ClientUxIsShotgunKind(int) { return false; }
+static const char* ClientUxDryfireSoundForKind(int) { return "empty"; }
+static void ClientUxPlayGamesound(const char*) { ++emptyClicks; }
+static bool ClientUxLowAmmoShouldClick(int, int) { return true; }
+static void ClientUxPlayLowAmmoClick() { ++lowClicks; }
+static bool ClientUxShellImpactParamsForKind(int, int*, float*) { return false; }
+static void ClientUxQueueSisShell(int, float) { assert(false); }
+static void ScriptExtrasOnLocalShot() { assert(false); }
+
+// Pause a hook after its private copy, before it attempts publication.
+static HANDLE copied, resume;
+static thread_local bool holdWriter;
+static DWORD Clock() {
+    if (holdWriter) {
+        SetEvent(copied);
+        assert(WaitForSingleObject(resume, 5000) == WAIT_OBJECT_0);
+    }
+    return now;
+}
+#define GetTickCount() Clock()
 #include "clientux/system/skeeto_gun_feel.cpp"
 #include "gun_feel_inputs.h"
 #undef GetTickCount
@@ -42,6 +78,83 @@ static void expect(const char* sample, float volume, int pitch) {
     assert(played.size() == 1 && played[0].sample == sample);
     assert(std::abs(played[0].volume - volume) < .00001f && played[0].pitch == pitch);
     played.clear();
+}
+
+static void checkHandoff(const char* pistol, const char* rifle) {
+    AudioToggleGunFeel();
+    copied = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    resume = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    assert(copied && resume);
+    for (bool cancel : {false, true}) {
+        const auto session = GunFeelCaptureSession();
+        std::thread writer([=] {
+            holdWriter = true;
+            GunFeelNoteGunfire(session, pistol);
+        });
+        assert(WaitForSingleObject(copied, 5000) == WAIT_OBJECT_0);
+        assert(!g_sampleBusy.test_and_set()); // another callback owns the shared sample
+        GunFeelNoteGunfire(session, rifle);
+        GunFeelOnLocalShot();
+        assert(played.empty());
+        g_sampleBusy.clear();
+        if (cancel) {
+            AudioToggleGunFeel();
+            assert(!GunFeelCaptureSession());
+            AudioToggleGunFeel();
+            assert(GunFeelCaptureSession() && GunFeelCaptureSession() != session);
+        }
+        SetEvent(resume);
+        writer.join();
+        GunFeelPump();
+        if (!cancel) expect(pistol, .55f, 168);
+        else {
+            GunFeelOnLocalShot();
+            assert(played.empty());
+            GunFeelNoteGunfire(GunFeelCaptureSession(), rifle);
+            GunFeelNoteGunfire(session, pistol); // completed name lookup from before disable
+            GunFeelPump();
+            expect(rifle, .55f, 168);
+        }
+    }
+    g_optPauseSampling = true;
+    GunFeelPump();
+    assert(!GunFeelCaptureSession());
+    g_optPauseSampling = false;
+    GunFeelPump();
+    assert(GunFeelCaptureSession());
+    CloseHandle(copied);
+    CloseHandle(resume);
+}
+
+static void checkWorldChanges(const char* pistol) {
+    auto paint = [](DWORD delta) { now += delta; ClientUxLowAmmoPaintTick(); };
+    g_gunFeel.preset = 2;
+    paint(16);
+    GunFeelNoteGunfire(GunFeelCaptureSession(), pistol);
+    --clipCount;
+    paint(16);
+    expect(pistol, .55f, 78);
+    ClientUxResetShotCues(); // loading before a scheduled tail
+    paint(2000);
+    --clipCount;
+    paint(16);
+    ClientUxResetShotCues(); // disconnect before the fallback
+    paint(1500);
+    GunFeelNoteGunfire(GunFeelCaptureSession(), pistol);
+    ClientUxResetShotCues(); // ready map reset with no loading frame
+    --clipCount;
+    paint(16);
+    paint(180);
+    assert(played.empty());
+    g_optClientLowAmmoSound = g_optClientEmptyMagSound = true;
+    for (int count = 1; count <= 4; ++count) {
+        AudioToggleGunFeel();
+        --clipCount;
+        paint(16);
+        assert(lowClicks == (count < 4 ? count : 3));
+        assert(emptyClicks == (count == 4));
+    }
+    assert(played.empty());
 }
 
 int main() {
@@ -53,9 +166,10 @@ int main() {
     SkeetoSettingsLoadLine("gun_feel_preset=4");
     SkeetoSettingsLoadLine("gun_feel_gain=101");
     SkeetoSettingsLoadLine("gun_feel=1");
-    GunFeelNoteGunfire(pistol);
-    GunFeelNoteGunfire("ui/menu_click01.wav");
-    GunFeelNoteGunfire("skeeto/weapons/rifle/gunfire/test.wav");
+    GunFeelPump();
+    GunFeelNoteGunfire(GunFeelCaptureSession(), pistol);
+    GunFeelNoteGunfire(GunFeelCaptureSession(), "ui/menu_click01.wav");
+    GunFeelNoteGunfire(GunFeelCaptureSession(), "skeeto/weapons/rifle/gunfire/test.wav");
     now += 120;
     GunFeelOnLocalShot();
     expect(pistol, 1.f, 168);
@@ -73,7 +187,7 @@ int main() {
     SkeetoSettingsLoadLine("gun_feel_gain=30");
     GunFeelOnLocalShot();
     now += 10;
-    GunFeelNoteGunfire(pistol);
+    GunFeelNoteGunfire(GunFeelCaptureSession(), pistol);
     GunFeelPump();
     expect(pistol, .3f, 45);
 
@@ -106,7 +220,7 @@ int main() {
 
     SkeetoSettingsLoadLine("gun_feel_preset=3");
     now = 0xffffffd0u;
-    GunFeelNoteGunfire(pistol);
+    GunFeelNoteGunfire(GunFeelCaptureSession(), pistol);
     now += 60;
     GunFeelOnLocalShot();
     expect(pistol, .3f, 210);
@@ -118,4 +232,6 @@ int main() {
     SkeetoSettingsResetAll();
     assert(SkeetoSettingsSaveAll(out));
     assert(!strcmp(out.Data(), "gun_feel=0\ngun_feel_preset=0\ngun_feel_gain=55\n"));
+    checkHandoff(pistol, rifle);
+    checkWorldChanges(pistol);
 }

@@ -346,25 +346,25 @@ static bool SfxObjectName(void* sfx, char* buf, int cap) {
 	}
 }
 
-static void GunFeelNoteGunfire(const char* name) {
-	if (!g_optGunFeel || !name || !name[0]) return;
+static void GunFeelNoteGunfire(unsigned session, const char* name) {
 	const char* clean = NormalizeSoundSample(name);
 	if (!clean[0] || !_strnicmp(clean, "skeeto/", 7)) return;
 	if (ClassifySoundVolumeSample(clean) != SoundVolumeGroup::Gunfire) return;
-	GunFeelPublishSample(clean);
+	GunFeelPublishSample(session, clean);
 }
 
 // edi at S_StartSound entry is the channel params. +0x0C is CSfxTable*, +0x28 is volume.
 extern "C" void __cdecl SkeetoScaleSoundStartVolume(void* params) {
 	if (!params) return;
+	const unsigned gunFeel = GunFeelCaptureSession();
 	if (!SoundVolumesWanted() && !IdleFlashMuteActive() && !SafeMusicHookWanted()
-		&& !g_optGunFeel && !CfThrowVoiceHooksWanted()) return;
+		&& !gunFeel && !CfThrowVoiceHooksWanted()) return;
 	__try {
 		void* sfx = *(void**)((uint8_t*)params + 0x0C);
 		char name[0x104];
 		if (!SfxObjectName(sfx, name, (int)sizeof(name))) return;
 		float* volume = (float*)((uint8_t*)params + 0x28);
-		if (g_optGunFeel) GunFeelNoteGunfire(name);
+		if (gunFeel) GunFeelNoteGunfire(gunFeel, name);
 		if (SafeMusicReplaceStockSample(name)) {
 			*volume = 0.f;
 			return;

@@ -151,6 +151,7 @@ static bool g_optClientShellImpact=false,g_optClientClankReload=false;
 static bool g_optLocalViewRoll=false,g_optClientHideBackItems=false;
 static bool g_optIncapRoll=false,g_optLadderStep=false,g_optJockeyLeap=false;
 static bool g_optScorch=false;
+void GunFeelStart() {}
 void GunFeelStop() {}
 static int g_optLocalViewRollAngle=0,saves=0,sounds=0;
 static void SaveSettings(){++saves;}static void EngClientCmd(const char*){++sounds;}

@@ -10,50 +10,59 @@
 
 GunFeelSettings g_gunFeel{};
 
-// Latest gunfire path seen by S_StartSound. The hook only publishes the name.
-// Paint emits the layer. Seqlock avoids a torn path.
-static char g_gunFeelNoted[160]{};
-static std::atomic<unsigned> g_gunFeelNoteSeq{0};
-static std::atomic<DWORD> g_gunFeelNoteAt{0};
+// Paint invalidates the session without waiting for in-flight sound hooks.
+// Zero keeps the hook off until an explicit enable or the next playable Paint.
+struct GunFeelSample {
+	char name[160];
+	DWORD at;
+	unsigned session;
+};
+
+static_assert(std::atomic<unsigned>::is_always_lock_free);
+static std::atomic<unsigned> g_captureSession{0};
+static std::atomic_flag g_sampleBusy = ATOMIC_FLAG_INIT;
+static GunFeelSample g_note{};
 static char g_gunFeelTail[160]{};
 static DWORD g_gunFeelTailAt = 0;
-static int g_gunFeelTailPitch = 100;
 static float g_gunFeelTailVol = 0.f;
 static DWORD g_gunFeelWaitUntil = 0;
 static DWORD g_gunFeelWaitSince = 0;
 
+void GunFeelStart() {
+	static unsigned next = 0;
+	if (++next == 0) ++next;
+	g_captureSession.store(next, std::memory_order_release);
+}
+
 void GunFeelStop() {
+	g_captureSession.store(0, std::memory_order_release);
 	g_gunFeelWaitUntil = 0;
 	g_gunFeelTailAt = 0;
 	g_gunFeelTail[0] = 0;
 }
 
-void GunFeelPublishSample(const char* sample) {
-	const unsigned seq = g_gunFeelNoteSeq.load(std::memory_order_relaxed);
-	g_gunFeelNoteSeq.store(seq + 1, std::memory_order_release);
-	strncpy(g_gunFeelNoted, sample, sizeof(g_gunFeelNoted) - 1);
-	g_gunFeelNoted[sizeof(g_gunFeelNoted) - 1] = 0;
-	g_gunFeelNoteAt.store(GetTickCount(), std::memory_order_relaxed);
-	g_gunFeelNoteSeq.store(seq + 2, std::memory_order_release);
+unsigned GunFeelCaptureSession() {
+	return g_captureSession.load(std::memory_order_acquire);
 }
 
-static bool GunFeelCopyNoted(char* out, int cap, DWORD* atOut) {
-	if (!out || cap < 2) return false;
-	out[0] = 0;
-	if (atOut) *atOut = 0;
-	for (int attempt = 0; attempt < 2; ++attempt) {
-		const unsigned a = g_gunFeelNoteSeq.load(std::memory_order_acquire);
-		if (a & 1u) continue;
-		const DWORD at = g_gunFeelNoteAt.load(std::memory_order_relaxed);
-		strncpy(out, g_gunFeelNoted, cap - 1);
-		out[cap - 1] = 0;
-		const unsigned b = g_gunFeelNoteSeq.load(std::memory_order_acquire);
-		if (a == b && out[0] && at) {
-			if (atOut) *atOut = at;
-			return true;
-		}
-	}
-	return false;
+// Never wait in either callback. A busy reader can retry on the next Paint
+// within the existing 120 ms window. A competing publisher skips this sample.
+void GunFeelPublishSample(unsigned session, const char* sample) {
+	GunFeelSample note;
+	strncpy(note.name, sample, sizeof(note.name) - 1);
+	note.name[sizeof(note.name) - 1] = 0;
+	note.at = GetTickCount();
+	note.session = session;
+	if (g_sampleBusy.test_and_set(std::memory_order_acquire)) return;
+	if (session == GunFeelCaptureSession()) g_note = note;
+	g_sampleBusy.clear(std::memory_order_release);
+}
+
+static bool GunFeelCopyNoted(GunFeelSample& note) {
+	if (g_sampleBusy.test_and_set(std::memory_order_acquire)) return false;
+	note = g_note;
+	g_sampleBusy.clear(std::memory_order_release);
+	return note.at && note.session && note.session == GunFeelCaptureSession();
 }
 
 static const char* GunFeelFallbackSample() {
@@ -71,7 +80,6 @@ static void GunFeelEmitLayer(const char* sample) {
 	if (preset == 2) {
 		strncpy(g_gunFeelTail, sample, sizeof(g_gunFeelTail) - 1);
 		g_gunFeelTail[sizeof(g_gunFeelTail) - 1] = 0;
-		g_gunFeelTailPitch = 58;
 		g_gunFeelTailVol = vol * 0.55f;
 		g_gunFeelTailAt = GetTickCount() + 90;
 	}
@@ -83,25 +91,24 @@ void GunFeelPump() {
 		GunFeelStop();
 		return;
 	}
+	if (!GunFeelCaptureSession()) GunFeelStart();
 	const DWORD now = GetTickCount();
 	if (g_gunFeelTailAt && (LONG)(now - g_gunFeelTailAt) >= 0) {
 		char tail[160]{};
 		strncpy(tail, g_gunFeelTail, sizeof(tail) - 1);
-		const int pitch = g_gunFeelTailPitch;
 		const float vol = g_gunFeelTailVol;
 		g_gunFeelTailAt = 0;
 		g_gunFeelTail[0] = 0;
 		if (tail[0] && vol > 0.f)
-			EngEmitLocalSfxBus(tail, vol, SfxEmitBus::ClientUx, pitch);
+			EngEmitLocalSfxBus(tail, vol, SfxEmitBus::ClientUx, 58);
 	}
 	if (!g_gunFeelWaitUntil) return;
-	char noted[160]{};
-	DWORD at = 0;
-	if (GunFeelCopyNoted(noted, (int)sizeof(noted), &at)
-		&& (LONG)(at - g_gunFeelWaitSince) >= 0
-		&& (LONG)(now - at) <= 120) {
+	GunFeelSample note;
+	if (GunFeelCopyNoted(note)
+		&& (LONG)(note.at - g_gunFeelWaitSince) >= 0
+		&& (LONG)(now - note.at) <= 120) {
 		g_gunFeelWaitUntil = 0;
-		GunFeelEmitLayer(noted);
+		GunFeelEmitLayer(note.name);
 		return;
 	}
 	if ((LONG)(now - g_gunFeelWaitUntil) >= 0) {
@@ -113,12 +120,11 @@ void GunFeelPump() {
 void GunFeelOnLocalShot() {
 	if (!g_optGunFeel || g_optClientDspLock || g_optPauseSampling || g_gunFeel.gain <= 0) return;
 	if (!SkeetoFeaturesOn() || !EngInGame() || EngDrawingLoading()) return;
-	char noted[160]{};
-	DWORD at = 0;
+	GunFeelSample note;
 	const DWORD now = GetTickCount();
-	if (GunFeelCopyNoted(noted, (int)sizeof(noted), &at) && (LONG)(now - at) >= 0 && (LONG)(now - at) <= 120) {
+	if (GunFeelCopyNoted(note) && (LONG)(now - note.at) >= 0 && (LONG)(now - note.at) <= 120) {
 		g_gunFeelWaitUntil = 0;
-		GunFeelEmitLayer(noted);
+		GunFeelEmitLayer(note.name);
 		return;
 	}
 	g_gunFeelWaitSince = now;

@@ -22,7 +22,8 @@ int g_menuPage=kMenuPageSoundVolume,g_menuSub=0;
 void MenuNavigate(int page,int sub,int,int){g_menuPage=page;g_menuSub=sub;}
 int g_clientFlashlightBrightnessQ=0;
 SilentSiSettings g_silentSiSettings{};
-static int stops;
+static int starts, stops;
+void GunFeelStart() { ++starts; }
 static bool stoppedBeforeClearing;
 void GunFeelStop() { ++stops; stoppedBeforeClearing = g_optGunFeel; }
 
@@ -30,7 +31,7 @@ static void CheckModeChanges() {
     for (int bits = 0; bits < 8; ++bits) {
         const bool lock = bits & 1, feel = bits & 2, reverb = bits & 4;
         auto reset = [&] {
-            stops = 0;
+            starts = stops = 0;
             g_optClientDspLock = lock;
             g_optGunFeel = feel;
             g_optGunReverb = reverb;
@@ -47,7 +48,7 @@ static void CheckModeChanges() {
         reset();
         AudioToggleGunFeel();
         assert(g_optGunFeel != feel && g_optClientDspLock == (lock && feel));
-        assert(g_optGunReverb == reverb && stops == feel);
+        assert(g_optGunReverb == reverb && stops == feel && starts == !feel);
         if (stops) assert(!stoppedBeforeClearing);
         reset();
         AudioToggleGunReverb();
@@ -326,6 +327,7 @@ def check_gun_feel(folder, runtime, classifier):
     fade = locate("skeeto_screenfade.cpp").read_text(encoding="utf-8-sig")
     fields = [line for line in fade.splitlines() if 'SkeetoField("gun_feel' in line]
     inputs = classifier + block(runtime, r"^static void GunFeelNoteGunfire\(") + "\n"
+    inputs += fade[fade.index("struct LocalShotSampler"):fade.index('#include "settings/skeeto_settings_registry.h"')]
     inputs += "static const SkeetoSettingsField fields[] = {\n" + "\n".join(fields) + "\n};\n"
     inputs += 'static const bool registered = SkeetoSettingsRegisterFields("screenfade", fields);\n'
     write_cpp(folder / "gun_feel_inputs.h", inputs)

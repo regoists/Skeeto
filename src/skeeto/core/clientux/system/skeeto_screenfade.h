@@ -17,6 +17,7 @@ void ClientUxClearDelayedSfx();
 void ClientUxClearDelayedSfxKind(int kind);
 bool ClientUxDelayedSfxPending();
 void ClientUxOnWeaponReloadClank(void* ev);
+void ClientUxResetShotCues();
 void ClientUxLowAmmoPaintTick();
 void ClientUxPlayGamesound(const char* path);
 void ClientUxPlayGamesoundUnthrottled(const char* path, float vol = -1.f);
