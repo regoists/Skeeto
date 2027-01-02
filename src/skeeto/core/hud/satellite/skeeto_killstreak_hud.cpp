@@ -150,7 +150,15 @@ void KillStreakHudPaint() {
 	if (!g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()) return;
 	if (!g_engine || !EngInGame() || EngDrawingLoading()) return;
 
-	const DWORD now = SkeetoAnimationMs();
+	const DWORD elapsed = streak.born ? SkeetoAnimationMs() - *streak.born : kNoticeDurationMs;
+	if (!preview && elapsed >= kNoticeDurationMs) {
+		// A hidden HUD may skip the entire notice. Retire its sound before
+		// checking the delayed playback time, keeping the kill window intact.
+		streak.born.reset();
+		streak.soundQueuedAt.reset();
+		if (!peer) return;
+		preview = true;
+	}
 	if (!preview && streak.soundQueuedAt && GetTickCount() - *streak.soundQueuedAt >= kSoundDelayMs) {
 		streak.soundQueuedAt.reset();
 		if (streakHud.sound)
@@ -158,12 +166,6 @@ void KillStreakHudPaint() {
 		streak.pendingSound[0] = 0;
 	}
 	if (!MenuEnsureSurf()) return;
-	const DWORD elapsed = streak.born ? now - *streak.born : kNoticeDurationMs;
-	if (!preview && elapsed >= kNoticeDurationMs) {
-		streak.born.reset();
-		if (!peer) return;
-		preview = true;
-	}
 	KillStreakHudEnsureFonts();
 	if (!streakFonts.title || !streakFonts.count) return;
 

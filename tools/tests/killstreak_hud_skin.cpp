@@ -161,17 +161,32 @@ static void rollover() {
         KillStreakHudPaint();
         assert(plays == 1);
     }
+    // No Paint while the HUD is hidden. Returning inside the notice still
+    // plays once. Returning at or after expiry cannot replay an old sound.
+    for (DWORD gap : {1999ul, 2000ul, 5000ul}) {
+        triple();
+        const int before = plays;
+        animation += gap;
+        tick += gap;
+        KillStreakHudPaint();
+        KillStreakHudPaint();
+        assert(plays == before + (gap < 2000));
+        assert(KillStreakHudActiveAt(animation) == (gap < 2000));
+        KillStreakHudOnSpecialDeath("Tank");
+        assert(KillStreakHudActiveAt(animation)); // still inside the eight-second streak
+    }
+    const int beforeDisable = plays;
     triple();
     KillStreakHudToggle();
     tick += 1000;
     KillStreakHudPaint();
-    assert(plays == 1 && !KillStreakHudWanted());
+    assert(plays == beforeDisable && !KillStreakHudWanted());
     KillStreakHudToggle();
     triple();
     SkeetoSettingsResetAll();
     tick += 1000;
     KillStreakHudPaint();
-    assert(plays == 1 && !KillStreakHudWanted());
+    assert(plays == beforeDisable && !KillStreakHudWanted());
 }
 
 int main() {
