@@ -7,13 +7,15 @@
 #include "settings/skeeto_listen_local_settings.h"
 #include "menu/shell/skeeto_menu_navigate.h"
 #include "menu/shell/skeeto_menu_layout.h"
-#include "menu/pages/skeeto_survivor_glow_menu_externs.h"
 #include "shared/ui_ids/common.generated.h"
 #include "shared/ui_ids/team.generated.h"
 #if !defined(SKEETO_CLIENT_RUNTIME_MENU_IDS)
 #include "menu/shell/skeeto_menu_pages.h"
 #endif
 #include <Windows.h>
+
+void SurvivorGlowDescribeW(int character, wchar_t* out, size_t cap);
+void GlowStateDescribeW(int kind, wchar_t* out, size_t cap);
 
 enum class SurvivorGlowMenuAction : unsigned char {
 	SelectSurvivor,

@@ -10,6 +10,5 @@ extern int g_survivorGlowBlurPct;
 extern int g_survivorGlowSel;
 // -1 means the game/other mods retain ownership of the corresponding RGB Cvars.
 extern int g_glowStateColor[kGlowStateCvarCount];
-extern int g_glowStateSel;
 extern int g_survivorGlowRenderSel;
 

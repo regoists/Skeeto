@@ -196,7 +196,7 @@
 #include "clientux/loading/skeeto_fastload_game_pump.h"
 #include "clientux/scan/skeeto_alarm_car_glow.h"
 #include "view/skeeto_wmodel_scale.h"
-#include "bus/skeeto_survivor_glow_bus.h"
+#include "hud/team/skeeto_survivor_glow.h"
 #include "clientux/scan/skeeto_clientux_scan.h"
 #include "platform/skeeto_career.h"
 #include "platform/skeeto_workshop.h"
@@ -234,7 +234,6 @@
 #include "settings/skeeto_satellite_hud_settings.h"
 #include "settings/skeeto_notice_hud_settings.h"
 #include "settings/skeeto_client_visual_settings.h"
-#include "settings/skeeto_glow_settings.h"
 #include "settings/skeeto_hud_gate_settings.h"
 #include "settings/skeeto_menu_shell_settings.h"
 #include "settings/skeeto_workshop_settings.h"
@@ -452,11 +451,7 @@ bool g_optWorldFriendlyFireDmgNum = false;
 // Shove fatigue / cooldown HUD — punch dial (not glass / not adren ampule).
 // Hazard tags — ground molotov / bile jar / Spitter acid duration.
 bool g_worldHudRealism = false;
-// Per-character survivor outline color. -1 means server/game default (no override).
-// Character order matches Team HUD: Nick, Rochelle, Coach, Ellis, Bill, Zoey, Francis, Louis.
-int g_survivorGlowSel = 0;
 #include "shared/skeeto_client_perf_types.h"
-int g_glowStateSel = 0;
 // local_* INI / necola_autoload → skeeto_listen_local_settings.*
 // Listen-host only: post-hook StartMeleeSwing so cooldown follows scripts/melee
 // stock primary cooldown limits. Default off; remote untouched.
@@ -478,8 +473,6 @@ int g_wmsMenuSel = 0; // 0 master, 1 si, 2 common
 // local_view_roll_* → skeeto_listen_local_settings.*
 // Edit-keys list Skeeto section (菜单样式第 2 页 [3])。特例：默认开（INI 无此键即开）。
 // g_optKbListSection -> skeeto_menu_shell_settings.*
-// survivor_glow_* / glow_* → skeeto_glow_settings.*
-int g_survivorGlowRenderSel = 0;       // 0=brightness, 1=blur
 // Main-menu-only Background Engine. Missing config key stays disabled.
 // g_optBackgroundEngine -> skeeto_background_settings.*
 // g_optSktCvarRemember -> skeeto_escmenu_settings.*
@@ -768,10 +761,6 @@ static void LoadSettings() {
 	ClampDirectorPhaseHud();
 	ClampLocalViewRollAngle();
 	ClampLocalViewRollSpeed();
-	if (g_survivorGlowBrightnessPct < 50) g_survivorGlowBrightnessPct = 50;
-	if (g_survivorGlowBrightnessPct > 200) g_survivorGlowBrightnessPct = 200;
-	if (g_survivorGlowBlurPct < 50) g_survivorGlowBlurPct = 50;
-	if (g_survivorGlowBlurPct > 200) g_survivorGlowBlurPct = 200;
 	g_clockScale = HudClampScale(g_clockScale);
 	g_memoryHudScale = HudClampScale(g_memoryHudScale);
 	g_siPresenceHudScale = HudClampScale(g_siPresenceHudScale);
@@ -1809,8 +1798,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 		// Keep module isolation explicit in the shared Paint block. Each module
 		// still owns its defensive checks; these outer gates avoid invoking every
 		// disabled HUD merely because one unrelated feature needs Paint work.
-		if (SurvivorGlowWanted() || g_survivorGlowVtable || g_origSurvivorGetGlowColor)
-			SurvivorGlowTick();
+		SurvivorGlowTick();
 		const bool customHudVisible = !HudCustomHidden();
 		const bool scoreHudLayoutPreview = HudMenuPage(kMenuPageChapStatsScoreHud);
 		const bool tabBoardVisible = customHudVisible && (TabBoardShowing()

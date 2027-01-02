@@ -11,6 +11,8 @@ def main():
     hud = locate("skeeto_survivor_glow.cpp").read_text(encoding="utf-8-sig")
     callback = hud[hud.index("struct SurvivorGlowTarget {"):hud.index("bool SurvivorGlowUnhook() {")]
     tick = block(hud, r"^void SurvivorGlowTick\(")
+    wanted = block(hud, r"^bool SurvivorGlowWanted\(")
+    edits = hud[hud.index("static void SurvivorGlowConfigChanged("):hud.index("void SurvivorGlowTick(")]
     source = r'''
 #include <Windows.h>
 #include <cassert>
@@ -31,15 +33,17 @@ static auto g_origSurvivorGetGlowColor=&Native;
 static void* g_engine=(void*)1;
 static void* g_survivorGlowVtable=(void*)1;
 static std::atomic_bool g_run{true};
-static bool EngInGame(){return true;}
+static int engineChecks=0, order=0;
+static bool EngInGame(){++engineChecks;return true;}
 static bool EngDrawingLoading(){return false;}
 static bool SkeetoFeaturesOn(){return true;}
-static bool SurvivorGlowWanted(){return true;}
+static void ClientUxApplyForceCvars(bool force){assert(force);order=order*10+2;}
+static void SaveSettings(){order=order*10+3;}
 static bool SurvivorGlowEnsureHook(void*){return true;}
 static void Log(const char*){}
-''' + callback + r'''
-static bool SurvivorGlowUnhook(){g_survivorGlowCount=0;return true;}
-''' + tick + r'''
+''' + wanted + callback + r'''
+static bool SurvivorGlowUnhook(){order=order*10+1;g_survivorGlowCount=0;return true;}
+''' + edits + tick + r'''
 static void Check(Pawn& pawn,float red,float alpha) {
     float r=0,g=0,b=0,a=0;
     Hooked_SurvivorGetGlowColor(&pawn,nullptr,&r,&g,&b,&a);
@@ -78,6 +82,27 @@ int main(){
     Check(human,1.f,1.f);
     g_worldHudRealism=true;
     Check(human,0.5f,0.2f);
+
+    g_worldHudRealism=false;
+    for(auto& color:g_survivorGlowColor) color=-1;
+    g_optSurvivorGlowAlways=false;
+    order=0;
+    SurvivorGlowApplyColor(4,RGB(0,255,0));
+    assert(order==23 && !g_survivorGlowNextAt && SurvivorGlowWanted());
+    order=0;
+    SurvivorGlowToggleAlways();
+    SurvivorGlowApplyColor(4,-1);
+    assert(order==2323 && SurvivorGlowWanted()); // always-on still owns the renderer
+    order=0;
+    SurvivorGlowToggleAlways();
+    assert(order==123 && !SurvivorGlowWanted()); // release, restore renderer, save
+    order=engineChecks=0;
+    SurvivorGlowTick(false);
+    assert(order==1); // retry cleanup while a hook remains
+    g_survivorGlowVtable=nullptr;g_origSurvivorGetGlowColor=nullptr;
+    order=engineChecks=0;
+    SurvivorGlowTick(false);
+    assert(!order && !engineChecks);
 }
 '''
     with tempfile.TemporaryDirectory(prefix="skeeto-glow-idle-") as folder:

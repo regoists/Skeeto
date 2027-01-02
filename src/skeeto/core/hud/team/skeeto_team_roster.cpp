@@ -13,7 +13,7 @@
 #include "bus/engine/skeeto_netvars.h"
 #include "hud/world/skeeto_world_notice.h"
 #include "clientux/system/skeeto_corpse_common.h"
-#include "bus/skeeto_survivor_glow_bus.h"
+#include "hud/team/skeeto_survivor_glow.h"
 #include "bus/skeeto_paint_boundary.h"
 #include "hud/satellite/skeeto_revive_hud.h"
 #include "menu/shell/skeeto_menu_hud_preview.h"

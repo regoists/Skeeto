@@ -7,7 +7,7 @@
 #include "clientux/system/skeeto_idle_flashlight.h"
 #include "clientux/system/skeeto_no_corpse.h"
 #include "bus/skeeto_paint_snapshot.h"
-#include "bus/skeeto_survivor_glow_bus.h"
+#include "hud/team/skeeto_survivor_glow.h"
 #include "bus/skeeto_paint_boundary.h"
 #include "settings/skeeto_client_visual_settings.h"
 #include "settings/skeeto_clientux_settings.h"

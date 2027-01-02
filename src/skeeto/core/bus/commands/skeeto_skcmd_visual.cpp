@@ -16,7 +16,7 @@
 #include "settings/skeeto_chapstats_settings.h"
 #include "settings/skeeto_glow_settings.h"
 #include "hud/team/skeeto_survivor_glow_palette.h"
-#include "bus/skeeto_survivor_glow_bus.h"
+#include "hud/team/skeeto_survivor_glow.h"
 #include "menu/shell/skeeto_menu_pages.h"
 #include "panels/skeeto_panel_draw.h"
 #include <Windows.h>
@@ -57,11 +57,7 @@ static void SkCmd_SurvivorGlow(int* cmd, int character, const char* commandName)
 		} else if (SurvivorGlowParseHex(a, &color)) {
 			changed = true;
 		}
-		if (changed) {
-			g_survivorGlowColor[character] = color;
-			SurvivorGlowConfigChanged();
-			SaveSettings();
-		}
+		if (changed) SurvivorGlowApplyColor(character, color);
 	}
 	const int color = g_survivorGlowColor[character];
 	char b[192]{};

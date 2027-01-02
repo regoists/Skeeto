@@ -1,5 +1,5 @@
 #include "bus/skeeto_paint_boundary.h"
-#include "bus/skeeto_survivor_glow_bus.h"
+#include "hud/team/skeeto_survivor_glow.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "clientux/system/skeeto_force_cvars.h"
 #include "bus/engine/skeeto_netvars.h"
@@ -11,13 +11,18 @@
 #include "bus/skeeto_feature_gate.h"
 #include "shared/skeeto_runtime.h"
 #include "settings/skeeto_glow_settings.h"
+#include "settings/skeeto_settings_save_schedule.h"
 #include <cstring>
 
 // Survivor outline colour: owns the GetGlowColor VMT slot, the sampled
 // target cache and their teardown. Settings live in settings/skeeto_glow_settings.*.
 
-SurvivorGetGlowColorFn g_origSurvivorGetGlowColor = nullptr;
-void** g_survivorGlowVtable = nullptr;
+constexpr int kSurvivorGetGlowColorVmt = 239;
+
+using SurvivorGetGlowColorFn = void(__thiscall*)(void*, float*, float*, float*, float*);
+
+static SurvivorGetGlowColorFn g_origSurvivorGetGlowColor = nullptr;
+static void** g_survivorGlowVtable = nullptr;
 
 bool SurvivorGlowWanted() {
 	if (g_optSurvivorGlowAlways) return true;
@@ -97,7 +102,7 @@ bool SurvivorGlowUnhook() {
 	return false;
 }
 
-bool SurvivorGlowEnsureHook(void* e) {
+static bool SurvivorGlowEnsureHook(void* e) {
 	if (!e || !EntReadable(e)) return false;
 	void** vt = *(void***)e;
 	if (!vt || !PtrCommitted(&vt[kSurvivorGetGlowColorVmt])) return false;
@@ -118,13 +123,24 @@ bool SurvivorGlowEnsureHook(void* e) {
 	return true;
 }
 
-void SurvivorGlowConfigChanged() {
+static void SurvivorGlowConfigChanged() {
 	g_survivorGlowNextAt = 0;
 	if (!SurvivorGlowWanted()) SurvivorGlowUnhook();
 	// Renderer Cvars are owned only while Skeeto is actively providing survivor
 	// glow behavior. Dropping the last custom color/always-on option restores the
 	// exact values captured before Skeeto touched them.
 	ClientUxApplyForceCvars(true);
+	SaveSettings();
+}
+
+void SurvivorGlowApplyColor(int character, int color) {
+	g_survivorGlowColor[character] = color;
+	SurvivorGlowConfigChanged();
+}
+
+void SurvivorGlowToggleAlways() {
+	g_optSurvivorGlowAlways = !g_optSurvivorGlowAlways;
+	SurvivorGlowConfigChanged();
 }
 
 void SurvivorGlowTick(bool force) {

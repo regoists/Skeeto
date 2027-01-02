@@ -147,13 +147,13 @@ glow_paint = glow_paint[:glow_paint.index("\n}\n") + 3]
 run("glow", ids(glow_paint, glow_table) + r'''
 static const wchar_t* UiText(UiId, const wchar_t* t) { return t; }
 constexpr int kMenuPageSurvivorGlow = 1, kMenuPageCombatVisual = 2, kGlowStateCvarCount = 5;
-static int g_survivorGlowSel = -1, g_survivorGlowRenderSel = -1, g_glowStateSel = -1;
+static int g_survivorGlowSel = -1, g_survivorGlowRenderSel = -1;
 static int g_survivorGlowColor[8]{}, g_glowStateColor[5]{}, g_survivorGlowBrightnessPct = 100, g_survivorGlowBlurPct = 100;
 static bool g_optSurvivorGlowAlways, g_menuLayoutDry = true;
 static int g_menuContentBottom, g_menuFrameDesignH, applied;
 static void SurvivorGlowDescribeW(int, wchar_t* b, int) { wcscpy_s(b, 80, L"v"); }
 static void GlowStateDescribeW(int, wchar_t* b, int) { wcscpy_s(b, 72, L"v"); }
-static void SurvivorGlowConfigChanged() {}
+static void SurvivorGlowToggleAlways() { g_optSurvivorGlowAlways = !g_optSurvivorGlowAlways; SaveSettings(); }
 static void ClientUxApplyForceCvars(bool) { ++applied; }
 static void MenuNoteBottom(int) {}
 static unsigned long MenuOutlineTipFont() { return 0; }
@@ -178,7 +178,7 @@ int main() {
             // Selection rows save nothing; toggles and resets save exactly once.
             assert(saves == before + (writes ? 1 : 0));
             if (row->action == SurvivorGlowMenuAction::SelectSurvivor) assert(g_survivorGlowSel == row->valueIndex);
-            if (row->action == SurvivorGlowMenuAction::SelectStateColor) assert(g_glowStateSel == row->valueIndex);
+            if (row->action == SurvivorGlowMenuAction::SelectStateColor) assert(g_survivorGlowRenderSel == row->valueIndex + 2);
         }
         const int before = saves;
         SurvivorGlowMenuKey(10);
