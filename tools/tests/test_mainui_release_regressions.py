@@ -49,6 +49,34 @@ class MainUiReleaseRegressionTests(unittest.TestCase):
                         libs=["ws2_32.lib", "user32.lib", "shell32.lib", "ole32.lib", "comdlg32.lib"])
             check_fixture(exe, folder)
 
+    def test_custom_flyout_rows(self):
+        view = locate("skeeto_mainui_home_view.cpp").read_text(encoding="utf-8-sig")
+        model = locate("skeeto_mainui_layout_model.cpp").read_text(encoding="utf-8-sig")
+        hub = locate("skeeto_mainui_hub.cpp").read_text(encoding="utf-8-sig")
+
+        def functions(source, *names):
+            return "\n".join(block(source, rf"^(?:static )?[\w: ]+\*? {name}\(") for name in names)
+
+        driver = "\n".join((
+            functions(model, "MainUiFlyoutFor", "MainUiFlyoutGrid::At", "MainUiServerConnectParameter"),
+            functions(view, "MainUiLayoutFind", "MainUiCustomSliderSlot", "MainUiCustomSlider", "MainUiPlaybackSlider",
+                      "MainUiCustomSliderSet", "MainUiSlotHeight", "MainUiDrawSlot", "MainUiCustomChildren",
+                      "MainUiLiveGrid", "MainUiCustomPageSize", "MainUiDrawCustomFlyout"),
+            notice_state(),
+            functions(self.dispatch, "MainUiInterruptInput", "MainUiToggleFlyout", "MainUiFlyoutBack", "MainUiBeginAction",
+                      "MainUiCustomDispatch", "MainUiDispatch", "MainUiActionAllowed", "MainUiFocusStep", "MainUiHit",
+                      "MainUiPollActionKeys", "MainUiCustomSliderDrag", "MainUiPollHomeInput"),
+            functions(hub, "MainUiHubFavorites", "MainUiCollectServerQueries", "MainUiHubDispatch",
+                      "MainUiFindServerStatus", "MainUiQueryMessage", "MainUiHubDraw"),
+        ))
+        with TemporaryDirectory(prefix="skeeto-mainui-flyout-") as tmp:
+            folder = Path(tmp)
+            write_cpp(folder / "fly.inc", driver)
+            exe = folder / "fly.exe"
+            compile_cpp([Path(__file__).with_name("test_mainui_flyout.cpp")], exe,
+                        flags=("/O2", "/MT", *CPP17), includes=[folder, ROOT / "src/skeeto/core"])
+            check_fixture(exe)
+
     def test_hub_reuses_buffers_across_pages_and_snapshots(self):
         hub = locate("skeeto_mainui_hub.cpp").read_text(encoding="utf-8-sig")
         view = locate("skeeto_mainui_home_view.cpp").read_text(encoding="utf-8-sig")

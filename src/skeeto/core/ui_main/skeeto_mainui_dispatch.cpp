@@ -269,7 +269,7 @@ static void MainUiDragSlider(int action,int x,bool final=false) {
 
 void MainUiInterruptInput(MainUiInputPause reason) {
 	// A held click must not become a new press when the homepage regains control.
-	if (reason != MainUiInputPause::QuitPending) g_mainUiInputSeed = true;
+	if (reason != MainUiInputPause::CancelPress) g_mainUiInputSeed = true;
 	if (reason != MainUiInputPause::ReseedKeys) g_mainUiPressed = -1;
 	if (reason == MainUiInputPause::WithEditor || reason == MainUiInputPause::LeaveMenu)
 		MainUiEditorSuspendInput();
@@ -578,6 +578,8 @@ static bool MainUiCustomDispatch(int action) {
 	if (action == 319) {
 		const int pages = (count + perPage - 1) / perPage;
 		g_mainUiCustomPage = pages ? (g_mainUiCustomPage + 1) % pages : 0;
+		// Rows reuse hit IDs across pages.
+		MainUiInterruptInput(MainUiInputPause::CancelPress);
 		g_mainUiFocus = kMainUiCustomItemAction;
 		return true;
 	}

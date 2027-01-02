@@ -7,7 +7,7 @@ void MainUiQuickTestLoadoutPump();
 enum class MainUiInputPause {
 	HomeOnly, WithEditor, ModeChange, LeaveMenu,
 	ReseedKeys,   // Preserve a drag across binding refresh or dialog reactivation.
-	QuitPending,  // Release the click now, re-sample only if quit is rejected.
+	CancelPress,  // Drop a click on a replaced page or quit request without re-sampling held keys.
 };
 void MainUiInterruptInput(MainUiInputPause reason);
 
