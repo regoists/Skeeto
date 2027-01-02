@@ -62,6 +62,7 @@
 #include "clientux/combat/skeeto_client_dmg_num.h"
 #include "view/skeeto_freecam_fpb.h"
 #include "killfeed/skeeto_killfeed_mod.h"
+#include "hud/world/skeeto_rescue_notice.h"
 #include "hud/team/skeeto_mate_alert.h"
 #include "hud/team/skeeto_team_world_hud.h"
 #include "hud/team/skeeto_mate_alert_externs.h"
@@ -556,20 +557,6 @@ bool g_optWorldFriendlyFireDmgNum = false;
 // Reload / next-fire radial near crosshair — twin arc gate.
 bool g_reloadOverlaySuppressXhair = false; // Paint thread, refreshed before every crosshair dispatch
 // Hazard tags — ground molotov / bile jar / Spitter acid duration.
-bool g_optWorldFriendlyFire = false;
-bool g_optWorldWitchKill = false;
-bool g_optWorldTankKill = false;
-bool g_optWorldRescue = false;
-bool g_optWorldMeleeSkeet = false;
-bool g_optWorldLevel = false;
-bool g_optWorldSkeet = false;
-bool g_optWorldTongueCut = false;
-bool g_optWorldMeleeCrown = false;
-bool g_optWorldCrown = false;
-bool g_optWorldActionProgress = false;
-bool g_optWorldBileMark = false;
-bool g_optWorldTankSlayer = false;
-bool g_optWorldWitchStartle = false;
 bool g_optWorldBlackWhite = false;  // teammate black-and-white badge above their world bar
 bool g_worldHudRealism = false;
 // Per-character survivor outline color. -1 means server/game default (no override).
@@ -701,19 +688,7 @@ static bool HudAnyCustomPaintWanted() {
 	if (g_optMateLastLife || g_optMateSave || g_optMateLowHp) return true;
 	const DWORD now = SkeetoAnimationMs();
 	if (g_optKillStreakHud && g_killStreakShowUntil > now) return true;
-	if ((g_optWorldWitchKill && g_worldWitchNotice.until > now)
-		|| (g_optWorldTankKill && g_worldTankNotice.until > now)
-		|| (g_optWorldRescue && g_worldRescueNotice.until > now)
-		|| (g_optWorldMeleeSkeet && g_worldMeleeSkeetNotice.until > now)
-		|| (g_optWorldLevel && g_worldLevelNotice.until > now)
-		|| (g_optWorldSkeet && g_worldSkeetNotice.until > now)
-		|| (g_optWorldTongueCut && g_worldTongueCutNotice.until > now)
-		|| ((g_optWorldMeleeCrown || g_optWorldCrown) && g_worldCrownNotice.until > now)
-		|| (g_optWorldTankSlayer && g_worldTankSlayerNotice.until > now)
-		|| WorldNoticeRockSkeetActive(now)
-		|| g_optWorldActionProgress || (g_optWorldBileMark && g_worldBileAnyActive)
-		|| g_optWorldBlackWhite
-		|| (g_optWorldWitchStartle && g_worldWitchStartleAny)) return true;
+	if (WorldNoticeWanted(now)) return true;
 	if (g_optFinaleRescueHud && FinaleRescueHudIsLive()) return true;
 	if (TankNoticeFlashActive(now)) return true;
 	if (ThrowNoticeHudFlashActive(now)) return true;
@@ -2343,8 +2318,12 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 			KillFeedPaint();
 		if (customHudVisible && (HudWantsDraw(g_optMateLastLife, kMenuPageMateLast)
 			|| HudWantsDraw(g_optMateLowHp, kMenuPageMateLow)
-			|| HudWantsDraw(g_optMateSave, kMenuPageMateSave)))
-			MateAlertPaint();
+			|| HudWantsDraw(g_optMateSave, kMenuPageMateSave))) {
+			const bool live = g_run.load(std::memory_order_relaxed) && SkeetoFeaturesOn()
+				&& g_engine && EngInGame() && !EngDrawingLoading();
+			if (live && g_optMateSave) WorldNoticeRescuePump();
+			MateAlertPaint(live);
+		}
 		if (customHudVisible && (HudWantsDraw(g_optWitchStartleHud, kMenuPageWitchStartleHud)
 			|| (g_optWitchStartleHud && g_witchStartleUntil)))
 			WitchStartleHudPaint();

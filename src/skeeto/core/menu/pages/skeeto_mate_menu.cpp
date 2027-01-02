@@ -1,3 +1,4 @@
+#include "hud/world/skeeto_rescue_notice.h"
 #include "menu/pages/skeeto_mate_menu.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
@@ -19,7 +20,7 @@ bool MateAlertHudMenuKey(int digit) {
 	case MateAlertMenuAction::Toggle:
 		*opt = !*opt;
 		if (!*opt) MateAlertDropKind(kind);
-		if (kind == 2 && !*opt && !g_optWorldRescue) WorldNoticeClearPinTrack();
+		if (kind == 2) WorldRescueOptionsChanged();
 		break;
 	case MateAlertMenuAction::ToggleTexture:
 		return MenuSelectChoice(digit);

@@ -1,4 +1,5 @@
 #pragma once
+#include "hud/world/skeeto_rescue_notice.h"
 #include "hud/shared/skeeto_world_hud_scale.h"
 #include "hud/shared/skeeto_interaction_skin.h"
 #include "menu/pages/skeeto_interaction_style_menu.h"

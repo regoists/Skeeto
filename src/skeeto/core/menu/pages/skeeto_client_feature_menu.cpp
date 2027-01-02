@@ -226,9 +226,7 @@ bool WorldHudPagesMenuKey(int digit) {
 			if (!g_optWorldTankKill) g_worldTankNotice = {};
 			break;
 		case WorldHudMenuAction::ToggleRescue:
-			g_optWorldRescue = !g_optWorldRescue;
-			if (!g_optWorldRescue) g_worldRescueNotice = {};
-			if (!g_optWorldRescue && !g_optMateSave) WorldNoticeClearPinTrack();
+			WorldRescueToggle();
 			break;
 		case WorldHudMenuAction::ToggleMeleeSkeet:
 			g_optWorldMeleeSkeet = !g_optWorldMeleeSkeet;

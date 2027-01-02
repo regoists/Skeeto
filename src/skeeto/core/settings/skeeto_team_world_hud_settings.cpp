@@ -1,3 +1,4 @@
+#include "hud/world/skeeto_rescue_notice.h"
 #include "hud/shared/skeeto_world_hud_scale.h"
 #include "settings/skeeto_team_world_hud_settings.h"
 #include "hud/shared/skeeto_interaction_skin.h"
@@ -134,6 +135,7 @@ static void TeamWorldHudSettingsLoad(const char* key, const char* value) {
 
 // Card positions depend on the card size, so they reset after the table.
 static void TeamWorldHudSettingsReset() {
+	WorldRescueReset();
 	g_worldNoticeTextureStyles = kWorldNoticeAllTextures;
 	WorldNoticeClearRockSkeet();
 	WitchStartleHudClear();

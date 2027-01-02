@@ -90,7 +90,6 @@ constexpr int kBotNameCount = 8;
 constexpr int kBotNameMaxUnits = 23;
 extern bool g_worldHudRealism;
 extern bool g_optWitchStartle;
-extern bool g_optWorldRescue;
 extern bool g_optWorldFriendlyFire;
 extern bool g_optClientBotNames;
 

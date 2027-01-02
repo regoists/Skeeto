@@ -1,3 +1,4 @@
+#include "hud/world/skeeto_rescue_notice.h"
 #include "clientux/combat/skeeto_attack_attribution.h"
 #include "hud/shared/skeeto_world_hud_scale.h"
 #include "settings/skeeto_hud_gate_settings.h"
@@ -14,7 +15,6 @@
 #include "hud/satellite/skeeto_satellite_hud_paint.h"
 #include "settings/skeeto_settings_registry.h"
 #include "bus/helpers/skeeto_memread.h"
-#include "hud/team/skeeto_mate_alert.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
 #include "shared/skeeto_runtime.h"
@@ -26,7 +26,20 @@
 #include <cstring>
 #include <cstdio>
 
-// World notices, pin/rescue tracking, airborne/charger helpers.
+// World notices and attack markers.
+bool g_optWorldFriendlyFire = false;
+bool g_optWorldWitchKill = false;
+bool g_optWorldTankKill = false;
+bool g_optWorldMeleeSkeet = false;
+bool g_optWorldLevel = false;
+bool g_optWorldSkeet = false;
+bool g_optWorldTongueCut = false;
+bool g_optWorldMeleeCrown = false;
+bool g_optWorldCrown = false;
+bool g_optWorldActionProgress = false;
+bool g_optWorldBileMark = false;
+bool g_optWorldTankSlayer = false;
+bool g_optWorldWitchStartle = false;
 unsigned g_worldNoticeTextureStyles = kWorldNoticeAllTextures;
 int g_worldInteractionStyle = interaction_hud::kDefaultStyle;
 bool g_optWorldRockSkeet = false;
@@ -46,7 +59,7 @@ void WorldNoticeClearRockSkeet() {
 	g_worldRockSkeetAnchored = false;
 }
 
-bool WorldNoticeRockSkeetActive(DWORD now) {
+static bool WorldNoticeRockSkeetActive(DWORD now) {
 	return g_optWorldRockSkeet && g_worldRockSkeet.until && LONG(g_worldRockSkeet.until - now) > 0;
 }
 
@@ -71,7 +84,6 @@ void WorldNoticeClearJockeyHeight(int slot) {
 WorldNoticeState g_worldFfNotice{};
 WorldNoticeState g_worldWitchNotice{};
 WorldNoticeState g_worldTankNotice{};
-WorldNoticeState g_worldRescueNotice{};
 // Kill-credit fallback while BossDmg settle picks the top damage contributor.
 static int g_worldWitchTrophyFallback = 0;
 static int g_worldTankTrophyFallback = 0;
@@ -86,27 +98,6 @@ WorldBileNoticeState g_worldBileNotices[kTeamHudMax]{};
 bool g_worldBileAnyActive = false;
 WorldNoticeState g_worldWitchStartleNotice[kTeamHudMax]{};
 bool g_worldWitchStartleAny = false;
-int g_worldControlledBy = 0;
-static int g_worldPinKind = 0;
-static int g_worldRescueCandidate = 0;
-static DWORD g_worldRescueCandidateAt = 0;
-static DWORD g_worldControlPollAt = 0;
-static DWORD g_worldPinArmedAt = 0;
-static DWORD g_worldPinReleaseAt = 0;
-static int g_worldRecentController = 0;
-static int g_worldRecentPinKind = 0;
-static DWORD g_worldControlledRecentUntil = 0;
-static int g_worldPendingShoveHelper = 0;
-static int g_worldPendingShoveTarget = 0;
-static DWORD g_worldPendingShoveAt = 0;
-static int g_worldPendingKillVictim = 0;
-static int g_worldPendingKillHelper = 0;
-static DWORD g_worldPinProbeUntil = 0;
-static constexpr DWORD kWorldPinPollMs = 200;
-static constexpr DWORD kWorldPinArmMs = 500;
-static constexpr DWORD kWorldPinKillWaitMs = 200;
-static constexpr DWORD kWorldPinKillGraceMs = 1200;
-static constexpr DWORD kWorldPinShoveMs = 3000;
 unsigned long g_worldKillFont = 0;
 int g_worldKillFontTall = 0;
 
@@ -115,7 +106,6 @@ void WorldNoticeClear() {
 	g_worldFfNotice = {};
 	g_worldWitchNotice = {};
 	g_worldTankNotice = {};
-	g_worldRescueNotice = {};
 	g_worldMeleeSkeetNotice = {};
 	g_worldLevelNotice = {};
 	g_worldSkeetNotice = {};
@@ -129,154 +119,10 @@ void WorldNoticeClear() {
 	g_worldBileAnyActive = false;
 	memset(g_worldWitchStartleNotice, 0, sizeof(g_worldWitchStartleNotice));
 	g_worldWitchStartleAny = false;
-	WorldNoticeClearPinTrack();
+	WorldRescueReset();
 	for (int slot = 1; slot < 65; ++slot) WorldNoticeClearJockeyHeight(slot);
 	AttackClearAirborneHits();
 	memset(g_chargerChargeUntil, 0, sizeof(g_chargerChargeUntil));
-}
-
-static void* WorldNoticeSurvivorPawn(int ent) {
-	if (ent <= 0 || ent > 64 || ent == EngLocal()) return nullptr;
-	void* e = EntGet(ent);
-	if (!EntReadable(e) || g_offTeam < 0 || g_offTeam > 0x4000) return nullptr;
-	const int* team = (const int*)((const uint8_t*)e + g_offTeam);
-	return PtrCommitted(team) && *team == 2 ? e : nullptr;
-}
-
-bool WorldNoticeSurvivorEnt(int ent) { return WorldNoticeSurvivorPawn(ent) != nullptr; }
-
-int WorldNoticeEventPlayer(void* ev, const char* key, const char* fallbackKey) {
-	if (!ev || !key) return 0;
-	int uid = EvInt(ev, key);
-	int ent = uid > 0 ? EngPlayerForUserID(uid) : 0;
-	if (ent <= 0 && uid > 0 && uid <= 64) ent = uid;
-	if (ent <= 0 && fallbackKey) {
-		uid = EvInt(ev, fallbackKey);
-		ent = uid > 0 ? EngPlayerForUserID(uid) : 0;
-		if (ent <= 0 && uid > 0 && uid <= 64) ent = uid;
-	}
-	return ent;
-}
-
-bool WorldNoticeEventIsLocal(void* ev, const char* key, const char* fallbackKey) {
-	const int local = EngLocal();
-	return local > 0 && WorldNoticeEventPlayer(ev, key, fallbackKey) == local;
-}
-
-// Screen "关键保护" shares the badge. The world marker still draws only when
-// g_optWorldRescue is on.
-static bool RescueTrackWanted() {
-	return g_optWorldRescue || g_optMateSave;
-}
-
-void WorldNoticeClearPinTrack() {
-	g_worldControlledBy = 0;
-	g_worldPinKind = 0;
-	g_worldRescueCandidate = 0;
-	g_worldRescueCandidateAt = 0;
-	g_worldControlPollAt = 0;
-	g_worldPinArmedAt = 0;
-	g_worldPinReleaseAt = 0;
-	g_worldRecentController = 0;
-	g_worldRecentPinKind = 0;
-	g_worldControlledRecentUntil = 0;
-	g_worldPendingShoveHelper = 0;
-	g_worldPendingShoveTarget = 0;
-	g_worldPendingShoveAt = 0;
-	g_worldPendingKillVictim = 0;
-	g_worldPendingKillHelper = 0;
-	g_worldPinProbeUntil = 0;
-}
-
-static bool WorldNoticeReadLocalPin(int* entOut, int* kindOut) {
-	const int local = EngLocal();
-	void* me = local > 0 ? EntGet(local) : nullptr;
-	if (!EntReadable(me)) return false;
-	const int offsets[] = { g_offTongueOwner, g_offPounceAttacker, g_offJockeyAttacker,
-		g_offCarryAttacker, g_offPummelAttacker };
-	const int kinds[] = { kWorldPinTongue, kWorldPinPounce, kWorldPinJockey,
-		kWorldPinCharger, kWorldPinCharger };
-	for (int i = 0; i < 5; ++i) {
-		const int ent = TeamHudReadHandleIdx(me, offsets[i]);
-		if (ent > 0 && ent <= 64) {
-			if (entOut) *entOut = ent;
-			if (kindOut) *kindOut = kinds[i];
-			return true;
-		}
-	}
-	return false;
-}
-
-static void WorldNoticeRememberPin(int controller, int kind) {
-	if (controller <= 0 || controller > 64) return;
-	if (controller != g_worldControlledBy) {
-		g_worldRescueCandidate = 0;
-		g_worldRescueCandidateAt = 0;
-		g_worldPinArmedAt = GetTickCount();
-	}
-	g_worldControlledBy = controller;
-	g_worldPinKind = kind;
-	g_worldRecentController = controller;
-	g_worldRecentPinKind = kind;
-	g_worldControlledRecentUntil = GetTickCount() + kWorldPinKillGraceMs;
-	g_worldPinReleaseAt = 0;
-}
-
-static int WorldNoticeKillController() {
-	const DWORD now = GetTickCount();
-	if (g_worldControlledBy > 0) return g_worldControlledBy;
-	if (g_worldRecentController > 0 && g_worldControlledRecentUntil
-		&& now <= g_worldControlledRecentUntil)
-		return g_worldRecentController;
-	return 0;
-}
-
-static bool WorldNoticeShoveCanFree(int kind) {
-	return kind == kWorldPinTongue || kind == kWorldPinPounce || kind == kWorldPinJockey;
-}
-
-static void WorldNoticeClearPending() {
-	g_worldPendingShoveHelper = 0;
-	g_worldPendingShoveTarget = 0;
-	g_worldPendingShoveAt = 0;
-	g_worldPendingKillVictim = 0;
-	g_worldPendingKillHelper = 0;
-	g_worldPinProbeUntil = 0;
-}
-
-static bool WorldNoticeShoveMatches(int kind, int controller, int shoved) {
-	if (kind == kWorldPinPounce || kind == kWorldPinJockey)
-		return controller > 0 && shoved == controller;
-	// Smoker: shove the victim or shove/interrupt the controlling Smoker.
-	if (kind == kWorldPinTongue)
-		return shoved == EngLocal() || (controller > 0 && shoved == controller);
-	return false;
-}
-
-static void WorldNoticeAcceptShove(int shoved, int helper, DWORD at) {
-	if (helper <= 0 || !at || GetTickCount() - at > kWorldPinShoveMs) return;
-	const int kind = g_worldControlledBy > 0 ? g_worldPinKind : g_worldRecentPinKind;
-	const int controller = g_worldControlledBy > 0 ? g_worldControlledBy : g_worldRecentController;
-	if (!WorldNoticeShoveCanFree(kind)) return;
-	if (!WorldNoticeShoveMatches(kind, controller, shoved)) return;
-	g_worldRescueCandidate = helper;
-	g_worldRescueCandidateAt = at;
-}
-
-static void WorldNoticeAskPinProbe() {
-	const DWORD until = GetTickCount() + kWorldPinArmMs;
-	if (until > g_worldPinProbeUntil) g_worldPinProbeUntil = until;
-}
-
-void WorldNoticeOnControlStarted(void* ev, int kind) {
-	if (!RescueTrackWanted() || !ev) return;
-	if (kind == kWorldPinNone) return;
-	if (!WorldNoticeEventIsLocal(ev, "victim", "subject")) return;
-	const int controller = WorldNoticeEventPlayer(ev, "userid", "attacker");
-	WorldNoticeRememberPin(controller, kind);
-	g_worldRescueCandidate = 0;
-	g_worldRescueCandidateAt = 0;
-	WorldNoticeClearPending();
 }
 
 bool WorldNoticeAirborneTrackingWanted() {
@@ -462,188 +308,6 @@ bool WorldNoticeChargeWindow(int ent) {
 
 bool WorldNoticeWasCharging(int ent) {
 	return WorldNoticeChargerTrackingWanted() && WorldNoticeChargeWindow(ent);
-}
-
-void WorldNoticeTriggerRescue(int helper) {
-	if (!RescueTrackWanted() || !WorldNoticeSurvivorEnt(helper)) return;
-	if (g_optMateSave)
-		MateAlertOnRescue(helper);
-	if (!g_optWorldRescue) return;
-	const DWORD now = SkeetoAnimationMs();
-	g_worldRescueNotice.ent = helper;
-	g_worldRescueNotice.born = now;
-	g_worldRescueNotice.until = now + 2000u;
-}
-
-void WorldNoticeRescuePump() {
-	WorldNoticeControlTick();
-}
-
-static void WorldNoticeBeginReleaseWait() {
-	if (g_worldPinReleaseAt) return;
-	if (g_worldControlledBy > 0) {
-		g_worldRecentController = g_worldControlledBy;
-		g_worldRecentPinKind = g_worldPinKind;
-		g_worldControlledRecentUntil = GetTickCount() + kWorldPinKillGraceMs;
-	}
-	g_worldControlledBy = 0;
-	g_worldPinKind = 0;
-	g_worldPinArmedAt = 0;
-	g_worldPinReleaseAt = GetTickCount();
-	g_worldControlPollAt = g_worldPinReleaseAt;
-}
-
-static void WorldNoticeFinishShoveCandidate() {
-	const int kind = g_worldRecentPinKind;
-	const int helper = g_worldRescueCandidate;
-	const DWORD marked = g_worldRescueCandidateAt;
-	g_worldPinReleaseAt = 0;
-	g_worldRescueCandidate = 0;
-	g_worldRescueCandidateAt = 0;
-	g_worldControlledBy = 0;
-	g_worldPinKind = 0;
-	if (!WorldNoticeShoveCanFree(kind) || helper <= 0 || !marked) return;
-	if (GetTickCount() - marked > kWorldPinShoveMs) return;
-	WorldNoticeTriggerRescue(helper);
-}
-
-void WorldNoticeControlTick() {
-	if (!RescueTrackWanted()) {
-		WorldNoticeClearPinTrack();
-		return;
-	}
-	const DWORD now = GetTickCount();
-	const bool probing = g_worldPinProbeUntil && now <= g_worldPinProbeUntil;
-	if (g_worldControlledBy <= 0 && !g_worldPinReleaseAt && !probing) {
-		if (g_worldPendingShoveHelper || g_worldPendingKillVictim) WorldNoticeClearPending();
-		return;
-	}
-	if (g_worldControlPollAt && now - g_worldControlPollAt < kWorldPinPollMs) return;
-	g_worldControlPollAt = now;
-	if (g_worldPinReleaseAt) {
-		if (now - g_worldPinReleaseAt >= kWorldPinKillWaitMs)
-			WorldNoticeFinishShoveCandidate();
-		return;
-	}
-	int ent = 0, kind = 0;
-	if (WorldNoticeReadLocalPin(&ent, &kind)) {
-		if (ent != g_worldControlledBy)
-			WorldNoticeRememberPin(ent, kind);
-		else {
-			g_worldRecentController = ent;
-			g_worldControlledRecentUntil = now + kWorldPinKillGraceMs;
-		}
-		if (g_worldPendingKillVictim == ent && WorldNoticeSurvivorEnt(g_worldPendingKillHelper)) {
-			const int helper = g_worldPendingKillHelper;
-			WorldNoticeClearPending();
-			g_worldRescueCandidate = 0;
-			g_worldRescueCandidateAt = 0;
-			g_worldPinReleaseAt = 0;
-			g_worldControlledBy = 0;
-			g_worldPinKind = 0;
-			g_worldControlledRecentUntil = 0;
-			WorldNoticeTriggerRescue(helper);
-			return;
-		}
-		if (g_worldPendingShoveHelper)
-			WorldNoticeAcceptShove(g_worldPendingShoveTarget, g_worldPendingShoveHelper,
-				g_worldPendingShoveAt);
-		WorldNoticeClearPending();
-		return;
-	}
-	if (g_worldControlledBy <= 0) {
-		if (!probing) WorldNoticeClearPending();
-		return;
-	}
-	if (g_worldPinArmedAt && now - g_worldPinArmedAt < kWorldPinArmMs) return;
-	WorldNoticeBeginReleaseWait();
-}
-
-void WorldNoticeOnPinShove(void* ev) {
-	if (!RescueTrackWanted() || !ev) return;
-	int shoved = WorldNoticeEventPlayer(ev, "userid", "entityid");
-	int helper = WorldNoticeEventPlayer(ev, "attacker", "attackerentid");
-	if (!WorldNoticeSurvivorEnt(helper) && WorldNoticeSurvivorEnt(shoved)) {
-		const int swap = shoved;
-		shoved = helper;
-		helper = swap;
-	}
-	if (!WorldNoticeSurvivorEnt(helper)) return;
-	const DWORD now = GetTickCount();
-	const int kind = g_worldControlledBy > 0 ? g_worldPinKind
-		: ((g_worldPinReleaseAt || (g_worldControlledRecentUntil && now <= g_worldControlledRecentUntil))
-			? g_worldRecentPinKind : 0);
-	if (kind != 0) {
-		WorldNoticeAcceptShove(shoved, helper, now);
-		return;
-	}
-	g_worldPendingShoveHelper = helper;
-	g_worldPendingShoveTarget = shoved;
-	g_worldPendingShoveAt = now;
-	WorldNoticeAskPinProbe();
-}
-
-void WorldNoticeOnPinKill(void* ev) {
-	if (!RescueTrackWanted() || !ev) return;
-	const char* name = EvStr(ev, "victimname");
-	const bool pinnedSi = name && (!strcmp(name, "Smoker") || !strcmp(name, "Hunter")
-		|| !strcmp(name, "Jockey") || !strcmp(name, "Charger"));
-	if (!pinnedSi) return;
-	const int victim = WorldNoticeEventPlayer(ev, "userid", "entityid");
-	const int helper = WorldNoticeEventPlayer(ev, "attacker", "attackerentid");
-	if (victim <= 0 || !WorldNoticeSurvivorEnt(helper)) return;
-	const int controller = WorldNoticeKillController();
-	if (controller <= 0) {
-		g_worldPendingKillVictim = victim;
-		g_worldPendingKillHelper = helper;
-		WorldNoticeAskPinProbe();
-		return;
-	}
-	if (victim != controller) return;
-	WorldNoticeClearPending();
-	g_worldRescueCandidate = 0;
-	g_worldRescueCandidateAt = 0;
-	g_worldPinReleaseAt = 0;
-	g_worldControlledBy = 0;
-	g_worldPinKind = 0;
-	g_worldControlledRecentUntil = 0;
-	WorldNoticeTriggerRescue(helper);
-}
-
-void WorldNoticeOnPinEnd(void* ev, const char* whoKey) {
-	if (!RescueTrackWanted() || !ev) return;
-	const int victimId = EvInt(ev, "victim", 0);
-	const bool localVictim = WorldNoticeEventIsLocal(ev, "victim", "subject");
-	const int eventController = WorldNoticeEventPlayer(ev, "userid", "attacker");
-	if (victimId > 0 && !localVictim) return;
-	if (!localVictim && (g_worldControlledBy <= 0 || eventController != g_worldControlledBy)
-		&& (g_worldRecentController <= 0 || eventController != g_worldRecentController))
-		return;
-	if (whoKey && whoKey[0] && localVictim) {
-		const int who = EvInt(ev, whoKey, 0);
-		if (who > 0 && who != victimId) {
-			WorldNoticeClearPending();
-			g_worldRescueCandidate = 0;
-			g_worldRescueCandidateAt = 0;
-			g_worldPinReleaseAt = 0;
-			g_worldControlledBy = 0;
-			g_worldPinKind = 0;
-			g_worldControlledRecentUntil = 0;
-			WorldNoticeTriggerRescue(WorldNoticeEventPlayer(ev, whoKey));
-			return;
-		}
-	}
-	WorldNoticeBeginReleaseWait();
-}
-
-void WorldNoticeOnReviveSuccess(void* ev) {
-	if (!RescueTrackWanted() || !ev || !WorldNoticeEventIsLocal(ev, "subject")) return;
-	WorldNoticeTriggerRescue(WorldNoticeEventPlayer(ev, "userid"));
-}
-
-void WorldNoticeOnDefibSuccess(void* ev) {
-	if (!RescueTrackWanted() || !ev || !WorldNoticeEventIsLocal(ev, "subject")) return;
-	WorldNoticeTriggerRescue(WorldNoticeEventPlayer(ev, "userid"));
 }
 
 // Event-only: player_now_it / player_no_longer_it. No idle remapping —
@@ -1205,6 +869,22 @@ void WorldNoticeDrawBlackWhite(int cx, int cy, int alpha, int scalePct, WorldNot
 	stroke(pulse, 255, 66, 56);
 }
 
+bool WorldNoticeWanted(DWORD now) {
+	return (g_optWorldWitchKill && g_worldWitchNotice.until > now)
+		|| (g_optWorldTankKill && g_worldTankNotice.until > now)
+		|| WorldRescueSnapshot(now).until
+		|| (g_optWorldMeleeSkeet && g_worldMeleeSkeetNotice.until > now)
+		|| (g_optWorldLevel && g_worldLevelNotice.until > now)
+		|| (g_optWorldSkeet && g_worldSkeetNotice.until > now)
+		|| (g_optWorldTongueCut && g_worldTongueCutNotice.until > now)
+		|| ((g_optWorldMeleeCrown || g_optWorldCrown) && g_worldCrownNotice.until > now)
+		|| (g_optWorldTankSlayer && g_worldTankSlayerNotice.until > now)
+		|| WorldNoticeRockSkeetActive(now)
+		|| g_optWorldActionProgress || (g_optWorldBileMark && g_worldBileAnyActive)
+		|| g_optWorldBlackWhite
+		|| (g_optWorldWitchStartle && g_worldWitchStartleAny);
+}
+
 void WorldNoticePaint(bool suiteProgress) {
 	const bool actions = g_optWorldActionProgress || suiteProgress;
 	if ((!g_optWorldFriendlyFire && !g_optWorldWitchKill && !g_optWorldTankKill
@@ -1218,11 +898,11 @@ void WorldNoticePaint(bool suiteProgress) {
 	// Trophy options keep BossDmg baseline/settle alive even when the board HUD is off.
 	if (g_optWorldTankKill || g_optWorldWitchKill)
 		BossDmgBoardPump(GetTickCount());
-	WorldNoticeControlTick();
+	WorldNoticeRescuePump();
 	if (g_worldFfNotice.until && now >= g_worldFfNotice.until) g_worldFfNotice = {};
 	if (g_worldWitchNotice.until && now >= g_worldWitchNotice.until) g_worldWitchNotice = {};
 	if (g_worldTankNotice.until && now >= g_worldTankNotice.until) g_worldTankNotice = {};
-	if (g_worldRescueNotice.until && now >= g_worldRescueNotice.until) g_worldRescueNotice = {};
+	WorldNoticeState rescue = WorldRescueSnapshot(now);
 	if (g_worldMeleeSkeetNotice.until && now >= g_worldMeleeSkeetNotice.until) g_worldMeleeSkeetNotice = {};
 	if (g_worldLevelNotice.until && now >= g_worldLevelNotice.until) g_worldLevelNotice = {};
 	if (g_worldSkeetNotice.until && now >= g_worldSkeetNotice.until) g_worldSkeetNotice = {};
@@ -1243,7 +923,7 @@ void WorldNoticePaint(bool suiteProgress) {
 	}
 	const bool rockSkeet = WorldNoticeRockSkeetActive(now);
 	if (!g_worldFfNotice.until && !g_worldWitchNotice.until && !g_worldTankNotice.until
-		&& !g_worldRescueNotice.until && !g_worldMeleeSkeetNotice.until && !g_worldLevelNotice.until
+		&& !rescue.until && !g_worldMeleeSkeetNotice.until && !g_worldLevelNotice.until
 		&& !g_worldSkeetNotice.until && !g_worldTongueCutNotice.until && !g_worldCrownNotice.until
 		&& !g_worldTankSlayerNotice.until && !actions && !g_optWorldBileMark
 		&& !g_optWorldBlackWhite
@@ -1264,7 +944,7 @@ void WorldNoticePaint(bool suiteProgress) {
 	}
 	int sw = 0, sh = 0;
 	if (!g_teamWorldFont || !SurfGetScreenSize(&sw, &sh)) return;
-	WorldNoticeState* notices[4] = { &g_worldFfNotice, &g_worldWitchNotice, &g_worldTankNotice, &g_worldRescueNotice };
+	WorldNoticeState* notices[4] = { &g_worldFfNotice, &g_worldWitchNotice, &g_worldTankNotice, &rescue };
 	for (int kind = 0; kind < 4; ++kind) {
 		WorldNoticeState& n = *notices[kind];
 		if (!n.until || now >= n.until) { n = {}; continue; }

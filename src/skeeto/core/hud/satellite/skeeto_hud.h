@@ -1,6 +1,7 @@
 #pragma once
 #include "bus/skeeto_host.h"
 #include "hud/team/skeeto_team_roster.h"
+#include "hud/world/skeeto_world_notice_players.h"
 
 // Public nest API + nest types. Internals stay as protos in skeeto_hud.cpp.
 // Menu / Save/Load / Wanted aggregation stay in proxy.
@@ -12,11 +13,6 @@ constexpr int kTeamHudScaleMin = kHudScaleMin;
 constexpr int kTeamHudScaleMax = kHudScaleMax;
 constexpr int kTeamHudScaleStep = kHudScaleStep;
 
-struct WorldNoticeState {
-	int ent = 0;
-	DWORD born = 0;
-	DWORD until = 0;
-};
 struct WorldInfectedNoticeState {
 	float world[3]{};
 	DWORD born = 0;
@@ -33,12 +29,11 @@ extern int g_teamHudX[kTeamHudCardMax];
 extern int g_teamHudY[kTeamHudCardMax];
 extern int g_selfHudX, g_selfHudY;
 COLORREF TeamHudHpCol(const TeamHudSlot& s);
-extern WorldNoticeState g_worldFfNotice, g_worldWitchNotice, g_worldTankNotice, g_worldRescueNotice;
+extern WorldNoticeState g_worldFfNotice, g_worldWitchNotice, g_worldTankNotice;
 extern WorldInfectedNoticeState g_worldMeleeSkeetNotice, g_worldLevelNotice, g_worldSkeetNotice;
 extern WorldInfectedNoticeState g_worldTongueCutNotice, g_worldCrownNotice, g_worldTankSlayerNotice;
 extern int g_worldCrownKind;
 extern WorldBileNoticeState g_worldBileNotices[kTeamHudMax];
-extern int g_worldControlledBy;
 
 extern bool g_worldBileAnyActive;
 extern WorldNoticeState g_worldWitchStartleNotice[kTeamHudMax];
@@ -79,7 +74,7 @@ extern bool g_optFriendlyFireHud, g_friendlyFireHudAll, g_optFriendlyFireReverse
 extern int g_damageSourceHudMode;
 extern bool g_optInteractHud;
 extern bool g_optCustomDirectorHud, g_optThrowNoticeHud, g_optWorldActionProgress;
-extern bool g_optWorldRescue, g_optWorldFriendlyFire, g_optAmmoHud, g_optItemHud, g_optMapHud;
+extern bool g_optWorldFriendlyFire, g_optAmmoHud, g_optItemHud, g_optMapHud;
 extern int g_ammoGfxStyle;   // 0 off / 1 segments / 3 straight bar; 2 is retired
 extern int g_ammoGfxPos;     // arc/bar: 0 up / 1 down / 2 left / 3 right (default 3)
 extern int g_ammoGfxScale;   // 50-200 shared size
@@ -88,8 +83,6 @@ extern int g_ammoSegOffX;    // screen-pixel top-left via HudPlaceAbs
 extern int g_ammoSegOffY;
 extern bool g_optHideAllCustomHud;
 extern bool g_optMateLastLife, g_optMateSave, g_optMateLowHp;
-void MateAlertOnRescue(int helper);
-void WorldNoticeRescuePump();
 extern bool g_upgradeAmmoHudAbs;
 extern int g_upgradeAmmoHudAlign, g_upgradeAmmoHudOffX, g_upgradeAmmoHudOffY, g_upgradeAmmoHudScale;
 extern bool g_optBwSelfHud;
@@ -243,26 +236,9 @@ constexpr unsigned kWorldNoticeNewStyleStart = static_cast<unsigned>(WorldNotice
 constexpr unsigned kWorldNoticeNewStyleMask = kWorldNoticeAllTextures & ~(kWorldNoticeOriginalStyleMask | kWorldNoticeRockSkeetTexture);
 extern unsigned g_worldNoticeTextureStyles;
 void WorldNoticeClearRockSkeet();
-bool WorldNoticeRockSkeetActive(DWORD now);
+bool WorldNoticeWanted(DWORD now);
 void WorldNoticeClear();
 void WorldNoticeSetFriendlyFire(int attackerEnt);
-bool WorldNoticeSurvivorEnt(int ent);
-int WorldNoticeEventPlayer(void* ev, const char* key, const char* fallbackKey = nullptr);
-bool WorldNoticeEventIsLocal(void* ev, const char* key, const char* fallbackKey = nullptr);
-void WorldNoticeControlTick();
-enum WorldPinKind : int {
-	kWorldPinNone = 0,
-	kWorldPinTongue = 1,
-	kWorldPinPounce = 2,
-	kWorldPinJockey = 3,
-	kWorldPinCharger = 4,
-};
-void WorldNoticeClearPinTrack();
-void WorldNoticeOnControlStarted(void* ev, int kind);
-void WorldNoticeOnPinShove(void* ev);
-void WorldNoticeOnPinKill(void* ev);
-// whoKey is userid or rescuer. Null only waits out the pin; it does not invent a rescuer.
-void WorldNoticeOnPinEnd(void* ev, const char* whoKey);
 bool WorldNoticeAirborneTrackingWanted();
 bool WorldNoticeChargerTrackingWanted();
 void WorldNoticeClearUnusedTrackers();
@@ -273,8 +249,6 @@ bool WorldNoticeJockeyHighEnough(int slot, int uid = 0);
 void WorldNoticeOnChargerCharge(void* ev, bool started);
 bool WorldNoticeChargeWindow(int ent);
 bool WorldNoticeWasCharging(int ent);
-void WorldNoticeOnReviveSuccess(void* ev);
-void WorldNoticeOnDefibSuccess(void* ev);
 void WorldNoticeOnBile(void* ev, bool active);
 bool WorldNoticeSnapshotInfected(WorldInfectedNoticeState* out, int ent,
 	float eventX = 0.f, float eventY = 0.f, float eventZ = 0.f);

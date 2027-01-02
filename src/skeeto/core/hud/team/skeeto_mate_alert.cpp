@@ -295,14 +295,10 @@ static bool MateAlertDrawCard(int texture, int x, int y, int height, mate_card::
 		&& SurfDrawTexturedUv(x2, y, x + card.width, y2, texture, u1, 0.f, 1.f, v1);
 }
 
-void MateAlertPaint() {
+void MateAlertPaint(bool live) {
 	const int previewKind = HudMenuPage(kMenuPageMateLast) ? kMateLast
 		: HudMenuPage(kMenuPageMateLow) ? kMateLow
 		: HudMenuPage(kMenuPageMateSave) ? kMateSave : -1;
-	const bool live = g_run.load(std::memory_order_relaxed) && SkeetoFeaturesOn()
-		&& g_engine && EngInGame() && !EngDrawingLoading();
-	if (g_optMateSave && live)
-		WorldNoticeRescuePump();
 	if (live && (g_optMateLastLife || g_optMateLowHp))
 		MateAlertSample();
 	bool any = false;

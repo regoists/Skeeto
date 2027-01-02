@@ -394,10 +394,10 @@ def host_source(runtime):
         "static void PaintBug() { calls.push_back(\"PaintBug\"); BugPaint(); }",
     ]
     scan = re.search(r"skeeto_nav::SetBugScan\(.*?\);", runtime, re.S).group(0).replace("skeeto_nav::", "")
-    dispatch = dispatch_source(runtime)
+    dispatch = dispatch_source(runtime).replace("g_run.load(0)", "g_run.load(std::memory_order_relaxed)")
     names = ("HudMenuPage", "HudWantsDraw", "HudLayoutPeer", "HudLayoutSubPage", "ListenDirectorPanelPaint",
              "BugBoxesWanted", "PaintBug", "SkeetoFeaturesOn", "EngInGame", "EngDrawingLoading", "SurfColor",
-             "g_menuVisible", "g_menuPage")
+             "g_menuVisible", "g_menuPage", "g_run", "g_engine")
     stubs, reset = stubbed(dispatch, names)
     ui_ids = ", ".join(sorted(set(re.findall(r"UiId::(\w+)", panel))))
     prelude = PRELUDE[:PRELUDE.index("int main()")]
